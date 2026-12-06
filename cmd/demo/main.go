@@ -32,7 +32,7 @@ func button(r *gpu.Raster, x, y, w, h float32, top [4]float32) {
 }
 
 func main() {
-	const W, H = 440, 330
+	const W, H = 440, 400
 	r := gpu.NewRaster(W, H)
 	r.FillRect(0, 0, W, H, themeBg)
 
@@ -100,6 +100,23 @@ func main() {
 	// progress bar
 	r.FrameRect(36, 260, 260, 14, 1, [4]float32{0x39 / 255.0, 0x39 / 255.0, 0x3b / 255.0, 1})
 	r.RoundRect(37, 261, 158, 12, 5, themeAccent)
+
+	// a light card floating over the panel, with its drop shadow
+	r.Shadow(298, 16, 114, 44, 6, 10, 0.55)
+	r.WidgetBase(&gpu.WidgetBase{
+		Rect: [4]float32{300, 18, 110, 40}, Rad: 6, Radi: 6, Corners: gpu.CornerAll,
+		Inner1: [4]float32{0.96, 0.96, 0.97, 1}, Inner2: [4]float32{0.92, 0.92, 0.94, 1},
+		Outline: [4]float32{0, 0, 0, 0.35}, Emboss: [4]float32{1, 1, 1, 0.25},
+	})
+
+	// below the panel: gradient strip, diamond, hsv wheel, lit sphere
+	r.Gradient(36, 326, 240, 28,
+		[4]float32{0.15, 0.15, 0.18, 1}, [4]float32{0.28, 0.45, 0.70, 1},
+		[4]float32{0.10, 0.60, 0.40, 1}, [4]float32{0.90, 0.35, 0.10, 1})
+	r.Polygon([][2]float32{{44, 366}, {68, 354}, {92, 366}, {68, 378}},
+		[4]float32{0.29, 0.45, 0.70, 1})
+	r.HSVCircle(160, 374, 24, 1)
+	r.Sphere(240, 374, 14, [3]float32{-0.45, 0.6, 0.66}, [4]float32{0.95, 0.45, 0.10, 1})
 
 	out := "/tmp/opencode/bui-demo.png"
 	f, err := os.Create(out)

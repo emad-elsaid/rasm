@@ -22,7 +22,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | Upstream | Here | Status |
 | --- | --- | --- |
 | `gpu/intern/gpu_raster.c` (frame, damage, clip, fill/round/circle/line, widget, widget_base) | `gpu/raster.go` | **done** |
-| `gpu/intern/gpu_raster.c` (ellipse, polygon, triangles, gradient, sphere, points, hsv_circle, shadow, box_shadow) | `gpu/raster.go` | todo |
+| `gpu/intern/gpu_raster.c` (ellipse, polygon, triangles, points, gradient, hsv_circle, sphere, shadow, box_shadow, erf/shadow_gauss/hsv helpers) | `gpu/raster.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap/image, mesh, texture registry, NV12) | `gpu/image.go`, `gpu/mesh.go` | todo |
 | `gpu/intern/gpu_fonts.c` | `gpu/text.go` via x/image | todo (phase 3) |
 | `gpu/include/GPU_raster.h` (text API, sink seam) | deferred | todo |
@@ -62,6 +62,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 11. **Addition: `Raster.Image()`.** Host-side NRGBA export of the frame
    (opaque, or unpremultiplied in keep-alpha mode); upstream leaves the
    blit to hosts, so this is new API, not a port.
+12. **Explicit `n`/`count` parameters become slice length.** C takes a
+   buffer plus a count and draws only `n` of it; Go takes a slice and
+   draws all of it. When porting kit callers that pass fixed buffers
+   (`kit_draw.c` passes `pts[32][2]` with `n < 32`), pass `pts[:n]` —
+   and a short color slice panics instead of reading garbage.
 
 ## Verification
 
@@ -87,7 +92,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 From AGENTS.md port order. Mark only what is truly done.
 
 1. **raster core** — **in progress**: frame buffer, damage tiles, clip,
-   fill/frame/round rect, circle, line, widget, widget_base
+   fill/frame/round rect, circle, line, widget, widget_base, ellipse,
+   polygon, triangles, points, gradient, hsv_circle, sphere, shadow,
+   box_shadow. Remaining: pixmap/image, mesh, texture registry, views
+   wiring, text runs.
 2. core blenlib subset
 3. gpu text engine (x/image substitution)
 4. kit node tree + properties + layout

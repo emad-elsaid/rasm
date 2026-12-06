@@ -243,6 +243,125 @@ func uint32Bytes(px []uint32) []byte {
 	return b
 }
 
+func TestEllipseCoverage(t *testing.T) {
+	r := NewRaster(20, 16)
+	red := [4]float32{1, 0, 0, 1}
+	r.Ellipse(10, 8, 6, 3, 0, red)
+	require.Equal(t, uint32(0x00FF0000), px(r, 10, 8))
+	require.Equal(t, uint32(0x00FF0000), px(r, 14, 8))
+	require.Equal(t, uint32(0), px(r, 16, 10))
+	require.Equal(t, uint32(0), px(r, 2, 14))
+}
+
+func TestEllipseDegeneratesToCircle(t *testing.T) {
+	a := NewRaster(12, 12)
+	b := NewRaster(12, 12)
+	red := [4]float32{1, 0, 0, 1}
+	a.Ellipse(6, 6, 4, 4, 0, red)
+	b.Circle(6, 6, 4, 0, red)
+	require.Equal(t, a.Pixels(), b.Pixels())
+}
+
+func TestShadowSmoothstepFalloff(t *testing.T) {
+	r := NewRaster(60, 40)
+	bg := [4]float32{0x60 / 255.0, 0x60 / 255.0, 0x60 / 255.0, 1}
+	r.FillRect(0, 0, 60, 40, bg)
+	r.Shadow(4, 4, 40, 20, 4, 8, 0.5)
+	require.Equal(t, uint32(0x00606060), px(r, 24, 14)) // inside the box: covered
+	require.Equal(t, uint32(0x00303030), px(r, 24, 24)) // half strength just below
+	require.Equal(t, uint32(0x003B3B3B), px(r, 24, 28)) // smoothstep at d = 2.5
+	require.Equal(t, uint32(0x00606060), px(r, 24, 33)) // beyond reach: untouched
+}
+
+func TestBoxShadowGaussian(t *testing.T) {
+	r := NewRaster(64, 48)
+	bg := [4]float32{0x10 / 255.0, 0x10 / 255.0, 0x10 / 255.0, 1}
+	r.FillRect(0, 0, 64, 48, bg)
+	shape := [4]float32{10, 10, 40, 20}
+	white := [4]float32{1, 1, 1, 1}
+	r.BoxShadow(shape, 4, 6, white, shape, 4)
+	require.Equal(t, uint32(0x00101010), px(r, 30, 20))    // inside the box: covered
+	require.NotEqual(t, uint32(0x00101010), px(r, 53, 20)) // just outside: lit
+	require.Greater(t, px(r, 53, 20), px(r, 59, 20))       // fades with distance
+}
+
+func TestPolygonEvenOddCoverage(t *testing.T) {
+	r := NewRaster(20, 20)
+	red := [4]float32{1, 0, 0, 1}
+	r.Polygon([][2]float32{{2, 2}, {18, 2}, {10, 18}}, red)
+	require.Equal(t, uint32(0x00FF0000), px(r, 10, 10)) // interior
+	require.Equal(t, uint32(0x00BF0000), px(r, 2, 2))   // corner: 0.75 subsample coverage
+	require.Equal(t, uint32(0), px(r, 10, 1))           // above the apex
+	require.Equal(t, uint32(0), px(r, 16, 13))          // outside the slope
+}
+
+func TestTrianglesTopLeftRule(t *testing.T) {
+	r := NewRaster(20, 20)
+	blue := [4]float32{0, 0, 1, 1}
+	red := [4]float32{1, 0, 0, 1}
+	// quad split along the (2,2)-(18,18) diagonal: tri1 below, tri2 above
+	r.Triangles([][2]float32{{2, 2}, {18, 2}, {18, 18}}, [][4]float32{blue, blue, blue})
+	r.Triangles([][2]float32{{2, 2}, {18, 18}, {2, 18}}, [][4]float32{red, red, red})
+	require.Equal(t, uint32(0x00FF0000), px(r, 10, 10)) // on the edge: tri2's alone
+	require.Equal(t, uint32(0x000000FF), px(r, 11, 10)) // below the diagonal: tri1
+	require.Equal(t, uint32(0x00FF0000), px(r, 9, 10))  // above the diagonal: tri2
+}
+
+func TestTrianglesGouraudInterpolation(t *testing.T) {
+	r := NewRaster(20, 20)
+	r.Triangles([][2]float32{{2, 2}, {18, 2}, {10, 18}},
+		[][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}})
+	// barycentric at (10.5, 10.5): (52, 68, 136) / 256 -> (52, 68, 135) after paint rounding
+	require.Equal(t, uint32(0x00344487), px(r, 10, 10))
+}
+
+func TestPointsAreDiscs(t *testing.T) {
+	r := NewRaster(20, 20)
+	white := [4]float32{1, 1, 1, 1}
+	r.Points([][2]float32{{6, 6}, {14, 12}}, [][4]float32{white, white}, 3)
+	require.Equal(t, uint32(0x00FFFFFF), px(r, 6, 6))
+	require.Equal(t, uint32(0x00FFFFFF), px(r, 14, 12))
+	require.Equal(t, uint32(0), px(r, 6, 9)) // radius 1.5: only the center pixel
+}
+
+func TestGradientBilinearCorners(t *testing.T) {
+	r := NewRaster(10, 10)
+	tl := [4]float32{1, 0, 0, 1}
+	tr := [4]float32{0, 1, 0, 1}
+	br := [4]float32{0, 0, 1, 1}
+	bl := [4]float32{1, 1, 0, 1}
+	r.Gradient(0, 0, 10, 10, tl, tr, br, bl)
+	require.Equal(t, uint32(0x00F21801), px(r, 0, 0)) // u = v = 0.05
+	require.Equal(t, uint32(0x00737E4D), px(r, 5, 5)) // u = v = 0.55
+}
+
+func TestHSVCircleLayout(t *testing.T) {
+	r := NewRaster(42, 42)
+	r.HSVCircle(21, 21, 20, 1)
+	require.Equal(t, byte(0xFF), byte(px(r, 21, 38)>>16)) // bottom: red lane saturated
+	require.Equal(t, byte(0xFF), byte(px(r, 21, 4)))      // top: blue lane saturated
+	require.Equal(t, uint32(0), px(r, 41, 41))            // outside the wheel
+
+	half := NewRaster(42, 42)
+	half.HSVCircle(21, 21, 20, 0.5)
+	require.Equal(t, byte(0x80), byte(px(half, 21, 38)>>16)) // value scales it
+}
+
+func TestSphereLighting(t *testing.T) {
+	r := NewRaster(24, 24)
+	r.Sphere(12, 12, 8, [3]float32{0, 0, 1}, [4]float32{0.2, 0.4, 0.6, 1})
+	require.Equal(t, byte(0xFF), byte(px(r, 12, 12))) // center: blue saturates
+	require.Equal(t, uint32(0), px(r, 22, 22))        // outside
+
+	lum := func(rt *Raster, x, y int) int { // rough luminance
+		v := int(px(rt, x, y))
+		return (v>>16&0xFF)*3 + (v>>8&0xFF)*6 + (v&0xFF)*2
+	}
+	left := NewRaster(24, 24)
+	left.Sphere(12, 12, 8, [3]float32{-1, 0.2, 0.8}, [4]float32{0.2, 0.4, 0.6, 1})
+	require.Greater(t, lum(left, 4, 12), lum(left, 20, 12)) // the lit side lights up
+}
+
 func frameHash(r *Raster) string {
 	sum := sha256.Sum256(uint32Bytes(r.Pixels()))
 	return hex.EncodeToString(sum[:])
@@ -250,10 +369,25 @@ func frameHash(r *Raster) string {
 
 func TestGoldenFrames(t *testing.T) {
 	golden := map[string]string{
-		"fill":   "bf2a47a0d72deaab49da8a66077b507441e14725b3d3f1636d5307851caf11e2",
-		"round":  "40d4f41027ccc4f8278e0ed5ecc398e188d66d65085bc608a7043cb838ce40bd",
-		"widget": "580b9ab9ceb3c948348ca0dbe7d9649f7cf044feeb8ec0a4bed368ba1e8f4799",
-		"line":   "36264bedc00af6faedaf2ba73bed28d3fe13c99730da4c37302032c1703fecdc",
+		"fill":      "bf2a47a0d72deaab49da8a66077b507441e14725b3d3f1636d5307851caf11e2",
+		"round":     "40d4f41027ccc4f8278e0ed5ecc398e188d66d65085bc608a7043cb838ce40bd",
+		"widget":    "580b9ab9ceb3c948348ca0dbe7d9649f7cf044feeb8ec0a4bed368ba1e8f4799",
+		"line":      "36264bedc00af6faedaf2ba73bed28d3fe13c99730da4c37302032c1703fecdc",
+		"ellipse":   "44d6bdb9abd48652b1a3b81b628e54c3d9b423d06ad56cea1ffccb094446444a",
+		"shadow":    "57536f6bd64cf645c4d4d6275551dd37e9dd1ad174f615043ba39e268c11a4ed",
+		"polygon":   "7604f8136d285ab35b7b84ca24342b231eff87eaf64e78c367b87ee79c84d971",
+		"triangles": "fce6cc7922a26229316fc8ed989e84738b58e3933af221e3ace2b0f4baacb45e",
+		"gradient":  "7eba9840bdb06b71211ce023a4345988cc431ed9264f8e19b2129f5f975aa69c",
+		"hsv":       "319e2c403240343b5fb0a1fb3e9831fa61901ba15e4adc6ecc63ec527df57b40",
+		"sphere":    "91a5be62436d33c921e018c3e6aa3226729568a2175bf124e5e5d9c4db125bb7",
+	}
+	check := func(name string, r *Raster) {
+		got := frameHash(r)
+		if golden[name] == "PENDING" {
+			t.Logf("%s: %s", name, got)
+			return
+		}
+		require.Equal(t, golden[name], got)
 	}
 	fill := NewRaster(64, 48)
 	fill.FillRect(3.5, 2.5, 30, 20, [4]float32{1, 0.5, 0.25, 0.75})
@@ -290,9 +424,43 @@ func TestGoldenFrames(t *testing.T) {
 	line := NewRaster(64, 48)
 	line.Line(4, 4, 60, 44, 2, [4]float32{1, 1, 1, 1})
 	line.Line(4, 40, 60, 8, 1, [4]float32{1, 0.6, 0, 1})
-	if got := frameHash(line); golden["line"] == "PENDING" {
-		t.Logf("line: %s", got)
-	} else {
-		require.Equal(t, golden["line"], got)
-	}
+	check("line", line)
+
+	ellipse := NewRaster(64, 48)
+	ellipse.Ellipse(32, 24, 24, 12, 0, [4]float32{0.9, 0.5, 0.1, 0.85})
+	ellipse.Ellipse(16, 38, 8, 8, 1.5, [4]float32{0.2, 0.9, 0.4, 1})
+	check("ellipse", ellipse)
+
+	shadow := NewRaster(64, 48)
+	shadow.FillRect(0, 0, 64, 48, [4]float32{0.4, 0.4, 0.4, 1})
+	shadow.Shadow(12, 8, 40, 24, 5, 9, 0.6)
+	shape := [4]float32{8, 28, 36, 12}
+	shadow.BoxShadow(shape, 4, 5, [4]float32{1, 1, 1, 0.5}, shape, 4)
+	check("shadow", shadow)
+
+	polygon := NewRaster(64, 48)
+	polygon.Polygon([][2]float32{{8, 8}, {40, 16}, {56, 40}, {16, 38}}, [4]float32{0.3, 0.8, 0.5, 0.9})
+	polygon.Polygon([][2]float32{{24, 10}, {34, 10}, {29, 18}}, [4]float32{0.9, 0.3, 0.2, 1})
+	check("polygon", polygon)
+
+	triangles := NewRaster(64, 48)
+	triangles.Triangles(
+		[][2]float32{{6, 6}, {58, 6}, {58, 42}, {6, 42}, {6, 6}},
+		[][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}, {1, 1, 0, 1}, {1, 0, 0, 1}})
+	check("triangles", triangles)
+
+	gradient := NewRaster(64, 48)
+	gradient.Gradient(4, 4, 56, 40,
+		[4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1},
+		[4]float32{0, 0, 1, 1}, [4]float32{1, 1, 0, 1})
+	check("gradient", gradient)
+
+	hsv := NewRaster(64, 48)
+	hsv.HSVCircle(32, 24, 20, 0.9)
+	check("hsv", hsv)
+
+	sphere := NewRaster(64, 48)
+	sphere.Sphere(20, 24, 14, [3]float32{-0.4, 0.6, 0.7}, [4]float32{0.95, 0.45, 0.1, 1})
+	sphere.Sphere(46, 24, 10, [3]float32{0, 0, 1}, [4]float32{0.2, 0.5, 0.9, 1})
+	check("sphere", sphere)
 }
