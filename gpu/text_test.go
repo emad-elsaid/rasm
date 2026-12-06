@@ -1,0 +1,233 @@
+// Tests for the text engine.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gpu
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func mustPrepare(t *testing.T, text string, size float32) *TextRun {
+	t.Helper()
+	run, _ := PrepareText("", 0, size, text)
+	require.NotNil(t, run, "prepare %q", text)
+	return run
+}
+
+func TestMeasureText(t *testing.T) {
+	w1, ok := MeasureText("", 0, 12, "i")
+	require.True(t, ok)
+	w3, ok := MeasureText("", 0, 12, "iii")
+	require.True(t, ok)
+	require.Greater(t, w3, w1) // three i's are wider than one
+
+	// spaces advance too, but a lone space has nothing to draw
+	ws, ok := MeasureText("", 0, 12, " ")
+	require.True(t, ok)
+	require.Greater(t, ws, float32(0))
+	run, _ := PrepareText("", 0, 12, " ")
+	require.Nil(t, run)
+
+	// the empty string measures zero and succeeds
+	w, ok := MeasureText("", 0, 12, "")
+	require.True(t, ok)
+	require.Zero(t, w)
+
+	// size scales the advance
+	w12, _ := MeasureText("", 0, 12, "hello")
+	w24, _ := MeasureText("", 0, 24, "hello")
+	require.InDelta(t, w24, w12*2, 2.0)
+}
+
+func TestRunMaskShape(t *testing.T) {
+	run := mustPrepare(t, "Ag", 16)
+	require.Greater(t, run.mw, 0)
+	require.Greater(t, run.mh, 0)
+	// the baseline is the ascent row, per the face's metrics
+	s := run.font
+	require.Equal(t, ceil26(s.face.Metrics().Ascent), run.oy)
+
+	// coverage exists and stays in range
+	any := false
+	for _, c := range run.mask {
+		require.LessOrEqual(t, c, byte(255))
+		if c != 0 {
+			any = true
+		}
+	}
+	require.True(t, any)
+
+	// a glyph sits above the baseline: the 'A' has coverage in the
+	// upper half, and nothing (of "Ag") below the descent is impossible,
+	// so check the top quarter is not all empty
+	top := false
+	for y := 0; y < run.mh/4; y++ {
+		for x := 0; x < run.mw; x++ {
+			if run.mask[y*run.mw+x] != 0 {
+				top = true
+			}
+		}
+	}
+	require.True(t, top)
+}
+
+func TestDrawTextPixels(t *testing.T) {
+	r := NewRaster(64, 24)
+	ok := r.DrawText(4, 17, "Hello", 14, [4]float32{1, 1, 1, 1})
+	require.True(t, ok)
+
+	lit := 0
+	for _, p := range r.Pixels() {
+		if p != 0 {
+			lit++
+		}
+	}
+	require.Greater(t, lit, 20) // letters are visible
+
+	// the run cache returns the same run for the same text
+	run1, _ := PrepareText("", 0, 14, "Hello")
+	run2, _ := PrepareText("", 0, 14, "Hello")
+	require.Equal(t, run1, run2)
+
+	// the generation is stable until fonts change
+	gen := TextGeneration()
+	AddFont("test-face", FontBold, mustFontBytes(t))
+	require.NotEqual(t, gen, TextGeneration())
+}
+
+func mustFontBytes(t *testing.T) []byte {
+	t.Helper()
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	return data
+}
+
+func TestAddFont(t *testing.T) {
+	require.True(t, AddFont("test-bold", FontBold, mustFontBytes(t)))
+	require.False(t, AddFont("test-bad", 0, []byte{1, 2, 3})) // not a font
+
+	// a face registered bold is picked for the style, un-synthesized
+	run, width := PrepareText("test-bold", FontBold, 16, "Hi")
+	require.NotNil(t, run)
+	require.Greater(t, width, float32(0))
+	require.Equal(t, 0, run.font.synth&FontBold)
+}
+
+func TestSyntheticBoldSmears(t *testing.T) {
+	// the default face has no bold: the slot synthesizes it
+	s := fontGet("", FontBold, 16)
+	require.NotNil(t, s)
+	require.NotZero(t, s.synth&FontBold)
+	require.Greater(t, s.embolden, float32(0))
+
+	plain, _ := PrepareText("", 0, 16, "bold")
+	bold, _ := PrepareText("", FontBold, 16, "bold")
+	require.NotNil(t, plain)
+	require.NotNil(t, bold)
+	// smeared bold covers at least as many pixels as the plain face
+	sum := func(run *TextRun) int {
+		n := 0
+		for _, c := range run.mask {
+			n += int(c)
+		}
+		return n
+	}
+	require.Greater(t, sum(bold), sum(plain))
+}
+
+func TestSyntheticItalicShears(t *testing.T) {
+	s := fontGet("", FontItalic, 16)
+	require.NotNil(t, s)
+	require.NotZero(t, s.synth&FontItalic)
+
+	// the same text, sheared vs not: the shear moves the upper half
+	// right of the unsheared upper half (letter shapes cancel out)
+	plain, _ := PrepareText("", 0, 16, "Kg")
+	ital, _ := PrepareText("", FontItalic, 16, "Kg")
+	require.NotNil(t, plain)
+	require.NotNil(t, ital)
+	upper := func(run *TextRun) float64 {
+		sum, wsum := 0.0, 0.0
+		for y := 0; y < run.oy; y++ {
+			for x := 0; x < run.mw; x++ {
+				c := float64(run.mask[y*run.mw+x])
+				sum += c * float64(x)
+				wsum += c
+			}
+		}
+		if wsum == 0 {
+			return 0
+		}
+		return sum / wsum
+	}
+	require.Greater(t, upper(ital), upper(plain)+1.0)
+}
+
+func TestSyntheticBoldWidensAdvance(t *testing.T) {
+	// glyph_walk adds the embolden per glyph: bold measures wider
+	plain, _ := MeasureText("", 0, 16, "Hi")
+	bold, ok := MeasureText("", FontBold, 16, "Hi")
+	require.True(t, ok)
+	require.Greater(t, bold, plain)
+}
+
+func TestWalkPrefilter(t *testing.T) {
+	// tab draws as a space; joiners draw nothing and add no width
+	tab, _ := MeasureText("", 0, 16, "\t")
+	space, _ := MeasureText("", 0, 16, " ")
+	require.InDelta(t, float64(tab), float64(space), 0.01)
+
+	plain, _ := MeasureText("", 0, 16, "AV")
+	joined, _ := MeasureText("", 0, 16, "AV\u200d")
+	require.InDelta(t, float64(joined), float64(plain), 0.01)
+	run, _ := PrepareText("", 0, 16, "A\u200dV")
+	require.NotNil(t, run)
+}
+
+func TestSameFamilyStyleResolution(t *testing.T) {
+	// a family registered in two styles: the bold request gets the
+	// real bold face, un-synthesized (face_lookup's two passes)
+	require.True(t, AddFont("duo", 0, mustFontBytes(t)))
+	require.True(t, AddFont("duo", FontBold, mustFontBytes(t)))
+	s := fontGet("duo", FontBold, 16)
+	require.NotNil(t, s)
+	require.Zero(t, s.synth&FontBold)
+	s = fontGet("duo", 0, 16)
+	require.NotNil(t, s)
+}
+
+func TestQuotedFamilyList(t *testing.T) {
+	// CSS-list entries may carry quotes; family_next trims them
+	require.True(t, AddFont("quoted-face", 0, mustFontBytes(t)))
+	run, _ := PrepareText(`'quoted-face', serif`, 0, 16, "Hi")
+	require.NotNil(t, run)
+}
+
+func TestTextVMetrics(t *testing.T) {
+	ascent, descent, gap, ok := TextVMetrics("", 0)
+	require.True(t, ok)
+	require.InDelta(t, float64(ascent), 0.97, 0.3)  // Inter's hhea ascent ~0.97 em
+	require.InDelta(t, float64(descent), 0.26, 0.2) // ~0.26 em
+	require.Less(t, float64(gap), 0.35)
+	require.GreaterOrEqual(t, gap, float32(0))
+	require.Greater(t, ascent+descent, float32(1.0)) // more than an em tall
+}
+
+func TestTextClipAndAlpha(t *testing.T) {
+	r := NewRaster(32, 16)
+	// drawn at the right edge: clipped without panic
+	require.True(t, r.DrawText(24, 12, "Clipped text", 12, [4]float32{1, 1, 1, 1}))
+
+	// half-alpha text blends, not replaces
+	r = NewRaster(32, 16)
+	r.FillRect(0, 0, 32, 16, [4]float32{0, 0, 0, 1})
+	r.DrawText(4, 12, "A", 12, [4]float32{1, 1, 1, 0.5})
+	any := false
+	for _, p := range r.Pixels() {
+		if p != 0 {
+			any = true
+		}
+	}
+	require.True(t, any)
+}

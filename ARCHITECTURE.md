@@ -26,8 +26,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (pixmap/image, NV12, end_frame_region) | `gpu/image.go` | **done** |
 | `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
-| `gpu/intern/gpu_fonts.c` | `gpu/text.go` via x/image | todo (phase 3) |
-| `gpu/include/GPU_raster.h` (text API) | deferred with the fonts | todo |
+| `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
+| `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup) | deferred: AddFont + the embedded Inter | todo |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `core/intern/rct.c` (kit-used subset + minmax/union growth) | `core/rct.go` | **done** |
 | `core/intern/string.c` (strcasecmp, strcasecmp_natural, str_format_byte_unit) | `core/str.go` | **done** |
@@ -112,6 +112,19 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    C's linked list with a current pointer has identical observable
    behavior: push prunes redo, undo stops at the first state, redo at
    the last.
+24. **Text: stb_truetype/FreeType became `x/image/font/opentype`.** The
+   slot/run design, the measure walk, the mask layout, the smear, the
+   shear and the underline are ported math; the rasterizer is Go's.
+   The run cache is a map (the C's open-addressed table is a C memory
+   artifact); the quarter-pixel phase cache is unnecessary (Glyph
+   rasterizes at the sub-pixel dot); slots never evict (GC); the
+   font-folder index is deferred — resolution is by registered name
+   (AddFont) then the embedded Inter, and a missing style is
+   synthesized, as the C's list_faces does for its named faces.
+   Color glyphs (COLR/CBDT) are not handled yet. The smear is applied
+   to the composited row rather than per glyph before compositing —
+   identical when neighboring ink is farther apart than the smear
+   (the normal case at UI sizes), review-verified as low risk.
 
 ## Verification
 
@@ -146,7 +159,11 @@ From AGENTS.md port order. Mark only what is truly done.
    the fuzzy string search (Damerau-Levenshtein, word initials, the
    recent-searches cache), the text edit undo stack, and float
    precision display.
-3. gpu text engine (x/image substitution)
+3. **text engine** — **done, under review**: the slot cache, the run
+   cache, coverage masks (synthetic bold smear, italic shear,
+   underline), measure, vmetrics, AddFont, and the embedded Inter
+   (the same font bytes as upstream). Remaining: the font folder
+   index for by-name platform families.
 4. kit node tree + properties + layout
 5. kit input rules (interface_handlers.cc semantics)
 6. kit widget drawing + theme + undo

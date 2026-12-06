@@ -41,6 +41,10 @@ type Raster struct {
 
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
+
+	// the font DrawText draws with (BUI_raster_set_font)
+	fontFamily string
+	fontFlags  int
 }
 
 // paint is a color packed for the frame's alpha mode.
