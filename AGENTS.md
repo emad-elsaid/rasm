@@ -1,0 +1,98 @@
+# Agent Guide: bui-go
+
+A faithful, pure-Go port of BUI: Blender's UI engine (node tree, layout,
+input rules, widget drawing) decoupled from Blender. No cgo, ever. Long
+horizon: a GPU backend drawing the same instance stream as the CPU raster.
+
+## Golden rules
+
+1. Pure Go only. stdlib, `golang.org/x/*`, and pure-Go third-party deps.
+   No cgo, no CMake, no vendored C.
+2. Faithful: pixels and interaction must match upstream. When unsure,
+   read the C source, don't guess.
+3. Upstream reference lives at `../BUI` (sibling clone of
+   `github.com/ppmpreetham/BUI`, default branch `main`).
+4. This is a derivative of GPL-3.0 code: the port stays GPL-3.0-or-later.
+   Every source file carries the SPDX header.
+
+## Build & run
+
+```bash
+go build ./...        # build everything
+go test ./...         # all tests, headless, no display needed
+go test -race ./...   # race detector
+go vet ./...          # lints
+gofmt -w .            # format
+go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
+```
+
+## Layout (mirrors upstream dirs)
+
+```
+core/   blenlib subset: rects, color math, string search, expr evaluator
+gpu/    software raster, damage tiles, text (x/image based)
+kit/    node tree, properties, layout, input, widget drawing, window hosts
+types/  theme structs and kit data types
+cmd/    demos and tools
+```
+
+## Porting workflow
+
+1. Read the whole C file in `../BUI` before porting it. Port it whole,
+   never piecemeal from memory.
+2. One C file → one Go file, same stem: `gpu/intern/gpu_raster.c` →
+   `gpu/raster.go`; `kit/intern/kit_widgets.c` → `kit/widgets.go`.
+3. Translate names mechanically: `GPU_raster_new` → `NewRaster`,
+   snake_case → CamelCase. Keep structure and math recognizable.
+4. Mark every deliberate substitution with a one-line comment referencing
+   the C original. No multiline comments, ever; one short line or none.
+5. After each ported file: `gofmt`, `go vet`, tests green.
+6. Update the checklist in ARCHITECTURE.md: mark the file `done`, note any
+   deviations in the deviations column.
+7. After a set of changes: run a subagent to review the port against the
+   C source, then fix what it finds.
+
+## Substitution policy
+
+Ported code stays faithful. Vendored C is replaced, not ported:
+
+| Upstream C | Here |
+| --- | --- |
+| FreeType 4.9MB | `golang.org/x/image/font/sfnt` + `go-text/typesetting` |
+| stb_truetype | `golang.org/x/image/font` |
+| nanosvg (icons) | rasterize 781 SVGs once with `oksvg`, commit the bitmaps |
+| zlib, jpeg, tiff, webp, png codecs | stdlib `image/*` + `x/image` |
+| dav1d/libavif, libjxl | dropped (no pure-Go decoder) |
+| highway (SIMD) | plain Go; revisit with SIMD intrinsics later |
+| X11 host | `jezek/xgb` (pure Go X protocol) |
+| Wayland host | XWayland for now; pure-Go Wayland later |
+| Win32 host | `x/sys/windows` syscalls, later |
+| Cocoa host | out of scope for now |
+| D3D11/D3D12/OpenGL | later: GPU backend via syscall-loaded GL/Vulkan |
+
+## Testing
+
+- Headless only: every test renders into a frame buffer; no display.
+- Golden pixel tests: sha256 of the frame buffer bytes, table-driven,
+  golden hashes inline in the test file.
+- Interaction tests: synthetic input on a Context, the shape of upstream's
+  `ui.NewTester`.
+- Assertions: `testify/require`. Table-driven, `t.Run` subtests,
+  tests live beside their sources.
+
+## Port order
+
+Bottom-up so every layer is testable on the one below:
+
+1. `gpu` raster core (this phase): frame buffer, coverage shapes, damage
+2. `core` blenlib subset
+3. `gpu` text engine
+4. `kit` node tree + properties + layout
+5. `kit` input rules (Blender's `interface_handlers.cc` semantics)
+6. `kit` widget drawing + theme + undo
+7. `kit` X11 window host
+8. editors: panels, menus, pie menus, text areas, trees, canvas, node editor
+9. the declarative `ui` facade
+10. GPU backend (same drawing API, new instance stream consumer)
+
+ARCHITECTURE.md tracks per-file progress.

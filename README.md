@@ -1,0 +1,27 @@
+# bui-go
+
+A faithful port of [BUI](https://github.com/ppmpreetham/BUI) to pure Go.
+
+BUI is Blender's UI engine, decoupled from Blender: a C runtime that holds a
+widget tree, lays it out, handles input by Blender's rules and draws it. This
+project re-implements it in Go with **no cgo**, keeping pixel- and
+behavior-fidelity with upstream where feasible.
+
+## Why
+
+- One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works
+- GC replaces the kit's retain/release tables and the cgo handle registries
+- Long horizon: a GPU backend drawing the same instance stream as the raster
+- It follows the same pattern as my other pure-Go rewrites (`alpm`, `stow`,
+  `diffutils` in [fest](https://github.com/emad-elsaid/fest))
+
+## Status
+
+Early. Phase 1 (raster core) in progress. The full per-file checklist and
+phase plan live in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## License
+
+GPL-3.0-or-later. This is a translation of Blender's and BUI's GPL code, so
+the port inherits the license. Blender is a trademark of the Blender
+Foundation; this project is independent of both Blender and BUI.
