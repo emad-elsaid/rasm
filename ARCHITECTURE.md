@@ -38,7 +38,12 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | **done** |
 | `kit/intern/kit_core.c` (nodes, tree ops, refs, property model) + `kit_intern.h` structs | `kit/core.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** (under review) |
-| `kit/intern/kit_core.c` (layout passes, views, undo, anim, popups) | `kit/` | todo |
+| `kit/intern/kit_core.c` (layout passes, damage walk, draw tree) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
+| `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme_gen.go` | **done** (generated) |
+| `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
+| `kit/intern/kit_core.c` (views, undo, anim, popups, input) | `kit/` | todo |
+| `kit/intern/kit_draw.c` (widget base drawing, icons, shadows) | `kit/` | todo |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
@@ -168,6 +173,11 @@ From AGENTS.md port order. Mark only what is truly done.
    (the same font bytes as upstream). Remaining: the font folder
    index for by-name platform families.
 4. **kit node tree** — **in progress**: Node and Class vtables,
+   tree ops, the property model, Context and damage; the theme (both
+   Blender presets, generated), the metrics and clip stack, the
+   layout passes (natural/arrange/damage_moved), the container
+   classes (column, row, split, grid), label, separator, box, the
+   text-in-rect with ellipsis, and the draw tree. Remaining:
    tree ops with the detach/accept hooks, the ref hooks, the property
    model (flag props, the generic keys, class hooks), the value
    helpers, Context with damage bookkeeping, the hit test and the

@@ -24,10 +24,11 @@ type Context struct {
 	TipRect    Rect
 
 	// damage bookkeeping
-	LayoutDirty bool
-	FullDirty   bool
-	Dirty       []Rect // BK_MAX_DIRTY was a C bound; Go grows
-	Cursor      int
+	LayoutDirty  bool
+	ArrangeEpoch int // the measure epoch this context last arranged at
+	FullDirty    bool
+	Dirty        []Rect // BK_MAX_DIRTY was a C bound; Go grows
+	Cursor       int
 
 	InInput int // input scope marker (undo grouping)
 	// the popups' stacking serial, the undo stack and the animation
@@ -231,16 +232,6 @@ func ScrollTake(rem *float32, px float32) int {
 func ScrollAtEnd(pos, max int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= max)
 }
-
-// Unit is bk_unit: U.widget_unit in pixels. The scale machinery
-// arrives with the theme port; 20 px is Blender's default.
-var unitPx = 20
-
-// SetScale is BK_set_scale (the theme port completes it).
-func SetScale(scale float32) { unitPx = int(20*scale + 0.5) }
-
-// Unit is BK_unit.
-func Unit() int { return unitPx }
 
 func maxi(a, b int) int {
 	if a > b {

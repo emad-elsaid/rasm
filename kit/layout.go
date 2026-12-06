@@ -1,0 +1,344 @@
+// The layout passes: natural size, arrangement, and the moved-rect
+// damage walk. Faithful port of bk_natural, bk_arrange and
+// damage_moved from upstream kit/intern/kit_core.c, plus the
+// container classes from kit_widgets.c (column, row, split, grid).
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+// Natural is bk_natural: the node's measured size, cached on the epoch.
+func Natural(n *Node) (w, h int) {
+	if n.NatGen != gEpoch {
+		w, h = 4*Unit(), Unit()
+		if n.Class.Measure != nil {
+			withTextScale(n, func() { w, h = n.Class.Measure(n) })
+			if n.FontScale > 1 { // taller text needs a taller widget
+				h = maxi(h, int(float32(h)*n.FontScale+0.5))
+			}
+		}
+		if n.Geom != nil { // Tk width=/height=, Qt fixed size
+			if n.Geom.Reqw > 0 {
+				w = n.Geom.Reqw
+			}
+			if n.Geom.Reqh > 0 {
+				h = n.Geom.Reqh
+			}
+		}
+		n.NatW, n.NatH = w, h
+		n.NatGen = gEpoch
+	}
+	return n.NatW, n.NatH
+}
+
+var arrangeAll bool // a layout after a measure epoch change
+
+// ArrangeAll notes that the next layout arranges everything. A
+// measure epoch change (theme, scale, font) does this too: the
+// context's arrange epoch lags the measure epoch.
+
+// Arrange is bk_arrange: place the node; its class places its children.
+func Arrange(n *Node, x, y, w, h int) {
+	if !arrangeAll && n.Flags&NFArrange == 0 && n.X == x && n.Y == y && n.W == w && n.H == h {
+		return // nothing it places from changed
+	}
+	n.Flags &^= NFArrange
+	if n.Flags&NFEvents != 0 && (n.X != x || n.Y != y || n.W != w || n.H != h) {
+		n.Flags |= NFConfigured // reported after layout (Tk's <Configure>)
+		configurePending = true
+	}
+	n.X, n.Y, n.W, n.H = x, y, w, h
+	if n.Class.Arrange != nil {
+		n.Class.Arrange(n)
+	}
+}
+
+// configurePending is bk_configure_pending.
+var configurePending bool
+
+// ConfigurePending is BK's global flag: events nodes report geometry.
+func ConfigurePending() bool { return configurePending }
+
+// damageMoved is damage_moved: the layout tags each node whose place
+// on screen changed — its old and new places are damaged, nothing else
+// is. The same walk sets each node's reach: how far past its rect it
+// and its kids draw.
+func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
+	shown = shown && n.Visible()
+	popup := n.Class.Flags&(ClsPopup) != 0
+	inPopup = inPopup || popup
+	now := Rect{}
+	if shown {
+		now = n.nodeRect()
+	}
+	if now != n.Shown {
+		m := damageMargin(n, inPopup)
+		ctx.damageGrown(n.Shown, m)
+		ctx.damageGrown(now, m)
+		n.Shown = now
+	}
+	reach := damageMargin(n, popup)
+	for _, k := range n.Kids {
+		r := ctx.damageMoved(k, shown, inPopup)
+		if shown && k.Visible() && n.Class.DrawTree == nil {
+			reach = maxi(reach, maxi(maxi(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
+				maxi(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
+		}
+	}
+	n.Reach = reach
+	return reach
+}
+
+// Layout is the frame's layout pass: arrange the root (and header),
+// then damage every moved rect. The C does this in bk_window_* frame
+// loops; here it is one call a host makes after a relayout request.
+func (ctx *Context) Layout() {
+	if !ctx.LayoutDirty {
+		return
+	}
+	ctx.LayoutDirty = false
+	// a measure epoch change arranges everything, rect or no
+	if ctx.ArrangeEpoch != gEpoch {
+		arrangeAll = true
+	}
+	defer func() { ctx.ArrangeEpoch = gEpoch; arrangeAll = false }()
+	if ctx.Root == nil {
+		return
+	}
+	w, h := Natural(ctx.Root)
+	// fill the frame: the root takes what the host gives; the host
+	// tells us the size (a window would). Here the frame's raster size.
+	fw, fh := Active.R.Width(), Active.R.Height()
+	_ = w
+	_ = h
+	Arrange(ctx.Root, 0, 0, fw, fh)
+	ctx.damageMoved(ctx.Root, true, false)
+	if ctx.Header != nil {
+		_, hh := Natural(ctx.Header)
+		Arrange(ctx.Header, 0, 0, fw, hh)
+		ctx.damageMoved(ctx.Header, true, false)
+	}
+	arrangeAll = false
+}
+
+// -- the container classes (kit_widgets.c) ----------------------------
+
+// stackGap is stack_gap.
+func stackGap(n *Node, row bool) int {
+	if n.Flags&NFAlign != 0 {
+		return 0
+	}
+	if n.Spacing >= 0 {
+		return n.Spacing
+	}
+	if n.Class.Name == "split" {
+		return iround(0.4 * float32(Unit())) // Layout::split: columnspace
+	}
+	if row {
+		return spaceX()
+	}
+	return spaceY()
+}
+
+// joinCorners is join_corners: aligned stacks round only their ends.
+func joinCorners(n *Node, i, count, first, last int) int {
+	if n.Flags&NFAlign == 0 || count == 1 {
+		return n.Corners
+	}
+	c := 0
+	if i == 0 {
+		c |= first
+	}
+	if i == count-1 {
+		c |= last
+	}
+	return c & n.Corners
+}
+
+func columnMeasure(n *Node) (int, int) {
+	gap, p := stackGap(n, false), n.Padding
+	w, h, count := 0, 0, 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		cw, ch := Natural(c)
+		w = maxi(w, cw)
+		h += ch
+		if count > 0 {
+			h += gap
+		}
+		count++
+	}
+	return w + 2*p, h + 2*p
+}
+
+func columnArrange(n *Node) {
+	gap, p := stackGap(n, false), n.Padding
+	// spare height goes to the children marked `fill`
+	count, used, fills := 0, 0, 0
+	for _, c := range n.Kids {
+		if c.Visible() {
+			_, ch := Natural(c)
+			count++
+			used += ch
+			if c.Fill != 0 {
+				fills++
+			}
+		}
+	}
+	spare := 0
+	if fills > 0 {
+		spare = maxi(0, n.H-2*p-used-gap*maxi(0, count-1))
+	}
+	y := n.Y + p
+	k := 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		c.Corners = joinCorners(n, k, count, CnrTL|CnrTR, CnrBL|CnrBR)
+		_, ch := Natural(c)
+		if c.Fill != 0 && fills > 0 {
+			extra := spare / fills
+			ch += extra
+			spare -= extra
+			fills--
+		}
+		Arrange(c, n.X+p, y, n.W-2*p, ch)
+		y += ch + gap
+		k++
+	}
+}
+
+func rowMeasure(n *Node) (int, int) {
+	gap, p := stackGap(n, true), n.Padding
+	w, h, count := 0, 0, 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		cw, ch := Natural(c)
+		w += cw
+		if count > 0 {
+			w += gap
+		}
+		h = maxi(h, ch)
+		count++
+	}
+	return w + 2*p, h + 2*p
+}
+
+func rowArrange(n *Node) {
+	gap, p := stackGap(n, true), n.Padding
+	count, fixed := 0, 0
+	total := float32(0)
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		count++
+		if c.Weight <= 0 { // weight 0: natural width (icon buttons)
+			cw, _ := Natural(c)
+			fixed += cw
+		} else {
+			total += c.Weight
+		}
+	}
+	if count == 0 {
+		return
+	}
+	avail := float32(maxi(0, n.W-2*p-gap*(count-1)-fixed))
+	if total <= 0 {
+		total = 1
+	}
+	x := float32(n.X + p)
+	k := 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		c.Corners = joinCorners(n, k, count, CnrTL|CnrBL, CnrTR|CnrBR)
+		var cw float32
+		if c.Weight <= 0 {
+			nw, _ := Natural(c)
+			cw = float32(nw)
+		} else {
+			cw = avail * c.Weight / total
+		}
+		x0, x1 := iround(x), iround(x+cw)
+		Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p)
+		x += cw + float32(gap)
+		k++
+	}
+}
+
+func gridMeasure(n *Node) (int, int) {
+	cols := maxi(1, n.Columns)
+	gap := spaceX()
+	if n.Flags&NFAlign != 0 {
+		gap = 0
+	}
+	cw, h, rowh, k, rows := 0, 0, 0, 0, 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		w, hh := Natural(c)
+		cw = maxi(cw, w)
+		rowh = maxi(rowh, hh)
+		k++
+		if k%cols == 0 {
+			h += rowh
+			rowh = 0
+			rows++
+		}
+	}
+	if k%cols != 0 {
+		h += rowh
+		rows++
+	}
+	return cw*cols + gap*(cols-1), h + spaceY()*maxi(0, rows-1)
+}
+
+func gridArrange(n *Node) {
+	cols := maxi(1, n.Columns)
+	gap := spaceX()
+	if n.Flags&NFAlign != 0 {
+		gap = 0
+	}
+	cw := float32(n.W-gap*(cols-1)) / float32(cols)
+	y := n.Y
+	k, rowh := 0, 0
+	for _, c := range n.Kids {
+		if !c.Visible() {
+			continue
+		}
+		_, h := Natural(c)
+		col := k % cols
+		x0 := iround(float32(n.X) + float32(col)*(cw+float32(gap)))
+		x1 := iround(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
+		Arrange(c, x0, y, x1-x0, h)
+		rowh = maxi(rowh, h)
+		if col == cols-1 {
+			y += rowh + spaceY()
+			rowh = 0
+		}
+		k++
+	}
+}
+
+func gridInit(n *Node) { n.Columns = 2 }
+
+var (
+	columnClass = &Class{Name: "column", Measure: columnMeasure, Arrange: columnArrange}
+	rowClass    = &Class{Name: "row", Measure: rowMeasure, Arrange: rowArrange}
+	splitClass  = &Class{Name: "split", Measure: rowMeasure, Arrange: rowArrange}
+	gridClass   = &Class{Name: "grid", Init: gridInit, Measure: gridMeasure, Arrange: gridArrange}
+)
+
+func init() {
+	RegisterClass(columnClass)
+	RegisterClass(rowClass)
+	RegisterClass(splitClass)
+	RegisterClass(gridClass)
+}

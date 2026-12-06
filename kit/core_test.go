@@ -8,14 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// a plain container class, as the C's zero slots behave
-var colClass = &Class{Name: "column"}
-var rowClass = &Class{Name: "row"}
-
-func init() {
-	RegisterClass(colClass)
-	RegisterClass(rowClass)
-}
+// the real classes registered by the package carry the tests
 
 func TestNewNodeDefaults(t *testing.T) {
 	n := NewNode("column")
