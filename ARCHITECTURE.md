@@ -34,8 +34,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
 | `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
 | `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
-| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | todo |
-| `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | todo |
+| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | **done** |
+| `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | **done** |
 | `kit/intern/*` | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
@@ -104,6 +104,14 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    `StrcasecmpNatural` does not stop at an embedded NUL (C strings
    cannot contain one); `Rctf` NaN bounds keep the first operand as
    C's if-forms do (Union is if-form, Isect's ternaries are equivalent).
+22. **Search: C++ templates became Go generics** (`StringSearch[T]`);
+   the LinearAllocator became Go strings (words are substrings of one
+   lowered copy); MultiValueMap became map + insertion-ordered slices;
+   scoring is serial, the same edit BUI made upstream of Blender's TBB.
+23. **Undo: the ListBase of text states became a slice + index.** The
+   C's linked list with a current pointer has identical observable
+   behavior: push prunes redo, undo stops at the first state, redo at
+   the last.
 
 ## Verification
 
@@ -132,12 +140,12 @@ From AGENTS.md port order. Mark only what is truly done.
    all analytic shapes, images (ARGB and NV12), end_frame_region, the
    texture registry and textured meshes. Remaining: text runs and the
    sink seam.
-2. **core blenlib subset** — **in progress**: rects (rcti/rctf),
+2. **core blenlib subset** — **done, under review**: rects (rcti/rctf),
    strcasecmp and natural order, byte unit formatting, UTF-8 cursor
-   stepping, wcwidth (frozen table), the pylike expression evaluator
-   (stack machine, constant folding, ternary, chained comparisons,
-   emulated fenv error flags). Remaining: fuzzy string search, the
-   text edit undo stack, float precision display.
+   stepping, wcwidth (frozen table), the pylike expression evaluator,
+   the fuzzy string search (Damerau-Levenshtein, word initials, the
+   recent-searches cache), the text edit undo stack, and float
+   precision display.
 3. gpu text engine (x/image substitution)
 4. kit node tree + properties + layout
 5. kit input rules (interface_handlers.cc semantics)

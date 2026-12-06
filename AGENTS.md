@@ -51,6 +51,13 @@ cmd/    demos and tools
    deviations in the deviations column.
 7. After a set of changes: run a subagent to review the port against the
    C source, then fix what it finds.
+8. C one-liners that do two things are where ports break. Chained
+   assignments (`int start = s->a = s->b->size()`), read-then-write
+   expressions, and do-whiles with side conditions have caused every
+   real port bug so far (two `last_jmp = ops.size()` stale reads, a
+   step-prev decoding the wrong position, an inverted jump condition).
+   Expand them into explicit Go steps, then re-read the C line before
+   moving on.
 
 ## Substitution policy
 
