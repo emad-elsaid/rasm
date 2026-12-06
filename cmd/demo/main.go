@@ -95,9 +95,9 @@ func main() {
 	// pie-menu ring sketch
 	for i := 0; i < 6; i++ {
 		a := float64(i) * math.Pi / 3
-		r.Circle(370+28*float32(math.Cos(a)), 78+28*float32(math.Sin(a)), 5, 0, themeAccent)
+		r.Circle(355+22*float32(math.Cos(a)), 204+22*float32(math.Sin(a)), 5, 0, themeAccent)
 	}
-	r.Circle(370, 78, 5, 1.5, [4]float32{0.9, 0.9, 0.9, 1})
+	r.Circle(355, 204, 5, 1.5, [4]float32{0.9, 0.9, 0.9, 1})
 
 	// progress bar
 	r.FrameRect(36, 260, 260, 14, 1, [4]float32{0x39 / 255.0, 0x39 / 255.0, 0x3b / 255.0, 1})
@@ -108,7 +108,7 @@ func main() {
 	for y := 0; y < H; y++ {
 		for x := 0; x < W; x++ {
 			v := pix[y*W+x]
-			img.SetNRGBA(x, y, color.NRGBA{R: byte(v >> 16), G: byte(v >> 8), B: byte(v)})
+			img.SetNRGBA(x, y, color.NRGBA{R: byte(v >> 16), G: byte(v >> 8), B: byte(v), A: 255})
 		}
 	}
 	out := "/tmp/opencode/bui-demo.png"
