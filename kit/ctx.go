@@ -1,0 +1,258 @@
+// The context: the root of a node tree, the damage bookkeeping and the
+// hit test. Faithful port of the context parts of upstream
+// kit/intern/kit_core.c (damage_moved, bk_ctx_request, bk_hit).
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+// Context is BKContext: a root node, a host, and the interaction state.
+type Context struct {
+	Root   *Node
+	Header *Node
+	Host   Host
+	User   any // the binding's own pointer (BK_context_set_user)
+
+	Hover, Grab, Focus, Modal *Node
+
+	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
+
+	// tooltip state
+	TipNode    *Node
+	TipX, TipY int
+	TipSerial  int
+	TipShown   int
+	TipRect    Rect
+
+	// damage bookkeeping
+	LayoutDirty bool
+	FullDirty   bool
+	Dirty       []Rect // BK_MAX_DIRTY was a C bound; Go grows
+	Cursor      int
+
+	InInput int // input scope marker (undo grouping)
+	// the popups' stacking serial, the undo stack and the animation
+	// list arrive with their ports.
+}
+
+var contexts []*Context // g_contexts
+
+// NewContext is BK_context_new: the tree's root claims this context.
+func NewContext(root *Node) *Context {
+	ctx := &Context{
+		Root:        root,
+		Cursor:      CursorDefault,
+		LayoutDirty: true,
+		FullDirty:   true,
+	}
+	if root != nil {
+		root.CtxRoot = ctx
+	}
+	contexts = append(contexts, ctx)
+	return ctx
+}
+
+// SetHost is BK_context_set_host.
+func (ctx *Context) SetHost(host Host) { ctx.Host = host }
+
+// SetUser is BK_context_set_user.
+func (ctx *Context) SetUser(user any) { ctx.User = user }
+
+// SetHeader is BK_context_set_header: a header column above the root.
+func (ctx *Context) SetHeader(header *Node) { ctx.Header = header }
+
+// forget is bk_forget: a subtree leaves the context's interaction state.
+func (ctx *Context) forget(subtree *Node) {
+	if ctx.Hover != nil && ctx.Hover.IsWithin(subtree) {
+		ctx.Hover = nil
+	}
+	if ctx.Grab != nil && ctx.Grab.IsWithin(subtree) {
+		ctx.Grab = nil
+	}
+	if ctx.Focus != nil && ctx.Focus.IsWithin(subtree) {
+		ctx.Focus.Edit = nil // an edited node stops editing when it goes
+		ctx.Focus = nil
+	}
+	if ctx.Modal != nil && ctx.Modal.IsWithin(subtree) {
+		ctx.Modal = nil
+	}
+}
+
+// emit delivers an event through the host.
+func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
+	if ctx.Host.Emit != nil {
+		ctx.Host.Emit(n, kind, ref, a, b)
+	}
+}
+
+// request is bk_ctx_request: schedule a render when anything is pending.
+func (ctx *Context) request() {
+	if ctx.Host.Request != nil && (ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0) {
+		ctx.Host.Request()
+	}
+}
+
+// dirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage.
+func (ctx *Context) dirtyRect(r Rect) {
+	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
+		return
+	}
+	if ctx.FullDirty {
+		return // everything is already dirty
+	}
+	// merging with the previous rect (tall widgets, as damage_push does)
+	// arrives with the frame loop
+	ctx.Dirty = append(ctx.Dirty, r)
+	ctx.request()
+}
+
+// damageGrown is damage_grown: the rect plus a margin joins the damage.
+func (ctx *Context) damageGrown(r Rect, m int) {
+	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
+		return
+	}
+	ctx.dirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
+}
+
+// damageForget is damage_moved with shown=false: a leaving subtree's
+// old places are damaged and its Shown cleared, top to bottom.
+func (ctx *Context) damageForget(n *Node, inPopup bool) {
+	if n.Shown.Xmax > n.Shown.Xmin && n.Shown.Ymax > n.Shown.Ymin {
+		ctx.damageGrown(n.Shown, damageMargin(n, inPopup))
+	}
+	n.Shown = Rect{}
+	for _, k := range n.Kids {
+		ctx.damageForget(k, inPopup || n.Class.Flags&(ClsPopup) != 0)
+	}
+}
+
+// classMargin is class_margin: what a node draws outside its rect.
+func classMargin(n *Node) int {
+	return maxi(3, int(ceil(n.Class.Overhang*float32(Unit())))+1)
+}
+
+// damageMargin is damage_margin: the class margin, a popup's with its
+// shadow. The shadow width arrives with the theme port; 6 matches the
+// C's minimum fallback.
+func damageMargin(n *Node, inPopup bool) int {
+	if inPopup {
+		const shadow = 6
+		return maxi(shadow, classMargin(n))
+	}
+	return classMargin(n)
+}
+
+// nodeInPopup reports whether n or an ancestor is a popup (the C's
+// node_in_popup: a class-flag walk, no context needed).
+func nodeInPopup(n *Node) bool {
+	for ; n != nil; n = n.Parent {
+		if n.Class.Flags&(ClsPopup) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// invalidate is bk_invalidate: what the node's rect shows goes.
+func invalidate(n *Node) {
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.damageGrown(n.nodeRect(), damageMargin(n, nodeInPopup(n)))
+	}
+}
+
+// invalidateReach is invalidate_reach: the node's whole reach goes.
+func invalidateReach(n *Node) {
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.damageGrown(n.nodeRect(), maxi(damageMargin(n, nodeInPopup(n)), n.Reach))
+	}
+}
+
+// relayout is bk_relayout: measure again and schedule a layout.
+func relayout(n *Node) {
+	stale(n)
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.LayoutDirty = true
+		ctx.request()
+	}
+}
+
+// contains is bk_contains: the point within the node's rect.
+func (n *Node) contains(x, y int) bool {
+	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
+}
+
+// clipExcludes is clip_excludes: a geometry clip rules the point out.
+func (n *Node) clipExcludes(x, y int) bool {
+	g := n.Geom
+	return g != nil && g.HasClip &&
+		(x < g.Clip[0] || y < g.Clip[1] || x >= g.Clip[0]+g.Clip[2] || y >= g.Clip[1]+g.Clip[3])
+}
+
+// Hit is bk_hit: the topmost interactive node at the point, or nil.
+func Hit(n *Node, x, y int) *Node {
+	if !n.Visible() || !n.contains(x, y) || n.clipExcludes(x, y) {
+		return nil
+	}
+	if n.Class.Hit != nil {
+		return n.Class.Hit(n, x, y)
+	}
+	for i := len(n.Kids) - 1; i >= 0; i-- {
+		if f := Hit(n.Kids[i], x, y); f != nil {
+			return f
+		}
+	}
+	if n.Class.Flags&(ClsInteractive) != 0 || n.Flags&NFEvents != 0 {
+		return n
+	}
+	return nil
+}
+
+// Hovered is bk_hovered.
+func (n *Node) Hovered() bool {
+	ctx := n.Ctx()
+	return ctx != nil && ctx.Hover == n && n.Enabled()
+}
+
+// Pressed is bk_pressed.
+func (n *Node) Pressed() bool {
+	ctx := n.Ctx()
+	return ctx != nil && ctx.Grab == n && ctx.Hover == n
+}
+
+// ScrollTake is bk_scroll_take: whole pixels out of a fractional
+// distance; the part below one pixel carries to the next event.
+func ScrollTake(rem *float32, px float32) int {
+	*rem += px
+	whole := int(*rem) // truncates toward zero, as the C
+	*rem -= float32(whole)
+	return whole
+}
+
+// ScrollAtEnd is bk_scroll_at_end.
+func ScrollAtEnd(pos, max int, px float32) bool {
+	return (px > 0 && pos <= 0) || (px < 0 && pos >= max)
+}
+
+// Unit is bk_unit: U.widget_unit in pixels. The scale machinery
+// arrives with the theme port; 20 px is Blender's default.
+var unitPx = 20
+
+// SetScale is BK_set_scale (the theme port completes it).
+func SetScale(scale float32) { unitPx = int(20*scale + 0.5) }
+
+// Unit is BK_unit.
+func Unit() int { return unitPx }
+
+func maxi(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func ceil(v float32) float32 {
+	i := int(v)
+	if v > float32(i) {
+		return float32(i + 1)
+	}
+	return float32(i)
+}

@@ -36,7 +36,10 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
 | `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | **done** |
 | `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | **done** |
-| `kit/intern/*` | `kit/` | todo (phases 4-8) |
+| `kit/intern/kit_core.c` (nodes, tree ops, refs, property model) + `kit_intern.h` structs | `kit/core.go` | **done** (under review) |
+| `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** (under review) |
+| `kit/intern/kit_core.c` (layout passes, views, undo, anim, popups) | `kit/` | todo |
+| `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
 ## Deviations from upstream
@@ -164,7 +167,12 @@ From AGENTS.md port order. Mark only what is truly done.
    underline), measure, vmetrics, AddFont, and the embedded Inter
    (the same font bytes as upstream). Remaining: the font folder
    index for by-name platform families.
-4. kit node tree + properties + layout
+4. **kit node tree** — **in progress**: Node and Class vtables,
+   tree ops with the detach/accept hooks, the ref hooks, the property
+   model (flag props, the generic keys, class hooks), the value
+   helpers, Context with damage bookkeeping, the hit test and the
+   scroll helpers. Remaining: layout passes, views, undo, anim,
+   popups, then the class files.
 5. kit input rules (interface_handlers.cc semantics)
 6. kit widget drawing + theme + undo
 7. X11 window host (xgb)
