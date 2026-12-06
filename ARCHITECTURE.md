@@ -27,8 +27,15 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_fonts.c` | `gpu/text.go` via x/image | todo (phase 3) |
-| `gpu/include/GPU_raster.h` (text API, sink seam) | deferred | todo |
-| `core/intern` (rct, color math, search, expr) | `core/` | todo (phase 2) |
+| `gpu/include/GPU_raster.h` (text API) | deferred with the fonts | todo |
+| `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
+| `core/intern/rct.c` (kit-used subset + minmax/union growth) | `core/rct.go` | **done** |
+| `core/intern/string.c` (strcasecmp, strcasecmp_natural, str_format_byte_unit) | `core/str.go` | **done** |
+| `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
+| `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
+| `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | todo |
+| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | todo |
+| `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | todo |
 | `kit/intern/*` | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
@@ -81,6 +88,22 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    image forget-log, `gpu_image_big`, render targets, effects, and the
    `bui_texture_view/changes/free_gen` seams — all only reachable from
    a GPU device.
+17. **Core: blenlib is Go-native where C was boilerplate.** Mutexes are
+   `sync.Mutex`, ghash is `map`, ListBase is slices, threadpools are
+   goroutines, `BLI_strdup` is the GC. Only real logic is ported.
+18. **Core: `tolower` is ASCII-only**, as C's default locale; UTF-8
+   bytes compare as themselves.
+19. **Core: the utf32 cursor variants and the CJK-ambiguous wcwidth
+   table are unused by the kit and not ported.**
+20. **Core: `BLI_str_cursor_step_next_utf8`'s C helpers**
+   (`BLI_str_find_next_char_utf8` etc.) became `unicode/utf8` decodes;
+   the skip conditions were re-derived from the C do-while loops and are
+   pinned by tests.
+21. **Core pathological-input notes** (review-verified): comparisons
+   return -1/0/1, not C's raw byte difference — same ordering;
+   `StrcasecmpNatural` does not stop at an embedded NUL (C strings
+   cannot contain one); `Rctf` NaN bounds keep the first operand as
+   C's if-forms do (Union is if-form, Isect's ternaries are equivalent).
 
 ## Verification
 
@@ -109,7 +132,11 @@ From AGENTS.md port order. Mark only what is truly done.
    all analytic shapes, images (ARGB and NV12), end_frame_region, the
    texture registry and textured meshes. Remaining: text runs and the
    sink seam.
-2. core blenlib subset
+2. **core blenlib subset** — **in progress**: rects (rcti/rctf),
+   strcasecmp and natural order, byte unit formatting, UTF-8 cursor
+   stepping, wcwidth (frozen table). Remaining: the expression
+   evaluator, fuzzy string search, the text edit undo stack, float
+   precision display.
 3. gpu text engine (x/image substitution)
 4. kit node tree + properties + layout
 5. kit input rules (interface_handlers.cc semantics)
