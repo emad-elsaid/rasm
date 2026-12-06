@@ -118,6 +118,27 @@ func main() {
 	r.HSVCircle(160, 374, 24, 1)
 	r.Sphere(240, 374, 14, [3]float32{-0.45, 0.6, 0.66}, [4]float32{0.95, 0.45, 0.10, 1})
 
+	// an image (procedural pixmap) and a mesh-drawn gradient quad
+	pm := &gpu.Pixmap{W: 24, H: 24, Format: gpu.PixmapARGB, PX: make([]uint32, 24*24)}
+	for y := 0; y < 24; y++ {
+		for x := 0; x < 24; x++ {
+			rr := int(float32(x) / 23 * 255)
+			bb := int(float32(y) / 23 * 255)
+			pm.PX[y*24+x] = 0xFF000000 | uint32(rr)<<16 | 0x3000 | uint32(bb)
+		}
+	}
+	r.DrawImage(292, 322, 50, 50, pm, nil, 1, 0)
+
+	whiteTex := gpu.TextureCreate(2, 2,
+		[]byte{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255}, 0)
+	defer gpu.TextureFree(whiteTex)
+	r.Mesh([]gpu.MeshVertex{
+		{X: 350, Y: 322, U: 0, V: 0, Col: 0xFF0000FF}, // red
+		{X: 412, Y: 322, U: 1, V: 0, Col: 0xFF00FF00}, // green
+		{X: 412, Y: 384, U: 1, V: 1, Col: 0xFFFF0000}, // blue
+		{X: 350, Y: 384, U: 0, V: 1, Col: 0xFF00FFFF}, // yellow
+	}, []uint16{0, 1, 2, 0, 2, 3}, whiteTex, 0, nil, 0, 0)
+
 	out := "/tmp/opencode/bui-demo.png"
 	f, err := os.Create(out)
 	if err != nil {

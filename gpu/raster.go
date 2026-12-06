@@ -379,6 +379,58 @@ func rowEqual(a, b []uint32) bool {
 	return true
 }
 
+// EndFrameRegion is EndFrame that only diffs tiles touching the region
+// that was redrawn: the rest of the frame is known to be unchanged, so a
+// partial redraw costs O(region), not O(window).
+func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
+	if r.fullDamage || rw <= 0 || rh <= 0 {
+		r.EndFrame()
+		return
+	}
+	r.damage = r.damage[:0]
+	tx0 := clampi(rx, 0, r.w) / tileW * tileW
+	ty0 := clampi(ry, 0, r.h) / tileH * tileH
+	tx1, ty1 := clampi(rx+rw, 0, r.w), clampi(ry+rh, 0, r.h)
+	for ty := ty0; ty < ty1; ty += tileH {
+		th := tileH
+		if ty+tileH > r.h {
+			th = r.h - ty
+		}
+		runX := -1
+		// one step past the last tile closes a run touching the right edge
+		for tx := tx0; tx < tx1+tileW; tx += tileW {
+			dirty := false
+			if tx < tx1 {
+				tw := tileW
+				if tx+tileW > r.w {
+					tw = r.w - tx
+				}
+				for y := ty; y < ty+th; y++ {
+					o := y*r.w + tx
+					if !rowEqual(r.pix[o:o+tw], r.prev[o:o+tw]) {
+						dirty = true
+						break
+					}
+				}
+			}
+			if dirty && runX < 0 {
+				runX = tx
+			} else if !dirty && runX >= 0 {
+				end := tx
+				if tx >= r.w {
+					end = r.w
+				}
+				r.damagePush(runX, ty, end-runX, th)
+				for y := ty; y < ty+th; y++ {
+					o := y*r.w + runX
+					copy(r.prev[o:o+end-runX], r.pix[o:o+end-runX])
+				}
+				runX = -1
+			}
+		}
+	}
+}
+
 // FillRect fills an axis-aligned rect, anti-aliased on fractional edges.
 func (r *Raster) FillRect(x, y, w, h float32, rgba [4]float32) {
 	r.fillRectKeep(x, y, w, h, rgba, r.alpha != 0)

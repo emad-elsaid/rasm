@@ -23,7 +23,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | --- | --- | --- |
 | `gpu/intern/gpu_raster.c` (frame, damage, clip, fill/round/circle/line, widget, widget_base) | `gpu/raster.go` | **done** |
 | `gpu/intern/gpu_raster.c` (ellipse, polygon, triangles, points, gradient, hsv_circle, sphere, shadow, box_shadow, erf/shadow_gauss/hsv helpers) | `gpu/raster.go` | **done** |
-| `gpu/intern/gpu_raster.c` (pixmap/image, mesh, texture registry, NV12) | `gpu/image.go`, `gpu/mesh.go` | todo |
+| `gpu/intern/gpu_raster.c` (pixmap/image, NV12, end_frame_region) | `gpu/image.go` | **done** |
+| `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
+| `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_fonts.c` | `gpu/text.go` via x/image | todo (phase 3) |
 | `gpu/include/GPU_raster.h` (text API, sink seam) | deferred | todo |
 | `core/intern` (rct, color math, search, expr) | `core/` | todo (phase 2) |
@@ -67,6 +69,18 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    draws all of it. When porting kit callers that pass fixed buffers
    (`kit_draw.c` passes `pts[32][2]` with `n < 32`), pass `pts[:n]` —
    and a short color slice panics instead of reading garbage.
+13. **`BUI_raster_image` is `DrawImage`.** `Image` was already taken by
+   the NRGBA export.
+14. **`BuiPixmap.px` union split into two fields:** `PX []uint32` for
+   premultiplied ARGB and `NV12 []byte` for video, selected by Format.
+   The C union-pun is an artifact of C, not a semantic.
+15. **`BUI_raster_mesh`'s `void *idx` + `BUI_MESH_INDEX32` flag became
+   two methods:** `Mesh` (uint16 indices, as Dear ImGui emits) and
+   `Mesh32`. The flag stays defined for source compatibility.
+16. **Deferred with the GPU phase:** `pixmap_key` (atlas names), the
+   image forget-log, `gpu_image_big`, render targets, effects, and the
+   `bui_texture_view/changes/free_gen` seams — all only reachable from
+   a GPU device.
 
 ## Verification
 
@@ -92,10 +106,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 From AGENTS.md port order. Mark only what is truly done.
 
 1. **raster core** — **in progress**: frame buffer, damage tiles, clip,
-   fill/frame/round rect, circle, line, widget, widget_base, ellipse,
-   polygon, triangles, points, gradient, hsv_circle, sphere, shadow,
-   box_shadow. Remaining: pixmap/image, mesh, texture registry, views
-   wiring, text runs.
+   all analytic shapes, images (ARGB and NV12), end_frame_region, the
+   texture registry and textured meshes. Remaining: text runs and the
+   sink seam.
 2. core blenlib subset
 3. gpu text engine (x/image substitution)
 4. kit node tree + properties + layout

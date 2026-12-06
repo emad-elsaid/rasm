@@ -1,0 +1,339 @@
+// Pixmap formats and image drawing.
+// Faithful port of the image half of upstream gpu/intern/gpu_raster.c.
+// The GPU-mode paths (atlas upload, pixmap_key, image forget-log) wait
+// for the GPU backend phase.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gpu
+
+// PixmapFormat selects the storage of a Pixmap.
+type PixmapFormat int
+
+const (
+	PixmapARGB      PixmapFormat = iota // premultiplied 0xAARRGGBB, stride W
+	PixmapNV12BT601                     // YCbCr 4:2:0, BT.601 (SD video)
+	PixmapNV12BT709                     // YCbCr 4:2:0, BT.709 (HD video)
+)
+
+// Image flags.
+const (
+	ImageNearest = 1 << 0 // nearest texel (CSS image-rendering: pixelated); else bilinear
+)
+
+// Pixmap is an image to draw: premultiplied ARGB words, or a video frame
+// in NV12 (W*H luma then W*H/2 interleaved chroma, limited range,
+// opaque). Key names the pixels for the GPU atlas: nonzero and unique
+// per content; Stream nonzero marks frames of one video stream.
+type Pixmap struct {
+	PX     []uint32 // PixmapARGB: the words
+	NV12   []byte   // NV12: luma then interleaved chroma
+	W, H   int
+	Key    uint64
+	Format PixmapFormat
+	Stream uint64 // 0: a still image
+}
+
+// kYuv holds the BT.601 and BT.709 limited-range coefficients, 16.16.
+var kYuv = [2][5]int{
+	{76309, 104597, 25675, 53279, 132201}, // BT.601
+	{76309, 117489, 13975, 34925, 138438}, // BT.709
+}
+
+func imin(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
+func yuvArgb(k *[5]int, y, u, v int) uint32 {
+	c := (y-16)*k[0] + 32768
+	u -= 128
+	v -= 128
+	r := clampi((c+k[1]*v)>>16, 0, 255)
+	g := clampi((c-k[2]*u-k[3]*v)>>16, 0, 255)
+	b := clampi((c+k[4]*u)>>16, 0, 255)
+	return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+}
+
+// PixmapRead copies rows y0 .. y0+rows of img as premultiplied
+// 0xAARRGGBB into dst (img.W entries per row): a copy, or NV12 converted
+// the way drawing converts it.
+func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
+	if img.Format == PixmapARGB {
+		copy(dst[:img.W*rows], img.PX[y0*img.W:y0*img.W+img.W*rows])
+		return
+	}
+	k := &kYuv[0]
+	if img.Format == PixmapNV12BT709 {
+		k = &kYuv[1]
+	}
+	yp := img.NV12[:img.W*img.H]
+	uv := img.W * img.H
+	di := 0
+	for y := y0; y < y0+rows; y++ {
+		yr := yp[y*img.W : y*img.W+img.W]
+		cr := img.NV12[uv+(y>>1)*img.W : uv+(y>>1)*img.W+img.W]
+		for x := 0; x < img.W; x++ {
+			dst[di] = yuvArgb(k, int(yr[x]), int(cr[x&^1]), int(cr[x&^1+1]))
+			di++
+		}
+	}
+}
+
+// premulOver composites a premultiplied pixel over the frame, /255 rounded.
+func premulOver(d, s uint32, keep bool) uint32 {
+	ia := 255 - (s >> 24)
+	rb := (d&0xFF00FF)*ia + 0x800080
+	rb = ((rb + ((rb >> 8) & 0xFF00FF)) >> 8) & 0xFF00FF // /255, rounded
+	if !keep {
+		g := (d&0x00FF00)*ia + 0x008000
+		g = ((g + ((g >> 8) & 0x00FF00)) >> 8) & 0x00FF00
+		return (s & 0xFFFFFF) + rb + g
+	}
+	ag := ((d>>8)&0xFF00FF)*ia + 0x800080
+	ag = (ag + ((ag >> 8) & 0xFF00FF)) & 0xFF00FF00
+	return s + rb + ag
+}
+
+// premulScale scales all four channels by f/256.
+func premulScale(c, f uint32) uint32 {
+	ag := (((c >> 8) & 0xFF00FF) * f) & 0xFF00FF00
+	rb := (((c & 0xFF00FF) * f) >> 8) & 0xFF00FF
+	return ag | rb
+}
+
+// putImagePx writes an image pixel (premultiplied) times ga/256 over the frame.
+func putImagePx(d *uint32, c, ga uint32, keep bool) {
+	if ga < 256 {
+		c = premulScale(c, ga)
+	}
+	if c >= 0xFF000000 {
+		*d = c & (0xFFFFFF | keepAlpha(keep))
+	} else if c != 0 {
+		*d = premulOver(*d, c, keep)
+	}
+}
+
+// bilerp is a bilinear tap of premultiplied pixels; fx, fy are 8-bit fractions.
+func bilerp(c00, c10, c01, c11, fx, fy uint32) uint32 {
+	w11 := fx * fy >> 8
+	w10 := fx - w11
+	w01 := fy - w11
+	w00 := 256 - fx - fy + w11
+	rb := ((c00&0xFF00FF)*w00 + (c10&0xFF00FF)*w10 +
+		(c01&0xFF00FF)*w01 + (c11&0xFF00FF)*w11) >> 8 & 0xFF00FF
+	ag := (((c00>>8)&0xFF00FF)*w00 + ((c10>>8)&0xFF00FF)*w10 +
+		((c01>>8)&0xFF00FF)*w01 + ((c11>>8)&0xFF00FF)*w11) & 0xFF00FF00
+	return ag | rb
+}
+
+// lerp2 is an 8-bit bilinear of four samples (fx, fy: 0..256).
+func lerp2(a, b, c, d, fx, fy int) int {
+	top := a*256 + (b-a)*fx
+	bot := c*256 + (d-c)*fx
+	return (top*256 + (bot-top)*fy + 32768) >> 16
+}
+
+// DrawImage draws the src part (x, y, w, h in image pixels; nil = all of
+// it) of img into x, y, w, h, filtered, times alpha, premultiplied
+// source-over. 1:1 on whole pixels is an exact copy. (Upstream calls
+// this BUI_raster_image.)
+func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	r.imageKeep(x, y, w, h, img, src, alpha, flags, r.alpha != 0)
+}
+
+func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int, keep bool) {
+	if img == nil || img.W <= 0 || img.H <= 0 || !(alpha > 0) {
+		return
+	}
+	if img.Format == PixmapARGB {
+		if img.PX == nil {
+			return
+		}
+	} else if img.NV12 == nil {
+		return
+	}
+	x0, y0, x1, y1, ok := r.clipBox(x, y, x+w, y+h)
+	if !ok {
+		return
+	}
+	// the source rectangle, inside the image
+	sx, sy := float32(0), float32(0)
+	sw, sh := float32(img.W), float32(img.H)
+	if src != nil {
+		sx = clampf(src[0], 0, float32(img.W))
+		sy = clampf(src[1], 0, float32(img.H))
+		sw = clampf(src[2], 0, float32(img.W)-sx)
+		sh = clampf(src[3], 0, float32(img.H)-sy)
+		if !(sw > 0) || !(sh > 0) {
+			return
+		}
+	}
+	alpha = clampf(alpha, 0, 1)
+	ga := uint32(alpha*256 + 0.5)
+	nearest := flags&ImageNearest != 0
+	if img.Format != PixmapARGB {
+		if (img.W|img.H)&1 != 0 {
+			return // NV12 is even-sized
+		}
+		r.rasterNV12(x, y, w, h, img, sx, sy, sw, sh, ga, nearest, x0, y0, x1, y1, keep)
+		return
+	}
+	kx, ky := sw/w, sh/h
+	// 1:1 on whole pixels: a copy with blending
+	if absf(kx-1) < 1e-4 && absf(ky-1) < 1e-4 && x == floorf(x) && y == floorf(y) &&
+		sx == floorf(sx) && sy == floorf(sy) {
+		for py := y0; py < y1; py++ {
+			row := r.pix[py*r.w : py*r.w+r.w]
+			off := (py-int(y)+int(sy))*img.W + int(sx) - int(x)
+			for px := x0; px < x1; px++ {
+				putImagePx(&row[px], img.PX[off+px], ga, keep)
+			}
+		}
+		return
+	}
+	ix0, iy0 := int(sx), int(sy)
+	ix1 := int(fmaxf(float32(ix0), ceilf(sx+sw)-1))
+	iy1 := int(fmaxf(float32(iy0), ceilf(sy+sh)-1))
+	// a fractional src can round a hair past the edge; clamp where C would
+	// read past the buffer (UB)
+	ix1 = imin(ix1, img.W-1)
+	iy1 = imin(iy1, img.H-1)
+	for py := y0; py < y1; py++ {
+		row := r.pix[py*r.w : py*r.w+r.w]
+		// texel space, centers at .5
+		v := sy + (float32(py)+0.5-y)*ky
+		if !nearest {
+			v -= 0.5
+		}
+		ty := int(floorf(v))
+		fy := uint32(0)
+		if !nearest {
+			fy = uint32((v - float32(ty)) * 256)
+		}
+		ta, tb := clampi(ty, iy0, iy1), clampi(ty+1, iy0, iy1)
+		ra := img.PX[ta*img.W : ta*img.W+img.W]
+		rb := img.PX[tb*img.W : tb*img.W+img.W]
+		for px := x0; px < x1; px++ {
+			u := sx + (float32(px)+0.5-x)*kx
+			if !nearest {
+				u -= 0.5
+			}
+			tx := int(floorf(u))
+			var c uint32
+			if nearest {
+				c = ra[clampi(tx, ix0, ix1)]
+			} else {
+				fx := uint32((u - float32(tx)) * 256)
+				xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
+				c = bilerp(ra[xa], ra[xb], rb[xa], rb[xb], fx, fy)
+			}
+			putImagePx(&row[px], c, ga, keep)
+		}
+	}
+}
+
+// rasterNV12 draws a video frame: 1:1 per-pixel, or scaled with bilinear
+// luma and bilinear chroma at half resolution (texel centers at .5).
+func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh float32,
+	ga uint32, nearest bool, x0, y0, x1, y1 int, keep bool) {
+	k := &kYuv[0]
+	if img.Format == PixmapNV12BT709 {
+		k = &kYuv[1]
+	}
+	iw := img.W
+	uv := iw * img.H
+	kx, ky := sw/w, sh/h
+	if absf(kx-1) < 1e-4 && absf(ky-1) < 1e-4 && x == floorf(x) && y == floorf(y) &&
+		sx == floorf(sx) && sy == floorf(sy) {
+		// 1:1: one luma sample and its chroma pair per pixel
+		ox, oy := int(sx)-int(x), int(sy)-int(y)
+		for py := y0; py < y1; py++ {
+			row := r.pix[py*r.w : py*r.w+r.w]
+			ty := py + oy
+			yOff := ty * iw
+			uvOff := uv + (ty>>1)*iw
+			if ga >= 256 {
+				// opaque (every video frame): the chroma terms once per pair, stored
+				px := x0
+				for px < x1 {
+					tx := px + ox
+					ci := uvOff + (tx & ^1)
+					u := int(img.NV12[ci]) - 128
+					v := int(img.NV12[ci+1]) - 128
+					rv := k[1]*v + 32768
+					gu := 32768 - k[2]*u - k[3]*v
+					bu := k[4]*u + 32768
+					n := 1
+					if tx&1 == 0 {
+						n = imin(2, x1-px)
+					}
+					for ; n > 0; n-- {
+						l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
+						row[px] = uint32(clampi((l+rv)>>16, 0, 255))<<16 |
+							uint32(clampi((l+gu)>>16, 0, 255))<<8 |
+							uint32(clampi((l+bu)>>16, 0, 255)) | keepAlpha(keep)
+						px++
+					}
+				}
+				continue
+			}
+			for px := x0; px < x1; px++ {
+				tx := px + ox
+				ci := uvOff + (tx & ^1)
+				putImagePx(&row[px], yuvArgb(k, int(img.NV12[yOff+px+ox]),
+					int(img.NV12[ci]), int(img.NV12[ci+1])), ga, keep)
+			}
+		}
+		return
+	}
+	// scaled: texel coordinates in 16.16 fixed point, stepped per pixel
+	ix0, iy0 := int(sx), int(sy)
+	ix1 := int(fmaxf(float32(ix0), ceilf(sx+sw)-1))
+	iy1 := int(fmaxf(float32(iy0), ceilf(sy+sh)-1))
+	// clamp as image_keep: C reads past the buffer on a fractional src (UB)
+	ix1 = imin(ix1, img.W-1)
+	iy1 = imin(iy1, img.H-1)
+	bias := float32(0)
+	if !nearest {
+		bias = 0.5
+	}
+	du := int64(kx * 65536)
+	ub := int64(bias * 65536)
+	for py := y0; py < y1; py++ {
+		row := r.pix[py*r.w : py*r.w+r.w]
+		v := sy + (float32(py)+0.5-y)*ky
+		vy, vc := v-bias, v*0.5-0.5
+		ty, tc := int(floorf(vy)), int(floorf(vc))
+		fy := 0
+		if !nearest {
+			fy = int((vy - float32(ty)) * 256)
+		}
+		fcy := int((vc - float32(tc)) * 256)
+		ya := img.NV12[clampi(ty, iy0, iy1)*iw : clampi(ty, iy0, iy1)*iw+iw]
+		yb := img.NV12[clampi(ty+1, iy0, iy1)*iw : clampi(ty+1, iy0, iy1)*iw+iw]
+		caRow := clampi(tc, iy0>>1, iy1>>1) * iw
+		cbRow := clampi(tc+1, iy0>>1, iy1>>1) * iw
+		ca := img.NV12[uv+caRow : uv+caRow+iw]
+		cb := img.NV12[uv+cbRow : uv+cbRow+iw]
+		u := int64((sx + (float32(x0)+0.5-x)*kx) * 65536)
+		for px := x0; px < x1; px, u = px+1, u+du {
+			uy, uc := u-ub, (u>>1)-32768
+			tx, tcx := int(uy>>16), int(uc>>16)
+			fx := 0
+			if !nearest {
+				fx = int((uy >> 8) & 255)
+			}
+			fcx := int((uc >> 8) & 255)
+			xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
+			ca0 := clampi(tcx, ix0>>1, ix1>>1) * 2
+			cb0 := clampi(tcx+1, ix0>>1, ix1>>1) * 2
+			Y := lerp2(int(ya[xa]), int(ya[xb]), int(yb[xa]), int(yb[xb]), fx, fy)
+			U := lerp2(int(ca[ca0]), int(ca[cb0]), int(cb[ca0]), int(cb[cb0]), fcx, fcy)
+			V := lerp2(int(ca[ca0+1]), int(ca[cb0+1]), int(cb[ca0+1]), int(cb[cb0+1]), fcx, fcy)
+			putImagePx(&row[px], yuvArgb(k, Y, U, V), ga, keep)
+		}
+	}
+}
