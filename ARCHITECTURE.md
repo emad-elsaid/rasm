@@ -33,7 +33,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/string.c` (strcasecmp, strcasecmp_natural, str_format_byte_unit) | `core/str.go` | **done** |
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
 | `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
-| `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | todo |
+| `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
 | `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | todo |
 | `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | todo |
 | `kit/intern/*` | `kit/` | todo (phases 4-8) |
@@ -134,9 +134,10 @@ From AGENTS.md port order. Mark only what is truly done.
    sink seam.
 2. **core blenlib subset** — **in progress**: rects (rcti/rctf),
    strcasecmp and natural order, byte unit formatting, UTF-8 cursor
-   stepping, wcwidth (frozen table). Remaining: the expression
-   evaluator, fuzzy string search, the text edit undo stack, float
-   precision display.
+   stepping, wcwidth (frozen table), the pylike expression evaluator
+   (stack machine, constant folding, ternary, chained comparisons,
+   emulated fenv error flags). Remaining: fuzzy string search, the
+   text edit undo stack, float precision display.
 3. gpu text engine (x/image substitution)
 4. kit node tree + properties + layout
 5. kit input rules (interface_handlers.cc semantics)

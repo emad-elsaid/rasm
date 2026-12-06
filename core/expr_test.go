@@ -1,0 +1,173 @@
+// Tests for the expression evaluator, against the C behavior.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package core
+
+import (
+	"math"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func mustEval(t *testing.T, expression string, params ...float64) float64 {
+	t.Helper()
+	names := make([]string, len(params))
+	for i := range names {
+		names[i] = "abcdef"[i : i+1]
+	}
+	expr := ParseExpr(expression, names)
+	require.True(t, expr.IsValid(), "parse %q", expression)
+	result, status := expr.Eval(params)
+	require.Equal(t, EvalSuccess, status, "eval %q", expression)
+	return result
+}
+
+func TestExprArith(t *testing.T) {
+	require.InDelta(t, 2*math.Pi, mustEval(t, "2*pi"), 1e-12)
+	require.InDelta(t, 22.5, mustEval(t, "90/4"), 1e-12)
+	require.InDelta(t, 5, mustEval(t, "05"), 1e-12) // leading zeros, as typed
+	require.InDelta(t, 6, mustEval(t, "a*2", 3), 1e-12)
+	require.InDelta(t, 8, mustEval(t, "2**3"), 1e-12)
+	require.InDelta(t, 9, mustEval(t, "3^2"), 1e-12)
+	require.InDelta(t, -4, mustEval(t, "-2**2"), 1e-12) // power binds tighter than unary minus
+	require.InDelta(t, 3, mustEval(t, "7//2"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "7%2"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "sin(pi/2)"), 1e-12)
+	require.InDelta(t, 5, mustEval(t, "lerp(0, 10, 0.5)"), 1e-12)
+	require.InDelta(t, 0.5, mustEval(t, "clamp(0.5)"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "clamp(2, 0, 1)"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "min(3, 1, 2)"), 1e-12)
+	require.InDelta(t, 5, mustEval(t, "max(3, 1, 5, 2)"), 1e-12)
+	require.InDelta(t, 60, mustEval(t, "degrees(pi/6)*2"), 1e-12)
+	require.InDelta(t, 2, mustEval(t, "log(100, 10)"), 1e-12)
+}
+
+func TestExprConstantFolding(t *testing.T) {
+	// everything folds into a single CONST
+	expr := ParseExpr("2*3+1", nil)
+	require.True(t, expr.IsValid())
+	require.True(t, expr.IsConstant())
+	result, status := expr.Eval(nil)
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 7, result, 1e-12)
+
+	// parameters block folding
+	expr = ParseExpr("a+2*3", []string{"a"})
+	require.False(t, expr.IsConstant())
+	require.True(t, expr.IsUsingParam(0))
+	result, _ = expr.Eval([]float64{1})
+	require.InDelta(t, 7, result, 1e-12)
+	require.False(t, expr.IsUsingParam(1))
+}
+
+func TestExprDuplicateParamLastWins(t *testing.T) {
+	expr := ParseExpr("a", []string{"a", "a"})
+	require.True(t, expr.IsValid())
+	require.False(t, expr.IsUsingParam(0))
+	require.True(t, expr.IsUsingParam(1))
+	result, status := expr.Eval([]float64{1, 2})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 2, result, 1e-12)
+}
+
+func TestExprLogic(t *testing.T) {
+	require.InDelta(t, 0, mustEval(t, "not 1"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "not 0"), 1e-12)
+	require.InDelta(t, 1, mustEval(t, "True and 1"), 1e-12)
+	require.InDelta(t, 0, mustEval(t, "False and 1"), 1e-12)
+	require.InDelta(t, 5, mustEval(t, "False or 5"), 1e-12)
+	require.InDelta(t, 0, mustEval(t, "0 or 0"), 1e-12)
+}
+
+func TestExprTernary(t *testing.T) {
+	expr := ParseExpr("1 if b else 2", []string{"b"})
+	result, status := expr.Eval([]float64{1})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 1, result, 1e-12)
+	result, status = expr.Eval([]float64{0})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 2, result, 1e-12)
+
+	// a nested ternary after an operand: the body stash must start at
+	// this sub-expression, not at the stale folding barrier
+	require.InDelta(t, 4, mustEval(t, "1+(2 if 0 else 3)"), 1e-12)
+	require.InDelta(t, 3, mustEval(t, "1+(2 if 1 else 3)"), 1e-12)
+}
+
+func TestExprComparisonChain(t *testing.T) {
+	expr := ParseExpr("a < b < c", []string{"a", "b", "c"})
+	result, status := expr.Eval([]float64{1, 2, 3})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 1, result, 1e-12)
+	result, status = expr.Eval([]float64{1, 2, 1.5})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 0, result, 1e-12)                        // the chain breaks at b < c
+	require.InDelta(t, 0, mustEval(t, "2 == 2 == True"), 1e-12) // chains as 2==2 and 2==1
+	require.InDelta(t, 1, mustEval(t, "1 == 1 == True"), 1e-12)
+}
+
+func TestExprErrorStatuses(t *testing.T) {
+	expr := ParseExpr("1/0", nil)
+	result, status := expr.Eval(nil)
+	require.Equal(t, EvalDivByZero, status)
+	require.True(t, math.IsInf(result, 1)) // result is still set: +inf
+
+	expr = ParseExpr("0/0", nil)
+	_, status = expr.Eval(nil)
+	require.Equal(t, EvalMathError, status) // NaN from finite args
+
+	expr = ParseExpr("log(0)", nil)
+	_, status = expr.Eval(nil)
+	require.Equal(t, EvalDivByZero, status)
+
+	expr = ParseExpr("sqrt(-1)", nil)
+	_, status = expr.Eval(nil)
+	require.Equal(t, EvalMathError, status)
+
+	// a folded error is not folded away: the op survives
+	expr = ParseExpr("1/0 + 0", nil)
+	require.False(t, expr.IsConstant())
+	_, status = expr.Eval(nil)
+	require.Equal(t, EvalDivByZero, status)
+}
+
+func TestExprParseFailures(t *testing.T) {
+	for _, bad := range []string{"2+", "(1", "foo", "min()", "1 if 2", "a b"} {
+		expr := ParseExpr(bad, nil)
+		require.NotNil(t, expr) // failure is cached, never nil
+		require.False(t, expr.IsValid(), "parse %q", bad)
+		result, status := expr.Eval(nil)
+		require.Equal(t, EvalInvalid, status)
+		require.InDelta(t, 0, result, 1e-12)
+	}
+}
+
+func TestExprMinMaxNaNFollowsC(t *testing.T) {
+	// CLAMP_MAX keeps the first operand: 1 > NaN is false
+	expr := ParseExpr("min(1, a)", []string{"a"})
+	result, status := expr.Eval([]float64{math.NaN()})
+	require.Equal(t, EvalSuccess, status) // params are not fe-noted
+	require.InDelta(t, 1, result, 1e-12)
+	expr = ParseExpr("max(-1, a)", []string{"a"})
+	result, status = expr.Eval([]float64{math.NaN()})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, -1, result, 1e-12) // -1 < NaN is false: keeps -1
+}
+
+func TestExprOverflowIsInfinity(t *testing.T) {
+	// strtod returns HUGE_VAL on overflow; the token is accepted
+	expr := ParseExpr("1e400", nil)
+	require.True(t, expr.IsValid())
+	result, status := expr.Eval(nil)
+	require.Equal(t, EvalSuccess, status) // constants are not fe-noted
+	require.True(t, math.IsInf(result, 1))
+	require.True(t, expr.IsConstant()) // folded to one const
+}
+
+func TestExprSmoothstepNotesDivisionByZero(t *testing.T) {
+	expr := ParseExpr("smoothstep(0, 0, 1)", nil)
+	require.True(t, expr.IsValid())
+	// t = 1/0 is noted before the clamp hides it
+	_, status := expr.Eval(nil)
+	require.Equal(t, EvalDivByZero, status)
+}
