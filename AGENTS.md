@@ -77,6 +77,10 @@ Ported code stays faithful. Vendored C is replaced, not ported:
   golden hashes inline in the test file.
 - Interaction tests: synthetic input on a Context, the shape of upstream's
   `ui.NewTester`.
+- Rendered images: the session model cannot see them. Verify every image
+  artifact with the `verify-image` skill (a vision subagent checks it
+  against an expectation list built from the rendering code), plus
+  numeric pixel sampling. Never hand over an unverified image.
 - Assertions: `testify/require`. Table-driven, `t.Run` subtests,
   tests live beside their sources.
 
