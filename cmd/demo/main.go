@@ -4,8 +4,6 @@ package main
 
 import (
 	"fmt"
-	"image"
-	"image/color"
 	"image/png"
 	"math"
 	"os"
@@ -103,14 +101,6 @@ func main() {
 	r.FrameRect(36, 260, 260, 14, 1, [4]float32{0x39 / 255.0, 0x39 / 255.0, 0x3b / 255.0, 1})
 	r.RoundRect(37, 261, 158, 12, 5, themeAccent)
 
-	img := image.NewNRGBA(image.Rect(0, 0, W, H))
-	pix := r.Pixels()
-	for y := 0; y < H; y++ {
-		for x := 0; x < W; x++ {
-			v := pix[y*W+x]
-			img.SetNRGBA(x, y, color.NRGBA{R: byte(v >> 16), G: byte(v >> 8), B: byte(v), A: 255})
-		}
-	}
 	out := "/tmp/opencode/bui-demo.png"
 	f, err := os.Create(out)
 	if err != nil {
@@ -118,7 +108,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer f.Close()
-	if err := png.Encode(f, img); err != nil {
+	if err := png.Encode(f, r.Image()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -59,6 +59,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 10. **Text is not GDI/native.** Upstream's font stack is replaced by
    `x/image` per AGENTS.md; the API shape (`TextRun`, measure, vmetrics)
    will be ported when text lands.
+11. **Addition: `Raster.Image()`.** Host-side NRGBA export of the frame
+   (opaque, or unpremultiplied in keep-alpha mode); upstream leaves the
+   blit to hosts, so this is new API, not a port.
 
 ## Verification
 
@@ -73,6 +76,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   clip_box, blend lanes, rounding chains, widget_base middle path,
   gradient t formulas, the tile sentinel, set_clip/view clamps and the
   axis-aligned line fallbacks.
+- Rendered images are cross-checked by a vision-capable subagent via the
+  `verify-image` skill: element positions and colors against the code's
+  own layout constants. The session model has no image input.
 - The GPU parity test upstream runs (`gpu_parity`) cannot run here yet;
   when the GPU backend lands, port it to compare backends.
 

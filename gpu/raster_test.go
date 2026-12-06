@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"image/color"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -210,6 +211,28 @@ func TestAlphaModeKeepsAlphaByte(t *testing.T) {
 	r.FillRect(0, 0, 10, 10, red)
 	require.True(t, r.Alpha())
 	require.Equal(t, uint32(0xFFFF0000), px(r, 5, 5))
+}
+
+func TestImageOpaqueModeIsFullyOpaque(t *testing.T) {
+	r := NewRaster(4, 4)
+	r.FillRect(0, 0, 4, 4, [4]float32{1, 0, 0, 1})
+	require.Equal(t, color.NRGBA{R: 255, A: 255}, r.Image().NRGBAAt(2, 2))
+}
+
+func TestImageUnpremultipliesAlphaMode(t *testing.T) {
+	r := NewRaster(4, 4)
+	r.SetAlpha(true)
+	r.FillRect(0, 0, 2, 4, [4]float32{1, 0, 0, 0.5})
+	img := r.Image()
+	require.Equal(t, color.NRGBA{R: 255, A: 128}, img.NRGBAAt(1, 3))
+	require.Equal(t, color.NRGBA{}, img.NRGBAAt(3, 1))
+}
+
+func TestImageClampsInvalidPremultipliedPixels(t *testing.T) {
+	r := NewRaster(1, 1)
+	r.SetAlpha(true)
+	r.Pixels()[0] = 0x01FF0000 // external write: channel 255 > alpha 1
+	require.Equal(t, color.NRGBA{R: 255, A: 1}, r.Image().NRGBAAt(0, 0))
 }
 
 func uint32Bytes(px []uint32) []byte {

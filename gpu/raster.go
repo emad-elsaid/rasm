@@ -6,7 +6,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gpu
 
-import "math"
+import (
+	"image"
+	"math"
+)
 
 // Damage tile granularity, as upstream gpu_raster.c.
 const (
@@ -209,6 +212,40 @@ func (r *Raster) Height() int { return r.h }
 // Pixels returns the current frame: 0x00RRGGBB (0xAARRGGBB premultiplied
 // when SetAlpha is on), top-down, stride Width.
 func (r *Raster) Pixels() []uint32 { return r.pix[:r.w*r.h] }
+
+// Image returns the current frame as an NRGBA image: opaque in the
+// default mode, unpremultiplied straight alpha when SetAlpha is on.
+func (r *Raster) Image() *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, r.w, r.h))
+	for y := 0; y < r.h; y++ {
+		row := r.pix[y*r.w : y*r.w+r.w]
+		dst := img.Pix[y*img.Stride : y*img.Stride+4*r.w]
+		if r.alpha == 0 {
+			for x, v := range row {
+				dst[4*x+0] = byte(v >> 16)
+				dst[4*x+1] = byte(v >> 8)
+				dst[4*x+2] = byte(v)
+				dst[4*x+3] = 255
+			}
+			continue
+		}
+		for x, v := range row {
+			a := int(v >> 24)
+			dst[4*x+3] = byte(a)
+			if a == 0 {
+				continue // fully transparent: RGB carries nothing
+			}
+			pr, pg, pb := int(v>>16)&0xFF, int(v>>8)&0xFF, int(v)&0xFF
+			if a != 255 {
+				pr = min((pr*255+a/2)/a, 255) // clamp: external pixels may exceed a
+				pg = min((pg*255+a/2)/a, 255)
+				pb = min((pb*255+a/2)/a, 255)
+			}
+			dst[4*x+0], dst[4*x+1], dst[4*x+2] = byte(pr), byte(pg), byte(pb)
+		}
+	}
+	return img
+}
 
 // Invalidate forces the next EndFrame to report the full frame as damaged.
 func (r *Raster) Invalidate() { r.fullDamage = true }
