@@ -1413,6 +1413,17 @@ func gridviewFree(n *Node) {
 	n.Ext = nil
 }
 
+// GridviewColors returns the tile colors (the facade's preview round trip).
+func GridviewColors(n *Node) [][4]float32 {
+	if n == nil {
+		return nil
+	}
+	g := gridOf(n)
+	out := make([][4]float32, g.ncolors)
+	copy(out, g.colors[:g.ncolors])
+	return out
+}
+
 // GridviewSetColors is BK_gridview_set_colors.
 func GridviewSetColors(n *Node, colors [][4]float32) {
 	g := gridOf(n)

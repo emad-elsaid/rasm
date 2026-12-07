@@ -457,9 +457,8 @@ type SwatchOpts struct {
 
 // ColorSwatch is an RGBA color field; a click opens the color picker.
 func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
-	if value == (Color{}) {
-		value = Color{1, 1, 1, 1} // Python's default
-	}
+	// Python's default is white when the argument is omitted; Go always
+	// takes the value, so a transparent black stays transparent.
 	n := kit.NewNode("swatch")
 	o.Opts.apply(n)
 	if label != "" {

@@ -275,10 +275,10 @@ func screenGeomEdgeCanExtend(screen *screenData, edge *scrEdge) bool {
 			var aligned bool
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
-					(abs(v.y-se.v1.y) < edgeAlignTolerance() || abs(v.y-se.v2.y) < edgeAlignTolerance())
+					(float32(abs(v.y-se.v1.y)) < edgeAlignTolerance() || float32(abs(v.y-se.v2.y)) < edgeAlignTolerance())
 			} else {
 				aligned = v.y == se.v1.y &&
-					(abs(v.x-se.v1.x) < edgeAlignTolerance() || abs(v.x-se.v2.x) < edgeAlignTolerance())
+					(float32(abs(v.x-se.v1.x)) < edgeAlignTolerance() || float32(abs(v.x-se.v2.x)) < edgeAlignTolerance())
 			}
 			if v.flag && aligned {
 				se.v1.flag = true
@@ -300,8 +300,8 @@ func screenGeomSelectExtendedEdge(screen *screenData, edge *scrEdge) {
 	}
 	vertsFlagClear(screen)
 	for _, v := range screen.verts {
-		if (dirAxis == AxisH && abs(v.y-edge.v1.y) < edgeAlignTolerance()) ||
-			(dirAxis == AxisV && abs(v.x-edge.v1.x) < edgeAlignTolerance()) {
+		if (dirAxis == AxisH && float32(abs(v.y-edge.v1.y)) < edgeAlignTolerance()) ||
+			(dirAxis == AxisV && float32(abs(v.x-edge.v1.x)) < edgeAlignTolerance()) {
 			v.flag = true
 		}
 	}
@@ -347,9 +347,9 @@ func screenGeomEdgeAlignedMerge(screenNode *Node, edge *scrEdge) {
 		dirAxis = AxisV
 	}
 	for _, v := range screen.verts {
-		if dirAxis == AxisV && abs(v.x-edge.v2.x) < edgeAlignTolerance() {
+		if dirAxis == AxisV && float32(abs(v.x-edge.v2.x)) < edgeAlignTolerance() {
 			v.x = edge.v2.x
-		} else if dirAxis == AxisH && abs(v.y-edge.v2.y) < edgeAlignTolerance() {
+		} else if dirAxis == AxisH && float32(abs(v.y-edge.v2.y)) < edgeAlignTolerance() {
 			v.y = edge.v2.y
 		}
 	}
@@ -359,8 +359,8 @@ func screenGeomEdgeAlignedMerge(screenNode *Node, edge *scrEdge) {
 				if v1.id <= v.id {
 					continue
 				}
-				if v1.newv == nil && abs(v1.x-v.x) < edgeAlignTolerance() &&
-					abs(v1.y-v.y) < edgeAlignTolerance() {
+				if v1.newv == nil && float32(abs(v1.x-v.x)) < edgeAlignTolerance() &&
+					float32(abs(v1.y-v.y)) < edgeAlignTolerance() {
 					v1.newv = v
 				}
 			}

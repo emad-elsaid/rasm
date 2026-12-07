@@ -226,7 +226,7 @@ func editorRadius() float32 { return 6 * scaleFac }
 func borderPadding() float32 { return uBorderWidth*scaleFac + 3*scaleFac }
 
 // edgeAlignTolerance is EDGE_ALIGN_TOLERANCE.
-func edgeAlignTolerance() int { return int(7 * scaleFac) }
+func edgeAlignTolerance() float32 { return 7 * scaleFac }
 
 // -- screen -----------------------------------------------------------
 

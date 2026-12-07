@@ -358,7 +358,10 @@ func TestViewSettersAndNodeEditorEdit(t *testing.T) {
 	grid := GridView([]GridItem{{Label: "x"}}, 0, GridViewOpts{})
 	root.Add(grid)
 	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
-	require.Equal(t, []string{"p", "q"}, GridViewItems(grid))
+	got := GridViewItems(grid)
+	require.Len(t, got, 2)
+	require.Equal(t, "p", got[0].Label)
+	require.Equal(t, "q", got[1].Label)
 
 	a := GraphNode("N", GraphNodeOpts{})
 	b := GraphNode("N", GraphNodeOpts{})

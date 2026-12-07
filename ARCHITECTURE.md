@@ -791,8 +791,8 @@ From AGENTS.md port order. Mark only what is truly done.
    interactive operators (edge move with snapping, corner
    split/join/dock/swap/window, region scale, area/header menus,
    maximize/focus, resize-only), the saved layout and the events, in
-   `kit/screen*.go` and `kit/area.go`. The kit classes are registered;
-   the `ui` facade components for them are not wired yet.
+   `kit/screen*.go` and `kit/area.go`. The kit classes are registered
+   and the `ui` facade wraps them (`ui/screen.go`).
    Next: canvas.
 9. declarative `ui` facade — **in progress**: `ui/ui.go` (common
    options, typed callbacks and the `Bind` event dispatcher over
@@ -808,10 +808,15 @@ From AGENTS.md port order. Mark only what is truly done.
    EV_CHANGE/EV_TOGGLE subscriptions. `cmd/uidemo` rebuilds the kitdemo
    scene through the facade; its raster is byte-identical to
    `/tmp/opencode/kit-demo.png` (same sha256) and seven theme-colour
-   samples pass. Deferred: the Screen/Area/Region components (the kit
-   classes are done), editors, views, nodes, templates and App host
-   components, and the Python binding's dict-shaped icon lists (the
-   facade takes parallel slices).
+   samples pass. Also `ui/views.go` (ListView, TreeView, GridView,
+   FileBrowser), `ui/nodes.go` (Node, NodeEditor), `ui/screen.go`
+   (Screen, Area, regions, operations, events, layout restore),
+   `ui/media.go` (Image, Video), `ui/app.go`/`ui/views.go` (App, views,
+   popovers) and motion props mounted on the kit engine. `cmd/uifull`
+   and `cmd/uifullscreen` render the full and screen demos live.
+   Deferred: ColorRamp/CurveMapping/NormalBall/Histogram,
+   IDSelector/PathField, Python's editor-type menus and per-editor
+   factories, and dict-shaped icon lists (the facade takes Go structs).
 10. GPU backend (same drawing API, instance stream) — **done for the
     seam**: `gpu/stream.go` attaches a `Sink`, tracks viewport/scissor
     and emits triangles/lines/points/text for every drawing operation;

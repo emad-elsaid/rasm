@@ -742,3 +742,30 @@ func TestRenderIfPendingHonorsFrameDue(t *testing.T) {
 	w.renderIfPending()
 	require.False(t, w.renderPending, "a due frame renders (xid 0 returns early)")
 }
+
+func TestRequestFrameKeepsFrameDue(t *testing.T) {
+	due := time.Now().Add(time.Second)
+	w := &Window{frameDue: due}
+	w.RequestFrame(true)
+	require.Equal(t, due, w.frameDue, "the C leaves frame_due to the render")
+	require.True(t, w.wantFrame)
+	require.True(t, w.renderPending)
+}
+
+func TestRenderKeepsWantFrameWithoutCallback(t *testing.T) {
+	w := &Window{wantFrame: true}
+	w.render(true) // xid 0 returns before drawing
+	require.True(t, w.wantFrame, "without on_frame the request stays, as the C")
+}
+
+func TestWindowHostDataLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	ctx := NewContext(NewNode("column"))
+	win := NewWindow(ctx, "host data", 32, 32)
+	require.NotNil(t, win)
+	defer win.Free()
+	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
+}

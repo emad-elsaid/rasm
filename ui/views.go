@@ -100,12 +100,26 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 	kit.TreeSetRoots(n, items)
 }
 
-// GridViewItems is Python's GridView.items.
-func GridViewItems(n *kit.Node) []string {
+// GridViewItems is Python's GridView.items: label, preview icon or color.
+func GridViewItems(n *kit.Node) []GridItem {
 	if n == nil {
 		return nil
 	}
-	return append([]string(nil), n.Items.V...)
+	labels := n.Items.V
+	icons := n.ItemIconsS.V
+	colors := kit.GridviewColors(n)
+	out := make([]GridItem, len(labels))
+	for i, label := range labels {
+		out[i].Label = label
+		if i < len(icons) {
+			out[i].Icon = icons[i]
+		}
+		if i < len(colors) && colors[i] != [4]float32{} {
+			c := Color(colors[i])
+			out[i].Color = &c
+		}
+	}
+	return out
 }
 
 // SetGridViewItems is Python's items setter: labels, icons and colors.

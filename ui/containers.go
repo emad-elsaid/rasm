@@ -351,8 +351,17 @@ func VectorValue(n *kit.Node) []float64 {
 	return out
 }
 
-// SetVectorValue is Python's value setter; one number field per axis.
+// SetVectorValue is Python's value setter (notify=True): one number field
+// per axis, then the VectorField's OnChange.
 func SetVectorValue(n *kit.Node, value []float64) {
+	SetVectorValueSilent(n, value)
+	if h := handlerOf(n); h != nil && h.vectorNotify != nil {
+		h.vectorNotify()
+	}
+}
+
+// SetVectorValueSilent writes the fields without notifying.
+func SetVectorValueSilent(n *kit.Node, value []float64) {
 	fields := vectorFields(n)
 	for i, f := range fields {
 		if i < len(value) {
@@ -426,6 +435,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		for _, f := range fields {
 			attach(f, &handler{change: read})
 		}
+		attach(out, &handler{vectorNotify: func() { read(out) }})
 	}
 	return out
 }

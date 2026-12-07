@@ -474,6 +474,7 @@ func enableDetectableAutoRepeat(conn *xgb.Conn) bool {
 func (w *Window) installHost() {
 	w.prevHost = w.ctx.Host
 	w.ctx.SetHost(Host{
+		Data:      w,
 		Request:   w.request,
 		SetCursor: w.applyCursor,
 		Warp:      w.warp,
@@ -997,8 +998,7 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
 	w.renderPending = true
 	w.wantFrame = true
-	w.frameVsync = vsync
-	w.frameDue = time.Time{} // a fresh request is due now
+	w.frameVsync = vsync // frame_due is left alone, as the C
 	w.mu.Unlock()
 	w.wakeLoop()
 }
@@ -1416,14 +1416,17 @@ func (w *Window) render(full bool) {
 	w.mu.Lock()
 	xid := w.xid
 	wantFrame := w.wantFrame
-	w.wantFrame = false
+	hasFrameCB := w.cb.OnFrame != nil
+	if wantFrame && hasFrameCB { // the C clears it only for an on_frame callback
+		w.wantFrame = false
+	}
 	vsync := w.frameVsync
 	cb := w.cb
 	w.mu.Unlock()
 	if xid == 0 {
 		return
 	}
-	if wantFrame && cb.OnFrame != nil {
+	if wantFrame && hasFrameCB && cb.OnFrame != nil {
 		cb.OnFrame(cb.Data, w)
 	}
 	w.mu.Lock()

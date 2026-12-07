@@ -734,3 +734,12 @@ func TestAreaResizeOnly(t *testing.T) {
 	require.Equal(t, "all", getStr(t, r.scr, "ops"))
 	require.False(t, SetStr(r.scr, "ops", "bogus"))
 }
+
+func TestScreenTolerancesStayFractional(t *testing.T) {
+	old := Scale()
+	defer SetScale(old)
+	SetScale(1.25)
+	require.InDelta(t, 8.75, edgeAlignTolerance(), 1e-6, "7 * scale, not truncated")
+	require.InDelta(t, areaMinX*1.25, areaJointolenceX(), 1e-6)
+	require.InDelta(t, headerYUnscaled*1.25, areaJointolenceY(), 1e-6)
+}

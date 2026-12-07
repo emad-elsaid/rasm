@@ -170,35 +170,36 @@ func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
 // handler is the callbacks a node carries in its Ref slot. Every field
 // follows one event kind of the Python binding's _on_event.
 type handler struct {
-	click       func()
-	change      func(*kit.Node)
-	changeArgs  func(*kit.Node, float64, float64) // the raw A/B of EvChange
-	toggle      func(bool)
-	pin         func(bool)
-	move        func(from, to int)
-	treeToggle  func(*kit.Node, any, int, bool)
-	rename      func(*kit.Node, int, string)
-	activate    func(*kit.Node, int)
-	submit      func(*kit.Node, float64, float64)
-	browse      func(*kit.Node)
-	view        func(*kit.Node)
-	scroll      func(*kit.Node, int, float64)
-	configure   func(*kit.Node, int, int)
-	area        func(*kit.Node, int, int)
-	resize      func(*kit.Node, int, bool)
-	gesture     func(*kit.Node, int, float64)
-	key         func(*kit.Node, string, string, int)
-	wheel       func(*kit.Node, float64, int)
-	press       func(*kit.Node, int, int, int, int)
-	release     func(*kit.Node, int, int, int, int)
-	double      func(*kit.Node, int, int, int, int)
-	motion      func(*kit.Node, int, int, int)
-	enter       func(*kit.Node, int)
-	leave       func(*kit.Node, int)
-	keyRelease  func(*kit.Node, string, int)
-	motionMeta  *Motion
-	video       *videoMeta
-	treeColumns []string // the TreeView's toggle column names
+	click        func()
+	change       func(*kit.Node)
+	changeArgs   func(*kit.Node, float64, float64) // the raw A/B of EvChange
+	toggle       func(bool)
+	pin          func(bool)
+	move         func(from, to int)
+	treeToggle   func(*kit.Node, any, int, bool)
+	rename       func(*kit.Node, int, string)
+	activate     func(*kit.Node, int)
+	submit       func(*kit.Node, float64, float64)
+	browse       func(*kit.Node)
+	view         func(*kit.Node)
+	scroll       func(*kit.Node, int, float64)
+	configure    func(*kit.Node, int, int)
+	area         func(*kit.Node, int, int)
+	resize       func(*kit.Node, int, bool)
+	gesture      func(*kit.Node, int, float64)
+	key          func(*kit.Node, string, string, int)
+	wheel        func(*kit.Node, float64, int)
+	press        func(*kit.Node, int, int, int, int)
+	release      func(*kit.Node, int, int, int, int)
+	double       func(*kit.Node, int, int, int, int)
+	motion       func(*kit.Node, int, int, int)
+	enter        func(*kit.Node, int)
+	leave        func(*kit.Node, int)
+	keyRelease   func(*kit.Node, string, int)
+	motionMeta   *Motion
+	video        *videoMeta
+	treeColumns  []string // the TreeView's toggle column names
+	vectorNotify func()   // the VectorField's OnChange
 }
 
 // Handlers is the typed event set On installs on a node; the shape of

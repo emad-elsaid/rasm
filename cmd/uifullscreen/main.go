@@ -43,8 +43,8 @@ func main() {
 		{Text: "Add", Icon: "ADD", OnClick: func() { fmt.Println("add property") }},
 	}, ui.MenuButtonOpts{})
 
-	viewHeader := ui.AreaHeader(ui.StackOpts{}, viewMenu, ui.Spacer(ui.Opts{}),
-		ui.Label("3D Viewport", ui.LabelOpts{}))
+	viewHeader := []*kit.Node{viewMenu, ui.Spacer(ui.Opts{}),
+		ui.Label("3D Viewport", ui.LabelOpts{})}
 	scene := ui.Panel("Scene", ui.PanelOpts{},
 		ui.Label("A two-area screen with regions", ui.LabelOpts{}),
 		ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
@@ -63,7 +63,7 @@ func main() {
 	}, ui.SidebarOpts{})
 	viewport := ui.Area("3D Viewport", viewBody, ui.AreaOpts{
 		Opts:   ui.Opts{Fill: true},
-		Header: []*kit.Node{viewHeader},
+		Header: viewHeader,
 	}, ui.RegionSpec{Node: sidebar, RegionOpts: ui.RegionOpts{
 		Region: ui.RegionSidebar,
 		Size:   ui.Ptr(250),
@@ -73,8 +73,8 @@ func main() {
 		},
 	}})
 
-	propsHeader := ui.AreaHeader(ui.StackOpts{}, propsMenu, ui.Spacer(ui.Opts{}),
-		ui.Label("Properties", ui.LabelOpts{}))
+	propsHeader := []*kit.Node{propsMenu, ui.Spacer(ui.Opts{}),
+		ui.Label("Properties", ui.LabelOpts{})}
 	propsBody := ui.Column(ui.StackOpts{},
 		ui.Panel("Transform", ui.PanelOpts{},
 			ui.VectorField("Location", []float64{0, 0, 0}, ui.VectorOpts{}),
@@ -87,7 +87,7 @@ func main() {
 	)
 	properties := ui.Area("Properties", propsBody, ui.AreaOpts{
 		Opts:   ui.Opts{Fill: true},
-		Header: []*kit.Node{propsHeader},
+		Header: propsHeader,
 	})
 
 	screen := ui.TwoAreaScreen(ui.ScreenOpts{
