@@ -45,9 +45,11 @@
 //
 // # Screens
 //
-// The kit has no screen, area or region classes yet (only the sidebar
-// and area header widgets), so Screen, Area, Region and Editor have no
-// facade here; they arrive with the kit backend.
+// Screen and Area lay out Blender's areas on kit's screen subsystem:
+// splits, joins, docks, the editor name, headers and named regions with
+// their size, side, hotkey, overlap, resizability and resize callbacks.
+// Screen's OnArea reports the area notices, and OnChange returns the
+// layout text to store and restore.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
@@ -351,6 +353,13 @@ func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
 		case func(any):
 			if fn != nil {
 				fn(n)
+			}
+		}
+	}
+	if kind == kit.EvArea && n != nil && n.Type() == "area" {
+		if s := kit.ScreenOf(n); s != nil {
+			if sh := handlerOf(s); sh != nil && sh.area != nil {
+				sh.area(n, int(a), int(b))
 			}
 		}
 	}
