@@ -299,7 +299,7 @@ From AGENTS.md port order. Mark only what is truly done.
    tooltip drawing, popup placement and IME composition. Verified with
    hand-derived pins, pixel sampling, and the vision-checked
    `cmd/kitdemo`/`cmd/widgetgallery`.
-7. X11 window host (xgb) — **done**: `kit/window_x11.go` wraps xgb
+7. X11 window host (xgb) — **done, reviewed**: `kit/window_x11.go` wraps xgb
    with `Supported`, `NewWindow`, Show/Close/Free, size/title/frames,
    callbacks (timer, close, frame, focus, hit test), the host services
    (request, cursor, warp, clipboard set, timer schedule, emit), and a
@@ -309,7 +309,12 @@ From AGENTS.md port order. Mark only what is truly done.
    because an X request is capped at 256 KiB. Verified live on `:1`:
    the capture matched the CPU raster pixel-for-pixel. Deferred: GLX/GPU
    present, XInput 2 touch/pinch, EWMH `wm` requests, async clipboard
-   reads and Wayland/Win32/Cocoa hosts.
+   reads and Wayland/Win32/Cocoa hosts. A review fixed the keysym
+   coverage (ISO_Left_Tab, Greek/Cyrillic/Hebrew/Arabic/dead/XF86),
+   XKB group/AltGr levels, MappingNotify refresh, detectable autorepeat,
+   RenderNow idempotence, re-runnable Run, clipboard owner checks,
+   SelectionRequest None and the cursor lock; the live capture still
+   matches the CPU raster exactly.
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade
 10. GPU backend (same drawing API, instance stream)
