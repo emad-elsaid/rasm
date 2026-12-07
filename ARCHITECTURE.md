@@ -42,6 +42,13 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme_gen.go` | **done** (generated) |
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** (under review) |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (panels, tabs, side tabs, scroll view, scrollbar) | `kit/panel.go`, `kit/tabs.go`, `kit/scroll.go` | **done** (reviewed) |
+| `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/leaf_widgets.go` | **done** (reviewed) |
+| `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (sidebar, radio, frames) | `kit/` | todo (phase 8, regions) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
