@@ -47,6 +47,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (reviewed) |
+| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/color.go` | **done** (ramp/curve/normal/histogram still todo) |
 | `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
@@ -54,6 +55,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** (under review) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, IME, drawn scroller deferred) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | popup placement done; custom/touch/IME todo |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** (reviewed) |
@@ -169,11 +171,15 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 27. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
     called from motion); the region scroll itself (wheel target walk,
     `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
-28. **Color wells open no picker yet.** `bk_picker_new` (`kit_color.c`)
-    is not ported, so a swatch's activate is inert until the color
-    picker class lands; its press still consumes the click. The
-    dropdown's opened menu receives the current item (`openMenu`'s
-    `current`), which the real menu highlights.
+28. **Color picker popup ported; the rest of `kit_color.c` waits.** A
+    swatch's activate opens `kit/color.go`'s picker through
+    `OpenPopup`, with the HSV wheel/square, strips, RGB/HSV/HSL tabs,
+    sliders, alpha, hex and dropper; the eyedropper samples
+    `ctx.Raster` (the last frame, exactly as the C's `ctx->raster`).
+    The color ramp, curve mapping, normal ball and histogram sections
+    of `kit_color.c` are not ported yet. The dropdown's opened menu
+    receives the current item (`openMenu`'s `current`), which the real
+    menu highlights.
 29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
 30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
@@ -189,12 +195,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     rasterize. BUI's vector icon tables are generated from
     `kit_icons_data.c`; `IconImage` returns the cached pixmap instead of
     the C's fresh copy.
-31. **Views: two C branches wait for the classes that reach them.**
-    `undo_apply`/`node_text` have no textarea branch (add with the
-    textarea class), and `ClosePopupsAfter` hands a popover panel's body
-    back in its free hook rather than before it, which is equivalent
-    because the hook re-retains the borrowed body. The menus' close hook
-    is a no-op upstream, so there is nothing to call.
+31. **Views: one C branch waits for the classes that reach it.**
+    `ClosePopupsAfter` hands a popover panel's body back in its free hook
+    rather than before it, which is equivalent because the hook
+    re-retains the borrowed body. The menus' close hook is a no-op
+    upstream, so there is nothing to call.
 32. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
     exposes `BUI_text_run_mask` read-only so `textRotated` can build the
     quarter-turn ARGB pixmap exactly as BLF's `-M_PI_2` rotation does.
@@ -222,6 +227,15 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     refuses empty descriptions. The damage now matches the C: a popup
     opening redraws the raw rect, `hide_tooltip` the rect with its shadow
     margin (the pre-port input stub had neither).
+37. **Textarea: the browser look and the IME are deferred with their
+    ports.** `bk_textarea_html_measure`/`_html_draw`, the IME
+    composition line and `bk_ime_commit` have no counterpart yet; the
+    Blender text-box path, soft wrapping (`grow`), spans, the
+    `BK_textarea_*` helpers, column memory and scrolling are ported. The
+    visible scroller belongs to the HTML draw, so the plain look has
+    none, exactly as upstream. Upstream has no max length, so neither
+    does the port. Spans are clamped to the buffer rather than reading
+    past it (C trusts callers).
 
 ## Verification
 
@@ -314,14 +328,14 @@ From AGENTS.md port order. Mark only what is truly done.
    (`kit/leaf_widgets.go`); the text edit core and its drawing
    (`kit/textedit.go`), number/slider (`kit/number_widgets.go`),
    text/search/hotkey (`kit/text_widgets.go`), dropdown/enum/swatch/
-   popover/menubutton/menubar (`kit/picker_widgets.go`) and the meter
-   (`kit/meter.go`). Three review passes found only the picker's
-   dropdown-current argument, the color-well deferral, `forget`'s
-   multi-drag list and `begin_edit`'s edit pointer, all fixed. Deferred
-   to phase 8/9: the HTML look (`NFHTML`
-   falls back to the Blender path), the sidebar/radio/frame classes,
-   the color-picker popup, the menu popups themselves (`openMenu` hook),
-   tooltip drawing, popup placement and IME composition. Verified with
+   popover/menubutton/menubar (`kit/picker_widgets.go`), the meter
+   (`kit/meter.go`) and the color picker popup (`kit/color.go`). Three
+   review passes found only the picker's dropdown-current argument, the
+   color-well deferral, `forget`'s multi-drag list and `begin_edit`'s
+   edit pointer, all fixed. Deferred to phase 8/9: the HTML look
+   (`NFHTML` falls back to the Blender path), the sidebar/radio/frame
+   classes, the menu popups themselves (`openMenu` hook), tooltip
+   drawing, popup placement and IME composition. Verified with
    hand-derived pins, pixel sampling, and the vision-checked
    `cmd/kitdemo`/`cmd/widgetgallery`.
 7. X11 window host (xgb) — **done, reviewed**: `kit/window_x11.go` wraps xgb

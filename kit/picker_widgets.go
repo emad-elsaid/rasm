@@ -323,7 +323,9 @@ func pickerSwatchReset(n *Node) {
 }
 
 func pickerSwatchActivate(n *Node) {
-	// bk_picker_new (kit_color.c) is not ported: deferred with the picker class.
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.OpenPopup(newColorPicker(n), n, nil)
+	}
 }
 
 func pickerSwatchPress(n *Node, e *Event) int {

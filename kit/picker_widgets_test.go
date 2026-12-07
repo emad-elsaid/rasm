@@ -396,14 +396,16 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	require.Equal(t, RGBA(activeTheme.HeaderBg), RGBA(pixelRGB(px)))
 }
 
-func TestSwatchPressIsInertUntilTheColorPicker(t *testing.T) {
+func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	ctx, root := pickerRig(t)
 	sw := NewNode("swatch")
 	root.Add(sw)
 	ctx.Layout()
-	// bk_picker_new (kit_color.c) is not ported: the press opens nothing
 	require.Equal(t, 1, sw.Class.Press(sw, &Event{}))
-	require.Zero(t, ctx.PopupCount())
+	require.Equal(t, 1, ctx.PopupCount())
+	require.Equal(t, "picker", ctx.Popup(0).Type())
+	require.Same(t, sw, ctx.PopupOwner(0))
+	require.NotNil(t, PickerPart(ctx.Popup(0), "area"))
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
