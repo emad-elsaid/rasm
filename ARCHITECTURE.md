@@ -51,7 +51,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (reviewed) |
-| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/color.go` | **done** (ramp/curve/normal/histogram still todo) |
+| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/color.go` | **done** (reviewed) |
+| `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/color_editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
@@ -62,8 +63,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, IME, drawn scroller deferred) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | popup placement done; custom/touch/IME todo |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
-| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** (a11y role deferred) |
-| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (a11y and HTML branches deferred) |
+| `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` | **done** (host adapters deferred) |
+| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (HTML branches deferred) |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/filebrowser.go` | **done** (Windows deferred; delete is a Go addition) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/filelist.go` | **done** |
 | `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/fs.go` | **done** (POSIX only; Windows deferred) |
@@ -188,15 +190,16 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 27. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
     called from motion); the region scroll itself (wheel target walk,
     `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
-28. **Color picker popup ported; the rest of `kit_color.c` waits.** A
-    swatch's activate opens `kit/color.go`'s picker through
-    `OpenPopup`, with the HSV wheel/square, strips, RGB/HSV/HSL tabs,
-    sliders, alpha, hex and dropper; the eyedropper samples
-    `ctx.Raster` (the last frame, exactly as the C's `ctx->raster`).
-    The color ramp, curve mapping, normal ball and histogram sections
-    of `kit_color.c` are not ported yet. The dropdown's opened menu
-    receives the current item (`openMenu`'s `current`), which the real
-    menu highlights.
+28. **`kit_color.c` is fully ported.** A swatch's activate opens
+    `kit/color.go`'s picker through `OpenPopup`, with the HSV
+    wheel/square, strips, RGB/HSV/HSL tabs, sliders, alpha, hex and
+    dropper; the eyedropper samples `ctx.Raster` (the last frame, exactly
+    as the C's `ctx->raster`). `kit/color_editors.go` adds the ramp band
+    with its stops and interpolation, the curve mapping with its four
+    channels and monotone tangents, the normal ball and the histogram;
+    their a11y roles are wired.
+    The dropdown's opened menu receives the current item (`openMenu`'s
+    `current`), which the real menu highlights.
 29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
 30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
@@ -253,9 +256,8 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     none, exactly as upstream. Upstream has no max length, so neither
     does the port. Spans are clamped to the buffer rather than reading
     past it (C trusts callers).
-38. **Node editor: a11y and the touch-only gesture entry point wait for
-    their ports.** The class's `a11y_role = BK_ROLE_GROUP` has no Go
-    counterpart yet. `NodeEditorLinks`, `NodeEditorSetLinks`,
+38. **Node editor: the touch-only gesture entry point waits for its
+    port.** `NodeEditorLinks`, `NodeEditorSetLinks`,
     `NodeEditorViewAll`, `GraphNodeSocketPos` and
     `GraphNodeScreenRect` are Go additions for hosts and tests over the
     same C data and math; link storage, notification, selection, cut
@@ -266,8 +268,8 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     4096 bytes is gone; `mtime` is a `time.Time` truncated to `time_t`
     seconds so date ties sort by name as C's whole-second compare does.
     The read job is synchronous (the C is too; no worker thread). The
-    list draws icons only upstream, so preview thumbnails are not ported;
-    a11y waits. `fbDelete` and its tests are a Go addition — upstream
+    list draws icons only upstream, so preview thumbnails are not ported.
+    `fbDelete` and its tests are a Go addition — upstream
     has no delete or copy operation. `FileListRowRect` is a Go addition
     exposing the list's tile rect for hosts and the demo. The blocking
     dialog calls a new `Context.Free` so the context leaves the global
@@ -364,6 +366,16 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     clock there waits for that hook (call `AnimTick(nowSeconds())` once
     per frame with the kit clock; `AnimSetHostClock` for hosts that
     tick themselves).
+
+51. **Accessibility ids are creation-order, not addresses.** The C
+    derives a kit node's id from its pointer (`(uintptr >> 3) << 16`);
+    Go assigns every node a counter id at construction, so trees are
+    deterministic across runs while staying stable for a node's life.
+    `A11ySetWanted` is the host's on/off switch for the reader (the C
+    sets the same flag when a reader first asks); with it off
+    `A11yTree` returns nothing. The `bui-a11y` adapter (`bk_a11y_open`,
+    sync/serve) is host screen-reader integration and stays out of the
+    headless port; `A11yTree`/`A11yAction` are its seam.
 
 ## Verification
 
@@ -541,13 +553,13 @@ From AGENTS.md port order. Mark only what is truly done.
    scrolling does not exist upstream. The node editor is **done**:
    graph nodes, sockets and fields, controls, links and noodles, picking,
    selection/active/raise, pan/zoom/view-all, link drag/pick/cancel/cut,
-   wheel and keys, in `kit/nodeedit.go`; a11y waits for its port.
+   wheel and keys, in `kit/nodeedit.go`.
    The file browser is **done**: Volumes/System/Bookmarks/Recent, the
    directory-path bar, the Name/Date/Size list with sort, filtering,
    multi-selection, rename/new folder/delete, the execute bar and the
    blocking `FileDialog`, in `kit/filebrowser.go`, `kit/filelist.go` and
    `kit/fs.go`. Deferred: previews (upstream draws icons), Windows
-   paths, a11y, copy (upstream has none).
+   paths, copy (upstream has none).
    Next: canvas.
 9. declarative `ui` facade — **in progress**: `ui/ui.go` (common
    options, typed callbacks and the `Bind` event dispatcher over
