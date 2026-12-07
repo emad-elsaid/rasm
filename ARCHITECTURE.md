@@ -45,7 +45,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (anim, popup placement, drag toggles, custom-node input, touch/IME/gestures) | `kit/` | todo (with their classes) |
-| `kit/intern/kit_draw.c` (widget base drawing, icons, shadows) | `kit/` | todo |
+| `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
+| `kit/intern/kit_draw.c` (text icons, masked text, underline, SVG icon registry) | `kit/` | todo (next slice) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
@@ -231,7 +232,16 @@ From AGENTS.md port order. Mark only what is truly done.
    timer's custom constant, the keysym fold, the 16-item context cap,
    the monotonic clock, `end_edit`'s edit pointer and the colour
    setter's relayout; the views fixes above were re-verified with it.
-6. kit widget drawing + theme + undo
+6. **kit widget drawing + theme + undo** — **in progress**: the theme,
+   metrics, text-in-rect, the undo stack and the value helpers landed in
+   phase 4. The widget drawing primitives (color state, widget base,
+   shape presets, button/number/slider/text/menu/option/progress/
+   swatch/scroll/tab/tooltip backs) are ported in `kit/draw.go` with
+   hand-derived color pins and pixel-sampled primitive tests. Remaining:
+   text icons and the SVG icon registry (781 Blender SVGs, pre-rasterized
+   per the substitution policy), masked text, underline, then the widget
+   classes of `kit_widgets.c` (containers/panels/tabs/scroll, the value
+   widgets, dropdown/enum/swatch/popover/menubar/meter).
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade
