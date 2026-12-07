@@ -1,0 +1,68 @@
+// Tests for the meter gauge.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestMeterRangeDefaults(t *testing.T) {
+	m := NewNode("meter")
+	require.NotNil(t, m)
+	lo, _ := MeterGetNum(m, "low")
+	hi, _ := MeterGetNum(m, "high")
+	opt, _ := MeterGetNum(m, "optimum")
+	require.InDelta(t, 0.0, lo, 0)
+	require.InDelta(t, 1.0, hi, 0)
+	require.InDelta(t, 0.5, opt, 0)
+	require.InDelta(t, 0.0, m.Vmin, 0)
+	require.InDelta(t, 1.0, m.Vmax, 0)
+}
+
+func TestMeterClampsAndRegions(t *testing.T) {
+	m := NewNode("meter")
+	require.True(t, MeterSetNum(m, "low", 0.2))
+	require.True(t, MeterSetNum(m, "high", 0.8))
+	require.True(t, MeterSetNum(m, "optimum", 1.5)) // clamped to vmax=1
+	opt, _ := MeterGetNum(m, "optimum")
+	require.InDelta(t, 1.0, opt, 0)
+
+	// middle is optimal: in [low, high] is 0, outside 1
+	require.True(t, MeterSetNum(m, "optimum", 0.5))
+	m.Value = 0.5
+	require.Equal(t, 0, meterRegion(m))
+	m.Value = 0.1
+	require.Equal(t, 1, meterRegion(m))
+
+	// low region optimal: <= low 0, <= high 1, else 2
+	require.True(t, MeterSetNum(m, "optimum", 0.1))
+	m.Value = 0.1
+	require.Equal(t, 0, meterRegion(m))
+	m.Value = 0.5
+	require.Equal(t, 1, meterRegion(m))
+	m.Value = 0.9
+	require.Equal(t, 2, meterRegion(m))
+
+	// high region optimal: >= high 0, >= low 1, else 2
+	require.True(t, MeterSetNum(m, "optimum", 0.9))
+	m.Value = 0.8
+	require.Equal(t, 0, meterRegion(m))
+	m.Value = 0.2
+	require.Equal(t, 1, meterRegion(m))
+	m.Value = 0.1
+	require.Equal(t, 2, meterRegion(m))
+}
+
+func TestMeterDrawsProgress(t *testing.T) {
+	r := drawRig(120, 20)
+	m := NewNode("meter")
+	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
+	m.Value = 0.5
+	m.Class.Draw(m)
+	fill := RGBA(activeTheme.Progress.Item)
+	require.InDelta(t, fill[2], float64(pixel(r, 10, 10)&0xFF)/255, 0.02)
+	track := RGBA(activeTheme.Progress.Inner)
+	require.InDelta(t, track[2], float64(pixel(r, 90, 10)&0xFF)/255, 0.02)
+}

@@ -1,0 +1,105 @@
+// The value shortcuts shared by number, slider, text and booleans:
+// Ctrl+C/V, Backspace reset, minus negate, Return activate, Ctrl+wheel
+// step, and the context menu. Faithful port of bk_value_key/
+// bk_value_wheel/bk_value_context_items/bk_node_key.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import "strings"
+
+func valueCopy(n *Node) {
+	if n.Class.ToText == nil {
+		return
+	}
+	if s, ok := n.Class.ToText(n); ok {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.clipboardSet(s)
+		}
+	}
+}
+
+func valuePaste(n *Node) {
+	ctx := n.Ctx()
+	if ctx == nil || n.Class.FromText == nil {
+		return
+	}
+	s := strings.TrimSpace(ctx.clipboardGet())
+	n.Class.FromText(n, s)
+}
+
+func valueReset(n *Node) {
+	if n.Class.Reset != nil {
+		n.Class.Reset(n)
+	}
+}
+
+// ValueContextItems is bk_value_context_items.
+func ValueContextItems(n *Node) []MenuItem {
+	return []MenuItem{
+		{Text: "Copy Value", Icon: IconsLookup("COPYDOWN"), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Fn: func(any) { valueCopy(n) }},
+		{Text: "Paste Value", Icon: IconsLookup("PASTEDOWN"), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Fn: func(any) { valuePaste(n) }},
+		{Text: "-"},
+		{Text: "Reset to Default Value", Icon: IconsLookup("LOOP_BACK"), Shortcut: "Backspace",
+			Checked: -1, Enabled: 1, Fn: func(any) { valueReset(n) }},
+	}
+}
+
+// ValueKey is bk_value_key.
+func ValueKey(n *Node, e *Event) bool {
+	c := n.Class
+	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
+		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
+	}
+	if e.Mods&Ctrl != 0 && keysymIs(e.Keysym, "c") {
+		valueCopy(n)
+		return true
+	}
+	if e.Mods&Ctrl != 0 && keysymIs(e.Keysym, "v") {
+		valuePaste(n)
+		return true
+	}
+	if keysymIs(e.Keysym, "BackSpace") {
+		if c.Reset != nil {
+			c.Reset(n)
+		}
+		return true
+	}
+	if keysymIs(e.Keysym, "minus") || keysymIs(e.Keysym, "KP_Subtract") {
+		if c.Negate != nil {
+			c.Negate(n)
+			return true
+		}
+		return false
+	}
+	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
+		if c.Activate != nil {
+			c.Activate(n)
+		}
+		return true
+	}
+	return false
+}
+
+// NodeKey is bk_node_key.
+func NodeKey(n *Node, e *Event) bool {
+	if n.Class.Key != nil {
+		return n.Class.Key(n, e) != 0
+	}
+	return n.Class.Flags&ClsValue != 0 && ValueKey(n, e)
+}
+
+// ValueWheel is bk_value_wheel.
+func ValueWheel(n *Node, e *Event) int {
+	if e.Mods&Ctrl != 0 && n.Class.Step != nil {
+		dir := -1
+		if e.Delta > 0 {
+			dir = 1
+		}
+		n.Class.Step(n, dir)
+		return 1
+	}
+	return 0
+}
