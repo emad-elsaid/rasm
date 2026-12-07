@@ -515,23 +515,21 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 			var cells streamBatch
 			iw, ih := w-2*px1, h-2*px1
 			ix, iy := x+px1, y+px1
-			for gy := 0; float32(gy*8) < h; gy++ {
-				for gx := 0; float32(gx*8) < w; gx++ {
-					cx := x + float32(gx*8)
-					cy := y + float32(gy*8)
-					c00, c10 := vec2{cx, cy}, vec2{cx + 8, cy}
-					c01, c11 := vec2{cx, cy + 8}, vec2{cx + 8, cy + 8}
-					if c00[0] < ix || c00[1] < iy || c11[0] > ix+iw || c11[1] > iy+ih {
+			// one cell per pixel, so the 8 px checker reaches the rounded edge;
+			// the mean base above covers the sub-pixel fringe
+			for sy := iy; sy < iy+ih; sy++ {
+				for sx := ix; sx < ix+iw; sx++ {
+					c := vec2{sx + 0.5, sy + 0.5}
+					if sdWidgetBox(c[0], c[1], x+hw, y+hh, hwi, hhi, radi, p.Corners) > 0 {
 						continue
 					}
-					if !insideRounded(ix, iy, iw, ih, radi, p.Corners, c00, c10, c11, c01) {
-						continue
-					}
+					cell := (int((sx-x)/8) + int((sy-y)/8)) & 1
 					g := float32(100) / 255
-					if (gx+gy)&1 != 0 {
+					if cell != 0 {
 						g = float32(160) / 255
 					}
-					cells.quad(c00, c10, c11, c01, [4]float32{g, g, g, 1})
+					cells.quad(vec2{sx, sy}, vec2{sx + 1, sy}, vec2{sx + 1, sy + 1},
+						vec2{sx, sy + 1}, [4]float32{g, g, g, 1})
 				}
 			}
 			r.emitBatch(&cells)
