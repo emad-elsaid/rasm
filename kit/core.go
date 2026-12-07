@@ -538,6 +538,12 @@ func nodeDetach(child *Node) {
 	}
 }
 
+// Invalidate is BK_node_invalidate: redraw what the node shows.
+func (n *Node) Invalidate() { invalidate(n) }
+
+// Relayout is BK_node_relayout: measure it again.
+func (n *Node) Relayout() { relayout(n) }
+
 // Free is BK_node_free's observable contract: detach, release refs.
 // Go's GC owns the memory; the tree surgery matters because hosts and
 // hooks still hold nodes until this returns.
@@ -553,11 +559,16 @@ func (n *Node) Free() {
 	if n.CtxRoot != nil {
 		n.CtxRoot.Root = nil
 	}
-	for _, c := range n.Kids {
+	kids := append([]*Node(nil), n.Kids...)
+	n.Kids = nil
+	for _, c := range kids {
+		if c.Ref == nil {
+			c.Free() // BK_node_free's ref-less children are freed recursively
+			continue
+		}
 		c.Parent = nil
 		release(c.Ref)
 	}
-	n.Kids = nil
 	if n.Class.Free != nil {
 		n.Class.Free(n)
 	}
@@ -1069,9 +1080,11 @@ func GetStr(n *Node, key string) (string, bool) {
 func SetColor(n *Node, key string, c [4]float32) bool {
 	switch key {
 	case "color", "value":
-		var v [4]float32
-		for k := range v { // BK_set_color: clamp; the C's signed normal class is not ported
-			v[k] = clampf(c[k], 0, 1)
+		v := c
+		if n.Class.Name != "normal" { // the C keeps signed components for the normal ball
+			for k := range v {
+				v[k] = clampf(c[k], 0, 1)
+			}
 		}
 		n.Color = v
 		invalidate(n)

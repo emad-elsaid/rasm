@@ -145,6 +145,26 @@ func (ctx *Context) Free() {
 // SetUser is BK_context_set_user.
 func (ctx *Context) SetUser(user any) { ctx.User = user }
 
+// HitAt is BK_hit_at: the node under the window point, popups first.
+func (ctx *Context) HitAt(x, y int) *Node { return ctx.hitAll(x, y) }
+
+// LinkFields is BK_link_fields: link vector components to each other and
+// mark the parent as a vector (Ctrl+Alt+C/V).
+func LinkFields(fields []*Node) {
+	for i, f := range fields {
+		f.Linked = f.Linked[:0]
+		f.LinkedStart = f.LinkedStart[:0]
+		for j, g := range fields {
+			if j != i {
+				f.Linked = append(f.Linked, g)
+			}
+		}
+	}
+	if len(fields) > 0 && fields[0].Parent != nil {
+		fields[0].Parent.Flags |= NFVector
+	}
+}
+
 // SetHeader is BK_context_set_header: a header column above the root.
 func (ctx *Context) SetHeader(header *Node) {
 	if ctx.Header != nil {

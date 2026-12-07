@@ -119,7 +119,8 @@ func maxf(a, b float32) float32 {
 // Animating is BK_animating: node animations, custom nodes' frames and a
 // touch fling keep frames coming.
 func (ctx *Context) Animating() bool {
-	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating()
+	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
+		(!AnimHostClock() && AnimActive())
 }
 
 // AnimRunning is bk_anim_running: n is in the animation list.
