@@ -58,13 +58,20 @@ func TestIconRasterAndDraw(t *testing.T) {
 	require.Equal(t, 12, ib.H)
 	require.Len(t, ib.PX, 16*12)
 	// a portrait icon fits the other way
-	p := svgLookup("RIGHTARROW")
-	vb := svgIcons[p].svg
-	require.Contains(t, vb, "viewBox")
 	ibp := IconImage("RIGHTARROW", 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ibp)
 	require.Equal(t, 16, ibp.H)
 	require.Less(t, ibp.W, 16)
+	// the C's float32 ceil: 1200x1200 at 20 rounds up to 21
+	ib20 := IconImage("CHECKBOX_HLT", 20, [4]float32{1, 1, 1, 1})
+	require.NotNil(t, ib20)
+	require.Equal(t, 21, ib20.W)
+	require.Equal(t, 21, ib20.H)
+	// ... and a 1600x1600 icon at 55 stays 55 in float32
+	ib55 := IconImage("SCENE_DATA", 55, [4]float32{1, 1, 1, 1})
+	require.NotNil(t, ib55)
+	require.Equal(t, 55, ib55.W)
+	require.Equal(t, 55, ib55.H)
 
 	r2 := drawRig(24, 24)
 	// MINUS is one of BUI's own vector icons (Blender has no SVG for it)
@@ -147,6 +154,7 @@ func TestTextShadowStyles(t *testing.T) {
 	r3 := drawRig(80, 24)
 	FillF(0, 0, 80, 24, white)
 	TextOut(10, 18, "o", col, false)
+	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
 	require.NotEqual(t, r1.Pixels(), r3.Pixels(), "the blur differs from the drop shadow")
 }
 

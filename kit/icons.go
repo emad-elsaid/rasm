@@ -136,12 +136,20 @@ func rasterizeSVG(svg string, size int) *image.RGBA {
 	if err != nil {
 		return nil
 	}
-	// imb_svg_rasterize: one uniform scale that fits both sides
+	// imb_svg_rasterize: one float32 uniform scale that fits both sides
+	// (the ceil'd buffer clips the fraction the scale overflows)
 	w, h := size, size
+	fw, fh := float64(size), float64(size)
 	if vb := icon.ViewBox; vb.W > 0 && vb.H > 0 {
-		scale := math.Min(float64(size)/vb.W, float64(size)/vb.H)
-		w = int(math.Ceil(vb.W * scale))
-		h = int(math.Ceil(vb.H * scale))
+		vbW, vbH := float32(vb.W), float32(vb.H)
+		sc := float32(size) / vbW
+		if s2 := float32(size) / vbH; s2 < sc {
+			sc = s2
+		}
+		fw = float64(vbW * sc)
+		fh = float64(vbH * sc)
+		w = int(math.Ceil(fw))
+		h = int(math.Ceil(fh))
 	}
 	if w < 1 {
 		w = 1
@@ -149,7 +157,7 @@ func rasterizeSVG(svg string, size int) *image.RGBA {
 	if h < 1 {
 		h = 1
 	}
-	icon.SetTarget(0, 0, float64(w), float64(h))
+	icon.SetTarget(0, 0, fw, fh)
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
 	dasher := rasterx.NewDasher(w, h, scanner)

@@ -161,8 +161,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
     bitmaps are cached exactly like `svg_bitmap`'s 1024-slot SVG_CACHE
     (colored icons kept, mono icons turned into a tinted coverage mask),
-    fitted with imb_svg_rasterize's uniform scale and ceil'd size so the
-    SVG's aspect survives (CHECKMARK 16x12, not 16x16); pre-rasterized
+    fitted with imb_svg_rasterize's one float32 uniform scale and ceil'd
+    buffer so the SVG's aspect survives (CHECKMARK 16x12, not 16x16) and
+    the fraction the scale overflows clips like nanosvg; pre-rasterized
     fixed sizes would not. Mono coverage unpremultiplies with the C's
     rounded/clamped integer math. Two lenient fixups mirror nanosvg's
     tolerance: orphan `</sodipodi:namedview>` end tags are dropped and
