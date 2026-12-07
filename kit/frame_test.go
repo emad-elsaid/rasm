@@ -211,3 +211,13 @@ func TestCanvasHitItems(t *testing.T) {
 	SetNum(c, "hititems", 0)
 	require.Equal(t, c, canvasHit(c, 60, 60))
 }
+
+func TestCanvasImagePremultiplyRounds(t *testing.T) {
+	// imb_premultiply_rgba: 128*1+128 = 256, +1 >> 8 = 1 (truncating would give 0)
+	pm := pixmapFromRGBA([]byte{128, 0, 0, 1}, 1, 1)
+	require.NotNil(t, pm)
+	require.Equal(t, uint32(0x01010000), pm.PX[0])
+
+	opaque := pixmapFromRGBA([]byte{10, 20, 30, 255}, 1, 1)
+	require.Equal(t, uint32(0xFF0A141E), opaque.PX[0])
+}

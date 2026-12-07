@@ -803,8 +803,18 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 	px := make([]uint32, iw*ih)
 	for i := 0; i < iw*ih; i++ {
 		a := uint32(rgba[4*i+3])
-		px[i] = a<<24 | uint32(rgba[4*i])*a/255<<16 | uint32(rgba[4*i+1])*a/255<<8 |
-			uint32(rgba[4*i+2])*a/255
+		if a == 255 {
+			px[i] = 0xFF000000 | uint32(rgba[4*i])<<16 | uint32(rgba[4*i+1])<<8 | uint32(rgba[4*i+2])
+			continue
+		}
+		// x * a / 255, rounded (imb_premultiply_rgba)
+		r := uint32(rgba[4*i])*a + 128
+		g := uint32(rgba[4*i+1])*a + 128
+		b := uint32(rgba[4*i+2])*a + 128
+		r = (r + (r >> 8)) >> 8
+		g = (g + (g >> 8)) >> 8
+		b = (b + (b >> 8)) >> 8
+		px[i] = a<<24 | r<<16 | g<<8 | b
 	}
 	return &gpu.Pixmap{W: iw, H: ih, Format: gpu.PixmapARGB, PX: px}
 }
@@ -903,9 +913,7 @@ func citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 		m = 3*it.Width + 2 // a Gaussian's reach (3 sigma)
 	}
 	if it.Type == ItemText {
-		if it.Text == "" {
-			return false
-		}
+		// an empty string still has a degenerate box, as the C
 		size := it.Size
 		if size <= 0 {
 			size = FontSize()
@@ -1065,6 +1073,9 @@ func CanvasTruncate(n *Node, count int) {
 		count = 0
 	}
 	if count < len(d.items) {
+		for i := count; i < len(d.items); i++ {
+			d.items[i] = cItem{} // release dropped refs, as citem_free
+		}
 		d.items = d.items[:count]
 	}
 	d.idxValid = false
@@ -1085,7 +1096,9 @@ func CanvasDelete(n *Node, id int) {
 			return
 		}
 		canvasDamage(n, &d.items[i])
-		d.items = append(d.items[:i], d.items[i+1:]...)
+		copy(d.items[i:], d.items[i+1:])
+		d.items[len(d.items)-1] = cItem{} // release the dropped ref
+		d.items = d.items[:len(d.items)-1]
 		d.idxValid = false
 	}
 }
