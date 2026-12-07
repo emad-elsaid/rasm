@@ -78,7 +78,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
-| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/` | todo (deferred; no facade surface yet) |
+| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/screen.go`, `kit/screen_geom.go`, `kit/area.go`, `kit/screen_edit.go`, `kit/screen_ops.go`, `kit/screen_draw.go`, `kit/screen_layout.go` | **done** |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
@@ -447,6 +447,53 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     hosts remain deferred. Trackpad magnify/rotate already reach
     `Context.Magnify`/`Rotate`.
 
+58. **Screen/area: lists became slices, pointer order became a serial.**
+    `BKScreen`'s `ListBase`s of `ScrVert`/`ScrEdge` are Go slices;
+    `sort_scrvert`'s C pointer comparison (only used to canonicalize an
+    edge's endpoints) compares a per-vertex creation serial, which is a
+    stable total order with the same dedupe result. The C's `short`
+    coordinates are `int`, so the 16-bit truncation of extreme widths
+    is gone; every layout that fits a window is unchanged. The class
+    vars (`screenClass`, `areaClass`, `screenModalClass`, and the
+    region classes) are assigned in `init()` to break Go's
+    initialization cycle through `regionImplicitType`.
+
+59. **Screen layout JSON reuses the theme parser.** `screen_layout_set`
+    reads the same text with `encoding/json` through
+    `theme_custom.go`'s `jsonValue` (the C uses `kit_json`); the
+    `bui_screen` version, int/boolean leniency, exact-integer vertex
+    coordinates and the `SHRT_MIN..SHRT_MAX` vertex range are still
+    enforced before anything changes. Go allocation cannot fail, so the
+    C's pre-allocation guard has no counterpart. The writer emits the
+    same text (whitespace and key order pinned by the round-trip test).
+
+60. **Regions extend the node's `Region` in place.** The old
+    `Region{Size,Hidden,Overlap}` placeholder is now the faithful
+    `BKRegion` (`Type`, `Alignment`, `Flag`/`FlagFullscreen`,
+    `SizeX`/`SizeY`, `MaxSize`, `OverlapOff`, `WinRct`, `WinX`/`WinY`,
+    `Offset*`, `Key`). `regions.go`'s background check calls
+    `regionOverlaps` (the C `bk_region_overlaps`) instead of reading a
+    field. `SetNum`/`GetNum`/`SetStr`/`GetStr` consult
+    `regionSetNum`/`regionGetNum`/`regionSetStr`/`regionGetStr` between
+    the class hooks and the generic properties, exactly where the C
+    calls `bk_region_*`.
+
+61. **The screen module emits `BK_EV_AREA`, `BK_EV_RESIZE`,
+    `BK_EV_CHANGE` and `BK_EV_CONFIGURE` (host-content mode);
+    `BK_EV_MOVE` belongs to the panel drag in `kit_core.c`, not to
+    screens.** Payloads are the C's: `EvArea` a = child index, b =
+    `AreaNew`/`AreaClosed`/`AreaWindow`; `EvResize` a = unscaled size,
+    b = hidden; `EvConfigure` a = screen width, b = height. `BK_EV_MOVE`
+    is not repeated here. Screen-level events are queued until an edit
+    finishes (`screenChanged`), as the C's notifiers are.
+
+62. **`BLI_rcti_isect`'s aliasing is preserved.** The C passes the same
+    rect as source and destination; when they miss, the destination is
+    left untouched. Go's `Rcti.Isect` returns the zero rect on miss, so
+    the two region-layout sites that alias (the floating HUD's clamp
+    and its minimum-size test) write the result only when `ok`. Do not
+    "simplify" this: it is what upstream does.
+
 ## Verification
 
 - `gpu/raster_test.go` pins analytic pixels derived by hand from the C
@@ -467,6 +514,24 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   text shadow and underline to /tmp/opencode/widget-gallery.png; it is
   verified by pixel sampling (theme colors at known points) and then by
   the vision subagent against an expectation list built from the tool.
+- The screen/area/region subsystem is pinned by `kit/screen_test.go`:
+  area/header/main layout, split/join/close/swap/dock tree shapes and
+  sizes, the action-zone hit test and cursor, a real edge drag (and its
+  Escape cancel), the corner split and Shift-drag-to-window gestures,
+  region properties (size/hidden/overlap/resizable/maxsize/side/hotkey,
+  the one-region-per-type rule, the fixed-height refusal), header/
+  sidebar/channels/toolbar layout with hide and flip, maximize and focus
+  with the header restored, the layout text round trip (including the
+  pending region record applied when the host creates the region), the
+  event payloads, host removal closing an area, resize-only mode and
+  drawn theme pixels for headers, regions, the divider and a sidebar.
+  `cmd/screendemo` runs the whole thing in a real X11 window: it splits
+  an area, drags the divider and back, maximizes and restores, checks
+  six theme pixels numerically and dumps `/tmp/opencode/screen-demo.png`
+  (900x560). The PNG was cross-checked structurally (header bands,
+  divider column, sidebar tabs, panel header, main text ink, footer tab
+  arrow, 196 distinct sampled colors); the vision subagent is not
+  reachable from this session, so the visual check is numeric only.
 - The menus/pies/popup-placement/tooltip port was reviewed line by line
   against `kit_menus.c` and `kit_core.c`. The review's 512-byte search
   path cap and the popup-open tooltip damage were fixed; Home/End in the
@@ -652,6 +717,13 @@ From AGENTS.md port order. Mark only what is truly done.
    blocking `FileDialog`, in `kit/filebrowser.go`, `kit/filelist.go` and
    `kit/fs.go`. Deferred: previews (upstream draws icons), Windows
    paths, copy (upstream has none).
+   The screen/area/region subsystem is **done**: the screen's vertex/
+   edge graph and area layout, region layout and action zones, the
+   interactive operators (edge move with snapping, corner
+   split/join/dock/swap/window, region scale, area/header menus,
+   maximize/focus, resize-only), the saved layout and the events, in
+   `kit/screen*.go` and `kit/area.go`. The kit classes are registered;
+   the `ui` facade components for them are not wired yet.
    Next: canvas.
 9. declarative `ui` facade — **in progress**: `ui/ui.go` (common
    options, typed callbacks and the `Bind` event dispatcher over
@@ -667,9 +739,10 @@ From AGENTS.md port order. Mark only what is truly done.
    EV_CHANGE/EV_TOGGLE subscriptions. `cmd/uidemo` rebuilds the kitdemo
    scene through the facade; its raster is byte-identical to
    `/tmp/opencode/kit-demo.png` (same sha256) and seven theme-colour
-   samples pass. Deferred: the screen/area/region, editors, views,
-   nodes, templates and App host components, and the Python binding's
-   dict-shaped icon lists (the facade takes parallel slices).
+   samples pass. Deferred: the Screen/Area/Region components (the kit
+   classes are done), editors, views, nodes, templates and App host
+   components, and the Python binding's dict-shaped icon lists (the
+   facade takes parallel slices).
 10. GPU backend (same drawing API, instance stream) — **done for the
     seam**: `gpu/stream.go` attaches a `Sink`, tracks viewport/scissor
     and emits triangles/lines/points/text for every drawing operation;

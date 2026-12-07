@@ -731,6 +731,9 @@ func setNum(n *Node, key string, v float64) bool {
 	if n.Class.SetNum != nil && n.Class.SetNum(n, key, v) {
 		return true
 	}
+	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
+		return r > 0
+	}
 	if (key[0] == 'x' || key[0] == 'y') && viewSetNum(n, key, v) {
 		return true
 	}
@@ -903,6 +906,9 @@ func GetNum(n *Node, key string) float64 {
 			return v
 		}
 	}
+	if v, ok := regionGetNum(n, key); ok {
+		return v
+	}
 	for _, fp := range flagProps {
 		if key == fp.key {
 			if n.Flags&fp.flag != 0 {
@@ -978,6 +984,9 @@ func SetStr(n *Node, key, v string) bool {
 func setStr(n *Node, key, v string) bool {
 	if n.Class.SetStr != nil && n.Class.SetStr(n, key, v) {
 		return true
+	}
+	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
+		return r > 0
 	}
 	switch key {
 	case "text", "title":
@@ -1055,6 +1064,9 @@ func GetStr(n *Node, key string) (string, bool) {
 		if v, ok := n.Class.GetStr(n, key); ok {
 			return v, true
 		}
+	}
+	if v, ok := regionGetStr(n, key); ok {
+		return v, true
 	}
 	switch key {
 	case "text", "title":
@@ -1335,11 +1347,4 @@ type Geom struct {
 	Reqw, Reqh                 int
 	HasClip                    bool
 	Clip                       [4]int
-}
-
-// Region is an area's region state (BKRegion, screen/area.c).
-type Region struct {
-	Size    int
-	Hidden  bool
-	Overlap bool // drawn over the main region: no background
 }

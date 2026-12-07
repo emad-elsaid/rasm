@@ -43,6 +43,11 @@ type imageSource struct {
 	path  string
 	state int // 0 unknown, 1 read, -1 not an image
 	info  gpu.ImageInfo
+
+	anim        *gpu.Anim // GIF / animated WebP (nil: still)
+	animFrame   *gpu.ImBuf
+	animDue     float64 // when the next frame is due
+	animChecked bool
 }
 
 type imageKey struct {
@@ -426,7 +431,57 @@ func ImageExit() {
 
 // ImageTick is bk_image_tick's animation step. The synchronous player is
 // driven by the caller (OpenAnim/Next); cached stills have nothing to step.
-func ImageTick() {}
+func imageSourceAnim(s *imageSource) *gpu.Anim {
+	if s.animChecked {
+		return s.anim
+	}
+	s.animChecked = true
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		return nil
+	}
+	w, h := maxi(1, s.info.Width), maxi(1, s.info.Height)
+	a := gpu.OpenAnim(data, w, h)
+	if a == nil {
+		return nil
+	}
+	s.anim = a
+	if ib, delay := a.Next(); ib != nil {
+		s.animFrame = ib
+		s.animDue = nowSeconds() + animDelay(delay)
+	}
+	return a
+}
+
+func animDelay(ms int) float64 {
+	if ms <= 0 {
+		ms = 100 // a zero delay still animates (C's minimum frame time)
+	}
+	return float64(ms) / 1000
+}
+
+// ImageTick is bk_image_tick: animated sources advance; true when a frame
+// changed (the caller repaints).
+func ImageTick() bool {
+	now := nowSeconds()
+	changed := false
+	for _, s := range imageCache.sources {
+		if s.anim == nil || s.animFrame == nil {
+			continue
+		}
+		if s.animDue > 0 && now < s.animDue {
+			continue
+		}
+		if ib, delay := s.anim.Next(); ib != nil {
+			s.animFrame = ib
+			s.animDue = now + animDelay(delay)
+			changed = true
+		} else {
+			s.animDue = now + 0.1
+		}
+	}
+	return changed
+}
 
 // -- image references on nodes (draw.c) --------------------------------
 
@@ -607,6 +662,15 @@ func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 		}
 		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
 	case imageRefSource:
+		if frame == 0 {
+			if ssrc := imageSourceGet(r.source); ssrc != nil {
+				if imageSourceAnim(ssrc) != nil && ssrc.animFrame != nil {
+					ib = ssrc.animFrame
+					gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+					break
+				}
+			}
+		}
 		whole, ok := ImageCacheWhole(r.source, target)
 		if !ok {
 			return

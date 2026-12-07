@@ -1,0 +1,258 @@
+// Screen demo: a real screen with two areas (a split), headers, a
+// sidebar with category tabs, a hidden footer and a draggable edge, in
+// a live X11 window. Writes the rendered raster to -dump, checks key
+// pixels and reports the area geometry.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"flag"
+	"fmt"
+	"image/png"
+	"log"
+	"os"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+func label(text string) *kit.Node {
+	n := kit.NewNode("label")
+	n.Text = text
+	n.Align = kit.AlignCenter
+	return n
+}
+
+type scene struct {
+	screen  *kit.Node
+	left    *kit.Node
+	right   *kit.Node
+	hdrL    *kit.Node
+	hdrR    *kit.Node
+	mainL   *kit.Node
+	mainR   *kit.Node
+	footer  *kit.Node
+	sidebar *kit.Node
+	editor  *kit.Node
+}
+
+func header(name string) *kit.Node {
+	h := kit.NewNode("areaheader")
+	b := kit.NewNode("button")
+	b.Text = name
+	b.Weight = 0
+	sep := kit.NewNode("separator")
+	sep.Weight = 1 // a header spacer shares the spare width
+	o := kit.NewNode("button")
+	o.Text = "Options"
+	o.Weight = 0
+	h.Add(b)
+	h.Add(sep)
+	h.Add(o)
+	return h
+}
+
+func panel(name, category string) *kit.Node {
+	p := kit.NewNode("panel")
+	p.Text = name
+	p.Category = category
+	return p
+}
+
+func buildScene() *scene {
+	s := &scene{}
+	s.screen = kit.NewScreen()
+	s.editor = kit.NewArea("3D Viewport")
+	if !s.screen.Add(s.editor) {
+		log.Fatal("cannot add the first area")
+	}
+
+	// the split: the original area keeps the left part
+	s.right = kit.AreaSplit(s.editor, kit.AxisV, 0.55)
+	if s.right == nil {
+		log.Fatal("cannot split the area")
+	}
+	s.left = s.editor
+
+	s.hdrL = header("View")
+	s.hdrR = header("Edit")
+	if !s.left.Add(s.hdrL) || !s.right.Add(s.hdrR) {
+		log.Fatal("cannot add the headers")
+	}
+
+	// a hidden footer: its edge tab shows at the bottom of the left area
+	s.footer = label("Status: ready")
+	kit.SetStr(s.footer, "region", "footer")
+	kit.SetStr(s.footer, "side", "bottom")
+	if !s.left.Add(s.footer) {
+		log.Fatal("cannot add the footer")
+	}
+	kit.SetNum(s.footer, "hidden", 1)
+	s.mainL = label("3D Viewport")
+	if !s.left.Add(s.mainL) {
+		log.Fatal("cannot add the main region")
+	}
+
+	// the right area's sidebar with two categories
+	s.sidebar = kit.NewNode("sidebar")
+	if !s.right.Add(s.sidebar) {
+		log.Fatal("cannot add the sidebar")
+	}
+	item := panel("Transform", "Item")
+	item.Ext.(*kit.Node).Add(label("Location"))
+	item.Ext.(*kit.Node).Add(label("Rotation"))
+	item.Ext.(*kit.Node).Add(label("Scale"))
+	tool := panel("Snap", "Tool")
+	tool.Ext.(*kit.Node).Add(label("Increment"))
+	tool.Ext.(*kit.Node).Add(label("Absolute Grid"))
+	s.sidebar.Add(item)
+	s.sidebar.Add(tool)
+	s.mainR = label("Properties")
+	if !s.right.Add(s.mainR) {
+		log.Fatal("cannot add the main region")
+	}
+	return s
+}
+
+func rgb(px uint32) (int, int, int) {
+	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
+}
+
+func near(got uint32, want [4]uint8, tol int) bool {
+	r, g, b := rgb(got)
+	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
+		abs(b-int(want[2])) <= tol
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func rectOf(n *kit.Node) kit.Rect { return kit.R(n.X, n.Y, n.W, n.H) }
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func main() {
+	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
+	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+	flag.Parse()
+
+	kit.SetAnimations(false)
+	kit.SetScale(1)
+	s := buildScene()
+	ctx := kit.NewContext(s.screen)
+
+	if !kit.Supported() {
+		log.Fatal("no X11 display (set DISPLAY)")
+	}
+	const W, H = 900, 560
+	win := kit.NewWindow(ctx, "BUI Go screen demo", W, H)
+	if win == nil {
+		log.Fatal("cannot open an X11 window")
+	}
+	defer win.Free()
+	win.Show()
+	kit.Active = kit.Draw{R: win.Raster()}
+	win.RenderNow()
+	r := win.Raster()
+	theme := kit.ActiveTheme()
+
+	left0, right0 := rectOf(s.left), rectOf(s.right)
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("areas left=%v right=%v\n", left0, right0)
+	fmt.Printf("headers left=%v right=%v\n", rectOf(s.hdrL), rectOf(s.hdrR))
+	fmt.Printf("sidebar=%v mainL=%v mainR=%v footer=%v\n", rectOf(s.sidebar),
+		rectOf(s.mainL), rectOf(s.mainR), rectOf(s.footer))
+
+	ok := true
+	check := func(name string, x, y int, want [4]uint8, tol int) {
+		px := pixel(r, x, y)
+		pass := near(px, want, tol)
+		ok = ok && pass
+		fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
+			name, x, y, px&0xFFFFFF, want[0], want[1], want[2], pass)
+	}
+	// the divider: the border between the two areas' inner rects
+	divider := rectOf(s.right).Xmin - 2
+	check("left header", s.hdrL.X+s.hdrL.W-8, s.hdrL.Y+2, theme.AreaHeader, 2)
+	check("right header", s.hdrR.X+s.hdrR.W-8, s.hdrR.Y+2, theme.AreaHeader, 2)
+	check("main region", s.mainL.X+20, s.mainL.Y+s.mainL.H-20, theme.RegionBg, 2)
+	check("divider", divider, H/2, theme.EditorBorder, 2)
+	check("sidebar tabs", s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+4, theme.TabsBg, 2)
+	if s.sidebar.Kids[0].W > 0 {
+		p := rectOf(s.sidebar.Kids[0])
+		check("panel header", p.Xmin+p.W()/2, p.Ymin+4, theme.PanelHeader, 3)
+	}
+
+	// the draggable edge: press the divider, drag it 70 px, release
+	winY := H / 2
+	ctx.Press(divider, winY, 0)
+	ctx.Motion(divider+70, winY, 0)
+	ctx.Release(divider+70, winY, 0)
+	win.RenderNow()
+	left1 := rectOf(s.left)
+	moved := left1.W() > left0.W()
+	fmt.Printf("edge drag: left %v -> %v moved=%v\n", left0, left1, moved)
+	ok = ok && moved
+	check("divider moved", divider+70, winY, theme.EditorBorder, 2)
+
+	// drag it back
+	ctx.Press(divider+70, winY, 0)
+	ctx.Motion(divider, winY, 0)
+	ctx.Release(divider, winY, 0)
+	win.RenderNow()
+	back := rectOf(s.left) == left0
+	fmt.Printf("edge back: left=%v restored=%v\n", rectOf(s.left), back)
+	ok = ok && back
+
+	// maximize and restore the right area
+	// hover an area so the key bubbles from it (a divider hover is the screen)
+	ctx.Motion(divider+40, winY, 0)
+	ctx.Key("", "space", kit.Ctrl)
+	win.RenderNow()
+	maximized := !s.left.Visible() && rectOf(s.right) == kit.R(0, 0, W, H)
+	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
+		s.left.Visible(), maximized)
+	ok = ok && maximized
+	ctx.Key("", "space", kit.Ctrl)
+	win.RenderNow()
+	restored := s.left.Visible() && rectOf(s.left) == left0
+	fmt.Printf("restore: left=%v pass=%v\n", rectOf(s.left), restored)
+	ok = ok && restored
+
+	fmt.Printf("layout=%s\n", shortLayout(s))
+	if *dump != "" {
+		f, err := os.Create(*dump)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := png.Encode(f, r.Image()); err != nil {
+			log.Fatal(err)
+		}
+		f.Close()
+		fmt.Println("wrote", *dump)
+	}
+	if !ok {
+		os.Exit(2)
+	}
+	if *timeout > 0 {
+		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
+		win.RunFor(*timeout)
+	}
+}
+
+// shortLayout is the screen's saved layout, trimmed for the log.
+func shortLayout(s *scene) string {
+	l, _ := kit.GetStr(s.screen, "layout")
+	if len(l) > 240 {
+		return l[:240] + "..."
+	}
+	return l
+}

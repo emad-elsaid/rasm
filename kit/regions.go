@@ -75,11 +75,6 @@ func textRotated(bx, by float32, s string, color [4]uint8) {
 
 // -- sidebar region ---------------------------------------------------
 
-// regionOverlaps is bk_region_overlaps.
-func regionOverlaps(n *Node) bool {
-	return n.Rgn != nil && n.Rgn.Overlap
-}
-
 // sidebarCategories collects each child's category in order (sidebar_categories).
 func sidebarCategories(n *Node) []string {
 	out := make([]string, 0, maxCategories)
@@ -286,13 +281,7 @@ func sidebarDraw(n *Node) {
 	}
 }
 
-var sidebarClass = &Class{
-	Name:     "sidebar",
-	A11yRole: RolePane,
-	Flags:    ClsInteractive,
-	Measure:  sidebarMeasure, Arrange: sidebarArrange, Draw: sidebarDraw,
-	Hit: sidebarHit, Press: sidebarPress, Wheel: sidebarWheel,
-}
+var sidebarClass *Class
 
 // -- area header (ED_region_header_layout) ----------------------------
 
@@ -357,13 +346,21 @@ func areaheaderDraw(n *Node) {
 	Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.AreaHeader)
 }
 
-var areaheaderClass = &Class{
-	Name:     "areaheader",
-	A11yRole: RoleToolbar,
-	Measure:  areaheaderMeasure, Arrange: areaheaderArrange, Draw: areaheaderDraw,
-}
+var areaheaderClass *Class
 
 func init() {
+	sidebarClass = &Class{
+		Name:     "sidebar",
+		A11yRole: RolePane,
+		Flags:    ClsInteractive,
+		Measure:  sidebarMeasure, Arrange: sidebarArrange, Draw: sidebarDraw,
+		Hit: sidebarHit, Press: sidebarPress, Wheel: sidebarWheel,
+	}
+	areaheaderClass = &Class{
+		Name:     "areaheader",
+		A11yRole: RoleToolbar,
+		Measure:  areaheaderMeasure, Arrange: areaheaderArrange, Draw: areaheaderDraw,
+	}
 	RegisterClass(sidebarClass)
 	RegisterClass(areaheaderClass)
 }

@@ -38,9 +38,10 @@
 //
 // Beyond the widgets and containers, the facade carries the Python
 // binding's data views (ListView, TreeView, GridView, FileBrowser), the
-// node editor (GraphNode, NodeEditor), Popover, ColorPicker and App.
-// Handlers carries every event kind a node can receive, and wrappers
-// install the typed callbacks their Python component defines.
+// node editor (GraphNode, NodeEditor), Image, Video, Popover,
+// ColorPicker and App. Handlers carries every event kind a node can
+// receive, and wrappers install the typed callbacks their Python
+// component defines.
 //
 // # Screens
 //
@@ -86,6 +87,11 @@ type Opts struct {
 	Disabled bool    // start disabled
 	Hidden   bool    // start hidden
 
+	// Events forwards raw press/release/motion/key/wheel/gesture events.
+	Events bool
+	// ViewEvents reports scroll position changes (Tk's yscrollcommand).
+	ViewEvents bool
+
 	// Python's motion props, kept as metadata only until kit tweens props.
 	// TODO(motion): mount Initial/Animate/Transition on the kit engine.
 	Initial    map[string]any
@@ -117,6 +123,12 @@ func (o Opts) apply(n *kit.Node) {
 	}
 	if o.Hidden {
 		kit.SetNum(n, "visible", 0)
+	}
+	if o.Events {
+		kit.SetNum(n, "events", 1)
+	}
+	if o.ViewEvents {
+		kit.SetNum(n, "viewevents", 1)
 	}
 	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
 		setMotion(n, &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition})
@@ -173,7 +185,15 @@ type handler struct {
 	gesture    func(*kit.Node, int, float64)
 	key        func(*kit.Node, string, string, int)
 	wheel      func(*kit.Node, float64, int)
-	motion     *Motion
+	press      func(*kit.Node, int, int, int, int)
+	release    func(*kit.Node, int, int, int, int)
+	double     func(*kit.Node, int, int, int, int)
+	motion     func(*kit.Node, int, int, int)
+	enter      func(*kit.Node, int)
+	leave      func(*kit.Node, int)
+	keyRelease func(*kit.Node, string, int)
+	motionMeta *Motion
+	video      *videoMeta
 }
 
 // Handlers is the typed event set On installs on a node; the shape of
@@ -198,6 +218,13 @@ type Handlers struct {
 	Gesture    func(*kit.Node, int, float64)        // EvGesture
 	Key        func(*kit.Node, string, string, int) // EvKey's text, keysym and mods
 	Wheel      func(*kit.Node, float64, int)        // EvWheel's delta and mods
+	Press      func(*kit.Node, int, int, int, int)  // EvPress: mods, button, x, y
+	Release    func(*kit.Node, int, int, int, int)  // EvRelease
+	Double     func(*kit.Node, int, int, int, int)  // EvDouble
+	Motion     func(*kit.Node, int, int, int)       // EvMotion: mods, x, y
+	Enter      func(*kit.Node, int)                 // EvEnter: mods
+	Leave      func(*kit.Node, int)                 // EvLeave: mods
+	KeyRelease func(*kit.Node, string, int)         // EvKeyRelease: keysym, mods
 }
 
 // On makes h the node's callbacks, as the Python binding's
@@ -212,6 +239,8 @@ func On(n *kit.Node, h Handlers) {
 		activate: h.Activate, submit: h.Submit, browse: h.Browse, view: h.View,
 		scroll: h.Scroll, configure: h.Configure, area: h.Area, resize: h.Resize,
 		gesture: h.Gesture, key: h.Key, wheel: h.Wheel,
+		press: h.Press, release: h.Release, double: h.Double, motion: h.Motion,
+		enter: h.Enter, leave: h.Leave, keyRelease: h.KeyRelease,
 	})
 }
 
@@ -229,8 +258,13 @@ func attach(n *kit.Node, h *handler) {
 	if n == nil {
 		return
 	}
-	if old, ok := n.RefOf().(*handler); ok && old != nil && h.motion == nil {
-		h.motion = old.motion
+	if old, ok := n.RefOf().(*handler); ok && old != nil {
+		if h.motionMeta == nil {
+			h.motionMeta = old.motionMeta
+		}
+		if h.video == nil {
+			h.video = old.video
+		}
 	}
 	n.SetRef(h)
 }
@@ -239,7 +273,7 @@ func attach(n *kit.Node, h *handler) {
 // none. The TODO(motion) hook reads it once the kit tweens props.
 func MotionOf(n *kit.Node) *Motion {
 	if h := handlerOf(n); h != nil {
-		return h.motion
+		return h.motionMeta
 	}
 	return nil
 }
@@ -249,10 +283,10 @@ func setMotion(n *kit.Node, m *Motion) {
 		return
 	}
 	if h, ok := n.RefOf().(*handler); ok && h != nil {
-		h.motion = m
+		h.motionMeta = m
 		return
 	}
-	n.SetRef(&handler{motion: m})
+	n.SetRef(&handler{motionMeta: m})
 }
 
 func handlerOf(n *kit.Node) *handler {
@@ -401,6 +435,41 @@ func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
 		if h.wheel != nil {
 			h.wheel(n, a, rawMods(ref))
 		}
+	case kit.EvPress:
+		if h.press != nil {
+			mods, button := rawParts(ref)
+			h.press(n, mods, button, int(a), int(b))
+		}
+	case kit.EvRelease:
+		if h.release != nil {
+			mods, button := rawParts(ref)
+			h.release(n, mods, button, int(a), int(b))
+		}
+	case kit.EvDouble:
+		if h.double != nil {
+			mods, button := rawParts(ref)
+			h.double(n, mods, button, int(a), int(b))
+		}
+	case kit.EvMotion:
+		if h.motion != nil {
+			mods, _ := rawParts(ref)
+			h.motion(n, mods, int(a), int(b))
+		}
+	case kit.EvEnter:
+		if h.enter != nil {
+			mods, _ := rawParts(ref)
+			h.enter(n, mods)
+		}
+	case kit.EvLeave:
+		if h.leave != nil {
+			mods, _ := rawParts(ref)
+			h.leave(n, mods)
+		}
+	case kit.EvKeyRelease:
+		if h.keyRelease != nil && n != nil {
+			_, keysym := splitRaw(ref, "\t")
+			h.keyRelease(n, keysym, int(a))
+		}
 	}
 }
 
@@ -439,6 +508,19 @@ func rawMods(ref any) int {
 		return v
 	}
 	return 0
+}
+
+// rawParts is a raw pointer event's "mods button" ref.
+func rawParts(ref any) (mods, button int) {
+	s, _ := ref.(string)
+	f := strings.Fields(s)
+	if len(f) > 0 {
+		mods, _ = strconv.Atoi(f[0])
+	}
+	if len(f) > 1 {
+		button, _ = strconv.Atoi(f[1])
+	}
+	return mods, button
 }
 
 // gestureKind is EvGesture's ref "mods kind x y" -> kind.

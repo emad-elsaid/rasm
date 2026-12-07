@@ -487,14 +487,14 @@ func wdDraw(w *WidgetSpec, textRect *Rect) {
 		if w.TextRect[2] > 0 {
 			tr.Xmax = iround(w.TextRect[0] + w.TextRect[2])
 		}
-		shadow, style := textShadowOn, textShadowStyle
-		textShadowOn, textShadowStyle = true, 3
+		style := textShadowStyle
+		textShadowStyle = 3 // the C swaps only the style, not the on switch
 		tc := activeTheme.Text
 		if !enabled {
 			tc[3] /= 2
 		}
 		TextIn(tr, w.Text, tc, AlignLeft, false)
-		textShadowOn, textShadowStyle = shadow, style
+		textShadowStyle = style
 		c := RGBA(activeTheme.PanelOutline)
 		if c[3] > 0 {
 			Active.R.WidgetBase(&gpu.WidgetBase{

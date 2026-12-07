@@ -45,6 +45,9 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	Active.R = r
 	ctx.Raster = r
+	if ImageTick() { // the C polls/tick images before the frame
+		ctx.FullDirty = true
+	}
 	AnimSetWake(func(any) { ctx.request() }, ctx) // motions wake the loop
 	if !AnimHostClock() {
 		AnimTick(nowSeconds()) // BK_anim_tick when the kit owns the clock

@@ -1,0 +1,579 @@
+// Editing the screen layout: split, join, close, swap, dock, maximize.
+// Faithful port of upstream kit/intern/screen/screen_edit.c
+// (screen_edit.cc and screen_ops.cc's area_docking_apply).
+//
+// Where Blender copies or swaps an area's space data, the kit moves the
+// area nodes instead: their contents belong to the host, which fills new
+// areas when told (BK_EV_AREA).
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/core"
+)
+
+func screenHeadersize() int {
+	// ED_area_headersize: accommodate widget and padding
+	return Unit() + int(scaleFac*headerPaddingY)
+}
+
+// screenWindowRect is screen_window_rect.
+func screenWindowRect(screenNode *Node) core.Rcti {
+	w, h := screenNode.W, screenNode.H
+	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
+		w, h = 0, 0
+		for _, v := range screenDataOf(screenNode).verts {
+			w = maxi(w, v.x+1)
+			h = maxi(h, v.y+1)
+		}
+	}
+	return core.Rcti{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
+}
+
+// screenChanged is screen_changed: relayout, then BK_EV_AREA for the areas
+// the edit made, then BK_EV_CHANGE.
+func screenChanged(screenNode *Node) {
+	relayout(screenNode)
+	invalidate(screenNode)
+	// Each notice is taken before it is sent; the areas are looked at again
+	// after each one (a handler may edit the screen again).
+	for i := 0; i < len(screenNode.Kids); i++ {
+		area := areaOf(screenNode.Kids[i])
+		if area.newPending {
+			area.newPending = false
+			emit(screenNode, EvArea, nil, float64(i), AreaNew)
+			i = -1
+		}
+	}
+	emit(screenNode, EvChange, nil, 0, 0)
+}
+
+func areaIndex(screenNode *Node, areaNode *Node) int {
+	for i, c := range screenNode.Kids {
+		if c == areaNode {
+			return i
+		}
+	}
+	return -1
+}
+
+func screenAreaAttach(screenNode *Node, areaNode *Node, v1, v2, v3, v4 *scrVert) {
+	area := areaOf(areaNode)
+	area.v1, area.v2, area.v3, area.v4 = v1, v2, v3, v4
+	if areaNode.Parent != screenNode {
+		screenNode.Add(areaNode)
+	}
+}
+
+// screenAddarea is screen_addarea + ED_area_data_copy: a new area showing
+// the same editor, which the host fills.
+func screenAddarea(screenNode *Node, src *Node, v1, v2, v3, v4 *scrVert) *Node {
+	newa := NewNodeOfClass(areaClass)
+	newa.Text = src.Text
+	screenAreaAttach(screenNode, newa, v1, v2, v3, v4)
+	return newa
+}
+
+// screenAreaFree is screen_area_free: the area left the screen.
+func screenAreaFree(screenNode *Node, areaNode *Node) {
+	screen := screenDataOf(screenNode)
+	area := areaOf(areaNode)
+	if screen.active == areaNode {
+		screen.active = nil
+	}
+	if screen.jd.sa1 == areaNode {
+		screen.jd.sa1 = nil
+	}
+	if screen.jd.sa2 == areaNode {
+		screen.jd.sa2 = nil
+	}
+	if area.closing {
+		return // the host is removing it, or a close handler is closing it already
+	}
+	index := areaIndex(screenNode, areaNode)
+	ref := areaNode.Ref
+	retain(ref) // the close handler may drop the host's last hold
+	attached := areaNode.Parent == screenNode
+	area.closing = true
+	if index >= 0 && !area.newPending { // the host never heard of one made now
+		emit(areaNode, EvArea, nil, float64(index), AreaClosed)
+	}
+	area.newPending = false
+	if attached && areaNode.Parent == screenNode {
+		screenNode.Remove(areaNode)
+	}
+	area.closing = false
+	if attached && ref == nil {
+		areaNode.Free() // made here (a split): nobody else holds it
+	}
+	release(ref)
+}
+
+// areaSplit is area_split.
+func areaSplit(screenNode *Node, areaNode *Node, dirAxis int, fac float32) *Node {
+	if areaNode == nil {
+		return nil
+	}
+	screen := screenDataOf(screenNode)
+	area := areaOf(areaNode)
+	windowRect := screenWindowRect(screenNode)
+
+	split := screenGeomFindAreaSplitPoint(area, &windowRect, dirAxis, fac)
+	if split == 0 {
+		return nil
+	}
+
+	var newa *Node
+	if dirAxis == AxisH {
+		sv1 := screenGeomVertexAdd(screen, area.v1.x, split)
+		sv2 := screenGeomVertexAdd(screen, area.v4.x, split)
+		screenGeomEdgeAdd(screen, area.v1, sv1)
+		screenGeomEdgeAdd(screen, sv1, area.v2)
+		screenGeomEdgeAdd(screen, area.v3, sv2)
+		screenGeomEdgeAdd(screen, sv2, area.v4)
+		screenGeomEdgeAdd(screen, sv1, sv2)
+		if fac > 0.5 {
+			// new areas: top
+			newa = screenAddarea(screenNode, areaNode, sv1, area.v2, area.v3, sv2)
+			// area below
+			area.v2 = sv1
+			area.v3 = sv2
+		} else {
+			// new areas: bottom
+			newa = screenAddarea(screenNode, areaNode, area.v1, sv1, sv2, area.v4)
+			// area above
+			area.v1 = sv1
+			area.v4 = sv2
+		}
+	} else {
+		sv1 := screenGeomVertexAdd(screen, split, area.v1.y)
+		sv2 := screenGeomVertexAdd(screen, split, area.v2.y)
+		screenGeomEdgeAdd(screen, area.v1, sv1)
+		screenGeomEdgeAdd(screen, sv1, area.v4)
+		screenGeomEdgeAdd(screen, area.v2, sv2)
+		screenGeomEdgeAdd(screen, sv2, area.v3)
+		screenGeomEdgeAdd(screen, sv1, sv2)
+		if fac > 0.5 {
+			// new areas: right
+			newa = screenAddarea(screenNode, areaNode, sv1, sv2, area.v3, area.v4)
+			// area left
+			area.v3 = sv2
+			area.v4 = sv1
+		} else {
+			// new areas: left
+			newa = screenAddarea(screenNode, areaNode, area.v1, area.v2, sv2, sv1)
+			// area right
+			area.v1 = sv1
+			area.v2 = sv2
+		}
+	}
+
+	screenRemoveDoubleScredges(screen)
+	screenRemoveUnusedScredges(screenNode)
+	areaOf(newa).newPending = true // the host hears of it once the edit is done
+	return newa
+}
+
+// areaGetorientation is area_getorientation: how b sits around a.
+func areaGetorientation(saA, saB *areaData) int {
+	if saA == nil || saB == nil || saA == saB {
+		return dirNone
+	}
+	leftA, rightA := saA.v1.x, saA.v3.x
+	topA, bottomA := saA.v3.y, saA.v1.y
+	leftB, rightB := saB.v1.x, saB.v3.x
+	topB, bottomB := saB.v3.y, saB.v1.y
+
+	// How much these areas share a common edge.
+	overlapX := mini(rightA, rightB) - maxi(leftA, leftB)
+	overlapY := mini(topA, topB) - maxi(bottomA, bottomB)
+
+	// Minimum overlap required.
+	minX := mini(mini(int(areaJointolenceX()), rightA-leftA), rightB-leftB)
+	minY := mini(mini(int(areaJointolenceY()), topA-bottomA), topB-bottomB)
+
+	if topA == bottomB && overlapX >= minX {
+		return dirN // saA to bottom of saB
+	}
+	if bottomA == topB && overlapX >= minX {
+		return dirS // saA on top of saB
+	}
+	if leftA == rightB && overlapY >= minY {
+		return dirW // saA to right of saB
+	}
+	if rightA == leftB && overlapY >= minY {
+		return dirE // saA to left of saB
+	}
+	return dirNone
+}
+
+func areaJointolenceX() int { return int(areaMinX * scaleFac) }
+func areaJointolenceY() int { return int(headerYUnscaled * scaleFac) }
+
+func dirIsVertical(dir int) bool   { return dir == dirN || dir == dirS }
+func dirIsHorizontal(dir int) bool { return dir == dirW || dir == dirE }
+
+// areaGetoffsets is area_getoffsets.
+func areaGetoffsets(saA, saB *areaData, dir int) (offset1, offset2 int) {
+	if saA == nil || saB == nil {
+		return math.MaxInt32, math.MaxInt32
+	}
+	switch dir {
+	case dirW: // West: sa on right and sa_b to the left.
+		offset1 = saB.v3.y - saA.v2.y
+		offset2 = saB.v4.y - saA.v1.y
+	case dirN: // North: sa below and sa_b above.
+		offset1 = saA.v2.x - saB.v1.x
+		offset2 = saA.v3.x - saB.v4.x
+	case dirE: // East: sa on left and sa_b to the right.
+		offset1 = saB.v2.y - saA.v3.y
+		offset2 = saB.v1.y - saA.v4.y
+	case dirS: // South: sa above and sa_b below.
+		offset1 = saA.v1.x - saB.v2.x
+		offset2 = saA.v4.x - saB.v3.x
+	default:
+		offset1, offset2 = math.MaxInt32, math.MaxInt32
+	}
+	return offset1, offset2
+}
+
+// screenVertsAlign is screen_verts_halign / _valign: verts on one
+// coordinate move to the other.
+func screenVertsAlign(screen *screenData, horizontal bool, from, to int) {
+	for _, v := range screen.verts {
+		if horizontal {
+			if v.x == from {
+				v.x = to
+			}
+		} else if v.y == from {
+			v.y = to
+		}
+	}
+}
+
+// screenAreasCanAlign is screen_areas_can_align.
+func screenAreasCanAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
+	if dir == dirNone {
+		return false
+	}
+	offset1, offset2 := areaGetoffsets(sa1, sa2, dir)
+	tolerance := int(areaJointolenceX())
+	if dirIsHorizontal(dir) {
+		tolerance = int(areaJointolenceY())
+	}
+	if abs(offset1) >= tolerance || abs(offset2) >= tolerance {
+		return false // misalignment is too great
+	}
+	// Areas that are smaller than minimum sizes, sharing an edge to be moved.
+	vertical := dirIsVertical(dir)
+	lo, hi := mini(sa1.v1.y, sa2.v1.y), maxi(sa1.v3.y, sa2.v3.y)
+	if vertical {
+		lo, hi = mini(sa1.v1.x, sa2.v1.x), maxi(sa1.v3.x, sa2.v3.x)
+	}
+	for _, otherNode := range screenNode.Kids {
+		area := areaOf(otherNode)
+		if area == sa1 || area == sa2 {
+			continue
+		}
+		a1, a3 := area.v1.y, area.v3.y
+		if vertical {
+			a1, a3 = area.v1.x, area.v3.x
+		}
+		if a3-a1 < tolerance && (a1 == lo || a3 == hi) {
+			return false // a narrow area interferes
+		}
+	}
+	return true
+}
+
+// screenAreasAlign is screen_areas_align: adjust all screen edges to allow
+// joining two areas.
+func screenAreasAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
+	if !screenAreasCanAlign(screenNode, sa1, sa2, dir) {
+		return false
+	}
+	screen := screenDataOf(screenNode)
+	if dirIsHorizontal(dir) {
+		// horizontal join, use average for new top and bottom.
+		top := (sa1.v2.y + sa2.v2.y) / 2
+		bottom := (sa1.v4.y + sa2.v4.y) / 2
+		screenVertsAlign(screen, false, sa1.v2.y, top)
+		screenVertsAlign(screen, false, sa1.v4.y, bottom)
+		screenVertsAlign(screen, false, sa2.v2.y, top)
+		screenVertsAlign(screen, false, sa2.v4.y, bottom)
+	} else {
+		// Vertical join, use averages for new left and right.
+		left := (sa1.v1.x + sa2.v1.x) / 2
+		right := (sa1.v3.x + sa2.v3.x) / 2
+		screenVertsAlign(screen, true, sa1.v1.x, left)
+		screenVertsAlign(screen, true, sa1.v3.x, right)
+		screenVertsAlign(screen, true, sa2.v1.x, left)
+		screenVertsAlign(screen, true, sa2.v3.x, right)
+	}
+	return true
+}
+
+// screenAreaJoinAligned is screen_area_join_aligned: a simple join of two
+// aligned areas.
+func screenAreaJoinAligned(screenNode *Node, n1, n2 *Node) bool {
+	screen := screenDataOf(screenNode)
+	sa1, sa2 := areaOf(n1), areaOf(n2)
+	dir := areaGetorientation(sa1, sa2)
+	if !screenAreasAlign(screenNode, sa1, sa2, dir) {
+		return false
+	}
+	switch dir {
+	case dirW: // sa1 to right of sa2 = West.
+		sa1.v1 = sa2.v1
+		sa1.v2 = sa2.v2
+		screenGeomEdgeAdd(screen, sa1.v2, sa1.v3)
+		screenGeomEdgeAdd(screen, sa1.v1, sa1.v4)
+	case dirN: // sa1 to bottom of sa2 = North.
+		sa1.v2 = sa2.v2
+		sa1.v3 = sa2.v3
+		screenGeomEdgeAdd(screen, sa1.v1, sa1.v2)
+		screenGeomEdgeAdd(screen, sa1.v3, sa1.v4)
+	case dirE: // sa1 to left of sa2 = East.
+		sa1.v3 = sa2.v3
+		sa1.v4 = sa2.v4
+		screenGeomEdgeAdd(screen, sa1.v2, sa1.v3)
+		screenGeomEdgeAdd(screen, sa1.v1, sa1.v4)
+	case dirS: // sa1 on top of sa2 = South.
+		sa1.v1 = sa2.v1
+		sa1.v4 = sa2.v4
+		screenGeomEdgeAdd(screen, sa1.v1, sa1.v2)
+		screenGeomEdgeAdd(screen, sa1.v3, sa1.v4)
+	}
+	screenAreaFree(screenNode, n2)
+	return true
+}
+
+// screenAreaTrim is screen_area_trim: slice off and return a new area.
+// reverse gives right/bottom rather than left/top.
+func screenAreaTrim(screenNode *Node, area **Node, size int, dir int, reverse bool) *Node {
+	vertical := dirIsVertical(dir)
+	tolerance := areaJointolenceX()
+	if !vertical {
+		tolerance = areaJointolenceY()
+	}
+	if abs(size) < tolerance {
+		return nil
+	}
+	a := areaOf(*area)
+	span := a.v3.y - a.v1.y
+	if vertical {
+		span = a.v3.x - a.v1.x
+	}
+	fac := float32(abs(size)) / float32(span)
+	if reverse == vertical {
+		fac = 1 - fac
+	}
+	axis := AxisH
+	if vertical {
+		axis = AxisV
+	}
+	newsa := areaSplit(screenNode, *area, axis, fac)
+	if newsa == nil {
+		return nil // too narrow to slice: nothing to swap
+	}
+	// area_split always returns the smallest of the two: maybe swap.
+	if ((fac > 0.5) == vertical) != reverse {
+		temp := *area
+		*area = newsa
+		newsa = temp
+	}
+	return newsa
+}
+
+// screenAreaJoinEx is screen_area_join_ex: join any two neighboring
+// areas, keeping the remainders that are over the minimum.
+func screenAreaJoinEx(screenNode *Node, sa1, sa2 *Node, closeAllRemainders bool) bool {
+	dir := areaGetorientation(areaOf(sa1), areaOf(sa2))
+	if dir == dirNone {
+		return false
+	}
+	offset1, offset2 := areaGetoffsets(areaOf(sa1), areaOf(sa2), dir)
+
+	// Split Left/Top into a new area if overhanging.
+	var side1, side2 *Node
+	if offset1 > 0 {
+		side1 = screenAreaTrim(screenNode, &sa2, offset1, dir, false)
+	} else {
+		side1 = screenAreaTrim(screenNode, &sa1, offset1, dir, false)
+	}
+	// Split Right/Bottom into a new area if overhanging.
+	if offset2 > 0 {
+		side2 = screenAreaTrim(screenNode, &sa1, offset2, dir, true)
+	} else {
+		side2 = screenAreaTrim(screenNode, &sa2, offset2, dir, true)
+	}
+
+	// The two areas now line up, so join them.
+	screenAreaJoinAligned(screenNode, sa1, sa2)
+
+	if closeAllRemainders || offset1 < 0 || offset2 > 0 {
+		if side1 != nil {
+			screenAreaClose(screenNode, side1, sa1)
+		}
+		if side2 != nil {
+			screenAreaClose(screenNode, side2, sa1)
+		}
+	}
+	if screenDataOf(screenNode).active == sa2 {
+		screenDataOf(screenNode).active = nil
+	}
+	return true
+}
+
+// screenAreaJoin is screen_area_join.
+func screenAreaJoin(screenNode *Node, sa1, sa2 *Node) bool {
+	return screenAreaJoinEx(screenNode, sa1, sa2, false)
+}
+
+// screenAreaClose is screen_area_close.
+func screenAreaClose(screenNode *Node, areaNode *Node, notArea *Node) bool {
+	if areaNode == nil {
+		return false
+	}
+	area := areaOf(areaNode)
+	var sa2 *Node
+	bestAlignment := float32(0)
+	for _, n := range screenNode.Kids {
+		if n == areaNode || n == notArea || areaOf(n).closing {
+			continue
+		}
+		neighbor := areaOf(n)
+		dir := areaGetorientation(area, neighbor)
+		if dir != dirNone {
+			vertical := dirIsVertical(dir)
+			areaLength := area.v3.y - area.v1.y
+			arLength := neighbor.v3.y - neighbor.v1.y
+			if vertical {
+				areaLength = area.v3.x - area.v1.x
+				arLength = neighbor.v3.x - neighbor.v1.x
+			}
+			alignment := float32(mini(areaLength, arLength)) / float32(maxi(areaLength, arLength))
+			if alignment > bestAlignment {
+				bestAlignment = alignment
+				sa2 = n
+			}
+		}
+	}
+	// Join from neighbor into this area to close it.
+	return sa2 != nil && screenAreaJoinEx(screenNode, sa2, areaNode, true)
+}
+
+// areaSwapspace is area_swapspace: the kit swaps where the two areas are.
+func areaSwapspace(screenNode *Node, n1, n2 *Node) {
+	a, b := areaOf(n1), areaOf(n2)
+	a.v1, b.v1 = b.v1, a.v1
+	a.v2, b.v2 = b.v2, a.v2
+	a.v3, b.v3 = b.v3, a.v3
+	a.v4, b.v4 = b.v4, a.v4
+	a.totrct, b.totrct = b.totrct, a.totrct
+	relayout(screenNode)
+}
+
+// areaDockingApply is area_docking_apply.
+func areaDockingApply(screenNode *Node, sa1, sa2 *Node, dockTarget int, factor float32) bool {
+	offset1, offset2 := areaGetoffsets(areaOf(sa1), areaOf(sa2),
+		areaGetorientation(areaOf(sa1), areaOf(sa2)))
+	// Check before making changes.
+	alignedNeighbors := offset1 == 0 && offset2 == 0
+	sameArea := sa1 == sa2
+
+	if dockTarget != DockCenter {
+		dir := AxisH
+		if dockTarget == DockLeft || dockTarget == DockRight {
+			dir = AxisV
+		}
+		farSide := dockTarget == DockRight || dockTarget == DockTop
+		fac := factor
+		if farSide {
+			fac = 1 - factor
+		}
+		if farSide && fac == 0.5 {
+			fac = math.Nextafter32(0.5, 1) // a tie would hand back the near half
+		}
+		newa := areaSplit(screenNode, sa2, dir, fac)
+		if newa == nil {
+			return false
+		}
+		// area_split hands back the right/top part when fac > 0.5 and the
+		// left/bottom one otherwise: pick the half on the docked side.
+		if (fac > 0.5) == farSide {
+			sa2 = newa
+		}
+	}
+	if sameArea {
+		return true
+	}
+	if !alignedNeighbors || !screenAreaJoin(screenNode, sa1, sa2) {
+		// Move the source into the target's place and close what is left.
+		areaSwapspace(screenNode, sa2, sa1)
+		screenAreaClose(screenNode, sa2, nil)
+	}
+	return true
+}
+
+// regionHiddenInFocus is region_hidden_in_focus: the regions focus mode hides.
+func regionHiddenInFocus(typ int) bool {
+	return typ == RgnUI || typ == RgnHeader || typ == RgnToolHeader || typ == RgnFooter ||
+		typ == RgnTools || typ == RgnNavBar || typ == RgnExecute || typ == RgnAssetShelf
+}
+
+// screenStateApply is screen_state_apply: maximize or focus.
+func screenStateApply(screenNode *Node, areaNode *Node, state int) {
+	screen := screenDataOf(screenNode)
+	area := areaOf(areaNode)
+	if area.full != 0 {
+		// restoring back to SCREENNORMAL
+		if area.full == ScreenFull {
+			for _, c := range areaNode.Kids {
+				if region := regionOf(c); region != nil {
+					region.Flag = region.FlagFullscreen
+				}
+			}
+		}
+		area.full = 0
+		screen.state = ScreenNormal
+	} else {
+		for _, otherNode := range screenNode.Kids {
+			other := areaOf(otherNode)
+			if other.full != 0 {
+				screenStateApply(screenNode, other.node, other.full) // one at a time
+			}
+		}
+		if state == ScreenFull {
+			// temporarily hide the side panels/header
+			for _, c := range areaNode.Kids {
+				if region := regionOf(c); region != nil {
+					region.FlagFullscreen = region.Flag
+					if regionHiddenInFocus(region.Type) {
+						region.Flag |= RgnFlagHidden
+					}
+				}
+			}
+		}
+		area.full = state
+		screen.state = state
+	}
+	for _, n := range screenNode.Kids {
+		shown := screen.state == ScreenNormal || areaOf(n).full != 0
+		if shown {
+			n.Flags |= NFVisible
+		} else {
+			n.Flags &^= NFVisible
+		}
+	}
+}
+
+// screenStateToggle is screen_state_toggle: ED_screen_state_toggle, then
+// tell the host.
+func screenStateToggle(screenNode *Node, areaNode *Node, state int) {
+	screenStateApply(screenNode, areaNode, state)
+	screenChanged(screenNode)
+}

@@ -216,7 +216,7 @@ func TestX11WindowLive(t *testing.T) {
 
 	require.False(t, win.GPU())
 	win.SetGPU(true)
-	require.True(t, win.GPU())
+	require.False(t, win.GPU()) // software presents; the request is only stored
 
 	win.Close()
 	require.False(t, win.IsOpen())

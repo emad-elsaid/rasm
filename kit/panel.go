@@ -453,8 +453,8 @@ func panelDrawTree(n *Node) {
 }
 
 func init() {
+	// the panel body is built by pointer only; C keeps it out of g_classes
 	panelBodyClass = &Class{Name: "column", Measure: panelBodyMeasure, Arrange: panelBodyArrange}
-	RegisterClass(panelBodyClass)
 	panelClass = &Class{
 		Name:      "panel",
 		A11yRole:  RoleGroup,

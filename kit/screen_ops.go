@@ -1,0 +1,1339 @@
+// The screen's interactive operators.
+// Faithful port of upstream kit/intern/screen/screen_ops.c
+// (screen_ops.cc: area_move, actionzone, area_join, area_swap,
+// area_close, region_scale, the area/header menus, screen_full_area and
+// edge_merge).
+//
+// Blender's WM cursors map onto the kit's: X/Y move to EW/NS, the split
+// and arrow cursors to NS/EW/move, swap to move, stop to not-allowed,
+// pick-area and edit to crosshair.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/core"
+)
+
+func eventSpace(space *Node, e *Event) (x, y int) {
+	return spaceFromWindow(space, e.X, e.Y)
+}
+
+func screenRect(screenNode *Node) core.Rcti { return screenWindowRect(screenNode) }
+
+func screenEdgeAt(screenNode *Node, x, y int) *scrEdge {
+	rect := screenRect(screenNode)
+	return screenGeomFindActiveScredge(screenDataOf(screenNode), &rect, x, y, int(borderPadding()))
+}
+
+// screenAreaEdgeFromCursor is screen_area_edge_from_cursor: the areas on
+// both sides of the edge under the cursor.
+func screenAreaEdgeFromCursor(screenNode *Node, x, y int) (actedge *scrEdge, sa1, sa2 *Node) {
+	rect := screenRect(screenNode)
+	actedge = screenGeomFindActiveScredge(screenDataOf(screenNode), &rect, x, y, 2)
+	if actedge == nil {
+		return nil, nil, nil
+	}
+	borderWidth := int(4 * scaleFac)
+	if screenGeomEdgeIsHorizontal(actedge) {
+		sa1 = screenFindAreaXY(screenNode, x, y+borderWidth)
+		sa2 = screenFindAreaXY(screenNode, x, y-borderWidth)
+	} else {
+		sa1 = screenFindAreaXY(screenNode, x+borderWidth, y)
+		sa2 = screenFindAreaXY(screenNode, x-borderWidth, y)
+	}
+	return actedge, sa1, sa2
+}
+
+func screenRedraw(screenNode *Node) {
+	relayout(screenNode)
+	invalidate(screenNode)
+}
+
+// -- move area edge (SCREEN_OT_area_move) ------------------------------
+
+func areaMoveSetLimits(screenNode *Node, dirAxis int, bigger, smaller *int) {
+	// we check all areas and test for free space with MINSIZE
+	*bigger, *smaller = 100000, 100000
+	for _, areaNode := range screenNode.Kids {
+		area := areaOf(areaNode)
+		if dirAxis == AxisH {
+			y1 := area.WinY - screenHeadersize()
+			// if top or down edge selected, test height
+			if area.v1.editflag && area.v4.editflag {
+				*bigger = mini(*bigger, y1)
+			} else if area.v2.editflag && area.v3.editflag {
+				*smaller = mini(*smaller, y1)
+			}
+		} else {
+			x1 := area.WinX - int(areaMinX*scaleFac) - 1
+			// if left or right edge selected, test width
+			if area.v1.editflag && area.v2.editflag {
+				*bigger = mini(*bigger, x1)
+			} else if area.v3.editflag && area.v4.editflag {
+				*smaller = mini(*smaller, x1)
+			}
+		}
+	}
+}
+
+func areaMoveSelect(screenNode *Node, actedge *scrEdge, extend bool) {
+	screen := screenDataOf(screenNode)
+	screen.md.canExtend = screenGeomEdgeCanExtend(screen, actedge)
+	if screen.md.canExtend && extend {
+		screenGeomSelectExtendedEdge(screen, actedge)
+		screen.md.extending = true
+	} else {
+		screenGeomSelectConnectedEdge(screen, actedge)
+		screen.md.extending = false
+	}
+	// vertices with flag == 1 are the ones that can be moved: to editflag
+	for _, v := range screen.verts {
+		v.editflag = v.flag
+	}
+	areaMoveSetLimits(screenNode, screen.md.dirAxis, &screen.md.bigger, &screen.md.smaller)
+}
+
+func areaMoveInit(screenNode *Node, x, y int, extend, snap bool) bool {
+	screen := screenDataOf(screenNode)
+	actedge := screenEdgeAt(screenNode, x, y)
+	if actedge == nil {
+		return false
+	}
+	_, screen.md.area1, screen.md.area2 = screenAreaEdgeFromCursor(screenNode, x, y)
+	if screenGeomEdgeIsHorizontal(actedge) {
+		screen.md.dirAxis = AxisH
+	} else {
+		screen.md.dirAxis = AxisV
+	}
+	screen.md.origval = actedge.v1.y
+	if screen.md.dirAxis == AxisV {
+		screen.md.origval = actedge.v1.x
+	}
+	screen.md.x = x
+	screen.md.y = y
+	areaMoveSelect(screenNode, actedge, extend)
+	if snap {
+		screen.md.snapType = snapFractionAndAdjacent
+	} else {
+		screen.md.snapType = snapAreaGrid
+	}
+	screen.op = opMove
+	screen.fadeAxis = screen.md.dirAxis
+	if ctx := screenNode.Ctx(); ctx != nil {
+		ctx.animStart(screenNode) // AREA_MOVE_LINE_FADEIN
+	}
+	return true
+}
+
+// areaMoveReinit is area_move_reinit: changing to/from edge extension
+// reinitializes everything.
+func areaMoveReinit(screenNode *Node, extend bool, x, y int) {
+	screen := screenDataOf(screenNode)
+	for _, v := range screen.verts {
+		v.editflag = false
+	}
+	actedge := screenEdgeAt(screenNode, x, y)
+	if actedge == nil {
+		screen.md.canExtend, screen.md.extending = false, false
+		return
+	}
+	screen.md.x = x
+	screen.md.y = y
+	screen.md.origval = actedge.v1.y
+	if screen.md.dirAxis == AxisV {
+		screen.md.origval = actedge.v1.x
+	}
+	areaMoveSelect(screenNode, actedge, extend)
+}
+
+// areaSnapCalcLocation is area_snap_calc_location.
+func areaSnapCalcLocation(screenNode *Node, delta int) int {
+	screen := screenDataOf(screenNode)
+	origval, bigger, smaller := screen.md.origval, screen.md.bigger, screen.md.smaller
+	mCursorFinal := -1
+	mCursor := origval + delta
+	mSpan := bigger + smaller
+	mMin := origval - smaller
+
+	switch screen.md.snapType {
+	case snapAreaGrid:
+		mCursorFinal = mCursor
+		if delta != bigger && delta != -smaller {
+			mCursorFinal -= mCursor % areaGrid
+			mCursorFinal = clamp(mCursorFinal, origval-smaller, origval+bigger)
+		}
+		// Slight snap to vertical minimum and maximum.
+		snapThreshold := int(float32(screenHeadersize()) * 0.6)
+		snaps := [2]int{mMin, origval + bigger}
+		for i := 0; i < 2; i++ {
+			if abs(mCursorFinal-snaps[i]) < snapThreshold {
+				mCursorFinal = snaps[i]
+				break
+			}
+		}
+	case snapBiggerSmallerOnly:
+		if mCursor >= bigger {
+			mCursorFinal = bigger
+		} else {
+			mCursorFinal = smaller
+		}
+	case snapFractionAndAdjacent:
+		axis := 1
+		if screen.md.dirAxis == AxisV {
+			axis = 0
+		}
+		snapDistBest := math.MaxInt32
+		rect := screenRect(screenNode)
+		screenSize := rect.SizeY()
+		screenMin := rect.Ymin
+		if axis == 0 {
+			screenSize = rect.SizeX()
+			screenMin = rect.Xmin
+		}
+		// Number of snap sections between the end-snap points.
+		const interiorSnapDivisor = 24
+		// Minimum snap culls any too close to the endpoint snaps.
+		minSnap := int(float32(screenSize) / float32(interiorSnapDivisor) / 4)
+		for i := 0; i <= interiorSnapDivisor; i++ {
+			var mCursorTest int
+			switch {
+			case i == 0:
+				mCursorTest = mMin
+			case i == interiorSnapDivisor:
+				mCursorTest = mMin + mSpan
+			default:
+				mCursorTest = screenMin + int(math.Floor(float64(float32(screenSize)*float32(i)/
+					float32(interiorSnapDivisor)+0.5)))
+			}
+			if mCursorTest < mMin || (mCursorTest > mMin && mCursorTest < mMin+minSnap) {
+				continue
+			}
+			if mCursorTest > mMin+mSpan ||
+				(mCursorTest < mMin+mSpan && mCursorTest > mMin+mSpan-minSnap) {
+				continue
+			}
+			snapDistTest := abs(mCursor - mCursorTest)
+			if snapDistBest >= snapDistTest {
+				snapDistBest = snapDistTest
+				mCursorFinal = mCursorTest
+			}
+		}
+		for _, v1 := range screen.verts {
+			if !v1.editflag {
+				continue
+			}
+			vLoc := v1.x
+			if axis == 0 {
+				vLoc = v1.y
+			}
+			for _, v2 := range screen.verts {
+				v2Loc := v2.x
+				if axis == 0 {
+					v2Loc = v2.y
+				}
+				if v2.editflag || vLoc != v2Loc {
+					continue
+				}
+				loc2 := v2.y
+				if axis == 0 {
+					loc2 = v2.x
+				}
+				// Do not snap to the vertices at the ends.
+				if (origval-smaller) < loc2 && loc2 < (origval+bigger) {
+					snapDistTest := abs(mCursor - loc2)
+					if snapDistBest >= snapDistTest {
+						snapDistBest = snapDistTest
+						mCursorFinal = loc2
+					}
+				}
+			}
+		}
+	}
+	return mCursorFinal
+}
+
+// areaMoveApply is area_move_apply_do: move the selected screen edge.
+func areaMoveApply(screenNode *Node, delta int) {
+	screen := screenDataOf(screenNode)
+	if screen.md.snapType != snapBiggerSmallerOnly {
+		delta = clamp(delta, -screen.md.smaller, screen.md.bigger)
+	}
+	finalLoc := screen.md.origval + delta
+	if screen.md.snapType != snapNone {
+		finalLoc = areaSnapCalcLocation(screenNode, delta)
+	}
+	xAxis := screen.md.dirAxis == AxisV
+	doredraw := false
+	for _, v := range screen.verts {
+		if !v.editflag {
+			continue
+		}
+		c := &v.y
+		if xAxis {
+			c = &v.x
+		}
+		if *c == finalLoc {
+			break // nothing changes for the other vertices either
+		}
+		*c = finalLoc
+		doredraw = true
+	}
+	if doredraw {
+		screenRedraw(screenNode)
+	}
+}
+
+func areaMoveDrag(screenNode *Node, e *Event, x, y int) {
+	screen := screenDataOf(screenNode)
+	// Shift toggles extending to every aligned edge, Ctrl snapping.
+	if EvShift(e) != screen.md.extending && screen.md.canExtend {
+		areaMoveReinit(screenNode, EvShift(e), screen.md.x, screen.md.y)
+	}
+	if screen.md.snapType != snapBiggerSmallerOnly {
+		if EvCtrl(e) {
+			screen.md.snapType = snapFractionAndAdjacent
+		} else {
+			screen.md.snapType = snapAreaGrid
+		}
+	}
+	delta := y - screen.md.y
+	if screen.md.dirAxis == AxisV {
+		delta = x - screen.md.x
+	}
+	areaMoveApply(screenNode, delta)
+}
+
+func areaMoveExit(screenNode *Node, changed bool) {
+	screen := screenDataOf(screenNode)
+	screen.op = opNone
+	if ctx := screenNode.Ctx(); ctx != nil {
+		ctx.animStart(screenNode) // AREA_MOVE_LINE_FADEOUT
+	}
+	screenRemoveDoubleScredges(screen)
+	if changed {
+		screenChanged(screenNode)
+	}
+	screenRedraw(screenNode)
+}
+
+// -- corner gestures: split, join, dock, swap, new window --------------
+
+func areaDockingSnap(pos float32, e *Event) float32 {
+	alt, ctrl := EvAlt(e), EvCtrl(e)
+	accel := float32(2.0)
+	if alt || ctrl {
+		accel = 2.5
+	}
+	factor := pos * accel
+	if !alt {
+		if factor >= 0.4375 && factor < 0.5 {
+			factor = 0.499999
+		} else if factor >= 0.5 && factor < 0.5625 {
+			factor = 0.500001
+		}
+	}
+	if ctrl {
+		switch {
+		case factor < 0.1875:
+			factor = 0.125
+		case factor < 0.3125:
+			factor = 0.25
+		case factor < 0.4375:
+			factor = 0.375
+		case factor >= 0.5625 && factor < 0.6875:
+			factor = 0.625
+		case factor >= 0.6875 && factor < 0.8125:
+			factor = 0.75
+		case factor > 0.8125:
+			factor = 0.875
+		}
+	}
+	return factor
+}
+
+func areaDockingTarget(screen *screenData, e *Event, ex, ey int) int {
+	sa1n, sa2n := screen.jd.sa1, screen.jd.sa2
+	if sa2n == nil || sa1n == sa2n {
+		return dockNone
+	}
+	sa1, sa2 := areaOf(sa1n), areaOf(sa2n)
+	// Local coordinates in sa2.
+	x := ex - sa2.totrct.Xmin
+	y := ey - sa2.totrct.Ymin
+	facX := float32(x) / float32(sa2.WinX)
+	facY := float32(y) / float32(sa2.WinY)
+	minX := int(2 * areaMinX * scaleFac)
+	minY := int(2 * headerYUnscaled * scaleFac)
+
+	if screen.jd.dir == dirN || screen.jd.dir == dirS {
+		// Up or Down to immediate neighbor.
+		if ex <= sa1.totrct.Xmax && ex >= sa1.totrct.Xmin {
+			joinY := int(fminf(float32(sa2.WinY)*0.25, 5*headerYUnscaled*scaleFac))
+			if sa2.WinY < minY || (screen.jd.dir == dirN && y < joinY) ||
+				(screen.jd.dir == dirS && (sa2.WinY-y) < joinY) {
+				return dockNone
+			}
+		}
+	}
+	if screen.jd.dir == dirW || screen.jd.dir == dirE {
+		// Left or Right to immediate neighbor.
+		if ey <= sa1.totrct.Ymax && ey >= sa1.totrct.Ymin {
+			joinX := int(fminf(float32(sa2.WinX)*0.25, 5*areaMinX*scaleFac))
+			if sa2.WinX < minX || (screen.jd.dir == dirW && (sa2.WinX-x) < joinX) ||
+				(screen.jd.dir == dirE && x < joinX) {
+				return dockNone
+			}
+		}
+	}
+	// If we've made it here, then no joining is possible.
+	screen.jd.dir = dirNone
+	screen.jd.factor = 0.5
+
+	minFacX := 1.5 * areaMinX * scaleFac / float32(sa2.WinX)
+	minFacY := 1.5 * headerYUnscaled * scaleFac / float32(sa2.WinY)
+
+	// if the area is narrow then there are only two docking targets.
+	if float32(sa2.WinX) < float32(minX*3) {
+		if facY > 0.4 && facY < 0.6 {
+			return DockCenter
+		}
+		if float32(y) > float32(sa2.WinY)/2 {
+			screen.jd.factor = areaDockingSnap(fmaxf(1-facY, minFacY), e)
+			return DockTop
+		}
+		screen.jd.factor = areaDockingSnap(fmaxf(facY, minFacY), e)
+		return DockBottom
+	}
+	if float32(sa2.WinY) < float32(minY*3) {
+		if facX > 0.4 && facX < 0.6 {
+			return DockCenter
+		}
+		if float32(x) > float32(sa2.WinX)/2 {
+			screen.jd.factor = areaDockingSnap(fmaxf(1-facX, minFacX), e)
+			return DockRight
+		}
+		screen.jd.factor = areaDockingSnap(fmaxf(facX, minFacX), e)
+		return DockLeft
+	}
+	// Are we in the center? But not in the same area!
+	if facX > 0.4 && facX < 0.6 && facY > 0.4 && facY < 0.6 {
+		return DockCenter
+	}
+	// Area is large enough for four docking targets.
+	areaRatio := float32(sa2.WinX) / float32(sa2.WinY)
+	// Split the area diagonally from top-right to bottom-left.
+	upperLeft := float32(x)/float32(y+1) < areaRatio
+	// Split the area diagonally from top-left to bottom-right.
+	lowerLeft := float32(x)/float32(sa2.WinY-y+1) < areaRatio
+	if upperLeft && !lowerLeft {
+		screen.jd.factor = areaDockingSnap(fmaxf(1-facY, minFacY), e)
+		return DockTop
+	}
+	if !upperLeft && lowerLeft {
+		screen.jd.factor = areaDockingSnap(fmaxf(facY, minFacY), e)
+		return DockBottom
+	}
+	if upperLeft && lowerLeft {
+		screen.jd.factor = areaDockingSnap(fmaxf(facX, minFacX), e)
+		return DockLeft
+	}
+	screen.jd.factor = areaDockingSnap(fmaxf(1-facX, minFacX), e)
+	return DockRight
+}
+
+func areaSplitFactor(screenNode *Node, e *Event, ex, ey int) float32 {
+	screen := screenDataOf(screenNode)
+	sa1 := areaOf(screen.jd.sa1)
+	v := screen.jd.splitDir == AxisV
+	var fac float32
+	if v {
+		fac = float32(ex-sa1.totrct.Xmin) / float32(sa1.WinX+1)
+	} else {
+		fac = float32(ey-sa1.totrct.Ymin) / float32(sa1.WinY+1)
+	}
+	if EvCtrl(e) {
+		// Snapping on: the nearest neighboring vertex, or the nearest 12th.
+		dist, loc := math.MaxInt32, 0
+		for _, v1 := range screen.verts {
+			vLoc := v1.y
+			if v {
+				vLoc = v1.x
+			}
+			vDist := abs(vLoc - ex)
+			if !v {
+				vDist = abs(vLoc - ey)
+			}
+			if vDist < dist {
+				loc = vLoc
+				dist = vDist
+			}
+		}
+		var nearFac float32
+		if v {
+			nearFac = float32(loc-sa1.totrct.Xmin) / float32(sa1.WinX+1)
+		} else {
+			nearFac = float32(loc-sa1.totrct.Ymin) / float32(sa1.WinY+1)
+		}
+		fracFac := float32(math.Round(float64(fac)*12)) / 12
+		if fAbs(nearFac-fac) < fAbs(fracFac-fac) {
+			fac = nearFac
+		} else {
+			fac = fracFac
+		}
+	} else if fac >= 0.48 && fac < 0.5 {
+		fac = 0.499999 // slight snap to center when no modifiers
+	} else if fac >= 0.5 && fac < 0.52 {
+		fac = 0.500001
+	}
+	// Don't allow a new area to be created that is very small.
+	minSize := 2 * float32(screenHeadersize())
+	span := sa1.WinY + 1
+	if v {
+		span = sa1.WinX + 1
+	}
+	minFac := minSize / float32(span)
+	if minFac < 0.5 {
+		return clampf(fac, minFac, 1-minFac)
+	}
+	return 0.5
+}
+
+func areaJoinUpdateData(screenNode *Node, e *Event) {
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	screen.jd.currentX = e.X
+	screen.jd.currentY = e.Y
+	rect := screenRect(screenNode)
+	screen.jd.outside = !rect.IsectPt(x, y)
+	var area *Node
+	if !screen.jd.outside {
+		area = screenFindAreaXY(screenNode, x, y)
+	}
+
+	screen.jd.dir = dirNone
+	screen.jd.dockTarget = dockNone
+	if screen.jd.sa1 == area {
+		dragThreshold := int(20 * scaleFac)
+		screen.jd.sa2 = area
+		if !(abs(screen.jd.startX-x) > dragThreshold || abs(screen.jd.startY-y) > dragThreshold) {
+			// We haven't moved enough to start a split.
+			screen.jd.splitFac = 0
+			return
+		}
+		if abs(x-screen.jd.startX) > abs(y-screen.jd.startY) {
+			screen.jd.splitDir = AxisV
+		} else {
+			screen.jd.splitDir = AxisH
+		}
+		screen.jd.splitFac = areaSplitFactor(screenNode, e, x, y)
+		return
+	}
+	screen.jd.sa2 = area
+	var sa2 *areaData
+	if area != nil {
+		sa2 = areaOf(area)
+	}
+	screen.jd.dir = areaGetorientation(areaOf(screen.jd.sa1), sa2)
+	screen.jd.dockTarget = areaDockingTarget(screen, e, x, y)
+}
+
+func areaJoinCursor(screen *screenData) int {
+	if screen.jd.sa2 == nil && screen.jd.dockTarget == dockNone {
+		if screen.jd.outside {
+			return CursorCrosshair
+		}
+		return CursorNotAllowed
+	}
+	if screen.jd.sa1 != nil && screen.jd.sa1 == screen.jd.sa2 {
+		if screen.jd.splitFac >= 0.0001 {
+			if screen.jd.splitDir == AxisV {
+				return CursorEW
+			}
+			return CursorNS
+		}
+		return CursorCrosshair
+	}
+	if screen.jd.dir != dirNone {
+		if dirIsVertical(screen.jd.dir) {
+			return CursorNS
+		}
+		return CursorEW
+	}
+	if screen.jd.dockTarget != dockNone {
+		return CursorMove
+	}
+	return CursorCrosshair
+}
+
+// isHeaderAzoneLocation is the header's left corner, where a click opens
+// the area menu.
+func isHeaderAzoneLocation(areaNode *Node, x, y int) bool {
+	area := areaOf(areaNode)
+	if float32(x) > float32(area.totrct.Xmin)+uiHeaderOffset() {
+		return false
+	}
+	header := areaRegionFind(areaNode, RgnHeader)
+	if header == nil || header.Rgn.Flag&RgnFlagHidden != 0 {
+		return false
+	}
+	height := screenHeadersize()
+	return (header.Rgn.Alignment == RgnAlignTop && y > area.totrct.Ymax-height) ||
+		(header.Rgn.Alignment == RgnAlignBottom && y < area.totrct.Ymin+height)
+}
+
+func areaWindowRequest(screenNode *Node, areaNode *Node) {
+	for i, c := range screenNode.Kids {
+		if c == areaNode {
+			emit(areaNode, EvArea, nil, float64(i), AreaWindow)
+		}
+	}
+}
+
+// areaJoinApply is LEFTMOUSE release in area_join_modal.
+func areaJoinApply(screenNode *Node, x, y int) {
+	screen := screenDataOf(screenNode)
+	sa1, sa2 := screen.jd.sa1, screen.jd.sa2
+	if screen.jd.outside {
+		// Break out into a new window: the host opens it.
+		areaWindowRequest(screenNode, sa1)
+		screenAreaClose(screenNode, sa1, nil)
+	} else if sa1 != nil && sa1 == sa2 {
+		// Same area so split.
+		if screen.jd.splitFac > 0.0001 {
+			newa := areaSplit(screenNode, sa1, screen.jd.splitDir, screen.jd.splitFac)
+			if newa != nil {
+				f := screen.jd.splitFac
+				largeV := screen.jd.splitDir == AxisV &&
+					((screen.jd.startX < x && f > 0.5) || (screen.jd.startX > x && f < 0.5))
+				largeH := screen.jd.splitDir == AxisH &&
+					((screen.jd.startY < y && f > 0.5) || (screen.jd.startY > y && f < 0.5))
+				if largeV || largeH {
+					// The new area goes where the drag came from.
+					areaSwapspace(screenNode, sa1, newa)
+				}
+			}
+		}
+	} else if sa1 != nil && sa2 != nil && screen.jd.dockTarget != dockNone {
+		areaDockingApply(screenNode, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
+	} else if sa1 != nil && sa2 != nil && screen.jd.dir != dirNone {
+		screenAreaJoin(screenNode, sa1, sa2)
+	} else {
+		return
+	}
+	screenRemoveDoubleScredges(screen)
+	screenRemoveUnusedScredges(screenNode)
+	screenRemoveUnusedScrverts(screen)
+	screenChanged(screenNode)
+}
+
+// -- the screen's pointer handling -------------------------------------
+
+func cornerModifier(e *Event) int {
+	// the actionzone keymap: Shift-drag duplicates into a new window,
+	// Ctrl-drag swaps
+	if EvShift(e) {
+		return 1
+	}
+	if EvCtrl(e) {
+		return 2
+	}
+	return 0
+}
+
+// screenOpPress is screen_op_press.
+func screenOpPress(screenNode *Node, e *Event) int {
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	screen.op = opNone
+	if !screen.resizeOnly && screen.state == ScreenNormal {
+		for _, areaNode := range screenNode.Kids {
+			az := areaActionzoneFindXY(areaOf(areaNode), x, y)
+			if az != nil && az.Type == azoneArea {
+				screen.jd = screenJoinData{}
+				screen.jd.sa1 = areaNode
+				screen.jd.startX = x
+				screen.jd.startY = y
+				screen.jd.currentX = e.X
+				screen.jd.currentY = e.Y
+				screen.jd.dockTarget = dockNone
+				screen.jd.modifier = cornerModifier(e)
+				switch screen.jd.modifier {
+				case 1:
+					screen.op = opWindow
+				case 2:
+					screen.op = opSwap
+				default:
+					screen.op = opJoin
+				}
+				return 1
+			}
+		}
+	}
+	if areaMoveInit(screenNode, x, y, EvShift(e), EvCtrl(e)) {
+		return 1
+	}
+	return 0
+}
+
+// screenOpDrag is screen_op_drag.
+func screenOpDrag(screenNode *Node, e *Event) int {
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	switch screen.op {
+	case opMove:
+		areaMoveDrag(screenNode, e, x, y)
+		return 1
+	case opJoin:
+		areaJoinUpdateData(screenNode, e)
+		screenRedraw(screenNode)
+		return 1
+	case opSwap:
+		screen.jd.sa2 = screenFindAreaXY(screenNode, x, y)
+		screen.jd.currentX = e.X
+		screen.jd.currentY = e.Y
+		return 1
+	}
+	return 0
+}
+
+// screenOpRelease is screen_op_release.
+func screenOpRelease(screenNode *Node, e *Event) int {
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	op := screen.op
+	screen.op = opNone
+	switch op {
+	case opMove:
+		screen.op = opMove
+		areaMoveExit(screenNode, true)
+	case opJoin:
+		if !e.Dragged {
+			if isHeaderAzoneLocation(screen.jd.sa1, x, y) {
+				areaTouchMenu(screenNode, screen.jd.sa1, e.X, e.Y)
+			}
+			break
+		}
+		areaJoinUpdateData(screenNode, e)
+		areaJoinApply(screenNode, x, y)
+	case opSwap:
+		if screen.jd.sa2 != nil && screen.jd.sa1 != screen.jd.sa2 {
+			areaSwapspace(screenNode, screen.jd.sa1, screen.jd.sa2)
+			screenChanged(screenNode)
+		}
+	case opWindow:
+		// the gesture: dragged off the corner far enough
+		if e.Dragged {
+			areaWindowRequest(screenNode, screen.jd.sa1)
+		}
+	}
+	screenRedraw(screenNode)
+	return 1
+}
+
+// screenOpCancel is screen_op_cancel.
+func screenOpCancel(screenNode *Node) {
+	screen := screenDataOf(screenNode)
+	if screen.op == opMove {
+		// area_move_cancel: back where it started, exactly
+		screen.md.snapType = snapNone
+		areaMoveApply(screenNode, 0)
+		areaMoveExit(screenNode, false)
+	}
+	screen.op = opNone
+	screenRedraw(screenNode)
+}
+
+// screenCursorAt is screen_cursor_at.
+func screenCursorAt(screenNode *Node, wxp, wyp int) int {
+	screen := screenDataOf(screenNode)
+	switch screen.op {
+	case opMove:
+		if screen.md.dirAxis == AxisV {
+			return CursorEW
+		}
+		return CursorNS
+	case opJoin:
+		return areaJoinCursor(screen)
+	case opSwap:
+		if screen.jd.sa2 != nil {
+			return CursorMove
+		}
+		return CursorNotAllowed
+	case opWindow:
+		return CursorCrosshair
+	}
+	x, y := spaceFromWindow(screenNode, wxp, wyp)
+	for _, areaNode := range screenNode.Kids {
+		if az := areaActionzoneFindXY(areaOf(areaNode), x, y); az != nil && az.Type == azoneArea {
+			return CursorCrosshair // WM_CURSOR_EDIT
+		}
+	}
+	if actedge := screenEdgeAt(screenNode, x, y); actedge != nil {
+		if screenGeomEdgeIsHorizontal(actedge) {
+			return CursorNS
+		}
+		return CursorEW
+	}
+	return CursorDefault
+}
+
+// -- menu-started operators (modal: bk_begin_modal) --------------------
+
+func modalMove(tool *Node, e *Event) int {
+	screenNode := tool.Ext.(*Node)
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	if screen.op == opSplit {
+		// area_split modal: the split line follows the pointer
+		area := screenFindAreaXY(screenNode, x, y)
+		screen.jd.sa1 = area
+		screen.jd.sa2 = area
+		if area != nil {
+			screen.jd.splitFac = areaSplitFactor(screenNode, e, x, y)
+		}
+	} else if screen.op == opJoin {
+		areaJoinUpdateData(screenNode, e)
+	}
+	screenRedraw(screenNode)
+	return 1
+}
+
+func modalPress(tool *Node, e *Event) int {
+	screenNode := tool.Ext.(*Node)
+	screen := screenDataOf(screenNode)
+	x, y := eventSpace(screenNode, e)
+	op := screen.op
+	screen.op = opNone
+	if op == opSplit && screen.jd.sa1 != nil && screen.jd.splitFac > 0.0001 {
+		if areaSplit(screenNode, screen.jd.sa1, screen.jd.splitDir, screen.jd.splitFac) != nil {
+			screenChanged(screenNode)
+		}
+	} else if op == opJoin {
+		areaJoinUpdateData(screenNode, e)
+		areaJoinApply(screenNode, x, y)
+	}
+	if ctx := screenNode.Ctx(); ctx != nil {
+		ctx.EndModal()
+	}
+	return 1
+}
+
+func modalFree(tool *Node) {
+	screenNode, _ := tool.Ext.(*Node)
+	tool.Ext = nil
+	if screenNode != nil {
+		screenDataOf(screenNode).op = opNone
+		screenDataOf(screenNode).jd.modal = false
+		screenRedraw(screenNode)
+	}
+}
+
+var screenModalClass *Class
+
+func init() {
+	screenModalClass = &Class{
+		Name: "screen_modal", Cursor: CursorCrosshair,
+		Move: modalMove, Press: modalPress, Free: modalFree,
+	}
+}
+
+func screenModalBegin(screenNode *Node, op int) {
+	ctx := screenNode.Ctx()
+	if ctx == nil {
+		return
+	}
+	tool := NewNodeOfClass(screenModalClass)
+	tool.Ext = screenNode
+	screenDataOf(screenNode).op = op
+	screenDataOf(screenNode).jd.modal = true
+	ctx.BeginModal(tool)
+}
+
+// -- context menus -----------------------------------------------------
+
+func menuSplit(screenNode *Node, dir int) {
+	screen := screenDataOf(screenNode)
+	screen.jd = screenJoinData{}
+	screen.jd.splitDir = dir
+	screen.jd.dockTarget = dockNone
+	screenModalBegin(screenNode, opSplit)
+}
+
+func menuJoinInto(screenNode *Node, keep, gone *Node) {
+	if screenAreaJoin(screenNode, keep, gone) {
+		screenRemoveDoubleScredges(screenDataOf(screenNode))
+		screenRemoveUnusedScredges(screenNode)
+		screenRemoveUnusedScrverts(screenDataOf(screenNode))
+		screenChanged(screenNode)
+	}
+}
+
+func menuAreaSplit(areaNode *Node, dir int) {
+	screenNode := areaScreen(areaNode)
+	if screenNode != nil && areaSplit(screenNode, areaNode, dir, 0.49999) != nil {
+		screenChanged(screenNode)
+	}
+}
+
+func menuAreaMaximize(areaNode *Node) {
+	screenStateToggle(areaScreen(areaNode), areaNode, ScreenMaximized)
+}
+
+func menuAreaFocus(areaNode *Node) {
+	screenStateToggle(areaScreen(areaNode), areaNode, ScreenFull)
+}
+
+func areaCanClose(areaNode *Node) bool {
+	screenNode := areaScreen(areaNode)
+	for _, otherNode := range screenNode.Kids {
+		if areaGetorientation(areaOf(otherNode), areaOf(areaNode)) != dirNone {
+			return true
+		}
+	}
+	return false
+}
+
+func menuItem(label string, icon int, fn func(data any), data any) MenuItem {
+	return MenuItem{Text: label, Icon: icon, Checked: -1, Enabled: 1, Fn: fn, Data: data}
+}
+
+// screenContextItems is screen_context_items: the menu over an edge.
+func screenContextItems(screenNode *Node) []MenuItem {
+	screen := screenDataOf(screenNode)
+	ctx := screenNode.Ctx()
+	if ctx == nil || screen.resizeOnly || screen.state != ScreenNormal {
+		return nil
+	}
+	x, y := spaceFromWindow(screenNode, ctx.PointerX, ctx.PointerY)
+	edge, sa1, sa2 := screenAreaEdgeFromCursor(screenNode, x, y)
+	if edge == nil {
+		return nil
+	}
+	screen.menuX = x
+	screen.menuY = y
+	screen.menuSA1 = sa1
+	screen.menuSA2 = sa2
+	var items []MenuItem
+	items = append(items, menuItem("Vertical Split", IconsLookup("SPLIT_VERTICAL"),
+		func(data any) { menuSplit(data.(*Node), AxisV) }, screenNode))
+	items = append(items, menuItem("Horizontal Split", IconsLookup("SPLIT_HORIZONTAL"),
+		func(data any) { menuSplit(data.(*Node), AxisH) }, screenNode))
+	if sa1 != nil && sa2 != nil {
+		items = append(items, MenuItem{Text: "-"})
+		// Join needs two very similar areas.
+		dir := areaGetorientation(areaOf(sa1), areaOf(sa2))
+		if dir != dirNone {
+			ns := dir == dirN || dir == dirS
+			if ns {
+				items = append(items,
+					menuItem("Join Up", IconsLookup("AREA_JOIN_UP"),
+						func(data any) {
+							n := data.(*Node)
+							s := screenDataOf(n)
+							menuJoinInto(n, s.menuSA2, s.menuSA1)
+						}, screenNode),
+					menuItem("Join Down", IconsLookup("AREA_JOIN_DOWN"),
+						func(data any) {
+							n := data.(*Node)
+							s := screenDataOf(n)
+							menuJoinInto(n, s.menuSA1, s.menuSA2)
+						}, screenNode))
+			} else {
+				items = append(items,
+					menuItem("Join Right", IconsLookup("AREA_JOIN"),
+						func(data any) {
+							n := data.(*Node)
+							s := screenDataOf(n)
+							menuJoinInto(n, s.menuSA2, s.menuSA1)
+						}, screenNode),
+					menuItem("Join Left", IconsLookup("AREA_JOIN_LEFT"),
+						func(data any) {
+							n := data.(*Node)
+							s := screenDataOf(n)
+							menuJoinInto(n, s.menuSA1, s.menuSA2)
+						}, screenNode))
+			}
+			items = append(items, MenuItem{Text: "-"})
+		}
+		// Swap just needs two areas.
+		items = append(items, menuItem("Swap Areas", IconsLookup("AREA_SWAP"),
+			func(data any) {
+				screenNode := data.(*Node)
+				s := screenDataOf(screenNode)
+				areaSwapspace(screenNode, s.menuSA1, s.menuSA2)
+				screenChanged(screenNode)
+			}, screenNode))
+	}
+	if screenGeomEdgeCanExtend(screen, edge) {
+		items = append(items, MenuItem{Text: "-"})
+		items = append(items, menuItem("Merge Edge", 0, func(data any) {
+			screenNode := data.(*Node)
+			s := screenDataOf(screenNode)
+			if e := screenEdgeAt(screenNode, s.menuX, s.menuY); e != nil {
+				screenGeomEdgeAlignedMerge(screenNode, e)
+				screenRemoveDoubleScredges(s)
+				screenChanged(screenNode)
+			}
+		}, screenNode))
+	}
+	return items
+}
+
+// areaMenuItems is screen_area_menu_items: what every area menu ends with.
+func areaMenuItems(areaNode *Node, items []MenuItem, touch bool) []MenuItem {
+	screenNode := areaScreen(areaNode)
+	if screenNode == nil || screenDataOf(screenNode).resizeOnly {
+		return items
+	}
+	area := areaOf(areaNode)
+	if touch {
+		items = append(items,
+			menuItem("Horizontal Split", IconsLookup("SPLIT_HORIZONTAL"),
+				func(data any) { menuAreaSplit(data.(*Node), AxisH) }, areaNode),
+			menuItem("Vertical Split", IconsLookup("SPLIT_VERTICAL"),
+				func(data any) { menuAreaSplit(data.(*Node), AxisV) }, areaNode),
+			MenuItem{Text: "-"})
+	}
+	if area.full == 0 {
+		label := "Move/Split Area"
+		if touch {
+			label = "Move/Join/Dock Area"
+		}
+		items = append(items, menuItem(label, IconsLookup("AREA_DOCK"), func(data any) {
+			// area_join_invoke from a menu: the area follows the pointer
+			areaNode := data.(*Node)
+			screenNode := areaScreen(areaNode)
+			s := screenDataOf(screenNode)
+			s.jd = screenJoinData{}
+			s.jd.sa1 = areaNode
+			s.jd.sa2 = areaNode
+			s.jd.startX = areaOf(areaNode).totrct.Xmin
+			s.jd.startY = areaOf(areaNode).totrct.Ymax
+			s.jd.dockTarget = dockNone
+			screenModalBegin(screenNode, opJoin)
+		}, areaNode))
+		items = append(items, MenuItem{Text: "-"})
+	}
+	label := "Maximize Area"
+	if area.full != 0 {
+		label = "Restore Areas"
+	}
+	items = append(items, menuItem(label, 0, func(data any) {
+		menuAreaMaximize(data.(*Node))
+	}, areaNode))
+	if area.full == 0 {
+		items = append(items, menuItem("Focus Mode", 0, func(data any) {
+			menuAreaFocus(data.(*Node))
+		}, areaNode))
+	}
+	items = append(items, menuItem("Duplicate Area into New Window", 0, func(data any) {
+		areaNode := data.(*Node)
+		areaWindowRequest(areaScreen(areaNode), areaNode)
+	}, areaNode))
+	if areaCanClose(areaNode) && area.full == 0 {
+		items = append(items, MenuItem{Text: "-"})
+		items = append(items, menuItem("Close Area", IconsLookup("X"), func(data any) {
+			areaNode := data.(*Node)
+			screenNode := areaScreen(areaNode)
+			if screenAreaClose(screenNode, areaNode, nil) {
+				screenRemoveUnusedScredges(screenNode)
+				screenRemoveUnusedScrverts(screenDataOf(screenNode))
+				screenChanged(screenNode)
+			}
+		}, areaNode))
+	}
+	return items
+}
+
+func areaTouchMenu(screenNode *Node, areaNode *Node, wx, wy int) {
+	items := areaMenuItems(areaNode, nil, true)
+	ctx := screenNode.Ctx()
+	if ctx != nil && len(items) > 0 {
+		openMenu(ctx, areaNode, items, "Area Options", "", wx, wy)
+	}
+}
+
+// areaContextItems is area_context_items: the header's tools menu and the
+// navigation bar's menu, shown when right-clicking a region.
+func areaContextItems(areaNode *Node) []MenuItem {
+	ctx := areaNode.Ctx()
+	if ctx == nil {
+		return nil
+	}
+	area := areaOf(areaNode)
+	area.menuRegion = nil
+	for _, c := range areaNode.Kids {
+		if r := regionOf(c); r != nil && r.Visible && c.contains(ctx.PointerX, ctx.PointerY) {
+			area.menuRegion = c
+		}
+	}
+	var region *Region
+	if area.menuRegion != nil {
+		region = area.menuRegion.Rgn
+	}
+	if region == nil || !(region.Type == RgnHeader || region.Type == RgnToolHeader ||
+		region.Type == RgnFooter || region.Type == RgnNavBar) {
+		return nil
+	}
+	var label string
+	switch region.Type {
+	case RgnFooter:
+		label = "Hide Footer"
+	case RgnNavBar:
+		label = "Hide"
+	case RgnHeader:
+		label = "Hide Header"
+	default:
+		label = "Hide Tool Settings"
+	}
+	var items []MenuItem
+	items = append(items, menuItem(label, 0, func(data any) {
+		areaNode := data.(*Node)
+		if areaOf(areaNode).menuRegion != nil {
+			regionToggleHidden(areaNode, areaOf(areaNode).menuRegion)
+		}
+	}, areaNode))
+	var flip string
+	switch region.Alignment {
+	case RgnAlignLeft:
+		flip = "Flip to Right"
+	case RgnAlignRight:
+		flip = "Flip to Left"
+	case RgnAlignBottom:
+		flip = "Flip to Top"
+	default:
+		flip = "Flip to Bottom"
+	}
+	items = append(items, menuItem(flip, 0, func(data any) {
+		areaNode := data.(*Node)
+		if areaOf(areaNode).menuRegion != nil {
+			regionFlip(areaNode, areaOf(areaNode).menuRegion)
+		}
+	}, areaNode))
+	if region.Type != RgnNavBar && areaScreen(areaNode) != nil {
+		items = append(items, MenuItem{Text: "-"})
+		items = areaMenuItems(areaNode, items, false)
+	}
+	return items
+}
+
+// -- region scale (SCREEN_OT_region_scale) -----------------------------
+
+func edgeIsX(edge int) bool {
+	return edge == aeLeftToTopRight || edge == aeRightToTopLeft
+}
+
+func regionScaleValidateSize(area *areaData) {
+	region := area.rmd.region.Rgn
+	if region.Flag&RgnFlagHidden == 0 {
+		size := &region.SizeY
+		if edgeIsX(area.rmd.edge) {
+			size = &region.SizeX
+		}
+		maxsize := area.rmd.maxSize - int(float32(Unit())/scaleFac)
+		if *size > maxsize && maxsize > 0 {
+			*size = maxsize
+		}
+	}
+}
+
+func regionScaleToggleHidden(area *areaData) {
+	area.rmd.region.Rgn.Flag ^= RgnFlagHidden
+	regionScaleValidateSize(area)
+}
+
+// areaOpPress is area_op_press.
+func areaOpPress(areaNode *Node, e *Event) int {
+	area := areaOf(areaNode)
+	space := areaSpace(areaNode)
+	x, y := eventSpace(space, e)
+	az := areaActionzoneFindXY(area, x, y)
+	area.rmd.active = false
+	if az == nil {
+		return 0
+	}
+	if az.Type == azoneFullscreen {
+		screenStateToggle(areaScreen(areaNode), areaNode, ScreenFull)
+		return 1
+	}
+	if az.Type != azoneRegion {
+		return 0
+	}
+	region := az.Region.Rgn
+	area.rmd.region = az.Region
+	area.rmd.edge = az.Edge
+	area.rmd.origXY[0] = x
+	area.rmd.origXY[1] = y
+	area.rmd.maxSize = areaMaxRegionsize(area, az.Region, area.rmd.edge)
+	// if not set we do now, otherwise it uses type
+	if region.SizeX == 0 {
+		region.SizeX = int(float32(region.WinX) / scaleFac)
+	}
+	if region.SizeY == 0 {
+		region.SizeY = int(float32(region.WinY) / scaleFac)
+	}
+	// A hidden region's saved size resets only once the user drags.
+	area.rmd.hiddenStart = region.Flag&RgnFlagHidden != 0
+	if edgeIsX(area.rmd.edge) {
+		area.rmd.origval = region.SizeX
+	} else {
+		area.rmd.origval = region.SizeY
+	}
+	area.rmd.maxSize = clamp(area.rmd.maxSize, 0, 1000)
+	area.rmd.active = true
+	invalidate(areaNode)
+	return 1
+}
+
+// areaOpDrag is area_op_drag.
+func areaOpDrag(areaNode *Node, e *Event) int {
+	area := areaOf(areaNode)
+	if !area.rmd.active {
+		return 0
+	}
+	region := area.rmd.region.Rgn
+	info := regionTypeInfo(region.Type)
+	x, y := eventSpace(areaSpace(areaNode), e)
+	snapSizeThreshold := Unit() * 2
+	xAxis := edgeIsX(area.rmd.edge)
+	delta := y - area.rmd.origXY[1]
+	if xAxis {
+		delta = x - area.rmd.origXY[0]
+	}
+	if area.rmd.edge == aeLeftToTopRight || area.rmd.edge == aeBottomToTopLeft {
+		delta = -delta
+	}
+	delta = int(float32(delta) / scaleFac) // region sizes now get multiplied
+	size := &region.SizeY
+	if xAxis {
+		size = &region.SizeX
+	}
+	if area.rmd.hiddenStart {
+		area.rmd.hiddenStart = false
+		if xAxis {
+			region.WinX = 0
+		} else {
+			region.WinY = 0
+		}
+		*size = 0
+		area.rmd.origval = 0
+	}
+	sizeNoSnap := area.rmd.origval + delta
+	// Clamp before snapping, so the snapping doesn't use an invalid size.
+	*size = clamp(sizeNoSnap, 0, area.rmd.maxSize)
+	if info.SnapSize != nil {
+		axis := 1
+		if xAxis {
+			axis = 0
+		}
+		test := info.SnapSize(region, *size, axis)
+		if abs(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
+			*size = test
+		}
+	}
+	// `Unit()/4` means you need to drag the footer and execute region almost
+	// all the way down for it to become hidden.
+	hideBelow := Unit() / 4
+	if xAxis {
+		hideBelow = Unit()
+	}
+	if sizeNoSnap < hideBelow {
+		*size = area.rmd.origval
+		if region.Flag&RgnFlagHidden == 0 {
+			regionScaleToggleHidden(area)
+		}
+	} else if region.Flag&RgnFlagHidden != 0 {
+		regionScaleToggleHidden(area)
+	}
+	// Hiding/unhiding is handled above, but still fix the size as requested.
+	if region.Flag&RgnFlagNoUserResize != 0 || info.FixedHeight {
+		*size = area.rmd.origval
+	}
+	relayout(areaNode)
+	invalidate(areaNode)
+	return 1
+}
+
+// areaOpRelease is area_op_release.
+func areaOpRelease(areaNode *Node, e *Event) int {
+	area := areaOf(areaNode)
+	if !area.rmd.active {
+		return 0
+	}
+	area.rmd.active = false
+	region := area.rmd.region.Rgn
+	if !e.Dragged {
+		if region.Flag&RgnFlagHidden != 0 {
+			regionScaleToggleHidden(area) // a click on the tab shows it
+		} else if region.Flag&RgnFlagTooSmall != 0 {
+			regionScaleValidateSize(area)
+		}
+	}
+	regionChanged(areaNode, area.rmd.region)
+	return 1
+}
+
+// areaOpCancel is area_op_cancel.
+func areaOpCancel(areaNode *Node) {
+	area := areaOf(areaNode)
+	if area.rmd.active {
+		// region_scale_modal on Escape: the operator ends where the region is
+		area.rmd.active = false
+		invalidate(areaNode)
+	}
+}
+
+// areaCursorAt is area_cursor_at.
+func areaCursorAt(areaNode *Node, wxp, wyp int) int {
+	area := areaOf(areaNode)
+	if area.rmd.active {
+		if edgeIsX(area.rmd.edge) {
+			return CursorEW
+		}
+		return CursorNS
+	}
+	x, y := spaceFromWindow(areaSpace(areaNode), wxp, wyp)
+	az := areaActionzoneFindXY(area, x, y)
+	if az != nil && az.Type == azoneRegion {
+		if az.Region.Rgn.Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0 {
+			return CursorDefault // a tab: click to show
+		}
+		if edgeIsX(az.Edge) {
+			return CursorEW
+		}
+		return CursorNS
+	}
+	return CursorDefault
+}
+
+// -- keys: maximize, focus, region toggles -----------------------------
+
+// areaKey is area_key.
+func areaKey(areaNode *Node, e *Event) int {
+	screenNode := areaScreen(areaNode)
+	if screenNode != nil && !screenDataOf(screenNode).resizeOnly &&
+		keysymIs(e.Keysym, "space") && EvCtrl(e) && !EvShift(e) {
+		// SCREEN_OT_screen_full_area: Ctrl+Space maximizes, Ctrl+Alt+Space focus
+		area := areaOf(areaNode)
+		state := ScreenMaximized
+		if EvAlt(e) {
+			state = ScreenFull
+		}
+		if area.full != 0 {
+			state = area.full
+		}
+		screenStateToggle(screenNode, areaNode, state)
+		return 1
+	}
+	for _, c := range areaNode.Kids {
+		r := regionOf(c)
+		if r != nil && r.Key != "" && ComboMatches(r.Key, e.Mods, e.Keysym) {
+			regionToggleHidden(areaNode, c) // SCREEN_OT_region_toggle
+			return 1
+		}
+	}
+	return 0
+}

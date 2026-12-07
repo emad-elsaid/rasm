@@ -44,6 +44,14 @@ func TestDispatchEveryKind(t *testing.T) {
 		keyMods             int
 		wheelDelta          float64
 		wheelMods           int
+		press               [4]int
+		release             [4]int
+		double              [4]int
+		motionMods          int
+		motionX, motionY    int
+		enter, leave        int
+		keyReleaseSym       string
+		keyReleaseMods      int
 	}
 	var g got
 	On(n, Handlers{
@@ -75,6 +83,23 @@ func TestDispatchEveryKind(t *testing.T) {
 			g.keyText, g.keySym, g.keyMods = text, keysym, mods
 		},
 		Wheel: func(_ *kit.Node, delta float64, mods int) { g.wheelDelta, g.wheelMods = delta, mods },
+		Press: func(_ *kit.Node, mods, button, x, y int) {
+			g.press = [4]int{mods, button, x, y}
+		},
+		Release: func(_ *kit.Node, mods, button, x, y int) {
+			g.release = [4]int{mods, button, x, y}
+		},
+		Double: func(_ *kit.Node, mods, button, x, y int) {
+			g.double = [4]int{mods, button, x, y}
+		},
+		Motion: func(_ *kit.Node, mods, x, y int) {
+			g.motionMods, g.motionX, g.motionY = mods, x, y
+		},
+		Enter: func(_ *kit.Node, mods int) { g.enter = mods },
+		Leave: func(_ *kit.Node, mods int) { g.leave = mods },
+		KeyRelease: func(_ *kit.Node, keysym string, mods int) {
+			g.keyReleaseSym, g.keyReleaseMods = keysym, mods
+		},
 	})
 
 	ref := &struct{ name string }{"row"}
@@ -96,6 +121,13 @@ func TestDispatchEveryKind(t *testing.T) {
 	emit(n, kit.EvGesture, "0 2 5 6", 1.5, 0)
 	emit(n, kit.EvKey, "x\tx", float64(kit.Ctrl), 0)
 	emit(n, kit.EvWheel, "5 0 0 10 10", 2, 0)
+	emit(n, kit.EvPress, "1 8", 5, 6)
+	emit(n, kit.EvRelease, "2 8", 7, 8)
+	emit(n, kit.EvDouble, "4 1", 9, 10)
+	emit(n, kit.EvMotion, "3 1", 11, 12)
+	emit(n, kit.EvEnter, "0 1", 0, 0)
+	emit(n, kit.EvLeave, "1 1", 0, 0)
+	emit(n, kit.EvKeyRelease, "\tz", float64(kit.Ctrl), 0)
 
 	require.Equal(t, 1, g.click)
 	require.Equal(t, 1, g.change)
@@ -130,6 +162,16 @@ func TestDispatchEveryKind(t *testing.T) {
 	require.Equal(t, kit.Ctrl, g.keyMods)
 	require.InDelta(t, 2, g.wheelDelta, 1e-9)
 	require.Equal(t, 5, g.wheelMods)
+	require.Equal(t, [4]int{1, 8, 5, 6}, g.press)
+	require.Equal(t, [4]int{2, 8, 7, 8}, g.release)
+	require.Equal(t, [4]int{4, 1, 9, 10}, g.double)
+	require.Equal(t, 3, g.motionMods)
+	require.Equal(t, 11, g.motionX)
+	require.Equal(t, 12, g.motionY)
+	require.Zero(t, g.enter)
+	require.Equal(t, 1, g.leave)
+	require.Equal(t, "z", g.keyReleaseSym)
+	require.Equal(t, kit.Ctrl, g.keyReleaseMods)
 }
 
 func TestDispatchChangeTogglePanelShape(t *testing.T) {
@@ -160,6 +202,49 @@ func TestDispatchCallRunsBoundFunction(t *testing.T) {
 	require.Equal(t, 2, calls)
 	ctx.Key("", "s", kit.Ctrl)
 	require.Equal(t, 3, calls)
+}
+
+func TestEventsEnableRawDelivery(t *testing.T) {
+	root := Column(StackOpts{})
+	ctx := bind(root)
+	n := Label("raw", LabelOpts{Opts: Opts{Events: true, ViewEvents: true}})
+	plain := Label("plain", LabelOpts{})
+	root.Add(n)
+	root.Add(plain)
+	require.NotZero(t, n.Flags&kit.NFEvents)
+	require.NotZero(t, n.Flags&kit.NFViewEvents)
+	require.Zero(t, plain.Flags&kit.NFEvents)
+
+	keys, wheels, releases, presses, released := 0, 0, 0, 0, 0
+	enters, leaves := 0, 0
+	On(n, Handlers{
+		Key:        func(_ *kit.Node, text, keysym string, mods int) { keys++ },
+		Wheel:      func(_ *kit.Node, delta float64, mods int) { wheels++ },
+		KeyRelease: func(_ *kit.Node, keysym string, mods int) { releases++ },
+		Press:      func(_ *kit.Node, mods, button, x, y int) { presses++ },
+		Release:    func(_ *kit.Node, mods, button, x, y int) { released++ },
+		Enter:      func(_ *kit.Node, mods int) { enters++ },
+		Leave:      func(_ *kit.Node, mods int) { leaves++ },
+	})
+	ctx.Configure(240, 160)
+	x, y := n.X+n.W/2, n.Y+n.H/2
+	ctx.Motion(x, y, 0)
+	ctx.Key("a", "a", 0)
+	ctx.Wheel(x, y, 1, 0)
+	ctx.KeyRelease("a", 0)
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+	require.Equal(t, 1, keys)
+	require.Equal(t, 1, wheels)
+	require.Equal(t, 1, releases)
+	require.Equal(t, 1, presses)
+	require.Equal(t, 1, released)
+	require.Equal(t, 1, enters)
+
+	ctx.Motion(plain.X+plain.W/2, plain.Y+plain.H/2, 0)
+	require.Equal(t, 1, leaves)
+	ctx.Key("b", "b", 0)
+	require.Equal(t, 1, keys, "a node without Events gets no raw key")
 }
 
 func TestUnbindStopsDelivery(t *testing.T) {

@@ -293,7 +293,27 @@ func customLive(n *Node, ctx *Context) bool {
 
 // imageNextDue is bk_image_next_due: animated images' next frame. The
 // animated image player is synchronous upstream here, so nothing is due.
-func imageNextDue(ctx *Context) float64 { return 0 }
+func imageNextDue(ctx *Context) float64 {
+	due := 0.0
+	for _, s := range imageCache.sources {
+		if s.anim != nil && s.animFrame != nil && s.animDue > 0 {
+			if due == 0 || s.animDue < due {
+				due = s.animDue
+			}
+		}
+	}
+	return due
+}
+
+// imageAnimating reports whether any source is playing.
+func imageAnimating() bool {
+	for _, s := range imageCache.sources {
+		if s.anim != nil && s.animFrame != nil {
+			return true
+		}
+	}
+	return false
+}
 
 // armTimer is bk_ctx_arm_timer: the context's one frame timer.
 func (ctx *Context) armTimer() {
@@ -329,8 +349,10 @@ func (ctx *Context) armTimer() {
 // customTimer is bk_custom_timer: the host's BK_TIMER_CUSTOM fired.
 func (ctx *Context) customTimer() {
 	ctx.customTimerDue = 0
-	ctx.touchTick() // a long press that is due
-	ImageTick()     // animated images whose frame is due
+	ctx.touchTick()  // a long press that is due
+	if ImageTick() { // animated images whose frame is due
+		ctx.FullDirty = true
+	}
 	now := nowSeconds() + 0.002
 	any := false
 	for _, c := range customs {
