@@ -219,7 +219,7 @@ From AGENTS.md port order. Mark only what is truly done.
    clamp-before-compare in the value/color setters. Deferred within
    the phase: the animation list (with the panel classes that use
    it) and popup placement (with its class).
-5. **kit input rules** — **done, under review**: `hit_all`/`set_hover`/
+5. **kit input rules** — **done, reviewed**: `hit_all`/`set_hover`/
    `update_cursor`, press with the double-click window, drag threshold,
    release with the menu drag-pick and continuous warp-back, cancel and
    Escape-cancel, the key routing (focus/hover start, events-first raw
@@ -227,7 +227,10 @@ From AGENTS.md port order. Mark only what is truly done.
    wheel walk and region scroll, the context-menu walk, raw events,
    `BK_bind`/`ComboMatches`, and the tooltip timing. Deferred with their
    ports: custom nodes, touch, IME, gestures, drag toggles, the menu
-   opening hook, and the scrollbar fade.
+   opening hook, and the scrollbar fade. Two review passes fixed the
+   timer's custom constant, the keysym fold, the 16-item context cap,
+   the monotonic clock, `end_edit`'s edit pointer and the colour
+   setter's relayout; the views fixes above were re-verified with it.
 6. kit widget drawing + theme + undo
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
