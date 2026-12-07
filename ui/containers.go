@@ -197,6 +197,14 @@ func TabsTitles(tabs *kit.Node) []string {
 	return append([]string(nil), tabs.Items.V...)
 }
 
+// TabsPage is Python's Tabs.page(): the current page node.
+func TabsPage(tabs *kit.Node) *kit.Node {
+	if tabs == nil || tabs.Current < 0 || int(tabs.Current) >= len(tabs.Kids) {
+		return nil
+	}
+	return tabs.Kids[tabs.Current]
+}
+
 // TabsSelect shows page i and calls its OnChange, as Python's
 // Tabs.select does; out-of-range and unchanged indexes do nothing.
 func TabsSelect(tabs *kit.Node, i int) {
@@ -316,6 +324,60 @@ type VectorOpts struct {
 	Default   *float64 // each field's reset value
 	Suffix    string
 	OnChange  func(value []float64)
+}
+
+// ScrollViewScroll is Python's ScrollView.scroll (pixels).
+func ScrollViewScroll(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return int(kit.GetNum(n, "scroll"))
+}
+
+// SetScrollViewScroll is Python's scroll setter.
+func SetScrollViewScroll(n *kit.Node, px int) {
+	if n != nil {
+		kit.SetNum(n, "scroll", float64(px))
+	}
+}
+
+// VectorValue is Python's VectorField.value.
+func VectorValue(n *kit.Node) []float64 {
+	fields := vectorFields(n)
+	out := make([]float64, len(fields))
+	for i, f := range fields {
+		out[i] = f.Value
+	}
+	return out
+}
+
+// SetVectorValue is Python's value setter; one number field per axis.
+func SetVectorValue(n *kit.Node, value []float64) {
+	fields := vectorFields(n)
+	for i, f := range fields {
+		if i < len(value) {
+			kit.SetNum(f, "value", value[i])
+		}
+	}
+}
+
+// vectorFields finds VectorField's number children.
+func vectorFields(n *kit.Node) []*kit.Node {
+	if n == nil || len(n.Kids) == 0 {
+		return nil
+	}
+	block := n.Kids[len(n.Kids)-1]
+	if block == nil {
+		return nil
+	}
+	return block.Kids
+}
+
+// ResetValue is ValueComponent.reset: the class's reset action.
+func ResetValue(n *kit.Node) {
+	if n != nil && n.Class.Reset != nil {
+		n.Class.Reset(n)
+	}
 }
 
 // VectorField is a label over aligned number fields (X/Y/Z). Alt-drag

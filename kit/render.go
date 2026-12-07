@@ -35,19 +35,18 @@ func (ctx *Context) NeedsRender() bool {
 
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
-	outer := Active.R
+	outer := Active
 	regions := ctx.renderFrame(r, w, h, full)
-	Active.R = outer
+	Active = outer
 	ctx.Raster = r
 	return regions
 }
 
 func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	Active.R = r
+	Active.Ctx = ctx
 	ctx.Raster = r
-	if ImageTick() { // the C polls/tick images before the frame
-		ctx.FullDirty = true
-	}
+	ImageTick()                                   // the C polls/tick images before the frame; waiters are damaged
 	AnimSetWake(func(any) { ctx.request() }, ctx) // motions wake the loop
 	if !AnimHostClock() {
 		AnimTick(nowSeconds()) // BK_anim_tick when the kit owns the clock
@@ -101,6 +100,9 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	}
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
+	if imageNextDue(ctx) > 0 { // an animated image owns a timer
+		ctx.armTimer()
+	}
 	return regions
 }
 

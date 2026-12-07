@@ -13,6 +13,7 @@
 package kit
 
 import (
+	"math"
 	"os"
 	"time"
 
@@ -48,6 +49,14 @@ type imageSource struct {
 	animFrame   *gpu.ImBuf
 	animDue     float64 // when the next frame is due
 	animChecked bool
+
+	waiters map[*Context]imageWaiter // who drew it and where
+}
+
+// imageWaiter is an entry's waiter: the context and the drawn rect.
+type imageWaiter struct {
+	gen  uint64
+	rect Rect
 }
 
 type imageKey struct {
@@ -460,17 +469,56 @@ func animDelay(ms int) float64 {
 	return float64(ms) / 1000
 }
 
-// ImageTick is bk_image_tick: animated sources advance; true when a frame
-// changed (the caller repaints).
+// imageNoteWaiter records that the active context drew this source.
+func imageNoteWaiter(source string, rect Rect) {
+	ctx := Active.Ctx
+	if ctx == nil || source == "" {
+		return
+	}
+	s := imageSourceGet(source)
+	if s == nil {
+		return
+	}
+	if s.waiters == nil {
+		s.waiters = map[*Context]imageWaiter{}
+	}
+	s.waiters[ctx] = imageWaiter{gen: imageCache.gen, rect: rect}
+}
+
+// imageShown is the C's waiter test: shown in this or the last generation.
+func imageShown(s *imageSource, gen uint64) bool {
+	for _, w := range s.waiters {
+		if w.gen+1 >= gen && w.rect.Xmax > w.rect.Xmin {
+			return true
+		}
+	}
+	return false
+}
+
+// imageDamageWaiters damages the rects that drew the source.
+func imageDamageWaiters(s *imageSource, gen uint64) {
+	for ctx, w := range s.waiters {
+		if w.gen+1 >= gen {
+			ctx.dirtyRect(w.rect)
+		}
+	}
+}
+
+// ImageTick is bk_image_tick: shown animated sources advance and only their
+// rects are damaged; true when a frame changed.
 func ImageTick() bool {
-	if !AnimationsEnabled() { // bk_image_tick's first guard
+	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
 	now := nowSeconds()
+	gen := imageCache.gen
 	changed := false
 	for _, s := range imageCache.sources {
 		if s.anim == nil || s.animFrame == nil {
 			continue
+		}
+		if !imageShown(s, gen) {
+			continue // nobody shows it: paused, no decoding
 		}
 		if s.animDue > 0 && now < s.animDue {
 			continue
@@ -478,6 +526,7 @@ func ImageTick() bool {
 		if ib, delay := s.anim.Next(); ib != nil {
 			s.animFrame = ib
 			s.animDue = now + animDelay(delay)
+			imageDamageWaiters(s, gen)
 			changed = true
 		} else {
 			s.animDue = now + 0.1
@@ -664,6 +713,34 @@ func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 			return
 		}
 		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+	case imageRefVideo:
+		poster := ""
+		if r.video != nil {
+			poster = r.video.poster
+		}
+		if poster == "" {
+			return
+		}
+		whole, ok := ImageCacheWhole(poster, target)
+		if !ok {
+			return
+		}
+		ib = ImageCacheGet(poster, whole)
+		if ib == nil {
+			ImagePoll()
+			if w, ok := ImageCacheWhole(poster, target); ok {
+				ib = ImageCacheGet(poster, w)
+			}
+		}
+		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
+			return
+		}
+		gpu.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
+		kx, ky := ib.Crop[2]/float32(ib.SrcX), ib.Crop[3]/float32(ib.SrcY)
+		src[0] = ib.Crop[0] + src[0]*kx
+		src[1] = ib.Crop[1] + src[1]*ky
+		src[2] *= kx
+		src[3] *= ky
 	case imageRefSource:
 		if frame == 0 {
 			if ssrc := imageSourceGet(r.source); ssrc != nil {
@@ -705,6 +782,17 @@ func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 	if dst[2] <= 0 || dst[3] <= 0 {
 		return
 	}
+	imgSource := ""
+	switch r.kind {
+	case imageRefSource:
+		imgSource = r.source
+	case imageRefVideo:
+		if r.video != nil {
+			imgSource = r.video.poster
+		}
+	}
+	imageNoteWaiter(imgSource, Rect{int(math.Floor(float64(dst[0]))), int(math.Floor(float64(dst[1]))),
+		int(math.Ceil(float64(dst[0] + dst[2]))), int(math.Ceil(float64(dst[1] + dst[3])))})
 	fi := 0
 	if ib.Frames > 1 && frame > 0 {
 		fi = min(frame-1, ib.Frames-1)

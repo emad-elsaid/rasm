@@ -677,13 +677,27 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
+	globalClipboard = "" // another test's fallback must not satisfy the read
 	ctx := NewContext(NewNode("column"))
 	win := NewWindow(ctx, "clip test", 64, 64)
 	require.NotNil(t, win)
 	defer win.Free()
 
-	serveTestSelection(t, "from outside", false)
-	require.Equal(t, "from outside", ctx.ClipboardGet())
+	hconn, hxid := serveTestSelection(t, "from outside", false)
+	// the C waits 300 ms for the owner; another client can take the selection
+	// between the set and the read, so take it back and retry
+	var got string
+	for i := 0; i < 5; i++ {
+		if r, err := xproto.GetSelectionOwner(hconn, win.atoms.clipboard).Reply(); err == nil && r.Owner != hxid {
+			xproto.SetSelectionOwner(hconn, hxid, win.atoms.clipboard, xproto.TimeCurrentTime)
+			hconn.Sync()
+		}
+		if got = ctx.ClipboardGet(); got == "from outside" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	require.Equal(t, "from outside", got)
 
 	ctx.ClipboardSet("owned text")
 	require.Equal(t, "owned text", ctx.ClipboardGet())

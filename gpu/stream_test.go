@@ -617,3 +617,16 @@ func TestSinkDamageHonorsFullFrame(t *testing.T) {
 	require.Equal(t, 1, regions)
 	src.DetachSink()
 }
+
+func TestSinkEmptyRegionReportsFullFrame(t *testing.T) {
+	dst := NewRaster(20, 10)
+	ss := NewSoftwareSink(dst)
+	src := NewRaster(20, 10)
+	src.AttachSink(ss.Sink())
+	src.BeginFrame(20, 10)
+	src.EndFrameRegion(3, 3, 0, 5) // an empty region: the C reports the whole frame
+	d := src.Damage()
+	require.Len(t, d, 1)
+	require.Equal(t, [4]int{0, 0, 20, 10}, d[0])
+	src.DetachSink()
+}

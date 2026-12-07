@@ -314,6 +314,9 @@ func SearchField(value string, o TextOpts) *kit.Node {
 	return textNode("search", "", value, o)
 }
 
+// HotkeyCapturing is Python's HotkeyField.capturing.
+func HotkeyCapturing(n *kit.Node) bool { return n != nil && n.DragMode == 99 }
+
 // HotkeyField is a key binding captured by a click then a combination.
 func HotkeyField(label, value string, o TextOpts) *kit.Node {
 	return textNode("hotkey", label, value, o)
@@ -454,6 +457,9 @@ type SwatchOpts struct {
 
 // ColorSwatch is an RGBA color field; a click opens the color picker.
 func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
+	if value == (Color{}) {
+		value = Color{1, 1, 1, 1} // Python's default
+	}
 	n := kit.NewNode("swatch")
 	o.Opts.apply(n)
 	if label != "" {

@@ -39,11 +39,14 @@ type ScreenOpts struct {
 	OnChange    func(layout string)
 }
 
-// Screen builds a screen from area templates. The first area takes the
-// screen; every later one splits the last at Axis/Factor.
+// Screen builds a screen from area templates in visual order (left/right
+// for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	s := kit.NewScreen()
 	o.Opts.apply(s)
+	if !o.Fixed { // Python's setdefault("fill", True)
+		kit.SetNum(s, "fill", 1)
+	}
 	if o.ResizeOnly {
 		kit.SetStr(s, "ops", "resize")
 	}
@@ -57,25 +60,38 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	if factor <= 0 || factor >= 1 {
 		factor = 0.5
 	}
+	// kit factors run from the left, and from the bottom for AxisH
+	kitFactor := factor
+	if axis == kit.AxisH {
+		kitFactor = 1 - factor
+	}
+	newIsFirst := kitFactor <= 0.5
+	if axis == kit.AxisH {
+		newIsFirst = kitFactor > 0.5
+	}
 	var current *kit.Node
-	for i, tpl := range areas {
+	for _, tpl := range areas {
 		if tpl == nil {
 			continue
 		}
-		if i == 0 || current == nil {
+		if current == nil {
 			s.Add(tpl)
 			current = tpl
 			continue
 		}
-		next := kit.AreaSplit(current, axis, factor)
+		next := kit.AreaSplit(current, axis, kitFactor)
 		if next == nil {
 			break
 		}
-		next.Text = tpl.Text
-		for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
-			next.Add(c)
+		if newIsFirst {
+			// the new area is before current: it takes current's place, and
+			// current (the last area) takes this template
+			moveArea(current, next)
+			moveArea(tpl, current)
+		} else {
+			moveArea(tpl, next)
+			current = next
 		}
-		current = next
 	}
 	if o.Saved != "" {
 		kit.SetStr(s, "layout", o.Saved)
@@ -157,6 +173,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 	}
 	if len(s.Kids) == 0 {
 		a := kit.NewArea(editor)
+		kit.SetNum(a, "fill", 1) // Python's self-made areas fill
 		s.Add(a)
 		return a
 	}
@@ -262,6 +279,9 @@ type AreaOpts struct {
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
 	n := kit.NewArea(editor)
 	o.Opts.apply(n)
+	if !o.Fixed { // Python's setdefault("fill", True)
+		kit.SetNum(n, "fill", 1)
+	}
 	if o.Header != nil {
 		n.Add(AreaHeader(StackOpts{}, o.Header...))
 	}
@@ -275,6 +295,17 @@ func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit
 		}
 	}
 	return n
+}
+
+// moveArea hands a template's editor and children to an area node.
+func moveArea(tpl, dst *kit.Node) {
+	if tpl == nil || dst == nil || tpl == dst {
+		return
+	}
+	dst.Text = tpl.Text
+	for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
+		dst.Add(c)
+	}
 }
 
 // AreaHeader is an editor header region; non-spacer children keep their

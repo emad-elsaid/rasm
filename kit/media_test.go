@@ -204,3 +204,21 @@ func TestSoundStateMapping(t *testing.T) {
 	ended.at = 2
 	require.Equal(t, 2.0, SoundTime(ended))
 }
+
+func TestVideoPosterFallback(t *testing.T) {
+	path := writeCachePNG(t, 8, 6)
+	v := NewVideo("movie.mp4")
+	VideoSetPoster(v, path)
+	n := NewNode("video")
+	SetNodeVideo(n, v, FitFill)
+
+	w, h, ok := NodeImageSize(n)
+	require.True(t, ok, "the poster is a still: the size comes from it")
+	require.Equal(t, 8, w)
+	require.Equal(t, 6, h)
+
+	r := drawRig(20, 16)
+	n.X, n.Y, n.W, n.H = 0, 0, 20, 16
+	n.Class.Draw(n)
+	require.NotZero(t, pixel(r, 10, 8)&0x00FFFFFF, "the poster draws where the frame would")
+}

@@ -218,8 +218,14 @@ func VideoSize(v *Video) (w, h int, ok bool) {
 }
 
 func videoSize(v *Video) (int, int, bool) {
-	if v == nil || !v.loaded {
+	if v == nil {
 		return 0, 0, false
+	}
+	// no decoder here: the intrinsic size comes from the poster still
+	if v.poster != "" {
+		if info, ok := ImageInfo(v.poster); ok {
+			return info.Width, info.Height, true
+		}
 	}
 	return 0, 0, false
 }

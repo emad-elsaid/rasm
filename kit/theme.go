@@ -258,7 +258,8 @@ func floorf(v float32) float32 { return float32(math.Floor(float64(v))) }
 // Draw is the active frame's state (bk_draw).
 type Draw struct {
 	R    *gpu.Raster
-	Clip [4]int // current clip (x0, y0, x1, y1)
+	Clip [4]int   // current clip (x0, y0, x1, y1)
+	Ctx  *Context // the context being drawn (image waiters)
 }
 
 // Active is bk_draw, set by the frame loop before drawing.

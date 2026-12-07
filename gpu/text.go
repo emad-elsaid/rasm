@@ -78,7 +78,7 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 // family with style flags. Needed where the platform has no font
 // folders; elsewhere it adds to them.
 func AddFont(family string, flags int, data []byte) bool {
-	r := newRegistered(family, flags, data)
+	r := newRegistered(family, flags, append([]byte(nil), data...)) // the C copies too
 	if r == nil {
 		return false
 	}

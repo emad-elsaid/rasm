@@ -245,8 +245,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 34. **Menus: the browser (`<select>`) popup look is deferred** with the
     rest of the HTML controls; the Blender menu path is complete. The C's
     NULL title is the empty string, and an empty title draws no header
-    row. `OpenMenu` also takes the dropdown's `current` item, which the C
-    passes through `bk_menu_new` directly.
+    row (a pie's empty title likewise draws no menu-back box; Go cannot
+    tell NULL from ""). `OpenMenu` also takes the dropdown's `current`
+    item, which the C passes through `bk_menu_new` directly.
 35. **Menus: Home/End also move the Blender menu.** Upstream has them
     only in the browser menu; the port keeps them for both, as asked by
     the phase brief. Upstream has no menu scrolling (a long menu is
@@ -493,6 +494,56 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     the two region-layout sites that alias (the floating HUD's clamp
     and its minimum-size test) write the result only when `ok`. Do not
     "simplify" this: it is what upstream does.
+
+63. **String comparison uses unsigned bytes.** `BLI_strcasecmp` and
+    `BLI_strcasecmp_natural` compare C `char`s, which are signed on
+    the x86 target, so bytes >= 0x80 sort before ASCII there. Go's
+    `byte` is unsigned, so non-ASCII names sort after ASCII. Pure-ASCII
+    names (the normal case) order identically; the difference is only
+    the relative place of UTF-8 names in file lists and search.
+
+64. **The expression evaluator uses the emulated FENV rules.**
+    `expr_pylike_eval.cc` uses hardware flags except on wasi; Go always
+    takes the wasi path. A finite overflow (`exp(1000)`) therefore
+    reports `EvalDivByZero` here where Linux C reports `EvalSuccess`
+    with `+Inf`. `EvalNumber`/number fields reject non-finite results
+    either way, so the widgets behave the same; only the exported
+    `Eval` status differs.
+
+65. **Animated images are context-scoped, like the C's waiters.** Each
+    draw records the drawing context and rect on the source, the tick
+    advances only sources shown in the current or last generation, and
+    it damages the waiter rects (a full repaint only when nothing
+    finer is known). `SetAnimations(false)` holds every frame, and the
+    context's timer is what keeps the host awake, not `Animating()`
+    (the C keeps images out of `BK_animating` too).
+
+66. **The X11 loop follows `frame_due`.** A rendered animation frame is
+    due one refresh (1000/60 ms) after it started, an uncapped
+    `RequestFrame(false)` frame is due at once, and `Pump` runs the
+    same frame/animation path (and returns the process open-window
+    count, like `g_open`). `RenderNow` renders inline even while the
+    loop runs, as the C does; calling it from another goroutine is a
+    data race exactly as it is upstream.
+
+67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
+    `Animate`/`Transition` become kit tracks (`value`, `factor`,
+    `color`, ...) on `kit.AnimNode`; initial-only properties hold their
+    value. Python's per-property spring defaults are not reproduced:
+    a tween defaults to 0.3 s unless `type`/`duration` says otherwise.
+
+68. **`AddFont` copies its bytes.** The C's `BUI_text_add_font` copies
+    the buffer (its signature says so); the Go face parser also re-reads
+    the bytes per slot, so a caller reusing its read buffer would
+    otherwise corrupt a registered font.
+
+69. **The failing-media handles are values, not NULL.** `NewVideo`
+    and `NewSound` return a handle in the error state where the C
+    returns NULL when no backend opens, and the explicit `*_free`
+    functions are Go GC (`BK_imbuf_free`, `BK_video_free`,
+    `BK_sound_free`, `BK_tray_free`, `BK_file_dialog_free`). The video
+    node still sizes and draws its poster still, as
+    `bk_video_frame`'s poster fallback does.
 
 ## Verification
 

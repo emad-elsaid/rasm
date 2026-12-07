@@ -55,6 +55,21 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	return n
 }
 
+// ListViewItems is Python's ListView.items.
+func ListViewItems(n *kit.Node) []string {
+	if n == nil {
+		return nil
+	}
+	return append([]string(nil), n.Items.V...)
+}
+
+// SetListViewItems is Python's items setter; the selected index clamps.
+func SetListViewItems(n *kit.Node, items []string) {
+	if n != nil {
+		kit.SetStrs(n, "items", items)
+	}
+}
+
 // ListScroll is Python's ListView.scroll.
 func ListScroll(n *kit.Node) int {
 	if n == nil {

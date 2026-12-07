@@ -133,7 +133,9 @@ func (o Opts) apply(n *kit.Node) {
 		kit.SetNum(n, "viewevents", 1)
 	}
 	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
-		setMotion(n, &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition})
+		m := &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition}
+		setMotion(n, m)
+		mountMotion(n, m)
 	}
 }
 

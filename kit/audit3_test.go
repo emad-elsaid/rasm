@@ -1,3 +1,5 @@
+//go:build !noanim
+
 // Regression tests for the final whole-port audit (kit core).
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit

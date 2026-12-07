@@ -268,3 +268,16 @@ func TestWebPAnimFrameCoordinatesAndFlags(t *testing.T) {
 	require.Equal(t, 50, fr[0].duration)
 	require.Equal(t, byte(0x03), fr[0].flags)
 }
+
+func TestAddFontCopiesItsData(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	buf := append([]byte(nil), data...)
+	require.True(t, AddFont("copytest", 0, buf))
+	for i := range buf {
+		buf[i] = 0 // the caller reuses its buffer
+	}
+	run, width := PrepareText("copytest", 0, 16, "Hi")
+	require.NotNil(t, run, "the registered face survives the caller's buffer")
+	require.Greater(t, width, float32(0))
+}

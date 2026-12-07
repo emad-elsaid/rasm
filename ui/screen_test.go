@@ -216,3 +216,50 @@ func TestAreaFullModeAndAccessors(t *testing.T) {
 	require.Nil(t, AreaScreen(nil))
 	require.Nil(t, AreaRegionOf(nil, RegionHeader))
 }
+
+func TestTwoAreaScreenVisualOrder(t *testing.T) {
+	// AxisV factor 0.5: the first template is the left area
+	first := Area("Viewport", areaBody("view"), AreaOpts{})
+	second := Area("Properties", areaBody("props"), AreaOpts{})
+	s := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: 0.5}, first, second)
+	ctx := bind(s)
+	ctx.Configure(800, 400)
+	ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
+	a, b := AreaByEditor(s, "Viewport"), AreaByEditor(s, "Properties")
+	require.NotNil(t, a)
+	require.NotNil(t, b)
+	require.Less(t, a.X, b.X, "AxisV: the first area is on the left")
+
+	// AxisH factor 0.5: the first template is the top area
+	first2 := Area("Viewport", areaBody("view"), AreaOpts{})
+	second2 := Area("Properties", areaBody("props"), AreaOpts{})
+	s2 := TwoAreaScreen(ScreenOpts{Axis: AxisH, Factor: 0.5}, first2, second2)
+	ctx2 := bind(s2)
+	ctx2.Configure(800, 400)
+	ctx2.Render(gpu.NewRaster(800, 400), 800, 400, true)
+	a2, b2 := AreaByEditor(s2, "Viewport"), AreaByEditor(s2, "Properties")
+	require.NotNil(t, a2)
+	require.NotNil(t, b2)
+	require.Less(t, a2.Y, b2.Y, "AxisH: the first area is on top")
+
+	// a non-middle factor gives the first area its share, still first in order
+	first3 := Area("Viewport", areaBody("view"), AreaOpts{})
+	second3 := Area("Properties", areaBody("props"), AreaOpts{})
+	s3 := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: 0.25}, first3, second3)
+	ctx3 := bind(s3)
+	ctx3.Configure(800, 400)
+	ctx3.Render(gpu.NewRaster(800, 400), 800, 400, true)
+	a3, b3 := AreaByEditor(s3, "Viewport"), AreaByEditor(s3, "Properties")
+	require.Less(t, a3.X, b3.X)
+	require.Less(t, a3.W, b3.W, "factor 0.25: the first area is the smaller one")
+}
+
+func TestAreaAndScreenFillByDefault(t *testing.T) {
+	a := Area("Viewport", areaBody("view"), AreaOpts{})
+	require.InDelta(t, 1, kit.GetNum(a, "fill"), 1e-6)
+	s := TwoAreaScreen(ScreenOpts{Axis: AxisV}, a, Area("Properties", areaBody("props"), AreaOpts{}))
+	require.InDelta(t, 1, kit.GetNum(s, "fill"), 1e-6)
+	// Fixed keeps the natural size, as an explicit opt-out
+	f := Area("Viewport", areaBody("view"), AreaOpts{Opts: Opts{Fixed: true}})
+	require.Zero(t, kit.GetNum(f, "fill"))
+}

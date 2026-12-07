@@ -40,7 +40,7 @@ func writeGIF(t *testing.T) string {
 	return path
 }
 
-func TestAnimatedSourcePlays(t *testing.T) {
+func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
 	var info gpu.ImageInfo
@@ -48,11 +48,22 @@ func TestAnimatedSourcePlays(t *testing.T) {
 	a := imageSourceAnim(src)
 	require.NotNil(t, a, "the GIF opens as an animation")
 	require.NotNil(t, src.animFrame)
-	require.True(t, imageAnimating())
-	require.Greater(t, imageNextDue(nil), 0.0)
 
 	first := src.animFrame.Rect[0]
-	src.animDue = 0 // due now
-	require.True(t, ImageTick(), "the next frame advanced")
+	src.animDue = nowSeconds() - 1 // due now
+	require.False(t, ImageTick(), "nobody draws it: paused")
+
+	ctx := NewContext(nil)
+	ctx.FullDirty = false
+	src.waiters = map[*Context]imageWaiter{ctx: {gen: imageCache.gen, rect: Rect{0, 0, 4, 4}}}
+	require.Greater(t, imageNextDue(ctx), 0.0)
+	require.True(t, ImageTick(), "shown: the next frame advanced")
 	require.NotEqual(t, first, src.animFrame.Rect[0], "the frame pixels changed")
+	require.NotEmpty(t, ctx.Dirty, "only the waiter rect is damaged")
+
+	defer SetAnimations(true)
+	SetAnimations(false)
+	src.animDue = nowSeconds() - 1
+	require.False(t, ImageTick(), "reduced motion holds the frame")
+	require.Zero(t, imageNextDue(ctx))
 }

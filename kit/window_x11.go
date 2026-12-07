@@ -86,7 +86,6 @@ type Window struct {
 	full          bool
 	wantFrame     bool
 	frameVsync    bool
-	animPending   bool
 	frameDue      time.Time
 	nextTimer     int
 	timers        map[int64]*windowTimer
@@ -963,23 +962,11 @@ func (w *Window) SetProgress(state int, value float32) bool { return false }
 func (w *Window) RenderNow() {
 	w.mu.Lock()
 	xid := w.xid
-	running := w.running
-	if running {
-		w.full = true
-		w.renderPending = true
-	} else {
-		w.full = false
-		w.renderPending = false
-	}
 	w.mu.Unlock()
 	if xid == 0 {
 		return
 	}
-	if running {
-		w.wakeLoop()
-		return
-	}
-	w.render(true)
+	w.render(true) // C renders inline, loop or not
 	w.sync()
 }
 
@@ -1011,6 +998,7 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.renderPending = true
 	w.wantFrame = true
 	w.frameVsync = vsync
+	w.frameDue = time.Time{} // a fresh request is due now
 	w.mu.Unlock()
 	w.wakeLoop()
 }
@@ -1045,7 +1033,6 @@ func (w *Window) Run() {
 		}
 		w.drainEvents()
 		w.runDueTimers()
-		w.promoteAnimation()
 		w.renderIfPending()
 		wait := w.waitDuration()
 		var timeout <-chan time.Time
@@ -1096,13 +1083,12 @@ func (w *Window) Pump() int {
 		timer := time.NewTimer(d)
 		select {
 		case <-w.wake:
+		case <-hostWake:
+			w.callWake()
 		case ev, ok := <-w.events:
 			if !ok {
 				timer.Stop()
-				if w.IsOpen() {
-					return 1
-				}
-				return 0
+				return openWindowCount()
 			}
 			w.queued = ev
 		case <-timer.C:
@@ -1112,10 +1098,24 @@ func (w *Window) Pump() int {
 	w.drainEvents()
 	w.runDueTimers()
 	w.renderIfPending()
-	if w.IsOpen() {
-		return 1
+	return openWindowCount()
+}
+
+// openWindowCount is g_open: the process's open windows.
+func openWindowCount() int {
+	hostMu.Lock()
+	windows := make([]*Window, 0, len(hostWindows))
+	for win := range hostWindows {
+		windows = append(windows, win)
 	}
-	return 0
+	hostMu.Unlock()
+	n := 0
+	for _, win := range windows {
+		if win.IsOpen() {
+			n++
+		}
+	}
+	return n
 }
 
 // frameWait is frame_wait: ms until this window's pending frame is due.
@@ -1124,6 +1124,9 @@ func (w *Window) frameWait() time.Duration {
 	defer w.mu.Unlock()
 	if w.xid == 0 || !w.renderPending {
 		return -1
+	}
+	if w.frameDue.IsZero() {
+		return 0
 	}
 	d := time.Until(w.frameDue)
 	if d < 0 {
@@ -1313,15 +1316,6 @@ func (w *Window) drainEvents() {
 	}
 }
 
-func (w *Window) promoteAnimation() {
-	w.mu.Lock()
-	if w.animPending && !time.Now().Before(w.frameDue) {
-		w.renderPending = true
-		w.animPending = false
-	}
-	w.mu.Unlock()
-}
-
 func (w *Window) renderIfPending() {
 	w.mu.Lock()
 	pending, full := w.renderPending, w.full
@@ -1342,12 +1336,12 @@ func (w *Window) waitDuration() time.Duration {
 	wait := time.Duration(-1)
 	if w.renderPending {
 		wait = 0
-	} else if w.animPending {
-		d := time.Until(w.frameDue)
-		if d < 0 {
-			d = 0
+		if !w.frameDue.IsZero() {
+			wait = time.Until(w.frameDue)
+			if wait < 0 {
+				wait = 0
+			}
 		}
-		wait = d
 	}
 	now := time.Now()
 	for _, t := range w.timers {
@@ -1411,11 +1405,15 @@ func (w *Window) runDueTimers() {
 	}
 }
 
+func refreshInterval() time.Duration { return time.Second / 60 }
+
 func (w *Window) render(full bool) {
+	start := time.Now()
 	w.mu.Lock()
 	xid := w.xid
 	wantFrame := w.wantFrame
 	w.wantFrame = false
+	vsync := w.frameVsync
 	cb := w.cb
 	w.mu.Unlock()
 	if xid == 0 {
@@ -1442,9 +1440,20 @@ func (w *Window) render(full bool) {
 	w.present()
 	w.mu.Lock()
 	w.frames++
+	if w.wantFrame { // the frame callback asked for the next frame
+		w.renderPending = true
+	}
 	if w.ctx.Animating() {
-		w.animPending = true
-		w.frameDue = time.Now().Add(16 * time.Millisecond)
+		w.renderPending = true
+	}
+	// the next frame is due one refresh after this one started, except an
+	// uncapped frame request (C's frame_due = uncapped ? 0 : start + refresh)
+	if wantFrame || w.ctx.Animating() {
+		if wantFrame && !vsync {
+			w.frameDue = time.Time{}
+		} else {
+			w.frameDue = start.Add(refreshInterval())
+		}
 	}
 	w.mu.Unlock()
 }

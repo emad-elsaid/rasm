@@ -123,7 +123,7 @@ func maxf(a, b float32) float32 {
 // touch fling keep frames coming.
 func (ctx *Context) Animating() bool {
 	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
-		imageAnimating() || (!AnimHostClock() && AnimActive())
+		(!AnimHostClock() && AnimActive())
 }
 
 // AnimRunning is bk_anim_running: n is in the animation list.

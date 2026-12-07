@@ -424,7 +424,7 @@ func rowEqual(a, b []uint32) bool {
 // partial redraw costs O(region), not O(window).
 func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 	if r.sink != nil {
-		if r.fullDamage { // end_frame_region falls back to the full frame
+		if r.fullDamage || rw <= 0 || rh <= 0 { // end_frame_region falls back to the full frame
 			r.damage = r.damage[:0]
 			r.damagePush(0, 0, r.w, r.h)
 			r.fullDamage = false
