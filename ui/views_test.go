@@ -351,9 +351,11 @@ func TestViewSettersAndNodeEditorEdit(t *testing.T) {
 
 	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})
 	root.Add(tree)
-	SetTreeViewRoots(tree, []*TreeItem{NewTreeItem("b", TreeItemOpts{})})
+	row := NewTreeItem("b", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+	SetTreeViewRoots(tree, []*TreeItem{row})
 	require.Equal(t, 1, TreeRowCount(tree))
 	require.Equal(t, "b", TreeRowAt(tree, 0).Label())
+	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive without callbacks")
 
 	grid := GridView([]GridItem{{Label: "x"}}, 0, GridViewOpts{})
 	root.Add(grid)

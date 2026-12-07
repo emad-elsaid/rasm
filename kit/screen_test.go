@@ -735,6 +735,10 @@ func TestAreaResizeOnly(t *testing.T) {
 	require.False(t, SetStr(r.scr, "ops", "bogus"))
 }
 
+func TestAreaContextMenuWired(t *testing.T) {
+	require.NotNil(t, areaClass.ContextItems, "BK_cls_area.context_items")
+}
+
 func TestScreenTolerancesStayFractional(t *testing.T) {
 	old := Scale()
 	defer SetScale(old)

@@ -264,8 +264,9 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		items = append(items, r.TreeItem)
 	}
 	kit.TreeSetRoots(n, items)
+	cols := o.Columns
 	if o.OnChange != nil || o.OnToggle != nil || o.OnRename != nil {
-		cb, tog, ren, cols := o.OnChange, o.OnToggle, o.OnRename, o.Columns
+		cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
 		On(n, Handlers{
 			Change: func(n *kit.Node) {
 				if cb != nil {
@@ -291,9 +292,11 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 				}
 			},
 		})
-		if h := handlerOf(n); h != nil {
-			h.treeColumns = append([]string(nil), cols...)
-		}
+	}
+	if h := handlerOf(n); h != nil {
+		h.treeColumns = append([]string(nil), cols...)
+	} else {
+		attach(n, &handler{treeColumns: append([]string(nil), cols...)})
 	}
 	return n
 }

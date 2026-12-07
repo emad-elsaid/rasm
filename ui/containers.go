@@ -6,6 +6,7 @@
 package ui
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -418,7 +419,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		children = append(children, Label(label, LabelOpts{}))
 	}
 	children = append(children, block)
-	spacing := int(float64(kit.Unit())*0.1 + 0.5)
+	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1)) // Python's round()
 	if spacing < 1 {
 		spacing = 1
 	}

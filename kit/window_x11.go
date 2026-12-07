@@ -1441,12 +1441,15 @@ func (w *Window) render(full bool) {
 		full = true
 	}
 	regions := w.ctx.Render(w.raster, ww, hh, full)
-	if regions == 0 && !full {
-		return
+	if regions != 0 || full {
+		w.present()
 	}
-	w.present()
+	// The post-render bookkeeping runs even when nothing was presented: a
+	// requested or animated frame must keep the pump going (C render_window).
 	w.mu.Lock()
-	w.frames++
+	if regions != 0 || full {
+		w.frames++
+	}
 	if w.wantFrame { // the frame callback asked for the next frame
 		w.renderPending = true
 	}
@@ -1628,8 +1631,14 @@ func (w *Window) dispatch(ev xgb.Event) {
 		w.lastPressTime, w.lastPressKey = e.Time, e.Detail
 		w.handleKey(e, true)
 	case xproto.KeyReleaseEvent:
-		if !w.detectableRepeat && autoRepeatRelease(e, w.lastPressTime, w.lastPressKey) {
-			return // fallback: a release at the repeated press's timestamp
+		if !w.detectableRepeat {
+			// C peeks only when another event is already queued: an
+			// autorepeat is a release followed by a press at the same time
+			if next, ok := w.peekEvent(); ok {
+				if kp, ok := next.(xproto.KeyPressEvent); ok && kp.Time == e.Time && kp.Detail == e.Detail {
+					return // the press stays queued and repeats
+				}
+			}
 		}
 		w.handleKey(xproto.KeyPressEvent(e), false)
 	case xproto.FocusInEvent:
@@ -1664,8 +1673,21 @@ func (w *Window) dispatch(ev xgb.Event) {
 	}
 }
 
-func autoRepeatRelease(release xproto.KeyReleaseEvent, lastTime xproto.Timestamp, lastKey xproto.Keycode) bool {
-	return release.Time == lastTime && release.Detail == lastKey
+// peekEvent takes the next event without consuming it, like XPeekEvent.
+func (w *Window) peekEvent() (xgb.Event, bool) {
+	if w.queued != nil {
+		return w.queued, true
+	}
+	select {
+	case ev, ok := <-w.events:
+		if !ok {
+			return nil, false
+		}
+		w.queued = ev
+		return ev, true
+	default:
+		return nil, false
+	}
 }
 
 const (

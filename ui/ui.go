@@ -38,10 +38,11 @@
 //
 // Beyond the widgets and containers, the facade carries the Python
 // binding's data views (ListView, TreeView, GridView, FileBrowser), the
-// node editor (GraphNode, NodeEditor), Image, Video, Popover,
-// ColorPicker and App. Handlers carries every event kind a node can
-// receive, and wrappers install the typed callbacks their Python
-// component defines.
+// node editor (GraphNode, NodeEditor), the data editors (ColorRamp,
+// CurveMapping, NormalBall, Histogram), the templates (IDSelector,
+// PathField), Image, Video, Popover, ColorPicker and App. Handlers
+// carries every event kind a node can receive, and wrappers install the
+// typed callbacks their Python component defines.
 //
 // # Screens
 //
@@ -200,6 +201,16 @@ type handler struct {
 	video        *videoMeta
 	treeColumns  []string // the TreeView's toggle column names
 	vectorNotify func()   // the VectorField's OnChange
+
+	rampNotify    func()   // ColorRamp's sync-and-report path
+	curveNotify   func()   // CurveMapping's report path
+	curveChannels []string // CurveMapping's channel names
+	idIcon        string   // IDSelector's data-block icon
+	idNew         func(string)
+	idUnlink      func()
+	pathDir       bool
+	pathBrowse    func() string
+	pathChange    func(string)
 }
 
 // Handlers is the typed event set On installs on a node; the shape of

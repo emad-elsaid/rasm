@@ -1050,6 +1050,7 @@ func init() {
 		DrawTree: areaDrawTree, Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag,
 		Release: areaOpRelease, Cancel: areaOpCancel, Key: areaKey,
 		CursorAt: areaCursorAt, SetStr: areaSetStr, GetStr: areaGetStr, Accept: areaAccept,
+		ContextItems: areaContextItems,
 	}
 	RegisterClass(screenClass)
 	RegisterClass(areaClass)

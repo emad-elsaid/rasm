@@ -710,7 +710,12 @@ func isTIFF(d []byte) bool {
 }
 
 // DetectFormat returns the BK_IMAGE_* of a buffer's magic, or ImageNone.
+// The order is BK_IMB_FILE_TYPES' (filetype.c): magic formats first, TGA
+// (no signature) last.
 func DetectFormat(d []byte) int {
+	if len(d) < 4 { // imb_file_type's minimum
+		return ImageNone
+	}
 	switch {
 	case isPNG(d):
 		return ImagePNG
@@ -722,8 +727,18 @@ func DetectFormat(d []byte) int {
 		return ImageGIF
 	case isBMP(d):
 		return ImageBMP
+	case isQOI(d):
+		return ImageQOI
+	case isHDR(d):
+		return ImageHDR
+	case isPNM(d):
+		return ImagePNM
 	case isTIFF(d):
 		return ImageTIFF
+	case svgDetect(d):
+		return ImageSVG
+	case isTGA(d):
+		return ImageTGA
 	}
 	return ImageNone
 }
@@ -819,6 +834,36 @@ func Probe(data []byte) (ImageInfo, bool) {
 		if tiffOrientation(data) >= 5 {
 			info.Width, info.Height = info.Height, info.Width
 		}
+	case ImageQOI:
+		h, ok := qoiHeaderOf(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+		info.Width, info.Height = h.w, h.h
+	case ImageHDR:
+		w, h, _, ok := hdrHeader(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+		info.Width, info.Height = w, h
+	case ImagePNM:
+		_, w, h, _, _, ok := pnmHeader(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+		info.Width, info.Height = w, h
+	case ImageSVG:
+		svg, ok := probeSVG(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+		info.Width, info.Height, info.Flags = svg.Width, svg.Height, svg.Flags
+	case ImageTGA:
+		t, _, ok := tgaConfig(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+		info.Width, info.Height = t.w, t.h
 	}
 	if info.Width <= 0 || info.Height <= 0 || info.Width > ImBufMaxSide || info.Height > ImBufMaxSide {
 		return ImageInfo{}, false
@@ -1469,11 +1514,32 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 	if !ok {
 		return nil
 	}
-	img := decodeStill(data, info.Format)
-	if img == nil {
-		return nil
+	// The pure-Go decoders write straight to an ImBuf; image.Image
+	// decoders (and SVG, which rasterizes at the plan's size) go through
+	// imageToImBuf.
+	var ib *ImBuf
+	switch info.Format {
+	case ImageTGA:
+		ib = decodeTGA(data)
+	case ImageQOI:
+		ib = decodeQOI(data)
+	case ImagePNM:
+		ib = decodePNM(data)
+	case ImageHDR:
+		ib = decodeHDR(data)
+	case ImageSVG:
+		w, h := plan.FW, plan.FH
+		if plan.Orient >= 5 {
+			w, h = h, w
+		}
+		ib = decodeSVG(data, w, h)
+	default:
+		img := decodeStill(data, info.Format)
+		if img == nil {
+			return nil
+		}
+		ib = imageToImBuf(img)
 	}
-	ib := imageToImBuf(img)
 	if ib == nil {
 		return nil
 	}

@@ -147,11 +147,23 @@ func TestX11TimerCap(t *testing.T) {
 	require.Equal(t, -1, w.Timer(0))
 }
 
-func TestX11AutoRepeatRelease(t *testing.T) {
+func TestX11AutoRepeatPeek(t *testing.T) {
+	w := &Window{events: make(chan xgb.Event, 1)}
 	release := xproto.KeyReleaseEvent{Detail: 38, Time: 100}
-	require.True(t, autoRepeatRelease(release, 100, 38))
-	require.False(t, autoRepeatRelease(release, 101, 38))
-	require.False(t, autoRepeatRelease(release, 100, 39))
+	w.events <- xproto.KeyPressEvent{Detail: 38, Time: 100}
+	next, ok := w.peekEvent()
+	require.True(t, ok)
+	kp, ok := next.(xproto.KeyPressEvent)
+	require.True(t, ok)
+	require.Equal(t, release.Time, kp.Time)
+	require.Equal(t, release.Detail, kp.Detail)
+	require.Equal(t, kp, w.queued, "the peek leaves the event queued")
+
+	// the release is handled when the next event differs
+	w.queued = nil // a consumed peek
+	w.events <- xproto.KeyPressEvent{Detail: 39, Time: 100}
+	next, _ = w.peekEvent()
+	require.NotEqual(t, release.Detail, next.(xproto.KeyPressEvent).Detail)
 }
 
 func TestX11XkbAutoRepeatRequest(t *testing.T) {

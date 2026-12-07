@@ -27,12 +27,12 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
-| `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff}.c` + the Wuffs PNG/GIF/BMP paths | `gpu/imbuf.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF; SVG/TGA/QOI/HDR/PNM/EXR/AVIF/JXL/HEIC deferred) |
+| `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf.go`, `gpu/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player) |
 | `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go` | **done** (API/state machine; no decoder, reports unsupported) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
-| `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup) | deferred: AddFont + the embedded Inter | todo |
+| `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
 | `core/intern/rct.c` (kit-used subset + minmax/union growth) | `core/rct.go` | **done** |
@@ -174,14 +174,18 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    shear and the underline are ported math; the rasterizer is Go's.
    The run cache is a map (the C's open-addressed table is a C memory
    artifact); the quarter-pixel phase cache is unnecessary (Glyph
-   rasterizes at the sub-pixel dot); slots never evict (GC); the
-   font-folder index is deferred — resolution is by registered name
-   (AddFont) then the embedded Inter, and a missing style is
-   synthesized, as the C's list_faces does for its named faces.
-   Color glyphs (COLR/CBDT) are not handled yet. The smear is applied
-   to the composited row rather than per glyph before compositing —
-   identical when neighboring ink is farther apart than the smear
-   (the normal case at UI sizes), review-verified as low risk.
+   rasterizes at the sub-pixel dot); slots never evict (GC). The
+   font-folder index is ported (`fonts_index.go`: the C directory
+   list, TTF/OTF/TTC family/style index from name and OS/2 tables,
+   nearest-style lookup) together with the per-script fallback groups
+   and filename lists (`fonts_fallback.go`), HanJA/HanKO hints, the
+   U+FE0F emoji request and per-face synthetic styles
+   (`list_fallback`/`system_fallback`/`glyph_walk`). Registered
+   `AddFont` faces win over the system index; generic families use the
+   embedded Inter. Color glyphs (COLR/CBDT) are not handled yet (a
+   colour emoji font is drawn from its monochrome outlines/notdef).
+   Smear and shear are applied per glyph on that face's mask, as
+   `build_glyph` does.
 
 25. **Input: custom nodes, touch, IME and gestures are ported.**
     `kit/custom.go` carries the whole class (event/frame/draw/free,
@@ -536,7 +540,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     raster in row bands with PutImage instead of only the damage rects:
     pixels match, bandwidth does not. `Pump` advances only its receiver;
     the C pump turns the whole process. Multi-window Go hosts pump or run
-    each window they own.
+    each window they own. `WMGet("screen"/"scale")` on a nil window
+    answers only once a window (a display connection) has existed; there
+    is no process-wide display before that.
 
 67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
     `Animate`/`Transition` become kit tracks (`value`, `factor`,
@@ -566,13 +572,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     Both only matter for inputs C treats as malformed (fractional rects
     beyond the bounds, embedded NULs).
 
-72. **Text: CSS-list fallback uses registered faces.** A family list
+72. **Text: CSS-list fallback uses registered and system faces.** A family list
     (`"Inter, Foo"`) resolves the first existing entry as the primary
     and the rest as per-glyph fallbacks (`list_fallback`), kerning only
     within one face, so a rune the primary lacks uses the next face
-    that has it. The system font index (and with it script/emoji
-    fallback and `FontHanJA`/`FontHanKO`) stays deferred (dev. 24); a
-    code point no registered face has draws the primary's `.notdef`.
+    that has it, then the system script groups and the U+FE0F emoji
+    request (dev. 24). A code point no face has draws the primary's
+    real `.notdef` glyph.
 
 70. **A node's text is always a string, never NULL.** The C's `"text"`
     starts NULL, so `set_str("text", "")` on a fresh node is a change
@@ -695,11 +701,11 @@ From AGENTS.md port order. Mark only what is truly done.
    the fuzzy string search (Damerau-Levenshtein, word initials, the
    recent-searches cache), the text edit undo stack, and float
    precision display.
-3. **text engine** — **done, under review**: the slot cache, the run
-   cache, coverage masks (synthetic bold smear, italic shear,
-   underline), measure, vmetrics, AddFont, and the embedded Inter
-   (the same font bytes as upstream). Remaining: the font folder
-   index for by-name platform families.
+3. **text engine** — **done**: the slot cache, the run cache, coverage
+   masks (per-glyph synthetic bold smear and italic shear, underline),
+   measure, vmetrics, AddFont, the embedded Inter (the same font bytes
+   as upstream), the system font-folder index with by-name and
+   per-script fallback, and `TextFontDir`/`RescanFonts`.
 4. **kit node tree** — **done, re-reviewed**: Node and Class
    vtables, tree ops with the detach/accept hooks, the ref hooks, the
    property model, the value helpers, Context with damage bookkeeping,
@@ -831,9 +837,11 @@ From AGENTS.md port order. Mark only what is truly done.
    `ui/media.go` (Image, Video), `ui/app.go`/`ui/views.go` (App, views,
    popovers) and motion props mounted on the kit engine. `cmd/uifull`
    and `cmd/uifullscreen` render the full and screen demos live.
-   Deferred: ColorRamp/CurveMapping/NormalBall/Histogram,
-   IDSelector/PathField, Python's editor-type menus and per-editor
-   factories, and dict-shaped icon lists (the facade takes Go structs).
+   `ui/editors.go` (ColorRamp, CurveMapping, NormalBall, Histogram) and
+   `ui/templates.go` (IDSelector, PathField) cover the Python editors
+   and templates; `cmd/editordemo` renders them headlessly.
+   Deferred: Python's editor-type menus and per-editor factories, and
+   dict-shaped icon lists (the facade takes Go structs).
 10. GPU backend (same drawing API, instance stream) — **done for the
     seam**: `gpu/stream.go` attaches a `Sink`, tracks viewport/scissor
     and emits triangles/lines/points/text for every drawing operation;

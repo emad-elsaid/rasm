@@ -1,0 +1,86 @@
+// QOI decode tests: RGB/RGBA chunks, index, diff, luma, run and the end
+// marker.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gpu
+
+import (
+	"encoding/binary"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func qoiBuild(w, h, channels int, chunks []byte) []byte {
+	d := []byte("qoif")
+	var hdr [8]byte
+	binary.BigEndian.PutUint32(hdr[0:], uint32(w))
+	binary.BigEndian.PutUint32(hdr[4:], uint32(h))
+	d = append(d, hdr[:]...)
+	d = append(d, byte(channels), 0)
+	d = append(d, chunks...)
+	return append(d, qoiEnd[:]...)
+}
+
+func TestQOIRGBRun(t *testing.T) {
+	chunks := []byte{
+		0xFF, 255, 0, 0, 255, // RGBA red
+		0xFE, 0, 255, 0, // RGB green
+		0xC1, // run: two more greens
+	}
+	data := qoiBuild(2, 2, 4, chunks)
+	require.Equal(t, ImageQOI, DetectFormat(data))
+	info, ok := Probe(data)
+	require.True(t, ok)
+	require.Equal(t, ImageQOI, info.Format)
+	require.Equal(t, 2, info.Width)
+	require.Equal(t, 2, info.Height)
+
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[2])
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[3])
+}
+
+func TestQOIDiffLumaIndexAndAlpha(t *testing.T) {
+	hash := qoiHash([4]byte{12, 21, 29, 128})
+	chunks := []byte{
+		0xFF, 10, 20, 30, 128, // RGBA
+		0x76,       // diff +1, -1, 0
+		0xA2, 0x75, // luma +1, +2, -1
+		0x00 | byte(hash), // index: the previous pixel again
+	}
+	data := qoiBuild(2, 2, 4, chunks)
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	px := ib.Pixels(0)
+	require.Equal(t, uint32(0x80050A0F), px[0])
+	require.Equal(t, uint32(0x80060A0F), px[1])
+	require.Equal(t, uint32(0x80060B0F), px[2])
+	require.Equal(t, uint32(0x80060B0F), px[3], "the index chunk repeats the pixel")
+}
+
+func TestQOIThreeChannelsAreOpaque(t *testing.T) {
+	// an RGBA chunk with alpha 0 in a 3-channel file is still opaque
+	data := qoiBuild(1, 1, 3, []byte{0xFF, 0, 255, 0, 0})
+	info, ok := Probe(data)
+	require.True(t, ok)
+	require.Equal(t, 1, info.Width)
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[0])
+}
+
+func TestQOIRejects(t *testing.T) {
+	good := qoiBuild(1, 1, 4, []byte{0xFF, 255, 0, 0, 255})
+	require.NotNil(t, Decode(good, 0, 0))
+	require.Nil(t, Decode(good[:len(good)-1], 0, 0), "missing end marker")
+
+	badChannels := qoiBuild(1, 1, 2, []byte{0xFF, 255, 0, 0, 255})
+	require.Equal(t, ImageQOI, DetectFormat(badChannels))
+	_, ok := Probe(badChannels)
+	require.False(t, ok)
+
+	require.Nil(t, Decode(qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255}), 0, 0), "truncated pixels")
+}

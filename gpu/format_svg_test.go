@@ -1,0 +1,100 @@
+// SVG tests: the CSS size, the vector flag, rasterizing at the fit size,
+// transparency outside the shapes.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gpu
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+const svgRectRed = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">` +
+	`<rect x="2" y="2" width="6" height="6" fill="#ff0000"/></svg>`
+
+func TestSVGProbeAndDecode(t *testing.T) {
+	require.Equal(t, ImageSVG, DetectFormat([]byte(svgRectRed)))
+	info, ok := Probe([]byte(svgRectRed))
+	require.True(t, ok)
+	require.Equal(t, ImageSVG, info.Format)
+	require.Equal(t, 10, info.Width)
+	require.Equal(t, 10, info.Height)
+	require.Equal(t, 1, info.Frames)
+	require.NotZero(t, info.Flags&ImageInfoVector)
+
+	ib := Decode([]byte(svgRectRed), 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, 10, ib.X)
+	require.Equal(t, 10, ib.Y)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[5*10+5], "the rect's center")
+	require.Equal(t, uint32(0), ib.Pixels(0)[0], "transparent outside")
+	require.Equal(t, uint32(0), ib.Pixels(0)[9*10+9])
+}
+
+func TestSVGDecodeScaled(t *testing.T) {
+	// contain into 5 x 5: decodes at 5 x 5, never upscaled
+	ib := Decode([]byte(svgRectRed), 5, 5)
+	require.NotNil(t, ib)
+	require.Equal(t, 5, ib.X)
+	require.Equal(t, 5, ib.Y)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[2*5+2])
+	require.Equal(t, uint32(0), ib.Pixels(0)[0])
+
+	// a vector in a fill box rasterizes above its own size
+	f := ImageFit{Fit: FitFill, BoxW: 20, BoxH: 20, PosX: 0.5, PosY: 0.5}
+	ib = DecodeFit([]byte(svgRectRed), f)
+	require.NotNil(t, ib)
+	require.Equal(t, 20, ib.X)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[10*20+10])
+	require.Equal(t, uint32(0), ib.Pixels(0)[0])
+}
+
+func TestSVGUnitsAndViewBoxOnly(t *testing.T) {
+	cm := `<svg xmlns="http://www.w3.org/2000/svg" width="1cm" height="1cm" viewBox="0 0 10 10">` +
+		`<rect x="2" y="2" width="6" height="6" fill="#ff0000"/></svg>`
+	info, ok := Probe([]byte(cm))
+	require.True(t, ok)
+	require.Equal(t, 38, info.Width, "1cm is 96/2.54 px, ceilinged")
+	require.Equal(t, 38, info.Height)
+	ib := Decode([]byte(cm), 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, 38, ib.X)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[19*38+19])
+
+	// no width/height: the viewBox's size, no ratio
+	only := `<svg viewBox="0 0 4 2"><rect width="4" height="2" fill="#00ff00"/></svg>`
+	info, ok = Probe([]byte(only))
+	require.True(t, ok)
+	require.Equal(t, 4, info.Width)
+	require.Equal(t, 2, info.Height)
+	require.NotZero(t, info.Flags&ImageInfoNoWidth)
+	require.NotZero(t, info.Flags&ImageInfoNoHeight)
+	require.Zero(t, info.Flags&ImageInfoNoRatio)
+	ib = Decode([]byte(only), 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, 4, ib.X)
+	require.Equal(t, 2, ib.Y)
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[0])
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[3*1+1])
+}
+
+func TestSVGHalfOpacityIsPremultiplied(t *testing.T) {
+	half := `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4">` +
+		`<rect width="4" height="4" fill="#ff0000" fill-opacity="0.5"/></svg>`
+	ib := Decode([]byte(half), 0, 0)
+	require.NotNil(t, ib)
+	px := ib.Pixels(0)[5]
+	require.InDelta(t, 128, int(px>>24), 2, "alpha 0.5")
+	require.InDelta(t, 128, int(px>>16&0xFF), 2, "red premultiplied, not 255")
+	require.Zero(t, px&0xFF)
+}
+
+func TestSVGRejectsNonSVG(t *testing.T) {
+	// "<svg" alone is not enough: the document must parse
+	bad := []byte("<svg><g></svg>")
+	require.NotEqual(t, ImageSVG, DetectFormat(bad))
+	require.Nil(t, Decode(bad, 0, 0))
+
+	require.NotEqual(t, ImageSVG, DetectFormat([]byte("<html><body>hi</body></html>")))
+	require.NotEqual(t, ImageSVG, DetectFormat([]byte("not xml at all")))
+}
