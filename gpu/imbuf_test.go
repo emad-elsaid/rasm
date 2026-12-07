@@ -281,3 +281,12 @@ func TestAddFontCopiesItsData(t *testing.T) {
 	require.NotNil(t, run, "the registered face survives the caller's buffer")
 	require.Greater(t, width, float32(0))
 }
+
+func TestImBufSizeMatchesAllocation(t *testing.T) {
+	ib := NewImBuf(2, 2, 1)
+	require.NotNil(t, ib)
+	require.Equal(t, 96+2*2*4, ib.Size, "header + 16-byte-aligned pixels")
+
+	frames := NewImBuf(2, 2, 2)
+	require.Equal(t, ((96+2*4+15)&^15)+2*2*2*4, frames.Size, "delays join the header")
+}

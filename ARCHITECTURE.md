@@ -139,7 +139,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 16. **Deferred with the GPU phase:** `pixmap_key` (atlas names), the
    image forget-log, `gpu_image_big`, render targets, effects, and the
    `bui_texture_view/changes/free_gen` seams — all only reachable from
-   a GPU device.
+   a GPU device. `gpu_null.c`'s *recording* API (immediate mode,
+   `imm*`, vertbuf/indexbuf/batch, the matrix stack, `GPU_blend`/
+   `GPU_scissor`/point size) is not ported either: nothing in the ported
+   kit draws through it (only the reference `ui/intern` code does), and
+   `gpu/stream.go` replaces its conversion role. `gpu_null.c` in the
+   file map means the sink/stream seam, not that API.
 17. **Core: blenlib is Go-native where C was boilerplate.** Mutexes are
    `sync.Mutex`, ghash is `map`, ListBase is slices, threadpools are
    goroutines, `BLI_strdup` is the GC. Only real logic is ported.

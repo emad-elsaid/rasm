@@ -216,7 +216,7 @@ func imageLRUTouch(e *imageEntry) {
 func imageEntryAccount(e *imageEntry) {
 	var b int64
 	if e.ib != nil {
-		b = int64(len(e.ib.Rect) * 4)
+		b = int64(e.ib.Size) // entry_account sums ib->size
 	}
 	imageCache.bytes += b - e.bytes
 	e.bytes = b

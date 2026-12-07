@@ -138,13 +138,24 @@ func NewImBuf(x, y, frames int) *ImBuf {
 		PixmapFormat: PixmapARGB,
 		Rect:         make([]uint32, x*y*frames),
 	}
-	ib.Size = len(ib.Rect) * 4
+	ib.Size = imbAllocationSize(frames, x, y)
 	ib.Crop[2] = float32(x)
 	ib.Crop[3] = float32(y)
 	if frames > 1 {
 		ib.Delays = make([]int, frames)
 	}
 	return ib
+}
+
+// imbAllocationSize is imb_alloc's ib->size: the header (96 bytes on the
+// 64-bit target), the delays, padded to 16, then the pixels.
+func imbAllocationSize(frames, x, y int) int {
+	head := 96
+	if frames > 1 {
+		head += 4 * frames
+	}
+	head = (head + 15) &^ 15
+	return head + 4*x*y*frames
 }
 
 func allocLike(ib *ImBuf, w, h int) *ImBuf {
@@ -497,7 +508,7 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 	if swap {
 		out.X, out.Y = h, w
 		out.Rect = make([]uint32, out.X*out.Y*out.Frames)
-		out.Size = len(out.Rect) * 4
+		out.Size = imbAllocationSize(out.Frames, out.X, out.Y)
 		out.Crop[2], out.Crop[3] = float32(out.X), float32(out.Y)
 		out.SrcX, out.SrcY = ib.SrcY, ib.SrcX
 	}
