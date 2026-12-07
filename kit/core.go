@@ -1094,8 +1094,37 @@ func SetStrs(n *Node, key string, v []string) bool {
 		return true
 	}
 	switch key {
+	case "headers": // tree/table column headers
+		n.Shortcuts.V = append([]string(nil), v...)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "groups": // side tabs: "1" where a tab group starts
+		n.Shortcuts.V = append([]string(nil), v...)
+		relayout(n)
+		invalidate(n)
+		return true
 	case "items":
 		n.Items.V = append([]string(nil), v...)
+		if int(n.Value) >= len(n.Items.V) {
+			if len(n.Items.V) > 0 {
+				n.Value = float64(len(n.Items.V) - 1)
+			} else {
+				n.Value = 0
+			}
+		}
+		relayout(n)
+		invalidate(n)
+		return true
+	case "icons":
+		n.ItemIconsS.V = append([]string(nil), v...)
+		n.ItemIcons = make([]int, maxi(1, len(v)))
+		for i, name := range v {
+			n.ItemIcons[i] = IconsLookup(name)
+		}
+		if n.Class == treeClass {
+			treeColumnsFromIcons(n) // (off, on) icon pairs per toggle column
+		}
 		relayout(n)
 		invalidate(n)
 		return true

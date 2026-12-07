@@ -58,6 +58,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, IME, drawn scroller deferred) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | popup placement done; custom/touch/IME todo |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
+| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** (a11y role deferred) |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (a11y and HTML branches deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** (reviewed) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
@@ -236,6 +238,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     none, exactly as upstream. Upstream has no max length, so neither
     does the port. Spans are clamped to the buffer rather than reading
     past it (C trusts callers).
+38. **Node editor: a11y and the touch-only gesture entry point wait for
+    their ports.** The class's `a11y_role = BK_ROLE_GROUP` has no Go
+    counterpart yet. `NodeEditorLinks`, `NodeEditorSetLinks`,
+    `NodeEditorViewAll`, `GraphNodeSocketPos` and
+    `GraphNodeScreenRect` are Go additions for hosts and tests over the
+    same C data and math; link storage, notification, selection, cut
+    and drawing are the ported code.
 
 ## Verification
 
@@ -363,8 +372,11 @@ From AGENTS.md port order. Mark only what is truly done.
    (`bk_popup_place` in the layout pass), the popover panel's placement,
    and tooltips (wrapped text, the rect, the timer and draw/damage).
    Deferred: the browser menu look with the other HTML controls; menu
-   scrolling does not exist upstream. Next: text areas, trees, canvas,
-   node editor.
+   scrolling does not exist upstream. The node editor is **done**:
+   graph nodes, sockets and fields, controls, links and noodles, picking,
+   selection/active/raise, pan/zoom/view-all, link drag/pick/cancel/cut,
+   wheel and keys, in `kit/nodeedit.go`; a11y waits for its port.
+   Next: text areas, trees, canvas.
 9. declarative `ui` facade
 10. GPU backend (same drawing API, instance stream)
 

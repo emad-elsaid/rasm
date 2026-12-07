@@ -1,0 +1,676 @@
+// Tests for the list, tree and grid view ports: measure, selection,
+// keyboard navigation, expand/collapse, hover, scrolling, renaming,
+// multi-selection, toggle columns, host row marks and drawn pixels.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func listRig(t *testing.T, class string, items []string, w, h int) (*Context, *Node) {
+	t.Helper()
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	n := NewNode(class)
+	require.NotNil(t, n)
+	n.Items.V = append([]string(nil), items...)
+	ctx := NewContext(n)
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+	return ctx, n
+}
+
+func TestListMeasureRowsAndHeaders(t *testing.T) {
+	SetScale(1)
+	MeasureReset()
+	l := NewNode("list")
+	require.NotNil(t, l)
+	w, h := Natural(l)
+	require.Equal(t, 8*Unit(), w)
+	require.Equal(t, 5*rvRowH(l)+2*rvPad(), h)
+
+	require.True(t, SetNum(l, "rows", 3))
+	_, h = Natural(l)
+	require.Equal(t, 3*rvRowH(l)+2*rvPad(), h)
+
+	require.True(t, SetStrs(l, "headers", []string{"Name", "Kind"}))
+	_, h = Natural(l)
+	require.Equal(t, 3*rvRowH(l)+2*rvPad()+Unit(), h)
+	require.Equal(t, Unit(), rvHeaderH(l))
+}
+
+func TestTreeMeasureAndMetrics(t *testing.T) {
+	SetScale(1)
+	MeasureReset()
+	tr := NewNode("tree")
+	require.NotNil(t, tr)
+	require.Equal(t, 8, tr.Rows)
+	require.True(t, treeOf(tr).guides)
+	require.Equal(t, Unit(), rvRowH(tr))
+	require.Equal(t, iround(0.7*float32(Unit())), treeIndent(tr))
+
+	_, h := Natural(tr)
+	require.Equal(t, 8*rvRowH(tr)+2*rvPad(), h)
+
+	require.True(t, SetNum(tr, "row_h", 24))
+	require.Equal(t, 24, rvRowH(tr))
+	_, h = Natural(tr)
+	require.Equal(t, 8*24+2*rvPad(), h)
+
+	require.True(t, SetNum(tr, "indent", 22))
+	require.Equal(t, 22, treeIndent(tr))
+	require.InDelta(t, 22, GetNum(tr, "indent"), 0)
+
+	require.True(t, SetNum(tr, "guides", 0))
+	require.False(t, treeOf(tr).guides)
+	require.InDelta(t, 0, GetNum(tr, "guides"), 0)
+
+	// a non-positive or NaN metric restores the defaults
+	SetNum(tr, "row_h", 0)
+	require.Equal(t, Unit(), rvRowH(tr))
+	SetNum(tr, "indent", mathNaN())
+	require.Equal(t, iround(0.7*float32(Unit())), treeIndent(tr))
+}
+
+func mathNaN() float64 {
+	var zero float64
+	return zero / zero
+}
+
+func TestListSelectionKeyboardAndWheel(t *testing.T) {
+	ctx, l := listRig(t, "list", []string{"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
+		"Zeta", "Eta", "Theta", "Iota", "Kappa"}, 200, 140)
+	require.Equal(t, 10, listCount(l))
+
+	var changes []float64
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvChange {
+			changes = append(changes, a)
+		}
+	}
+
+	// the pointer over the list makes it the key target
+	ctx.Motion(100, 20, 0)
+	require.Equal(t, 0, l.Hot)
+
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.InDelta(t, 1, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.InDelta(t, 2, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Up", 0))
+	require.InDelta(t, 1, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "End", 0))
+	require.InDelta(t, 9, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Home", 0))
+	require.InDelta(t, 0, l.Value, 0)
+	require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
+
+	// a click selects the row under the pointer
+	row := R(l.X+rvPad(), rvRowY(l, 3), l.W-2*rvPad(), rvRowH(l))
+	ctx.Press(row.Xmin+30, row.Ymin+row.H()/2, 0)
+	ctx.Release(row.Xmin+30, row.Ymin+row.H()/2, 0)
+	require.InDelta(t, 3, l.Value, 0)
+
+	// wheel scrolls without moving the selection; Ctrl+wheel steps it
+	require.Equal(t, 1, ctx.Wheel(100, 60, -1, 0))
+	require.Equal(t, 1, l.Scroll)
+	require.InDelta(t, 3, l.Value, 0)
+	require.Equal(t, 1, ctx.Wheel(100, 60, 1, 0))
+	require.Equal(t, 0, l.Scroll)
+	l.Scroll = 0
+	require.Equal(t, 1, ctx.Wheel(100, 60, 1, Ctrl))
+	require.InDelta(t, 2, l.Value, 0)
+}
+
+func TestListScrollViewFractions(t *testing.T) {
+	_, l := listRig(t, "list", []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"}, 200, 140)
+	vis := rvVisible(l)
+	require.Equal(t, 6, vis)
+
+	require.True(t, SetNum(l, "yview", 0.5))
+	require.Equal(t, 6, l.Scroll)
+	first, last := ViewFractions(l, 0)
+	require.InDelta(t, 0.5, first, 0.01)
+	require.InDelta(t, 1.0, last, 0.01)
+	require.InDelta(t, 12, GetNum(l, "ytotal"), 0)
+	require.InDelta(t, float64(vis), GetNum(l, "yvisible"), 0)
+
+	require.True(t, SetNum(l, "yscroll", -3))
+	require.Equal(t, 3, l.Scroll)
+	require.True(t, SetNum(l, "yview", 1)) // clamps to total-visible
+	require.Equal(t, 6, l.Scroll)
+}
+
+func TestListMultiSelectionAndMarks(t *testing.T) {
+	ctx, l := listRig(t, "list", []string{"a", "b", "c", "d", "e"}, 200, 140)
+	require.True(t, SetNum(l, "selmode", 1))
+
+	ctx.Motion(100, 20, 0)
+	row1 := R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
+	row3 := R(l.X+rvPad(), rvRowY(l, 3), l.W-2*rvPad(), rvRowH(l))
+	click := func(r Rect) {
+		l.Class.Press(l, &Event{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
+	}
+	click(row1)
+	require.InDelta(t, 1, GetNum(l, "mark1"), 0)
+	click(row3)
+	require.InDelta(t, 1, GetNum(l, "mark3"), 0)
+	require.InDelta(t, 1, GetNum(l, "mark1"), 0) // multiple: the first stays
+	// a second click toggles the mark off
+	click(row3)
+	require.InDelta(t, 0, GetNum(l, "mark3"), 0)
+
+	// the mark properties
+	require.True(t, SetNum(l, "mark4", 1))
+	require.InDelta(t, 1, GetNum(l, "mark4"), 0)
+	require.True(t, SetNum(l, "clearmarks", 0))
+	require.InDelta(t, 0, GetNum(l, "mark1"), 0)
+	require.InDelta(t, 0, GetNum(l, "mark4"), 0)
+}
+
+func TestListRenameAndText(t *testing.T) {
+	ctx, l := listRig(t, "list", []string{"Alpha", "Beta"}, 200, 100)
+	var renamed []float64
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvRename {
+			renamed = append(renamed, a)
+		}
+	}
+	ctx.Motion(100, 20, 0)
+	require.Equal(t, 1, ctx.Key("", "F2", 0))
+	require.NotNil(t, l.Edit)
+	require.Equal(t, "Alpha", l.Edit.Text)
+	ctx.Key("Renamed", "", 0)
+	ctx.Key("", "Return", 0)
+	require.Nil(t, l.Edit)
+	require.Equal(t, "Renamed", l.Items.V[0])
+	require.Equal(t, []float64{0}, renamed)
+
+	s, ok := GetStr(l, "value") // value is the row index, to_text reads the label
+	require.True(t, ok)
+	require.Equal(t, "", s)
+	text, ok := l.Class.ToText(l)
+	require.True(t, ok)
+	require.Equal(t, "Renamed", text)
+}
+
+func TestTreeFlattenExpandCollapse(t *testing.T) {
+	ctx, tr := listRig(t, "tree", nil, 220, 180)
+	root := NewTreeItem("Scene", 0)
+	cam := NewTreeItem("Camera", 0)
+	mesh := NewTreeItem("Mesh", 0)
+	cube := NewTreeItem("Cube", 0)
+	root.Add(cam)
+	root.Add(mesh)
+	mesh.Add(cube)
+	TreeSetRoots(tr, []*TreeItem{root})
+	ctx.Layout()
+	ctx.Hover = tr
+
+	require.Equal(t, 4, TreeRowCount(tr))
+	require.Equal(t, root, TreeRow(tr, 0))
+	require.Equal(t, mesh, TreeRow(tr, 2))
+	require.Equal(t, cube, TreeRow(tr, 3))
+	require.Equal(t, 1, mesh.ChildCount())
+	require.Equal(t, cube, mesh.Child(0))
+	require.Equal(t, mesh, cube.Parent())
+	require.Equal(t, "Mesh", TreeRow(tr, 2).Label())
+
+	// clicking the disclosure of the mesh row collapses it
+	ind := treeIndent(tr)
+	y := rvRowY(tr, 2) + rvRowH(tr)/2
+	x := tr.X + rvPad() + ind + ind/2 // the mesh row sits at depth 1
+	tr.Class.Press(tr, &Event{X: x, Y: y})
+	require.False(t, mesh.Expanded)
+	require.Equal(t, 3, TreeRowCount(tr))
+	require.Equal(t, mesh, TreeRow(tr, 2))
+
+	// a label click selects; Right expands, Left collapses, Left again
+	// walks to the parent
+	require.Equal(t, -1, treeSelected(tr))
+	lx := tr.X + rvPad() + 2*ind
+	tr.Class.Press(tr, &Event{X: lx, Y: y})
+	require.Equal(t, 2, treeSelected(tr))
+	require.Equal(t, 1, ctx.Key("", "Right", 0))
+	require.True(t, mesh.Expanded)
+	require.Equal(t, 1, ctx.Key("", "Left", 0))
+	require.False(t, mesh.Expanded)
+	require.Equal(t, 1, ctx.Key("", "Left", 0))
+	require.Equal(t, 0, treeSelected(tr))
+	require.Equal(t, root, TreeSelected(tr))
+}
+
+func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
+	ctx, tr := listRig(t, "tree", nil, 220, 180)
+	root := NewTreeItem("Root", 0)
+	kid := NewTreeItem("Kid", 0)
+	root.Add(kid)
+	TreeSetRoots(tr, []*TreeItem{root})
+	ctx.Layout()
+
+	var toggles []struct{ a, b float64 }
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvToggle {
+			toggles = append(toggles, struct{ a, b float64 }{a, b})
+		}
+	}
+	ind := treeIndent(tr)
+	openX, openY := tr.X+rvPad()+ind/2, rvRowY(tr, 0)+rvRowH(tr)/2
+	tr.Class.Press(tr, &Event{X: openX, Y: openY})
+	require.False(t, root.Expanded)
+	require.Equal(t, 1, len(toggles))
+	require.InDelta(t, -1, toggles[0].a, 0)
+	require.InDelta(t, 0, toggles[0].b, 0)
+	tr.Class.Press(tr, &Event{X: openX, Y: openY})
+	require.True(t, root.Expanded)
+	require.Equal(t, 2, len(toggles))
+	require.InDelta(t, 1, toggles[1].b, 0)
+
+	// the tree's context menu appears only with a selection
+	require.Nil(t, tr.Class.ContextItems(tr))
+	TreeSelect(tr, root)
+	items := tr.Class.ContextItems(tr)
+	require.Equal(t, 4, len(items))
+	require.Equal(t, "Expand All", items[0].Text)
+	require.Equal(t, "Collapse All", items[1].Text)
+	require.Equal(t, "-", items[2].Text)
+	require.Equal(t, "Rename", items[3].Text)
+	require.Equal(t, "F2", items[3].Shortcut)
+
+	// Collapse All of the selected root folds its subtree
+	items[1].Fn(items[1].Data)
+	require.False(t, root.Expanded)
+	items[0].Fn(items[0].Data)
+	require.True(t, root.Expanded)
+}
+
+func TestTreeKeyboardNavigationAndRename(t *testing.T) {
+	ctx, tr := listRig(t, "tree", nil, 220, 180)
+	root := NewTreeItem("Root", 0)
+	a := NewTreeItem("A", 0)
+	b := NewTreeItem("B", 0)
+	root.Add(a)
+	root.Add(b)
+	TreeSetRoots(tr, []*TreeItem{root})
+	TreeSelect(tr, root)
+	ctx.Layout()
+	ctx.Motion(100, 20, 0)
+
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.Equal(t, 1, treeSelected(tr))
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.Equal(t, 2, treeSelected(tr))
+	require.Equal(t, 1, ctx.Key("", "Up", 0))
+	require.Equal(t, 1, treeSelected(tr))
+
+	// F2 renames the selected item; the event names its row
+	var row float64 = -1
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvRename {
+			row = a
+		}
+	}
+	require.Equal(t, 1, ctx.Key("", "F2", 0))
+	require.NotNil(t, tr.Edit)
+	require.Equal(t, "A", tr.Edit.Text)
+	ctx.Key("Renamed", "", 0)
+	ctx.Key("", "Return", 0)
+	require.Nil(t, tr.Edit)
+	require.Equal(t, "Renamed", a.Label())
+	require.InDelta(t, 1, row, 0)
+	require.Equal(t, "Renamed", treeText(tr, 1))
+}
+
+func TestTreeHeadersColumnsAndToggles(t *testing.T) {
+	ctx, tr := listRig(t, "tree", nil, 240, 200)
+	root := NewTreeItem("Object", IconsLookup("OBJECT_DATA"))
+	kid := NewTreeItem("Child", 0)
+	root.Add(kid)
+	root.SetValues([]string{"Mesh", "Cube"})
+	TreeSetRoots(tr, []*TreeItem{root})
+	TreeSelect(tr, root)
+	require.True(t, SetStrs(tr, "headers", []string{"Name", "Type", "Data"}))
+	require.True(t, SetStrs(tr, "icons", []string{"HIDE_OFF", "HIDE_ON"}))
+	require.Equal(t, 1, treeOf(tr).ncolumns)
+	ctx.Layout()
+
+	// the row label starts past the indent; a values column follows
+	rect := TreeRowRect(tr, 0)
+	require.Equal(t, tr.X+rvPad(), rect.Xmin)
+	require.Equal(t, rvRowY(tr, 0), rect.Ymin)
+	require.Equal(t, rvRowH(tr), rect.H())
+	require.Equal(t, Unit(), rvHeaderH(tr))
+	require.Equal(t, rvRowY(tr, 0), tr.Y+rvTop(tr))
+
+	// the toggle column appears at the right edge and a click flips it
+	require.InDelta(t, 0, root.Get("toggle0"), 0)
+	var toggles []struct{ a, b float64 }
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvToggle {
+			toggles = append(toggles, struct{ a, b float64 }{a, b})
+		}
+	}
+	cx := treeColX(tr, 0)
+	y := rvRowY(tr, 0) + rvRowH(tr)/2
+	tr.Class.Press(tr, &Event{X: cx + Unit()/2, Y: y})
+	require.InDelta(t, 1, root.Get("toggle0"), 0)
+	require.Equal(t, 1, len(toggles))
+	require.InDelta(t, 0, toggles[0].a, 0)
+	require.InDelta(t, 1, toggles[0].b, 0)
+
+	// dragging down the column applies the same value to the row below
+	require.Equal(t, 1, treeOf(tr).toggleCol)
+	lower := rvRowY(tr, 1) + rvRowH(tr)/2
+	tr.Class.Drag(tr, &Event{X: cx + Unit()/2, Y: lower})
+	require.InDelta(t, 1, kid.Get("toggle0"), 0)
+	tr.Class.Release(tr, &Event{})
+	require.Equal(t, 0, treeOf(tr).toggleCol)
+}
+
+func TestTreeRowIconCallback(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(240, 160)
+	tr := NewNode("tree")
+	itemIcon := IconsLookup("OBJECT_DATA")
+	root := NewTreeItem("Root", itemIcon)
+	kid := NewTreeItem("Kid", 0)
+	root.Add(kid)
+	TreeSetRoots(tr, []*TreeItem{root})
+	TreeSelect(tr, root)
+	ctx := NewContext(tr)
+	ctx.WinW, ctx.WinH = 240, 160
+	ctx.Layout()
+
+	var marks []RowIcon
+	TreeSetRowIcon(tr, func(user any, m *RowIcon) {
+		marks = append(marks, *m)
+	}, nil)
+	DrawTree(tr)
+	require.Len(t, marks, 2)
+	require.Equal(t, RowIconDisclosure, marks[0].Part)
+	require.Equal(t, 1, marks[0].Selected)
+	require.Equal(t, root, marks[0].Item)
+	require.Equal(t, RowIconItem, marks[1].Part)
+	require.Equal(t, 1, marks[1].Selected)
+	require.Equal(t, itemIcon, marks[1].Item.Icon)
+	require.Greater(t, marks[1].CX, marks[0].CX, "the item icon follows the disclosure")
+	require.Equal(t, [3]uint8{255, 255, 255}, [3]uint8{marks[1].Color[0], marks[1].Color[1], marks[1].Color[2]})
+
+	NodeClearMarks(tr)
+	marks = nil
+	DrawTree(tr)
+	require.Empty(t, marks)
+}
+
+func TestTreeDrawTriangleAndGuides(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(220, 160)
+	tr := NewNode("tree")
+	root := NewTreeItem("", 0)
+	kid := NewTreeItem("", 0)
+	root.Add(kid)
+	TreeSetRoots(tr, []*TreeItem{root})
+	ctx := NewContext(tr)
+	ctx.WinW, ctx.WinH = 220, 160
+	ctx.Layout()
+	DrawTree(tr)
+
+	ind := treeIndent(tr)
+	bandX := tr.X + rvPad()
+	countBright := func(y0, y1 int) int {
+		n := 0
+		for y := y0; y < y1; y++ {
+			for x := bandX; x < bandX+ind; x++ {
+				px := pixel(Active.R, x, y)
+				if px&0xFF > 120 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	parentY := rvRowY(tr, 0)
+	childY := rvRowY(tr, 1)
+	tri := countBright(parentY, parentY+rvRowH(tr))
+	require.Greater(t, tri, 3, "the disclosure triangle paints in the parent row")
+	require.Zero(t, countBright(childY+2, childY+rvRowH(tr)-2), "the leaf row has no triangle")
+	// the hierarchy guide runs under the parent's indent in the child row
+	guide := 0
+	for y := childY + 2; y < childY+rvRowH(tr)-2; y++ {
+		if pixel(Active.R, bandX+ind/2, y)&0xFF > 30 {
+			guide++
+		}
+	}
+	require.Greater(t, guide, 0, "the guide line draws in the child row")
+}
+
+func TestTreeCollapseHidesGuides(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(220, 120)
+	tr := NewNode("tree")
+	root := NewTreeItem("", 0)
+	kid := NewTreeItem("", 0)
+	root.Add(kid)
+	TreeSetRoots(tr, []*TreeItem{root})
+	root.Expanded = false
+	ctx := NewContext(tr)
+	ctx.WinW, ctx.WinH = 220, 120
+	ctx.Layout()
+	DrawTree(tr)
+	require.Equal(t, 1, TreeRowCount(tr))
+	// the collapsed row still draws its right-pointing triangle
+	ind := treeIndent(tr)
+	bright := 0
+	y := rvRowY(tr, 0)
+	for yy := y; yy < y+rvRowH(tr); yy++ {
+		for x := tr.X + rvPad(); x < tr.X+rvPad()+ind; x++ {
+			if pixel(Active.R, x, yy)&0xFF > 120 {
+				bright++
+			}
+		}
+	}
+	require.Greater(t, bright, 3)
+}
+
+func TestListViewHeaderClickAndRowIcons(t *testing.T) {
+	ctx, l := listRig(t, "list", []string{"Alpha", "Beta"}, 220, 140)
+	l.ItemIcons = []int{IconsLookup("OBJECT_DATA"), 0}
+	require.True(t, SetStrs(l, "headers", []string{"Name", "Size"}))
+	ctx.Layout()
+	var clicks []float64
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvClick {
+			clicks = append(clicks, a)
+		}
+	}
+	var xs [17]int
+	rvColumns(2, l.X+rvPad(), l.W-2*rvPad()-rvBarW(l), &xs)
+	y := l.Y + rvPad() + Unit()/2
+	ctx.Press(xs[1]+10, y, 0)
+	require.Equal(t, []float64{1}, clicks)
+
+	// header row clicks are not row selections
+	require.InDelta(t, 0, l.Value, 0)
+}
+
+func TestGridMeasureColumnsAndTiles(t *testing.T) {
+	SetScale(1)
+	MeasureReset()
+	g := NewNode("gridview")
+	require.NotNil(t, g)
+	require.Equal(t, float32(4), g.Tile)
+	require.Equal(t, float32(2), g.HeightUnits)
+	_, h := Natural(g)
+	require.Equal(t, 2*(tilePx(g)+Pad())+Pad(), h)
+
+	require.True(t, SetNum(g, "tile", 2))
+	_, h = Natural(g)
+	require.Equal(t, 2*(40+Pad())+Pad(), h)
+
+	ctx := NewContext(g)
+	ctx.WinW, ctx.WinH = 200, 200
+	ctx.Layout()
+	require.Equal(t, 4, gridCols(g)) // (200-8)/(40+8)
+	r0, r1 := gridTile(g, 0), gridTile(g, 1)
+	require.Equal(t, r0.Ymin, r1.Ymin)
+	require.Greater(t, r1.Xmin, r0.Xmax-1)
+	require.Equal(t, 40, r0.W())
+	require.Equal(t, 40, r0.H())
+	r4 := gridTile(g, 4)
+	require.Equal(t, r0.Xmin, r4.Xmin)
+	require.Equal(t, r0.Ymin+40+Pad(), r4.Ymin)
+}
+
+func TestGridSelectionHitKeysWheel(t *testing.T) {
+	ctx, g := listRig(t, "gridview", []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+	require.Equal(t, 0, int(g.Value))
+	var activates []float64
+	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvActivate {
+			activates = append(activates, a)
+		}
+	}
+	// clicking a tile selects it
+	t2 := gridTile(g, 2)
+	ctx.Motion(t2.Xmin+5, t2.Ymin+5, 0)
+	require.Equal(t, 2, g.Hot)
+	ctx.Press(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
+	ctx.Release(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
+	require.InDelta(t, 2, g.Value, 0)
+
+	// the keyboard walks the grid by columns
+	require.Equal(t, 1, ctx.Key("", "Left", 0))
+	require.InDelta(t, 1, g.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.InDelta(t, 1+gridCols(g), g.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Up", 0))
+	require.InDelta(t, 1, g.Value, 0)
+	g.Class.Dbl(g, &Event{X: t2.Xmin + 5, Y: t2.Ymin + 5})
+	require.InDelta(t, 2, g.Value, 0)
+	require.Equal(t, []float64{2}, activates)
+
+	// wheel scrolls rows (6 items, 2 columns, 3 rows), Ctrl+wheel steps
+	require.Equal(t, 3, gridRowCount(g))
+	require.Equal(t, 2, gridVisibleRows(g))
+	require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
+	require.Equal(t, 1, g.Scroll)
+	require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
+	require.Equal(t, 0, g.Scroll)
+	require.Equal(t, 1, ctx.Wheel(100, 100, 1, Ctrl))
+	require.InDelta(t, 1, g.Value, 0)
+}
+
+func TestGridScrollWheelAndStep(t *testing.T) {
+	items := make([]string, 40)
+	for i := range items {
+		items[i] = "tile"
+	}
+	ctx, g := listRig(t, "gridview", items, 220, 200)
+	cols := gridCols(g)
+	require.Equal(t, 2, cols)
+	require.Equal(t, 20, gridRowCount(g))
+	require.Equal(t, 2, gridVisibleRows(g))
+	require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
+	require.Equal(t, 1, g.Scroll)
+	require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
+	require.Equal(t, 0, g.Scroll)
+
+	// the value step keeps the index inside the items
+	g.SetValue(float64(len(items) - 1))
+	gridviewStep(g, -1)
+	require.InDelta(t, len(items)-1, g.Value, 0)
+	gridviewStep(g, 1)
+	require.InDelta(t, len(items)-2, g.Value, 0)
+	text, ok := g.Class.ToText(g)
+	require.True(t, ok)
+	require.Equal(t, "tile", text)
+}
+
+func TestListDrawSelectedAndHoverPixels(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(240, 140)
+	l := NewNode("list")
+	l.Items.V = []string{"Alpha", "Beta", "Gamma"}
+	ctx := NewContext(l)
+	ctx.WinW, ctx.WinH = 240, 140
+	ctx.Layout()
+	DrawTree(l)
+
+	row := R(l.X+rvPad(), rvRowY(l, 0), l.W-2*rvPad(), rvRowH(l))
+	sel := pixel(Active.R, row.Xmax-12, row.Ymin+row.H()/2)
+	require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
+
+	row1 := R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
+	plain := pixel(Active.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	ctx.Hover = l
+	l.Hot = 1
+	DrawTree(l)
+	hot := pixel(Active.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	require.NotEqual(t, plain, hot, "the hovered row tints")
+
+	// a disabled list halves the text alpha only: the selected fill stays
+	l.Flags &^= NFEnabled
+	DrawTree(l)
+	require.Equal(t, uint32(0x4772B3), pixel(Active.R, row.Xmax-12, row.Ymin+row.H()/2))
+}
+
+func TestListDrawTextInk(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(240, 120)
+	l := NewNode("list")
+	l.Items.V = []string{"MMMM"}
+	ctx := NewContext(l)
+	ctx.WinW, ctx.WinH = 240, 120
+	ctx.Layout()
+	DrawTree(l)
+	y0 := rvRowY(l, 0)
+	bright := 0
+	for y := y0; y < y0+rvRowH(l); y++ {
+		for x := l.X + rvPad(); x < l.X+rvPad()+int(TextWidth("MMMM", false)); x++ {
+			if pixel(Active.R, x, y)&0xFF > 170 {
+				bright++
+			}
+		}
+	}
+	require.Greater(t, bright, 5, "the list draws its item labels")
+}
+
+func TestGridDrawSelectedAndColorPixels(t *testing.T) {
+	SetTheme("dark")
+	SetScale(1)
+	MeasureReset()
+	drawRig(220, 200)
+	g := NewNode("gridview")
+	g.Items.V = []string{"one", "two", "three", "four"}
+	ctx := NewContext(g)
+	ctx.WinW, ctx.WinH = 220, 200
+	ctx.Layout()
+	DrawTree(g)
+
+	t0 := gridTile(g, 0)
+	sel := pixel(Active.R, t0.Xmin+t0.W()/2, t0.Ymin+3)
+	require.Equal(t, uint32(0x4772B3), sel, "the selected tile fills with inner_sel")
+	t1 := gridTile(g, 1)
+	plain := pixel(Active.R, t1.Xmin+t1.W()/2, t1.Ymin+3)
+	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
+
+	// a preview color replaces the icon rectangle
+	GridviewSetColors(g, [][4]float32{{1, 0, 0, 1}})
+	DrawTree(g)
+	preview := pixel(Active.R, t0.Xmin+t0.W()/2, t0.Ymin+30)
+	require.Equal(t, uint32(0xFF0000), preview)
+}
