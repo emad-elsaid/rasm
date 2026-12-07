@@ -434,3 +434,12 @@ func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	ctx.Wheel(150, 100, 1, 0) // no interactive node: the container scrolls
 	require.Equal(t, 1, scrolled)
 }
+
+func TestKeysymIs(t *testing.T) {
+	require.True(t, keysymIs("", "")) // the C's both-empty case
+	require.True(t, keysymIs("Escape", "escape"))
+	require.False(t, keysymIs("Escape", "esc"))
+	require.False(t, keysymIs("", "a"))
+	require.False(t, keysymIs("é", "É")) // ASCII-only folding
+	require.Equal(t, -1, timerCustom)
+}

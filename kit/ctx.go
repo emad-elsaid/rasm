@@ -52,13 +52,12 @@ type Context struct {
 	Dirty        []Rect // BK_MAX_DIRTY was a C bound; Go grows
 	Cursor       int
 
-	InInput        int  // input scope marker (undo grouping)
-	InUndo         bool // undo application: records are not taken
-	Interaction    uint // the undo group: one per input burst
-	Undo           []undoEntry
-	UndoPos        int
-	NUndo          int
-	viewEventsSeen bool // a node asked for view events
+	InInput     int  // input scope marker (undo grouping)
+	InUndo      bool // undo application: records are not taken
+	Interaction uint // the undo group: one per input burst
+	Undo        []undoEntry
+	UndoPos     int
+	NUndo       int
 	// the popups' stacking serial, the undo stack and the animation
 	// list arrive with their ports.
 }
@@ -104,6 +103,23 @@ func (ctx *Context) forget(subtree *Node) {
 	if ctx.Modal != nil && ctx.Modal.IsWithin(subtree) {
 		ctx.Modal = nil
 	}
+	if ctx.TipNode != nil && ctx.TipNode.IsWithin(subtree) {
+		ctx.TipNode = nil
+		ctx.TipShown = 0
+	}
+	if ctx.LastClickNode != nil && ctx.LastClickNode.IsWithin(subtree) {
+		ctx.LastClickNode = nil
+	}
+	for i := 0; i < len(ctx.Popups); i++ { // popups owned by the subtree
+		if p := ctx.Popups[i].Parent; p != nil && p.IsWithin(subtree) {
+			var after *Node
+			if i > 0 {
+				after = ctx.Popups[i-1]
+			}
+			ctx.ClosePopupsAfter(after)
+			break
+		}
+	}
 	ctx.undoForget(subtree)
 }
 
@@ -122,13 +138,14 @@ func (ctx *Context) endEdit(confirm bool) {
 		if f.Class.FinishEdit != nil {
 			f.Class.FinishEdit(f, confirm)
 		}
+		f.Edit = nil // bk_te_free(f->edit); f->edit = NULL
 		invalidate(f)
 	}
 }
 
-// request is bk_ctx_request: schedule a render when anything is pending.
+// request is bk_ctx_request: schedule a render.
 func (ctx *Context) request() {
-	if ctx.Host.Request != nil && (ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0) {
+	if ctx.Host.Request != nil {
 		ctx.Host.Request()
 	}
 }
@@ -138,13 +155,13 @@ func (ctx *Context) dirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
+	ctx.request()
 	if ctx.FullDirty {
 		return // everything is already dirty
 	}
 	// merging with the previous rect (tall widgets, as damage_push does)
 	// arrives with the frame loop
 	ctx.Dirty = append(ctx.Dirty, r)
-	ctx.request()
 }
 
 // damageGrown is damage_grown: the rect plus a margin joins the damage.

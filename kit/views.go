@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "math"
+
 // Undo kinds: 0 number, 1 text, 2 color.
 const (
 	UndoNumber = 0
@@ -56,9 +58,7 @@ func recordUndoImpl(n *Node, kind int) {
 	ctx.Undo = ctx.Undo[:ctx.UndoPos]
 	ctx.NUndo = ctx.UndoPos
 	if ctx.NUndo == maxUndo { // the oldest step goes
-		var zero undoEntry
-		ctx.Undo = append(ctx.Undo[:0], ctx.Undo[1:]...)
-		ctx.Undo = append(ctx.Undo, zero)
+		ctx.Undo = ctx.Undo[1:]
 		ctx.NUndo--
 	}
 	u := undoEntry{node: n, kind: kind, interaction: ctx.Interaction}
@@ -210,7 +210,7 @@ func viewSetNum(n *Node, key string, v float64) bool {
 	switch key[1:] {
 	case "view": // moveto fraction
 		_, _, total := viewOf(n, axis)
-		viewSetFirst(n, axis, int(floorf(float32(v)*float32(total)+0.5)))
+		viewSetFirst(n, axis, int(math.Floor(v*float64(total)+0.5)))
 		return true
 	case "scroll": // by units
 		first, _, _ := viewOf(n, axis)
@@ -268,18 +268,23 @@ func (ctx *Context) viewsCheck() {
 	}
 }
 
-func (ctx *Context) viewWatchers() bool {
-	// a node asked for view events when any registration set NFViewEvents;
-	// the C keeps a counter, the flag walk is equivalent at this scale
-	return ctx.viewEventsSeen
-}
+// viewWatchers is the C's g_view_watchers: > 0 once any node asked
+// for view events.
+var viewWatchers int
+
+func (ctx *Context) viewWatchers() bool { return viewWatchers > 0 }
+
+const maxNotify = 128 // Notify changed[128]
 
 func notifyCollect(n *Node, out *[]notify) {
+	if len(*out) >= maxNotify {
+		return
+	}
 	if n.Flags&NFConfigured != 0 {
 		n.Flags &^= NFConfigured
 		*out = append(*out, notify{n, EvConfigure})
 	}
-	if n.Flags&NFViewEvents != 0 {
+	if n.Flags&NFViewEvents != 0 && len(*out) < maxNotify {
 		f0, l0 := ViewFractions(n, 0)
 		f1, l1 := ViewFractions(n, 1)
 		seen := [4]float32{f0, l0, f1, l1}
@@ -317,15 +322,13 @@ func (ctx *Context) OpenPopup(popup, owner, parentPopup *Node) {
 		popup.Free() // the C frees the newcomer at the cap
 		return
 	}
-	if popup.Parent == nil {
-		if owner != nil {
-			popup.Parent = owner
-		} else {
-			popup.Parent = ctx.Root
-		}
+	if owner != nil {
+		popup.Parent = owner
+	} else {
+		popup.Parent = ctx.Root
 	}
 	ctx.Popups = append(ctx.Popups, popup)
-	ctx.TipSerial++
+	ctx.hideTooltip()
 	invalidate(popup)
 	if owner != nil {
 		invalidate(owner)

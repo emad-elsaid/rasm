@@ -20,7 +20,7 @@ const (
 	doubleClickS   = 0.35
 	doubleClickPx  = 4
 	tooltipDelayMs = 500 // UI_TOOLTIP_DELAY 0.5
-	timerCustom    = -2  // BK_TIMER_CUSTOM: custom nodes' frames
+	timerCustom    = -1  // BK_TIMER_CUSTOM: custom nodes' frames
 )
 
 // Event is BKEvent: one input occurrence at a node.
@@ -43,12 +43,24 @@ func EvShift(e *Event) bool { return e.Mods&Shift != 0 }
 func EvCtrl(e *Event) bool  { return e.Mods&Ctrl != 0 }
 func EvAlt(e *Event) bool   { return e.Mods&Alt != 0 }
 
-// keysymIs is bk_keysym_is: case-insensitive, both non-empty.
+// keysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
 func keysymIs(keysym, name string) bool {
-	if keysym == "" || name == "" {
+	if len(keysym) != len(name) {
 		return false
 	}
-	return strings.EqualFold(keysym, name)
+	for i := 0; i < len(keysym); i++ {
+		a, b := keysym[i], name[i]
+		if a >= 'A' && a <= 'Z' {
+			a += 'a' - 'A'
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		if a != b {
+			return false
+		}
+	}
+	return true
 }
 
 // KeyBinding is BKKeyBinding.
@@ -860,11 +872,17 @@ type MenuItem struct {
 	Data     any
 }
 
+const maxContextItems = 16 // BKMenuSpec items[16]
+
 func collectContextItems(n *Node) []MenuItem {
-	if n.Class.ContextItems != nil {
-		return n.Class.ContextItems(n)
+	if n.Class.ContextItems == nil {
+		return nil // bk_value_context_items arrives with the value class
 	}
-	return nil // bk_value_context_items arrives with the value class
+	items := n.Class.ContextItems(n)
+	if len(items) > maxContextItems {
+		items = items[:maxContextItems]
+	}
+	return items
 }
 
 // openMenu is the menus port's BK_open_menu; a no-op until then.
@@ -1056,6 +1074,8 @@ const (
 // SetScrollPhase is BK_scroll_phase.
 func (ctx *Context) SetScrollPhase(phase int) { ctx.ScrollPhase = phase }
 
+var timeBase = time.Now() // monotonic: the double-click window, as bk_time
+
 func nowSeconds() float64 {
-	return float64(time.Now().UnixNano()) * 1e-9
+	return time.Since(timeBase).Seconds()
 }

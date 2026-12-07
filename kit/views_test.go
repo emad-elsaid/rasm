@@ -250,3 +250,117 @@ func TestPopupCapFreesNewcomer(t *testing.T) {
 	require.Equal(t, maxPopups, ctx.PopupCount()) // the newcomer freed
 	require.Nil(t, overflow.Parent)
 }
+
+func TestUndoCapDropsTheOldest(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	n := NewNode("column")
+	root.Add(n)
+
+	for i := 1; i <= maxUndo+3; i++ {
+		inputBegin(ctx)
+		n.SetValue(float64(i))
+		inputEnd(ctx)
+	}
+	require.Len(t, ctx.Undo, maxUndo)
+	require.Equal(t, maxUndo, ctx.NUndo)
+	for i := range ctx.Undo {
+		require.NotNil(t, ctx.Undo[i].node, "entry %d", i)
+	}
+	// the newest steps stay: undo restores the value before the last one
+	require.True(t, ctx.UndoOnce())
+	require.InDelta(t, float64(maxUndo+2), n.Value, 0)
+}
+
+func TestSetValueComparesTheClampedValue(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	n := NewNode("column")
+	root.Add(n)
+	SetNum(n, "min", 0)
+	SetNum(n, "max", 10)
+	n.SetValueSilent(10)
+	changes := 0
+	n.OnChange = func(*Node) { changes++ }
+
+	inputBegin(ctx)
+	n.SetValue(10.4) // clamps to 10, the current value: no undo, no event
+	inputEnd(ctx)
+	require.Zero(t, ctx.NUndo)
+	require.Zero(t, changes)
+	require.InDelta(t, 10.0, n.Value, 0)
+
+	inputBegin(ctx)
+	n.SetValue(7)
+	inputEnd(ctx)
+	require.Equal(t, 1, ctx.NUndo)
+	require.Equal(t, 1, changes)
+	require.True(t, ctx.UndoOnce())
+
+	// a clamped no-op does not prune the redo tail either
+	inputBegin(ctx)
+	n.SetValue(10.4)
+	inputEnd(ctx)
+	_, redo := ctx.UndoDepth()
+	require.Equal(t, 1, redo)
+
+	// the integer round-down is compared after
+	SetNum(n, "integer", 1)
+	n.SetValueSilent(3)
+	inputBegin(ctx)
+	n.SetValue(3.4)
+	inputEnd(ctx)
+	require.InDelta(t, 3.0, n.Value, 0)
+}
+
+func TestSetValueColorClampsBeforeComparing(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	n := NewNode("column")
+	root.Add(n)
+
+	inputBegin(ctx)
+	SetColor(n, "set_value", [4]float32{1.5, -1, 0.5, 1})
+	inputEnd(ctx)
+	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
+	require.Equal(t, 1, ctx.NUndo)
+
+	inputBegin(ctx)
+	SetColor(n, "set_value", [4]float32{1.5, -1, 0.5, 1}) // the same after clamping
+	inputEnd(ctx)
+	require.Equal(t, 1, ctx.NUndo)
+}
+
+func TestEndEditClearsTheTextEdit(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	n := NewNode("column")
+	root.Add(n)
+	ctx.Focus = n
+	n.Edit = &TextEdit{}
+
+	ctx.endEdit(false)
+	require.Nil(t, ctx.Focus)
+	require.Nil(t, n.Edit)
+	require.InDelta(t, 0.0, GetNum(n, "editing"), 0)
+}
+
+func TestForgetClosesOwnedPopupsAndTooltip(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	owner := NewNode("column")
+	root.Add(owner)
+	pop := NewNode("column")
+	ctx.OpenPopup(pop, owner, nil)
+	require.Equal(t, 1, ctx.PopupCount())
+
+	ctx.TipNode = owner
+	ctx.TipShown = 1
+	ctx.LastClickNode = owner
+	ctx.forget(owner)
+
+	require.Zero(t, ctx.PopupCount())
+	require.Nil(t, ctx.TipNode)
+	require.Zero(t, ctx.TipShown)
+	require.Nil(t, ctx.LastClickNode)
+}

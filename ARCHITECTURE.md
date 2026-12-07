@@ -147,13 +147,21 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     ported.
 27. **Input: `BK_open_menu` is a package hook** (`openMenu`) until the
     menus port. `BKMenuSpec` is ported whole as `MenuItem`; the value
-    class's `bk_value_context_items`/`bk_value_wheel` fallbacks wait for
-    the value widgets.
+    class's `bk_value_context_items`, `bk_value_wheel` and
+    `bk_value_key` fallbacks wait for the value widgets. The C's
+    `char keysym[32]` truncation is not reproduced: Go keysyms are
+    full strings (only keysyms of 32+ bytes differ). The menu title is
+    `""` where the C passes NULL for an empty label.
 28. **Input: the scrollbar alpha fade (`region_scroll_update_alpha`)** is
     deferred with the scrollbar drawing; the region scroll itself
     (wheel target walk, `ScrollTake` remainder, `ScrollAtEnd`) is ported.
 29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
+30. **Views: three C branches wait for the classes that reach them.**
+    `undo_apply`/`node_text` have no textarea branch (add with the
+    textarea class), `ClosePopupsAfter` has no popover-panel body
+    hand-back (with the popover class), and `free_popup`'s
+    menu/pie close hook and `bk_owns_popup` arrive with the menus.
 
 ## Verification
 
@@ -193,21 +201,24 @@ From AGENTS.md port order. Mark only what is truly done.
    underline), measure, vmetrics, AddFont, and the embedded Inter
    (the same font bytes as upstream). Remaining: the font folder
    index for by-name platform families.
-4. **kit node tree** — **done**: Node and Class vtables, tree ops
-   with the detach/accept hooks, the ref hooks, the property model,
-   the value helpers, Context with damage bookkeeping, the hit test,
-   the scroll helpers; the theme (both Blender presets, generated),
-   the metrics and clip stack, the layout passes, the container
-   classes (column, row, split, grid), label, separator, box, the
-   text-in-rect with ellipsis, the draw tree; the undo stack
+4. **kit node tree** — **done, re-reviewed**: Node and Class
+   vtables, tree ops with the detach/accept hooks, the ref hooks, the
+   property model, the value helpers, Context with damage bookkeeping,
+   the hit test, the scroll helpers; the theme (both Blender presets,
+   generated), the metrics and clip stack, the layout passes, the
+   container classes (column, row, split, grid), label, separator,
+   box, the text-in-rect with ellipsis, the draw tree; the undo stack
    (interaction grouping, the typing-burst collapse, undo_forget),
    the scrolled views (view_of, fractions, the xview/yview keys,
    bk_views_check), and the popup stack (nesting, close-after, the
-   cap). Deferred within the phase: the animation list (with the
-   panel classes that use it) and popup placement (with the input
-   port). One subagent re-review of views.go is owed: the scheduled
-   review hit the provider's usage limit; a manual pass found and
-   fixed the two real deviations.
+   cap). The owed views.go re-review found and fixed: the undo cap's
+   off-by-one (a nil entry and unbounded growth), forget not closing
+   owned popups or clearing the tooltip/last click, the popup's parent
+   assignment, the move-to rounding, the global view-watcher counter,
+   the 128-notify cap, the unconditional host request, and the
+   clamp-before-compare in the value/color setters. Deferred within
+   the phase: the animation list (with the panel classes that use
+   it) and popup placement (with its class).
 5. **kit input rules** — **done, under review**: `hit_all`/`set_hover`/
    `update_cursor`, press with the double-click window, drag threshold,
    release with the menu drag-pick and continuous warp-back, cancel and

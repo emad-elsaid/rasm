@@ -637,21 +637,23 @@ func (n *Node) ClampValue(v float64) float64 {
 // SetValueSilent is bk_set_value_silent: clamp + store, relayout and
 // redraw, no notify.
 func (n *Node) SetValueSilent(v float64) {
+	v = n.ClampValue(v)
 	if v == n.Value {
 		return
 	}
-	n.Value = n.ClampValue(v)
+	n.Value = v
 	relayout(n)
 	invalidate(n)
 }
 
 // SetValue is bk_set_value: clamp, relayout and notify, only on change.
 func (n *Node) SetValue(v float64) {
+	v = n.ClampValue(v)
 	if v == n.Value {
 		return
 	}
 	recordUndo(n, 0)
-	n.Value = n.ClampValue(v)
+	n.Value = v
 	relayout(n)
 	changed(n)
 }
@@ -701,6 +703,9 @@ func setNum(n *Node, key string, v float64) bool {
 	if (key[0] == 'x' || key[0] == 'y') && viewSetNum(n, key, v) {
 		return true
 	}
+	if key == "viewevents" && v != 0 { // the C counts the set, before the unchanged test
+		viewWatchers++
+	}
 	for _, fp := range flagProps {
 		if key == fp.key {
 			on := v != 0
@@ -714,11 +719,6 @@ func setNum(n *Node, key string, v float64) bool {
 			}
 			if fp.relayout {
 				relayout(n)
-			}
-			if key == "viewevents" && on {
-				if ctx := n.Ctx(); ctx != nil {
-					ctx.viewEventsSeen = true
-				}
 			}
 			if key == "enabled" || key == "visible" {
 				if ctx := n.Ctx(); ctx != nil && !on {
@@ -1050,9 +1050,13 @@ func SetColor(n *Node, key string, c [4]float32) bool {
 		invalidate(n)
 		return true
 	case "set_value": // the notifying setter, undo kind 2
-		if n.Color != c {
+		var v [4]float32
+		for k := range v {
+			v[k] = clampf(c[k], 0, 1)
+		}
+		if v != n.Color {
 			recordUndo(n, 2)
-			n.Color = c
+			n.Color = v
 			stale(n)
 			changed(n)
 		}
