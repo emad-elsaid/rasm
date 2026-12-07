@@ -861,7 +861,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			if inPopup {
 				ctx.ClosePopups()
 			}
-			openMenu(ctx, n, items, n.Label, x, y)
+			openMenu(ctx, n, items, n.Label, "", x, y)
 			return 1
 		}
 	}
@@ -897,8 +897,9 @@ func collectContextItems(n *Node) []MenuItem {
 	return items
 }
 
-// openMenu is the menus port's BK_open_menu; a no-op until then.
-var openMenu = func(ctx *Context, owner *Node, items []MenuItem, label string, x, y int) {}
+// openMenu is the menus port's BK_open_menu plus bk_menu_new's current
+// item; a no-op until then.
+var openMenu = func(ctx *Context, owner *Node, items []MenuItem, label, current string, x, y int) {}
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {

@@ -278,8 +278,8 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	var opened *Node
-	openMenu = func(c *Context, owner *Node, items []MenuItem, label string, x, y int) { opened = owner }
-	defer func() { openMenu = func(*Context, *Node, []MenuItem, string, int, int) {} }()
+	openMenu = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) { opened = owner }
+	defer func() { openMenu = func(*Context, *Node, []MenuItem, string, string, int, int) {} }()
 
 	cls := &Class{Name: "menu-items", Flags: ClsInteractive,
 		ContextItems: func(n *Node) []MenuItem {

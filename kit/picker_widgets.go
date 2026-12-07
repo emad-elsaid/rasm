@@ -74,8 +74,12 @@ func pickerDropdownActivate(n *Node) {
 	if n.Flags&NFHTML != 0 {
 		title = "" // the browser select has no menu title
 	}
-	// The C menu copies the items; openMenu owns its slice.
-	openMenu(ctx, n, items, title, 0, 0) // no at position: placement is the menu's
+	// the C menu copies the items and marks the current one; openMenu owns its slice
+	current := itemText(n, int(n.Value))
+	if n.Flags&NFHTML != 0 {
+		current = ""
+	}
+	openMenu(ctx, n, items, title, current, 0, 0) // no at position: placement is the menu's
 }
 
 func pickerDropdownPress(n *Node, e *Event) int {
@@ -523,7 +527,7 @@ func pickerMenubuttonFree(n *Node) {
 func pickerMenubuttonOpen(n *Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-			openMenu(ctx, n, d.items, "", 0, 0) // no at position: placement is the menu's
+			openMenu(ctx, n, d.items, "", "", 0, 0) // no at position: placement is the menu's
 		}
 	}
 }

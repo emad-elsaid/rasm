@@ -23,26 +23,29 @@ func pickerRig(t *testing.T) (*Context, *Node) {
 }
 
 func captureOpenMenu(t *testing.T) *[]struct {
-	owner *Node
-	items []MenuItem
-	label string
-	x, y  int
+	owner   *Node
+	items   []MenuItem
+	label   string
+	current string
+	x, y    int
 } {
 	t.Helper()
 	var calls []struct {
-		owner *Node
-		items []MenuItem
-		label string
-		x, y  int
+		owner   *Node
+		items   []MenuItem
+		label   string
+		current string
+		x, y    int
 	}
 	old := openMenu
-	openMenu = func(ctx *Context, owner *Node, items []MenuItem, label string, x, y int) {
+	openMenu = func(ctx *Context, owner *Node, items []MenuItem, label, current string, x, y int) {
 		calls = append(calls, struct {
-			owner *Node
-			items []MenuItem
-			label string
-			x, y  int
-		}{owner, items, label, x, y})
+			owner   *Node
+			items   []MenuItem
+			label   string
+			current string
+			x, y    int
+		}{owner, items, label, current, x, y})
 	}
 	t.Cleanup(func() { openMenu = old })
 	return &calls
@@ -106,6 +109,7 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 	c := (*calls)[0]
 	require.Equal(t, dd, c.owner)
 	require.Equal(t, "Mode", c.label)
+	require.Equal(t, "Two", c.current) // the selected row is highlighted by the menu
 	require.Len(t, c.items, 2)
 	require.Equal(t, "One", c.items[0].Text)
 	require.Equal(t, "Two", c.items[1].Text)
@@ -390,4 +394,14 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	bar.Class.Draw(bar)
 	px := pixel(r, bar.W/2, bar.H/2)
 	require.Equal(t, RGBA(activeTheme.HeaderBg), RGBA(pixelRGB(px)))
+}
+
+func TestSwatchPressIsInertUntilTheColorPicker(t *testing.T) {
+	ctx, root := pickerRig(t)
+	sw := NewNode("swatch")
+	root.Add(sw)
+	ctx.Layout()
+	// bk_picker_new (kit_color.c) is not ported: the press opens nothing
+	require.Equal(t, 1, sw.Class.Press(sw, &Event{}))
+	require.Zero(t, ctx.PopupCount())
 }

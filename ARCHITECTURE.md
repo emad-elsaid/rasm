@@ -166,9 +166,14 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 28. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
     called from motion); the region scroll itself (wheel target walk,
     `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
-29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
+29. **Color wells open no picker yet.** `bk_picker_new` (`kit_color.c`)
+    is not ported, so a swatch's activate is inert until the color
+    picker class lands; its press still consumes the click. The
+    dropdown's opened menu receives the current item (`openMenu`'s
+    `current`) even though the menu implementation is a hook.
+30. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
-30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
+31. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
     bitmaps are cached exactly like `svg_bitmap`'s 1024-slot SVG_CACHE
     (colored icons kept, mono icons turned into a tinted coverage mask),
     fitted with imb_svg_rasterize's one float32 uniform scale and ceil'd
@@ -181,7 +186,7 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     rasterize. BUI's vector icon tables are generated from
     `kit_icons_data.c`; `IconImage` returns the cached pixmap instead of
     the C's fresh copy.
-31. **Views: three C branches wait for the classes that reach them.**
+32. **Views: three C branches wait for the classes that reach them.**
     `undo_apply`/`node_text` have no textarea branch (add with the
     textarea class), `ClosePopupsAfter` has no popover-panel body
     hand-back (with the popover class), and `free_popup`'s
