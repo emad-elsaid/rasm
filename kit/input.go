@@ -885,7 +885,10 @@ const maxContextItems = 16 // BKMenuSpec items[16]
 
 func collectContextItems(n *Node) []MenuItem {
 	if n.Class.ContextItems == nil {
-		return nil // bk_value_context_items arrives with the value class
+		if n.Class.Flags&ClsValue != 0 {
+			return ValueContextItems(n)
+		}
+		return nil
 	}
 	items := n.Class.ContextItems(n)
 	if len(items) > maxContextItems {
@@ -1000,13 +1003,8 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 }
 
 // nodeKey is bk_node_key: the class's handler, else the value
-// shortcuts (the value class arrives with the widgets port).
-func (n *Node) nodeKey(e *Event) bool {
-	if n.Class.Key != nil && n.Class.Key(n, e) != 0 {
-		return true
-	}
-	return false
-}
+// shortcuts.
+func (n *Node) nodeKey(e *Event) bool { return NodeKey(n, e) }
 
 // wheelTarget is bk_wheel_target: hit_all, else the deepest
 // non-interactive node so containers can scroll.
@@ -1046,6 +1044,8 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 			if n.Class.Wheel(n, &e) != 0 {
 				return 1
 			}
+		} else if n.Class.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0 {
+			return 1
 		}
 	}
 	// the region scroll: content taller than the view

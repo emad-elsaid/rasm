@@ -284,6 +284,38 @@ func maskedWidth(s string, n int, mask string, bold bool) float32 {
 	return TextWidth(MaskText(s, n, mask), bold)
 }
 
+// TeDraw is bk_te_draw: selection, masked text, scroll and the caret.
+func TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
+	p := Pad()
+	inner := fmaxf(1, float32(rect.W()-2*p))
+	mask := te.maskString()
+	textPx := maskedWidth(te.Text, te.Caret, mask, false)
+	caretPx := textPx // bk_ime_caret_offset: the IME composition port is deferred
+	if caretPx-te.Scroll > inner {
+		te.Scroll = caretPx - inner
+	} else if caretPx-te.Scroll < 0 {
+		te.Scroll = caretPx
+	}
+	tx := float32(rect.Xmin+p) - te.Scroll
+	h := float32(rect.H())
+	ClipPush(rect.Xmin+1, rect.Ymin, rect.W()-2, rect.H())
+	if a, b, ok := te.selection(); ok {
+		sx := tx + maskedWidth(te.Text, a, mask, false)
+		sw := maskedWidth(te.Text, b, mask, false) - maskedWidth(te.Text, a, mask, false)
+		m := 0.15 * h
+		Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, activeTheme.Selection)
+	}
+	if mask != "" {
+		TextOut(tx, TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
+	} else {
+		TextOut(tx, TextBaseline(*rect), te.Text[:clampi(te.Len, 0, len(te.Text))], color, false)
+	}
+	m := 0.2 * h
+	Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, fmaxf(1, floorf(0.1*float32(Unit())+0.5)),
+		h-2*m, activeTheme.Cursor)
+	ClipPop()
+}
+
 // -- clipboard ---------------------------------------------------------
 
 var globalClipboard string

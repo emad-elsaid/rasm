@@ -265,9 +265,13 @@ From AGENTS.md port order. Mark only what is truly done.
    `kit/drag_toggle.go`; progress, button, checkbox, toggle and
    decorator are in `kit/leaf_widgets.go`. Remaining:
    masked text, then the widget classes of `kit_widgets.c`
-   (the value widgets number/slider/text/search/hotkey on the ported
-   text edit core, dropdown/enum/swatch/popover/menubutton/menubar/meter,
-   and the sidebar regions).
+   (the sidebar regions; the pickers open through the openMenu hook and
+   the HTML look is deferred). The value widgets are in:
+   `kit/number_widgets.go` (number/slider: snap, drag, multi-drag,
+   Ctrl+click editing), `kit/text_widgets.go` (text/search/hotkey),
+   `kit/picker_widgets.go` (dropdown/enum/swatch/popover/menubutton/
+   menubar), `kit/meter.go`; the text edit core and its drawing are in
+   `kit/textedit.go`.
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade

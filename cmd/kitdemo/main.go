@@ -76,6 +76,36 @@ func main() {
 	pr.Factor = 0.6
 	pr.Text = "60%"
 	body.Add(pr)
+
+	valueRow := kit.NewNode("row")
+	num := kit.NewNode("number")
+	kit.SetNum(num, "min", 0)
+	kit.SetNum(num, "max", 100)
+	num.Value = 42
+	num.Weight = 0
+	sl := kit.NewNode("slider")
+	kit.SetNum(sl, "min", 0)
+	kit.SetNum(sl, "max", 1)
+	sl.Value = 0.4
+	sl.Weight = 0
+	tx := kit.NewNode("text")
+	tx.Text = "Type here"
+	tx.Weight = 0
+	dd := kit.NewNode("dropdown")
+	dd.Items.V = []string{"Choice"}
+	dd.Weight = 0
+	sw := kit.NewNode("swatch")
+	sw.Label = "Color"
+	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
+	sw.Weight = 0
+	valueRow.Add(num)
+	valueRow.Add(sl)
+	valueRow.Add(tx)
+	valueRow.Add(dd)
+	body.Add(valueRow)
+	swRow := kit.NewNode("row")
+	swRow.Add(sw)
+	body.Add(swRow)
 	root.Add(p1)
 
 	p2 := kit.NewNode("panel")
@@ -99,6 +129,9 @@ func main() {
 	fmt.Printf("button=%d,%d,%d,%d check=%d,%d,%d,%d toggle=%d,%d,%d,%d dec=%d,%d,%d,%d progress=%d,%d,%d,%d\n",
 		btn.X, btn.Y, btn.W, btn.H, cb.X, cb.Y, cb.W, cb.H, tg.X, tg.Y, tg.W, tg.H,
 		dec.X, dec.Y, dec.W, dec.H, pr.X, pr.Y, pr.W, pr.H)
+	fmt.Printf("number=%d,%d,%d,%d slider=%d,%d,%d,%d text=%d,%d,%d,%d dropdown=%d,%d,%d,%d swatch=%d,%d,%d,%d\n",
+		num.X, num.Y, num.W, num.H, sl.X, sl.Y, sl.W, sl.H, tx.X, tx.Y, tx.W, tx.H,
+		dd.X, dd.Y, dd.W, dd.H, sw.X, sw.Y, sw.W, sw.H)
 	img := r.Image()
 	f, err := os.Create("/tmp/opencode/kit-demo.png")
 	if err != nil {

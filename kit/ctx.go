@@ -7,6 +7,9 @@ package kit
 
 import "github.com/emad-elsaid/bui-go/gpu"
 
+// MaxMulti is BK_MAX_MULTI: the multi-drag collects at most this many.
+const MaxMulti = 32
+
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
 	Root   *Node
@@ -15,6 +18,11 @@ type Context struct {
 	User   any // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
+
+	// multi-drag over number fields (BKContext's multi/multi_start/nmulti/multi_x0)
+	Multi      []*Node
+	MultiStart []float64
+	MultiX0    int
 
 	// input state (the C's BKContext pointer/press fields)
 	PointerX, PointerY      int
