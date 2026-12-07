@@ -1,0 +1,100 @@
+// Tests for the panel class.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestPanelInitAndMeasure(t *testing.T) {
+	p := NewNode("panel")
+	require.NotNil(t, p)
+	body := panelBody(p)
+	require.NotNil(t, body)
+	require.Equal(t, p, body.Parent)
+	require.Equal(t, iround(0.4*float32(Unit())), body.Padding)
+	require.InDelta(t, 1.0, p.Value, 0)
+
+	p.Text = "Header"
+	panelBody(p).Add(labelNode("content"))
+	w, h := Natural(p)
+	require.Greater(t, w, 0)
+	require.Greater(t, h, panelHeaderH(p))
+	require.True(t, panelIsPanel(p))
+}
+
+func TestPanelToggle(t *testing.T) {
+	SetAnimations(false)
+	defer SetAnimations(true)
+	p := NewNode("panel")
+	p.Text = "P"
+	panelBody(p).Add(labelNode("content"))
+	root := NewNode("column")
+	root.Add(p)
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 200
+	_ = ctx
+
+	Arrange(p, 0, 0, 200, 200)
+	panelSetOpen(p, false)
+	require.NotZero(t, p.Flags&NFCollapsed)
+	require.InDelta(t, 0.0, p.Value, 0)
+	Arrange(p, 0, 0, 200, 200)
+	require.Zero(t, panelBody(p).Flags&NFVisible)
+
+	panelSetOpen(p, true)
+	Arrange(p, 0, 0, 200, 200)
+	require.NotZero(t, panelBody(p).Flags&NFVisible)
+	require.Zero(t, p.Flags&NFCollapsed)
+	require.InDelta(t, 1.0, p.Value, 0)
+	_, h := Natural(p)
+	require.Greater(t, h, panelHeaderH(p))
+}
+
+func TestPanelDrawsBackdrop(t *testing.T) {
+	r := drawRig(200, 120)
+	p := NewNode("panel")
+	p.Text = "Panel"
+	panelBody(p).Add(labelNode("body content"))
+	root := NewNode("column")
+	root.Add(p)
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 120
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 120
+	ctx.Layout()
+	require.Greater(t, p.H, 0)
+	DrawTree(root)
+
+	// the header is the theme's panel header color
+	hp := pixel(r, p.X+p.W-20, p.Y+4)
+	hc := RGBA(activeTheme.PanelHeader)
+	require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
+
+	// the open body is the panel back color
+	bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
+	bc := RGBA(activeTheme.PanelBack)
+	require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
+}
+
+func TestPanelDragReorders(t *testing.T) {
+	root := NewNode("column")
+	a, b := NewNode("panel"), NewNode("panel")
+	a.Text, b.Text = "A", "B"
+	root.Add(a)
+	root.Add(b)
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 400
+	ctx.Layout()
+	require.Equal(t, a, root.Kids[0])
+
+	a.DragMode = 1
+	a.DragOrig = 0
+	// drag A below B's middle
+	panelDrag(a, &Event{X: 10, Y: b.Y + b.H - 1})
+	require.Equal(t, b, root.Kids[0])
+	require.Equal(t, a, root.Kids[1])
+	panelRelease(a, &Event{})
+	require.Zero(t, a.DragMode)
+}

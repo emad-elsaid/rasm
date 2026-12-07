@@ -40,6 +40,11 @@ type Context struct {
 	ScrollAlpha             int
 	Raster                  *gpu.Raster
 
+	// the drag-toggle smear (bk_start_drag_toggle/drag_toggle_segment)
+	DtGroup, DtValue, DtActive int
+	DtInitX, DtInitY           int
+	DtLastX, DtLastY           int
+
 	// the animation list (bk_anim_start/anim_step)
 	Anim      []*Node
 	AnimStart []float64

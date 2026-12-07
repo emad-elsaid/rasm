@@ -119,3 +119,13 @@ func maxf(a, b float32) float32 {
 // Animating is BK_animating for the node animations (custom nodes and
 // touch motions arrive with their ports).
 func (ctx *Context) Animating() bool { return len(ctx.Anim) > 0 }
+
+// AnimRunning is bk_anim_running: n is in the animation list.
+func (ctx *Context) AnimRunning(n *Node) bool {
+	for _, a := range ctx.Anim {
+		if a == n {
+			return true
+		}
+	}
+	return false
+}

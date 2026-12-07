@@ -1,0 +1,83 @@
+// Kit demo: a real node tree rendered through Context.Render, for
+// visual verification of the panel/tabs/scroll classes.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"fmt"
+	"image/png"
+	"os"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+func label(text string) *kit.Node {
+	n := kit.NewNode("label")
+	n.Text = text
+	return n
+}
+
+func main() {
+	const W, H = 480, 360
+	r := gpu.NewRaster(W, H)
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
+	kit.SetAnimations(false)
+	kit.Active = kit.Draw{R: r}
+	kit.ClipReset(W, H)
+
+	p1 := kit.NewNode("panel")
+	p1.Text = "First Panel"
+	body := p1.Ext.(*kit.Node)
+	body.Add(label("A label in the first panel"))
+
+	tabs := kit.NewNode("tabs")
+	tabs.Items.V = []string{"Tab A", "Tab B"}
+	pageA := kit.NewNode("column")
+	pageA.Add(label("page A content"))
+	pageB := kit.NewNode("column")
+	pageB.Add(label("page B content"))
+	tabs.Add(pageA)
+	tabs.Add(pageB)
+	body.Add(tabs)
+
+	sc := kit.NewNode("scroll")
+	sc.Rows = 3
+	tall := kit.NewNode("column")
+	for i := 0; i < 6; i++ {
+		tall.Add(label(fmt.Sprintf("scroll row %d", i+1)))
+	}
+	sc.Add(tall)
+	body.Add(sc)
+	root.Add(p1)
+
+	p2 := kit.NewNode("panel")
+	p2.Text = "Collapsed"
+	p2.Flags |= kit.NFCollapsed
+	p2.Ext.(*kit.Node).Add(label("hidden body"))
+	root.Add(p2)
+
+	sb := kit.NewNode("scrollbar")
+	sb.HeightUnits = 6
+	sb.Weight = 0 // natural width in the row
+	sb.Value, sb.Factor = 0.25, 0.5
+	row := kit.NewNode("row")
+	row.Add(sb)
+	root.Add(row)
+
+	ctx.Render(r, W, H, true)
+	fmt.Printf("panel1=%d,%d,%d,%d panel2=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d sb=%d,%d,%d,%d\n",
+		p1.X, p1.Y, p1.W, p1.H, p2.X, p2.Y, p2.W, p2.H,
+		tabs.X, tabs.Y, tabs.W, tabs.H, sc.X, sc.Y, sc.W, sc.H, sb.X, sb.Y, sb.W, sb.H)
+	img := r.Image()
+	f, err := os.Create("/tmp/opencode/kit-demo.png")
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		panic(err)
+	}
+	fmt.Println("wrote /tmp/opencode/kit-demo.png")
+}

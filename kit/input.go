@@ -591,6 +591,11 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 				nodeEvent(ctx.Grab, EvMotion, mods, &e)
 			}
 		}
+		if ctx.DtActive != 0 { // Blender: drag across toggles
+			if ctx.dragToggleSegment(x, y) != 0 {
+				changed = 1
+			}
+		}
 		if ctx.Grab == nil { // the drag handler may have closed things
 			return 1
 		}
@@ -708,6 +713,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 // it outside, no release event, no menu pick.
 func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	wasContinuous := ctx.continuous(mods)
+	ctx.DtActive = 0
 	vx, vy := x+ctx.OffX, y+ctx.OffY
 	grab := ctx.Grab
 	if grab != nil && grab.Enabled() {
