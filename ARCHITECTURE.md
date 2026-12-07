@@ -494,11 +494,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     finishes (`screenChanged`), as the C's notifiers are.
 
 62. **`BLI_rcti_isect`'s aliasing is preserved.** The C passes the same
-    rect as source and destination; when they miss, the destination is
-    left untouched. Go's `Rcti.Isect` returns the zero rect on miss, so
-    the two region-layout sites that alias (the floating HUD's clamp
-    and its minimum-size test) write the result only when `ok`. Do not
-    "simplify" this: it is what upstream does.
+    rect as source and destination; on a miss it zeroes the destination
+    (BLI_rcti_isect writes 0,0,0,0 and returns false), which collapses
+    the floating HUD's rect and sets its SIZE_CLAMP/TOO_SMALL flags. Go's
+    `Rcti.Isect` returns the zero rect with `ok=false`, and the two
+    region-layout sites assign unconditionally, so they match.
 
 63. **String comparison uses unsigned bytes.** `BLI_strcasecmp` and
     `BLI_strcasecmp_natural` compare C `char`s, which are signed on
@@ -556,6 +556,23 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `BK_sound_free`, `BK_tray_free`, `BK_file_dialog_free`). The video
     node still sizes and draws its poster still, as
     `bk_video_frame`'s poster fallback does.
+
+71. **Two C over-reads are guarded.** `image_keep` can compute
+    `ix1/iy1` past the image when a fractional source rect rounds up
+    (`sx+sw` just above the width); C then samples the next row (inside
+    the allocation except on the last row), Go clamps to `W-1/H-1`.
+    `BLI_str_find_next_char_utf8` does not advance at a NUL byte, so the
+    cursor-step loop can spin; Go's `utf8` decode advances one byte.
+    Both only matter for inputs C treats as malformed (fractional rects
+    beyond the bounds, embedded NULs).
+
+72. **Text: CSS-list fallback uses registered faces.** A family list
+    (`"Inter, Foo"`) resolves the first existing entry as the primary
+    and the rest as per-glyph fallbacks (`list_fallback`), kerning only
+    within one face, so a rune the primary lacks uses the next face
+    that has it. The system font index (and with it script/emoji
+    fallback and `FontHanJA`/`FontHanKO`) stays deferred (dev. 24); a
+    code point no registered face has draws the primary's `.notdef`.
 
 70. **A node's text is always a string, never NULL.** The C's `"text"`
     starts NULL, so `set_str("text", "")` on a fresh node is a change

@@ -401,10 +401,8 @@ func regionRectCalc(area *areaData, regions []*Node, index int, remainder,
 		region.WinRct.Ymin = margin.Ymin + region.OffsetY
 		region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
 		region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-		// BLI_rcti_isect leaves the destination alone when they miss
-		if isect, ok := region.WinRct.Isect(margin); ok {
-			region.WinRct = isect
-		}
+		// BLI_rcti_isect zeroes the destination on a miss (aliased here)
+		region.WinRct, _ = region.WinRct.Isect(margin)
 		if region.WinRct.SizeX() != prefSizeX-1 {
 			region.Flag |= RgnFlagSizeClampX
 		}
@@ -413,9 +411,7 @@ func regionRectCalc(area *areaData, regions []*Node, index int, remainder,
 		}
 		test := core.Rcti{Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + Unit(),
 			Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + Unit()}
-		if isect, ok := test.Isect(margin); ok {
-			test = isect
-		}
+		test, _ = test.Isect(margin) // zeroed on a miss, as the C
 		if test.SizeX() < Unit() || test.SizeY() < Unit() {
 			region.Flag |= RgnFlagTooSmall
 		}

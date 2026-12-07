@@ -33,6 +33,7 @@ const (
 	FontItalic    = 1 << 1
 	FontUnderline = 1 << 2
 	// Han characters draw as Japanese / Korean by their run's language.
+	// The system faces they select await the font-folder index (dev. 24).
 	FontHanJA = 1 << 4
 	FontHanKO = 1 << 5
 )
@@ -92,16 +93,25 @@ func AddFont(family string, flags int, data []byte) bool {
 
 // fontSlot is a (family list, size, style) resolved to a face.
 type fontSlot struct {
-	family   string
-	flags    int
-	px       int
-	face     font.Face
-	sfnt     *opentype.Font
-	ppem     fixed.Int26_6
-	ascent   int
-	height   int
-	synth    int // BOLD / ITALIC the face lacks
-	embolden float32
+	family    string
+	flags     int
+	px        int
+	face      font.Face
+	sfnt      *opentype.Font
+	ppem      fixed.Int26_6
+	primary   *fontFace
+	fallbacks []*fontFace // the rest of the CSS list, in order
+	ascent    int
+	height    int
+	synth     int // BOLD / ITALIC the face lacks
+	embolden  float32
+}
+
+// fontFace is one face of a slot's font list (list_fallback).
+type fontFace struct {
+	face font.Face
+	sfnt *opentype.Font
+	ppem fixed.Int26_6
 }
 
 const (
@@ -112,30 +122,57 @@ const (
 
 var gSlots []*fontSlot
 
-// resolveFont finds a registered font by a family name: the exact
-// style first, then any style of the same family, as the C's
-// face_lookup does. A missing style is synthesized by the slot.
-func resolveFont(family string, flags int) *registeredFont {
+// resolveFonts resolves a CSS family list "A, B, C" to registered
+// faces in order (list_entry). Generic/keyword families are the
+// embedded Inter; unknown names are skipped. The first face is the
+// primary, the rest are per-glyph fallbacks.
+func resolveFonts(family string, flags int) []*registeredFont {
 	style := flags & (FontBold | FontItalic)
-	// the family may be a CSS list "A, B, C": the first found draws
-	for _, name := range strings.Split(family, ",") {
-		name = strings.Trim(name, " \t\"'")
-		if name == "" {
-			continue
-		}
-		for pass := 0; pass < 2; pass++ {
-			for _, r := range gRegistered {
-				if !strings.EqualFold(r.family, name) {
-					continue
-				}
-				if pass == 0 && r.flags&(FontBold|FontItalic) != style {
-					continue
-				}
-				return r
+	var out []*registeredFont
+	seen := func(r *registeredFont) bool {
+		for _, x := range out {
+			if x == r {
+				return true
 			}
 		}
+		return false
 	}
-	return interFont()
+	for _, name := range strings.Split(family, ",") {
+		name = strings.Trim(name, " \t\"'")
+		var found *registeredFont
+		if name == "" || isGenericFamily(name) {
+			found = interFont()
+		} else {
+			for pass := 0; pass < 2 && found == nil; pass++ {
+				for _, r := range gRegistered {
+					if !strings.EqualFold(r.family, name) {
+						continue
+					}
+					if pass == 0 && r.flags&(FontBold|FontItalic) != style {
+						continue
+					}
+					found = r
+					break
+				}
+			}
+		}
+		if found != nil && !seen(found) {
+			out = append(out, found)
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, interFont())
+	}
+	return out
+}
+
+// isGenericFamily is list_entry's keyword mapping to the embedded face.
+func isGenericFamily(name string) bool {
+	switch strings.ToLower(name) {
+	case "inter", "sans-serif", "sans", "system-ui", "ui-sans-serif", "serif", "monospace", "tkdefaultfont":
+		return true
+	}
+	return false
 }
 
 func openSlot(family string, flags int, size float32) *fontSlot {
@@ -158,10 +195,11 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 			return s
 		}
 	}
-	r := resolveFont(key, flags)
-	if r == nil {
+	list := resolveFonts(key, flags)
+	if len(list) == 0 {
 		return nil
 	}
+	r := list[0]
 	if len(gSlots) >= maxFontSlots { // fonts_flush at MAX_FONTS
 		gSlots = gSlots[:0]
 		gRuns = map[runKey]*TextRun{}
@@ -183,6 +221,18 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 		sfnt:   pf,
 		ppem:   fixed.I(px),
 		synth:  synth,
+	}
+	s.primary = &fontFace{face: face, sfnt: pf, ppem: fixed.I(px)}
+	for _, fb := range list[1:] { // list_fallback loads only used faces
+		fpf := opentypeMustParse(fb.src)
+		if fpf == nil {
+			continue
+		}
+		ff, err := opentype.NewFace(fpf, &opentype.FaceOptions{Size: float64(px), DPI: 72})
+		if err != nil {
+			continue
+		}
+		s.fallbacks = append(s.fallbacks, &fontFace{face: ff, sfnt: fpf, ppem: fixed.I(px)})
 	}
 	if synth&FontBold != 0 {
 		if px < 24 {
@@ -253,6 +303,26 @@ func runGet(s *fontSlot, text string) *TextRun {
 	return e
 }
 
+// faceFor is glyph_walk's per-glyph choice: the primary when it has the
+// code point, else the first list fallback that does.
+func (s *fontSlot) faceFor(r rune) *fontFace {
+	if s.primary == nil || s.sfnt == nil {
+		return s.primary
+	}
+	if g, err := s.sfnt.GlyphIndex(nil, r); err == nil && g != 0 {
+		return s.primary
+	}
+	for _, f := range s.fallbacks {
+		if f.sfnt == nil {
+			continue
+		}
+		if g, err := f.sfnt.GlyphIndex(nil, r); err == nil && g != 0 {
+			return f
+		}
+	}
+	return s.primary
+}
+
 // walkRune applies glyph_walk's pre-filter: tab draws as a space;
 // variation selectors and zero-width joiners draw nothing at all.
 func walkRune(r rune) (rune, bool) {
@@ -279,17 +349,19 @@ func (s *fontSlot) emboldenStep() fixed.Int26_6 {
 func measureRun(s *fontSlot, text string) float32 {
 	pen := fixed.I(0)
 	prev := rune(-1)
+	var prevFace *fontFace
 	for _, r := range text {
 		r, ok := walkRune(r)
 		if !ok {
 			continue
 		}
-		if prev >= 0 {
-			pen += s.face.Kern(prev, r)
+		face := s.faceFor(r)
+		if prev >= 0 && face == prevFace { // glyph_walk kerns within a face only
+			pen += face.face.Kern(prev, r)
 		}
-		pen += s.glyphAdvance(r)
+		pen += s.advanceFor(face, r)
 		pen += s.emboldenStep()
-		prev = r
+		prev, prevFace = r, face
 	}
 	return float32(math.Floor(float64(flt26(pen)) + 0.5))
 }
@@ -299,11 +371,15 @@ func flt26(v fixed.Int26_6) float32 { return float32(v) / 64 }
 // glyphAdvance is glyph_walk's advance: a rune the face lacks uses the
 // .notdef glyph's advance (index 0), not zero.
 func (s *fontSlot) glyphAdvance(r rune) fixed.Int26_6 {
-	if a, ok := s.face.GlyphAdvance(r); ok {
+	return s.advanceFor(s.faceFor(r), r)
+}
+
+func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
+	if a, ok := f.face.GlyphAdvance(r); ok {
 		return a
 	}
-	if s.sfnt != nil {
-		if a, err := s.sfnt.GlyphAdvance(nil, 0, s.ppem, font.HintingNone); err == nil {
+	if f.sfnt != nil {
+		if a, err := f.sfnt.GlyphAdvance(nil, 0, f.ppem, font.HintingNone); err == nil {
 			return a
 		}
 	}
@@ -375,7 +451,7 @@ func (e *TextRun) build() {
 		if !ok {
 			continue
 		}
-		if bounds, _, ok2 := s.face.GlyphBounds(r); ok2 {
+		if bounds, _, ok2 := s.faceFor(r).face.GlyphBounds(r); ok2 {
 			if ga := ceil26(-bounds.Min.Y); ga > above {
 				above = ga
 			}
@@ -393,6 +469,7 @@ func (e *TextRun) build() {
 	// rasterizes at the sub-pixel dot, as the C's quarter-pixel phases
 	pen := fixed.I(0)
 	prev := rune(-1)
+	var prevFace *fontFace
 	dot := fixed.Point26_6{X: fixed.I(pad), Y: fixed.I(above)}
 	white := image.NewUniform(color.Gray{255})
 	for _, r := range e.text {
@@ -400,23 +477,24 @@ func (e *TextRun) build() {
 		if !ok {
 			continue
 		}
-		if prev >= 0 {
-			pen += s.face.Kern(prev, r)
+		face := s.faceFor(r)
+		if prev >= 0 && face == prevFace {
+			pen += face.face.Kern(prev, r)
 		}
 		dot.X = fixed.I(pad) + pen
-		_, haveAdv := s.face.GlyphAdvance(r)
-		dr, glyphMask, maskp, advance, ok2 := s.face.Glyph(dot, r)
+		_, haveAdv := face.face.GlyphAdvance(r)
+		dr, glyphMask, maskp, advance, ok2 := face.face.Glyph(dot, r)
 		if haveAdv && ok2 {
 			draw.DrawMask(dst, dr, white, image.Point{}, glyphMask, maskp, draw.Over)
 		} else {
 			// the face lacks the rune: glyph_walk advances by .notdef and
 			// be_build draws its box
-			s.notdefBox(dst, dot.X, fixed.I(above), s.glyphAdvance(r))
-			advance = s.glyphAdvance(r)
+			s.notdefBox(dst, dot.X, fixed.I(above), s.advanceFor(face, r))
+			advance = s.advanceFor(face, r)
 		}
 		pen += advance
 		pen += s.emboldenStep()
-		prev = r
+		prev, prevFace = r, face
 	}
 
 	mask := dst.Pix
