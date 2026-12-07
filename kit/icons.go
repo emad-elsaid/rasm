@@ -11,6 +11,7 @@ package kit
 import (
 	"bytes"
 	"image"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -135,10 +136,23 @@ func rasterizeSVG(svg string, size int) *image.RGBA {
 	if err != nil {
 		return nil
 	}
-	icon.SetTarget(0, 0, float64(size), float64(size))
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
-	scanner := rasterx.NewScannerGV(size, size, img, img.Bounds())
-	dasher := rasterx.NewDasher(size, size, scanner)
+	// imb_svg_rasterize: one uniform scale that fits both sides
+	w, h := size, size
+	if vb := icon.ViewBox; vb.W > 0 && vb.H > 0 {
+		scale := math.Min(float64(size)/vb.W, float64(size)/vb.H)
+		w = int(math.Ceil(vb.W * scale))
+		h = int(math.Ceil(vb.H * scale))
+	}
+	if w < 1 {
+		w = 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	icon.SetTarget(0, 0, float64(w), float64(h))
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
+	dasher := rasterx.NewDasher(w, h, scanner)
 	icon.Draw(dasher, 1)
 	return img
 }
@@ -163,29 +177,30 @@ func svgBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 	if img == nil {
 		return nil
 	}
-	pix := make([]uint32, size*size)
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	pix := make([]uint32, w*h)
 	cr, cg, cb := rgb>>16, (rgb>>8)&0xFF, rgb&0xFF
-	for i := 0; i < size*size; i++ {
+	for i := 0; i < w*h; i++ {
 		r, g, b, a := img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3]
 		if colored {
 			pix[i] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 			continue
 		}
 		// coverage: srgb_to_grayscale_byte(rgb) * alpha, tinted
-		var sr, sg, sb float32
+		var sr, sg, sb int
 		if a != 0 {
-			sr = float32(r) * 255 / float32(a)
-			sg = float32(g) * 255 / float32(a)
-			sb = float32(b) * 255 / float32(a)
+			sr = mini(255, (int(r)*255+int(a)/2)/int(a))
+			sg = mini(255, (int(g)*255+int(a)/2)/int(a))
+			sb = mini(255, (int(b)*255+int(a)/2)/int(a))
 		}
-		gray := 0.2126*sr + 0.7152*sg + 0.0722*sb
+		gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
 		aa := uint32(gray*float32(a)/255 + 0.5)
 		if aa > 255 {
 			aa = 255
 		}
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
-	p := &gpu.Pixmap{PX: pix, W: size, H: size, Format: gpu.PixmapARGB}
+	p := &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB}
 	svgCache[key] = p
 	svgCached++
 	return p

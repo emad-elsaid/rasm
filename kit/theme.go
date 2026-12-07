@@ -150,6 +150,17 @@ func Scale() float32 { return scaleFac }
 // SetTextShadow is BK_set_text_shadow.
 func SetTextShadow(on bool) { textShadowOn = on }
 
+// textShadowStyle is bk_text_shadow: 0 none, 1 the widget drop shadow,
+// 3 the 3x3 blurred one (panel titles). Widget classes set it around
+// their text, as the C does.
+var textShadowStyle = 1
+
+// SetTextShadowStyle is a direct bk_text_shadow assignment.
+func SetTextShadowStyle(style int) { textShadowStyle = style }
+
+// TextShadowStyle returns bk_text_shadow.
+func TextShadowStyle() int { return textShadowStyle }
+
 // TextShadow is BK_text_shadow.
 func TextShadow() bool { return textShadowOn }
 
@@ -341,6 +352,9 @@ func TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) 
 	if s == "" {
 		return 0
 	}
+	if pad < 0 {
+		pad = Pad() // g_text_pad < 0 falls back to bk_pad()
+	}
 	if strings.Contains(s, "\n") { // multi-line: a centered block of lines
 		lines := 1 + strings.Count(s, "\n")
 		lh := LineHeight()
@@ -351,6 +365,9 @@ func TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) 
 			line := s
 			if end >= 0 {
 				line = s[:end]
+			}
+			if len(line) > 511 { // char buf[512]
+				line = line[:511]
 			}
 			lr := R(r.Xmin, int(y), r.W(), int(lh))
 			if w := TextInPad(lr, line, color, align, bold, pad); w > widest {
@@ -372,20 +389,26 @@ func TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) 
 		prefix = fit[:len(fit)-len("…")]
 	}
 	n := len(prefix)
-	tw := TextWidth(fit, bold)
+	if n > 508 { // BK_MIN(n, sizeof(buf) - 4)
+		n = 508
+	}
+	drawn := prefix[:n]
+	if ell {
+		drawn += "…"
+	}
+	tw := TextWidth(drawn, bold)
 	var x float32
-	switch align {
-	case AlignRight:
-		x = float32(r.Xmax-pad) - tw
-	case AlignCenter:
-		x = float32(r.Xmin) + (float32(r.W())-tw)*0.5
-	default:
+	if align == AlignLeft {
 		x = float32(r.Xmin + pad)
+	} else if align == AlignRight {
+		x = float32(r.Xmax-pad) - tw
+	} else {
+		x = float32(r.Xmin) + (float32(r.W())-tw)*0.5
 	}
 	base := TextBaseline(r)
 	ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
-	TextOut(x, base, fit, color, bold)
-	if textUnderline >= 0 && textUnderline < n {
+	TextOut(x, base, drawn, color, bold)
+	if textUnderline >= 0 && textUnderline < n && textUnderline < len(drawn) {
 		// widget_draw_text: a "_" glyph centered under its character
 		gx := TextWidth(prefix[:textUnderline], bold)
 		gw := TextWidth(prefix[:textUnderline+1], bold) - gx
@@ -403,10 +426,23 @@ func TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
 	px := floorf(x + 0.5)
 	py := floorf(baseline + 0.5)
 	c := RGBA(color)
+	shadow := 0
 	if TextShadow() {
-		// shadow 1: black at half the text's alpha, 1 px down (shady = -1)
+		shadow = textShadowStyle
+	}
+	if shadow == 1 {
+		// black at half the text's alpha, 1 px down (shady = -1)
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		Active.R.DrawText(px, py+1, s, FontSize(), sc)
+	} else if shadow == 3 {
+		// BLF's 3x3 blur kernel (1 2 1 / 2 4 2 / 1 2 1) / 16 as weighted copies
+		k := [3]float32{1, 2, 1}
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				sc := [4]float32{0, 0, 0, 0.5 * c[3] * k[dx+1] * k[dy+1] / 16}
+				Active.R.DrawText(px+float32(dx), py+1+float32(dy), s, FontSize(), sc)
+			}
+		}
 	}
 	Active.R.DrawText(px, py, s, FontSize(), c)
 }

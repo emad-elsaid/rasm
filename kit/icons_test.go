@@ -6,6 +6,7 @@ package kit
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,12 +51,20 @@ func TestIconRasterAndDraw(t *testing.T) {
 	}
 	require.Greater(t, painted, 0, "the checkmark paints coverage")
 
-	// the bitmap path returns a square pixmap at the requested size
+	// the bitmap keeps the SVG's aspect: 1200x900 fitted into 16 -> 16x12
 	ib := IconImage("CHECKMARK", 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib)
 	require.Equal(t, 16, ib.W)
-	require.Equal(t, 16, ib.H)
-	require.Len(t, ib.PX, 16*16)
+	require.Equal(t, 12, ib.H)
+	require.Len(t, ib.PX, 16*12)
+	// a portrait icon fits the other way
+	p := svgLookup("RIGHTARROW")
+	vb := svgIcons[p].svg
+	require.Contains(t, vb, "viewBox")
+	ibp := IconImage("RIGHTARROW", 16, [4]float32{1, 1, 1, 1})
+	require.NotNil(t, ibp)
+	require.Equal(t, 16, ibp.H)
+	require.Less(t, ibp.W, 16)
 
 	r2 := drawRig(24, 24)
 	// MINUS is one of BUI's own vector icons (Blender has no SVG for it)
@@ -96,4 +105,60 @@ func TestColorHelpers(t *testing.T) {
 
 	sh := ColorShade([4]uint8{250, 10, 128, 200}, 20)
 	require.Equal(t, [4]uint8{255, 30, 148, 200}, sh)
+}
+
+func painted(r *gpu.Raster) int {
+	n := 0
+	for _, p := range r.Pixels() {
+		if p&0x00FFFFFF != 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func TestTextShadowStyles(t *testing.T) {
+	defer func() { SetTextShadow(true); SetTextShadowStyle(1) }()
+	col := [4]uint8{255, 255, 255, 255}
+
+	// the window is opaque: the shadow blends over its background
+	white := [4]float32{1, 1, 1, 1}
+	SetTextShadow(false)
+	r0 := drawRig(80, 24)
+	FillF(0, 0, 80, 24, white)
+	TextOut(10, 18, "o", col, false)
+
+	SetTextShadow(true)
+	SetTextShadowStyle(1)
+	r1 := drawRig(80, 24)
+	FillF(0, 0, 80, 24, white)
+	TextOut(10, 18, "o", col, false)
+	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
+	// the drop shadow sits 1 px down: some pixels are darker than without it
+	darker := 0
+	for i := range r0.Pixels() {
+		if r1.Pixels()[i]&0xFF < r0.Pixels()[i]&0xFF {
+			darker++
+		}
+	}
+	require.Greater(t, darker, 0, "the drop shadow darkens the row under the glyph")
+
+	SetTextShadowStyle(3)
+	r3 := drawRig(80, 24)
+	FillF(0, 0, 80, 24, white)
+	TextOut(10, 18, "o", col, false)
+	require.NotEqual(t, r1.Pixels(), r3.Pixels(), "the blur differs from the drop shadow")
+}
+
+func TestTextUnderline(t *testing.T) {
+	defer TextUnderline(-1)
+	col := [4]uint8{255, 255, 255, 255}
+	r := drawRig(80, 24)
+	TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	plain := painted(r)
+
+	TextUnderline(0)
+	ru := drawRig(80, 24)
+	TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }
