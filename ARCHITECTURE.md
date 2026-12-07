@@ -258,10 +258,15 @@ From AGENTS.md port order. Mark only what is truly done.
    layer (781 SVG icons via oksvg, BUI's vector icons, text+icon
    placement, underline, text shadow) is in `kit/icons.go`; the frame
    loop (Configure/Render/damage regions), the region scrollbar and the
-   animation list are in `kit/render.go`/`kit/anim.go`. Remaining:
+   animation list are in `kit/render.go`/`kit/anim.go`; panels, top/side
+   tabs, the scroll view, the Tk-style scrollbar and the drag-toggle
+   smear are in `kit/panel.go`/`kit/tabs.go`/`kit/scroll.go`/
+   `kit/drag_toggle.go`; progress, button, checkbox, toggle and
+   decorator are in `kit/leaf_widgets.go`. Remaining:
    masked text, then the widget classes of `kit_widgets.c`
-   (containers/panels/tabs/scroll, the value widgets,
-   dropdown/enum/swatch/popover/menubar/meter).
+   (the value widgets number/slider/text/search/hotkey with the text
+   edit core, dropdown/enum/swatch/popover/menubutton/menubar/meter,
+   and the sidebar regions).
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade

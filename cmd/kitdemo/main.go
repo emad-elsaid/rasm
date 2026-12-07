@@ -50,6 +50,32 @@ func main() {
 	}
 	sc.Add(tall)
 	body.Add(sc)
+
+	leafRow := kit.NewNode("row")
+	btn := kit.NewNode("button")
+	btn.Text = "Button"
+	btn.Weight = 0
+	cb := kit.NewNode("checkbox")
+	cb.Label = "Check"
+	cb.Value = 1
+	cb.Weight = 0
+	tg := kit.NewNode("toggle")
+	tg.Label = "Toggle"
+	tg.Value = 1
+	tg.Weight = 0
+	dec := kit.NewNode("decorator")
+	dec.Value = 1
+	dec.Weight = 0
+	leafRow.Add(btn)
+	leafRow.Add(cb)
+	leafRow.Add(tg)
+	leafRow.Add(dec)
+	body.Add(leafRow)
+
+	pr := kit.NewNode("progress")
+	pr.Factor = 0.6
+	pr.Text = "60%"
+	body.Add(pr)
 	root.Add(p1)
 
 	p2 := kit.NewNode("panel")
@@ -70,6 +96,9 @@ func main() {
 	fmt.Printf("panel1=%d,%d,%d,%d panel2=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d sb=%d,%d,%d,%d\n",
 		p1.X, p1.Y, p1.W, p1.H, p2.X, p2.Y, p2.W, p2.H,
 		tabs.X, tabs.Y, tabs.W, tabs.H, sc.X, sc.Y, sc.W, sc.H, sb.X, sb.Y, sb.W, sb.H)
+	fmt.Printf("button=%d,%d,%d,%d check=%d,%d,%d,%d toggle=%d,%d,%d,%d dec=%d,%d,%d,%d progress=%d,%d,%d,%d\n",
+		btn.X, btn.Y, btn.W, btn.H, cb.X, cb.Y, cb.W, cb.H, tg.X, tg.Y, tg.W, tg.H,
+		dec.X, dec.Y, dec.W, dec.H, pr.X, pr.Y, pr.W, pr.H)
 	img := r.Image()
 	f, err := os.Create("/tmp/opencode/kit-demo.png")
 	if err != nil {

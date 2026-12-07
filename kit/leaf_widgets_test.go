@@ -1,0 +1,119 @@
+// Tests for the leaf widgets.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func leafRig(t *testing.T) (*Context, *Node, *Node) {
+	t.Helper()
+	r := drawRig(240, 120)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 240, 120
+	root.X, root.Y, root.W, root.H = 0, 0, 240, 120
+	_ = r
+	return ctx, root, nil
+}
+
+func TestButtonClick(t *testing.T) {
+	ctx, root, _ := leafRig(t)
+	b := NewNode("button")
+	b.Text = "Run"
+	root.Add(b)
+	ctx.Layout()
+	clicks := 0
+	b.OnClick = func(*Node) { clicks++ }
+	var events int
+	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvClick {
+			events++
+		}
+	}})
+	require.Equal(t, 1, b.Class.Press(b, &Event{}))
+	// the release only clicks inside
+	b.Class.Release(b, &Event{Inside: false})
+	require.Zero(t, clicks)
+	b.Class.Release(b, &Event{Inside: true})
+	require.Equal(t, 1, clicks)
+	require.Equal(t, 1, events)
+
+	// Return clicks too
+	b.Class.Key(b, &Event{Keysym: "Return"})
+	require.Equal(t, 2, clicks)
+}
+
+func TestButtonMeasure(t *testing.T) {
+	b := NewNode("button")
+	b.Text = "Hi"
+	w, h := Natural(b)
+	require.Equal(t, Unit(), h)
+	require.GreaterOrEqual(t, w, 3*Unit())
+
+	empty := NewNode("button")
+	w, _ = Natural(empty)
+	require.Equal(t, Unit(), w)
+}
+
+func TestCheckboxToggleAndValueText(t *testing.T) {
+	SetAnimations(false)
+	defer SetAnimations(true)
+	ctx, root, _ := leafRig(t)
+	cb := NewNode("checkbox")
+	cb.Label = "Option"
+	root.Add(cb)
+	ctx.Layout()
+
+	require.Equal(t, 1, cb.Class.Press(cb, &Event{}))
+	require.InDelta(t, 1.0, cb.Value, 0)
+	require.True(t, ctx.DtActive != 0)
+	require.Equal(t, DragGroupToggle, ctx.DtGroup)
+
+	s, ok := cb.Class.ToText(cb)
+	require.True(t, ok)
+	require.Equal(t, "True", s)
+	require.True(t, cb.Class.FromText(cb, "no"))
+	require.InDelta(t, 0.0, cb.Value, 0)
+
+	// the checkbox box is drawn with the theme's option colors
+	ctx.Layout()
+	DrawTree(root)
+	require.NotZero(t, pixel(Active.R, cb.X+5, cb.Y+5))
+}
+
+func TestToggleDrawsSelection(t *testing.T) {
+	ctx, root, _ := leafRig(t)
+	tg := NewNode("toggle")
+	tg.Label = "Bold"
+	tg.Value = 1
+	root.Add(tg)
+	ctx.Layout()
+	DrawTree(root)
+	// selected toggles use inner_sel (blue-ish in the dark theme)
+	px := pixel(Active.R, tg.X+tg.W/2, tg.Y+tg.H/2)
+	require.NotEqual(t, uint32(0), px)
+}
+
+func TestDecoratorMeasure(t *testing.T) {
+	d := NewNode("decorator")
+	w, h := Natural(d)
+	require.Equal(t, Unit(), w)
+	require.Equal(t, Unit(), h)
+}
+
+func TestProgressDrawsBar(t *testing.T) {
+	r := drawRig(120, 20)
+	p := NewNode("progress")
+	p.Factor = 0.5
+	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
+	p.Class.Draw(p)
+	fill := RGBA(activeTheme.Progress.Item)
+	px := pixel(r, 10, 10)
+	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
+	track := RGBA(activeTheme.Progress.Inner)
+	px = pixel(r, 90, 10)
+	require.InDelta(t, track[2], float64(px&0xFF)/255, 0.02, "the right half is the track")
+}

@@ -1,0 +1,307 @@
+// Leaf widgets: progress, button, checkbox, toggle and decorator, with
+// the shared boolean value behavior. Faithful port of kit_widgets.c's
+// progress and Button/Toggle/Checkbox/Decorator sections.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+// stateOf is state_of: the theme state flags for a widget.
+func stateOf(n *Node) int {
+	st := 0
+	if !n.Enabled() {
+		st |= STDisabled
+	} else if n.Hovered() {
+		st |= STHover
+	}
+	if n.Flags&NFEmboss == 0 {
+		st |= STNoEmboss
+	}
+	if n.Flags&(NFSelected|NFSelect) != 0 {
+		st = (st &^ STHover) | STSelect // part of a multi-drag, or held
+	}
+	if n.Flags&NFActiveDefault != 0 {
+		st |= STActiveDefault
+	}
+	// aligned column: only the bottom button draws the emboss
+	if n.Parent != nil && n.Parent.Flags&NFAlign != 0 && n.Corners&(CnrBL|CnrBR) == 0 &&
+		n.Parent.Class == columnClass {
+		st |= STAlignDown
+	}
+	return st
+}
+
+// nodeImageSize/nodeImageDraw are bk_node_image_size/draw; the image
+// module arrives with the image widgets.
+func nodeImageSize(n *Node) (int, int, bool)       { return 0, 0, false }
+func nodeImageDraw(n *Node, r Rect, alpha float32) {}
+
+// buttonClick is button_click.
+func buttonClick(n *Node) {
+	if n.Enabled() {
+		if n.OnClick != nil {
+			n.OnClick(n)
+		}
+		emit(n, EvClick, nil, 0, 0)
+	}
+}
+
+// -- progress ----------------------------------------------------------
+
+func progressMeasure(n *Node) (int, int) { return 6 * Unit(), Unit() }
+
+func progressDraw(n *Node) {
+	r := R(n.X, n.Y, n.W, n.H)
+	st := 0
+	if !n.Enabled() {
+		st = STDisabled
+	}
+	var w WCol
+	WidgetState(&w, &activeTheme.Progress, st)
+	WidgetProgress(&w, r, n.Corners, float32(n.Factor))
+	if n.Text != "" {
+		TextIn(r, n.Text, w.Text, AlignCenter, false)
+	}
+}
+
+// -- button ------------------------------------------------------------
+
+func buttonMeasure(n *Node) (int, int) {
+	if iw, ih, ok := nodeImageSize(n); ok { // Tk Button(image=): the image replaces the text
+		return iw + Pad(), maxi(Unit(), ih+Pad()/2)
+	}
+	s := n.Label
+	if n.Class == buttonClass {
+		s = n.Text
+	}
+	w := Unit()
+	if s != "" {
+		w = maxi(int(ContentWidth(s, n.Icon, false))+2*Unit(), 3*Unit())
+	}
+	return w, Unit()
+}
+
+func buttonPress(n *Node, e *Event) int {
+	invalidate(n) // pressed look
+	return 1
+}
+
+func buttonRelease(n *Node, e *Event) int {
+	if e.Inside {
+		buttonClick(n)
+	}
+	return 1
+}
+
+func buttonKey(n *Node, e *Event) int {
+	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
+		buttonClick(n)
+		return 1
+	}
+	return 0
+}
+
+func drawFlatOrEmbossed(n *Node, w *WCol, r Rect, st int) {
+	// EmbossType::None draws no backdrop; hover shows in the icon's alpha
+	if n.Flags&NFEmboss != 0 {
+		WidgetBut(w, r, st, n.Corners)
+	}
+}
+
+func buttonDraw(n *Node) {
+	r := R(n.X, n.Y, n.W, n.H)
+	st := stateOf(n)
+	if n.Pressed() {
+		st = (st &^ STHover) | STSelect
+	}
+	var w WCol
+	WidgetState(&w, &activeTheme.Regular, st)
+	drawFlatOrEmbossed(n, &w, r, st)
+	if _, _, ok := nodeImageSize(n); ok {
+		nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		return
+	}
+	col := activeTheme.Text
+	if n.Flags&NFEmboss != 0 {
+		col = w.Text
+	}
+	TextIcon(r, n.Text, n.Icon, col, AlignCenter, n.Enabled())
+}
+
+func alphaOr(n *Node, on, off float32) float32 {
+	if n.Enabled() {
+		return on
+	}
+	return off
+}
+
+// -- booleans ----------------------------------------------------------
+
+func boolToText(n *Node) (string, bool) {
+	if n.Value != 0 {
+		return "True", true
+	}
+	return "False", true
+}
+
+func boolFromText(n *Node, s string) bool {
+	if keysymIs(s, "1") || keysymIs(s, "true") || keysymIs(s, "yes") || keysymIs(s, "on") {
+		n.SetValue(1)
+		return true
+	}
+	if keysymIs(s, "0") || keysymIs(s, "false") || keysymIs(s, "no") || keysymIs(s, "off") {
+		n.SetValue(0)
+		return true
+	}
+	return false
+}
+
+func boolToggle(n *Node) {
+	if n.Value != 0 {
+		n.SetValue(0)
+	} else {
+		n.SetValue(1)
+	}
+}
+
+func boolStep(n *Node, dir int) { boolToggle(n) }
+func boolReset(n *Node)         { n.SetValue(n.Defval) }
+
+func boolPress(n *Node, e *Event) int {
+	if n.Flags&NFHTML != 0 { // browsers toggle on click (release inside)
+		invalidate(n)
+		return 1
+	}
+	boolToggle(n)
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.StartDragToggle(DragGroupToggle, boolInt(n.Value != 0))
+	}
+	return 1
+}
+
+func boolRelease(n *Node, e *Event) int {
+	if n.Flags&NFHTML != 0 && e.Inside && n.Enabled() {
+		boolToggle(n)
+	}
+	invalidate(n)
+	return 1
+}
+
+func boolActivate(n *Node) {
+	if n.Enabled() {
+		boolToggle(n)
+	}
+}
+
+func checkboxMeasure(n *Node) (int, int) {
+	w := iround(0.7 * float32(Unit())) // the box alone
+	if n.Label != "" {
+		w = Unit() + int(TextWidth(n.Label, false)) + Pad()
+	}
+	return w, Unit()
+}
+
+func checkboxDraw(n *Node) {
+	r := R(n.X, n.Y, n.W, n.H)
+	st := stateOf(n)
+	if n.Value != 0 {
+		st |= STSelect
+	}
+	var w WCol
+	WidgetState(&w, &activeTheme.Option, st)
+	WidgetOptionbut(&w, &r, st)
+	tc := w.Text // widget_state: text_sel when checked
+	if !n.Enabled() {
+		tc[3] /= 2
+	}
+	// widget_optionbut set the text space; BUT_NO_TEXT_PADDING: nothing more
+	TextInPad(r, n.Label, tc, AlignLeft, false, 0)
+}
+
+func toggleDraw(n *Node) {
+	r := R(n.X, n.Y, n.W, n.H)
+	st := stateOf(n)
+	on := n.Value != 0
+	if on && n.Flags&NFEmboss != 0 {
+		st |= STSelect
+	}
+	var w WCol
+	WidgetState(&w, &activeTheme.Toggle, st)
+	drawFlatOrEmbossed(n, &w, r, st)
+	icon := n.Icon
+	if on && n.IconOn != 0 {
+		icon = n.IconOn
+	}
+	tc := activeTheme.Text
+	if n.Flags&NFEmboss != 0 {
+		tc = w.Text
+	}
+	// widget_draw_icon: toggles not selected and not hovered draw at alpha 0.75
+	dim := !on && st&STHover == 0 && n.IconOn == 0
+	if dim {
+		tc[3] = uint8(float32(tc[3]) * 0.75)
+	}
+	alpha := alphaOr(n, 1, 0.5)
+	if icon != 0 && n.Label == "" {
+		if dim {
+			Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, &tc, alpha, 0)
+		} else {
+			Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+		}
+	} else {
+		TextIcon(r, n.Label, icon, tc, AlignCenter, n.Enabled())
+	}
+}
+
+func decoratorMeasure(n *Node) (int, int) { return Unit(), Unit() }
+
+func decoratorDraw(n *Node) {
+	name := "DECORATE"
+	if n.Value != 0 {
+		name = "DECORATE_KEYFRAME"
+	}
+	c := activeTheme.Text
+	if n.Hovered() {
+		c[3] = uint8(255 * 0.6)
+	} else {
+		c[3] = uint8(255 * 0.4)
+	}
+	if n.Value != 0 {
+		Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, nil,
+			alphaOr(n, 1, 0.5), 0)
+	} else {
+		Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, &c,
+			alphaOr(n, 1, 0.5), 0)
+	}
+}
+
+var buttonClass *Class
+
+func init() {
+	RegisterClass(&Class{
+		Name: "progress", Measure: progressMeasure, Draw: progressDraw,
+	})
+	buttonClass = &Class{
+		Name: "button", Flags: ClsInteractive,
+		Measure: buttonMeasure, Draw: buttonDraw,
+		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
+	}
+	RegisterClass(buttonClass)
+
+	boolCommon := func(c *Class) {
+		c.Flags = ClsInteractive | ClsValue
+		c.DragGroup = DragGroupToggle
+		c.Press, c.Release = boolPress, boolRelease
+		c.ToText, c.FromText = boolToText, boolFromText
+		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolActivate
+	}
+	cb := &Class{Name: "checkbox", Measure: checkboxMeasure, Draw: checkboxDraw}
+	boolCommon(cb)
+	RegisterClass(cb)
+	tg := &Class{Name: "toggle", Measure: buttonMeasure, Draw: toggleDraw}
+	boolCommon(tg)
+	RegisterClass(tg)
+	dc := &Class{Name: "decorator", Measure: decoratorMeasure, Draw: decoratorDraw}
+	boolCommon(dc)
+	dc.ContextItems = func(n *Node) []MenuItem { return nil }
+	RegisterClass(dc)
+}
