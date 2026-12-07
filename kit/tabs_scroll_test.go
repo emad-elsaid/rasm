@@ -72,8 +72,9 @@ func TestScrollView(t *testing.T) {
 	// wheel scrolls down by 2 units per notch; clamps at the end
 	scrollWheel(sc, &Event{Delta: -1})
 	require.Equal(t, 50+2*Unit(), sc.Scroll)
-	sc.Scroll = 199
-	scrollWheel(sc, &Event{Delta: -1})
+	sc.Scroll = scrollMax(sc)
+	sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
+	scrollWheel(sc, &Event{Delta: -1, WheelY: -1})
 	require.Equal(t, scrollMax(sc), sc.Scroll)
 	require.Zero(t, sc.WheelRem)
 }

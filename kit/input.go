@@ -591,13 +591,13 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 				nodeEvent(ctx.Grab, EvMotion, mods, &e)
 			}
 		}
+		if ctx.Grab == nil { // the drag handler may have closed things
+			return 1
+		}
 		if ctx.DtActive != 0 { // Blender: drag across toggles
 			if ctx.dragToggleSegment(x, y) != 0 {
 				changed = 1
 			}
-		}
-		if ctx.Grab == nil { // the drag handler may have closed things
-			return 1
 		}
 		under := ctx.hitAll(x, y)
 		if under != ctx.Hover {
