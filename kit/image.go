@@ -1,0 +1,673 @@
+// Images on nodes: the shared source cache, the CSS object-fit bridge and
+// the node image setters. Faithful port of kit/intern/image/cache.c,
+// loader.c and draw.c's node section.
+//
+// The C loader decodes on worker threads and hands results to the UI
+// thread through BK_image_poll. This port has no workers: a request
+// decodes synchronously when it is queued, stays in the done list, and
+// ImagePoll moves it into the cache exactly as BK_image_poll does. That
+// keeps the observable order (request -> pending -> poll -> decoded)
+// without goroutines or a notify thread.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"os"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
+
+const (
+	imageDefaultBudget = 256 << 20 // 256 MiB
+	imageMaxEntries    = 65536
+	imagePriorityPref  = 0
+	imagePriorityVis   = 1
+)
+
+// ImageCacheStats is BKImageStats.
+type ImageCacheStats struct {
+	Bytes     int64
+	Budget    int64
+	Entries   int
+	Pending   int
+	Decoded   int
+	Failed    int
+	Cancelled int
+	Evicted   int
+	DecodeMS  float64
+}
+
+type imageSource struct {
+	path  string
+	state int // 0 unknown, 1 read, -1 not an image
+	info  gpu.ImageInfo
+}
+
+type imageKey struct {
+	source string
+	target gpu.ImageFit
+}
+
+type imageEntry struct {
+	source string
+	target gpu.ImageFit
+	ib     *gpu.ImBuf
+	used   uint64
+	bytes  int64
+	prev   *imageEntry
+	next   *imageEntry
+	req    *imageRequest
+}
+
+type imageRequest struct {
+	entry     *imageEntry
+	target    gpu.ImageFit
+	ib        *gpu.ImBuf
+	cancelled bool
+}
+
+var imageCache = struct {
+	entries   map[imageKey]*imageEntry
+	sources   map[string]*imageSource
+	lruHead   *imageEntry
+	lruTail   *imageEntry
+	bytes     int64
+	budget    int64
+	gen       uint64
+	count     int
+	pending   int
+	stats     ImageCacheStats
+	done      []*imageRequest
+	notify    func(any)
+	notifyArg any
+	threads   int
+}{budget: imageDefaultBudget, entries: map[imageKey]*imageEntry{}, sources: map[string]*imageSource{}}
+
+func imageSourceGet(src string) *imageSource {
+	if src == "" {
+		return nil
+	}
+	if imageCache.sources == nil {
+		imageCache.sources = map[string]*imageSource{}
+	}
+	s := imageCache.sources[src]
+	if s == nil {
+		s = &imageSource{path: src}
+		imageCache.sources[src] = s
+	}
+	return s
+}
+
+func imageSourceInfo(s *imageSource, info *gpu.ImageInfo) bool {
+	if s.state == 0 {
+		if i, ok := gpu.ProbeFile(s.path); ok {
+			s.info = i
+			s.state = 1
+		} else {
+			s.state = -1
+		}
+	}
+	*info = s.info
+	return s.state > 0
+}
+
+// -- settings and statistics (BUI_kit.h) ------------------------------
+
+// SetImageBudget is BK_image_set_budget.
+func SetImageBudget(bytes int64) {
+	if bytes < 0 {
+		bytes = 0
+	}
+	imageCache.budget = bytes
+}
+
+// SetImageThreads is BK_image_set_threads. There is no worker pool here:
+// requests decode synchronously, so the value is only clamped and kept
+// for API parity.
+func SetImageThreads(n int) {
+	imageCache.threads = clampi(n, 0, 64)
+}
+
+// SetImageNotify is BK_image_set_notify. The callback is still called
+// when a result is ready; a host's callback may call ImagePoll.
+func SetImageNotify(fn func(any), data any) {
+	imageCache.notify = fn
+	imageCache.notifyArg = data
+}
+
+// ImageStats is BK_image_stats.
+func ImageStats() ImageCacheStats {
+	st := imageCache.stats
+	st.Bytes = imageCache.bytes
+	st.Budget = imageCache.budget
+	st.Entries = imageCache.count
+	st.Pending = imageCache.pending
+	return st
+}
+
+// ImageProbeFile is BK_image_probe_file.
+func ImageProbeFile(path string) (gpu.ImageInfo, bool) { return gpu.ProbeFile(path) }
+
+// ImageInfo is BK_image_info: the source's header, probed once.
+func ImageInfo(src string) (gpu.ImageInfo, bool) {
+	s := imageSourceGet(src)
+	if s == nil {
+		return gpu.ImageInfo{}, false
+	}
+	var info gpu.ImageInfo
+	ok := imageSourceInfo(s, &info)
+	return info, ok
+}
+
+// -- the cache ---------------------------------------------------------
+
+func imageKeyOf(source string, target gpu.ImageFit) imageKey {
+	return imageKey{source: source, target: target}
+}
+
+func imageLRUUnlink(e *imageEntry) {
+	if e.prev != nil {
+		e.prev.next = e.next
+	} else {
+		imageCache.lruHead = e.next
+	}
+	if e.next != nil {
+		e.next.prev = e.prev
+	} else {
+		imageCache.lruTail = e.prev
+	}
+	e.prev, e.next = nil, nil
+}
+
+func imageLRUFront(e *imageEntry) {
+	e.prev = nil
+	e.next = imageCache.lruHead
+	if imageCache.lruHead != nil {
+		imageCache.lruHead.prev = e
+	} else {
+		imageCache.lruTail = e
+	}
+	imageCache.lruHead = e
+}
+
+func imageLRUTouch(e *imageEntry) {
+	if e != imageCache.lruHead {
+		imageLRUUnlink(e)
+		imageLRUFront(e)
+	}
+}
+
+func imageEntryAccount(e *imageEntry) {
+	var b int64
+	if e.ib != nil {
+		b = int64(len(e.ib.Rect) * 4)
+	}
+	imageCache.bytes += b - e.bytes
+	e.bytes = b
+}
+
+func imageEntryFree(e *imageEntry) {
+	if e == nil {
+		return
+	}
+	delete(imageCache.entries, imageKeyOf(e.source, e.target))
+	imageLRUUnlink(e)
+	imageCache.bytes -= e.bytes
+	e.bytes = 0
+	e.ib = nil
+	imageCache.count--
+}
+
+func imageEntryRekey(e *imageEntry, target gpu.ImageFit) {
+	old := e.target
+	delete(imageCache.entries, imageKeyOf(e.source, old))
+	e.target = target
+	if _, ok := imageCache.entries[imageKeyOf(e.source, target)]; ok {
+		e.target = old
+	}
+	imageCache.entries[imageKeyOf(e.source, e.target)] = e
+}
+
+// imageStartRequest queues a request. Unlike the C's worker, the decode
+// happens here; ImagePoll still hands the result to the cache.
+func imageStartRequest(e *imageEntry, priority int) {
+	start := time.Now()
+	data, err := os.ReadFile(e.source)
+	var ib *gpu.ImBuf
+	target := e.target
+	if err == nil {
+		if target.Fit >= gpu.FitWhole {
+			want := target
+			want.Fit -= gpu.FitWhole
+			if info, ok := gpu.Probe(data); ok {
+				if whole, ok := gpu.WholeFit(info, want); ok {
+					target = whole
+					ib = gpu.DecodeFit(data, target)
+				}
+			}
+		} else {
+			ib = gpu.DecodeFit(data, target)
+		}
+	}
+	imageCache.stats.DecodeMS += float64(time.Since(start).Microseconds()) / 1000
+	req := &imageRequest{entry: e, target: target, ib: ib}
+	e.req = req
+	imageCache.pending++
+	imageCache.done = append(imageCache.done, req)
+	if imageCache.notify != nil {
+		imageCache.notify(imageCache.notifyArg)
+	}
+}
+
+func imageLookup(src string, target gpu.ImageFit, priority int) *imageEntry {
+	if src == "" {
+		return nil
+	}
+	if imageCache.entries == nil {
+		imageCache.entries = map[imageKey]*imageEntry{}
+	}
+	key := imageKeyOf(src, target)
+	if e, ok := imageCache.entries[key]; ok {
+		e.used = imageCache.gen
+		imageLRUTouch(e)
+		return e
+	}
+	e := &imageEntry{source: src, target: target, used: imageCache.gen}
+	imageCache.entries[key] = e
+	imageLRUFront(e)
+	imageCache.count++
+	imageStartRequest(e, priority)
+	return e
+}
+
+// ImagePoll is BK_image_poll: hand finished decodes to the cache.
+func ImagePoll() int {
+	done := imageCache.done
+	imageCache.done = nil
+	n := 0
+	for _, req := range done {
+		e := req.entry
+		if e == nil {
+			continue
+		}
+		if e.req == req {
+			e.req = nil
+		}
+		if imageCache.pending > 0 {
+			imageCache.pending--
+		}
+		if req.cancelled {
+			imageCache.stats.Cancelled++
+			imageEntryFree(e)
+			n++
+			continue
+		}
+		if req.ib != nil {
+			if e.target.Fit >= gpu.FitWhole && req.target.Fit < gpu.FitWhole {
+				imageEntryRekey(e, req.target)
+			}
+			e.ib = req.ib
+			imageEntryAccount(e)
+			e.used = imageCache.gen
+			imageCache.stats.Decoded++
+			if s := imageSourceGet(e.source); s.state <= 0 {
+				s.info = gpu.ImageInfo{
+					Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
+					Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
+				}
+				s.state = 1
+			}
+		} else {
+			imageCache.stats.Failed++
+		}
+		n++
+	}
+	return n
+}
+
+func imageEvict() {
+	e := imageCache.lruTail
+	for e != nil && (imageCache.bytes > imageCache.budget || imageCache.count > imageMaxEntries) {
+		prev := e.prev
+		if imageCache.gen-e.used <= 1 {
+			break // LRU order: everything before it is newer
+		}
+		if e.req == nil {
+			imageEntryFree(e)
+			imageCache.stats.Evicted++
+		}
+		e = prev
+	}
+}
+
+// ImageFrameBegin is bk_image_frame_begin: a drawn frame ages the cache.
+func ImageFrameBegin() {
+	imageCache.gen++
+	imageEvict()
+}
+
+// ImageCacheWhole is bk_image_cache_whole.
+func ImageCacheWhole(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
+	if src == "" {
+		return gpu.ImageFit{}, false
+	}
+	s := imageSourceGet(src)
+	if s.state <= 0 {
+		w := want
+		w.Fit += gpu.FitWhole
+		return w, true
+	}
+	return gpu.WholeFit(s.info, want)
+}
+
+// ImageCacheGet is bk_image_cache_get. A first call queues the decode and
+// returns nil; ImagePoll hands it to the cache and the next call returns it.
+func ImageCacheGet(src string, target gpu.ImageFit) *gpu.ImBuf {
+	e := imageLookup(src, target, imagePriorityVis)
+	if e == nil {
+		return nil
+	}
+	return e.ib
+}
+
+// ImageCacheScaled is bk_image_cache_scaled.
+func ImageCacheScaled(src string, want gpu.ImageFit) (*gpu.ImBuf, bool) {
+	whole, ok := ImageCacheWhole(src, want)
+	if !ok {
+		return nil, false
+	}
+	return ImageCacheGet(src, whole), true
+}
+
+// ImageCachePrefetch is bk_image_cache_prefetch.
+func ImageCachePrefetch(src string, target gpu.ImageFit) {
+	whole, ok := ImageCacheWhole(src, target)
+	if !ok {
+		whole = target
+	}
+	imageLookup(src, whole, imagePriorityPref)
+}
+
+// ImagePrefetch is BK_image_prefetch.
+func ImagePrefetch(src string, w, h, fit int) {
+	t := gpu.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
+	ImageCachePrefetch(src, t)
+}
+
+// ClearImageCache is BK_image_clear_cache: drops settled entries.
+func ClearImageCache() {
+	for e := imageCache.lruTail; e != nil; {
+		prev := e.prev
+		if e.req == nil {
+			imageEntryFree(e)
+		}
+		e = prev
+	}
+}
+
+// ImageClearCache is BK_image_clear_cache (the C name near the other
+// BK_image_* settings).
+func ImageClearCache() { ClearImageCache() }
+
+// ImageExit is BK_image_exit: no workers to join; requests and cache go.
+func ImageExit() {
+	imageCache.done = nil
+	imageCache.pending = 0
+	for imageCache.lruTail != nil {
+		e := imageCache.lruTail
+		imageEntryFree(e)
+	}
+	imageCache.stats = ImageCacheStats{}
+	imageCache.gen = 0
+	imageCache.sources = map[string]*imageSource{}
+}
+
+// ImageTick is bk_image_tick's animation step. The synchronous player is
+// driven by the caller (OpenAnim/Next); cached stills have nothing to step.
+func ImageTick() {}
+
+// -- image references on nodes (draw.c) --------------------------------
+
+const (
+	imageRefNone = iota
+	imageRefOwned
+	imageRefBorrowed
+	imageRefSource
+)
+
+type imageRef struct {
+	kind     int
+	owned    *gpu.ImBuf
+	borrowed *gpu.ImBuf
+	source   string
+}
+
+func nodeImageRef(n *Node) *imageRef {
+	if n == nil {
+		return nil
+	}
+	r, _ := n.Image.(*imageRef)
+	if r == nil || r.kind == imageRefNone {
+		return nil
+	}
+	return r
+}
+
+func imageRefClear(n *Node) {
+	if n != nil {
+		n.Image = nil
+	}
+}
+
+func samePixels(a, b []uint32) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// SetNodeImage is BK_node_set_image: straight RGBA, copied and premultiplied.
+func SetNodeImage(n *Node, rgba []byte, w, h int) {
+	if n == nil {
+		return
+	}
+	if len(rgba) == 0 || w <= 0 || h <= 0 {
+		imageRefClear(n)
+		relayout(n)
+		invalidate(n)
+		return
+	}
+	fresh := gpu.FromRGBA(rgba, w, h, 0)
+	if fresh == nil {
+		imageRefClear(n)
+		relayout(n)
+		invalidate(n)
+		return
+	}
+	r := nodeImageRef(n)
+	resized := r == nil || r.kind != imageRefOwned || r.owned == nil ||
+		r.owned.X != w || r.owned.Y != h
+	if resized {
+		n.Image = &imageRef{kind: imageRefOwned, owned: fresh}
+	} else if !samePixels(r.owned.Rect, fresh.Rect) {
+		copy(r.owned.Rect, fresh.Rect)
+		r.owned.Rekey()
+	}
+	if resized {
+		relayout(n)
+	}
+	invalidate(n)
+}
+
+// SetNodeImBuf is BK_node_set_imbuf: a borrowed buffer.
+func SetNodeImBuf(n *Node, ib *gpu.ImBuf) {
+	if n == nil {
+		return
+	}
+	if ib == nil {
+		imageRefClear(n)
+	} else {
+		n.Image = &imageRef{kind: imageRefBorrowed, borrowed: ib}
+	}
+	relayout(n)
+	invalidate(n)
+}
+
+// SetNodeImageSource is BK_node_set_image_source.
+func SetNodeImageSource(n *Node, src string, fit int) {
+	if n == nil {
+		return
+	}
+	if src == "" {
+		imageRefClear(n)
+	} else {
+		r := nodeImageRef(n)
+		if r == nil || r.kind != imageRefSource || r.source != src {
+			n.Image = &imageRef{kind: imageRefSource, source: src}
+		}
+	}
+	n.ImageFit = fit
+	relayout(n)
+	invalidate(n)
+}
+
+// SetNodeImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
+func SetNodeImageFrame(n *Node, frame int) {
+	if n == nil {
+		return
+	}
+	if frame < 0 {
+		frame = 0
+	}
+	if n.ImageFrame != frame {
+		n.ImageFrame = frame
+		invalidate(n)
+	}
+}
+
+// NodeImageSize is bk_node_image_size.
+func NodeImageSize(n *Node) (w, h int, ok bool) {
+	r := nodeImageRef(n)
+	if r == nil {
+		return 0, 0, false
+	}
+	switch r.kind {
+	case imageRefOwned:
+		if r.owned != nil {
+			return r.owned.X, r.owned.Y, true
+		}
+	case imageRefBorrowed:
+		if r.borrowed != nil {
+			return r.borrowed.X, r.borrowed.Y, true
+		}
+	case imageRefSource:
+		if info, ok := ImageInfo(r.source); ok {
+			return info.Width, info.Height, true
+		}
+	}
+	return 0, 0, false
+}
+
+func nodeImageSize(n *Node) (int, int, bool) { return NodeImageSize(n) }
+
+func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
+	if r == nil || Active.R == nil || box[2] <= 0 || box[3] <= 0 {
+		return
+	}
+	target := gpu.ImageFit{
+		Fit: fit, BoxW: max(1, int(box[2]+0.5)), BoxH: max(1, int(box[3]+0.5)),
+		PosX: 0.5, PosY: 0.5, Frame: max(0, frame),
+	}
+	var ib *gpu.ImBuf
+	var dst, src [4]float32
+	switch r.kind {
+	case imageRefOwned:
+		ib = r.owned
+		if ib == nil {
+			return
+		}
+		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+	case imageRefBorrowed:
+		ib = r.borrowed
+		if ib == nil {
+			return
+		}
+		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+	case imageRefSource:
+		whole, ok := ImageCacheWhole(r.source, target)
+		if !ok {
+			return
+		}
+		ib = ImageCacheGet(r.source, whole)
+		if ib == nil {
+			// No worker wakes the UI thread here: finish this source's
+			// request in the same draw (the C host would poll first).
+			ImagePoll()
+			if w, ok := ImageCacheWhole(r.source, target); ok {
+				ib = ImageCacheGet(r.source, w)
+			}
+		}
+		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
+			return
+		}
+		gpu.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
+		kx := ib.Crop[2] / float32(ib.SrcX)
+		ky := ib.Crop[3] / float32(ib.SrcY)
+		src[0] = ib.Crop[0] + src[0]*kx
+		src[1] = ib.Crop[1] + src[1]*ky
+		src[2] *= kx
+		src[3] *= ky
+	default:
+		return
+	}
+	dst[0] += box[0]
+	dst[1] += box[1]
+	if dst[2] <= 0 || dst[3] <= 0 {
+		return
+	}
+	fi := 0
+	if ib.Frames > 1 && frame > 0 {
+		fi = min(frame-1, ib.Frames-1)
+	}
+	pm := ib.Pixmap(fi)
+	if pm == nil {
+		return
+	}
+	Active.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
+}
+
+// nodeImageDraw is bk_node_image_draw: intrinsic size, centered.
+func nodeImageDraw(n *Node, r Rect, alpha float32) {
+	w, h, ok := NodeImageSize(n)
+	if !ok {
+		return
+	}
+	box := [4]float32{
+		float32(r.Xmin + (r.W()-w)/2), float32(r.Ymin + (r.H()-h)/2),
+		float32(w), float32(h),
+	}
+	imageRefDraw(nodeImageRef(n), FitFill, n.ImageFrame, box, alpha)
+}
+
+func imageMeasure(n *Node) (int, int) {
+	if w, h, ok := NodeImageSize(n); ok {
+		return w, h
+	}
+	return Unit(), Unit()
+}
+
+func imageDraw(n *Node) {
+	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
+	imageRefDraw(nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
+}
+
+var imageClass = &Class{Name: "image", Measure: imageMeasure, Draw: imageDraw}
+
+func init() { RegisterClass(imageClass) }

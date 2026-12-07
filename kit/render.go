@@ -2,8 +2,8 @@
 // region scrollbar. Faithful port of kit/intern/kit_core.c's
 // BK_configure/BK_render/render_frame/draw_region and
 // bk_scroller_rects/bk_scroller_draw/region_scroll_update_alpha.
-// Image polling, custom frames and the tooltip drawing wait for their
-// ports.
+// Image polling lives in image.go; custom frames and the tooltip drawing
+// wait for their ports.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -67,6 +67,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	if !ctx.FullDirty && len(ctx.Dirty) == 0 {
 		return 0
 	}
+	ImageFrameBegin() // a drawn frame: the image cache ages one generation
 	r.BeginFrame(w, h)
 	var regions int
 	if ctx.FullDirty {

@@ -30,11 +30,6 @@ func stateOf(n *Node) int {
 	return st
 }
 
-// nodeImageSize/nodeImageDraw are bk_node_image_size/draw; the image
-// module arrives with the image widgets.
-func nodeImageSize(n *Node) (int, int, bool)       { return 0, 0, false }
-func nodeImageDraw(n *Node, r Rect, alpha float32) {}
-
 // buttonClick is button_click.
 func buttonClick(n *Node) {
 	if n.Enabled() {

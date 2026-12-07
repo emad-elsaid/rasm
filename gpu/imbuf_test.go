@@ -1,0 +1,243 @@
+// Tests for the ImBuf decode, fit, texture and animation paths.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gpu
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func testPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(20 * x), G: uint8(20 * y), B: 40, A: 255})
+		}
+	}
+	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, img))
+	return buf.Bytes()
+}
+
+func testJPEG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := 0; y < 8; y++ {
+		for x := 0; x < 8; x++ {
+			img.Set(x, y, color.RGBA{R: 240, G: 20, B: 20, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	require.NoError(t, jpeg.Encode(&buf, img, &jpeg.Options{Quality: 95}))
+	return buf.Bytes()
+}
+
+func testGIF(t *testing.T) []byte {
+	t.Helper()
+	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}}
+	p0 := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+	p1 := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+	for i := range p0.Pix {
+		p0.Pix[i] = 1
+		p1.Pix[i] = 2
+	}
+	g := &gif.GIF{
+		Image: []*image.Paletted{p0, p1}, Delay: []int{5, 7},
+		Disposal: []byte{gif.DisposalNone, gif.DisposalNone}, LoopCount: 0,
+	}
+	var buf bytes.Buffer
+	require.NoError(t, gif.EncodeAll(&buf, g))
+	return buf.Bytes()
+}
+
+func TestProbeFormats(t *testing.T) {
+	cases := []struct {
+		name   string
+		data   []byte
+		format int
+		w, h   int
+		frames int
+	}{
+		{"png", testPNG(t, 3, 2), ImagePNG, 3, 2, 1},
+		{"jpeg", testJPEG(t), ImageJPEG, 8, 8, 1},
+		{"gif", testGIF(t), ImageGIF, 2, 2, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			info, ok := Probe(tc.data)
+			require.True(t, ok)
+			require.Equal(t, tc.format, info.Format)
+			require.Equal(t, tc.w, info.Width)
+			require.Equal(t, tc.h, info.Height)
+			require.Equal(t, tc.frames, info.Frames)
+			require.Equal(t, tc.name, ImageFormatName(tc.format))
+			require.Equal(t, tc.format, DetectFormat(tc.data))
+		})
+	}
+	_, ok := Probe([]byte("not an image"))
+	require.False(t, ok)
+}
+
+func TestProbeFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.png")
+	require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o644))
+	info, ok := ProbeFile(path)
+	require.True(t, ok)
+	require.Equal(t, ImagePNG, info.Format)
+	require.Equal(t, 5, info.Width)
+	require.Equal(t, 3, info.Height)
+	_, ok = ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
+	require.False(t, ok)
+}
+
+func TestDecodePNGAndFit(t *testing.T) {
+	data := testPNG(t, 8, 6)
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, 8, ib.X)
+	require.Equal(t, 6, ib.Y)
+	require.Equal(t, 1, ib.Frames)
+	require.Equal(t, ImagePNG, ib.Format())
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+
+	// contain inside 4x4: never upscaled, aspect kept
+	small := Decode(data, 4, 4)
+	require.NotNil(t, small)
+	require.Equal(t, 4, small.X)
+	require.Equal(t, 3, small.Y)
+	// a larger box does not upscale
+	require.Equal(t, 8, Decode(data, 40, 40).X)
+}
+
+func TestDecodeJPEG(t *testing.T) {
+	ib := Decode(testJPEG(t), 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, ImageJPEG, ib.Format())
+	require.Equal(t, 8, ib.X)
+	px := ib.Pixels(0)[8*4+4]
+	require.Greater(t, px>>16&0xFF, uint32(150))
+	require.Greater(t, px>>24, uint32(200))
+}
+
+func TestImBufRGBARoundTrip(t *testing.T) {
+	rgba := []byte{
+		255, 0, 0, 255,
+		0, 255, 0, 255,
+		0, 0, 255, 255,
+		255, 128, 0, 128,
+	}
+	ib := FromRGBA(rgba, 2, 2, 0)
+	require.NotNil(t, ib)
+	px := ib.Pixels(0)
+	require.Equal(t, uint32(0xFFFF0000), px[0])
+	require.Equal(t, uint32(0xFF00FF00), px[1])
+	require.Equal(t, uint32(0xFF0000FF), px[2])
+	// 255 * 128 / 255 rounded is 128; 128 * 128 / 255 rounded is 64
+	require.Equal(t, uint32(0x80804000), px[3])
+
+	back := make([]byte, 16)
+	require.True(t, ib.RGBA(0, back))
+	require.Equal(t, []byte{255, 0, 0, 255}, back[:4])
+	require.Equal(t, []byte{255, 128, 0, 128}, back[12:16])
+
+	argb := []uint32{0xFFFF0000, 0x80000000}
+	ib2 := FromARGB(argb, 2, 1)
+	require.Equal(t, argb, ib2.Pixels(0))
+	require.False(t, ib2.RGBA(1, make([]byte, 8)))
+	require.False(t, ib2.RGBA(0, make([]byte, 4)))
+}
+
+func TestImBufStrideAndLimits(t *testing.T) {
+	raw := []byte{
+		255, 0, 0, 255, 9, 9, 9, 9,
+		0, 255, 0, 255, 9, 9, 9, 9,
+	}
+	ib := FromRGBA(raw, 1, 2, 8)
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
+	require.Nil(t, NewImBuf(0, 1, 1))
+	require.Nil(t, NewImBuf(ImBufMaxSide+1, 1, 1))
+}
+
+func TestGIFAnimationBuffer(t *testing.T) {
+	ib := Decode(testGIF(t), 0, 0)
+	require.NotNil(t, ib)
+	require.Equal(t, 2, ib.Frames)
+	require.Equal(t, 2, ib.X)
+	require.Equal(t, 2, ib.Y)
+	require.Equal(t, 0, ib.LoopsCount())
+	require.Equal(t, 50, ib.Delay(0))
+	require.Equal(t, 70, ib.Delay(1))
+	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(1)[0])
+}
+
+func TestGIFAnimPlayer(t *testing.T) {
+	data := testGIF(t)
+	a := OpenAnim(data, 0, 0)
+	require.NotNil(t, a)
+	w, h, loops, frames := a.Info()
+	require.Equal(t, 2, w)
+	require.Equal(t, 2, h)
+	require.Equal(t, 0, loops)
+	require.Equal(t, 2, frames)
+
+	f, delay := a.Next()
+	require.NotNil(t, f)
+	require.Equal(t, 50, delay)
+	require.Equal(t, uint32(0xFFFF0000), f.Pixels(0)[0])
+	f, delay = a.Next()
+	require.Equal(t, 70, delay)
+	require.Equal(t, uint32(0xFF0000FF), f.Pixels(0)[0])
+	// wraps to the first frame
+	f, delay = a.Next()
+	require.Equal(t, 50, delay)
+	require.Equal(t, uint32(0xFFFF0000), f.Pixels(0)[0])
+	a.Free()
+	f, _ = a.Next()
+	require.Nil(t, f)
+}
+
+func TestDecodeFrame(t *testing.T) {
+	data := testGIF(t)
+	f0 := DecodeFrame(data, 0, 0, 0)
+	f1 := DecodeFrame(data, 1, 0, 0)
+	require.NotNil(t, f0)
+	require.NotNil(t, f1)
+	require.Equal(t, 1, f0.Frames)
+	require.Equal(t, uint32(0xFFFF0000), f0.Pixels(0)[0])
+	require.Equal(t, uint32(0xFF0000FF), f1.Pixels(0)[0])
+	require.Nil(t, DecodeFrame(data, 2, 0, 0))
+	require.Nil(t, DecodeFrame(data, -1, 0, 0))
+}
+
+func TestImBufTexture(t *testing.T) {
+	ib := FromRGBA([]byte{255, 128, 0, 128}, 1, 1, 0)
+	tex := ib.Texture(0)
+	require.NotZero(t, tex)
+	defer TextureFree(tex)
+	w, h, ok := TextureSize(tex)
+	require.True(t, ok)
+	require.Equal(t, 1, w)
+	require.Equal(t, 1, h)
+	require.Equal(t, []byte{255, 128, 0, 128}, texGet(tex).rgba)
+	require.False(t, ib.TextureUpdate(1, tex))
+	require.True(t, ib.TextureUpdate(0, tex))
+
+	other := FromRGBA([]byte{0, 255, 0, 255, 0, 255, 0, 255}, 2, 1, 0)
+	otherTex := other.Texture(0)
+	require.NotZero(t, otherTex)
+	defer TextureFree(otherTex)
+	require.False(t, ib.TextureUpdate(0, otherTex)) // size mismatch
+}

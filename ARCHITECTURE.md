@@ -27,6 +27,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
+| `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff}.c` + the Wuffs PNG/GIF/BMP paths | `gpu/imbuf.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF; SVG/TGA/QOI/HDR/PNM/EXR/AVIF/JXL/HEIC deferred) |
+| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup) | deferred: AddFont + the embedded Inter | todo |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
@@ -70,7 +72,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
-| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, wm requests, clipboard read deferred) |
+| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/window_x11.go` | **done** (X11 only; Wayland deferred) |
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `types/dna` (theme) | `types/` | todo |
@@ -321,7 +323,24 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     (299) and `fb_rename`'s name (1023) are byte-truncated like the C's
     `snprintf`; the names are constants next to the code. The anchor
     clamp after filtering is a Go guard (the C can leave a stale anchor).
-48. **`BK_draw_widget`'s Go form returns its text rect.** `DrawWidget`'s
+48. **Images: the C worker pool is synchronous.** `gpu/imbuf.go` is the
+    ImBuf/decode half: PNG/JPEG/GIF through the stdlib, WebP/BMP/TIFF
+    through pure-Go `x/image`, with the C box-filter scale, EXIF/TIFF
+    orientation, fit/crop and texture bridge. Animated WebP wraps each
+    ANMF frame in a still RIFF for `x/image/webp` and composites the
+    canvas; GIF uses `image/gif`'s frames and disposal. `kit/image.go`
+    ports the source cache and node image setters; with no workers a
+    request decodes when queued and stays pending until `ImagePoll`
+    hands it to the cache (the same observable order). Drawing a source
+    polls the synchronously finished request in that draw, because no
+    wake thread exists. Deferred: SVG (the oksvg path is available but
+    the C header/viewBox/natural-size parser is a separate port), TGA,
+    QOI, HDR, PNM, EXR, AVIF, JXL, HEIC and video. The cache keeps the
+    LRU/budget rule but has no per-context waiters/damage (callers poll
+    or redraw); `ImageFrameBegin` ages it from `Render`. Node image
+    sources draw the selected frame (0 = the first) and do not auto-play;
+    the caller-driven `OpenAnim`/`Next` player is the animation API.
+49. **`BK_draw_widget`'s Go form returns its text rect.** `DrawWidget`'s
     optional third argument receives the rect the widget gave its text
     (the trimmed widget rect for number/slider/checkbox/radio/menu, the
     converted text rect for the kinds that take one, the whole rect
@@ -366,6 +385,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   (same png sha256), and seven sampled theme colors (region background,
   panel header, progress fill and track, selected checkbox, swatch,
   scrollbar thumb) match.
+- Image decode is pinned by `gpu/imbuf_test.go` (tiny in-test PNG/JPEG/
+  GIF, probe, fit/no-upscale, premultiplied RGBA/ARGB round-trip, GIF
+  delays/loops, frame selection, the animation player wrap, textures)
+  and `kit/image_test.go` (cache request -> pending -> poll -> decoded,
+  budget eviction, notify, source draw, node image setters and class
+  measure). No external testdata.
 - The GPU parity test upstream runs (`gpu_parity`) cannot run here; its
   acceptance shape is ported to `gpu/stream_test.go`: the CPU raster and
   `SoftwareSink` receive the same scene (rects, frame, rounded rects,
@@ -395,6 +420,8 @@ From AGENTS.md port order. Mark only what is truly done.
 1. **raster core** — **done**: frame buffer, damage tiles, clip, all
    analytic shapes, images (ARGB and NV12), end_frame_region, the
    texture registry, textured meshes, text runs and the sink stream seam.
+   The ImBuf decode/fit layer is in `gpu/imbuf.go` and the kit's image
+   cache/node setters in `kit/image.go`.
 2. **core blenlib subset** — **done, under review**: rects (rcti/rctf),
    strcasecmp and natural order, byte unit formatting, UTF-8 cursor
    stepping, wcwidth (frozen table), the pylike expression evaluator,
@@ -465,9 +492,22 @@ From AGENTS.md port order. Mark only what is truly done.
    4/5/6/7, motion/leave, keys with keysym names/text and modifiers,
    expose/configure/WM_DELETE. The full frame is PutImage'd in row bands
    because an X request is capped at 256 KiB. Verified live on `:1`:
-   the capture matched the CPU raster pixel-for-pixel. Deferred: GLX/GPU
-   present, XInput 2 touch/pinch, EWMH `wm` requests, async clipboard
-   reads and Wayland/Win32/Cocoa hosts. A review fixed the keysym
+   the capture matched the CPU raster pixel-for-pixel. The wm surface is
+   in: `WM`/`WMGet` (pos, minsize/maxsize/resizable via WM_NORMAL_HINTS,
+   topmost/state via `_NET_WM_STATE`, override via `_MOTIF_WM_HINTS`,
+   lift/lower/focus/move/pos, screen/pointer/scale/state queries), alpha
+   via `_NET_WM_WINDOW_OPACITY` (the C X11 host ignores "alpha"), and
+   "transparent" recreates the window on a 32-bit ARGB visual with
+   premultiplied alpha presented by PutImage. Clipboard reads now
+   XConvertSelection on CLIPBOARD/UTF8_STRING; the reader takes
+   SelectionNotify and clipGet waits up to 300 ms, falling back to its
+   cached text. `WakeInit`/`Wake`/`SetKeepAlive`/`SetStopCheck`/`Quit` are
+   process-wide as the C's g_* statics; `Run` stays per-window (the C loop
+   is process-wide) and keep-alive survives a closed window. `Xft.dpi`
+   from the resource manager sets the scale after `BUI_UI_SCALE`.
+   Deferred: GLX/GPU present, XInput 2 touch/pinch, taskbar progress
+   (the D-Bus launcher entry, with the shell) and Wayland/Win32/Cocoa
+   hosts. A review fixed the keysym
    coverage (ISO_Left_Tab, Greek/Cyrillic/Hebrew/Arabic/dead/XF86),
    XKB group/AltGr levels, MappingNotify refresh, detectable autorepeat,
    RenderNow idempotence, re-runnable Run, clipboard owner checks,

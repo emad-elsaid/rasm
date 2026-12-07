@@ -7,6 +7,9 @@ package kit
 
 // labelMeasure is label_measure: the widest line of a multi-line label.
 func labelMeasure(n *Node) (int, int) {
+	if iw, ih, ok := nodeImageSize(n); ok && n.Text == "" {
+		return iw, ih
+	}
 	s := n.Text
 	widest := 0
 	lines := 1
@@ -50,6 +53,12 @@ func labelDraw(n *Node) {
 		c[3] /= 2
 	}
 	r := n.nodeRect()
+	if nodeImageRef(n) != nil {
+		nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		if n.Text == "" {
+			return
+		}
+	}
 	if n.Icon != 0 {
 		TextIcon(r, n.Text, n.Icon, c, n.Align, n.Enabled())
 	} else {
