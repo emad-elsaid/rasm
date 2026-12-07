@@ -599,3 +599,21 @@ func TestStreamDetachKeepsCPU(t *testing.T) {
 	r.FillRect(0, 0, 20, 20, [4]float32{0, 1, 0, 1}) // back on the CPU path
 	require.Equal(t, uint32(0x0000FF00), px(r, 5, 5))
 }
+
+func TestSinkDamageHonorsFullFrame(t *testing.T) {
+	dst := NewRaster(40, 30)
+	var regions int
+	ss := NewSoftwareSink(dst)
+	ss.Sink().EndFrame = func() { regions++ }
+	src := NewRaster(40, 30)
+	src.AttachSink(ss.Sink())
+	src.BeginFrame(40, 30)
+	src.SetAlpha(true)
+	src.Clear(0, 0, 40, 30)
+	src.EndFrameRegion(5, 5, 10, 10) // fullDamage from SetAlpha: must report the full frame
+	d := src.Damage()
+	require.Len(t, d, 1)
+	require.Equal(t, [4]int{0, 0, 40, 30}, d[0])
+	require.Equal(t, 1, regions)
+	src.DetachSink()
+}

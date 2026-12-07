@@ -355,6 +355,7 @@ func (r *Raster) EndFrame() {
 		// the GPU path pushes the whole frame each time (gpu_raster.c)
 		r.damage = r.damage[:0]
 		r.damagePush(0, 0, r.w, r.h)
+		r.fullDamage = false
 		r.endSinkFrame()
 		return
 	}
@@ -423,6 +424,13 @@ func rowEqual(a, b []uint32) bool {
 // partial redraw costs O(region), not O(window).
 func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 	if r.sink != nil {
+		if r.fullDamage { // end_frame_region falls back to the full frame
+			r.damage = r.damage[:0]
+			r.damagePush(0, 0, r.w, r.h)
+			r.fullDamage = false
+			r.endSinkFrame()
+			return
+		}
 		// the GPU path reports the region that was drawn
 		r.damage = r.damage[:0]
 		x0, y0, x1, y1 := clampi(rx, 0, r.w), clampi(ry, 0, r.h), clampi(rx+rw, 0, r.w), clampi(ry+rh, 0, r.h)

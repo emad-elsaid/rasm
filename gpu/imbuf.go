@@ -1262,7 +1262,7 @@ func webpFrames(d []byte) []webpFrame {
 		}
 		if id == "ANMF" && n >= 16 {
 			fr := webpFrame{
-				x: u24(d[p : p+3]), y: u24(d[p+3 : p+6]),
+				x: 2 * u24(d[p:p+3]), y: 2 * u24(d[p+3:p+6]), // ANMF stores 2-pixel units
 				w: 1 + u24(d[p+6:p+9]), h: 1 + u24(d[p+9:p+12]),
 				duration: u24(d[p+12 : p+15]), flags: d[p+15],
 			}
@@ -1366,7 +1366,7 @@ func decodeWebPAnim(data []byte) *ImBuf {
 		if fimg == nil {
 			return nil
 		}
-		blend := fr.flags&0x01 == 0
+		blend := fr.flags&0x02 == 0 // bit1: no-blend
 		for yy := 0; yy < fr.h; yy++ {
 			cy := fr.y + yy
 			if cy < 0 || cy >= h {
@@ -1387,7 +1387,7 @@ func decodeWebPAnim(data []byte) *ImBuf {
 		}
 		copy(ib.frameSlice(i), canvas)
 		ib.Delays[i] = animDelay(fr.duration)
-		prevDispose = fr.flags&0x02 != 0
+		prevDispose = fr.flags&0x01 != 0 // bit0: dispose to background
 		prev = fr
 	}
 	return ib
@@ -1408,6 +1408,8 @@ func extractFrame(ib *ImBuf, frame int) *ImBuf {
 	out.FType = ib.FType
 	out.SrcFlags = ib.SrcFlags
 	out.Loops = ib.Loops
+	out.Crop = ib.Crop
+	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	return out
 }
 
@@ -1534,8 +1536,10 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 // decoders are in-memory, so this decodes once and keeps the canvas
 // (documented substitution, no worker threads).
 type Anim struct {
-	ib    *ImBuf
-	index int
+	ib     *ImBuf
+	index  int
+	iw, ih int // intrinsic (header) size, before the fit
+	frames int
 }
 
 // OpenAnim is BK_anim_open. The data is copied.
@@ -1554,7 +1558,7 @@ func OpenAnim(data []byte, maxW, maxH int) *Anim {
 	if ib == nil {
 		return nil
 	}
-	return &Anim{ib: ib}
+	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}
 }
 
 // Next is BK_anim_next: the next frame (owned by the caller) and delay ms.
@@ -1576,7 +1580,11 @@ func (a *Anim) Info() (w, h, loops, frames int) {
 	if a == nil || a.ib == nil {
 		return 0, 0, 0, 0
 	}
-	return a.ib.X, a.ib.Y, a.ib.Loops, a.ib.Frames
+	frames = a.frames
+	if frames < 1 {
+		frames = a.ib.Frames
+	}
+	return a.iw, a.ih, a.ib.Loops, frames
 }
 
 // Free is BK_anim_free. Go's GC owns the buffer; this only drops it.

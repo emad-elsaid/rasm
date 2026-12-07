@@ -331,6 +331,9 @@ func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
 	}
 }
 
+// TextNative is BUI_text_native: the software text engine is built in.
+func TextNative() bool { return true }
+
 // TextGeneration is BUI_text_generation: prepared runs stay valid
 // while it is unchanged.
 func TextGeneration() uint { return gTextGen }
