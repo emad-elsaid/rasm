@@ -45,7 +45,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
-| `kit/intern/kit_core.c` (popup placement, drag toggles, custom-node input, touch/IME/gestures, image polling) | `kit/` | todo (with their classes) |
+| `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** (under review) |
+| `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | todo (with their classes) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
@@ -264,8 +265,8 @@ From AGENTS.md port order. Mark only what is truly done.
    `kit/drag_toggle.go`; progress, button, checkbox, toggle and
    decorator are in `kit/leaf_widgets.go`. Remaining:
    masked text, then the widget classes of `kit_widgets.c`
-   (the value widgets number/slider/text/search/hotkey with the text
-   edit core, dropdown/enum/swatch/popover/menubutton/menubar/meter,
+   (the value widgets number/slider/text/search/hotkey on the ported
+   text edit core, dropdown/enum/swatch/popover/menubutton/menubar/meter,
    and the sidebar regions).
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor

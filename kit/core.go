@@ -7,7 +7,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "math"
+import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/core"
+)
 
 // Version reports the library version (BUI_KIT_VERSION).
 const Version = "0.1.0"
@@ -1178,6 +1182,11 @@ type TextEdit struct {
 	Caret  int
 	Anchor int
 	Mask   [8]byte
+	Scroll float32
+	Undo   *core.TextUndo
+
+	blinkT0              float64
+	blinkCaret, blinkLen int
 }
 
 // NewTextEdit is bk_te_new.
@@ -1189,6 +1198,9 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 	} else {
 		te.Caret = len(text)
 	}
+	// ui_textedit_begin: create the stack and push the initial string
+	te.Undo = core.NewTextUndo()
+	te.Undo.Push(te.Text, te.Caret)
 	return te
 }
 
