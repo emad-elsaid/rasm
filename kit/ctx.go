@@ -30,7 +30,13 @@ type Context struct {
 	Dirty        []Rect // BK_MAX_DIRTY was a C bound; Go grows
 	Cursor       int
 
-	InInput int // input scope marker (undo grouping)
+	InInput        int  // input scope marker (undo grouping)
+	InUndo         bool // undo application: records are not taken
+	Interaction    uint // the undo group: one per input burst
+	Undo           []undoEntry
+	UndoPos        int
+	NUndo          int
+	viewEventsSeen bool // a node asked for view events
 	// the popups' stacking serial, the undo stack and the animation
 	// list arrive with their ports.
 }
@@ -76,6 +82,7 @@ func (ctx *Context) forget(subtree *Node) {
 	if ctx.Modal != nil && ctx.Modal.IsWithin(subtree) {
 		ctx.Modal = nil
 	}
+	ctx.undoForget(subtree)
 }
 
 // emit delivers an event through the host.

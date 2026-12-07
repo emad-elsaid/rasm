@@ -300,6 +300,11 @@ type Class struct {
 	SetStrs func(n *Node, key string, v []string) bool
 	GetStrs func(n *Node, key string) ([]string, bool)
 
+	// a scrollable view along an axis (0 = y, 1 = x), in the class's
+	// own units: Tk's xview/yview, scrollbars build on this
+	View    func(n *Node, axis int) (first, visible, total int)
+	SetView func(n *Node, axis, first int)
+
 	// the open/closed animation target for n.Anim
 	AnimTarget func(n *Node) float32
 
@@ -696,6 +701,9 @@ func setNum(n *Node, key string, v float64) bool {
 	if n.Class.SetNum != nil && n.Class.SetNum(n, key, v) {
 		return true
 	}
+	if (key[0] == 'x' || key[0] == 'y') && viewSetNum(n, key, v) {
+		return true
+	}
 	for _, fp := range flagProps {
 		if key == fp.key {
 			on := v != 0
@@ -709,6 +717,11 @@ func setNum(n *Node, key string, v float64) bool {
 			}
 			if fp.relayout {
 				relayout(n)
+			}
+			if key == "viewevents" && on {
+				if ctx := n.Ctx(); ctx != nil {
+					ctx.viewEventsSeen = true
+				}
 			}
 			if key == "enabled" || key == "visible" {
 				if ctx := n.Ctx(); ctx != nil && !on {
@@ -861,6 +874,11 @@ func GetNum(n *Node, key string) float64 {
 				return 1
 			}
 			return 0
+		}
+	}
+	if key[0] == 'x' || key[0] == 'y' {
+		if v, ok := viewGetNum(n, key); ok {
+			return v
 		}
 	}
 	switch key {
