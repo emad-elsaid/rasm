@@ -258,28 +258,25 @@ From AGENTS.md port order. Mark only what is truly done.
    timer's custom constant, the keysym fold, the 16-item context cap,
    the monotonic clock, `end_edit`'s edit pointer and the colour
    setter's relayout; the views fixes above were re-verified with it.
-6. **kit widget drawing + theme + undo** — **in progress**: the theme,
-   metrics, text-in-rect, the undo stack and the value helpers landed in
-   phase 4. The widget drawing primitives (color state, widget base,
-   shape presets, button/number/slider/text/menu/option/progress/
-   swatch/scroll/tab/tooltip backs) are ported in `kit/draw.go` with
-   hand-derived color pins and pixel-sampled primitive tests; the icon
-   layer (781 SVG icons via oksvg, BUI's vector icons, text+icon
-   placement, underline, text shadow) is in `kit/icons.go`; the frame
-   loop (Configure/Render/damage regions), the region scrollbar and the
-   animation list are in `kit/render.go`/`kit/anim.go`; panels, top/side
-   tabs, the scroll view, the Tk-style scrollbar and the drag-toggle
-   smear are in `kit/panel.go`/`kit/tabs.go`/`kit/scroll.go`/
-   `kit/drag_toggle.go`; progress, button, checkbox, toggle and
-   decorator are in `kit/leaf_widgets.go`. Remaining:
-   masked text, then the widget classes of `kit_widgets.c`
-   (the sidebar regions; the pickers open through the openMenu hook and
-   the HTML look is deferred). The value widgets are in:
-   `kit/number_widgets.go` (number/slider: snap, drag, multi-drag,
-   Ctrl+click editing), `kit/text_widgets.go` (text/search/hotkey),
-   `kit/picker_widgets.go` (dropdown/enum/swatch/popover/menubutton/
-   menubar), `kit/meter.go`; the text edit core and its drawing are in
-   `kit/textedit.go`.
+6. **kit widget drawing + theme + undo** — **done, under review**: the
+   theme, metrics, text-in-rect and undo stack (phase 4); the widget
+   drawing primitives and shape presets (`kit/draw.go`); the icon layer,
+   text+icon placement, underline and text shadow (`kit/icons.go`); the
+   frame loop, damage regions, region scrollbar and animations
+   (`kit/render.go`, `kit/anim.go`); panels, top/side tabs, the scroll
+   view, the Tk-style scrollbar and the drag-toggle smear
+   (`kit/panel.go`, `kit/tabs.go`, `kit/scroll.go`, `kit/drag_toggle.go`);
+   progress, button, checkbox, toggle and decorator
+   (`kit/leaf_widgets.go`); the text edit core and its drawing
+   (`kit/textedit.go`), number/slider (`kit/number_widgets.go`),
+   text/search/hotkey (`kit/text_widgets.go`), dropdown/enum/swatch/
+   popover/menubutton/menubar (`kit/picker_widgets.go`) and the meter
+   (`kit/meter.go`). Deferred to phase 8/9: the HTML look (`NFHTML`
+   falls back to the Blender path), the sidebar/radio/frame classes,
+   the color-picker popup, the menu popups themselves (`openMenu` hook),
+   tooltip drawing, popup placement and IME composition. Verified with
+   hand-derived pins, pixel sampling, and the vision-checked
+   `cmd/kitdemo`/`cmd/widgetgallery`.
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade
