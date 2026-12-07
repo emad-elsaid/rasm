@@ -61,6 +61,8 @@ type Context struct {
 
 	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
 
+	a11y *a11yCtx // the accessibility tree (a11y.go)
+
 	// tooltip state
 	TipNode    *Node
 	TipX, TipY int
@@ -110,6 +112,7 @@ func (ctx *Context) SetHost(host Host) { ctx.Host = host }
 // global list. Go's GC owns the nodes.
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
+	a11yCtxFree(ctx)
 	for i := range ctx.Keys {
 		release(ctx.Keys[i].Ref)
 	}
@@ -148,6 +151,7 @@ func (ctx *Context) SetHeader(header *Node) {
 
 // forget is bk_forget: a subtree leaves the context's interaction state.
 func (ctx *Context) forget(subtree *Node) {
+	a11yForget(ctx, subtree)
 	if ctx.Hover != nil && ctx.Hover.IsWithin(subtree) {
 		ctx.Hover = nil
 	}

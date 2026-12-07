@@ -1207,7 +1207,9 @@ func OpenPie(ctx *Context, items []MenuItem, title string, atX, atY int) *Node {
 
 func init() {
 	menuClass = &Class{
-		Name:  "menu",
+		Name:     "menu",
+		A11yRole: RoleMenu,
+		A11yItem: a11yMenuItem, A11yDo: a11yMenuDo,
 		Flags: ClsInteractive | ClsPopup,
 		Free:  menuFree, Measure: menuMeasure, Draw: menuDraw,
 		Press: menuPress, Release: menuRelease, Move: menuMove, Key: menuKey,
@@ -1215,8 +1217,9 @@ func init() {
 	RegisterClass(menuClass)
 
 	pieClass = &Class{
-		Name:  "pie",
-		Flags: ClsInteractive | ClsPopup, AnimTime: pieAnimationTimeS,
+		Name:     "pie",
+		A11yRole: RoleMenu,
+		Flags:    ClsInteractive | ClsPopup, AnimTime: pieAnimationTimeS,
 		Free: pieFree, Arrange: pieArrange, Draw: pieDraw, Hit: pieHit,
 		Press: piePress, Move: pieMove, Key: pieKey, KeyUp: pieKeyUp,
 	}

@@ -67,7 +67,7 @@ func labelDraw(n *Node) {
 	}
 }
 
-var labelClass = &Class{Name: "label", Measure: labelMeasure, Draw: labelDraw}
+var labelClass = &Class{Name: "label", A11yRole: RoleLabel, Measure: labelMeasure, Draw: labelDraw}
 
 // separatorInit is separator_init.
 func separatorInit(n *Node) { n.Factor = 0.5 }

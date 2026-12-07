@@ -287,9 +287,10 @@ func sidebarDraw(n *Node) {
 }
 
 var sidebarClass = &Class{
-	Name:    "sidebar",
-	Flags:   ClsInteractive,
-	Measure: sidebarMeasure, Arrange: sidebarArrange, Draw: sidebarDraw,
+	Name:     "sidebar",
+	A11yRole: RolePane,
+	Flags:    ClsInteractive,
+	Measure:  sidebarMeasure, Arrange: sidebarArrange, Draw: sidebarDraw,
 	Hit: sidebarHit, Press: sidebarPress, Wheel: sidebarWheel,
 }
 
@@ -357,8 +358,9 @@ func areaheaderDraw(n *Node) {
 }
 
 var areaheaderClass = &Class{
-	Name:    "areaheader",
-	Measure: areaheaderMeasure, Arrange: areaheaderArrange, Draw: areaheaderDraw,
+	Name:     "areaheader",
+	A11yRole: RoleToolbar,
+	Measure:  areaheaderMeasure, Arrange: areaheaderArrange, Draw: areaheaderDraw,
 }
 
 func init() {

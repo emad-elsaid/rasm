@@ -668,6 +668,6 @@ func imageDraw(n *Node) {
 	imageRefDraw(nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
 }
 
-var imageClass = &Class{Name: "image", Measure: imageMeasure, Draw: imageDraw}
+var imageClass = &Class{Name: "image", A11yRole: RoleImage, Measure: imageMeasure, Draw: imageDraw}
 
 func init() { RegisterClass(imageClass) }

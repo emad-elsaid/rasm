@@ -457,6 +457,8 @@ func init() {
 	RegisterClass(panelBodyClass)
 	panelClass = &Class{
 		Name:      "panel",
+		A11yRole:  RoleGroup,
+		A11yDo:    a11yPanelDo,
 		Flags:     ClsInteractive | ClsDrags,
 		DragGroup: DragGroupPanel,
 		Init:      panelInit, Measure: panelMeasure, Arrange: panelArrange,

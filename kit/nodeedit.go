@@ -1576,19 +1576,21 @@ func cAtof(s string) float64 {
 	return v
 }
 
-// The graph node class. a11y_role BK_ROLE_GROUP waits for the a11y port.
+// The graph node class.
 var graphNodeClass = &Class{
-	Name:    "graphnode",
-	Init:    gnodeInit,
-	Free:    gnodeFree,
-	Measure: gnodeMeasure,
-	SetNum:  gnodeSetNum,
-	GetNum:  gnodeGetNum,
+	Name:     "graphnode",
+	A11yRole: RoleGroup,
+	Init:     gnodeInit,
+	Free:     gnodeFree,
+	Measure:  gnodeMeasure,
+	SetNum:   gnodeSetNum,
+	GetNum:   gnodeGetNum,
 }
 
-// The node editor class. a11y_role BK_ROLE_GROUP waits for the a11y port.
+// The node editor class.
 var nodeEditorClass = &Class{
 	Name:      "nodeeditor",
+	A11yRole:  RoleGroup,
 	Flags:     ClsInteractive | ClsButtons | ClsDrags,
 	Init:      editorInit,
 	Free:      editorFree,

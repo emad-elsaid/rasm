@@ -1570,7 +1570,8 @@ var listClass, treeClass, gridviewClass *Class
 
 func rowViewCommon(c *Class) {
 	c.Flags = ClsInteractive | ClsValue
-	// a11y_item/a11y_do (BK_a11y_*) are deferred: Go's Class has no a11y slots.
+	c.A11yItem = a11yRowItem
+	c.A11yDo = a11yRowDo
 	c.Measure = rvMeasure
 	c.Draw = rvDraw
 	c.Press = rvPress
@@ -1603,12 +1604,12 @@ func init() {
 		clearMarks:  treeClearMarks,
 	}
 
-	listClass = &Class{Name: "list", Init: listInit, ToText: listToText,
+	listClass = &Class{Name: "list", A11yRole: RoleListBox, Init: listInit, ToText: listToText,
 		SetNum: listSetNum, GetNum: listGetNum}
 	rowViewCommon(listClass)
 	RegisterClass(listClass)
 
-	treeClass = &Class{Name: "tree", Init: treeInit, Free: treeFree}
+	treeClass = &Class{Name: "tree", A11yRole: RoleTree, Init: treeInit, Free: treeFree}
 	rowViewCommon(treeClass)
 	// the tree overrides the row core's slots (the C's later initializers)
 	treeClass.Drag = treeDrag
@@ -1621,7 +1622,7 @@ func init() {
 	treeClass.GetNum = treeGetNum
 	RegisterClass(treeClass)
 
-	gridviewClass = &Class{Name: "gridview", Init: gridviewInit, Free: gridviewFree,
+	gridviewClass = &Class{Name: "gridview", A11yRole: RoleListBox, Init: gridviewInit, Free: gridviewFree,
 		Flags:   ClsInteractive | ClsValue,
 		Measure: gridviewMeasure, Draw: gridviewDraw, Press: gridviewPress,
 		Dbl: gridviewDbl, Move: gridviewMove, Leave: rvLeave, Key: gridviewKey,

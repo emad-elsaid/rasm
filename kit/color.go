@@ -572,7 +572,7 @@ func partClass(name string, draw func(n *Node)) *Class {
 
 func init() {
 	colorPickerClass = &Class{
-		Name: "picker", Flags: ClsInteractive | ClsPopup | ClsDrags,
+		Name: "picker", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup | ClsDrags,
 		Free: pickerFree, Measure: pickerMeasure, Arrange: pickerArrange, Draw: pickerDraw,
 	}
 	RegisterClass(colorPickerClass)

@@ -705,11 +705,11 @@ func numberClassCommon(c *Class) {
 }
 
 func init() {
-	numberClass = &Class{Name: "number", Init: numberInit, Draw: numberDraw}
+	numberClass = &Class{Name: "number", A11yRole: RoleSpinButton, Init: numberInit, Draw: numberDraw}
 	numberClassCommon(numberClass)
 	RegisterClass(numberClass)
 
-	sliderClass = &Class{Name: "slider", Init: sliderInit, Draw: sliderDraw}
+	sliderClass = &Class{Name: "slider", A11yRole: RoleSlider, Init: sliderInit, Draw: sliderDraw}
 	numberClassCommon(sliderClass)
 	RegisterClass(sliderClass)
 }

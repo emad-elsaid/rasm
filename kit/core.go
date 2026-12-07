@@ -238,6 +238,11 @@ type Node struct {
 	Ext any // type-specific data
 	Rgn *Region
 
+	// accessibility (a11y.go)
+	a11yID     uint64
+	a11ySub    *a11ySub
+	a11yHolder *Node
+
 	// internal C wiring (composites built in kit code)
 	OnChange func(n *Node)
 	OnClick  func(n *Node)
@@ -257,6 +262,9 @@ type Class struct {
 	// overhang in widget units: what a node draws outside its rect
 	Overhang   float32
 	Flags      int // CLS_*
+	A11yRole   int // Role*: what a reader sees (a11y.go)
+	A11yItem   func(n *Node, i int, r *A11yNode) bool
+	A11yDo     func(n *Node, item, action int) int
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)
 	AnimTime   float64
@@ -344,6 +352,7 @@ func ClassFind(name string) *Class {
 func NewNodeOfClass(cls *Class) *Node {
 	n := &Node{
 		Class:     cls,
+		a11yID:    newA11yID(),
 		Flags:     NFVisible | NFEnabled | NFEmboss | NFArrange,
 		Weight:    1,
 		Corners:   CnrAll,
@@ -536,6 +545,8 @@ func (n *Node) Free() {
 	if n == nil {
 		return
 	}
+	AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
+	a11yNodeFree(n)       // no accessibility subtree shows it, nor does it hold one
 	if n.Parent != nil {
 		nodeDetach(n)
 	}

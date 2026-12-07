@@ -272,13 +272,15 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 }
 
 func init() {
-	RegisterClass(&Class{
-		Name: "tabs", Flags: ClsInteractive,
+	tabsClass = &Class{
+		Name: "tabs", A11yRole: RoleTabList, Flags: ClsInteractive,
+		A11yItem: a11yTabsItem, A11yDo: a11yTabsDo,
 		Measure: tabsMeasure, Arrange: tabsArrange, Draw: tabsDraw, DrawTree: tabsDrawTree,
 		Hit: tabsHit, Press: tabsPress, Move: tabsMove, Leave: tabsLeave, Wheel: tabsWheel,
-	})
+	}
+	RegisterClass(tabsClass)
 	RegisterClass(&Class{
-		Name: "sidetabs", Flags: ClsInteractive,
+		Name: "sidetabs", A11yRole: RoleTabList, Flags: ClsInteractive,
 		Measure: sidetabsMeasure, Arrange: sidetabsArrange, Draw: sidetabsDraw,
 		Hit: sidetabsHit, Press: sidetabsPress, Move: sidetabsMove, Leave: tabsLeave,
 		Wheel: sidetabsWheel,
@@ -289,7 +291,7 @@ func init() {
 		Hit: scrollHit, Press: scrollPress, Drag: scrollDrag, Wheel: scrollWheel,
 	})
 	RegisterClass(&Class{
-		Name: "scrollbar", Flags: ClsInteractive | ClsDrags,
+		Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags,
 		Init: func(n *Node) {
 			n.Flags |= NFVertical // Tk's default orient
 			n.Value = 0
@@ -300,3 +302,5 @@ func init() {
 		SetNum: ScrollbarSetNum, GetNum: ScrollbarGetNum,
 	})
 }
+
+var tabsClass *Class

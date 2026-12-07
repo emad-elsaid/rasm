@@ -694,7 +694,7 @@ func radioToText(n *Node) (string, bool) {
 }
 
 var radioClass = &Class{
-	Name: "radio", Flags: ClsInteractive,
+	Name: "radio", A11yRole: RoleRadio, Flags: ClsInteractive,
 	Measure: radioMeasure, Draw: radioDraw, Press: radioPress, ToText: radioToText,
 }
 

@@ -403,16 +403,16 @@ func textClassCommon(c *Class) {
 }
 
 func init() {
-	textClass = &Class{Name: "text"}
+	textClass = &Class{Name: "text", A11yRole: RoleTextInput}
 	textClassCommon(textClass)
 	RegisterClass(textClass)
 
-	searchClass = &Class{Name: "search", Init: searchInit}
+	searchClass = &Class{Name: "search", A11yRole: RoleSearchInput, Init: searchInit}
 	textClassCommon(searchClass)
 	RegisterClass(searchClass)
 
 	hotkeyClass = &Class{
-		Name: "hotkey", Flags: ClsInteractive | ClsValue,
+		Name: "hotkey", A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue,
 		Measure: hotkeyMeasure, Draw: hotkeyDraw,
 		Press: hotkeyPress, Key: hotkeyKey, FinishEdit: hotkeyFinish,
 		ToText: textToText, FromText: textFromText, Reset: textReset,

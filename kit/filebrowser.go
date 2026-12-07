@@ -960,10 +960,10 @@ func fbActivate(f *fileBrowser) {
 func fbKey(n *Node, e *Event) int { return fbKeymap(fileBrowserOf(n), e) }
 
 var fbFileBrowserClass = &Class{
-	Name:  "filebrowser",
-	Flags: ClsInteractive,
-	// a11y role GROUP waits for the a11y port.
-	Init: fbInit, Free: fbFree, Measure: fbMeasure, Arrange: fbArrange, Draw: fbDraw,
+	Name:     "filebrowser",
+	A11yRole: RoleGroup,
+	Flags:    ClsInteractive,
+	Init:     fbInit, Free: fbFree, Measure: fbMeasure, Arrange: fbArrange, Draw: fbDraw,
 	Key: fbKey, SetNum: fbSetNum, GetNum: fbGetNum, SetStr: fbSetStr, GetStr: fbGetStr,
 	SetStrs: fbSetStrs, GetStrs: fbGetStrs,
 }

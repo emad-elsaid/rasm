@@ -817,16 +817,16 @@ func taDraw(n *Node) {
 	// the visible scroller is bk_textarea_html_draw's (the HTML look), deferred
 }
 
-// The textarea class (bk_cls_textarea). The a11y role
-// (BK_ROLE_MULTILINE_TEXT_INPUT) has no counterpart in the Go Class yet.
+// The textarea class (bk_cls_textarea).
 var textareaClass *Class
 
 func init() {
 	textareaClass = &Class{
-		Name:   "textarea",
-		Flags:  ClsInteractive | ClsDrags,
-		Cursor: CursorText,
-		Init:   taInit, Free: taFree, Measure: taMeasure, Draw: taDraw,
+		Name:     "textarea",
+		A11yRole: RoleMultilineTextInput,
+		Flags:    ClsInteractive | ClsDrags,
+		Cursor:   CursorText,
+		Init:     taInit, Free: taFree, Measure: taMeasure, Draw: taDraw,
 		Press: taPress, Dbl: taDbl, Drag: taDrag, Wheel: taWheel, Key: taKey,
 		SetNum: taSetNum, CursorAt: taCursorAt, FinishEdit: taFinish,
 		View: taView, SetView: taSetView,

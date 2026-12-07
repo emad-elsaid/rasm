@@ -267,10 +267,10 @@ var buttonClass *Class
 
 func init() {
 	RegisterClass(&Class{
-		Name: "progress", Measure: progressMeasure, Draw: progressDraw,
+		Name: "progress", A11yRole: RoleProgress, Measure: progressMeasure, Draw: progressDraw,
 	})
 	buttonClass = &Class{
-		Name: "button", Flags: ClsInteractive,
+		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive,
 		Measure: buttonMeasure, Draw: buttonDraw,
 		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
 	}
@@ -283,13 +283,13 @@ func init() {
 		c.ToText, c.FromText = boolToText, boolFromText
 		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolToggle
 	}
-	cb := &Class{Name: "checkbox", Measure: checkboxMeasure, Draw: checkboxDraw}
+	cb := &Class{Name: "checkbox", A11yRole: RoleCheckbox, Measure: checkboxMeasure, Draw: checkboxDraw}
 	boolCommon(cb)
 	RegisterClass(cb)
-	tg := &Class{Name: "toggle", Measure: buttonMeasure, Draw: toggleDraw}
+	tg := &Class{Name: "toggle", A11yRole: RoleButton, Measure: buttonMeasure, Draw: toggleDraw}
 	boolCommon(tg)
 	RegisterClass(tg)
-	dc := &Class{Name: "decorator", Measure: decoratorMeasure, Draw: decoratorDraw}
+	dc := &Class{Name: "decorator", A11yRole: RoleButton, Measure: decoratorMeasure, Draw: decoratorDraw}
 	boolCommon(dc)
 	dc.ContextItems = func(n *Node) []MenuItem { return nil }
 	RegisterClass(dc)

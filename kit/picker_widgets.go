@@ -643,7 +643,7 @@ var (
 
 func init() {
 	pickerDropdownClass = &Class{
-		Name: "dropdown", Flags: ClsInteractive | ClsValue,
+		Name: "dropdown", A11yRole: RoleComboBox, Flags: ClsInteractive | ClsValue,
 		Init: pickerChoiceInit, Measure: pickerDropdownMeasure, Draw: pickerDropdownDraw,
 		Press: pickerDropdownPress, Key: pickerDropdownKey,
 		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
@@ -652,7 +652,8 @@ func init() {
 	RegisterClass(pickerDropdownClass)
 
 	pickerEnumClass = &Class{
-		Name: "enum", Flags: ClsInteractive | ClsValue,
+		Name: "enum", A11yRole: RoleRadioGroup, Flags: ClsInteractive | ClsValue,
+		A11yItem: a11yEnumItem, A11yDo: a11yEnumDo,
 		Init: pickerChoiceInit, Measure: pickerEnumMeasure, Draw: pickerEnumDraw,
 		Press: pickerEnumPress, Move: pickerEnumMove, Leave: pickerEnumLeave,
 		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
@@ -661,7 +662,7 @@ func init() {
 	RegisterClass(pickerEnumClass)
 
 	pickerSwatchClass = &Class{
-		Name: "swatch", Flags: ClsInteractive | ClsValue | ClsDrags,
+		Name: "swatch", A11yRole: RoleColorWell, Flags: ClsInteractive | ClsValue | ClsDrags,
 		Init: pickerSwatchInit, Measure: pickerSwatchMeasure, Draw: pickerSwatchDraw,
 		Press: pickerSwatchPress, ToText: pickerSwatchToText, FromText: pickerSwatchFromText,
 		Reset: pickerSwatchReset, Activate: pickerSwatchActivate,
@@ -669,28 +670,28 @@ func init() {
 	RegisterClass(pickerSwatchClass)
 
 	pickerPopoverPanelClass = &Class{
-		Name: "popover_panel", Flags: ClsInteractive | ClsPopup, Free: pickerPopoverPanelFree,
+		Name: "popover_panel", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup, Free: pickerPopoverPanelFree,
 		Measure: pickerPopoverPanelMeasure, Arrange: pickerPopoverPanelArrange,
 		Draw: pickerPopoverPanelDraw, Hit: pickerPopoverPanelHit,
 	}
 	RegisterClass(pickerPopoverPanelClass)
 
 	pickerPopoverClass = &Class{
-		Name: "popover", Flags: ClsInteractive,
+		Name: "popover", A11yRole: RoleButton, Flags: ClsInteractive,
 		Init: pickerPopoverInit, Measure: pickerPopoverMeasure, DrawTree: pickerPopoverDrawTree,
 		Hit: pickerPopoverHit, Press: pickerPopoverPress,
 	}
 	RegisterClass(pickerPopoverClass)
 
 	pickerMenubuttonClass = &Class{
-		Name: "menubutton", Flags: ClsInteractive, Free: pickerMenubuttonFree,
+		Name: "menubutton", A11yRole: RoleButton, Flags: ClsInteractive, Free: pickerMenubuttonFree,
 		Measure: pickerMenubuttonMeasure, Draw: pickerMenubuttonDraw,
 		Press: pickerMenubuttonPress, Move: pickerMenubuttonMove, Key: pickerMenubuttonKey,
 	}
 	RegisterClass(pickerMenubuttonClass)
 
 	pickerMenubarClass = &Class{
-		Name: "menubar", Measure: pickerMenubarMeasure,
+		Name: "menubar", A11yRole: RoleMenuBar, Measure: pickerMenubarMeasure,
 		Arrange: pickerMenubarArrange, Draw: pickerMenubarDraw,
 	}
 	RegisterClass(pickerMenubarClass)
