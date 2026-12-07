@@ -433,6 +433,14 @@ func (e *TextRun) build() {
 	}
 }
 
+// Mask returns a prepared run's coverage mask and layout (BUI_text_run_mask).
+func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
+	if e == nil || e.mask == nil {
+		return nil, 0, 0, 0, 0, false
+	}
+	return e.mask, e.mw, e.mh, e.ox, e.oy, true
+}
+
 // SetFont sets the family (a CSS list "A, B, C") and flags DrawText
 // uses (BUI_raster_set_font).
 func (r *Raster) SetFont(family string, flags int) {

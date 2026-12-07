@@ -1225,6 +1225,7 @@ type Geom struct {
 
 // Region is an area's region state (BKRegion, screen/area.c).
 type Region struct {
-	Size   int
-	Hidden bool
+	Size    int
+	Hidden  bool
+	Overlap bool // drawn over the main region: no background
 }

@@ -48,7 +48,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** |
-| `kit/intern/kit_widgets.c` (sidebar, radio, frames) | `kit/` | todo (phase 8, regions) |
+| `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
+| `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
@@ -194,6 +195,16 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     textarea class), `ClosePopupsAfter` has no popover-panel body
     hand-back (with the popover class), and `free_popup`'s
     menu/pie close hook and `bk_owns_popup` arrive with the menus.
+33. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
+    exposes `BUI_text_run_mask` read-only so `textRotated` can build the
+    quarter-turn ARGB pixmap exactly as BLF's `-M_PI_2` rotation does.
+34. **Canvas images use `*gpu.Pixmap`.** The C's rgba/imbuf/src/video
+    references became one borrowed pixmap (straight `RGBA` bytes are
+    premultiplied and copied on store); `src` decoding waits for the
+    image cache. 4-coordinate image items stretch (`fit` ignored until
+    the image ref port). Canvas band-parallel drawing, effects and passes
+    wait for the GPU phase: drawing is serial, and an effect item draws
+    its fallback pixmap.
 
 ## Verification
 

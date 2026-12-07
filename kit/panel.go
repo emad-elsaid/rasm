@@ -7,10 +7,6 @@ package kit
 
 import "github.com/emad-elsaid/bui-go/gpu"
 
-// sidebarTabsVisible is bk_sidebar_tabs_visible; the sidebar class
-// arrives with the editors, so pins stay off until then.
-func sidebarTabsVisible(n *Node) bool { return false }
-
 func panelIsSub(n *Node) bool {
 	p := n.Parent
 	return p != nil && p.Parent != nil && p.Parent.Class.Name == "panel" &&
