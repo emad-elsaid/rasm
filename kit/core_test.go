@@ -180,12 +180,86 @@ func TestProperties(t *testing.T) {
 	c, ok := GetColor(n, "color")
 	require.True(t, ok)
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
+	// BK_set_color clamps "color"/"value"; "bg" stores the raw value
+	require.True(t, SetColor(n, "color", [4]float32{1.5, -0.5, 0.25, 2}))
+	c, _ = GetColor(n, "color")
+	require.Equal(t, [4]float32{1, 0, 0.25, 1}, c)
+	require.True(t, SetColor(n, "bg", [4]float32{2, 0, 0, 1}))
+	c, _ = GetColor(n, "bg")
+	require.Equal(t, [4]float32{2, 0, 0, 1}, c)
 	require.True(t, SetStrs(n, "items", []string{"a", "b", "c"}))
 	require.Equal(t, 3, StrsCount(n, "items"))
+	s, ok := StrsAt(n, "items", 1)
+	require.True(t, ok)
+	require.Equal(t, "b", s)
 
 	// unknown keys
 	require.False(t, SetNum(n, "no-such-key", 1))
 	require.False(t, SetStr(n, "no-such-key", "x"))
+}
+
+func TestSetStrsStalesEvenUnhandled(t *testing.T) {
+	root := NewNode("column")
+	n := NewNode("column")
+	root.Add(n)
+	n.NatGen, root.NatGen = 7, 7
+	n.Flags &^= NFArrange
+	root.Flags &^= NFArrange
+
+	require.False(t, SetStrs(n, "no-such-key", []string{"x"}))
+	require.Zero(t, n.NatGen)
+	require.Zero(t, root.NatGen)
+	require.NotZero(t, n.Flags&NFArrange)
+	require.NotZero(t, root.Flags&NFArrange)
+}
+
+func TestStrsAt(t *testing.T) {
+	n := NewNode("column")
+	require.True(t, SetStrs(n, "items", []string{"a", "b"}))
+	require.True(t, SetStrs(n, "icons", []string{"CHECKMARK", "HIDE_OFF"}))
+	require.True(t, SetStrs(n, "shortcuts", []string{"ctrl+s"}))
+
+	cases := []struct {
+		key   string
+		index int
+		want  string
+		ok    bool
+	}{
+		{"items", 0, "a", true},
+		{"items", 1, "b", true},
+		{"items", 2, "", false},
+		{"items", -1, "", false},
+		{"icons", 1, "HIDE_OFF", true},
+		{"shortcuts", 0, "ctrl+s", true},
+		{"no-such-key", 0, "", false},
+	}
+	for _, c := range cases {
+		got, ok := StrsAt(n, c.key, c.index)
+		require.Equal(t, c.want, got, c.key)
+		require.Equal(t, c.ok, ok, c.key)
+	}
+
+	// headers and groups share Shortcuts, as set_strs stores them
+	require.True(t, SetStrs(n, "headers", []string{"Name", "Size"}))
+	for _, key := range []string{"headers", "groups", "shortcuts"} {
+		got, ok := StrsAt(n, key, 0)
+		require.True(t, ok, key)
+		require.Equal(t, "Name", got, key)
+	}
+
+	// a class's own list wins
+	hooked := NewNode("column")
+	hooked.Class = &Class{
+		Name: "strs-hooks",
+		GetStrs: func(*Node, string) ([]string, bool) {
+			return []string{"x", "y"}, true
+		},
+	}
+	got, ok := StrsAt(hooked, "result", 1)
+	require.True(t, ok)
+	require.Equal(t, "y", got)
+	_, ok = StrsAt(hooked, "result", 2)
+	require.False(t, ok)
 }
 
 func TestClassPropertyHooks(t *testing.T) {

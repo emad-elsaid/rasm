@@ -41,6 +41,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (layout passes, damage walk, draw tree) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
 | `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme_gen.go` | **done** (generated) |
+| `kit/intern/kit_theme.c`, `kit_theme_keys.inc`, `kit_theme_aliases.inc` (key table, aliases, files, registry, mode/env) | `kit/theme_custom.go` | **done** (`ThemeAt` returns the materialized theme, plus `ThemeNameAt`) |
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** (under review) |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
 | `kit/intern/kit_widgets.c` (panels, tabs, side tabs, scroll view, scrollbar) | `kit/panel.go`, `kit/tabs.go`, `kit/scroll.go` | **done** (reviewed) |
@@ -67,6 +68,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** (reviewed) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
+| `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, wm requests, clipboard read deferred) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/window_x11.go` | **done** (X11 only; Wayland deferred) |
@@ -303,6 +305,30 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     (and views) cannot race through one shared sink, and `BeginFrame`
     passes the raster's own size. A host that wants the global form can
     call both APIs.
+45. **Theme env init applies any known `BUI_THEME`, not only light.**
+    C's `bk_theme_env_init` tests `t > 0`, so only light is applied
+    explicitly (dark is already the default). Go tries a registered
+    theme name, then applies a preset whenever it differs; an explicit
+    `SetTheme` still wins (`themeMarked` also records a failed name, as
+    `bk_theme_mark_set` does).
+46. **Canvas image identity is the pixmap pointer.** `citem_image_same`
+    compares a source file's path; `src` decoding is deferred
+    (deviation 33), so Go compares the borrowed pixmap pointer plus
+    fit/frame/fade and the shared fields. Copied RGBA items always
+    redraw, exactly as the C's rgba/video buffers do.
+47. **File browser fixed buffers are emulated by truncation.**
+    `FBData.search` (255 bytes), `fb_filter_sort`'s `*search*` pattern
+    (299) and `fb_rename`'s name (1023) are byte-truncated like the C's
+    `snprintf`; the names are constants next to the code. The anchor
+    clamp after filtering is a Go guard (the C can leave a stale anchor).
+48. **`BK_draw_widget`'s Go form returns its text rect.** `DrawWidget`'s
+    optional third argument receives the rect the widget gave its text
+    (the trimmed widget rect for number/slider/checkbox/radio/menu, the
+    converted text rect for the kinds that take one, the whole rect
+    otherwise). The C keeps that rect local; hosts need it to place an
+    editor's text cursor. The kind/state enums are `WidgetKind*`/`Ws*`
+    constants (the C's `BK_WIDGET_*`/`BK_WS_*`), and `AlignAuto` is the
+    C's `align = -1`.
 
 ## Verification
 

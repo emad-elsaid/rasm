@@ -310,8 +310,7 @@ func fbBuildHeader(f *fileBrowser) {
 		fbNavigate(f, n.Text, true) // file_directory_enter_handle
 	})
 	f.searchF = fbField(f, searchClass, "", func(n *Node) {
-		f.search = n.Text
-		fbFilterSort(f)
+		fbSearchSet(f, n.Text)
 	})
 	f.searchF.Placeholder = "Filter"
 	f.searchF.Flags |= NFLive
@@ -538,8 +537,7 @@ func fbSetStr(n *Node, key, v string) bool {
 	case "search":
 		if f.searchF != nil {
 			f.searchF.Text = v
-			f.search = v
-			fbFilterSort(f)
+			fbSearchSet(f, v)
 			fbInvalidate(f.searchF)
 		}
 	case "bookmarks_file":
@@ -796,10 +794,10 @@ func fbNewFolder(f *fileBrowser) {
 // fbRename is renamebutton_cb: refuse separators and names that exist.
 func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	e := fbVisEntry(f, i)
-	if e == nil || nameIn == e.Name {
+	name := fbRenameName(nameIn)
+	if e == nil || name == e.Name {
 		return false
 	}
-	name := nameIn
 	from := fbPathJoin(f.dir, e.Name)
 	to := fbPathJoin(f.dir, name)
 	if strings.IndexByte(name, fbOSSep()) >= 0 || fbPathExists(to) || os.Rename(from, to) != nil {

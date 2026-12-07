@@ -1017,10 +1017,20 @@ func CanvasSetItem(n *Node, item *CanvasItem) { canvasStore(n, item, true) }
 // CanvasAddItem is BK_canvas_add_item: no id lookup.
 func CanvasAddItem(n *Node, item *CanvasItem) { canvasStore(n, item, false) }
 
+// citemImageSame replaces citem_image_same. The C compares the source
+// file's path; Go has no src decoding (ARCHITECTURE deviation 33), so a
+// borrowed pixmap's pointer is the identity. Copied RGBA buffers always
+// redraw, as the C's rgba/video buffers do.
+func citemImageSame(c *cItem, it *CanvasItem) bool {
+	return it.Pixmap != nil && len(it.RGBA) == 0 && c.img == it.Pixmap &&
+		c.it.Fit == it.Fit && c.it.Frame == it.Frame && c.it.Fade == it.Fade
+}
+
 func citemSame(c *cItem, it *CanvasItem) bool {
 	o := &c.it
 	// an image that is the same is not redrawn either; buffers always are
-	if it.Type == ItemEffect || it.Type == ItemPass || itemIsImage(it) ||
+	if it.Type == ItemEffect || it.Type == ItemPass ||
+		(itemIsImage(it) && !citemImageSame(c, it)) ||
 		o.Type != it.Type || o.ID != it.ID ||
 		len(o.Coords) != len(it.Coords) || o.Hidden != it.Hidden || o.Anchor != it.Anchor ||
 		o.TextFlags != it.TextFlags || o.ClipOn != it.ClipOn || o.Family != it.Family ||

@@ -209,6 +209,28 @@ func TestPopupsStack(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 }
 
+func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
+	var released []any
+	SetRefHooks(func(any) {}, func(ref any) { released = append(released, ref) })
+	defer SetRefHooks(nil, nil)
+
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ref := new(int)
+	ctx.Bind("ctrl+k", ref)
+	pop := NewNode("column")
+	ctx.OpenPopup(pop, root, nil)
+	require.Equal(t, 1, ctx.PopupCount())
+
+	ctx.Free()
+	require.Equal(t, []any{ref}, released)
+	require.Empty(t, ctx.Keys)
+	require.Zero(t, ctx.PopupCount())
+	require.Nil(t, root.CtxRoot)
+	require.Nil(t, ctx.Root)
+	require.NotContains(t, contexts, ctx)
+}
+
 func TestViewEventPayloadIsZero(t *testing.T) {
 	RegisterClass(scrollClass)
 	root := NewNode("column")

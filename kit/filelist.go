@@ -400,11 +400,43 @@ func fbEntryVisible(f *fileBrowser, e *FBEntry, pat string) bool {
 			(pat == "" || fbGlobMatch(pat, e.Name)) && fbMatchesFilter(f, e))
 }
 
+// Fixed C buffers, emulated by truncation: FBData.search, fb_filter_sort's
+// pattern and fb_rename's name.
+const (
+	fbSearchMax = 255  // char search[256]
+	fbGlobMax   = 299  // char pat[300]
+	fbRenameMax = 1023 // char name[1024]
+)
+
+// fbTruncate mirrors writing s into an n-byte buffer with snprintf.
+func fbTruncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// fbSearchPattern is fb_filter_sort's snprintf of "*search*" into char[300].
+func fbSearchPattern(search string) string {
+	return fbTruncate("*"+search+"*", fbGlobMax)
+}
+
+// fbRenameName is fb_rename's snprintf of name_in into char[1024].
+func fbRenameName(name string) string {
+	return fbTruncate(name, fbRenameMax)
+}
+
+// fbSearchSet is on_search: the field's text into the fixed search buffer.
+func fbSearchSet(f *fileBrowser, v string) {
+	f.search = fbTruncate(v, fbSearchMax)
+	fbFilterSort(f)
+}
+
 // fbFilterSort is fb_filter_sort.
 func fbFilterSort(f *fileBrowser) {
 	pat := ""
 	if f.search != "" {
-		pat = "*" + f.search + "*"
+		pat = fbSearchPattern(f.search)
 	}
 	f.vis = make([]int, 0, len(f.all))
 	f.nvis = 0

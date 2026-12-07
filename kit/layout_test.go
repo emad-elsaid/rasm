@@ -139,6 +139,48 @@ func TestThemeSwitch(t *testing.T) {
 	require.True(t, SetTheme("dark"))
 }
 
+func TestThemeEnvInit(t *testing.T) {
+	oldTheme, oldName, oldLight := activeTheme, themeName, themeLight
+	oldMarked, oldDef := themeMarked, activeDef
+	defer func() {
+		activeTheme, themeName, themeLight = oldTheme, oldName, oldLight
+		themeMarked, activeDef = oldMarked, oldDef
+	}()
+	reset := func(env string) *Context {
+		t.Setenv("BUI_THEME", env)
+		themeMarked, activeTheme, themeName, themeLight, activeDef = false, DarkTheme, "dark", false, nil
+		ctx := NewContext(NewNode("column"))
+		t.Cleanup(ctx.Free)
+		return ctx
+	}
+
+	reset("light")
+	require.True(t, ThemeIsLight())
+	require.Equal(t, "light", ThemeName())
+
+	reset("dark")
+	require.False(t, ThemeIsLight())
+
+	// Blender's preset names resolve too
+	reset("Blender Light")
+	require.True(t, ThemeIsLight())
+
+	// unknown names keep the default and the env is not consulted again
+	reset("no-such-theme")
+	require.False(t, ThemeIsLight())
+	t.Setenv("BUI_THEME", "light")
+	require.False(t, ThemeIsLight())
+
+	// an explicit SetTheme wins over the environment
+	t.Setenv("BUI_THEME", "light")
+	themeMarked = false
+	activeTheme, themeName, themeLight, activeDef = DarkTheme, "dark", false, nil
+	require.True(t, SetTheme("dark"))
+	ctx := NewContext(NewNode("column"))
+	t.Cleanup(ctx.Free)
+	require.False(t, ThemeIsLight())
+}
+
 func TestKitRenderSmoke(t *testing.T) {
 	// a tree laid out and drawn through the kit into the raster
 	r := gpu.NewRaster(300, 200)

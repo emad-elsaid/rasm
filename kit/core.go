@@ -1107,8 +1107,10 @@ func GetColor(n *Node, key string) ([4]float32, bool) {
 	return [4]float32{}, false
 }
 
-// SetStrs is BK_set_strs.
+// SetStrs is BK_set_strs: stale the node even when no key matches, as the
+// C does before set_strs.
 func SetStrs(n *Node, key string, v []string) bool {
+	stale(n)
 	if n.Class.SetStrs != nil && n.Class.SetStrs(n, key, v) {
 		return true
 	}
@@ -1169,6 +1171,32 @@ func StrsCount(n *Node, key string) int {
 		return len(n.Shortcuts.V)
 	}
 	return 0
+}
+
+// StrsAt is BK_strs_get: one string of a list property, false when out of
+// range. Headers and groups live in Shortcuts, as set_strs stores them.
+func StrsAt(n *Node, key string, index int) (string, bool) {
+	if n.Class.GetStrs != nil {
+		if v, ok := n.Class.GetStrs(n, key); ok {
+			if index >= 0 && index < len(v) {
+				return v[index], true
+			}
+			return "", false
+		}
+	}
+	var v []string
+	switch key {
+	case "items":
+		v = n.Items.V
+	case "icons":
+		v = n.ItemIconsS.V
+	case "shortcuts", "headers", "groups":
+		v = n.Shortcuts.V
+	}
+	if index >= 0 && index < len(v) {
+		return v[index], true
+	}
+	return "", false
 }
 
 // argbBytes packs a 0xAARRGGBB double into the byte fields.

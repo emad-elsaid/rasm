@@ -63,6 +63,29 @@ func TestPopupDamageMarginIncludesShadow(t *testing.T) {
 		int(float32(activeTheme.MenuShadowWidth)*scaleFac)+6)
 }
 
+func TestBoxDrawUsesWidgetBox(t *testing.T) {
+	saved := activeTheme.Box
+	defer func() { activeTheme.Box = saved }()
+	activeTheme.Box = WCol{
+		Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{200, 0, 0, 255},
+		Roundness: 0.5, BorderExtra: 1, NoEmboss: 1,
+	}
+	n := NewNode("box")
+	n.X, n.Y, n.W, n.H = 0, 0, 40, 30
+	n.Corners = CnrAll
+
+	// BorderExtra 1 widens the outline to two pixels
+	r := drawRig(40, 30)
+	n.Class.Draw(n)
+	require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
+
+	// BorderExtra <= -1 suppresses the outline entirely
+	activeTheme.Box.BorderExtra = -1
+	r = drawRig(40, 30)
+	n.Class.Draw(n)
+	require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
+}
+
 func TestRoundBoxHonorsCorners(t *testing.T) {
 	r := drawRig(60, 30)
 	RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})

@@ -287,6 +287,16 @@ func TestFBGlobAndFilters(t *testing.T) {
 		require.Equal(t, []string{"a"}, flt.Pats)
 	})
 
+	t.Run("fixed buffers", func(t *testing.T) {
+		f := &fileBrowser{}
+		fbSearchSet(f, strings.Repeat("x", 400))
+		require.Len(t, f.search, fbSearchMax)
+		// "*search*" into char[300]: the closing '*' is the truncated byte
+		require.Equal(t, "*"+strings.Repeat("x", fbGlobMax-1),
+			fbSearchPattern(strings.Repeat("x", 400)))
+		require.Len(t, fbRenameName(strings.Repeat("y", 2000)), fbRenameMax)
+	})
+
 	t.Run("filter selection", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
@@ -451,6 +461,26 @@ func TestFBSelection(t *testing.T) {
 		require.LessOrEqual(t, f.anchor, f.nvis-1)
 		fbClickSelect(f, 1, Shift) // must not index past the list
 		require.Equal(t, 1, f.active)
+	})
+
+	t.Run("search shrinks under the anchor, then shift-extend", func(t *testing.T) {
+		sdir := t.TempDir()
+		for _, name := range []string{"b1", "b2", "b3", "c"} {
+			writeFile(t, filepath.Join(sdir, name), 1, time.Now())
+		}
+		g := newBareBrowser(sdir)
+		g.multiple = true
+		last := visIndex(g, "c")
+		fbClickSelect(g, last, 0) // the anchor points at the last entry
+		require.Equal(t, last, g.anchor)
+
+		fbSearchSet(g, "b") // ".." and the three b files remain
+		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
+		require.Equal(t, 3, g.anchor) // clamped from the stale 4
+
+		fbClickSelect(g, 1, Shift) // extends from the clamped anchor
+		require.Equal(t, 1, g.active)
+		require.Equal(t, 3, fbCountSelected(g, false, nil))
 	})
 }
 

@@ -5,8 +5,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "github.com/emad-elsaid/bui-go/gpu"
-
 // labelMeasure is label_measure: the widest line of a multi-line label.
 func labelMeasure(n *Node) (int, int) {
 	s := n.Text
@@ -99,28 +97,11 @@ var separatorClass = &Class{
 // boxInit is box_init.
 func boxInit(n *Node) { n.Padding = iround(0.3 * float32(Unit())) }
 
-// boxDraw is box_draw: the theme's box color as a widget background
-// (bk_widget_box over the ported widget base).
+// boxDraw is box_draw: bk_widget_box, which clamps the corners and applies
+// the theme's BorderExtra and emboss options.
 func boxDraw(n *Node) {
-	r := n.nodeRect()
 	w := ActiveTheme().Box
-	rad := float32(Unit()) * w.Roundness
-	corners := n.Corners &^ int(w.SquareCorners)
-	emboss := RGBA(ActiveTheme().Emboss)
-	if w.Outline[3] == 0 || w.NoEmboss != 0 {
-		emboss = [4]float32{0, 0, 0, 0}
-	}
-	Active.R.WidgetBase(&gpu.WidgetBase{
-		Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
-		Rad:       rad,
-		Radi:      rad - Px(), // round_box_edges: the inner is a pixel in
-		Corners:   corners,
-		Inner1:    RGBA(w.Inner),
-		Inner2:    RGBA(w.Inner), // Shaded == 0 in both presets
-		Outline:   RGBA(w.Outline),
-		Emboss:    emboss,
-		Pixelsize: Px(),
-	})
+	WidgetBox(&w, n.nodeRect(), n.Corners, nil)
 }
 
 var boxClass = &Class{

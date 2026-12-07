@@ -98,6 +98,7 @@ func NewContext(root *Node) *Context {
 	if root != nil {
 		root.CtxRoot = ctx
 	}
+	themeEnvInit()
 	contexts = append(contexts, ctx)
 	return ctx
 }

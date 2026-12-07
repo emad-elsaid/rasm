@@ -158,6 +158,41 @@ func TestCanvasImageBoxAnchor(t *testing.T) {
 	require.Equal(t, [4]float32{10, 20, 40, 20}, b)
 }
 
+func TestCanvasCItemSameImages(t *testing.T) {
+	pm := &gpu.Pixmap{W: 4, H: 4, Format: gpu.PixmapARGB, PX: make([]uint32, 16)}
+	it := &CanvasItem{ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
+		Pixmap: pm, Fit: 1, Frame: 2, Fade: 0.5}
+	var ci cItem
+	require.False(t, citemSame(&ci, it)) // an empty slot is never the same
+	citemAssign(&ci, it)
+	require.True(t, citemSame(&ci, it))
+
+	// fit/frame/fade are part of an image's identity
+	for _, mut := range []func(*CanvasItem){
+		func(v *CanvasItem) { v.Fit = 0 },
+		func(v *CanvasItem) { v.Frame = 3 },
+		func(v *CanvasItem) { v.Fade = 1 },
+		func(v *CanvasItem) { v.Coords = []float32{0, 0, 9, 8} },
+		func(v *CanvasItem) { v.Hidden = 1 },
+		func(v *CanvasItem) { v.Pixmap = &gpu.Pixmap{W: 4, H: 4} },
+	} {
+		v := *it
+		mut(&v)
+		require.False(t, citemSame(&ci, &v))
+	}
+
+	// copied RGBA buffers always redraw, as the C's rgba buffers do
+	rgba := &CanvasItem{ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
+		RGBA: make([]byte, 4*4*4), IW: 4, IH: 4}
+	citemAssign(&ci, rgba)
+	require.False(t, citemSame(&ci, rgba))
+
+	// effects and passes move every frame
+	eff := &CanvasItem{ID: 1, Type: ItemEffect, Coords: []float32{0, 0, 8, 8}}
+	citemAssign(&ci, eff)
+	require.False(t, citemSame(&ci, eff))
+}
+
 func TestCanvasDisplayList(t *testing.T) {
 	regionSetup(t)
 	c := NewNode("canvas")

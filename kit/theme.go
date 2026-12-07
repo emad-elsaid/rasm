@@ -7,6 +7,7 @@ package kit
 
 import (
 	"math"
+	"os"
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -47,6 +48,7 @@ type Theme struct {
 var (
 	activeTheme = DarkTheme
 	themeName   = "dark"
+	themeLight  bool
 	themeGen    int
 	themeMarked bool // a theme was chosen: BUI_THEME no longer applies
 )
@@ -58,51 +60,84 @@ func ActiveTheme() *Theme { return &activeTheme }
 func ThemeGen() int { return themeGen }
 
 // ThemeName is BK_theme_name.
-func ThemeName() string { return themeName }
+func ThemeName() string {
+	themeEnvInit()
+	return themeName
+}
 
 // SetTheme is BK_set_theme: false for an unknown name (the theme
 // stays). "dark"/"light", any case; Blender's preset names work too
 // ("Blender Dark", "blender_light"). Every context relayouts and redraws.
 func SetTheme(name string) bool {
-	s := strings.ToLower(name)
-	if s == "" {
-		s = "dark"
+	themeMarked = true // bk_theme_mark_set, even for an unknown name
+	if name == "" {
+		name = "dark"
 	}
+	if setRegisteredTheme(name) {
+		return true
+	}
+	t := themeFromName(name)
+	if t < 0 {
+		return false
+	}
+	themeFrom(t)
+	return true
+}
+
+// themeFromName is bk_theme_from_name: -1 unknown, 0 dark, 1 light.
+func themeFromName(name string) int {
+	s := strings.ToLower(name)
 	if strings.HasPrefix(s, "blender") {
-		s = s[len("blender"):]
-		s = strings.TrimLeft(s, " _-")
+		s = strings.TrimLeft(s[len("blender"):], " _-")
 	}
 	switch s {
 	case "dark", "default":
-		themeFrom(0)
-		return true
+		return 0
 	case "light":
-		themeFrom(1)
-		return true
+		return 1
 	}
-	return false
+	return -1
+}
+
+// themeEnvInit is bk_theme_env_init: BUI_THEME names the first theme
+// unless SetTheme already chose one. Registered names win over the
+// presets; the C's `t > 0` skips dark because dark is the default.
+func themeEnvInit() {
+	if themeMarked {
+		return
+	}
+	themeMarked = true
+	env := os.Getenv("BUI_THEME")
+	if env == "" {
+		return
+	}
+	if setRegisteredTheme(env) {
+		return
+	}
+	t := themeFromName(env)
+	if t >= 0 && (t == 1) != ThemeIsLight() {
+		themeFrom(t)
+	} else if t < 0 {
+		themeLight = false // the default is dark
+	}
 }
 
 func themeFrom(light int) {
-	if light != 0 {
+	themeLight = light != 0
+	if themeLight {
 		activeTheme = LightTheme
 		themeName = "light"
 	} else {
 		activeTheme = DarkTheme
 		themeName = "dark"
 	}
-	themeMarked = true
-	themeGen++
-	MeasureReset()
-	for _, ctx := range contexts {
-		ctx.LayoutDirty = true
-		ctx.FullDirty = true
-		ctx.request()
-	}
+	activeDef = nil
+	resetAppliedText() // leaving a custom theme that set the text
+	themeChanged()
 }
 
 // ThemeIsLight is bk_theme_is_light.
-func ThemeIsLight() bool { return themeName == "light" }
+func ThemeIsLight() bool { return themeLight }
 
 // -- metrics ----------------------------------------------------------
 
