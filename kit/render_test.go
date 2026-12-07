@@ -38,10 +38,52 @@ func TestRenderFullAndClean(t *testing.T) {
 func TestRenderDamageRegions(t *testing.T) {
 	ctx, r, root := renderRig(t)
 	ctx.Render(r, 200, 100, true)
+	before := append([]uint32(nil), r.Pixels()...)
 	SetStr(root.Kids[0], "text", "changed") // the label property change damages it
 	regions := ctx.Render(r, 200, 100, false)
 	require.Equal(t, 1, regions)
 	require.False(t, ctx.NeedsRender())
+	changed := 0
+	for i := range before {
+		if before[i] != r.Pixels()[i] {
+			changed++
+		}
+	}
+	require.Greater(t, changed, 0, "the label's pixels were repainted")
+}
+
+func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
+	ctx := NewContext(nil)
+	ctx.FullDirty = false
+	ctx.Dirty = nil
+	ctx.dirtyRect(R(0, 0, 10, 10))
+	ctx.dirtyRect(R(8, 8, 20, 10)) // overlaps the first: merged
+	require.Len(t, ctx.Dirty, 1)
+	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
+
+	ctx.Dirty = nil
+	for i := 0; i < maxDirty; i++ {
+		ctx.dirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
+	}
+	require.Len(t, ctx.Dirty, maxDirty)
+	ctx.dirtyRect(R(1000, 1000, 10, 10)) // coalesces into one
+	require.Len(t, ctx.Dirty, 1)
+	require.Equal(t, R(0, 0, 1010, 1010), ctx.Dirty[0])
+}
+
+func TestSetHeaderOwnsTheNode(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	header := NewNode("column")
+	ctx.SetHeader(header)
+	require.Equal(t, ctx, header.CtxRoot)
+	require.True(t, ctx.LayoutDirty)
+
+	other := NewNode("column")
+	ctx.SetHeader(other)
+	require.Nil(t, header.CtxRoot)
+	require.Equal(t, ctx, other.CtxRoot)
+	require.Equal(t, other, ctx.Header)
 }
 
 func TestConfigure(t *testing.T) {
@@ -82,8 +124,11 @@ func TestRegionScrollbarFades(t *testing.T) {
 	// far left: transparent
 	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(10, 50))
 	require.Equal(t, 0, ctx.ScrollAlpha)
-	// over the track: fully visible (it narrowed while faded, so use its
-	// visible-position centre)
+	// the bar narrowed while faded ([191,198)); a point inside the full
+	// track but outside the faded one is partially transparent
+	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(189, 50))
+	require.Equal(t, 235, ctx.ScrollAlpha)
+	// over the narrow track: fully visible
 	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(194, 50))
 	require.Equal(t, 255, ctx.ScrollAlpha)
 }
@@ -112,4 +157,20 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	ctx.animStep()
 	require.InDelta(t, 1.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
+
+	// reversing a running animation restarts from where it is
+	n.Anim = 0.4
+	n.Flags |= NFCollapsed // target 0
+	ctx.animStart(n)
+	require.Len(t, ctx.Anim, 1)
+	require.InDelta(t, 0.4, float64(ctx.AnimFrom[0]), 1e-6)
+
+	// a class time runs linearly: half the time is half the distance
+	n.Anim = 0
+	n.Flags &^= NFCollapsed
+	n.Class.AnimTime = 1.0
+	ctx.animStart(n)
+	ctx.AnimStart[0] = nowSeconds() - 0.5
+	ctx.animStep()
+	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }

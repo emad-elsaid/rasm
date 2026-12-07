@@ -94,6 +94,11 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	return regions
 }
 
+// rectOverlap is rect_overlap: a strict overlap, edges touching do not.
+func rectOverlap(a, b Rect) bool {
+	return a.Xmin < b.Xmax && b.Xmin < a.Xmax && a.Ymin < b.Ymax && b.Ymin < a.Ymax
+}
+
 func rectUnion(a, b Rect) Rect {
 	if b.Xmin < a.Xmin {
 		a.Xmin = b.Xmin

@@ -96,7 +96,16 @@ func (ctx *Context) SetHost(host Host) { ctx.Host = host }
 func (ctx *Context) SetUser(user any) { ctx.User = user }
 
 // SetHeader is BK_context_set_header: a header column above the root.
-func (ctx *Context) SetHeader(header *Node) { ctx.Header = header }
+func (ctx *Context) SetHeader(header *Node) {
+	if ctx.Header != nil {
+		ctx.Header.CtxRoot = nil
+	}
+	ctx.Header = header
+	if header != nil {
+		header.CtxRoot = ctx
+	}
+	ctx.LayoutDirty = true
+}
 
 // forget is bk_forget: a subtree leaves the context's interaction state.
 func (ctx *Context) forget(subtree *Node) {
@@ -171,7 +180,12 @@ func (ctx *Context) request() {
 	}
 }
 
-// dirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage.
+// maxDirty is BK_MAX_DIRTY.
+const maxDirty = 24
+
+// dirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage,
+// merged into an overlapping one; at the bound everything coalesces
+// into the first.
 func (ctx *Context) dirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
@@ -180,8 +194,20 @@ func (ctx *Context) dirtyRect(r Rect) {
 	if ctx.FullDirty {
 		return // everything is already dirty
 	}
-	// merging with the previous rect (tall widgets, as damage_push does)
-	// arrives with the frame loop
+	for i := range ctx.Dirty {
+		if rectOverlap(ctx.Dirty[i], r) {
+			ctx.Dirty[i] = rectUnion(ctx.Dirty[i], r)
+			return
+		}
+	}
+	if len(ctx.Dirty) == maxDirty {
+		for i := 1; i < len(ctx.Dirty); i++ {
+			ctx.Dirty[0] = rectUnion(ctx.Dirty[0], ctx.Dirty[i])
+		}
+		ctx.Dirty[0] = rectUnion(ctx.Dirty[0], r)
+		ctx.Dirty = ctx.Dirty[:1]
+		return
+	}
 	ctx.Dirty = append(ctx.Dirty, r)
 }
 
