@@ -45,6 +45,12 @@ type Raster struct {
 	// the font DrawText draws with (BUI_raster_set_font)
 	fontFamily string
 	fontFlags  int
+
+	// stream mode: when non-nil, drawing operations emit geometry to the
+	// sink instead of pixels, the GPU backend seam (gpu/stream.go).
+	sink          *Sink
+	sinkClip      [4]int
+	sinkClipValid bool
 }
 
 // paint is a color packed for the frame's alpha mode.
@@ -210,6 +216,12 @@ func (r *Raster) BeginFrame(width, height int) {
 		r.alloc(width, height)
 	}
 	r.resetClip()
+	if r.sink != nil {
+		r.sinkClipValid = false
+		if r.sink.BeginFrame != nil {
+			r.sink.BeginFrame(r.w, r.h)
+		}
+	}
 }
 
 // Width returns the frame width in pixels.
@@ -276,8 +288,12 @@ func (r *Raster) SetAlpha(on bool) {
 // Alpha reports whether the frame keeps its alpha byte.
 func (r *Raster) Alpha() bool { return r.alpha != 0 }
 
-// Clear sets a rect to transparent (0), within the clip.
+// Clear sets a rect to transparent (0), within the clip. Stream mode has no
+// clear primitive: the sink's BeginFrame owns the fresh frame (documented).
 func (r *Raster) Clear(x, y, w, h int) {
+	if r.sink != nil {
+		return
+	}
 	x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
 	if !ok {
 		return
@@ -291,12 +307,16 @@ func (r *Raster) Clear(x, y, w, h int) {
 func (r *Raster) SetClip(x, y, w, h int) {
 	if w <= 0 || h <= 0 {
 		r.resetClip()
-		return
+	} else {
+		r.cx0 = clampi(x, 0, r.w)
+		r.cy0 = clampi(y, 0, r.h)
+		r.cx1 = clampi(x+w, 0, r.w)
+		r.cy1 = clampi(y+h, 0, r.h)
 	}
-	r.cx0 = clampi(x, 0, r.w)
-	r.cy0 = clampi(y, 0, r.h)
-	r.cx1 = clampi(x+w, 0, r.w)
-	r.cy1 = clampi(y+h, 0, r.h)
+	if r.sink != nil {
+		r.sinkClipValid = false
+		r.emitClip()
+	}
 }
 
 // View narrows dst to a band of r sharing its pixels: drawing only touches
@@ -331,6 +351,7 @@ func (r *Raster) EndFrame() {
 		r.damagePush(0, 0, r.w, r.h)
 		copy(r.prev[:total], r.pix[:total])
 		r.fullDamage = false
+		r.endSinkFrame()
 		return
 	}
 	for ty := 0; ty < r.h; ty += tileH {
@@ -372,6 +393,7 @@ func (r *Raster) EndFrame() {
 			}
 		}
 	}
+	r.endSinkFrame()
 }
 
 func rowEqual(a, b []uint32) bool {
@@ -433,10 +455,15 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 			}
 		}
 	}
+	r.endSinkFrame()
 }
 
 // FillRect fills an axis-aligned rect, anti-aliased on fractional edges.
 func (r *Raster) FillRect(x, y, w, h float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamFillRect(x, y, w, h, rgba)
+		return
+	}
 	r.fillRectKeep(x, y, w, h, rgba, r.alpha != 0)
 }
 
@@ -511,6 +538,10 @@ func (r *Raster) FrameRect(x, y, w, h, t float32, rgba [4]float32) {
 // RoundRect fills a rounded rect via signed-distance coverage; radius is
 // clamped to the half extents, <= 0.25 degrades to FillRect.
 func (r *Raster) RoundRect(x, y, w, h, radius float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamRoundRect(x, y, w, h, radius, rgba)
+		return
+	}
 	r.roundRectKeep(x, y, w, h, radius, rgba, r.alpha != 0)
 }
 
@@ -594,6 +625,10 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 
 // Circle draws a filled disc, or a ring when lineWidth > 0.
 func (r *Raster) Circle(cx, cy, radius, lineWidth float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamCircle(cx, cy, radius, lineWidth, rgba)
+		return
+	}
 	r.circleKeep(cx, cy, radius, lineWidth, rgba, r.alpha != 0)
 }
 
@@ -632,6 +667,10 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 // lines are pixel-exact spans (integer coords address the pixel
 // right/below).
 func (r *Raster) Line(x1, y1, x2, y2, width float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamLine(x1, y1, x2, y2, width, rgba)
+		return
+	}
 	r.lineKeep(x1, y1, x2, y2, width, rgba, r.alpha != 0)
 }
 
@@ -711,6 +750,11 @@ func sdWidgetBox(sx, sy, cx, cy, hw, hh, rad float32, corners int) float32 {
 // line below the box. Corners not in corners are square. Colors may be nil.
 func (r *Raster) Widget(x, y, w, h, radius float32, corners int,
 	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32) {
+	if r.sink != nil {
+		r.streamWidget(x, y, w, h, radius, corners,
+			innerTop, innerBottom, outline, outlineWidth, emboss)
+		return
+	}
 	r.widgetKeep(x, y, w, h, radius, corners,
 		innerTop, innerBottom, outline, outlineWidth, emboss, r.alpha != 0)
 }
@@ -841,6 +885,10 @@ type WidgetBase struct {
 // is the inner shape, the band between is the outline, the outer shape
 // shifted down one pixel (bottom half only) is the emboss.
 func (r *Raster) WidgetBase(p *WidgetBase) {
+	if r.sink != nil {
+		r.streamWidgetBase(p)
+		return
+	}
 	r.widgetBaseKeep(p, r.alpha != 0)
 }
 
@@ -995,6 +1043,10 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 // Ellipse draws an axis-aligned ellipse, filled or a ring when lineWidth
 // > 0; it degrades to Circle when the radii are near equal.
 func (r *Raster) Ellipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamEllipse(cx, cy, rx, ry, lineWidth, rgba)
+		return
+	}
 	r.ellipseKeep(cx, cy, rx, ry, lineWidth, rgba, r.alpha != 0)
 }
 
@@ -1074,6 +1126,10 @@ func shadowGauss(px, py, hw, hh, corner, sigma float32) float32 {
 // Shadow draws a soft drop shadow around a rounded box, fading out over
 // size pixels from alpha; light comes from above, so it sits lower.
 func (r *Raster) Shadow(x, y, w, h, radius, size, alpha float32) {
+	if r.sink != nil {
+		r.streamShadow(x, y, w, h, radius, size, alpha)
+		return
+	}
 	if size <= 0 || alpha <= 0 {
 		return
 	}
@@ -1085,6 +1141,10 @@ func (r *Raster) Shadow(x, y, w, h, radius, size, alpha float32) {
 // BoxShadow draws a CSS box-shadow: the rounded shape blurred by a
 // gaussian of sigma, drawn only outside the rounded box, which covers it.
 func (r *Raster) BoxShadow(shape [4]float32, radius, sigma float32, rgba [4]float32, box [4]float32, boxRadius float32) {
+	if r.sink != nil {
+		r.streamBoxShadow(shape, radius, sigma, rgba, box, boxRadius)
+		return
+	}
 	r.shadowKeep(shape, radius, box, boxRadius, fmaxf(sigma, 0), true, rgba, 1, r.alpha != 0)
 }
 
@@ -1141,6 +1201,10 @@ const polySubsamples = 4
 
 // Polygon fills a polygon (even-odd rule), anti-aliased by subsampling.
 func (r *Raster) Polygon(pts [][2]float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamPolygon(pts, rgba)
+		return
+	}
 	r.polygonKeep(pts, rgba, r.alpha != 0)
 }
 
@@ -1232,6 +1296,10 @@ func isTopLeft(ax, ay, bx, by float32) bool {
 // Triangles fills count/3 triangles with per-vertex colors, by the
 // top-left rule: no pixel is covered twice, shared edges belong to one.
 func (r *Raster) Triangles(co [][2]float32, col [][4]float32) {
+	if r.sink != nil {
+		r.streamTriangles(co, col)
+		return
+	}
 	r.trianglesKeep(co, col, r.alpha != 0)
 }
 
@@ -1292,6 +1360,10 @@ func (r *Raster) trianglesKeep(co [][2]float32, col [][4]float32, keep bool) {
 // Points draws a filled disc per coordinate: size 1 means one pixel
 // visible, radius is max(size/2, 0.5).
 func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
+	if r.sink != nil {
+		r.streamPoints(co, col, size)
+		return
+	}
 	rad := fmaxf(0.5, size*0.5)
 	for i := range co {
 		r.Circle(co[i][0], co[i][1], rad, 0, col[i])
@@ -1312,6 +1384,10 @@ func hsvToRGBf(h, s, v float32) [3]float32 {
 // hue from the angle measured from up, red at the bottom; saturation
 // grows outward; value is the brightness.
 func (r *Raster) HSVCircle(cx, cy, radius, value float32) {
+	if r.sink != nil {
+		r.streamHSVCircle(cx, cy, radius, value)
+		return
+	}
 	r.hsvCircleKeep(cx, cy, radius, value, r.alpha != 0)
 }
 
@@ -1343,6 +1419,10 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 
 // Gradient fills a rect with bilinear corner colors (tl, tr, br, bl).
 func (r *Raster) Gradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
+	if r.sink != nil {
+		r.streamGradient(x, y, w, h, tl, tr, br, bl)
+		return
+	}
 	r.gradientKeep(x, y, w, h, tl, tr, br, bl, r.alpha != 0)
 }
 
@@ -1374,6 +1454,10 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 // the light, y up, z toward the viewer; shading is diffuse plus a ^16
 // specular.
 func (r *Raster) Sphere(cx, cy, radius float32, light [3]float32, rgba [4]float32) {
+	if r.sink != nil {
+		r.streamSphere(cx, cy, radius, light, rgba)
+		return
+	}
 	r.sphereKeep(cx, cy, radius, light, rgba, r.alpha != 0)
 }
 

@@ -1,7 +1,7 @@
 // The GPU seam: render-backend dispatch for hosts that bring their own
 // renderer. Faithful port of upstream gpu/include/GPU_backend_sink.h.
-// The null backend that feeds it (gpu/intern/gpu_null.c) waits for the
-// GPU backend phase; the contract is here first.
+// The stream that feeds it (gpu/intern/gpu_null.c's primitive conversion
+// plus gpu_raster.c's r->gpu branches) is gpu/stream.go.
 //
 // Coordinates: 2D positions in the current model space (identity matrices
 // give pixel coordinates). Colors: RGBA floats 0..1, premultiplication
@@ -15,12 +15,19 @@ package gpu
 // technology: a QPainter backend, an SVG recorder, a terminal grid.
 // Nil fields are optional and skipped, as C's NULL callbacks.
 // The user pointer became closure captures.
+// Font is a Go extension: the raster's SetFont state, so a host that
+// renders text can use the same face and style. Upstream's sink carries
+// no font because its hosts own text rendering outright. Image is the
+// same kind of extension: a full pixmap draw for hosts that upload
+// textures; without it the stream emits the quad's average color.
 type Sink struct {
 	BeginFrame func(viewportW, viewportH int)
 	Scissor    func(x, y, w, h int) // w/h <= 0 removes the clip
 	Triangles  func(coords [][2]float32, colors [][4]float32)
 	Lines      func(coords [][2]float32, colors [][4]float32) // count endpoints
 	Points     func(coords [][2]float32, colors [][4]float32, size float32)
+	Font       func(family string, flags int)
+	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text       func(x, y float32, text string, size float32, rgba [4]float32)
 	EndFrame   func()
 }
@@ -30,13 +37,15 @@ var (
 	gViewportW, gViewportH int
 )
 
-// SinkSet installs a sink, replacing any previous one. Nil restores the
-// pure null backend, which discards all geometry.
+// SinkSet installs the C global sink, replacing any previous one. Nil
+// restores the pure null backend. Raster.AttachSink is the per-raster
+// seam and does not consult this global; the Go port avoids shared sink
+// state. Hosts that want the global form can set both.
 func SinkSet(s *Sink) { gSink = s }
 
-// SinkGet returns the installed sink, or nil.
+// SinkGet returns the installed global sink, or nil.
 func SinkGet() *Sink { return gSink }
 
-// ViewportSizeSet records the active viewport; the sink receives it in
-// BeginFrame. Zero width or height means unknown.
+// ViewportSizeSet records the global viewport (the C seam). Rasters pass
+// their own size to BeginFrame, so the stream does not read this.
 func ViewportSizeSet(width, height int) { gViewportW, gViewportH = width, height }

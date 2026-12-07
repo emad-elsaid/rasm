@@ -446,11 +446,18 @@ func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
 func (r *Raster) SetFont(family string, flags int) {
 	r.fontFamily = family
 	r.fontFlags = flags
+	if r.sink != nil && r.sink.Font != nil {
+		r.sink.Font(family, flags)
+	}
 }
 
 // DrawText draws a string at the baseline x, y (BUI_raster_text).
 func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float32) bool {
 	if text == "" {
+		return true
+	}
+	if r.sink != nil {
+		r.streamText(x, y, text, size, rgba)
 		return true
 	}
 	if fontGet(r.fontFamily, r.fontFlags, size) == nil {
@@ -466,6 +473,12 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 // DrawTextRun draws a prepared run at the baseline x, y
 // (BUI_raster_text_run).
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
+	if r.sink != nil {
+		if run != nil && run.font != nil {
+			r.streamText(x, y, run.text, float32(run.font.px), rgba)
+		}
+		return
+	}
 	r.drawTextRunKeep(x, y, run, rgba, r.alpha != 0)
 }
 

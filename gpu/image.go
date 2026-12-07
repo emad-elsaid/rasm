@@ -141,6 +141,10 @@ func lerp2(a, b, c, d, fx, fy int) int {
 // source-over. 1:1 on whole pixels is an exact copy. (Upstream calls
 // this BUI_raster_image.)
 func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	if r.sink != nil {
+		r.streamImage(x, y, w, h, img, src, alpha, flags)
+		return
+	}
 	r.imageKeep(x, y, w, h, img, src, alpha, flags, r.alpha != 0)
 }
 

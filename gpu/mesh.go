@@ -347,6 +347,10 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 // itself. Clip (x0, y0, x1, y1 in vertex space, also translated) narrows
 // the raster's clip to whole pixels like a scissor rectangle.
 func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *[4]float32, ox, oy float32) {
+	if r.sink != nil {
+		r.streamMesh(vtx, idx, clip, ox, oy)
+		return
+	}
 	if len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
@@ -367,6 +371,10 @@ func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *
 
 // Mesh32 is Mesh with uint32 indices.
 func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex int, flags int, clip *[4]float32, ox, oy float32) {
+	if r.sink != nil {
+		r.streamMesh32(vtx, idx, clip, ox, oy)
+		return
+	}
 	if len(vtx) == 0 || len(idx) < 3 {
 		return
 	}

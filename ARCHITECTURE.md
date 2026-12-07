@@ -29,6 +29,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup) | deferred: AddFont + the embedded Inter | todo |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
+| `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
 | `core/intern/rct.c` (kit-used subset + minmax/union growth) | `core/rct.go` | **done** |
 | `core/intern/string.c` (strcasecmp, strcasecmp_natural, str_format_byte_unit) | `core/str.go` | **done** |
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
@@ -76,9 +77,14 @@ From the upstream tree (2026-12-06, shallow clone):
 
 Each entry is a deliberate, reviewed difference. Keep this list short.
 
-1. **GPU-mode branches omitted.** Every shape's `if (r->gpu)` instance
-   recording is left out until the GPU backend phase, where the same
-   drawing API records instances instead of pixels.
+1. **GPU-mode branches are the sink stream.** Every shape's `r->gpu`
+   instance recording is `gpu/stream.go`: `AttachSink` makes a raster
+   emit primitives instead of pixels, `SoftwareSink` consumes them back
+   into a raster. The C's `BuiGpuInst` struct and `BG_*` shader kinds are
+   flattened to the sink's triangle/line/point/text lists; upstream's
+   shader parameters (SDF radii, gradients, flags) become tessellated
+   geometry. A real GL/Vulkan presenter remains host-side: this port
+   supplies the seam, not a device.
 2. **No `Free`.** Go's GC owns the raster, buffers and damage list.
 3. **`BY_ALPHA` double instantiation → runtime `keep bool`.** C compiles
    each shape twice (opaque/alpha frames); Go passes `r.alpha != 0` once
@@ -262,6 +268,42 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     list; Windows separators, the Windows button swap and drive prefixes
     are deferred (POSIX only).
 
+40. **The stream backend is geometric, so AA edges differ.** SDF-filled
+    shapes (circle, ellipse, rounded rect, widget base) are tessellated
+    into fans and ribbons; images, gradients, checker cells and meshes
+    are trapezoids. Interiors are pixel-exact; pixels on a curved
+    boundary differ from the CPU's analytic SDF coverage by a few levels
+    (measured 0.2% of a mixed scene, 0 pixels over 64). Raw
+    `Triangles`/`Mesh` lists use the sink's area coverage, so their edge
+    pixels differ from the CPU's pixel-center fill rule by design.
+41. **Shadows sample the C falloff per pixel.** Each covered pixel in
+    the shadow's reach becomes one 1px quad carrying the sampled alpha
+    (and the box mask), so `Shadow`/`BoxShadow` are pixel-exact
+    including upstream's hard `ring_box` acceptance shape. This costs
+    O(shadow area) tiny quads, acceptable for a preview shadow; the
+    earlier concentric-ring form could not represent the box hole.
+    `AlphaChecker` is emitted as exact 8px checker cells where they fit
+    inside the rounded inner shape, with a mean-shade fill underneath
+    the edge cells.
+42. **Two additive sink extensions: `Font` and `Image`.** The C sink has
+    neither because its hosts own text and textures. `Raster.SetFont`
+    reports family/flags and `DrawImage` can hand the pixmap over, which
+    lets a host match text and draw images exactly; `SoftwareSink` uses
+    both. Without `Image` the stream emits the quad with the image's
+    average color, and a transparent or pixel-less image emits nothing.
+    Textured **meshes** still emit vertex colors only: a mesh/texture
+    sink extension is the documented next step.
+43. **`Clear` has no stream primitive.** Sinks own the fresh frame:
+    `BeginFrame` is where a host clears. The software sink keeps its
+    target between frames so partial redraws accumulate, exactly as the
+    CPU raster does.
+44. **`SinkSet`/`ViewportSizeSet` are the C global seam, not the
+    contract used here.** `Raster.AttachSink` is per raster; the global
+    sink and viewport size are deliberately not consulted, so rasters
+    (and views) cannot race through one shared sink, and `BeginFrame`
+    passes the raster's own size. A host that wants the global form can
+    call both APIs.
+
 ## Verification
 
 - `gpu/raster_test.go` pins analytic pixels derived by hand from the C
@@ -290,17 +332,43 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   `/tmp/opencode/menus-demo-pie.png`, verified by numeric pixel sampling
   (menu back/current/hover colors, tooltip drawn, pie sector) and the
   vision subagent against an expectation list.
-- The GPU parity test upstream runs (`gpu_parity`) cannot run here yet;
-  when the GPU backend lands, port it to compare backends.
+- The declarative `ui` facade is verified by `ui/ui_test.go` (tree
+  shapes, weights, alignment, spacing, padding, label/icon/text
+  mapping, value and callback wiring, tabs/panel/sidebar properties,
+  menu-item conversion, swatch color and meter fields) and by
+  `cmd/uidemo`: its X11 raster is pixel-identical to `cmd/kitdemo`'s
+  (same png sha256), and seven sampled theme colors (region background,
+  panel header, progress fill and track, selected checkbox, swatch,
+  scrollbar thumb) match.
+- The GPU parity test upstream runs (`gpu_parity`) cannot run here; its
+  acceptance shape is ported to `gpu/stream_test.go`: the CPU raster and
+  `SoftwareSink` receive the same scene (rects, frame, rounded rects,
+  circles and rings, ellipses, lines, polygons including a pentagram,
+  raw triangle and mesh quads, images, clip, alpha, widgets and
+  widget-base gradients). The stream reports 387 of 192000 pixels
+  differing by more than 3 (0.20%), none over 64. The alpha-frame scene
+  includes the alpha channel and reports 38 of 32000, none over 64.
+  A second scene compares the approximations pixel by pixel: a raw
+  gradient triangle, legacy/gaussian/ring shadows and the sphere report
+  321 of 211200 over 3 (0.15%), 19 over 64 (max 100); the shadows alone
+  are exact (max 3) because they are sampled per pixel, and the hard
+  ring matches the C's `ring_box`. Callback order, mesh box scissor,
+  empty-clip blocking, attach/detach, transparent images, the
+  Font/Image extensions, EndFrame damage and the no-glyph text contract
+  are pinned too. `cmd/gpudemo` renders the kitdemo tree through the
+  stream into `SoftwareSink`: 342 of 172800 pixels differ by more than
+  3 (0.198%), none over 64, and 10 of 11 interior theme samples match
+  exactly (the eleventh is one level off at a rounded edge). Its frame
+  is dumped to `/tmp/opencode/gpu-demo.png` and shown in X11 by copying
+  the sink target into an opaque empty window.
 
 ## Phases
 
 From AGENTS.md port order. Mark only what is truly done.
 
-1. **raster core** — **in progress**: frame buffer, damage tiles, clip,
-   all analytic shapes, images (ARGB and NV12), end_frame_region, the
-   texture registry and textured meshes. Remaining: text runs and the
-   sink seam.
+1. **raster core** — **done**: frame buffer, damage tiles, clip, all
+   analytic shapes, images (ARGB and NV12), end_frame_region, the
+   texture registry, textured meshes, text runs and the sink stream seam.
 2. **core blenlib subset** — **done, under review**: rects (rcti/rctf),
    strcasecmp and natural order, byte unit formatting, UTF-8 cursor
    stepping, wcwidth (frozen table), the pylike expression evaluator,
@@ -399,8 +467,30 @@ From AGENTS.md port order. Mark only what is truly done.
    `kit/fs.go`. Deferred: previews (upstream draws icons), Windows
    paths, a11y, copy (upstream has none).
    Next: canvas.
-9. declarative `ui` facade
-10. GPU backend (same drawing API, instance stream)
+9. declarative `ui` facade — **in progress**: `ui/ui.go` (common
+   options, typed callbacks and the `Bind` event dispatcher over
+   `Host.Emit`), `ui/containers.go` (Column, Row, Split, Box, Grid,
+   Panel, Tabs, SideTabs, Sidebar, ScrollView, VectorField) and
+   `ui/widgets.go` (Label, Separator, Spacer, Progress, Button,
+   IconButton, Checkbox, Toggle, Decorator, NumberField, NumberSlider,
+   TextField, TextArea, SearchField, HotkeyField, Dropdown, EnumRow,
+   ColorSwatch, Meter, Scrollbar, Canvas) plus `ui/menus.go`
+   (MenuItem, MenuButton, MenuBar). Every constructor returns a
+   `*kit.Node`; option structs carry the Python binding's property
+   mapping and `OnClick`/`OnChange`/`OnToggle` replay its EV_CLICK/
+   EV_CHANGE/EV_TOGGLE subscriptions. `cmd/uidemo` rebuilds the kitdemo
+   scene through the facade; its raster is byte-identical to
+   `/tmp/opencode/kit-demo.png` (same sha256) and seven theme-colour
+   samples pass. Deferred: the screen/area/region, editors, views,
+   nodes, templates and App host components, and the Python binding's
+   dict-shaped icon lists (the facade takes parallel slices).
+10. GPU backend (same drawing API, instance stream) — **done for the
+    seam**: `gpu/stream.go` attaches a `Sink`, tracks viewport/scissor
+    and emits triangles/lines/points/text for every drawing operation;
+    `SoftwareSink` consumes the stream into a raster with exact
+    coverage, giving CPU-vs-sink parity tests. Deferred: a real
+    GL/Vulkan presenter (host-side, syscall-loaded) and mesh textures (a
+    sink extension).
 
 ## Upstream drift
 
