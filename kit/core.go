@@ -1057,8 +1057,7 @@ func SetColor(n *Node, key string, c [4]float32) bool {
 		if v != n.Color {
 			recordUndo(n, 2)
 			n.Color = v
-			stale(n)
-			changed(n)
+			changed(n) // bk_changed: invalidate only, no relayout
 		}
 		return true
 	}
