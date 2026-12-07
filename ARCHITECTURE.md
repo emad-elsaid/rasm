@@ -57,6 +57,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
+| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, wm requests, clipboard read deferred) |
+| `kit/intern/kit_window_linux.c` (host picker) | `kit/window_x11.go` | **done** (X11 only; Wayland deferred) |
+| `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `types/dna` (theme) | `types/` | todo |
 
 ## Deviations from upstream
@@ -285,7 +288,17 @@ From AGENTS.md port order. Mark only what is truly done.
    tooltip drawing, popup placement and IME composition. Verified with
    hand-derived pins, pixel sampling, and the vision-checked
    `cmd/kitdemo`/`cmd/widgetgallery`.
-7. X11 window host (xgb)
+7. X11 window host (xgb) — **done**: `kit/window_x11.go` wraps xgb
+   with `Supported`, `NewWindow`, Show/Close/Free, size/title/frames,
+   callbacks (timer, close, frame, focus, hit test), the host services
+   (request, cursor, warp, clipboard set, timer schedule, emit), and a
+   reader goroutine feeding one loop. Input maps buttons 1/2/3, wheel
+   4/5/6/7, motion/leave, keys with keysym names/text and modifiers,
+   expose/configure/WM_DELETE. The full frame is PutImage'd in row bands
+   because an X request is capped at 256 KiB. Verified live on `:1`:
+   the capture matched the CPU raster pixel-for-pixel. Deferred: GLX/GPU
+   present, XInput 2 touch/pinch, EWMH `wm` requests, async clipboard
+   reads and Wayland/Win32/Cocoa hosts.
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade
 10. GPU backend (same drawing API, instance stream)

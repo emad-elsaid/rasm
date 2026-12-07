@@ -1,0 +1,170 @@
+// Window demo: the kitdemo tree in a real X11 window; -timeout 0 waits for close.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"flag"
+	"fmt"
+	"image/png"
+	"log"
+	"os"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+func label(text string) *kit.Node {
+	n := kit.NewNode("label")
+	n.Text = text
+	return n
+}
+
+func main() {
+	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
+	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+	flag.Parse()
+
+	const W, H = 480, 360
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
+	kit.SetAnimations(false)
+
+	p1 := kit.NewNode("panel")
+	p1.Text = "First Panel"
+	body := p1.Ext.(*kit.Node)
+	body.Add(label("A label in the first panel"))
+
+	tabs := kit.NewNode("tabs")
+	tabs.Items.V = []string{"Tab A", "Tab B"}
+	pageA := kit.NewNode("column")
+	pageA.Add(label("page A content"))
+	pageB := kit.NewNode("column")
+	pageB.Add(label("page B content"))
+	tabs.Add(pageA)
+	tabs.Add(pageB)
+	body.Add(tabs)
+
+	sc := kit.NewNode("scroll")
+	sc.Rows = 3
+	tall := kit.NewNode("column")
+	for i := 0; i < 6; i++ {
+		tall.Add(label(fmt.Sprintf("scroll row %d", i+1)))
+	}
+	sc.Add(tall)
+	body.Add(sc)
+
+	leafRow := kit.NewNode("row")
+	btn := kit.NewNode("button")
+	btn.Text = "Button"
+	btn.Weight = 0
+	cb := kit.NewNode("checkbox")
+	cb.Label = "Check"
+	cb.Value = 1
+	cb.Weight = 0
+	tg := kit.NewNode("toggle")
+	tg.Label = "Toggle"
+	tg.Value = 1
+	tg.Weight = 0
+	dec := kit.NewNode("decorator")
+	dec.Value = 1
+	dec.Weight = 0
+	leafRow.Add(btn)
+	leafRow.Add(cb)
+	leafRow.Add(tg)
+	leafRow.Add(dec)
+	body.Add(leafRow)
+
+	pr := kit.NewNode("progress")
+	pr.Factor = 0.6
+	pr.Text = "60%"
+	body.Add(pr)
+
+	valueRow := kit.NewNode("row")
+	num := kit.NewNode("number")
+	kit.SetNum(num, "min", 0)
+	kit.SetNum(num, "max", 100)
+	num.Value = 42
+	num.Weight = 0
+	sl := kit.NewNode("slider")
+	kit.SetNum(sl, "min", 0)
+	kit.SetNum(sl, "max", 1)
+	sl.Value = 0.4
+	sl.Weight = 0
+	tx := kit.NewNode("text")
+	tx.Text = "Type here"
+	tx.Weight = 0
+	dd := kit.NewNode("dropdown")
+	dd.Items.V = []string{"Choice"}
+	dd.Weight = 0
+	sw := kit.NewNode("swatch")
+	sw.Label = "Color"
+	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
+	sw.Weight = 0
+	valueRow.Add(num)
+	valueRow.Add(sl)
+	valueRow.Add(tx)
+	valueRow.Add(dd)
+	body.Add(valueRow)
+	swRow := kit.NewNode("row")
+	swRow.Add(sw)
+	body.Add(swRow)
+	root.Add(p1)
+
+	p2 := kit.NewNode("panel")
+	p2.Text = "Collapsed"
+	p2.Flags |= kit.NFCollapsed
+	p2.Ext.(*kit.Node).Add(label("hidden body"))
+	root.Add(p2)
+
+	sb := kit.NewNode("scrollbar")
+	sb.HeightUnits = 6
+	sb.Weight = 0
+	sb.Value, sb.Factor = 0.25, 0.5
+	row := kit.NewNode("row")
+	row.Add(sb)
+	root.Add(row)
+
+	if !kit.Supported() {
+		log.Fatal("no X11 display (set DISPLAY)")
+	}
+	win := kit.NewWindow(ctx, "BUI Go window demo", W, H)
+	if win == nil {
+		log.Fatal("cannot open an X11 window")
+	}
+	defer win.Free()
+	win.SetCallbacks(kit.WindowCallbacks{
+		OnClose: func(any, *kit.Window) bool { return true },
+		OnFocus: func(_ any, _ *kit.Window, active bool) {
+			fmt.Printf("focus=%v\n", active)
+		},
+	})
+	win.Show()
+	kit.Active = kit.Draw{R: win.Raster()}
+	win.RenderNow()
+	if *dump != "" {
+		f, err := os.Create(*dump)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := png.Encode(f, win.Raster().Image()); err != nil {
+			log.Fatal(err)
+		}
+		f.Close()
+	}
+	px := win.Raster().Pixels()
+	fmt.Printf("raster=%dx%d bg=%08x progress=%08x\n", win.Raster().Width(), win.Raster().Height(),
+		px[10*win.Raster().Width()+10], px[196*win.Raster().Width()+200])
+
+	w, h := win.GetSize()
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), w, h, win.Frames())
+	fmt.Printf("panel1=%d,%d,%d,%d progress=%d,%d,%d,%d button=%d,%d,%d,%d\n",
+		p1.X, p1.Y, p1.W, p1.H, pr.X, pr.Y, pr.W, pr.H,
+		btn.X, btn.Y, btn.W, btn.H)
+
+	if *timeout > 0 {
+		win.RunFor(*timeout)
+	} else {
+		win.Run()
+	}
+	fmt.Printf("closed frames=%d\n", win.Frames())
+}
