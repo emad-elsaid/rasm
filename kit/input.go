@@ -499,6 +499,32 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 	return 1
 }
 
+// FocusNode is BK_focus_node: give a text area the focus, or activate
+// a text field.
+func (ctx *Context) FocusNode(n *Node) {
+	if n == nil {
+		if ctx.Focus != nil {
+			ctx.endEdit(true)
+		}
+		return
+	}
+	if n == ctx.Focus || !n.Enabled() {
+		return
+	}
+	switch n.Class {
+	case textareaClass:
+		if ctx.Focus != nil {
+			ctx.endEdit(true)
+		}
+		ctx.Focus = n
+		invalidate(n)
+	case textClass, searchClass, numberClass:
+		if n.Class.Activate != nil {
+			n.Class.Activate(n)
+		}
+	}
+}
+
 // KeyTaken is BK_key_taken: the binding acted on the key.
 func (ctx *Context) KeyTaken() { ctx.keyTaken = true }
 

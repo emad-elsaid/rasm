@@ -29,7 +29,12 @@ type undoEntry struct {
 }
 
 // nodeText is the C's node_text: the textarea's own text, else Text.
-func nodeText(n *Node) string { return n.Text }
+func nodeText(n *Node) string {
+	if n.Class == textareaClass {
+		return TextareaText(n)
+	}
+	return n.Text
+}
 
 // recordUndo is bk_undo_record: the "before" of an edit, grouped by
 // interaction; a typing burst within 24 interactions is one step.
@@ -94,7 +99,12 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	case UndoNumber:
 		n.SetValue(u.v[slot])
 	case UndoText:
-		SetStr(n, "set_value", u.t[slot])
+		if n.Class == textareaClass {
+			TextareaSetText(n, u.t[slot])
+			emit(n, EvChange, nil, 0, 0)
+		} else {
+			SetStr(n, "set_value", u.t[slot])
+		}
 	default:
 		SetColor(n, "set_value", u.c[slot])
 	}

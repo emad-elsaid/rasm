@@ -947,7 +947,11 @@ func setStr(n *Node, key, v string) bool {
 		relayout(n)
 		invalidate(n)
 		return true
-	case "value": // string-valued nodes
+	case "value":
+		if n.Class == textareaClass {
+			return TextareaSetText(n, v)
+		}
+		// string-valued nodes
 		n.Text = v
 		editFollowText(n)
 		invalidate(n)
@@ -1018,6 +1022,9 @@ func GetStr(n *Node, key string) (string, bool) {
 	case "text", "title":
 		return n.Text, true
 	case "value":
+		if n.Class == textareaClass {
+			return TextareaText(n), true
+		}
 		return n.Text, true
 	case "label":
 		return n.Label, true
