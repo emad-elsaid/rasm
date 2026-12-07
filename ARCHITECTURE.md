@@ -44,10 +44,10 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
 | `kit/intern/kit_widgets.c` (panels, tabs, side tabs, scroll view, scrollbar) | `kit/panel.go`, `kit/tabs.go`, `kit/scroll.go` | **done** (reviewed) |
 | `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/leaf_widgets.go` | **done** (reviewed) |
-| `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** (under review) |
-| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (under review) |
-| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (under review) |
-| `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** (under review) |
+| `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** (reviewed) |
+| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** (reviewed) |
+| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** (reviewed) |
+| `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** |
 | `kit/intern/kit_widgets.c` (sidebar, radio, frames) | `kit/` | todo (phase 8, regions) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
@@ -263,7 +263,7 @@ From AGENTS.md port order. Mark only what is truly done.
    timer's custom constant, the keysym fold, the 16-item context cap,
    the monotonic clock, `end_edit`'s edit pointer and the colour
    setter's relayout; the views fixes above were re-verified with it.
-6. **kit widget drawing + theme + undo** — **done, under review**: the
+6. **kit widget drawing + theme + undo** — **done, reviewed**: the
    theme, metrics, text-in-rect and undo stack (phase 4); the widget
    drawing primitives and shape presets (`kit/draw.go`); the icon layer,
    text+icon placement, underline and text shadow (`kit/icons.go`); the
@@ -276,7 +276,10 @@ From AGENTS.md port order. Mark only what is truly done.
    (`kit/textedit.go`), number/slider (`kit/number_widgets.go`),
    text/search/hotkey (`kit/text_widgets.go`), dropdown/enum/swatch/
    popover/menubutton/menubar (`kit/picker_widgets.go`) and the meter
-   (`kit/meter.go`). Deferred to phase 8/9: the HTML look (`NFHTML`
+   (`kit/meter.go`). Three review passes found only the picker's
+   dropdown-current argument, the color-well deferral, `forget`'s
+   multi-drag list and `begin_edit`'s edit pointer, all fixed. Deferred
+   to phase 8/9: the HTML look (`NFHTML`
    falls back to the Blender path), the sidebar/radio/frame classes,
    the color-picker popup, the menu popups themselves (`openMenu` hook),
    tooltip drawing, popup placement and IME composition. Verified with
