@@ -60,6 +60,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
 | `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** (a11y role deferred) |
 | `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (a11y and HTML branches deferred) |
+| `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/filebrowser.go` | **done** (Windows deferred; delete is a Go addition) |
+| `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/filelist.go` | **done** |
+| `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/fs.go` | **done** (POSIX only; Windows deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** (reviewed) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
@@ -246,6 +249,19 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     same C data and math; link storage, notification, selection, cut
     and drawing are the ported code.
 
+39. **File browser: Go strings replace the C fixed buffers.** `FB_PATH`
+    and the `char *` place/name fields become strings, so truncation at
+    4096 bytes is gone; `mtime` is a `time.Time` truncated to `time_t`
+    seconds so date ties sort by name as C's whole-second compare does.
+    The read job is synchronous (the C is too; no worker thread). The
+    list draws icons only upstream, so preview thumbnails are not ported;
+    a11y waits. `fbDelete` and its tests are a Go addition — upstream
+    has no delete or copy operation. `FileListRowRect` is a Go addition
+    exposing the list's tile rect for hosts and the demo. The blocking
+    dialog calls a new `Context.Free` so the context leaves the global
+    list; Windows separators, the Windows button swap and drive prefixes
+    are deferred (POSIX only).
+
 ## Verification
 
 - `gpu/raster_test.go` pins analytic pixels derived by hand from the C
@@ -376,7 +392,13 @@ From AGENTS.md port order. Mark only what is truly done.
    graph nodes, sockets and fields, controls, links and noodles, picking,
    selection/active/raise, pan/zoom/view-all, link drag/pick/cancel/cut,
    wheel and keys, in `kit/nodeedit.go`; a11y waits for its port.
-   Next: text areas, trees, canvas.
+   The file browser is **done**: Volumes/System/Bookmarks/Recent, the
+   directory-path bar, the Name/Date/Size list with sort, filtering,
+   multi-selection, rename/new folder/delete, the execute bar and the
+   blocking `FileDialog`, in `kit/filebrowser.go`, `kit/filelist.go` and
+   `kit/fs.go`. Deferred: previews (upstream draws icons), Windows
+   paths, a11y, copy (upstream has none).
+   Next: canvas.
 9. declarative `ui` facade
 10. GPU backend (same drawing API, instance stream)
 
