@@ -95,7 +95,7 @@ func main() {
 	names := []string{"TRASH", "CHECKMARK", "SCENE_DATA", "ADD", "ZOOM_IN", "SETTINGS"}
 	for i, name := range names {
 		x := 210 + (i%2)*120
-		y := 186 + (i/2)*28
+		y := 178 + (i/2)*22
 		id := kit.IconsLookup(name)
 		kit.Icon(id, float32(x+10), float32(y+11), nil, 1, 0)
 		kit.TextIn(kit.Rect{Xmin: x + 22, Ymin: y, Xmax: x + 118, Ymax: y + 22}, name, th.Text, kit.AlignLeft, false)

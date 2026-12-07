@@ -192,6 +192,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 - Rendered images are cross-checked by a vision-capable subagent via the
   `verify-image` skill: element positions and colors against the code's
   own layout constants. The session model has no image input.
+  `cmd/widgetgallery` renders the phase-6 drawing primitives, icons,
+  text shadow and underline to /tmp/opencode/widget-gallery.png; it is
+  verified by pixel sampling (theme colors at known points) and then by
+  the vision subagent against an expectation list built from the tool.
 - The GPU parity test upstream runs (`gpu_parity`) cannot run here yet;
   when the GPU backend lands, port it to compare backends.
 
