@@ -186,12 +186,6 @@ func boolRelease(n *Node, e *Event) int {
 	return 1
 }
 
-func boolActivate(n *Node) {
-	if n.Enabled() {
-		boolToggle(n)
-	}
-}
-
 func checkboxMeasure(n *Node) (int, int) {
 	w := iround(0.7 * float32(Unit())) // the box alone
 	if n.Label != "" {
@@ -292,7 +286,7 @@ func init() {
 		c.DragGroup = DragGroupToggle
 		c.Press, c.Release = boolPress, boolRelease
 		c.ToText, c.FromText = boolToText, boolFromText
-		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolActivate
+		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolToggle
 	}
 	cb := &Class{Name: "checkbox", Measure: checkboxMeasure, Draw: checkboxDraw}
 	boolCommon(cb)

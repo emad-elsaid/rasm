@@ -78,10 +78,26 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	require.True(t, cb.Class.FromText(cb, "no"))
 	require.InDelta(t, 0.0, cb.Value, 0)
 
-	// the checkbox box is drawn with the theme's option colors
+	// checked and unchecked boxes draw different colors
+	cb.SetValue(1)
 	ctx.Layout()
 	DrawTree(root)
-	require.NotZero(t, pixel(Active.R, cb.X+5, cb.Y+5))
+	whites := func() int {
+		n := 0
+		for y := cb.Y; y < cb.Y+cb.H; y++ {
+			for x := cb.X; x < cb.X+cb.H; x++ {
+				if pixel(Active.R, x, y)&0xFF > 200 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	checked := whites() // the white checkmark
+	cb.SetValue(0)
+	DrawTree(root)
+	unchecked := whites()
+	require.Greater(t, checked, unchecked)
 }
 
 func TestToggleDrawsSelection(t *testing.T) {
@@ -92,9 +108,12 @@ func TestToggleDrawsSelection(t *testing.T) {
 	root.Add(tg)
 	ctx.Layout()
 	DrawTree(root)
+	sel := pixel(Active.R, tg.X+tg.W-4, tg.Y+tg.H/2)
+	tg.SetValue(0)
+	DrawTree(root)
+	unsel := pixel(Active.R, tg.X+tg.W-4, tg.Y+tg.H/2)
 	// selected toggles use inner_sel (blue-ish in the dark theme)
-	px := pixel(Active.R, tg.X+tg.W/2, tg.Y+tg.H/2)
-	require.NotEqual(t, uint32(0), px)
+	require.NotEqual(t, sel, unsel)
 }
 
 func TestDecoratorMeasure(t *testing.T) {
