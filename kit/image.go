@@ -469,6 +469,14 @@ func animDelay(ms int) float64 {
 	return float64(ms) / 1000
 }
 
+// imageForgetContext is bk_image_forget_context: drop a freed context's
+// waiters so a stale context is never damaged or asked to redraw.
+func imageForgetContext(ctx *Context) {
+	for _, s := range imageCache.sources {
+		delete(s.waiters, ctx)
+	}
+}
+
 // imageNoteWaiter records that the active context drew this source.
 func imageNoteWaiter(source string, rect Rect) {
 	ctx := Active.Ctx

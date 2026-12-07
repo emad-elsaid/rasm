@@ -359,15 +359,16 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 		ctx.Popups = ctx.Popups[:len(ctx.Popups)-1]
 		invalidate(p)
 		ctx.forget(p)
-		if p.Parent != nil {
-			invalidate(p.Parent)
-		}
-		// a popover's body is borrowed: hand its children back before free
 		owner := p.Parent
-		for _, k := range p.Kids {
-			k.Parent = owner
+		if owner != nil {
+			invalidate(owner)
 		}
-		p.Kids = nil
+		// free_popup: only the popover panel's body is borrowed
+		if p.Class == pickerPopoverPanelClass && len(p.Kids) > 0 {
+			body := p.Kids[0]
+			p.Kids = nil
+			body.Parent = owner
+		}
 		p.Parent = nil
 		p.Free()
 	}

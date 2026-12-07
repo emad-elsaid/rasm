@@ -819,7 +819,7 @@ func (w *Window) WM(key string, a, b float64) {
 		w.moving = true
 		w.mu.Unlock()
 		w.wmMessage("_NET_WM_MOVERESIZE", int64(reply.RootX), int64(reply.RootY),
-			8, int64(Button1), 1) // _NET_WM_MOVERESIZE_MOVE, normal application
+			8, 1, 1) // _NET_WM_MOVERESIZE_MOVE, X11 button 1, normal application
 	case "topmost":
 		above := a != 0
 		w.mu.Lock()
@@ -1319,6 +1319,10 @@ func (w *Window) drainEvents() {
 func (w *Window) renderIfPending() {
 	w.mu.Lock()
 	pending, full := w.renderPending, w.full
+	if pending && !w.frameDue.IsZero() && time.Now().Before(w.frameDue) {
+		w.mu.Unlock()
+		return // turn(): render only once the frame is due
+	}
 	w.renderPending = false
 	w.full = false
 	w.mu.Unlock()
@@ -1708,7 +1712,7 @@ func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
 		w.mu.Unlock()
 		if moving { // released before the manager took the pointer
 			w.wmMessage("_NET_WM_MOVERESIZE", int64(e.RootX), int64(e.RootY),
-				11, int64(Button1), 1) // _NET_WM_MOVERESIZE_CANCEL
+				11, 1, 1) // _NET_WM_MOVERESIZE_CANCEL, X11 button 1
 		}
 		w.ctx.Release(int(e.EventX), int(e.EventY), mods)
 	case 2, 3:
@@ -2356,6 +2360,9 @@ func keysymName(ks xproto.Keysym) string {
 		return "F" + strconv.Itoa(int(ks-0xffbe)+1)
 	}
 	if name, ok := asciiKeysymNames[ks]; ok {
+		return name
+	}
+	if name, ok := xKeysymNames[ks]; ok { // XKeysymToString's database
 		return name
 	}
 	if (ks >= '0' && ks <= '9') || (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z') {

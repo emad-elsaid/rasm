@@ -721,3 +721,24 @@ func TestX11ClipboardNoneLive(t *testing.T) {
 	// A None answer wakes the wait; it does not sit out the 300 ms fallback.
 	require.Less(t, time.Since(start), clipTimeout)
 }
+
+func TestKeysymNamesFromDatabase(t *testing.T) {
+	require.Equal(t, "F1", keysymName(0xffbe))
+	require.Equal(t, "space", keysymName(' '))
+	require.Equal(t, "a", keysymName('a'))
+	require.Equal(t, "eacute", keysymName(0x00e9))
+	require.Equal(t, "nobreakspace", keysymName(0x00a0))
+	require.Equal(t, "XF86AudioRaiseVolume", keysymName(0x1008ff13))
+}
+
+func TestRenderIfPendingHonorsFrameDue(t *testing.T) {
+	w := &Window{renderPending: true, full: true, frameDue: time.Now().Add(time.Minute)}
+	w.renderIfPending()
+	require.True(t, w.renderPending, "a frame before its due time stays pending")
+
+	w.mu.Lock()
+	w.frameDue = time.Now().Add(-time.Millisecond)
+	w.mu.Unlock()
+	w.renderIfPending()
+	require.False(t, w.renderPending, "a due frame renders (xid 0 returns early)")
+}

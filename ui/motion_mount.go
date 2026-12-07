@@ -19,18 +19,22 @@ func mountMotion(n *kit.Node, m *Motion) {
 	}
 	vars := kit.MotionVarsDefault()
 	applyTransition(&vars, m.Transition)
-	// initial-only props hold their value; there is nothing to animate
+	var tracks []kit.Track
+	// initial-only props hold their value: Python folds them into the
+	// tween, so the first tick (not the constructor) writes them
 	for name, v := range m.Initial {
 		if _, animating := m.Animate[name]; !animating {
-			applyMotionValue(n, name, v)
+			if tr, ok := motionTrack(name, v, v); ok {
+				tracks = append(tracks, tr)
+			}
 		}
 	}
-	var tracks []kit.Track
 	for name, to := range m.Animate {
 		if tr, ok := motionTrack(name, m.Initial[name], to); ok {
 			tracks = append(tracks, tr)
 		}
 	}
+	applyTimes(tracks, m.Transition)
 	if len(tracks) > 0 {
 		kit.Tween(&kit.AnimNode, n, tracks, &vars)
 	}
@@ -77,20 +81,87 @@ func motionTrack(name string, from, to any) (kit.Track, bool) {
 	return tr, true
 }
 
-// applyMotionValue writes a held property.
-func applyMotionValue(n *kit.Node, name string, v any) {
-	prop := kit.AnimProp(name)
-	if c, ok := motionColor(v); ok && (prop == kit.PropColor || prop == kit.PropBackgroundColor) {
-		kit.SetColor(n, motionPropKey(name), c)
+// applyTimes maps Motion's `times` (keyframe positions 0..1) and a
+// per-segment `ease` list onto the tracks.
+func applyTimes(tracks []kit.Track, t map[string]any) {
+	if t == nil {
 		return
 	}
-	if f, ok := motionNumber(v); ok {
-		kit.SetNum(n, motionPropKey(name), float64(f))
+	if times, ok := motionFloats(t["times"]); ok {
+		for i := range tracks {
+			if tracks[i].NKeys == len(times) {
+				tracks[i].Times = times
+			}
+		}
+	}
+	if names, ok := motionStrings(t["ease"]); ok {
+		for i := range tracks {
+			if tracks[i].NKeys-1 != len(names) {
+				continue
+			}
+			eases := make([]kit.Ease, len(names))
+			good := true
+			for j := range names {
+				if !kit.EaseParse(names[j], &eases[j]) {
+					good = false
+					break
+				}
+			}
+			if good {
+				tracks[i].Eases = eases
+			}
+		}
 	}
 }
 
-func motionPropKey(name string) string {
-	return kit.AnimPropName(kit.AnimProp(name))
+// motionFloats reads a []float64 or []any of numbers.
+func motionFloats(v any) ([]float32, bool) {
+	var list []any
+	switch x := v.(type) {
+	case []float64:
+		out := make([]float32, len(x))
+		for i := range x {
+			out[i] = float32(x[i])
+		}
+		return out, true
+	case []float32:
+		return append([]float32(nil), x...), true
+	case []any:
+		list = x
+	default:
+		return nil, false
+	}
+	out := make([]float32, len(list))
+	for i := range list {
+		f, ok := motionNumber(list[i])
+		if !ok {
+			return nil, false
+		}
+		out[i] = f
+	}
+	return out, true
+}
+
+// motionStrings reads a []string or []any of strings.
+func motionStrings(v any) ([]string, bool) {
+	var list []any
+	switch x := v.(type) {
+	case []string:
+		return append([]string(nil), x...), true
+	case []any:
+		list = x
+	default:
+		return nil, false
+	}
+	out := make([]string, len(list))
+	for i := range list {
+		s, ok := list[i].(string)
+		if !ok {
+			return nil, false
+		}
+		out[i] = s
+	}
+	return out, true
 }
 
 // motionNumber reads a number or a numeric CSS string ("50%", "2em").
@@ -225,6 +296,24 @@ func applyTransition(v *kit.MotionVars, t map[string]any) {
 	}
 	if f, ok := motionNumber(t["mass"]); ok {
 		v.Spring.Mass = f
+	}
+	if f, ok := motionNumber(t["visual_duration"]); ok {
+		dur := f
+		if bounce, ok := t["bounce"].(float64); ok {
+			v.Spring = kit.SpringBounce(float32(bounce), dur)
+		}
+	}
+	if f, ok := motionNumber(t["rest_delta"]); ok {
+		v.Spring.RestDelta = f
+	}
+	if f, ok := motionNumber(t["rest_speed"]); ok {
+		v.Spring.RestSpeed = f
+	}
+	if f, ok := motionNumber(t["min"]); ok {
+		v.Inertia.Min = f
+	}
+	if f, ok := motionNumber(t["max"]); ok {
+		v.Inertia.Max = f
 	}
 	if f, ok := motionNumber(t["velocity"]); ok {
 		v.Spring.Velocity = f

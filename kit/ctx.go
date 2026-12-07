@@ -97,6 +97,7 @@ type Context struct {
 var contexts []*Context // g_contexts
 
 var animClockSet bool
+var animWakeSet bool
 
 // NewContext is BK_context_new: the tree's root claims this context.
 func NewContext(root *Node) *Context {
@@ -114,6 +115,14 @@ func NewContext(root *Node) *Context {
 		AnimSetClock(nowSeconds)
 		animClockSet = true
 	}
+	if !animWakeSet { // one global wake requests every live context
+		AnimSetWake(func(any) {
+			for _, c := range contexts {
+				c.request()
+			}
+		}, nil)
+		animWakeSet = true
+	}
 	themeEnvInit()
 	contexts = append(contexts, ctx)
 	return ctx
@@ -129,6 +138,7 @@ func (ctx *Context) HostData() any { return ctx.Host.Data }
 // global list. Go's GC owns the nodes.
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
+	imageForgetContext(ctx)
 	a11yCtxFree(ctx)
 	for i := range ctx.Keys {
 		release(ctx.Keys[i].Ref)

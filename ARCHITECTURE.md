@@ -380,11 +380,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     generation. The C's open-addressing driver/object hashes are Go
     maps (same (target, property) ownership, Go's GC replaces the
     blocks). Timelines, callbacks and refcounts keep the C's structure.
-    The kit render loop does not call `AnimTick` yet: `kit/render.go`
-    owns the existing node-animation list, and wiring the engine's
-    clock there waits for that hook (call `AnimTick(nowSeconds())` once
-    per frame with the kit clock; `AnimSetHostClock` for hosts that
-    tick themselves).
+    `kit/render.go` calls `AnimTick(nowSeconds())` once per frame when
+    the kit owns the clock (`AnimSetHostClock` for hosts that tick
+    themselves). `NewContext` installs the clock and one global wake
+    that requests every live context (the C's `anim_wake`), once, so a
+    later host `AnimSetWake` is not overwritten.
 
 51. **Accessibility ids are creation-order, not addresses.** The C
     derives a kit node's id from its pointer (`(uintptr >> 3) << 16`);
@@ -534,7 +534,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     loop runs, as the C does; calling it from another goroutine is a
     data race exactly as it is upstream. `present` still copies the whole
     raster in row bands with PutImage instead of only the damage rects:
-    pixels match, bandwidth does not.
+    pixels match, bandwidth does not. `Pump` advances only its receiver;
+    the C pump turns the whole process. Multi-window Go hosts pump or run
+    each window they own.
 
 67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
     `Animate`/`Transition` become kit tracks (`value`, `factor`,
@@ -554,6 +556,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `BK_sound_free`, `BK_tray_free`, `BK_file_dialog_free`). The video
     node still sizes and draws its poster still, as
     `bk_video_frame`'s poster fallback does.
+
+70. **A node's text is always a string, never NULL.** The C's `"text"`
+    starts NULL, so `set_str("text", "")` on a fresh node is a change
+    (undo, stale, `BK_EV_CHANGE`). Go's zero `Text` is `""`, so the same
+    call is a no-op. Only the never-set/empty distinction is lost; once
+    any text has been assigned the two agree.
 
 ## Verification
 

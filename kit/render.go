@@ -46,8 +46,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	Active.R = r
 	Active.Ctx = ctx
 	ctx.Raster = r
-	ImageTick()                                   // the C polls/tick images before the frame; waiters are damaged
-	AnimSetWake(func(any) { ctx.request() }, ctx) // motions wake the loop
+	ImageTick() // the C polls/tick images before the frame; waiters are damaged
 	if !AnimHostClock() {
 		AnimTick(nowSeconds()) // BK_anim_tick when the kit owns the clock
 	}

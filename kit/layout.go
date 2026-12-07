@@ -404,19 +404,121 @@ func vectorKey(n *Node, e *Event) int {
 	return 0
 }
 
-// parseVector reads "[1, 2, 3]" or "(1 2 3)".
+// parseVector is vector_key's paste reader: skip [ ( space , and stop at
+// ] ), strtod each number, at most 16.
 func parseVector(s string) []float64 {
-	s = strings.TrimSpace(s)
-	s = strings.Trim(s, "[]()")
-	var out []float64
-	for _, f := range strings.FieldsFunc(s, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\n'
-	}) {
-		v, err := strconv.ParseFloat(f, 64)
-		if err != nil {
+	out := make([]float64, 0, 16)
+	for i := 0; i < len(s) && len(out) < 16; {
+		for i < len(s) && (s[i] == '[' || s[i] == '(' || s[i] == ' ' || s[i] == ',') {
+			i++
+		}
+		if i >= len(s) || s[i] == ']' || s[i] == ')' {
+			break
+		}
+		v, n, ok := floatPrefix(s[i:])
+		if !ok {
 			return nil
 		}
 		out = append(out, v)
+		i += n
 	}
 	return out
+}
+
+// floatPrefix is strtod at the start of s: decimal, hex, inf or nan.
+func floatPrefix(s string) (float64, int, bool) {
+	i := 0
+	if i < len(s) && (s[i] == '+' || s[i] == '-') {
+		i++
+	}
+	rest := strings.ToLower(s[i:])
+	switch {
+	case strings.HasPrefix(rest, "infinity"):
+		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+		return v, i + len("infinity"), true
+	case strings.HasPrefix(rest, "inf"):
+		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+		return v, i + len("inf"), true
+	case strings.HasPrefix(rest, "nan"):
+		v, _ := strconv.ParseFloat(s[:i]+"nan", 64)
+		return v, i + len("nan"), true
+	}
+	start := i
+	digits := 0
+	if i+1 < len(s) && s[i] == '0' && (s[i+1] == 'x' || s[i+1] == 'X') {
+		i += 2
+		hexDigits := 0
+		for i < len(s) && isHexDigit(s[i]) {
+			i++
+			hexDigits++
+		}
+		if i < len(s) && s[i] == '.' {
+			i++
+			for i < len(s) && isHexDigit(s[i]) {
+				i++
+				hexDigits++
+			}
+		}
+		if hexDigits == 0 {
+			return 0, 0, false
+		}
+		end := i
+		if i < len(s) && (s[i] == 'p' || s[i] == 'P') {
+			i++
+			if i < len(s) && (s[i] == '+' || s[i] == '-') {
+				i++
+			}
+			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+				i++
+			}
+		} else {
+			i = end // no exponent: Go needs one
+			v, err := strconv.ParseUint(s[start+2:end], 16, 64)
+			if err != nil {
+				return 0, 0, false
+			}
+			return float64(v), end, true
+		}
+		v, err := strconv.ParseFloat(s[start:i], 64)
+		if err != nil {
+			return 0, 0, false
+		}
+		return v, i, true
+	}
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+		digits++
+	}
+	if i < len(s) && s[i] == '.' {
+		i++
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+			digits++
+		}
+	}
+	if digits == 0 {
+		return 0, 0, false
+	}
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		j := i + 1
+		if j < len(s) && (s[j] == '+' || s[j] == '-') {
+			j++
+		}
+		exp := j
+		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+			j++
+		}
+		if j > exp {
+			i = j
+		}
+	}
+	v, err := strconv.ParseFloat(s[:i], 64)
+	if err != nil {
+		return 0, 0, false
+	}
+	return v, i, true
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }

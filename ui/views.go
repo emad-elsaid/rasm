@@ -70,6 +70,64 @@ func SetListViewItems(n *kit.Node, items []string) {
 	}
 }
 
+// treeColumnsOf returns the toggle columns a TreeView records.
+func treeColumnsOf(n *kit.Node) []string {
+	if n == nil {
+		return nil
+	}
+	if h := handlerOf(n); h != nil {
+		return h.treeColumns
+	}
+	return nil
+}
+
+// SetTreeViewRoots is Python's TreeView.roots setter: push the toggle
+// states and replace the roots.
+func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
+	if n == nil {
+		return
+	}
+	cols := treeColumnsOf(n)
+	items := make([]*kit.TreeItem, 0, len(roots))
+	for _, r := range roots {
+		if r == nil {
+			continue
+		}
+		treePushToggles(r, cols)
+		r.SetRef(r)
+		items = append(items, r.TreeItem)
+	}
+	kit.TreeSetRoots(n, items)
+}
+
+// GridViewItems is Python's GridView.items.
+func GridViewItems(n *kit.Node) []string {
+	if n == nil {
+		return nil
+	}
+	return append([]string(nil), n.Items.V...)
+}
+
+// SetGridViewItems is Python's items setter: labels, icons and colors.
+func SetGridViewItems(n *kit.Node, items []GridItem) {
+	if n == nil {
+		return
+	}
+	labels := make([]string, len(items))
+	icons := make([]string, len(items))
+	colors := make([][4]float32, len(items))
+	for i, it := range items {
+		labels[i] = it.Label
+		icons[i] = it.Icon
+		if it.Color != nil {
+			colors[i] = [4]float32(*it.Color)
+		}
+	}
+	kit.SetStrs(n, "items", labels)
+	kit.SetStrs(n, "icons", icons)
+	kit.GridviewSetColors(n, colors)
+}
+
 // ListScroll is Python's ListView.scroll.
 func ListScroll(n *kit.Node) int {
 	if n == nil {
@@ -193,7 +251,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	}
 	kit.TreeSetRoots(n, items)
 	if o.OnChange != nil || o.OnToggle != nil || o.OnRename != nil {
-		cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
+		cb, tog, ren, cols := o.OnChange, o.OnToggle, o.OnRename, o.Columns
 		On(n, Handlers{
 			Change: func(n *kit.Node) {
 				if cb != nil {
@@ -219,6 +277,9 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 				}
 			},
 		})
+		if h := handlerOf(n); h != nil {
+			h.treeColumns = append([]string(nil), cols...)
+		}
 	}
 	return n
 }

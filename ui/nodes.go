@@ -448,6 +448,43 @@ func NodeEditorAddNode(n, node *kit.Node) *kit.Node {
 	return node
 }
 
+// NodeEditorInsert adds a node at index and keeps the links, as Python's
+// insert does.
+func NodeEditorInsert(n *kit.Node, index int, node *kit.Node) *kit.Node {
+	if n == nil || node == nil {
+		return nil
+	}
+	links := NodeEditorLinks(n)
+	n.AddAt(node, index)
+	setNodeEditorLinks(n, links)
+	return node
+}
+
+// NodeEditorReplace puts new in old's place, keeping the links, as
+// Python's replace does.
+func NodeEditorReplace(n, old, new *kit.Node) bool {
+	if n == nil || old == nil || new == nil || old.Parent != n {
+		return false
+	}
+	links := NodeEditorLinks(n)
+	index := kitNodeIndex(n, old)
+	n.Remove(old)
+	n.AddAt(new, index)
+	setNodeEditorLinks(n, links)
+	return true
+}
+
+// NodeEditorClear removes every node and link, as Python's clear does.
+func NodeEditorClear(n *kit.Node) {
+	if n == nil {
+		return
+	}
+	for _, k := range append([]*kit.Node(nil), n.Kids...) {
+		n.Remove(k)
+	}
+	setNodeEditorLinks(n, nil)
+}
+
 // NodeEditorRemoveNode removes a node, its links with it.
 func NodeEditorRemoveNode(n, node *kit.Node) {
 	if n == nil || node == nil || node.Parent != n {

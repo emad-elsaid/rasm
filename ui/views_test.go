@@ -344,3 +344,38 @@ func TestMenuShowAndPieMenuShow(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()
 }
+
+func TestViewSettersAndNodeEditorEdit(t *testing.T) {
+	root := Column(StackOpts{})
+	ctx := bind(root)
+
+	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})
+	root.Add(tree)
+	SetTreeViewRoots(tree, []*TreeItem{NewTreeItem("b", TreeItemOpts{})})
+	require.Equal(t, 1, TreeRowCount(tree))
+	require.Equal(t, "b", TreeRowAt(tree, 0).Label())
+
+	grid := GridView([]GridItem{{Label: "x"}}, 0, GridViewOpts{})
+	root.Add(grid)
+	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
+	require.Equal(t, []string{"p", "q"}, GridViewItems(grid))
+
+	a := GraphNode("N", GraphNodeOpts{})
+	b := GraphNode("N", GraphNodeOpts{})
+	editor := NodeEditor([]*kit.Node{a, b}, NodeEditorOpts{
+		Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}},
+	})
+	root.Add(editor)
+	c := GraphNode("N", GraphNodeOpts{})
+	NodeEditorInsert(editor, 1, c)
+	require.Equal(t, []*kit.Node{a, c, b}, NodeEditorNodes(editor))
+	require.Len(t, NodeEditorLinks(editor), 1, "the link survives the insert")
+	d := GraphNode("N", GraphNodeOpts{})
+	require.True(t, NodeEditorReplace(editor, c, d))
+	require.Equal(t, []*kit.Node{a, d, b}, NodeEditorNodes(editor))
+	require.Len(t, NodeEditorLinks(editor), 1)
+	NodeEditorClear(editor)
+	require.Empty(t, NodeEditorNodes(editor))
+	require.Empty(t, NodeEditorLinks(editor))
+	_ = ctx
+}

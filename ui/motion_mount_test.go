@@ -35,9 +35,13 @@ func TestMotionHeldInitial(t *testing.T) {
 		t.Skip("the noanim build has no engine")
 	}
 	n := NumberSlider("V", 0.8, NumberOpts{Opts: Opts{
-		Initial: map[string]any{"factor": 0.5},
+		Initial: map[string]any{"value": 0.0},
+		Animate: map[string]any{"factor": 0.0},
 	}})
-	require.InDelta(t, 0.5, kit.GetNum(n, "factor"), 1e-6, "initial only: it holds")
+	require.InDelta(t, 0.8, kit.GetNum(n, "value"), 1e-6, "the constructor wins until the first tick")
+	kit.AnimTick(0)
+	kit.AnimTick(0.01)
+	require.InDelta(t, 0.0, kit.GetNum(n, "value"), 1e-6, "an initial-only value holds from the first tick")
 }
 
 func TestMotionColorTrack(t *testing.T) {
