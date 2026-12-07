@@ -43,7 +43,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** (under review) |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
-| `kit/intern/kit_core.c` (anim, popup placement, drag toggles, input) | `kit/` | todo (with the input port) |
+| `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
+| `kit/intern/kit_core.c` (anim, popup placement, drag toggles, custom-node input, touch/IME/gestures) | `kit/` | todo (with their classes) |
 | `kit/intern/kit_draw.c` (widget base drawing, icons, shadows) | `kit/` | todo |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
@@ -135,6 +136,25 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    identical when neighboring ink is farther apart than the smear
    (the normal case at UI sizes), review-verified as low risk.
 
+25. **Input: the tooltip's rect and icon are not drawn yet.** The timing
+    (arm, hide, the host's timer) and the serial are ported; the deferred
+    `tooltip_rect` drawing arrives with the tooltip class, so `BK_timer`
+    requests a frame instead of dirtying the tooltip's area.
+26. **Input: custom nodes, touch, IME and gestures are deferred** with
+    their classes. `custom_extra_button`, `BK_IS_CUSTOM` motion, the
+    touch cancel in `BK_cancel`, `bk_ime_swallow_key` and gestures have
+    no counterpart yet; every other branch of the input entry points is
+    ported.
+27. **Input: `BK_open_menu` is a package hook** (`openMenu`) until the
+    menus port. `BKMenuSpec` is ported whole as `MenuItem`; the value
+    class's `bk_value_context_items`/`bk_value_wheel` fallbacks wait for
+    the value widgets.
+28. **Input: the scrollbar alpha fade (`region_scroll_update_alpha`)** is
+    deferred with the scrollbar drawing; the region scroll itself
+    (wheel target walk, `ScrollTake` remainder, `ScrollAtEnd`) is ported.
+29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
+    targets.** Their custom-node paths wait for the custom port.
+
 ## Verification
 
 - `gpu/raster_test.go` pins analytic pixels derived by hand from the C
@@ -188,7 +208,15 @@ From AGENTS.md port order. Mark only what is truly done.
    port). One subagent re-review of views.go is owed: the scheduled
    review hit the provider's usage limit; a manual pass found and
    fixed the two real deviations.
-5. kit input rules (interface_handlers.cc semantics)
+5. **kit input rules** — **done, under review**: `hit_all`/`set_hover`/
+   `update_cursor`, press with the double-click window, drag threshold,
+   release with the menu drag-pick and continuous warp-back, cancel and
+   Escape-cancel, the key routing (focus/hover start, events-first raw
+   keys, modal, popup top, class handlers, bindings, undo keys), the
+   wheel walk and region scroll, the context-menu walk, raw events,
+   `BK_bind`/`ComboMatches`, and the tooltip timing. Deferred with their
+   ports: custom nodes, touch, IME, gestures, drag toggles, the menu
+   opening hook, and the scrollbar fade.
 6. kit widget drawing + theme + undo
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor

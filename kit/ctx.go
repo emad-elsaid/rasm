@@ -14,6 +14,28 @@ type Context struct {
 
 	Hover, Grab, Focus, Modal *Node
 
+	// input state (the C's BKContext pointer/press fields)
+	PointerX, PointerY      int
+	PressX, PressY          int
+	Dragging                bool
+	PressButton, NextButton int
+	OffX, OffY              int
+	HasUngrab               bool
+	UngrabX, UngrabY        int
+	HasSkip                 bool
+	SkipX, SkipY            int
+	LastClickNode           *Node
+	LastClickT              float64
+	LastClickX, LastClickY  int
+	KeyHeld                 string
+	keyTaken                bool
+	Keys                    []KeyBinding
+	WinW, WinH, HeaderH     int
+	ContentH                int
+	ScrollY                 int
+	ScrollRem               float32
+	ScrollPhase             int
+
 	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
 
 	// tooltip state
@@ -89,6 +111,18 @@ func (ctx *Context) forget(subtree *Node) {
 func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
 	if ctx.Host.Emit != nil {
 		ctx.Host.Emit(n, kind, ref, a, b)
+	}
+}
+
+// endEdit is bk_end_edit: the focused field stops editing.
+func (ctx *Context) endEdit(confirm bool) {
+	f := ctx.Focus
+	ctx.Focus = nil
+	if f != nil {
+		if f.Class.FinishEdit != nil {
+			f.Class.FinishEdit(f, confirm)
+		}
+		invalidate(f)
 	}
 }
 

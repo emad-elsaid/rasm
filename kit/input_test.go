@@ -1,0 +1,436 @@
+// Tests for the input rules.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/stretchr/testify/require"
+)
+
+// a widget class for the input tests: interactive, records what it got
+type eventLog struct {
+	press, release, motion, key int
+	dragged                     bool
+	cancelled                   bool
+	enter, leave                int
+	cursor                      int
+	clicks                      int
+	dbl                         int
+	ctxItems                    int
+}
+
+var hotSerial int
+
+func newEventClass(log *eventLog, cursor int) *Class {
+	hotSerial++
+	return &Class{
+		Name:   "hot-" + itoa(hotSerial),
+		Flags:  ClsInteractive,
+		Cursor: cursor,
+		Press:  func(n *Node, e *Event) int { log.press++; return 1 },
+		Dbl:    func(n *Node, e *Event) int { log.dbl++; return 1 },
+		Release: func(n *Node, e *Event) int {
+			log.release++
+			if e.Inside { // a cancelled press is seen outside
+				log.clicks++
+			}
+			return 1
+		},
+		Drag:   func(n *Node, e *Event) int { log.motion++; return 1 },
+		Key:    func(n *Node, e *Event) int { log.key++; return 1 },
+		Cancel: func(n *Node) { log.cancelled = true },
+		Leave:  func(n *Node) int { log.leave++; return 1 },
+	}
+}
+
+type hotWidget struct {
+	*Node
+	*eventLog
+	class *Class
+}
+
+func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
+	cls := newEventClass(log, CursorDefault)
+	RegisterClass(cls)
+	n := NewNode(cls.Name)
+	n.X, n.Y, n.W, n.H = x, y, w, h
+	return &hotWidget{n, log, cls}
+}
+
+// enter is class-less: hover enter/leave fire through raw events, but
+// the class hook is `leave` only; the enter count rides on raw events
+// we can't see. Track hover directly instead.
+
+func inputRig(t *testing.T) (*Context, *Node, *hotWidget, *gpu.Raster) {
+	t.Helper()
+	r := gpu.NewRaster(300, 200)
+	Active = Draw{R: r}
+	ClipReset(300, 200)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	log := &eventLog{}
+	w := newHotChild(log, 10, 10, 50, 30)
+	root.Add(w.Node)
+	return ctx, root, w, r
+}
+
+func TestPressReleaseClicks(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	require.Equal(t, 1, ctx.Press(20, 20, 0))
+	require.Equal(t, w.Node, ctx.Grab)
+	require.Equal(t, w.Node, ctx.Hover)
+	require.Equal(t, 1, w.press)
+	require.Equal(t, 1, ctx.Release(20, 20, 0))
+	require.Nil(t, ctx.Grab)
+	require.Equal(t, 1, w.release)
+	require.Equal(t, 1, w.clicks)
+}
+
+func TestHoverEnterLeave(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	ctx.Motion(20, 20, 0)
+	require.Equal(t, w.Node, ctx.Hover)
+	ctx.Motion(200, 150, 0) // outside the widget
+	require.Nil(t, ctx.Hover)
+	require.Equal(t, 1, w.leave)
+}
+
+func TestDragThresholdAndMotion(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	ctx.Press(20, 20, 0)
+	// below the threshold: no drag yet
+	ctx.Motion(21, 21, 0)
+	require.False(t, ctx.Dragging)
+	require.Zero(t, w.motion)
+	// past the threshold: dragging begins and motion reaches the class
+	ctx.Motion(40, 20, 0)
+	require.True(t, ctx.Dragging)
+	require.Equal(t, 1, w.motion)
+	ctx.Release(40, 20, 0)
+	require.False(t, ctx.Dragging)
+	require.Equal(t, 1, w.release)
+}
+
+func TestDoubleClick(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	ctx.Press(20, 20, 0)
+	ctx.Release(20, 20, 0)
+	// a second press within the window and range is a double: the
+	// class's Dbl hook replaces Press
+	before := w.press
+	ctx.Press(21, 21, 0)
+	require.Equal(t, before, w.press) // the double path skips Press
+	require.Equal(t, 1, w.dbl)
+	ctx.Release(21, 21, 0)
+}
+
+func TestEscapeCancelsDrag(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	ctx.Press(20, 20, 0)
+	ctx.Motion(60, 20, 0) // drag
+	require.True(t, ctx.Dragging)
+	require.Equal(t, 1, ctx.Key("", "Escape", 0))
+	require.True(t, w.cancelled)
+}
+
+func TestCancelPress(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	ctx.Press(20, 20, 0)
+	require.Equal(t, 1, ctx.Cancel(0))
+	require.Nil(t, ctx.Grab)
+	require.True(t, w.cancelled)
+	// no click: the release is seen outside
+	require.Zero(t, w.clicks)
+}
+
+func TestDisabledWidgetIgnoresPress(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	SetNum(w.Node, "enabled", 0)
+	ctx.Press(20, 20, 0)
+	require.Nil(t, ctx.Grab)
+	require.Zero(t, w.press)
+}
+
+func TestKeyRouting(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	// hover over the widget: keys reach its handler
+	ctx.Motion(20, 20, 0)
+	require.Equal(t, 1, ctx.Key("a", "a", 0))
+	require.Equal(t, 1, w.key)
+
+	// focus takes precedence
+	other := newHotChild(&eventLog{}, 100, 100, 20, 20)
+	ctx.Root.Add(other.Node)
+	ctx.Focus = other.Node
+	ctx.Key("b", "b", 0)
+	require.Equal(t, 1, other.key)
+}
+
+func TestKeyBindingEmitsCall(t *testing.T) {
+	ctx, _, _, _ := inputRig(t)
+	var calls int
+	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvCall && ref == "bound" {
+			calls++
+		}
+	}})
+	ctx.Bind("ctrl+s", "bound")
+	require.Equal(t, 1, ctx.Key("", "s", Ctrl))
+	require.Equal(t, 1, calls)
+	// wrong modifiers: not the binding
+	ctx.Key("", "s", 0)
+	require.Equal(t, 1, calls)
+}
+
+func TestUndoKeys(t *testing.T) {
+	ctx, root, _, _ := inputRig(t)
+	n := NewNode("column")
+	root.Add(n)
+	inputBegin(ctx)
+	SetNum(n, "set_value", 5)
+	inputEnd(ctx)
+
+	// Ctrl+Z through the key path
+	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
+	require.InDelta(t, 0.0, GetNum(n, "value"), 0)
+	require.Equal(t, 1, ctx.Key("", "z", Ctrl|Shift))
+	require.InDelta(t, 5.0, GetNum(n, "value"), 0)
+	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
+	require.Equal(t, 1, ctx.Key("", "y", Ctrl))
+	require.InDelta(t, 5.0, GetNum(n, "value"), 0)
+}
+
+func TestCursorFollowsHoverAndDrag(t *testing.T) {
+	r := gpu.NewRaster(300, 200)
+	Active = Draw{R: r}
+	ClipReset(300, 200)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	var set int = -1
+	ctx.SetHost(Host{SetCursor: func(c int) { set = c }})
+
+	log := &eventLog{}
+	cls := &Class{
+		Name:       "cursor-test",
+		Flags:      ClsInteractive,
+		Cursor:     CursorText,
+		DragCursor: CursorEW,
+		Press:      func(n *Node, e *Event) int { return 1 },
+		Drag:       func(n *Node, e *Event) int { return 1 },
+	}
+	RegisterClass(cls)
+	w := NewNode("cursor-test")
+	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
+	root.Add(w)
+	_ = log
+
+	ctx.Motion(20, 20, 0)
+	require.Equal(t, CursorText, set)
+	ctx.Press(20, 20, 0)
+	ctx.Motion(60, 20, 0) // drag: the drag cursor
+	require.Equal(t, CursorEW, set)
+}
+
+func TestWheelReachesWidgetThenAncestors(t *testing.T) {
+	r := gpu.NewRaster(300, 200)
+	Active = Draw{R: r}
+	ClipReset(300, 200)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	parentWheel := 0
+	root.Class = &Class{Name: "wheel-parent",
+		Wheel: func(n *Node, e *Event) int { parentWheel++; return 0 }}
+	RegisterClass(root.Class)
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
+	childWheel := 0
+	cls := &Class{Name: "wheel-child", Flags: ClsInteractive,
+		Wheel: func(n *Node, e *Event) int { childWheel++; return 0 }}
+	RegisterClass(cls)
+	w := NewNode("wheel-child")
+	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
+	root.Add(w)
+
+	ctx.Wheel(20, 20, 2, 0)
+	require.Equal(t, 1, childWheel)
+	require.Equal(t, 1, parentWheel) // bubbled: the child returned 0
+
+	// a child that handles stops the bubble
+	cls.Wheel = func(n *Node, e *Event) int { childWheel++; return 1 }
+	ctx.Wheel(20, 20, 2, 0)
+	require.Equal(t, 2, childWheel)
+	require.Equal(t, 1, parentWheel)
+}
+
+func TestContextMenuCollectsItems(t *testing.T) {
+	r := gpu.NewRaster(300, 200)
+	Active = Draw{R: r}
+	ClipReset(300, 200)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	var opened *Node
+	openMenu = func(c *Context, owner *Node, items []MenuItem, label string, x, y int) { opened = owner }
+	defer func() { openMenu = func(*Context, *Node, []MenuItem, string, int, int) {} }()
+
+	cls := &Class{Name: "menu-items", Flags: ClsInteractive,
+		ContextItems: func(n *Node) []MenuItem {
+			return []MenuItem{{Text: "Copy"}, {Text: "Paste"}}
+		}}
+	RegisterClass(cls)
+	w := NewNode("menu-items")
+	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
+	root.Add(w)
+
+	ctx.ContextMenu(20, 20, 0)
+	require.Equal(t, w, opened)
+}
+
+func TestTooltipTimer(t *testing.T) {
+	r := gpu.NewRaster(300, 200)
+	Active = Draw{R: r}
+	ClipReset(300, 200)
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	var scheduled, timer int
+	ctx.SetHost(Host{Schedule: func(ms, t int) { scheduled = ms; timer = t }})
+
+	cls := &Class{Name: "tip", Flags: ClsInteractive}
+	RegisterClass(cls)
+	w := NewNode("tip")
+	w.Desc = "a tooltip"
+	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
+	root.Add(w)
+
+	ctx.Motion(20, 20, 0)
+	require.Equal(t, tooltipDelayMs, scheduled)
+	require.Equal(t, ctx.TipSerial, timer)
+	ctx.Timer(timer)
+	require.Equal(t, 1, ctx.TipShown)
+}
+
+func TestModalTakesPress(t *testing.T) {
+	ctx, root, w, _ := inputRig(t)
+	tool := NewNode("column")
+	ctx.BeginModal(tool)
+	ctx.Press(20, 20, 0)
+	require.Nil(t, ctx.Grab) // the widget never saw it
+	require.Zero(t, w.press)
+	ctx.EndModal()
+	require.Nil(t, ctx.Modal)
+
+	// now the widget takes it again
+	ctx.Press(20, 20, 0)
+	require.Equal(t, w.Node, ctx.Grab)
+	_ = root
+}
+
+func TestPopupsCloseOnOutsideClick(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	pop := NewNode("column")
+	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
+	ctx.OpenPopup(pop, w.Node, nil)
+	require.Equal(t, 1, ctx.PopupCount())
+
+	ctx.Press(20, 20, 0) // outside the popup
+	require.Zero(t, ctx.PopupCount())
+}
+
+func TestKeyEventsNodeSeesKeysFirst(t *testing.T) {
+	ctx, _, w, _ := inputRig(t)
+	w.Node.Flags |= NFEvents
+	ctx.Focus = w.Node
+	var sawKey int
+	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+		if kind == EvKey {
+			sawKey++
+			ctx.KeyTaken() // the binding acted on it
+		}
+	}})
+	require.Equal(t, 1, ctx.Key("a", "a", 0))
+	require.Equal(t, 1, sawKey)
+	require.Zero(t, w.key) // taken: no widget saw it
+}
+
+func TestComboMatches(t *testing.T) {
+	require.True(t, ComboMatches("ctrl+shift+x", Ctrl|Shift, "X"))
+	require.False(t, ComboMatches("ctrl+shift+x", Ctrl, "x"))
+	require.True(t, ComboMatches("ctrl++", Ctrl, "+"))
+	require.False(t, ComboMatches("", 0, ""))
+}
+
+func TestButtonsNodeTakesRightPress(t *testing.T) {
+	ctx, root, _, _ := inputRig(t)
+	presses := 0
+	cls := &Class{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons,
+		Press: func(n *Node, e *Event) int { presses++; return 1 }}
+	RegisterClass(cls)
+	editor := NewNode("editor-buttons")
+	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
+	root.Add(editor)
+
+	require.Equal(t, 1, ctx.ContextMenu(50, 60, 0))
+	require.Equal(t, editor, ctx.Grab)
+	require.Equal(t, 1, presses)
+	require.Zero(t, ctx.NextButton)
+	require.Equal(t, 3, ctx.PressButton)
+}
+
+func TestScrollHorizontalIsShiftWheel(t *testing.T) {
+	ctx, root, _, _ := inputRig(t)
+	var gotMods, gotDelta int
+	cls := &Class{Name: "scroll-owner", Flags: ClsInteractive,
+		Wheel: func(n *Node, e *Event) int {
+			gotMods, gotDelta = e.Mods, e.Delta
+			return 1
+		}}
+	RegisterClass(cls)
+	owner := NewNode("scroll-owner")
+	owner.X, owner.Y, owner.W, owner.H = 10, 10, 50, 30
+	root.Add(owner)
+
+	// dx > 0 is right: the wheel step is left (-1), with Shift
+	ctx.Scroll(20, 20, 1, 0, 0)
+	require.Equal(t, Shift, gotMods&(Shift|Ctrl|Alt))
+	require.Equal(t, -1, gotDelta)
+}
+
+func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
+	ctx, root, _, _ := inputRig(t)
+	root.Flags |= NFEvents
+	var ref any
+	ctx.SetHost(Host{Emit: func(n *Node, kind int, r any, a, b float64) {
+		if kind == EvWheel {
+			ref = r
+		}
+	}})
+	ctx.SetScrollPhase(ScrollEnd)
+	require.Equal(t, 1, ctx.ScrollPx(200, 150, 0, 0, 0))
+	require.NotNil(t, ref)
+}
+
+func TestWheelFallsBackToDeepestContainer(t *testing.T) {
+	ctx, root, _, _ := inputRig(t)
+	// the widget is interactive; a sibling area is a plain container
+	view := NewNode("column")
+	view.X, view.Y, view.W, view.H = 100, 50, 100, 100
+	root.Add(view)
+	scrolled := 0
+	view.Class = &Class{Name: "view-scroller",
+		Wheel: func(n *Node, e *Event) int { scrolled++; return 1 }}
+	RegisterClass(view.Class)
+	view.Class.Name = "view-scroller"
+
+	ctx.Wheel(150, 100, 1, 0) // no interactive node: the container scrolls
+	require.Equal(t, 1, scrolled)
+}

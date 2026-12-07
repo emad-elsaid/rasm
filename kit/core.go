@@ -83,14 +83,6 @@ type Host struct {
 	Emit      func(node *Node, kind int, ref any, a, b float64)
 }
 
-// Event is what a Host.Emit delivers (BK_EV_*'s payload).
-type Event struct {
-	Node *Node
-	Kind int
-	Ref  any
-	A, B float64
-}
-
 // Node flags (NF_*).
 const (
 	NFVisible = 1 << iota
@@ -259,30 +251,35 @@ func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
 type Class struct {
 	Name string
 	// overhang in widget units: what a node draws outside its rect
-	Overhang float32
-	Flags    int // CLS_*
+	Overhang   float32
+	Flags      int // CLS_*
+	Cursor     int // hover cursor
+	DragCursor int // while dragged (CursorNone = continuous grab)
+	AnimTime   float64
+	DragGroup  int // drag-toggle group (0 = none)
 
-	Init       func(n *Node)
-	Free       func(n *Node)
-	Measure    func(n *Node) (w, h int)
-	Arrange    func(n *Node) // place children inside n's rect
-	Draw       func(n *Node)
-	DrawTree   func(n *Node)
-	Hit        func(n *Node, x, y int) *Node
-	Press      func(n *Node, e *Event) int
-	Dbl        func(n *Node, e *Event) int
-	Drag       func(n *Node, e *Event) int
-	Release    func(n *Node, e *Event) int
-	Cancel     func(n *Node) // Escape while dragged: restore the value
-	Move       func(n *Node, e *Event) int
-	Leave      func(n *Node) int
-	Key        func(n *Node, e *Event) int
-	KeyUp      func(n *Node, e *Event) int
-	PopupPick  func(n *Node, data any)
-	Wheel      func(n *Node, e *Event) int
-	Gesture    func(n *Node, e *Event, kind int, amount float32) int
-	CursorAt   func(n *Node, x, y int) int
-	FinishEdit func(n *Node, confirm bool)
+	Init         func(n *Node)
+	Free         func(n *Node)
+	Measure      func(n *Node) (w, h int)
+	Arrange      func(n *Node) // place children inside n's rect
+	Draw         func(n *Node)
+	DrawTree     func(n *Node)
+	Hit          func(n *Node, x, y int) *Node
+	Press        func(n *Node, e *Event) int
+	Dbl          func(n *Node, e *Event) int
+	Drag         func(n *Node, e *Event) int
+	Release      func(n *Node, e *Event) int
+	Cancel       func(n *Node) // Escape while dragged: restore the value
+	Move         func(n *Node, e *Event) int
+	Leave        func(n *Node) int
+	Key          func(n *Node, e *Event) int
+	KeyUp        func(n *Node, e *Event) int
+	PopupPick    func(n *Node, data any)
+	ContextItems func(n *Node) []MenuItem
+	Wheel        func(n *Node, e *Event) int
+	Gesture      func(n *Node, e *Event, kind int, amount float32) int
+	CursorAt     func(n *Node, x, y int) int
+	FinishEdit   func(n *Node, confirm bool)
 
 	// value hooks for the shared shortcuts
 	ToText   func(n *Node) (string, bool)
