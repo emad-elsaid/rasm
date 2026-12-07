@@ -405,3 +405,52 @@ func TestSwatchPressIsInertUntilTheColorPicker(t *testing.T) {
 	require.Equal(t, 1, sw.Class.Press(sw, &Event{}))
 	require.Zero(t, ctx.PopupCount())
 }
+
+func TestEnumVerticalMeasureAndPress(t *testing.T) {
+	en := NewNode("enum")
+	en.Items.V = []string{"One", "Two", "Three"}
+	en.Flags |= NFVertical
+	en.Value = 2
+	w, h := Natural(en)
+	require.Equal(t, 3*Unit(), h)
+	// a vertical press picks by y
+	en.X, en.Y, en.W, en.H = 0, 0, w, h
+	require.Equal(t, 1, en.Class.Press(en, &Event{Y: Unit() + 2}))
+	require.InDelta(t, 1.0, en.Value, 0)
+}
+
+func TestMenubuttonKeyOpens(t *testing.T) {
+	ctx, root := pickerRig(t)
+	calls := captureOpenMenu(t)
+	mb := NewNode("menubutton")
+	mb.Text = "File"
+	root.Add(mb)
+	ctx.Layout()
+	SetMenubuttonItems(mb, []MenuItem{{Text: "Open"}, {Text: "Quit"}})
+	require.Equal(t, 1, mb.Class.Key(mb, &Event{Keysym: "Return"}))
+	require.Len(t, *calls, 1)
+	require.Equal(t, "", (*calls)[0].label) // C passes no menu title for a menubutton
+}
+
+func TestPopoverPanelDrawsMenuBack(t *testing.T) {
+	r := drawRig(200, 120)
+	ctx, root := pickerRig(t)
+	ctx.WinW, ctx.WinH = 200, 120
+	_ = root
+	pop := NewNode("popover")
+	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+	body := NewNode("column")
+	body.Add(labelNode("body"))
+	pop.Add(body)
+	root.Add(pop)
+	ctx.Layout()
+	require.Equal(t, 1, pop.Class.Press(pop, &Event{Inside: true}))
+	require.Equal(t, 1, ctx.PopupCount())
+	// the panel paints the menu background (its placement is the deferred part)
+	pp := ctx.Popups[0]
+	pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
+	pp.Class.Draw(pp)
+	bg := RGBA(activeTheme.MenuBack.Inner)
+	px := pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
+	require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
+}
