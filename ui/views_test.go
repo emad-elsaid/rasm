@@ -298,6 +298,7 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 	ctx.Host.Emit(editor, kit.EvChange, nil, NodeEventDelete, 0)
 	require.Len(t, editor.Kids, 1)
 	require.Same(t, b, editor.Kids[0])
+	require.Empty(t, NodeEditorLinks(editor), "a deleted node takes its links with it")
 
 	SetNodeEditorLinks(editor, nil)
 	require.Empty(t, NodeEditorLinks(editor))

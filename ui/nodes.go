@@ -359,7 +359,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 					return
 				}
 				for _, node := range sel {
-					n.Remove(node)
+					NodeEditorRemoveNode(n, node)
 				}
 			}
 		},
