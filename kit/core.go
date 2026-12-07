@@ -13,8 +13,12 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-// Version reports the library version (BUI_KIT_VERSION).
-const Version = "0.1.0"
+// Version reports the library version (BUI_KIT_VERSION), matching the
+// upstream API version this port targets.
+const Version = "0.6.0"
+
+// VersionParts is BK_version.
+func VersionParts() (major, minor, patch int) { return 0, 6, 0 }
 
 // Event kinds delivered through Host.Emit (BK_EV_*).
 const (
@@ -78,6 +82,7 @@ const (
 // Host is the window integration (BKHost): every callback may be nil.
 // The user pointer became closure captures.
 type Host struct {
+	Data      any    // BK_context_host_data's pointer, returned by Context.HostData
 	Request   func() // schedule a render
 	SetCursor func(cursor int)
 	Warp      func(x, y int) // move the pointer

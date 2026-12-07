@@ -609,12 +609,9 @@ func (w *Window) SetGPU(on bool) {
 	w.mu.Unlock()
 }
 
-// GPU is BK_window_gpu. The software raster is always the presenter here.
-func (w *Window) GPU() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.gpu
-}
+// GPU is BK_window_gpu: false until a real GPU presenter is attached;
+// SetGPU only records the request (the software raster presents here).
+func (w *Window) GPU() bool { return false }
 
 // Frames is BK_window_frames.
 func (w *Window) Frames() int {

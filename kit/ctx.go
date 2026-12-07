@@ -116,6 +116,9 @@ func NewContext(root *Node) *Context {
 // SetHost is BK_context_set_host.
 func (ctx *Context) SetHost(host Host) { ctx.Host = host }
 
+// HostData is BK_context_host_data.
+func (ctx *Context) HostData() any { return ctx.Host.Data }
+
 // Free is BK_context_free's observable contract: the context leaves the
 // global list. Go's GC owns the nodes.
 func (ctx *Context) Free() {

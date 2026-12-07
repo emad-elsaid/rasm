@@ -77,7 +77,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
-| `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
+| `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
+| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/` | todo (deferred; no facade surface yet) |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
@@ -312,10 +313,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     average color, and a transparent or pixel-less image emits nothing.
     Textured **meshes** still emit vertex colors only: a mesh/texture
     sink extension is the documented next step.
-43. **`Clear` has no stream primitive.** Sinks own the fresh frame:
-    `BeginFrame` is where a host clears. The software sink keeps its
-    target between frames so partial redraws accumulate, exactly as the
-    CPU raster does.
+43. **`Clear` is the optional `ClearRect` sink extension.** The C sink
+    has no clear, so kit transparent-window clears would be lost; Go
+    adds `Sink.ClearRect` (hosts may ignore it and clear in
+    `BeginFrame`). The software sink keeps its target between frames so
+    partial redraws accumulate, exactly as the CPU raster does.
 44. **`SinkSet`/`ViewportSizeSet` are the C global seam, not the
     contract used here.** `Raster.AttachSink` is per raster; the global
     sink and viewport size are deliberately not consulted, so rasters
