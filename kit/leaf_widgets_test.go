@@ -136,3 +136,17 @@ func TestProgressDrawsBar(t *testing.T) {
 	px = pixel(r, 90, 10)
 	require.InDelta(t, track[2], float64(px&0xFF)/255, 0.02, "the right half is the track")
 }
+
+func TestButtonImageRefDrawsNoLabel(t *testing.T) {
+	// a source that never decodes: the ref exists, the size does not
+	paint := func(text string) []uint32 {
+		n := NewNode("button")
+		n.Text = text
+		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
+		SetNodeImageSource(n, "/nonexistent/button.png", FitContain)
+		r := drawRig(80, 24)
+		n.Class.Draw(n)
+		return append([]uint32(nil), r.Pixels()...)
+	}
+	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")
+}

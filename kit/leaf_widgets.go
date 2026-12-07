@@ -111,7 +111,7 @@ func buttonDraw(n *Node) {
 	var w WCol
 	WidgetState(&w, &activeTheme.Regular, st)
 	drawFlatOrEmbossed(n, &w, r, st)
-	if _, _, ok := nodeImageSize(n); ok {
+	if nodeImageRef(n) != nil { // button_draw: the image path even before its size is known
 		nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
 		return
 	}
