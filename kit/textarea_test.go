@@ -136,6 +136,21 @@ func TestTextareaSelectionClipboard(t *testing.T) {
 	require.False(t, TextareaDeleteSelection(ta), "the cut cleared the selection")
 }
 
+func TestTextareaEmptyPasteClearsSelection(t *testing.T) {
+	_, ta := textareaRig(t, 240, 100)
+	ctx := ta.Ctx()
+	ctx.FocusNode(ta)
+	TextareaSetText(ta, "abc")
+	ctx.ClipboardSet("")
+	TextareaSetSelection(ta, 0, 3)
+	require.Equal(t, 1, keyTA(ctx, ta, "", "v", Ctrl))
+	require.Equal(t, "", TextareaText(ta), "an empty clipboard still deletes the selection")
+	u, _ := ctx.UndoDepth()
+	require.Equal(t, 1, u, "the paste recorded undo")
+	require.True(t, ctx.UndoOnce())
+	require.Equal(t, "abc", TextareaText(ta))
+}
+
 func TestTextareaUndoRedo(t *testing.T) {
 	_, ta := textareaRig(t, 240, 100)
 	ctx := ta.Ctx()

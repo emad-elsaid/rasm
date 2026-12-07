@@ -580,13 +580,14 @@ func taKey(n *Node, e *Event) int {
 			}
 		}
 	} else if ctrl && keysymIs(ks, "v") {
-		if clip := ctx.clipboardGet(); clip != "" {
-			recordUndo(n, UndoText)
-			taDeleteSelection(n)
-			taInsertRaw(t, t.caret, clip)
-			t.caret += len(clip)
-			edited = true
-		}
+		// C's bk_clipboard_get never returns NULL: an empty paste still
+		// records undo and clears the selection
+		clip := ctx.clipboardGet()
+		recordUndo(n, UndoText)
+		taDeleteSelection(n)
+		taInsertRaw(t, t.caret, clip)
+		t.caret += len(clip)
+		edited = true
 	} else if keysymIs(ks, "Left") || keysymIs(ks, "Right") {
 		right := keysymIs(ks, "Right")
 		if sel && !shift {
