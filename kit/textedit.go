@@ -139,9 +139,9 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 			}
 		case keysymIs(ks, "v"):
 			if ctx != nil {
-				if s := ctx.clipboardGet(); s != "" {
-					te.insert(s)
-				}
+				// C inserts the (possibly empty) clipboard: an active
+				// selection is still deleted
+				te.insert(ctx.clipboardGet())
 			}
 		}
 		return TEChanged
@@ -247,10 +247,7 @@ func (te *TextEdit) TeCaretVisible() bool {
 // TeNextToggle is bk_te_next_toggle.
 func (te *TextEdit) TeNextToggle() float64 {
 	now := nowSeconds()
-	base := te.blinkT0
-	if base <= 0 {
-		base = now
-	}
+	base := te.blinkT0 // 0 before the first blink, as the C
 	return base + (float64(int((now-base)/caretBlinkS))+1)*caretBlinkS
 }
 

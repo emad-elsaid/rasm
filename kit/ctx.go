@@ -96,6 +96,8 @@ type Context struct {
 
 var contexts []*Context // g_contexts
 
+var animClockSet bool
+
 // NewContext is BK_context_new: the tree's root claims this context.
 func NewContext(root *Node) *Context {
 	ctx := &Context{
@@ -108,6 +110,10 @@ func NewContext(root *Node) *Context {
 		root.CtxRoot = ctx
 	}
 	touchInit(&ctx.touch)
+	if !animClockSet { // BK_context_new installs the kit clock once
+		AnimSetClock(nowSeconds)
+		animClockSet = true
+	}
 	themeEnvInit()
 	contexts = append(contexts, ctx)
 	return ctx

@@ -463,6 +463,9 @@ func animDelay(ms int) float64 {
 // ImageTick is bk_image_tick: animated sources advance; true when a frame
 // changed (the caller repaints).
 func ImageTick() bool {
+	if !AnimationsEnabled() { // bk_image_tick's first guard
+		return false
+	}
 	now := nowSeconds()
 	changed := false
 	for _, s := range imageCache.sources {

@@ -70,8 +70,8 @@ func ThemeName() string {
 // ("Blender Dark", "blender_light"). Every context relayouts and redraws.
 func SetTheme(name string) bool {
 	themeMarked = true // bk_theme_mark_set, even for an unknown name
-	if name == "" {
-		name = "dark"
+	if name == "" {    // only a NULL name becomes dark in the C; "" is unknown
+		return false
 	}
 	if setRegisteredTheme(name) {
 		return true

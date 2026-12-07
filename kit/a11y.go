@@ -706,7 +706,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 			}
 			return false
 		}
-		if n.Class.Flags&ClsValue != 0 && !math.IsNaN(q.Num) {
+		if n.Class.Flags&ClsValue != 0 && math.IsNaN(q.Num) == false && math.IsInf(q.Num, 0) == false {
 			n.SetValue(q.Num)
 			return true
 		}

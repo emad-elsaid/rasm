@@ -362,6 +362,12 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 		if p.Parent != nil {
 			invalidate(p.Parent)
 		}
+		// a popover's body is borrowed: hand its children back before free
+		owner := p.Parent
+		for _, k := range p.Kids {
+			k.Parent = owner
+		}
+		p.Kids = nil
 		p.Parent = nil
 		p.Free()
 	}

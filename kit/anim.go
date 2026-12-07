@@ -16,7 +16,10 @@ const (
 var animationsOn = true
 
 // SetAnimations is BK_set_animations.
-func SetAnimations(on bool) { animationsOn = on }
+func SetAnimations(on bool) {
+	animationsOn = on
+	AnimSetReducedMotion(!on) // BK_set_animations pairs the two
+}
 
 // AnimationsEnabled is bk_animations_enabled.
 func AnimationsEnabled() bool { return animationsOn }
@@ -131,4 +134,9 @@ func (ctx *Context) AnimRunning(n *Node) bool {
 		}
 	}
 	return false
+}
+
+// EvalNumber is BK_eval_number: parse and evaluate an expression.
+func EvalNumber(expr string) (float64, bool) {
+	return evalNumber(expr)
 }

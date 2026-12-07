@@ -414,8 +414,7 @@ func pickerPopoverPanelDraw(n *Node) {
 func pickerPopoverPanelFree(n *Node) {
 	d, _ := n.Ext.(*pickerPopoverPanelData)
 	if d != nil && d.body != nil {
-		d.body.Parent = d.owner // the body belongs to its owner, not the popup
-		retain(d.body.Ref)      // Node.Free released the borrowed body's ref
+		d.body.Parent = d.owner // the body belongs to its owner (already detached)
 	}
 	n.Ext = nil
 }
