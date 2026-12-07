@@ -70,8 +70,12 @@ func pickerDropdownActivate(n *Node) {
 		items[i].Data = i // picked index, the menu's fallback sets it
 	}
 	// NF_HTML <optgroup> labels deferred with the HTML look.
+	title := n.Label
+	if n.Flags&NFHTML != 0 {
+		title = "" // the browser select has no menu title
+	}
 	// The C menu copies the items; openMenu owns its slice.
-	openMenu(ctx, n, items, n.Label, 0, 0) // no at position: placement is the menu's
+	openMenu(ctx, n, items, title, 0, 0) // no at position: placement is the menu's
 }
 
 func pickerDropdownPress(n *Node, e *Event) int {
@@ -402,6 +406,7 @@ func pickerPopoverPanelFree(n *Node) {
 	d, _ := n.Ext.(*pickerPopoverPanelData)
 	if d != nil && d.body != nil {
 		d.body.Parent = d.owner // the body belongs to its owner, not the popup
+		retain(d.body.Ref)      // Node.Free released the borrowed body's ref
 	}
 	n.Ext = nil
 }
