@@ -516,7 +516,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     it damages the waiter rects (a full repaint only when nothing
     finer is known). `SetAnimations(false)` holds every frame, and the
     context's timer is what keeps the host awake, not `Animating()`
-    (the C keeps images out of `BK_animating` too).
+    (the C keeps images out of `BK_animating` too). The loader is still
+    synchronous, so there is no `bk_image_pass_begin/end` generation
+    sweep and no pending-request cancellation; a decode finishes in the
+    draw that asked for it.
 
 66. **The X11 loop follows `frame_due`.** A rendered animation frame is
     due one refresh (1000/60 ms) after it started, an uncapped
@@ -524,7 +527,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     same frame/animation path (and returns the process open-window
     count, like `g_open`). `RenderNow` renders inline even while the
     loop runs, as the C does; calling it from another goroutine is a
-    data race exactly as it is upstream.
+    data race exactly as it is upstream. `present` still copies the whole
+    raster in row bands with PutImage instead of only the damage rects:
+    pixels match, bandwidth does not.
 
 67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
     `Animate`/`Transition` become kit tracks (`value`, `factor`,
