@@ -72,6 +72,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
+| `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
+| `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/window_x11.go` | **done** (X11 only; Wayland deferred) |
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
@@ -348,6 +350,20 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     editor's text cursor. The kind/state enums are `WidgetKind*`/`Ws*`
     constants (the C's `BK_WIDGET_*`/`BK_WS_*`), and `AlignAuto` is the
     C's `align = -1`.
+50. **Animation: the C feature flag becomes the `noanim` build tag.**
+    In a normal build (`!noanim`) the engine is always present.
+    `go test -tags noanim ./kit` compiles `kit/anim_off.go` instead,
+    which keeps the C's "every function is there, nothing animates"
+    contract. Ease kind constants are `EaseKind*` because `EaseBezier`
+    is the constructor; the C's `BKEase` also uses `p[3]` as the pool
+    generation. The C's open-addressing driver/object hashes are Go
+    maps (same (target, property) ownership, Go's GC replaces the
+    blocks). Timelines, callbacks and refcounts keep the C's structure.
+    The kit render loop does not call `AnimTick` yet: `kit/render.go`
+    owns the existing node-animation list, and wiring the engine's
+    clock there waits for that hook (call `AnimTick(nowSeconds())` once
+    per frame with the kit clock; `AnimSetHostClock` for hosts that
+    tick themselves).
 
 ## Verification
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
@@ -223,4 +224,486 @@ func TestX11WindowLive(t *testing.T) {
 	w, h = win.GetSize()
 	require.Zero(t, w)
 	require.Zero(t, h)
+}
+
+func TestX11ParseXftDPI(t *testing.T) {
+	cases := []struct {
+		rms  string
+		want float64
+		ok   bool
+	}{
+		{"Xft.dpi:\t144\n", 144, true},
+		{"*.Xft.dpi: 192\n", 192, true},
+		{"Xft.antialias:\t1\nXft.dpi:\t120.0\n", 120, true},
+		{"Xft.dpi: \"96\"\n", 96, true},
+		{"! Xft.dpi: 300\n", 0, false},
+		{"Xft.antialias:\t1\n", 0, false},
+		{"Xft.dpi:\n", 0, false},
+		{"Xft.dpi: nope\n", 0, false},
+		{"", 0, false},
+	}
+	for _, c := range cases {
+		v, ok := parseXftDPI(c.rms)
+		require.Equal(t, c.ok, ok, "%q", c.rms)
+		if c.ok {
+			require.InDelta(t, c.want, v, 1e-9, "%q", c.rms)
+		}
+	}
+}
+
+func TestX11DisplayScalePrecedence(t *testing.T) {
+	t.Setenv("BUI_UI_SCALE", "1.5")
+	require.Equal(t, float32(1.5), displayScale(nil, nil))
+	t.Setenv("BUI_UI_SCALE", "bad")
+	require.Equal(t, float32(1), displayScale(nil, nil))
+	t.Setenv("BUI_UI_SCALE", "")
+	require.Equal(t, float32(1), displayScale(nil, nil))
+}
+
+func TestX11ApplySizeHints(t *testing.T) {
+	const (
+		flags = 0
+		minW  = 5
+		minH  = 6
+		maxW  = 7
+		maxH  = 8
+	)
+
+	t.Run("minsize", func(t *testing.T) {
+		h := make([]int32, 18)
+		applySizeHints("minsize", 120, 90, 2, 64, 64, h)
+		require.Equal(t, int32(sizeHintPMinSize), h[flags])
+		require.Equal(t, int32(240), h[minW])
+		require.Equal(t, int32(180), h[minH])
+		require.Zero(t, h[maxW])
+	})
+
+	t.Run("maxsize", func(t *testing.T) {
+		h := make([]int32, 18)
+		applySizeHints("maxsize", 200, 150, 1, 64, 64, h)
+		require.Equal(t, int32(sizeHintPMaxSize), h[flags])
+		require.Equal(t, int32(200), h[maxW])
+		require.Equal(t, int32(150), h[maxH])
+		require.Zero(t, h[minW])
+	})
+
+	t.Run("resizable both", func(t *testing.T) {
+		h := make([]int32, 18)
+		applySizeHints("resizable", 1, 1, 1, 64, 64, h)
+		require.Zero(t, h[flags])
+	})
+
+	t.Run("resizable height only", func(t *testing.T) {
+		h := make([]int32, 18)
+		applySizeHints("resizable", 1, 0, 1, 80, 90, h)
+		require.Equal(t, int32(sizeHintPMinSize|sizeHintPMaxSize), h[flags])
+		require.Equal(t, int32(1), h[minW])
+		require.Equal(t, int32(1<<15), h[maxW])
+		require.Equal(t, int32(90), h[minH])
+		require.Equal(t, int32(90), h[maxH])
+	})
+
+	t.Run("fixed", func(t *testing.T) {
+		h := make([]int32, 18)
+		applySizeHints("resizable", 0, 0, 1, 80, 90, h)
+		require.Equal(t, int32(80), h[minW])
+		require.Equal(t, int32(80), h[maxW])
+		require.Equal(t, int32(90), h[minH])
+		require.Equal(t, int32(90), h[maxH])
+	})
+}
+
+func TestX11WMStateClamp(t *testing.T) {
+	require.Equal(t, 0, wmState(-1))
+	require.Equal(t, 0, wmState(0))
+	require.Equal(t, 1, wmState(1))
+	require.Equal(t, 2, wmState(2.9))
+	require.Equal(t, 3, wmState(3))
+	require.Equal(t, 3, wmState(9))
+}
+
+func TestX11OpacityValue(t *testing.T) {
+	v, ok := opacityValue(0.5)
+	require.True(t, ok)
+	require.Equal(t, uint32(0x80000000), v)
+	v, ok = opacityValue(0)
+	require.True(t, ok)
+	require.Zero(t, v)
+	v, ok = opacityValue(-2)
+	require.True(t, ok)
+	require.Zero(t, v)
+	_, ok = opacityValue(1)
+	require.False(t, ok)
+	_, ok = opacityValue(3)
+	require.False(t, ok)
+}
+
+func TestX11MotifHintBytes(t *testing.T) {
+	shown := motifHintBytes(true)
+	require.Len(t, shown, 16)
+	require.Equal(t, uint32(1<<1), binary.LittleEndian.Uint32(shown[0:]))
+	require.Equal(t, uint32(1), binary.LittleEndian.Uint32(shown[8:]))
+	hidden := motifHintBytes(false)
+	require.Zero(t, binary.LittleEndian.Uint32(hidden[8:]))
+}
+
+func TestX11FindARGBVisual(t *testing.T) {
+	screen := xproto.ScreenInfo{AllowedDepths: []xproto.DepthInfo{
+		{Depth: 24, Visuals: []xproto.VisualInfo{{VisualId: 0x24, Class: xproto.VisualClassTrueColor}}},
+		{Depth: 32, Visuals: []xproto.VisualInfo{{VisualId: 0x32, Class: xproto.VisualClassTrueColor}}},
+	}}
+	vi, ok := findARGBVisual(&screen)
+	require.True(t, ok)
+	require.Equal(t, xproto.Visualid(0x32), vi.VisualId)
+
+	screen.AllowedDepths = screen.AllowedDepths[:1]
+	_, ok = findARGBVisual(&screen)
+	require.False(t, ok)
+
+	screen.AllowedDepths = []xproto.DepthInfo{{Depth: 32, Visuals: []xproto.VisualInfo{
+		{VisualId: 0x33, Class: xproto.VisualClassDirectColor},
+	}}}
+	_, ok = findARGBVisual(&screen)
+	require.False(t, ok)
+}
+
+func TestX11ClipboardTimeout(t *testing.T) {
+	old := clipTimeout
+	clipTimeout = 10 * time.Millisecond
+	t.Cleanup(func() { clipTimeout = old })
+
+	w := &Window{clipPending: true, clipWait: make(chan struct{}),
+		clipForeign: "cached", clipForeignOK: true}
+	w.clipAwait(w.clipWait)
+	require.False(t, w.clipPending)
+	require.Nil(t, w.clipWait)
+	require.True(t, w.clipForeignOK)
+	require.Equal(t, "cached", w.clipForeign)
+}
+
+func TestX11WakeKeepAliveStopCheck(t *testing.T) {
+	saveHost(t)
+	calls := 0
+	require.True(t, WakeInit(func() { calls++ }))
+	SetKeepAlive(true)
+	require.True(t, KeepAlive())
+	stop := func() bool { return true }
+	SetStopCheck(stop)
+	require.NotNil(t, StopCheck())
+
+	w := &Window{}
+	Wake()
+	Wake() // coalesced
+	w.drainWake()
+	require.Equal(t, 1, calls)
+	w.drainWake()
+	require.Equal(t, 1, calls)
+	WakeInit(nil)
+	SetKeepAlive(false)
+	SetStopCheck(nil)
+	drainHostWakeForTest()
+}
+
+func TestX11RunKeepAliveStopCheck(t *testing.T) {
+	saveHost(t)
+	fired := 0
+	w := &Window{
+		xid:    1,
+		events: make(chan xgb.Event),
+		wake:   make(chan struct{}, 1),
+		timers: map[int64]*windowTimer{
+			1: {id: 1, due: time.Now().Add(-time.Second), user: true},
+		},
+		cb: WindowCallbacks{OnTimer: func(any, *Window, int) { fired++ }},
+	}
+	SetKeepAlive(true)
+	SetStopCheck(func() bool { return true })
+	done := make(chan struct{})
+	go func() {
+		w.Run()
+		close(done)
+	}()
+	Wake() // a turn, then the stop check
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("keep-alive Run did not stop")
+	}
+	require.Equal(t, 1, fired)
+	SetKeepAlive(false)
+	SetStopCheck(nil)
+	drainHostWakeForTest()
+}
+
+func TestX11WMGetNoWindow(t *testing.T) {
+	saveHost(t)
+	hostMu.Lock()
+	hostScreenW, hostScreenH, hostScale = 1920, 1080, 1.25
+	hostMu.Unlock()
+	var nilWin *Window
+	w, h, ok := nilWin.WMGet("screen")
+	require.True(t, ok)
+	require.Equal(t, float64(1920), w)
+	require.Equal(t, float64(1080), h)
+	s, _, ok := nilWin.WMGet("scale")
+	require.True(t, ok)
+	require.Equal(t, 1.25, s)
+	_, _, ok = nilWin.WMGet("pointer")
+	require.False(t, ok)
+}
+
+func saveHost(t *testing.T) {
+	hostMu.Lock()
+	kw, ks, kc, kq := hostKeepAlive, hostStop, hostWakeCB, hostQuit
+	sw, sh, sc := hostScreenW, hostScreenH, hostScale
+	hostMu.Unlock()
+	t.Cleanup(func() {
+		hostMu.Lock()
+		hostKeepAlive, hostStop, hostWakeCB, hostQuit = kw, ks, kc, kq
+		hostScreenW, hostScreenH, hostScale = sw, sh, sc
+		hostMu.Unlock()
+		drainHostWakeForTest()
+	})
+}
+
+func drainHostWakeForTest() {
+	select {
+	case <-hostWake:
+	default:
+	}
+}
+
+func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto.Atom) []uint32 {
+	t.Helper()
+	reply, err := xproto.GetProperty(conn, false, xid, prop, xproto.AtomAny, 0, 64).Reply()
+	require.NoError(t, err)
+	require.NotNil(t, reply)
+	var out []uint32
+	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
+		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
+	}
+	return out
+}
+
+func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
+	atom, err := internAtom(conn, "_NET_SUPPORTING_WM_CHECK")
+	if err != nil {
+		return false
+	}
+	reply, err := xproto.GetProperty(conn, false, root, atom, xproto.AtomWindow, 0, 1).Reply()
+	return err == nil && reply != nil && len(reply.Value) >= 4
+}
+
+func TestX11WMLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	ctx := NewContext(NewNode("column"))
+	win := NewWindow(ctx, "wm test", 64, 64)
+	require.NotNil(t, win)
+	defer win.Free()
+
+	t.Run("pos", func(t *testing.T) {
+		win.WM("pos", 40, 30)
+		geo, err := xproto.GetGeometry(win.conn, xproto.Drawable(win.Handle())).Reply()
+		require.NoError(t, err)
+		// A running manager may own placement; outside one the move must stick.
+		if geo.X != 40 || geo.Y != 30 {
+			require.True(t, hasWindowManager(win.conn, win.screen.Root),
+				"pos ignored without a window manager")
+		}
+	})
+
+	t.Run("size hints", func(t *testing.T) {
+		win.WM("minsize", 120, 90)
+		h := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
+		require.Len(t, h, 18)
+		require.NotZero(t, h[0]&sizeHintPMinSize)
+		require.Equal(t, uint32(120), h[5])
+		require.Equal(t, uint32(90), h[6])
+
+		win.WM("maxsize", 200, 150)
+		h = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
+		require.NotZero(t, h[0]&sizeHintPMaxSize)
+		require.Equal(t, uint32(200), h[7])
+		require.Equal(t, uint32(150), h[8])
+
+		win.WM("resizable", 0, 1)
+		h = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
+		require.Equal(t, uint32(64), h[5])
+		require.Equal(t, uint32(64), h[7])
+		require.Equal(t, uint32(1), h[6])
+		require.Equal(t, uint32(1<<15), h[8])
+	})
+
+	t.Run("override", func(t *testing.T) {
+		win.WM("override", 1, 0)
+		m := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.motifHints)
+		require.Len(t, m, 4)
+		require.Equal(t, uint32(1<<1), m[0])
+		require.Zero(t, m[2])
+		win.WM("override", 0, 0)
+		m = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.motifHints)
+		require.Equal(t, uint32(1), m[2])
+	})
+
+	t.Run("alpha", func(t *testing.T) {
+		win.WM("alpha", 0.5, 0)
+		o := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.netWmOpacity)
+		require.Len(t, o, 1)
+		require.Equal(t, uint32(0x80000000), o[0])
+		win.WM("alpha", 1, 0)
+		reply, err := xproto.GetProperty(win.conn, false, xproto.Window(win.Handle()),
+			win.atoms.netWmOpacity, xproto.AtomAny, 0, 4).Reply()
+		require.NoError(t, err)
+		require.Empty(t, reply.Value)
+	})
+
+	t.Run("topmost pre-map", func(t *testing.T) {
+		win.WM("topmost", 1, 0)
+		states := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.netWmState)
+		require.Contains(t, states, uint32(win.atoms.stateAbove))
+	})
+
+	t.Run("state get", func(t *testing.T) {
+		data := make([]byte, 8)
+		binary.LittleEndian.PutUint32(data[0:], uint32(win.atoms.stateMaxHorz))
+		binary.LittleEndian.PutUint32(data[4:], uint32(win.atoms.stateMaxVert))
+		xproto.ChangeProperty(win.conn, xproto.PropModeReplace, xproto.Window(win.Handle()),
+			win.atoms.netWmState, xproto.AtomAtom, 32, 2, data)
+		state, _, ok := win.WMGet("state")
+		require.True(t, ok)
+		require.Equal(t, float64(3), state)
+	})
+
+	t.Run("queries", func(t *testing.T) {
+		w, h, ok := win.WMGet("screen")
+		require.True(t, ok)
+		require.Greater(t, w, float64(0))
+		require.Greater(t, h, float64(0))
+		scale, _, ok := win.WMGet("scale")
+		require.True(t, ok)
+		require.Equal(t, float64(1), scale)
+		_, _, ok = win.WMGet("pointer")
+		require.True(t, ok)
+		_, _, ok = win.WMGet("pos")
+		require.True(t, ok)
+		_, _, ok = win.WMGet("nonsense")
+		require.False(t, ok)
+		win.WM("lift", 0, 0)
+		win.WM("lower", 0, 0)
+		win.WM("focus", 0, 0)
+		require.True(t, win.IsOpen())
+	})
+
+	t.Run("transparent", func(t *testing.T) {
+		if _, ok := findARGBVisual(win.screen); !ok {
+			t.Skip("no 32-bit ARGB visual")
+		}
+		before := win.Handle()
+		win.WM("transparent", 1, 0)
+		require.NotEqual(t, before, win.Handle())
+		win.mu.Lock()
+		depth := win.depth
+		win.mu.Unlock()
+		require.Equal(t, 32, depth)
+		require.True(t, win.Raster().Alpha())
+		// The 32-bit PutImage path presents a mapped ARGB window.
+		win.Show()
+		win.RenderNow()
+		require.True(t, win.IsOpen())
+		require.Greater(t, win.Frames(), 0)
+		win.WM("transparent", 0, 0)
+		win.mu.Lock()
+		depth = win.depth
+		win.mu.Unlock()
+		require.Equal(t, 24, depth)
+		require.False(t, win.Raster().Alpha())
+	})
+}
+
+// serveTestSelection owns CLIPBOARD on its own connection and answers requests.
+func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto.Window) {
+	t.Helper()
+	conn, err := xgb.NewConn()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	screen := xproto.Setup(conn).DefaultScreen(conn)
+	xid, err := xproto.NewWindowId(conn)
+	require.NoError(t, err)
+	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
+		xproto.WindowClassInputOutput, 0, 0, nil)
+	clipboard, err := internAtom(conn, "CLIPBOARD")
+	require.NoError(t, err)
+	utf8, err := internAtom(conn, "UTF8_STRING")
+	require.NoError(t, err)
+	xproto.SetSelectionOwner(conn, xid, clipboard, xproto.TimeCurrentTime)
+	conn.Sync()
+
+	go func() {
+		for {
+			ev, err := conn.WaitForEvent()
+			if ev == nil || err != nil {
+				return
+			}
+			rq, ok := ev.(xproto.SelectionRequestEvent)
+			if !ok {
+				continue
+			}
+			notify := xproto.SelectionNotifyEvent{
+				Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
+				Target: rq.Target, Property: rq.Property,
+			}
+			if rq.Target == utf8 || rq.Target == xproto.AtomString {
+				if none {
+					notify.Property = xproto.AtomNone
+				} else {
+					xproto.ChangeProperty(conn, xproto.PropModeReplace, rq.Requestor, rq.Property,
+						rq.Target, 8, uint32(len(text)), []byte(text))
+				}
+			} else {
+				notify.Property = xproto.AtomNone
+			}
+			xproto.SendEvent(conn, false, rq.Requestor, 0, string(notify.Bytes()))
+			conn.Sync()
+		}
+	}()
+	return conn, xid
+}
+
+func TestX11ClipboardExternalLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	ctx := NewContext(NewNode("column"))
+	win := NewWindow(ctx, "clip test", 64, 64)
+	require.NotNil(t, win)
+	defer win.Free()
+
+	serveTestSelection(t, "from outside", false)
+	require.Equal(t, "from outside", ctx.ClipboardGet())
+
+	ctx.ClipboardSet("owned text")
+	require.Equal(t, "owned text", ctx.ClipboardGet())
+}
+
+func TestX11ClipboardNoneLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	ctx := NewContext(NewNode("column"))
+	win := NewWindow(ctx, "clip none test", 64, 64)
+	require.NotNil(t, win)
+	defer win.Free()
+
+	serveTestSelection(t, "", true)
+	start := time.Now()
+	text, ok := win.clipGet()
+	require.False(t, ok)
+	require.Empty(t, text)
+	// A None answer wakes the wait; it does not sit out the 300 ms fallback.
+	require.Less(t, time.Since(start), clipTimeout)
 }
