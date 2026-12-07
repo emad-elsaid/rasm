@@ -735,6 +735,13 @@ func setNum(n *Node, key string, v float64) bool {
 	}
 	switch key {
 	case "value":
+		switch n.Type() { // BK_set_num: "value" is the active index for these
+		case "tabs", "sidetabs", "sidebar":
+			n.Current = int(v)
+			relayout(n)
+			invalidate(n)
+			return true
+		}
 		if n.Flags&NFDefaultSet == 0 { // the first value is the default
 			n.Defval = v
 			n.Flags |= NFDefaultSet
@@ -884,6 +891,10 @@ func GetNum(n *Node, key string) float64 {
 	}
 	switch key {
 	case "value":
+		switch n.Type() { // BK_get_num: tabs/sidetabs/sidebar keep it in current
+		case "tabs", "sidetabs", "sidebar":
+			return float64(n.Current)
+		}
 		return n.Value
 	case "default":
 		return n.Defval
@@ -1047,7 +1058,11 @@ func GetStr(n *Node, key string) (string, bool) {
 func SetColor(n *Node, key string, c [4]float32) bool {
 	switch key {
 	case "color", "value":
-		n.Color = c
+		var v [4]float32
+		for k := range v { // BK_set_color: clamp; the C's signed normal class is not ported
+			v[k] = clampf(c[k], 0, 1)
+		}
+		n.Color = v
 		invalidate(n)
 		return true
 	case "bg": // fill the node's rect with Color (NFHasBG)
