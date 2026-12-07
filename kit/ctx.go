@@ -108,6 +108,11 @@ func (ctx *Context) SetHost(host Host) { ctx.Host = host }
 // Free is BK_context_free's observable contract: the context leaves the
 // global list. Go's GC owns the nodes.
 func (ctx *Context) Free() {
+	ctx.ClosePopups() // BK_context_free closes the popups first
+	for i := range ctx.Keys {
+		release(ctx.Keys[i].Ref)
+	}
+	ctx.Keys = nil
 	for i, c := range contexts {
 		if c == ctx {
 			contexts = append(contexts[:i], contexts[i+1:]...)
