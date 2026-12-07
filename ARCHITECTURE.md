@@ -54,7 +54,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** (under review) |
-| `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | todo (with their classes) |
+| `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | popup placement done; custom/touch/IME todo |
+| `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
+| `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** (reviewed) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
@@ -150,34 +152,31 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    identical when neighboring ink is farther apart than the smear
    (the normal case at UI sizes), review-verified as low risk.
 
-25. **Input: the tooltip's rect and icon are not drawn yet.** The timing
-    (arm, hide, the host's timer) and the serial are ported; the deferred
-    `tooltip_rect` drawing arrives with the tooltip class, so `BK_timer`
-    requests a frame instead of dirtying the tooltip's area.
-26. **Input: custom nodes, touch, IME and gestures are deferred** with
+25. **Input: custom nodes, touch, IME and gestures are deferred** with
     their classes. `custom_extra_button`, `BK_IS_CUSTOM` motion, the
     touch cancel in `BK_cancel`, `bk_ime_swallow_key` and gestures have
     no counterpart yet; drag toggles are ported (`kit/drag_toggle.go`)
     and every other branch of the input entry points is ported.
-27. **Input: `BK_open_menu` is a package hook** (`openMenu`) until the
-    menus port. `BKMenuSpec` is ported whole as `MenuItem`; the value
-    class's `bk_value_context_items`, `bk_value_wheel` and
-    `bk_value_key` are ported in `kit/value.go` and wired into the node
-    key/wheel/context-item fallbacks. The C's
-    `char keysym[32]` truncation is not reproduced: Go keysyms are
-    full strings (only keysyms of 32+ bytes differ). The menu title is
-    `""` where the C passes NULL for an empty label.
-28. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
+26. **Input: `BK_open_menu` lives in `kit/menus.go`** behind the
+    `openMenu` hook (the real menu is the default). `BKMenuSpec` is
+    ported whole as `MenuItem`; the value class's
+    `bk_value_context_items`, `bk_value_wheel` and `bk_value_key` are
+    ported in `kit/value.go` and wired into the node key/wheel/
+    context-item fallbacks. The C's `char keysym[32]` truncation is not
+    reproduced: Go keysyms are full strings (only keysyms of 32+ bytes
+    differ). The menu title is `""` where the C passes NULL for an empty
+    label.
+27. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
     called from motion); the region scroll itself (wheel target walk,
     `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
-29. **Color wells open no picker yet.** `bk_picker_new` (`kit_color.c`)
+28. **Color wells open no picker yet.** `bk_picker_new` (`kit_color.c`)
     is not ported, so a swatch's activate is inert until the color
     picker class lands; its press still consumes the click. The
     dropdown's opened menu receives the current item (`openMenu`'s
-    `current`) even though the menu implementation is a hook.
-30. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
+    `current`), which the real menu highlights.
+29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
-31. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
+30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
     bitmaps are cached exactly like `svg_bitmap`'s 1024-slot SVG_CACHE
     (colored icons kept, mono icons turned into a tinted coverage mask),
     fitted with imb_svg_rasterize's one float32 uniform scale and ceil'd
@@ -190,21 +189,39 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     rasterize. BUI's vector icon tables are generated from
     `kit_icons_data.c`; `IconImage` returns the cached pixmap instead of
     the C's fresh copy.
-32. **Views: three C branches wait for the classes that reach them.**
+31. **Views: two C branches wait for the classes that reach them.**
     `undo_apply`/`node_text` have no textarea branch (add with the
-    textarea class), `ClosePopupsAfter` has no popover-panel body
-    hand-back (with the popover class), and `free_popup`'s
-    menu/pie close hook and `bk_owns_popup` arrive with the menus.
-33. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
+    textarea class), and `ClosePopupsAfter` hands a popover panel's body
+    back in its free hook rather than before it, which is equivalent
+    because the hook re-retains the borrowed body. The menus' close hook
+    is a no-op upstream, so there is nothing to call.
+32. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
     exposes `BUI_text_run_mask` read-only so `textRotated` can build the
     quarter-turn ARGB pixmap exactly as BLF's `-M_PI_2` rotation does.
-34. **Canvas images use `*gpu.Pixmap`.** The C's rgba/imbuf/src/video
+33. **Canvas images use `*gpu.Pixmap`.** The C's rgba/imbuf/src/video
     references became one borrowed pixmap (straight `RGBA` bytes are
     premultiplied and copied on store); `src` decoding waits for the
     image cache. 4-coordinate image items stretch (`fit` ignored until
     the image ref port). Canvas band-parallel drawing, effects and passes
     wait for the GPU phase: drawing is serial, and an effect item draws
     its fallback pixmap.
+34. **Menus: the browser (`<select>`) popup look is deferred** with the
+    rest of the HTML controls; the Blender menu path is complete. The C's
+    NULL title is the empty string, and an empty title draws no header
+    row. `OpenMenu` also takes the dropdown's `current` item, which the C
+    passes through `bk_menu_new` directly.
+35. **Menus: Home/End also move the Blender menu.** Upstream has them
+    only in the browser menu; the port keeps them for both, as asked by
+    the phase brief. Upstream has no menu scrolling (a long menu is
+    placed and clamped exactly like `bk_popup_place` does), so the port
+    has none either; the pie menu's items are the only "menu scrolling"
+    upstream knows, and that is the animation.
+36. **Tooltips: an empty description is no tooltip.** The C tests the
+    description pointer, so a shown tooltip whose text became NULL draws
+    an empty back; Go strings have no NULL, and the timing path already
+    refuses empty descriptions. The damage now matches the C: a popup
+    opening redraws the raw rect, `hide_tooltip` the rect with its shadow
+    margin (the pre-port input stub had neither).
 
 ## Verification
 
@@ -226,6 +243,14 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   text shadow and underline to /tmp/opencode/widget-gallery.png; it is
   verified by pixel sampling (theme colors at known points) and then by
   the vision subagent against an expectation list built from the tool.
+- The menus/pies/popup-placement/tooltip port was reviewed line by line
+  against `kit_menus.c` and `kit_core.c`. The review's 512-byte search
+  path cap and the popup-open tooltip damage were fixed; Home/End in the
+  Blender menu is the documented addition (deviation 35).
+  `cmd/menudemo` renders `/tmp/opencode/menus-demo.png` and
+  `/tmp/opencode/menus-demo-pie.png`, verified by numeric pixel sampling
+  (menu back/current/hover colors, tooltip drawn, pie sector) and the
+  vision subagent against an expectation list.
 - The GPU parity test upstream runs (`gpu_parity`) cannot run here yet;
   when the GPU backend lands, port it to compare backends.
 
@@ -315,7 +340,17 @@ From AGENTS.md port order. Mark only what is truly done.
    RenderNow idempotence, re-runnable Run, clipboard owner checks,
    SelectionRequest None and the cursor lock; the live capture still
    matches the CPU raster exactly.
-8. editors: panels, menus, pies, text areas, trees, canvas, node editor
+8. editors: menus, pies, popup placement and tooltips — **done,
+   reviewed**: the menu class (rows, separators, icon/check rows, shortcuts,
+   disabled and current states, hover, click/release picking, submenus,
+   keyboard navigation, type-to-search with the full-path string search),
+   pie menus (radial layout, direction and key-pick, accelerators, the
+   More level, click/tap styles, the animation), popup placement
+   (`bk_popup_place` in the layout pass), the popover panel's placement,
+   and tooltips (wrapped text, the rect, the timer and draw/damage).
+   Deferred: the browser menu look with the other HTML controls; menu
+   scrolling does not exist upstream. Next: text areas, trees, canvas,
+   node editor.
 9. declarative `ui` facade
 10. GPU backend (same drawing API, instance stream)
 

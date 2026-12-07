@@ -372,7 +372,10 @@ func pickerSwatchDraw(n *Node) {
 
 type pickerPopoverPanelData struct {
 	owner, body *Node
+	place       PopupPlacement
 }
+
+func (d *pickerPopoverPanelData) popupPlace() *PopupPlacement { return &d.place }
 
 func pickerPopoverPad() int { return 2 * iround(0.2*float32(Unit())) }
 
@@ -419,7 +422,9 @@ var pickerPopoverPanelClass *Class
 
 func pickerPopoverPanelNew(owner, body *Node) *Node {
 	p := NewNodeOfClass(pickerPopoverPanelClass)
-	p.Ext = &pickerPopoverPanelData{owner: owner, body: body}
+	d := &pickerPopoverPanelData{owner: owner, body: body}
+	d.place.init()
+	p.Ext = d
 	p.Kids = []*Node{body}
 	body.Parent = p
 	return p

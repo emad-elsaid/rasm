@@ -119,7 +119,9 @@ func (ctx *Context) Layout() {
 	if ctx.Header != nil {
 		Arrange(ctx.Header, 0, 0, w, hh)
 	}
-	// popup placement arrives with the menus
+	for _, p := range ctx.Popups {
+		PopupPlace(p, w, h)
+	}
 	arrangeAll = false
 	ctx.LayoutDirty = false
 	if oldContent != ch || oldScroll != ctx.ScrollY || oldHeader != hh {

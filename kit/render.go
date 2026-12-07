@@ -142,7 +142,7 @@ func (ctx *Context) drawRegion(rect Rect) {
 	for _, p := range ctx.Popups {
 		DrawTree(p)
 	}
-	// draw_tooltip arrives with the tooltip class
+	drawTooltip(ctx)
 	ClipReset(w, h)
 }
 

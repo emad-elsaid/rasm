@@ -328,7 +328,10 @@ func (ctx *Context) OpenPopup(popup, owner, parentPopup *Node) {
 		popup.Parent = ctx.Root
 	}
 	ctx.Popups = append(ctx.Popups, popup)
-	ctx.hideTooltip()
+	ctx.openPopupTooltip()
+	if ctx.WinW > 0 {
+		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	}
 	invalidate(popup)
 	if owner != nil {
 		invalidate(owner)

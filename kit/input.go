@@ -5,8 +5,8 @@
 // context_menu, end_press, bk_cancel_press, make_event, hit_all,
 // set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
 // Touch, gestures, IME and custom-node events arrive with their
-// ports; the menu opening (BK_open_menu) is a hook the menus port
-// fills.
+// ports; menu opening is BK_open_menu plus the dropdown's current item
+// (kit/menus.go), behind the openMenu hook.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -272,12 +272,12 @@ func clamp(v, lo, hi int) int {
 }
 
 // hideTooltip is hide_tooltip: the pending one is dropped, a shown
-// one's area redraws. The tooltip class itself arrives later; the
-// serial and the shown flag are the input side of it.
+// one's area redraws.
 func (ctx *Context) hideTooltip() int {
 	ctx.TipSerial++
 	if ctx.TipShown != 0 {
 		ctx.TipShown = 0
+		ctx.tooltipDamage()
 		return 1
 	}
 	return 0
@@ -301,8 +301,7 @@ func (ctx *Context) Timer(timer int) {
 	}
 	if timer == ctx.TipSerial && ctx.TipNode != nil && ctx.Hover == ctx.TipNode &&
 		ctx.Grab == nil && ctx.TipShown == 0 {
-		ctx.TipShown = 1
-		ctx.request()
+		ctx.tooltipShow()
 	}
 }
 
@@ -897,9 +896,12 @@ func collectContextItems(n *Node) []MenuItem {
 	return items
 }
 
-// openMenu is the menus port's BK_open_menu plus bk_menu_new's current
-// item; a no-op until then.
-var openMenu = func(ctx *Context, owner *Node, items []MenuItem, label, current string, x, y int) {}
+// openMenu is BK_open_menu plus bk_menu_new's current item (the C's
+// dropdown calls bk_menu_new directly). The variable stays a hook so
+// tests and hosts can intercept it; the default is the real menu.
+var openMenu = func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int) {
+	OpenMenu(ctx, owner, items, title, current, x, y)
+}
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {
