@@ -153,12 +153,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 26. **Input: custom nodes, touch, IME and gestures are deferred** with
     their classes. `custom_extra_button`, `BK_IS_CUSTOM` motion, the
     touch cancel in `BK_cancel`, `bk_ime_swallow_key` and gestures have
-    no counterpart yet; every other branch of the input entry points is
-    ported.
+    no counterpart yet; drag toggles are ported (`kit/drag_toggle.go`)
+    and every other branch of the input entry points is ported.
 27. **Input: `BK_open_menu` is a package hook** (`openMenu`) until the
     menus port. `BKMenuSpec` is ported whole as `MenuItem`; the value
     class's `bk_value_context_items`, `bk_value_wheel` and
-    `bk_value_key` fallbacks wait for the value widgets. The C's
+    `bk_value_key` are ported in `kit/value.go` and wired into the node
+    key/wheel/context-item fallbacks. The C's
     `char keysym[32]` truncation is not reproduced: Go keysyms are
     full strings (only keysyms of 32+ bytes differ). The menu title is
     `""` where the C passes NULL for an empty label.
