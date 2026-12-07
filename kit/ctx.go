@@ -5,6 +5,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "github.com/emad-elsaid/bui-go/gpu"
+
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
 	Root   *Node
@@ -35,6 +37,14 @@ type Context struct {
 	ScrollY                 int
 	ScrollRem               float32
 	ScrollPhase             int
+	ScrollAlpha             int
+	Raster                  *gpu.Raster
+
+	// the animation list (bk_anim_start/anim_step)
+	Anim      []*Node
+	AnimStart []float64
+	AnimFrom  []float32
+	AnimT     float64
 
 	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
 
@@ -109,6 +119,17 @@ func (ctx *Context) forget(subtree *Node) {
 	}
 	if ctx.LastClickNode != nil && ctx.LastClickNode.IsWithin(subtree) {
 		ctx.LastClickNode = nil
+	}
+	for i := len(ctx.Anim) - 1; i >= 0; i-- {
+		if ctx.Anim[i].IsWithin(subtree) {
+			last := len(ctx.Anim) - 1
+			ctx.Anim[i] = ctx.Anim[last]
+			ctx.AnimStart[i] = ctx.AnimStart[last]
+			ctx.AnimFrom[i] = ctx.AnimFrom[last]
+			ctx.Anim = ctx.Anim[:last]
+			ctx.AnimStart = ctx.AnimStart[:last]
+			ctx.AnimFrom = ctx.AnimFrom[:last]
+		}
 	}
 	for i := 0; i < len(ctx.Popups); i++ { // popups owned by the subtree
 		if p := ctx.Popups[i].Parent; p != nil && p.IsWithin(subtree) {

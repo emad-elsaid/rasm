@@ -560,6 +560,9 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	ctx.PointerX, ctx.PointerY = x, y
 	changed := ctx.hideTooltip()
+	if ctx.RegionScrollUpdateAlpha(x, y) != 0 {
+		changed = 1
+	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
 		if ctx.Modal.Class.Move != nil {

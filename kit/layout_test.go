@@ -256,6 +256,7 @@ func TestThemeSwitchArrangesEverything(t *testing.T) {
 	lbl := labelNode("hi")
 	root.Add(lbl)
 	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 100
 	Active = Draw{R: r}
 	ClipReset(200, 100)
 	ctx.Layout()

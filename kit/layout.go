@@ -95,29 +95,45 @@ func (ctx *Context) Layout() {
 	if !ctx.LayoutDirty {
 		return
 	}
-	ctx.LayoutDirty = false
-	// a measure epoch change arranges everything, rect or no
-	if ctx.ArrangeEpoch != gEpoch {
-		arrangeAll = true
-	}
-	defer func() { ctx.ArrangeEpoch = gEpoch; arrangeAll = false }()
-	if ctx.Root == nil {
-		return
-	}
-	w, h := Natural(ctx.Root)
-	// fill the frame: the root takes what the host gives; the host
-	// tells us the size (a window would). Here the frame's raster size.
-	fw, fh := Active.R.Width(), Active.R.Height()
-	_ = w
-	_ = h
-	Arrange(ctx.Root, 0, 0, fw, fh)
-	ctx.damageMoved(ctx.Root, true, false)
+	track := ctx.regionTrack()
+	oldContent, oldScroll, oldHeader := ctx.ContentH, ctx.ScrollY, ctx.HeaderH
+	w, h := ctx.WinW, ctx.WinH
+	hh := 0
 	if ctx.Header != nil {
-		_, hh := Natural(ctx.Header)
-		Arrange(ctx.Header, 0, 0, fw, hh)
-		ctx.damageMoved(ctx.Header, true, false)
+		_, hh = Natural(ctx.Header)
 	}
+	ctx.HeaderH = hh
+	ch := 0
+	if ctx.Root != nil {
+		_, ch = Natural(ctx.Root)
+	}
+	ctx.ContentH = ch
+	viewH := h - hh
+	ctx.ScrollY = clamp(ctx.ScrollY, 0, maxi(0, ch-viewH))
+	// a measure epoch change arranges everything, rect or no
+	arrangeAll = ctx.ArrangeEpoch != gEpoch
+	ctx.ArrangeEpoch = gEpoch
+	if ctx.Root != nil {
+		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, maxi(ch, viewH))
+	}
+	if ctx.Header != nil {
+		Arrange(ctx.Header, 0, 0, w, hh)
+	}
+	// popup placement arrives with the menus
 	arrangeAll = false
+	ctx.LayoutDirty = false
+	if oldContent != ch || oldScroll != ctx.ScrollY || oldHeader != hh {
+		ctx.damageGrown(track, 0) // the thumb moved
+		ctx.damageGrown(ctx.regionTrack(), 0)
+	}
+	for _, r := range []*Node{ctx.Root, ctx.Header} {
+		if r != nil {
+			ctx.damageMoved(r, true, false)
+		}
+	}
+	for _, p := range ctx.Popups {
+		ctx.damageMoved(p, true, false)
+	}
 }
 
 // -- the container classes (kit_widgets.c) ----------------------------

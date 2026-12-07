@@ -1,0 +1,121 @@
+// The animation list: panel open/close easing and the class targets.
+// Faithful port of kit/intern/kit_core.c's bk_anim_start/anim_step/
+// BK_animating (Blender's ANIMATION_TIME and do_animate easing); custom
+// nodes and touch motions are deferred with their ports.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import "math"
+
+const (
+	maxAnim       = 32   // BK_MAX_ANIM
+	animationTime = 0.30 // ANIMATION_TIME
+)
+
+var animationsOn = true
+
+// SetAnimations is BK_set_animations.
+func SetAnimations(on bool) { animationsOn = on }
+
+// AnimationsEnabled is bk_animations_enabled.
+func AnimationsEnabled() bool { return animationsOn }
+
+func animTarget(n *Node) float32 {
+	if n.Class.AnimTarget != nil {
+		return n.Class.AnimTarget(n)
+	}
+	if n.Flags&NFCollapsed != 0 {
+		return 0
+	}
+	return 1
+}
+
+// animStart is bk_anim_start.
+func (ctx *Context) animStart(n *Node) {
+	if ctx == nil || !animationsOn {
+		n.Anim = animTarget(n)
+		return
+	}
+	now := nowSeconds()
+	for i := range ctx.Anim {
+		if ctx.Anim[i] == n {
+			// already running: reverse from where it is
+			ctx.AnimStart[i] = now
+			ctx.AnimFrom[i] = n.Anim
+			return
+		}
+	}
+	if len(ctx.Anim) < maxAnim {
+		if len(ctx.Anim) == 0 {
+			ctx.AnimT = now
+		}
+		ctx.Anim = append(ctx.Anim, n)
+		ctx.AnimStart = append(ctx.AnimStart, now)
+		ctx.AnimFrom = append(ctx.AnimFrom, n.Anim)
+		ctx.request()
+	}
+}
+
+// animStep is anim_step: do_animate's sqrt ease (or linear with a
+// class time), then drop the finished entries.
+func (ctx *Context) animStep() {
+	if len(ctx.Anim) == 0 {
+		return
+	}
+	now := nowSeconds()
+	ctx.AnimT = now
+	for i := len(ctx.Anim) - 1; i >= 0; i-- {
+		n := ctx.Anim[i]
+		target := animTarget(n)
+		time := n.Class.AnimTime
+		fac := float32((now - ctx.AnimStart[i]) / pickTime(time))
+		if time > 0 {
+			fac = minf(maxf(fac, 0), 1)
+		} else {
+			fac = minf(float32(math.Sqrt(float64(maxf(fac, 0)))), 1)
+		}
+		if fac >= 1 {
+			n.Anim = target
+		} else {
+			n.Anim = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
+		}
+		stale(n)      // its size follows `anim`
+		invalidate(n) // its pixels follow it, even when its rect stays
+		if n.Anim == target {
+			last := len(ctx.Anim) - 1
+			ctx.Anim[i] = ctx.Anim[last]
+			ctx.AnimStart[i] = ctx.AnimStart[last]
+			ctx.AnimFrom[i] = ctx.AnimFrom[last]
+			ctx.Anim = ctx.Anim[:last]
+			ctx.AnimStart = ctx.AnimStart[:last]
+			ctx.AnimFrom = ctx.AnimFrom[:last]
+		}
+	}
+	ctx.LayoutDirty = true
+}
+
+func pickTime(t float64) float64 {
+	if t > 0 {
+		return t
+	}
+	return animationTime
+}
+
+func minf(a, b float32) float32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxf(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// Animating is BK_animating for the node animations (custom nodes and
+// touch motions arrive with their ports).
+func (ctx *Context) Animating() bool { return len(ctx.Anim) > 0 }
