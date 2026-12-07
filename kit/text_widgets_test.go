@@ -324,3 +324,79 @@ func TestHotkeyDrawStates(t *testing.T) {
 	cap := drawFresh(root)
 	require.NotEqual(t, ctrl.Pixels(), cap.Pixels())
 }
+
+func TestTextFieldWalkWraps(t *testing.T) {
+	a := NewNode("text")
+	b := NewNode("text")
+	root := NewNode("column")
+	root.Add(a)
+	root.Add(b)
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 100
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+	ctx.Layout()
+	beginEdit(a, "a", false)
+	editNext(a, 1)
+	require.Equal(t, b, ctx.Focus)
+	// Tab from the last field wraps to the first
+	editNext(b, 1)
+	require.Equal(t, a, ctx.Focus)
+	// Shift+Tab from the first wraps to the last
+	editNext(a, -1)
+	require.Equal(t, b, ctx.Focus)
+}
+
+func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
+	r := drawRig(120, 24)
+	n := NewNode("text")
+	n.Placeholder = "Search"
+	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
+	n.Class.Draw(n)
+	ph := 0
+	for y := 0; y < 20; y++ {
+		for x := 0; x < 100; x++ {
+			if pixel(r, x, y)&0xFF > 40 {
+				ph++
+			}
+		}
+	}
+	require.Greater(t, ph, 0, "the placeholder draws")
+
+	m := NewNode("text")
+	m.Edit = NewTextEdit("secret", false)
+	m.Mask = [8]byte{'*'}
+	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
+	rm := drawRig(120, 24)
+	m.Class.Draw(m)
+	stars := 0
+	for x := 0; x < 100; x++ {
+		if pixel(rm, x, 10)&0xFF > 40 {
+			stars++
+		}
+	}
+	require.Greater(t, stars, 0, "the mask draws")
+}
+
+func TestHotkeyDrawStatesDiffer(t *testing.T) {
+	r := drawRig(120, 40)
+	h := NewNode("hotkey")
+	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
+	h.Class.Draw(h)
+	off := 0
+	for x := 0; x < 100; x++ {
+		if pixel(r, x, 10)&0xFF > 60 {
+			off++
+		}
+	}
+	r2 := drawRig(120, 40)
+	h.Value = 1
+	h.Text = "Ctrl S"
+	h.Class.Draw(h)
+	on := 0
+	for x := 0; x < 100; x++ {
+		if pixel(r2, x, 10)&0xFF > 60 {
+			on++
+		}
+	}
+	require.NotEqual(t, off, on, "the bound state draws differently")
+}
