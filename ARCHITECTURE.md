@@ -44,7 +44,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** (manual review; re-review owed) |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
-| `kit/intern/kit_core.c` (anim, popup placement, drag toggles, custom-node input, touch/IME/gestures) | `kit/` | todo (with their classes) |
+| `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
+| `kit/intern/kit_core.c` (popup placement, drag toggles, custom-node input, touch/IME/gestures, image polling) | `kit/` | todo (with their classes) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
@@ -153,9 +154,9 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `char keysym[32]` truncation is not reproduced: Go keysyms are
     full strings (only keysyms of 32+ bytes differ). The menu title is
     `""` where the C passes NULL for an empty label.
-28. **Input: the scrollbar alpha fade (`region_scroll_update_alpha`)** is
-    deferred with the scrollbar drawing; the region scroll itself
-    (wheel target walk, `ScrollTake` remainder, `ScrollAtEnd`) is ported.
+28. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
+    called from motion); the region scroll itself (wheel target walk,
+    `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
 29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
 30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
@@ -235,8 +236,7 @@ From AGENTS.md port order. Mark only what is truly done.
    assignment, the move-to rounding, the global view-watcher counter,
    the 128-notify cap, the unconditional host request, and the
    clamp-before-compare in the value/color setters. Deferred within
-   the phase: the animation list (with the panel classes that use
-   it) and popup placement (with its class).
+   the phase: popup placement (with its class).
 5. **kit input rules** — **done, reviewed**: `hit_all`/`set_hover`/
    `update_cursor`, press with the double-click window, drag threshold,
    release with the menu drag-pick and continuous warp-back, cancel and
@@ -244,8 +244,8 @@ From AGENTS.md port order. Mark only what is truly done.
    keys, modal, popup top, class handlers, bindings, undo keys), the
    wheel walk and region scroll, the context-menu walk, raw events,
    `BK_bind`/`ComboMatches`, and the tooltip timing. Deferred with their
-   ports: custom nodes, touch, IME, gestures, drag toggles, the menu
-   opening hook, and the scrollbar fade. Two review passes fixed the
+   ports: custom nodes, touch, IME, gestures, drag toggles and the menu
+   opening hook. Two review passes fixed the
    timer's custom constant, the keysym fold, the 16-item context cap,
    the monotonic clock, `end_edit`'s edit pointer and the colour
    setter's relayout; the views fixes above were re-verified with it.
@@ -256,7 +256,9 @@ From AGENTS.md port order. Mark only what is truly done.
    swatch/scroll/tab/tooltip backs) are ported in `kit/draw.go` with
    hand-derived color pins and pixel-sampled primitive tests; the icon
    layer (781 SVG icons via oksvg, BUI's vector icons, text+icon
-   placement, underline, text shadow) is in `kit/icons.go`. Remaining:
+   placement, underline, text shadow) is in `kit/icons.go`; the frame
+   loop (Configure/Render/damage regions), the region scrollbar and the
+   animation list are in `kit/render.go`/`kit/anim.go`. Remaining:
    masked text, then the widget classes of `kit_widgets.c`
    (containers/panels/tabs/scroll, the value widgets,
    dropdown/enum/swatch/popover/menubar/meter).
