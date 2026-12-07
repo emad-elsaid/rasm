@@ -107,6 +107,43 @@ func PanelBody(panel *kit.Node) *kit.Node {
 	return body
 }
 
+// PanelTitle is Python's Panel.title.
+func PanelTitle(panel *kit.Node) string {
+	if panel == nil || panel.Type() != "panel" {
+		return ""
+	}
+	return panel.Text
+}
+
+// PanelCollapsed is Python's Panel.collapsed.
+func PanelCollapsed(panel *kit.Node) bool {
+	return panel != nil && panel.Flags&kit.NFCollapsed != 0
+}
+
+// SetPanelCollapsed is Python's Panel.collapsed setter.
+func SetPanelCollapsed(panel *kit.Node, collapsed bool) {
+	if panel != nil {
+		kit.SetNum(panel, "collapsed", onOff(collapsed))
+	}
+}
+
+// TogglePanel flips the panel's open state: Python's Panel.toggle.
+func TogglePanel(panel *kit.Node) {
+	SetPanelCollapsed(panel, !PanelCollapsed(panel))
+}
+
+// PanelPinned is Python's Panel.pinned.
+func PanelPinned(panel *kit.Node) bool {
+	return panel != nil && panel.Flags&kit.NFPinned != 0
+}
+
+// SetPanelPinned is Python's Panel.pinned setter.
+func SetPanelPinned(panel *kit.Node, pinned bool) {
+	if panel != nil {
+		kit.SetNum(panel, "pinned", onOff(pinned))
+	}
+}
+
 // Tab is one Tabs page.
 type Tab struct {
 	Title string
@@ -142,6 +179,34 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Current) }})
 	}
 	return n
+}
+
+// TabsCurrent is Python's Tabs.current.
+func TabsCurrent(tabs *kit.Node) int {
+	if tabs == nil {
+		return 0
+	}
+	return tabs.Current
+}
+
+// TabsTitles is Python's Tabs.titles.
+func TabsTitles(tabs *kit.Node) []string {
+	if tabs == nil {
+		return nil
+	}
+	return append([]string(nil), tabs.Items.V...)
+}
+
+// TabsSelect shows page i and calls its OnChange, as Python's
+// Tabs.select does; out-of-range and unchanged indexes do nothing.
+func TabsSelect(tabs *kit.Node, i int) {
+	if tabs == nil || i == tabs.Current || i < 0 || i >= len(tabs.Kids) {
+		return
+	}
+	kit.SetNum(tabs, "current", float64(i))
+	if h := handlerOf(tabs); h != nil && h.change != nil {
+		h.change(tabs)
+	}
 }
 
 // SideTab is one SideTabs page; Group starts a new tab group, as None

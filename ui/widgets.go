@@ -5,8 +5,26 @@
 package ui
 
 import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/kit"
 )
+
+// EvalNumber is the Python binding's eval_number: Blender-style number
+// input such as "2*pi", "1/3 + 2^2" or "sqrt(2)". It reports false when
+// the text is not an expression or its result is not finite.
+func EvalNumber(text string) (float64, bool) {
+	e := core.ParseExpr(text, nil)
+	if !e.IsValid() {
+		return 0, false
+	}
+	v, status := e.Eval(nil)
+	if status != core.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0, false
+	}
+	return v, true
+}
 
 // LabelOpts is Label.
 type LabelOpts struct {
@@ -196,6 +214,22 @@ type NumberOpts struct {
 // NumberField is Blender's scrubbable number field.
 func NumberField(label string, value float64, o NumberOpts) *kit.Node {
 	return numberNode("number", label, value, o)
+}
+
+// Int is NumberField for a Go int: the field starts integer (step 1,
+// precision 0), the Python binding's inference from isinstance(value, int).
+func Int(label string, value int, o NumberOpts) *kit.Node {
+	o.Integer = true
+	return NumberField(label, float64(value), o)
+}
+
+// Num is NumberField for an int or a float64: an int value starts an
+// integer field, as Python's isinstance(value, int) inference does.
+func Num[T int | float64](label string, value T, o NumberOpts) *kit.Node {
+	if _, ok := any(value).(int); ok {
+		o.Integer = true
+	}
+	return NumberField(label, float64(value), o)
 }
 
 // NumberSlider is a number field that fills with its value.

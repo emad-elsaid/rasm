@@ -1,0 +1,580 @@
+// Data views: Blender's UI list, tree view and grid view, and the File
+// Browser. The node classes live in kit (lists.go, filebrowser.go); this
+// file maps the Python binding's constructor arguments and callbacks.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package ui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// ListViewOpts is ListView.
+type ListViewOpts struct {
+	Opts
+	Rows     int      // visible rows; 0 keeps Python's 5
+	Icons    []string // parallel to the items
+	OnChange func(index int)
+	OnRename func(index int, name string)
+}
+
+// ListView is Blender's UI list: wheel scrolls, arrows select,
+// double-click or F2 renames. Value is the selected index.
+func ListView(items []string, value int, o ListViewOpts) *kit.Node {
+	n := kit.NewNode("list")
+	o.Opts.apply(n)
+	rows := o.Rows
+	if rows <= 0 {
+		rows = 5
+	}
+	kit.SetNum(n, "rows", float64(rows))
+	kit.SetStrs(n, "items", items)
+	if len(o.Icons) > 0 {
+		kit.SetStrs(n, "icons", o.Icons)
+	}
+	kit.SetNum(n, "value", float64(value))
+	if o.OnChange != nil || o.OnRename != nil {
+		cb, ren := o.OnChange, o.OnRename
+		On(n, Handlers{
+			Change: func(n *kit.Node) {
+				if cb != nil {
+					cb(int(n.Value))
+				}
+			},
+			Rename: func(n *kit.Node, index int, text string) {
+				if ren != nil {
+					ren(index, text)
+				}
+			},
+		})
+	}
+	return n
+}
+
+// ListScroll is Python's ListView.scroll.
+func ListScroll(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return n.Scroll
+}
+
+// ListEditing is Python's ListView.editing.
+func ListEditing(n *kit.Node) bool {
+	return n != nil && n.Edit != nil
+}
+
+// TreeItem is one tree row: Python's TreeItem. Data is the caller's
+// payload; Toggles mirrors the per-column states the view pushes down.
+type TreeItem struct {
+	*kit.TreeItem
+	Data    any
+	Toggles map[string]bool
+}
+
+// TreeItemOpts is NewTreeItem.
+type TreeItemOpts struct {
+	Icon     string
+	Expanded *bool // nil keeps Python's default open
+	Data     any
+	Toggles  map[string]bool
+}
+
+// NewTreeItem builds a tree row and its children.
+func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
+	it := &TreeItem{
+		TreeItem: kit.NewTreeItem(label, kit.IconsLookup(o.Icon)),
+		Data:     o.Data,
+		Toggles:  map[string]bool{},
+	}
+	it.SetRef(it)
+	if o.Expanded != nil {
+		it.Set("expanded", onOff(*o.Expanded))
+	}
+	for k, v := range o.Toggles {
+		it.Toggles[k] = v
+	}
+	it.Add(children...)
+	return it
+}
+
+// Add appends children and returns the item, as Python's TreeItem.add.
+func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
+	if t == nil {
+		return nil
+	}
+	for _, c := range children {
+		if c != nil {
+			c.SetRef(c)
+			t.TreeItem.Add(c.TreeItem)
+		}
+	}
+	return t
+}
+
+// SetExpanded folds or opens the row.
+func (t *TreeItem) SetExpanded(v bool) {
+	if t != nil {
+		t.Set("expanded", onOff(v))
+	}
+}
+
+// IsExpanded is Python's TreeItem.expanded.
+func (t *TreeItem) IsExpanded() bool {
+	return t != nil && t.Expanded
+}
+
+// Outliner toggle columns and their (off, on) icons, as views.py.
+var treeToggleIcons = map[string][2]string{
+	"hide":   {"HIDE_OFF", "HIDE_ON"},
+	"select": {"RESTRICT_SELECT_OFF", "RESTRICT_SELECT_ON"},
+	"render": {"RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
+	"lock":   {"UNLOCKED", "LOCKED"},
+}
+
+// TreeViewOpts is TreeView.
+type TreeViewOpts struct {
+	Opts
+	Rows     int      // visible rows; 0 keeps Python's 8
+	Columns  []string // outliner toggle columns: hide, select, render, lock
+	OnChange func(item *TreeItem)
+	OnToggle func(item *TreeItem, column string, value bool)
+	OnRename func(item *TreeItem, name string)
+}
+
+// TreeView is Blender's outliner. Arrows expand, double-click or F2
+// renames, the toggle columns are clicked or dragged.
+func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
+	n := kit.NewNode("tree")
+	o.Opts.apply(n)
+	rows := o.Rows
+	if rows <= 0 {
+		rows = 8
+	}
+	kit.SetNum(n, "rows", float64(rows))
+	icons := make([]string, 0, 2*len(o.Columns))
+	for _, c := range o.Columns {
+		pair, ok := treeToggleIcons[c]
+		if !ok {
+			pair = [2]string{"CHECKMARK", "X"}
+		}
+		icons = append(icons, pair[0], pair[1])
+	}
+	if len(icons) > 0 {
+		kit.SetStrs(n, "icons", icons)
+	}
+	items := make([]*kit.TreeItem, 0, len(roots))
+	for _, r := range roots {
+		if r == nil {
+			continue
+		}
+		treePushToggles(r, o.Columns)
+		r.SetRef(r)
+		items = append(items, r.TreeItem)
+	}
+	kit.TreeSetRoots(n, items)
+	if o.OnChange != nil || o.OnToggle != nil || o.OnRename != nil {
+		cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
+		On(n, Handlers{
+			Change: func(n *kit.Node) {
+				if cb != nil {
+					cb(itemOf(n, kit.TreeSelected(n)))
+				}
+			},
+			TreeToggle: func(n *kit.Node, ref any, col int, value bool) {
+				item := itemOfRef(ref)
+				name := colName(o.Columns, col)
+				if item != nil {
+					if item.Toggles == nil {
+						item.Toggles = map[string]bool{}
+					}
+					item.Toggles[name] = value
+				}
+				if tog != nil {
+					tog(item, name, value)
+				}
+			},
+			Rename: func(n *kit.Node, row int, text string) {
+				if ren != nil {
+					ren(itemOf(n, kit.TreeRow(n, row)), text)
+				}
+			},
+		})
+	}
+	return n
+}
+
+// treePushToggles writes every item's named toggles into its column bits.
+func treePushToggles(t *TreeItem, columns []string) {
+	if t == nil {
+		return
+	}
+	t.SetRef(t)
+	for k, name := range columns {
+		t.Set("toggle"+itoa(k), onOff(t.Toggles[name]))
+	}
+	for i := 0; i < t.ChildCount(); i++ {
+		treePushToggles(wrapperOf(t.Child(i)), columns)
+	}
+}
+
+// wrapperOf is the Go wrapper on a kit item's ref.
+func wrapperOf(it *kit.TreeItem) *TreeItem {
+	if it == nil {
+		return nil
+	}
+	w, _ := it.Ref().(*TreeItem)
+	return w
+}
+
+func itemOfRef(ref any) *TreeItem {
+	w, _ := ref.(*TreeItem)
+	return w
+}
+
+// itemOf prefers the event's item, then the row's.
+func itemOf(n *kit.Node, it *kit.TreeItem) *TreeItem {
+	if w := wrapperOf(it); w != nil {
+		return w
+	}
+	if w := wrapperOf(kit.TreeSelected(n)); w != nil {
+		return w
+	}
+	return nil
+}
+
+func colName(columns []string, i int) string {
+	if i >= 0 && i < len(columns) {
+		return columns[i]
+	}
+	return itoa(i)
+}
+
+func itoa(i int) string {
+	if i == 0 {
+		return "0"
+	}
+	var b [20]byte
+	p := len(b)
+	neg := i < 0
+	if neg {
+		i = -i
+	}
+	for i > 0 {
+		p--
+		b[p] = byte('0' + i%10)
+		i /= 10
+	}
+	if neg {
+		p--
+		b[p] = '-'
+	}
+	return string(b[p:])
+}
+
+// SelectedTreeItem is the selected row's wrapper, or nil.
+func SelectedTreeItem(n *kit.Node) *TreeItem {
+	if n == nil {
+		return nil
+	}
+	return wrapperOf(kit.TreeSelected(n))
+}
+
+// SelectTreeItem selects an item and returns the row index, or -1.
+func SelectTreeItem(n *kit.Node, item *TreeItem) int {
+	if n == nil || item == nil {
+		return -1
+	}
+	kit.TreeSelect(n, item.TreeItem)
+	for i := 0; i < kit.TreeRowCount(n); i++ {
+		if kit.TreeRow(n, i) == item.TreeItem {
+			return i
+		}
+	}
+	return -1
+}
+
+// TreeRowCount is Python's TreeView.row_count.
+func TreeRowCount(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return kit.TreeRowCount(n)
+}
+
+// TreeRowRect is the visible row's rect.
+func TreeRowRect(n *kit.Node, row int) kit.Rect {
+	if n == nil {
+		return kit.Rect{}
+	}
+	return kit.TreeRowRect(n, row)
+}
+
+// TreeRowAt is the visible row's item wrapper, or nil.
+func TreeRowAt(n *kit.Node, row int) *TreeItem {
+	if n == nil {
+		return nil
+	}
+	return wrapperOf(kit.TreeRow(n, row))
+}
+
+// GridItem is one grid tile: a label with an icon or an RGBA preview.
+// A non-nil Color wins over Icon, as a tuple preview does in Python.
+type GridItem struct {
+	Label string
+	Icon  string
+	Color *Color
+}
+
+// GridViewOpts is GridView.
+type GridViewOpts struct {
+	Opts
+	Tile       float64 // widget units per tile; 0 keeps Python's 4
+	Rows       float64 // tile rows of height; 0 keeps Python's 2
+	OnChange   func(index int)
+	OnActivate func(index int)
+}
+
+// GridView is Blender's preview-tile grid; double-click or Return
+// activates a tile.
+func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
+	n := kit.NewNode("gridview")
+	o.Opts.apply(n)
+	tile, rows := o.Tile, o.Rows
+	if tile <= 0 {
+		tile = 4
+	}
+	if rows <= 0 {
+		rows = 2
+	}
+	kit.SetNum(n, "tile", tile)
+	kit.SetNum(n, "height", rows)
+	labels := make([]string, len(items))
+	icons := make([]string, len(items))
+	colors := make([][4]float32, len(items))
+	for i, it := range items {
+		labels[i] = it.Label
+		icons[i] = it.Icon
+		if it.Color != nil {
+			colors[i] = [4]float32(*it.Color)
+		}
+	}
+	kit.SetStrs(n, "items", labels)
+	kit.GridviewSetColors(n, colors)
+	if len(icons) > 0 {
+		kit.SetStrs(n, "icons", icons)
+	}
+	kit.SetNum(n, "value", float64(value))
+	if o.OnChange != nil || o.OnActivate != nil {
+		cb, act := o.OnChange, o.OnActivate
+		On(n, Handlers{
+			Change: func(n *kit.Node) {
+				if cb != nil {
+					cb(int(n.Value))
+				}
+			},
+			Activate: func(n *kit.Node, index int) {
+				if act != nil {
+					act(index)
+				}
+			},
+		})
+	}
+	return n
+}
+
+// GridTileRect mirrors the kit's tile layout, as Python's tile_rect.
+func GridTileRect(n *kit.Node, i int) kit.Rect {
+	if n == nil {
+		return kit.Rect{}
+	}
+	u := kit.Unit()
+	t := roundTo(float64(n.Tile) * float64(u))
+	pad := kit.Pad()
+	cols := (n.W - pad) / (t + pad)
+	if cols < 1 {
+		cols = 1
+	}
+	gap := float64(n.W-cols*t) / float64(cols+1)
+	r, c := i/cols, i%cols
+	x := n.X + roundTo(gap+float64(c)*(float64(t)+gap))
+	return kit.R(x, n.Y+pad+r*(t+pad), t, t)
+}
+
+// GridRowCount is Python's GridView rows of height.
+func GridRowCount(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return int(n.HeightUnits)
+}
+
+// FileBrowserOpts is FileBrowser.
+type FileBrowserOpts struct {
+	Opts
+	File     string
+	Mode     kit.FBMode // Python's "open", "save" or "directory"
+	Multiple bool
+	Filters  []string // "Label\tpattern ..." entries
+	Button   string
+	OnChange func(directory string)
+	OnSubmit func(paths []string)
+}
+
+// FileBrowser is Blender's File Browser composite. It fills the rect it
+// gets; browsing reads the real file system. OnSubmit gets the chosen
+// paths, or an empty slice when cancelled.
+func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
+	n := kit.NewNode("filebrowser")
+	o.Opts.apply(n)
+	kit.SetNum(n, "mode", float64(o.Mode))
+	if o.Multiple {
+		kit.SetNum(n, "multiple", 1)
+	}
+	if len(o.Filters) > 0 {
+		kit.SetStrs(n, "filters", o.Filters)
+	}
+	if o.Button != "" {
+		kit.SetStr(n, "button", o.Button)
+	}
+	if directory != "" {
+		kit.SetStr(n, "dir", expandUser(directory))
+	}
+	if o.File != "" {
+		kit.SetStr(n, "file", o.File)
+	}
+	if o.OnChange != nil || o.OnSubmit != nil {
+		ch, sub := o.OnChange, o.OnSubmit
+		On(n, Handlers{
+			Change: func(n *kit.Node) {
+				if ch != nil {
+					dir, _ := kit.GetStr(n, "dir")
+					ch(dir)
+				}
+			},
+			Submit: func(n *kit.Node, a, b float64) {
+				if sub != nil {
+					if a > 0 {
+						sub(FileBrowserResult(n))
+					} else {
+						sub([]string{})
+					}
+				}
+			},
+		})
+	}
+	return n
+}
+
+// expandUser is os.path.expanduser for a leading "~".
+func expandUser(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, path[2:])
+}
+
+// FileBrowserDirectory is Python's FileBrowser.directory.
+func FileBrowserDirectory(n *kit.Node) string {
+	if n == nil {
+		return ""
+	}
+	s, _ := kit.GetStr(n, "dir")
+	return s
+}
+
+// SetFileBrowserDirectory navigates to path; a different folder reports
+// a change, as Python's setter does.
+func SetFileBrowserDirectory(n *kit.Node, path string) {
+	if n == nil {
+		return
+	}
+	path = expandUser(path)
+	if path != FileBrowserDirectory(n) {
+		kit.SetStr(n, "dir", path)
+	}
+}
+
+// FileBrowserFile is Python's FileBrowser.file.
+func FileBrowserFile(n *kit.Node) string {
+	if n == nil {
+		return ""
+	}
+	s, _ := kit.GetStr(n, "file")
+	return s
+}
+
+// SetFileBrowserFile is Python's FileBrowser.file setter.
+func SetFileBrowserFile(n *kit.Node, name string) {
+	if n != nil {
+		kit.SetStr(n, "file", name)
+	}
+}
+
+// FileBrowserHidden reports whether hidden entries are shown.
+func FileBrowserHidden(n *kit.Node) bool {
+	return n != nil && kit.GetNum(n, "hidden") != 0
+}
+
+// SetFileBrowserHidden shows or hides hidden entries.
+func SetFileBrowserHidden(n *kit.Node, show bool) {
+	if n != nil {
+		kit.SetNum(n, "hidden", onOff(show))
+	}
+}
+
+// FileBrowserState is 0 browsing, 1 chosen, -1 cancelled.
+func FileBrowserState(n *kit.Node) kit.FBState {
+	if n == nil {
+		return kit.FBStateBrowsing
+	}
+	return kit.FBState(kit.GetNum(n, "state"))
+}
+
+// FileBrowserResult is the chosen paths (empty until chosen).
+func FileBrowserResult(n *kit.Node) []string {
+	if n == nil {
+		return nil
+	}
+	count := kit.StrsCount(n, "result")
+	out := make([]string, 0, count)
+	for i := 0; i < count; i++ {
+		if s, ok := kit.StrsAt(n, "result", i); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// FileBrowserExecute presses the execute button (Open / Save / Select
+// Folder), as Python's execute does.
+func FileBrowserExecute(n *kit.Node) {
+	if n != nil {
+		kit.SetNum(n, "execute", 1)
+	}
+}
+
+// FileBrowserCancel presses Cancel.
+func FileBrowserCancel(n *kit.Node) {
+	if n != nil {
+		kit.SetNum(n, "cancel", 1)
+	}
+}
+
+// FileBrowserRefresh reads the folder again.
+func FileBrowserRefresh(n *kit.Node) {
+	if n != nil {
+		kit.SetNum(n, "refresh", 1)
+	}
+}

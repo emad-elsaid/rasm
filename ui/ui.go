@@ -34,10 +34,26 @@
 // context from the registry; bind again to resume. Handlers live on
 // their node's Ref slot, so their lifetime follows the tree.
 //
+// # Components
+//
+// Beyond the widgets and containers, the facade carries the Python
+// binding's data views (ListView, TreeView, GridView, FileBrowser), the
+// node editor (GraphNode, NodeEditor), Popover, ColorPicker and App.
+// Handlers carries every event kind a node can receive, and wrappers
+// install the typed callbacks their Python component defines.
+//
+// # Screens
+//
+// The kit has no screen, area or region classes yet (only the sidebar
+// and area header widgets), so Screen, Area, Region and Editor have no
+// facade here; they arrive with the kit backend.
+//
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
 
 import (
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -69,6 +85,19 @@ type Opts struct {
 	Fill     bool    // grow into the spare height of a column
 	Disabled bool    // start disabled
 	Hidden   bool    // start hidden
+
+	// Python's motion props, kept as metadata only until kit tweens props.
+	// TODO(motion): mount Initial/Animate/Transition on the kit engine.
+	Initial    map[string]any
+	Animate    map[string]any
+	Transition map[string]any
+}
+
+// Motion is the metadata Opts stores for a component's motion props.
+type Motion struct {
+	Initial    map[string]any
+	Animate    map[string]any
+	Transition map[string]any
 }
 
 func (o Opts) apply(n *kit.Node) {
@@ -88,6 +117,9 @@ func (o Opts) apply(n *kit.Node) {
 	}
 	if o.Hidden {
 		kit.SetNum(n, "visible", 0)
+	}
+	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
+		setMotion(n, &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition})
 	}
 }
 
@@ -119,12 +151,68 @@ func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
 
 // -- events ------------------------------------------------------------
 
+// handler is the callbacks a node carries in its Ref slot. Every field
+// follows one event kind of the Python binding's _on_event.
 type handler struct {
-	click  func()
-	change func(*kit.Node)
-	toggle func(bool)
-	pin    func(bool)
-	move   func(from, to int)
+	click      func()
+	change     func(*kit.Node)
+	changeArgs func(*kit.Node, float64, float64) // the raw A/B of EvChange
+	toggle     func(bool)
+	pin        func(bool)
+	move       func(from, to int)
+	treeToggle func(*kit.Node, any, int, bool)
+	rename     func(*kit.Node, int, string)
+	activate   func(*kit.Node, int)
+	submit     func(*kit.Node, float64, float64)
+	browse     func(*kit.Node)
+	view       func(*kit.Node)
+	scroll     func(*kit.Node, int, float64)
+	configure  func(*kit.Node, int, int)
+	area       func(*kit.Node, int, int)
+	resize     func(*kit.Node, int, bool)
+	gesture    func(*kit.Node, int, float64)
+	key        func(*kit.Node, string, string, int)
+	wheel      func(*kit.Node, float64, int)
+	motion     *Motion
+}
+
+// Handlers is the typed event set On installs on a node; the shape of
+// the Python binding's Component._on_event and its subclasses.
+type Handlers struct {
+	Click      func()                               // EvClick
+	Change     func(*kit.Node)                      // EvChange
+	ChangeArgs func(*kit.Node, float64, float64)    // EvChange with A/B
+	Toggle     func(bool)                           // EvChange's open state (panels)
+	Pin        func(bool)                           // EvToggle with A < 0
+	Move       func(from, to int)                   // EvMove
+	TreeToggle func(*kit.Node, any, int, bool)      // EvToggle's column
+	Rename     func(*kit.Node, int, string)         // EvRename
+	Activate   func(*kit.Node, int)                 // EvActivate
+	Submit     func(*kit.Node, float64, float64)    // EvSubmit
+	Browse     func(*kit.Node)                      // EvBrowse
+	View       func(*kit.Node)                      // EvView
+	Scroll     func(*kit.Node, int, float64)        // EvScroll
+	Configure  func(*kit.Node, int, int)            // EvConfigure
+	Area       func(*kit.Node, int, int)            // EvArea
+	Resize     func(*kit.Node, int, bool)           // EvResize
+	Gesture    func(*kit.Node, int, float64)        // EvGesture
+	Key        func(*kit.Node, string, string, int) // EvKey's text, keysym and mods
+	Wheel      func(*kit.Node, float64, int)        // EvWheel's delta and mods
+}
+
+// On makes h the node's callbacks, as the Python binding's
+// Component._on_event does. A nil node is ignored.
+func On(n *kit.Node, h Handlers) {
+	if n == nil {
+		return
+	}
+	attach(n, &handler{
+		click: h.Click, change: h.Change, changeArgs: h.ChangeArgs, toggle: h.Toggle,
+		pin: h.Pin, move: h.Move, treeToggle: h.TreeToggle, rename: h.Rename,
+		activate: h.Activate, submit: h.Submit, browse: h.Browse, view: h.View,
+		scroll: h.Scroll, configure: h.Configure, area: h.Area, resize: h.Resize,
+		gesture: h.Gesture, key: h.Key, wheel: h.Wheel,
+	})
 }
 
 type binding struct {
@@ -138,9 +226,33 @@ var (
 )
 
 func attach(n *kit.Node, h *handler) {
-	if n != nil {
-		n.SetRef(h)
+	if n == nil {
+		return
 	}
+	if old, ok := n.RefOf().(*handler); ok && old != nil && h.motion == nil {
+		h.motion = old.motion
+	}
+	n.SetRef(h)
+}
+
+// MotionOf is the motion metadata Opts stored on n, or nil when it has
+// none. The TODO(motion) hook reads it once the kit tweens props.
+func MotionOf(n *kit.Node) *Motion {
+	if h := handlerOf(n); h != nil {
+		return h.motion
+	}
+	return nil
+}
+
+func setMotion(n *kit.Node, m *Motion) {
+	if n == nil {
+		return
+	}
+	if h, ok := n.RefOf().(*handler); ok && h != nil {
+		h.motion = m
+		return
+	}
+	n.SetRef(&handler{motion: m})
 }
 
 func handlerOf(n *kit.Node) *handler {
@@ -170,7 +282,7 @@ func Bind(ctx *kit.Context) {
 		active := b.active
 		boundMu.Unlock()
 		if active {
-			dispatch(n, kind, a, c)
+			dispatch(n, kind, ref, a, c)
 		}
 		if b.prev != nil {
 			b.prev(n, kind, ref, a, c)
@@ -194,7 +306,20 @@ func Unbind(ctx *kit.Context) {
 	boundMu.Unlock()
 }
 
-func dispatch(n *kit.Node, kind int, a, b float64) {
+func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
+	if kind == kit.EvCall {
+		// a Bind hotkey or a menu item's Ref is the callable itself
+		switch fn := ref.(type) {
+		case func():
+			if fn != nil {
+				fn()
+			}
+		case func(any):
+			if fn != nil {
+				fn(n)
+			}
+		}
+	}
 	h := handlerOf(n)
 	if h == nil {
 		return
@@ -208,18 +333,156 @@ func dispatch(n *kit.Node, kind int, a, b float64) {
 		if h.change != nil {
 			h.change(n)
 		}
+		if h.changeArgs != nil {
+			h.changeArgs(n, a, b)
+		}
 		if h.toggle != nil {
 			h.toggle(a != 0)
 		}
 	case kit.EvToggle:
-		if h.pin != nil && a < 0 {
-			h.pin(b != 0)
+		if a < 0 {
+			if h.pin != nil {
+				h.pin(b != 0)
+			}
+		} else if h.treeToggle != nil {
+			h.treeToggle(n, ref, int(a), b != 0)
 		}
 	case kit.EvMove:
 		if h.move != nil {
 			h.move(int(a), int(b))
 		}
+	case kit.EvRename:
+		if h.rename != nil {
+			i := int(a)
+			h.rename(n, i, eventText(n, i))
+		}
+	case kit.EvActivate:
+		if h.activate != nil {
+			h.activate(n, int(a))
+		}
+	case kit.EvSubmit:
+		if h.submit != nil {
+			h.submit(n, a, b)
+		}
+	case kit.EvBrowse:
+		if h.browse != nil {
+			h.browse(n)
+		}
+	case kit.EvView:
+		if h.view != nil {
+			h.view(n)
+		}
+	case kit.EvScroll:
+		if h.scroll != nil {
+			h.scroll(n, int(a), b)
+		}
+	case kit.EvConfigure:
+		if h.configure != nil {
+			h.configure(n, int(a), int(b))
+		}
+	case kit.EvArea:
+		if h.area != nil {
+			h.area(n, int(a), int(b))
+		}
+	case kit.EvResize:
+		if h.resize != nil {
+			h.resize(n, int(a), b != 0)
+		}
+	case kit.EvGesture:
+		if h.gesture != nil {
+			h.gesture(n, gestureKind(ref), a)
+		}
+	case kit.EvKey:
+		if h.key != nil && n != nil {
+			text, keysym := splitRaw(ref, "\t")
+			h.key(n, text, keysym, int(a))
+		}
+	case kit.EvWheel:
+		if h.wheel != nil {
+			h.wheel(n, a, rawMods(ref))
+		}
 	}
+}
+
+// eventText is the text a rename reports: a tree row's label or the
+// list item already renamed in the node.
+func eventText(n *kit.Node, index int) string {
+	if n == nil {
+		return ""
+	}
+	if n.Type() == "tree" {
+		if it := kit.TreeRow(n, index); it != nil {
+			return it.Label()
+		}
+		return ""
+	}
+	if index >= 0 && index < len(n.Items.V) {
+		return n.Items.V[index]
+	}
+	return ""
+}
+
+// splitRaw is the "text\tkeysym" raw-key ref.
+func splitRaw(ref any, sep string) (string, string) {
+	s, _ := ref.(string)
+	if i := strings.Index(s, sep); i >= 0 {
+		return s[:i], s[i+len(sep):]
+	}
+	return "", s
+}
+
+// rawMods is the first field of a raw event's ref ("mods button ...").
+func rawMods(ref any) int {
+	s, _ := ref.(string)
+	if f := strings.Fields(s); len(f) > 0 {
+		v, _ := strconv.Atoi(f[0])
+		return v
+	}
+	return 0
+}
+
+// gestureKind is EvGesture's ref "mods kind x y" -> kind.
+func gestureKind(ref any) int {
+	s, _ := ref.(string)
+	if f := strings.Fields(s); len(f) > 1 {
+		v, _ := strconv.Atoi(f[1])
+		return v
+	}
+	return 0
+}
+
+// Replace puts new where old is among parent's children and returns new,
+// or nil when old is not a child. A new node already in the tree moves
+// here, so the index is counted without it first: Python's
+// Component.replace.
+func Replace(parent, old, new *kit.Node) *kit.Node {
+	if parent == nil || old == nil || new == nil || old == new || new == parent {
+		return nil
+	}
+	for p := parent.Parent; p != nil; p = p.Parent {
+		if p == new {
+			return nil
+		}
+	}
+	index, at := -1, 0
+	for _, c := range parent.Kids {
+		if c == new {
+			continue
+		}
+		if c == old {
+			index = at
+		}
+		at++
+	}
+	if index < 0 {
+		return nil
+	}
+	if new.Parent != nil {
+		new.Parent.Remove(new)
+	}
+	parent.Remove(old)
+	parent.AddAt(new, index)
+	return new
 }
 
 // Click invokes n's OnClick as the Python Button.click does, when n is
