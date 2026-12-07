@@ -388,7 +388,7 @@ func panelDraw(n *Node) {
 	Icon(IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &activeTheme.Text, alpha, 0)
 	tx := panelTitleX(n)
 	if n.Icon != 0 {
-		Icon(n.Icon, tx+isz*0.5, float32(n.Y+hh)*0.5, nil, 1, 0)
+		Icon(n.Icon, tx+isz*0.5, float32(n.Y)+float32(hh)*0.5, nil, 1, 0)
 		tx += isz + 0.25*uu
 	}
 	// title: panel-title shadow for panels, widget style for sub-panels;
@@ -409,7 +409,7 @@ func panelDraw(n *Node) {
 	if n.Flags&NFPinned != 0 && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
 		Icon(IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
-			float32(n.Y+hh)*0.5, &activeTheme.Text, 1, 0)
+			float32(n.Y)+float32(hh)*0.5, &activeTheme.Text, 1, 0)
 	}
 	if !sub {
 		// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
@@ -418,7 +418,7 @@ func panelDraw(n *Node) {
 			ga *= fmaxf((float32(n.W)-uu)/(4*uu), 0)
 		}
 		Icon(IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
-			float32(n.Y+hh)*0.5, &activeTheme.Text, ga, 0)
+			float32(n.Y)+float32(hh)*0.5, &activeTheme.Text, ga, 0)
 		// panel_draw_border: the outline around the panel
 		c := RGBA(activeTheme.PanelOutline)
 		if c[3] > 0 {
