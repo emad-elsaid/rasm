@@ -91,3 +91,14 @@ func TestMaskedText(t *testing.T) {
 	require.Equal(t, "•••", MaskText("abc", 3, "•"))
 	require.Equal(t, "••", MaskText("aé", 3, "•")) // one mask per rune, not byte
 }
+
+func TestTeDrawCaret(t *testing.T) {
+	r := drawRig(80, 24)
+	te := NewTextEdit("", false)
+	rect := R(0, 0, 80, 24)
+	TeDraw(te, &rect, activeTheme.Text)
+	cur := RGBA(activeTheme.Cursor)
+	x := rect.Xmin + Pad()
+	px := pixel(r, x, rect.Ymin+rect.H()/2)
+	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
+}

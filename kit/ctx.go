@@ -142,6 +142,13 @@ func (ctx *Context) forget(subtree *Node) {
 	if ctx.LastClickNode != nil && ctx.LastClickNode.IsWithin(subtree) {
 		ctx.LastClickNode = nil
 	}
+	for i := 0; i < len(ctx.Multi); i++ {
+		if ctx.Multi[i].IsWithin(subtree) {
+			ctx.Multi = ctx.Multi[:0]
+			ctx.MultiStart = ctx.MultiStart[:0]
+			break
+		}
+	}
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
 		if ctx.Anim[i].IsWithin(subtree) {
 			last := len(ctx.Anim) - 1

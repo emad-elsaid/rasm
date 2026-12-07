@@ -129,12 +129,17 @@ func numberBeginText(n *Node) {
 	beginEdit(n, formatNumber(n, n.Value), true)
 }
 
-// beginEdit is bk_begin_edit: another field's edit confirms first.
+// beginEdit is bk_begin_edit: another field's edit confirms first, but
+// the C leaves that field's edit pointer in place.
 func beginEdit(n *Node, text string, selectAll bool) {
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
 		// bk_ime_commit: the IME composition port is deferred
-		ctx.endEdit(true)
+		f := ctx.Focus
+		ctx.Focus = nil
+		if f.Class.FinishEdit != nil {
+			f.Class.FinishEdit(f, true)
+		}
 	}
 	n.Edit = NewTextEdit(text, selectAll)
 	n.Edit.Mask = n.Mask

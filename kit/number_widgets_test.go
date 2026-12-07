@@ -83,7 +83,8 @@ func TestNumberSnap(t *testing.T) {
 	float.Vmin, float.Vmax = 0, 1
 	require.InDelta(t, 0.4, snap(float, 0.37, Ctrl), 1e-12)
 	require.InDelta(t, 0.37, snap(float, 0.37, Ctrl|Shift), 1e-12)
-	require.InDelta(t, 1.0, snap(float, 1.0, Ctrl), 1e-12, "a limit never snaps")
+	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
+	require.InDelta(t, 1.04, snap(float, 1.04, Ctrl), 1e-12, "a limit never snaps")
 
 	wide := NewNode("number")
 	wide.Vmin, wide.Vmax = 0, 100
@@ -216,4 +217,60 @@ func TestNumberAndSliderDraw(t *testing.T) {
 	sl.Value = -1
 	sl.Class.Draw(sl)
 	require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
+}
+
+func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
+	SetAnimations(false)
+	defer SetAnimations(true)
+	a := NewNode("number")
+	b := NewNode("number")
+	for _, n := range []*Node{a, b} {
+		n.Vmin, n.Vmax = 0, 100
+	}
+	a.Value, b.Value = 10, 20
+	root := NewNode("column")
+	a.Text = "A"
+	b.Text = "B"
+	root.Add(a)
+	root.Add(b)
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 200
+	ctx.Layout()
+
+	require.Equal(t, 1, numberPress(a, &Event{X: a.X + 10, Y: a.Y + 5}))
+	require.Zero(t, a.DragMode)
+	// a mostly vertical drag starts the gesture, collects B under the pointer
+	ev := &Event{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
+	numberDrag(a, ev) // the gesture decides: collects the start field
+	numberDrag(a, ev) // and the field under the pointer
+	require.Equal(t, 2, a.DragMode)
+	require.Len(t, ctx.Multi, 2)
+	require.Contains(t, ctx.Multi, a)
+	require.Contains(t, ctx.Multi, b)
+	require.NotZero(t, b.Flags&NFSelected)
+
+	// moving past the x threshold edits them all by the same motion
+	ev2 := &Event{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+	numberDrag(a, ev2) // crosses the threshold: switch to editing
+	require.Equal(t, 3, a.DragMode)
+	numberDrag(a, &Event{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
+	require.InDelta(t, 11.0, a.Value, 1e-9)
+	require.InDelta(t, 21.0, b.Value, 1e-9)
+
+	// release clears the collection and the selection flags
+	require.Equal(t, 1, numberRelease(a, &Event{Dragged: true}))
+	require.Empty(t, ctx.Multi)
+	require.Zero(t, b.Flags&NFSelected)
+}
+
+func TestForgetClearsMultiDrag(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	n := NewNode("number")
+	root.Add(n)
+	ctx.Multi = []*Node{n}
+	ctx.MultiStart = []float64{1}
+	ctx.forget(n)
+	require.Empty(t, ctx.Multi)
 }
