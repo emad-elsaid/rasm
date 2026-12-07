@@ -654,7 +654,11 @@ func editKey(n *Node, e *Event) int {
 		ctx.endEdit(res == TEConfirm)
 	} else if (res == TENext || res == TEPrev) && ctx != nil {
 		ctx.endEdit(true)
-		// bk_edit_next port deferred: Tab walks fields with the text section
+		dir := 1
+		if res == TEPrev {
+			dir = -1
+		}
+		editNext(n, dir) // bk_edit_next
 	}
 	invalidate(n)
 	return 1

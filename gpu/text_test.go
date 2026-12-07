@@ -231,3 +231,38 @@ func TestTextClipAndAlpha(t *testing.T) {
 	}
 	require.True(t, any)
 }
+
+func TestMissingGlyphAdvancesAndDrawsTofu(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	AddFont("tofu-test", 0, data)
+	w, ok := MeasureText("tofu-test", 0, 16, "中")
+	require.True(t, ok)
+	require.Greater(t, w, float32(0), "the .notdef advance is used")
+	we, _ := MeasureText("tofu-test", 0, 16, "")
+	require.Greater(t, w, we, "an empty string is zero wide")
+
+	r := NewRaster(40, 24)
+	r.SetFont("tofu-test", 0)
+	r.BeginFrame(40, 24)
+	r.DrawText(4, 16, "中", 16, [4]float32{1, 1, 1, 1})
+	r.EndFrame()
+	ink := 0
+	for _, p := range r.Pixels() {
+		if p&0x00FFFFFF != 0 {
+			ink++
+		}
+	}
+	require.Greater(t, ink, 0, "the tofu box draws")
+}
+
+func TestAddFontFlushesSlots(t *testing.T) {
+	inter, err := DefaultFont()
+	require.NoError(t, err)
+	// resolve the fallback first
+	_, _ = MeasureText("", 0, 19, "x")
+	require.NotEmpty(t, gSlots)
+	AddFont("late-face", 0, inter)
+	require.Empty(t, gSlots, "a new face invalidates resolved slots")
+	require.Empty(t, gRuns)
+}

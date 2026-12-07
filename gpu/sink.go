@@ -22,7 +22,8 @@ package gpu
 // textures; without it the stream emits the quad's average color.
 type Sink struct {
 	BeginFrame func(viewportW, viewportH int)
-	Scissor    func(x, y, w, h int) // w/h <= 0 removes the clip
+	Scissor    func(x, y, w, h int)                  // w/h <= 0 removes the clip
+	ClearRect  func(x, y, w, h int, rgba [4]float32) // the C's GPU_clear
 	Triangles  func(coords [][2]float32, colors [][4]float32)
 	Lines      func(coords [][2]float32, colors [][4]float32) // count endpoints
 	Points     func(coords [][2]float32, colors [][4]float32, size float32)

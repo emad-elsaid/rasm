@@ -288,10 +288,16 @@ func (r *Raster) SetAlpha(on bool) {
 // Alpha reports whether the frame keeps its alpha byte.
 func (r *Raster) Alpha() bool { return r.alpha != 0 }
 
-// Clear sets a rect to transparent (0), within the clip. Stream mode has no
-// clear primitive: the sink's BeginFrame owns the fresh frame (documented).
+// Clear sets a rect to transparent (0), within the clip; stream mode
+// forwards it through the sink's optional ClearRect extension.
 func (r *Raster) Clear(x, y, w, h int) {
 	if r.sink != nil {
+		if r.sink.ClearRect != nil {
+			x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
+			if ok {
+				r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
+			}
+		}
 		return
 	}
 	x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
@@ -345,6 +351,13 @@ func (r *Raster) damagePush(x, y, w, h int) {
 
 // EndFrame computes the damage list against the previous frame.
 func (r *Raster) EndFrame() {
+	if r.sink != nil {
+		// the GPU path pushes the whole frame each time (gpu_raster.c)
+		r.damage = r.damage[:0]
+		r.damagePush(0, 0, r.w, r.h)
+		r.endSinkFrame()
+		return
+	}
 	r.damage = r.damage[:0]
 	total := r.w * r.h
 	if r.fullDamage {
@@ -409,6 +422,16 @@ func rowEqual(a, b []uint32) bool {
 // that was redrawn: the rest of the frame is known to be unchanged, so a
 // partial redraw costs O(region), not O(window).
 func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
+	if r.sink != nil {
+		// the GPU path reports the region that was drawn
+		r.damage = r.damage[:0]
+		x0, y0, x1, y1 := clampi(rx, 0, r.w), clampi(ry, 0, r.h), clampi(rx+rw, 0, r.w), clampi(ry+rh, 0, r.h)
+		if x1 > x0 && y1 > y0 {
+			r.damagePush(x0, y0, x1-x0, y1-y0)
+		}
+		r.endSinkFrame()
+		return
+	}
 	if r.fullDamage || rw <= 0 || rh <= 0 {
 		r.EndFrame()
 		return

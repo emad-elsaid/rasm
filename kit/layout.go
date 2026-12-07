@@ -6,6 +6,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import (
+	"strconv"
+	"strings"
+)
+
 // Natural is bk_natural: the node's measured size, cached on the epoch.
 func Natural(n *Node) (w, h int) {
 	if n.NatGen != gEpoch {
@@ -348,7 +353,7 @@ func gridArrange(n *Node) {
 func gridInit(n *Node) { n.Columns = 2 }
 
 var (
-	columnClass = &Class{Name: "column", Measure: columnMeasure, Arrange: columnArrange}
+	columnClass = &Class{Name: "column", Measure: columnMeasure, Arrange: columnArrange, Key: vectorKey}
 	rowClass    = &Class{Name: "row", Measure: rowMeasure, Arrange: rowArrange}
 	splitClass  = &Class{Name: "split", Measure: rowMeasure, Arrange: rowArrange}
 	gridClass   = &Class{Name: "grid", Init: gridInit, Measure: gridMeasure, Arrange: gridArrange}
@@ -359,4 +364,59 @@ func init() {
 	RegisterClass(rowClass)
 	RegisterClass(splitClass)
 	RegisterClass(gridClass)
+}
+
+// vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
+// pastes all components as "[a, b, c]".
+func vectorKey(n *Node, e *Event) int {
+	if n.Flags&NFVector == 0 || e.Mods&(Ctrl|Alt) != (Ctrl|Alt) {
+		return 0
+	}
+	ctx := n.Ctx()
+	if keysymIs(e.Keysym, "c") {
+		var b strings.Builder
+		b.WriteByte('[')
+		for i, k := range n.Kids {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(formatNumber(k, k.Value))
+		}
+		b.WriteByte(']')
+		if ctx != nil {
+			ctx.ClipboardSet(b.String())
+		}
+		return 1
+	}
+	if keysymIs(e.Keysym, "v") {
+		if ctx == nil {
+			return 1
+		}
+		s := ctx.ClipboardGet()
+		vals := parseVector(s)
+		if len(vals) == len(n.Kids) {
+			for i, k := range n.Kids {
+				k.SetValue(vals[i])
+			}
+		}
+		return 1
+	}
+	return 0
+}
+
+// parseVector reads "[1, 2, 3]" or "(1 2 3)".
+func parseVector(s string) []float64 {
+	s = strings.TrimSpace(s)
+	s = strings.Trim(s, "[]()")
+	var out []float64
+	for _, f := range strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\n'
+	}) {
+		v, err := strconv.ParseFloat(f, 64)
+		if err != nil {
+			return nil
+		}
+		out = append(out, v)
+	}
+	return out
 }

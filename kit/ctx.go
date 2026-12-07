@@ -281,7 +281,7 @@ func classMargin(n *Node) int {
 // C's minimum fallback.
 func damageMargin(n *Node, inPopup bool) int {
 	if inPopup {
-		const shadow = 6
+		shadow := int(float32(activeTheme.MenuShadowWidth)*scaleFac) + 6
 		return maxi(shadow, classMargin(n))
 	}
 	return classMargin(n)

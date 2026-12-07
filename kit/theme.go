@@ -309,10 +309,13 @@ func Fill(x, y, w, h float32, c [4]uint8) { Active.R.FillRect(x, y, w, h, RGBA(c
 // FillF is bk_fill_f.
 func FillF(x, y, w, h float32, c [4]float32) { Active.R.FillRect(x, y, w, h, c) }
 
-// RoundBox is bk_roundbox.
+// RoundBox is bk_roundbox: a widget base with the same color inside,
+// outline and inner, pixelsize 1 (corner masks included).
 func RoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
-	Active.R.RoundRect(x, y, w, h, rad, c)
-	_ = corners // corner masks arrive with the widget drawing port
+	Active.R.WidgetBase(&gpu.WidgetBase{
+		Rect: [4]float32{x, y, w, h}, Rad: rad, Radi: rad, Corners: corners,
+		Inner1: c, Inner2: c, Outline: c, Pixelsize: 1,
+	})
 }
 
 // TextBaseline is bk_text_baseline: centered on the ascender

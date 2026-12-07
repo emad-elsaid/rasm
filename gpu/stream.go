@@ -29,6 +29,13 @@ func (r *Raster) SinkAttached() bool { return r.sink != nil }
 
 // clipEmpty reports a clip that cannot draw; the sink has no empty-scissor
 // representation (w/h <= 0 means "no clip"), so emission must skip.
+func imax(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
 func (r *Raster) clipEmpty() bool { return r.cx0 >= r.cx1 || r.cy0 >= r.cy1 }
 
 // endSinkFrame closes the frame the sink saw begun in BeginFrame.
@@ -1096,6 +1103,23 @@ func (s *SoftwareSink) Sink() *Sink {
 		return &s.sink
 	}
 	s.sink = Sink{
+		ClearRect: func(x, y, w, h int, rgba [4]float32) {
+			if s.Target == nil || w <= 0 || h <= 0 {
+				return
+			}
+			// replace, not blend: GPU_clear semantics
+			c := paintFrom(s.Target.alpha, rgba)
+			var px uint32
+			if rgba[3] > 0 {
+				px = c.rgb
+			} // a transparent clear is a true zero, as the CPU's Clear
+			for py := imax(y, 0); py < imin(y+h, s.Target.h); py++ {
+				row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
+				for x := imax(x, 0); x < imin(x+w, s.Target.w); x++ {
+					row[x] = px
+				}
+			}
+		},
 		BeginFrame: func(w, h int) {
 			if s.Target == nil {
 				return

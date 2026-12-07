@@ -52,7 +52,12 @@ func labelDraw(n *Node) {
 		c[3] /= 2
 	}
 	r := n.nodeRect()
-	TextInPad(r, n.Text, c, n.Align, n.Flags&NFBold != 0, int(Px()))
+	if n.Icon != 0 {
+		TextIcon(r, n.Text, n.Icon, c, n.Align, n.Enabled())
+	} else {
+		// BUT_NO_TEXT_PADDING: labels without icons sit one pixel in
+		TextInPad(r, n.Text, c, n.Align, n.Flags&NFBold != 0, int(Px()))
+	}
 }
 
 var labelClass = &Class{Name: "label", Measure: labelMeasure, Draw: labelDraw}

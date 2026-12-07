@@ -1067,7 +1067,11 @@ func SetColor(n *Node, key string, c [4]float32) bool {
 		return true
 	case "bg": // fill the node's rect with Color (NFHasBG)
 		n.Color = c
-		n.Flags |= NFHasBG
+		if c[3] > 0 {
+			n.Flags |= NFHasBG
+		} else {
+			n.Flags &^= NFHasBG
+		}
 		invalidate(n)
 		return true
 	case "text_color":
@@ -1093,7 +1097,7 @@ func SetColor(n *Node, key string, c [4]float32) bool {
 // GetColor is BK_get_color.
 func GetColor(n *Node, key string) ([4]float32, bool) {
 	switch key {
-	case "color":
+	case "color", "value", "bg": // the C returns n->color for all three
 		return n.Color, true
 	case "text_color":
 		if n.HasColorText {

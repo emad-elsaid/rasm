@@ -83,6 +83,9 @@ func AddFont(family string, flags int, data []byte) bool {
 		return false
 	}
 	gRegistered = append(gRegistered, r)
+	// BUI_text_add_font: the new face may replace a fallback
+	gSlots = gSlots[:0]
+	gRuns = map[runKey]*TextRun{}
 	gTextGen++
 	return true
 }
@@ -93,11 +96,19 @@ type fontSlot struct {
 	flags    int
 	px       int
 	face     font.Face
+	sfnt     *opentype.Font
+	ppem     fixed.Int26_6
 	ascent   int
 	height   int
 	synth    int // BOLD / ITALIC the face lacks
 	embolden float32
 }
+
+const (
+	maxFontSlots = 240  // MAX_FONTS
+	maxRuns      = 8192 // RUN_CAP
+	maxRunFill   = 6000 // RUN_MAX_FILL
+)
 
 var gSlots []*fontSlot
 
@@ -151,7 +162,13 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	if r == nil {
 		return nil
 	}
-	face, err := opentype.NewFace(opentypeMustParse(r.src), &opentype.FaceOptions{Size: float64(px), DPI: 72})
+	if len(gSlots) >= maxFontSlots { // fonts_flush at MAX_FONTS
+		gSlots = gSlots[:0]
+		gRuns = map[runKey]*TextRun{}
+		gTextGen++
+	}
+	pf := opentypeMustParse(r.src)
+	face, err := opentype.NewFace(pf, &opentype.FaceOptions{Size: float64(px), DPI: 72})
 	if err != nil {
 		return nil
 	}
@@ -163,6 +180,8 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 		flags:  flags,
 		px:     px,
 		face:   face,
+		sfnt:   pf,
+		ppem:   fixed.I(px),
 		synth:  synth,
 	}
 	if synth&FontBold != 0 {
@@ -220,6 +239,10 @@ type runKey struct {
 }
 
 func runGet(s *fontSlot, text string) *TextRun {
+	if len(gRuns) >= maxRunFill { // runs_flush
+		gRuns = map[runKey]*TextRun{}
+		gTextGen++
+	}
 	key := runKey{s, text}
 	if e, ok := gRuns[key]; ok {
 		return e
@@ -264,9 +287,7 @@ func measureRun(s *fontSlot, text string) float32 {
 		if prev >= 0 {
 			pen += s.face.Kern(prev, r)
 		}
-		if a, ok := s.face.GlyphAdvance(r); ok {
-			pen += a
-		}
+		pen += s.glyphAdvance(r)
 		pen += s.emboldenStep()
 		prev = r
 	}
@@ -274,6 +295,41 @@ func measureRun(s *fontSlot, text string) float32 {
 }
 
 func flt26(v fixed.Int26_6) float32 { return float32(v) / 64 }
+
+// glyphAdvance is glyph_walk's advance: a rune the face lacks uses the
+// .notdef glyph's advance (index 0), not zero.
+func (s *fontSlot) glyphAdvance(r rune) fixed.Int26_6 {
+	if a, ok := s.face.GlyphAdvance(r); ok {
+		return a
+	}
+	if s.sfnt != nil {
+		if a, err := s.sfnt.GlyphAdvance(nil, 0, s.ppem, font.HintingNone); err == nil {
+			return a
+		}
+	}
+	return fixed.I(s.px / 2)
+}
+
+// notdefBox draws the tofu box the .notdef glyph would show.
+func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
+	w := int(adv) - 2*64
+	h := s.px * 3 / 4
+	if w < 2 || h < 2 {
+		return
+	}
+	bx := int(x)/64 + 1
+	by := int(baseline)/64 - h
+	rect := image.Rect(bx, by, bx+w, by+h)
+	// a hollow rectangle, 1 px strokes
+	for px := rect.Min.X; px < rect.Max.X; px++ {
+		dst.SetGray(px, rect.Min.Y, color.Gray{255})
+		dst.SetGray(px, rect.Max.Y-1, color.Gray{255})
+	}
+	for py := rect.Min.Y; py < rect.Max.Y; py++ {
+		dst.SetGray(rect.Min.X, py, color.Gray{255})
+		dst.SetGray(rect.Max.X-1, py, color.Gray{255})
+	}
+}
 
 // TextGeneration is BUI_text_generation: prepared runs stay valid
 // while it is unchanged.
@@ -345,9 +401,15 @@ func (e *TextRun) build() {
 			pen += s.face.Kern(prev, r)
 		}
 		dot.X = fixed.I(pad) + pen
+		_, haveAdv := s.face.GlyphAdvance(r)
 		dr, glyphMask, maskp, advance, ok2 := s.face.Glyph(dot, r)
-		if ok2 {
+		if haveAdv && ok2 {
 			draw.DrawMask(dst, dr, white, image.Point{}, glyphMask, maskp, draw.Over)
+		} else {
+			// the face lacks the rune: glyph_walk advances by .notdef and
+			// be_build draws its box
+			s.notdefBox(dst, dot.X, fixed.I(above), s.glyphAdvance(r))
+			advance = s.glyphAdvance(r)
 		}
 		pen += advance
 		pen += s.emboldenStep()
