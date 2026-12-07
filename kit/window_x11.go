@@ -1493,6 +1493,18 @@ func (w *Window) present() {
 	}
 }
 
+// Touch is a touch contact for the window's context, the host seam of
+// BK_touch. XInput 2 delivery is a documented host gap: xgb reads fixed
+// 32-byte events and its GeGenericEvent drops the XI2 event body, so a
+// binding that owns an XI2 connection (or another toolkit) forwards its
+// contacts here. x, y are window pixels as Motion takes them.
+func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
+	if w == nil || w.ctx == nil {
+		return 0
+	}
+	return w.ctx.Touch(id, phase, x, y, timeMs, mods)
+}
+
 // -- input mapping (GHOST_SystemX11::processEvent) --
 
 func modsOf(state uint16) int {
@@ -1701,6 +1713,7 @@ func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
 func (w *Window) focus(active bool) {
 	if !active {
 		w.ctx.KeyHeld = ""
+		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
 		// cancelling an open pie popup is deferred with the pie class
 	}
 	w.mu.Lock()

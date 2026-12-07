@@ -40,7 +40,8 @@ type textareaData struct {
 	maxH      float32    // CSS max-height of a growing field (0: none)
 	measureW  int        // a width to measure the natural height at (0: the node's own)
 	spans     []TextSpan
-	rowsSet   bool // "rows" was given (the browser look defaults to 2)
+	rowsSet   bool    // "rows" was given (the browser look defaults to 2)
+	ime       ImeComp // the IME composition at the caret
 }
 
 // taLineH is the C's line_h.
@@ -479,7 +480,7 @@ func taBarTo(n *Node, t *textareaData, y int) {
 func taPress(n *Node, e *Event) int {
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
-		// bk_ime_commit(ctx): IME composition is deferred
+		ctx.ImeCommit() // the composition stays in the field being left
 		if ctx.Focus != nil && ctx.Focus.Class.FinishEdit != nil {
 			ctx.Focus.Class.FinishEdit(ctx.Focus, true)
 		}
@@ -764,6 +765,19 @@ func taDrawLineSpans(t *textareaData, a, b int, x float32, line *Rect, def [4]ui
 	}
 }
 
+// taDrawCaretLine is draw_caret_line: the caret's line with an IME
+// composition, the composite underlined.
+func taDrawCaretLine(n *Node, a, b int, x float32, line *Rect, def [4]uint8) {
+	t := taData(n)
+	c := &t.ime
+	caret := clampi(t.caret, a, t.len)
+	cx := x + TextWidth(t.text[a:caret], false)
+	taDrawLineSpans(t, a, caret, x, line, def)
+	TextOut(cx, TextBaseline(*line), c.Text, def, false)
+	taDrawLineSpans(t, caret, b, cx+TextWidth(c.Text, false), line, def)
+	imeDrawUnderline(c, cx, float32(line.Ymax), float32(line.W()), def, false)
+}
+
 // taDraw is ta_draw.
 func taDraw(n *Node) {
 	t := taSync(n)
@@ -805,12 +819,17 @@ func taDraw(n *Node) {
 			Fill(sx, float32(y), sw, float32(lh), activeTheme.Selection)
 		}
 		lr := R(n.X, y, n.W, lh)
-		// draw_caret_line (the IME composition) is deferred with the IME port
-		taDrawLineSpans(t, la, lb, x0, &lr, w.Text)
+		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
+			taDrawCaretLine(n, la, lb, x0, &lr, w.Text)
+		} else {
+			taDrawLineSpans(t, la, lb, x0, &lr, w.Text)
+		}
 		if focused && t.caret >= la && t.caret <= lb {
-			cx := x0 + TextWidth(t.text[la:clampi(t.caret, la, t.len)], false)
+			caret := clampi(t.caret, la, t.len)
+			cx := x0 + TextWidth(t.text[la:caret], false) + imeCaretOffset(&t.ime, false)
 			Fill(floorf(cx), float32(y)+1, max(1, floorf(0.1*float32(Unit())+0.5)),
 				float32(lh)-2, activeTheme.Cursor)
+			imeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
 		}
 	}
 	ClipPop()

@@ -4,8 +4,8 @@
 // kit/intern/kit_core.c (in_BK_press/release/motion/key/wheel/
 // context_menu, end_press, bk_cancel_press, make_event, hit_all,
 // set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
-// Touch, gestures, IME and custom-node events arrive with their
-// ports; menu opening is BK_open_menu plus the dropdown's current item
+// Custom-node events, touch, gestures and the IME are wired here.
+// Menu opening is BK_open_menu plus the dropdown's current item
 // (kit/menus.go), behind the openMenu hook.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -297,7 +297,8 @@ func (ctx *Context) armTooltip(target *Node, x, y int) {
 // Timer is BK_timer: the host's timer callback.
 func (ctx *Context) Timer(timer int) {
 	if timer == timerCustom {
-		return // custom nodes' frames arrive with their port
+		ctx.customTimer()
+		return
 	}
 	if timer == ctx.TipSerial && ctx.TipNode != nil && ctx.Hover == ctx.TipNode &&
 		ctx.Grab == nil && ctx.TipShown == 0 {
@@ -394,8 +395,20 @@ func (ctx *Context) Motion(x, y, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inMotion(x, y, mods) })
 }
 
-// Cancel is BK_cancel: the host lost the pointer mid-press.
+// Cancel is BK_cancel: the host lost the pointer mid-press. Every touch
+// contact down is cancelled too.
 func (ctx *Context) Cancel(mods int) int {
+	touched := ctx.touch.State != TouchIdle
+	ctx.touchCancelAll()
+	r := ctx.cancelPointer(mods)
+	if touched {
+		return 1
+	}
+	return r
+}
+
+// cancelPointer is bk_cancel_pointer: the press ends with nothing applied.
+func (ctx *Context) cancelPointer(mods int) int {
 	return ctx.inputEntry(func() int {
 		pressed := ctx.Modal != nil || ctx.Grab != nil
 		ctx.cancelPress(mods)
@@ -418,6 +431,26 @@ func (ctx *Context) wheelAxis(x, y, delta int, px float32, mods int, horizontal 
 
 // Scroll is BK_scroll: precise notches; other widgets get wheel steps.
 func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
+	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
+		if dx == 0 && dy == 0 {
+			return 0
+		}
+		ctx.hideTooltip()
+		e := ctx.makeEvent(t, x, y, mods)
+		e.WheelX = dx
+		e.WheelY = dy
+		if dy > 0 {
+			e.Delta = 1
+		} else if dy < 0 {
+			e.Delta = -1
+		}
+		ctx.InInput++
+		if t.Class.Wheel != nil {
+			t.Class.Wheel(t, &e)
+		}
+		ctx.InInput--
+		return 1
+	}
 	r := 0
 	if dy != 0 {
 		r |= ctx.Wheel(x, y, signf(dy), mods)
@@ -438,6 +471,10 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 		e := ctx.makeEvent(t, x, y, mods) // the finger lifted: nothing to scroll
 		rawEvent(t, EvWheel, mods, &e, 1)
 		return 1
+	}
+	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
+		notch := 2 * float32(Unit())
+		return ctx.Scroll(x, y, dx/notch, dy/notch, mods) // custom nodes take notches
 	}
 	r := 0
 	if dy != 0 {
@@ -466,6 +503,9 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 		bit := Button2
 		if button == 3 {
 			bit = Button3
+		}
+		if ctx.customExtraButton(x, y, button, release, mods|bit) {
+			return 1
 		}
 		if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y) != nil {
 			ctx.InInput++
@@ -567,6 +607,10 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 		n = ctx.Hover
 	}
 	for ; n != nil; n = n.Parent {
+		if customOf(n) != nil && n.Enabled() {
+			ce := CustomEvent{Type: CustomKeyUp, Mods: mods, Keysym: e.Keysym}
+			return customEvent(n, &ce, ctx.PointerX, ctx.PointerY)
+		}
 		if n.Flags&NFEvents != 0 {
 			emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
 			return 1
@@ -597,6 +641,21 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		}
 		ctx.updateCursor()
 		return changed
+	}
+	if customOf(ctx.Grab) != nil { // every motion, no drag threshold of ours
+		g := ctx.Grab
+		if x <= -50000 || y <= -50000 {
+			return 0 // a host's "pointer left the window" while grabbed: keep the last position
+		}
+		e := ctx.makeEvent(g, x, y, mods)
+		if g.Class.Move != nil {
+			g.Class.Move(g, &e)
+		}
+		if under := ctx.hitAll(x, y); under != ctx.Hover {
+			ctx.setHover(under)
+		}
+		ctx.updateCursor()
+		return 1
 	}
 	if ctx.Grab != nil {
 		vx, vy := x+ctx.OffX, y+ctx.OffY
@@ -660,6 +719,25 @@ func abs(v int) int {
 	return v
 }
 
+// customExtraButton is custom_extra_button: a custom node grabbed by one
+// button gets presses and releases of the others directly (ImGui holds
+// several buttons at once).
+func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) bool {
+	g := ctx.Grab
+	if customOf(g) == nil || button == ctx.PressButton {
+		return false
+	}
+	typ := CustomPress
+	clicks := 1
+	if release {
+		typ = CustomRelease
+		clicks = 0
+	}
+	ce := CustomEvent{Type: typ, Button: button, Mods: mods, Clicks: clicks}
+	customEvent(g, &ce, x, y)
+	return true
+}
+
 // inPress is in_BK_press.
 func (ctx *Context) inPress(x, y, mods int) int {
 	button := 1
@@ -667,6 +745,9 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		button = ctx.NextButton
 	}
 	ctx.NextButton = 0
+	if ctx.customExtraButton(x, y, button, false, mods) {
+		return 1
+	}
 	ctx.hideTooltip()
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.PressX, ctx.PressY = x, y
@@ -791,8 +872,13 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 
 // inRelease is in_BK_release.
 func (ctx *Context) inRelease(x, y, mods int) int {
+	button := 1
 	if ctx.NextButton > 0 {
-		ctx.NextButton = 0
+		button = ctx.NextButton
+	}
+	ctx.NextButton = 0
+	if ctx.customExtraButton(x, y, button, true, mods) {
+		return 1
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
@@ -845,6 +931,9 @@ func (ctx *Context) buttonsTarget(x, y int) *Node {
 
 // inContextMenu is in_BK_context_menu.
 func (ctx *Context) inContextMenu(x, y, mods int) int {
+	if ctx.customExtraButton(x, y, 3, false, mods|Button3) {
+		return 1
+	}
 	if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Class.Cancel != nil {
 		ctx.Grab.Class.Cancel(ctx.Grab) // the right button cancels a drag
 		ctx.HasUngrab = false
@@ -952,6 +1041,9 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 // inKey is in_BK_key.
 func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.hideTooltip()
+	if ctx.imeSwallowKey(text, keysym) {
+		return 1 // typed text and Escape belong to the IME while it composes
+	}
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 	e.Text = text
 	e.Keysym = keysym
@@ -1048,6 +1140,9 @@ func (ctx *Context) wheelTarget(x, y int) *Node {
 // pointerTarget is pointer_target: the custom node holding the
 // pointer, else the one under it; nothing while a modal tool runs.
 func (ctx *Context) pointerTarget(x, y int) *Node {
+	if customOf(ctx.Grab) != nil {
+		return ctx.Grab
+	}
 	if ctx.Modal != nil {
 		return nil
 	}
@@ -1115,5 +1210,6 @@ func (ctx *Context) SetScrollPhase(phase int) { ctx.ScrollPhase = phase }
 var timeBase = time.Now() // monotonic: the double-click window, as bk_time
 
 func nowSeconds() float64 {
-	return time.Since(timeBase).Seconds()
+	// started at 1: timestamps at exactly 0 are the C's "none" sentinel
+	return 1 + time.Since(timeBase).Seconds()
 }

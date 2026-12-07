@@ -1,7 +1,7 @@
 // The animation list: panel open/close easing and the class targets.
 // Faithful port of kit/intern/kit_core.c's bk_anim_start/anim_step/
 // BK_animating (Blender's ANIMATION_TIME and do_animate easing); custom
-// nodes and touch motions are deferred with their ports.
+// node frames and touch flings keep frames coming through Animating.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -116,9 +116,11 @@ func maxf(a, b float32) float32 {
 	return b
 }
 
-// Animating is BK_animating for the node animations (custom nodes and
-// touch motions arrive with their ports).
-func (ctx *Context) Animating() bool { return len(ctx.Anim) > 0 }
+// Animating is BK_animating: node animations, custom nodes' frames and a
+// touch fling keep frames coming.
+func (ctx *Context) Animating() bool {
+	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating()
+}
 
 // AnimRunning is bk_anim_running: n is in the animation list.
 func (ctx *Context) AnimRunning(n *Node) bool {

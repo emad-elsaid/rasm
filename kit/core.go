@@ -1279,6 +1279,8 @@ type TextEdit struct {
 	Scroll float32
 	Undo   *core.TextUndo
 
+	Ime ImeComp // the composition at the caret
+
 	blinkT0              float64
 	blinkCaret, blinkLen int
 }

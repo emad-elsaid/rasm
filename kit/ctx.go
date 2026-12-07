@@ -53,6 +53,13 @@ type Context struct {
 	DtInitX, DtInitY           int
 	DtLastX, DtLastY           int
 
+	// custom nodes: inside their frame callbacks no host request; the
+	// armed BK_TIMER_CUSTOM (0 = none)
+	inCustomFrame  int
+	customTimerDue float64
+	touch          touch       // touch screen contacts (touch.go)
+	ime            imeCtxState // what ImeState last reported
+
 	// the animation list (bk_anim_start/anim_step)
 	Anim      []*Node
 	AnimStart []float64
@@ -100,6 +107,7 @@ func NewContext(root *Node) *Context {
 	if root != nil {
 		root.CtxRoot = ctx
 	}
+	touchInit(&ctx.touch)
 	themeEnvInit()
 	contexts = append(contexts, ctx)
 	return ctx
@@ -172,6 +180,7 @@ func (ctx *Context) forget(subtree *Node) {
 	if ctx.LastClickNode != nil && ctx.LastClickNode.IsWithin(subtree) {
 		ctx.LastClickNode = nil
 	}
+	ctx.touch.forget(subtree)
 	for i := 0; i < len(ctx.Multi); i++ {
 		if ctx.Multi[i].IsWithin(subtree) {
 			ctx.Multi = ctx.Multi[:0]
@@ -212,6 +221,9 @@ func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
 
 // endEdit is bk_end_edit: the focused field stops editing.
 func (ctx *Context) endEdit(confirm bool) {
+	if confirm {
+		ctx.ImeCommit() // Blender: a click outside inserts the text being composed
+	}
 	f := ctx.Focus
 	ctx.Focus = nil
 	if f != nil {
@@ -225,6 +237,9 @@ func (ctx *Context) endEdit(confirm bool) {
 
 // request is bk_ctx_request: schedule a render.
 func (ctx *Context) request() {
+	if ctx.inCustomFrame != 0 {
+		return // the frame callbacks' damage draws right after
+	}
 	if ctx.Host.Request != nil {
 		ctx.Host.Request()
 	}

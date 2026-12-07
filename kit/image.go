@@ -435,6 +435,7 @@ const (
 	imageRefOwned
 	imageRefBorrowed
 	imageRefSource
+	imageRefVideo
 )
 
 type imageRef struct {
@@ -442,6 +443,7 @@ type imageRef struct {
 	owned    *gpu.ImBuf
 	borrowed *gpu.ImBuf
 	source   string
+	video    *Video
 }
 
 func nodeImageRef(n *Node) *imageRef {
@@ -570,6 +572,10 @@ func NodeImageSize(n *Node) (w, h int, ok bool) {
 	case imageRefSource:
 		if info, ok := ImageInfo(r.source); ok {
 			return info.Width, info.Height, true
+		}
+	case imageRefVideo:
+		if w, h, ok := videoSize(r.video); ok {
+			return w, h, true
 		}
 	}
 	return 0, 0, false

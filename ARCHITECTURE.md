@@ -29,6 +29,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff}.c` + the Wuffs PNG/GIF/BMP paths | `gpu/imbuf.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF; SVG/TGA/QOI/HDR/PNM/EXR/AVIF/JXL/HEIC deferred) |
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player) |
+| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go` | **done** (API/state machine; no decoder, reports unsupported) |
+| `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
+| `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup) | deferred: AddFont + the embedded Inter | todo |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
@@ -60,8 +63,9 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** (under review) |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** (under review) |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, IME, drawn scroller deferred) |
-| `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/` | popup placement done; custom/touch/IME todo |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, drawn scroller deferred) |
+| `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
+| `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` | **done** (host adapters deferred) |
 | `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** |
@@ -173,11 +177,18 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    identical when neighboring ink is farther apart than the smear
    (the normal case at UI sizes), review-verified as low risk.
 
-25. **Input: custom nodes, touch, IME and gestures are deferred** with
-    their classes. `custom_extra_button`, `BK_IS_CUSTOM` motion, the
-    touch cancel in `BK_cancel`, `bk_ime_swallow_key` and gestures have
-    no counterpart yet; drag toggles are ported (`kit/drag_toggle.go`)
-    and every other branch of the input entry points is ported.
+25. **Input: custom nodes, touch, IME and gestures are ported.**
+    `kit/custom.go` carries the whole class (event/frame/draw/free,
+    natural size, cursor, touch mode, frames and the context timer),
+    `kit/touch.go` the contact model and its fling (`kit/fling.go`),
+    `kit/ime.go` the composition API. `custom_extra_button`, the
+    `BK_IS_CUSTOM` motion branch, custom key/keyup/wheel/gesture, the
+    touch cancel in `BK_cancel`, the frame loop's custom frames and the
+    fling step, and the IME swallow/commit all match the C entry
+    points; drag toggles were already ported (`kit/drag_toggle.go`).
+    Go names: `CustomClass`/`CustomEvent`, `Context.Touch`,
+    `Context.ImeEvent`/`ImeState`, `NodeContext`, and the `custom`
+    class; the `Touch` field of the C context is unexported.
 26. **Input: `BK_open_menu` lives in `kit/menus.go`** behind the
     `openMenu` hook (the real menu is the default). `BKMenuSpec` is
     ported whole as `MenuItem`; the value class's
@@ -247,15 +258,15 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     refuses empty descriptions. The damage now matches the C: a popup
     opening redraws the raw rect, `hide_tooltip` the rect with its shadow
     margin (the pre-port input stub had neither).
-37. **Textarea: the browser look and the IME are deferred with their
-    ports.** `bk_textarea_html_measure`/`_html_draw`, the IME
-    composition line and `bk_ime_commit` have no counterpart yet; the
-    Blender text-box path, soft wrapping (`grow`), spans, the
-    `BK_textarea_*` helpers, column memory and scrolling are ported. The
-    visible scroller belongs to the HTML draw, so the plain look has
-    none, exactly as upstream. Upstream has no max length, so neither
-    does the port. Spans are clamped to the buffer rather than reading
-    past it (C trusts callers).
+37. **Textarea: the browser look is deferred with its port.**
+    `bk_textarea_html_measure`/`_html_draw` have no counterpart yet;
+    the Blender text-box path, soft wrapping (`grow`), spans, the
+    `BK_textarea_*` helpers, column memory, scrolling and the IME
+    composition line (at the caret and in the candidate position) are
+    ported. The visible scroller belongs to the HTML draw, so the plain
+    look has none, exactly as upstream. Upstream has no max length, so
+    neither does the port. Spans are clamped to the buffer rather than
+    reading past it (C trusts callers).
 38. **Node editor: the touch-only gesture entry point waits for its
     port.** `NodeEditorLinks`, `NodeEditorSetLinks`,
     `NodeEditorViewAll`, `GraphNodeSocketPos` and
@@ -376,6 +387,63 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `A11yTree` returns nothing. The `bui-a11y` adapter (`bk_a11y_open`,
     sync/serve) is host screen-reader integration and stays out of the
     headless port; `A11yTree`/`A11yAction` are its seam.
+52. **Video and sound are API-only state machines.** Platform codecs and
+    audio devices need cgo or OS APIs (Media Foundation, AVFoundation,
+    GStreamer; WASAPI, CoreAudio, PulseAudio/PipeWire), so they are out
+    of scope for the pure-Go port. `kit/media.go` ports video.c/play.c
+    and sound.c's public surface and states: `NewVideo` starts
+    `VideoLoading` and the first play/pause/seek/texture moves it to
+    `VideoError` (no decoder), `NewSound` starts `SoundError`; `Err()`
+    returns `ErrVideoUnsupported`/`ErrSoundUnsupported`,
+    `VideoBackends()` is "" and `SoundSupported()` is false. Values
+    follow the C for an undecodable file: `VideoTexture` returns the
+    texture passed in (no first frame or poster pixels are invented),
+    duration 0, size false, `VideoHasAudio` false, and seek/time/rate/
+    volume/loop/mute keep their C clamps. Sound mirrors that for time/
+    volume/seek. The C's NULL for a build without a sound backend
+    becomes a handle in `SoundError`, so bindings can feature-detect
+    without a nil check. `BK_video_free`/`BK_sound_free` have no Go form
+    (GC).
+
+53. **The desktop shell has no transport, only its bookkeeping.** D-Bus
+    (StatusNotifierItem, com.canonical.dbusmenu,
+    org.freedesktop.Notifications, the Unity launcher entry,
+    recently-used.xbel), Win32 (Shell_NotifyIconW, ITaskbarList3,
+    SHAddToRecentDocs) and Cocoa (NSStatusItem, UNUserNotificationCenter,
+    NSDocumentController) are host-side portal/transport work, deferred.
+    `kit/shell.go` keeps shell.c's app id and callback state, and
+    `ShellFeatures()` is 0. `NewTray` is nil,
+    `TraySetIcon`/`TraySetTooltip`/`TraySetMenu` return false (after
+    their in-object bookkeeping), `ShellNotify` returns 0, and
+    `WindowSetProgress` validates and clamps then reports false unless
+    the host's feature bit appears (the window host's `SetProgress` is
+    the transport seam). `ShellAddRecent` records a deduped,
+    newest-first, 10-entry in-memory list (`RecentFiles`) but returns 0:
+    no system recent list is touched and nothing persists.
+54. **Custom nodes: `data` is `any` and class callbacks are copied.**
+    The C's `void *data` becomes `any`; the global custom-node list is
+    a Go slice, and `Node.Free` reaches the class `Free` hook exactly as
+    `free_ext` does. The timestamp sentinels now sit on a clock that
+    starts at 1 (the C's `bk_time` is system uptime), so `t0 == 0`
+    stays "none" during the process's first milliseconds too.
+55. **Touch: the context's `BKTouch` is unexported.** `Context.Touch`
+    is `BK_touch`; `Context.CancelTouches` is the window-focus cancel,
+    and `Context.Cancel` cancels the contacts first, as `BK_cancel`
+    does. `fling`/`velocityTracker` are internal (`kit_fling.h` is an
+    intern header); the physics and arithmetic are ported whole.
+56. **IME: `BKImeEvent`/`BKImeState` became `ImeEvent`/`ImeState`,
+    `BK_ime_event`/`BK_ime_state` are `Context.ImeEvent`/`ImeState`.**
+    The C `BKImeComp`'s text buffer and capacity are a Go string;
+    `TextEdit.Ime` and the textarea's `textareaData.ime` hold the same
+    state. Number fields, masked fields and hotkey fields still refuse
+    the IME, exactly as `bk_ime_comp`.
+57. **X11 has no XI2 touch delivery.** xgb reads exactly 32 bytes per
+    event and its `GeGenericEvent` drops the XI2 body, so selecting
+    `XI_TouchBegin/Update/End` would desync the connection and could
+    not be decoded. The host exposes `Window.Touch` (the `BK_touch`
+    seam) for a binding with its own XI2 connection; Wayland and Win32
+    hosts remain deferred. Trackpad magnify/rotate already reach
+    `Context.Magnify`/`Rotate`.
 
 ## Verification
 
@@ -419,6 +487,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   and `kit/image_test.go` (cache request -> pending -> poll -> decoded,
   budget eviction, notify, source draw, node image setters and class
   measure). No external testdata.
+- Media and shell are verified by `kit/media_test.go` (video Loading ->
+  Error on the first request, the listener, texture passthrough,
+  seek/rate/volume/loop clamping, sound Error and state mapping) and
+  `kit/shell_test.go` (zero features, app id, callbacks, tray/notify
+  unsupported, the progress boundary, recent add/dedupe/cap/copy).
 - The GPU parity test upstream runs (`gpu_parity`) cannot run here; its
   acceptance shape is ported to `gpu/stream_test.go`: the CPU raster and
   `SoftwareSink` receive the same scene (rects, frame, rounded rects,
@@ -440,6 +513,19 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   exactly (the eleventh is one level off at a rounded edge). Its frame
   is dumped to `/tmp/opencode/gpu-demo.png` and shown in X11 by copying
   the sink target into an opaque empty window.
+- Custom nodes, touch and the IME are pinned headless:
+  `kit/custom_test.go` (class callbacks, natural size, first render
+  frame and on-demand frames, multi-button press/release, focus,
+  motion without a drag threshold, keys/key-up/wheel/gestures, cursor,
+  raw and pointer touch modes, the frame timer and `Free`);
+  `kit/touch_test.go` (tap, double tap, long-press menu, slop scroll,
+  fling step, two-finger pan/magnify/rotate, press cancel, touch
+  cancel, no hover after lift, windowless `Window.Touch`);
+  `kit/fling_test.go` (velocity slope and the spline fling);
+  `kit/ime_test.go` (composition start/update/end, commit through the
+  key path, swallow, candidate position, restart, masked/number
+  refusal, text field and textarea). These are headless: XI2 itself
+  remains a host gap (deviation 57).
 
 ## Phases
 
@@ -484,9 +570,10 @@ From AGENTS.md port order. Mark only what is truly done.
    Escape-cancel, the key routing (focus/hover start, events-first raw
    keys, modal, popup top, class handlers, bindings, undo keys), the
    wheel walk and region scroll, the context-menu walk, raw events,
-   `BK_bind`/`ComboMatches`, and the tooltip timing. Deferred with their
-   ports: custom nodes, touch, IME, gestures, drag toggles and the menu
-   opening hook. Two review passes fixed the
+   `BK_bind`/`ComboMatches`, and the tooltip timing. Custom nodes,
+   touch, IME, gestures and drag toggles are ported with their classes
+   (custom/touch/IME in the input round; see deviation 25). Two review
+   passes fixed the
    timer's custom constant, the keysym fold, the 16-item context cap,
    the monotonic clock, `end_edit`'s edit pointer and the colour
    setter's relayout; the views fixes above were re-verified with it.
@@ -506,10 +593,11 @@ From AGENTS.md port order. Mark only what is truly done.
    (`kit/meter.go`) and the color picker popup (`kit/color.go`). Three
    review passes found only the picker's dropdown-current argument, the
    color-well deferral, `forget`'s multi-drag list and `begin_edit`'s
-   edit pointer, all fixed. Deferred to phase 8/9: the HTML look
+   edit pointer, all fixed. The IME composition is ported (phase 5's
+   input round). Deferred to phase 8/9: the HTML look
    (`NFHTML` falls back to the Blender path), the sidebar/radio/frame
-   classes, the menu popups themselves (`openMenu` hook), tooltip
-   drawing, popup placement and IME composition. Verified with
+   classes and the menu popups themselves (`openMenu` hook, done in
+   phase 8). Verified with
    hand-derived pins, pixel sampling, and the vision-checked
    `cmd/kitdemo`/`cmd/widgetgallery`.
 7. X11 window host (xgb) — **done, reviewed**: `kit/window_x11.go` wraps xgb
@@ -533,8 +621,10 @@ From AGENTS.md port order. Mark only what is truly done.
    process-wide as the C's g_* statics; `Run` stays per-window (the C loop
    is process-wide) and keep-alive survives a closed window. `Xft.dpi`
    from the resource manager sets the scale after `BUI_UI_SCALE`.
-   Deferred: GLX/GPU present, XInput 2 touch/pinch, taskbar progress
-   (the D-Bus launcher entry, with the shell) and Wayland/Win32/Cocoa
+   Deferred: GLX/GPU present, XInput 2 event delivery (xgb's fixed
+   32-byte reader drops the XI2 body; `Window.Touch` is the seam,
+   deviation 57), taskbar progress (the D-Bus launcher entry, with the
+   shell) and Wayland/Win32/Cocoa
    hosts. A review fixed the keysym
    coverage (ISO_Left_Tab, Greek/Cyrillic/Hebrew/Arabic/dead/XF86),
    XKB group/AltGr levels, MappingNotify refresh, detectable autorepeat,

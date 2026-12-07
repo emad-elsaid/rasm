@@ -134,7 +134,7 @@ func numberBeginText(n *Node) {
 func beginEdit(n *Node, text string, selectAll bool) {
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		// bk_ime_commit: the IME composition port is deferred
+		ctx.ImeCommit() // another field takes over: the composition stays in this one
 		f := ctx.Focus
 		ctx.Focus = nil
 		if f.Class.FinishEdit != nil {

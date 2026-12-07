@@ -2,8 +2,8 @@
 // region scrollbar. Faithful port of kit/intern/kit_core.c's
 // BK_configure/BK_render/render_frame/draw_region and
 // bk_scroller_rects/bk_scroller_draw/region_scroll_update_alpha.
-// Image polling lives in image.go; custom frames and the tooltip drawing
-// wait for their ports.
+// Image polling lives in image.go; custom frames and the touch fling
+// step are wired here.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -50,6 +50,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 		AnimTick(nowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
 	ctx.animStep()
+	ctx.touchFrame() // a fling's step (it scrolls: before the layout)
 	ctx.Configure(w, h)
 	if r.Width() != w || r.Height() != h {
 		ctx.LayoutDirty = true
@@ -65,6 +66,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	if ctx.LayoutDirty { // a scroll command changed the layout
 		ctx.Layout()
 	}
+	ctx.customFrames() // immediate-mode nodes build this frame (they dirty themselves)
 	if ctx.LayoutDirty {
 		ctx.Layout()
 	}

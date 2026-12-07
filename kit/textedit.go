@@ -284,13 +284,20 @@ func maskedWidth(s string, n int, mask string, bold bool) float32 {
 	return TextWidth(MaskText(s, n, mask), bold)
 }
 
-// TeDraw is bk_te_draw: selection, masked text, scroll and the caret.
+// TeDraw is bk_te_draw: selection, masked text, the IME composition at
+// the caret, scroll and the caret.
 func TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	p := Pad()
 	inner := fmaxf(1, float32(rect.W()-2*p))
 	mask := te.maskString()
+	ime := &te.Ime
+	// an IME composition sits at the caret and the caret moves into it
+	compW := float32(0)
+	if len(ime.Text) > 0 {
+		compW = TextWidth(ime.Text, false)
+	}
 	textPx := maskedWidth(te.Text, te.Caret, mask, false)
-	caretPx := textPx // bk_ime_caret_offset: the IME composition port is deferred
+	caretPx := textPx + imeCaretOffset(ime, false)
 	if caretPx-te.Scroll > inner {
 		te.Scroll = caretPx - inner
 	} else if caretPx-te.Scroll < 0 {
@@ -305,7 +312,14 @@ func TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		m := 0.15 * h
 		Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, activeTheme.Selection)
 	}
-	if mask != "" {
+	caret := clampi(te.Caret, 0, len(te.Text))
+	if len(ime.Text) > 0 { // text before the caret, the composite, the text after it
+		cx := tx + textPx
+		TextOut(tx, TextBaseline(*rect), te.Text[:caret], color, false)
+		TextOut(cx, TextBaseline(*rect), ime.Text, color, false)
+		TextOut(cx+compW, TextBaseline(*rect), te.Text[caret:], color, false)
+		imeDrawUnderline(ime, cx, float32(rect.Ymax), float32(rect.W()), color, false)
+	} else if mask != "" {
 		TextOut(tx, TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
 	} else {
 		TextOut(tx, TextBaseline(*rect), te.Text[:clampi(te.Len, 0, len(te.Text))], color, false)
@@ -314,6 +328,7 @@ func TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, fmaxf(1, floorf(0.1*float32(Unit())+0.5)),
 		h-2*m, activeTheme.Cursor)
 	ClipPop()
+	imeSetCandidate(ime, int(floorf(tx+caretPx))+5, rect.Ymax+1)
 }
 
 // -- clipboard ---------------------------------------------------------

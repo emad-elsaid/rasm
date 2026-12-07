@@ -1,0 +1,221 @@
+// Input methods (IME), the platform independent half. Blender's text
+// button IME handling and widget_draw_text_ime_underline. Faithful port
+// of upstream kit/intern/kit_ime.c.
+//
+// Nothing here runs unless a host calls ImeEvent / ImeState, so hosts
+// without an IME are unaffected.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+// ImeEvent is BKImeEvent: what the platform's composition reports.
+type ImeEvent struct {
+	Result    string // text the IME committed (UTF-8), "" = none
+	Composite string // text still being composed, "" = none
+	CursorPos int    // the IME's caret as a byte offset in Composite, -1 = none
+	SelStart  int    // the clause being converted, bytes in Composite, -1 = none
+	SelEnd    int
+}
+
+// IME composition event types (BK_IME_COMPOSITION_*).
+const (
+	ImeCompositionStart = iota
+	ImeComposition
+	ImeCompositionEnd
+)
+
+// ImeState is BKImeState: what the host tells the platform.
+type ImeState struct {
+	Enabled int // a field takes text: the IME should be on
+	Restart int // another field began being edited: end, then begin
+	X, Y    int // candidate window position in window pixels
+}
+
+// ImeComp is BKImeComp: the composition state shared by every editable node.
+type ImeComp struct {
+	Text      string // composite string (UTF-8), "" = none
+	Cursor    int    // IME caret as a byte offset in Text, -1 = none
+	SelStart  int    // the clause being converted, bytes in Text, -1 = none
+	SelEnd    int
+	Composing bool // between START and END
+	CandX     int  // where the last draw wants the candidate window
+	CandY     int
+	CandValid bool
+}
+
+var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}
+
+// imeCompSet is bk_ime_comp_set: stores a composition event's text,
+// cursor and target clause.
+func imeCompSet(c *ImeComp, e *ImeEvent) {
+	s := ""
+	if e != nil {
+		s = e.Composite
+	}
+	c.Text = s
+	n := len(s)
+	c.Cursor, c.SelStart, c.SelEnd = -1, -1, -1
+	if n != 0 && e != nil {
+		c.Cursor = e.CursorPos
+		c.SelStart = e.SelStart
+		c.SelEnd = e.SelEnd
+	}
+}
+
+// imeCaretOffset is bk_ime_caret_offset: the composite's width up to the
+// IME caret, in pixels.
+func imeCaretOffset(c *ImeComp, bold bool) float32 {
+	if len(c.Text) == 0 || c.Cursor < 0 {
+		return 0
+	}
+	return TextWidth(c.Text[:mini(c.Cursor, len(c.Text))], bold)
+}
+
+// imeDrawUnderline is bk_ime_draw_underline: Blender's
+// widget_draw_text_ime_underline.
+func imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
+	if len(c.Text) == 0 {
+		return
+	}
+	y := bottom - 6 // rect->ymin + 6 * U.pixelsize, measured from the top here
+	w := fminf(TextWidth(c.Text, bold), clipW-2)
+	Fill(floorf(x), y-1, w, 1, color)
+	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
+		// the thick line: the clause being converted
+		sx := x + TextWidth(c.Text[:c.SelStart], bold)
+		sw := TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
+		Fill(floorf(sx), y-2, fminf(sw, clipW-2), 2, color)
+	}
+}
+
+// imeSetCandidate is bk_ime_set_candidate.
+func imeSetCandidate(c *ImeComp, x, y int) {
+	c.CandX, c.CandY = x, y
+	c.CandValid = true
+}
+
+// imeComp is bk_ime_comp: the composition of the node being edited.
+func imeComp(n *Node) *ImeComp {
+	if n == nil || !n.Enabled() {
+		return nil
+	}
+	if n.Edit != nil {
+		// number fields, passwords and hotkey fields take no IME
+		if n.Edit.Mask[0] != 0 || n.Class == numberClass || n.Class == sliderClass ||
+			n.Class == hotkeyClass {
+			return nil
+		}
+		return &n.Edit.Ime
+	}
+	if n.Class == textareaClass {
+		return textareaIme(n)
+	}
+	return nil
+}
+
+// textareaIme is bk_textarea_ime.
+func textareaIme(n *Node) *ImeComp {
+	if t := taData(n); t != nil {
+		return &t.ime
+	}
+	return nil
+}
+
+// ImeEvent is BK_ime_event: forward the platform's composition event.
+func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
+	f := ctx.Focus
+	c := imeComp(f)
+	if c == nil {
+		return 0
+	}
+	switch typ {
+	case ImeCompositionStart:
+		c.Composing = true
+		imeCompSet(c, &imeNone)
+		// the composition replaces the selection
+		if f.Edit != nil {
+			f.Edit.DeleteSelection()
+		} else {
+			TextareaDeleteSelection(f)
+		}
+	case ImeComposition:
+		imeCompSet(c, e)
+		if e != nil && e.Result != "" {
+			// committed text goes in as typed text: the node's own key
+			// path inserts it, undoes it and reports a live change
+			was := c.Composing
+			c.Composing = false
+			ctx.Key(e.Result, "", 0)
+			c.Composing = was
+		}
+	case ImeCompositionEnd:
+		c.Composing = false
+		imeCompSet(c, &imeNone)
+	default:
+		return 0
+	}
+	invalidate(f)
+	return 1
+}
+
+// ImeCommit is bk_ime_commit: an edit that ends while composing keeps the
+// composite (Blender inserts it on a click outside).
+func (ctx *Context) ImeCommit() {
+	f := ctx.Focus
+	c := imeComp(f)
+	if c == nil || !c.Composing || len(c.Text) == 0 {
+		return
+	}
+	s := c.Text
+	c.Composing = false
+	imeCompSet(c, &imeNone)
+	ctx.Key(s, "", 0)
+}
+
+// imeSwallowKey is bk_ime_swallow_key: while composing, typed text and
+// Escape belong to the IME.
+func (ctx *Context) imeSwallowKey(text, keysym string) bool {
+	c := imeComp(ctx.Focus)
+	return c != nil && c.Composing && (text != "" || keysymIs(keysym, "Escape"))
+}
+
+// ImeComposing is BK_ime_composing.
+func (ctx *Context) ImeComposing() bool {
+	c := imeComp(ctx.Focus)
+	return c != nil && c.Composing
+}
+
+// ImeState is BK_ime_state: fills state, returns non-zero when what the
+// host tells the platform changed.
+func (ctx *Context) ImeState(state *ImeState) int {
+	f := ctx.Focus
+	c := imeComp(f)
+	s := ImeState{}
+	if c != nil {
+		s.Enabled = 1
+		s.Restart = boolInt(f != ctx.ime.node)
+		// before the first draw of a field: just below it
+		if c.CandValid {
+			s.X, s.Y = c.CandX, c.CandY
+		} else {
+			s.X, s.Y = f.X, f.Y+f.H+1
+		}
+	}
+	changed := s.Enabled != ctx.ime.enabled || s.Restart != 0 || s.X != ctx.ime.x || s.Y != ctx.ime.y
+	if c != nil {
+		ctx.ime.node = f
+	} else {
+		ctx.ime.node = nil
+	}
+	ctx.ime.enabled = s.Enabled
+	ctx.ime.x, ctx.ime.y = s.X, s.Y
+	*state = s
+	return boolInt(changed)
+}
+
+// imeCtxState is the C Context's ime struct: what ImeState last reported.
+type imeCtxState struct {
+	node    *Node
+	enabled int
+	x, y    int
+}
