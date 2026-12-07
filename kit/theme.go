@@ -366,7 +366,12 @@ func TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) 
 	}
 	avail := float32(r.W() - 2*pad)
 	// fit_with_ellipsis: the widest prefix that fits, with … when cut
-	fit, _ := fitWithEllipsis(s, avail, bold)
+	fit, ell := fitWithEllipsis(s, avail, bold)
+	prefix := fit
+	if ell {
+		prefix = fit[:len(fit)-len("…")]
+	}
+	n := len(prefix)
 	tw := TextWidth(fit, bold)
 	var x float32
 	switch align {
@@ -377,16 +382,33 @@ func TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) 
 	default:
 		x = float32(r.Xmin + pad)
 	}
+	base := TextBaseline(r)
 	ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
-	TextOut(x, TextBaseline(r), fit, color, bold)
+	TextOut(x, base, fit, color, bold)
+	if textUnderline >= 0 && textUnderline < n {
+		// widget_draw_text: a "_" glyph centered under its character
+		gx := TextWidth(prefix[:textUnderline], bold)
+		gw := TextWidth(prefix[:textUnderline+1], bold) - gx
+		uw := TextWidth("_", bold)
+		TextOut(x+gx+(gw-uw)*0.5, base+Px(), "_", color, bold)
+	}
 	ClipPop()
 	return tw
 }
 
-// TextOut is bk_text (no rect, no clipping).
+// TextOut is bk_text (no rect, no clipping): the widget shadow, then
+// the text, both on whole pixels.
 func TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
 	Active.R.SetFont(fontFamily, textFlags(bold))
-	Active.R.DrawText(x, baseline, s, FontSize(), RGBA(color))
+	px := floorf(x + 0.5)
+	py := floorf(baseline + 0.5)
+	c := RGBA(color)
+	if TextShadow() {
+		// shadow 1: black at half the text's alpha, 1 px down (shady = -1)
+		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
+		Active.R.DrawText(px, py+1, s, FontSize(), sc)
+	}
+	Active.R.DrawText(px, py, s, FontSize(), c)
 }
 
 // ContentWidth is bk_content_width.

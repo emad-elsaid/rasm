@@ -1164,10 +1164,6 @@ func editFollowText(n *Node) {
 	n.Edit = fresh
 }
 
-// IconsLookup is bk_icons_lookup: an icon by name; the icon table
-// arrives with the icons port. 0 when unknown.
-var IconsLookup = func(name string) int { return 0 }
-
 // recordUndo is bk_undo_record: the undo stack arrives with the undo
 // port. A nil default means no undo yet.
 var recordUndo = func(n *Node, kind int) {}

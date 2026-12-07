@@ -46,7 +46,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (anim, popup placement, drag toggles, custom-node input, touch/IME/gestures) | `kit/` | todo (with their classes) |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (under review) |
-| `kit/intern/kit_draw.c` (text icons, masked text, underline, SVG icon registry) | `kit/` | todo (next slice) |
+| `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go`, `kit/icons_svg.go`, `kit/icons_vector.go` | **done** (under review; substitution) |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | todo (phases 4-8) |
 | `types/dna` (theme) | `types/` | todo |
 
@@ -158,7 +158,17 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     (wheel target walk, `ScrollTake` remainder, `ScrollAtEnd`) is ported.
 29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
     targets.** Their custom-node paths wait for the custom port.
-30. **Views: three C branches wait for the classes that reach them.**
+30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
+    bitmaps are cached exactly like `svg_bitmap`'s 1024-slot SVG_CACHE
+    (colored icons kept, mono icons turned into a tinted coverage mask),
+    so any pixel size renders like the vector source; pre-rasterized
+    fixed sizes would not. Two lenient fixups mirror nanosvg's
+    tolerance: orphan `</sodipodi:namedview>` end tags are dropped and
+    bare hex colors (`fill="fff"`) get their `#`. All 781 icons
+    rasterize. BUI's vector icon tables are generated from
+    `kit_icons_data.c`; `IconImage` returns the cached pixmap instead of
+    the C's fresh copy.
+31. **Views: three C branches wait for the classes that reach them.**
     `undo_apply`/`node_text` have no textarea branch (add with the
     textarea class), `ClosePopupsAfter` has no popover-panel body
     hand-back (with the popover class), and `free_popup`'s
@@ -237,11 +247,12 @@ From AGENTS.md port order. Mark only what is truly done.
    phase 4. The widget drawing primitives (color state, widget base,
    shape presets, button/number/slider/text/menu/option/progress/
    swatch/scroll/tab/tooltip backs) are ported in `kit/draw.go` with
-   hand-derived color pins and pixel-sampled primitive tests. Remaining:
-   text icons and the SVG icon registry (781 Blender SVGs, pre-rasterized
-   per the substitution policy), masked text, underline, then the widget
-   classes of `kit_widgets.c` (containers/panels/tabs/scroll, the value
-   widgets, dropdown/enum/swatch/popover/menubar/meter).
+   hand-derived color pins and pixel-sampled primitive tests; the icon
+   layer (781 SVG icons via oksvg, BUI's vector icons, text+icon
+   placement, underline, text shadow) is in `kit/icons.go`. Remaining:
+   masked text, then the widget classes of `kit_widgets.c`
+   (containers/panels/tabs/scroll, the value widgets,
+   dropdown/enum/swatch/popover/menubar/meter).
 7. X11 window host (xgb)
 8. editors: panels, menus, pies, text areas, trees, canvas, node editor
 9. declarative `ui` facade
