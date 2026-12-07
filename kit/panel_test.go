@@ -106,3 +106,12 @@ func TestPanelDragReorders(t *testing.T) {
 	require.Equal(t, 0.0, from)
 	require.Equal(t, 1.0, to)
 }
+
+func TestPanelIconCentersStayInTheHeader(t *testing.T) {
+	// a panel far down the column must not draw its icons in the panel above
+	p := NewNode("panel")
+	p.Y = 260
+	y := panelIconY(p)
+	require.Greater(t, y, float32(p.Y))
+	require.Less(t, y, float32(p.Y+panelHeaderH(p)))
+}
