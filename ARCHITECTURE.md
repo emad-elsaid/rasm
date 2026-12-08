@@ -63,13 +63,13 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (HTML look, drawn scroller deferred) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (Blender path; HTML look not ported) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
-| `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (reviewed; HTML menu look deferred) |
+| `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (Blender menus) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` | **done** (host adapters deferred) |
 | `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** |
-| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (HTML branches deferred) |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (Blender paths) |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/filebrowser.go` | **done** (Windows deferred; delete is a Go addition) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/filelist.go` | **done** |
 | `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/fs.go` | **done** (POSIX only; Windows deferred) |
@@ -169,8 +169,6 @@ Stable ids; code comments refer to them. Gaps in the ids are retired (fixed). On
 
 **G. Unimplemented features** — real gaps; constraint in parentheses.
 
-- **34** Browser `<select>` menu look missing (not written); Blender path complete.
-- **37** Textarea HTML look missing (not written); Blender path complete.
 - **76** XKB key types undecoded (xgb has no XKB decoder); levels inferred, names/UTF-8 approximated.
 - Also missing inside other entries: a11y adapter (51), Windows paths (39), EXR/AVIF/JXL/HEIC + video (48,73), color glyphs/variable axes (24), canvas effects/passes (33), GPU presenter/effects (16).
 
@@ -186,6 +184,12 @@ Stable ids; code comments refer to them. Gaps in the ids are retired (fixed). On
 - **60** Region struct expanded to full `BKRegion`; property hooks wired.
 - **61** Screen events and queueing match.
 - **68** `AddFont` copies its bytes (C does too).
+
+**I. Not porting (project decision)**
+
+- **34** Browser `<select>` menu look: rejected; Blender menus only.
+- **37** Textarea HTML look: rejected; Blender text box only.
+- The whole `NFHTML` browser-look path (numbers, text, dropdowns, progress, meter) is out of scope; `NFHTML` nodes use the Blender look.
 
 ## Verification
 
@@ -209,9 +213,9 @@ Port order from AGENTS.md. All ten phases are done.
 | 3 | text | slots/runs, masks, measure, AddFont, system font index/fallback | color glyphs, variable axes |
 | 4 | kit tree | node/class/props, context/damage, theme, layout, containers | — |
 | 5 | input | hit/press/drag/key/wheel/menu/bindings/tooltip/modal, custom/touch/IME | XI2 delivery (host) |
-| 6 | widgets + theme + undo | 46 classes, draw primitives, icons, presets/keys, undo | HTML look |
+| 6 | widgets + theme + undo | 46 classes, draw primitives, icons, presets/keys, undo | — |
 | 7 | X11 host | window/WM/clipboard/cursors/timers/loop, live-verified | GLX, XI2, Wayland/Win32/Cocoa |
-| 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | HTML look, Windows paths, previews |
+| 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests | GL/Vulkan presenter, mesh textures |
 
