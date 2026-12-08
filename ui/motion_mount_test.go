@@ -1,3 +1,5 @@
+//go:build !noanim
+
 // Motion props mount on the kit engine (bui.motion.mount).
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
@@ -59,4 +61,41 @@ func TestMotionColorTrack(t *testing.T) {
 	require.Equal(t, 4, tr.N)
 	require.Equal(t, kit.UnitColor, tr.Unit)
 	require.Equal(t, 2, tr.NKeys)
+}
+
+func motionTracks(nkeys int) []kit.Track {
+	vals := make([]float32, nkeys)
+	return []kit.Track{{Prop: kit.PropX, N: 1, NKeys: nkeys, Values: vals}}
+}
+
+func TestMotionSpringForms(t *testing.T) {
+	vars := kit.MotionVarsDefault()
+	applyTransition(&vars, map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 0.6}, motionTracks(1))
+	require.Equal(t, kit.MotionSpringKind, vars.Kind)
+	require.Equal(t, kit.SpringBounce(0.5, 0.6), vars.Spring, "bounce + visual_duration")
+
+	vars = kit.MotionVarsDefault()
+	applyTransition(&vars, map[string]any{"duration": 0.4, "bounce": 0.5, "velocity": 1.0, "mass": 2.0}, motionTracks(1))
+	require.Equal(t, kit.SpringDuration(0.4, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
+
+	vars = kit.MotionVarsDefault()
+	applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, motionTracks(1))
+	require.InDelta(t, 300, vars.Spring.Stiffness, 1e-6, "explicit stiffness wins")
+	require.InDelta(t, 20, vars.Spring.Damping, 1e-6)
+}
+
+func TestMotionKeyframeDefaults(t *testing.T) {
+	vars := kit.MotionVarsDefault()
+	applyTransition(&vars, nil, motionTracks(3))
+	require.InDelta(t, 0.8, vars.Duration, 1e-6, "Motion's keyframe duration")
+	applyTransition(&vars, map[string]any{"duration": 0.2}, motionTracks(3))
+	require.InDelta(t, 0.2, vars.Duration, 1e-6)
+}
+
+func TestMotionEaseForms(t *testing.T) {
+	e, ok := motionEase([]float64{0.25, 0.1, 0.35, 1})
+	require.True(t, ok)
+	require.Equal(t, kit.EaseBezier(0.25, 0.1, 0.35, 1), e)
+	_, ok = motionEase("power1.out")
+	require.True(t, ok)
 }

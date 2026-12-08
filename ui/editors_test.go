@@ -354,3 +354,9 @@ func TestOnKeepsComponentState(t *testing.T) {
 	SetTreeViewRoots(tree, []*TreeItem{row})
 	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive On")
 }
+
+func TestColorRampUnknownInterpolationNoOp(t *testing.T) {
+	r := ColorRamp(nil, ColorRampOpts{Interpolation: "Ease"})
+	SetColorRampInterpolation(r, "Ease2")
+	require.Equal(t, "Ease", ColorRampInterpolation(r))
+}

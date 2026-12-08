@@ -264,14 +264,23 @@ func SetColorRampStops(n *kit.Node, stops []ColorStop) {
 	colorRampNotify(n)
 }
 
-// SetColorRampInterpolation selects an interpolation and reports it; an
-// unknown name selects Linear (Python raises ValueError).
+// SetColorRampInterpolation selects an interpolation and reports it. An
+// unknown name is ignored (Python's Dropdown.set_value); the constructor
+// is the one that raises ValueError.
 func SetColorRampInterpolation(n *kit.Node, name string) {
 	band := colorRampBand(n)
 	if band == nil {
 		return
 	}
-	i := colorRampInterpIndex(name)
+	i := -1
+	for k, n := range rampInterpolations {
+		if n == name {
+			i = k
+		}
+	}
+	if i < 0 {
+		return
+	}
 	if int(kit.GetNum(band, "interpolation")) == i { // Python's set_value: no change
 		return
 	}

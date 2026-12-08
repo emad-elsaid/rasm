@@ -18,7 +18,6 @@ func mountMotion(n *kit.Node, m *Motion) {
 		return
 	}
 	vars := kit.MotionVarsDefault()
-	applyTransition(&vars, m.Transition)
 	var tracks []kit.Track
 	// initial-only props hold their value: Python folds them into the
 	// tween, so the first tick (not the constructor) writes them
@@ -35,6 +34,7 @@ func mountMotion(n *kit.Node, m *Motion) {
 		}
 	}
 	applyTimes(tracks, m.Transition)
+	applyTransition(&vars, m.Transition, tracks)
 	if len(tracks) > 0 {
 		kit.Tween(&kit.AnimNode, n, tracks, &vars)
 	}
@@ -94,18 +94,20 @@ func applyTimes(tracks []kit.Track, t map[string]any) {
 			}
 		}
 	}
-	if names, ok := motionStrings(t["ease"]); ok {
+	if raw, ok := t["ease"].([]any); ok {
 		for i := range tracks {
-			if tracks[i].NKeys-1 != len(names) {
+			if tracks[i].NKeys-1 != len(raw) {
 				continue
 			}
-			eases := make([]kit.Ease, len(names))
+			eases := make([]kit.Ease, len(raw))
 			good := true
-			for j := range names {
-				if !kit.EaseParse(names[j], &eases[j]) {
+			for j := range raw {
+				e, ok := motionEase(raw[j])
+				if !ok {
 					good = false
 					break
 				}
+				eases[j] = e
 			}
 			if good {
 				tracks[i].Eases = eases
@@ -255,15 +257,24 @@ func motionKeyframes(v any) ([]float32, bool) {
 }
 
 // applyTransition maps Motion's options onto the kit's tween vars.
-func applyTransition(v *kit.MotionVars, t map[string]any) {
-	if t == nil {
-		return
+func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
+	hasDur := false
+	dur := 0.0
+	if f, ok := motionNumber(t["duration"]); ok {
+		hasDur, dur = true, float64(f)
 	}
-	if _, ok := t["duration"]; !ok {
-		v.Duration = 0.3 // Motion's default tween
+	_, hasType := t["type"].(string)
+	nkeys := 1
+	for _, tr := range tracks {
+		if tr.NKeys > nkeys {
+			nkeys = tr.NKeys
+		}
 	}
-	if f, ok := motionNumber(t["duration"]); ok && f >= 0 {
-		v.Duration = float64(f)
+	// Motion's getDefaultTransition: 0.8 s + easeInOut for keyframes,
+	// Motion's bezier otherwise (0.3 s when type/duration is given)
+	kit.MotionVarsMotionDefaults(nkeys, hasType || hasDur, &v.Duration, &v.Ease)
+	if hasDur {
+		v.Duration = dur
 	}
 	if f, ok := motionNumber(t["delay"]); ok {
 		v.Delay = float64(f)
@@ -277,31 +288,53 @@ func applyTransition(v *kit.MotionVars, t map[string]any) {
 	if b, ok := t["yoyo"].(bool); ok {
 		v.Yoyo = b
 	}
-	if s, ok := t["ease"].(string); ok {
-		kit.EaseParse(s, &v.Ease)
+	if e, ok := motionEase(t["ease"]); ok {
+		v.Ease = e
 	}
+	kind := ""
 	if s, ok := t["type"].(string); ok {
-		switch s {
-		case "spring":
-			v.Kind = kit.MotionSpringKind
-		case "inertia":
-			v.Kind = kit.MotionInertiaKind
+		kind = s
+	}
+	if kind == "inertia" {
+		v.Kind = kit.MotionInertiaKind
+	}
+	stiffness, hasStiffness := motionNumber(t["stiffness"])
+	damping, hasDamping := motionNumber(t["damping"])
+	velocity, _ := motionNumber(t["velocity"])
+	mass, hasMass := motionNumber(t["mass"])
+	bounce, hasBounce := motionNumber(t["bounce"])
+	if !hasBounce {
+		bounce = 0.25
+	}
+	vd, hasVD := motionNumber(t["visual_duration"])
+	if kind == "spring" || hasVD || (hasDur && hasBounce) {
+		switch {
+		case hasVD:
+			v.Spring = kit.SpringBounce(bounce, vd)
+		case hasDur && !hasStiffness:
+			m := float32(1)
+			if hasMass {
+				m = mass
+			}
+			v.Spring = kit.SpringDuration(float32(dur), bounce, velocity, m)
+		default:
+			v.Spring = kit.SpringDefault()
+			if !hasStiffness && !hasDamping { // Motion's default spring
+				v.Spring.Stiffness = 500
+				v.Spring.Damping = 25
+				v.Spring.RestSpeed = 10
+			}
 		}
+		v.Kind = kit.MotionSpringKind
 	}
-	if f, ok := motionNumber(t["stiffness"]); ok {
-		v.Spring.Stiffness = f
+	if hasStiffness {
+		v.Spring.Stiffness = stiffness
 	}
-	if f, ok := motionNumber(t["damping"]); ok {
-		v.Spring.Damping = f
+	if hasDamping {
+		v.Spring.Damping = damping
 	}
-	if f, ok := motionNumber(t["mass"]); ok {
-		v.Spring.Mass = f
-	}
-	if f, ok := motionNumber(t["visual_duration"]); ok {
-		dur := f
-		if bounce, ok := t["bounce"].(float64); ok {
-			v.Spring = kit.SpringBounce(float32(bounce), dur)
-		}
+	if hasMass {
+		v.Spring.Mass = mass
 	}
 	if f, ok := motionNumber(t["rest_delta"]); ok {
 		v.Spring.RestDelta = f
@@ -325,13 +358,6 @@ func applyTransition(v *kit.MotionVars, t map[string]any) {
 	if f, ok := motionNumber(t["time_constant"]); ok {
 		v.Inertia.TimeConstant = f
 	}
-	if b, ok := t["bounce"].(float64); ok {
-		dur := v.Duration
-		if dur <= 0 {
-			dur = 0.3
-		}
-		v.Spring = kit.SpringBounce(float32(b), float32(dur))
-	}
 	if b, ok := t["paused"].(bool); ok {
 		v.Paused = b
 	}
@@ -341,4 +367,21 @@ func applyTransition(v *kit.MotionVars, t map[string]any) {
 	if f, ok := motionNumber(t["time_scale"]); ok && f != 0 {
 		v.TimeScale = float64(f)
 	}
+}
+
+// motionEase reads Motion's ease forms: a name, a kit.Ease or [x1,y1,x2,y2].
+func motionEase(v any) (kit.Ease, bool) {
+	switch x := v.(type) {
+	case kit.Ease:
+		return x, true
+	case string:
+		var e kit.Ease
+		if kit.EaseParse(x, &e) {
+			return e, true
+		}
+	}
+	if f, ok := motionFloats(v); ok && len(f) == 4 {
+		return kit.EaseBezier(f[0], f[1], f[2], f[3]), true
+	}
+	return kit.Ease{}, false
 }
