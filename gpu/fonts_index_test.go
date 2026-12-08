@@ -328,3 +328,33 @@ func TestOpenSlotSkipsUnloadableSource(t *testing.T) {
 	require.True(t, ok)
 	require.Greater(t, w, float32(0))
 }
+
+func TestBUIFontOverridesDefaultFace(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	dir := t.TempDir()
+	path := writeFont(t, dir, "custom.ttf", data)
+	useFontDirs(t, dir)
+	t.Setenv("BUI_FONT", path)
+	flushFontCaches()
+	list := resolveFonts("", 0)
+	require.Len(t, list, 1, "BUI_FONT is the default face")
+	require.Equal(t, path, list[0].path)
+
+	bad := writeFont(t, dir, "bad.ttf", []byte("not a font"))
+	t.Setenv("BUI_FONT", bad)
+	flushFontCaches()
+	list = resolveFonts("", 0)
+	require.Empty(t, list[0].path, "an unloadable BUI_FONT falls back to Inter")
+}
+
+func TestFallbackFileSkipsCorruptFolder(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	badDir, goodDir := t.TempDir(), t.TempDir()
+	writeFont(t, badDir, "NotoSansKR-Regular.otf", []byte("junk"))
+	good := writeFont(t, goodDir, "NotoSansKR-Regular.otf", data)
+	useFontDirs(t, badDir, goodDir)
+	foundFiles = map[string]string{}
+	require.Equal(t, good, findFontFile("NotoSansKR-Regular.otf"), "a corrupt file falls through")
+}

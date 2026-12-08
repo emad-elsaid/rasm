@@ -151,6 +151,15 @@ var gSlots []*fontSlot
 // nothing has are skipped. The first face is the primary, the rest are
 // per-glyph fallbacks.
 func resolveFonts(family string, flags int) []*fontSource {
+	// BUI_FONT overrides the default face (face_lookup step 4)
+	if family == "" {
+		if env := os.Getenv("BUI_FONT"); env != "" {
+			src := &fontSource{path: env}
+			if sourceFont(src) != nil {
+				return []*fontSource{src}
+			}
+		}
+	}
 	style := flags & (FontBold | FontItalic)
 	var out []*fontSource
 	seen := func(src *fontSource) bool {

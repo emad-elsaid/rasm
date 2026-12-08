@@ -8,6 +8,7 @@
 package gpu
 
 import (
+	"golang.org/x/image/font/opentype"
 	"os"
 	"strings"
 )
@@ -123,10 +124,19 @@ func findFontFile(name string) string {
 	path := ""
 	for _, dir := range fontDirs() {
 		p := dir + "/" + name
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
-			path = p
-			break
+		st, err := os.Stat(p)
+		if err != nil || !st.Mode().IsRegular() {
+			continue
 		}
+		data := fontPathData(p)
+		if data == nil {
+			continue // unreadable: the C tries the next folder
+		}
+		if _, err := opentype.ParseCollection(data); err != nil {
+			continue // corrupt here, a later folder may have a good one
+		}
+		path = p
+		break
 	}
 	foundFiles[name] = path
 	return path
