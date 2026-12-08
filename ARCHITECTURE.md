@@ -601,7 +601,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     parses (the C's is textual only), and TGA stays last as
     `imb_is_a_tga` does. EXR/AVIF/JXL/HEIC remain without a pure-Go
     decoder. TGA/QOI use Wuffs' 16-bit premultiply. A colormapped TGA
-    with no color map fails to load, as Wuffs' indexed prepare does.
+    with no color map fails to load, as Wuffs' indexed prepare does. A
+    truncated GIF/animated WebP is rejected whole by `image/gif`/the
+    per-frame WebP path, where the C keeps the frames decoded before the
+    failure.
 
 74. **Font index: in memory, no cache file.** `gpu_fonts.c` persists its
     family index in the user cache and invalidates it by directory
@@ -613,9 +616,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `*.ttf`/`<Family>.ttf` probes and per-generic substitute file lists
     (`g_families`) are not ported: generic keywords use the embedded
     Inter, while `BUI_FONT` overrides the default face as
-    `face_lookup` step 4 does. Fallback-group files are tried folder by
-    folder, so a corrupt copy falls through. The observable families
-    and fallback order are the C's when the same files are installed.
+    `face_lookup` step 4 does, and an explicit `.ttf`/`.otf`/`.ttc`
+    family loads that file (step 2). Fallback-group files are tried
+    folder by folder, so a corrupt copy falls through. The observable
+    families and fallback order are the C's when the same files are
+    installed.
 
 75. **C's fixed display buffers are Go strings.** Labels, masked text
     and `"label: value"` strings are copied into 256/512/1024-byte

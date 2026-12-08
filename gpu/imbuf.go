@@ -166,7 +166,6 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	out.FType = ib.FType
 	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	out.SrcFlags = ib.SrcFlags
-	out.Loops = ib.Loops
 	if ib.Delays != nil && out.Delays != nil {
 		copy(out.Delays, ib.Delays)
 	}
@@ -1235,10 +1234,8 @@ func decodeGIF(data []byte) *ImBuf {
 		} else {
 			loops = 0
 		}
-	default: // Wuffs reports the Netscape count N as N+1 plays
-		if loops < 65535 {
-			loops++
-		}
+	default: // Wuffs reports the Netscape count N (0 < N <= 65535) as N+1
+		loops++
 	}
 	maxFrames := max(1, (1<<25)/(w*h))
 	if len(g.Image) > maxFrames {
@@ -1528,7 +1525,6 @@ func extractFrame(ib *ImBuf, frame int) *ImBuf {
 	copy(out.Rect, src)
 	out.FType = ib.FType
 	out.SrcFlags = ib.SrcFlags
-	out.Loops = ib.Loops
 	out.Crop = ib.Crop
 	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	return out

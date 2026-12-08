@@ -362,3 +362,40 @@ func TestFallbackFileSkipsCorruptFolder(t *testing.T) {
 	foundFiles = map[string]string{}
 	require.Equal(t, good, findFontFile("NotoSansKR-Regular.otf"), "a corrupt file falls through")
 }
+
+func TestExplicitFontPathFamily(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	dir := t.TempDir()
+	path := writeFont(t, dir, "explicit.ttf", data)
+	useFontDirs(t, dir)
+	t.Setenv("BUI_FONT", "")
+	flushFontCaches()
+	list := resolveFonts(path, 0)
+	require.NotEmpty(t, list)
+	require.Equal(t, path, list[0].path, "face_lookup step 2")
+}
+
+func TestTextVMetricsUseOS2Gap(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	dir := t.TempDir()
+	path := writeFont(t, dir, "metrics.ttf", data)
+	useFontDirs(t, dir)
+	t.Setenv("BUI_FONT", "")
+	flushFontCaches()
+
+	ta, td, tg, wa, wd, ok := os2Metrics(data, 0)
+	require.True(t, ok)
+	f := openSlot(path, 0, 16).primary
+	upem := float32(f.sfnt.UnitsPerEm())
+	ascent, descent, gap, ok2 := TextVMetrics(path, 0)
+	require.True(t, ok2)
+	a, d := ta, -td
+	if wa > 0 || wd > 0 {
+		a, d = wa, wd
+	}
+	require.InDelta(t, float32(a)/upem, ascent, 1e-6)
+	require.InDelta(t, float32(d)/upem, descent, 1e-6)
+	require.InDelta(t, float32(tg)/upem, gap, 1e-6, "OS/2 typo line gap")
+}

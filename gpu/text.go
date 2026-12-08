@@ -193,6 +193,13 @@ func resolveFonts(family string, flags int) []*fontSource {
 				add(&fontSource{family: r.family, flags: r.flags, reg: r})
 				continue
 			}
+			if isFontFilePath(name) { // face_lookup step 2
+				src := &fontSource{path: name}
+				if sourceFont(src) != nil {
+					add(src)
+					continue
+				}
+			}
 			if path, index, have, ok := fontNamed(name, style); ok {
 				add(&fontSource{family: name, flags: have, path: path, index: index})
 				continue
@@ -260,6 +267,15 @@ func registeredNamed(name string, style int) *registeredFont {
 		}
 	}
 	return nil
+}
+
+// isFontFilePath is face_lookup step 2's suffix test.
+func isFontFilePath(name string) bool {
+	if len(name) <= 4 {
+		return false
+	}
+	ext := strings.ToLower(name[len(name)-4:])
+	return ext == ".ttf" || ext == ".otf" || ext == ".ttc"
 }
 
 // familyListed is family_listed: name is in a '|name|' list.
@@ -1001,11 +1017,14 @@ func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bo
 	f := s.primary
 	m := f.face.Metrics()
 	if f.data != nil && f.sfnt != nil {
-		if wa, wd, ok2 := os2WinMetrics(f.data, f.index); ok2 && (wa > 0 || wd > 0) {
+		if ta, td, tg, wa, wd, ok2 := os2Metrics(f.data, f.index); ok2 {
 			upem := float32(f.sfnt.UnitsPerEm())
 			if upem > 0 {
-				g := flt26(m.Height-m.Ascent-m.Descent) / (flt26(f.ppem))
-				return float32(wa) / upem, float32(wd) / upem, g, true
+				a, d := ta, -td
+				if wa > 0 || wd > 0 {
+					a, d = wa, wd
+				}
+				return float32(a) / upem, float32(d) / upem, float32(tg) / upem, true
 			}
 		}
 	}
@@ -1014,20 +1033,24 @@ func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bo
 		flt26(m.Height-m.Ascent-m.Descent) / px, true
 }
 
-// faceVmetrics is face_init's GDI metrics: the OS/2 Windows ascent/descent
-// when present, else the face's own.
+// faceVmetrics is face_init's GDI metrics: OS/2's Windows ascent/descent,
+// or its typo metrics when those are zero, else the face's own.
 func faceVmetrics(f *fontFace) (ascent, height int) {
 	if f == nil {
 		return 0, 0
 	}
 	px := float64(f.ppem) / 64
 	if f.data != nil && f.sfnt != nil {
-		if wa, wd, ok := os2WinMetrics(f.data, f.index); ok && (wa > 0 || wd > 0) {
+		if ta, td, _, wa, wd, ok := os2Metrics(f.data, f.index); ok {
 			upem := float64(f.sfnt.UnitsPerEm())
 			if upem > 0 {
-				a := int(math.Ceil(float64(wa)*px/upem - 0.01))
-				d := int(math.Ceil(float64(wd)*px/upem - 0.01))
-				return a, a + d
+				a, d := ta, td
+				if wa > 0 || wd > 0 {
+					a, d = wa, -wd
+				}
+				asc := int(math.Ceil(float64(a)*px/upem - 0.01))
+				des := int(math.Ceil(float64(-d)*px/upem - 0.01))
+				return asc, asc + des
 			}
 		}
 	}
@@ -1036,25 +1059,26 @@ func faceVmetrics(f *fontFace) (ascent, height int) {
 	return a, a + ceil26(m.Descent)
 }
 
-// os2WinMetrics reads OS/2 usWinAscent/usWinDescent (face_init +74/+76).
-func os2WinMetrics(data []byte, index int) (ascent, descent int, ok bool) {
+// os2Metrics reads OS/2's typo metrics (+68/+70/+72) and Windows
+// ascent/descent (+74/+76), as stbtt_GetFontVMetricsOS2 and face_init do.
+func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, winDesc int, ok bool) {
 	r := bytes.NewReader(data)
 	offsets := fontFaceOffsets(r)
 	if index < 0 || index >= len(offsets) {
-		return 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	off := int64(offsets[index])
 	hdr := readAt(r, off, 12)
 	if hdr == nil {
-		return 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	nt := int(be16(hdr[4:]))
 	if nt == 0 || nt > 64 {
-		return 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	dir := readAt(r, off+12, nt*16)
 	if dir == nil {
-		return 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	for k := 0; k < nt; k++ {
 		t := dir[k*16:]
@@ -1065,14 +1089,20 @@ func os2WinMetrics(data []byte, index int) (ascent, descent int, ok bool) {
 		if n > 78 {
 			n = 78
 		}
-		if n < 78 {
-			return 0, 0, false
+		if n < 72 {
+			return 0, 0, 0, 0, 0, false
 		}
 		buf := readAt(r, int64(be32(t[8:])), n)
 		if buf == nil {
-			return 0, 0, false
+			return 0, 0, 0, 0, 0, false
 		}
-		return int(be16(buf[74:])), int(be16(buf[76:])), true
+		ta := int(int16(be16(buf[68:])))
+		td := int(int16(be16(buf[70:])))
+		tg := int(int16(be16(buf[72:])))
+		if n >= 78 {
+			return ta, td, tg, int(be16(buf[74:])), int(be16(buf[76:])), true
+		}
+		return ta, td, tg, 0, 0, true
 	}
-	return 0, 0, false
+	return 0, 0, 0, 0, 0, false
 }

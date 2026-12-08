@@ -204,6 +204,7 @@ func TestGIFLoopCounts(t *testing.T) {
 	require.Equal(t, 0, Decode(mk(0), 0, 0).LoopsCount(), "forever")
 	require.Equal(t, 1, Decode(mk(-1), 0, 0).LoopsCount(), "one play, no Netscape")
 	require.Equal(t, 4, Decode(mk(3), 0, 0).LoopsCount(), "Netscape N becomes N+1")
+	require.Equal(t, 65536, Decode(mk(65535), 0, 0).LoopsCount(), "the maximum N still adds one")
 }
 
 func TestGIFAnimPlayer(t *testing.T) {
