@@ -3,6 +3,9 @@
 The node editor is Blender's `space_node`: a pan/zoom canvas with draggable
 nodes, sockets and links.
 
+::: example node-editor
+:::
+
 ## Graph node
 
 ```go

@@ -3,6 +3,9 @@
 Blender's editor is a screen split into areas. Each area has an editor type, a
 body, a header and named regions such as a sidebar or footer.
 
+::: example screen
+:::
+
 ## A split screen
 
 ```go

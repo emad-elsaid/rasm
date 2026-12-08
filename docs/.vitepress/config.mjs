@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { examplesPlugin } from './plugins/examples.mjs'
 
 const repo = 'https://github.com/emad-elsaid/bui-go'
 
@@ -7,6 +8,10 @@ export default defineConfig({
   description: "Blender's UI engine in pure Go",
   base: '/bui-go/',
   ignoreDeadLinks: false,
+
+  vite: {
+    plugins: [examplesPlugin()],
+  },
 
   themeConfig: {
     nav: [

@@ -55,3 +55,53 @@ go run ./cmd/uidemo -timeout 2s -dump /tmp/uidemo.png
 
 Open the PNG and compare it with the widget checks printed on stdout. The
 `cmd/*` source is also the best place to copy accurate option combinations.
+
+## Rendered examples
+
+Some guide pages show a highlighted code block followed by its rendered image.
+The code is a real program under `docs/examples/<name>/main.go`; the image is
+`docs/public/examples/<name>.png`.
+
+Add one:
+
+1. Create `docs/examples/<name>/main.go`:
+
+```go
+package main
+
+import (
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
+func main() {
+	app := ui.NewApp("Name", [2]int{480, 320}, ui.AppOpts{},
+		ui.Label("Hello", ui.LabelOpts{}),
+	)
+	example.Run(app, "name", 480, 320)
+}
+```
+
+2. Render it:
+
+```bash
+go run ./cmd/docsexamples -only name
+```
+
+3. Add the directive to a page:
+
+```md
+::: example name
+:::
+```
+
+4. Build the docs and check the image:
+
+```bash
+npm run build
+```
+
+`example.Run` opens the window when you run the program directly, and renders
+the PNG when `BUI_DOCS_RENDER` is set. Images are committed, so regenerate them
+whenever an example changes. The generator also accepts no flags to rebuild
+every example.

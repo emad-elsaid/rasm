@@ -19,6 +19,8 @@ npm run dev
 ```
 
 The site is built with VitePress and deployed from `docs/.vitepress/dist`.
+Rendered example images live in `docs/public/examples/`; rebuild them with
+`npm run examples` (needs Go).
 
 ## Why
 

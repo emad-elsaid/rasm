@@ -3,6 +3,9 @@
 These are Blender's data editors and the composite property layouts from the
 Python binding.
 
+::: example editors
+:::
+
 ## Color picker and swatch
 
 ```go

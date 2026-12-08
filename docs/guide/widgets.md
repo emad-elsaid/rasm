@@ -4,6 +4,9 @@ Every constructor takes an option struct. The zero value means "the kit's
 defaults", so you only set what you need. Optional numbers use pointers via
 `ui.Ptr`.
 
+::: example widgets
+:::
+
 ## Text and labels
 
 ```go

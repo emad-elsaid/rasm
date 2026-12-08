@@ -3,6 +3,9 @@
 Layout is a tree of containers. The kit decides each child's width and height
 from its natural size and its weight, then arranges the children in order.
 
+::: example layout
+:::
+
 ## Columns and rows
 
 ```go

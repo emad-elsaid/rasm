@@ -3,6 +3,9 @@
 These components wrap Blender's indexed data views. The `kit` classes hold the
 rows; the `ui` constructors map slices and callbacks onto them.
 
+::: example data-views
+:::
+
 ## List view
 
 ```go

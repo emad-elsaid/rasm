@@ -2,37 +2,19 @@
 
 This is the smallest useful application: a window, a label and a button.
 
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-)
-
-func main() {
-	if !kit.Supported() {
-		panic("no X11 display; set DISPLAY")
-	}
-
-	app := ui.NewApp("Hello", [2]int{420, 320}, ui.AppOpts{},
-		ui.Label("Hello, BUI", ui.LabelOpts{Bold: true}),
-		ui.Button("Click me", ui.ButtonOpts{
-			OnClick: func() { fmt.Println("clicked") },
-		}),
-	)
-	defer app.Close()
-	app.Run()
-}
-```
+::: example hello
+:::
 
 Run it from a directory with a `go.mod` that requires the library:
 
 ```bash
 go run .
 ```
+
+The example calls the docs helper `example.Run`: it opens the window normally,
+and writes the PNG when the docs generator sets `BUI_DOCS_RENDER`. Replace it
+with `app.Run()` and drop the `docs/examples/example` import in your own
+program.
 
 You should see a 420x320 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.
