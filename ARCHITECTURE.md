@@ -88,107 +88,107 @@ From the upstream tree (2026-12-06, shallow clone):
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |
 ## Deviations from upstream
 
-Stable ids; code comments refer to them. Gaps in the ids are retired (fixed). One line per difference: what changed, why.
+One line per difference: what changed, why.
 
 **A. Go/C runtime** — representation only, behavior preserved.
 
-- **2** No `Free`; GC owns memory.
-- **3** Opaque/alpha shapes use one runtime `keep` flag, not two instantiations.
-- **4** Coverage math is float32; libm helpers round-trip via float64.
-- **5** `Pixels()` is exactly `w*h` (C exposes allocation slack).
-- **6** `Raster.View` copies the struct; slices stay shared.
-- **7** No `view_size`; callers declare `gpu.Raster`.
-- **8** Gradient equality uses array `!=`; differs only for ±0/NaN.
-- **9** `fminf`/`fmaxf`/`absf` match C libm; NaN pixelsize falls back to 1.
-- **12** Counted buffers become slices (`pts[:n]`); short color slices panic.
-- **14** Pixmap union split into `PX []uint32` and `NV12 []byte`.
-- **17** blenlib boilerplate is Go-native: mutex, map, slice, goroutine, GC.
-- **18** Lowercase is ASCII-only (C locale); UTF-8 bytes compare as bytes.
-- **20** UTF-8 cursor helpers use `unicode/utf8`; skip loops re-derived.
-- **21** Pathological input: compare returns -1/0/1; no NUL stop; NaN bounds keep the first operand.
-- **22** Search uses generics/maps; scoring is serial, as upstream.
-- **23** Undo linked list → slice + index; same push/undo/redo rules.
-- **36** Empty tooltip description draws no tooltip (no NULL string).
-- **39** File browser uses strings (no 4096 cap), second-resolution mtime, sync reads, POSIX paths, no previews; `fbDelete` is added.
-- **47** C buffer caps emulated by byte truncation (search 255, filter 299, rename 1023); anchor clamp is a guard.
-- **51** A11y ids are creation counters, not pointers; host adapter missing (see G).
-- **54** Custom `void*` → `any`; timestamps offset so 0 stays "none".
-- **55** `BKTouch` is unexported; `Context.Touch`/`CancelTouches`; fling internals hidden.
-- **56** IME buffers → strings; same refusal paths; exported names.
-- **58** Screen lists → slices; vertex order by serial; `short` → `int`; class vars in `init`.
-- **62** `Rcti.Isect` zeroes on a miss when assigned, matching C aliasing.
-- **69** Media handles exist in the error state (C NULL); `*_free` is GC.
-- **75** Labels/masks are not truncated at C's 256/512/1024 caps.
+- **1** No `Free`; GC owns memory.
+- **2** Opaque/alpha shapes use one runtime `keep` flag, not two instantiations.
+- **3** Coverage math is float32; libm helpers round-trip via float64.
+- **4** `Pixels()` is exactly `w*h` (C exposes allocation slack).
+- **5** `Raster.View` copies the struct; slices stay shared.
+- **6** No `view_size`; callers declare `gpu.Raster`.
+- **7** Gradient equality uses array `!=`; differs only for ±0/NaN.
+- **8** `fminf`/`fmaxf`/`absf` match C libm; NaN pixelsize falls back to 1.
+- **9** Counted buffers become slices (`pts[:n]`); short color slices panic.
+- **10** Pixmap union split into `PX []uint32` and `NV12 []byte`.
+- **11** blenlib boilerplate is Go-native: mutex, map, slice, goroutine, GC.
+- **12** Lowercase is ASCII-only (C locale); UTF-8 bytes compare as bytes.
+- **13** UTF-8 cursor helpers use `unicode/utf8`; skip loops re-derived.
+- **14** Pathological input: compare returns -1/0/1; no NUL stop; NaN bounds keep the first operand.
+- **15** Search uses generics/maps; scoring is serial, as upstream.
+- **16** Undo linked list → slice + index; same push/undo/redo rules.
+- **17** Empty tooltip description draws no tooltip (no NULL string).
+- **18** File browser uses strings (no 4096 cap), second-resolution mtime, sync reads, POSIX paths, no previews; `fbDelete` is added.
+- **19** C buffer caps emulated by byte truncation (search 255, filter 299, rename 1023); anchor clamp is a guard.
+- **20** A11y ids are creation counters, not pointers; host adapter missing (see G).
+- **21** Custom `void*` → `any`; timestamps offset so 0 stays "none".
+- **22** `BKTouch` is unexported; `Context.Touch`/`CancelTouches`; fling internals hidden.
+- **23** IME buffers → strings; same refusal paths; exported names.
+- **24** Screen lists → slices; vertex order by serial; `short` → `int`; class vars in `init`.
+- **25** `Rcti.Isect` zeroes on a miss when assigned, matching C aliasing.
+- **26** Media handles exist in the error state (C NULL); `*_free` is GC.
+- **27** Labels/masks are not truncated at C's 256/512/1024 caps.
 
 **B. API shape and additions** — names/signatures; no kit behavior lost.
 
-- **11** `Raster.Image()` added (NRGBA export).
-- **13** `BUI_raster_image` renamed `DrawImage` (`Image` taken).
-- **15** Mesh index union → `Mesh` (uint16) and `Mesh32`.
-- **32** `TextRun.Mask` exposed for rotated tab labels.
-- **42** Sink gains `Font` and `Image`; textured meshes still color-only.
-- **43** Sink gains optional `ClearRect`.
-- **44** `AttachSink` is per raster, not the C global sink.
-- **49** `DrawWidget` returns the text rect through an out argument.
+- **28** `Raster.Image()` added (NRGBA export).
+- **29** `BUI_raster_image` renamed `DrawImage` (`Image` taken).
+- **30** Mesh index union → `Mesh` (uint16) and `Mesh32`.
+- **31** `TextRun.Mask` exposed for rotated tab labels.
+- **32** Sink gains `Font` and `Image`; textured meshes still color-only.
+- **33** Sink gains optional `ClearRect`.
+- **34** `AttachSink` is per raster, not the C global sink.
+- **35** `DrawWidget` returns the text rect through an out argument.
 
 **C. Substituted implementation** — different engine, same contract.
 
-- **1** GPU instance streams → `gpu/stream.go` + `SoftwareSink`; real presenter is host-side.
-- **10** Text stack is x/image; same API.
-- **24** x/image rasterizer; index/fallback/gamma/OS2 metrics ported; no variable axes or color glyphs; GPOS-only fonts kern 0, as C.
-- **30** Icons: oksvg/rasterx on demand, 1024 cache; `IconImage` returns the cached pixmap.
-- **33** Canvas images use one borrowed `*gpu.Pixmap`; source images not decoded; 4-coordinate items stretch; effects/passes deferred (GPU).
-- **40** Sink tessellates shapes; curved AA edges can differ by a few levels (0.2% of a mixed scene).
-- **41** Shadows sampled per pixel as quads (pixel-exact, O(area)).
-- **46** Canvas identity is pixmap pointer + fit/frame/fade (C compares source path).
-- **48** Image worker pool is synchronous: decode on queue, `ImagePoll`; waiters/damage per 65; decoders per 73.
-- **50** C animation flag → `noanim` build tag; `EaseKind*` names; maps instead of open addressing.
-- **59** Screen layout JSON uses `encoding/json`; same validation and text.
-- **65** Animated images are context-scoped: shown sources tick and damage their rects; reduced motion holds; loader is synchronous.
-- **66** X11 loop honors `frame_due`; `Pump` turns every window; `RenderNow` is inline; autorepeat peek is channel-based.
-- **67** Facade motion mounts on kit tracks; Motion timing/spring/ease forms mapped; no per-property transform springs.
-- **72** CSS-list fallback: registered then system faces, 8 max, kerning within a face, real `.notdef`.
-- **73** TGA/QOI hand-written and SVG via oksvg; Wuffs/C semantics otherwise; EXR/AVIF/JXL/HEIC missing; truncated animations rejected whole.
-- **74** Font index is in-memory (no cache file); `RescanFonts` resets more than C; directory entries are sorted. `BUI_FONT`, explicit paths, `<Family>.ttf` probes, mono/serif substitutes and folder fallthrough are ported.
+- **36** GPU instance streams → `gpu/stream.go` + `SoftwareSink`; real presenter is host-side.
+- **37** Text stack is x/image; same API.
+- **38** x/image rasterizer; index/fallback/gamma/OS2 metrics ported; no variable axes or color glyphs; GPOS-only fonts kern 0, as C.
+- **39** Icons: oksvg/rasterx on demand, 1024 cache; `IconImage` returns the cached pixmap.
+- **40** Canvas images use one borrowed `*gpu.Pixmap`; source images not decoded; 4-coordinate items stretch; effects/passes deferred (GPU).
+- **41** Sink tessellates shapes; curved AA edges can differ by a few levels (0.2% of a mixed scene).
+- **42** Shadows sampled per pixel as quads (pixel-exact, O(area)).
+- **43** Canvas identity is pixmap pointer + fit/frame/fade (C compares source path).
+- **44** Image worker pool is synchronous: decode on queue, `ImagePoll`; waiters/damage per 47; decoders per 51.
+- **45** C animation flag → `noanim` build tag; `EaseKind*` names; maps instead of open addressing.
+- **46** Screen layout JSON uses `encoding/json`; same validation and text.
+- **47** Animated images are context-scoped: shown sources tick and damage their rects; reduced motion holds; loader is synchronous.
+- **48** X11 loop honors `frame_due`; `Pump` turns every window; `RenderNow` is inline; autorepeat peek is channel-based.
+- **49** Facade motion mounts on kit tracks; Motion timing/spring/ease forms mapped; no per-property transform springs.
+- **50** CSS-list fallback: registered then system faces, 8 max, kerning within a face, real `.notdef`.
+- **51** TGA/QOI hand-written and SVG via oksvg; Wuffs/C semantics otherwise; EXR/AVIF/JXL/HEIC missing; truncated animations rejected whole.
+- **52** Font index is in-memory (no cache file); `RescanFonts` resets more than C; directory entries are sorted. `BUI_FONT`, explicit paths, `<Family>.ttf` probes, mono/serif substitutes and folder fallthrough are ported.
 
 **D. Host/platform boundary** — the headless kit exposes a seam.
 
-- **16** GPU phase absent: atlas/forget-log/targets/effects and `gpu_null` recording API; stream seam only.
-- **52** No codecs/audio devices; media APIs are state machines.
-- **53** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
-- **57** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
+- **53** GPU phase absent: atlas/forget-log/targets/effects and `gpu_null` recording API; stream seam only.
+- **54** No codecs/audio devices; media APIs are state machines.
+- **55** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
+- **56** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
 
 **E. Deliberate behavior**
 
-- **35** Blender menus also accept Home/End (upstream browser-only), per brief.
-- **70** Node text has no NULL sentinel. C fires a change (and undo) for `set_str("text","")` on a fresh node; Go treats empty as empty. No caller depends on that event, and matching it would add spurious undo.
+- **57** Blender menus also accept Home/End (upstream browser-only), per brief.
+- **58** Node text has no NULL sentinel. C fires a change (and undo) for `set_str("text","")` on a fresh node; Go treats empty as empty. No caller depends on that event, and matching it would add spurious undo.
 
 **F. Upstream bugs**
 
-- **71** Malformed input only: image source index clamped, cursor stops at NUL.
+- **59** Malformed input only: image source index clamped, cursor stops at NUL.
 
 **G. Unimplemented features** — real gaps; constraint in parentheses.
 
-- **76** XKB key types undecoded (xgb has no XKB decoder); levels inferred, names/UTF-8 approximated.
-- Also missing inside other entries: a11y adapter (51), Windows paths (39), EXR/AVIF/JXL/HEIC + video (48,73), color glyphs/variable axes (24), canvas effects/passes (33), GPU presenter/effects (16).
+- **60** XKB key types undecoded (xgb has no XKB decoder); levels inferred, names/UTF-8 approximated.
+- Also missing inside other entries: a11y adapter (20), Windows paths (18), EXR/AVIF/JXL/HEIC + video (44,51), color glyphs/variable axes (38), canvas effects/passes (40), canvas source images (40), GPU presenter/effects (53).
 
 **H. Port notes** — no behavior difference.
 
-- **19** utf32/CJK wcwidth subsets unused, not ported.
-- **25** Custom/touch/IME/fling ported; Go names differ.
-- **26** Menus/value shortcuts ported; keysyms are strings (no 32-byte cap); empty title is `""`.
-- **27** Scrollbar fade ported.
-- **28** Color picker/editors fully ported.
-- **29** Custom button/scroll paths ported.
-- **31** Popover body/close hooks equivalent.
-- **60** Region struct expanded to full `BKRegion`; property hooks wired.
-- **61** Screen events and queueing match.
-- **68** `AddFont` copies its bytes (C does too).
+- **61** utf32/CJK wcwidth subsets unused, not ported.
+- **62** Custom/touch/IME/fling ported; Go names differ.
+- **63** Menus/value shortcuts ported; keysyms are strings (no 32-byte cap); empty title is `""`.
+- **64** Scrollbar fade ported.
+- **65** Color picker/editors fully ported.
+- **66** Custom button/scroll paths ported.
+- **67** Popover body/close hooks equivalent.
+- **68** Region struct expanded to full `BKRegion`; property hooks wired.
+- **69** Screen events and queueing match.
+- **70** `AddFont` copies its bytes (C does too).
 
 **I. Not porting (project decision)**
 
-- **34** Browser `<select>` menu look: rejected; Blender menus only.
-- **37** Textarea HTML look: rejected; Blender text box only.
+- **71** Browser `<select>` menu look: rejected; Blender menus only.
+- **72** Textarea HTML look: rejected; Blender text box only.
 - The whole `NFHTML` browser-look path (numbers, text, dropdowns, progress, meter) is out of scope; `NFHTML` nodes use the Blender look.
 
 ## Verification

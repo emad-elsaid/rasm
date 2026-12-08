@@ -1018,7 +1018,7 @@ func CanvasSetItem(n *Node, item *CanvasItem) { canvasStore(n, item, true) }
 func CanvasAddItem(n *Node, item *CanvasItem) { canvasStore(n, item, false) }
 
 // citemImageSame replaces citem_image_same. The C compares the source
-// file's path; Go has no src decoding (ARCHITECTURE deviation 33), so a
+// file's path; Go has no src decoding (ARCHITECTURE deviation 40), so a
 // borrowed pixmap's pointer is the identity. Copied RGBA buffers always
 // redraw, as the C's rgba/video buffers do.
 func citemImageSame(c *cItem, it *CanvasItem) bool {
