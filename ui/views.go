@@ -360,6 +360,9 @@ func itemOf(n *kit.Node, it *kit.TreeItem) *TreeItem {
 }
 
 func colName(columns []string, i int) string {
+	if i < 0 && len(columns) > 0 && -i <= len(columns) {
+		return columns[len(columns)+i] // Python's columns[-1] (expand/collapse)
+	}
 	if i >= 0 && i < len(columns) {
 		return columns[i]
 	}

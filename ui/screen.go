@@ -36,6 +36,7 @@ type ScreenOpts struct {
 	ResizeOnly  bool    // only the edges drag (Python ops="resize")
 	Transparent bool    // the host draws the regions' contents
 	OnArea      func(area *kit.Node, index, kind int)
+	OnWindow    func(area *kit.Node) // Python's on_window: dragged out of the window
 	OnChange    func(layout string)
 }
 
@@ -96,13 +97,10 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	if o.Saved != "" {
 		kit.SetStr(s, "layout", o.Saved)
 	}
-	if o.OnArea != nil || o.OnChange != nil {
-		cb, ch := o.OnArea, o.OnChange
+	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
+		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
 		On(s, Handlers{
 			Area: func(n *kit.Node, index, kind int) {
-				if cb == nil {
-					return
-				}
 				area := n
 				if n != nil && n.Type() == "screen" {
 					area = nil
@@ -110,7 +108,12 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 						area = n.Kids[index]
 					}
 				}
-				cb(area, index, kind)
+				if kind == kit.AreaWindow && win != nil {
+					win(area)
+				}
+				if cb != nil {
+					cb(area, index, kind)
+				}
 			},
 			Change: func(n *kit.Node) {
 				if ch != nil {

@@ -309,7 +309,8 @@ func SetColorRampActiveColor(n *kit.Node, c Color) {
 }
 
 // ColorRampAddStop adds a stop after the active one, halfway to the next
-// stop as Python's add_stop does.
+// stop as Python's add_stop does. It reports once (Python's band event and
+// explicit call fire twice).
 func ColorRampAddStop(n *kit.Node, at ...float64) {
 	band := colorRampBand(n)
 	if band == nil {
@@ -618,6 +619,7 @@ type NormalBallOpts struct {
 }
 
 // NormalBall is a direction picker drawn as a lit sphere; drag to aim.
+// The label is stored for accessibility; Python accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	n := kit.NewNode("normal")
 	o.Opts.apply(n)

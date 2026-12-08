@@ -14,11 +14,12 @@ import (
 // IDSelectorOpts is IDSelector.
 type IDSelectorOpts struct {
 	StackOpts
-	Icon     string // data-block icon; "" keeps Python's "MESH_DATA"
-	FakeUser bool
-	OnChange func(name string)
-	OnNew    func(name string)
-	OnUnlink func()
+	Icon       string // data-block icon; "" keeps Python's "MESH_DATA"
+	FakeUser   bool
+	StartEmpty bool // Python's value="": no data-block selected
+	OnChange   func(name string)
+	OnNew      func(name string)
+	OnUnlink   func()
 }
 
 // IDSelector is a data-block selector: a browse dropdown, an editable
@@ -29,8 +30,9 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	if icon == "" {
 		icon = "MESH_DATA"
 	}
-	// Python's None picks items[0]; Go's "" is Python's value="" (no
-	// selection), so callers that want the default pass items[0].
+	if value == "" && !o.StartEmpty && len(items) > 0 {
+		value = items[0] // Python's value=None
+	}
 	icons := make([]string, len(items))
 	for i := range icons {
 		icons[i] = icon

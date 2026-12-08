@@ -254,6 +254,30 @@ func TestTwoAreaScreenVisualOrder(t *testing.T) {
 	require.Less(t, a3.W, b3.W, "factor 0.25: the first area is the smaller one")
 }
 
+func TestScreenOnWindow(t *testing.T) {
+	first := Area("Viewport", areaBody("view"), AreaOpts{})
+	second := Area("Properties", areaBody("props"), AreaOpts{})
+	var got *kit.Node
+	s := TwoAreaScreen(ScreenOpts{
+		Axis: AxisV,
+		OnWindow: func(area *kit.Node) {
+			got = area
+		},
+	}, first, second)
+	ctx := bind(s)
+	ctx.Configure(800, 400)
+	ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
+	a := AreaByEditor(s, "Viewport")
+	index := 0
+	for i, k := range ScreenAreas(s) {
+		if k == a {
+			index = i
+		}
+	}
+	ctx.Host.Emit(s, kit.EvArea, nil, float64(index), float64(kit.AreaWindow))
+	require.Same(t, a, got, "Python's on_window")
+}
+
 func TestAreaAndScreenFillByDefault(t *testing.T) {
 	a := Area("Viewport", areaBody("view"), AreaOpts{})
 	require.InDelta(t, 1, kit.GetNum(a, "fill"), 1e-6)

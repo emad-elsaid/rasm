@@ -37,7 +37,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "text", name.Type())
 	require.InDelta(t, 6, name.Weight, 1e-6)
 	require.Equal(t, "Metal", IDSelectorValue(sel))
-	empty := IDSelector([]string{"Metal", "Glass"}, "", IDSelectorOpts{})
+	empty := IDSelector([]string{"Metal", "Glass"}, "", IDSelectorOpts{StartEmpty: true})
 	require.Equal(t, "", IDSelectorValue(empty), "\"\" is Python's empty selection")
 	require.Equal(t, "toggle", fake.Type())
 	require.NotZero(t, fake.Flags&kit.NFEmboss)

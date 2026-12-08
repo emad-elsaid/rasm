@@ -192,19 +192,19 @@ func areaGetorientation(saA, saB *areaData) int {
 	overlapY := mini(topA, topB) - maxi(bottomA, bottomB)
 
 	// Minimum overlap required.
-	minX := fminf(fminf(areaJointolenceX(), float32(rightA-leftA)), float32(rightB-leftB))
-	minY := fminf(fminf(areaJointolenceY(), float32(topA-bottomA)), float32(topB-bottomB))
+	minX := mini(mini(int(areaJointolenceX()), rightA-leftA), rightB-leftB)
+	minY := mini(mini(int(areaJointolenceY()), topA-bottomA), topB-bottomB)
 
-	if topA == bottomB && float32(overlapX) >= minX {
+	if topA == bottomB && overlapX >= minX {
 		return dirN // saA to bottom of saB
 	}
-	if bottomA == topB && float32(overlapX) >= minX {
+	if bottomA == topB && overlapX >= minX {
 		return dirS // saA on top of saB
 	}
-	if leftA == rightB && float32(overlapY) >= minY {
+	if leftA == rightB && overlapY >= minY {
 		return dirW // saA to right of saB
 	}
-	if rightA == leftB && float32(overlapY) >= minY {
+	if rightA == leftB && overlapY >= minY {
 		return dirE // saA to left of saB
 	}
 	return dirNone
@@ -260,11 +260,11 @@ func screenAreasCanAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
 		return false
 	}
 	offset1, offset2 := areaGetoffsets(sa1, sa2, dir)
-	tolerance := areaJointolenceX()
+	tolerance := int(areaJointolenceX()) // the C casts the join tolerances
 	if dirIsHorizontal(dir) {
-		tolerance = areaJointolenceY()
+		tolerance = int(areaJointolenceY())
 	}
-	if float32(abs(offset1)) >= tolerance || float32(abs(offset2)) >= tolerance {
+	if abs(offset1) >= tolerance || abs(offset2) >= tolerance {
 		return false // misalignment is too great
 	}
 	// Areas that are smaller than minimum sizes, sharing an edge to be moved.
@@ -282,7 +282,7 @@ func screenAreasCanAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
 		if vertical {
 			a1, a3 = area.v1.x, area.v3.x
 		}
-		if float32(a3-a1) < tolerance && (a1 == lo || a3 == hi) {
+		if a3-a1 < tolerance && (a1 == lo || a3 == hi) {
 			return false // a narrow area interferes
 		}
 	}

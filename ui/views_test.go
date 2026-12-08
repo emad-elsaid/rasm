@@ -384,3 +384,9 @@ func TestViewSettersAndNodeEditorEdit(t *testing.T) {
 	require.Empty(t, NodeEditorLinks(editor))
 	_ = ctx
 }
+
+func TestColNameNegative(t *testing.T) {
+	require.Equal(t, "hide", colName([]string{"hide"}, -1), "Python's columns[-1]")
+	require.Equal(t, "hide", colName([]string{"hide"}, 0))
+	require.Equal(t, "3", colName([]string{"hide"}, 3))
+}
