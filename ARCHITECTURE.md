@@ -100,7 +100,7 @@ One line per difference: what changed, why.
 - **6** No `view_size`; callers declare `gpu.Raster`.
 - **7** Gradient equality uses array `!=`; differs only for ±0/NaN.
 - **8** `fminf`/`fmaxf`/`absf` match C libm; NaN pixelsize falls back to 1.
-- **9** Counted buffers become slices (`pts[:n]`); short color slices panic.
+- **9** Counted buffers become slices (`pts[:n]`); `Triangles`/`Points` truncate a short color array where C would overread, other mismatches panic.
 - **10** Pixmap union split into `PX []uint32` and `NV12 []byte`.
 - **11** blenlib boilerplate is Go-native: mutex, map, slice, goroutine, GC.
 - **12** Lowercase is ASCII-only (C locale); UTF-8 bytes compare as bytes.
@@ -145,7 +145,7 @@ One line per difference: what changed, why.
 - **45** C animation flag → `noanim` build tag; `EaseKind*` names; maps instead of open addressing.
 - **46** Screen layout JSON uses `encoding/json`; same validation and text.
 - **47** Animated images are context-scoped: shown sources tick and damage their rects; reduced motion holds; loader is synchronous.
-- **48** X11 loop honors `frame_due`; `Pump` turns every window; `RenderNow` is inline; autorepeat peek is channel-based.
+- **48** X11 loop honors `frame_due`; `Pump` turns every idle window (a running window's own loop owns it); `RenderNow` is inline; autorepeat peek is channel-based.
 - **49** Facade motion mounts on kit tracks; Motion timing/spring/ease forms mapped; no per-property transform springs.
 - **50** CSS-list fallback: registered then system faces, 8 max, kerning within a face, real `.notdef`.
 - **51** TGA/QOI hand-written and SVG via oksvg; Wuffs/C semantics otherwise; EXR/AVIF/JXL/HEIC missing; truncated animations rejected whole.
@@ -162,10 +162,11 @@ One line per difference: what changed, why.
 
 - **57** Blender menus also accept Home/End (upstream browser-only), per brief.
 - **58** Node text has no NULL sentinel. C fires a change (and undo) for `set_str("text","")` on a fresh node; Go treats empty as empty. No caller depends on that event, and matching it would add spurious undo.
+- **73** Tree expand/collapse does not mirror Python's `columns[-1]` into the item and reports an empty toggle column; the quirk silently flipped the last real toggle.
 
 **F. Upstream bugs**
 
-- **59** Malformed input only: image source index clamped, cursor stops at NUL.
+- **59** Defensive fixes where C is undefined, buggy or unbounded: image source index clamped, cursor stops at NUL, near-1 image copies need an exact size, WebP frames must fit their canvas, short color arrays truncate, deep expressions fail to parse, freeing a root/header clears the right field and dirties its context, list marks cap at 1<<20.
 
 **G. Unimplemented features** — real gaps; constraint in parentheses.
 

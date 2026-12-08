@@ -182,4 +182,8 @@ func TestExprSmoothstepNotesDivisionByZero(t *testing.T) {
 func TestExprDeepNestingRejected(t *testing.T) {
 	expr := ParseExpr(strings.Repeat("(", 2000)+"1"+strings.Repeat(")", 2000), nil)
 	require.False(t, expr.IsValid())
+	expr = ParseExpr(strings.Repeat("not ", 2000)+"1", nil)
+	require.False(t, expr.IsValid())
+	expr = ParseExpr(strings.Repeat("-", 2000)+"1", nil)
+	require.False(t, expr.IsValid())
 }

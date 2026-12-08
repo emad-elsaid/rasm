@@ -796,6 +796,11 @@ func (s *exprParseState) atom() bool {
 }
 
 func (s *exprParseState) unary() bool {
+	s.depth++
+	if s.depth > 1024 {
+		return false
+	}
+	defer func() { s.depth-- }()
 	if s.token == '+' || s.token == '-' {
 		return s.atom()
 	}
@@ -878,6 +883,11 @@ func (s *exprParseState) add() bool {
 }
 
 func (s *exprParseState) cmpChain(curFunc exprFunc) bool {
+	s.depth++
+	if s.depth > 1024 {
+		return false
+	}
+	defer func() { s.depth-- }()
 	nextFunc := cmpFunc(s.token)
 	if nextFunc != nil {
 		s.addOp(opCmpChain, -1).fn = curFunc
@@ -911,6 +921,11 @@ func (s *exprParseState) cmp() bool {
 }
 
 func (s *exprParseState) not() bool {
+	s.depth++
+	if s.depth > 1024 {
+		return false
+	}
+	defer func() { s.depth-- }()
 	if s.token == tokenNOT {
 		if !(s.nextToken() && s.not()) {
 			return false
@@ -949,6 +964,11 @@ func (s *exprParseState) or() bool {
 }
 
 func (s *exprParseState) parseExpr() bool {
+	s.depth++
+	if s.depth > 1024 {
+		return false
+	}
+	defer func() { s.depth-- }()
 	// temporarily set the constant folding barrier
 	prevLastJmp := s.lastJmp
 	start := len(s.ops)

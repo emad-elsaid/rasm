@@ -1950,7 +1950,7 @@ func (w *Window) applyCursor(cursor int) {
 }
 
 var xCursorGlyphs = [13]uint16{
-	68, 108, 116, 152, 34, 60, 52, 0, 12, 14, 0, 150, 150,
+	68, 108, 116, 152, 34, 60, 52, 68, 12, 14, 0, 150, 150,
 }
 
 func (w *Window) createCursor(shape int) (xproto.Cursor, error) {

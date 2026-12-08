@@ -36,7 +36,6 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	if len(o.Icons) > 0 {
 		kit.SetStrs(n, "icons", o.Icons)
 	}
-	value = miniInt(value, len(items)-1)
 	kit.SetNum(n, "value", float64(value))
 	if o.OnChange != nil || o.OnRename != nil {
 		cb, ren := o.OnChange, o.OnRename
@@ -351,26 +350,13 @@ func itemOf(n *kit.Node, it *kit.TreeItem) *TreeItem {
 }
 
 func colName(columns []string, i int) string {
-	if i < 0 && len(columns) > 0 && -i <= len(columns) {
-		return columns[len(columns)+i] // Python's columns[-1] (expand/collapse)
+	if i < 0 {
+		return "" // expand/collapse is not a toggle column
 	}
-	if i >= 0 && i < len(columns) {
+	if i < len(columns) {
 		return columns[i]
 	}
 	return itoa(i)
-}
-
-func miniInt(v, hi int) int {
-	if hi < 0 {
-		return 0
-	}
-	if v < 0 {
-		return 0
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }
 
 func itoa(i int) string {
@@ -491,7 +477,6 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	if len(icons) > 0 {
 		kit.SetStrs(n, "icons", icons)
 	}
-	value = miniInt(value, len(items)-1)
 	kit.SetNum(n, "value", float64(value))
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate

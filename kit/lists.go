@@ -456,12 +456,15 @@ func listMarked(n *Node, row int) bool {
 	return row >= 0 && row < len(n.Marks) && n.Marks[row] != 0
 }
 
+// listMarkMax bounds a mark row: C grows the slice to any index.
+const listMarkMax = 1 << 20
+
 func listMark(n *Node, row int, on bool) {
-	if row < 0 || row >= len(n.Items.V) {
-		return // marks beyond the rows are meaningless (and unbounded)
+	if row < 0 || row >= listMarkMax {
+		return
 	}
 	if row >= len(n.Marks) {
-		count := maxi(row+1, len(n.Items.V))
+		count := mini(maxi(row+1, len(n.Items.V)), listMarkMax)
 		grown := make([]byte, count)
 		copy(grown, n.Marks)
 		n.Marks = grown
@@ -844,15 +847,12 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 		p.compacted = false
 	}
 	for _, root := range t.roots {
+		// A root that stays in this tree keeps its hidden descendants' cache.
 		if !root.promoting {
-			treeClearItems(root, n) // a root staying keeps its hidden cache
-			if root.ref != nil {
-				release(root.ref)
-			} else {
-				TreeItemFree(root) // ref-less roots have no hook to release them
-			}
-		} else if root.ref != nil {
-			release(root.ref)
+			treeClearItems(root, n)
+		}
+		if root.ref != nil {
+			release(root.ref) // the tree's hold; the caller owns the item
 		}
 	}
 	treeSetSelected(n, nil)

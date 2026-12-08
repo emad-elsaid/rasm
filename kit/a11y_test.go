@@ -7,6 +7,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -459,6 +460,94 @@ func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 	require.NotZero(t, a11yIndexOfName(nodes, "Own"))
 	require.NotZero(t, a11yIndexOfName(nodes, "Real"))
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Host"))
+}
+
+func TestA11yContextFreeClearsHoldersWithoutTree(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	holder := NewNode("column")
+	root.Add(holder)
+	widget := NewNode("button")
+	widget.Text = "Real"
+	root.Add(widget)
+	require.True(t, A11ySetSubtree(holder, []A11yNode{
+		{ID: 1, Parent: -1, Role: RoleButton, Widget: widget},
+	}))
+	require.Equal(t, holder, widget.a11yHolder)
+	ctx.Free() // no A11yTree: the holder cleanup must not need it
+	require.Nil(t, widget.a11yHolder)
+	require.Nil(t, holder.a11ySub)
+
+	root2 := NewNode("column")
+	ctx2 := NewContext(root2)
+	defer ctx2.Free()
+	root2.Add(widget) // the host may move the widget to a new tree
+	holder2 := NewNode("column")
+	root2.Add(holder2)
+	require.True(t, A11ySetSubtree(holder2, []A11yNode{
+		{ID: 1, Parent: -1, Role: RoleButton, Widget: widget},
+	}), "a freed context leaves no holder that blocks reuse")
+}
+
+func TestFreeClearsMatchingContextField(t *testing.T) {
+	SetScale(1)
+	MeasureReset()
+	root := NewNode("column")
+	ctx := NewContext(root)
+	defer ctx.Free()
+	ctx.WinW, ctx.WinH = 100, 100
+	header := NewNode("row")
+	header.Add(NewNode("button"))
+	ctx.SetHeader(header)
+	ctx.Layout()
+	require.NotZero(t, ctx.HeaderH)
+
+	header.Free()
+	require.Nil(t, ctx.Header)
+	require.Same(t, root, ctx.Root, "freeing the header leaves the body")
+	require.True(t, ctx.LayoutDirty, "the header's band must relayout")
+	ctx.Layout()
+	require.Zero(t, ctx.HeaderH)
+
+	ctx.LayoutDirty = false
+	root.Free()
+	require.Nil(t, ctx.Root)
+	require.True(t, ctx.LayoutDirty)
+}
+
+func TestRenderReentrantFromFrameCallback(t *testing.T) {
+	ra := gpu.NewRaster(60, 60)
+	rootA := NewNode("column")
+	ctxA := NewContext(rootA)
+	defer ctxA.Free()
+	n := NewNode("custom")
+	rootA.Add(n)
+
+	rb := gpu.NewRaster(40, 40)
+	rootB := NewNode("column")
+	ctxB := NewContext(rootB)
+	defer ctxB.Free()
+	b := NewNode("button")
+	b.Text = "B"
+	rootB.Add(b)
+
+	cls := CustomClass{NaturalW: 20, NaturalH: 20}
+	done := false
+	cls.Frame = func(_ any, _ *Node) {
+		if done {
+			return
+		}
+		done = true
+		ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
+		require.Same(t, ra, Active.R, "the outer draw state is restored")
+	}
+	require.True(t, CustomSet(n, &cls, nil))
+	defer n.Free()
+	n.X, n.Y, n.W, n.H = 0, 0, 20, 20
+
+	ctxA.Configure(60, 60)
+	ctxA.Render(ra, 60, 60, true)
+	require.True(t, done)
 }
 
 func TestA11yFocusForgetsRemovedNode(t *testing.T) {

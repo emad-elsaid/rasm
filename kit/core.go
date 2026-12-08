@@ -592,11 +592,18 @@ func (n *Node) Free() {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
 	if ctx != nil {
+		dirty := false
 		if ctx.Root == n {
 			ctx.Root = nil
+			dirty = true
 		}
 		if ctx.Header == n {
 			ctx.Header = nil
+			dirty = true
+		}
+		if dirty {
+			ctx.LayoutDirty = true // its band no longer exists
+			ctx.request()
 		}
 		n.CtxRoot = nil
 	}

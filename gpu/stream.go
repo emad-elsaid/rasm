@@ -525,15 +525,23 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 			var cells streamBatch
 			iw, ih := w-2*px1, h-2*px1
 			ix, iy := x+px1, y+px1
+			// Clip to the frame but keep the original per-pixel lattice: the
+			// checker parity is tied to x/y, not to the clipped corner.
+			x0f, y0f := ix, iy
+			x1f, y1f := ix, iy
 			if cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih); ok {
-				ix, iy, iw, ih = float32(cx0), float32(cy0), float32(cx1-cx0), float32(cy1-cy0)
+				x0f += float32(math.Ceil(float64(float32(cx0) - ix)))
+				y0f += float32(math.Ceil(float64(float32(cy0) - iy)))
+				x1f += float32(math.Ceil(float64(float32(cx1) - ix)))
+				y1f += float32(math.Ceil(float64(float32(cy1) - iy)))
 			} else {
-				iw, ih = 0, 0
+				x1f = x0f
+				y1f = y0f
 			}
 			// one cell per pixel, so the 8 px checker reaches the rounded edge;
 			// the mean base above covers the sub-pixel fringe
-			for sy := iy; sy < iy+ih; sy++ {
-				for sx := ix; sx < ix+iw; sx++ {
+			for sy := y0f; sy < y1f; sy++ {
+				for sx := x0f; sx < x1f; sx++ {
 					c := vec2{sx + 0.5, sy + 0.5}
 					if sdWidgetBox(c[0], c[1], x+hw, y+hh, hwi, hhi, radi, p.Corners) > 0 {
 						continue

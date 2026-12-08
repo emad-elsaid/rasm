@@ -818,11 +818,8 @@ func a11yNodeFree(n *Node) {
 }
 
 func a11yCtxFree(ctx *Context) {
-	a := ctx.a11y
-	if a == nil {
-		return
-	}
-	// widgets keep neither a stale holder nor a rejected holder slot
+	// holders and widgets must not keep a stale holder after the context goes,
+	// even when the reader never built its tree
 	var walk func(*Node)
 	walk = func(n *Node) {
 		if n == nil {
@@ -835,6 +832,10 @@ func a11yCtxFree(ctx *Context) {
 	}
 	walk(ctx.Root)
 	walk(ctx.Header)
+	a := ctx.a11y
+	if a == nil {
+		return
+	}
 	a.nodes, a.src, a.mapn = nil, nil, nil
 	a.focus = nil
 	ctx.a11y = nil

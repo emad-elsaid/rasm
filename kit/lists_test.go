@@ -244,6 +244,37 @@ func TestTreeFlattenExpandCollapse(t *testing.T) {
 	require.Equal(t, root, TreeSelected(tr))
 }
 
+func TestTreeSetRootsReplacedItemsStayReusable(t *testing.T) {
+	ctx, tr := listRig(t, "tree", nil, 220, 180)
+	a := NewTreeItem("A", 0)
+	kid := NewTreeItem("Kid", 0)
+	a.Add(kid)
+	b := NewTreeItem("B", 0)
+
+	TreeSetRoots(tr, []*TreeItem{a})
+	TreeSetRoots(tr, []*TreeItem{b})
+	TreeSetRoots(tr, []*TreeItem{a}) // the caller's item survives the swap
+	require.Equal(t, "A", a.Label())
+	require.Equal(t, 1, a.ChildCount())
+	require.Equal(t, a, kid.Parent())
+	ctx.Layout()
+	require.Equal(t, 2, TreeRowCount(tr))
+	require.Equal(t, a, TreeRow(tr, 0))
+}
+
+func TestListMarkBeyondRowsGrowsBounded(t *testing.T) {
+	_, l := listRig(t, "list", []string{"one"}, 220, 180)
+	SetNum(l, "mark5", 1) // C grows the mark slice to the row
+	require.True(t, listMarked(l, 5))
+	require.Equal(t, 6, len(l.Marks))
+	before := len(l.Marks)
+	SetNum(l, "mark1048576", 1) // the cap rejects the unbounded row
+	require.Equal(t, before, len(l.Marks))
+	require.False(t, listMarked(l, listMarkMax))
+	listClearMarks(l)
+	require.False(t, listMarked(l, 5))
+}
+
 func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
 	ctx, tr := listRig(t, "tree", nil, 220, 180)
 	root := NewTreeItem("Root", 0)

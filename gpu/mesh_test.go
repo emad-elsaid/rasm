@@ -3,6 +3,7 @@
 package gpu
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -53,6 +54,26 @@ func TestTextureUpdateClips(t *testing.T) {
 	// fully outside: a no-op that still succeeds
 	require.True(t, TextureUpdate(id, 10, 10, 2, 2, quad, 8))
 	require.False(t, TextureUpdate(id+1, 0, 0, 1, 1, quad, 8)) // bad id
+	TextureFree(id)
+}
+
+func TestTextureExtremeGeometryNoPanic(t *testing.T) {
+	resetRegistry()
+	defer resetRegistry()
+	// the old product overflowed int; the source is too short, not a panic
+	require.NotPanics(t, func() {
+		TextureCreate(2, 2, make([]byte, 4), math.MaxInt)
+	})
+	id := TextureCreate(2, 2, nil, 0)
+	require.NotPanics(t, func() {
+		TextureUpdate(id, 0, 0, 1, 2, make([]byte, 8), math.MaxInt)
+	})
+	// one visible column of a huge block: the source is too short
+	require.True(t, TextureUpdate(id, -1000, -1000, 1001, 1001, make([]byte, 4), 4))
+	// a single row does not read pitch at all
+	one := TextureCreate(1, 1, []byte{1, 2, 3, 4}, 100)
+	require.Equal(t, []byte{1, 2, 3, 4}, texGet(one).rgba)
+	TextureFree(one)
 	TextureFree(id)
 }
 

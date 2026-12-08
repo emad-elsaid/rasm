@@ -64,18 +64,18 @@ func texGet(id int) *texture {
 // texCopy copies a w x h block into the texture at x, y, clipped, moving
 // the source along.
 func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
-	if pitch <= 0 || len(src) < (h-1)*pitch+w*4 {
+	if t == nil || t.rgba == nil || pitch <= 0 || w <= 0 || h <= 0 {
 		return
 	}
+	sx, sy := 0, 0
 	if x < 0 {
-		src = src[(-x)*4:]
-		w += x
-		x = 0
+		sx, w, x = -x, w+x, 0
 	}
 	if y < 0 {
-		src = src[(-y)*pitch:]
-		h += y
-		y = 0
+		sy, h, y = -y, h+y, 0
+	}
+	if sx < 0 || sy < 0 { // negating the minimum int wraps
+		return
 	}
 	if w > t.w-x {
 		w = t.w - x
@@ -83,9 +83,35 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
 	if h > t.h-y {
 		h = t.h - y
 	}
+	if w <= 0 || h <= 0 {
+		return
+	}
+	// Bound each product by the remaining source before multiplying: the
+	// factors come from caller geometry and can overflow int64.
+	avail := len(src)
+	if sx > avail/4 {
+		return
+	}
+	avail -= sx * 4
+	if w > avail/4 {
+		return
+	}
+	avail -= w * 4
+	if sy > 0 {
+		if pitch > avail || sy > avail/pitch {
+			return
+		}
+		avail -= sy * pitch
+	}
+	if h > 1 {
+		if pitch > avail || h-1 > avail/pitch {
+			return
+		}
+	}
 	for row := 0; row < h; row++ {
+		off := (sy+row)*pitch + sx*4
 		dst := t.rgba[((y+row)*t.w+x)*4 : ((y+row)*t.w+x+w)*4]
-		copy(dst, src[row*pitch:row*pitch+w*4])
+		copy(dst, src[off:off+w*4])
 	}
 }
 

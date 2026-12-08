@@ -11,6 +11,7 @@ package kit
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -34,17 +35,69 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
-// renderMu serializes frames: the kit's draw state (Active, clip stack) is
-// process-global, so two window loops must not draw at once.
-var renderMu sync.Mutex
+// renderGate serializes frames: the kit's draw state (Active, clip stack) is
+// process-global. It is reentrant per goroutine so a frame callback can pump
+// a modal window (FileDialog) without deadlocking.
+var renderGate struct {
+	mu    sync.Mutex
+	cond  *sync.Cond
+	owner uint64
+	depth int
+}
+
+func init() { renderGate.cond = sync.NewCond(&renderGate.mu) }
+
+// goroutineID reads the number runtime.Stack prints first.
+func goroutineID() uint64 {
+	var buf [32]byte
+	n := runtime.Stack(buf[:], false)
+	const prefix = "goroutine "
+	var id uint64
+	for i := len(prefix); i < n; i++ {
+		c := buf[i]
+		if c < '0' || c > '9' {
+			break
+		}
+		id = id*10 + uint64(c-'0')
+	}
+	return id
+}
+
+func renderLock() {
+	gid := goroutineID()
+	renderGate.mu.Lock()
+	for renderGate.depth != 0 && renderGate.owner != gid {
+		renderGate.cond.Wait()
+	}
+	renderGate.owner = gid
+	renderGate.depth++
+	renderGate.mu.Unlock()
+}
+
+func renderUnlock() {
+	renderGate.mu.Lock()
+	renderGate.depth--
+	if renderGate.depth == 0 {
+		renderGate.owner = 0
+		renderGate.cond.Broadcast()
+	}
+	renderGate.mu.Unlock()
+}
 
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
-	renderMu.Lock()
-	defer renderMu.Unlock()
+	renderLock()
+	defer renderUnlock()
 	outer := Active
+	outerN := clipN
+	outerStack := clipStack
+	defer func() { // a nested frame restores its caller's draw state
+		Active = outer
+		clipN = outerN
+		clipStack = outerStack
+		clipApply()
+	}()
 	regions := ctx.renderFrame(r, w, h, full)
-	Active = outer
 	ctx.Raster = r
 	return regions
 }

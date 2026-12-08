@@ -44,6 +44,14 @@ func TestListViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, 5, def.Rows)
 }
 
+func TestListAndGridKeepPythonValue(t *testing.T) {
+	// the kit clamps below its minimum (list/grid min is 0), as C does
+	require.Equal(t, 0, int(ListView([]string{"a", "b"}, -1, ListViewOpts{}).Value))
+	require.Equal(t, 7, int(ListView([]string{"a"}, 7, ListViewOpts{}).Value),
+		"the kit clamps on interaction, not in the constructor")
+	require.Equal(t, 0, int(GridView([]GridItem{{Label: "a"}}, -1, GridViewOpts{}).Value))
+}
+
 func treeFixture(t *testing.T) (*kit.Context, *kit.Node, *TreeItem, *TreeItem) {
 	t.Helper()
 	root := Column(StackOpts{})
@@ -387,14 +395,20 @@ func TestViewSettersAndNodeEditorEdit(t *testing.T) {
 }
 
 func TestColNameNegative(t *testing.T) {
-	require.Equal(t, "hide", colName([]string{"hide"}, -1), "Python's columns[-1]")
+	require.Equal(t, "", colName([]string{"hide"}, -1), "expand is not a toggle column")
 	require.Equal(t, "hide", colName([]string{"hide"}, 0))
 	require.Equal(t, "3", colName([]string{"hide"}, 3))
 }
 
 func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	row := NewTreeItem("x", TreeItemOpts{})
-	tree := TreeView([]*TreeItem{row}, TreeViewOpts{Columns: []string{"hide", "lock"}})
+	var col = "unset"
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{
+		Columns: []string{"hide", "lock"},
+		OnToggle: func(_ *TreeItem, c string, _ bool) {
+			col = c
+		},
+	})
 	ctx := bind(Column(StackOpts{}, tree))
 	ctx.Configure(300, 200)
 	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
@@ -404,13 +418,9 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	SetTreeViewRoots(tree, []*TreeItem{row})
 	require.Equal(t, 1.0, row.Get("toggle0"), "the live toggle survives the setter")
 
-	// expand/collapse (a = -1) reaches OnToggle as columns[-1]
-	var col string
-	On(tree, Handlers{TreeToggle: func(_ *kit.Node, _ any, c int, _ bool) {
-		col = colName([]string{"hide", "lock"}, c)
-	}})
+	// expand/collapse (a = -1) is not a toggle column
 	ctx.Host.Emit(tree, kit.EvToggle, row, -1, 1)
-	require.Equal(t, "lock", col, "Python's columns[-1]")
+	require.Equal(t, "", col, "expand reports an empty column")
 	require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
 }
 
