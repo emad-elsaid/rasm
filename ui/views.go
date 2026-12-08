@@ -284,34 +284,24 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	}
 	kit.TreeSetRoots(n, items)
 	cols := o.Columns
-	if o.OnChange != nil || o.OnToggle != nil || o.OnRename != nil {
-		cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
-		On(n, Handlers{
-			Change: func(n *kit.Node) {
-				if cb != nil {
-					cb(itemOf(n, kit.TreeSelected(n)))
-				}
-			},
-			TreeToggle: func(n *kit.Node, ref any, col int, value bool) {
-				item := itemOfRef(ref)
-				name := colName(o.Columns, col)
-				if item != nil {
-					if item.Toggles == nil {
-						item.Toggles = map[string]bool{}
-					}
-					item.Toggles[name] = value
-				}
-				if tog != nil {
-					tog(item, name, value)
-				}
-			},
-			Rename: func(n *kit.Node, row int, text string) {
-				if ren != nil {
-					ren(itemOf(n, kit.TreeRow(n, row)), text)
-				}
-			},
-		})
-	}
+	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
+	On(n, Handlers{ // always: the handler carries the columns and mirror
+		Change: func(n *kit.Node) {
+			if cb != nil {
+				cb(itemOf(n, kit.TreeSelected(n)))
+			}
+		},
+		TreeToggle: func(n *kit.Node, ref any, col int, value bool) {
+			if tog != nil {
+				tog(itemOfRef(ref), colName(cols, col), value)
+			}
+		},
+		Rename: func(n *kit.Node, row int, text string) {
+			if ren != nil {
+				ren(itemOf(n, kit.TreeRow(n, row)), text)
+			}
+		},
+	})
 	if h := handlerOf(n); h != nil {
 		h.treeColumns = append([]string(nil), cols...)
 	} else {
@@ -587,17 +577,34 @@ func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 
 // expandUser is os.path.expanduser for a leading "~".
 func expandUser(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
+	if !strings.HasPrefix(path, "~") {
 		return path
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
+	end := strings.IndexByte(path, '/')
+	if end < 0 {
+		end = len(path)
 	}
-	if path == "~" {
-		return home
+	name := path[1:end]
+	if name == "" { // "~" or "~/..."
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return path
+		}
+		if end == len(path) {
+			return home
+		}
+		return filepath.Join(home, path[end+1:])
 	}
-	return filepath.Join(home, path[2:])
+	// "~user": /etc/passwd, as os.path.expanduser does (no cgo lookup)
+	if data, err := os.ReadFile("/etc/passwd"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			f := strings.Split(line, ":")
+			if len(f) >= 6 && f[0] == name {
+				return filepath.Join(f[5], path[end:])
+			}
+		}
+	}
+	return path
 }
 
 // FileBrowserDirectory is Python's FileBrowser.directory.

@@ -5,6 +5,7 @@
 package ui
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -389,4 +390,50 @@ func TestColNameNegative(t *testing.T) {
 	require.Equal(t, "hide", colName([]string{"hide"}, -1), "Python's columns[-1]")
 	require.Equal(t, "hide", colName([]string{"hide"}, 0))
 	require.Equal(t, "3", colName([]string{"hide"}, 3))
+}
+
+func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
+	row := NewTreeItem("x", TreeItemOpts{})
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{Columns: []string{"hide", "lock"}})
+	ctx := bind(Column(StackOpts{}, tree))
+	ctx.Configure(300, 200)
+	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+
+	ctx.Host.Emit(tree, kit.EvToggle, row, 0, 1)
+	require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
+	SetTreeViewRoots(tree, []*TreeItem{row})
+	require.Equal(t, 1.0, row.Get("toggle0"), "the live toggle survives the setter")
+
+	// expand/collapse (a = -1) reaches OnToggle as columns[-1]
+	var col string
+	On(tree, Handlers{TreeToggle: func(_ *kit.Node, _ any, c int, _ bool) {
+		col = colName([]string{"hide", "lock"}, c)
+	}})
+	ctx.Host.Emit(tree, kit.EvToggle, row, -1, 1)
+	require.Equal(t, "lock", col, "Python's columns[-1]")
+	require.True(t, row.Toggles["lock"])
+}
+
+func TestNodeEditorReplaceWithNewBeforeOld(t *testing.T) {
+	a := GraphNode("A", GraphNodeOpts{})
+	b := GraphNode("B", GraphNodeOpts{})
+	c := GraphNode("C", GraphNodeOpts{})
+	editor := NodeEditor([]*kit.Node{a}, NodeEditorOpts{})
+	NodeEditorAddNode(editor, b)
+	NodeEditorAddNode(editor, c) // [a b c]
+	require.True(t, NodeEditorReplace(editor, c, b))
+	require.Equal(t, []*kit.Node{a, b}, NodeEditorNodes(editor),
+		"replacing with an earlier child keeps its slot")
+}
+
+func TestExpandUserLooksUpPasswd(t *testing.T) {
+	if _, err := os.Stat("/etc/passwd"); err != nil {
+		t.Skip("no /etc/passwd")
+	}
+	if got := expandUser("~root/renders"); got == "~root/renders" {
+		t.Skip("no root entry")
+	} else {
+		require.True(t, strings.HasSuffix(got, "/renders"))
+		require.NotContains(t, got, "~")
+	}
 }

@@ -515,11 +515,19 @@ func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
 			h.toggle(a != 0)
 		}
 	case kit.EvToggle:
-		if a < 0 {
-			if h.pin != nil {
-				h.pin(b != 0)
+		if a < 0 && h.pin != nil {
+			h.pin(b != 0)
+			break
+		}
+		// a TreeView's toggle state is mirrored before any callback, so a
+		// later SetTreeViewRoots round-trips it even without callbacks
+		if item := itemOfRef(ref); item != nil {
+			if item.Toggles == nil {
+				item.Toggles = map[string]bool{}
 			}
-		} else if h.treeToggle != nil {
+			item.Toggles[colName(treeColumnsOf(n), int(a))] = b != 0
+		}
+		if h.treeToggle != nil {
 			h.treeToggle(n, ref, int(a), b != 0)
 		}
 	case kit.EvMove:
