@@ -625,11 +625,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 
 76. **X11 key translation is XKB-correct only heuristically.** xgb has
     no XKB extension decoder, so `keysymFor` selects the group/level
-    from the core state (Shift, Mod2 for the keypad, Mod5 for AltGr,
-    Lock for letters) and falls back to level 0 when the selected level
-    is NoSymbol, which covers one-level keys. XKB key *types* are not
-    decoded, so unusual maps (more than two groups, exotic types) can
-    differ from XLookupString. Legacy keysym→UTF-8 uses a table
+    from the core state (Shift, Mod2 only on keypad keys, Mod5 for
+    AltGr, Lock for letters) and falls back to level 0 when the selected
+    level is NoSymbol, which covers one-level keys. XKB key *types* are
+    not decoded, so unusual maps (level counts per group) can differ
+    from XLookupString; two- and four-level groups are inferred from
+    `keysyms_per_keycode`. Legacy keysym→UTF-8 uses a table
     generated from `keysymdef.h`'s Unicode comments plus the keypad
     operators, and unnamed Unicode keysyms print as `U%04X` like X.
 75. **C's fixed display buffers are Go strings.** Labels, masked text

@@ -806,4 +806,26 @@ func TestKeysymForLevelFallbacks(t *testing.T) {
 	require.Equal(t, xproto.Keysym(0xffb1), w.keysymFor(9, xproto.KeyButMaskMod2),
 		"NumLock selects the keypad level")
 	require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, 0))
+	require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, xproto.KeyButMaskShift),
+		"Shift is ignored on the keypad")
+
+	// NumLock must not shift an ordinary letter/digit key
+	w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
+		0, 0,
+		'a', 'A',
+	}}
+	require.Equal(t, xproto.Keysym('a'), w.keysymFor(9, xproto.KeyButMaskMod2))
+	require.Equal(t, xproto.Keysym('A'), w.keysymFor(9, xproto.KeyButMaskShift))
+}
+
+func TestKeysymForManyGroups(t *testing.T) {
+	// the live :1 layout: five groups of two levels
+	w := &Window{minKeycode: 8, keysymsPer: 10, keymap: []xproto.Keysym{
+		'a', 'A', 'b', 'B', 'c', 'C', 'd', 'D', 'e', 'E',
+	}}
+	const group = 1 << 13
+	require.Equal(t, xproto.Keysym('a'), w.keysymFor(8, 0))
+	require.Equal(t, xproto.Keysym('A'), w.keysymFor(8, xproto.KeyButMaskShift))
+	require.Equal(t, xproto.Keysym('b'), w.keysymFor(8, group))
+	require.Equal(t, xproto.Keysym('B'), w.keysymFor(8, group|xproto.KeyButMaskShift))
 }

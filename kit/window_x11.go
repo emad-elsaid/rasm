@@ -1561,24 +1561,30 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 		return 0
 	}
 	group := int(state>>xkbGroupShift) & 3
-	level := 0
-	if state&xproto.KeyButMaskShift != 0 {
-		level = 1
-	}
-	if state&xproto.KeyButMaskMod2 != 0 && level == 0 { // NumLock: the keypad level
-		level = 1
-	}
-	if state&xproto.KeyButMaskMod5 != 0 { // AltGr
-		level += 2
-	}
 	stride := per
 	if per > 4 {
-		stride = 4
-		if per%2 == 0 { // two groups: per = groups * width
-			stride = per / 2
+		if per%4 == 0 { // groups of four levels (AltGr)
+			stride = 4
+		} else if per%2 == 0 { // groups of two levels (the live :1 keymap is 5x2)
+			stride = 2
 		}
 	} else if per == 4 && group > 0 { // 2 groups x 2 levels
 		stride = 2
+	}
+	level := 0
+	if isKPKeysym(w.keymap[base+group*stride]) {
+		// the keypad key type: NumLock selects the digit level, Shift is
+		// ignored (XLookupString)
+		if state&xproto.KeyButMaskMod2 != 0 {
+			level = 1
+		}
+	} else {
+		if state&xproto.KeyButMaskShift != 0 {
+			level = 1
+		}
+		if state&xproto.KeyButMaskMod5 != 0 { // AltGr
+			level += 2
+		}
 	}
 	idx := group*stride + level
 	if idx >= per {
@@ -1606,6 +1612,9 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	}
 	return ks
 }
+
+// isKPKeysym is XKB's keypad key type range.
+func isKPKeysym(ks xproto.Keysym) bool { return ks >= 0xff80 && ks <= 0xffbd }
 
 func isLetterKeysym(ks xproto.Keysym) bool {
 	if (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z') {
