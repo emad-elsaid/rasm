@@ -340,6 +340,10 @@ func TestBUIFontOverridesDefaultFace(t *testing.T) {
 	list := resolveFonts("", 0)
 	require.Len(t, list, 1, "BUI_FONT is the default face")
 	require.Equal(t, path, list[0].path)
+	require.Equal(t, path, resolveFonts("sans-serif", 0)[0].path)
+	require.Equal(t, path, resolveFonts("Inter", 0)[0].path)
+	require.Equal(t, path, resolveFonts("Arial", 0)[0].path, "an uninstalled fam-0 name")
+	require.Empty(t, resolveFonts("serif", 0)[0].path, "serif is not fam 0")
 
 	bad := writeFont(t, dir, "bad.ttf", []byte("not a font"))
 	t.Setenv("BUI_FONT", bad)

@@ -151,8 +151,7 @@ var gSlots []*fontSlot
 // nothing has are skipped. The first face is the primary, the rest are
 // per-glyph fallbacks.
 func resolveFonts(family string, flags int) []*fontSource {
-	// BUI_FONT overrides the default face (face_lookup step 4)
-	if family == "" {
+	if strings.Trim(family, " \t\"'") == "" { // the empty family is fam 0
 		if env := os.Getenv("BUI_FONT"); env != "" {
 			src := &fontSource{path: env}
 			if sourceFont(src) != nil {
@@ -186,18 +185,32 @@ func resolveFonts(family string, flags int) []*fontSource {
 		if name == "" { // list_entry("") is -1
 			continue
 		}
-		if isGenericFamily(name) {
+		// step 3: an installed/registered named family (not a keyword)
+		if !familyKeyword(name) {
+			if r := registeredNamed(name, style); r != nil {
+				add(&fontSource{family: r.family, flags: r.flags, reg: r})
+				continue
+			}
+			if path, index, have, ok := fontNamed(name, style); ok {
+				add(&fontSource{family: name, flags: have, path: path, index: index})
+				continue
+			}
+		}
+		// step 4: BUI_FONT overrides the default (fam == 0) face
+		if isFam0Family(name) {
+			if env := os.Getenv("BUI_FONT"); env != "" {
+				src := &fontSource{path: env}
+				if sourceFont(src) != nil {
+					add(src)
+					continue
+				}
+			}
+		}
+		// step 5: a generic family draws with the default Inter
+		if familyKeyword(name) {
 			if r := interFont(); r != nil {
 				add(&fontSource{family: name, reg: r})
 			}
-			continue
-		}
-		if r := registeredNamed(name, style); r != nil {
-			add(&fontSource{family: r.family, flags: r.flags, reg: r})
-			continue
-		}
-		if path, index, have, ok := fontNamed(name, style); ok {
-			add(&fontSource{family: name, flags: have, path: path, index: index})
 		}
 	}
 	if len(out) == 0 {
@@ -247,13 +260,34 @@ func registeredNamed(name string, style int) *registeredFont {
 	return nil
 }
 
-// isGenericFamily is list_entry's keyword mapping to the embedded face.
+// familyListed is family_listed: name is in a '|name|' list.
+func familyListed(names, name string) bool {
+	return strings.Contains(names, "|"+strings.ToLower(name)+"|")
+}
+
+const familyKeywordsSans = "|sans|sans-serif|ui-sans-serif|inter|system-ui|tkdefaultfont|tktextfont|tkheadingfont|" +
+	"tkcaptionfont|tkmenufont|tksmallcaptionfont|tkiconfont|tktooltipfont|"
+const familyKeywordsMono = "|mono|monospace|ui-monospace|tkfixedfont|"
+const familyKeywordsSerif = "|serif|ui-serif|"
+
+// isGenericFamily is family_generic: the default face's own names.
 func isGenericFamily(name string) bool {
-	switch strings.ToLower(name) {
-	case "inter", "sans-serif", "sans", "system-ui", "ui-sans-serif", "serif", "monospace", "tkdefaultfont":
+	return name == "" || familyListed(familyKeywordsSans, name)
+}
+
+// familyKeyword is family_keyword: generic, mono or serif names have no
+// installed family of their own.
+func familyKeyword(name string) bool {
+	return isGenericFamily(name) || familyListed(familyKeywordsMono+familyKeywordsSerif, name)
+}
+
+// isFam0Family is family_index(name) == 0: the default face's substitutes,
+// which BUI_FONT overrides.
+func isFam0Family(name string) bool {
+	if familyListed(familyKeywordsSans, name) {
 		return true
 	}
-	return false
+	return familyListed("|segoe ui|helvetica|arial|dejavu sans|liberation sans|noto sans|", name)
 }
 
 func openSlot(family string, flags int, size float32) *fontSlot {
