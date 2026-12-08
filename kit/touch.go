@@ -255,10 +255,14 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 		target = ctx.gestureTarget(x, y)
 	}
 	if absFloat(magnify) > touchMinMagnify {
-		r |= ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
+		r |= ctx.inputEntry(func() int { // bk_gesture runs in the input entry
+			return ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
+		})
 	}
 	if absFloat(degrees) > touchMinDegrees {
-		r |= ctx.inGesture(target, x, y, GestureRotate, degrees, mods|FromTouch)
+		r |= ctx.inputEntry(func() int {
+			return ctx.inGesture(target, x, y, GestureRotate, degrees, mods|FromTouch)
+		})
 	}
 	return r
 }

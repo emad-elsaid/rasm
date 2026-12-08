@@ -24,7 +24,7 @@ func valuePaste(n *Node) {
 	if ctx == nil || n.Class.FromText == nil {
 		return
 	}
-	s := strings.TrimSpace(ctx.clipboardGet())
+	s := strings.Trim(ctx.clipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
 	n.Class.FromText(n, s)
 }
 

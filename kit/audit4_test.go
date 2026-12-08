@@ -45,3 +45,19 @@ func TestFreeChildSkipsDetachHooks(t *testing.T) {
 	require.Zero(t, detached, "C clears the child's parent before freeing")
 	require.Zero(t, detachedAfter)
 }
+
+func TestVersionIntAndAtLeast(t *testing.T) {
+	require.Equal(t, 600, VersionInt())
+	require.True(t, VersionAtLeast(0, 6, 0))
+	require.False(t, VersionAtLeast(0, 7, 0))
+}
+
+func TestValuePasteTrimsASCIIOnly(t *testing.T) {
+	n := NewNode("number")
+	ctx := NewContext(n)
+	ctx.ClipboardSet(" \t42 \t")
+	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
+
+	ctx.ClipboardSet("\u00a042\u00a0")
+	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
+}

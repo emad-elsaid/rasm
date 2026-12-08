@@ -20,6 +20,14 @@ const Version = "0.6.0"
 // VersionParts is BK_version.
 func VersionParts() (major, minor, patch int) { return 0, 6, 0 }
 
+// VersionInt is BUI_KIT_VERSION: major*10000+minor*100+patch.
+func VersionInt() int { return 600 }
+
+// VersionAtLeast is BUI_KIT_VERSION_AT_LEAST.
+func VersionAtLeast(major, minor, patch int) bool {
+	return VersionInt() >= major*10000+minor*100+patch
+}
+
 // Event kinds delivered through Host.Emit (BK_EV_*).
 const (
 	EvChange   = 1 + iota // the node's value changed

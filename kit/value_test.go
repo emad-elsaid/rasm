@@ -79,3 +79,14 @@ func TestValueContextItems(t *testing.T) {
 	items[3].Fn(nil) // reset to default
 	require.InDelta(t, 7.0, n.Value, 0)
 }
+
+// pasteInto runs the value paste path and returns the parsed text.
+func pasteInto(n *Node) string {
+	var got string
+	n.Class = &Class{Name: "paste-test", FromText: func(_ *Node, s string) bool {
+		got = s
+		return true
+	}}
+	valuePaste(n)
+	return got
+}
