@@ -302,7 +302,16 @@ func TestKernAdvanceScalesToPixels(t *testing.T) {
 		t.Skip("no kern pair")
 	}
 	upem := float64(f.sfnt.UnitsPerEm())
-	want := fixed.Int26_6(math.Round(float64(raw) * 13 / upem))
-	require.Equal(t, want, kernAdvance(f, 'T', 'o'))
-	require.NotEqual(t, raw, kernAdvance(f, 'T', 'o'), "the value is in pixels")
+	want := fixed.Int26_6(math.Round(float64(raw) * float64(f.ppem) / upem))
+	got := kernAdvance(f, 'T', 'o')
+	require.Equal(t, want, got)
+	require.NotEqual(t, raw, got, "the value is in pixels")
+	require.Greater(t, absInt(int(got)), 1, "a real kern pair is not rounded away")
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

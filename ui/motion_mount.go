@@ -34,7 +34,7 @@ func mountMotion(n *kit.Node, m *Motion) {
 		}
 	}
 	applyTimes(tracks, m.Transition)
-	applyTransition(&vars, m.Transition, tracks)
+	applyTransition(&vars, m.Transition, tracks, givenKeys(m.Animate))
 	if len(tracks) > 0 {
 		kit.Tween(&kit.AnimNode, n, tracks, &vars)
 	}
@@ -94,22 +94,9 @@ func applyTimes(tracks []kit.Track, t map[string]any) {
 			}
 		}
 	}
-	if raw, ok := t["ease"].([]any); ok {
+	if eases, ok := motionEaseList(t["ease"]); ok {
 		for i := range tracks {
-			if tracks[i].NKeys-1 != len(raw) {
-				continue
-			}
-			eases := make([]kit.Ease, len(raw))
-			good := true
-			for j := range raw {
-				e, ok := motionEase(raw[j])
-				if !ok {
-					good = false
-					break
-				}
-				eases[j] = e
-			}
-			if good {
+			if tracks[i].NKeys-1 == len(eases) {
 				tracks[i].Eases = eases
 			}
 		}
@@ -202,28 +189,8 @@ func motionColor(v any) ([4]float32, bool) {
 		}
 	case [4]float32:
 		return x, true
-	case []float64:
-		if len(x) == 3 || len(x) == 4 {
-			var c [4]float32
-			c[3] = 1
-			for i := range x {
-				c[i] = float32(x[i])
-			}
-			return c, true
-		}
-	case []any:
-		if len(x) == 3 || len(x) == 4 {
-			var c [4]float32
-			c[3] = 1
-			for i := range x {
-				f, ok := motionNumber(x[i])
-				if !ok {
-					return c, false
-				}
-				c[i] = f
-			}
-			return c, true
-		}
+	case [3]float32:
+		return [4]float32{x[0], x[1], x[2], 1}, true
 	}
 	return [4]float32{}, false
 }
@@ -257,19 +224,13 @@ func motionKeyframes(v any) ([]float32, bool) {
 }
 
 // applyTransition maps Motion's options onto the kit's tween vars.
-func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
+func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nkeys int) {
 	hasDur := false
 	dur := 0.0
 	if f, ok := motionNumber(t["duration"]); ok {
 		hasDur, dur = true, float64(f)
 	}
 	_, hasType := t["type"].(string)
-	nkeys := 1
-	for _, tr := range tracks {
-		if tr.NKeys > nkeys {
-			nkeys = tr.NKeys
-		}
-	}
 	// Motion's getDefaultTransition: 0.8 s + easeInOut for keyframes,
 	// Motion's bezier otherwise (0.3 s when type/duration is given)
 	kit.MotionVarsMotionDefaults(nkeys, hasType || hasDur, &v.Duration, &v.Ease)
@@ -295,7 +256,8 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
 	if s, ok := t["type"].(string); ok {
 		kind = s
 	}
-	if kind == "inertia" {
+	switch kind {
+	case "inertia", "decay":
 		v.Kind = kit.MotionInertiaKind
 	}
 	stiffness, hasStiffness := motionNumber(t["stiffness"])
@@ -307,7 +269,7 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
 		bounce = 0.25
 	}
 	vd, hasVD := motionNumber(t["visual_duration"])
-	if kind == "spring" || hasVD || (hasDur && hasBounce) {
+	if kind == "spring" {
 		switch {
 		case hasVD:
 			v.Spring = kit.SpringBounce(bounce, vd)
@@ -338,6 +300,13 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
 	}
 	if f, ok := motionNumber(t["rest_delta"]); ok {
 		v.Spring.RestDelta = f
+		v.Inertia.RestDelta = f
+	}
+	if f, ok := motionNumber(t["bounce_stiffness"]); ok {
+		v.Inertia.BounceStiffness = f
+	}
+	if f, ok := motionNumber(t["bounce_damping"]); ok {
+		v.Inertia.BounceDamping = f
 	}
 	if f, ok := motionNumber(t["rest_speed"]); ok {
 		v.Spring.RestSpeed = f
@@ -367,6 +336,44 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track) {
 	if f, ok := motionNumber(t["time_scale"]); ok && f != 0 {
 		v.TimeScale = float64(f)
 	}
+}
+
+// givenKeys is Motion's nkeys: the values in animate, without an initial.
+func givenKeys(animate map[string]any) int {
+	n := 1
+	for _, v := range animate {
+		if keys, ok := motionKeyframes(v); ok && len(keys) > n {
+			n = len(keys)
+		}
+	}
+	return n
+}
+
+// motionEaseList reads a per-segment ease list of names/Eases/beziers.
+func motionEaseList(v any) ([]kit.Ease, bool) {
+	var raw []any
+	switch x := v.(type) {
+	case []string:
+		for _, s := range x {
+			raw = append(raw, s)
+		}
+	case []any:
+		raw = x
+	default:
+		return nil, false
+	}
+	if len(raw) == 0 {
+		return nil, false
+	}
+	out := make([]kit.Ease, len(raw))
+	for i := range raw {
+		e, ok := motionEase(raw[i])
+		if !ok {
+			return nil, false
+		}
+		out[i] = e
+	}
+	return out, true
 }
 
 // motionEase reads Motion's ease forms: a name, a kit.Ease or [x1,y1,x2,y2].

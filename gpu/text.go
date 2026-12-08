@@ -579,8 +579,8 @@ func kernAdvance(f *fontFace, a, b rune) fixed.Int26_6 {
 	if upem <= 0 {
 		return 0
 	}
-	px := float64(f.ppem) / 64
-	return fixed.Int26_6(math.Round(float64(k) * px / upem))
+	// f.ppem is px*64 (26.6), so k*ppem/upem lands back in 1/64 px
+	return fixed.Int26_6(math.Round(float64(k) * float64(f.ppem) / upem))
 }
 
 // hasKernTable reports whether the face's table directory has "kern".

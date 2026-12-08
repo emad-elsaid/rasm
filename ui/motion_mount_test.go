@@ -70,26 +70,40 @@ func motionTracks(nkeys int) []kit.Track {
 
 func TestMotionSpringForms(t *testing.T) {
 	vars := kit.MotionVarsDefault()
-	applyTransition(&vars, map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 0.6}, motionTracks(1))
+	applyTransition(&vars, map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 0.6}, motionTracks(1), 1)
 	require.Equal(t, kit.MotionSpringKind, vars.Kind)
 	require.Equal(t, kit.SpringBounce(0.5, 0.6), vars.Spring, "bounce + visual_duration")
 
 	vars = kit.MotionVarsDefault()
-	applyTransition(&vars, map[string]any{"duration": 0.4, "bounce": 0.5, "velocity": 1.0, "mass": 2.0}, motionTracks(1))
+	applyTransition(&vars, map[string]any{"type": "spring", "duration": 0.4, "bounce": 0.5, "velocity": 1.0, "mass": 2.0}, motionTracks(1), 1)
 	require.Equal(t, kit.SpringDuration(0.4, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
 
 	vars = kit.MotionVarsDefault()
-	applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, motionTracks(1))
+	applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, motionTracks(1), 1)
 	require.InDelta(t, 300, vars.Spring.Stiffness, 1e-6, "explicit stiffness wins")
 	require.InDelta(t, 20, vars.Spring.Damping, 1e-6)
 }
 
 func TestMotionKeyframeDefaults(t *testing.T) {
 	vars := kit.MotionVarsDefault()
-	applyTransition(&vars, nil, motionTracks(3))
+	applyTransition(&vars, nil, motionTracks(3), 3)
 	require.InDelta(t, 0.8, vars.Duration, 1e-6, "Motion's keyframe duration")
-	applyTransition(&vars, map[string]any{"duration": 0.2}, motionTracks(3))
+	applyTransition(&vars, map[string]any{"duration": 0.2}, motionTracks(3), 3)
 	require.InDelta(t, 0.2, vars.Duration, 1e-6)
+}
+
+func TestMotionBounceWithoutSpringTypeIsTween(t *testing.T) {
+	vars := kit.MotionVarsDefault()
+	applyTransition(&vars, map[string]any{"bounce": 0.5, "visual_duration": 0.6}, motionTracks(1), 1)
+	require.Equal(t, kit.MotionTweenKind, vars.Kind, "ui props are not physical")
+}
+
+func TestMotionNumericKeyframesNotColor(t *testing.T) {
+	tr, ok := motionTrack("value", nil, []float64{0, 1, 0.5})
+	require.True(t, ok)
+	require.Equal(t, 1, tr.N, "a numeric slice is keyframes, not a color")
+	require.Equal(t, 3, tr.NKeys)
+	require.Equal(t, 3, givenKeys(map[string]any{"value": []float64{0, 1, 0.5}}))
 }
 
 func TestMotionEaseForms(t *testing.T) {
