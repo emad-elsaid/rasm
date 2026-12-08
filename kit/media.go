@@ -538,12 +538,20 @@ func SoundSeek(s *Sound, seconds float64) {
 	s.ended = false
 }
 
-// SoundSetVolume is BK_sound_set_volume: 0 .. 1.
+// SoundSetVolume is BK_sound_set_volume: 0 .. 1, NaN is silence
+// (bk_audio_clamp_gain).
 func SoundSetVolume(s *Sound, volume float64) {
-	if s == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
+	if s == nil {
 		return
 	}
-	s.volume = float64(clampf(float32(volume), 0, 1))
+	g := float32(volume)
+	switch {
+	case !(g > 0):
+		g = 0
+	case g > 1:
+		g = 1
+	}
+	s.volume = float64(g)
 }
 
 // SoundVolume is BK_sound_volume.

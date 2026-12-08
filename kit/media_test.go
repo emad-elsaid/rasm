@@ -170,8 +170,15 @@ func TestSoundNoOutput(t *testing.T) {
 	require.Equal(t, 1.0, SoundVolume(s))
 	SoundSetVolume(s, -2)
 	require.Zero(t, SoundVolume(s))
+	SoundSetVolume(s, 0.5)
 	SoundSetVolume(s, math.NaN())
+	require.Zero(t, SoundVolume(s), "NaN is silence")
+	SoundSetVolume(s, math.Inf(1))
+	require.Equal(t, 1.0, SoundVolume(s))
+	SoundSetVolume(s, math.Inf(-1))
 	require.Zero(t, SoundVolume(s))
+	SoundSetVolume(s, math.Copysign(0, -1))
+	require.Zero(t, math.Signbit(SoundVolume(s)), "-0 becomes +0")
 
 	// An ended or paused sound still reports the decoder failure first.
 	SoundPause(s)
