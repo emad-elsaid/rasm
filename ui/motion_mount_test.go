@@ -113,3 +113,10 @@ func TestMotionEaseForms(t *testing.T) {
 	_, ok = motionEase("power1.out")
 	require.True(t, ok)
 }
+
+func TestMotionFloat32Keyframes(t *testing.T) {
+	tr, ok := motionTrack("value", nil, []float32{0, 1, 0.5})
+	require.True(t, ok, "[]float32 is keyframes")
+	require.Equal(t, 3, tr.NKeys)
+	require.Equal(t, 1, tr.N)
+}

@@ -115,6 +115,12 @@ func motionFloats(v any) ([]float32, bool) {
 		return out, true
 	case []float32:
 		return append([]float32(nil), x...), true
+	case []int:
+		out := make([]float32, len(x))
+		for i := range x {
+			out[i] = float32(x[i])
+		}
+		return out, true
 	case []any:
 		list = x
 	default:
@@ -197,30 +203,11 @@ func motionColor(v any) ([4]float32, bool) {
 
 // motionKeyframes reads a list of values for one property.
 func motionKeyframes(v any) ([]float32, bool) {
-	var list []any
-	switch x := v.(type) {
-	case []float64:
-		list = make([]any, len(x))
-		for i := range x {
-			list[i] = x[i]
-		}
-	case []any:
-		list = x
-	default:
+	f, ok := motionFloats(v)
+	if !ok || len(f) < 2 {
 		return nil, false
 	}
-	if len(list) < 2 {
-		return nil, false
-	}
-	out := make([]float32, 0, len(list))
-	for _, item := range list {
-		f, ok := motionNumber(item)
-		if !ok {
-			return nil, false
-		}
-		out = append(out, f)
-	}
-	return out, true
+	return f, true
 }
 
 // applyTransition maps Motion's options onto the kit's tween vars.
