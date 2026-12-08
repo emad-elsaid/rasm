@@ -965,6 +965,10 @@ func (w *Window) SetProgress(state int, value float32) bool { return false }
 func (w *Window) RenderNow() {
 	w.mu.Lock()
 	xid := w.xid
+	if xid != 0 { // render_window consumes the pending flags
+		w.renderPending = false
+		w.full = false
+	}
 	w.mu.Unlock()
 	if xid == 0 {
 		return
