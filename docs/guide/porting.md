@@ -1,0 +1,58 @@
+# Porting Notes
+
+This project is a port, not a reimplementation from scratch. If you are
+changing behavior, read the C source first.
+
+## Where things live
+
+- Upstream: `../BUI` (a sibling clone of `github.com/ppmpreetham/BUI`).
+- File map and per-file status: `ARCHITECTURE.md`.
+- Agent/port rules: `AGENTS.md`.
+
+## Rules
+
+1. Pure Go only: stdlib, `golang.org/x/*`, and pure-Go third-party modules.
+   No cgo, no CMake, no vendored C.
+2. One C file becomes one Go file with the same stem:
+   `gpu/intern/gpu_raster.c` → `gpu/raster.go`.
+3. Translate names mechanically: `GPU_raster_new` → `NewRaster`.
+4. Keep the math and structure recognizable. Expand chained C expressions into
+   explicit Go steps.
+5. Every deliberate substitution gets a one-line comment referencing the C
+   original. No multiline comments.
+6. After a ported file: `gofmt`, `go vet`, tests green.
+7. Update the checklist and deviations in `ARCHITECTURE.md`.
+8. After a set of changes, review the port against the C source and fix what it
+   finds.
+
+## Substitutions
+
+The port replaces vendored C with Go modules and stdlib:
+
+| Upstream | Here |
+|---|---|
+| FreeType | `x/image/font/sfnt` + `go-text/typesetting` |
+| stb_truetype | `x/image/font` |
+| nanosvg | `oksvg`/`rasterx`, cached icon bitmaps |
+| image codecs | stdlib `image/*` + `x/image` |
+| X11 | `jezek/xgb` |
+| SIMD | plain Go for now |
+
+Missing codecs and features are listed in `ARCHITECTURE.md`, not hidden.
+
+## Tests
+
+- Headless only: render into a frame buffer, no display.
+- Golden pixel tests: hash the frame buffer, keep the hash inline.
+- Interaction tests: synthetic input on a context.
+- Table-driven subtests with `testify/require`.
+- Rendered artifacts need numeric pixel checks and a vision review.
+
+## License
+
+The port is GPL-3.0-or-later. Every source file carries the SPDX header.
+
+## Next
+
+- [Troubleshooting](/guide/troubleshooting)
+- [Component Index](/reference/components)

@@ -1,0 +1,104 @@
+# Headless Testing
+
+Every context can render without a display. That is how the project tests
+widgets, input and pixels.
+
+## Render a frame
+
+```go
+app := ui.NewApp("test", [2]int{320, 200}, ui.AppOpts{},
+	ui.Label("hello", ui.LabelOpts{}),
+)
+defer app.Close()
+
+raster := app.RenderRaster(320, 200, true)
+if raster == nil {
+	t.Fatal("no raster")
+}
+```
+
+With a manual context:
+
+```go
+root := ui.Column(ui.StackOpts{}, ui.Label("hello", ui.LabelOpts{}))
+ctx := kit.NewContext(root)
+ui.Bind(ctx)
+defer ui.Unbind(ctx)
+
+raster := gpu.NewRaster(320, 200)
+ctx.Configure(320, 200)
+ctx.Render(raster, 320, 200, true)
+```
+
+## Click a widget
+
+Keep a reference to the node, render once so it has a rect, then drive input:
+
+```go
+clicked := false
+button := ui.Button("Go", ui.ButtonOpts{
+	OnClick: func() { clicked = true },
+})
+app := ui.NewApp("test", [2]int{320, 200}, ui.AppOpts{}, button)
+defer app.Close()
+
+app.RenderRaster(320, 200, true)
+
+x := button.X + button.W/2
+y := button.Y + button.H/2
+app.Ctx.Press(x, y, 0)
+app.Ctx.Release(x, y, 0)
+
+require.True(t, clicked)
+```
+
+`Press`, `Release` and `Motion` take `(x, y, mods)`. They default to the left
+button; set `ctx.NextButton` before the call for another button. `ctx.Key(text,
+keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
+
+## Sample pixels
+
+```go
+px := raster.Pixels()
+width := raster.Width()
+p := px[y*width+x]
+
+r := p >> 16 & 0xff
+g := p >> 8 & 0xff
+b := p & 0xff
+```
+
+Compare against `kit.ActiveTheme()` colors or known values. Allow a small
+tolerance for antialiased edges.
+
+## Keep tests deterministic
+
+```go
+kit.SetAnimations(false)
+kit.SetTheme("dark")
+kit.SetScale(1)
+kit.MeasureReset()
+```
+
+Global state is process-wide. Tests that change theme, scale, fonts or the
+class registry should restore them, or run in separate processes with
+`go test -count=1`.
+
+## Golden frames
+
+The project hashes the frame buffer for pixel-exact tests. The test helper
+`frameHash` in `gpu/raster_test.go` shows the encoding; keep the expected hash
+inline in the test and regenerate it only for an intentional rendering change.
+For antialiased or font-dependent scenes, prefer targeted pixel samples over a
+whole-frame hash.
+
+## Test the callback, not the window
+
+A headless test does not need the X11 loop. Render, press, release, then assert
+on your own state or on `kit.GetNum` / `kit.GetStr`. This keeps tests fast and
+works in CI without a display.
+
+## Next
+
+- [Raw kit and gpu](/guide/raw-kit)
+- [Troubleshooting](/guide/troubleshooting)

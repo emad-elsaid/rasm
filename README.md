@@ -7,6 +7,19 @@ widget tree, lays it out, handles input by Blender's rules and draws it. This
 project re-implements it in Go with **no cgo**, keeping pixel- and
 behavior-fidelity with upstream where feasible.
 
+## Documentation
+
+The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
+events, data views, node editor, screens, theming and testing.
+
+```bash
+cd docs
+npm install
+npm run dev
+```
+
+The site is built with VitePress and deployed from `docs/.vitepress/dist`.
+
 ## Why
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works

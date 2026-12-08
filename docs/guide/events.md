@@ -1,0 +1,131 @@
+# Events and State
+
+Components expose typed callbacks in their option structs. For anything not
+covered, `ui.On` installs a raw `kit` handler.
+
+## Typed callbacks
+
+```go
+count := 0
+label := ui.Label("0", ui.LabelOpts{})
+
+button := ui.Button("+1", ui.ButtonOpts{
+	OnClick: func() {
+		count++
+		kit.SetStr(label, "text", fmt.Sprint(count))
+	},
+})
+```
+
+Callbacks run on the window loop goroutine, while the event is being
+dispatched. Mutating the tree there is safe.
+
+| Component | Callback |
+|---|---|
+| Button, IconButton, MenuItem | `OnClick` |
+| Checkbox, Toggle, Decorator | `OnChange(bool)` |
+| NumberField, NumberSlider, Int | `OnChange(float64)` |
+| TextField, TextArea, SearchField | `OnChange(string)` |
+| Dropdown, EnumRow | `OnChange(string)` |
+| ColorSwatch, ColorPicker | `OnChange(Color)` |
+| Panel | `OnToggle(bool)`, `OnPin(bool)` |
+| Tabs, SideTabs | `OnChange(int)` |
+| ListView | `OnChange(int)`, `OnRename(int, string)` |
+| TreeView | `OnChange(*TreeItem)`, `OnToggle`, `OnRename` |
+| GridView | `OnChange(int)`, `OnActivate(int)` |
+| FileBrowser | `OnChange(dir)`, `OnSubmit(paths)` |
+
+## Raw handlers
+
+`ui.On` attaches any subset of the kit's event set:
+
+```go
+ui.On(node, ui.Handlers{
+	Click: func() { fmt.Println("click") },
+	Key: func(n *kit.Node, text, keysym string, mods int) {
+		fmt.Println(text, keysym, mods)
+	},
+	Wheel: func(n *kit.Node, delta float64, mods int) {
+		fmt.Println(delta)
+	},
+	Motion: func(n *kit.Node, x, y, mods int) {
+		fmt.Println(x, y)
+	},
+})
+```
+
+`Handlers` includes press, release, double click, motion, enter/leave, key
+release, wheel, gesture, resize, configure, area and submit callbacks. This is
+the Go shape of the Python binding's `_on_event`.
+
+Handlers are stored on the node's `Ref` slot. A later `On` call merges fields
+instead of replacing the whole handler.
+
+## Silent and notifying setters
+
+Not every property update fires a callback:
+
+```go
+kit.SetNum(field, "value", 10)     // silent, no OnChange
+kit.SetNum(field, "set_value", 10) // notifying setter, fires OnChange
+kit.SetStr(field, "set_value", s)  // notifying string setter
+kit.SetStr(label, "text", "new")   // display update, no callback
+```
+
+Use `set_value` when you want the component's `OnChange` to run; use `value` or
+`text` when you are syncing the view from your own model.
+
+## Panels and tabs
+
+```go
+panel := ui.Panel("Settings", ui.PanelOpts{
+	Collapsed: false,
+	OnToggle:  func(open bool) { fmt.Println("open", open) },
+	OnPin:     func(pinned bool) { fmt.Println("pinned", pinned) },
+}, body)
+
+tabs := ui.Tabs(pages, ui.TabsOpts{
+	Current:  0,
+	OnChange: func(i int) { fmt.Println("tab", i) },
+})
+```
+
+Change them from code with `ui.SetPanelCollapsed`, `ui.TogglePanel`,
+`ui.TabsSelect`, `ui.TabsCurrent` and `ui.TabsPage`.
+
+## Headless input
+
+The same input methods the window host uses are public:
+
+```go
+ctx.Press(x, y, 0)   // left button
+ctx.Release(x, y, 0)
+ctx.Motion(x, y, 0)
+ctx.Key("a", "a", 0)
+ctx.Wheel(x, y, -1, 0)
+```
+
+`Press` and `Release` default to the left button. Set `ctx.NextButton` before
+the call for another button. See [Headless Testing](/guide/testing).
+
+## Binding
+
+`ui.Bind(ctx)` installs the facade dispatcher on a context. Call it once, after
+`kit.NewContext` and before `kit.NewWindow`. `ui.Unbind(ctx)` stops delivery and
+drops the context from the registry. `ui.NewApp` binds for you.
+
+## Disabled and hidden
+
+`Opts.Disabled` and `Opts.Hidden` set the initial state. Change them later with:
+
+```go
+kit.SetNum(node, "enabled", 0)
+kit.SetNum(node, "visible", 0)
+```
+
+Disabled widgets do not receive input; hidden widgets are not laid out.
+
+## Next
+
+- [Lists, Trees, Grids](/guide/data-views)
+- [Headless Testing](/guide/testing)

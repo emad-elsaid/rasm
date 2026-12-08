@@ -1,0 +1,108 @@
+# Mental Model
+
+Four objects explain almost everything:
+
+```
+ui constructors          kit.Context              kit.Window
+      |                       |                       |
+      v                       v                       v
+ *kit.Node tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  X11
+```
+
+## The node tree
+
+A UI is a tree of `*kit.Node`. Each node has a class name and properties:
+
+```go
+button := kit.NewNode("button")
+button.Text = "Save"
+```
+
+The `ui` package hides the class names behind constructors:
+
+```go
+button := ui.Button("Save", ui.ButtonOpts{OnClick: save})
+```
+
+Containers are nodes too. `ui.Column`, `ui.Row`, `ui.Panel` and `ui.Split`
+arrange their children. Leaf widgets draw themselves and handle input.
+
+Properties are read and written through `kit.Get*` / `kit.Set*` when they must
+participate in layout and damage tracking:
+
+```go
+kit.SetStr(button, "text", "Saved")
+kit.SetNum(button, "enabled", 0)
+```
+
+Direct field access is available, but setters are the safe default.
+
+## The context
+
+A `kit.Context` owns one tree. It is responsible for:
+
+- Measuring and arranging nodes.
+- Hit testing, focus, hover, drag, tooltips and popups.
+- Scroll offsets, animations and damage rectangles.
+- Dispatching events to the node under the pointer.
+
+Create one context per window or per headless frame:
+
+```go
+ctx := kit.NewContext(root)
+```
+
+## The window
+
+`kit.Window` is the X11 host. It owns a connection, a raster and a loop:
+
+```go
+win := kit.NewWindow(ctx, "Title", 800, 600)
+defer win.Free()
+win.Show()
+win.Run()
+```
+
+`Run` processes X events, renders when needed and presents damaged rectangles.
+`RunFor(d)` does the same for a bounded time, which is useful in demos and
+tests.
+
+## The frame pipeline
+
+A frame is roughly:
+
+1. Deliver pending input events to the context.
+2. Mutate nodes from callbacks.
+3. Run the layout pass if something was marked dirty.
+4. Draw the tree into a `gpu.Raster`.
+5. Present only the damaged regions to the window.
+
+Damage tracking is why the kit does not redraw the whole window on every
+keystroke.
+
+## The facade
+
+`ui` is not a second renderer. It builds the same `*kit.Node` tree and attaches
+handlers to each node's `Ref` slot. `ui.Bind(ctx)` installs one dispatcher on
+the context; the window host chains to it.
+
+```go
+ctx := kit.NewContext(root)
+ui.Bind(ctx)
+```
+
+Call it once, after `NewContext` and before `NewWindow`. `ui.NewApp` does this
+for you.
+
+## Threading
+
+Touch the tree from the window loop goroutine. Rendering is serialized
+internally so two windows do not interleave draw state, but that does not make
+tree mutation safe from arbitrary goroutines. Use the loop, a timer, or a
+command queue in your host.
+
+## Next
+
+- [Layout](/guide/layout)
+- [Events and State](/guide/events)
+- [Raw kit and gpu](/guide/raw-kit)

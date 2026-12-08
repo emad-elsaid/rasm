@@ -1,0 +1,118 @@
+# Raw kit and gpu
+
+The `ui` facade covers most applications. Drop a level when you need a class it
+does not wrap, or exact control over a context.
+
+## Build a tree
+
+```go
+root := kit.NewNode("column")
+root.Padding = 12
+
+label := kit.NewNode("label")
+label.Text = "hello"
+
+button := kit.NewNode("button")
+button.Text = "Save"
+button.Weight = 0
+
+root.Add(label)
+root.Add(button)
+```
+
+Class names match the kit's widgets: `column`, `row`, `panel`, `tabs`,
+`scroll`, `button`, `label`, `number`, `text`, `dropdown`, `list`, `tree`,
+`gridview`, and so on. Properties are read and written through `kit.GetNum`,
+`kit.SetNum`, `kit.GetStr`, `kit.SetStr`, `kit.SetStrs` and `kit.SetColor`.
+
+## Render headlessly
+
+```go
+r := gpu.NewRaster(480, 360)
+ctx := kit.NewContext(root)
+
+kit.SetAnimations(false)
+kit.Active = kit.Draw{R: r}
+kit.ClipReset(480, 360)
+
+ctx.Render(r, 480, 360, true)
+```
+
+`ctx.Render` returns the number of regions drawn. The first call with `full`
+true draws everything; later calls draw only damaged rects.
+
+## Open a window
+
+```go
+ctx := kit.NewContext(root)
+ui.Bind(ctx)
+defer ui.Unbind(ctx)
+
+win := kit.NewWindow(ctx, "kit demo", 480, 360)
+if win == nil {
+	panic("no X11 display")
+}
+defer win.Free()
+win.Show()
+win.Run()
+```
+
+`Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded duration;
+`Window.RenderNow` renders once without entering the loop.
+
+## Custom drawing
+
+A custom node receives its rect and a raster whose clip is already set:
+
+```go
+node := kit.NewNode("custom")
+
+cls := &kit.CustomClass{NaturalW: 80, NaturalH: 40}
+cls.Draw = func(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
+	r.FillRect(float32(rect[0]), float32(rect[1]),
+		float32(rect[2]), float32(rect[3]),
+		[4]float32{0.2, 0.3, 0.4, 1})
+}
+
+kit.CustomSet(node, cls, nil)
+```
+
+`CustomClass` also has `Event`, `Frame` and `Free`. `CustomSet` copies the
+callbacks; `CustomData` returns the payload. Request another frame with
+`kit.CustomRequestFrame(node, ms)`.
+
+## Direct raster
+
+For a one-off image, use `gpu` without a tree:
+
+```go
+r := gpu.NewRaster(320, 200)
+r.FillRect(0, 0, 320, 200, [4]float32{0.1, 0.1, 0.12, 1})
+r.RoundRect(20, 20, 120, 28, 4, [4]float32{0.2, 0.5, 0.9, 1})
+r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
+```
+
+`cmd/demo` and `cmd/widgetgallery` show the primitive set: rectangles, circles,
+polygons, gradients, images, text, meshes and the widget base shapes.
+
+## Widget primitives
+
+The kit's drawing functions are public too:
+
+```go
+th := kit.ActiveTheme()
+var w kit.WCol
+kit.WidgetState(&w, &th.Regular, 0)
+
+rect := kit.Rect{Xmin: 20, Ymin: 20, Xmax: 140, Ymax: 48}
+kit.WidgetBut(&w, rect, 0, kit.CnrAll)
+kit.TextIn(rect, "Button", th.Text, kit.AlignCenter, false)
+```
+
+Use these when you are porting a widget or drawing a custom editor body; keep
+the theme colors and the unit-based rects.
+
+## Next
+
+- [Examples Tour](/guide/examples)
+- [Porting Notes](/guide/porting)

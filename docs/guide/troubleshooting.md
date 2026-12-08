@@ -1,0 +1,105 @@
+# Troubleshooting
+
+## `NewWindow` returns nil
+
+There is no usable X11 display. Check:
+
+```go
+if !kit.Supported() {
+	log.Fatal("no X11 display")
+}
+```
+
+Set `DISPLAY`, run inside an X session, or use headless rendering
+(`App.RenderRaster` / `Context.Render`).
+
+## The window is blank
+
+- Call `win.Show()`.
+- Call `win.Run()` (or `win.RenderNow()` for one frame).
+- With a manual context, call `ui.Bind(ctx)` before `NewWindow`.
+- Make sure the root has children and a size; an all-zero tree draws nothing.
+
+## Clicks do nothing
+
+- `OnClick` needs the window loop. Rendering alone does not deliver input.
+- Check `Opts.Disabled` / `Opts.Hidden`.
+- Check the coordinates are inside the node's rect after layout.
+- A widget may be covered by a popup or another node; use `ctx.HitAt(x, y)` to
+  see what is under the pointer.
+- In tests, call `ctx.Configure(w, h)` and render once before pressing.
+
+## Everything is tiny or huge
+
+The unit depends on DPI and scale:
+
+```go
+kit.SetScale(1.0)
+unit := kit.Unit()
+```
+
+Use widget units for `Rows`, `Height`, `Tile` and `Size`; use pixels only for
+explicit `Padding` and `Spacing`.
+
+## A child does not grow
+
+- `Weight` 0 means the default share of 1, not zero width.
+- Use `Fixed: true` for natural width.
+- Use `Fill: true` to grow into a column's spare height.
+- A parent with `Align: true` packs children instead of spreading them.
+
+## Text is missing or the wrong size
+
+- `kit.SetFont("")` restores the default family.
+- `kit.SetFontSize` is clamped to `6..48`.
+- Missing glyphs fall back through registered and system fonts; an absent font
+  file is not an error.
+- Changing font or scale resets measurements; force a reload by creating the
+  context after the change.
+
+## Images are blank
+
+- Check the path and that the source exists.
+- `ImageSize` is only available after the header has been read; the first frame
+  may be empty while decoding.
+- `Frame` holds one frame; `nil` plays an animation.
+- `Fit` affects the drawn rect, not the decoded size.
+
+## Video is black
+
+Expected: this build has no video decoder. `ui.VideoState` is
+`kit.VideoError`, and the poster or an empty rect is drawn. The player API is a
+state machine for hosts that add a decoder later.
+
+## Tests are order-dependent
+
+Theme, scale, fonts, animations and the class registry are process-wide. Either
+restore them in the test or run with a fresh process:
+
+```bash
+go test -count=1 ./kit
+```
+
+`go test -count=2` is a useful check for registry or global-state leaks.
+
+## Docs fail to build
+
+```bash
+cd docs
+npm install
+npm run build
+```
+
+- Dead links fail the build; add the page or fix the path.
+- The VitePress `base` is `/bui-go/`; change it in
+  `docs/.vitepress/config.mjs` if you deploy elsewhere.
+- Node and npm are only needed for the docs.
+
+## Still stuck
+
+Read the closest demo under `cmd/`, then the package doc:
+
+```bash
+go doc ./ui
+go doc ./kit
+```

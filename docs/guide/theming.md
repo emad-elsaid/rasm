@@ -1,0 +1,103 @@
+# Theming
+
+The kit owns a process-wide theme, scale, font and unit. Setters invalidate
+measurements and redraw the live contexts.
+
+## Theme presets
+
+```go
+kit.SetTheme("dark")
+kit.SetTheme("light")
+kit.SetTheme("Blender Dark")
+```
+
+`SetTheme` returns false for an unknown name and leaves the current theme in
+place. Names are case-insensitive; Blender's preset names work too.
+
+Inspect a theme when you need a color:
+
+```go
+th := kit.ActiveTheme()
+bg := th.RegionBg
+text := th.Text
+accent := th.PanelHeader
+```
+
+`kit.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
+`Menu`, `Progress`, `Tab`, ...), region and panel colors, text colors and the
+node editor colors. Treat the theme as read-only while drawing.
+
+## Scale and units
+
+```go
+kit.SetScale(1.0) // 0.5 .. 4
+unit := kit.Unit()
+pad := kit.Pad()
+px := kit.Px()
+```
+
+`Unit` is Blender's widget unit at the current DPI and scale. Most sizes in
+options are in units; `Padding`, `Spacing` and `Size` in pixels are literal
+pixels. Changing the scale triggers a relayout.
+
+## Fonts
+
+```go
+kit.SetFont("Inter")
+kit.SetFontSize(11)
+
+family := kit.FontFamily()
+points := kit.FontSizePoints()
+```
+
+An empty family uses the built-in default. Font lookup falls back through the
+registered and system fonts, including `.notdef` for missing glyphs. Changing
+the family or size resets measurement caches.
+
+## Icons
+
+```go
+id := kit.IconsLookup("MESH_DATA")
+name := kit.IconName(id)
+```
+
+Enumerate the icon set:
+
+```go
+for i := 0; i < kit.IconListCount(); i++ {
+	fmt.Println(kit.IconListName(i))
+}
+```
+
+Widget constructors take icon names as strings, for example
+`ui.Button("Run", ui.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
+icon rather than failing.
+
+## Animations
+
+```go
+kit.SetAnimations(false)
+kit.SetAnimations(true)
+```
+
+Turning animations off makes frames deterministic for screenshots and tests.
+The `noanim` build tag removes the animation engine at compile time:
+
+```bash
+go test -tags noanim ./...
+```
+
+## Text effects
+
+```go
+kit.SetTextShadow(true)
+kit.SetTextShadowStyle(1)
+```
+
+Text shadows are used by widget labels and menus. The kit version is a simple
+offset; the GPU backend will eventually do the same.
+
+## Next
+
+- [Headless Testing](/guide/testing)
+- [Raw kit and gpu](/guide/raw-kit)
