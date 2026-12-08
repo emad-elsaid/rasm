@@ -86,10 +86,261 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme) | `types/` | todo |
-
 ## Deviations from upstream
 
-Each entry is a deliberate, reviewed difference. Keep this list short.
+Each entry is a deliberate, reviewed difference; the number is a stable id
+(code comments refer to it). The category states the **reason**. "Hard to
+implement" is not a reason: missing behavior belongs under **G**, with its
+constraint and impact. Additions live under **B**, port history notes under
+**H**.
+
+| Category | Entries |
+| --- | --- |
+| A. Go language and runtime (justified) | 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 17, 18, 20, 21, 22, 23, 36, 39, 47, 51, 54, 55, 56, 58, 62, 63, 64, 69, 70, 75 |
+| B. API shape, naming and additions | 11, 13, 15, 32, 42, 43, 44, 49 |
+| C. Substituted implementation (same contract) | 1, 10, 24, 30, 33, 40, 41, 46, 48, 50, 59, 65, 66, 67, 72, 73, 74 |
+| D. Host or platform boundary | 16, 52, 53, 57 |
+| E. Deliberate behavioral choices (justified) | 35, 45 |
+| F. Upstream bugs and malformed input | 71 |
+| G. Unimplemented features (gaps) | 34, 37, 38, 76 |
+| H. Port notes and scope decisions (no behavior change) | 19, 25, 26, 27, 28, 29, 31, 60, 61, 68 |
+
+### A. Go language and runtime (justified)
+
+C constructs with no Go equivalent, or no observable difference: GC,
+slices/maps, strings, integer widths, generics, pointer ids, build tags.
+Behavior is preserved unless a sub-item says otherwise.
+
+2. **No `Free`.** Go's GC owns the raster, buffers and damage list.
+
+3. **`BY_ALPHA` double instantiation → runtime `keep bool`.** C compiles
+   each shape twice (opaque/alpha frames); Go passes `r.alpha != 0` once
+   per shape instead of once per pixel.
+
+4. **float32 preserved exactly.** All coverage math is float32;
+   `sqrtf`/`floorf`/`ceilf` round-trip through float64, which is
+   correctly-rounded per IEEE 754.
+
+5. **`Pixels()` returns exactly `w*h`.** Upstream hands out the raw
+   allocation (with slack); Go consumers get the frame slice.
+
+6. **`BUI_raster_view` copies the struct** — in Go the slices inside are
+   shared by reference, matching the C pointer semantics.
+
+7. **`BUI_raster_view_size` has no counterpart.** C callers allocate
+   `view_size` bytes; Go callers declare `var dst gpu.Raster`.
+
+8. **Gradient detection uses Go array `!=`, not C `memcmp`.** Differs only
+   for ±0.0 bit patterns and NaN (UB anyway); no finite-input pixel
+   effect, verified by review.
+
+9. **`fminf`/`fmaxf`/`absf` follow C libm exactly** (minNum NaN
+   semantics, `+0` for `-0`), and `pixelsize` falls back to 1 on NaN
+   like the C ternary.
+
+12. **Explicit `n`/`count` parameters become slice length.** C takes a
+   buffer plus a count and draws only `n` of it; Go takes a slice and
+   draws all of it. When porting kit callers that pass fixed buffers
+   (`kit_draw.c` passes `pts[32][2]` with `n < 32`), pass `pts[:n]` —
+   and a short color slice panics instead of reading garbage.
+
+14. **`BuiPixmap.px` union split into two fields:** `PX []uint32` for
+   premultiplied ARGB and `NV12 []byte` for video, selected by Format.
+   The C union-pun is an artifact of C, not a semantic.
+
+17. **Core: blenlib is Go-native where C was boilerplate.** Mutexes are
+   `sync.Mutex`, ghash is `map`, ListBase is slices, threadpools are
+   goroutines, `BLI_strdup` is the GC. Only real logic is ported.
+
+18. **Core: `tolower` is ASCII-only**, as C's default locale; UTF-8
+   bytes compare as themselves.
+
+20. **Core: `BLI_str_cursor_step_next_utf8`'s C helpers**
+   (`BLI_str_find_next_char_utf8` etc.) became `unicode/utf8` decodes;
+   the skip conditions were re-derived from the C do-while loops and are
+   pinned by tests.
+
+21. **Core pathological-input notes** (review-verified): comparisons
+   return -1/0/1, not C's raw byte difference — same ordering;
+   `StrcasecmpNatural` does not stop at an embedded NUL (C strings
+   cannot contain one); `Rctf` NaN bounds keep the first operand as
+   C's if-forms do (Union is if-form, Isect's ternaries are equivalent).
+
+22. **Search: C++ templates became Go generics** (`StringSearch[T]`);
+   the LinearAllocator became Go strings (words are substrings of one
+   lowered copy); MultiValueMap became map + insertion-ordered slices;
+   scoring is serial, the same edit BUI made upstream of Blender's TBB.
+
+23. **Undo: the ListBase of text states became a slice + index.** The
+   C's linked list with a current pointer has identical observable
+   behavior: push prunes redo, undo stops at the first state, redo at
+   the last.
+
+36. **Tooltips: an empty description is no tooltip.** The C tests the
+    description pointer, so a shown tooltip whose text became NULL draws
+    an empty back; Go strings have no NULL, and the timing path already
+    refuses empty descriptions. The damage now matches the C: a popup
+    opening redraws the raw rect, `hide_tooltip` the rect with its shadow
+    margin (the pre-port input stub had neither).
+
+39. **File browser: Go strings replace the C fixed buffers.** `FB_PATH`
+    and the `char *` place/name fields become strings, so truncation at
+    4096 bytes is gone; `mtime` is a `time.Time` truncated to `time_t`
+    seconds so date ties sort by name as C's whole-second compare does.
+    The read job is synchronous (the C is too; no worker thread). The
+    list draws icons only upstream, so preview thumbnails are not ported.
+    `fbDelete` and its tests are a Go addition — upstream
+    has no delete or copy operation. `FileListRowRect` is a Go addition
+    exposing the list's tile rect for hosts and the demo. The blocking
+    dialog calls a new `Context.Free` so the context leaves the global
+    list; Windows separators, the Windows button swap and drive prefixes
+    are deferred (POSIX only).
+
+47. **File browser fixed buffers are emulated by truncation.**
+    `FBData.search` (255 bytes), `fb_filter_sort`'s `*search*` pattern
+    (299) and `fb_rename`'s name (1023) are byte-truncated like the C's
+    `snprintf`; the names are constants next to the code. The anchor
+    clamp after filtering is a Go guard (the C can leave a stale anchor).
+
+51. **Accessibility ids are creation-order, not addresses.** The C
+    derives a kit node's id from its pointer (`(uintptr >> 3) << 16`);
+    Go assigns every node a counter id at construction, so trees are
+    deterministic across runs while staying stable for a node's life.
+    `A11ySetWanted` is the host's on/off switch for the reader (the C
+    sets the same flag when a reader first asks); with it off
+    `A11yTree` returns nothing. The `bui-a11y` adapter (`bk_a11y_open`,
+    sync/serve) is host screen-reader integration and stays out of the
+    headless port; `A11yTree`/`A11yAction` are its seam.
+
+54. **Custom nodes: `data` is `any` and class callbacks are copied.**
+    The C's `void *data` becomes `any`; the global custom-node list is
+    a Go slice, and `Node.Free` reaches the class `Free` hook exactly as
+    `free_ext` does. The timestamp sentinels now sit on a clock that
+    starts at 1 (the C's `bk_time` is system uptime), so `t0 == 0`
+    stays "none" during the process's first milliseconds too.
+
+55. **Touch: the context's `BKTouch` is unexported.** `Context.Touch`
+    is `BK_touch`; `Context.CancelTouches` is the window-focus cancel,
+    and `Context.Cancel` cancels the contacts first, as `BK_cancel`
+    does. `fling`/`velocityTracker` are internal (`kit_fling.h` is an
+    intern header); the physics and arithmetic are ported whole.
+
+56. **IME: `BKImeEvent`/`BKImeState` became `ImeEvent`/`ImeState`,
+    `BK_ime_event`/`BK_ime_state` are `Context.ImeEvent`/`ImeState`.**
+    The C `BKImeComp`'s text buffer and capacity are a Go string;
+    `TextEdit.Ime` and the textarea's `textareaData.ime` hold the same
+    state. Number fields, masked fields and hotkey fields still refuse
+    the IME, exactly as `bk_ime_comp`.
+
+58. **Screen/area: lists became slices, pointer order became a serial.**
+    `BKScreen`'s `ListBase`s of `ScrVert`/`ScrEdge` are Go slices;
+    `sort_scrvert`'s C pointer comparison (only used to canonicalize an
+    edge's endpoints) compares a per-vertex creation serial, which is a
+    stable total order with the same dedupe result. The C's `short`
+    coordinates are `int`, so the 16-bit truncation of extreme widths
+    is gone; every layout that fits a window is unchanged. The class
+    vars (`screenClass`, `areaClass`, `screenModalClass`, and the
+    region classes) are assigned in `init()` to break Go's
+    initialization cycle through `regionImplicitType`.
+
+62. **`BLI_rcti_isect`'s aliasing is preserved.** The C passes the same
+    rect as source and destination; on a miss it zeroes the destination
+    (BLI_rcti_isect writes 0,0,0,0 and returns false), which collapses
+    the floating HUD's rect and sets its SIZE_CLAMP/TOO_SMALL flags. Go's
+    `Rcti.Isect` returns the zero rect with `ok=false`, and the two
+    region-layout sites assign unconditionally, so they match.
+
+63. **String comparison uses unsigned bytes.** `BLI_strcasecmp` and
+    `BLI_strcasecmp_natural` compare C `char`s, which are signed on
+    the x86 target, so bytes >= 0x80 sort before ASCII there. Go's
+    `byte` is unsigned, so non-ASCII names sort after ASCII. Pure-ASCII
+    names (the normal case) order identically; the difference is only
+    the relative place of UTF-8 names in file lists and search.
+
+64. **The expression evaluator uses the emulated FENV rules.**
+    `expr_pylike_eval.cc` uses hardware flags except on wasi; Go always
+    takes the wasi path. A finite overflow (`exp(1000)`) therefore
+    reports `EvalDivByZero` here where Linux C reports `EvalSuccess`
+    with `+Inf`. `EvalNumber`/number fields reject non-finite results
+    either way, so the widgets behave the same; only the exported
+    `Eval` status differs.
+
+69. **The failing-media handles are values, not NULL.** `NewVideo`
+    and `NewSound` return a handle in the error state where the C
+    returns NULL when no backend opens, and the explicit `*_free`
+    functions are Go GC (`BK_imbuf_free`, `BK_video_free`,
+    `BK_sound_free`, `BK_tray_free`, `BK_file_dialog_free`). The video
+    node still sizes and draws its poster still, as
+    `bk_video_frame`'s poster fallback does.
+
+70. **A node's text is always a string, never NULL.** The C's `"text"`
+    starts NULL, so `set_str("text", "")` on a fresh node is a change
+    (undo, stale, `BK_EV_CHANGE`). Go's zero `Text` is `""`, so the same
+    call is a no-op. Only the never-set/empty distinction is lost; once
+    any text has been assigned the two agree.
+
+75. **C's fixed display buffers are Go strings.** Labels, masked text
+    and `"label: value"` strings are copied into 256/512/1024-byte
+    stack buffers in C, so oversized labels measure narrower and draw
+    truncated there. Go measures and draws the whole string. Only
+    inputs past those caps differ (the same artifact as the fixed
+    number/text buffers, deviation 26).
+
+### B. API shape, naming and additions
+
+Go signatures and additive APIs. A host porting C code adapts names and
+return shapes; no kit behavior is lost. Additions are marked as such.
+
+11. **Addition: `Raster.Image()`.** Host-side NRGBA export of the frame
+   (opaque, or unpremultiplied in keep-alpha mode); upstream leaves the
+   blit to hosts, so this is new API, not a port.
+
+13. **`BUI_raster_image` is `DrawImage`.** `Image` was already taken by
+   the NRGBA export.
+
+15. **`BUI_raster_mesh`'s `void *idx` + `BUI_MESH_INDEX32` flag became
+   two methods:** `Mesh` (uint16 indices, as Dear ImGui emits) and
+   `Mesh32`. The flag stays defined for source compatibility.
+
+32. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
+    exposes `BUI_text_run_mask` read-only so `textRotated` can build the
+    quarter-turn ARGB pixmap exactly as BLF's `-M_PI_2` rotation does.
+
+42. **Two additive sink extensions: `Font` and `Image`.** The C sink has
+    neither because its hosts own text and textures. `Raster.SetFont`
+    reports family/flags and `DrawImage` can hand the pixmap over, which
+    lets a host match text and draw images exactly; `SoftwareSink` uses
+    both. Without `Image` the stream emits the quad with the image's
+    average color, and a transparent or pixel-less image emits nothing.
+    Textured **meshes** still emit vertex colors only: a mesh/texture
+    sink extension is the documented next step.
+
+43. **`Clear` is the optional `ClearRect` sink extension.** The C sink
+    has no clear, so kit transparent-window clears would be lost; Go
+    adds `Sink.ClearRect` (hosts may ignore it and clear in
+    `BeginFrame`). The software sink keeps its target between frames so
+    partial redraws accumulate, exactly as the CPU raster does.
+
+44. **`SinkSet`/`ViewportSizeSet` are the C global seam, not the
+    contract used here.** `Raster.AttachSink` is per raster; the global
+    sink and viewport size are deliberately not consulted, so rasters
+    (and views) cannot race through one shared sink, and `BeginFrame`
+    passes the raster's own size. A host that wants the global form can
+    call both APIs.
+
+49. **`BK_draw_widget`'s Go form returns its text rect.** `DrawWidget`'s
+    optional third argument receives the rect the widget gave its text
+    (the trimmed widget rect for number/slider/checkbox/radio/menu, the
+    converted text rect for the kinds that take one, the whole rect
+    otherwise). The C keeps that rect local; hosts need it to place an
+    editor's text cursor. The kind/state enums are `WidgetKind*`/`Ws*`
+    constants (the C's `BK_WIDGET_*`/`BK_WS_*`), and `AlignAuto` is the
+    C's `align = -1`.
+
+### C. Substituted implementation (same contract)
+
+A different engine or library implements the C contract. Each entry
+names the substitution and any measurable difference.
 
 1. **GPU-mode branches are the sink stream.** Every shape's `r->gpu`
    instance recording is `gpu/stream.go`: `AttachSink` makes a raster
@@ -99,77 +350,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    shader parameters (SDF radii, gradients, flags) become tessellated
    geometry. A real GL/Vulkan presenter remains host-side: this port
    supplies the seam, not a device.
-2. **No `Free`.** Go's GC owns the raster, buffers and damage list.
-3. **`BY_ALPHA` double instantiation → runtime `keep bool`.** C compiles
-   each shape twice (opaque/alpha frames); Go passes `r.alpha != 0` once
-   per shape instead of once per pixel.
-4. **float32 preserved exactly.** All coverage math is float32;
-   `sqrtf`/`floorf`/`ceilf` round-trip through float64, which is
-   correctly-rounded per IEEE 754.
-5. **`Pixels()` returns exactly `w*h`.** Upstream hands out the raw
-   allocation (with slack); Go consumers get the frame slice.
-6. **`BUI_raster_view` copies the struct** — in Go the slices inside are
-   shared by reference, matching the C pointer semantics.
-7. **`BUI_raster_view_size` has no counterpart.** C callers allocate
-   `view_size` bytes; Go callers declare `var dst gpu.Raster`.
-8. **Gradient detection uses Go array `!=`, not C `memcmp`.** Differs only
-   for ±0.0 bit patterns and NaN (UB anyway); no finite-input pixel
-   effect, verified by review.
-9. **`fminf`/`fmaxf`/`absf` follow C libm exactly** (minNum NaN
-   semantics, `+0` for `-0`), and `pixelsize` falls back to 1 on NaN
-   like the C ternary.
+
 10. **Text is not GDI/native.** Upstream's font stack is replaced by
    `x/image` per AGENTS.md; the API shape (`TextRun`, measure, vmetrics)
-   will be ported when text lands.
-11. **Addition: `Raster.Image()`.** Host-side NRGBA export of the frame
-   (opaque, or unpremultiplied in keep-alpha mode); upstream leaves the
-   blit to hosts, so this is new API, not a port.
-12. **Explicit `n`/`count` parameters become slice length.** C takes a
-   buffer plus a count and draws only `n` of it; Go takes a slice and
-   draws all of it. When porting kit callers that pass fixed buffers
-   (`kit_draw.c` passes `pts[32][2]` with `n < 32`), pass `pts[:n]` —
-   and a short color slice panics instead of reading garbage.
-13. **`BUI_raster_image` is `DrawImage`.** `Image` was already taken by
-   the NRGBA export.
-14. **`BuiPixmap.px` union split into two fields:** `PX []uint32` for
-   premultiplied ARGB and `NV12 []byte` for video, selected by Format.
-   The C union-pun is an artifact of C, not a semantic.
-15. **`BUI_raster_mesh`'s `void *idx` + `BUI_MESH_INDEX32` flag became
-   two methods:** `Mesh` (uint16 indices, as Dear ImGui emits) and
-   `Mesh32`. The flag stays defined for source compatibility.
-16. **Deferred with the GPU phase:** `pixmap_key` (atlas names), the
-   image forget-log, `gpu_image_big`, render targets, effects, and the
-   `bui_texture_view/changes/free_gen` seams — all only reachable from
-   a GPU device. `gpu_null.c`'s *recording* API (immediate mode,
-   `imm*`, vertbuf/indexbuf/batch, the matrix stack, `GPU_blend`/
-   `GPU_scissor`/point size) is not ported either: nothing in the ported
-   kit draws through it (only the reference `ui/intern` code does), and
-   `gpu/stream.go` replaces its conversion role. `gpu_null.c` in the
-   file map means the sink/stream seam, not that API.
-17. **Core: blenlib is Go-native where C was boilerplate.** Mutexes are
-   `sync.Mutex`, ghash is `map`, ListBase is slices, threadpools are
-   goroutines, `BLI_strdup` is the GC. Only real logic is ported.
-18. **Core: `tolower` is ASCII-only**, as C's default locale; UTF-8
-   bytes compare as themselves.
-19. **Core: the utf32 cursor variants and the CJK-ambiguous wcwidth
-   table are unused by the kit and not ported.**
-20. **Core: `BLI_str_cursor_step_next_utf8`'s C helpers**
-   (`BLI_str_find_next_char_utf8` etc.) became `unicode/utf8` decodes;
-   the skip conditions were re-derived from the C do-while loops and are
-   pinned by tests.
-21. **Core pathological-input notes** (review-verified): comparisons
-   return -1/0/1, not C's raw byte difference — same ordering;
-   `StrcasecmpNatural` does not stop at an embedded NUL (C strings
-   cannot contain one); `Rctf` NaN bounds keep the first operand as
-   C's if-forms do (Union is if-form, Isect's ternaries are equivalent).
-22. **Search: C++ templates became Go generics** (`StringSearch[T]`);
-   the LinearAllocator became Go strings (words are substrings of one
-   lowered copy); MultiValueMap became map + insertion-ordered slices;
-   scoring is serial, the same edit BUI made upstream of Blender's TBB.
-23. **Undo: the ListBase of text states became a slice + index.** The
-   C's linked list with a current pointer has identical observable
-   behavior: push prunes redo, undo stops at the first state, redo at
-   the last.
+   is ported.
+
 24. **Text: stb_truetype/FreeType became `x/image/font/opentype`.** The
    slot/run design, the measure walk, the mask layout, the smear, the
    shear and the underline are ported math; the rasterizer is Go's.
@@ -199,42 +384,6 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    compositing. Vertical metrics come from OS/2 `usWinAscent/Descent`
    when present, as `face_init` reads them.
 
-25. **Input: custom nodes, touch, IME and gestures are ported.**
-    `kit/custom.go` carries the whole class (event/frame/draw/free,
-    natural size, cursor, touch mode, frames and the context timer),
-    `kit/touch.go` the contact model and its fling (`kit/fling.go`),
-    `kit/ime.go` the composition API. `custom_extra_button`, the
-    `BK_IS_CUSTOM` motion branch, custom key/keyup/wheel/gesture, the
-    touch cancel in `BK_cancel`, the frame loop's custom frames and the
-    fling step, and the IME swallow/commit all match the C entry
-    points; drag toggles were already ported (`kit/drag_toggle.go`).
-    Go names: `CustomClass`/`CustomEvent`, `Context.Touch`,
-    `Context.ImeEvent`/`ImeState`, `NodeContext`, and the `custom`
-    class; the `Touch` field of the C context is unexported.
-26. **Input: `BK_open_menu` lives in `kit/menus.go`** behind the
-    `openMenu` hook (the real menu is the default). `BKMenuSpec` is
-    ported whole as `MenuItem`; the value class's
-    `bk_value_context_items`, `bk_value_wheel` and `bk_value_key` are
-    ported in `kit/value.go` and wired into the node key/wheel/
-    context-item fallbacks. The C's `char keysym[32]` truncation is not
-    reproduced: Go keysyms are full strings (only keysyms of 32+ bytes
-    differ). The menu title is `""` where the C passes NULL for an empty
-    label.
-27. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
-    called from motion); the region scroll itself (wheel target walk,
-    `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
-28. **`kit_color.c` is fully ported.** A swatch's activate opens
-    `kit/color.go`'s picker through `OpenPopup`, with the HSV
-    wheel/square, strips, RGB/HSV/HSL tabs, sliders, alpha, hex and
-    dropper; the eyedropper samples `ctx.Raster` (the last frame, exactly
-    as the C's `ctx->raster`). `kit/color_editors.go` adds the ramp band
-    with its stops and interpolation, the curve mapping with its four
-    channels and monotone tangents, the normal ball and the histogram;
-    their a11y roles are wired.
-    The dropdown's opened menu receives the current item (`openMenu`'s
-    `current`), which the real menu highlights.
-29. **`BK_button`/`BK_scroll`/`BK_scroll_px` ported for non-custom
-    targets.** Their custom-node paths wait for the custom port.
 30. **Icons: nanosvg → oksvg+rasterx, rendered on demand.** Parsed
     bitmaps are cached exactly like `svg_bitmap`'s 1024-slot SVG_CACHE
     (colored icons kept, mono icons turned into a tinted coverage mask),
@@ -248,67 +397,14 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     rasterize. BUI's vector icon tables are generated from
     `kit_icons_data.c`; `IconImage` returns the cached pixmap instead of
     the C's fresh copy.
-31. **Views: one C branch waits for the classes that reach it.**
-    `ClosePopupsAfter` hands a popover panel's body back in its free hook
-    rather than before it, which is equivalent because the hook
-    re-retains the borrowed body. The menus' close hook is a no-op
-    upstream, so there is nothing to call.
-32. **Rotated tab labels need the run's coverage mask.** `gpu.TextRun.Mask`
-    exposes `BUI_text_run_mask` read-only so `textRotated` can build the
-    quarter-turn ARGB pixmap exactly as BLF's `-M_PI_2` rotation does.
+
 33. **Canvas images use `*gpu.Pixmap`.** The C's rgba/imbuf/src/video
     references became one borrowed pixmap (straight `RGBA` bytes are
-    premultiplied and copied on store); `src` decoding waits for the
-    image cache. 4-coordinate image items stretch (`fit` ignored until
-    the image ref port). Canvas band-parallel drawing, effects and passes
+    premultiplied and copied on store); canvas source images are not
+    decoded (a gap, dev. 48). 4-coordinate image items stretch; `fit` is
+    not stored. Canvas band-parallel drawing, effects and passes
     wait for the GPU phase: drawing is serial, and an effect item draws
     its fallback pixmap.
-34. **Menus: the browser (`<select>`) popup look is deferred** with the
-    rest of the HTML controls; the Blender menu path is complete. The C's
-    NULL title is the empty string, and an empty title draws no header
-    row (a pie's empty title likewise draws no menu-back box; Go cannot
-    tell NULL from ""). `OpenMenu` also takes the dropdown's `current`
-    item, which the C passes through `bk_menu_new` directly.
-35. **Menus: Home/End also move the Blender menu.** Upstream has them
-    only in the browser menu; the port keeps them for both, as asked by
-    the phase brief. Upstream has no menu scrolling (a long menu is
-    placed and clamped exactly like `bk_popup_place` does), so the port
-    has none either; the pie menu's items are the only "menu scrolling"
-    upstream knows, and that is the animation.
-36. **Tooltips: an empty description is no tooltip.** The C tests the
-    description pointer, so a shown tooltip whose text became NULL draws
-    an empty back; Go strings have no NULL, and the timing path already
-    refuses empty descriptions. The damage now matches the C: a popup
-    opening redraws the raw rect, `hide_tooltip` the rect with its shadow
-    margin (the pre-port input stub had neither).
-37. **Textarea: the browser look is deferred with its port.**
-    `bk_textarea_html_measure`/`_html_draw` have no counterpart yet;
-    the Blender text-box path, soft wrapping (`grow`), spans, the
-    `BK_textarea_*` helpers, column memory, scrolling and the IME
-    composition line (at the caret and in the candidate position) are
-    ported. The visible scroller belongs to the HTML draw, so the plain
-    look has none, exactly as upstream. Upstream has no max length, so
-    neither does the port. Spans are clamped to the buffer rather than
-    reading past it (C trusts callers).
-38. **Node editor: the touch-only gesture entry point waits for its
-    port.** `NodeEditorLinks`, `NodeEditorSetLinks`,
-    `NodeEditorViewAll`, `GraphNodeSocketPos` and
-    `GraphNodeScreenRect` are Go additions for hosts and tests over the
-    same C data and math; link storage, notification, selection, cut
-    and drawing are the ported code.
-
-39. **File browser: Go strings replace the C fixed buffers.** `FB_PATH`
-    and the `char *` place/name fields become strings, so truncation at
-    4096 bytes is gone; `mtime` is a `time.Time` truncated to `time_t`
-    seconds so date ties sort by name as C's whole-second compare does.
-    The read job is synchronous (the C is too; no worker thread). The
-    list draws icons only upstream, so preview thumbnails are not ported.
-    `fbDelete` and its tests are a Go addition — upstream
-    has no delete or copy operation. `FileListRowRect` is a Go addition
-    exposing the list's tile rect for hosts and the demo. The blocking
-    dialog calls a new `Context.Free` so the context leaves the global
-    list; Windows separators, the Windows button swap and drive prefixes
-    are deferred (POSIX only).
 
 40. **The stream backend is geometric, so AA edges differ.** SDF-filled
     shapes (circle, ellipse, rounded rect, widget base) are tessellated
@@ -318,6 +414,7 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     (measured 0.2% of a mixed scene, 0 pixels over 64). Raw
     `Triangles`/`Mesh` lists use the sink's area coverage, so their edge
     pixels differ from the CPU's pixel-center fill rule by design.
+
 41. **Shadows sample the C falloff per pixel.** Each covered pixel in
     the shadow's reach becomes one 1px quad carrying the sampled alpha
     (and the box mask), so `Shadow`/`BoxShadow` are pixel-exact
@@ -327,41 +424,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `AlphaChecker` is emitted as exact 8px checker cells where they fit
     inside the rounded inner shape, with a mean-shade fill underneath
     the edge cells.
-42. **Two additive sink extensions: `Font` and `Image`.** The C sink has
-    neither because its hosts own text and textures. `Raster.SetFont`
-    reports family/flags and `DrawImage` can hand the pixmap over, which
-    lets a host match text and draw images exactly; `SoftwareSink` uses
-    both. Without `Image` the stream emits the quad with the image's
-    average color, and a transparent or pixel-less image emits nothing.
-    Textured **meshes** still emit vertex colors only: a mesh/texture
-    sink extension is the documented next step.
-43. **`Clear` is the optional `ClearRect` sink extension.** The C sink
-    has no clear, so kit transparent-window clears would be lost; Go
-    adds `Sink.ClearRect` (hosts may ignore it and clear in
-    `BeginFrame`). The software sink keeps its target between frames so
-    partial redraws accumulate, exactly as the CPU raster does.
-44. **`SinkSet`/`ViewportSizeSet` are the C global seam, not the
-    contract used here.** `Raster.AttachSink` is per raster; the global
-    sink and viewport size are deliberately not consulted, so rasters
-    (and views) cannot race through one shared sink, and `BeginFrame`
-    passes the raster's own size. A host that wants the global form can
-    call both APIs.
-45. **Theme env init applies any known `BUI_THEME`, not only light.**
-    C's `bk_theme_env_init` tests `t > 0`, so only light is applied
-    explicitly (dark is already the default). Go tries a registered
-    theme name, then applies a preset whenever it differs; an explicit
-    `SetTheme` still wins (`themeMarked` also records a failed name, as
-    `bk_theme_mark_set` does).
+
 46. **Canvas image identity is the pixmap pointer.** `citem_image_same`
     compares a source file's path; `src` decoding is deferred
     (deviation 33), so Go compares the borrowed pixmap pointer plus
     fit/frame/fade and the shared fields. Copied RGBA items always
     redraw, exactly as the C's rgba/video buffers do.
-47. **File browser fixed buffers are emulated by truncation.**
-    `FBData.search` (255 bytes), `fb_filter_sort`'s `*search*` pattern
-    (299) and `fb_rename`'s name (1023) are byte-truncated like the C's
-    `snprintf`; the names are constants next to the code. The anchor
-    clamp after filtering is a Go guard (the C can leave a stale anchor).
+
 48. **Images: the C worker pool is synchronous.** `gpu/imbuf.go` is the
     ImBuf/decode half: PNG/JPEG/GIF through the stdlib, WebP/BMP/TIFF
     through pure-Go `x/image`, with the C box-filter scale, EXIF/TIFF
@@ -372,21 +441,15 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     request decodes when queued and stays pending until `ImagePoll`
     hands it to the cache (the same observable order). Drawing a source
     polls the synchronously finished request in that draw, because no
-    wake thread exists. Deferred: SVG (the oksvg path is available but
-    the C header/viewBox/natural-size parser is a separate port), TGA,
-    QOI, HDR, PNM, EXR, AVIF, JXL, HEIC and video. The cache keeps the
-    LRU/budget rule but has no per-context waiters/damage (callers poll
-    or redraw); `ImageFrameBegin` ages it from `Render`. Node image
-    sources draw the selected frame (0 = the first) and do not auto-play;
-    the caller-driven `OpenAnim`/`Next` player is the animation API.
-49. **`BK_draw_widget`'s Go form returns its text rect.** `DrawWidget`'s
-    optional third argument receives the rect the widget gave its text
-    (the trimmed widget rect for number/slider/checkbox/radio/menu, the
-    converted text rect for the kinds that take one, the whole rect
-    otherwise). The C keeps that rect local; hosts need it to place an
-    editor's text cursor. The kind/state enums are `WidgetKind*`/`Ws*`
-    constants (the C's `BK_WIDGET_*`/`BK_WS_*`), and `AlignAuto` is the
-    C's `align = -1`.
+    wake thread exists. The SVG/TGA/QOI/HDR/PNM decoders
+    are ported (dev. 73); EXR/AVIF/JXL/HEIC and video remain (no pure-Go
+    decoder). The cache keeps the LRU/budget
+    rule and the per-context waiters/damage of dev. 65. `ImageFrameBegin`
+    ages it from `Render`. Node image
+    sources draw the selected frame; frame 0 plays an animated source
+    (dev. 65), and the caller-driven `OpenAnim`/`Next` player remains the
+    explicit API.
+
 50. **Animation: the C feature flag becomes the `noanim` build tag.**
     In a normal build (`!noanim`) the engine is always present.
     `go test -tags noanim ./kit` compiles `kit/anim_off.go` instead,
@@ -402,84 +465,6 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     that requests every live context (the C's `anim_wake`), once, so a
     later host `AnimSetWake` is not overwritten.
 
-51. **Accessibility ids are creation-order, not addresses.** The C
-    derives a kit node's id from its pointer (`(uintptr >> 3) << 16`);
-    Go assigns every node a counter id at construction, so trees are
-    deterministic across runs while staying stable for a node's life.
-    `A11ySetWanted` is the host's on/off switch for the reader (the C
-    sets the same flag when a reader first asks); with it off
-    `A11yTree` returns nothing. The `bui-a11y` adapter (`bk_a11y_open`,
-    sync/serve) is host screen-reader integration and stays out of the
-    headless port; `A11yTree`/`A11yAction` are its seam.
-52. **Video and sound are API-only state machines.** Platform codecs and
-    audio devices need cgo or OS APIs (Media Foundation, AVFoundation,
-    GStreamer; WASAPI, CoreAudio, PulseAudio/PipeWire), so they are out
-    of scope for the pure-Go port. `kit/media.go` ports video.c/play.c
-    and sound.c's public surface and states: `NewVideo` starts
-    `VideoLoading` and the first play/pause/seek/texture moves it to
-    `VideoError` (no decoder), `NewSound` starts `SoundError`; `Err()`
-    returns `ErrVideoUnsupported`/`ErrSoundUnsupported`,
-    `VideoBackends()` is "" and `SoundSupported()` is false. Values
-    follow the C for an undecodable file: `VideoTexture` returns the
-    texture passed in (no first frame or poster pixels are invented),
-    duration 0, size false, `VideoHasAudio` false, and seek/time/rate/
-    volume/loop/mute keep their C clamps. Sound mirrors that for time/
-    volume/seek. The C's NULL for a build without a sound backend
-    becomes a handle in `SoundError`, so bindings can feature-detect
-    without a nil check. `BK_video_free`/`BK_sound_free` have no Go form
-    (GC).
-
-53. **The desktop shell has no transport, only its bookkeeping.** D-Bus
-    (StatusNotifierItem, com.canonical.dbusmenu,
-    org.freedesktop.Notifications, the Unity launcher entry,
-    recently-used.xbel), Win32 (Shell_NotifyIconW, ITaskbarList3,
-    SHAddToRecentDocs) and Cocoa (NSStatusItem, UNUserNotificationCenter,
-    NSDocumentController) are host-side portal/transport work, deferred.
-    `kit/shell.go` keeps shell.c's app id and callback state, and
-    `ShellFeatures()` is 0. `NewTray` is nil,
-    `TraySetIcon`/`TraySetTooltip`/`TraySetMenu` return false (after
-    their in-object bookkeeping), `ShellNotify` returns 0, and
-    `WindowSetProgress` validates and clamps then reports false unless
-    the host's feature bit appears (the window host's `SetProgress` is
-    the transport seam). `ShellAddRecent` records a deduped,
-    newest-first, 10-entry in-memory list (`RecentFiles`) but returns 0:
-    no system recent list is touched and nothing persists.
-54. **Custom nodes: `data` is `any` and class callbacks are copied.**
-    The C's `void *data` becomes `any`; the global custom-node list is
-    a Go slice, and `Node.Free` reaches the class `Free` hook exactly as
-    `free_ext` does. The timestamp sentinels now sit on a clock that
-    starts at 1 (the C's `bk_time` is system uptime), so `t0 == 0`
-    stays "none" during the process's first milliseconds too.
-55. **Touch: the context's `BKTouch` is unexported.** `Context.Touch`
-    is `BK_touch`; `Context.CancelTouches` is the window-focus cancel,
-    and `Context.Cancel` cancels the contacts first, as `BK_cancel`
-    does. `fling`/`velocityTracker` are internal (`kit_fling.h` is an
-    intern header); the physics and arithmetic are ported whole.
-56. **IME: `BKImeEvent`/`BKImeState` became `ImeEvent`/`ImeState`,
-    `BK_ime_event`/`BK_ime_state` are `Context.ImeEvent`/`ImeState`.**
-    The C `BKImeComp`'s text buffer and capacity are a Go string;
-    `TextEdit.Ime` and the textarea's `textareaData.ime` hold the same
-    state. Number fields, masked fields and hotkey fields still refuse
-    the IME, exactly as `bk_ime_comp`.
-57. **X11 has no XI2 touch delivery.** xgb reads exactly 32 bytes per
-    event and its `GeGenericEvent` drops the XI2 body, so selecting
-    `XI_TouchBegin/Update/End` would desync the connection and could
-    not be decoded. The host exposes `Window.Touch` (the `BK_touch`
-    seam) for a binding with its own XI2 connection; Wayland and Win32
-    hosts remain deferred. Trackpad magnify/rotate already reach
-    `Context.Magnify`/`Rotate`.
-
-58. **Screen/area: lists became slices, pointer order became a serial.**
-    `BKScreen`'s `ListBase`s of `ScrVert`/`ScrEdge` are Go slices;
-    `sort_scrvert`'s C pointer comparison (only used to canonicalize an
-    edge's endpoints) compares a per-vertex creation serial, which is a
-    stable total order with the same dedupe result. The C's `short`
-    coordinates are `int`, so the 16-bit truncation of extreme widths
-    is gone; every layout that fits a window is unchanged. The class
-    vars (`screenClass`, `areaClass`, `screenModalClass`, and the
-    region classes) are assigned in `init()` to break Go's
-    initialization cycle through `regionImplicitType`.
-
 59. **Screen layout JSON reuses the theme parser.** `screen_layout_set`
     reads the same text with `encoding/json` through
     `theme_custom.go`'s `jsonValue` (the C uses `kit_json`); the
@@ -488,48 +473,6 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     enforced before anything changes. Go allocation cannot fail, so the
     C's pre-allocation guard has no counterpart. The writer emits the
     same text (whitespace and key order pinned by the round-trip test).
-
-60. **Regions extend the node's `Region` in place.** The old
-    `Region{Size,Hidden,Overlap}` placeholder is now the faithful
-    `BKRegion` (`Type`, `Alignment`, `Flag`/`FlagFullscreen`,
-    `SizeX`/`SizeY`, `MaxSize`, `OverlapOff`, `WinRct`, `WinX`/`WinY`,
-    `Offset*`, `Key`). `regions.go`'s background check calls
-    `regionOverlaps` (the C `bk_region_overlaps`) instead of reading a
-    field. `SetNum`/`GetNum`/`SetStr`/`GetStr` consult
-    `regionSetNum`/`regionGetNum`/`regionSetStr`/`regionGetStr` between
-    the class hooks and the generic properties, exactly where the C
-    calls `bk_region_*`.
-
-61. **The screen module emits `BK_EV_AREA`, `BK_EV_RESIZE`,
-    `BK_EV_CHANGE` and `BK_EV_CONFIGURE` (host-content mode);
-    `BK_EV_MOVE` belongs to the panel drag in `kit_core.c`, not to
-    screens.** Payloads are the C's: `EvArea` a = child index, b =
-    `AreaNew`/`AreaClosed`/`AreaWindow`; `EvResize` a = unscaled size,
-    b = hidden; `EvConfigure` a = screen width, b = height. `BK_EV_MOVE`
-    is not repeated here. Screen-level events are queued until an edit
-    finishes (`screenChanged`), as the C's notifiers are.
-
-62. **`BLI_rcti_isect`'s aliasing is preserved.** The C passes the same
-    rect as source and destination; on a miss it zeroes the destination
-    (BLI_rcti_isect writes 0,0,0,0 and returns false), which collapses
-    the floating HUD's rect and sets its SIZE_CLAMP/TOO_SMALL flags. Go's
-    `Rcti.Isect` returns the zero rect with `ok=false`, and the two
-    region-layout sites assign unconditionally, so they match.
-
-63. **String comparison uses unsigned bytes.** `BLI_strcasecmp` and
-    `BLI_strcasecmp_natural` compare C `char`s, which are signed on
-    the x86 target, so bytes >= 0x80 sort before ASCII there. Go's
-    `byte` is unsigned, so non-ASCII names sort after ASCII. Pure-ASCII
-    names (the normal case) order identically; the difference is only
-    the relative place of UTF-8 names in file lists and search.
-
-64. **The expression evaluator uses the emulated FENV rules.**
-    `expr_pylike_eval.cc` uses hardware flags except on wasi; Go always
-    takes the wasi path. A finite overflow (`exp(1000)`) therefore
-    reports `EvalDivByZero` here where Linux C reports `EvalSuccess`
-    with `+Inf`. `EvalNumber`/number fields reject non-finite results
-    either way, so the widgets behave the same; only the exported
-    `Eval` status differs.
 
 65. **Animated images are context-scoped, like the C's waiters.** Each
     draw records the drawing context and rect on the source, the tick
@@ -570,31 +513,6 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     mass) and name/Ease/bezier eases are mapped. Motion's per-property
     *default spring* for transform properties (x/y/scale/rotate) has no
     kit equivalent because kit nodes have no transforms.
-
-68. **`AddFont` copies its bytes.** The C's `BUI_text_add_font` copies
-    the buffer (its signature says so); the Go face parser also re-reads
-    the bytes per slot, so a caller reusing its read buffer would
-    otherwise corrupt a registered font.
-
-69. **The failing-media handles are values, not NULL.** `NewVideo`
-    and `NewSound` return a handle in the error state where the C
-    returns NULL when no backend opens, and the explicit `*_free`
-    functions are Go GC (`BK_imbuf_free`, `BK_video_free`,
-    `BK_sound_free`, `BK_tray_free`, `BK_file_dialog_free`). The video
-    node still sizes and draws its poster still, as
-    `bk_video_frame`'s poster fallback does.
-
-71. **Two C over-reads are guarded.** `image_keep` can compute
-    `ix1/iy1` past the image when a fractional source rect rounds up
-    (`sx+sw` just above the width); C then samples the next row (inside
-    the allocation except on the last row), Go clamps to `W-1/H-1`.
-    `BLI_str_find_next_char_utf8` does not advance at a NUL byte, so the
-    cursor-step loop can spin; Go's `utf8` decode advances one byte.
-    Both only matter for inputs C treats as malformed (fractional rects
-    beyond the bounds, embedded NULs). The fuzzy search's code-point
-    count mirrors `BLI_strnlen_utf8` (stop at NUL, drop a sequence that
-    crosses the end); the recent-search cache is a singleton cleared in
-    place, so a held pointer observes a clear/load.
 
 72. **Text: CSS-list fallback uses registered and system faces.** A family list
     (`"Inter, Foo"`) resolves the first existing entry as the primary
@@ -638,6 +556,134 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     families and fallback order are the C's when the same files are
     installed.
 
+### D. Host or platform boundary
+
+The work belongs to an OS host, GPU device or desktop transport, not the
+headless kit. The Go API exposes the seam the host fills.
+
+16. **Deferred with the GPU phase:** `pixmap_key` (atlas names), the
+   image forget-log, `gpu_image_big`, render targets, effects, and the
+   `bui_texture_view/changes/free_gen` seams — all only reachable from
+   a GPU device. `gpu_null.c`'s *recording* API (immediate mode,
+   `imm*`, vertbuf/indexbuf/batch, the matrix stack, `GPU_blend`/
+   `GPU_scissor`/point size) is not ported either: nothing in the ported
+   kit draws through it (only the reference `ui/intern` code does), and
+   `gpu/stream.go` replaces its conversion role. `gpu_null.c` in the
+   file map means the sink/stream seam, not that API.
+
+52. **Video and sound are API-only state machines.** Platform codecs and
+    audio devices need cgo or OS APIs (Media Foundation, AVFoundation,
+    GStreamer; WASAPI, CoreAudio, PulseAudio/PipeWire), so they are out
+    of scope for the pure-Go port. `kit/media.go` ports video.c/play.c
+    and sound.c's public surface and states: `NewVideo` starts
+    `VideoLoading` and the first play/pause/seek/texture moves it to
+    `VideoError` (no decoder), `NewSound` starts `SoundError`; `Err()`
+    returns `ErrVideoUnsupported`/`ErrSoundUnsupported`,
+    `VideoBackends()` is "" and `SoundSupported()` is false. Values
+    follow the C for an undecodable file: `VideoTexture` returns the
+    texture passed in (no first frame or poster pixels are invented),
+    duration 0, size false, `VideoHasAudio` false, and seek/time/rate/
+    volume/loop/mute keep their C clamps. Sound mirrors that for time/
+    volume/seek. The C's NULL for a build without a sound backend
+    becomes a handle in `SoundError`, so bindings can feature-detect
+    without a nil check. `BK_video_free`/`BK_sound_free` have no Go form
+    (GC).
+
+53. **The desktop shell has no transport, only its bookkeeping.** D-Bus
+    (StatusNotifierItem, com.canonical.dbusmenu,
+    org.freedesktop.Notifications, the Unity launcher entry,
+    recently-used.xbel), Win32 (Shell_NotifyIconW, ITaskbarList3,
+    SHAddToRecentDocs) and Cocoa (NSStatusItem, UNUserNotificationCenter,
+    NSDocumentController) are host-side portal/transport work, deferred.
+    `kit/shell.go` keeps shell.c's app id and callback state, and
+    `ShellFeatures()` is 0. `NewTray` is nil,
+    `TraySetIcon`/`TraySetTooltip`/`TraySetMenu` return false (after
+    their in-object bookkeeping), `ShellNotify` returns 0, and
+    `WindowSetProgress` validates and clamps then reports false unless
+    the host's feature bit appears (the window host's `SetProgress` is
+    the transport seam). `ShellAddRecent` records a deduped,
+    newest-first, 10-entry in-memory list (`RecentFiles`) but returns 0:
+    no system recent list is touched and nothing persists.
+
+57. **X11 has no XI2 touch delivery.** xgb reads exactly 32 bytes per
+    event and its `GeGenericEvent` drops the XI2 body, so selecting
+    `XI_TouchBegin/Update/End` would desync the connection and could
+    not be decoded. The host exposes `Window.Touch` (the `BK_touch`
+    seam) for a binding with its own XI2 connection; Wayland and Win32
+    hosts remain deferred. Trackpad magnify/rotate already reach
+    `Context.Magnify`/`Rotate`.
+
+### E. Deliberate behavioral choices (justified)
+
+Observable changes chosen on purpose, with the reason (the phase brief or
+a documented upstream quirk).
+
+35. **Menus: Home/End also move the Blender menu.** Upstream has them
+    only in the browser menu; the port keeps them for both, as asked by
+    the phase brief. Upstream has no menu scrolling (a long menu is
+    placed and clamped exactly like `bk_popup_place` does), so the port
+    has none either; the pie menu's items are the only "menu scrolling"
+    upstream knows, and that is the animation.
+
+45. **Theme env init applies any known `BUI_THEME`, not only light.**
+    C's `bk_theme_env_init` tests `t > 0`, so only light is applied
+    explicitly (dark is already the default). Go tries a registered
+    theme name, then applies a preset whenever it differs; an explicit
+    `SetTheme` still wins (`themeMarked` also records a failed name, as
+    `bk_theme_mark_set` does).
+
+### F. Upstream bugs and malformed input
+
+C behavior is undefined or reads out of bounds; Go guards it. Valid input
+behaves identically.
+
+71. **Two C over-reads are guarded.** `image_keep` can compute
+    `ix1/iy1` past the image when a fractional source rect rounds up
+    (`sx+sw` just above the width); C then samples the next row (inside
+    the allocation except on the last row), Go clamps to `W-1/H-1`.
+    `BLI_str_find_next_char_utf8` does not advance at a NUL byte, so the
+    cursor-step loop can spin; Go's `utf8` decode advances one byte.
+    Both only matter for inputs C treats as malformed (fractional rects
+    beyond the bounds, embedded NULs). The fuzzy search's code-point
+    count mirrors `BLI_strnlen_utf8` (stop at NUL, drop a sequence that
+    crosses the end); the recent-search cache is a singleton cleared in
+    place, so a held pointer observes a clear/load.
+
+### G. Unimplemented features (gaps)
+
+Real behavior is missing. Each names a concrete constraint (no pure-Go
+decoder, a library capability, an upstream phase, an undecoded protocol)
+and its impact. These are the next candidates, not accepted differences.
+
+34. **Menus: the browser (`<select>`) popup look is deferred** with the
+    rest of the HTML controls; the Blender menu path is complete. The C's
+    NULL title is the empty string, and an empty title draws no header
+    row (a pie's empty title likewise draws no menu-back box; Go cannot
+    tell NULL from ""). `OpenMenu` also takes the dropdown's `current`
+    item, which the C passes through `bk_menu_new` directly.
+
+37. **Textarea: the browser look is deferred with its port.**
+    `bk_textarea_html_measure`/`_html_draw` have no counterpart yet;
+    the Blender text-box path, soft wrapping (`grow`), spans, the
+    `BK_textarea_*` helpers, column memory, scrolling and the IME
+    composition line (at the caret and in the candidate position) are
+    ported. The visible scroller belongs to the HTML draw, so the plain
+    look has none, exactly as upstream. Upstream has no max length, so
+    neither does the port. Spans are clamped to the buffer rather than
+    reading past it (C trusts callers).
+
+38. **Node editor: the touch-only gesture entry point waits for its
+    port.** `NodeEditorLinks`, `NodeEditorSetLinks`,
+    `NodeEditorViewAll`, `GraphNodeSocketPos` and
+    `GraphNodeScreenRect` are Go additions for hosts and tests over the
+    same C data and math; link storage, notification, selection, cut
+    and drawing are the ported code.
+
+Gaps recorded inside another category's entry: the a11y host adapter
+(51), Windows paths/button handling (39), EXR/AVIF/JXL/HEIC and video
+decoders (48, 73), color glyphs and variable-font axes (24), canvas
+effects/passes (33), and the GPU presenter/effects (16).
+
 76. **X11 key translation is XKB-correct only heuristically.** xgb has
     no XKB extension decoder, so `keysymFor` selects the group/level
     from the core state (Shift, Mod2 only on keypad keys, Mod5 for
@@ -648,18 +694,86 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `keysyms_per_keycode`. Legacy keysym→UTF-8 uses a table
     generated from `keysymdef.h`'s Unicode comments plus the keypad
     operators, and unnamed Unicode keysyms print as `U%04X` like X.
-75. **C's fixed display buffers are Go strings.** Labels, masked text
-    and `"label: value"` strings are copied into 256/512/1024-byte
-    stack buffers in C, so oversized labels measure narrower and draw
-    truncated there. Go measures and draws the whole string. Only
-    inputs past those caps differ (the same artifact as the fixed
-    number/text buffers, deviation 26).
 
-70. **A node's text is always a string, never NULL.** The C's `"text"`
-    starts NULL, so `set_str("text", "")` on a fresh node is a change
-    (undo, stale, `BK_EV_CHANGE`). Go's zero `Text` is `""`, so the same
-    call is a no-op. Only the never-set/empty distinction is lost; once
-    any text has been assigned the two agree.
+### H. Port notes and scope decisions (no behavior change)
+
+Faithful completions, or code left out because nothing in the kit can
+reach it. Kept so the port history stays auditable.
+
+19. **Core: the utf32 cursor variants and the CJK-ambiguous wcwidth
+   table are unused by the kit and not ported.**
+
+25. **Input: custom nodes, touch, IME and gestures are ported.**
+    `kit/custom.go` carries the whole class (event/frame/draw/free,
+    natural size, cursor, touch mode, frames and the context timer),
+    `kit/touch.go` the contact model and its fling (`kit/fling.go`),
+    `kit/ime.go` the composition API. `custom_extra_button`, the
+    `BK_IS_CUSTOM` motion branch, custom key/keyup/wheel/gesture, the
+    touch cancel in `BK_cancel`, the frame loop's custom frames and the
+    fling step, and the IME swallow/commit all match the C entry
+    points; drag toggles were already ported (`kit/drag_toggle.go`).
+    Go names: `CustomClass`/`CustomEvent`, `Context.Touch`,
+    `Context.ImeEvent`/`ImeState`, `NodeContext`, and the `custom`
+    class; the `Touch` field of the C context is unexported.
+
+26. **Input: `BK_open_menu` lives in `kit/menus.go`** behind the
+    `openMenu` hook (the real menu is the default). `BKMenuSpec` is
+    ported whole as `MenuItem`; the value class's
+    `bk_value_context_items`, `bk_value_wheel` and `bk_value_key` are
+    ported in `kit/value.go` and wired into the node key/wheel/
+    context-item fallbacks. The C's `char keysym[32]` truncation is not
+    reproduced: Go keysyms are full strings (only keysyms of 32+ bytes
+    differ). The menu title is `""` where the C passes NULL for an empty
+    label.
+
+27. **Input: the scrollbar fade is ported** (`RegionScrollUpdateAlpha`,
+    called from motion); the region scroll itself (wheel target walk,
+    `ScrollTake` remainder, `ScrollAtEnd`) was already in place.
+
+28. **`kit_color.c` is fully ported.** A swatch's activate opens
+    `kit/color.go`'s picker through `OpenPopup`, with the HSV
+    wheel/square, strips, RGB/HSV/HSL tabs, sliders, alpha, hex and
+    dropper; the eyedropper samples `ctx.Raster` (the last frame, exactly
+    as the C's `ctx->raster`). `kit/color_editors.go` adds the ramp band
+    with its stops and interpolation, the curve mapping with its four
+    channels and monotone tangents, the normal ball and the histogram;
+    their a11y roles are wired.
+    The dropdown's opened menu receives the current item (`openMenu`'s
+    `current`), which the real menu highlights.
+
+29. **`BK_button`/`BK_scroll`/`BK_scroll_px` cover custom targets.** The
+    custom-node paths are ported with the custom class (dev. 25).
+
+31. **Views: one C branch waits for the classes that reach it.**
+    `ClosePopupsAfter` hands a popover panel's body back in its free hook
+    rather than before it, which is equivalent because the hook
+    re-retains the borrowed body. The menus' close hook is a no-op
+    upstream, so there is nothing to call.
+
+60. **Regions extend the node's `Region` in place.** The old
+    `Region{Size,Hidden,Overlap}` placeholder is now the faithful
+    `BKRegion` (`Type`, `Alignment`, `Flag`/`FlagFullscreen`,
+    `SizeX`/`SizeY`, `MaxSize`, `OverlapOff`, `WinRct`, `WinX`/`WinY`,
+    `Offset*`, `Key`). `regions.go`'s background check calls
+    `regionOverlaps` (the C `bk_region_overlaps`) instead of reading a
+    field. `SetNum`/`GetNum`/`SetStr`/`GetStr` consult
+    `regionSetNum`/`regionGetNum`/`regionSetStr`/`regionGetStr` between
+    the class hooks and the generic properties, exactly where the C
+    calls `bk_region_*`.
+
+61. **The screen module emits `BK_EV_AREA`, `BK_EV_RESIZE`,
+    `BK_EV_CHANGE` and `BK_EV_CONFIGURE` (host-content mode);
+    `BK_EV_MOVE` belongs to the panel drag in `kit_core.c`, not to
+    screens.** Payloads are the C's: `EvArea` a = child index, b =
+    `AreaNew`/`AreaClosed`/`AreaWindow`; `EvResize` a = unscaled size,
+    b = hidden; `EvConfigure` a = screen width, b = height. `BK_EV_MOVE`
+    is not repeated here. Screen-level events are queued until an edit
+    finishes (`screenChanged`), as the C's notifiers are.
+
+68. **`AddFont` copies its bytes.** The C's `BUI_text_add_font` copies
+    the buffer (its signature says so); the Go face parser also re-reads
+    the bytes per slot, so a caller reusing its read buffer would
+    otherwise corrupt a registered font.
 
 ## Verification
 
