@@ -886,3 +886,52 @@ func TestPumpTurnsEveryWindowLive(t *testing.T) {
 	b.Show()
 	require.Equal(t, 2, a.Pump(), "the process open-window count")
 }
+
+func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
+	t.Helper()
+	reply, err := xproto.GetImage(win.conn, xproto.ImageFormatZPixmap, xproto.Drawable(win.xid),
+		0, 0, uint16(width), uint16(height), ^uint32(0)).Reply()
+	require.NoError(t, err)
+	require.NotNil(t, reply)
+	require.GreaterOrEqual(t, len(reply.Data), width*height*4)
+	out := make([]uint32, width*height)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
+	}
+	return out
+}
+
+func TestX11PresentDamageLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	root := NewNode("column")
+	child := NewNode("button")
+	child.Text = "A"
+	root.Add(child)
+	ctx := NewContext(root)
+	win := NewWindow(ctx, "present test", 64, 64)
+	require.NotNil(t, win)
+	defer win.Free()
+	win.Show()
+	time.Sleep(100 * time.Millisecond) // the map is asynchronous
+	win.RenderNow()
+
+	compare := func() {
+		got := captureWindow(t, win, 64, 64)
+		want := win.raster.Pixels()
+		for i := range want {
+			if got[i] != want[i]&0x00FFFFFF {
+				t.Fatalf("pixel %d: window %#x, raster %#x", i, got[i], want[i]&0x00FFFFFF)
+			}
+		}
+	}
+	compare()
+
+	// a partial redraw must not leave stale pixels
+	child.Text = "B"
+	child.Invalidate()
+	win.RenderNow()
+	compare()
+}
