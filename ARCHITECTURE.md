@@ -563,8 +563,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
 67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
     `Animate`/`Transition` become kit tracks (`value`, `factor`,
     `color`, ...) on `kit.AnimNode`; initial-only properties hold their
-    value. Python's per-property spring defaults are not reproduced:
-    a tween defaults to 0.3 s unless `type`/`duration` says otherwise.
+    value. `MotionVarsMotionDefaults` supplies Motion's timing (0.8 s
+    and easeInOut for keyframes, its bezier otherwise, 0.3 s when
+    `type`/`duration` is given); the three spring forms (bounce +
+    visual_duration, duration + bounce, explicit stiffness/damping/
+    mass) and name/Ease/bezier eases are mapped. Motion's per-property
+    *default spring* for transform properties (x/y/scale/rotate) has no
+    kit equivalent because kit nodes have no transforms.
 
 68. **`AddFont` copies its bytes.** The C's `BUI_text_add_font` copies
     the buffer (its signature says so); the Go face parser also re-reads
