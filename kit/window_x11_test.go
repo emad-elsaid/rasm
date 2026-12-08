@@ -829,3 +829,11 @@ func TestKeysymForManyGroups(t *testing.T) {
 	require.Equal(t, xproto.Keysym('b'), w.keysymFor(8, group))
 	require.Equal(t, xproto.Keysym('B'), w.keysymFor(8, group|xproto.KeyButMaskShift))
 }
+
+func TestKeysymForGroupOutOfRange(t *testing.T) {
+	// per=8 with group 3 inferred stride 4 reaches per: must not panic
+	w := &Window{minKeycode: 248, keysymsPer: 8, keymap: make([]xproto.Keysym, 8*8)}
+	w.keymap[0] = 'a'
+	const group3 = 3 << 13
+	require.NotPanics(t, func() { _ = w.keysymFor(255, group3) })
+}

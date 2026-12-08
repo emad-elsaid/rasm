@@ -1575,8 +1575,12 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	} else if per == 4 && group > 0 { // 2 groups x 2 levels
 		stride = 2
 	}
+	gbase := group * stride
+	if gbase >= per || gbase < 0 { // a group the inferred stride cannot hold
+		gbase = 0
+	}
 	level := 0
-	if isKPKeysym(w.keymap[base+group*stride]) {
+	if isKPKeysym(w.keymap[base+gbase]) {
 		// the keypad key type: NumLock selects the digit level, Shift is
 		// ignored (XLookupString)
 		if state&xproto.KeyButMaskMod2 != 0 {
@@ -1590,14 +1594,14 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 			level += 2
 		}
 	}
-	idx := group*stride + level
+	idx := gbase + level
 	if idx >= per {
 		idx = level % per
 	}
 	ks := w.keymap[base+idx]
 	if ks == 0 && level != 0 {
 		// a one-level key type ignores Shift/NumLock (XLookupString)
-		ks = w.keymap[base+group*stride]
+		ks = w.keymap[base+gbase]
 		if ks == 0 {
 			ks = w.keymap[base]
 		}
@@ -1608,7 +1612,7 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 		} else {
 			level = 1
 		}
-		idx = group*stride + level
+		idx = gbase + level
 		if idx >= per {
 			idx = level % per
 		}
