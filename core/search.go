@@ -45,7 +45,35 @@ const (
 )
 
 // countCodePoints is BLI_strnlen_utf8 over the whole string.
-func countCodePoints(str string) int { return len([]rune(str)) }
+func countCodePoints(str string) int {
+	// BLI_strnlen_utf8: stop at NUL, and drop a sequence that crosses the end
+	n := 0
+	for i := 0; i < len(str); {
+		c := str[i]
+		if c == 0 {
+			break
+		}
+		step := 1
+		switch {
+		case c&0xE0 == 0xC0:
+			step = 2
+		case c&0xF0 == 0xE0:
+			step = 3
+		case c&0xF8 == 0xF0:
+			step = 4
+		case c&0xFC == 0xF8:
+			step = 5
+		case c&0xFE == 0xFC:
+			step = 6
+		}
+		if i+step > len(str) {
+			break
+		}
+		n++
+		i += step
+	}
+	return n
+}
 
 // DamerauLevenshtein is damerau_levenshtein_distance: the minimal
 // number of deletions, insertions, substitutions and transpositions,
@@ -558,10 +586,17 @@ var (
 // RecentSearchesEnable is BK_recent_searches_enable.
 func RecentSearchesEnable(enabled bool) { recentSearchesDisabled = !enabled }
 
-// RecentSearchesClear is BK_recent_searches_clear.
+// RecentSearchesClear is BK_recent_searches_clear: the cache object is a
+// singleton, cleared in place (a held pointer sees the clear).
 func RecentSearchesClear() {
 	recentSearchesClock = 0
-	recentSearches = &RecentCache{LogicalTimeByStr: map[string]int{}}
+	if recentSearches == nil {
+		recentSearches = &RecentCache{LogicalTimeByStr: map[string]int{}}
+		return
+	}
+	for k := range recentSearches.LogicalTimeByStr {
+		delete(recentSearches.LogicalTimeByStr, k)
+	}
 }
 
 // AddRecentSearch is bk_search_recent_add: the chosen item ranks first
@@ -618,7 +653,7 @@ func RecentSearchesLoad(path string) {
 	// a load resets the clock and reads one entry per line, as
 	// std::getline: no phantom entry for the trailing newline
 	recentSearchesClock = 0
-	recentSearches = &RecentCache{LogicalTimeByStr: map[string]int{}}
+	RecentSearchesClear()
 	data, err := readFile(path)
 	if err != nil {
 		return

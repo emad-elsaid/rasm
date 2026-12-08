@@ -581,7 +581,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `BLI_str_find_next_char_utf8` does not advance at a NUL byte, so the
     cursor-step loop can spin; Go's `utf8` decode advances one byte.
     Both only matter for inputs C treats as malformed (fractional rects
-    beyond the bounds, embedded NULs).
+    beyond the bounds, embedded NULs). The fuzzy search's code-point
+    count mirrors `BLI_strnlen_utf8` (stop at NUL, drop a sequence that
+    crosses the end); the recent-search cache is a singleton cleared in
+    place, so a held pointer observes a clear/load.
 
 72. **Text: CSS-list fallback uses registered and system faces.** A family list
     (`"Inter, Foo"`) resolves the first existing entry as the primary

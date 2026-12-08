@@ -181,3 +181,20 @@ func TestCalcFloatPrecision(t *testing.T) {
 	require.Equal(t, 6, CalcFloatPrecision(6, 0.00001)) // prec wins when larger
 	require.Equal(t, 6, CalcFloatPrecision(99, 5.0))    // clamped to the max
 }
+
+func TestCountCodePointsMatchesC(t *testing.T) {
+	require.Equal(t, 2, countCodePoints("ab"))
+	require.Equal(t, 1, countCodePoints("a\x00b"), "stops at an embedded NUL")
+	require.Equal(t, 1, countCodePoints("a\xc3"), "drops a sequence crossing the end")
+	require.Equal(t, 2, countCodePoints("a\xc3\xa9"))
+}
+
+func TestRecentSearchesClearInPlace(t *testing.T) {
+	RecentSearchesClear()
+	c := RecentSearchesCache()
+	AddRecentSearch("x")
+	require.Contains(t, c.LogicalTimeByStr, "x")
+	RecentSearchesClear()
+	require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
+	require.Same(t, c, RecentSearchesCache())
+}

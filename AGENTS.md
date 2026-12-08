@@ -63,19 +63,19 @@ cmd/    demos and tools
 
 Ported code stays faithful. Vendored C is replaced, not ported:
 
-| Upstream C | Here |
-| --- | --- |
-| FreeType 4.9MB | `golang.org/x/image/font/sfnt` + `go-text/typesetting` |
-| stb_truetype | `golang.org/x/image/font` |
-| nanosvg (icons) | rasterize 781 SVGs once with `oksvg`, commit the bitmaps |
-| zlib, jpeg, tiff, webp, png codecs | stdlib `image/*` + `x/image` |
-| dav1d/libavif, libjxl | dropped (no pure-Go decoder) |
-| highway (SIMD) | plain Go; revisit with SIMD intrinsics later |
-| X11 host | `jezek/xgb` (pure Go X protocol) |
-| Wayland host | XWayland for now; pure-Go Wayland later |
-| Win32 host | `x/sys/windows` syscalls, later |
-| Cocoa host | out of scope for now |
-| D3D11/D3D12/OpenGL | later: GPU backend via syscall-loaded GL/Vulkan |
+| Upstream C                         | Here                                                     |
+|------------------------------------|----------------------------------------------------------|
+| FreeType 4.9MB                     | `golang.org/x/image/font/sfnt` + `go-text/typesetting`   |
+| stb_truetype                       | `golang.org/x/image/font`                                |
+| nanosvg (icons)                    | rasterize 781 SVGs once with `oksvg`, commit the bitmaps |
+| zlib, jpeg, tiff, webp, png codecs | stdlib `image/*` + `x/image`                             |
+| dav1d/libavif, libjxl              | dropped (no pure-Go decoder)                             |
+| highway (SIMD)                     | plain Go; revisit with SIMD intrinsics later             |
+| X11 host                           | `jezek/xgb` (pure Go X protocol)                         |
+| Wayland host                       | XWayland for now; pure-Go Wayland later                  |
+| Win32 host                         | `x/sys/windows` syscalls, later                          |
+| Cocoa host                         | out of scope for now                                     |
+| D3D11/D3D12/OpenGL                 | later: GPU backend via syscall-loaded GL/Vulkan          |
 
 ## Testing
 
