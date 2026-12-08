@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/jezek/xgb"
@@ -1564,6 +1565,9 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	if state&xproto.KeyButMaskShift != 0 {
 		level = 1
 	}
+	if state&xproto.KeyButMaskMod2 != 0 && level == 0 { // NumLock: the keypad level
+		level = 1
+	}
 	if state&xproto.KeyButMaskMod5 != 0 { // AltGr
 		level += 2
 	}
@@ -1581,6 +1585,13 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 		idx = level % per
 	}
 	ks := w.keymap[base+idx]
+	if ks == 0 && level != 0 {
+		// a one-level key type ignores Shift/NumLock (XLookupString)
+		ks = w.keymap[base+group*stride]
+		if ks == 0 {
+			ks = w.keymap[base]
+		}
+	}
 	if state&xproto.KeyButMaskLock != 0 && level < 2 && isLetterKeysym(ks) {
 		if level == 1 {
 			level = 0
@@ -1597,7 +1608,13 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 }
 
 func isLetterKeysym(ks xproto.Keysym) bool {
-	return (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z')
+	if (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z') {
+		return true
+	}
+	if r, ok := keysymUnicode[ks]; ok {
+		return unicode.IsLetter(r)
+	}
+	return false
 }
 
 func (w *Window) handleKey(e xproto.KeyPressEvent, press bool) {
@@ -2407,8 +2424,8 @@ func keysymName(ks xproto.Keysym) string {
 	if ks >= 0xa0 && ks <= 0xff {
 		return string(rune(ks))
 	}
-	if ks&0xff000000 == 0x01000000 {
-		return string(rune(ks & 0x00ffffff))
+	if ks&0xff000000 == 0x01000000 { // X's unnamed Unicode keysyms
+		return fmt.Sprintf("U%04X", ks&0x00ffffff)
 	}
 	return ""
 }
@@ -2416,6 +2433,33 @@ func keysymName(ks xproto.Keysym) string {
 func keysymRune(ks xproto.Keysym) rune {
 	if key, ok := legacyKeysyms[ks]; ok && key.r != 0 {
 		return key.r
+	}
+	if r, ok := keysymUnicode[ks]; ok {
+		return r
+	}
+	switch ks {
+	case 0xff08: // BackSpace
+		return '\b'
+	case 0xff09:
+		return '\t'
+	case 0xff0d, 0xff8d: // Return, KP_Enter
+		return '\r'
+	case 0xff80:
+		return ' '
+	case 0xffaa:
+		return '*'
+	case 0xffab:
+		return '+'
+	case 0xffac:
+		return ','
+	case 0xffad:
+		return '-'
+	case 0xffae:
+		return '.'
+	case 0xffaf:
+		return '/'
+	case 0xffbd:
+		return '='
 	}
 	switch {
 	case ks >= 0x20 && ks <= 0x7e, ks >= 0xa0 && ks <= 0xff:

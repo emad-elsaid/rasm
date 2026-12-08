@@ -74,7 +74,7 @@ func TestX11KeysymName(t *testing.T) {
 		{0xffe1, "Shift_L"},
 		{0xffe3, "Control_L"},
 		{0xffe9, "Alt_L"},
-		{0x01000041, "A"},
+		{0x01000041, "U0041"}, // X Unicode name
 		{0xdeadbeef, ""},
 	}
 	for _, c := range cases {
@@ -780,4 +780,30 @@ func TestWindowHostDataLive(t *testing.T) {
 	require.NotNil(t, win)
 	defer win.Free()
 	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
+}
+
+func TestKeysymTranslationCoverage(t *testing.T) {
+	require.Equal(t, rune(0x0104), keysymRune(0x01a1), "Latin-2 Aogonek")
+	require.Equal(t, rune(0x0e01), keysymRune(0x0da1), "Thai ko kai")
+	require.Equal(t, '+', keysymRune(0xffab), "KP_Add")
+	require.Equal(t, '\t', keysymRune(0xff09), "Tab")
+	require.Equal(t, "U00E9", keysymName(0x010000e9), "unnamed Unicode keysym")
+}
+
+func TestKeysymForLevelFallbacks(t *testing.T) {
+	w := &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
+		0, 0, // keycode 8
+		0xff53, 0, // keycode 9: Right, no shifted level
+	}}
+	require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, xproto.KeyButMaskShift),
+		"a one-level key ignores Shift")
+	require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, 0))
+
+	w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
+		0, 0,
+		0xff9d, 0xffb1, // KP_End / KP_1
+	}}
+	require.Equal(t, xproto.Keysym(0xffb1), w.keysymFor(9, xproto.KeyButMaskMod2),
+		"NumLock selects the keypad level")
+	require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, 0))
 }
