@@ -89,7 +89,7 @@ func (a *App) Add(children ...*kit.Node) *kit.Node {
 		a.Root.Add(c)
 	}
 	if added == 0 {
-		return nil
+		return a.Root // Python's add() with no children returns self
 	}
 	if added == 1 {
 		return first

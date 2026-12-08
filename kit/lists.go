@@ -577,6 +577,18 @@ type treeData struct {
 
 func treeOf(n *Node) *treeData { return n.Ext.(*treeData) }
 
+// TreeRoots is the tree's root items (the facade's roots getter).
+func TreeRoots(n *Node) []*TreeItem {
+	if n == nil {
+		return nil
+	}
+	t := treeOf(n)
+	if t == nil {
+		return nil
+	}
+	return append([]*TreeItem(nil), t.roots...)
+}
+
 func treeOwner(it *TreeItem) *Node {
 	for it.parent != nil {
 		it = it.parent

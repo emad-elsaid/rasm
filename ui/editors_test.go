@@ -340,3 +340,17 @@ func TestColorRampAddStopAt(t *testing.T) {
 	}
 	require.True(t, found, "Python's add_stop(pos)")
 }
+
+func TestOnKeepsComponentState(t *testing.T) {
+	var got []ColorStop
+	r := ColorRamp(nil, ColorRampOpts{OnChange: func(s []ColorStop) { got = s }})
+	On(r, Handlers{Click: func() {}}) // a later On must not drop rampNotify
+	ColorRampAddStop(r)
+	require.Len(t, got, 3, "the ramp still reports after On")
+
+	row := NewTreeItem("x", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{Columns: []string{"hide"}})
+	On(tree, Handlers{Click: func() {}})
+	SetTreeViewRoots(tree, []*TreeItem{row})
+	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive On")
+}

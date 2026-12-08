@@ -243,8 +243,10 @@ type Handlers struct {
 	KeyRelease func(*kit.Node, string, int)         // EvKeyRelease: keysym, mods
 }
 
-// On makes h the node's callbacks, as the Python binding's
-// Component._on_event does. A nil node is ignored.
+// On adds h to the node's callbacks, as the Python binding's
+// Component._on_event does. A later call merges: the callbacks and the
+// component's internal handler state (ramp/curve/ID/path/columns) stay.
+// A nil node is ignored.
 func On(n *kit.Node, h Handlers) {
 	if n == nil {
 		return
@@ -274,15 +276,131 @@ func attach(n *kit.Node, h *handler) {
 	if n == nil {
 		return
 	}
-	if old, ok := n.RefOf().(*handler); ok && old != nil {
-		if h.motionMeta == nil {
-			h.motionMeta = old.motionMeta
-		}
-		if h.video == nil {
-			h.video = old.video
-		}
+	// On() adds callbacks; a component's internal state lives in the same
+	// handler, so merge non-zero fields instead of replacing it.
+	if old, ok := n.RefOf().(*handler); ok && old != nil && old != h {
+		mergeHandler(old, h)
+		return
 	}
 	n.SetRef(h)
+}
+
+// mergeHandler copies the fields src set over dst.
+func mergeHandler(dst, src *handler) {
+	if src.click != nil {
+		dst.click = src.click
+	}
+	if src.change != nil {
+		dst.change = src.change
+	}
+	if src.changeArgs != nil {
+		dst.changeArgs = src.changeArgs
+	}
+	if src.toggle != nil {
+		dst.toggle = src.toggle
+	}
+	if src.pin != nil {
+		dst.pin = src.pin
+	}
+	if src.move != nil {
+		dst.move = src.move
+	}
+	if src.treeToggle != nil {
+		dst.treeToggle = src.treeToggle
+	}
+	if src.rename != nil {
+		dst.rename = src.rename
+	}
+	if src.activate != nil {
+		dst.activate = src.activate
+	}
+	if src.submit != nil {
+		dst.submit = src.submit
+	}
+	if src.browse != nil {
+		dst.browse = src.browse
+	}
+	if src.view != nil {
+		dst.view = src.view
+	}
+	if src.scroll != nil {
+		dst.scroll = src.scroll
+	}
+	if src.configure != nil {
+		dst.configure = src.configure
+	}
+	if src.area != nil {
+		dst.area = src.area
+	}
+	if src.resize != nil {
+		dst.resize = src.resize
+	}
+	if src.gesture != nil {
+		dst.gesture = src.gesture
+	}
+	if src.key != nil {
+		dst.key = src.key
+	}
+	if src.wheel != nil {
+		dst.wheel = src.wheel
+	}
+	if src.press != nil {
+		dst.press = src.press
+	}
+	if src.release != nil {
+		dst.release = src.release
+	}
+	if src.double != nil {
+		dst.double = src.double
+	}
+	if src.motion != nil {
+		dst.motion = src.motion
+	}
+	if src.enter != nil {
+		dst.enter = src.enter
+	}
+	if src.leave != nil {
+		dst.leave = src.leave
+	}
+	if src.keyRelease != nil {
+		dst.keyRelease = src.keyRelease
+	}
+	if src.motionMeta != nil {
+		dst.motionMeta = src.motionMeta
+	}
+	if src.video != nil {
+		dst.video = src.video
+	}
+	if src.treeColumns != nil {
+		dst.treeColumns = src.treeColumns
+	}
+	if src.vectorNotify != nil {
+		dst.vectorNotify = src.vectorNotify
+	}
+	if src.rampNotify != nil {
+		dst.rampNotify = src.rampNotify
+	}
+	if src.curveNotify != nil {
+		dst.curveNotify = src.curveNotify
+	}
+	if src.curveChannels != nil {
+		dst.curveChannels = src.curveChannels
+	}
+	if src.idIcon != "" {
+		dst.idIcon = src.idIcon
+	}
+	if src.idNew != nil {
+		dst.idNew = src.idNew
+	}
+	if src.idUnlink != nil {
+		dst.idUnlink = src.idUnlink
+	}
+	if src.pathDir {
+		dst.pathDir = true
+	}
+	if src.pathBrowse != nil {
+		dst.pathBrowse = src.pathBrowse
+	}
 }
 
 // MotionOf is the motion metadata Opts stored on n, or nil when it has

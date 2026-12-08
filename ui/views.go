@@ -100,6 +100,20 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 	kit.TreeSetRoots(n, items)
 }
 
+// TreeViewRoots is Python's TreeView.roots.
+func TreeViewRoots(n *kit.Node) []*TreeItem {
+	if n == nil {
+		return nil
+	}
+	out := make([]*TreeItem, 0)
+	for _, it := range kit.TreeRoots(n) {
+		if w := wrapperOf(it); w != nil {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // GridViewItems is Python's GridView.items: label, preview icon or color.
 func GridViewItems(n *kit.Node) []GridItem {
 	if n == nil {
@@ -189,16 +203,21 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	return it
 }
 
-// Add appends children and returns the item, as Python's TreeItem.add.
+// Add appends children; one child is returned, as Python's TreeItem.add.
 func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 	if t == nil {
 		return nil
 	}
+	var added []*TreeItem
 	for _, c := range children {
 		if c != nil {
 			c.SetRef(c)
 			t.TreeItem.Add(c.TreeItem)
+			added = append(added, c)
 		}
+	}
+	if len(added) == 1 {
+		return added[0]
 	}
 	return t
 }
@@ -494,7 +513,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	}
 	gap := float64(n.W-cols*t) / float64(cols+1)
 	r, c := i/cols, i%cols
-	x := n.X + roundTo(gap+float64(c)*(float64(t)+gap))
+	x := roundTo(float64(n.X) + gap + float64(c)*(float64(t)+gap))
 	return kit.R(x, n.Y+pad+r*(t+pad), t, t)
 }
 

@@ -542,7 +542,11 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     the C pump turns the whole process. Multi-window Go hosts pump or run
     each window they own. `WMGet("screen"/"scale")` on a nil window
     answers only once a window (a display connection) has existed; there
-    is no process-wide display before that.
+    is no process-wide display before that. The autorepeat guard peeks
+    the events the reader has already delivered; if XKB detectable
+    autorepeat is unavailable and the following press has not reached
+    the channel yet, the release is delivered (C's XPeekEvent sees the
+    socket). Only that fallback path is affected.
 
 67. **Motion props are mounted on the kit engine.** `Opts.Initial`/
     `Animate`/`Transition` become kit tracks (`value`, `factor`,
@@ -579,6 +583,38 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     that has it, then the system script groups and the U+FE0F emoji
     request (dev. 24). A code point no face has draws the primary's
     real `.notdef` glyph.
+
+73. **Image decoders: pure-Go substitutions.** TGA and QOI are
+    hand-written (the C uses Wuffs) and the TGA reader also accepts
+    right-to-left origin files, which Wuffs rejects. PNM and HDR follow
+    `format_pnm.c`/`format_hdr.c` (P2/P3/P5/P6, maxval 65535, the
+    4096-step sRGB table, `-Y h +X w`). SVG uses `oksvg`+`rasterx` at
+    the plan size with `preserveAspectRatio` meet (the default);
+    `none`/`slice` are not honoured. Detection requires an SVG that
+    parses (the C's is textual only), and TGA stays last as
+    `imb_is_a_tga` does. EXR/AVIF/JXL/HEIC remain without a pure-Go
+    decoder. TGA/QOI use Wuffs' 16-bit premultiply.
+
+74. **Font index: in memory, no cache file.** `gpu_fonts.c` persists its
+    family index in the user cache and invalidates it by directory
+    stamps; the port rebuilds it per process on a warm goroutine at the
+    first non-registered family lookup (or script fallback) and keeps
+    it. `RescanFonts` is broader than `BUI_text_rescan_fonts`: it drops
+    the family index too, not only missing fallback files. Directory
+    entries are sorted rather than readdir order, and the C's
+    `*.ttf`/`<Family>.ttf` probes and per-generic substitute file lists
+    (`g_families`) are not ported: generic keywords use the embedded
+    Inter, while `BUI_FONT` overrides the default face as
+    `face_lookup` step 4 does. Fallback-group files are tried folder by
+    folder, so a corrupt copy falls through. The observable families
+    and fallback order are the C's when the same files are installed.
+
+75. **C's fixed display buffers are Go strings.** Labels, masked text
+    and `"label: value"` strings are copied into 256/512/1024-byte
+    stack buffers in C, so oversized labels measure narrower and draw
+    truncated there. Go measures and draws the whole string. Only
+    inputs past those caps differ (the same artifact as the fixed
+    number/text buffers, deviation 26).
 
 70. **A node's text is always a string, never NULL.** The C's `"text"`
     starts NULL, so `set_str("text", "")` on a fresh node is a change

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1398,14 +1399,21 @@ func (w *Window) runDueTimers() {
 	}
 	cb := w.cb
 	w.mu.Unlock()
+	sort.Slice(due, func(i, j int) bool { return due[i].id < due[j].id })
 	for _, t := range due {
 		if t.user {
 			if cb.OnTimer != nil {
 				cb.OnTimer(cb.Data, w, t.id)
 			}
-			continue
+		} else {
+			w.ctx.Timer(t.id)
 		}
-		w.ctx.Timer(t.id)
+		w.mu.Lock()
+		closed := w.xid == 0 // C stops run_timers once the window is gone
+		w.mu.Unlock()
+		if closed {
+			return
+		}
 	}
 }
 

@@ -27,7 +27,7 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	btn := Button("Go", ButtonOpts{OnClick: func() { clicks++ }})
 	require.Same(t, btn, app.Add(btn))
 	require.Same(t, btn, app.Root.Kids[0])
-	require.Nil(t, app.Add(nil))
+	require.Same(t, app.Root, app.Add(nil), "add() with no children returns self")
 	require.Same(t, app.Root, app.Add(Label("a", LabelOpts{}), Label("b", LabelOpts{})))
 
 	require.NotZero(t, app.Render(320, 240, true))

@@ -185,6 +185,13 @@ func colorRampSync(n *kit.Node) {
 	}
 }
 
+// uiDispatches reports whether a bound context will deliver the node's
+// events (Bind installed Host.Emit).
+func uiDispatches(n *kit.Node) bool {
+	ctx := n.Ctx()
+	return ctx != nil && ctx.Host.Emit != nil
+}
+
 // colorRampNotify runs the ColorRamp's OnChange path, if it has one.
 func colorRampNotify(n *kit.Node) {
 	if h := handlerOf(n); h != nil && h.rampNotify != nil {
@@ -257,7 +264,8 @@ func SetColorRampStops(n *kit.Node, stops []ColorStop) {
 	colorRampNotify(n)
 }
 
-// SetColorRampInterpolation selects an interpolation and reports it.
+// SetColorRampInterpolation selects an interpolation and reports it; an
+// unknown name selects Linear (Python raises ValueError).
 func SetColorRampInterpolation(n *kit.Node, name string) {
 	band := colorRampBand(n)
 	if band == nil {
@@ -307,15 +315,12 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 	if band == nil {
 		return
 	}
-	stops := ColorRampStops(band)
-	if len(stops) >= 32 { // RAMP_MAX
-		return
-	}
+	before := kit.RampCount(band)
 	active := kit.RampActive(band)
 	pos := 0.0
 	if len(at) > 0 {
-		pos = at[0] // Python's add_stop(pos): stored unclamped, as ramp_add
-	} else if len(stops) > 0 {
+		pos = at[0] // Python's add_stop(pos): ramp_add stores it unclamped
+	} else if stops := ColorRampStops(band); len(stops) > 0 {
 		a := stops[active].Pos
 		next, found := 0.0, false
 		for _, s := range stops {
@@ -328,13 +333,11 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 			pos = (a + next) / 2
 		}
 	}
-	var c [4]float32
-	kit.RampEvaluate(band, float32(pos), &c)
-	stops = append(stops, ColorStop{Pos: pos, Color: Color(c)})
-	setRampStops(band, stops)
-	kit.SetNum(band, "active", float64(len(stops)-1))
+	kit.SetNum(band, "add", pos)
+	if kit.RampCount(band) == before || !uiDispatches(band) {
+		colorRampNotify(n) // RAMP_MAX, or no event loop: report once
+	}
 	colorRampSync(n)
-	colorRampNotify(n)
 }
 
 // ColorRampRemoveStop deletes the active stop; the first stop in position
@@ -344,22 +347,12 @@ func ColorRampRemoveStop(n *kit.Node) {
 	if band == nil {
 		return
 	}
-	stops := ColorRampStops(band)
-	if len(stops) <= 1 {
-		return
+	before := kit.RampCount(band)
+	kit.SetNum(band, "remove", 1)
+	if kit.RampCount(band) == before || !uiDispatches(band) {
+		colorRampNotify(n) // the last stop, or no event loop: report once
 	}
-	active := kit.RampActive(band)
-	stops = append(stops[:active], stops[active+1:]...)
-	setRampStops(band, stops)
-	first := 0
-	for i := 1; i < len(stops); i++ {
-		if stops[i].Pos < stops[first].Pos {
-			first = i
-		}
-	}
-	kit.SetNum(band, "active", float64(first))
 	colorRampSync(n)
-	colorRampNotify(n)
 }
 
 // -- curve mapping ------------------------------------------------------
