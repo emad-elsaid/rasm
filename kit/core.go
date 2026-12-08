@@ -17,7 +17,7 @@ import (
 // upstream API version this port targets.
 const Version = "0.6.0"
 
-// VersionParts is BK_version.
+// VersionParts decomposes the version (BK_version is VersionInt).
 func VersionParts() (major, minor, patch int) { return 0, 6, 0 }
 
 // VersionInt is BUI_KIT_VERSION: major*10000+minor*100+patch.
