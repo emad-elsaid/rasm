@@ -259,7 +259,6 @@ func PathField(label, value string, o PathFieldOpts) *kit.Node {
 	attach(root, &handler{
 		pathDir:    o.Directory,
 		pathBrowse: o.OnBrowse,
-		pathChange: o.OnChange,
 	})
 	On(button, Handlers{Click: func() { PathFieldBrowse(root) }})
 	return root

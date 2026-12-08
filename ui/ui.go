@@ -210,7 +210,6 @@ type handler struct {
 	idUnlink      func()
 	pathDir       bool
 	pathBrowse    func() string
-	pathChange    func(string)
 }
 
 // Handlers is the typed event set On installs on a node; the shape of

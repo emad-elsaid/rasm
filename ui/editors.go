@@ -264,6 +264,9 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	i := colorRampInterpIndex(name)
+	if int(kit.GetNum(band, "interpolation")) == i { // Python's set_value: no change
+		return
+	}
 	kit.SetNum(band, "interpolation", float64(i))
 	if d := findDescendant(n, "dropdown"); d != nil {
 		kit.SetNum(d, "value", float64(i))
@@ -311,12 +314,7 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 	active := kit.RampActive(band)
 	pos := 0.0
 	if len(at) > 0 {
-		pos = at[0] // Python's add_stop(pos)
-		if pos < 0 {
-			pos = 0
-		} else if pos > 1 {
-			pos = 1
-		}
+		pos = at[0] // Python's add_stop(pos): stored unclamped, as ramp_add
 	} else if len(stops) > 0 {
 		a := stops[active].Pos
 		next, found := 0.0, false
@@ -484,12 +482,16 @@ func curveChannelIndex(n *kit.Node, channels []string) int {
 	return i
 }
 
-// SetCurveChannel shows a channel by name.
+// SetCurveChannel shows a channel by name; an unknown name is a no-op
+// (Python raises ValueError).
 func SetCurveChannel(n *kit.Node, name string) {
 	for i, ch := range CurveChannels(n) {
 		if ch == name {
 			if g := curveGraph(n); g != nil {
 				kit.SetNum(g, "channel", float64(i))
+			}
+			if e := findDescendant(n, "enum"); e != nil {
+				kit.SetNum(e, "value", float64(i))
 			}
 			return
 		}
@@ -506,7 +508,8 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	return curvePointsAt(g, int(kit.GetNum(g, "channel")))
 }
 
-// CurvePointsFor is Python's curve(channel).
+// CurvePointsFor is Python's curve(channel); nil for an unknown channel
+// (Python raises ValueError).
 func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 	g := curveGraph(n)
 	if g == nil {
@@ -690,7 +693,8 @@ type HistogramOpts struct {
 }
 
 // Histogram is an image histogram (display only). Bins are 0..1 values;
-// with Channels 3 they are interleaved r, g, b triples.
+// with Channels 3 they are interleaved r, g, b triples (Python's tuple
+// bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 	n := kit.NewNode("histogram")
 	o.Opts.apply(n)
