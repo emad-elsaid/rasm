@@ -154,11 +154,10 @@ func TestTGAFitNoneCrops(t *testing.T) {
 }
 
 func TestTGAColormappedWithoutPalette(t *testing.T) {
-	// type 1 with no color map: Wuffs' palette stays zeroed
+	// type 1 with no color map: Wuffs' indexed prepare fails (NULL)
 	data := tgaBuild(1, 1, 1, 8, 0x20, 0, 0, 0, []byte{0})
-	ib := Decode(data, 0, 0)
-	require.NotNil(t, ib)
-	require.Equal(t, uint32(0), ib.Pixels(0)[0])
+	require.Equal(t, ImageTGA, DetectFormat(data))
+	require.Nil(t, Decode(data, 0, 0))
 }
 
 func TestTGARejects(t *testing.T) {

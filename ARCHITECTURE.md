@@ -185,7 +185,13 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    embedded Inter. Color glyphs (COLR/CBDT) are not handled yet (a
    colour emoji font is drawn from its monochrome outlines/notdef).
    Smear and shear are applied per glyph on that face's mask, as
-   `build_glyph` does.
+   `build_glyph` does. Two FreeType-backed details cannot be ported on
+   `x/image/font/sfnt`: the variable Inter's `wght`/`opsz` axes are not
+   instantiated, so bold default UI text is synthesized (smeared and
+   widened) and every size uses the default optical instance; and glyph
+   coverage gets the C's `blf_glyph_gamma` lift (pow 1/1.43) before
+   compositing. Vertical metrics come from OS/2 `usWinAscent/Descent`
+   when present, as `face_init` reads them.
 
 25. **Input: custom nodes, touch, IME and gestures are ported.**
     `kit/custom.go` carries the whole class (event/frame/draw/free,
@@ -590,10 +596,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     `format_pnm.c`/`format_hdr.c` (P2/P3/P5/P6, maxval 65535, the
     4096-step sRGB table, `-Y h +X w`). SVG uses `oksvg`+`rasterx` at
     the plan size with `preserveAspectRatio` meet (the default);
-    `none`/`slice` are not honoured. Detection requires an SVG that
+    `none` stretches and `slice`/alignment tokens are honoured.
+    Detection requires an SVG that
     parses (the C's is textual only), and TGA stays last as
     `imb_is_a_tga` does. EXR/AVIF/JXL/HEIC remain without a pure-Go
-    decoder. TGA/QOI use Wuffs' 16-bit premultiply.
+    decoder. TGA/QOI use Wuffs' 16-bit premultiply. A colormapped TGA
+    with no color map fails to load, as Wuffs' indexed prepare does.
 
 74. **Font index: in memory, no cache file.** `gpu_fonts.c` persists its
     family index in the user cache and invalidates it by directory

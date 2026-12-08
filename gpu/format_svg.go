@@ -273,6 +273,52 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 	return info, true
 }
 
+// svgAspect is nanosvg's preserveAspectRatio: x/y alignment factors
+// (0, 0.5, 1; x < 0 means "none") and meet vs slice.
+func svgAspect(d []byte) (ax, ay float64, meet bool) {
+	ax, ay, meet = 0.5, 0.5, true
+	from, to, ok := svgRootTag(d)
+	if !ok {
+		return
+	}
+	at, n, _, _, ok := svgTagAttr(d, from, to, "preserveAspectRatio")
+	if !ok || n <= 0 || at+n > len(d) {
+		return
+	}
+	text := strings.TrimSpace(string(d[at : at+n]))
+	for _, tok := range strings.Fields(text) {
+		switch tok {
+		case "none":
+			return -1, -1, true
+		case "slice":
+			meet = false
+		case "meet":
+			meet = true
+		default:
+			if len(tok) < 7 {
+				continue
+			}
+			switch tok[:4] {
+			case "xMin":
+				ax = 0
+			case "xMid":
+				ax = 0.5
+			case "xMax":
+				ax = 1
+			}
+			switch tok[4:] {
+			case "YMin":
+				ay = 0
+			case "YMid":
+				ay = 0.5
+			case "YMax":
+				ay = 1
+			}
+		}
+	}
+	return
+}
+
 // svgDetect is imb_is_a_svg plus a parse that really is SVG (the C only
 // asks the text; a stricter signature keeps random XML out).
 func svgDetect(d []byte) bool {
@@ -326,11 +372,20 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	if int64(wantW)*int64(wantH) > ImBufMaxPixels {
 		return nil
 	}
+	ax, ay, meet := svgAspect(d)
 	scale := math.Min(float64(wantW)/vbW, float64(wantH)/vbH)
+	if !meet {
+		scale = math.Max(float64(wantW)/vbW, float64(wantH)/vbH)
+	}
 	sw, sh := vbW*scale, vbH*scale
+	sx, sy := (float64(wantW)-sw)*ax, (float64(wantH)-sh)*ay
+	if ax < 0 { // preserveAspectRatio="none": stretch
+		sw, sh = float64(wantW), float64(wantH)
+		sx, sy = 0, 0
+	}
 	icon.ViewBox.X, icon.ViewBox.Y = vbX, vbY
 	icon.ViewBox.W, icon.ViewBox.H = vbW, vbH
-	icon.SetTarget((float64(wantW)-sw)/2, (float64(wantH)-sh)/2, sw, sh)
+	icon.SetTarget(sx, sy, sw, sh)
 	img := image.NewRGBA(image.Rect(0, 0, wantW, wantH))
 	scanner := rasterx.NewScannerGV(wantW, wantH, img, img.Bounds())
 	dasher := rasterx.NewDasher(wantW, wantH, scanner)

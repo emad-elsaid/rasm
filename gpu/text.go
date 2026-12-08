@@ -8,6 +8,7 @@
 package gpu
 
 import (
+	"bytes"
 	"embed"
 	"image"
 	"image/color"
@@ -101,6 +102,7 @@ type fontFace struct {
 	face     font.Face
 	sfnt     *opentype.Font
 	ppem     fixed.Int26_6
+	data     []byte // the font bytes (OS/2 metrics)
 	path     string // the file of an installed face ("" for registered)
 	index    int    // face in a collection
 	have     int    // BOLD / ITALIC the face really has
@@ -353,9 +355,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 			s.fallbacks = append(s.fallbacks, f)
 		}
 	}
-	m := primary.face.Metrics()
-	s.ascent = ceil26(m.Ascent)
-	s.height = s.ascent + ceil26(m.Descent)
+	s.ascent, s.height = faceVmetrics(primary)
 	gSlots = append(gSlots, s)
 	return s
 }
@@ -371,6 +371,12 @@ func sourceFace(src *fontSource, px, style int) *fontFace {
 	if fnt == nil {
 		return nil
 	}
+	var raw []byte
+	if src.reg != nil {
+		raw = src.reg.src
+	} else {
+		raw = fontPathData(src.path)
+	}
 	face, err := opentype.NewFace(fnt, &opentype.FaceOptions{Size: float64(px), DPI: 72})
 	if err != nil {
 		return nil
@@ -379,6 +385,7 @@ func sourceFace(src *fontSource, px, style int) *fontFace {
 		face:  face,
 		sfnt:  fnt,
 		ppem:  fixed.I(px),
+		data:  raw,
 		path:  src.path,
 		index: src.index,
 		have:  src.flags,
@@ -860,18 +867,28 @@ func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Re
 	}
 }
 
+// textGamma is Blender's blf_glyph_gamma: pow(c/256, 1/1.43)*256, the
+// lift the C applies to every glyph bitmap before compositing.
+var textGamma = func() [256]byte {
+	var t [256]byte
+	for i := 1; i < 256; i++ {
+		t[i] = byte(255.0*math.Pow(float64(i)/255.0, 1.0/1.43) + 0.5)
+	}
+	return t
+}()
+
 func glyphCoverage(m image.Image, x, y int) int {
 	if a, ok := m.(*image.Alpha); ok {
 		if !image.Pt(x, y).In(a.Rect) {
 			return 0
 		}
-		return int(a.Pix[a.PixOffset(x, y)])
+		return int(textGamma[a.Pix[a.PixOffset(x, y)]])
 	}
 	if !image.Pt(x, y).In(m.Bounds()) {
 		return 0
 	}
 	_, _, _, al := m.At(x, y).RGBA()
-	return int(al >> 8)
+	return int(textGamma[al>>8])
 }
 
 func addCoverage(dst *image.Gray, x, y, c int) {
@@ -978,11 +995,84 @@ func MeasureText(family string, flags int, size float32, text string) (width flo
 // the face a family draws with (the OS/2 windows metrics where present).
 func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
 	s := fontGet(family, flags, 64)
-	if s == nil {
+	if s == nil || s.primary == nil {
 		return 0, 0, 0, false
 	}
-	m := s.face.Metrics()
-	const em = float32(64)
-	return flt26(m.Ascent) / em, flt26(m.Descent) / em,
-		flt26(m.Height-m.Ascent-m.Descent) / em, true
+	f := s.primary
+	m := f.face.Metrics()
+	if f.data != nil && f.sfnt != nil {
+		if wa, wd, ok2 := os2WinMetrics(f.data, f.index); ok2 && (wa > 0 || wd > 0) {
+			upem := float32(f.sfnt.UnitsPerEm())
+			if upem > 0 {
+				g := flt26(m.Height-m.Ascent-m.Descent) / (flt26(f.ppem))
+				return float32(wa) / upem, float32(wd) / upem, g, true
+			}
+		}
+	}
+	px := flt26(f.ppem)
+	return flt26(m.Ascent) / px, flt26(m.Descent) / px,
+		flt26(m.Height-m.Ascent-m.Descent) / px, true
+}
+
+// faceVmetrics is face_init's GDI metrics: the OS/2 Windows ascent/descent
+// when present, else the face's own.
+func faceVmetrics(f *fontFace) (ascent, height int) {
+	if f == nil {
+		return 0, 0
+	}
+	px := float64(f.ppem) / 64
+	if f.data != nil && f.sfnt != nil {
+		if wa, wd, ok := os2WinMetrics(f.data, f.index); ok && (wa > 0 || wd > 0) {
+			upem := float64(f.sfnt.UnitsPerEm())
+			if upem > 0 {
+				a := int(math.Ceil(float64(wa)*px/upem - 0.01))
+				d := int(math.Ceil(float64(wd)*px/upem - 0.01))
+				return a, a + d
+			}
+		}
+	}
+	m := f.face.Metrics()
+	a := ceil26(m.Ascent)
+	return a, a + ceil26(m.Descent)
+}
+
+// os2WinMetrics reads OS/2 usWinAscent/usWinDescent (face_init +74/+76).
+func os2WinMetrics(data []byte, index int) (ascent, descent int, ok bool) {
+	r := bytes.NewReader(data)
+	offsets := fontFaceOffsets(r)
+	if index < 0 || index >= len(offsets) {
+		return 0, 0, false
+	}
+	off := int64(offsets[index])
+	hdr := readAt(r, off, 12)
+	if hdr == nil {
+		return 0, 0, false
+	}
+	nt := int(be16(hdr[4:]))
+	if nt == 0 || nt > 64 {
+		return 0, 0, false
+	}
+	dir := readAt(r, off+12, nt*16)
+	if dir == nil {
+		return 0, 0, false
+	}
+	for k := 0; k < nt; k++ {
+		t := dir[k*16:]
+		if string(t[:4]) != "OS/2" {
+			continue
+		}
+		n := int(be32(t[12:]))
+		if n > 78 {
+			n = 78
+		}
+		if n < 78 {
+			return 0, 0, false
+		}
+		buf := readAt(r, int64(be32(t[8:])), n)
+		if buf == nil {
+			return 0, 0, false
+		}
+		return int(be16(buf[74:])), int(be16(buf[76:])), true
+	}
+	return 0, 0, false
 }

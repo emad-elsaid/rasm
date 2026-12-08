@@ -177,6 +177,9 @@ func decodeTGA(d []byte) *ImBuf {
 	if !ok {
 		return nil
 	}
+	if t.typ|8 == 9 && t.cmap == 0 {
+		return nil // Wuffs' indexed prepare needs a 256-entry palette
+	}
 	ib := NewImBuf(t.w, t.h, 1)
 	if ib == nil {
 		return nil

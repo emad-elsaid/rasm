@@ -1227,8 +1227,18 @@ func decodeGIF(data []byte) *ImBuf {
 		return nil
 	}
 	loops := g.LoopCount
-	if loops < 0 {
-		loops = 1 // no Netscape extension: play once
+	switch {
+	case loops == 0: // the Netscape count 0: forever
+	case loops < 0: // no Netscape extension
+		if len(g.Image) > 1 {
+			loops = 1
+		} else {
+			loops = 0
+		}
+	default: // Wuffs reports the Netscape count N as N+1 plays
+		if loops < 65535 {
+			loops++
+		}
 	}
 	maxFrames := max(1, (1<<25)/(w*h))
 	if len(g.Image) > maxFrames {

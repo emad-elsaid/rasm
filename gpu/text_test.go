@@ -44,9 +44,9 @@ func TestRunMaskShape(t *testing.T) {
 	run := mustPrepare(t, "Ag", 16)
 	require.Greater(t, run.mw, 0)
 	require.Greater(t, run.mh, 0)
-	// the baseline is the ascent row, per the face's metrics
+	// the baseline is the ascent row, from the OS/2 Windows metrics
 	s := run.font
-	require.Equal(t, ceil26(s.face.Metrics().Ascent), run.oy)
+	require.Equal(t, s.ascent, run.oy)
 
 	// coverage exists and stays in range
 	any := false
@@ -58,11 +58,9 @@ func TestRunMaskShape(t *testing.T) {
 	}
 	require.True(t, any)
 
-	// a glyph sits above the baseline: the 'A' has coverage in the
-	// upper half, and nothing (of "Ag") below the descent is impossible,
-	// so check the top quarter is not all empty
+	// a glyph sits above the baseline: the 'A' has coverage there
 	top := false
-	for y := 0; y < run.mh/4; y++ {
+	for y := 0; y < run.oy; y++ {
 		for x := 0; x < run.mw; x++ {
 			if run.mask[y*run.mw+x] != 0 {
 				top = true

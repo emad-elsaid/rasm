@@ -184,6 +184,28 @@ func TestGIFAnimationBuffer(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(1)[0])
 }
 
+func TestGIFLoopCounts(t *testing.T) {
+	mk := func(loop int) []byte {
+		pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+		frame := func() *image.Paletted {
+			p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+			for i := range p.Pix {
+				p.Pix[i] = 1
+			}
+			return p
+		}
+		var buf bytes.Buffer
+		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
+			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5},
+			LoopCount: loop,
+		}))
+		return buf.Bytes()
+	}
+	require.Equal(t, 0, Decode(mk(0), 0, 0).LoopsCount(), "forever")
+	require.Equal(t, 1, Decode(mk(-1), 0, 0).LoopsCount(), "one play, no Netscape")
+	require.Equal(t, 4, Decode(mk(3), 0, 0).LoopsCount(), "Netscape N becomes N+1")
+}
+
 func TestGIFAnimPlayer(t *testing.T) {
 	data := testGIF(t)
 	a := OpenAnim(data, 0, 0)
