@@ -294,6 +294,9 @@ func GraphNodeControlValue(n *kit.Node, index int) any {
 		}
 		switch p[0] {
 		case "b", "c", "d":
+			if p[0] != "b" && len(p) < 3 {
+				continue // malformed item: no value field
+			}
 			if k == index {
 				switch p[0] {
 				case "b":

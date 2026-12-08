@@ -262,10 +262,10 @@ type notify struct {
 // viewsCheck is bk_views_check: tell the host what layout and input
 // changed — a widget's geometry (Tk's <Configure>) and scrolled views.
 func (ctx *Context) viewsCheck() {
-	if (!ctx.viewWatchers() && !configurePending) || ctx.Root == nil {
+	if (!ctx.viewWatchers() && !ctx.configurePending) || ctx.Root == nil {
 		return
 	}
-	configurePending = false
+	ctx.configurePending = false
 	var changed []notify
 	notifyCollect(ctx.Root, &changed)
 	for _, c := range changed { // after the walk: callbacks may edit

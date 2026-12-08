@@ -326,8 +326,9 @@ func (r *Raster) SetClip(x, y, w, h int) {
 }
 
 // View narrows dst to a band of r sharing its pixels: drawing only touches
-// pix inside the clip. Views over disjoint rectangles may be drawn in
-// parallel; they never run frames, damage or present.
+// pix inside the clip. Views never run frames, damage or present. Drawing
+// is single-threaded: the text/font/mesh caches are process-global, so
+// callers must serialize Views too.
 func (r *Raster) View(dst *Raster, x0, y0, x1, y1 int) {
 	*dst = *r
 	dst.cx0 = clampi(max(x0, r.cx0), 0, r.w)
@@ -1336,6 +1337,9 @@ func (r *Raster) Triangles(co [][2]float32, col [][4]float32) {
 
 func (r *Raster) trianglesKeep(co [][2]float32, col [][4]float32, keep bool) {
 	count := len(co)
+	if len(col) < count {
+		count = len(col)
+	}
 	for i := 0; i+2 < count; i += 3 {
 		v := [3][2]float32{co[i], co[i+1], co[i+2]}
 		c := [3][4]float32{col[i], col[i+1], col[i+2]}
@@ -1394,6 +1398,9 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 	if r.sink != nil {
 		r.streamPoints(co, col, size)
 		return
+	}
+	if len(col) < len(co) {
+		co = co[:len(col)]
 	}
 	rad := fmaxf(0.5, size*0.5)
 	for i := range co {

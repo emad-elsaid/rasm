@@ -349,7 +349,15 @@ const (
 var classes []*Class
 
 // RegisterClass adds a class to the lookup table.
-func RegisterClass(cls *Class) { classes = append(classes, cls) }
+func RegisterClass(cls *Class) {
+	for i, c := range classes {
+		if c.Name == cls.Name {
+			classes[i] = cls // a re-registration replaces, never silently ignores
+			return
+		}
+	}
+	classes = append(classes, cls)
+}
 
 // internalClassNames are built by pointer only; the C keeps them out of
 // g_classes, so BK_node_new cannot construct them.
@@ -575,13 +583,22 @@ func (n *Node) Free() {
 	if n == nil {
 		return
 	}
+	ctx := n.Ctx()
 	AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
 	a11yNodeFree(n)       // no accessibility subtree shows it, nor does it hold one
 	if n.Parent != nil {
 		nodeDetach(n)
+	} else if ctx != nil {
+		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
-	if n.CtxRoot != nil {
-		n.CtxRoot.Root = nil
+	if ctx != nil {
+		if ctx.Root == n {
+			ctx.Root = nil
+		}
+		if ctx.Header == n {
+			ctx.Header = nil
+		}
+		n.CtxRoot = nil
 	}
 	kids := append([]*Node(nil), n.Kids...)
 	n.Kids = nil
@@ -740,6 +757,9 @@ func notifies(key string) bool { return key == "set_value" }
 
 // SetNum is BK_set_num.
 func SetNum(n *Node, key string, v float64) bool {
+	if key == "" {
+		return false
+	}
 	if !notifies(key) {
 		stale(n)
 	}
@@ -920,6 +940,9 @@ func setNum(n *Node, key string, v float64) bool {
 
 // GetNum is BK_get_num.
 func GetNum(n *Node, key string) float64 {
+	if key == "" {
+		return 0
+	}
 	if n.Class.GetNum != nil {
 		if v, ok := n.Class.GetNum(n, key); ok {
 			return v

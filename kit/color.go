@@ -84,7 +84,7 @@ func pickerRGBA(p *colorPickerData) [4]float32 {
 func pickerSync(picker *Node) {
 	p := colorPickerOf(picker)
 	rgba := pickerRGBA(p)
-	mode := int(p.tabs.Value) // 0 RGB, 1 HSV, 2 HSL
+	mode := clampi(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 	var vals [3]float32
 	names := [3][3]string{{"R", "G", "B"}, {"H", "S", "V"}, {"H", "S", "L"}}
 	switch mode {

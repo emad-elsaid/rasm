@@ -433,6 +433,8 @@ func handlerOf(n *kit.Node) *handler {
 
 // Bind installs the ui event dispatcher on ctx. Calling it while bound
 // only makes sure the dispatcher is active.
+// Bind must run before the window loop starts, on the loop's thread;
+// Unbind follows the same rule.
 func Bind(ctx *kit.Context) {
 	if ctx == nil {
 		return
@@ -519,13 +521,15 @@ func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
 			h.pin(b != 0)
 			break
 		}
-		// a TreeView's toggle state is mirrored before any callback, so a
-		// later SetTreeViewRoots round-trips it even without callbacks
-		if item := itemOfRef(ref); item != nil {
-			if item.Toggles == nil {
-				item.Toggles = map[string]bool{}
+		// real toggle columns mirror into the item; a = -1 is expand/collapse
+		// and must not flip the last column
+		if a >= 0 {
+			if item := itemOfRef(ref); item != nil {
+				if item.Toggles == nil {
+					item.Toggles = map[string]bool{}
+				}
+				item.Toggles[colName(treeColumnsOf(n), int(a))] = b != 0
 			}
-			item.Toggles[colName(treeColumnsOf(n), int(a))] = b != 0
 		}
 		if h.treeToggle != nil {
 			h.treeToggle(n, ref, int(a), b != 0)

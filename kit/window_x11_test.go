@@ -614,9 +614,16 @@ func TestX11WMLive(t *testing.T) {
 		if _, ok := findARGBVisual(win.screen); !ok {
 			t.Skip("no 32-bit ARGB visual")
 		}
+		win.Show()
+		time.Sleep(50 * time.Millisecond) // ensure it is viewable before the change
 		before := win.Handle()
 		win.WM("transparent", 1, 0)
 		require.NotEqual(t, before, win.Handle())
+		time.Sleep(50 * time.Millisecond)
+		if attrs, err := xproto.GetWindowAttributes(win.conn, win.xid).Reply(); err == nil && attrs != nil {
+			require.Equal(t, byte(xproto.MapStateViewable), attrs.MapState,
+				"a shown window stays mapped after the visual change")
+		}
 		win.mu.Lock()
 		depth := win.depth
 		win.mu.Unlock()
@@ -934,4 +941,29 @@ func TestX11PresentDamageLive(t *testing.T) {
 	child.Invalidate()
 	win.RenderNow()
 	compare()
+}
+
+func TestTwoWindowRendersLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	mk := func(title string) *Window {
+		root := NewNode("column")
+		b := NewNode("button")
+		b.Text = title
+		root.Add(b)
+		w := NewWindow(NewContext(root), title, 48, 48)
+		require.NotNil(t, w)
+		w.Show()
+		return w
+	}
+	a, b := mk("race a"), mk("race b")
+	defer a.Free()
+	defer b.Free()
+	done := make(chan struct{}, 2)
+	go func() { a.RunFor(50 * time.Millisecond); done <- struct{}{} }()
+	go func() { b.RunFor(50 * time.Millisecond); done <- struct{}{} }()
+	<-done
+	<-done
 }

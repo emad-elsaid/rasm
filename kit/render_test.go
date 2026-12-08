@@ -168,7 +168,9 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	// a class time runs linearly: half the time is half the distance
 	n.Anim = 0
 	n.Flags &^= NFCollapsed
+	oldAnimTime := n.Class.AnimTime
 	n.Class.AnimTime = 1.0
+	defer func() { n.Class.AnimTime = oldAnimTime }()
 	ctx.animStart(n)
 	ctx.AnimStart[0] = nowSeconds() - 0.5
 	ctx.animStep()

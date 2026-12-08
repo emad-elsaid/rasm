@@ -502,6 +502,7 @@ type exprParseState struct {
 
 	stackPtr int
 	maxStack int
+	depth    int
 }
 
 func (s *exprParseState) peek(off int) byte {
@@ -723,6 +724,11 @@ func (s *exprParseState) functionArgs() int {
 // atom is C's parse_atom: the operand, with the power operator over it
 // (binds tighter than a unary minus on its left: -2**2 = -4).
 func (s *exprParseState) atom() bool {
+	s.depth++
+	if s.depth > 1024 {
+		return false
+	}
+	defer func() { s.depth-- }()
 	switch s.token {
 	case '+':
 		return s.nextToken() && s.unary()

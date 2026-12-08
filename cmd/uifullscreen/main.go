@@ -141,11 +141,13 @@ func main() {
 			failed++
 		}
 	}
-	fmt.Printf("screen=%d,%d,%d,%d areas=%d,%d,%d,%d / %d,%d,%d,%d sidebar=%d,%d,%d,%d\n",
+	fmt.Printf("screen=%d,%d,%d,%d areas=%d,%d,%d,%d / %d,%d,%d,%d\n",
 		screen.X, screen.Y, screen.W, screen.H,
 		areas[0].X, areas[0].Y, areas[0].W, areas[0].H,
-		areas[1].X, areas[1].Y, areas[1].W, areas[1].H,
-		region.X, region.Y, region.W, region.H)
+		areas[1].X, areas[1].Y, areas[1].W, areas[1].H)
+	if region != nil {
+		fmt.Printf("sidebar=%d,%d,%d,%d\n", region.X, region.Y, region.W, region.H)
+	}
 	fmt.Printf("raster=%dx%d checks=%d failed=%d\n",
 		win.Raster().Width(), win.Raster().Height(), len(checks), failed)
 	if *dump != "" {

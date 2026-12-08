@@ -35,21 +35,19 @@ func Natural(n *Node) (w, h int) {
 	return n.NatW, n.NatH
 }
 
-var arrangeAll bool // a layout after a measure epoch change
-
-// ArrangeAll notes that the next layout arranges everything. A
-// measure epoch change (theme, scale, font) does this too: the
-// context's arrange epoch lags the measure epoch.
-
 // Arrange is bk_arrange: place the node; its class places its children.
 func Arrange(n *Node, x, y, w, h int) {
-	if !arrangeAll && n.Flags&NFArrange == 0 && n.X == x && n.Y == y && n.W == w && n.H == h {
+	ctx := n.Ctx()
+	all := ctx != nil && ctx.arrangeAll
+	if !all && n.Flags&NFArrange == 0 && n.X == x && n.Y == y && n.W == w && n.H == h {
 		return // nothing it places from changed
 	}
 	n.Flags &^= NFArrange
 	if n.Flags&NFEvents != 0 && (n.X != x || n.Y != y || n.W != w || n.H != h) {
 		n.Flags |= NFConfigured // reported after layout (Tk's <Configure>)
-		configurePending = true
+		if ctx != nil {
+			ctx.configurePending = true
+		}
 	}
 	n.X, n.Y, n.W, n.H = x, y, w, h
 	if n.Class.Arrange != nil {
@@ -57,11 +55,15 @@ func Arrange(n *Node, x, y, w, h int) {
 	}
 }
 
-// configurePending is bk_configure_pending.
-var configurePending bool
-
-// ConfigurePending is BK's global flag: events nodes report geometry.
-func ConfigurePending() bool { return configurePending }
+// ConfigurePending reports whether any context has geometry to report.
+func ConfigurePending() bool {
+	for _, c := range contexts {
+		if c.configurePending {
+			return true
+		}
+	}
+	return false
+}
 
 // damageMoved is damage_moved: the layout tags each node whose place
 // on screen changed — its old and new places are damaged, nothing else
@@ -116,7 +118,7 @@ func (ctx *Context) Layout() {
 	viewH := h - hh
 	ctx.ScrollY = clamp(ctx.ScrollY, 0, maxi(0, ch-viewH))
 	// a measure epoch change arranges everything, rect or no
-	arrangeAll = ctx.ArrangeEpoch != gEpoch
+	ctx.arrangeAll = ctx.ArrangeEpoch != gEpoch
 	ctx.ArrangeEpoch = gEpoch
 	if ctx.Root != nil {
 		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, maxi(ch, viewH))
@@ -127,7 +129,7 @@ func (ctx *Context) Layout() {
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
 	}
-	arrangeAll = false
+	ctx.arrangeAll = false
 	ctx.LayoutDirty = false
 	if oldContent != ch || oldScroll != ctx.ScrollY || oldHeader != hh {
 		ctx.damageGrown(track, 0) // the thumb moved

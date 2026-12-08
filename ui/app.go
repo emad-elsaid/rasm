@@ -32,8 +32,9 @@ type App struct {
 	Ctx    *kit.Context
 	Window *kit.Window
 
-	Raster *gpu.Raster // RenderRaster's kept frame buffer
-	closed bool
+	Raster       *gpu.Raster // RenderRaster's kept frame buffer
+	closed       bool
+	pendingClose bool
 }
 
 // NewApp builds the root column and its bound context. size is the
@@ -233,8 +234,12 @@ func (a *App) Open() *kit.Window {
 	if a == nil || a.Ctx == nil || a.closed {
 		return nil
 	}
-	if a.Window != nil && a.Window.IsOpen() {
-		return a.Window
+	if a.Window != nil {
+		if a.Window.IsOpen() {
+			return a.Window
+		}
+		a.Window.Free()
+		a.Window = nil
 	}
 	w := kit.NewWindow(a.Ctx, a.Title, a.Size[0], a.Size[1])
 	if w == nil {
@@ -251,6 +256,7 @@ func (a *App) Run() {
 		return
 	}
 	a.Window.Run()
+	a.finalizeClose()
 }
 
 // RunFor opens the window and runs the loop for at most d; d <= 0 runs
@@ -260,6 +266,7 @@ func (a *App) RunFor(d time.Duration) {
 		return
 	}
 	a.Window.RunFor(d)
+	a.finalizeClose()
 }
 
 // Close closes the window, stops event delivery and frees the context.
@@ -269,6 +276,20 @@ func (a *App) Close() {
 		return
 	}
 	a.closed = true
+	if a.Window != nil && a.Window.Running() {
+		a.pendingClose = true // free after the loop unwinds
+		a.Window.Quit()
+		return
+	}
+	a.finalizeClose()
+}
+
+// finalizeClose frees the window and context once no loop is running.
+func (a *App) finalizeClose() {
+	if a == nil || !a.closed {
+		return
+	}
+	a.pendingClose = false
 	if a.Window != nil {
 		a.Window.Free()
 		a.Window = nil

@@ -700,7 +700,10 @@ func MenuRowCount(menu *Node) int {
 
 // MenuRowRect is BK_menu_row_rect.
 func MenuRowRect(menu *Node, i int) Rect {
-	if menu != nil && menu.Class == pieClass {
+	if menu == nil {
+		return Rect{}
+	}
+	if menu.Class == pieClass {
 		return pieItemRect(menu, i)
 	}
 	ry, rh := menuRowGeom(menu, i)

@@ -371,7 +371,11 @@ func (ctx *Context) customTimer() {
 func (ctx *Context) customFrames() {
 	now := nowSeconds() + 0.002
 	ctx.inCustomFrame++
-	for _, c := range customs {
+	snapshot := append([]*customData(nil), customs...)
+	for _, c := range snapshot {
+		if !customRegistered(c) {
+			continue // freed by an earlier Frame callback
+		}
 		n := c.node
 		if !customLive(n, ctx) {
 			continue
@@ -393,6 +397,16 @@ func (ctx *Context) customFrames() {
 		}
 	}
 	ctx.inCustomFrame--
+}
+
+// customRegistered reports whether c is still in the registry.
+func customRegistered(c *customData) bool {
+	for _, x := range customs {
+		if x == c {
+			return true
+		}
+	}
+	return false
 }
 
 // customAnimating is bk_custom_animating.

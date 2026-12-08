@@ -4,6 +4,7 @@ package core
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -176,4 +177,9 @@ func TestExprSmoothstepNotesDivisionByZero(t *testing.T) {
 	// t = 1/0 is noted before the clamp hides it
 	_, status := expr.Eval(nil)
 	require.Equal(t, EvalDivByZero, status)
+}
+
+func TestExprDeepNestingRejected(t *testing.T) {
+	expr := ParseExpr(strings.Repeat("(", 2000)+"1"+strings.Repeat(")", 2000), nil)
+	require.False(t, expr.IsValid())
 }

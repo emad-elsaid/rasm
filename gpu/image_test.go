@@ -130,3 +130,12 @@ func TestEndFrameRegion(t *testing.T) {
 	r.EndFrame() // the full diff still finds it
 	require.Equal(t, [][4]int{{192, 192, 64, 32}}, r.Damage())
 }
+
+func TestDrawImageNearOneScaleNoOverread(t *testing.T) {
+	r := NewRaster(8, 8)
+	pm := &Pixmap{PX: make([]uint32, 4*4), W: 4, H: 4, Format: PixmapARGB}
+	// 4.00005 is inside the old 1e-4 heuristic; it must take the scaled path
+	require.NotPanics(t, func() {
+		r.DrawImage(0, 0, 4.00005, 4.00005, pm, nil, 1, 0)
+	})
+}

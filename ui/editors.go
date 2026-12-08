@@ -189,7 +189,13 @@ func colorRampSync(n *kit.Node) {
 // events (Bind installed Host.Emit).
 func uiDispatches(n *kit.Node) bool {
 	ctx := n.Ctx()
-	return ctx != nil && ctx.Host.Emit != nil
+	if ctx == nil {
+		return false
+	}
+	boundMu.Lock()
+	b, ok := bindings[ctx]
+	boundMu.Unlock()
+	return ok && b.active
 }
 
 // colorRampNotify runs the ColorRamp's OnChange path, if it has one.
@@ -664,6 +670,9 @@ func normalBallStore(n *kit.Node, value [3]float64) {
 
 // NormalBallValue is Python's NormalBall.value.
 func NormalBallValue(n *kit.Node) [3]float64 {
+	if n == nil {
+		return [3]float64{}
+	}
 	c, ok := kit.GetColor(n, "color")
 	if !ok {
 		return [3]float64{}

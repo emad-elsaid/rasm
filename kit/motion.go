@@ -1768,9 +1768,11 @@ func motionExit() {
 	animState.drivers = make(map[driverKey]*driver)
 	// motions still held keep no stale links
 	for _, e := range animState.objs {
-		for c := e.head; c != nil; c = c.onext {
+		for c := e.head; c != nil; {
+			next := c.onext
 			c.oprev, c.onext = nil, nil
 			c.olinked = false
+			c = next
 		}
 	}
 	animState.objs = make(map[any]*objEntry)

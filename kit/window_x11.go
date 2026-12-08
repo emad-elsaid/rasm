@@ -523,7 +523,17 @@ func (w *Window) Close() {
 	w.xid = 0
 	w.mu.Unlock()
 	if xid != 0 {
+		w.mu.Lock()
+		gc, cmap := w.gc, w.cmap
+		w.gc, w.cmap = 0, 0
+		w.mu.Unlock()
+		if gc != 0 {
+			xproto.FreeGC(w.conn, gc)
+		}
 		xproto.DestroyWindow(w.conn, xid)
+		if cmap != 0 {
+			xproto.FreeColormap(w.conn, cmap)
+		}
 		w.sync()
 	}
 	// close_window does not quit: Run ends when no window is open (keep-alive aside).
@@ -544,6 +554,16 @@ func (w *Window) Free() {
 	hostMu.Unlock()
 	w.readerStopOnce.Do(func() { close(w.readerStop) })
 	if w.conn != nil {
+		for _, c := range w.cursors {
+			if c != 0 {
+				xproto.FreeCursor(w.conn, c)
+			}
+		}
+		w.cursors = nil
+		if w.cursorFont != 0 {
+			xproto.CloseFont(w.conn, w.cursorFont)
+			w.cursorFont = 0
+		}
 		w.conn.Close()
 	}
 }
@@ -841,9 +861,17 @@ func (w *Window) WM(key string, a, b float64) {
 	case "transparent":
 		want := a != 0
 		if want != (w.depth == 32) {
+			wasViewable := false
+			if attrs, err := xproto.GetWindowAttributes(w.conn, xid).Reply(); err == nil && attrs != nil {
+				wasViewable = attrs.MapState == xproto.MapStateViewable
+			}
 			w.destroyXID()
 			if !w.createXID(want) {
 				return // no window: closed
+			}
+			if wasViewable {
+				xproto.MapWindow(w.conn, w.xid)
+				w.sync()
 			}
 			w.mu.Lock()
 			w.full = true
@@ -1116,7 +1144,7 @@ func (w *Window) RunFor(d time.Duration) {
 
 // Pump is BK_window_pump: handle what is pending and return the open windows.
 func (w *Window) Pump() int {
-	if w != nil {
+	if w != nil && !w.isRunning() {
 		w.pumpOne()
 	}
 	// C's pump turns every open window; Go keeps one connection per window
@@ -1127,11 +1155,25 @@ func (w *Window) Pump() int {
 	}
 	hostMu.Unlock()
 	for _, win := range all {
-		if win != w {
+		if win != w && !win.isRunning() {
 			win.pumpOne()
 		}
 	}
 	return openWindowCount()
+}
+
+// Running reports whether the window's loop is active.
+func (w *Window) Running() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.running
+}
+
+// isRunning reports whether the window's own loop owns its state.
+func (w *Window) isRunning() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.running
 }
 
 // pumpOne is one window's part of turn().
@@ -1545,9 +1587,11 @@ func (w *Window) present(all bool) {
 	rw, rh := w.raster.Width(), w.raster.Height()
 	rects := [][4]int{{0, 0, rw, rh}}
 	if !all {
-		if d := w.raster.Damage(); len(d) > 0 {
-			rects = d
+		d := w.raster.Damage()
+		if len(d) == 0 {
+			return // nothing changed: no upload
 		}
+		rects = d
 	}
 	for _, rc := range rects {
 		w.putImage(pixels, rw, rh, xid, gc, depth, rc)
@@ -2011,6 +2055,7 @@ func (w *Window) clipGet() (string, bool) {
 		wait = make(chan struct{})
 		w.clipWait = wait
 		w.clipPending = true
+		w.clipForeign, w.clipForeignOK = "", false // never serve the previous owner
 	}
 	w.mu.Unlock()
 	if !pending {

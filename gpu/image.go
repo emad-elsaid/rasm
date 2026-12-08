@@ -61,13 +61,23 @@ func yuvArgb(k *[5]int, y, u, v int) uint32 {
 // 0xAARRGGBB into dst (img.W entries per row): a copy, or NV12 converted
 // the way drawing converts it.
 func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
+	if img == nil || img.W <= 0 || img.H <= 0 || y0 < 0 || rows < 0 ||
+		y0+rows > img.H || len(dst) < img.W*rows {
+		return
+	}
 	if img.Format == PixmapARGB {
+		if len(img.PX) < img.W*img.H {
+			return
+		}
 		copy(dst[:img.W*rows], img.PX[y0*img.W:y0*img.W+img.W*rows])
 		return
 	}
 	k := &kYuv[0]
 	if img.Format == PixmapNV12BT709 {
 		k = &kYuv[1]
+	}
+	if len(img.NV12) < img.W*img.H*3/2 {
+		return
 	}
 	yp := img.NV12[:img.W*img.H]
 	uv := img.W * img.H
@@ -187,7 +197,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	}
 	kx, ky := sw/w, sh/h
 	// 1:1 on whole pixels: a copy with blending
-	if absf(kx-1) < 1e-4 && absf(ky-1) < 1e-4 && x == floorf(x) && y == floorf(y) &&
+	if w == sw && h == sh && x == floorf(x) && y == floorf(y) &&
 		sx == floorf(sx) && sy == floorf(sy) {
 		for py := y0; py < y1; py++ {
 			row := r.pix[py*r.w : py*r.w+r.w]
@@ -250,7 +260,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 	iw := img.W
 	uv := iw * img.H
 	kx, ky := sw/w, sh/h
-	if absf(kx-1) < 1e-4 && absf(ky-1) < 1e-4 && x == floorf(x) && y == floorf(y) &&
+	if w == sw && h == sh && x == floorf(x) && y == floorf(y) &&
 		sx == floorf(sx) && sy == floorf(sy) {
 		// 1:1: one luma sample and its chroma pair per pixel
 		ox, oy := int(sx)-int(x), int(sy)-int(y)

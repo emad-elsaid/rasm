@@ -64,6 +64,9 @@ func texGet(id int) *texture {
 // texCopy copies a w x h block into the texture at x, y, clipped, moving
 // the source along.
 func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
+	if pitch <= 0 || len(src) < (h-1)*pitch+w*4 {
+		return
+	}
 	if x < 0 {
 		src = src[(-x)*4:]
 		w += x

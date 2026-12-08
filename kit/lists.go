@@ -457,8 +457,8 @@ func listMarked(n *Node, row int) bool {
 }
 
 func listMark(n *Node, row int, on bool) {
-	if row < 0 {
-		return
+	if row < 0 || row >= len(n.Items.V) {
+		return // marks beyond the rows are meaningless (and unbounded)
 	}
 	if row >= len(n.Marks) {
 		count := maxi(row+1, len(n.Items.V))
@@ -846,8 +846,12 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 	for _, root := range t.roots {
 		if !root.promoting {
 			treeClearItems(root, n) // a root staying keeps its hidden cache
-		}
-		if root.ref != nil {
+			if root.ref != nil {
+				release(root.ref)
+			} else {
+				TreeItemFree(root) // ref-less roots have no hook to release them
+			}
+		} else if root.ref != nil {
 			release(root.ref)
 		}
 	}

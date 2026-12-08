@@ -335,7 +335,8 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	if stride <= 0 {
 		stride = w * 4
 	}
-	if stride < w*4 || len(rgba) < (h-1)*stride+w*4 {
+	if int64(stride) < int64(w)*4 ||
+		int64(len(rgba)) < int64(h-1)*int64(stride)+int64(w)*4 {
 		return nil
 	}
 	ib := NewImBuf(w, h, 1)
@@ -1282,7 +1283,7 @@ func decodeGIF(data []byte) *ImBuf {
 			}
 		}
 		copy(ib.frameSlice(i), canvas)
-		if i < len(g.Delay) {
+		if ib.Delays != nil && i < len(g.Delay) {
 			ib.Delays[i] = animDelay(g.Delay[i] * 10)
 		}
 		prevDisposal = gif.DisposalNone
@@ -1485,6 +1486,10 @@ func decodeWebPAnim(data []byte) *ImBuf {
 		if fimg == nil {
 			return nil
 		}
+		if fr.w <= 0 || fr.h <= 0 || fr.x < 0 || fr.y < 0 ||
+			fr.x+fr.w > w || fr.y+fr.h > h || fimg.X < fr.w || fimg.Y < fr.h {
+			return nil // the frame must fit its canvas and its bitmap
+		}
 		blend := fr.flags&0x02 == 0 // bit1: no-blend
 		for yy := 0; yy < fr.h; yy++ {
 			cy := fr.y + yy
@@ -1505,7 +1510,9 @@ func decodeWebPAnim(data []byte) *ImBuf {
 			}
 		}
 		copy(ib.frameSlice(i), canvas)
-		ib.Delays[i] = animDelay(fr.duration)
+		if ib.Delays != nil {
+			ib.Delays[i] = animDelay(fr.duration)
+		}
 		prevDispose = fr.flags&0x01 != 0 // bit0: dispose to background
 		prev = fr
 	}

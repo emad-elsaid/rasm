@@ -306,6 +306,15 @@ func moveArea(tpl, dst *kit.Node) {
 		return
 	}
 	dst.Text = tpl.Text
+	dst.Desc = tpl.Desc
+	dst.Weight = tpl.Weight
+	dst.Fill = tpl.Fill
+	const keep = kit.NFVisible | kit.NFEnabled | kit.NFEvents | kit.NFViewEvents
+	dst.Flags = dst.Flags&^keep | tpl.Flags&keep
+	if tpl.Ref != nil { // callbacks attached to the template follow it
+		dst.SetRef(tpl.Ref)
+		tpl.SetRef(nil)
+	}
 	for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
 		dst.Add(c)
 	}

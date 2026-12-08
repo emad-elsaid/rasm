@@ -30,8 +30,12 @@ func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
 	if factor != nil {
 		f = *factor
 	}
-	kit.SetNum(left, "weight", f)
-	kit.SetNum(right, "weight", 1-f)
+	if left != nil {
+		kit.SetNum(left, "weight", f)
+	}
+	if right != nil {
+		kit.SetNum(right, "weight", 1-f)
+	}
 	return newStack("split", o, []*kit.Node{left, right})
 }
 
@@ -170,6 +174,8 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
+		} else {
+			n.Add(Column(StackOpts{})) // keep title/page indices aligned
 		}
 	}
 	if o.Current != 0 {
@@ -249,6 +255,8 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
+		} else {
+			n.Add(Column(StackOpts{}))
 		}
 	}
 	if o.Current != 0 {

@@ -316,6 +316,8 @@ func RampGet(n *Node, i int, pos *float32, rgba *[4]float32) {
 // RampSet is BK_ramp_set.
 func RampSet(n *Node, pos []float32, rgba [][4]float32, count int) {
 	d := rampOf(n)
+	count = mini(count, len(pos))
+	count = mini(count, len(rgba))
 	d.n = maxi(0, mini(count, rampMax))
 	for i := 0; i < d.n; i++ {
 		d.pos[i] = clampf(pos[i], 0, 1)

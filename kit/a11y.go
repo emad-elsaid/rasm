@@ -822,6 +822,19 @@ func a11yCtxFree(ctx *Context) {
 	if a == nil {
 		return
 	}
+	// widgets keep neither a stale holder nor a rejected holder slot
+	var walk func(*Node)
+	walk = func(n *Node) {
+		if n == nil {
+			return
+		}
+		a11yNodeFree(n)
+		for _, k := range n.Kids {
+			walk(k)
+		}
+	}
+	walk(ctx.Root)
+	walk(ctx.Header)
 	a.nodes, a.src, a.mapn = nil, nil, nil
 	a.focus = nil
 	ctx.a11y = nil

@@ -145,8 +145,8 @@ func GetFuzzyMatchErrors(query, full string) int {
 	querySize := countCodePoints(query)
 	fullSize := countCodePoints(full)
 
-	// a single character that is not in the string is not a match
-	if querySize == 1 {
+	// an empty query (or string) and a single absent character do not match
+	if querySize == 0 || fullSize == 0 || querySize == 1 {
 		return -1
 	}
 

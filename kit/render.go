@@ -11,6 +11,7 @@ package kit
 import (
 	"fmt"
 	"os"
+	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -33,8 +34,14 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
+// renderMu serializes frames: the kit's draw state (Active, clip stack) is
+// process-global, so two window loops must not draw at once.
+var renderMu sync.Mutex
+
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
+	renderMu.Lock()
+	defer renderMu.Unlock()
 	outer := Active
 	regions := ctx.renderFrame(r, w, h, full)
 	Active = outer
@@ -190,6 +197,10 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	sw := int((maxW-minW)*(float32(alpha)/255.0) + minW)
 	xmax := area.Xmax - int(0.1*float32(Unit()))
 	track = R(xmax-sw, top, sw, viewH)
+	if contentH <= 0 {
+		return track, Rect{}
+	}
+	scroll = clampi(scroll, 0, contentH)
 	thumbMin := 30 * scaleFac
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)

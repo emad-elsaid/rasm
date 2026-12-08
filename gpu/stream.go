@@ -128,6 +128,9 @@ func arcSegs(rad float32) int {
 // roundedPath samples a rounded box outline in order: four arcs joined by
 // the straight edges, y down. Square corners keep their exact point.
 func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
+	if w <= 0 || h <= 0 {
+		return nil
+	}
 	rad = clampf(rad, 0, fminf(w, h)*0.5)
 	var rr [4]float32
 	if corners&CornerTopLeft != 0 {
@@ -503,7 +506,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	segs := arcSegs(fmaxf(rad, radi))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
-	if hasInner && w-2*px1 <= 0 {
+	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
 		hasInner = false
 	}
 	if hasEmboss {
@@ -522,6 +525,11 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 			var cells streamBatch
 			iw, ih := w-2*px1, h-2*px1
 			ix, iy := x+px1, y+px1
+			if cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih); ok {
+				ix, iy, iw, ih = float32(cx0), float32(cy0), float32(cx1-cx0), float32(cy1-cy0)
+			} else {
+				iw, ih = 0, 0
+			}
 			// one cell per pixel, so the 8 px checker reaches the rounded edge;
 			// the mean base above covers the sub-pixel fringe
 			for sy := iy; sy < iy+ih; sy++ {
@@ -842,6 +850,9 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 	gy0 := int(floorf(cy - radius))
 	gx1 := int(ceilf(cx + radius))
 	gy1 := int(ceilf(cy + radius))
+	if x0, y0, x1, y1, ok := r.clipBox(float32(gx0), float32(gy0), float32(gx1), float32(gy1)); ok {
+		gx0, gy0, gx1, gy1 = x0, y0, x1, y1
+	}
 	var b streamBatch
 	for gy := gy0; gy < gy1; gy++ {
 		for gx := gx0; gx < gx1; gx++ {

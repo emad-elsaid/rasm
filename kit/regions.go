@@ -33,6 +33,9 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 	for i := 0; i < len(s); i++ {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
+	for i := 0; i < len(fontFamily); i++ {
+		h = (h ^ uint64(fontFamily[i])) * 1099511628211
+	}
 	h = (h ^ uint64(size*64)) * 1099511628211
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	h = (h ^ uint64(rgb)) * 1099511628211
@@ -183,7 +186,7 @@ func sidebarTabRects(n *Node) ([]Rect, []string) {
 func sidebarTabAt(n *Node, x, y int) int {
 	rects, _ := sidebarTabRects(n)
 	for i, r := range rects {
-		if x >= r.Xmin && y >= r.Ymin && y < r.Ymax {
+		if x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax {
 			return i
 		}
 	}

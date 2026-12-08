@@ -77,6 +77,9 @@ type Context struct {
 	TipShown   int
 	TipRect    Rect
 
+	arrangeAll       bool // arrange every node this pass
+	configurePending bool // a <Configure> is waiting
+
 	// damage bookkeeping
 	LayoutDirty  bool
 	ArrangeEpoch int // the measure epoch this context last arranged at

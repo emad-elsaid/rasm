@@ -36,6 +36,7 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	if len(o.Icons) > 0 {
 		kit.SetStrs(n, "icons", o.Icons)
 	}
+	value = miniInt(value, len(items)-1)
 	kit.SetNum(n, "value", float64(value))
 	if o.OnChange != nil || o.OnRename != nil {
 		cb, ren := o.OnChange, o.OnRename
@@ -359,6 +360,19 @@ func colName(columns []string, i int) string {
 	return itoa(i)
 }
 
+func miniInt(v, hi int) int {
+	if hi < 0 {
+		return 0
+	}
+	if v < 0 {
+		return 0
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
 func itoa(i int) string {
 	if i == 0 {
 		return "0"
@@ -477,6 +491,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	if len(icons) > 0 {
 		kit.SetStrs(n, "icons", icons)
 	}
+	value = miniInt(value, len(items)-1)
 	kit.SetNum(n, "value", float64(value))
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate
@@ -511,7 +526,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	gap := float64(n.W-cols*t) / float64(cols+1)
 	r, c := i/cols, i%cols
 	x := roundTo(float64(n.X) + gap + float64(c)*(float64(t)+gap))
-	return kit.R(x, n.Y+pad+r*(t+pad), t, t)
+	return kit.R(x, n.Y+pad+(r-n.Scroll)*(t+pad), t, t)
 }
 
 // GridRowCount is Python's GridView rows of height.
@@ -627,7 +642,7 @@ func SetFileBrowserDirectory(n *kit.Node, path string) {
 		return
 	}
 	path = expandUser(path)
-	if path != FileBrowserDirectory(n) {
+	if strings.TrimSuffix(path, "/") != strings.TrimSuffix(FileBrowserDirectory(n), "/") {
 		kit.SetStr(n, "dir", path)
 	}
 }

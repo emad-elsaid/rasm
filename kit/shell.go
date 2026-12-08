@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "sync"
+
 // Shell feature bits, BK_SHELL_*.
 const (
 	ShellFeatureTray = 1 << iota
@@ -36,6 +38,8 @@ type Tray struct {
 	menu    []MenuItem
 }
 
+var shellMu sync.Mutex
+
 var shellState = struct {
 	appID  string
 	cb     ShellCallbacks
@@ -50,14 +54,22 @@ func ShellSetAppID(id string) {
 	if id == "" {
 		return
 	}
+	shellMu.Lock()
 	shellState.appID = id
+	shellMu.Unlock()
 }
 
 // ShellAppID is bk_shell_app_id: "" before it is set.
-func ShellAppID() string { return shellState.appID }
+func ShellAppID() string {
+	shellMu.Lock()
+	defer shellMu.Unlock()
+	return shellState.appID
+}
 
 // ShellSetCallbacks is BK_shell_set_callbacks: copied, nil clears.
 func ShellSetCallbacks(cb *ShellCallbacks) {
+	shellMu.Lock()
+	defer shellMu.Unlock()
 	if cb == nil {
 		shellState.cb = ShellCallbacks{}
 		return
@@ -66,8 +78,11 @@ func ShellSetCallbacks(cb *ShellCallbacks) {
 }
 
 func shellEmit(tray *Tray, kind int, ref any, a, b float64) {
-	if shellState.cb.Emit != nil {
-		shellState.cb.Emit(shellState.cb.Data, tray, kind, ref, a, b)
+	shellMu.Lock()
+	cb := shellState.cb
+	shellMu.Unlock()
+	if cb.Emit != nil {
+		cb.Emit(cb.Data, tray, kind, ref, a, b)
 	}
 }
 
@@ -135,6 +150,8 @@ func ShellAddRecent(path string) int {
 	if path == "" {
 		return 0
 	}
+	shellMu.Lock()
+	defer shellMu.Unlock()
 	for i, p := range shellState.recent {
 		if p == path {
 			shellState.recent = append(shellState.recent[:i], shellState.recent[i+1:]...)
@@ -150,8 +167,14 @@ func ShellAddRecent(path string) int {
 
 // RecentFiles is a copy of the in-memory recent list, newest first.
 func RecentFiles() []string {
+	shellMu.Lock()
+	defer shellMu.Unlock()
 	return append([]string(nil), shellState.recent...)
 }
 
 // ClearRecentFiles empties the in-memory recent list.
-func ClearRecentFiles() { shellState.recent = nil }
+func ClearRecentFiles() {
+	shellMu.Lock()
+	shellState.recent = nil
+	shellMu.Unlock()
+}

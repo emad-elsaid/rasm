@@ -411,7 +411,7 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	}})
 	ctx.Host.Emit(tree, kit.EvToggle, row, -1, 1)
 	require.Equal(t, "lock", col, "Python's columns[-1]")
-	require.True(t, row.Toggles["lock"])
+	require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
 }
 
 func TestNodeEditorReplaceWithNewBeforeOld(t *testing.T) {

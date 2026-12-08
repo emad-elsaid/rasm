@@ -524,7 +524,7 @@ func SoundPause(s *Sound) {
 
 // SoundSeek is BK_sound_seek: clamped to the duration when it is known.
 func SoundSeek(s *Sound, seconds float64) {
-	if s == nil {
+	if s == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return
 	}
 	t := 0.0

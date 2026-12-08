@@ -91,8 +91,10 @@ func MenuBar(o MenuBarOpts, menus ...*kit.Node) *kit.Node {
 		n.Add(m)
 	}
 	for _, c := range o.Right {
-		kit.SetNum(c, "weight", 0)
-		n.Add(c)
+		if c != nil {
+			kit.SetNum(c, "weight", 0)
+			n.Add(c)
+		}
 	}
 	return n
 }

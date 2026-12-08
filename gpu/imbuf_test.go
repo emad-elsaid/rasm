@@ -355,3 +355,15 @@ func TestScaledGIFKeepsLoops(t *testing.T) {
 	require.NotNil(t, ib)
 	require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
 }
+
+func TestSingleFrameGIFNoPanic(t *testing.T) {
+	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+	p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+	for i := range p.Pix {
+		p.Pix[i] = 1
+	}
+	var buf bytes.Buffer
+	require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{p}, Delay: []int{5}}))
+	ib := Decode(buf.Bytes(), 0, 0)
+	require.NotNil(t, ib, "a static GIF decodes")
+}
