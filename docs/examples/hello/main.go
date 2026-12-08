@@ -6,6 +6,7 @@ import (
 )
 
 func main() {
+	// #region hello
 	app := ui.NewApp("Hello", [2]int{380, 170}, ui.AppOpts{
 		Padding: ui.Ptr(18),
 		Spacing: ui.Ptr(12),
@@ -14,4 +15,5 @@ func main() {
 		ui.Button("Click me", ui.ButtonOpts{OnClick: func() {}}),
 	)
 	example.Run(app, "hello", 380, 170)
+	// #endregion hello
 }

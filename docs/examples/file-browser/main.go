@@ -1,0 +1,38 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
+func main() {
+	dir := filepath.Join(os.TempDir(), "opencode", "bui-docs-files")
+	_ = os.RemoveAll(dir)
+	_ = os.MkdirAll(filepath.Join(dir, "Projects"), 0o755)
+	now := time.Now()
+	for _, f := range []struct {
+		name string
+		size int
+	}{
+		{"scene.blend", 2_400_000},
+		{"notes.txt", 1_240},
+		{"render.png", 480_000},
+	} {
+		_ = os.WriteFile(filepath.Join(dir, f.name), make([]byte, f.size), 0o644)
+		_ = os.Chtimes(filepath.Join(dir, f.name), now, now)
+	}
+
+	// #region file-browser
+	browser := ui.FileBrowser(dir, ui.FileBrowserOpts{
+		Mode:     kit.FBModeOpen,
+		Multiple: true,
+		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
+	})
+	// #endregion file-browser
+	example.Show("file-browser", 760, 420, browser)
+}

@@ -6,6 +6,7 @@ import (
 )
 
 func main() {
+	// #region data-views
 	list := ui.ListView([]string{"Cube", "Camera", "Light", "Mesh", "Empty"}, 0, ui.ListViewOpts{
 		Rows:  5,
 		Icons: []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA", "EMPTY_DATA"},
@@ -42,5 +43,6 @@ func main() {
 		Padding: ui.Ptr(16),
 		Spacing: ui.Ptr(10),
 	}, row)
+	// #endregion data-views
 	example.Run(app, "data-views", 920, 340)
 }

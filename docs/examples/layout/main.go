@@ -6,6 +6,7 @@ import (
 )
 
 func main() {
+	// #region layout
 	form := ui.Column(ui.StackOpts{},
 		ui.Row(ui.StackOpts{},
 			ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
@@ -22,5 +23,6 @@ func main() {
 	},
 		ui.Panel("Settings", ui.PanelOpts{}, form),
 	)
+	// #endregion layout
 	example.Run(app, "layout", 480, 250)
 }

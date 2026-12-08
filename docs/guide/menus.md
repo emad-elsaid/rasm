@@ -5,20 +5,8 @@ item list and wires the callbacks.
 
 ## Menu bar and pulldowns
 
-```go
-file := ui.MenuButton("File", []ui.MenuItem{
-	{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: newFile},
-	{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O", OnClick: openFile},
-	ui.MenuSeparator(),
-	{Text: "Quit", Icon: "X", OnClick: quit},
-}, ui.MenuButtonOpts{})
-
-bar := ui.MenuBar(ui.MenuBarOpts{
-	Right: []*kit.Node{
-		ui.Label("ready", ui.LabelOpts{}),
-	},
-}, file)
-```
+::: example menus
+:::
 
 `MenuBar` places its menu buttons on the left and `Right` components on the
 right edge. A `MenuButton` opens its popup when clicked.
@@ -47,18 +35,8 @@ the named helper.
 
 ## Menus from code
 
-```go
-ui.MenuShow(app.Ctx, nil, []ui.MenuItem{
-	{Text: "One"},
-	{Text: "Two"},
-}, ui.MenuOpts{
-	Title: "From code",
-	At:    &[2]int{900, 40},
-	OnPick: func(text string) {
-		fmt.Println("picked", text)
-	},
-})
-```
+::: example menu-open
+:::
 
 With `At == nil` the menu opens below `owner`. With no owner, use `At` or the
 pointer position. `ctx.ClosePopups()` closes any open menu or popup.

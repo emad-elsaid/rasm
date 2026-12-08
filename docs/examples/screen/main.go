@@ -7,6 +7,7 @@ import (
 )
 
 func main() {
+	// #region screen
 	left := ui.Area("3D Viewport",
 		ui.Column(ui.StackOpts{},
 			ui.Label("Viewport body", ui.LabelOpts{}),
@@ -52,5 +53,6 @@ func main() {
 		Padding: ui.Ptr(10),
 		Spacing: ui.Ptr(6),
 	}, screen)
+	// #endregion screen
 	example.Run(app, "screen", 820, 420)
 }

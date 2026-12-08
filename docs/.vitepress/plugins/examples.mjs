@@ -1,4 +1,4 @@
-// Expands "::: example <name>" into the runnable source and its render.
+// Expands "::: example <name>" into the usage region and its render.
 // Fenced code blocks are skipped, so the directive can be documented.
 export function examplesPlugin() {
   return {
@@ -31,8 +31,16 @@ export function examplesPlugin() {
         if (!fenceChar) {
           const open = line.match(/^::: example ([a-z0-9-]+)\s*$/)
           if (open && i + 1 < lines.length && /^:::\s*$/.test(lines[i + 1])) {
-            out.push(`<<< @/examples/${open[1]}/main.go`, '')
-            out.push(`<RenderedImage name="${open[1]}" />`)
+            const name = open[1]
+            out.push(
+              '<div class="example">',
+              '',
+              `<<< @/examples/${name}/main.go#${name}`,
+              '',
+              `<RenderedImage name="${name}" />`,
+              '',
+              '</div>',
+            )
             i++
             changed = true
             continue

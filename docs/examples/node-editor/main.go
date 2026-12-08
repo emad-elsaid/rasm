@@ -7,6 +7,7 @@ import (
 )
 
 func main() {
+	// #region node-editor
 	in := 0.5
 	value := ui.GraphNode("Value", ui.GraphNodeOpts{
 		Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
@@ -41,5 +42,6 @@ func main() {
 		Padding: ui.Ptr(12),
 		Spacing: ui.Ptr(8),
 	}, editor)
+	// #endregion node-editor
 	example.Run(app, "node-editor", 760, 340)
 }

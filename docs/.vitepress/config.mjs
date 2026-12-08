@@ -28,6 +28,7 @@ export default defineConfig({
             { text: 'What is bui-go?', link: '/guide/introduction' },
             { text: 'Installation', link: '/guide/installation' },
             { text: 'Quick Start', link: '/guide/quick-start' },
+            { text: 'Visual Tour', link: '/guide/tour' },
             { text: 'Mental Model', link: '/guide/mental-model' },
           ],
         },

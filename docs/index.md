@@ -10,6 +10,9 @@ hero:
       text: Get Started
       link: /guide/introduction
     - theme: alt
+      text: Visual Tour
+      link: /guide/tour
+    - theme: alt
       text: See Examples
       link: /guide/examples
 

@@ -53,4 +53,5 @@ GPL-3.0-or-later. This is a derivative of GPL code from Blender and BUI.
 
 - [Installation](/guide/installation)
 - [Quick Start](/guide/quick-start)
+- [Visual Tour](/guide/tour)
 - [Mental Model](/guide/mental-model)

@@ -60,7 +60,9 @@ Open the PNG and compare it with the widget checks printed on stdout. The
 
 Some guide pages show a highlighted code block followed by its rendered image.
 The code is a real program under `docs/examples/<name>/main.go`; the image is
-`docs/public/examples/<name>.png`.
+`docs/public/examples/<name>.png`. The directive imports a `// #region <name>`
+block from that file, so the page shows only the usage code, not the whole
+program.
 
 Add one:
 
@@ -75,10 +77,10 @@ import (
 )
 
 func main() {
-	app := ui.NewApp("Name", [2]int{480, 320}, ui.AppOpts{},
-		ui.Label("Hello", ui.LabelOpts{}),
-	)
-	example.Run(app, "name", 480, 320)
+	// #region name
+	label := ui.Label("Hello", ui.LabelOpts{})
+	// #endregion name
+	example.Show("name", 320, 120, label)
 }
 ```
 
@@ -101,7 +103,8 @@ go run ./cmd/docsexamples -only name
 npm run build
 ```
 
-`example.Run` opens the window when you run the program directly, and renders
-the PNG when `BUI_DOCS_RENDER` is set. Images are committed, so regenerate them
-whenever an example changes. The generator also accepts no flags to rebuild
-every example.
+`example.Show` wraps the children in a padded app; `example.Run` does the same
+for a custom `ui.NewApp` tree. Both open the window when you run the program
+directly, and render the PNG when `BUI_DOCS_RENDER` is set. Images are
+committed, so regenerate them whenever an example changes. The generator also
+accepts no flags to rebuild every example.

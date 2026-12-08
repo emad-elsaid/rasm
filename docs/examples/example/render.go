@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
 )
@@ -22,6 +23,15 @@ func Run(app *ui.App, name string, w, h int) {
 	Save(app, name, w, h)
 }
 
+// Show wraps children in a padded app, then runs or renders it.
+func Show(name string, w, h int, children ...*kit.Node) {
+	app := ui.NewApp(name, [2]int{w, h}, ui.AppOpts{
+		Padding: ui.Ptr(16),
+		Spacing: ui.Ptr(10),
+	}, children...)
+	Run(app, name, w, h)
+}
+
 // Save renders app at w x h and writes docs/public/examples/<name>.png.
 func Save(app *ui.App, name string, w, h int) {
 	kit.SetTheme("dark")
@@ -32,6 +42,11 @@ func Save(app *ui.App, name string, w, h int) {
 	if r == nil {
 		panic("example: no raster")
 	}
+	SaveRaster(r, name)
+}
+
+// SaveRaster writes an already-rendered frame.
+func SaveRaster(r *gpu.Raster, name string) {
 	_, file, _, ok := runtime.Caller(1)
 	if !ok {
 		panic("example: no caller")

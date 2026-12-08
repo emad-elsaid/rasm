@@ -6,6 +6,7 @@ import (
 )
 
 func main() {
+	// #region widgets
 	row1 := ui.Row(ui.StackOpts{},
 		ui.Button("Button", ui.ButtonOpts{OnClick: func() {}}),
 		ui.Checkbox("Check", true, ui.CheckOpts{}),
@@ -33,5 +34,6 @@ func main() {
 			ui.Meter(0.7, ui.MeterOpts{Low: ui.Ptr(0.2), High: ui.Ptr(0.8)}),
 		),
 	)
+	// #endregion widgets
 	example.Run(app, "widgets", 620, 360)
 }

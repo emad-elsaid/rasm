@@ -1,3 +1,15 @@
+.example {
+  margin: 1.25rem 0 1.75rem;
+}
+
+.example > .language-go {
+  margin: 0;
+}
+
+.example .rendered-image {
+  margin: 0.75rem 0 0;
+}
+
 .rendered-image {
   margin: 1.25rem 0 1.75rem;
   text-align: center;

@@ -12,6 +12,9 @@ behavior-fidelity with upstream where feasible.
 The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
 events, data views, node editor, screens, theming and testing.
 
+New to the library? Start with the **Visual Tour**: one label, then one new
+concept per step, every step with its source and rendered image.
+
 ```bash
 cd docs
 npm install

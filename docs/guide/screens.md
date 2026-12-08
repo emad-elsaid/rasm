@@ -75,18 +75,8 @@ ui.RegionMaxSize(node)
 
 ## Side tabs and sidebar
 
-```go
-tabs := ui.SideTabs([]ui.SideTab{
-	{Icon: "OBJECT_DATAMODE", Title: "Object", Page: objectPage},
-	{Icon: "MODIFIER", Title: "Modifiers", Page: modifierPage},
-	{Icon: "MATERIAL", Title: "Material", Page: materialPage, Group: true},
-}, ui.TabsOpts{})
-
-sidebar := ui.Sidebar([]*kit.Node{
-	ui.Panel("Object", ui.PanelOpts{Category: "Object"}, objectFields),
-	ui.Panel("Modifiers", ui.PanelOpts{Category: "Modifiers"}, modifierFields),
-}, ui.SidebarOpts{Current: 0})
-```
+::: example sidetabs
+:::
 
 `SideTabs` is the icon strip; `Sidebar` groups panels under categories and
 draws rotated category labels.
