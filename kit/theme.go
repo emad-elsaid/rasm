@@ -111,14 +111,8 @@ func themeEnvInit() {
 	if env == "" {
 		return
 	}
-	if setRegisteredTheme(env) {
-		return
-	}
-	t := themeFromName(env)
-	if t >= 0 && (t == 1) != ThemeIsLight() {
+	if t := themeFromName(env); t > 0 { // C applies only a non-default preset
 		themeFrom(t)
-	} else if t < 0 {
-		themeLight = false // the default is dark
 	}
 }
 

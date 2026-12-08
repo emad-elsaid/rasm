@@ -399,3 +399,17 @@ func TestTextVMetricsUseOS2Gap(t *testing.T) {
 	require.InDelta(t, float32(d)/upem, descent, 1e-6)
 	require.InDelta(t, float32(tg)/upem, gap, 1e-6, "OS/2 typo line gap")
 }
+
+func TestGenericAndProbedFamilyFiles(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	dir := t.TempDir()
+	serif := writeFont(t, dir, "DejaVuSerif.ttf", data)
+	probe := writeFont(t, dir, "MyFont.ttf", data)
+	useFontDirs(t, dir)
+	t.Setenv("BUI_FONT", "")
+	flushFontCaches()
+
+	require.Equal(t, serif, resolveFonts("serif", 0)[0].path, "g_families serif")
+	require.Equal(t, probe, resolveFonts("MyFont", 0)[0].path, "<Family>.ttf probe")
+}

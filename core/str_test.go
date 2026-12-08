@@ -111,3 +111,10 @@ func TestCursorStepBounds(t *testing.T) {
 	require.Equal(t, 0, start)
 	require.Equal(t, 3, end)
 }
+
+func TestStrCasecmpSignedBytes(t *testing.T) {
+	// C char is signed: 0xC3 < 'z'
+	require.Less(t, StrCasecmp("é", "z"), 0)
+	require.Greater(t, StrCasecmp("z", "é"), 0)
+	require.Less(t, StrcasecmpNatural("é", "z"), 0)
+}

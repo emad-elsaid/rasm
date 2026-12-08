@@ -124,6 +124,12 @@ func TestExprErrorStatuses(t *testing.T) {
 	_, status = expr.Eval(nil)
 	require.Equal(t, EvalMathError, status)
 
+	// overflow is not an error under Linux hardware flags
+	expr = ParseExpr("exp(1000)", nil)
+	result, status = expr.Eval(nil)
+	require.Equal(t, EvalSuccess, status)
+	require.True(t, math.IsInf(result, 1))
+
 	// a folded error is not folded away: the op survives
 	expr = ParseExpr("1/0 + 0", nil)
 	require.False(t, expr.IsConstant())

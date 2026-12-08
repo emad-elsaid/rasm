@@ -142,6 +142,75 @@ func findFontFile(name string) string {
 	return path
 }
 
+// Generic substitutes from g_families: mono and serif by file name.
+var genericFiles = []struct {
+	names string
+	files [4]string
+}{
+	{
+		"|mono|monospace|ui-monospace|tkfixedfont|courier|courier new|consolas|menlo|dejavu sans mono|liberation mono|",
+		[4]string{
+			"consola.ttf|DejaVuSansMono.ttf|LiberationMono-Regular.ttf|NotoSansMono-Regular.ttf|Menlo.ttc|cour.ttf",
+			"consolab.ttf|DejaVuSansMono-Bold.ttf|LiberationMono-Bold.ttf|NotoSansMono-Bold.ttf|courbd.ttf",
+			"consolai.ttf|DejaVuSansMono-Oblique.ttf|LiberationMono-Italic.ttf|couri.ttf",
+			"consolaz.ttf|DejaVuSansMono-BoldOblique.ttf|LiberationMono-BoldItalic.ttf|courbi.ttf",
+		},
+	},
+	{
+		"|serif|ui-serif|times|times new roman|georgia|dejavu serif|liberation serif|",
+		[4]string{
+			"times.ttf|DejaVuSerif.ttf|LiberationSerif-Regular.ttf|NotoSerif-Regular.ttf|Times New Roman.ttf|Times.ttc",
+			"timesbd.ttf|DejaVuSerif-Bold.ttf|LiberationSerif-Bold.ttf|NotoSerif-Bold.ttf|Times New Roman Bold.ttf",
+			"timesi.ttf|DejaVuSerif-Italic.ttf|LiberationSerif-Italic.ttf|NotoSerif-Italic.ttf|Times New Roman Italic.ttf",
+			"timesbi.ttf|DejaVuSerif-BoldItalic.ttf|LiberationSerif-BoldItalic.ttf|NotoSerif-BoldItalic.ttf|Times New Roman Bold Italic.ttf",
+		},
+	},
+}
+
+// genericSource is g_families' face_from_files for mono/serif names.
+func genericSource(name string, style int) *fontSource {
+	for _, g := range genericFiles {
+		if !familyListed(g.names, name) {
+			continue
+		}
+		want := style & (FontBold | FontItalic)
+		if want != 0 {
+			if path := firstFile(g.files[want]); path != "" {
+				return &fontSource{family: name, flags: want, path: path}
+			}
+		}
+		if path := firstFile(g.files[0]); path != "" {
+			return &fontSource{family: name, flags: 0, path: path}
+		}
+		return nil
+	}
+	return nil
+}
+
+// firstFile is face_from_files: the first listed name a font folder has.
+func firstFile(list string) string {
+	for _, name := range strings.Split(list, "|") {
+		if name == "" {
+			continue
+		}
+		if path := findFontFile(name); path != "" {
+			return path
+		}
+	}
+	return ""
+}
+
+// familyFileProbe is face_lookup step 5's "<Family>.ttf" probes.
+func familyFileProbe(name string, style int) *fontSource {
+	squashed := strings.ReplaceAll(name, " ", "")
+	for _, f := range []string{name + ".ttf", squashed + ".ttf", name + ".otf", squashed + "-Regular.ttf"} {
+		if path := findFontFile(f); path != "" {
+			return &fontSource{family: name, path: path}
+		}
+	}
+	return nil
+}
+
 // groupSource is a fallback file's source: a fallback face's own slot takes
 // bold from its OS/2 weight (face_bold) and italic never, so italic is
 // always synthesized (be_font_open's own_face branch).

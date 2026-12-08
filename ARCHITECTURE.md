@@ -88,7 +88,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |
 ## Deviations from upstream
 
-Stable ids; code comments refer to them. One line per difference: what changed, why.
+Stable ids; code comments refer to them. Gaps in the ids are retired (fixed). One line per difference: what changed, why.
 
 **A. Go/C runtime** — representation only, behavior preserved.
 
@@ -117,10 +117,7 @@ Stable ids; code comments refer to them. One line per difference: what changed, 
 - **56** IME buffers → strings; same refusal paths; exported names.
 - **58** Screen lists → slices; vertex order by serial; `short` → `int`; class vars in `init`.
 - **62** `Rcti.Isect` zeroes on a miss when assigned, matching C aliasing.
-- **63** String compare is unsigned-byte; non-ASCII sorts after ASCII (C signed `char`).
-- **64** Emulated FENV only; overflow reports `EvalDivByZero` (Linux C reports `+Inf`).
 - **69** Media handles exist in the error state (C NULL); `*_free` is GC.
-- **70** Node text is always `""`, never NULL; `set_str("text","")` on a fresh node is a no-op.
 - **75** Labels/masks are not truncated at C's 256/512/1024 caps.
 
 **B. API shape and additions** — names/signatures; no kit behavior lost.
@@ -148,11 +145,11 @@ Stable ids; code comments refer to them. One line per difference: what changed, 
 - **50** C animation flag → `noanim` build tag; `EaseKind*` names; maps instead of open addressing.
 - **59** Screen layout JSON uses `encoding/json`; same validation and text.
 - **65** Animated images are context-scoped: shown sources tick and damage their rects; reduced motion holds; loader is synchronous.
-- **66** X11 loop honors `frame_due`; `Pump` is per window; `RenderNow` is inline; present is full-frame; autorepeat peek is channel-based.
+- **66** X11 loop honors `frame_due`; `Pump` is per window; `RenderNow` is inline; autorepeat peek is channel-based.
 - **67** Facade motion mounts on kit tracks; Motion timing/spring/ease forms mapped; no per-property transform springs.
 - **72** CSS-list fallback: registered then system faces, 8 max, kerning within a face, real `.notdef`.
 - **73** TGA/QOI hand-written and SVG via oksvg; Wuffs/C semantics otherwise; EXR/AVIF/JXL/HEIC missing; truncated animations rejected whole.
-- **74** Font index is in-memory (no cache file); `RescanFonts` resets more; `BUI_FONT`, explicit paths and folder fallthrough ported; generic → Inter.
+- **74** Font index is in-memory (no cache file); `RescanFonts` resets more than C; directory entries are sorted. `BUI_FONT`, explicit paths, `<Family>.ttf` probes, mono/serif substitutes and folder fallthrough are ported.
 
 **D. Host/platform boundary** — the headless kit exposes a seam.
 
@@ -164,7 +161,7 @@ Stable ids; code comments refer to them. One line per difference: what changed, 
 **E. Deliberate behavior**
 
 - **35** Blender menus also accept Home/End (upstream browser-only), per brief.
-- **45** Theme env applies any known `BUI_THEME`, not only light.
+- **70** Node text has no NULL sentinel. C fires a change (and undo) for `set_str("text","")` on a fresh node; Go treats empty as empty. No caller depends on that event, and matching it would add spurious undo.
 
 **F. Upstream bugs**
 
@@ -174,7 +171,6 @@ Stable ids; code comments refer to them. One line per difference: what changed, 
 
 - **34** Browser `<select>` menu look missing (not written); Blender path complete.
 - **37** Textarea HTML look missing (not written); Blender path complete.
-- **38** Node editor touch gesture entry missing (not written); query helpers exist.
 - **76** XKB key types undecoded (xgb has no XKB decoder); levels inferred, names/UTF-8 approximated.
 - Also missing inside other entries: a11y adapter (51), Windows paths (39), EXR/AVIF/JXL/HEIC + video (48,73), color glyphs/variable axes (24), canvas effects/passes (33), GPU presenter/effects (16).
 

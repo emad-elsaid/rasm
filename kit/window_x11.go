@@ -1455,7 +1455,7 @@ func (w *Window) render(full bool) {
 	}
 	regions := w.ctx.Render(w.raster, ww, hh, full)
 	if regions != 0 || full {
-		w.present()
+		w.present(full)
 	}
 	// The post-render bookkeeping runs even when nothing was presented: a
 	// requested or animated frame must keep the pump going (C render_window).
@@ -1481,45 +1481,71 @@ func (w *Window) render(full bool) {
 	w.mu.Unlock()
 }
 
-func (w *Window) present() {
+func (w *Window) present(all bool) {
 	pixels := w.raster.Pixels()
-	need := len(pixels) * 4
 	w.mu.Lock()
 	xid, gc := w.xid, w.gc
 	depth := w.depth
-	if cap(w.presentBuf) < need {
-		w.presentBuf = make([]byte, need)
-	}
-	buf := w.presentBuf[:need]
 	w.mu.Unlock()
 	if xid == 0 {
 		return
 	}
-	// BGRX bytes: xgb connects LSB-first, matching the 24-bit TrueColor layout.
-	alpha := depth == 32
-	for i, v := range pixels {
-		buf[4*i+0] = byte(v)
-		buf[4*i+1] = byte(v >> 8)
-		buf[4*i+2] = byte(v >> 16)
-		if alpha {
-			buf[4*i+3] = byte(v >> 24)
-		} else {
-			buf[4*i+3] = 0
+	rw, rh := w.raster.Width(), w.raster.Height()
+	rects := [][4]int{{0, 0, rw, rh}}
+	if !all {
+		if d := w.raster.Damage(); len(d) > 0 {
+			rects = d
 		}
 	}
-	// Full-frame row bands keep one request under X's 256 KiB cap; partial damage is deferred.
+	for _, rc := range rects {
+		w.putImage(pixels, rw, rh, xid, gc, depth, rc)
+	}
+}
+
+// putImage sends one rect, in bands under X's 256 KiB request cap.
+func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xproto.Gcontext, depth int, rc [4]int) {
+	rx, ry := maxi(0, rc[0]), maxi(0, rc[1])
+	rx1, ry1 := mini(rw, rc[0]+rc[2]), mini(rh, rc[1]+rc[3])
+	if rx1 <= rx || ry1 <= ry {
+		return
+	}
+	ww, hh := rx1-rx, ry1-ry
 	const maxRequest = 240000
-	rw, rh := w.raster.Width(), w.raster.Height()
-	rows := maxRequest / (rw * 4)
+	rows := maxRequest / (ww * 4)
 	if rows < 1 {
 		rows = 1
 	}
-	for y := 0; y < rh; y += rows {
-		n := mini(rows, rh-y)
-		start := y * rw * 4
+	alpha := depth == 32
+	for y := 0; y < hh; y += rows {
+		n := mini(rows, hh-y)
+		buf := w.presentScratch(n * ww * 4)
+		for r := 0; r < n; r++ {
+			src := pixels[(ry+y+r)*rw+rx:]
+			dst := buf[r*ww*4:]
+			for x := 0; x < ww; x++ {
+				v := src[x]
+				dst[4*x+0] = byte(v)
+				dst[4*x+1] = byte(v >> 8)
+				dst[4*x+2] = byte(v >> 16)
+				if alpha {
+					dst[4*x+3] = byte(v >> 24)
+				} else {
+					dst[4*x+3] = 0
+				}
+			}
+		}
 		xproto.PutImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(xid), gc,
-			uint16(rw), uint16(n), 0, int16(y), 0, byte(depth), buf[start:start+n*rw*4])
+			uint16(ww), uint16(n), int16(rx), int16(ry+y), 0, byte(depth), buf)
 	}
+}
+
+func (w *Window) presentScratch(n int) []byte {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if cap(w.presentBuf) < n {
+		w.presentBuf = make([]byte, n)
+	}
+	return w.presentBuf[:n]
 }
 
 // Touch is a touch contact for the window's context, the host seam of

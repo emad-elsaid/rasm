@@ -20,6 +20,24 @@ func lowerASCII(c byte) byte {
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
+func compareBytes(a, b string) int {
+	for i := 0; i < len(a) && i < len(b); i++ {
+		if a[i] != b[i] {
+			if int8(a[i]) < int8(b[i]) {
+				return -1
+			}
+			return 1
+		}
+	}
+	switch {
+	case len(a) < len(b):
+		return -1
+	case len(a) > len(b):
+		return 1
+	}
+	return 0
+}
+
 // StrCasecmp is BLI_strcasecmp: an ASCII case-insensitive compare.
 func StrCasecmp(s1, s2 string) int {
 	for i := 0; ; i++ {
@@ -30,10 +48,10 @@ func StrCasecmp(s1, s2 string) int {
 		if i < len(s2) {
 			c2 = lowerASCII(s2[i])
 		}
-		if c1 < c2 {
+		if int8(c1) < int8(c2) { // C char is signed on the target
 			return -1
 		}
-		if c1 > c2 {
+		if int8(c1) > int8(c2) {
 			return 1
 		}
 		if c1 == 0 {
@@ -133,7 +151,7 @@ func StrcasecmpNatural(s1, s2 string) int {
 			return -1
 		case c2 == '.':
 			return 1
-		case c1 < c2:
+		case int8(c1) < int8(c2):
 			return -1
 		default:
 			return 1
@@ -146,8 +164,8 @@ func StrcasecmpNatural(s1, s2 string) int {
 	if tiebreaker != 0 {
 		return tiebreaker
 	}
-	// still unequal only by case: fall back to regular comparison
-	return strings.Compare(s1, s2)
+	// still unequal only by case: C's strcmp compares signed chars
+	return compareBytes(s1, s2)
 }
 
 // StrFormatByteUnit is BLI_str_format_byte_unit: "1.5 KiB" (base-2) or

@@ -32,6 +32,7 @@ type exprFE struct{ flags int }
 const (
 	feDivByZero = 1
 	feInvalid   = 2
+	feOverflow  = 4
 	feAllExcept = 3
 )
 
@@ -53,7 +54,7 @@ func (fe *exprFE) note(result float64, args ...float64) {
 				return
 			}
 		}
-		fe.flags |= feDivByZero
+		fe.flags |= feOverflow // Linux hardware flags report overflow, not divzero
 	}
 }
 
@@ -63,19 +64,35 @@ func opNegate(_ *exprFE, arg float64) float64 { return -arg }
 
 func opMul(_ *exprFE, a, b float64) float64 { return a * b }
 
-func opDiv(_ *exprFE, a, b float64) float64 { return a / b }
+func opDiv(fe *exprFE, a, b float64) float64 {
+	if b == 0 && a != 0 {
+		fe.flags |= feDivByZero
+	}
+	return a / b
+}
 
 func opAdd(_ *exprFE, a, b float64) float64 { return a + b }
 
 func opSub(_ *exprFE, a, b float64) float64 { return a - b }
 
-func opPow(_ *exprFE, a, b float64) float64 { return math.Pow(a, b) }
+func opPow(fe *exprFE, a, b float64) float64 {
+	if a == 0 && b < 0 {
+		fe.flags |= feDivByZero
+	}
+	return math.Pow(a, b)
+}
 
-func opFloorDiv(_ *exprFE, a, b float64) float64 { return math.Floor(a / b) }
+func opFloorDiv(fe *exprFE, a, b float64) float64 {
+	if b == 0 && a != 0 {
+		fe.flags |= feDivByZero
+	}
+	return math.Floor(a / b)
+}
 
-func opMod(_ *exprFE, a, b float64) float64 {
+func opMod(fe *exprFE, a, b float64) float64 {
 	if b == 0 {
-		return a / b // raise DIVBYZERO like /
+		fe.flags |= feDivByZero
+		return a / b
 	}
 	return math.Mod(a, b)
 }
@@ -84,9 +101,19 @@ func opRadians(_ *exprFE, arg float64) float64 { return arg * math.Pi / 180 }
 
 func opDegrees(_ *exprFE, arg float64) float64 { return arg * 180 / math.Pi }
 
+func opLog(fe *exprFE, a float64) float64 {
+	if a == 0 {
+		fe.flags |= feDivByZero
+	}
+	return math.Log(a)
+}
+
 func opLog2(fe *exprFE, a, b float64) float64 {
 	// each step is noted: log(1, 0) is 0 / -inf, a finite zero that
 	// hides the infinity of log(0) otherwise
+	if a == 0 || b == 0 {
+		fe.flags |= feDivByZero // log(0)
+	}
 	la, lb := math.Log(a), math.Log(b)
 	fe.note(la, a)
 	fe.note(lb, b)
@@ -103,6 +130,9 @@ func opClamp3(_ *exprFE, arg, minv, maxv float64) float64 { return clamp(arg, mi
 
 func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	tNum, tDen := x-a, b-a
+	if tDen == 0 {
+		fe.flags |= feDivByZero
+	}
 	t := tNum / tDen
 	// the division by zero of smoothstep(0, 0, 1) is noted before the
 	// clamp hides it
@@ -198,7 +228,7 @@ var builtinOps = []builtinOp{
 	{name: "atan", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Atan(a) })},
 	{name: "atan2", arity: 2, fn: wrap2(func(_ *exprFE, a, b float64) float64 { return math.Atan2(a, b) })},
 	{name: "exp", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Exp(a) })},
-	{name: "log", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Log(a) })},
+	{name: "log", arity: 1, fn: wrap1(opLog)},
 	{name: "log", arity: 2, fn: wrap2(opLog2)},
 	{name: "sqrt", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Sqrt(a) })},
 	{name: "pow", arity: 2, fn: wrap2(opPow)},

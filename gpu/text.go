@@ -210,6 +210,13 @@ func resolveFonts(family string, flags int) []*fontSource {
 				add(&fontSource{family: name, flags: have, path: path, index: index})
 				continue
 			}
+			if src := familyFileProbe(name, style); src != nil { // step 5 probes
+				add(src)
+				continue
+			}
+		} else if src := genericSource(name, style); src != nil { // mono/serif
+			add(src)
+			continue
 		}
 		// step 4: BUI_FONT overrides the default (fam == 0) face
 		if isFam0Family(name) {
