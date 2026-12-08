@@ -128,7 +128,8 @@ func warmFontIndex() {
 	fontIndexWait = wait
 	gen := fontIndexGen
 	fontIndexMu.Unlock()
-	go fontIndexBuildAndPublish(gen, wait)
+	dirs := fontDirs() // read on this thread: the goroutine owns no globals
+	go fontIndexBuildAndPublish(gen, wait, dirs)
 }
 
 // indexReady is index_ready: the index, waiting for its goroutine when it
@@ -150,12 +151,12 @@ func indexReady() *fontIndex {
 		fontIndexWait = wait
 		gen := fontIndexGen
 		fontIndexMu.Unlock()
-		fontIndexBuildAndPublish(gen, wait)
+		fontIndexBuildAndPublish(gen, wait, fontDirs())
 	}
 }
 
-func fontIndexBuildAndPublish(gen uint, wait chan struct{}) {
-	idx := buildFontIndex()
+func fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
+	idx := buildFontIndex(dirs)
 	fontIndexMu.Lock()
 	if gen == fontIndexGen { // a reset since: don't publish a stale read
 		fontIndexVal = idx
@@ -190,9 +191,9 @@ func RescanFonts() {
 	flushFontCaches()
 }
 
-func buildFontIndex() *fontIndex {
+func buildFontIndex(dirs []string) *fontIndex {
 	idx := &fontIndex{}
-	for _, dir := range fontDirs() {
+	for _, dir := range dirs {
 		fontIndexDir(idx, dir, 3)
 	}
 	return idx
