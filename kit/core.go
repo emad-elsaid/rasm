@@ -343,8 +343,19 @@ var classes []*Class
 // RegisterClass adds a class to the lookup table.
 func RegisterClass(cls *Class) { classes = append(classes, cls) }
 
+// internalClassNames are built by pointer only; the C keeps them out of
+// g_classes, so BK_node_new cannot construct them.
+var internalClassNames = map[string]bool{
+	"picker": true, "eyedropper": true, "hsv_circle": true, "hsv_square": true,
+	"hue_strip": true, "value_strip": true, "popover_panel": true,
+	"menu": true, "pie": true, "filelist": true, "fsmenu": true,
+}
+
 // ClassFind is bk_class_find.
 func ClassFind(name string) *Class {
+	if internalClassNames[name] {
+		return nil
+	}
 	for _, c := range classes {
 		if c.Name == name {
 			return c

@@ -391,9 +391,9 @@ func TestFlagForgetOnHide(t *testing.T) {
 }
 
 func TestNodeInPopupWalksClassFlags(t *testing.T) {
-	popupClass := &Class{Name: "menu", Flags: ClsPopup}
+	popupClass := &Class{Name: "test_popup", Flags: ClsPopup}
 	RegisterClass(popupClass)
-	menu := NewNode("menu")
+	menu := NewNodeOfClass(popupClass)
 	item := NewNode("column")
 	menu.Add(item)
 	require.True(t, nodeInPopup(item)) // an item inside the popup
