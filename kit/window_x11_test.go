@@ -837,3 +837,15 @@ func TestKeysymForGroupOutOfRange(t *testing.T) {
 	const group3 = 3 << 13
 	require.NotPanics(t, func() { _ = w.keysymFor(255, group3) })
 }
+
+func TestKeysymForAltGrOnTwoLevelGroups(t *testing.T) {
+	// per=10 is five groups of two levels: Mod5 must not reach a third level
+	w := &Window{minKeycode: 8, keysymsPer: 10, keymap: []xproto.Keysym{
+		'q', 'Q', 'w', 'W', 'e', 'E', 'r', 'R', 't', 'T',
+	}}
+	require.Equal(t, xproto.Keysym('q'), w.keysymFor(8, xproto.KeyButMaskMod5))
+	require.Equal(t, xproto.Keysym('Q'),
+		w.keysymFor(8, xproto.KeyButMaskShift|xproto.KeyButMaskMod5))
+	const group1 = 1 << 13
+	require.Equal(t, xproto.Keysym('w'), w.keysymFor(8, group1|xproto.KeyButMaskMod5))
+}

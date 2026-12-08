@@ -1590,7 +1590,7 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 		if state&xproto.KeyButMaskShift != 0 {
 			level = 1
 		}
-		if state&xproto.KeyButMaskMod5 != 0 { // AltGr
+		if state&xproto.KeyButMaskMod5 != 0 && stride >= 4 { // AltGr needs a third level
 			level += 2
 		}
 	}
