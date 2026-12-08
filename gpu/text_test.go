@@ -3,6 +3,9 @@
 package gpu
 
 import (
+	"golang.org/x/image/math/fixed"
+	"math"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -270,4 +273,36 @@ func TestKerningUsesLegacyKernOnly(t *testing.T) {
 	require.NotNil(t, s)
 	require.False(t, s.primary.kern, "the embedded Inter has no kern table")
 	require.Zero(t, kernAdvance(s.primary, 'A', 'V'), "no legacy kern table, no kerning")
+}
+
+func TestKernAdvanceScalesToPixels(t *testing.T) {
+	path := ""
+	for _, p := range []string{
+		"/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+		"/usr/share/fonts/TTF/DejaVuSans.ttf",
+		"/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+		"/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+	} {
+		if _, err := os.Stat(p); err == nil {
+			path = p
+			break
+		}
+	}
+	if path == "" {
+		t.Skip("no legacy-kern font installed")
+	}
+	src := &fontSource{path: path}
+	require.NotNil(t, sourceFont(src))
+	f := sourceFace(src, 13, 0)
+	require.NotNil(t, f)
+	require.True(t, f.kern)
+	raw := f.face.Kern('T', 'o') // font units (upem passed as ppem)
+	if raw == 0 {
+		t.Skip("no kern pair")
+	}
+	upem := float64(f.sfnt.UnitsPerEm())
+	want := fixed.Int26_6(math.Round(float64(raw) * 13 / upem))
+	require.Equal(t, want, kernAdvance(f, 'T', 'o'))
+	require.NotEqual(t, raw, kernAdvance(f, 'T', 'o'), "the value is in pixels")
 }

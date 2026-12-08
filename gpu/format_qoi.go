@@ -74,6 +74,7 @@ func decodeQOI(d []byte) *ImBuf {
 			}
 			b1 := d[p]
 			p++
+			cache := true
 			switch b1 {
 			case 0xFE: // RGB: alpha is unchanged
 				if p+3 > len(d) {
@@ -107,9 +108,12 @@ func decodeQOI(d []byte) *ImBuf {
 					c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
 				default: // run
 					run = int(b1 & 0x3F)
+					cache = false // Wuffs skips the cache update on RUN
 				}
 			}
-			index[qoiHash(c)] = c
+			if cache {
+				index[qoiHash(c)] = c
+			}
 		}
 		a := c[3]
 		if h.channels == 3 {

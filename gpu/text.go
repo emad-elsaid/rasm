@@ -568,10 +568,19 @@ func hasGlyph(f *fontFace, r rune) bool {
 // kernAdvance is stbtt_GetGlyphKernAdvance: only the legacy kern table
 // kerns; x/image would prefer GPOS, so faces without a kern table kern 0.
 func kernAdvance(f *fontFace, a, b rune) fixed.Int26_6 {
-	if f == nil || !f.kern {
+	if f == nil || !f.kern || f.sfnt == nil {
 		return 0
 	}
-	return f.face.Kern(a, b)
+	k := f.face.Kern(a, b) // font units: x/image passes UnitsPerEm as ppem
+	if k == 0 {
+		return 0
+	}
+	upem := float64(f.sfnt.UnitsPerEm())
+	if upem <= 0 {
+		return 0
+	}
+	px := float64(f.ppem) / 64
+	return fixed.Int26_6(math.Round(float64(k) * px / upem))
 }
 
 // hasKernTable reports whether the face's table directory has "kern".
@@ -1136,7 +1145,7 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 		if n > 78 {
 			n = 78
 		}
-		if n < 72 {
+		if n < 74 {
 			return 0, 0, 0, 0, 0, false
 		}
 		buf := readAt(r, int64(be32(t[8:])), n)

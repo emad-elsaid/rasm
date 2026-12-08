@@ -95,3 +95,18 @@ func TestQOIRejects(t *testing.T) {
 
 	require.Nil(t, Decode(qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255}), 0, 0), "truncated pixels")
 }
+
+func TestQOIRunDoesNotCache(t *testing.T) {
+	h := qoiHash([4]byte{0, 0, 0, 255})
+	chunks := []byte{
+		0xC0 | 1, // RUN 1: two opaque-black pixels, not cached
+		byte(h),  // INDEX: slot h is still the zeroed index entry
+	}
+	data := qoiBuild(3, 1, 4, chunks)
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	px := ib.Pixels(0)
+	require.Equal(t, uint32(0xFF000000), px[0])
+	require.Equal(t, uint32(0xFF000000), px[1])
+	require.Equal(t, uint32(0), px[2], "Wuffs skips the index update on RUN")
+}

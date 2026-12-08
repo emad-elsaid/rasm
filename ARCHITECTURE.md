@@ -604,8 +604,10 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
     right-to-left origin files, which Wuffs rejects. PNM and HDR follow
     `format_pnm.c`/`format_hdr.c` (P2/P3/P5/P6, maxval 65535, the
     4096-step sRGB table, `-Y h +X w`). SVG uses `oksvg`+`rasterx` at
-    the plan size with `preserveAspectRatio` meet (the default);
-    `none` stretches and `slice`/alignment tokens are honoured.
+    the plan size; an absent `preserveAspectRatio` stretches like
+    nanosvg's default (align NONE), and `none`/`meet`/`slice`/alignment
+    tokens are honoured; an injected viewBox keeps the raw fractional
+    natural size.
     Detection requires an SVG that
     parses (the C's is textual only), and TGA stays last as
     `imb_is_a_tga` does. EXR/AVIF/JXL/HEIC remain without a pure-Go
