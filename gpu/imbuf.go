@@ -701,7 +701,7 @@ func isWebP(d []byte) bool {
 	return len(d) >= 16 && bytes.Equal(d[:4], []byte("RIFF")) && bytes.Equal(d[8:12], []byte("WEBP"))
 }
 
-func isBMP(d []byte) bool { return len(d) >= 2 && d[0] == 'B' && d[1] == 'M' }
+func isBMP(d []byte) bool { return len(d) >= 14 && d[0] == 'B' && d[1] == 'M' }
 
 func isTIFF(d []byte) bool {
 	return len(d) >= 8 &&
@@ -1017,6 +1017,61 @@ func imageToImBuf(img image.Image) *ImBuf {
 	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
 	for y := 0; y < h; y++ {
 		Premultiply(ib.Rect[y*w:(y+1)*w], nrgba.Pix[y*nrgba.Stride:], w)
+	}
+	return ib
+}
+
+// wuffsPremulPixel is Wuffs' 16-bit premultiply (PNG/BMP/GIF/TGA/QOI).
+func wuffsPremulPixel(r, g, b, a uint8) uint32 {
+	if a == 0 {
+		return 0
+	}
+	a16 := uint32(a) * 0x10201 // 0x101 * 0x101
+	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
+	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
+}
+
+// imageToImBufWuffs is imageToImBuf for Wuffs-backed formats.
+func imageToImBufWuffs(img image.Image) *ImBuf {
+	if img == nil {
+		return nil
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	ib := NewImBuf(w, h, 1)
+	if ib == nil {
+		return nil
+	}
+	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
+	for y := 0; y < h; y++ {
+		row := nrgba.Pix[y*nrgba.Stride:]
+		for x := 0; x < w; x++ {
+			ib.Rect[y*w+x] = wuffsPremulPixel(row[x*4], row[x*4+1], row[x*4+2], row[x*4+3])
+		}
+	}
+	return ib
+}
+
+// imageToImBufPremul is for a source that is already premultiplied
+// (rasterx's *image.RGBA): copy the words without a straight/premul trip.
+func imageToImBufPremul(img image.Image) *ImBuf {
+	rgba, ok := img.(*image.RGBA)
+	if !ok {
+		return imageToImBuf(img)
+	}
+	b := rgba.Bounds()
+	w, h := b.Dx(), b.Dy()
+	ib := NewImBuf(w, h, 1)
+	if ib == nil {
+		return nil
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
+			r, g, bl, a := rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2], rgba.Pix[i+3]
+			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
+		}
 	}
 	return ib
 }
@@ -1538,7 +1593,12 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 		if img == nil {
 			return nil
 		}
-		ib = imageToImBuf(img)
+		switch info.Format {
+		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
+			ib = imageToImBufWuffs(img)
+		default:
+			ib = imageToImBuf(img)
+		}
 	}
 	if ib == nil {
 		return nil

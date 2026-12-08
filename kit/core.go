@@ -567,11 +567,11 @@ func (n *Node) Free() {
 	kids := append([]*Node(nil), n.Kids...)
 	n.Kids = nil
 	for _, c := range kids {
+		c.Parent = nil // C clears the parent before freeing: no detach hooks
 		if c.Ref == nil {
 			c.Free() // BK_node_free's ref-less children are freed recursively
 			continue
 		}
-		c.Parent = nil
 		release(c.Ref)
 	}
 	if n.Class.Free != nil {

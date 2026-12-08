@@ -303,9 +303,17 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 		if !haveInfo {
 			return nil
 		}
-		// nanosvg inserts a viewBox of the natural size (format_svg.c)
+		// format_svg.c: no viewBox injects the natural size when both
+		// width and height exist, else the requested box
+		natural := info.Flags&(ImageInfoNoWidth|ImageInfoNoHeight) == 0
 		vbX, vbY = 0, 0
-		vbW, vbH = float64(info.Width), float64(info.Height)
+		if natural {
+			vbW, vbH = float64(info.Width), float64(info.Height)
+		} else if wantW > 0 && wantH > 0 {
+			vbW, vbH = float64(wantW), float64(wantH)
+		} else {
+			vbW, vbH = float64(info.Width), float64(info.Height)
+		}
 	}
 	if wantW <= 0 || wantH <= 0 {
 		if !haveInfo {
@@ -327,5 +335,5 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	scanner := rasterx.NewScannerGV(wantW, wantH, img, img.Bounds())
 	dasher := rasterx.NewDasher(wantW, wantH, scanner)
 	icon.Draw(dasher, 1)
-	return imageToImBuf(img)
+	return imageToImBufPremul(img) // rasterx's RGBA is already premultiplied
 }

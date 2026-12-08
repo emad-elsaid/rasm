@@ -56,9 +56,20 @@ func TestQOIDiffLumaIndexAndAlpha(t *testing.T) {
 	require.NotNil(t, ib)
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0x80050A0F), px[0])
-	require.Equal(t, uint32(0x80060A0F), px[1])
-	require.Equal(t, uint32(0x80060B0F), px[2])
-	require.Equal(t, uint32(0x80060B0F), px[3], "the index chunk repeats the pixel")
+	require.Equal(t, uint32(0x8005090F), px[1], "Wuffs' 16-bit premultiply")
+	require.Equal(t, uint32(0x80060A0E), px[2])
+	require.Equal(t, uint32(0x80060A0E), px[3], "the index chunk repeats the pixel")
+}
+
+func TestQOIRGBKeepsAlpha(t *testing.T) {
+	// RGBA alpha 128, then an RGB op: the spec leaves alpha unchanged
+	data := qoiBuild(2, 1, 4, []byte{0xFF, 10, 20, 30, 128, 0xFE, 40, 50, 60})
+	ib := Decode(data, 0, 0)
+	require.NotNil(t, ib)
+	px := ib.Pixels(0)
+	require.Equal(t, uint32(0x80050A0F), px[0])
+	require.Equal(t, uint8(px[1]>>24), uint8(128), "the RGB op keeps the previous alpha")
+	require.Equal(t, wuffsPremulPixel(40, 50, 60, 128), px[1])
 }
 
 func TestQOIThreeChannelsAreOpaque(t *testing.T) {

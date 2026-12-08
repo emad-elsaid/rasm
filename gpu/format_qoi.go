@@ -75,11 +75,11 @@ func decodeQOI(d []byte) *ImBuf {
 			b1 := d[p]
 			p++
 			switch b1 {
-			case 0xFE: // RGB
+			case 0xFE: // RGB: alpha is unchanged
 				if p+3 > len(d) {
 					return nil
 				}
-				c[0], c[1], c[2], c[3] = d[p], d[p+1], d[p+2], 255
+				c[0], c[1], c[2] = d[p], d[p+1], d[p+2]
 				p += 3
 			case 0xFF: // RGBA
 				if p+4 > len(d) {
@@ -115,10 +115,10 @@ func decodeQOI(d []byte) *ImBuf {
 		if h.channels == 3 {
 			a = 255 // the header's channels: no alpha in a 3-channel file
 		}
-		ib.Rect[i] = premulPixel(c[0], c[1], c[2], a)
+		ib.Rect[i] = wuffsPremulPixel(c[0], c[1], c[2], a)
 	}
-	if len(d)-p < 8 || !bytes.Equal(d[len(d)-8:], qoiEnd[:]) {
-		return nil
+	if p+8 > len(d) || !bytes.Equal(d[p:p+8], qoiEnd[:]) {
+		return nil // the footer follows the pixels (trailing bytes ignored)
 	}
 	return ib
 }

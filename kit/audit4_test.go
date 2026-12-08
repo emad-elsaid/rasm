@@ -31,3 +31,17 @@ func TestContextFreeForgetsImageWaiters(t *testing.T) {
 	_, ok := src.waiters[ctx]
 	require.False(t, ok, "bk_image_forget_context drops the ctx")
 }
+
+func TestFreeChildSkipsDetachHooks(t *testing.T) {
+	detached, detachedAfter := 0, 0
+	parentCls := &Class{Name: "free-parent",
+		Detach:   func(*Node, *Node) { detached++ },
+		Detached: func(*Node, *Node) { detachedAfter++ }}
+	RegisterClass(parentCls)
+	parent := NewNode("free-parent")
+	child := NewNode("column")
+	parent.Add(child)
+	parent.Free()
+	require.Zero(t, detached, "C clears the child's parent before freeing")
+	require.Zero(t, detachedAfter)
+}

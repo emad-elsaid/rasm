@@ -119,7 +119,7 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 		case 32:
 			b, g, r, a = e[0], e[1], e[2], e[3]
 		}
-		pal[i] = premulPixel(r, g, b, a)
+		pal[i] = wuffsPremulPixel(r, g, b, a)
 	}
 	return pal
 }
@@ -150,24 +150,24 @@ func tgaPixel(d []byte, t tgaHeader, pal []uint32, p int) (uint32, int, bool) {
 			r := tga5(uint32(v) >> 10)
 			g := tga5(uint32(v) >> 5)
 			b := tga5(uint32(v))
-			return premulPixel(r, g, b, 255), 2, true
+			return wuffsPremulPixel(r, g, b, 255), 2, true
 		case 24:
 			if p+3 > len(d) {
 				return 0, 0, false
 			}
-			return premulPixel(d[p+2], d[p+1], d[p], 255), 3, true
+			return wuffsPremulPixel(d[p+2], d[p+1], d[p], 255), 3, true
 		default: // 32
 			if p+4 > len(d) {
 				return 0, 0, false
 			}
-			return premulPixel(d[p+2], d[p+1], d[p], d[p+3]), 4, true
+			return wuffsPremulPixel(d[p+2], d[p+1], d[p], d[p+3]), 4, true
 		}
 	default: // grayscale
 		if p >= len(d) {
 			return 0, 0, false
 		}
 		v := d[p]
-		return premulPixel(v, v, v, 255), 1, true
+		return wuffsPremulPixel(v, v, v, 255), 1, true
 	}
 }
 
@@ -224,6 +224,9 @@ func decodeTGA(d []byte) *ImBuf {
 		cnt := int(hdr&0x7F) + 1
 		if i+cnt > n {
 			return nil
+		}
+		if i%t.w+cnt > t.w {
+			return nil // Wuffs rejects a packet crossing a scanline
 		}
 		if hdr&0x80 != 0 {
 			px, adv, ok := tgaPixel(d, t, pal, p)
