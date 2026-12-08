@@ -650,6 +650,18 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
   text shadow and underline to /tmp/opencode/widget-gallery.png; it is
   verified by pixel sampling (theme colors at known points) and then by
   the vision subagent against an expectation list built from the tool.
+- `gpu/format_{tga,qoi,pnm,hdr,svg}_test.go` pin the new decoders with
+  hand-built files and numeric pixels (formats, origins, alpha, RLE,
+  16-bit samples, RGBE, SVG scaling/transparency); `fonts_*_test.go`
+  pin the family index, style selection, script groups, `BUI_FONT`,
+  per-face synthesis and malformed UTF-8, with skip-if-absent CJK/emoji
+  integration tests.
+- `cmd/editordemo` renders ColorRamp, CurveMapping, NormalBall,
+  Histogram, IDSelector and PathField headlessly; the image was
+  vision-verified (all six components, labels and controls present, no
+  clipping). `kit-demo.png` was re-verified after the OS/2 metrics and
+  glyph-gamma change (sha256 `efccfebc…1144d`): labels, tabs, rows,
+  controls and fields are readable with no overflow.
 - The screen/area/region subsystem is pinned by `kit/screen_test.go`:
   area/header/main layout, split/join/close/swap/dock tree shapes and
   sizes, the action-zone hit test and cursor, a real edge drag (and its
