@@ -276,7 +276,9 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 // svgAspect is nanosvg's preserveAspectRatio: x/y alignment factors
 // (0, 0.5, 1; x < 0 means "none") and meet vs slice.
 func svgAspect(d []byte) (ax, ay float64, meet bool) {
-	ax, ay, meet = 0.5, 0.5, true
+	// nanosvg's default alignType is NONE: an absent preserveAspectRatio
+	// stretches the viewBox into the viewport
+	ax, ay, meet = -1, -1, true
 	from, to, ok := svgRootTag(d)
 	if !ok {
 		return
@@ -355,6 +357,12 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 		vbX, vbY = 0, 0
 		if natural {
 			vbW, vbH = float64(info.Width), float64(info.Height)
+			if v, ok := svgAttrLength(d, from, to, "width"); ok {
+				vbW = float64(v)
+			}
+			if v, ok := svgAttrLength(d, from, to, "height"); ok {
+				vbH = float64(v)
+			}
 		} else if wantW > 0 && wantH > 0 {
 			vbW, vbH = float64(wantW), float64(wantH)
 		} else {

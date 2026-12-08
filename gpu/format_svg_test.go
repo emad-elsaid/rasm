@@ -98,3 +98,17 @@ func TestSVGRejectsNonSVG(t *testing.T) {
 	require.NotEqual(t, ImageSVG, DetectFormat([]byte("<html><body>hi</body></html>")))
 	require.NotEqual(t, ImageSVG, DetectFormat([]byte("not xml at all")))
 }
+
+func TestSVGDefaultStretches(t *testing.T) {
+	// nanosvg's default align is NONE: no preserveAspectRatio means stretch
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20" viewBox="0 0 10 20"><rect width="10" height="20" fill="#ff0000"/></svg>`)
+	ib := decodeSVG(svg, 20, 20)
+	require.NotNil(t, ib)
+	require.NotZero(t, ib.Pixels(0)[0]>>24, "stretch fills the top-left")
+	require.NotZero(t, ib.Pixels(0)[19*20+19]>>24, "stretch fills the bottom-right")
+
+	meet := []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20" viewBox="0 0 10 20" preserveAspectRatio="xMidYMid meet"><rect width="10" height="20" fill="#ff0000"/></svg>`)
+	mb := decodeSVG(meet, 20, 20)
+	require.NotNil(t, mb)
+	require.Zero(t, mb.Pixels(0)[0]>>24, "meet letterboxes the top")
+}

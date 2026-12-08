@@ -166,6 +166,7 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	out.FType = ib.FType
 	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	out.SrcFlags = ib.SrcFlags
+	out.Loops = ib.Loops // imb_scale/orient/crop keep it
 	if ib.Delays != nil && out.Delays != nil {
 		copy(out.Delays, ib.Delays)
 	}

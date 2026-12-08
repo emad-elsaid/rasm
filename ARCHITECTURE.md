@@ -186,7 +186,12 @@ Each entry is a deliberate, reviewed difference. Keep this list short.
    embedded Inter. Color glyphs (COLR/CBDT) are not handled yet (a
    colour emoji font is drawn from its monochrome outlines/notdef).
    Smear and shear are applied per glyph on that face's mask, as
-   `build_glyph` does. Two FreeType-backed details cannot be ported on
+   `build_glyph` does. Kerning uses only a legacy `kern` table
+   (`stbtt_GetGlyphKernAdvance`); x/image would prefer GPOS, so a
+   GPOS-only font kerns 0 here as it does in C, and a font with both
+   tables may use GPOS values. A registered `AddFont` family wins even
+   for a generic/default name, and a CSS list keeps at most 8 fallback
+   faces (`MAX_FALLBACKS`). Two FreeType-backed details cannot be ported on
    `x/image/font/sfnt`: the variable Inter's `wght`/`opsz` axes are not
    instantiated, so bold default UI text is synthesized (smeared and
    widened) and every size uses the default optical instance; and glyph

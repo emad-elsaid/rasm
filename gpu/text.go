@@ -106,6 +106,7 @@ type fontFace struct {
 	path     string // the file of an installed face ("" for registered)
 	index    int    // face in a collection
 	have     int    // BOLD / ITALIC the face really has
+	kern     bool   // the face has a legacy kern table (stbtt's only kerning)
 	synth    int    // BOLD / ITALIC requested but absent
 	embolden float32
 }
@@ -134,6 +135,7 @@ type fontSlot struct {
 }
 
 const (
+	maxFallbacks = 8    // MAX_FALLBACKS
 	maxFontSlots = 240  // MAX_FONTS
 	maxRuns      = 8192 // RUN_CAP
 	maxRunFill   = 6000 // RUN_MAX_FILL
@@ -153,7 +155,11 @@ var gSlots []*fontSlot
 // nothing has are skipped. The first face is the primary, the rest are
 // per-glyph fallbacks.
 func resolveFonts(family string, flags int) []*fontSource {
+	style := flags & (FontBold | FontItalic)
 	if strings.Trim(family, " \t\"'") == "" { // the empty family is fam 0
+		if r := registeredNamed("", style); r != nil {
+			return []*fontSource{{family: r.family, flags: r.flags, reg: r}}
+		}
 		if env := os.Getenv("BUI_FONT"); env != "" {
 			src := &fontSource{path: env}
 			if sourceFont(src) != nil {
@@ -161,7 +167,6 @@ func resolveFonts(family string, flags int) []*fontSource {
 			}
 		}
 	}
-	style := flags & (FontBold | FontItalic)
 	var out []*fontSource
 	seen := func(src *fontSource) bool {
 		for _, x := range out {
@@ -187,12 +192,13 @@ func resolveFonts(family string, flags int) []*fontSource {
 		if name == "" { // list_entry("") is -1
 			continue
 		}
-		// step 3: an installed/registered named family (not a keyword)
+		// step 1: a registered face of that family wins, even a keyword
+		if r := registeredNamed(name, style); r != nil {
+			add(&fontSource{family: r.family, flags: r.flags, reg: r})
+			continue
+		}
+		// step 3: an installed named family (not a keyword)
 		if !familyKeyword(name) {
-			if r := registeredNamed(name, style); r != nil {
-				add(&fontSource{family: r.family, flags: r.flags, reg: r})
-				continue
-			}
 			if isFontFilePath(name) { // face_lookup step 2
 				src := &fontSource{path: name}
 				if sourceFont(src) != nil {
@@ -363,8 +369,8 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 		synth:    primary.synth,
 		embolden: primary.embolden,
 	}
-	for _, src := range list { // list_fallback loads only used faces
-		if src == chosen {
+	for _, src := range list { // list_fallback keeps at most 8
+		if src == chosen || len(s.fallbacks) >= maxFallbacks {
 			continue
 		}
 		if f := sourceFace(src, px, style); f != nil {
@@ -402,6 +408,7 @@ func sourceFace(src *fontSource, px, style int) *fontFace {
 		sfnt:  fnt,
 		ppem:  fixed.I(px),
 		data:  raw,
+		kern:  hasKernTable(raw, src.index),
 		path:  src.path,
 		index: src.index,
 		have:  src.flags,
@@ -558,6 +565,46 @@ func hasGlyph(f *fontFace, r rune) bool {
 	return err == nil && g != 0
 }
 
+// kernAdvance is stbtt_GetGlyphKernAdvance: only the legacy kern table
+// kerns; x/image would prefer GPOS, so faces without a kern table kern 0.
+func kernAdvance(f *fontFace, a, b rune) fixed.Int26_6 {
+	if f == nil || !f.kern {
+		return 0
+	}
+	return f.face.Kern(a, b)
+}
+
+// hasKernTable reports whether the face's table directory has "kern".
+func hasKernTable(data []byte, index int) bool {
+	if data == nil {
+		return false
+	}
+	r := bytes.NewReader(data)
+	offsets := fontFaceOffsets(r)
+	if index < 0 || index >= len(offsets) {
+		return false
+	}
+	off := int64(offsets[index])
+	hdr := readAt(r, off, 12)
+	if hdr == nil {
+		return false
+	}
+	nt := int(be16(hdr[4:]))
+	if nt == 0 || nt > 64 {
+		return false
+	}
+	dir := readAt(r, off+12, nt*16)
+	if dir == nil {
+		return false
+	}
+	for k := 0; k < nt; k++ {
+		if string(dir[k*16:k*16+4]) == "kern" {
+			return true
+		}
+	}
+	return false
+}
+
 // faceFor is glyph_walk's per-glyph choice without a run's script context:
 // the primary when it has the code point, else a list fallback.
 func (s *fontSlot) faceFor(r rune) *fontFace {
@@ -674,7 +721,7 @@ func measureRun(s *fontSlot, text string) float32 {
 		}
 		face := s.pick(r, rs, asksEmoji(runes, i))
 		if prev >= 0 && face == prevFace { // glyph_walk kerns within a face only
-			pen += face.face.Kern(prev, r)
+			pen += kernAdvance(face, prev, r)
 		}
 		pen += s.advanceFor(face, r)
 		pen += face.emboldenStep()
@@ -797,7 +844,7 @@ func (e *TextRun) build() {
 		}
 		face := s.pick(r, rs, asksEmoji(runes, i))
 		if prev >= 0 && face == prevFace {
-			pen += face.face.Kern(prev, r)
+			pen += kernAdvance(face, prev, r)
 		}
 		dot.X = fixed.I(pad) + pen
 		dr, glyphMask, maskp, advance, _ := face.face.Glyph(dot, r)

@@ -264,3 +264,10 @@ func TestAddFontFlushesSlots(t *testing.T) {
 	require.Empty(t, gSlots, "a new face invalidates resolved slots")
 	require.Empty(t, gRuns)
 }
+
+func TestKerningUsesLegacyKernOnly(t *testing.T) {
+	s := fontGet("", 0, 16)
+	require.NotNil(t, s)
+	require.False(t, s.primary.kern, "the embedded Inter has no kern table")
+	require.Zero(t, kernAdvance(s.primary, 'A', 'V'), "no legacy kern table, no kerning")
+}

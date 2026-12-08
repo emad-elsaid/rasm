@@ -334,3 +334,24 @@ func TestFontListResolvesFallbacks(t *testing.T) {
 	require.NotNil(t, run)
 	require.Greater(t, width, float32(0))
 }
+
+func TestScaledGIFKeepsLoops(t *testing.T) {
+	mk := func(loop int) []byte {
+		pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+		frame := func() *image.Paletted {
+			p := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
+			for i := range p.Pix {
+				p.Pix[i] = 1
+			}
+			return p
+		}
+		var buf bytes.Buffer
+		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
+			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5}, LoopCount: loop,
+		}))
+		return buf.Bytes()
+	}
+	ib := Decode(mk(3), 2, 2) // a scaled decode
+	require.NotNil(t, ib)
+	require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
+}
