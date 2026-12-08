@@ -467,7 +467,20 @@ func NodeEditorReplace(n, old, new *kit.Node) bool {
 		return false
 	}
 	links := NodeEditorLinks(n)
-	index := kitNodeIndex(n, old)
+	// the slot counts the children without new, as Component.replace does
+	index, at := -1, 0
+	for _, k := range n.Kids {
+		if k == new {
+			continue
+		}
+		if k == old {
+			index = at
+		}
+		at++
+	}
+	if index < 0 {
+		return false
+	}
 	n.Remove(old)
 	n.AddAt(new, index)
 	setNodeEditorLinks(n, links)

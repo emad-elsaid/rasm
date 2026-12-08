@@ -437,3 +437,24 @@ func TestExpandUserLooksUpPasswd(t *testing.T) {
 		require.NotContains(t, got, "~")
 	}
 }
+
+func TestNodeEditorReplaceNewBeforeOld(t *testing.T) {
+	a := GraphNode("A", GraphNodeOpts{})
+	b := GraphNode("B", GraphNodeOpts{})
+	c := GraphNode("C", GraphNodeOpts{})
+	d := GraphNode("D", GraphNodeOpts{})
+	editor := NodeEditor([]*kit.Node{a, b, c, d}, NodeEditorOpts{})
+	require.True(t, NodeEditorReplace(editor, b, a))
+	require.Equal(t, []*kit.Node{a, c, d}, NodeEditorNodes(editor),
+		"new leaves its old place before the slot is counted")
+}
+
+func TestSelectTreeItemNilClears(t *testing.T) {
+	row := NewTreeItem("x", TreeItemOpts{})
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{})
+	bind(Column(StackOpts{}, tree))
+	require.Equal(t, 0, SelectTreeItem(tree, row))
+	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
+	require.Equal(t, -1, SelectTreeItem(tree, nil))
+	require.Nil(t, kit.TreeSelected(tree))
+}

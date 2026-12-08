@@ -391,7 +391,11 @@ func SelectedTreeItem(n *kit.Node) *TreeItem {
 
 // SelectTreeItem selects an item and returns the row index, or -1.
 func SelectTreeItem(n *kit.Node, item *TreeItem) int {
-	if n == nil || item == nil {
+	if n == nil {
+		return -1
+	}
+	if item == nil { // Python's value = None clears the selection
+		kit.TreeSelect(n, nil)
 		return -1
 	}
 	kit.TreeSelect(n, item.TreeItem)
