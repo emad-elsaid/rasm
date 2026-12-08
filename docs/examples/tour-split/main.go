@@ -7,21 +7,13 @@ import (
 
 func main() {
 	// #region tour-split
-	list := ui.Panel("List", ui.PanelOpts{},
-		ui.ListView([]string{"Cube", "Camera", "Light"}, 0, ui.ListViewOpts{
-			Rows:  4,
-			Icons: []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT"},
-		}),
+	left := ui.Panel("Left", ui.PanelOpts{},
+		ui.Label("Left pane", ui.LabelOpts{}),
 	)
-	properties := ui.Panel("Properties", ui.PanelOpts{},
-		ui.Row(ui.StackOpts{},
-			ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-			ui.TextField("", "Cube", ui.TextOpts{}),
-		),
-		ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
-		ui.Checkbox("Visible", true, ui.CheckOpts{}),
+	right := ui.Panel("Right", ui.PanelOpts{},
+		ui.Label("Right pane", ui.LabelOpts{}),
 	)
-	split := ui.Split(list, properties, ui.Ptr(0.42), ui.StackOpts{})
+	split := ui.Split(left, right, ui.Ptr(0.4), ui.StackOpts{})
 	// #endregion tour-split
-	example.Show("tour-split", 760, 320, split)
+	example.Show("tour-split", 700, 260, split)
 }

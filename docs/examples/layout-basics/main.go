@@ -19,7 +19,7 @@ func main() {
 		ui.Label("e", ui.LabelOpts{}),
 		ui.Label("f", ui.LabelOpts{}),
 	)
-	box := ui.Box(ui.StackOpts{}, row, grid)
+	column := ui.Column(ui.StackOpts{}, row, grid)
 	// #endregion layout-basics
-	example.Show("layout-basics", 480, 300, box)
+	example.Show("layout-basics", 480, 300, column)
 }

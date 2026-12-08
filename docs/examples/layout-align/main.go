@@ -11,6 +11,7 @@ func main() {
 		ui.Button("One", ui.ButtonOpts{OnClick: func() {}}),
 		ui.Button("Two", ui.ButtonOpts{OnClick: func() {}}),
 	)
+	box := ui.Box(ui.StackOpts{}, column)
 	// #endregion layout-align
-	example.Show("layout-align", 320, 180, column)
+	example.Show("layout-align", 320, 180, box)
 }

@@ -8,12 +8,13 @@ import (
 
 func main() {
 	// #region menu-open
-	file := ui.MenuButton("File", []ui.MenuItem{
+	items := []ui.MenuItem{
 		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: func() {}},
 		{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O", OnClick: func() {}},
 		ui.MenuSeparator(),
 		{Text: "Quit", Icon: "X", OnClick: func() {}},
-	}, ui.MenuButtonOpts{})
+	}
+	file := ui.MenuButton("File", items, ui.MenuButtonOpts{})
 	bar := ui.MenuBar(ui.MenuBarOpts{
 		Right: []*kit.Node{ui.Label("ready", ui.LabelOpts{})},
 	}, file)
@@ -22,13 +23,10 @@ func main() {
 		Padding: ui.Ptr(16),
 		Spacing: ui.Ptr(10),
 	}, bar)
-	app.RenderRaster(620, 260, true)
-	ui.MenuShow(app.Ctx, nil, []ui.MenuItem{
-		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N"},
-		{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O"},
-		ui.MenuSeparator(),
-		{Text: "Quit", Icon: "X"},
-	}, ui.MenuOpts{Title: "File", At: &[2]int{16, 42}})
+	ui.MenuShow(app.Ctx, nil, items, ui.MenuOpts{
+		Title: "File",
+		At:    &[2]int{16, 42},
+	})
 	// #endregion menu-open
 	example.Save(app, "menu-open", 620, 260)
 }

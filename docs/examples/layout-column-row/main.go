@@ -7,7 +7,7 @@ import (
 
 func main() {
 	// #region layout-column-row
-	column := ui.Column(ui.StackOpts{},
+	column := ui.Column(ui.StackOpts{Padding: 12, Spacing: ui.Ptr(8)},
 		ui.Row(ui.StackOpts{},
 			ui.Label("Left", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
 			ui.Label("Right", ui.LabelOpts{}),

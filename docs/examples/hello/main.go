@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
 )
@@ -12,8 +14,8 @@ func main() {
 		Spacing: ui.Ptr(12),
 	},
 		ui.Label("Hello, BUI", ui.LabelOpts{Bold: true}),
-		ui.Button("Click me", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Button("Click me", ui.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
-	example.Run(app, "hello", 380, 170)
 	// #endregion hello
+	example.Run(app, "hello", 380, 170)
 }

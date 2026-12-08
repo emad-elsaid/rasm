@@ -13,15 +13,15 @@ The smallest component: text. `Bold` is one of the label's options.
 
 ## 2. Add a button
 
-A button is another node. The column places it under the label.
+A button is another node. The app's root column places it under the label.
 
 ::: example tour-button
 :::
 
 ## 3. Put widgets in a row
 
-`Row` shares the width between its children. Give a child `Fixed: true` when it
-should keep its natural size.
+`Row` shares the width between its children. The `Save` button uses
+`Fixed: true`, so it keeps its natural size while the other two share the rest.
 
 ::: example tour-row
 :::
@@ -48,7 +48,7 @@ another child.
 ::: example tour-tabs
 :::
 
-## 7. Scroll a taller tree
+## 7. Scroll a taller column
 
 `ScrollView` gives a fixed-height viewport to a child that is taller than the
 space.

@@ -11,12 +11,12 @@ Run it from a directory with a `go.mod` that requires the library:
 go run .
 ```
 
-The example calls the docs helper `example.Run`: it opens the window normally,
-and writes the PNG when the docs generator sets `BUI_DOCS_RENDER`. Replace it
-with `app.Run()` and drop the `docs/examples/example` import in your own
-program.
+The docs program calls `example.Run` after building the app: it opens the
+window normally, and writes the PNG when the docs generator sets
+`BUI_DOCS_RENDER`. In your own program use `app.Run()` and drop the
+`docs/examples/example` import.
 
-You should see a 420x320 window with a bold label and a Blender-style button.
+You should see a 380x170 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.
 
 ## What `NewApp` did

@@ -10,7 +10,8 @@ import (
 func main() {
 	// #region editor-id-selector
 	ids := ui.IDSelector([]string{"Metal", "Glass", "Plastic"}, "Metal", ui.IDSelectorOpts{
-		Icon: "MATERIAL",
+		Icon:     "MATERIAL",
+		FakeUser: true,
 		OnChange: func(name string) {
 			fmt.Println("selected", name)
 		},

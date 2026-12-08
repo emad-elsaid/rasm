@@ -8,7 +8,10 @@ import (
 func main() {
 	// #region tour-row
 	row := ui.Row(ui.StackOpts{},
-		ui.Button("Save", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Button("Save", ui.ButtonOpts{
+			Opts:    ui.Opts{Fixed: true},
+			OnClick: func() {},
+		}),
 		ui.Checkbox("Visible", true, ui.CheckOpts{}),
 		ui.Toggle("Enabled", true, ui.CheckOpts{}),
 	)

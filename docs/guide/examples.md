@@ -103,8 +103,8 @@ go run ./cmd/docsexamples -only name
 npm run build
 ```
 
-`example.Show` wraps the children in a padded app; `example.Run` does the same
-for a custom `ui.NewApp` tree. Both open the window when you run the program
+`example.Show` wraps the children in a padded app. `example.Run` runs or renders
+an app you built yourself. Both open the window when you run the program
 directly, and render the PNG when `BUI_DOCS_RENDER` is set. Images are
 committed, so regenerate them whenever an example changes. The generator also
 accepts no flags to rebuild every example.

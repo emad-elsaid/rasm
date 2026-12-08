@@ -21,7 +21,6 @@ func main() {
 			ui.Button("Cancel", ui.ButtonOpts{OnClick: func() {}}),
 		),
 	)
-	panel := ui.Panel("Object", ui.PanelOpts{}, form)
 	// #endregion tour-form
-	example.Show("tour-form", 520, 230, panel)
+	example.Show("tour-form", 520, 230, form)
 }

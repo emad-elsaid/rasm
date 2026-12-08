@@ -20,12 +20,6 @@ func main() {
 			ui.Label("ready", ui.LabelOpts{}),
 		},
 	}, file)
-
-	settings := ui.Popover("Settings", ui.PopoverOpts{Icon: "PREFERENCES"},
-		ui.Checkbox("Wireframe", true, ui.CheckOpts{}),
-		ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
-	)
-	column := ui.Column(ui.StackOpts{}, bar, settings)
 	// #endregion menus
-	example.Show("menus", 620, 240, column)
+	example.Show("menus", 620, 140, bar)
 }

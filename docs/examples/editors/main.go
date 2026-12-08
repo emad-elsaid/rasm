@@ -2,13 +2,8 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
 )
-
-func section(title string, body *kit.Node) *kit.Node {
-	return ui.Panel(title, ui.PanelOpts{}, body)
-}
 
 func main() {
 	// #region editors
@@ -19,20 +14,26 @@ func main() {
 	}
 
 	left := ui.Column(ui.StackOpts{},
-		section("Color Ramp", ui.ColorRamp(nil, ui.ColorRampOpts{})),
-		section("Curve Mapping", ui.CurveMapping(nil, ui.CurveMappingOpts{
-			Channels: []string{"C", "R", "G", "B"},
-			Height:   ui.Ptr(7.0),
-		})),
+		ui.Panel("Color Ramp", ui.PanelOpts{},
+			ui.ColorRamp(nil, ui.ColorRampOpts{})),
+		ui.Panel("Curve Mapping", ui.PanelOpts{},
+			ui.CurveMapping(nil, ui.CurveMappingOpts{
+				Channels: []string{"C", "R", "G", "B"},
+				Height:   ui.Ptr(7.0),
+			})),
 	)
 	right := ui.Column(ui.StackOpts{},
 		ui.Row(ui.StackOpts{},
-			section("Normal Ball", ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
-			section("Histogram", ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
+			ui.Panel("Normal Ball", ui.PanelOpts{},
+				ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
+			ui.Panel("Histogram", ui.PanelOpts{},
+				ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
 		),
-		section("ID Selector", ui.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
-			ui.IDSelectorOpts{Icon: "MESH_DATA"})),
-		section("Path Field", ui.PathField("File", "/home/me/scene.blend", ui.PathFieldOpts{})),
+		ui.Panel("ID Selector", ui.PanelOpts{},
+			ui.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
+				ui.IDSelectorOpts{Icon: "MESH_DATA"})),
+		ui.Panel("Path Field", ui.PanelOpts{},
+			ui.PathField("File", "/home/me/scene.blend", ui.PathFieldOpts{})),
 	)
 
 	app := ui.NewApp("Editors", [2]int{900, 430}, ui.AppOpts{

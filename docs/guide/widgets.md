@@ -67,8 +67,9 @@ parallel to `Items`. `IconOnly` hides the text.
 ::: example feedback
 :::
 
-`Meter` colors a value against low/high/optimum thresholds. `Canvas` is an empty
-drawing node for custom rendering.
+`Meter` colors a value against low/high/optimum thresholds. `Scrollbar` and
+`Separator` are the other feedback nodes shown. `Canvas` is an empty drawing
+node for custom rendering.
 
 ## Icons
 

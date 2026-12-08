@@ -21,6 +21,9 @@ func main() {
 		Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
+		Controls: []ui.Control{
+			{Kind: "dropdown", Label: "Mode", Options: []string{"Add", "Multiply"}, Index: 0},
+		},
 	})
 	editor := ui.NodeEditor([]*kit.Node{value, node}, ui.NodeEditorOpts{
 		Height: ui.Ptr(10.0),

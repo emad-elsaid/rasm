@@ -28,7 +28,7 @@ func main() {
 	}
 
 	// #region file-browser
-	browser := ui.FileBrowser(dir, ui.FileBrowserOpts{
+	browser := ui.FileBrowser("/tmp/opencode/bui-docs-files", ui.FileBrowserOpts{
 		Mode:     kit.FBModeOpen,
 		Multiple: true,
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},

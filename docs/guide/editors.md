@@ -11,8 +11,9 @@ Python binding.
 ::: example colors
 :::
 
-`ColorPicker` opens the full picker popup; `ColorSwatch` is the compact field.
-Both use `SwatchOpts` (`ColorPickerOpts` is an alias).
+The fields above are closed; clicking one opens the full picker popup.
+`ColorSwatch` and `ColorPicker` build the same node. Both use `SwatchOpts`
+(`ColorPickerOpts` is an alias).
 
 ## Color ramp
 

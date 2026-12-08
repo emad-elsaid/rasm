@@ -68,6 +68,9 @@ settings := ui.Popover("Settings", ui.PopoverOpts{Icon: "PREFERENCES"},
 The body is a normal component tree, so it can contain lists, pickers or custom
 nodes. `ui.PopoverBody(popover)` returns the body node.
 
+::: example popover-open
+:::
+
 ## Context menus
 
 `kit.ContextItems` is the class hook for right-click menus. The facade's
