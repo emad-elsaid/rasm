@@ -889,9 +889,42 @@ func (w *Window) WM(key string, a, b float64) {
 	w.sync()
 }
 
+// ensureHostDisplay answers screen queries before any window exists.
+var hostDisplayOnce sync.Once
+
+func ensureHostDisplay() {
+	hostMu.Lock()
+	need := hostScreenW == 0
+	hostMu.Unlock()
+	if !need {
+		return
+	}
+	hostDisplayOnce.Do(func() {
+		conn, err := xgb.NewConn()
+		if err != nil {
+			return
+		}
+		setup := xproto.Setup(conn)
+		screen := setup.DefaultScreen(conn)
+		scale := float32(1)
+		if v := os.Getenv("BUI_UI_SCALE"); v != "" {
+			if f, err := strconv.ParseFloat(v, 32); err == nil && f > 0 {
+				scale = float32(f)
+			}
+		}
+		hostMu.Lock()
+		if hostScreenW == 0 {
+			hostScreenW, hostScreenH, hostScale = int(screen.WidthInPixels), int(screen.HeightInPixels), scale
+		}
+		hostMu.Unlock()
+		conn.Close()
+	})
+}
+
 // WMGet is BK_window_wm_get: "pos", "state", "screen", "pointer", "scale".
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	if w == nil {
+		ensureHostDisplay()
 		hostMu.Lock()
 		sw, sh, scale := hostScreenW, hostScreenH, hostScale
 		hostMu.Unlock()
@@ -1083,6 +1116,26 @@ func (w *Window) RunFor(d time.Duration) {
 
 // Pump is BK_window_pump: handle what is pending and return the open windows.
 func (w *Window) Pump() int {
+	if w != nil {
+		w.pumpOne()
+	}
+	// C's pump turns every open window; Go keeps one connection per window
+	hostMu.Lock()
+	all := make([]*Window, 0, len(hostWindows))
+	for win := range hostWindows {
+		all = append(all, win)
+	}
+	hostMu.Unlock()
+	for _, win := range all {
+		if win != w {
+			win.pumpOne()
+		}
+	}
+	return openWindowCount()
+}
+
+// pumpOne is one window's part of turn().
+func (w *Window) pumpOne() {
 	w.drainWake()
 	// turn(max(0, frame_wait())): wait for a pending frame, taking an event meanwhile.
 	if d := w.frameWait(); d > 0 {
@@ -1094,7 +1147,7 @@ func (w *Window) Pump() int {
 		case ev, ok := <-w.events:
 			if !ok {
 				timer.Stop()
-				return openWindowCount()
+				return
 			}
 			w.queued = ev
 		case <-timer.C:
@@ -1104,7 +1157,6 @@ func (w *Window) Pump() int {
 	w.drainEvents()
 	w.runDueTimers()
 	w.renderIfPending()
-	return openWindowCount()
 }
 
 // openWindowCount is g_open: the process's open windows.

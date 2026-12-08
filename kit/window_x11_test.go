@@ -5,6 +5,7 @@ package kit
 import (
 	"encoding/binary"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -848,4 +849,40 @@ func TestKeysymForAltGrOnTwoLevelGroups(t *testing.T) {
 		w.keysymFor(8, xproto.KeyButMaskShift|xproto.KeyButMaskMod5))
 	const group1 = 1 << 13
 	require.Equal(t, xproto.Keysym('w'), w.keysymFor(8, group1|xproto.KeyButMaskMod5))
+}
+
+func TestWMGetWithoutWindowLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	hostMu.Lock()
+	oldW, oldH, oldS := hostScreenW, hostScreenH, hostScale
+	hostScreenW, hostScreenH = 0, 0
+	hostDisplayOnce = sync.Once{}
+	hostMu.Unlock()
+	defer func() {
+		hostMu.Lock()
+		hostScreenW, hostScreenH, hostScale = oldW, oldH, oldS
+		hostMu.Unlock()
+	}()
+	w, h, ok := (*Window)(nil).WMGet("screen")
+	require.True(t, ok)
+	require.Greater(t, w, float64(0))
+	require.Greater(t, h, float64(0))
+}
+
+func TestPumpTurnsEveryWindowLive(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	a := NewWindow(NewContext(NewNode("column")), "pump a", 32, 32)
+	b := NewWindow(NewContext(NewNode("column")), "pump b", 32, 32)
+	require.NotNil(t, a)
+	require.NotNil(t, b)
+	defer a.Free()
+	defer b.Free()
+	a.Show()
+	b.Show()
+	require.Equal(t, 2, a.Pump(), "the process open-window count")
 }

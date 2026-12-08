@@ -145,7 +145,7 @@ Stable ids; code comments refer to them. Gaps in the ids are retired (fixed). On
 - **50** C animation flag → `noanim` build tag; `EaseKind*` names; maps instead of open addressing.
 - **59** Screen layout JSON uses `encoding/json`; same validation and text.
 - **65** Animated images are context-scoped: shown sources tick and damage their rects; reduced motion holds; loader is synchronous.
-- **66** X11 loop honors `frame_due`; `Pump` is per window; `RenderNow` is inline; autorepeat peek is channel-based.
+- **66** X11 loop honors `frame_due`; `Pump` turns every window; `RenderNow` is inline; autorepeat peek is channel-based.
 - **67** Facade motion mounts on kit tracks; Motion timing/spring/ease forms mapped; no per-property transform springs.
 - **72** CSS-list fallback: registered then system faces, 8 max, kerning within a face, real `.notdef`.
 - **73** TGA/QOI hand-written and SVG via oksvg; Wuffs/C semantics otherwise; EXR/AVIF/JXL/HEIC missing; truncated animations rejected whole.
