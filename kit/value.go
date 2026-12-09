@@ -9,7 +9,7 @@ package kit
 import "strings"
 
 func valueCopy(n *Node) {
-	if n.Class.ToText == nil {
+	if !n.Class.CanToText() {
 		return
 	}
 	if s, ok := n.Class.ToText(n); ok {
@@ -21,7 +21,7 @@ func valueCopy(n *Node) {
 
 func valuePaste(n *Node) {
 	ctx := n.Ctx()
-	if ctx == nil || n.Class.FromText == nil {
+	if ctx == nil || !n.Class.CanFromText() {
 		return
 	}
 	s := strings.Trim(ctx.clipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
@@ -29,7 +29,7 @@ func valuePaste(n *Node) {
 }
 
 func valueReset(n *Node) {
-	if n.Class.Reset != nil {
+	if n.Class.CanReset() {
 		n.Class.Reset(n)
 	}
 }
@@ -62,20 +62,20 @@ func ValueKey(n *Node, e *InputEvent) bool {
 		return true
 	}
 	if keysymIs(e.Keysym, "BackSpace") {
-		if c.Reset != nil {
+		if c.CanReset() {
 			c.Reset(n)
 		}
 		return true
 	}
 	if keysymIs(e.Keysym, "minus") || keysymIs(e.Keysym, "KP_Subtract") {
-		if c.Negate != nil {
+		if c.CanNegate() {
 			c.Negate(n)
 			return true
 		}
 		return false
 	}
 	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
-		if c.Activate != nil {
+		if c.CanActivate() {
 			c.Activate(n)
 		}
 		return true
@@ -85,7 +85,7 @@ func ValueKey(n *Node, e *InputEvent) bool {
 
 // NodeKey is bk_node_key.
 func NodeKey(n *Node, e *InputEvent) bool {
-	if n.Class.Key != nil {
+	if n.Class.CanKey() {
 		return n.Class.Key(n, e) != 0
 	}
 	return n.Class.Flags&ClsValue != 0 && ValueKey(n, e)
@@ -93,7 +93,7 @@ func NodeKey(n *Node, e *InputEvent) bool {
 
 // ValueWheel is bk_value_wheel.
 func ValueWheel(n *Node, e *InputEvent) int {
-	if e.Mods&Ctrl != 0 && n.Class.Step != nil {
+	if e.Mods&Ctrl != 0 && n.Class.CanStep() {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1

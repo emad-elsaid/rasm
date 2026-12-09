@@ -176,7 +176,7 @@ func (ctx *Context) undoForget(subtree *Node) {
 // units; clamped here.
 func viewOf(n *Node, axis int) (first, vis, total int) {
 	first, vis, total = 0, 1, 1
-	if n.Class.View != nil {
+	if n.Class.CanView() {
 		first, vis, total = n.Class.View(n, axis)
 	}
 	total = maxi(1, total)
@@ -205,7 +205,7 @@ func viewSetFirst(n *Node, axis, first int) {
 	if first > total-vis {
 		first = total - vis
 	}
-	if n.Class.SetView != nil && first != cur {
+	if n.Class.CanSetView() && first != cur {
 		n.Class.SetView(n, axis, first)
 		invalidate(n)
 	}

@@ -636,11 +636,25 @@ func frameHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-var frameClass = &Class{
-	Name: "frame", Init: frameInit, Free: frameFree,
-	Measure: (*Renderer).frameMeasure, Arrange: (*Renderer).frameArrange, Draw: (*Renderer).frameDraw,
-	DrawTree: (*Renderer).frameDrawTree, Hit: frameHit,
+// frameTreeBehaviour is the DrawTree shared by frames and canvases.
+type frameTreeBehaviour struct{}
+
+func (frameTreeBehaviour) DrawTree(rd *Renderer, n *Node) { rd.frameDrawTree(n) }
+
+// frameBehaviour is the frame class.
+type frameBehaviour struct{ frameTreeBehaviour }
+
+func (frameBehaviour) ClassName() string { return "frame" }
+func (frameBehaviour) Init(n *Node)      { frameInit(n) }
+func (frameBehaviour) Free(n *Node)      { frameFree(n) }
+func (frameBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.frameMeasure(n)
 }
+func (frameBehaviour) Arrange(rd *Renderer, n *Node) { rd.frameArrange(n) }
+func (frameBehaviour) Draw(rd *Renderer, n *Node)    { rd.frameDraw(n) }
+func (frameBehaviour) Hit(n *Node, x, y int) *Node   { return frameHit(n, x, y) }
+
+var frameClass = NewClass(frameBehaviour{}, ClassMeta{})
 
 // -- radio button ------------------------------------------------------
 
@@ -693,10 +707,18 @@ func radioToText(n *Node) (string, bool) {
 	return "0", true
 }
 
-var radioClass = &Class{
-	Name: "radio", A11yRole: RoleRadio, Flags: ClsInteractive,
-	Measure: (*Renderer).radioMeasure, Draw: (*Renderer).radioDraw, Press: radioPress, ToText: radioToText,
+// radioBehaviour is the radio class.
+type radioBehaviour struct{}
+
+func (radioBehaviour) ClassName() string { return "radio" }
+func (radioBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.radioMeasure(n)
 }
+func (radioBehaviour) Draw(rd *Renderer, n *Node)       { rd.radioDraw(n) }
+func (radioBehaviour) Press(n *Node, e *InputEvent) int { return radioPress(n, e) }
+func (radioBehaviour) ToText(n *Node) (string, bool)    { return radioToText(n) }
+
+var radioClass = NewClass(radioBehaviour{}, ClassMeta{A11yRole: RoleRadio, Flags: ClsInteractive})
 
 // -- canvas (display list) --------------------------------------------
 
@@ -1406,11 +1428,23 @@ func canvasSetNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-var canvasClass = &Class{
-	Name: "canvas", Init: canvasInit, Free: canvasFree,
-	setPropNum: canvasSetNum, Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
-	Draw: (*Renderer).canvasDraw, DrawTree: (*Renderer).frameDrawTree, Hit: canvasHit,
+// canvasBehaviour is the canvas class.
+type canvasBehaviour struct{ frameTreeBehaviour }
+
+func (canvasBehaviour) ClassName() string { return "canvas" }
+func (canvasBehaviour) Init(n *Node)      { canvasInit(n) }
+func (canvasBehaviour) Free(n *Node)      { canvasFree(n) }
+func (canvasBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return canvasSetNum(n, key, v)
 }
+func (canvasBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.canvasMeasure(n)
+}
+func (canvasBehaviour) Arrange(rd *Renderer, n *Node) { rd.canvasArrange(n) }
+func (canvasBehaviour) Draw(rd *Renderer, n *Node)    { rd.canvasDraw(n) }
+func (canvasBehaviour) Hit(n *Node, x, y int) *Node   { return canvasHit(n, x, y) }
+
+var canvasClass = NewClass(canvasBehaviour{}, ClassMeta{})
 
 func init() {
 	RegisterClass(frameClass)

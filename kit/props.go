@@ -80,7 +80,7 @@ func (n *Node) SetHeaders(v []string)   { setPropStrs(n, "headers", v) }
 func (n *Node) SetGroups(v []string)    { setPropStrs(n, "groups", v) }
 
 // Colors.
-func (n *Node) SetColor(c [4]float32) { setPropColor(n, "color", c) }
+func (n *Node) SetColor(c [4]float32)      { setPropColor(n, "color", c) }
 func (n *Node) SetBG(c [4]float32)         { setPropColor(n, "bg", c) }
 func (n *Node) SetTextColorF(c [4]float32) { setPropColor(n, "text_color", c) }
 

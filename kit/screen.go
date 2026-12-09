@@ -511,6 +511,44 @@ func screenGetStr(n *Node, key string) (string, bool) {
 
 var screenClass *Class
 
+// screenBehaviour is the screen class.
+type screenBehaviour struct{}
+
+func (screenBehaviour) ClassName() string { return "screen" }
+func (screenBehaviour) Init(n *Node)      { screenInit(n) }
+func (screenBehaviour) Free(n *Node)      { screenFree(n) }
+func (screenBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.screenMeasure(n)
+}
+func (screenBehaviour) Arrange(rd *Renderer, n *Node)  { rd.screenArrange(n) }
+func (screenBehaviour) DrawTree(rd *Renderer, n *Node) { rd.screenDrawTree(n) }
+func (screenBehaviour) Hit(n *Node, x, y int) *Node    { return screenHit(n, x, y) }
+func (screenBehaviour) Press(n *Node, e *InputEvent) int {
+	return screenOpPress(n, e)
+}
+func (screenBehaviour) Drag(n *Node, e *InputEvent) int {
+	return screenOpDrag(n, e)
+}
+func (screenBehaviour) Release(n *Node, e *InputEvent) int {
+	return screenOpRelease(n, e)
+}
+func (screenBehaviour) Cancel(n *Node)                  { screenOpCancel(n) }
+func (screenBehaviour) Move(n *Node, e *InputEvent) int { return screenMove(n, e) }
+func (screenBehaviour) CursorAt(n *Node, x, y int) int  { return screenCursorAt(n, x, y) }
+func (screenBehaviour) ContextItems(n *Node) []MenuItem {
+	return screenContextItems(n)
+}
+func (screenBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return screenSetNum(n, key, v)
+}
+func (screenBehaviour) GetNum(n *Node, key string) (float64, bool) { return screenGetNum(n, key) }
+func (screenBehaviour) SetStr(n *Node, key, v string) bool         { return screenSetStr(n, key, v) }
+func (screenBehaviour) GetStr(n *Node, key string) (string, bool)  { return screenGetStr(n, key) }
+func (screenBehaviour) AnimTarget(n *Node) float32                 { return screenAnimTarget(n) }
+func (screenBehaviour) Accept(n *Node, child *Node) bool           { return screenAccept(n, child) }
+func (screenBehaviour) Detach(n *Node, child *Node)                { screenDetach(n, child) }
+func (screenBehaviour) Detached(n *Node, child *Node)              { screenDetached(n, child) }
+
 // -- area -------------------------------------------------------------
 
 func areaInit(n *Node) {
@@ -705,6 +743,37 @@ func areaAccept(n *Node, child *Node) bool {
 }
 
 var areaClass *Class
+
+// areaBehaviour is the area class.
+type areaBehaviour struct{}
+
+func (areaBehaviour) ClassName() string { return "area" }
+func (areaBehaviour) Init(n *Node)      { areaInit(n) }
+func (areaBehaviour) Free(n *Node)      { areaFree(n) }
+func (areaBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.areaMeasure(n)
+}
+func (areaBehaviour) Arrange(rd *Renderer, n *Node)  { rd.areaArrange(n) }
+func (areaBehaviour) DrawTree(rd *Renderer, n *Node) { rd.areaDrawTree(n) }
+func (areaBehaviour) Hit(n *Node, x, y int) *Node    { return areaHit(n, x, y) }
+func (areaBehaviour) Press(n *Node, e *InputEvent) int {
+	return areaOpPress(n, e)
+}
+func (areaBehaviour) Drag(n *Node, e *InputEvent) int {
+	return areaOpDrag(n, e)
+}
+func (areaBehaviour) Release(n *Node, e *InputEvent) int {
+	return areaOpRelease(n, e)
+}
+func (areaBehaviour) Cancel(n *Node)                 { areaOpCancel(n) }
+func (areaBehaviour) Key(n *Node, e *InputEvent) int { return areaKey(n, e) }
+func (areaBehaviour) CursorAt(n *Node, x, y int) int { return areaCursorAt(n, x, y) }
+func (areaBehaviour) SetStr(n *Node, key, v string) bool {
+	return areaSetStr(n, key, v)
+}
+func (areaBehaviour) GetStr(n *Node, key string) (string, bool) { return areaGetStr(n, key) }
+func (areaBehaviour) Accept(n *Node, child *Node) bool          { return areaAccept(n, child) }
+func (areaBehaviour) ContextItems(n *Node) []MenuItem           { return areaContextItems(n) }
 
 // -- region properties -------------------------------------------------
 
@@ -1039,25 +1108,10 @@ func AreaRegion(area *Node, region string) *Node {
 }
 
 func init() {
-	screenClass = &Class{
-		Name: "screen", Flags: ClsInteractive, AnimTime: 0.1, // AREA_MOVE_LINE_FADEIN
-		Init: screenInit, Free: screenFree, Measure: (*Renderer).screenMeasure,
-		Arrange: (*Renderer).screenArrange, DrawTree: (*Renderer).screenDrawTree, Hit: screenHit,
-		Press: screenOpPress, Drag: screenOpDrag, Release: screenOpRelease,
-		Cancel: screenOpCancel, Move: screenMove, CursorAt: screenCursorAt,
-		ContextItems: screenContextItems, setPropNum: screenSetNum, getPropNum: screenGetNum,
-		setPropStr: screenSetStr, getPropStr: screenGetStr, AnimTarget: screenAnimTarget,
-		Accept: screenAccept, Detach: screenDetach, Detached: screenDetached,
-	}
-	areaClass = &Class{
-		Name: "area", A11yRole: RolePane, Flags: ClsInteractive,
-		Init: areaInit, Free: areaFree, Measure: (*Renderer).areaMeasure,
-		Arrange:  (*Renderer).areaArrange,
-		DrawTree: (*Renderer).areaDrawTree, Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag,
-		Release: areaOpRelease, Cancel: areaOpCancel, Key: areaKey,
-		CursorAt: areaCursorAt, setPropStr: areaSetStr, getPropStr: areaGetStr, Accept: areaAccept,
-		ContextItems: areaContextItems,
-	}
+	screenClass = NewClass(screenBehaviour{},
+		ClassMeta{Flags: ClsInteractive, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
+	areaClass = NewClass(areaBehaviour{},
+		ClassMeta{A11yRole: RolePane, Flags: ClsInteractive})
 	RegisterClass(screenClass)
 	RegisterClass(areaClass)
 }

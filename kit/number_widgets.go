@@ -137,7 +137,7 @@ func beginEdit(n *Node, text string, selectAll bool) {
 		ctx.ImeCommit() // another field takes over: the composition stays in this one
 		f := ctx.Focus
 		ctx.Focus = nil
-		if f.Class.FinishEdit != nil {
+		if f.Class.CanFinishEdit() {
 			f.Class.FinishEdit(f, true)
 		}
 	}
@@ -666,7 +666,47 @@ func editKey(n *Node, e *InputEvent) int {
 
 // -- the classes -------------------------------------------------------
 
-var numberClass, sliderClass *Class
+// numberBehaviour is the shared number value hooks.
+type numberBehaviour struct{}
+
+func (numberBehaviour) ClassName() string                        { return "number" }
+func (numberBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.numberMeasure(n) }
+func (numberBehaviour) Press(n *Node, e *InputEvent) int         { return numberPress(n, e) }
+func (numberBehaviour) Dbl(n *Node, e *InputEvent) int           { return numberDbl(n, e) }
+func (numberBehaviour) Drag(n *Node, e *InputEvent) int          { return numberDrag(n, e) }
+func (numberBehaviour) Release(n *Node, e *InputEvent) int       { return numberRelease(n, e) }
+func (numberBehaviour) Key(n *Node, e *InputEvent) int           { return numberKey(n, e) }
+func (numberBehaviour) Move(n *Node, e *InputEvent) int          { return numberMove(n, e) }
+func (numberBehaviour) Leave(n *Node) int                        { return numberLeave(n) }
+func (numberBehaviour) CursorAt(n *Node, x, y int) int           { return numberCursorAt(n, x, y) }
+func (numberBehaviour) Wheel(n *Node, e *InputEvent) int         { return numberWheel(n, e) }
+func (numberBehaviour) Cancel(n *Node)                           { numberCancel(n) }
+func (numberBehaviour) FinishEdit(n *Node, confirm bool)         { numberFinish(n, confirm) }
+func (numberBehaviour) ToText(n *Node) (string, bool)            { return numberToText(n) }
+func (numberBehaviour) FromText(n *Node, s string) bool          { return numberFromText(n, s) }
+func (numberBehaviour) Step(n *Node, dir int)                    { numberStep(n, dir) }
+func (numberBehaviour) Reset(n *Node)                            { numberReset(n) }
+func (numberBehaviour) Negate(n *Node)                           { numberNegate(n) }
+func (numberBehaviour) Activate(n *Node)                         { numberBeginText(n) }
+func (numberBehaviour) GetStr(n *Node, key string) (string, bool) {
+	return getStrDisplay(n, key)
+}
+
+// sliderBehaviour is the slider class.
+type sliderBehaviour struct{ numberBehaviour }
+
+func (sliderBehaviour) ClassName() string { return "slider" }
+
+var (
+	numberClass = NewClass(numberBehaviour{}, ClassMeta{
+		A11yRole: RoleSpinButton, Flags: ClsInteractive | ClsValue | ClsDrags,
+		Cursor: CursorEW, DragCursor: CursorNone,
+	})
+	sliderClass = NewClass(sliderBehaviour{}, ClassMeta{
+		A11yRole: RoleSlider, Flags: ClsInteractive | ClsValue | ClsDrags,
+		Cursor: CursorEW, DragCursor: CursorNone,
+	})
+)
 
 func numberInit(n *Node) {
 	n.Vmin = -1e30
@@ -679,37 +719,12 @@ func sliderInit(n *Node) {
 	n.Flags |= NFHasMin | NFHasMax
 }
 
-func numberClassCommon(c *Class) {
-	c.Flags = ClsInteractive | ClsValue | ClsDrags
-	c.Cursor = CursorEW
-	c.DragCursor = CursorNone
-	c.Measure = (*Renderer).numberMeasure
-	c.Press = numberPress
-	c.Dbl = numberDbl
-	c.Drag = numberDrag
-	c.Release = numberRelease
-	c.Key = numberKey
-	c.Move = numberMove
-	c.Leave = numberLeave
-	c.CursorAt = numberCursorAt
-	c.Wheel = numberWheel
-	c.Cancel = numberCancel
-	c.FinishEdit = numberFinish
-	c.ToText = numberToText
-	c.FromText = numberFromText
-	c.Step = numberStep
-	c.Reset = numberReset
-	c.Negate = numberNegate
-	c.Activate = numberBeginText
-	c.getPropStr = getStrDisplay
-}
+func (numberBehaviour) Init(n *Node)               { numberInit(n) }
+func (numberBehaviour) Draw(rd *Renderer, n *Node) { rd.numberDraw(n) }
+func (sliderBehaviour) Init(n *Node)               { sliderInit(n) }
+func (sliderBehaviour) Draw(rd *Renderer, n *Node) { rd.sliderDraw(n) }
 
 func init() {
-	numberClass = &Class{Name: "number", A11yRole: RoleSpinButton, Init: numberInit, Draw: (*Renderer).numberDraw}
-	numberClassCommon(numberClass)
 	RegisterClass(numberClass)
-
-	sliderClass = &Class{Name: "slider", A11yRole: RoleSlider, Init: sliderInit, Draw: (*Renderer).sliderDraw}
-	numberClassCommon(sliderClass)
 	RegisterClass(sliderClass)
 }

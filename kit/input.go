@@ -183,7 +183,7 @@ func (ctx *Context) setHover(n *Node) {
 	old := ctx.Hover
 	ctx.Hover = n
 	if old != nil {
-		if old.Class.Leave != nil {
+		if old.Class.CanLeave() {
 			old.Class.Leave(old)
 		}
 		invalidate(old)
@@ -215,7 +215,7 @@ func (ctx *Context) updateCursor() {
 		if n != nil && n.CursorOverride != 0 {
 			name = n.CursorOverride - 1
 		} else if n != nil && n.Enabled() {
-			if n.Class.CursorAt != nil {
+			if n.Class.CanCursorAt() {
 				name = n.Class.CursorAt(n, ctx.PointerX, ctx.PointerY)
 			} else {
 				name = n.Class.Cursor
@@ -444,7 +444,7 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 			e.Delta = -1
 		}
 		ctx.InInput++
-		if t.Class.Wheel != nil {
+		if t.Class.CanWheel() {
 			t.Class.Wheel(t, &e)
 		}
 		ctx.InInput--
@@ -558,7 +558,7 @@ func (ctx *Context) FocusNode(n *Node) {
 		ctx.Focus = n
 		invalidate(n)
 	case textClass, searchClass, numberClass:
-		if n.Class.Activate != nil {
+		if n.Class.CanActivate() {
 			n.Class.Activate(n)
 		}
 	}
@@ -597,7 +597,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	}
 	if len(ctx.Popups) > 0 {
 		top := ctx.Popups[len(ctx.Popups)-1]
-		if top.Class.KeyUp != nil && top.Class.KeyUp(top, &e) != 0 {
+		if top.Class.CanKeyUp() && top.Class.KeyUp(top, &e) != 0 {
 			return 1
 		}
 	}
@@ -633,7 +633,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.Move != nil {
+		if ctx.Modal.Class.CanMove() {
 			if ctx.Modal.Class.Move(ctx.Modal, &e) != 0 {
 				changed = 1
 			}
@@ -647,7 +647,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 			return 0 // a host's "pointer left the window" while grabbed: keep the last position
 		}
 		e := ctx.makeEvent(g, x, y, mods)
-		if g.Class.Move != nil {
+		if g.Class.CanMove() {
 			g.Class.Move(g, &e)
 		}
 		if under := ctx.hitAll(x, y); under != ctx.Hover {
@@ -665,7 +665,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		}
 		if ctx.Dragging {
 			e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
-			if ctx.Grab.Class.Drag != nil {
+			if ctx.Grab.Class.CanDrag() {
 				if ctx.Grab.Class.Drag(ctx.Grab, &e) != 0 {
 					changed = 1
 				}
@@ -699,7 +699,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if under != nil {
 		e := ctx.makeEvent(under, x, y, mods)
-		if under.Class.Move != nil {
+		if under.Class.CanMove() {
 			if under.Class.Move(under, &e) != 0 {
 				changed = 1
 			}
@@ -756,7 +756,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.OffX, ctx.OffY = 0, 0
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.Press != nil {
+		if ctx.Modal.Class.CanPress() {
 			ctx.Modal.Class.Press(ctx.Modal, &e)
 		}
 		ctx.updateCursor()
@@ -796,9 +796,9 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		abs(x-ctx.LastClickX) <= dblPx && abs(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 		nodeEvent(target, EvDouble, mods, &e)
-		if target.Class.Dbl != nil {
+		if target.Class.CanDbl() {
 			target.Class.Dbl(target, &e)
-		} else if target.Class.Press != nil {
+		} else if target.Class.CanPress() {
 			target.Class.Press(target, &e)
 		}
 	} else {
@@ -806,7 +806,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		ctx.LastClickNode = target
 		ctx.LastClickX, ctx.LastClickY = x, y
 		nodeEvent(target, EvPress, mods, &e)
-		if target.Class.Press != nil {
+		if target.Class.CanPress() {
 			target.Class.Press(target, &e)
 		}
 	}
@@ -824,7 +824,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	if grab != nil && grab.Enabled() {
 		e := ctx.makeEvent(grab, vx, vy, mods)
 		e.Inside = e.Inside && !cancelled
-		if grab.Class.Release != nil {
+		if grab.Class.CanRelease() {
 			grab.Class.Release(grab, &e)
 		}
 		if ctx.Grab == grab && !cancelled {
@@ -843,7 +843,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 			p := ctx.Popups[i]
 			if p.contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
-				if p.Class.Release != nil {
+				if p.Class.CanRelease() {
 					p.Class.Release(p, &e)
 				}
 				break
@@ -881,7 +881,7 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.Release != nil {
+		if ctx.Modal.Class.CanRelease() {
 			ctx.Modal.Class.Release(ctx.Modal, &e)
 		}
 		return 1
@@ -891,7 +891,7 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 
 // cancelDrag is cancel_drag: Escape cancels a drag, value back.
 func (ctx *Context) cancelDrag() bool {
-	if ctx.Grab == nil || !ctx.Dragging || ctx.Grab.Class.Cancel == nil {
+	if ctx.Grab == nil || !ctx.Dragging || !ctx.Grab.Class.CanCancel() {
 		return false
 	}
 	ctx.Grab.Class.Cancel(ctx.Grab)
@@ -907,7 +907,7 @@ func (ctx *Context) cancelPress(mods int) {
 		ctx.EndModal()
 	} else if ctx.Grab != nil {
 		// unlike Escape, also a press that has not moved yet
-		if ctx.Grab.Class.Cancel != nil {
+		if ctx.Grab.Class.CanCancel() {
 			ctx.Grab.Class.Cancel(ctx.Grab)
 			ctx.HasUngrab = false
 		}
@@ -933,7 +933,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.customExtraButton(x, y, 3, false, mods|Button3) {
 		return 1
 	}
-	if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Class.Cancel != nil {
+	if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Class.CanCancel() {
 		ctx.Grab.Class.Cancel(ctx.Grab) // the right button cancels a drag
 		ctx.HasUngrab = false
 		return 1
@@ -997,7 +997,7 @@ type MenuItem struct {
 const maxContextItems = 16 // BKMenuSpec items[16]
 
 func collectContextItems(n *Node) []MenuItem {
-	if n.Class.ContextItems == nil {
+	if !n.Class.CanContextItems() {
 		if n.Class.Flags&ClsValue != 0 {
 			return ValueContextItems(n)
 		}
@@ -1080,14 +1080,14 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 	if ctx.Focus != nil {
 		f := ctx.Focus
-		if f.Class.Key != nil && f.Class.Key(f, &e) != 0 {
+		if f.Class.CanKey() && f.Class.Key(f, &e) != 0 {
 			return 1
 		}
 		return ctx.undoKey(e.Keysym, mods)
 	}
 	if len(ctx.Popups) > 0 {
 		top := ctx.Popups[len(ctx.Popups)-1]
-		if top.Class.Key != nil && top.Class.Key(top, &e) != 0 {
+		if top.Class.CanKey() && top.Class.Key(top, &e) != 0 {
 			return 1
 		}
 		if keysymIs(e.Keysym, "Escape") {
@@ -1161,7 +1161,7 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 		if n == target {
 			nodeEvent(n, EvWheel, mods, &e)
 		}
-		if n.Class.Wheel != nil {
+		if n.Class.CanWheel() {
 			if n.Class.Wheel(n, &e) != 0 {
 				return 1
 			}

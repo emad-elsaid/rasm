@@ -393,7 +393,7 @@ func vectorFields(n *kit.Node) []*kit.Node {
 
 // ResetValue is ValueComponent.reset: the class's reset action.
 func ResetValue(n *kit.Node) {
-	if n != nil && n.Class.Reset != nil {
+	if n != nil && n.Class.CanReset() {
 		n.Class.Reset(n)
 	}
 }

@@ -486,7 +486,7 @@ func taPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
 		ctx.ImeCommit() // the composition stays in the field being left
-		if ctx.Focus != nil && ctx.Focus.Class.FinishEdit != nil {
+		if ctx.Focus != nil && ctx.Focus.Class.CanFinishEdit() {
 			ctx.Focus.Class.FinishEdit(ctx.Focus, true)
 		}
 		ctx.Focus = n
@@ -846,19 +846,36 @@ func (rd *Renderer) taDraw(n *Node) {
 }
 
 // The textarea class (bk_cls_textarea).
-var textareaClass *Class
+type textareaBehaviour struct{}
+
+func (textareaBehaviour) ClassName() string                        { return "textarea" }
+func (textareaBehaviour) Init(n *Node)                             { taInit(n) }
+func (textareaBehaviour) Free(n *Node)                             { taFree(n) }
+func (textareaBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.taMeasure(n) }
+func (textareaBehaviour) Draw(rd *Renderer, n *Node)               { rd.taDraw(n) }
+func (textareaBehaviour) Press(n *Node, e *InputEvent) int         { return taPress(n, e) }
+func (textareaBehaviour) Dbl(n *Node, e *InputEvent) int           { return taDbl(n, e) }
+func (textareaBehaviour) Drag(n *Node, e *InputEvent) int          { return taDrag(n, e) }
+func (textareaBehaviour) Wheel(n *Node, e *InputEvent) int         { return taWheel(n, e) }
+func (textareaBehaviour) Key(n *Node, e *InputEvent) int           { return taKey(n, e) }
+func (textareaBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return taSetNum(n, key, v)
+}
+func (textareaBehaviour) CursorAt(n *Node, x, y int) int { return taCursorAt(n, x, y) }
+func (textareaBehaviour) FinishEdit(n *Node, confirm bool) {
+	taFinish(n, confirm)
+}
+func (textareaBehaviour) View(n *Node, axis int) (first, visible, total int) {
+	return taView(n, axis)
+}
+func (textareaBehaviour) SetView(n *Node, axis, first int) { taSetView(n, axis, first) }
+
+var textareaClass = NewClass(textareaBehaviour{}, ClassMeta{
+	A11yRole: RoleMultilineTextInput, Flags: ClsInteractive | ClsDrags,
+	Cursor: CursorText,
+})
 
 func init() {
-	textareaClass = &Class{
-		Name:     "textarea",
-		A11yRole: RoleMultilineTextInput,
-		Flags:    ClsInteractive | ClsDrags,
-		Cursor:   CursorText,
-		Init:     taInit, Free: taFree, Measure: (*Renderer).taMeasure, Draw: (*Renderer).taDraw,
-		Press: taPress, Dbl: taDbl, Drag: taDrag, Wheel: taWheel, Key: taKey,
-		setPropNum: taSetNum, CursorAt: taCursorAt, FinishEdit: taFinish,
-		View: taView, SetView: taSetView,
-	}
 	RegisterClass(textareaClass)
 }
 

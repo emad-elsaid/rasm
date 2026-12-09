@@ -362,19 +362,32 @@ func (rd *Renderer) areaheaderDraw(n *Node) {
 
 var areaheaderClass *Class
 
+// sidebarBehaviour is the sidebar class.
+type sidebarBehaviour struct{}
+
+func (sidebarBehaviour) ClassName() string { return "sidebar" }
+func (sidebarBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.sidebarMeasure(n)
+}
+func (sidebarBehaviour) Arrange(rd *Renderer, n *Node)    { rd.sidebarArrange(n) }
+func (sidebarBehaviour) Draw(rd *Renderer, n *Node)       { rd.sidebarDraw(n) }
+func (sidebarBehaviour) Hit(n *Node, x, y int) *Node      { return sidebarHit(n, x, y) }
+func (sidebarBehaviour) Press(n *Node, e *InputEvent) int { return sidebarPress(n, e) }
+func (sidebarBehaviour) Wheel(n *Node, e *InputEvent) int { return sidebarWheel(n, e) }
+
+// areaheaderBehaviour is the area header class.
+type areaheaderBehaviour struct{}
+
+func (areaheaderBehaviour) ClassName() string { return "areaheader" }
+func (areaheaderBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.areaheaderMeasure(n)
+}
+func (areaheaderBehaviour) Arrange(rd *Renderer, n *Node) { rd.areaheaderArrange(n) }
+func (areaheaderBehaviour) Draw(rd *Renderer, n *Node)    { rd.areaheaderDraw(n) }
+
 func init() {
-	sidebarClass = &Class{
-		Name:     "sidebar",
-		A11yRole: RolePane,
-		Flags:    ClsInteractive,
-		Measure:  (*Renderer).sidebarMeasure, Arrange: (*Renderer).sidebarArrange, Draw: (*Renderer).sidebarDraw,
-		Hit: sidebarHit, Press: sidebarPress, Wheel: sidebarWheel,
-	}
-	areaheaderClass = &Class{
-		Name:     "areaheader",
-		A11yRole: RoleToolbar,
-		Measure:  (*Renderer).areaheaderMeasure, Arrange: (*Renderer).areaheaderArrange, Draw: (*Renderer).areaheaderDraw,
-	}
+	sidebarClass = NewClass(sidebarBehaviour{}, ClassMeta{A11yRole: RolePane, Flags: ClsInteractive})
+	areaheaderClass = NewClass(areaheaderBehaviour{}, ClassMeta{A11yRole: RoleToolbar})
 	RegisterClass(sidebarClass)
 	RegisterClass(areaheaderClass)
 }

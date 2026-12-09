@@ -1099,11 +1099,25 @@ func fbListSetView(n *Node, axis, first int) {
 	}
 }
 
-var fbListClass = &Class{
-	Name:    "filelist",
-	Flags:   ClsInteractive,
-	Measure: (*Renderer).fbListMeasure, Draw: (*Renderer).fbListDraw, Press: fbListPress, Dbl: fbListDbl,
-	Drag: fbListDrag, Release: fbListRelease, Move: fbListMove, Leave: fbListLeave,
-	Key: fbListKey, Wheel: fbListWheel, CursorAt: fbListCursorAt,
-	FinishEdit: fbListFinishEdit, View: fbListView, SetView: fbListSetView,
+// fbListBehaviour is the file list class.
+type fbListBehaviour struct{}
+
+func (fbListBehaviour) ClassName() string { return "filelist" }
+func (fbListBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.fbListMeasure(n)
 }
+func (fbListBehaviour) Draw(rd *Renderer, n *Node)             { rd.fbListDraw(n) }
+func (fbListBehaviour) Press(n *Node, e *InputEvent) int       { return fbListPress(n, e) }
+func (fbListBehaviour) Dbl(n *Node, e *InputEvent) int         { return fbListDbl(n, e) }
+func (fbListBehaviour) Drag(n *Node, e *InputEvent) int        { return fbListDrag(n, e) }
+func (fbListBehaviour) Release(n *Node, e *InputEvent) int     { return fbListRelease(n, e) }
+func (fbListBehaviour) Move(n *Node, e *InputEvent) int        { return fbListMove(n, e) }
+func (fbListBehaviour) Leave(n *Node) int                      { return fbListLeave(n) }
+func (fbListBehaviour) Key(n *Node, e *InputEvent) int         { return fbListKey(n, e) }
+func (fbListBehaviour) Wheel(n *Node, e *InputEvent) int       { return fbListWheel(n, e) }
+func (fbListBehaviour) CursorAt(n *Node, x, y int) int         { return fbListCursorAt(n, x, y) }
+func (fbListBehaviour) FinishEdit(n *Node, confirm bool)       { fbListFinishEdit(n, confirm) }
+func (fbListBehaviour) View(n *Node, axis int) (int, int, int) { return fbListView(n, axis) }
+func (fbListBehaviour) SetView(n *Node, axis, first int)       { fbListSetView(n, axis, first) }
+
+var fbListClass = NewClass(fbListBehaviour{}, ClassMeta{Name: "filelist", Flags: ClsInteractive})

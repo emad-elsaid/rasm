@@ -274,36 +274,105 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
+// tabLeaveBehaviour is the leave hook shared by tabs and sidetabs.
+type tabLeaveBehaviour struct{}
+
+func (tabLeaveBehaviour) Leave(n *Node) int { return tabsLeave(n) }
+
+// tabsBehaviour is the horizontal tab strip.
+type tabsBehaviour struct{ tabLeaveBehaviour }
+
+func (tabsBehaviour) ClassName() string { return "tabs" }
+func (tabsBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool {
+	return a11yTabsItem(n, i, r)
+}
+func (tabsBehaviour) A11yDo(n *Node, item, action int) int {
+	return a11yTabsDo(n, item, action)
+}
+func (tabsBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.tabsMeasure(n)
+}
+func (tabsBehaviour) Arrange(rd *Renderer, n *Node) { rd.tabsArrange(n) }
+func (tabsBehaviour) Draw(rd *Renderer, n *Node)    { rd.tabsDraw(n) }
+func (tabsBehaviour) DrawTree(rd *Renderer, n *Node) {
+	rd.tabsDrawTree(n)
+}
+func (tabsBehaviour) Hit(n *Node, x, y int) *Node      { return tabsHit(n, x, y) }
+func (tabsBehaviour) Press(n *Node, e *InputEvent) int { return tabsPress(n, e) }
+func (tabsBehaviour) Move(n *Node, e *InputEvent) int  { return tabsMove(n, e) }
+func (tabsBehaviour) Wheel(n *Node, e *InputEvent) int { return tabsWheel(n, e) }
+
+// sidetabsBehaviour is the vertical tab strip.
+type sidetabsBehaviour struct{ tabLeaveBehaviour }
+
+func (sidetabsBehaviour) ClassName() string { return "sidetabs" }
+func (sidetabsBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.sidetabsMeasure(n)
+}
+func (sidetabsBehaviour) Arrange(rd *Renderer, n *Node) { rd.sidetabsArrange(n) }
+func (sidetabsBehaviour) Draw(rd *Renderer, n *Node)    { rd.sidetabsDraw(n) }
+func (sidetabsBehaviour) Hit(n *Node, x, y int) *Node   { return sidetabsHit(n, x, y) }
+func (sidetabsBehaviour) Press(n *Node, e *InputEvent) int {
+	return sidetabsPress(n, e)
+}
+func (sidetabsBehaviour) Move(n *Node, e *InputEvent) int {
+	return sidetabsMove(n, e)
+}
+func (sidetabsBehaviour) Wheel(n *Node, e *InputEvent) int {
+	return sidetabsWheel(n, e)
+}
+
+// scrollBehaviour is the scroll view.
+type scrollBehaviour struct{}
+
+func (scrollBehaviour) ClassName() string { return "scroll" }
+func (scrollBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.scrollMeasure(n)
+}
+func (scrollBehaviour) Arrange(rd *Renderer, n *Node) { rd.scrollArrange(n) }
+func (scrollBehaviour) DrawTree(rd *Renderer, n *Node) {
+	rd.scrollDrawTree(n)
+}
+func (scrollBehaviour) Hit(n *Node, x, y int) *Node      { return scrollHit(n, x, y) }
+func (scrollBehaviour) Press(n *Node, e *InputEvent) int { return scrollPress(n, e) }
+func (scrollBehaviour) Drag(n *Node, e *InputEvent) int  { return scrollDrag(n, e) }
+func (scrollBehaviour) Wheel(n *Node, e *InputEvent) int { return scrollWheel(n, e) }
+
+// scrollbarBehaviour is the stand-alone scrollbar.
+type scrollbarBehaviour struct{}
+
+func (scrollbarBehaviour) ClassName() string { return "scrollbar" }
+func (scrollbarBehaviour) Init(n *Node) {
+	n.Flags |= NFVertical // Tk's default orient
+	n.Value = 0
+	n.Factor = 1
+}
+func (scrollbarBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.sbMeasure(n)
+}
+func (scrollbarBehaviour) Draw(rd *Renderer, n *Node)       { rd.sbDraw(n) }
+func (scrollbarBehaviour) Press(n *Node, e *InputEvent) int { return sbPress(n, e) }
+func (scrollbarBehaviour) Drag(n *Node, e *InputEvent) int  { return sbDrag(n, e) }
+func (scrollbarBehaviour) Wheel(n *Node, e *InputEvent) int { return sbWheel(n, e) }
+func (scrollbarBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return ScrollbarSetNum(n, key, v)
+}
+func (scrollbarBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return ScrollbarGetNum(n, key)
+}
+
 func init() {
-	tabsClass = &Class{
+	tabsClass = NewClass(tabsBehaviour{}, ClassMeta{
 		Name: "tabs", A11yRole: RoleTabList, Flags: ClsInteractive,
-		A11yItem: a11yTabsItem, A11yDo: a11yTabsDo,
-		Measure: (*Renderer).tabsMeasure, Arrange: (*Renderer).tabsArrange, Draw: (*Renderer).tabsDraw, DrawTree: (*Renderer).tabsDrawTree,
-		Hit: tabsHit, Press: tabsPress, Move: tabsMove, Leave: tabsLeave, Wheel: tabsWheel,
-	}
+	})
 	RegisterClass(tabsClass)
-	RegisterClass(&Class{
+	RegisterClass(NewClass(sidetabsBehaviour{}, ClassMeta{
 		Name: "sidetabs", A11yRole: RoleTabList, Flags: ClsInteractive,
-		Measure: (*Renderer).sidetabsMeasure, Arrange: (*Renderer).sidetabsArrange, Draw: (*Renderer).sidetabsDraw,
-		Hit: sidetabsHit, Press: sidetabsPress, Move: sidetabsMove, Leave: tabsLeave,
-		Wheel: sidetabsWheel,
-	})
-	RegisterClass(&Class{
-		Name: "scroll", Flags: ClsInteractive,
-		Measure: (*Renderer).scrollMeasure, Arrange: (*Renderer).scrollArrange, DrawTree: (*Renderer).scrollDrawTree,
-		Hit: scrollHit, Press: scrollPress, Drag: scrollDrag, Wheel: scrollWheel,
-	})
-	RegisterClass(&Class{
+	}))
+	RegisterClass(NewClass(scrollBehaviour{}, ClassMeta{Name: "scroll", Flags: ClsInteractive}))
+	RegisterClass(NewClass(scrollbarBehaviour{}, ClassMeta{
 		Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags,
-		Init: func(n *Node) {
-			n.Flags |= NFVertical // Tk's default orient
-			n.Value = 0
-			n.Factor = 1
-		},
-		Measure: (*Renderer).sbMeasure, Draw: (*Renderer).sbDraw,
-		Press: sbPress, Drag: sbDrag, Wheel: sbWheel,
-		setPropNum: ScrollbarSetNum, getPropNum: ScrollbarGetNum,
-	})
+	}))
 }
 
 var tabsClass *Class

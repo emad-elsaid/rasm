@@ -436,7 +436,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		r.Flags |= A11yEditable
 	} else if role == RoleSpinButton || role == RoleSlider {
 		r.Value = BKNumberDisplay(n)
-	} else if n.Class.ToText != nil && (role == RoleComboBox || role == RoleColorWell) {
+	} else if n.Class.CanToText() && (role == RoleComboBox || role == RoleColorWell) {
 		if s, ok := n.Class.ToText(n); ok {
 			r.Value = s
 		}
@@ -509,7 +509,7 @@ func a11yAddKit(a *a11yCtx, ctx *Context, n *Node, parent int, name string, name
 	}
 	r.Parent = int32(parent)
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
-	for i := 0; n.Class.A11yItem != nil && i < a11yMaxItems; i++ {
+	for i := 0; n.Class.CanA11yItem() && i < a11yMaxItems; i++ {
 		var it A11yNode
 		it.Min, it.Max = math.NaN(), math.NaN()
 		if !n.Class.A11yItem(n, i, &it) {
@@ -653,7 +653,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 	if !n.Enabled() && q.Action != A11yFocus {
 		return false
 	}
-	if n.Class.A11yDo != nil && n.Class.A11yDo(n, item, q.Action) != 0 {
+	if n.Class.CanA11yDo() && n.Class.A11yDo(n, item, q.Action) != 0 {
 		return true
 	}
 	if item >= 0 {
@@ -699,7 +699,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 			if n.Class == textareaClass {
 				return TextareaSetText(n, *q.Text)
 			}
-			if n.Class.FromText != nil {
+			if n.Class.CanFromText() {
 				return n.Class.FromText(n, *q.Text)
 			}
 			return false
@@ -710,7 +710,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 		}
 		return false
 	case A11yIncrement, A11yDecrement:
-		if n.Class.Step != nil {
+		if n.Class.CanStep() {
 			dir := 1
 			if q.Action == A11yDecrement {
 				dir = -1

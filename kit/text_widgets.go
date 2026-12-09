@@ -249,7 +249,7 @@ func hotkeyActivate(n *Node) {
 	ctx := n.Ctx()
 	n.DragMode = 99 // capturing
 	if ctx != nil {
-		if ctx.Focus != nil && ctx.Focus != n && ctx.Focus.Class.FinishEdit != nil {
+		if ctx.Focus != nil && ctx.Focus != n && ctx.Focus.Class.CanFinishEdit() {
 			ctx.Focus.Class.FinishEdit(ctx.Focus, true)
 		}
 		ctx.Focus = n
@@ -373,48 +373,68 @@ func nextEditable(from *Node, dir int) *Node {
 // editNext is bk_edit_next.
 func editNext(from *Node, dir int) {
 	next := nextEditable(from, dir)
-	if next != nil && next.Class.Activate != nil {
+	if next != nil && next.Class.CanActivate() {
 		next.Class.Activate(next)
 	}
 }
 
 // -- classes ------------------------------------------------------------
 
-var textClass, searchClass, hotkeyClass *Class
+// textBehaviour is TEXT_CLASS_COMMON: the single-line text editing hooks.
+type textBehaviour struct{}
 
-// textClassCommon is TEXT_CLASS_COMMON.
-func textClassCommon(c *Class) {
-	c.Flags = ClsInteractive | ClsValue | ClsDrags
-	c.Cursor = CursorText
-	c.Measure = (*Renderer).textMeasure
-	c.Draw = (*Renderer).textDraw
-	c.Press = textPress
-	c.Dbl = textDbl
-	c.Drag = textDrag
-	c.Key = textKey
-	c.CursorAt = textCursorAt
-	c.FinishEdit = textFinish
-	c.ToText = textToText
-	c.FromText = textFromText
-	c.Reset = textReset
-	c.Activate = textActivate
+func (textBehaviour) ClassName() string                        { return "text" }
+func (textBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.textMeasure(n) }
+func (textBehaviour) Draw(rd *Renderer, n *Node)               { rd.textDraw(n) }
+func (textBehaviour) Press(n *Node, e *InputEvent) int         { return textPress(n, e) }
+func (textBehaviour) Dbl(n *Node, e *InputEvent) int           { return textDbl(n, e) }
+func (textBehaviour) Drag(n *Node, e *InputEvent) int          { return textDrag(n, e) }
+func (textBehaviour) Key(n *Node, e *InputEvent) int           { return textKey(n, e) }
+func (textBehaviour) CursorAt(n *Node, x, y int) int           { return textCursorAt(n, x, y) }
+func (textBehaviour) FinishEdit(n *Node, confirm bool)         { textFinish(n, confirm) }
+func (textBehaviour) ToText(n *Node) (string, bool)            { return textToText(n) }
+func (textBehaviour) FromText(n *Node, s string) bool          { return textFromText(n, s) }
+func (textBehaviour) Reset(n *Node)                            { textReset(n) }
+func (textBehaviour) Activate(n *Node)                         { textActivate(n) }
+
+// searchBehaviour is the search field class.
+type searchBehaviour struct{ textBehaviour }
+
+func (searchBehaviour) ClassName() string { return "search" }
+func (searchBehaviour) Init(n *Node)      { searchInit(n) }
+
+// hotkeyBehaviour is the key capture class.
+type hotkeyBehaviour struct{}
+
+func (hotkeyBehaviour) ClassName() string { return "hotkey" }
+func (hotkeyBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.hotkeyMeasure(n)
 }
+func (hotkeyBehaviour) Draw(rd *Renderer, n *Node)       { rd.hotkeyDraw(n) }
+func (hotkeyBehaviour) Press(n *Node, e *InputEvent) int { return hotkeyPress(n, e) }
+func (hotkeyBehaviour) Key(n *Node, e *InputEvent) int   { return hotkeyKey(n, e) }
+func (hotkeyBehaviour) FinishEdit(n *Node, confirm bool) { hotkeyFinish(n, confirm) }
+func (hotkeyBehaviour) ToText(n *Node) (string, bool)    { return textToText(n) }
+func (hotkeyBehaviour) FromText(n *Node, s string) bool  { return textFromText(n, s) }
+func (hotkeyBehaviour) Reset(n *Node)                    { textReset(n) }
+func (hotkeyBehaviour) Activate(n *Node)                 { hotkeyActivate(n) }
+
+var (
+	textClass = NewClass(textBehaviour{}, ClassMeta{
+		A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue | ClsDrags,
+		Cursor: CursorText,
+	})
+	searchClass = NewClass(searchBehaviour{}, ClassMeta{
+		A11yRole: RoleSearchInput, Flags: ClsInteractive | ClsValue | ClsDrags,
+		Cursor: CursorText,
+	})
+	hotkeyClass = NewClass(hotkeyBehaviour{}, ClassMeta{
+		A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue,
+	})
+)
 
 func init() {
-	textClass = &Class{Name: "text", A11yRole: RoleTextInput}
-	textClassCommon(textClass)
 	RegisterClass(textClass)
-
-	searchClass = &Class{Name: "search", A11yRole: RoleSearchInput, Init: searchInit}
-	textClassCommon(searchClass)
 	RegisterClass(searchClass)
-
-	hotkeyClass = &Class{
-		Name: "hotkey", A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue,
-		Measure: (*Renderer).hotkeyMeasure, Draw: (*Renderer).hotkeyDraw,
-		Press: hotkeyPress, Key: hotkeyKey, FinishEdit: hotkeyFinish,
-		ToText: textToText, FromText: textFromText, Reset: textReset,
-		Activate: hotkeyActivate,
-	}
 	RegisterClass(hotkeyClass)
 }

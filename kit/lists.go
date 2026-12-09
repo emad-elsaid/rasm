@@ -1581,26 +1581,97 @@ func gridviewStep(n *Node, dir int) {
 
 // -- class registration ------------------------------------------------
 
-var listClass, treeClass, gridviewClass *Class
+// rowViewBehaviour is the row view core shared by the list and tree
+// classes (grid view has its own hooks).
+type rowViewBehaviour struct{}
 
-func rowViewCommon(c *Class) {
-	c.Flags = ClsInteractive | ClsValue
-	c.A11yItem = a11yRowItem
-	c.A11yDo = a11yRowDo
-	c.Measure = (*Renderer).rvMeasure
-	c.Draw = (*Renderer).rvDraw
-	c.Press = rvPress
-	c.Dbl = rvDbl
-	c.Move = rvMove
-	c.Leave = rvLeave
-	c.Key = rvKey
-	c.Wheel = rvWheel
-	c.FinishEdit = rvFinish
-	c.CursorAt = rvCursor
-	c.Step = rvStep
-	c.View = rvView
-	c.SetView = rvSetView
+func (rowViewBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool {
+	return a11yRowItem(n, i, r)
 }
+func (rowViewBehaviour) A11yDo(n *Node, item, action int) int {
+	return a11yRowDo(n, item, action)
+}
+func (rowViewBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.rvMeasure(n) }
+func (rowViewBehaviour) Draw(rd *Renderer, n *Node)               { rd.rvDraw(n) }
+func (rowViewBehaviour) Press(n *Node, e *InputEvent) int         { return rvPress(n, e) }
+func (rowViewBehaviour) Dbl(n *Node, e *InputEvent) int           { return rvDbl(n, e) }
+func (rowViewBehaviour) Move(n *Node, e *InputEvent) int          { return rvMove(n, e) }
+func (rowViewBehaviour) Leave(n *Node) int                        { return rvLeave(n) }
+func (rowViewBehaviour) Key(n *Node, e *InputEvent) int           { return rvKey(n, e) }
+func (rowViewBehaviour) Wheel(n *Node, e *InputEvent) int         { return rvWheel(n, e) }
+func (rowViewBehaviour) FinishEdit(n *Node, confirm bool)         { rvFinish(n, confirm) }
+func (rowViewBehaviour) CursorAt(n *Node, x, y int) int           { return rvCursor(n, x, y) }
+func (rowViewBehaviour) Step(n *Node, dir int)                    { rvStep(n, dir) }
+func (rowViewBehaviour) View(n *Node, axis int) (first, visible, total int) {
+	return rvView(n, axis)
+}
+func (rowViewBehaviour) SetView(n *Node, axis, first int) {
+	rvSetView(n, axis, first)
+}
+
+// listBehaviour is the list view class.
+type listBehaviour struct{ rowViewBehaviour }
+
+func (listBehaviour) ClassName() string { return "list" }
+func (listBehaviour) Init(n *Node)      { listInit(n) }
+func (listBehaviour) ToText(n *Node) (string, bool) {
+	return listToText(n)
+}
+func (listBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return listSetNum(n, key, v)
+}
+func (listBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return listGetNum(n, key)
+}
+
+// treeBehaviour is the tree view class.
+type treeBehaviour struct{ rowViewBehaviour }
+
+func (treeBehaviour) ClassName() string                          { return "tree" }
+func (treeBehaviour) Init(n *Node)                               { treeInit(n) }
+func (treeBehaviour) Free(n *Node)                               { treeFree(n) }
+func (treeBehaviour) Drag(n *Node, e *InputEvent) int            { return treeDrag(n, e) }
+func (treeBehaviour) Release(n *Node, e *InputEvent) int         { return treeRelease(n, e) }
+func (treeBehaviour) Key(n *Node, e *InputEvent) int             { return treeKey(n, e) }
+func (treeBehaviour) ContextItems(n *Node) []MenuItem            { return treeContext(n) }
+func (treeBehaviour) ToText(n *Node) (string, bool)              { return treeToText(n) }
+func (treeBehaviour) Reset(n *Node)                              { treeReset(n) }
+func (treeBehaviour) SetNum(n *Node, key string, v float64) bool { return treeSetNum(n, key, v) }
+func (treeBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return treeGetNum(n, key)
+}
+
+// gridviewBehaviour is the preview tile grid class.
+type gridviewBehaviour struct{}
+
+func (gridviewBehaviour) ClassName() string { return "gridview" }
+func (gridviewBehaviour) Init(n *Node)      { gridviewInit(n) }
+func (gridviewBehaviour) Free(n *Node)      { gridviewFree(n) }
+func (gridviewBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.gridviewMeasure(n)
+}
+func (gridviewBehaviour) Draw(rd *Renderer, n *Node)       { rd.gridviewDraw(n) }
+func (gridviewBehaviour) Press(n *Node, e *InputEvent) int { return gridviewPress(n, e) }
+func (gridviewBehaviour) Dbl(n *Node, e *InputEvent) int   { return gridviewDbl(n, e) }
+func (gridviewBehaviour) Move(n *Node, e *InputEvent) int  { return gridviewMove(n, e) }
+func (gridviewBehaviour) Leave(n *Node) int                { return rvLeave(n) }
+func (gridviewBehaviour) Key(n *Node, e *InputEvent) int   { return gridviewKey(n, e) }
+func (gridviewBehaviour) Wheel(n *Node, e *InputEvent) int { return gridviewWheel(n, e) }
+func (gridviewBehaviour) ToText(n *Node) (string, bool)    { return gridviewToText(n) }
+func (gridviewBehaviour) Step(n *Node, dir int)            { gridviewStep(n, dir) }
+func (gridviewBehaviour) Activate(n *Node)                 { gridviewActivate(n) }
+
+var (
+	listClass = NewClass(listBehaviour{}, ClassMeta{
+		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
+	})
+	treeClass = NewClass(treeBehaviour{}, ClassMeta{
+		Flags: ClsInteractive | ClsValue, A11yRole: RoleTree,
+	})
+	gridviewClass = NewClass(gridviewBehaviour{}, ClassMeta{
+		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
+	})
+)
 
 func init() {
 	gTreeOps = rowOps{
@@ -1619,29 +1690,7 @@ func init() {
 		clearMarks:  treeClearMarks,
 	}
 
-	listClass = &Class{Name: "list", A11yRole: RoleListBox, Init: listInit, ToText: listToText,
-		setPropNum: listSetNum, getPropNum: listGetNum}
-	rowViewCommon(listClass)
 	RegisterClass(listClass)
-
-	treeClass = &Class{Name: "tree", A11yRole: RoleTree, Init: treeInit, Free: treeFree}
-	rowViewCommon(treeClass)
-	// the tree overrides the row core's slots (the C's later initializers)
-	treeClass.Drag = treeDrag
-	treeClass.Release = treeRelease
-	treeClass.Key = treeKey
-	treeClass.ContextItems = treeContext
-	treeClass.ToText = treeToText
-	treeClass.Reset = treeReset
-	treeClass.setPropNum = treeSetNum
-	treeClass.getPropNum = treeGetNum
 	RegisterClass(treeClass)
-
-	gridviewClass = &Class{Name: "gridview", A11yRole: RoleListBox, Init: gridviewInit, Free: gridviewFree,
-		Flags:   ClsInteractive | ClsValue,
-		Measure: (*Renderer).gridviewMeasure, Draw: (*Renderer).gridviewDraw, Press: gridviewPress,
-		Dbl: gridviewDbl, Move: gridviewMove, Leave: rvLeave, Key: gridviewKey,
-		Wheel: gridviewWheel, ToText: gridviewToText, Step: gridviewStep,
-		Activate: gridviewActivate}
 	RegisterClass(gridviewClass)
 }

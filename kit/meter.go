@@ -123,9 +123,22 @@ func fmaxFloat(a, b float64) float64 {
 	return b
 }
 
+// meterBehaviour is the meter class.
+type meterBehaviour struct{}
+
+func (meterBehaviour) ClassName() string { return "meter" }
+func (meterBehaviour) Init(n *Node)      { meterInit(n) }
+func (meterBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.progressMeasure(n)
+}
+func (meterBehaviour) Draw(rd *Renderer, n *Node) { rd.meterDraw(n) }
+func (meterBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return MeterSetNum(n, key, v)
+}
+func (meterBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return MeterGetNum(n, key)
+}
+
 func init() {
-	RegisterClass(&Class{
-		Name: "meter", A11yRole: RoleMeter, Init: meterInit, Measure: (*Renderer).progressMeasure, Draw: (*Renderer).meterDraw,
-		setPropNum: MeterSetNum, getPropNum: MeterGetNum,
-	})
+	RegisterClass(NewClass(meterBehaviour{}, ClassMeta{Name: "meter", A11yRole: RoleMeter}))
 }

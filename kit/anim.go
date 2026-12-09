@@ -25,7 +25,7 @@ func SetAnimations(on bool) {
 func AnimationsEnabled() bool { return animationsOn }
 
 func animTarget(n *Node) float32 {
-	if n.Class.AnimTarget != nil {
+	if n.Class.CanAnimTarget() {
 		return n.Class.AnimTarget(n)
 	}
 	if n.Flags&NFCollapsed != 0 {

@@ -452,20 +452,53 @@ func (rd *Renderer) panelDrawTree(n *Node) {
 	rd.ClipPop()
 }
 
+// panelBodyBehaviour is the panel body: a column with the panel spacing.
+type panelBodyBehaviour struct{}
+
+func (panelBodyBehaviour) ClassName() string { return "column" }
+func (panelBodyBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.panelBodyMeasure(n)
+}
+func (panelBodyBehaviour) Arrange(rd *Renderer, n *Node) { rd.panelBodyArrange(n) }
+
+// panelBehaviour is the panel class.
+type panelBehaviour struct{}
+
+func (panelBehaviour) ClassName() string { return "panel" }
+func (panelBehaviour) A11yDo(n *Node, item, action int) int {
+	return a11yPanelDo(n, item, action)
+}
+func (panelBehaviour) Init(n *Node) { panelInit(n) }
+func (panelBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.panelMeasure(n)
+}
+func (panelBehaviour) Arrange(rd *Renderer, n *Node) { rd.panelArrange(n) }
+func (panelBehaviour) Draw(rd *Renderer, n *Node)    { rd.panelDraw(n) }
+func (panelBehaviour) DrawTree(rd *Renderer, n *Node) {
+	rd.panelDrawTree(n)
+}
+func (panelBehaviour) Hit(n *Node, x, y int) *Node { return panelHit(n, x, y) }
+func (panelBehaviour) Press(n *Node, e *InputEvent) int {
+	return panelPress(n, e)
+}
+func (panelBehaviour) Drag(n *Node, e *InputEvent) int {
+	return panelDrag(n, e)
+}
+func (panelBehaviour) Release(n *Node, e *InputEvent) int {
+	return panelRelease(n, e)
+}
+func (panelBehaviour) Key(n *Node, e *InputEvent) int { return panelKey(n, e) }
+func (panelBehaviour) CursorAt(n *Node, x, y int) int {
+	return panelCursorAt(n, x, y)
+}
+
 func init() {
 	// the panel body is built by pointer only; C keeps it out of g_classes
-	panelBodyClass = &Class{Name: "column", Measure: (*Renderer).panelBodyMeasure, Arrange: (*Renderer).panelBodyArrange}
-	panelClass = &Class{
-		Name:      "panel",
-		A11yRole:  RoleGroup,
-		A11yDo:    a11yPanelDo,
-		Flags:     ClsInteractive | ClsDrags,
+	panelBodyClass = NewClass(panelBodyBehaviour{}, ClassMeta{Name: "column"})
+	panelClass = NewClass(panelBehaviour{}, ClassMeta{
+		Name: "panel", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
 		DragGroup: DragGroupPanel,
-		Init:      panelInit, Measure: (*Renderer).panelMeasure, Arrange: (*Renderer).panelArrange,
-		Draw: (*Renderer).panelDraw, DrawTree: (*Renderer).panelDrawTree, Hit: panelHit,
-		Press: panelPress, Drag: panelDrag, Release: panelRelease, Key: panelKey,
-		CursorAt: panelCursorAt,
-	}
+	})
 	RegisterClass(panelClass)
 }
 

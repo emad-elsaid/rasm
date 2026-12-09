@@ -833,11 +833,18 @@ func modalFree(tool *Node) {
 
 var screenModalClass *Class
 
+// screenModalBehaviour is the modal operator tool class.
+type screenModalBehaviour struct{}
+
+func (screenModalBehaviour) ClassName() string               { return "screen_modal" }
+func (screenModalBehaviour) Free(n *Node)                    { modalFree(n) }
+func (screenModalBehaviour) Move(n *Node, e *InputEvent) int { return modalMove(n, e) }
+func (screenModalBehaviour) Press(n *Node, e *InputEvent) int {
+	return modalPress(n, e)
+}
+
 func init() {
-	screenModalClass = &Class{
-		Name: "screen_modal", Cursor: CursorCrosshair,
-		Move: modalMove, Press: modalPress, Free: modalFree,
-	}
+	screenModalClass = NewClass(screenModalBehaviour{}, ClassMeta{Cursor: CursorCrosshair})
 }
 
 func screenModalBegin(screenNode *Node, op int) {

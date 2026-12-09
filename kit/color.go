@@ -563,18 +563,45 @@ var (
 	eyedropperClass  *Class
 )
 
-func partClass(name string, draw func(*Renderer, *Node)) *Class {
-	return &Class{
-		Name: name, Flags: ClsInteractive, Cursor: CursorCrosshair, Draw: draw,
-		Press: partPress, Drag: partDrag, Wheel: partWheel,
-	}
+// colorPartBehaviour is the shared behaviour of the picker's interactive
+// parts: they differ only in name and draw.
+type colorPartBehaviour struct {
+	name string
+	draw func(*Renderer, *Node)
 }
 
+func (b colorPartBehaviour) ClassName() string              { return b.name }
+func (b colorPartBehaviour) Draw(rd *Renderer, n *Node)     { b.draw(rd, n) }
+func (colorPartBehaviour) Press(n *Node, e *InputEvent) int { return partPress(n, e) }
+func (colorPartBehaviour) Drag(n *Node, e *InputEvent) int  { return partDrag(n, e) }
+func (colorPartBehaviour) Wheel(n *Node, e *InputEvent) int { return partWheel(n, e) }
+
+func partClass(name string, draw func(*Renderer, *Node)) *Class {
+	return NewClass(colorPartBehaviour{name: name, draw: draw},
+		ClassMeta{Flags: ClsInteractive, Cursor: CursorCrosshair})
+}
+
+// colorPickerBehaviour is the picker popup class.
+type colorPickerBehaviour struct{}
+
+func (colorPickerBehaviour) ClassName() string { return "picker" }
+func (colorPickerBehaviour) Free(n *Node)      { pickerFree(n) }
+func (colorPickerBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerMeasure(n)
+}
+func (colorPickerBehaviour) Arrange(rd *Renderer, n *Node) { rd.pickerArrange(n) }
+func (colorPickerBehaviour) Draw(rd *Renderer, n *Node)    { rd.pickerDraw(n) }
+
+// eyedropperBehaviour is the modal eyedropper class.
+type eyedropperBehaviour struct{}
+
+func (eyedropperBehaviour) ClassName() string                { return "eyedropper" }
+func (eyedropperBehaviour) Press(n *Node, e *InputEvent) int { return eyedropperPress(n, e) }
+
 func init() {
-	colorPickerClass = &Class{
-		Name: "picker", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup | ClsDrags,
-		Free: pickerFree, Measure: (*Renderer).pickerMeasure, Arrange: (*Renderer).pickerArrange, Draw: (*Renderer).pickerDraw,
-	}
+	colorPickerClass = NewClass(colorPickerBehaviour{}, ClassMeta{
+		A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup | ClsDrags,
+	})
 	RegisterClass(colorPickerClass)
 	hsvCircleClass = partClass("hsv_circle", (*Renderer).hsvCircleDraw)
 	RegisterClass(hsvCircleClass)
@@ -584,6 +611,6 @@ func init() {
 	RegisterClass(hueStripClass)
 	valueStripClass = partClass("value_strip", (*Renderer).valueStripDraw)
 	RegisterClass(valueStripClass)
-	eyedropperClass = &Class{Name: "eyedropper", Cursor: CursorCrosshair, Press: eyedropperPress}
+	eyedropperClass = NewClass(eyedropperBehaviour{}, ClassMeta{Cursor: CursorCrosshair})
 	RegisterClass(eyedropperClass)
 }

@@ -465,9 +465,23 @@ func videoKey(n *Node, e *InputEvent) int {
 	return 1
 }
 
-var videoClass = &Class{Name: "video", A11yRole: RoleVideo, Flags: ClsInteractive,
-	Measure: (*Renderer).videoMeasure, Draw: (*Renderer).videoDraw, Press: videoPress, Drag: videoDrag,
-	Release: videoRelease, Key: videoKey}
+// videoBehaviour is the video class.
+type videoBehaviour struct{}
+
+func (videoBehaviour) ClassName() string { return "video" }
+func (videoBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.videoMeasure(n)
+}
+func (videoBehaviour) Draw(rd *Renderer, n *Node)         { rd.videoDraw(n) }
+func (videoBehaviour) Press(n *Node, e *InputEvent) int   { return videoPress(n, e) }
+func (videoBehaviour) Drag(n *Node, e *InputEvent) int    { return videoDrag(n, e) }
+func (videoBehaviour) Release(n *Node, e *InputEvent) int { return videoRelease(n, e) }
+func (videoBehaviour) Key(n *Node, e *InputEvent) int     { return videoKey(n, e) }
+
+var videoClass = NewClass(videoBehaviour{}, ClassMeta{
+	A11yRole: RoleVideo,
+	Flags:    ClsInteractive,
+})
 
 func init() { RegisterClass(videoClass) }
 

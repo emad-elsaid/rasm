@@ -15,7 +15,7 @@ import (
 func Natural(n *Node, rd *Renderer) (w, h int) {
 	if n.NatGen != gEpoch {
 		w, h = 4*Unit(), Unit()
-		if n.Class.Measure != nil {
+		if n.Class.CanMeasure() {
 			ts := rd.TextScale
 			rd.TextScale = 1
 			if n.FontScale > 0 {
@@ -56,7 +56,7 @@ func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
 		}
 	}
 	n.X, n.Y, n.W, n.H = x, y, w, h
-	if n.Class.Arrange != nil {
+	if n.Class.CanArrange() {
 		n.Class.Arrange(rd, n)
 	}
 }
@@ -92,7 +92,7 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 	reach := damageMargin(n, popup)
 	for _, k := range n.Kids {
 		r := ctx.damageMoved(k, shown, inPopup)
-		if shown && k.Visible() && n.Class.DrawTree == nil {
+		if shown && k.Visible() && !n.Class.CanDrawTree() {
 			reach = maxi(reach, maxi(maxi(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				maxi(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
 		}
@@ -360,11 +360,49 @@ func (rd *Renderer) gridArrange(n *Node) {
 
 func gridInit(n *Node) { n.Columns = 2 }
 
+// columnBehaviour is the column class.
+type columnBehaviour struct{}
+
+func (columnBehaviour) ClassName() string { return "column" }
+func (columnBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.columnMeasure(n)
+}
+func (columnBehaviour) Arrange(rd *Renderer, n *Node)  { rd.columnArrange(n) }
+func (columnBehaviour) Key(n *Node, e *InputEvent) int { return vectorKey(n, e) }
+
+// rowBehaviour is the row class.
+type rowBehaviour struct{}
+
+func (rowBehaviour) ClassName() string { return "row" }
+func (rowBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.rowMeasure(n)
+}
+func (rowBehaviour) Arrange(rd *Renderer, n *Node) { rd.rowArrange(n) }
+
+// splitBehaviour is the split class.
+type splitBehaviour struct{}
+
+func (splitBehaviour) ClassName() string { return "split" }
+func (splitBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.rowMeasure(n)
+}
+func (splitBehaviour) Arrange(rd *Renderer, n *Node) { rd.rowArrange(n) }
+
+// gridBehaviour is the grid class.
+type gridBehaviour struct{}
+
+func (gridBehaviour) ClassName() string { return "grid" }
+func (gridBehaviour) Init(n *Node)      { gridInit(n) }
+func (gridBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.gridMeasure(n)
+}
+func (gridBehaviour) Arrange(rd *Renderer, n *Node) { rd.gridArrange(n) }
+
 var (
-	columnClass = &Class{Name: "column", Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Key: vectorKey}
-	rowClass    = &Class{Name: "row", Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange}
-	splitClass  = &Class{Name: "split", Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange}
-	gridClass   = &Class{Name: "grid", Init: gridInit, Measure: (*Renderer).gridMeasure, Arrange: (*Renderer).gridArrange}
+	columnClass = NewClass(columnBehaviour{}, ClassMeta{Name: "column"})
+	rowClass    = NewClass(rowBehaviour{}, ClassMeta{Name: "row"})
+	splitClass  = NewClass(splitBehaviour{}, ClassMeta{Name: "split"})
+	gridClass   = NewClass(gridBehaviour{}, ClassMeta{Name: "grid"})
 )
 
 func init() {

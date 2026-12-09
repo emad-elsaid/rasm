@@ -1576,41 +1576,75 @@ func cAtof(s string) float64 {
 	return v
 }
 
+// gnodeBehaviour is the graph node class.
+type gnodeBehaviour struct{}
+
+func (gnodeBehaviour) ClassName() string { return "graphnode" }
+func (gnodeBehaviour) Init(n *Node)      { gnodeInit(n) }
+func (gnodeBehaviour) Free(n *Node)      { gnodeFree(n) }
+func (gnodeBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.gnodeMeasure(n)
+}
+func (gnodeBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return gnodeSetNum(n, key, v)
+}
+func (gnodeBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return gnodeGetNum(n, key)
+}
+
 // The graph node class.
-var graphNodeClass = &Class{
-	Name:       "graphnode",
-	A11yRole:   RoleGroup,
-	Init:       gnodeInit,
-	Free:       gnodeFree,
-	Measure:    (*Renderer).gnodeMeasure,
-	setPropNum: gnodeSetNum,
-	getPropNum: gnodeGetNum,
+var graphNodeClass = NewClass(gnodeBehaviour{}, ClassMeta{A11yRole: RoleGroup})
+
+// editorBehaviour is the node editor class.
+type editorBehaviour struct{}
+
+func (editorBehaviour) ClassName() string { return "nodeeditor" }
+func (editorBehaviour) Init(n *Node)      { editorInit(n) }
+func (editorBehaviour) Free(n *Node)      { editorFree(n) }
+func (editorBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.editorMeasure(n)
+}
+func (editorBehaviour) Arrange(rd *Renderer, n *Node)  { rd.editorArrange(n) }
+func (editorBehaviour) Draw(rd *Renderer, n *Node)     { rd.editorDraw(n) }
+func (editorBehaviour) DrawTree(rd *Renderer, n *Node) { rd.editorDraw(n) }
+func (editorBehaviour) Hit(n *Node, x, y int) *Node    { return editorHit(n, x, y) }
+func (editorBehaviour) Press(n *Node, e *InputEvent) int {
+	return editorPress(n, e)
+}
+func (editorBehaviour) Drag(n *Node, e *InputEvent) int {
+	return editorDrag(n, e)
+}
+func (editorBehaviour) Release(n *Node, e *InputEvent) int {
+	return editorRelease(n, e)
+}
+func (editorBehaviour) Cancel(n *Node) { editorCancel(n) }
+func (editorBehaviour) PopupPick(n *Node, data any) {
+	editorPopupPick(n, data)
+}
+func (editorBehaviour) Wheel(n *Node, e *InputEvent) int {
+	return editorWheel(n, e)
+}
+func (editorBehaviour) Gesture(n *Node, e *InputEvent, kind int, amount float32) int {
+	return editorGesture(n, e, kind, amount)
+}
+func (editorBehaviour) Key(n *Node, e *InputEvent) int {
+	return editorKey(n, e)
+}
+func (editorBehaviour) CursorAt(n *Node, x, y int) int {
+	return editorCursorAt(n, x, y)
+}
+func (editorBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return editorSetNum(n, key, v)
+}
+func (editorBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return editorGetNum(n, key)
 }
 
 // The node editor class.
-var nodeEditorClass = &Class{
-	Name:       "nodeeditor",
-	A11yRole:   RoleGroup,
-	Flags:      ClsInteractive | ClsButtons | ClsDrags,
-	Init:       editorInit,
-	Free:       editorFree,
-	Measure:    (*Renderer).editorMeasure,
-	Arrange:    (*Renderer).editorArrange,
-	Draw:       (*Renderer).editorDraw,
-	DrawTree:   (*Renderer).editorDraw,
-	Hit:        editorHit,
-	Press:      editorPress,
-	Drag:       editorDrag,
-	Release:    editorRelease,
-	Cancel:     editorCancel,
-	PopupPick:  editorPopupPick,
-	Wheel:      editorWheel,
-	Gesture:    editorGesture,
-	Key:        editorKey,
-	CursorAt:   editorCursorAt,
-	setPropNum: editorSetNum,
-	getPropNum: editorGetNum,
-}
+var nodeEditorClass = NewClass(editorBehaviour{}, ClassMeta{
+	A11yRole: RoleGroup,
+	Flags:    ClsInteractive | ClsButtons | ClsDrags,
+})
 
 func init() {
 	RegisterClass(graphNodeClass)

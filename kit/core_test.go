@@ -61,10 +61,10 @@ func TestTreeAddMoveRemove(t *testing.T) {
 }
 
 func TestAcceptHook(t *testing.T) {
-	picky := &Class{
+	picky := NewClassFromFuncs(&Funcs{
 		Name:   "picky",
 		Accept: func(n, child *Node) bool { return child.Type() == "row" },
-	}
+	})
 	RegisterClass(picky)
 	root := NewNode("picky")
 	require.False(t, root.Add(NewNode("column")))
@@ -73,11 +73,11 @@ func TestAcceptHook(t *testing.T) {
 
 func TestDetachHooks(t *testing.T) {
 	var detached *Node
-	hooked := &Class{
+	hooked := NewClassFromFuncs(&Funcs{
 		Name:     "hooked",
 		Detach:   func(p, c *Node) { require.Equal(t, p, c.Parent) },
 		Detached: func(p, c *Node) { detached = c },
-	}
+	})
 	RegisterClass(hooked)
 	root := NewNode("hooked")
 	child := NewNode("column")
@@ -102,7 +102,7 @@ func TestContext(t *testing.T) {
 }
 
 func TestHitTest(t *testing.T) {
-	interactive := &Class{Name: "hot", Flags: ClsInteractive}
+	interactive := NewClassFromFuncs(&Funcs{Name: "hot", Flags: ClsInteractive})
 	RegisterClass(interactive)
 
 	root := NewNode("column")
@@ -228,12 +228,12 @@ func TestStrsAt(t *testing.T) {
 
 	// a class's own list wins
 	hooked := NewNode("column")
-	hooked.Class = &Class{
+	hooked.Class = NewClassFromFuncs(&Funcs{
 		Name: "strs-hooks",
 		GetStrs: func(*Node, string) ([]string, bool) {
 			return []string{"x", "y"}, true
 		},
-	}
+	})
 	got, ok := propStrsAt(hooked, "result", 1)
 	require.True(t, ok)
 	require.Equal(t, "y", got)
@@ -242,22 +242,22 @@ func TestStrsAt(t *testing.T) {
 }
 
 func TestClassPropertyHooks(t *testing.T) {
-	custom := &Class{
+	custom := NewClassFromFuncs(&Funcs{
 		Name: "custom-props",
-		setPropNum: func(n *Node, key string, v float64) bool {
+		SetNum: func(n *Node, key string, v float64) bool {
 			if key == "special" {
 				n.Ext = v
 				return true
 			}
 			return false
 		},
-		getPropNum: func(n *Node, key string) (float64, bool) {
+		GetNum: func(n *Node, key string) (float64, bool) {
 			if key == "special" {
 				return n.Ext.(float64), true
 			}
 			return 0, false
 		},
-	}
+	})
 	RegisterClass(custom)
 	n := NewNode("custom-props")
 	require.True(t, setPropNum(n, "special", 7))
@@ -355,7 +355,7 @@ func TestFlagForgetOnHide(t *testing.T) {
 }
 
 func TestNodeInPopupWalksClassFlags(t *testing.T) {
-	popupClass := &Class{Name: "test_popup", Flags: ClsPopup}
+	popupClass := NewClassFromFuncs(&Funcs{Name: "test_popup", Flags: ClsPopup})
 	RegisterClass(popupClass)
 	menu := NewNodeOfClass(popupClass)
 	item := NewNode("column")

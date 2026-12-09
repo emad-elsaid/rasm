@@ -270,75 +270,6 @@ func (n *Node) Visible() bool { return n.Flags&NFVisible != 0 }
 // Enabled is NODE_ENABLED.
 func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
 
-// Class is the widget vtable (BKClass). The zero Class is a plain
-// container; classes fill the slots they need. setPropNum/getPropNum/setPropStr/
-// getPropStr are consulted before the generic properties.
-type Class struct {
-	Name string
-	// overhang in widget units: what a node draws outside its rect
-	Overhang   float32
-	Flags      int // CLS_*
-	A11yRole   int // Role*: what a reader sees (a11y.go)
-	A11yItem   func(n *Node, i int, r *A11yNode) bool
-	A11yDo     func(n *Node, item, action int) int
-	Cursor     int // hover cursor
-	DragCursor int // while dragged (CursorNone = continuous grab)
-	AnimTime   float64
-	DragGroup  int // drag-toggle group (0 = none)
-
-	Init         func(n *Node)
-	Free         func(n *Node)
-	Measure      func(rd *Renderer, n *Node) (w, h int)
-	Arrange      func(rd *Renderer, n *Node) // place children inside n's rect
-	Draw         func(rd *Renderer, n *Node)
-	DrawTree     func(rd *Renderer, n *Node)
-	Hit          func(n *Node, x, y int) *Node
-	Press        func(n *Node, e *InputEvent) int
-	Dbl          func(n *Node, e *InputEvent) int
-	Drag         func(n *Node, e *InputEvent) int
-	Release      func(n *Node, e *InputEvent) int
-	Cancel       func(n *Node) // Escape while dragged: restore the value
-	Move         func(n *Node, e *InputEvent) int
-	Leave        func(n *Node) int
-	Key          func(n *Node, e *InputEvent) int
-	KeyUp        func(n *Node, e *InputEvent) int
-	PopupPick    func(n *Node, data any)
-	ContextItems func(n *Node) []MenuItem
-	Wheel        func(n *Node, e *InputEvent) int
-	Gesture      func(n *Node, e *InputEvent, kind int, amount float32) int
-	CursorAt     func(n *Node, x, y int) int
-	FinishEdit   func(n *Node, confirm bool)
-
-	// value hooks for the shared shortcuts
-	ToText   func(n *Node) (string, bool)
-	FromText func(n *Node, s string) bool
-	Step     func(n *Node, dir int)
-	Reset    func(n *Node)
-	Negate   func(n *Node)
-	Activate func(n *Node)
-
-	// class-specific properties, consulted before the generic ones
-	setPropNum  func(n *Node, key string, v float64) bool
-	getPropNum  func(n *Node, key string) (float64, bool)
-	setPropStr  func(n *Node, key string, v string) bool
-	getPropStr  func(n *Node, key string) (string, bool)
-	setPropStrs func(n *Node, key string, v []string) bool
-	GetStrs     func(n *Node, key string) ([]string, bool)
-
-	// a scrollable view along an axis (0 = y, 1 = x), in the class's
-	// own units: Tk's xview/yview, scrollbars build on this
-	View    func(n *Node, axis int) (first, visible, total int)
-	SetView func(n *Node, axis, first int)
-
-	// the open/closed animation target for n.Anim
-	AnimTarget func(n *Node) float32
-
-	// BK_node_add validation at the boundary
-	Accept   func(n *Node, child *Node) bool
-	Detach   func(n *Node, child *Node) // child leaving, still a child
-	Detached func(n *Node, child *Node) // child gone, parent cleared
-}
-
 // Class flags (CLS_*).
 const (
 	ClsInteractive = 1 << 0
@@ -402,7 +333,7 @@ func NewNodeOfClass(cls *Class) *Node {
 		Split:     0.4,
 	}
 	n.Color[3] = 1
-	if cls.Init != nil {
+	if cls.CanInit() {
 		cls.Init(n)
 	}
 	return n
@@ -462,7 +393,7 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 			return false // under itself: the tree would be a cycle
 		}
 	}
-	if parent.Class.Accept != nil && child.Parent != parent && !parent.Class.Accept(parent, child) {
+	if parent.Class.CanAccept() && child.Parent != parent && !parent.Class.Accept(parent, child) {
 		return false
 	}
 	if child.Parent == parent {
@@ -548,7 +479,7 @@ func nodeDetach(child *Node) {
 	if p == nil {
 		return
 	}
-	if p.Class.Detach != nil {
+	if p.Class.CanDetach() {
 		p.Class.Detach(p, child)
 	}
 	if ctx := child.Ctx(); ctx != nil {
@@ -563,7 +494,7 @@ func nodeDetach(child *Node) {
 		}
 	}
 	child.Parent = nil
-	if p.Class.Detached != nil {
+	if p.Class.CanDetached() {
 		p.Class.Detached(p, child)
 	}
 }
@@ -614,7 +545,7 @@ func (n *Node) Free() {
 			continue
 		}
 	}
-	if n.Class.Free != nil {
+	if n.Class.CanFree() {
 		n.Class.Free(n)
 	}
 }
@@ -732,7 +663,7 @@ func setPropNum(n *Node, key string, v float64) bool {
 }
 
 func setNum(n *Node, key string, v float64) bool {
-	if n.Class.setPropNum != nil && n.Class.setPropNum(n, key, v) {
+	if n.Class.SetNum(n, key, v) {
 		return true
 	}
 	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
@@ -908,10 +839,8 @@ func getPropNum(n *Node, key string) float64 {
 	if key == "" {
 		return 0
 	}
-	if n.Class.getPropNum != nil {
-		if v, ok := n.Class.getPropNum(n, key); ok {
-			return v
-		}
+	if v, ok := n.Class.GetNum(n, key); ok {
+		return v
 	}
 	if v, ok := regionGetNum(n, key); ok {
 		return v
@@ -989,7 +918,7 @@ func setPropStr(n *Node, key, v string) bool {
 }
 
 func setStr(n *Node, key, v string) bool {
-	if n.Class.setPropStr != nil && n.Class.setPropStr(n, key, v) {
+	if n.Class.SetStr(n, key, v) {
 		return true
 	}
 	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
@@ -1067,10 +996,8 @@ func setStr(n *Node, key, v string) bool {
 
 // getPropStr is BK_get_str.
 func getPropStr(n *Node, key string) (string, bool) {
-	if n.Class.getPropStr != nil {
-		if v, ok := n.Class.getPropStr(n, key); ok {
-			return v, true
-		}
+	if v, ok := n.Class.GetStr(n, key); ok {
+		return v, true
 	}
 	if v, ok := regionGetStr(n, key); ok {
 		return v, true
@@ -1159,7 +1086,7 @@ func getPropColor(n *Node, key string) ([4]float32, bool) {
 // C does before set_strs.
 func setPropStrs(n *Node, key string, v []string) bool {
 	stale(n)
-	if n.Class.setPropStrs != nil && n.Class.setPropStrs(n, key, v) {
+	if n.Class.SetStrs(n, key, v) {
 		return true
 	}
 	switch key {
@@ -1207,7 +1134,7 @@ func setPropStrs(n *Node, key string, v []string) bool {
 
 // propStrsCount is BK_strs_count.
 func propStrsCount(n *Node, key string) int {
-	if n.Class.GetStrs != nil {
+	if n.Class.CanGetStrs() {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			return len(v)
 		}
@@ -1224,7 +1151,7 @@ func propStrsCount(n *Node, key string) int {
 // propStrsAt is BK_strs_get: one string of a list property, false when out of
 // range. Headers and groups live in Shortcuts, as set_strs stores them.
 func propStrsAt(n *Node, key string, index int) (string, bool) {
-	if n.Class.GetStrs != nil {
+	if n.Class.CanGetStrs() {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			if index >= 0 && index < len(v) {
 				return v[index], true

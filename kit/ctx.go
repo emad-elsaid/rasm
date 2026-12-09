@@ -325,7 +325,7 @@ func (ctx *Context) endEdit(confirm bool) {
 	f := ctx.Focus
 	ctx.Focus = nil
 	if f != nil {
-		if f.Class.FinishEdit != nil {
+		if f.Class.CanFinishEdit() {
 			f.Class.FinishEdit(f, confirm)
 		}
 		f.Edit = nil // bk_te_free(f->edit); f->edit = NULL
@@ -461,7 +461,7 @@ func Hit(n *Node, x, y int) *Node {
 	if !n.Visible() || !n.contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
-	if n.Class.Hit != nil {
+	if n.Class.CanHit() {
 		return n.Class.Hit(n, x, y)
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {

@@ -311,7 +311,7 @@ func menuPick(n *Node, row int) {
 		fn(data)
 	case ref != nil:
 		ctx.emit(owner, EvCall, ref, 0, 0)
-	case owner != nil && owner.Class.PopupPick != nil:
+	case owner != nil && owner.Class.CanPopupPick():
 		owner.Class.PopupPick(owner, data)
 	case owner != nil && (owner.Class == pickerDropdownClass || owner.Class == pickerEnumClass):
 		if idx, ok := data.(int); ok {
@@ -1203,23 +1203,48 @@ func OpenPie(ctx *Context, items []MenuItem, title string, atX, atY int) *Node {
 	return pie
 }
 
+// menuBehaviour is the menu class.
+type menuBehaviour struct{}
+
+func (menuBehaviour) ClassName() string                        { return "menu" }
+func (menuBehaviour) Free(n *Node)                             { menuFree(n) }
+func (menuBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.menuMeasure(n) }
+func (menuBehaviour) Draw(rd *Renderer, n *Node)               { rd.menuDraw(n) }
+func (menuBehaviour) Press(n *Node, e *InputEvent) int         { return menuPress(n, e) }
+func (menuBehaviour) Release(n *Node, e *InputEvent) int       { return menuRelease(n, e) }
+func (menuBehaviour) Move(n *Node, e *InputEvent) int          { return menuMove(n, e) }
+func (menuBehaviour) Key(n *Node, e *InputEvent) int           { return menuKey(n, e) }
+func (menuBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool {
+	return a11yMenuItem(n, i, r)
+}
+func (menuBehaviour) A11yDo(n *Node, item, action int) int {
+	return a11yMenuDo(n, item, action)
+}
+
+// pieBehaviour is the pie menu class.
+type pieBehaviour struct{}
+
+func (pieBehaviour) ClassName() string                { return "pie" }
+func (pieBehaviour) Free(n *Node)                     { pieFree(n) }
+func (pieBehaviour) Arrange(rd *Renderer, n *Node)    { rd.pieArrange(n) }
+func (pieBehaviour) Draw(rd *Renderer, n *Node)       { rd.pieDraw(n) }
+func (pieBehaviour) Hit(n *Node, x, y int) *Node      { return pieHit(n, x, y) }
+func (pieBehaviour) Press(n *Node, e *InputEvent) int { return piePress(n, e) }
+func (pieBehaviour) Move(n *Node, e *InputEvent) int  { return pieMove(n, e) }
+func (pieBehaviour) Key(n *Node, e *InputEvent) int   { return pieKey(n, e) }
+func (pieBehaviour) KeyUp(n *Node, e *InputEvent) int { return pieKeyUp(n, e) }
+
 func init() {
-	menuClass = &Class{
-		Name:     "menu",
+	menuClass = NewClass(menuBehaviour{}, ClassMeta{
 		A11yRole: RoleMenu,
-		A11yItem: a11yMenuItem, A11yDo: a11yMenuDo,
-		Flags: ClsInteractive | ClsPopup,
-		Free:  menuFree, Measure: (*Renderer).menuMeasure, Draw: (*Renderer).menuDraw,
-		Press: menuPress, Release: menuRelease, Move: menuMove, Key: menuKey,
-	}
+		Flags:    ClsInteractive | ClsPopup,
+	})
 	RegisterClass(menuClass)
 
-	pieClass = &Class{
-		Name:     "pie",
+	pieClass = NewClass(pieBehaviour{}, ClassMeta{
 		A11yRole: RoleMenu,
-		Flags:    ClsInteractive | ClsPopup, AnimTime: pieAnimationTimeS,
-		Free: pieFree, Arrange: (*Renderer).pieArrange, Draw: (*Renderer).pieDraw, Hit: pieHit,
-		Press: piePress, Move: pieMove, Key: pieKey, KeyUp: pieKeyUp,
-	}
+		Flags:    ClsInteractive | ClsPopup,
+		AnimTime: pieAnimationTimeS,
+	})
 	RegisterClass(pieClass)
 }

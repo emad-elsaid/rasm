@@ -40,7 +40,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 			r = 1
 		}
 		e := ctx.makeEvent(n, x, y, mods)
-		if n.Class.Gesture != nil && n.Class.Gesture(n, &e, kind, amount) != 0 {
+		if n.Class.CanGesture() && n.Class.Gesture(n, &e, kind, amount) != 0 {
 			return 1
 		}
 	}

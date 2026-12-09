@@ -27,7 +27,7 @@ func TestContextAnimatingIncludesMotions(t *testing.T) {
 
 func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 	freed := 0
-	cls := &Class{Name: "free-child", Free: func(n *Node) { freed++ }}
+	cls := NewClassFromFuncs(&Funcs{Name: "free-child", Free: func(n *Node) { freed++ }})
 	RegisterClass(cls)
 	parent := NewNode("column")
 	child := NewNode("free-child")

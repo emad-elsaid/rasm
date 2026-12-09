@@ -31,7 +31,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
-	cls := &Class{
+	cls := NewClassFromFuncs(&Funcs{
 		Name:  "touchbot-" + itoa(len(classes)),
 		Flags: flags,
 		Press: func(n *Node, e *InputEvent) int { log.press++; return 1 },
@@ -44,14 +44,14 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 		Cancel:       func(n *Node) { log.cancelled = true },
 		Wheel:        func(n *Node, e *InputEvent) int { log.wheels = append(log.wheels, *e); return 1 },
 		ContextItems: func(n *Node) []MenuItem { return log.items },
-	}
-	cls.Gesture = func(n *Node, e *InputEvent, kind int, amount float32) int {
-		log.gestures = append(log.gestures, struct {
-			kind   int
-			amount float32
-		}{kind, amount})
-		return 1
-	}
+		Gesture: func(n *Node, e *InputEvent, kind int, amount float32) int {
+			log.gestures = append(log.gestures, struct {
+				kind   int
+				amount float32
+			}{kind, amount})
+			return 1
+		},
+	})
 	n := NewNodeOfClass(cls)
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)

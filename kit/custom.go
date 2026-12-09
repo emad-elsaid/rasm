@@ -267,27 +267,37 @@ func customCursorAt(n *Node, x, y int) int {
 	return CursorDefault
 }
 
+// customBehaviour is the embedded-UI class.
+type customBehaviour struct{}
+
+func (customBehaviour) ClassName() string { return "custom" }
+func (customBehaviour) Init(n *Node)      { customInit(n) }
+func (customBehaviour) Free(n *Node)      { customFree(n) }
+func (customBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.customMeasure(n)
+}
+func (customBehaviour) Draw(rd *Renderer, n *Node)         { rd.customDraw(n) }
+func (customBehaviour) Press(n *Node, e *InputEvent) int   { return customPress(n, e) }
+func (customBehaviour) Dbl(n *Node, e *InputEvent) int     { return customDbl(n, e) }
+func (customBehaviour) Release(n *Node, e *InputEvent) int { return customRelease(n, e) }
+func (customBehaviour) Move(n *Node, e *InputEvent) int    { return customMove(n, e) }
+func (customBehaviour) Leave(n *Node) int                  { return customLeave(n) }
+func (customBehaviour) Key(n *Node, e *InputEvent) int     { return customKey(n, e) }
+func (customBehaviour) Wheel(n *Node, e *InputEvent) int   { return customWheel(n, e) }
+func (customBehaviour) Gesture(n *Node, e *InputEvent, kind int, amount float32) int {
+	return customGesture(n, e, kind, amount)
+}
+func (customBehaviour) CursorAt(n *Node, x, y int) int { return customCursorAt(n, x, y) }
+func (customBehaviour) FinishEdit(n *Node, confirm bool) {
+	customFinishEdit(n, confirm)
+}
+
 var customClass *Class
 
 func init() {
-	customClass = &Class{
-		Name:       "custom",
-		Flags:      ClsInteractive | ClsButtons,
-		Init:       customInit,
-		Free:       customFree,
-		Measure:    (*Renderer).customMeasure,
-		Draw:       (*Renderer).customDraw,
-		Press:      customPress,
-		Dbl:        customDbl,
-		Release:    customRelease,
-		Move:       customMove,
-		Leave:      customLeave,
-		Key:        customKey,
-		Wheel:      customWheel,
-		Gesture:    customGesture,
-		CursorAt:   customCursorAt,
-		FinishEdit: customFinishEdit,
-	}
+	customClass = NewClass(customBehaviour{}, ClassMeta{
+		Flags: ClsInteractive | ClsButtons,
+	})
 	RegisterClass(customClass)
 }
 

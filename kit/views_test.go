@@ -126,14 +126,16 @@ func TestUndoForgetsSubtree(t *testing.T) {
 	require.Zero(t, undo)
 }
 
-// a scrollable class for the view tests
-var scrollClass = &Class{
-	Name: "scroll-test",
-	View: func(n *Node, axis int) (int, int, int) {
-		return n.Scroll, 4, 20
-	},
-	SetView: func(n *Node, axis, first int) { n.Scroll = first },
+// scrollTestBehaviour is a scrollable class for the view tests.
+type scrollTestBehaviour struct{}
+
+func (scrollTestBehaviour) ClassName() string { return "scroll-test" }
+func (scrollTestBehaviour) View(n *Node, axis int) (int, int, int) {
+	return n.Scroll, 4, 20
 }
+func (scrollTestBehaviour) SetView(n *Node, axis, first int) { n.Scroll = first }
+
+var scrollClass = NewClass(scrollTestBehaviour{}, ClassMeta{Name: "scroll-test"})
 
 func TestViewFractionsAndScrollKeys(t *testing.T) {
 	RegisterClass(scrollClass)

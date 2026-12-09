@@ -263,34 +263,86 @@ func (rd *Renderer) decoratorDraw(n *Node) {
 	}
 }
 
-var buttonClass *Class
+// boolBehaviour is the shared boolean value hooks.
+type boolBehaviour struct{}
+
+func (boolBehaviour) Press(n *Node, e *InputEvent) int   { return boolPress(n, e) }
+func (boolBehaviour) Release(n *Node, e *InputEvent) int { return boolRelease(n, e) }
+func (boolBehaviour) ToText(n *Node) (string, bool)      { return boolToText(n) }
+func (boolBehaviour) FromText(n *Node, s string) bool    { return boolFromText(n, s) }
+func (boolBehaviour) Step(n *Node, dir int)              { boolStep(n, dir) }
+func (boolBehaviour) Reset(n *Node)                      { boolReset(n) }
+func (boolBehaviour) Activate(n *Node)                   { boolToggle(n) }
+
+// progressBehaviour is the progress class.
+type progressBehaviour struct{}
+
+func (progressBehaviour) ClassName() string { return "progress" }
+func (progressBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.progressMeasure(n)
+}
+func (progressBehaviour) Draw(rd *Renderer, n *Node) { rd.progressDraw(n) }
+
+// buttonBehaviour is the button class.
+type buttonBehaviour struct{}
+
+func (buttonBehaviour) ClassName() string { return "button" }
+func (buttonBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.buttonMeasure(n)
+}
+func (buttonBehaviour) Draw(rd *Renderer, n *Node)         { rd.buttonDraw(n) }
+func (buttonBehaviour) Press(n *Node, e *InputEvent) int   { return buttonPress(n, e) }
+func (buttonBehaviour) Release(n *Node, e *InputEvent) int { return buttonRelease(n, e) }
+func (buttonBehaviour) Key(n *Node, e *InputEvent) int     { return buttonKey(n, e) }
+
+// checkboxBehaviour is the checkbox class.
+type checkboxBehaviour struct{ boolBehaviour }
+
+func (checkboxBehaviour) ClassName() string { return "checkbox" }
+func (checkboxBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.checkboxMeasure(n)
+}
+func (checkboxBehaviour) Draw(rd *Renderer, n *Node) { rd.checkboxDraw(n) }
+
+// toggleBehaviour is the toggle class.
+type toggleBehaviour struct{ boolBehaviour }
+
+func (toggleBehaviour) ClassName() string { return "toggle" }
+func (toggleBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.buttonMeasure(n)
+}
+func (toggleBehaviour) Draw(rd *Renderer, n *Node) { rd.toggleDraw(n) }
+
+// decoratorBehaviour is the decorator class.
+type decoratorBehaviour struct{ boolBehaviour }
+
+func (decoratorBehaviour) ClassName() string { return "decorator" }
+func (decoratorBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.decoratorMeasure(n)
+}
+func (decoratorBehaviour) Draw(rd *Renderer, n *Node)      { rd.decoratorDraw(n) }
+func (decoratorBehaviour) ContextItems(n *Node) []MenuItem { return nil }
+
+var (
+	progressClass = NewClass(progressBehaviour{}, ClassMeta{Name: "progress", A11yRole: RoleProgress})
+	buttonClass   = NewClass(buttonBehaviour{}, ClassMeta{
+		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive,
+	})
+	checkboxClass = NewClass(checkboxBehaviour{}, ClassMeta{
+		Name: "checkbox", A11yRole: RoleCheckbox, Flags: ClsInteractive | ClsValue, DragGroup: DragGroupToggle,
+	})
+	toggleClass = NewClass(toggleBehaviour{}, ClassMeta{
+		Name: "toggle", A11yRole: RoleButton, Flags: ClsInteractive | ClsValue, DragGroup: DragGroupToggle,
+	})
+	decoratorClass = NewClass(decoratorBehaviour{}, ClassMeta{
+		Name: "decorator", A11yRole: RoleButton, Flags: ClsInteractive | ClsValue, DragGroup: DragGroupToggle,
+	})
+)
 
 func init() {
-	RegisterClass(&Class{
-		Name: "progress", A11yRole: RoleProgress, Measure: (*Renderer).progressMeasure, Draw: (*Renderer).progressDraw,
-	})
-	buttonClass = &Class{
-		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive,
-		Measure: (*Renderer).buttonMeasure, Draw: (*Renderer).buttonDraw,
-		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
-	}
+	RegisterClass(progressClass)
 	RegisterClass(buttonClass)
-
-	boolCommon := func(c *Class) {
-		c.Flags = ClsInteractive | ClsValue
-		c.DragGroup = DragGroupToggle
-		c.Press, c.Release = boolPress, boolRelease
-		c.ToText, c.FromText = boolToText, boolFromText
-		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolToggle
-	}
-	cb := &Class{Name: "checkbox", A11yRole: RoleCheckbox, Measure: (*Renderer).checkboxMeasure, Draw: (*Renderer).checkboxDraw}
-	boolCommon(cb)
-	RegisterClass(cb)
-	tg := &Class{Name: "toggle", A11yRole: RoleButton, Measure: (*Renderer).buttonMeasure, Draw: (*Renderer).toggleDraw}
-	boolCommon(tg)
-	RegisterClass(tg)
-	dc := &Class{Name: "decorator", A11yRole: RoleButton, Measure: (*Renderer).decoratorMeasure, Draw: (*Renderer).decoratorDraw}
-	boolCommon(dc)
-	dc.ContextItems = func(n *Node) []MenuItem { return nil }
-	RegisterClass(dc)
+	RegisterClass(checkboxClass)
+	RegisterClass(toggleClass)
+	RegisterClass(decoratorClass)
 }

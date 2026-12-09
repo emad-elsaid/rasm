@@ -58,7 +58,7 @@ func TestGetColorValueAndBg(t *testing.T) {
 
 func TestPopupDamageMarginIncludesShadow(t *testing.T) {
 	n := NewNode("column")
-	n.Class = &Class{Name: "popup-test", Flags: ClsPopup}
+	n.Class = NewClassFromFuncs(&Funcs{Name: "popup-test", Flags: ClsPopup})
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(activeTheme.MenuShadowWidth)*scaleFac)+6)
 }

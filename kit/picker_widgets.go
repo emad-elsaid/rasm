@@ -41,6 +41,15 @@ func pickerChoiceInit(n *Node) {
 	n.Vmin = 0
 }
 
+// pickerChoiceBehaviour is the choice hooks shared by dropdown and enum.
+type pickerChoiceBehaviour struct{}
+
+func (pickerChoiceBehaviour) Init(n *Node)                    { pickerChoiceInit(n) }
+func (pickerChoiceBehaviour) ToText(n *Node) (string, bool)   { return pickerChoiceToText(n) }
+func (pickerChoiceBehaviour) FromText(n *Node, s string) bool { return pickerChoiceFromText(n, s) }
+func (pickerChoiceBehaviour) Step(n *Node, dir int)           { pickerChoiceStep(n, dir) }
+func (pickerChoiceBehaviour) Reset(n *Node)                   { pickerChoiceReset(n) }
+
 // pickerOwnsPopup is picker_owns_popup.
 func pickerOwnsPopup(n *Node) bool {
 	ctx := n.Ctx()
@@ -137,6 +146,18 @@ func pickerDropdownKey(n *Node, e *InputEvent) int {
 	}
 	return 0
 }
+
+// pickerDropdownBehaviour is the dropdown class.
+type pickerDropdownBehaviour struct{ pickerChoiceBehaviour }
+
+func (pickerDropdownBehaviour) ClassName() string { return "dropdown" }
+func (pickerDropdownBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerDropdownMeasure(n)
+}
+func (pickerDropdownBehaviour) Draw(rd *Renderer, n *Node)       { rd.pickerDropdownDraw(n) }
+func (pickerDropdownBehaviour) Press(n *Node, e *InputEvent) int { return pickerDropdownPress(n, e) }
+func (pickerDropdownBehaviour) Key(n *Node, e *InputEvent) int   { return pickerDropdownKey(n, e) }
+func (pickerDropdownBehaviour) Activate(n *Node)                 { pickerDropdownActivate(n) }
 
 // -- enum --------------------------------------------------------------
 
@@ -281,6 +302,21 @@ func (rd *Renderer) pickerEnumDraw(n *Node) {
 	}
 }
 
+// pickerEnumBehaviour is the enum class.
+type pickerEnumBehaviour struct{ pickerChoiceBehaviour }
+
+func (pickerEnumBehaviour) ClassName() string                         { return "enum" }
+func (pickerEnumBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool { return a11yEnumItem(n, i, r) }
+func (pickerEnumBehaviour) A11yDo(n *Node, item, action int) int      { return a11yEnumDo(n, item, action) }
+func (pickerEnumBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerEnumMeasure(n)
+}
+func (pickerEnumBehaviour) Draw(rd *Renderer, n *Node)       { rd.pickerEnumDraw(n) }
+func (pickerEnumBehaviour) Press(n *Node, e *InputEvent) int { return pickerEnumPress(n, e) }
+func (pickerEnumBehaviour) Move(n *Node, e *InputEvent) int  { return pickerEnumMove(n, e) }
+func (pickerEnumBehaviour) Leave(n *Node) int                { return pickerEnumLeave(n) }
+func (pickerEnumBehaviour) Activate(n *Node)                 { pickerEnumActivate(n) }
+
 // -- swatch ------------------------------------------------------------
 
 func pickerSwatchToText(n *Node) (string, bool) {
@@ -371,6 +407,21 @@ func (rd *Renderer) pickerSwatchDraw(n *Node) {
 	}
 }
 
+// pickerSwatchBehaviour is the swatch class.
+type pickerSwatchBehaviour struct{}
+
+func (pickerSwatchBehaviour) ClassName() string { return "swatch" }
+func (pickerSwatchBehaviour) Init(n *Node)      { pickerSwatchInit(n) }
+func (pickerSwatchBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerSwatchMeasure(n)
+}
+func (pickerSwatchBehaviour) Draw(rd *Renderer, n *Node)       { rd.pickerSwatchDraw(n) }
+func (pickerSwatchBehaviour) Press(n *Node, e *InputEvent) int { return pickerSwatchPress(n, e) }
+func (pickerSwatchBehaviour) ToText(n *Node) (string, bool)    { return pickerSwatchToText(n) }
+func (pickerSwatchBehaviour) FromText(n *Node, s string) bool  { return pickerSwatchFromText(n, s) }
+func (pickerSwatchBehaviour) Reset(n *Node)                    { pickerSwatchReset(n) }
+func (pickerSwatchBehaviour) Activate(n *Node)                 { pickerSwatchActivate(n) }
+
 // -- popover panel -----------------------------------------------------
 
 type pickerPopoverPanelData struct {
@@ -432,6 +483,20 @@ func pickerPopoverPanelNew(owner, body *Node) *Node {
 	return p
 }
 
+// pickerPopoverPanelBehaviour is the popover panel class.
+type pickerPopoverPanelBehaviour struct{}
+
+func (pickerPopoverPanelBehaviour) ClassName() string { return "popover_panel" }
+func (pickerPopoverPanelBehaviour) Free(n *Node)      { pickerPopoverPanelFree(n) }
+func (pickerPopoverPanelBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerPopoverPanelMeasure(n)
+}
+func (pickerPopoverPanelBehaviour) Arrange(rd *Renderer, n *Node) { rd.pickerPopoverPanelArrange(n) }
+func (pickerPopoverPanelBehaviour) Draw(rd *Renderer, n *Node)    { rd.pickerPopoverPanelDraw(n) }
+func (pickerPopoverPanelBehaviour) Hit(n *Node, x, y int) *Node {
+	return pickerPopoverPanelHit(n, x, y)
+}
+
 // -- popover -----------------------------------------------------------
 
 func (rd *Renderer) pickerPopoverMeasure(n *Node) (int, int) {
@@ -473,6 +538,18 @@ func pickerPopoverInit(n *Node) {
 	body.Spacing = iround(0.2 * float32(Unit()))
 	n.Add(body)
 }
+
+// pickerPopoverBehaviour is the popover class.
+type pickerPopoverBehaviour struct{}
+
+func (pickerPopoverBehaviour) ClassName() string { return "popover" }
+func (pickerPopoverBehaviour) Init(n *Node)      { pickerPopoverInit(n) }
+func (pickerPopoverBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerPopoverMeasure(n)
+}
+func (pickerPopoverBehaviour) DrawTree(rd *Renderer, n *Node)   { rd.pickerPopoverDrawTree(n) }
+func (pickerPopoverBehaviour) Hit(n *Node, x, y int) *Node      { return pickerPopoverHit(n, x, y) }
+func (pickerPopoverBehaviour) Press(n *Node, e *InputEvent) int { return pickerPopoverPress(n, e) }
 
 // -- menu button -------------------------------------------------------
 
@@ -588,6 +665,21 @@ func (rd *Renderer) pickerMenubuttonDraw(n *Node) {
 	rd.TextIcon(r, n.Text, n.Icon, color, AlignCenter, n.Enabled())
 }
 
+// pickerMenubuttonBehaviour is the menu button class.
+type pickerMenubuttonBehaviour struct{}
+
+func (pickerMenubuttonBehaviour) ClassName() string { return "menubutton" }
+func (pickerMenubuttonBehaviour) Free(n *Node)      { pickerMenubuttonFree(n) }
+func (pickerMenubuttonBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerMenubuttonMeasure(n)
+}
+func (pickerMenubuttonBehaviour) Draw(rd *Renderer, n *Node) { rd.pickerMenubuttonDraw(n) }
+func (pickerMenubuttonBehaviour) Press(n *Node, e *InputEvent) int {
+	return pickerMenubuttonPress(n, e)
+}
+func (pickerMenubuttonBehaviour) Move(n *Node, e *InputEvent) int { return pickerMenubuttonMove(n, e) }
+func (pickerMenubuttonBehaviour) Key(n *Node, e *InputEvent) int  { return pickerMenubuttonKey(n, e) }
+
 // -- menu bar ----------------------------------------------------------
 
 func (rd *Renderer) pickerMenubarMeasure(n *Node) (int, int) {
@@ -628,6 +720,16 @@ func (rd *Renderer) pickerMenubarDraw(n *Node) {
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.HeaderBg)
 }
 
+// pickerMenubarBehaviour is the menu bar class.
+type pickerMenubarBehaviour struct{}
+
+func (pickerMenubarBehaviour) ClassName() string { return "menubar" }
+func (pickerMenubarBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.pickerMenubarMeasure(n)
+}
+func (pickerMenubarBehaviour) Arrange(rd *Renderer, n *Node) { rd.pickerMenubarArrange(n) }
+func (pickerMenubarBehaviour) Draw(rd *Renderer, n *Node)    { rd.pickerMenubarDraw(n) }
+
 // -- registration ------------------------------------------------------
 
 var (
@@ -640,57 +742,38 @@ var (
 )
 
 func init() {
-	pickerDropdownClass = &Class{
+	pickerDropdownClass = NewClass(pickerDropdownBehaviour{}, ClassMeta{
 		Name: "dropdown", A11yRole: RoleComboBox, Flags: ClsInteractive | ClsValue,
-		Init: pickerChoiceInit, Measure: (*Renderer).pickerDropdownMeasure, Draw: (*Renderer).pickerDropdownDraw,
-		Press: pickerDropdownPress, Key: pickerDropdownKey,
-		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
-		Step: pickerChoiceStep, Reset: pickerChoiceReset, Activate: pickerDropdownActivate,
-	}
+	})
 	RegisterClass(pickerDropdownClass)
 
-	pickerEnumClass = &Class{
+	pickerEnumClass = NewClass(pickerEnumBehaviour{}, ClassMeta{
 		Name: "enum", A11yRole: RoleRadioGroup, Flags: ClsInteractive | ClsValue,
-		A11yItem: a11yEnumItem, A11yDo: a11yEnumDo,
-		Init: pickerChoiceInit, Measure: (*Renderer).pickerEnumMeasure, Draw: (*Renderer).pickerEnumDraw,
-		Press: pickerEnumPress, Move: pickerEnumMove, Leave: pickerEnumLeave,
-		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
-		Step: pickerChoiceStep, Reset: pickerChoiceReset, Activate: pickerEnumActivate,
-	}
+	})
 	RegisterClass(pickerEnumClass)
 
-	pickerSwatchClass = &Class{
+	pickerSwatchClass = NewClass(pickerSwatchBehaviour{}, ClassMeta{
 		Name: "swatch", A11yRole: RoleColorWell, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Init: pickerSwatchInit, Measure: (*Renderer).pickerSwatchMeasure, Draw: (*Renderer).pickerSwatchDraw,
-		Press: pickerSwatchPress, ToText: pickerSwatchToText, FromText: pickerSwatchFromText,
-		Reset: pickerSwatchReset, Activate: pickerSwatchActivate,
-	}
+	})
 	RegisterClass(pickerSwatchClass)
 
-	pickerPopoverPanelClass = &Class{
-		Name: "popover_panel", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup, Free: pickerPopoverPanelFree,
-		Measure: (*Renderer).pickerPopoverPanelMeasure, Arrange: (*Renderer).pickerPopoverPanelArrange,
-		Draw: (*Renderer).pickerPopoverPanelDraw, Hit: pickerPopoverPanelHit,
-	}
+	pickerPopoverPanelClass = NewClass(pickerPopoverPanelBehaviour{}, ClassMeta{
+		Name: "popover_panel", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup,
+	})
 	RegisterClass(pickerPopoverPanelClass)
 
-	pickerPopoverClass = &Class{
+	pickerPopoverClass = NewClass(pickerPopoverBehaviour{}, ClassMeta{
 		Name: "popover", A11yRole: RoleButton, Flags: ClsInteractive,
-		Init: pickerPopoverInit, Measure: (*Renderer).pickerPopoverMeasure, DrawTree: (*Renderer).pickerPopoverDrawTree,
-		Hit: pickerPopoverHit, Press: pickerPopoverPress,
-	}
+	})
 	RegisterClass(pickerPopoverClass)
 
-	pickerMenubuttonClass = &Class{
-		Name: "menubutton", A11yRole: RoleButton, Flags: ClsInteractive, Free: pickerMenubuttonFree,
-		Measure: (*Renderer).pickerMenubuttonMeasure, Draw: (*Renderer).pickerMenubuttonDraw,
-		Press: pickerMenubuttonPress, Move: pickerMenubuttonMove, Key: pickerMenubuttonKey,
-	}
+	pickerMenubuttonClass = NewClass(pickerMenubuttonBehaviour{}, ClassMeta{
+		Name: "menubutton", A11yRole: RoleButton, Flags: ClsInteractive,
+	})
 	RegisterClass(pickerMenubuttonClass)
 
-	pickerMenubarClass = &Class{
-		Name: "menubar", A11yRole: RoleMenuBar, Measure: (*Renderer).pickerMenubarMeasure,
-		Arrange: (*Renderer).pickerMenubarArrange, Draw: (*Renderer).pickerMenubarDraw,
-	}
+	pickerMenubarClass = NewClass(pickerMenubarBehaviour{}, ClassMeta{
+		Name: "menubar", A11yRole: RoleMenuBar,
+	})
 	RegisterClass(pickerMenubarClass)
 }

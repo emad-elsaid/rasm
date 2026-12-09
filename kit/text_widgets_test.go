@@ -51,8 +51,8 @@ func TestTextClassesRegistered(t *testing.T) {
 
 	require.Equal(t, ClsInteractive|ClsValue|ClsDrags, textClass.Flags)
 	require.Equal(t, CursorText, textClass.Cursor)
-	require.NotNil(t, textClass.FinishEdit)
-	require.NotNil(t, textClass.FromText)
+	require.True(t, textClass.CanFinishEdit())
+	require.True(t, textClass.CanFromText())
 
 	require.Equal(t, ClsInteractive|ClsValue|ClsDrags, searchClass.Flags)
 	require.Equal(t, ClsInteractive|ClsValue, hotkeyClass.Flags)

@@ -350,7 +350,7 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx.Layout()
 
 	// an open menu owned by the first button
-	pop := NewNodeOfClass(&Class{Flags: ClsPopup})
+	pop := NewNodeOfClass(NewClassFromFuncs(&Funcs{Flags: ClsPopup}))
 	ctx.OpenPopup(pop, a, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 

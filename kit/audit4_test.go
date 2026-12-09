@@ -34,9 +34,9 @@ func TestContextFreeForgetsImageWaiters(t *testing.T) {
 
 func TestFreeChildSkipsDetachHooks(t *testing.T) {
 	detached, detachedAfter := 0, 0
-	parentCls := &Class{Name: "free-parent",
+	parentCls := NewClassFromFuncs(&Funcs{Name: "free-parent",
 		Detach:   func(*Node, *Node) { detached++ },
-		Detached: func(*Node, *Node) { detachedAfter++ }}
+		Detached: func(*Node, *Node) { detachedAfter++ }})
 	RegisterClass(parentCls)
 	parent := NewNode("free-parent")
 	child := NewNode("column")

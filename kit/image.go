@@ -840,6 +840,15 @@ func (rd *Renderer) imageDraw(n *Node) {
 	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
 }
 
-var imageClass = &Class{Name: "image", A11yRole: RoleImage, Measure: (*Renderer).imageMeasure, Draw: (*Renderer).imageDraw}
+// imageBehaviour is the image class.
+type imageBehaviour struct{}
+
+func (imageBehaviour) ClassName() string { return "image" }
+func (imageBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
+	return rd.imageMeasure(n)
+}
+func (imageBehaviour) Draw(rd *Renderer, n *Node) { rd.imageDraw(n) }
+
+var imageClass = NewClass(imageBehaviour{}, ClassMeta{A11yRole: RoleImage})
 
 func init() { RegisterClass(imageClass) }

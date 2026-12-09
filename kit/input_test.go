@@ -25,7 +25,7 @@ var hotSerial int
 
 func newEventClass(log *eventLog, cursor int) *Class {
 	hotSerial++
-	return &Class{
+	return NewClassFromFuncs(&Funcs{
 		Name:   "hot-" + itoa(hotSerial),
 		Flags:  ClsInteractive,
 		Cursor: cursor,
@@ -42,7 +42,7 @@ func newEventClass(log *eventLog, cursor int) *Class {
 		Key:    func(n *Node, e *InputEvent) int { log.key++; return 1 },
 		Cancel: func(n *Node) { log.cancelled = true },
 		Leave:  func(n *Node) int { log.leave++; return 1 },
-	}
+	})
 }
 
 type hotWidget struct {
@@ -222,14 +222,14 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	ctx.SetHost(Host{SetCursor: func(c int) { set = c }})
 
 	log := &eventLog{}
-	cls := &Class{
+	cls := NewClassFromFuncs(&Funcs{
 		Name:       "cursor-test",
 		Flags:      ClsInteractive,
 		Cursor:     CursorText,
 		DragCursor: CursorEW,
 		Press:      func(n *Node, e *InputEvent) int { return 1 },
 		Drag:       func(n *Node, e *InputEvent) int { return 1 },
-	}
+	})
 	RegisterClass(cls)
 	w := NewNode("cursor-test")
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -251,14 +251,14 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	parentWheel := 0
-	root.Class = &Class{Name: "wheel-parent",
-		Wheel: func(n *Node, e *InputEvent) int { parentWheel++; return 0 }}
+	root.Class = NewClassFromFuncs(&Funcs{Name: "wheel-parent",
+		Wheel: func(n *Node, e *InputEvent) int { parentWheel++; return 0 }})
 	RegisterClass(root.Class)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	childWheel := 0
-	cls := &Class{Name: "wheel-child", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 0 }}
+	cls := NewClassFromFuncs(&Funcs{Name: "wheel-child", Flags: ClsInteractive,
+		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 0 }})
 	RegisterClass(cls)
 	w := NewNode("wheel-child")
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -269,7 +269,9 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	require.Equal(t, 1, parentWheel) // bubbled: the child returned 0
 
 	// a child that handles stops the bubble
-	cls.Wheel = func(n *Node, e *InputEvent) int { childWheel++; return 1 }
+	cls = NewClassFromFuncs(&Funcs{Name: "wheel-child", Flags: ClsInteractive,
+		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 1 }})
+	w.Class = cls
 	ctx.Wheel(20, 20, 2, 0)
 	require.Equal(t, 2, childWheel)
 	require.Equal(t, 1, parentWheel)
@@ -288,10 +290,10 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	openMenu = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) { opened = owner }
 	defer func() { openMenu = oldMenu }()
 
-	cls := &Class{Name: "menu-items", Flags: ClsInteractive,
+	cls := NewClassFromFuncs(&Funcs{Name: "menu-items", Flags: ClsInteractive,
 		ContextItems: func(n *Node) []MenuItem {
 			return []MenuItem{{Text: "Copy"}, {Text: "Paste"}}
-		}}
+		}})
 	RegisterClass(cls)
 	w := NewNode("menu-items")
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -312,7 +314,7 @@ func TestTooltipTimer(t *testing.T) {
 	var scheduled, timer int
 	ctx.SetHost(Host{Schedule: func(ms, t int) { scheduled = ms; timer = t }})
 
-	cls := &Class{Name: "tip", Flags: ClsInteractive}
+	cls := NewClassFromFuncs(&Funcs{Name: "tip", Flags: ClsInteractive})
 	RegisterClass(cls)
 	w := NewNode("tip")
 	w.Desc = "a tooltip"
@@ -385,8 +387,8 @@ func TestComboMatches(t *testing.T) {
 func TestButtonsNodeTakesRightPress(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	presses := 0
-	cls := &Class{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons,
-		Press: func(n *Node, e *InputEvent) int { presses++; return 1 }}
+	cls := NewClassFromFuncs(&Funcs{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons,
+		Press: func(n *Node, e *InputEvent) int { presses++; return 1 }})
 	RegisterClass(cls)
 	editor := NewNode("editor-buttons")
 	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
@@ -402,11 +404,11 @@ func TestButtonsNodeTakesRightPress(t *testing.T) {
 func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	var gotMods, gotDelta int
-	cls := &Class{Name: "scroll-owner", Flags: ClsInteractive,
+	cls := NewClassFromFuncs(&Funcs{Name: "scroll-owner", Flags: ClsInteractive,
 		Wheel: func(n *Node, e *InputEvent) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 			return 1
-		}}
+		}})
 	RegisterClass(cls)
 	owner := NewNode("scroll-owner")
 	owner.X, owner.Y, owner.W, owner.H = 10, 10, 50, 30
@@ -445,8 +447,8 @@ func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	view.X, view.Y, view.W, view.H = 100, 50, 100, 100
 	root.Add(view)
 	scrolled := 0
-	view.Class = &Class{Name: "view-scroller",
-		Wheel: func(n *Node, e *InputEvent) int { scrolled++; return 1 }}
+	view.Class = NewClassFromFuncs(&Funcs{Name: "view-scroller",
+		Wheel: func(n *Node, e *InputEvent) int { scrolled++; return 1 }})
 	RegisterClass(view.Class)
 	view.Class.Name = "view-scroller"
 

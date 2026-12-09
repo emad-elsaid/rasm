@@ -959,14 +959,36 @@ func fbActivate(f *fileBrowser) {
 
 func fbKey(n *Node, e *InputEvent) int { return fbKeymap(fileBrowserOf(n), e) }
 
-var fbFileBrowserClass = &Class{
-	Name:     "filebrowser",
-	A11yRole: RoleGroup,
-	Flags:    ClsInteractive,
-	Init:     fbInit, Free: fbFree, Measure: (*Renderer).fbMeasure, Arrange: (*Renderer).fbArrange, Draw: (*Renderer).fbDraw,
-	Key: fbKey, setPropNum: fbSetNum, getPropNum: fbGetNum, setPropStr: fbSetStr, getPropStr: fbGetStr,
-	setPropStrs: fbSetStrs, GetStrs: fbGetStrs,
+// fbFileBrowserBehaviour is the file browser class.
+type fbFileBrowserBehaviour struct{}
+
+func (fbFileBrowserBehaviour) ClassName() string                        { return "filebrowser" }
+func (fbFileBrowserBehaviour) Init(n *Node)                             { fbInit(n) }
+func (fbFileBrowserBehaviour) Free(n *Node)                             { fbFree(n) }
+func (fbFileBrowserBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.fbMeasure(n) }
+func (fbFileBrowserBehaviour) Arrange(rd *Renderer, n *Node)            { rd.fbArrange(n) }
+func (fbFileBrowserBehaviour) Draw(rd *Renderer, n *Node)               { rd.fbDraw(n) }
+func (fbFileBrowserBehaviour) Key(n *Node, e *InputEvent) int           { return fbKey(n, e) }
+func (fbFileBrowserBehaviour) SetNum(n *Node, key string, v float64) bool {
+	return fbSetNum(n, key, v)
 }
+func (fbFileBrowserBehaviour) GetNum(n *Node, key string) (float64, bool) {
+	return fbGetNum(n, key)
+}
+func (fbFileBrowserBehaviour) SetStr(n *Node, key, v string) bool { return fbSetStr(n, key, v) }
+func (fbFileBrowserBehaviour) GetStr(n *Node, key string) (string, bool) {
+	return fbGetStr(n, key)
+}
+func (fbFileBrowserBehaviour) SetStrs(n *Node, key string, v []string) bool {
+	return fbSetStrs(n, key, v)
+}
+func (fbFileBrowserBehaviour) GetStrs(n *Node, key string) ([]string, bool) {
+	return fbGetStrs(n, key)
+}
+
+var fbFileBrowserClass = NewClass(fbFileBrowserBehaviour{}, ClassMeta{
+	Name: "filebrowser", A11yRole: RoleGroup, Flags: ClsInteractive,
+})
 
 func init() {
 	RegisterClass(fbFileBrowserClass)
