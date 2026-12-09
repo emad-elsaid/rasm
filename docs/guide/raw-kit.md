@@ -139,6 +139,19 @@ r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
 `cmd/demo` and `cmd/widgetgallery` show the primitive set: rectangles, circles,
 polygons, gradients, images, text, meshes and the widget base shapes.
 
+Images decode with `gpu.LoadFile` (path) or `gpu.Decode` (bytes), then draw
+from the frame's pixmap:
+
+```go
+ib := gpu.LoadFile("scene.png", 800, 600)
+if ib != nil {
+    r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
+}
+```
+
+`gpu.DecodeFrame` reads one frame of an animation; `gpu.Probe` reads a header
+without decoding pixels.
+
 ## Widget primitives
 
 The kit's drawing primitives are methods on the frame's renderer:
