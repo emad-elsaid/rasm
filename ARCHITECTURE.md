@@ -139,6 +139,7 @@ One line per difference: what changed, why.
 - **81** The text mask is a `rune` (`Node.Mask`, `TextEdit.Mask`), not the C's 8-byte buffer; `MaskText` still takes the mask string.
 - **82** The theme is per context: `Context.Theme` and `Renderer.Theme` replace draw-time `activeTheme`; a global change copies into every unpinned context, and `Context.SetTheme("dark"|"light")` pins one window. Registered/custom themes stay process-wide.
 - **83** The custom-node registry is mutex-guarded and iterated by snapshot.
+- **84** `kit/props.go` adds typed setters for the generic properties (`SetText`, `SetWeight`, `SetItems`, `SetVisible`, `SetValueInitial`, ...); they delegate to the property layer, so relayout/invalidate/undo rules are unchanged. `ui` and kit's own callers use them. The string-keyed `SetNum`/`SetStr`/`SetStrs`/`SetColor` remain as the dynamic escape hatch for class-specific keys (`mark%d`, file-browser mode, screen layout, editor channels); deleting them needs typed per-class methods first.
 - **79** Events are typed: `Node.On` and `Context.On` receive a `kit.Event` (`ChangeEvent`, `ToggleEvent`, `KeyEvent`, `PointerEvent`, …). The `Host.Emit(node, kind, ref any, a, b)` bus and its overloaded payload are gone; `Context.Deliver(n, e)` hands one over, `Context.Tap` sees all, and `kit.NewEvent(n, kind, ref, a, b)` keeps the C tuple available to ports. `ui.Bind` now only installs the context-level dispatcher for menu items and hotkeys; component callbacks ride their node. The raw input struct `Event` is renamed `InputEvent`.
 
 
