@@ -80,9 +80,9 @@ kit.SetScale(1)
 kit.MeasureReset()
 ```
 
-Global state is process-wide. Tests that change theme, scale, fonts or the
-class registry should restore them, or run in separate processes with
-`go test -count=1`.
+Global state (the theme default, scale, fonts, the class registry) is
+process-wide. Tests that change it should restore it, or run in separate
+processes with `go test -count=1`. A context's own theme is per context.
 
 ## Golden frames
 

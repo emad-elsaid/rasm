@@ -74,7 +74,8 @@ state machine for hosts that add a decoder later.
 
 ## Tests are order-dependent
 
-Theme, scale, fonts, animations and the class registry are process-wide. Either
+Scale, fonts, the global theme default, animations and the class registry are
+process-wide. Either
 restore them in the test or run with a fresh process:
 
 ```bash
