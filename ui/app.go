@@ -69,8 +69,7 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	return app
 }
 
-// Add appends components to the root, as App.add does: the one child,
-// the root for several, nil for none.
+// Add appends children; a single child is returned, otherwise the root.
 func (a *App) Add(children ...*kit.Node) *kit.Node {
 	if a == nil || a.Root == nil {
 		return nil
