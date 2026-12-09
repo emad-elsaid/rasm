@@ -57,8 +57,8 @@ func (r *screenRig) take() []screenEvent {
 }
 
 func (r *screenRig) render(w, h int) {
-	Active = Draw{R: r.r}
-	ClipReset(w, h)
+	testFrame(r.r)
+	testRD.ClipReset(w, h)
 	r.ctx.Render(r.r, w, h, true)
 }
 
@@ -621,7 +621,7 @@ func TestLoneArea(t *testing.T) {
 	require.True(t, a.Add(hdr))
 	main := NewNode("label")
 	require.True(t, a.Add(main))
-	Arrange(a, 10, 20, 300, 200)
+	Arrange(a, 10, 20, 300, 200, testRD)
 	require.Equal(t, Rect{10, 20, 310, 220}, a.nodeRect())
 	require.Equal(t, Rect{10, 20, 310, 46}, hdr.nodeRect())
 	require.Equal(t, Rect{10, 46, 310, 220}, main.nodeRect())

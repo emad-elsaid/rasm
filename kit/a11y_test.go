@@ -216,7 +216,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	require.Equal(t, uint16(RoleTabList), tl.Role)
 
 	for i, name := range tabs.Items.V {
-		tx, tw := tabGeom(tabs, i)
+		tx, tw := testRD.tabGeom(tabs, i)
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(RoleTab), item.Role)
 		require.NotZero(t, item.Flags&A11ySelectable)
@@ -255,7 +255,7 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	require.Equal(t, uint16(RoleRadioGroup), group.Role)
 
 	for i, name := range enum.Items.V {
-		s := pickerEnumSegment(enum, i)
+		s := testRD.pickerEnumSegment(enum, i)
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(RoleRadio), item.Role)
 		require.Equal(t, float32(s.Xmin), item.X)
@@ -343,8 +343,8 @@ func TestA11yMenuItemsAndPick(t *testing.T) {
 		{Text: "Gamma", Enabled: 0},
 	}
 	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
-	w, h := Natural(menu)
-	Arrange(menu, menu.X, menu.Y, w, h)
+	w, h := Natural(menu, testRD)
+	Arrange(menu, menu.X, menu.Y, w, h, testRD)
 
 	nodes, _ := A11yTree(ctx, "")
 	require.Equal(t, uint16(RoleMenu), a11yByID(t, nodes, a11yKitID(menu)).Role)
@@ -539,7 +539,7 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 		}
 		done = true
 		ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
-		require.Same(t, ra, Active.R, "the outer draw state is restored")
+		require.Same(t, ra, ctxA.RD.R, "the outer draw state is restored")
 	}
 	require.True(t, CustomSet(n, &cls, nil))
 	defer n.Free()

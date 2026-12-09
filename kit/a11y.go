@@ -868,7 +868,7 @@ func a11yTabsItem(n *Node, i int, r *A11yNode) bool {
 	if i >= len(n.Items.V) {
 		return false
 	}
-	tx, tw := tabGeom(n, i)
+	tx, tw := nodeRD(n).tabGeom(n, i)
 	r.Role = RoleTab
 	r.Name = n.Items.V[i]
 	r.Flags = A11ySelectable | A11yClickable
@@ -892,7 +892,7 @@ func a11yEnumItem(n *Node, i int, r *A11yNode) bool {
 	if i >= len(n.Items.V) {
 		return false
 	}
-	s := pickerEnumSegment(n, i)
+	s := nodeRD(n).pickerEnumSegment(n, i)
 	r.Role = RoleRadio
 	r.Name = n.Items.V[i]
 	r.Flags = A11yCheckable | A11yClickable

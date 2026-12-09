@@ -130,6 +130,12 @@ One line per difference: what changed, why.
 - **33** Sink gains optional `ClearRect`.
 - **34** `AttachSink` is per raster, not the C global sink.
 - **35** `DrawWidget` returns the text rect through an out argument.
+- **74** Frame state is per context: `kit.Renderer` (`ctx.RD`, `Window.Renderer()`) owns the raster, the clip stack, the text scale, the shadow style and the underline. The C's `bk_draw` globals (`Active`, `clipStack`, `textScale`, `textShadowStyle`, `textUnderline`) are gone; drawing primitives are its methods (`rd.Fill`, `rd.TextIn`, `rd.WidgetBut`). `BeginFrame`/`EndFrame` replace the implicit raster swap; `DrawWidget` takes the renderer. `Renderer.Ctx` carries the drawing context for image waiters.
+- **75** Class hooks `Measure`, `Arrange`, `Draw` and `DrawTree` take `(rd *Renderer, n *Node)`, so classes register method expressions (`Draw: (*Renderer).labelDraw`) instead of free functions. Input, hit and value hooks keep their free-function shape: they do not draw.
+- **76** `gpu` font slots, faces, parsed fonts, file data, runs and the icon SVG cache are mutex-guarded (double-checked inserts, work outside the lock). Contexts may measure text from their own goroutines. Frames still serialize on the process-global motion timeline and image cache (`renderGate`), which is reentrant per goroutine; per-context motion/image state is deferred.
+- **77** `SetTextShadowStyle` is the default for new renderers; a widget sets `rd.Shadow` for its own text, as the C did with a save/restore.
+- **78** The context registry is mutex-guarded and walked by snapshot; `NewContext` no longer races with rendering contexts.
+
 
 **C. Substituted implementation** — different engine, same contract.
 

@@ -22,10 +22,10 @@ func tabsSelect(n *Node, i int) {
 
 func tabH() int { return iround(1.25 * float32(Unit())) }
 
-func tabGeom(n *Node, i int) (x, w int) {
+func (rd *Renderer) tabGeom(n *Node, i int) (x, w int) {
 	xx := n.X
 	for k := 0; k < len(n.Items.V); k++ {
-		tw := int(TextWidth(n.Items.V[k], false)) + 2*Unit()
+		tw := int(rd.TextWidth(n.Items.V[k], false)) + 2*Unit()
 		if k == i {
 			return xx, tw
 		}
@@ -34,37 +34,37 @@ func tabGeom(n *Node, i int) (x, w int) {
 	return xx, 0
 }
 
-func tabsMeasure(n *Node) (int, int) {
+func (rd *Renderer) tabsMeasure(n *Node) (int, int) {
 	pw, ph, tabsW := 0, 0, 0
 	for _, c := range n.Kids { // the largest page: switching keeps the size
-		w, h := Natural(c)
+		w, h := Natural(c, rd)
 		pw = maxi(pw, w)
 		ph = maxi(ph, h)
 	}
 	for _, s := range n.Items.V {
-		tabsW += int(TextWidth(s, false)) + 2*Unit() + 2
+		tabsW += int(rd.TextWidth(s, false)) + 2*Unit() + 2
 	}
 	return maxi(tabsW, pw), tabH() + ph
 }
 
-func tabsArrange(n *Node) {
+func (rd *Renderer) tabsArrange(n *Node) {
 	th := tabH()
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= NFVisible
-			Arrange(c, n.X, n.Y+th, n.W, maxi(0, n.H-th))
+			Arrange(c, n.X, n.Y+th, n.W, maxi(0, n.H-th), rd)
 		} else {
 			c.Flags &^= NFVisible
 		}
 	}
 }
 
-func tabsTabAt(n *Node, x, y int) int {
+func (rd *Renderer) tabsTabAt(n *Node, x, y int) int {
 	if y >= n.Y+tabH() {
 		return -1
 	}
 	for i := 0; i < len(n.Items.V); i++ {
-		tx, tw := tabGeom(n, i)
+		tx, tw := rd.tabGeom(n, i)
 		if x >= tx && x < tx+tw {
 			return i
 		}
@@ -83,12 +83,12 @@ func tabsHit(n *Node, x, y int) *Node {
 }
 
 func tabsPress(n *Node, e *Event) int {
-	tabsSelect(n, tabsTabAt(n, e.X, e.Y))
+	tabsSelect(n, nodeRD(n).tabsTabAt(n, e.X, e.Y))
 	return 1
 }
 
 func tabsMove(n *Node, e *Event) int {
-	hot := tabsTabAt(n, e.X, e.Y)
+	hot := nodeRD(n).tabsTabAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		invalidate(n)
@@ -114,11 +114,11 @@ func tabsWheel(n *Node, e *Event) int {
 	return 0
 }
 
-func tabsDraw(n *Node) {
+func (rd *Renderer) tabsDraw(n *Node) {
 	th := tabH()
 	rad := WidgetRadius(&activeTheme.Tab)
 	for i, s := range n.Items.V {
-		tx, tw := tabGeom(n, i)
+		tx, tw := rd.tabGeom(n, i)
 		active := i == n.Current
 		var c [4]float32
 		if active {
@@ -134,33 +134,33 @@ func tabsDraw(n *Node) {
 		if active {
 			h += 2
 		}
-		RoundBox(float32(tx), float32(n.Y+2), float32(tw), float32(h), rad, CnrTL|CnrTR, c)
+		rd.RoundBox(float32(tx), float32(n.Y+2), float32(tw), float32(h), rad, CnrTL|CnrTR, c)
 		tr := R(tx, n.Y+2, tw, th-2)
 		col := activeTheme.Tab.Text
 		if active {
 			col = activeTheme.Tab.TextSel
 		}
-		TextIn(tr, s, col, AlignCenter, false)
+		rd.TextIn(tr, s, col, AlignCenter, false)
 	}
 	c := RGBA(activeTheme.PanelBack)
-	RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, CnrAll&^CnrTL, c)
+	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, CnrAll&^CnrTL, c)
 }
 
-func tabsDrawTree(n *Node) {
+func (rd *Renderer) tabsDrawTree(n *Node) {
 	if !n.Visible() {
 		return
 	}
 	r := R(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
-	tabsDraw(n)
+	rd.tabsDraw(n)
 	th := tabH()
-	ClipPush(n.X, n.Y+th, n.W, maxi(0, n.H-th))
+	rd.ClipPush(n.X, n.Y+th, n.W, maxi(0, n.H-th))
 	for _, c := range n.Kids {
-		DrawTree(c)
+		DrawTree(c, rd)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 // -- side tabs ---------------------------------------------------------
@@ -184,10 +184,10 @@ func sideTabY(n *Node, i int) int {
 	return y
 }
 
-func sidetabsMeasure(n *Node) (int, int) {
+func (rd *Renderer) sidetabsMeasure(n *Node) (int, int) {
 	pw, ph := 0, 0
 	if page := currentPage(n); page != nil {
-		pw, ph = Natural(page)
+		pw, ph = Natural(page, rd)
 	}
 	rh := ph
 	if len(n.Kids) > 0 {
@@ -196,12 +196,12 @@ func sidetabsMeasure(n *Node) (int, int) {
 	return sideBarW() + pw, rh
 }
 
-func sidetabsArrange(n *Node) {
+func (rd *Renderer) sidetabsArrange(n *Node) {
 	bw := sideBarW()
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= NFVisible
-			Arrange(c, n.X+bw, n.Y, n.W-bw, n.H)
+			Arrange(c, n.X+bw, n.Y, n.W-bw, n.H, rd)
 		} else {
 			c.Flags &^= NFVisible
 		}
@@ -264,10 +264,10 @@ func sidetabsWheel(n *Node, e *Event) int {
 	return 0
 }
 
-func sidetabsDraw(n *Node) {
+func (rd *Renderer) sidetabsDraw(n *Node) {
 	bw, th := sideBarW(), sideTabH()
 	rad := WidgetRadius(&activeTheme.Tab)
-	Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), activeTheme.TabsBg)
+	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), activeTheme.TabsBg)
 	tx, tw := n.X+1, bw-1
 	for i := range n.Kids {
 		ty := sideTabY(n, i)
@@ -281,9 +281,9 @@ func sidetabsDraw(n *Node) {
 			corners |= CnrBL | CnrBR
 		}
 		c := RGBA(activeTheme.Tab.Inner)
-		RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, corners, c)
+		rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, corners, c)
 		if last { // the widget emboss under the group
-			RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, RGBA(activeTheme.Emboss))
+			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, RGBA(activeTheme.Emboss))
 		}
 		active, hot := i == n.Current, i == n.Hot
 		if active || hot {
@@ -295,8 +295,8 @@ func sidetabsDraw(n *Node) {
 					c[k] = fminf(1, c[k]+15.0/255.0) // widget_active_color: inner + 15
 				}
 			}
-			RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, CnrAll, c)
+			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, CnrAll, c)
 		}
-		Icon(itemIcon(n, i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
+		rd.Icon(itemIcon(n, i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
 	}
 }

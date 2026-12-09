@@ -13,8 +13,8 @@ import (
 
 func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
-	Active = Draw{R: r}
-	ClipReset(w, h)
+	testFrame(r)
+	testRD.ClipReset(w, h)
 	return r
 }
 
@@ -99,7 +99,7 @@ func TestShadeColors4(t *testing.T) {
 func TestWidgetButPaintsInner(t *testing.T) {
 	r := drawRig(60, 40)
 	w := WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
-	WidgetBut(&w, Rect{10, 10, 50, 30}, 0, CnrAll)
+	testRD.WidgetBut(&w, Rect{10, 10, 50, 30}, 0, CnrAll)
 	// the inner shape fills the middle
 	require.Equal(t, uint32(0x000A141E), pixel(r, 30, 20))
 	// and nothing paints outside the rect
@@ -112,7 +112,7 @@ func TestWidgetProgressBarUsesItem(t *testing.T) {
 		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
 		Outline: [4]uint8{1, 2, 3, 255},
 	}
-	WidgetProgress(&w, Rect{0, 0, 60, 20}, CnrAll, 0.5)
+	testRD.WidgetProgress(&w, Rect{0, 0, 60, 20}, CnrAll, 0.5)
 	// the bar covers the left half in the item color
 	require.Equal(t, uint32(0x00C86432), pixel(r, 10, 10))
 	// the rest stays the inner color

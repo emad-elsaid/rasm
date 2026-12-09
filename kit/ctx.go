@@ -5,7 +5,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import (
+	"sync"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
 
 // MaxMulti is BK_MAX_MULTI: the multi-drag collects at most this many.
 const MaxMulti = 32
@@ -47,6 +51,7 @@ type Context struct {
 	ScrollPhase             int
 	ScrollAlpha             int
 	Raster                  *gpu.Raster
+	RD                      *Renderer // this context's frame state (bk_draw)
 
 	// the drag-toggle smear (bk_start_drag_toggle/drag_toggle_segment)
 	DtGroup, DtValue, DtActive int
@@ -97,7 +102,17 @@ type Context struct {
 	// list arrive with their ports.
 }
 
-var contexts []*Context // g_contexts
+var (
+	contextsMu sync.Mutex
+	contexts   []*Context // g_contexts
+)
+
+// snapshotContexts copies the live contexts for a lock-free walk.
+func snapshotContexts() []*Context {
+	contextsMu.Lock()
+	defer contextsMu.Unlock()
+	return append([]*Context(nil), contexts...)
+}
 
 var animClockSet bool
 var animWakeSet bool
@@ -109,25 +124,28 @@ func NewContext(root *Node) *Context {
 		Cursor:      CursorDefault,
 		LayoutDirty: true,
 		FullDirty:   true,
+		RD:          NewRenderer(),
 	}
 	if root != nil {
 		root.CtxRoot = ctx
 	}
 	touchInit(&ctx.touch)
+	themeEnvInit()
+	contextsMu.Lock()
 	if !animClockSet { // BK_context_new installs the kit clock once
 		AnimSetClock(nowSeconds)
 		animClockSet = true
 	}
 	if !animWakeSet { // one global wake requests every live context
 		AnimSetWake(func(any) {
-			for _, c := range contexts {
+			for _, c := range snapshotContexts() {
 				c.request()
 			}
 		}, nil)
 		animWakeSet = true
 	}
-	themeEnvInit()
 	contexts = append(contexts, ctx)
+	contextsMu.Unlock()
 	return ctx
 }
 
@@ -147,12 +165,14 @@ func (ctx *Context) Free() {
 		release(ctx.Keys[i].Ref)
 	}
 	ctx.Keys = nil
+	contextsMu.Lock()
 	for i, c := range contexts {
 		if c == ctx {
 			contexts = append(contexts[:i], contexts[i+1:]...)
 			break
 		}
 	}
+	contextsMu.Unlock()
 	if ctx.Root != nil && ctx.Root.CtxRoot == ctx {
 		ctx.Root.CtxRoot = nil
 	}

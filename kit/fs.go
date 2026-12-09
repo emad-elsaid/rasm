@@ -554,7 +554,7 @@ func fbPlacesOf(n *Node) *fbPlacesView { return n.Ext.(*fbPlacesView) }
 
 func fbPlacesPadPx() int { return int(fbPlacesPad * float32(Unit())) }
 
-func fbPlacesMeasure(n *Node) (int, int) {
+func (rd *Renderer) fbPlacesMeasure(n *Node) (int, int) {
 	pv := fbPlacesOf(n)
 	rows := maxi(1, len(pv.f.places[pv.cat]))
 	return 6 * Unit(), rows*Unit() + 2*fbPlacesPadPx()
@@ -570,12 +570,12 @@ func fbPlacesRowAt(n *Node, y int) int {
 	return -1
 }
 
-func fbPlacesDraw(n *Node) {
+func (rd *Renderer) fbPlacesDraw(n *Node) {
 	pv := fbPlacesOf(n)
 	places := pv.f.places[pv.cat]
 	r := n.nodeRect()
 	box := activeTheme.Box
-	WidgetBox(&box, r, CnrAll, nil)
+	rd.WidgetBox(&box, r, CnrAll, nil)
 	for i, pl := range places {
 		row := R(n.X+fbPlacesPadPx(), n.Y+fbPlacesPadPx()+i*Unit(), n.W-2*fbPlacesPadPx(), Unit())
 		active := pl.Path == pv.f.dir // the current folder
@@ -588,12 +588,12 @@ func fbPlacesDraw(n *Node) {
 		}
 		var w WCol
 		WidgetState(&w, &activeTheme.ListItem, st&STSelect)
-		WidgetListItemBut(&w, row, st)
+		rd.WidgetListItemBut(&w, row, st)
 		col := activeTheme.ListItem.Text
 		if active {
 			col = activeTheme.ListItem.TextSel
 		}
-		TextIcon(row, pl.Label, pl.Icon, col, AlignLeft, true)
+		rd.TextIcon(row, pl.Label, pl.Icon, col, AlignLeft, true)
 	}
 }
 
@@ -646,7 +646,7 @@ func fbPlacesKey(n *Node, e *Event) int {
 var fbPlacesClass = &Class{
 	Name:    "fsmenu",
 	Flags:   ClsInteractive,
-	Measure: fbPlacesMeasure, Draw: fbPlacesDraw, Press: fbPlacesPress,
+	Measure: (*Renderer).fbPlacesMeasure, Draw: (*Renderer).fbPlacesDraw, Press: fbPlacesPress,
 	Move: fbPlacesMove, Leave: fbPlacesLeave, Key: fbPlacesKey,
 }
 

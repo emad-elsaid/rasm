@@ -262,10 +262,10 @@ func TestAddFontFlushesSlots(t *testing.T) {
 	require.NoError(t, err)
 	// resolve the fallback first
 	_, _ = MeasureText("", 0, 19, "x")
-	require.NotEmpty(t, gSlots)
+	require.NotEmpty(t, slotCount())
 	AddFont("late-face", 0, inter)
-	require.Empty(t, gSlots, "a new face invalidates resolved slots")
-	require.Empty(t, gRuns)
+	require.Zero(t, slotCount(), "a new face invalidates resolved slots")
+	require.Empty(t, gRuns, "a new face invalidates runs")
 }
 
 func TestKerningUsesLegacyKernOnly(t *testing.T) {

@@ -24,7 +24,6 @@ func TestRegionDemoLive(t *testing.T) {
 	require.NotNil(t, win)
 	defer win.Free()
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 	require.GreaterOrEqual(t, win.Frames(), 1)
 	hh := int(26*kit.Scale() + 0.5)

@@ -346,7 +346,7 @@ func regionOverlapFix(area *areaData, regions []*Node, index int) {
 
 // regionRectCalc is region_rect_recursive's body: one region's rect off
 // the remainder; the main region takes what is left.
-func regionRectCalc(area *areaData, regions []*Node, index int, remainder,
+func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, remainder,
 	overlapRemainder, rMain *core.Rcti) {
 	node := regions[index]
 	region := regionOf(node)
@@ -369,7 +369,7 @@ func regionRectCalc(area *areaData, regions []*Node, index int, remainder,
 
 	naturalW, naturalH := 0, 0
 	if alignment == RgnAlignFloat {
-		naturalW, naturalH = Natural(node) // the HUD sizes itself to its panel
+		naturalW, naturalH = Natural(node, rd) // the HUD sizes itself to its panel
 	}
 	var prefSizeX int
 	if alignment == RgnAlignFloat {
@@ -750,7 +750,7 @@ func areaActionzoneFindXY(area *areaData, x, y int) *aZone {
 }
 
 // areaUpdateRegionSizes is area_update_region_sizes.
-func areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *core.Rcti) {
+func (rd *Renderer) areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *core.Rcti) {
 	area := areaOf(areaNode)
 	areaCalcTotrct(screenNode, area, windowRect)
 
@@ -759,7 +759,7 @@ func areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *core.Rc
 	overlapRect := rect
 	main := rect
 	for i := range regions {
-		regionRectCalc(area, regions, i, &rect, &overlapRect, &main)
+		rd.regionRectCalc(area, regions, i, &rect, &overlapRect, &main)
 	}
 	areaAzoneInit(screenNode, area)
 
@@ -779,20 +779,20 @@ func areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *core.Rc
 		}
 		region := regionOf(c)
 		if !placed {
-			Arrange(c, areaNode.X, areaNode.Y, 0, 0)
+			Arrange(c, areaNode.X, areaNode.Y, 0, 0, rd)
 			continue
 		}
 		if region != nil {
 			r := spaceToWindow(space, &region.WinRct)
 			if region.Visible {
-				Arrange(c, r.Xmin, r.Ymin, r.W(), r.H())
+				Arrange(c, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 			} else {
-				Arrange(c, r.Xmin, r.Ymin, 0, 0)
+				Arrange(c, r.Xmin, r.Ymin, 0, 0, rd)
 			}
 			regionAzonesAdd(screenNode, area, c, region)
 		} else {
 			r := spaceToWindow(space, &main)
-			Arrange(c, r.Xmin, r.Ymin, maxi(0, r.W()), maxi(0, r.H()))
+			Arrange(c, r.Xmin, r.Ymin, maxi(0, r.W()), maxi(0, r.H()), rd)
 		}
 	}
 	if screenNode != nil && screenDataOf(screenNode).state == ScreenFull && len(regions) > 0 {

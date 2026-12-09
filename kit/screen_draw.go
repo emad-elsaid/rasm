@@ -37,7 +37,7 @@ func wx(space *Node, x float32) float32 { return float32(space.X) + x }
 func wy(space *Node, y float32) float32 { return float32(space.Y+space.H) - y }
 
 // roundbox is ui::draw_roundbox_4fv_ex: inner and outline may be nil.
-func roundbox(space *Node, r *core.Rctf, inner, outline *[4]float32,
+func (rd *Renderer) roundbox(space *Node, r *core.Rctf, inner, outline *[4]float32,
 	outlineWidth, rad float32, corners int) {
 	w, h := r.Xmax-r.Xmin, r.Ymax-r.Ymin
 	if w <= 0 || h <= 0 {
@@ -56,17 +56,17 @@ func roundbox(space *Node, r *core.Rctf, inner, outline *[4]float32,
 		wb.Outline = *outline
 	}
 	wb.Pixelsize = outlineWidth
-	Active.R.WidgetBase(&wb)
+	rd.R.WidgetBase(&wb)
 }
 
-func screenFill(space *Node, xmin, xmax, ymin, ymax float32, c [4]float32) {
+func (rd *Renderer) screenFill(space *Node, xmin, xmax, ymin, ymax float32, c [4]float32) {
 	if xmax > xmin && ymax > ymin {
-		FillF(wx(space, xmin), wy(space, ymax), xmax-xmin, ymax-ymin, c)
+		rd.FillF(wx(space, xmin), wy(space, ymax), xmax-xmin, ymax-ymin, c)
 	}
 }
 
 // roundedCorners fills the outside of rounded corners (rounded_corners).
-func roundedCorners(space *Node, rect *core.Rctf, color [4]float32, corners int) {
+func (rd *Renderer) roundedCorners(space *Node, rect *core.Rctf, color [4]float32, corners int) {
 	rad := editorRadius()
 	vec := [4][2]float32{{0.195, 0.02}, {0.55, 0.169}, {0.831, 0.45}, {0.98, 0.805}}
 	for a := 0; a < 4; a++ {
@@ -81,7 +81,7 @@ func roundedCorners(space *Node, rect *core.Rctf, color [4]float32, corners int)
 	poly := func() {
 		out := make([][2]float32, 7)
 		copy(out, pts[:])
-		Active.R.Polygon(out, color)
+		rd.R.Polygon(out, color)
 	}
 	if corners&CnrTL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymax)
@@ -130,7 +130,7 @@ func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
 // -- edges -------------------------------------------------------------
 
 // screenDrawEdges is screen_draw_edges.
-func screenDrawEdges(screenNode *Node) {
+func (rd *Renderer) screenDrawEdges(screenNode *Node) {
 	screen := screenDataOf(screenNode)
 	if screen.state != ScreenNormal || len(screenNode.Kids) < 2 {
 		return // no edges on a screen with only one editor
@@ -147,11 +147,11 @@ func screenDrawEdges(screenNode *Node) {
 		in := rctfFromRcti(&area.totrct)
 		out := in
 		rctfPad(&out, edgeThickness, edgeThickness)
-		screenFill(screenNode, out.Xmin, out.Xmax, in.Ymax, out.Ymax, border)
-		screenFill(screenNode, out.Xmin, out.Xmax, out.Ymin, in.Ymin, border)
-		screenFill(screenNode, out.Xmin, in.Xmin, in.Ymin, in.Ymax, border)
-		screenFill(screenNode, in.Xmax, out.Xmax, in.Ymin, in.Ymax, border)
-		roundedCorners(screenNode, &in, border, CnrAll)
+		rd.screenFill(screenNode, out.Xmin, out.Xmax, in.Ymax, out.Ymax, border)
+		rd.screenFill(screenNode, out.Xmin, out.Xmax, out.Ymin, in.Ymin, border)
+		rd.screenFill(screenNode, out.Xmin, in.Xmin, in.Ymin, in.Ymax, border)
+		rd.screenFill(screenNode, in.Xmax, out.Xmax, in.Ymin, in.Ymax, border)
+		rd.roundedCorners(screenNode, &in, border, CnrAll)
 	}
 	// Outset by 1/2 pixel, regardless of UI scale or pixel size.
 	for _, areaNode := range screenNode.Kids {
@@ -162,12 +162,12 @@ func screenDrawEdges(screenNode *Node) {
 		if areaNode == screen.active {
 			line = outline2
 		}
-		roundbox(screenNode, &bounds, nil, &line, Px(), editorRadius(), CnrAll)
+		rd.roundbox(screenNode, &bounds, nil, &line, Px(), editorRadius(), CnrAll)
 	}
 }
 
 // screenDrawMoveHighlight is screen_draw_move_highlight.
-func screenDrawMoveHighlight(screenNode *Node, dirAxis int, animFactor float32) {
+func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animFactor float32) {
 	screen := screenDataOf(screenNode)
 	rect := core.Rctf{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
 	any := false
@@ -207,11 +207,11 @@ func screenDrawMoveHighlight(screenNode *Node, dirAxis int, animFactor float32) 
 	}
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
 	outline := themeColor(activeTheme.EditorBorder, animFactor)
-	roundbox(screenNode, &rect, &inner, &outline, width-Px(), 2.5*scaleFac, CnrAll)
+	rd.roundbox(screenNode, &rect, &inner, &outline, width-Px(), 2.5*scaleFac, CnrAll)
 }
 
 // screenDrawRegionScaleHighlight is screen_draw_region_scale_highlight.
-func screenDrawRegionScaleHighlight(space *Node, region *Region) {
+func (rd *Renderer) screenDrawRegionScaleHighlight(space *Node, region *Region) {
 	rect := rctfFromRcti(&region.WinRct)
 	px := float32(Px())
 	switch region.Alignment {
@@ -240,43 +240,43 @@ func screenDrawRegionScaleHighlight(space *Node, region *Region) {
 	}
 	inner := [4]float32{1, 1, 1, 0.4}
 	outline := [4]float32{0, 0, 0, 0.3}
-	roundbox(space, &rect, &inner, &outline, 1*px, 2.5*scaleFac, CnrAll)
+	rd.roundbox(space, &rect, &inner, &outline, 1*px, 2.5*scaleFac, CnrAll)
 }
 
 // -- split, join and dock previews -------------------------------------
 
 // screenDrawAreaDragTip is screen_draw_area_drag_tip.
-func screenDrawAreaDragTip(screenNode *Node, x, y int, hint string, source *areaData) {
+func (rd *Renderer) screenDrawAreaDragTip(screenNode *Node, x, y int, hint string, source *areaData) {
 	areaName := source.node.Text
 	margin := 4 * scaleFac
 	lineGap := 5 * scaleFac
-	lheight := LineHeight()
-	width := margin + fmaxf(TextWidth(hint, false), TextWidth(areaName, false)) + margin
+	lheight := rd.LineHeight()
+	width := margin + fmaxf(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := mini(x+int(5*scaleFac), screenNode.X+screenNode.W-int(width))
 	top := maxi(y+int(7*scaleFac), screenNode.Y)
 	back := R(left, top, int(width), int(height))
-	WidgetTooltipBack(back)
+	rd.WidgetTooltipBack(back)
 	line1 := R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := R(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
-	TextInPad(line1, hint, activeTheme.Tooltip.Text, AlignLeft, false, 0)
-	TextInPad(line2, areaName, activeTheme.Tooltip.Text, AlignLeft, false, 0)
+	rd.TextInPad(line1, hint, activeTheme.Tooltip.Text, AlignLeft, false, 0)
+	rd.TextInPad(line2, areaName, activeTheme.Tooltip.Text, AlignLeft, false, 0)
 }
 
-func screenDrawAreaClosed(space *Node, xmin, xmax, ymin, ymax, animFactor float32) {
+func (rd *Renderer) screenDrawAreaClosed(space *Node, xmin, xmax, ymin, ymax, animFactor float32) {
 	// Darken the area.
 	rect := core.Rctf{Xmin: xmin, Xmax: xmax, Ymin: ymin, Ymax: ymax}
 	darken := [4]float32{0, 0, 0, 0.7 * animFactor}
-	roundbox(space, &rect, &darken, nil, Px(), editorRadius(), CnrAll)
+	rd.roundbox(space, &rect, &darken, nil, Px(), editorRadius(), CnrAll)
 }
 
 // screenDrawJoinHighlight is screen_draw_join_highlight.
-func screenDrawJoinHighlight(screenNode *Node, sa1, sa2 *areaData, dir int) {
+func (rd *Renderer) screenDrawJoinHighlight(screenNode *Node, sa1, sa2 *areaData, dir int) {
 	r1 := rctfFromRcti(&sa1.totrct)
 	if dir == dirNone || sa2 == nil {
 		// Darken source if docking.
-		screenDrawAreaClosed(screenNode, r1.Xmin, r1.Xmax, r1.Ymin, r1.Ymax, 1)
+		rd.screenDrawAreaClosed(screenNode, r1.Xmin, r1.Xmax, r1.Ymin, r1.Ymax, 1)
 		return
 	}
 	r2 := rctfFromRcti(&sa2.totrct)
@@ -304,17 +304,17 @@ func screenDrawJoinHighlight(screenNode *Node, sa1, sa2 *areaData, dir int) {
 			r := rs[i]
 			if vertical {
 				if r.Xmin < combined.Xmin {
-					screenDrawAreaClosed(screenNode, r.Xmin, combined.Xmin, r.Ymin, r.Ymax, animFactor)
+					rd.screenDrawAreaClosed(screenNode, r.Xmin, combined.Xmin, r.Ymin, r.Ymax, animFactor)
 				}
 				if r.Xmax > combined.Xmax {
-					screenDrawAreaClosed(screenNode, combined.Xmax, r.Xmax, r.Ymin, r.Ymax, animFactor)
+					rd.screenDrawAreaClosed(screenNode, combined.Xmax, r.Xmax, r.Ymin, r.Ymax, animFactor)
 				}
 			} else {
 				if r.Ymin < combined.Ymin {
-					screenDrawAreaClosed(screenNode, r.Xmin, r.Xmax, r.Ymin, combined.Ymin, animFactor)
+					rd.screenDrawAreaClosed(screenNode, r.Xmin, r.Xmax, r.Ymin, combined.Ymin, animFactor)
 				}
 				if r.Ymax > combined.Ymax {
-					screenDrawAreaClosed(screenNode, r.Xmin, r.Xmax, combined.Ymax, r.Ymax, animFactor)
+					rd.screenDrawAreaClosed(screenNode, r.Xmin, r.Xmax, combined.Ymax, r.Ymax, animFactor)
 				}
 			}
 		}
@@ -322,13 +322,13 @@ func screenDrawJoinHighlight(screenNode *Node, sa1, sa2 *areaData, dir int) {
 	// Outline the combined area.
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.10 * animFactor}
-	roundbox(screenNode, &combined, &inner, &outline, Px(), editorRadius(), CnrAll)
+	rd.roundbox(screenNode, &combined, &inner, &outline, Px(), editorRadius(), CnrAll)
 	screen := screenDataOf(screenNode)
-	screenDrawAreaDragTip(screenNode, screen.jd.currentX, screen.jd.currentY, "Join Areas", sa1)
+	rd.screenDrawAreaDragTip(screenNode, screen.jd.currentX, screen.jd.currentY, "Join Areas", sa1)
 }
 
 // screenDrawDockPreview is screen_draw_dock_preview.
-func screenDrawDockPreview(screenNode *Node, source, target *areaData, dockTarget int, factor float32) {
+func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *areaData, dockTarget int, factor float32) {
 	if dockTarget == dockNone {
 		return
 	}
@@ -363,9 +363,9 @@ func screenDrawDockPreview(screenNode *Node, source, target *areaData, dockTarge
 		dest.Ymax = split - halfLineWidth
 		corners = CnrTR | CnrTL
 	}
-	roundedCorners(screenNode, &dest, border, corners)
-	roundbox(screenNode, &dest, &inner, nil, Px(), editorRadius(), CnrAll)
-	roundbox(screenNode, &dest, nil, &outline, Px(), editorRadius(), CnrAll)
+	rd.roundedCorners(screenNode, &dest, border, corners)
+	rd.roundbox(screenNode, &dest, &inner, nil, Px(), editorRadius(), CnrAll)
+	rd.roundbox(screenNode, &dest, nil, &outline, Px(), editorRadius(), CnrAll)
 
 	if dockTarget != DockCenter {
 		// Darken the split position itself.
@@ -376,24 +376,24 @@ func screenDrawDockPreview(screenNode *Node, source, target *areaData, dockTarge
 			dest.Ymin = split - halfLineWidth
 			dest.Ymax = split + halfLineWidth
 		}
-		screenFill(screenNode, dest.Xmin, dest.Xmax, dest.Ymin, dest.Ymax, border)
+		rd.screenFill(screenNode, dest.Xmin, dest.Xmax, dest.Ymin, dest.Ymax, border)
 	}
 	screen := screenDataOf(screenNode)
 	hint := "Move area here"
 	if dockTarget == DockCenter {
 		hint = "Replace this area"
 	}
-	screenDrawAreaDragTip(screenNode, screen.jd.currentX, screen.jd.currentY, hint, source)
+	rd.screenDrawAreaDragTip(screenNode, screen.jd.currentX, screen.jd.currentY, hint, source)
 }
 
 // screenDrawSplitPreview is screen_draw_split_preview.
-func screenDrawSplitPreview(screenNode *Node, area *areaData, dirAxis int, factor float32) {
+func (rd *Renderer) screenDrawSplitPreview(screenNode *Node, area *areaData, dirAxis int, factor float32) {
 	outline := [4]float32{1, 1, 1, 0.4}
 	inner := [4]float32{1, 1, 1, 0.10}
 	border := RGBA(activeTheme.EditorBorder)
 	rect := rctfFromRcti(&area.totrct)
 	if factor < 0.0001 || factor > 0.9999 {
-		roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
+		rd.roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
 		return
 	}
 	whole := rect
@@ -406,23 +406,23 @@ func screenDrawSplitPreview(screenNode *Node, area *areaData, dirAxis int, facto
 	// Outlined rectangle to left/below the split position.
 	if dirAxis == AxisV {
 		rect.Xmax = x - halfLineWidth
-		roundedCorners(screenNode, &rect, border, CnrBR|CnrTR)
+		rd.roundedCorners(screenNode, &rect, border, CnrBR|CnrTR)
 	} else {
 		rect.Ymax = y - halfLineWidth
-		roundedCorners(screenNode, &rect, border, CnrTR|CnrTL)
+		rd.roundedCorners(screenNode, &rect, border, CnrTR|CnrTL)
 	}
-	roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
+	rd.roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
 
 	// Outlined rectangle to right/above the split position.
 	rect = whole
 	if dirAxis == AxisH {
 		rect.Ymin = y + halfLineWidth
-		roundedCorners(screenNode, &rect, border, CnrBR|CnrBL)
+		rd.roundedCorners(screenNode, &rect, border, CnrBR|CnrBL)
 	} else {
 		rect.Xmin = x + halfLineWidth
-		roundedCorners(screenNode, &rect, border, CnrBL|CnrTL)
+		rd.roundedCorners(screenNode, &rect, border, CnrBL|CnrTL)
 	}
-	roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
+	rd.roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
 
 	// Darken the split position itself.
 	rect = whole
@@ -433,13 +433,13 @@ func screenDrawSplitPreview(screenNode *Node, area *areaData, dirAxis int, facto
 		rect.Xmin = x - halfLineWidth
 		rect.Xmax = x + halfLineWidth
 	}
-	screenFill(screenNode, rect.Xmin, rect.Xmax, rect.Ymin, rect.Ymax, border)
+	rd.screenFill(screenNode, rect.Xmin, rect.Xmax, rect.Ymin, rect.Ymax, border)
 }
 
 // -- action zones and region backgrounds -------------------------------
 
 // drawAzoneArrow is draw_azone_arrow: the arrow on a hidden region's tab.
-func drawAzoneArrow(space *Node, r *core.Rcti, edge int) {
+func (rd *Renderer) drawAzoneArrow(space *Node, r *core.Rcti, edge int) {
 	size := 0.2 * float32(Unit())
 	l, s := float32(1), float32(0.25)
 	hl := l / 2
@@ -473,11 +473,11 @@ func drawAzoneArrow(space *Node, r *core.Rcti, edge int) {
 	color := [4]float32{0.8, 0.8, 0.8, 0.4}
 	out := make([][2]float32, 6)
 	copy(out, pts[:])
-	Active.R.Polygon(out, color)
+	rd.R.Polygon(out, color)
 }
 
 // areaDrawAzones is area_draw_azones.
-func areaDrawAzones(space *Node, area *areaData) {
+func (rd *Renderer) areaDrawAzones(space *Node, area *areaData) {
 	for i := range area.azones {
 		az := &area.azones[i]
 		if az.Type == azoneRegion {
@@ -501,12 +501,12 @@ func areaDrawAzones(space *Node, area *areaData) {
 			rect := core.Rctf{Xmin: float32(az.Rect.Xmin) + px,
 				Xmax: float32(az.Rect.Xmax) - px + 1,
 				Ymin: float32(az.Rect.Ymin) + px, Ymax: float32(az.Rect.Ymax) - px + 1}
-			roundbox(space, &rect, &color, nil, 0, 4, corners)
-			drawAzoneArrow(space, &az.Rect, az.Edge)
+			rd.roundbox(space, &rect, &color, nil, 0, 4, corners)
+			rd.drawAzoneArrow(space, &az.Rect, az.Edge)
 		} else if az.Type == azoneFullscreen {
 			// the corner icon that leaves focus mode
 			u := float32(Unit())
-			Icon(IconsLookup("FULLSCREEN_EXIT"),
+			rd.Icon(IconsLookup("FULLSCREEN_EXIT"),
 				wx(space, float32(az.Rect.Xmax)-u*0.5),
 				wy(space, float32(az.Rect.Ymax)-u*0.5), nil, 0.75, 0)
 		}
@@ -514,7 +514,7 @@ func areaDrawAzones(space *Node, area *areaData) {
 }
 
 // areaDrawRegionsBack is area_draw_regions_back.
-func areaDrawRegionsBack(areaNode *Node) {
+func (rd *Renderer) areaDrawRegionsBack(areaNode *Node) {
 	screenNode := areaScreen(areaNode)
 	if screenNode != nil && screenHostContent(screenNode) {
 		return
@@ -533,6 +533,6 @@ func areaDrawRegionsBack(areaNode *Node) {
 		if header {
 			col = activeTheme.AreaHeader
 		}
-		Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
+		rd.Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
 	}
 }

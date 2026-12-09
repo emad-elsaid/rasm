@@ -27,12 +27,12 @@ func keyTA(ctx *Context, ta *Node, text, keysym string, mods int) int {
 
 func TestTextareaMeasureRows(t *testing.T) {
 	_, ta := textareaRig(t, 240, 200)
-	w, h := Natural(ta)
+	w, h := Natural(ta, testRD)
 	require.Equal(t, 12*Unit(), w)
 	require.Equal(t, 8*taLineH()+Pad(), h, "the default rows are 8")
 
 	require.True(t, SetNum(ta, "rows", 3))
-	_, h = Natural(ta)
+	_, h = Natural(ta, testRD)
 	require.Equal(t, 3*taLineH()+Pad(), h)
 	require.Equal(t, 3, ta.Rows)
 }
@@ -230,23 +230,23 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	ctx.Layout()
 	taData(ta).scroll = 0
 
-	DrawTree(ta)
-	bg := pixel(Active.R, 200, 100)
+	DrawTree(ta, testRD)
+	bg := pixel(testRD.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
 	cx := ta.X + Pad()
 	cy := ta.Y + Pad()/2 + 1
-	caret := pixel(Active.R, cx, cy)
+	caret := pixel(testRD.R, cx, cy)
 	require.Equal(t, uint32(0x71A8FF), caret, "the caret paints the cursor color")
 
 	// a selection behind spaces: no glyph ink over it
 	TextareaSetText(ta, "    \nzz")
 	TextareaSetSelection(ta, 0, 4)
 	ctx.Layout()
-	DrawTree(ta)
-	sx := ta.X + Pad() + int(TextWidth("  ", false))
+	DrawTree(ta, testRD)
+	sx := ta.X + Pad() + int(testRD.TextWidth("  ", false))
 	sy := ta.Y + Pad()/2 + taLineH()/2
-	sel := pixel(Active.R, sx, sy)
+	sel := pixel(testRD.R, sx, sy)
 	want := blendBytes([4]uint8{24, 24, 24}, activeTheme.Selection)
 	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
 	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
@@ -256,11 +256,11 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	TextareaSetSelection(ta, 0, 0)
 	TextareaSetText(ta, "MMMM")
 	ctx.Layout()
-	DrawTree(ta)
+	DrawTree(ta, testRD)
 	bright := 0
 	for y := ta.Y + Pad()/2; y < ta.Y+Pad()/2+taLineH(); y++ {
-		for x := ta.X + Pad(); x < ta.X+Pad()+int(TextWidth("MMMM", false)); x++ {
-			if pixel(Active.R, x, y)&0xFF > 200 {
+		for x := ta.X + Pad(); x < ta.X+Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
+			if pixel(testRD.R, x, y)&0xFF > 200 {
 				bright++
 			}
 		}
@@ -289,10 +289,10 @@ func TestTextareaSpans(t *testing.T) {
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
-	DrawTree(ta)
+	DrawTree(ta, testRD)
 	sx := ta.X + Pad() + 2
 	sy := ta.Y + Pad()/2 + taLineH()/2
-	require.Equal(t, uint32(0xFF0000), pixel(Active.R, sx, sy)&0xFFFFFF)
+	require.Equal(t, uint32(0xFF0000), pixel(testRD.R, sx, sy)&0xFFFFFF)
 }
 
 // blendBytes is the raster's blend(s, d, 256 * alpha).

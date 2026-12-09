@@ -109,7 +109,6 @@ func main() {
 	}
 	defer win.Free()
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 
 	r := win.Raster()
@@ -121,9 +120,9 @@ func main() {
 	selWant := blend(theme.Textfield.InnerSel, theme.Selection)
 
 	bgX, bgY := ta2.X+40, ta2.Y+pad/2+3*lh+8
-	selX := x0 + int(kit.TextWidth("  ", false))
+	selX := x0 + int(win.Renderer().TextWidth("  ", false))
 	selY := y1 + lh/2
-	caretX := x0 + int(kit.TextWidth("    ", false))
+	caretX := x0 + int(win.Renderer().TextWidth("    ", false))
 	caretY := y1 + 3
 
 	checks := []struct {
@@ -150,7 +149,7 @@ func main() {
 
 	// text ink on the selected line: bright pixels past the selection
 	bright := 0
-	tx0 := x0 + int(kit.TextWidth("    ", false))
+	tx0 := x0 + int(win.Renderer().TextWidth("    ", false))
 	for y := y1; y < y1+lh; y++ {
 		for x := tx0; x < ta2.X+ta2.W-pad; x++ {
 			pr, pg, pb := rgb(pixel(r, x, y))
@@ -167,7 +166,7 @@ func main() {
 	span := 0
 	sy := ta1.Y + pad/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
-		for x := ta1.X + pad; x < ta1.X+pad+int(kit.TextWidth("func", false)); x++ {
+		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
 			pr, pg, pb := rgb(pixel(r, x, y))
 			if pr > 170 && pg > 70 && pg < 210 && pb < 120 {
 				span++

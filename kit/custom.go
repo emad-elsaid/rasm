@@ -115,7 +115,7 @@ func customFree(n *Node) {
 }
 
 // customMeasure is custom_measure.
-func customMeasure(n *Node) (int, int) {
+func (rd *Renderer) customMeasure(n *Node) (int, int) {
 	c := customOf(n)
 	w, h := 8*Unit(), 8*Unit()
 	if c != nil {
@@ -130,17 +130,17 @@ func customMeasure(n *Node) (int, int) {
 }
 
 // customDraw is custom_draw.
-func customDraw(n *Node) {
+func (rd *Renderer) customDraw(n *Node) {
 	c := customOf(n)
-	if c == nil || c.cls.Draw == nil || Active.R == nil {
+	if c == nil || c.cls.Draw == nil || rd.R == nil {
 		return
 	}
 	rect := [4]int{n.X, n.Y, n.W, n.H}
-	ClipPush(n.X, n.Y, n.W, n.H)
-	if Active.Clip[2] > Active.Clip[0] && Active.Clip[3] > Active.Clip[1] {
-		c.cls.Draw(c.data, n, Active.R, rect)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	if rd.Clip[2] > rd.Clip[0] && rd.Clip[3] > rd.Clip[1] {
+		c.cls.Draw(c.data, n, rd.R, rect)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 // customEvent is bk_custom_event: fills x, y relative to the node.
@@ -260,8 +260,8 @@ func init() {
 		Flags:      ClsInteractive | ClsButtons,
 		Init:       customInit,
 		Free:       customFree,
-		Measure:    customMeasure,
-		Draw:       customDraw,
+		Measure:    (*Renderer).customMeasure,
+		Draw:       (*Renderer).customDraw,
 		Press:      customPress,
 		Dbl:        customDbl,
 		Release:    customRelease,

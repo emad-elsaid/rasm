@@ -297,7 +297,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	root := Column(StackOpts{}, tabs)
 	ctx := bind(root)
 	ctx.Configure(400, 300)
-	x := tabs.X + int(kit.TextWidth("One", false)) + 2*kit.Unit() + 2 + 3
+	x := tabs.X + int(kit.NewRenderer().TextWidth("One", false)) + 2*kit.Unit() + 2 + 3
 	ctx.Press(x, tabs.Y+3, 0)
 	ctx.Release(x, tabs.Y+3, 0)
 	require.Equal(t, 1, changed)

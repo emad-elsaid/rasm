@@ -35,12 +35,12 @@ func TestFramePackMeasureAndArrange(t *testing.T) {
 	f.Add(a)
 	f.Add(b)
 
-	w, h := Natural(f)
+	w, h := Natural(f, testRD)
 	require.Equal(t, 100, w)
 	require.Equal(t, 40, h)
 
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	frameArrange(f)
+	testRD.frameArrange(f)
 	require.Equal(t, R(0, 0, 40, 10), R(a.X, a.Y, a.W, a.H))
 	require.Equal(t, R(0, 10, 100, 30), R(b.X, b.Y, b.W, b.H))
 }
@@ -58,7 +58,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	GeomSet(c, "reqheight", 10)
 	f.Add(c)
 
-	_, h := Natural(f)
+	_, h := Natural(f, testRD)
 	l, top, r, b := frameInsets(f)
 	require.Equal(t, 5, l)
 	require.Equal(t, 5+frameHeaderH(f), top)
@@ -68,7 +68,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	require.Equal(t, iround(1.25*float32(Unit())), frameHeaderH(f))
 
 	f.X, f.Y, f.W, f.H = 0, 0, 120, h
-	frameArrange(f)
+	testRD.frameArrange(f)
 	require.Equal(t, R(l, top, 20, 10), R(c.X, c.Y, c.W, c.H))
 }
 
@@ -86,9 +86,9 @@ func TestFrameGridWeights(t *testing.T) {
 	FrameGridWeight(f, 1, 0, 1, 0)
 	FrameGridWeight(f, 1, 1, 1, 0)
 
-	require.Equal(t, 20, func() int { w, _ := Natural(f); return w }())
+	require.Equal(t, 20, func() int { w, _ := Natural(f, testRD); return w }())
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
-	frameArrange(f)
+	testRD.frameArrange(f)
 	require.Equal(t, R(0, 0, 100, 10), R(a.X, a.Y, a.W, a.H))
 	require.Equal(t, R(100, 0, 100, 10), R(b.X, b.Y, b.W, b.H))
 }
@@ -103,8 +103,8 @@ func TestFramePlace(t *testing.T) {
 	GeomSet(c, "anchor", float64(AnchorN|AnchorW)) // the point sits at the anchor
 	f.Add(c)
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	frameArrange(f)
-	cw, ch := Natural(c)
+	testRD.frameArrange(f)
+	cw, ch := Natural(c, testRD)
 	require.Equal(t, R(100, 50, cw, ch), R(c.X, c.Y, c.W, c.H))
 }
 
@@ -112,8 +112,8 @@ func TestRadioSelection(t *testing.T) {
 	regionSetup(t)
 	r := NewNode("radio")
 	r.Label = "Pick"
-	w, h := Natural(r)
-	require.Equal(t, Unit()+int(TextWidth(r.Label, false))+Pad(), w)
+	w, h := Natural(r, testRD)
+	require.Equal(t, Unit()+int(testRD.TextWidth(r.Label, false))+Pad(), w)
 	require.Equal(t, Unit(), h)
 	require.Zero(t, r.Value)
 
@@ -132,8 +132,8 @@ func TestCanvasItemLineBBox(t *testing.T) {
 	citemAssign(&ci, &CanvasItem{ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
 		Width: 2, Fill: [4]float32{0, 0, 0, 1}})
 	var tight, loose [4]float32
-	require.True(t, citemBBoxEx(&ci, &tight, true))
-	require.True(t, citemBBoxEx(&ci, &loose, false))
+	require.True(t, testRD.citemBBoxEx(&ci, &tight, true))
+	require.True(t, testRD.citemBBoxEx(&ci, &loose, false))
 	require.Equal(t, [4]float32{7, 7, 53, 13}, tight) // max(width/2, 3)
 	require.Equal(t, [4]float32{5, 5, 55, 15}, loose) // width + 3 margin
 }
@@ -196,7 +196,7 @@ func TestCanvasCItemSameImages(t *testing.T) {
 func TestCanvasDisplayList(t *testing.T) {
 	regionSetup(t)
 	c := NewNode("canvas")
-	require.Equal(t, 10*Unit(), func() int { w, _ := Natural(c); return w }())
+	require.Equal(t, 10*Unit(), func() int { w, _ := Natural(c, testRD); return w }())
 
 	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	CanvasSetItem(c, &CanvasItem{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})

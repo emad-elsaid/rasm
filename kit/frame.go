@@ -175,8 +175,8 @@ func GeomGet(n *Node, key string) float64 {
 	return 0
 }
 
-func childReq(c *Node) (int, int) {
-	w, h := Natural(c)
+func (rd *Renderer) childReq(c *Node) (int, int) {
+	w, h := Natural(c, rd)
 	if c.Geom != nil {
 		w += 2 * c.Geom.Ipadx
 		h += 2 * c.Geom.Ipady
@@ -250,13 +250,13 @@ func geomManaged(c *Node, manager int) bool {
 func padSum(p [2]int) int { return p[0] + p[1] }
 
 // packRequest is Tk ComputePackRequest.
-func packRequest(n *Node) (int, int) {
+func (rd *Renderer) packRequest(n *Node) (int, int) {
 	width, height, maxw, maxh := 0, 0, 0, 0
 	for _, c := range n.Kids {
 		if !geomManaged(c, GeomPack) {
 			continue
 		}
-		cw, ch := childReq(c)
+		cw, ch := rd.childReq(c)
 		g := c.Geom
 		if g.Side <= 1 { // top / bottom
 			maxw = maxi(maxw, cw+padSum(g.Padx)+width)
@@ -269,13 +269,13 @@ func packRequest(n *Node) (int, int) {
 	return maxi(maxw, width), maxi(maxh, height)
 }
 
-func xExpansion(n *Node, from, cavityW int) int {
+func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 	num, minExp := 0, cavityW
 	for _, c := range n.Kids[from:] {
 		if !geomManaged(c, GeomPack) {
 			continue
 		}
-		cw, _ := childReq(c)
+		cw, _ := rd.childReq(c)
 		childW := cw + padSum(c.Geom.Padx)
 		if c.Geom.Side <= 1 {
 			if num != 0 {
@@ -294,13 +294,13 @@ func xExpansion(n *Node, from, cavityW int) int {
 	return maxi(0, minExp)
 }
 
-func yExpansion(n *Node, from, cavityH int) int {
+func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 	num, minExp := 0, cavityH
 	for _, c := range n.Kids[from:] {
 		if !geomManaged(c, GeomPack) {
 			continue
 		}
-		_, ch := childReq(c)
+		_, ch := rd.childReq(c)
 		childH := ch + padSum(c.Geom.Pady)
 		if c.Geom.Side >= 2 {
 			if num != 0 {
@@ -320,20 +320,20 @@ func yExpansion(n *Node, from, cavityH int) int {
 }
 
 // doPack is Tk ArrangePacking.
-func doPack(n *Node, x0, y0, w, h int) {
+func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 	cx, cy, cw, ch := x0, y0, w, h
 	for i, c := range n.Kids {
 		if !geomManaged(c, GeomPack) {
 			continue
 		}
 		g := c.Geom
-		rw, rh := childReq(c)
+		rw, rh := rd.childReq(c)
 		var fx, fy, fw, fh int
 		if g.Side <= 1 {
 			fw = cw
 			fh = rh + padSum(g.Pady)
 			if g.Expand != 0 {
-				fh += yExpansion(n, i, ch)
+				fh += rd.yExpansion(n, i, ch)
 			}
 			fh = clampi(fh, 0, ch)
 			fx = cx
@@ -348,7 +348,7 @@ func doPack(n *Node, x0, y0, w, h int) {
 			fw = rw + padSum(g.Padx)
 			fh = ch
 			if g.Expand != 0 {
-				fw += xExpansion(n, i, cw)
+				fw += rd.xExpansion(n, i, cw)
 			}
 			fw = clampi(fw, 0, cw)
 			fy = cy
@@ -371,11 +371,11 @@ func doPack(n *Node, x0, y0, w, h int) {
 			hh = ah
 		}
 		Arrange(c, fx+g.Padx[0]+anchorOff(g.Anchor, aw-ww, AnchorW, AnchorE),
-			fy+g.Pady[0]+anchorOff(g.Anchor, ah-hh, AnchorN, AnchorS), ww, hh)
+			fy+g.Pady[0]+anchorOff(g.Anchor, ah-hh, AnchorN, AnchorS), ww, hh, rd)
 	}
 }
 
-func gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
+func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
 	d := n.Ext.(*frameData)
 	// single-span children first, then spanning ones grow the last cell
 	for pass := 0; pass < 2; pass++ {
@@ -389,7 +389,7 @@ func gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
 			rs := clampi(g.Rowspan, 1, gridMax-r0)
 			ncols = maxi(ncols, c0+cs)
 			nrows = maxi(nrows, r0+rs)
-			cw, ch := childReq(c)
+			cw, ch := rd.childReq(c)
 			cw += padSum(g.Padx)
 			ch += padSum(g.Pady)
 			if pass == 0 && cs == 1 {
@@ -427,8 +427,8 @@ func gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
 	return
 }
 
-func gridRequest(n *Node) (int, int) {
-	colw, rowh, nc, nr := gridSizes(n)
+func (rd *Renderer) gridRequest(n *Node) (int, int) {
+	colw, rowh, nc, nr := rd.gridSizes(n)
 	rw, rh := 0, 0
 	for k := 0; k < nc; k++ {
 		rw += colw[k]
@@ -461,9 +461,9 @@ func distribute(sizes []int, weights []float32, extra int) {
 	}
 }
 
-func doGrid(n *Node, x0, y0, w, h int) {
+func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 	d := n.Ext.(*frameData)
-	colw, rowh, nc, nr := gridSizes(n)
+	colw, rowh, nc, nr := rd.gridSizes(n)
 	if nc == 0 {
 		return
 	}
@@ -495,7 +495,7 @@ func doGrid(n *Node, x0, y0, w, h int) {
 		cx, cy := colx[c0]+g.Padx[0], rowy[r0]+g.Pady[0]
 		cw := maxi(0, colx[c1]-colx[c0]-padSum(g.Padx))
 		ch := maxi(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
-		rw, rh := childReq(c)
+		rw, rh := rd.childReq(c)
 		st := g.Sticky
 		ww := rw
 		if st&AnchorW != 0 && st&AnchorE != 0 {
@@ -510,13 +510,13 @@ func doGrid(n *Node, x0, y0, w, h int) {
 			hh = mini(rh, ch)
 		}
 		Arrange(c, cx+anchorOff(st, cw-ww, AnchorW, AnchorE),
-			cy+anchorOff(st, ch-hh, AnchorN, AnchorS), ww, hh)
+			cy+anchorOff(st, ch-hh, AnchorN, AnchorS), ww, hh, rd)
 	}
 }
 
-func doPlace(c *Node, x0, y0, pw, ph int) {
+func (rd *Renderer) doPlace(c *Node, x0, y0, pw, ph int) {
 	g := c.Geom
-	rw, rh := childReq(c)
+	rw, rh := rd.childReq(c)
 	x := g.Relx*float32(pw) + g.X
 	y := g.Rely*float32(ph) + g.Y
 	ww := g.Relwidth*float32(pw) + g.Width
@@ -534,33 +534,33 @@ func doPlace(c *Node, x0, y0, pw, ph int) {
 	}
 	x -= float32(anchorOff(a, int(ww), AnchorW, AnchorE))
 	y -= float32(anchorOff(a, int(hh), AnchorN, AnchorS))
-	Arrange(c, x0+int(x), y0+int(y), int(ww), int(hh))
+	Arrange(c, x0+int(x), y0+int(y), int(ww), int(hh), rd)
 }
 
-func frameMeasure(n *Node) (int, int) {
+func (rd *Renderer) frameMeasure(n *Node) (int, int) {
 	l, t, r, b := frameInsets(n)
 	pw, ph, gw, gh := 0, 0, 0, 0
 	if n.Flags&NFNopropagate == 0 {
-		pw, ph = packRequest(n)
-		gw, gh = gridRequest(n)
+		pw, ph = rd.packRequest(n)
+		gw, gh = rd.gridRequest(n)
 	}
 	w, h := maxi(pw, gw), maxi(ph, gh)
 	if frameHeaderH(n) != 0 {
-		w = maxi(w, int(TextWidth(n.Text, false))+2*Unit())
+		w = maxi(w, int(rd.TextWidth(n.Text, false))+2*Unit())
 	}
 	return w + l + r, h + t + b
 }
 
-func frameArrange(n *Node) {
+func (rd *Renderer) frameArrange(n *Node) {
 	l, t, r, b := frameInsets(n)
 	x0, y0 := n.X+l, n.Y+t
 	w := maxi(0, n.W-l-r)
 	h := maxi(0, n.H-t-b)
-	doPack(n, x0, y0, w, h)
-	doGrid(n, x0, y0, w, h)
+	rd.doPack(n, x0, y0, w, h)
+	rd.doGrid(n, x0, y0, w, h)
 	for _, c := range n.Kids {
 		if geomManaged(c, GeomPlace) {
-			doPlace(c, x0, y0, w, h)
+			rd.doPlace(c, x0, y0, w, h)
 		} else if c.Geom == nil || c.Geom.Manager == GeomNone {
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged: not shown (Tk)
 		}
@@ -571,24 +571,24 @@ func geomShown(c *Node) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager != GeomNone
 }
 
-func frameDraw(n *Node) {
+func (rd *Renderer) frameDraw(n *Node) {
 	hh := frameHeaderH(n)
 	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
 		rad := activeTheme.PanelRoundness * 0.5 * float32(Unit())
-		frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
+		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
 			RGBA(activeTheme.PanelBack))
-		frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
+		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
 			RGBA(activeTheme.PanelHeader))
 		tr := R(n.X+int(0.4*float32(Unit())), n.Y, n.W, hh)
-		TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
+		rd.TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
 	} else if n.Flags&NFHasBG != 0 {
-		FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
 }
 
 // frameRoundBox is bk_roundbox: fill and outline in one, corners honored.
-func frameRoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
-	Active.R.WidgetBase(&gpu.WidgetBase{
+func (rd *Renderer) frameRoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
+	rd.R.WidgetBase(&gpu.WidgetBase{
 		Rect: [4]float32{x, y, w, h}, Rad: rad, Radi: rad, Corners: corners,
 		Inner1: c, Inner2: c, Outline: c, Pixelsize: 1,
 	})
@@ -596,22 +596,22 @@ func frameRoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
 
 // frameDrawTree is shared by frames and canvases: own drawing, then managed
 // children clipped to the widget (Tk children never spill out).
-func frameDrawTree(n *Node) {
+func (rd *Renderer) frameDrawTree(n *Node) {
 	if !n.Visible() {
 		return
 	}
 	r := R(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
-	n.Class.Draw(n)
-	ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
+	n.Class.Draw(rd, n)
+	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
 	for _, c := range n.Kids {
 		if geomShown(c) {
-			DrawTree(c)
+			DrawTree(c, rd)
 		}
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 func kidsHit(n *Node, x, y int) *Node {
@@ -638,8 +638,8 @@ func frameHit(n *Node, x, y int) *Node {
 
 var frameClass = &Class{
 	Name: "frame", Init: frameInit, Free: frameFree,
-	Measure: frameMeasure, Arrange: frameArrange, Draw: frameDraw,
-	DrawTree: frameDrawTree, Hit: frameHit,
+	Measure: (*Renderer).frameMeasure, Arrange: (*Renderer).frameArrange, Draw: (*Renderer).frameDraw,
+	DrawTree: (*Renderer).frameDrawTree, Hit: frameHit,
 }
 
 // -- radio button ------------------------------------------------------
@@ -651,11 +651,11 @@ func radioPress(n *Node, e *Event) int {
 	return 1
 }
 
-func radioMeasure(n *Node) (int, int) {
-	return Unit() + int(TextWidth(n.Label, false)) + Pad(), Unit()
+func (rd *Renderer) radioMeasure(n *Node) (int, int) {
+	return Unit() + int(rd.TextWidth(n.Label, false)) + Pad(), Unit()
 }
 
-func radioDraw(n *Node) {
+func (rd *Renderer) radioDraw(n *Node) {
 	r := n.nodeRect()
 	st := 0
 	if !n.Enabled() {
@@ -670,20 +670,20 @@ func radioDraw(n *Node) {
 	WidgetState(&w, &activeTheme.Option, st)
 	w.Roundness = 0.5 // round option box
 	box := r
-	WidgetOptionbut(&w, &box, st&^STSelect) // no checkmark: a dot instead
+	rd.WidgetOptionbut(&w, &box, st&^STSelect) // no checkmark: a dot instead
 	if n.Value != 0 {
 		s := float32(r.H())
 		cx := float32(r.Xmin) + s*0.5 - (s-2*Px())/6
 		cy := float32(r.Ymin) + s*0.5
 		dot := RGBA(w.Item)
-		Active.R.Circle(cx, cy, s*0.14, 0, dot)
+		rd.R.Circle(cx, cy, s*0.14, 0, dot)
 	}
 	tc := activeTheme.Option.Text
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
 	box.Xmin -= Pad() / 2
-	TextIn(box, n.Label, tc, AlignLeft, false)
+	rd.TextIn(box, n.Label, tc, AlignLeft, false)
 }
 
 func radioToText(n *Node) (string, bool) {
@@ -695,7 +695,7 @@ func radioToText(n *Node) (string, bool) {
 
 var radioClass = &Class{
 	Name: "radio", A11yRole: RoleRadio, Flags: ClsInteractive,
-	Measure: radioMeasure, Draw: radioDraw, Press: radioPress, ToText: radioToText,
+	Measure: (*Renderer).radioMeasure, Draw: (*Renderer).radioDraw, Press: radioPress, ToText: radioToText,
 }
 
 // -- canvas (display list) --------------------------------------------
@@ -884,7 +884,7 @@ func fabsf(v float32) float32 {
 
 // citemBBoxEx is citem_bbox_ex; tight is where the item is (hits), not
 // where it may draw (damage).
-func citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
+func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 	it := &ci.it
 	p := it.Coords
 	if len(p) < 2 {
@@ -916,9 +916,9 @@ func citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 		// an empty string still has a degenerate box, as the C
 		size := it.Size
 		if size <= 0 {
-			size = FontSize()
+			size = rd.FontSize()
 		}
-		tw := canvasTextWidth(it, it.Text, size)
+		tw := rd.canvasTextWidth(it, it.Text, size)
 		var x, base float32
 		textItemOrigin(it, p, 0, 0, size, tw, &x, &base)
 		if tight {
@@ -943,7 +943,7 @@ func citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 	return true
 }
 
-func canvasTextWidth(it *CanvasItem, s string, size float32) float32 {
+func (rd *Renderer) canvasTextWidth(it *CanvasItem, s string, size float32) float32 {
 	if w, ok := gpu.MeasureText(it.Family, it.TextFlags, size, s); ok {
 		return w
 	}
@@ -964,13 +964,13 @@ func canvasDamageAll(n *Node) {
 	invalidate(n)
 }
 
-func canvasDamage(n *Node, ci *cItem) {
+func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 	if canvasAllDamaged(n) {
 		return
 	}
 	ctx := n.Ctx()
 	var b [4]float32
-	if ctx == nil || n.W <= 0 || n.H <= 0 || !citemBBoxEx(ci, &b, false) {
+	if ctx == nil || n.W <= 0 || n.H <= 0 || !rd.citemBBoxEx(ci, &b, false) {
 		canvasDamageAll(n)
 		return
 	}
@@ -991,7 +991,7 @@ func canvasDamage(n *Node, ci *cItem) {
 	}
 }
 
-func canvasStore(n *Node, item *CanvasItem, replace bool) {
+func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
 	if n.Class != canvasClass {
 		return
 	}
@@ -1005,17 +1005,17 @@ func canvasStore(n *Node, item *CanvasItem, replace bool) {
 		i = len(d.items) - 1
 		d.idxValid = false
 	} else {
-		canvasDamage(n, &d.items[i]) // where it was
+		rd.canvasDamage(n, &d.items[i]) // where it was
 	}
 	citemAssign(&d.items[i], item)
-	canvasDamage(n, &d.items[i]) // where it is
+	rd.canvasDamage(n, &d.items[i]) // where it is
 }
 
 // CanvasSetItem is BK_canvas_set_item: insert or replace by id.
-func CanvasSetItem(n *Node, item *CanvasItem) { canvasStore(n, item, true) }
+func CanvasSetItem(n *Node, item *CanvasItem) { nodeRD(n).canvasStore(n, item, true) }
 
 // CanvasAddItem is BK_canvas_add_item: no id lookup.
-func CanvasAddItem(n *Node, item *CanvasItem) { canvasStore(n, item, false) }
+func CanvasAddItem(n *Node, item *CanvasItem) { nodeRD(n).canvasStore(n, item, false) }
 
 // citemImageSame replaces citem_image_same. The C compares the source
 // file's path; Go has no src decoding (ARCHITECTURE deviation 40), so a
@@ -1055,6 +1055,7 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 		return
 	}
 	d := canvasOf(n)
+	rd := nodeRD(n)
 	index = clampi(index, 0, len(d.items))
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
@@ -1063,11 +1064,11 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 	} else if citemSame(&d.items[index], item) {
 		return // the same item: nothing to redraw
 	} else {
-		canvasDamage(n, &d.items[index]) // where it was
+		rd.canvasDamage(n, &d.items[index]) // where it was
 	}
 	citemAssign(&d.items[index], item)
-	canvasDamage(n, &d.items[index]) // where it is
-	d.idxValid = false               // ids may have changed
+	rd.canvasDamage(n, &d.items[index]) // where it is
+	d.idxValid = false                  // ids may have changed
 }
 
 // CanvasTruncate is BK_canvas_truncate.
@@ -1076,8 +1077,9 @@ func CanvasTruncate(n *Node, count int) {
 		return
 	}
 	d := canvasOf(n)
+	rd := nodeRD(n)
 	for i := maxi(0, count); i < len(d.items); i++ {
-		canvasDamage(n, &d.items[i])
+		rd.canvasDamage(n, &d.items[i])
 	}
 	if count < 0 {
 		count = 0
@@ -1094,6 +1096,7 @@ func CanvasTruncate(n *Node, count int) {
 // CanvasDelete is BK_canvas_delete; id < 0 drops all.
 func CanvasDelete(n *Node, id int) {
 	d := canvasOf(n)
+	rd := nodeRD(n)
 	if id < 0 {
 		d.items = d.items[:0]
 		d.idxValid = false
@@ -1105,7 +1108,7 @@ func CanvasDelete(n *Node, id int) {
 		if i < 0 {
 			return
 		}
-		canvasDamage(n, &d.items[i])
+		rd.canvasDamage(n, &d.items[i])
 		copy(d.items[i:], d.items[i+1:])
 		d.items[len(d.items)-1] = cItem{} // release the dropped ref
 		d.items = d.items[:len(d.items)-1]
@@ -1130,17 +1133,18 @@ func CanvasRaise(n *Node, id int, toTop bool) {
 		d.items[0] = tmp
 	}
 	d.idxValid = false
+	rd := nodeRD(n)
 	if toTop {
-		canvasDamage(n, &d.items[len(d.items)-1])
+		rd.canvasDamage(n, &d.items[len(d.items)-1])
 	} else {
-		canvasDamage(n, &d.items[0])
+		rd.canvasDamage(n, &d.items[0])
 	}
 }
 
 // CanvasCount is BK_canvas_count.
 func CanvasCount(n *Node) int { return len(canvasOf(n).items) }
 
-func canvasMeasure(n *Node) (int, int) { return 10 * Unit(), 5 * Unit() }
+func (rd *Renderer) canvasMeasure(n *Node) (int, int) { return 10 * Unit(), 5 * Unit() }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
 	width float32, closed bool) {
@@ -1156,7 +1160,7 @@ func citemImageAlpha(it *CanvasItem) float32 {
 	return 1 - clampf(it.Fade, 0, 1)
 }
 
-func citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
+func (rd *Renderer) citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
 	if !(citemImageAlpha(&ci.it) > 0) || ci.img == nil {
 		return false
 	}
@@ -1166,7 +1170,7 @@ func citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
 	}
 	b[0] += ox
 	b[1] += oy
-	c := Active.Clip
+	c := rd.Clip
 	if b[0]+b[2] <= float32(c[0]) || b[0] >= float32(c[2]) ||
 		b[1]+b[3] <= float32(c[1]) || b[1] >= float32(c[3]) {
 		return false
@@ -1175,8 +1179,9 @@ func citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
 	return true
 }
 
-// canvasItemDraw is canvas_item_draw: draw one item into r.
-func canvasItemDraw(r *gpu.Raster, ci *cItem, ox, oy float32) {
+// canvasItemDraw is canvas_item_draw: draw one item into the raster.
+func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
+	r := rd.R
 	it := &ci.it
 	if it.Hidden != 0 {
 		return
@@ -1297,11 +1302,11 @@ func canvasItemDraw(r *gpu.Raster, ci *cItem, ox, oy float32) {
 		}
 		size := it.Size
 		if size <= 0 {
-			size = FontSize()
+			size = rd.FontSize()
 		}
 		tw := float32(0)
 		if it.Anchor&AnchorW == 0 { // the width only moves centred / right text
-			tw = canvasTextWidth(it, it.Text, size)
+			tw = rd.canvasTextWidth(it, it.Text, size)
 		}
 		var x, y float32
 		textItemOrigin(it, p, ox, oy, size, tw, &x, &y)
@@ -1309,23 +1314,23 @@ func canvasItemDraw(r *gpu.Raster, ci *cItem, ox, oy float32) {
 		r.DrawText(floorf(x+0.5), floorf(y+0.5), it.Text, size, c)
 	case ItemEffect, ItemImage:
 		var b [4]float32
-		if citemImageResolve(ci, ox, oy, &b) {
+		if rd.citemImageResolve(ci, ox, oy, &b) {
 			r.DrawImage(b[0], b[1], b[2], b[3], ci.img, nil, citemImageAlpha(it), 0)
 		}
 	}
 }
 
-func canvasDraw(n *Node) {
+func (rd *Renderer) canvasDraw(n *Node) {
 	if n.Flags&NFHasBG != 0 {
-		FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
 	d := canvasOf(n)
 	d.damagedPx = 0
 	d.allDamaged = false
-	ClipPush(n.X, n.Y, n.W, n.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
-	clip := Active.Clip
+	clip := rd.Clip
 	region := maxi(0, clip[2]-clip[0]) * maxi(0, clip[3]-clip[1])
 	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
 	for i := range d.items {
@@ -1335,29 +1340,29 @@ func canvasDraw(n *Node) {
 			continue
 		}
 		var b [4]float32
-		if small && citemBBoxEx(ci, &b, false) &&
+		if small && rd.citemBBoxEx(ci, &b, false) &&
 			(ox+b[2] < float32(clip[0]) || ox+b[0] >= float32(clip[2]) ||
 				oy+b[3] < float32(clip[1]) || oy+b[1] >= float32(clip[3])) {
 			continue // entirely outside the region being redrawn
 		}
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
-			ClipPush(int(floorf(ox+it.Clip[0])), int(floorf(oy+it.Clip[1])),
+			rd.ClipPush(int(floorf(ox+it.Clip[0])), int(floorf(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
-			canvasItemDraw(Active.R, ci, ox, oy)
-			ClipPop()
+			rd.canvasItemDraw(ci, ox, oy)
+			rd.ClipPop()
 		} else {
-			canvasItemDraw(Active.R, ci, ox, oy)
+			rd.canvasItemDraw(ci, ox, oy)
 		}
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 // canvasArrange places place-managed children at canvas coordinates,
 // scrolled with the items.
-func canvasArrange(n *Node) {
+func (rd *Renderer) canvasArrange(n *Node) {
 	for _, c := range n.Kids {
 		if geomManaged(c, GeomPlace) {
-			doPlace(c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
+			rd.doPlace(c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
 		} else {
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
 		}
@@ -1377,10 +1382,11 @@ func canvasHit(n *Node, x, y int) *Node {
 	}
 	px := float32(x - (n.X - n.ScrollX))
 	py := float32(y - (n.Y - n.Scroll))
+	rd := nodeRD(n)
 	for i := len(d.items) - 1; i >= 0; i-- {
 		it := &d.items[i].it
 		var b [4]float32
-		if it.Hidden == 0 && it.NoHit == 0 && citemBBoxEx(&d.items[i], &b, true) &&
+		if it.Hidden == 0 && it.NoHit == 0 && rd.citemBBoxEx(&d.items[i], &b, true) &&
 			px >= b[0] && px < b[2] && py >= b[1] && py < b[3] {
 			if it.ClipOn != 0 && (px < it.Clip[0] || px >= it.Clip[0]+it.Clip[2] ||
 				py < it.Clip[1] || py >= it.Clip[1]+it.Clip[3]) {
@@ -1402,8 +1408,8 @@ func canvasSetNum(n *Node, key string, v float64) bool {
 
 var canvasClass = &Class{
 	Name: "canvas", Init: canvasInit, Free: canvasFree,
-	SetNum: canvasSetNum, Measure: canvasMeasure, Arrange: canvasArrange,
-	Draw: canvasDraw, DrawTree: frameDrawTree, Hit: canvasHit,
+	SetNum: canvasSetNum, Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
+	Draw: (*Renderer).canvasDraw, DrawTree: (*Renderer).frameDrawTree, Hit: canvasHit,
 }
 
 func init() {

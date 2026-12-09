@@ -85,8 +85,8 @@ func TestPickerConstructionAndParts(t *testing.T) {
 
 	// alpha is included by default and arranged visible
 	require.NotZero(t, sw.Flags&NFAlpha)
-	w, h := Natural(picker)
-	Arrange(picker, 0, 0, w, h)
+	w, h := Natural(picker, testRD)
+	Arrange(picker, 0, 0, w, h, testRD)
 	require.NotZero(t, p.alphaSl.Flags&NFVisible)
 	require.Greater(t, p.alphaSl.W, 0)
 	alphaH := h
@@ -95,8 +95,8 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	noAlpha := NewNode("swatch")
 	noAlpha.Flags &^= NFAlpha
 	plain := newColorPicker(noAlpha)
-	w2, h2 := Natural(plain)
-	Arrange(plain, 0, 0, w2, h2)
+	w2, h2 := Natural(plain, testRD)
+	Arrange(plain, 0, 0, w2, h2, testRD)
 	require.Zero(t, colorPickerOf(plain).alphaSl.Flags&NFVisible)
 	require.Equal(t, Unit(), alphaH-h2)
 
@@ -183,8 +183,8 @@ func TestPickerPartMapping(t *testing.T) {
 	sw.Color = [4]float32{1, 0, 0, 1}
 	picker := newColorPicker(sw)
 	p := colorPickerOf(picker)
-	w, h := Natural(picker)
-	Arrange(picker, 0, 0, w, h)
+	w, h := Natural(picker, testRD)
+	Arrange(picker, 0, 0, w, h, testRD)
 
 	// circle: the hue is the angle, red at the bottom, saturation the radius
 	area := p.area
@@ -219,8 +219,8 @@ func TestPickerPartMapping(t *testing.T) {
 	sqSw.Color = [4]float32{1, 0, 0, 1}
 	sq := newColorPicker(sqSw)
 	sp := colorPickerOf(sq)
-	w, h = Natural(sq)
-	Arrange(sq, 0, 0, w, h)
+	w, h = Natural(sq, testRD)
+	Arrange(sq, 0, 0, w, h, testRD)
 	a := sp.area
 	partDrag(a, &Event{X: a.X + 1, Y: a.Y + 1})
 	require.InDelta(t, 0, sp.hsv[1], 0.02)
@@ -297,7 +297,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 		[]string{p.sl[0].Label, p.sl[1].Label, p.sl[2].Label})
 
 	// click the RGB tab (the first segment)
-	rgbSeg := pickerEnumSegment(p.tabs, 0)
+	rgbSeg := testRD.pickerEnumSegment(p.tabs, 0)
 	ctx.Press(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
 	ctx.Release(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
 	require.InDelta(t, 0, p.tabs.Value, 0)
@@ -318,7 +318,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 	require.InDelta(t, 0, sw.Color[2], 1e-5)
 
 	// the HSV tab brings back the HSV labels and values
-	hsvSeg := pickerEnumSegment(p.tabs, 1)
+	hsvSeg := testRD.pickerEnumSegment(p.tabs, 1)
 	ctx.Press(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
 	ctx.Release(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
 	require.InDelta(t, 1, p.tabs.Value, 0)
@@ -328,7 +328,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 	require.InDelta(t, 1, p.sl[1].Value, 1e-6)
 
 	// HSL tab: the labels switch too, and the values round trip
-	hslSeg := pickerEnumSegment(p.tabs, 2)
+	hslSeg := testRD.pickerEnumSegment(p.tabs, 2)
 	ctx.Press(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
 	ctx.Release(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
 	require.InDelta(t, 2, p.tabs.Value, 0)

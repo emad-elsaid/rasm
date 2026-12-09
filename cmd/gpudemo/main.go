@@ -134,8 +134,6 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 
 func renderCPU(r *gpu.Raster, root *kit.Node) {
 	ctx := kit.NewContext(root)
-	kit.Active = kit.Draw{R: r}
-	kit.ClipReset(W, H)
 	ctx.Render(r, W, H, true)
 }
 
@@ -145,8 +143,6 @@ func renderStream(root *kit.Node, src, dst *gpu.Raster) *gpu.SoftwareSink {
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())
 	ctx := kit.NewContext(root)
-	kit.Active = kit.Draw{R: src}
-	kit.ClipReset(W, H)
 	ctx.Render(src, W, H, true)
 	src.DetachSink()
 	return ss

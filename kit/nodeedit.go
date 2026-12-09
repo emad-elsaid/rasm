@@ -493,12 +493,12 @@ func boolNum(on bool) float64 {
 	return 0
 }
 
-func gnodeMeasure(n *Node) (int, int) { return 0, 0 }
+func (rd *Renderer) gnodeMeasure(n *Node) (int, int) { return 0, 0 }
 
 // -- drawing (node_draw.cc) -------------------------------------------
 
 // drawGrid is view2d_dot_grid_draw (view2d.cc).
-func drawGrid(editor *Node) {
+func (rd *Renderer) drawGrid(editor *Node) {
 	const gridSubdivisions = 3 // space_node.grid_levels
 	c := RGBA(activeTheme.NodeGrid)
 	d := ed(editor)
@@ -537,7 +537,7 @@ func drawGrid(editor *Node) {
 		for y := float32(editor.Y) + oy - step; y < float32(editor.Y+editor.H)+step; y += step {
 			for x := float32(editor.X) + ox - step; x < float32(editor.X+editor.W)+step; x += step {
 				if x >= float32(editor.X) && y >= float32(editor.Y) {
-					Active.R.Circle(x+offset, y-offset, drawn*0.5, 0, dc)
+					rd.R.Circle(x+offset, y-offset, drawn*0.5, 0, dc)
 				}
 			}
 		}
@@ -571,7 +571,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 }
 
 // drawNoodle draws one link (node_draw_link).
-func drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
+func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 	pts := bezierPoints(x0, y0, x3, y3)
 	linkW := 2.5 * maxf(scaleFac*zoom, 1)
@@ -585,37 +585,37 @@ func drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32)
 		}
 	}
 	for i := 0; i < n; i++ {
-		Active.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], outlineW, wire)
+		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], outlineW, wire)
 	}
 	for i := 0; i < n; i++ {
-		Active.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], th, inner)
+		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], th, inner)
 	}
 }
 
 // drawSocket draws one socket.
-func drawSocket(x, y float32, typ string, s float32) {
+func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
 	o := RGBA(activeTheme.NodeWire)
 	o[3] = 1
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
-	Active.R.Circle(x, y, r+maxf(1, scaleFac), 0, o)
-	Active.R.Circle(x, y, r, 0, c)
+	rd.R.Circle(x, y, r+maxf(1, scaleFac), 0, o)
+	rd.R.Circle(x, y, r, 0, c)
 }
 
 // drawInputField is a node's number field: a number button with the name left.
-func drawInputField(r Rect, name, value string) {
+func (rd *Renderer) drawInputField(r Rect, name, value string) {
 	var w WCol
 	WidgetState(&w, &activeTheme.Num, 0)
-	WidgetNumbut(&w, &r, 0, CnrAll)
+	rd.WidgetNumbut(&w, &r, 0, CnrAll)
 	lr, vr := r, r
-	vw := TextWidth(value, false)
+	vw := rd.TextWidth(value, false)
 	lr.Xmax = int(float32(r.Xmax) - vw - float32(Pad()))
-	TextIn(lr, name, w.Text, AlignLeft, false)
-	TextIn(vr, value, w.Text, AlignRight, false)
+	rd.TextIn(lr, name, w.Text, AlignLeft, false)
+	rd.TextIn(vr, value, w.Text, AlignRight, false)
 }
 
 // drawCtl is a node's push button, checkbox or dropdown.
-func drawCtl(r Rect, c *Ctl, pressed bool) {
+func (rd *Renderer) drawCtl(r Rect, c *Ctl, pressed bool) {
 	st := 0
 	if pressed {
 		st = STSelect
@@ -624,22 +624,22 @@ func drawCtl(r Rect, c *Ctl, pressed bool) {
 	switch c.Kind {
 	case ctlCheck:
 		WidgetState(&w, &activeTheme.Option, st|boolState(c.Value != 0, STSelect))
-		WidgetOptionbut(&w, &r, st|boolState(c.Value != 0, STSelect))
-		TextInPad(r, c.Label, w.Text, AlignLeft, false, 0)
+		rd.WidgetOptionbut(&w, &r, st|boolState(c.Value != 0, STSelect))
+		rd.TextInPad(r, c.Label, w.Text, AlignLeft, false, 0)
 	case ctlMenu:
 		WidgetState(&w, &activeTheme.Menu, st)
-		WidgetMenubut(&w, &r, st, CnrAll)
+		rd.WidgetMenubut(&w, &r, st, CnrAll)
 		text, _ := ctlOption(c, c.Value)
 		text = clipText(text, 63) // ctl_option's char[64]
 		buf := c.Label + text
 		if c.Label != "" {
 			buf = c.Label + ": " + text
 		}
-		TextIn(r, buf, w.Text, AlignLeft, false)
+		rd.TextIn(r, buf, w.Text, AlignLeft, false)
 	default:
 		WidgetState(&w, &activeTheme.Regular, st)
-		WidgetBut(&w, r, st, CnrAll)
-		TextIn(r, c.Label, w.Text, AlignCenter, false)
+		rd.WidgetBut(&w, r, st, CnrAll)
+		rd.TextIn(r, c.Label, w.Text, AlignCenter, false)
 	}
 }
 
@@ -651,7 +651,7 @@ func boolState(on bool, flag int) int {
 }
 
 // drawNode draws one graph node.
-func drawNode(editor, node *Node, index int) {
+func (rd *Renderer) drawNode(editor, node *Node, index int) {
 	g := gn(node)
 	s := scaleOf(editor)
 	x, y := sx(editor, g.x), sy(editor, g.y)
@@ -665,17 +665,17 @@ func drawNode(editor, node *Node, index int) {
 	selected := node.Flags&NFSelected != 0
 	// node_draw_shadow
 	shadow := [4]float32{0, 0, 0, 0.25}
-	RoundBox(x-1*s, y+1*s, w+2*s, h+2*s, rad+s, CnrAll, shadow)
+	rd.RoundBox(x-1*s, y+1*s, w+2*s, h+2*s, rad+s, CnrAll, shadow)
 	// body (TH_NODE) and header (the node class color)
 	body := RGBA(activeTheme.NodeBody)
 	head := node.Color
 	head[3] = 1
-	RoundBox(x, y, w, h, rad, CnrAll, body)
+	rd.RoundBox(x, y, w, h, rad, CnrAll, body)
 	corners := CnrTL | CnrTR
 	if g.collapsed {
 		corners = CnrAll
 	}
-	RoundBox(x, y, w, hh, rad, corners, head)
+	rd.RoundBox(x, y, w, hh, rad, corners, head)
 	// the outline: node_outline, or select / active
 	var line [4]float32
 	switch {
@@ -698,10 +698,10 @@ func drawNode(editor, node *Node, index int) {
 	} else {
 		wb.Pixelsize = 1
 	}
-	Active.R.WidgetBase(&wb)
+	rd.R.WidgetBase(&wb)
 
-	prev := textScale
-	textScale = ed(editor).zoom
+	prev := rd.TextScale
+	rd.TextScale = ed(editor).zoom
 	// header: the collapse arrow, then the title (node_draw_basis)
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX := x + 0.5*float32(Unit())*ed(editor).zoom
@@ -709,11 +709,11 @@ func drawNode(editor, node *Node, index int) {
 	if !g.collapsed {
 		icon = "DOWNARROW_HLT"
 	}
-	Icon(IconsLookup(icon), arrowX, y+hh*0.5, &tc, 0.8, 0.8*float32(Unit())*ed(editor).zoom)
+	rd.Icon(IconsLookup(icon), arrowX, y+hh*0.5, &tc, 0.8, 0.8*float32(Unit())*ed(editor).zoom)
 	if s > 0.3 {
 		tr := R(int(x+1*float32(Unit())*ed(editor).zoom-float32(Pad())), int(y),
 			int(w-1.2*float32(Unit())*ed(editor).zoom), int(hh))
-		TextIn(tr, node.Label, tc, AlignLeft, false)
+		rd.TextIn(tr, node.Label, tc, AlignLeft, false)
 	}
 	// the controls, between the outputs and the inputs
 	if !g.collapsed && s > 0.3 {
@@ -724,7 +724,7 @@ func drawNode(editor, node *Node, index int) {
 			cy := sy(editor, ctlY(node, k))
 			row := R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 			pressed := ed(editor).mode == modeControl && ed(editor).ctlNode == node && ed(editor).ctlK == k
-			drawCtl(row, &c, pressed)
+			rd.drawCtl(row, &c, pressed)
 		}
 	}
 	// sockets and their rows
@@ -739,24 +739,24 @@ func drawNode(editor, node *Node, index int) {
 				row := R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				_, linked := inputLinked(editor, index, k)
 				if input && so.Value != "" && !linked {
-					drawInputField(row, so.Name, so.Value)
+					rd.drawInputField(row, so.Name, so.Value)
 				} else {
 					lc := activeTheme.Text
 					align := AlignRight
 					if input {
 						align = AlignLeft
 					}
-					TextInPad(row, so.Name, lc, align, false, 0)
+					rd.TextInPad(row, so.Name, lc, align, false, 0)
 				}
 			}
 			sx0 := x + w
 			if input {
 				sx0 = x
 			}
-			drawSocket(sx0, cy, so.Type, s)
+			rd.drawSocket(sx0, cy, so.Type, s)
 		}
 	}
-	textScale = prev
+	rd.TextScale = prev
 }
 
 // linkEnds is link_ends: the two sockets' screen positions.
@@ -769,11 +769,11 @@ func linkEnds(editor *Node, l *Link) (x0, y0, x1, y1 float32) {
 	return
 }
 
-func editorDraw(editor *Node) {
+func (rd *Renderer) editorDraw(editor *Node) {
 	back := RGBA(activeTheme.NodeBack)
-	FillF(float32(editor.X), float32(editor.Y), float32(editor.W), float32(editor.H), back)
-	ClipPush(editor.X, editor.Y, editor.W, editor.H)
-	drawGrid(editor)
+	rd.FillF(float32(editor.X), float32(editor.Y), float32(editor.W), float32(editor.H), back)
+	rd.ClipPush(editor.X, editor.Y, editor.W, editor.H)
+	rd.drawGrid(editor)
 	d := ed(editor)
 	// links under the nodes
 	for _, l := range linksGet(editor) {
@@ -783,11 +783,11 @@ func editorDraw(editor *Node) {
 		}
 		x0, y0, x1, y1 := linkEnds(editor, &l)
 		hi := (editor.Kids[l.From].Flags|editor.Kids[l.To].Flags)&NFSelected != 0
-		drawNoodle(x0, y0, x1, y1, socketColor(so.Type), hi, d.zoom)
+		rd.drawNoodle(x0, y0, x1, y1, socketColor(so.Type), hi, d.zoom)
 	}
 	for i, kid := range editor.Kids {
 		if kid.Class == graphNodeClass && kid.Visible() {
-			drawNode(editor, kid, i)
+			rd.drawNode(editor, kid, i)
 		}
 	}
 	// the link being dragged (node_draw_link_dragged)
@@ -798,9 +798,9 @@ func editorDraw(editor *Node) {
 		fx := sx(editor, socketX(fixed, !d.linkFromOutput))
 		fy := sy(editor, socketY(fixed, !d.linkFromOutput, d.linkSock))
 		if d.linkFromOutput {
-			drawNoodle(fx, fy, float32(d.curX), float32(d.curY), c, true, d.zoom)
+			rd.drawNoodle(fx, fy, float32(d.curX), float32(d.curY), c, true, d.zoom)
 		} else {
-			drawNoodle(float32(d.curX), float32(d.curY), fx, fy, c, true, d.zoom)
+			rd.drawNoodle(float32(d.curX), float32(d.curY), fx, fy, c, true, d.zoom)
 		}
 	}
 	// box select (WM_gesture_box)
@@ -811,17 +811,17 @@ func editorDraw(editor *Node) {
 		bh := float32(abs(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
 		edge := [4]float32{1, 1, 1, 0.6}
-		FillF(x0, y0, bw, bh, fill)
-		Active.R.FrameRect(x0, y0, bw, bh, 1, edge)
+		rd.FillF(x0, y0, bw, bh, fill)
+		rd.R.FrameRect(x0, y0, bw, bh, 1, edge)
 	}
 	// the cut line (WM_gesture_lines)
 	if d.mode == modeCut {
 		c := [4]float32{1, 1, 1, 0.7}
 		for i := 0; i+1 < d.ncut; i++ {
-			Active.R.Line(d.cut[i][0], d.cut[i][1], d.cut[i+1][0], d.cut[i+1][1], 1, c)
+			rd.R.Line(d.cut[i][0], d.cut[i][1], d.cut[i+1][0], d.cut[i+1][1], 1, c)
 		}
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 // -- picking ----------------------------------------------------------
@@ -1467,7 +1467,7 @@ func editorInit(n *Node) {
 
 func editorFree(n *Node) { n.Ext = nil }
 
-func editorMeasure(n *Node) (int, int) {
+func (rd *Renderer) editorMeasure(n *Node) (int, int) {
 	u := Unit()
 	h := n.HeightUnits
 	if h > 0 {
@@ -1479,7 +1479,7 @@ func editorMeasure(n *Node) (int, int) {
 	return 20 * u, 14 * u
 }
 
-func editorArrange(n *Node) {
+func (rd *Renderer) editorArrange(n *Node) {
 	d := ed(n)
 	if d.panx < -1e29 && n.W > 0 {
 		viewAll(n)
@@ -1582,7 +1582,7 @@ var graphNodeClass = &Class{
 	A11yRole: RoleGroup,
 	Init:     gnodeInit,
 	Free:     gnodeFree,
-	Measure:  gnodeMeasure,
+	Measure:  (*Renderer).gnodeMeasure,
 	SetNum:   gnodeSetNum,
 	GetNum:   gnodeGetNum,
 }
@@ -1594,10 +1594,10 @@ var nodeEditorClass = &Class{
 	Flags:     ClsInteractive | ClsButtons | ClsDrags,
 	Init:      editorInit,
 	Free:      editorFree,
-	Measure:   editorMeasure,
-	Arrange:   editorArrange,
-	Draw:      editorDraw,
-	DrawTree:  editorDraw,
+	Measure:   (*Renderer).editorMeasure,
+	Arrange:   (*Renderer).editorArrange,
+	Draw:      (*Renderer).editorDraw,
+	DrawTree:  (*Renderer).editorDraw,
 	Hit:       editorHit,
 	Press:     editorPress,
 	Drag:      editorDrag,

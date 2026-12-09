@@ -30,13 +30,13 @@ func TestMenuMeasureAndRows(t *testing.T) {
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
 	}, "Title", "Beta")
-	w, h := Natural(menu)
+	w, h := Natural(menu, testRD)
 	u, pad := Unit(), menuPad(menu)
 	require.Equal(t, u+3*u+iround(0.5*float32(u))+2*pad, h)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
-	Arrange(menu, 10, 20, w, h)
+	Arrange(menu, 10, 20, w, h, testRD)
 	r0 := MenuRowRect(menu, 0)
 	require.Equal(t, R(10+pad, 20+pad+u, w-2*pad, u), r0)
 	r1 := MenuRowRect(menu, 1)
@@ -207,7 +207,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	}
 	menu := OpenMenu(ctx, root, items, "", "", 395, 295)
 	ctx.Layout()
-	w, h := Natural(menu)
+	w, h := Natural(menu, testRD)
 	require.Equal(t, 400-w, menu.X)
 	require.Equal(t, maxi(0, 295-h), menu.Y)
 	require.GreaterOrEqual(t, menu.X, 0)
@@ -231,7 +231,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	pl := popupPlaceOf(sub)
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
-	sw, _ := Natural(sub)
+	sw, _ := Natural(sub, testRD)
 	require.Equal(t, maxi(0, 300-sw), sub.X)
 	require.Equal(t, maxi(0, mini(100, 300-sub.H)), sub.Y)
 }
@@ -371,9 +371,9 @@ func TestTooltipWrapAndRect(t *testing.T) {
 	ctx.TipNode = node
 	ctx.TipX, ctx.TipY = node.X+5, node.Y+5
 	var w float32
-	h := tooltipText(ctx, nil, &w)
-	require.Greater(t, h, LineHeight())
-	wrap := fmaxf(LineHeight(), fminf(tipMaxWidth*scaleFac, float32(ctx.WinW)-LineHeight()*tipPaddingX))
+	h := testRD.tooltipText(ctx, nil, &w)
+	require.Greater(t, h, testRD.LineHeight())
+	wrap := fmaxf(testRD.LineHeight(), fminf(tipMaxWidth*scaleFac, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX))
 	require.LessOrEqual(t, w, wrap+1)
 
 	// a short tooltip fits the window's clamps exactly
@@ -390,8 +390,8 @@ func TestTooltipWrapAndRect(t *testing.T) {
 
 	// a newline adds the 0.3 line spacer after the first paragraph
 	node.Desc = "one\ntwo"
-	require.InDelta(t, float64(2*LineHeight()+LineHeight()*tipSpacer),
-		float64(tooltipText(ctx, nil, nil)), 0.01)
+	require.InDelta(t, float64(2*testRD.LineHeight()+testRD.LineHeight()*tipSpacer),
+		float64(testRD.tooltipText(ctx, nil, nil)), 0.01)
 }
 
 func TestTooltipTimerAndDraw(t *testing.T) {

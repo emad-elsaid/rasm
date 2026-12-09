@@ -6,7 +6,7 @@
 package kit
 
 // labelMeasure is label_measure: the widest line of a multi-line label.
-func labelMeasure(n *Node) (int, int) {
+func (rd *Renderer) labelMeasure(n *Node) (int, int) {
 	if iw, ih, ok := nodeImageSize(n); ok && n.Text == "" {
 		return iw, ih
 	}
@@ -25,7 +25,7 @@ func labelMeasure(n *Node) (int, int) {
 		if end >= 0 {
 			part = line[:end]
 		}
-		if w := int(ContentWidth(part, n.Icon, n.Flags&NFBold != 0)); w > widest {
+		if w := int(rd.ContentWidth(part, n.Icon, n.Flags&NFBold != 0)); w > widest {
 			widest = w
 		}
 		if end < 0 {
@@ -36,7 +36,7 @@ func labelMeasure(n *Node) (int, int) {
 	w := widest + 2*Pad()
 	var h int
 	if lines > 1 {
-		h = maxi(Unit(), int(float32(lines)*LineHeight())+Pad())
+		h = maxi(Unit(), int(float32(lines)*rd.LineHeight())+Pad())
 	} else {
 		h = Unit()
 	}
@@ -44,7 +44,7 @@ func labelMeasure(n *Node) (int, int) {
 }
 
 // labelDraw is label_draw.
-func labelDraw(n *Node) {
+func (rd *Renderer) labelDraw(n *Node) {
 	c := ActiveTheme().Text
 	if n.HasColorText {
 		c = n.ColorText
@@ -54,26 +54,26 @@ func labelDraw(n *Node) {
 	}
 	r := n.nodeRect()
 	if nodeImageRef(n) != nil {
-		nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		rd.nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
 		if n.Text == "" {
 			return
 		}
 	}
 	if n.Icon != 0 {
-		TextIcon(r, n.Text, n.Icon, c, n.Align, n.Enabled())
+		rd.TextIcon(r, n.Text, n.Icon, c, n.Align, n.Enabled())
 	} else {
 		// BUT_NO_TEXT_PADDING: labels without icons sit one pixel in
-		TextInPad(r, n.Text, c, n.Align, n.Flags&NFBold != 0, int(Px()))
+		rd.TextInPad(r, n.Text, c, n.Align, n.Flags&NFBold != 0, int(Px()))
 	}
 }
 
-var labelClass = &Class{Name: "label", A11yRole: RoleLabel, Measure: labelMeasure, Draw: labelDraw}
+var labelClass = &Class{Name: "label", A11yRole: RoleLabel, Measure: (*Renderer).labelMeasure, Draw: (*Renderer).labelDraw}
 
 // separatorInit is separator_init.
 func separatorInit(n *Node) { n.Factor = 0.5 }
 
 // separatorMeasure is separator_measure.
-func separatorMeasure(n *Node) (int, int) {
+func (rd *Renderer) separatorMeasure(n *Node) (int, int) {
 	size := maxi(1, int(n.Factor*float64(Unit())))
 	if n.Flags&NFVertical != 0 {
 		return size, 0
@@ -83,24 +83,24 @@ func separatorMeasure(n *Node) (int, int) {
 
 // separatorDraw is separator_draw: only when NF_LINE, the theme's
 // text color at 0.15 alpha (kit_widgets.c 1632-1644).
-func separatorDraw(n *Node) {
+func (rd *Renderer) separatorDraw(n *Node) {
 	if n.Flags&NFLine == 0 {
 		return
 	}
 	r := n.nodeRect()
 	c := RGBAAlpha(ActiveTheme().Text, 0.15)
 	if n.Flags&NFVertical != 0 {
-		FillF(float32(r.Xmin)+float32(r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
+		rd.FillF(float32(r.Xmin)+float32(r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
 	} else {
-		FillF(float32(r.Xmin), float32(r.Ymin)+float32(r.H()/2), float32(r.W()), 1, c)
+		rd.FillF(float32(r.Xmin), float32(r.Ymin)+float32(r.H()/2), float32(r.W()), 1, c)
 	}
 }
 
 var separatorClass = &Class{
 	Name:    "separator",
 	Init:    separatorInit,
-	Measure: separatorMeasure,
-	Draw:    separatorDraw,
+	Measure: (*Renderer).separatorMeasure,
+	Draw:    (*Renderer).separatorDraw,
 }
 
 // boxInit is box_init.
@@ -108,17 +108,17 @@ func boxInit(n *Node) { n.Padding = iround(0.3 * float32(Unit())) }
 
 // boxDraw is box_draw: bk_widget_box, which clamps the corners and applies
 // the theme's BorderExtra and emboss options.
-func boxDraw(n *Node) {
+func (rd *Renderer) boxDraw(n *Node) {
 	w := ActiveTheme().Box
-	WidgetBox(&w, n.nodeRect(), n.Corners, nil)
+	rd.WidgetBox(&w, n.nodeRect(), n.Corners, nil)
 }
 
 var boxClass = &Class{
 	Name:    "box",
 	Init:    boxInit,
-	Measure: columnMeasure,
-	Arrange: columnArrange,
-	Draw:    boxDraw,
+	Measure: (*Renderer).columnMeasure,
+	Arrange: (*Renderer).columnArrange,
+	Draw:    (*Renderer).boxDraw,
 }
 
 func init() {
@@ -128,35 +128,41 @@ func init() {
 }
 
 // DrawTree is bk_draw_tree: the frame's draw pass over a node subtree.
-func DrawTree(n *Node) {
+func DrawTree(n *Node, rd *Renderer) {
 	if !n.Visible() {
 		return
 	}
 	if n.Geom != nil && n.Geom.HasClip {
-		ClipPush(n.Geom.Clip[0], n.Geom.Clip[1], n.Geom.Clip[2], n.Geom.Clip[3])
-		drawTreeIn(n)
-		ClipPop()
+		rd.ClipPush(n.Geom.Clip[0], n.Geom.Clip[1], n.Geom.Clip[2], n.Geom.Clip[3])
+		drawTreeIn(n, rd)
+		rd.ClipPop()
 		return
 	}
-	drawTreeIn(n)
+	drawTreeIn(n, rd)
 }
 
-func drawTreeIn(n *Node) {
+func drawTreeIn(n *Node, rd *Renderer) {
 	if n.Class.DrawTree != nil {
-		n.Class.DrawTree(n)
+		n.Class.DrawTree(rd, n)
 		return
 	}
 	// skip whole subtrees outside the redrawn region: all the node and
 	// its kids draw lies within its reach
 	m := maxi(classMargin(n), n.Reach)
 	r := R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
 	if n.Class.Draw != nil {
-		withTextScale(n, func() { n.Class.Draw(n) })
+		ts := rd.TextScale
+		rd.TextScale = 1
+		if n.FontScale > 0 {
+			rd.TextScale = n.FontScale
+		}
+		n.Class.Draw(rd, n)
+		rd.TextScale = ts
 	}
 	for _, k := range n.Kids {
-		DrawTree(k)
+		DrawTree(k, rd)
 	}
 }

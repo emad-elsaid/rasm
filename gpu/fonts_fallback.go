@@ -118,10 +118,13 @@ var groupStyles = map[string]int{}
 // findFontFile is face_from_file: the file `name` from the first font
 // folder that has it, "" when none.
 func findFontFile(name string) string {
-	if path, ok := foundFiles[name]; ok {
+	cacheMu.RLock()
+	path, ok := foundFiles[name]
+	cacheMu.RUnlock()
+	if ok {
 		return path
 	}
-	path := ""
+	path = ""
 	for _, dir := range fontDirs() {
 		p := dir + "/" + name
 		st, err := os.Stat(p)
@@ -138,7 +141,9 @@ func findFontFile(name string) string {
 		path = p
 		break
 	}
+	cacheMu.Lock()
 	foundFiles[name] = path
+	cacheMu.Unlock()
 	return path
 }
 
@@ -215,10 +220,14 @@ func familyFileProbe(name string, style int) *fontSource {
 // bold from its OS/2 weight (face_bold) and italic never, so italic is
 // always synthesized (be_font_open's own_face branch).
 func groupSource(path string) *fontSource {
+	cacheMu.RLock()
 	flags, ok := groupStyles[path]
+	cacheMu.RUnlock()
 	if !ok {
 		flags = fontDataOS2Style(fontPathData(path), 0) & FontBold
+		cacheMu.Lock()
 		groupStyles[path] = flags
+		cacheMu.Unlock()
 	}
 	return &fontSource{path: path, flags: flags}
 }

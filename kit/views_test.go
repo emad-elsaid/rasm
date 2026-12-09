@@ -175,7 +175,7 @@ func TestViewEventsNotify(t *testing.T) {
 	SetNum(n, "viewevents", 1)
 
 	// a scroll change emits BK_EV_VIEW once, and only once
-	Arrange(n, 0, 0, 100, 20)
+	Arrange(n, 0, 0, 100, 20, testRD)
 	n.Flags |= NFConfigured
 	ctx.viewsCheck()
 	require.Equal(t, 1, configure)

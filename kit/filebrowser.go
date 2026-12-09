@@ -382,27 +382,27 @@ func fbFree(n *Node) {
 // -- layout and drawing ------------------------------------------------
 
 // fbArrangeShown shows or hides a part from arrange (no relayout request).
-func fbArrangeShown(c *Node, on bool, x, y, w, h int) {
+func (rd *Renderer) fbArrangeShown(c *Node, on bool, x, y, w, h int) {
 	if on {
 		c.Flags |= NFVisible
 	} else {
 		c.Flags &^= NFVisible
 	}
 	if on {
-		Arrange(c, x, y, w, h)
+		Arrange(c, x, y, w, h, rd)
 	} else {
-		Arrange(c, x, y, 0, 0)
+		Arrange(c, x, y, 0, 0, rd)
 	}
 }
 
-func fbNaturalAtLeast(c *Node, min int) int {
-	w, _ := Natural(c)
+func (rd *Renderer) fbNaturalAtLeast(c *Node, min int) int {
+	w, _ := Natural(c, rd)
 	return maxi(w, min)
 }
 
 // fbArrangeAligned is an aligned row (UI_block_align_begin): only the ends
 // are rounded. Returns the end x.
-func fbArrangeAligned(row []*Node, x, y, size int) int {
+func (rd *Renderer) fbArrangeAligned(row []*Node, x, y, size int) int {
 	for i := range row {
 		switch {
 		case len(row) == 1:
@@ -414,7 +414,7 @@ func fbArrangeAligned(row []*Node, x, y, size int) int {
 		default:
 			row[i].Corners = 0
 		}
-		Arrange(row[i], x+i*size, y, size, size)
+		Arrange(row[i], x+i*size, y, size, size, rd)
 	}
 	return x + len(row)*size
 }
@@ -424,7 +424,7 @@ func fbBarH() int {
 }
 
 // fbArrangeHeader is FILEBROWSER_PT_directory_path.
-func fbArrangeHeader(f *fileBrowser, x, y, w int) {
+func (rd *Renderer) fbArrangeHeader(f *fileBrowser, x, y, w int) {
 	u := float32(Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
@@ -434,41 +434,41 @@ func fbArrangeHeader(f *fileBrowser, x, y, w int) {
 	left := x + margin
 	right := x + w - margin - bh
 	f.rHeader = R(x, y, w, fbBarH())
-	left = fbArrangeAligned([]*Node{f.bPrev, f.bNext, f.bParent, f.bRefresh}, left, by, bh) + sp
-	left = fbArrangeAligned([]*Node{f.bNewDir}, left, by, bh) + sp
-	fbArrangeAligned([]*Node{f.bHidden}, right, by, bh)
+	left = rd.fbArrangeAligned([]*Node{f.bPrev, f.bNext, f.bParent, f.bRefresh}, left, by, bh) + sp
+	left = rd.fbArrangeAligned([]*Node{f.bNewDir}, left, by, bh) + sp
+	rd.fbArrangeAligned([]*Node{f.bHidden}, right, by, bh)
 	right -= sp + searchW
-	Arrange(f.searchF, right, by, searchW, bh)
-	Arrange(f.path, left, by, maxi(int(2*u), right-sp-left), bh)
+	Arrange(f.searchF, right, by, searchW, bh, rd)
+	Arrange(f.path, left, by, maxi(int(2*u), right-sp-left), bh, rd)
 }
 
 // fbArrangeExec is file_panel_execution_buttons_draw: Cancel then execute
 // (Windows: swapped; Windows is deferred).
-func fbArrangeExec(f *fileBrowser, x, y, w int) {
+func (rd *Renderer) fbArrangeExec(f *fileBrowser, x, y, w int) {
 	u := float32(Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
 	bh := iround(fbBarScale * u)
 	by := y + margin
-	execW := fbNaturalAtLeast(f.bExec, int(fbButtonMinW*u))
-	cancelW := fbNaturalAtLeast(f.bCancel, int(fbButtonMinW*u))
+	execW := rd.fbNaturalAtLeast(f.bExec, int(fbButtonMinW*u))
+	cancelW := rd.fbNaturalAtLeast(f.bCancel, int(fbButtonMinW*u))
 	first, second := f.bExec, f.bCancel
 	firstW, secondW := execW, cancelW
 	right := x + w - margin - execW
 	f.rExec = R(x, y, w, fbBarH())
-	Arrange(first, right, by, firstW, bh)
+	Arrange(first, right, by, firstW, bh, rd)
 	right -= sp + secondW
-	Arrange(second, right, by, secondW, bh)
-	dw := mini(fbNaturalAtLeast(f.filterDD, int(fbFilterMinW*u)), maxi(int(fbFilterMinW*u), w/3))
+	Arrange(second, right, by, secondW, bh, rd)
+	dw := mini(rd.fbNaturalAtLeast(f.filterDD, int(fbFilterMinW*u)), maxi(int(fbFilterMinW*u), w/3))
 	if len(f.filters) > 0 {
 		right -= sp + dw
 	}
-	fbArrangeShown(f.filterDD, len(f.filters) > 0, right, by, dw, bh)
-	fbArrangeShown(f.fname, f.mode != FBModeDirectory, x+margin, by,
+	rd.fbArrangeShown(f.filterDD, len(f.filters) > 0, right, by, dw, bh)
+	rd.fbArrangeShown(f.fname, f.mode != FBModeDirectory, x+margin, by,
 		maxi(int(2*u), right-sp-x-margin), bh)
 }
 
-func fbArrange(n *Node) {
+func (rd *Renderer) fbArrange(n *Node) {
 	f := fileBrowserOf(n)
 	u := float32(Unit())
 	sideW := 0
@@ -479,26 +479,26 @@ func fbArrange(n *Node) {
 		sideW = int(fbSideWNarrow * u)
 	}
 	f.rSide = R(n.X, n.Y, sideW, n.H)
-	fbArrangeShown(f.side, sideW > 0, n.X, n.Y, sideW, n.H)
+	rd.fbArrangeShown(f.side, sideW > 0, n.X, n.Y, sideW, n.H)
 	mx, mw := n.X+sideW, n.W-sideW
-	fbArrangeHeader(f, mx, n.Y, mw)
-	fbArrangeExec(f, mx, n.Y+n.H-fbBarH(), mw)
-	Arrange(f.list, mx, n.Y+fbBarH(), mw, maxi(0, n.H-2*fbBarH()))
+	rd.fbArrangeHeader(f, mx, n.Y, mw)
+	rd.fbArrangeExec(f, mx, n.Y+n.H-fbBarH(), mw)
+	Arrange(f.list, mx, n.Y+fbBarH(), mw, maxi(0, n.H-2*fbBarH()), rd)
 }
 
 // fbDraw: the region backgrounds; the main region draws itself.
-func fbDraw(n *Node) {
+func (rd *Renderer) fbDraw(n *Node) {
 	f := fileBrowserOf(n)
 	header := ColorOver(activeTheme.FileHeader, activeTheme.FileBack)
-	Fill(float32(f.rSide.Xmin), float32(f.rSide.Ymin), float32(f.rSide.W()), float32(f.rSide.H()),
+	rd.Fill(float32(f.rSide.Xmin), float32(f.rSide.Ymin), float32(f.rSide.W()), float32(f.rSide.H()),
 		activeTheme.RegionBg)
-	Fill(float32(f.rHeader.Xmin), float32(f.rHeader.Ymin), float32(f.rHeader.W()),
+	rd.Fill(float32(f.rHeader.Xmin), float32(f.rHeader.Ymin), float32(f.rHeader.W()),
 		float32(f.rHeader.H()), header)
-	Fill(float32(f.rExec.Xmin), float32(f.rExec.Ymin), float32(f.rExec.W()),
+	rd.Fill(float32(f.rExec.Xmin), float32(f.rExec.Ymin), float32(f.rExec.W()),
 		float32(f.rExec.H()), header)
 }
 
-func fbMeasure(n *Node) (int, int) { return fbNaturalW * Unit(), fbNaturalH * Unit() }
+func (rd *Renderer) fbMeasure(n *Node) (int, int) { return fbNaturalW * Unit(), fbNaturalH * Unit() }
 
 // -- properties --------------------------------------------------------
 
@@ -963,7 +963,7 @@ var fbFileBrowserClass = &Class{
 	Name:     "filebrowser",
 	A11yRole: RoleGroup,
 	Flags:    ClsInteractive,
-	Init:     fbInit, Free: fbFree, Measure: fbMeasure, Arrange: fbArrange, Draw: fbDraw,
+	Init:     fbInit, Free: fbFree, Measure: (*Renderer).fbMeasure, Arrange: (*Renderer).fbArrange, Draw: (*Renderer).fbDraw,
 	Key: fbKey, SetNum: fbSetNum, GetNum: fbGetNum, SetStr: fbSetStr, GetStr: fbGetStr,
 	SetStrs: fbSetStrs, GetStrs: fbGetStrs,
 }

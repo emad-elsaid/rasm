@@ -28,7 +28,7 @@ type rowOps struct {
 	renameEnd   func(n *Node)
 	pressRow    func(n *Node, row int, e *Event) bool
 	rowH        func(n *Node) int
-	drawRow     func(n *Node, row int, r Rect, color [4]uint8)
+	drawRow     func(rd *Renderer, n *Node, row int, r Rect, color [4]uint8)
 	marked      func(n *Node, row int) bool
 	mark        func(n *Node, row int, on bool)
 	clearMarks  func(n *Node)
@@ -124,7 +124,7 @@ func rvScrollIntoView(n *Node) {
 	invalidate(n)
 }
 
-func rvMeasure(n *Node) (int, int) {
+func (rd *Renderer) rvMeasure(n *Node) (int, int) {
 	total := int64(n.Rows)*int64(rvRowH(n)) + int64(2*rvPad()+rvHeaderH(n))
 	if total > maxInt32 {
 		total = maxInt32
@@ -152,7 +152,7 @@ func rvColumns(n int, x0, w int, xs *[17]int) {
 	}
 }
 
-func rvDrawHeaders(n *Node, x0, w int) {
+func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
 	hh := rvHeaderH(n)
 	if hh == 0 {
 		return
@@ -162,14 +162,14 @@ func rvDrawHeaders(n *Node, x0, w int) {
 	rvColumns(ncols, x0, w, &xs)
 	line := RGBAAlpha(activeTheme.Text, 0.12)
 	y := n.Y + rvPad()
-	FillF(float32(x0), float32(y+hh-1), float32(w), 1, line)
+	rd.FillF(float32(x0), float32(y+hh-1), float32(w), 1, line)
 	tc := activeTheme.Text
 	tc[3] = 170
 	for k := 0; k < ncols; k++ {
 		r := R(xs[k], y, xs[k+1]-xs[k], hh)
-		TextIn(r, n.Shortcuts.V[k], tc, AlignLeft, false)
+		rd.TextIn(r, n.Shortcuts.V[k], tc, AlignLeft, false)
 		if k != 0 {
-			FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)
+			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)
 		}
 	}
 }
@@ -354,7 +354,7 @@ func rvFinish(n *Node, confirm bool) {
 	}
 }
 
-func rvDraw(n *Node) {
+func (rd *Renderer) rvDraw(n *Node) {
 	ops := rowOpsOf(n)
 	r := n.nodeRect()
 	box := activeTheme.Box
@@ -362,12 +362,12 @@ func rvDraw(n *Node) {
 		box.Inner[3] /= 2
 	}
 	br := r
-	WidgetBox(&box, br, n.Corners, nil)
+	rd.WidgetBox(&box, br, n.Corners, nil)
 	p, rh, sb, count := rvPad(), rvRowH(n), rvBarW(n), ops.count(n)
 	n.Scroll = clampi(n.Scroll, 0, rvMaxScroll(n))
 	sel := ops.selected(n)
-	ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
-	rvDrawHeaders(n, n.X+p, n.W-2*p-sb)
+	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
+	rd.rvDrawHeaders(n, n.X+p, n.W-2*p-sb)
 	for i := n.Scroll; i < count; i++ {
 		y := rvRowY(n, i)
 		if y >= n.Y+n.H {
@@ -383,9 +383,9 @@ func rvDraw(n *Node) {
 		}
 		var w WCol
 		WidgetState(&w, &activeTheme.ListItem, st&STSelect)
-		WidgetListItemBut(&w, row, st)
+		rd.WidgetListItemBut(&w, row, st)
 		if n.Edit != nil && i == n.RenameRow {
-			TeDraw(n.Edit, &row, activeTheme.ListItem.Text)
+			rd.TeDraw(n.Edit, &row, activeTheme.ListItem.Text)
 		} else {
 			tc := activeTheme.ListItem.Text
 			if st&STSelect != 0 {
@@ -394,10 +394,10 @@ func rvDraw(n *Node) {
 			if !n.Enabled() {
 				tc[3] /= 2
 			}
-			ops.drawRow(n, i, row, tc)
+			ops.drawRow(rd, n, i, row, tc)
 		}
 	}
-	ClipPop()
+	rd.ClipPop()
 	if sb != 0 { // thin Blender scrollbar
 		top := rvTop(n)
 		trackH := n.H - p - top
@@ -405,7 +405,7 @@ func rvDraw(n *Node) {
 		th := fmaxf(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
 		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(maxi(1, count-vis))
 		c := RGBA(activeTheme.Scroll.Item)
-		RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
+		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
 	}
 }
 
@@ -444,12 +444,12 @@ func listRename(n *Node, row int, text string) bool {
 	return true
 }
 
-func listDrawRow(n *Node, row int, r Rect, color [4]uint8) {
+func (rd *Renderer) listDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 	icon := 0
 	if row < len(n.ItemIcons) {
 		icon = n.ItemIcons[row]
 	}
-	TextIcon(r, n.Items.V[row], icon, color, AlignLeft, n.Enabled())
+	rd.TextIcon(r, n.Items.V[row], icon, color, AlignLeft, n.Enabled())
 }
 
 func listMarked(n *Node, row int) bool {
@@ -533,7 +533,7 @@ var gListOps = rowOps{
 	selected:   listSelected,
 	selectRow:  listSelect,
 	rename:     listRename,
-	drawRow:    listDrawRow,
+	drawRow:    (*Renderer).listDrawRow,
 	marked:     listMarked,
 	mark:       listMark,
 	clearMarks: listClearMarks,
@@ -1054,18 +1054,18 @@ type RowIcon struct {
 type RowIconFn func(user any, mark *RowIcon)
 
 // treeRowMark is tree_row_mark: through the host's pen or the kit's icons.
-func treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy float32, color [4]uint8, alpha float32) {
+func (rd *Renderer) treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy float32, color [4]uint8, alpha float32) {
 	t := treeOf(n)
 	if icon == 0 {
 		return
 	}
 	if t.rowIcon == nil {
 		c := color
-		Icon(icon, cx, cy, &c, alpha, 0)
+		rd.Icon(icon, cx, cy, &c, alpha, 0)
 		return
 	}
 	mark := RowIcon{
-		Item: it, Raster: Active.R, Part: part, Icon: icon,
+		Item: it, Raster: rd.R, Part: part, Icon: icon,
 		CX: cx, CY: cy, Size: float32(IconSize()), Color: color,
 	}
 	mark.Color[3] = uint8(math.Round(float64(mark.Color[3]) * float64(alpha)))
@@ -1079,14 +1079,14 @@ func treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy float32, color [4
 	t.rowIcon(t.rowIconUsr, &mark)
 }
 
-func treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
+func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 	t := treeOf(n)
 	it := t.rows[row]
 	depth, ind := t.depth[row], treeIndent(n)
 	if t.guides {
 		line := RGBAAlpha(activeTheme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
 		for d := 0; d < depth; d++ {
-			FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
+			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
 		}
 	}
 	ax := r.Xmin + depth*ind
@@ -1095,7 +1095,7 @@ func treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 		if it.Expanded {
 			icon = IconsLookup("DISCLOSURE_TRI_DOWN")
 		}
-		treeRowMark(n, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
+		rd.treeRowMark(n, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, color, 0.8)
 	}
 	right := r.Xmax
@@ -1114,17 +1114,17 @@ func treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 		// The kit's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if it.Icon != 0 {
-			treeRowMark(n, it, RowIconItem, it.Icon, TextIconCX(lr, it.Label()),
+			rd.treeRowMark(n, it, RowIconItem, it.Icon, TextIconCX(lr, it.Label()),
 				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
 			tr.Xmin = TextLabelX(lr)
 		}
-		TextIn(tr, it.Label(), color, AlignLeft, false)
+		rd.TextIn(tr, it.Label(), color, AlignLeft, false)
 	} else {
-		TextIcon(lr, it.Label(), it.Icon, color, AlignLeft, n.Enabled())
+		rd.TextIcon(lr, it.Label(), it.Icon, color, AlignLeft, n.Enabled())
 	}
 	for k := 1; k < ncols && k-1 < len(it.Values.V); k++ {
 		cr := R(xs[k], r.Ymin, xs[k+1]-xs[k], r.H())
-		TextIn(cr, it.Values.V[k-1], color, AlignLeft, false)
+		rd.TextIn(cr, it.Values.V[k-1], color, AlignLeft, false)
 	}
 	for k := 0; k < t.ncolumns; k++ {
 		on := int((it.Toggles >> uint(k)) & 1)
@@ -1135,7 +1135,7 @@ func treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 		} else {
 			ic[3] = 217
 		}
-		Icon(icon, float32(treeColX(n, k))+float32(Unit())*0.5,
+		rd.Icon(icon, float32(treeColX(n, k))+float32(Unit())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1, 0)
 	}
 }
@@ -1449,7 +1449,7 @@ func GridviewSetColors(n *Node, colors [][4]float32) {
 	invalidate(n)
 }
 
-func gridviewMeasure(n *Node) (int, int) {
+func (rd *Renderer) gridviewMeasure(n *Node) (int, int) {
 	t, p := tilePx(n), Pad()
 	w := t*2 + 3*p
 	h := int(float32(n.HeightUnits)*float32(t+p) + float32(p))
@@ -1528,12 +1528,12 @@ func gridviewKey(n *Node, e *Event) int {
 	return 0
 }
 
-func gridviewDraw(n *Node) {
+func (rd *Renderer) gridviewDraw(n *Node) {
 	g := gridOf(n)
 	r := n.nodeRect()
 	box := activeTheme.Box
-	WidgetBox(&box, r, n.Corners, nil)
-	ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
+	rd.WidgetBox(&box, r, n.Corners, nil)
+	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
 	uu := float32(Unit())
 	for i := 0; i < len(n.Items.V); i++ {
 		t := gridTile(n, i)
@@ -1557,17 +1557,17 @@ func gridviewDraw(n *Node) {
 				w.Inner[3] = 11
 			}
 		}
-		WidgetListItemBut(&w, t, 0)
+		rd.WidgetListItemBut(&w, t, 0)
 		pad := 0.35 * uu
 		pw, ph := float32(t.W())-2*pad, float32(t.H())-2*pad-uu
 		if i < g.ncolors && g.colors[i][3] > 0 {
-			RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, CnrAll, g.colors[i])
+			rd.RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, CnrAll, g.colors[i])
 		} else {
 			icon := 0
 			if i < len(n.ItemIcons) {
 				icon = n.ItemIcons[i]
 			}
-			Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
+			rd.Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
 				float32(t.Ymin)+pad+ph*0.5, nil, 1, fminf(pw, ph)*0.6)
 		}
 		lr := R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
@@ -1575,9 +1575,9 @@ func gridviewDraw(n *Node) {
 		if sel {
 			col = activeTheme.ListItem.TextSel
 		}
-		TextIn(lr, n.Items.V[i], col, AlignCenter, false)
+		rd.TextIn(lr, n.Items.V[i], col, AlignCenter, false)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 func gridviewToText(n *Node) (string, bool) {
@@ -1599,8 +1599,8 @@ func rowViewCommon(c *Class) {
 	c.Flags = ClsInteractive | ClsValue
 	c.A11yItem = a11yRowItem
 	c.A11yDo = a11yRowDo
-	c.Measure = rvMeasure
-	c.Draw = rvDraw
+	c.Measure = (*Renderer).rvMeasure
+	c.Draw = (*Renderer).rvDraw
 	c.Press = rvPress
 	c.Dbl = rvDbl
 	c.Move = rvMove
@@ -1625,7 +1625,7 @@ func init() {
 		renameEnd:   treeRenameEnd,
 		pressRow:    treePressRow,
 		rowH:        treeRowH,
-		drawRow:     treeDrawRow,
+		drawRow:     (*Renderer).treeDrawRow,
 		marked:      treeMarked,
 		mark:        treeMark,
 		clearMarks:  treeClearMarks,
@@ -1651,7 +1651,7 @@ func init() {
 
 	gridviewClass = &Class{Name: "gridview", A11yRole: RoleListBox, Init: gridviewInit, Free: gridviewFree,
 		Flags:   ClsInteractive | ClsValue,
-		Measure: gridviewMeasure, Draw: gridviewDraw, Press: gridviewPress,
+		Measure: (*Renderer).gridviewMeasure, Draw: (*Renderer).gridviewDraw, Press: gridviewPress,
 		Dbl: gridviewDbl, Move: gridviewMove, Leave: rvLeave, Key: gridviewKey,
 		Wheel: gridviewWheel, ToText: gridviewToText, Step: gridviewStep,
 		Activate: gridviewActivate}

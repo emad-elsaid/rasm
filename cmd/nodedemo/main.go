@@ -165,7 +165,6 @@ func main() {
 		OnClose: func(any, *kit.Window) bool { return true },
 	})
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 
 	W, H := win.GetSize()

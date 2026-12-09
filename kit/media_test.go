@@ -114,7 +114,7 @@ func TestVideoNode(t *testing.T) {
 
 func mustMeasureW(t *testing.T, n *Node) int {
 	t.Helper()
-	w, _ := n.Class.Measure(n)
+	w, _ := n.Class.Measure(testRD, n)
 	return w
 }
 
@@ -125,7 +125,7 @@ func TestVideoNodeControls(t *testing.T) {
 	v := NewVideo("movie.mp4")
 	VideoSetControls(v, true)
 	SetNodeVideo(n, v, FitContain)
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	ink := 0
 	for y := 0; y < 120; y++ {
 		for x := 0; x < 220; x++ {
@@ -226,6 +226,6 @@ func TestVideoPosterFallback(t *testing.T) {
 
 	r := drawRig(20, 16)
 	n.X, n.Y, n.W, n.H = 0, 0, 20, 16
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	require.NotZero(t, pixel(r, 10, 8)&0x00FFFFFF, "the poster draws where the frame would")
 }

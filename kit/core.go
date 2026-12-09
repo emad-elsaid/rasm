@@ -285,10 +285,10 @@ type Class struct {
 
 	Init         func(n *Node)
 	Free         func(n *Node)
-	Measure      func(n *Node) (w, h int)
-	Arrange      func(n *Node) // place children inside n's rect
-	Draw         func(n *Node)
-	DrawTree     func(n *Node)
+	Measure      func(rd *Renderer, n *Node) (w, h int)
+	Arrange      func(rd *Renderer, n *Node) // place children inside n's rect
+	Draw         func(rd *Renderer, n *Node)
+	DrawTree     func(rd *Renderer, n *Node)
 	Hit          func(n *Node, x, y int) *Node
 	Press        func(n *Node, e *Event) int
 	Dbl          func(n *Node, e *Event) int

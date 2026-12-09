@@ -21,18 +21,18 @@ func TestColumnLayout(t *testing.T) {
 	col.Add(a)
 	col.Add(b)
 
-	w, h := Natural(col)
+	w, h := Natural(col, testRD)
 	// the widest label plus padding, stacked with the button space
-	wa, ha := Natural(a)
-	_, hb := Natural(b)
+	wa, ha := Natural(a, testRD)
+	_, hb := Natural(b, testRD)
 	require.GreaterOrEqual(t, w, wa)
 	require.GreaterOrEqual(t, h, ha+hb+spaceY())
 
 	// arrangement places children top to bottom at full width
-	Active = Draw{R: gpu.NewRaster(400, 300)}
+	testFrame(gpu.NewRaster(400, 300))
 	col.X, col.Y = 0, 0
 	col.W, col.H = 200, h
-	columnArrange(col)
+	testRD.columnArrange(col)
 	require.Equal(t, 0, a.X)
 	require.Equal(t, b.Y, a.Y+a.H+spaceY())
 	require.Equal(t, 200, a.W)
@@ -40,7 +40,7 @@ func TestColumnLayout(t *testing.T) {
 
 	// the aligned stack rounds only the ends
 	SetNum(col, "align", 1)
-	columnArrange(col)
+	testRD.columnArrange(col)
 	require.Equal(t, CnrTL|CnrTR, a.Corners)
 	require.Equal(t, CnrBL|CnrBR, b.Corners)
 	SetNum(col, "align", 0)
@@ -55,7 +55,7 @@ func TestRowLayoutWeights(t *testing.T) {
 	row.Add(b)
 	row.X, row.Y = 0, 0
 	row.W, row.H = 400, 20
-	rowArrange(row)
+	testRD.rowArrange(row)
 	// 3:1 over the width minus the gap, to integer rounding
 	avail := 400 - spaceX()
 	require.InDelta(t, avail*3/4, a.W, 1)
@@ -71,11 +71,11 @@ func TestFillSharesSpareHeight(t *testing.T) {
 	col.Add(filler)
 	col.Add(plain)
 
-	_, nh := Natural(plain)
-	_, fh := Natural(filler) // an empty column is one unit tall
+	_, nh := Natural(plain, testRD)
+	_, fh := Natural(filler, testRD) // an empty column is one unit tall
 	col.X, col.Y = 0, 0
 	col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
-	columnArrange(col)
+	testRD.columnArrange(col)
 	spare := 100 - spaceY()                   // minus the one inter-child gap
 	require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
 	require.Equal(t, nh, plain.H)
@@ -90,7 +90,7 @@ func TestGridArrange(t *testing.T) {
 	g.Add(c)
 	g.X, g.Y = 0, 0
 	g.W, g.H = 100, 90
-	gridArrange(g)
+	testRD.gridArrange(g)
 	require.Equal(t, 0, a.X)
 	require.Equal(t, 52, b.X) // cw 48 + gap 4
 	require.Equal(t, 0, c.X)  // second row
@@ -99,11 +99,11 @@ func TestGridArrange(t *testing.T) {
 
 func TestEpochRemeasure(t *testing.T) {
 	n := labelNode("short")
-	w1, _ := Natural(n)
+	w1, _ := Natural(n, testRD)
 	// the setter stales; a raw field write would not, in the C too
 	require.True(t, SetStr(n, "text", "a much longer label text here"))
 	require.Zero(t, n.NatGen)
-	w2, _ := Natural(n)
+	w2, _ := Natural(n, testRD)
 	require.Greater(t, w2, w1)
 }
 
@@ -111,8 +111,8 @@ func TestDamageMovedTracksShown(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
 	root := NewNode("column")
 	ctx := NewContext(root)
-	Active = Draw{R: r}
-	ClipReset(400, 300)
+	testFrame(r)
+	testRD.ClipReset(400, 300)
 	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
 	reach := ctx.damageMoved(root, true, false)
 	require.GreaterOrEqual(t, reach, 0)
@@ -184,8 +184,8 @@ func TestThemeEnvInit(t *testing.T) {
 func TestKitRenderSmoke(t *testing.T) {
 	// a tree laid out and drawn through the kit into the raster
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 
 	root := NewNode("column")
 	SetNum(root, "padding", 8)
@@ -194,10 +194,10 @@ func TestKitRenderSmoke(t *testing.T) {
 	root.Add(t1)
 	root.Add(t2)
 
-	w, h := Natural(root)
-	Arrange(root, 0, 0, w, h)
+	w, h := Natural(root, testRD)
+	Arrange(root, 0, 0, w, h, testRD)
 	root.Shown = R(0, 0, w, h)
-	DrawTree(root)
+	DrawTree(root, testRD)
 
 	lit := 0
 	for _, p := range r.Pixels() {
@@ -210,11 +210,11 @@ func TestKitRenderSmoke(t *testing.T) {
 
 func TestBoxDraws(t *testing.T) {
 	r := gpu.NewRaster(100, 60)
-	Active = Draw{R: r}
-	ClipReset(100, 60)
+	testFrame(r)
+	testRD.ClipReset(100, 60)
 	box := NewNode("box")
 	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
-	DrawTree(box)
+	DrawTree(box, testRD)
 	lit := 0
 	for _, p := range r.Pixels() {
 		if p != 0 {
@@ -226,13 +226,13 @@ func TestBoxDraws(t *testing.T) {
 
 func TestTextInEllipsizes(t *testing.T) {
 	r := gpu.NewRaster(200, 24)
-	Active = Draw{R: r}
-	ClipReset(200, 24)
+	testFrame(r)
+	testRD.ClipReset(200, 24)
 	// wide text in a narrow rect: drawn, and narrower than the full text
 	full := "the quick brown fox jumps over the lazy dog"
 	rect := R(0, 0, 80, 24)
-	drawn := TextIn(rect, full, ActiveTheme().Text, AlignLeft, false)
-	require.Less(t, drawn, TextWidth(full, false))
+	drawn := testRD.TextIn(rect, full, ActiveTheme().Text, AlignLeft, false)
+	require.Less(t, drawn, testRD.TextWidth(full, false))
 	require.Greater(t, drawn, float32(10))
 }
 
@@ -241,8 +241,8 @@ func TestMetricsFormulas(t *testing.T) {
 	require.Equal(t, 20, Unit())
 	require.InDelta(t, 1.0, Px(), 0)
 	require.Equal(t, 8, Pad())
-	require.InDelta(t, 11.0, FontSize(), 0)
-	require.InDelta(t, 16.0, LineHeight(), 0)
+	require.InDelta(t, 11.0, testRD.FontSize(), 0)
+	require.InDelta(t, 16.0, testRD.LineHeight(), 0)
 
 	// scale 0.75: dpi 54, px max(1, 54/64) = 1, unit round(13.5)+2 = 16
 	SetScale(0.75)
@@ -256,38 +256,38 @@ func TestMetricsFormulas(t *testing.T) {
 
 func TestEmptyClipBlocksEverything(t *testing.T) {
 	r := gpu.NewRaster(50, 20)
-	Active = Draw{R: r}
-	ClipReset(50, 20)
-	ClipPush(10, 10, 5, 5) // intersects [10..15]
-	ClipPush(20, 20, 5, 5) // empty: everything is clipped now
-	Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	testFrame(r)
+	testRD.ClipReset(50, 20)
+	testRD.ClipPush(10, 10, 5, 5) // intersects [10..15]
+	testRD.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
+	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 	for _, p := range r.Pixels() {
 		require.Zero(t, p)
 	}
-	ClipPop() // back to [10..15]
-	Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	testRD.ClipPop() // back to [10..15]
+	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 	require.NotZero(t, pxAt(r, 12, 12))
 	require.Zero(t, pxAt(r, 0, 0))
 }
 
 func TestEllipsisAlwaysDraws(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
-	Active = Draw{R: r}
-	ClipReset(40, 20)
-	w := TextIn(R(0, 0, 6, 20), "some long text", ActiveTheme().Text, AlignLeft, false)
+	testFrame(r)
+	testRD.ClipReset(40, 20)
+	w := testRD.TextIn(R(0, 0, 6, 20), "some long text", ActiveTheme().Text, AlignLeft, false)
 	require.Greater(t, w, float32(0)) // at least the ellipsis
 }
 
 func TestSeparatorLineFlag(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
-	Active = Draw{R: r}
-	ClipReset(40, 20)
+	testFrame(r)
+	testRD.ClipReset(40, 20)
 	sep := NewNode("separator")
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
-	DrawTree(sep)
+	DrawTree(sep, testRD)
 	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
 	SetNum(sep, "line", 1)
-	DrawTree(sep)
+	DrawTree(sep, testRD)
 	require.NotZero(t, pxAt(r, 20, 4)) // the faint line
 }
 
@@ -299,8 +299,8 @@ func TestThemeSwitchArrangesEverything(t *testing.T) {
 	root.Add(lbl)
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
-	Active = Draw{R: r}
-	ClipReset(200, 100)
+	testFrame(r)
+	testRD.ClipReset(200, 100)
 	ctx.Layout()
 	placed := lbl.X
 	require.True(t, SetTheme("light"))

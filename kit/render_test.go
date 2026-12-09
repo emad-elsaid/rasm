@@ -12,8 +12,8 @@ import (
 func renderRig(t *testing.T) (*Context, *gpu.Raster, *Node) {
 	t.Helper()
 	r := gpu.NewRaster(200, 100)
-	Active = Draw{R: r}
-	ClipReset(200, 100)
+	testFrame(r)
+	testRD.ClipReset(200, 100)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	root.Add(labelNode("Hello render"))

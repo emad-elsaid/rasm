@@ -17,17 +17,17 @@ func TestTabsSelectAndPages(t *testing.T) {
 	tabs.Add(p2)
 	tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
 	tabs.Current = 0
-	Natural(tabs)
-	tabsArrange(tabs)
+	Natural(tabs, testRD)
+	testRD.tabsArrange(tabs)
 	require.NotZero(t, p1.Flags&NFVisible)
 	require.Zero(t, p2.Flags&NFVisible)
 
 	// the second tab starts after the first's text width + 2 units + 2 px
-	tx, tw := tabGeom(tabs, 1)
+	tx, tw := testRD.tabGeom(tabs, 1)
 	require.Greater(t, tx, 0)
 	tabsPress(tabs, &Event{X: tx + tw/2, Y: 5})
 	require.Equal(t, 1, tabs.Current)
-	tabsArrange(tabs)
+	testRD.tabsArrange(tabs)
 	require.NotZero(t, p2.Flags&NFVisible)
 	require.Zero(t, p1.Flags&NFVisible)
 
@@ -41,13 +41,13 @@ func TestTabsMeasure(t *testing.T) {
 	tabs.Items.V = []string{"A", "BB"}
 	page := labelNode("wide page")
 	tabs.Add(page)
-	w, h := Natural(tabs)
-	pw, ph := Natural(page)
+	w, h := Natural(tabs, testRD)
+	pw, ph := Natural(page, testRD)
 	require.Equal(t, tabH()+ph, h)
 	require.GreaterOrEqual(t, w, pw)
 	tabsW := 0
 	for _, s := range tabs.Items.V {
-		tabsW += int(TextWidth(s, false)) + 2*Unit() + 2
+		tabsW += int(testRD.TextWidth(s, false)) + 2*Unit() + 2
 	}
 	require.GreaterOrEqual(t, w, tabsW)
 }
@@ -59,12 +59,12 @@ func TestScrollView(t *testing.T) {
 	content.Rows = 15
 	sc.Add(content)
 	sc.Rows = 5
-	_, h := Natural(sc)
+	_, h := Natural(sc, testRD)
 	require.Equal(t, 5*Unit(), h)
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, 100, 100
 
 	sc.Scroll = 50
-	scrollArrange(sc)
+	testRD.scrollArrange(sc)
 	require.Equal(t, 50, sc.Scroll)
 	require.Equal(t, -50, content.Y)
 	require.Equal(t, 300, content.H) // at least the content, not the view
@@ -72,10 +72,10 @@ func TestScrollView(t *testing.T) {
 	// wheel scrolls down by 2 units per notch; clamps at the end
 	scrollWheel(sc, &Event{Delta: -1})
 	require.Equal(t, 50+2*Unit(), sc.Scroll)
-	sc.Scroll = scrollMax(sc)
+	sc.Scroll = testRD.scrollMax(sc)
 	sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
 	scrollWheel(sc, &Event{Delta: -1, WheelY: -1})
-	require.Equal(t, scrollMax(sc), sc.Scroll)
+	require.Equal(t, testRD.scrollMax(sc), sc.Scroll)
 	require.Zero(t, sc.WheelRem)
 }
 

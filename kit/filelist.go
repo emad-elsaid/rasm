@@ -525,20 +525,20 @@ type fbLayout struct {
 	colW                                                                 [fbColNum]int
 }
 
-func fbListLayout(n *Node) fbLayout {
+func (rd *Renderer) fbListLayout(n *Node) fbLayout {
 	var l fbLayout
 	u := Unit()
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
-	l.tileH = iround(ceil(FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
+	l.tileH = iround(ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
 	l.prvW = int(float32(u) * 0.8)   // ICON_DEFAULT_WIDTH_SCALE
 	l.colPad = int(0.5 * float32(u)) // ATTRIBUTE_COLUMN_PADDING
-	l.colW[fbColDate] = int(TextWidth("30 Sep 2099 03:59", false) + 2*float32(l.colPad) + 0.5*float32(u))
-	l.colW[fbColSize] = int(TextWidth("098.7 MiB", false) + 2*float32(l.colPad))
+	l.colW[fbColDate] = int(rd.TextWidth("30 Sep 2099 03:59", false) + 2*float32(l.colPad) + 0.5*float32(u))
+	l.colW[fbColSize] = int(rd.TextWidth("098.7 MiB", false) + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
 	return l
 }
@@ -582,7 +582,7 @@ func fbTileRect(n *Node, l *fbLayout, i int) Rect {
 
 // FileListRowRect is tile_rect, exported for hosts and tests (Go addition).
 func FileListRowRect(n *Node, i int) Rect {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	return fbTileRect(n, &l, i)
 }
 
@@ -615,11 +615,11 @@ func fbScrollerRects(n *Node, l *fbLayout) (track, thumb Rect) {
 // -- drawing -----------------------------------------------------------
 
 // fbDrawName is file_draw_string with text_clip_middle_ex.
-func fbDrawName(rect Rect, s string, col [4]uint8) {
+func (rd *Renderer) fbDrawName(rect Rect, s string, col [4]uint8) {
 	const ell = "…" // BLI_STR_UTF8_HORIZONTAL_ELLIPSIS
 	length := len(s)
 	buf := s
-	for keep := length - 1; keep >= 0 && TextWidth(buf, false) > float32(rect.W()); keep-- {
+	for keep := length - 1; keep >= 0 && rd.TextWidth(buf, false) > float32(rect.W()); keep-- {
 		l := keep / 2
 		rs := length - (keep - keep/2)
 		for l > 0 && (s[l]&0xC0) == 0x80 {
@@ -630,11 +630,11 @@ func fbDrawName(rect Rect, s string, col [4]uint8) {
 		}
 		buf = s[:l] + ell + s[rs:]
 	}
-	TextInPad(rect, buf, col, AlignLeft, false, 0)
+	rd.TextInPad(rect, buf, col, AlignLeft, false, 0)
 }
 
 // fbDrawTileBackground is draw_tile_background.
-func fbDrawTileBackground(r Rect, selected, highlighted bool) {
+func (rd *Renderer) fbDrawTileBackground(r Rect, selected, highlighted bool) {
 	w := activeTheme.ListItem
 	bg, outline := w.Inner, w.Outline
 	if selected {
@@ -646,29 +646,29 @@ func fbDrawTileBackground(r Rect, selected, highlighted bool) {
 	}
 	rad := w.Roundness * float32(Unit())
 	if outlineF[3] > 0 {
-		RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, CnrAll, outlineF)
+		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, CnrAll, outlineF)
 	}
 	if bgF[3] > 0 {
 		in := 0
 		if outlineF[3] > 0 {
 			in = 1
 		}
-		RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
+		rd.RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
 			fmaxf(0, rad-float32(in)), CnrAll, bgF)
 	}
 }
 
 // fbDrawBackground is draw_background: alternating rows.
-func fbDrawBackground(n *Node, l *fbLayout, first, rows int) {
+func (rd *Renderer) fbDrawBackground(n *Node, l *fbLayout, first, rows int) {
 	alt := ColorOver(activeTheme.FileRowAlternate, activeTheme.FileBack)
-	Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.FileBack)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.FileBack)
 	for i := first | 1; i < first+rows; i += 2 {
-		Fill(float32(n.X), float32(fbTileRect(n, l, i).Ymin-l.borderY), float32(n.W),
+		rd.Fill(float32(n.X), float32(fbTileRect(n, l, i).Ymin-l.borderY), float32(n.W),
 			float32(l.itemH), alt)
 	}
 }
 
-func fbDrawRow(n *Node, l *fbLayout, i int) {
+func (rd *Renderer) fbDrawRow(n *Node, l *fbLayout, i int) {
 	f := fileBrowserOf(n)
 	e := fbVisEntry(f, i)
 	t := fbTileRect(n, l, i)
@@ -676,26 +676,26 @@ func fbDrawRow(n *Node, l *fbLayout, i int) {
 	editing := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(Unit()))
 	if !editing {
-		fbDrawTileBackground(t, e.Sel, n.Hovered() && i == n.Hot)
+		rd.fbDrawTileBackground(t, e.Sel, n.Hovered() && i == n.Hot)
 	}
 	// file preview thumbnails are deferred with the image cache; the C list draws icons.
 	alpha := float32(1)
 	if e.Hidden {
 		alpha = 0.5 // file_add_icon_but: hidden files at half alpha
 	}
-	Icon(e.Icon, float32(t.Xmin+padx)+float32(l.prvW)*0.5,
+	rd.Icon(e.Icon, float32(t.Xmin+padx)+float32(l.prvW)*0.5,
 		float32(t.Ymin)+float32(t.H())*0.5, nil, alpha, 0)
 	tr := t // text_draw_rect_get
 	tr.Xmin += l.prvW + 2*padx + 1
 	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
 	if editing {
-		TeDraw(n.Edit, &tr, activeTheme.Textfield.Text)
+		rd.TeDraw(n.Edit, &tr, activeTheme.Textfield.Text)
 	} else {
 		col := activeTheme.ListItem.Text
 		if e.Sel {
 			col = activeTheme.ListItem.TextSel
 		}
-		fbDrawName(tr, e.Name, col)
+		rd.fbDrawName(tr, e.Name, col)
 	}
 	// draw_details_columns
 	var details [fbColNum]string
@@ -709,13 +709,13 @@ func fbDrawRow(n *Node, l *fbLayout, i int) {
 	for c := fbColDate; c < fbColNum; c++ {
 		cr := R(fbColumnX(n, l, c)+l.colPad, t.Ymin, l.colW[c]-2*l.colPad, t.H())
 		if shown[c] {
-			TextInPad(cr, details[c], activeTheme.FileText, fbColumns[c].align, false, 0)
+			rd.TextInPad(cr, details[c], activeTheme.FileText, fbColumns[c].align, false, 0)
 		}
 	}
 }
 
 // fbDrawHint is draw_hint: "No items" / filter / error, in the first free tile.
-func fbDrawHint(n *Node, l *fbLayout) {
+func (rd *Renderer) fbDrawHint(n *Node, l *fbLayout) {
 	f := fileBrowserOf(n)
 	onlyParent := f.nvis == 1 && fbVisEntry(f, 0).Kind == FBKindParent
 	if f.nvis > 0 && !(onlyParent && f.err != "") {
@@ -732,17 +732,17 @@ func fbDrawHint(n *Node, l *fbLayout) {
 	} else if f.search != "" {
 		msg = "No results match the search filter"
 	}
-	TextOut(float32(t.Xmin+Unit()), float32(t.Ymin)+0.7*float32(Unit()), msg, c, false)
+	rd.TextOut(float32(t.Xmin+Unit()), float32(t.Ymin)+0.7*float32(Unit()), msg, c, false)
 }
 
 // fbDrawColumnHeader is draw_fixed_header_background + the column header,
 // drawn last.
-func fbDrawColumnHeader(n *Node, l *fbLayout) {
+func (rd *Renderer) fbDrawColumnHeader(n *Node, l *fbLayout) {
 	f := fileBrowserOf(n)
 	back := ColorShade(activeTheme.FileBack, 11)
 	div := ColorShade(activeTheme.FileBack, -10)
 	divc, tc := RGBA(div), RGBA(activeTheme.FileText)
-	Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := 0; c < fbColNum; c++ {
 		sx := fbColumnX(n, l, c)
@@ -751,42 +751,42 @@ func fbDrawColumnHeader(n *Node, l *fbLayout) {
 			if f.invert {
 				dir = 't'
 			}
-			Tria(float32(sx+l.colW[c])-0.3*float32(Unit())-float32(l.colPad)/2.0,
+			rd.Tria(float32(sx+l.colW[c])-0.3*float32(Unit())-float32(l.colPad)/2.0,
 				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
 		hr := R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
-		TextInPad(hr, fbColumns[c].name, activeTheme.FileText, AlignLeft, false, 0)
+		rd.TextInPad(hr, fbColumns[c].name, activeTheme.FileText, AlignLeft, false, 0)
 		if c != fbColName {
-			Active.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
+			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
 				float32(n.Y+l.headerH)-dividerPad, 1, divc)
 		}
 	}
-	Active.R.Line(float32(n.X), float32(n.Y)+0.5, float32(n.X+n.W), float32(n.Y)+0.5, 1, divc)
-	Active.R.Line(float32(n.X), float32(n.Y+l.headerH)-0.5, float32(n.X+n.W),
+	rd.R.Line(float32(n.X), float32(n.Y)+0.5, float32(n.X+n.W), float32(n.Y)+0.5, 1, divc)
+	rd.R.Line(float32(n.X), float32(n.Y+l.headerH)-0.5, float32(n.X+n.W),
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-func fbListDraw(n *Node) {
-	l := fbListLayout(n)
+func (rd *Renderer) fbListDraw(n *Node) {
+	l := rd.fbListLayout(n)
 	n.Scroll = clampi(n.Scroll, 0, fbMaxScroll(n, &l))
 	first := maxi(0, (n.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(n, &l)/l.itemH + 2
 	v := fbViewRect(n, &l)
-	ClipPush(v.Xmin, v.Ymin, v.W(), v.H()) // the header draws its own back
-	fbDrawBackground(n, &l, first, rows)
+	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H()) // the header draws its own back
+	rd.fbDrawBackground(n, &l, first, rows)
 	for i := first; i < fileBrowserOf(n).nvis && i < first+rows; i++ {
-		fbDrawRow(n, &l, i)
+		rd.fbDrawRow(n, &l, i)
 	}
-	fbDrawHint(n, &l)
-	ClipPop()
-	fbDrawColumnHeader(n, &l)
+	rd.fbDrawHint(n, &l)
+	rd.ClipPop()
+	rd.fbDrawColumnHeader(n, &l)
 	if fbHasScroller(n, &l) {
 		track, thumb := fbScrollerRects(n, &l)
 		alpha := 0
 		if fileBrowserOf(n).scrollerHot || n.DragMode == 1 {
 			alpha = 255
 		}
-		ScrollerDraw(track, thumb, alpha, n.DragMode == 1)
+		rd.ScrollerDraw(track, thumb, alpha, n.DragMode == 1)
 	}
 }
 
@@ -797,7 +797,7 @@ func fbListSee(n *Node, i int) {
 	if n == nil {
 		return
 	}
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	y := l.padTop + i*l.itemH
 	vh := fbViewH(n, &l)
 	if y < n.Scroll {
@@ -924,7 +924,7 @@ func fbPressHeader(n *Node, l *fbLayout, e *Event) int {
 
 func fbListPress(n *Node, e *Event) int {
 	f := fileBrowserOf(n)
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	fbEndRename(n)
 	n.DragMode = 0
 	if f.scrollerHot && fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH {
@@ -947,7 +947,7 @@ func fbListPress(n *Node, e *Event) int {
 
 func fbListDbl(n *Node, e *Event) int {
 	f := fileBrowserOf(n)
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	i := fbRowAt(n, &l, e.Y)
 	if e.Y < n.Y+l.headerH || n.DragMode == 1 || i < 0 {
 		if e.Y < n.Y+l.headerH { // a header click toggles again
@@ -963,7 +963,7 @@ func fbListDbl(n *Node, e *Event) int {
 }
 
 func fbListDrag(n *Node, e *Event) int {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	vh := maxi(1, fbViewH(n, &l))
 	if n.DragMode != 1 {
 		return 0
@@ -1017,7 +1017,7 @@ func fbSetHover(n *Node, l *fbLayout, hot int, onScroller bool) {
 }
 
 func fbListMove(n *Node, e *Event) int {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
 	if !onScroller {
@@ -1028,13 +1028,13 @@ func fbListMove(n *Node, e *Event) int {
 }
 
 func fbListLeave(n *Node) int {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	fbSetHover(n, &l, -1, false)
 	return 0
 }
 
 func fbListWheel(n *Node, e *Event) int {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	ns := clampi(n.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(n, &l))
 	if ns == n.Scroll {
 		return 0
@@ -1070,20 +1070,20 @@ func fbListCursorAt(n *Node, x, y int) int {
 	return CursorDefault
 }
 
-func fbListMeasure(n *Node) (int, int) { return 16 * Unit(), 8 * Unit() }
+func (rd *Renderer) fbListMeasure(n *Node) (int, int) { return 16 * Unit(), 8 * Unit() }
 
 // fbListPageRows is fb_list_page_rows.
 func fbListPageRows(n *Node) int {
 	if n == nil {
 		return 1
 	}
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	return fbViewH(n, &l) / maxi(1, l.itemH)
 }
 
 // fbListView is the Tk-style yview in rows.
 func fbListView(n *Node, axis int) (first, visible, total int) {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	if axis == 0 {
 		return n.Scroll / maxi(1, l.itemH), fbViewH(n, &l) / maxi(1, l.itemH),
 			fileBrowserOf(n).nvis
@@ -1092,7 +1092,7 @@ func fbListView(n *Node, axis int) (first, visible, total int) {
 }
 
 func fbListSetView(n *Node, axis, first int) {
-	l := fbListLayout(n)
+	l := nodeRD(n).fbListLayout(n)
 	if axis == 0 {
 		n.Scroll = clampi(first*l.itemH, 0, fbMaxScroll(n, &l))
 		invalidate(n)
@@ -1102,7 +1102,7 @@ func fbListSetView(n *Node, axis, first int) {
 var fbListClass = &Class{
 	Name:    "filelist",
 	Flags:   ClsInteractive,
-	Measure: fbListMeasure, Draw: fbListDraw, Press: fbListPress, Dbl: fbListDbl,
+	Measure: (*Renderer).fbListMeasure, Draw: (*Renderer).fbListDraw, Press: fbListPress, Dbl: fbListDbl,
 	Drag: fbListDrag, Release: fbListRelease, Move: fbListMove, Leave: fbListLeave,
 	Key: fbListKey, Wheel: fbListWheel, CursorAt: fbListCursorAt,
 	FinishEdit: fbListFinishEdit, View: fbListView, SetView: fbListSetView,

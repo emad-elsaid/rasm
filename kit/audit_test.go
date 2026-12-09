@@ -34,7 +34,7 @@ func TestLabelDrawsItsIcon(t *testing.T) {
 	n := NewNode("label")
 	n.Icon = IconsLookup("CHECKMARK")
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	ink := 0
 	for y := 0; y < 20; y++ {
 		for x := 0; x < 40; x++ {
@@ -76,19 +76,19 @@ func TestBoxDrawUsesWidgetBox(t *testing.T) {
 
 	// BorderExtra 1 widens the outline to two pixels
 	r := drawRig(40, 30)
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
 
 	// BorderExtra <= -1 suppresses the outline entirely
 	activeTheme.Box.BorderExtra = -1
 	r = drawRig(40, 30)
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
 }
 
 func TestRoundBoxHonorsCorners(t *testing.T) {
 	r := drawRig(60, 30)
-	RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
+	testRD.RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
 	// top-left is rounded away, bottom-left stays square
 	require.Zero(t, pixel(r, 10, 5)&0x00FFFFFF)
 	require.NotZero(t, pixel(r, 10, 24)&0x00FFFFFF)

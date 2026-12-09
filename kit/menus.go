@@ -46,15 +46,16 @@ func popupPlaceOf(n *Node) *PopupPlacement {
 
 // PopupPlace is bk_popup_place: measure the popup and put it on screen.
 func PopupPlace(p *Node, winW, winH int) {
+	rd := ctxRenderer(p.Ctx())
 	if p.Class == pieClass {
-		Arrange(p, 0, 0, winW, winH)
+		Arrange(p, 0, 0, winW, winH, rd)
 		return
 	}
 	pl := popupPlaceOf(p)
 	if pl == nil {
 		return
 	}
-	w, h := Natural(p)
+	w, h := Natural(p, rd)
 	var x, y int
 	o := p.Parent
 	switch {
@@ -85,7 +86,7 @@ func PopupPlace(p *Node, winW, winH int) {
 		}
 		x = maxi(0, mini(ox, winW-w))
 	}
-	Arrange(p, x, y, w, h)
+	Arrange(p, x, y, w, h, rd)
 }
 
 // -- menu specs -------------------------------------------------------
@@ -207,7 +208,7 @@ func menuHasIcons(items []MenuItem) bool {
 
 // -- menu class -------------------------------------------------------
 
-func menuMeasure(n *Node) (int, int) {
+func (rd *Renderer) menuMeasure(n *Node) (int, int) {
 	items := menuItems(n)
 	uu := float32(Unit())
 	textW, scW := float32(0), float32(0)
@@ -219,9 +220,9 @@ func menuMeasure(n *Node) (int, int) {
 			continue
 		}
 		h += Unit()
-		textW = fmaxf(textW, TextWidth(items[i].Text, false))
+		textW = fmaxf(textW, rd.TextWidth(items[i].Text, false))
 		if items[i].Shortcut != "" {
-			scW = fmaxf(scW, TextWidth(items[i].Shortcut, false))
+			scW = fmaxf(scW, rd.TextWidth(items[i].Shortcut, false))
 		}
 		sub = sub || len(items[i].Sub) > 0
 	}
@@ -237,7 +238,7 @@ func menuMeasure(n *Node) (int, int) {
 	}
 	m := menuDataOf(n)
 	if m != nil && m.title != "" {
-		w = fmaxf(w, TextWidth(m.title, false)+2*float32(Pad()))
+		w = fmaxf(w, rd.TextWidth(m.title, false)+2*float32(Pad()))
 	}
 	w = fmaxf(w, 9*uu) // UI_MENU_WIDTH_MIN
 	if len(items) == 0 && m != nil && m.query != "" {
@@ -510,7 +511,7 @@ func menuKey(n *Node, e *Event) int {
 	return menuSearchKey(menuRoot(n), e)
 }
 
-func menuCheckIcon(cx, cy float32, on bool) {
+func (rd *Renderer) menuCheckIcon(cx, cy float32, on bool) {
 	s := iround(0.6 * float32(Unit()))
 	r := R(int(cx-float32(s)*0.5), int(cy-float32(s)*0.5), s, s)
 	state := 0
@@ -519,12 +520,12 @@ func menuCheckIcon(cx, cy float32, on bool) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Option, state)
-	WidgetOptionbut(&w, &r, state)
+	rd.WidgetOptionbut(&w, &r, state)
 }
 
 // menuTextPath is menu_text_path: search results read "Menu > Item" and
 // the separators are drawn as small triangles (the UI font has no U+25B8).
-func menuTextPath(x, baseline, cy float32, s string, c [4]uint8) {
+func (rd *Renderer) menuTextPath(x, baseline, cy float32, s string, c [4]uint8) {
 	const sep = " \u25b8 "
 	fc := RGBA(c)
 	for {
@@ -533,26 +534,26 @@ func menuTextPath(x, baseline, cy float32, s string, c [4]uint8) {
 		if hit >= 0 {
 			n = hit
 		}
-		TextOut(x, baseline, s[:n], c, false)
+		rd.TextOut(x, baseline, s[:n], c, false)
 		if hit < 0 {
 			return
 		}
-		x += TextWidthN(s, n)
-		gap := TextWidth(" ", false)
-		tri := 0.3 * FontSize()
-		Tria(x+gap+tri*0.4, cy, 'h', fc, tri*0.5)
+		x += rd.TextWidthN(s, n)
+		gap := rd.TextWidth(" ", false)
+		tri := 0.3 * rd.FontSize()
+		rd.Tria(x+gap+tri*0.4, cy, 'h', fc, tri*0.5)
 		x += 2*gap + tri
 		s = s[hit+len(sep):]
 	}
 }
 
-func menuDraw(n *Node) {
+func (rd *Renderer) menuDraw(n *Node) {
 	m := menuDataOf(n)
 	if m == nil {
 		return
 	}
 	r := n.nodeRect()
-	WidgetMenuBack(r, CnrAll)
+	rd.WidgetMenuBack(r, CnrAll)
 	p := menuPad(n)
 	th := menuTitleH(n)
 	uu := float32(Unit())
@@ -561,20 +562,20 @@ func menuDraw(n *Node) {
 		var ic [4]uint8
 		copy(ic[:], mi.Text[:])
 		ic[3] = 180
-		Icon(IconsLookup("SEARCH"), float32(n.X+p)+0.2*uu+float32(IconSize())*0.5,
+		rd.Icon(IconsLookup("SEARCH"), float32(n.X+p)+0.2*uu+float32(IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
 		qr := R(n.X+p+IconSize()+int(0.3*uu)-Pad(), n.Y+p, n.W-2*p, th)
-		TextIn(qr, m.query, mi.Text, AlignLeft, false)
+		rd.TextIn(qr, m.query, mi.Text, AlignLeft, false)
 	} else if m.title != "" {
 		tr := R(n.X+p, n.Y+p, n.W-2*p, th)
-		TextIn(tr, m.title, activeTheme.MenuBack.Text, AlignLeft, false)
+		rd.TextIn(tr, m.title, activeTheme.MenuBack.Text, AlignLeft, false)
 	}
 	items := menuItems(n)
 	if len(items) == 0 && m.query != "" {
 		nr := R(n.X+p, n.Y+p+th, n.W-2*p, Unit())
 		tc := mi.Text
 		tc[3] = 128
-		TextIn(nr, "No results found", tc, AlignLeft, false)
+		rd.TextIn(nr, "No results found", tc, AlignLeft, false)
 	}
 	icons := menuHasIcons(items)
 	openChild := menuChildRow(n)
@@ -583,7 +584,7 @@ func menuDraw(n *Node) {
 		it := &items[i]
 		row := R(n.X+p, ry, n.W-2*p, rh)
 		if menuSpecIsSep(it) {
-			FillF(float32(row.Xmin+Pad()), float32(ry+rh/2), float32(row.W()-2*Pad()), 1,
+			rd.FillF(float32(row.Xmin+Pad()), float32(ry+rh/2), float32(row.W()-2*Pad()), 1,
 				RGBAAlpha(mi.Text, 0.15))
 			continue
 		}
@@ -601,40 +602,40 @@ func menuDraw(n *Node) {
 		WidgetStateMenuItem(&w, mi, st)
 		wr := row
 		if st&(STHover|STActiveDefault) != 0 {
-			WidgetMenuItemBut(&w, &wr)
+			rd.WidgetMenuItemBut(&w, &wr)
 		}
 		tx := float32(row.Xmin + Pad())
 		if icons {
 			cx := tx + float32(IconSize())*0.5 - 0.1*uu
 			if it.Checked >= 0 {
-				menuCheckIcon(cx, float32(ry)+float32(rh)*0.5, it.Checked > 0)
+				rd.menuCheckIcon(cx, float32(ry)+float32(rh)*0.5, it.Checked > 0)
 			} else if it.Icon != 0 {
 				alpha := float32(1)
 				if it.Enabled == 0 {
 					alpha = 0.5
 				}
-				Icon(it.Icon, cx, float32(ry)+float32(rh)*0.5, nil, alpha, 0)
+				rd.Icon(it.Icon, cx, float32(ry)+float32(rh)*0.5, nil, alpha, 0)
 			}
 			tx += float32(IconSize()) + 0.2*uu
 		}
-		ClipPush(row.Xmin, row.Ymin, row.W(), rh)
+		rd.ClipPush(row.Xmin, row.Ymin, row.W(), rh)
 		lr := R(row.Xmin, ry, row.W(), rh)
-		menuTextPath(tx, TextBaseline(lr), float32(ry)+float32(rh)*0.5, it.Text, w.Text)
+		rd.menuTextPath(tx, rd.TextBaseline(lr), float32(ry)+float32(rh)*0.5, it.Text, w.Text)
 		if it.Shortcut != "" {
 			sc := w.Text
 			sc[3] = uint8(float32(sc[3]) * 0.55)
-			sw := TextWidth(it.Shortcut, false)
+			sw := rd.TextWidth(it.Shortcut, false)
 			off := 0
 			if len(it.Sub) > 0 {
 				off = int(uu)
 			}
-			TextOut(float32(row.Xmax-Pad())-sw-float32(off), TextBaseline(lr), it.Shortcut, sc, false)
+			rd.TextOut(float32(row.Xmax-Pad())-sw-float32(off), rd.TextBaseline(lr), it.Shortcut, sc, false)
 		}
-		ClipPop()
+		rd.ClipPop()
 		if len(it.Sub) > 0 {
 			ac := w.Text
 			ac[3] = uint8(float32(ac[3]) * 0.8)
-			Icon(IconsLookup("RIGHTARROW"), float32(row.Xmax)-0.5*uu,
+			rd.Icon(IconsLookup("RIGHTARROW"), float32(row.Xmax)-0.5*uu,
 				float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
 		}
 	}
@@ -703,8 +704,9 @@ func MenuRowRect(menu *Node, i int) Rect {
 	if menu == nil {
 		return Rect{}
 	}
+	rd := ctxRenderer(menu.Ctx())
 	if menu.Class == pieClass {
-		return pieItemRect(menu, i)
+		return rd.pieItemRect(menu, i)
 	}
 	ry, rh := menuRowGeom(menu, i)
 	p := menuPad(menu)
@@ -778,14 +780,14 @@ func pieThreshold() float32 { return 12 * scaleFac }  // U.pie_menu_threshold * 
 
 // pieItemRect is LayoutRadial::resolve_impl: buttons 1.5 units tall and
 // 1.5 units wider, on the pie radius; edges align to the circle.
-func pieItemRect(n *Node, i int) Rect {
+func (rd *Renderer) pieItemRect(n *Node, i int) Rect {
 	pd := pieDataOf(n)
 	if pd == nil || i < 0 || i >= len(pd.menu.all) {
 		return Rect{}
 	}
 	it := &pd.menu.all[i]
 	uu := float32(Unit())
-	w := TextWidth(it.Text, false) + 2*float32(Pad())
+	w := rd.TextWidth(it.Text, false) + 2*float32(Pad())
 	if it.Icon != 0 {
 		w += float32(IconSize()) + 0.3*uu
 	}
@@ -877,7 +879,7 @@ func pieDirHot(n *Node, x, y int) int {
 	return -1
 }
 
-func pieArrange(n *Node) {
+func (rd *Renderer) pieArrange(n *Node) {
 	pd := pieDataOf(n)
 	if pd == nil {
 		return
@@ -952,7 +954,7 @@ func pieMove(n *Node, e *Event) int {
 
 // pieDrawDisk is draw_disk_shaded (unshaded): an annulus sector as one
 // even-odd polygon (y-up, like BL).
-func pieDrawDisk(cx, cy, start, angle, rIn, rOut float32, c [4]float32) {
+func (rd *Renderer) pieDrawDisk(cx, cy, start, angle, rIn, rOut float32, c [4]float32) {
 	const subd = 40
 	pts := make([][2]float32, 2*(subd+1))
 	for i := 0; i <= subd; i++ {
@@ -961,7 +963,7 @@ func pieDrawDisk(cx, cy, start, angle, rIn, rOut float32, c [4]float32) {
 		pts[i] = [2]float32{cx + rOut*ca, cy - rOut*sa}
 		pts[2*subd+1-i] = [2]float32{cx + rIn*ca, cy - rIn*sa}
 	}
-	Active.R.Polygon(pts, c)
+	rd.R.Polygon(pts, c)
 }
 
 func piePress(n *Node, e *Event) int {
@@ -1074,7 +1076,7 @@ func pieAccelIndex(text string, accel byte) int {
 	return strings.IndexByte(text, accel)
 }
 
-func pieDraw(n *Node) {
+func (rd *Renderer) pieDraw(n *Node) {
 	pd := pieDataOf(n)
 	if pd == nil {
 		return
@@ -1085,7 +1087,7 @@ func pieDraw(n *Node) {
 	// the pointer direction's sector in inner_sel, outline circles.
 	rIn, rOut := pieThreshold(), (12+7)*scaleFac
 	c = RGBA(activeTheme.PieMenu.Inner)
-	pieDrawDisk(pd.cx, pd.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
+	rd.pieDrawDisk(pd.cx, pd.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 	if pd.dirValid {
 		mask := 0
 		for i := range pd.menu.all {
@@ -1099,20 +1101,20 @@ func pieDraw(n *Node) {
 		}
 		angle := float32(math.Atan2(float64(pd.dir[1]), float64(pd.dir[0])))
 		c = RGBA(activeTheme.PieMenu.InnerSel)
-		pieDrawDisk(pd.cx, pd.cy, angle-rng/2, rng, rIn, rOut, c)
+		rd.pieDrawDisk(pd.cx, pd.cy, angle-rng/2, rng, rIn, rOut, c)
 	}
 	c = RGBA(activeTheme.PieMenu.Outline)
-	Active.R.Ellipse(pd.cx, pd.cy, rIn, rIn, 1, c)
-	Active.R.Ellipse(pd.cx, pd.cy, rOut, rOut, 1, c)
+	rd.R.Ellipse(pd.cx, pd.cy, rIn, rIn, 1, c)
+	rd.R.Ellipse(pd.cx, pd.cy, rOut, rOut, 1, c)
 	if pd.menu.title != "" {
 		// LayoutRootPieMenu: the title bottom at threshold + 9 above the center
-		tw := TextWidth(pd.menu.title, false) + 2*float32(Pad())
+		tw := rd.TextWidth(pd.menu.title, false) + 2*float32(Pad())
 		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*scaleFac-uu), int(tw), int(uu))
-		WidgetMenuBack(tr, CnrAll)
-		TextIn(tr, pd.menu.title, activeTheme.MenuBack.Text, AlignCenter, false)
+		rd.WidgetMenuBack(tr, CnrAll)
+		rd.TextIn(tr, pd.menu.title, activeTheme.MenuBack.Text, AlignCenter, false)
 	}
 	for i := range pd.menu.all {
-		r := pieItemRect(n, i)
+		r := rd.pieItemRect(n, i)
 		it := &pd.menu.all[i]
 		st := 0
 		if i == n.Hot {
@@ -1135,11 +1137,11 @@ func pieDraw(n *Node) {
 			w.TextSel[3] = uint8(float32(w.TextSel[3]) * n.Anim)
 			w.Outline[3] = uint8(float32(w.Outline[3]) * n.Anim)
 		} else {
-			Shadow(r, WidgetRadius(&w))
+			rd.ShadowRect(r, WidgetRadius(&w))
 		}
 		wr := r
-		WidgetBut(&w, wr, 0, CnrAll)
-		TextUnderline(pieAccelIndex(it.Text, pd.accel[i]))
+		rd.WidgetBut(&w, wr, 0, CnrAll)
+		rd.TextUnderline(pieAccelIndex(it.Text, pd.accel[i]))
 		if it.Icon != 0 && it.Text != "" {
 			// BUT_ICON_LEFT pie item (widget_draw_text_icon)
 			is := float32(IconSize())
@@ -1148,14 +1150,14 @@ func pieDraw(n *Node) {
 			if it.Enabled == 0 {
 				alpha = 0.5
 			}
-			Icon(it.Icon, x0+4*scaleFac+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+			rd.Icon(it.Icon, x0+4*scaleFac+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 			tr := r
 			tr.Xmin = int(x0 + is + 2*scaleFac)
-			TextIn(tr, it.Text, w.Text, AlignCenter, false)
+			rd.TextIn(tr, it.Text, w.Text, AlignCenter, false)
 		} else {
-			TextIcon(r, it.Text, it.Icon, w.Text, AlignCenter, it.Enabled != 0)
+			rd.TextIcon(r, it.Text, it.Icon, w.Text, AlignCenter, it.Enabled != 0)
 		}
-		TextUnderline(-1)
+		rd.TextUnderline(-1)
 	}
 }
 
@@ -1214,7 +1216,7 @@ func init() {
 		A11yRole: RoleMenu,
 		A11yItem: a11yMenuItem, A11yDo: a11yMenuDo,
 		Flags: ClsInteractive | ClsPopup,
-		Free:  menuFree, Measure: menuMeasure, Draw: menuDraw,
+		Free:  menuFree, Measure: (*Renderer).menuMeasure, Draw: (*Renderer).menuDraw,
 		Press: menuPress, Release: menuRelease, Move: menuMove, Key: menuKey,
 	}
 	RegisterClass(menuClass)
@@ -1223,7 +1225,7 @@ func init() {
 		Name:     "pie",
 		A11yRole: RoleMenu,
 		Flags:    ClsInteractive | ClsPopup, AnimTime: pieAnimationTimeS,
-		Free: pieFree, Arrange: pieArrange, Draw: pieDraw, Hit: pieHit,
+		Free: pieFree, Arrange: (*Renderer).pieArrange, Draw: (*Renderer).pieDraw, Hit: pieHit,
 		Press: piePress, Move: pieMove, Key: pieKey, KeyUp: pieKeyUp,
 	}
 	RegisterClass(pieClass)

@@ -144,7 +144,6 @@ func main() {
 		OnClose: func(any, *kit.Window) bool { return true },
 	})
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow() // layout: the menubutton gets its rect
 
 	W, H := win.GetSize()

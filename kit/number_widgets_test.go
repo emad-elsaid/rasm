@@ -199,23 +199,23 @@ func TestNumberAndSliderDraw(t *testing.T) {
 	num := NewNode("number")
 	num.Value = 3.5
 	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
-	num.Class.Draw(num)
+	num.Class.Draw(testRD, num)
 	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
 		"the number field's inner color")
 
 	sl := NewNode("slider")
 	sl.Value = 0.5
 	sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
-	sl.Class.Draw(sl)
+	sl.Class.Draw(testRD, sl)
 	require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+10, sl.Y+3), "the filled half")
 	require.Equal(t, uint32(0x00545454), pixel(r, sl.X+90, sl.Y+3), "the empty half")
 
 	// the widget clamps the factor: past the range draws a full bar
 	sl.Value = 2
-	sl.Class.Draw(sl)
+	sl.Class.Draw(testRD, sl)
 	require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+90, sl.Y+3))
 	sl.Value = -1
-	sl.Class.Draw(sl)
+	sl.Class.Draw(testRD, sl)
 	require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
 }
 

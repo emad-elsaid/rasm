@@ -15,17 +15,26 @@ const (
 	tipMaxWidth = 600
 )
 
+// ctxRenderer is a context's frame renderer; a fresh one measures before
+// the first frame has begun.
+func ctxRenderer(ctx *Context) *Renderer {
+	if ctx != nil && ctx.RD != nil {
+		return ctx.RD
+	}
+	return NewRenderer()
+}
+
 // tipWrapLen is tip_wrap_len: bytes of the next wrapped line (Typographical |
 // HardLimit): break at the last space that fits, else inside the word at a
 // UTF-8 boundary.
-func tipWrapLen(s string, maxw float32) int {
-	if TextWidth(s, false) <= maxw {
+func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
+	if rd.TextWidth(s, false) <= maxw {
 		return len(s)
 	}
 	brk := -1
 	for i := 1; i < len(s); i++ {
 		if s[i] == ' ' {
-			if TextWidth(s[:i], false) > maxw {
+			if rd.TextWidth(s[:i], false) > maxw {
 				break
 			}
 			brk = i
@@ -43,7 +52,7 @@ func tipWrapLen(s string, maxw float32) int {
 		for k < len(s) && s[k]&0xC0 == 0x80 {
 			k++
 		}
-		if TextWidth(s[:k], false) > maxw {
+		if rd.TextWidth(s[:k], false) > maxw {
 			break
 		}
 		i = k
@@ -55,12 +64,12 @@ func tipWrapLen(s string, maxw float32) int {
 // tooltipText lays out (and with `r`, draws) the tooltip text. The first
 // line uses the theme's text color, later lines a value color blended 20%
 // toward the background. Returns the text height; width in rw.
-func tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
+func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	s := ""
 	if ctx.TipNode != nil {
 		s = ctx.TipNode.Desc
 	}
-	h := LineHeight()
+	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	wrap := fmaxf(h, fminf(tipMaxWidth*scaleFac, float32(ctx.WinW)-padX))
 	var value [4]uint8
@@ -79,15 +88,15 @@ func tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 		}
 		p := line
 		for {
-			n := tipWrapLen(p, wrap)
-			w = fmaxf(w, TextWidth(p[:n], false))
+			n := rd.tipWrapLen(p, wrap)
+			w = fmaxf(w, rd.TextWidth(p[:n], false))
 			if r != nil {
 				lr := R(r.Xmin, int(float32(r.Ymin)+0.5*padY+y), r.W(), int(h))
 				color := value
 				if para == 0 {
 					color = activeTheme.Tooltip.Text
 				}
-				TextOut(float32(r.Xmin)+0.5*padX, TextBaseline(lr), p[:n], color, false)
+				rd.TextOut(float32(r.Xmin)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
 			}
 			y += h
 			p = p[n:]
@@ -120,9 +129,10 @@ func TooltipRect(ctx *Context, r *Rect) {
 		*r = Rect{}
 		return
 	}
+	rd := ctxRenderer(ctx)
 	var fontw float32
-	fonth := tooltipText(ctx, nil, &fontw)
-	h := LineHeight()
+	fonth := rd.tooltipText(ctx, nil, &fontw)
+	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	br := ctx.TipNode.nodeRect()
 	initX := float32(ctx.TipX)
@@ -143,13 +153,13 @@ func TooltipRect(ctx *Context, r *Rect) {
 }
 
 // drawTooltip is draw_tooltip.
-func drawTooltip(ctx *Context) {
+func (rd *Renderer) drawTooltip(ctx *Context) {
 	if ctx.TipShown == 0 || ctx.TipNode == nil || ctx.TipNode.Desc == "" {
 		return
 	}
 	r := ctx.TipRect
-	WidgetTooltipBack(r)
-	tooltipText(ctx, &r, nil)
+	rd.WidgetTooltipBack(r)
+	rd.tooltipText(ctx, &r, nil)
 }
 
 // openPopupTooltip is bk_open_popup's tooltip step. Unlike hide_tooltip it

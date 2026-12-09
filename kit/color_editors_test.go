@@ -324,7 +324,7 @@ func TestRampDraw(t *testing.T) {
 	r := drawRig(260, 120)
 	ramp := NewNode("ramp")
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
-	ramp.Class.Draw(ramp)
+	ramp.Class.Draw(testRD, ramp)
 
 	bh := bandH()
 	require.Greater(t, bh, 0)
@@ -353,7 +353,7 @@ func TestCurveDraw(t *testing.T) {
 	r := drawRig(260, 220)
 	curve := NewNode("curve")
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
-	curve.Class.Draw(curve)
+	curve.Class.Draw(testRD, curve)
 
 	back := RGBA(activeTheme.Curve.Inner)
 	// above the identity curve is the backdrop, below it the fill
@@ -374,7 +374,7 @@ func TestNormalDraw(t *testing.T) {
 	r := drawRig(160, 160)
 	n := NewNode("normal")
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 
 	cx, cy, rad := normalGeom(n)
 	center := lum(r, int(cx), int(cy))
@@ -390,7 +390,7 @@ func TestHistogramDraw(t *testing.T) {
 	h := NewNode("histogram")
 	h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 	HistogramSet(h, []float32{0, 1, 0.5}, 3, 1)
-	h.Class.Draw(h)
+	h.Class.Draw(testRD, h)
 
 	// the middle bin is the peak: bright at the top, dark above the
 	// left segment
@@ -409,7 +409,7 @@ func TestHistogramDraw(t *testing.T) {
 		0, 1, 0,
 		0, 0, 1,
 	}, 3, 3)
-	h3.Class.Draw(h3)
+	h3.Class.Draw(testRD, h3)
 	leftPeak := pixel(r3, 14, 16)
 	rightPeak := pixel(r3, 205, 20)
 	require.Greater(t, int((leftPeak>>16)&0xff), int(leftPeak&0xff)+20)
@@ -421,25 +421,25 @@ func TestColorEditorMeasures(t *testing.T) {
 	u := Unit()
 	ramp := NewNode("ramp")
 	require.Equal(t, RoleGroup, ramp.Class.A11yRole)
-	w, h := Natural(ramp)
+	w, h := Natural(ramp, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, int(math.Round(1.6*float64(u))), h)
 
 	curve := NewNode("curve")
 	require.Equal(t, RoleGroup, curve.Class.A11yRole)
-	w, h = Natural(curve)
+	w, h = Natural(curve, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 8*u, h)
 
 	normal := NewNode("normal")
 	require.Equal(t, RoleGroup, normal.Class.A11yRole)
-	w, h = Natural(normal)
+	w, h = Natural(normal, testRD)
 	require.Equal(t, 4*u, w)
 	require.Equal(t, 4*u, h)
 
 	hist := NewNode("histogram")
 	require.Equal(t, RoleImage, hist.Class.A11yRole)
-	w, h = Natural(hist)
+	w, h = Natural(hist, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 5*u, h)
 }

@@ -119,7 +119,6 @@ func main() {
 	}
 	defer win.Free()
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 
 	// hover the fifth list row, then draw again

@@ -35,9 +35,10 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
-// renderGate serializes frames: the kit's draw state (Active, clip stack) is
-// process-global. It is reentrant per goroutine so a frame callback can pump
-// a modal window (FileDialog) without deadlocking.
+// renderGate serializes frames: the kit's animation timeline and image
+// cache are still process-global, so frames interleave through one lock.
+// It is reentrant per goroutine so a frame callback can pump a modal
+// window (FileDialog) without deadlocking.
 var renderGate struct {
 	mu    sync.Mutex
 	cond  *sync.Cond
@@ -88,23 +89,17 @@ func renderUnlock() {
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 	renderLock()
 	defer renderUnlock()
-	outer := Active
-	outerN := clipN
-	outerStack := clipStack
-	defer func() { // a nested frame restores its caller's draw state
-		Active = outer
-		clipN = outerN
-		clipStack = outerStack
-		clipApply()
-	}()
+	outer := ctx.RD
+	ctx.RD = NewRenderer()
+	ctx.RD.Ctx = ctx
+	defer func() { ctx.RD = outer }() // a nested frame restores its caller's state
 	regions := ctx.renderFrame(r, w, h, full)
 	ctx.Raster = r
 	return regions
 }
 
 func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
-	Active.R = r
-	Active.Ctx = ctx
+	ctx.RD.BeginFrame(r, w, h)
 	ctx.Raster = r
 	ImageTick() // the C polls/tick images before the frame; waiters are damaged
 	if !AnimHostClock() {
@@ -190,31 +185,32 @@ func rectUnion(a, b Rect) Rect {
 // clip, the header, the region scrollbar, the popups.
 func (ctx *Context) drawRegion(rect Rect) {
 	w, h := ctx.WinW, ctx.WinH
-	ClipReset(w, h)
-	ClipPush(rect.Xmin, rect.Ymin, rect.W(), rect.H())
-	if Active.R.Alpha() { // a transparent window: no region background
-		Active.R.Clear(rect.Xmin, rect.Ymin, rect.W(), rect.H())
+	rd := ctx.RD
+	rd.ClipReset(w, h)
+	rd.ClipPush(rect.Xmin, rect.Ymin, rect.W(), rect.H())
+	if rd.R.Alpha() { // a transparent window: no region background
+		rd.R.Clear(rect.Xmin, rect.Ymin, rect.W(), rect.H())
 	} else if ctx.Root == nil || ctx.Root.Flags&NFOpaque == 0 {
-		Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), activeTheme.RegionBg)
+		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), activeTheme.RegionBg)
 	}
 	top := ctx.HeaderH
-	ClipPush(0, top, w, h-top)
+	rd.ClipPush(0, top, w, h-top)
 	if ctx.Root != nil {
-		DrawTree(ctx.Root)
+		DrawTree(ctx.Root, rd)
 	}
-	ClipPop()
+	rd.ClipPop()
 	if ctx.Header != nil {
-		DrawTree(ctx.Header)
+		DrawTree(ctx.Header, rd)
 	}
 	if ctx.ContentH > h-top { // region scrollbar
 		track, thumb := ctx.regionScrollRects()
-		ScrollerDraw(track, thumb, ctx.ScrollAlpha, false)
+		rd.ScrollerDraw(track, thumb, ctx.ScrollAlpha, false)
 	}
 	for _, p := range ctx.Popups {
-		DrawTree(p)
+		DrawTree(p, rd)
 	}
-	drawTooltip(ctx)
-	ClipReset(w, h)
+	rd.drawTooltip(ctx)
+	rd.ClipReset(w, h)
 }
 
 // checkDamage is check_damage: BUI_CHECK_DAMAGE=1 redraws a partial
@@ -265,7 +261,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 }
 
 // ScrollerDraw is bk_scroller_draw: view2d_scrollers_draw_ex's alpha.
-func ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
+func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 	alphaFac := (float32(alpha)/255.0)*(1.0-0.4) + 0.4
 	wc := activeTheme.Scroll
 	if wc.Inner[3] == 0 {
@@ -275,7 +271,7 @@ func ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 	}
 	wc.Item[3] = uint8(float32(wc.Item[3]) * alphaFac)
 	wc.Outline[3] = 0 // also disables the emboss
-	WidgetScroll(&wc, track, thumb, pressed)
+	rd.WidgetScroll(&wc, track, thumb, pressed)
 }
 
 func (ctx *Context) regionScrollRects() (track, thumb Rect) {

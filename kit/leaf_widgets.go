@@ -42,9 +42,9 @@ func buttonClick(n *Node) {
 
 // -- progress ----------------------------------------------------------
 
-func progressMeasure(n *Node) (int, int) { return 6 * Unit(), Unit() }
+func (rd *Renderer) progressMeasure(n *Node) (int, int) { return 6 * Unit(), Unit() }
 
-func progressDraw(n *Node) {
+func (rd *Renderer) progressDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	st := 0
 	if !n.Enabled() {
@@ -52,15 +52,15 @@ func progressDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Progress, st)
-	WidgetProgress(&w, r, n.Corners, float32(n.Factor))
+	rd.WidgetProgress(&w, r, n.Corners, float32(n.Factor))
 	if n.Text != "" {
-		TextIn(r, n.Text, w.Text, AlignCenter, false)
+		rd.TextIn(r, n.Text, w.Text, AlignCenter, false)
 	}
 }
 
 // -- button ------------------------------------------------------------
 
-func buttonMeasure(n *Node) (int, int) {
+func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 	if iw, ih, ok := nodeImageSize(n); ok { // Tk Button(image=): the image replaces the text
 		return iw + Pad(), maxi(Unit(), ih+Pad()/2)
 	}
@@ -70,7 +70,7 @@ func buttonMeasure(n *Node) (int, int) {
 	}
 	w := Unit()
 	if s != "" {
-		w = maxi(int(ContentWidth(s, n.Icon, false))+2*Unit(), 3*Unit())
+		w = maxi(int(rd.ContentWidth(s, n.Icon, false))+2*Unit(), 3*Unit())
 	}
 	return w, Unit()
 }
@@ -95,14 +95,14 @@ func buttonKey(n *Node, e *Event) int {
 	return 0
 }
 
-func drawFlatOrEmbossed(n *Node, w *WCol, r Rect, st int) {
+func (rd *Renderer) drawFlatOrEmbossed(n *Node, w *WCol, r Rect, st int) {
 	// EmbossType::None draws no backdrop; hover shows in the icon's alpha
 	if n.Flags&NFEmboss != 0 {
-		WidgetBut(w, r, st, n.Corners)
+		rd.WidgetBut(w, r, st, n.Corners)
 	}
 }
 
-func buttonDraw(n *Node) {
+func (rd *Renderer) buttonDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	st := stateOf(n)
 	if n.Pressed() {
@@ -110,16 +110,16 @@ func buttonDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Regular, st)
-	drawFlatOrEmbossed(n, &w, r, st)
+	rd.drawFlatOrEmbossed(n, &w, r, st)
 	if nodeImageRef(n) != nil { // button_draw: the image path even before its size is known
-		nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		rd.nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
 		return
 	}
 	col := activeTheme.Text
 	if n.Flags&NFEmboss != 0 {
 		col = w.Text
 	}
-	TextIcon(r, n.Text, n.Icon, col, AlignCenter, n.Enabled())
+	rd.TextIcon(r, n.Text, n.Icon, col, AlignCenter, n.Enabled())
 }
 
 func alphaOr(n *Node, on, off float32) float32 {
@@ -181,15 +181,15 @@ func boolRelease(n *Node, e *Event) int {
 	return 1
 }
 
-func checkboxMeasure(n *Node) (int, int) {
+func (rd *Renderer) checkboxMeasure(n *Node) (int, int) {
 	w := iround(0.7 * float32(Unit())) // the box alone
 	if n.Label != "" {
-		w = Unit() + int(TextWidth(n.Label, false)) + Pad()
+		w = Unit() + int(rd.TextWidth(n.Label, false)) + Pad()
 	}
 	return w, Unit()
 }
 
-func checkboxDraw(n *Node) {
+func (rd *Renderer) checkboxDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	st := stateOf(n)
 	if n.Value != 0 {
@@ -197,16 +197,16 @@ func checkboxDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Option, st)
-	WidgetOptionbut(&w, &r, st)
+	rd.WidgetOptionbut(&w, &r, st)
 	tc := w.Text // widget_state: text_sel when checked
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
 	// widget_optionbut set the text space; BUT_NO_TEXT_PADDING: nothing more
-	TextInPad(r, n.Label, tc, AlignLeft, false, 0)
+	rd.TextInPad(r, n.Label, tc, AlignLeft, false, 0)
 }
 
-func toggleDraw(n *Node) {
+func (rd *Renderer) toggleDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	st := stateOf(n)
 	on := n.Value != 0
@@ -215,7 +215,7 @@ func toggleDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Toggle, st)
-	drawFlatOrEmbossed(n, &w, r, st)
+	rd.drawFlatOrEmbossed(n, &w, r, st)
 	icon := n.Icon
 	if on && n.IconOn != 0 {
 		icon = n.IconOn
@@ -232,18 +232,18 @@ func toggleDraw(n *Node) {
 	alpha := alphaOr(n, 1, 0.5)
 	if icon != 0 && n.Label == "" {
 		if dim {
-			Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, &tc, alpha, 0)
+			rd.Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, &tc, alpha, 0)
 		} else {
-			Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+			rd.Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 		}
 	} else {
-		TextIcon(r, n.Label, icon, tc, AlignCenter, n.Enabled())
+		rd.TextIcon(r, n.Label, icon, tc, AlignCenter, n.Enabled())
 	}
 }
 
-func decoratorMeasure(n *Node) (int, int) { return Unit(), Unit() }
+func (rd *Renderer) decoratorMeasure(n *Node) (int, int) { return Unit(), Unit() }
 
-func decoratorDraw(n *Node) {
+func (rd *Renderer) decoratorDraw(n *Node) {
 	name := "DECORATE"
 	if n.Value != 0 {
 		name = "DECORATE_KEYFRAME"
@@ -255,10 +255,10 @@ func decoratorDraw(n *Node) {
 		c[3] = uint8(255 * 0.4)
 	}
 	if n.Value != 0 {
-		Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, nil,
+		rd.Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, nil,
 			alphaOr(n, 1, 0.5), 0)
 	} else {
-		Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, &c,
+		rd.Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, &c,
 			alphaOr(n, 1, 0.5), 0)
 	}
 }
@@ -267,11 +267,11 @@ var buttonClass *Class
 
 func init() {
 	RegisterClass(&Class{
-		Name: "progress", A11yRole: RoleProgress, Measure: progressMeasure, Draw: progressDraw,
+		Name: "progress", A11yRole: RoleProgress, Measure: (*Renderer).progressMeasure, Draw: (*Renderer).progressDraw,
 	})
 	buttonClass = &Class{
 		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive,
-		Measure: buttonMeasure, Draw: buttonDraw,
+		Measure: (*Renderer).buttonMeasure, Draw: (*Renderer).buttonDraw,
 		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
 	}
 	RegisterClass(buttonClass)
@@ -283,13 +283,13 @@ func init() {
 		c.ToText, c.FromText = boolToText, boolFromText
 		c.Step, c.Reset, c.Activate = boolStep, boolReset, boolToggle
 	}
-	cb := &Class{Name: "checkbox", A11yRole: RoleCheckbox, Measure: checkboxMeasure, Draw: checkboxDraw}
+	cb := &Class{Name: "checkbox", A11yRole: RoleCheckbox, Measure: (*Renderer).checkboxMeasure, Draw: (*Renderer).checkboxDraw}
 	boolCommon(cb)
 	RegisterClass(cb)
-	tg := &Class{Name: "toggle", A11yRole: RoleButton, Measure: buttonMeasure, Draw: toggleDraw}
+	tg := &Class{Name: "toggle", A11yRole: RoleButton, Measure: (*Renderer).buttonMeasure, Draw: (*Renderer).toggleDraw}
 	boolCommon(tg)
 	RegisterClass(tg)
-	dc := &Class{Name: "decorator", A11yRole: RoleButton, Measure: decoratorMeasure, Draw: decoratorDraw}
+	dc := &Class{Name: "decorator", A11yRole: RoleButton, Measure: (*Renderer).decoratorMeasure, Draw: (*Renderer).decoratorDraw}
 	boolCommon(dc)
 	dc.ContextItems = func(n *Node) []MenuItem { return nil }
 	RegisterClass(dc)

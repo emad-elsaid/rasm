@@ -49,12 +49,12 @@ func TestButtonClick(t *testing.T) {
 func TestButtonMeasure(t *testing.T) {
 	b := NewNode("button")
 	b.Text = "Hi"
-	w, h := Natural(b)
+	w, h := Natural(b, testRD)
 	require.Equal(t, Unit(), h)
 	require.GreaterOrEqual(t, w, 3*Unit())
 
 	empty := NewNode("button")
-	w, _ = Natural(empty)
+	w, _ = Natural(empty, testRD)
 	require.Equal(t, Unit(), w)
 }
 
@@ -81,12 +81,12 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	// checked and unchecked boxes draw different colors
 	cb.SetValue(1)
 	ctx.Layout()
-	DrawTree(root)
+	DrawTree(root, testRD)
 	whites := func() int {
 		n := 0
 		for y := cb.Y; y < cb.Y+cb.H; y++ {
 			for x := cb.X; x < cb.X+cb.H; x++ {
-				if pixel(Active.R, x, y)&0xFF > 200 {
+				if pixel(testRD.R, x, y)&0xFF > 200 {
 					n++
 				}
 			}
@@ -95,7 +95,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	}
 	checked := whites() // the white checkmark
 	cb.SetValue(0)
-	DrawTree(root)
+	DrawTree(root, testRD)
 	unchecked := whites()
 	require.Greater(t, checked, unchecked)
 }
@@ -107,18 +107,18 @@ func TestToggleDrawsSelection(t *testing.T) {
 	tg.Value = 1
 	root.Add(tg)
 	ctx.Layout()
-	DrawTree(root)
-	sel := pixel(Active.R, tg.X+tg.W-4, tg.Y+tg.H/2)
+	DrawTree(root, testRD)
+	sel := pixel(testRD.R, tg.X+tg.W-4, tg.Y+tg.H/2)
 	tg.SetValue(0)
-	DrawTree(root)
-	unsel := pixel(Active.R, tg.X+tg.W-4, tg.Y+tg.H/2)
+	DrawTree(root, testRD)
+	unsel := pixel(testRD.R, tg.X+tg.W-4, tg.Y+tg.H/2)
 	// selected toggles use inner_sel (blue-ish in the dark theme)
 	require.NotEqual(t, sel, unsel)
 }
 
 func TestDecoratorMeasure(t *testing.T) {
 	d := NewNode("decorator")
-	w, h := Natural(d)
+	w, h := Natural(d, testRD)
 	require.Equal(t, Unit(), w)
 	require.Equal(t, Unit(), h)
 }
@@ -128,7 +128,7 @@ func TestProgressDrawsBar(t *testing.T) {
 	p := NewNode("progress")
 	p.Factor = 0.5
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
-	p.Class.Draw(p)
+	p.Class.Draw(testRD, p)
 	fill := RGBA(activeTheme.Progress.Item)
 	px := pixel(r, 10, 10)
 	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
@@ -145,7 +145,7 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		SetNodeImageSource(n, "/nonexistent/button.png", FitContain)
 		r := drawRig(80, 24)
-		n.Class.Draw(n)
+		n.Class.Draw(testRD, n)
 		return append([]uint32(nil), r.Pixels()...)
 	}
 	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")

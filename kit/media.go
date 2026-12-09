@@ -313,7 +313,7 @@ func nodeVideo(n *Node) *Video {
 
 // -- the "video" node (video.c) ---------------------------------------
 
-func videoMeasure(n *Node) (int, int) {
+func (rd *Renderer) videoMeasure(n *Node) (int, int) {
 	if w, h, ok := nodeImageSize(n); ok {
 		return w, h
 	}
@@ -349,9 +349,9 @@ func videoFormatTime(t float64) string {
 	return itoa(s/60) + ":" + itoa(sec)
 }
 
-func videoDraw(n *Node) {
+func (rd *Renderer) videoDraw(n *Node) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	imageRefDraw(nodeImageRef(n), n.ImageFit, 0, box, alphaOr(n, 1, 0.5))
+	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, 0, box, alphaOr(n, 1, 0.5))
 	rb, rs, ra, ok := videoControlsRects(n)
 	if !ok {
 		return
@@ -364,13 +364,13 @@ func videoDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Regular, st)
-	WidgetBut(&w, rb, 0, CnrAll)
+	rd.WidgetBut(&w, rb, 0, CnrAll)
 	playing := state == VideoPlaying || (v.scrubbing && v.resume)
 	name := "PLAY"
 	if playing {
 		name = "PAUSE"
 	}
-	Icon(IconsLookup(name), float32(rb.Xmin)+float32(rb.W())*0.5,
+	rd.Icon(IconsLookup(name), float32(rb.Xmin)+float32(rb.W())*0.5,
 		float32(rb.Ymin)+float32(rb.H())*0.5, &w.Text, 1, 0)
 	dur, t := VideoDuration(v), VideoTime(v)
 	sel := 0
@@ -382,16 +382,16 @@ func videoDraw(n *Node) {
 	if dur > 0 {
 		factor = float32(clampf64(t/dur, 0, 1))
 	}
-	WidgetNumslider(&w, &rs, 0, CnrAll, factor)
-	TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
+	rd.WidgetNumslider(&w, &rs, 0, CnrAll, factor)
+	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
 	if ra.W() > 0 {
 		WidgetState(&w, &activeTheme.Regular, st)
-		WidgetBut(&w, ra, 0, CnrAll)
+		rd.WidgetBut(&w, ra, 0, CnrAll)
 		icon := "PLAY_SOUND"
 		if v.muted {
 			icon = "MUTE_IPO_ON"
 		}
-		Icon(IconsLookup(icon), float32(ra.Xmin)+float32(ra.W())*0.5,
+		rd.Icon(IconsLookup(icon), float32(ra.Xmin)+float32(ra.W())*0.5,
 			float32(ra.Ymin)+float32(ra.H())*0.5, &w.Text, 1, 0)
 	}
 }
@@ -466,7 +466,7 @@ func videoKey(n *Node, e *Event) int {
 }
 
 var videoClass = &Class{Name: "video", A11yRole: RoleVideo, Flags: ClsInteractive,
-	Measure: videoMeasure, Draw: videoDraw, Press: videoPress, Drag: videoDrag,
+	Measure: (*Renderer).videoMeasure, Draw: (*Renderer).videoDraw, Press: videoPress, Drag: videoDrag,
 	Release: videoRelease, Key: videoKey}
 
 func init() { RegisterClass(videoClass) }

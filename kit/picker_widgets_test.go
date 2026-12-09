@@ -56,23 +56,23 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	dd.Items.V = []string{"Alpha", "Beta"}
 	dd.ItemIcons = []int{0, IconsLookup("CHECKMARK")}
 	dd.Label = "Mode"
-	w, h := Natural(dd)
-	widest := ContentWidth("Beta", dd.ItemIcons[1], false)
-	expected := int(widest + TextWidth("Mode", false) + TextWidth(": ", false) + 2.5*float32(Unit()))
+	w, h := Natural(dd, testRD)
+	widest := testRD.ContentWidth("Beta", dd.ItemIcons[1], false)
+	expected := int(widest + testRD.TextWidth("Mode", false) + testRD.TextWidth(": ", false) + 2.5*float32(Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.Equal(t, Unit(), h)
 
 	iconOnly := NewNode("dropdown")
 	iconOnly.Flags |= NFIconOnly
 	iconOnly.Items.V = []string{"A"}
-	w, h = Natural(iconOnly)
+	w, h = Natural(iconOnly, testRD)
 	require.Equal(t, int(1.6*float32(Unit())), w)
 	require.Equal(t, Unit(), h)
 
 	r := drawRig(160, 40)
 	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, Unit()
 	dd.Value = 1
-	dd.Class.Draw(dd)
+	dd.Class.Draw(testRD, dd)
 	ink := 0
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X; x < dd.X+dd.W/2; x++ {
@@ -143,16 +143,16 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	ctx.Layout()
 	e.X, e.Y, e.W, e.H = 10, 10, 90, Unit()
 
-	w, h := e.Class.Measure(e)
+	w, h := e.Class.Measure(testRD, e)
 	expected := 0
 	for i := range e.Items.V {
-		expected += pickerEnumSegW(e, i)
+		expected += testRD.pickerEnumSegW(e, i)
 	}
 	require.Equal(t, expected, w)
 	require.Equal(t, Unit(), h)
 
 	// horizontal segments split the width evenly
-	s0, s1, s2 := pickerEnumSegment(e, 0), pickerEnumSegment(e, 1), pickerEnumSegment(e, 2)
+	s0, s1, s2 := testRD.pickerEnumSegment(e, 0), testRD.pickerEnumSegment(e, 1), testRD.pickerEnumSegment(e, 2)
 	require.Equal(t, 10, s0.Xmin)
 	require.Equal(t, s0.Xmax, s1.Xmin)
 	require.Equal(t, s1.Xmax, s2.Xmin)
@@ -177,8 +177,8 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	ev.Flags |= NFVertical
 	ev.Label = "Mode"
 	ev.Items.V = []string{"A", "B"}
-	vw, vh := Natural(ev)
-	require.GreaterOrEqual(t, vw, int(TextWidth("Mode", false)))
+	vw, vh := Natural(ev, testRD)
+	require.GreaterOrEqual(t, vw, int(testRD.TextWidth("Mode", false)))
 	require.Equal(t, 2*Unit()+Unit(), vh)
 }
 
@@ -187,12 +187,12 @@ func TestSwatchMeasureHexAndDraw(t *testing.T) {
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
 	require.NotZero(t, sw.Flags&NFAlpha)
 
-	w, h := Natural(sw)
+	w, h := Natural(sw, testRD)
 	require.Equal(t, 3*Unit(), w)
 	require.Equal(t, Unit(), h)
 	sw.Label = "Color"
-	w, _ = sw.Class.Measure(sw)
-	require.Equal(t, int(TextWidth("Color", false))+2*Pad()+3*Unit(), w)
+	w, _ = sw.Class.Measure(testRD, sw)
+	require.Equal(t, int(testRD.TextWidth("Color", false))+2*Pad()+3*Unit(), w)
 
 	s, ok := sw.Class.ToText(sw)
 	require.True(t, ok)
@@ -221,7 +221,7 @@ func TestSwatchMeasureHexAndDraw(t *testing.T) {
 	sw.Color = [4]float32{1, 0, 0, 1}
 	sw.Label = ""
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
-	sw.Class.Draw(sw)
+	sw.Class.Draw(testRD, sw)
 	px := pixel(r, 48, 10)
 	require.Greater(t, (px>>16)&0xFF, uint32(240), "red channel")
 	require.Less(t, (px>>8)&0xFF, uint32(20), "green channel")
@@ -229,7 +229,7 @@ func TestSwatchMeasureHexAndDraw(t *testing.T) {
 	// half alpha: the right half shows the checker through the color
 	r = drawRig(96, 20)
 	sw.Color = [4]float32{1, 0, 0, 0.5}
-	sw.Class.Draw(sw)
+	sw.Class.Draw(testRD, sw)
 	dark := pixel(r, 52, 4)
 	light := pixel(r, 60, 4)
 	require.NotEqual(t, dark, light, "alpha checker cells differ")
@@ -245,7 +245,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	root.Add(p)
 	ctx.Layout()
 
-	w, h := Natural(p)
+	w, h := Natural(p, testRD)
 	require.Equal(t, Unit(), h)
 	require.GreaterOrEqual(t, w, 2*Unit())
 
@@ -258,11 +258,11 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	require.Zero(t, pop.Class.Flags&ClsPopup^ClsPopup)
 
 	// the panel measures around the body with its padding
-	pw, _ := Natural(pop)
+	pw, _ := Natural(pop, testRD)
 	require.GreaterOrEqual(t, pw, 10*Unit()+2*pickerPopoverPad())
 
 	// the panel's hit test finds the body, else itself
-	Arrange(pop, 0, 0, pw, Unit()+2*pickerPopoverPad())
+	Arrange(pop, 0, 0, pw, Unit()+2*pickerPopoverPad(), testRD)
 	require.NotNil(t, pop.Class.Hit(pop, 2, 2))
 
 	// a second press closes it and returns the body to its owner
@@ -273,7 +273,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	// the popover draws its text over a menubut backdrop
 	r := drawRig(160, 40)
 	p.X, p.Y, p.W, p.H = 10, 5, 90, Unit()
-	p.Class.DrawTree(p)
+	p.Class.DrawTree(testRD, p)
 	ink := 0
 	for y := p.Y; y < p.Y+p.H; y++ {
 		for x := p.X; x < p.X+p.W/2; x++ {
@@ -308,14 +308,14 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	require.Len(t, (*calls)[0].items, 2)
 	require.Equal(t, "Open", (*calls)[0].items[0].Text)
 
-	w, h := Natural(mb)
+	w, h := Natural(mb, testRD)
 	require.Equal(t, Unit(), h)
 	require.Greater(t, w, 2*Pad())
 
 	// the plain draw shows the centered label
 	r := drawRig(120, 40)
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, Unit()
-	mb.Class.Draw(mb)
+	mb.Class.Draw(testRD, mb)
 	ink := 0
 	for y := mb.Y; y < mb.Y+mb.H; y++ {
 		for x := mb.X; x < mb.X+mb.W; x++ {
@@ -331,7 +331,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	// hover paints the pulldown's selected inner color
 	ctx.Hover = mb
 	r = drawRig(120, 40)
-	mb.Class.Draw(mb)
+	mb.Class.Draw(testRD, mb)
 	hover := pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
@@ -376,22 +376,22 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	bar.Add(right)
 	ctx.Layout()
 
-	w, h := Natural(bar)
+	w, h := Natural(bar, testRD)
 	p := iround(0.2 * float32(Unit()))
-	fw, _ := Natural(file)
-	ew, _ := Natural(edit)
-	rw, _ := Natural(right)
+	fw, _ := Natural(file, testRD)
+	ew, _ := Natural(edit, testRD)
+	rw, _ := Natural(right, testRD)
 	require.Equal(t, fw+ew+rw+2*p, w)
 	require.Equal(t, Unit()+2*p, h)
 
-	Arrange(bar, 0, 0, 300, Unit()+2*p)
+	Arrange(bar, 0, 0, 300, Unit()+2*p, testRD)
 	require.Equal(t, p, file.X)
 	require.Equal(t, p+fw, edit.X)
 	require.Equal(t, 300-p-rw, right.X)
 	require.Equal(t, p, file.Y)
 
 	r := drawRig(300, 30)
-	bar.Class.Draw(bar)
+	bar.Class.Draw(testRD, bar)
 	px := pixel(r, bar.W/2, bar.H/2)
 	require.Equal(t, RGBA(activeTheme.HeaderBg), RGBA(pixelRGB(px)))
 }
@@ -413,7 +413,7 @@ func TestEnumVerticalMeasureAndPress(t *testing.T) {
 	en.Items.V = []string{"One", "Two", "Three"}
 	en.Flags |= NFVertical
 	en.Value = 2
-	w, h := Natural(en)
+	w, h := Natural(en, testRD)
 	require.Equal(t, 3*Unit(), h)
 	// a vertical press picks by y
 	en.X, en.Y, en.W, en.H = 0, 0, w, h
@@ -451,7 +451,7 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 	// the panel paints the menu background (its placement is the deferred part)
 	pp := ctx.Popups[0]
 	pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
-	pp.Class.Draw(pp)
+	pp.Class.Draw(testRD, pp)
 	bg := RGBA(activeTheme.MenuBack.Inner)
 	px := pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 	require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)

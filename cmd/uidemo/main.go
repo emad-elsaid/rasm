@@ -110,7 +110,6 @@ func main() {
 		OnClose: func(any, *kit.Window) bool { return true },
 	})
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 
 	if *dump != "" {
@@ -158,7 +157,7 @@ func main() {
 	check("progress track", progress.X+progress.W*9/10, progress.Y+progress.H/2, th.Progress.Inner)
 	check("checkbox selected", cb.X+kit.Unit()/2, cb.Y+cb.H/2, th.Option.InnerSel)
 
-	lw := int(kit.TextWidth("Color", false)) + 2*kit.Pad()
+	lw := int(kit.NewRenderer().TextWidth("Color", false)) + 2*kit.Pad()
 	swX := swatch.X + lw + (swatch.W-lw)/4
 	c := [4]float32{0.2, 0.5, 0.9, 1}
 	wantSwatch := [4]uint8{

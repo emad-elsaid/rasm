@@ -10,20 +10,20 @@ func scrollBarW() int {
 	return iround(0.45*float32(Unit()) + 2*Px())
 }
 
-func scrollContentH(n *Node) int {
+func (rd *Renderer) scrollContentH(n *Node) int {
 	if len(n.Kids) == 0 {
 		return 0
 	}
-	_, h := Natural(n.Kids[0])
+	_, h := Natural(n.Kids[0], rd)
 	return h
 }
 
-func scrollMax(n *Node) int { return maxi(0, scrollContentH(n)-n.H) }
+func (rd *Renderer) scrollMax(n *Node) int { return maxi(0, rd.scrollContentH(n)-n.H) }
 
-func scrollMeasure(n *Node) (int, int) {
+func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 	cw, ch := 0, 0
 	if len(n.Kids) > 0 {
-		cw, ch = Natural(n.Kids[0])
+		cw, ch = Natural(n.Kids[0], rd)
 	}
 	h := n.Rows * Unit()
 	if n.HeightUnits > 0 {
@@ -33,10 +33,10 @@ func scrollMeasure(n *Node) (int, int) {
 	return cw + scrollBarW(), h
 }
 
-func scrollArrange(n *Node) {
-	n.Scroll = clamp(n.Scroll, 0, scrollMax(n))
+func (rd *Renderer) scrollArrange(n *Node) {
+	n.Scroll = clamp(n.Scroll, 0, rd.scrollMax(n))
 	if len(n.Kids) > 0 {
-		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), maxi(n.H, scrollContentH(n)))
+		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), maxi(n.H, rd.scrollContentH(n)), rd)
 	}
 }
 
@@ -50,9 +50,9 @@ func scrollHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func scrollThumb(n *Node) (ty, th float32) {
-	ch := maxi(1, scrollContentH(n))
-	ms := scrollMax(n)
+func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
+	ch := maxi(1, rd.scrollContentH(n))
+	ms := rd.scrollMax(n)
 	th = fmaxf(float32(Unit()), float32(n.H)*fminf(1, float32(n.H)/float32(ch)))
 	frac := float32(0)
 	if ms != 0 {
@@ -61,8 +61,8 @@ func scrollThumb(n *Node) (ty, th float32) {
 	return float32(n.Y) + (float32(n.H)-th)*frac, th
 }
 
-func scrollSet(n *Node, v int) {
-	v = clamp(v, 0, scrollMax(n))
+func (rd *Renderer) scrollSet(n *Node, v int) {
+	v = clamp(v, 0, rd.scrollMax(n))
 	if v != n.Scroll {
 		n.Scroll = v
 		relayout(n)
@@ -70,19 +70,21 @@ func scrollSet(n *Node, v int) {
 }
 
 func scrollPress(n *Node, e *Event) int {
-	ty, th := scrollThumb(n)
+	rd := nodeRD(n)
+	ty, th := rd.scrollThumb(n)
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
 		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / fmaxf(1, float32(n.H)-th)
-		scrollSet(n, int(clampf(frac, 0, 1)*float32(scrollMax(n))))
+		rd.scrollSet(n, int(clampf(frac, 0, 1)*float32(rd.scrollMax(n))))
 	}
 	n.DragStart = float64(n.Scroll)
 	return 1
 }
 
 func scrollDrag(n *Node, e *Event) int {
-	_, th := scrollThumb(n)
+	rd := nodeRD(n)
+	_, th := rd.scrollThumb(n)
 	span := fmaxf(1, float32(n.H)-th)
-	scrollSet(n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(scrollMax(n))/float64(span)))
+	rd.scrollSet(n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
 	return 1
 }
 
@@ -90,32 +92,33 @@ func scrollWheel(n *Node, e *Event) int {
 	if e.Mods&Ctrl != 0 {
 		return 0
 	}
+	rd := nodeRD(n)
 	old := n.Scroll
 	px := e.WheelY // BK_scroll_px: the exact distance, else a step
 	step := e.Delta * Unit() * 2
 	if px != 0 {
 		step = ScrollTake(&n.WheelRem, px)
 	}
-	scrollSet(n, n.Scroll-step)
-	atEnd := ScrollAtEnd(n.Scroll, scrollMax(n), px)
+	rd.scrollSet(n, n.Scroll-step)
+	atEnd := ScrollAtEnd(n.Scroll, rd.scrollMax(n), px)
 	if atEnd {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
 	return boolInt(n.Scroll != old || (px != 0 && !atEnd))
 }
 
-func scrollDrawTree(n *Node) {
+func (rd *Renderer) scrollDrawTree(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
-	ClipPush(n.X, n.Y, n.W, n.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	if len(n.Kids) > 0 {
-		DrawTree(n.Kids[0])
+		DrawTree(n.Kids[0], rd)
 	}
-	ClipPop()
-	if scrollMax(n) > 0 {
-		ty, th := scrollThumb(n)
+	rd.ClipPop()
+	if rd.scrollMax(n) > 0 {
+		ty, th := rd.scrollThumb(n)
 		bw := scrollBarW()
 		w := activeTheme.Scroll
 		track := R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
@@ -123,7 +126,7 @@ func scrollDrawTree(n *Node) {
 		if n.Hovered() {
 			WidgetActiveColor(&w)
 		}
-		WidgetScroll(&w, track, slider, n.Pressed())
+		rd.WidgetScroll(&w, track, slider, n.Pressed())
 	}
 }
 
@@ -131,7 +134,7 @@ func scrollDrawTree(n *Node) {
 
 func sbVertical(n *Node) bool { return n.Flags&NFVertical != 0 }
 
-func sbMeasure(n *Node) (int, int) {
+func (rd *Renderer) sbMeasure(n *Node) (int, int) {
 	thick := maxi(8, iround(0.5*float32(Unit())))
 	if sbVertical(n) {
 		return thick, 2 * Unit()
@@ -227,7 +230,7 @@ func sbWheel(n *Node, e *Event) int {
 	return 1
 }
 
-func sbDraw(n *Node) {
+func (rd *Renderer) sbDraw(n *Node) {
 	track, thumb, _ := sbRects(n)
 	w := activeTheme.Scroll
 	if n.Hovered() || n.Pressed() {
@@ -236,9 +239,9 @@ func sbDraw(n *Node) {
 	full := n.Value <= 0 && n.Factor >= 1
 	none := Rect{}
 	if full {
-		WidgetScroll(&w, track, none, n.Pressed())
+		rd.WidgetScroll(&w, track, none, n.Pressed())
 	} else {
-		WidgetScroll(&w, track, thumb, n.Pressed())
+		rd.WidgetScroll(&w, track, thumb, n.Pressed())
 	}
 }
 
@@ -275,19 +278,19 @@ func init() {
 	tabsClass = &Class{
 		Name: "tabs", A11yRole: RoleTabList, Flags: ClsInteractive,
 		A11yItem: a11yTabsItem, A11yDo: a11yTabsDo,
-		Measure: tabsMeasure, Arrange: tabsArrange, Draw: tabsDraw, DrawTree: tabsDrawTree,
+		Measure: (*Renderer).tabsMeasure, Arrange: (*Renderer).tabsArrange, Draw: (*Renderer).tabsDraw, DrawTree: (*Renderer).tabsDrawTree,
 		Hit: tabsHit, Press: tabsPress, Move: tabsMove, Leave: tabsLeave, Wheel: tabsWheel,
 	}
 	RegisterClass(tabsClass)
 	RegisterClass(&Class{
 		Name: "sidetabs", A11yRole: RoleTabList, Flags: ClsInteractive,
-		Measure: sidetabsMeasure, Arrange: sidetabsArrange, Draw: sidetabsDraw,
+		Measure: (*Renderer).sidetabsMeasure, Arrange: (*Renderer).sidetabsArrange, Draw: (*Renderer).sidetabsDraw,
 		Hit: sidetabsHit, Press: sidetabsPress, Move: sidetabsMove, Leave: tabsLeave,
 		Wheel: sidetabsWheel,
 	})
 	RegisterClass(&Class{
 		Name: "scroll", Flags: ClsInteractive,
-		Measure: scrollMeasure, Arrange: scrollArrange, DrawTree: scrollDrawTree,
+		Measure: (*Renderer).scrollMeasure, Arrange: (*Renderer).scrollArrange, DrawTree: (*Renderer).scrollDrawTree,
 		Hit: scrollHit, Press: scrollPress, Drag: scrollDrag, Wheel: scrollWheel,
 	})
 	RegisterClass(&Class{
@@ -297,7 +300,7 @@ func init() {
 			n.Value = 0
 			n.Factor = 1
 		},
-		Measure: sbMeasure, Draw: sbDraw,
+		Measure: (*Renderer).sbMeasure, Draw: (*Renderer).sbDraw,
 		Press: sbPress, Drag: sbDrag, Wheel: sbWheel,
 		SetNum: ScrollbarSetNum, GetNum: ScrollbarGetNum,
 	})

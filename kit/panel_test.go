@@ -19,7 +19,7 @@ func TestPanelInitAndMeasure(t *testing.T) {
 
 	p.Text = "Header"
 	panelBody(p).Add(labelNode("content"))
-	w, h := Natural(p)
+	w, h := Natural(p, testRD)
 	require.Greater(t, w, 0)
 	require.Greater(t, h, panelHeaderH(p))
 	require.True(t, panelIsPanel(p))
@@ -37,19 +37,19 @@ func TestPanelToggle(t *testing.T) {
 	ctx.WinW, ctx.WinH = 200, 200
 	_ = ctx
 
-	Arrange(p, 0, 0, 200, 200)
+	Arrange(p, 0, 0, 200, 200, testRD)
 	panelSetOpen(p, false)
 	require.NotZero(t, p.Flags&NFCollapsed)
 	require.InDelta(t, 0.0, p.Value, 0)
-	Arrange(p, 0, 0, 200, 200)
+	Arrange(p, 0, 0, 200, 200, testRD)
 	require.Zero(t, panelBody(p).Flags&NFVisible)
 
 	panelSetOpen(p, true)
-	Arrange(p, 0, 0, 200, 200)
+	Arrange(p, 0, 0, 200, 200, testRD)
 	require.NotZero(t, panelBody(p).Flags&NFVisible)
 	require.Zero(t, p.Flags&NFCollapsed)
 	require.InDelta(t, 1.0, p.Value, 0)
-	_, h := Natural(p)
+	_, h := Natural(p, testRD)
 	require.Greater(t, h, panelHeaderH(p))
 }
 
@@ -65,7 +65,7 @@ func TestPanelDrawsBackdrop(t *testing.T) {
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 120
 	ctx.Layout()
 	require.Greater(t, p.H, 0)
-	DrawTree(root)
+	DrawTree(root, testRD)
 
 	// the header is the theme's panel header color
 	hp := pixel(r, p.X+p.W-20, p.Y+4)

@@ -143,7 +143,6 @@ func main() {
 	}
 	defer win.Free()
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 
 	list := findType(fb, "filelist")
@@ -172,13 +171,13 @@ func main() {
 	barH := bh + 2*margin
 	borderX := int(0.4 * float32(u))
 	borderY := int(0.05 * float32(u))
-	tileH := int(math.Ceil(float64(kit.FontSize()*1.25))*1.4 + 0.5)
+	tileH := int(math.Ceil(float64(kit.NewRenderer().FontSize()*1.25))*1.4 + 0.5)
 	headerH := int(float32(tileH)*1.2) + 2*borderY
 	itemH := tileH + 2*borderY
 	tileW := list.W - 2*borderX
 	colPad := int(0.5 * float32(u))
-	dateW := int(kit.TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
-	sizeW := int(kit.TextWidth("098.7 MiB", false) + 2*float32(colPad))
+	dateW := int(kit.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
+	sizeW := int(kit.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
 	nameW := tileW - dateW - sizeW
 	dateX := list.X + nameW
 	sizeX := list.X + nameW + dateW

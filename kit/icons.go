@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/srwiley/oksvg"
@@ -38,17 +39,17 @@ var svgTints = [9][4]float32{
 }
 
 var svgOrder []int // indices sorted by name
+var svgOrderOnce sync.Once
 
 func svgSortOrder() {
-	if svgOrder != nil {
-		return
-	}
-	svgOrder = make([]int, len(svgIcons))
-	for i := range svgOrder {
-		svgOrder[i] = i
-	}
-	sort.Slice(svgOrder, func(a, b int) bool {
-		return svgIcons[svgOrder[a]].name < svgIcons[svgOrder[b]].name
+	svgOrderOnce.Do(func() {
+		svgOrder = make([]int, len(svgIcons))
+		for i := range svgOrder {
+			svgOrder[i] = i
+		}
+		sort.Slice(svgOrder, func(a, b int) bool {
+			return svgIcons[svgOrder[a]].name < svgIcons[svgOrder[b]].name
+		})
 	})
 }
 
@@ -76,6 +77,7 @@ const svgCacheMax = 1024 // SVG_CACHE
 var (
 	svgCache  = make(map[[3]uint32]*gpu.Pixmap)
 	svgCached int
+	svgMu     sync.Mutex
 )
 
 // sanitizeSVG drops orphan closing tags and closes what is left open:
@@ -174,13 +176,12 @@ func svgBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 		rgb = uint32(c[0]*255+0.5)<<16 | uint32(c[1]*255+0.5)<<8 | uint32(c[2]*255+0.5)
 	}
 	key := [3]uint32{uint32(idx) + 1, uint32(size), rgb}
+	svgMu.Lock()
 	if p, ok := svgCache[key]; ok {
+		svgMu.Unlock()
 		return p
 	}
-	if svgCached >= svgCacheMax*3/4 {
-		svgCache = make(map[[3]uint32]*gpu.Pixmap)
-		svgCached = 0
-	}
+	svgMu.Unlock()
 	img := rasterizeSVG(svgIcons[idx].svg, size)
 	if img == nil {
 		return nil
@@ -209,8 +210,18 @@ func svgBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
 	p := &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB}
+	svgMu.Lock()
+	if old, ok := svgCache[key]; ok {
+		svgMu.Unlock()
+		return old
+	}
+	if svgCached >= svgCacheMax*3/4 {
+		svgCache = make(map[[3]uint32]*gpu.Pixmap)
+		svgCached = 0
+	}
 	svgCache[key] = p
 	svgCached++
+	svgMu.Unlock()
 	return p
 }
 
@@ -229,7 +240,7 @@ func IconImage(name string, size int, color [4]float32) *gpu.Pixmap {
 	return svgBitmap(idx, size, color)
 }
 
-func svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
+func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
 	size := int(s + 0.5)
 	if size < 1 {
 		size = 1
@@ -240,7 +251,7 @@ func svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
 	}
 	x := floorf(cx - float32(ib.W)*0.5 + 0.5)
 	y := floorf(cy - float32(ib.H)*0.5 + 0.5)
-	Active.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
+	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
 }
 
 // IconTint is bk_icon_tint: the theme color an icon kind wants.
@@ -259,7 +270,7 @@ func IconTint(icon int) *[4]float32 {
 }
 
 // Icon is bk_icon: draw an icon centered at cx, cy.
-func Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
+func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
 	if icon >= SVGBase && icon < SVGBase+len(svgIcons) {
 		s := size
 		if s <= 0 {
@@ -276,7 +287,7 @@ func Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
 		}
 		c[3] *= alpha
 		if c[3] > 0 {
-			svgIconDraw(icon-SVGBase, cx, cy, c, s)
+			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s)
 		}
 		return
 	}
@@ -297,11 +308,11 @@ func Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
 		c[3] *= 0.9
 	}
 	c[3] *= alpha
-	iconsDraw(icon, floorf(cx-s*0.5+0.5), floorf(cy-s*0.5+0.5), s, c)
+	rd.iconsDraw(icon, floorf(cx-s*0.5+0.5), floorf(cy-s*0.5+0.5), s, c)
 }
 
 // Tria is bk_tria: 'h' right, 'v' down, 'l' left, 't' up.
-func Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
+func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	s := size
 	if s <= 0 {
 		s = 0.18 * float32(Unit())
@@ -326,7 +337,7 @@ func Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 		p[1] = [2]float32{cx - a, cy + s}
 		p[2] = [2]float32{cx + b, cy}
 	}
-	Active.R.Polygon(p[:], c)
+	rd.R.Polygon(p[:], c)
 }
 
 // ColorOver is bk_color_over: c over back.
@@ -348,12 +359,12 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 }
 
 // ChevronDown is bk_chevron_down.
-func ChevronDown(cx, cy float32, col [4]uint8) {
+func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	c := RGBA(col)
 	s := 0.16 * float32(Unit())
 	lw := fmaxf(1.2, 0.08*float32(Unit()))
-	Active.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
-	Active.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
+	rd.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
+	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
 }
 
 // IconsLookup is bk_icons_lookup: Blender's SVG icon first, then BUI's.
@@ -420,7 +431,7 @@ func IconName(id int) string {
 	return ""
 }
 
-func iconsDraw(id int, x, y, s float32, color [4]float32) {
+func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 	def := &iconDefs[id]
 	lw := fmaxf(1, s*0.085)
 	px := func(v float32) float32 { return x + v*s }
@@ -440,7 +451,7 @@ func iconsDraw(id int, x, y, s float32, color [4]float32) {
 		a := op.a
 		switch op.op {
 		case IconLine:
-			Active.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
+			rd.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
 		case IconPoly:
 			n := op.npts
 			if n > 32 {
@@ -450,27 +461,27 @@ func iconsDraw(id int, x, y, s float32, color [4]float32) {
 			for k := 0; k < n; k++ {
 				pts[k] = [2]float32{px(iconPts[op.ptsOffset+k][0]), py(iconPts[op.ptsOffset+k][1])}
 			}
-			Active.R.Polygon(pts, c)
+			rd.R.Polygon(pts, c)
 		case IconDisc:
-			Active.R.Circle(px(a[0]), py(a[1]), a[2]*s, 0, c)
+			rd.R.Circle(px(a[0]), py(a[1]), a[2]*s, 0, c)
 		case IconRing:
-			Active.R.Ellipse(px(a[0]), py(a[1]), a[2]*s, a[3]*s, lw*a[4], c)
+			rd.R.Ellipse(px(a[0]), py(a[1]), a[2]*s, a[3]*s, lw*a[4], c)
 		case IconRect:
-			Active.R.FillRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, c)
+			rd.R.FillRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, c)
 		case IconFrame:
-			Active.R.Widget(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, CnrAll, nil, nil, &c, lw*a[5], nil)
+			rd.R.Widget(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, CnrAll, nil, nil, &c, lw*a[5], nil)
 		case IconBox:
-			Active.R.RoundRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, c)
+			rd.R.RoundRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, c)
 		}
 	}
 }
 
 // IconsDraw is bk_icons_draw: one of BUI's vector icons at x, y.
-func IconsDraw(id int, x, y, s float32, color [4]float32) {
+func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
 	if id <= 0 || id >= len(iconDefs) {
 		return
 	}
-	iconsDraw(id, x, y, s, color)
+	rd.iconsDraw(id, x, y, s, color)
 }
 
 // -- text with icons --------------------------------------------------
@@ -480,9 +491,9 @@ func textIconLeftCX(r Rect) float32 {
 }
 
 // TextIcon is bk_text_icon: an icon and its label, or the text alone.
-func TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
+func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
 	if icon == 0 {
-		TextIn(r, s, color, align, false)
+		rd.TextIn(r, s, color, align, false)
 		return
 	}
 	u := float32(Unit())
@@ -492,10 +503,10 @@ func TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled boo
 		alpha = 0.5
 	}
 	if s == "" {
-		Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 		return
 	}
-	tw := TextWidth(s, false)
+	tw := rd.TextWidth(s, false)
 	if maxw := float32(r.W()) - is - 2*float32(Pad()); tw > maxw {
 		tw = maxw
 	}
@@ -505,11 +516,11 @@ func TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled boo
 	} else {
 		ix = textIconLeftCX(r) - is*0.5
 	}
-	Icon(icon, ix+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+	rd.Icon(icon, ix+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 	tr := r
 	// The label follows the icon it belongs to.
 	tr.Xmin = int(ix+is+0.25*u) - Pad()
-	TextIn(tr, s, color, AlignLeft, false)
+	rd.TextIn(tr, s, color, AlignLeft, false)
 }
 
 // TextIconCX is bk_text_icon_cx.
@@ -527,14 +538,12 @@ func TextLabelX(r Rect) int {
 }
 
 // TextWidthN is BK_text_width with an explicit length (bytes).
-func TextWidthN(s string, n int) float32 {
+func (rd *Renderer) TextWidthN(s string, n int) float32 {
 	if n < 0 || n > len(s) {
 		n = len(s)
 	}
-	return TextWidth(s[:n], false)
+	return rd.TextWidth(s[:n], false)
 }
 
-var textUnderline = -1 // g_text_ul: the byte to underline, -1 none
-
 // TextUnderline is bk_text_underline: the menu key's underline.
-func TextUnderline(index int) { textUnderline = index }
+func (rd *Renderer) TextUnderline(index int) { rd.Underline = index }

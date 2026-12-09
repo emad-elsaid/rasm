@@ -241,7 +241,7 @@ func screenFree(n *Node) {
 
 func screenHostContent(n *Node) bool { return screenDataOf(n).hostContent }
 
-func screenMeasure(n *Node) (int, int) { return 30 * Unit(), 20 * Unit() }
+func (rd *Renderer) screenMeasure(n *Node) (int, int) { return 30 * Unit(), 20 * Unit() }
 
 // screenFirstArea is screen_add: the first area takes the whole screen.
 func screenFirstArea(n *Node, rect *core.Rcti) {
@@ -257,35 +257,35 @@ func screenFirstArea(n *Node, rect *core.Rcti) {
 	screenAreaAttach(n, n.Kids[0], sv1, sv2, sv3, sv4)
 }
 
-func screenEnsureVerts(n *Node) {
+func (rd *Renderer) screenEnsureVerts(n *Node) {
 	if len(screenDataOf(n).verts) != 0 || len(n.Kids) == 0 {
 		return
 	}
 	// Before the first layout the screen has no size yet: its natural one.
 	w, h := n.W, n.H
 	if w < 2 || h < 2 {
-		w, h = Natural(n)
+		w, h = Natural(n, rd)
 	}
 	rect := core.Rcti{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 	screenFirstArea(n, &rect)
 }
 
-func screenArrange(n *Node) {
+func (rd *Renderer) screenArrange(n *Node) {
 	if len(n.Kids) == 0 || n.W < 2 || n.H < 2 {
 		return
 	}
 	rect := screenWindowRect(n)
-	screenEnsureVerts(n)
+	rd.screenEnsureVerts(n)
 	screenGeomVerticesScale(n, &rect)
 	for _, areaNode := range n.Kids {
 		if !areaNode.Visible() {
-			Arrange(areaNode, n.X, n.Y, 0, 0)
+			Arrange(areaNode, n.X, n.Y, 0, 0, rd)
 			continue
 		}
 		area := areaOf(areaNode)
 		areaCalcTotrct(n, area, &rect)
 		r := spaceToWindow(n, &area.totrct)
-		Arrange(areaNode, r.Xmin, r.Ymin, r.W(), r.H())
+		Arrange(areaNode, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
 	if screenHostContent(n) {
 		// The host lays the region contents out: tell it when something moved.
@@ -309,20 +309,20 @@ func screenArrange(n *Node) {
 	}
 }
 
-func screenDrawTree(n *Node) {
+func (rd *Renderer) screenDrawTree(n *Node) {
 	if !n.Visible() {
 		return
 	}
 	r := R(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
 	screen := screenDataOf(n)
 	for _, k := range n.Kids {
-		DrawTree(k)
+		DrawTree(k, rd)
 	}
-	ClipPush(n.X, n.Y, n.W, n.H)
-	screenDrawEdges(n)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	rd.screenDrawEdges(n)
 	if screen.op == opMove || n.Anim > 0 {
 		// AREA_MOVE_LINE_FADEIN / _FADEOUT: squared in, squared out
 		t := n.Anim
@@ -330,7 +330,7 @@ func screenDrawTree(n *Node) {
 		if screen.op == opMove {
 			factor = t * t
 		}
-		screenDrawMoveHighlight(n, screen.fadeAxis, factor)
+		rd.screenDrawMoveHighlight(n, screen.fadeAxis, factor)
 	}
 	var sa1, sa2 *areaData
 	if screen.jd.sa1 != nil {
@@ -341,17 +341,17 @@ func screenDrawTree(n *Node) {
 	}
 	if screen.op == opJoin && sa1 != nil {
 		if sa1 == sa2 && screen.jd.splitFac > 0 {
-			screenDrawSplitPreview(n, sa1, screen.jd.splitDir, screen.jd.splitFac)
+			rd.screenDrawSplitPreview(n, sa1, screen.jd.splitDir, screen.jd.splitFac)
 		} else if sa2 != nil && sa1 != sa2 {
-			screenDrawJoinHighlight(n, sa1, sa2, screen.jd.dir)
+			rd.screenDrawJoinHighlight(n, sa1, sa2, screen.jd.dir)
 			if screen.jd.dir == dirNone {
-				screenDrawDockPreview(n, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
+				rd.screenDrawDockPreview(n, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
 			}
 		}
 	} else if screen.op == opSplit && sa1 != nil && screen.jd.splitFac > 0 {
-		screenDrawSplitPreview(n, sa1, screen.jd.splitDir, screen.jd.splitFac)
+		rd.screenDrawSplitPreview(n, sa1, screen.jd.splitDir, screen.jd.splitFac)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 func screenHit(n *Node, x, y int) *Node {
@@ -526,12 +526,12 @@ func areaFree(n *Node) {
 	}
 }
 
-func areaMeasure(n *Node) (int, int) {
+func (rd *Renderer) areaMeasure(n *Node) (int, int) {
 	// the main region's natural size plus the regions around it
 	w, h, sideW, sideH := 0, 0, 0, 0
 	for _, c := range n.Kids {
 		r := regionOf(c)
-		cw, ch := Natural(c)
+		cw, ch := Natural(c, rd)
 		if r == nil {
 			w = maxi(w, cw)
 			h = maxi(h, ch)
@@ -552,7 +552,7 @@ func areaMeasure(n *Node) (int, int) {
 	return maxi(w+sideW, 4*Unit()), maxi(h+sideH, 2*screenHeadersize())
 }
 
-func areaArrange(n *Node) {
+func (rd *Renderer) areaArrange(n *Node) {
 	area := areaOf(n)
 	if len(area.pendingRegions) > 0 {
 		areaRestoreRegions(n) // the host has had its chance to create them
@@ -564,43 +564,43 @@ func areaArrange(n *Node) {
 	}
 	if n.W <= 0 || n.H <= 0 {
 		for _, c := range n.Kids {
-			Arrange(c, n.X, n.Y, 0, 0)
+			Arrange(c, n.X, n.Y, 0, 0, rd)
 		}
 		area.azones = area.azones[:0]
 		return
 	}
 	if screenNode != nil {
-		areaUpdateRegionSizes(n, screenNode, &rect)
+		rd.areaUpdateRegionSizes(n, screenNode, &rect)
 	} else {
-		areaUpdateRegionSizes(n, nil, nil)
+		rd.areaUpdateRegionSizes(n, nil, nil)
 	}
 }
 
-func areaDrawTree(n *Node) {
+func (rd *Renderer) areaDrawTree(n *Node) {
 	if !n.Visible() || n.W <= 0 || n.H <= 0 {
 		return
 	}
 	r := R(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
 	area := areaOf(n)
 	space := areaSpace(n)
-	ClipPush(n.X, n.Y, n.W, n.H)
-	areaDrawRegionsBack(n)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	rd.areaDrawRegionsBack(n)
 	// the main region first, regions over it (overlapping ones float above)
 	for pass := 0; pass < 2; pass++ {
 		for _, c := range n.Kids {
 			if (regionOf(c) != nil) == (pass == 1) {
-				DrawTree(c)
+				DrawTree(c, rd)
 			}
 		}
 	}
-	areaDrawAzones(space, area)
+	rd.areaDrawAzones(space, area)
 	if area.rmd.active {
-		screenDrawRegionScaleHighlight(space, area.rmd.region.Rgn)
+		rd.screenDrawRegionScaleHighlight(space, area.rmd.region.Rgn)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 func areaHit(n *Node, x, y int) *Node {
@@ -918,10 +918,10 @@ func regionOverlaps(n *Node) bool {
 
 // -- the C API ---------------------------------------------------------
 
-func apiScreen(area *Node) *Node {
+func (rd *Renderer) apiScreen(area *Node) *Node {
 	screenNode := areaScreen(area)
 	if screenNode != nil {
-		screenEnsureVerts(screenNode) // operations before the first layout
+		rd.screenEnsureVerts(screenNode) // operations before the first layout
 	}
 	if screenNode != nil && areaOf(area).v1 != nil && !areaOf(area).closing {
 		return screenNode
@@ -943,7 +943,8 @@ func apiDone(screenNode *Node) {
 // AreaSplit is BK_area_split: split area at factor (0..1, from the left
 // or bottom); the new area, or nil when it is too small.
 func AreaSplit(area *Node, axis int, factor float32) *Node {
-	screenNode := apiScreen(area)
+	rd := nodeRD(area)
+	screenNode := rd.apiScreen(area)
 	if screenNode == nil || (axis != AxisH && axis != AxisV) || !(factor > 0) || !(factor < 1) {
 		return nil
 	}
@@ -964,8 +965,9 @@ func AreaSplit(area *Node, axis int, factor float32) *Node {
 
 // AreaJoin is BK_area_join: gone joins into keep along an edge.
 func AreaJoin(keep, gone *Node) bool {
-	screenNode := apiScreen(keep)
-	if screenNode == nil || apiScreen(gone) != screenNode || keep == gone ||
+	rd := nodeRD(keep)
+	screenNode := rd.apiScreen(keep)
+	if screenNode == nil || rd.apiScreen(gone) != screenNode || keep == gone ||
 		areaGetorientation(areaOf(keep), areaOf(gone)) == dirNone {
 		return false
 	}
@@ -977,8 +979,9 @@ func AreaJoin(keep, gone *Node) bool {
 // AreaDock is BK_area_dock: move area beside target (factor) or into its
 // place (DockCenter).
 func AreaDock(area, target *Node, where int, factor float32) bool {
-	screenNode := apiScreen(area)
-	if screenNode == nil || apiScreen(target) != screenNode || area == target ||
+	rd := nodeRD(area)
+	screenNode := rd.apiScreen(area)
+	if screenNode == nil || rd.apiScreen(target) != screenNode || area == target ||
 		where < DockLeft || where > DockCenter || !(factor > 0) || !(factor < 1) {
 		return false
 	}
@@ -991,8 +994,9 @@ func AreaDock(area, target *Node, where int, factor float32) bool {
 
 // AreaSwap is BK_area_swap: the two areas trade places.
 func AreaSwap(a, b *Node) bool {
-	screenNode := apiScreen(a)
-	if screenNode == nil || apiScreen(b) != screenNode || a == b {
+	rd := nodeRD(a)
+	screenNode := rd.apiScreen(a)
+	if screenNode == nil || rd.apiScreen(b) != screenNode || a == b {
 		return false
 	}
 	areaSwapspace(screenNode, a, b)
@@ -1002,7 +1006,8 @@ func AreaSwap(a, b *Node) bool {
 
 // AreaClose is BK_area_close: a neighbor takes its place; false with none.
 func AreaClose(area *Node) bool {
-	screenNode := apiScreen(area)
+	rd := nodeRD(area)
+	screenNode := rd.apiScreen(area)
 	if screenNode == nil || !screenAreaClose(screenNode, area, nil) {
 		return false
 	}
@@ -1036,8 +1041,8 @@ func AreaRegion(area *Node, region string) *Node {
 func init() {
 	screenClass = &Class{
 		Name: "screen", Flags: ClsInteractive, AnimTime: 0.1, // AREA_MOVE_LINE_FADEIN
-		Init: screenInit, Free: screenFree, Measure: screenMeasure,
-		Arrange: screenArrange, DrawTree: screenDrawTree, Hit: screenHit,
+		Init: screenInit, Free: screenFree, Measure: (*Renderer).screenMeasure,
+		Arrange: (*Renderer).screenArrange, DrawTree: (*Renderer).screenDrawTree, Hit: screenHit,
 		Press: screenOpPress, Drag: screenOpDrag, Release: screenOpRelease,
 		Cancel: screenOpCancel, Move: screenMove, CursorAt: screenCursorAt,
 		ContextItems: screenContextItems, SetNum: screenSetNum, GetNum: screenGetNum,
@@ -1046,8 +1051,9 @@ func init() {
 	}
 	areaClass = &Class{
 		Name: "area", A11yRole: RolePane, Flags: ClsInteractive,
-		Init: areaInit, Free: areaFree, Measure: areaMeasure, Arrange: areaArrange,
-		DrawTree: areaDrawTree, Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag,
+		Init: areaInit, Free: areaFree, Measure: (*Renderer).areaMeasure,
+		Arrange:  (*Renderer).areaArrange,
+		DrawTree: (*Renderer).areaDrawTree, Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag,
 		Release: areaOpRelease, Cancel: areaOpCancel, Key: areaKey,
 		CursorAt: areaCursorAt, SetStr: areaSetStr, GetStr: areaGetStr, Accept: areaAccept,
 		ContextItems: areaContextItems,

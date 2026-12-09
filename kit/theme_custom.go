@@ -1134,7 +1134,7 @@ func resetAppliedText() {
 func themeChanged() {
 	themeGen++
 	MeasureReset()
-	for _, ctx := range contexts {
+	for _, ctx := range snapshotContexts() {
 		ctx.LayoutDirty = true
 		ctx.FullDirty = true
 		ctx.request()

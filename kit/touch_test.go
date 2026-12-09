@@ -24,8 +24,8 @@ type touchLog struct {
 func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200

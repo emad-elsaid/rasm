@@ -337,7 +337,7 @@ func dragOrigin(n *Node, e *Event) {
 func numberPress(n *Node, e *Event) int {
 	// html_number_press/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
+		nodeRD(n).TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
 		invalidate(n)
 		return 1
 	}
@@ -428,7 +428,7 @@ func multiDrag(n *Node, e *Event) int {
 func numberDbl(n *Node, e *Event) int {
 	// html_number_dbl/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		TeSelectWord(n.Edit, TeIndexAt(n.Edit, float32(e.Lx-Pad())))
+		TeSelectWord(n.Edit, nodeRD(n).TeIndexAt(n.Edit, float32(e.Lx-Pad())))
 		invalidate(n)
 		return 1
 	}
@@ -439,7 +439,7 @@ func numberDbl(n *Node, e *Event) int {
 func numberDrag(n *Node, e *Event) int {
 	// html_number_drag/html_range_drag port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		TeDrag(n.Edit, float32(e.Lx-Pad()))
+		nodeRD(n).TeDrag(n.Edit, float32(e.Lx-Pad()))
 		invalidate(n)
 		return 1
 	}
@@ -569,39 +569,39 @@ func numberLeave(n *Node) int {
 	return 1
 }
 
-func numberMeasure(n *Node) (int, int) {
-	tw := TextWidth(numberText(n), false)
+func (rd *Renderer) numberMeasure(n *Node) (int, int) {
+	tw := rd.TextWidth(numberText(n), false)
 	if n.Label != "" {
-		tw += TextWidth(n.Label, false) + TextWidth(": ", false)
+		tw += rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
 	return maxi(int(tw)+2*Unit(), 5*Unit()), Unit()
 }
 
-func numberTexts(n *Node, r Rect, color [4]uint8) {
+func (rd *Renderer) numberTexts(n *Node, r Rect, color [4]uint8) {
 	val := numberText(n)
 	tr := r // narrowed by the widget (arrow zones), plus the text margin
 	if n.Label != "" {
-		vw := TextWidth(val, false)
+		vw := rd.TextWidth(val, false)
 		lr := tr
 		lr.Xmax = int(float64(tr.Xmax) - float64(vw) - float64(Pad()))
-		TextIn(lr, n.Label, color, AlignLeft, false)
-		TextIn(tr, val, color, AlignRight, false)
+		rd.TextIn(lr, n.Label, color, AlignLeft, false)
+		rd.TextIn(tr, val, color, AlignRight, false)
 	} else {
-		TextIn(tr, val, color, AlignCenter, false)
+		rd.TextIn(tr, val, color, AlignCenter, false)
 	}
 }
 
-func drawEditing(n *Node) {
+func (rd *Renderer) drawEditing(n *Node) {
 	r := n.nodeRect()
 	var w WCol
 	WidgetState(&w, &activeTheme.Textfield, STSelect|STTextInput)
-	WidgetTextbut(&w, r, STSelect, n.Corners)
-	TeDraw(n.Edit, &r, w.Text)
+	rd.WidgetTextbut(&w, r, STSelect, n.Corners)
+	rd.TeDraw(n.Edit, &r, w.Text)
 }
 
-func numberDraw(n *Node) {
+func (rd *Renderer) numberDraw(n *Node) {
 	if n.Edit != nil {
-		drawEditing(n)
+		rd.drawEditing(n)
 		return
 	}
 	r := n.nodeRect()
@@ -615,13 +615,13 @@ func numberDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Num, st)
-	WidgetNumbut(&w, &r, st, n.Corners)
-	numberTexts(n, r, w.Text)
+	rd.WidgetNumbut(&w, &r, st, n.Corners)
+	rd.numberTexts(n, r, w.Text)
 }
 
-func sliderDraw(n *Node) {
+func (rd *Renderer) sliderDraw(n *Node) {
 	if n.Edit != nil {
-		drawEditing(n)
+		rd.drawEditing(n)
 		return
 	}
 	r := n.nodeRect()
@@ -632,8 +632,8 @@ func sliderDraw(n *Node) {
 	if span == 0 {
 		span = 1
 	}
-	WidgetNumslider(&w, &r, st, n.Corners, float32((n.Value-n.Vmin)/span))
-	numberTexts(n, r, w.Text)
+	rd.WidgetNumslider(&w, &r, st, n.Corners, float32((n.Value-n.Vmin)/span))
+	rd.numberTexts(n, r, w.Text)
 }
 
 // getStrDisplay is BK_get_str's "display" key for the number classes.
@@ -683,7 +683,7 @@ func numberClassCommon(c *Class) {
 	c.Flags = ClsInteractive | ClsValue | ClsDrags
 	c.Cursor = CursorEW
 	c.DragCursor = CursorNone
-	c.Measure = numberMeasure
+	c.Measure = (*Renderer).numberMeasure
 	c.Press = numberPress
 	c.Dbl = numberDbl
 	c.Drag = numberDrag
@@ -705,11 +705,11 @@ func numberClassCommon(c *Class) {
 }
 
 func init() {
-	numberClass = &Class{Name: "number", A11yRole: RoleSpinButton, Init: numberInit, Draw: numberDraw}
+	numberClass = &Class{Name: "number", A11yRole: RoleSpinButton, Init: numberInit, Draw: (*Renderer).numberDraw}
 	numberClassCommon(numberClass)
 	RegisterClass(numberClass)
 
-	sliderClass = &Class{Name: "slider", A11yRole: RoleSlider, Init: sliderInit, Draw: sliderDraw}
+	sliderClass = &Class{Name: "slider", A11yRole: RoleSlider, Init: sliderInit, Draw: (*Renderer).sliderDraw}
 	numberClassCommon(sliderClass)
 	RegisterClass(sliderClass)
 }

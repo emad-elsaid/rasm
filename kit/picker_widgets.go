@@ -41,6 +41,7 @@ func pickerChoiceInit(n *Node) {
 	n.Vmin = 0
 }
 
+// pickerOwnsPopup is picker_owns_popup.
 func pickerOwnsPopup(n *Node) bool {
 	ctx := n.Ctx()
 	if ctx == nil {
@@ -92,22 +93,22 @@ func pickerDropdownPress(n *Node, e *Event) int {
 	return 1
 }
 
-func pickerDropdownMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerDropdownMeasure(n *Node) (int, int) {
 	if n.Flags&NFIconOnly != 0 {
 		return int(1.6 * float32(Unit())), Unit()
 	}
 	widest := float32(0)
 	for i := range n.Items.V {
-		widest = fmaxf(widest, ContentWidth(n.Items.V[i], itemIcon(n, i), false))
+		widest = fmaxf(widest, rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false))
 	}
 	lw := float32(0)
 	if n.Label != "" {
-		lw = TextWidth(n.Label, false) + TextWidth(": ", false)
+		lw = rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
 	return int(widest + lw + 2.5*float32(Unit())), Unit()
 }
 
-func pickerDropdownDraw(n *Node) {
+func (rd *Renderer) pickerDropdownDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	st := stateOf(n)
 	if pickerOwnsPopup(n) {
@@ -115,10 +116,10 @@ func pickerDropdownDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Menu, st)
-	WidgetMenubut(&w, &r, st, n.Corners)
+	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	i := int(n.Value)
 	if n.Flags&NFIconOnly != 0 {
-		Icon(itemIcon(n, i), float32(n.X)+0.6*float32(Unit()), float32(n.Y)+float32(n.H)*0.5,
+		rd.Icon(itemIcon(n, i), float32(n.X)+0.6*float32(Unit()), float32(n.Y)+float32(n.H)*0.5,
 			nil, alphaOr(n, 1, 0.5), 0)
 		return
 	}
@@ -126,7 +127,7 @@ func pickerDropdownDraw(n *Node) {
 	if n.Label != "" {
 		s = n.Label + ": " + s
 	}
-	TextIcon(r, s, itemIcon(n, i), w.Text, AlignLeft, n.Enabled())
+	rd.TextIcon(r, s, itemIcon(n, i), w.Text, AlignLeft, n.Enabled())
 }
 
 func pickerDropdownKey(n *Node, e *Event) int {
@@ -139,9 +140,9 @@ func pickerDropdownKey(n *Node, e *Event) int {
 
 // -- enum --------------------------------------------------------------
 
-func pickerEnumLabelW(n *Node) int {
+func (rd *Renderer) pickerEnumLabelW(n *Node) int {
 	if n.Label != "" && n.Flags&NFVertical == 0 {
-		return int(TextWidth(n.Label, false)) + 2*Pad()
+		return int(rd.TextWidth(n.Label, false)) + 2*Pad()
 	}
 	return 0
 }
@@ -153,45 +154,45 @@ func pickerEnumLabelH(n *Node) int {
 	return 0
 }
 
-func pickerEnumSegW(n *Node, i int) int {
+func (rd *Renderer) pickerEnumSegW(n *Node, i int) int {
 	if n.Flags&NFIconOnly != 0 {
 		return Unit()
 	}
-	return int(ContentWidth(n.Items.V[i], itemIcon(n, i), false)) + 2*Pad()
+	return int(rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false)) + 2*Pad()
 }
 
-func pickerEnumMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerEnumMeasure(n *Node) (int, int) {
 	if n.Flags&NFVertical != 0 {
 		widest := 0
 		if n.Label != "" {
-			widest = int(TextWidth(n.Label, false))
+			widest = int(rd.TextWidth(n.Label, false))
 		}
 		for i := range n.Items.V {
-			widest = maxi(widest, pickerEnumSegW(n, i))
+			widest = maxi(widest, rd.pickerEnumSegW(n, i))
 		}
 		return widest, pickerEnumLabelH(n) + len(n.Items.V)*Unit()
 	}
-	w := pickerEnumLabelW(n)
+	w := rd.pickerEnumLabelW(n)
 	for i := range n.Items.V {
-		w += pickerEnumSegW(n, i)
+		w += rd.pickerEnumSegW(n, i)
 	}
 	return w, Unit()
 }
 
-func pickerEnumSegment(n *Node, i int) Rect {
+func (rd *Renderer) pickerEnumSegment(n *Node, i int) Rect {
 	if n.Flags&NFVertical != 0 {
 		return R(n.X, n.Y+pickerEnumLabelH(n)+i*Unit(), n.W, Unit())
 	}
-	x0 := n.X + pickerEnumLabelW(n)
+	x0 := n.X + rd.pickerEnumLabelW(n)
 	sw := float32(n.X+n.W-x0) / float32(maxi(1, len(n.Items.V)))
 	a := iround(float32(x0) + float32(i)*sw)
 	b := iround(float32(x0) + float32(i+1)*sw)
 	return R(a, n.Y, b-a, n.H)
 }
 
-func pickerEnumSegAt(n *Node, x, y int) int {
+func (rd *Renderer) pickerEnumSegAt(n *Node, x, y int) int {
 	for i := range n.Items.V {
-		if pickerEnumSegment(n, i).Inside(x, y) {
+		if rd.pickerEnumSegment(n, i).Inside(x, y) {
 			return i
 		}
 	}
@@ -199,7 +200,7 @@ func pickerEnumSegAt(n *Node, x, y int) int {
 }
 
 func pickerEnumMove(n *Node, e *Event) int {
-	hot := pickerEnumSegAt(n, e.X, e.Y)
+	hot := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		invalidate(n)
@@ -209,7 +210,7 @@ func pickerEnumMove(n *Node, e *Event) int {
 }
 
 func pickerEnumPress(n *Node, e *Event) int {
-	if i := pickerEnumSegAt(n, e.X, e.Y); i >= 0 {
+	if i := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
 	return 1
@@ -222,19 +223,19 @@ func pickerEnumLeave(n *Node) int {
 	return 1
 }
 
-func pickerEnumDraw(n *Node) {
+func (rd *Renderer) pickerEnumDraw(n *Node) {
 	if n.Label != "" {
 		lr := R(n.X, n.Y, n.W, n.H)
 		if n.Flags&NFVertical != 0 {
 			lr = R(n.X, n.Y, n.W, Unit())
 		} else {
-			lr = R(n.X, n.Y, pickerEnumLabelW(n), n.H)
+			lr = R(n.X, n.Y, rd.pickerEnumLabelW(n), n.H)
 		}
 		c := activeTheme.Text
 		if !n.Enabled() {
 			c[3] /= 2
 		}
-		TextIn(lr, n.Label, c, AlignLeft, false)
+		rd.TextIn(lr, n.Label, c, AlignLeft, false)
 	}
 	vertical := n.Flags&NFVertical != 0
 	firstC := n.Corners & (CnrTL | CnrBL)
@@ -245,7 +246,7 @@ func pickerEnumDraw(n *Node) {
 	}
 	last := len(n.Items.V) - 1
 	for i := range n.Items.V {
-		s := pickerEnumSegment(n, i)
+		s := rd.pickerEnumSegment(n, i)
 		corners := 0
 		if i == 0 {
 			corners |= firstC
@@ -267,7 +268,7 @@ func pickerEnumDraw(n *Node) {
 		}
 		var w WCol
 		WidgetState(&w, &activeTheme.Radio, st)
-		WidgetBut(&w, s, st, corners) // widget_radiobut
+		rd.WidgetBut(&w, s, st, corners) // widget_radiobut
 		label := n.Items.V[i]
 		if n.Flags&NFIconOnly != 0 {
 			label = ""
@@ -276,7 +277,7 @@ func pickerEnumDraw(n *Node) {
 		if vertical {
 			align = AlignLeft
 		}
-		TextIcon(s, label, itemIcon(n, i), w.Text, align, n.Enabled())
+		rd.TextIcon(s, label, itemIcon(n, i), w.Text, align, n.Enabled())
 	}
 }
 
@@ -342,19 +343,19 @@ func pickerSwatchInit(n *Node) {
 	n.Flags |= NFAlpha
 }
 
-func pickerSwatchMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerSwatchMeasure(n *Node) (int, int) {
 	lw := 0
 	if n.Label != "" {
-		lw = int(TextWidth(n.Label, false)) + 2*Pad()
+		lw = int(rd.TextWidth(n.Label, false)) + 2*Pad()
 	}
 	return lw + 3*Unit(), Unit()
 }
 
-func pickerSwatchDraw(n *Node) {
+func (rd *Renderer) pickerSwatchDraw(n *Node) {
 	lw := 0
 	if n.Label != "" {
-		lw = int(TextWidth(n.Label, false)) + 2*Pad()
-		TextIn(R(n.X, n.Y, lw, n.H), n.Label, activeTheme.Text, AlignLeft, false)
+		lw = int(rd.TextWidth(n.Label, false)) + 2*Pad()
+		rd.TextIn(R(n.X, n.Y, lw, n.H), n.Label, activeTheme.Text, AlignLeft, false)
 	}
 	r := R(n.X+lw, n.Y, n.W-lw, n.H)
 	st := stateOf(n)
@@ -362,11 +363,11 @@ func pickerSwatchDraw(n *Node) {
 	WidgetState(&w, &activeTheme.Regular, st)
 	// Blender: opaque color on the left half, color with alpha on the right
 	opaque := [4]float32{n.Color[0], n.Color[1], n.Color[2], 1}
-	WidgetSwatch(&w, r, st, n.Corners, opaque)
+	rd.WidgetSwatch(&w, r, st, n.Corners, opaque)
 	if n.Color[3] < 1 {
-		ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
-		WidgetSwatch(&w, r, st, n.Corners, n.Color)
-		ClipPop()
+		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
+		rd.WidgetSwatch(&w, r, st, n.Corners, n.Color)
+		rd.ClipPop()
 	}
 }
 
@@ -381,19 +382,19 @@ func (d *pickerPopoverPanelData) popupPlace() *PopupPlacement { return &d.place 
 
 func pickerPopoverPad() int { return 2 * iround(0.2*float32(Unit())) }
 
-func pickerPopoverPanelMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerPopoverPanelMeasure(n *Node) (int, int) {
 	bw, bh := 0, 0
 	if len(n.Kids) > 0 {
-		bw, bh = Natural(n.Kids[0])
+		bw, bh = Natural(n.Kids[0], rd)
 	}
 	p := pickerPopoverPad()
 	return maxi(bw, 10*Unit()) + 2*p, bh + 2*p
 }
 
-func pickerPopoverPanelArrange(n *Node) {
+func (rd *Renderer) pickerPopoverPanelArrange(n *Node) {
 	p := pickerPopoverPad()
 	if len(n.Kids) > 0 {
-		Arrange(n.Kids[0], n.X+p, n.Y+p, n.W-2*p, n.H-2*p)
+		Arrange(n.Kids[0], n.X+p, n.Y+p, n.W-2*p, n.H-2*p, rd)
 	}
 }
 
@@ -406,9 +407,9 @@ func pickerPopoverPanelHit(n *Node, x, y int) *Node {
 	return n
 }
 
-func pickerPopoverPanelDraw(n *Node) {
+func (rd *Renderer) pickerPopoverPanelDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	WidgetMenuBack(r, CnrAll)
+	rd.WidgetMenuBack(r, CnrAll)
 }
 
 func pickerPopoverPanelFree(n *Node) {
@@ -433,8 +434,8 @@ func pickerPopoverPanelNew(owner, body *Node) *Node {
 
 // -- popover -----------------------------------------------------------
 
-func pickerPopoverMeasure(n *Node) (int, int) {
-	return maxi(int(ContentWidth(n.Text, n.Icon, false))+2*Unit(), 2*Unit()), Unit()
+func (rd *Renderer) pickerPopoverMeasure(n *Node) (int, int) {
+	return maxi(int(rd.ContentWidth(n.Text, n.Icon, false))+2*Unit(), 2*Unit()), Unit()
 }
 
 func pickerPopoverPress(n *Node, e *Event) int {
@@ -452,9 +453,9 @@ func pickerPopoverPress(n *Node, e *Event) int {
 
 func pickerPopoverHit(n *Node, x, y int) *Node { return n } // the body lives in the popup
 
-func pickerPopoverDrawTree(n *Node) {
+func (rd *Renderer) pickerPopoverDrawTree(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	if !n.Visible() || !ClipVisible(r) {
+	if !n.Visible() || !rd.ClipVisible(r) {
 		return
 	}
 	st := stateOf(n)
@@ -463,8 +464,8 @@ func pickerPopoverDrawTree(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Menu, st)
-	WidgetMenubut(&w, &r, st, n.Corners)
-	TextIcon(r, n.Text, n.Icon, w.Text, AlignLeft, n.Enabled())
+	rd.WidgetMenubut(&w, &r, st, n.Corners)
+	rd.TextIcon(r, n.Text, n.Icon, w.Text, AlignLeft, n.Enabled())
 }
 
 func pickerPopoverInit(n *Node) {
@@ -569,11 +570,11 @@ func pickerMenubuttonKey(n *Node, e *Event) int {
 	return 0
 }
 
-func pickerMenubuttonMeasure(n *Node) (int, int) {
-	return int(ContentWidth(n.Text, n.Icon, false) + 2*float32(Pad()) + 0.4*float32(Unit())), Unit()
+func (rd *Renderer) pickerMenubuttonMeasure(n *Node) (int, int) {
+	return int(rd.ContentWidth(n.Text, n.Icon, false) + 2*float32(Pad()) + 0.4*float32(Unit())), Unit()
 }
 
-func pickerMenubuttonDraw(n *Node) {
+func (rd *Renderer) pickerMenubuttonDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	open := pickerOwnsPopup(n)
 	st := 0
@@ -581,27 +582,27 @@ func pickerMenubuttonDraw(n *Node) {
 		st = STHover
 	}
 	w := activeTheme.Pulldown
-	WidgetPulldownbut(&w, r, st, CnrAll)
+	rd.WidgetPulldownbut(&w, r, st, CnrAll)
 	color := w.Text
 	if open || st&STHover != 0 {
 		color = w.TextSel
 	}
-	TextIcon(r, n.Text, n.Icon, color, AlignCenter, n.Enabled())
+	rd.TextIcon(r, n.Text, n.Icon, color, AlignCenter, n.Enabled())
 }
 
 // -- menu bar ----------------------------------------------------------
 
-func pickerMenubarMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerMenubarMeasure(n *Node) (int, int) {
 	p := iround(0.2 * float32(Unit()))
 	w := 0
 	for _, c := range n.Kids {
-		cw, _ := Natural(c)
+		cw, _ := Natural(c, rd)
 		w += cw
 	}
 	return w + 2*p, Unit() + 2*p
 }
 
-func pickerMenubarArrange(n *Node) {
+func (rd *Renderer) pickerMenubarArrange(n *Node) {
 	// menu buttons on the left, other components (weight 0) on the right
 	p := iround(0.2 * float32(Unit()))
 	xl, xr := n.X+p, n.X+n.W-p
@@ -609,8 +610,8 @@ func pickerMenubarArrange(n *Node) {
 		if c.Class != pickerMenubuttonClass {
 			continue
 		}
-		cw, _ := Natural(c)
-		Arrange(c, xl, n.Y+p, cw, Unit())
+		cw, _ := Natural(c, rd)
+		Arrange(c, xl, n.Y+p, cw, Unit(), rd)
 		xl += cw
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
@@ -618,15 +619,15 @@ func pickerMenubarArrange(n *Node) {
 		if c.Class == pickerMenubuttonClass {
 			continue
 		}
-		cw, _ := Natural(c)
+		cw, _ := Natural(c, rd)
 		xr -= cw
-		Arrange(c, xr, n.Y+p, cw, Unit())
+		Arrange(c, xr, n.Y+p, cw, Unit(), rd)
 		xr -= iround(0.2 * float32(Unit()))
 	}
 }
 
-func pickerMenubarDraw(n *Node) {
-	Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.HeaderBg)
+func (rd *Renderer) pickerMenubarDraw(n *Node) {
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.HeaderBg)
 }
 
 // -- registration ------------------------------------------------------
@@ -643,7 +644,7 @@ var (
 func init() {
 	pickerDropdownClass = &Class{
 		Name: "dropdown", A11yRole: RoleComboBox, Flags: ClsInteractive | ClsValue,
-		Init: pickerChoiceInit, Measure: pickerDropdownMeasure, Draw: pickerDropdownDraw,
+		Init: pickerChoiceInit, Measure: (*Renderer).pickerDropdownMeasure, Draw: (*Renderer).pickerDropdownDraw,
 		Press: pickerDropdownPress, Key: pickerDropdownKey,
 		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
 		Step: pickerChoiceStep, Reset: pickerChoiceReset, Activate: pickerDropdownActivate,
@@ -653,7 +654,7 @@ func init() {
 	pickerEnumClass = &Class{
 		Name: "enum", A11yRole: RoleRadioGroup, Flags: ClsInteractive | ClsValue,
 		A11yItem: a11yEnumItem, A11yDo: a11yEnumDo,
-		Init: pickerChoiceInit, Measure: pickerEnumMeasure, Draw: pickerEnumDraw,
+		Init: pickerChoiceInit, Measure: (*Renderer).pickerEnumMeasure, Draw: (*Renderer).pickerEnumDraw,
 		Press: pickerEnumPress, Move: pickerEnumMove, Leave: pickerEnumLeave,
 		ToText: pickerChoiceToText, FromText: pickerChoiceFromText,
 		Step: pickerChoiceStep, Reset: pickerChoiceReset, Activate: pickerEnumActivate,
@@ -662,7 +663,7 @@ func init() {
 
 	pickerSwatchClass = &Class{
 		Name: "swatch", A11yRole: RoleColorWell, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Init: pickerSwatchInit, Measure: pickerSwatchMeasure, Draw: pickerSwatchDraw,
+		Init: pickerSwatchInit, Measure: (*Renderer).pickerSwatchMeasure, Draw: (*Renderer).pickerSwatchDraw,
 		Press: pickerSwatchPress, ToText: pickerSwatchToText, FromText: pickerSwatchFromText,
 		Reset: pickerSwatchReset, Activate: pickerSwatchActivate,
 	}
@@ -670,28 +671,28 @@ func init() {
 
 	pickerPopoverPanelClass = &Class{
 		Name: "popover_panel", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup, Free: pickerPopoverPanelFree,
-		Measure: pickerPopoverPanelMeasure, Arrange: pickerPopoverPanelArrange,
-		Draw: pickerPopoverPanelDraw, Hit: pickerPopoverPanelHit,
+		Measure: (*Renderer).pickerPopoverPanelMeasure, Arrange: (*Renderer).pickerPopoverPanelArrange,
+		Draw: (*Renderer).pickerPopoverPanelDraw, Hit: pickerPopoverPanelHit,
 	}
 	RegisterClass(pickerPopoverPanelClass)
 
 	pickerPopoverClass = &Class{
 		Name: "popover", A11yRole: RoleButton, Flags: ClsInteractive,
-		Init: pickerPopoverInit, Measure: pickerPopoverMeasure, DrawTree: pickerPopoverDrawTree,
+		Init: pickerPopoverInit, Measure: (*Renderer).pickerPopoverMeasure, DrawTree: (*Renderer).pickerPopoverDrawTree,
 		Hit: pickerPopoverHit, Press: pickerPopoverPress,
 	}
 	RegisterClass(pickerPopoverClass)
 
 	pickerMenubuttonClass = &Class{
 		Name: "menubutton", A11yRole: RoleButton, Flags: ClsInteractive, Free: pickerMenubuttonFree,
-		Measure: pickerMenubuttonMeasure, Draw: pickerMenubuttonDraw,
+		Measure: (*Renderer).pickerMenubuttonMeasure, Draw: (*Renderer).pickerMenubuttonDraw,
 		Press: pickerMenubuttonPress, Move: pickerMenubuttonMove, Key: pickerMenubuttonKey,
 	}
 	RegisterClass(pickerMenubuttonClass)
 
 	pickerMenubarClass = &Class{
-		Name: "menubar", A11yRole: RoleMenuBar, Measure: pickerMenubarMeasure,
-		Arrange: pickerMenubarArrange, Draw: pickerMenubarDraw,
+		Name: "menubar", A11yRole: RoleMenuBar, Measure: (*Renderer).pickerMenubarMeasure,
+		Arrange: (*Renderer).pickerMenubarArrange, Draw: (*Renderer).pickerMenubarDraw,
 	}
 	RegisterClass(pickerMenubarClass)
 }

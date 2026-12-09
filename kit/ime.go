@@ -64,27 +64,27 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 
 // imeCaretOffset is bk_ime_caret_offset: the composite's width up to the
 // IME caret, in pixels.
-func imeCaretOffset(c *ImeComp, bold bool) float32 {
+func (rd *Renderer) imeCaretOffset(c *ImeComp, bold bool) float32 {
 	if len(c.Text) == 0 || c.Cursor < 0 {
 		return 0
 	}
-	return TextWidth(c.Text[:mini(c.Cursor, len(c.Text))], bold)
+	return rd.TextWidth(c.Text[:mini(c.Cursor, len(c.Text))], bold)
 }
 
 // imeDrawUnderline is bk_ime_draw_underline: Blender's
 // widget_draw_text_ime_underline.
-func imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
+func (rd *Renderer) imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
 	if len(c.Text) == 0 {
 		return
 	}
 	y := bottom - 6 // rect->ymin + 6 * U.pixelsize, measured from the top here
-	w := fminf(TextWidth(c.Text, bold), clipW-2)
-	Fill(floorf(x), y-1, w, 1, color)
+	w := fminf(rd.TextWidth(c.Text, bold), clipW-2)
+	rd.Fill(floorf(x), y-1, w, 1, color)
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		// the thick line: the clause being converted
-		sx := x + TextWidth(c.Text[:c.SelStart], bold)
-		sw := TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		Fill(floorf(sx), y-2, fminf(sw, clipW-2), 2, color)
+		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
+		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
+		rd.Fill(floorf(sx), y-2, fminf(sw, clipW-2), 2, color)
 	}
 }
 

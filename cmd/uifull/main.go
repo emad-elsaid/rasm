@@ -258,7 +258,7 @@ func main() {
 			failed++
 		}
 	}
-	lw := int(kit.TextWidth("Color", false)) + 2*kit.Pad()
+	lw := int(kit.NewRenderer().TextWidth("Color", false)) + 2*kit.Pad()
 	swX := picker.X + lw + (picker.W-lw)/4
 	want := [4]uint8{b8(0.2), b8(0.5), b8(0.9), 255}
 	ok := near(at(swX, picker.Y+picker.H/2), want)

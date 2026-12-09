@@ -624,6 +624,9 @@ func (w *Window) GetSize() (int, int) {
 // Raster is BK_window_raster.
 func (w *Window) Raster() *gpu.Raster { return w.raster }
 
+// Renderer is the window context's frame state (the kit's bk_draw).
+func (w *Window) Renderer() *Renderer { return w.ctx.RD }
+
 // SetGPU is BK_window_set_gpu. GLX is deferred: only the request is kept.
 func (w *Window) SetGPU(on bool) {
 	w.mu.Lock()

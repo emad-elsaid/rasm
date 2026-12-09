@@ -26,7 +26,7 @@ func panelGripW(n *Node) int {
 
 var panelBodyClass *Class
 
-func panelBodyLayout(n *Node, place bool) (int, int) {
+func (rd *Renderer) panelBodyLayout(n *Node, place bool) (int, int) {
 	p, gap := n.Padding, stackGap(n, false)
 	y, w := 0, 0
 	inContent := false
@@ -34,14 +34,14 @@ func panelBodyLayout(n *Node, place bool) (int, int) {
 		if !c.Visible() {
 			continue
 		}
-		cw, ch := Natural(c)
+		cw, ch := Natural(c, rd)
 		if panelIsPanel(c) {
 			if inContent {
 				y += p // the content's bottom margin
 				inContent = false
 			}
 			if place {
-				Arrange(c, n.X, n.Y+y, n.W, ch)
+				Arrange(c, n.X, n.Y+y, n.W, ch, rd)
 			}
 			w = maxi(w, cw)
 			y += ch
@@ -53,7 +53,7 @@ func panelBodyLayout(n *Node, place bool) (int, int) {
 			}
 			inContent = true
 			if place {
-				Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch)
+				Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
 			}
 			w = maxi(w, cw+2*p)
 			y += ch
@@ -65,8 +65,8 @@ func panelBodyLayout(n *Node, place bool) (int, int) {
 	return w, y
 }
 
-func panelBodyMeasure(n *Node) (int, int) { return panelBodyLayout(n, false) }
-func panelBodyArrange(n *Node)            { panelBodyLayout(n, true) }
+func (rd *Renderer) panelBodyMeasure(n *Node) (int, int) { return rd.panelBodyLayout(n, false) }
+func (rd *Renderer) panelBodyArrange(n *Node)            { rd.panelBodyLayout(n, true) }
 
 func panelInit(n *Node) {
 	body := NewNodeOfClass(panelBodyClass)
@@ -76,13 +76,13 @@ func panelInit(n *Node) {
 	n.Value = 1 // open
 }
 
-func panelMeasure(n *Node) (int, int) {
+func (rd *Renderer) panelMeasure(n *Node) (int, int) {
 	body := panelBody(n)
-	bw, bh := Natural(body)
-	hw := int(TextWidth(n.Text, false)) + 3*Unit()
+	bw, bh := Natural(body, rd)
+	hw := int(rd.TextWidth(n.Text, false)) + 3*Unit()
 	for _, c := range n.Kids {
 		if c != body {
-			w, _ := Natural(c)
+			w, _ := Natural(c, rd)
 			hw += w
 		}
 	}
@@ -105,12 +105,12 @@ func panelBody(n *Node) *Node {
 }
 
 // panelHeaderWidgetsW is draw_header's width (Blender's labelofs).
-func panelHeaderWidgetsW(n *Node) float32 {
+func (rd *Renderer) panelHeaderWidgetsW(n *Node) float32 {
 	w := float32(0)
 	count := 0
 	for _, c := range n.Kids {
 		if c != panelBody(n) {
-			cw, _ := Natural(c)
+			cw, _ := Natural(c, rd)
 			w += float32(cw)
 			if count > 0 {
 				w += 0.4 * float32(Unit()) // buttonspacex between items
@@ -121,16 +121,16 @@ func panelHeaderWidgetsW(n *Node) float32 {
 	return w
 }
 
-func panelTitleX(n *Node) float32 {
+func (rd *Renderer) panelTitleX(n *Node) float32 {
 	// xmin (+0.7 units for sub-panels) + labelofs + 1.1 units
 	sub := float32(0)
 	if panelIsSub(n) {
 		sub = 0.7
 	}
-	return float32(n.X) + sub*float32(Unit()) + 1.1*float32(Unit()) + panelHeaderWidgetsW(n)
+	return float32(n.X) + sub*float32(Unit()) + 1.1*float32(Unit()) + rd.panelHeaderWidgetsW(n)
 }
 
-func panelArrange(n *Node) {
+func (rd *Renderer) panelArrange(n *Node) {
 	hh := panelHeaderH(n)
 	hx := float32(n.X) + 1.0*float32(Unit())
 	if panelIsSub(n) {
@@ -140,8 +140,8 @@ func panelArrange(n *Node) {
 		if c == panelBody(n) {
 			continue
 		}
-		w, _ := Natural(c)
-		Arrange(c, int(hx), n.Y+(hh-Unit())/2, w, Unit())
+		w, _ := Natural(c, rd)
+		Arrange(c, int(hx), n.Y+(hh-Unit())/2, w, Unit(), rd)
 		hx += float32(w) + 0.4*float32(Unit())
 	}
 	body := panelBody(n)
@@ -154,8 +154,8 @@ func panelArrange(n *Node) {
 	} else {
 		body.Flags |= NFVisible
 	}
-	_, bh := Natural(body)
-	Arrange(body, n.X, n.Y+hh, n.W, bh) // clipped while animating
+	_, bh := Natural(body, rd)
+	Arrange(body, n.X, n.Y+hh, n.W, bh, rd) // clipped while animating
 	n.Value = float64(boolInt(n.Flags&NFCollapsed == 0))
 }
 
@@ -339,7 +339,7 @@ func panelKey(n *Node, e *Event) int {
 	return 0
 }
 
-func panelDraw(n *Node) {
+func (rd *Renderer) panelDraw(n *Node) {
 	hh := panelHeaderH(n)
 	uu := float32(Unit())
 	sub := panelIsSub(n)
@@ -356,7 +356,7 @@ func panelDraw(n *Node) {
 		if sub {
 			col = activeTheme.PanelSubBack
 		}
-		RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
+		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
 			CnrBL|CnrBR, RGBA(col))
 	}
 	if !sub {
@@ -364,7 +364,7 @@ func panelDraw(n *Node) {
 		if open {
 			corners = CnrTL | CnrTR
 		}
-		RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, corners,
+		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, corners,
 			RGBA(activeTheme.PanelHeader))
 	}
 
@@ -386,10 +386,10 @@ func panelDraw(n *Node) {
 	if open {
 		arrow = "DOWNARROW_HLT"
 	}
-	Icon(IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &activeTheme.Text, alpha, 0)
-	tx := panelTitleX(n)
+	rd.Icon(IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &activeTheme.Text, alpha, 0)
+	tx := rd.panelTitleX(n)
 	if n.Icon != 0 {
-		Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
+		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 		tx += isz + 0.25*uu
 	}
 	// title: panel-title shadow for panels, widget style for sub-panels;
@@ -399,17 +399,17 @@ func panelDraw(n *Node) {
 		end -= uu
 	}
 	tr := R(int(tx)-Pad(), n.Y, int(end)-int(tx)+Pad(), hh+2)
-	old := textShadowStyle
+	old := rd.Shadow
 	if sub {
-		textShadowStyle = 1
+		rd.Shadow = 1
 	} else {
-		textShadowStyle = 3
+		rd.Shadow = 3
 	}
-	TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
-	textShadowStyle = old
+	rd.TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
+	rd.Shadow = old
 	if n.Flags&NFPinned != 0 && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
-		Icon(IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
+		rd.Icon(IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
 			panelIconY(n), &activeTheme.Text, 1, 0)
 	}
 	if !sub {
@@ -418,7 +418,7 @@ func panelDraw(n *Node) {
 		if float32(n.W) < 5*uu {
 			ga *= fmaxf((float32(n.W)-uu)/(4*uu), 0)
 		}
-		Icon(IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
+		rd.Icon(IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
 			panelIconY(n), &activeTheme.Text, ga, 0)
 		// panel_draw_border: the outline around the panel
 		c := RGBA(activeTheme.PanelOutline)
@@ -427,7 +427,7 @@ func panelDraw(n *Node) {
 			if !open {
 				bh = float32(hh)
 			}
-			Active.R.WidgetBase(&gpu.WidgetBase{
+			rd.R.WidgetBase(&gpu.WidgetBase{
 				Rect: [4]float32{float32(n.X), float32(n.Y), float32(n.W), bh},
 				Rad:  rad, Radi: rad - 1, Corners: CnrAll,
 				Outline: c, Pixelsize: 1,
@@ -436,33 +436,33 @@ func panelDraw(n *Node) {
 	}
 }
 
-func panelDrawTree(n *Node) {
+func (rd *Renderer) panelDrawTree(n *Node) {
 	if !n.Visible() {
 		return
 	}
 	r := R(n.X-3, n.Y-3, n.W+6, n.H+6)
-	if !ClipVisible(r) {
+	if !rd.ClipVisible(r) {
 		return
 	}
-	panelDraw(n)
-	ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
+	rd.panelDraw(n)
+	rd.ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
 	for _, c := range n.Kids {
-		DrawTree(c)
+		DrawTree(c, rd)
 	}
-	ClipPop()
+	rd.ClipPop()
 }
 
 func init() {
 	// the panel body is built by pointer only; C keeps it out of g_classes
-	panelBodyClass = &Class{Name: "column", Measure: panelBodyMeasure, Arrange: panelBodyArrange}
+	panelBodyClass = &Class{Name: "column", Measure: (*Renderer).panelBodyMeasure, Arrange: (*Renderer).panelBodyArrange}
 	panelClass = &Class{
 		Name:      "panel",
 		A11yRole:  RoleGroup,
 		A11yDo:    a11yPanelDo,
 		Flags:     ClsInteractive | ClsDrags,
 		DragGroup: DragGroupPanel,
-		Init:      panelInit, Measure: panelMeasure, Arrange: panelArrange,
-		Draw: panelDraw, DrawTree: panelDrawTree, Hit: panelHit,
+		Init:      panelInit, Measure: (*Renderer).panelMeasure, Arrange: (*Renderer).panelArrange,
+		Draw: (*Renderer).panelDraw, DrawTree: (*Renderer).panelDrawTree, Hit: panelHit,
 		Press: panelPress, Drag: panelDrag, Release: panelRelease, Key: panelKey,
 		CursorAt: panelCursorAt,
 	}

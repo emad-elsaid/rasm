@@ -13,8 +13,8 @@ import (
 func imeRig(t *testing.T, typ, text string) (*Context, *Node, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200

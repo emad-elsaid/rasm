@@ -61,7 +61,7 @@ func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 }
 
 func mustTabRects(n *Node) []Rect {
-	r, _ := sidebarTabRects(n)
+	r, _ := testRD.sidebarTabRects(n)
 	return r
 }
 
@@ -74,7 +74,7 @@ func TestSidebarTabRects(t *testing.T) {
 		s.Add(p)
 	}
 	s.X, s.Y, s.W, s.H = 100, 50, 200, 300
-	rects, cats := sidebarTabRects(s)
+	rects, cats := testRD.sidebarTabRects(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
@@ -84,7 +84,7 @@ func TestSidebarTabRects(t *testing.T) {
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
-		tw := int(floorf(TextWidth(cats[i], false) + 0.5))
+		tw := int(floorf(testRD.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
 		if i == 0 {
 			require.Equal(t, s.Y+pad, r.Ymin)
@@ -94,8 +94,8 @@ func TestSidebarTabRects(t *testing.T) {
 	}
 	// the hit test is the same rects
 	r := rects[1]
-	require.Equal(t, 1, sidebarTabAt(s, r.Xmin+1, r.Ymin+1))
-	require.Equal(t, -1, sidebarTabAt(s, s.X+10, s.Y+10))
+	require.Equal(t, 1, testRD.sidebarTabAt(s, r.Xmin+1, r.Ymin+1))
+	require.Equal(t, -1, testRD.sidebarTabAt(s, s.X+10, s.Y+10))
 }
 
 func TestSidebarPressAndWheel(t *testing.T) {
@@ -116,7 +116,7 @@ func TestSidebarPressAndWheel(t *testing.T) {
 			events = append(events, a)
 		}
 	}})
-	rects, _ := sidebarTabRects(s)
+	rects, _ := testRD.sidebarTabRects(s)
 	require.Equal(t, 1, sidebarPress(s, &Event{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
@@ -145,16 +145,16 @@ func TestAreaHeaderLayout(t *testing.T) {
 	require.True(t, isHeaderSpacer(sp))
 	require.False(t, isHeaderSpacer(b1))
 
-	w, hh := Natural(h)
+	w, hh := Natural(h, testRD)
 	gap := iround(0.2 * float32(Unit()))
-	w1, _ := Natural(b1)
-	w2, _ := Natural(b2)
+	w1, _ := Natural(b1, testRD)
+	w2, _ := Natural(b2, testRD)
 	require.Equal(t, iround(8*scaleFac)*2+w1+w2+2*gap, w)
 	require.Equal(t, headerH(), hh)
 	require.Equal(t, iround(26*scaleFac), headerH())
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
-	areaheaderArrange(h)
+	testRD.areaheaderArrange(h)
 	ofs := iround(8 * scaleFac)
 	y := h.Y + (h.H-Unit())/2
 	require.Equal(t, h.X+ofs, b1.X)
@@ -170,7 +170,7 @@ func TestSidebarDrawRotatedLabel(t *testing.T) {
 	regionSetup(t)
 	r := drawRig(120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	textRotated(20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	testRD.textRotated(20, 10, "Item", [4]uint8{255, 255, 255, 255})
 	var lit int
 	for _, px := range r.Pixels() {
 		if px != 0 {

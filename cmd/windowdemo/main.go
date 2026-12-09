@@ -139,7 +139,6 @@ func main() {
 		},
 	})
 	win.Show()
-	kit.Active = kit.Draw{R: win.Raster()}
 	win.RenderNow()
 	if *dump != "" {
 		f, err := os.Create(*dump)

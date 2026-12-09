@@ -99,7 +99,7 @@ func meterRegion(n *Node) int {
 	return 1
 }
 
-func meterDraw(n *Node) {
+func (rd *Renderer) meterDraw(n *Node) {
 	// Blender look: a progress bar of the value
 	r := R(n.X, n.Y, n.W, n.H)
 	st := 0
@@ -113,7 +113,7 @@ func meterDraw(n *Node) {
 	if span > 0 {
 		f = float32(clampfFloat((n.Value-n.Vmin)/span, 0, 1))
 	}
-	WidgetProgress(&w, r, n.Corners, f)
+	rd.WidgetProgress(&w, r, n.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {
@@ -125,7 +125,7 @@ func fmaxFloat(a, b float64) float64 {
 
 func init() {
 	RegisterClass(&Class{
-		Name: "meter", A11yRole: RoleMeter, Init: meterInit, Measure: progressMeasure, Draw: meterDraw,
+		Name: "meter", A11yRole: RoleMeter, Init: meterInit, Measure: (*Renderer).progressMeasure, Draw: (*Renderer).meterDraw,
 		SetNum: MeterSetNum, GetNum: MeterGetNum,
 	})
 }

@@ -96,7 +96,7 @@ func TestTeDrawCaret(t *testing.T) {
 	r := drawRig(80, 24)
 	te := NewTextEdit("", false)
 	rect := R(0, 0, 80, 24)
-	TeDraw(te, &rect, activeTheme.Text)
+	testRD.TeDraw(te, &rect, activeTheme.Text)
 	cur := RGBA(activeTheme.Cursor)
 	x := rect.Xmin + Pad()
 	px := pixel(r, x, rect.Ymin+rect.H()/2)

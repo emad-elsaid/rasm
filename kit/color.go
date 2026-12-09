@@ -186,7 +186,7 @@ func pickerDropperClicked(button *Node, data *Node) {
 
 func pickerAreaH() int { return iround(7.5 * float32(Unit())) }
 
-func pickerMeasure(n *Node) (int, int) {
+func (rd *Renderer) pickerMeasure(n *Node) (int, int) {
 	p := colorPickerOf(n)
 	uu := Unit()
 	pad := 2 * iround(0.2*float32(uu))
@@ -201,7 +201,7 @@ func pickerMeasure(n *Node) (int, int) {
 	return 10*uu + 2*pad, h + 2*pad
 }
 
-func pickerArrange(n *Node) {
+func (rd *Renderer) pickerArrange(n *Node) {
 	p := colorPickerOf(n)
 	uu := Unit()
 	pad := 2 * iround(0.2*float32(uu))
@@ -209,19 +209,19 @@ func pickerArrange(n *Node) {
 	y := n.Y + pad
 	ah := pickerAreaH()
 	if p.square {
-		Arrange(p.area, n.X+pad, y, iw, ah)
+		Arrange(p.area, n.X+pad, y, iw, ah, rd)
 		y += ah + int(0.3*float32(uu))
-		Arrange(p.strip, n.X+pad, y, iw, int(0.8*float32(uu)))
+		Arrange(p.strip, n.X+pad, y, iw, int(0.8*float32(uu)), rd)
 		y += int(0.8 * float32(uu))
 	} else {
 		sw := iround(0.9 * float32(uu))
 		gap := iround(0.5 * float32(uu))
-		Arrange(p.area, n.X+pad+(iw-sw-gap-ah)/2, y, ah, ah)
-		Arrange(p.strip, n.X+pad+iw-sw, y, sw, ah)
+		Arrange(p.area, n.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
+		Arrange(p.strip, n.X+pad+iw-sw, y, sw, ah, rd)
 		y += ah
 	}
 	y += int(0.4 * float32(uu))
-	Arrange(p.tabs, n.X+pad, y, iw, uu)
+	Arrange(p.tabs, n.X+pad, y, iw, uu, rd)
 	y += uu + int(0.2*float32(uu))
 	col := [4]*Node{p.sl[0], p.sl[1], p.sl[2], p.alphaSl}
 	ncol := 3
@@ -241,16 +241,16 @@ func pickerArrange(n *Node) {
 		if i == ncol-1 {
 			col[i].Corners |= CnrBL | CnrBR
 		}
-		Arrange(col[i], n.X+pad, y, iw, uu)
+		Arrange(col[i], n.X+pad, y, iw, uu, rd)
 		y += uu
 	}
 	y += int(0.2 * float32(uu))
-	Arrange(p.hex, n.X+pad, y, iw-uu-int(0.2*float32(uu)), uu)
-	Arrange(p.dropper, n.X+pad+iw-uu, y, uu, uu)
+	Arrange(p.hex, n.X+pad, y, iw-uu-int(0.2*float32(uu)), uu, rd)
+	Arrange(p.dropper, n.X+pad+iw-uu, y, uu, uu, rd)
 }
 
-func pickerDraw(n *Node) {
-	WidgetMenuBack(R(n.X, n.Y, n.W, n.H), CnrAll)
+func (rd *Renderer) pickerDraw(n *Node) {
+	rd.WidgetMenuBack(R(n.X, n.Y, n.W, n.H), CnrAll)
 }
 
 func pickerFree(n *Node) {
@@ -371,7 +371,7 @@ func partPicker(n *Node) *Node {
 	return picker
 }
 
-func hsvCursor(x, y float32, part *Node) {
+func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
 	/* interface_widgets.cc hsv_cursor(): a disc of the current color, 12 px
 	 * (20 px while pressed), outlines whose alpha follows the value. */
 	p := colorPickerOf(partPicker(part))
@@ -384,9 +384,9 @@ func hsvCursor(x, y float32, part *Node) {
 	bg := [4]float32{0, 0, 0, v / 2}
 	fg := [4]float32{1, 1, 1, fminf(1-v+0.2, 0.8)}
 	col := [4]float32{rgba[0], rgba[1], rgba[2], 1}
-	Active.R.Circle(x, y, radius+1, 0, bg)
-	Active.R.Circle(x, y, radius, 0, fg)
-	Active.R.Circle(x, y, radius-1, 0, col)
+	rd.R.Circle(x, y, radius+1, 0, bg)
+	rd.R.Circle(x, y, radius, 0, fg)
+	rd.R.Circle(x, y, radius-1, 0, col)
 }
 
 func partWheel(n *Node, e *Event) int {
@@ -440,33 +440,33 @@ func partDrag(n *Node, e *Event) int {
 
 func partPress(n *Node, e *Event) int { return partDrag(n, e) }
 
-func outlineRect(n *Node) {
+func (rd *Renderer) outlineRect(n *Node) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
 		Outline:   RGBA(activeTheme.Regular.Outline),
 		Pixelsize: 1,
 	}
-	Active.R.WidgetBase(&wb)
+	rd.R.WidgetBase(&wb)
 }
 
-func hsvCircleDraw(n *Node) {
+func (rd *Renderer) hsvCircleDraw(n *Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
 	}
 	p := colorPickerOf(picker)
 	cx, cy, r := circleGeom(n)
-	Active.R.HSVCircle(cx, cy, r, p.hsv[2])
-	Active.R.Ellipse(cx, cy, r, r, 1, RGBA(activeTheme.Regular.Outline))
+	rd.R.HSVCircle(cx, cy, r, p.hsv[2])
+	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(activeTheme.Regular.Outline))
 	/* hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang)) */
 	ang := 2*float32(math.Pi)*p.hsv[0] + float32(math.Pi/2)
 	rad := clampf(p.hsv[1], 0, 1) * r
-	hsvCursor(cx+float32(math.Cos(float64(-ang)))*rad,
+	rd.hsvCursor(cx+float32(math.Cos(float64(-ang)))*rad,
 		cy-float32(math.Sin(float64(-ang)))*rad, n)
 }
 
-func hsvSquareDraw(n *Node) {
+func (rd *Renderer) hsvSquareDraw(n *Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -475,14 +475,14 @@ func hsvSquareDraw(n *Node) {
 	hue := hsvRGBA(p.hsv[0], 1, 1)
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 1}
-	Active.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
+	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		white, hue, black, black)
-	outlineRect(n)
-	hsvCursor(float32(n.X)+p.hsv[1]*float32(n.W),
+	rd.outlineRect(n)
+	rd.hsvCursor(float32(n.X)+p.hsv[1]*float32(n.W),
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }
 
-func hueStripDraw(n *Node) {
+func (rd *Renderer) hueStripDraw(n *Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -493,14 +493,14 @@ func hueStripDraw(n *Node) {
 		b := hsvRGBA(float32(i+1)/6, 1, 1)
 		x0 := iround(float32(n.X) + float32(i)*seg)
 		x1 := iround(float32(n.X) + float32(i+1)*seg)
-		Active.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
+		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
-	outlineRect(n)
-	hsvCursor(float32(n.X)+colorPickerOf(picker).hsv[0]*float32(n.W),
+	rd.outlineRect(n)
+	rd.hsvCursor(float32(n.X)+colorPickerOf(picker).hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5, n)
 }
 
-func valueStripDraw(n *Node) {
+func (rd *Renderer) valueStripDraw(n *Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -508,10 +508,10 @@ func valueStripDraw(n *Node) {
 	p := colorPickerOf(picker)
 	top := hsvRGBA(p.hsv[0], p.hsv[1], 1)
 	black := [4]float32{0, 0, 0, 1}
-	Active.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
+	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
-	outlineRect(n)
-	hsvCursor(float32(n.X)+float32(n.W)*0.5,
+	rd.outlineRect(n)
+	rd.hsvCursor(float32(n.X)+float32(n.W)*0.5,
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }
 
@@ -563,7 +563,7 @@ var (
 	eyedropperClass  *Class
 )
 
-func partClass(name string, draw func(n *Node)) *Class {
+func partClass(name string, draw func(*Renderer, *Node)) *Class {
 	return &Class{
 		Name: name, Flags: ClsInteractive, Cursor: CursorCrosshair, Draw: draw,
 		Press: partPress, Drag: partDrag, Wheel: partWheel,
@@ -573,16 +573,16 @@ func partClass(name string, draw func(n *Node)) *Class {
 func init() {
 	colorPickerClass = &Class{
 		Name: "picker", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup | ClsDrags,
-		Free: pickerFree, Measure: pickerMeasure, Arrange: pickerArrange, Draw: pickerDraw,
+		Free: pickerFree, Measure: (*Renderer).pickerMeasure, Arrange: (*Renderer).pickerArrange, Draw: (*Renderer).pickerDraw,
 	}
 	RegisterClass(colorPickerClass)
-	hsvCircleClass = partClass("hsv_circle", hsvCircleDraw)
+	hsvCircleClass = partClass("hsv_circle", (*Renderer).hsvCircleDraw)
 	RegisterClass(hsvCircleClass)
-	hsvSquareClass = partClass("hsv_square", hsvSquareDraw)
+	hsvSquareClass = partClass("hsv_square", (*Renderer).hsvSquareDraw)
 	RegisterClass(hsvSquareClass)
-	hueStripClass = partClass("hue_strip", hueStripDraw)
+	hueStripClass = partClass("hue_strip", (*Renderer).hueStripDraw)
 	RegisterClass(hueStripClass)
-	valueStripClass = partClass("value_strip", valueStripDraw)
+	valueStripClass = partClass("value_strip", (*Renderer).valueStripDraw)
 	RegisterClass(valueStripClass)
 	eyedropperClass = &Class{Name: "eyedropper", Cursor: CursorCrosshair, Press: eyedropperPress}
 	RegisterClass(eyedropperClass)

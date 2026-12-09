@@ -193,14 +193,14 @@ func rampKey(n *Node, e *Event) int {
 	return 0
 }
 
-func rampMeasure(n *Node) (int, int) {
+func (rd *Renderer) rampMeasure(n *Node) (int, int) {
 	return 6 * Unit(), iround(1.6 * float32(Unit()))
 }
 
-func rampDraw(n *Node) {
+func (rd *Renderer) rampDraw(n *Node) {
 	d := rampOf(n)
 	bh := bandH()
-	Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
+	rd.Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
 	// draw the band in thin vertical slices: exact for every interpolation
 	const slice = 2
 	for x := 0; x < n.W; x += slice {
@@ -210,11 +210,11 @@ func rampDraw(n *Node) {
 		if d.interp == interpConstant {
 			c1 = c0
 		}
-		Active.R.Gradient(float32(n.X+x), float32(n.Y), float32(mini(slice, n.W-x)),
+		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(mini(slice, n.W-x)),
 			float32(bh), c0, c1, c1, c0)
 	}
 	band := &Node{X: n.X, Y: n.Y, W: n.W, H: bh}
-	outlineRect(band)
+	rd.outlineRect(band)
 	uu := float32(Unit())
 	var order [rampMax]int
 	rampSorted(d, &order)
@@ -225,11 +225,11 @@ func rampDraw(n *Node) {
 		dark := [4]float32{0, 0, 0, 0.6}
 		white := [4]float32{1, 1, 1, 1}
 		black := [4]float32{0, 0, 0, 0.8}
-		FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
+		rd.FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
 		if active {
-			FillF(sx, float32(n.Y), 1, float32(bh), white)
+			rd.FillF(sx, float32(n.Y), 1, float32(bh), white)
 		} else {
-			FillF(sx, float32(n.Y), 1, float32(bh), black)
+			rd.FillF(sx, float32(n.Y), 1, float32(bh), black)
 		}
 		ty := float32(n.Y+bh) + 1
 		ts := n.Class.Overhang * uu
@@ -237,11 +237,11 @@ func rampDraw(n *Node) {
 		if active {
 			frame = [4]float32{1, 1, 1, 1}
 		}
-		Active.R.Polygon([][2]float32{
+		rd.R.Polygon([][2]float32{
 			{sx - ts, ty + ts*1.6}, {sx + ts, ty + ts*1.6}, {sx, ty},
 		}, frame)
 		innerCol := [4]float32{d.col[i][0], d.col[i][1], d.col[i][2], 1}
-		Active.R.Polygon([][2]float32{
+		rd.R.Polygon([][2]float32{
 			{sx - ts*0.55, ty + ts*1.35}, {sx + ts*0.55, ty + ts*1.35}, {sx, ty + ts*0.5},
 		}, innerCol)
 	}
@@ -519,18 +519,18 @@ func curveKey(n *Node, e *Event) int {
 	return 0
 }
 
-func curveMeasure(n *Node) (int, int) {
+func (rd *Renderer) curveMeasure(n *Node) (int, int) {
 	return 6 * Unit(), int(n.HeightUnits * float32(Unit()))
 }
 
-func curveDraw(n *Node) {
+func (rd *Renderer) curveDraw(n *Node) {
 	// draw_but_CURVE: backdrop in inner, grid every 0.25 in
 	// outline_sel, the curve filled in item and stroked in inner_sel.
 	d := curveOf(n)
 	wc := &activeTheme.Curve
 	back := RGBA(wc.Inner)
-	FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
-	ClipPush(n.X, n.Y, n.W, n.H)
+	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 0; k <= 4; k++ {
 		g := RGBA(wc.OutlineSel)
 		if k%4 == 0 {
@@ -538,9 +538,9 @@ func curveDraw(n *Node) {
 		} else {
 			g[3] = 64.0 / 255
 		}
-		FillF(floorf(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+		rd.FillF(floorf(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
-		FillF(float32(n.X),
+		rd.FillF(float32(n.X),
 			floorf(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
@@ -552,7 +552,7 @@ func curveDraw(n *Node) {
 	}
 	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
-	Active.R.Polygon(poly[:], RGBA(wc.Item))
+	rd.R.Polygon(poly[:], RGBA(wc.Item))
 	for pass := 0; pass < 2; pass++ {
 		for ch := 0; ch < d.nchannels; ch++ {
 			current := ch == d.channel
@@ -574,7 +574,7 @@ func curveDraw(n *Node) {
 			for i := 1; i <= lineSteps; i++ {
 				x := float32(i) / lineSteps
 				sx, sy := curveToPx(n, x, curveEval(d, ch, x))
-				Active.R.Line(px, py, sx, sy, 1, col)
+				rd.R.Line(px, py, sx, sy, 1, col)
 				px, py = sx, sy
 			}
 		}
@@ -594,10 +594,10 @@ func curveDraw(n *Node) {
 			col = ptSel
 			size *= 1.4
 		}
-		Active.R.Circle(sx, sy, size*0.5, 0, col)
+		rd.R.Circle(sx, sy, size*0.5, 0, col)
 	}
-	ClipPop()
-	outlineRectTheme(n, wc.Outline)
+	rd.ClipPop()
+	rd.outlineRectTheme(n, wc.Outline)
 }
 
 func curveSetNum(n *Node, key string, v float64) bool {
@@ -668,7 +668,7 @@ func normalInit(n *Node) {
 	n.HeightUnits = 4
 }
 
-func normalMeasure(n *Node) (int, int) {
+func (rd *Renderer) normalMeasure(n *Node) (int, int) {
 	s := int(n.HeightUnits * float32(Unit()))
 	return s, s
 }
@@ -695,10 +695,10 @@ func normalAim(n *Node, e *Event) int {
 	return 1
 }
 
-func normalDraw(n *Node) {
+func (rd *Renderer) normalDraw(n *Node) {
 	cx, cy, r := normalGeom(n)
 	rim := [4]float32{0.1, 0.1, 0.1, 1}
-	Active.R.Circle(cx, cy, r+1.5, 0, rim)
+	rd.R.Circle(cx, cy, r+1.5, 0, rim)
 	base := [4]float32{0.75, 0.75, 0.75, 1}
 	dis := [4]float32{0.4, 0.4, 0.4, 1}
 	light := [3]float32{n.Color[0], n.Color[1], n.Color[2]}
@@ -706,10 +706,10 @@ func normalDraw(n *Node) {
 	if !n.Enabled() {
 		shade = dis
 	}
-	Active.R.Sphere(cx, cy, r, light, shade)
+	rd.R.Sphere(cx, cy, r, light, shade)
 	if n.Hovered() {
 		c := RGBAAlpha(activeTheme.Text, 0.4)
-		Active.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
+		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
 }
 
@@ -751,21 +751,21 @@ func HistogramSet(n *Node, bins []float32, count, channels int) {
 	invalidate(n)
 }
 
-func histMeasure(n *Node) (int, int) {
+func (rd *Renderer) histMeasure(n *Node) (int, int) {
 	return 6 * Unit(), int(n.HeightUnits * float32(Unit()))
 }
 
-func histDraw(n *Node) {
+func (rd *Renderer) histDraw(n *Node) {
 	h := histOf(n)
 	back := [4]float32{0.12, 0.12, 0.12, 1}
-	RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
+	rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		WidgetRadius(&activeTheme.Regular), CnrAll, back)
-	ClipPush(n.X, n.Y, n.W, n.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}
-		FillF(floorf(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
+		rd.FillF(floorf(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
-		FillF(float32(n.X),
+		rd.FillF(float32(n.X),
 			floorf(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
@@ -787,25 +787,25 @@ func histDraw(n *Node) {
 			pts[h.n+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 			fill := [4]float32{col[0], col[1], col[2], 0.35}
 			line := [4]float32{col[0], col[1], col[2], 0.9}
-			Active.R.Polygon(pts, fill)
+			rd.R.Polygon(pts, fill)
 			for i := 1; i < h.n; i++ {
-				Active.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], 1, line)
+				rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], 1, line)
 			}
 		}
 	}
-	ClipPop()
-	outlineRect(n)
+	rd.ClipPop()
+	rd.outlineRect(n)
 }
 
 // outlineRectTheme is outline_rect with an explicit outline color.
-func outlineRectTheme(n *Node, c [4]uint8) {
+func (rd *Renderer) outlineRectTheme(n *Node, c [4]uint8) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
 		Outline:   RGBA(c),
 		Pixelsize: 1,
 	}
-	Active.R.WidgetBase(&wb)
+	rd.R.WidgetBase(&wb)
 }
 
 // -- classes ------------------------------------------------------------
@@ -823,7 +823,7 @@ func init() {
 		// half a stop marker: it overhangs the band at both ends
 		Overhang: 0.28,
 		Init:     rampInit, Free: func(n *Node) { n.Ext = nil },
-		Measure: rampMeasure, Draw: rampDraw,
+		Measure: (*Renderer).rampMeasure, Draw: (*Renderer).rampDraw,
 		Press: rampPress, Drag: rampDrag, Release: rampRelease, Key: rampKey,
 		SetNum: rampSetNum, GetNum: rampGetNum,
 	}
@@ -831,20 +831,20 @@ func init() {
 	curveClass = &Class{
 		Name: "curve", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
 		Init: curveInit, Free: func(n *Node) { n.Ext = nil },
-		Measure: curveMeasure, Draw: curveDraw,
+		Measure: (*Renderer).curveMeasure, Draw: (*Renderer).curveDraw,
 		Press: curvePress, Drag: curveDrag, Release: curveRelease, Key: curveKey,
 		SetNum: curveSetNum, GetNum: curveGetNum,
 	}
 	RegisterClass(curveClass)
 	normalClass = &Class{
 		Name: "normal", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags, Cursor: CursorCrosshair,
-		Init: normalInit, Measure: normalMeasure, Draw: normalDraw,
+		Init: normalInit, Measure: (*Renderer).normalMeasure, Draw: (*Renderer).normalDraw,
 		Press: normalAim, Drag: normalAim,
 	}
 	RegisterClass(normalClass)
 	histogramClass = &Class{
 		Name: "histogram", A11yRole: RoleImage,
-		Init: histInit, Free: histFree, Measure: histMeasure, Draw: histDraw,
+		Init: histInit, Free: histFree, Measure: (*Renderer).histMeasure, Draw: (*Renderer).histDraw,
 	}
 	RegisterClass(histogramClass)
 }

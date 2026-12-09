@@ -66,8 +66,8 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 func inputRig(t *testing.T) (*Context, *Node, *hotWidget, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
@@ -206,8 +206,8 @@ func TestUndoKeys(t *testing.T) {
 
 func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
@@ -239,8 +239,8 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 
 func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
@@ -271,8 +271,8 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 
 func TestContextMenuCollectsItems(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
@@ -297,8 +297,8 @@ func TestContextMenuCollectsItems(t *testing.T) {
 
 func TestTooltipTimer(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200

@@ -42,7 +42,7 @@ func TestIconTints(t *testing.T) {
 
 func TestIconRasterAndDraw(t *testing.T) {
 	r := drawRig(24, 24)
-	Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
+	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
 	painted := 0
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
@@ -77,7 +77,7 @@ func TestIconRasterAndDraw(t *testing.T) {
 	// MINUS is one of BUI's own vector icons (Blender has no SVG for it)
 	viewID := IconsLookup("MINUS")
 	require.Less(t, viewID, SVGBase)
-	IconsDraw(viewID, 4, 4, 16, [4]float32{1, 1, 1, 1})
+	testRD.IconsDraw(viewID, 4, 4, 16, [4]float32{1, 1, 1, 1})
 	painted = 0
 	for _, p := range r2.Pixels() {
 		if p&0x00FFFFFF != 0 {
@@ -92,7 +92,7 @@ func TestTextIconLayout(t *testing.T) {
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-	TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignLeft, true)
+	testRD.TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignLeft, true)
 	painted := 0
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
@@ -132,14 +132,15 @@ func TestTextShadowStyles(t *testing.T) {
 	white := [4]float32{1, 1, 1, 1}
 	SetTextShadow(false)
 	r0 := drawRig(80, 24)
-	FillF(0, 0, 80, 24, white)
-	TextOut(10, 18, "o", col, false)
+	testRD.FillF(0, 0, 80, 24, white)
+	testRD.TextOut(10, 18, "o", col, false)
 
 	SetTextShadow(true)
-	SetTextShadowStyle(1)
+	t.Cleanup(func() { testRD.Shadow = 1 })
+	testRD.Shadow = 1
 	r1 := drawRig(80, 24)
-	FillF(0, 0, 80, 24, white)
-	TextOut(10, 18, "o", col, false)
+	testRD.FillF(0, 0, 80, 24, white)
+	testRD.TextOut(10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
 	// the drop shadow sits 1 px down: some pixels are darker than without it
 	darker := 0
@@ -150,23 +151,23 @@ func TestTextShadowStyles(t *testing.T) {
 	}
 	require.Greater(t, darker, 0, "the drop shadow darkens the row under the glyph")
 
-	SetTextShadowStyle(3)
+	testRD.Shadow = 3
 	r3 := drawRig(80, 24)
-	FillF(0, 0, 80, 24, white)
-	TextOut(10, 18, "o", col, false)
+	testRD.FillF(0, 0, 80, 24, white)
+	testRD.TextOut(10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
 	require.NotEqual(t, r1.Pixels(), r3.Pixels(), "the blur differs from the drop shadow")
 }
 
 func TestTextUnderline(t *testing.T) {
-	defer TextUnderline(-1)
+	defer testRD.TextUnderline(-1)
 	col := [4]uint8{255, 255, 255, 255}
 	r := drawRig(80, 24)
-	TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
 	plain := painted(r)
 
-	TextUnderline(0)
+	testRD.TextUnderline(0)
 	ru := drawRig(80, 24)
-	TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }

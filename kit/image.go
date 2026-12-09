@@ -477,9 +477,8 @@ func imageForgetContext(ctx *Context) {
 	}
 }
 
-// imageNoteWaiter records that the active context drew this source.
-func imageNoteWaiter(source string, rect Rect) {
-	ctx := Active.Ctx
+// imageNoteWaiter records that the context drew this source.
+func imageNoteWaiter(ctx *Context, source string, rect Rect) {
 	if ctx == nil || source == "" {
 		return
 	}
@@ -698,8 +697,8 @@ func NodeImageSize(n *Node) (w, h int, ok bool) {
 
 func nodeImageSize(n *Node) (int, int, bool) { return NodeImageSize(n) }
 
-func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
-	if r == nil || Active.R == nil || box[2] <= 0 || box[3] <= 0 {
+func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box [4]float32, alpha float32) {
+	if r == nil || rd.R == nil || box[2] <= 0 || box[3] <= 0 {
 		return
 	}
 	target := gpu.ImageFit{
@@ -799,7 +798,7 @@ func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 			imgSource = r.video.poster
 		}
 	}
-	imageNoteWaiter(imgSource, Rect{int(math.Floor(float64(dst[0]))), int(math.Floor(float64(dst[1]))),
+	imageNoteWaiter(ctx, imgSource, Rect{int(math.Floor(float64(dst[0]))), int(math.Floor(float64(dst[1]))),
 		int(math.Ceil(float64(dst[0] + dst[2]))), int(math.Ceil(float64(dst[1] + dst[3])))})
 	fi := 0
 	if ib.Frames > 1 && frame > 0 {
@@ -809,11 +808,11 @@ func imageRefDraw(r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 	if pm == nil {
 		return
 	}
-	Active.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
+	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
 }
 
 // nodeImageDraw is bk_node_image_draw: intrinsic size, centered.
-func nodeImageDraw(n *Node, r Rect, alpha float32) {
+func (rd *Renderer) nodeImageDraw(n *Node, r Rect, alpha float32) {
 	w, h, ok := NodeImageSize(n)
 	if !ok {
 		return
@@ -822,21 +821,25 @@ func nodeImageDraw(n *Node, r Rect, alpha float32) {
 		float32(r.Xmin + (r.W()-w)/2), float32(r.Ymin + (r.H()-h)/2),
 		float32(w), float32(h),
 	}
-	imageRefDraw(nodeImageRef(n), FitFill, n.ImageFrame, box, alpha)
+	ctx := rd.Ctx
+	if ctx == nil {
+		ctx = n.Ctx()
+	}
+	rd.imageRefDraw(ctx, nodeImageRef(n), FitFill, n.ImageFrame, box, alpha)
 }
 
-func imageMeasure(n *Node) (int, int) {
+func (rd *Renderer) imageMeasure(n *Node) (int, int) {
 	if w, h, ok := NodeImageSize(n); ok {
 		return w, h
 	}
 	return Unit(), Unit()
 }
 
-func imageDraw(n *Node) {
+func (rd *Renderer) imageDraw(n *Node) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	imageRefDraw(nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
+	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
 }
 
-var imageClass = &Class{Name: "image", A11yRole: RoleImage, Measure: imageMeasure, Draw: imageDraw}
+var imageClass = &Class{Name: "image", A11yRole: RoleImage, Measure: (*Renderer).imageMeasure, Draw: (*Renderer).imageDraw}
 
 func init() { RegisterClass(imageClass) }

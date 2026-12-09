@@ -24,8 +24,6 @@ func main() {
 	root := kit.NewNode("column")
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
-	kit.Active = kit.Draw{R: r}
-	kit.ClipReset(W, H)
 
 	p1 := kit.NewNode("panel")
 	p1.Text = "First Panel"

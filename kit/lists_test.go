@@ -29,16 +29,16 @@ func TestListMeasureRowsAndHeaders(t *testing.T) {
 	MeasureReset()
 	l := NewNode("list")
 	require.NotNil(t, l)
-	w, h := Natural(l)
+	w, h := Natural(l, testRD)
 	require.Equal(t, 8*Unit(), w)
 	require.Equal(t, 5*rvRowH(l)+2*rvPad(), h)
 
 	require.True(t, SetNum(l, "rows", 3))
-	_, h = Natural(l)
+	_, h = Natural(l, testRD)
 	require.Equal(t, 3*rvRowH(l)+2*rvPad(), h)
 
 	require.True(t, SetStrs(l, "headers", []string{"Name", "Kind"}))
-	_, h = Natural(l)
+	_, h = Natural(l, testRD)
 	require.Equal(t, 3*rvRowH(l)+2*rvPad()+Unit(), h)
 	require.Equal(t, Unit(), rvHeaderH(l))
 }
@@ -53,12 +53,12 @@ func TestTreeMeasureAndMetrics(t *testing.T) {
 	require.Equal(t, Unit(), rvRowH(tr))
 	require.Equal(t, iround(0.7*float32(Unit())), treeIndent(tr))
 
-	_, h := Natural(tr)
+	_, h := Natural(tr, testRD)
 	require.Equal(t, 8*rvRowH(tr)+2*rvPad(), h)
 
 	require.True(t, SetNum(tr, "row_h", 24))
 	require.Equal(t, 24, rvRowH(tr))
-	_, h = Natural(tr)
+	_, h = Natural(tr, testRD)
 	require.Equal(t, 8*24+2*rvPad(), h)
 
 	require.True(t, SetNum(tr, "indent", 22))
@@ -422,7 +422,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 	TreeSetRowIcon(tr, func(user any, m *RowIcon) {
 		marks = append(marks, *m)
 	}, nil)
-	DrawTree(tr)
+	DrawTree(tr, testRD)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
 	require.Equal(t, 1, marks[0].Selected)
@@ -435,7 +435,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 
 	NodeClearMarks(tr)
 	marks = nil
-	DrawTree(tr)
+	DrawTree(tr, testRD)
 	require.Empty(t, marks)
 }
 
@@ -452,7 +452,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	ctx := NewContext(tr)
 	ctx.WinW, ctx.WinH = 220, 160
 	ctx.Layout()
-	DrawTree(tr)
+	DrawTree(tr, testRD)
 
 	ind := treeIndent(tr)
 	bandX := tr.X + rvPad()
@@ -460,7 +460,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 		n := 0
 		for y := y0; y < y1; y++ {
 			for x := bandX; x < bandX+ind; x++ {
-				px := pixel(Active.R, x, y)
+				px := pixel(testRD.R, x, y)
 				if px&0xFF > 120 {
 					n++
 				}
@@ -476,7 +476,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	// the hierarchy guide runs under the parent's indent in the child row
 	guide := 0
 	for y := childY + 2; y < childY+rvRowH(tr)-2; y++ {
-		if pixel(Active.R, bandX+ind/2, y)&0xFF > 30 {
+		if pixel(testRD.R, bandX+ind/2, y)&0xFF > 30 {
 			guide++
 		}
 	}
@@ -497,7 +497,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	ctx := NewContext(tr)
 	ctx.WinW, ctx.WinH = 220, 120
 	ctx.Layout()
-	DrawTree(tr)
+	DrawTree(tr, testRD)
 	require.Equal(t, 1, TreeRowCount(tr))
 	// the collapsed row still draws its right-pointing triangle
 	ind := treeIndent(tr)
@@ -505,7 +505,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	y := rvRowY(tr, 0)
 	for yy := y; yy < y+rvRowH(tr); yy++ {
 		for x := tr.X + rvPad(); x < tr.X+rvPad()+ind; x++ {
-			if pixel(Active.R, x, yy)&0xFF > 120 {
+			if pixel(testRD.R, x, yy)&0xFF > 120 {
 				bright++
 			}
 		}
@@ -541,11 +541,11 @@ func TestGridMeasureColumnsAndTiles(t *testing.T) {
 	require.NotNil(t, g)
 	require.Equal(t, float32(4), g.Tile)
 	require.Equal(t, float32(2), g.HeightUnits)
-	_, h := Natural(g)
+	_, h := Natural(g, testRD)
 	require.Equal(t, 2*(tilePx(g)+Pad())+Pad(), h)
 
 	require.True(t, SetNum(g, "tile", 2))
-	_, h = Natural(g)
+	_, h = Natural(g, testRD)
 	require.Equal(t, 2*(40+Pad())+Pad(), h)
 
 	ctx := NewContext(g)
@@ -637,24 +637,24 @@ func TestListDrawSelectedAndHoverPixels(t *testing.T) {
 	ctx := NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 140
 	ctx.Layout()
-	DrawTree(l)
+	DrawTree(l, testRD)
 
 	row := R(l.X+rvPad(), rvRowY(l, 0), l.W-2*rvPad(), rvRowH(l))
-	sel := pixel(Active.R, row.Xmax-12, row.Ymin+row.H()/2)
+	sel := pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2)
 	require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
 	row1 := R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
-	plain := pixel(Active.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	plain := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
 	ctx.Hover = l
 	l.Hot = 1
-	DrawTree(l)
-	hot := pixel(Active.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	DrawTree(l, testRD)
+	hot := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
 	require.NotEqual(t, plain, hot, "the hovered row tints")
 
 	// a disabled list halves the text alpha only: the selected fill stays
 	l.Flags &^= NFEnabled
-	DrawTree(l)
-	require.Equal(t, uint32(0x4772B3), pixel(Active.R, row.Xmax-12, row.Ymin+row.H()/2))
+	DrawTree(l, testRD)
+	require.Equal(t, uint32(0x4772B3), pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2))
 }
 
 func TestListDrawTextInk(t *testing.T) {
@@ -667,12 +667,12 @@ func TestListDrawTextInk(t *testing.T) {
 	ctx := NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 120
 	ctx.Layout()
-	DrawTree(l)
+	DrawTree(l, testRD)
 	y0 := rvRowY(l, 0)
 	bright := 0
 	for y := y0; y < y0+rvRowH(l); y++ {
-		for x := l.X + rvPad(); x < l.X+rvPad()+int(TextWidth("MMMM", false)); x++ {
-			if pixel(Active.R, x, y)&0xFF > 170 {
+		for x := l.X + rvPad(); x < l.X+rvPad()+int(testRD.TextWidth("MMMM", false)); x++ {
+			if pixel(testRD.R, x, y)&0xFF > 170 {
 				bright++
 			}
 		}
@@ -690,18 +690,18 @@ func TestGridDrawSelectedAndColorPixels(t *testing.T) {
 	ctx := NewContext(g)
 	ctx.WinW, ctx.WinH = 220, 200
 	ctx.Layout()
-	DrawTree(g)
+	DrawTree(g, testRD)
 
 	t0 := gridTile(g, 0)
-	sel := pixel(Active.R, t0.Xmin+t0.W()/2, t0.Ymin+3)
+	sel := pixel(testRD.R, t0.Xmin+t0.W()/2, t0.Ymin+3)
 	require.Equal(t, uint32(0x4772B3), sel, "the selected tile fills with inner_sel")
 	t1 := gridTile(g, 1)
-	plain := pixel(Active.R, t1.Xmin+t1.W()/2, t1.Ymin+3)
+	plain := pixel(testRD.R, t1.Xmin+t1.W()/2, t1.Ymin+3)
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
 	GridviewSetColors(g, [][4]float32{{1, 0, 0, 1}})
-	DrawTree(g)
-	preview := pixel(Active.R, t0.Xmin+t0.W()/2, t0.Ymin+30)
+	DrawTree(g, testRD)
+	preview := pixel(testRD.R, t0.Xmin+t0.W()/2, t0.Ymin+30)
 	require.Equal(t, uint32(0xFF0000), preview)
 }

@@ -32,11 +32,13 @@ r := gpu.NewRaster(480, 360)
 ctx := kit.NewContext(root)
 
 kit.SetAnimations(false)
-kit.Active = kit.Draw{R: r}
-kit.ClipReset(480, 360)
-
 ctx.Render(r, 480, 360, true)
 ```
+
+Each context owns its frame state (`ctx.RD`, a `*kit.Renderer`): the raster,
+the clip stack and the text scale. Nothing is process-global. `ctx.RD` is the
+renderer a frame draws with; between frames it carries no raster, so for
+one-off drawing make your own with `kit.NewRenderer()` and `BeginFrame`.
 
 `ctx.Render` returns the number of regions drawn. The first call with `full`
 true draws everything; later calls draw only damaged rects.
@@ -97,17 +99,26 @@ polygons, gradients, images, text, meshes and the widget base shapes.
 
 ## Widget primitives
 
-The kit's drawing functions are public too:
+The kit's drawing primitives are methods on the frame's renderer:
 
 ```go
+r := gpu.NewRaster(200, 60)
+rd := kit.NewRenderer()
+rd.BeginFrame(r, 200, 60)
+defer rd.EndFrame()
+
 th := kit.ActiveTheme()
 var w kit.WCol
 kit.WidgetState(&w, &th.Regular, 0)
 
 rect := kit.Rect{Xmin: 20, Ymin: 20, Xmax: 140, Ymax: 48}
-kit.WidgetBut(&w, rect, 0, kit.CnrAll)
-kit.TextIn(rect, "Button", th.Text, kit.AlignCenter, false)
+rd.WidgetBut(&w, rect, 0, kit.CnrAll)
+rd.TextIn(rect, "Button", th.Text, kit.AlignCenter, false)
 ```
+
+A renderer draws only between `BeginFrame` and `EndFrame`. Text measurement
+(`rd.TextWidth`, `rd.FontSize`) works without a raster, which is what
+`Window.Renderer()` gives you outside a frame.
 
 Use these when you are porting a widget or drawing a custom editor body; keep
 the theme colors and the unit-based rects.

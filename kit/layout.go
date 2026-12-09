@@ -12,11 +12,17 @@ import (
 )
 
 // Natural is bk_natural: the node's measured size, cached on the epoch.
-func Natural(n *Node) (w, h int) {
+func Natural(n *Node, rd *Renderer) (w, h int) {
 	if n.NatGen != gEpoch {
 		w, h = 4*Unit(), Unit()
 		if n.Class.Measure != nil {
-			withTextScale(n, func() { w, h = n.Class.Measure(n) })
+			ts := rd.TextScale
+			rd.TextScale = 1
+			if n.FontScale > 0 {
+				rd.TextScale = n.FontScale
+			}
+			w, h = n.Class.Measure(rd, n)
+			rd.TextScale = ts
 			if n.FontScale > 1 { // taller text needs a taller widget
 				h = maxi(h, int(float32(h)*n.FontScale+0.5))
 			}
@@ -36,7 +42,7 @@ func Natural(n *Node) (w, h int) {
 }
 
 // Arrange is bk_arrange: place the node; its class places its children.
-func Arrange(n *Node, x, y, w, h int) {
+func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
 	if !all && n.Flags&NFArrange == 0 && n.X == x && n.Y == y && n.W == w && n.H == h {
@@ -51,13 +57,13 @@ func Arrange(n *Node, x, y, w, h int) {
 	}
 	n.X, n.Y, n.W, n.H = x, y, w, h
 	if n.Class.Arrange != nil {
-		n.Class.Arrange(n)
+		n.Class.Arrange(rd, n)
 	}
 }
 
 // ConfigurePending reports whether any context has geometry to report.
 func ConfigurePending() bool {
-	for _, c := range contexts {
+	for _, c := range snapshotContexts() {
 		if c.configurePending {
 			return true
 		}
@@ -107,12 +113,12 @@ func (ctx *Context) Layout() {
 	w, h := ctx.WinW, ctx.WinH
 	hh := 0
 	if ctx.Header != nil {
-		_, hh = Natural(ctx.Header)
+		_, hh = Natural(ctx.Header, ctx.RD)
 	}
 	ctx.HeaderH = hh
 	ch := 0
 	if ctx.Root != nil {
-		_, ch = Natural(ctx.Root)
+		_, ch = Natural(ctx.Root, ctx.RD)
 	}
 	ctx.ContentH = ch
 	viewH := h - hh
@@ -121,10 +127,10 @@ func (ctx *Context) Layout() {
 	ctx.arrangeAll = ctx.ArrangeEpoch != gEpoch
 	ctx.ArrangeEpoch = gEpoch
 	if ctx.Root != nil {
-		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, maxi(ch, viewH))
+		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, maxi(ch, viewH), ctx.RD)
 	}
 	if ctx.Header != nil {
-		Arrange(ctx.Header, 0, 0, w, hh)
+		Arrange(ctx.Header, 0, 0, w, hh, ctx.RD)
 	}
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
@@ -179,14 +185,14 @@ func joinCorners(n *Node, i, count, first, last int) int {
 	return c & n.Corners
 }
 
-func columnMeasure(n *Node) (int, int) {
+func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 	gap, p := stackGap(n, false), n.Padding
 	w, h, count := 0, 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
 		}
-		cw, ch := Natural(c)
+		cw, ch := Natural(c, rd)
 		w = maxi(w, cw)
 		h += ch
 		if count > 0 {
@@ -197,13 +203,13 @@ func columnMeasure(n *Node) (int, int) {
 	return w + 2*p, h + 2*p
 }
 
-func columnArrange(n *Node) {
+func (rd *Renderer) columnArrange(n *Node) {
 	gap, p := stackGap(n, false), n.Padding
 	// spare height goes to the children marked `fill`
 	count, used, fills := 0, 0, 0
 	for _, c := range n.Kids {
 		if c.Visible() {
-			_, ch := Natural(c)
+			_, ch := Natural(c, rd)
 			count++
 			used += ch
 			if c.Fill != 0 {
@@ -222,27 +228,27 @@ func columnArrange(n *Node) {
 			continue
 		}
 		c.Corners = joinCorners(n, k, count, CnrTL|CnrTR, CnrBL|CnrBR)
-		_, ch := Natural(c)
+		_, ch := Natural(c, rd)
 		if c.Fill != 0 && fills > 0 {
 			extra := spare / fills
 			ch += extra
 			spare -= extra
 			fills--
 		}
-		Arrange(c, n.X+p, y, n.W-2*p, ch)
+		Arrange(c, n.X+p, y, n.W-2*p, ch, rd)
 		y += ch + gap
 		k++
 	}
 }
 
-func rowMeasure(n *Node) (int, int) {
+func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 	gap, p := stackGap(n, true), n.Padding
 	w, h, count := 0, 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
 		}
-		cw, ch := Natural(c)
+		cw, ch := Natural(c, rd)
 		w += cw
 		if count > 0 {
 			w += gap
@@ -253,7 +259,7 @@ func rowMeasure(n *Node) (int, int) {
 	return w + 2*p, h + 2*p
 }
 
-func rowArrange(n *Node) {
+func (rd *Renderer) rowArrange(n *Node) {
 	gap, p := stackGap(n, true), n.Padding
 	count, fixed := 0, 0
 	total := float32(0)
@@ -263,7 +269,7 @@ func rowArrange(n *Node) {
 		}
 		count++
 		if c.Weight <= 0 { // weight 0: natural width (icon buttons)
-			cw, _ := Natural(c)
+			cw, _ := Natural(c, rd)
 			fixed += cw
 		} else {
 			total += c.Weight
@@ -285,19 +291,19 @@ func rowArrange(n *Node) {
 		c.Corners = joinCorners(n, k, count, CnrTL|CnrBL, CnrTR|CnrBR)
 		var cw float32
 		if c.Weight <= 0 {
-			nw, _ := Natural(c)
+			nw, _ := Natural(c, rd)
 			cw = float32(nw)
 		} else {
 			cw = avail * c.Weight / total
 		}
 		x0, x1 := iround(x), iround(x+cw)
-		Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p)
+		Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p, rd)
 		x += cw + float32(gap)
 		k++
 	}
 }
 
-func gridMeasure(n *Node) (int, int) {
+func (rd *Renderer) gridMeasure(n *Node) (int, int) {
 	cols := maxi(1, n.Columns)
 	gap := spaceX()
 	if n.Flags&NFAlign != 0 {
@@ -308,7 +314,7 @@ func gridMeasure(n *Node) (int, int) {
 		if !c.Visible() {
 			continue
 		}
-		w, hh := Natural(c)
+		w, hh := Natural(c, rd)
 		cw = maxi(cw, w)
 		rowh = maxi(rowh, hh)
 		k++
@@ -325,7 +331,7 @@ func gridMeasure(n *Node) (int, int) {
 	return cw*cols + gap*(cols-1), h + spaceY()*maxi(0, rows-1)
 }
 
-func gridArrange(n *Node) {
+func (rd *Renderer) gridArrange(n *Node) {
 	cols := maxi(1, n.Columns)
 	gap := spaceX()
 	if n.Flags&NFAlign != 0 {
@@ -338,11 +344,11 @@ func gridArrange(n *Node) {
 		if !c.Visible() {
 			continue
 		}
-		_, h := Natural(c)
+		_, h := Natural(c, rd)
 		col := k % cols
 		x0 := iround(float32(n.X) + float32(col)*(cw+float32(gap)))
 		x1 := iround(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
-		Arrange(c, x0, y, x1-x0, h)
+		Arrange(c, x0, y, x1-x0, h, rd)
 		rowh = maxi(rowh, h)
 		if col == cols-1 {
 			y += rowh + spaceY()
@@ -355,10 +361,10 @@ func gridArrange(n *Node) {
 func gridInit(n *Node) { n.Columns = 2 }
 
 var (
-	columnClass = &Class{Name: "column", Measure: columnMeasure, Arrange: columnArrange, Key: vectorKey}
-	rowClass    = &Class{Name: "row", Measure: rowMeasure, Arrange: rowArrange}
-	splitClass  = &Class{Name: "split", Measure: rowMeasure, Arrange: rowArrange}
-	gridClass   = &Class{Name: "grid", Init: gridInit, Measure: gridMeasure, Arrange: gridArrange}
+	columnClass = &Class{Name: "column", Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Key: vectorKey}
+	rowClass    = &Class{Name: "row", Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange}
+	splitClass  = &Class{Name: "split", Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange}
+	gridClass   = &Class{Name: "grid", Init: gridInit, Measure: (*Renderer).gridMeasure, Arrange: (*Renderer).gridArrange}
 )
 
 func init() {

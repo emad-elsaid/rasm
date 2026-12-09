@@ -55,7 +55,7 @@ func textPress(n *Node, e *Event) int {
 	if n.Edit == nil {
 		beginEdit(n, n.Text, false)
 	}
-	TeClick(n.Edit, textX(n, e), EvShift(e))
+	nodeRD(n).TeClick(n.Edit, textX(n, e), EvShift(e))
 	invalidate(n)
 	return 1
 }
@@ -65,7 +65,7 @@ func textDbl(n *Node, e *Event) int {
 	if n.Edit == nil {
 		return textPress(n, e)
 	}
-	TeSelectWord(n.Edit, TeIndexAt(n.Edit, textX(n, e)))
+	TeSelectWord(n.Edit, nodeRD(n).TeIndexAt(n.Edit, textX(n, e)))
 	invalidate(n)
 	return 1
 }
@@ -73,7 +73,7 @@ func textDbl(n *Node, e *Event) int {
 // textDrag is text_drag.
 func textDrag(n *Node, e *Event) int {
 	if n.Edit != nil {
-		TeDrag(n.Edit, textX(n, e))
+		nodeRD(n).TeDrag(n.Edit, textX(n, e))
 		invalidate(n)
 	}
 	return 1
@@ -130,7 +130,7 @@ func textKey(n *Node, e *Event) int {
 func textCursorAt(n *Node, x, y int) int { return CursorText }
 
 // textMeasure is text_measure.
-func textMeasure(n *Node) (int, int) { return 7 * Unit(), Unit() }
+func (rd *Renderer) textMeasure(n *Node) (int, int) { return 7 * Unit(), Unit() }
 
 // nodeMaskString is the node mask as the C's NUL-terminated char array.
 func nodeMaskString(m [8]byte) string {
@@ -143,7 +143,7 @@ func nodeMaskString(m [8]byte) string {
 }
 
 // textDraw is text_draw.
-func textDraw(n *Node) {
+func (rd *Renderer) textDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	inset := textInset(n)
 	editing := n.Edit != nil
@@ -153,17 +153,17 @@ func textDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Textfield, st)
-	WidgetTextbut(&w, r, st, n.Corners)
+	rd.WidgetTextbut(&w, r, st, n.Corners)
 	if n.Icon != 0 {
 		ic := w.Text
 		ic[3] = uint8(float32(ic[3]) * 0.7)
-		Icon(n.Icon, float32(r.Xmin)+0.2*float32(Unit())+float32(IconSize())*0.5,
+		rd.Icon(n.Icon, float32(r.Xmin)+0.2*float32(Unit())+float32(IconSize())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1.0, 0)
 	}
 	tr := r
 	tr.Xmin += inset
 	if editing {
-		TeDraw(n.Edit, &tr, w.Text)
+		rd.TeDraw(n.Edit, &tr, w.Text)
 		return
 	}
 	shown := n.Text
@@ -178,7 +178,7 @@ func textDraw(n *Node) {
 	if n.Label != "" {
 		shown = n.Label + ": " + shown
 	}
-	TextIn(tr, shown, tc, AlignLeft, false)
+	rd.TextIn(tr, shown, tc, AlignLeft, false)
 }
 
 // searchInit is search_init.
@@ -299,10 +299,10 @@ func hotkeyKey(n *Node, e *Event) int {
 }
 
 // hotkeyMeasure is hotkey_measure.
-func hotkeyMeasure(n *Node) (int, int) { return 6 * Unit(), Unit() }
+func (rd *Renderer) hotkeyMeasure(n *Node) (int, int) { return 6 * Unit(), Unit() }
 
 // hotkeyDraw is hotkey_draw.
-func hotkeyDraw(n *Node) {
+func (rd *Renderer) hotkeyDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	cap := n.DragMode == 99
 	st := stateOf(n)
@@ -311,7 +311,7 @@ func hotkeyDraw(n *Node) {
 	}
 	var w WCol
 	WidgetState(&w, &activeTheme.Regular, st)
-	WidgetBut(&w, r, st, n.Corners)
+	rd.WidgetBut(&w, r, st, n.Corners)
 	v := "None"
 	if cap {
 		v = "Press a key"
@@ -321,7 +321,7 @@ func hotkeyDraw(n *Node) {
 	if n.Label != "" {
 		v = n.Label + ": " + v
 	}
-	TextIn(r, v, w.Text, AlignCenter, false)
+	rd.TextIn(r, v, w.Text, AlignCenter, false)
 }
 
 // -- Tab / Shift+Tab field walk (kit_core.c) ----------------------------
@@ -388,8 +388,8 @@ var textClass, searchClass, hotkeyClass *Class
 func textClassCommon(c *Class) {
 	c.Flags = ClsInteractive | ClsValue | ClsDrags
 	c.Cursor = CursorText
-	c.Measure = textMeasure
-	c.Draw = textDraw
+	c.Measure = (*Renderer).textMeasure
+	c.Draw = (*Renderer).textDraw
 	c.Press = textPress
 	c.Dbl = textDbl
 	c.Drag = textDrag
@@ -413,7 +413,7 @@ func init() {
 
 	hotkeyClass = &Class{
 		Name: "hotkey", A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue,
-		Measure: hotkeyMeasure, Draw: hotkeyDraw,
+		Measure: (*Renderer).hotkeyMeasure, Draw: (*Renderer).hotkeyDraw,
 		Press: hotkeyPress, Key: hotkeyKey, FinishEdit: hotkeyFinish,
 		ToText: textToText, FromText: textFromText, Reset: textReset,
 		Activate: hotkeyActivate,

@@ -21,8 +21,8 @@ type customLog struct {
 func newCustomRig(t *testing.T, cls CustomClass, data any) (*Context, *Node, *customLog, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
-	Active = Draw{R: r}
-	ClipReset(300, 200)
+	testFrame(r)
+	testRD.ClipReset(300, 200)
 	root := NewNodeOfClass(&Class{Name: "roottest"})
 	ctx := NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -47,7 +47,7 @@ func newCustomRig(t *testing.T, cls CustomClass, data any) (*Context, *Node, *cu
 		}
 	}
 	require.True(t, CustomSet(n, &base, data))
-	w, h := Natural(n)
+	w, h := Natural(n, testRD)
 	n.X, n.Y, n.W, n.H = 0, 0, w, h
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)

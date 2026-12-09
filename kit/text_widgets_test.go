@@ -40,7 +40,7 @@ func countAbove(r *gpu.Raster, x0, y0, x1, y1, min int) int {
 
 func drawFresh(root *Node) *gpu.Raster {
 	r := drawRig(240, 120)
-	DrawTree(root)
+	DrawTree(root, testRD)
 	return r
 }
 
@@ -60,12 +60,12 @@ func TestTextClassesRegistered(t *testing.T) {
 
 func TestTextMeasure(t *testing.T) {
 	n := NewNode("text")
-	w, h := textClass.Measure(n)
+	w, h := textClass.Measure(testRD, n)
 	require.Equal(t, 7*Unit(), w)
 	require.Equal(t, Unit(), h)
 
 	hk := NewNode("hotkey")
-	w, h = hotkeyClass.Measure(hk)
+	w, h = hotkeyClass.Measure(testRD, hk)
 	require.Equal(t, 6*Unit(), w)
 	require.Equal(t, Unit(), h)
 }
@@ -128,7 +128,7 @@ func TestTextDoubleAndDragSelect(t *testing.T) {
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
-	px := int(TextWidth("one t", false))
+	px := int(testRD.TextWidth("one t", false))
 	require.Equal(t, 1, textDrag(n, &Event{Lx: Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
@@ -208,12 +208,12 @@ func TestSearchDrawsMagnifier(t *testing.T) {
 	ctx.Layout()
 
 	drawFresh(root)
-	icon := countAbove(Active.R, s.X, s.Y, s.X+IconSize()+4, s.Y+s.H, 90)
+	icon := countAbove(testRD.R, s.X, s.Y, s.X+IconSize()+4, s.Y+s.H, 90)
 	require.Greater(t, icon, 0, "the magnifier paints over the field")
 
 	_, root2, tf := fieldRig(t, "text")
 	drawFresh(root2)
-	plain := countAbove(Active.R, tf.X, tf.Y, tf.X+IconSize()+4, tf.Y+tf.H, 90)
+	plain := countAbove(testRD.R, tf.X, tf.Y, tf.X+IconSize()+4, tf.Y+tf.H, 90)
 	require.Zero(t, plain)
 }
 
@@ -222,8 +222,8 @@ func TestTextFieldDrawsInnerAndCaret(t *testing.T) {
 	n.Text = "Hi"
 	ctx.LayoutDirty = true
 	ctx.Layout()
-	DrawTree(root)
-	require.Equal(t, uint32(0x001D1D1D), pixel(Active.R, n.X+n.W-5, n.Y+n.H/2))
+	DrawTree(root, testRD)
+	require.Equal(t, uint32(0x001D1D1D), pixel(testRD.R, n.X+n.W-5, n.Y+n.H/2))
 
 	// an empty focused field puts the solid caret at the left text edge
 	n.Text = ""
@@ -231,7 +231,7 @@ func TestTextFieldDrawsInnerAndCaret(t *testing.T) {
 	ctx.Layout()
 	ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
 	drawFresh(root)
-	require.Equal(t, uint32(0x0071A8FF), pixel(Active.R, n.X+Pad(), n.Y+n.H/2))
+	require.Equal(t, uint32(0x0071A8FF), pixel(testRD.R, n.X+Pad(), n.Y+n.H/2))
 }
 
 func TestTeDrawSelectionAndMask(t *testing.T) {
@@ -240,18 +240,18 @@ func TestTeDrawSelectionAndMask(t *testing.T) {
 	r := drawRig(120, 40)
 	te := NewTextEdit("abc", false)
 	TeKey(te, nil, "", "a", Ctrl)
-	TeDraw(te, &rect, color)
+	testRD.TeDraw(te, &rect, color)
 	p := pixel(r, 20, 14)
 	require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
 	r = drawRig(120, 40)
 	te = NewTextEdit("abc", false)
 	copy(te.Mask[:], "*")
-	TeDraw(te, &rect, color)
+	testRD.TeDraw(te, &rect, color)
 	masked := append([]uint32(nil), r.Pixels()...)
 	r = drawRig(120, 40)
 	te = NewTextEdit("abc", false)
-	TeDraw(te, &rect, color)
+	testRD.TeDraw(te, &rect, color)
 	require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 }
 
@@ -259,7 +259,7 @@ func TestTeDrawScrollsLongText(t *testing.T) {
 	drawRig(120, 40)
 	rect := R(10, 10, 60, 20)
 	te := NewTextEdit(strings.Repeat("x", 100), false)
-	TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
+	testRD.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
 	require.Greater(t, te.Scroll, float32(0))
 }
 
@@ -314,7 +314,7 @@ func TestHotkeyDrawStates(t *testing.T) {
 	ctx.Layout()
 
 	none := drawFresh(root)
-	require.Greater(t, countAbove(Active.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150), 0)
+	require.Greater(t, countAbove(testRD.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150), 0)
 
 	hk.Text = "Ctrl A"
 	ctrl := drawFresh(root)
@@ -351,7 +351,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	n := NewNode("text")
 	n.Placeholder = "Search"
 	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
-	n.Class.Draw(n)
+	n.Class.Draw(testRD, n)
 	ph := 0
 	for y := 0; y < 20; y++ {
 		for x := 0; x < 100; x++ {
@@ -367,7 +367,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	m.Mask = [8]byte{'*'}
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	rm := drawRig(120, 24)
-	m.Class.Draw(m)
+	m.Class.Draw(testRD, m)
 	stars := 0
 	for x := 0; x < 100; x++ {
 		if pixel(rm, x, 10)&0xFF > 40 {
@@ -381,7 +381,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	r := drawRig(120, 40)
 	h := NewNode("hotkey")
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
-	h.Class.Draw(h)
+	h.Class.Draw(testRD, h)
 	off := 0
 	for x := 0; x < 100; x++ {
 		if pixel(r, x, 10)&0xFF > 60 {
@@ -391,7 +391,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	r2 := drawRig(120, 40)
 	h.Value = 1
 	h.Text = "Ctrl S"
-	h.Class.Draw(h)
+	h.Class.Draw(testRD, h)
 	on := 0
 	for x := 0; x < 100; x++ {
 		if pixel(r2, x, 10)&0xFF > 60 {

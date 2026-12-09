@@ -53,7 +53,7 @@ func TestDrawWidgetEveryKindPaints(t *testing.T) {
 			w.Value = 0.5
 			w.Aux[0] = 50
 			w.Text2 = "Ctrl"
-			DrawWidget(r, w, nil)
+			testFrame(r).DrawWidget(w, nil)
 			require.Positive(t, countInk(r), "kind %d painted nothing", kind)
 		})
 	}
@@ -83,7 +83,7 @@ func buttonCenter(w *WidgetSpec) uint32 {
 	SetScale(1)
 	r := drawRig(120, 80)
 	w.Text = ""
-	DrawWidget(r, w, nil)
+	testFrame(r).DrawWidget(w, nil)
 	return pixel(r, 50, 40)
 }
 
@@ -132,9 +132,9 @@ func TestDrawWidgetButtonStates(t *testing.T) {
 func TestDrawWidgetCheckboxChecked(t *testing.T) {
 	SetScale(1)
 	plain := drawRig(140, 80)
-	DrawWidget(plain, widgetSpec(WidgetKindCheckbox, 20, 20, 100, 40), nil)
+	testFrame(plain).DrawWidget(widgetSpec(WidgetKindCheckbox, 20, 20, 100, 40), nil)
 	checked := drawRig(140, 80)
-	DrawWidget(checked, &WidgetSpec{
+	testFrame(checked).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindCheckbox, State: WsSelected, Corners: CnrAll,
 		Rect: [4]float32{20, 20, 100, 40}, Text: "Ag",
 	}, nil)
@@ -152,7 +152,7 @@ func TestDrawWidgetCheckboxChecked(t *testing.T) {
 func TestDrawWidgetProgressFill(t *testing.T) {
 	SetScale(1)
 	r := drawRig(160, 80)
-	DrawWidget(r, &WidgetSpec{
+	testFrame(r).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindProgress, Corners: CnrAll,
 		Rect: [4]float32{20, 20, 100, 32}, Value: 0.5,
 	}, nil)
@@ -164,7 +164,7 @@ func TestDrawWidgetTabCorners(t *testing.T) {
 	SetScale(1)
 	inner := packed(activeTheme.Tab.Inner)
 	r := drawRig(160, 90)
-	DrawWidget(r, &WidgetSpec{
+	testFrame(r).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindTab, Corners: CnrTL | CnrTR,
 		Rect: [4]float32{20, 20, 100, 40},
 	}, nil)
@@ -177,13 +177,13 @@ func TestDrawWidgetDisclosureTriangle(t *testing.T) {
 	SetScale(1)
 	rect := [4]float32{20, 20, 100, 32}
 	noTri := drawRig(140, 80)
-	DrawWidget(noTri, &WidgetSpec{Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect}, nil)
+	testFrame(noTri).DrawWidget(&WidgetSpec{Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect}, nil)
 	tri := drawRig(140, 80)
-	DrawWidget(tri, &WidgetSpec{
+	testFrame(tri).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect, Aux: [4]float32{50},
 	}, nil)
 	open := drawRig(140, 80)
-	DrawWidget(open, &WidgetSpec{
+	testFrame(open).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindDisclosure, State: WsOpen, Corners: CnrAll,
 		Rect: rect, Aux: [4]float32{50},
 	}, nil)
@@ -210,14 +210,14 @@ func TestDrawWidgetDisclosureTriangle(t *testing.T) {
 func TestDrawWidgetSeparatorLine(t *testing.T) {
 	SetScale(1)
 	h := drawRig(140, 80)
-	DrawWidget(h, &WidgetSpec{
+	testFrame(h).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindSeparator, Rect: [4]float32{20, 20, 100, 5},
 	}, nil)
 	require.NotZero(t, pixel(h, 60, 22))
 	require.Zero(t, pixel(h, 60, 20))
 
 	v := drawRig(140, 80)
-	DrawWidget(v, &WidgetSpec{
+	testFrame(v).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindSeparator, Rect: [4]float32{40, 20, 5, 50},
 	}, nil)
 	require.NotZero(t, pixel(v, 42, 50))
@@ -251,7 +251,7 @@ func TestDrawWidgetTextRect(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := drawRig(160, 90)
 			var got Rect
-			DrawWidget(r, tc.spec, &got)
+			testFrame(r).DrawWidget(tc.spec, &got)
 			require.Equal(t, tc.want, got)
 		})
 	}
@@ -263,12 +263,12 @@ func TestDrawWidgetClip(t *testing.T) {
 
 	out := drawRig(120, 80)
 	spec.Clip = [4]float32{0, 0, 5, 5}
-	DrawWidget(out, spec, nil)
+	testFrame(out).DrawWidget(spec, nil)
 	require.Zero(t, countInk(out), "a clip away from the rect draws nothing")
 
 	spec.Clip = [4]float32{0, 0, 0, 0} // x1 <= x0: no extra clip
 	in := drawRig(120, 80)
-	DrawWidget(in, spec, nil)
+	testFrame(in).DrawWidget(spec, nil)
 	require.Positive(t, countInk(in))
 }
 
@@ -276,9 +276,11 @@ func TestDrawWidgetRestoresActive(t *testing.T) {
 	SetScale(1)
 	cur := drawRig(40, 40)
 	other := gpu.NewRaster(120, 80)
-	DrawWidget(other, widgetSpec(WidgetKindButton, 20, 20, 60, 40), nil)
-	require.Same(t, cur, Active.R)
-	require.Equal(t, [4]int{0, 0, 40, 40}, Active.Clip)
+	rd := testFrame(other)
+	clip, r := rd.Clip, rd.R
+	rd.DrawWidget(widgetSpec(WidgetKindButton, 20, 20, 60, 40), nil)
+	require.Same(t, r, rd.R, "DrawWidget leaves the raster alone")
+	require.Equal(t, clip, rd.Clip, "DrawWidget balances its clip")
 	require.Positive(t, countInk(other))
 	require.Zero(t, countInk(cur))
 }
