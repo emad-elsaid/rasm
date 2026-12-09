@@ -142,8 +142,8 @@ func TooltipRect(ctx *Context, r *Rect) {
 	tx := int(initX - 0.2*h - padX)
 	ty := int(initY + 0.2*h)
 	cx, cy := int(5*scaleFac), int(7*scaleFac)
-	tx = maxi(cx, mini(tx, ctx.WinW-cx-tw))
-	ty = maxi(cy, mini(ty, ctx.WinH-cy-th))
+	tx = max(cx, min(tx, ctx.WinW-cx-tw))
+	ty = max(cy, min(ty, ctx.WinH-cy-th))
 	// near the bottom and overlapping the pointer: move up by 3 lines
 	if ctx.TipX >= tx && ctx.TipX < tx+tw && ctx.TipY >= ty && ctx.TipY < ty+th &&
 		ty+th > ctx.WinH*3/4 {

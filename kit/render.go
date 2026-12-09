@@ -105,10 +105,10 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	} else {
 		bbox := ctx.Dirty[0]
 		for _, d := range ctx.Dirty {
-			d.Xmin = maxi(d.Xmin, 0)
-			d.Ymin = maxi(d.Ymin, 0)
-			d.Xmax = mini(d.Xmax, w)
-			d.Ymax = mini(d.Ymax, h)
+			d.Xmin = max(d.Xmin, 0)
+			d.Ymin = max(d.Ymin, 0)
+			d.Xmax = min(d.Xmax, w)
+			d.Ymax = min(d.Ymax, h)
 			if d.Xmax > d.Xmin && d.Ymax > d.Ymin {
 				ctx.drawRegion(d)
 			}

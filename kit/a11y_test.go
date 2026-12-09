@@ -17,7 +17,7 @@ func a11yRig() (*Context, *Node) {
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = Host{Request: func() {}}
+	ctx.Host = HostFuncs{RequestFunc: func() {}}
 	return ctx, root
 }
 

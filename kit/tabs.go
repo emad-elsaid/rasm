@@ -38,13 +38,13 @@ func (rd *Renderer) tabsMeasure(n *Node) (int, int) {
 	pw, ph, tabsW := 0, 0, 0
 	for _, c := range n.Kids { // the largest page: switching keeps the size
 		w, h := Natural(c, rd)
-		pw = maxi(pw, w)
-		ph = maxi(ph, h)
+		pw = max(pw, w)
+		ph = max(ph, h)
 	}
 	for _, s := range n.Items.V {
 		tabsW += int(rd.TextWidth(s, false)) + 2*Unit() + 2
 	}
-	return maxi(tabsW, pw), tabH() + ph
+	return max(tabsW, pw), tabH() + ph
 }
 
 func (rd *Renderer) tabsArrange(n *Node) {
@@ -52,7 +52,7 @@ func (rd *Renderer) tabsArrange(n *Node) {
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= NFVisible
-			Arrange(c, n.X, n.Y+th, n.W, maxi(0, n.H-th), rd)
+			Arrange(c, n.X, n.Y+th, n.W, max(0, n.H-th), rd)
 		} else {
 			c.Flags &^= NFVisible
 		}
@@ -156,7 +156,7 @@ func (rd *Renderer) tabsDrawTree(n *Node) {
 	}
 	rd.tabsDraw(n)
 	th := tabH()
-	rd.ClipPush(n.X, n.Y+th, n.W, maxi(0, n.H-th))
+	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
 	for _, c := range n.Kids {
 		DrawTree(c, rd)
 	}
@@ -191,7 +191,7 @@ func (rd *Renderer) sidetabsMeasure(n *Node) (int, int) {
 	}
 	rh := ph
 	if len(n.Kids) > 0 {
-		rh = maxi(ph, sideTabY(n, len(n.Kids)-1)-n.Y+sideTabH()+sideGap())
+		rh = max(ph, sideTabY(n, len(n.Kids)-1)-n.Y+sideTabH()+sideGap())
 	}
 	return sideBarW() + pw, rh
 }

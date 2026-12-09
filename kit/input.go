@@ -224,9 +224,7 @@ func (ctx *Context) updateCursor() {
 	}
 	if name != ctx.Cursor {
 		ctx.Cursor = name
-		if ctx.Host.SetCursor != nil {
-			ctx.Host.SetCursor(name)
-		}
+		ctx.Host.SetCursor(name)
 	}
 }
 
@@ -236,7 +234,7 @@ func (ctx *Context) UpdateCursor() { ctx.updateCursor() }
 // continuous is continuous(): a drag with the hidden pointer that
 // wraps at the window edge. Not a finger's.
 func (ctx *Context) continuous(mods int) bool {
-	return ctx.Host.Warp != nil && mods&FromTouch == 0 && ctx.Grab != nil && ctx.Dragging &&
+	return mods&FromTouch == 0 && ctx.Grab != nil && ctx.Dragging &&
 		ctx.Grab.Flags&NFHTML == 0 && ctx.Grab.Class.DragCursor == CursorNone
 }
 
@@ -285,21 +283,22 @@ func (ctx *Context) hideTooltip() int {
 // armTooltip is arm_tooltip.
 func (ctx *Context) armTooltip(target *Node, x, y int) {
 	ctx.TipSerial++
-	if target == nil || target.Desc == "" || ctx.Host.Schedule == nil {
+	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
 		return
 	}
 	ctx.TipNode = target
 	ctx.TipX, ctx.TipY = x, y
-	ctx.Host.Schedule(tooltipDelayMs, ctx.TipSerial)
+	serial := ctx.TipSerial
+	ctx.Host.After(tooltipDelayMs, func() { ctx.tipTimer(serial) })
 }
 
-// Timer is BK_timer: the host's timer callback.
-func (ctx *Context) Timer(timer int) {
-	if timer == timerCustom {
-		ctx.customTimer()
-		return
-	}
-	if timer == ctx.TipSerial && ctx.TipNode != nil && ctx.Hover == ctx.TipNode &&
+// TooltipTimeout shows a due tooltip now: the headless equivalent of the
+// host's delayed timer firing.
+func (ctx *Context) TooltipTimeout() { ctx.tipTimer(ctx.TipSerial) }
+
+// tipTimer is the tooltip's delayed show.
+func (ctx *Context) tipTimer(serial int) {
+	if serial == ctx.TipSerial && ctx.TipNode != nil && ctx.Hover == ctx.TipNode &&
 		ctx.Grab == nil && ctx.TipShown == 0 {
 		ctx.tooltipShow()
 	}
@@ -658,7 +657,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if ctx.Grab != nil {
 		vx, vy := x+ctx.OffX, y+ctx.OffY
-		threshold := maxi(3, int(0.15*float32(Unit())))
+		threshold := max(3, int(0.15*float32(Unit())))
 		if !ctx.Dragging && (abs(vx-ctx.PressX) > threshold || abs(vy-ctx.PressY) > threshold) {
 			ctx.Dragging = true
 			ctx.updateCursor()

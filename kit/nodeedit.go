@@ -805,8 +805,8 @@ func (rd *Renderer) editorDraw(editor *Node) {
 	}
 	// box select (WM_gesture_box)
 	if d.mode == modeBox {
-		x0 := float32(mini(d.pressX, d.curX))
-		y0 := float32(mini(d.pressY, d.curY))
+		x0 := float32(min(d.pressX, d.curX))
+		y0 := float32(min(d.pressY, d.curY))
 		bw := float32(abs(d.curX - d.pressX))
 		bh := float32(abs(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
@@ -1334,10 +1334,10 @@ func editorRelease(editor *Node, e *InputEvent) int {
 			}
 			break
 		}
-		x0 := gxOf(editor, float32(mini(d.pressX, e.X)))
-		x1 := gxOf(editor, float32(maxi(d.pressX, e.X)))
-		y0 := gyOf(editor, float32(mini(d.pressY, e.Y)))
-		y1 := gyOf(editor, float32(maxi(d.pressY, e.Y)))
+		x0 := gxOf(editor, float32(min(d.pressX, e.X)))
+		x1 := gxOf(editor, float32(max(d.pressX, e.X)))
+		y0 := gyOf(editor, float32(min(d.pressY, e.Y)))
+		y1 := gyOf(editor, float32(max(d.pressY, e.Y)))
 		for _, kid := range editor.Kids {
 			g := gn(kid)
 			in := g.x < x1 && g.x+g.width > x0 && g.y < y1 && g.y+nodeHeight(kid) > y0

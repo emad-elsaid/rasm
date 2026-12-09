@@ -207,7 +207,7 @@ func TextShadow() bool { return textShadowOn }
 func dpi() int { return int(72*scaleFac + 1e-4) }
 
 // Px is bk_px: U.pixelsize = max(1, dpi / 64) in integer division.
-func Px() float32 { return float32(maxi(1, dpi()/64)) }
+func Px() float32 { return float32(max(1, dpi()/64)) }
 
 // Unit is bk_unit: round(18 * dpi/72) + 2*pixelsize. Scale 1 -> 20.
 func Unit() int {
@@ -239,7 +239,7 @@ func FontSizePoints() float32 { return fontPoints }
 func Pad() int { return int(floorf(0.4*float32(Unit()) + 0.5)) }
 
 // spaceY is Blender's uiStyle buttonspacey.
-func spaceY() int { return maxi(1, iround(2*scaleFac)) }
+func spaceY() int { return max(1, iround(2*scaleFac)) }
 
 // spaceX is Blender's uiStyle buttonspacex.
 func spaceX() int { return iround(0.2 * float32(Unit())) }
@@ -251,13 +251,6 @@ func floorf(v float32) float32 { return float32(math.Floor(float64(v))) }
 // -- drawing (kit_draw.c's BKDraw) -------------------------------------
 // The frame state and every drawing primitive live in renderer.go and
 // draw.go; they are methods on *Renderer now.
-
-func mini(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
 
 // RGBA converts a theme byte color to floats (bk_rgba).
 func RGBA(c [4]uint8) [4]float32 {

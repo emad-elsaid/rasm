@@ -104,12 +104,4 @@ func CalcFloatPrecision(prec int, value float64) int {
 	return clampi(prec, 0, uiPrecisionFloatMax)
 }
 
-func clampi(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
+func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }

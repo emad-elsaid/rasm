@@ -68,7 +68,7 @@ func (rd *Renderer) imeCaretOffset(c *ImeComp, bold bool) float32 {
 	if len(c.Text) == 0 || c.Cursor < 0 {
 		return 0
 	}
-	return rd.TextWidth(c.Text[:mini(c.Cursor, len(c.Text))], bold)
+	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
 }
 
 // imeDrawUnderline is bk_ime_draw_underline: Blender's

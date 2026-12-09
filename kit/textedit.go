@@ -331,7 +331,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 var globalClipboard string
 
 func (ctx *Context) clipboardGet() string {
-	if ctx != nil && ctx.Host.ClipGet != nil {
+	if ctx != nil {
 		if s, ok := ctx.Host.ClipGet(); ok {
 			return s
 		}
@@ -341,7 +341,7 @@ func (ctx *Context) clipboardGet() string {
 
 func (ctx *Context) clipboardSet(s string) {
 	globalClipboard = s
-	if ctx != nil && ctx.Host.ClipSet != nil {
+	if ctx != nil {
 		ctx.Host.ClipSet(s)
 	}
 }

@@ -18,7 +18,7 @@ func (rd *Renderer) scrollContentH(n *Node) int {
 	return h
 }
 
-func (rd *Renderer) scrollMax(n *Node) int { return maxi(0, rd.scrollContentH(n)-n.H) }
+func (rd *Renderer) scrollMax(n *Node) int { return max(0, rd.scrollContentH(n)-n.H) }
 
 func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 	cw, ch := 0, 0
@@ -36,7 +36,7 @@ func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 func (rd *Renderer) scrollArrange(n *Node) {
 	n.Scroll = clamp(n.Scroll, 0, rd.scrollMax(n))
 	if len(n.Kids) > 0 {
-		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), maxi(n.H, rd.scrollContentH(n)), rd)
+		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), max(n.H, rd.scrollContentH(n)), rd)
 	}
 }
 
@@ -51,7 +51,7 @@ func scrollHit(n *Node, x, y int) *Node {
 }
 
 func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
-	ch := maxi(1, rd.scrollContentH(n))
+	ch := max(1, rd.scrollContentH(n))
 	ms := rd.scrollMax(n)
 	th = fmaxf(float32(Unit()), float32(n.H)*fminf(1, float32(n.H)/float32(ch)))
 	frac := float32(0)
@@ -135,7 +135,7 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 func sbVertical(n *Node) bool { return n.Flags&NFVertical != 0 }
 
 func (rd *Renderer) sbMeasure(n *Node) (int, int) {
-	thick := maxi(8, iround(0.5*float32(Unit())))
+	thick := max(8, iround(0.5*float32(Unit())))
 	if sbVertical(n) {
 		return thick, 2 * Unit()
 	}
@@ -145,11 +145,11 @@ func (rd *Renderer) sbMeasure(n *Node) (int, int) {
 // sbRects returns the track, the thumb and the track length along the axis.
 func sbRects(n *Node) (track, thumb Rect, length int) {
 	v := sbVertical(n)
-	thick, inset := n.H, maxi(1, n.H/5)
+	thick, inset := n.H, max(1, n.H/5)
 	if v {
 		thick = n.W
 	}
-	inset = maxi(1, thick/5)
+	inset = max(1, thick/5)
 	if v {
 		track = R(n.X+inset, n.Y+1, n.W-2*inset, n.H-2)
 	} else {
@@ -159,7 +159,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	if v {
 		length = track.H()
 	}
-	minThumb := mini(length, iround(0.6*float32(Unit())))
+	minThumb := min(length, iround(0.6*float32(Unit())))
 	a := int(n.Value * float64(length))
 	b := int(n.Factor * float64(length))
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
@@ -172,7 +172,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	} else {
 		thumb = R(track.Xmin+a, track.Ymin, b-a, track.H())
 	}
-	return track, thumb, maxi(1, length)
+	return track, thumb, max(1, length)
 }
 
 func sbMoveto(n *Node, first float64) {

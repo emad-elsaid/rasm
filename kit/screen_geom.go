@@ -8,8 +8,6 @@ package kit
 
 import (
 	"math"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 // scrVert is ScrVert: a corner the areas share.
@@ -61,21 +59,21 @@ func screenGeomEdgeAdd(screen *screenData, v1, v2 *scrVert) *scrEdge {
 
 func screenGeomEdgeIsHorizontal(se *scrEdge) bool { return se.v1.y == se.v2.y }
 
-func screenGeomFindActiveScredge(screen *screenData, bounds *core.Rcti, mx, my, safety int) *scrEdge {
+func screenGeomFindActiveScredge(screen *screenData, bounds *Rect, mx, my, safety int) *scrEdge {
 	if safety < 2 {
 		safety = 2
 	}
 	for _, se := range screen.edges {
 		if screenGeomEdgeIsHorizontal(se) {
 			if se.v1.y > bounds.Ymin && se.v1.y < bounds.Ymax-1 {
-				lo, hi := mini(se.v1.x, se.v2.x), maxi(se.v1.x, se.v2.x)
+				lo, hi := min(se.v1.x, se.v2.x), max(se.v1.x, se.v2.x)
 				if abs(my-se.v1.y) <= safety && mx >= lo && mx <= hi {
 					return se
 				}
 			}
 		} else {
 			if se.v1.x > bounds.Xmin && se.v1.x < bounds.Xmax-1 {
-				lo, hi := mini(se.v1.y, se.v2.y), maxi(se.v1.y, se.v2.y)
+				lo, hi := min(se.v1.y, se.v2.y), max(se.v1.y, se.v2.y)
 				if abs(mx-se.v1.x) <= safety && my >= lo && my <= hi {
 					return se
 				}
@@ -97,7 +95,7 @@ func screenFindEdge(screen *screenData, v1, v2 *scrVert) *scrEdge {
 
 // verticesScalePass is screen_geom_vertices_scale_pass: one pass moving
 // every vertex into screenRect; true when another pass should run.
-func verticesScalePass(screenNode *Node, screenRect *core.Rcti) bool {
+func verticesScalePass(screenNode *Node, screenRect *Rect) bool {
 	screen := screenDataOf(screenNode)
 	screenSizeX := screenRect.SizeX()
 	screenSizeY := screenRect.SizeY()
@@ -151,7 +149,7 @@ func verticesScalePass(screenNode *Node, screenRect *core.Rcti) bool {
 }
 
 // screenGeomVerticesScale is screen_geom_vertices_scale.
-func screenGeomVerticesScale(screenNode *Node, screenRect *core.Rcti) {
+func screenGeomVerticesScale(screenNode *Node, screenRect *Rect) {
 	maxPassesLeft := 10
 	for {
 		needsAnotherPass := verticesScalePass(screenNode, screenRect)
@@ -163,7 +161,7 @@ func screenGeomVerticesScale(screenNode *Node, screenRect *core.Rcti) {
 }
 
 // screenGeomFindAreaSplitPoint is screen_geom_find_area_split_point.
-func screenGeomFindAreaSplitPoint(area *areaData, windowRect *core.Rcti, dirAxis int, fac float32) int {
+func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int, fac float32) int {
 	curAreaWidth := screenGeomAreaWidth(area)
 	curAreaHeight := screenGeomAreaHeight(area)
 	areaMinXs := int(areaMinX * scaleFac)

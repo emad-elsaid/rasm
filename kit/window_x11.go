@@ -3,11 +3,12 @@
 package kit
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,8 +54,10 @@ var clipTimeout = 300 * time.Millisecond // the C's 300.0 ms clipboard wait
 
 type windowTimer struct {
 	id   int
+	key  int64
 	due  time.Time
 	user bool
+	fn   func() // host timer callback (Host.After)
 }
 
 // Window is BKWindow: one X11 toplevel and its frame loop.
@@ -90,6 +93,7 @@ type Window struct {
 	frameVsync    bool
 	frameDue      time.Time
 	nextTimer     int
+	nextHostTimer int64
 	timers        map[int64]*windowTimer
 	clipText      string
 	ownsClip      bool
@@ -278,22 +282,23 @@ func NewWindow(ctx *Context, title string, width, height int) *Window {
 		h = 1
 	}
 	win := &Window{
-		conn:       conn,
-		setup:      setup,
-		screen:     screen,
-		atoms:      atoms,
-		ctx:        ctx,
-		scale:      scale,
-		w:          w,
-		h:          h,
-		title:      title,
-		raster:     gpu.NewRaster(w, h),
-		nextTimer:  1,
-		timers:     make(map[int64]*windowTimer),
-		cursors:    make(map[int]xproto.Cursor),
-		events:     make(chan xgb.Event, 256),
-		wake:       make(chan struct{}, 1),
-		readerStop: make(chan struct{}),
+		conn:          conn,
+		setup:         setup,
+		screen:        screen,
+		atoms:         atoms,
+		ctx:           ctx,
+		scale:         scale,
+		w:             w,
+		h:             h,
+		title:         title,
+		raster:        gpu.NewRaster(w, h),
+		nextTimer:     1,
+		nextHostTimer: -1,
+		timers:        make(map[int64]*windowTimer),
+		cursors:       make(map[int]xproto.Cursor),
+		events:        make(chan xgb.Event, 256),
+		wake:          make(chan struct{}, 1),
+		readerStop:    make(chan struct{}),
 	}
 	if !win.createXID(false) {
 		conn.Close()
@@ -475,15 +480,57 @@ func enableDetectableAutoRepeat(conn *xgb.Conn) bool {
 
 func (w *Window) installHost() {
 	w.prevHost = w.ctx.Host
-	w.ctx.SetHost(Host{
-		Data:      w,
-		Request:   w.request,
-		SetCursor: w.applyCursor,
-		Warp:      w.warp,
-		ClipGet:   w.clipGet,
-		ClipSet:   w.clipSet,
-		Schedule:  w.schedule,
-	})
+	w.ctx.SetHost(w)
+}
+
+// Host.Request is the kit's render request.
+func (w *Window) Request() { w.request() }
+
+// Host.SetCursor changes the pointer shape.
+func (w *Window) SetCursor(cursor int) { w.applyCursor(cursor) }
+
+// Host.Warp moves the pointer.
+func (w *Window) Warp(x, y int) { w.warp(x, y) }
+
+// Host.ClipGet is the X11 clipboard (with the built-in fallback).
+func (w *Window) ClipGet() (string, bool) { return w.clipGet() }
+
+// Host.ClipSet sets the X11 clipboard.
+func (w *Window) ClipSet(text string) { w.clipSet(text) }
+
+// Host.Data is the window itself.
+func (w *Window) Data() any { return w }
+
+// Host.CanSchedule reports that the loop runs timers.
+func (w *Window) CanSchedule() bool { return true }
+
+// Host.After schedules f on the loop; Stop cancels it.
+func (w *Window) After(ms int, f func()) Timer {
+	if f == nil {
+		return nil
+	}
+	w.mu.Lock()
+	if len(w.timers) >= maxTimers {
+		w.mu.Unlock()
+		return nil
+	}
+	key := w.nextHostTimer
+	w.nextHostTimer--
+	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
+	w.mu.Unlock()
+	w.wakeLoop()
+	return timerHandle{w: w, key: key}
+}
+
+type timerHandle struct {
+	w   *Window
+	key int64
+}
+
+func (h timerHandle) Stop() {
+	h.w.mu.Lock()
+	delete(h.w.timers, h.key)
+	h.w.mu.Unlock()
 }
 
 // SetCallbacks is BK_window_set_callbacks.
@@ -596,8 +643,8 @@ func (w *Window) SetSize(width, height int) {
 		w.mu.Unlock()
 		return
 	}
-	w.w = maxi(1, int(float32(width)*w.scale))
-	w.h = maxi(1, int(float32(height)*w.scale))
+	w.w = max(1, int(float32(width)*w.scale))
+	w.h = max(1, int(float32(height)*w.scale))
 	nw, nh := w.w, w.h
 	w.renderPending = true
 	w.mu.Unlock()
@@ -1045,7 +1092,7 @@ func (w *Window) Timer(ms int) int {
 	}
 	id := w.nextTimer
 	w.nextTimer++
-	w.timers[int64(id)] = &windowTimer{id: id, due: time.Now().Add(time.Duration(maxi(0, ms)) * time.Millisecond), user: true}
+	w.timers[int64(id)] = &windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), user: true}
 	w.mu.Unlock()
 	w.wakeLoop()
 	return id
@@ -1478,28 +1525,6 @@ func (w *Window) waitDuration() time.Duration {
 	return wait
 }
 
-func (w *Window) schedule(ms, id int) {
-	key := int64(-1)
-	if id == -1 { // BK_TIMER_CUSTOM: custom nodes' frames
-		key = -2
-	}
-	w.mu.Lock()
-	t := w.timers[key]
-	if t == nil {
-		if len(w.timers) >= maxTimers {
-			w.mu.Unlock()
-			return
-		}
-		t = &windowTimer{}
-		w.timers[key] = t
-	}
-	t.id = id
-	t.due = time.Now().Add(time.Duration(maxi(0, ms)) * time.Millisecond)
-	t.user = false
-	w.mu.Unlock()
-	w.wakeLoop()
-}
-
 func (w *Window) runDueTimers() {
 	now := time.Now()
 	var due []windowTimer
@@ -1516,14 +1541,14 @@ func (w *Window) runDueTimers() {
 	}
 	cb := w.cb
 	w.mu.Unlock()
-	sort.Slice(due, func(i, j int) bool { return due[i].id < due[j].id })
+	slices.SortFunc(due, func(a, b windowTimer) int { return cmp.Compare(a.id, b.id) })
 	for _, t := range due {
 		if t.user {
 			if cb.OnTimer != nil {
 				cb.OnTimer(cb.Data, w, t.id)
 			}
-		} else {
-			w.ctx.Timer(t.id)
+		} else if t.fn != nil {
+			t.fn()
 		}
 		w.mu.Lock()
 		closed := w.xid == 0 // C stops run_timers once the window is gone
@@ -1561,7 +1586,7 @@ func (w *Window) render(nested, full bool) {
 	if xid == 0 {
 		return
 	}
-	ww, hh = maxi(1, ww), maxi(1, hh)
+	ww, hh = max(1, ww), max(1, hh)
 	if w.raster.Width() != ww || w.raster.Height() != hh {
 		full = true
 	}
@@ -1623,8 +1648,8 @@ func (w *Window) present(all bool) {
 
 // putImage sends one rect, in bands under X's 256 KiB request cap.
 func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xproto.Gcontext, depth int, rc [4]int) {
-	rx, ry := maxi(0, rc[0]), maxi(0, rc[1])
-	rx1, ry1 := mini(rw, rc[0]+rc[2]), mini(rh, rc[1]+rc[3])
+	rx, ry := max(0, rc[0]), max(0, rc[1])
+	rx1, ry1 := min(rw, rc[0]+rc[2]), min(rh, rc[1]+rc[3])
 	if rx1 <= rx || ry1 <= ry {
 		return
 	}
@@ -1636,7 +1661,7 @@ func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xpr
 	}
 	alpha := depth == 32
 	for y := 0; y < hh; y += rows {
-		n := mini(rows, hh-y)
+		n := min(rows, hh-y)
 		buf := w.presentScratch(n * ww * 4)
 		for r := 0; r < n; r++ {
 			src := pixels[(ry+y+r)*rw+rx:]
@@ -1799,8 +1824,8 @@ func (w *Window) dispatch(ev xgb.Event) {
 	case xproto.ConfigureNotifyEvent:
 		w.mu.Lock()
 		if int(e.Width) != w.w || int(e.Height) != w.h {
-			w.w = maxi(1, int(e.Width))
-			w.h = maxi(1, int(e.Height))
+			w.w = max(1, int(e.Width))
+			w.h = max(1, int(e.Height))
 			w.renderPending = true
 		}
 		w.mu.Unlock()

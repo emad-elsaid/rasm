@@ -19,7 +19,7 @@ func menuRig(t *testing.T) (*Context, *Node) {
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = Host{Request: func() {}}
+	ctx.Host = HostFuncs{RequestFunc: func() {}}
 	return ctx, root
 }
 
@@ -209,7 +209,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	ctx.Layout()
 	w, h := Natural(menu, testRD)
 	require.Equal(t, 400-w, menu.X)
-	require.Equal(t, maxi(0, 295-h), menu.Y)
+	require.Equal(t, max(0, 295-h), menu.Y)
 	require.GreaterOrEqual(t, menu.X, 0)
 	require.LessOrEqual(t, menu.X+menu.W, 400)
 	require.GreaterOrEqual(t, menu.Y, 0)
@@ -232,8 +232,8 @@ func TestPopupPlacementClamps(t *testing.T) {
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
 	sw, _ := Natural(sub, testRD)
-	require.Equal(t, maxi(0, 300-sw), sub.X)
-	require.Equal(t, maxi(0, mini(100, 300-sub.H)), sub.Y)
+	require.Equal(t, max(0, 300-sw), sub.X)
+	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
 func TestDropdownOpensRealMenu(t *testing.T) {
@@ -409,7 +409,7 @@ func TestTooltipTimerAndDraw(t *testing.T) {
 	ctx.Hover = node
 	ctx.TipShown = 0
 	ctx.Grab = nil
-	ctx.Timer(ctx.TipSerial)
+	ctx.TooltipTimeout()
 	require.Equal(t, 1, ctx.TipShown)
 	require.NotEmpty(t, ctx.Dirty)
 	rr := ctx.TipRect

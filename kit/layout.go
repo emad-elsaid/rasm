@@ -24,7 +24,7 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 			w, h = n.Class.Measure(rd, n)
 			rd.TextScale = ts
 			if n.FontScale > 1 { // taller text needs a taller widget
-				h = maxi(h, int(float32(h)*n.FontScale+0.5))
+				h = max(h, int(float32(h)*n.FontScale+0.5))
 			}
 		}
 		if n.Geom != nil { // Tk width=/height=, Qt fixed size
@@ -93,8 +93,8 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 	for _, k := range n.Kids {
 		r := ctx.damageMoved(k, shown, inPopup)
 		if shown && k.Visible() && !n.Class.CanDrawTree() {
-			reach = maxi(reach, maxi(maxi(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
-				maxi(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
+			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
+				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
 		}
 	}
 	n.Reach = reach
@@ -122,12 +122,12 @@ func (ctx *Context) Layout() {
 	}
 	ctx.ContentH = ch
 	viewH := h - hh
-	ctx.ScrollY = clamp(ctx.ScrollY, 0, maxi(0, ch-viewH))
+	ctx.ScrollY = clamp(ctx.ScrollY, 0, max(0, ch-viewH))
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.ArrangeEpoch != gEpoch
 	ctx.ArrangeEpoch = gEpoch
 	if ctx.Root != nil {
-		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, maxi(ch, viewH), ctx.RD)
+		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, max(ch, viewH), ctx.RD)
 	}
 	if ctx.Header != nil {
 		Arrange(ctx.Header, 0, 0, w, hh, ctx.RD)
@@ -193,7 +193,7 @@ func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 			continue
 		}
 		cw, ch := Natural(c, rd)
-		w = maxi(w, cw)
+		w = max(w, cw)
 		h += ch
 		if count > 0 {
 			h += gap
@@ -219,7 +219,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 	}
 	spare := 0
 	if fills > 0 {
-		spare = maxi(0, n.H-2*p-used-gap*maxi(0, count-1))
+		spare = max(0, n.H-2*p-used-gap*max(0, count-1))
 	}
 	y := n.Y + p
 	k := 0
@@ -253,7 +253,7 @@ func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 		if count > 0 {
 			w += gap
 		}
-		h = maxi(h, ch)
+		h = max(h, ch)
 		count++
 	}
 	return w + 2*p, h + 2*p
@@ -278,7 +278,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 	if count == 0 {
 		return
 	}
-	avail := float32(maxi(0, n.W-2*p-gap*(count-1)-fixed))
+	avail := float32(max(0, n.W-2*p-gap*(count-1)-fixed))
 	if total <= 0 {
 		total = 1
 	}
@@ -304,7 +304,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 }
 
 func (rd *Renderer) gridMeasure(n *Node) (int, int) {
-	cols := maxi(1, n.Columns)
+	cols := max(1, n.Columns)
 	gap := spaceX()
 	if n.Flags&NFAlign != 0 {
 		gap = 0
@@ -315,8 +315,8 @@ func (rd *Renderer) gridMeasure(n *Node) (int, int) {
 			continue
 		}
 		w, hh := Natural(c, rd)
-		cw = maxi(cw, w)
-		rowh = maxi(rowh, hh)
+		cw = max(cw, w)
+		rowh = max(rowh, hh)
 		k++
 		if k%cols == 0 {
 			h += rowh
@@ -328,11 +328,11 @@ func (rd *Renderer) gridMeasure(n *Node) (int, int) {
 		h += rowh
 		rows++
 	}
-	return cw*cols + gap*(cols-1), h + spaceY()*maxi(0, rows-1)
+	return cw*cols + gap*(cols-1), h + spaceY()*max(0, rows-1)
 }
 
 func (rd *Renderer) gridArrange(n *Node) {
-	cols := maxi(1, n.Columns)
+	cols := max(1, n.Columns)
 	gap := spaceX()
 	if n.Flags&NFAlign != 0 {
 		gap = 0
@@ -349,7 +349,7 @@ func (rd *Renderer) gridArrange(n *Node) {
 		x0 := iround(float32(n.X) + float32(col)*(cw+float32(gap)))
 		x1 := iround(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
 		Arrange(c, x0, y, x1-x0, h, rd)
-		rowh = maxi(rowh, h)
+		rowh = max(rowh, h)
 		if col == cols-1 {
 			y += rowh + spaceY()
 			rowh = 0

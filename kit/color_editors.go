@@ -144,7 +144,7 @@ func rampRemove(n *Node) {
 func bandH() int { return iround(1.1 * float32(Unit())) }
 
 func rampPosAt(n *Node, x int) float32 {
-	return clampf(float32(x-n.X)/float32(maxi(1, n.W)), 0, 1)
+	return clampf(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
 }
 
 func rampPress(n *Node, e *InputEvent) int {
@@ -210,7 +210,7 @@ func (rd *Renderer) rampDraw(n *Node) {
 		if d.interp == interpConstant {
 			c1 = c0
 		}
-		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(mini(slice, n.W-x)),
+		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(min(slice, n.W-x)),
 			float32(bh), c0, c1, c1, c0)
 	}
 	band := &Node{X: n.X, Y: n.Y, W: n.W, H: bh}
@@ -251,11 +251,11 @@ func rampSetNum(n *Node, key string, v float64) bool {
 	d := rampOf(n)
 	switch key {
 	case "interpolation":
-		d.interp = maxi(0, mini(int(v), 3))
+		d.interp = max(0, min(int(v), 3))
 		invalidate(n)
 		return true
 	case "active":
-		d.active = maxi(0, mini(int(v), maxi(0, d.n-1)))
+		d.active = max(0, min(int(v), max(0, d.n-1)))
 		invalidate(n)
 		return true
 	case "active_pos":
@@ -316,9 +316,9 @@ func RampGet(n *Node, i int, pos *float32, rgba *[4]float32) {
 // RampSet is BK_ramp_set.
 func RampSet(n *Node, pos []float32, rgba [][4]float32, count int) {
 	d := rampOf(n)
-	count = mini(count, len(pos))
-	count = mini(count, len(rgba))
-	d.n = maxi(0, mini(count, rampMax))
+	count = min(count, len(pos))
+	count = min(count, len(rgba))
+	d.n = max(0, min(count, rampMax))
 	for i := 0; i < d.n; i++ {
 		d.pos[i] = clampf(pos[i], 0, 1)
 		d.col[i] = rgba[i]
@@ -455,8 +455,8 @@ func curvePress(n *Node, e *InputEvent) int {
 		}
 	}
 	if near < 0 {
-		fx := clampf(float32(e.X-n.X)/float32(maxi(1, n.W)), 0, 1)
-		fy := clampf(1-float32(e.Y-n.Y)/float32(maxi(1, n.H)), 0, 1)
+		fx := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := clampf(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		_, cy := curveToPx(n, fx, curveEval(d, ch, fx))
 		onCurve := fAbs(cy-float32(e.Y)) < 0.5*float32(Unit())
 		if (onCurve || EvCtrl(e)) && d.npts[ch] < curveMaxPts {
@@ -483,8 +483,8 @@ func curveDrag(n *Node, e *InputEvent) int {
 	if d.drag < 0 {
 		return 0
 	}
-	fx := clampf(float32(e.X-n.X)/float32(maxi(1, n.W)), 0, 1)
-	fy := clampf(1-float32(e.Y-n.Y)/float32(maxi(1, n.H)), 0, 1)
+	fx := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := clampf(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 	if EvCtrl(e) { // snap to the grid
 		fx = floorf(fx*8+0.5) / 8
 		fy = floorf(fy*8+0.5) / 8
@@ -604,11 +604,11 @@ func curveSetNum(n *Node, key string, v float64) bool {
 	d := curveOf(n)
 	switch key {
 	case "channels":
-		d.nchannels = maxi(1, mini(int(v), 4))
+		d.nchannels = max(1, min(int(v), 4))
 		invalidate(n)
 		return true
 	case "channel":
-		d.channel = maxi(0, mini(int(v), d.nchannels-1))
+		d.channel = max(0, min(int(v), d.nchannels-1))
 		d.selected = -1
 		invalidate(n)
 		return true
@@ -632,13 +632,13 @@ func curveGetNum(n *Node, key string) (float64, bool) {
 
 // CurveCount is BK_curve_count.
 func CurveCount(n *Node, ch int) int {
-	return curveOf(n).npts[maxi(0, mini(ch, 3))]
+	return curveOf(n).npts[max(0, min(ch, 3))]
 }
 
 // CurveGet is BK_curve_get.
 func CurveGet(n *Node, ch, i int, xy *[2]float32) {
 	d := curveOf(n)
-	ch = maxi(0, mini(ch, 3))
+	ch = max(0, min(ch, 3))
 	if i >= 0 && i < d.npts[ch] && xy != nil {
 		*xy = d.pts[ch][i]
 	}
@@ -647,8 +647,8 @@ func CurveGet(n *Node, ch, i int, xy *[2]float32) {
 // CurveSet is BK_curve_set.
 func CurveSet(n *Node, ch int, xy [][2]float32, count int) {
 	d := curveOf(n)
-	ch = maxi(0, mini(ch, 3))
-	d.npts[ch] = maxi(0, mini(count, curveMaxPts))
+	ch = max(0, min(ch, 3))
+	d.npts[ch] = max(0, min(count, curveMaxPts))
 	copy(d.pts[ch][:d.npts[ch]], xy)
 	d.selected = -1
 	invalidate(n)
@@ -656,7 +656,7 @@ func CurveSet(n *Node, ch int, xy [][2]float32, count int) {
 
 // CurveEvaluate is BK_curve_evaluate.
 func CurveEvaluate(n *Node, ch int, x float32) float32 {
-	return curveEval(curveOf(n), maxi(0, mini(ch, 3)), x)
+	return curveEval(curveOf(n), max(0, min(ch, 3)), x)
 }
 
 // -- normal ball --------------------------------------------------------
@@ -674,7 +674,7 @@ func (rd *Renderer) normalMeasure(n *Node) (int, int) {
 }
 
 func normalGeom(n *Node) (cx, cy, r float32) {
-	r = float32(mini(n.W, n.H))*0.5 - 2
+	r = float32(min(n.W, n.H))*0.5 - 2
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
 	return
@@ -742,8 +742,8 @@ func histFree(n *Node) {
 // HistogramSet is BK_histogram_set.
 func HistogramSet(n *Node, bins []float32, count, channels int) {
 	h := histOf(n)
-	channels = maxi(1, mini(channels, 3))
-	size := maxi(1, count*channels)
+	channels = max(1, min(channels, 3))
+	size := max(1, count*channels)
 	h.bins = make([]float32, size)
 	copy(h.bins, bins)
 	h.n = count

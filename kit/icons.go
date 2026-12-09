@@ -13,7 +13,7 @@ import (
 	"image"
 	"math"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -47,8 +47,8 @@ func svgSortOrder() {
 		for i := range svgOrder {
 			svgOrder[i] = i
 		}
-		sort.Slice(svgOrder, func(a, b int) bool {
-			return svgIcons[svgOrder[a]].name < svgIcons[svgOrder[b]].name
+		slices.SortFunc(svgOrder, func(a, b int) int {
+			return strings.Compare(svgIcons[a].name, svgIcons[b].name)
 		})
 	})
 }
@@ -198,9 +198,9 @@ func svgBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 		// coverage: srgb_to_grayscale_byte(rgb) * alpha, tinted
 		var sr, sg, sb int
 		if a != 0 {
-			sr = mini(255, (int(r)*255+int(a)/2)/int(a))
-			sg = mini(255, (int(g)*255+int(a)/2)/int(a))
-			sb = mini(255, (int(b)*255+int(a)/2)/int(a))
+			sr = min(255, (int(r)*255+int(a)/2)/int(a))
+			sg = min(255, (int(g)*255+int(a)/2)/int(a))
+			sb = min(255, (int(b)*255+int(a)/2)/int(a))
 		}
 		gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
 		aa := uint32(gray*float32(a)/255 + 0.5)

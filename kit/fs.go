@@ -556,7 +556,7 @@ func fbPlacesPadPx() int { return int(fbPlacesPad * float32(Unit())) }
 
 func (rd *Renderer) fbPlacesMeasure(n *Node) (int, int) {
 	pv := fbPlacesOf(n)
-	rows := maxi(1, len(pv.f.places[pv.cat]))
+	rows := max(1, len(pv.f.places[pv.cat]))
 	return 6 * Unit(), rows*Unit() + 2*fbPlacesPadPx()
 }
 

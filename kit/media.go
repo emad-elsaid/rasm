@@ -322,7 +322,7 @@ func (rd *Renderer) videoMeasure(n *Node) (int, int) {
 
 func videoControlsRects(n *Node) (button, scrub, sound Rect, ok bool) {
 	v := nodeVideo(n)
-	uu, pad := Unit(), maxi(2, Unit()/5)
+	uu, pad := Unit(), max(2, Unit()/5)
 	if v == nil || !v.controls || n.H < uu+2*pad || n.W < 3*uu {
 		return button, scrub, sound, false
 	}
@@ -341,7 +341,7 @@ func videoControlsRects(n *Node) (button, scrub, sound Rect, ok bool) {
 }
 
 func videoFormatTime(t float64) string {
-	s := maxi(0, int(t))
+	s := max(0, int(t))
 	sec := s % 60
 	if sec < 10 {
 		return itoa(s/60) + ":0" + itoa(sec)
@@ -401,7 +401,7 @@ func videoScrubTo(n *Node, x int) {
 	v := nodeVideo(n)
 	dur := VideoDuration(v)
 	if ok && dur > 0 {
-		f := float64(x-rs.Xmin) / float64(maxi(1, rs.W()))
+		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
 		VideoSeek(v, clampf64(f, 0, 1)*dur)
 	}
 }

@@ -199,7 +199,7 @@ func fbActHome(f *fileBrowser, mods int) { fbWalk(f, 0, mods) }
 func fbActEnd(f *fileBrowser, mods int)  { fbWalk(f, f.nvis-1, mods) }
 
 func fbPageRows(f *fileBrowser) int {
-	return maxi(1, fbListPageRows(f.list)-1)
+	return max(1, fbListPageRows(f.list)-1)
 }
 
 func fbActPageUp(f *fileBrowser, mods int) {
@@ -397,7 +397,7 @@ func (rd *Renderer) fbArrangeShown(c *Node, on bool, x, y, w, h int) {
 
 func (rd *Renderer) fbNaturalAtLeast(c *Node, min int) int {
 	w, _ := Natural(c, rd)
-	return maxi(w, min)
+	return max(w, min)
 }
 
 // fbArrangeAligned is an aligned row (UI_block_align_begin): only the ends
@@ -430,7 +430,7 @@ func (rd *Renderer) fbArrangeHeader(f *fileBrowser, x, y, w int) {
 	margin := int(fbMargin * u)
 	bh := iround(fbBarScale * u)
 	by := y + margin
-	searchW := mini(int(fbSearchMaxW*u), maxi(int(fbSearchMinW*u), w/5))
+	searchW := min(int(fbSearchMaxW*u), max(int(fbSearchMinW*u), w/5))
 	left := x + margin
 	right := x + w - margin - bh
 	f.rHeader = R(x, y, w, fbBarH())
@@ -439,7 +439,7 @@ func (rd *Renderer) fbArrangeHeader(f *fileBrowser, x, y, w int) {
 	rd.fbArrangeAligned([]*Node{f.bHidden}, right, by, bh)
 	right -= sp + searchW
 	Arrange(f.searchF, right, by, searchW, bh, rd)
-	Arrange(f.path, left, by, maxi(int(2*u), right-sp-left), bh, rd)
+	Arrange(f.path, left, by, max(int(2*u), right-sp-left), bh, rd)
 }
 
 // fbArrangeExec is file_panel_execution_buttons_draw: Cancel then execute
@@ -459,13 +459,13 @@ func (rd *Renderer) fbArrangeExec(f *fileBrowser, x, y, w int) {
 	Arrange(first, right, by, firstW, bh, rd)
 	right -= sp + secondW
 	Arrange(second, right, by, secondW, bh, rd)
-	dw := mini(rd.fbNaturalAtLeast(f.filterDD, int(fbFilterMinW*u)), maxi(int(fbFilterMinW*u), w/3))
+	dw := min(rd.fbNaturalAtLeast(f.filterDD, int(fbFilterMinW*u)), max(int(fbFilterMinW*u), w/3))
 	if len(f.filters) > 0 {
 		right -= sp + dw
 	}
 	rd.fbArrangeShown(f.filterDD, len(f.filters) > 0, right, by, dw, bh)
 	rd.fbArrangeShown(f.fname, f.mode != FBModeDirectory, x+margin, by,
-		maxi(int(2*u), right-sp-x-margin), bh)
+		max(int(2*u), right-sp-x-margin), bh)
 }
 
 func (rd *Renderer) fbArrange(n *Node) {
@@ -483,7 +483,7 @@ func (rd *Renderer) fbArrange(n *Node) {
 	mx, mw := n.X+sideW, n.W-sideW
 	rd.fbArrangeHeader(f, mx, n.Y, mw)
 	rd.fbArrangeExec(f, mx, n.Y+n.H-fbBarH(), mw)
-	Arrange(f.list, mx, n.Y+fbBarH(), mw, maxi(0, n.H-2*fbBarH()), rd)
+	Arrange(f.list, mx, n.Y+fbBarH(), mw, max(0, n.H-2*fbBarH()), rd)
 }
 
 // fbDraw: the region backgrounds; the main region draws itself.
@@ -602,7 +602,7 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 		}
 	case "filter":
 		if f.filterDD != nil {
-			f.filterDD.Value = float64(clampi(int(v), 0, maxi(0, len(f.filters)-1)))
+			f.filterDD.Value = float64(clampi(int(v), 0, max(0, len(f.filters)-1)))
 			invalidate(f.filterDD)
 		}
 	case "sort":

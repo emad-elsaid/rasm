@@ -8,8 +8,9 @@
 package gpu
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 )
 
 // vec2 is a screen-space position.
@@ -643,7 +644,7 @@ func evenOddTris(pts []vec2, emit func(a, b, c vec2)) {
 			}
 		}
 	}
-	sort.Slice(ys, func(i, j int) bool { return ys[i] < ys[j] })
+	slices.Sort(ys)
 	type crossing struct{ xm, xt, xb float32 }
 	var cr []crossing
 	for k := 0; k+1 < len(ys); k++ {
@@ -667,7 +668,7 @@ func evenOddTris(pts []vec2, emit func(a, b, c vec2)) {
 		if len(cr) < 2 {
 			continue
 		}
-		sort.Slice(cr, func(i, j int) bool { return cr[i].xm < cr[j].xm })
+		slices.SortFunc(cr, func(a, b crossing) int { return cmp.Compare(a.xm, b.xm) })
 		for p := 0; p+1 < len(cr); p += 2 {
 			a, b := cr[p], cr[p+1]
 			if b.xm <= a.xm {

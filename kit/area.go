@@ -4,8 +4,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "github.com/emad-elsaid/bui-go/core"
-
 // UI constants of the screen module (screen_intern.h / DNA_screen_types.h).
 const (
 	areaGrid        = 1
@@ -74,7 +72,7 @@ type Region struct {
 	Overlap          bool
 	OverlapOff       bool // the "overlap" property turned it off
 	Visible          bool
-	WinRct           core.Rcti
+	WinRct           Rect
 	WinX, WinY       int
 	OffsetX, OffsetY int    // floating regions: moved by the user
 	Key              string // toggle hotkey ("n", "t", "ctrl+]"), "" none
@@ -237,7 +235,7 @@ func spaceFromWindow(space *Node, wx, wy int) (x, y int) {
 }
 
 // spaceToWindow is space_to_window: a y-up screen rect to a window rect.
-func spaceToWindow(space *Node, r *core.Rcti) Rect {
+func spaceToWindow(space *Node, r *Rect) Rect {
 	return Rect{
 		Xmin: space.X + r.Xmin,
 		Ymin: space.Y + (space.H - 1 - r.Ymax),
@@ -250,7 +248,7 @@ func regionIsHidden(region *Region) bool { return region.Flag&RgnFlagHidden != 0
 
 // rctConsumeX is rct_consume_x: a side region that was narrowed to fit
 // takes its share of the remainder (one that overlaps floats over it).
-func rctConsumeX(remainder *core.Rcti, region *Region, fromRight bool) {
+func rctConsumeX(remainder *Rect, region *Region, fromRight bool) {
 	if region.Overlap {
 		return
 	}
@@ -262,7 +260,7 @@ func rctConsumeX(remainder *core.Rcti, region *Region, fromRight bool) {
 }
 
 // rctFits is rct_fits: dir is the direction to check, not the split edge.
-func rctFits(rect *core.Rcti, dirAxis int, size int) int {
+func rctFits(rect *Rect, dirAxis int, size int) int {
 	if dirAxis == AxisH {
 		return rect.SizeX() + 1 - size
 	}
@@ -347,16 +345,16 @@ func regionOverlapFix(area *areaData, regions []*Node, index int) {
 // regionRectCalc is region_rect_recursive's body: one region's rect off
 // the remainder; the main region takes what is left.
 func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, remainder,
-	overlapRemainder, rMain *core.Rcti) {
+	overlapRemainder, rMain *Rect) {
 	node := regions[index]
 	region := regionOf(node)
 	if region == nil {
 		*rMain = *remainder
 		if rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0 {
-			*rMain = core.Rcti{Xmin: remainder.Xmin, Xmax: remainder.Xmin,
+			*rMain = Rect{Xmin: remainder.Xmin, Xmax: remainder.Xmin,
 				Ymin: remainder.Ymin, Ymax: remainder.Ymin}
 		}
-		*remainder = core.Rcti{}
+		*remainder = Rect{}
 		return
 	}
 	info := regionTypeInfo(region.Type)
@@ -364,7 +362,7 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 	isHidden := regionIsHidden(region)
 
 	region.Overlap = info.Overlap && !region.OverlapOff
-	region.WinRct = core.Rcti{}
+	region.WinRct = Rect{}
 	region.Flag &^= RgnFlagTooSmall | RgnFlagSizeClampX | RgnFlagSizeClampY
 
 	naturalW, naturalH := 0, 0
@@ -395,8 +393,8 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 	} else if alignment == RgnAlignFloat {
 		// Aligns to the lower left of the area (only the HUD floats).
 		margin := *overlapRemainder
-		margin.Resize(maxi(0, overlapRemainder.SizeX()-Unit()/2),
-			maxi(0, overlapRemainder.SizeY()-Unit()/2))
+		margin.Resize(max(0, overlapRemainder.SizeX()-Unit()/2),
+			max(0, overlapRemainder.SizeY()-Unit()/2))
 		region.WinRct.Xmin = margin.Xmin + region.OffsetX
 		region.WinRct.Ymin = margin.Ymin + region.OffsetY
 		region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
@@ -409,7 +407,7 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 		if region.WinRct.SizeY() != prefSizeY-1 {
 			region.Flag |= RgnFlagSizeClampY
 		}
-		test := core.Rcti{Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + Unit(),
+		test := Rect{Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + Unit(),
 			Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + Unit()}
 		test, _ = test.Isect(margin) // zeroed on a miss, as the C
 		if test.SizeX() < Unit() || test.SizeY() < Unit() {
@@ -533,9 +531,9 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 }
 
 // areaCalcTotrct is area_calc_totrct.
-func areaCalcTotrct(screenNode *Node, area *areaData, windowRect *core.Rcti) {
+func areaCalcTotrct(screenNode *Node, area *areaData, windowRect *Rect) {
 	if screenNode == nil { // a lone area: the whole node, no border
-		area.totrct = core.Rcti{Xmin: 0, Xmax: area.node.W - 1, Ymin: 0, Ymax: area.node.H - 1}
+		area.totrct = Rect{Xmin: 0, Xmax: area.node.W - 1, Ymin: 0, Ymax: area.node.H - 1}
 	} else {
 		screen := screenDataOf(screenNode)
 		// Padding around each area, except at window edges.
@@ -568,7 +566,7 @@ func areaCalcTotrct(screenNode *Node, area *areaData, windowRect *core.Rcti) {
 				area.totrct.Ymax -= pxEdge
 			}
 		} else if area.full != 0 { // the temporary screen of one area
-			area.totrct = core.Rcti{Xmin: windowRect.Xmin, Xmax: windowRect.Xmax - 1,
+			area.totrct = Rect{Xmin: windowRect.Xmin, Xmax: windowRect.Xmax - 1,
 				Ymin: windowRect.Ymin, Ymax: windowRect.Ymax - 1}
 		}
 	}
@@ -608,7 +606,7 @@ func areaAzoneInit(screenNode *Node, area *areaData) {
 	for i := 0; i < 4; i++ {
 		az := azoneAdd(area, azoneArea)
 		if az != nil {
-			az.Rect = core.NewRcti(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
+			az.Rect = newRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
 				int(coords[i][3]))
 		}
 	}
@@ -620,7 +618,7 @@ func fullscreenAzoneInit(area *areaData, region *Region) {
 		return
 	}
 	fade := int(6.5 * float32(Unit())) // AZONEFADEOUT
-	az.Rect = core.NewRcti(region.WinRct.Xmax-fade, region.WinRct.Xmax,
+	az.Rect = newRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
 		region.WinRct.Ymax-fade, region.WinRct.Ymax)
 }
 
@@ -638,13 +636,13 @@ func regionAzoneEdge(az *aZone, region *Region) {
 	w := &region.WinRct
 	switch az.Edge {
 	case aeTopToBottomRight:
-		az.Rect = core.NewRcti(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
+		az.Rect = newRct(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
 	case aeBottomToTopLeft:
-		az.Rect = core.NewRcti(w.Xmin, w.Xmax, w.Ymin-padIn, w.Ymin+padOut)
+		az.Rect = newRct(w.Xmin, w.Xmax, w.Ymin-padIn, w.Ymin+padOut)
 	case aeLeftToTopRight:
-		az.Rect = core.NewRcti(w.Xmin-padOut, w.Xmin+padIn, w.Ymin, w.Ymax)
+		az.Rect = newRct(w.Xmin-padOut, w.Xmin+padIn, w.Ymin, w.Ymax)
 	case aeRightToTopLeft:
-		az.Rect = core.NewRcti(w.Xmax-padIn, w.Xmax+padOut, w.Ymin, w.Ymax)
+		az.Rect = newRct(w.Xmax-padIn, w.Xmax+padOut, w.Ymin, w.Ymax)
 	}
 }
 
@@ -662,21 +660,21 @@ func regionAzoneTabPlus(area *areaData, az *aZone, region *Region) {
 		if w.Ymax == area.totrct.Ymin {
 			add = 1
 		}
-		az.Rect = core.NewRcti(
+		az.Rect = newRct(
 			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Xmax)-edgeOffset*tabSizeX),
 			w.Ymax-px, int(float32(w.Ymax-add)+tabSizeY))
 	case aeBottomToTopLeft:
-		az.Rect = core.NewRcti(
+		az.Rect = newRct(
 			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Xmax)-edgeOffset*tabSizeX),
 			int(float32(w.Ymin)-tabSizeY), w.Ymin+px)
 	case aeLeftToTopRight:
-		az.Rect = core.NewRcti(int(float32(w.Xmin)-tabSizeY), w.Xmin+px,
+		az.Rect = newRct(int(float32(w.Xmin)-tabSizeY), w.Xmin+px,
 			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Ymax)-edgeOffset*tabSizeX))
 	case aeRightToTopLeft:
-		az.Rect = core.NewRcti(w.Xmax-px, int(float32(w.Xmax)+tabSizeY),
+		az.Rect = newRct(w.Xmax-px, int(float32(w.Xmax)+tabSizeY),
 			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Ymax)-edgeOffset*tabSizeX))
 	}
@@ -737,7 +735,7 @@ func areaActionzoneFindXY(area *areaData, x, y int) *aZone {
 		if az.Rect.IsectPt(x, y) {
 			if az.Type == azoneFullscreen {
 				// fullscreen_click_rcti_init: only the corner icon takes the click
-				click := core.NewRcti(az.Rect.Xmax-Unit(), az.Rect.Xmax,
+				click := newRct(az.Rect.Xmax-Unit(), az.Rect.Xmax,
 					az.Rect.Ymax-Unit(), az.Rect.Ymax)
 				if !click.IsectPt(x, y) {
 					continue
@@ -750,7 +748,7 @@ func areaActionzoneFindXY(area *areaData, x, y int) *aZone {
 }
 
 // areaUpdateRegionSizes is area_update_region_sizes.
-func (rd *Renderer) areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *core.Rcti) {
+func (rd *Renderer) areaUpdateRegionSizes(areaNode *Node, screenNode *Node, windowRect *Rect) {
 	area := areaOf(areaNode)
 	areaCalcTotrct(screenNode, area, windowRect)
 
@@ -792,7 +790,7 @@ func (rd *Renderer) areaUpdateRegionSizes(areaNode *Node, screenNode *Node, wind
 			regionAzonesAdd(screenNode, area, c, region)
 		} else {
 			r := spaceToWindow(space, &main)
-			Arrange(c, r.Xmin, r.Ymin, maxi(0, r.W()), maxi(0, r.H()), rd)
+			Arrange(c, r.Xmin, r.Ymin, max(0, r.W()), max(0, r.H()), rd)
 		}
 	}
 	if screenNode != nil && screenDataOf(screenNode).state == ScreenFull && len(regions) > 0 {
@@ -827,7 +825,7 @@ func areaMaxRegionsize(area *areaData, scaleNode *Node, edge int) int {
 	}
 	dist = int(float32(dist) / scaleFac)
 	if scaleRegion.MaxSize > 0 {
-		dist = mini(dist, scaleRegion.MaxSize)
+		dist = min(dist, scaleRegion.MaxSize)
 	}
 	return dist
 }

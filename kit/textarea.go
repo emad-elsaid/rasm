@@ -98,7 +98,7 @@ func (rd *Renderer) taSplit(n *Node, t *textareaData, wrapPx int, store bool) in
 				afterSpace := -1
 				for i < b {
 					nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
-					if i > start && rd.TextWidth(t.text[start:mini(nx, t.len)], false) > float32(wrapPx) {
+					if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
 						break
 					}
 					if i < t.len && t.text[i] == ' ' {
@@ -143,16 +143,16 @@ func taWraps(n *Node) bool {
 // taWrapPx is ta_wrap_px: the width the text may use (0: no wrapping).
 func taWrapPx(n *Node, w int) int {
 	if taWraps(n) && w > 0 {
-		return maxi(1, w-taIns(n, 1)-taIns(n, 3))
+		return max(1, w-taIns(n, 1)-taIns(n, 3))
 	}
 	return 0
 }
 
 // taBarW is ta_bar_w.
-func taBarW() int { return maxi(2, iround(hpx(5))) }
+func taBarW() int { return max(2, iround(hpx(5))) }
 
 // taBarPad is ta_bar_pad.
-func taBarPad() int { return maxi(1, iround(hpx(2))) }
+func taBarPad() int { return max(1, iround(hpx(2))) }
 
 // taReindex is ta_reindex.
 func (rd *Renderer) taReindex(n *Node) {
@@ -163,7 +163,7 @@ func (rd *Renderer) taReindex(n *Node) {
 	t.nlines = rd.taSplit(n, t, wrap, true)
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
-		t.nlines = rd.taSplit(n, t, maxi(1, wrap-taBarW()-taBarPad()), true)
+		t.nlines = rd.taSplit(n, t, max(1, wrap-taBarW()-taBarPad()), true)
 	}
 }
 
@@ -253,12 +253,12 @@ func taDeleteRaw(t *textareaData, a, b int) {
 		if s.Start >= b {
 			s.Start -= b - a
 		} else {
-			s.Start = mini(s.Start, a)
+			s.Start = min(s.Start, a)
 		}
 		if s.End >= b {
 			s.End -= b - a
 		} else {
-			s.End = mini(s.End, a)
+			s.End = min(s.End, a)
 		}
 	}
 }
@@ -282,7 +282,7 @@ func TextareaDelete(n *Node, a, b int) {
 	t := rd.taSync(n)
 	taDeleteRaw(t, a, b)
 	if t.caret > a {
-		t.caret = maxi(a, t.caret-(b-a))
+		t.caret = max(a, t.caret-(b-a))
 	}
 	t.anchor = -1
 	rd.taReindex(n)
@@ -330,7 +330,7 @@ func TextareaSetSpans(n *Node, spans []TextSpan) {
 
 // visibleLines is visible_lines.
 func visibleLines(n *Node) int {
-	return maxi(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineHeight(n))
+	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineHeight(n))
 }
 
 // taView is ta_view.
@@ -369,7 +369,7 @@ func TextareaSetText(n *Node, s string) bool {
 	taDeleteRaw(t, 0, t.len)
 	t.spans = nil
 	taInsertRaw(t, 0, s)
-	t.caret = mini(t.caret, t.len)
+	t.caret = min(t.caret, t.len)
 	t.anchor = -1
 	rd.taReindex(n)
 	invalidate(n)
@@ -389,7 +389,7 @@ func (rd *Renderer) taColAt(t *textareaData, line int, px float32) int {
 	i := a
 	for i < b {
 		nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
-		w := rd.TextWidth(t.text[a:mini(nx, t.len)], false)
+		w := rd.TextWidth(t.text[a:min(nx, t.len)], false)
 		if px < (prev+w)*0.5 {
 			return i
 		}
@@ -460,11 +460,11 @@ func taBarShown(n *Node, t *textareaData) bool {
 func taBarRects(n *Node, t *textareaData) (track, thumb Rect) {
 	pad, bw := taBarPad(), taBarW()
 	top := n.Y + pad
-	h := maxi(1, n.H-2*pad)
+	h := max(1, n.H-2*pad)
 	vis := visibleLines(n)
 	track = R(n.X+n.W-pad-bw, top, bw, h)
-	f := float32(h) / float32(maxi(1, t.nlines))
-	th := clampi(int(ceil(f*float32(vis))), mini(h, iround(hpx(10))), h)
+	f := float32(h) / float32(max(1, t.nlines))
+	th := clampi(int(ceil(f*float32(vis))), min(h, iround(hpx(10))), h)
 	ty := clampi(top+int(ceil(f*float32(t.scroll))), top, top+h-th)
 	thumb = R(track.Xmin, ty, bw, th)
 	return track, thumb
@@ -473,8 +473,8 @@ func taBarRects(n *Node, t *textareaData) (track, thumb Rect) {
 // taBarTo is ta_bar_to: the thumb follows the mouse at y.
 func taBarTo(n *Node, t *textareaData, y int) {
 	pad := taBarPad()
-	h := maxi(1, n.H-2*pad)
-	rng := maxi(0, t.nlines-visibleLines(n))
+	h := max(1, n.H-2*pad)
+	rng := max(0, t.nlines-visibleLines(n))
 	k := clampf(float32(y-n.Y-pad)/float32(h), 0, 1)
 	t.scroll = clampi(int(k*float32(rng)+0.5), 0, rng)
 	invalidate(n)
@@ -537,7 +537,7 @@ func taDrag(n *Node, e *InputEvent) int {
 // taWheel is ta_wheel.
 func taWheel(n *Node, e *InputEvent) int {
 	t := nodeRD(n).taSync(n)
-	ns := clampi(t.scroll-3*e.Delta, 0, maxi(0, t.nlines-visibleLines(n)))
+	ns := clampi(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(n)))
 	if ns != t.scroll {
 		t.scroll = ns
 		invalidate(n)
@@ -738,8 +738,8 @@ func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *
 	b = clampi(b, 0, t.len)
 	for i := range t.spans { // backgrounds first
 		s := &t.spans[i]
-		s0 := clampi(maxi(s.Start, a), 0, t.len)
-		s1 := clampi(mini(s.End, b), 0, t.len)
+		s0 := clampi(max(s.Start, a), 0, t.len)
+		s1 := clampi(min(s.End, b), 0, t.len)
 		if s.HasBg && s1 > s0 {
 			sx := x + rd.TextWidth(t.text[a:s0], false)
 			rd.FillF(sx, float32(line.Ymin), rd.TextWidth(t.text[s0:s1], false), float32(line.H()), s.Bg)
@@ -756,9 +756,9 @@ func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *
 				if s.HasFg {
 					col = &s.Fg
 				}
-				next = mini(next, s.End)
+				next = min(next, s.End)
 			} else if s.Start > pos {
-				next = mini(next, s.Start)
+				next = min(next, s.Start)
 			}
 		}
 		if next <= pos { // a malformed span would stall the walk
@@ -766,9 +766,9 @@ func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *
 		}
 		sx := x + rd.TextWidth(t.text[a:pos], false)
 		if col != nil {
-			rd.taTextF(sx, base, t.text[pos:mini(next, b)], *col)
+			rd.taTextF(sx, base, t.text[pos:min(next, b)], *col)
 		} else {
-			rd.TextOut(sx, base, t.text[pos:mini(next, b)], def, false)
+			rd.TextOut(sx, base, t.text[pos:min(next, b)], def, false)
 		}
 		pos = next
 	}
@@ -808,7 +808,7 @@ func (rd *Renderer) taDraw(n *Node) {
 	p := Pad()
 	lh := taLineH()
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
-	t.scroll = clampi(t.scroll, 0, maxi(0, t.nlines-1))
+	t.scroll = clampi(t.scroll, 0, max(0, t.nlines-1))
 	a, b, sel := TextareaSelection(n)
 	x0 := float32(n.X + p)
 	for line := t.scroll; line < t.nlines; line++ {
@@ -818,8 +818,8 @@ func (rd *Renderer) taDraw(n *Node) {
 		}
 		la, lb := t.lines[line], taLineEnd(t, line)
 		if sel && a < lb+1 && b > la { // selection on this line
-			s0 := maxi(a, la)
-			s1 := mini(b, lb)
+			s0 := max(a, la)
+			s1 := min(b, lb)
 			sx := x0 + rd.TextWidth(t.text[la:s0], false)
 			sw := rd.TextWidth(t.text[s0:s1], false)
 			if b > lb && taLineHardEnd(t, line) {

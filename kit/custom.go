@@ -354,7 +354,7 @@ func (ctx *Context) armTimer() {
 	if press := ctx.touchDue(); press > 0 && (due == 0 || press < due) {
 		due = press // a finger held still: its long press
 	}
-	if due == 0 || ctx.Host.Schedule == nil {
+	if due == 0 || !ctx.Host.CanSchedule() {
 		ctx.customTimerDue = due
 		return
 	}
@@ -366,7 +366,7 @@ func (ctx *Context) armTimer() {
 	if ms < 0 {
 		ms = 0
 	}
-	ctx.Host.Schedule(ms, timerCustom)
+	ctx.Host.After(ms, ctx.customTimer)
 }
 
 // customTimer is bk_custom_timer: the host's BK_TIMER_CUSTOM fired.

@@ -17,7 +17,7 @@ import (
 
 // rctfFromRcti is rctf_from_rcti: an inclusive pixel rect covers
 // [xmin, xmax + 1) x [ymin, ymax + 1).
-func rctfFromRcti(src *core.Rcti) core.Rctf {
+func rctfFromRcti(src *Rect) core.Rctf {
 	return core.Rctf{
 		Xmin: float32(src.Xmin),
 		Xmax: float32(src.Xmax) + 1,
@@ -254,8 +254,8 @@ func (rd *Renderer) screenDrawAreaDragTip(screenNode *Node, x, y int, hint strin
 	width := margin + fmaxf(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
-	left := mini(x+int(5*scaleFac), screenNode.X+screenNode.W-int(width))
-	top := maxi(y+int(7*scaleFac), screenNode.Y)
+	left := min(x+int(5*scaleFac), screenNode.X+screenNode.W-int(width))
+	top := max(y+int(7*scaleFac), screenNode.Y)
 	back := R(left, top, int(width), int(height))
 	rd.WidgetTooltipBack(back)
 	line1 := R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
@@ -439,7 +439,7 @@ func (rd *Renderer) screenDrawSplitPreview(screenNode *Node, area *areaData, dir
 // -- action zones and region backgrounds -------------------------------
 
 // drawAzoneArrow is draw_azone_arrow: the arrow on a hidden region's tab.
-func (rd *Renderer) drawAzoneArrow(space *Node, r *core.Rcti, edge int) {
+func (rd *Renderer) drawAzoneArrow(space *Node, r *Rect, edge int) {
 	size := 0.2 * float32(Unit())
 	l, s := float32(1), float32(0.25)
 	hl := l / 2

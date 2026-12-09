@@ -256,8 +256,8 @@ func fbSortVisible(f *fileBrowser) {
 		tmp := make([]int, f.nvis)
 		for width := 1; width < f.nvis; width *= 2 {
 			for lo := 0; lo < f.nvis; lo += 2 * width {
-				mid := mini(lo+width, f.nvis)
-				hi := mini(lo+2*width, f.nvis)
+				mid := min(lo+width, f.nvis)
+				hi := min(lo+2*width, f.nvis)
 				a, b, o := lo, mid, lo
 				for a < mid || b < hi {
 					takeA := b >= hi || (a < mid && fbCmpEntries(f, f.vis[a], f.vis[b]) <= 0)
@@ -449,8 +449,8 @@ func fbFilterSort(f *fileBrowser) {
 	}
 	f.nvis = len(f.vis)
 	fbSortVisible(f)
-	f.active = mini(f.active, f.nvis-1)
-	f.anchor = mini(f.anchor, f.nvis-1) // the C can leave a stale anchor; never index past the list
+	f.active = min(f.active, f.nvis-1)
+	f.anchor = min(f.anchor, f.nvis-1) // the C can leave a stale anchor; never index past the list
 	fbInvalidate(f.list)
 }
 
@@ -564,10 +564,10 @@ func fbContentH(n *Node, l *fbLayout) int {
 	return fileBrowserOf(n).nvis*l.itemH + 2*l.padTop
 }
 
-func fbViewH(n *Node, l *fbLayout) int { return maxi(0, n.H-l.headerH) }
+func fbViewH(n *Node, l *fbLayout) int { return max(0, n.H-l.headerH) }
 
 func fbMaxScroll(n *Node, l *fbLayout) int {
-	return maxi(0, fbContentH(n, l)-fbViewH(n, l))
+	return max(0, fbContentH(n, l)-fbViewH(n, l))
 }
 
 func fbViewRect(n *Node, l *fbLayout) Rect {
@@ -769,7 +769,7 @@ func (rd *Renderer) fbDrawColumnHeader(n *Node, l *fbLayout) {
 func (rd *Renderer) fbListDraw(n *Node) {
 	l := rd.fbListLayout(n)
 	n.Scroll = clampi(n.Scroll, 0, fbMaxScroll(n, &l))
-	first := maxi(0, (n.Scroll-l.padTop)/l.itemH)
+	first := max(0, (n.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(n, &l)/l.itemH + 2
 	v := fbViewRect(n, &l)
 	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H()) // the header draws its own back
@@ -832,7 +832,7 @@ func fbClickSelect(f *fileBrowser, i, mods int) {
 		if mods&Ctrl == 0 {
 			fbSelectNone(f)
 		}
-		for k := mini(f.anchor, i); k <= maxi(f.anchor, i); k++ {
+		for k := min(f.anchor, i); k <= max(f.anchor, i); k++ {
 			v := fbVisEntry(f, k)
 			if v == nil {
 				continue
@@ -864,7 +864,7 @@ func fbWalk(f *fileBrowser, to, mods int) {
 	to = clampi(to, 0, f.nvis-1)
 	extend := f.multiple && mods&Shift != 0
 	if extend && f.anchor < 0 {
-		f.anchor = maxi(f.active, 0)
+		f.anchor = max(f.active, 0)
 	}
 	m := 0
 	if extend {
@@ -899,7 +899,7 @@ func fbPressScroller(n *Node, l *fbLayout, e *InputEvent) int {
 	f := fileBrowserOf(n)
 	f.scrollerHot = true
 	track, thumb := fbScrollerRects(n, l)
-	vh := maxi(1, fbViewH(n, l))
+	vh := max(1, fbViewH(n, l))
 	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
 		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(n, l))
 		n.Scroll = clampi(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
@@ -964,7 +964,7 @@ func fbListDbl(n *Node, e *InputEvent) int {
 
 func fbListDrag(n *Node, e *InputEvent) int {
 	l := nodeRD(n).fbListLayout(n)
-	vh := maxi(1, fbViewH(n, &l))
+	vh := max(1, fbViewH(n, &l))
 	if n.DragMode != 1 {
 		return 0
 	}
@@ -990,7 +990,7 @@ func fbDirtyRow(n *Node, l *fbLayout, i int) {
 	v := fbViewRect(n, l)
 	y := fbTileRect(n, l, i).Ymin - l.borderY
 	if ctx != nil && i >= 0 {
-		ctx.dirtyRect(Rect{n.X, maxi(y, v.Ymin), n.X + n.W, mini(y+l.itemH, v.Ymax)})
+		ctx.dirtyRect(Rect{n.X, max(y, v.Ymin), n.X + n.W, min(y+l.itemH, v.Ymax)})
 	}
 }
 
@@ -1078,14 +1078,14 @@ func fbListPageRows(n *Node) int {
 		return 1
 	}
 	l := nodeRD(n).fbListLayout(n)
-	return fbViewH(n, &l) / maxi(1, l.itemH)
+	return fbViewH(n, &l) / max(1, l.itemH)
 }
 
 // fbListView is the Tk-style yview in rows.
 func fbListView(n *Node, axis int) (first, visible, total int) {
 	l := nodeRD(n).fbListLayout(n)
 	if axis == 0 {
-		return n.Scroll / maxi(1, l.itemH), fbViewH(n, &l) / maxi(1, l.itemH),
+		return n.Scroll / max(1, l.itemH), fbViewH(n, &l) / max(1, l.itemH),
 			fileBrowserOf(n).nvis
 	}
 	return 0, 1, 1

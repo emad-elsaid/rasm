@@ -62,7 +62,7 @@ func (rd *Renderer) progressDraw(n *Node) {
 
 func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 	if iw, ih, ok := nodeImageSize(n); ok { // Tk Button(image=): the image replaces the text
-		return iw + Pad(), maxi(Unit(), ih+Pad()/2)
+		return iw + Pad(), max(Unit(), ih+Pad()/2)
 	}
 	s := n.Label
 	if n.Class == buttonClass {
@@ -70,7 +70,7 @@ func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 	}
 	w := Unit()
 	if s != "" {
-		w = maxi(int(rd.ContentWidth(s, n.Icon, false))+2*Unit(), 3*Unit())
+		w = max(int(rd.ContentWidth(s, n.Icon, false))+2*Unit(), 3*Unit())
 	}
 	return w, Unit()
 }

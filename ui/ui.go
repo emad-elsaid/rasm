@@ -72,7 +72,7 @@ const (
 )
 
 // Color is RGBA in 0..1.
-type Color [4]float32
+type Color = kit.Color
 
 // Color3 is an opaque RGB color.
 func Color3(r, g, b float32) Color { return Color{r, g, b, 1} }

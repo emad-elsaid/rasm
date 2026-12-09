@@ -20,7 +20,7 @@ func colorRig(t *testing.T) (*Context, *Node, *Node) {
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 460
-	ctx.Host = Host{Request: func() {}}
+	ctx.Host = HostFuncs{RequestFunc: func() {}}
 	row := NewNode("row")
 	sw := NewNode("swatch")
 	sw.Weight = 0

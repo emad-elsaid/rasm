@@ -140,7 +140,7 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	tw := rd.TextWidth(s, false)
 	pad := Pad()
 	if tw+2*float32(pad) > float32(r.W()) {
-		pad = maxi(0, int(floorf((float32(r.W())-tw)*0.5)))
+		pad = max(0, int(floorf((float32(r.W())-tw)*0.5)))
 	}
 	rd.TextInPad(r, s, color, align, false, pad)
 }

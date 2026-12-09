@@ -79,7 +79,7 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Len(t, rects, 3)
 
 	pad := int(floorf(4*scaleFac + 0.5))
-	padText := int(floorf(6*scaleFac+0.5)) + 2*maxi(1, int(scaleFac+0.5))
+	padText := int(floorf(6*scaleFac+0.5)) + 2*max(1, int(scaleFac+0.5))
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(s), r.Xmin)

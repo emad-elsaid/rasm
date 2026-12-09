@@ -9,9 +9,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import (
-	"github.com/emad-elsaid/bui-go/core"
-)
+import ()
 
 // Screen states (bScreen.state).
 const (
@@ -144,7 +142,7 @@ type aZone struct {
 	Type   int
 	Edge   int // AZEdge, AZONE_REGION
 	Region *Node
-	Rect   core.Rcti
+	Rect   Rect
 	Alpha  float32
 }
 
@@ -153,7 +151,7 @@ type areaData struct {
 	node           *Node
 	id             uint32 // stable for the area's life, never reused: saved as "id"
 	v1, v2, v3, v4 *scrVert
-	totrct         core.Rcti
+	totrct         Rect
 	WinX, WinY     int
 	azones         []aZone
 	quadviewRatio  [2]float32
@@ -244,7 +242,7 @@ func screenHostContent(n *Node) bool { return screenDataOf(n).hostContent }
 func (rd *Renderer) screenMeasure(n *Node) (int, int) { return 30 * Unit(), 20 * Unit() }
 
 // screenFirstArea is screen_add: the first area takes the whole screen.
-func screenFirstArea(n *Node, rect *core.Rcti) {
+func screenFirstArea(n *Node, rect *Rect) {
 	screen := screenDataOf(n)
 	sv1 := screenGeomVertexAdd(screen, rect.Xmin, rect.Ymin)
 	sv2 := screenGeomVertexAdd(screen, rect.Xmin, rect.Ymax-1)
@@ -266,7 +264,7 @@ func (rd *Renderer) screenEnsureVerts(n *Node) {
 	if w < 2 || h < 2 {
 		w, h = Natural(n, rd)
 	}
-	rect := core.Rcti{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
+	rect := Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 	screenFirstArea(n, &rect)
 }
 
@@ -571,8 +569,8 @@ func (rd *Renderer) areaMeasure(n *Node) (int, int) {
 		r := regionOf(c)
 		cw, ch := Natural(c, rd)
 		if r == nil {
-			w = maxi(w, cw)
-			h = maxi(h, ch)
+			w = max(w, cw)
+			h = max(h, ch)
 		} else if !regionIsHidden(r) && !r.Overlap && r.Alignment != RgnAlignFloat {
 			if r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight {
 				if r.SizeX > 1 {
@@ -587,7 +585,7 @@ func (rd *Renderer) areaMeasure(n *Node) (int, int) {
 			}
 		}
 	}
-	return maxi(w+sideW, 4*Unit()), maxi(h+sideH, 2*screenHeadersize())
+	return max(w+sideW, 4*Unit()), max(h+sideH, 2*screenHeadersize())
 }
 
 func (rd *Renderer) areaArrange(n *Node) {
@@ -596,7 +594,7 @@ func (rd *Renderer) areaArrange(n *Node) {
 		areaRestoreRegions(n) // the host has had its chance to create them
 	}
 	screenNode := areaScreen(n)
-	var rect core.Rcti
+	var rect Rect
 	if screenNode != nil {
 		rect = screenWindowRect(screenNode)
 	}

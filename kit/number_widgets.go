@@ -275,7 +275,7 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 // sliderDragValue is slider_drag_value: the value follows the pointer
 // over the slider's width (Shift: 1/20 the speed).
 func sliderDragValue(n *Node, mx float64, mods int) float64 {
-	w := float64(maxi(1, n.W))
+	w := float64(max(1, n.W))
 	fac := 1.0
 	if mods&Shift != 0 {
 		fac = 0.05 // mouse_scale_warp
@@ -320,7 +320,7 @@ func scrubValue(n *Node, e *InputEvent) float64 {
 // dragOrigin is drag_origin: the motion within the drag threshold is ignored.
 func dragOrigin(n *Node, e *InputEvent) {
 	span := n.Vmax - n.Vmin
-	th := maxi(3, int(0.15*float32(Unit()))) // the core's drag threshold
+	th := max(3, int(0.15*float32(Unit()))) // the core's drag threshold
 	n.DragX0 = float64((e.X - e.Dx) + clampi(e.Dx, -th, th))
 	if span != 0 {
 		n.DragF0 = float32((n.Value - n.Vmin) / span)
@@ -387,7 +387,7 @@ func multiDrag(n *Node, e *InputEvent) int {
 		return 0
 	}
 	// DRAG_MULTINUM_THRESHOLD_DRAG_X: UI_UNIT_Y / 4
-	threshold := maxi(3, int(0.25*float32(Unit())))
+	threshold := max(3, int(0.25*float32(Unit())))
 	if n.DragMode == 2 { // collecting
 		under := ctx.hitAll(n.X+n.W/2, e.Y)
 		if under != nil && under != n && isNumber(under) && under.Enabled() &&
@@ -481,7 +481,7 @@ func numberDrag(n *Node, e *InputEvent) int {
 }
 
 // arrowW is arrow_w: handle_width.
-func arrowW(n *Node) int { return mini(n.W/3, int(float32(n.H)*0.7)) }
+func arrowW(n *Node) int { return min(n.W/3, int(float32(n.H)*0.7)) }
 
 // numberRelease is number_release.
 func numberRelease(n *Node, e *InputEvent) int {
@@ -574,7 +574,7 @@ func (rd *Renderer) numberMeasure(n *Node) (int, int) {
 	if n.Label != "" {
 		tw += rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
-	return maxi(int(tw)+2*Unit(), 5*Unit()), Unit()
+	return max(int(tw)+2*Unit(), 5*Unit()), Unit()
 }
 
 func (rd *Renderer) numberTexts(n *Node, r Rect, color [4]uint8) {

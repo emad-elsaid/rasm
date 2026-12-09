@@ -130,6 +130,7 @@ func NewContext(root *Node) *Context {
 		LayoutDirty: true,
 		FullDirty:   true,
 		RD:          NewRenderer(),
+		Host:        NoHost{},
 		Theme:       ActiveTheme(),
 		Events:      true,
 	}
@@ -156,11 +157,16 @@ func NewContext(root *Node) *Context {
 	return ctx
 }
 
-// SetHost is BK_context_set_host.
-func (ctx *Context) SetHost(host Host) { ctx.Host = host }
+// SetHost is BK_context_set_host. A nil host means headless.
+func (ctx *Context) SetHost(host Host) {
+	if host == nil {
+		host = NoHost{}
+	}
+	ctx.Host = host
+}
 
 // HostData is BK_context_host_data.
-func (ctx *Context) HostData() any { return ctx.Host.Data }
+func (ctx *Context) HostData() any { return ctx.Host.Data() }
 
 // Free is BK_context_free's observable contract: the context leaves the
 // global list. Go's GC owns the nodes.
@@ -338,9 +344,7 @@ func (ctx *Context) request() {
 	if ctx.inCustomFrame != 0 {
 		return // the frame callbacks' damage draws right after
 	}
-	if ctx.Host.Request != nil {
-		ctx.Host.Request()
-	}
+	ctx.Host.Request()
 }
 
 // maxDirty is BK_MAX_DIRTY.
@@ -396,7 +400,7 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 
 // classMargin is class_margin: what a node draws outside its rect.
 func classMargin(n *Node) int {
-	return maxi(3, int(ceil(n.Class.Overhang*float32(Unit())))+1)
+	return max(3, int(ceil(n.Class.Overhang*float32(Unit())))+1)
 }
 
 // damageMargin is damage_margin: the class margin, a popup's with its
@@ -405,7 +409,7 @@ func classMargin(n *Node) int {
 func damageMargin(n *Node, inPopup bool) int {
 	if inPopup {
 		shadow := int(float32(nodeRD(n).Theme.MenuShadowWidth)*scaleFac) + 6
-		return maxi(shadow, classMargin(n))
+		return max(shadow, classMargin(n))
 	}
 	return classMargin(n)
 }
@@ -431,7 +435,7 @@ func invalidate(n *Node) {
 // invalidateReach is invalidate_reach: the node's whole reach goes.
 func invalidateReach(n *Node) {
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.damageGrown(n.nodeRect(), maxi(damageMargin(n, nodeInPopup(n)), n.Reach))
+		ctx.damageGrown(n.nodeRect(), max(damageMargin(n, nodeInPopup(n)), n.Reach))
 	}
 }
 
@@ -499,13 +503,6 @@ func ScrollTake(rem *float32, px float32) int {
 // ScrollAtEnd is bk_scroll_at_end.
 func ScrollAtEnd(pos, max int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= max)
-}
-
-func maxi(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 func ceil(v float32) float32 {

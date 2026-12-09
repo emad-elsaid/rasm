@@ -401,7 +401,7 @@ func partWheel(n *Node, e *InputEvent) int {
 }
 
 func circleGeom(n *Node) (cx, cy, r float32) {
-	r = float32(mini(n.W, n.H))*0.5 - 1
+	r = float32(min(n.W, n.H))*0.5 - 1
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
 	return
@@ -425,14 +425,14 @@ func partDrag(n *Node, e *InputEvent) int {
 		dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / fmaxf(1, r)
 		pickerSetHSV(picker, hue, fminf(1, dist), p.hsv[2])
 	case hsvSquareClass:
-		s := float32(e.X-n.X) / float32(maxi(1, n.W))
-		v := 1 - float32(e.Y-n.Y)/float32(maxi(1, n.H))
+		s := float32(e.X-n.X) / float32(max(1, n.W))
+		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 		pickerSetHSV(picker, p.hsv[0], s, v)
 	case hueStripClass:
-		h := clampf(float32(e.X-n.X)/float32(maxi(1, n.W)), 0, 0.9999)
+		h := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 		pickerSetHSV(picker, h, p.hsv[1], p.hsv[2])
 	default:
-		v := 1 - float32(e.Y-n.Y)/float32(maxi(1, n.H))
+		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 		pickerSetHSV(picker, p.hsv[0], p.hsv[1], v)
 	}
 	return 1

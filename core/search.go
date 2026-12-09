@@ -7,8 +7,9 @@
 package core
 
 import (
+	"cmp"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -539,7 +540,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 	for score := range resultIndicesByScore {
 		foundScores = append(foundScores, score)
 	}
-	sort.Slice(foundScores, func(a, b int) bool { return foundScores[a] > foundScores[b] })
+	slices.SortFunc(foundScores, func(a, b float32) int { return cmp.Compare(b, a) })
 
 	var sortedIndices []int
 	for scoreIndex, score := range foundScores {
@@ -548,20 +549,20 @@ func (s *StringSearch[T]) Query(query string) []T {
 			if len(queryWords) > 0 || len(query) > 0 {
 				// shorter items are more likely the ones looked for;
 				// exact matches outrank their superstrings
-				sort.Slice(indices, func(a, b int) bool {
+				slices.SortFunc(indices, func(a, b int) int {
 					ia, ib := s.items[indices[a]], s.items[indices[b]]
-					return ia.mainGroupLen < ib.mainGroupLen ||
-						(ia.mainGroupLen == ib.mainGroupLen && ia.totalLen < ib.totalLen)
+					return cmp.Or(cmp.Compare(ia.mainGroupLen, ib.mainGroupLen),
+						cmp.Compare(ia.totalLen, ib.totalLen))
 				})
 				// then prefer larger weights, keeping equal-weight order
-				sort.SliceStable(indices, func(a, b int) bool {
-					return s.items[indices[a]].weight > s.items[indices[b]].weight
+				slices.SortStableFunc(indices, func(a, b int) int {
+					return cmp.Compare(s.items[indices[b]].weight, s.items[indices[a]].weight)
 				})
 			}
 			// a longer query means recents are less likely wanted
 			if len(query) <= 1 {
-				sort.SliceStable(indices, func(a, b int) bool {
-					return s.items[indices[a]].recentTime > s.items[indices[b]].recentTime
+				slices.SortStableFunc(indices, func(a, b int) int {
+					return cmp.Compare(s.items[indices[b]].recentTime, s.items[indices[a]].recentTime)
 				})
 			}
 		}
@@ -631,11 +632,8 @@ func RecentSearchesSave(path string) {
 	for str, t := range recentSearches.LogicalTimeByStr {
 		values = append(values, entry{t, str})
 	}
-	sort.Slice(values, func(a, b int) bool {
-		if values[a].time != values[b].time {
-			return values[a].time < values[b].time
-		}
-		return values[a].str < values[b].str
+	slices.SortFunc(values, func(a, b entry) int {
+		return cmp.Or(cmp.Compare(a.time, b.time), strings.Compare(a.str, b.str))
 	})
 	var b strings.Builder
 	for _, e := range values {

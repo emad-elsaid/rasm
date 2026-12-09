@@ -25,7 +25,7 @@ func nodeRig(t *testing.T, w, h int) (*Context, *Node) {
 	require.NotNil(t, editor)
 	ctx := NewContext(editor)
 	ctx.WinW, ctx.WinH = w, h
-	ctx.Host = Host{Request: func() {}}
+	ctx.Host = HostFuncs{RequestFunc: func() {}}
 	return ctx, editor
 }
 

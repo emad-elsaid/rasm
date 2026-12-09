@@ -13,15 +13,13 @@ package kit
 
 import (
 	"math"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 func eventSpace(space *Node, e *InputEvent) (x, y int) {
 	return spaceFromWindow(space, e.X, e.Y)
 }
 
-func screenRect(screenNode *Node) core.Rcti { return screenWindowRect(screenNode) }
+func screenRect(screenNode *Node) Rect { return screenWindowRect(screenNode) }
 
 func screenEdgeAt(screenNode *Node, x, y int) *scrEdge {
 	rect := screenRect(screenNode)
@@ -63,17 +61,17 @@ func areaMoveSetLimits(screenNode *Node, dirAxis int, bigger, smaller *int) {
 			y1 := area.WinY - screenHeadersize()
 			// if top or down edge selected, test height
 			if area.v1.editflag && area.v4.editflag {
-				*bigger = mini(*bigger, y1)
+				*bigger = min(*bigger, y1)
 			} else if area.v2.editflag && area.v3.editflag {
-				*smaller = mini(*smaller, y1)
+				*smaller = min(*smaller, y1)
 			}
 		} else {
 			x1 := area.WinX - int(areaMinX*scaleFac) - 1
 			// if left or right edge selected, test width
 			if area.v1.editflag && area.v2.editflag {
-				*bigger = mini(*bigger, x1)
+				*bigger = min(*bigger, x1)
 			} else if area.v3.editflag && area.v4.editflag {
-				*smaller = mini(*smaller, x1)
+				*smaller = min(*smaller, x1)
 			}
 		}
 	}

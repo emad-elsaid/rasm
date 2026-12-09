@@ -169,7 +169,7 @@ func main() {
 	ctx.TipNode = file
 	ctx.TipX, ctx.TipY = file.X+file.W/2, file.Y+file.H/2
 	ctx.TipShown = 0
-	ctx.Timer(ctx.TipSerial)
+	ctx.TooltipTimeout()
 	tip := ctx.TipRect
 
 	// the tooltip's pixels before it is drawn (the first frame)

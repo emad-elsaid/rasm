@@ -52,15 +52,7 @@ func fAbs(a float32) float32 {
 func fmin3(a, b, c float32) float32 { return fminf(a, fminf(b, c)) }
 func fmax3(a, b, c float32) float32 { return fmaxf(a, fmaxf(b, c)) }
 
-func clampi(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
+func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
 
 // -- color utilities (interface_widgets.cc) ---------------------------
 
@@ -284,7 +276,7 @@ func roundBoxEdges(w *widgetBase, roundboxalign int, rect Rect, rad float32) {
 	if roundboxalign&(CnrTL|CnrBL) == (CnrTL|CnrBL) || roundboxalign&(CnrTR|CnrBR) == (CnrTR|CnrBR) {
 		vnum = 1
 	}
-	minsize := mini(rect.W()*hnum, rect.H()*vnum)
+	minsize := min(rect.W()*hnum, rect.H()*vnum)
 	if 2*rad > float32(minsize) {
 		rad = 0.5 * float32(minsize)
 	}
@@ -496,7 +488,7 @@ func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 	rad := WidgetRadius(w)
 	px := Px()
-	handleWidth := mini(rect.W()/3, int(float32(rect.H())*0.7))
+	handleWidth := min(rect.W()/3, int(float32(rect.H())*0.7))
 	if state&STSelect != 0 {
 		swapShade(w)
 	}

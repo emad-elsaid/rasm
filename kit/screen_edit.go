@@ -11,8 +11,6 @@ package kit
 
 import (
 	"math"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 func screenHeadersize() int {
@@ -21,16 +19,16 @@ func screenHeadersize() int {
 }
 
 // screenWindowRect is screen_window_rect.
-func screenWindowRect(screenNode *Node) core.Rcti {
+func screenWindowRect(screenNode *Node) Rect {
 	w, h := screenNode.W, screenNode.H
 	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
 		w, h = 0, 0
 		for _, v := range screenDataOf(screenNode).verts {
-			w = maxi(w, v.x+1)
-			h = maxi(h, v.y+1)
+			w = max(w, v.x+1)
+			h = max(h, v.y+1)
 		}
 	}
-	return core.Rcti{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
+	return Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 }
 
 // screenChanged is screen_changed: relayout, then BK_EV_AREA for the areas
@@ -187,12 +185,12 @@ func areaGetorientation(saA, saB *areaData) int {
 	topB, bottomB := saB.v3.y, saB.v1.y
 
 	// How much these areas share a common edge.
-	overlapX := mini(rightA, rightB) - maxi(leftA, leftB)
-	overlapY := mini(topA, topB) - maxi(bottomA, bottomB)
+	overlapX := min(rightA, rightB) - max(leftA, leftB)
+	overlapY := min(topA, topB) - max(bottomA, bottomB)
 
 	// Minimum overlap required.
-	minX := mini(mini(int(areaJointolenceX()), rightA-leftA), rightB-leftB)
-	minY := mini(mini(int(areaJointolenceY()), topA-bottomA), topB-bottomB)
+	minX := min(min(int(areaJointolenceX()), rightA-leftA), rightB-leftB)
+	minY := min(min(int(areaJointolenceY()), topA-bottomA), topB-bottomB)
 
 	if topA == bottomB && overlapX >= minX {
 		return dirN // saA to bottom of saB
@@ -268,9 +266,9 @@ func screenAreasCanAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
 	}
 	// Areas that are smaller than minimum sizes, sharing an edge to be moved.
 	vertical := dirIsVertical(dir)
-	lo, hi := mini(sa1.v1.y, sa2.v1.y), maxi(sa1.v3.y, sa2.v3.y)
+	lo, hi := min(sa1.v1.y, sa2.v1.y), max(sa1.v3.y, sa2.v3.y)
 	if vertical {
-		lo, hi = mini(sa1.v1.x, sa2.v1.x), maxi(sa1.v3.x, sa2.v3.x)
+		lo, hi = min(sa1.v1.x, sa2.v1.x), max(sa1.v3.x, sa2.v3.x)
 	}
 	for _, otherNode := range screenNode.Kids {
 		area := areaOf(otherNode)
@@ -454,7 +452,7 @@ func screenAreaClose(screenNode *Node, areaNode *Node, notArea *Node) bool {
 				areaLength = area.v3.x - area.v1.x
 				arLength = neighbor.v3.x - neighbor.v1.x
 			}
-			alignment := float32(mini(areaLength, arLength)) / float32(maxi(areaLength, arLength))
+			alignment := float32(min(areaLength, arLength)) / float32(max(areaLength, arLength))
 			if alignment > bestAlignment {
 				bestAlignment = alignment
 				sa2 = n

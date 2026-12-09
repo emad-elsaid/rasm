@@ -66,11 +66,11 @@ func rvHeaderH(n *Node) int {
 func rvTop(n *Node) int { return rvPad() + rvHeaderH(n) }
 
 func rvVisible(n *Node) int {
-	return maxi(1, (n.H-rvPad()-rvTop(n))/rvRowH(n))
+	return max(1, (n.H-rvPad()-rvTop(n))/rvRowH(n))
 }
 
 func rvMaxScroll(n *Node) int {
-	return maxi(0, rowOpsOf(n).count(n)-rvVisible(n))
+	return max(0, rowOpsOf(n).count(n)-rvVisible(n))
 }
 
 func rvRowAt(n *Node, y int) int {
@@ -158,7 +158,7 @@ func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
 		return
 	}
 	var xs [17]int
-	ncols := mini(16, len(n.Shortcuts.V))
+	ncols := min(16, len(n.Shortcuts.V))
 	rvColumns(ncols, x0, w, &xs)
 	line := RGBAAlpha(rd.Theme.Text, 0.12)
 	y := n.Y + rvPad()
@@ -212,7 +212,7 @@ func rvClickSelect(n *Node, row int, e *InputEvent) {
 		ops.mark(n, row, !ops.marked(n, row))
 	case EvShift(e) && active >= 0:
 		ops.clearMarks(n)
-		for r := mini(active, row); r <= maxi(active, row); r++ {
+		for r := min(active, row); r <= max(active, row); r++ {
 			ops.mark(n, r, true)
 		}
 	default:
@@ -232,7 +232,7 @@ func rvPress(n *Node, e *InputEvent) int {
 	}
 	if rvHeaderH(n) != 0 && e.Y < n.Y+rvTop(n) { // column heading: Tk's heading command
 		var xs [17]int
-		ncols := mini(16, len(n.Shortcuts.V))
+		ncols := min(16, len(n.Shortcuts.V))
 		rvColumns(ncols, n.X+rvPad(), n.W-2*rvPad()-rvBarW(n), &xs)
 		for k := 0; k < ncols; k++ {
 			if e.X >= xs[k] && e.X < xs[k+1] {
@@ -403,7 +403,7 @@ func (rd *Renderer) rvDraw(n *Node) {
 		trackH := n.H - p - top
 		vis := rvVisible(n)
 		th := fmaxf(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
-		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(maxi(1, count-vis))
+		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(max(1, count-vis))
 		c := RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
 	}
@@ -464,7 +464,7 @@ func listMark(n *Node, row int, on bool) {
 		return
 	}
 	if row >= len(n.Marks) {
-		count := mini(maxi(row+1, len(n.Items.V)), listMarkMax)
+		count := min(max(row+1, len(n.Items.V)), listMarkMax)
 		grown := make([]byte, count)
 		copy(grown, n.Marks)
 		n.Marks = grown
@@ -1091,7 +1091,7 @@ func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 		right = treeColX(n, 0)
 	}
 	var xs [17]int
-	ncols := mini(16, maxi(len(n.Shortcuts.V), len(it.Values.V)+1))
+	ncols := min(16, max(len(n.Shortcuts.V), len(it.Values.V)+1))
 	rvColumns(ncols, r.Xmin, right-r.Xmin, &xs)
 	lrX := ax + ind - Pad()/2
 	if t.flat {
@@ -1352,7 +1352,7 @@ func NodeClearMarks(n *Node) {
 // treeColumnsFromIcons is bk_tree_columns_from_icons.
 func treeColumnsFromIcons(n *Node) int {
 	t := treeOf(n)
-	t.ncolumns = mini(4, len(n.ItemIconsS.V)/2)
+	t.ncolumns = min(4, len(n.ItemIconsS.V)/2)
 	for i := 0; i < t.ncolumns*2 && i < len(n.ItemIcons); i++ {
 		t.columns[i] = n.ItemIcons[i]
 	}
@@ -1377,7 +1377,7 @@ func tilePx(n *Node) int {
 }
 
 func gridCols(n *Node) int {
-	return maxi(1, (n.W-Pad())/(tilePx(n)+Pad()))
+	return max(1, (n.W-Pad())/(tilePx(n)+Pad()))
 }
 
 func gridTile(n *Node, i int) Rect {
@@ -1398,7 +1398,7 @@ func gridIndexAt(n *Node, x, y int) int {
 }
 
 func gridVisibleRows(n *Node) int {
-	return maxi(1, n.H/(tilePx(n)+Pad()))
+	return max(1, n.H/(tilePx(n)+Pad()))
 }
 
 func gridRowCount(n *Node) int {
@@ -1431,7 +1431,7 @@ func GridviewColors(n *Node) [][4]float32 {
 // GridviewSetColors is BK_gridview_set_colors.
 func GridviewSetColors(n *Node, colors [][4]float32) {
 	g := gridOf(n)
-	g.colors = make([][4]float32, maxi(1, len(colors)))
+	g.colors = make([][4]float32, max(1, len(colors)))
 	copy(g.colors, colors)
 	g.ncolors = len(colors)
 	invalidate(n)
@@ -1482,7 +1482,7 @@ func gridviewWheel(n *Node, e *InputEvent) int {
 		n.SetValue(float64(clampi(int(n.Value)-dir, 0, len(n.Items.V)-1)))
 		return 1
 	}
-	ns := clampi(n.Scroll-e.Delta, 0, maxi(0, gridRowCount(n)-gridVisibleRows(n)))
+	ns := clampi(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
 	if ns != n.Scroll {
 		n.Scroll = ns
 		invalidate(n)
@@ -1507,7 +1507,7 @@ func gridviewKey(n *Node, e *InputEvent) int {
 		n.SetValue(float64(clampi(int(n.Value)+move, 0, len(n.Items.V)-1)))
 		r := int(n.Value) / gridCols(n)
 		vis := gridVisibleRows(n)
-		n.Scroll = mini(maxi(n.Scroll, r-vis+1), r)
+		n.Scroll = min(max(n.Scroll, r-vis+1), r)
 		return 1
 	}
 	if ValueKey(n, e) {
@@ -1576,7 +1576,7 @@ func gridviewToText(n *Node) (string, bool) {
 }
 
 func gridviewStep(n *Node, dir int) {
-	n.SetValue(float64(clampi(int(n.Value)-dir, 0, maxi(0, len(n.Items.V)-1))))
+	n.SetValue(float64(clampi(int(n.Value)-dir, 0, max(0, len(n.Items.V)-1))))
 }
 
 // -- class registration ------------------------------------------------

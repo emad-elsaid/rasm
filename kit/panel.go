@@ -43,7 +43,7 @@ func (rd *Renderer) panelBodyLayout(n *Node, place bool) (int, int) {
 			if place {
 				Arrange(c, n.X, n.Y+y, n.W, ch, rd)
 			}
-			w = maxi(w, cw)
+			w = max(w, cw)
 			y += ch
 		} else {
 			if inContent {
@@ -55,7 +55,7 @@ func (rd *Renderer) panelBodyLayout(n *Node, place bool) (int, int) {
 			if place {
 				Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
 			}
-			w = maxi(w, cw+2*p)
+			w = max(w, cw+2*p)
 			y += ch
 		}
 	}
@@ -94,7 +94,7 @@ func (rd *Renderer) panelMeasure(n *Node) (int, int) {
 		t := n.Anim // smoothstep, like Blender's panel animation
 		open = t * t * (3 - 2*t)
 	}
-	return maxi(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
+	return max(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
 }
 
 func panelBody(n *Node) *Node {

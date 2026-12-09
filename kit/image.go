@@ -449,7 +449,7 @@ func imageSourceAnim(s *imageSource) *gpu.Anim {
 	if err != nil {
 		return nil
 	}
-	w, h := maxi(1, s.info.Width), maxi(1, s.info.Height)
+	w, h := max(1, s.info.Width), max(1, s.info.Height)
 	a := gpu.OpenAnim(data, w, h)
 	if a == nil {
 		return nil

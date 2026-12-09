@@ -142,7 +142,7 @@ func (rd *Renderer) sidebarMeasure(n *Node) (int, int) {
 	for _, c := range n.Kids {
 		if inSidebarActive(c, active) {
 			cw, ch := Natural(c, rd)
-			w = maxi(w, cw)
+			w = max(w, cw)
 			h += ch + my
 		}
 	}
@@ -175,7 +175,7 @@ func (rd *Renderer) sidebarTabRects(n *Node) ([]Rect, []string) {
 		return nil, nil
 	}
 	s := scaleFac
-	px := maxi(1, int(s+0.5))
+	px := max(1, int(s+0.5))
 	padText := int(floorf(6*s+0.5)) + 2*px
 	pad := int(floorf(4*s + 0.5))
 	xmax := n.X + n.W
@@ -258,7 +258,7 @@ func (rd *Renderer) sidebarDraw(n *Node) {
 	tw := sidebarTabsW(n)
 	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
 	rad := rd.Theme.Tab.Roundness * float32(Unit())
-	px := maxi(1, int(scaleFac+0.5))
+	px := max(1, int(scaleFac+0.5))
 	for i, r := range rects {
 		active := i == clampi(n.Current, 0, len(rects)-1)
 		fill := RGBA(rd.Theme.Tab.Inner)
@@ -334,7 +334,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 		cw, _ := Natural(c, rd)
 		used += cw + gap
 	}
-	spare := maxi(0, n.W-2*ofs-used)
+	spare := max(0, n.W-2*ofs-used)
 	y := n.Y + (n.H-Unit())/2
 	x := n.X + ofs
 	for _, c := range n.Kids {

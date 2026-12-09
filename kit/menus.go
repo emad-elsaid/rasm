@@ -63,18 +63,18 @@ func PopupPlace(p *Node, winW, winH int) {
 		if pl.SideX+w <= winW {
 			x = pl.SideX
 		} else {
-			x = maxi(0, pl.SideXL-w)
+			x = max(0, pl.SideXL-w)
 		}
-		y = maxi(0, mini(pl.SideY, winH-h))
+		y = max(0, min(pl.SideY, winH-h))
 	case pl.AtX != placeNone: // at a point (context menus)
-		x = maxi(0, mini(pl.AtX, winW-w))
+		x = max(0, min(pl.AtX, winW-w))
 		y = pl.AtY
 		if y+h > winH {
-			y = maxi(0, y-h)
+			y = max(0, y-h)
 		}
 	default: // below the owner; flipped above when there is no room
 		if o != nil {
-			w = maxi(w, o.W)
+			w = max(w, o.W)
 		}
 		var ox, oy, oh int
 		if o != nil {
@@ -84,7 +84,7 @@ func PopupPlace(p *Node, winW, winH int) {
 		if y+h > winH && oy-h >= 0 {
 			y = oy - h
 		}
-		x = maxi(0, mini(ox, winW-w))
+		x = max(0, min(ox, winW-w))
 	}
 	Arrange(p, x, y, w, h, rd)
 }
@@ -242,7 +242,7 @@ func (rd *Renderer) menuMeasure(n *Node) (int, int) {
 	if len(items) == 0 && m != nil && m.query != "" {
 		h = Unit() // "No results found"
 	}
-	return int(w) + 2*menuPad(n), maxi(h, Unit()) + menuTitleH(n) + 2*menuPad(n)
+	return int(w) + 2*menuPad(n), max(h, Unit()) + menuTitleH(n) + 2*menuPad(n)
 }
 
 func menuChildRow(n *Node) int {

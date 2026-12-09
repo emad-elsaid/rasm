@@ -88,9 +88,9 @@ func GeomSet(n *Node, key string, v float64) {
 	case "column":
 		g.Column = iv
 	case "rowspan":
-		g.Rowspan = maxi(1, iv)
+		g.Rowspan = max(1, iv)
 	case "columnspan":
-		g.Columnspan = maxi(1, iv)
+		g.Columnspan = max(1, iv)
 	case "sticky":
 		g.Sticky = iv
 	case "x":
@@ -259,14 +259,14 @@ func (rd *Renderer) packRequest(n *Node) (int, int) {
 		cw, ch := rd.childReq(c)
 		g := c.Geom
 		if g.Side <= 1 { // top / bottom
-			maxw = maxi(maxw, cw+padSum(g.Padx)+width)
+			maxw = max(maxw, cw+padSum(g.Padx)+width)
 			height += ch + padSum(g.Pady)
 		} else {
-			maxh = maxi(maxh, ch+padSum(g.Pady)+height)
+			maxh = max(maxh, ch+padSum(g.Pady)+height)
 			width += cw + padSum(g.Padx)
 		}
 	}
-	return maxi(maxw, width), maxi(maxh, height)
+	return max(maxw, width), max(maxh, height)
 }
 
 func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
@@ -279,7 +279,7 @@ func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 		childW := cw + padSum(c.Geom.Padx)
 		if c.Geom.Side <= 1 {
 			if num != 0 {
-				minExp = mini(minExp, (cavityW-childW)/num)
+				minExp = min(minExp, (cavityW-childW)/num)
 			}
 		} else {
 			cavityW -= childW
@@ -289,9 +289,9 @@ func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 		}
 	}
 	if num != 0 {
-		minExp = mini(minExp, cavityW/num)
+		minExp = min(minExp, cavityW/num)
 	}
-	return maxi(0, minExp)
+	return max(0, minExp)
 }
 
 func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
@@ -304,7 +304,7 @@ func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 		childH := ch + padSum(c.Geom.Pady)
 		if c.Geom.Side >= 2 {
 			if num != 0 {
-				minExp = mini(minExp, (cavityH-childH)/num)
+				minExp = min(minExp, (cavityH-childH)/num)
 			}
 		} else {
 			cavityH -= childH
@@ -314,9 +314,9 @@ func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 		}
 	}
 	if num != 0 {
-		minExp = mini(minExp, cavityH/num)
+		minExp = min(minExp, cavityH/num)
 	}
-	return maxi(0, minExp)
+	return max(0, minExp)
 }
 
 // doPack is Tk ArrangePacking.
@@ -360,8 +360,8 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 			}
 			cw -= fw
 		}
-		aw := maxi(0, fw-padSum(g.Padx))
-		ah := maxi(0, fh-padSum(g.Pady))
+		aw := max(0, fw-padSum(g.Padx))
+		ah := max(0, fh-padSum(g.Pady))
 		ww := rw
 		if g.Fill&1 != 0 || rw > aw {
 			ww = aw
@@ -387,16 +387,16 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 			c0, r0 := clampi(g.Column, 0, gridMax-1), clampi(g.Row, 0, gridMax-1)
 			cs := clampi(g.Columnspan, 1, gridMax-c0)
 			rs := clampi(g.Rowspan, 1, gridMax-r0)
-			ncols = maxi(ncols, c0+cs)
-			nrows = maxi(nrows, r0+rs)
+			ncols = max(ncols, c0+cs)
+			nrows = max(nrows, r0+rs)
 			cw, ch := rd.childReq(c)
 			cw += padSum(g.Padx)
 			ch += padSum(g.Pady)
 			if pass == 0 && cs == 1 {
-				colw[c0] = maxi(colw[c0], cw)
+				colw[c0] = max(colw[c0], cw)
 			}
 			if pass == 0 && rs == 1 {
-				rowh[r0] = maxi(rowh[r0], ch)
+				rowh[r0] = max(rowh[r0], ch)
 			}
 			if pass == 1 && cs > 1 {
 				sum := 0
@@ -419,10 +419,10 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 		}
 	}
 	for k := 0; k < ncols; k++ {
-		colw[k] = maxi(colw[k], d.colMin[k])
+		colw[k] = max(colw[k], d.colMin[k])
 	}
 	for k := 0; k < nrows; k++ {
-		rowh[k] = maxi(rowh[k], d.rowMin[k])
+		rowh[k] = max(rowh[k], d.rowMin[k])
 	}
 	return
 }
@@ -491,23 +491,23 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 		}
 		g := c.Geom
 		c0, r0 := clampi(g.Column, 0, gridMax-1), clampi(g.Row, 0, gridMax-1)
-		c1, r1 := mini(nc, c0+g.Columnspan), mini(nr, r0+g.Rowspan)
+		c1, r1 := min(nc, c0+g.Columnspan), min(nr, r0+g.Rowspan)
 		cx, cy := colx[c0]+g.Padx[0], rowy[r0]+g.Pady[0]
-		cw := maxi(0, colx[c1]-colx[c0]-padSum(g.Padx))
-		ch := maxi(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
+		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
+		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
 		rw, rh := rd.childReq(c)
 		st := g.Sticky
 		ww := rw
 		if st&AnchorW != 0 && st&AnchorE != 0 {
 			ww = cw
 		} else {
-			ww = mini(rw, cw)
+			ww = min(rw, cw)
 		}
 		hh := rh
 		if st&AnchorN != 0 && st&AnchorS != 0 {
 			hh = ch
 		} else {
-			hh = mini(rh, ch)
+			hh = min(rh, ch)
 		}
 		Arrange(c, cx+anchorOff(st, cw-ww, AnchorW, AnchorE),
 			cy+anchorOff(st, ch-hh, AnchorN, AnchorS), ww, hh, rd)
@@ -544,9 +544,9 @@ func (rd *Renderer) frameMeasure(n *Node) (int, int) {
 		pw, ph = rd.packRequest(n)
 		gw, gh = rd.gridRequest(n)
 	}
-	w, h := maxi(pw, gw), maxi(ph, gh)
+	w, h := max(pw, gw), max(ph, gh)
 	if frameHeaderH(n) != 0 {
-		w = maxi(w, int(rd.TextWidth(n.Text, false))+2*Unit())
+		w = max(w, int(rd.TextWidth(n.Text, false))+2*Unit())
 	}
 	return w + l + r, h + t + b
 }
@@ -554,8 +554,8 @@ func (rd *Renderer) frameMeasure(n *Node) (int, int) {
 func (rd *Renderer) frameArrange(n *Node) {
 	l, t, r, b := frameInsets(n)
 	x0, y0 := n.X+l, n.Y+t
-	w := maxi(0, n.W-l-r)
-	h := maxi(0, n.H-t-b)
+	w := max(0, n.W-l-r)
+	h := max(0, n.H-t-b)
 	rd.doPack(n, x0, y0, w, h)
 	rd.doGrid(n, x0, y0, w, h)
 	for _, c := range n.Kids {
@@ -998,10 +998,10 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 	}
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
-	x0 := maxi(n.X, int(floorf(ox+b[0])))
-	y0 := maxi(n.Y, int(floorf(oy+b[1])))
-	x1 := mini(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
-	y1 := mini(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
+	x0 := max(n.X, int(floorf(ox+b[0])))
+	y0 := max(n.Y, int(floorf(oy+b[1])))
+	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
+	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
 	if x1 > x0 && y1 > y0 {
 		d := canvasOf(n)
 		d.damagedPx += int64(x1-x0) * int64(y1-y0)
@@ -1100,7 +1100,7 @@ func CanvasTruncate(n *Node, count int) {
 	}
 	d := canvasOf(n)
 	rd := nodeRD(n)
-	for i := maxi(0, count); i < len(d.items); i++ {
+	for i := max(0, count); i < len(d.items); i++ {
 		rd.canvasDamage(n, &d.items[i])
 	}
 	if count < 0 {
@@ -1353,7 +1353,7 @@ func (rd *Renderer) canvasDraw(n *Node) {
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
 	clip := rd.Clip
-	region := maxi(0, clip[2]-clip[0]) * maxi(0, clip[3]-clip[1])
+	region := max(0, clip[2]-clip[0]) * max(0, clip[3]-clip[1])
 	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
 	for i := range d.items {
 		ci := &d.items[i]

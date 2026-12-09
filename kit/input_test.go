@@ -219,7 +219,7 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	var set int = -1
-	ctx.SetHost(Host{SetCursor: func(c int) { set = c }})
+	ctx.SetHost(HostFuncs{CursorFunc: func(c int) { set = c }})
 
 	log := &eventLog{}
 	cls := NewClassFromFuncs(&Funcs{
@@ -311,8 +311,13 @@ func TestTooltipTimer(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	var scheduled, timer int
-	ctx.SetHost(Host{Schedule: func(ms, t int) { scheduled = ms; timer = t }})
+	var scheduled int
+	var fire func()
+	ctx.SetHost(HostFuncs{CanSchedule_: true, AfterFunc: func(ms int, f func()) Timer {
+		scheduled = ms
+		fire = f
+		return nil
+	}})
 
 	cls := NewClassFromFuncs(&Funcs{Name: "tip", Flags: ClsInteractive})
 	RegisterClass(cls)
@@ -323,8 +328,7 @@ func TestTooltipTimer(t *testing.T) {
 
 	ctx.Motion(20, 20, 0)
 	require.Equal(t, tooltipDelayMs, scheduled)
-	require.Equal(t, ctx.TipSerial, timer)
-	ctx.Timer(timer)
+	fire()
 	require.Equal(t, 1, ctx.TipShown)
 }
 

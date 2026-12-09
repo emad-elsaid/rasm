@@ -167,7 +167,7 @@ func (ctx *Context) undoForget(subtree *Node) {
 		w++
 	}
 	ctx.NUndo = w
-	ctx.UndoPos = mini(newPos, w)
+	ctx.UndoPos = min(newPos, w)
 }
 
 // -- scrolled views -----------------------------------------------
@@ -179,7 +179,7 @@ func viewOf(n *Node, axis int) (first, vis, total int) {
 	if n.Class.CanView() {
 		first, vis, total = n.Class.View(n, axis)
 	}
-	total = maxi(1, total)
+	total = max(1, total)
 	if vis < 1 {
 		vis = 1
 	}

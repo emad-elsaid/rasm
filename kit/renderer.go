@@ -58,8 +58,8 @@ func (rd *Renderer) EndFrame() {
 // clipApply pushes the clip into the raster.
 func (rd *Renderer) clipApply() {
 	if rd.R != nil {
-		w := maxi(1, rd.Clip[2]-rd.Clip[0])
-		h := maxi(1, rd.Clip[3]-rd.Clip[1])
+		w := max(1, rd.Clip[2]-rd.Clip[0])
+		h := max(1, rd.Clip[3]-rd.Clip[1])
 		rd.R.SetClip(rd.Clip[0], rd.Clip[1], w, h)
 	}
 }
@@ -76,10 +76,10 @@ func (rd *Renderer) ClipReset(w, h int) {
 func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.stack = append(rd.stack, rd.Clip)
 	c := &rd.Clip
-	c[0] = maxi(c[0], x)
-	c[1] = maxi(c[1], y)
-	c[2] = mini(c[2], x+w)
-	c[3] = mini(c[3], y+h)
+	c[0] = max(c[0], x)
+	c[1] = max(c[1], y)
+	c[2] = min(c[2], x+w)
+	c[3] = min(c[3], y+h)
 	if c[2] <= c[0] || c[3] <= c[1] {
 		c[0], c[1], c[2], c[3] = -10, -10, -9, -9
 	}

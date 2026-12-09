@@ -36,7 +36,7 @@ func (rd *Renderer) labelMeasure(n *Node) (int, int) {
 	w := widest + 2*Pad()
 	var h int
 	if lines > 1 {
-		h = maxi(Unit(), int(float32(lines)*rd.LineHeight())+Pad())
+		h = max(Unit(), int(float32(lines)*rd.LineHeight())+Pad())
 	} else {
 		h = Unit()
 	}
@@ -83,7 +83,7 @@ func separatorInit(n *Node) { n.Factor = 0.5 }
 
 // separatorMeasure is separator_measure.
 func (rd *Renderer) separatorMeasure(n *Node) (int, int) {
-	size := maxi(1, int(n.Factor*float64(Unit())))
+	size := max(1, int(n.Factor*float64(Unit())))
 	if n.Flags&NFVertical != 0 {
 		return size, 0
 	}
@@ -167,7 +167,7 @@ func drawTreeIn(n *Node, rd *Renderer) {
 	}
 	// skip whole subtrees outside the redrawn region: all the node and
 	// its kids draw lies within its reach
-	m := maxi(classMargin(n), n.Reach)
+	m := max(classMargin(n), n.Reach)
 	r := R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
 	if !rd.ClipVisible(r) {
 		return

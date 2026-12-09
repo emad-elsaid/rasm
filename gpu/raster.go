@@ -59,15 +59,7 @@ type paint struct {
 	a   int    // 0..256
 }
 
-func clampi(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
+func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
 
 func clampf(v, lo, hi float32) float32 {
 	if v < lo {

@@ -256,18 +256,21 @@ func TestCustomPointerTouchMode(t *testing.T) {
 }
 
 func TestCustomFrameTimer(t *testing.T) {
-	var scheduled []int
+	var fire []func()
 	var requested int
 	cls := CustomClass{NaturalW: 20, NaturalH: 20}
 	ctx, n, log, r := newCustomRig(t, cls, nil)
-	ctx.SetHost(Host{
-		Request:  func() { requested++ },
-		Schedule: func(ms, timer int) { scheduled = append(scheduled, timer) },
+	ctx.SetHost(HostFuncs{
+		RequestFunc:  func() { requested++ },
+		CanSchedule_: true,
+		AfterFunc: func(ms int, f func()) Timer {
+			fire = append(fire, f)
+			return nil
+		},
 	})
 
 	CustomRequestFrame(n, 50)
-	require.NotEmpty(t, scheduled)
-	require.Equal(t, timerCustom, scheduled[len(scheduled)-1])
+	require.NotEmpty(t, fire)
 
 	ctx.Render(r, 300, 200, true) // the first render ran its frame
 	before := log.frames
@@ -275,7 +278,7 @@ func TestCustomFrameTimer(t *testing.T) {
 	// the wake is due: BK_timer fires it, then frames and renders
 	c := customOf(n)
 	c.wakeAt = nowSeconds() - 0.001
-	ctx.Timer(timerCustom)
+	fire[len(fire)-1]()
 	require.True(t, c.wantFrame)
 	require.True(t, ctx.Animating())
 	require.Greater(t, requested, 0)

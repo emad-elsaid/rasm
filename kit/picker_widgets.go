@@ -189,7 +189,7 @@ func (rd *Renderer) pickerEnumMeasure(n *Node) (int, int) {
 			widest = int(rd.TextWidth(n.Label, false))
 		}
 		for i := range n.Items.V {
-			widest = maxi(widest, rd.pickerEnumSegW(n, i))
+			widest = max(widest, rd.pickerEnumSegW(n, i))
 		}
 		return widest, pickerEnumLabelH(n) + len(n.Items.V)*Unit()
 	}
@@ -205,7 +205,7 @@ func (rd *Renderer) pickerEnumSegment(n *Node, i int) Rect {
 		return R(n.X, n.Y+pickerEnumLabelH(n)+i*Unit(), n.W, Unit())
 	}
 	x0 := n.X + rd.pickerEnumLabelW(n)
-	sw := float32(n.X+n.W-x0) / float32(maxi(1, len(n.Items.V)))
+	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items.V)))
 	a := iround(float32(x0) + float32(i)*sw)
 	b := iround(float32(x0) + float32(i+1)*sw)
 	return R(a, n.Y, b-a, n.H)
@@ -439,7 +439,7 @@ func (rd *Renderer) pickerPopoverPanelMeasure(n *Node) (int, int) {
 		bw, bh = Natural(n.Kids[0], rd)
 	}
 	p := pickerPopoverPad()
-	return maxi(bw, 10*Unit()) + 2*p, bh + 2*p
+	return max(bw, 10*Unit()) + 2*p, bh + 2*p
 }
 
 func (rd *Renderer) pickerPopoverPanelArrange(n *Node) {
@@ -500,7 +500,7 @@ func (pickerPopoverPanelBehaviour) Hit(n *Node, x, y int) *Node {
 // -- popover -----------------------------------------------------------
 
 func (rd *Renderer) pickerPopoverMeasure(n *Node) (int, int) {
-	return maxi(int(rd.ContentWidth(n.Text, n.Icon, false))+2*Unit(), 2*Unit()), Unit()
+	return max(int(rd.ContentWidth(n.Text, n.Icon, false))+2*Unit(), 2*Unit()), Unit()
 }
 
 func pickerPopoverPress(n *Node, e *InputEvent) int {

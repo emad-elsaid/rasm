@@ -80,9 +80,9 @@ func (n *Node) SetHeaders(v []string)   { setPropStrs(n, "headers", v) }
 func (n *Node) SetGroups(v []string)    { setPropStrs(n, "groups", v) }
 
 // Colors.
-func (n *Node) SetColor(c [4]float32)      { setPropColor(n, "color", c) }
-func (n *Node) SetBG(c [4]float32)         { setPropColor(n, "bg", c) }
-func (n *Node) SetTextColorF(c [4]float32) { setPropColor(n, "text_color", c) }
+func (n *Node) SetColor(c [4]float32) { setPropColor(n, "color", c) }
+func (n *Node) SetBG(c [4]float32)    { setPropColor(n, "bg", c) }
+func (n *Node) SetTextColorF(c Color) { setPropColor(n, "text_color", [4]float32(c)) }
 
 // SetValueInitial is the C's "value" property: the first assignment also
 // becomes the default, and tabs/sidetabs/sidebar keep it as the active
@@ -90,8 +90,8 @@ func (n *Node) SetTextColorF(c [4]float32) { setPropColor(n, "text_color", c) }
 func (n *Node) SetValueInitial(v float64) { setPropNum(n, "value", v) }
 
 // Notifying value setters (the C's "set_value").
-func (n *Node) SetValueString(s string)    { setPropStr(n, "set_value", s) }
-func (n *Node) SetValueColor(c [4]float32) { setPropColor(n, "set_value", c) }
+func (n *Node) SetValueString(s string) { setPropStr(n, "set_value", s) }
+func (n *Node) SetValueColor(c Color)   { setPropColor(n, "set_value", [4]float32(c)) }
 
 // SetTextValue sets the string value property (a text field's text, a
 // textarea's contents).
@@ -103,9 +103,9 @@ func (n *Node) TextValue() string {
 	return s
 }
 
-func (n *Node) ColorValue() [4]float32 {
+func (n *Node) ColorValue() Color {
 	c, _ := getPropColor(n, "color")
-	return c
+	return Color(c)
 }
 
 func (n *Node) HeightValue() float64 { return getPropNum(n, "height") }

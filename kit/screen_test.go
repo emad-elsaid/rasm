@@ -8,7 +8,6 @@ package kit
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -213,7 +212,7 @@ func TestAreaActionzonesHit(t *testing.T) {
 	tot := ad.totrct
 	require.NotNil(t, areaActionzoneFindXY(ad, tot.Xmin, tot.Ymin))
 	// the window point of that corner hits the screen (favoring action zones)
-	corner := spaceToWindow(r.scr, &core.Rcti{Xmin: tot.Xmin, Xmax: tot.Xmin,
+	corner := spaceToWindow(r.scr, &Rect{Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin})
 	require.Same(t, r.scr, r.ctx.HitAt(corner.Xmin, corner.Ymin))
 	require.Equal(t, CursorCrosshair, screenCursorAt(r.scr, corner.Xmin, corner.Ymin))
@@ -259,7 +258,7 @@ func TestAreaCornerSplitDrag(t *testing.T) {
 
 	ad := areaOf(r.scr.Kids[0]) // the right area
 	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &core.Rcti{Xmin: tot.Xmin, Xmax: tot.Xmin,
+	corner := spaceToWindow(r.scr, &Rect{Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin})
 	require.Same(t, r.scr, r.ctx.HitAt(corner.Xmin, corner.Ymin))
 	r.ctx.Press(corner.Xmin, corner.Ymin, 0)
@@ -604,7 +603,7 @@ func TestScreenCornerWindowEvent(t *testing.T) {
 	r.layout()
 	ad := areaOf(a)
 	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &core.Rcti{Xmin: tot.Xmin, Xmax: tot.Xmin,
+	corner := spaceToWindow(r.scr, &Rect{Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin})
 	r.take()
 	// Shift-drag on a corner duplicates the area into a new window
@@ -729,7 +728,7 @@ func TestAreaResizeOnly(t *testing.T) {
 	ad := areaOf(r.scr.Kids[0])
 	require.Empty(t, ad.azones)
 	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &core.Rcti{Xmin: tot.Xmax, Xmax: tot.Xmax,
+	corner := spaceToWindow(r.scr, &Rect{Xmin: tot.Xmax, Xmax: tot.Xmax,
 		Ymin: tot.Ymax, Ymax: tot.Ymax})
 	r.ctx.Press(corner.Xmin, corner.Ymin, 0)
 	require.Equal(t, opNone, screenDataOf(r.scr).op)
