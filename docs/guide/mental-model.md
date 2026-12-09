@@ -27,15 +27,16 @@ button := ui.Button("Save", ui.ButtonOpts{OnClick: save})
 Containers are nodes too. `ui.Column`, `ui.Row`, `ui.Panel` and `ui.Split`
 arrange their children. Leaf widgets draw themselves and handle input.
 
-Properties are read and written through `kit.Get*` / `kit.Set*` when they must
-participate in layout and damage tracking:
+Properties are set through typed methods when they must participate in
+layout and damage tracking:
 
 ```go
-kit.SetStr(button, "text", "Saved")
-kit.SetNum(button, "enabled", 0)
+button.SetText("Saved")
+button.SetEnabled(false)
 ```
 
-Direct field access is available, but setters are the safe default.
+Direct field access is available, but setters are the safe default: they
+relayout, invalidate and record undo as the C did.
 
 ## The context
 

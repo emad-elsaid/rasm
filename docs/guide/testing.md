@@ -95,8 +95,8 @@ whole-frame hash.
 ## Test the callback, not the window
 
 A headless test does not need the X11 loop. Render, press, release, then assert
-on your own state or on `kit.GetNum` / `kit.GetStr`. This keeps tests fast and
-works in CI without a display.
+on your own state or on typed getters such as `n.TextValue()` or
+`kit.FBResultAt`. This keeps tests fast and works in CI without a display.
 
 ## Next
 

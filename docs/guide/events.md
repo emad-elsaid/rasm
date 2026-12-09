@@ -12,7 +12,7 @@ label := ui.Label("0", ui.LabelOpts{})
 button := ui.Button("+1", ui.ButtonOpts{
 	OnClick: func() {
 		count++
-		kit.SetStr(label, "text", fmt.Sprint(count))
+		label.SetText(fmt.Sprint(count))
 	},
 })
 ```
@@ -58,21 +58,22 @@ ui.On(node, ui.Handlers{
 release, wheel, gesture, resize, configure, area and submit callbacks. This is
 the Go shape of the Python binding's `_on_event`.
 
-Handlers are stored on the node's `Ref` slot. A later `On` call merges fields
-instead of replacing the whole handler.
+A handler lives on the node's `Ref` slot, and the node's typed `On` closure
+dispatches to it. A later `On` call merges fields instead of replacing the
+whole handler.
 
 ## Silent and notifying setters
 
 Not every property update fires a callback:
 
 ```go
-kit.SetNum(field, "value", 10)     // silent, no OnChange
-kit.SetNum(field, "set_value", 10) // notifying setter, fires OnChange
-kit.SetStr(field, "set_value", s)  // notifying string setter
-kit.SetStr(label, "text", "new")   // display update, no callback
+field.SetValueInitial(10)  // silent, no OnChange
+field.SetValue(10)         // notifying setter, fires OnChange
+field.SetValueString(s)    // notifying string setter
+label.SetText("new")       // display update, no callback
 ```
 
-Use `set_value` when you want the component's `OnChange` to run; use `value` or
+Use `SetValue` when you want the component's `OnChange` to run; use `SetText` or
 `text` when you are syncing the view from your own model.
 
 ## Panels and tabs
@@ -141,8 +142,8 @@ work without it. Call it once, after `kit.NewContext` and before
 `Opts.Disabled` and `Opts.Hidden` set the initial state. Change them later with:
 
 ```go
-kit.SetNum(node, "enabled", 0)
-kit.SetNum(node, "visible", 0)
+node.SetEnabled(false)
+node.SetVisible(false)
 ```
 
 Disabled widgets do not receive input; hidden widgets are not laid out.

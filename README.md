@@ -35,8 +35,14 @@ Rendered example images live in `docs/public/examples/`; rebuild them with
 
 ## Status
 
-Early. Phase 1 (raster core) in progress. The full per-file checklist and
-phase plan live in [ARCHITECTURE.md](ARCHITECTURE.md).
+The ten port phases are done (raster, blenlib subset, text, node tree, input,
+widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
+top of the faithful port, the Go native rework replaced the C runtime shape:
+per-context renderers instead of global draw state, typed events, typed
+properties, a `Behaviour` interface instead of the class vtable, GC-owned host
+objects, and thread-safe font caches. Known deviations and remaining work
+(parallel frames, the `core.Rcti` fields) live in
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## License
 

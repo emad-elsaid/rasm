@@ -22,8 +22,18 @@ root.Add(button)
 
 Class names match the kit's widgets: `column`, `row`, `panel`, `tabs`,
 `scroll`, `button`, `label`, `number`, `text`, `dropdown`, `list`, `tree`,
-`gridview`, and so on. Properties are read and written through `kit.GetNum`,
-`kit.SetNum`, `kit.GetStr`, `kit.SetStr`, `kit.SetStrs` and `kit.SetColor`.
+`gridview`, and so on. Properties are set through typed methods:
+
+```go
+label.SetText("hello")
+button.SetWeight(0)
+panel.SetCollapsed(true)
+tree.SetHeaders([]string{"Name", "Kind"})
+```
+
+Class-specific properties have their own functions (`kit.RegionSetSize`,
+`kit.FBSetDir`, `kit.RampSetActive`, `kit.MeterSetBounds`, …), and typed
+getters mirror them (`kit.FBResultAt`, `kit.GraphNodePos`, `n.TextValue()`).
 
 ## Render headlessly
 
