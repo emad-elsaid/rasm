@@ -7,6 +7,8 @@
 package core
 
 import (
+	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -306,8 +308,22 @@ type exprOp struct {
 	fn        exprFunc
 }
 
-// Expr is a parsed pylike expression (ExprPyLike_Parsed). Parse always
-// returns one, even on failure: check IsValid, as the C does.
+// ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
+var ErrInvalidExpression = errors.New("invalid expression")
+
+// ParseError is a parse failure with the byte offset where it stopped.
+type ParseError struct {
+	Input  string
+	Offset int
+}
+
+func (e *ParseError) Error() string {
+	return fmt.Sprintf("%s at offset %d: %q", ErrInvalidExpression, e.Offset, e.Input)
+}
+
+func (e *ParseError) Unwrap() error { return ErrInvalidExpression }
+
+// Expr is a parsed pylike expression (ExprPyLike_Parsed).
 type Expr struct {
 	ops      []exprOp
 	maxStack int
@@ -1009,7 +1025,7 @@ func (s *exprParseState) parseExpr() bool {
 // ParseExpr compiles an expression (BLI_expr_pylike_parse). The result
 // is always non-nil, even on failure, so failure can be cached; use
 // IsValid to check. Parameters may repeat: the last one wins.
-func ParseExpr(expression string, paramNames []string) *Expr {
+func ParseExpr(expression string, paramNames []string) (*Expr, error) {
 	s := &exprParseState{
 		expr:       expression,
 		paramNames: paramNames,
@@ -1018,6 +1034,7 @@ func ParseExpr(expression string, paramNames []string) *Expr {
 	if s.nextToken() && s.parseExpr() && s.token == 0 {
 		expr.maxStack = s.maxStack
 		expr.ops = s.ops
+		return expr, nil
 	}
-	return expr
+	return nil, &ParseError{Input: expression, Offset: s.cur}
 }

@@ -620,9 +620,9 @@ func RecentSearchesCache() *RecentCache {
 
 // RecentSearchesSave is BK_recent_searches_save: one item per line,
 // oldest first; no file when the cache is empty.
-func RecentSearchesSave(path string) {
+func RecentSearchesSave(path string) error {
 	if recentSearchesDisabled || path == "" || len(recentSearches.LogicalTimeByStr) == 0 {
-		return
+		return nil
 	}
 	type entry struct {
 		time int
@@ -640,13 +640,13 @@ func RecentSearchesSave(path string) {
 		b.WriteString(e.str)
 		b.WriteByte('\n')
 	}
-	_ = writeFile(path, []byte(b.String()), 0o644)
+	return writeFile(path, []byte(b.String()), 0o644)
 }
 
 // RecentSearchesLoad is BK_recent_searches_load.
-func RecentSearchesLoad(path string) {
+func RecentSearchesLoad(path string) error {
 	if recentSearchesDisabled || path == "" {
-		return
+		return nil
 	}
 	// a load resets the clock and reads one entry per line, as
 	// std::getline: no phantom entry for the trailing newline
@@ -654,7 +654,7 @@ func RecentSearchesLoad(path string) {
 	RecentSearchesClear()
 	data, err := readFile(path)
 	if err != nil {
-		return
+		return err
 	}
 	lines := strings.Split(string(data), "\n")
 	if n := len(lines); n > 0 && lines[n-1] == "" {
@@ -664,6 +664,7 @@ func RecentSearchesLoad(path string) {
 		recentSearches.LogicalTimeByStr[line] = recentSearchesClock
 		recentSearchesClock++
 	}
+	return nil
 }
 
 // readFile and writeFile go through os directly.

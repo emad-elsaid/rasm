@@ -29,7 +29,8 @@ func TestHDRFlatScanline(t *testing.T) {
 	require.Equal(t, 2, info.Width)
 	require.Equal(t, 1, info.Height)
 
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFFBCBC), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFFBCFFBC), ib.Pixels(0)[1])
@@ -45,7 +46,8 @@ func TestHDRRLE(t *testing.T) {
 		0x88, 136, // exponent
 	}
 	data := hdrBuild("-Y 1 +X 8", scan)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 8, ib.X)
 	px := ib.Pixels(0)
@@ -59,14 +61,16 @@ func TestHDROrientationAndTruncation(t *testing.T) {
 	row0 := []byte{255, 0, 0, 136}
 	row1 := []byte{0, 255, 0, 136}
 	data := hdrBuild("-Y 2 +X 1", row0, row1)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 2, ib.Y)
 	require.Equal(t, uint32(0xFFFFBCBC), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFFBCFFBC), ib.Pixels(0)[1])
 
 	// one scanline missing: the rest stays transparent
-	ib = Decode(hdrBuild("-Y 2 +X 1", row0), 0, 0)
+	ib, err = Decode(hdrBuild("-Y 2 +X 1", row0), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFFBCBC), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0), ib.Pixels(0)[1])
@@ -78,7 +82,7 @@ func TestHDRRejects(t *testing.T) {
 	require.Equal(t, ImageHDR, DetectFormat(data))
 	_, ok := Probe(data)
 	require.False(t, ok)
-	require.Nil(t, Decode(data, 0, 0))
+	decodeErr(t, data)
 
 	// only "-Y h +X w" is understood
 	data = []byte("#?RGBE\n\n+Y 1 +X 1\n")

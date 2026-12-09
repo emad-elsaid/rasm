@@ -17,7 +17,7 @@ import (
 func Run(app *ui.App, name string, w, h int) {
 	defer app.Close()
 	if os.Getenv("BUI_DOCS_RENDER") == "" {
-		app.Run()
+		_ = app.Run() // the example has no error UI
 		return
 	}
 	Save(app, name, w, h)

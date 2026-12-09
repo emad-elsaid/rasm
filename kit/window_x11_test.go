@@ -213,7 +213,8 @@ func TestX11WindowLive(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1")
 	root := NewNode("column")
 	ctx := NewContext(root)
-	win := NewWindow(ctx, "bui-go test", 64, 64)
+	win, err := NewWindow(ctx, "bui-go test", 64, 64)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 
@@ -522,7 +523,8 @@ func TestX11WMLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	ctx := NewContext(NewNode("column"))
-	win := NewWindow(ctx, "wm test", 64, 64)
+	win, err := NewWindow(ctx, "wm test", 64, 64)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 
@@ -708,7 +710,8 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1")
 	globalClipboard = "" // another test's fallback must not satisfy the read
 	ctx := NewContext(NewNode("column"))
-	win := NewWindow(ctx, "clip test", 64, 64)
+	win, err := NewWindow(ctx, "clip test", 64, 64)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 
@@ -738,7 +741,8 @@ func TestX11ClipboardNoneLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	ctx := NewContext(NewNode("column"))
-	win := NewWindow(ctx, "clip none test", 64, 64)
+	win, err := NewWindow(ctx, "clip none test", 64, 64)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 
@@ -793,7 +797,8 @@ func TestWindowHostDataLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	ctx := NewContext(NewNode("column"))
-	win := NewWindow(ctx, "host data", 32, 32)
+	win, err := NewWindow(ctx, "host data", 32, 32)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
@@ -892,8 +897,10 @@ func TestPumpTurnsEveryWindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	a := NewWindow(NewContext(NewNode("column")), "pump a", 32, 32)
-	b := NewWindow(NewContext(NewNode("column")), "pump b", 32, 32)
+	a, err := NewWindow(NewContext(NewNode("column")), "pump a", 32, 32)
+	require.NoError(t, err)
+	b, err := NewWindow(NewContext(NewNode("column")), "pump b", 32, 32)
+	require.NoError(t, err)
 	require.NotNil(t, a)
 	require.NotNil(t, b)
 	defer a.Free()
@@ -927,7 +934,8 @@ func TestX11PresentDamageLive(t *testing.T) {
 	child.Text = "A"
 	root.Add(child)
 	ctx := NewContext(root)
-	win := NewWindow(ctx, "present test", 64, 64)
+	win, err := NewWindow(ctx, "present test", 64, 64)
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
 	win.Show()
@@ -962,7 +970,8 @@ func TestTwoWindowRendersLive(t *testing.T) {
 		b := NewNode("button")
 		b.Text = title
 		root.Add(b)
-		w := NewWindow(NewContext(root), title, 48, 48)
+		w, err := NewWindow(NewContext(root), title, 48, 48)
+		require.NoError(t, err)
 		require.NotNil(t, w)
 		w.Show()
 		return w
@@ -975,4 +984,19 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	go func() { b.RunFor(50 * time.Millisecond); done <- struct{}{} }()
 	<-done
 	<-done
+}
+
+func TestNewWindowReturnsConnectError(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	_, err := NewWindow(NewContext(NewNode("column")), "no display", 32, 32)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "x11:")
+}
+
+func TestFileDialogNoHost(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	paths, count, err := FileDialog("open", FBModeOpen, "", "", nil, false)
+	require.ErrorIs(t, err, ErrNoHost)
+	require.Nil(t, paths)
+	require.Equal(t, -1, count)
 }

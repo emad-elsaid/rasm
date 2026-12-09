@@ -105,8 +105,8 @@ func mustFontBytes(t *testing.T) []byte {
 }
 
 func TestAddFont(t *testing.T) {
-	require.True(t, AddFont("test-bold", FontBold, mustFontBytes(t)))
-	require.False(t, AddFont("test-bad", 0, []byte{1, 2, 3})) // not a font
+	require.NoError(t, AddFont("test-bold", FontBold, mustFontBytes(t)))
+	require.ErrorIs(t, AddFont("test-bad", 0, []byte{1, 2, 3}), ErrBadFont) // not a font
 
 	// a face registered bold is picked for the style, un-synthesized
 	run, width := PrepareText("test-bold", FontBold, 16, "Hi")
@@ -189,8 +189,8 @@ func TestWalkPrefilter(t *testing.T) {
 func TestSameFamilyStyleResolution(t *testing.T) {
 	// a family registered in two styles: the bold request gets the
 	// real bold face, un-synthesized (face_lookup's two passes)
-	require.True(t, AddFont("duo", 0, mustFontBytes(t)))
-	require.True(t, AddFont("duo", FontBold, mustFontBytes(t)))
+	require.NoError(t, AddFont("duo", 0, mustFontBytes(t)))
+	require.NoError(t, AddFont("duo", FontBold, mustFontBytes(t)))
 	s := fontGet("duo", FontBold, 16)
 	require.NotNil(t, s)
 	require.Zero(t, s.synth&FontBold)
@@ -200,7 +200,7 @@ func TestSameFamilyStyleResolution(t *testing.T) {
 
 func TestQuotedFamilyList(t *testing.T) {
 	// CSS-list entries may carry quotes; family_next trims them
-	require.True(t, AddFont("quoted-face", 0, mustFontBytes(t)))
+	require.NoError(t, AddFont("quoted-face", 0, mustFontBytes(t)))
 	run, _ := PrepareText(`'quoted-face', serif`, 0, 16, "Hi")
 	require.NotNil(t, run)
 }

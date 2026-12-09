@@ -6,6 +6,8 @@
 package kit
 
 import (
+	"errors"
+	"fmt"
 	"sync"
 
 	"math"
@@ -67,23 +69,26 @@ func ThemeName() string {
 	return themeName
 }
 
-// SetTheme is BK_set_theme: false for an unknown name (the theme
-// stays). "dark"/"light", any case; Blender's preset names work too
-// ("Blender Dark", "blender_light"). Every context relayouts and redraws.
-func SetTheme(name string) bool {
+// ErrUnknownTheme is returned for a theme name that resolves to nothing.
+var ErrUnknownTheme = errors.New("unknown theme")
+
+// SetTheme is BK_set_theme: an unknown name leaves the theme in place and
+// returns ErrUnknownTheme. "dark"/"light", any case; Blender's preset names
+// work too ("Blender Dark", "blender_light"). Every context relayouts and redraws.
+func SetTheme(name string) error {
 	themeMarked = true // bk_theme_mark_set, even for an unknown name
 	if name == "" {    // only a NULL name becomes dark in the C; "" is unknown
-		return false
+		return fmt.Errorf("%w: empty name", ErrUnknownTheme)
 	}
 	if setRegisteredTheme(name) {
-		return true
+		return nil
 	}
 	t := themeFromName(name)
 	if t < 0 {
-		return false
+		return fmt.Errorf("%w: %q", ErrUnknownTheme, name)
 	}
 	themeFrom(t)
-	return true
+	return nil
 }
 
 // themeFromName is bk_theme_from_name: -1 unknown, 0 dark, 1 light.

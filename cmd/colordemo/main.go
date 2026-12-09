@@ -110,8 +110,8 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win := kit.NewWindow(ctx, "BUI Go color picker demo", 640, 520)
-	if win == nil {
+	win, err := kit.NewWindow(ctx, "BUI Go color picker demo", 640, 520)
+	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()

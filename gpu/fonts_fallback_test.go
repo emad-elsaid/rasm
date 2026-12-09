@@ -184,8 +184,8 @@ func TestFallbackFaceOwnStyle(t *testing.T) {
 func TestFaceListSynthIsPerFace(t *testing.T) {
 	// a bold request: the regular primary is synthesized, the registered bold
 	// fallback is real (each face its own slot style)
-	require.True(t, AddFont("mixplain", 0, mustFontBytes(t)))
-	require.True(t, AddFont("mixbold", FontBold, mustFontBytes(t)))
+	require.NoError(t, AddFont("mixplain", 0, mustFontBytes(t)))
+	require.NoError(t, AddFont("mixbold", FontBold, mustFontBytes(t)))
 	s := openSlot("mixplain, mixbold", FontBold, 16)
 	require.NotNil(t, s)
 	require.NotZero(t, s.primary.synth&FontBold)

@@ -12,8 +12,9 @@ kit.SetTheme("light")
 kit.SetTheme("Blender Dark")
 ```
 
-`SetTheme` returns false for an unknown name and leaves the current theme in
-place. Names are case-insensitive; Blender's preset names work too.
+`SetTheme` returns `ErrUnknownTheme` for an unknown name and leaves the
+current theme in place. Names are case-insensitive; Blender's preset names
+work too.
 
 Inspect a theme when you need a color:
 

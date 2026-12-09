@@ -15,8 +15,8 @@ import (
 // input such as "2*pi", "1/3 + 2^2" or "sqrt(2)". It reports false when
 // the text is not an expression or its result is not finite.
 func EvalNumber(text string) (float64, bool) {
-	e := core.ParseExpr(text, nil)
-	if !e.IsValid() {
+	e, err := core.ParseExpr(text, nil)
+	if err != nil {
 		return 0, false
 	}
 	v, status := e.Eval(nil)

@@ -58,7 +58,10 @@ ctx := kit.NewContext(root)
 `kit.Window` is the X11 host. It owns a connection, a raster and a loop:
 
 ```go
-win := kit.NewWindow(ctx, "Title", 800, 600)
+win, err := kit.NewWindow(ctx, "Title", 800, 600)
+if err != nil {
+	panic(err) // e.g. no DISPLAY
+}
 defer win.Free()
 win.Show()
 win.Run()

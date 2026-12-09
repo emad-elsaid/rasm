@@ -50,7 +50,8 @@ func TestTGAProbeAndDecode24(t *testing.T) {
 	require.Equal(t, 2, info.Height)
 	require.Equal(t, 1, info.Frames)
 
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(0)[0], "top-left is the blue of the last file row")
 	require.Equal(t, uint32(0xFFFFFFFF), ib.Pixels(0)[1])
@@ -65,19 +66,22 @@ func TestTGADecode32AlphaAndTopOrigin(t *testing.T) {
 		255, 0, 0, 0, // fully transparent
 	}
 	data := tgaBuild(2, 1, 2, 32, 0x28, 0, 0, 0, body)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0x80000080), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0), ib.Pixels(0)[1])
 
 	// Wuffs reads the fourth byte as alpha whatever the attribute count
 	opaque := tgaBuild(1, 1, 2, 32, 0x20, 0, 0, 0, []byte{255, 0, 0, 0})
-	ib = Decode(opaque, 0, 0)
+	ib, err = Decode(opaque, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0), ib.Pixels(0)[0])
 
 	opaque = tgaBuild(1, 1, 2, 32, 0x20, 0, 0, 0, []byte{255, 0, 0, 255})
-	ib = Decode(opaque, 0, 0)
+	ib, err = Decode(opaque, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(0)[0])
 }
@@ -88,7 +92,8 @@ func TestTGARLE(t *testing.T) {
 		0x81, 255, 0, 0, // run of 2: blue
 	}
 	data := tgaBuild(2, 2, 10, 24, 0x20, 0, 0, 0, body)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
@@ -105,7 +110,8 @@ func TestTGAColormapped(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 3, info.Width)
 
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFFFFFFFF), ib.Pixels(0)[1])
@@ -115,14 +121,16 @@ func TestTGAColormapped(t *testing.T) {
 func TestTGAGrayscaleAndRightOrigin(t *testing.T) {
 	// right-to-left and top-to-bottom: the file order mirrors the columns
 	data := tgaBuild(2, 1, 3, 8, 0x30, 0, 0, 0, []byte{10, 200})
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFC8C8C8), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0A0A0A), ib.Pixels(0)[1])
 
 	// bottom origin of a 1 x 2 image flips the rows
 	data = tgaBuild(1, 2, 2, 24, 0, 0, 0, 0, []byte{0, 0, 255, 0, 255, 0})
-	ib = Decode(data, 0, 0)
+	ib, err = Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[1])
@@ -132,7 +140,8 @@ func TestTGA16bppIsOpaque(t *testing.T) {
 	// 5-5-5 with one attribute bit: Wuffs' scratch alpha is 255 for both
 	body := []byte{0x00, 0xFC, 0x00, 0x7C}
 	data := tgaBuild(2, 1, 2, 16, 0x21, 0, 0, 0, body)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[1])
@@ -146,7 +155,8 @@ func TestTGAFitNoneCrops(t *testing.T) {
 	data := tgaBuild(2, 2, 2, 24, 0, 0, 0, 0, body)
 	// FitNone in a 1 x 1 box shows the top-left pixel unscaled
 	f := ImageFit{Fit: FitNone, BoxW: 1, BoxH: 1}
-	ib := DecodeFit(data, f)
+	ib, err := DecodeFit(data, f)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 1, ib.X)
 	require.Equal(t, 1, ib.Y)
@@ -157,7 +167,7 @@ func TestTGAColormappedWithoutPalette(t *testing.T) {
 	// type 1 with no color map: Wuffs' indexed prepare fails (NULL)
 	data := tgaBuild(1, 1, 1, 8, 0x20, 0, 0, 0, []byte{0})
 	require.Equal(t, ImageTGA, DetectFormat(data))
-	require.Nil(t, Decode(data, 0, 0))
+	decodeErr(t, data)
 }
 
 func TestTGARejects(t *testing.T) {
@@ -166,13 +176,13 @@ func TestTGARejects(t *testing.T) {
 	require.Equal(t, ImageTGA, DetectFormat(data))
 	_, ok := Probe(data)
 	require.False(t, ok)
-	require.Nil(t, Decode(data, 0, 0))
+	decodeErr(t, data)
 
 	// truncated pixels
 	data = tgaBuild(2, 2, 2, 24, 0, 0, 0, 0, []byte{1, 2, 3})
-	require.Nil(t, Decode(data, 0, 0))
+	decodeErr(t, data)
 
 	// RLE overruns the image
 	data = tgaBuild(1, 1, 10, 24, 0, 0, 0, 0, []byte{0x02, 1, 2, 3, 4, 5, 6})
-	require.Nil(t, Decode(data, 0, 0))
+	decodeErr(t, data)
 }

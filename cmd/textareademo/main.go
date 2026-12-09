@@ -103,8 +103,8 @@ func main() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 720, 480
-	win := kit.NewWindow(ctx, "BUI Go textarea demo", W, H)
-	if win == nil {
+	win, err := kit.NewWindow(ctx, "BUI Go textarea demo", W, H)
+	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()

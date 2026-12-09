@@ -22,7 +22,8 @@ func TestSVGProbeAndDecode(t *testing.T) {
 	require.Equal(t, 1, info.Frames)
 	require.NotZero(t, info.Flags&ImageInfoVector)
 
-	ib := Decode([]byte(svgRectRed), 0, 0)
+	ib, err := Decode([]byte(svgRectRed), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 10, ib.X)
 	require.Equal(t, 10, ib.Y)
@@ -33,7 +34,8 @@ func TestSVGProbeAndDecode(t *testing.T) {
 
 func TestSVGDecodeScaled(t *testing.T) {
 	// contain into 5 x 5: decodes at 5 x 5, never upscaled
-	ib := Decode([]byte(svgRectRed), 5, 5)
+	ib, err := Decode([]byte(svgRectRed), 5, 5)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 5, ib.X)
 	require.Equal(t, 5, ib.Y)
@@ -42,7 +44,8 @@ func TestSVGDecodeScaled(t *testing.T) {
 
 	// a vector in a fill box rasterizes above its own size
 	f := ImageFit{Fit: FitFill, BoxW: 20, BoxH: 20, PosX: 0.5, PosY: 0.5}
-	ib = DecodeFit([]byte(svgRectRed), f)
+	ib, err = DecodeFit([]byte(svgRectRed), f)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 20, ib.X)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[10*20+10])
@@ -56,7 +59,8 @@ func TestSVGUnitsAndViewBoxOnly(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 38, info.Width, "1cm is 96/2.54 px, ceilinged")
 	require.Equal(t, 38, info.Height)
-	ib := Decode([]byte(cm), 0, 0)
+	ib, err := Decode([]byte(cm), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 38, ib.X)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[19*38+19])
@@ -70,7 +74,8 @@ func TestSVGUnitsAndViewBoxOnly(t *testing.T) {
 	require.NotZero(t, info.Flags&ImageInfoNoWidth)
 	require.NotZero(t, info.Flags&ImageInfoNoHeight)
 	require.Zero(t, info.Flags&ImageInfoNoRatio)
-	ib = Decode([]byte(only), 0, 0)
+	ib, err = Decode([]byte(only), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 4, ib.X)
 	require.Equal(t, 2, ib.Y)
@@ -81,7 +86,8 @@ func TestSVGUnitsAndViewBoxOnly(t *testing.T) {
 func TestSVGHalfOpacityIsPremultiplied(t *testing.T) {
 	half := `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4">` +
 		`<rect width="4" height="4" fill="#ff0000" fill-opacity="0.5"/></svg>`
-	ib := Decode([]byte(half), 0, 0)
+	ib, err := Decode([]byte(half), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	px := ib.Pixels(0)[5]
 	require.InDelta(t, 128, int(px>>24), 2, "alpha 0.5")
@@ -93,7 +99,7 @@ func TestSVGRejectsNonSVG(t *testing.T) {
 	// "<svg" alone is not enough: the document must parse
 	bad := []byte("<svg><g></svg>")
 	require.NotEqual(t, ImageSVG, DetectFormat(bad))
-	require.Nil(t, Decode(bad, 0, 0))
+	decodeErr(t, bad)
 
 	require.NotEqual(t, ImageSVG, DetectFormat([]byte("<html><body>hi</body></html>")))
 	require.NotEqual(t, ImageSVG, DetectFormat([]byte("not xml at all")))

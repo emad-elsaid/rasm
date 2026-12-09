@@ -8,6 +8,7 @@
 package ui
 
 import (
+	"errors"
 	"math"
 	"time"
 
@@ -230,43 +231,50 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 
 // Open creates and shows the window without running the loop: Python's
 // App.open. It returns the window, or nil when no display is available.
-func (a *App) Open() *kit.Window {
+// ErrAppClosed is returned by Open once the app is closed or has no context.
+var ErrAppClosed = errors.New("app is closed")
+
+func (a *App) Open() (*kit.Window, error) {
 	if a == nil || a.Ctx == nil || a.closed {
-		return nil
+		return nil, ErrAppClosed
 	}
 	if a.Window != nil {
 		if a.Window.IsOpen() {
-			return a.Window
+			return a.Window, nil
 		}
 		a.Window.Free()
 		a.Window = nil
 	}
-	w := kit.NewWindow(a.Ctx, a.Title, a.Size[0], a.Size[1])
-	if w == nil {
-		return nil
+	w, err := kit.NewWindow(a.Ctx, a.Title, a.Size[0], a.Size[1])
+	if err != nil {
+		return nil, err
 	}
 	w.Show()
 	a.Window = w
-	return w
+	return w, nil
 }
 
 // Run opens the window and runs the event loop.
-func (a *App) Run() {
-	if a.Open() == nil {
-		return
+func (a *App) Run() error {
+	w, err := a.Open()
+	if err != nil {
+		return err
 	}
-	a.Window.Run()
+	w.Run()
 	a.finalizeClose()
+	return nil
 }
 
 // RunFor opens the window and runs the loop for at most d; d <= 0 runs
 // until the window closes. It is the headless/tool companion to Run.
-func (a *App) RunFor(d time.Duration) {
-	if a.Open() == nil {
-		return
+func (a *App) RunFor(d time.Duration) error {
+	w, err := a.Open()
+	if err != nil {
+		return err
 	}
-	a.Window.RunFor(d)
+	w.RunFor(d)
 	a.finalizeClose()
+	return nil
 }
 
 // Close closes the window, stops event delivery and frees the context.

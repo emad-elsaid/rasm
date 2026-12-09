@@ -154,8 +154,8 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win := kit.NewWindow(ctx, "BUI Go node editor", winW, winH)
-	if win == nil {
+	win, err := kit.NewWindow(ctx, "BUI Go node editor", winW, winH)
+	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()

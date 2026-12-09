@@ -8,6 +8,10 @@
 package gpu
 
 import (
+	"errors"
+
+	"fmt"
+
 	"bytes"
 	"embed"
 	"image"
@@ -40,6 +44,9 @@ const (
 	FontHanJA = 1 << 4
 	FontHanKO = 1 << 5
 )
+
+// ErrBadFont is returned when AddFont cannot parse the bytes.
+var ErrBadFont = errors.New("bad font")
 
 // registeredFont is one font added with AddFont (or the default).
 type registeredFont struct {
@@ -93,16 +100,16 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 // AddFont registers a TrueType/OpenType font (BUI_text_add_font) under
 // family with style flags. Needed where the platform has no font
 // folders; elsewhere it adds to them.
-func AddFont(family string, flags int, data []byte) bool {
+func AddFont(family string, flags int, data []byte) error {
 	r := newRegistered(family, flags, append([]byte(nil), data...)) // the C copies too
 	if r == nil {
-		return false
+		return fmt.Errorf("%w: %q", ErrBadFont, family)
 	}
 	cacheMu.Lock()
 	gRegistered = append(gRegistered, r)
 	cacheMu.Unlock()
 	flushFontCaches() // BUI_text_add_font: the new face may replace a fallback
-	return true
+	return nil
 }
 
 // fontFace is one face of a slot's font list (list_fallback). Each face

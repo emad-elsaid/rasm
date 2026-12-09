@@ -185,9 +185,9 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win := app.Open()
-	if win == nil {
-		log.Fatal("cannot open an X11 window")
+	win, err := app.Open()
+	if err != nil {
+		log.Fatal(err)
 	}
 	win.RenderNow()
 

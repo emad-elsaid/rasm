@@ -6,6 +6,7 @@
 package kit
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -1000,16 +1001,20 @@ func init() {
 
 var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 
+// ErrNoHost is returned when a window cannot be opened (no display, or
+// the X11 connection failed).
+var ErrNoHost = errors.New("no window host")
+
 // FileDialog is BK_file_dialog: run a browser in its own window until it is
 // answered. count is -1 when no window host exists, 0 cancelled, or the
 // number of chosen paths.
-func FileDialog(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int) {
+func FileDialog(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 	if !Supported() {
-		return nil, -1
+		return nil, -1, ErrNoHost
 	}
 	fb := NewNode("filebrowser")
 	if fb == nil {
-		return nil, -1
+		return nil, -1, ErrNoHost
 	}
 	setPropNum(fb, "mode", float64(mode))
 	setPropNum(fb, "multiple", float64(btoi(multiple)))
@@ -1030,11 +1035,11 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	}
 	w := int(getPropNum(fb, "dialog_width"))
 	h := int(getPropNum(fb, "dialog_height"))
-	win := NewWindow(ctx, t, w, h)
-	if win == nil {
+	win, err := NewWindow(ctx, t, w, h)
+	if err != nil {
 		ctx.Free()
 		fb.Free()
-		return nil, -1
+		return nil, -1, err
 	}
 	win.Show()
 	for win.IsOpen() && f.state == FBStateBrowsing && win.Pump() != 0 {
@@ -1056,5 +1061,5 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	win.Free()
 	fb.Free()
 	ctx.Free()
-	return paths, count
+	return paths, count, nil
 }

@@ -129,14 +129,14 @@ func TestDamageMovedTracksShown(t *testing.T) {
 func TestThemeSwitch(t *testing.T) {
 	require.Equal(t, "dark", ThemeName())
 	dark := ActiveTheme().Text
-	require.True(t, SetTheme("Blender Light"))
+	require.NoError(t, SetTheme("Blender Light"))
 	require.Equal(t, "light", ThemeName())
 	require.NotEqual(t, dark, ActiveTheme().Text)
 	require.True(t, ThemeIsLight())
-	require.False(t, SetTheme("no-such-theme"))
+	require.ErrorIs(t, SetTheme("no-such-theme"), ErrUnknownTheme)
 	require.Equal(t, "light", ThemeName()) // stays
 	// and back
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 }
 
 func TestThemeEnvInit(t *testing.T) {
@@ -175,7 +175,7 @@ func TestThemeEnvInit(t *testing.T) {
 	t.Setenv("BUI_THEME", "light")
 	themeMarked = false
 	activeTheme, themeName, themeLight, activeDef = DarkTheme, "dark", false, nil
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	ctx := NewContext(NewNode("column"))
 	t.Cleanup(ctx.Free)
 	require.False(t, ThemeIsLight())
@@ -303,10 +303,10 @@ func TestThemeSwitchArrangesEverything(t *testing.T) {
 	testRD.ClipReset(200, 100)
 	ctx.Layout()
 	placed := lbl.X
-	require.True(t, SetTheme("light"))
+	require.NoError(t, SetTheme("light"))
 	ctx.Layout() // re-arranges at the new epoch even when rects match
 	require.Equal(t, placed, lbl.X)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 }
 
 func pxAt(r *gpu.Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }

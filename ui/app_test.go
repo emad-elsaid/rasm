@@ -66,7 +66,8 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	require.Zero(t, app.Motion(1, 1, 0))
 	require.Zero(t, app.Wheel(1, 1, 1, 0))
 	require.Zero(t, app.ContextMenu(1, 1, 0))
-	require.Nil(t, app.Open())
+	_, err := app.Open()
+	require.ErrorIs(t, err, ErrAppClosed)
 }
 
 func TestNilAppSafe(t *testing.T) {
@@ -84,10 +85,11 @@ func TestNilAppSafe(t *testing.T) {
 	require.Nil(t, app.RenderRaster(10, 10, true))
 	require.Equal(t, kit.CursorDefault, app.Cursor())
 	require.Nil(t, app.Add(Label("x", LabelOpts{})))
-	require.Nil(t, app.Open())
+	_, err := app.Open()
+	require.ErrorIs(t, err, ErrAppClosed)
 	app.Bind("ctrl+s", func() {})
-	app.RunFor(0)
-	app.Run()
+	require.ErrorIs(t, app.RunFor(0), ErrAppClosed)
+	require.ErrorIs(t, app.Run(), ErrAppClosed)
 	app.Close()
 }
 
@@ -117,7 +119,8 @@ func TestLiveApp(t *testing.T) {
 	clicks := 0
 	btn := Button("Go", ButtonOpts{OnClick: func() { clicks++ }})
 	app.Add(btn)
-	win := app.Open()
+	win, err := app.Open()
+	require.NoError(t, err)
 	require.NotNil(t, win)
 	require.True(t, win.IsOpen())
 	win.RenderNow()

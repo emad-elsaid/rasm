@@ -57,9 +57,9 @@ ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-win := kit.NewWindow(ctx, "Hello", 420, 320)
-if win == nil {
-	panic("cannot open a window")
+win, err := kit.NewWindow(ctx, "Hello", 420, 320)
+if err != nil {
+	panic(err) // e.g. no DISPLAY
 }
 defer win.Free()
 win.Show()

@@ -1004,6 +1004,9 @@ func ThemeSetNum(key string, v float64) bool {
 	return true
 }
 
+// ErrBadTheme is returned for a theme file that cannot be read or parsed.
+var ErrBadTheme = errors.New("bad theme")
+
 // -- theme files ------------------------------------------------------
 
 const (
@@ -1037,16 +1040,12 @@ type themeDef struct {
 var (
 	registeredThemes []*themeDef
 	activeDef        *themeDef
-	themeError       string
 	themeIgnored     int
 	themeAdded       int
 	appliedText      struct {
 		font, size, shadow bool
 	}
 )
-
-// ThemeError is BK_theme_error: the last load's message ("" when it worked).
-func ThemeError() string { return themeError }
 
 // ThemeIgnored is BK_theme_ignored: keys of the last load BUI has no use for.
 func ThemeIgnored() int { return themeIgnored }
@@ -1080,13 +1079,6 @@ func ThemeMode() string {
 		return "light"
 	}
 	return "dark"
-}
-
-func setThemeError(msg string) {
-	if len(msg) > 255 {
-		msg = msg[:255]
-	}
-	themeError = msg
 }
 
 func setRegisteredTheme(name string) bool {
@@ -1510,17 +1502,13 @@ func themeDefFromJSON(v *jsonValue, index int) (*themeDef, error) {
 
 // ThemeLoadJSON is BK_theme_load_json; nothing is added on error.
 func ThemeLoadJSON(data []byte) error {
-	themeError = ""
 	themeIgnored = 0
 	themeAdded = 0
 	if data == nil {
-		setThemeError("no theme text")
-		return errors.New("no theme text")
+		return fmt.Errorf("%w: no theme text", ErrBadTheme)
 	}
 	if len(data) > maxJSON {
-		msg := fmt.Sprintf("theme file: input missing or larger than %d bytes", maxJSON)
-		setThemeError(msg)
-		return errors.New(msg)
+		return fmt.Errorf("%w: input larger than %d bytes", ErrBadTheme, maxJSON)
 	}
 	text := data
 	if len(text) >= 3 && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF {
@@ -1528,32 +1516,23 @@ func ThemeLoadJSON(data []byte) error {
 	}
 	root, err := parseThemeJSON(text)
 	if err != nil {
-		msg := "theme file: " + err.Error()
-		setThemeError(msg)
-		return errors.New(msg)
+		return fmt.Errorf("theme file: %w", err)
 	}
 	if root.kind != jsonObject {
-		msg := "theme file: expected an object with a \"themes\" array"
-		setThemeError(msg)
-		return errors.New(msg)
+		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
 	themes := root.get("themes")
 	if themes == nil || themes.kind != jsonArray {
-		msg := "theme file: expected an object with a \"themes\" array"
-		setThemeError(msg)
-		return errors.New(msg)
+		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
 	parsed := make([]*themeDef, 0, len(themes.arr))
 	for i := range themes.arr {
 		if len(parsed) >= maxThemes {
-			msg := "theme file: too many themes"
-			setThemeError(msg)
-			return errors.New(msg)
+			return fmt.Errorf("%w: too many themes", ErrBadTheme)
 		}
 		d, err := themeDefFromJSON(&themes.arr[i], i)
 		if err != nil {
-			setThemeError(err.Error())
-			return err
+			return fmt.Errorf("theme file: %w", err)
 		}
 		parsed = append(parsed, d)
 	}
@@ -1584,23 +1563,12 @@ func ThemeLoadJSON(data []byte) error {
 
 // ThemeLoadFile is BK_theme_load_file.
 func ThemeLoadFile(path string) error {
-	themeError = ""
-	st, err := os.Stat(path)
-	if err != nil {
-		msg := fmt.Sprintf("cannot open %q", path)
-		setThemeError(msg)
-		return errors.New(msg)
-	}
-	if st.Size() > maxJSON {
-		msg := fmt.Sprintf("%q is not a theme file (too large)", path)
-		setThemeError(msg)
-		return errors.New(msg)
-	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		msg := fmt.Sprintf("cannot open %q", path)
-		setThemeError(msg)
-		return errors.New(msg)
+		return fmt.Errorf("theme file %q: %w", path, err)
+	}
+	if len(data) > maxJSON {
+		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
 	return ThemeLoadJSON(data)
 }

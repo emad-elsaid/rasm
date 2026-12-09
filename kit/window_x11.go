@@ -251,25 +251,25 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 }
 
 // NewWindow is BK_window_new: connect, create the toplevel, install the host.
-func NewWindow(ctx *Context, title string, width, height int) *Window {
+func NewWindow(ctx *Context, title string, width, height int) (*Window, error) {
 	conn, err := xgb.NewConn()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("x11: connect: %w", err)
 	}
 	setup := xproto.Setup(conn)
 	if setup == nil {
 		conn.Close()
-		return nil
+		return nil, errors.New("x11: setup failed")
 	}
 	screen := setup.DefaultScreen(conn)
 	if screen == nil {
 		conn.Close()
-		return nil
+		return nil, errors.New("x11: no default screen")
 	}
 	atoms, err := internAtoms(conn)
 	if err != nil {
 		conn.Close()
-		return nil
+		return nil, fmt.Errorf("x11: atoms: %w", err)
 	}
 
 	scale := displayScale(conn, screen)
@@ -302,7 +302,7 @@ func NewWindow(ctx *Context, title string, width, height int) *Window {
 	}
 	if !win.createXID(false) {
 		conn.Close()
-		return nil
+		return nil, errors.New("x11: cannot create the window")
 	}
 	win.loadKeymap()
 	win.detectableRepeat = enableDetectableAutoRepeat(conn)
@@ -320,7 +320,7 @@ func NewWindow(ctx *Context, title string, width, height int) *Window {
 	hostMu.Unlock()
 
 	go win.readEvents()
-	return win
+	return win, nil
 }
 
 // createXID is create_xid: the X window, with the root visual or a 32-bit ARGB

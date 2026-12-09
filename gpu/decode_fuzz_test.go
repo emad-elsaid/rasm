@@ -16,8 +16,8 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte("GIF89a"))
 	f.Add(make([]byte, 0))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_ = Decode(data, 64, 64)
-		_ = DecodeFrame(data, 0, 64, 64)
+		_, _ = Decode(data, 64, 64)
+		_, _ = DecodeFrame(data, 0, 64, 64)
 		_, _ = Probe(data)
 	})
 }

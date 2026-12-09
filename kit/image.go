@@ -284,11 +284,11 @@ func imageStartRequest(e *imageEntry, priority int) {
 			if info, ok := gpu.Probe(data); ok {
 				if whole, ok := gpu.WholeFit(info, want); ok {
 					target = whole
-					ib = gpu.DecodeFit(data, target)
+					ib, _ = gpu.DecodeFit(data, target)
 				}
 			}
 		} else {
-			ib = gpu.DecodeFit(data, target)
+			ib, _ = gpu.DecodeFit(data, target)
 		}
 	}
 	imageCache.stats.DecodeMS += float64(time.Since(start).Microseconds()) / 1000
@@ -522,8 +522,8 @@ func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 		return nil
 	}
 	w, h := max(1, s.info.Width), max(1, s.info.Height)
-	a := gpu.OpenAnim(data, w, h)
-	if a == nil {
+	a, err := gpu.OpenAnim(data, w, h)
+	if err != nil {
 		return nil
 	}
 	s.anim = a

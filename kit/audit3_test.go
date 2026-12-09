@@ -19,7 +19,7 @@ func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
 }
 
 func TestSetThemeEmptyIsUnknown(t *testing.T) {
-	require.False(t, SetTheme(""))
+	require.ErrorIs(t, SetTheme(""), ErrUnknownTheme)
 }
 
 func TestEmptyClipboardPasteClearsSelection(t *testing.T) {

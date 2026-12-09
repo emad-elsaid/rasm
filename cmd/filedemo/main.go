@@ -137,8 +137,8 @@ func main() {
 
 	ctx := kit.NewContext(fb)
 	const W, H = 1000, 620
-	win := kit.NewWindow(ctx, "BUI Go file browser", W, H)
-	if win == nil {
+	win, err := kit.NewWindow(ctx, "BUI Go file browser", W, H)
+	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()

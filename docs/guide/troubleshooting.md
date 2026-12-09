@@ -1,17 +1,19 @@
 # Troubleshooting
 
-## `NewWindow` returns nil
+## `NewWindow` returns an error
 
-There is no usable X11 display. Check:
+There is no usable X11 display. The error wraps the cause:
 
 ```go
-if !kit.Supported() {
-	log.Fatal("no X11 display")
+win, err := kit.NewWindow(ctx, "Title", 800, 600)
+if err != nil {
+	log.Fatal(err) // e.g. x11: connect: ...
 }
 ```
 
 Set `DISPLAY`, run inside an X session, or use headless rendering
-(`App.RenderRaster` / `Context.Render`).
+(`App.RenderRaster` / `Context.Render`). `kit.Supported()` is still the
+cheap pre-check.
 
 ## The window is blank
 

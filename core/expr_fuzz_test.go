@@ -15,14 +15,14 @@ func FuzzParseExpr(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		e := ParseExpr(s, nil)
-		if !e.IsValid() {
+		e, err := ParseExpr(s, nil)
+		if err != nil {
 			return
 		}
 		_, _ = e.Eval(nil)
 		// with one parameter, a bare name must not crash either
-		p := ParseExpr(s, []string{"x"})
-		if p.IsValid() {
+		p, err := ParseExpr(s, []string{"x"})
+		if err == nil {
 			_, _ = p.Eval([]float64{2})
 		}
 	})

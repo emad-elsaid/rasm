@@ -35,7 +35,8 @@ func TestQOIRGBRun(t *testing.T) {
 	require.Equal(t, 2, info.Width)
 	require.Equal(t, 2, info.Height)
 
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
@@ -52,7 +53,8 @@ func TestQOIDiffLumaIndexAndAlpha(t *testing.T) {
 		0x00 | byte(hash), // index: the previous pixel again
 	}
 	data := qoiBuild(2, 2, 4, chunks)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0x80050A0F), px[0])
@@ -64,7 +66,8 @@ func TestQOIDiffLumaIndexAndAlpha(t *testing.T) {
 func TestQOIRGBKeepsAlpha(t *testing.T) {
 	// RGBA alpha 128, then an RGB op: the spec leaves alpha unchanged
 	data := qoiBuild(2, 1, 4, []byte{0xFF, 10, 20, 30, 128, 0xFE, 40, 50, 60})
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0x80050A0F), px[0])
@@ -78,22 +81,23 @@ func TestQOIThreeChannelsAreOpaque(t *testing.T) {
 	info, ok := Probe(data)
 	require.True(t, ok)
 	require.Equal(t, 1, info.Width)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[0])
 }
 
 func TestQOIRejects(t *testing.T) {
 	good := qoiBuild(1, 1, 4, []byte{0xFF, 255, 0, 0, 255})
-	require.NotNil(t, Decode(good, 0, 0))
-	require.Nil(t, Decode(good[:len(good)-1], 0, 0), "missing end marker")
+	decodeOK(t, good)
+	decodeErr(t, good[:len(good)-1])
 
 	badChannels := qoiBuild(1, 1, 2, []byte{0xFF, 255, 0, 0, 255})
 	require.Equal(t, ImageQOI, DetectFormat(badChannels))
 	_, ok := Probe(badChannels)
 	require.False(t, ok)
 
-	require.Nil(t, Decode(qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255}), 0, 0), "truncated pixels")
+	decodeErr(t, qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255})) // truncated pixels
 }
 
 func TestQOIRunDoesNotCache(t *testing.T) {
@@ -103,7 +107,8 @@ func TestQOIRunDoesNotCache(t *testing.T) {
 		byte(h),  // INDEX: slot h is still the zeroed index entry
 	}
 	data := qoiBuild(3, 1, 4, chunks)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0xFF000000), px[0])

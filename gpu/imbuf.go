@@ -10,6 +10,8 @@ package gpu
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -1519,10 +1521,10 @@ func extractFrame(ib *ImBuf, frame int) *ImBuf {
 }
 
 // DecodeFit is imb_load: probe, decode, scale, crop, orient.
-func DecodeFit(data []byte, target ImageFit) *ImBuf {
+func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	info, ok := Probe(data)
 	if !ok {
-		return nil
+		return nil, ErrUnsupportedFormat
 	}
 	_, _, _, _, webpAnim, _ := webpInfo(data)
 	animated := info.Format == ImageGIF || (info.Format == ImageWebP && webpAnim)
@@ -1534,23 +1536,26 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 			ib = decodeWebPAnim(data)
 		}
 		if ib == nil {
-			return nil
+			return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 		}
 		ib.FType = info.Format
 		if target.Frame > 0 {
 			ib = extractFrame(ib, target.Frame-1)
 			if ib == nil {
-				return nil
+				return nil, ErrNoFrame
 			}
 		}
 		plan, ok := ImagePlanFor(target, info.Width, info.Height, 1, false)
 		if !ok {
-			return nil
+			return nil, ErrBadDimensions
 		}
 		ib = Finish(ib, &plan)
+		if ib == nil {
+			return nil, ErrDecode
+		}
 		ib.FType = info.Format
 		ib.SrcFlags = info.Flags
-		return ib
+		return ib, nil
 	}
 	orient := 1
 	if info.Format == ImageJPEG {
@@ -1561,7 +1566,7 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 	vector := info.Flags&ImageInfoVector != 0 && target.Fit == FitFill
 	plan, ok := ImagePlanFor(target, info.Width, info.Height, orient, vector)
 	if !ok {
-		return nil
+		return nil, ErrBadDimensions
 	}
 	// The pure-Go decoders write straight to an ImBuf; image.Image
 	// decoders (and SVG, which rasterizes at the plan's size) go through
@@ -1585,7 +1590,7 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 	default:
 		img := decodeStill(data, info.Format)
 		if img == nil {
-			return nil
+			return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 		}
 		switch info.Format {
 		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
@@ -1595,25 +1600,26 @@ func DecodeFit(data []byte, target ImageFit) *ImBuf {
 		}
 	}
 	if ib == nil {
-		return nil
+		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 	}
 	ib.FType = info.Format
 	ib = Finish(ib, &plan)
-	if ib != nil {
-		ib.SrcFlags = info.Flags
+	if ib == nil {
+		return nil, ErrDecode
 	}
-	return ib
+	ib.SrcFlags = info.Flags
+	return ib, nil
 }
 
 // Decode is BK_imbuf_decode: fit within max_w x max_h, never upscaled.
-func Decode(data []byte, maxW, maxH int) *ImBuf {
+func Decode(data []byte, maxW, maxH int) (*ImBuf, error) {
 	return DecodeFit(data, FitWithin(maxW, maxH))
 }
 
 // DecodeFrame is BK_imbuf_decode_frame: frame n (0-based), or the still.
-func DecodeFrame(data []byte, frame, maxW, maxH int) *ImBuf {
+func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	if frame < 0 {
-		return nil
+		return nil, ErrNoFrame
 	}
 	f := FitWithin(maxW, maxH)
 	f.Frame = frame + 1
@@ -1665,22 +1671,22 @@ type Anim struct {
 }
 
 // OpenAnim is BK_anim_open. The data is copied.
-func OpenAnim(data []byte, maxW, maxH int) *Anim {
+func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	if len(data) == 0 {
-		return nil
+		return nil, ErrDecode
 	}
 	cp := append([]byte(nil), data...)
 	info, ok := Probe(cp)
 	_, _, _, _, webpAnim, _ := webpInfo(cp)
 	if !ok || (info.Format != ImageGIF && !(info.Format == ImageWebP && webpAnim)) {
-		return nil
+		return nil, ErrNotAnimation
 	}
 	f := FitWithin(maxW, maxH)
-	ib := DecodeFit(cp, f)
-	if ib == nil {
-		return nil
+	ib, err := DecodeFit(cp, f)
+	if err != nil {
+		return nil, err
 	}
-	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}
+	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
 }
 
 // Next is BK_anim_next: the next frame (owned by the caller) and delay ms.
@@ -1717,11 +1723,24 @@ func (a *Anim) Free() {
 	}
 }
 
-// LoadFile is BK_imbuf_load: read and decode a file, nil on error.
-func LoadFile(path string, maxW, maxH int) *ImBuf {
+var (
+	// ErrDecode is a corrupt or unsupported image payload.
+	ErrDecode = errors.New("decode failed")
+	// ErrUnsupportedFormat is data whose format could not be recognized.
+	ErrUnsupportedFormat = errors.New("unsupported image format")
+	// ErrBadDimensions is an unusable fit/size request.
+	ErrBadDimensions = errors.New("bad image dimensions")
+	// ErrNoFrame is a frame index outside an animation.
+	ErrNoFrame = errors.New("frame out of range")
+	// ErrNotAnimation is a still image passed to OpenAnim.
+	ErrNotAnimation = errors.New("not an animation")
+)
+
+// LoadFile is BK_imbuf_load: read and decode a file.
+func LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("load %q: %w", path, err)
 	}
 	return Decode(data, maxW, maxH)
 }

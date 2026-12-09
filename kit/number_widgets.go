@@ -76,8 +76,8 @@ func numberToText(n *Node) (string, bool) {
 // evalNumber is BK_eval_number: a failed parse, a math error or a
 // non-finite result is no number.
 func evalNumber(s string) (float64, bool) {
-	e := core.ParseExpr(s, nil)
-	if !e.IsValid() {
+	e, err := core.ParseExpr(s, nil)
+	if err != nil {
 		return 0, false
 	}
 	v, status := e.Eval(nil)

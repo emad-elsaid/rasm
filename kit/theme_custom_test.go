@@ -24,7 +24,7 @@ func saveThemeState(t *testing.T) {
 
 func TestThemeKeyTableIntegrity(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	require.Len(t, themeKeys, 370)
 	require.Len(t, themeAliases, 19)
 
@@ -59,7 +59,7 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 
 func TestThemeKeyTableAgainstDarkPreset(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 
 	colors := []struct {
 		key  string
@@ -175,14 +175,14 @@ const aliasThemeJSON = `{
 
 func TestThemeAliasesAndCustomKeys(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 
 	require.NoError(t, ThemeLoadJSON([]byte(aliasThemeJSON)))
 	require.Equal(t, 1, ThemeAdded())
 	require.Equal(t, 3, ThemeIgnored()) // muted.foreground, bubble.radius, unknown.color
 	require.NoError(t, ThemeLoadJSON([]byte(aliasThemeJSON)))
 
-	require.True(t, SetTheme("aliastheme")) // any case
+	require.NoError(t, SetTheme("aliastheme")) // any case
 	require.Equal(t, "AliasTheme", ThemeName())
 	require.Equal(t, "dark", ThemeMode())
 
@@ -240,7 +240,7 @@ func TestThemeAliasesAndCustomKeys(t *testing.T) {
 	require.False(t, ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
 
 	// gone with the theme
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	_, ok = ThemeColor("muted.foreground")
 	require.False(t, ok)
 	_, ok = ThemeColor("region.background")
@@ -249,7 +249,7 @@ func TestThemeAliasesAndCustomKeys(t *testing.T) {
 
 func TestThemeSetColorAndNum(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	gen := ThemeGen()
 
 	red := [4]float32{1, 0, 0, 1}
@@ -320,26 +320,23 @@ func TestThemeSetColorAndNum(t *testing.T) {
 
 func TestThemeLoadErrors(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	before := ThemeCount()
 
-	require.Error(t, ThemeLoadJSON(nil))
-	require.Contains(t, ThemeError(), "no theme text")
-
-	err := ThemeLoadJSON([]byte(`{"name":"x","themes":[{"name":"Ok"},{ }]}`))
-	require.Error(t, err)
-	require.Contains(t, ThemeError(), "themes[1]")
+	require.ErrorContains(t, ThemeLoadJSON(nil), "no theme text")
 	require.Equal(t, before, ThemeCount())
 
-	require.Error(t, ThemeLoadJSON([]byte(`{"themes": [`)))
-	require.Contains(t, ThemeError(), "theme file:")
-	require.Error(t, ThemeLoadJSON([]byte(`[1, 2]`)))
-	require.Contains(t, ThemeError(), `"themes"`)
-	require.Error(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"X","mode":"purple"}]}`)))
-	require.Contains(t, ThemeError(), "mode must be")
+	err := ThemeLoadJSON([]byte(`{"name":"x","themes":[{"name":"Ok"},{ }]}`))
+	require.ErrorContains(t, err, "themes[1]")
+	require.Equal(t, before, ThemeCount())
 
-	require.Error(t, ThemeLoadFile("no/such/file.json"))
-	require.Contains(t, ThemeError(), "cannot open")
+	require.ErrorContains(t, ThemeLoadJSON([]byte(`{"themes": [`)), "theme file:")
+	require.ErrorContains(t, ThemeLoadJSON([]byte(`[1, 2]`)), `"themes"`)
+	require.ErrorContains(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"X","mode":"purple"}]}`)), "mode must be")
+
+	err = ThemeLoadFile("no/such/file.json")
+	require.ErrorIs(t, err, os.ErrNotExist)
+	require.ErrorContains(t, err, "no/such/file.json")
 
 	var many strings.Builder
 	many.WriteString(`{"themes":[`)
@@ -352,8 +349,7 @@ func TestThemeLoadErrors(t *testing.T) {
 		many.WriteString(`"}`)
 	}
 	many.WriteString(`]}`)
-	require.Error(t, ThemeLoadJSON([]byte(many.String())))
-	require.Contains(t, ThemeError(), "too many themes")
+	require.ErrorContains(t, ThemeLoadJSON([]byte(many.String())), "too many themes")
 	require.Equal(t, before, ThemeCount())
 
 	dir := t.TempDir()
@@ -361,7 +357,7 @@ func TestThemeLoadErrors(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o644))
 	require.NoError(t, ThemeLoadFile(path))
 	require.Equal(t, before+1, ThemeCount())
-	require.True(t, SetTheme("FromFile"))
+	require.NoError(t, SetTheme("FromFile"))
 	c, ok := ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{1, 2, 3, 255}), c)
@@ -369,7 +365,7 @@ func TestThemeLoadErrors(t *testing.T) {
 
 func TestThemeRegistry(t *testing.T) {
 	saveThemeState(t)
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	before := ThemeCount()
 
 	src := `{"themes":[
@@ -390,12 +386,12 @@ func TestThemeRegistry(t *testing.T) {
 	require.InDelta(t, 0.9, ThemeAt(before).Regular.Roundness, 1e-6)
 	require.InDelta(t, 0.4, ThemeAt(before).PanelRoundness, 1e-6)
 
-	require.True(t, SetTheme("rega"))
+	require.NoError(t, SetTheme("rega"))
 	require.Equal(t, "RegA", ThemeName())
 	require.Equal(t, "dark", ThemeMode())
 	require.False(t, ThemeIsLight())
 
-	require.True(t, SetTheme("regb"))
+	require.NoError(t, SetTheme("regb"))
 	require.Equal(t, "light", ThemeMode())
 	require.True(t, ThemeIsLight())
 	c, ok := ThemeColor("region.background")
@@ -408,7 +404,7 @@ func TestThemeRegistry(t *testing.T) {
 	require.Equal(t, before+2, ThemeCount())
 	require.Equal(t, [4]uint8{4, 5, 6, 255}, ThemeAt(before).Text)
 
-	require.True(t, SetTheme("dark"))
+	require.NoError(t, SetTheme("dark"))
 	c, ok = ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{230, 230, 230, 255}), c)

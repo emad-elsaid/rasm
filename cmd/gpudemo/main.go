@@ -304,8 +304,8 @@ func main() {
 	// never repaints over the stream pixels copied in.
 	empty := kit.NewNode("column")
 	empty.Flags |= kit.NFOpaque
-	win := kit.NewWindow(kit.NewContext(empty), "BUI GPU stream demo", W, H)
-	if win == nil {
+	win, err := kit.NewWindow(kit.NewContext(empty), "BUI GPU stream demo", W, H)
+	if err != nil {
 		fmt.Println("cannot open an X11 window: dumped only")
 		return
 	}

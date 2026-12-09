@@ -118,14 +118,14 @@ func TestRecentSearchesSaveLoad(t *testing.T) {
 	AddRecentSearch("first")
 	AddRecentSearch("second")
 	path := filepath.Join(t.TempDir(), "recent-searches.txt")
-	RecentSearchesSave(path)
+	require.NoError(t, RecentSearchesSave(path))
 
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, "first\nsecond\n", string(data)) // oldest first
 
 	RecentSearchesClear()
-	RecentSearchesLoad(path)
+	require.NoError(t, RecentSearchesLoad(path))
 	require.Equal(t, 0, RecentSearchesCache().LogicalTimeByStr["first"])
 	require.Equal(t, 1, RecentSearchesCache().LogicalTimeByStr["second"])
 	// getline semantics: no phantom empty-string entry from the
@@ -136,7 +136,7 @@ func TestRecentSearchesSaveLoad(t *testing.T) {
 	require.Equal(t, 2, RecentSearchesCache().LogicalTimeByStr["third"])
 
 	// save -> load -> save is byte-identical
-	RecentSearchesSave(path)
+	require.NoError(t, RecentSearchesSave(path))
 	data2, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, "first\nsecond\nthird\n", string(data2))

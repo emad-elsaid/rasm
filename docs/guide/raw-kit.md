@@ -60,9 +60,9 @@ ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-win := kit.NewWindow(ctx, "kit demo", 480, 360)
-if win == nil {
-	panic("no X11 display")
+win, err := kit.NewWindow(ctx, "kit demo", 480, 360)
+if err != nil {
+	panic(err) // e.g. no DISPLAY
 }
 defer win.Free()
 win.Show()
@@ -143,10 +143,11 @@ Images decode with `gpu.LoadFile` (path) or `gpu.Decode` (bytes), then draw
 from the frame's pixmap:
 
 ```go
-ib := gpu.LoadFile("scene.png", 800, 600)
-if ib != nil {
-    r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
+ib, err := gpu.LoadFile("scene.png", 800, 600)
+if err != nil {
+    return // unsupported, corrupt, or unreadable
 }
+r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 ```
 
 `gpu.DecodeFrame` reads one frame of an animation; `gpu.Probe` reads a header

@@ -16,7 +16,8 @@ func mustEval(t *testing.T, expression string, params ...float64) float64 {
 	for i := range names {
 		names[i] = "abcdef"[i : i+1]
 	}
-	expr := ParseExpr(expression, names)
+	expr, err := ParseExpr(expression, names)
+	require.NoError(t, err)
 	require.True(t, expr.IsValid(), "parse %q", expression)
 	result, status := expr.Eval(params)
 	require.Equal(t, EvalSuccess, status, "eval %q", expression)
@@ -45,7 +46,8 @@ func TestExprArith(t *testing.T) {
 
 func TestExprConstantFolding(t *testing.T) {
 	// everything folds into a single CONST
-	expr := ParseExpr("2*3+1", nil)
+	expr, err := ParseExpr("2*3+1", nil)
+	require.NoError(t, err)
 	require.True(t, expr.IsValid())
 	require.True(t, expr.IsConstant())
 	result, status := expr.Eval(nil)
@@ -53,7 +55,8 @@ func TestExprConstantFolding(t *testing.T) {
 	require.InDelta(t, 7, result, 1e-12)
 
 	// parameters block folding
-	expr = ParseExpr("a+2*3", []string{"a"})
+	expr, err = ParseExpr("a+2*3", []string{"a"})
+	require.NoError(t, err)
 	require.False(t, expr.IsConstant())
 	require.True(t, expr.IsUsingParam(0))
 	result, _ = expr.Eval([]float64{1})
@@ -62,7 +65,8 @@ func TestExprConstantFolding(t *testing.T) {
 }
 
 func TestExprDuplicateParamLastWins(t *testing.T) {
-	expr := ParseExpr("a", []string{"a", "a"})
+	expr, err := ParseExpr("a", []string{"a", "a"})
+	require.NoError(t, err)
 	require.True(t, expr.IsValid())
 	require.False(t, expr.IsUsingParam(0))
 	require.True(t, expr.IsUsingParam(1))
@@ -81,7 +85,8 @@ func TestExprLogic(t *testing.T) {
 }
 
 func TestExprTernary(t *testing.T) {
-	expr := ParseExpr("1 if b else 2", []string{"b"})
+	expr, err := ParseExpr("1 if b else 2", []string{"b"})
+	require.NoError(t, err)
 	result, status := expr.Eval([]float64{1})
 	require.Equal(t, EvalSuccess, status)
 	require.InDelta(t, 1, result, 1e-12)
@@ -96,7 +101,8 @@ func TestExprTernary(t *testing.T) {
 }
 
 func TestExprComparisonChain(t *testing.T) {
-	expr := ParseExpr("a < b < c", []string{"a", "b", "c"})
+	expr, err := ParseExpr("a < b < c", []string{"a", "b", "c"})
+	require.NoError(t, err)
 	result, status := expr.Eval([]float64{1, 2, 3})
 	require.Equal(t, EvalSuccess, status)
 	require.InDelta(t, 1, result, 1e-12)
@@ -108,31 +114,40 @@ func TestExprComparisonChain(t *testing.T) {
 }
 
 func TestExprErrorStatuses(t *testing.T) {
-	expr := ParseExpr("1/0", nil)
+	expr, err := ParseExpr("1/0", nil)
+	require.NoError(t, err)
 	result, status := expr.Eval(nil)
 	require.Equal(t, EvalDivByZero, status)
 	require.True(t, math.IsInf(result, 1)) // result is still set: +inf
 
-	expr = ParseExpr("0/0", nil)
+	expr, err = ParseExpr("0/0", nil)
+
+	require.NoError(t, err)
 	_, status = expr.Eval(nil)
 	require.Equal(t, EvalMathError, status) // NaN from finite args
 
-	expr = ParseExpr("log(0)", nil)
+	expr, err = ParseExpr("log(0)", nil)
+
+	require.NoError(t, err)
 	_, status = expr.Eval(nil)
 	require.Equal(t, EvalDivByZero, status)
 
-	expr = ParseExpr("sqrt(-1)", nil)
+	expr, err = ParseExpr("sqrt(-1)", nil)
+
+	require.NoError(t, err)
 	_, status = expr.Eval(nil)
 	require.Equal(t, EvalMathError, status)
 
 	// overflow is not an error under Linux hardware flags
-	expr = ParseExpr("exp(1000)", nil)
+	expr, err = ParseExpr("exp(1000)", nil)
+	require.NoError(t, err)
 	result, status = expr.Eval(nil)
 	require.Equal(t, EvalSuccess, status)
 	require.True(t, math.IsInf(result, 1))
 
 	// a folded error is not folded away: the op survives
-	expr = ParseExpr("1/0 + 0", nil)
+	expr, err = ParseExpr("1/0 + 0", nil)
+	require.NoError(t, err)
 	require.False(t, expr.IsConstant())
 	_, status = expr.Eval(nil)
 	require.Equal(t, EvalDivByZero, status)
@@ -140,22 +155,21 @@ func TestExprErrorStatuses(t *testing.T) {
 
 func TestExprParseFailures(t *testing.T) {
 	for _, bad := range []string{"2+", "(1", "foo", "min()", "1 if 2", "a b"} {
-		expr := ParseExpr(bad, nil)
-		require.NotNil(t, expr) // failure is cached, never nil
-		require.False(t, expr.IsValid(), "parse %q", bad)
-		result, status := expr.Eval(nil)
-		require.Equal(t, EvalInvalid, status)
-		require.InDelta(t, 0, result, 1e-12)
+		expr, err := ParseExpr(bad, nil)
+		require.ErrorIs(t, err, ErrInvalidExpression, "parse %q", bad)
+		require.Nil(t, expr)
 	}
 }
 
 func TestExprMinMaxNaNFollowsC(t *testing.T) {
 	// CLAMP_MAX keeps the first operand: 1 > NaN is false
-	expr := ParseExpr("min(1, a)", []string{"a"})
+	expr, err := ParseExpr("min(1, a)", []string{"a"})
+	require.NoError(t, err)
 	result, status := expr.Eval([]float64{math.NaN()})
 	require.Equal(t, EvalSuccess, status) // params are not fe-noted
 	require.InDelta(t, 1, result, 1e-12)
-	expr = ParseExpr("max(-1, a)", []string{"a"})
+	expr, err = ParseExpr("max(-1, a)", []string{"a"})
+	require.NoError(t, err)
 	result, status = expr.Eval([]float64{math.NaN()})
 	require.Equal(t, EvalSuccess, status)
 	require.InDelta(t, -1, result, 1e-12) // -1 < NaN is false: keeps -1
@@ -163,7 +177,8 @@ func TestExprMinMaxNaNFollowsC(t *testing.T) {
 
 func TestExprOverflowIsInfinity(t *testing.T) {
 	// strtod returns HUGE_VAL on overflow; the token is accepted
-	expr := ParseExpr("1e400", nil)
+	expr, err := ParseExpr("1e400", nil)
+	require.NoError(t, err)
 	require.True(t, expr.IsValid())
 	result, status := expr.Eval(nil)
 	require.Equal(t, EvalSuccess, status) // constants are not fe-noted
@@ -172,7 +187,8 @@ func TestExprOverflowIsInfinity(t *testing.T) {
 }
 
 func TestExprSmoothstepNotesDivisionByZero(t *testing.T) {
-	expr := ParseExpr("smoothstep(0, 0, 1)", nil)
+	expr, err := ParseExpr("smoothstep(0, 0, 1)", nil)
+	require.NoError(t, err)
 	require.True(t, expr.IsValid())
 	// t = 1/0 is noted before the clamp hides it
 	_, status := expr.Eval(nil)
@@ -180,10 +196,13 @@ func TestExprSmoothstepNotesDivisionByZero(t *testing.T) {
 }
 
 func TestExprDeepNestingRejected(t *testing.T) {
-	expr := ParseExpr(strings.Repeat("(", 2000)+"1"+strings.Repeat(")", 2000), nil)
-	require.False(t, expr.IsValid())
-	expr = ParseExpr(strings.Repeat("not ", 2000)+"1", nil)
-	require.False(t, expr.IsValid())
-	expr = ParseExpr(strings.Repeat("-", 2000)+"1", nil)
-	require.False(t, expr.IsValid())
+	for _, bad := range []string{
+		strings.Repeat("(", 2000) + "1" + strings.Repeat(")", 2000),
+		strings.Repeat("not ", 2000) + "1",
+		strings.Repeat("-", 2000) + "1",
+	} {
+		expr, err := ParseExpr(bad, nil)
+		require.Error(t, err)
+		require.Nil(t, expr)
+	}
 }

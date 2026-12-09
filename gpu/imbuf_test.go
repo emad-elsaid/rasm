@@ -104,7 +104,8 @@ func TestProbeFile(t *testing.T) {
 
 func TestDecodePNGAndFit(t *testing.T) {
 	data := testPNG(t, 8, 6)
-	ib := Decode(data, 0, 0)
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 8, ib.X)
 	require.Equal(t, 6, ib.Y)
@@ -113,16 +114,20 @@ func TestDecodePNGAndFit(t *testing.T) {
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 
 	// contain inside 4x4: never upscaled, aspect kept
-	small := Decode(data, 4, 4)
+	small, err := Decode(data, 4, 4)
+	require.NoError(t, err)
 	require.NotNil(t, small)
 	require.Equal(t, 4, small.X)
 	require.Equal(t, 3, small.Y)
 	// a larger box does not upscale
-	require.Equal(t, 8, Decode(data, 40, 40).X)
+	big, err := Decode(data, 40, 40)
+	require.NoError(t, err)
+	require.Equal(t, 8, big.X)
 }
 
 func TestDecodeJPEG(t *testing.T) {
-	ib := Decode(testJPEG(t), 0, 0)
+	ib, err := Decode(testJPEG(t), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, ImageJPEG, ib.Format())
 	require.Equal(t, 8, ib.X)
@@ -172,7 +177,8 @@ func TestImBufStrideAndLimits(t *testing.T) {
 }
 
 func TestGIFAnimationBuffer(t *testing.T) {
-	ib := Decode(testGIF(t), 0, 0)
+	ib, err := Decode(testGIF(t), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 2, ib.Frames)
 	require.Equal(t, 2, ib.X)
@@ -201,15 +207,16 @@ func TestGIFLoopCounts(t *testing.T) {
 		}))
 		return buf.Bytes()
 	}
-	require.Equal(t, 0, Decode(mk(0), 0, 0).LoopsCount(), "forever")
-	require.Equal(t, 1, Decode(mk(-1), 0, 0).LoopsCount(), "one play, no Netscape")
-	require.Equal(t, 4, Decode(mk(3), 0, 0).LoopsCount(), "Netscape N becomes N+1")
-	require.Equal(t, 65536, Decode(mk(65535), 0, 0).LoopsCount(), "the maximum N still adds one")
+	require.Equal(t, 0, decodeOK(t, mk(0)).LoopsCount(), "forever")
+	require.Equal(t, 1, decodeOK(t, mk(-1)).LoopsCount(), "one play, no Netscape")
+	require.Equal(t, 4, decodeOK(t, mk(3)).LoopsCount(), "Netscape N becomes N+1")
+	require.Equal(t, 65536, decodeOK(t, mk(65535)).LoopsCount(), "the maximum N still adds one")
 }
 
 func TestGIFAnimPlayer(t *testing.T) {
 	data := testGIF(t)
-	a := OpenAnim(data, 0, 0)
+	a, err := OpenAnim(data, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, a)
 	w, h, loops, frames := a.Info()
 	require.Equal(t, 2, w)
@@ -235,15 +242,21 @@ func TestGIFAnimPlayer(t *testing.T) {
 
 func TestDecodeFrame(t *testing.T) {
 	data := testGIF(t)
-	f0 := DecodeFrame(data, 0, 0, 0)
-	f1 := DecodeFrame(data, 1, 0, 0)
+	f0, err := DecodeFrame(data, 0, 0, 0)
+	require.NoError(t, err)
+	f1, err := DecodeFrame(data, 1, 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, f0)
 	require.NotNil(t, f1)
 	require.Equal(t, 1, f0.Frames)
 	require.Equal(t, uint32(0xFFFF0000), f0.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0000FF), f1.Pixels(0)[0])
-	require.Nil(t, DecodeFrame(data, 2, 0, 0))
-	require.Nil(t, DecodeFrame(data, -1, 0, 0))
+	frame, err := DecodeFrame(data, 2, 0, 0)
+	require.ErrorIs(t, err, ErrNoFrame)
+	require.Nil(t, frame)
+	frame, err = DecodeFrame(data, -1, 0, 0)
+	require.ErrorIs(t, err, ErrNoFrame)
+	require.Nil(t, frame)
 }
 
 func TestImBufTexture(t *testing.T) {
@@ -296,7 +309,7 @@ func TestAddFontCopiesItsData(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
 	buf := append([]byte(nil), data...)
-	require.True(t, AddFont("copytest", 0, buf))
+	require.NoError(t, AddFont("copytest", 0, buf))
 	for i := range buf {
 		buf[i] = 0 // the caller reuses its buffer
 	}
@@ -317,7 +330,7 @@ func TestImBufSizeMatchesAllocation(t *testing.T) {
 func TestFontListResolvesFallbacks(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
-	require.True(t, AddFont("FallbackFace", 0, data))
+	require.NoError(t, AddFont("FallbackFace", 0, data))
 
 	list := resolveFonts("Inter, FallbackFace", 0)
 	require.Len(t, list, 2, "the list resolves to primary + fallback")
@@ -351,7 +364,8 @@ func TestScaledGIFKeepsLoops(t *testing.T) {
 		}))
 		return buf.Bytes()
 	}
-	ib := Decode(mk(3), 2, 2) // a scaled decode
+	ib, err := Decode(mk(3), 2, 2) // a scaled decode
+	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
 }
@@ -364,6 +378,23 @@ func TestSingleFrameGIFNoPanic(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{p}, Delay: []int{5}}))
-	ib := Decode(buf.Bytes(), 0, 0)
+	ib, err := Decode(buf.Bytes(), 0, 0)
+	require.NoError(t, err)
 	require.NotNil(t, ib, "a static GIF decodes")
+}
+
+func TestDecodeErrors(t *testing.T) {
+	_, err := Decode([]byte("not an image"), 0, 0)
+	require.ErrorIs(t, err, ErrUnsupportedFormat)
+
+	data := testGIF(t)
+	_, err = DecodeFrame(data, 99, 0, 0)
+	require.ErrorIs(t, err, ErrNoFrame)
+
+	_, err = OpenAnim([]byte("still"), 0, 0)
+	require.ErrorIs(t, err, ErrNotAnimation)
+
+	_, err = LoadFile("no/such/file.png", 0, 0)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "no/such/file.png")
 }

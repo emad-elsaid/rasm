@@ -268,7 +268,7 @@ func TestAddFontWinsOverSystemIndex(t *testing.T) {
 	useFontDirs(t, dir)
 	require.True(t, fontNamedPathIs(t, "SrgnF", filepath.Join(dir, "srgnf.ttf")))
 
-	require.True(t, AddFont("SrgnF", 0, mustFontBytes(t)))
+	require.NoError(t, AddFont("SrgnF", 0, mustFontBytes(t)))
 	list := resolveFonts("SrgnF", 0)
 	require.Len(t, list, 1)
 	require.NotNil(t, list[0].reg, "AddFont wins over the installed family")
