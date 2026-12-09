@@ -75,8 +75,7 @@ state machine for hosts that add a decoder later.
 ## Tests are order-dependent
 
 Scale, fonts, the global theme default, animations and the class registry are
-process-wide. Either
-restore them in the test or run with a fresh process:
+process-wide. Either restore them in the test or run with a fresh process:
 
 ```bash
 go test -count=1 ./kit
