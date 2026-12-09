@@ -125,6 +125,11 @@ kit.CustomSet(node, cls, nil)
 callbacks; `CustomData` returns the payload. Request another frame with
 `kit.CustomRequestFrame(node, ms)`.
 
+`Frame` is the immediate-mode update: advance state there, call
+`node.Invalidate()`, then request the next frame. `Draw` may run several times
+per render, once per damaged region, so it must paint the current state without
+changing it.
+
 ## Direct raster
 
 For a one-off image, use `gpu` without a tree:

@@ -130,19 +130,19 @@ func (d *demo) customPage() *kit.Node {
 	ok := kit.CustomSet(bounce, &kit.CustomClass{
 		NaturalW: 600, NaturalH: 150,
 		Frame: func(data any, n *kit.Node) {
+			if n.W > 0 && n.H > 0 {
+				state.step(float32(n.W), float32(n.H))
+			}
+			n.Invalidate() // immediate-mode frame: damage the whole node
 			kit.CustomRequestFrame(n, 16)
 		},
 		Draw: func(data any, n *kit.Node, r *gpu.Raster, rect [4]int) {
 			x, y := float32(rect[0]), float32(rect[1])
 			w, h := float32(rect[2]), float32(rect[3])
 			r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
-			state.step(w, h)
 			r.DrawText(x+12, y+22, "custom node · click to spawn a ball", 12, [4]float32{0.65, 0.70, 0.80, 1})
 			for _, b := range state.balls {
 				r.Circle(x+b.x, y+b.y, b.r, 0, b.c)
-			}
-			if len(state.balls) > 60 {
-				state.balls = state.balls[:60]
 			}
 		},
 		Event: func(data any, n *kit.Node, e *kit.CustomEvent) int {
@@ -153,6 +153,10 @@ func (d *demo) customPage() *kit.Node {
 					vy: float32(-40 - len(state.balls)*7), r: 12,
 					c: [4]float32{0.35, 0.85, 0.55, 1},
 				})
+				if len(state.balls) > 60 {
+					state.balls = state.balls[len(state.balls)-60:]
+				}
+				n.Invalidate()
 				d.flash("custom ball spawned at %.0f,%.0f", e.X, e.Y)
 				return 1
 			case kit.CustomWheel:
