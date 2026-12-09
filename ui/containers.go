@@ -31,10 +31,10 @@ func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
 		f = *factor
 	}
 	if left != nil {
-		kit.SetNum(left, "weight", f)
+		left.SetWeight(float32(f))
 	}
 	if right != nil {
-		kit.SetNum(right, "weight", 1-f)
+		right.SetWeight(float32(1 - f))
 	}
 	return newStack("split", o, []*kit.Node{left, right})
 }
@@ -54,7 +54,7 @@ type GridOpts struct {
 func Grid(o GridOpts, children ...*kit.Node) *kit.Node {
 	n := newStack("grid", o.StackOpts, children)
 	if o.Columns != nil {
-		kit.SetNum(n, "columns", float64(*o.Columns))
+		n.SetColumns(*o.Columns)
 	}
 	return n
 }
@@ -77,18 +77,18 @@ type PanelOpts struct {
 func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	n := kit.NewNode("panel")
 	o.Opts.apply(n)
-	kit.SetStr(n, "text", title)
+	n.SetText(title)
 	if o.Category != "" {
-		kit.SetStr(n, "category", o.Category)
+		n.SetCategory(o.Category)
 	}
 	if o.Pinned {
-		kit.SetNum(n, "pinned", 1)
+		n.SetPinned(true)
 	}
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	if o.Collapsed {
-		kit.SetNum(n, "collapsed", 1)
+		n.SetCollapsed(true)
 	}
 	for _, h := range o.Header {
 		n.Add(h)
@@ -128,7 +128,7 @@ func PanelCollapsed(panel *kit.Node) bool {
 // SetPanelCollapsed is Python's Panel.collapsed setter.
 func SetPanelCollapsed(panel *kit.Node, collapsed bool) {
 	if panel != nil {
-		kit.SetNum(panel, "collapsed", onOff(collapsed))
+		panel.SetCollapsed(collapsed)
 	}
 }
 
@@ -145,7 +145,7 @@ func PanelPinned(panel *kit.Node) bool {
 // SetPanelPinned is Python's Panel.pinned setter.
 func SetPanelPinned(panel *kit.Node, pinned bool) {
 	if panel != nil {
-		kit.SetNum(panel, "pinned", onOff(pinned))
+		panel.SetPinned(pinned)
 	}
 }
 
@@ -170,7 +170,7 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 	for i, p := range pages {
 		titles[i] = p.Title
 	}
-	kit.SetStrs(n, "items", titles)
+	n.SetItems(titles)
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
@@ -179,7 +179,7 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 		}
 	}
 	if o.Current != 0 {
-		kit.SetNum(n, "current", float64(o.Current))
+		n.SetCurrent(o.Current)
 	}
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -218,7 +218,7 @@ func TabsSelect(tabs *kit.Node, i int) {
 	if tabs == nil || i == tabs.Current || i < 0 || i >= len(tabs.Kids) {
 		return
 	}
-	kit.SetNum(tabs, "current", float64(i))
+	tabs.SetCurrent(i)
 	if h := handlerOf(tabs); h != nil && h.change != nil {
 		h.change(tabs)
 	}
@@ -249,9 +249,9 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 			groups[i] = "0"
 		}
 	}
-	kit.SetStrs(n, "items", items)
-	kit.SetStrs(n, "icons", icons)
-	kit.SetStrs(n, "groups", groups)
+	n.SetItems(items)
+	n.SetIconNames(icons)
+	n.SetGroups(groups)
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
@@ -260,7 +260,7 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 		}
 	}
 	if o.Current != 0 {
-		kit.SetNum(n, "current", float64(o.Current))
+		n.SetCurrent(o.Current)
 	}
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -287,7 +287,7 @@ func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node {
 	if o.Current != 0 {
 		// Python's Sidebar writes "value"; the kit aliases it to
 		// current for tabs/sidetabs/sidebar, so "current" also works.
-		kit.SetNum(n, "current", float64(o.Current))
+		n.SetCurrent(o.Current)
 	}
 	if o.OnChange != nil {
 		cb := o.OnChange
@@ -308,13 +308,13 @@ func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node {
 	n := kit.NewNode("scroll")
 	o.Opts.apply(n)
 	if o.Height > 0 {
-		kit.SetNum(n, "height", float64(o.Height)/float64(kit.Unit()))
+		n.SetHeight(float32(o.Height) / float32(kit.Unit()))
 	} else {
 		rows := 8.0
 		if o.Rows != nil {
 			rows = *o.Rows
 		}
-		kit.SetNum(n, "rows", float64(int(rows)))
+		n.SetRows(int(rows))
 	}
 	if child != nil {
 		n.Add(child)
@@ -346,7 +346,7 @@ func ScrollViewScroll(n *kit.Node) int {
 // SetScrollViewScroll is Python's scroll setter.
 func SetScrollViewScroll(n *kit.Node, px int) {
 	if n != nil {
-		kit.SetNum(n, "scroll", float64(px))
+		n.SetScroll(px)
 	}
 }
 
@@ -374,7 +374,7 @@ func SetVectorValueSilent(n *kit.Node, value []float64) {
 	fields := vectorFields(n)
 	for i, f := range fields {
 		if i < len(value) {
-			kit.SetNum(f, "value", value[i])
+			f.SetValueInitial(value[i])
 		}
 	}
 }

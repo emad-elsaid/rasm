@@ -79,8 +79,8 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	if title == "" {
 		title = "Node"
 	}
-	kit.SetStr(n, "label", title)
-	kit.SetColor(n, "color", graphNodeColor(o))
+	n.SetLabel(title)
+	n.SetColor(graphNodeColor(o))
 	loc := o.Location
 	SetGraphNodeLocation(n, loc[0], loc[1])
 	width := o.Width
@@ -89,9 +89,9 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	}
 	kit.SetNum(n, "nwidth", width)
 	if o.Collapsed {
-		kit.SetNum(n, "collapsed", 1)
+		n.SetCollapsed(true)
 	}
-	kit.SetStrs(n, "items", graphNodeItems(o))
+	n.SetItems(graphNodeItems(o))
 	if o.OnChange != nil {
 		cb := o.OnChange
 		On(n, Handlers{ChangeArgs: func(node *kit.Node, a, b float64) {
@@ -226,7 +226,7 @@ func GraphNodeCollapsed(n *kit.Node) bool {
 // SetGraphNodeCollapsed folds or opens the node.
 func SetGraphNodeCollapsed(n *kit.Node, v bool) {
 	if n != nil {
-		kit.SetNum(n, "collapsed", onOff(v))
+		n.SetCollapsed(v)
 	}
 }
 
@@ -339,7 +339,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	n := kit.NewNode("nodeeditor")
 	o.Opts.apply(n)
 	if o.Height != nil {
-		kit.SetNum(n, "height", *o.Height)
+		n.SetHeight(float32(*o.Height))
 	}
 	for _, node := range nodes {
 		if node != nil {
@@ -410,7 +410,7 @@ func setNodeEditorLinks(n *kit.Node, links []NodeLink) {
 		}
 		encoded = append(encoded, fmt.Sprintf("%d %d %d %d", f, l.Out, t, l.In))
 	}
-	kit.SetStrs(n, "items", encoded)
+	n.SetItems(encoded)
 }
 
 func kitNodeAt(n *kit.Node, i int) *kit.Node {

@@ -68,9 +68,9 @@ type MenuButtonOpts struct {
 func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 	n := kit.NewNode("menubutton")
 	o.Opts.apply(n)
-	kit.SetStr(n, "text", text)
+	n.SetText(text)
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	kit.SetMenubuttonItems(n, menuSpec(items))
 	return n
@@ -92,7 +92,7 @@ func MenuBar(o MenuBarOpts, menus ...*kit.Node) *kit.Node {
 	}
 	for _, c := range o.Right {
 		if c != nil {
-			kit.SetNum(c, "weight", 0)
+			c.SetWeight(float32(0))
 			n.Add(c)
 		}
 	}

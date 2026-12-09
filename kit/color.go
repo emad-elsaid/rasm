@@ -289,7 +289,7 @@ func newColorPicker(swatch *Node) *Node {
 	p.area.Ext = n
 	p.strip.Ext = n
 	p.tabs = pickerChild(n, pickerEnumClass)
-	SetStrs(p.tabs, "items", []string{"RGB", "HSV", "HSL"})
+	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
 	p.tabs.OnChange = func(tabs *Node) { pickerTabsChanged(tabs, n) }
 	for i := 0; i < 3; i++ {

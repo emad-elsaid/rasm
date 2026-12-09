@@ -51,7 +51,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	bind(root)
 
 	// picking from the menu selects the name
-	kit.SetNum(browse, "set_value", 1)
+	browse.SetValue(1)
 	require.Equal(t, "Glass", changed)
 	require.Equal(t, "Glass", name.Text)
 	require.Equal(t, "Glass", IDSelectorValue(sel))

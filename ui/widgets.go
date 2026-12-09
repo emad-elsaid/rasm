@@ -39,19 +39,19 @@ type LabelOpts struct {
 func Label(text string, o LabelOpts) *kit.Node {
 	n := kit.NewNode("label")
 	o.Opts.apply(n)
-	kit.SetStr(n, "text", text)
+	n.SetText(text)
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	if o.Align != "" && o.Align != AlignLeft {
-		kit.SetStr(n, "text_align", string(o.Align))
+		n.SetTextAlign(string(o.Align))
 	}
 	if o.Color != nil {
 		c := [4]float32(*o.Color)
 		kit.SetColor(n, "text_color", c)
 	}
 	if o.Bold {
-		kit.SetNum(n, "bold", 1)
+		n.SetBold(true)
 	}
 	return n
 }
@@ -68,10 +68,10 @@ func Separator(o SeparatorOpts) *kit.Node {
 	n := kit.NewNode("separator")
 	o.Opts.apply(n)
 	if o.Factor != nil {
-		kit.SetNum(n, "factor", *o.Factor)
+		n.SetFactor(*o.Factor)
 	}
 	if o.Line {
-		kit.SetNum(n, "line", 1)
+		n.SetLine(true)
 	}
 	return n
 }
@@ -80,7 +80,7 @@ func Separator(o SeparatorOpts) *kit.Node {
 func Spacer(o Opts) *kit.Node {
 	n := kit.NewNode("separator")
 	o.apply(n)
-	kit.SetNum(n, "factor", 1)
+	n.SetFactor(1)
 	return n
 }
 
@@ -95,9 +95,9 @@ type ProgressOpts struct {
 func Progress(value float64, o ProgressOpts) *kit.Node {
 	n := kit.NewNode("progress")
 	o.Opts.apply(n)
-	kit.SetNum(n, "factor", value)
+	n.SetFactor(value)
 	if o.Text != "" {
-		kit.SetStr(n, "text", o.Text)
+		n.SetText(o.Text)
 	}
 	return n
 }
@@ -114,12 +114,12 @@ type ButtonOpts struct {
 func Button(text string, o ButtonOpts) *kit.Node {
 	n := kit.NewNode("button")
 	o.Opts.apply(n)
-	kit.SetStr(n, "text", text)
+	n.SetText(text)
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	if o.Flat {
-		kit.SetNum(n, "emboss", 0)
+		n.SetEmboss(false)
 	}
 	emitClick(n, o.OnClick)
 	return n
@@ -137,10 +137,10 @@ func IconButton(icon string, o IconButtonOpts) *kit.Node {
 	n := kit.NewNode("button")
 	o.Opts.apply(n)
 	if icon != "" {
-		kit.SetStr(n, "icon", icon)
+		n.SetIconName(icon)
 	}
 	if !o.Emboss {
-		kit.SetNum(n, "emboss", 0)
+		n.SetEmboss(false)
 	}
 	emitClick(n, o.OnClick)
 	return n
@@ -175,23 +175,23 @@ func boolNode(typ, label string, value bool, o CheckOpts) *kit.Node {
 	n := kit.NewNode(typ)
 	o.Opts.apply(n)
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	if o.IconOn != "" {
-		kit.SetStr(n, "icon_on", o.IconOn)
+		n.SetIconOnName(o.IconOn)
 	}
 	if o.Flat {
-		kit.SetNum(n, "emboss", 0)
+		n.SetEmboss(false)
 	}
-	kit.SetNum(n, "value", onOff(value))
+	n.SetValueInitial(onOff(value))
 	def := value
 	if o.Default != nil {
 		def = *o.Default
 	}
-	kit.SetNum(n, "default", onOff(def))
+	n.SetDefault(onOff(def))
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Value != 0) }})
@@ -249,13 +249,13 @@ func numberNode(typ, label string, value float64, o NumberOpts) *kit.Node {
 	n := kit.NewNode(typ)
 	o.Opts.apply(n)
 	if o.Integer {
-		kit.SetNum(n, "integer", 1)
+		n.SetInteger(true)
 	}
 	if o.Min != nil {
-		kit.SetNum(n, "min", *o.Min)
+		n.SetMin(*o.Min)
 	}
 	if o.Max != nil {
-		kit.SetNum(n, "max", *o.Max)
+		n.SetMax(*o.Max)
 	}
 	step := 0.1
 	if o.Integer {
@@ -264,7 +264,7 @@ func numberNode(typ, label string, value float64, o NumberOpts) *kit.Node {
 	if o.Step != nil {
 		step = *o.Step
 	}
-	kit.SetNum(n, "step", step)
+	n.SetStep(step)
 	precision := 3
 	if o.Integer {
 		precision = 0
@@ -272,19 +272,19 @@ func numberNode(typ, label string, value float64, o NumberOpts) *kit.Node {
 	if o.Precision != nil {
 		precision = *o.Precision
 	}
-	kit.SetNum(n, "precision", float64(precision))
+	n.SetPrecision(precision)
 	if o.Suffix != "" {
-		kit.SetStr(n, "suffix", o.Suffix)
+		n.SetSuffix(o.Suffix)
 	}
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
-	kit.SetNum(n, "value", value)
+	n.SetValueInitial(value)
 	def := value
 	if o.Default != nil {
 		def = *o.Default
 	}
-	kit.SetNum(n, "default", def)
+	n.SetDefault(def)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Value) }})
@@ -326,16 +326,16 @@ func textNode(typ, label, value string, o TextOpts) *kit.Node {
 	n := kit.NewNode(typ)
 	o.Opts.apply(n)
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
 	if o.Placeholder != "" {
-		kit.SetStr(n, "placeholder", o.Placeholder)
+		n.SetPlaceholder(o.Placeholder)
 	}
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	if o.Live {
-		kit.SetNum(n, "live", 1)
+		n.SetLive(true)
 	}
 	kit.SetStr(n, "value", value)
 	if o.OnChange != nil {
@@ -360,7 +360,7 @@ func TextArea(value string, o TextAreaOpts) *kit.Node {
 	n := kit.NewNode("textarea")
 	o.Opts.apply(n)
 	if o.Rows > 0 {
-		kit.SetNum(n, "rows", float64(o.Rows))
+		n.SetRows(o.Rows)
 	}
 	kit.SetStr(n, "value", value)
 	if o.OnChange != nil {
@@ -390,7 +390,7 @@ type DropdownOpts struct {
 func Dropdown(label string, items []string, value string, o DropdownOpts) *kit.Node {
 	n := choiceNode("dropdown", label, items, value, o.ChoiceOpts)
 	if o.IconOnly {
-		kit.SetNum(n, "icon_only", 1)
+		n.SetIconOnly(true)
 	}
 	return n
 }
@@ -406,10 +406,10 @@ type EnumOpts struct {
 func EnumRow(label string, items []string, value string, o EnumOpts) *kit.Node {
 	n := choiceNode("enum", label, items, value, o.ChoiceOpts)
 	if o.Vertical {
-		kit.SetNum(n, "vertical", 1)
+		n.SetVertical(true)
 	}
 	if o.IconOnly {
-		kit.SetNum(n, "icon_only", 1)
+		n.SetIconOnly(true)
 	}
 	return n
 }
@@ -418,21 +418,21 @@ func choiceNode(typ, label string, items []string, value string, o ChoiceOpts) *
 	n := kit.NewNode(typ)
 	o.Opts.apply(n)
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
-	kit.SetStrs(n, "items", items)
+	n.SetItems(items)
 	if len(o.Icons) > 0 {
-		kit.SetStrs(n, "icons", o.Icons)
+		n.SetIconNames(o.Icons)
 	}
 	if value != "" {
 		for i, it := range items {
 			if it == value {
-				kit.SetNum(n, "value", float64(i))
+				n.SetValueInitial(float64(i))
 				break
 			}
 		}
 	}
-	kit.SetNum(n, "default", n.Value)
+	n.SetDefault(n.Value)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) {
@@ -462,15 +462,15 @@ func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
 	n := kit.NewNode("swatch")
 	o.Opts.apply(n)
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
 	if o.Picker == "square" {
-		kit.SetNum(n, "square", 1)
+		n.SetSquare(true)
 	}
 	if o.NoAlpha {
-		kit.SetNum(n, "alpha", 0)
+		n.SetAlpha(false)
 	}
-	kit.SetColor(n, "color", [4]float32(value))
+	n.SetColor([4]float32(value))
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) {
@@ -493,10 +493,10 @@ func Meter(value float64, o MeterOpts) *kit.Node {
 	n := kit.NewNode("meter")
 	o.Opts.apply(n)
 	if o.Min != nil {
-		kit.SetNum(n, "min", *o.Min)
+		n.SetMin(*o.Min)
 	}
 	if o.Max != nil {
-		kit.SetNum(n, "max", *o.Max)
+		n.SetMax(*o.Max)
 	}
 	if o.Low != nil {
 		kit.SetNum(n, "low", *o.Low)
@@ -507,7 +507,7 @@ func Meter(value float64, o MeterOpts) *kit.Node {
 	if o.Optimum != nil {
 		kit.SetNum(n, "optimum", *o.Optimum)
 	}
-	kit.SetNum(n, "value", value)
+	n.SetValueInitial(value)
 	return n
 }
 
@@ -523,7 +523,7 @@ func Scrollbar(o ScrollbarOpts) *kit.Node {
 	n := kit.NewNode("scrollbar")
 	o.Opts.apply(n)
 	if o.Horizontal {
-		kit.SetNum(n, "vertical", 0)
+		n.SetVertical(false)
 	}
 	if o.First != 0 {
 		kit.SetNum(n, "first", o.First)

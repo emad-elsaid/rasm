@@ -17,9 +17,9 @@ type PopoverOpts struct {
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 	n := kit.NewNode("popover")
 	o.Opts.apply(n)
-	kit.SetStr(n, "text", text)
+	n.SetText(text)
 	if o.Icon != "" {
-		kit.SetStr(n, "icon", o.Icon)
+		n.SetIconName(o.Icon)
 	}
 	body := PopoverBody(n)
 	for _, c := range children {

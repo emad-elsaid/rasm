@@ -193,19 +193,19 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.Equal(t, 0, num.Precision)
 	require.InDelta(t, 5, num.Defval, 1e-9)
 
-	kit.SetNum(num, "set_value", 7)
+	num.SetValue(7)
 	require.Equal(t, 1, numberEvents)
 	require.InDelta(t, 7, lastNumber, 1e-9)
-	kit.SetNum(num, "set_value", 7) // unchanged: no event
+	num.SetValue(7) // unchanged: no event
 	require.Equal(t, 1, numberEvents)
 	Bind(ctx) // idempotent: no second dispatcher
-	kit.SetNum(num, "set_value", 8)
+	num.SetValue(8)
 	require.Equal(t, 2, numberEvents)
 	Unbind(ctx)
-	kit.SetNum(num, "set_value", 9)
+	num.SetValue(9)
 	require.Equal(t, 2, numberEvents)
 	Bind(ctx)
-	kit.SetNum(num, "set_value", 10)
+	num.SetValue(10)
 	require.Equal(t, 3, numberEvents)
 	require.InDelta(t, 10, lastNumber, 1e-9)
 
@@ -218,7 +218,7 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.Equal(t, "slider", sl.Type())
 	require.InDelta(t, -5, sl.Vmin, 1e-9)
 	require.InDelta(t, 5, sl.Vmax, 1e-9)
-	kit.SetNum(sl, "set_value", 3)
+	sl.SetValue(3)
 	require.InDelta(t, 3, sliderValue, 1e-9)
 
 	var checked bool
@@ -230,13 +230,13 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.Equal(t, "checkbox", cb.Type())
 	require.InDelta(t, 1, cb.Value, 1e-9)
 	require.InDelta(t, 0, cb.Defval, 1e-9)
-	kit.SetNum(cb, "set_value", 0)
+	cb.SetValue(0)
 	require.False(t, checked)
 
 	var toggled bool
 	tg := Toggle("Toggle", false, CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }})
 	root.Add(tg)
-	kit.SetNum(tg, "set_value", 1)
+	tg.SetValue(1)
 	require.True(t, toggled)
 	require.Equal(t, kit.IconsLookup("CHECKMARK"), tg.Icon)
 
@@ -303,7 +303,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 1, changed)
 	require.Equal(t, 1, tabs.Current)
 	require.InDelta(t, 1, kit.GetNum(tabs, "value"), 1e-9)
-	kit.SetNum(tabs, "value", 0)
+	tabs.SetValueInitial(0)
 	require.Equal(t, 0, tabs.Current)
 
 	opened := true
@@ -375,9 +375,9 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, "Two", sb.Kids[1].Category)
 	require.NotZero(t, sb.Kids[2].Flags&kit.NFPinned)
 	require.InDelta(t, 1, kit.GetNum(sb, "value"), 1e-9)
-	kit.SetNum(sb, "value", 0)
+	sb.SetValueInitial(0)
 	require.Equal(t, 0, sb.Current)
-	kit.SetNum(sb, "value", 1) // restore for the tab click below
+	sb.SetValueInitial(1) // restore for the tab click below
 
 	ctxSide := bind(sb)
 	ctxSide.Configure(240, 300)
@@ -394,7 +394,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, []string{"Object", "Modifiers"}, st.Items.V)
 	require.Equal(t, []string{"0", "1"}, st.Shortcuts.V)
 	require.InDelta(t, 0, kit.GetNum(st, "value"), 1e-9)
-	kit.SetNum(st, "value", 1)
+	st.SetValueInitial(1)
 	require.Equal(t, 1, st.Current)
 }
 
@@ -412,7 +412,7 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 
 	root := Column(StackOpts{}, dd)
 	ctx := bind(root)
-	kit.SetNum(dd, "set_value", 2)
+	dd.SetValue(2)
 	require.Equal(t, "Sculpt", picked)
 	_ = ctx
 
@@ -562,7 +562,7 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	root := Column(StackOpts{}, vf)
 	ctx := bind(root)
 	_ = ctx
-	kit.SetNum(block.Kids[0], "set_value", 4)
+	block.Kids[0].SetValue(4)
 	require.Equal(t, []float64{4, 2, 3}, gotVec)
 
 	def := VectorField("", []float64{0, 0, 0, 0, 0}, VectorOpts{Axes: ""})

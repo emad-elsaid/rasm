@@ -496,7 +496,7 @@ func fbFiltersSet(f *fileBrowser, v []string) {
 		labels[i] = f.filters[i].Label
 	}
 	if f.filterDD != nil {
-		SetStrs(f.filterDD, "items", labels)
+		f.filterDD.SetItems(labels)
 		f.filterDD.Value = 0
 	}
 }

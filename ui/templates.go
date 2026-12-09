@@ -122,7 +122,7 @@ func IDSelectorFakeUser(n *kit.Node) bool {
 // SetIDSelectorFakeUser presses or releases the fake-user toggle.
 func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 	if t := idFake(n); t != nil {
-		kit.SetNum(t, "value", onOff(v))
+		t.SetValueInitial(onOff(v))
 	}
 }
 
@@ -188,8 +188,8 @@ func setIDItems(n *kit.Node, items []string) {
 	for i := range icons {
 		icons[i] = icon
 	}
-	kit.SetStrs(b, "items", items)
-	kit.SetStrs(b, "icons", icons)
+	b.SetItems(items)
+	b.SetIconNames(icons)
 }
 
 // setIDSelectorValue writes the name and selection, optionally notifying.
@@ -200,7 +200,7 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 	if b := idBrowse(n); b != nil {
 		for i, it := range b.Items.V {
 			if it == name {
-				kit.SetNum(b, "value", float64(i))
+				b.SetValueInitial(float64(i))
 				break
 			}
 		}

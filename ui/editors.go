@@ -178,10 +178,10 @@ func colorRampSync(n *kit.Node) {
 		kit.RampGet(band, kit.RampActive(band), &pos, &c)
 	}
 	if f := colorRampPosField(n); f != nil {
-		kit.SetNum(f, "value", float64(pos))
+		f.SetValueInitial(float64(pos))
 	}
 	if s := colorRampSwatch(n); s != nil {
-		kit.SetColor(s, "color", c)
+		s.SetColor(c)
 	}
 }
 
@@ -285,7 +285,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 	}
 	kit.SetNum(band, "interpolation", float64(i))
 	if d := findDescendant(n, "dropdown"); d != nil {
-		kit.SetNum(d, "value", float64(i))
+		d.SetValueInitial(float64(i))
 	}
 	colorRampNotify(n)
 }
@@ -400,7 +400,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 
 	graph := kit.NewNode("curve")
 	if o.Height != nil {
-		kit.SetNum(graph, "height", *o.Height)
+		graph.SetHeight(float32(*o.Height))
 	}
 	kit.SetNum(graph, "channels", float64(len(channels)))
 	for ch := range channels {
@@ -493,7 +493,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 				kit.SetNum(g, "channel", float64(i))
 			}
 			if e := findDescendant(n, "enum"); e != nil {
-				kit.SetNum(e, "value", float64(i))
+				e.SetValueInitial(float64(i))
 			}
 			return
 		}
@@ -632,10 +632,10 @@ func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	n := kit.NewNode("normal")
 	o.Opts.apply(n)
 	if label != "" {
-		kit.SetStr(n, "label", label)
+		n.SetLabel(label)
 	}
 	if o.Size != nil {
-		kit.SetNum(n, "height", *o.Size)
+		n.SetHeight(float32(*o.Size))
 	}
 	normalBallStore(n, value)
 	if o.OnChange != nil {
@@ -656,7 +656,7 @@ func normalBallStore(n *kit.Node, value [3]float64) {
 	if l == 0 {
 		l = 1
 	}
-	kit.SetColor(n, "color", [4]float32{
+	n.SetColor([4]float32{
 		float32(x / l), float32(y / l), float32(z / l), 1,
 	})
 }
@@ -705,7 +705,7 @@ func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 	n := kit.NewNode("histogram")
 	o.Opts.apply(n)
 	if o.Height != nil {
-		kit.SetNum(n, "height", *o.Height)
+		n.SetHeight(float32(*o.Height))
 	}
 	SetHistogramBins(n, bins, o.Channels)
 	return n

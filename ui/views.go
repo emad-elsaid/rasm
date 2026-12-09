@@ -31,12 +31,12 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	if rows <= 0 {
 		rows = 5
 	}
-	kit.SetNum(n, "rows", float64(rows))
-	kit.SetStrs(n, "items", items)
+	n.SetRows(rows)
+	n.SetItems(items)
 	if len(o.Icons) > 0 {
-		kit.SetStrs(n, "icons", o.Icons)
+		n.SetIconNames(o.Icons)
 	}
-	kit.SetNum(n, "value", float64(value))
+	n.SetValueInitial(float64(value))
 	if o.OnChange != nil || o.OnRename != nil {
 		cb, ren := o.OnChange, o.OnRename
 		On(n, Handlers{
@@ -66,7 +66,7 @@ func ListViewItems(n *kit.Node) []string {
 // SetListViewItems is Python's items setter; the selected index clamps.
 func SetListViewItems(n *kit.Node, items []string) {
 	if n != nil {
-		kit.SetStrs(n, "items", items)
+		n.SetItems(items)
 	}
 }
 
@@ -151,8 +151,8 @@ func SetGridViewItems(n *kit.Node, items []GridItem) {
 			colors[i] = [4]float32(*it.Color)
 		}
 	}
-	kit.SetStrs(n, "items", labels)
-	kit.SetStrs(n, "icons", icons)
+	n.SetItems(labels)
+	n.SetIconNames(icons)
 	kit.GridviewSetColors(n, colors)
 }
 
@@ -261,7 +261,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	if rows <= 0 {
 		rows = 8
 	}
-	kit.SetNum(n, "rows", float64(rows))
+	n.SetRows(rows)
 	icons := make([]string, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
 		pair, ok := treeToggleIcons[c]
@@ -271,7 +271,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		icons = append(icons, pair[0], pair[1])
 	}
 	if len(icons) > 0 {
-		kit.SetStrs(n, "icons", icons)
+		n.SetIconNames(icons)
 	}
 	items := make([]*kit.TreeItem, 0, len(roots))
 	for _, r := range roots {
@@ -460,8 +460,8 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	if rows <= 0 {
 		rows = 2
 	}
-	kit.SetNum(n, "tile", tile)
-	kit.SetNum(n, "height", rows)
+	n.SetTile(float32(tile))
+	n.SetHeight(float32(rows))
 	labels := make([]string, len(items))
 	icons := make([]string, len(items))
 	colors := make([][4]float32, len(items))
@@ -472,12 +472,12 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 			colors[i] = [4]float32(*it.Color)
 		}
 	}
-	kit.SetStrs(n, "items", labels)
+	n.SetItems(labels)
 	kit.GridviewSetColors(n, colors)
 	if len(icons) > 0 {
-		kit.SetStrs(n, "icons", icons)
+		n.SetIconNames(icons)
 	}
-	kit.SetNum(n, "value", float64(value))
+	n.SetValueInitial(float64(value))
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate
 		On(n, Handlers{

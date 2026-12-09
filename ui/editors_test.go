@@ -118,7 +118,7 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	require.InDelta(t, 0.75, got[1].Pos, 1e-6)
 
 	// the Pos field moves and reports the active stop
-	kit.SetNum(pos, "set_value", 0.3)
+	pos.SetValue(0.3)
 	require.InDelta(t, 0.3, ColorRampActive(ramp).Pos, 1e-6)
 	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
 
@@ -161,7 +161,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 	require.Equal(t, []string{"C", "R", "G"}, enum.Items.V)
 	root := Column(StackOpts{}, curve)
 	ctx := bind(root)
-	kit.SetNum(enum, "set_value", 1)
+	enum.SetValue(1)
 	require.Equal(t, "R", CurveChannel(curve))
 	require.Equal(t, 0, calls, "switching channels does not report")
 

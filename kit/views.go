@@ -103,10 +103,10 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 			TextareaSetText(n, u.t[slot])
 			emit(n, EvChange, nil, 0, 0)
 		} else {
-			SetStr(n, "set_value", u.t[slot])
+			n.SetValueString(u.t[slot])
 		}
 	default:
-		SetColor(n, "set_value", u.c[slot])
+		n.SetValueColor(u.c[slot])
 	}
 	ctx.InUndo = false
 }

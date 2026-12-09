@@ -711,9 +711,9 @@ func fbUpdateParts(f *fileBrowser) {
 		f.path.Text = f.dir
 		invalidate(f.path)
 	}
-	SetNum(f.bPrev, "enabled", float64(btoi(len(f.back) > 0)))
-	SetNum(f.bNext, "enabled", float64(btoi(len(f.fwd) > 0)))
-	SetNum(f.bParent, "enabled", float64(btoi(!fbOSPathIsRoot(f.dir))))
+	f.bPrev.SetEnabled(len(f.back) > 0)
+	f.bNext.SetEnabled(len(f.fwd) > 0)
+	f.bParent.SetEnabled(!fbOSPathIsRoot(f.dir))
 	fbInvalidate(f.side)
 	fbUpdateExec(f)
 }

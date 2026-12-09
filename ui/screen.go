@@ -46,7 +46,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	s := kit.NewScreen()
 	o.Opts.apply(s)
 	if !o.Fixed { // Python's setdefault("fill", True)
-		kit.SetNum(s, "fill", 1)
+		s.SetFill(true)
 	}
 	if o.ResizeOnly {
 		kit.SetStr(s, "ops", "resize")
@@ -176,7 +176,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 	}
 	if len(s.Kids) == 0 {
 		a := kit.NewArea(editor)
-		kit.SetNum(a, "fill", 1) // Python's self-made areas fill
+		a.SetFill(true) // Python's self-made areas fill
 		s.Add(a)
 		return a
 	}
@@ -283,7 +283,7 @@ func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit
 	n := kit.NewArea(editor)
 	o.Opts.apply(n)
 	if !o.Fixed { // Python's setdefault("fill", True)
-		kit.SetNum(n, "fill", 1)
+		n.SetFill(true)
 	}
 	if o.Header != nil {
 		n.Add(AreaHeader(StackOpts{}, o.Header...))
@@ -331,7 +331,7 @@ func AreaHeader(o StackOpts, children ...*kit.Node) *kit.Node {
 	n := newStack("areaheader", o, children)
 	for _, c := range children {
 		if c != nil && !isHeaderSpacer(c) {
-			kit.SetNum(c, "weight", 0)
+			c.SetWeight(float32(0))
 		}
 	}
 	return n

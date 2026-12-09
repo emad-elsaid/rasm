@@ -34,7 +34,7 @@ func TestListViewMappingAndCallbacks(t *testing.T) {
 	require.Zero(t, ListScroll(lv))
 	require.False(t, ListEditing(lv))
 
-	kit.SetNum(lv, "set_value", 0)
+	lv.SetValue(0)
 	require.Equal(t, 0, changed)
 	ctx.Deliver(lv, kit.NewEvent(lv, kit.EvRename, nil, 1, 0))
 	require.Equal(t, 1, renamed)
@@ -140,7 +140,7 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, 1, int(gv.Value))
 	require.Equal(t, 4, GridRowCount(gv))
 
-	kit.SetNum(gv, "set_value", 0)
+	gv.SetValue(0)
 	require.Equal(t, 0, changed)
 	ctx.Deliver(gv, kit.NewEvent(gv, kit.EvActivate, nil, 1, 0))
 	require.Equal(t, 1, activated)

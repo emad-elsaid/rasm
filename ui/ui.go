@@ -107,27 +107,27 @@ type Motion struct {
 
 func (o Opts) apply(n *kit.Node) {
 	if o.Desc != "" {
-		kit.SetStr(n, "description", o.Desc)
+		n.SetDescription(o.Desc)
 	}
 	if o.Fixed {
-		kit.SetNum(n, "weight", 0)
+		n.SetWeight(float32(0))
 	} else if o.Weight != 0 {
-		kit.SetNum(n, "weight", o.Weight)
+		n.SetWeight(float32(o.Weight))
 	}
 	if o.Fill {
-		kit.SetNum(n, "fill", 1)
+		n.SetFill(true)
 	}
 	if o.Disabled {
-		kit.SetNum(n, "enabled", 0)
+		n.SetEnabled(false)
 	}
 	if o.Hidden {
-		kit.SetNum(n, "visible", 0)
+		n.SetVisible(false)
 	}
 	if o.Events {
-		kit.SetNum(n, "events", 1)
+		n.SetEvents(true)
 	}
 	if o.ViewEvents {
-		kit.SetNum(n, "viewevents", 1)
+		n.SetViewEvents(true)
 	}
 	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
 		m := &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition}
@@ -148,13 +148,13 @@ func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
 	n := kit.NewNode(typ)
 	o.apply(n)
 	if o.Align {
-		kit.SetNum(n, "align", 1)
+		n.SetAlign(true)
 	}
 	if o.Spacing != nil {
-		kit.SetNum(n, "spacing", float64(*o.Spacing))
+		n.SetSpacing(*o.Spacing)
 	}
 	if o.Padding != 0 {
-		kit.SetNum(n, "padding", float64(o.Padding))
+		n.SetPadding(o.Padding)
 	}
 	for _, c := range children {
 		n.Add(c)

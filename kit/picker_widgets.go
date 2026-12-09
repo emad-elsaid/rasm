@@ -315,12 +315,12 @@ func pickerSwatchFromText(n *Node, s string) bool {
 	if !ok {
 		return false
 	}
-	SetColor(n, "set_value", c)
+	n.SetValueColor(c)
 	return true
 }
 
 func pickerSwatchReset(n *Node) {
-	SetColor(n, "set_value", [4]float32{0, 0, 0, 1})
+	n.SetValueColor([4]float32{0, 0, 0, 1})
 }
 
 func pickerSwatchActivate(n *Node) {
