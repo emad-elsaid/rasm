@@ -7,6 +7,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core
 
+import "sort"
+
 // interval is one range of the combining table.
 type interval struct {
 	first, last rune
@@ -67,22 +69,8 @@ var combining = []interval{
 
 // bisearch is the auxiliary binary search in the interval table.
 func bisearch(ucs rune, table []interval) bool {
-	max := len(table) - 1
-	if ucs < table[0].first || ucs > table[max].last {
-		return false
-	}
-	min := 0
-	for max >= min {
-		mid := (min + max) / 2
-		if ucs > table[mid].last {
-			min = mid + 1
-		} else if ucs < table[mid].first {
-			max = mid - 1
-		} else {
-			return true
-		}
-	}
-	return false
+	i := sort.Search(len(table), func(i int) bool { return table[i].last >= ucs })
+	return i < len(table) && table[i].first <= ucs
 }
 
 // mkWcwidth: null is 0; C0/C1 controls are -1; combining, enclosing and
