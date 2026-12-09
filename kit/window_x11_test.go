@@ -762,13 +762,13 @@ func TestKeysymNamesFromDatabase(t *testing.T) {
 
 func TestRenderIfPendingHonorsFrameDue(t *testing.T) {
 	w := &Window{renderPending: true, full: true, frameDue: time.Now().Add(time.Minute)}
-	w.renderIfPending(false)
+	w.renderIfPending()
 	require.True(t, w.renderPending, "a frame before its due time stays pending")
 
 	w.mu.Lock()
 	w.frameDue = time.Now().Add(-time.Millisecond)
 	w.mu.Unlock()
-	w.renderIfPending(false)
+	w.renderIfPending()
 	require.False(t, w.renderPending, "a due frame renders (xid 0 returns early)")
 }
 
@@ -783,7 +783,7 @@ func TestRequestFrameKeepsFrameDue(t *testing.T) {
 
 func TestRenderKeepsWantFrameWithoutCallback(t *testing.T) {
 	w := &Window{wantFrame: true}
-	w.render(false, true) // xid 0 returns before drawing
+	w.render(true) // xid 0 returns before drawing
 	require.True(t, w.wantFrame, "without on_frame the request stays, as the C")
 }
 

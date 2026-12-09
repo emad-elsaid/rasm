@@ -6,6 +6,8 @@
 package kit
 
 import (
+	"sync"
+
 	"math"
 	"strconv"
 	"strings"
@@ -1605,8 +1607,14 @@ func MotionVelocity(m *Motion, prop int) float32 {
 
 // The clock.
 
+// animTickMu serializes clock advances: frames render concurrently, but
+// the timeline must advance once per instant.
+var animTickMu sync.Mutex
+
 // AnimTick is BK_anim_tick: advance every motion to now; true while something animates.
 func AnimTick(now float64) bool {
+	animTickMu.Lock()
+	defer animTickMu.Unlock()
 	if (animState.ticked && now == animState.lastNow) || !isFinite64(now) || animState.inTick {
 		return AnimActive() // the same time, no time, or a callback of this very tick
 	}

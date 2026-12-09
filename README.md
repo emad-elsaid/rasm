@@ -40,9 +40,8 @@ widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
 top of the faithful port, the Go native rework replaced the C runtime shape:
 per-context renderers instead of global draw state, typed events, typed
 properties, a `Behaviour` interface instead of the class vtable, GC-owned host
-objects, and thread-safe font caches. Known deviations and remaining work
-(parallel frames, the `core.Rcti` fields) live in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+objects, and thread-safe font caches and parallel contexts (each context on its own
+goroutine). Known deviations live in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## License
 

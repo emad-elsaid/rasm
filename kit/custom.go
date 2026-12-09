@@ -322,6 +322,8 @@ func imageNextDue(ctx *Context) float64 {
 	if !AnimationsEnabled() { // nothing plays: no clock read
 		return 0
 	}
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	due := 0.0
 	for _, s := range imageCache.sources {
 		if s.anim == nil || s.animFrame == nil || s.animDue <= 0 {

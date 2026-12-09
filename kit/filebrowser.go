@@ -1037,7 +1037,7 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 		return nil, -1
 	}
 	win.Show()
-	for win.IsOpen() && f.state == FBStateBrowsing && win.PumpNested() != 0 {
+	for win.IsOpen() && f.state == FBStateBrowsing && win.Pump() != 0 {
 		if !ctx.NeedsRender() {
 			time.Sleep(4 * time.Millisecond)
 		}

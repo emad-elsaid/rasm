@@ -910,9 +910,15 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 	return e, e.advance
 }
 
+// glyphMu serializes glyph loading: x/image's sfnt.Font caches loaded
+// glyphs internally and is not safe for concurrent use.
+var glyphMu sync.Mutex
+
 // build is be_build: draw the run into its coverage mask in each glyph's
 // own face's synthetic style, then the underline.
 func (e *TextRun) build() {
+	glyphMu.Lock()
+	defer glyphMu.Unlock()
 	s := e.font
 	runes := runRunes(e.text)
 	rs := newRunScript(runes, s.flags)

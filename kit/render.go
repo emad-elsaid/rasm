@@ -11,7 +11,6 @@ package kit
 import (
 	"fmt"
 	"os"
-	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -34,26 +33,8 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
-// frameMu serializes frames: the kit's motion timeline and image cache
-// are process-global. A frame callback that pumps a modal window calls
-// RenderNested, which skips the lock because it runs inside the outer
-// frame on the same goroutine.
-var frameMu sync.Mutex
-
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
-	frameMu.Lock()
-	defer frameMu.Unlock()
-	return ctx.renderLocked(r, w, h, full)
-}
-
-// RenderNested is Render without the frame lock, for a window pumped
-// from inside another frame (a frame callback opening a dialog).
-func (ctx *Context) RenderNested(r *gpu.Raster, w, h int, full bool) int {
-	return ctx.renderLocked(r, w, h, full)
-}
-
-func (ctx *Context) renderLocked(r *gpu.Raster, w, h int, full bool) int {
 	outer := ctx.RD
 	ctx.RD = NewRenderer()
 	ctx.RD.Ctx = ctx

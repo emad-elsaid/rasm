@@ -13,7 +13,7 @@ import (
 
 // Natural is bk_natural: the node's measured size, cached on the epoch.
 func Natural(n *Node, rd *Renderer) (w, h int) {
-	if n.NatGen != gEpoch {
+	if n.NatGen != int(gEpoch.Load()) {
 		w, h = 4*Unit(), Unit()
 		if n.Class.CanMeasure() {
 			ts := rd.TextScale
@@ -36,7 +36,7 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 			}
 		}
 		n.NatW, n.NatH = w, h
-		n.NatGen = gEpoch
+		n.NatGen = int(gEpoch.Load())
 	}
 	return n.NatW, n.NatH
 }
@@ -124,8 +124,8 @@ func (ctx *Context) Layout() {
 	viewH := h - hh
 	ctx.ScrollY = clamp(ctx.ScrollY, 0, max(0, ch-viewH))
 	// a measure epoch change arranges everything, rect or no
-	ctx.arrangeAll = ctx.ArrangeEpoch != gEpoch
-	ctx.ArrangeEpoch = gEpoch
+	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
+	ctx.ArrangeEpoch = int(gEpoch.Load())
 	if ctx.Root != nil {
 		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, max(ch, viewH), ctx.RD)
 	}

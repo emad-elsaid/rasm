@@ -15,6 +15,7 @@ package kit
 import (
 	"math"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -82,24 +83,35 @@ type imageRequest struct {
 	cancelled bool
 }
 
+// imageMu guards imageCache: frames render concurrently, so every cache
+// access locks it. User notify callbacks run after the unlock.
+var imageMu sync.Mutex
+
 var imageCache = struct {
-	entries   map[imageKey]*imageEntry
-	sources   map[string]*imageSource
-	lruHead   *imageEntry
-	lruTail   *imageEntry
-	bytes     int64
-	budget    int64
-	gen       uint64
-	count     int
-	pending   int
-	stats     ImageCacheStats
-	done      []*imageRequest
-	notify    func(any)
-	notifyArg any
-	threads   int
+	entries       map[imageKey]*imageEntry
+	sources       map[string]*imageSource
+	lruHead       *imageEntry
+	lruTail       *imageEntry
+	bytes         int64
+	budget        int64
+	gen           uint64
+	count         int
+	pending       int
+	stats         ImageCacheStats
+	done          []*imageRequest
+	notify        func(any)
+	notifyArg     any
+	notifyPending bool
+	threads       int
 }{budget: imageDefaultBudget, entries: map[imageKey]*imageEntry{}, sources: map[string]*imageSource{}}
 
 func imageSourceGet(src string) *imageSource {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	return imageSourceGetLocked(src)
+}
+
+func imageSourceGetLocked(src string) *imageSource {
 	if src == "" {
 		return nil
 	}
@@ -115,6 +127,12 @@ func imageSourceGet(src string) *imageSource {
 }
 
 func imageSourceInfo(s *imageSource, info *gpu.ImageInfo) bool {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	return imageSourceInfoLocked(s, info)
+}
+
+func imageSourceInfoLocked(s *imageSource, info *gpu.ImageInfo) bool {
 	if s.state == 0 {
 		if i, ok := gpu.ProbeFile(s.path); ok {
 			s.info = i
@@ -134,25 +152,33 @@ func SetImageBudget(bytes int64) {
 	if bytes < 0 {
 		bytes = 0
 	}
+	imageMu.Lock()
 	imageCache.budget = bytes
+	imageMu.Unlock()
 }
 
 // SetImageThreads is BK_image_set_threads. There is no worker pool here:
 // requests decode synchronously, so the value is only clamped and kept
 // for API parity.
 func SetImageThreads(n int) {
+	imageMu.Lock()
 	imageCache.threads = clampi(n, 0, 64)
+	imageMu.Unlock()
 }
 
 // SetImageNotify is BK_image_set_notify. The callback is still called
 // when a result is ready; a host's callback may call ImagePoll.
 func SetImageNotify(fn func(any), data any) {
+	imageMu.Lock()
 	imageCache.notify = fn
 	imageCache.notifyArg = data
+	imageMu.Unlock()
 }
 
 // ImageStats is BK_image_stats.
 func ImageStats() ImageCacheStats {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	st := imageCache.stats
 	st.Bytes = imageCache.bytes
 	st.Budget = imageCache.budget
@@ -166,12 +192,14 @@ func ImageProbeFile(path string) (gpu.ImageInfo, bool) { return gpu.ProbeFile(pa
 
 // ImageInfo is BK_image_info: the source's header, probed once.
 func ImageInfo(src string) (gpu.ImageInfo, bool) {
-	s := imageSourceGet(src)
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	s := imageSourceGetLocked(src)
 	if s == nil {
 		return gpu.ImageInfo{}, false
 	}
 	var info gpu.ImageInfo
-	ok := imageSourceInfo(s, &info)
+	ok := imageSourceInfoLocked(s, &info)
 	return info, ok
 }
 
@@ -270,12 +298,22 @@ func imageStartRequest(e *imageEntry, priority int) {
 	e.req = req
 	imageCache.pending++
 	imageCache.done = append(imageCache.done, req)
-	if imageCache.notify != nil {
-		imageCache.notify(imageCache.notifyArg)
+	imageCache.notifyPending = true
+}
+
+// imageFireNotify runs the host's notify callback after the cache lock is
+// released, so the callback may call ImagePoll.
+func imageFireNotify() {
+	imageMu.Lock()
+	fn, arg, pending := imageCache.notify, imageCache.notifyArg, imageCache.notifyPending
+	imageCache.notifyPending = false
+	imageMu.Unlock()
+	if pending && fn != nil {
+		fn(arg)
 	}
 }
 
-func imageLookup(src string, target gpu.ImageFit, priority int) *imageEntry {
+func imageLookupLocked(src string, target gpu.ImageFit, priority int) *imageEntry {
 	if src == "" {
 		return nil
 	}
@@ -298,6 +336,8 @@ func imageLookup(src string, target gpu.ImageFit, priority int) *imageEntry {
 
 // ImagePoll is BK_image_poll: hand finished decodes to the cache.
 func ImagePoll() int {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	done := imageCache.done
 	imageCache.done = nil
 	n := 0
@@ -326,7 +366,7 @@ func ImagePoll() int {
 			imageEntryAccount(e)
 			e.used = imageCache.gen
 			imageCache.stats.Decoded++
-			if s := imageSourceGet(e.source); s.state <= 0 {
+			if s := imageSourceGetLocked(e.source); s.state <= 0 {
 				s.info = gpu.ImageInfo{
 					Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
 					Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
@@ -358,16 +398,24 @@ func imageEvict() {
 
 // ImageFrameBegin is bk_image_frame_begin: a drawn frame ages the cache.
 func ImageFrameBegin() {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	imageCache.gen++
 	imageEvict()
 }
 
 // ImageCacheWhole is bk_image_cache_whole.
 func ImageCacheWhole(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	return imageCacheWholeLocked(src, want)
+}
+
+func imageCacheWholeLocked(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
 	if src == "" {
 		return gpu.ImageFit{}, false
 	}
-	s := imageSourceGet(src)
+	s := imageSourceGetLocked(src)
 	if s.state <= 0 {
 		w := want
 		w.Fit += gpu.FitWhole
@@ -379,29 +427,45 @@ func ImageCacheWhole(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
 // ImageCacheGet is bk_image_cache_get. A first call queues the decode and
 // returns nil; ImagePoll hands it to the cache and the next call returns it.
 func ImageCacheGet(src string, target gpu.ImageFit) *gpu.ImBuf {
-	e := imageLookup(src, target, imagePriorityVis)
-	if e == nil {
-		return nil
+	imageMu.Lock()
+	e := imageLookupLocked(src, target, imagePriorityVis)
+	var ib *gpu.ImBuf
+	if e != nil {
+		ib = e.ib
 	}
-	return e.ib
+	imageMu.Unlock()
+	imageFireNotify()
+	return ib
 }
 
 // ImageCacheScaled is bk_image_cache_scaled.
 func ImageCacheScaled(src string, want gpu.ImageFit) (*gpu.ImBuf, bool) {
-	whole, ok := ImageCacheWhole(src, want)
+	imageMu.Lock()
+	whole, ok := imageCacheWholeLocked(src, want)
 	if !ok {
+		imageMu.Unlock()
 		return nil, false
 	}
-	return ImageCacheGet(src, whole), true
+	e := imageLookupLocked(src, whole, imagePriorityVis)
+	var ib *gpu.ImBuf
+	if e != nil {
+		ib = e.ib
+	}
+	imageMu.Unlock()
+	imageFireNotify()
+	return ib, true
 }
 
 // ImageCachePrefetch is bk_image_cache_prefetch.
 func ImageCachePrefetch(src string, target gpu.ImageFit) {
-	whole, ok := ImageCacheWhole(src, target)
+	imageMu.Lock()
+	whole, ok := imageCacheWholeLocked(src, target)
 	if !ok {
 		whole = target
 	}
-	imageLookup(src, whole, imagePriorityPref)
+	imageLookupLocked(src, whole, imagePriorityPref)
+	imageMu.Unlock()
+	imageFireNotify()
 }
 
 // ImagePrefetch is BK_image_prefetch.
@@ -412,6 +476,8 @@ func ImagePrefetch(src string, w, h, fit int) {
 
 // ClearImageCache is BK_image_clear_cache: drops settled entries.
 func ClearImageCache() {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	for e := imageCache.lruTail; e != nil; {
 		prev := e.prev
 		if e.req == nil {
@@ -427,6 +493,8 @@ func ImageClearCache() { ClearImageCache() }
 
 // ImageExit is BK_image_exit: no workers to join; requests and cache go.
 func ImageExit() {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	imageCache.done = nil
 	imageCache.pending = 0
 	for imageCache.lruTail != nil {
@@ -441,6 +509,12 @@ func ImageExit() {
 // ImageTick is bk_image_tick's animation step. The synchronous player is
 // driven by the caller (OpenAnim/Next); cached stills have nothing to step.
 func imageSourceAnim(s *imageSource) *gpu.Anim {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	return imageSourceAnimLocked(s)
+}
+
+func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 	if s.animChecked {
 		return s.anim
 	}
@@ -462,6 +536,21 @@ func imageSourceAnim(s *imageSource) *gpu.Anim {
 	return a
 }
 
+// imageAnimFrame is the animated source's current frame, if it is an
+// animation. It takes the cache lock because ImageTick writes animFrame.
+func imageAnimFrame(src string) *gpu.ImBuf {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	s := imageSourceGetLocked(src)
+	if s == nil {
+		return nil
+	}
+	if imageSourceAnimLocked(s) == nil || s.animFrame == nil {
+		return nil
+	}
+	return s.animFrame
+}
+
 func animDelay(ms int) float64 {
 	if ms <= 0 {
 		ms = 100 // a zero delay still animates (C's minimum frame time)
@@ -472,6 +561,8 @@ func animDelay(ms int) float64 {
 // imageForgetContext is bk_image_forget_context: drop a freed context's
 // waiters so a stale context is never damaged or asked to redraw.
 func imageForgetContext(ctx *Context) {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	for _, s := range imageCache.sources {
 		delete(s.waiters, ctx)
 	}
@@ -482,7 +573,9 @@ func imageNoteWaiter(ctx *Context, source string, rect Rect) {
 	if ctx == nil || source == "" {
 		return
 	}
-	s := imageSourceGet(source)
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	s := imageSourceGetLocked(source)
 	if s == nil {
 		return
 	}
@@ -514,6 +607,8 @@ func imageDamageWaiters(s *imageSource, gen uint64) {
 // ImageTick is bk_image_tick: shown animated sources advance and only their
 // rects are damaged; true when a frame changed.
 func ImageTick() bool {
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
@@ -750,12 +845,10 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		src[3] *= ky
 	case imageRefSource:
 		if frame == 0 {
-			if ssrc := imageSourceGet(r.source); ssrc != nil {
-				if imageSourceAnim(ssrc) != nil && ssrc.animFrame != nil {
-					ib = ssrc.animFrame
-					gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
-					break
-				}
+			if anim := imageAnimFrame(r.source); anim != nil {
+				ib = anim
+				gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+				break
 			}
 		}
 		whole, ok := ImageCacheWhole(r.source, target)

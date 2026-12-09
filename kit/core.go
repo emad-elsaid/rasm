@@ -8,6 +8,8 @@
 package kit
 
 import (
+	"sync/atomic"
+
 	"unicode/utf8"
 
 	"math"
@@ -271,6 +273,8 @@ const (
 var classes []*Class
 
 // RegisterClass adds a class to the lookup table.
+func init() { gEpoch.Store(1) }
+
 func RegisterClass(cls *Class) {
 	for i, c := range classes {
 		if c.Name == cls.Name {
@@ -341,10 +345,10 @@ func (n *Node) Type() string { return n.Class.Name }
 
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
-var gEpoch = 1
+var gEpoch atomic.Int32
 
 // MeasureReset is bk_measure_reset: every node measures again.
-func MeasureReset() { gEpoch++ }
+func MeasureReset() { gEpoch.Add(1) }
 
 // stale is bk_stale: n and its ancestors measure again.
 func stale(n *Node) {

@@ -538,7 +538,7 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 			return
 		}
 		done = true
-		ctxB.RenderNested(rb, 40, 40, true) // a modal window pumped mid-frame
+		ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
 		require.Same(t, ra, ctxA.RD.R, "the outer draw state is restored")
 	}
 	require.True(t, CustomSet(n, &cls, nil))

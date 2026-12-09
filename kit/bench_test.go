@@ -38,7 +38,7 @@ func BenchmarkLayout(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		MeasureReset()
 		ctx.LayoutDirty = true
-		ctx.Render(r, 800, 600, false)
+		ctx.Render(r, 800, 600, true)
 	}
 }
 
@@ -61,4 +61,30 @@ func BenchmarkTextWidth(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		rd.TextWidth("Hello, Blender UI", false)
 	}
+}
+
+// BenchmarkParallelDraw renders four independent contexts at once. A
+// context is single-goroutine; the contexts are not.
+func BenchmarkParallelDraw(b *testing.B) {
+	const workers = 4
+	type rig struct {
+		ctx *Context
+		r   *gpu.Raster
+	}
+	pool := make(chan rig, workers)
+	for i := 0; i < workers; i++ {
+		ctx := NewContext(benchTree())
+		r := gpu.NewRaster(800, 600)
+		ctx.Render(r, 800, 600, true)
+		pool <- rig{ctx, r}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		rg := <-pool
+		defer func() { pool <- rg }()
+		for pb.Next() {
+			rg.ctx.Render(rg.r, 800, 600, true)
+		}
+	})
 }

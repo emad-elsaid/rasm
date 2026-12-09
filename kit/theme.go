@@ -6,6 +6,8 @@
 package kit
 
 import (
+	"sync"
+
 	"math"
 	"os"
 	"strings"
@@ -102,7 +104,11 @@ func themeFromName(name string) int {
 // themeEnvInit is bk_theme_env_init: BUI_THEME names the first theme
 // unless SetTheme already chose one. Registered names win over the
 // presets; the C's `t > 0` skips dark because dark is the default.
+var themeEnvMu sync.Mutex
+
 func themeEnvInit() {
+	themeEnvMu.Lock()
+	defer themeEnvMu.Unlock()
 	if themeMarked {
 		return
 	}
