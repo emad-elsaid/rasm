@@ -247,7 +247,7 @@ func panelTogglePin(n *Node) {
 	emit(n, EvToggle, nil, -1, float64(boolInt(n.Flags&NFPinned != 0)))
 }
 
-func panelPress(n *Node, e *Event) int {
+func panelPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
@@ -277,7 +277,7 @@ func panelPress(n *Node, e *Event) int {
 	return 1
 }
 
-func panelDrag(n *Node, e *Event) int {
+func panelDrag(n *Node, e *InputEvent) int {
 	p := n.Parent
 	if n.DragMode != 1 || p == nil {
 		return 0
@@ -318,7 +318,7 @@ func panelDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func panelRelease(n *Node, e *Event) int {
+func panelRelease(n *Node, e *InputEvent) int {
 	moved := n.DragMode == 1
 	n.DragMode = 0 // first: the move's handler may free the panel
 	if moved {
@@ -330,7 +330,7 @@ func panelRelease(n *Node, e *Event) int {
 	return 1
 }
 
-func panelKey(n *Node, e *Event) int {
+func panelKey(n *Node, e *InputEvent) int {
 	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") ||
 		keysymIs(e.Keysym, "space") || (keysymIs(e.Keysym, "a") && e.Mods&Ctrl == 0) {
 		panelSetOpen(n, n.Flags&NFCollapsed != 0) // Blender: A over a header toggles it

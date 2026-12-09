@@ -1144,7 +1144,7 @@ func editorPopupPick(editor *Node, data any) {
 	}
 }
 
-func editorPress(editor *Node, e *Event) int {
+func editorPress(editor *Node, e *InputEvent) int {
 	d := ed(editor)
 	d.pressX, d.curX = e.X, e.X
 	d.pressY, d.curY = e.Y, e.Y
@@ -1246,7 +1246,7 @@ func editorLinkGrab(editor *Node, node, k int, input bool) {
 	d.linkFromOutput = !input
 }
 
-func editorDrag(editor *Node, e *Event) int {
+func editorDrag(editor *Node, e *InputEvent) int {
 	d := ed(editor)
 	d.curX, d.curY = e.X, e.Y
 	switch d.mode {
@@ -1301,7 +1301,7 @@ func editorDrag(editor *Node, e *Event) int {
 	return 1
 }
 
-func editorRelease(editor *Node, e *Event) int {
+func editorRelease(editor *Node, e *InputEvent) int {
 	d := ed(editor)
 	mode := d.mode
 	d.mode = modeNone
@@ -1392,7 +1392,7 @@ func editorCancel(editor *Node) {
 	invalidate(editor)
 }
 
-func editorWheel(editor *Node, e *Event) int {
+func editorWheel(editor *Node, e *InputEvent) int {
 	d := ed(editor)
 	step := 2 * float32(Unit()) // view2d scroll step
 	switch {
@@ -1418,7 +1418,7 @@ func editorWheel(editor *Node, e *Event) int {
 }
 
 // editorGesture is MOUSEZOOM about the fingers or the pointer.
-func editorGesture(editor *Node, e *Event, kind int, amount float32) int {
+func editorGesture(editor *Node, e *InputEvent, kind int, amount float32) int {
 	if kind != gestureMagnify {
 		return 0
 	}
@@ -1426,7 +1426,7 @@ func editorGesture(editor *Node, e *Event, kind int, amount float32) int {
 	return 1
 }
 
-func editorKey(editor *Node, e *Event) int {
+func editorKey(editor *Node, e *InputEvent) int {
 	k := e.Keysym
 	mode := ed(editor).mode
 	if keysymIs(k, "x") || keysymIs(k, "Delete") {

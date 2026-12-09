@@ -83,7 +83,7 @@ func pickerDropdownActivate(n *Node) {
 	openMenu(ctx, n, items, title, current, 0, 0) // no at position: placement is the menu's
 }
 
-func pickerDropdownPress(n *Node, e *Event) int {
+func pickerDropdownPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if pickerOwnsPopup(n) {
 		ctx.ClosePopups()
@@ -130,7 +130,7 @@ func (rd *Renderer) pickerDropdownDraw(n *Node) {
 	rd.TextIcon(r, s, itemIcon(n, i), w.Text, AlignLeft, n.Enabled())
 }
 
-func pickerDropdownKey(n *Node, e *Event) int {
+func pickerDropdownKey(n *Node, e *InputEvent) int {
 	// NF_HTML: the browser select's arrow/Home/End keys deferred.
 	if ValueKey(n, e) {
 		return 1
@@ -199,7 +199,7 @@ func (rd *Renderer) pickerEnumSegAt(n *Node, x, y int) int {
 	return -1
 }
 
-func pickerEnumMove(n *Node, e *Event) int {
+func pickerEnumMove(n *Node, e *InputEvent) int {
 	hot := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -209,7 +209,7 @@ func pickerEnumMove(n *Node, e *Event) int {
 	return 0
 }
 
-func pickerEnumPress(n *Node, e *Event) int {
+func pickerEnumPress(n *Node, e *InputEvent) int {
 	if i := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
@@ -329,7 +329,7 @@ func pickerSwatchActivate(n *Node) {
 	}
 }
 
-func pickerSwatchPress(n *Node, e *Event) int {
+func pickerSwatchPress(n *Node, e *InputEvent) int {
 	if pickerOwnsPopup(n) {
 		n.Ctx().ClosePopups()
 	} else {
@@ -438,7 +438,7 @@ func (rd *Renderer) pickerPopoverMeasure(n *Node) (int, int) {
 	return maxi(int(rd.ContentWidth(n.Text, n.Icon, false))+2*Unit(), 2*Unit()), Unit()
 }
 
-func pickerPopoverPress(n *Node, e *Event) int {
+func pickerPopoverPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
@@ -539,7 +539,7 @@ func pickerMenubuttonOpen(n *Node) {
 	}
 }
 
-func pickerMenubuttonPress(n *Node, e *Event) int {
+func pickerMenubuttonPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if pickerOwnsPopup(n) {
 		ctx.ClosePopups()
@@ -549,7 +549,7 @@ func pickerMenubuttonPress(n *Node, e *Event) int {
 	return 1
 }
 
-func pickerMenubuttonMove(n *Node, e *Event) int {
+func pickerMenubuttonMove(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil || len(ctx.Popups) == 0 || pickerOwnsPopup(n) {
 		return 0
@@ -562,7 +562,7 @@ func pickerMenubuttonMove(n *Node, e *Event) int {
 	return 0
 }
 
-func pickerMenubuttonKey(n *Node, e *Event) int {
+func pickerMenubuttonKey(n *Node, e *InputEvent) int {
 	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "space") {
 		pickerMenubuttonOpen(n)
 		return 1

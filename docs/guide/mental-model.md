@@ -82,9 +82,9 @@ keystroke.
 
 ## The facade
 
-`ui` is not a second renderer. It builds the same `*kit.Node` tree and attaches
-handlers to each node's `Ref` slot. `ui.Bind(ctx)` installs one dispatcher on
-the context; the window host chains to it.
+`ui` is not a second renderer. It builds the same `*kit.Node` tree and sets
+each node's typed `On` handler. `ui.Bind(ctx)` adds the context-level
+dispatcher for menu items and hotkeys; component callbacks need no binding.
 
 ```go
 ctx := kit.NewContext(root)

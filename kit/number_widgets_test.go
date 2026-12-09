@@ -126,7 +126,7 @@ func TestNumberDragPastLimits(t *testing.T) {
 func TestNumberCtrlClickBeginsEdit(t *testing.T) {
 	ctx, n := numberRig(t, "number")
 	n.SetValue(3.5)
-	require.Equal(t, 1, n.Class.Press(n, &Event{Mods: Ctrl}))
+	require.Equal(t, 1, n.Class.Press(n, &InputEvent{Mods: Ctrl}))
 	require.NotNil(t, n.Edit)
 	require.Equal(t, -1, n.DragMode)
 	require.Equal(t, n, ctx.Focus)
@@ -138,14 +138,14 @@ func TestNumberCtrlClickBeginsEdit(t *testing.T) {
 func TestNumberTypeAndReturnConfirms(t *testing.T) {
 	_, n := numberRig(t, "number")
 	n.SetValue(3.5)
-	n.Class.Press(n, &Event{Mods: Ctrl})
+	n.Class.Press(n, &InputEvent{Mods: Ctrl})
 	require.NotNil(t, n.Edit)
 
-	n.Class.Key(n, &Event{Text: "2.5", Keysym: "2"})
+	n.Class.Key(n, &InputEvent{Text: "2.5", Keysym: "2"})
 	require.Equal(t, "2.5", n.Edit.Text)
 	require.InDelta(t, 3.5, n.Value, 1e-12, "typing does not touch the value yet")
 
-	require.Equal(t, 1, n.Class.Key(n, &Event{Keysym: "Return"}))
+	require.Equal(t, 1, n.Class.Key(n, &InputEvent{Keysym: "Return"}))
 	require.Nil(t, n.Edit)
 	require.InDelta(t, 2.5, n.Value, 1e-12)
 }
@@ -238,10 +238,10 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 200
 	ctx.Layout()
 
-	require.Equal(t, 1, numberPress(a, &Event{X: a.X + 10, Y: a.Y + 5}))
+	require.Equal(t, 1, numberPress(a, &InputEvent{X: a.X + 10, Y: a.Y + 5}))
 	require.Zero(t, a.DragMode)
 	// a mostly vertical drag starts the gesture, collects B under the pointer
-	ev := &Event{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
+	ev := &InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
 	numberDrag(a, ev) // the gesture decides: collects the start field
 	numberDrag(a, ev) // and the field under the pointer
 	require.Equal(t, 2, a.DragMode)
@@ -251,15 +251,15 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	require.NotZero(t, b.Flags&NFSelected)
 
 	// moving past the x threshold edits them all by the same motion
-	ev2 := &Event{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+	ev2 := &InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
 	numberDrag(a, ev2) // crosses the threshold: switch to editing
 	require.Equal(t, 3, a.DragMode)
-	numberDrag(a, &Event{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
+	numberDrag(a, &InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
 	require.InDelta(t, 11.0, a.Value, 1e-9)
 	require.InDelta(t, 21.0, b.Value, 1e-9)
 
 	// release clears the collection and the selection flags
-	require.Equal(t, 1, numberRelease(a, &Event{Dragged: true}))
+	require.Equal(t, 1, numberRelease(a, &InputEvent{Dragged: true}))
 	require.Empty(t, ctx.Multi)
 	require.Zero(t, b.Flags&NFSelected)
 }

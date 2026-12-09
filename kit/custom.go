@@ -155,7 +155,7 @@ func customEvent(n *Node, e *CustomEvent, wx, wy int) int {
 }
 
 // customPointer is pointer().
-func customPointer(n *Node, typ, button int, e *Event, clicks int) int {
+func customPointer(n *Node, typ, button int, e *InputEvent, clicks int) int {
 	ce := CustomEvent{Type: typ, Button: button, Mods: e.Mods, Clicks: clicks}
 	return customEvent(n, &ce, e.X, e.Y)
 }
@@ -180,24 +180,24 @@ func customPressButton(n *Node) int {
 	return 1
 }
 
-func customPress(n *Node, e *Event) int {
+func customPress(n *Node, e *InputEvent) int {
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 1)
 	return 1
 }
 
-func customDbl(n *Node, e *Event) int {
+func customDbl(n *Node, e *InputEvent) int {
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 2)
 	return 1
 }
 
-func customRelease(n *Node, e *Event) int {
+func customRelease(n *Node, e *InputEvent) int {
 	customPointer(n, CustomRelease, customPressButton(n), e, 0)
 	return 1
 }
 
-func customMove(n *Node, e *Event) int {
+func customMove(n *Node, e *InputEvent) int {
 	customPointer(n, CustomMotion, 0, e, 0)
 	return 0
 }
@@ -211,12 +211,12 @@ func customLeave(n *Node) int {
 	return 0
 }
 
-func customKey(n *Node, e *Event) int {
+func customKey(n *Node, e *InputEvent) int {
 	ce := CustomEvent{Type: CustomKey, Mods: e.Mods, Text: e.Text, Keysym: e.Keysym}
 	return customEvent(n, &ce, e.X, e.Y)
 }
 
-func customWheel(n *Node, e *Event) int {
+func customWheel(n *Node, e *InputEvent) int {
 	ce := CustomEvent{Type: CustomWheel, Mods: e.Mods}
 	if e.WheelX != 0 || e.WheelY != 0 {
 		ce.WheelX = e.WheelX
@@ -228,7 +228,7 @@ func customWheel(n *Node, e *Event) int {
 	return 1 // never scroll the region under an embedded UI
 }
 
-func customGesture(n *Node, e *Event, kind int, amount float32) int {
+func customGesture(n *Node, e *InputEvent, kind int, amount float32) int {
 	ce := CustomEvent{Type: CustomRotate, Mods: e.Mods}
 	if kind == GestureMagnify {
 		ce.Type = CustomMagnify

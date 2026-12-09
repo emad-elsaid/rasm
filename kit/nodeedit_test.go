@@ -147,8 +147,10 @@ func TestNodeEditorLinkStorageAndNotify(t *testing.T) {
 	_ = c
 
 	var events []nodeEmit
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		events = append(events, nodeEmit{n, kind, a, b})
+	ctx.Tap = func(e Event) {
+		if c, ok := e.(ChangeEvent); ok {
+			events = append(events, nodeEmit{c.N, int(c.A), c.A, c.B})
+		}
 	}
 
 	NodeEditorSetLinks(editor, []Link{{From: 0, Out: 0, To: 1, In: 0}})
@@ -277,9 +279,9 @@ func TestNodeEditorTransformsAndZoomPins(t *testing.T) {
 
 	// a pinch magnifies, a rotate is ignored.
 	require.True(t, SetNum(editor, "zoom", 1))
-	require.Equal(t, 1, editorGesture(editor, &Event{X: 200, Y: 150}, gestureMagnify, 0.25))
+	require.Equal(t, 1, editorGesture(editor, &InputEvent{X: 200, Y: 150}, gestureMagnify, 0.25))
 	require.InDelta(t, 1.25, GetNum(editor, "zoom"), 1e-4)
-	require.Equal(t, 0, editorGesture(editor, &Event{X: 200, Y: 150}, 2, -15))
+	require.Equal(t, 0, editorGesture(editor, &InputEvent{X: 200, Y: 150}, 2, -15))
 }
 
 func TestNodeEditorViewAll(t *testing.T) {
@@ -424,7 +426,13 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 
 	var events []nodeEmit
-	ctx.Host.Emit = func(nd *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		nd, kind, ref, a, b := rawOf(e)
+		_ = nd
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		events = append(events, nodeEmit{nd, kind, a, b})
 	}
 	ctlPoint := func(k int) (int, int) {

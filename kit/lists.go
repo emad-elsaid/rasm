@@ -26,7 +26,7 @@ type rowOps struct {
 	renameBegin func(n *Node, row int)
 	rename      func(n *Node, row int, text string) bool
 	renameEnd   func(n *Node)
-	pressRow    func(n *Node, row int, e *Event) bool
+	pressRow    func(n *Node, row int, e *InputEvent) bool
 	rowH        func(n *Node) int
 	drawRow     func(rd *Renderer, n *Node, row int, r Rect, color [4]uint8)
 	marked      func(n *Node, row int) bool
@@ -174,7 +174,7 @@ func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
 	}
 }
 
-func rvMove(n *Node, e *Event) int {
+func rvMove(n *Node, e *InputEvent) int {
 	hot := rvRowAt(n, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -197,7 +197,7 @@ func rvSelectedRow(n *Node, row, sel int) bool {
 }
 
 // rvClickSelect is rv_click_select: Tk's browse/multiple/extended modes.
-func rvClickSelect(n *Node, row int, e *Event) {
+func rvClickSelect(n *Node, row int, e *InputEvent) {
 	ops := rowOpsOf(n)
 	if n.SelMode == 0 {
 		ops.selectRow(n, row)
@@ -226,7 +226,7 @@ func rvClickSelect(n *Node, row int, e *Event) {
 	emit(n, EvChange, nil, float64(row), 0)
 }
 
-func rvPress(n *Node, e *Event) int {
+func rvPress(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
 		return 1
 	}
@@ -259,7 +259,7 @@ func rvBeginRename(n *Node, row int) {
 	beginEdit(n, ops.text(n, row), true)
 }
 
-func rvDbl(n *Node, e *Event) int {
+func rvDbl(n *Node, e *InputEvent) int {
 	ops := rowOpsOf(n)
 	i := rvRowAt(n, e.Y)
 	if i < 0 || (ops.pressRow != nil && ops.pressRow(n, i, e)) {
@@ -290,7 +290,7 @@ func rvStep(n *Node, dir int) {
 	rvScrollIntoView(n)
 }
 
-func rvWheel(n *Node, e *Event) int {
+func rvWheel(n *Node, e *InputEvent) int {
 	if EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
@@ -308,7 +308,7 @@ func rvWheel(n *Node, e *Event) int {
 	return 0
 }
 
-func rvKey(n *Node, e *Event) int {
+func rvKey(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
 		return editKey(n, e)
 	}
@@ -1002,7 +1002,7 @@ func treeOpen(n *Node, it *TreeItem, expanded, recursive bool) {
 	}
 }
 
-func treePressRow(n *Node, row int, e *Event) bool {
+func treePressRow(n *Node, row int, e *InputEvent) bool {
 	t := treeOf(n)
 	it := t.rows[row]
 	ind := treeIndent(n)
@@ -1169,7 +1169,7 @@ func treeClearMarks(n *Node) {
 
 var gTreeOps rowOps
 
-func treeDrag(n *Node, e *Event) int {
+func treeDrag(n *Node, e *InputEvent) int {
 	t := treeOf(n)
 	if t.toggleCol != 0 { // drag down a toggle column (outliner)
 		row := rvRowAt(n, e.Y)
@@ -1181,12 +1181,12 @@ func treeDrag(n *Node, e *Event) int {
 	return 0
 }
 
-func treeRelease(n *Node, e *Event) int {
+func treeRelease(n *Node, e *InputEvent) int {
 	treeOf(n).toggleCol = 0
 	return 1
 }
 
-func treeKey(n *Node, e *Event) int {
+func treeKey(n *Node, e *InputEvent) int {
 	t := treeOf(n)
 	if n.Edit == nil && t.selected != nil &&
 		(keysymIs(e.Keysym, "Left") || keysymIs(e.Keysym, "Right")) {
@@ -1456,7 +1456,7 @@ func (rd *Renderer) gridviewMeasure(n *Node) (int, int) {
 	return w, h
 }
 
-func gridviewMove(n *Node, e *Event) int {
+func gridviewMove(n *Node, e *InputEvent) int {
 	hot := gridIndexAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -1466,7 +1466,7 @@ func gridviewMove(n *Node, e *Event) int {
 	return 0
 }
 
-func gridviewPress(n *Node, e *Event) int {
+func gridviewPress(n *Node, e *InputEvent) int {
 	if i := gridIndexAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
@@ -1477,7 +1477,7 @@ func gridviewActivate(n *Node) {
 	emit(n, EvActivate, nil, n.Value, 0)
 }
 
-func gridviewDbl(n *Node, e *Event) int {
+func gridviewDbl(n *Node, e *InputEvent) int {
 	if i := gridIndexAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 		gridviewActivate(n)
@@ -1485,7 +1485,7 @@ func gridviewDbl(n *Node, e *Event) int {
 	return 1
 }
 
-func gridviewWheel(n *Node, e *Event) int {
+func gridviewWheel(n *Node, e *InputEvent) int {
 	if EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
@@ -1503,7 +1503,7 @@ func gridviewWheel(n *Node, e *Event) int {
 	return 0
 }
 
-func gridviewKey(n *Node, e *Event) int {
+func gridviewKey(n *Node, e *InputEvent) int {
 	move := 0
 	switch {
 	case keysymIs(e.Keysym, "Left"):

@@ -108,9 +108,9 @@ func TestMenuRefEmitsCall(t *testing.T) {
 	ref := struct{ name string }{"target"}
 	var gotRef any
 	var gotNode *Node
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvCall {
-			gotNode, gotRef = n, ref
+	ctx.On = func(e Event) {
+		if c, ok := e.(CallEvent); ok {
+			gotNode, gotRef = c.N, c.Fn
 		}
 	}
 	menu := OpenMenu(ctx, root, []MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
@@ -244,7 +244,7 @@ func TestDropdownOpensRealMenu(t *testing.T) {
 	root.Add(dd)
 	ctx.Layout()
 
-	require.Equal(t, 1, dd.Class.Press(dd, &Event{}))
+	require.Equal(t, 1, dd.Class.Press(dd, &InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Equal(t, menuClass, menu.Class)

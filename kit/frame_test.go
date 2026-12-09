@@ -117,13 +117,13 @@ func TestRadioSelection(t *testing.T) {
 	require.Equal(t, Unit(), h)
 	require.Zero(t, r.Value)
 
-	require.Equal(t, 1, radioPress(r, &Event{}))
+	require.Equal(t, 1, radioPress(r, &InputEvent{}))
 	require.InDelta(t, 1.0, r.Value, 0)
 	text, ok := radioToText(r)
 	require.True(t, ok)
 	require.Equal(t, "1", text)
 	// a radio only ever turns itself on
-	radioPress(r, &Event{})
+	radioPress(r, &InputEvent{})
 	require.InDelta(t, 1.0, r.Value, 0)
 }
 

@@ -68,7 +68,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 
 	ctx := bind(Column(StackOpts{}, area))
 	ctx.Configure(800, 500)
-	ctx.Host.Emit(sideContent, kit.EvResize, nil, 240, 1)
+	ctx.Deliver(sideContent, kit.NewEvent(sideContent, kit.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
 
 	require.Equal(t, "", AreaEditor(nil))
@@ -84,6 +84,37 @@ func TestAreaSpacerAndHeader(t *testing.T) {
 	require.Zero(t, hdr.Kids[0].Weight)
 	require.InDelta(t, 1, sp.Weight, 1e-6)
 	require.Zero(t, hdr.Kids[2].Weight)
+}
+
+func TestAreaTemplatesKeepTheirHandlers(t *testing.T) {
+	// The screen moves a template's contents (and its callbacks) into a
+	// fresh area; the typed On handler must move with Ref.
+	for _, c := range []struct {
+		name   string
+		factor float32
+	}{{"new-area-first", 0.4}, {"new-area-second", 0.6}} {
+		t.Run(c.name, func(t *testing.T) {
+			first := Area("Viewport", areaBody("view"), AreaOpts{})
+			second := Area("Properties", areaBody("props"), AreaOpts{})
+			var firstClicks, secondClicks int
+			On(first, Handlers{Click: func() { firstClicks++ }})
+			On(second, Handlers{Click: func() { secondClicks++ }})
+			s := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: c.factor}, first, second)
+			ctx := bind(s)
+			viewport := AreaByEditor(s, "Viewport")
+			props := AreaByEditor(s, "Properties")
+			require.NotNil(t, viewport)
+			require.NotNil(t, props)
+
+			ctx.Deliver(viewport, kit.ClickEvent{N: viewport})
+			require.Equal(t, 1, firstClicks)
+			require.Zero(t, secondClicks)
+
+			ctx.Deliver(props, kit.ClickEvent{N: props})
+			require.Equal(t, 1, secondClicks)
+			require.Equal(t, 1, firstClicks)
+		})
+	}
 }
 
 func TestScreenBuildAndAreaOperations(t *testing.T) {
@@ -172,19 +203,19 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 	ctx.Configure(700, 500)
 
 	areas := ScreenAreas(s)
-	ctx.Host.Emit(s, kit.EvArea, nil, 0, kit.AreaNew)
+	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, 0, kit.AreaNew))
 	require.Len(t, got, 1)
 	require.Same(t, areas[0], got[0].area)
 	require.Equal(t, 0, got[0].index)
 	require.Equal(t, kit.AreaNew, got[0].kind)
 
-	ctx.Host.Emit(areas[1], kit.EvArea, nil, 1, kit.AreaWindow)
+	ctx.Deliver(areas[1], kit.NewEvent(areas[1], kit.EvArea, nil, 1, kit.AreaWindow))
 	require.Len(t, got, 2)
 	require.Same(t, areas[1], got[1].area)
 	require.Equal(t, 1, got[1].index)
 	require.Equal(t, kit.AreaWindow, got[1].kind)
 
-	ctx.Host.Emit(s, kit.EvChange, nil, 0, 0)
+	ctx.Deliver(s, kit.NewEvent(s, kit.EvChange, nil, 0, 0))
 	require.Equal(t, 1, changes)
 	require.True(t, strings.Contains(layout, "\"areas\""))
 
@@ -274,7 +305,7 @@ func TestScreenOnWindow(t *testing.T) {
 			index = i
 		}
 	}
-	ctx.Host.Emit(s, kit.EvArea, nil, float64(index), float64(kit.AreaWindow))
+	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, float64(index), float64(kit.AreaWindow)))
 	require.Same(t, a, got, "Python's on_window")
 }
 

@@ -111,22 +111,28 @@ func TestSidebarPressAndWheel(t *testing.T) {
 	ctx := NewContext(root)
 	s.X, s.Y, s.W, s.H = 0, 0, 200, 300
 	var events []float64
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvChange {
 			events = append(events, a)
 		}
-	}})
+	}
 	rects, _ := testRD.sidebarTabRects(s)
-	require.Equal(t, 1, sidebarPress(s, &Event{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
+	require.Equal(t, 1, sidebarPress(s, &InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
 
 	// Ctrl+wheel cycles, plain wheel does not
-	require.Zero(t, sidebarWheel(s, &Event{Delta: 1}))
-	require.Equal(t, 1, sidebarWheel(s, &Event{Delta: 1, Mods: Ctrl}))
+	require.Zero(t, sidebarWheel(s, &InputEvent{Delta: 1}))
+	require.Equal(t, 1, sidebarWheel(s, &InputEvent{Delta: 1, Mods: Ctrl}))
 	require.Equal(t, 0, s.Current) // up = previous, wrapping back
 	require.Equal(t, []float64{1, 0}, events)
-	require.Equal(t, 1, sidebarWheel(s, &Event{Delta: -1, Mods: Ctrl}))
+	require.Equal(t, 1, sidebarWheel(s, &InputEvent{Delta: -1, Mods: Ctrl}))
 	require.Equal(t, 1, s.Current)
 }
 

@@ -132,7 +132,7 @@ func TestRampInteraction(t *testing.T) {
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
 
 	// Ctrl+click adds a stop at the pointer and starts dragging it
-	require.Equal(t, 1, ramp.Class.Press(ramp, &Event{X: 110, Mods: Ctrl}))
+	require.Equal(t, 1, ramp.Class.Press(ramp, &InputEvent{X: 110, Mods: Ctrl}))
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 2, RampActive(ramp))
 	var p float32
@@ -142,22 +142,22 @@ func TestRampInteraction(t *testing.T) {
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
 	// the pointer drags it; Ctrl snaps to tenths
-	require.Equal(t, 1, ramp.Class.Drag(ramp, &Event{X: 160, Mods: Ctrl}))
+	require.Equal(t, 1, ramp.Class.Drag(ramp, &InputEvent{X: 160, Mods: Ctrl}))
 	RampGet(ramp, 2, &p, &c)
 	require.InDelta(t, 0.8, p, 1e-6)
-	require.Equal(t, 1, ramp.Class.Release(ramp, &Event{}))
+	require.Equal(t, 1, ramp.Class.Release(ramp, &InputEvent{}))
 	require.Equal(t, -1, rampOf(ramp).drag)
 
 	// plain press selects the nearest stop and starts a drag
-	require.Equal(t, 1, ramp.Class.Press(ramp, &Event{X: 12}))
+	require.Equal(t, 1, ramp.Class.Press(ramp, &InputEvent{X: 12}))
 	require.Equal(t, 0, RampActive(ramp))
 	require.Equal(t, 0, rampOf(ramp).drag)
 
 	// Delete removes the active stop
-	require.Equal(t, 1, ramp.Class.Key(ramp, &Event{Keysym: "Delete"}))
+	require.Equal(t, 1, ramp.Class.Key(ramp, &InputEvent{Keysym: "Delete"}))
 	require.Equal(t, 2, RampCount(ramp))
 	// Ctrl+Delete is not a removal
-	require.Zero(t, ramp.Class.Key(ramp, &Event{Keysym: "Delete", Mods: Ctrl}))
+	require.Zero(t, ramp.Class.Key(ramp, &InputEvent{Keysym: "Delete", Mods: Ctrl}))
 	require.Equal(t, 2, RampCount(ramp))
 }
 
@@ -217,25 +217,25 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 	// a click on the identity curve adds a point there
-	require.Equal(t, 1, curve.Class.Press(curve, &Event{X: 120, Y: 120}))
+	require.Equal(t, 1, curve.Class.Press(curve, &InputEvent{X: 120, Y: 120}))
 	require.Equal(t, 3, CurveCount(curve, 0))
 	require.Equal(t, 2.0, GetNum(curve, "selected"))
 	require.Equal(t, 2, curveOf(curve).drag)
 
 	// dragging moves it; Ctrl snaps to the 1/8 grid
-	require.Equal(t, 1, curve.Class.Drag(curve, &Event{X: 70, Y: 170, Mods: Ctrl}))
+	require.Equal(t, 1, curve.Class.Drag(curve, &InputEvent{X: 70, Y: 170, Mods: Ctrl}))
 	var xy [2]float32
 	CurveGet(curve, 0, 2, &xy)
 	require.InDelta(t, 0.25, xy[0], 1e-6)
 	require.InDelta(t, 0.25, xy[1], 1e-6)
-	require.Equal(t, 1, curve.Class.Release(curve, &Event{}))
+	require.Equal(t, 1, curve.Class.Release(curve, &InputEvent{}))
 	require.Equal(t, 2.0, GetNum(curve, "selected")) // selection survives the release
 	require.Equal(t, -1, curveOf(curve).drag)
 
 	// pressing an existing point selects it (hit test), Delete removes it
-	require.Equal(t, 1, curve.Class.Press(curve, &Event{X: 70, Y: 170}))
+	require.Equal(t, 1, curve.Class.Press(curve, &InputEvent{X: 70, Y: 170}))
 	require.Equal(t, 2.0, GetNum(curve, "selected"))
-	require.Equal(t, 1, curve.Class.Key(curve, &Event{Keysym: "Delete"}))
+	require.Equal(t, 1, curve.Class.Key(curve, &InputEvent{Keysym: "Delete"}))
 	require.Equal(t, 2, CurveCount(curve, 0))
 	// the two ends cannot be removed
 	require.Equal(t, 2, CurveCount(curve, 0))
@@ -243,7 +243,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	require.Equal(t, 2, CurveCount(curve, 0))
 
 	// Ctrl+click off the curve adds at the pointer
-	require.Equal(t, 1, curve.Class.Press(curve, &Event{X: 170, Y: 40, Mods: Ctrl}))
+	require.Equal(t, 1, curve.Class.Press(curve, &InputEvent{X: 170, Y: 40, Mods: Ctrl}))
 	require.Equal(t, 3, CurveCount(curve, 0))
 	CurveGet(curve, 0, 2, &xy)
 	require.InDelta(t, 0.75, xy[0], 1e-6)
@@ -260,35 +260,35 @@ func TestNormalMappingRoundTrip(t *testing.T) {
 	cx, cy, r := normalGeom(n)
 
 	// center points at the viewer
-	require.Equal(t, 1, n.Class.Press(n, &Event{X: int(cx), Y: int(cy)}))
+	require.Equal(t, 1, n.Class.Press(n, &InputEvent{X: int(cx), Y: int(cy)}))
 	require.InDelta(t, 0, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[1], 1e-6)
 	require.InDelta(t, 1, n.Color[2], 1e-6)
 	require.InDelta(t, 1, n.Color[3], 1e-6)
 
 	// right edge: +X, z = 0; top edge: +Y
-	require.Equal(t, 1, n.Class.Drag(n, &Event{X: int(cx + r), Y: int(cy)}))
+	require.Equal(t, 1, n.Class.Drag(n, &InputEvent{X: int(cx + r), Y: int(cy)}))
 	require.InDelta(t, 1, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[1], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
-	require.Equal(t, 1, n.Class.Drag(n, &Event{X: int(cx), Y: int(cy - r)}))
+	require.Equal(t, 1, n.Class.Drag(n, &InputEvent{X: int(cx), Y: int(cy - r)}))
 	require.InDelta(t, 0, n.Color[0], 1e-6)
 	require.InDelta(t, 1, n.Color[1], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
 
 	// outside the ball clamps to the rim
-	n.Class.Press(n, &Event{X: int(cx + 2*r), Y: int(cy)})
+	n.Class.Press(n, &InputEvent{X: int(cx + 2*r), Y: int(cy)})
 	require.InDelta(t, 1, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
 
 	// a direction round-trips through the draw-space mapping
 	const nx, ny = 0.25, 0.5
-	n.Class.Press(n, &Event{X: int(cx + nx*r), Y: int(cy - ny*r)})
+	n.Class.Press(n, &InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
 	first := n.Color
 	require.InDelta(t, nx, first[0], 1e-6)
 	require.InDelta(t, ny, first[1], 1e-6)
 	require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
-	n.Class.Press(n, &Event{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
+	n.Class.Press(n, &InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
 	require.InDelta(t, first[0], n.Color[0], 1e-6)
 	require.InDelta(t, first[1], n.Color[1], 1e-6)
 	require.InDelta(t, first[2], n.Color[2], 1e-6)

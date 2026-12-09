@@ -28,7 +28,7 @@ func VersionAtLeast(major, minor, patch int) bool {
 	return VersionInt() >= major*10000+minor*100+patch
 }
 
-// Event kinds delivered through Host.Emit (BK_EV_*).
+// Event kinds delivered to Node.On and Context.On (BK_EV_*).
 const (
 	EvChange   = 1 + iota // the node's value changed
 	EvClick               // button pressed
@@ -97,7 +97,6 @@ type Host struct {
 	ClipGet   func() (text string, ok bool)
 	ClipSet   func(text string)
 	Schedule  func(ms int, timer int) // call Timer(timer) later
-	Emit      func(node *Node, kind int, ref any, a, b float64)
 }
 
 // Node flags (NF_*).
@@ -256,6 +255,9 @@ type Node struct {
 	a11ySub    *a11ySub
 	a11yHolder *Node
 
+	// handler receives this node's events (typed). Nil: nobody.
+	On func(Event)
+
 	// internal C wiring (composites built in kit code)
 	OnChange func(n *Node)
 	OnClick  func(n *Node)
@@ -290,19 +292,19 @@ type Class struct {
 	Draw         func(rd *Renderer, n *Node)
 	DrawTree     func(rd *Renderer, n *Node)
 	Hit          func(n *Node, x, y int) *Node
-	Press        func(n *Node, e *Event) int
-	Dbl          func(n *Node, e *Event) int
-	Drag         func(n *Node, e *Event) int
-	Release      func(n *Node, e *Event) int
+	Press        func(n *Node, e *InputEvent) int
+	Dbl          func(n *Node, e *InputEvent) int
+	Drag         func(n *Node, e *InputEvent) int
+	Release      func(n *Node, e *InputEvent) int
 	Cancel       func(n *Node) // Escape while dragged: restore the value
-	Move         func(n *Node, e *Event) int
+	Move         func(n *Node, e *InputEvent) int
 	Leave        func(n *Node) int
-	Key          func(n *Node, e *Event) int
-	KeyUp        func(n *Node, e *Event) int
+	Key          func(n *Node, e *InputEvent) int
+	KeyUp        func(n *Node, e *InputEvent) int
 	PopupPick    func(n *Node, data any)
 	ContextItems func(n *Node) []MenuItem
-	Wheel        func(n *Node, e *Event) int
-	Gesture      func(n *Node, e *Event, kind int, amount float32) int
+	Wheel        func(n *Node, e *InputEvent) int
+	Gesture      func(n *Node, e *InputEvent, kind int, amount float32) int
 	CursorAt     func(n *Node, x, y int) int
 	FinishEdit   func(n *Node, confirm bool)
 

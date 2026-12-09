@@ -25,14 +25,14 @@ func TestTabsSelectAndPages(t *testing.T) {
 	// the second tab starts after the first's text width + 2 units + 2 px
 	tx, tw := testRD.tabGeom(tabs, 1)
 	require.Greater(t, tx, 0)
-	tabsPress(tabs, &Event{X: tx + tw/2, Y: 5})
+	tabsPress(tabs, &InputEvent{X: tx + tw/2, Y: 5})
 	require.Equal(t, 1, tabs.Current)
 	testRD.tabsArrange(tabs)
 	require.NotZero(t, p2.Flags&NFVisible)
 	require.Zero(t, p1.Flags&NFVisible)
 
 	// Ctrl+wheel cycles (delta > 0 goes back)
-	tabsWheel(tabs, &Event{Mods: Ctrl, Delta: 1})
+	tabsWheel(tabs, &InputEvent{Mods: Ctrl, Delta: 1})
 	require.Equal(t, 0, tabs.Current)
 }
 
@@ -70,11 +70,11 @@ func TestScrollView(t *testing.T) {
 	require.Equal(t, 300, content.H) // at least the content, not the view
 
 	// wheel scrolls down by 2 units per notch; clamps at the end
-	scrollWheel(sc, &Event{Delta: -1})
+	scrollWheel(sc, &InputEvent{Delta: -1})
 	require.Equal(t, 50+2*Unit(), sc.Scroll)
 	sc.Scroll = testRD.scrollMax(sc)
 	sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
-	scrollWheel(sc, &Event{Delta: -1, WheelY: -1})
+	scrollWheel(sc, &InputEvent{Delta: -1, WheelY: -1})
 	require.Equal(t, testRD.scrollMax(sc), sc.Scroll)
 	require.Zero(t, sc.WheelRem)
 }
@@ -102,12 +102,18 @@ func TestScrollbarFractions(t *testing.T) {
 	// wheel asks the client for a unit step
 	var gotA, gotB float64
 	ctx := NewContext(sb)
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvScroll {
 			gotA, gotB = a, b
 		}
-	}})
-	sbWheel(sb, &Event{Delta: -3})
+	}
+	sbWheel(sb, &InputEvent{Delta: -3})
 	require.Equal(t, 1.0, gotA)
 	require.Equal(t, 3.0, gotB)
 }
@@ -118,11 +124,17 @@ func TestScrollbarMovetoClampsSpan(t *testing.T) {
 	sb.Value, sb.Factor = 0.8, 1.0
 	var got float64
 	ctx := NewContext(sb)
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvScroll {
 			got = b
 		}
-	}})
+	}
 	sbMoveto(sb, 0.9) // span 0.2: max first is 0.8
 	require.InDelta(t, 0.8, got, 1e-9)
 }

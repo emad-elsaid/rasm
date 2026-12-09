@@ -313,7 +313,12 @@ func moveArea(tpl, dst *kit.Node) {
 	dst.Flags = dst.Flags&^keep | tpl.Flags&keep
 	if tpl.Ref != nil { // callbacks attached to the template follow it
 		dst.SetRef(tpl.Ref)
+		dst.On = tpl.On // the typed handler lives beside Ref
 		tpl.SetRef(nil)
+		tpl.On = nil
+	} else if tpl.On != nil { // a handler set directly, without a Ref
+		dst.On = tpl.On
+		tpl.On = nil
 	}
 	for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
 		dst.Add(c)
@@ -441,5 +446,5 @@ func setResize(n *kit.Node, cb func(size int, hidden bool)) {
 		h.resize = fn
 		return
 	}
-	n.SetRef(&handler{resize: fn})
+	attach(n, &handler{resize: fn})
 }

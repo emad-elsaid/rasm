@@ -597,7 +597,7 @@ func (rd *Renderer) fbPlacesDraw(n *Node) {
 	}
 }
 
-func fbPlacesMove(n *Node, e *Event) int {
+func fbPlacesMove(n *Node, e *InputEvent) int {
 	i := fbPlacesRowAt(n, e.Y)
 	if i != n.Hot {
 		n.Hot = i
@@ -617,7 +617,7 @@ func fbPlacesLeave(n *Node) int {
 	return 0
 }
 
-func fbPlacesPress(n *Node, e *Event) int {
+func fbPlacesPress(n *Node, e *InputEvent) int {
 	pv := fbPlacesOf(n)
 	i := fbPlacesRowAt(n, e.Y)
 	if i >= 0 {
@@ -628,7 +628,7 @@ func fbPlacesPress(n *Node, e *Event) int {
 
 // fbPlacesKey is file.bookmark_delete / file.reset_recent on the hovered
 // row: Delete or X.
-func fbPlacesKey(n *Node, e *Event) int {
+func fbPlacesKey(n *Node, e *InputEvent) int {
 	pv := fbPlacesOf(n)
 	removable := pv.cat == FBCatBookmarks || pv.cat == FBCatRecent
 	if !removable || n.Hot < 0 ||

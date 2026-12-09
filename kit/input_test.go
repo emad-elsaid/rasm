@@ -29,17 +29,17 @@ func newEventClass(log *eventLog, cursor int) *Class {
 		Name:   "hot-" + itoa(hotSerial),
 		Flags:  ClsInteractive,
 		Cursor: cursor,
-		Press:  func(n *Node, e *Event) int { log.press++; return 1 },
-		Dbl:    func(n *Node, e *Event) int { log.dbl++; return 1 },
-		Release: func(n *Node, e *Event) int {
+		Press:  func(n *Node, e *InputEvent) int { log.press++; return 1 },
+		Dbl:    func(n *Node, e *InputEvent) int { log.dbl++; return 1 },
+		Release: func(n *Node, e *InputEvent) int {
 			log.release++
 			if e.Inside { // a cancelled press is seen outside
 				log.clicks++
 			}
 			return 1
 		},
-		Drag:   func(n *Node, e *Event) int { log.motion++; return 1 },
-		Key:    func(n *Node, e *Event) int { log.key++; return 1 },
+		Drag:   func(n *Node, e *InputEvent) int { log.motion++; return 1 },
+		Key:    func(n *Node, e *InputEvent) int { log.key++; return 1 },
 		Cancel: func(n *Node) { log.cancelled = true },
 		Leave:  func(n *Node) int { log.leave++; return 1 },
 	}
@@ -173,11 +173,17 @@ func TestKeyRouting(t *testing.T) {
 func TestKeyBindingEmitsCall(t *testing.T) {
 	ctx, _, _, _ := inputRig(t)
 	var calls int
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvCall && ref == "bound" {
 			calls++
 		}
-	}})
+	}
 	ctx.Bind("ctrl+s", "bound")
 	require.Equal(t, 1, ctx.Key("", "s", Ctrl))
 	require.Equal(t, 1, calls)
@@ -221,8 +227,8 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 		Flags:      ClsInteractive,
 		Cursor:     CursorText,
 		DragCursor: CursorEW,
-		Press:      func(n *Node, e *Event) int { return 1 },
-		Drag:       func(n *Node, e *Event) int { return 1 },
+		Press:      func(n *Node, e *InputEvent) int { return 1 },
+		Drag:       func(n *Node, e *InputEvent) int { return 1 },
 	}
 	RegisterClass(cls)
 	w := NewNode("cursor-test")
@@ -246,13 +252,13 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	ctx.WinW, ctx.WinH = 300, 200
 	parentWheel := 0
 	root.Class = &Class{Name: "wheel-parent",
-		Wheel: func(n *Node, e *Event) int { parentWheel++; return 0 }}
+		Wheel: func(n *Node, e *InputEvent) int { parentWheel++; return 0 }}
 	RegisterClass(root.Class)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	childWheel := 0
 	cls := &Class{Name: "wheel-child", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *Event) int { childWheel++; return 0 }}
+		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 0 }}
 	RegisterClass(cls)
 	w := NewNode("wheel-child")
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -263,7 +269,7 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	require.Equal(t, 1, parentWheel) // bubbled: the child returned 0
 
 	// a child that handles stops the bubble
-	cls.Wheel = func(n *Node, e *Event) int { childWheel++; return 1 }
+	cls.Wheel = func(n *Node, e *InputEvent) int { childWheel++; return 1 }
 	ctx.Wheel(20, 20, 2, 0)
 	require.Equal(t, 2, childWheel)
 	require.Equal(t, 1, parentWheel)
@@ -352,12 +358,18 @@ func TestKeyEventsNodeSeesKeysFirst(t *testing.T) {
 	w.Node.Flags |= NFEvents
 	ctx.Focus = w.Node
 	var sawKey int
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvKey {
 			sawKey++
 			ctx.KeyTaken() // the binding acted on it
 		}
-	}})
+	}
 	require.Equal(t, 1, ctx.Key("a", "a", 0))
 	require.Equal(t, 1, sawKey)
 	require.Zero(t, w.key) // taken: no widget saw it
@@ -374,7 +386,7 @@ func TestButtonsNodeTakesRightPress(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	presses := 0
 	cls := &Class{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons,
-		Press: func(n *Node, e *Event) int { presses++; return 1 }}
+		Press: func(n *Node, e *InputEvent) int { presses++; return 1 }}
 	RegisterClass(cls)
 	editor := NewNode("editor-buttons")
 	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
@@ -391,7 +403,7 @@ func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	var gotMods, gotDelta int
 	cls := &Class{Name: "scroll-owner", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *Event) int {
+		Wheel: func(n *Node, e *InputEvent) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 			return 1
 		}}
@@ -410,11 +422,17 @@ func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	root.Flags |= NFEvents
 	var ref any
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, r any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, r, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = r
+		_ = a
+		_ = b
 		if kind == EvWheel {
 			ref = r
 		}
-	}})
+	}
 	ctx.SetScrollPhase(ScrollEnd)
 	require.Equal(t, 1, ctx.ScrollPx(200, 150, 0, 0, 0))
 	require.NotNil(t, ref)
@@ -428,7 +446,7 @@ func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	root.Add(view)
 	scrolled := 0
 	view.Class = &Class{Name: "view-scroller",
-		Wheel: func(n *Node, e *Event) int { scrolled++; return 1 }}
+		Wheel: func(n *Node, e *InputEvent) int { scrolled++; return 1 }}
 	RegisterClass(view.Class)
 	view.Class.Name = "view-scroller"
 

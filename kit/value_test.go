@@ -39,34 +39,34 @@ func TestValueKeyShortcuts(t *testing.T) {
 	root.Add(n)
 	n.SetValue(5)
 
-	require.True(t, NodeKey(n, &Event{Keysym: "c", Mods: Ctrl}))
+	require.True(t, NodeKey(n, &InputEvent{Keysym: "c", Mods: Ctrl}))
 	require.Equal(t, "v=5", ctx.ClipboardGet())
 
 	ctx.ClipboardSet("  pasted  ")
-	require.True(t, NodeKey(n, &Event{Keysym: "v", Mods: Ctrl}))
+	require.True(t, NodeKey(n, &InputEvent{Keysym: "v", Mods: Ctrl}))
 	require.InDelta(t, 42.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &Event{Keysym: "BackSpace"}))
+	require.True(t, NodeKey(n, &InputEvent{Keysym: "BackSpace"}))
 	require.InDelta(t, 7.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &Event{Keysym: "minus"}))
+	require.True(t, NodeKey(n, &InputEvent{Keysym: "minus"}))
 	require.InDelta(t, -7.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &Event{Keysym: "Return"}))
+	require.True(t, NodeKey(n, &InputEvent{Keysym: "Return"}))
 	require.InDelta(t, 93.0, n.Value, 0)
 
 	// Ctrl+Alt is the vector's, not the value's
-	require.False(t, ValueKey(n, &Event{Keysym: "c", Mods: Ctrl | Alt}))
+	require.False(t, ValueKey(n, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
 }
 
 func TestValueWheelSteps(t *testing.T) {
 	n := valueNode()
 	n.SetValue(10)
-	require.Equal(t, 1, ValueWheel(n, &Event{Mods: Ctrl, Delta: 1}))
+	require.Equal(t, 1, ValueWheel(n, &InputEvent{Mods: Ctrl, Delta: 1}))
 	require.InDelta(t, 11.0, n.Value, 0)
-	require.Equal(t, 1, ValueWheel(n, &Event{Mods: Ctrl, Delta: -1}))
+	require.Equal(t, 1, ValueWheel(n, &InputEvent{Mods: Ctrl, Delta: -1}))
 	require.InDelta(t, 10.0, n.Value, 0)
-	require.Zero(t, ValueWheel(n, &Event{Delta: 1})) // no Ctrl: the wheel scrolls
+	require.Zero(t, ValueWheel(n, &InputEvent{Delta: 1})) // no Ctrl: the wheel scrolls
 }
 
 func TestValueContextItems(t *testing.T) {

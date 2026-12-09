@@ -216,7 +216,7 @@ func sidebarHit(n *Node, x, y int) *Node {
 	return n
 }
 
-func sidebarPress(n *Node, e *Event) int {
+func sidebarPress(n *Node, e *InputEvent) int {
 	i := nodeRD(n).sidebarTabAt(n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
 		n.Current = i
@@ -230,7 +230,7 @@ func sidebarPress(n *Node, e *Event) int {
 	return 0
 }
 
-func sidebarWheel(n *Node, e *Event) int {
+func sidebarWheel(n *Node, e *InputEvent) int {
 	cats := sidebarCategories(n)
 	count := len(cats)
 	if e.Mods&Ctrl == 0 || count < 2 {

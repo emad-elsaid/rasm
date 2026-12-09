@@ -23,8 +23,8 @@ const (
 	timerCustom    = -1  // BK_TIMER_CUSTOM: custom nodes' frames
 )
 
-// Event is BKEvent: one input occurrence at a node.
-type Event struct {
+// InputEvent is BKEvent: one input occurrence at a node.
+type InputEvent struct {
 	X, Y           int // window
 	Lx, Ly         int // relative to the node
 	Dx, Dy         int // since press
@@ -39,9 +39,9 @@ type Event struct {
 }
 
 // EvShift/EvCtrl/EvAlt are the EV_* macros.
-func EvShift(e *Event) bool { return e.Mods&Shift != 0 }
-func EvCtrl(e *Event) bool  { return e.Mods&Ctrl != 0 }
-func EvAlt(e *Event) bool   { return e.Mods&Alt != 0 }
+func EvShift(e *InputEvent) bool { return e.Mods&Shift != 0 }
+func EvCtrl(e *InputEvent) bool  { return e.Mods&Ctrl != 0 }
+func EvAlt(e *InputEvent) bool   { return e.Mods&Alt != 0 }
 
 // keysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
 func keysymIs(keysym, name string) bool {
@@ -158,8 +158,8 @@ func deepest(n *Node, x, y int) *Node {
 }
 
 // makeEvent is make_event.
-func (ctx *Context) makeEvent(target *Node, x, y, mods int) Event {
-	e := Event{X: x, Y: y, Mods: mods, Text: "", Keysym: ""}
+func (ctx *Context) makeEvent(target *Node, x, y, mods int) InputEvent {
+	e := InputEvent{X: x, Y: y, Mods: mods, Text: "", Keysym: ""}
 	if target != nil {
 		e.Lx = x - target.X
 		e.Ly = y - target.Y
@@ -308,7 +308,7 @@ func (ctx *Context) Timer(timer int) {
 
 // rawEvent is raw_event: forward to an "events" node, the ref a
 // formatted string (Tk's bind details).
-func rawEvent(n *Node, kind, mods int, e *Event, button int) {
+func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 	if n.Flags&NFEvents == 0 {
 		return
 	}
@@ -352,7 +352,7 @@ func itoa(v int) string {
 }
 
 // nodeEvent is bk_event: the public form.
-func nodeEvent(n *Node, kind, mods int, e *Event) {
+func nodeEvent(n *Node, kind, mods int, e *InputEvent) {
 	rawEvent(n, kind, mods, e, 1)
 }
 
@@ -1114,9 +1114,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 	for i := range ctx.Keys {
 		if keyModsMatch(mods, &ctx.Keys[i]) && keysymIs(e.Keysym, ctx.Keys[i].Keysym) {
-			if ctx.Host.Emit != nil {
-				ctx.Host.Emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
-			}
+			ctx.emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
 			return 1
 		}
 	}
@@ -1125,7 +1123,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 
 // nodeKey is bk_node_key: the class's handler, else the value
 // shortcuts.
-func (n *Node) nodeKey(e *Event) bool { return NodeKey(n, e) }
+func (n *Node) nodeKey(e *InputEvent) bool { return NodeKey(n, e) }
 
 // wheelTarget is bk_wheel_target: hit_all, else the deepest
 // non-interactive node so containers can scroll.

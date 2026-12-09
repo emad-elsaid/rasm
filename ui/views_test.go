@@ -36,7 +36,7 @@ func TestListViewMappingAndCallbacks(t *testing.T) {
 
 	kit.SetNum(lv, "set_value", 0)
 	require.Equal(t, 0, changed)
-	ctx.Host.Emit(lv, kit.EvRename, nil, 1, 0)
+	ctx.Deliver(lv, kit.NewEvent(lv, kit.EvRename, nil, 1, 0))
 	require.Equal(t, 1, renamed)
 	require.Equal(t, "Two", name)
 
@@ -96,17 +96,17 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "Child", top.Child(0).Label())
 	require.False(t, top.Child(1).Expanded)
 
-	ctx.Host.Emit(tv, kit.EvToggle, top, 0, 1)
+	ctx.Deliver(tv, kit.NewEvent(tv, kit.EvToggle, top, 0, 1))
 	require.Equal(t, "hide", toggledName)
 	require.True(t, toggledValue)
 	require.True(t, top.Toggles["hide"])
 
-	ctx.Host.Emit(tv, kit.EvRename, nil, 1, 0)
+	ctx.Deliver(tv, kit.NewEvent(tv, kit.EvRename, nil, 1, 0))
 	require.Equal(t, "Child", renamedName)
 	require.Same(t, child, TreeRowAt(tv, 1))
 
 	kit.TreeSelect(tv, child.TreeItem)
-	ctx.Host.Emit(tv, kit.EvChange, child, 1, 0)
+	ctx.Deliver(tv, kit.NewEvent(tv, kit.EvChange, child, 1, 0))
 	require.Same(t, child, changed)
 
 	require.Equal(t, 0, SelectTreeItem(tv, top))
@@ -116,7 +116,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	ok := false
 	small := TreeView(nil, TreeViewOpts{Columns: []string{"custom"}, OnChange: func(*TreeItem) { ok = true }})
 	require.Equal(t, []string{"CHECKMARK", "X"}, small.ItemIconsS.V)
-	ctx.Host.Emit(small, kit.EvChange, nil, 0, 0)
+	ctx.Deliver(small, kit.NewEvent(small, kit.EvChange, nil, 0, 0))
 	require.True(t, ok)
 }
 
@@ -142,7 +142,7 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 
 	kit.SetNum(gv, "set_value", 0)
 	require.Equal(t, 0, changed)
-	ctx.Host.Emit(gv, kit.EvActivate, nil, 1, 0)
+	ctx.Deliver(gv, kit.NewEvent(gv, kit.EvActivate, nil, 1, 0))
 	require.Equal(t, 1, activated)
 
 	ctx.Configure(240, 200)
@@ -175,9 +175,9 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, kit.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 
-	ctx.Host.Emit(fb, kit.EvChange, nil, 0, 0)
+	ctx.Deliver(fb, kit.NewEvent(fb, kit.EvChange, nil, 0, 0))
 	require.Equal(t, dir, strings.TrimSuffix(changedDir, "/"))
-	ctx.Host.Emit(fb, kit.EvSubmit, nil, 0, 0)
+	ctx.Deliver(fb, kit.NewEvent(fb, kit.EvSubmit, nil, 0, 0))
 	require.True(t, submittedSet)
 	require.Empty(t, submitted)
 
@@ -277,10 +277,10 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 			what, value = "control", NodeValue{Index: int(payload), Value: GraphNodeControlValue(b, int(payload))}
 		}
 	}})
-	ctx.Host.Emit(b, kit.EvChange, nil, NodeEventValue, 0)
+	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventValue, 0))
 	require.Equal(t, "value", what)
 	require.Equal(t, 0.5, value)
-	ctx.Host.Emit(b, kit.EvChange, nil, NodeEventControl, 2)
+	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventControl, 2))
 	require.Equal(t, "control", what)
 	require.Equal(t, NodeValue{Index: 2, Value: 1}, value)
 
@@ -300,11 +300,11 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 	require.Equal(t, 0, got[0].Out)
 	require.Equal(t, 0, got[0].In)
 
-	ctx.Host.Emit(editor, kit.EvChange, nil, NodeEventLinks, 1)
+	ctx.Deliver(editor, kit.NewEvent(editor, kit.EvChange, nil, NodeEventLinks, 1))
 	require.True(t, linked)
 
 	SetGraphNodeSelected(a, true)
-	ctx.Host.Emit(editor, kit.EvChange, nil, NodeEventDelete, 0)
+	ctx.Deliver(editor, kit.NewEvent(editor, kit.EvChange, nil, NodeEventDelete, 0))
 	require.Len(t, editor.Kids, 1)
 	require.Same(t, b, editor.Kids[0])
 	require.Empty(t, NodeEditorLinks(editor), "a deleted node takes its links with it")
@@ -413,13 +413,13 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	ctx.Configure(300, 200)
 	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
 
-	ctx.Host.Emit(tree, kit.EvToggle, row, 0, 1)
+	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
 	require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
 	SetTreeViewRoots(tree, []*TreeItem{row})
 	require.Equal(t, 1.0, row.Get("toggle0"), "the live toggle survives the setter")
 
 	// expand/collapse (a = -1) is not a toggle column
-	ctx.Host.Emit(tree, kit.EvToggle, row, -1, 1)
+	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, -1, 1))
 	require.Equal(t, "", col, "expand reports an empty column")
 	require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
 }

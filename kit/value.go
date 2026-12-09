@@ -48,7 +48,7 @@ func ValueContextItems(n *Node) []MenuItem {
 }
 
 // ValueKey is bk_value_key.
-func ValueKey(n *Node, e *Event) bool {
+func ValueKey(n *Node, e *InputEvent) bool {
 	c := n.Class
 	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
@@ -84,7 +84,7 @@ func ValueKey(n *Node, e *Event) bool {
 }
 
 // NodeKey is bk_node_key.
-func NodeKey(n *Node, e *Event) bool {
+func NodeKey(n *Node, e *InputEvent) bool {
 	if n.Class.Key != nil {
 		return n.Class.Key(n, e) != 0
 	}
@@ -92,7 +92,7 @@ func NodeKey(n *Node, e *Event) bool {
 }
 
 // ValueWheel is bk_value_wheel.
-func ValueWheel(n *Node, e *Event) int {
+func ValueWheel(n *Node, e *InputEvent) int {
 	if e.Mods&Ctrl != 0 && n.Class.Step != nil {
 		dir := -1
 		if e.Delta > 0 {

@@ -185,17 +185,10 @@ func colorRampSync(n *kit.Node) {
 	}
 }
 
-// uiDispatches reports whether a bound context will deliver the node's
-// events (Bind installed Host.Emit).
+// uiDispatches reports whether the node carries callbacks to run.
 func uiDispatches(n *kit.Node) bool {
 	ctx := n.Ctx()
-	if ctx == nil {
-		return false
-	}
-	boundMu.Lock()
-	b, ok := bindings[ctx]
-	boundMu.Unlock()
-	return ok && b.active
+	return ctx != nil && ctx.Events && n.On != nil
 }
 
 // colorRampNotify runs the ColorRamp's OnChange path, if it has one.

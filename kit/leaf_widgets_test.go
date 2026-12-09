@@ -28,21 +28,27 @@ func TestButtonClick(t *testing.T) {
 	clicks := 0
 	b.OnClick = func(*Node) { clicks++ }
 	var events int
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvClick {
 			events++
 		}
-	}})
-	require.Equal(t, 1, b.Class.Press(b, &Event{}))
+	}
+	require.Equal(t, 1, b.Class.Press(b, &InputEvent{}))
 	// the release only clicks inside
-	b.Class.Release(b, &Event{Inside: false})
+	b.Class.Release(b, &InputEvent{Inside: false})
 	require.Zero(t, clicks)
-	b.Class.Release(b, &Event{Inside: true})
+	b.Class.Release(b, &InputEvent{Inside: true})
 	require.Equal(t, 1, clicks)
 	require.Equal(t, 1, events)
 
 	// Return clicks too
-	b.Class.Key(b, &Event{Keysym: "Return"})
+	b.Class.Key(b, &InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 }
 
@@ -67,7 +73,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	root.Add(cb)
 	ctx.Layout()
 
-	require.Equal(t, 1, cb.Class.Press(cb, &Event{}))
+	require.Equal(t, 1, cb.Class.Press(cb, &InputEvent{}))
 	require.InDelta(t, 1.0, cb.Value, 0)
 	require.True(t, ctx.DtActive != 0)
 	require.Equal(t, DragGroupToggle, ctx.DtGroup)

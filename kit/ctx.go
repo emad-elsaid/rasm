@@ -19,7 +19,10 @@ type Context struct {
 	Root   *Node
 	Header *Node
 	Host   Host
-	User   any // the binding's own pointer (BK_context_set_user)
+	On     func(Event) // context-level events: menu items, hotkeys
+	Tap    func(Event) // sees every event before dispatch (tests, tracing)
+	Events bool        // false after Unbind: no delivery
+	User   any         // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
 
@@ -125,6 +128,7 @@ func NewContext(root *Node) *Context {
 		LayoutDirty: true,
 		FullDirty:   true,
 		RD:          NewRenderer(),
+		Events:      true,
 	}
 	if root != nil {
 		root.CtxRoot = ctx
@@ -274,11 +278,43 @@ func (ctx *Context) forget(subtree *Node) {
 	ctx.undoForget(subtree)
 }
 
-// emit delivers an event through the host.
-func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
-	if ctx.Host.Emit != nil {
-		ctx.Host.Emit(n, kind, ref, a, b)
+// Deliver hands a typed event to its node, or to the context when n is
+// nil (context-level events: menu items, hotkeys).
+func (ctx *Context) Deliver(n *Node, e Event) {
+	if !ctx.Events {
+		return
 	}
+	if ctx.Tap != nil {
+		ctx.Tap(e)
+	}
+	if e.EventKind() == EvCall { // callables are context-level
+		if ctx.On != nil {
+			ctx.On(e)
+		}
+		return
+	}
+	if n == nil {
+		if ctx.On != nil {
+			ctx.On(e)
+		}
+		return
+	}
+	// an area notice reaches its screen's handler first, as the old
+	// dispatcher did, then the area's own handler
+	if e.EventKind() == EvArea && n.Type() == "area" {
+		if s := ScreenOf(n); s != nil && s.On != nil {
+			s.On(e)
+		}
+	}
+	if n.On != nil {
+		n.On(e)
+	}
+}
+
+// emit delivers an event to the node's handler, or to the context's
+// when the event is context-level (a menu item, a hotkey).
+func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
+	ctx.Deliver(n, eventOf(n, kind, ref, a, b))
 }
 
 // endEdit is bk_end_edit: the focused field stops editing.

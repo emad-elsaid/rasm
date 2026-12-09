@@ -17,7 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-func eventSpace(space *Node, e *Event) (x, y int) {
+func eventSpace(space *Node, e *InputEvent) (x, y int) {
 	return spaceFromWindow(space, e.X, e.Y)
 }
 
@@ -286,7 +286,7 @@ func areaMoveApply(screenNode *Node, delta int) {
 	}
 }
 
-func areaMoveDrag(screenNode *Node, e *Event, x, y int) {
+func areaMoveDrag(screenNode *Node, e *InputEvent, x, y int) {
 	screen := screenDataOf(screenNode)
 	// Shift toggles extending to every aligned edge, Ctrl snapping.
 	if EvShift(e) != screen.md.extending && screen.md.canExtend {
@@ -321,7 +321,7 @@ func areaMoveExit(screenNode *Node, changed bool) {
 
 // -- corner gestures: split, join, dock, swap, new window --------------
 
-func areaDockingSnap(pos float32, e *Event) float32 {
+func areaDockingSnap(pos float32, e *InputEvent) float32 {
 	alt, ctrl := EvAlt(e), EvCtrl(e)
 	accel := float32(2.0)
 	if alt || ctrl {
@@ -354,7 +354,7 @@ func areaDockingSnap(pos float32, e *Event) float32 {
 	return factor
 }
 
-func areaDockingTarget(screen *screenData, e *Event, ex, ey int) int {
+func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	sa1n, sa2n := screen.jd.sa1, screen.jd.sa2
 	if sa2n == nil || sa1n == sa2n {
 		return dockNone
@@ -444,7 +444,7 @@ func areaDockingTarget(screen *screenData, e *Event, ex, ey int) int {
 	return DockRight
 }
 
-func areaSplitFactor(screenNode *Node, e *Event, ex, ey int) float32 {
+func areaSplitFactor(screenNode *Node, e *InputEvent, ex, ey int) float32 {
 	screen := screenDataOf(screenNode)
 	sa1 := areaOf(screen.jd.sa1)
 	v := screen.jd.splitDir == AxisV
@@ -501,7 +501,7 @@ func areaSplitFactor(screenNode *Node, e *Event, ex, ey int) float32 {
 	return 0.5
 }
 
-func areaJoinUpdateData(screenNode *Node, e *Event) {
+func areaJoinUpdateData(screenNode *Node, e *InputEvent) {
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
 	screen.jd.currentX = e.X
@@ -631,7 +631,7 @@ func areaJoinApply(screenNode *Node, x, y int) {
 
 // -- the screen's pointer handling -------------------------------------
 
-func cornerModifier(e *Event) int {
+func cornerModifier(e *InputEvent) int {
 	// the actionzone keymap: Shift-drag duplicates into a new window,
 	// Ctrl-drag swaps
 	if EvShift(e) {
@@ -644,7 +644,7 @@ func cornerModifier(e *Event) int {
 }
 
 // screenOpPress is screen_op_press.
-func screenOpPress(screenNode *Node, e *Event) int {
+func screenOpPress(screenNode *Node, e *InputEvent) int {
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
 	screen.op = opNone
@@ -679,7 +679,7 @@ func screenOpPress(screenNode *Node, e *Event) int {
 }
 
 // screenOpDrag is screen_op_drag.
-func screenOpDrag(screenNode *Node, e *Event) int {
+func screenOpDrag(screenNode *Node, e *InputEvent) int {
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
 	switch screen.op {
@@ -700,7 +700,7 @@ func screenOpDrag(screenNode *Node, e *Event) int {
 }
 
 // screenOpRelease is screen_op_release.
-func screenOpRelease(screenNode *Node, e *Event) int {
+func screenOpRelease(screenNode *Node, e *InputEvent) int {
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
 	op := screen.op
@@ -782,7 +782,7 @@ func screenCursorAt(screenNode *Node, wxp, wyp int) int {
 
 // -- menu-started operators (modal: bk_begin_modal) --------------------
 
-func modalMove(tool *Node, e *Event) int {
+func modalMove(tool *Node, e *InputEvent) int {
 	screenNode := tool.Ext.(*Node)
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
@@ -801,7 +801,7 @@ func modalMove(tool *Node, e *Event) int {
 	return 1
 }
 
-func modalPress(tool *Node, e *Event) int {
+func modalPress(tool *Node, e *InputEvent) int {
 	screenNode := tool.Ext.(*Node)
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
@@ -1146,7 +1146,7 @@ func regionScaleToggleHidden(area *areaData) {
 }
 
 // areaOpPress is area_op_press.
-func areaOpPress(areaNode *Node, e *Event) int {
+func areaOpPress(areaNode *Node, e *InputEvent) int {
 	area := areaOf(areaNode)
 	space := areaSpace(areaNode)
 	x, y := eventSpace(space, e)
@@ -1189,7 +1189,7 @@ func areaOpPress(areaNode *Node, e *Event) int {
 }
 
 // areaOpDrag is area_op_drag.
-func areaOpDrag(areaNode *Node, e *Event) int {
+func areaOpDrag(areaNode *Node, e *InputEvent) int {
 	area := areaOf(areaNode)
 	if !area.rmd.active {
 		return 0
@@ -1258,7 +1258,7 @@ func areaOpDrag(areaNode *Node, e *Event) int {
 }
 
 // areaOpRelease is area_op_release.
-func areaOpRelease(areaNode *Node, e *Event) int {
+func areaOpRelease(areaNode *Node, e *InputEvent) int {
 	area := areaOf(areaNode)
 	if !area.rmd.active {
 		return 0
@@ -1312,7 +1312,7 @@ func areaCursorAt(areaNode *Node, wxp, wyp int) int {
 // -- keys: maximize, focus, region toggles -----------------------------
 
 // areaKey is area_key.
-func areaKey(areaNode *Node, e *Event) int {
+func areaKey(areaNode *Node, e *InputEvent) int {
 	screenNode := areaScreen(areaNode)
 	if screenNode != nil && !screenDataOf(screenNode).resizeOnly &&
 		keysymIs(e.Keysym, "space") && EvCtrl(e) && !EvShift(e) {

@@ -671,7 +671,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 		fallthrough // opening is its default action
 	case A11yClick:
 		// what Return does to it, as for a keyboard user; else a click on its middle
-		e := Event{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
+		e := InputEvent{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
 		if NodeKey(n, &e) {
 			return true
 		}
@@ -939,7 +939,7 @@ func a11yRowDo(n *Node, item, action int) int {
 	if item < 0 || action != A11yClick {
 		return 0
 	}
-	rvClickSelect(n, n.Scroll+item, &Event{})
+	rvClickSelect(n, n.Scroll+item, &InputEvent{})
 	return 1
 }
 

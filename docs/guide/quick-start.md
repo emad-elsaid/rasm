@@ -25,7 +25,7 @@ Clicking the button prints `clicked`.
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `kit.Context` for that root.
-3. Calls `ui.Bind`, so component callbacks receive kit events.
+3. Calls `ui.Bind`, which enables delivery and routes menu/hotkey callables.
 4. Returns an `*ui.App` that can open a window, run the loop or render headlessly.
 
 ## Headless version

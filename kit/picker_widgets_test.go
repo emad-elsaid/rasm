@@ -104,7 +104,7 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 	root.Add(dd)
 	ctx.Layout()
 
-	require.Equal(t, 1, dd.Class.Press(dd, &Event{}))
+	require.Equal(t, 1, dd.Class.Press(dd, &InputEvent{}))
 	require.Len(t, *calls, 1)
 	c := (*calls)[0]
 	require.Equal(t, dd, c.owner)
@@ -159,16 +159,16 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	require.Equal(t, 100, s2.Xmax)
 
 	// press the third segment
-	require.Equal(t, 1, e.Class.Press(e, &Event{X: s2.Xmin + 2, Y: 12}))
+	require.Equal(t, 1, e.Class.Press(e, &InputEvent{X: s2.Xmin + 2, Y: 12}))
 	require.InDelta(t, 2, e.Value, 0)
 	// press outside: no change
-	e.Class.Press(e, &Event{X: 5, Y: 12})
+	e.Class.Press(e, &InputEvent{X: 5, Y: 12})
 	require.InDelta(t, 2, e.Value, 0)
 
 	// hover marks the segment hot and redraws
-	require.Equal(t, 1, e.Class.Move(e, &Event{X: s1.Xmin + 2, Y: 12}))
+	require.Equal(t, 1, e.Class.Move(e, &InputEvent{X: s1.Xmin + 2, Y: 12}))
 	require.Equal(t, 1, e.Hot)
-	require.Zero(t, e.Class.Move(e, &Event{X: s1.Xmin + 2, Y: 12}))
+	require.Zero(t, e.Class.Move(e, &InputEvent{X: s1.Xmin + 2, Y: 12}))
 	require.Equal(t, 1, e.Class.Leave(e))
 	require.Equal(t, -1, e.Hot)
 
@@ -249,7 +249,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	require.Equal(t, Unit(), h)
 	require.GreaterOrEqual(t, w, 2*Unit())
 
-	require.Equal(t, 1, p.Class.Press(p, &Event{}))
+	require.Equal(t, 1, p.Class.Press(p, &InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	pop := ctx.Popup(0)
 	require.Equal(t, "popover_panel", pop.Class.Name)
@@ -266,7 +266,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	require.NotNil(t, pop.Class.Hit(pop, 2, 2))
 
 	// a second press closes it and returns the body to its owner
-	require.Equal(t, 1, p.Class.Press(p, &Event{}))
+	require.Equal(t, 1, p.Class.Press(p, &InputEvent{}))
 	require.Zero(t, ctx.PopupCount())
 	require.Equal(t, p, body.Parent)
 
@@ -302,7 +302,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	d := mb.Ext.(*pickerMenuButtonData)
 	require.Equal(t, "Open", d.items[0].Text, "items are copied")
 
-	require.Equal(t, 1, mb.Class.Press(mb, &Event{}))
+	require.Equal(t, 1, mb.Class.Press(mb, &InputEvent{}))
 	require.Len(t, *calls, 1)
 	require.Equal(t, mb, (*calls)[0].owner)
 	require.Len(t, (*calls)[0].items, 2)
@@ -354,13 +354,13 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx.OpenPopup(pop, a, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
-	require.Equal(t, 1, b.Class.Move(b, &Event{}), "hovering switches the menu")
+	require.Equal(t, 1, b.Class.Move(b, &InputEvent{}), "hovering switches the menu")
 	require.Len(t, *calls, 1)
 	require.Equal(t, b, (*calls)[0].owner)
 
 	// with no menu open it does nothing
 	ctx.ClosePopups()
-	require.Zero(t, b.Class.Move(b, &Event{}))
+	require.Zero(t, b.Class.Move(b, &InputEvent{}))
 }
 
 func TestMenubarMeasureArrangeDraw(t *testing.T) {
@@ -401,7 +401,7 @@ func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	sw := NewNode("swatch")
 	root.Add(sw)
 	ctx.Layout()
-	require.Equal(t, 1, sw.Class.Press(sw, &Event{}))
+	require.Equal(t, 1, sw.Class.Press(sw, &InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Equal(t, "picker", ctx.Popup(0).Type())
 	require.Same(t, sw, ctx.PopupOwner(0))
@@ -417,7 +417,7 @@ func TestEnumVerticalMeasureAndPress(t *testing.T) {
 	require.Equal(t, 3*Unit(), h)
 	// a vertical press picks by y
 	en.X, en.Y, en.W, en.H = 0, 0, w, h
-	require.Equal(t, 1, en.Class.Press(en, &Event{Y: Unit() + 2}))
+	require.Equal(t, 1, en.Class.Press(en, &InputEvent{Y: Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
 }
 
@@ -429,7 +429,7 @@ func TestMenubuttonKeyOpens(t *testing.T) {
 	root.Add(mb)
 	ctx.Layout()
 	SetMenubuttonItems(mb, []MenuItem{{Text: "Open"}, {Text: "Quit"}})
-	require.Equal(t, 1, mb.Class.Key(mb, &Event{Keysym: "Return"}))
+	require.Equal(t, 1, mb.Class.Key(mb, &InputEvent{Keysym: "Return"}))
 	require.Len(t, *calls, 1)
 	require.Equal(t, "", (*calls)[0].label) // C passes no menu title for a menubutton
 }
@@ -446,7 +446,7 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 	pop.Add(body)
 	root.Add(pop)
 	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &Event{Inside: true}))
+	require.Equal(t, 1, pop.Class.Press(pop, &InputEvent{Inside: true}))
 	require.Equal(t, 1, ctx.PopupCount())
 	// the panel paints the menu background (its placement is the deferred part)
 	pp := ctx.Popups[0]

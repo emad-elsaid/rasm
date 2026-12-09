@@ -14,6 +14,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInstallHostKeepsPreviousHost(t *testing.T) {
+	ctx := NewContext(NewNode("column"))
+	ctx.Host = Host{Data: "before"}
+	w := &Window{ctx: ctx}
+	w.installHost()
+	require.Equal(t, "before", w.prevHost.Data, "Free restores this host")
+	require.Same(t, w, ctx.Host.Data)
+}
+
 func TestX11ModsOf(t *testing.T) {
 	cases := []struct {
 		state uint16

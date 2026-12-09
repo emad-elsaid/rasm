@@ -406,7 +406,7 @@ func videoScrubTo(n *Node, x int) {
 	}
 }
 
-func videoPress(n *Node, e *Event) int {
+func videoPress(n *Node, e *InputEvent) int {
 	v := nodeVideo(n)
 	rb, rs, ra, ok := videoControlsRects(n)
 	if v == nil || !ok || !n.Enabled() {
@@ -434,14 +434,14 @@ func videoPress(n *Node, e *Event) int {
 	return 0
 }
 
-func videoDrag(n *Node, e *Event) int {
+func videoDrag(n *Node, e *InputEvent) int {
 	if v := nodeVideo(n); v != nil && v.scrubbing {
 		videoScrubTo(n, e.X)
 	}
 	return 1
 }
 
-func videoRelease(n *Node, _ *Event) int {
+func videoRelease(n *Node, _ *InputEvent) int {
 	v := nodeVideo(n)
 	if v != nil && v.scrubbing {
 		v.scrubbing = false
@@ -452,7 +452,7 @@ func videoRelease(n *Node, _ *Event) int {
 	return 1
 }
 
-func videoKey(n *Node, e *Event) int {
+func videoKey(n *Node, e *InputEvent) int {
 	v := nodeVideo(n)
 	if v == nil || !v.controls || !keysymIs(e.Keysym, "space") {
 		return 0

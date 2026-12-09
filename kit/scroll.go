@@ -69,7 +69,7 @@ func (rd *Renderer) scrollSet(n *Node, v int) {
 	}
 }
 
-func scrollPress(n *Node, e *Event) int {
+func scrollPress(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	ty, th := rd.scrollThumb(n)
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
@@ -80,7 +80,7 @@ func scrollPress(n *Node, e *Event) int {
 	return 1
 }
 
-func scrollDrag(n *Node, e *Event) int {
+func scrollDrag(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	_, th := rd.scrollThumb(n)
 	span := fmaxf(1, float32(n.H)-th)
@@ -88,7 +88,7 @@ func scrollDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func scrollWheel(n *Node, e *Event) int {
+func scrollWheel(n *Node, e *InputEvent) int {
 	if e.Mods&Ctrl != 0 {
 		return 0
 	}
@@ -190,7 +190,7 @@ func clampfFloat(v, lo, hi float64) float64 {
 	return v
 }
 
-func sbPress(n *Node, e *Event) int {
+func sbPress(n *Node, e *InputEvent) int {
 	_, thumb, _ := sbRects(n)
 	v := sbVertical(n)
 	pos := e.X
@@ -215,7 +215,7 @@ func sbPress(n *Node, e *Event) int {
 	return 1
 }
 
-func sbDrag(n *Node, e *Event) int {
+func sbDrag(n *Node, e *InputEvent) int {
 	_, _, length := sbRects(n)
 	d := e.Dx
 	if sbVertical(n) {
@@ -225,7 +225,7 @@ func sbDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func sbWheel(n *Node, e *Event) int {
+func sbWheel(n *Node, e *InputEvent) int {
 	emit(n, EvScroll, nil, 1, float64(-e.Delta))
 	return 1
 }

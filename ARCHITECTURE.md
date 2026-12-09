@@ -135,6 +135,8 @@ One line per difference: what changed, why.
 - **76** `gpu` font slots, faces, parsed fonts, file data, runs and the icon SVG cache are mutex-guarded (double-checked inserts, work outside the lock). Contexts may measure text from their own goroutines. Frames still serialize on the process-global motion timeline and image cache (`renderGate`), which is reentrant per goroutine; per-context motion/image state is deferred.
 - **77** `SetTextShadowStyle` is the default for new renderers; a widget sets `rd.Shadow` for its own text, as the C did with a save/restore.
 - **78** The context registry is mutex-guarded and walked by snapshot; `NewContext` no longer races with rendering contexts.
+- **79** Events are typed: `Node.On` and `Context.On` receive a `kit.Event` (`ChangeEvent`, `ToggleEvent`, `KeyEvent`, `PointerEvent`, …). The `Host.Emit(node, kind, ref any, a, b)` bus and its overloaded payload are gone; `Context.Deliver(n, e)` hands one over, `Context.Tap` sees all, and `kit.NewEvent(n, kind, ref, a, b)` keeps the C tuple available to ports. `ui.Bind` now only installs the context-level dispatcher for menu items and hotkeys; component callbacks ride their node. The raw input struct `Event` is renamed `InputEvent`.
+
 
 
 **C. Substituted implementation** — different engine, same contract.

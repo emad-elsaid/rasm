@@ -202,18 +202,18 @@ func main() {
 
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := kit.RampCount(ramp)
-	ramp.Class.Press(ramp, &kit.Event{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
+	ramp.Class.Press(ramp, &kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
 	check("Ctrl+click adds a ramp stop", kit.RampCount(ramp) == before+1)
-	ramp.Class.Release(ramp, &kit.Event{})
+	ramp.Class.Release(ramp, &kit.InputEvent{})
 
 	beforePts := kit.CurveCount(curve, 0)
-	curve.Class.Press(curve, &kit.Event{
+	curve.Class.Press(curve, &kit.InputEvent{
 		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: kit.Ctrl,
 	})
 	check("Ctrl+click adds a curve point", kit.CurveCount(curve, 0) == beforePts+1)
-	curve.Class.Release(curve, &kit.Event{})
+	curve.Class.Release(curve, &kit.InputEvent{})
 
-	normal.Class.Press(normal, &kit.Event{X: normal.X + normal.W, Y: ncy})
+	normal.Class.Press(normal, &kit.InputEvent{X: normal.X + normal.W, Y: ncy})
 	check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)

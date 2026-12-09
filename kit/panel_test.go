@@ -92,16 +92,22 @@ func TestPanelDragReorders(t *testing.T) {
 	a.DragMode = 1
 	a.DragOrig = 0
 	// drag A below B's middle
-	panelDrag(a, &Event{X: 10, Y: b.Y + b.H - 1})
+	panelDrag(a, &InputEvent{X: 10, Y: b.Y + b.H - 1})
 	require.Equal(t, b, root.Kids[0])
 	require.Equal(t, a, root.Kids[1])
 	var from, to float64 = -1, -1
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, x, y float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, x, y := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = x
+		_ = y
 		if kind == EvMove {
 			from, to = x, y
 		}
-	}})
-	panelRelease(a, &Event{})
+	}
+	panelRelease(a, &InputEvent{})
 	require.Zero(t, a.DragMode)
 	require.Equal(t, 0.0, from)
 	require.Equal(t, 1.0, to)

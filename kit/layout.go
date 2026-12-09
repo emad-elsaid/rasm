@@ -376,7 +376,7 @@ func init() {
 
 // vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
 // pastes all components as "[a, b, c]".
-func vectorKey(n *Node, e *Event) int {
+func vectorKey(n *Node, e *InputEvent) int {
 	if n.Flags&NFVector == 0 || e.Mods&(Ctrl|Alt) != (Ctrl|Alt) {
 		return 0
 	}

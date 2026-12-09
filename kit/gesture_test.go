@@ -16,7 +16,7 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
 	got := float32(0)
 	cls := &Class{Name: "gesture-node", Flags: ClsInteractive,
-		Gesture: func(n *Node, e *Event, kind int, amount float32) int {
+		Gesture: func(n *Node, e *InputEvent, kind int, amount float32) int {
 			if kind == GestureMagnify {
 				got = amount
 			}
@@ -45,11 +45,17 @@ func TestGestureRawEvent(t *testing.T) {
 	root.Flags |= NFEvents
 	var ref any
 	var amount float64
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, r any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, r, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = r
+		_ = a
+		_ = b
 		if kind == EvGesture {
 			ref, amount = r, a
 		}
-	}})
+	}
 	require.Equal(t, 1, ctx.Rotate(30, 40, 15, Alt))
 	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
 	require.InDelta(t, 15.0, amount, 1e-6)

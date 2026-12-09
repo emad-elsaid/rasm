@@ -17,7 +17,8 @@ Set `DISPLAY`, run inside an X session, or use headless rendering
 
 - Call `win.Show()`.
 - Call `win.Run()` (or `win.RenderNow()` for one frame).
-- With a manual context, call `ui.Bind(ctx)` before `NewWindow`.
+- With a manual context, call `ui.Bind(ctx)` before `NewWindow` so menu items
+  and hotkeys reach their callables.
 - Make sure the root has children and a size; an all-zero tree draws nothing.
 
 ## Clicks do nothing

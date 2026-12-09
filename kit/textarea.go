@@ -481,7 +481,7 @@ func taBarTo(n *Node, t *textareaData, y int) {
 }
 
 // taPress is ta_press.
-func taPress(n *Node, e *Event) int {
+func taPress(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
@@ -508,7 +508,7 @@ func taPress(n *Node, e *Event) int {
 }
 
 // taDbl is ta_dbl.
-func taDbl(n *Node, e *Event) int {
+func taDbl(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	t := rd.taSync(n)
 	a, b := core.StrCursorStepBoundsUTF8(t.text, rd.taOffsetAt(n, e.X, e.Y))
@@ -519,7 +519,7 @@ func taDbl(n *Node, e *Event) int {
 }
 
 // taDrag is ta_drag.
-func taDrag(n *Node, e *Event) int {
+func taDrag(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	t := rd.taSync(n)
 	if t.barDrag {
@@ -535,7 +535,7 @@ func taDrag(n *Node, e *Event) int {
 }
 
 // taWheel is ta_wheel.
-func taWheel(n *Node, e *Event) int {
+func taWheel(n *Node, e *InputEvent) int {
 	t := nodeRD(n).taSync(n)
 	ns := clampi(t.scroll-3*e.Delta, 0, maxi(0, t.nlines-visibleLines(n)))
 	if ns != t.scroll {
@@ -560,7 +560,7 @@ func taStep(t *textareaData, pos int, next, word bool) int {
 }
 
 // taKey is ta_key.
-func taKey(n *Node, e *Event) int {
+func taKey(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil || ctx.Focus != n || !n.Enabled() {
 		return 0

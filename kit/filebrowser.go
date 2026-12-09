@@ -263,7 +263,7 @@ var fbKeymapTable = []struct {
 }
 
 // fbKeymap is fb_keymap: 1 when handled.
-func fbKeymap(f *fileBrowser, e *Event) int {
+func fbKeymap(f *fileBrowser, e *InputEvent) int {
 	mods := e.Mods & (Ctrl | Alt)
 	for _, k := range fbKeymapTable {
 		if mods == k.mods && keysymIs(e.Keysym, k.keysym) {
@@ -957,7 +957,7 @@ func fbActivate(f *fileBrowser) {
 
 // -- the node ----------------------------------------------------------
 
-func fbKey(n *Node, e *Event) int { return fbKeymap(fileBrowserOf(n), e) }
+func fbKey(n *Node, e *InputEvent) int { return fbKeymap(fileBrowserOf(n), e) }
 
 var fbFileBrowserClass = &Class{
 	Name:     "filebrowser",

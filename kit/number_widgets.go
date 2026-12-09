@@ -296,7 +296,7 @@ func sliderDragValue(n *Node, mx float64, mods int) float64 {
 }
 
 // scrubValue is scrub_value: a Shift press or release restarts from here.
-func scrubValue(n *Node, e *Event) float64 {
+func scrubValue(n *Node, e *InputEvent) float64 {
 	if e.Mods&Shift != n.DragMods&Shift {
 		n.DragMods = e.Mods
 		if isSlider(n) {
@@ -318,7 +318,7 @@ func scrubValue(n *Node, e *Event) float64 {
 }
 
 // dragOrigin is drag_origin: the motion within the drag threshold is ignored.
-func dragOrigin(n *Node, e *Event) {
+func dragOrigin(n *Node, e *InputEvent) {
 	span := n.Vmax - n.Vmin
 	th := maxi(3, int(0.15*float32(Unit()))) // the core's drag threshold
 	n.DragX0 = float64((e.X - e.Dx) + clampi(e.Dx, -th, th))
@@ -334,7 +334,7 @@ func dragOrigin(n *Node, e *Event) {
 // -- the class hooks ---------------------------------------------------
 
 // numberPress is number_press.
-func numberPress(n *Node, e *Event) int {
+func numberPress(n *Node, e *InputEvent) int {
 	// html_number_press/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
 		nodeRD(n).TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
@@ -381,7 +381,7 @@ func numberCancel(n *Node) {
 }
 
 // multiDrag is multi_drag: collect number fields, then edit them all.
-func multiDrag(n *Node, e *Event) int {
+func multiDrag(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
@@ -425,7 +425,7 @@ func multiDrag(n *Node, e *Event) int {
 }
 
 // numberDbl is number_dbl.
-func numberDbl(n *Node, e *Event) int {
+func numberDbl(n *Node, e *InputEvent) int {
 	// html_number_dbl/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
 		TeSelectWord(n.Edit, nodeRD(n).TeIndexAt(n.Edit, float32(e.Lx-Pad())))
@@ -436,7 +436,7 @@ func numberDbl(n *Node, e *Event) int {
 }
 
 // numberDrag is number_drag.
-func numberDrag(n *Node, e *Event) int {
+func numberDrag(n *Node, e *InputEvent) int {
 	// html_number_drag/html_range_drag port deferred: NFHTML uses this path too
 	if n.Edit != nil {
 		nodeRD(n).TeDrag(n.Edit, float32(e.Lx-Pad()))
@@ -484,7 +484,7 @@ func numberDrag(n *Node, e *Event) int {
 func arrowW(n *Node) int { return mini(n.W/3, int(float32(n.H)*0.7)) }
 
 // numberRelease is number_release.
-func numberRelease(n *Node, e *Event) int {
+func numberRelease(n *Node, e *InputEvent) int {
 	// html_number_release/html_range_release port deferred: NFHTML uses this path too
 	ctx := n.Ctx()
 	if ctx != nil && n.DragMode >= 2 {
@@ -525,7 +525,7 @@ func numberRelease(n *Node, e *Event) int {
 }
 
 // numberKey is number_key.
-func numberKey(n *Node, e *Event) int {
+func numberKey(n *Node, e *InputEvent) int {
 	// html_number_key/html_range_key port deferred: NFHTML uses this path too
 	if n.Edit != nil {
 		return editKey(n, e)
@@ -537,13 +537,13 @@ func numberKey(n *Node, e *Event) int {
 }
 
 // numberWheel is number_wheel.
-func numberWheel(n *Node, e *Event) int {
+func numberWheel(n *Node, e *InputEvent) int {
 	// html_number_spin port deferred: NFHTML uses the value wheel too
 	return ValueWheel(n, e)
 }
 
 // numberMove is number_move.
-func numberMove(n *Node, e *Event) int {
+func numberMove(n *Node, e *InputEvent) int {
 	// html_number_move port deferred: NFHTML uses this path too
 	if n.Class != numberClass {
 		return 0
@@ -647,7 +647,7 @@ func getStrDisplay(n *Node, key string) (string, bool) {
 // -- the shared value shortcuts (bk_value_key/bk_edit_key) -------------
 
 // editKey is bk_edit_key.
-func editKey(n *Node, e *Event) int {
+func editKey(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	res := TeKey(n.Edit, ctx, e.Text, e.Keysym, e.Mods)
 	if (res == TEConfirm || res == TECancel) && ctx != nil {

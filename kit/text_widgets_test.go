@@ -90,11 +90,17 @@ func TestTextClickFocusTypeConfirm(t *testing.T) {
 
 	submits := 0
 	n.Flags |= NFEvents
-	ctx.SetHost(Host{Emit: func(node *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		node, kind, ref, a, b := rawOf(e)
+		_ = node
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvSubmit {
 			submits++
 		}
-	}})
+	}
 
 	require.Equal(t, 1, ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0))
 	require.Equal(t, n, ctx.Focus)
@@ -123,13 +129,13 @@ func TestTextDoubleAndDragSelect(t *testing.T) {
 	n.Edit = NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, textDbl(n, &Event{Lx: Pad() + 2}))
+	require.Equal(t, 1, textDbl(n, &InputEvent{Lx: Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
 	px := int(testRD.TextWidth("one t", false))
-	require.Equal(t, 1, textDrag(n, &Event{Lx: Pad() + px}))
+	require.Equal(t, 1, textDrag(n, &InputEvent{Lx: Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
@@ -264,11 +270,11 @@ func TestTeDrawScrollsLongText(t *testing.T) {
 }
 
 func TestKeyLabel(t *testing.T) {
-	require.Equal(t, "Ctrl Alt Shift A", keyLabel(&Event{Keysym: "a", Mods: Ctrl | Alt | Shift}, 96))
-	require.Equal(t, "Spacebar", keyLabel(&Event{Keysym: "space"}, 96))
-	require.Equal(t, "Page Up", keyLabel(&Event{Keysym: "Prior"}, 96))
-	require.Equal(t, "Esc", keyLabel(&Event{Keysym: "Escape"}, 96))
-	require.Equal(t, "F1", keyLabel(&Event{Keysym: "F1"}, 96))
+	require.Equal(t, "Ctrl Alt Shift A", keyLabel(&InputEvent{Keysym: "a", Mods: Ctrl | Alt | Shift}, 96))
+	require.Equal(t, "Spacebar", keyLabel(&InputEvent{Keysym: "space"}, 96))
+	require.Equal(t, "Page Up", keyLabel(&InputEvent{Keysym: "Prior"}, 96))
+	require.Equal(t, "Esc", keyLabel(&InputEvent{Keysym: "Escape"}, 96))
+	require.Equal(t, "F1", keyLabel(&InputEvent{Keysym: "F1"}, 96))
 	require.True(t, isModifier("Shift_L"))
 	require.True(t, isModifier("Control_R"))
 	require.False(t, isModifier("a"))
@@ -303,7 +309,7 @@ func TestHotkeyCapture(t *testing.T) {
 func TestHotkeyValueActivate(t *testing.T) {
 	ctx, _, hk := fieldRig(t, "hotkey")
 	hk.Text = "Ctrl B"
-	require.Equal(t, 1, hotkeyClass.Key(hk, &Event{Keysym: "Return"}))
+	require.Equal(t, 1, hotkeyClass.Key(hk, &InputEvent{Keysym: "Return"}))
 	require.Equal(t, 99, hk.DragMode)
 	require.Equal(t, hk, ctx.Focus)
 }

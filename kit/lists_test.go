@@ -81,15 +81,22 @@ func mathNaN() float64 {
 	return zero / zero
 }
 
+func boolToFloat(v bool) float64 {
+	if v {
+		return 1
+	}
+	return 0
+}
+
 func TestListSelectionKeyboardAndWheel(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
 		"Zeta", "Eta", "Theta", "Iota", "Kappa"}, 200, 140)
 	require.Equal(t, 10, listCount(l))
 
 	var changes []float64
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvChange {
-			changes = append(changes, a)
+	l.On = func(e Event) {
+		if c, ok := e.(ChangeEvent); ok {
+			changes = append(changes, c.A)
 		}
 	}
 
@@ -153,7 +160,7 @@ func TestListMultiSelectionAndMarks(t *testing.T) {
 	row1 := R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
 	row3 := R(l.X+rvPad(), rvRowY(l, 3), l.W-2*rvPad(), rvRowH(l))
 	click := func(r Rect) {
-		l.Class.Press(l, &Event{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
+		l.Class.Press(l, &InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
 	}
 	click(row1)
 	require.InDelta(t, 1, GetNum(l, "mark1"), 0)
@@ -175,9 +182,9 @@ func TestListMultiSelectionAndMarks(t *testing.T) {
 func TestListRenameAndText(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"Alpha", "Beta"}, 200, 100)
 	var renamed []float64
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvRename {
-			renamed = append(renamed, a)
+	l.On = func(e Event) {
+		if r, ok := e.(RenameEvent); ok {
+			renamed = append(renamed, float64(r.Row))
 		}
 	}
 	ctx.Motion(100, 20, 0)
@@ -224,7 +231,7 @@ func TestTreeFlattenExpandCollapse(t *testing.T) {
 	ind := treeIndent(tr)
 	y := rvRowY(tr, 2) + rvRowH(tr)/2
 	x := tr.X + rvPad() + ind + ind/2 // the mesh row sits at depth 1
-	tr.Class.Press(tr, &Event{X: x, Y: y})
+	tr.Class.Press(tr, &InputEvent{X: x, Y: y})
 	require.False(t, mesh.Expanded)
 	require.Equal(t, 3, TreeRowCount(tr))
 	require.Equal(t, mesh, TreeRow(tr, 2))
@@ -233,7 +240,7 @@ func TestTreeFlattenExpandCollapse(t *testing.T) {
 	// walks to the parent
 	require.Equal(t, -1, treeSelected(tr))
 	lx := tr.X + rvPad() + 2*ind
-	tr.Class.Press(tr, &Event{X: lx, Y: y})
+	tr.Class.Press(tr, &InputEvent{X: lx, Y: y})
 	require.Equal(t, 2, treeSelected(tr))
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
 	require.True(t, mesh.Expanded)
@@ -284,19 +291,19 @@ func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
 	ctx.Layout()
 
 	var toggles []struct{ a, b float64 }
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvToggle {
-			toggles = append(toggles, struct{ a, b float64 }{a, b})
+	tr.On = func(e Event) {
+		if t, ok := e.(ToggleEvent); ok {
+			toggles = append(toggles, struct{ a, b float64 }{float64(t.Column), boolToFloat(t.On)})
 		}
 	}
 	ind := treeIndent(tr)
 	openX, openY := tr.X+rvPad()+ind/2, rvRowY(tr, 0)+rvRowH(tr)/2
-	tr.Class.Press(tr, &Event{X: openX, Y: openY})
+	tr.Class.Press(tr, &InputEvent{X: openX, Y: openY})
 	require.False(t, root.Expanded)
 	require.Equal(t, 1, len(toggles))
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
-	tr.Class.Press(tr, &Event{X: openX, Y: openY})
+	tr.Class.Press(tr, &InputEvent{X: openX, Y: openY})
 	require.True(t, root.Expanded)
 	require.Equal(t, 2, len(toggles))
 	require.InDelta(t, 1, toggles[1].b, 0)
@@ -340,9 +347,9 @@ func TestTreeKeyboardNavigationAndRename(t *testing.T) {
 
 	// F2 renames the selected item; the event names its row
 	var row float64 = -1
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvRename {
-			row = a
+	tr.On = func(e Event) {
+		if r, ok := e.(RenameEvent); ok {
+			row = float64(r.Row)
 		}
 	}
 	require.Equal(t, 1, ctx.Key("", "F2", 0))
@@ -380,14 +387,14 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 	// the toggle column appears at the right edge and a click flips it
 	require.InDelta(t, 0, root.Get("toggle0"), 0)
 	var toggles []struct{ a, b float64 }
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvToggle {
-			toggles = append(toggles, struct{ a, b float64 }{a, b})
+	tr.On = func(e Event) {
+		if t, ok := e.(ToggleEvent); ok {
+			toggles = append(toggles, struct{ a, b float64 }{float64(t.Column), boolToFloat(t.On)})
 		}
 	}
 	cx := treeColX(tr, 0)
 	y := rvRowY(tr, 0) + rvRowH(tr)/2
-	tr.Class.Press(tr, &Event{X: cx + Unit()/2, Y: y})
+	tr.Class.Press(tr, &InputEvent{X: cx + Unit()/2, Y: y})
 	require.InDelta(t, 1, root.Get("toggle0"), 0)
 	require.Equal(t, 1, len(toggles))
 	require.InDelta(t, 0, toggles[0].a, 0)
@@ -396,9 +403,9 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 	// dragging down the column applies the same value to the row below
 	require.Equal(t, 1, treeOf(tr).toggleCol)
 	lower := rvRowY(tr, 1) + rvRowH(tr)/2
-	tr.Class.Drag(tr, &Event{X: cx + Unit()/2, Y: lower})
+	tr.Class.Drag(tr, &InputEvent{X: cx + Unit()/2, Y: lower})
 	require.InDelta(t, 1, kid.Get("toggle0"), 0)
-	tr.Class.Release(tr, &Event{})
+	tr.Class.Release(tr, &InputEvent{})
 	require.Equal(t, 0, treeOf(tr).toggleCol)
 }
 
@@ -519,9 +526,9 @@ func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 	require.True(t, SetStrs(l, "headers", []string{"Name", "Size"}))
 	ctx.Layout()
 	var clicks []float64
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvClick {
-			clicks = append(clicks, a)
+	ctx.Tap = func(e Event) {
+		if c, ok := e.(ClickEvent); ok {
+			clicks = append(clicks, c.Index)
 		}
 	}
 	var xs [17]int
@@ -566,9 +573,9 @@ func TestGridSelectionHitKeysWheel(t *testing.T) {
 	ctx, g := listRig(t, "gridview", []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
 	require.Equal(t, 0, int(g.Value))
 	var activates []float64
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvActivate {
-			activates = append(activates, a)
+	ctx.Tap = func(e Event) {
+		if a, ok := e.(ActivateEvent); ok {
+			activates = append(activates, float64(a.Index))
 		}
 	}
 	// clicking a tile selects it
@@ -586,7 +593,7 @@ func TestGridSelectionHitKeysWheel(t *testing.T) {
 	require.InDelta(t, 1+gridCols(g), g.Value, 0)
 	require.Equal(t, 1, ctx.Key("", "Up", 0))
 	require.InDelta(t, 1, g.Value, 0)
-	g.Class.Dbl(g, &Event{X: t2.Xmin + 5, Y: t2.Ymin + 5})
+	g.Class.Dbl(g, &InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
 	require.InDelta(t, 2, g.Value, 0)
 	require.Equal(t, []float64{2}, activates)
 

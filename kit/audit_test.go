@@ -17,16 +17,16 @@ func TestVectorKeyCopyPaste(t *testing.T) {
 	root.Add(a)
 	root.Add(b)
 
-	require.Equal(t, 1, vectorKey(root, &Event{Keysym: "c", Mods: Ctrl | Alt}))
+	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
 	require.Equal(t, "[1.000, 2.000]", ctx.ClipboardGet())
 
 	ctx.ClipboardSet("[4, 5]")
-	require.Equal(t, 1, vectorKey(root, &Event{Keysym: "v", Mods: Ctrl | Alt}))
+	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "v", Mods: Ctrl | Alt}))
 	require.InDelta(t, 4.0, a.Value, 0)
 	require.InDelta(t, 5.0, b.Value, 0)
 
 	// without both modifiers it is not the vector's key
-	require.Zero(t, vectorKey(root, &Event{Keysym: "c", Mods: Ctrl}))
+	require.Zero(t, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl}))
 }
 
 func TestLabelDrawsItsIcon(t *testing.T) {

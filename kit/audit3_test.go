@@ -40,7 +40,7 @@ func TestPopoverBodySurvivesClose(t *testing.T) {
 	pop.Add(body)
 	root.Add(pop)
 	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &Event{Inside: true}))
+	require.Equal(t, 1, pop.Class.Press(pop, &InputEvent{Inside: true}))
 	require.Equal(t, 1, ctx.PopupCount())
 
 	ctx.ClosePopups()

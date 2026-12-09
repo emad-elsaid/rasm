@@ -138,10 +138,10 @@ func TestVideoNodeControls(t *testing.T) {
 
 	rb, _, _, ok := videoControlsRects(n)
 	require.True(t, ok)
-	require.Equal(t, 1, videoPress(n, &Event{X: rb.Xmin + rb.W()/2, Y: rb.Ymin + rb.H()/2}))
+	require.Equal(t, 1, videoPress(n, &InputEvent{X: rb.Xmin + rb.W()/2, Y: rb.Ymin + rb.H()/2}))
 	require.Equal(t, VideoError, VideoState(v))
-	require.Equal(t, 1, videoKey(n, &Event{Keysym: "space"}))
-	require.Zero(t, videoKey(n, &Event{Keysym: "return"}))
+	require.Equal(t, 1, videoKey(n, &InputEvent{Keysym: "space"}))
+	require.Zero(t, videoKey(n, &InputEvent{Keysym: "return"}))
 }
 
 func TestSoundNoOutput(t *testing.T) {

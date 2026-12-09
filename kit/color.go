@@ -389,7 +389,7 @@ func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
 	rd.R.Circle(x, y, radius-1, 0, col)
 }
 
-func partWheel(n *Node, e *Event) int {
+func partWheel(n *Node, e *InputEvent) int {
 	// Blender: wheel over the picker changes the value
 	picker := partPicker(n)
 	if picker == nil {
@@ -407,7 +407,7 @@ func circleGeom(n *Node) (cx, cy, r float32) {
 	return
 }
 
-func partDrag(n *Node, e *Event) int {
+func partDrag(n *Node, e *InputEvent) int {
 	picker := partPicker(n)
 	if picker == nil {
 		return 0
@@ -438,7 +438,7 @@ func partDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func partPress(n *Node, e *Event) int { return partDrag(n, e) }
+func partPress(n *Node, e *InputEvent) int { return partDrag(n, e) }
 
 func (rd *Renderer) outlineRect(n *Node) {
 	wb := gpu.WidgetBase{
@@ -522,7 +522,7 @@ type eyedropperData struct {
 	data *Node
 }
 
-func eyedropperPress(n *Node, e *Event) int {
+func eyedropperPress(n *Node, e *InputEvent) int {
 	ctx := n.Ctx()
 	d := n.Ext.(*eyedropperData)
 	var rgb [3]float32

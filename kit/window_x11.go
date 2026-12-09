@@ -483,11 +483,6 @@ func (w *Window) installHost() {
 		ClipGet:   w.clipGet,
 		ClipSet:   w.clipSet,
 		Schedule:  w.schedule,
-		Emit: func(n *Node, kind int, ref any, a, b float64) {
-			if w.prevHost.Emit != nil {
-				w.prevHost.Emit(n, kind, ref, a, b)
-			}
-		},
 	})
 }
 

@@ -51,8 +51,8 @@ func TestA11ySupportedAndWanted(t *testing.T) {
 	require.False(t, A11yWanted(root))
 
 	trees := 0
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvA11yTree {
+	root.On = func(e Event) {
+		if e.EventKind() == EvA11yTree {
 			trees++
 		}
 	}
@@ -435,9 +435,9 @@ func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 
 	// the host hears a request on its own node
 	var got *A11yRequest
-	ctx.Host.Emit = func(n *Node, kind int, ref any, a, b float64) {
-		if kind == EvA11yAction {
-			got = ref.(*A11yRequest)
+	ctx.Tap = func(e Event) {
+		if r, ok := e.(RawEvent); ok && r.Kind == EvA11yAction {
+			got = r.Ref.(*A11yRequest)
 		}
 	}
 	require.True(t, A11yAction(ctx, &A11yRequest{ID: press.ID, Action: A11yClick}))

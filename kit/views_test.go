@@ -167,11 +167,17 @@ func TestViewEventsNotify(t *testing.T) {
 	root.Add(n)
 
 	var configure int
-	ctx.SetHost(Host{Emit: func(node *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		node, kind, ref, a, b := rawOf(e)
+		_ = node
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvView {
 			configure++
 		}
-	}})
+	}
 	SetNum(n, "viewevents", 1)
 
 	// a scroll change emits BK_EV_VIEW once, and only once
@@ -239,12 +245,18 @@ func TestViewEventPayloadIsZero(t *testing.T) {
 	root.Add(n)
 	var a, b float64
 	var kinds int
-	ctx.SetHost(Host{Emit: func(node *Node, kind int, ref any, aa, bb float64) {
+	ctx.Tap = func(e Event) {
+		node, kind, ref, aa, bb := rawOf(e)
+		_ = node
+		_ = kind
+		_ = ref
+		_ = aa
+		_ = bb
 		if kind == EvView {
 			kinds++
 			a, b = aa, bb
 		}
-	}})
+	}
 	SetNum(n, "viewevents", 1)
 	n.Scroll = 3
 	ctx.viewsCheck()

@@ -37,9 +37,15 @@ func newScreenRig(t *testing.T, w, h int, areas int) *screenRig {
 	}
 	rig := &screenRig{scr: scr, r: gpu.NewRaster(w, h)}
 	rig.ctx = NewContext(scr)
-	rig.ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	rig.ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		rig.events = append(rig.events, screenEvent{n, kind, ref, a, b})
-	}})
+	}
 	rig.ctx.Configure(w, h)
 	rig.layout()
 	return rig
@@ -417,7 +423,7 @@ func TestMaximizeFocus(t *testing.T) {
 	r.layout()
 
 	// Ctrl+Space maximizes the area, hiding the other
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &Event{Keysym: "space", Mods: Ctrl}))
+	require.Equal(t, 1, areaKey(r.scr.Kids[0], &InputEvent{Keysym: "space", Mods: Ctrl}))
 	r.layout()
 	require.Equal(t, ScreenMaximized, screenDataOf(r.scr).state)
 	require.Equal(t, ScreenMaximized, r.area(0).full)
@@ -427,20 +433,20 @@ func TestMaximizeFocus(t *testing.T) {
 	require.Equal(t, "maximized", getStr(t, r.scr.Kids[0], "full"))
 
 	// again restores
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &Event{Keysym: "space", Mods: Ctrl}))
+	require.Equal(t, 1, areaKey(r.scr.Kids[0], &InputEvent{Keysym: "space", Mods: Ctrl}))
 	r.layout()
 	require.Equal(t, ScreenNormal, screenDataOf(r.scr).state)
 	require.True(t, r.scr.Kids[1].Visible())
 
 	// Ctrl+Alt+Space: focus mode hides the header
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &Event{Keysym: "space", Mods: Ctrl | Alt}))
+	require.Equal(t, 1, areaKey(r.scr.Kids[0], &InputEvent{Keysym: "space", Mods: Ctrl | Alt}))
 	r.layout()
 	require.Equal(t, ScreenFull, screenDataOf(r.scr).state)
 	require.Equal(t, RgnFlagHidden, hdr.Rgn.Flag&RgnFlagHidden)
 	require.Equal(t, 0, hdr.Rgn.FlagFullscreen&RgnFlagHidden) // the state to come back to
 	require.False(t, r.scr.Kids[1].Visible())
 
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &Event{Keysym: "space", Mods: Ctrl}))
+	require.Equal(t, 1, areaKey(r.scr.Kids[0], &InputEvent{Keysym: "space", Mods: Ctrl}))
 	r.layout()
 	require.Equal(t, ScreenNormal, screenDataOf(r.scr).state)
 	require.Equal(t, 0, hdr.Rgn.Flag&RgnFlagHidden)
@@ -463,7 +469,7 @@ func TestRegionHotkeyToggle(t *testing.T) {
 	require.True(t, SetStr(hdr, "hotkey", "n"))
 	r.take()
 
-	require.Equal(t, 1, areaKey(a, &Event{Keysym: "n"}))
+	require.Equal(t, 1, areaKey(a, &InputEvent{Keysym: "n"}))
 	r.layout()
 	require.Equal(t, 0, hdr.H)
 	ev := r.take()
@@ -473,7 +479,7 @@ func TestRegionHotkeyToggle(t *testing.T) {
 	require.Equal(t, 1.0, e.b)  // b = hidden
 	require.NotNil(t, findEvent(ev, r.scr, EvChange))
 
-	require.Equal(t, 1, areaKey(a, &Event{Keysym: "n"}))
+	require.Equal(t, 1, areaKey(a, &InputEvent{Keysym: "n"}))
 	r.layout()
 	require.Equal(t, 26, hdr.H)
 }

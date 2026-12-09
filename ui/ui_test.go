@@ -261,13 +261,13 @@ func TestButtonClick(t *testing.T) {
 	Click(btn)
 	require.Equal(t, 1, clicks)
 
-	kit.NodeKey(btn, &kit.Event{Keysym: "Return"})
+	kit.NodeKey(btn, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
 	off := Button("Off", ButtonOpts{Opts: Opts{Disabled: true}, OnClick: func() { clicks++ }})
 	root.Add(off)
 	Click(off)
-	kit.NodeKey(off, &kit.Event{Keysym: "Return"})
+	kit.NodeKey(off, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
 	ib := IconButton("ADD", IconButtonOpts{OnClick: func() { clicks++ }})

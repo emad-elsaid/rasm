@@ -13,7 +13,7 @@ import (
 type touchLog struct {
 	press, release, drag, dbl int
 	cancelled                 bool
-	wheels                    []Event
+	wheels                    []InputEvent
 	gestures                  []struct {
 		kind   int
 		amount float32
@@ -34,18 +34,18 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	cls := &Class{
 		Name:  "touchbot-" + itoa(len(classes)),
 		Flags: flags,
-		Press: func(n *Node, e *Event) int { log.press++; return 1 },
-		Dbl:   func(n *Node, e *Event) int { log.dbl++; return 1 },
-		Release: func(n *Node, e *Event) int {
+		Press: func(n *Node, e *InputEvent) int { log.press++; return 1 },
+		Dbl:   func(n *Node, e *InputEvent) int { log.dbl++; return 1 },
+		Release: func(n *Node, e *InputEvent) int {
 			log.release++
 			return 1
 		},
-		Drag:         func(n *Node, e *Event) int { log.drag++; return 1 },
+		Drag:         func(n *Node, e *InputEvent) int { log.drag++; return 1 },
 		Cancel:       func(n *Node) { log.cancelled = true },
-		Wheel:        func(n *Node, e *Event) int { log.wheels = append(log.wheels, *e); return 1 },
+		Wheel:        func(n *Node, e *InputEvent) int { log.wheels = append(log.wheels, *e); return 1 },
 		ContextItems: func(n *Node) []MenuItem { return log.items },
 	}
-	cls.Gesture = func(n *Node, e *Event, kind int, amount float32) int {
+	cls.Gesture = func(n *Node, e *InputEvent, kind int, amount float32) int {
 		log.gestures = append(log.gestures, struct {
 			kind   int
 			amount float32
@@ -59,7 +59,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	return ctx, n, log
 }
 
-func lastWheel(log *touchLog) *Event {
+func lastWheel(log *touchLog) *InputEvent {
 	if len(log.wheels) == 0 {
 		return nil
 	}

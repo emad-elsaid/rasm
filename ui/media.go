@@ -168,7 +168,7 @@ func setVideoMeta(n *kit.Node, m *videoMeta) {
 		h.video = m
 		return
 	}
-	n.SetRef(&handler{video: m})
+	attach(n, &handler{video: m})
 }
 
 func metaOf(n *kit.Node) *videoMeta {

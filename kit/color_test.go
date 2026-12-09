@@ -33,7 +33,7 @@ func colorRig(t *testing.T) (*Context, *Node, *Node) {
 
 func openPicker(t *testing.T, ctx *Context, sw *Node) *Node {
 	t.Helper()
-	sw.Class.Press(sw, &Event{})
+	sw.Class.Press(sw, &InputEvent{})
 	require.Equal(t, 1, ctx.PopupCount())
 	picker := ctx.Popup(0)
 	require.NotNil(t, picker)
@@ -189,12 +189,12 @@ func TestPickerPartMapping(t *testing.T) {
 	// circle: the hue is the angle, red at the bottom, saturation the radius
 	area := p.area
 	cx, cy, r := circleGeom(area)
-	partDrag(area, &Event{X: int(cx), Y: int(cy + r)})
+	partDrag(area, &InputEvent{X: int(cx), Y: int(cy + r)})
 	require.InDelta(t, 0, p.hsv[0], 0.02)
 	require.InDelta(t, 1, p.hsv[1], 0.02)
 
 	th := -math.Pi / 3 // hue 1/3
-	partDrag(area, &Event{
+	partDrag(area, &InputEvent{
 		X: int(float32(cx) + r*float32(math.Sin(th))),
 		Y: int(cy - r*float32(math.Cos(th))),
 	})
@@ -202,15 +202,15 @@ func TestPickerPartMapping(t *testing.T) {
 	require.InDelta(t, 1, p.hsv[1], 0.02)
 
 	// the value strip: top is v=1, bottom v=0
-	partDrag(p.strip, &Event{X: p.strip.X + p.strip.W/2, Y: p.strip.Y + 1})
+	partDrag(p.strip, &InputEvent{X: p.strip.X + p.strip.W/2, Y: p.strip.Y + 1})
 	require.InDelta(t, 1, p.hsv[2], 0.02)
-	partDrag(p.strip, &Event{X: p.strip.X + p.strip.W/2, Y: p.strip.Y + p.strip.H - 1})
+	partDrag(p.strip, &InputEvent{X: p.strip.X + p.strip.W/2, Y: p.strip.Y + p.strip.H - 1})
 	require.InDelta(t, 0, p.hsv[2], 0.02)
 
 	// wheel over a part steps the value (Blender's 0.05 per notch)
-	partDrag(p.strip, &Event{X: p.strip.X + 2, Y: p.strip.Y + p.strip.H/2})
+	partDrag(p.strip, &InputEvent{X: p.strip.X + 2, Y: p.strip.Y + p.strip.H/2})
 	p.hsv[2] = 0.5
-	partWheel(area, &Event{Delta: 2})
+	partWheel(area, &InputEvent{Delta: 2})
 	require.InDelta(t, 0.6, p.hsv[2], 1e-5)
 
 	// square: x is saturation, y (from the top) is 1 - value
@@ -222,18 +222,18 @@ func TestPickerPartMapping(t *testing.T) {
 	w, h = Natural(sq, testRD)
 	Arrange(sq, 0, 0, w, h, testRD)
 	a := sp.area
-	partDrag(a, &Event{X: a.X + 1, Y: a.Y + 1})
+	partDrag(a, &InputEvent{X: a.X + 1, Y: a.Y + 1})
 	require.InDelta(t, 0, sp.hsv[1], 0.02)
 	require.InDelta(t, 1, sp.hsv[2], 0.02)
-	partDrag(a, &Event{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
+	partDrag(a, &InputEvent{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
 	require.InDelta(t, 1, sp.hsv[1], 0.02)
 	require.InDelta(t, 0, sp.hsv[2], 0.02)
 
 	// hue strip: x is the hue, clamped just below 1 at the right edge
 	hue := sp.strip
-	partDrag(hue, &Event{X: hue.X + hue.W/2, Y: hue.Y + 2})
+	partDrag(hue, &InputEvent{X: hue.X + hue.W/2, Y: hue.Y + 2})
 	require.InDelta(t, 0.5, sp.hsv[0], 0.01)
-	partDrag(hue, &Event{X: hue.X + hue.W + 20, Y: hue.Y + 2})
+	partDrag(hue, &InputEvent{X: hue.X + hue.W + 20, Y: hue.Y + 2})
 	require.InDelta(t, 0.9999, sp.hsv[0], 1e-6)
 }
 
@@ -360,7 +360,7 @@ func TestPickerPopupOpenClose(t *testing.T) {
 	// the swatch's own press toggles (the owns-popup branch)
 	picker = openPicker(t, ctx, sw)
 	require.Equal(t, 1, len(ctx.Popups))
-	sw.Class.Press(sw, &Event{})
+	sw.Class.Press(sw, &InputEvent{})
 	require.Zero(t, ctx.PopupCount())
 	_ = picker
 }

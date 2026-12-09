@@ -398,7 +398,7 @@ func menuFilter(n *Node) {
 	invalidate(n)
 }
 
-func menuMove(n *Node, e *Event) int {
+func menuMove(n *Node, e *InputEvent) int {
 	hot := menuRowAt(n, e.Y)
 	if hot == n.Hot {
 		return 0
@@ -414,9 +414,9 @@ func menuMove(n *Node, e *Event) int {
 	return 1
 }
 
-func menuPress(n *Node, e *Event) int { return 1 }
+func menuPress(n *Node, e *InputEvent) int { return 1 }
 
-func menuRelease(n *Node, e *Event) int {
+func menuRelease(n *Node, e *InputEvent) int {
 	row := menuRowAt(n, e.Y)
 	if n.contains(e.X, e.Y) && row >= 0 {
 		menuPick(n, row)
@@ -444,7 +444,7 @@ func menuStep(n *Node, d int) {
 	}
 }
 
-func menuSearchKey(n *Node, e *Event) int {
+func menuSearchKey(n *Node, e *InputEvent) int {
 	m := menuDataOf(n)
 	if m == nil {
 		return 0
@@ -474,7 +474,7 @@ func menuSearchKey(n *Node, e *Event) int {
 	return 0
 }
 
-func menuKey(n *Node, e *Event) int {
+func menuKey(n *Node, e *InputEvent) int {
 	items := menuItems(n)
 	if keysymIs(e.Keysym, "Down") || keysymIs(e.Keysym, "Up") {
 		if keysymIs(e.Keysym, "Down") {
@@ -934,7 +934,7 @@ func piePick(n *Node, i int) {
 	release(ref)
 }
 
-func pieMove(n *Node, e *Event) int {
+func pieMove(n *Node, e *InputEvent) int {
 	pd := pieDataOf(n)
 	ix := float32(e.X - pd.initX)
 	iy := float32(e.Y - pd.initY)
@@ -966,12 +966,12 @@ func (rd *Renderer) pieDrawDisk(cx, cy, start, angle, rIn, rOut float32, c [4]fl
 	rd.R.Polygon(pts, c)
 }
 
-func piePress(n *Node, e *Event) int {
+func piePress(n *Node, e *InputEvent) int {
 	piePick(n, pieDirHot(n, e.X, e.Y))
 	return 1
 }
 
-func pieKey(n *Node, e *Event) int {
+func pieKey(n *Node, e *InputEvent) int {
 	pd := pieDataOf(n)
 	if !pd.clickStyle && keysymIs(e.Keysym, pd.key) {
 		return 1 // auto-repeat of the held pie key
@@ -1011,7 +1011,7 @@ func pieKey(n *Node, e *Event) int {
 
 // pieKeyUp is pie_handler's release: a quick tap without a drag keeps
 // the pie open as a click pie; a later release picks.
-func pieKeyUp(n *Node, e *Event) int {
+func pieKeyUp(n *Node, e *InputEvent) int {
 	pd := pieDataOf(n)
 	if pd.clickStyle || !keysymIs(e.Keysym, pd.key) {
 		return 0

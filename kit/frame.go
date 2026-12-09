@@ -644,7 +644,7 @@ var frameClass = &Class{
 
 // -- radio button ------------------------------------------------------
 
-func radioPress(n *Node, e *Event) int {
+func radioPress(n *Node, e *InputEvent) int {
 	if n.Value == 0 {
 		n.SetValue(1) // a radio only ever turns itself on
 	}

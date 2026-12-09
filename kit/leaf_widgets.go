@@ -75,19 +75,19 @@ func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 	return w, Unit()
 }
 
-func buttonPress(n *Node, e *Event) int {
+func buttonPress(n *Node, e *InputEvent) int {
 	invalidate(n) // pressed look
 	return 1
 }
 
-func buttonRelease(n *Node, e *Event) int {
+func buttonRelease(n *Node, e *InputEvent) int {
 	if e.Inside {
 		buttonClick(n)
 	}
 	return 1
 }
 
-func buttonKey(n *Node, e *Event) int {
+func buttonKey(n *Node, e *InputEvent) int {
 	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
 		buttonClick(n)
 		return 1
@@ -161,7 +161,7 @@ func boolToggle(n *Node) {
 func boolStep(n *Node, dir int) { boolToggle(n) }
 func boolReset(n *Node)         { n.SetValue(n.Defval) }
 
-func boolPress(n *Node, e *Event) int {
+func boolPress(n *Node, e *InputEvent) int {
 	if n.Flags&NFHTML != 0 { // browsers toggle on click (release inside)
 		invalidate(n)
 		return 1
@@ -173,7 +173,7 @@ func boolPress(n *Node, e *Event) int {
 	return 1
 }
 
-func boolRelease(n *Node, e *Event) int {
+func boolRelease(n *Node, e *InputEvent) int {
 	if n.Flags&NFHTML != 0 && e.Inside && n.Enabled() {
 		boolToggle(n)
 	}

@@ -895,7 +895,7 @@ func fbEndRename(n *Node) {
 	}
 }
 
-func fbPressScroller(n *Node, l *fbLayout, e *Event) int {
+func fbPressScroller(n *Node, l *fbLayout, e *InputEvent) int {
 	f := fileBrowserOf(n)
 	f.scrollerHot = true
 	track, thumb := fbScrollerRects(n, l)
@@ -911,7 +911,7 @@ func fbPressScroller(n *Node, l *fbLayout, e *Event) int {
 }
 
 // fbPressHeader is file_column_sort_ui_context.
-func fbPressHeader(n *Node, l *fbLayout, e *Event) int {
+func fbPressHeader(n *Node, l *fbLayout, e *InputEvent) int {
 	f := fileBrowserOf(n)
 	c := fbColumnAt(n, l, e.X)
 	if c >= 0 {
@@ -922,7 +922,7 @@ func fbPressHeader(n *Node, l *fbLayout, e *Event) int {
 	return 1
 }
 
-func fbListPress(n *Node, e *Event) int {
+func fbListPress(n *Node, e *InputEvent) int {
 	f := fileBrowserOf(n)
 	l := nodeRD(n).fbListLayout(n)
 	fbEndRename(n)
@@ -945,7 +945,7 @@ func fbListPress(n *Node, e *Event) int {
 	return 1
 }
 
-func fbListDbl(n *Node, e *Event) int {
+func fbListDbl(n *Node, e *InputEvent) int {
 	f := fileBrowserOf(n)
 	l := nodeRD(n).fbListLayout(n)
 	i := fbRowAt(n, &l, e.Y)
@@ -962,7 +962,7 @@ func fbListDbl(n *Node, e *Event) int {
 	return 1
 }
 
-func fbListDrag(n *Node, e *Event) int {
+func fbListDrag(n *Node, e *InputEvent) int {
 	l := nodeRD(n).fbListLayout(n)
 	vh := maxi(1, fbViewH(n, &l))
 	if n.DragMode != 1 {
@@ -974,7 +974,7 @@ func fbListDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func fbListRelease(n *Node, e *Event) int {
+func fbListRelease(n *Node, e *InputEvent) int {
 	n.DragMode = 0
 	invalidate(n)
 	return 1
@@ -1016,7 +1016,7 @@ func fbSetHover(n *Node, l *fbLayout, hot int, onScroller bool) {
 	}
 }
 
-func fbListMove(n *Node, e *Event) int {
+func fbListMove(n *Node, e *InputEvent) int {
 	l := nodeRD(n).fbListLayout(n)
 	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
@@ -1033,7 +1033,7 @@ func fbListLeave(n *Node) int {
 	return 0
 }
 
-func fbListWheel(n *Node, e *Event) int {
+func fbListWheel(n *Node, e *InputEvent) int {
 	l := nodeRD(n).fbListLayout(n)
 	ns := clampi(n.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(n, &l))
 	if ns == n.Scroll {
@@ -1046,7 +1046,7 @@ func fbListWheel(n *Node, e *Event) int {
 }
 
 // fbListKey is list_key: keys go to the rename field while editing.
-func fbListKey(n *Node, e *Event) int {
+func fbListKey(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
 		return editKey(n, e)
 	}

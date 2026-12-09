@@ -108,11 +108,33 @@ ctx.Wheel(x, y, -1, 0)
 `Press` and `Release` default to the left button. Set `ctx.NextButton` before
 the call for another button. See [Headless Testing](/guide/testing).
 
+## Typed events
+
+The kit delivers typed events. Every node has an `On` handler; `ui`
+installs one per component:
+
+```go
+n.On = func(e kit.Event) {
+    switch ev := e.(type) {
+    case kit.ChangeEvent:
+        fmt.Println("value", ev.A)
+    case kit.ClickEvent:
+        fmt.Println("clicked")
+    }
+}
+```
+
+`ctx.Deliver(n, kit.ChangeEvent{N: n, A: 1})` feeds one by hand (tests,
+custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
+`kit.NewEvent(n, kind, ref, a, b)` builds the typed event from the old
+C tuple when a port needs it.
+
 ## Binding
 
-`ui.Bind(ctx)` installs the facade dispatcher on a context. Call it once, after
-`kit.NewContext` and before `kit.NewWindow`. `ui.Unbind(ctx)` stops delivery and
-drops the context from the registry. `ui.NewApp` binds for you.
+`ui.Bind(ctx)` installs the context-level dispatcher for menu items and
+hotkeys, and enables delivery. Component callbacks ride their node, so they
+work without it. Call it once, after `kit.NewContext` and before
+`kit.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.NewApp` binds for you.
 
 ## Disabled and hidden
 

@@ -82,12 +82,12 @@ func tabsHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func tabsPress(n *Node, e *Event) int {
+func tabsPress(n *Node, e *InputEvent) int {
 	tabsSelect(n, nodeRD(n).tabsTabAt(n, e.X, e.Y))
 	return 1
 }
 
-func tabsMove(n *Node, e *Event) int {
+func tabsMove(n *Node, e *InputEvent) int {
 	hot := nodeRD(n).tabsTabAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -102,7 +102,7 @@ func tabsLeave(n *Node) int {
 	return 1
 }
 
-func tabsWheel(n *Node, e *Event) int {
+func tabsWheel(n *Node, e *InputEvent) int {
 	if e.Mods&Ctrl != 0 {
 		d := -1
 		if e.Delta > 0 {
@@ -231,12 +231,12 @@ func sidetabsHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func sidetabsPress(n *Node, e *Event) int {
+func sidetabsPress(n *Node, e *InputEvent) int {
 	tabsSelect(n, sidetabsTabAt(n, e.X, e.Y))
 	return 1
 }
 
-func sidetabsMove(n *Node, e *Event) int {
+func sidetabsMove(n *Node, e *InputEvent) int {
 	hot := sidetabsTabAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -252,7 +252,7 @@ func sidetabsMove(n *Node, e *Event) int {
 	return 0
 }
 
-func sidetabsWheel(n *Node, e *Event) int {
+func sidetabsWheel(n *Node, e *InputEvent) int {
 	if e.Mods&Ctrl != 0 || e.X < n.X+sideBarW() {
 		d := -1
 		if e.Delta > 0 {

@@ -405,11 +405,17 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 	root := NewNode("column")
 	ctx := NewContext(root)
 	var got float64
-	ctx.SetHost(Host{Emit: func(n *Node, kind int, ref any, a, b float64) {
+	ctx.Tap = func(e Event) {
+		n, kind, ref, a, b := rawOf(e)
+		_ = n
+		_ = kind
+		_ = ref
+		_ = a
+		_ = b
 		if kind == EvChange {
 			got = a
 		}
-	}})
+	}
 	n := NewNode("column")
 	root.Add(n)
 	SetNum(n, "set_value", 3.5)

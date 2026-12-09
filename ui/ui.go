@@ -28,11 +28,11 @@
 // OnClick, OnChange and OnToggle map the Python binding's EV_CLICK,
 // EV_CHANGE and EV_TOGGLE subscriptions. Value components pass their
 // typed value to OnChange; a panel's OnToggle gets its open state and
-// OnPin gets the pinned state. Bind installs one dispatcher on the
-// context, so call it once after NewContext and before NewWindow; the
-// window host chains to it. Unbind stops delivery and drops the
-// context from the registry; bind again to resume. Handlers live on
-// their node's Ref slot, so their lifetime follows the tree.
+// OnPin gets the pinned state. Each component installs a typed handler
+// on its node, so its lifetime follows the tree. Bind enables delivery
+// and installs the context-level dispatcher for menu items and hotkeys;
+// call it once after NewContext and before NewWindow. Unbind turns
+// delivery off again.
 //
 // # Components
 //
@@ -56,10 +56,6 @@
 package ui
 
 import (
-	"strconv"
-	"strings"
-	"sync"
-
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -262,27 +258,19 @@ func On(n *kit.Node, h Handlers) {
 	})
 }
 
-type binding struct {
-	active bool
-	prev   func(*kit.Node, int, any, float64, float64)
-}
-
-var (
-	boundMu  sync.Mutex
-	bindings = map[*kit.Context]*binding{}
-)
-
+// attach stores the component's handler and binds the node's typed
+// events to it. A later On() merges into the same handler.
 func attach(n *kit.Node, h *handler) {
 	if n == nil {
 		return
 	}
-	// On() adds callbacks; a component's internal state lives in the same
-	// handler, so merge non-zero fields instead of replacing it.
 	if old, ok := n.RefOf().(*handler); ok && old != nil && old != h {
 		mergeHandler(old, h)
+		n.On = func(e kit.Event) { dispatch(old, e) }
 		return
 	}
 	n.SetRef(h)
+	n.On = func(e kit.Event) { dispatch(h, e) }
 }
 
 // mergeHandler copies the fields src set over dst.
@@ -420,7 +408,7 @@ func setMotion(n *kit.Node, m *Motion) {
 		h.motionMeta = m
 		return
 	}
-	n.SetRef(&handler{motionMeta: m})
+	attach(n, &handler{motionMeta: m})
 }
 
 func handlerOf(n *kit.Node) *handler {
@@ -431,259 +419,171 @@ func handlerOf(n *kit.Node) *handler {
 	return h
 }
 
-// Bind installs the ui event dispatcher on ctx. Calling it while bound
-// only makes sure the dispatcher is active.
-// Bind must run before the window loop starts, on the loop's thread;
-// Unbind follows the same rule.
+// Bind installs the context-level dispatcher (menu callables and
+// hotkeys). Component callbacks ride their node's On handler, so Bind is
+// only needed for those.
 func Bind(ctx *kit.Context) {
 	if ctx == nil {
 		return
 	}
-	boundMu.Lock()
-	if b, ok := bindings[ctx]; ok {
-		b.active = true
-		boundMu.Unlock()
-		return
-	}
-	b := &binding{active: true, prev: ctx.Host.Emit}
-	bindings[ctx] = b
-	ctx.Host.Emit = func(n *kit.Node, kind int, ref any, a, c float64) {
-		boundMu.Lock()
-		active := b.active
-		boundMu.Unlock()
-		if active {
-			dispatch(n, kind, ref, a, c)
-		}
-		if b.prev != nil {
-			b.prev(n, kind, ref, a, c)
-		}
-	}
-	boundMu.Unlock()
+	ctx.On = dispatchContext
+	ctx.Events = true
 }
 
-// Unbind stops event delivery for ctx and drops it from the registry.
-// A window host installed after Bind keeps the inactive forwarder in
-// its chain; bind again to resume.
+// Unbind stops context-level event delivery for ctx.
 func Unbind(ctx *kit.Context) {
 	if ctx == nil {
 		return
 	}
-	boundMu.Lock()
-	if b, ok := bindings[ctx]; ok {
-		b.active = false
-		delete(bindings, ctx)
-	}
-	boundMu.Unlock()
+	ctx.On = nil
+	ctx.Events = false
 }
 
-func dispatch(n *kit.Node, kind int, ref any, a, b float64) {
-	if kind == kit.EvCall {
-		// a Bind hotkey or a menu item's Ref is the callable itself
-		switch fn := ref.(type) {
+// dispatchContext handles the events that carry no node: a menu item or
+// a hotkey invoking a callable.
+func dispatchContext(e kit.Event) {
+	if c, ok := e.(kit.CallEvent); ok {
+		switch fn := c.Fn.(type) {
 		case func():
 			if fn != nil {
 				fn()
 			}
 		case func(any):
 			if fn != nil {
-				fn(n)
+				fn(c.N)
 			}
 		}
 	}
-	if kind == kit.EvArea && n != nil && n.Type() == "area" {
-		if s := kit.ScreenOf(n); s != nil {
-			if sh := handlerOf(s); sh != nil && sh.area != nil {
-				sh.area(n, int(a), int(b))
-			}
-		}
-	}
-	h := handlerOf(n)
+}
+
+// dispatch runs the node's typed event through its component callbacks.
+func dispatch(h *handler, e kit.Event) {
 	if h == nil {
 		return
 	}
-	switch kind {
-	case kit.EvClick:
+	switch ev := e.(type) {
+	case kit.ClickEvent:
 		if h.click != nil {
 			h.click()
 		}
-	case kit.EvChange:
+	case kit.ChangeEvent:
 		if h.change != nil {
-			h.change(n)
+			h.change(ev.N)
 		}
 		if h.changeArgs != nil {
-			h.changeArgs(n, a, b)
+			h.changeArgs(ev.N, ev.A, ev.B)
 		}
 		if h.toggle != nil {
-			h.toggle(a != 0)
+			h.toggle(ev.A != 0)
 		}
-	case kit.EvToggle:
-		if a < 0 && h.pin != nil {
-			h.pin(b != 0)
+	case kit.ToggleEvent:
+		if ev.Column < 0 && h.pin != nil {
+			h.pin(ev.On)
 			break
 		}
-		// real toggle columns mirror into the item; a = -1 is expand/collapse
-		// and must not flip the last column
-		if a >= 0 {
-			if item := itemOfRef(ref); item != nil {
-				if item.Toggles == nil {
-					item.Toggles = map[string]bool{}
+		// real toggle columns mirror into the item; Column -1 is
+		// expand/collapse and must not flip the last column
+		if ev.Column >= 0 {
+			if it := itemOfRef(ev.Item); it != nil {
+				if it.Toggles == nil {
+					it.Toggles = map[string]bool{}
 				}
-				item.Toggles[colName(treeColumnsOf(n), int(a))] = b != 0
+				it.Toggles[colName(treeColumnsOf(ev.N), ev.Column)] = ev.On
 			}
 		}
 		if h.treeToggle != nil {
-			h.treeToggle(n, ref, int(a), b != 0)
+			h.treeToggle(ev.N, ev.Item, ev.Column, ev.On)
 		}
-	case kit.EvMove:
+	case kit.MoveEvent:
 		if h.move != nil {
-			h.move(int(a), int(b))
+			h.move(ev.From, ev.To)
 		}
-	case kit.EvRename:
+	case kit.RenameEvent:
 		if h.rename != nil {
-			i := int(a)
-			h.rename(n, i, eventText(n, i))
+			h.rename(ev.N, ev.Row, ev.Text)
 		}
-	case kit.EvActivate:
+	case kit.ActivateEvent:
 		if h.activate != nil {
-			h.activate(n, int(a))
+			h.activate(ev.N, ev.Index)
 		}
-	case kit.EvSubmit:
+	case kit.SubmitEvent:
 		if h.submit != nil {
-			h.submit(n, a, b)
+			h.submit(ev.N, ev.A, ev.B)
 		}
-	case kit.EvBrowse:
+	case kit.BrowseEvent:
 		if h.browse != nil {
-			h.browse(n)
+			h.browse(ev.N)
 		}
-	case kit.EvView:
+	case kit.ViewEvent:
 		if h.view != nil {
-			h.view(n)
+			h.view(ev.N)
 		}
-	case kit.EvScroll:
+	case kit.ScrollEvent:
 		if h.scroll != nil {
-			h.scroll(n, int(a), b)
+			h.scroll(ev.N, ev.Mode, ev.Amount)
 		}
-	case kit.EvConfigure:
+	case kit.ConfigureEvent:
 		if h.configure != nil {
-			h.configure(n, int(a), int(b))
+			h.configure(ev.N, ev.W, ev.H)
 		}
-	case kit.EvArea:
+	case kit.AreaEvent:
 		if h.area != nil {
-			h.area(n, int(a), int(b))
+			h.area(ev.N, ev.A, ev.B)
 		}
-	case kit.EvResize:
+	case kit.ResizeEvent:
 		if h.resize != nil {
-			h.resize(n, int(a), b != 0)
+			h.resize(ev.N, ev.Side, ev.Active)
 		}
-	case kit.EvGesture:
+	case kit.GestureEvent:
 		if h.gesture != nil {
-			h.gesture(n, gestureKind(ref), a)
+			h.gesture(ev.N, ev.Kind, float64(ev.Amount))
 		}
-	case kit.EvKey:
-		if h.key != nil && n != nil {
-			text, keysym := splitRaw(ref, "\t")
-			h.key(n, text, keysym, int(a))
+	case kit.KeyEvent:
+		if ev.Down {
+			if h.key != nil {
+				h.key(ev.N, ev.Text, ev.Keysym, ev.Mods)
+			}
+			break
 		}
-	case kit.EvWheel:
+		if h.keyRelease != nil {
+			h.keyRelease(ev.N, ev.Keysym, ev.Mods)
+		}
+	case kit.KeyReleaseEvent:
+		if h.keyRelease != nil {
+			h.keyRelease(ev.N, ev.Keysym, ev.Mods)
+		}
+	case kit.WheelEvent:
 		if h.wheel != nil {
-			h.wheel(n, a, rawMods(ref))
+			h.wheel(ev.N, ev.Delta, ev.Mods)
 		}
-	case kit.EvPress:
-		if h.press != nil {
-			mods, button := rawParts(ref)
-			h.press(n, mods, button, int(a), int(b))
-		}
-	case kit.EvRelease:
-		if h.release != nil {
-			mods, button := rawParts(ref)
-			h.release(n, mods, button, int(a), int(b))
-		}
-	case kit.EvDouble:
-		if h.double != nil {
-			mods, button := rawParts(ref)
-			h.double(n, mods, button, int(a), int(b))
-		}
-	case kit.EvMotion:
-		if h.motion != nil {
-			mods, _ := rawParts(ref)
-			h.motion(n, mods, int(a), int(b))
-		}
-	case kit.EvEnter:
-		if h.enter != nil {
-			mods, _ := rawParts(ref)
-			h.enter(n, mods)
-		}
-	case kit.EvLeave:
-		if h.leave != nil {
-			mods, _ := rawParts(ref)
-			h.leave(n, mods)
-		}
-	case kit.EvKeyRelease:
-		if h.keyRelease != nil && n != nil {
-			_, keysym := splitRaw(ref, "\t")
-			h.keyRelease(n, keysym, int(a))
+	case kit.PointerEvent:
+		switch ev.Kind {
+		case kit.EvPress:
+			if h.press != nil {
+				h.press(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+			}
+		case kit.EvRelease:
+			if h.release != nil {
+				h.release(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+			}
+		case kit.EvDouble:
+			if h.double != nil {
+				h.double(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+			}
+		case kit.EvMotion:
+			if h.motion != nil {
+				h.motion(ev.N, ev.Mods, ev.X, ev.Y)
+			}
+		case kit.EvEnter:
+			if h.enter != nil {
+				h.enter(ev.N, ev.Mods)
+			}
+		case kit.EvLeave:
+			if h.leave != nil {
+				h.leave(ev.N, ev.Mods)
+			}
 		}
 	}
-}
-
-// eventText is the text a rename reports: a tree row's label or the
-// list item already renamed in the node.
-func eventText(n *kit.Node, index int) string {
-	if n == nil {
-		return ""
-	}
-	if n.Type() == "tree" {
-		if it := kit.TreeRow(n, index); it != nil {
-			return it.Label()
-		}
-		return ""
-	}
-	if index >= 0 && index < len(n.Items.V) {
-		return n.Items.V[index]
-	}
-	return ""
-}
-
-// splitRaw is the "text\tkeysym" raw-key ref.
-func splitRaw(ref any, sep string) (string, string) {
-	s, _ := ref.(string)
-	if i := strings.Index(s, sep); i >= 0 {
-		return s[:i], s[i+len(sep):]
-	}
-	return "", s
-}
-
-// rawMods is the first field of a raw event's ref ("mods button ...").
-func rawMods(ref any) int {
-	s, _ := ref.(string)
-	if f := strings.Fields(s); len(f) > 0 {
-		v, _ := strconv.Atoi(f[0])
-		return v
-	}
-	return 0
-}
-
-// rawParts is a raw pointer event's "mods button" ref.
-func rawParts(ref any) (mods, button int) {
-	s, _ := ref.(string)
-	f := strings.Fields(s)
-	if len(f) > 0 {
-		mods, _ = strconv.Atoi(f[0])
-	}
-	if len(f) > 1 {
-		button, _ = strconv.Atoi(f[1])
-	}
-	return mods, button
-}
-
-// gestureKind is EvGesture's ref "mods kind x y" -> kind.
-func gestureKind(ref any) int {
-	s, _ := ref.(string)
-	if f := strings.Fields(s); len(f) > 1 {
-		v, _ := strconv.Atoi(f[1])
-		return v
-	}
-	return 0
 }
 
 // Replace puts new where old is among parent's children and returns new,

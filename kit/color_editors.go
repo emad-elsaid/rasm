@@ -147,7 +147,7 @@ func rampPosAt(n *Node, x int) float32 {
 	return clampf(float32(x-n.X)/float32(maxi(1, n.W)), 0, 1)
 }
 
-func rampPress(n *Node, e *Event) int {
+func rampPress(n *Node, e *InputEvent) int {
 	d := rampOf(n)
 	pos := rampPosAt(n, e.X)
 	if EvCtrl(e) || d.n == 0 { // Ctrl+click: add a stop
@@ -166,7 +166,7 @@ func rampPress(n *Node, e *Event) int {
 	return 1
 }
 
-func rampDrag(n *Node, e *Event) int {
+func rampDrag(n *Node, e *InputEvent) int {
 	d := rampOf(n)
 	if d.drag < 0 {
 		return 0
@@ -180,12 +180,12 @@ func rampDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func rampRelease(n *Node, e *Event) int {
+func rampRelease(n *Node, e *InputEvent) int {
 	rampOf(n).drag = -1
 	return 1
 }
 
-func rampKey(n *Node, e *Event) int {
+func rampKey(n *Node, e *InputEvent) int {
 	if (keysymIs(e.Keysym, "Delete") || keysymIs(e.Keysym, "x")) && !EvCtrl(e) {
 		rampRemove(n)
 		return 1
@@ -441,7 +441,7 @@ func curveChanged(n *Node) {
 	emit(n, EvChange, nil, float64(curveOf(n).channel), 0)
 }
 
-func curvePress(n *Node, e *Event) int {
+func curvePress(n *Node, e *InputEvent) int {
 	d := curveOf(n)
 	ch := d.channel
 	near := -1
@@ -478,7 +478,7 @@ func curvePress(n *Node, e *Event) int {
 	return 1
 }
 
-func curveDrag(n *Node, e *Event) int {
+func curveDrag(n *Node, e *InputEvent) int {
 	d := curveOf(n)
 	if d.drag < 0 {
 		return 0
@@ -495,7 +495,7 @@ func curveDrag(n *Node, e *Event) int {
 	return 1
 }
 
-func curveRelease(n *Node, e *Event) int {
+func curveRelease(n *Node, e *InputEvent) int {
 	curveOf(n).drag = -1
 	return 1
 }
@@ -511,7 +511,7 @@ func curveRemoveSelected(n *Node) {
 	}
 }
 
-func curveKey(n *Node, e *Event) int {
+func curveKey(n *Node, e *InputEvent) int {
 	if (keysymIs(e.Keysym, "Delete") || keysymIs(e.Keysym, "x")) && !EvCtrl(e) {
 		curveRemoveSelected(n)
 		return 1
@@ -680,7 +680,7 @@ func normalGeom(n *Node) (cx, cy, r float32) {
 	return
 }
 
-func normalAim(n *Node, e *Event) int {
+func normalAim(n *Node, e *InputEvent) int {
 	cx, cy, r := normalGeom(n)
 	nx := (float32(e.X) - cx) / r
 	ny := -(float32(e.Y) - cy) / r

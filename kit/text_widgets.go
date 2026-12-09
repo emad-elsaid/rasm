@@ -46,12 +46,12 @@ func textFinish(n *Node, confirm bool) {
 
 // textX is text_x. The HTML branch (e->lx - hp(4.0f)) is deferred with
 // the HTML look.
-func textX(n *Node, e *Event) float32 {
+func textX(n *Node, e *InputEvent) float32 {
 	return float32(e.Lx - Pad() - textInset(n))
 }
 
 // textPress is text_press.
-func textPress(n *Node, e *Event) int {
+func textPress(n *Node, e *InputEvent) int {
 	if n.Edit == nil {
 		beginEdit(n, n.Text, false)
 	}
@@ -61,7 +61,7 @@ func textPress(n *Node, e *Event) int {
 }
 
 // textDbl is text_dbl.
-func textDbl(n *Node, e *Event) int {
+func textDbl(n *Node, e *InputEvent) int {
 	if n.Edit == nil {
 		return textPress(n, e)
 	}
@@ -71,7 +71,7 @@ func textDbl(n *Node, e *Event) int {
 }
 
 // textDrag is text_drag.
-func textDrag(n *Node, e *Event) int {
+func textDrag(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
 		nodeRD(n).TeDrag(n.Edit, textX(n, e))
 		invalidate(n)
@@ -80,7 +80,7 @@ func textDrag(n *Node, e *Event) int {
 }
 
 // textKey is text_key.
-func textKey(n *Node, e *Event) int {
+func textKey(n *Node, e *InputEvent) int {
 	if n.Edit == nil {
 		if ValueKey(n, e) {
 			return 1
@@ -207,7 +207,7 @@ func truncateLabel(s string, size int) string {
 }
 
 // keyLabel is key_label: Blender-style key text, e.g. "Ctrl Shift A".
-func keyLabel(e *Event, size int) string {
+func keyLabel(e *InputEvent, size int) string {
 	var b strings.Builder
 	if EvCtrl(e) {
 		b.WriteString("Ctrl ")
@@ -260,7 +260,7 @@ func hotkeyActivate(n *Node) {
 }
 
 // hotkeyPress is hotkey_press.
-func hotkeyPress(n *Node, e *Event) int {
+func hotkeyPress(n *Node, e *InputEvent) int {
 	if n.DragMode != 99 {
 		hotkeyActivate(n)
 	}
@@ -274,7 +274,7 @@ func hotkeyFinish(n *Node, confirm bool) {
 }
 
 // hotkeyKey is hotkey_key.
-func hotkeyKey(n *Node, e *Event) int {
+func hotkeyKey(n *Node, e *InputEvent) int {
 	if n.DragMode != 99 {
 		if ValueKey(n, e) {
 			return 1

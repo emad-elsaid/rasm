@@ -384,7 +384,7 @@ func screenHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func screenMove(n *Node, e *Event) int {
+func screenMove(n *Node, e *InputEvent) int {
 	// the area under the pointer gets the brighter outline
 	screen := screenDataOf(n)
 	x, y := spaceFromWindow(n, e.X, e.Y)
