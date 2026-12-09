@@ -215,16 +215,16 @@ func areaScreen(n *Node) *Node {
 }
 
 // uiHeaderOffset is UI_HEADER_OFFSET: 8 * scale (USER_AREA_CORNER_HANDLE off).
-func uiHeaderOffset() float32 { return 8 * scaleFac }
+func uiHeaderOffset() float32 { return 8 * settingsNow().scale }
 
 // editorRadius is EDITORRADIUS.
-func editorRadius() float32 { return 6 * scaleFac }
+func editorRadius() float32 { return 6 * settingsNow().scale }
 
 // borderPadding is BORDERPADDING.
-func borderPadding() float32 { return uBorderWidth*scaleFac + 3*scaleFac }
+func borderPadding() float32 { return uBorderWidth*settingsNow().scale + 3*settingsNow().scale }
 
 // edgeAlignTolerance is EDGE_ALIGN_TOLERANCE.
-func edgeAlignTolerance() float32 { return 7 * scaleFac }
+func edgeAlignTolerance() float32 { return 7 * settingsNow().scale }
 
 // -- screen -----------------------------------------------------------
 
@@ -574,9 +574,9 @@ func (rd *Renderer) areaMeasure(n *Node) (int, int) {
 		} else if !regionIsHidden(r) && !r.Overlap && r.Alignment != RgnAlignFloat {
 			if r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight {
 				if r.SizeX > 1 {
-					sideW += int(float32(r.SizeX) * scaleFac)
+					sideW += int(float32(r.SizeX) * settingsNow().scale)
 				} else {
-					sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * scaleFac)
+					sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * settingsNow().scale)
 				}
 			} else if regionTypeInfo(r.Type).FixedHeight {
 				sideH += screenHeadersize()

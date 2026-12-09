@@ -104,7 +104,19 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 // Layout is the frame's layout pass: arrange the root (and header),
 // then damage every moved rect. The C does this in bk_window_* frame
 // loops; here it is one call a host makes after a relayout request.
+// adoptTheme takes a process-wide theme change on this context's own
+// goroutine; the setter only publishes an immutable snapshot.
+func (ctx *Context) adoptTheme() {
+	if gen := ThemeGen(); !ctx.ThemePinned && ctx.themeSeen != int32(gen) {
+		ctx.Theme = ActiveTheme()
+		ctx.themeSeen = int32(gen)
+		ctx.LayoutDirty = true
+		ctx.FullDirty = true
+	}
+}
+
 func (ctx *Context) Layout() {
+	ctx.adoptTheme()
 	if !ctx.LayoutDirty {
 		return
 	}

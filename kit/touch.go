@@ -272,8 +272,8 @@ func (ctx *Context) touchFlingStart(tMS float64) {
 	if !ok {
 		return // it rested before lifting
 	}
-	fx := flingStart(&t.FlingX, vx, scaleFac)
-	fy := flingStart(&t.FlingY, vy, scaleFac)
+	fx := flingStart(&t.FlingX, vx, settingsNow().scale)
+	fy := flingStart(&t.FlingY, vy, settingsNow().scale)
 	if !fx && !fy {
 		return
 	}
@@ -299,7 +299,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
-		slop := float32(touchSlopDP) * scaleFac
+		slop := float32(touchSlopDP) * settingsNow().scale
 		vtAdd(&t.VT, tMS, c.x, c.y)
 		if dx*dx+dy*dy <= slop*slop {
 			return 0

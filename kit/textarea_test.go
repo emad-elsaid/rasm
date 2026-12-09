@@ -247,7 +247,7 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	sx := ta.X + Pad() + int(testRD.TextWidth("  ", false))
 	sy := ta.Y + Pad()/2 + taLineH()/2
 	sel := pixel(testRD.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, activeTheme.Selection)
+	want := blendBytes([4]uint8{24, 24, 24}, ActiveTheme().Selection)
 	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
 	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
 	require.InDelta(t, int(want[2]), int(byte(sel)), 1)

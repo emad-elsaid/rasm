@@ -355,7 +355,7 @@ func TestCurveDraw(t *testing.T) {
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Class.Draw(testRD, curve)
 
-	back := RGBA(activeTheme.Curve.Inner)
+	back := RGBA(ActiveTheme().Curve.Inner)
 	// above the identity curve is the backdrop, below it the fill
 	above := pixel(r, 40, 40)
 	below := pixel(r, 190, 150)

@@ -770,8 +770,8 @@ func pieRdirVec(rdir int) [2]float32 {
 	return [2]float32{float32(math.Cos(a)), float32(math.Sin(a))}
 }
 
-func pieRadius() float32    { return 100 * scaleFac } // U.pie_menu_radius * UI_SCALE_FAC
-func pieThreshold() float32 { return 12 * scaleFac }  // U.pie_menu_threshold * UI_SCALE_FAC
+func pieRadius() float32    { return 100 * settingsNow().scale } // U.pie_menu_radius * UI_SCALE_FAC
+func pieThreshold() float32 { return 12 * settingsNow().scale }  // U.pie_menu_threshold * UI_SCALE_FAC
 
 // pieItemRect is LayoutRadial::resolve_impl: buttons 1.5 units tall and
 // 1.5 units wider, on the pie radius; edges align to the circle.
@@ -1078,7 +1078,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 	var c [4]float32
 	// draw_pie_center: ring between the threshold and threshold + 7,
 	// the pointer direction's sector in inner_sel, outline circles.
-	rIn, rOut := pieThreshold(), (12+7)*scaleFac
+	rIn, rOut := pieThreshold(), (12+7)*settingsNow().scale
 	c = RGBA(rd.Theme.PieMenu.Inner)
 	rd.pieDrawDisk(pd.cx, pd.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 	if pd.dirValid {
@@ -1102,7 +1102,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 	if pd.menu.title != "" {
 		// LayoutRootPieMenu: the title bottom at threshold + 9 above the center
 		tw := rd.TextWidth(pd.menu.title, false) + 2*float32(Pad())
-		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*scaleFac-uu), int(tw), int(uu))
+		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*settingsNow().scale-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, CnrAll)
 		rd.TextIn(tr, pd.menu.title, rd.Theme.MenuBack.Text, AlignCenter, false)
 	}
@@ -1143,9 +1143,9 @@ func (rd *Renderer) pieDraw(n *Node) {
 			if it.Enabled == 0 {
 				alpha = 0.5
 			}
-			rd.Icon(it.Icon, x0+4*scaleFac+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+			rd.Icon(it.Icon, x0+4*settingsNow().scale+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 			tr := r
-			tr.Xmin = int(x0 + is + 2*scaleFac)
+			tr.Xmin = int(x0 + is + 2*settingsNow().scale)
 			rd.TextIn(tr, it.Text, w.Text, AlignCenter, false)
 		} else {
 			rd.TextIcon(r, it.Text, it.Icon, w.Text, AlignCenter, it.Enabled != 0)

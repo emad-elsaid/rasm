@@ -78,8 +78,8 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(floorf(4*scaleFac + 0.5))
-	padText := int(floorf(6*scaleFac+0.5)) + 2*max(1, int(scaleFac+0.5))
+	pad := int(floorf(4*settingsNow().scale + 0.5))
+	padText := int(floorf(6*settingsNow().scale+0.5)) + 2*max(1, int(settingsNow().scale+0.5))
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(s), r.Xmin)
@@ -155,13 +155,13 @@ func TestAreaHeaderLayout(t *testing.T) {
 	gap := iround(0.2 * float32(Unit()))
 	w1, _ := Natural(b1, testRD)
 	w2, _ := Natural(b2, testRD)
-	require.Equal(t, iround(8*scaleFac)*2+w1+w2+2*gap, w)
+	require.Equal(t, iround(8*settingsNow().scale)*2+w1+w2+2*gap, w)
 	require.Equal(t, headerH(), hh)
-	require.Equal(t, iround(26*scaleFac), headerH())
+	require.Equal(t, iround(26*settingsNow().scale), headerH())
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	testRD.areaheaderArrange(h)
-	ofs := iround(8 * scaleFac)
+	ofs := iround(8 * settingsNow().scale)
 	y := h.Y + (h.H-Unit())/2
 	require.Equal(t, h.X+ofs, b1.X)
 	require.Equal(t, y, b1.Y)

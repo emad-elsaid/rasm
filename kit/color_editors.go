@@ -581,7 +581,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 	}
 	ch := d.channel
 	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
-	pointSize := fmaxf(2*Px(), fminf(6*scaleFac, 20))
+	pointSize := fmaxf(2*Px(), fminf(6*settingsNow().scale, 20))
 	pt := RGBA(wc.Text)
 	ptSel := RGBA(wc.TextSel)
 	pt[3] = 1

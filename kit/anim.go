@@ -6,23 +6,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "math"
+import (
+	"math"
+	"sync/atomic"
+)
 
 const (
 	maxAnim       = 32   // BK_MAX_ANIM
 	animationTime = 0.30 // ANIMATION_TIME
 )
 
-var animationsOn = true
+var animationsOn atomic.Bool
+
+func init() { animationsOn.Store(true) }
 
 // SetAnimations is BK_set_animations.
 func SetAnimations(on bool) {
-	animationsOn = on
+	animationsOn.Store(on)
 	AnimSetReducedMotion(!on) // BK_set_animations pairs the two
 }
 
 // AnimationsEnabled is bk_animations_enabled.
-func AnimationsEnabled() bool { return animationsOn }
+func AnimationsEnabled() bool { return animationsOn.Load() }
 
 func animTarget(n *Node) float32 {
 	if n.Class.CanAnimTarget() {
@@ -36,7 +41,7 @@ func animTarget(n *Node) float32 {
 
 // animStart is bk_anim_start.
 func (ctx *Context) animStart(n *Node) {
-	if ctx == nil || !animationsOn {
+	if ctx == nil || !animationsOn.Load() {
 		n.Anim = animTarget(n)
 		return
 	}

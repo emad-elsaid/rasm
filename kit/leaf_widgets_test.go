@@ -135,10 +135,10 @@ func TestProgressDrawsBar(t *testing.T) {
 	p.Factor = 0.5
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
 	p.Class.Draw(testRD, p)
-	fill := RGBA(activeTheme.Progress.Item)
+	fill := RGBA(ActiveTheme().Progress.Item)
 	px := pixel(r, 10, 10)
 	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
-	track := RGBA(activeTheme.Progress.Inner)
+	track := RGBA(ActiveTheme().Progress.Inner)
 	px = pixel(r, 90, 10)
 	require.InDelta(t, track[2], float64(px&0xFF)/255, 0.02, "the right half is the track")
 }

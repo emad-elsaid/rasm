@@ -70,7 +70,7 @@ func taIns(n *Node, side int) int {
 }
 
 // hpx is bk_hpx: CSS px to device px.
-func hpx(css float32) float32 { return css * scaleFac }
+func hpx(css float32) float32 { return css * settingsNow().scale }
 
 // taData is TAR(n).
 func taData(n *Node) *textareaData {
@@ -709,7 +709,7 @@ func (rd *Renderer) taTextF(x, baseline float32, s string, c [4]float32) {
 	if s == "" || c[3] <= 0 {
 		return
 	}
-	rd.R.SetFont(fontFamily, 0)
+	rd.R.SetFont(settingsNow().fontFamily, 0)
 	px := floorf(x + 0.5)
 	py := floorf(baseline + 0.5)
 	shadow := 0

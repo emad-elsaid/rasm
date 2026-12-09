@@ -126,7 +126,7 @@ func TestDrawWidgetButtonStates(t *testing.T) {
 	})
 	require.NotEqual(t, plain, hover)
 	require.NotEqual(t, plain, disabled)
-	require.Equal(t, packed(activeTheme.Regular.InnerSel), selected)
+	require.Equal(t, packed(ActiveTheme().Regular.InnerSel), selected)
 }
 
 func TestDrawWidgetCheckboxChecked(t *testing.T) {
@@ -156,13 +156,13 @@ func TestDrawWidgetProgressFill(t *testing.T) {
 		Kind: WidgetKindProgress, Corners: CnrAll,
 		Rect: [4]float32{20, 20, 100, 32}, Value: 0.5,
 	}, nil)
-	require.Equal(t, packed(activeTheme.Progress.Item), pixel(r, 35, 36))
-	require.Equal(t, packed(activeTheme.Progress.Inner), pixel(r, 100, 36))
+	require.Equal(t, packed(ActiveTheme().Progress.Item), pixel(r, 35, 36))
+	require.Equal(t, packed(ActiveTheme().Progress.Inner), pixel(r, 100, 36))
 }
 
 func TestDrawWidgetTabCorners(t *testing.T) {
 	SetScale(1)
-	inner := packed(activeTheme.Tab.Inner)
+	inner := packed(ActiveTheme().Tab.Inner)
 	r := drawRig(160, 90)
 	testFrame(r).DrawWidget(&WidgetSpec{
 		Kind: WidgetKindTab, Corners: CnrTL | CnrTR,

@@ -140,15 +140,22 @@ func TestThemeSwitch(t *testing.T) {
 }
 
 func TestThemeEnvInit(t *testing.T) {
-	oldTheme, oldName, oldLight := activeTheme, themeName, themeLight
-	oldMarked, oldDef := themeMarked, activeDef
+	oldTheme, oldName, oldLight := ActiveTheme(), ThemeName(), ThemeIsLight()
+	oldMarked, oldDef := themeMarked.Load(), activeDef
 	defer func() {
-		activeTheme, themeName, themeLight = oldTheme, oldName, oldLight
-		themeMarked, activeDef = oldMarked, oldDef
+		setActiveTheme(*oldTheme)
+		setThemeName(oldName)
+		themeLight.Store(oldLight)
+		themeMarked.Store(oldMarked)
+		activeDef = oldDef
 	}()
 	reset := func(env string) *Context {
 		t.Setenv("BUI_THEME", env)
-		themeMarked, activeTheme, themeName, themeLight, activeDef = false, DarkTheme, "dark", false, nil
+		themeMarked.Store(false)
+		setActiveTheme(DarkTheme)
+		setThemeName("dark")
+		themeLight.Store(false)
+		activeDef = nil
 		ctx := NewContext(NewNode("column"))
 		t.Cleanup(ctx.Free)
 		return ctx
@@ -173,8 +180,11 @@ func TestThemeEnvInit(t *testing.T) {
 
 	// an explicit SetTheme wins over the environment
 	t.Setenv("BUI_THEME", "light")
-	themeMarked = false
-	activeTheme, themeName, themeLight, activeDef = DarkTheme, "dark", false, nil
+	themeMarked.Store(false)
+	setActiveTheme(DarkTheme)
+	setThemeName("dark")
+	themeLight.Store(false)
+	activeDef = nil
 	require.NoError(t, SetTheme("dark"))
 	ctx := NewContext(NewNode("column"))
 	t.Cleanup(ctx.Free)

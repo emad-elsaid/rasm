@@ -373,9 +373,9 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 	if alignment == RgnAlignFloat {
 		prefSizeX = naturalW
 	} else if region.SizeX > 1 {
-		prefSizeX = int(scaleFac * (float32(region.SizeX) + 0.5))
+		prefSizeX = int(settingsNow().scale * (float32(region.SizeX) + 0.5))
 	} else {
-		prefSizeX = int(scaleFac * float32(info.PrefSizeX))
+		prefSizeX = int(settingsNow().scale * float32(info.PrefSizeX))
 	}
 	var prefSizeY int
 	if info.FixedHeight {
@@ -383,9 +383,9 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 	} else if alignment == RgnAlignFloat {
 		prefSizeY = naturalH
 	} else if region.SizeY > 1 {
-		prefSizeY = int(scaleFac * (float32(region.SizeY) + 0.5))
+		prefSizeY = int(settingsNow().scale * (float32(region.SizeY) + 0.5))
 	} else {
-		prefSizeY = int(scaleFac * float32(info.PrefSizeY))
+		prefSizeY = int(settingsNow().scale * float32(info.PrefSizeY))
 	}
 
 	if isHidden {
@@ -446,9 +446,9 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 		if prefSizeX == 0 {
 			region.Flag |= RgnFlagTooSmall
 		} else if width < prefSizeX {
-			min := int(scaleFac * float32(uiToolbarWidth))
+			min := int(settingsNow().scale * float32(uiToolbarWidth))
 			if info.CategoryTabs {
-				min = int(scaleFac * float32(uiPanelCategoryMinSnap))
+				min = int(settingsNow().scale * float32(uiPanelCategoryMinSnap))
 			}
 			if width > min {
 				region.WinRct = *winrct // adjust width to fit
@@ -456,7 +456,7 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 				winrct.Sanitize()
 			} else if info.CategoryTabs {
 				// Too narrow for content so show only the category tabs.
-				catMin := int(float32(uiPanelCategoryMinWidth) * scaleFac)
+				catMin := int(float32(uiPanelCategoryMinWidth) * settingsNow().scale)
 				region.WinRct = *winrct
 				if alignment == RgnAlignRight {
 					region.WinRct.Xmin = region.WinRct.Xmax - catMin + 1
@@ -492,10 +492,10 @@ func (rd *Renderer) regionRectCalc(area *areaData, regions []*Node, index int, r
 	}
 	// If the region opened normally, store this for hide/reveal usage.
 	if region.WinX > 1 {
-		region.SizeX = int((float32(region.WinX) + 0.5) / scaleFac)
+		region.SizeX = int((float32(region.WinX) + 0.5) / settingsNow().scale)
 	}
 	if region.WinY > 1 {
-		region.SizeY = int((float32(region.WinY) + 0.5) / scaleFac)
+		region.SizeY = int((float32(region.WinY) + 0.5) / settingsNow().scale)
 	}
 	// exception for multiple overlapping regions on same spot
 	if region.Overlap && alignment != RgnAlignFloat {
@@ -537,9 +537,9 @@ func areaCalcTotrct(screenNode *Node, area *areaData, windowRect *Rect) {
 	} else {
 		screen := screenDataOf(screenNode)
 		// Padding around each area, except at window edges.
-		px := int(maxf(float32(uBorderWidth)*scaleFac, scaleFac))
+		px := int(maxf(float32(uBorderWidth)*settingsNow().scale, settingsNow().scale))
 		// Padding at window edges. Cannot be less than border width.
-		pxEdge := int(minf(scaleFac*2, float32(uBorderWidth)*scaleFac))
+		pxEdge := int(minf(settingsNow().scale*2, float32(uBorderWidth)*settingsNow().scale))
 		area.totrct.Xmin = area.v1.x
 		area.totrct.Xmax = area.v4.x
 		area.totrct.Ymin = area.v1.y
@@ -595,7 +595,7 @@ func areaAzoneInit(screenNode *Node, area *areaData) {
 	px := int(Px())
 	hs := screenHeadersize()
 	spotLeft := uiHeaderOffset()
-	spotRight := 8 * scaleFac
+	spotRight := 8 * settingsNow().scale
 	spotH := 0.6 * float32(Unit())
 	coords := [4][4]float32{
 		{float32(t.Xmin - px), float32(t.Ymin - px), float32(t.Xmin) + spotLeft, float32(t.Ymin + hs)},
@@ -625,13 +625,13 @@ func fullscreenAzoneInit(area *areaData, region *Region) {
 func regionAzoneEdge(az *aZone, region *Region) {
 	// Narrow regions like headers need a smaller hit-space.
 	isNarrow := regionIsHeaderAny(region.Type)
-	padOut := int(3 * scaleFac)
+	padOut := int(3 * settingsNow().scale)
 	if isNarrow {
-		padOut = int(2 * scaleFac)
+		padOut = int(2 * settingsNow().scale)
 	}
-	padIn := int(4 * scaleFac)
+	padIn := int(4 * settingsNow().scale)
 	if isNarrow {
-		padIn = int(1 * scaleFac)
+		padIn = int(1 * settingsNow().scale)
 	}
 	w := &region.WinRct
 	switch az.Edge {
@@ -823,7 +823,7 @@ func areaMaxRegionsize(area *areaData, scaleNode *Node, edge int) int {
 			dist -= region.WinY
 		}
 	}
-	dist = int(float32(dist) / scaleFac)
+	dist = int(float32(dist) / settingsNow().scale)
 	if scaleRegion.MaxSize > 0 {
 		dist = min(dist, scaleRegion.MaxSize)
 	}

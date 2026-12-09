@@ -15,7 +15,7 @@ import (
 
 func screenHeadersize() int {
 	// ED_area_headersize: accommodate widget and padding
-	return Unit() + int(scaleFac*headerPaddingY)
+	return Unit() + int(settingsNow().scale*headerPaddingY)
 }
 
 // screenWindowRect is screen_window_rect.
@@ -207,8 +207,8 @@ func areaGetorientation(saA, saB *areaData) int {
 	return dirNone
 }
 
-func areaJointolenceX() float32 { return areaMinX * scaleFac }
-func areaJointolenceY() float32 { return headerYUnscaled * scaleFac }
+func areaJointolenceX() float32 { return areaMinX * settingsNow().scale }
+func areaJointolenceY() float32 { return headerYUnscaled * settingsNow().scale }
 
 func dirIsVertical(dir int) bool   { return dir == dirN || dir == dirS }
 func dirIsHorizontal(dir int) bool { return dir == dirW || dir == dirE }

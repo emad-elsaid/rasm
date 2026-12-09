@@ -103,7 +103,8 @@ for you.
 A context is single-goroutine: touch its tree, run its input and call
 `ctx.Render` from one goroutine (the window loop owns it for you). Different
 contexts are independent and may render concurrently — shared caches (fonts,
-icons, images, the animation clock) are synchronized. That does not make
+icons, images, the animation clock) are synchronized, and global theme/scale/
+font changes are published as snapshots that each frame adopts. That does not make
 mutating one context's tree from another goroutine safe; use the loop, a
 timer, or a command queue.
 

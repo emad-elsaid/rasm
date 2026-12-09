@@ -69,12 +69,12 @@ func TestPanelDrawsBackdrop(t *testing.T) {
 
 	// the header is the theme's panel header color
 	hp := pixel(r, p.X+p.W-20, p.Y+4)
-	hc := RGBA(activeTheme.PanelHeader)
+	hc := RGBA(ActiveTheme().PanelHeader)
 	require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
 
 	// the open body is the panel back color
 	bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
-	bc := RGBA(activeTheme.PanelBack)
+	bc := RGBA(ActiveTheme().PanelBack)
 	require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
 }
 

@@ -14,10 +14,15 @@ import (
 // saveThemeState restores the active theme and registry around a test.
 func saveThemeState(t *testing.T) {
 	t.Helper()
-	theme, name, light, marked, def := activeTheme, themeName, themeLight, themeMarked, activeDef
+	theme, name, light := ActiveTheme(), ThemeName(), ThemeIsLight()
+	marked, def := themeMarked.Load(), activeDef
 	themes := append([]*themeDef(nil), registeredThemes...)
 	t.Cleanup(func() {
-		activeTheme, themeName, themeLight, themeMarked, activeDef = theme, name, light, marked, def
+		setActiveTheme(*theme)
+		setThemeName(name)
+		themeLight.Store(light)
+		themeMarked.Store(marked)
+		activeDef = def
 		registeredThemes = themes
 	})
 }

@@ -34,7 +34,7 @@ func screenAreaEdgeFromCursor(screenNode *Node, x, y int) (actedge *scrEdge, sa1
 	if actedge == nil {
 		return nil, nil, nil
 	}
-	borderWidth := int(4 * scaleFac)
+	borderWidth := int(4 * settingsNow().scale)
 	if screenGeomEdgeIsHorizontal(actedge) {
 		sa1 = screenFindAreaXY(screenNode, x, y+borderWidth)
 		sa2 = screenFindAreaXY(screenNode, x, y-borderWidth)
@@ -66,7 +66,7 @@ func areaMoveSetLimits(screenNode *Node, dirAxis int, bigger, smaller *int) {
 				*smaller = min(*smaller, y1)
 			}
 		} else {
-			x1 := area.WinX - int(areaMinX*scaleFac) - 1
+			x1 := area.WinX - int(areaMinX*settingsNow().scale) - 1
 			// if left or right edge selected, test width
 			if area.v1.editflag && area.v2.editflag {
 				*bigger = min(*bigger, x1)
@@ -363,13 +363,13 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	y := ey - sa2.totrct.Ymin
 	facX := float32(x) / float32(sa2.WinX)
 	facY := float32(y) / float32(sa2.WinY)
-	minX := int(2 * areaMinX * scaleFac)
-	minY := int(2 * headerYUnscaled * scaleFac)
+	minX := int(2 * areaMinX * settingsNow().scale)
+	minY := int(2 * headerYUnscaled * settingsNow().scale)
 
 	if screen.jd.dir == dirN || screen.jd.dir == dirS {
 		// Up or Down to immediate neighbor.
 		if ex <= sa1.totrct.Xmax && ex >= sa1.totrct.Xmin {
-			joinY := int(fminf(float32(sa2.WinY)*0.25, 5*headerYUnscaled*scaleFac))
+			joinY := int(fminf(float32(sa2.WinY)*0.25, 5*headerYUnscaled*settingsNow().scale))
 			if sa2.WinY < minY || (screen.jd.dir == dirN && y < joinY) ||
 				(screen.jd.dir == dirS && (sa2.WinY-y) < joinY) {
 				return dockNone
@@ -379,7 +379,7 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	if screen.jd.dir == dirW || screen.jd.dir == dirE {
 		// Left or Right to immediate neighbor.
 		if ey <= sa1.totrct.Ymax && ey >= sa1.totrct.Ymin {
-			joinX := int(fminf(float32(sa2.WinX)*0.25, 5*areaMinX*scaleFac))
+			joinX := int(fminf(float32(sa2.WinX)*0.25, 5*areaMinX*settingsNow().scale))
 			if sa2.WinX < minX || (screen.jd.dir == dirW && (sa2.WinX-x) < joinX) ||
 				(screen.jd.dir == dirE && x < joinX) {
 				return dockNone
@@ -390,8 +390,8 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	screen.jd.dir = dirNone
 	screen.jd.factor = 0.5
 
-	minFacX := 1.5 * areaMinX * scaleFac / float32(sa2.WinX)
-	minFacY := 1.5 * headerYUnscaled * scaleFac / float32(sa2.WinY)
+	minFacX := 1.5 * areaMinX * settingsNow().scale / float32(sa2.WinX)
+	minFacY := 1.5 * headerYUnscaled * settingsNow().scale / float32(sa2.WinY)
 
 	// if the area is narrow then there are only two docking targets.
 	if float32(sa2.WinX) < float32(minX*3) {
@@ -514,7 +514,7 @@ func areaJoinUpdateData(screenNode *Node, e *InputEvent) {
 	screen.jd.dir = dirNone
 	screen.jd.dockTarget = dockNone
 	if screen.jd.sa1 == area {
-		dragThreshold := int(20 * scaleFac)
+		dragThreshold := int(20 * settingsNow().scale)
 		screen.jd.sa2 = area
 		if !(abs(screen.jd.startX-x) > dragThreshold || abs(screen.jd.startY-y) > dragThreshold) {
 			// We haven't moved enough to start a split.
@@ -1138,7 +1138,7 @@ func regionScaleValidateSize(area *areaData) {
 		if edgeIsX(area.rmd.edge) {
 			size = &region.SizeX
 		}
-		maxsize := area.rmd.maxSize - int(float32(Unit())/scaleFac)
+		maxsize := area.rmd.maxSize - int(float32(Unit())/settingsNow().scale)
 		if *size > maxsize && maxsize > 0 {
 			*size = maxsize
 		}
@@ -1175,10 +1175,10 @@ func areaOpPress(areaNode *Node, e *InputEvent) int {
 	area.rmd.maxSize = areaMaxRegionsize(area, az.Region, area.rmd.edge)
 	// if not set we do now, otherwise it uses type
 	if region.SizeX == 0 {
-		region.SizeX = int(float32(region.WinX) / scaleFac)
+		region.SizeX = int(float32(region.WinX) / settingsNow().scale)
 	}
 	if region.SizeY == 0 {
-		region.SizeY = int(float32(region.WinY) / scaleFac)
+		region.SizeY = int(float32(region.WinY) / settingsNow().scale)
 	}
 	// A hidden region's saved size resets only once the user drags.
 	area.rmd.hiddenStart = region.Flag&RgnFlagHidden != 0
@@ -1211,7 +1211,7 @@ func areaOpDrag(areaNode *Node, e *InputEvent) int {
 	if area.rmd.edge == aeLeftToTopRight || area.rmd.edge == aeBottomToTopLeft {
 		delta = -delta
 	}
-	delta = int(float32(delta) / scaleFac) // region sizes now get multiplied
+	delta = int(float32(delta) / settingsNow().scale) // region sizes now get multiplied
 	size := &region.SizeY
 	if xAxis {
 		size = &region.SizeX

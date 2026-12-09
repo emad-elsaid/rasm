@@ -393,7 +393,7 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	r := drawRig(300, 30)
 	bar.Class.Draw(testRD, bar)
 	px := pixel(r, bar.W/2, bar.H/2)
-	require.Equal(t, RGBA(activeTheme.HeaderBg), RGBA(pixelRGB(px)))
+	require.Equal(t, RGBA(ActiveTheme().HeaderBg), RGBA(pixelRGB(px)))
 }
 
 func TestSwatchPressOpensTheColorPicker(t *testing.T) {
@@ -452,7 +452,7 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 	pp := ctx.Popups[0]
 	pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 	pp.Class.Draw(testRD, pp)
-	bg := RGBA(activeTheme.MenuBack.Inner)
+	bg := RGBA(ActiveTheme().MenuBack.Inner)
 	px := pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 	require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
 }

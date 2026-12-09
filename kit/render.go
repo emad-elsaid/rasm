@@ -46,6 +46,7 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 }
 
 func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
+	ctx.adoptTheme()
 	ctx.RD.BeginFrame(r, w, h)
 	ctx.Raster = r
 	ImageTick() // the C polls/tick images before the frame; waiters are damaged
@@ -188,7 +189,7 @@ func (ctx *Context) checkDamage(r *gpu.Raster, w, h int) {
 // ScrollerRects is bk_scroller_rects: the track and thumb of a scroller.
 func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	top, viewH := area.Ymin, area.H()
-	minW := 5*scaleFac + 2*Px()
+	minW := 5*settingsNow().scale + 2*Px()
 	maxW := 0.45*float32(Unit()) + 2*Px()
 	sw := int((maxW-minW)*(float32(alpha)/255.0) + minW)
 	xmax := area.Xmax - int(0.1*float32(Unit()))
@@ -197,7 +198,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 		return track, Rect{}
 	}
 	scroll = clampi(scroll, 0, contentH)
-	thumbMin := 30 * scaleFac
+	thumbMin := 30 * settingsNow().scale
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 	if t1-t0 < thumbMin {
@@ -250,7 +251,7 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 	} else if x > track.Xmax {
 		dx = x - track.Xmax
 	}
-	alpha := 1 - clampf(float32(dx)/(26*scaleFac), 0, 1)
+	alpha := 1 - clampf(float32(dx)/(26*settingsNow().scale), 0, 1)
 	if y < top {
 		alpha = 0
 	}

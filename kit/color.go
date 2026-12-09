@@ -376,9 +376,9 @@ func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
 	 * (20 px while pressed), outlines whose alpha follows the value. */
 	p := colorPickerOf(partPicker(part))
 	rgba := pickerRGBA(p)
-	radius := ((12.0 * scaleFac) + Px()) * 0.5
+	radius := ((12.0 * settingsNow().scale) + Px()) * 0.5
 	if part.Pressed() {
-		radius = ((20.0 * scaleFac) + Px()) * 0.5
+		radius = ((20.0 * settingsNow().scale) + Px()) * 0.5
 	}
 	v := p.hsv[2]
 	bg := [4]float32{0, 0, 0, v / 2}

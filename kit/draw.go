@@ -855,14 +855,14 @@ func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
 	px := Px()
 	rd.R.Shadow(float32(rect.Xmin)+px, float32(rect.Ymin)+px,
 		float32(rect.W())-2*px, float32(rect.H())-2*px, rad,
-		float32(rd.Theme.MenuShadowWidth)*scaleFac, rd.Theme.MenuShadowFac)
+		float32(rd.Theme.MenuShadowWidth)*settingsNow().scale, rd.Theme.MenuShadowFac)
 }
 
 // Checker is bk_checker: UI_ALPHA_CHECKER_DARK / LIGHT, 8 px cells.
 func (rd *Renderer) Checker(x, y, w, h float32) {
 	dark := [4]float32{100.0 / 255, 100.0 / 255, 100.0 / 255, 1}
 	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}
-	cell := floorf(8*scaleFac + 0.5)
+	cell := floorf(8*settingsNow().scale + 0.5)
 	rd.R.FillRect(x, y, w, h, dark)
 	for yy := y; yy < y+h; yy += cell {
 		row := int((yy - y) / cell)

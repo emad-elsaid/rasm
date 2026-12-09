@@ -820,17 +820,17 @@ func ThemeColor(key string) ([4]float32, bool) {
 		return zero, false
 	}
 	if slot, ok := shortThemeColorSlot(key); ok {
-		return RGBA(*themeColorPtr(&activeTheme, slot)), true
+		return RGBA(*themeColorPtr(activeTheme.Load(), slot)), true
 	}
 	if dot := strings.IndexByte(key, '.'); dot >= 0 {
 		if set, ok := shortThemeSet(key[:dot]); ok {
 			if field, ok := shortWColColor(key[dot+1:]); ok {
-				return RGBA(*wcolColor(themeWCol(&activeTheme, set), field)), true
+				return RGBA(*wcolColor(themeWCol(activeTheme.Load(), set), field)), true
 			}
 		}
 	}
 	if k := findThemeKey(key); k != nil && k.kind == tkColor {
-		return RGBA(*themeKeyColor(&activeTheme, k)), true
+		return RGBA(*themeKeyColor(activeTheme.Load(), k)), true
 	}
 	if e := themeCustomFind(activeDef, key); e != nil && e.isColor {
 		return RGBA(e.color), true
@@ -962,7 +962,7 @@ func shortWColColor(field string) (int, bool) {
 func ThemeNum(key string) (float64, bool) {
 	themeEnvInit()
 	if k := findThemeKey(key); k != nil {
-		return themeKeyGetNum(&activeTheme, k)
+		return themeKeyGetNum(activeTheme.Load(), k)
 	}
 	if e := themeCustomFind(activeDef, key); e != nil && !e.isColor {
 		return e.num, true
@@ -972,13 +972,15 @@ func ThemeNum(key string) (float64, bool) {
 
 // ThemeSetColor is BK_theme_set_color: set one active theme color.
 func ThemeSetColor(key string, c [4]float32) bool {
-	themeMarked = true
+	themeMarked.Store(true)
 	k := findThemeKey(key)
 	if k == nil {
 		return false
 	}
 	b := [4]uint8{toByte(c[0]), toByte(c[1]), toByte(c[2]), toByte(c[3])}
-	if !themeKeySetColor(&activeTheme, k, b) {
+	var ok bool
+	updateActiveTheme(func(t *Theme) { ok = themeKeySetColor(t, k, b) })
+	if !ok {
 		return false
 	}
 	themeChanged()
@@ -992,12 +994,14 @@ func toByte(v float32) uint8 {
 
 // ThemeSetNum is BK_theme_set_num: set one active theme number.
 func ThemeSetNum(key string, v float64) bool {
-	themeMarked = true
+	themeMarked.Store(true)
 	k := findThemeKey(key)
 	if k == nil || math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
 	}
-	if !themeKeySetNum(&activeTheme, k, v) {
+	var ok bool
+	updateActiveTheme(func(t *Theme) { ok = themeKeySetNum(t, k, v) })
+	if !ok {
 		return false
 	}
 	themeChanged()
@@ -1075,7 +1079,7 @@ func ThemeNameAt(i int) string {
 // ThemeMode is BK_theme_mode: the preset the active theme is based on.
 func ThemeMode() string {
 	themeEnvInit()
-	if themeLight {
+	if themeLight.Load() {
 		return "light"
 	}
 	return "dark"
@@ -1092,11 +1096,11 @@ func setRegisteredTheme(name string) bool {
 }
 
 func themeLoadPreset(light bool) {
-	themeLight = light
+	themeLight.Store(light)
 	if light {
-		activeTheme = LightTheme
+		setActiveTheme(LightTheme)
 	} else {
-		activeTheme = DarkTheme
+		setActiveTheme(DarkTheme)
 	}
 }
 
@@ -1114,16 +1118,10 @@ func resetAppliedText() {
 }
 
 func themeChanged() {
-	themeGen++
+	themeGen.Add(1)
 	MeasureReset()
 	for _, ctx := range snapshotContexts() {
-		if !ctx.ThemePinned {
-			t := activeTheme
-			ctx.Theme = &t
-		}
-		ctx.LayoutDirty = true
-		ctx.FullDirty = true
-		ctx.request()
+		ctx.Host.Request() // the frame adopts the new snapshot
 	}
 }
 
@@ -1184,9 +1182,9 @@ func applyThemeDef(d *themeDef) {
 	if d.shadow >= 0 {
 		SetTextShadow(d.shadow != 0)
 	}
-	applyThemeValues(&activeTheme, d)
+	updateActiveTheme(func(t *Theme) { applyThemeValues(t, d) })
 	activeDef = d
-	themeName = d.name
+	setThemeName(d.name)
 	themeChanged()
 }
 

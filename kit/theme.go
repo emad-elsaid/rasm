@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 
 	"math"
 	"os"
@@ -48,25 +49,55 @@ type Theme struct {
 	EditorBorder, EditorOutline, EditorOutlineActive [4]uint8
 }
 
-// the active theme and its generation (bk_theme, bk_theme_gen)
+// The active theme, its generation and its mode are read from render and
+// app goroutines alike; every write replaces an immutable snapshot.
 var (
-	activeTheme = DarkTheme
-	themeName   = "dark"
-	themeLight  bool
-	themeGen    int
-	themeMarked bool // a theme was chosen: BUI_THEME no longer applies
+	activeTheme atomic.Pointer[Theme]
+	themeName   atomic.Pointer[string]
+	themeLight  atomic.Bool
+	themeGen    atomic.Int32
+	themeMarked atomic.Bool // a theme was chosen: BUI_THEME no longer applies
 )
 
-// ActiveTheme returns the live theme (bk_theme).
-func ActiveTheme() *Theme { return &activeTheme }
+func init() {
+	t := DarkTheme
+	activeTheme.Store(&t)
+	n := "dark"
+	themeName.Store(&n)
+}
+
+// ActiveTheme returns the live theme (bk_theme). Treat it as read-only.
+func ActiveTheme() *Theme {
+	if t := activeTheme.Load(); t != nil {
+		return t
+	}
+	t := DarkTheme
+	activeTheme.CompareAndSwap(nil, &t)
+	return activeTheme.Load()
+}
+
+// setActiveTheme installs a new immutable theme snapshot.
+func setActiveTheme(t Theme) { activeTheme.Store(&t) }
+
+// updateActiveTheme clones the live theme, applies fn and publishes it.
+func updateActiveTheme(fn func(*Theme)) {
+	t := *activeTheme.Load()
+	fn(&t)
+	activeTheme.Store(&t)
+}
+
+func setThemeName(name string) { themeName.Store(&name) }
 
 // ThemeGen is BK_theme_generation: contexts redraw when it moves.
-func ThemeGen() int { return themeGen }
+func ThemeGen() int { return int(themeGen.Load()) }
 
 // ThemeName is BK_theme_name.
 func ThemeName() string {
 	themeEnvInit()
-	return themeName
+	if p := themeName.Load(); p != nil {
+		return *p
+	}
+	return ""
 }
 
 // ErrUnknownTheme is returned for a theme name that resolves to nothing.
@@ -76,8 +107,8 @@ var ErrUnknownTheme = errors.New("unknown theme")
 // returns ErrUnknownTheme. "dark"/"light", any case; Blender's preset names
 // work too ("Blender Dark", "blender_light"). Every context relayouts and redraws.
 func SetTheme(name string) error {
-	themeMarked = true // bk_theme_mark_set, even for an unknown name
-	if name == "" {    // only a NULL name becomes dark in the C; "" is unknown
+	themeMarked.Store(true) // bk_theme_mark_set, even for an unknown name
+	if name == "" {         // only a NULL name becomes dark in the C; "" is unknown
 		return fmt.Errorf("%w: empty name", ErrUnknownTheme)
 	}
 	if setRegisteredTheme(name) {
@@ -114,10 +145,10 @@ var themeEnvMu sync.Mutex
 func themeEnvInit() {
 	themeEnvMu.Lock()
 	defer themeEnvMu.Unlock()
-	if themeMarked {
+	if themeMarked.Load() {
 		return
 	}
-	themeMarked = true
+	themeMarked.Store(true)
 	env := os.Getenv("BUI_THEME")
 	if env == "" {
 		return
@@ -128,13 +159,13 @@ func themeEnvInit() {
 }
 
 func themeFrom(light int) {
-	themeLight = light != 0
-	if themeLight {
-		activeTheme = LightTheme
-		themeName = "light"
+	themeLight.Store(light != 0)
+	if themeLight.Load() {
+		setActiveTheme(LightTheme)
+		setThemeName("light")
 	} else {
-		activeTheme = DarkTheme
-		themeName = "dark"
+		setActiveTheme(DarkTheme)
+		setThemeName("dark")
 	}
 	activeDef = nil
 	resetAppliedText() // leaving a custom theme that set the text
@@ -159,7 +190,7 @@ func (ctx *Context) SetTheme(name string) bool {
 	}
 	ctx.Theme = &t
 	ctx.ThemePinned = true
-	themeGen++
+	ctx.themeSeen = int32(ThemeGen())
 	MeasureReset()
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
@@ -168,15 +199,39 @@ func (ctx *Context) SetTheme(name string) bool {
 }
 
 // ThemeIsLight is bk_theme_is_light.
-func ThemeIsLight() bool { return themeLight }
+func ThemeIsLight() bool { return themeLight.Load() }
 
 // -- metrics ----------------------------------------------------------
+// The scale, font and shadow settings are read from render and app
+// goroutines alike; writers publish a new immutable snapshot.
 
-var (
-	scaleFac     float32 = 1  // bk_scale_fac: U.pixelsize
-	fontPoints   float32 = 11 // BK_font_size_points: UI_DEFAULT_TEXT_POINTS
-	textShadowOn bool    = true
-)
+type runtimeSettings struct {
+	scale      float32
+	fontPoints float32
+	fontFamily string
+	shadow     bool
+}
+
+var currentSettings atomic.Pointer[runtimeSettings]
+
+func init() {
+	currentSettings.Store(&runtimeSettings{scale: 1, fontPoints: 11, shadow: true})
+}
+
+func settingsNow() *runtimeSettings {
+	if s := currentSettings.Load(); s != nil {
+		return s
+	}
+	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true}
+	currentSettings.CompareAndSwap(nil, s)
+	return currentSettings.Load()
+}
+
+func updateSettings(fn func(*runtimeSettings)) {
+	s := *settingsNow()
+	fn(&s)
+	currentSettings.Store(&s)
+}
 
 func clampf(v, lo, hi float32) float32 {
 	if v < lo {
@@ -190,32 +245,36 @@ func clampf(v, lo, hi float32) float32 {
 
 // SetScale is BK_set_scale (1 = 20 px widgets), clamped to [0.5, 4].
 func SetScale(scale float32) {
-	scaleFac = clampf(scale, 0.5, 4)
+	updateSettings(func(s *runtimeSettings) { s.scale = clampf(scale, 0.5, 4) })
 	MeasureReset()
 }
 
 // Scale is BK_scale.
-func Scale() float32 { return scaleFac }
+func Scale() float32 { return settingsNow().scale }
 
 // SetTextShadow is BK_set_text_shadow.
-func SetTextShadow(on bool) { textShadowOn = on }
+func SetTextShadow(on bool) {
+	updateSettings(func(s *runtimeSettings) { s.shadow = on })
+}
 
-// textShadowStyle is bk_text_shadow: 0 none, 1 the widget drop shadow,
-// 3 the 3x3 blurred one (panel titles). Widget classes set it around
-// their text, as the C does.
-var textShadowStyle = 1
+// defaultShadow is bk_text_shadow: 0 none, 1 the widget drop shadow,
+// 3 the 3x3 blurred one (panel titles). New renderers start with it;
+// widgets set their own rd.Shadow around their text.
+var defaultShadow atomic.Int32
+
+func init() { defaultShadow.Store(1) }
 
 // SetTextShadowStyle is a direct bk_text_shadow assignment.
-func SetTextShadowStyle(style int) { textShadowStyle = style }
+func SetTextShadowStyle(style int) { defaultShadow.Store(int32(style)) }
 
 // TextShadowStyle returns bk_text_shadow.
-func TextShadowStyle() int { return textShadowStyle }
+func TextShadowStyle() int { return int(defaultShadow.Load()) }
 
 // TextShadow is BK_text_shadow.
-func TextShadow() bool { return textShadowOn }
+func TextShadow() bool { return settingsNow().shadow }
 
 // dpi is bk_dpi: U.dpi = int(72 * scale).
-func dpi() int { return int(72*scaleFac + 1e-4) }
+func dpi() int { return int(72*settingsNow().scale + 1e-4) }
 
 // Px is bk_px: U.pixelsize = max(1, dpi / 64) in integer division.
 func Px() float32 { return float32(max(1, dpi()/64)) }
@@ -225,32 +284,29 @@ func Unit() int {
 	return iround(18*(float32(dpi())/72)) + 2*int(Px())
 }
 
-// SetFont is BK_set_font.
-var fontFamily string
-
 // SetFont is BK_set_font: the cached widths are of the old family.
 func SetFont(family string) {
-	fontFamily = family
+	updateSettings(func(s *runtimeSettings) { s.fontFamily = family })
 	MeasureReset()
 }
 
 // FontFamily is bk_font_family.
-func FontFamily() string { return fontFamily }
+func FontFamily() string { return settingsNow().fontFamily }
 
 // SetFontSize is BK_set_font_size, in points, clamped to [6, 48].
 func SetFontSize(points float32) {
-	fontPoints = clampf(points, 6, 48)
+	updateSettings(func(s *runtimeSettings) { s.fontPoints = clampf(points, 6, 48) })
 	MeasureReset()
 }
 
 // FontSizePoints is BK_font_size_points.
-func FontSizePoints() float32 { return fontPoints }
+func FontSizePoints() float32 { return settingsNow().fontPoints }
 
 // Pad is bk_pad: UI_TEXT_MARGIN_X * widget_unit.
 func Pad() int { return int(floorf(0.4*float32(Unit()) + 0.5)) }
 
 // spaceY is Blender's uiStyle buttonspacey.
-func spaceY() int { return max(1, iround(2*scaleFac)) }
+func spaceY() int { return max(1, iround(2*settingsNow().scale)) }
 
 // spaceX is Blender's uiStyle buttonspacex.
 func spaceX() int { return iround(0.2 * float32(Unit())) }

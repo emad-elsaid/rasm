@@ -122,7 +122,7 @@ func gn(n *Node) *gnode { return n.Ext.(*gnode) }
 func ed(n *Node) *nodeEdit { return n.Ext.(*nodeEdit) }
 
 // scaleOf is scale_of: screen pixels per graph unit.
-func scaleOf(editor *Node) float32 { return scaleFac * ed(editor).zoom }
+func scaleOf(editor *Node) float32 { return settingsNow().scale * ed(editor).zoom }
 
 // sx is a graph x to screen x.
 func sx(editor *Node, gx float32) float32 {
@@ -501,7 +501,7 @@ func (rd *Renderer) drawGrid(editor *Node) {
 	px := Px()
 	minPointSize := 2 * px
 	maxPointSize := 1.5 * minPointSize
-	viewLevel := float32(math.Log(float64(nodeDY*scaleFac/zoom))) / float32(math.Log(5))
+	viewLevel := float32(math.Log(float64(nodeDY*settingsNow().scale/zoom))) / float32(math.Log(5))
 	largest := int(viewLevel)
 	for levelOffset := 0; levelOffset <= gridSubdivisions; levelOffset++ {
 		level := largest - levelOffset
@@ -569,7 +569,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 	pts := bezierPoints(x0, y0, x3, y3)
-	linkW := 2.5 * maxf(scaleFac*zoom, 1)
+	linkW := 2.5 * maxf(settingsNow().scale*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
 	wire := RGBA(rd.Theme.NodeWire)
@@ -593,7 +593,7 @@ func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
 	o[3] = 1
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
-	rd.R.Circle(x, y, r+maxf(1, scaleFac), 0, o)
+	rd.R.Circle(x, y, r+maxf(1, settingsNow().scale), 0, o)
 	rd.R.Circle(x, y, r, 0, c)
 }
 
@@ -689,7 +689,7 @@ func (rd *Renderer) drawNode(editor, node *Node, index int) {
 		Outline: line,
 	}
 	if selected {
-		wb.Pixelsize = 1.5 * scaleFac
+		wb.Pixelsize = 1.5 * settingsNow().scale
 	} else {
 		wb.Pixelsize = 1
 	}
@@ -976,8 +976,8 @@ func viewAll(editor *Node) {
 		y1 = fmaxf(y1, g.y+nodeHeight(kid))
 	}
 	margin := 2 * float32(Unit())
-	bw := (x1 - x0) * scaleFac
-	bh := (y1 - y0) * scaleFac
+	bw := (x1 - x0) * settingsNow().scale
+	bh := (y1 - y0) * settingsNow().scale
 	z := fminf((float32(editor.W)-2*margin)/fmaxf(1, bw),
 		(float32(editor.H)-2*margin)/fmaxf(1, bh))
 	d.zoom = clampf(z, 0.09, 1) // space_node_view_flag: don't zoom past 1

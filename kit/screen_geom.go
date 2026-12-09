@@ -121,7 +121,7 @@ func verticesScalePass(screenNode *Node, screenRect *Rect) bool {
 			sv.y = screenRect.Ymin + roundFlToInt((float32(sv.y)-min[1])*facy)
 			sv.y = clampi(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 		}
-		borderWidth := int(math.Ceil(float64(uBorderWidth * scaleFac)))
+		borderWidth := int(math.Ceil(float64(uBorderWidth * settingsNow().scale)))
 		for _, areaNode := range screenNode.Kids {
 			area := areaOf(areaNode)
 			amin := screenHeadersize() + borderWidth + borderWidth - int(Px())
@@ -164,7 +164,7 @@ func screenGeomVerticesScale(screenNode *Node, screenRect *Rect) {
 func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int, fac float32) int {
 	curAreaWidth := screenGeomAreaWidth(area)
 	curAreaHeight := screenGeomAreaHeight(area)
-	areaMinXs := int(areaMinX * scaleFac)
+	areaMinXs := int(areaMinX * settingsNow().scale)
 	areaMinYs := screenHeadersize()
 
 	if dirAxis == AxisV {

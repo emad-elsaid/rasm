@@ -29,7 +29,7 @@ type Renderer struct {
 // NewRenderer is a renderer with no raster: measuring needs the text
 // state but no pixels.
 func NewRenderer() *Renderer {
-	return &Renderer{TextScale: 1, Shadow: textShadowStyle, Underline: -1, Theme: ActiveTheme()}
+	return &Renderer{TextScale: 1, Shadow: TextShadowStyle(), Underline: -1, Theme: ActiveTheme()}
 }
 
 // nodeRD is the renderer a node draws and measures with: its context's,
@@ -127,7 +127,7 @@ func (rd *Renderer) FontSize() float32 {
 	if ts == 0 {
 		ts = 1
 	}
-	return floorf(fontPoints*scaleFac*ts + 0.5)
+	return floorf(settingsNow().fontPoints*settingsNow().scale*ts + 0.5)
 }
 
 // LineHeight is bk_line_height.
@@ -142,7 +142,7 @@ func (rd *Renderer) TextBaseline(r Rect) float32 {
 // TextWidth is bk_text_width; a failed measure falls back to an
 // estimate, as the C does.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
-	w, ok := gpu.MeasureText(fontFamily, textFlags(bold), rd.FontSize(), s)
+	w, ok := gpu.MeasureText(settingsNow().fontFamily, textFlags(bold), rd.FontSize(), s)
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
 	}
@@ -230,7 +230,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 // TextOut is bk_text (no rect, no clipping): the widget shadow, then
 // the text, both on whole pixels.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
-	rd.R.SetFont(fontFamily, textFlags(bold))
+	rd.R.SetFont(settingsNow().fontFamily, textFlags(bold))
 	px := floorf(x + 0.5)
 	py := floorf(baseline + 0.5)
 	c := RGBA(color)

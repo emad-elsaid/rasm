@@ -40,8 +40,8 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 	for i := 0; i < len(s); i++ {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
-	for i := 0; i < len(fontFamily); i++ {
-		h = (h ^ uint64(fontFamily[i])) * 1099511628211
+	for i := 0; i < len(settingsNow().fontFamily); i++ {
+		h = (h ^ uint64(settingsNow().fontFamily[i])) * 1099511628211
 	}
 	h = (h ^ uint64(size*64)) * 1099511628211
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
@@ -58,7 +58,7 @@ func (rd *Renderer) textRotated(bx, by float32, s string, color [4]uint8) {
 	e := rotCache[key]
 	rotCacheMu.Unlock()
 	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(fontFamily, 0, size, s)
+		run, _ := gpu.PrepareText(settingsNow().fontFamily, 0, size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 		if !ok {
 			return
@@ -174,7 +174,7 @@ func (rd *Renderer) sidebarTabRects(n *Node) ([]Rect, []string) {
 	if len(cats) < 2 {
 		return nil, nil
 	}
-	s := scaleFac
+	s := settingsNow().scale
 	px := max(1, int(s+0.5))
 	padText := int(floorf(6*s+0.5)) + 2*px
 	pad := int(floorf(4*s + 0.5))
@@ -258,7 +258,7 @@ func (rd *Renderer) sidebarDraw(n *Node) {
 	tw := sidebarTabsW(n)
 	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
 	rad := rd.Theme.Tab.Roundness * float32(Unit())
-	px := max(1, int(scaleFac+0.5))
+	px := max(1, int(settingsNow().scale+0.5))
 	for i, r := range rects {
 		active := i == clampi(n.Current, 0, len(rects)-1)
 		fill := RGBA(rd.Theme.Tab.Inner)
@@ -282,7 +282,7 @@ func (rd *Renderer) sidebarDraw(n *Node) {
 		rd.FillF(float32(x), float32(y+px), float32(px), float32(h-2*px), fill)
 		vOfs := int(floorf(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
 		sizeOfs := int(floorf(rd.FontSize()*0.35 + 0.5))
-		padText := int(floorf(6*scaleFac+0.5)) + 2*px
+		padText := int(floorf(6*settingsNow().scale+0.5)) + 2*px
 		black := [4]uint8{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
@@ -300,7 +300,7 @@ var sidebarClass *Class
 // -- area header (ED_region_header_layout) ----------------------------
 
 // headerH is HEADERY: 20 + HEADER_PADDING_Y (6), scaled.
-func headerH() int { return iround(26 * scaleFac) }
+func headerH() int { return iround(26 * settingsNow().scale) }
 
 func isHeaderSpacer(c *Node) bool {
 	return c.Class == separatorClass && c.Weight > 0
@@ -308,7 +308,7 @@ func isHeaderSpacer(c *Node) bool {
 
 func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
 	gap := iround(0.2 * float32(Unit()))
-	w := iround(8*scaleFac) * 2
+	w := iround(8*settingsNow().scale) * 2
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
 			cw, _ := Natural(c, rd)
@@ -321,7 +321,7 @@ func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
 // areaheaderArrange places items from UI_HEADER_OFFSET, left to right;
 // spacers (layout.separator_spacer) share the spare width.
 func (rd *Renderer) areaheaderArrange(n *Node) {
-	gap, ofs := iround(0.2*float32(Unit())), iround(8*scaleFac)
+	gap, ofs := iround(0.2*float32(Unit())), iround(8*settingsNow().scale)
 	used, spacers := 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {

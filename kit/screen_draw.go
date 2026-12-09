@@ -138,7 +138,7 @@ func (rd *Renderer) screenDrawEdges(screenNode *Node) {
 	border := RGBA(rd.Theme.EditorBorder)
 	outline1 := RGBA(rd.Theme.EditorOutline)
 	outline2 := RGBA(rd.Theme.EditorOutlineActive)
-	edgeThickness := float32(uBorderWidth) * scaleFac
+	edgeThickness := float32(uBorderWidth) * settingsNow().scale
 
 	// The border color between the area's rect and its rect grown by the
 	// edge thickness.
@@ -190,8 +190,8 @@ func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animF
 	if !any {
 		return
 	}
-	offset := float32(uBorderWidth) * scaleFac
-	width := fminf(2*offset, 5*scaleFac)
+	offset := float32(uBorderWidth) * settingsNow().scale
+	width := fminf(2*offset, 5*settingsNow().scale)
 	if dirAxis == AxisH {
 		rctfPad(&rect, -offset, width)
 	} else {
@@ -207,7 +207,7 @@ func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animF
 	}
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
 	outline := themeColor(rd.Theme.EditorBorder, animFactor)
-	rd.roundbox(screenNode, &rect, &inner, &outline, width-Px(), 2.5*scaleFac, CnrAll)
+	rd.roundbox(screenNode, &rect, &inner, &outline, width-Px(), 2.5*settingsNow().scale, CnrAll)
 }
 
 // screenDrawRegionScaleHighlight is screen_draw_region_scale_highlight.
@@ -240,7 +240,7 @@ func (rd *Renderer) screenDrawRegionScaleHighlight(space *Node, region *Region) 
 	}
 	inner := [4]float32{1, 1, 1, 0.4}
 	outline := [4]float32{0, 0, 0, 0.3}
-	rd.roundbox(space, &rect, &inner, &outline, 1*px, 2.5*scaleFac, CnrAll)
+	rd.roundbox(space, &rect, &inner, &outline, 1*px, 2.5*settingsNow().scale, CnrAll)
 }
 
 // -- split, join and dock previews -------------------------------------
@@ -248,14 +248,14 @@ func (rd *Renderer) screenDrawRegionScaleHighlight(space *Node, region *Region) 
 // screenDrawAreaDragTip is screen_draw_area_drag_tip.
 func (rd *Renderer) screenDrawAreaDragTip(screenNode *Node, x, y int, hint string, source *areaData) {
 	areaName := source.node.Text
-	margin := 4 * scaleFac
-	lineGap := 5 * scaleFac
+	margin := 4 * settingsNow().scale
+	lineGap := 5 * settingsNow().scale
 	lheight := rd.LineHeight()
 	width := margin + fmaxf(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
-	left := min(x+int(5*scaleFac), screenNode.X+screenNode.W-int(width))
-	top := max(y+int(7*scaleFac), screenNode.Y)
+	left := min(x+int(5*settingsNow().scale), screenNode.X+screenNode.W-int(width))
+	top := max(y+int(7*settingsNow().scale), screenNode.Y)
 	back := R(left, top, int(width), int(height))
 	rd.WidgetTooltipBack(back)
 	line1 := R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
@@ -336,7 +336,7 @@ func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *area
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.1 * animFactor}
 	border := themeColor(rd.Theme.EditorBorder, animFactor)
-	halfLineWidth := float32(uBorderWidth) * scaleFac
+	halfLineWidth := float32(uBorderWidth) * settingsNow().scale
 
 	dest := rctfFromRcti(&target.totrct)
 	split := float32(0)
@@ -344,22 +344,22 @@ func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *area
 	switch dockTarget {
 	case DockRight:
 		split = fminf(dest.Xmin+float32(target.WinX)*(1-factor),
-			dest.Xmax-areaMinX*scaleFac)
+			dest.Xmax-areaMinX*settingsNow().scale)
 		dest.Xmin = split + halfLineWidth
 		corners = CnrTL | CnrBL
 	case DockLeft:
 		split = fmaxf(dest.Xmax-float32(target.WinX)*(1-factor),
-			dest.Xmin+areaMinX*scaleFac)
+			dest.Xmin+areaMinX*settingsNow().scale)
 		dest.Xmax = split - halfLineWidth
 		corners = CnrTR | CnrBR
 	case DockTop:
 		split = fminf(dest.Ymin+float32(target.WinY)*(1-factor),
-			dest.Ymax-headerYUnscaled*scaleFac)
+			dest.Ymax-headerYUnscaled*settingsNow().scale)
 		dest.Ymin = split + halfLineWidth
 		corners = CnrBR | CnrBL
 	case DockBottom:
 		split = fmaxf(dest.Ymax-float32(target.WinY)*(1-factor),
-			dest.Ymin+headerYUnscaled*scaleFac)
+			dest.Ymin+headerYUnscaled*settingsNow().scale)
 		dest.Ymax = split - halfLineWidth
 		corners = CnrTR | CnrTL
 	}
@@ -401,7 +401,7 @@ func (rd *Renderer) screenDrawSplitPreview(screenNode *Node, area *areaData, dir
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
 	x = clampf(x, rect.Xmin, rect.Xmax)
 	y = clampf(y, rect.Ymin, rect.Ymax)
-	halfLineWidth := float32(uBorderWidth) * scaleFac
+	halfLineWidth := float32(uBorderWidth) * settingsNow().scale
 
 	// Outlined rectangle to left/below the split position.
 	if dirAxis == AxisV {

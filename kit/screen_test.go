@@ -650,13 +650,13 @@ func TestScreenDrawPixels(t *testing.T) {
 		return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	}
 	// the area header of the right area
-	require.Equal(t, rgba32(activeTheme.AreaHeader), pixel(r.r, 400, 10))
+	require.Equal(t, rgba32(ActiveTheme().AreaHeader), pixel(r.r, 400, 10))
 	// the main region's background (a label over the region back)
-	require.Equal(t, rgba32(activeTheme.RegionBg), pixel(r.r, 400, 200))
+	require.Equal(t, rgba32(ActiveTheme().RegionBg), pixel(r.r, 400, 200))
 	// the divider between the areas is the editor border
-	require.Equal(t, rgba32(activeTheme.EditorBorder), pixel(r.r, 300, 200))
+	require.Equal(t, rgba32(ActiveTheme().EditorBorder), pixel(r.r, 300, 200))
 	// the left area has no regions: the window back shows through
-	require.Equal(t, rgba32(activeTheme.RegionBg), pixel(r.r, 10, 200))
+	require.Equal(t, rgba32(ActiveTheme().RegionBg), pixel(r.r, 10, 200))
 }
 
 func TestRegionSizeClampsToArea(t *testing.T) {

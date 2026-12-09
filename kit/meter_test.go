@@ -61,8 +61,8 @@ func TestMeterDrawsProgress(t *testing.T) {
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
 	m.Class.Draw(testRD, m)
-	fill := RGBA(activeTheme.Progress.Item)
+	fill := RGBA(ActiveTheme().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixel(r, 10, 10)&0xFF)/255, 0.02)
-	track := RGBA(activeTheme.Progress.Inner)
+	track := RGBA(ActiveTheme().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixel(r, 90, 10)&0xFF)/255, 0.02)
 }

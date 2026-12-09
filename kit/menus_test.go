@@ -375,7 +375,7 @@ func TestTooltipWrapAndRect(t *testing.T) {
 	var w float32
 	h := testRD.tooltipText(ctx, nil, &w)
 	require.Greater(t, h, testRD.LineHeight())
-	wrap := fmaxf(testRD.LineHeight(), fminf(tipMaxWidth*scaleFac, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX))
+	wrap := fmaxf(testRD.LineHeight(), fminf(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX))
 	require.LessOrEqual(t, w, wrap+1)
 
 	// a short tooltip fits the window's clamps exactly
@@ -384,7 +384,7 @@ func TestTooltipWrapAndRect(t *testing.T) {
 	TooltipRect(ctx, &r)
 	require.Greater(t, r.W(), 0)
 	require.Greater(t, r.H(), 0)
-	mx, my := int(5*scaleFac), int(7*scaleFac)
+	mx, my := int(5*settingsNow().scale), int(7*settingsNow().scale)
 	require.GreaterOrEqual(t, r.Xmin, mx)
 	require.GreaterOrEqual(t, r.Ymin, my)
 	require.LessOrEqual(t, r.Xmax, ctx.WinW-mx)
