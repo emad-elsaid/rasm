@@ -1716,3 +1716,12 @@ func (a *Anim) Free() {
 		a.index = 0
 	}
 }
+
+// LoadFile is BK_imbuf_load: read and decode a file, nil on error.
+func LoadFile(path string, maxW, maxH int) *ImBuf {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return Decode(data, maxW, maxH)
+}
