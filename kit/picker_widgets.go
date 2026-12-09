@@ -108,7 +108,7 @@ func (rd *Renderer) pickerDropdownMeasure(n *Node) (int, int) {
 	}
 	widest := float32(0)
 	for i := range n.Items.V {
-		widest = fmaxf(widest, rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false))
+		widest = max(widest, rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false))
 	}
 	lw := float32(0)
 	if n.Label != "" {

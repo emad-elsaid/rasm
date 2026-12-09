@@ -53,7 +53,7 @@ func scrollHit(n *Node, x, y int) *Node {
 func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
 	ch := max(1, rd.scrollContentH(n))
 	ms := rd.scrollMax(n)
-	th = fmaxf(float32(Unit()), float32(n.H)*fminf(1, float32(n.H)/float32(ch)))
+	th = max(float32(Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
 	frac := float32(0)
 	if ms != 0 {
 		frac = float32(n.Scroll) / float32(ms)
@@ -73,7 +73,7 @@ func scrollPress(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	ty, th := rd.scrollThumb(n)
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
-		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / fmaxf(1, float32(n.H)-th)
+		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / max(1, float32(n.H)-th)
 		rd.scrollSet(n, int(clampf(frac, 0, 1)*float32(rd.scrollMax(n))))
 	}
 	n.DragStart = float64(n.Scroll)
@@ -83,7 +83,7 @@ func scrollPress(n *Node, e *InputEvent) int {
 func scrollDrag(n *Node, e *InputEvent) int {
 	rd := nodeRD(n)
 	_, th := rd.scrollThumb(n)
-	span := fmaxf(1, float32(n.H)-th)
+	span := max(1, float32(n.H)-th)
 	rd.scrollSet(n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
 	return 1
 }
@@ -104,7 +104,7 @@ func scrollWheel(n *Node, e *InputEvent) int {
 	if atEnd {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
-	return boolInt(n.Scroll != old || (px != 0 && !atEnd))
+	return btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
 
 func (rd *Renderer) scrollDrawTree(n *Node) {

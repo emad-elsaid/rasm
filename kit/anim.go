@@ -79,9 +79,9 @@ func (ctx *Context) animStep() {
 		time := n.Class.AnimTime
 		fac := float32((now - ctx.AnimStart[i]) / pickTime(time))
 		if time > 0 {
-			fac = minf(maxf(fac, 0), 1)
+			fac = min(max(fac, 0), 1)
 		} else {
-			fac = minf(float32(math.Sqrt(float64(maxf(fac, 0)))), 1)
+			fac = min(float32(math.Sqrt(float64(max(fac, 0)))), 1)
 		}
 		if fac >= 1 {
 			n.Anim = target
@@ -108,20 +108,6 @@ func pickTime(t float64) float64 {
 		return t
 	}
 	return animationTime
-}
-
-func minf(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxf(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	return b
 }
 
 // Animating is BK_animating: node animations, custom nodes' frames and a

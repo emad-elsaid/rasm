@@ -5,6 +5,7 @@
 package ui
 
 import (
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -147,7 +148,7 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 
 	ctx.Configure(240, 200)
 	r := GridTileRect(gv, 0)
-	require.Equal(t, roundTo(3*float64(kit.Unit())), r.W())
+	require.Equal(t, int(math.RoundToEven(3*float64(kit.Unit()))), r.W())
 	require.Equal(t, r.W(), r.H())
 }
 
@@ -171,7 +172,7 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, dir, strings.TrimSuffix(FileBrowserDirectory(fb), "/"))
 	require.Equal(t, "out.png", FileBrowserFile(fb))
 	require.Equal(t, kit.FBModeSave, kit.FBMode(kit.FBGetMode(fb)))
-	require.Equal(t, 1, boolToIntTest(kit.FBIsMultiple(fb)))
+	require.Equal(t, 1, int(onOff(kit.FBIsMultiple(fb))))
 	require.Equal(t, kit.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 
@@ -467,11 +468,4 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
 	require.Nil(t, kit.TreeSelected(tree))
-}
-
-func boolToIntTest(v bool) int {
-	if v {
-		return 1
-	}
-	return 0
 }

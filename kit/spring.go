@@ -393,7 +393,7 @@ func physicsInit(ph *physics, kind int, s *Spring, in *Inertia, from, to float32
 	ph.amplitude = in.Power * in.Velocity
 	ph.to = from + ph.amplitude
 	bounded := in.Min <= in.Max
-	tc := maxf(1e-3, in.TimeConstant)
+	tc := max(1e-3, in.TimeConstant)
 	// when the decay crosses a bound: target + delta(t) = bound
 	if bounded && (ph.to < in.Min || ph.to > in.Max) {
 		bound := in.Min
@@ -422,7 +422,7 @@ func physicsInit(ph *physics, kind int, s *Spring, in *Inertia, from, to float32
 	}
 	// settled when the decay is within rest_delta
 	a := float32(math.Abs(float64(ph.amplitude)))
-	rd := maxf(1e-4, in.RestDelta)
+	rd := max(1e-4, in.RestDelta)
 	if a > rd {
 		ph.duration = float64(tc * float32(math.Log(float64(a/rd))))
 	} else {

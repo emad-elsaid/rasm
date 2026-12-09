@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,6 +20,15 @@ func TestBlendRounding(t *testing.T) {
 	require.Equal(t, uint32(0x00666666), blend(0x00FFFFFF, 0x00000000, 154, false))
 	require.Equal(t, uint32(0x00FFFFFF), blend(0x00FFFFFF, 0x00000000, 0, false)) // f=0: d unchanged
 	require.Equal(t, uint32(0x00FF0000), blend(0x0000FF00, 0x00FF0000, 256, false))
+}
+
+func TestFMinFMaxFIgnoreNaN(t *testing.T) {
+	nan := float32(math.NaN())
+	// C libm fminf/fmaxf return the other operand, unlike Go's min/max.
+	require.Equal(t, float32(2), fminf(nan, 2))
+	require.Equal(t, float32(2), fminf(2, nan))
+	require.Equal(t, float32(2), fmaxf(nan, 2))
+	require.Equal(t, float32(2), fmaxf(2, nan))
 }
 
 func TestPaintFromRoundsToNearest(t *testing.T) {

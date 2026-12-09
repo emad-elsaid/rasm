@@ -28,29 +28,12 @@ const (
 	STActiveDefault = 1 << 9
 )
 
-func fminf(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func fmaxf(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func fAbs(a float32) float32 {
 	if a < 0 {
 		return -a
 	}
 	return a
 }
-
-func fmin3(a, b, c float32) float32 { return fminf(a, fminf(b, c)) }
-func fmax3(a, b, c float32) float32 { return fmaxf(a, fmaxf(b, c)) }
 
 func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
 
@@ -78,9 +61,9 @@ func srgbToGrayscaleByte(c [3]uint8) int {
 
 // rgbToHSL is math_color.c's rgb_to_hsl.
 func rgbToHSL(r, g, b float32) (h, s, l float32) {
-	cmax := fmax3(r, g, b)
-	cmin := fmin3(r, g, b)
-	l = fminf(1, (cmax+cmin)/2)
+	cmax := max(r, g, b)
+	cmin := min(r, g, b)
+	l = min(1, (cmax+cmin)/2)
 	if cmax == cmin {
 		return 0, 0, l
 	}
@@ -285,7 +268,7 @@ func roundBoxEdges(w *widgetBase, roundboxalign int, rect Rect, rad float32) {
 	}
 	w.p.Rect = [4]float32{float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H())}
 	w.p.Rad = rad
-	w.p.Radi = fmaxf(0, radi)
+	w.p.Radi = max(0, radi)
 	w.p.Corners = roundboxalign
 }
 
@@ -353,7 +336,7 @@ func shapePresetTriasFromRectMenu(t *widgetTrias, rect Rect) {
 func (rd *Renderer) drawMenuChevron(t *widgetTrias, c [4]float32) {
 	// ROUNDBOX_TRIA_MENU: bars 0.17 thick at 0.8 of the tria size
 	s := t.size * 0.42
-	lw := fmaxf(1, 0.17*0.8*t.size)
+	lw := max(1, 0.17*0.8*t.size)
 	cx, cy := t.center[0], t.center[1]
 	rd.R.Line(cx-s, cy-s*0.4, cx, cy+s*0.5, lw, c)
 	rd.R.Line(cx, cy+s*0.5, cx+s, cy-s*0.4, lw, c)
@@ -447,7 +430,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 		} else {
 			p.Pixelsize = 0.01
 		}
-		p.Radi = fmaxf(0, p.Rad-p.Pixelsize)
+		p.Radi = max(0, p.Rad-p.Pixelsize)
 	}
 	p.AlphaChecker = alphaChecker
 	rd.R.WidgetBase(p)
@@ -733,7 +716,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 	widgetInit(&wtbBar)
 	ofs := WidgetRadius(w)
 	width := clampf(factor, 0, 1) * float32(rect.W())
-	width = fmaxf(width, ofs) // ensure minimum size
+	width = max(width, ofs) // ensure minimum size
 	rectBar.Xmax = rectBar.Xmin + int(width)
 	roundBoxEdges(&wtb, corners, rect, ofs)
 	roundBoxEdges(&wtbBar, corners, rectBar, ofs)
@@ -836,7 +819,7 @@ func ARGB(c uint32, o *[4]float32) {
 
 // HTMLBox is bk_html_box.
 func (rd *Renderer) HTMLBox(x, y, w, h, rad float32, fill, border [4]float32, bw float32) {
-	rad = fminf(rad, 0.5*fminf(w, h))
+	rad = min(rad, 0.5*min(w, h))
 	rd.R.Widget(x, y, w, h, rad, CnrAll, &fill, &fill, &border, bw, nil)
 }
 
@@ -871,7 +854,7 @@ func (rd *Renderer) Checker(x, y, w, h float32) {
 			xx += cell
 		}
 		for ; xx < x+w; xx += 2 * cell {
-			rd.R.FillRect(xx, yy, fminf(cell, x+w-xx), fminf(cell, y+h-yy), light)
+			rd.R.FillRect(xx, yy, min(cell, x+w-xx), min(cell, y+h-yy), light)
 		}
 	}
 }

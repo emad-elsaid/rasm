@@ -218,9 +218,9 @@ func (rd *Renderer) menuMeasure(n *Node) (int, int) {
 			continue
 		}
 		h += Unit()
-		textW = fmaxf(textW, rd.TextWidth(items[i].Text, false))
+		textW = max(textW, rd.TextWidth(items[i].Text, false))
 		if items[i].Shortcut != "" {
-			scW = fmaxf(scW, rd.TextWidth(items[i].Shortcut, false))
+			scW = max(scW, rd.TextWidth(items[i].Shortcut, false))
 		}
 		sub = sub || len(items[i].Sub) > 0
 	}
@@ -236,9 +236,9 @@ func (rd *Renderer) menuMeasure(n *Node) (int, int) {
 	}
 	m := menuDataOf(n)
 	if m != nil && m.title != "" {
-		w = fmaxf(w, rd.TextWidth(m.title, false)+2*float32(Pad()))
+		w = max(w, rd.TextWidth(m.title, false)+2*float32(Pad()))
 	}
-	w = fmaxf(w, 9*uu) // UI_MENU_WIDTH_MIN
+	w = max(w, 9*uu) // UI_MENU_WIDTH_MIN
 	if len(items) == 0 && m != nil && m.query != "" {
 		h = Unit() // "No results found"
 	}
@@ -786,7 +786,7 @@ func (rd *Renderer) pieItemRect(n *Node, i int) Rect {
 	if it.Icon != 0 {
 		w += float32(IconSize()) + 0.3*uu
 	}
-	w = fmaxf(w, 3*uu) + 1.5*uu
+	w = max(w, 3*uu) + 1.5*uu
 	h := 1.5 * uu
 	vec := pieRdirVec(gPieRdir[i])
 	fx := float32(-0.5)
@@ -890,8 +890,8 @@ func (rd *Renderer) pieArrange(n *Node) {
 	if pd.atY > placeNone {
 		ay = float32(pd.atY)
 	}
-	pd.cx = fmaxf(mx, fminf(float32(n.W)-mx, ax))
-	pd.cy = fmaxf(my, fminf(float32(n.H)-my, ay))
+	pd.cx = max(mx, min(float32(n.W)-mx, ax))
+	pd.cy = max(my, min(float32(n.H)-my, ay))
 }
 
 func pieHit(n *Node, x, y int) *Node { return n } // modal: owns the whole window

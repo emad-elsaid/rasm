@@ -50,20 +50,6 @@ func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 	return n
 }
 
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 func check(name string, ok bool) {
 	if !ok {
 		log.Fatalf("check failed: %s", name)

@@ -6,6 +6,7 @@
 package ui
 
 import (
+	"math"
 	"strconv"
 
 	"os"
@@ -482,7 +483,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 		return kit.Rect{}
 	}
 	u := kit.Unit()
-	t := roundTo(float64(n.Tile) * float64(u))
+	t := int(math.RoundToEven(float64(n.Tile) * float64(u)))
 	pad := kit.Pad()
 	cols := (n.W - pad) / (t + pad)
 	if cols < 1 {
@@ -490,7 +491,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	}
 	gap := float64(n.W-cols*t) / float64(cols+1)
 	r, c := i/cols, i%cols
-	x := roundTo(float64(n.X) + gap + float64(c)*(float64(t)+gap))
+	x := int(math.RoundToEven(float64(n.X) + gap + float64(c)*(float64(t)+gap)))
 	return kit.R(x, n.Y+pad+(r-n.Scroll)*(t+pad), t, t)
 }
 

@@ -221,7 +221,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			if dir >= 1 && dir <= 3 {
 				d = "hvlt"[dir]
 			}
-			size := 0.2*fminf(float32(r.W()), float32(r.H())) + 0.5
+			size := 0.2*min(float32(r.W()), float32(r.H())) + 0.5
 			rd.Tria(float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5,
 				d, RGBA(tc), size)
 		} else {

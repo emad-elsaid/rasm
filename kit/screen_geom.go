@@ -33,8 +33,6 @@ func newScrVert(x, y int) *scrVert {
 	return &scrVert{id: scrVertNext, x: x, y: y}
 }
 
-func roundFlToInt(v float32) int { return int(math.Floor(float64(v) + 0.5)) }
-
 func screenGeomAreaHeight(area *areaData) int { return area.v2.y - area.v1.y + 1 }
 func screenGeomAreaWidth(area *areaData) int  { return area.v4.x - area.v1.x + 1 }
 
@@ -101,24 +99,24 @@ func verticesScalePass(screenNode *Node, screenRect *Rect) bool {
 	screenSizeY := screenRect.SizeY()
 	needsAnotherPass := false
 
-	min := [2]float32{20000, 20000}
-	max := [2]float32{0, 0}
+	lo := [2]float32{20000, 20000}
+	hi := [2]float32{0, 0}
 	for _, sv := range screen.verts {
-		min[0] = fminf(min[0], float32(sv.x))
-		min[1] = fminf(min[1], float32(sv.y))
-		max[0] = fmaxf(max[0], float32(sv.x))
-		max[1] = fmaxf(max[1], float32(sv.y))
+		lo[0] = min(lo[0], float32(sv.x))
+		lo[1] = min(lo[1], float32(sv.y))
+		hi[0] = max(hi[0], float32(sv.x))
+		hi[1] = max(hi[1], float32(sv.y))
 	}
-	screenSizeXPrev := int(max[0]-min[0]) + 1
-	screenSizeYPrev := int(max[1]-min[1]) + 1
+	screenSizeXPrev := int(hi[0]-lo[0]) + 1
+	screenSizeYPrev := int(hi[1]-lo[1]) + 1
 
 	if screenSizeXPrev != screenSizeX || screenSizeYPrev != screenSizeY {
 		facx := float32(screenSizeX-1) / float32(screenSizeXPrev-1)
 		facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 		for _, sv := range screen.verts {
-			sv.x = screenRect.Xmin + roundFlToInt((float32(sv.x)-min[0])*facx)
+			sv.x = screenRect.Xmin + iround((float32(sv.x)-lo[0])*facx)
 			sv.x = clampi(sv.x, screenRect.Xmin, screenRect.Xmax-1)
-			sv.y = screenRect.Ymin + roundFlToInt((float32(sv.y)-min[1])*facy)
+			sv.y = screenRect.Ymin + iround((float32(sv.y)-lo[1])*facy)
 			sv.y = clampi(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 		}
 		borderWidth := int(math.Ceil(float64(uBorderWidth * settingsNow().scale)))
@@ -178,7 +176,7 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int,
 	fac = clampf(fac, 0, 1)
 
 	if dirAxis == AxisH {
-		y := area.v1.y + roundFlToInt(fac*float32(curAreaHeight))
+		y := area.v1.y + iround(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
 		if area.v1.y > windowRect.Ymin {
 			areaMin += int(Px())
@@ -194,7 +192,7 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int,
 		return y
 	}
 
-	x := area.v1.x + roundFlToInt(fac*float32(curAreaWidth))
+	x := area.v1.x + iround(fac*float32(curAreaWidth))
 	areaMin := areaMinXs
 	if area.v1.x > windowRect.Xmin {
 		areaMin += int(Px())

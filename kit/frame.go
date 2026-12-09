@@ -880,8 +880,8 @@ func citemImageBox(ci *cItem, b *[4]float32) bool {
 	it := &ci.it
 	p := it.Coords
 	if len(p) >= 4 {
-		b[0] = fminf(p[0], p[2])
-		b[1] = fminf(p[1], p[3])
+		b[0] = min(p[0], p[2])
+		b[1] = min(p[1], p[3])
 		b[2] = fabsf(p[2] - p[0])
 		b[3] = fabsf(p[3] - p[1])
 		return b[2] > 0 && b[3] > 0
@@ -914,15 +914,15 @@ func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 	}
 	x0, x1, y0, y1 := p[0], p[0], p[1], p[1]
 	for k := 2; k+1 < len(p); k += 2 {
-		x0 = fminf(x0, p[k])
-		x1 = fmaxf(x1, p[k])
-		y0 = fminf(y0, p[k+1])
-		y1 = fmaxf(y1, p[k+1])
+		x0 = min(x0, p[k])
+		x1 = max(x1, p[k])
+		y0 = min(y0, p[k+1])
+		y1 = max(y1, p[k+1])
 	}
 	var m float32
 	if tight {
 		if it.Type == ItemLine {
-			m = fmaxf(it.Width*0.5, 3)
+			m = max(it.Width*0.5, 3)
 		}
 	} else {
 		m = 1
@@ -1220,8 +1220,8 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		if len(p) < 4 {
 			return
 		}
-		x0 := fminf(p[0], p[2])
-		y0 := fminf(p[1], p[3])
+		x0 := min(p[0], p[2])
+		y0 := min(p[1], p[3])
 		w := fabsf(p[2] - p[0])
 		h := fabsf(p[3] - p[1])
 		if (it.Type == ItemRoundrect || it.Radius > 0) && fill && !outline {
@@ -1230,7 +1230,7 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 			wb := gpu.WidgetBase{
 				Rect:      [4]float32{ox + x0, oy + y0, w, h},
 				Rad:       it.Radius,
-				Radi:      fmaxf(0, it.Radius-lw),
+				Radi:      max(0, it.Radius-lw),
 				Corners:   CnrAll,
 				Pixelsize: lw,
 			}
@@ -1253,9 +1253,9 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		if len(p) < 8 || !fill {
 			return
 		}
-		shape := [4]float32{ox + fminf(p[0], p[2]), oy + fminf(p[1], p[3]),
+		shape := [4]float32{ox + min(p[0], p[2]), oy + min(p[1], p[3]),
 			fabsf(p[2] - p[0]), fabsf(p[3] - p[1])}
-		box := [4]float32{ox + fminf(p[4], p[6]), oy + fminf(p[5], p[7]),
+		box := [4]float32{ox + min(p[4], p[6]), oy + min(p[5], p[7]),
 			fabsf(p[6] - p[4]), fabsf(p[7] - p[5])}
 		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
 	case ItemOval:

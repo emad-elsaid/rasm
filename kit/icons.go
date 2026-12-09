@@ -362,7 +362,7 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	c := RGBA(col)
 	s := 0.16 * float32(Unit())
-	lw := fmaxf(1.2, 0.08*float32(Unit()))
+	lw := max(1.2, 0.08*float32(Unit()))
 	rd.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
 	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
 }
@@ -433,7 +433,7 @@ func IconName(id int) string {
 
 func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 	def := &iconDefs[id]
-	lw := fmaxf(1, s*0.085)
+	lw := max(1, s*0.085)
 	px := func(v float32) float32 { return x + v*s }
 	py := func(v float32) float32 { return y + v*s }
 	for i := 0; i < def.count; i++ {

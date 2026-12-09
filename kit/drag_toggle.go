@@ -26,7 +26,7 @@ func (ctx *Context) StartDragToggle(group, value int) {
 // dragToggleApply is drag_toggle_apply.
 func (ctx *Context) dragToggleApply(under *Node) int {
 	if under == nil || under.Class.DragGroup != ctx.DtGroup || !under.Enabled() ||
-		under == ctx.Grab || boolInt(under.Value != 0) == ctx.DtValue {
+		under == ctx.Grab || btoi(under.Value != 0) == ctx.DtValue {
 		return 0
 	}
 	if under.Class.DragGroup == DragGroupPanel {
@@ -49,13 +49,6 @@ func (ctx *Context) dragToggleApply(under *Node) int {
 		under.SetValue(float64(ctx.DtValue))
 	}
 	return 1
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // dragToggleSegment is drag_toggle_segment: sample the segment every

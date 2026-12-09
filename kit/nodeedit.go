@@ -447,7 +447,7 @@ func gnodeSetNum(n *Node, key string, v float64) bool {
 	case "ny":
 		g.y = float32(v)
 	case "nwidth":
-		g.width = float32(maxf(40, float32(v)))
+		g.width = float32(max(40, float32(v)))
 	case "collapsed":
 		g.collapsed = v != 0
 	case "selected":
@@ -477,16 +477,14 @@ func gnodeGetNum(n *Node, key string) (float64, bool) {
 	case "nwidth":
 		return float64(g.width), true
 	case "collapsed":
-		return boolNum(g.collapsed), true
+		return btof(g.collapsed), true
 	case "selected":
-		return boolNum(n.Flags&NFSelected != 0), true
+		return btof(n.Flags&NFSelected != 0), true
 	case "active":
-		return boolNum(g.active), true
+		return btof(g.active), true
 	}
 	return 0, false
 }
-
-func boolNum(on bool) float64 { return float64(btoi(on)) }
 
 func (rd *Renderer) gnodeMeasure(n *Node) (int, int) { return 0, 0 }
 
@@ -497,7 +495,7 @@ func (rd *Renderer) drawGrid(editor *Node) {
 	const gridSubdivisions = 3 // space_node.grid_levels
 	c := RGBA(rd.Theme.NodeGrid)
 	d := ed(editor)
-	zoom := maxf(1e-4, d.zoom)
+	zoom := max(1e-4, d.zoom)
 	px := Px()
 	minPointSize := 2 * px
 	maxPointSize := 1.5 * minPointSize
@@ -548,7 +546,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	if distX != 0 {
 		slope = distY / distX
 	}
-	clampFactor := fminf(1, slope*(4.5-0.25*noodleCurving))
+	clampFactor := min(1, slope*(4.5-0.25*noodleCurving))
 	dist := noodleCurving * 0.10 * distX * clampFactor
 	x1, x2 := x0+dist, x3-dist
 	pts := make([][2]float32, n+1)
@@ -569,7 +567,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 	pts := bezierPoints(x0, y0, x3, y3)
-	linkW := 2.5 * maxf(settingsNow().scale*zoom, 1)
+	linkW := 2.5 * max(settingsNow().scale*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
 	wire := RGBA(rd.Theme.NodeWire)
@@ -593,7 +591,7 @@ func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
 	o[3] = 1
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
-	rd.R.Circle(x, y, r+maxf(1, settingsNow().scale), 0, o)
+	rd.R.Circle(x, y, r+max(1, settingsNow().scale), 0, o)
 	rd.R.Circle(x, y, r, 0, c)
 }
 
@@ -837,7 +835,7 @@ func nodeAt(editor *Node, x, y int) int {
 // socketAt is node_find_indicated_socket.
 func socketAt(editor *Node, x, y int) (node int, input bool, k int, ok bool) {
 	s := scaleOf(editor)
-	reach := maxf(6, (nodeSockSize+4)*s)
+	reach := max(6, (nodeSockSize+4)*s)
 	best := reach * reach
 	for i := len(editor.Kids) - 1; i >= 0; i-- {
 		nd := editor.Kids[i]
@@ -915,7 +913,7 @@ func selectNode(editor, node *Node, on bool) {
 		node.Flags &^= NFSelected
 	}
 	if was != on {
-		emit(node, EvChange, nil, evSelect, boolNum(on))
+		emit(node, EvChange, nil, evSelect, btof(on))
 	}
 }
 
@@ -970,16 +968,16 @@ func viewAll(editor *Node) {
 	x1, y1 := float32(-1e30), float32(-1e30)
 	for _, kid := range editor.Kids {
 		g := gn(kid)
-		x0 = fminf(x0, g.x)
-		y0 = fminf(y0, g.y)
-		x1 = fmaxf(x1, g.x+g.width)
-		y1 = fmaxf(y1, g.y+nodeHeight(kid))
+		x0 = min(x0, g.x)
+		y0 = min(y0, g.y)
+		x1 = max(x1, g.x+g.width)
+		y1 = max(y1, g.y+nodeHeight(kid))
 	}
 	margin := 2 * float32(Unit())
 	bw := (x1 - x0) * settingsNow().scale
 	bh := (y1 - y0) * settingsNow().scale
-	z := fminf((float32(editor.W)-2*margin)/fmaxf(1, bw),
-		(float32(editor.H)-2*margin)/fmaxf(1, bh))
+	z := min((float32(editor.W)-2*margin)/max(1, bw),
+		(float32(editor.H)-2*margin)/max(1, bh))
 	d.zoom = clampf(z, 0.09, 1) // space_node_view_flag: don't zoom past 1
 	d.panx = float32(editor.W)*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = float32(editor.H)*0.5 - (y0+y1)*0.5*scaleOf(editor)
@@ -1197,7 +1195,7 @@ func editorPress(editor *Node, e *InputEvent) int {
 		if float32(e.X) < sx(editor, g.x)+1*float32(Unit())*d.zoom &&
 			float32(e.Y) < sy(editor, g.y)+float32(nodeDY)*s {
 			g.collapsed = !g.collapsed
-			emit(node, EvChange, nil, evCollapse, boolNum(g.collapsed))
+			emit(node, EvChange, nil, evCollapse, btof(g.collapsed))
 			d.mode = modeNone
 			invalidate(editor)
 			return 1
@@ -1440,7 +1438,7 @@ func editorKey(editor *Node, e *InputEvent) int {
 		for _, kid := range editor.Kids {
 			if kid.Flags&NFSelected != 0 {
 				gn(kid).collapsed = !gn(kid).collapsed
-				emit(kid, EvChange, nil, evCollapse, boolNum(gn(kid).collapsed))
+				emit(kid, EvChange, nil, evCollapse, btof(gn(kid).collapsed))
 			}
 		}
 		invalidate(editor)

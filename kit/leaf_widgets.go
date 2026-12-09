@@ -168,7 +168,7 @@ func boolPress(n *Node, e *InputEvent) int {
 	}
 	boolToggle(n)
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.StartDragToggle(DragGroupToggle, boolInt(n.Value != 0))
+		ctx.StartDragToggle(DragGroupToggle, btoi(n.Value != 0))
 	}
 	return 1
 }

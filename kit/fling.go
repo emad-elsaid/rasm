@@ -159,7 +159,7 @@ func flingStart(f *fling, velocity, density float32) bool {
 	if v < minv {
 		return false
 	}
-	v = fminf(v, maxv)
+	v = min(v, maxv)
 	// mPhysicalCoeff: g * inches per metre * ppi * 0.84
 	ppi := float64(density) * 160.0
 	coeff := 9.80665 * 39.37 * ppi * 0.84

@@ -369,7 +369,7 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	if screen.jd.dir == dirN || screen.jd.dir == dirS {
 		// Up or Down to immediate neighbor.
 		if ex <= sa1.totrct.Xmax && ex >= sa1.totrct.Xmin {
-			joinY := int(fminf(float32(sa2.WinY)*0.25, 5*headerYUnscaled*settingsNow().scale))
+			joinY := int(min(float32(sa2.WinY)*0.25, 5*headerYUnscaled*settingsNow().scale))
 			if sa2.WinY < minY || (screen.jd.dir == dirN && y < joinY) ||
 				(screen.jd.dir == dirS && (sa2.WinY-y) < joinY) {
 				return dockNone
@@ -379,7 +379,7 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	if screen.jd.dir == dirW || screen.jd.dir == dirE {
 		// Left or Right to immediate neighbor.
 		if ey <= sa1.totrct.Ymax && ey >= sa1.totrct.Ymin {
-			joinX := int(fminf(float32(sa2.WinX)*0.25, 5*areaMinX*settingsNow().scale))
+			joinX := int(min(float32(sa2.WinX)*0.25, 5*areaMinX*settingsNow().scale))
 			if sa2.WinX < minX || (screen.jd.dir == dirW && (sa2.WinX-x) < joinX) ||
 				(screen.jd.dir == dirE && x < joinX) {
 				return dockNone
@@ -399,10 +399,10 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 			return DockCenter
 		}
 		if float32(y) > float32(sa2.WinY)/2 {
-			screen.jd.factor = areaDockingSnap(fmaxf(1-facY, minFacY), e)
+			screen.jd.factor = areaDockingSnap(max(1-facY, minFacY), e)
 			return DockTop
 		}
-		screen.jd.factor = areaDockingSnap(fmaxf(facY, minFacY), e)
+		screen.jd.factor = areaDockingSnap(max(facY, minFacY), e)
 		return DockBottom
 	}
 	if float32(sa2.WinY) < float32(minY*3) {
@@ -410,10 +410,10 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 			return DockCenter
 		}
 		if float32(x) > float32(sa2.WinX)/2 {
-			screen.jd.factor = areaDockingSnap(fmaxf(1-facX, minFacX), e)
+			screen.jd.factor = areaDockingSnap(max(1-facX, minFacX), e)
 			return DockRight
 		}
-		screen.jd.factor = areaDockingSnap(fmaxf(facX, minFacX), e)
+		screen.jd.factor = areaDockingSnap(max(facX, minFacX), e)
 		return DockLeft
 	}
 	// Are we in the center? But not in the same area!
@@ -427,18 +427,18 @@ func areaDockingTarget(screen *screenData, e *InputEvent, ex, ey int) int {
 	// Split the area diagonally from top-left to bottom-right.
 	lowerLeft := float32(x)/float32(sa2.WinY-y+1) < areaRatio
 	if upperLeft && !lowerLeft {
-		screen.jd.factor = areaDockingSnap(fmaxf(1-facY, minFacY), e)
+		screen.jd.factor = areaDockingSnap(max(1-facY, minFacY), e)
 		return DockTop
 	}
 	if !upperLeft && lowerLeft {
-		screen.jd.factor = areaDockingSnap(fmaxf(facY, minFacY), e)
+		screen.jd.factor = areaDockingSnap(max(facY, minFacY), e)
 		return DockBottom
 	}
 	if upperLeft && lowerLeft {
-		screen.jd.factor = areaDockingSnap(fmaxf(facX, minFacX), e)
+		screen.jd.factor = areaDockingSnap(max(facX, minFacX), e)
 		return DockLeft
 	}
-	screen.jd.factor = areaDockingSnap(fmaxf(1-facX, minFacX), e)
+	screen.jd.factor = areaDockingSnap(max(1-facX, minFacX), e)
 	return DockRight
 }
 

@@ -642,7 +642,7 @@ func (rd *Renderer) fbDrawTileBackground(r Rect, selected, highlighted bool) {
 	}
 	bgF, outlineF := RGBA(bg), RGBA(outline)
 	if highlighted { // hover: at least 10%
-		bgF[3] = fminf(bgF[3]+0.1, 1.0)
+		bgF[3] = min(bgF[3]+0.1, 1.0)
 	}
 	rad := w.Roundness * float32(Unit())
 	if outlineF[3] > 0 {
@@ -654,7 +654,7 @@ func (rd *Renderer) fbDrawTileBackground(r Rect, selected, highlighted bool) {
 			in = 1
 		}
 		rd.RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
-			fmaxf(0, rad-float32(in)), CnrAll, bgF)
+			max(0, rad-float32(in)), CnrAll, bgF)
 	}
 }
 

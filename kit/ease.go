@@ -260,7 +260,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 
 // slowEase is GSAP's SlowMo: ease in, linear through the middle, ease out.
 func slowEase(p [4]float32, t float32) float32 {
-	ratio := minf(1.0, p[0])
+	ratio := min(1.0, p[0])
 	power := p[1]
 	p1 := (1.0 - ratio) * 0.5
 	p3 := p1 + ratio
@@ -320,13 +320,13 @@ func baseIn(e *Ease, t float32) float32 {
 		}
 		return fastExp2(10.0 * (t - 1.0))
 	case EaseKindCirc:
-		return 1.0 - float32(math.Sqrt(float64(maxf(0.0, 1.0-t*t))))
+		return 1.0 - float32(math.Sqrt(float64(max(0.0, 1.0-t*t))))
 	case EaseKindBack:
 		s := e.P[0]
 		return t * t * ((s+1.0)*t - s)
 	case EaseKindElastic:
-		a := maxf(1.0, e.P[0])
-		period := maxf(e.P[1]/minf(1.0, maxf(e.P[0], 1e-3)), 1e-3)
+		a := max(1.0, e.P[0])
+		period := max(e.P[1]/min(1.0, max(e.P[0], 1e-3)), 1e-3)
 		s := period / (2.0 * piF) * float32(math.Asin(float64(1.0/a)))
 		u := 1.0 - t
 		var out float32
@@ -503,7 +503,7 @@ func hash01(i uint32) float32 {
 
 // wiggleFn is GSAP's CustomWiggle: oscillates p[0] times around 0.
 func wiggleFn(p []float32, t float32) float32 {
-	n := maxf(1.0, p[0])
+	n := max(1.0, p[0])
 	typ := int(p[1])
 	amp := 1.0 - t
 	phase := t

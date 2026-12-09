@@ -156,7 +156,7 @@ func (rd *Renderer) panelArrange(n *Node) {
 	}
 	_, bh := Natural(body, rd)
 	Arrange(body, n.X, n.Y+hh, n.W, bh, rd) // clipped while animating
-	n.Value = float64(boolInt(n.Flags&NFCollapsed == 0))
+	n.Value = btof(n.Flags&NFCollapsed == 0)
 }
 
 func panelHit(n *Node, x, y int) *Node {
@@ -210,12 +210,12 @@ func panelSetOpen(n *Node, open bool) {
 	} else {
 		n.Flags |= NFCollapsed
 	}
-	n.Value = float64(boolInt(open))
+	n.Value = btof(open)
 	if ctx != nil {
 		ctx.animStart(n)
 	}
 	relayout(n)
-	emit(n, EvChange, nil, float64(boolInt(open)), 0)
+	emit(n, EvChange, nil, btof(open), 0)
 }
 
 func panelIndex(n *Node) int {
@@ -244,7 +244,7 @@ func panelTogglePin(n *Node) {
 	n.Flags ^= NFPinned
 	relayout(n.Parent)
 	invalidate(n.Parent)
-	emit(n, EvToggle, nil, -1, float64(boolInt(n.Flags&NFPinned != 0)))
+	emit(n, EvToggle, nil, -1, btof(n.Flags&NFPinned != 0))
 }
 
 func panelPress(n *Node, e *InputEvent) int {
@@ -375,7 +375,7 @@ func (rd *Renderer) panelDraw(n *Node) {
 	}
 	alpha := float32(0.8)
 	if float32(n.W) < 4*uu { // dim as its space shrinks to nothing
-		alpha *= fmaxf((float32(n.W)-uu)/(3*uu), 0)
+		alpha *= max((float32(n.W)-uu)/(3*uu), 0)
 	}
 	isz := float32(IconSize())
 	icy := float32(n.Y+hh) - float32(hh)*0.17 - isz*0.5
@@ -416,7 +416,7 @@ func (rd *Renderer) panelDraw(n *Node) {
 		// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
 		ga := float32(0.5)
 		if float32(n.W) < 5*uu {
-			ga *= fmaxf((float32(n.W)-uu)/(4*uu), 0)
+			ga *= max((float32(n.W)-uu)/(4*uu), 0)
 		}
 		rd.Icon(IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
 			panelIconY(n), &rd.Theme.Text, ga, 0)

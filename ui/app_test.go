@@ -5,6 +5,7 @@
 package ui
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -18,8 +19,8 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	require.NotNil(t, app.Ctx)
 	require.NotNil(t, app.Root)
 	require.Equal(t, "column", app.Root.Type())
-	require.Equal(t, roundTo(0.4*float64(kit.Unit())), app.Root.Padding)
-	require.Equal(t, roundTo(0.3*float64(kit.Unit())), app.Root.Spacing)
+	require.Equal(t, int(math.RoundToEven(0.4*float64(kit.Unit()))), app.Root.Padding)
+	require.Equal(t, int(math.RoundToEven(0.3*float64(kit.Unit()))), app.Root.Spacing)
 	require.Equal(t, [2]int{320, 240}, app.Size)
 	require.Equal(t, "Test", app.Title)
 

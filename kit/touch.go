@@ -129,7 +129,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 		return 0
 	}
 	return ctx.inputEntry(func() int {
-		return customTouch(c.raw, c.id, phase, roundFlToInt(c.x), roundFlToInt(c.y), mods|FromTouch)
+		return customTouch(c.raw, c.id, phase, iround(c.x), iround(c.y), mods|FromTouch)
 	})
 }
 
@@ -154,7 +154,7 @@ func (ctx *Context) touchPresses(n *Node, x int) bool {
 func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
-	x, y := roundFlToInt(c.x), roundFlToInt(c.y)
+	x, y := iround(c.x), iround(c.y)
 	c.role = contactLead
 	t.Lead = i
 	t.DownX, t.LastX = c.x, c.x
@@ -215,9 +215,9 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	// where the centre is
 	t.LastX, t.LastY = cx, cy
 	if was != TouchScroll {
-		t.AnchorX, t.AnchorY = roundFlToInt(cx), roundFlToInt(cy)
+		t.AnchorX, t.AnchorY = iround(cx), iround(cy)
 	}
-	t.PinchTarget = ctx.gestureTarget(roundFlToInt(cx), roundFlToInt(cy))
+	t.PinchTarget = ctx.gestureTarget(iround(cx), iround(cy))
 	return r | 1
 }
 
@@ -247,7 +247,7 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 	if fx != 0 || fy != 0 {
 		r |= ctx.touchScroll(fx, fy, ScrollDrag, mods)
 	}
-	x, y := roundFlToInt(cx), roundFlToInt(cy)
+	x, y := iround(cx), iround(cy)
 	target := t.PinchTarget
 	if target == nil {
 		target = ctx.gestureTarget(x, y)
@@ -295,7 +295,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	m := mods | FromTouch
 	switch t.State {
 	case TouchPress:
-		return ctx.Motion(roundFlToInt(c.x), roundFlToInt(c.y), m|Button1)
+		return ctx.Motion(iround(c.x), iround(c.y), m|Button1)
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
@@ -338,7 +338,7 @@ func copysignf(v, sign float32) float32 {
 func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
-	x, y := roundFlToInt(c.x), roundFlToInt(c.y)
+	x, y := iround(c.x), iround(c.y)
 	up := phase == TouchUp
 	r := 0
 	switch t.State {
@@ -409,7 +409,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 	c.raw = nil
 	c.role = contactIdle
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
-		hit := ctx.hitAll(roundFlToInt(x), roundFlToInt(y))
+		hit := ctx.hitAll(iround(x), iround(y))
 		if customOf(hit) != nil && hit.Enabled() && customTouchMode(hit) == TouchModeRaw {
 			c.role = contactRaw
 			c.raw = hit
@@ -552,7 +552,7 @@ func (ctx *Context) touchTick() {
 	// held in place: a right press (the context menu), and the finger
 	// does nothing more
 	t.LongPressAt = 0
-	x, y := roundFlToInt(t.DownX), roundFlToInt(t.DownY)
+	x, y := iround(t.DownX), iround(t.DownY)
 	if ctx.ContextMenu(x, y, FromTouch) != 0 {
 		ctx.Button(x, y, 3, true, FromTouch)
 		t.State = TouchSpent

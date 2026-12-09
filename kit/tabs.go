@@ -292,7 +292,7 @@ func (rd *Renderer) sidetabsDraw(n *Node) {
 				c = RGBA(rd.Theme.Tab.InnerSel)
 			} else {
 				for k := 0; k < 3; k++ {
-					c[k] = fminf(1, c[k]+15.0/255.0) // widget_active_color: inner + 15
+					c[k] = min(1, c[k]+15.0/255.0) // widget_active_color: inner + 15
 				}
 			}
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, CnrAll, c)

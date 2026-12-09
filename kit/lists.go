@@ -400,7 +400,7 @@ func (rd *Renderer) rvDraw(n *Node) {
 		top := rvTop(n)
 		trackH := n.H - p - top
 		vis := rvVisible(n)
-		th := fmaxf(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
+		th := max(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
 		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(max(1, count-vis))
 		c := RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
@@ -1011,13 +1011,6 @@ func treePressRow(n *Node, row int, e *InputEvent) bool {
 	return false
 }
 
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // RowIcon parts (BK_ROW_ICON_*).
 const (
 	RowIconDisclosure = 0
@@ -1554,7 +1547,7 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 				icon = n.ItemIcons[i]
 			}
 			rd.Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
-				float32(t.Ymin)+pad+ph*0.5, nil, 1, fminf(pw, ph)*0.6)
+				float32(t.Ymin)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
 		}
 		lr := R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
 		col := rd.Theme.ListItem.Text

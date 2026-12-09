@@ -36,7 +36,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: Ptr(false),
 		MaxSize:   Ptr(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, btoi(hidden)} },
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, int(onOff(hidden))} },
 	}})
 	require.Equal(t, "area", area.Type())
 	require.Equal(t, "3D Viewport", AreaEditor(area))

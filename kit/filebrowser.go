@@ -174,7 +174,7 @@ func fbActActivate(f *fileBrowser, mods int)  { fbActivate(f) }
 func fbActBookmark(f *fileBrowser, mods int)  { fbBookmarkDir(f) }
 func fbActHidden(f *fileBrowser, mods int) {
 	if f.bHidden != nil {
-		f.bHidden.Value = float64(btoi(!fbShowHidden(f)))
+		f.bHidden.Value = btof(!fbShowHidden(f))
 		invalidate(f.bHidden)
 	}
 	fbFilterSort(f)
@@ -598,7 +598,7 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 	switch key {
 	case "hidden", "show_hidden":
 		if f.bHidden != nil {
-			f.bHidden.Value = float64(btoi(v != 0))
+			f.bHidden.Value = btof(v != 0)
 			invalidate(f.bHidden)
 		}
 	case "filter":
@@ -655,15 +655,15 @@ func fbGetNum(n *Node, key string) (float64, bool) {
 	case "mode":
 		return float64(f.mode), true
 	case "multiple":
-		return float64(btoi(f.multiple)), true
+		return btof(f.multiple), true
 	case "hidden", "show_hidden":
-		return float64(btoi(fbShowHidden(f))), true
+		return btof(fbShowHidden(f)), true
 	case "filter":
 		return float64(fbFilterIndex(f)), true
 	case "sort":
 		return float64(f.sort), true
 	case "invert":
-		return float64(btoi(f.invert)), true
+		return btof(f.invert), true
 	case "state":
 		return float64(f.state), true
 	case "count":
@@ -1017,7 +1017,7 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 		return nil, -1, ErrNoHost
 	}
 	setPropNum(fb, "mode", float64(mode))
-	setPropNum(fb, "multiple", float64(btoi(multiple)))
+	setPropNum(fb, "multiple", btof(multiple))
 	if len(filters) > 0 {
 		setPropStrs(fb, "filters", filters)
 	}

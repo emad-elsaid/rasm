@@ -537,9 +537,9 @@ func areaCalcTotrct(screenNode *Node, area *areaData, windowRect *Rect) {
 	} else {
 		screen := screenDataOf(screenNode)
 		// Padding around each area, except at window edges.
-		px := int(maxf(float32(uBorderWidth)*settingsNow().scale, settingsNow().scale))
+		px := int(max(float32(uBorderWidth)*settingsNow().scale, settingsNow().scale))
 		// Padding at window edges. Cannot be less than border width.
-		pxEdge := int(minf(settingsNow().scale*2, float32(uBorderWidth)*settingsNow().scale))
+		pxEdge := int(min(settingsNow().scale*2, float32(uBorderWidth)*settingsNow().scale))
 		area.totrct.Xmin = area.v1.x
 		area.totrct.Xmax = area.v4.x
 		area.totrct.Ymin = area.v1.y

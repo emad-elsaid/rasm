@@ -78,13 +78,13 @@ func (rd *Renderer) imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 		return
 	}
 	y := bottom - 6 // rect->ymin + 6 * U.pixelsize, measured from the top here
-	w := fminf(rd.TextWidth(c.Text, bold), clipW-2)
+	w := min(rd.TextWidth(c.Text, bold), clipW-2)
 	rd.Fill(floorf(x), y-1, w, 1, color)
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		// the thick line: the clause being converted
 		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
 		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(floorf(sx), y-2, fminf(sw, clipW-2), 2, color)
+		rd.Fill(floorf(sx), y-2, min(sw, clipW-2), 2, color)
 	}
 }
 
@@ -193,7 +193,7 @@ func (ctx *Context) ImeState(state *ImeState) int {
 	s := ImeState{}
 	if c != nil {
 		s.Enabled = 1
-		s.Restart = boolInt(f != ctx.ime.node)
+		s.Restart = btoi(f != ctx.ime.node)
 		// before the first draw of a field: just below it
 		if c.CandValid {
 			s.X, s.Y = c.CandX, c.CandY
@@ -210,7 +210,7 @@ func (ctx *Context) ImeState(state *ImeState) int {
 	ctx.ime.enabled = s.Enabled
 	ctx.ime.x, ctx.ime.y = s.X, s.Y
 	*state = s
-	return boolInt(changed)
+	return btoi(changed)
 }
 
 // imeCtxState is the C Context's ime struct: what ImeState last reported.

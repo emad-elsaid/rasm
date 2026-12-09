@@ -37,7 +37,7 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 	if r < g {
 		r, g = g, r
 		k = -2.0/6.0 - k
-		minGB = fminf(g, b)
+		minGB = min(g, b)
 	}
 	chroma := r - minGB
 	h = fAbs(k + (g-b)/(6*chroma+1e-20))
@@ -382,7 +382,7 @@ func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
 	}
 	v := p.hsv[2]
 	bg := [4]float32{0, 0, 0, v / 2}
-	fg := [4]float32{1, 1, 1, fminf(1-v+0.2, 0.8)}
+	fg := [4]float32{1, 1, 1, min(1-v+0.2, 0.8)}
 	col := [4]float32{rgba[0], rgba[1], rgba[2], 1}
 	rd.R.Circle(x, y, radius+1, 0, bg)
 	rd.R.Circle(x, y, radius, 0, fg)
@@ -422,8 +422,8 @@ func partDrag(n *Node, e *InputEvent) int {
 		dy := cy - float32(e.Y)
 		hue := float32(math.Atan2(float64(dx), float64(dy)))/(2*math.Pi) + 0.5
 		hue -= floorf(hue)
-		dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / fmaxf(1, r)
-		pickerSetHSV(picker, hue, fminf(1, dist), p.hsv[2])
+		dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / max(1, r)
+		pickerSetHSV(picker, hue, min(1, dist), p.hsv[2])
 	case hsvSquareClass:
 		s := float32(e.X-n.X) / float32(max(1, n.W))
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))

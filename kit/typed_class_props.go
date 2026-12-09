@@ -45,7 +45,7 @@ func GraphNodeSetPos(n *Node, x, y float64) {
 func GraphNodeSetWidth(n *Node, w float64) { setPropNum(n, "nwidth", w) }
 
 // GraphNodeSetSelected marks a node selected.
-func GraphNodeSetSelected(n *Node, on bool) { setPropNum(n, "selected", boolNum(on)) }
+func GraphNodeSetSelected(n *Node, on bool) { setPropNum(n, "selected", btof(on)) }
 
 // NodeEditorSetZoom sets the editor's zoom.
 func NodeEditorSetZoom(n *Node, z float64) { setPropNum(n, "zoom", z) }
@@ -59,7 +59,7 @@ func ScreenSetOps(n *Node, ops string) { setPropStr(n, "ops", ops) }
 func ScreenSetLayout(n *Node, layout string) bool { return setPropStr(n, "layout", layout) }
 
 // ScreenSetTransparent makes the screen's window transparent.
-func ScreenSetTransparent(n *Node, on bool) { setPropNum(n, "transparent", boolNum(on)) }
+func ScreenSetTransparent(n *Node, on bool) { setPropNum(n, "transparent", btof(on)) }
 
 // AreaSetEditor names the area's editor.
 func AreaSetEditor(n *Node, editor string) { setPropStr(n, "editor", editor) }
@@ -83,13 +83,13 @@ func RegionSetSize(n *Node, px int) { setPropNum(n, "size", float64(px)) }
 func RegionSetMaxSize(n *Node, px int) { setPropNum(n, "maxsize", float64(px)) }
 
 // RegionSetHidden hides or shows a region.
-func RegionSetHidden(n *Node, on bool) { setPropNum(n, "hidden", boolNum(on)) }
+func RegionSetHidden(n *Node, on bool) { setPropNum(n, "hidden", btof(on)) }
 
 // RegionSetOverlap lets a region overlap the window.
-func RegionSetOverlap(n *Node, on bool) { setPropNum(n, "overlap", boolNum(on)) }
+func RegionSetOverlap(n *Node, on bool) { setPropNum(n, "overlap", btof(on)) }
 
 // RegionSetResizable allows resizing a region.
-func RegionSetResizable(n *Node, on bool) { setPropNum(n, "resizable", boolNum(on)) }
+func RegionSetResizable(n *Node, on bool) { setPropNum(n, "resizable", btof(on)) }
 
 // -- file browser ------------------------------------------------------
 
@@ -97,7 +97,7 @@ func RegionSetResizable(n *Node, on bool) { setPropNum(n, "resizable", boolNum(o
 func FBSetMode(n *Node, mode int) { setPropNum(n, "mode", float64(mode)) }
 
 // FBSetMultiple allows multi-selection.
-func FBSetMultiple(n *Node, on bool) { setPropNum(n, "multiple", boolNum(on)) }
+func FBSetMultiple(n *Node, on bool) { setPropNum(n, "multiple", btof(on)) }
 
 // FBSetFilters sets the extension filters.
 func FBSetFilters(n *Node, filters []string) { setPropStrs(n, "filters", filters) }
@@ -145,7 +145,7 @@ func MeterSetFirst(n *Node, v float64) { setPropNum(n, "first", v) }
 func MeterSetLast(n *Node, v float64)  { setPropNum(n, "last", v) }
 
 // NodeEditorSetActive marks a graph node active.
-func NodeEditorSetActive(n *Node, on bool) { setPropNum(n, "active", boolNum(on)) }
+func NodeEditorSetActive(n *Node, on bool) { setPropNum(n, "active", btof(on)) }
 
 // NodeEditorSetPan moves the editor's view.
 func NodeEditorSetPan(n *Node, x, y float64) {
@@ -154,7 +154,7 @@ func NodeEditorSetPan(n *Node, x, y float64) {
 }
 
 // CanvasSetHitItems makes each canvas item pickable.
-func CanvasSetHitItems(n *Node, on bool) { setPropNum(n, "hititems", boolNum(on)) }
+func CanvasSetHitItems(n *Node, on bool) { setPropNum(n, "hititems", btof(on)) }
 
 // -- typed getters -----------------------------------------------------
 

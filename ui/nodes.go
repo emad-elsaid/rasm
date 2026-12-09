@@ -147,7 +147,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 		case "button":
 			items = append(items, "b|"+label)
 		case "checkbox":
-			items = append(items, fmt.Sprintf("c|%s|%d", label, btoi(c.Checked)))
+			items = append(items, fmt.Sprintf("c|%s|%d", label, int(onOff(c.Checked))))
 		case "dropdown":
 			idx := c.Index
 			if idx < 0 {
@@ -181,13 +181,6 @@ func sockType(t string) string {
 		return "float"
 	}
 	return t
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // GraphNodeLocation is Python's Node.location.

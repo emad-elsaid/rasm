@@ -654,6 +654,15 @@ var flagProps = []flagProp{
 // notifies is the C's notifies: keys that emit their own change.
 func notifies(key string) bool { return key == "set_value" }
 
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func btof(b bool) float64 { return float64(btoi(b)) }
+
 // setPropNum is BK_set_num.
 func setPropNum(n *Node, key string, v float64) bool {
 	if key == "" {

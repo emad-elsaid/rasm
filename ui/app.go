@@ -69,9 +69,6 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	return app
 }
 
-// roundTo is Python's round(): halves go to the nearest even integer.
-func roundTo(v float64) int { return int(math.RoundToEven(v)) }
-
 // Add appends components to the root, as App.add does: the one child,
 // the root for several, nil for none.
 func (a *App) Add(children ...*kit.Node) *kit.Node {

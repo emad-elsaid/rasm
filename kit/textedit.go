@@ -283,7 +283,7 @@ func (rd *Renderer) maskedWidth(s string, n int, mask string, bold bool) float32
 // the caret, scroll and the caret.
 func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	p := Pad()
-	inner := fmaxf(1, float32(rect.W()-2*p))
+	inner := max(1, float32(rect.W()-2*p))
 	mask := te.maskString()
 	ime := &te.Ime
 	// an IME composition sits at the caret and the caret moves into it
@@ -320,7 +320,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:clampi(te.Len, 0, len(te.Text))], color, false)
 	}
 	m := 0.2 * h
-	rd.Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, fmaxf(1, floorf(0.1*float32(Unit())+0.5)),
+	rd.Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, max(1, floorf(0.1*float32(Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
 	imeSetCandidate(ime, int(floorf(tx+caretPx))+5, rect.Ymax+1)

@@ -70,7 +70,7 @@ func rampEval(d *rampData, t float32) [4]float32 {
 			if d.interp == interpConstant {
 				return d.col[a]
 			}
-			f := (t - d.pos[a]) / fmaxf(1e-9, d.pos[b]-d.pos[a])
+			f := (t - d.pos[a]) / max(1e-9, d.pos[b]-d.pos[a])
 			if d.interp != interpLinear {
 				f = f * f * (3 - 2*f)
 			}
@@ -206,7 +206,7 @@ func (rd *Renderer) rampDraw(n *Node) {
 	for x := 0; x < n.W; x += slice {
 		var c0, c1 [4]float32
 		RampEvaluate(n, (float32(x)+0.5)/float32(n.W), &c0)
-		RampEvaluate(n, fminf(float32(n.W), float32(x)+slice+0.5)/float32(n.W), &c1)
+		RampEvaluate(n, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W), &c1)
 		if d.interp == interpConstant {
 			c1 = c0
 		}
@@ -387,7 +387,7 @@ func curveEval(d *curveData, ch int, x float32) float32 {
 	}
 	var dd, m [curveMaxPts]float32
 	for i := 0; i+1 < n; i++ {
-		dd[i] = (p[i+1][1] - p[i][1]) / fmaxf(1e-9, p[i+1][0]-p[i][0])
+		dd[i] = (p[i+1][1] - p[i][1]) / max(1e-9, p[i+1][0]-p[i][0])
 	}
 	m[0] = dd[0]
 	m[n-1] = dd[n-2]
@@ -411,7 +411,7 @@ func curveEval(d *curveData, ch int, x float32) float32 {
 	}
 	for i := 0; i+1 < n; i++ {
 		if x <= p[i+1][0] {
-			h := fmaxf(1e-9, p[i+1][0]-p[i][0])
+			h := max(1e-9, p[i+1][0]-p[i][0])
 			t := (x - p[i][0]) / h
 			t2 := t * t
 			t3 := t2 * t
@@ -581,7 +581,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 	}
 	ch := d.channel
 	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
-	pointSize := fmaxf(2*Px(), fminf(6*settingsNow().scale, 20))
+	pointSize := max(2*Px(), min(6*settingsNow().scale, 20))
 	pt := RGBA(wc.Text)
 	ptSel := RGBA(wc.TextSel)
 	pt[3] = 1
@@ -689,7 +689,7 @@ func normalAim(n *Node, e *InputEvent) int {
 		nx /= d
 		ny /= d
 	}
-	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(fmaxf(0, 1-nx*nx-ny*ny)))), 1}
+	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
 	invalidate(n)
 	emit(n, EvChange, nil, 0, 0)
 	return 1

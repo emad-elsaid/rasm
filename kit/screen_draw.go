@@ -45,8 +45,8 @@ func (rd *Renderer) roundbox(space *Node, r *core.Rctf, inner, outline *[4]float
 	}
 	wb := gpu.WidgetBase{}
 	wb.Rect = [4]float32{wx(space, r.Xmin), wy(space, r.Ymax), w, h}
-	wb.Rad = fminf(rad, 0.5*fminf(w, h))
-	wb.Radi = fmaxf(0, wb.Rad-outlineWidth)
+	wb.Rad = min(rad, 0.5*min(w, h))
+	wb.Radi = max(0, wb.Rad-outlineWidth)
 	wb.Corners = corners
 	if inner != nil {
 		wb.Inner1 = *inner
@@ -175,13 +175,13 @@ func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animF
 		if edge.v1.editflag && edge.v2.editflag {
 			any = true
 			if dirAxis == AxisH {
-				rect.Xmin = fminf(rect.Xmin, fminf(float32(edge.v1.x), float32(edge.v2.x)))
-				rect.Xmax = fmaxf(rect.Xmax, fmaxf(float32(edge.v1.x), float32(edge.v2.x)))
+				rect.Xmin = min(rect.Xmin, min(float32(edge.v1.x), float32(edge.v2.x)))
+				rect.Xmax = max(rect.Xmax, max(float32(edge.v1.x), float32(edge.v2.x)))
 				rect.Ymin = float32(edge.v1.y)
 				rect.Ymax = rect.Ymin
 			} else {
-				rect.Ymin = fminf(rect.Ymin, fminf(float32(edge.v1.y), float32(edge.v2.y)))
-				rect.Ymax = fmaxf(rect.Ymax, fmaxf(float32(edge.v1.y), float32(edge.v2.y)))
+				rect.Ymin = min(rect.Ymin, min(float32(edge.v1.y), float32(edge.v2.y)))
+				rect.Ymax = max(rect.Ymax, max(float32(edge.v1.y), float32(edge.v2.y)))
 				rect.Xmin = float32(edge.v1.x)
 				rect.Xmax = rect.Xmin
 			}
@@ -191,7 +191,7 @@ func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animF
 		return
 	}
 	offset := float32(uBorderWidth) * settingsNow().scale
-	width := fminf(2*offset, 5*settingsNow().scale)
+	width := min(2*offset, 5*settingsNow().scale)
 	if dirAxis == AxisH {
 		rctfPad(&rect, -offset, width)
 	} else {
@@ -251,7 +251,7 @@ func (rd *Renderer) screenDrawAreaDragTip(screenNode *Node, x, y int, hint strin
 	margin := 4 * settingsNow().scale
 	lineGap := 5 * settingsNow().scale
 	lheight := rd.LineHeight()
-	width := margin + fmaxf(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
+	width := margin + max(rd.TextWidth(hint, false), rd.TextWidth(areaName, false)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
 	left := min(x+int(5*settingsNow().scale), screenNode.X+screenNode.W-int(width))
@@ -285,15 +285,15 @@ func (rd *Renderer) screenDrawJoinHighlight(screenNode *Node, sa1, sa2 *areaData
 	vertical := dirIsVertical(dir)
 	var combined core.Rctf
 	if vertical {
-		combined.Xmin = fmaxf(r1.Xmin, r2.Xmin)
-		combined.Xmax = fminf(r1.Xmax, r2.Xmax)
-		combined.Ymin = fminf(r1.Ymin, r2.Ymin)
-		combined.Ymax = fmaxf(r1.Ymax, r2.Ymax)
+		combined.Xmin = max(r1.Xmin, r2.Xmin)
+		combined.Xmax = min(r1.Xmax, r2.Xmax)
+		combined.Ymin = min(r1.Ymin, r2.Ymin)
+		combined.Ymax = max(r1.Ymax, r2.Ymax)
 	} else {
-		combined.Xmin = fminf(r1.Xmin, r2.Xmin)
-		combined.Xmax = fmaxf(r1.Xmax, r2.Xmax)
-		combined.Ymin = fmaxf(r1.Ymin, r2.Ymin)
-		combined.Ymax = fminf(r1.Ymax, r2.Ymax)
+		combined.Xmin = min(r1.Xmin, r2.Xmin)
+		combined.Xmax = max(r1.Xmax, r2.Xmax)
+		combined.Ymin = max(r1.Ymin, r2.Ymin)
+		combined.Ymax = min(r1.Ymax, r2.Ymax)
 	}
 
 	offset1, offset2 := areaGetoffsets(sa1, sa2, dir)
@@ -343,22 +343,22 @@ func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *area
 	corners := 0
 	switch dockTarget {
 	case DockRight:
-		split = fminf(dest.Xmin+float32(target.WinX)*(1-factor),
+		split = min(dest.Xmin+float32(target.WinX)*(1-factor),
 			dest.Xmax-areaMinX*settingsNow().scale)
 		dest.Xmin = split + halfLineWidth
 		corners = CnrTL | CnrBL
 	case DockLeft:
-		split = fmaxf(dest.Xmax-float32(target.WinX)*(1-factor),
+		split = max(dest.Xmax-float32(target.WinX)*(1-factor),
 			dest.Xmin+areaMinX*settingsNow().scale)
 		dest.Xmax = split - halfLineWidth
 		corners = CnrTR | CnrBR
 	case DockTop:
-		split = fminf(dest.Ymin+float32(target.WinY)*(1-factor),
+		split = min(dest.Ymin+float32(target.WinY)*(1-factor),
 			dest.Ymax-headerYUnscaled*settingsNow().scale)
 		dest.Ymin = split + halfLineWidth
 		corners = CnrBR | CnrBL
 	case DockBottom:
-		split = fmaxf(dest.Ymax-float32(target.WinY)*(1-factor),
+		split = max(dest.Ymax-float32(target.WinY)*(1-factor),
 			dest.Ymin+headerYUnscaled*settingsNow().scale)
 		dest.Ymax = split - halfLineWidth
 		corners = CnrTR | CnrTL

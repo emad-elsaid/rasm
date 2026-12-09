@@ -427,7 +427,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		children = append(children, Label(label, LabelOpts{}))
 	}
 	children = append(children, block)
-	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1)) // Python's round()
+	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1))
 	if spacing < 1 {
 		spacing = 1
 	}
