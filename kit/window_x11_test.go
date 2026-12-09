@@ -517,6 +517,23 @@ func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
 	return err == nil && reply != nil && len(reply.Value) >= 4
 }
 
+// waitViewable waits for the window manager/asynchronous map, instead of
+// assuming a fixed sleep is enough on a loaded machine.
+func waitViewable(t *testing.T, w *Window) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
+		if err == nil && attrs != nil && attrs.MapState == xproto.MapStateViewable {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("window did not become viewable: %v", err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func TestX11WMLive(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Skip("no X11 display")
@@ -626,15 +643,11 @@ func TestX11WMLive(t *testing.T) {
 			t.Skip("no 32-bit ARGB visual")
 		}
 		win.Show()
-		time.Sleep(50 * time.Millisecond) // ensure it is viewable before the change
+		waitViewable(t, win)
 		before := win.Handle()
 		win.WM("transparent", 1, 0)
 		require.NotEqual(t, before, win.Handle())
-		time.Sleep(50 * time.Millisecond)
-		if attrs, err := xproto.GetWindowAttributes(win.conn, win.xid).Reply(); err == nil && attrs != nil {
-			require.Equal(t, byte(xproto.MapStateViewable), attrs.MapState,
-				"a shown window stays mapped after the visual change")
-		}
+		waitViewable(t, win)
 		win.mu.Lock()
 		depth := win.depth
 		win.mu.Unlock()
@@ -719,7 +732,8 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 	// the C waits 300 ms for the owner; another client can take the selection
 	// between the set and the read, so take it back and retry
 	var got string
-	for i := 0; i < 5; i++ {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
 		if r, err := xproto.GetSelectionOwner(hconn, win.atoms.clipboard).Reply(); err == nil && r.Owner != hxid {
 			xproto.SetSelectionOwner(hconn, hxid, win.atoms.clipboard, xproto.TimeCurrentTime)
 			hconn.Sync()
@@ -727,7 +741,10 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 		if got = ctx.ClipboardGet(); got == "from outside" {
 			break
 		}
-		time.Sleep(20 * time.Millisecond)
+		if time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	require.Equal(t, "from outside", got)
 
@@ -939,7 +956,7 @@ func TestX11PresentDamageLive(t *testing.T) {
 	require.NotNil(t, win)
 	defer win.Free()
 	win.Show()
-	time.Sleep(100 * time.Millisecond) // the map is asynchronous
+	waitViewable(t, win)
 	win.RenderNow()
 
 	compare := func() {
