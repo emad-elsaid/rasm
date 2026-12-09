@@ -302,7 +302,7 @@ func init() {
 		},
 		Measure: (*Renderer).sbMeasure, Draw: (*Renderer).sbDraw,
 		Press: sbPress, Drag: sbDrag, Wheel: sbWheel,
-		SetNum: ScrollbarSetNum, GetNum: ScrollbarGetNum,
+		setPropNum: ScrollbarSetNum, getPropNum: ScrollbarGetNum,
 	})
 }
 

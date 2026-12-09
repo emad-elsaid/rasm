@@ -86,9 +86,8 @@ func graphNode(title string, color string, x, y float32, items []string) *kit.No
 	n.Label = title
 	n.Color = hexColor(color)
 	n.Items.V = append([]string(nil), items...)
-	kit.SetNum(n, "nx", float64(x))
-	kit.SetNum(n, "ny", float64(y))
-	kit.SetNum(n, "nwidth", 150)
+	kit.GraphNodeSetPos(n, float64(x), float64(y))
+	kit.GraphNodeSetWidth(n, 150)
 	return n
 }
 
@@ -146,12 +145,11 @@ func main() {
 	})
 
 	// one selected, one active and selected, panned and zoomed in.
-	kit.SetNum(math, "selected", 1)
-	kit.SetNum(math, "active", 1)
-	kit.SetNum(rgb, "selected", 1)
-	kit.SetNum(editor, "zoom", 1.08)
-	kit.SetNum(editor, "panx", 30)
-	kit.SetNum(editor, "pany", 20)
+	kit.GraphNodeSetSelected(math, true)
+	kit.NodeEditorSetActive(math, true)
+	kit.GraphNodeSetSelected(rgb, true)
+	kit.NodeEditorSetZoom(editor, 1.08)
+	kit.NodeEditorSetPan(editor, 30, 20)
 
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
@@ -173,19 +171,18 @@ func main() {
 
 	theme := kit.ActiveTheme()
 	r := win.Raster()
-	zoom := kit.GetNum(editor, "zoom")
-	panx := kit.GetNum(editor, "panx")
-	pany := kit.GetNum(editor, "pany")
+	zoom := kit.NodeEditorZoom(editor)
+	panx, pany := kit.NodeEditorPan(editor)
 	check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
 		closeTo(int(panx), 30, 1) && closeTo(int(pany), 20, 1))
 	check("three links are stored", len(kit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
 	for _, n := range editor.Kids {
-		if kit.GetNum(n, "selected") != 0 {
+		if kit.GraphNodeSelected(n) {
 			selected++
 		}
-		if kit.GetNum(n, "active") != 0 {
+		if kit.GraphNodeActive(n) {
 			active++
 		}
 	}
@@ -274,12 +271,12 @@ func main() {
 	}
 
 	// a wheel zoom over the canvas exercises the live input path.
-	before := kit.GetNum(editor, "zoom")
+	before := kit.NodeEditorZoom(editor)
 	ctx.Wheel(W/2, H/2, 1, 0)
 	win.RenderNow()
-	after := kit.GetNum(editor, "zoom")
+	after := kit.NodeEditorZoom(editor)
 	check("wheel zooms the live canvas", after > before)
-	kit.SetNum(editor, "zoom", zoom) // back to the captured view
+	kit.NodeEditorSetZoom(editor, zoom) // back to the captured view
 	win.RenderNow()
 
 	if *timeout > 0 {
@@ -288,5 +285,5 @@ func main() {
 		win.Run()
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(kit.NodeEditorLinks(editor)), kit.GetNum(editor, "zoom"))
+		win.Frames(), len(kit.NodeEditorLinks(editor)), kit.NodeEditorZoom(editor))
 }

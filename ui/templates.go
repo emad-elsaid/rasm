@@ -150,7 +150,7 @@ func IDSelectorDuplicate(n *kit.Node) {
 // IDSelectorUnlink clears the name and calls OnUnlink.
 func IDSelectorUnlink(n *kit.Node) {
 	if t := idName(n); t != nil {
-		kit.SetStr(t, "value", "")
+		t.SetTextValue("")
 	}
 	if h := handlerOf(n); h != nil && h.idUnlink != nil {
 		h.idUnlink()
@@ -195,7 +195,7 @@ func setIDItems(n *kit.Node, items []string) {
 // setIDSelectorValue writes the name and selection, optionally notifying.
 func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 	if t := idName(n); t != nil {
-		kit.SetStr(t, "value", name)
+		t.SetTextValue(name)
 	}
 	if b := idBrowse(n); b != nil {
 		for i, it := range b.Items.V {
@@ -324,8 +324,8 @@ func setPathFieldValue(n *kit.Node, path string, notify bool) {
 	}
 	if notify {
 		// the text field's change event reports it (and records undo)
-		kit.SetStr(f, "set_value", path)
+		f.SetValueString(path)
 	} else {
-		kit.SetStr(f, "value", path)
+		f.SetTextValue(path)
 	}
 }

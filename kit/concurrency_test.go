@@ -15,7 +15,7 @@ func concurrentTree(text string) *Node {
 	root := NewNode("column")
 	for i := 0; i < 4; i++ {
 		l := NewNode("label")
-		SetStr(l, "text", text)
+		setPropStr(l, "text", text)
 		root.Add(l)
 	}
 	return root

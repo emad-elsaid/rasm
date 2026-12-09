@@ -49,10 +49,10 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		s.SetFill(true)
 	}
 	if o.ResizeOnly {
-		kit.SetStr(s, "ops", "resize")
+		kit.ScreenSetOps(s, "resize")
 	}
 	if o.Transparent {
-		kit.SetNum(s, "transparent", 1)
+		kit.ScreenSetTransparent(s, true)
 	}
 	axis, factor := o.Axis, o.Factor
 	if axis != kit.AxisH {
@@ -95,7 +95,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		}
 	}
 	if o.Saved != "" {
-		kit.SetStr(s, "layout", o.Saved)
+		kit.ScreenSetLayout(s, o.Saved)
 	}
 	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
 		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
@@ -206,7 +206,7 @@ func ScreenLayout(s *kit.Node) string {
 	if s == nil {
 		return ""
 	}
-	v, _ := kit.GetStr(s, "layout")
+	v := kit.ScreenLayout(s)
 	return v
 }
 
@@ -215,7 +215,7 @@ func SetScreenLayout(s *kit.Node, layout string) bool {
 	if s == nil {
 		return false
 	}
-	return kit.SetStr(s, "layout", layout)
+	return kit.ScreenSetLayout(s, layout)
 }
 
 // RegionOpts is Region and Area region specs.
@@ -238,28 +238,28 @@ func Region(node *kit.Node, o RegionOpts) *kit.Node {
 		return nil
 	}
 	if o.Region != "" {
-		kit.SetStr(node, "region", o.Region)
+		kit.RegionSetName(node, o.Region)
 	}
 	if o.Side != "" {
-		kit.SetStr(node, "side", o.Side)
+		kit.RegionSetSide(node, o.Side)
 	}
 	if o.Size != nil {
-		kit.SetNum(node, "size", float64(*o.Size))
+		kit.RegionSetSize(node, *o.Size)
 	}
 	if o.Hidden {
-		kit.SetNum(node, "hidden", 1)
+		kit.RegionSetHidden(node, true)
 	}
 	if o.Overlap != nil {
-		kit.SetNum(node, "overlap", onOff(*o.Overlap))
+		kit.RegionSetOverlap(node, *o.Overlap)
 	}
 	if o.Hotkey != "" {
-		kit.SetStr(node, "hotkey", o.Hotkey)
+		kit.RegionSetHotkey(node, o.Hotkey)
 	}
 	if o.Resizable != nil {
-		kit.SetNum(node, "resizable", onOff(*o.Resizable))
+		kit.RegionSetResizable(node, *o.Resizable)
 	}
 	if o.MaxSize != nil {
-		kit.SetNum(node, "maxsize", float64(*o.MaxSize))
+		kit.RegionSetMaxSize(node, *o.MaxSize)
 	}
 	setResize(node, o.OnResize)
 	return node
@@ -346,14 +346,14 @@ func AreaEditor(a *kit.Node) string {
 	if a == nil {
 		return ""
 	}
-	v, _ := kit.GetStr(a, "editor")
+	v := kit.AreaEditorName(a)
 	return v
 }
 
 // SetAreaEditor changes the editor name.
 func SetAreaEditor(a *kit.Node, editor string) {
 	if a != nil {
-		kit.SetStr(a, "editor", editor)
+		kit.AreaSetEditor(a, editor)
 	}
 }
 
@@ -373,68 +373,60 @@ func AreaFull(a *kit.Node) string {
 	if a == nil {
 		return ""
 	}
-	v, _ := kit.GetStr(a, "full")
+	v := kit.AreaFullMode(a)
 	return v
 }
 
 // MaximizeArea enters Ctrl+Space maximized mode.
 func MaximizeArea(a *kit.Node) {
 	if a != nil {
-		kit.SetStr(a, "full", "maximized")
+		kit.AreaSetFull(a, "maximized")
 	}
 }
 
 // FocusArea enters Ctrl+Alt+Space focus mode.
 func FocusArea(a *kit.Node) {
 	if a != nil {
-		kit.SetStr(a, "full", "focus")
+		kit.AreaSetFull(a, "focus")
 	}
 }
 
 // RestoreArea leaves maximized/focus mode.
 func RestoreArea(a *kit.Node) {
 	if a != nil {
-		kit.SetStr(a, "full", "")
+		kit.AreaSetFull(a, "")
 	}
 }
 
 // RegionName is the node's region type, "" when it is not a region.
-func RegionName(n *kit.Node) string { return regionStr(n, "region") }
+func RegionName(n *kit.Node) string { return kit.RegionGetName(n) }
 
 // RegionSide is the region's side name.
-func RegionSide(n *kit.Node) string { return regionStr(n, "side") }
+func RegionSide(n *kit.Node) string { return kit.RegionGetSide(n) }
 
 // RegionHotkey is the region's toggle key.
-func RegionHotkey(n *kit.Node) string { return regionStr(n, "hotkey") }
+func RegionHotkey(n *kit.Node) string { return kit.RegionGetHotkey(n) }
 
 // RegionSize is the region's size across its area.
-func RegionSize(n *kit.Node) int { return int(regionNum(n, "size")) }
+func RegionSize(n *kit.Node) int { return kit.RegionSize(n) }
 
 // RegionHidden reports whether the user hid the region.
-func RegionHidden(n *kit.Node) bool { return regionNum(n, "hidden") != 0 }
+func RegionHidden(n *kit.Node) bool { return kit.RegionHidden(n) }
 
 // RegionOverlap reports whether the region floats over the main view.
-func RegionOverlap(n *kit.Node) bool { return regionNum(n, "overlap") != 0 }
+func RegionOverlap(n *kit.Node) bool { return kit.RegionOverlap(n) }
 
 // RegionResizable reports whether the user may drag the region.
-func RegionResizable(n *kit.Node) bool { return regionNum(n, "resizable") != 0 }
+func RegionResizable(n *kit.Node) bool { return kit.RegionResizable(n) }
 
 // RegionMaxSize is the region's user-resize limit, 0 for none.
-func RegionMaxSize(n *kit.Node) int { return int(regionNum(n, "maxsize")) }
+func RegionMaxSize(n *kit.Node) int { return kit.RegionMaxSize(n) }
 
-func regionStr(n *kit.Node, key string) string {
-	if n == nil {
-		return ""
-	}
-	v, _ := kit.GetStr(n, key)
-	return v
-}
-
-func regionNum(n *kit.Node, key string) float64 {
+func regionNum(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
-	return kit.GetNum(n, key)
+	return 0
 }
 
 func setResize(n *kit.Node, cb func(size int, hidden bool)) {

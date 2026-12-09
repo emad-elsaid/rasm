@@ -50,7 +50,7 @@ func TestGetColorValueAndBg(t *testing.T) {
 	n := NewNode("column")
 	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
 	for _, key := range []string{"color", "value", "bg"} {
-		c, ok := GetColor(n, key)
+		c, ok := getPropColor(n, key)
 		require.True(t, ok, key)
 		require.Equal(t, n.Color, c)
 	}

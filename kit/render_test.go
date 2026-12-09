@@ -39,7 +39,7 @@ func TestRenderDamageRegions(t *testing.T) {
 	ctx, r, root := renderRig(t)
 	ctx.Render(r, 200, 100, true)
 	before := append([]uint32(nil), r.Pixels()...)
-	SetStr(root.Kids[0], "text", "changed") // the label property change damages it
+	setPropStr(root.Kids[0], "text", "changed") // the label property change damages it
 	regions := ctx.Render(r, 200, 100, false)
 	require.Equal(t, 1, regions)
 	require.False(t, ctx.NeedsRender())

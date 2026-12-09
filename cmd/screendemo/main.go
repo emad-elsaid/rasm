@@ -84,12 +84,12 @@ func buildScene() *scene {
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
 	s.footer = label("Status: ready")
-	kit.SetStr(s.footer, "region", "footer")
-	kit.SetStr(s.footer, "side", "bottom")
+	kit.RegionSetName(s.footer, "footer")
+	kit.RegionSetSide(s.footer, "bottom")
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
-	kit.SetNum(s.footer, "hidden", 1)
+	kit.RegionSetHidden(s.footer, true)
 	s.mainL = label("3D Viewport")
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
@@ -249,7 +249,7 @@ func main() {
 
 // shortLayout is the screen's saved layout, trimmed for the log.
 func shortLayout(s *scene) string {
-	l, _ := kit.GetStr(s.screen, "layout")
+	l := kit.ScreenLayout(s.screen)
 	if len(l) > 240 {
 		return l[:240] + "..."
 	}

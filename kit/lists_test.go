@@ -33,11 +33,11 @@ func TestListMeasureRowsAndHeaders(t *testing.T) {
 	require.Equal(t, 8*Unit(), w)
 	require.Equal(t, 5*rvRowH(l)+2*rvPad(), h)
 
-	require.True(t, SetNum(l, "rows", 3))
+	require.True(t, setPropNum(l, "rows", 3))
 	_, h = Natural(l, testRD)
 	require.Equal(t, 3*rvRowH(l)+2*rvPad(), h)
 
-	require.True(t, SetStrs(l, "headers", []string{"Name", "Kind"}))
+	require.True(t, setPropStrs(l, "headers", []string{"Name", "Kind"}))
 	_, h = Natural(l, testRD)
 	require.Equal(t, 3*rvRowH(l)+2*rvPad()+Unit(), h)
 	require.Equal(t, Unit(), rvHeaderH(l))
@@ -56,23 +56,23 @@ func TestTreeMeasureAndMetrics(t *testing.T) {
 	_, h := Natural(tr, testRD)
 	require.Equal(t, 8*rvRowH(tr)+2*rvPad(), h)
 
-	require.True(t, SetNum(tr, "row_h", 24))
+	require.True(t, setPropNum(tr, "row_h", 24))
 	require.Equal(t, 24, rvRowH(tr))
 	_, h = Natural(tr, testRD)
 	require.Equal(t, 8*24+2*rvPad(), h)
 
-	require.True(t, SetNum(tr, "indent", 22))
+	require.True(t, setPropNum(tr, "indent", 22))
 	require.Equal(t, 22, treeIndent(tr))
-	require.InDelta(t, 22, GetNum(tr, "indent"), 0)
+	require.InDelta(t, 22, getPropNum(tr, "indent"), 0)
 
-	require.True(t, SetNum(tr, "guides", 0))
+	require.True(t, setPropNum(tr, "guides", 0))
 	require.False(t, treeOf(tr).guides)
-	require.InDelta(t, 0, GetNum(tr, "guides"), 0)
+	require.InDelta(t, 0, getPropNum(tr, "guides"), 0)
 
 	// a non-positive or NaN metric restores the defaults
-	SetNum(tr, "row_h", 0)
+	setPropNum(tr, "row_h", 0)
 	require.Equal(t, Unit(), rvRowH(tr))
-	SetNum(tr, "indent", mathNaN())
+	setPropNum(tr, "indent", mathNaN())
 	require.Equal(t, iround(0.7*float32(Unit())), treeIndent(tr))
 }
 
@@ -138,23 +138,23 @@ func TestListScrollViewFractions(t *testing.T) {
 	vis := rvVisible(l)
 	require.Equal(t, 6, vis)
 
-	require.True(t, SetNum(l, "yview", 0.5))
+	require.True(t, setPropNum(l, "yview", 0.5))
 	require.Equal(t, 6, l.Scroll)
 	first, last := ViewFractions(l, 0)
 	require.InDelta(t, 0.5, first, 0.01)
 	require.InDelta(t, 1.0, last, 0.01)
-	require.InDelta(t, 12, GetNum(l, "ytotal"), 0)
-	require.InDelta(t, float64(vis), GetNum(l, "yvisible"), 0)
+	require.InDelta(t, 12, getPropNum(l, "ytotal"), 0)
+	require.InDelta(t, float64(vis), getPropNum(l, "yvisible"), 0)
 
-	require.True(t, SetNum(l, "yscroll", -3))
+	require.True(t, setPropNum(l, "yscroll", -3))
 	require.Equal(t, 3, l.Scroll)
-	require.True(t, SetNum(l, "yview", 1)) // clamps to total-visible
+	require.True(t, setPropNum(l, "yview", 1)) // clamps to total-visible
 	require.Equal(t, 6, l.Scroll)
 }
 
 func TestListMultiSelectionAndMarks(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"a", "b", "c", "d", "e"}, 200, 140)
-	require.True(t, SetNum(l, "selmode", 1))
+	require.True(t, setPropNum(l, "selmode", 1))
 
 	ctx.Motion(100, 20, 0)
 	row1 := R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
@@ -163,20 +163,20 @@ func TestListMultiSelectionAndMarks(t *testing.T) {
 		l.Class.Press(l, &InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
 	}
 	click(row1)
-	require.InDelta(t, 1, GetNum(l, "mark1"), 0)
+	require.InDelta(t, 1, getPropNum(l, "mark1"), 0)
 	click(row3)
-	require.InDelta(t, 1, GetNum(l, "mark3"), 0)
-	require.InDelta(t, 1, GetNum(l, "mark1"), 0) // multiple: the first stays
+	require.InDelta(t, 1, getPropNum(l, "mark3"), 0)
+	require.InDelta(t, 1, getPropNum(l, "mark1"), 0) // multiple: the first stays
 	// a second click toggles the mark off
 	click(row3)
-	require.InDelta(t, 0, GetNum(l, "mark3"), 0)
+	require.InDelta(t, 0, getPropNum(l, "mark3"), 0)
 
 	// the mark properties
-	require.True(t, SetNum(l, "mark4", 1))
-	require.InDelta(t, 1, GetNum(l, "mark4"), 0)
-	require.True(t, SetNum(l, "clearmarks", 0))
-	require.InDelta(t, 0, GetNum(l, "mark1"), 0)
-	require.InDelta(t, 0, GetNum(l, "mark4"), 0)
+	require.True(t, setPropNum(l, "mark4", 1))
+	require.InDelta(t, 1, getPropNum(l, "mark4"), 0)
+	require.True(t, setPropNum(l, "clearmarks", 0))
+	require.InDelta(t, 0, getPropNum(l, "mark1"), 0)
+	require.InDelta(t, 0, getPropNum(l, "mark4"), 0)
 }
 
 func TestListRenameAndText(t *testing.T) {
@@ -197,7 +197,7 @@ func TestListRenameAndText(t *testing.T) {
 	require.Equal(t, "Renamed", l.Items.V[0])
 	require.Equal(t, []float64{0}, renamed)
 
-	s, ok := GetStr(l, "value") // value is the row index, to_text reads the label
+	s, ok := getPropStr(l, "value") // value is the row index, to_text reads the label
 	require.True(t, ok)
 	require.Equal(t, "", s)
 	text, ok := l.Class.ToText(l)
@@ -271,11 +271,11 @@ func TestTreeSetRootsReplacedItemsStayReusable(t *testing.T) {
 
 func TestListMarkBeyondRowsGrowsBounded(t *testing.T) {
 	_, l := listRig(t, "list", []string{"one"}, 220, 180)
-	SetNum(l, "mark5", 1) // C grows the mark slice to the row
+	setPropNum(l, "mark5", 1) // C grows the mark slice to the row
 	require.True(t, listMarked(l, 5))
 	require.Equal(t, 6, len(l.Marks))
 	before := len(l.Marks)
-	SetNum(l, "mark1048576", 1) // the cap rejects the unbounded row
+	setPropNum(l, "mark1048576", 1) // the cap rejects the unbounded row
 	require.Equal(t, before, len(l.Marks))
 	require.False(t, listMarked(l, listMarkMax))
 	listClearMarks(l)
@@ -371,8 +371,8 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 	root.SetValues([]string{"Mesh", "Cube"})
 	TreeSetRoots(tr, []*TreeItem{root})
 	TreeSelect(tr, root)
-	require.True(t, SetStrs(tr, "headers", []string{"Name", "Type", "Data"}))
-	require.True(t, SetStrs(tr, "icons", []string{"HIDE_OFF", "HIDE_ON"}))
+	require.True(t, setPropStrs(tr, "headers", []string{"Name", "Type", "Data"}))
+	require.True(t, setPropStrs(tr, "icons", []string{"HIDE_OFF", "HIDE_ON"}))
 	require.Equal(t, 1, treeOf(tr).ncolumns)
 	ctx.Layout()
 
@@ -523,7 +523,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"Alpha", "Beta"}, 220, 140)
 	l.ItemIcons = []int{IconsLookup("OBJECT_DATA"), 0}
-	require.True(t, SetStrs(l, "headers", []string{"Name", "Size"}))
+	require.True(t, setPropStrs(l, "headers", []string{"Name", "Size"}))
 	ctx.Layout()
 	var clicks []float64
 	ctx.Tap = func(e Event) {
@@ -551,7 +551,7 @@ func TestGridMeasureColumnsAndTiles(t *testing.T) {
 	_, h := Natural(g, testRD)
 	require.Equal(t, 2*(tilePx(g)+Pad())+Pad(), h)
 
-	require.True(t, SetNum(g, "tile", 2))
+	require.True(t, setPropNum(g, "tile", 2))
 	_, h = Natural(g, testRD)
 	require.Equal(t, 2*(40+Pad())+Pad(), h)
 

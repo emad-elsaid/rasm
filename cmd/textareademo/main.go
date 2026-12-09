@@ -80,8 +80,8 @@ func main() {
     }
 }`
 	ta1 := kit.NewNode("textarea")
-	kit.SetStr(ta1, "value", code)
-	kit.SetNum(ta1, "rows", 10)
+	ta1.SetTextValue(code)
+	ta1.SetRows(10)
 	root.Add(ta1)
 	kit.TextareaSetSpans(ta1, []kit.TextSpan{{
 		Start: 13, End: 17,
@@ -93,7 +93,7 @@ func main() {
 	second := "first line\n    selected text\nlast line"
 	ta2 := kit.NewNode("textarea")
 	kit.TextareaSetText(ta2, second)
-	kit.SetNum(ta2, "rows", 4)
+	ta2.SetRows(4)
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
 	kit.TextareaSetSelection(ta2, 11, 15)

@@ -1045,8 +1045,8 @@ func init() {
 		Arrange: (*Renderer).screenArrange, DrawTree: (*Renderer).screenDrawTree, Hit: screenHit,
 		Press: screenOpPress, Drag: screenOpDrag, Release: screenOpRelease,
 		Cancel: screenOpCancel, Move: screenMove, CursorAt: screenCursorAt,
-		ContextItems: screenContextItems, SetNum: screenSetNum, GetNum: screenGetNum,
-		SetStr: screenSetStr, GetStr: screenGetStr, AnimTarget: screenAnimTarget,
+		ContextItems: screenContextItems, setPropNum: screenSetNum, getPropNum: screenGetNum,
+		setPropStr: screenSetStr, getPropStr: screenGetStr, AnimTarget: screenAnimTarget,
 		Accept: screenAccept, Detach: screenDetach, Detached: screenDetached,
 	}
 	areaClass = &Class{
@@ -1055,7 +1055,7 @@ func init() {
 		Arrange:  (*Renderer).areaArrange,
 		DrawTree: (*Renderer).areaDrawTree, Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag,
 		Release: areaOpRelease, Cancel: areaOpCancel, Key: areaKey,
-		CursorAt: areaCursorAt, SetStr: areaSetStr, GetStr: areaGetStr, Accept: areaAccept,
+		CursorAt: areaCursorAt, setPropStr: areaSetStr, getPropStr: areaGetStr, Accept: areaAccept,
 		ContextItems: areaContextItems,
 	}
 	RegisterClass(screenClass)

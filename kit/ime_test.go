@@ -113,7 +113,7 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 	require.Equal(t, 0, st.Enabled)
 
 	ctx, n, _ = imeRig(t, "text", "secret")
-	SetStr(n, "mask", "*")
+	setPropStr(n, "mask", "*")
 	ctx.FocusNode(n)
 	require.NotNil(t, n.Edit)
 	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))

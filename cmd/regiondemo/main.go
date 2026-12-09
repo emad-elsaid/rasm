@@ -111,8 +111,8 @@ func buildScene() *scene {
 	kit.GeomSet(s.canvas, "side", 0)
 	kit.GeomSet(s.canvas, "expand", 1)
 	kit.GeomSet(s.canvas, "fill", 3)
-	kit.SetColor(s.canvas, "bg", [4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
-	kit.SetNum(s.canvas, "hititems", 1)
+	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
+	kit.CanvasSetHitItems(s.canvas, true)
 	s.frame.Add(s.canvas)
 
 	blue := [4]float32{0.28, 0.45, 0.70, 1}

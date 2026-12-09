@@ -23,13 +23,13 @@ func TestMotionPropsMount(t *testing.T) {
 	require.NotNil(t, MotionOf(n), "the metadata is kept")
 	kit.AnimTick(0)
 	kit.AnimTick(0.25)
-	mid := kit.GetNum(n, "value")
+	mid := n.Value
 	require.Greater(t, mid, 0.1)
 	require.Less(t, mid, 0.9)
 	for tick := 0.3; tick <= 3.0; tick += 0.1 { // lag smoothing clamps a big jump
 		kit.AnimTick(tick)
 	}
-	require.InDelta(t, 1.0, kit.GetNum(n, "value"), 1e-3)
+	require.InDelta(t, 1.0, n.Value, 1e-3)
 }
 
 func TestMotionHeldInitial(t *testing.T) {
@@ -40,10 +40,10 @@ func TestMotionHeldInitial(t *testing.T) {
 		Initial: map[string]any{"value": 0.0},
 		Animate: map[string]any{"factor": 0.0},
 	}})
-	require.InDelta(t, 0.8, kit.GetNum(n, "value"), 1e-6, "the constructor wins until the first tick")
+	require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
 	kit.AnimTick(0)
 	kit.AnimTick(0.01)
-	require.InDelta(t, 0.0, kit.GetNum(n, "value"), 1e-6, "an initial-only value holds from the first tick")
+	require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
 }
 
 func TestMotionColorTrack(t *testing.T) {

@@ -111,7 +111,7 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	// the band's own change reports and re-syncs the controls
 	root := Column(StackOpts{}, ramp)
 	bind(root)
-	kit.SetNum(band, "add", 0.75)
+	kit.RampAddStopAt(band, 0.75)
 	require.Equal(t, 3, kit.RampCount(band))
 	require.InDelta(t, 0.75, colorRampPosField(ramp).Value, 1e-6)
 	require.Len(t, got, 3)
@@ -123,7 +123,7 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
 
 	// the swatch recolors and reports the active stop
-	kit.SetColor(sw, "set_value", [4]float32{0, 1, 0, 1})
+	sw.SetValueColor([4]float32{0, 1, 0, 1})
 	require.InDelta(t, 1, ColorRampActive(ramp).Color[1], 1e-6)
 	require.InDelta(t, 1, got[1].Color[1], 1e-6)
 }

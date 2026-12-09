@@ -87,20 +87,20 @@ func main() {
 	cube.Set("toggle0", 1)
 	kit.TreeSetRoots(tree, []*kit.TreeItem{scene})
 	kit.TreeSelect(tree, cube)
-	kit.SetStrs(tree, "headers", []string{"Name", "Kind"})
-	kit.SetStrs(tree, "icons", []string{"HIDE_OFF", "HIDE_ON"})
+	tree.SetHeaders([]string{"Name", "Kind"})
+	tree.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
 
 	list.Items.V = []string{"Panel", "Menu", "Text Field", "Slider", "Checkbox",
 		"Dropdown", "Swatch", "Curve"}
-	kit.SetStrs(list, "headers", []string{"Widget", "Kind"})
-	kit.SetStrs(list, "icons", []string{"MESH_CUBE", "COLLAPSEMENU", "TEXT",
+	list.SetHeaders([]string{"Widget", "Kind"})
+	list.SetIconNames([]string{"MESH_CUBE", "COLLAPSEMENU", "TEXT",
 		"DRIVER", "CHECKMARK", "DOWNARROW_HLT", "COLOR", "CURVE_DATA"})
 	list.Value = 2
 
 	grid := kit.NewNode("gridview")
 	grid.Items.V = []string{"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere"}
-	kit.SetStrs(grid, "icons", []string{"MESH_CUBE", "MESH_UVSPHERE", "MESH_CONE",
+	grid.SetIconNames([]string{"MESH_CUBE", "MESH_UVSPHERE", "MESH_CONE",
 		"MESH_TORUS", "MESH_PLANE", "MESH_CIRCLE", "MESH_CYLINDER", "MESH_ICOSPHERE"})
 	grid.Value = 3
 	colors := make([][4]float32, len(grid.Items.V))

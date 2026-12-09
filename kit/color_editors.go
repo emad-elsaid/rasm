@@ -825,7 +825,7 @@ func init() {
 		Init:     rampInit, Free: func(n *Node) { n.Ext = nil },
 		Measure: (*Renderer).rampMeasure, Draw: (*Renderer).rampDraw,
 		Press: rampPress, Drag: rampDrag, Release: rampRelease, Key: rampKey,
-		SetNum: rampSetNum, GetNum: rampGetNum,
+		setPropNum: rampSetNum, getPropNum: rampGetNum,
 	}
 	RegisterClass(rampClass)
 	curveClass = &Class{
@@ -833,7 +833,7 @@ func init() {
 		Init: curveInit, Free: func(n *Node) { n.Ext = nil },
 		Measure: (*Renderer).curveMeasure, Draw: (*Renderer).curveDraw,
 		Press: curvePress, Drag: curveDrag, Release: curveRelease, Key: curveKey,
-		SetNum: curveSetNum, GetNum: curveGetNum,
+		setPropNum: curveSetNum, getPropNum: curveGetNum,
 	}
 	RegisterClass(curveClass)
 	normalClass = &Class{

@@ -1620,7 +1620,7 @@ func init() {
 	}
 
 	listClass = &Class{Name: "list", A11yRole: RoleListBox, Init: listInit, ToText: listToText,
-		SetNum: listSetNum, GetNum: listGetNum}
+		setPropNum: listSetNum, getPropNum: listGetNum}
 	rowViewCommon(listClass)
 	RegisterClass(listClass)
 
@@ -1633,8 +1633,8 @@ func init() {
 	treeClass.ContextItems = treeContext
 	treeClass.ToText = treeToText
 	treeClass.Reset = treeReset
-	treeClass.SetNum = treeSetNum
-	treeClass.GetNum = treeGetNum
+	treeClass.setPropNum = treeSetNum
+	treeClass.getPropNum = treeGetNum
 	RegisterClass(treeClass)
 
 	gridviewClass = &Class{Name: "gridview", A11yRole: RoleListBox, Init: gridviewInit, Free: gridviewFree,

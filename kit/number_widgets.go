@@ -701,7 +701,7 @@ func numberClassCommon(c *Class) {
 	c.Reset = numberReset
 	c.Negate = numberNegate
 	c.Activate = numberBeginText
-	c.GetStr = getStrDisplay
+	c.getPropStr = getStrDisplay
 }
 
 func init() {

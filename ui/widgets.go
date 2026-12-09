@@ -48,7 +48,7 @@ func Label(text string, o LabelOpts) *kit.Node {
 	}
 	if o.Color != nil {
 		c := [4]float32(*o.Color)
-		kit.SetColor(n, "text_color", c)
+		n.SetTextColorF(c)
 	}
 	if o.Bold {
 		n.SetBold(true)
@@ -337,11 +337,11 @@ func textNode(typ, label, value string, o TextOpts) *kit.Node {
 	if o.Live {
 		n.SetLive(true)
 	}
-	kit.SetStr(n, "value", value)
+	n.SetTextValue(value)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) {
-			s, _ := kit.GetStr(n, "value")
+			s := n.TextValue()
 			cb(s)
 		}})
 	}
@@ -362,11 +362,11 @@ func TextArea(value string, o TextAreaOpts) *kit.Node {
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)
 	}
-	kit.SetStr(n, "value", value)
+	n.SetTextValue(value)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) {
-			s, _ := kit.GetStr(n, "value")
+			s := n.TextValue()
 			cb(s)
 		}})
 	}
@@ -474,7 +474,7 @@ func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
 	if o.OnChange != nil {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) {
-			c, _ := kit.GetColor(n, "color")
+			c := n.ColorValue()
 			cb(Color(c))
 		}})
 	}
@@ -499,13 +499,13 @@ func Meter(value float64, o MeterOpts) *kit.Node {
 		n.SetMax(*o.Max)
 	}
 	if o.Low != nil {
-		kit.SetNum(n, "low", *o.Low)
+		kit.MeterSetLow(n, *o.Low)
 	}
 	if o.High != nil {
-		kit.SetNum(n, "high", *o.High)
+		kit.MeterSetHigh(n, *o.High)
 	}
 	if o.Optimum != nil {
-		kit.SetNum(n, "optimum", *o.Optimum)
+		kit.MeterSetOptimum(n, *o.Optimum)
 	}
 	n.SetValueInitial(value)
 	return n
@@ -526,10 +526,10 @@ func Scrollbar(o ScrollbarOpts) *kit.Node {
 		n.SetVertical(false)
 	}
 	if o.First != 0 {
-		kit.SetNum(n, "first", o.First)
+		kit.MeterSetFirst(n, o.First)
 	}
 	if o.Last != 0 {
-		kit.SetNum(n, "last", o.Last)
+		kit.MeterSetLast(n, o.Last)
 	}
 	return n
 }

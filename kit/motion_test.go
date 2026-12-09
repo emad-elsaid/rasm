@@ -625,7 +625,7 @@ func TestAnimNodeClass(t *testing.T) {
 	require.Equal(t, UnitColor, unit)
 	require.Equal(t, n.Color, c)
 	AnimNode.Set(n, PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, 4, UnitColor)
-	gb, ok := GetColor(n, "bg")
+	gb, ok := getPropColor(n, "bg")
 	require.True(t, ok)
 	require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, gb)
 }

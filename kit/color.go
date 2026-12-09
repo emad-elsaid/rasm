@@ -117,7 +117,7 @@ func hexByte(v float32) string {
 
 func pickerApply(picker *Node) {
 	p := colorPickerOf(picker)
-	SetColor(p.swatch, "set_value", pickerRGBA(p))
+	setPropColor(p.swatch, "set_value", pickerRGBA(p))
 	pickerSync(picker)
 }
 

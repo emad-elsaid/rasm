@@ -272,7 +272,7 @@ func (ctx *Context) viewsCheck() {
 		if c.kind == EvConfigure {
 			emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
 		} else {
-			// the view fractions the host re-reads through GetNum
+			// the view fractions the host re-reads through getPropNum
 			emit(c.node, EvView, nil, 0, 0)
 		}
 	}

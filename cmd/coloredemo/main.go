@@ -105,7 +105,7 @@ func main() {
 	kit.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
-	kit.SetNum(ramp, "interpolation", 1) // ease
+	kit.RampSetInterpolation(ramp, 1) // ease
 	curve := kit.NewNode("curve")
 	curve.Weight = 2
 	kit.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)

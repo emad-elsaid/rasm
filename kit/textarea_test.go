@@ -31,7 +31,7 @@ func TestTextareaMeasureRows(t *testing.T) {
 	require.Equal(t, 12*Unit(), w)
 	require.Equal(t, 8*taLineH()+Pad(), h, "the default rows are 8")
 
-	require.True(t, SetNum(ta, "rows", 3))
+	require.True(t, setPropNum(ta, "rows", 3))
 	_, h = Natural(ta, testRD)
 	require.Equal(t, 3*taLineH()+Pad(), h)
 	require.Equal(t, 3, ta.Rows)
@@ -60,9 +60,9 @@ func TestTextareaPressFocusAndTyping(t *testing.T) {
 
 func TestTextareaValueProperty(t *testing.T) {
 	_, ta := textareaRig(t, 200, 100)
-	require.True(t, SetStr(ta, "value", "one\ntwo"))
+	require.True(t, setPropStr(ta, "value", "one\ntwo"))
 	require.Equal(t, "one\ntwo", TextareaText(ta))
-	s, ok := GetStr(ta, "value")
+	s, ok := getPropStr(ta, "value")
 	require.True(t, ok)
 	require.Equal(t, "one\ntwo", s)
 
@@ -179,7 +179,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	}
 	b.WriteString("last")
 	TextareaSetText(ta, b.String())
-	require.True(t, SetNum(ta, "rows", 4))
+	require.True(t, setPropNum(ta, "rows", 4))
 
 	ctx.Layout()
 	vis := visibleLines(ta)
@@ -205,7 +205,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 
 func TestTextareaWrapping(t *testing.T) {
 	_, ta := textareaRig(t, 100, 100)
-	require.True(t, SetNum(ta, "grow", 1))
+	require.True(t, setPropNum(ta, "grow", 1))
 	TextareaSetText(ta, strings.Repeat("word ", 30))
 	ctx := ta.Ctx()
 	ctx.Layout()

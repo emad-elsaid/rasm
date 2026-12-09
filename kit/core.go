@@ -35,7 +35,7 @@ const (
 	EvChange   = 1 + iota // the node's value changed
 	EvClick               // button pressed
 	EvCall                // menu item / hotkey: call Ref
-	EvRename              // a = row/item index, text via GetStr("edit")
+	EvRename              // a = row/item index, text via getPropStr("edit")
 	EvActivate            // grid view double-click / Return: a = index
 	EvToggle              // tree toggle column: a = column, b = new value
 	EvBrowse              // path field browse button
@@ -271,8 +271,8 @@ func (n *Node) Visible() bool { return n.Flags&NFVisible != 0 }
 func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
 
 // Class is the widget vtable (BKClass). The zero Class is a plain
-// container; classes fill the slots they need. SetNum/GetNum/SetStr/
-// GetStr are consulted before the generic properties.
+// container; classes fill the slots they need. setPropNum/getPropNum/setPropStr/
+// getPropStr are consulted before the generic properties.
 type Class struct {
 	Name string
 	// overhang in widget units: what a node draws outside its rect
@@ -318,12 +318,12 @@ type Class struct {
 	Activate func(n *Node)
 
 	// class-specific properties, consulted before the generic ones
-	SetNum  func(n *Node, key string, v float64) bool
-	GetNum  func(n *Node, key string) (float64, bool)
-	SetStr  func(n *Node, key string, v string) bool
-	GetStr  func(n *Node, key string) (string, bool)
-	SetStrs func(n *Node, key string, v []string) bool
-	GetStrs func(n *Node, key string) ([]string, bool)
+	setPropNum  func(n *Node, key string, v float64) bool
+	getPropNum  func(n *Node, key string) (float64, bool)
+	setPropStr  func(n *Node, key string, v string) bool
+	getPropStr  func(n *Node, key string) (string, bool)
+	setPropStrs func(n *Node, key string, v []string) bool
+	GetStrs     func(n *Node, key string) ([]string, bool)
 
 	// a scrollable view along an axis (0 = y, 1 = x), in the class's
 	// own units: Tk's xview/yview, scrollbars build on this
@@ -720,8 +720,8 @@ var flagProps = []flagProp{
 // notifies is the C's notifies: keys that emit their own change.
 func notifies(key string) bool { return key == "set_value" }
 
-// SetNum is BK_set_num.
-func SetNum(n *Node, key string, v float64) bool {
+// setPropNum is BK_set_num.
+func setPropNum(n *Node, key string, v float64) bool {
 	if key == "" {
 		return false
 	}
@@ -732,7 +732,7 @@ func SetNum(n *Node, key string, v float64) bool {
 }
 
 func setNum(n *Node, key string, v float64) bool {
-	if n.Class.SetNum != nil && n.Class.SetNum(n, key, v) {
+	if n.Class.setPropNum != nil && n.Class.setPropNum(n, key, v) {
 		return true
 	}
 	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
@@ -903,13 +903,13 @@ func setNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-// GetNum is BK_get_num.
-func GetNum(n *Node, key string) float64 {
+// getPropNum is BK_get_num.
+func getPropNum(n *Node, key string) float64 {
 	if key == "" {
 		return 0
 	}
-	if n.Class.GetNum != nil {
-		if v, ok := n.Class.GetNum(n, key); ok {
+	if n.Class.getPropNum != nil {
+		if v, ok := n.Class.getPropNum(n, key); ok {
 			return v
 		}
 	}
@@ -980,8 +980,8 @@ func GetNum(n *Node, key string) float64 {
 	return 0
 }
 
-// SetStr is BK_set_str.
-func SetStr(n *Node, key, v string) bool {
+// setPropStr is BK_set_str.
+func setPropStr(n *Node, key, v string) bool {
 	if !notifies(key) {
 		stale(n)
 	}
@@ -989,7 +989,7 @@ func SetStr(n *Node, key, v string) bool {
 }
 
 func setStr(n *Node, key, v string) bool {
-	if n.Class.SetStr != nil && n.Class.SetStr(n, key, v) {
+	if n.Class.setPropStr != nil && n.Class.setPropStr(n, key, v) {
 		return true
 	}
 	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
@@ -1065,10 +1065,10 @@ func setStr(n *Node, key, v string) bool {
 	return false
 }
 
-// GetStr is BK_get_str.
-func GetStr(n *Node, key string) (string, bool) {
-	if n.Class.GetStr != nil {
-		if v, ok := n.Class.GetStr(n, key); ok {
+// getPropStr is BK_get_str.
+func getPropStr(n *Node, key string) (string, bool) {
+	if n.Class.getPropStr != nil {
+		if v, ok := n.Class.getPropStr(n, key); ok {
 			return v, true
 		}
 	}
@@ -1100,8 +1100,8 @@ func GetStr(n *Node, key string) (string, bool) {
 	return "", false
 }
 
-// SetColor is BK_set_color.
-func SetColor(n *Node, key string, c [4]float32) bool {
+// setPropColor is BK_set_color.
+func setPropColor(n *Node, key string, c [4]float32) bool {
 	switch key {
 	case "color", "value":
 		v := c
@@ -1142,8 +1142,8 @@ func SetColor(n *Node, key string, c [4]float32) bool {
 	return false
 }
 
-// GetColor is BK_get_color.
-func GetColor(n *Node, key string) ([4]float32, bool) {
+// getPropColor is BK_get_color.
+func getPropColor(n *Node, key string) ([4]float32, bool) {
 	switch key {
 	case "color", "value", "bg": // the C returns n->color for all three
 		return n.Color, true
@@ -1155,11 +1155,11 @@ func GetColor(n *Node, key string) ([4]float32, bool) {
 	return [4]float32{}, false
 }
 
-// SetStrs is BK_set_strs: stale the node even when no key matches, as the
+// setPropStrs is BK_set_strs: stale the node even when no key matches, as the
 // C does before set_strs.
-func SetStrs(n *Node, key string, v []string) bool {
+func setPropStrs(n *Node, key string, v []string) bool {
 	stale(n)
-	if n.Class.SetStrs != nil && n.Class.SetStrs(n, key, v) {
+	if n.Class.setPropStrs != nil && n.Class.setPropStrs(n, key, v) {
 		return true
 	}
 	switch key {
@@ -1205,8 +1205,8 @@ func SetStrs(n *Node, key string, v []string) bool {
 	return false
 }
 
-// StrsCount is BK_strs_count.
-func StrsCount(n *Node, key string) int {
+// propStrsCount is BK_strs_count.
+func propStrsCount(n *Node, key string) int {
 	if n.Class.GetStrs != nil {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			return len(v)
@@ -1221,9 +1221,9 @@ func StrsCount(n *Node, key string) int {
 	return 0
 }
 
-// StrsAt is BK_strs_get: one string of a list property, false when out of
+// propStrsAt is BK_strs_get: one string of a list property, false when out of
 // range. Headers and groups live in Shortcuts, as set_strs stores them.
-func StrsAt(n *Node, key string, index int) (string, bool) {
+func propStrsAt(n *Node, key string, index int) (string, bool) {
 	if n.Class.GetStrs != nil {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			if index >= 0 && index < len(v) {

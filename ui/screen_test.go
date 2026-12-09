@@ -311,10 +311,10 @@ func TestScreenOnWindow(t *testing.T) {
 
 func TestAreaAndScreenFillByDefault(t *testing.T) {
 	a := Area("Viewport", areaBody("view"), AreaOpts{})
-	require.InDelta(t, 1, kit.GetNum(a, "fill"), 1e-6)
+	require.InDelta(t, 1, float64(a.Fill), 1e-6)
 	s := TwoAreaScreen(ScreenOpts{Axis: AxisV}, a, Area("Properties", areaBody("props"), AreaOpts{}))
-	require.InDelta(t, 1, kit.GetNum(s, "fill"), 1e-6)
+	require.InDelta(t, 1, float64(s.Fill), 1e-6)
 	// Fixed keeps the natural size, as an explicit opt-out
 	f := Area("Viewport", areaBody("view"), AreaOpts{Opts: Opts{Fixed: true}})
-	require.Zero(t, kit.GetNum(f, "fill"))
+	require.Zero(t, float64(f.Fill))
 }

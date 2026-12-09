@@ -81,13 +81,13 @@ func main() {
 
 	valueRow := kit.NewNode("row")
 	num := kit.NewNode("number")
-	kit.SetNum(num, "min", 0)
-	kit.SetNum(num, "max", 100)
+	num.SetMin(0)
+	num.SetMax(100)
 	num.Value = 42
 	num.Weight = 0
 	sl := kit.NewNode("slider")
-	kit.SetNum(sl, "min", 0)
-	kit.SetNum(sl, "max", 1)
+	sl.SetMin(0)
+	sl.SetMax(1)
 	sl.Value = 0.4
 	sl.Weight = 0
 	tx := kit.NewNode("text")

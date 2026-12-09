@@ -149,7 +149,7 @@ func TestCancelPress(t *testing.T) {
 
 func TestDisabledWidgetIgnoresPress(t *testing.T) {
 	ctx, _, w, _ := inputRig(t)
-	SetNum(w.Node, "enabled", 0)
+	setPropNum(w.Node, "enabled", 0)
 	ctx.Press(20, 20, 0)
 	require.Nil(t, ctx.Grab)
 	require.Zero(t, w.press)
@@ -197,17 +197,17 @@ func TestUndoKeys(t *testing.T) {
 	n := NewNode("column")
 	root.Add(n)
 	inputBegin(ctx)
-	SetNum(n, "set_value", 5)
+	setPropNum(n, "set_value", 5)
 	inputEnd(ctx)
 
 	// Ctrl+Z through the key path
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
-	require.InDelta(t, 0.0, GetNum(n, "value"), 0)
+	require.InDelta(t, 0.0, getPropNum(n, "value"), 0)
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl|Shift))
-	require.InDelta(t, 5.0, GetNum(n, "value"), 0)
+	require.InDelta(t, 5.0, getPropNum(n, "value"), 0)
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
 	require.Equal(t, 1, ctx.Key("", "y", Ctrl))
-	require.InDelta(t, 5.0, GetNum(n, "value"), 0)
+	require.InDelta(t, 5.0, getPropNum(n, "value"), 0)
 }
 
 func TestCursorFollowsHoverAndDrag(t *testing.T) {

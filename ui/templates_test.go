@@ -57,7 +57,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "Glass", IDSelectorValue(sel))
 
 	// renaming the selected item renames it in place
-	kit.SetStr(name, "set_value", "Plastic")
+	name.SetValueString("Plastic")
 	require.Equal(t, "Plastic", changed)
 	require.Equal(t, []string{"Metal", "Plastic"}, IDSelectorItems(sel))
 	require.Equal(t, 1, int(browse.Value))
@@ -129,7 +129,7 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 
 	// typing reports through the text field's change
-	kit.SetStr(text, "set_value", "/tmp/typed")
+	text.SetValueString("/tmp/typed")
 	require.Equal(t, []string{"/tmp/chosen", "/tmp/typed"}, changed)
 
 	// the setters: notifying and silent

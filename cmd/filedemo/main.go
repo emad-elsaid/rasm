@@ -130,10 +130,10 @@ func main() {
 	if fb == nil {
 		log.Fatal("filebrowser class not registered")
 	}
-	kit.SetNum(fb, "mode", float64(kit.FBModeOpen))
-	kit.SetNum(fb, "multiple", 1)
-	kit.SetStrs(fb, "filters", []string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
-	kit.SetStr(fb, "dir", dir)
+	kit.FBSetMode(fb, int(kit.FBModeOpen))
+	kit.FBSetMultiple(fb, true)
+	kit.FBSetFilters(fb, []string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
+	kit.FBSetDir(fb, dir)
 
 	ctx := kit.NewContext(fb)
 	const W, H = 1000, 620
@@ -188,8 +188,8 @@ func main() {
 	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
 
-	selected := int(kit.GetNum(fb, "selected"))
-	count := int(kit.GetNum(fb, "count"))
+	selected := int(kit.FBSelectedIndex(fb))
+	count := int(kit.FBCount(fb))
 	ok := true
 	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
 	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",

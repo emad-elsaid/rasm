@@ -126,6 +126,6 @@ func fmaxFloat(a, b float64) float64 {
 func init() {
 	RegisterClass(&Class{
 		Name: "meter", A11yRole: RoleMeter, Init: meterInit, Measure: (*Renderer).progressMeasure, Draw: (*Renderer).meterDraw,
-		SetNum: MeterSetNum, GetNum: MeterGetNum,
+		setPropNum: MeterSetNum, getPropNum: MeterGetNum,
 	})
 }

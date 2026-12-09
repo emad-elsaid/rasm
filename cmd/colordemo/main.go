@@ -187,9 +187,9 @@ func main() {
 	check("alpha slider is filled up to its value", al != ar)
 
 	// the hex field shows the swatch color
-	hexText, _ := kit.GetStr(hex, "text")
+	hexText := hex.Text
 	hc, ok := kit.ParseHex(hexText, 1)
-	swc, _ := kit.GetColor(sw, "color")
+	swc := sw.ColorValue()
 	check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&
 			abs(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
@@ -214,7 +214,7 @@ func main() {
 	check("dropper starts a modal", ctx.Modal != nil && ctx.Modal.Type() == "eyedropper")
 	ctx.Press(sx, sy, 0)
 	check("dropper modal ends after the pick", ctx.Modal == nil)
-	picked, _ := kit.GetColor(sw, "color")
+	picked := sw.ColorValue()
 	sr := float32(int(sample>>16&0xff)) / 255
 	sg := float32(int(sample>>8&0xff)) / 255
 	sb := float32(int(sample&0xff)) / 255

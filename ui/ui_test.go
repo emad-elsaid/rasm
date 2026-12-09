@@ -144,7 +144,7 @@ func TestLabelAndTextMapping(t *testing.T) {
 	ta := TextArea("one\ntwo", TextAreaOpts{Rows: 4})
 	require.Equal(t, "textarea", ta.Type())
 	require.Equal(t, 4, ta.Rows)
-	text, _ := kit.GetStr(ta, "value")
+	text := ta.TextValue()
 	require.Equal(t, "one\ntwo", text)
 
 	hk := HotkeyField("Key", "Ctrl K", TextOpts{})
@@ -159,7 +159,7 @@ func TestTextCallbacksThroughBind(t *testing.T) {
 	var gotText string
 	tf := TextField("", "", TextOpts{OnChange: func(s string) { gotText = s }})
 	root.Add(tf)
-	kit.SetStr(tf, "set_value", "abc")
+	tf.SetValueString("abc")
 	require.Equal(t, "abc", gotText)
 
 	var gotArea string
@@ -292,7 +292,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, []string{"One", "Two"}, tabs.Items.V)
 	require.Len(t, tabs.Kids, 2)
 	require.Equal(t, 0, tabs.Current)
-	require.InDelta(t, 0, kit.GetNum(tabs, "value"), 1e-9)
+	require.Equal(t, 0, tabs.Current)
 
 	root := Column(StackOpts{}, tabs)
 	ctx := bind(root)
@@ -302,7 +302,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	ctx.Release(x, tabs.Y+3, 0)
 	require.Equal(t, 1, changed)
 	require.Equal(t, 1, tabs.Current)
-	require.InDelta(t, 1, kit.GetNum(tabs, "value"), 1e-9)
+	require.Equal(t, 1, tabs.Current)
 	tabs.SetValueInitial(0)
 	require.Equal(t, 0, tabs.Current)
 
@@ -374,7 +374,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, "One", sb.Kids[0].Category)
 	require.Equal(t, "Two", sb.Kids[1].Category)
 	require.NotZero(t, sb.Kids[2].Flags&kit.NFPinned)
-	require.InDelta(t, 1, kit.GetNum(sb, "value"), 1e-9)
+	require.Equal(t, 1, sb.Current)
 	sb.SetValueInitial(0)
 	require.Equal(t, 0, sb.Current)
 	sb.SetValueInitial(1) // restore for the tab click below
@@ -393,7 +393,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, st.ItemIconsS.V)
 	require.Equal(t, []string{"Object", "Modifiers"}, st.Items.V)
 	require.Equal(t, []string{"0", "1"}, st.Shortcuts.V)
-	require.InDelta(t, 0, kit.GetNum(st, "value"), 1e-9)
+	require.Equal(t, 0, st.Current)
 	st.SetValueInitial(1)
 	require.Equal(t, 1, st.Current)
 }
@@ -486,7 +486,7 @@ func TestSwatchAndMeter(t *testing.T) {
 
 	root := Column(StackOpts{}, sw)
 	_ = bind(root)
-	kit.SetColor(sw, "set_value", [4]float32{0.1, 0.2, 0.3, 1})
+	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
 	require.InDelta(t, 0.1, got[0], 1e-6)
 	require.InDelta(t, 0.2, got[1], 1e-6)
 	require.InDelta(t, 0.3, got[2], 1e-6)

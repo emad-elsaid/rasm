@@ -856,7 +856,7 @@ func init() {
 		Cursor:   CursorText,
 		Init:     taInit, Free: taFree, Measure: (*Renderer).taMeasure, Draw: (*Renderer).taDraw,
 		Press: taPress, Dbl: taDbl, Drag: taDrag, Wheel: taWheel, Key: taKey,
-		SetNum: taSetNum, CursorAt: taCursorAt, FinishEdit: taFinish,
+		setPropNum: taSetNum, CursorAt: taCursorAt, FinishEdit: taFinish,
 		View: taView, SetView: taSetView,
 	}
 	RegisterClass(textareaClass)

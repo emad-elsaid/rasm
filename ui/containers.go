@@ -340,7 +340,7 @@ func ScrollViewScroll(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
-	return int(kit.GetNum(n, "scroll"))
+	return n.ScrollPos()
 }
 
 // SetScrollViewScroll is Python's scroll setter.

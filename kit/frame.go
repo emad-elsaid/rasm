@@ -1408,7 +1408,7 @@ func canvasSetNum(n *Node, key string, v float64) bool {
 
 var canvasClass = &Class{
 	Name: "canvas", Init: canvasInit, Free: canvasFree,
-	SetNum: canvasSetNum, Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
+	setPropNum: canvasSetNum, Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
 	Draw: (*Renderer).canvasDraw, DrawTree: (*Renderer).frameDrawTree, Hit: canvasHit,
 }
 

@@ -964,8 +964,8 @@ var fbFileBrowserClass = &Class{
 	A11yRole: RoleGroup,
 	Flags:    ClsInteractive,
 	Init:     fbInit, Free: fbFree, Measure: (*Renderer).fbMeasure, Arrange: (*Renderer).fbArrange, Draw: (*Renderer).fbDraw,
-	Key: fbKey, SetNum: fbSetNum, GetNum: fbGetNum, SetStr: fbSetStr, GetStr: fbGetStr,
-	SetStrs: fbSetStrs, GetStrs: fbGetStrs,
+	Key: fbKey, setPropNum: fbSetNum, getPropNum: fbGetNum, setPropStr: fbSetStr, getPropStr: fbGetStr,
+	setPropStrs: fbSetStrs, GetStrs: fbGetStrs,
 }
 
 func init() {
@@ -989,16 +989,16 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	if fb == nil {
 		return nil, -1
 	}
-	SetNum(fb, "mode", float64(mode))
-	SetNum(fb, "multiple", float64(btoi(multiple)))
+	setPropNum(fb, "mode", float64(mode))
+	setPropNum(fb, "multiple", float64(btoi(multiple)))
 	if len(filters) > 0 {
-		SetStrs(fb, "filters", filters)
+		setPropStrs(fb, "filters", filters)
 	}
 	if dir != "" {
-		SetStr(fb, "dir", dir)
+		setPropStr(fb, "dir", dir)
 	}
 	if file != "" {
-		SetStr(fb, "file", file)
+		setPropStr(fb, "file", file)
 	}
 	f := fileBrowserOf(fb)
 	ctx := NewContext(fb)
@@ -1006,8 +1006,8 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	if t == "" {
 		t = fbDialogTitles[f.mode] // the clamped mode, as the C reads FB(fb)->mode
 	}
-	w := int(GetNum(fb, "dialog_width"))
-	h := int(GetNum(fb, "dialog_height"))
+	w := int(getPropNum(fb, "dialog_width"))
+	h := int(getPropNum(fb, "dialog_height"))
 	win := NewWindow(ctx, t, w, h)
 	if win == nil {
 		ctx.Free()

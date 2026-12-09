@@ -170,8 +170,8 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "filebrowser", fb.Type())
 	require.Equal(t, dir, strings.TrimSuffix(FileBrowserDirectory(fb), "/"))
 	require.Equal(t, "out.png", FileBrowserFile(fb))
-	require.Equal(t, kit.FBModeSave, kit.FBMode(kit.GetNum(fb, "mode")))
-	require.Equal(t, 1, int(kit.GetNum(fb, "multiple")))
+	require.Equal(t, kit.FBModeSave, kit.FBMode(kit.FBGetMode(fb)))
+	require.Equal(t, 1, boolToIntTest(kit.FBIsMultiple(fb)))
 	require.Equal(t, kit.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 
@@ -467,4 +467,11 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
 	require.Nil(t, kit.TreeSelected(tree))
+}
+
+func boolToIntTest(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
 }

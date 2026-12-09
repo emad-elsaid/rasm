@@ -124,57 +124,57 @@ func TestProperties(t *testing.T) {
 	n := NewNode("column")
 
 	// the first value is the default
-	require.True(t, SetNum(n, "value", 0.5))
-	require.Equal(t, 0.5, GetNum(n, "value"))
-	require.InDelta(t, 0.5, GetNum(n, "default"), 0)
+	require.True(t, setPropNum(n, "value", 0.5))
+	require.Equal(t, 0.5, getPropNum(n, "value"))
+	require.InDelta(t, 0.5, getPropNum(n, "default"), 0)
 	require.True(t, n.Flags&NFDefaultSet != 0)
 
 	// value clamps only through the flags
-	SetNum(n, "min", 0)
-	SetNum(n, "max", 1)
-	SetNum(n, "value", 2)
-	require.InDelta(t, 1.0, GetNum(n, "value"), 0)
+	setPropNum(n, "min", 0)
+	setPropNum(n, "max", 1)
+	setPropNum(n, "value", 2)
+	require.InDelta(t, 1.0, getPropNum(n, "value"), 0)
 
 	// set_value notifies
-	require.True(t, SetNum(n, "set_value", 0.25))
-	require.InDelta(t, 0.25, GetNum(n, "value"), 0)
+	require.True(t, setPropNum(n, "set_value", 0.25))
+	require.InDelta(t, 0.25, getPropNum(n, "value"), 0)
 
 	// flag properties round-trip
-	require.True(t, SetNum(n, "collapsed", 1))
-	require.Equal(t, 1.0, GetNum(n, "collapsed"))
+	require.True(t, setPropNum(n, "collapsed", 1))
+	require.Equal(t, 1.0, getPropNum(n, "collapsed"))
 	require.True(t, n.Flags&NFCollapsed != 0)
-	require.True(t, SetNum(n, "collapsed", 0))
-	require.Equal(t, 0.0, GetNum(n, "collapsed"))
+	require.True(t, setPropNum(n, "collapsed", 0))
+	require.Equal(t, 0.0, getPropNum(n, "collapsed"))
 
 	// string properties
-	require.True(t, SetStr(n, "text", "hello"))
-	text, ok := GetStr(n, "text")
+	require.True(t, setPropStr(n, "text", "hello"))
+	text, ok := getPropStr(n, "text")
 	require.True(t, ok)
 	require.Equal(t, "hello", text)
-	require.True(t, SetStr(n, "label", "X"))
-	require.True(t, SetStr(n, "description", "tooltip"))
+	require.True(t, setPropStr(n, "label", "X"))
+	require.True(t, setPropStr(n, "description", "tooltip"))
 
 	// colors and string lists
-	require.True(t, SetColor(n, "color", [4]float32{1, 0, 0, 1}))
-	c, ok := GetColor(n, "color")
+	require.True(t, setPropColor(n, "color", [4]float32{1, 0, 0, 1}))
+	c, ok := getPropColor(n, "color")
 	require.True(t, ok)
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
 	// BK_set_color clamps "color"/"value"; "bg" stores the raw value
-	require.True(t, SetColor(n, "color", [4]float32{1.5, -0.5, 0.25, 2}))
-	c, _ = GetColor(n, "color")
+	require.True(t, setPropColor(n, "color", [4]float32{1.5, -0.5, 0.25, 2}))
+	c, _ = getPropColor(n, "color")
 	require.Equal(t, [4]float32{1, 0, 0.25, 1}, c)
-	require.True(t, SetColor(n, "bg", [4]float32{2, 0, 0, 1}))
-	c, _ = GetColor(n, "bg")
+	require.True(t, setPropColor(n, "bg", [4]float32{2, 0, 0, 1}))
+	c, _ = getPropColor(n, "bg")
 	require.Equal(t, [4]float32{2, 0, 0, 1}, c)
-	require.True(t, SetStrs(n, "items", []string{"a", "b", "c"}))
-	require.Equal(t, 3, StrsCount(n, "items"))
-	s, ok := StrsAt(n, "items", 1)
+	require.True(t, setPropStrs(n, "items", []string{"a", "b", "c"}))
+	require.Equal(t, 3, propStrsCount(n, "items"))
+	s, ok := propStrsAt(n, "items", 1)
 	require.True(t, ok)
 	require.Equal(t, "b", s)
 
 	// unknown keys
-	require.False(t, SetNum(n, "no-such-key", 1))
-	require.False(t, SetStr(n, "no-such-key", "x"))
+	require.False(t, setPropNum(n, "no-such-key", 1))
+	require.False(t, setPropStr(n, "no-such-key", "x"))
 }
 
 func TestSetStrsStalesEvenUnhandled(t *testing.T) {
@@ -185,7 +185,7 @@ func TestSetStrsStalesEvenUnhandled(t *testing.T) {
 	n.Flags &^= NFArrange
 	root.Flags &^= NFArrange
 
-	require.False(t, SetStrs(n, "no-such-key", []string{"x"}))
+	require.False(t, setPropStrs(n, "no-such-key", []string{"x"}))
 	require.Zero(t, n.NatGen)
 	require.Zero(t, root.NatGen)
 	require.NotZero(t, n.Flags&NFArrange)
@@ -194,9 +194,9 @@ func TestSetStrsStalesEvenUnhandled(t *testing.T) {
 
 func TestStrsAt(t *testing.T) {
 	n := NewNode("column")
-	require.True(t, SetStrs(n, "items", []string{"a", "b"}))
-	require.True(t, SetStrs(n, "icons", []string{"CHECKMARK", "HIDE_OFF"}))
-	require.True(t, SetStrs(n, "shortcuts", []string{"ctrl+s"}))
+	require.True(t, setPropStrs(n, "items", []string{"a", "b"}))
+	require.True(t, setPropStrs(n, "icons", []string{"CHECKMARK", "HIDE_OFF"}))
+	require.True(t, setPropStrs(n, "shortcuts", []string{"ctrl+s"}))
 
 	cases := []struct {
 		key   string
@@ -213,15 +213,15 @@ func TestStrsAt(t *testing.T) {
 		{"no-such-key", 0, "", false},
 	}
 	for _, c := range cases {
-		got, ok := StrsAt(n, c.key, c.index)
+		got, ok := propStrsAt(n, c.key, c.index)
 		require.Equal(t, c.want, got, c.key)
 		require.Equal(t, c.ok, ok, c.key)
 	}
 
 	// headers and groups share Shortcuts, as set_strs stores them
-	require.True(t, SetStrs(n, "headers", []string{"Name", "Size"}))
+	require.True(t, setPropStrs(n, "headers", []string{"Name", "Size"}))
 	for _, key := range []string{"headers", "groups", "shortcuts"} {
-		got, ok := StrsAt(n, key, 0)
+		got, ok := propStrsAt(n, key, 0)
 		require.True(t, ok, key)
 		require.Equal(t, "Name", got, key)
 	}
@@ -234,24 +234,24 @@ func TestStrsAt(t *testing.T) {
 			return []string{"x", "y"}, true
 		},
 	}
-	got, ok := StrsAt(hooked, "result", 1)
+	got, ok := propStrsAt(hooked, "result", 1)
 	require.True(t, ok)
 	require.Equal(t, "y", got)
-	_, ok = StrsAt(hooked, "result", 2)
+	_, ok = propStrsAt(hooked, "result", 2)
 	require.False(t, ok)
 }
 
 func TestClassPropertyHooks(t *testing.T) {
 	custom := &Class{
 		Name: "custom-props",
-		SetNum: func(n *Node, key string, v float64) bool {
+		setPropNum: func(n *Node, key string, v float64) bool {
 			if key == "special" {
 				n.Ext = v
 				return true
 			}
 			return false
 		},
-		GetNum: func(n *Node, key string) (float64, bool) {
+		getPropNum: func(n *Node, key string) (float64, bool) {
 			if key == "special" {
 				return n.Ext.(float64), true
 			}
@@ -260,10 +260,10 @@ func TestClassPropertyHooks(t *testing.T) {
 	}
 	RegisterClass(custom)
 	n := NewNode("custom-props")
-	require.True(t, SetNum(n, "special", 7))
-	require.InDelta(t, 7.0, GetNum(n, "special"), 0)
+	require.True(t, setPropNum(n, "special", 7))
+	require.InDelta(t, 7.0, getPropNum(n, "special"), 0)
 	// the generic keys still work
-	require.True(t, SetNum(n, "value", 1))
+	require.True(t, setPropNum(n, "value", 1))
 }
 
 func TestMeasureEpoch(t *testing.T) {
@@ -288,56 +288,56 @@ func TestScrollTake(t *testing.T) {
 func TestNoChangeSetValueIsSilent(t *testing.T) {
 	n := NewNode("column")
 	n.OnChange = func(*Node) { t.Error("no-change set must not notify") }
-	SetNum(n, "value", 1)
-	SetNum(n, "set_value", 1) // same value: no event
-	n.SetValueSilent(1)       // same value: silent
+	setPropNum(n, "value", 1)
+	setPropNum(n, "set_value", 1) // same value: no event
+	n.SetValueSilent(1)           // same value: silent
 }
 
 func TestIntegerValueRounds(t *testing.T) {
 	n := NewNode("column")
-	SetNum(n, "integer", 1)
-	SetNum(n, "value", 1.6)
-	require.InDelta(t, 2.0, GetNum(n, "value"), 0)
-	SetNum(n, "value", 1.4)
-	require.InDelta(t, 1.0, GetNum(n, "value"), 0)
+	setPropNum(n, "integer", 1)
+	setPropNum(n, "value", 1.6)
+	require.InDelta(t, 2.0, getPropNum(n, "value"), 0)
+	setPropNum(n, "value", 1.4)
+	require.InDelta(t, 1.0, getPropNum(n, "value"), 0)
 }
 
 func TestSetNumDispatchQuirks(t *testing.T) {
 	n := NewNode("column")
 	// fill is a bool in the C: 0.5 stores 1
-	SetNum(n, "fill", 0.5)
-	require.Equal(t, 1.0, GetNum(n, "fill"))
-	SetNum(n, "fill", 5)
-	require.Equal(t, 1.0, GetNum(n, "fill"))
+	setPropNum(n, "fill", 0.5)
+	require.Equal(t, 1.0, getPropNum(n, "fill"))
+	setPropNum(n, "fill", 5)
+	require.Equal(t, 1.0, getPropNum(n, "fill"))
 	// precision has no clamp; the C's get_num does not carry it
-	SetNum(n, "precision", 99)
-	require.Equal(t, 0.0, GetNum(n, "precision"))
+	setPropNum(n, "precision", 99)
+	require.Equal(t, 0.0, getPropNum(n, "precision"))
 	// cursor < -1 resets to the class cursor
-	SetNum(n, "cursor", -3)
-	require.Equal(t, 0.0, GetNum(n, "cursor"))
+	setPropNum(n, "cursor", -3)
+	require.Equal(t, 0.0, getPropNum(n, "cursor"))
 	// icon_on is a str key in the C, not a num key
-	require.False(t, SetNum(n, "icon_on", 3))
+	require.False(t, setPropNum(n, "icon_on", 3))
 }
 
 func TestSetStrQuirks(t *testing.T) {
 	n := NewNode("column")
 	// same text still relayouts (the C does not guard)
 	ctx := NewContext(n)
-	SetStr(n, "text", "x")
+	setPropStr(n, "text", "x")
 	require.Len(t, ctx.Dirty, 0) // no damage yet, but LayoutDirty is on
 	require.True(t, ctx.LayoutDirty)
 	// mask zeroes the buffer, keeping at most 7 bytes
-	SetStr(n, "mask", "abcd")
-	SetStr(n, "mask", "x")
+	setPropStr(n, "mask", "abcd")
+	setPropStr(n, "mask", "x")
 	require.Equal(t, 'x', n.Mask)
 }
 
 func TestGetStrKeySet(t *testing.T) {
 	n := NewNode("column")
-	SetStr(n, "placeholder", "hint")
-	_, ok := GetStr(n, "placeholder") // settable, not gettable, as the C
+	setPropStr(n, "placeholder", "hint")
+	_, ok := getPropStr(n, "placeholder") // settable, not gettable, as the C
 	require.False(t, ok)
-	typ, ok := GetStr(n, "type")
+	typ, ok := getPropStr(n, "type")
 	require.True(t, ok)
 	require.Equal(t, "column", typ)
 }
@@ -349,7 +349,7 @@ func TestFlagForgetOnHide(t *testing.T) {
 	root.Add(child)
 	ctx.Hover = child
 	ctx.Grab = child
-	SetNum(root, "visible", 0) // the root hides: its subtree is forgotten
+	setPropNum(root, "visible", 0) // the root hides: its subtree is forgotten
 	require.Nil(t, ctx.Hover)
 	require.Nil(t, ctx.Grab)
 }
@@ -382,6 +382,6 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 	}
 	n := NewNode("column")
 	root.Add(n)
-	SetNum(n, "set_value", 3.5)
+	setPropNum(n, "set_value", 3.5)
 	require.InDelta(t, 3.5, got, 0)
 }

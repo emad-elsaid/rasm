@@ -17,10 +17,10 @@ func benchTree() *Node {
 		row := NewNode("row")
 		for j := 0; j < 4; j++ {
 			l := NewNode("label")
-			SetStr(l, "text", "Label text")
+			setPropStr(l, "text", "Label text")
 			row.Add(l)
 			btn := NewNode("button")
-			SetStr(btn, "text", "Button")
+			setPropStr(btn, "text", "Button")
 			row.Add(btn)
 		}
 		root.Add(row)

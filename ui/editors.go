@@ -81,22 +81,22 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 
 	On(band, Handlers{Change: func(*kit.Node) { notify() }})
 	On(posField, Handlers{Change: func(n *kit.Node) {
-		kit.SetNum(band, "active_pos", n.Value)
+		kit.RampSetActivePos(band, n.Value)
 		notify()
 	}})
 	On(swatch, Handlers{Change: func(n *kit.Node) {
-		c, _ := kit.GetColor(n, "color")
+		c := n.ColorValue()
 		kit.RampSetActiveColor(band, c)
 		notify()
 	}})
 	On(interpNode, Handlers{Change: func(n *kit.Node) {
-		kit.SetNum(band, "interpolation", n.Value)
+		kit.RampSetInterpolation(band, int(n.Value))
 		notify()
 	}})
 	On(add, Handlers{Click: func() { ColorRampAddStop(root) }})
 	On(remove, Handlers{Click: func() { ColorRampRemoveStop(root) }})
 
-	kit.SetNum(band, "interpolation", float64(interp))
+	kit.RampSetInterpolation(band, interp)
 	colorRampSync(root)
 	return root
 }
@@ -240,7 +240,7 @@ func ColorRampInterpolation(n *kit.Node) string {
 	if band == nil {
 		return ""
 	}
-	i := int(kit.GetNum(band, "interpolation"))
+	i := kit.RampInterpolation(band)
 	if i < 0 || i >= len(rampInterpolations) {
 		return ""
 	}
@@ -280,10 +280,10 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 	if i < 0 {
 		return
 	}
-	if int(kit.GetNum(band, "interpolation")) == i { // Python's set_value: no change
+	if kit.RampInterpolation(band) == i { // Python's set_value: no change
 		return
 	}
-	kit.SetNum(band, "interpolation", float64(i))
+	kit.RampSetInterpolation(band, i)
 	if d := findDescendant(n, "dropdown"); d != nil {
 		d.SetValueInitial(float64(i))
 	}
@@ -293,7 +293,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 // SetColorRampActive selects the active stop by index.
 func SetColorRampActive(n *kit.Node, i int) {
 	if band := colorRampBand(n); band != nil {
-		kit.SetNum(band, "active", float64(i))
+		kit.RampSetActive(band, i)
 		colorRampSync(n)
 	}
 }
@@ -301,7 +301,7 @@ func SetColorRampActive(n *kit.Node, i int) {
 // SetColorRampActivePos moves the active stop, as the Pos field does.
 func SetColorRampActivePos(n *kit.Node, pos float64) {
 	if band := colorRampBand(n); band != nil {
-		kit.SetNum(band, "active_pos", pos)
+		kit.RampSetActivePos(band, pos)
 	}
 	colorRampSync(n)
 	colorRampNotify(n)
@@ -342,7 +342,7 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 			pos = (a + next) / 2
 		}
 	}
-	kit.SetNum(band, "add", pos)
+	kit.RampAddStopAt(band, pos)
 	if kit.RampCount(band) == before || !uiDispatches(band) {
 		colorRampNotify(n) // RAMP_MAX, or no event loop: report once
 	}
@@ -357,7 +357,7 @@ func ColorRampRemoveStop(n *kit.Node) {
 		return
 	}
 	before := kit.RampCount(band)
-	kit.SetNum(band, "remove", 1)
+	kit.RampRemoveActive(band)
 	if kit.RampCount(band) == before || !uiDispatches(band) {
 		colorRampNotify(n) // the last stop, or no event loop: report once
 	}
@@ -402,7 +402,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	if o.Height != nil {
 		graph.SetHeight(float32(*o.Height))
 	}
-	kit.SetNum(graph, "channels", float64(len(channels)))
+	kit.CurveSetChannelCount(graph, len(channels))
 	for ch := range channels {
 		setCurvePoints(graph, ch, points)
 	}
@@ -433,7 +433,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	})
 	if len(channels) > 1 {
 		On(first, Handlers{Change: func(n *kit.Node) {
-			kit.SetNum(graph, "channel", n.Value)
+			kit.CurveSetChannel(graph, int(n.Value))
 		}})
 	}
 	On(reset, Handlers{Click: func() { CurveReset(root) }})
@@ -470,7 +470,7 @@ func CurveChannel(n *kit.Node) string {
 func curveChannelIndex(n *kit.Node, channels []string) int {
 	i := 0
 	if g := curveGraph(n); g != nil {
-		i = int(kit.GetNum(g, "channel"))
+		i = kit.CurveChannel(g)
 	}
 	if i < 0 {
 		i = 0
@@ -490,7 +490,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 	for i, ch := range CurveChannels(n) {
 		if ch == name {
 			if g := curveGraph(n); g != nil {
-				kit.SetNum(g, "channel", float64(i))
+				kit.CurveSetChannel(g, i)
 			}
 			if e := findDescendant(n, "enum"); e != nil {
 				e.SetValueInitial(float64(i))
@@ -507,7 +507,7 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	if g == nil {
 		return nil
 	}
-	return curvePointsAt(g, int(kit.GetNum(g, "channel")))
+	return curvePointsAt(g, kit.CurveChannel(g))
 }
 
 // CurvePointsFor is Python's curve(channel); nil for an unknown channel
@@ -555,7 +555,7 @@ func SetCurvePoints(n *kit.Node, points []CurvePoint) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, int(kit.GetNum(g, "channel")), points)
+	setCurvePoints(g, kit.CurveChannel(g), points)
 	curveNotify(n)
 }
 
@@ -575,7 +575,7 @@ func CurveEvaluate(n *kit.Node, x float64) float64 {
 	if g == nil {
 		return 0
 	}
-	return float64(kit.CurveEvaluate(g, int(kit.GetNum(g, "channel")), float32(x)))
+	return float64(kit.CurveEvaluate(g, kit.CurveChannel(g), float32(x)))
 }
 
 // CurveEvaluateChannel is Python's evaluate(x, channel).
@@ -606,14 +606,14 @@ func CurveReset(n *kit.Node) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, int(kit.GetNum(g, "channel")), fallbackCurvePoints())
+	setCurvePoints(g, kit.CurveChannel(g), fallbackCurvePoints())
 	curveNotify(n)
 }
 
 // CurveRemoveSelected is Python's remove_selected.
 func CurveRemoveSelected(n *kit.Node) {
 	if g := curveGraph(n); g != nil {
-		kit.SetNum(g, "remove_selected", 1)
+		kit.CurveRemoveSelected(g)
 	}
 }
 
@@ -666,7 +666,7 @@ func NormalBallValue(n *kit.Node) [3]float64 {
 	if n == nil {
 		return [3]float64{}
 	}
-	c, ok := kit.GetColor(n, "color")
+	c, ok := n.ColorValue(), true
 	if !ok {
 		return [3]float64{}
 	}
@@ -686,7 +686,7 @@ func NormalBallSize(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
-	return kit.GetNum(n, "height")
+	return n.HeightValue()
 }
 
 // -- histogram ----------------------------------------------------------
