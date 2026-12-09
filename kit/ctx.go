@@ -168,9 +168,6 @@ func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
 	imageForgetContext(ctx)
 	a11yCtxFree(ctx)
-	for i := range ctx.Keys {
-		release(ctx.Keys[i].Ref)
-	}
 	ctx.Keys = nil
 	contextsMu.Lock()
 	for i, c := range contexts {

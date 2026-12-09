@@ -252,7 +252,7 @@ func TestTeDrawSelectionAndMask(t *testing.T) {
 
 	r = drawRig(120, 40)
 	te = NewTextEdit("abc", false)
-	copy(te.Mask[:], "*")
+	te.Mask = '*'
 	testRD.TeDraw(te, &rect, color)
 	masked := append([]uint32(nil), r.Pixels()...)
 	r = drawRig(120, 40)
@@ -370,7 +370,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 
 	m := NewNode("text")
 	m.Edit = NewTextEdit("secret", false)
-	m.Mask = [8]byte{'*'}
+	m.Mask = '*'
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	rm := drawRig(120, 24)
 	m.Class.Draw(testRD, m)

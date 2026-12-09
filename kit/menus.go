@@ -106,14 +106,12 @@ func menuSpecCopy(items []MenuItem) []MenuItem {
 		if len(items[i].Sub) > 0 {
 			out[i].Sub = menuSpecCopy(items[i].Sub)
 		}
-		retain(items[i].Ref)
 	}
 	return out
 }
 
 func menuSpecFreeItem(it *MenuItem) {
 	menuSpecFree(it.Sub)
-	release(it.Ref)
 }
 
 func menuSpecFree(items []MenuItem) {
@@ -307,7 +305,6 @@ func menuPick(n *Node, row int) {
 		// a menu-search result: remembered as a recent search
 		core.AddRecentSearch(items[row].Text)
 	}
-	retain(ref)
 	ctx.ClosePopups()
 	switch {
 	case fn != nil:
@@ -321,7 +318,6 @@ func menuPick(n *Node, row int) {
 			owner.SetValue(float64(idx)) // enum menu: the item index
 		}
 	}
-	release(ref)
 }
 
 // clipMenuPath is snprintf(full, 512, ...): the path buffer's 511 bytes,
@@ -351,7 +347,6 @@ func menuFilterWalk(items []MenuItem, path string, out *[]MenuItem) {
 		s := *it
 		s.Text = full
 		s.Sub = nil
-		retain(s.Ref)
 		*out = append(*out, s)
 	}
 }
@@ -923,7 +918,6 @@ func piePick(n *Node, i int) {
 	fn := pd.menu.all[i].Fn
 	data := pd.menu.all[i].Data
 	ref := pd.menu.all[i].Ref
-	retain(ref)
 	ctx.ClosePopups()
 	switch {
 	case fn != nil:
@@ -931,7 +925,6 @@ func piePick(n *Node, i int) {
 	case ref != nil:
 		ctx.emit(nil, EvCall, ref, 0, 0)
 	}
-	release(ref)
 }
 
 func pieMove(n *Node, e *InputEvent) int {

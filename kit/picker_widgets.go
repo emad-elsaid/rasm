@@ -502,7 +502,6 @@ func pickerCopyMenuItems(items []MenuItem) []MenuItem {
 		if len(it.Sub) > 0 {
 			out[i].Sub = pickerCopyMenuItems(it.Sub)
 		}
-		retain(it.Ref)
 	}
 	return out
 }
@@ -510,7 +509,6 @@ func pickerCopyMenuItems(items []MenuItem) []MenuItem {
 func pickerFreeMenuItems(items []MenuItem) {
 	for i := range items {
 		pickerFreeMenuItems(items[i].Sub)
-		release(items[i].Ref)
 	}
 }
 

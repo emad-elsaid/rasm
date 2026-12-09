@@ -87,27 +87,6 @@ func TestDetachHooks(t *testing.T) {
 	require.Nil(t, child.Parent)
 }
 
-func TestRefHooks(t *testing.T) {
-	retained, released := 0, 0
-	SetRefHooks(func(ref any) { retained++ }, func(ref any) { released++ })
-	defer SetRefHooks(nil, nil)
-
-	root := NewNode("column")
-	child := NewNode("column")
-	child.SetRef("host-object")
-	root.Add(child) // retains the host ref
-	require.Equal(t, 1, retained)
-	root.Remove(child) // releases it
-	require.Equal(t, 1, released)
-
-	// borrowed refs retain and release through the hooks too
-	other := NewNode("column")
-	other.SetBorrowedRef("wrapper")
-	require.Equal(t, 2, retained)
-	other.SetBorrowedRef(nil)
-	require.Equal(t, 2, released)
-}
-
 func TestContext(t *testing.T) {
 	root := NewNode("column")
 	ctx := NewContext(root)
@@ -306,21 +285,6 @@ func TestScrollTake(t *testing.T) {
 	require.False(t, ScrollAtEnd(5, 10, -1))
 }
 
-func TestReparentRefCounts(t *testing.T) {
-	// the C keeps the host ref alive across a move: retain, release,
-	// retain, release — never a moment at zero
-	var log []string
-	SetRefHooks(func(ref any) { log = append(log, "retain") }, func(ref any) { log = append(log, "release") })
-	defer SetRefHooks(nil, nil)
-
-	a, b := NewNode("column"), NewNode("column")
-	child := NewNode("column")
-	child.SetRef("obj")
-	a.Add(child) // retain #1
-	b.Add(child) // reparent: temp retain, remove release, re-add retain, temp release
-	require.Equal(t, []string{"retain", "retain", "release", "retain", "release"}, log)
-}
-
 func TestNoChangeSetValueIsSilent(t *testing.T) {
 	n := NewNode("column")
 	n.OnChange = func(*Node) { t.Error("no-change set must not notify") }
@@ -365,7 +329,7 @@ func TestSetStrQuirks(t *testing.T) {
 	// mask zeroes the buffer, keeping at most 7 bytes
 	SetStr(n, "mask", "abcd")
 	SetStr(n, "mask", "x")
-	require.Equal(t, [8]byte{'x'}, n.Mask)
+	require.Equal(t, 'x', n.Mask)
 }
 
 func TestGetStrKeySet(t *testing.T) {

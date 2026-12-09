@@ -133,13 +133,11 @@ func textCursorAt(n *Node, x, y int) int { return CursorText }
 func (rd *Renderer) textMeasure(n *Node) (int, int) { return 7 * Unit(), Unit() }
 
 // nodeMaskString is the node mask as the C's NUL-terminated char array.
-func nodeMaskString(m [8]byte) string {
-	for i, b := range m {
-		if b == 0 {
-			return string(m[:i])
-		}
+func nodeMaskString(m rune) string {
+	if m == 0 {
+		return ""
 	}
-	return string(m[:])
+	return string(m)
 }
 
 // textDraw is text_draw.
@@ -172,7 +170,7 @@ func (rd *Renderer) textDraw(n *Node) {
 		shown = n.Placeholder
 		tc[3] = uint8(float32(tc[3]) * 0.45)
 	}
-	if n.Mask[0] != 0 && n.Text != "" {
+	if n.Mask != 0 && n.Text != "" {
 		shown = MaskText(n.Text, len(n.Text), nodeMaskString(n.Mask))
 	}
 	if n.Label != "" {

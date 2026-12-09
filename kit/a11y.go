@@ -389,13 +389,11 @@ func a11yOwnsPopup(ctx *Context, n *Node) bool {
 	return false
 }
 
-func a11yMaskString(m [8]byte) string {
-	for i, b := range m {
-		if b == 0 {
-			return string(m[:i])
-		}
+func a11yMaskString(m rune) string {
+	if m == 0 {
+		return ""
 	}
-	return string(m[:])
+	return string(m)
 }
 
 // a11yDescribe is describe: a kit node as a reader sees it.
@@ -430,7 +428,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		default:
 			t = n.Text
 		}
-		if n.Mask[0] != 0 { // a password: what it shows
+		if n.Mask != 0 { // a password: what it shows
 			r.Value = MaskText(t, len(t), a11yMaskString(n.Mask))
 		} else {
 			r.Value = t

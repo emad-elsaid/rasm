@@ -216,10 +216,6 @@ func TestPopupsStack(t *testing.T) {
 }
 
 func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
-	var released []any
-	SetRefHooks(func(any) {}, func(ref any) { released = append(released, ref) })
-	defer SetRefHooks(nil, nil)
-
 	root := NewNode("column")
 	ctx := NewContext(root)
 	ref := new(int)
@@ -229,7 +225,6 @@ func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 
 	ctx.Free()
-	require.Equal(t, []any{ref}, released)
 	require.Empty(t, ctx.Keys)
 	require.Zero(t, ctx.PopupCount())
 	require.Nil(t, root.CtxRoot)

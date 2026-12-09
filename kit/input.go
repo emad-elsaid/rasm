@@ -77,7 +77,6 @@ func (ctx *Context) Bind(combo string, ref any) {
 	}
 	mods, keysym := comboParse(combo)
 	ctx.Keys = append(ctx.Keys, KeyBinding{Mods: mods, Keysym: keysym, Ref: ref})
-	retain(ref)
 }
 
 const maxKeys = 64 // BK_MAX_KEYS

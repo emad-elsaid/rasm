@@ -252,12 +252,10 @@ func (te *TextEdit) TeNextToggle() float64 {
 }
 
 func (te *TextEdit) maskString() string {
-	for i, b := range te.Mask {
-		if b == 0 {
-			return string(te.Mask[:i])
-		}
+	if te.Mask == 0 {
+		return ""
 	}
-	return string(te.Mask[:])
+	return string(te.Mask)
 }
 
 // MaskText is bk_mask_text: one mask string per rune.

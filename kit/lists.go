@@ -626,7 +626,6 @@ func TreeItemFree(it *TreeItem) {
 		}
 		kid.parent = nil
 		if kid.ref != nil {
-			release(kid.ref)
 		} else {
 			TreeItemFree(kid)
 		}
@@ -657,7 +656,6 @@ func (it *TreeItem) Add(child *TreeItem) {
 	}
 	it.kids = append(it.kids, child)
 	child.parent = it
-	retain(child.ref)
 }
 
 func treeItemDetach(kid *TreeItem) {
@@ -666,7 +664,6 @@ func treeItemDetach(kid *TreeItem) {
 		treeClearItems(kid, tree)
 	}
 	kid.parent = nil
-	release(kid.ref)
 }
 
 func treeItemCompact(parent *TreeItem) {
@@ -790,10 +787,8 @@ func treeSetSelected(n *Node, it *TreeItem) {
 		return
 	}
 	if it != nil {
-		retain(it.ref)
 	}
 	if t.selected != nil {
-		release(t.selected.ref)
 	}
 	t.selected = it
 }
@@ -801,17 +796,14 @@ func treeSetSelected(n *Node, it *TreeItem) {
 func treeFree(n *Node) {
 	t := treeOf(n)
 	if t.selected != nil {
-		release(t.selected.ref)
 		t.selected = nil
 	}
 	if t.renameItem != nil {
-		release(t.renameItem.ref)
 		t.renameItem = nil
 	}
 	for _, root := range t.roots {
 		treeClearItems(root, n)
 		if root.ref != nil {
-			release(root.ref)
 		} else {
 			TreeItemFree(root)
 		}
@@ -831,7 +823,6 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 				invalidate(source) // the source tree lost rows
 			}
 		}
-		retain(root.ref)
 		root.promoting = true
 	}
 	var parents []*TreeItem
@@ -852,7 +843,7 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 			treeClearItems(root, n)
 		}
 		if root.ref != nil {
-			release(root.ref) // the tree's hold; the caller owns the item
+			// the tree's hold; the caller owns the item
 		}
 	}
 	treeSetSelected(n, nil)
@@ -911,10 +902,8 @@ func treeRenameBegin(n *Node, row int) {
 		it = t.rows[row]
 	}
 	if it != nil {
-		retain(it.ref)
 	}
 	if t.renameItem != nil {
-		release(t.renameItem.ref)
 	}
 	t.renameItem = it
 }
@@ -922,7 +911,6 @@ func treeRenameBegin(n *Node, row int) {
 func treeRenameEnd(n *Node) {
 	t := treeOf(n)
 	if t.renameItem != nil {
-		release(t.renameItem.ref)
 		t.renameItem = nil
 	}
 }

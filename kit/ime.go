@@ -101,7 +101,7 @@ func imeComp(n *Node) *ImeComp {
 	}
 	if n.Edit != nil {
 		// number fields, passwords and hotkey fields take no IME
-		if n.Edit.Mask[0] != 0 || n.Class == numberClass || n.Class == sliderClass ||
+		if n.Edit.Mask != 0 || n.Class == numberClass || n.Class == sliderClass ||
 			n.Class == hotkeyClass {
 			return nil
 		}

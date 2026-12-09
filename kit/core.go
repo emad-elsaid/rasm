@@ -8,6 +8,8 @@
 package kit
 
 import (
+	"unicode/utf8"
+
 	"math"
 
 	"github.com/emad-elsaid/bui-go/core"
@@ -178,7 +180,6 @@ type Node struct {
 
 	CtxRoot *Context // set on a context's root
 	Ref     any      // host object
-	Bref    any      // borrowed host wrapper, retained by the hooks
 
 	X, Y, W, H int
 	Shown      Rect // where the last layout put it (empty: not shown)
@@ -225,7 +226,7 @@ type Node struct {
 	FieldBg                                 [4]uint8
 	SelMode                                 int
 	Marks                                   []byte
-	Mask                                    [8]byte
+	Mask                                    rune
 	ViewSeen                                [4]float32
 
 	// interaction scratch
@@ -470,11 +471,9 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 		return true
 	}
 	if child.Parent != nil {
-		ref := child.Ref
-		retain(ref) // keep alive across the move
+		// keep alive across the move
 		child.Parent.Remove(child)
 		parent.AddAt(child, index)
-		release(ref)
 		return true
 	}
 	if index < 0 || index > len(parent.Kids) {
@@ -484,7 +483,6 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 	copy(parent.Kids[index+1:], parent.Kids[index:])
 	parent.Kids[index] = child
 	child.Parent = parent
-	retain(child.Ref)
 	relayout(parent)
 	return true
 }
@@ -494,11 +492,9 @@ func (parent *Node) Remove(child *Node) {
 	if child == nil || child.Parent != parent {
 		return
 	}
-	// read first: the detached hook may tell the host (BK_EV_CHANGE),
-	// whose handler may free the child
-	ref := child.Ref
+	// the detached hook may tell the host (BK_EV_CHANGE), whose handler
+	// may free the child
 	nodeDetach(child)
-	release(ref)
 }
 
 // Move is BK_node_move: reorder inside one parent; the child never
@@ -617,12 +613,10 @@ func (n *Node) Free() {
 			c.Free() // BK_node_free's ref-less children are freed recursively
 			continue
 		}
-		release(c.Ref)
 	}
 	if n.Class.Free != nil {
 		n.Class.Free(n)
 	}
-	release(n.Bref)
 }
 
 // IsWithin is bk_is_within: n is subtree or inside it.
@@ -635,49 +629,11 @@ func (n *Node) IsWithin(subtree *Node) bool {
 	return false
 }
 
-// ref hooks (BK_set_ref_hooks): host objects on nodes are retained and
-// released through them. Nil hooks (the default) do nothing.
-var (
-	retainHook  func(ref any)
-	releaseHook func(ref any)
-)
-
-// SetRefHooks is BK_set_ref_hooks.
-func SetRefHooks(retain, release func(ref any)) {
-	retainHook = retain
-	releaseHook = release
-}
-
-func retain(ref any) {
-	if ref != nil && retainHook != nil {
-		retainHook(ref)
-	}
-}
-
-func release(ref any) {
-	if ref != nil && releaseHook != nil {
-		releaseHook(ref)
-	}
-}
-
 // SetRef is BK_node_set_ref: the host object, not retained.
 func (n *Node) SetRef(ref any) { n.Ref = ref }
 
 // RefOf is BK_node_ref.
 func (n *Node) RefOf() any { return n.Ref }
-
-// SetBorrowedRef is BK_node_set_borrowed_ref: retained through the hooks.
-func (n *Node) SetBorrowedRef(ref any) {
-	if n.Bref == ref {
-		return
-	}
-	retain(ref)
-	release(n.Bref)
-	n.Bref = ref
-}
-
-// BorrowedRef is BK_node_borrowed_ref.
-func (n *Node) BorrowedRef() any { return n.Bref }
 
 // emit is bk_emit: the context's host hears the event.
 func emit(n *Node, kind int, ref any, a, b float64) {
@@ -1076,8 +1032,8 @@ func setStr(n *Node, key, v string) bool {
 		invalidate(n)
 		return true
 	case "mask": // one UTF-8 character, "" = plain
-		n.Mask = [8]byte{}
-		copy(n.Mask[:7], v)
+		r, _ := utf8.DecodeRuneInString(v)
+		n.Mask = r
 		if n.Edit != nil {
 			n.Edit.Mask = n.Mask
 		}
@@ -1356,7 +1312,7 @@ type TextEdit struct {
 	Len    int
 	Caret  int
 	Anchor int
-	Mask   [8]byte
+	Mask   rune
 	Scroll float32
 	Undo   *core.TextUndo
 

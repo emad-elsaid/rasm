@@ -6,6 +6,8 @@
 package kit
 
 import (
+	"sync"
+
 	"math"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -80,7 +82,16 @@ type customData struct {
 }
 
 // customs is g_customs: every custom node, any context.
-var customs []*customData
+var (
+	customsMu sync.Mutex
+	customs   []*customData
+)
+
+func customsSnapshot() []*customData {
+	customsMu.Lock()
+	defer customsMu.Unlock()
+	return append([]*customData(nil), customs...)
+}
 
 // customOf is cust(): the class-specific data of a custom node.
 func customOf(n *Node) *customData {
@@ -93,7 +104,9 @@ func customOf(n *Node) *customData {
 
 func customInit(n *Node) {
 	c := &customData{node: n}
+	customsMu.Lock()
 	customs = append([]*customData{c}, customs...)
+	customsMu.Unlock()
 	n.Ext = c
 }
 
@@ -105,12 +118,14 @@ func customFree(n *Node) {
 	if c.cls.Free != nil {
 		c.cls.Free(c.data, n)
 	}
+	customsMu.Lock()
 	for i, p := range customs {
 		if p == c {
 			customs = append(customs[:i], customs[i+1:]...)
 			break
 		}
 	}
+	customsMu.Unlock()
 	n.Ext = nil
 }
 
@@ -321,7 +336,7 @@ func (ctx *Context) armTimer() {
 			due = t // the caret's next blink
 		}
 	}
-	for _, c := range customs {
+	for _, c := range customsSnapshot() {
 		if c.wakeAt > 0 && c.node.Ctx() == ctx && (due == 0 || c.wakeAt < due) {
 			due = c.wakeAt
 		}
@@ -350,7 +365,7 @@ func (ctx *Context) customTimer() {
 	ctx.touchTick()    // a long press that is due
 	any := ImageTick() // animated images whose frame is due
 	now := nowSeconds() + 0.002
-	for _, c := range customs {
+	for _, c := range customsSnapshot() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
 			c.wantFrame = true
@@ -401,7 +416,7 @@ func (ctx *Context) customFrames() {
 
 // customRegistered reports whether c is still in the registry.
 func customRegistered(c *customData) bool {
-	for _, x := range customs {
+	for _, x := range customsSnapshot() {
 		if x == c {
 			return true
 		}
@@ -411,7 +426,7 @@ func customRegistered(c *customData) bool {
 
 // customAnimating is bk_custom_animating.
 func customAnimating(ctx *Context) bool {
-	for _, c := range customs {
+	for _, c := range customsSnapshot() {
 		if c.wantFrame && customLive(c.node, ctx) {
 			return true
 		}

@@ -95,7 +95,7 @@ func screenAreaFree(screenNode *Node, areaNode *Node) {
 	}
 	index := areaIndex(screenNode, areaNode)
 	ref := areaNode.Ref
-	retain(ref) // the close handler may drop the host's last hold
+	// the close handler may drop the host's last hold
 	attached := areaNode.Parent == screenNode
 	area.closing = true
 	if index >= 0 && !area.newPending { // the host never heard of one made now
@@ -109,7 +109,6 @@ func screenAreaFree(screenNode *Node, areaNode *Node) {
 	if attached && ref == nil {
 		areaNode.Free() // made here (a split): nobody else holds it
 	}
-	release(ref)
 }
 
 // areaSplit is area_split.

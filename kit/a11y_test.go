@@ -126,7 +126,7 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	pass := NewNode("text")
 	pass.Placeholder = "Password"
 	pass.Text = "secret"
-	pass.Mask = [8]byte{'*'}
+	pass.Mask = '*'
 	root.Add(pass)
 
 	label := NewNode("label")
