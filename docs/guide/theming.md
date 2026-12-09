@@ -1,7 +1,8 @@
 # Theming
 
-The kit owns a process-wide theme, scale, font and unit. Setters invalidate
-measurements and redraw the live contexts.
+A context owns its theme; the kit also keeps a process-wide default for new
+contexts. Theme and scale setters invalidate measurements and redraw the live
+contexts.
 
 ## Theme presets
 
@@ -17,11 +18,21 @@ place. Names are case-insensitive; Blender's preset names work too.
 Inspect a theme when you need a color:
 
 ```go
-th := kit.ActiveTheme()
+th := ctx.Theme // or kit.ActiveTheme() for the process default
 bg := th.RegionBg
 text := th.Text
 accent := th.PanelHeader
 ```
+
+## Per-window themes
+
+```go
+ctx.SetTheme("light") // this window; unaffected by later global changes
+```
+
+`ctx.SetTheme` pins `"dark"` or `"light"` to that context, so two windows may
+differ. Registered and custom themes stay process-wide: apply those with
+`kit.SetTheme`, which every unpinned context picks up.
 
 `kit.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
 `Menu`, `Progress`, `Tab`, ...), region and panel colors, text colors and the

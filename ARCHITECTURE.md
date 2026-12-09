@@ -213,6 +213,7 @@ One line per difference: what changed, why.
 - Sink parity: `SoftwareSink` vs CPU differs on 0.15–0.20% of pixels (>3), none over 64.
 - Live X11: `TestX11WindowLive`; captures match the CPU raster pixel-for-pixel.
 - Images verified numerically and by vision: `kit-demo.png` (`efccfebc…`), `cmd/editordemo`, screen/menu demos.
+- Go-native rework: `kit/bench_test.go` (layout/draw/text), `kit/concurrency_test.go` (four contexts, `-race`), `kit/renderer_test.go`, `kit/events_test.go`, `kit/theme_ctx_test.go`. The three headless demos stay byte-identical across the rework.
 - `go test ./...`, `go test -race ./...`, and `go test -tags noanim ./...` are green.
 
 ## Phases
