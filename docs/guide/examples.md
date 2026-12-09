@@ -5,6 +5,7 @@ work down.
 
 | Demo | Shows | Display |
 |---|---|---|
+| `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | X11 |
 | `go run ./cmd/uidemo` | The facade: panels, tabs, scroll, inputs, numbers, colors | X11 |
 | `go run ./cmd/uifull` | Lists, tree, grid, node editor, file browser, menus, popovers | X11 |
 | `go run ./cmd/kitdemo` | A raw node tree through `Context.Render` | headless |
@@ -31,6 +32,8 @@ Most demos accept:
 ```bash
 -timeout 4s     # run for four seconds; 0 waits for the window to close
 -dump out.png   # write the rendered frame
+-tab 7          # showcase: start on the Motion tab
+-dump-tabs dir  # showcase: render every tab headlessly
 ```
 
 Headless demos write to `/tmp/opencode/` by default.

@@ -1,0 +1,182 @@
+// Showcase: a kitchen-sink tour of the ui facade in a live X11 window.
+// Every tab groups one family of components, with variants and working
+// callbacks. -dump-tabs renders every page headlessly to PNG.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	"image/png"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
+type demo struct {
+	app    *ui.App
+	tabs   *kit.Node
+	status *kit.Node
+	pages  []string
+	assets mediaAssets
+}
+
+func (d *demo) flash(format string, args ...any) {
+	if d.status != nil {
+		d.status.SetText(fmt.Sprintf(format, args...))
+	}
+}
+
+func (d *demo) goTab(i int) {
+	if d.tabs == nil || i < 0 || i >= len(d.pages) {
+		return
+	}
+	ui.TabsSelect(d.tabs, i)
+	d.flash("tab %d · %s", i+1, d.pages[i])
+}
+
+func (d *demo) buildHeader() *kit.Node {
+	title := ui.Label("BUI Go · Kitchen Sink", ui.LabelOpts{
+		Opts: ui.Opts{Fixed: true},
+		Bold: true,
+	})
+	version := ui.Label("kit "+kit.Version, ui.LabelOpts{
+		Opts:  ui.Opts{Fixed: true},
+		Color: dim(),
+	})
+	theme := ui.EnumRow("", []string{"Dark", "Light"}, "Dark", ui.EnumOpts{
+		ChoiceOpts: ui.ChoiceOpts{
+			Opts: ui.Opts{Weight: 1, Desc: "Switch this context's theme"},
+			OnChange: func(v string) {
+				name := strings.ToLower(strings.TrimSpace(v))
+				if d.app.Ctx.SetTheme(name) {
+					d.flash("theme → %s (F12 flips it)", name)
+				}
+			},
+		},
+	})
+	motion := ui.Checkbox("Motion", true, ui.CheckOpts{
+		Opts: ui.Opts{Weight: 1, Desc: "Toggle the kit animation engine"},
+		OnChange: func(on bool) {
+			kit.SetAnimations(on)
+			d.flash("animations → %v", on)
+		},
+	})
+	return drow(title, version, ui.Spacer(ui.Opts{Weight: 8}), theme, motion)
+}
+
+func (d *demo) buildFooter() *kit.Node {
+	d.status = ui.Label("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		ui.LabelOpts{Opts: ui.Opts{Weight: 1}, Color: dim()})
+	keys := ui.Label("drag splits · wheel scrolls · drag curves and ramp stops",
+		ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
+	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, keys)
+}
+
+func main() {
+	timeout := flag.Duration("timeout", 0, "run time (0: until the window closes)")
+	dump := flag.String("dump", "", "write the current tab as a PNG")
+	dumpTabs := flag.String("dump-tabs", "", "render every tab to PNGs in this directory")
+	startTab := flag.Int("tab", 0, "tab index to show first")
+	flag.Parse()
+
+	d := &demo{}
+	d.assets, _ = makeAssets(filepath.Join(os.TempDir(), "bui-showcase-assets"))
+	d.app = ui.NewApp("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
+	defer d.app.Close()
+
+	pages, tabs := d.buildPages()
+	d.tabs = tabs
+	d.app.Root.Add(d.buildHeader())
+	d.app.Root.Add(tabs)
+	d.app.Root.Add(d.buildFooter())
+	if *startTab > 0 && *startTab < len(d.pages) {
+		ui.TabsSelect(tabs, *startTab)
+	}
+
+	d.app.Bind("f12", func() {
+		next := "light"
+		if kit.ThemeIsLight() {
+			next = "dark"
+		}
+		if d.app.Ctx.SetTheme(next) {
+			d.flash("theme → %s", next)
+		}
+	})
+	for i := 0; i < len(pages) && i < 10; i++ {
+		index := i
+		combo := fmt.Sprintf("ctrl+%d", (i+1)%10)
+		d.app.Bind(combo, func() { d.goTab(index) })
+	}
+
+	if *dumpTabs != "" {
+		if err := dumpAll(d, *dumpTabs); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *dump != "" {
+		r := d.app.RenderRaster(0, 0, true)
+		if err := writePNG(*dump, r.Image()); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("wrote", *dump)
+	}
+	if !kit.Supported() {
+		log.Fatal("no X11 display (set DISPLAY) or use -dump-tabs DIR")
+	}
+	var err error
+	if *timeout > 0 {
+		err = d.app.RunFor(*timeout)
+	} else {
+		err = d.app.Run()
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+func dumpAll(d *demo, dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	for i, name := range d.pages {
+		ui.TabsSelect(d.tabs, i)
+		d.app.RenderRaster(0, 0, true) // images request on the first frame
+		r := d.app.RenderRaster(0, 0, false)
+		path := filepath.Join(dir, fmt.Sprintf("%02d-%s.png", i, slug(name)))
+		if err := writePNG(path, r.Image()); err != nil {
+			return err
+		}
+		fmt.Println("wrote", path)
+	}
+	return nil
+}
+
+func writePNG(path string, img image.Image) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, img)
+}
+
+func slug(s string) string {
+	s = strings.ToLower(s)
+	var b strings.Builder
+	for _, r := range s {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		} else if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+			b.WriteByte('-')
+		}
+	}
+	return strings.TrimSuffix(b.String(), "-")
+}

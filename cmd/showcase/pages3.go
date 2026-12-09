@@ -1,0 +1,215 @@
+// Media and custom-node pages.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
+func (d *demo) mediaPage() *kit.Node {
+	if d.assets.gradient == "" {
+		return page("Media assets could not be generated in this environment.")
+	}
+	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
+	cells := make([]*kit.Node, 0, len(fits))
+	for _, fit := range fits {
+		img := ui.Image(d.assets.gradient, ui.ImageOpts{Fit: fit})
+		img.SetHeight(5)
+		cells = append(cells, ui.Column(ui.StackOpts{Spacing: ui.Ptr(4)},
+			ui.Label(fit, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			img,
+		))
+	}
+	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
+		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, cells...),
+	)
+
+	still := ui.Image(d.assets.checker, ui.ImageOpts{Fit: "contain"})
+	still.SetHeight(5)
+	anim := ui.Image(d.assets.anim, ui.ImageOpts{Fit: "contain"})
+	anim.SetHeight(7)
+	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
+		drow(still, anim),
+	)
+
+	video := ui.Video("showcase.mp4", ui.VideoOpts{
+		Autoplay: ui.Ptr(false),
+		Loop:     true,
+		Muted:    true,
+		Controls: true,
+		Poster:   d.assets.gradient,
+		Fit:      "cover",
+	})
+	video.SetHeight(7)
+	videoPanel := section("Video", "The player API is complete, but this build has no decoder: it draws the poster and reports an error state.",
+		video,
+		row(
+			ui.Button("Play", ui.ButtonOpts{Icon: "PLAY", OnClick: func() {
+				ui.VideoPlay(video)
+				d.flash("video state → %d", ui.VideoState(video))
+			}}),
+			ui.Button("Pause", ui.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
+				ui.VideoPause(video)
+				d.flash("video state → %d", ui.VideoState(video))
+			}}),
+			ui.Button("Seek 2 s", ui.ButtonOpts{Flat: true, OnClick: func() {
+				ui.VideoSeek(video, 2)
+				d.flash("video seek 2 s")
+			}}),
+		),
+	)
+
+	return page("Image fitting, animated sources and the decoder-less video player.", fitPanel, images, videoPanel)
+}
+
+type ball struct {
+	x, y, vx, vy, r float32
+	c               [4]float32
+}
+
+type bounceState struct {
+	balls []ball
+	last  time.Time
+}
+
+func newBounceState() *bounceState {
+	s := &bounceState{}
+	colors := [][4]float32{
+		{0.95, 0.35, 0.45, 1},
+		{0.35, 0.80, 0.95, 1},
+		{0.60, 0.55, 0.95, 1},
+		{0.95, 0.75, 0.30, 1},
+	}
+	for i := 0; i < 4; i++ {
+		s.balls = append(s.balls, ball{
+			x: 40 + float32(i)*90, y: 50 + float32(i%2)*40,
+			vx: float32(90 + i*23), vy: float32(70 + i*17),
+			r: float32(13 + i*3), c: colors[i],
+		})
+	}
+	return s
+}
+
+func (s *bounceState) step(w, h float32) {
+	now := time.Now()
+	dt := float32(0.016)
+	if !s.last.IsZero() {
+		dt = float32(now.Sub(s.last).Seconds())
+		if dt > 0.05 {
+			dt = 0.05
+		}
+	}
+	s.last = now
+	for i := range s.balls {
+		b := &s.balls[i]
+		b.x += b.vx * dt
+		b.y += b.vy * dt
+		if b.x < b.r {
+			b.x, b.vx = b.r, -b.vx
+		}
+		if b.x > w-b.r {
+			b.x, b.vx = w-b.r, -b.vx
+		}
+		if b.y < b.r {
+			b.y, b.vy = b.r, -b.vy
+		}
+		if b.y > h-b.r {
+			b.y, b.vy = h-b.r, -b.vy
+		}
+	}
+}
+
+func (d *demo) customPage() *kit.Node {
+	state := newBounceState()
+	bounce := kit.NewNode("custom")
+	ok := kit.CustomSet(bounce, &kit.CustomClass{
+		NaturalW: 600, NaturalH: 150,
+		Frame: func(data any, n *kit.Node) {
+			kit.CustomRequestFrame(n, 16)
+		},
+		Draw: func(data any, n *kit.Node, r *gpu.Raster, rect [4]int) {
+			x, y := float32(rect[0]), float32(rect[1])
+			w, h := float32(rect[2]), float32(rect[3])
+			r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
+			state.step(w, h)
+			r.DrawText(x+12, y+22, "custom node · click to spawn a ball", 12, [4]float32{0.65, 0.70, 0.80, 1})
+			for _, b := range state.balls {
+				r.Circle(x+b.x, y+b.y, b.r, 0, b.c)
+			}
+			if len(state.balls) > 60 {
+				state.balls = state.balls[:60]
+			}
+		},
+		Event: func(data any, n *kit.Node, e *kit.CustomEvent) int {
+			switch e.Type {
+			case kit.CustomPress:
+				state.balls = append(state.balls, ball{
+					x: e.X, y: e.Y, vx: float32(60 + len(state.balls)*11),
+					vy: float32(-40 - len(state.balls)*7), r: 12,
+					c: [4]float32{0.35, 0.85, 0.55, 1},
+				})
+				d.flash("custom ball spawned at %.0f,%.0f", e.X, e.Y)
+				return 1
+			case kit.CustomWheel:
+				d.flash("custom wheel %.1f", e.WheelY)
+				return 1
+			}
+			return 0
+		},
+	}, state)
+	if !ok {
+		bounce = ui.Label("custom nodes are unavailable in this build", ui.LabelOpts{})
+	}
+	bounce.SetHeight(8)
+	custom := section("Custom node", "A raw kit.CustomSet node: Frame asks for the next 16 ms, Draw paints into the raster, Event handles input.",
+		bounce,
+	)
+
+	canvas := ui.Canvas(ui.Opts{})
+	canvas.SetHeight(10)
+	blue := [4]float32{0.28, 0.45, 0.70, 1}
+	text := [4]float32{0.94, 0.94, 0.97, 1}
+	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+		ID: 1, Type: kit.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
+		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
+	})
+	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+		ID: 2, Type: kit.ItemText, Coords: []float32{34, 30},
+		Text: "display-list canvas", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
+	})
+	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+		ID: 3, Type: kit.ItemOval, Coords: []float32{34, 52, 100, 80},
+		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
+	})
+	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+		ID: 4, Type: kit.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
+		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
+	})
+	drawPanel := section("Canvas", "The display list is a retained list of shapes, text and images drawn in one go.",
+		canvas,
+	)
+
+	icons := []string{
+		"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MATERIAL", "SCENE_DATA", "IMAGE_DATA",
+		"FILE_FOLDER", "PREFERENCES", "PLAY", "PAUSE", "CHECKMARK", "X",
+	}
+	chips := make([]*kit.Node, 0, len(icons))
+	for _, name := range icons {
+		chips = append(chips, ui.Label(name, ui.LabelOpts{
+			Opts:  ui.Opts{Fixed: true},
+			Icon:  name,
+			Color: dim(),
+		}))
+	}
+	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
+		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, chips...),
+	)
+
+	return page("Escape hatches: a custom node painting its own pixels, the display-list canvas and the icon set.",
+		custom, drawPanel, iconPanel)
+}
