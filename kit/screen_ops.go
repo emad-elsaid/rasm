@@ -161,7 +161,7 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 		mCursorFinal = mCursor
 		if delta != bigger && delta != -smaller {
 			mCursorFinal -= mCursor % areaGrid
-			mCursorFinal = clamp(mCursorFinal, origval-smaller, origval+bigger)
+			mCursorFinal = clampi(mCursorFinal, origval-smaller, origval+bigger)
 		}
 		// Slight snap to vertical minimum and maximum.
 		snapThreshold := int(float32(screenHeadersize()) * 0.6)
@@ -257,7 +257,7 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 func areaMoveApply(screenNode *Node, delta int) {
 	screen := screenDataOf(screenNode)
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		delta = clamp(delta, -screen.md.smaller, screen.md.bigger)
+		delta = clampi(delta, -screen.md.smaller, screen.md.bigger)
 	}
 	finalLoc := screen.md.origval + delta
 	if screen.md.snapType != snapNone {
@@ -1187,7 +1187,7 @@ func areaOpPress(areaNode *Node, e *InputEvent) int {
 	} else {
 		area.rmd.origval = region.SizeY
 	}
-	area.rmd.maxSize = clamp(area.rmd.maxSize, 0, 1000)
+	area.rmd.maxSize = clampi(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	invalidate(areaNode)
 	return 1
@@ -1228,7 +1228,7 @@ func areaOpDrag(areaNode *Node, e *InputEvent) int {
 	}
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = clamp(sizeNoSnap, 0, area.rmd.maxSize)
+	*size = clampi(sizeNoSnap, 0, area.rmd.maxSize)
 	if info.SnapSize != nil {
 		axis := 1
 		if xAxis {

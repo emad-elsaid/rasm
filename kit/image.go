@@ -102,7 +102,6 @@ var imageCache = struct {
 	notify        func(any)
 	notifyArg     any
 	notifyPending bool
-	threads       int
 }{budget: imageDefaultBudget, entries: map[imageKey]*imageEntry{}, sources: map[string]*imageSource{}}
 
 func imageSourceGet(src string) *imageSource {
@@ -161,9 +160,8 @@ func SetImageBudget(bytes int64) {
 // requests decode synchronously, so the value is only clamped and kept
 // for API parity.
 func SetImageThreads(n int) {
-	imageMu.Lock()
-	imageCache.threads = clampi(n, 0, 64)
-	imageMu.Unlock()
+	// No worker pool exists (decode is synchronous); kept for API parity.
+	_ = clampi(n, 0, 64)
 }
 
 // SetImageNotify is BK_image_set_notify. The callback is still called

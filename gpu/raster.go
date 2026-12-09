@@ -378,7 +378,7 @@ func (r *Raster) EndFrame() {
 				}
 				for y := ty; y < ty+th; y++ {
 					o := y*r.w + tx
-					if !rowEqual(r.pix[o:o+tw], r.prev[o:o+tw]) {
+					if !slices.Equal(r.pix[o:o+tw], r.prev[o:o+tw]) {
 						dirty = true
 						break
 					}
@@ -401,15 +401,6 @@ func (r *Raster) EndFrame() {
 		}
 	}
 	r.endSinkFrame()
-}
-
-func rowEqual(a, b []uint32) bool {
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // EndFrameRegion is EndFrame that only diffs tiles touching the region
@@ -457,7 +448,7 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 				}
 				for y := ty; y < ty+th; y++ {
 					o := y*r.w + tx
-					if !rowEqual(r.pix[o:o+tw], r.prev[o:o+tw]) {
+					if !slices.Equal(r.pix[o:o+tw], r.prev[o:o+tw]) {
 						dirty = true
 						break
 					}

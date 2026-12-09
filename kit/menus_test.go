@@ -5,6 +5,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"strings"
 	"testing"
 
@@ -290,7 +292,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx.PointerX, ctx.PointerY = 200, 150
 	var items []MenuItem
 	for i := 1; i <= 10; i++ {
-		name := "I" + itoa(i)
+		name := "I" + strconv.Itoa(i)
 		items = append(items, MenuItem{Text: name, Enabled: 1,
 			Fn: func(any) {}})
 	}

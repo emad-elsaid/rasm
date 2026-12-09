@@ -168,16 +168,6 @@ func numberCursorAt(n *Node, x, y int) int {
 
 // -- the drag math -----------------------------------------------------
 
-func clampf64(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
 // isDegrees is is_degrees.
 func isDegrees(n *Node) bool { return strings.Contains(n.Suffix, "°") }
 
@@ -281,7 +271,7 @@ func sliderDragValue(n *Node, mx float64, mods int) float64 {
 		fac = 0.05 // mouse_scale_warp
 	}
 	mxFl := n.DragX0*(1.0-fac) + mx*fac
-	f := clampf64((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
+	f := clampd((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
 	if ctx := n.Ctx(); ctx != nil { // USE_CONT_MOUSE_CORRECT
 		x := int(float64(n.X) + f*w)
 		ctx.UngrabX = clampi(x, n.X, n.X+n.W-1)

@@ -30,13 +30,6 @@ func (r *Raster) SinkAttached() bool { return r.sink != nil }
 
 // clipEmpty reports a clip that cannot draw; the sink has no empty-scissor
 // representation (w/h <= 0 means "no clip"), so emission must skip.
-func imax(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func (r *Raster) clipEmpty() bool { return r.cx0 >= r.cx1 || r.cy0 >= r.cy1 }
 
 // endSinkFrame closes the frame the sink saw begun in BeginFrame.
@@ -992,10 +985,10 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	}
 	sx, sy, sw, sh := 0, 0, img.W, img.H
 	if src != nil {
-		sx = imin(max(int(src[0]), 0), img.W)
-		sy = imin(max(int(src[1]), 0), img.H)
-		sw = imin(max(int(src[2]), 0), img.W-sx)
-		sh = imin(max(int(src[3]), 0), img.H-sy)
+		sx = min(max(int(src[0]), 0), img.W)
+		sy = min(max(int(src[1]), 0), img.H)
+		sw = min(max(int(src[2]), 0), img.W-sx)
+		sh = min(max(int(src[3]), 0), img.H-sy)
 	}
 	var c [4]float32
 	if img.Format == PixmapARGB {
@@ -1133,9 +1126,9 @@ func (s *SoftwareSink) Sink() *Sink {
 			if rgba[3] > 0 {
 				px = c.rgb
 			} // a transparent clear is a true zero, as the CPU's Clear
-			for py := imax(y, 0); py < imin(y+h, s.Target.h); py++ {
+			for py := max(y, 0); py < min(y+h, s.Target.h); py++ {
 				row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
-				for x := imax(x, 0); x < imin(x+w, s.Target.w); x++ {
+				for x := max(x, 0); x < min(x+w, s.Target.w); x++ {
 					row[x] = px
 				}
 			}

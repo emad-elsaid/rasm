@@ -99,8 +99,6 @@ func (t *touch) forget(subtree *Node) {
 }
 
 // touchPx is px: floorf(v + 0.5f).
-func touchPx(v float32) int { return int(math.Floor(float64(v + 0.5))) }
-
 // touchFind is find: the contact's slot, -1 when not followed.
 func (t *touch) find(id int) int {
 	for i := 0; i < maxTouch; i++ {
@@ -131,7 +129,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 		return 0
 	}
 	return ctx.inputEntry(func() int {
-		return customTouch(c.raw, c.id, phase, touchPx(c.x), touchPx(c.y), mods|FromTouch)
+		return customTouch(c.raw, c.id, phase, roundFlToInt(c.x), roundFlToInt(c.y), mods|FromTouch)
 	})
 }
 
@@ -156,7 +154,7 @@ func (ctx *Context) touchPresses(n *Node, x int) bool {
 func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
-	x, y := touchPx(c.x), touchPx(c.y)
+	x, y := roundFlToInt(c.x), roundFlToInt(c.y)
 	c.role = contactLead
 	t.Lead = i
 	t.DownX, t.LastX = c.x, c.x
@@ -217,9 +215,9 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	// where the centre is
 	t.LastX, t.LastY = cx, cy
 	if was != TouchScroll {
-		t.AnchorX, t.AnchorY = touchPx(cx), touchPx(cy)
+		t.AnchorX, t.AnchorY = roundFlToInt(cx), roundFlToInt(cy)
 	}
-	t.PinchTarget = ctx.gestureTarget(touchPx(cx), touchPx(cy))
+	t.PinchTarget = ctx.gestureTarget(roundFlToInt(cx), roundFlToInt(cy))
 	return r | 1
 }
 
@@ -249,7 +247,7 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 	if fx != 0 || fy != 0 {
 		r |= ctx.touchScroll(fx, fy, ScrollDrag, mods)
 	}
-	x, y := touchPx(cx), touchPx(cy)
+	x, y := roundFlToInt(cx), roundFlToInt(cy)
 	target := t.PinchTarget
 	if target == nil {
 		target = ctx.gestureTarget(x, y)
@@ -297,7 +295,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	m := mods | FromTouch
 	switch t.State {
 	case TouchPress:
-		return ctx.Motion(touchPx(c.x), touchPx(c.y), m|Button1)
+		return ctx.Motion(roundFlToInt(c.x), roundFlToInt(c.y), m|Button1)
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
@@ -340,7 +338,7 @@ func copysignf(v, sign float32) float32 {
 func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
-	x, y := touchPx(c.x), touchPx(c.y)
+	x, y := roundFlToInt(c.x), roundFlToInt(c.y)
 	up := phase == TouchUp
 	r := 0
 	switch t.State {
@@ -411,7 +409,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 	c.raw = nil
 	c.role = contactIdle
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
-		hit := ctx.hitAll(touchPx(x), touchPx(y))
+		hit := ctx.hitAll(roundFlToInt(x), roundFlToInt(y))
 		if customOf(hit) != nil && hit.Enabled() && customTouchMode(hit) == TouchModeRaw {
 			c.role = contactRaw
 			c.raw = hit
@@ -554,7 +552,7 @@ func (ctx *Context) touchTick() {
 	// held in place: a right press (the context menu), and the finger
 	// does nothing more
 	t.LongPressAt = 0
-	x, y := touchPx(t.DownX), touchPx(t.DownY)
+	x, y := roundFlToInt(t.DownX), roundFlToInt(t.DownY)
 	if ctx.ContextMenu(x, y, FromTouch) != 0 {
 		ctx.Button(x, y, 3, true, FromTouch)
 		t.State = TouchSpent

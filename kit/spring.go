@@ -38,7 +38,7 @@ func SpringDefault() Spring {
 
 // SpringBounce is BK_spring_bounce: how bouncy (0 none .. 1) and the time it takes.
 func SpringBounce(bounce, visualDuration float32) Spring {
-	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*clamp(0.05,1,1-bounce)*sqrt(stiffness)
+	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*clampi(0.05,1,1-bounce)*sqrt(stiffness)
 	s := SpringDefault()
 	root := 2.0 * piD / (maxd(0.01, float64(visualDuration)) * 1.2)
 	s.Stiffness = float32(root * root)

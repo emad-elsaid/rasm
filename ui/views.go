@@ -6,6 +6,8 @@
 package ui
 
 import (
+	"strconv"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -317,7 +319,7 @@ func treePushToggles(t *TreeItem, columns []string) {
 	}
 	t.SetRef(t)
 	for k, name := range columns {
-		t.Set("toggle"+itoa(k), onOff(t.Toggles[name]))
+		t.Set("toggle"+strconv.Itoa(k), onOff(t.Toggles[name]))
 	}
 	for i := 0; i < t.ChildCount(); i++ {
 		treePushToggles(wrapperOf(t.Child(i)), columns)
@@ -356,29 +358,7 @@ func colName(columns []string, i int) string {
 	if i < len(columns) {
 		return columns[i]
 	}
-	return itoa(i)
-}
-
-func itoa(i int) string {
-	if i == 0 {
-		return "0"
-	}
-	var b [20]byte
-	p := len(b)
-	neg := i < 0
-	if neg {
-		i = -i
-	}
-	for i > 0 {
-		p--
-		b[p] = byte('0' + i%10)
-		i /= 10
-	}
-	if neg {
-		p--
-		b[p] = '-'
-	}
-	return string(b[p:])
+	return strconv.Itoa(i)
 }
 
 // SelectedTreeItem is the selected row's wrapper, or nil.

@@ -3,6 +3,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -26,7 +28,7 @@ var hotSerial int
 func newEventClass(log *eventLog, cursor int) *Class {
 	hotSerial++
 	return NewClassFromFuncs(&Funcs{
-		Name:   "hot-" + itoa(hotSerial),
+		Name:   "hot-" + strconv.Itoa(hotSerial),
 		Flags:  ClsInteractive,
 		Cursor: cursor,
 		Press:  func(n *Node, e *InputEvent) int { log.press++; return 1 },

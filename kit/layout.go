@@ -122,7 +122,7 @@ func (ctx *Context) Layout() {
 	}
 	ctx.ContentH = ch
 	viewH := h - hh
-	ctx.ScrollY = clamp(ctx.ScrollY, 0, max(0, ch-viewH))
+	ctx.ScrollY = clampi(ctx.ScrollY, 0, max(0, ch-viewH))
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
 	ctx.ArrangeEpoch = int(gEpoch.Load())

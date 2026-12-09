@@ -566,42 +566,19 @@ func pickerMenubuttonOf(n *Node) *pickerMenuButtonData {
 	return d
 }
 
-func pickerCopyMenuItems(items []MenuItem) []MenuItem {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]MenuItem, len(items))
-	for i, it := range items {
-		out[i] = it
-		if out[i].Text == "" {
-			out[i].Text = "-"
-		}
-		if len(it.Sub) > 0 {
-			out[i].Sub = pickerCopyMenuItems(it.Sub)
-		}
-	}
-	return out
-}
-
-func pickerFreeMenuItems(items []MenuItem) {
-	for i := range items {
-		pickerFreeMenuItems(items[i].Sub)
-	}
-}
-
 // SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
 func SetMenubuttonItems(n *Node, items []MenuItem) {
 	if n == nil || n.Class != pickerMenubuttonClass {
 		return
 	}
 	d := pickerMenubuttonOf(n)
-	pickerFreeMenuItems(d.items)
-	d.items = pickerCopyMenuItems(items)
+	menuSpecFree(d.items)
+	d.items = menuSpecCopy(items)
 }
 
 func pickerMenubuttonFree(n *Node) {
 	if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-		pickerFreeMenuItems(d.items)
+		menuSpecFree(d.items)
 	}
 	n.Ext = nil
 }

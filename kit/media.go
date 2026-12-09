@@ -4,6 +4,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"errors"
 	"math"
 )
@@ -157,7 +159,7 @@ func VideoSetRate(v *Video, rate float64) {
 	if v == nil || !(rate > 0) || math.IsInf(rate, 0) {
 		return
 	}
-	v.rate = clampf64(rate, 1.0/16.0, 16.0)
+	v.rate = clampd(rate, 1.0/16.0, 16.0)
 }
 
 // VideoSetLoop is BK_video_set_loop.
@@ -344,9 +346,9 @@ func videoFormatTime(t float64) string {
 	s := max(0, int(t))
 	sec := s % 60
 	if sec < 10 {
-		return itoa(s/60) + ":0" + itoa(sec)
+		return strconv.Itoa(s/60) + ":0" + strconv.Itoa(sec)
 	}
-	return itoa(s/60) + ":" + itoa(sec)
+	return strconv.Itoa(s/60) + ":" + strconv.Itoa(sec)
 }
 
 func (rd *Renderer) videoDraw(n *Node) {
@@ -380,7 +382,7 @@ func (rd *Renderer) videoDraw(n *Node) {
 	WidgetState(&w, &rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
-		factor = float32(clampf64(t/dur, 0, 1))
+		factor = float32(clampd(t/dur, 0, 1))
 	}
 	rd.WidgetNumslider(&w, &rs, 0, CnrAll, factor)
 	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
@@ -402,7 +404,7 @@ func videoScrubTo(n *Node, x int) {
 	dur := VideoDuration(v)
 	if ok && dur > 0 {
 		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
-		VideoSeek(v, clampf64(f, 0, 1)*dur)
+		VideoSeek(v, clampd(f, 0, 1)*dur)
 	}
 }
 

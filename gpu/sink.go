@@ -10,8 +10,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gpu
 
-import "sync"
-
 // Sink receives the toolkit's immediate-mode primitives. It is the
 // single integration point that makes BUI renderable with any
 // technology: a QPainter backend, an SVG recorder, a terminal grid.
@@ -33,36 +31,4 @@ type Sink struct {
 	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text       func(x, y float32, text string, size float32, rgba [4]float32)
 	EndFrame   func()
-}
-
-var sinkMu sync.Mutex
-
-var (
-	gSink                  *Sink
-	gViewportW, gViewportH int
-)
-
-// SinkSet installs the C global sink, replacing any previous one. Nil
-// restores the pure null backend. Raster.AttachSink is the per-raster
-// seam and does not consult this global; the Go port avoids shared sink
-// state. Hosts that want the global form can set both.
-func SinkSet(s *Sink) {
-	sinkMu.Lock()
-	gSink = s
-	sinkMu.Unlock()
-}
-
-// SinkGet returns the installed global sink, or nil.
-func SinkGet() *Sink {
-	sinkMu.Lock()
-	defer sinkMu.Unlock()
-	return gSink
-}
-
-// ViewportSizeSet records the global viewport (the C seam). Rasters pass
-// their own size to BeginFrame, so the stream does not read this.
-func ViewportSizeSet(width, height int) {
-	sinkMu.Lock()
-	gViewportW, gViewportH = width, height
-	sinkMu.Unlock()
 }

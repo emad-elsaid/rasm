@@ -486,12 +486,7 @@ func gnodeGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func boolNum(on bool) float64 {
-	if on {
-		return 1
-	}
-	return 0
-}
+func boolNum(on bool) float64 { return float64(btoi(on)) }
 
 func (rd *Renderer) gnodeMeasure(n *Node) (int, int) { return 0, 0 }
 
@@ -1089,7 +1084,7 @@ func ctlSetValue(node *Node, k, v int) {
 	if c.Kind != ctlButton {
 		var buf string
 		if c.Kind == ctlCheck {
-			buf = fmt.Sprintf("c|%s|%d", c.Label, intBool(v != 0))
+			buf = fmt.Sprintf("c|%s|%d", c.Label, btoi(v != 0))
 		} else {
 			buf = fmt.Sprintf("d|%s|%d|%s", c.Label, v, c.Opts)
 		}
@@ -1097,13 +1092,6 @@ func ctlSetValue(node *Node, k, v int) {
 	}
 	invalidate(node.Parent)
 	emit(node, EvChange, nil, evControl, float64(k))
-}
-
-func intBool(on bool) int {
-	if on {
-		return 1
-	}
-	return 0
 }
 
 // ctlOpenMenu is a dropdown's menu, owned by the editor.
@@ -1358,7 +1346,7 @@ func editorRelease(editor *Node, e *InputEvent) int {
 				} else {
 					v := 0
 					if c.Kind == ctlCheck {
-						v = intBool(!boolValue(c.Value))
+						v = btoi(!boolValue(c.Value))
 					}
 					ctlSetValue(d.ctlNode, k, v)
 				}

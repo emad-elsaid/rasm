@@ -117,9 +117,9 @@ func verticesScalePass(screenNode *Node, screenRect *Rect) bool {
 		facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 		for _, sv := range screen.verts {
 			sv.x = screenRect.Xmin + roundFlToInt((float32(sv.x)-min[0])*facx)
-			sv.x = clamp(sv.x, screenRect.Xmin, screenRect.Xmax-1)
+			sv.x = clampi(sv.x, screenRect.Xmin, screenRect.Xmax-1)
 			sv.y = screenRect.Ymin + roundFlToInt((float32(sv.y)-min[1])*facy)
-			sv.y = clamp(sv.y, screenRect.Ymin, screenRect.Ymax-1)
+			sv.y = clampi(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 		}
 		borderWidth := int(math.Ceil(float64(uBorderWidth * scaleFac)))
 		for _, areaNode := range screenNode.Kids {

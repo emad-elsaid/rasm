@@ -60,7 +60,7 @@ import (
 )
 
 // Ptr returns a pointer to v, for the optional option fields.
-func Ptr[T any](v T) *T { return &v }
+func Ptr[T any](v T) *T { return new(v) }
 
 // Align is a label's text alignment.
 type Align string

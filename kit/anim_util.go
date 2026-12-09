@@ -11,16 +11,6 @@ import (
 	"strings"
 )
 
-func clampd(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
 func mind(a, b float64) float64 {
 	if a < b {
 		return a

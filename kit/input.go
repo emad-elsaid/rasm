@@ -12,6 +12,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"strings"
 	"time"
 )
@@ -250,22 +252,12 @@ func (ctx *Context) wrapPointer(x, y int) {
 		return
 	}
 	px, py := ctx.PressX-ctx.OffX, ctx.PressY-ctx.OffY
-	px = clamp(px, e+1, w-e-1)
-	py = clamp(py, e+1, h-e-1)
+	px = clampi(px, e+1, w-e-1)
+	py = clampi(py, e+1, h-e-1)
 	ctx.OffX += x - px
 	ctx.OffY += y - py
 	ctx.SkipX, ctx.SkipY, ctx.HasSkip = px, py, true
 	ctx.Host.Warp(px, py)
-}
-
-func clamp(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }
 
 // hideTooltip is hide_tooltip: the pending one is dropped, a shown
@@ -316,7 +308,7 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 	}
 	if kind == EvWheel && e != nil {
 		// mods, button, phase, then the position relative to the node
-		emit(n, kind, itoa(mods)+" "+itoa(button)+" "+itoa(e.Phase)+" "+itoa(e.Lx)+" "+itoa(e.Ly),
+		emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button)+" "+strconv.Itoa(e.Phase)+" "+strconv.Itoa(e.Lx)+" "+strconv.Itoa(e.Ly),
 			float64(e.Delta), float64(e.WheelY))
 		return
 	}
@@ -324,29 +316,7 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 	if e != nil {
 		a, b = e.X-n.X, e.Y-n.Y
 	}
-	emit(n, kind, itoa(mods)+" "+itoa(button), float64(a), float64(b))
-}
-
-func itoa(v int) string {
-	if v == 0 {
-		return "0"
-	}
-	neg := v < 0
-	if neg {
-		v = -v
-	}
-	var b [12]byte
-	i := len(b)
-	for v > 0 {
-		i--
-		b[i] = byte('0' + v%10)
-		v /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
+	emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
 }
 
 // nodeEvent is bk_event: the public form.
@@ -1175,7 +1145,7 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 		if px != 0 {
 			step = ScrollTake(&ctx.ScrollRem, px)
 		}
-		ns := clamp(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
+		ns := clampi(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
 		moved := ns != ctx.ScrollY
 		if moved {
 			ctx.ScrollY = ns

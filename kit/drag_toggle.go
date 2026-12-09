@@ -74,17 +74,10 @@ func (ctx *Context) dragToggleSegment(x, y int) int {
 	}
 	changed := 0
 	for i := 0; i <= steps; i++ {
-		sx := x0 + int(round(float64(x-x0)*float64(i)/float64(steps)))
-		sy := y0 + int(round(float64(y-y0)*float64(i)/float64(steps)))
+		sx := x0 + int(math.Round(float64(x-x0)*float64(i)/float64(steps)))
+		sy := y0 + int(math.Round(float64(y-y0)*float64(i)/float64(steps)))
 		changed |= ctx.dragToggleApply(ctx.hitAll(sx, sy))
 	}
 	ctx.DtLastX, ctx.DtLastY = x, y
 	return changed
-}
-
-func round(v float64) float64 {
-	if v < 0 {
-		return float64(int64(v - 0.5))
-	}
-	return float64(int64(v + 0.5))
 }

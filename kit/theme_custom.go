@@ -747,16 +747,6 @@ func themeBoolNum(b bool) float64 {
 	return 0
 }
 
-func clamp64(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
 func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 	if math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
@@ -765,14 +755,14 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 		w := themeWCol(t, k.set)
 		switch k.kind {
 		case tkFloat:
-			f := clamp64(v, -1e9, 1e9)
+			f := clampd(v, -1e9, 1e9)
 			if themeKeyIsFraction(k) {
-				f = clamp64(v, 0, 1)
+				f = clampd(v, 0, 1)
 			}
 			w.Roundness = float32(f)
 			return true
 		case tkShort:
-			s := int16(math.Round(clamp64(v, -32768, 32767)))
+			s := int16(math.Round(clampd(v, -32768, 32767)))
 			if k.field == wfShadetop {
 				w.Shadetop = s
 			} else {
@@ -783,7 +773,7 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 			w.Shaded = uint8(themeBoolNum(v != 0))
 			return true
 		case tkBorder:
-			w.BorderExtra = float32(clamp64(v, 0, 16) - 1)
+			w.BorderExtra = float32(clampd(v, 0, 16) - 1)
 			return true
 		case tkEmboss:
 			w.NoEmboss = uint8(themeBoolNum(v == 0))
@@ -800,9 +790,9 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 	}
 	switch k.kind {
 	case tkFloat:
-		f := clamp64(v, -1e9, 1e9)
+		f := clampd(v, -1e9, 1e9)
 		if themeKeyIsFraction(k) {
-			f = clamp64(v, 0, 1)
+			f = clampd(v, 0, 1)
 		}
 		if k.field == tnMenuShadowFac {
 			t.MenuShadowFac = float32(f)
@@ -812,9 +802,9 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 		return true
 	case tkInt:
 		if k.name == "menu.shadow.size" {
-			v = clamp64(v, 0, 200)
+			v = clampd(v, 0, 200)
 		}
-		t.MenuShadowWidth = int(math.Round(clamp64(v, -1e9, 1e9)))
+		t.MenuShadowWidth = int(math.Round(clampd(v, -1e9, 1e9)))
 		return true
 	}
 	return false
@@ -1505,7 +1495,7 @@ func themeDefFromJSON(v *jsonValue, index int) (*themeDef, error) {
 		d.shadow = int(themeBoolNum(shadow.b))
 	}
 	if radius := v.get("radius"); radius != nil && radius.kind == jsonNumber {
-		d.radius = float32(clamp64(radius.num, 0, 1))
+		d.radius = float32(clampd(radius.num, 0, 1))
 	}
 	if colors := v.get("colors"); colors != nil && colors.kind == jsonObject {
 		for i := range colors.obj {

@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "strconv"
+
 // rawOf maps a delivered event back to (node, kind, ref, a, b).
 func rawOf(e Event) (*Node, int, any, float64, float64) {
 	switch ev := e.(type) {
@@ -34,7 +36,7 @@ func rawOf(e Event) (*Node, int, any, float64, float64) {
 	case ResizeEvent:
 		return ev.N, EvResize, nil, float64(ev.Side), boolToFloat(ev.Active)
 	case GestureEvent:
-		ref := itoa(ev.Mods) + " " + itoa(ev.Kind) + " " + itoa(ev.X) + " " + itoa(ev.Y)
+		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)
 		return ev.N, EvGesture, ref, float64(ev.Amount), 0
 	case KeyEvent:
 		if ev.Down {
@@ -44,10 +46,10 @@ func rawOf(e Event) (*Node, int, any, float64, float64) {
 	case KeyReleaseEvent:
 		return ev.N, EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
 	case WheelEvent:
-		ref := itoa(ev.Mods) + " " + itoa(ev.Button) + " " + itoa(ev.Phase) + " " + itoa(ev.Lx) + " " + itoa(ev.Ly)
+		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button) + " " + strconv.Itoa(ev.Phase) + " " + strconv.Itoa(ev.Lx) + " " + strconv.Itoa(ev.Ly)
 		return ev.N, EvWheel, ref, ev.Delta, ev.Precise
 	case PointerEvent:
-		ref := itoa(ev.Mods) + " " + itoa(ev.Button)
+		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
 		return ev.N, int(ev.Kind), ref, float64(ev.X), float64(ev.Y)
 	case CallEvent:
 		return ev.N, EvCall, ev.Fn, 0, 0

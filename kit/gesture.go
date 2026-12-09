@@ -6,6 +6,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "strconv"
+
 // Gesture kinds (BK_GESTURE_*).
 const (
 	GestureMagnify = 1
@@ -35,7 +37,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 			continue
 		}
 		if n == target && n.Flags&NFEvents != 0 {
-			ref := itoa(mods) + " " + itoa(kind) + " " + itoa(x-n.X) + " " + itoa(y-n.Y)
+			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
 			emit(n, EvGesture, ref, float64(amount), 0)
 			r = 1
 		}

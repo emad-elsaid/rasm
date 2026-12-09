@@ -39,13 +39,6 @@ var kYuv = [2][5]int{
 	{76309, 117489, 13975, 34925, 138438}, // BT.709
 }
 
-func imin(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 // yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
 func yuvArgb(k *[5]int, y, u, v int) uint32 {
 	c := (y-16)*k[0] + 32768
@@ -213,8 +206,8 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	iy1 := int(fmaxf(float32(iy0), ceilf(sy+sh)-1))
 	// a fractional src can round a hair past the edge; clamp where C would
 	// read past the buffer (UB)
-	ix1 = imin(ix1, img.W-1)
-	iy1 = imin(iy1, img.H-1)
+	ix1 = min(ix1, img.W-1)
+	iy1 = min(iy1, img.H-1)
 	for py := y0; py < y1; py++ {
 		row := r.pix[py*r.w : py*r.w+r.w]
 		// texel space, centers at .5
@@ -282,7 +275,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 					bu := k[4]*u + 32768
 					n := 1
 					if tx&1 == 0 {
-						n = imin(2, x1-px)
+						n = min(2, x1-px)
 					}
 					for ; n > 0; n-- {
 						l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
@@ -308,8 +301,8 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 	ix1 := int(fmaxf(float32(ix0), ceilf(sx+sw)-1))
 	iy1 := int(fmaxf(float32(iy0), ceilf(sy+sh)-1))
 	// clamp as image_keep: C reads past the buffer on a fractional src (UB)
-	ix1 = imin(ix1, img.W-1)
-	iy1 = imin(iy1, img.H-1)
+	ix1 = min(ix1, img.W-1)
+	iy1 = min(iy1, img.H-1)
 	bias := float32(0)
 	if !nearest {
 		bias = 0.5

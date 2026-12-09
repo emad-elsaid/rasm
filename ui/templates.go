@@ -6,6 +6,8 @@
 package ui
 
 import (
+	"slices"
+
 	"fmt"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -136,7 +138,7 @@ func IDSelectorDuplicate(n *kit.Node) {
 	name := ""
 	for i := 1; ; i++ {
 		name = fmt.Sprintf("%s.%03d", base, i)
-		if !containsString(items, name) {
+		if !slices.Contains(items, name) {
 			break
 		}
 	}
@@ -217,8 +219,8 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 func idSelectorRenamed(n *kit.Node, name string) {
 	items := IDSelectorItems(n)
 	old := idBrowseValue(idBrowse(n))
-	oldIndex := indexOf(items, old)
-	if oldIndex >= 0 && name != "" && indexOf(items, name) < 0 {
+	oldIndex := slices.Index(items, old)
+	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
 		items[oldIndex] = name
 		setIDItems(n, items)
 		setIDSelectorValue(n, name, false)
@@ -227,17 +229,6 @@ func idSelectorRenamed(n *kit.Node, name string) {
 		h.change(n)
 	}
 }
-
-func indexOf(items []string, s string) int {
-	for i, it := range items {
-		if it == s {
-			return i
-		}
-	}
-	return -1
-}
-
-func containsString(items []string, s string) bool { return indexOf(items, s) >= 0 }
 
 // PathFieldOpts is PathField.
 type PathFieldOpts struct {

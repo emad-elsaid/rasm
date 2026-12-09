@@ -575,6 +575,17 @@ func changed(n *Node) {
 	emit(n, EvChange, nil, n.Value, 0)
 }
 
+// clampd is BK_CLAMP for float64: NaN keeps v.
+func clampd(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
 // ClampValue is bk_clamp_value: min/max when the flags say they exist.
 func (n *Node) ClampValue(v float64) float64 {
 	if n.Flags&NFHasMin != 0 && v < n.Vmin {
@@ -1068,7 +1079,7 @@ func getPropColor(n *Node, key string) ([4]float32, bool) {
 		return n.Color, true
 	case "text_color":
 		if n.HasColorText {
-			return rgbaFloats(n.ColorText), true
+			return RGBA(n.ColorText), true
 		}
 	}
 	return [4]float32{}, false
@@ -1184,10 +1195,6 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 		out[i] = uint8(f*255 + 0.5)
 	}
 	return out
-}
-
-func rgbaFloats(c [4]uint8) [4]float32 {
-	return [4]float32{float32(c[0]) / 255, float32(c[1]) / 255, float32(c[2]) / 255, float32(c[3]) / 255}
 }
 
 func strAlign(v string) int {

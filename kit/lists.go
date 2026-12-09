@@ -12,9 +12,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// maxInt32 is INT_MAX in the C.
-const maxInt32 = 1<<31 - 1
-
+// math.MaxInt32 is INT_MAX in the C.
 // -- row view core ----------------------------------------------------
 
 // rowOps is RowOps: what a row view's class describes.
@@ -126,8 +124,8 @@ func rvScrollIntoView(n *Node) {
 
 func (rd *Renderer) rvMeasure(n *Node) (int, int) {
 	total := int64(n.Rows)*int64(rvRowH(n)) + int64(2*rvPad()+rvHeaderH(n))
-	if total > maxInt32 {
-		total = maxInt32
+	if total > math.MaxInt32 {
+		total = math.MaxInt32
 	}
 	return 8 * Unit(), int(total)
 }

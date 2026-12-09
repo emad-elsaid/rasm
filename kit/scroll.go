@@ -34,7 +34,7 @@ func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 }
 
 func (rd *Renderer) scrollArrange(n *Node) {
-	n.Scroll = clamp(n.Scroll, 0, rd.scrollMax(n))
+	n.Scroll = clampi(n.Scroll, 0, rd.scrollMax(n))
 	if len(n.Kids) > 0 {
 		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), max(n.H, rd.scrollContentH(n)), rd)
 	}
@@ -62,7 +62,7 @@ func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
 }
 
 func (rd *Renderer) scrollSet(n *Node, v int) {
-	v = clamp(v, 0, rd.scrollMax(n))
+	v = clampi(v, 0, rd.scrollMax(n))
 	if v != n.Scroll {
 		n.Scroll = v
 		relayout(n)
@@ -164,7 +164,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	b := int(n.Factor * float64(length))
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
-		a = clamp(mid-minThumb/2, 0, length-minThumb)
+		a = clampi(mid-minThumb/2, 0, length-minThumb)
 		b = a + minThumb
 	}
 	if v {
@@ -177,17 +177,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 
 func sbMoveto(n *Node, first float64) {
 	span := n.Factor - n.Value
-	emit(n, EvScroll, nil, 0, clampfFloat(first, 0, 1-span))
-}
-
-func clampfFloat(v, lo, hi float64) float64 {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
+	emit(n, EvScroll, nil, 0, clampd(first, 0, 1-span))
 }
 
 func sbPress(n *Node, e *InputEvent) int {
@@ -209,7 +199,7 @@ func sbPress(n *Node, e *InputEvent) int {
 			base = track.Ymin
 		}
 		span := n.Factor - n.Value
-		n.DragStart = clampfFloat(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
+		n.DragStart = clampd(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
 		sbMoveto(n, n.DragStart)
 	}
 	return 1
@@ -250,7 +240,7 @@ func ScrollbarSetNum(n *Node, key string, v float64) bool {
 	if key != "first" && key != "last" {
 		return false
 	}
-	v = clampfFloat(v, 0, 1)
+	v = clampd(v, 0, 1)
 	if key == "first" {
 		if n.Value != v {
 			n.Value = v

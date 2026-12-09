@@ -232,28 +232,20 @@ func (ib *ImBuf) LoopsCount() int {
 }
 
 // ImBufSize is BK_imbuf_size.
-func ImBufSize(ib *ImBuf) (w, h, frames int) { return ib.SizeOf() }
 
 // ImBufFormat is BK_imbuf_format.
-func ImBufFormat(ib *ImBuf) int { return ib.Format() }
 
 // ImBufPixels is BK_imbuf_pixels.
-func ImBufPixels(ib *ImBuf, frame int) []uint32 { return ib.Pixels(frame) }
 
 // ImBufDelay is BK_imbuf_delay.
-func ImBufDelay(ib *ImBuf, frame int) int { return ib.Delay(frame) }
 
 // ImBufLoops is BK_imbuf_loops.
-func ImBufLoops(ib *ImBuf) int { return ib.LoopsCount() }
 
 // ImBufRGBA is BK_imbuf_rgba.
-func ImBufRGBA(ib *ImBuf, frame int, dst []byte) bool { return ib.RGBA(frame, dst) }
 
 // ImBufTexture is BK_imbuf_texture.
-func ImBufTexture(ib *ImBuf, frame int) int { return ib.Texture(frame) }
 
 // ImBufTextureUpdate is BK_imbuf_texture_update.
-func ImBufTextureUpdate(ib *ImBuf, frame, tex int) bool { return ib.TextureUpdate(frame, tex) }
 
 // RGBA is BK_imbuf_rgba: straight RGBA into dst (w*h*4 bytes).
 func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
@@ -272,17 +264,6 @@ func (ib *ImBuf) Pixmap(frame int) *Pixmap {
 		return nil
 	}
 	return &Pixmap{PX: px, W: ib.X, H: ib.Y, Key: ib.Key, Format: ib.PixmapFormat, Stream: ib.Stream}
-}
-
-// RGBAOf is imb_rgba_rows for a whole frame (a small convenience).
-func (ib *ImBuf) RGBAOf(frame int) []byte {
-	px := ib.Pixels(frame)
-	if px == nil {
-		return nil
-	}
-	dst := make([]byte, len(px)*4)
-	unpremultiply(dst, px, len(px))
-	return dst
 }
 
 // Premultiply is imb_premultiply_rgba.
@@ -305,7 +286,6 @@ func Premultiply(dst []uint32, rgba []byte, n int) {
 }
 
 // Unpremultiply is imb_unpremultiply.
-func Unpremultiply(rgba []byte, src []uint32, n int) { unpremultiply(rgba, src, n) }
 
 func unpremultiply(rgba []byte, src []uint32, n int) {
 	for i := 0; i < n; i++ {
@@ -1638,15 +1618,6 @@ func DecodeFrame(data []byte, frame, maxW, maxH int) *ImBuf {
 	f := FitWithin(maxW, maxH)
 	f.Frame = frame + 1
 	return DecodeFit(data, f)
-}
-
-// LoadFile is BK_imbuf_load.
-func LoadFile(path string, maxW, maxH int) *ImBuf {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	return Decode(data, maxW, maxH)
 }
 
 // -- textures (draw.c) -------------------------------------------------

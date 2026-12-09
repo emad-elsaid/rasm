@@ -3,6 +3,8 @@
 package kit
 
 import (
+	"strconv"
+
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,7 +16,7 @@ func valueNode() *Node {
 		Name:  "test-value",
 		Flags: ClsValue,
 		ToText: func(n *Node) (string, bool) {
-			return "v=" + itoa(int(n.Value)), true
+			return "v=" + strconv.Itoa(int(n.Value)), true
 		},
 		FromText: func(n *Node, s string) bool {
 			n.SetValue(42)
