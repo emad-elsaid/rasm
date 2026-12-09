@@ -13,8 +13,9 @@ import (
 
 // Renderer is one frame's drawing state: bk_draw, per context.
 type Renderer struct {
-	R   *gpu.Raster
-	Ctx *Context // the context drawing, for image waiters
+	R     *gpu.Raster
+	Ctx   *Context // the context drawing, for image waiters
+	Theme *Theme   // this context's theme
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
 
@@ -28,7 +29,7 @@ type Renderer struct {
 // NewRenderer is a renderer with no raster: measuring needs the text
 // state but no pixels.
 func NewRenderer() *Renderer {
-	return &Renderer{TextScale: 1, Shadow: textShadowStyle, Underline: -1}
+	return &Renderer{TextScale: 1, Shadow: textShadowStyle, Underline: -1, Theme: ActiveTheme()}
 }
 
 // nodeRD is the renderer a node draws and measures with: its context's,

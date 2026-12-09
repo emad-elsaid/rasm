@@ -574,7 +574,7 @@ func (rd *Renderer) fbPlacesDraw(n *Node) {
 	pv := fbPlacesOf(n)
 	places := pv.f.places[pv.cat]
 	r := n.nodeRect()
-	box := activeTheme.Box
+	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, CnrAll, nil)
 	for i, pl := range places {
 		row := R(n.X+fbPlacesPadPx(), n.Y+fbPlacesPadPx()+i*Unit(), n.W-2*fbPlacesPadPx(), Unit())
@@ -587,11 +587,11 @@ func (rd *Renderer) fbPlacesDraw(n *Node) {
 			st |= STHover
 		}
 		var w WCol
-		WidgetState(&w, &activeTheme.ListItem, st&STSelect)
+		WidgetState(&w, &rd.Theme.ListItem, st&STSelect)
 		rd.WidgetListItemBut(&w, row, st)
-		col := activeTheme.ListItem.Text
+		col := rd.Theme.ListItem.Text
 		if active {
-			col = activeTheme.ListItem.TextSel
+			col = rd.Theme.ListItem.TextSel
 		}
 		rd.TextIcon(row, pl.Label, pl.Icon, col, AlignLeft, true)
 	}

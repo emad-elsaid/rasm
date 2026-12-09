@@ -489,9 +489,9 @@ func (rd *Renderer) fbArrange(n *Node) {
 // fbDraw: the region backgrounds; the main region draws itself.
 func (rd *Renderer) fbDraw(n *Node) {
 	f := fileBrowserOf(n)
-	header := ColorOver(activeTheme.FileHeader, activeTheme.FileBack)
+	header := ColorOver(rd.Theme.FileHeader, rd.Theme.FileBack)
 	rd.Fill(float32(f.rSide.Xmin), float32(f.rSide.Ymin), float32(f.rSide.W()), float32(f.rSide.H()),
-		activeTheme.RegionBg)
+		rd.Theme.RegionBg)
 	rd.Fill(float32(f.rHeader.Xmin), float32(f.rHeader.Ymin), float32(f.rHeader.W()),
 		float32(f.rHeader.H()), header)
 	rd.Fill(float32(f.rExec.Xmin), float32(f.rExec.Ymin), float32(f.rExec.W()),
@@ -1015,7 +1015,7 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 		return nil, -1
 	}
 	win.Show()
-	for win.IsOpen() && f.state == FBStateBrowsing && win.Pump() != 0 {
+	for win.IsOpen() && f.state == FBStateBrowsing && win.PumpNested() != 0 {
 		if !ctx.NeedsRender() {
 			time.Sleep(4 * time.Millisecond)
 		}

@@ -107,7 +107,7 @@ func (rd *Renderer) meterDraw(n *Node) {
 		st = STDisabled
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Progress, st)
+	WidgetState(&w, &rd.Theme.Progress, st)
 	span := n.Vmax - n.Vmin
 	f := float32(0)
 	if span > 0 {

@@ -574,13 +574,13 @@ func geomShown(c *Node) bool {
 func (rd *Renderer) frameDraw(n *Node) {
 	hh := frameHeaderH(n)
 	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
-		rad := activeTheme.PanelRoundness * 0.5 * float32(Unit())
+		rad := rd.Theme.PanelRoundness * 0.5 * float32(Unit())
 		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
-			RGBA(activeTheme.PanelBack))
+			RGBA(rd.Theme.PanelBack))
 		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
-			RGBA(activeTheme.PanelHeader))
+			RGBA(rd.Theme.PanelHeader))
 		tr := R(n.X+int(0.4*float32(Unit())), n.Y, n.W, hh)
-		rd.TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
+		rd.TextIn(tr, n.Text, rd.Theme.Text, AlignLeft, false)
 	} else if n.Flags&NFHasBG != 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
@@ -667,7 +667,7 @@ func (rd *Renderer) radioDraw(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Option, st)
+	WidgetState(&w, &rd.Theme.Option, st)
 	w.Roundness = 0.5 // round option box
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^STSelect) // no checkmark: a dot instead
@@ -678,7 +678,7 @@ func (rd *Renderer) radioDraw(n *Node) {
 		dot := RGBA(w.Item)
 		rd.R.Circle(cx, cy, s*0.14, 0, dot)
 	}
-	tc := activeTheme.Option.Text
+	tc := rd.Theme.Option.Text
 	if !n.Enabled() {
 		tc[3] /= 2
 	}

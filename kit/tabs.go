@@ -116,15 +116,15 @@ func tabsWheel(n *Node, e *InputEvent) int {
 
 func (rd *Renderer) tabsDraw(n *Node) {
 	th := tabH()
-	rad := WidgetRadius(&activeTheme.Tab)
+	rad := WidgetRadius(&rd.Theme.Tab)
 	for i, s := range n.Items.V {
 		tx, tw := rd.tabGeom(n, i)
 		active := i == n.Current
 		var c [4]float32
 		if active {
-			c = RGBA(activeTheme.PanelBack)
+			c = RGBA(rd.Theme.PanelBack)
 		} else {
-			w := activeTheme.Tab
+			w := rd.Theme.Tab
 			if i == n.Hot {
 				WidgetActiveColor(&w)
 			}
@@ -136,13 +136,13 @@ func (rd *Renderer) tabsDraw(n *Node) {
 		}
 		rd.RoundBox(float32(tx), float32(n.Y+2), float32(tw), float32(h), rad, CnrTL|CnrTR, c)
 		tr := R(tx, n.Y+2, tw, th-2)
-		col := activeTheme.Tab.Text
+		col := rd.Theme.Tab.Text
 		if active {
-			col = activeTheme.Tab.TextSel
+			col = rd.Theme.Tab.TextSel
 		}
 		rd.TextIn(tr, s, col, AlignCenter, false)
 	}
-	c := RGBA(activeTheme.PanelBack)
+	c := RGBA(rd.Theme.PanelBack)
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, CnrAll&^CnrTL, c)
 }
 
@@ -266,8 +266,8 @@ func sidetabsWheel(n *Node, e *InputEvent) int {
 
 func (rd *Renderer) sidetabsDraw(n *Node) {
 	bw, th := sideBarW(), sideTabH()
-	rad := WidgetRadius(&activeTheme.Tab)
-	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), activeTheme.TabsBg)
+	rad := WidgetRadius(&rd.Theme.Tab)
+	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), rd.Theme.TabsBg)
 	tx, tw := n.X+1, bw-1
 	for i := range n.Kids {
 		ty := sideTabY(n, i)
@@ -280,16 +280,16 @@ func (rd *Renderer) sidetabsDraw(n *Node) {
 		if last {
 			corners |= CnrBL | CnrBR
 		}
-		c := RGBA(activeTheme.Tab.Inner)
+		c := RGBA(rd.Theme.Tab.Inner)
 		rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, corners, c)
 		if last { // the widget emboss under the group
-			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, RGBA(activeTheme.Emboss))
+			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, RGBA(rd.Theme.Emboss))
 		}
 		active, hot := i == n.Current, i == n.Hot
 		if active || hot {
-			c = RGBA(activeTheme.Tab.Inner)
+			c = RGBA(rd.Theme.Tab.Inner)
 			if active {
-				c = RGBA(activeTheme.Tab.InnerSel)
+				c = RGBA(rd.Theme.Tab.InnerSel)
 			} else {
 				for k := 0; k < 3; k++ {
 					c[k] = fminf(1, c[k]+15.0/255.0) // widget_active_color: inner + 15

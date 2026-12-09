@@ -205,15 +205,15 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 	var wc WCol
 	switch w.Kind {
 	case WidgetKindButton, WidgetKindToggle, WidgetKindArrow: // button_draw, toggle_draw
-		theme := &activeTheme.Regular
+		theme := &rd.Theme.Regular
 		if w.Kind == WidgetKindToggle {
-			theme = &activeTheme.Toggle
+			theme = &rd.Theme.Toggle
 		}
 		WidgetState(&wc, theme, st)
 		rd.WidgetBut(&wc, r, st, corners) // flat: nothing unless hovered
 		tc := wc.Text
 		if st&STNoEmboss != 0 {
-			tc = activeTheme.Text
+			tc = rd.Theme.Text
 		}
 		if w.Kind == WidgetKindArrow {
 			dir := int(w.Value) // 0 right, 1 down, 2 left, 3 up
@@ -232,7 +232,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			rd.wdTextIn(r, w.Text, tc, align)
 		}
 	case WidgetKindCheckbox: // checkbox_draw
-		WidgetState(&wc, &activeTheme.Option, st)
+		WidgetState(&wc, &rd.Theme.Option, st)
 		rd.WidgetOptionbut(&wc, &r, st)
 		tc := wc.Text
 		if !enabled {
@@ -241,7 +241,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		rd.TextInPad(r, w.Text, tc, AlignLeft, false, 0)
 		out = r
 	case WidgetKindRadio: // widget_optionbut, with a round box and a dot
-		WidgetState(&wc, &activeTheme.Option, st)
+		WidgetState(&wc, &rd.Theme.Option, st)
 		rt := r
 		rt.Xmax = rt.Xmin + rt.H()
 		delta := int((float32(rt.H()) - 2*Px()) / 6)
@@ -267,15 +267,15 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		out = r
 	case WidgetKindNumber, WidgetKindSlider:
 		if ws&WsEditing != 0 { // draw_editing: the caller draws the text
-			WidgetState(&wc, &activeTheme.Textfield, STSelect|STTextInput)
+			WidgetState(&wc, &rd.Theme.Textfield, STSelect|STTextInput)
 			rd.WidgetTextbut(&wc, r, STSelect, corners)
 			break
 		}
 		if w.Kind == WidgetKindNumber { // number_draw
-			WidgetState(&wc, &activeTheme.Num, st)
+			WidgetState(&wc, &rd.Theme.Num, st)
 			rd.WidgetNumbut(&wc, &r, st, corners)
 		} else { // slider_draw
-			WidgetState(&wc, &activeTheme.Numslider, st)
+			WidgetState(&wc, &rd.Theme.Numslider, st)
 			rd.WidgetNumslider(&wc, &r, st, corners, w.Value)
 		}
 		rd.wdNumberTexts(r, w.Text, w.Text2, wc.Text)
@@ -284,11 +284,11 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		if ws&WsEditing != 0 {
 			st = STSelect | STTextInput
 		}
-		WidgetState(&wc, &activeTheme.Textfield, st)
+		WidgetState(&wc, &rd.Theme.Textfield, st)
 		rd.WidgetTextbut(&wc, r, st, corners)
 		rd.TextIn(r, w.Text, wc.Text, AlignLeft, false)
 	case WidgetKindMenu: // dropdown_draw
-		WidgetState(&wc, &activeTheme.Menu, st)
+		WidgetState(&wc, &rd.Theme.Menu, st)
 		rd.WidgetMenubut(&wc, &r, st, corners)
 		align := w.Align
 		if align < 0 {
@@ -297,7 +297,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		rd.wdTextIn(r, w.Text, wc.Text, align)
 		out = r
 	case WidgetKindPulldown:
-		WidgetState(&wc, &activeTheme.Pulldown, st&^STSelect)
+		WidgetState(&wc, &rd.Theme.Pulldown, st&^STSelect)
 		pst := st
 		if st&STSelect != 0 {
 			pst = STHover
@@ -310,7 +310,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		rd.wdTextAt(w, r, w.Text, wc.Text, align)
 		out = wdOwnTextRect(w, r)
 	case WidgetKindMenuItem: // menu_draw, one row
-		mi := &activeTheme.MenuItem
+		mi := &rd.Theme.MenuItem
 		mst := 0
 		if !enabled {
 			mst = STDisabled
@@ -335,7 +335,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			if check == 2 {
 				cst = STSelect
 			}
-			WidgetState(&oc, &activeTheme.Option, cst)
+			WidgetState(&oc, &rd.Theme.Option, cst)
 			rd.WidgetOptionbut(&oc, &cr, cst)
 		}
 		rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
@@ -359,12 +359,12 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		out = wdOwnTextRect(w, r)
 	case WidgetKindListItem: // list rows (kit_views.c)
-		WidgetState(&wc, &activeTheme.ListItem, st&STSelect)
+		WidgetState(&wc, &rd.Theme.ListItem, st&STSelect)
 		wr := r
 		rd.WidgetListItemBut(&wc, wr, st&(STSelect|STHover))
-		tc := activeTheme.ListItem.Text
+		tc := rd.Theme.ListItem.Text
 		if st&STSelect != 0 {
-			tc = activeTheme.ListItem.TextSel
+			tc = rd.Theme.ListItem.TextSel
 		}
 		if !enabled {
 			tc[3] /= 2
@@ -373,13 +373,13 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		out = wdOwnTextRect(w, r)
 	case WidgetKindDisclosure: // tree_draw_row
 		if st&(STHover|STSelect) != 0 {
-			WidgetState(&wc, &activeTheme.ListItem, st&STSelect)
+			WidgetState(&wc, &rd.Theme.ListItem, st&STSelect)
 			wr := r
 			rd.WidgetListItemBut(&wc, wr, st&(STSelect|STHover))
 		}
-		tc := activeTheme.Text
+		tc := rd.Theme.Text
 		if st&STSelect != 0 {
-			tc = activeTheme.ListItem.TextSel
+			tc = rd.Theme.ListItem.TextSel
 		}
 		if !enabled {
 			tc[3] /= 2
@@ -394,7 +394,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		rd.wdTextAt(w, r, w.Text, tc, AlignLeft)
 		out = wdOwnTextRect(w, r)
 	case WidgetKindSwatch: // swatch_draw
-		WidgetState(&wc, &activeTheme.Regular, st&^STSelect)
+		WidgetState(&wc, &rd.Theme.Regular, st&^STSelect)
 		opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
 		rr := r
 		rd.WidgetSwatch(&wc, rr, st&^STSelect, corners, opaque)
@@ -409,12 +409,12 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		if !enabled {
 			pst = STDisabled
 		}
-		WidgetState(&wc, &activeTheme.Progress, pst)
+		WidgetState(&wc, &rd.Theme.Progress, pst)
 		rd.WidgetProgress(&wc, r, corners, w.Value)
 		rd.TextIn(r, w.Text, wc.Text, AlignCenter, false)
 	case WidgetKindTab: // tabs_draw, one tab
 		active := ws&WsSelected != 0
-		tw := activeTheme.Tab
+		tw := rd.Theme.Tab
 		if !active && ws&WsHover != 0 {
 			WidgetActiveColor(&tw)
 		}
@@ -423,7 +423,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			c = RGBA(tw.InnerSel)
 		}
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
-			WidgetRadius(&activeTheme.Tab), corners, c)
+			WidgetRadius(&rd.Theme.Tab), corners, c)
 		tc := tw.Text
 		if active {
 			tc = tw.TextSel
@@ -446,9 +446,9 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		hh := r.H()
 		uu := float32(Unit())
 		open := ws&WsOpen != 0
-		rad := activeTheme.PanelRoundness * 0.5 * uu
-		hc := activeTheme.Regular
-		hc.Inner = activeTheme.PanelHeader
+		rad := rd.Theme.PanelRoundness * 0.5 * uu
+		hc := rd.Theme.Regular
+		hc.Inner = rd.Theme.PanelHeader
 		if st&STHover != 0 {
 			WidgetActiveColor(&hc)
 		}
@@ -469,7 +469,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 				alpha = 0.4
 			}
 			rd.Icon(IconsLookup(name), float32(r.Xmin)+float32(hh)*0.2+isz*0.5, icy,
-				&activeTheme.Text, alpha, 0)
+				&rd.Theme.Text, alpha, 0)
 		}
 		tr := Rect{r.Xmin + int(1.1*uu) - Pad(), r.Ymin, r.Xmax, r.Ymax + 2}
 		if w.TextRect[2] > 0 {
@@ -477,13 +477,13 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		style := rd.Shadow
 		rd.Shadow = 3 // the C swaps only the style, not the on switch
-		tc := activeTheme.Text
+		tc := rd.Theme.Text
 		if !enabled {
 			tc[3] /= 2
 		}
 		rd.TextIn(tr, w.Text, tc, AlignLeft, false)
 		rd.Shadow = style
-		c := RGBA(activeTheme.PanelOutline)
+		c := RGBA(rd.Theme.PanelOutline)
 		if c[3] > 0 {
 			rd.R.WidgetBase(&gpu.WidgetBase{
 				Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(hh)},
@@ -500,20 +500,20 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 	case WidgetKindTooltipBack:
 		rd.WidgetTooltipBack(r)
 	case WidgetKindBox:
-		rd.WidgetBox(&activeTheme.Box, r, corners, nil)
+		rd.WidgetBox(&rd.Theme.Box, r, corners, nil)
 	case WidgetKindSeparator:
 		f := float32(1)
 		if !enabled {
 			f = 0.5
 		}
-		c := RGBAAlpha(activeTheme.Text, 0.15*f)
+		c := RGBAAlpha(rd.Theme.Text, 0.15*f)
 		if r.H() > r.W() {
 			rd.FillF(float32(r.Xmin+r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
 		} else {
 			rd.FillF(float32(r.Xmin), float32(r.Ymin+r.H()/2), float32(r.W()), 1, c)
 		}
 	case WidgetKindLabel:
-		tc := activeTheme.Text
+		tc := rd.Theme.Text
 		if w.Color[3] >= 0 {
 			for k := 0; k < 4; k++ {
 				tc[k] = uint8(clampf(w.Color[k]*255+0.5, 0, 255))

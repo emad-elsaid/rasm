@@ -283,7 +283,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 		} else if tint != nil {
 			c = *tint
 		} else {
-			c = RGBA(activeTheme.Text) // icon_draw_size: TH_TEXT
+			c = RGBA(rd.Theme.Text) // icon_draw_size: TH_TEXT
 		}
 		c[3] *= alpha
 		if c[3] > 0 {
@@ -304,7 +304,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	} else if tint := IconTint(icon); tint != nil {
 		c = *tint
 	} else {
-		c = RGBA(activeTheme.Text)
+		c = RGBA(rd.Theme.Text)
 		c[3] *= 0.9
 	}
 	c[3] *= alpha

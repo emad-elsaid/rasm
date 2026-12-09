@@ -130,6 +130,32 @@ func themeFrom(light int) {
 	themeChanged()
 }
 
+// SetTheme gives this context its own theme, so windows may differ.
+// Registered and custom themes stay process-wide; "dark" and "light"
+// are per context.
+func (ctx *Context) SetTheme(name string) bool {
+	if ctx == nil {
+		return false
+	}
+	var t Theme
+	switch {
+	case strings.EqualFold(name, "dark"):
+		t = DarkTheme
+	case strings.EqualFold(name, "light"):
+		t = LightTheme
+	default:
+		return false
+	}
+	ctx.Theme = &t
+	ctx.ThemePinned = true
+	themeGen++
+	MeasureReset()
+	ctx.LayoutDirty = true
+	ctx.FullDirty = true
+	ctx.request()
+	return true
+}
+
 // ThemeIsLight is bk_theme_is_light.
 func ThemeIsLight() bool { return themeLight }
 

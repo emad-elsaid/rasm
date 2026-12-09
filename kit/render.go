@@ -11,7 +11,6 @@ package kit
 import (
 	"fmt"
 	"os"
-	"runtime"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -35,63 +34,30 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
-// renderGate serializes frames: the kit's animation timeline and image
-// cache are still process-global, so frames interleave through one lock.
-// It is reentrant per goroutine so a frame callback can pump a modal
-// window (FileDialog) without deadlocking.
-var renderGate struct {
-	mu    sync.Mutex
-	cond  *sync.Cond
-	owner uint64
-	depth int
-}
-
-func init() { renderGate.cond = sync.NewCond(&renderGate.mu) }
-
-// goroutineID reads the number runtime.Stack prints first.
-func goroutineID() uint64 {
-	var buf [32]byte
-	n := runtime.Stack(buf[:], false)
-	const prefix = "goroutine "
-	var id uint64
-	for i := len(prefix); i < n; i++ {
-		c := buf[i]
-		if c < '0' || c > '9' {
-			break
-		}
-		id = id*10 + uint64(c-'0')
-	}
-	return id
-}
-
-func renderLock() {
-	gid := goroutineID()
-	renderGate.mu.Lock()
-	for renderGate.depth != 0 && renderGate.owner != gid {
-		renderGate.cond.Wait()
-	}
-	renderGate.owner = gid
-	renderGate.depth++
-	renderGate.mu.Unlock()
-}
-
-func renderUnlock() {
-	renderGate.mu.Lock()
-	renderGate.depth--
-	if renderGate.depth == 0 {
-		renderGate.owner = 0
-		renderGate.cond.Broadcast()
-	}
-	renderGate.mu.Unlock()
-}
+// frameMu serializes frames: the kit's motion timeline and image cache
+// are process-global. A frame callback that pumps a modal window calls
+// RenderNested, which skips the lock because it runs inside the outer
+// frame on the same goroutine.
+var frameMu sync.Mutex
 
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
-	renderLock()
-	defer renderUnlock()
+	frameMu.Lock()
+	defer frameMu.Unlock()
+	return ctx.renderLocked(r, w, h, full)
+}
+
+// RenderNested is Render without the frame lock, for a window pumped
+// from inside another frame (a frame callback opening a dialog).
+func (ctx *Context) RenderNested(r *gpu.Raster, w, h int, full bool) int {
+	return ctx.renderLocked(r, w, h, full)
+}
+
+func (ctx *Context) renderLocked(r *gpu.Raster, w, h int, full bool) int {
 	outer := ctx.RD
 	ctx.RD = NewRenderer()
 	ctx.RD.Ctx = ctx
+	ctx.RD.Theme = ctx.Theme
 	defer func() { ctx.RD = outer }() // a nested frame restores its caller's state
 	regions := ctx.renderFrame(r, w, h, full)
 	ctx.Raster = r
@@ -191,7 +157,7 @@ func (ctx *Context) drawRegion(rect Rect) {
 	if rd.R.Alpha() { // a transparent window: no region background
 		rd.R.Clear(rect.Xmin, rect.Ymin, rect.W(), rect.H())
 	} else if ctx.Root == nil || ctx.Root.Flags&NFOpaque == 0 {
-		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), activeTheme.RegionBg)
+		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), rd.Theme.RegionBg)
 	}
 	top := ctx.HeaderH
 	rd.ClipPush(0, top, w, h-top)
@@ -263,7 +229,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 // ScrollerDraw is bk_scroller_draw: view2d_scrollers_draw_ex's alpha.
 func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 	alphaFac := (float32(alpha)/255.0)*(1.0-0.4) + 0.4
-	wc := activeTheme.Scroll
+	wc := rd.Theme.Scroll
 	if wc.Inner[3] == 0 {
 		wc.Inner[3] = uint8(0.25 * float32(alpha))
 	} else {

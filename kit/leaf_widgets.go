@@ -51,7 +51,7 @@ func (rd *Renderer) progressDraw(n *Node) {
 		st = STDisabled
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Progress, st)
+	WidgetState(&w, &rd.Theme.Progress, st)
 	rd.WidgetProgress(&w, r, n.Corners, float32(n.Factor))
 	if n.Text != "" {
 		rd.TextIn(r, n.Text, w.Text, AlignCenter, false)
@@ -109,13 +109,13 @@ func (rd *Renderer) buttonDraw(n *Node) {
 		st = (st &^ STHover) | STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Regular, st)
+	WidgetState(&w, &rd.Theme.Regular, st)
 	rd.drawFlatOrEmbossed(n, &w, r, st)
 	if nodeImageRef(n) != nil { // button_draw: the image path even before its size is known
 		rd.nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
 		return
 	}
-	col := activeTheme.Text
+	col := rd.Theme.Text
 	if n.Flags&NFEmboss != 0 {
 		col = w.Text
 	}
@@ -196,7 +196,7 @@ func (rd *Renderer) checkboxDraw(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Option, st)
+	WidgetState(&w, &rd.Theme.Option, st)
 	rd.WidgetOptionbut(&w, &r, st)
 	tc := w.Text // widget_state: text_sel when checked
 	if !n.Enabled() {
@@ -214,13 +214,13 @@ func (rd *Renderer) toggleDraw(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Toggle, st)
+	WidgetState(&w, &rd.Theme.Toggle, st)
 	rd.drawFlatOrEmbossed(n, &w, r, st)
 	icon := n.Icon
 	if on && n.IconOn != 0 {
 		icon = n.IconOn
 	}
-	tc := activeTheme.Text
+	tc := rd.Theme.Text
 	if n.Flags&NFEmboss != 0 {
 		tc = w.Text
 	}
@@ -248,7 +248,7 @@ func (rd *Renderer) decoratorDraw(n *Node) {
 	if n.Value != 0 {
 		name = "DECORATE_KEYFRAME"
 	}
-	c := activeTheme.Text
+	c := rd.Theme.Text
 	if n.Hovered() {
 		c[3] = uint8(255 * 0.6)
 	} else {

@@ -74,8 +74,8 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	wrap := fmaxf(h, fminf(tipMaxWidth*scaleFac, float32(ctx.WinW)-padX))
 	var value [4]uint8
 	for i := 0; i < 3; i++ {
-		value[i] = uint8(0.8*float32(activeTheme.Tooltip.Text[i]) +
-			0.2*float32(activeTheme.Tooltip.Inner[i]) + 0.5)
+		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
+			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
 	}
 	value[3] = 255
 	y, w := float32(0), float32(0)
@@ -94,7 +94,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 				lr := R(r.Xmin, int(float32(r.Ymin)+0.5*padY+y), r.W(), int(h))
 				color := value
 				if para == 0 {
-					color = activeTheme.Tooltip.Text
+					color = rd.Theme.Tooltip.Text
 				}
 				rd.TextOut(float32(r.Xmin)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
 			}

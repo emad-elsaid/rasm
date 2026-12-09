@@ -519,7 +519,7 @@ func (rd *Renderer) menuCheckIcon(cx, cy float32, on bool) {
 		state = STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Option, state)
+	WidgetState(&w, &rd.Theme.Option, state)
 	rd.WidgetOptionbut(&w, &r, state)
 }
 
@@ -557,7 +557,7 @@ func (rd *Renderer) menuDraw(n *Node) {
 	p := menuPad(n)
 	th := menuTitleH(n)
 	uu := float32(Unit())
-	mi := &activeTheme.MenuItem
+	mi := &rd.Theme.MenuItem
 	if m.query != "" {
 		var ic [4]uint8
 		copy(ic[:], mi.Text[:])
@@ -568,7 +568,7 @@ func (rd *Renderer) menuDraw(n *Node) {
 		rd.TextIn(qr, m.query, mi.Text, AlignLeft, false)
 	} else if m.title != "" {
 		tr := R(n.X+p, n.Y+p, n.W-2*p, th)
-		rd.TextIn(tr, m.title, activeTheme.MenuBack.Text, AlignLeft, false)
+		rd.TextIn(tr, m.title, rd.Theme.MenuBack.Text, AlignLeft, false)
 	}
 	items := menuItems(n)
 	if len(items) == 0 && m.query != "" {
@@ -1086,7 +1086,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 	// draw_pie_center: ring between the threshold and threshold + 7,
 	// the pointer direction's sector in inner_sel, outline circles.
 	rIn, rOut := pieThreshold(), (12+7)*scaleFac
-	c = RGBA(activeTheme.PieMenu.Inner)
+	c = RGBA(rd.Theme.PieMenu.Inner)
 	rd.pieDrawDisk(pd.cx, pd.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 	if pd.dirValid {
 		mask := 0
@@ -1100,10 +1100,10 @@ func (rd *Renderer) pieDraw(n *Node) {
 			rng = float32(math.Pi) / 4
 		}
 		angle := float32(math.Atan2(float64(pd.dir[1]), float64(pd.dir[0])))
-		c = RGBA(activeTheme.PieMenu.InnerSel)
+		c = RGBA(rd.Theme.PieMenu.InnerSel)
 		rd.pieDrawDisk(pd.cx, pd.cy, angle-rng/2, rng, rIn, rOut, c)
 	}
-	c = RGBA(activeTheme.PieMenu.Outline)
+	c = RGBA(rd.Theme.PieMenu.Outline)
 	rd.R.Ellipse(pd.cx, pd.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(pd.cx, pd.cy, rOut, rOut, 1, c)
 	if pd.menu.title != "" {
@@ -1111,7 +1111,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 		tw := rd.TextWidth(pd.menu.title, false) + 2*float32(Pad())
 		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*scaleFac-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, CnrAll)
-		rd.TextIn(tr, pd.menu.title, activeTheme.MenuBack.Text, AlignCenter, false)
+		rd.TextIn(tr, pd.menu.title, rd.Theme.MenuBack.Text, AlignCenter, false)
 	}
 	for i := range pd.menu.all {
 		r := rd.pieItemRect(n, i)
@@ -1123,7 +1123,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 		if it.Enabled == 0 {
 			st |= STDisabled
 		}
-		w := activeTheme.PieMenu
+		w := rd.Theme.PieMenu
 		// widget_state_pie_menu_item
 		if st&STHover != 0 {
 			copy(w.Text[:3], w.TextSel[:3])

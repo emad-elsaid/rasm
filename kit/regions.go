@@ -249,23 +249,23 @@ func sidebarWheel(n *Node, e *InputEvent) int {
 
 func (rd *Renderer) sidebarDraw(n *Node) {
 	if !regionOverlaps(n) { // region overlap: no background over the main region
-		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.RegionBg)
+		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.RegionBg)
 	}
 	rects, cats := rd.sidebarTabRects(n)
 	if len(rects) == 0 {
 		return
 	}
 	tw := sidebarTabsW(n)
-	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), activeTheme.TabsBg)
-	rad := activeTheme.Tab.Roundness * float32(Unit())
+	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
+	rad := rd.Theme.Tab.Roundness * float32(Unit())
 	px := maxi(1, int(scaleFac+0.5))
 	for i, r := range rects {
 		active := i == clampi(n.Current, 0, len(rects)-1)
-		fill := RGBA(activeTheme.Tab.Inner)
-		line := RGBA(activeTheme.Tab.Outline)
+		fill := RGBA(rd.Theme.Tab.Inner)
+		line := RGBA(rd.Theme.Tab.Outline)
 		if active {
-			fill = RGBA(activeTheme.Tab.InnerSel)
-			line = RGBA(activeTheme.Tab.OutlineSel)
+			fill = RGBA(rd.Theme.Tab.InnerSel)
+			line = RGBA(rd.Theme.Tab.OutlineSel)
 		}
 		x, y, w, h := r.Xmin, r.Ymin, r.W(), r.H()
 		rd.R.WidgetBase(&gpu.WidgetBase{
@@ -288,9 +288,9 @@ func (rd *Renderer) sidebarDraw(n *Node) {
 		by := float32(y + padText)
 		rd.textRotated(bx-1, by, cats[i], black)
 		if active {
-			rd.textRotated(bx, by, cats[i], activeTheme.Tab.TextSel)
+			rd.textRotated(bx, by, cats[i], rd.Theme.Tab.TextSel)
 		} else {
-			rd.textRotated(bx, by, cats[i], activeTheme.Tab.Text)
+			rd.textRotated(bx, by, cats[i], rd.Theme.Tab.Text)
 		}
 	}
 }
@@ -357,7 +357,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 }
 
 func (rd *Renderer) areaheaderDraw(n *Node) {
-	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.AreaHeader)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.AreaHeader)
 }
 
 var areaheaderClass *Class

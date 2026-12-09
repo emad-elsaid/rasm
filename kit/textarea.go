@@ -803,7 +803,7 @@ func (rd *Renderer) taDraw(n *Node) {
 		st = STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Textfield, st)
+	WidgetState(&w, &rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&w, r, st, n.Corners)
 	p := Pad()
 	lh := taLineH()
@@ -825,7 +825,7 @@ func (rd *Renderer) taDraw(n *Node) {
 			if b > lb && taLineHardEnd(t, line) {
 				sw += rd.FontSize() * 0.4 // the newline
 			}
-			rd.Fill(sx, float32(y), sw, float32(lh), activeTheme.Selection)
+			rd.Fill(sx, float32(y), sw, float32(lh), rd.Theme.Selection)
 		}
 		lr := R(n.X, y, n.W, lh)
 		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
@@ -837,7 +837,7 @@ func (rd *Renderer) taDraw(n *Node) {
 			caret := clampi(t.caret, la, t.len)
 			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.imeCaretOffset(&t.ime, false)
 			rd.Fill(floorf(cx), float32(y)+1, max(1, floorf(0.1*float32(Unit())+0.5)),
-				float32(lh)-2, activeTheme.Cursor)
+				float32(lh)-2, rd.Theme.Cursor)
 			imeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
 		}
 	}

@@ -135,9 +135,9 @@ func (rd *Renderer) screenDrawEdges(screenNode *Node) {
 	if screen.state != ScreenNormal || len(screenNode.Kids) < 2 {
 		return // no edges on a screen with only one editor
 	}
-	border := RGBA(activeTheme.EditorBorder)
-	outline1 := RGBA(activeTheme.EditorOutline)
-	outline2 := RGBA(activeTheme.EditorOutlineActive)
+	border := RGBA(rd.Theme.EditorBorder)
+	outline1 := RGBA(rd.Theme.EditorOutline)
+	outline2 := RGBA(rd.Theme.EditorOutlineActive)
 	edgeThickness := float32(uBorderWidth) * scaleFac
 
 	// The border color between the area's rect and its rect grown by the
@@ -206,7 +206,7 @@ func (rd *Renderer) screenDrawMoveHighlight(screenNode *Node, dirAxis int, animF
 		rect.Ymax += 0.5
 	}
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
-	outline := themeColor(activeTheme.EditorBorder, animFactor)
+	outline := themeColor(rd.Theme.EditorBorder, animFactor)
 	rd.roundbox(screenNode, &rect, &inner, &outline, width-Px(), 2.5*scaleFac, CnrAll)
 }
 
@@ -260,8 +260,8 @@ func (rd *Renderer) screenDrawAreaDragTip(screenNode *Node, x, y int, hint strin
 	rd.WidgetTooltipBack(back)
 	line1 := R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := R(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
-	rd.TextInPad(line1, hint, activeTheme.Tooltip.Text, AlignLeft, false, 0)
-	rd.TextInPad(line2, areaName, activeTheme.Tooltip.Text, AlignLeft, false, 0)
+	rd.TextInPad(line1, hint, rd.Theme.Tooltip.Text, AlignLeft, false, 0)
+	rd.TextInPad(line2, areaName, rd.Theme.Tooltip.Text, AlignLeft, false, 0)
 }
 
 func (rd *Renderer) screenDrawAreaClosed(space *Node, xmin, xmax, ymin, ymax, animFactor float32) {
@@ -335,7 +335,7 @@ func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *area
 	animFactor := float32(1)
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.1 * animFactor}
-	border := themeColor(activeTheme.EditorBorder, animFactor)
+	border := themeColor(rd.Theme.EditorBorder, animFactor)
 	halfLineWidth := float32(uBorderWidth) * scaleFac
 
 	dest := rctfFromRcti(&target.totrct)
@@ -390,7 +390,7 @@ func (rd *Renderer) screenDrawDockPreview(screenNode *Node, source, target *area
 func (rd *Renderer) screenDrawSplitPreview(screenNode *Node, area *areaData, dirAxis int, factor float32) {
 	outline := [4]float32{1, 1, 1, 0.4}
 	inner := [4]float32{1, 1, 1, 0.10}
-	border := RGBA(activeTheme.EditorBorder)
+	border := RGBA(rd.Theme.EditorBorder)
 	rect := rctfFromRcti(&area.totrct)
 	if factor < 0.0001 || factor > 0.9999 {
 		rd.roundbox(screenNode, &rect, &inner, &outline, Px(), editorRadius(), CnrAll)
@@ -529,9 +529,9 @@ func (rd *Renderer) areaDrawRegionsBack(areaNode *Node) {
 		}
 		header := region != nil && (region.Type == RgnHeader ||
 			region.Type == RgnToolHeader || region.Type == RgnFooter)
-		col := activeTheme.RegionBg
+		col := rd.Theme.RegionBg
 		if header {
-			col = activeTheme.AreaHeader
+			col = rd.Theme.AreaHeader
 		}
 		rd.Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
 	}

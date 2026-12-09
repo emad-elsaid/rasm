@@ -527,7 +527,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 	// draw_but_CURVE: backdrop in inner, grid every 0.25 in
 	// outline_sel, the curve filled in item and stroked in inner_sel.
 	d := curveOf(n)
-	wc := &activeTheme.Curve
+	wc := &rd.Theme.Curve
 	back := RGBA(wc.Inner)
 	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
@@ -708,7 +708,7 @@ func (rd *Renderer) normalDraw(n *Node) {
 	}
 	rd.R.Sphere(cx, cy, r, light, shade)
 	if n.Hovered() {
-		c := RGBAAlpha(activeTheme.Text, 0.4)
+		c := RGBAAlpha(rd.Theme.Text, 0.4)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
 }
@@ -759,7 +759,7 @@ func (rd *Renderer) histDraw(n *Node) {
 	h := histOf(n)
 	back := [4]float32{0.12, 0.12, 0.12, 1}
 	rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
-		WidgetRadius(&activeTheme.Regular), CnrAll, back)
+		WidgetRadius(&rd.Theme.Regular), CnrAll, back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}

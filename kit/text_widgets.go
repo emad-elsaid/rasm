@@ -152,7 +152,7 @@ func (rd *Renderer) textDraw(n *Node) {
 		st = STSelect | STTextInput
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Textfield, st)
+	WidgetState(&w, &rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&w, r, st, n.Corners)
 	if n.Icon != 0 {
 		ic := w.Text
@@ -310,7 +310,7 @@ func (rd *Renderer) hotkeyDraw(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Regular, st)
+	WidgetState(&w, &rd.Theme.Regular, st)
 	rd.WidgetBut(&w, r, st, n.Corners)
 	v := "None"
 	if cap {

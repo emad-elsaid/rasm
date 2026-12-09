@@ -307,7 +307,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		sx := tx + rd.maskedWidth(te.Text, a, mask, false)
 		sw := rd.maskedWidth(te.Text, b, mask, false) - rd.maskedWidth(te.Text, a, mask, false)
 		m := 0.15 * h
-		rd.Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, activeTheme.Selection)
+		rd.Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, rd.Theme.Selection)
 	}
 	caret := clampi(te.Caret, 0, len(te.Text))
 	if len(ime.Text) > 0 { // text before the caret, the composite, the text after it
@@ -323,7 +323,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	}
 	m := 0.2 * h
 	rd.Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, fmaxf(1, floorf(0.1*float32(Unit())+0.5)),
-		h-2*m, activeTheme.Cursor)
+		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
 	imeSetCandidate(ime, int(floorf(tx+caretPx))+5, rect.Ymax+1)
 }

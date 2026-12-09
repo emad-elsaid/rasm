@@ -1032,7 +1032,7 @@ func (w *Window) RenderNow() {
 	if xid == 0 {
 		return
 	}
-	w.render(true) // C renders inline, loop or not
+	w.render(false, true) // C renders inline, loop or not
 	w.sync()
 }
 
@@ -1098,7 +1098,7 @@ func (w *Window) Run() {
 		}
 		w.drainEvents()
 		w.runDueTimers()
-		w.renderIfPending()
+		w.renderIfPending(false)
 		wait := w.waitDuration()
 		var timeout <-chan time.Time
 		var timer *time.Timer
@@ -1143,7 +1143,7 @@ func (w *Window) RunFor(d time.Duration) {
 // Pump is BK_window_pump: handle what is pending and return the open windows.
 func (w *Window) Pump() int {
 	if w != nil && !w.isRunning() {
-		w.pumpOne()
+		w.pumpOne(false)
 	}
 	// C's pump turns every open window; Go keeps one connection per window
 	hostMu.Lock()
@@ -1154,7 +1154,7 @@ func (w *Window) Pump() int {
 	hostMu.Unlock()
 	for _, win := range all {
 		if win != w && !win.isRunning() {
-			win.pumpOne()
+			win.pumpOne(false)
 		}
 	}
 	return openWindowCount()
@@ -1175,7 +1175,7 @@ func (w *Window) isRunning() bool {
 }
 
 // pumpOne is one window's part of turn().
-func (w *Window) pumpOne() {
+func (w *Window) pumpOne(nested bool) {
 	w.drainWake()
 	// turn(max(0, frame_wait())): wait for a pending frame, taking an event meanwhile.
 	if d := w.frameWait(); d > 0 {
@@ -1196,7 +1196,27 @@ func (w *Window) pumpOne() {
 	}
 	w.drainEvents()
 	w.runDueTimers()
-	w.renderIfPending()
+	w.renderIfPending(nested)
+}
+
+// PumpNested is Pump for a window pumped inside another frame: renders
+// skip the frame lock, which the outer frame already holds.
+func (w *Window) PumpNested() int {
+	if w != nil && !w.isRunning() {
+		w.pumpOne(true)
+	}
+	hostMu.Lock()
+	all := make([]*Window, 0, len(hostWindows))
+	for win := range hostWindows {
+		all = append(all, win)
+	}
+	hostMu.Unlock()
+	for _, win := range all {
+		if win != w && !win.isRunning() {
+			win.pumpOne(true)
+		}
+	}
+	return openWindowCount()
 }
 
 // openWindowCount is g_open: the process's open windows.
@@ -1414,7 +1434,7 @@ func (w *Window) drainEvents() {
 	}
 }
 
-func (w *Window) renderIfPending() {
+func (w *Window) renderIfPending(nested bool) {
 	w.mu.Lock()
 	pending, full := w.renderPending, w.full
 	if pending && !w.frameDue.IsZero() && time.Now().Before(w.frameDue) {
@@ -1425,7 +1445,7 @@ func (w *Window) renderIfPending() {
 	w.full = false
 	w.mu.Unlock()
 	if pending {
-		w.render(full)
+		w.render(nested, full)
 	}
 }
 
@@ -1516,7 +1536,7 @@ func (w *Window) runDueTimers() {
 
 func refreshInterval() time.Duration { return time.Second / 60 }
 
-func (w *Window) render(full bool) {
+func (w *Window) render(nested, full bool) {
 	start := time.Now()
 	w.mu.Lock()
 	xid := w.xid
@@ -1545,7 +1565,12 @@ func (w *Window) render(full bool) {
 	if w.raster.Width() != ww || w.raster.Height() != hh {
 		full = true
 	}
-	regions := w.ctx.Render(w.raster, ww, hh, full)
+	var regions int
+	if nested {
+		regions = w.ctx.RenderNested(w.raster, ww, hh, full)
+	} else {
+		regions = w.ctx.Render(w.raster, ww, hh, full)
+	}
 	if regions != 0 || full {
 		w.present(full)
 	}

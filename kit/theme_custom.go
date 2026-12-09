@@ -1135,6 +1135,10 @@ func themeChanged() {
 	themeGen++
 	MeasureReset()
 	for _, ctx := range snapshotContexts() {
+		if !ctx.ThemePinned {
+			t := activeTheme
+			ctx.Theme = &t
+		}
 		ctx.LayoutDirty = true
 		ctx.FullDirty = true
 		ctx.request()

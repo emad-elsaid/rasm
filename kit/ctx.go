@@ -55,6 +55,8 @@ type Context struct {
 	ScrollAlpha             int
 	Raster                  *gpu.Raster
 	RD                      *Renderer // this context's frame state (bk_draw)
+	Theme                   *Theme    // this context's theme
+	ThemePinned             bool      // SetTheme: global changes leave it alone
 
 	// the drag-toggle smear (bk_start_drag_toggle/drag_toggle_segment)
 	DtGroup, DtValue, DtActive int
@@ -128,6 +130,7 @@ func NewContext(root *Node) *Context {
 		LayoutDirty: true,
 		FullDirty:   true,
 		RD:          NewRenderer(),
+		Theme:       ActiveTheme(),
 		Events:      true,
 	}
 	if root != nil {
@@ -404,7 +407,7 @@ func classMargin(n *Node) int {
 // C's minimum fallback.
 func damageMargin(n *Node, inPopup bool) int {
 	if inPopup {
-		shadow := int(float32(activeTheme.MenuShadowWidth)*scaleFac) + 6
+		shadow := int(float32(nodeRD(n).Theme.MenuShadowWidth)*scaleFac) + 6
 		return maxi(shadow, classMargin(n))
 	}
 	return classMargin(n)

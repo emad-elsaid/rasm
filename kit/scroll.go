@@ -120,7 +120,7 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 	if rd.scrollMax(n) > 0 {
 		ty, th := rd.scrollThumb(n)
 		bw := scrollBarW()
-		w := activeTheme.Scroll
+		w := rd.Theme.Scroll
 		track := R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
 		slider := R(track.Xmin, int(ty)+1, bw/2, int(th)-2)
 		if n.Hovered() {
@@ -232,7 +232,7 @@ func sbWheel(n *Node, e *InputEvent) int {
 
 func (rd *Renderer) sbDraw(n *Node) {
 	track, thumb, _ := sbRects(n)
-	w := activeTheme.Scroll
+	w := rd.Theme.Scroll
 	if n.Hovered() || n.Pressed() {
 		WidgetActiveColor(&w)
 	}

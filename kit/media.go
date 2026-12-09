@@ -363,7 +363,7 @@ func (rd *Renderer) videoDraw(n *Node) {
 		st = STDisabled
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Regular, st)
+	WidgetState(&w, &rd.Theme.Regular, st)
 	rd.WidgetBut(&w, rb, 0, CnrAll)
 	playing := state == VideoPlaying || (v.scrubbing && v.resume)
 	name := "PLAY"
@@ -377,7 +377,7 @@ func (rd *Renderer) videoDraw(n *Node) {
 	if v.scrubbing {
 		sel = STSelect
 	}
-	WidgetState(&w, &activeTheme.Numslider, sel)
+	WidgetState(&w, &rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
 		factor = float32(clampf64(t/dur, 0, 1))
@@ -385,7 +385,7 @@ func (rd *Renderer) videoDraw(n *Node) {
 	rd.WidgetNumslider(&w, &rs, 0, CnrAll, factor)
 	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
 	if ra.W() > 0 {
-		WidgetState(&w, &activeTheme.Regular, st)
+		WidgetState(&w, &rd.Theme.Regular, st)
 		rd.WidgetBut(&w, ra, 0, CnrAll)
 		icon := "PLAY_SOUND"
 		if v.muted {

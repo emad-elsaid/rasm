@@ -115,7 +115,7 @@ func (rd *Renderer) pickerDropdownDraw(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Menu, st)
+	WidgetState(&w, &rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	i := int(n.Value)
 	if n.Flags&NFIconOnly != 0 {
@@ -231,7 +231,7 @@ func (rd *Renderer) pickerEnumDraw(n *Node) {
 		} else {
 			lr = R(n.X, n.Y, rd.pickerEnumLabelW(n), n.H)
 		}
-		c := activeTheme.Text
+		c := rd.Theme.Text
 		if !n.Enabled() {
 			c[3] /= 2
 		}
@@ -267,7 +267,7 @@ func (rd *Renderer) pickerEnumDraw(n *Node) {
 			st |= STAlignDown
 		}
 		var w WCol
-		WidgetState(&w, &activeTheme.Radio, st)
+		WidgetState(&w, &rd.Theme.Radio, st)
 		rd.WidgetBut(&w, s, st, corners) // widget_radiobut
 		label := n.Items.V[i]
 		if n.Flags&NFIconOnly != 0 {
@@ -355,12 +355,12 @@ func (rd *Renderer) pickerSwatchDraw(n *Node) {
 	lw := 0
 	if n.Label != "" {
 		lw = int(rd.TextWidth(n.Label, false)) + 2*Pad()
-		rd.TextIn(R(n.X, n.Y, lw, n.H), n.Label, activeTheme.Text, AlignLeft, false)
+		rd.TextIn(R(n.X, n.Y, lw, n.H), n.Label, rd.Theme.Text, AlignLeft, false)
 	}
 	r := R(n.X+lw, n.Y, n.W-lw, n.H)
 	st := stateOf(n)
 	var w WCol
-	WidgetState(&w, &activeTheme.Regular, st)
+	WidgetState(&w, &rd.Theme.Regular, st)
 	// Blender: opaque color on the left half, color with alpha on the right
 	opaque := [4]float32{n.Color[0], n.Color[1], n.Color[2], 1}
 	rd.WidgetSwatch(&w, r, st, n.Corners, opaque)
@@ -463,7 +463,7 @@ func (rd *Renderer) pickerPopoverDrawTree(n *Node) {
 		st |= STSelect
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Menu, st)
+	WidgetState(&w, &rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, AlignLeft, n.Enabled())
 }
@@ -581,7 +581,7 @@ func (rd *Renderer) pickerMenubuttonDraw(n *Node) {
 	if open || n.Hovered() {
 		st = STHover
 	}
-	w := activeTheme.Pulldown
+	w := rd.Theme.Pulldown
 	rd.WidgetPulldownbut(&w, r, st, CnrAll)
 	color := w.Text
 	if open || st&STHover != 0 {
@@ -627,7 +627,7 @@ func (rd *Renderer) pickerMenubarArrange(n *Node) {
 }
 
 func (rd *Renderer) pickerMenubarDraw(n *Node) {
-	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.HeaderBg)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.HeaderBg)
 }
 
 // -- registration ------------------------------------------------------

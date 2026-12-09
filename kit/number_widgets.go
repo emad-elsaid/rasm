@@ -594,7 +594,7 @@ func (rd *Renderer) numberTexts(n *Node, r Rect, color [4]uint8) {
 func (rd *Renderer) drawEditing(n *Node) {
 	r := n.nodeRect()
 	var w WCol
-	WidgetState(&w, &activeTheme.Textfield, STSelect|STTextInput)
+	WidgetState(&w, &rd.Theme.Textfield, STSelect|STTextInput)
 	rd.WidgetTextbut(&w, r, STSelect, n.Corners)
 	rd.TeDraw(n.Edit, &r, w.Text)
 }
@@ -614,7 +614,7 @@ func (rd *Renderer) numberDraw(n *Node) {
 		}
 	}
 	var w WCol
-	WidgetState(&w, &activeTheme.Num, st)
+	WidgetState(&w, &rd.Theme.Num, st)
 	rd.WidgetNumbut(&w, &r, st, n.Corners)
 	rd.numberTexts(n, r, w.Text)
 }
@@ -627,7 +627,7 @@ func (rd *Renderer) sliderDraw(n *Node) {
 	r := n.nodeRect()
 	st := stateOf(n)
 	var w WCol
-	WidgetState(&w, &activeTheme.Numslider, st)
+	WidgetState(&w, &rd.Theme.Numslider, st)
 	span := n.Vmax - n.Vmin
 	if span == 0 {
 		span = 1

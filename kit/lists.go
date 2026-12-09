@@ -160,10 +160,10 @@ func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
 	var xs [17]int
 	ncols := mini(16, len(n.Shortcuts.V))
 	rvColumns(ncols, x0, w, &xs)
-	line := RGBAAlpha(activeTheme.Text, 0.12)
+	line := RGBAAlpha(rd.Theme.Text, 0.12)
 	y := n.Y + rvPad()
 	rd.FillF(float32(x0), float32(y+hh-1), float32(w), 1, line)
-	tc := activeTheme.Text
+	tc := rd.Theme.Text
 	tc[3] = 170
 	for k := 0; k < ncols; k++ {
 		r := R(xs[k], y, xs[k+1]-xs[k], hh)
@@ -357,7 +357,7 @@ func rvFinish(n *Node, confirm bool) {
 func (rd *Renderer) rvDraw(n *Node) {
 	ops := rowOpsOf(n)
 	r := n.nodeRect()
-	box := activeTheme.Box
+	box := rd.Theme.Box
 	if !n.Enabled() {
 		box.Inner[3] /= 2
 	}
@@ -382,14 +382,14 @@ func (rd *Renderer) rvDraw(n *Node) {
 			st |= STHover
 		}
 		var w WCol
-		WidgetState(&w, &activeTheme.ListItem, st&STSelect)
+		WidgetState(&w, &rd.Theme.ListItem, st&STSelect)
 		rd.WidgetListItemBut(&w, row, st)
 		if n.Edit != nil && i == n.RenameRow {
-			rd.TeDraw(n.Edit, &row, activeTheme.ListItem.Text)
+			rd.TeDraw(n.Edit, &row, rd.Theme.ListItem.Text)
 		} else {
-			tc := activeTheme.ListItem.Text
+			tc := rd.Theme.ListItem.Text
 			if st&STSelect != 0 {
-				tc = activeTheme.ListItem.TextSel
+				tc = rd.Theme.ListItem.TextSel
 			}
 			if !n.Enabled() {
 				tc[3] /= 2
@@ -404,7 +404,7 @@ func (rd *Renderer) rvDraw(n *Node) {
 		vis := rvVisible(n)
 		th := fmaxf(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
 		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(maxi(1, count-vis))
-		c := RGBA(activeTheme.Scroll.Item)
+		c := RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
 	}
 }
@@ -1084,7 +1084,7 @@ func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 	it := t.rows[row]
 	depth, ind := t.depth[row], treeIndent(n)
 	if t.guides {
-		line := RGBAAlpha(activeTheme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
+		line := RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
 		for d := 0; d < depth; d++ {
 			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
 		}
@@ -1129,7 +1129,7 @@ func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 	for k := 0; k < t.ncolumns; k++ {
 		on := int((it.Toggles >> uint(k)) & 1)
 		icon := t.columns[k*2+on]
-		ic := activeTheme.Text
+		ic := rd.Theme.Text
 		if on != 0 {
 			ic[3] = 115
 		} else {
@@ -1531,7 +1531,7 @@ func gridviewKey(n *Node, e *InputEvent) int {
 func (rd *Renderer) gridviewDraw(n *Node) {
 	g := gridOf(n)
 	r := n.nodeRect()
-	box := activeTheme.Box
+	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, n.Corners, nil)
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
 	uu := float32(Unit())
@@ -1547,10 +1547,10 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 		if sel {
 			st = STSelect
 		}
-		WidgetState(&w, &activeTheme.ListItem, st)
+		WidgetState(&w, &rd.Theme.ListItem, st)
 		if !sel {
 			// preview tiles keep a subtle background (BUT_ICON_PREVIEW)
-			w.Inner[0], w.Inner[1], w.Inner[2] = activeTheme.Text[0], activeTheme.Text[1], activeTheme.Text[2]
+			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
 			if hot {
 				w.Inner[3] = 28
 			} else {
@@ -1571,9 +1571,9 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 				float32(t.Ymin)+pad+ph*0.5, nil, 1, fminf(pw, ph)*0.6)
 		}
 		lr := R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
-		col := activeTheme.ListItem.Text
+		col := rd.Theme.ListItem.Text
 		if sel {
-			col = activeTheme.ListItem.TextSel
+			col = rd.Theme.ListItem.TextSel
 		}
 		rd.TextIn(lr, n.Items.V[i], col, AlignCenter, false)
 	}

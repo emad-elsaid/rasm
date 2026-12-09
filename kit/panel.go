@@ -344,7 +344,7 @@ func (rd *Renderer) panelDraw(n *Node) {
 	uu := float32(Unit())
 	sub := panelIsSub(n)
 	open := n.Flags&NFCollapsed == 0
-	rad := activeTheme.PanelRoundness * 0.5 * uu
+	rad := rd.Theme.PanelRoundness * 0.5 * uu
 
 	// backdrop: the body (open), then the header for top-level panels
 	if open {
@@ -352,9 +352,9 @@ func (rd *Renderer) panelDraw(n *Node) {
 		if sub {
 			pad = 0.1 * uu // sub-panels: inset by 0.1 units
 		}
-		col := activeTheme.PanelBack
+		col := rd.Theme.PanelBack
 		if sub {
-			col = activeTheme.PanelSubBack
+			col = rd.Theme.PanelSubBack
 		}
 		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
 			CnrBL|CnrBR, RGBA(col))
@@ -365,7 +365,7 @@ func (rd *Renderer) panelDraw(n *Node) {
 			corners = CnrTL | CnrTR
 		}
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, corners,
-			RGBA(activeTheme.PanelHeader))
+			RGBA(rd.Theme.PanelHeader))
 	}
 
 	// header widgets: collapse icon, title, drag grip
@@ -386,7 +386,7 @@ func (rd *Renderer) panelDraw(n *Node) {
 	if open {
 		arrow = "DOWNARROW_HLT"
 	}
-	rd.Icon(IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &activeTheme.Text, alpha, 0)
+	rd.Icon(IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
 	tx := rd.panelTitleX(n)
 	if n.Icon != 0 {
 		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
@@ -405,12 +405,12 @@ func (rd *Renderer) panelDraw(n *Node) {
 	} else {
 		rd.Shadow = 3
 	}
-	rd.TextIn(tr, n.Text, activeTheme.Text, AlignLeft, false)
+	rd.TextIn(tr, n.Text, rd.Theme.Text, AlignLeft, false)
 	rd.Shadow = old
 	if n.Flags&NFPinned != 0 && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
 		rd.Icon(IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
-			panelIconY(n), &activeTheme.Text, 1, 0)
+			panelIconY(n), &rd.Theme.Text, 1, 0)
 	}
 	if !sub {
 		// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
@@ -419,9 +419,9 @@ func (rd *Renderer) panelDraw(n *Node) {
 			ga *= fmaxf((float32(n.W)-uu)/(4*uu), 0)
 		}
 		rd.Icon(IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
-			panelIconY(n), &activeTheme.Text, ga, 0)
+			panelIconY(n), &rd.Theme.Text, ga, 0)
 		// panel_draw_border: the outline around the panel
-		c := RGBA(activeTheme.PanelOutline)
+		c := RGBA(rd.Theme.PanelOutline)
 		if c[3] > 0 {
 			bh := float32(n.H)
 			if !open {

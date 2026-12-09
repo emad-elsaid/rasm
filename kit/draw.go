@@ -444,7 +444,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	}
 	// Emboss only if the outline is not fully transparent (it looks like a gap).
 	if wtb.drawEmboss && w.Outline[3] != 0 && w.NoEmboss == 0 {
-		p.Emboss = RGBA(activeTheme.Emboss)
+		p.Emboss = RGBA(rd.Theme.Emboss)
 	}
 	// The theme's own options: a wider outline, corners kept square.
 	p.Corners &^= int(w.SquareCorners)
@@ -824,12 +824,12 @@ func (rd *Renderer) widgetMenuBack(w *WCol, rect Rect, corners int) {
 
 // WidgetMenuBack is bk_widget_menu_back.
 func (rd *Renderer) WidgetMenuBack(rect Rect, corners int) {
-	rd.widgetMenuBack(&activeTheme.MenuBack, rect, corners)
+	rd.widgetMenuBack(&rd.Theme.MenuBack, rect, corners)
 }
 
 // WidgetTooltipBack is bk_widget_tooltip_back.
 func (rd *Renderer) WidgetTooltipBack(rect Rect) {
-	rd.widgetMenuBack(&activeTheme.Tooltip, rect, CnrAll)
+	rd.widgetMenuBack(&rd.Theme.Tooltip, rect, CnrAll)
 }
 
 // -- small drawing helpers (kit_draw.c) --------------------------------
@@ -863,7 +863,7 @@ func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
 	px := Px()
 	rd.R.Shadow(float32(rect.Xmin)+px, float32(rect.Ymin)+px,
 		float32(rect.W())-2*px, float32(rect.H())-2*px, rad,
-		float32(activeTheme.MenuShadowWidth)*scaleFac, activeTheme.MenuShadowFac)
+		float32(rd.Theme.MenuShadowWidth)*scaleFac, rd.Theme.MenuShadowFac)
 }
 
 // Checker is bk_checker: UI_ALPHA_CHECKER_DARK / LIGHT, 8 px cells.

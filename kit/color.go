@@ -444,7 +444,7 @@ func (rd *Renderer) outlineRect(n *Node) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
-		Outline:   RGBA(activeTheme.Regular.Outline),
+		Outline:   RGBA(rd.Theme.Regular.Outline),
 		Pixelsize: 1,
 	}
 	rd.R.WidgetBase(&wb)
@@ -458,7 +458,7 @@ func (rd *Renderer) hsvCircleDraw(n *Node) {
 	p := colorPickerOf(picker)
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, p.hsv[2])
-	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(activeTheme.Regular.Outline))
+	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(rd.Theme.Regular.Outline))
 	/* hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang)) */
 	ang := 2*float32(math.Pi)*p.hsv[0] + float32(math.Pi/2)
 	rad := clampf(p.hsv[1], 0, 1) * r

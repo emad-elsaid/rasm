@@ -500,7 +500,7 @@ func (rd *Renderer) gnodeMeasure(n *Node) (int, int) { return 0, 0 }
 // drawGrid is view2d_dot_grid_draw (view2d.cc).
 func (rd *Renderer) drawGrid(editor *Node) {
 	const gridSubdivisions = 3 // space_node.grid_levels
-	c := RGBA(activeTheme.NodeGrid)
+	c := RGBA(rd.Theme.NodeGrid)
 	d := ed(editor)
 	zoom := maxf(1e-4, d.zoom)
 	px := Px()
@@ -577,7 +577,7 @@ func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool
 	linkW := 2.5 * maxf(scaleFac*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
-	wire := RGBA(activeTheme.NodeWire)
+	wire := RGBA(rd.Theme.NodeWire)
 	inner := color
 	if hi { // edge_select: links of selected nodes brighten
 		for k := 0; k < 3; k++ {
@@ -594,7 +594,7 @@ func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool
 
 // drawSocket draws one socket.
 func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
-	o := RGBA(activeTheme.NodeWire)
+	o := RGBA(rd.Theme.NodeWire)
 	o[3] = 1
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
@@ -605,7 +605,7 @@ func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
 // drawInputField is a node's number field: a number button with the name left.
 func (rd *Renderer) drawInputField(r Rect, name, value string) {
 	var w WCol
-	WidgetState(&w, &activeTheme.Num, 0)
+	WidgetState(&w, &rd.Theme.Num, 0)
 	rd.WidgetNumbut(&w, &r, 0, CnrAll)
 	lr, vr := r, r
 	vw := rd.TextWidth(value, false)
@@ -623,11 +623,11 @@ func (rd *Renderer) drawCtl(r Rect, c *Ctl, pressed bool) {
 	var w WCol
 	switch c.Kind {
 	case ctlCheck:
-		WidgetState(&w, &activeTheme.Option, st|boolState(c.Value != 0, STSelect))
+		WidgetState(&w, &rd.Theme.Option, st|boolState(c.Value != 0, STSelect))
 		rd.WidgetOptionbut(&w, &r, st|boolState(c.Value != 0, STSelect))
 		rd.TextInPad(r, c.Label, w.Text, AlignLeft, false, 0)
 	case ctlMenu:
-		WidgetState(&w, &activeTheme.Menu, st)
+		WidgetState(&w, &rd.Theme.Menu, st)
 		rd.WidgetMenubut(&w, &r, st, CnrAll)
 		text, _ := ctlOption(c, c.Value)
 		text = clipText(text, 63) // ctl_option's char[64]
@@ -637,7 +637,7 @@ func (rd *Renderer) drawCtl(r Rect, c *Ctl, pressed bool) {
 		}
 		rd.TextIn(r, buf, w.Text, AlignLeft, false)
 	default:
-		WidgetState(&w, &activeTheme.Regular, st)
+		WidgetState(&w, &rd.Theme.Regular, st)
 		rd.WidgetBut(&w, r, st, CnrAll)
 		rd.TextIn(r, c.Label, w.Text, AlignCenter, false)
 	}
@@ -667,7 +667,7 @@ func (rd *Renderer) drawNode(editor, node *Node, index int) {
 	shadow := [4]float32{0, 0, 0, 0.25}
 	rd.RoundBox(x-1*s, y+1*s, w+2*s, h+2*s, rad+s, CnrAll, shadow)
 	// body (TH_NODE) and header (the node class color)
-	body := RGBA(activeTheme.NodeBody)
+	body := RGBA(rd.Theme.NodeBody)
 	head := node.Color
 	head[3] = 1
 	rd.RoundBox(x, y, w, h, rad, CnrAll, body)
@@ -680,11 +680,11 @@ func (rd *Renderer) drawNode(editor, node *Node, index int) {
 	var line [4]float32
 	switch {
 	case g.active && selected:
-		line = RGBA(activeTheme.NodeActive)
+		line = RGBA(rd.Theme.NodeActive)
 	case selected:
-		line = RGBA(activeTheme.NodeSelected)
+		line = RGBA(rd.Theme.NodeSelected)
 	default:
-		line = RGBA(activeTheme.NodeOutline)
+		line = RGBA(rd.Theme.NodeOutline)
 	}
 	wb := gpu.WidgetBase{
 		Rect:    [4]float32{x, y, w, h},
@@ -741,7 +741,7 @@ func (rd *Renderer) drawNode(editor, node *Node, index int) {
 				if input && so.Value != "" && !linked {
 					rd.drawInputField(row, so.Name, so.Value)
 				} else {
-					lc := activeTheme.Text
+					lc := rd.Theme.Text
 					align := AlignRight
 					if input {
 						align = AlignLeft
@@ -770,7 +770,7 @@ func linkEnds(editor *Node, l *Link) (x0, y0, x1, y1 float32) {
 }
 
 func (rd *Renderer) editorDraw(editor *Node) {
-	back := RGBA(activeTheme.NodeBack)
+	back := RGBA(rd.Theme.NodeBack)
 	rd.FillF(float32(editor.X), float32(editor.Y), float32(editor.W), float32(editor.H), back)
 	rd.ClipPush(editor.X, editor.Y, editor.W, editor.H)
 	rd.drawGrid(editor)

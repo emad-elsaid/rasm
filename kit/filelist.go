@@ -635,7 +635,7 @@ func (rd *Renderer) fbDrawName(rect Rect, s string, col [4]uint8) {
 
 // fbDrawTileBackground is draw_tile_background.
 func (rd *Renderer) fbDrawTileBackground(r Rect, selected, highlighted bool) {
-	w := activeTheme.ListItem
+	w := rd.Theme.ListItem
 	bg, outline := w.Inner, w.Outline
 	if selected {
 		bg, outline = w.InnerSel, w.OutlineSel
@@ -660,8 +660,8 @@ func (rd *Renderer) fbDrawTileBackground(r Rect, selected, highlighted bool) {
 
 // fbDrawBackground is draw_background: alternating rows.
 func (rd *Renderer) fbDrawBackground(n *Node, l *fbLayout, first, rows int) {
-	alt := ColorOver(activeTheme.FileRowAlternate, activeTheme.FileBack)
-	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), activeTheme.FileBack)
+	alt := ColorOver(rd.Theme.FileRowAlternate, rd.Theme.FileBack)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.FileBack)
 	for i := first | 1; i < first+rows; i += 2 {
 		rd.Fill(float32(n.X), float32(fbTileRect(n, l, i).Ymin-l.borderY), float32(n.W),
 			float32(l.itemH), alt)
@@ -689,11 +689,11 @@ func (rd *Renderer) fbDrawRow(n *Node, l *fbLayout, i int) {
 	tr.Xmin += l.prvW + 2*padx + 1
 	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
 	if editing {
-		rd.TeDraw(n.Edit, &tr, activeTheme.Textfield.Text)
+		rd.TeDraw(n.Edit, &tr, rd.Theme.Textfield.Text)
 	} else {
-		col := activeTheme.ListItem.Text
+		col := rd.Theme.ListItem.Text
 		if e.Sel {
-			col = activeTheme.ListItem.TextSel
+			col = rd.Theme.ListItem.TextSel
 		}
 		rd.fbDrawName(tr, e.Name, col)
 	}
@@ -709,7 +709,7 @@ func (rd *Renderer) fbDrawRow(n *Node, l *fbLayout, i int) {
 	for c := fbColDate; c < fbColNum; c++ {
 		cr := R(fbColumnX(n, l, c)+l.colPad, t.Ymin, l.colW[c]-2*l.colPad, t.H())
 		if shown[c] {
-			rd.TextInPad(cr, details[c], activeTheme.FileText, fbColumns[c].align, false, 0)
+			rd.TextInPad(cr, details[c], rd.Theme.FileText, fbColumns[c].align, false, 0)
 		}
 	}
 }
@@ -722,7 +722,7 @@ func (rd *Renderer) fbDrawHint(n *Node, l *fbLayout) {
 		return
 	}
 	t := fbTileRect(n, l, f.nvis)
-	c := activeTheme.FileText
+	c := rd.Theme.FileText
 	if f.search == "" {
 		c[3] /= 2
 	}
@@ -739,9 +739,9 @@ func (rd *Renderer) fbDrawHint(n *Node, l *fbLayout) {
 // drawn last.
 func (rd *Renderer) fbDrawColumnHeader(n *Node, l *fbLayout) {
 	f := fileBrowserOf(n)
-	back := ColorShade(activeTheme.FileBack, 11)
-	div := ColorShade(activeTheme.FileBack, -10)
-	divc, tc := RGBA(div), RGBA(activeTheme.FileText)
+	back := ColorShade(rd.Theme.FileBack, 11)
+	div := ColorShade(rd.Theme.FileBack, -10)
+	divc, tc := RGBA(div), RGBA(rd.Theme.FileText)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := 0; c < fbColNum; c++ {
@@ -755,7 +755,7 @@ func (rd *Renderer) fbDrawColumnHeader(n *Node, l *fbLayout) {
 				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
 		hr := R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
-		rd.TextInPad(hr, fbColumns[c].name, activeTheme.FileText, AlignLeft, false, 0)
+		rd.TextInPad(hr, fbColumns[c].name, rd.Theme.FileText, AlignLeft, false, 0)
 		if c != fbColName {
 			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
 				float32(n.Y+l.headerH)-dividerPad, 1, divc)
