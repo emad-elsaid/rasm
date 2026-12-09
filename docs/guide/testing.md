@@ -92,6 +92,25 @@ inline in the test and regenerate it only for an intentional rendering change.
 For antialiased or font-dependent scenes, prefer targeted pixel samples over a
 whole-frame hash.
 
+## Parallel contexts
+
+Contexts are independent; give each its own raster and goroutine:
+
+```go
+go func() { ctxA.Render(ra, 800, 600, true) }()
+go func() { ctxB.Render(rb, 800, 600, true) }()
+```
+
+Run those tests under `go test -race`. A single context must stay on one
+goroutine. Shared caches (fonts, icons, images, the animation clock) are
+synchronized internally.
+
+## Fuzzing
+
+`go test -fuzz=FuzzParseExpr` exercises the expression evaluator;
+`FuzzParseThemeJSON` the screen-layout reader; and `FuzzDecode` the image
+decoders. Their seed corpora run with the normal test suite.
+
 ## Test the callback, not the window
 
 A headless test does not need the X11 loop. Render, press, release, then assert

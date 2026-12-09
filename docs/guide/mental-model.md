@@ -97,10 +97,18 @@ for you.
 
 ## Threading
 
-Touch the tree from the window loop goroutine. Rendering is serialized
-internally so two windows do not interleave draw state, but that does not make
-tree mutation safe from arbitrary goroutines. Use the loop, a timer, or a
-command queue in your host.
+A context is single-goroutine: touch its tree, run its input and call
+`ctx.Render` from one goroutine (the window loop owns it for you). Different
+contexts are independent and may render concurrently — shared caches (fonts,
+icons, images, the animation clock) are synchronized. That does not make
+mutating one context's tree from another goroutine safe; use the loop, a
+timer, or a command queue.
+
+```go
+// four headless contexts, four goroutines, no global draw state
+go func() { ctxA.Render(rA, w, h, true) }()
+go func() { ctxB.Render(rB, w, h, true) }()
+```
 
 ## Next
 

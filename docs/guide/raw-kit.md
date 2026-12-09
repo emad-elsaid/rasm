@@ -72,6 +72,38 @@ win.Run()
 `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded duration;
 `Window.RenderNow` renders once without entering the loop.
 
+## The host seam
+
+A context talks to its window through `kit.Host`; headless contexts use
+`kit.NoHost`:
+
+```go
+type Host interface {
+    Request()
+    SetCursor(cursor int)
+    Warp(x, y int)
+    ClipGet() (string, bool)
+    ClipSet(text string)
+    Data() any
+    CanSchedule() bool
+    After(ms int, f func()) Timer
+}
+```
+
+`*kit.Window` implements it. For tests or a custom loop, `kit.HostFuncs`
+adapts functions:
+
+```go
+ctx.SetHost(kit.HostFuncs{
+    RequestFunc:  func() { redraw = true },
+    CanSchedule_: true,
+    AfterFunc:    func(ms int, f func()) kit.Timer { … return nil },
+})
+```
+
+`After` replaces the old timer ids: the host calls `f` later and `Timer.Stop`
+cancels it. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
+
 ## Custom drawing
 
 A custom node receives its rect and a raster whose clip is already set:

@@ -34,6 +34,20 @@ ctx.SetTheme("light") // this window; unaffected by later global changes
 differ. Registered and custom themes stay process-wide: apply those with
 `kit.SetTheme`, which every unpinned context picks up.
 
+## Colors
+
+Widget colors are `kit.Color` (RGBA in 0..1), which implements `color.Color`,
+so stdlib colors convert both ways:
+
+```go
+c := kit.Color{0.2, 0.5, 0.9, 1}
+nrgba := c.NRGBA()                 // image/color
+same := kit.ColorOf(color.White)   // anything color.Color
+faded := c.WithAlpha(0.5)
+```
+
+`ui.Color` is an alias of `kit.Color`.
+
 `kit.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
 `Menu`, `Progress`, `Tab`, ...), region and panel colors, text colors and the
 node editor colors. Treat the theme as read-only while drawing.
