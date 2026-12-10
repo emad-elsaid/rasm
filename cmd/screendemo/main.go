@@ -16,6 +16,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 func label(text string) *kit.Node {
@@ -153,7 +154,7 @@ func main() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 900, 560
-	win, err := kit.NewWindow(ctx, "BUI Go screen demo", W, H)
+	win, err := kit.NewWindow("BUI Go screen demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

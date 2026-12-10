@@ -1,6 +1,8 @@
+//go:build linux
+
 // X11 window host over xgb; port of upstream kit_window_x11.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package x11
 
 import (
 	"cmp"
@@ -16,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 )
@@ -47,7 +50,7 @@ type Window struct {
 	setup  *xproto.SetupInfo
 	screen *xproto.ScreenInfo
 	atoms  windowAtoms
-	ctx    *Context
+	ctx    *kit.Context
 
 	mu       sync.Mutex
 	xid      xproto.Window
@@ -58,8 +61,8 @@ type Window struct {
 	w, h     int
 	scale    float32
 	raster   *gpu.Raster
-	cb       WindowCallbacks
-	prevHost Host
+	cb       kit.WindowCallbacks
+	prevHost kit.Host
 	gpu      bool
 	frames   int
 	closed   bool
@@ -101,6 +104,14 @@ type Window struct {
 	queued           xgb.Event
 	lastPressTime    xproto.Timestamp
 	lastPressKey     xproto.Keycode
+}
+
+// init registers the X11 host with the kit factory and its display probe.
+func init() {
+	kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+		return NewWindow(title, ctx, w, h)
+	})
+	kit.SetWindowSupported(Supported)
 }
 
 // Supported is BK_window_supported: an X11 display can be opened.
@@ -232,7 +243,7 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 }
 
 // NewWindow is BK_window_new: connect, create the toplevel, install the host.
-func NewWindow(ctx *Context, title string, width, height int) (*Window, error) {
+func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
 	conn, err := xgb.NewConn()
 	if err != nil {
 		return nil, fmt.Errorf("x11: connect: %w", err)
@@ -254,7 +265,7 @@ func NewWindow(ctx *Context, title string, width, height int) (*Window, error) {
 	}
 
 	scale := displayScale(conn, screen)
-	SetScale(scale)
+	kit.SetScale(scale)
 	w, h := int(float32(width)*scale), int(float32(height)*scale)
 	if w < 1 {
 		w = 1
@@ -486,7 +497,7 @@ func (w *Window) Data() any { return w }
 func (w *Window) CanSchedule() bool { return true }
 
 // Host.After schedules f on the loop; Stop cancels it.
-func (w *Window) After(ms int, f func()) Timer {
+func (w *Window) After(ms int, f func()) kit.Timer {
 	if f == nil {
 		return nil
 	}
@@ -515,7 +526,7 @@ func (h timerHandle) Stop() {
 }
 
 // SetCallbacks is BK_window_set_callbacks.
-func (w *Window) SetCallbacks(cb WindowCallbacks) {
+func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
 	w.mu.Unlock()
@@ -648,7 +659,7 @@ func (w *Window) GetSize() (int, int) {
 func (w *Window) Raster() *gpu.Raster { return w.raster }
 
 // Renderer is the window context's frame state (the kit's bk_draw).
-func (w *Window) Renderer() *Renderer { return w.ctx.RD }
+func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
 // SetGPU is BK_window_set_gpu. GLX is deferred: only the request is kept.
 func (w *Window) SetGPU(on bool) {
@@ -862,7 +873,7 @@ func (w *Window) WM(key string, a, b float64) {
 		}
 		xproto.UngrabPointer(w.conn, xproto.TimeCurrentTime) // the manager takes the press's grab
 		if w.ctx != nil {
-			w.ctx.cancelPress(0) // and its release clicks nothing
+			kit.CancelPress(w.ctx, 0) // and its release clicks nothing
 		}
 		w.mu.Lock()
 		w.moving = true
@@ -1665,16 +1676,16 @@ func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) in
 func modsOf(state uint16) int {
 	m := 0
 	if state&xproto.KeyButMaskShift != 0 {
-		m |= Shift
+		m |= kit.Shift
 	}
 	if state&xproto.KeyButMaskControl != 0 {
-		m |= Ctrl
+		m |= kit.Ctrl
 	}
 	if state&xproto.KeyButMaskMod1 != 0 {
-		m |= Alt
+		m |= kit.Alt
 	}
 	if state&xproto.KeyButMaskButton1 != 0 {
-		m |= Button1
+		m |= kit.Button1
 	}
 	return m
 }
@@ -1875,7 +1886,7 @@ func (w *Window) handleButtonPress(e *xproto.ButtonPressEvent) {
 		if xid != 0 {
 			xproto.SetInputFocus(w.conn, revertToParent, xid, xproto.TimeCurrentTime)
 		}
-		w.ctx.Press(int(e.EventX), int(e.EventY), mods|Button1)
+		w.ctx.Press(int(e.EventX), int(e.EventY), mods|kit.Button1)
 	case 2:
 		w.ctx.Button(int(e.EventX), int(e.EventY), 2, false, mods)
 	case 3:
@@ -1885,18 +1896,18 @@ func (w *Window) handleButtonPress(e *xproto.ButtonPressEvent) {
 		if e.Detail == 5 {
 			dy = -1
 		}
-		w.ctx.Scroll(int(e.EventX), int(e.EventY), 0, dy, mods&^Button1)
+		w.ctx.Scroll(int(e.EventX), int(e.EventY), 0, dy, mods&^kit.Button1)
 	case 6, 7:
 		dx := float32(-1)
 		if e.Detail == 7 {
 			dx = 1
 		}
-		w.ctx.Scroll(int(e.EventX), int(e.EventY), dx, 0, mods&^Button1)
+		w.ctx.Scroll(int(e.EventX), int(e.EventY), dx, 0, mods&^kit.Button1)
 	}
 }
 
 func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
-	mods := modsOf(e.State) &^ Button1
+	mods := modsOf(e.State) &^ kit.Button1
 	switch e.Detail {
 	case 1:
 		w.mu.Lock()
@@ -1917,7 +1928,7 @@ func (w *Window) focus(active bool) {
 	if !active {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
-		if len(w.ctx.Popups) > 0 && PieDataOf(w.ctx.Popups[len(w.ctx.Popups)-1]) != nil {
+		if len(w.ctx.Popups) > 0 && kit.PieDataOf(w.ctx.Popups[len(w.ctx.Popups)-1]) != nil {
 			w.ctx.ClosePopups() // bk_window_focus: a pie menu closes on deactivate
 		}
 	}
@@ -1932,7 +1943,7 @@ func (w *Window) focus(active bool) {
 // -- host services --
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = ClampI(cursor, 0, 12)
+	cursor = kit.ClampI(cursor, 0, 12)
 	w.mu.Lock()
 	xid := w.xid
 	cur := w.cursors[cursor]
@@ -1958,7 +1969,7 @@ var xCursorGlyphs = [13]uint16{
 }
 
 func (w *Window) createCursor(shape int) (xproto.Cursor, error) {
-	if shape == CursorNone {
+	if shape == kit.CursorNone {
 		return w.emptyCursor()
 	}
 	font, err := w.cursorFontID()
@@ -2618,7 +2629,7 @@ func keysymRune(ks xproto.Keysym) rune {
 
 // keysymText is XLookupString's text: printable characters only, no Ctrl.
 func keysymText(ks xproto.Keysym, mods int) string {
-	if mods&Ctrl != 0 {
+	if mods&kit.Ctrl != 0 {
 		return ""
 	}
 	r := keysymRune(ks)

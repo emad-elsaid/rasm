@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 type scene struct {
@@ -199,7 +200,7 @@ func main() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 760, 520
-	win, err := kit.NewWindow(ctx, "BUI Go regions demo", W, H)
+	win, err := kit.NewWindow("BUI Go regions demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

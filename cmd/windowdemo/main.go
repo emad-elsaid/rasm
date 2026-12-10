@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 func label(text string) *kit.Node {
@@ -127,7 +128,7 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow(ctx, "BUI Go window demo", W, H)
+	win, err := kit.NewWindow("BUI Go window demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

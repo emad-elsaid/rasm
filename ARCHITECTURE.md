@@ -81,8 +81,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/screen.go`, `kit/screen_geom.go`, `kit/area.go`, `kit/screen_edit.go`, `kit/screen_ops.go`, `kit/screen_draw.go`, `kit/screen_layout.go` | **done** |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
-| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/window_x11.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
-| `kit/intern/kit_window_linux.c` (host picker) | `kit/window_x11.go` | **done** (X11 only; Wayland deferred) |
+| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
+| `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go` | **done** (X11 only; Wayland deferred) |
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |

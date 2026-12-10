@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -137,7 +138,7 @@ func main() {
 
 	ctx := kit.NewContext(fb)
 	const W, H = 1000, 620
-	win, err := kit.NewWindow(ctx, "BUI Go file browser", W, H)
+	win, err := kit.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

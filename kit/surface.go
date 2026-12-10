@@ -46,20 +46,4 @@ func (s *HeadlessSurface) Frames() int { return s.frames }
 // Close drops the presented raster.
 func (s *HeadlessSurface) Close() { s.raster = nil }
 
-// Size is the window size in device pixels.
-func (w *Window) Size() (int, int) { return w.GetSize() }
-
-// Resize changes the window size.
-func (w *Window) Resize(width, height int) { w.SetSize(width, height) }
-
-// Present presents the window's current damage.
-func (w *Window) Present(_ []Rect, r *gpu.Raster) {
-	if r == nil || r == w.raster {
-		w.present(false)
-	}
-}
-
-var (
-	_ Surface = (*HeadlessSurface)(nil)
-	_ Surface = (*Window)(nil)
-)
+var _ Surface = (*HeadlessSurface)(nil)

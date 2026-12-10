@@ -4,7 +4,6 @@ package kit
 
 import (
 	"fmt"
-	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -79,16 +78,6 @@ func TestTrayAndNotifyUnsupported(t *testing.T) {
 
 	require.Zero(t, ShellNotify("title", "body", ""))
 	require.Zero(t, ShellNotify("", "", ""))
-}
-
-func TestWindowSetProgressUnsupported(t *testing.T) {
-	win := &Window{}
-	require.False(t, WindowSetProgress(nil, ProgressNormal, 0.5))
-	require.False(t, WindowSetProgress(win, ProgressNone-1, 0.5))
-	require.False(t, WindowSetProgress(win, ProgressError+1, 0.5))
-	require.False(t, WindowSetProgress(win, ProgressNormal, 0.5))
-	require.False(t, WindowSetProgress(win, ProgressIndeterminate, float32(math.NaN())))
-	require.False(t, WindowSetProgress(win, ProgressError, 2))
 }
 
 func TestRecentFilesBookkeeping(t *testing.T) {

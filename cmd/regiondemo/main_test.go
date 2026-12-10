@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,7 +21,7 @@ func TestRegionDemoLive(t *testing.T) {
 	kit.SetAnimations(false)
 	s := buildScene()
 	ctx := kit.NewContext(s.root)
-	win, err := kit.NewWindow(ctx, "bui-go regions test", 760, 520)
+	win, err := kit.NewWindow("bui-go regions test", ctx, 760, 520)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()

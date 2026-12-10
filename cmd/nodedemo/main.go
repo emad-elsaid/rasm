@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 func px(r *gpu.Raster, x, y int) uint32 {
@@ -154,7 +155,7 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow(ctx, "BUI Go node editor", winW, winH)
+	win, err := kit.NewWindow("BUI Go node editor", ctx, winW, winH)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

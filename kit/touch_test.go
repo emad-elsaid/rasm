@@ -225,12 +225,3 @@ func TestTouchRawFlagClearsOnLift(t *testing.T) {
 		require.NotEqual(t, contactRaw, ctx.touch.C[i].role)
 	}
 }
-
-func TestWindowTouchForwards(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
-	w := &Window{ctx: ctx}
-	require.Equal(t, 0, w.Touch(1, TouchDown, 20, 20, 1000, 0))
-	require.Equal(t, 1, w.Touch(1, TouchUp, 20, 20, 1010, 0))
-	require.Equal(t, 1, log.press)
-	require.Equal(t, 0, (&Window{}).Touch(1, TouchDown, 0, 0, 0, 0))
-}

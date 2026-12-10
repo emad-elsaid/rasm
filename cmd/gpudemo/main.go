@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 const (
@@ -304,7 +305,7 @@ func main() {
 	// never repaints over the stream pixels copied in.
 	empty := kit.NewNode("column")
 	empty.Flags |= kit.NFOpaque
-	win, err := kit.NewWindow(kit.NewContext(empty), "BUI GPU stream demo", W, H)
+	win, err := kit.NewWindow("BUI GPU stream demo", kit.NewContext(empty), W, H)
 	if err != nil {
 		fmt.Println("cannot open an X11 window: dumped only")
 		return

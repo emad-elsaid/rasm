@@ -13,6 +13,14 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
+// CancelPress is bk_cancel_press for a host taking the pointer (X11 move):
+// the held button cancels and its release clicks nothing.
+func CancelPress(ctx *Context, mods int) {
+	if ctx != nil {
+		ctx.cancelPress(mods)
+	}
+}
+
 // SameClass compares class names so a registry replacement keeps behavior.
 func SameClass(n *Node, cls *Class) bool {
 	return n != nil && n.Class != nil && cls != nil && n.Class.Name == cls.Name

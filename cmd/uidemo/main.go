@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
@@ -101,7 +102,7 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow(ctx, "BUI Go ui demo", W, H)
+	win, err := kit.NewWindow("BUI Go ui demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

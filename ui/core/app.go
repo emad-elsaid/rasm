@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 
 // AppOpts is App's optional arguments; nil pointers keep the Python
@@ -255,7 +256,7 @@ func (a *App) Open() (kit.HostWindow, error) {
 		a.Window.Free()
 		a.Window = nil
 	}
-	w, err := kit.NewWindow(a.Ctx, a.Title, a.Size[0], a.Size[1])
+	w, err := kit.NewWindow(a.Title, a.Ctx, a.Size[0], a.Size[1])
 	if err != nil {
 		return nil, err
 	}

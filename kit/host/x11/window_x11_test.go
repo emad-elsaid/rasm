@@ -1,6 +1,8 @@
+//go:build linux
+
 // X11 host mapping tests; live ones need DISPLAY.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package x11
 
 import (
 	"encoding/binary"
@@ -9,14 +11,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
 
 func TestInstallHostKeepsPreviousHost(t *testing.T) {
-	ctx := NewContext(NewNode("column"))
-	ctx.Host = HostFuncs{DataFunc: func() any { return "before" }}
+	ctx := kit.NewContext(kit.NewNode("column"))
+	ctx.Host = kit.HostFuncs{DataFunc: func() any { return "before" }}
 	w := &Window{ctx: ctx}
 	w.installHost()
 	require.Equal(t, "before", w.prevHost.Data(), "Free restores this host")
@@ -29,14 +32,14 @@ func TestX11ModsOf(t *testing.T) {
 		want  int
 	}{
 		{0, 0},
-		{xproto.KeyButMaskShift, Shift},
-		{xproto.KeyButMaskControl, Ctrl},
-		{xproto.KeyButMaskMod1, Alt},
-		{xproto.KeyButMaskButton1, Button1},
+		{xproto.KeyButMaskShift, kit.Shift},
+		{xproto.KeyButMaskControl, kit.Ctrl},
+		{xproto.KeyButMaskMod1, kit.Alt},
+		{xproto.KeyButMaskButton1, kit.Button1},
 		{
 			xproto.KeyButMaskShift | xproto.KeyButMaskControl |
 				xproto.KeyButMaskMod1 | xproto.KeyButMaskButton1,
-			Shift | Ctrl | Alt | Button1,
+			kit.Shift | kit.Ctrl | kit.Alt | kit.Button1,
 		},
 		{xproto.KeyButMaskButton2 | xproto.KeyButMaskButton3, 0},
 	}
@@ -94,11 +97,11 @@ func TestX11KeysymName(t *testing.T) {
 
 func TestX11KeysymText(t *testing.T) {
 	require.Equal(t, "a", keysymText('a', 0))
-	require.Equal(t, "A", keysymText('A', Shift))
-	require.Equal(t, "!", keysymText('!', Shift))
-	require.Equal(t, "", keysymText(0xff0d, 0)) // Return is not text
-	require.Equal(t, "", keysymText('a', Ctrl)) // Ctrl combinations are not text
-	require.Equal(t, "", keysymText(0xff51, 0)) // arrows are not text
+	require.Equal(t, "A", keysymText('A', kit.Shift))
+	require.Equal(t, "!", keysymText('!', kit.Shift))
+	require.Equal(t, "", keysymText(0xff0d, 0))     // Return is not text
+	require.Equal(t, "", keysymText('a', kit.Ctrl)) // Ctrl combinations are not text
+	require.Equal(t, "", keysymText(0xff51, 0))     // arrows are not text
 	require.Equal(t, "‽", keysymText(0x0100203d, 0))
 	require.Equal(t, "α", keysymText(0x07e1, 0))
 	require.Equal(t, "а", keysymText(0x06c1, 0))
@@ -211,9 +214,9 @@ func TestX11WindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := NewNode("column")
-	ctx := NewContext(root)
-	win, err := NewWindow(ctx, "bui-go test", 64, 64)
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
+	win, err := NewWindow("bui-go test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -437,7 +440,7 @@ func TestX11RunKeepAliveStopCheck(t *testing.T) {
 		timers: map[int64]*windowTimer{
 			1: {id: 1, due: time.Now().Add(-time.Second), user: true},
 		},
-		cb: WindowCallbacks{OnTimer: func(any, HostWindow, int) { fired++ }},
+		cb: kit.WindowCallbacks{OnTimer: func(any, kit.HostWindow, int) { fired++ }},
 	}
 	SetKeepAlive(true)
 	SetStopCheck(func() bool { return true })
@@ -539,8 +542,8 @@ func TestX11WMLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := NewContext(NewNode("column"))
-	win, err := NewWindow(ctx, "wm test", 64, 64)
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("wm test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -721,9 +724,9 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	globalClipboard = "" // another test's fallback must not satisfy the read
-	ctx := NewContext(NewNode("column"))
-	win, err := NewWindow(ctx, "clip test", 64, 64)
+	ctx := kit.NewContext(kit.NewNode("column"))
+	ctx.ClipboardSet("") // another test's fallback must not satisfy the read
+	win, err := NewWindow("clip test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -757,8 +760,8 @@ func TestX11ClipboardNoneLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := NewContext(NewNode("column"))
-	win, err := NewWindow(ctx, "clip none test", 64, 64)
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("clip none test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -813,8 +816,8 @@ func TestWindowHostDataLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := NewContext(NewNode("column"))
-	win, err := NewWindow(ctx, "host data", 32, 32)
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("host data", ctx, 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -835,7 +838,7 @@ func TestKeysymForLevelFallbacks(t *testing.T) {
 		0xff53, 0, // keycode 9: Right, no shifted level
 	}}
 	require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, xproto.KeyButMaskShift),
-		"a one-level key ignores Shift")
+		"a one-level key ignores kit.Shift")
 	require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, 0))
 
 	w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
@@ -846,7 +849,7 @@ func TestKeysymForLevelFallbacks(t *testing.T) {
 		"NumLock selects the keypad level")
 	require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, 0))
 	require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, xproto.KeyButMaskShift),
-		"Shift is ignored on the keypad")
+		"kit.Shift is ignored on the keypad")
 
 	// NumLock must not shift an ordinary letter/digit key
 	w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
@@ -914,9 +917,9 @@ func TestPumpTurnsEveryWindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	a, err := NewWindow(NewContext(NewNode("column")), "pump a", 32, 32)
+	a, err := NewWindow("pump a", kit.NewContext(kit.NewNode("column")), 32, 32)
 	require.NoError(t, err)
-	b, err := NewWindow(NewContext(NewNode("column")), "pump b", 32, 32)
+	b, err := NewWindow("pump b", kit.NewContext(kit.NewNode("column")), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, a)
 	require.NotNil(t, b)
@@ -946,12 +949,12 @@ func TestX11PresentDamageLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := NewNode("column")
-	child := NewNode("button")
+	root := kit.NewNode("column")
+	child := kit.NewNode("button")
 	child.Text = "A"
 	root.Add(child)
-	ctx := NewContext(root)
-	win, err := NewWindow(ctx, "present test", 64, 64)
+	ctx := kit.NewContext(root)
+	win, err := NewWindow("present test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -983,11 +986,11 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	mk := func(title string) *Window {
-		root := NewNode("column")
-		b := NewNode("button")
+		root := kit.NewNode("column")
+		b := kit.NewNode("button")
 		b.Text = title
 		root.Add(b)
-		w, err := NewWindow(NewContext(root), title, 48, 48)
+		w, err := NewWindow(title, kit.NewContext(root), 48, 48)
 		require.NoError(t, err)
 		require.NotNil(t, w)
 		w.Show()
@@ -1005,15 +1008,7 @@ func TestTwoWindowRendersLive(t *testing.T) {
 
 func TestNewWindowReturnsConnectError(t *testing.T) {
 	t.Setenv("DISPLAY", "")
-	_, err := NewWindow(NewContext(NewNode("column")), "no display", 32, 32)
+	_, err := NewWindow("no display", kit.NewContext(kit.NewNode("column")), 32, 32)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "x11:")
-}
-
-func TestFileDialogNoHost(t *testing.T) {
-	t.Setenv("DISPLAY", "")
-	paths, count, err := FileDialog("open", FBModeOpen, "", "", nil, false)
-	require.ErrorIs(t, err, ErrNoHost)
-	require.Nil(t, paths)
-	require.Equal(t, -1, count)
 }

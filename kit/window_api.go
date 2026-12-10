@@ -1,5 +1,5 @@
 // The common window contract: what any host toplevel offers the kit, the ui
-// facade and the shell. X11 implements it today; other hosts follow.
+// facade and the shell. Platform hosts implement it behind the factory.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -51,7 +51,7 @@ type WindowCallbacks struct {
 	OnClose func(data any, win HostWindow) bool
 	OnFrame func(data any, win HostWindow)
 	OnFocus func(data any, win HostWindow, active bool)
-	HitTest func(data any, win *Window, x, y int)
+	HitTest func(data any, win HostWindow, x, y int)
 }
 
 // Window areas returned by HitTest (BK_WINDOW_AREA_*).
@@ -62,5 +62,3 @@ const (
 	WindowAreaMax
 	WindowAreaClose
 )
-
-var _ HostWindow = (*Window)(nil)

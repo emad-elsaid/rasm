@@ -6,7 +6,6 @@
 package kit
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -1001,10 +1000,6 @@ func init() {
 
 var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 
-// ErrNoHost is returned when a window cannot be opened (no display, or
-// the X11 connection failed).
-var ErrNoHost = errors.New("no window host")
-
 // FilePicker is the native or host-provided file dialog seam.
 type FilePicker interface {
 	Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) (paths []string, count int, err error)
@@ -1051,7 +1046,7 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	}
 	w := int(GetPropNum(fb, "dialog_width"))
 	h := int(GetPropNum(fb, "dialog_height"))
-	win, err := NewWindow(ctx, t, w, h)
+	win, err := NewWindow(t, ctx, w, h)
 	if err != nil {
 		ctx.Free()
 		fb.Free()
