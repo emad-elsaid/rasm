@@ -3,11 +3,13 @@
 // file maps the Python binding's constructor arguments and callbacks.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package views
 
 import (
 	"math"
 	"strconv"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"os"
 	"path/filepath"

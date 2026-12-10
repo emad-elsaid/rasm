@@ -4,14 +4,16 @@
 // arguments, the child controls and the typed callbacks.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package editors
 
 import (
 	"math"
 	"sort"
 
+	. "github.com/emad-elsaid/bui-go/ui/core"
+	. "github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // rampInterpolations is the Python binding's INTERPOLATIONS order.
@@ -679,7 +681,7 @@ func NormalBallValue(n *kit.Node) [3]float64 {
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *kit.Node, value [3]float64) {
 	normalBallStore(n, value)
-	if h := core.Callbacks(n); h.Change != nil {
+	if h := Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}
 }

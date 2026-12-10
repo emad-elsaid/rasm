@@ -2,7 +2,7 @@
 // state, and one decoded image pixel.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package media
 
 import (
 	"image"
@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"

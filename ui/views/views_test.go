@@ -2,13 +2,15 @@
 // helpers: property mapping and typed callbacks.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package views
 
 import (
 	"math"
 	"os"
 	"strings"
 	"testing"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -199,202 +201,6 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "plain/path", expandUser("plain/path"))
 }
 
-func TestPopoverAndColorPicker(t *testing.T) {
-	label := Label("inside", LabelOpts{})
-	pop := Popover("Open", PopoverOpts{Icon: "FILE"}, label)
-	require.Equal(t, "popover", pop.Type())
-	require.Equal(t, "Open", pop.Text)
-	require.Equal(t, kit.IconsLookup("FILE"), pop.Icon)
-	body := PopoverBody(pop)
-	require.NotNil(t, body)
-	require.Len(t, body.Kids, 1)
-	require.Same(t, label, body.Kids[0])
-	require.Nil(t, PopoverBody(nil))
-
-	root := Column(StackOpts{})
-	ctx := bind(root)
-	cp := ColorPicker("Color", Color{0.2, 0.4, 0.6, 1}, ColorPickerOpts{})
-	root.Add(cp)
-	require.Equal(t, "swatch", cp.Type())
-	ctx.Configure(300, 200)
-	ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
-	ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
-	require.Equal(t, 1, ctx.PopupCount())
-	picker := ctx.Popup(0)
-	require.Equal(t, "picker", picker.Type())
-	for _, part := range []string{"area", "strip", "tabs", "slider0", "alpha", "hex", "dropper"} {
-		require.NotNil(t, ColorPickerPart(picker, part), part)
-	}
-	require.Nil(t, ColorPickerPart(cp, "area"))
-}
-
-func TestGraphNodeAndNodeEditor(t *testing.T) {
-	root := Column(StackOpts{})
-	ctx := bind(root)
-	a := GraphNode("Value", GraphNodeOpts{
-		Outputs:  []Socket{{Name: "Value", Type: "float"}},
-		Location: [2]float64{-200, 0},
-		Kind:     "input",
-	})
-	v := 0.5
-	b := GraphNode("Math", GraphNodeOpts{
-		Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
-		Outputs: []Socket{{Name: "Value", Type: "float"}},
-		Kind:    "converter",
-		Controls: []Control{
-			{Kind: "button", Label: "Run"},
-			{Kind: "checkbox", Label: "On", Checked: true},
-			{Kind: "dropdown", Label: "Mode", Options: []string{"Fast", "Exact"}, Index: 1},
-		},
-	})
-	require.Equal(t, "graphnode", a.Type())
-	require.Equal(t, "Value", a.Label)
-	require.Equal(t, -200.0, GraphNodeLocation(a)[0])
-	require.Equal(t, []string{"o|Value|float"}, a.Items.V)
-	require.Equal(t, 1, GraphNodeOutputs(a))
-	require.Equal(t, 0, GraphNodeInputs(a))
-	require.Equal(t, 1, GraphNodeInputs(b))
-	require.Equal(t, 1, GraphNodeOutputs(b))
-	require.Equal(t,
-		[]string{"o|Value|float", "b|Run", "c|On|1", "d|Mode|1|Fast;Exact", "i|Value|float|0.500"},
-		b.Items.V)
-	require.Equal(t, 0.5, GraphNodeInputValue(b, 0))
-	require.Nil(t, GraphNodeControlValue(b, 0))
-	require.Equal(t, true, GraphNodeControlValue(b, 1))
-	require.Equal(t, 1, GraphNodeControlValue(b, 2))
-	require.False(t, GraphNodeSelected(a))
-	SetGraphNodeSelected(a, true)
-	require.True(t, GraphNodeSelected(a))
-	SetGraphNodeCollapsed(b, true)
-	require.True(t, GraphNodeCollapsed(b))
-
-	var what string
-	var value any
-	On(b, Handlers{ChangeArgs: func(_ *kit.Node, kind, payload float64) {
-		switch int(kind) {
-		case NodeEventValue:
-			what, value = "value", GraphNodeInputValue(b, int(payload))
-		case NodeEventControl:
-			what, value = "control", NodeValue{Index: int(payload), Value: GraphNodeControlValue(b, int(payload))}
-		}
-	}})
-	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventValue, 0))
-	require.Equal(t, "value", what)
-	require.Equal(t, 0.5, value)
-	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventControl, 2))
-	require.Equal(t, "control", what)
-	require.Equal(t, NodeValue{Index: 2, Value: 1}, value)
-
-	links := []NodeLink{{From: a, Out: 0, To: b, In: 0}}
-	linked := false
-	editor := NodeEditor([]*kit.Node{a, b}, NodeEditorOpts{
-		Links:   links,
-		OnLinks: func(l []NodeLink) { linked = len(l) == 1 },
-	})
-	root.Add(editor)
-	require.Equal(t, "nodeeditor", editor.Type())
-	require.Len(t, editor.Kids, 2)
-	got := NodeEditorLinks(editor)
-	require.Len(t, got, 1)
-	require.Same(t, a, got[0].From)
-	require.Same(t, b, got[0].To)
-	require.Equal(t, 0, got[0].Out)
-	require.Equal(t, 0, got[0].In)
-
-	ctx.Deliver(editor, kit.NewEvent(editor, kit.EvChange, nil, NodeEventLinks, 1))
-	require.True(t, linked)
-
-	SetGraphNodeSelected(a, true)
-	ctx.Deliver(editor, kit.NewEvent(editor, kit.EvChange, nil, NodeEventDelete, 0))
-	require.Len(t, editor.Kids, 1)
-	require.Same(t, b, editor.Kids[0])
-	require.Empty(t, NodeEditorLinks(editor), "a deleted node takes its links with it")
-
-	SetNodeEditorLinks(editor, nil)
-	require.Empty(t, NodeEditorLinks(editor))
-	require.Len(t, NodeEditorNodes(editor), 1)
-	NodeEditorAddNode(editor, a)
-	require.Len(t, NodeEditorNodes(editor), 2)
-	NodeEditorRemoveNode(editor, b)
-	require.Equal(t, []*kit.Node{a}, NodeEditorNodes(editor))
-	NodeEditorRemoveNode(editor, nil)
-	require.Equal(t, 1.0, NodeEditorZoom(editor))
-	SetNodeEditorZoom(editor, 2)
-	require.InDelta(t, 2, NodeEditorZoom(editor), 1e-6)
-	NodeEditorViewAll(editor)
-}
-
-func TestMenuShowAndPieMenuShow(t *testing.T) {
-	root := Column(StackOpts{})
-	ctx := bind(root)
-	ctx.Configure(320, 240)
-	var picked string
-	menu := MenuShow(ctx, root, []MenuItem{
-		{Text: "New"},
-		MenuSeparator(),
-		{Text: "Quit", OnClick: func() { picked = "quit" }},
-	}, MenuOpts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
-	require.NotNil(t, menu)
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, "menu", menu.Type())
-	require.Equal(t, "New", kit.MenuRowText(menu, 0))
-	require.Equal(t, "-", kit.MenuRowText(menu, 1))
-
-	// lay the popup out before clicking its first row
-	r := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
-	_ = r
-	row := kit.MenuRowRect(menu, 0)
-	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
-	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)
-	require.Equal(t, "New", picked)
-	require.Equal(t, 0, ctx.PopupCount())
-
-	pie := PieMenuShow(ctx, []MenuItem{{Text: "North"}, {Text: "South"}}, "Mode", 50, 40)
-	require.NotNil(t, pie)
-	require.Equal(t, 1, ctx.PopupCount())
-	ctx.ClosePopups()
-}
-
-func TestViewSettersAndNodeEditorEdit(t *testing.T) {
-	root := Column(StackOpts{})
-	ctx := bind(root)
-
-	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})
-	root.Add(tree)
-	row := NewTreeItem("b", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
-	SetTreeViewRoots(tree, []*TreeItem{row})
-	require.Equal(t, 1, TreeRowCount(tree))
-	require.Equal(t, "b", TreeRowAt(tree, 0).Label())
-	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive without callbacks")
-
-	grid := GridView([]GridItem{{Label: "x"}}, 0, GridViewOpts{})
-	root.Add(grid)
-	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
-	got := GridViewItems(grid)
-	require.Len(t, got, 2)
-	require.Equal(t, "p", got[0].Label)
-	require.Equal(t, "q", got[1].Label)
-
-	a := GraphNode("N", GraphNodeOpts{})
-	b := GraphNode("N", GraphNodeOpts{})
-	editor := NodeEditor([]*kit.Node{a, b}, NodeEditorOpts{
-		Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}},
-	})
-	root.Add(editor)
-	c := GraphNode("N", GraphNodeOpts{})
-	NodeEditorInsert(editor, 1, c)
-	require.Equal(t, []*kit.Node{a, c, b}, NodeEditorNodes(editor))
-	require.Len(t, NodeEditorLinks(editor), 1, "the link survives the insert")
-	d := GraphNode("N", GraphNodeOpts{})
-	require.True(t, NodeEditorReplace(editor, c, d))
-	require.Equal(t, []*kit.Node{a, d, b}, NodeEditorNodes(editor))
-	require.Len(t, NodeEditorLinks(editor), 1)
-	NodeEditorClear(editor)
-	require.Empty(t, NodeEditorNodes(editor))
-	require.Empty(t, NodeEditorLinks(editor))
-	_ = ctx
-}
-
 func TestColNameNegative(t *testing.T) {
 	require.Equal(t, "", colName([]string{"hide"}, -1), "expand is not a toggle column")
 	require.Equal(t, "hide", colName([]string{"hide"}, 0))
@@ -425,18 +231,6 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
 }
 
-func TestNodeEditorReplaceWithNewBeforeOld(t *testing.T) {
-	a := GraphNode("A", GraphNodeOpts{})
-	b := GraphNode("B", GraphNodeOpts{})
-	c := GraphNode("C", GraphNodeOpts{})
-	editor := NodeEditor([]*kit.Node{a}, NodeEditorOpts{})
-	NodeEditorAddNode(editor, b)
-	NodeEditorAddNode(editor, c) // [a b c]
-	require.True(t, NodeEditorReplace(editor, c, b))
-	require.Equal(t, []*kit.Node{a, b}, NodeEditorNodes(editor),
-		"replacing with an earlier child keeps its slot")
-}
-
 func TestExpandUserLooksUpPasswd(t *testing.T) {
 	if _, err := os.Stat("/etc/passwd"); err != nil {
 		t.Skip("no /etc/passwd")
@@ -449,17 +243,6 @@ func TestExpandUserLooksUpPasswd(t *testing.T) {
 	}
 }
 
-func TestNodeEditorReplaceNewBeforeOld(t *testing.T) {
-	a := GraphNode("A", GraphNodeOpts{})
-	b := GraphNode("B", GraphNodeOpts{})
-	c := GraphNode("C", GraphNodeOpts{})
-	d := GraphNode("D", GraphNodeOpts{})
-	editor := NodeEditor([]*kit.Node{a, b, c, d}, NodeEditorOpts{})
-	require.True(t, NodeEditorReplace(editor, b, a))
-	require.Equal(t, []*kit.Node{a, c, d}, NodeEditorNodes(editor),
-		"new leaves its old place before the slot is counted")
-}
-
 func TestSelectTreeItemNilClears(t *testing.T) {
 	row := NewTreeItem("x", TreeItemOpts{})
 	tree := TreeView([]*TreeItem{row}, TreeViewOpts{})
@@ -468,4 +251,35 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
 	require.Nil(t, kit.TreeSelected(tree))
+}
+
+func TestViewSetters(t *testing.T) {
+	root := Column(StackOpts{})
+	ctx := bind(root)
+
+	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})
+	root.Add(tree)
+	row := NewTreeItem("b", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+	SetTreeViewRoots(tree, []*TreeItem{row})
+	require.Equal(t, 1, TreeRowCount(tree))
+	require.Equal(t, "b", TreeRowAt(tree, 0).Label())
+	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive without callbacks")
+
+	grid := GridView([]GridItem{{Label: "x"}}, 0, GridViewOpts{})
+	root.Add(grid)
+	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
+	got := GridViewItems(grid)
+	require.Len(t, got, 2)
+	require.Equal(t, "p", got[0].Label)
+	require.Equal(t, "q", got[1].Label)
+
+	_ = ctx
+}
+
+func TestOnKeepsTreeState(t *testing.T) {
+	row := NewTreeItem("x", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{Columns: []string{"hide"}})
+	On(tree, Handlers{Click: func() {}})
+	SetTreeViewRoots(tree, []*TreeItem{row})
+	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive On")
 }

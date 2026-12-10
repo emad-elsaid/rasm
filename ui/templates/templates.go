@@ -3,15 +3,17 @@
 // with a folder button.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package templates
 
 import (
 	"slices"
 
+	. "github.com/emad-elsaid/bui-go/ui/core"
+	. "github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"fmt"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // IDSelectorOpts is IDSelector.
@@ -209,7 +211,7 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 		}
 	}
 	if notify {
-		if h := core.Callbacks(n); h.Change != nil {
+		if h := Callbacks(n); h.Change != nil {
 			h.Change(n)
 		}
 	}
@@ -226,7 +228,7 @@ func idSelectorRenamed(n *kit.Node, name string) {
 		setIDItems(n, items)
 		setIDSelectorValue(n, name, false)
 	}
-	if h := core.Callbacks(n); h.Change != nil {
+	if h := Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}
 }

@@ -3,12 +3,14 @@
 // kit/nodeedit.go.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package nodes
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )

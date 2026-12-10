@@ -2,9 +2,12 @@
 // (kit/screen.go, kit/area.go): splits, joins, docks, regions.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	. "github.com/emad-elsaid/bui-go/ui/core"
+)
 
 // Screen axes and dock targets, as kit's BK_AXIS_* / BK_DOCK_*.
 const (

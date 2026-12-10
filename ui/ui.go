@@ -52,8 +52,10 @@
 // Screen's OnArea reports the area notices, and OnChange returns the
 // layout text to store and restore.
 //
-// The shared foundation lives in ui/core; this package re-exports it and
-// keeps the widget implementations.
+// The shared foundation lives in ui/core and the widget implementations in
+// the ui/widgets, ui/views, ui/editors, ui/nodes, ui/menus, ui/screen,
+// ui/media, ui/templates and ui/popover packages; this package re-exports
+// them for the declarative facade.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
@@ -226,25 +228,4 @@ var ErrAppClosed = core.ErrAppClosed
 // NewApp builds the root column and its bound context.
 func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	return core.NewApp(title, size, o, children...)
-}
-
-// -- small helpers -----------------------------------------------------
-
-func newNode(o Opts, typ string) *kit.Node { return core.NewNode(o, typ) }
-
-func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
-	return core.NewStack(typ, o, children)
-}
-
-func emitClick(n *kit.Node, cb func()) {
-	if cb != nil {
-		On(n, Handlers{Click: cb})
-	}
-}
-
-func onOff(v bool) float64 {
-	if v {
-		return 1
-	}
-	return 0
 }

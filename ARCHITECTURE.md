@@ -90,6 +90,15 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
 | n/a (Go addition) | `ui/core` | **done** (shared options, events, motion, App, structural containers; root `ui` re-exports) |
+| n/a (Go addition) | `ui/widgets` | **done** (leaf widgets, vector fields, per-package state) |
+| n/a (Go addition) | `ui/views` | **done** (lists, trees, grids, file browser) |
+| n/a (Go addition) | `ui/editors` | **done** (color ramp, curves, normal ball, histogram) |
+| n/a (Go addition) | `ui/nodes` | **done** (graph nodes and node editor) |
+| n/a (Go addition) | `ui/menus` | **done** (menu items, bars, popups) |
+| n/a (Go addition) | `ui/screen` | **done** (screens, areas, regions) |
+| n/a (Go addition) | `ui/media` | **done** (image and video widgets) |
+| n/a (Go addition) | `ui/templates` | **done** (ID selector and path field) |
+| n/a (Go addition) | `ui/popover` | **done** (popover and color picker) |
 | n/a (Go addition) | `gpu/backend.go`, `kit/surface.go` | **done** (renderer/surface seams) |
 
 ## Deviations from upstream

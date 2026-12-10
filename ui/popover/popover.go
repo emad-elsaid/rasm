@@ -2,9 +2,13 @@
 // Blender's color field (kit/picker_widgets.go, kit/color.go).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package popover
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	. "github.com/emad-elsaid/bui-go/ui/core"
+	. "github.com/emad-elsaid/bui-go/ui/widgets"
+)
 
 // PopoverOpts is Popover.
 type PopoverOpts struct {

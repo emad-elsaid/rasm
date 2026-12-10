@@ -2,10 +2,14 @@
 // duplicate/unlink paths, the path picker callback and directory mode.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package templates
 
 import (
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
@@ -156,4 +160,33 @@ func TestPathFieldUsesContextPicker(t *testing.T) {
 	})
 	PathFieldBrowse(field)
 	require.Equal(t, "/tmp/picked", PathFieldValue(field))
+}
+
+func TestTemplatesHeadlessRender(t *testing.T) {
+	id := IDSelector([]string{"Metal", "Glass"}, "Metal", IDSelectorOpts{})
+	path := PathField("Path", "/tmp/file", PathFieldOpts{})
+	root := Column(StackOpts{Padding: 4}, id, path)
+	ctx := bind(root)
+	ctx.Configure(420, 120)
+	raster := gpu.NewRaster(420, 120)
+	ctx.Render(raster, 420, 120, true)
+	for name, n := range map[string]*kit.Node{"id selector": id, "path field": path} {
+		require.NotZero(t, n.W, name)
+		require.NotZero(t, n.H, name)
+		require.Greater(t, rectNonZero(raster, n), 0, name)
+	}
+}
+
+func rectNonZero(r *gpu.Raster, n *kit.Node) int {
+	x0, y0 := max(n.X, 0), max(n.Y, 0)
+	x1, y1 := min(n.X+n.W, r.Width()), min(n.Y+n.H, r.Height())
+	count := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			if r.Pixels()[y*r.Width()+x] != 0 {
+				count++
+			}
+		}
+	}
+	return count
 }

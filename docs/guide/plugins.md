@@ -49,13 +49,14 @@ plugin wires it in. `kit/plugin_example_test.go` is the reference: it lives in
 `package kit_test`, registers a widget in a local registry, renders it and
 checks a pixel without editing `kit`.
 
-`ui/widgets/badge` is a larger example. It imports `ui` for `ui.Opts` and
-registers the `badge` class, while neither `ui` nor `kit` imports it.
+`ui/widgets/badge` is a larger example. It imports `ui/core` for `core.Opts`
+and `kit`, registers the `badge` class, and never imports the root `ui`
+package; neither `ui` nor `kit` imports it.
 
 ## Shared options and motion
 
-`ui.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
-and `Transition` on the node. A plugin that embeds `ui.Opts` should call it
+`core.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
+and `Transition` on the node. A plugin that embeds `core.Opts` should call it
 instead of duplicating the field mapping.
 
 ## Registries and plugins
@@ -112,7 +113,7 @@ kind for a plugin event.
   internals, the screen drag tool, and areas created by
   `kit.AreaSplit`/`ui.CreateArea` (as opposed to `ui.Area`, which takes
   `AreaOpts.Registry`). Replacing those names does not change the internals.
-- A registry that lacks a class makes `ui.newNode` panic with
+- A registry that lacks a class makes `ui/core.NewNode` panic with
   `ui: class "..." missing from registry`; clone the default registry for
   partial replacements.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.

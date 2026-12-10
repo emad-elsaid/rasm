@@ -3,10 +3,12 @@
 // evaluation and a headless render of each component.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package editors
 
 import (
 	"testing"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -277,10 +279,7 @@ func TestEditorsHeadlessRender(t *testing.T) {
 	})
 	ball := NormalBall("Normal", [3]float64{0, 0, 1}, NormalBallOpts{})
 	hist := Histogram([]float64{0, 0.5, 1, 0.5, 0}, HistogramOpts{})
-	id := IDSelector([]string{"Metal", "Glass"}, "Metal", IDSelectorOpts{})
-	path := PathField("Path", "/tmp/file", PathFieldOpts{})
-
-	root := Column(StackOpts{Padding: 4}, ramp, curve, ball, hist, id, path)
+	root := Column(StackOpts{Padding: 4}, ramp, curve, ball, hist)
 	ctx := bind(root)
 	ctx.Configure(420, 760)
 	raster := gpu.NewRaster(420, 760)
@@ -291,8 +290,6 @@ func TestEditorsHeadlessRender(t *testing.T) {
 		"curve":       curve,
 		"normal ball": ball,
 		"histogram":   hist,
-		"id selector": id,
-		"path field":  path,
 	} {
 		require.NotZero(t, n.W, name)
 		require.NotZero(t, n.H, name)
@@ -341,18 +338,12 @@ func TestColorRampAddStopAt(t *testing.T) {
 	require.True(t, found, "Python's add_stop(pos)")
 }
 
-func TestOnKeepsComponentState(t *testing.T) {
+func TestOnKeepsEditorState(t *testing.T) {
 	var got []ColorStop
 	r := ColorRamp(nil, ColorRampOpts{OnChange: func(s []ColorStop) { got = s }})
 	On(r, Handlers{Click: func() {}}) // a later On must not drop rampNotify
 	ColorRampAddStop(r)
 	require.Len(t, got, 3, "the ramp still reports after On")
-
-	row := NewTreeItem("x", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
-	tree := TreeView([]*TreeItem{row}, TreeViewOpts{Columns: []string{"hide"}})
-	On(tree, Handlers{Click: func() {}})
-	SetTreeViewRoots(tree, []*TreeItem{row})
-	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive On")
 }
 
 func TestColorRampUnknownInterpolationNoOp(t *testing.T) {

@@ -2,10 +2,12 @@
 // numbers, text, choices, colors, meters, scrollbars and canvases.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package widgets
 
 import (
 	"math"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/kit"

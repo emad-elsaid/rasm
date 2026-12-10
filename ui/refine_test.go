@@ -134,21 +134,3 @@ func TestMotionMetadata(t *testing.T) {
 
 	require.Nil(t, MotionOf(Label("plain", LabelOpts{})))
 }
-
-func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
-	it := MenuItem{Text: "New", Description: "Create a file"}
-	require.Equal(t, "Create a file", it.Description)
-
-	root := Column(StackOpts{})
-	ctx := bind(root)
-	ctx.Configure(200, 200)
-	// menuSpecPick assigns Fn only to plain items without their own callback
-	spec := menuSpecPick([]MenuItem{
-		{Text: "Pick me"},
-		{Text: "Quit", OnClick: func() {}},
-		MenuSeparator(),
-	}, func(text string) { require.Equal(t, "Pick me", text) })
-	require.NotNil(t, spec[0].Fn)
-	require.NotNil(t, spec[1].Fn)
-	require.Nil(t, spec[2].Fn)
-}

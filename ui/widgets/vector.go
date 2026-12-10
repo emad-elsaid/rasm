@@ -2,11 +2,13 @@
 // ui/core, the widget-backed vector fields stay here.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package widgets
 
 import (
 	"math"
 	"strconv"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )

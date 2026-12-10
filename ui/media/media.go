@@ -2,9 +2,12 @@
 // kit's image cache (image.go) and API-only video player (media.go).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package media
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	. "github.com/emad-elsaid/bui-go/ui/core"
+)
 
 // fitNames is the Python binding's object-fit strings to kit's BK_FIT_*.
 var fitNames = map[string]int{

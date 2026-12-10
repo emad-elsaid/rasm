@@ -2,11 +2,14 @@
 // event payloads, split/join/dock and a headless render.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package screen
 
 import (
 	"strings"
 	"testing"
+
+	. "github.com/emad-elsaid/bui-go/ui/core"
+	. "github.com/emad-elsaid/bui-go/ui/widgets"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"

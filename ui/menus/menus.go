@@ -1,9 +1,12 @@
 // Menus: menu items, header pulldowns and the menu bar.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package ui
+package menus
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	. "github.com/emad-elsaid/bui-go/ui/core"
+)
 
 // MenuItem is one menu entry; Text "-" is a separator. Description is
 // the Python MenuItem's tooltip; the kit has no per-item tooltip slot
