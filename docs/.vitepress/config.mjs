@@ -57,6 +57,7 @@ export default defineConfig({
             { text: 'Theming', link: '/guide/theming' },
             { text: 'Headless Testing', link: '/guide/testing' },
             { text: 'Raw kit and gpu', link: '/guide/raw-kit' },
+            { text: 'Widget Plugins', link: '/guide/plugins' },
             { text: 'Examples Tour', link: '/guide/examples' },
             { text: 'Porting Notes', link: '/guide/porting' },
             { text: 'Troubleshooting', link: '/guide/troubleshooting' },

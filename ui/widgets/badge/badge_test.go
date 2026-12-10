@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package badge_test
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
+	"github.com/stretchr/testify/require"
+)
+
+func rgb(c ui.Color) uint32 {
+	r := uint32(c[0]*255 + 0.5)
+	g := uint32(c[1]*255 + 0.5)
+	b := uint32(c[2]*255 + 0.5)
+	return r<<16 | g<<8 | b
+}
+
+func TestBadgeRendersThroughUI(t *testing.T) {
+	accent := ui.Color{0.18, 0.55, 0.32, 1}
+	textColor := ui.Color{0.9, 0.9, 0.85, 1}
+	b := badge.Badge("ready", badge.Opts{
+		Opts:      ui.Opts{Desc: "last build"},
+		Color:     &accent,
+		TextColor: &textColor,
+	})
+	require.NotNil(t, b)
+	require.Equal(t, "badge", b.Type())
+	require.NotNil(t, kit.ClassFind("badge"), "the plugin registered its class")
+	require.Equal(t, "last build", b.Desc)
+	require.True(t, b.HasColorText)
+
+	root := ui.Column(ui.StackOpts{}, b)
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+
+	r := gpu.NewRaster(160, 60)
+	ctx.Render(r, 160, 60, true)
+	require.Positive(t, b.W)
+	require.Positive(t, b.H)
+
+	px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+	bg := px(159, 59)
+	got := px(b.X+b.H/4, b.Y+b.H/2)
+	require.Equal(t, rgb(accent), got, "the badge uses the requested color")
+	require.NotEqual(t, bg, got, "the badge covered the region background")
+
+	nodes, _ := kit.A11yTree(ctx, "Window")
+	found := false
+	for _, n := range nodes {
+		if n.Name == "ready" {
+			require.Equal(t, uint16(kit.RoleStatus), n.Role)
+			found = true
+		}
+	}
+	require.True(t, found, "the badge is in the accessibility tree")
+}
+
+func TestBadgeSharedOptions(t *testing.T) {
+	fixed := badge.Badge("fixed", badge.Opts{Opts: ui.Opts{Fixed: true}})
+	weighted := badge.Badge("weighted", badge.Opts{Opts: ui.Opts{Weight: 2}})
+	filled := badge.Badge("filled", badge.Opts{Opts: ui.Opts{Fill: true}})
+	disabled := badge.Badge("disabled", badge.Opts{Opts: ui.Opts{Disabled: true}})
+	hidden := badge.Badge("hidden", badge.Opts{Opts: ui.Opts{Hidden: true}})
+	events := badge.Badge("events", badge.Opts{Opts: ui.Opts{Events: true, ViewEvents: true}})
+
+	require.Zero(t, fixed.Weight)
+	require.Equal(t, float32(2), weighted.Weight)
+	require.Equal(t, 1, filled.Fill)
+	require.False(t, disabled.Enabled())
+	require.False(t, hidden.Visible())
+	require.NotZero(t, events.Flags&kit.NFEvents)
+	require.NotZero(t, events.Flags&kit.NFViewEvents)
+}

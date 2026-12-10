@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
 )
 
 func (d *demo) mediaPage() *kit.Node {
@@ -214,6 +215,15 @@ func (d *demo) customPage() *kit.Node {
 		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, chips...),
 	)
 
+	green := ui.Color3(0.18, 0.55, 0.32)
+	amber := ui.Color3(0.85, 0.55, 0.15)
+	plugin := section("Widget plugin", "ui/widgets/badge is a separate package; kit and ui do not import it.",
+		row(
+			badge.Badge("ready", badge.Opts{Color: &green}),
+			badge.Badge("build 42", badge.Opts{Color: &amber}),
+		),
+	)
+
 	return page("Escape hatches: a custom node painting its own pixels, the display-list canvas and the icon set.",
-		custom, drawPanel, iconPanel)
+		plugin, custom, drawPanel, iconPanel)
 }

@@ -86,6 +86,10 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |
+| n/a (Go addition) | `kit/registry.go`, `kit/plugin_example_test.go` | **done** (plugin class registry) |
+| n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
+| n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
+
 ## Deviations from upstream
 
 One line per difference: what changed, why.
@@ -142,7 +146,8 @@ One line per difference: what changed, why.
 - **86** `Host` is an interface (`Request`, `SetCursor`, `Warp`, `ClipGet/Set`, `Data`, `CanSchedule`, `After`) with `NoHost` as the headless default and `HostFuncs` as a function adapter. The `Schedule(ms, timer int)` + `Context.Timer(timer)` id protocol is gone: `Host.After(ms, func())` returns a `Timer` whose `Stop` cancels. `TooltipTimeout()` replaces firing the tooltip timer by hand.
 - **87** One rectangle vocabulary: `Region.WinRct` and `Screen.Rect` are `kit.Rect` (they were `core.Rcti`, whose field order is Xmin,Xmax,Ymin,Ymax), and `Rect` gained `Isect`, `Union`, `Sanitize`, `Translate`, `Resize`, `SizeX/SizeY`. `core.Rcti` was then removed entirely (see 92).
 - **88** `kit.Color` is RGBA in 0..1 implementing `color.Color` (plus `NRGBA`, `ColorOf`, `WithAlpha`); `ui.Color` is an alias. Typed setters (`SetColor`, `SetBG`, `SetTextColorF`, `SetValueColor`) take it. `Node.Color` keeps its `[4]float32` layout.
-- **89** Int clamps use the `min`/`max` builtins; the kit's `maxi`/`mini` wrappers are gone, `clampi` is one builtin expression. `sort.Slice` uses `slices.SortFunc`/`SortStableFunc` with `cmp.Compare`/`cmp.Or`. Float helpers (`fminf`, `fmaxf`, `minf`, `maxf`) stay: they match C NaN behavior.
+- **89** Int clamps use the `min`/`max` builtins; the kit's `maxi`/`mini` wrappers are gone, `clampi` is one builtin expression. `sort.Slice` uses `slices.SortFunc`/`SortStableFunc` with `cmp.Compare`/`cmp.Or`. `kit` float min/max also uses the builtins (NaN propagates); `gpu` keeps `fminf`/`fmaxf` for C libm's NaN-ignoring semantics, covered by `TestFMinFMaxFIgnoreNaN`.
+- **95** The class table is a thread-safe `kit.Registry` (`Register`, `Class`, `NewNode`, `Len`) instead of the C global `g_classes`. Package-level `RegisterClass`/`ClassFind`/`NewNode` use a default registry, so built-ins and existing callers are unchanged. An external package can register and render a `Behaviour` without editing `kit` (`kit/plugin_example_test.go`); `gpu/backends/recording` and `ui/widgets/badge` are the first backend and widget plugins. Per-app registries, exported `ui.Opts.Apply` and a motion mount remain future work.
 - **94** Process-wide settings are immutable snapshots: `activeTheme` (copy-on-write, `atomic.Pointer[Theme]`), scale/font/shadow (`atomic.Pointer[runtimeSettings]`), the theme generation, theme name/mode, the default text shadow and the animations flag are atomics. `SetTheme`/`SetScale`/`SetFont*` publish and wake; each context adopts the theme in its own `Layout`/`Render` (`adoptTheme`), and `themeChanged` no longer writes other contexts' fields. `TestConcurrentSettingsChanges` renders while flipping theme/scale/font/shadow under `-race`.
 - **93** Failures are errors. `kit.NewWindow` returns `(*Window, error)` (`x11: ...` wrapping), `ui.App.Open`/`Run`/`RunFor` return errors, `kit.FileDialog` returns one too (`ErrNoHost` when no display), `gpu.Decode`/`DecodeFrame`/`DecodeFit`/`LoadFile`/`OpenAnim` return `(*T, error)` with `ErrUnsupportedFormat`/`ErrDecode`/`ErrBadDimensions`/`ErrNoFrame`/`ErrNotAnimation`, `core.ParseExpr` returns `(*Expr, error)` (`ErrInvalidExpression` + offset), `AddFont` returns `ErrBadFont`, `SetTheme` returns `ErrUnknownTheme`, `ThemeLoad*` wraps with `%w` (`ErrBadTheme`, `os` errors preserved), and `RecentSearchesSave/Load` return errors. The `themeError` global side channel and `ThemeError()` are gone. `Probe`/`EvalNumber`/`ParseHex` stay `(T, bool)`: invalid user input is a normal state, not a failure.
 - **92** Cleanup pass. Removed: the C global sink API (`SinkSet`/`SinkGet`/`ViewportSizeSet`) because it wrote process globals no code read, so it silently did nothing; the `ImBuf*` free-function mirrors (`ImBufSize` etc.) because each is a second spelling of a method, which remains; `RGBAOf` and `Unpremultiply`, covered by `ImBuf.RGBA`; `core.Rcti` and the unused `Rctf` methods, because nothing used them and a second integer-rect type conflicts with `kit.Rect`'s max-exclusive vocabulary (`core.Rctf` stays as the screen-draw rect). Kept `gpu.LoadFile`: it had no one-call equivalent, so removing it would have been a capability loss. Duplicate helpers collapsed (`clampd`, `clampi`, `rectUnion`, `rgbaFloats`, `touchPx`, `intBool`, `pixmapFromRGBA`); stdlib used where exact (`slices.Equal`, `slices.Index`, `slices.Contains`, `min`/`max`, `strconv.Itoa`, `math.MaxInt32`, `math.Round`).
@@ -225,7 +230,7 @@ One line per difference: what changed, why.
 - Live X11: `TestX11WindowLive`; captures match the CPU raster pixel-for-pixel.
 - Images verified numerically and by vision: `kit-demo.png` (`efccfebc…`), `cmd/editordemo`, screen/menu demos.
 - Go-native rework: `kit/bench_test.go` (layout/draw/text), `kit/concurrency_test.go` (four contexts, `-race`), `kit/renderer_test.go`, `kit/events_test.go`, `kit/theme_ctx_test.go`. The three headless demos stay byte-identical across the rework.
-- `go test ./...`, `go test -race ./...`, and `go test -tags noanim ./...` are green.
+- Registry/plugin slice: `kit/registry_test.go`, `kit/plugin_example_test.go`, `gpu/backends/recording`, `ui/widgets/badge`; `go test ./...`, `go test -race ./...`, and `go test -tags noanim ./...` are green.
 
 ## Phases
 
@@ -243,6 +248,7 @@ Port order from AGENTS.md. All ten phases are done.
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests | GL/Vulkan presenter, mesh textures |
+| 11 | plugin slice (partial) | registry, recording backend, badge widget | package split, per-app registry, UI/backend plugin APIs |
 
 ## Upstream drift
 

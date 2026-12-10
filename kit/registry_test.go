@@ -49,7 +49,7 @@ func TestRegistryDuplicateReplaces(t *testing.T) {
 	r.Register(first)
 	r.Register(second)
 
-	require.Len(t, r.classes, 1)
+	require.Equal(t, 1, r.Len())
 	require.Same(t, second, r.Class("dup"))
 	require.Same(t, second, r.NewNode("dup").Class)
 	require.Nil(t, ClassFind("dup"))

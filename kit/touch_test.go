@@ -34,7 +34,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
 	cls := NewClassFromFuncs(&Funcs{
-		Name:  "touchbot-" + strconv.Itoa(len(defaultRegistry.classes)),
+		Name:  "touchbot-" + strconv.Itoa(defaultRegistry.Len()),
 		Flags: flags,
 		Press: func(n *Node, e *InputEvent) int { log.press++; return 1 },
 		Dbl:   func(n *Node, e *InputEvent) int { log.dbl++; return 1 },

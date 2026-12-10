@@ -17,6 +17,9 @@ func NewRegistry() *Registry { return &Registry{} }
 
 // Register adds cls, replacing any class with the same name.
 func (r *Registry) Register(cls *Class) {
+	if cls == nil {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for i, c := range r.classes {
@@ -41,6 +44,13 @@ func (r *Registry) Class(name string) *Class {
 		}
 	}
 	return nil
+}
+
+// Len reports the number of registered classes.
+func (r *Registry) Len() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.classes)
 }
 
 // NewNode is BK_node_new against this registry: nil when unknown.
