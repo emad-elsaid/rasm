@@ -494,7 +494,7 @@ func (panelBehaviour) CursorAt(n *Node, x, y int) int {
 
 func init() {
 	// the panel body is built by pointer only; C keeps it out of g_classes
-	panelBodyClass = NewClass(panelBodyBehaviour{}, ClassMeta{Name: "column"})
+	panelBodyClass = NewClass(panelBodyBehaviour{}, ClassMeta{Name: "column"}) // a column by design
 	panelClass = NewClass(panelBehaviour{}, ClassMeta{
 		Name: "panel", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
 		DragGroup: DragGroupPanel,

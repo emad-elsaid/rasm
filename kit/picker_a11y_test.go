@@ -34,6 +34,7 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 	ctx.A11y = A11yBridgeFunc(func(nodes []A11yNode, focus uint64) {
 		calls++
 		require.NotEmpty(t, nodes)
+		require.Equal(t, "My Window", nodes[0].Name)
 	})
 	A11ySetTitle(ctx, "My Window")
 	r := gpu.NewRaster(80, 40)
