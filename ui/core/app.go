@@ -34,7 +34,7 @@ type App struct {
 	Opts     AppOpts
 	Root     *kit.Node
 	Ctx      *kit.Context
-	Window   *kit.Window
+	Window   kit.HostWindow
 	Registry *kit.Registry
 	Picker   kit.FilePicker
 	A11y     kit.A11yBridge
@@ -244,7 +244,7 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 // ErrAppClosed is returned by Open once the app is closed or has no context.
 var ErrAppClosed = errors.New("app is closed")
 
-func (a *App) Open() (*kit.Window, error) {
+func (a *App) Open() (kit.HostWindow, error) {
 	if a == nil || a.Ctx == nil || a.closed {
 		return nil, ErrAppClosed
 	}

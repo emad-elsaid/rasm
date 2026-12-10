@@ -133,8 +133,8 @@ func main() {
 	}
 	defer win.Free()
 	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, *kit.Window) bool { return true },
-		OnFocus: func(_ any, _ *kit.Window, active bool) {
+		OnClose: func(any, kit.HostWindow) bool { return true },
+		OnFocus: func(_ any, _ kit.HostWindow, active bool) {
 			fmt.Printf("focus=%v\n", active)
 		},
 	})

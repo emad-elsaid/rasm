@@ -20,25 +20,6 @@ import (
 	"github.com/jezek/xgb/xproto"
 )
 
-// Window callbacks (BKWindowCallbacks); Data is the C's data pointer.
-type WindowCallbacks struct {
-	Data    any
-	OnTimer func(data any, win *Window, id int)
-	OnClose func(data any, win *Window) bool
-	OnFrame func(data any, win *Window)
-	OnFocus func(data any, win *Window, active bool)
-	HitTest func(data any, win *Window, x, y int) int
-}
-
-// Window areas returned by HitTest (BK_WINDOW_AREA_*).
-const (
-	WindowAreaClient = iota
-	WindowAreaDrag
-	WindowAreaMin
-	WindowAreaMax
-	WindowAreaClose
-)
-
 type windowAtoms struct {
 	delete, clipboard, utf8, targets, buiSel  xproto.Atom
 	wmProtocols, netWmName                    xproto.Atom

@@ -107,7 +107,7 @@ func main() {
 	}
 	defer win.Free()
 	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, *kit.Window) bool { return true },
+		OnClose: func(any, kit.HostWindow) bool { return true },
 	})
 	win.Show()
 	win.RenderNow()

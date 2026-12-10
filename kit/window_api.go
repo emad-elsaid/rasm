@@ -1,0 +1,66 @@
+// The common window contract: what any host toplevel offers the kit, the ui
+// facade and the shell. X11 implements it today; other hosts follow.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
+
+// HostWindow is one host toplevel: the Host seam, the Surface target and the
+// event loop. Call sites that only open, drive or render a window take this.
+type HostWindow interface {
+	Host
+	Surface
+
+	Show()
+	Close()
+	Free()
+	IsOpen() bool
+	Run()
+	RunFor(d time.Duration)
+	Pump() int
+	Running() bool
+	Quit()
+
+	GetSize() (w, h int)
+	SetSize(width, height int)
+	SetTitle(title string)
+
+	Raster() *gpu.Raster
+	Renderer() *Renderer
+	RenderNow()
+	RequestFrame(vsync bool)
+
+	SetCallbacks(cb WindowCallbacks)
+	Handle() uint32
+	Frames() int
+
+	WM(key string, a, b float64)
+	WMGet(key string) (a, b float64, ok bool)
+	SetProgress(state int, value float32) bool
+}
+
+// Window callbacks (BKWindowCallbacks); Data is the C's data pointer.
+type WindowCallbacks struct {
+	Data    any
+	OnTimer func(data any, win HostWindow, id int)
+	OnClose func(data any, win HostWindow) bool
+	OnFrame func(data any, win HostWindow)
+	OnFocus func(data any, win HostWindow, active bool)
+	HitTest func(data any, win *Window, x, y int)
+}
+
+// Window areas returned by HitTest (BK_WINDOW_AREA_*).
+const (
+	WindowAreaClient = iota
+	WindowAreaDrag
+	WindowAreaMin
+	WindowAreaMax
+	WindowAreaClose
+)
+
+var _ HostWindow = (*Window)(nil)

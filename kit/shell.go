@@ -131,7 +131,7 @@ func ShellNotify(title, body, icon string) int {
 }
 
 // WindowSetProgress is BK_window_set_progress; SetProgress is the host seam.
-func WindowSetProgress(win *Window, state int, value float32) bool {
+func WindowSetProgress(win HostWindow, state int, value float32) bool {
 	if win == nil || state < ProgressNone || state > ProgressError {
 		return false
 	}

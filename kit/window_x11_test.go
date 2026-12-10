@@ -437,7 +437,7 @@ func TestX11RunKeepAliveStopCheck(t *testing.T) {
 		timers: map[int64]*windowTimer{
 			1: {id: 1, due: time.Now().Add(-time.Second), user: true},
 		},
-		cb: WindowCallbacks{OnTimer: func(any, *Window, int) { fired++ }},
+		cb: WindowCallbacks{OnTimer: func(any, HostWindow, int) { fired++ }},
 	}
 	SetKeepAlive(true)
 	SetStopCheck(func() bool { return true })

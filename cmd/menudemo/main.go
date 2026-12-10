@@ -67,7 +67,7 @@ func check(name string, ok bool) {
 	fmt.Printf("check %-44s ok\n", name)
 }
 
-func dumpPNG(win *kit.Window, path string) {
+func dumpPNG(win kit.HostWindow, path string) {
 	f, err := os.Create(path)
 	if err != nil {
 		log.Fatal(err)
@@ -127,7 +127,7 @@ func main() {
 	}
 	defer win.Free()
 	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, *kit.Window) bool { return true },
+		OnClose: func(any, kit.HostWindow) bool { return true },
 	})
 	win.Show()
 	win.RenderNow() // layout: the menubutton gets its rect

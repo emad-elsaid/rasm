@@ -1057,8 +1057,9 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 		fb.Free()
 		return nil, -1, err
 	}
-	win.Show()
-	for win.IsOpen() && f.state == FBStateBrowsing && win.Pump() != 0 {
+	var hostWin HostWindow = win
+	hostWin.Show()
+	for hostWin.IsOpen() && f.state == FBStateBrowsing && hostWin.Pump() != 0 {
 		if !ctx.NeedsRender() {
 			time.Sleep(4 * time.Millisecond)
 		}
@@ -1071,10 +1072,10 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	if count > 0 {
 		paths = append([]string(nil), f.result...)
 	}
-	if win.IsOpen() {
-		win.Close()
+	if hostWin.IsOpen() {
+		hostWin.Close()
 	}
-	win.Free()
+	hostWin.Free()
 	fb.Free()
 	ctx.Free()
 	return paths, count, nil

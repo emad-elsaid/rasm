@@ -137,6 +137,24 @@ func TestLiveApp(t *testing.T) {
 	require.NotZero(t, win.Frames())
 }
 
+func TestAppWindowThroughHostWindow(t *testing.T) {
+	app := NewApp("Host window", [2]int{160, 120}, AppOpts{})
+	defer app.Close()
+	require.Nil(t, app.Window, "no window until Open")
+	require.NotZero(t, app.Render(160, 120, true), "headless render needs no window")
+
+	if !kit.Supported() {
+		t.Skip("no X11 display")
+	}
+	win, err := app.Open()
+	require.NoError(t, err)
+	var host kit.HostWindow = win
+	require.True(t, host.IsOpen())
+	host.RenderNow()
+	require.NotZero(t, host.Frames())
+	require.True(t, host == app.Window, "App.Window is the open window")
+}
+
 func TestAppRegistry(t *testing.T) {
 	reg := kit.DefaultRegistry().Clone()
 	app := NewApp("Registry", [2]int{320, 240}, AppOpts{Registry: reg})

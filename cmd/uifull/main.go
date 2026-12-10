@@ -17,7 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
-func dumpPNG(win *kit.Window, path string) {
+func dumpPNG(win kit.HostWindow, path string) {
 	f, err := os.Create(path)
 	if err != nil {
 		log.Fatal(err)
