@@ -8,7 +8,9 @@
 package vulkan
 
 import (
+	"encoding/binary"
 	"fmt"
+	"math"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -79,6 +81,7 @@ type Backend struct {
 	stagingCap int
 
 	maxTex    int
+	maxTexDim int
 	textures  []*texture
 	pending   []*texture
 	freeSlots []int
@@ -86,6 +89,10 @@ type Backend struct {
 	images    map[imageKey]int
 	imageKeys []imageKey
 	blank     *texture
+
+	texts     map[textKey]*textEntry
+	textOrder []textKey
+	textAvail bool
 
 	batch webgl.Builder
 	sink  gpu.Sink
@@ -105,6 +112,21 @@ type texture struct {
 	w, h   int
 	layout uint32
 	dirty  []byte
+}
+
+// textKey identifies one cached glyph run.
+type textKey struct {
+	family string
+	flags  int
+	size   float32
+	text   string
+}
+
+// textEntry is an uploaded glyph mask and its quad layout.
+type textEntry struct {
+	slot   int
+	w, h   int
+	ox, oy int
 }
 
 // imageKey identifies a cached pixmap: content key, or slice identity for
@@ -130,7 +152,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{}}
+	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{},
+		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText}
 	ok := false
 	defer func() {
 		if !ok {
@@ -159,6 +182,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	b.info.DriverVersion = props.DriverVersion
 	b.info.VendorID = props.VendorID
 	b.info.QueueFamily = qfam
+	// VkPhysicalDeviceLimits opens with maxImageDimension1D/2D/3D.
+	b.maxTexDim = int(binary.LittleEndian.Uint32(props.Limits[4:8]))
 
 	if err := b.createDevice(); err != nil {
 		return nil, err
@@ -552,8 +577,8 @@ func (b *Backend) shaderModule(code []byte) (uint64, error) {
 	return mod, nil
 }
 
-// initSink wires the Sink callbacks. Text stays nil: glyph raster is the
-// software path's, and Capabilities reports it honestly.
+// initSink wires the Sink callbacks. Text is the software glyph atlas
+// uploaded as a texture, exactly as the GL backend does it.
 func (b *Backend) initSink() {
 	b.sink = gpu.Sink{
 		BeginFrame: b.beginFrame,
@@ -566,7 +591,12 @@ func (b *Backend) initSink() {
 		Image:      b.drawImage,
 		EndFrame:   b.endFrame,
 	}
-	b.caps = gpu.Capabilities{Text: false, Images: true, Lines: true, Points: true, Triangles: true}
+	if b.textAvail {
+		b.sink.Text = b.drawText
+	}
+	b.caps = gpu.Capabilities{
+		Text: b.textAvail, Images: true, Lines: true, Points: true, Triangles: true,
+	}
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
@@ -1140,6 +1170,83 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
 }
 
+// drawText uploads the software glyph atlas mask as a premultiplied texture.
+func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
+	if b.closed || b.err != nil || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
+		return
+	}
+	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
+	e := b.texts[k]
+	if e == nil {
+		e = b.makeText(k)
+		if e == nil {
+			return
+		}
+	}
+	// snap like the software pen so nearest sampling maps texels 1:1.
+	qx := float32(math.Floor(float64(x)+0.5)) - float32(e.ox)
+	qy := float32(math.Floor(float64(y)+0.5)) - float32(e.oy)
+	b.batch.TexturedQuad(
+		[4]float32{qx, qy, float32(e.w), float32(e.h)},
+		[4]float32{0, 0, 1, 1}, rgba, e.slot)
+}
+
+// makeText rasterizes one string with gpu.PrepareText and uploads its mask.
+func (b *Backend) makeText(k textKey) *textEntry {
+	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
+	mask, w, h, ox, oy, ok := run.Mask()
+	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+		return nil
+	}
+	data := make([]byte, w*h*4)
+	for i, cov := range mask {
+		data[4*i+0] = cov
+		data[4*i+1] = cov
+		data[4*i+2] = cov
+		data[4*i+3] = cov
+	}
+	tex, err := b.newTexture(w, h, true)
+	if err != nil {
+		b.err = err
+		return nil
+	}
+	b.markDirty(tex, data)
+	e := &textEntry{slot: b.addTexture(tex), w: w, h: h, ox: ox, oy: oy}
+	b.texts[k] = e
+	b.textOrder = append(b.textOrder, k)
+	if len(b.textOrder) > b.maxTex {
+		b.evictText()
+	}
+	return e
+}
+
+// evictText drops the oldest glyph run after the frame that may reference it.
+func (b *Backend) evictText() {
+	if len(b.textOrder) == 0 {
+		return
+	}
+	k := b.textOrder[0]
+	b.textOrder = b.textOrder[1:]
+	e := b.texts[k]
+	if e == nil {
+		return
+	}
+	delete(b.texts, k)
+	b.retire(e.slot)
+}
+
+// retire releases a texture slot after the in-flight frame has finished.
+func (b *Backend) retire(slot int) {
+	if slot < 0 || slot >= len(b.textures) {
+		return
+	}
+	if t := b.textures[slot]; t != nil {
+		b.textures[slot] = nil
+		b.pending = append(b.pending, t)
+		b.freeNext = append(b.freeNext, slot)
+	}
+}
+
 // imageSlot returns the cached draw slot of a pixmap, uploading it when
 // new or volatile.
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
@@ -1204,11 +1311,7 @@ func (b *Backend) evictImage() {
 		return
 	}
 	delete(b.images, k)
-	if t := b.textures[i]; t != nil {
-		b.textures[i] = nil
-		b.pending = append(b.pending, t)
-		b.freeNext = append(b.freeNext, i)
-	}
+	b.retire(i)
 }
 
 // pixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
@@ -1381,6 +1484,7 @@ func (b *Backend) dispose() {
 	}
 	b.textures = nil
 	b.images = nil
+	b.texts = nil
 	b.sink = gpu.Sink{}
 }
 

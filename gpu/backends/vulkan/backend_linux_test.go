@@ -48,6 +48,8 @@ func parityScene(s *gpu.Sink) {
 	s.Image(30, 36, 8, 8, img, nil, 1, gpu.ImageNearest)
 	s.Image(40, 38, 8, 8, img, nil, 0.5, gpu.ImageNearest)
 
+	// fractional pen: the software path rounds, the atlas path snaps to match.
+	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
 	s.EndFrame()
 }
 
@@ -62,7 +64,8 @@ func TestHeadlessParity(t *testing.T) {
 	require.True(t, back.Capabilities().Triangles)
 	require.True(t, back.Capabilities().Lines)
 	require.True(t, back.Capabilities().Points)
-	require.False(t, back.Capabilities().Text, "text stays on the software path")
+	require.True(t, back.Capabilities().Text, "the software glyph atlas is built in")
+	require.NotNil(t, back.Sink().Text)
 
 	parityScene(back.Sink())
 	got := make([]uint32, parityW*parityH)
@@ -119,6 +122,24 @@ func TestHeadlessParity(t *testing.T) {
 	require.Greater(t, vkN, 30)
 	require.Greater(t, swN, 30)
 	require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
+
+	// The glyph run must actually land, and land where the software pen put it.
+	vkText, swText := countBright(got, parityW, 4, 52, 44, 64), countBright(want, parityW, 4, 52, 44, 64)
+	t.Logf("text coverage vk=%d sw=%d", vkText, swText)
+	require.Greater(t, swText, 20, "software text reference coverage")
+	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
+}
+
+// TestNoTextCapability checks the honest text flag without pixels; a device
+// failure still skips like the parity test.
+func TestNoTextCapability(t *testing.T) {
+	back, err := NewWithConfig(Config{NoText: true})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	require.False(t, back.Capabilities().Text)
+	require.Nil(t, back.Sink().Text, "no text callback when text is off")
 }
 
 // TestFramesResize renders frames of different sizes through one backend:
@@ -314,6 +335,20 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 			abs(int(v>>8&0xFF)-int(rgb>>8&0xFF)) <= tol &&
 			abs(int(v&0xFF)-int(rgb&0xFF)) <= tol {
 			n++
+		}
+	}
+	return n
+}
+
+// countBright counts pixels above mid-grey in a box.
+func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			v := px[y*w+x]
+			if v>>16&0xFF > 64 && v>>8&0xFF > 64 && v&0xFF > 64 {
+				n++
+			}
 		}
 	}
 	return n

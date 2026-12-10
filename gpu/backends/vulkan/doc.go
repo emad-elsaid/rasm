@@ -1,12 +1,16 @@
-// Package vulkan is a headless Vulkan presenter of the gpu.Sink stream.
+// Package vulkan is a Vulkan presenter of the gpu.Sink stream.
 //
-// Phase H3 spike: the loader is purego, the device is headless and the frame
-// is read back through vkCmdCopyImageToBuffer2. There is no window, swapchain
-// or surface, so it runs on a machine without a display and inside tests.
+// Phase H3: the loader is purego and frames render into an offscreen RGBA8
+// image that is read back through vkCmdCopyImageToBuffer2. There is no
+// surface or swapchain yet, so it runs on a machine without a display and
+// inside tests.
 //
 // Geometry comes from webgl's frame Builder, the same one the native GL
-// backend consumes: interleaved pixels and premultiplied RGBA. Text stays on
-// the software path until the glyph atlas lands, and Capabilities says so.
+// backend consumes: interleaved pixels and premultiplied RGBA. Text uses the
+// same software glyph atlas as the GL backend: gpu.PrepareText lays out the
+// run, its coverage mask is uploaded as a premultiplied texture and drawn as
+// a snapped textured quad. Capabilities.Text reports whether that path is
+// available (Config.NoText disables it).
 //
 // Two driver facts shaped this file. First, the Vulkan 1.0 copy entry points
 // are unusable on Mesa 26.3.1 (ANV): vkCmdCopyBufferToImage faults inside

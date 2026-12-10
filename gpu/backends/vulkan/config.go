@@ -39,7 +39,12 @@ type Config struct {
 	// Width and Height size the offscreen target before the first frame.
 	Width, Height int
 
-	// MaxTextures bounds the image texture cache. Zero uses
+	// NoText disables the software-glyph text path. Capabilities.Text is
+	// then false and the Text callback stays nil, so the stream skips text
+	// instead of silently dropping it.
+	NoText bool
+
+	// MaxTextures bounds each texture cache (images, text). Zero uses
 	// defaultMaxTextures.
 	MaxTextures int
 }
