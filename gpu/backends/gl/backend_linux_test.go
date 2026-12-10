@@ -419,3 +419,39 @@ func TestGlyphAtlasChurn(t *testing.T) {
 	require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
 	require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
 }
+
+// TestMeshTextureUpdate uploads the same texture id again after an update
+// and evicts through more textures than the cache holds.
+func TestMeshTextureUpdate(t *testing.T) {
+	back, err := NewWithConfig(Config{MaxTextures: 3})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	tex := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+	defer gpu.TextureFree(tex)
+	draw := func() uint32 {
+		s := back.Sink()
+		s.BeginFrame(16, 16)
+		s.ClearRect(0, 0, 16, 16, [4]float32{0, 0, 0, 1})
+		v := []gpu.MeshVertex{
+			{X: 0, Y: 0, U: 0, V: 0, Col: 0xFFFFFFFF},
+			{X: 16, Y: 0, U: 1, V: 0, Col: 0xFFFFFFFF},
+			{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
+			{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
+		}
+		for i := 0; i < 5; i++ {
+			other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
+			s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
+			gpu.TextureFree(other)
+		}
+		s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
+		s.EndFrame()
+		px := make([]uint32, 16*16)
+		require.NoError(t, back.ReadFrame(px))
+		return px[8*16+8] & 0xFFFFFF
+	}
+	require.Equal(t, uint32(0xFF0000), draw())
+	require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
+	require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
+}
