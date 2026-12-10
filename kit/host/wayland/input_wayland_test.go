@@ -1,0 +1,174 @@
+//go:build linux && !js
+
+// Wayland input mapping through the protocol handlers.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"testing"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/stretchr/testify/require"
+)
+
+type inputRecorder struct {
+	move, press, release, wheel, key, keyUp int
+	text                                    string
+	keysym                                  string
+	touch                                   int
+}
+
+func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
+	t.Helper()
+	rec := &inputRecorder{}
+	cls := kit.NewClassFromFuncs(&kit.Funcs{
+		Name:  "wl-input-recorder",
+		Flags: kit.ClsInteractive,
+		Press: func(*kit.Node, *kit.InputEvent) int { rec.press++; return 1 },
+		Release: func(*kit.Node, *kit.InputEvent) int {
+			rec.release++
+			return 1
+		},
+		Move: func(*kit.Node, *kit.InputEvent) int { rec.move++; return 1 },
+		Wheel: func(_ *kit.Node, e *kit.InputEvent) int {
+			rec.wheel++
+			return 1
+		},
+		Key: func(_ *kit.Node, e *kit.InputEvent) int {
+			rec.key++
+			rec.text, rec.keysym = e.Text, e.Keysym
+			return 1
+		},
+	})
+	root := kit.NewNode("column")
+	n := kit.NewNodeOfClass(cls)
+	root.Add(n)
+	ctx := kit.NewContext(root)
+	ctx.WinW, ctx.WinH = 64, 64
+	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
+	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+	win, err := NewWindow("input test", ctx, 64, 64)
+	require.NoError(t, err)
+	t.Cleanup(win.Free)
+	win.Show()
+	win.RenderNow()
+	// the frame's layout is the one the pointer hits
+	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+	ctx.Focus = n
+	return win, rec
+}
+
+func TestWaylandPointerLive(t *testing.T) {
+	liveHost(t)
+	t.Setenv("BUI_UI_SCALE", "1")
+	win, rec := newInputWindow(t)
+
+	h := win.host
+	h.pointerEnter(wl.PointerEnterEvent{Serial: 7, Surface: win.surface, SurfaceX: 8, SurfaceY: 6})
+	require.Same(t, win, h.pointerWin)
+	require.Equal(t, float64(8), h.px)
+	require.Equal(t, float64(6), h.py)
+	require.Greater(t, rec.move, 0)
+
+	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 20, SurfaceY: 22})
+	require.Equal(t, 20, int(h.px))
+	require.Equal(t, 22, int(h.py))
+
+	h.pointerButton(wl.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
+	require.Equal(t, kit.Button1, h.buttons)
+	require.Greater(t, rec.press, 0)
+	h.pointerButton(wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)})
+	require.Zero(t, h.buttons)
+	require.Greater(t, rec.release, 0)
+
+	h.pointerAxis(wl.PointerAxisEvent{Axis: uint32(wl.PointerAxisVerticalScroll), Value: -10})
+	require.Greater(t, rec.wheel, 0)
+
+	h.pointerLeave(wl.PointerLeaveEvent{Surface: win.surface})
+	require.Nil(t, h.pointerWin)
+}
+
+func TestWaylandKeyboardLive(t *testing.T) {
+	liveHost(t)
+	t.Setenv("BUI_UI_SCALE", "1")
+	win, rec := newInputWindow(t)
+	h := win.host
+
+	deadline := time.Now().Add(2 * time.Second)
+	for h.xkbState == nil && time.Now().Before(deadline) {
+		win.Pump()
+		time.Sleep(2 * time.Millisecond)
+	}
+	require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
+
+	h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
+	require.Same(t, win, h.keyboardWin)
+
+	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
+	require.Equal(t, 1, rec.key)
+	require.Equal(t, "a", rec.text)
+	require.Equal(t, "a", rec.keysym)
+	if h.repeatRate > 0 {
+		require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
+	}
+	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+	require.Zero(t, h.repeatKey, "the release stops repeat")
+
+	h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
+	require.NotZero(t, h.modsNow()&kit.Shift)
+	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
+	require.Equal(t, "A", rec.text)
+	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+
+	h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
+	require.Nil(t, h.keyboardWin)
+	require.Zero(t, h.repeatKey)
+}
+
+func TestWaylandTouchHandlersLive(t *testing.T) {
+	liveHost(t)
+	t.Setenv("BUI_UI_SCALE", "1")
+	win, _ := newInputWindow(t)
+	h := win.host
+
+	h.touchDown(wl.TouchDownEvent{Serial: 1, Time: 100, Surface: win.surface, Id: 0, X: 10, Y: 12})
+	require.NotNil(t, h.contactFind(0))
+	h.touchMotion(wl.TouchMotionEvent{Time: 110, Id: 0, X: 20, Y: 24})
+	c := h.contactFind(0)
+	require.NotNil(t, c)
+	require.Equal(t, float64(20), c.x)
+	h.touchUp(wl.TouchUpEvent{Serial: 2, Time: 120, Id: 0})
+	require.Nil(t, h.contactFind(0))
+
+	// a cancelled contact frees its slot
+	h.touchDown(wl.TouchDownEvent{Serial: 3, Time: 130, Surface: win.surface, Id: 1, X: 5, Y: 5})
+	require.NotNil(t, h.contactFind(1))
+	h.contactsCancel(win)
+	require.Nil(t, h.contactFind(1))
+}
+
+func TestContactsCancelOnlyOneWindow(t *testing.T) {
+	h := &hostState{}
+	a := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true}
+	b := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true}
+	h.contacts[0] = Contact{win: a, id: 1}
+	h.contacts[1] = Contact{win: b, id: 2}
+	h.contactsCancel(a)
+	require.Nil(t, h.contacts[0].win)
+	require.Same(t, b, h.contacts[1].win)
+}
+
+func TestAcceptMimePrefersText(t *testing.T) {
+	h := &hostState{}
+	offer := &wl.DataOffer{}
+	h.pendingOffer = offer
+	h.acceptMime(offer, "image/png")
+	require.Empty(t, h.offerMime)
+	h.acceptMime(offer, "UTF8_STRING")
+	require.Equal(t, "UTF8_STRING", h.offerMime)
+	h.acceptMime(offer, "text/plain")
+	require.Equal(t, "UTF8_STRING", h.offerMime, "the first text mime wins, as the C")
+}
