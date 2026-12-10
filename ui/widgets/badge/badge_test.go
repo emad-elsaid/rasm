@@ -58,6 +58,14 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	require.True(t, found, "the badge is in the accessibility tree")
 }
 
+func TestBadgeRegister(t *testing.T) {
+	reg := kit.NewRegistry()
+	badge.Register(reg)
+	badge.Register(nil)
+	require.NotNil(t, reg.Class("badge"))
+	require.NotNil(t, reg.NewNode("badge"))
+}
+
 func TestBadgeSharedOptions(t *testing.T) {
 	fixed := badge.Badge("fixed", badge.Opts{Opts: ui.Opts{Fixed: true}})
 	weighted := badge.Badge("weighted", badge.Opts{Opts: ui.Opts{Weight: 2}})

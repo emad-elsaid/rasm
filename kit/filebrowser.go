@@ -1005,9 +1005,6 @@ var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 // the X11 connection failed).
 var ErrNoHost = errors.New("no window host")
 
-// FileDialog is BK_file_dialog: run a browser in its own window until it is
-// answered. count is -1 when no window host exists, 0 cancelled, or the
-// number of chosen paths.
 // FilePicker is the native or host-provided file dialog seam.
 type FilePicker interface {
 	Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) (paths []string, count int, err error)
@@ -1024,6 +1021,9 @@ func (f FilePickerFunc) Pick(title string, mode FBMode, dir, file string, filter
 // Picker is the process-wide file dialog implementation.
 var Picker FilePicker = FilePickerFunc(FileDialog)
 
+// FileDialog is BK_file_dialog: run a browser in its own window until it is
+// answered. count is -1 when no window host exists, 0 cancelled, or the
+// number of chosen paths.
 func FileDialog(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 	if !Supported() {
 		return nil, -1, ErrNoHost

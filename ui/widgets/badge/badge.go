@@ -89,7 +89,9 @@ var badgeClass = kit.NewClass(badgeBehaviour{}, kit.ClassMeta{Name: "badge", A11
 
 // Register adds the badge class to reg.
 func Register(reg *kit.Registry) {
-	reg.Register(badgeClass)
+	if reg != nil {
+		reg.Register(badgeClass)
+	}
 }
 
 func init() {

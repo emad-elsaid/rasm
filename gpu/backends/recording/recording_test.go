@@ -10,6 +10,13 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/recording"
 )
 
+func TestCapabilities(t *testing.T) {
+	c := recording.New().Capabilities()
+	require.True(t, c.Triangles)
+	require.True(t, c.Text)
+	require.True(t, c.Images)
+}
+
 func TestRecordedSequence(t *testing.T) {
 	const W, H = 64, 48
 	col := [4]float32{1, 0.5, 0.25, 1}
