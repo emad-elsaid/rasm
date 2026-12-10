@@ -45,6 +45,14 @@ func swatchRGB(n *Node) [3]float32 {
 	return [3]float32{n.Color[0], n.Color[1], n.Color[2]}
 }
 
+// enumSegmentOf reads a segment rect through the class's a11y item hook.
+func enumSegmentOf(t *testing.T, n *Node, i int) Rect {
+	t.Helper()
+	var a A11yNode
+	require.True(t, n.Class.A11yItem(n, i, &a))
+	return R(int(a.X), int(a.Y), int(a.W), int(a.H))
+}
+
 func TestPickerConstructionAndParts(t *testing.T) {
 	sw := NewNode("swatch")
 	sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
@@ -57,7 +65,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.False(t, p.square)
 	require.Equal(t, hsvCircleClass, p.area.Class)
 	require.Equal(t, valueStripClass, p.strip.Class)
-	require.Equal(t, pickerEnumClass, p.tabs.Class)
+	require.Equal(t, ClassFind("enum"), p.tabs.Class)
 	require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.tabs.Items.V)
 	require.InDelta(t, 1, p.tabs.Value, 0) // HSV
 	require.Equal(t, "Hex", p.hex.Label)
@@ -297,7 +305,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 		[]string{p.sl[0].Label, p.sl[1].Label, p.sl[2].Label})
 
 	// click the RGB tab (the first segment)
-	rgbSeg := testRD.pickerEnumSegment(p.tabs, 0)
+	rgbSeg := enumSegmentOf(t, p.tabs, 0)
 	ctx.Press(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
 	ctx.Release(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
 	require.InDelta(t, 0, p.tabs.Value, 0)
@@ -318,7 +326,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 	require.InDelta(t, 0, sw.Color[2], 1e-5)
 
 	// the HSV tab brings back the HSV labels and values
-	hsvSeg := testRD.pickerEnumSegment(p.tabs, 1)
+	hsvSeg := enumSegmentOf(t, p.tabs, 1)
 	ctx.Press(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
 	ctx.Release(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
 	require.InDelta(t, 1, p.tabs.Value, 0)
@@ -328,7 +336,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 	require.InDelta(t, 1, p.sl[1].Value, 1e-6)
 
 	// HSL tab: the labels switch too, and the values round trip
-	hslSeg := testRD.pickerEnumSegment(p.tabs, 2)
+	hslSeg := enumSegmentOf(t, p.tabs, 2)
 	ctx.Press(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
 	ctx.Release(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
 	require.InDelta(t, 2, p.tabs.Value, 0)

@@ -5,6 +5,7 @@ package menus
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 
@@ -75,7 +76,7 @@ func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
 	}
-	kit.SetMenubuttonItems(n, menuSpec(items))
+	picker.SetMenubuttonItems(n, menuSpec(items))
 	return n
 }
 

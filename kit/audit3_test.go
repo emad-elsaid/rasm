@@ -18,6 +18,15 @@ func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
 	require.False(t, ImageTick())
 }
 
+func pickerRig(t *testing.T) (*Context, *Node) {
+	t.Helper()
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 320, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
+	return ctx, root
+}
+
 func TestSetThemeEmptyIsUnknown(t *testing.T) {
 	require.ErrorIs(t, SetTheme(""), ErrUnknownTheme)
 }
