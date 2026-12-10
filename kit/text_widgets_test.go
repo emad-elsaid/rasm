@@ -341,14 +341,14 @@ func TestTextFieldWalkWraps(t *testing.T) {
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 	ctx.Layout()
-	beginEdit(a, "a", false)
-	editNext(a, 1)
+	BeginEdit(a, "a", false)
+	EditNext(a, 1)
 	require.Equal(t, b, ctx.Focus)
 	// Tab from the last field wraps to the first
-	editNext(b, 1)
+	EditNext(b, 1)
 	require.Equal(t, a, ctx.Focus)
 	// Shift+Tab from the first wraps to the last
-	editNext(a, -1)
+	EditNext(a, -1)
 	require.Equal(t, b, ctx.Focus)
 }
 

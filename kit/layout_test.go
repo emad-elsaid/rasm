@@ -39,18 +39,18 @@ func TestColumnLayout(t *testing.T) {
 	require.Equal(t, 200, b.W)
 
 	// the aligned stack rounds only the ends
-	setPropNum(col, "align", 1)
+	SetPropNum(col, "align", 1)
 	testRD.columnArrange(col)
 	require.Equal(t, CnrTL|CnrTR, a.Corners)
 	require.Equal(t, CnrBL|CnrBR, b.Corners)
-	setPropNum(col, "align", 0)
+	SetPropNum(col, "align", 0)
 }
 
 func TestRowLayoutWeights(t *testing.T) {
 	row := NewNode("row")
 	a, b := labelNode("A"), labelNode("B")
-	setPropNum(a, "weight", 3)
-	setPropNum(b, "weight", 1)
+	SetPropNum(a, "weight", 3)
+	SetPropNum(b, "weight", 1)
 	row.Add(a)
 	row.Add(b)
 	row.X, row.Y = 0, 0
@@ -66,7 +66,7 @@ func TestRowLayoutWeights(t *testing.T) {
 func TestFillSharesSpareHeight(t *testing.T) {
 	col := NewNode("column")
 	filler := NewNode("column")
-	setPropNum(filler, "fill", 1)
+	SetPropNum(filler, "fill", 1)
 	plain := labelNode("plain")
 	col.Add(filler)
 	col.Add(plain)
@@ -101,7 +101,7 @@ func TestEpochRemeasure(t *testing.T) {
 	n := labelNode("short")
 	w1, _ := Natural(n, testRD)
 	// the setter stales; a raw field write would not, in the C too
-	require.True(t, setPropStr(n, "text", "a much longer label text here"))
+	require.True(t, SetPropStr(n, "text", "a much longer label text here"))
 	require.Zero(t, n.NatGen)
 	w2, _ := Natural(n, testRD)
 	require.Greater(t, w2, w1)
@@ -198,7 +198,7 @@ func TestKitRenderSmoke(t *testing.T) {
 	testRD.ClipReset(300, 200)
 
 	root := NewNode("column")
-	setPropNum(root, "padding", 8)
+	SetPropNum(root, "padding", 8)
 	t1 := labelNode("Hello kit")
 	t2 := labelNode("from pure Go")
 	root.Add(t1)
@@ -296,7 +296,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	DrawTree(sep, testRD)
 	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
-	setPropNum(sep, "line", 1)
+	SetPropNum(sep, "line", 1)
 	DrawTree(sep, testRD)
 	require.NotZero(t, pxAt(r, 20, 4)) // the faint line
 }
@@ -304,7 +304,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 func TestThemeSwitchArrangesEverything(t *testing.T) {
 	r := gpu.NewRaster(200, 100)
 	root := NewNode("column")
-	setPropNum(root, "padding", 4)
+	SetPropNum(root, "padding", 4)
 	lbl := labelNode("hi")
 	root.Add(lbl)
 	ctx := NewContext(root)

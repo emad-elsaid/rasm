@@ -7,7 +7,7 @@ package kit
 
 func scrollBarW() int {
 	// V2D_SCROLL_WIDTH: 0.45 units + 2 px
-	return iround(0.45*float32(Unit()) + 2*Px())
+	return IRound(0.45*float32(Unit()) + 2*Px())
 }
 
 func (rd *Renderer) scrollContentH(n *Node) int {
@@ -34,7 +34,7 @@ func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 }
 
 func (rd *Renderer) scrollArrange(n *Node) {
-	n.Scroll = clampi(n.Scroll, 0, rd.scrollMax(n))
+	n.Scroll = ClampI(n.Scroll, 0, rd.scrollMax(n))
 	if len(n.Kids) > 0 {
 		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), max(n.H, rd.scrollContentH(n)), rd)
 	}
@@ -62,7 +62,7 @@ func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
 }
 
 func (rd *Renderer) scrollSet(n *Node, v int) {
-	v = clampi(v, 0, rd.scrollMax(n))
+	v = ClampI(v, 0, rd.scrollMax(n))
 	if v != n.Scroll {
 		n.Scroll = v
 		relayout(n)
@@ -70,18 +70,18 @@ func (rd *Renderer) scrollSet(n *Node, v int) {
 }
 
 func scrollPress(n *Node, e *InputEvent) int {
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	ty, th := rd.scrollThumb(n)
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
 		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / max(1, float32(n.H)-th)
-		rd.scrollSet(n, int(clampf(frac, 0, 1)*float32(rd.scrollMax(n))))
+		rd.scrollSet(n, int(ClampF(frac, 0, 1)*float32(rd.scrollMax(n))))
 	}
 	n.DragStart = float64(n.Scroll)
 	return 1
 }
 
 func scrollDrag(n *Node, e *InputEvent) int {
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	_, th := rd.scrollThumb(n)
 	span := max(1, float32(n.H)-th)
 	rd.scrollSet(n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
@@ -92,7 +92,7 @@ func scrollWheel(n *Node, e *InputEvent) int {
 	if e.Mods&Ctrl != 0 {
 		return 0
 	}
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	old := n.Scroll
 	px := e.WheelY // BK_scroll_px: the exact distance, else a step
 	step := e.Delta * Unit() * 2
@@ -135,7 +135,7 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 func sbVertical(n *Node) bool { return n.Flags&NFVertical != 0 }
 
 func (rd *Renderer) sbMeasure(n *Node) (int, int) {
-	thick := max(8, iround(0.5*float32(Unit())))
+	thick := max(8, IRound(0.5*float32(Unit())))
 	if sbVertical(n) {
 		return thick, 2 * Unit()
 	}
@@ -159,12 +159,12 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	if v {
 		length = track.H()
 	}
-	minThumb := min(length, iround(0.6*float32(Unit())))
+	minThumb := min(length, IRound(0.6*float32(Unit())))
 	a := int(n.Value * float64(length))
 	b := int(n.Factor * float64(length))
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
-		a = clampi(mid-minThumb/2, 0, length-minThumb)
+		a = ClampI(mid-minThumb/2, 0, length-minThumb)
 		b = a + minThumb
 	}
 	if v {
@@ -177,7 +177,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 
 func sbMoveto(n *Node, first float64) {
 	span := n.Factor - n.Value
-	emit(n, EvScroll, nil, 0, clampd(first, 0, 1-span))
+	Emit(n, EvScroll, nil, 0, ClampD(first, 0, 1-span))
 }
 
 func sbPress(n *Node, e *InputEvent) int {
@@ -199,7 +199,7 @@ func sbPress(n *Node, e *InputEvent) int {
 			base = track.Ymin
 		}
 		span := n.Factor - n.Value
-		n.DragStart = clampd(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
+		n.DragStart = ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
 		sbMoveto(n, n.DragStart)
 	}
 	return 1
@@ -216,7 +216,7 @@ func sbDrag(n *Node, e *InputEvent) int {
 }
 
 func sbWheel(n *Node, e *InputEvent) int {
-	emit(n, EvScroll, nil, 1, float64(-e.Delta))
+	Emit(n, EvScroll, nil, 1, float64(-e.Delta))
 	return 1
 }
 
@@ -240,7 +240,7 @@ func ScrollbarSetNum(n *Node, key string, v float64) bool {
 	if key != "first" && key != "last" {
 		return false
 	}
-	v = clampd(v, 0, 1)
+	v = ClampD(v, 0, 1)
 	if key == "first" {
 		if n.Value != v {
 			n.Value = v
@@ -366,3 +366,27 @@ func init() {
 }
 
 var tabsClass *Class
+
+// Tabs: the tabs as items, and a reader picking one.
+func a11yTabsItem(n *Node, i int, r *A11yNode) bool {
+	if i >= len(n.Items.V) {
+		return false
+	}
+	tx, tw := RendererOf(n).tabGeom(n, i)
+	r.Role = RoleTab
+	r.Name = n.Items.V[i]
+	r.Flags = A11ySelectable | A11yClickable
+	if i == n.Current {
+		r.Flags |= A11ySelected
+	}
+	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH())
+	return true
+}
+
+func a11yTabsDo(n *Node, item, action int) int {
+	if item < 0 || action != A11yClick {
+		return 0
+	}
+	tabsSelect(n, item)
+	return 1
+}

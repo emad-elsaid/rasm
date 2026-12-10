@@ -52,9 +52,9 @@ func (rd *Renderer) labelDraw(n *Node) {
 	if !n.Enabled() {
 		c[3] /= 2
 	}
-	r := n.nodeRect()
+	r := NodeRect(n)
 	if nodeImageRef(n) != nil {
-		rd.nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		rd.nodeImageDraw(n, r, AlphaOr(n, 1, 0.5))
 		if n.Text == "" {
 			return
 		}
@@ -96,7 +96,7 @@ func (rd *Renderer) separatorDraw(n *Node) {
 	if n.Flags&NFLine == 0 {
 		return
 	}
-	r := n.nodeRect()
+	r := NodeRect(n)
 	c := RGBAAlpha(ActiveTheme().Text, 0.15)
 	if n.Flags&NFVertical != 0 {
 		rd.FillF(float32(r.Xmin)+float32(r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
@@ -115,16 +115,16 @@ func (separatorBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
 }
 func (separatorBehaviour) Draw(rd *Renderer, n *Node) { rd.separatorDraw(n) }
 
-var separatorClass = NewClass(separatorBehaviour{}, ClassMeta{Name: "separator"})
+var separatorClass = NewClass(separatorBehaviour{}, ClassMeta{Name: "separator", Caps: CapSeparator})
 
 // boxInit is box_init.
-func boxInit(n *Node) { n.Padding = iround(0.3 * float32(Unit())) }
+func boxInit(n *Node) { n.Padding = IRound(0.3 * float32(Unit())) }
 
 // boxDraw is box_draw: bk_widget_box, which clamps the corners and applies
 // the theme's BorderExtra and emboss options.
 func (rd *Renderer) boxDraw(n *Node) {
 	w := ActiveTheme().Box
-	rd.WidgetBox(&w, n.nodeRect(), n.Corners, nil)
+	rd.WidgetBox(&w, NodeRect(n), n.Corners, nil)
 }
 
 // boxBehaviour is the box class: a column that draws a frame.

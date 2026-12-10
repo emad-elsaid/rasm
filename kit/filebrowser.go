@@ -267,7 +267,7 @@ var fbKeymapTable = []struct {
 func fbKeymap(f *fileBrowser, e *InputEvent) int {
 	mods := e.Mods & (Ctrl | Alt)
 	for _, k := range fbKeymapTable {
-		if mods == k.mods && keysymIs(e.Keysym, k.keysym) {
+		if mods == k.mods && KeysymIs(e.Keysym, k.keysym) {
 			k.fn(f, e.Mods)
 			return 1
 		}
@@ -325,14 +325,14 @@ func fbBuildHeader(f *fileBrowser) {
 var fbCategoryTitles = [FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"}
 
 func fbBuildSide(f *fileBrowser) {
-	f.side = fbPart(f.self, columnClass)
+	f.side = fbPart(f.self, ColumnClass())
 	f.side.Padding = int(fbMargin * float32(Unit()))
 	f.side.Spacing = int(0.2 * float32(Unit()))
 	for c := 0; c < FBCatNum; c++ {
-		panel := fbPart(f.side, panelClass)
+		panel := fbPart(f.side, PanelClass())
 		panel.Text = fbCategoryTitles[c]
 		f.panels[c] = panel
-		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), panelBody(panel))
+		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), PanelBody(panel))
 	}
 }
 
@@ -421,7 +421,7 @@ func (rd *Renderer) fbArrangeAligned(row []*Node, x, y, size int) int {
 }
 
 func fbBarH() int {
-	return iround(fbBarScale*float32(Unit())) + 2*int(fbMargin*float32(Unit()))
+	return IRound(fbBarScale*float32(Unit())) + 2*int(fbMargin*float32(Unit()))
 }
 
 // fbArrangeHeader is FILEBROWSER_PT_directory_path.
@@ -429,7 +429,7 @@ func (rd *Renderer) fbArrangeHeader(f *fileBrowser, x, y, w int) {
 	u := float32(Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
-	bh := iround(fbBarScale * u)
+	bh := IRound(fbBarScale * u)
 	by := y + margin
 	searchW := min(int(fbSearchMaxW*u), max(int(fbSearchMinW*u), w/5))
 	left := x + margin
@@ -449,7 +449,7 @@ func (rd *Renderer) fbArrangeExec(f *fileBrowser, x, y, w int) {
 	u := float32(Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
-	bh := iround(fbBarScale * u)
+	bh := IRound(fbBarScale * u)
 	by := y + margin
 	execW := rd.fbNaturalAtLeast(f.bExec, int(fbButtonMinW*u))
 	cancelW := rd.fbNaturalAtLeast(f.bCancel, int(fbButtonMinW*u))
@@ -603,15 +603,15 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 		}
 	case "filter":
 		if f.filterDD != nil {
-			f.filterDD.Value = float64(clampi(int(v), 0, max(0, len(f.filters)-1)))
+			f.filterDD.Value = float64(ClampI(int(v), 0, max(0, len(f.filters)-1)))
 			invalidate(f.filterDD)
 		}
 	case "sort":
-		f.sort = FBSort(clampi(int(v), int(FBSortAlpha), int(FBSortSize)))
+		f.sort = FBSort(ClampI(int(v), int(FBSortAlpha), int(FBSortSize)))
 	case "invert":
 		f.invert = v != 0
 	case "mode":
-		f.mode = FBMode(clampi(int(v), int(FBModeOpen), int(FBModeDirectory)))
+		f.mode = FBMode(ClampI(int(v), int(FBModeOpen), int(FBModeDirectory)))
 		fbUpdateExec(f)
 		relayout(f.self)
 	default:
@@ -748,7 +748,7 @@ func fbNavigate(f *fileBrowser, dirIn string, history bool) {
 		f.list.Hot = -1
 	}
 	fbUpdateParts(f)
-	emit(f.self, EvChange, nil, 0, 0)
+	Emit(f.self, EvChange, nil, 0, 0)
 }
 
 func fbGoParent(f *fileBrowser) {
@@ -857,7 +857,7 @@ func fbFinish(f *fileBrowser, state FBState) {
 		fbAddRecent(f, f.dir)
 		fbWriteBookmarks(f)
 	}
-	emit(f.self, EvSubmit, nil, float64(state), 0)
+	Emit(f.self, EvSubmit, nil, float64(state), 0)
 }
 
 func fbChoose(f *fileBrowser, paths []string) {
@@ -1032,16 +1032,16 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	if fb == nil {
 		return nil, -1, ErrNoHost
 	}
-	setPropNum(fb, "mode", float64(mode))
-	setPropNum(fb, "multiple", btof(multiple))
+	SetPropNum(fb, "mode", float64(mode))
+	SetPropNum(fb, "multiple", btof(multiple))
 	if len(filters) > 0 {
-		setPropStrs(fb, "filters", filters)
+		SetPropStrs(fb, "filters", filters)
 	}
 	if dir != "" {
-		setPropStr(fb, "dir", dir)
+		SetPropStr(fb, "dir", dir)
 	}
 	if file != "" {
-		setPropStr(fb, "file", file)
+		SetPropStr(fb, "file", file)
 	}
 	f := fileBrowserOf(fb)
 	ctx := NewContext(fb)
@@ -1049,8 +1049,8 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 	if t == "" {
 		t = fbDialogTitles[f.mode] // the clamped mode, as the C reads FB(fb)->mode
 	}
-	w := int(getPropNum(fb, "dialog_width"))
-	h := int(getPropNum(fb, "dialog_height"))
+	w := int(GetPropNum(fb, "dialog_width"))
+	h := int(GetPropNum(fb, "dialog_height"))
 	win, err := NewWindow(ctx, t, w, h)
 	if err != nil {
 		ctx.Free()

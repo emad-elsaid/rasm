@@ -51,7 +51,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	ctx.Raster = r
 	ImageTick() // the C polls/tick images before the frame; waiters are damaged
 	if !AnimHostClock() {
-		AnimTick(nowSeconds()) // BK_anim_tick when the kit owns the clock
+		AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)
@@ -200,13 +200,13 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	if contentH <= 0 {
 		return track, Rect{}
 	}
-	scroll = clampi(scroll, 0, contentH)
+	scroll = ClampI(scroll, 0, contentH)
 	thumbMin := 30 * settingsNow().scale
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 	if t1-t0 < thumbMin {
-		t1 = clampf(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
-		t0 = clampf(t0, float32(top), float32(top+viewH)-thumbMin)
+		t1 = ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
+		t0 = ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
 	}
 	return track, R(track.Xmin, int(t0), sw, int(t1-t0))
 }
@@ -254,7 +254,7 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 	} else if x > track.Xmax {
 		dx = x - track.Xmax
 	}
-	alpha := 1 - clampf(float32(dx)/(26*settingsNow().scale), 0, 1)
+	alpha := 1 - ClampF(float32(dx)/(26*settingsNow().scale), 0, 1)
 	if y < top {
 		alpha = 0
 	}
@@ -264,6 +264,6 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 	}
 	full := int(0.45*float32(Unit())+2*Px()) + Unit()
 	ctx.ScrollAlpha = a
-	ctx.dirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
+	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
 	return 1
 }

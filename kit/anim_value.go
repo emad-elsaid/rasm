@@ -324,7 +324,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 		}
 	}
 	for c := 0; c < 4; c++ {
-		rgba[c] = clampf(rgba[c], 0.0, 1.0)
+		rgba[c] = ClampF(rgba[c], 0.0, 1.0)
 	}
 	return true
 }

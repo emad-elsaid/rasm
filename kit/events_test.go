@@ -28,7 +28,7 @@ func TestNodeOnReceivesTypedChange(t *testing.T) {
 			got = c
 		}
 	}
-	ctx.emit(n, EvChange, nil, 3, 0.5)
+	ctx.Emit(n, EvChange, nil, 3, 0.5)
 	require.Same(t, n, got.N)
 	require.Equal(t, float64(3), got.A)
 	require.Equal(t, 0.5, got.B)
@@ -43,7 +43,7 @@ func TestToggleCarriesColumnAndItem(t *testing.T) {
 			got = te
 		}
 	}
-	ctx.emit(n, EvToggle, item, -1, 1)
+	ctx.Emit(n, EvToggle, item, -1, 1)
 	require.Equal(t, -1, got.Column, "a pin or expand is column -1")
 	require.True(t, got.On)
 	require.Equal(t, item, got.Item)
@@ -59,10 +59,10 @@ func TestContextOnReceivesCallables(t *testing.T) {
 			}
 		}
 	}
-	ctx.emit(nil, EvCall, func() { called++ }, 0, 0)
+	ctx.Emit(nil, EvCall, func() { called++ }, 0, 0)
 	require.Equal(t, 1, called)
 	// a callable emitted with a node is still context-level
-	ctx.emit(n, EvCall, func() { called++ }, 0, 0)
+	ctx.Emit(n, EvCall, func() { called++ }, 0, 0)
 	require.Equal(t, 2, called)
 }
 
@@ -72,8 +72,8 @@ func TestTapSeesEveryEvent(t *testing.T) {
 	ctx.Tap = func(e Event) { kinds = append(kinds, e.EventKind()) }
 	n.On = func(Event) {}
 	ctx.On = func(Event) {}
-	ctx.emit(n, EvClick, nil, 0, 0)
-	ctx.emit(nil, EvCall, func() {}, 0, 0)
+	ctx.Emit(n, EvClick, nil, 0, 0)
+	ctx.Emit(nil, EvCall, func() {}, 0, 0)
 	require.Equal(t, []EventKind{EvClick, EvCall}, kinds)
 }
 
@@ -81,10 +81,10 @@ func TestEventsOffStopsDelivery(t *testing.T) {
 	ctx, n := eventRig()
 	calls := 0
 	n.On = func(Event) { calls++ }
-	ctx.emit(n, EvClick, nil, 0, 0)
+	ctx.Emit(n, EvClick, nil, 0, 0)
 	require.Equal(t, 1, calls)
 	ctx.Events = false
-	ctx.emit(n, EvClick, nil, 0, 0)
+	ctx.Emit(n, EvClick, nil, 0, 0)
 	require.Equal(t, 1, calls)
 }
 

@@ -11,17 +11,17 @@ type Color [4]float32
 
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
 func (c Color) RGBA() (r, g, b, a uint32) {
-	af := clampf(c[3], 0, 1)
+	af := ClampF(c[3], 0, 1)
 	a = uint32(af*0xffff + 0.5)
-	r = uint32(clampf(c[0], 0, 1)*af*0xffff + 0.5)
-	g = uint32(clampf(c[1], 0, 1)*af*0xffff + 0.5)
-	b = uint32(clampf(c[2], 0, 1)*af*0xffff + 0.5)
+	r = uint32(ClampF(c[0], 0, 1)*af*0xffff + 0.5)
+	g = uint32(ClampF(c[1], 0, 1)*af*0xffff + 0.5)
+	b = uint32(ClampF(c[2], 0, 1)*af*0xffff + 0.5)
 	return
 }
 
 // NRGBA is the straight-alpha 8-bit form.
 func (c Color) NRGBA() color.NRGBA {
-	f := func(v float32) uint8 { return uint8(clampf(v, 0, 1)*255 + 0.5) }
+	f := func(v float32) uint8 { return uint8(ClampF(v, 0, 1)*255 + 0.5) }
 	return color.NRGBA{R: f(c[0]), G: f(c[1]), B: f(c[2]), A: f(c[3])}
 }
 
@@ -36,6 +36,6 @@ func ColorOf(c color.Color) Color {
 
 // WithAlpha returns c with a new alpha.
 func (c Color) WithAlpha(a float32) Color {
-	c[3] = clampf(a, 0, 1)
+	c[3] = ClampF(a, 0, 1)
 	return c
 }

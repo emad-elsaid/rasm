@@ -101,7 +101,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 	if float32(size) <= snapUnits[2] {
 		for i := 0; i < 3; i++ {
 			testSize := int(snapUnits[i])
-			testDiff := abs(testSize - size)
+			testDiff := AbsInt(testSize - size)
 			if testDiff < bestDiff {
 				bestSize = testSize
 				bestDiff = testDiff
@@ -149,7 +149,7 @@ var gRegionTypes = [RgnNum]regionTypeDef{
 }
 
 func regionTypeInfo(typ int) *regionTypeDef {
-	return &gRegionTypes[clampi(typ, 0, RgnNum-1)]
+	return &gRegionTypes[ClampI(typ, 0, RgnNum-1)]
 }
 
 func regionTypeFromName(name string) int {
@@ -168,10 +168,10 @@ func regionIsHeaderAny(typ int) bool {
 // regionImplicitType is region_implicit_type: the region type a kit
 // class has without saying.
 func regionImplicitType(n *Node) int {
-	if sameClass(n, areaheaderClass) {
+	if n.Class.Has(CapAreaHeader) {
 		return RgnHeader
 	}
-	if sameClass(n, sidebarClass) {
+	if n.Class.Has(CapSidebar) {
 		return RgnUI
 	}
 	return RgnWindow
@@ -195,7 +195,7 @@ func regionEnsure(n *Node) *Region {
 
 // regionOf is region_of: nil when the node is not a region child of an area.
 func regionOf(n *Node) *Region {
-	if n.Parent == nil || !sameClass(n.Parent, areaClass) {
+	if n.Parent == nil || !n.Parent.Class.Has(CapArea) {
 		return nil
 	}
 	r := n.Rgn
@@ -224,7 +224,7 @@ func areaRegionFind(areaNode *Node, typ int) *Node {
 
 // areaSpace is area_space: the screen, or the lone area.
 func areaSpace(areaNode *Node) *Node {
-	if areaNode.Parent != nil && sameClass(areaNode.Parent, screenClass) {
+	if areaNode.Parent != nil && areaNode.Parent.Class.Has(CapScreen) {
 		return areaNode.Parent
 	}
 	return areaNode
@@ -606,7 +606,7 @@ func areaAzoneInit(screenNode *Node, area *areaData) {
 	for i := 0; i < 4; i++ {
 		az := azoneAdd(area, azoneArea)
 		if az != nil {
-			az.Rect = newRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
+			az.Rect = NewRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
 				int(coords[i][3]))
 		}
 	}
@@ -618,7 +618,7 @@ func fullscreenAzoneInit(area *areaData, region *Region) {
 		return
 	}
 	fade := int(6.5 * float32(Unit())) // AZONEFADEOUT
-	az.Rect = newRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
+	az.Rect = NewRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
 		region.WinRct.Ymax-fade, region.WinRct.Ymax)
 }
 
@@ -636,13 +636,13 @@ func regionAzoneEdge(az *aZone, region *Region) {
 	w := &region.WinRct
 	switch az.Edge {
 	case aeTopToBottomRight:
-		az.Rect = newRct(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
+		az.Rect = NewRct(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
 	case aeBottomToTopLeft:
-		az.Rect = newRct(w.Xmin, w.Xmax, w.Ymin-padIn, w.Ymin+padOut)
+		az.Rect = NewRct(w.Xmin, w.Xmax, w.Ymin-padIn, w.Ymin+padOut)
 	case aeLeftToTopRight:
-		az.Rect = newRct(w.Xmin-padOut, w.Xmin+padIn, w.Ymin, w.Ymax)
+		az.Rect = NewRct(w.Xmin-padOut, w.Xmin+padIn, w.Ymin, w.Ymax)
 	case aeRightToTopLeft:
-		az.Rect = newRct(w.Xmax-padIn, w.Xmax+padOut, w.Ymin, w.Ymax)
+		az.Rect = NewRct(w.Xmax-padIn, w.Xmax+padOut, w.Ymin, w.Ymax)
 	}
 }
 
@@ -660,21 +660,21 @@ func regionAzoneTabPlus(area *areaData, az *aZone, region *Region) {
 		if w.Ymax == area.totrct.Ymin {
 			add = 1
 		}
-		az.Rect = newRct(
+		az.Rect = NewRct(
 			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Xmax)-edgeOffset*tabSizeX),
 			w.Ymax-px, int(float32(w.Ymax-add)+tabSizeY))
 	case aeBottomToTopLeft:
-		az.Rect = newRct(
+		az.Rect = NewRct(
 			int(float32(w.Xmax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Xmax)-edgeOffset*tabSizeX),
 			int(float32(w.Ymin)-tabSizeY), w.Ymin+px)
 	case aeLeftToTopRight:
-		az.Rect = newRct(int(float32(w.Xmin)-tabSizeY), w.Xmin+px,
+		az.Rect = NewRct(int(float32(w.Xmin)-tabSizeY), w.Xmin+px,
 			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Ymax)-edgeOffset*tabSizeX))
 	case aeRightToTopLeft:
-		az.Rect = newRct(w.Xmax-px, int(float32(w.Xmax)+tabSizeY),
+		az.Rect = NewRct(w.Xmax-px, int(float32(w.Xmax)+tabSizeY),
 			int(float32(w.Ymax)-(edgeOffset+1)*tabSizeX),
 			int(float32(w.Ymax)-edgeOffset*tabSizeX))
 	}
@@ -735,7 +735,7 @@ func areaActionzoneFindXY(area *areaData, x, y int) *aZone {
 		if az.Rect.IsectPt(x, y) {
 			if az.Type == azoneFullscreen {
 				// fullscreen_click_rcti_init: only the corner icon takes the click
-				click := newRct(az.Rect.Xmax-Unit(), az.Rect.Xmax,
+				click := NewRct(az.Rect.Xmax-Unit(), az.Rect.Xmax,
 					az.Rect.Ymax-Unit(), az.Rect.Ymax)
 				if !click.IsectPt(x, y) {
 					continue
@@ -841,9 +841,9 @@ func regionChanged(areaNode *Node, regionNode *Node) {
 		size = region.SizeX
 	}
 	screenNode := areaScreen(areaNode) // first: a resize handler may close the area
-	emit(regionNode, EvResize, nil, float64(size), boolFloat(regionIsHidden(region)))
+	Emit(regionNode, EvResize, nil, float64(size), boolFloat(regionIsHidden(region)))
 	if screenNode != nil {
-		emit(screenNode, EvChange, nil, 0, 0)
+		Emit(screenNode, EvChange, nil, 0, 0)
 	}
 }
 

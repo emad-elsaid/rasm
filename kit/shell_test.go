@@ -75,7 +75,7 @@ func TestTrayAndNotifyUnsupported(t *testing.T) {
 	require.Equal(t, "tooltip", tray.tooltip)
 	require.False(t, TraySetMenu(tray, []MenuItem{{Text: "Open"}, {Text: "-"}}))
 	require.Len(t, tray.menu, 2)
-	menuSpecFree(tray.menu)
+	MenuSpecFree(tray.menu)
 
 	require.Zero(t, ShellNotify("title", "body", ""))
 	require.Zero(t, ShellNotify("", "", ""))

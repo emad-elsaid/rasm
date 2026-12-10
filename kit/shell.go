@@ -114,8 +114,8 @@ func TraySetMenu(t *Tray, items []MenuItem) bool {
 	if t == nil {
 		return false
 	}
-	menuSpecFree(t.menu)
-	t.menu = menuSpecCopy(items)
+	MenuSpecFree(t.menu)
+	t.menu = MenuSpecCopy(items)
 	return false
 }
 
@@ -138,7 +138,7 @@ func WindowSetProgress(win *Window, state int, value float32) bool {
 	if value != value { // NaN: 0, as the C
 		value = 0
 	}
-	value = clampf(value, 0, 1)
+	value = ClampF(value, 0, 1)
 	if ShellFeatures()&ShellFeatureProgress == 0 {
 		return false
 	}

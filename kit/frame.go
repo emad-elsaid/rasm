@@ -217,7 +217,7 @@ func frameFree(n *Node) { n.Ext = nil }
 
 // FrameGridWeight is BK_frame_grid_weight.
 func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int) {
-	if !sameClass(n, frameClass) || index < 0 || index >= gridMax {
+	if !SameClass(n, frameClass) || index < 0 || index >= gridMax {
 		return
 	}
 	d := n.Ext.(*frameData)
@@ -233,7 +233,7 @@ func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int
 
 func frameHeaderH(n *Node) int {
 	if n.Text != "" {
-		return iround(1.25 * float32(Unit()))
+		return IRound(1.25 * float32(Unit()))
 	}
 	return 0
 }
@@ -335,7 +335,7 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 			if g.Expand != 0 {
 				fh += rd.yExpansion(n, i, ch)
 			}
-			fh = clampi(fh, 0, ch)
+			fh = ClampI(fh, 0, ch)
 			fx = cx
 			if g.Side == 0 {
 				fy = cy
@@ -350,7 +350,7 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 			if g.Expand != 0 {
 				fw += rd.xExpansion(n, i, cw)
 			}
-			fw = clampi(fw, 0, cw)
+			fw = ClampI(fw, 0, cw)
 			fy = cy
 			if g.Side == 2 {
 				fx = cx
@@ -384,9 +384,9 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 				continue
 			}
 			g := c.Geom
-			c0, r0 := clampi(g.Column, 0, gridMax-1), clampi(g.Row, 0, gridMax-1)
-			cs := clampi(g.Columnspan, 1, gridMax-c0)
-			rs := clampi(g.Rowspan, 1, gridMax-r0)
+			c0, r0 := ClampI(g.Column, 0, gridMax-1), ClampI(g.Row, 0, gridMax-1)
+			cs := ClampI(g.Columnspan, 1, gridMax-c0)
+			rs := ClampI(g.Rowspan, 1, gridMax-r0)
 			ncols = max(ncols, c0+cs)
 			nrows = max(nrows, r0+rs)
 			cw, ch := rd.childReq(c)
@@ -490,7 +490,7 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 			continue
 		}
 		g := c.Geom
-		c0, r0 := clampi(g.Column, 0, gridMax-1), clampi(g.Row, 0, gridMax-1)
+		c0, r0 := ClampI(g.Column, 0, gridMax-1), ClampI(g.Row, 0, gridMax-1)
 		c1, r1 := min(nc, c0+g.Columnspan), min(nr, r0+g.Rowspan)
 		cx, cy := colx[c0]+g.Padx[0], rowy[r0]+g.Pady[0]
 		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
@@ -670,7 +670,7 @@ func (rd *Renderer) radioMeasure(n *Node) (int, int) {
 }
 
 func (rd *Renderer) radioDraw(n *Node) {
-	r := n.nodeRect()
+	r := NodeRect(n)
 	st := 0
 	if !n.Enabled() {
 		st = STDisabled
@@ -850,7 +850,7 @@ func citemAssign(c *cItem, item *CanvasItem) {
 	c.it.Pixmap = nil
 	nf := 0
 	if (item.Type == ItemEffect || item.Type == ItemPass) && len(item.EffectFloats) > 0 {
-		nf = clampi(item.NEffectFloats, 0, len(item.EffectFloats))
+		nf = ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
 	if nf > 0 {
 		c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
@@ -998,8 +998,8 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 	}
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
-	x0 := max(n.X, int(floorf(ox+b[0])))
-	y0 := max(n.Y, int(floorf(oy+b[1])))
+	x0 := max(n.X, int(FloorF(ox+b[0])))
+	y0 := max(n.Y, int(FloorF(oy+b[1])))
 	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
 	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
 	if x1 > x0 && y1 > y0 {
@@ -1009,12 +1009,12 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 			canvasDamageAll(n)
 			return
 		}
-		ctx.dirtyRect(R(x0, y0, x1-x0, y1-y0))
+		ctx.DirtyRect(R(x0, y0, x1-x0, y1-y0))
 	}
 }
 
 func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
-	if !sameClass(n, canvasClass) {
+	if !SameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)
@@ -1034,10 +1034,10 @@ func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
 }
 
 // CanvasSetItem is BK_canvas_set_item: insert or replace by id.
-func CanvasSetItem(n *Node, item *CanvasItem) { nodeRD(n).canvasStore(n, item, true) }
+func CanvasSetItem(n *Node, item *CanvasItem) { RendererOf(n).canvasStore(n, item, true) }
 
 // CanvasAddItem is BK_canvas_add_item: no id lookup.
-func CanvasAddItem(n *Node, item *CanvasItem) { nodeRD(n).canvasStore(n, item, false) }
+func CanvasAddItem(n *Node, item *CanvasItem) { RendererOf(n).canvasStore(n, item, false) }
 
 // citemImageSame replaces citem_image_same. The C compares the source
 // file's path; Go has no src decoding (ARCHITECTURE deviation 40), so a
@@ -1073,12 +1073,12 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 // CanvasPutItem is BK_canvas_put_item: overwrite at index (index == count
 // appends), then truncate.
 func CanvasPutItem(n *Node, index int, item *CanvasItem) {
-	if !sameClass(n, canvasClass) {
+	if !SameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)
-	rd := nodeRD(n)
-	index = clampi(index, 0, len(d.items))
+	rd := RendererOf(n)
+	index = ClampI(index, 0, len(d.items))
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
 	} else if canvasAllDamaged(n) {
@@ -1095,11 +1095,11 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 
 // CanvasTruncate is BK_canvas_truncate.
 func CanvasTruncate(n *Node, count int) {
-	if !sameClass(n, canvasClass) {
+	if !SameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	for i := max(0, count); i < len(d.items); i++ {
 		rd.canvasDamage(n, &d.items[i])
 	}
@@ -1118,7 +1118,7 @@ func CanvasTruncate(n *Node, count int) {
 // CanvasDelete is BK_canvas_delete; id < 0 drops all.
 func CanvasDelete(n *Node, id int) {
 	d := canvasOf(n)
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	if id < 0 {
 		d.items = d.items[:0]
 		d.idxValid = false
@@ -1155,7 +1155,7 @@ func CanvasRaise(n *Node, id int, toTop bool) {
 		d.items[0] = tmp
 	}
 	d.idxValid = false
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	if toTop {
 		rd.canvasDamage(n, &d.items[len(d.items)-1])
 	} else {
@@ -1179,7 +1179,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 }
 
 func citemImageAlpha(it *CanvasItem) float32 {
-	return 1 - clampf(it.Fade, 0, 1)
+	return 1 - ClampF(it.Fade, 0, 1)
 }
 
 func (rd *Renderer) citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
@@ -1333,7 +1333,7 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		var x, y float32
 		textItemOrigin(it, p, ox, oy, size, tw, &x, &y)
 		r.SetFont(it.Family, it.TextFlags)
-		r.DrawText(floorf(x+0.5), floorf(y+0.5), it.Text, size, c)
+		r.DrawText(FloorF(x+0.5), FloorF(y+0.5), it.Text, size, c)
 	case ItemEffect, ItemImage:
 		var b [4]float32
 		if rd.citemImageResolve(ci, ox, oy, &b) {
@@ -1368,7 +1368,7 @@ func (rd *Renderer) canvasDraw(n *Node) {
 			continue // entirely outside the region being redrawn
 		}
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
-			rd.ClipPush(int(floorf(ox+it.Clip[0])), int(floorf(oy+it.Clip[1])),
+			rd.ClipPush(int(FloorF(ox+it.Clip[0])), int(FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
 			rd.canvasItemDraw(ci, ox, oy)
 			rd.ClipPop()
@@ -1404,7 +1404,7 @@ func canvasHit(n *Node, x, y int) *Node {
 	}
 	px := float32(x - (n.X - n.ScrollX))
 	py := float32(y - (n.Y - n.Scroll))
-	rd := nodeRD(n)
+	rd := RendererOf(n)
 	for i := len(d.items) - 1; i >= 0; i-- {
 		it := &d.items[i].it
 		var b [4]float32
@@ -1444,7 +1444,7 @@ func (canvasBehaviour) Arrange(rd *Renderer, n *Node) { rd.canvasArrange(n) }
 func (canvasBehaviour) Draw(rd *Renderer, n *Node)    { rd.canvasDraw(n) }
 func (canvasBehaviour) Hit(n *Node, x, y int) *Node   { return canvasHit(n, x, y) }
 
-var canvasClass = NewClass(canvasBehaviour{}, ClassMeta{})
+var canvasClass = NewClass(canvasBehaviour{}, ClassMeta{Caps: CapCanvas})
 
 func init() {
 	RegisterClass(frameClass)

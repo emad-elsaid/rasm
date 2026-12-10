@@ -15,9 +15,9 @@ const (
 	tipMaxWidth = 600
 )
 
-// ctxRenderer is a context's frame renderer; a fresh one measures before
+// CtxRenderer is a context's frame renderer; a fresh one measures before
 // the first frame has begun.
-func ctxRenderer(ctx *Context) *Renderer {
+func CtxRenderer(ctx *Context) *Renderer {
 	if ctx != nil && ctx.RD != nil {
 		return ctx.RD
 	}
@@ -129,12 +129,12 @@ func TooltipRect(ctx *Context, r *Rect) {
 		*r = Rect{}
 		return
 	}
-	rd := ctxRenderer(ctx)
+	rd := CtxRenderer(ctx)
 	var fontw float32
 	fonth := rd.tooltipText(ctx, nil, &fontw)
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
-	br := ctx.TipNode.nodeRect()
+	br := NodeRect(ctx.TipNode)
 	initX := float32(ctx.TipX)
 	initY := float32(br.Ymax) + 6*settingsNow().scale
 	tw := int(fontw + padX + 0.5)
@@ -168,7 +168,7 @@ func (ctx *Context) openPopupTooltip() {
 	ctx.TipSerial++
 	if ctx.TipShown != 0 {
 		ctx.TipShown = 0
-		ctx.dirtyRect(ctx.TipRect)
+		ctx.DirtyRect(ctx.TipRect)
 	}
 }
 

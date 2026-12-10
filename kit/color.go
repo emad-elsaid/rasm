@@ -20,9 +20,9 @@ func hsvToRGB(h, s, v float32) (r, g, b float32) {
 	nr := fAbs(h*6-3) - 1
 	ng := 2 - fAbs(h*6-2)
 	nb := 2 - fAbs(h*6-4)
-	nr = clampf(nr, 0, 1)
-	nb = clampf(nb, 0, 1)
-	ng = clampf(ng, 0, 1)
+	nr = ClampF(nr, 0, 1)
+	nb = ClampF(nb, 0, 1)
+	ng = ClampF(ng, 0, 1)
 	return ((nr-1)*s + 1) * v, ((ng-1)*s + 1) * v, ((nb-1)*s + 1) * v
 }
 
@@ -48,7 +48,7 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 
 // hsvRGBA is hsv_rgba: the wrapped hue to an opaque color.
 func hsvRGBA(h, s, v float32) [4]float32 {
-	r, g, b := hsvToRGB(h-floorf(h), s, v)
+	r, g, b := hsvToRGB(h-FloorF(h), s, v)
 	return [4]float32{r, g, b, 1}
 }
 
@@ -84,7 +84,7 @@ func pickerRGBA(p *colorPickerData) [4]float32 {
 func pickerSync(picker *Node) {
 	p := colorPickerOf(picker)
 	rgba := pickerRGBA(p)
-	mode := clampi(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+	mode := ClampI(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 	var vals [3]float32
 	names := [3][3]string{{"R", "G", "B"}, {"H", "S", "V"}, {"H", "S", "L"}}
 	switch mode {
@@ -111,21 +111,21 @@ func pickerSync(picker *Node) {
 
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
-	n := iround(v * 255)
+	n := IRound(v * 255)
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }
 
 func pickerApply(picker *Node) {
 	p := colorPickerOf(picker)
-	setPropColor(p.swatch, "set_value", pickerRGBA(p))
+	SetPropColor(p.swatch, "set_value", pickerRGBA(p))
 	pickerSync(picker)
 }
 
 func pickerSetHSV(picker *Node, h, s, v float32) {
 	p := colorPickerOf(picker)
 	p.hsv[0] = h
-	p.hsv[1] = clampf(s, 0, 1)
-	p.hsv[2] = clampf(v, 0, 1)
+	p.hsv[1] = ClampF(s, 0, 1)
+	p.hsv[2] = ClampF(v, 0, 1)
 	pickerApply(picker)
 }
 
@@ -184,12 +184,12 @@ func pickerDropperClicked(button *Node, data *Node) {
 	}
 }
 
-func pickerAreaH() int { return iround(7.5 * float32(Unit())) }
+func pickerAreaH() int { return IRound(7.5 * float32(Unit())) }
 
 func (rd *Renderer) pickerMeasure(n *Node) (int, int) {
 	p := colorPickerOf(n)
 	uu := Unit()
-	pad := 2 * iround(0.2*float32(uu))
+	pad := 2 * IRound(0.2*float32(uu))
 	rows := 5
 	if p.swatch.Flags&NFAlpha != 0 {
 		rows++
@@ -204,7 +204,7 @@ func (rd *Renderer) pickerMeasure(n *Node) (int, int) {
 func (rd *Renderer) pickerArrange(n *Node) {
 	p := colorPickerOf(n)
 	uu := Unit()
-	pad := 2 * iround(0.2*float32(uu))
+	pad := 2 * IRound(0.2*float32(uu))
 	iw := n.W - 2*pad
 	y := n.Y + pad
 	ah := pickerAreaH()
@@ -214,8 +214,8 @@ func (rd *Renderer) pickerArrange(n *Node) {
 		Arrange(p.strip, n.X+pad, y, iw, int(0.8*float32(uu)), rd)
 		y += int(0.8 * float32(uu))
 	} else {
-		sw := iround(0.9 * float32(uu))
-		gap := iround(0.5 * float32(uu))
+		sw := IRound(0.9 * float32(uu))
+		gap := IRound(0.5 * float32(uu))
 		Arrange(p.area, n.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
 		Arrange(p.strip, n.X+pad+iw-sw, y, sw, ah, rd)
 		y += ah
@@ -336,7 +336,7 @@ func cAtoi(s string) int {
 
 // PickerPart is BK_picker_part.
 func PickerPart(picker *Node, name string) *Node {
-	if picker == nil || !sameClass(picker, colorPickerClass) {
+	if picker == nil || !SameClass(picker, colorPickerClass) {
 		return nil
 	}
 	p := colorPickerOf(picker)
@@ -421,7 +421,7 @@ func partDrag(n *Node, e *InputEvent) int {
 		dx := float32(e.X) - cx
 		dy := cy - float32(e.Y)
 		hue := float32(math.Atan2(float64(dx), float64(dy)))/(2*math.Pi) + 0.5
-		hue -= floorf(hue)
+		hue -= FloorF(hue)
 		dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / max(1, r)
 		pickerSetHSV(picker, hue, min(1, dist), p.hsv[2])
 	case hsvSquareClass:
@@ -429,7 +429,7 @@ func partDrag(n *Node, e *InputEvent) int {
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 		pickerSetHSV(picker, p.hsv[0], s, v)
 	case hueStripClass:
-		h := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+		h := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 		pickerSetHSV(picker, h, p.hsv[1], p.hsv[2])
 	default:
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
@@ -461,7 +461,7 @@ func (rd *Renderer) hsvCircleDraw(n *Node) {
 	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(rd.Theme.Regular.Outline))
 	/* hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang)) */
 	ang := 2*float32(math.Pi)*p.hsv[0] + float32(math.Pi/2)
-	rad := clampf(p.hsv[1], 0, 1) * r
+	rad := ClampF(p.hsv[1], 0, 1) * r
 	rd.hsvCursor(cx+float32(math.Cos(float64(-ang)))*rad,
 		cy-float32(math.Sin(float64(-ang)))*rad, n)
 }
@@ -491,8 +491,8 @@ func (rd *Renderer) hueStripDraw(n *Node) {
 	for i := 0; i < 6; i++ {
 		a := hsvRGBA(float32(i)/6, 1, 1)
 		b := hsvRGBA(float32(i+1)/6, 1, 1)
-		x0 := iround(float32(n.X) + float32(i)*seg)
-		x1 := iround(float32(n.X) + float32(i+1)*seg)
+		x0 := IRound(float32(n.X) + float32(i)*seg)
+		x1 := IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
 	rd.outlineRect(n)

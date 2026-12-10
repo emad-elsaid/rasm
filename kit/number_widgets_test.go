@@ -76,33 +76,33 @@ func TestNumberSnap(t *testing.T) {
 	integer := NewNode("number")
 	integer.Flags |= NFInteger
 	integer.Vmin, integer.Vmax = -100, 100
-	require.InDelta(t, 20.0, snap(integer, 27, Ctrl), 1e-12)
-	require.InDelta(t, 0.0, snap(integer, 27, Ctrl|Shift), 1e-12)
+	require.InDelta(t, 20.0, Snap(integer, 27, Ctrl), 1e-12)
+	require.InDelta(t, 0.0, Snap(integer, 27, Ctrl|Shift), 1e-12)
 
 	float := NewNode("number")
 	float.Vmin, float.Vmax = 0, 1
-	require.InDelta(t, 0.4, snap(float, 0.37, Ctrl), 1e-12)
-	require.InDelta(t, 0.37, snap(float, 0.37, Ctrl|Shift), 1e-12)
+	require.InDelta(t, 0.4, Snap(float, 0.37, Ctrl), 1e-12)
+	require.InDelta(t, 0.37, Snap(float, 0.37, Ctrl|Shift), 1e-12)
 	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
-	require.InDelta(t, 1.04, snap(float, 1.04, Ctrl), 1e-12, "a limit never snaps")
+	require.InDelta(t, 1.04, Snap(float, 1.04, Ctrl), 1e-12, "a limit never snaps")
 
 	wide := NewNode("number")
 	wide.Vmin, wide.Vmax = 0, 100
-	require.InDelta(t, 37.0, snap(wide, 37.4, Ctrl), 1e-12, "unbounded floats snap as 20 wide")
+	require.InDelta(t, 37.0, Snap(wide, 37.4, Ctrl), 1e-12, "unbounded floats snap as 20 wide")
 
 	deg := NewNode("number")
 	deg.Vmin, deg.Vmax = 0, 360
 	deg.Suffix = "°"
-	require.InDelta(t, 40.0, snap(deg, 37.4, Ctrl), 1e-12, "degrees keep their range")
+	require.InDelta(t, 40.0, Snap(deg, 37.4, Ctrl), 1e-12, "degrees keep their range")
 
 	slider := NewNode("slider")
-	require.InDelta(t, 0.4, snap(slider, 0.374, Ctrl), 1e-12)
-	require.InDelta(t, 0.37, snap(slider, 0.374, Ctrl|Shift), 1e-12)
+	require.InDelta(t, 0.4, Snap(slider, 0.374, Ctrl), 1e-12)
+	require.InDelta(t, 0.37, Snap(slider, 0.374, Ctrl|Shift), 1e-12)
 	slider.Vmin, slider.Vmax = 0, 100
-	require.InDelta(t, 40.0, snap(slider, 37.44, Ctrl), 1e-12)
-	require.InDelta(t, 37.0, snap(slider, 37.44, Ctrl|Shift), 1e-12)
+	require.InDelta(t, 40.0, Snap(slider, 37.44, Ctrl), 1e-12)
+	require.InDelta(t, 37.0, Snap(slider, 37.44, Ctrl|Shift), 1e-12)
 
-	require.InDelta(t, 0.374, snap(float, 0.374, 0), 1e-12, "no Ctrl, no snap")
+	require.InDelta(t, 0.374, Snap(float, 0.374, 0), 1e-12, "no Ctrl, no snap")
 }
 
 func TestNumberDragPastLimits(t *testing.T) {

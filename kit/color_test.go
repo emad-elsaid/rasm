@@ -399,7 +399,7 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	r := int(p >> 16 & 0xff)
 	g := int(p >> 8 & 0xff)
 	b := int(p & 0xff)
-	return abs(r-int(c[0])) <= d && abs(g-int(c[1])) <= d && abs(b-int(c[2])) <= d
+	return AbsInt(r-int(c[0])) <= d && AbsInt(g-int(c[1])) <= d && AbsInt(b-int(c[2])) <= d
 }
 
 func TestPickerCircleStripAndSliderPixels(t *testing.T) {

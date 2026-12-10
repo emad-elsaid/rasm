@@ -399,8 +399,8 @@ func (rd *Renderer) screenDrawSplitPreview(screenNode *Node, area *areaData, dir
 	whole := rect
 	x := (1-factor)*rect.Xmin + factor*rect.Xmax
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
-	x = clampf(x, rect.Xmin, rect.Xmax)
-	y = clampf(y, rect.Ymin, rect.Ymax)
+	x = ClampF(x, rect.Xmin, rect.Xmax)
+	y = ClampF(y, rect.Ymin, rect.Ymax)
 	halfLineWidth := float32(uBorderWidth) * settingsNow().scale
 
 	// Outlined rectangle to left/below the split position.
@@ -521,7 +521,7 @@ func (rd *Renderer) areaDrawRegionsBack(areaNode *Node) {
 	}
 	for _, c := range areaNode.Kids {
 		region := regionOf(c)
-		if c.W <= 0 || c.H <= 0 || sameClass(c, areaheaderClass) || sameClass(c, sidebarClass) {
+		if c.W <= 0 || c.H <= 0 || c.Class.Has(CapAreaHeader) || c.Class.Has(CapSidebar) {
 			continue // hidden, or a region class that draws its own background
 		}
 		if region != nil && region.Overlap {

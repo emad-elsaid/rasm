@@ -70,7 +70,7 @@ func TestHitAtAndLinkFields(t *testing.T) {
 func TestNormalColorKeepsSigns(t *testing.T) {
 	n := NewNode("normal")
 	require.NotNil(t, n)
-	setPropColor(n, "color", [4]float32{-0.5, 1.5, 0.25, 1})
+	SetPropColor(n, "color", [4]float32{-0.5, 1.5, 0.25, 1})
 	require.InDelta(t, -0.5, n.Color[0], 1e-6)
 	require.InDelta(t, 1.5, n.Color[1], 1e-6)
 }

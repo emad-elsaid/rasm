@@ -106,14 +106,14 @@ func TestImeCommitOnEndEdit(t *testing.T) {
 
 func TestImeRejectsNumberAndMasked(t *testing.T) {
 	ctx, n, _ := imeRig(t, "number", "1")
-	beginEdit(n, "1", true)
+	BeginEdit(n, "1", true)
 	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))
 	var st ImeState
 	require.Equal(t, 0, ctx.ImeState(&st))
 	require.Equal(t, 0, st.Enabled)
 
 	ctx, n, _ = imeRig(t, "text", "secret")
-	setPropStr(n, "mask", "*")
+	SetPropStr(n, "mask", "*")
 	ctx.FocusNode(n)
 	require.NotNil(t, n.Edit)
 	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))

@@ -100,7 +100,7 @@ func videoAttempt(v *Video) {
 	v.setState(VideoError)
 }
 
-// videoChanged is the C's changed(): a control asked for a frame.
+// videoChanged is the C's Changed(): a control asked for a frame.
 func videoChanged(v *Video) { videoAttempt(v) }
 
 func (v *Video) setState(state int) {
@@ -159,7 +159,7 @@ func VideoSetRate(v *Video, rate float64) {
 	if v == nil || !(rate > 0) || math.IsInf(rate, 0) {
 		return
 	}
-	v.rate = clampd(rate, 1.0/16.0, 16.0)
+	v.rate = ClampD(rate, 1.0/16.0, 16.0)
 }
 
 // VideoSetLoop is BK_video_set_loop.
@@ -259,7 +259,7 @@ func VideoSetVolume(v *Video, volume float64) {
 	if v == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
 		return
 	}
-	v.volume = float64(clampf(float32(volume), 0, 1))
+	v.volume = float64(ClampF(float32(volume), 0, 1))
 }
 
 // VideoVolume is BK_video_volume.
@@ -319,7 +319,7 @@ func (rd *Renderer) videoMeasure(n *Node) (int, int) {
 	if w, h, ok := nodeImageSize(n); ok {
 		return w, h
 	}
-	return iround(300 * Px()), iround(150 * Px())
+	return IRound(300 * Px()), IRound(150 * Px())
 }
 
 func videoControlsRects(n *Node) (button, scrub, sound Rect, ok bool) {
@@ -353,7 +353,7 @@ func videoFormatTime(t float64) string {
 
 func (rd *Renderer) videoDraw(n *Node) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, 0, box, alphaOr(n, 1, 0.5))
+	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, 0, box, AlphaOr(n, 1, 0.5))
 	rb, rs, ra, ok := videoControlsRects(n)
 	if !ok {
 		return
@@ -382,7 +382,7 @@ func (rd *Renderer) videoDraw(n *Node) {
 	WidgetState(&w, &rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
-		factor = float32(clampd(t/dur, 0, 1))
+		factor = float32(ClampD(t/dur, 0, 1))
 	}
 	rd.WidgetNumslider(&w, &rs, 0, CnrAll, factor)
 	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
@@ -404,7 +404,7 @@ func videoScrubTo(n *Node, x int) {
 	dur := VideoDuration(v)
 	if ok && dur > 0 {
 		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
-		VideoSeek(v, clampd(f, 0, 1)*dur)
+		VideoSeek(v, ClampD(f, 0, 1)*dur)
 	}
 }
 
@@ -456,7 +456,7 @@ func videoRelease(n *Node, _ *InputEvent) int {
 
 func videoKey(n *Node, e *InputEvent) int {
 	v := nodeVideo(n)
-	if v == nil || !v.controls || !keysymIs(e.Keysym, "space") {
+	if v == nil || !v.controls || !KeysymIs(e.Keysym, "space") {
 		return 0
 	}
 	if VideoState(v) == VideoPlaying {
@@ -483,6 +483,7 @@ func (videoBehaviour) Key(n *Node, e *InputEvent) int     { return videoKey(n, e
 var videoClass = NewClass(videoBehaviour{}, ClassMeta{
 	A11yRole: RoleVideo,
 	Flags:    ClsInteractive,
+	Caps:     CapMediaSource,
 })
 
 func init() { RegisterClass(videoClass) }

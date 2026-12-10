@@ -38,11 +38,11 @@ func SpringDefault() Spring {
 
 // SpringBounce is BK_spring_bounce: how bouncy (0 none .. 1) and the time it takes.
 func SpringBounce(bounce, visualDuration float32) Spring {
-	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*clampi(0.05,1,1-bounce)*sqrt(stiffness)
+	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*ClampI(0.05,1,1-bounce)*sqrt(stiffness)
 	s := SpringDefault()
 	root := 2.0 * piD / (maxd(0.01, float64(visualDuration)) * 1.2)
 	s.Stiffness = float32(root * root)
-	s.Damping = float32(2.0 * clampd(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
+	s.Damping = float32(2.0 * ClampD(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
 	return s
 }
 
@@ -55,8 +55,8 @@ func SpringDuration(duration, bounce, velocity, mass float32) Spring {
 	// Motion's findSpring: the frequency whose envelope reaches safe_min at duration, by Newton from 5/duration
 	const safeMin = 0.001
 	v := float64(velocity)
-	ratio := clampd(1.0-float64(bounce), 0.05, 1.0)
-	d := clampd(float64(duration), 0.01, 10.0)
+	ratio := ClampD(1.0-float64(bounce), 0.05, 1.0)
+	d := ClampD(float64(duration), 0.01, 10.0)
 	f := 5.0 / d
 	for i := 0; i < 12; i++ {
 		var env, der float64

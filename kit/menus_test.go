@@ -26,7 +26,7 @@ func menuRig(t *testing.T) (*Context, *Node) {
 }
 
 func TestMenuMeasureAndRows(t *testing.T) {
-	menu := menuNew([]MenuItem{
+	menu := NewMenu([]MenuItem{
 		{Text: "Alpha", Icon: IconsLookup("CHECKMARK"), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
@@ -34,7 +34,7 @@ func TestMenuMeasureAndRows(t *testing.T) {
 	}, "Title", "Beta")
 	w, h := Natural(menu, testRD)
 	u, pad := Unit(), menuPad(menu)
-	require.Equal(t, u+3*u+iround(0.5*float32(u))+2*pad, h)
+	require.Equal(t, u+3*u+IRound(0.5*float32(u))+2*pad, h)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
@@ -42,7 +42,7 @@ func TestMenuMeasureAndRows(t *testing.T) {
 	r0 := MenuRowRect(menu, 0)
 	require.Equal(t, R(10+pad, 20+pad+u, w-2*pad, u), r0)
 	r1 := MenuRowRect(menu, 1)
-	require.Equal(t, iround(0.5*float32(u)), r1.H())
+	require.Equal(t, IRound(0.5*float32(u)), r1.H())
 	require.Equal(t, r0.Ymin+u, r1.Ymin)
 
 	// icons widen the rows' text start; the check row still measures to the title.
@@ -229,7 +229,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.Equal(t, owner.X, menu2.X)
 
 	// a submenu beside the row flips left when it does not fit
-	sub := menuNew(items, "", "")
+	sub := NewMenu(items, "", "")
 	pl := popupPlaceOf(sub)
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
@@ -267,7 +267,7 @@ func TestPieGeometryAndDirectionPick(t *testing.T) {
 	pie := OpenPie(ctx, items, "", placeNone, placeNone)
 	pie.Anim = 1 // no animation: the items are on the radius
 	ctx.Layout()
-	pd := pieDataOf(pie)
+	pd := PieDataOf(pie)
 	require.InDelta(t, float32(220), pd.cx, 0.01) // 100 * scale + 6 units
 	require.InDelta(t, float32(150), pd.cy, 0.01)
 
@@ -301,7 +301,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, MenuRowCount(pie))
 	require.Equal(t, "More", MenuRowText(pie, pieMaxItems-1))
-	require.Len(t, pieDataOf(pie).menu.all[pieMaxItems-1].Sub, 3)
+	require.Len(t, PieDataOf(pie).menu.all[pieMaxItems-1].Sub, 3)
 
 	// numpad 8 is north: the fourth item (W, E, S, N order)
 	ctx.Key("8", "8", 0)
@@ -311,7 +311,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	pie = OpenPie(ctx, items, "", placeNone, placeNone)
 	pie.Anim = 1
 	ctx.Layout()
-	require.Equal(t, byte('i'), pieDataOf(pie).accel[0])
+	require.Equal(t, byte('i'), PieDataOf(pie).accel[0])
 	ctx.Key("i", "i", 0)
 	require.Zero(t, ctx.PopupCount())
 
@@ -320,7 +320,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	pie = OpenPie(ctx, items, "Title", placeNone, placeNone)
 	pie.Anim = 1
 	ctx.Layout()
-	pd := pieDataOf(pie)
+	pd := PieDataOf(pie)
 	require.False(t, pd.clickStyle)
 	require.Equal(t, "q", pd.key)
 	ctx.KeyRelease("q", 0)

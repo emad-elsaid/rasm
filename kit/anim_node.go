@@ -27,7 +27,7 @@ func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
 	}
 	if animNodeIsColor(prop) {
 		*rUnit = UnitColor
-		c, ok := getPropColor(n, k)
+		c, ok := GetPropColor(n, k)
 		if !ok {
 			return 0
 		}
@@ -35,7 +35,7 @@ func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
 		return 4
 	}
 	*rUnit = UnitNone
-	rValue[0] = float32(getPropNum(n, k))
+	rValue[0] = float32(GetPropNum(n, k))
 	return 1
 }
 
@@ -55,9 +55,9 @@ func animNodeSet(obj any, prop int, value []float32, n, unit int) {
 		}
 		var c [4]float32
 		copy(c[:], value[:4])
-		setPropColor(node, k, c)
+		SetPropColor(node, k, c)
 	} else {
-		setPropNum(node, k, float64(value[0]))
+		SetPropNum(node, k, float64(value[0]))
 	}
 }
 
@@ -71,9 +71,9 @@ func AnimNodeHas(node *Node, prop, n int) bool {
 		return false
 	}
 	if n == 4 {
-		_, ok := getPropColor(node, k)
+		_, ok := GetPropColor(node, k)
 		return ok
 	}
 	// a number the node doesn't have can't be read apart from a 0: writing it back tells
-	return setPropNum(node, k, getPropNum(node, k))
+	return SetPropNum(node, k, GetPropNum(node, k))
 }

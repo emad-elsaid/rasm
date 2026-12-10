@@ -295,7 +295,7 @@ func saneDelay(d float64) float64 {
 	if math.IsNaN(d) {
 		return 0.0
 	}
-	return clampd(d, -MaxMotionTime, MaxMotionTime)
+	return ClampD(d, -MaxMotionTime, MaxMotionTime)
 }
 
 // MotionClampRepeat is BK_motion_clamp_repeat.
@@ -465,7 +465,7 @@ func localAt(m *Motion, pt float64) float64 {
 
 func reanchor(m *Motion) {
 	pt := parentTime(m)
-	m.anchorLocal = clampd(localAt(m, pt), 0.0, MotionTotalDuration(m))
+	m.anchorLocal = ClampD(localAt(m, pt), 0.0, MotionTotalDuration(m))
 	m.anchorParent = pt
 }
 
@@ -652,7 +652,7 @@ func trackEval(m *Motion, t *track, it, p float64, out *[4]float32) {
 		u = fk - float32(seg)
 	}
 	if t.eases != nil {
-		u = EaseEval(&t.eases[seg], clampf(u, 0.0, 1.0))
+		u = EaseEval(&t.eases[seg], ClampF(u, 0.0, 1.0))
 	}
 	a := t.values[seg*t.n:]
 	b := t.values[(seg+1)*t.n:]
@@ -768,7 +768,7 @@ func renderTimeline(tl *Motion, it, prevIt float64) {
 // renderMotion renders m at total time T (clamped); force renders even when T is unchanged.
 func renderMotion(m *Motion, T float64, force bool) {
 	total := MotionTotalDuration(m)
-	T = clampd(T, 0.0, total)
+	T = ClampD(T, 0.0, total)
 	if !force && m.rendered && T == m.t {
 		return
 	}
@@ -1424,7 +1424,7 @@ func MotionSeek(m *Motion, time float64) bool {
 	}
 	ensurePlaced(m)
 	m.anchorParent = parentTime(m)
-	m.anchorLocal = clampd(time, 0.0, MotionTotalDuration(m))
+	m.anchorLocal = ClampD(time, 0.0, MotionTotalDuration(m))
 	renderMotion(m, m.anchorLocal, true)
 	return true
 }
@@ -1448,7 +1448,7 @@ func MotionSetProgress(m *Motion, progress float64) bool {
 	}
 	if m != nil {
 		iter := m.iteration
-		it := clampd(progress, 0.0, 1.0) * m.dur
+		it := ClampD(progress, 0.0, 1.0) * m.dur
 		if m.yoyo && iter&1 != 0 {
 			it = m.dur - it
 		}
@@ -1468,7 +1468,7 @@ func MotionSetTotalProgress(m *Motion, progress float64) bool {
 		if total >= never {
 			span = m.dur
 		}
-		MotionSeek(m, clampd(progress, 0.0, 1.0)*span)
+		MotionSeek(m, ClampD(progress, 0.0, 1.0)*span)
 	}
 	return true
 }

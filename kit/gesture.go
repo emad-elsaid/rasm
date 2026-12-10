@@ -38,7 +38,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 		}
 		if n == target && n.Flags&NFEvents != 0 {
 			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
-			emit(n, EvGesture, ref, float64(amount), 0)
+			Emit(n, EvGesture, ref, float64(amount), 0)
 			r = 1
 		}
 		e := ctx.makeEvent(n, x, y, mods)

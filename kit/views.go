@@ -30,7 +30,7 @@ type undoEntry struct {
 
 // nodeText is the C's node_text: the textarea's own text, else Text.
 func nodeText(n *Node) string {
-	if sameClass(n, textareaClass) {
+	if n.Class.Has(CapMultilineInput) {
 		return TextareaText(n)
 	}
 	return n.Text
@@ -99,9 +99,9 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	case UndoNumber:
 		n.SetValue(u.v[slot])
 	case UndoText:
-		if sameClass(n, textareaClass) {
+		if n.Class.Has(CapMultilineInput) {
 			TextareaSetText(n, u.t[slot])
-			emit(n, EvChange, nil, 0, 0)
+			Emit(n, EvChange, nil, 0, 0)
 		} else {
 			n.SetValueString(u.t[slot])
 		}
@@ -192,8 +192,8 @@ func viewOf(n *Node, axis int) (first, vis, total int) {
 // ViewFractions is bk_view_fractions: the visible range as 0..1.
 func ViewFractions(n *Node, axis int) (first, last float32) {
 	f, vis, total := viewOf(n, axis)
-	first = clampf(float32(f)/float32(total), 0, 1)
-	last = clampf(float32(f+vis)/float32(total), 0, 1)
+	first = ClampF(float32(f)/float32(total), 0, 1)
+	last = ClampF(float32(f+vis)/float32(total), 0, 1)
 	return first, last
 }
 
@@ -270,10 +270,10 @@ func (ctx *Context) viewsCheck() {
 	notifyCollect(ctx.Root, &changed)
 	for _, c := range changed { // after the walk: callbacks may edit
 		if c.kind == EvConfigure {
-			emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
+			Emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
 		} else {
-			// the view fractions the host re-reads through getPropNum
-			emit(c.node, EvView, nil, 0, 0)
+			// the view fractions the host re-reads through GetPropNum
+			Emit(c.node, EvView, nil, 0, 0)
 		}
 	}
 }
@@ -364,7 +364,7 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 			invalidate(owner)
 		}
 		// free_popup: only the popover panel's body is borrowed
-		if sameClass(p, pickerPopoverPanelClass) && len(p.Kids) > 0 {
+		if p.Class.Has(CapBorrowedBody) && len(p.Kids) > 0 {
 			body := p.Kids[0]
 			p.Kids = nil
 			body.Parent = owner

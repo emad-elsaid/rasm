@@ -42,11 +42,11 @@ func screenChanged(screenNode *Node) {
 		area := areaOf(screenNode.Kids[i])
 		if area.newPending {
 			area.newPending = false
-			emit(screenNode, EvArea, nil, float64(i), AreaNew)
+			Emit(screenNode, EvArea, nil, float64(i), AreaNew)
 			i = -1
 		}
 	}
-	emit(screenNode, EvChange, nil, 0, 0)
+	Emit(screenNode, EvChange, nil, 0, 0)
 }
 
 func areaIndex(screenNode *Node, areaNode *Node) int {
@@ -97,7 +97,7 @@ func screenAreaFree(screenNode *Node, areaNode *Node) {
 	attached := areaNode.Parent == screenNode
 	area.closing = true
 	if index >= 0 && !area.newPending { // the host never heard of one made now
-		emit(areaNode, EvArea, nil, float64(index), AreaClosed)
+		Emit(areaNode, EvArea, nil, float64(index), AreaClosed)
 	}
 	area.newPending = false
 	if attached && areaNode.Parent == screenNode {
@@ -261,7 +261,7 @@ func screenAreasCanAlign(screenNode *Node, sa1, sa2 *areaData, dir int) bool {
 	if dirIsHorizontal(dir) {
 		tolerance = int(areaJointolenceY())
 	}
-	if abs(offset1) >= tolerance || abs(offset2) >= tolerance {
+	if AbsInt(offset1) >= tolerance || AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
 	}
 	// Areas that are smaller than minimum sizes, sharing an edge to be moved.
@@ -356,7 +356,7 @@ func screenAreaTrim(screenNode *Node, area **Node, size int, dir int, reverse bo
 	if !vertical {
 		tolerance = areaJointolenceY()
 	}
-	if float32(abs(size)) < tolerance {
+	if float32(AbsInt(size)) < tolerance {
 		return nil
 	}
 	a := areaOf(*area)
@@ -364,7 +364,7 @@ func screenAreaTrim(screenNode *Node, area **Node, size int, dir int, reverse bo
 	if vertical {
 		span = a.v3.x - a.v1.x
 	}
-	fac := float32(abs(size)) / float32(span)
+	fac := float32(AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}

@@ -161,13 +161,13 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 		mCursorFinal = mCursor
 		if delta != bigger && delta != -smaller {
 			mCursorFinal -= mCursor % areaGrid
-			mCursorFinal = clampi(mCursorFinal, origval-smaller, origval+bigger)
+			mCursorFinal = ClampI(mCursorFinal, origval-smaller, origval+bigger)
 		}
 		// Slight snap to vertical minimum and maximum.
 		snapThreshold := int(float32(screenHeadersize()) * 0.6)
 		snaps := [2]int{mMin, origval + bigger}
 		for i := 0; i < 2; i++ {
-			if abs(mCursorFinal-snaps[i]) < snapThreshold {
+			if AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
 				mCursorFinal = snaps[i]
 				break
 			}
@@ -213,7 +213,7 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 				(mCursorTest < mMin+mSpan && mCursorTest > mMin+mSpan-minSnap) {
 				continue
 			}
-			snapDistTest := abs(mCursor - mCursorTest)
+			snapDistTest := AbsInt(mCursor - mCursorTest)
 			if snapDistBest >= snapDistTest {
 				snapDistBest = snapDistTest
 				mCursorFinal = mCursorTest
@@ -241,7 +241,7 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 				}
 				// Do not snap to the vertices at the ends.
 				if (origval-smaller) < loc2 && loc2 < (origval+bigger) {
-					snapDistTest := abs(mCursor - loc2)
+					snapDistTest := AbsInt(mCursor - loc2)
 					if snapDistBest >= snapDistTest {
 						snapDistBest = snapDistTest
 						mCursorFinal = loc2
@@ -257,7 +257,7 @@ func areaSnapCalcLocation(screenNode *Node, delta int) int {
 func areaMoveApply(screenNode *Node, delta int) {
 	screen := screenDataOf(screenNode)
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		delta = clampi(delta, -screen.md.smaller, screen.md.bigger)
+		delta = ClampI(delta, -screen.md.smaller, screen.md.bigger)
 	}
 	finalLoc := screen.md.origval + delta
 	if screen.md.snapType != snapNone {
@@ -460,9 +460,9 @@ func areaSplitFactor(screenNode *Node, e *InputEvent, ex, ey int) float32 {
 			if v {
 				vLoc = v1.x
 			}
-			vDist := abs(vLoc - ex)
+			vDist := AbsInt(vLoc - ex)
 			if !v {
-				vDist = abs(vLoc - ey)
+				vDist = AbsInt(vLoc - ey)
 			}
 			if vDist < dist {
 				loc = vLoc
@@ -494,7 +494,7 @@ func areaSplitFactor(screenNode *Node, e *InputEvent, ex, ey int) float32 {
 	}
 	minFac := minSize / float32(span)
 	if minFac < 0.5 {
-		return clampf(fac, minFac, 1-minFac)
+		return ClampF(fac, minFac, 1-minFac)
 	}
 	return 0.5
 }
@@ -516,12 +516,12 @@ func areaJoinUpdateData(screenNode *Node, e *InputEvent) {
 	if screen.jd.sa1 == area {
 		dragThreshold := int(20 * settingsNow().scale)
 		screen.jd.sa2 = area
-		if !(abs(screen.jd.startX-x) > dragThreshold || abs(screen.jd.startY-y) > dragThreshold) {
+		if !(AbsInt(screen.jd.startX-x) > dragThreshold || AbsInt(screen.jd.startY-y) > dragThreshold) {
 			// We haven't moved enough to start a split.
 			screen.jd.splitFac = 0
 			return
 		}
-		if abs(x-screen.jd.startX) > abs(y-screen.jd.startY) {
+		if AbsInt(x-screen.jd.startX) > AbsInt(y-screen.jd.startY) {
 			screen.jd.splitDir = AxisV
 		} else {
 			screen.jd.splitDir = AxisH
@@ -585,7 +585,7 @@ func isHeaderAzoneLocation(areaNode *Node, x, y int) bool {
 func areaWindowRequest(screenNode *Node, areaNode *Node) {
 	for i, c := range screenNode.Kids {
 		if c == areaNode {
-			emit(areaNode, EvArea, nil, float64(i), AreaWindow)
+			Emit(areaNode, EvArea, nil, float64(i), AreaWindow)
 		}
 	}
 }
@@ -1071,7 +1071,7 @@ func areaContextItems(areaNode *Node) []MenuItem {
 	area := areaOf(areaNode)
 	area.menuRegion = nil
 	for _, c := range areaNode.Kids {
-		if r := regionOf(c); r != nil && r.Visible && c.contains(ctx.PointerX, ctx.PointerY) {
+		if r := regionOf(c); r != nil && r.Visible && c.Contains(ctx.PointerX, ctx.PointerY) {
 			area.menuRegion = c
 		}
 	}
@@ -1187,7 +1187,7 @@ func areaOpPress(areaNode *Node, e *InputEvent) int {
 	} else {
 		area.rmd.origval = region.SizeY
 	}
-	area.rmd.maxSize = clampi(area.rmd.maxSize, 0, 1000)
+	area.rmd.maxSize = ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	invalidate(areaNode)
 	return 1
@@ -1228,14 +1228,14 @@ func areaOpDrag(areaNode *Node, e *InputEvent) int {
 	}
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = clampi(sizeNoSnap, 0, area.rmd.maxSize)
+	*size = ClampI(sizeNoSnap, 0, area.rmd.maxSize)
 	if info.SnapSize != nil {
 		axis := 1
 		if xAxis {
 			axis = 0
 		}
 		test := info.SnapSize(region, *size, axis)
-		if abs(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
+		if AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
 			*size = test
 		}
 	}
@@ -1320,7 +1320,7 @@ func areaCursorAt(areaNode *Node, wxp, wyp int) int {
 func areaKey(areaNode *Node, e *InputEvent) int {
 	screenNode := areaScreen(areaNode)
 	if screenNode != nil && !screenDataOf(screenNode).resizeOnly &&
-		keysymIs(e.Keysym, "space") && EvCtrl(e) && !EvShift(e) {
+		KeysymIs(e.Keysym, "space") && EvCtrl(e) && !EvShift(e) {
 		// SCREEN_OT_screen_full_area: Ctrl+Space maximizes, Ctrl+Alt+Space focus
 		area := areaOf(areaNode)
 		state := ScreenMaximized

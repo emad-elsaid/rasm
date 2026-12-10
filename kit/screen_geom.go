@@ -65,14 +65,14 @@ func screenGeomFindActiveScredge(screen *screenData, bounds *Rect, mx, my, safet
 		if screenGeomEdgeIsHorizontal(se) {
 			if se.v1.y > bounds.Ymin && se.v1.y < bounds.Ymax-1 {
 				lo, hi := min(se.v1.x, se.v2.x), max(se.v1.x, se.v2.x)
-				if abs(my-se.v1.y) <= safety && mx >= lo && mx <= hi {
+				if AbsInt(my-se.v1.y) <= safety && mx >= lo && mx <= hi {
 					return se
 				}
 			}
 		} else {
 			if se.v1.x > bounds.Xmin && se.v1.x < bounds.Xmax-1 {
 				lo, hi := min(se.v1.y, se.v2.y), max(se.v1.y, se.v2.y)
-				if abs(mx-se.v1.x) <= safety && my >= lo && my <= hi {
+				if AbsInt(mx-se.v1.x) <= safety && my >= lo && my <= hi {
 					return se
 				}
 			}
@@ -114,10 +114,10 @@ func verticesScalePass(screenNode *Node, screenRect *Rect) bool {
 		facx := float32(screenSizeX-1) / float32(screenSizeXPrev-1)
 		facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 		for _, sv := range screen.verts {
-			sv.x = screenRect.Xmin + iround((float32(sv.x)-lo[0])*facx)
-			sv.x = clampi(sv.x, screenRect.Xmin, screenRect.Xmax-1)
-			sv.y = screenRect.Ymin + iround((float32(sv.y)-lo[1])*facy)
-			sv.y = clampi(sv.y, screenRect.Ymin, screenRect.Ymax-1)
+			sv.x = screenRect.Xmin + IRound((float32(sv.x)-lo[0])*facx)
+			sv.x = ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
+			sv.y = screenRect.Ymin + IRound((float32(sv.y)-lo[1])*facy)
+			sv.y = ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 		}
 		borderWidth := int(math.Ceil(float64(uBorderWidth * settingsNow().scale)))
 		for _, areaNode := range screenNode.Kids {
@@ -173,10 +173,10 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int,
 		return 0
 	}
 
-	fac = clampf(fac, 0, 1)
+	fac = ClampF(fac, 0, 1)
 
 	if dirAxis == AxisH {
-		y := area.v1.y + iround(fac*float32(curAreaHeight))
+		y := area.v1.y + IRound(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
 		if area.v1.y > windowRect.Ymin {
 			areaMin += int(Px())
@@ -192,7 +192,7 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *Rect, dirAxis int,
 		return y
 	}
 
-	x := area.v1.x + iround(fac*float32(curAreaWidth))
+	x := area.v1.x + IRound(fac*float32(curAreaWidth))
 	areaMin := areaMinXs
 	if area.v1.x > windowRect.Xmin {
 		areaMin += int(Px())
@@ -271,10 +271,10 @@ func screenGeomEdgeCanExtend(screen *screenData, edge *scrEdge) bool {
 			var aligned bool
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
-					(float32(abs(v.y-se.v1.y)) < edgeAlignTolerance() || float32(abs(v.y-se.v2.y)) < edgeAlignTolerance())
+					(float32(AbsInt(v.y-se.v1.y)) < edgeAlignTolerance() || float32(AbsInt(v.y-se.v2.y)) < edgeAlignTolerance())
 			} else {
 				aligned = v.y == se.v1.y &&
-					(float32(abs(v.x-se.v1.x)) < edgeAlignTolerance() || float32(abs(v.x-se.v2.x)) < edgeAlignTolerance())
+					(float32(AbsInt(v.x-se.v1.x)) < edgeAlignTolerance() || float32(AbsInt(v.x-se.v2.x)) < edgeAlignTolerance())
 			}
 			if v.flag && aligned {
 				se.v1.flag = true
@@ -296,8 +296,8 @@ func screenGeomSelectExtendedEdge(screen *screenData, edge *scrEdge) {
 	}
 	vertsFlagClear(screen)
 	for _, v := range screen.verts {
-		if (dirAxis == AxisH && float32(abs(v.y-edge.v1.y)) < edgeAlignTolerance()) ||
-			(dirAxis == AxisV && float32(abs(v.x-edge.v1.x)) < edgeAlignTolerance()) {
+		if (dirAxis == AxisH && float32(AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance()) ||
+			(dirAxis == AxisV && float32(AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance()) {
 			v.flag = true
 		}
 	}
@@ -343,9 +343,9 @@ func screenGeomEdgeAlignedMerge(screenNode *Node, edge *scrEdge) {
 		dirAxis = AxisV
 	}
 	for _, v := range screen.verts {
-		if dirAxis == AxisV && float32(abs(v.x-edge.v2.x)) < edgeAlignTolerance() {
+		if dirAxis == AxisV && float32(AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance() {
 			v.x = edge.v2.x
-		} else if dirAxis == AxisH && float32(abs(v.y-edge.v2.y)) < edgeAlignTolerance() {
+		} else if dirAxis == AxisH && float32(AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance() {
 			v.y = edge.v2.y
 		}
 	}
@@ -355,8 +355,8 @@ func screenGeomEdgeAlignedMerge(screenNode *Node, edge *scrEdge) {
 				if v1.id <= v.id {
 					continue
 				}
-				if v1.newv == nil && float32(abs(v1.x-v.x)) < edgeAlignTolerance() &&
-					float32(abs(v1.y-v.y)) < edgeAlignTolerance() {
+				if v1.newv == nil && float32(AbsInt(v1.x-v.x)) < edgeAlignTolerance() &&
+					float32(AbsInt(v1.y-v.y)) < edgeAlignTolerance() {
 					v1.newv = v
 				}
 			}

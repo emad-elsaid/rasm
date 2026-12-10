@@ -5,38 +5,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-// stateOf is state_of: the theme state flags for a widget.
-func stateOf(n *Node) int {
-	st := 0
-	if !n.Enabled() {
-		st |= STDisabled
-	} else if n.Hovered() {
-		st |= STHover
-	}
-	if n.Flags&NFEmboss == 0 {
-		st |= STNoEmboss
-	}
-	if n.Flags&(NFSelected|NFSelect) != 0 {
-		st = (st &^ STHover) | STSelect // part of a multi-drag, or held
-	}
-	if n.Flags&NFActiveDefault != 0 {
-		st |= STActiveDefault
-	}
-	// aligned column: only the bottom button draws the emboss
-	if n.Parent != nil && n.Parent.Flags&NFAlign != 0 && n.Corners&(CnrBL|CnrBR) == 0 &&
-		sameClass(n.Parent, columnClass) {
-		st |= STAlignDown
-	}
-	return st
-}
-
 // buttonClick is button_click.
 func buttonClick(n *Node) {
 	if n.Enabled() {
 		if n.OnClick != nil {
 			n.OnClick(n)
 		}
-		emit(n, EvClick, nil, 0, 0)
+		Emit(n, EvClick, nil, 0, 0)
 	}
 }
 
@@ -65,7 +40,7 @@ func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 		return iw + Pad(), max(Unit(), ih+Pad()/2)
 	}
 	s := n.Label
-	if sameClass(n, buttonClass) {
+	if SameClass(n, buttonClass) {
 		s = n.Text
 	}
 	w := Unit()
@@ -88,7 +63,7 @@ func buttonRelease(n *Node, e *InputEvent) int {
 }
 
 func buttonKey(n *Node, e *InputEvent) int {
-	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
+	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
 		buttonClick(n)
 		return 1
 	}
@@ -104,7 +79,7 @@ func (rd *Renderer) drawFlatOrEmbossed(n *Node, w *WCol, r Rect, st int) {
 
 func (rd *Renderer) buttonDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	st := stateOf(n)
+	st := StateOf(n)
 	if n.Pressed() {
 		st = (st &^ STHover) | STSelect
 	}
@@ -112,7 +87,7 @@ func (rd *Renderer) buttonDraw(n *Node) {
 	WidgetState(&w, &rd.Theme.Regular, st)
 	rd.drawFlatOrEmbossed(n, &w, r, st)
 	if nodeImageRef(n) != nil { // button_draw: the image path even before its size is known
-		rd.nodeImageDraw(n, r, alphaOr(n, 1, 0.5))
+		rd.nodeImageDraw(n, r, AlphaOr(n, 1, 0.5))
 		return
 	}
 	col := rd.Theme.Text
@@ -120,13 +95,6 @@ func (rd *Renderer) buttonDraw(n *Node) {
 		col = w.Text
 	}
 	rd.TextIcon(r, n.Text, n.Icon, col, AlignCenter, n.Enabled())
-}
-
-func alphaOr(n *Node, on, off float32) float32 {
-	if n.Enabled() {
-		return on
-	}
-	return off
 }
 
 // -- booleans ----------------------------------------------------------
@@ -139,11 +107,11 @@ func boolToText(n *Node) (string, bool) {
 }
 
 func boolFromText(n *Node, s string) bool {
-	if keysymIs(s, "1") || keysymIs(s, "true") || keysymIs(s, "yes") || keysymIs(s, "on") {
+	if KeysymIs(s, "1") || KeysymIs(s, "true") || KeysymIs(s, "yes") || KeysymIs(s, "on") {
 		n.SetValue(1)
 		return true
 	}
-	if keysymIs(s, "0") || keysymIs(s, "false") || keysymIs(s, "no") || keysymIs(s, "off") {
+	if KeysymIs(s, "0") || KeysymIs(s, "false") || KeysymIs(s, "no") || KeysymIs(s, "off") {
 		n.SetValue(0)
 		return true
 	}
@@ -182,7 +150,7 @@ func boolRelease(n *Node, e *InputEvent) int {
 }
 
 func (rd *Renderer) checkboxMeasure(n *Node) (int, int) {
-	w := iround(0.7 * float32(Unit())) // the box alone
+	w := IRound(0.7 * float32(Unit())) // the box alone
 	if n.Label != "" {
 		w = Unit() + int(rd.TextWidth(n.Label, false)) + Pad()
 	}
@@ -191,7 +159,7 @@ func (rd *Renderer) checkboxMeasure(n *Node) (int, int) {
 
 func (rd *Renderer) checkboxDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	st := stateOf(n)
+	st := StateOf(n)
 	if n.Value != 0 {
 		st |= STSelect
 	}
@@ -208,7 +176,7 @@ func (rd *Renderer) checkboxDraw(n *Node) {
 
 func (rd *Renderer) toggleDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	st := stateOf(n)
+	st := StateOf(n)
 	on := n.Value != 0
 	if on && n.Flags&NFEmboss != 0 {
 		st |= STSelect
@@ -229,7 +197,7 @@ func (rd *Renderer) toggleDraw(n *Node) {
 	if dim {
 		tc[3] = uint8(float32(tc[3]) * 0.75)
 	}
-	alpha := alphaOr(n, 1, 0.5)
+	alpha := AlphaOr(n, 1, 0.5)
 	if icon != 0 && n.Label == "" {
 		if dim {
 			rd.Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, &tc, alpha, 0)
@@ -256,10 +224,10 @@ func (rd *Renderer) decoratorDraw(n *Node) {
 	}
 	if n.Value != 0 {
 		rd.Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, nil,
-			alphaOr(n, 1, 0.5), 0)
+			AlphaOr(n, 1, 0.5), 0)
 	} else {
 		rd.Icon(IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, &c,
-			alphaOr(n, 1, 0.5), 0)
+			AlphaOr(n, 1, 0.5), 0)
 	}
 }
 

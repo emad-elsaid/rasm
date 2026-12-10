@@ -34,7 +34,7 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 	cats := sidebarCategories(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Equal(t, Unit(), sidebarTabsW(s))
-	require.True(t, sidebarTabsVisible(s))
+	require.True(t, SidebarTabsVisible(s))
 
 	s.Current = 99
 	require.Equal(t, "View", sidebarActive(s, cats))
@@ -55,9 +55,9 @@ func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 	s.Kids[1].Category = ""
 	require.Len(t, sidebarCategories(s), 1)
 	require.Zero(t, sidebarTabsW(s))
-	require.False(t, sidebarTabsVisible(s))
+	require.False(t, SidebarTabsVisible(s))
 	require.Nil(t, mustTabRects(s))
-	require.False(t, sidebarTabsVisible(nil))
+	require.False(t, SidebarTabsVisible(nil))
 }
 
 func mustTabRects(n *Node) []Rect {
@@ -78,13 +78,13 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(floorf(4*settingsNow().scale + 0.5))
-	padText := int(floorf(6*settingsNow().scale+0.5)) + 2*max(1, int(settingsNow().scale+0.5))
+	pad := int(FloorF(4*settingsNow().scale + 0.5))
+	padText := int(FloorF(6*settingsNow().scale+0.5)) + 2*max(1, int(settingsNow().scale+0.5))
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
-		tw := int(floorf(testRD.TextWidth(cats[i], false) + 0.5))
+		tw := int(FloorF(testRD.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
 		if i == 0 {
 			require.Equal(t, s.Y+pad, r.Ymin)
@@ -152,16 +152,16 @@ func TestAreaHeaderLayout(t *testing.T) {
 	require.False(t, isHeaderSpacer(b1))
 
 	w, hh := Natural(h, testRD)
-	gap := iround(0.2 * float32(Unit()))
+	gap := IRound(0.2 * float32(Unit()))
 	w1, _ := Natural(b1, testRD)
 	w2, _ := Natural(b2, testRD)
-	require.Equal(t, iround(8*settingsNow().scale)*2+w1+w2+2*gap, w)
+	require.Equal(t, IRound(8*settingsNow().scale)*2+w1+w2+2*gap, w)
 	require.Equal(t, headerH(), hh)
-	require.Equal(t, iround(26*settingsNow().scale), headerH())
+	require.Equal(t, IRound(26*settingsNow().scale), headerH())
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	testRD.areaheaderArrange(h)
-	ofs := iround(8 * settingsNow().scale)
+	ofs := IRound(8 * settingsNow().scale)
 	y := h.Y + (h.H-Unit())/2
 	require.Equal(t, h.X+ofs, b1.X)
 	require.Equal(t, y, b1.Y)

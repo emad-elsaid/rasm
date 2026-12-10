@@ -49,18 +49,18 @@ func TestRampDefaultsAndEvaluate(t *testing.T) {
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 
 	// ease (smoothstep): x=0.25 -> 0.15625
-	require.True(t, setPropNum(ramp, "interpolation", interpEase))
+	require.True(t, SetPropNum(ramp, "interpolation", interpEase))
 	RampEvaluate(ramp, 0.25, &out)
 	require.InDelta(t, 0.15625, out[0], 1e-6)
 	// constant: the left stop until the right one is reached
-	require.True(t, setPropNum(ramp, "interpolation", interpConstant))
+	require.True(t, SetPropNum(ramp, "interpolation", interpConstant))
 	RampEvaluate(ramp, 0.99, &out)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
 	RampEvaluate(ramp, 1, &out)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
 	RampEvaluate(ramp, 1.01, &out)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
-	require.Equal(t, interpConstant, int(getPropNum(ramp, "interpolation")))
+	require.Equal(t, interpConstant, int(GetPropNum(ramp, "interpolation")))
 }
 
 func TestRampStopsAndProperties(t *testing.T) {
@@ -93,37 +93,37 @@ func TestRampStopsAndProperties(t *testing.T) {
 	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
 
 	// active, active_pos and add
-	require.True(t, setPropNum(ramp, "active", 2))
+	require.True(t, SetPropNum(ramp, "active", 2))
 	require.Equal(t, 2, RampActive(ramp))
-	require.True(t, setPropNum(ramp, "active_pos", 0.25))
+	require.True(t, SetPropNum(ramp, "active_pos", 0.25))
 	RampGet(ramp, 2, &p, &c)
 	require.InDelta(t, 0.25, p, 1e-6)
-	require.True(t, setPropNum(ramp, "active_pos", 2))
+	require.True(t, SetPropNum(ramp, "active_pos", 2))
 	RampGet(ramp, 2, &p, &c)
 	require.InDelta(t, 1, p, 1e-6)
-	require.True(t, setPropNum(ramp, "add", 0.5))
+	require.True(t, SetPropNum(ramp, "add", 0.5))
 	require.Equal(t, 4, RampCount(ramp))
 	require.Equal(t, 3, RampActive(ramp))
-	require.Equal(t, 4.0, getPropNum(ramp, "count"))
+	require.Equal(t, 4.0, GetPropNum(ramp, "count"))
 
 	// remove the active stop
-	require.True(t, setPropNum(ramp, "remove", 0))
+	require.True(t, SetPropNum(ramp, "remove", 0))
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 1, RampActive(ramp)) // first after sorting (pos 0)
 
 	// down to one stop; further removes are no-ops
-	require.True(t, setPropNum(ramp, "remove", 0))
-	require.True(t, setPropNum(ramp, "remove", 0))
+	require.True(t, SetPropNum(ramp, "remove", 0))
+	require.True(t, SetPropNum(ramp, "remove", 0))
 	require.Equal(t, 1, RampCount(ramp))
-	require.True(t, setPropNum(ramp, "remove", 0))
+	require.True(t, SetPropNum(ramp, "remove", 0))
 	require.Equal(t, 1, RampCount(ramp))
 
 	// interpolation and active clamp
-	require.True(t, setPropNum(ramp, "interpolation", 99))
-	require.Equal(t, interpConstant, int(getPropNum(ramp, "interpolation")))
-	require.True(t, setPropNum(ramp, "active", 99))
+	require.True(t, SetPropNum(ramp, "interpolation", 99))
+	require.Equal(t, interpConstant, int(GetPropNum(ramp, "interpolation")))
+	require.True(t, SetPropNum(ramp, "active", 99))
 	require.Equal(t, 0, RampActive(ramp))
-	require.False(t, setPropNum(ramp, "nope", 0))
+	require.False(t, SetPropNum(ramp, "nope", 0))
 }
 
 func TestRampInteraction(t *testing.T) {
@@ -198,9 +198,9 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	}
 
 	// channels: set/get, channel selection, evaluation clamps the index
-	require.True(t, setPropNum(curve, "channels", 3))
-	require.True(t, setPropNum(curve, "channel", 2))
-	require.Equal(t, 2.0, getPropNum(curve, "channel"))
+	require.True(t, SetPropNum(curve, "channels", 3))
+	require.True(t, SetPropNum(curve, "channel", 2))
+	require.Equal(t, 2.0, GetPropNum(curve, "channel"))
 	CurveSet(curve, 2, [][2]float32{{0, 1}, {1, 0}}, 2)
 	require.Equal(t, 2, CurveCount(curve, 2))
 	require.InDelta(t, 0, CurveEvaluate(curve, 2, 1), 1e-6)
@@ -208,7 +208,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	require.Equal(t, [2]float32{0, 1}, xy)
 	// out-of-range channels clamp to 3
 	require.Equal(t, CurveCount(curve, 3), CurveCount(curve, 7))
-	require.False(t, setPropNum(curve, "nope", 0))
+	require.False(t, SetPropNum(curve, "nope", 0))
 }
 
 func TestCurveInteractionAndHitTests(t *testing.T) {
@@ -219,7 +219,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	// a click on the identity curve adds a point there
 	require.Equal(t, 1, curve.Class.Press(curve, &InputEvent{X: 120, Y: 120}))
 	require.Equal(t, 3, CurveCount(curve, 0))
-	require.Equal(t, 2.0, getPropNum(curve, "selected"))
+	require.Equal(t, 2.0, GetPropNum(curve, "selected"))
 	require.Equal(t, 2, curveOf(curve).drag)
 
 	// dragging moves it; Ctrl snaps to the 1/8 grid
@@ -229,17 +229,17 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	require.InDelta(t, 0.25, xy[0], 1e-6)
 	require.InDelta(t, 0.25, xy[1], 1e-6)
 	require.Equal(t, 1, curve.Class.Release(curve, &InputEvent{}))
-	require.Equal(t, 2.0, getPropNum(curve, "selected")) // selection survives the release
+	require.Equal(t, 2.0, GetPropNum(curve, "selected")) // selection survives the release
 	require.Equal(t, -1, curveOf(curve).drag)
 
 	// pressing an existing point selects it (hit test), Delete removes it
 	require.Equal(t, 1, curve.Class.Press(curve, &InputEvent{X: 70, Y: 170}))
-	require.Equal(t, 2.0, getPropNum(curve, "selected"))
+	require.Equal(t, 2.0, GetPropNum(curve, "selected"))
 	require.Equal(t, 1, curve.Class.Key(curve, &InputEvent{Keysym: "Delete"}))
 	require.Equal(t, 2, CurveCount(curve, 0))
 	// the two ends cannot be removed
 	require.Equal(t, 2, CurveCount(curve, 0))
-	require.True(t, setPropNum(curve, "remove_selected", 0))
+	require.True(t, SetPropNum(curve, "remove_selected", 0))
 	require.Equal(t, 2, CurveCount(curve, 0))
 
 	// Ctrl+click off the curve adds at the pointer

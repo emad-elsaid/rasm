@@ -155,7 +155,7 @@ func NewContextWithRegistry(root *Node, reg *Registry) *Context {
 	themeEnvInit()
 	contextsMu.Lock()
 	if !animClockSet { // BK_context_new installs the kit clock once
-		AnimSetClock(nowSeconds)
+		AnimSetClock(NowSeconds)
 		animClockSet = true
 	}
 	if !animWakeSet { // one global wake requests every live context
@@ -329,7 +329,7 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 	}
 	// an area notice reaches its screen's handler first, as the old
 	// dispatcher did, then the area's own handler
-	if e.EventKind() == EvArea && n.Type() == "area" {
+	if e.EventKind() == EvArea && n.Class.Has(CapArea) {
 		if s := ScreenOf(n); s != nil && s.On != nil {
 			s.On(e)
 		}
@@ -341,12 +341,12 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 
 // emit delivers an event to the node's handler, or to the context's
 // when the event is context-level (a menu item, a hotkey).
-func (ctx *Context) emit(n *Node, kind int, ref any, a, b float64) {
+func (ctx *Context) Emit(n *Node, kind int, ref any, a, b float64) {
 	ctx.Deliver(n, eventOf(n, kind, ref, a, b))
 }
 
-// endEdit is bk_end_edit: the focused field stops editing.
-func (ctx *Context) endEdit(confirm bool) {
+// EndEdit is bk_end_edit: the focused field stops editing.
+func (ctx *Context) EndEdit(confirm bool) {
 	if confirm {
 		ctx.ImeCommit() // Blender: a click outside inserts the text being composed
 	}
@@ -372,10 +372,10 @@ func (ctx *Context) request() {
 // maxDirty is BK_MAX_DIRTY.
 const maxDirty = 24
 
-// dirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage,
+// DirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage,
 // merged into an overlapping one; at the bound everything coalesces
 // into the first.
-func (ctx *Context) dirtyRect(r Rect) {
+func (ctx *Context) DirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
@@ -405,7 +405,7 @@ func (ctx *Context) damageGrown(r Rect, m int) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
-	ctx.dirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
+	ctx.DirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
 }
 
 // damageForget is damage_moved with shown=false: a leaving subtree's
@@ -430,7 +430,7 @@ func classMargin(n *Node) int {
 // C's minimum fallback.
 func damageMargin(n *Node, inPopup bool) int {
 	if inPopup {
-		shadow := int(float32(nodeRD(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
+		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
 		return max(shadow, classMargin(n))
 	}
 	return classMargin(n)
@@ -450,14 +450,14 @@ func nodeInPopup(n *Node) bool {
 // invalidate is bk_invalidate: what the node's rect shows goes.
 func invalidate(n *Node) {
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.damageGrown(n.nodeRect(), damageMargin(n, nodeInPopup(n)))
+		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
 }
 
 // invalidateReach is invalidate_reach: the node's whole reach goes.
 func invalidateReach(n *Node) {
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.damageGrown(n.nodeRect(), max(damageMargin(n, nodeInPopup(n)), n.Reach))
+		ctx.damageGrown(NodeRect(n), max(damageMargin(n, nodeInPopup(n)), n.Reach))
 	}
 }
 
@@ -470,8 +470,8 @@ func relayout(n *Node) {
 	}
 }
 
-// contains is bk_contains: the point within the node's rect.
-func (n *Node) contains(x, y int) bool {
+// Contains is bk_contains: the point within the node's rect.
+func (n *Node) Contains(x, y int) bool {
 	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
 }
 
@@ -484,7 +484,7 @@ func (n *Node) clipExcludes(x, y int) bool {
 
 // Hit is bk_hit: the topmost interactive node at the point, or nil.
 func Hit(n *Node, x, y int) *Node {
-	if !n.Visible() || !n.contains(x, y) || n.clipExcludes(x, y) {
+	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
 	if n.Class.CanHit() {

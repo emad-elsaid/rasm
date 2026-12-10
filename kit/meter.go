@@ -49,11 +49,11 @@ func MeterGetNum(n *Node, key string) (float64, bool) {
 	hi := fmaxFloat(n.Vmin, n.Vmax)
 	low := lo
 	if m.has&1 != 0 {
-		low = clampd(m.low, lo, hi)
+		low = ClampD(m.low, lo, hi)
 	}
 	high := hi
 	if m.has&2 != 0 {
-		high = clampd(m.high, low, hi)
+		high = ClampD(m.high, low, hi)
 	}
 	switch key {
 	case "low":
@@ -62,7 +62,7 @@ func MeterGetNum(n *Node, key string) (float64, bool) {
 		return high, true
 	case "optimum":
 		if m.has&4 != 0 {
-			return clampd(m.optimum, lo, hi), true
+			return ClampD(m.optimum, lo, hi), true
 		}
 		return (lo + hi) * 0.5, true
 	}
@@ -74,7 +74,7 @@ func meterRegion(n *Node) int {
 	low, _ := MeterGetNum(n, "low")
 	high, _ := MeterGetNum(n, "high")
 	opt, _ := MeterGetNum(n, "optimum")
-	v := clampd(n.Value, n.Vmin, fmaxFloat(n.Vmin, n.Vmax))
+	v := ClampD(n.Value, n.Vmin, fmaxFloat(n.Vmin, n.Vmax))
 	if opt < low { // the low region is optimal
 		if v <= low {
 			return 0
@@ -111,7 +111,7 @@ func (rd *Renderer) meterDraw(n *Node) {
 	span := n.Vmax - n.Vmin
 	f := float32(0)
 	if span > 0 {
-		f = float32(clampd((n.Value-n.Vmin)/span, 0, 1))
+		f = float32(ClampD((n.Value-n.Vmin)/span, 0, 1))
 	}
 	rd.WidgetProgress(&w, r, n.Corners, f)
 }

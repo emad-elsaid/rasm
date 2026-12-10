@@ -573,7 +573,7 @@ func fbPlacesRowAt(n *Node, y int) int {
 func (rd *Renderer) fbPlacesDraw(n *Node) {
 	pv := fbPlacesOf(n)
 	places := pv.f.places[pv.cat]
-	r := n.nodeRect()
+	r := NodeRect(n)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, CnrAll, nil)
 	for i, pl := range places {
@@ -632,7 +632,7 @@ func fbPlacesKey(n *Node, e *InputEvent) int {
 	pv := fbPlacesOf(n)
 	removable := pv.cat == FBCatBookmarks || pv.cat == FBCatRecent
 	if !removable || n.Hot < 0 ||
-		!(keysymIs(e.Keysym, "Delete") || keysymIs(e.Keysym, "x")) {
+		!(KeysymIs(e.Keysym, "Delete") || KeysymIs(e.Keysym, "x")) {
 		return 0 // bubbles up to the browser's keymap
 	}
 	fbPlaceRemove(pv.f, pv.cat, n.Hot)

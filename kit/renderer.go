@@ -32,9 +32,9 @@ func NewRenderer() *Renderer {
 	return &Renderer{TextScale: 1, Shadow: TextShadowStyle(), Underline: -1, Theme: ActiveTheme()}
 }
 
-// nodeRD is the renderer a node draws and measures with: its context's,
+// RendererOf is the renderer a node draws and measures with: its context's,
 // or a bare one when the node is not in a context yet.
-func nodeRD(n *Node) *Renderer {
+func RendererOf(n *Node) *Renderer {
 	if ctx := n.Ctx(); ctx != nil && ctx.RD != nil {
 		return ctx.RD
 	}
@@ -127,11 +127,11 @@ func (rd *Renderer) FontSize() float32 {
 	if ts == 0 {
 		ts = 1
 	}
-	return floorf(settingsNow().fontPoints*settingsNow().scale*ts + 0.5)
+	return FloorF(settingsNow().fontPoints*settingsNow().scale*ts + 0.5)
 }
 
 // LineHeight is bk_line_height.
-func (rd *Renderer) LineHeight() float32 { return floorf(rd.FontSize()*1.45 + 0.5) }
+func (rd *Renderer) LineHeight() float32 { return FloorF(rd.FontSize()*1.45 + 0.5) }
 
 // TextBaseline is bk_text_baseline: centered on the ascender
 // (Inter: ~0.72 em).
@@ -231,8 +231,8 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 // the text, both on whole pixels.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
 	rd.R.SetFont(settingsNow().fontFamily, textFlags(bold))
-	px := floorf(x + 0.5)
-	py := floorf(baseline + 0.5)
+	px := FloorF(x + 0.5)
+	py := FloorF(baseline + 0.5)
 	c := RGBA(color)
 	shadow := 0
 	if TextShadow() {

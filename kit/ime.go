@@ -79,12 +79,12 @@ func (rd *Renderer) imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 	}
 	y := bottom - 6 // rect->ymin + 6 * U.pixelsize, measured from the top here
 	w := min(rd.TextWidth(c.Text, bold), clipW-2)
-	rd.Fill(floorf(x), y-1, w, 1, color)
+	rd.Fill(FloorF(x), y-1, w, 1, color)
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		// the thick line: the clause being converted
 		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
 		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(floorf(sx), y-2, min(sw, clipW-2), 2, color)
+		rd.Fill(FloorF(sx), y-2, min(sw, clipW-2), 2, color)
 	}
 }
 
@@ -101,13 +101,13 @@ func imeComp(n *Node) *ImeComp {
 	}
 	if n.Edit != nil {
 		// number fields, passwords and hotkey fields take no IME
-		if n.Edit.Mask != 0 || sameClass(n, numberClass) || sameClass(n, sliderClass) ||
-			sameClass(n, hotkeyClass) {
+		if n.Edit.Mask != 0 || n.Class.Has(CapNumberInput) || n.Class.Has(CapSliderInput) ||
+			n.Class.Has(CapHotkeyInput) {
 			return nil
 		}
 		return &n.Edit.Ime
 	}
-	if sameClass(n, textareaClass) {
+	if n.Class.Has(CapMultilineInput) {
 		return textareaIme(n)
 	}
 	return nil
@@ -176,7 +176,7 @@ func (ctx *Context) ImeCommit() {
 // Escape belong to the IME.
 func (ctx *Context) imeSwallowKey(text, keysym string) bool {
 	c := imeComp(ctx.Focus)
-	return c != nil && c.Composing && (text != "" || keysymIs(keysym, "Escape"))
+	return c != nil && c.Composing && (text != "" || KeysymIs(keysym, "Escape"))
 }
 
 // ImeComposing is BK_ime_composing.

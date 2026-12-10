@@ -26,7 +26,7 @@ func textFromText(n *Node, s string) bool {
 	if n.Text != s {
 		recordUndo(n, 1) // bk_undo_record(n, 1)
 		n.Text = s
-		changed(n)
+		Changed(n)
 	}
 	return true
 }
@@ -35,7 +35,7 @@ func textFromText(n *Node, s string) bool {
 func textReset(n *Node) { textFromText(n, "") }
 
 // textActivate is text_activate.
-func textActivate(n *Node) { beginEdit(n, n.Text, true) }
+func textActivate(n *Node) { BeginEdit(n, n.Text, true) }
 
 // textFinish is text_finish.
 func textFinish(n *Node, confirm bool) {
@@ -53,9 +53,9 @@ func textX(n *Node, e *InputEvent) float32 {
 // textPress is text_press.
 func textPress(n *Node, e *InputEvent) int {
 	if n.Edit == nil {
-		beginEdit(n, n.Text, false)
+		BeginEdit(n, n.Text, false)
 	}
-	nodeRD(n).TeClick(n.Edit, textX(n, e), EvShift(e))
+	RendererOf(n).TeClick(n.Edit, textX(n, e), EvShift(e))
 	invalidate(n)
 	return 1
 }
@@ -65,7 +65,7 @@ func textDbl(n *Node, e *InputEvent) int {
 	if n.Edit == nil {
 		return textPress(n, e)
 	}
-	TeSelectWord(n.Edit, nodeRD(n).TeIndexAt(n.Edit, textX(n, e)))
+	TeSelectWord(n.Edit, RendererOf(n).TeIndexAt(n.Edit, textX(n, e)))
 	invalidate(n)
 	return 1
 }
@@ -73,7 +73,7 @@ func textDbl(n *Node, e *InputEvent) int {
 // textDrag is text_drag.
 func textDrag(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
-		nodeRD(n).TeDrag(n.Edit, textX(n, e))
+		RendererOf(n).TeDrag(n.Edit, textX(n, e))
 		invalidate(n)
 	}
 	return 1
@@ -103,13 +103,13 @@ func textKey(n *Node, e *InputEvent) int {
 			if res == TENext {
 				dir = 1
 			}
-			editNext(n, dir)
+			EditNext(n, dir)
 		}
 		invalidate(n)
 		return 1
 	}
 	if res == TEConfirm && n.Flags&NFEvents != 0 {
-		emit(n, EvSubmit, nil, 0, 0)
+		Emit(n, EvSubmit, nil, 0, 0)
 	}
 	if res == TEConfirm || res == TECancel {
 		// end the edit and release focus
@@ -145,7 +145,7 @@ func (rd *Renderer) textDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	inset := textInset(n)
 	editing := n.Edit != nil
-	st := stateOf(n)
+	st := StateOf(n)
 	if editing {
 		st = STSelect | STTextInput
 	}
@@ -217,7 +217,7 @@ func keyLabel(e *InputEvent, size int) string {
 		b.WriteString("Shift ")
 	}
 	for _, kn := range keyLabelNames {
-		if keysymIs(e.Keysym, kn.ks) {
+		if KeysymIs(e.Keysym, kn.ks) {
 			return truncateLabel(b.String()+kn.name, size)
 		}
 	}
@@ -237,7 +237,7 @@ func isModifier(ks string) bool {
 	mods := []string{"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
 		"Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Win_L", "Win_R"}
 	for _, m := range mods {
-		if keysymIs(ks, m) {
+		if KeysymIs(ks, m) {
 			return true
 		}
 	}
@@ -280,7 +280,7 @@ func hotkeyKey(n *Node, e *InputEvent) int {
 		return 0
 	}
 	ctx := n.Ctx()
-	if keysymIs(e.Keysym, "Escape") {
+	if KeysymIs(e.Keysym, "Escape") {
 		if ctx != nil {
 			ctx.Focus = nil
 		}
@@ -303,7 +303,7 @@ func (rd *Renderer) hotkeyMeasure(n *Node) (int, int) { return 6 * Unit(), Unit(
 func (rd *Renderer) hotkeyDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
 	cap := n.DragMode == 99
-	st := stateOf(n)
+	st := StateOf(n)
 	if cap {
 		st |= STSelect
 	}
@@ -323,60 +323,6 @@ func (rd *Renderer) hotkeyDraw(n *Node) {
 }
 
 // -- Tab / Shift+Tab field walk (kit_core.c) ----------------------------
-
-// isEditable is is_editable. The C compares the class pointers; the
-// class name is the same set here.
-func isEditable(n *Node) bool {
-	switch n.Class.Name {
-	case "number", "slider", "text", "search":
-		return true
-	}
-	return false
-}
-
-// collectEditable is collect_editable.
-func collectEditable(n *Node, out []*Node) []*Node {
-	if !n.Visible() || len(out) >= 512 {
-		return out
-	}
-	if n.Class.Name == "panel" && n.Flags&NFCollapsed != 0 {
-		return out
-	}
-	if isEditable(n) && n.Enabled() {
-		out = append(out, n)
-	}
-	for _, k := range n.Kids {
-		out = collectEditable(k, out)
-	}
-	return out
-}
-
-// nextEditable is bk_next_editable.
-func nextEditable(from *Node, dir int) *Node {
-	top := from
-	for top.Parent != nil {
-		top = top.Parent
-	}
-	list := collectEditable(top, nil)
-	at := -1
-	for i, n := range list {
-		if n == from {
-			at = i
-		}
-	}
-	if at < 0 || len(list) < 2 {
-		return nil
-	}
-	return list[(at+dir+len(list))%len(list)]
-}
-
-// editNext is bk_edit_next.
-func editNext(from *Node, dir int) {
-	next := nextEditable(from, dir)
-	if next != nil && next.Class.CanActivate() {
-		next.Class.Activate(next)
-	}
-}
 
 // -- classes ------------------------------------------------------------
 
@@ -422,14 +368,15 @@ func (hotkeyBehaviour) Activate(n *Node)                 { hotkeyActivate(n) }
 var (
 	textClass = NewClass(textBehaviour{}, ClassMeta{
 		A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Cursor: CursorText,
+		Caps: CapTextInput, Cursor: CursorText,
 	})
 	searchClass = NewClass(searchBehaviour{}, ClassMeta{
 		A11yRole: RoleSearchInput, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Cursor: CursorText,
+		Caps: CapTextInput, Cursor: CursorText,
 	})
 	hotkeyClass = NewClass(hotkeyBehaviour{}, ClassMeta{
 		A11yRole: RoleTextInput, Flags: ClsInteractive | ClsValue,
+		Caps: CapHotkeyInput,
 	})
 )
 

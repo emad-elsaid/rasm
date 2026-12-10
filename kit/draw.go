@@ -35,7 +35,7 @@ func fAbs(a float32) float32 {
 	return a
 }
 
-func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+func ClampI(v, lo, hi int) int { return min(max(v, lo), hi) }
 
 // -- color utilities (interface_widgets.cc) ---------------------------
 
@@ -48,7 +48,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 }
 
 func colorBlendV4V4V4(r *[4]uint8, c1, c2 [4]uint8, fac float32) {
-	faci := int(clampf(fac*255+0.5, 0, 255))
+	faci := int(ClampF(fac*255+0.5, 0, 255))
 	facm := 255 - faci
 	for k := 0; k < 4; k++ {
 		r[k] = uint8((faci*int(c1[k]) + facm*int(c2[k])) / 256)
@@ -92,9 +92,9 @@ func hslToRGB(h, s, l float32) (r, g, b float32) {
 	nr := fAbs(h*6-3) - 1
 	ng := 2 - fAbs(h*6-2)
 	nb := 2 - fAbs(h*6-4)
-	nr = clampf(nr, 0, 1)
-	nb = clampf(nb, 0, 1)
-	ng = clampf(ng, 0, 1)
+	nr = ClampF(nr, 0, 1)
+	nb = ClampF(nb, 0, 1)
+	ng = ClampF(ng, 0, 1)
 	chroma := (1 - fAbs(2*l-1)) * s
 	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
 }
@@ -105,15 +105,15 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 	s *= sFactor
 	l *= lFactor
 	r, g, b := hslToRGB(h, s, l)
-	ch[0] = uint8(clampf(r*255+0.5, 0, 255))
-	ch[1] = uint8(clampf(g*255+0.5, 0, 255))
-	ch[2] = uint8(clampf(b*255+0.5, 0, 255))
+	ch[0] = uint8(ClampF(r*255+0.5, 0, 255))
+	ch[1] = uint8(ClampF(g*255+0.5, 0, 255))
+	ch[2] = uint8(ClampF(b*255+0.5, 0, 255))
 }
 
 func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8) {
 	for k := 0; k < 3; k++ {
-		top[k] = uint8(clampi(int(color[k])+int(shadetop), 0, 255))
-		down[k] = uint8(clampi(int(color[k])+int(shadedown), 0, 255))
+		top[k] = uint8(ClampI(int(color[k])+int(shadetop), 0, 255))
+		down[k] = uint8(ClampI(int(color[k])+int(shadedown), 0, 255))
 	}
 	top[3], down[3] = color[3], color[3]
 	return
@@ -424,7 +424,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	// The theme's own options: a wider outline, corners kept square.
 	p.Corners &^= int(w.SquareCorners)
 	if w.BorderExtra != 0 {
-		width := clampf(1+w.BorderExtra, 0, 16)
+		width := ClampF(1+w.BorderExtra, 0, 16)
 		if width > 0 {
 			p.Pixelsize = Px() * width
 		} else {
@@ -563,7 +563,7 @@ func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, fac
 		}
 		rect1 := *rect
 		factorDiscard := float32(1)
-		factor = clampf(factor, 0, 1)
+		factor = ClampF(factor, 0, 1)
 		width := float32(rect.W())
 		factorUI := factor * width
 		minWidth := 2 * rad
@@ -715,7 +715,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 	widgetInit(&wtb)
 	widgetInit(&wtbBar)
 	ofs := WidgetRadius(w)
-	width := clampf(factor, 0, 1) * float32(rect.W())
+	width := ClampF(factor, 0, 1) * float32(rect.W())
 	width = max(width, ofs) // ensure minimum size
 	rectBar.Xmax = rectBar.Xmin + int(width)
 	roundBoxEdges(&wtb, corners, rect, ofs)
@@ -845,7 +845,7 @@ func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
 func (rd *Renderer) Checker(x, y, w, h float32) {
 	dark := [4]float32{100.0 / 255, 100.0 / 255, 100.0 / 255, 1}
 	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}
-	cell := floorf(8*settingsNow().scale + 0.5)
+	cell := FloorF(8*settingsNow().scale + 0.5)
 	rd.R.FillRect(x, y, w, h, dark)
 	for yy := y; yy < y+h; yy += cell {
 		row := int((yy - y) / cell)

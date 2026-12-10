@@ -14,7 +14,7 @@ func FuzzParseThemeJSON(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		root, err := parseThemeJSON([]byte(s))
+		root, err := ParseThemeJSON([]byte(s))
 		if err != nil {
 			return
 		}

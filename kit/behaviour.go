@@ -12,17 +12,53 @@ type Behaviour interface {
 	ClassName() string
 }
 
+// Capability is a kernel-side role a class takes part in. The kernel asks
+// for a capability instead of comparing a leaf class pointer, so leaf
+// widgets can live in their own packages.
+type Capability uint32
+
+const (
+	CapTextInput      Capability = 1 << iota // single-line text entry
+	CapMultilineInput                        // multi-line text entry
+	CapNumberInput                           // numeric spin field
+	CapSliderInput                           // numeric slider
+	CapHotkeyInput                           // key-capture field
+	CapPopupOwner                            // opens a popup on click
+	CapPopupIndex                            // its popup picks by integer index
+	CapBorrowedBody                          // closing its popup returns the body
+	CapTree                                  // tree rows with toggle columns
+	CapCanvas                                // custom-drawn content
+	CapScreen                                // screen container
+	CapArea                                  // area container
+	CapAreaHeader                            // area header region
+	CapSidebar                               // sidebar region
+	CapPanel                                 // collapsible panel
+	CapSplit                                 // split container
+	CapSeparator                             // separator widget
+	CapColumn                                // aligned column container
+	CapSignedColor                           // color components may be signed
+	CapImageSource                           // draws an image source
+	CapMediaSource                           // draws a video source
+)
+
 // ClassMeta is the non-hook half of a class.
 type ClassMeta struct {
 	Name       string
 	Overhang   float32 // widget units drawn outside the rect
 	Flags      int     // Cls*
-	A11yRole   int     // Role*
-	Cursor     int     // hover cursor
-	DragCursor int     // while dragged (CursorNone = continuous grab)
+	Caps       Capability
+	A11yRole   int // Role*
+	Cursor     int // hover cursor
+	DragCursor int // while dragged (CursorNone = continuous grab)
 	AnimTime   float64
 	DragGroup  int // drag-toggle group (0 = none)
 }
+
+// Has reports whether the class declares the capability.
+func (c *Class) Has(want Capability) bool { return c != nil && c.Caps&want != 0 }
+
+// Has reports whether the node's class declares the capability.
+func (n *Node) Has(want Capability) bool { return n != nil && n.Class.Has(want) }
 
 // -- capability interfaces ---------------------------------------------
 
@@ -97,6 +133,7 @@ type StrsSeter interface {
 type StrsGeter interface {
 	GetStrs(n *Node, key string) ([]string, bool)
 }
+type IconsChanger interface{ IconsChanged(n *Node) }
 
 type Viewer interface {
 	View(n *Node, axis int) (first, visible, total int)
@@ -155,6 +192,7 @@ type hooks struct {
 	getStr   StrGeter
 	setStrs  StrsSeter
 	getStrs  StrsGeter
+	icons    IconsChanger
 	view     Viewer
 	setView  ViewSeter
 	anim     AnimTargeter
@@ -213,6 +251,7 @@ func NewClass(b Behaviour, m ClassMeta) *Class {
 		getStr:   opt[StrGeter](b),
 		setStrs:  opt[StrsSeter](b),
 		getStrs:  opt[StrsGeter](b),
+		icons:    opt[IconsChanger](b),
 		view:     opt[Viewer](b),
 		setView:  opt[ViewSeter](b),
 		anim:     opt[AnimTargeter](b),
@@ -255,29 +294,30 @@ func (c *Class) CanPopupPick() bool { return c.hooks.popup != nil }
 func (c *Class) CanContextItems() bool {
 	return c.hooks.ctxItems != nil
 }
-func (c *Class) CanGesture() bool    { return c.hooks.gesture != nil }
-func (c *Class) CanCursorAt() bool   { return c.hooks.cursorAt != nil }
-func (c *Class) CanFinishEdit() bool { return c.hooks.finish != nil }
-func (c *Class) CanToText() bool     { return c.hooks.toText != nil }
-func (c *Class) CanFromText() bool   { return c.hooks.fromText != nil }
-func (c *Class) CanStep() bool       { return c.hooks.step != nil }
-func (c *Class) CanReset() bool      { return c.hooks.reset != nil }
-func (c *Class) CanNegate() bool     { return c.hooks.negate != nil }
-func (c *Class) CanActivate() bool   { return c.hooks.activate != nil }
-func (c *Class) CanSetNum() bool     { return c.hooks.setNum != nil }
-func (c *Class) CanGetNum() bool     { return c.hooks.getNum != nil }
-func (c *Class) CanSetStr() bool     { return c.hooks.setStr != nil }
-func (c *Class) CanGetStr() bool     { return c.hooks.getStr != nil }
-func (c *Class) CanSetStrs() bool    { return c.hooks.setStrs != nil }
-func (c *Class) CanGetStrs() bool    { return c.hooks.getStrs != nil }
-func (c *Class) CanView() bool       { return c.hooks.view != nil }
-func (c *Class) CanSetView() bool    { return c.hooks.setView != nil }
-func (c *Class) CanAnimTarget() bool { return c.hooks.anim != nil }
-func (c *Class) CanAccept() bool     { return c.hooks.accept != nil }
-func (c *Class) CanDetach() bool     { return c.hooks.detach != nil }
-func (c *Class) CanDetached() bool   { return c.hooks.detached != nil }
-func (c *Class) CanA11yItem() bool   { return c.hooks.a11yItem != nil }
-func (c *Class) CanA11yDo() bool     { return c.hooks.a11yDo != nil }
+func (c *Class) CanGesture() bool      { return c.hooks.gesture != nil }
+func (c *Class) CanCursorAt() bool     { return c.hooks.cursorAt != nil }
+func (c *Class) CanFinishEdit() bool   { return c.hooks.finish != nil }
+func (c *Class) CanToText() bool       { return c.hooks.toText != nil }
+func (c *Class) CanFromText() bool     { return c.hooks.fromText != nil }
+func (c *Class) CanStep() bool         { return c.hooks.step != nil }
+func (c *Class) CanReset() bool        { return c.hooks.reset != nil }
+func (c *Class) CanNegate() bool       { return c.hooks.negate != nil }
+func (c *Class) CanActivate() bool     { return c.hooks.activate != nil }
+func (c *Class) CanSetNum() bool       { return c.hooks.setNum != nil }
+func (c *Class) CanGetNum() bool       { return c.hooks.getNum != nil }
+func (c *Class) CanSetStr() bool       { return c.hooks.setStr != nil }
+func (c *Class) CanGetStr() bool       { return c.hooks.getStr != nil }
+func (c *Class) CanSetStrs() bool      { return c.hooks.setStrs != nil }
+func (c *Class) CanGetStrs() bool      { return c.hooks.getStrs != nil }
+func (c *Class) CanIconsChanged() bool { return c.hooks.icons != nil }
+func (c *Class) CanView() bool         { return c.hooks.view != nil }
+func (c *Class) CanSetView() bool      { return c.hooks.setView != nil }
+func (c *Class) CanAnimTarget() bool   { return c.hooks.anim != nil }
+func (c *Class) CanAccept() bool       { return c.hooks.accept != nil }
+func (c *Class) CanDetach() bool       { return c.hooks.detach != nil }
+func (c *Class) CanDetached() bool     { return c.hooks.detached != nil }
+func (c *Class) CanA11yItem() bool     { return c.hooks.a11yItem != nil }
+func (c *Class) CanA11yDo() bool       { return c.hooks.a11yDo != nil }
 
 // The hook methods are nil-safe: a class without the capability gets the
 // zero result. Callers that must distinguish use the Can* predicate.
@@ -451,6 +491,12 @@ func (c *Class) GetStrs(n *Node, key string) ([]string, bool) {
 	return c.hooks.getStrs.GetStrs(n, key)
 }
 
+func (c *Class) IconsChanged(n *Node) {
+	if c.hooks.icons != nil {
+		c.hooks.icons.IconsChanged(n)
+	}
+}
+
 func (c *Class) View(n *Node, axis int) (first, visible, total int) {
 	if c.hooks.view == nil {
 		return 0, 0, 0
@@ -567,6 +613,7 @@ type Funcs struct {
 	Name       string
 	Overhang   float32
 	Flags      int
+	Caps       Capability
 	A11yRole   int
 	Cursor     int
 	DragCursor int
@@ -607,6 +654,7 @@ type Funcs struct {
 	GetStr       func(n *Node, key string) (string, bool)
 	SetStrs      func(n *Node, key string, v []string) bool
 	GetStrs      func(n *Node, key string) ([]string, bool)
+	IconsChanged func(n *Node)
 	View         func(n *Node, axis int) (first, visible, total int)
 	SetView      func(n *Node, axis, first int)
 	AnimTarget   func(n *Node) float32
@@ -622,8 +670,9 @@ func (f *Funcs) ClassName() string { return f.Name }
 // NewClassFromFuncs caches a dynamic class's non-nil hooks.
 func NewClassFromFuncs(f *Funcs) *Class {
 	meta := ClassMeta{
-		Name: f.Name, Overhang: f.Overhang, Flags: f.Flags, A11yRole: f.A11yRole,
-		Cursor: f.Cursor, DragCursor: f.DragCursor, AnimTime: f.AnimTime, DragGroup: f.DragGroup,
+		Name: f.Name, Overhang: f.Overhang, Flags: f.Flags, Caps: f.Caps,
+		A11yRole: f.A11yRole,
+		Cursor:   f.Cursor, DragCursor: f.DragCursor, AnimTime: f.AnimTime, DragGroup: f.DragGroup,
 	}
 	c := &Class{ClassMeta: meta, behaviour: f}
 	if f.Init != nil {
@@ -728,6 +777,9 @@ func NewClassFromFuncs(f *Funcs) *Class {
 	if f.GetStrs != nil {
 		c.hooks.getStrs = strsGeterFunc(f.GetStrs)
 	}
+	if f.IconsChanged != nil {
+		c.hooks.icons = iconsChangerFunc(f.IconsChanged)
+	}
 	if f.View != nil {
 		c.hooks.view = viewerFunc(f.View)
 	}
@@ -791,6 +843,7 @@ type strSeterFunc func(*Node, string, string) bool
 type strGeterFunc func(*Node, string) (string, bool)
 type strsSeterFunc func(*Node, string, []string) bool
 type strsGeterFunc func(*Node, string) ([]string, bool)
+type iconsChangerFunc func(*Node)
 type viewerFunc func(*Node, int) (int, int, int)
 type viewSeterFunc func(*Node, int, int)
 type animTargetFunc func(*Node) float32
@@ -834,6 +887,7 @@ func (f strSeterFunc) SetStr(n *Node, k, v string) bool                    { ret
 func (f strGeterFunc) GetStr(n *Node, k string) (string, bool)             { return f(n, k) }
 func (f strsSeterFunc) SetStrs(n *Node, k string, v []string) bool         { return f(n, k, v) }
 func (f strsGeterFunc) GetStrs(n *Node, k string) ([]string, bool)         { return f(n, k) }
+func (f iconsChangerFunc) IconsChanged(n *Node)                            { f(n) }
 func (f viewerFunc) View(n *Node, a int) (int, int, int)                   { return f(n, a) }
 func (f viewSeterFunc) SetView(n *Node, a, first int)                      { f(n, a, first) }
 func (f animTargetFunc) AnimTarget(n *Node) float32                        { return f(n) }

@@ -45,8 +45,8 @@ func EvShift(e *InputEvent) bool { return e.Mods&Shift != 0 }
 func EvCtrl(e *InputEvent) bool  { return e.Mods&Ctrl != 0 }
 func EvAlt(e *InputEvent) bool   { return e.Mods&Alt != 0 }
 
-// keysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
-func keysymIs(keysym, name string) bool {
+// KeysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
+func KeysymIs(keysym, name string) bool {
 	if len(keysym) != len(name) {
 		return false
 	}
@@ -77,15 +77,15 @@ func (ctx *Context) Bind(combo string, ref any) {
 	if len(ctx.Keys) >= maxKeys {
 		return
 	}
-	mods, keysym := comboParse(combo)
+	mods, keysym := ComboParse(combo)
 	ctx.Keys = append(ctx.Keys, KeyBinding{Mods: mods, Keysym: keysym, Ref: ref})
 }
 
 const maxKeys = 64 // BK_MAX_KEYS
 
-// comboParse is bk_combo_parse: "ctrl+shift+x" -> mods and keysym;
+// ComboParse is bk_combo_parse: "ctrl+shift+x" -> mods and keysym;
 // "ctrl++" binds the + key.
-func comboParse(combo string) (mods int, keysym string) {
+func ComboParse(combo string) (mods int, keysym string) {
 	s := combo
 	for {
 		plus := strings.IndexByte(s, '+')
@@ -129,11 +129,11 @@ func (ctx *Context) SetPointer(x, y int) {
 func (ctx *Context) hitAll(x, y int) *Node {
 	for i := len(ctx.Popups) - 1; i >= 0; i-- {
 		p := ctx.Popups[i]
-		if p.contains(x, y) {
+		if p.Contains(x, y) {
 			return Hit(p, x, y)
 		}
 	}
-	if ctx.Header != nil && ctx.Header.contains(x, y) {
+	if ctx.Header != nil && ctx.Header.Contains(x, y) {
 		return Hit(ctx.Header, x, y)
 	}
 	if y < ctx.HeaderH {
@@ -147,7 +147,7 @@ func (ctx *Context) hitAll(x, y int) *Node {
 
 // deepest is deepest: the deepest visible node, interactive or not.
 func deepest(n *Node, x, y int) *Node {
-	if !n.Visible() || !n.contains(x, y) || n.clipExcludes(x, y) {
+	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
@@ -164,7 +164,7 @@ func (ctx *Context) makeEvent(target *Node, x, y, mods int) InputEvent {
 	if target != nil {
 		e.Lx = x - target.X
 		e.Ly = y - target.Y
-		e.Inside = target.contains(x, y)
+		e.Inside = target.Contains(x, y)
 	}
 	e.Dx = x - ctx.PressX
 	e.Dy = y - ctx.PressY
@@ -252,8 +252,8 @@ func (ctx *Context) wrapPointer(x, y int) {
 		return
 	}
 	px, py := ctx.PressX-ctx.OffX, ctx.PressY-ctx.OffY
-	px = clampi(px, e+1, w-e-1)
-	py = clampi(py, e+1, h-e-1)
+	px = ClampI(px, e+1, w-e-1)
+	py = ClampI(py, e+1, h-e-1)
 	ctx.OffX += x - px
 	ctx.OffY += y - py
 	ctx.SkipX, ctx.SkipY, ctx.HasSkip = px, py, true
@@ -303,12 +303,12 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 		return
 	}
 	if kind == EvKey && e != nil {
-		emit(n, kind, e.Text+"\t"+e.Keysym, float64(mods), 0)
+		Emit(n, kind, e.Text+"\t"+e.Keysym, float64(mods), 0)
 		return
 	}
 	if kind == EvWheel && e != nil {
 		// mods, button, phase, then the position relative to the node
-		emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button)+" "+strconv.Itoa(e.Phase)+" "+strconv.Itoa(e.Lx)+" "+strconv.Itoa(e.Ly),
+		Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button)+" "+strconv.Itoa(e.Phase)+" "+strconv.Itoa(e.Lx)+" "+strconv.Itoa(e.Ly),
 			float64(e.Delta), float64(e.WheelY))
 		return
 	}
@@ -316,7 +316,7 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 	if e != nil {
 		a, b = e.X-n.X, e.Y-n.Y
 	}
-	emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
+	Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
 }
 
 // nodeEvent is bk_event: the public form.
@@ -512,21 +512,21 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 func (ctx *Context) FocusNode(n *Node) {
 	if n == nil {
 		if ctx.Focus != nil {
-			ctx.endEdit(true)
+			ctx.EndEdit(true)
 		}
 		return
 	}
 	if n == ctx.Focus || !n.Enabled() {
 		return
 	}
-	switch n.Class {
-	case textareaClass:
+	switch {
+	case n.Class.Has(CapMultilineInput):
 		if ctx.Focus != nil {
-			ctx.endEdit(true)
+			ctx.EndEdit(true)
 		}
 		ctx.Focus = n
 		invalidate(n)
-	case textClass, searchClass, numberClass:
+	case n.Class.Has(CapTextInput), n.Class.Has(CapNumberInput):
 		if n.Class.CanActivate() {
 			n.Class.Activate(n)
 		}
@@ -538,8 +538,8 @@ func (ctx *Context) KeyTaken() { ctx.keyTaken = true }
 
 // ComboMatches is bk_combo_matches.
 func ComboMatches(combo string, mods int, keysym string) bool {
-	want, key := comboParse(combo)
-	return key != "" && mods&(Shift|Ctrl|Alt) == want && keysymIs(keysym, key)
+	want, key := ComboParse(combo)
+	return key != "" && mods&(Shift|Ctrl|Alt) == want && KeysymIs(keysym, key)
 }
 
 // ContextMenu is BK_contextmenu.
@@ -561,7 +561,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	} else {
 		e.Keysym = keysym
 	}
-	if keysymIs(e.Keysym, ctx.KeyHeld) {
+	if KeysymIs(e.Keysym, ctx.KeyHeld) {
 		ctx.KeyHeld = ""
 	}
 	if len(ctx.Popups) > 0 {
@@ -580,7 +580,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 			return customEvent(n, &ce, ctx.PointerX, ctx.PointerY)
 		}
 		if n.Flags&NFEvents != 0 {
-			emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
+			Emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
 			return 1
 		}
 	}
@@ -628,7 +628,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	if ctx.Grab != nil {
 		vx, vy := x+ctx.OffX, y+ctx.OffY
 		threshold := max(3, int(0.15*float32(Unit())))
-		if !ctx.Dragging && (abs(vx-ctx.PressX) > threshold || abs(vy-ctx.PressY) > threshold) {
+		if !ctx.Dragging && (AbsInt(vx-ctx.PressX) > threshold || AbsInt(vy-ctx.PressY) > threshold) {
 			ctx.Dragging = true
 			ctx.updateCursor()
 		}
@@ -680,7 +680,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	return changed
 }
 
-func abs(v int) int {
+func AbsInt(v int) int {
 	if v < 0 {
 		return -v
 	}
@@ -734,7 +734,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	if len(ctx.Popups) > 0 {
 		inside := false
 		for _, p := range ctx.Popups {
-			inside = inside || p.contains(x, y)
+			inside = inside || p.Contains(x, y)
 		}
 		if !inside {
 			ctx.ClosePopups() // an outside click only closes menus
@@ -745,7 +745,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	}
 	target := ctx.hitAll(x, y)
 	if ctx.Focus != nil && target != ctx.Focus {
-		ctx.endEdit(true)
+		ctx.EndEdit(true)
 	}
 	ctx.setHover(target)
 	if target == nil || !target.Enabled() {
@@ -756,13 +756,13 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.Interaction++
 	invalidate(target)
 	e := ctx.makeEvent(target, x, y, mods)
-	now := nowSeconds()
+	now := NowSeconds()
 	dblPx := doubleClickPx
 	if mods&FromTouch != 0 {
 		dblPx = Unit() // a finger lands wider
 	}
 	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickS &&
-		abs(x-ctx.LastClickX) <= dblPx && abs(y-ctx.LastClickY) <= dblPx {
+		AbsInt(x-ctx.LastClickX) <= dblPx && AbsInt(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 		nodeEvent(target, EvDouble, mods, &e)
 		if target.Class.CanDbl() {
@@ -810,7 +810,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 		// press a menu button, drag onto an item, release to pick
 		for i := len(ctx.Popups) - 1; i >= 0; i-- {
 			p := ctx.Popups[i]
-			if p.contains(x, y) && p != grab {
+			if p.Contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
 				if p.Class.CanRelease() {
 					p.Class.Release(p, &e)
@@ -919,7 +919,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		return 1
 	}
 	if ctx.Focus != nil {
-		ctx.endEdit(true)
+		ctx.EndEdit(true)
 	}
 	under := ctx.hitAll(x, y)
 	if under != nil && under.Flags&NFEvents != 0 { // <Button-3> first
@@ -928,7 +928,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 	inPopup := false
 	for _, p := range ctx.Popups {
-		inPopup = inPopup || p.contains(x, y)
+		inPopup = inPopup || p.Contains(x, y)
 	}
 	target := ctx.hitAll(x, y)
 	if !inPopup {
@@ -988,7 +988,7 @@ var openMenu = func(ctx *Context, owner *Node, items []MenuItem, title, current 
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {
-	if mods&Ctrl != 0 && keysymIs(keysym, "z") {
+	if mods&Ctrl != 0 && KeysymIs(keysym, "z") {
 		if mods&Shift != 0 {
 			if ctx.RedoOnce() {
 				return 1
@@ -998,7 +998,7 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 		}
 		return 0
 	}
-	if mods&Ctrl != 0 && keysymIs(keysym, "y") {
+	if mods&Ctrl != 0 && KeysymIs(keysym, "y") {
 		if ctx.RedoOnce() {
 			return 1
 		}
@@ -1039,12 +1039,12 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		return 1
 	}
 	if ctx.Modal != nil {
-		if keysymIs(e.Keysym, "Escape") {
+		if KeysymIs(e.Keysym, "Escape") {
 			ctx.EndModal()
 		}
 		return 1
 	}
-	if keysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
+	if KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
 		return 1
 	}
 	if ctx.Focus != nil {
@@ -1059,7 +1059,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		if top.Class.CanKey() && top.Class.Key(top, &e) != 0 {
 			return 1
 		}
-		if keysymIs(e.Keysym, "Escape") {
+		if KeysymIs(e.Keysym, "Escape") {
 			var after *Node
 			if len(ctx.Popups) > 1 {
 				after = ctx.Popups[len(ctx.Popups)-2]
@@ -1081,8 +1081,8 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		}
 	}
 	for i := range ctx.Keys {
-		if keyModsMatch(mods, &ctx.Keys[i]) && keysymIs(e.Keysym, ctx.Keys[i].Keysym) {
-			ctx.emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
+		if keyModsMatch(mods, &ctx.Keys[i]) && KeysymIs(e.Keysym, ctx.Keys[i].Keysym) {
+			ctx.Emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
 			return 1
 		}
 	}
@@ -1145,7 +1145,7 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 		if px != 0 {
 			step = ScrollTake(&ctx.ScrollRem, px)
 		}
-		ns := clampi(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
+		ns := ClampI(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
 		moved := ns != ctx.ScrollY
 		if moved {
 			ctx.ScrollY = ns
@@ -1175,7 +1175,7 @@ func (ctx *Context) SetScrollPhase(phase int) { ctx.ScrollPhase = phase }
 
 var timeBase = time.Now() // monotonic: the double-click window, as bk_time
 
-func nowSeconds() float64 {
+func NowSeconds() float64 {
 	// started at 1: timestamps at exactly 0 are the C's "none" sentinel
 	return 1 + time.Since(timeBase).Seconds()
 }

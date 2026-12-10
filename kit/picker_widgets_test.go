@@ -377,7 +377,7 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	ctx.Layout()
 
 	w, h := Natural(bar, testRD)
-	p := iround(0.2 * float32(Unit()))
+	p := IRound(0.2 * float32(Unit()))
 	fw, _ := Natural(file, testRD)
 	ew, _ := Natural(edit, testRD)
 	rw, _ := Natural(right, testRD)

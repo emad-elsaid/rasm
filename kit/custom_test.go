@@ -161,7 +161,7 @@ func TestCustomDoubleClickAndBlur(t *testing.T) {
 	require.Equal(t, 2, press[1].Clicks, "the second press is a double click")
 	require.Nil(t, ctx.LastClickNode)
 
-	ctx.endEdit(true)
+	ctx.EndEdit(true)
 	require.Len(t, customEvents(log, CustomBlur), 1)
 	require.Nil(t, ctx.Focus)
 }
@@ -277,7 +277,7 @@ func TestCustomFrameTimer(t *testing.T) {
 
 	// the wake is due: BK_timer fires it, then frames and renders
 	c := customOf(n)
-	c.wakeAt = nowSeconds() - 0.001
+	c.wakeAt = NowSeconds() - 0.001
 	fire[len(fire)-1]()
 	require.True(t, c.wantFrame)
 	require.True(t, ctx.Animating())

@@ -39,7 +39,7 @@ func TestRenderDamageRegions(t *testing.T) {
 	ctx, r, root := renderRig(t)
 	ctx.Render(r, 200, 100, true)
 	before := append([]uint32(nil), r.Pixels()...)
-	setPropStr(root.Kids[0], "text", "changed") // the label property change damages it
+	SetPropStr(root.Kids[0], "text", "changed") // the label property change damages it
 	regions := ctx.Render(r, 200, 100, false)
 	require.Equal(t, 1, regions)
 	require.False(t, ctx.NeedsRender())
@@ -56,17 +56,17 @@ func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 	ctx := NewContext(nil)
 	ctx.FullDirty = false
 	ctx.Dirty = nil
-	ctx.dirtyRect(R(0, 0, 10, 10))
-	ctx.dirtyRect(R(8, 8, 20, 10)) // overlaps the first: merged
+	ctx.DirtyRect(R(0, 0, 10, 10))
+	ctx.DirtyRect(R(8, 8, 20, 10)) // overlaps the first: merged
 	require.Len(t, ctx.Dirty, 1)
 	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
 
 	ctx.Dirty = nil
 	for i := 0; i < maxDirty; i++ {
-		ctx.dirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
+		ctx.DirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
 	}
 	require.Len(t, ctx.Dirty, maxDirty)
-	ctx.dirtyRect(R(1000, 1000, 10, 10)) // coalesces into one
+	ctx.DirtyRect(R(1000, 1000, 10, 10)) // coalesces into one
 	require.Len(t, ctx.Dirty, 1)
 	require.Equal(t, R(0, 0, 1010, 1010), ctx.Dirty[0])
 }
@@ -153,7 +153,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	n.Anim = 0
 	ctx.animStart(n)
 	require.True(t, ctx.Animating())
-	ctx.AnimStart[0] = nowSeconds() - 1 // the ease is done
+	ctx.AnimStart[0] = NowSeconds() - 1 // the ease is done
 	ctx.animStep()
 	require.InDelta(t, 1.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
@@ -172,7 +172,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	n.Class.AnimTime = 1.0
 	defer func() { n.Class.AnimTime = oldAnimTime }()
 	ctx.animStart(n)
-	ctx.AnimStart[0] = nowSeconds() - 0.5
+	ctx.AnimStart[0] = NowSeconds() - 0.5
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }

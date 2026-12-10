@@ -16,23 +16,10 @@ import (
 
 // -- the value text ----------------------------------------------------
 
-// formatNumber is format_number.
-func formatNumber(n *Node, v float64) string {
-	if n.Flags&NFInteger != 0 {
-		return strconv.Itoa(int(math.Floor(v + 0.5)))
-	}
-	// Blender's UI_calc_float_precision: more decimals for small values
-	prec := n.Precision
-	if prec <= 6 {
-		prec = core.CalcFloatPrecision(n.Precision, v)
-	}
-	return strconv.FormatFloat(v, 'f', prec, 64)
-}
-
 // numberText is number_text: the plain text, or the unit form with the
 // trailing zeros stripped.
 func numberText(n *Node) string {
-	buf := formatNumber(n, n.Value)
+	buf := FormatNumber(n, n.Value)
 	if n.Suffix != "" && n.Flags&NFInteger == 0 {
 		// BKE_unit_value_as_string: up to five decimals, zeros stripped
 		prec := n.Precision
@@ -61,16 +48,16 @@ func BKNumberDisplay(n *Node) string {
 
 // isNumber is is_number.
 func isNumber(n *Node) bool {
-	return sameClass(n, numberClass) || sameClass(n, sliderClass)
+	return n.Class.Has(CapNumberInput) || n.Class.Has(CapSliderInput)
 }
 
-func isSlider(n *Node) bool { return sameClass(n, sliderClass) }
+func isSlider(n *Node) bool { return n.Class.Has(CapSliderInput) }
 
 // -- value hooks -------------------------------------------------------
 
 // numberToText is number_to_text.
 func numberToText(n *Node) (string, bool) {
-	return formatNumber(n, n.Value), true
+	return FormatNumber(n, n.Value), true
 }
 
 // evalNumber is BK_eval_number: a failed parse, a math error or a
@@ -126,28 +113,7 @@ func numberNegate(n *Node) { n.SetValue(-n.Value) }
 
 // numberBeginText is number_begin_text.
 func numberBeginText(n *Node) {
-	beginEdit(n, formatNumber(n, n.Value), true)
-}
-
-// beginEdit is bk_begin_edit: another field's edit confirms first, but
-// the C leaves that field's edit pointer in place.
-func beginEdit(n *Node, text string, selectAll bool) {
-	ctx := n.Ctx()
-	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		ctx.ImeCommit() // another field takes over: the composition stays in this one
-		f := ctx.Focus
-		ctx.Focus = nil
-		if f.Class.CanFinishEdit() {
-			f.Class.FinishEdit(f, true)
-		}
-	}
-	n.Edit = NewTextEdit(text, selectAll)
-	n.Edit.Mask = n.Mask
-	if ctx != nil {
-		ctx.Focus = n
-		ctx.Cursor = -1 // re-evaluate (text cursor)
-	}
-	invalidate(n)
+	BeginEdit(n, FormatNumber(n, n.Value), true)
 }
 
 // numberFinish is number_finish.
@@ -168,59 +134,6 @@ func numberCursorAt(n *Node, x, y int) int {
 
 // -- the drag math -----------------------------------------------------
 
-// isDegrees is is_degrees.
-func isDegrees(n *Node) bool { return strings.Contains(n.Suffix, "°") }
-
-// snapFloat is snap_float.
-func snapFloat(v, rng float64, small bool) float64 {
-	f := 1.0
-	if small {
-		f = 0.1
-	}
-	if rng < 2.10 {
-		return math.Round(v*10.0/f) * 0.1 * f
-	}
-	if rng < 21.0 {
-		return math.Round(v/f) * f
-	}
-	return math.Round(v*0.1/f) * 10.0 * f
-}
-
-// snap is snap: Ctrl snaps, Shift makes it finer, the limits never snap.
-func snap(n *Node, v float64, mods int) float64 {
-	if mods&Ctrl == 0 || v == n.Vmin || v == n.Vmax {
-		return v
-	}
-	small := mods&Shift != 0
-	if n.Flags&NFInteger != 0 {
-		t := int64(v)
-		m := int64(10)
-		if small {
-			m = 100
-		}
-		return float64(m * (t / m))
-	}
-	rng := n.Vmax - n.Vmin
-	if isSlider(n) {
-		// numedit_but_SLI: Shift makes the snap finer by ten
-		if small {
-			if rng < 2.10 {
-				return math.Round(v*100.0) * 0.01
-			}
-			if rng < 21.0 {
-				return math.Round(v*10.0) * 0.1
-			}
-			return math.Round(v)
-		}
-		return snapFloat(v, rng, false)
-	}
-	// too coarse for unbounded floats, but allowed for degrees
-	if rng >= 21.0 && !isDegrees(n) {
-		rng = 20.0
-	}
-	return snapFloat(v, rng, small)
-}
-
 // numberDragValue is number_drag_value: the cursor-warp mapping; past a
 // limit the start point moves, so dragging back responds at once.
 func numberDragValue(n *Node, mx float64, mods int) float64 {
@@ -234,7 +147,7 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 			fac = 0.5
 		}
 		t := float64(int64(n.DragStart + (mx-n.DragX0)*fac))
-		t = snap(n, t, mods)
+		t = Snap(n, t, mods)
 		if t < vmin {
 			n.DragX0 -= (vmin - t) / fac
 			t = vmin
@@ -251,7 +164,7 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 	if mods&Shift != 0 {
 		fac *= 0.1
 	}
-	t := snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
+	t := Snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
 	if t < vmin {
 		n.DragX0 -= (vmin - t) / fac
 		t = vmin
@@ -271,10 +184,10 @@ func sliderDragValue(n *Node, mx float64, mods int) float64 {
 		fac = 0.05 // mouse_scale_warp
 	}
 	mxFl := n.DragX0*(1.0-fac) + mx*fac
-	f := clampd((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
+	f := ClampD((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
 	if ctx := n.Ctx(); ctx != nil { // USE_CONT_MOUSE_CORRECT
 		x := int(float64(n.X) + f*w)
-		ctx.UngrabX = clampi(x, n.X, n.X+n.W-1)
+		ctx.UngrabX = ClampI(x, n.X, n.X+n.W-1)
 		ctx.UngrabY = n.Y + n.H/2
 		ctx.HasUngrab = true
 	}
@@ -282,7 +195,7 @@ func sliderDragValue(n *Node, mx float64, mods int) float64 {
 	if n.Flags&NFInteger != 0 {
 		t = math.Round(t)
 	}
-	return snap(n, t, mods)
+	return Snap(n, t, mods)
 }
 
 // scrubValue is scrub_value: a Shift press or release restarts from here.
@@ -311,7 +224,7 @@ func scrubValue(n *Node, e *InputEvent) float64 {
 func dragOrigin(n *Node, e *InputEvent) {
 	span := n.Vmax - n.Vmin
 	th := max(3, int(0.15*float32(Unit()))) // the core's drag threshold
-	n.DragX0 = float64((e.X - e.Dx) + clampi(e.Dx, -th, th))
+	n.DragX0 = float64((e.X - e.Dx) + ClampI(e.Dx, -th, th))
 	if span != 0 {
 		n.DragF0 = float32((n.Value - n.Vmin) / span)
 	} else {
@@ -327,7 +240,7 @@ func dragOrigin(n *Node, e *InputEvent) {
 func numberPress(n *Node, e *InputEvent) int {
 	// html_number_press/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		nodeRD(n).TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
+		RendererOf(n).TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
 		invalidate(n)
 		return 1
 	}
@@ -387,7 +300,7 @@ func multiDrag(n *Node, e *InputEvent) int {
 			ctx.Multi = append(ctx.Multi, under)
 			invalidate(under)
 		}
-		if abs(e.X-ctx.MultiX0) > threshold && len(ctx.Multi) > 1 {
+		if AbsInt(e.X-ctx.MultiX0) > threshold && len(ctx.Multi) > 1 {
 			n.DragMode = 3 // now edit them all
 			ctx.MultiX0 = e.X
 		}
@@ -418,7 +331,7 @@ func multiDrag(n *Node, e *InputEvent) int {
 func numberDbl(n *Node, e *InputEvent) int {
 	// html_number_dbl/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		TeSelectWord(n.Edit, nodeRD(n).TeIndexAt(n.Edit, float32(e.Lx-Pad())))
+		TeSelectWord(n.Edit, RendererOf(n).TeIndexAt(n.Edit, float32(e.Lx-Pad())))
 		invalidate(n)
 		return 1
 	}
@@ -429,7 +342,7 @@ func numberDbl(n *Node, e *InputEvent) int {
 func numberDrag(n *Node, e *InputEvent) int {
 	// html_number_drag/html_range_drag port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		nodeRD(n).TeDrag(n.Edit, float32(e.Lx-Pad()))
+		RendererOf(n).TeDrag(n.Edit, float32(e.Lx-Pad()))
 		invalidate(n)
 		return 1
 	}
@@ -499,7 +412,7 @@ func numberRelease(n *Node, e *InputEvent) int {
 	if !e.Dragged && !e.Inside {
 		return 1
 	}
-	if sameClass(n, numberClass) {
+	if n.Class.Has(CapNumberInput) {
 		aw := arrowW(n)
 		if e.Lx < aw {
 			numberStep(n, -1)
@@ -518,7 +431,7 @@ func numberRelease(n *Node, e *InputEvent) int {
 func numberKey(n *Node, e *InputEvent) int {
 	// html_number_key/html_range_key port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		return editKey(n, e)
+		return EditKey(n, e)
 	}
 	if ValueKey(n, e) {
 		return 1
@@ -535,7 +448,7 @@ func numberWheel(n *Node, e *InputEvent) int {
 // numberMove is number_move.
 func numberMove(n *Node, e *InputEvent) int {
 	// html_number_move port deferred: NFHTML uses this path too
-	if !sameClass(n, numberClass) {
+	if !n.Class.Has(CapNumberInput) {
 		return 0
 	}
 	aw := arrowW(n)
@@ -582,7 +495,7 @@ func (rd *Renderer) numberTexts(n *Node, r Rect, color [4]uint8) {
 }
 
 func (rd *Renderer) drawEditing(n *Node) {
-	r := n.nodeRect()
+	r := NodeRect(n)
 	var w WCol
 	WidgetState(&w, &rd.Theme.Textfield, STSelect|STTextInput)
 	rd.WidgetTextbut(&w, r, STSelect, n.Corners)
@@ -594,8 +507,8 @@ func (rd *Renderer) numberDraw(n *Node) {
 		rd.drawEditing(n)
 		return
 	}
-	r := n.nodeRect()
-	st := stateOf(n)
+	r := NodeRect(n)
+	st := StateOf(n)
 	if st&STHover != 0 {
 		if n.Hot == 1 {
 			st |= STHoverLeft
@@ -614,8 +527,8 @@ func (rd *Renderer) sliderDraw(n *Node) {
 		rd.drawEditing(n)
 		return
 	}
-	r := n.nodeRect()
-	st := stateOf(n)
+	r := NodeRect(n)
+	st := StateOf(n)
 	var w WCol
 	WidgetState(&w, &rd.Theme.Numslider, st)
 	span := n.Vmax - n.Vmin
@@ -635,24 +548,6 @@ func getStrDisplay(n *Node, key string) (string, bool) {
 }
 
 // -- the shared value shortcuts (bk_value_key/bk_edit_key) -------------
-
-// editKey is bk_edit_key.
-func editKey(n *Node, e *InputEvent) int {
-	ctx := n.Ctx()
-	res := TeKey(n.Edit, ctx, e.Text, e.Keysym, e.Mods)
-	if (res == TEConfirm || res == TECancel) && ctx != nil {
-		ctx.endEdit(res == TEConfirm)
-	} else if (res == TENext || res == TEPrev) && ctx != nil {
-		ctx.endEdit(true)
-		dir := 1
-		if res == TEPrev {
-			dir = -1
-		}
-		editNext(n, dir) // bk_edit_next
-	}
-	invalidate(n)
-	return 1
-}
 
 // -- the classes -------------------------------------------------------
 
@@ -690,11 +585,11 @@ func (sliderBehaviour) ClassName() string { return "slider" }
 var (
 	numberClass = NewClass(numberBehaviour{}, ClassMeta{
 		A11yRole: RoleSpinButton, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Cursor: CursorEW, DragCursor: CursorNone,
+		Caps: CapNumberInput, Cursor: CursorEW, DragCursor: CursorNone,
 	})
 	sliderClass = NewClass(sliderBehaviour{}, ClassMeta{
 		A11yRole: RoleSlider, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Cursor: CursorEW, DragCursor: CursorNone,
+		Caps: CapSliderInput, Cursor: CursorEW, DragCursor: CursorNone,
 	})
 )
 

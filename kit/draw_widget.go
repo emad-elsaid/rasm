@@ -86,8 +86,8 @@ func (rd *Renderer) DrawWidget(spec *WidgetSpec, textRect *Rect) {
 	}
 	clip := spec.Clip[2] > spec.Clip[0]
 	if clip {
-		x0 := int(floorf(spec.Clip[0]))
-		y0 := int(floorf(spec.Clip[1]))
+		x0 := int(FloorF(spec.Clip[0]))
+		y0 := int(FloorF(spec.Clip[1]))
 		rd.ClipPush(x0, y0, int(math.Ceil(float64(spec.Clip[2])))-x0, int(math.Ceil(float64(spec.Clip[3])))-y0)
 	}
 	if rd.Clip[2] > rd.Clip[0] && rd.Clip[3] > rd.Clip[1] {
@@ -126,9 +126,9 @@ func wsState(ws int) int {
 
 // wdRect is wd_rect: the C float {x, y, w, h} to a max-exclusive rect.
 func wdRect(f [4]float32) Rect {
-	x0 := iround(f[0])
-	y0 := iround(f[1])
-	return Rect{x0, y0, iround(f[0] + f[2]), iround(f[1] + f[3])}
+	x0 := IRound(f[0])
+	y0 := IRound(f[1])
+	return Rect{x0, y0, IRound(f[0] + f[2]), IRound(f[1] + f[3])}
 }
 
 // wdTextIn is wd_text_in: bk_text_in with the margin narrowed when the
@@ -140,7 +140,7 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	tw := rd.TextWidth(s, false)
 	pad := Pad()
 	if tw+2*float32(pad) > float32(r.W()) {
-		pad = max(0, int(floorf((float32(r.W())-tw)*0.5)))
+		pad = max(0, int(FloorF((float32(r.W())-tw)*0.5)))
 	}
 	rd.TextInPad(r, s, color, align, false, pad)
 }
@@ -328,7 +328,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		check := int(w.Value)
 		if check == 1 || check == 2 { // menu_check_icon
-			s := iround(0.6 * float32(Unit()))
+			s := IRound(0.6 * float32(Unit()))
 			cr := R(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
 			var oc WCol
 			cst := 0
@@ -473,7 +473,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		tr := Rect{r.Xmin + int(1.1*uu) - Pad(), r.Ymin, r.Xmax, r.Ymax + 2}
 		if w.TextRect[2] > 0 {
-			tr.Xmax = iround(w.TextRect[0] + w.TextRect[2])
+			tr.Xmax = IRound(w.TextRect[0] + w.TextRect[2])
 		}
 		style := rd.Shadow
 		rd.Shadow = 3 // the C swaps only the style, not the on switch
@@ -516,7 +516,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		tc := rd.Theme.Text
 		if w.Color[3] >= 0 {
 			for k := 0; k < 4; k++ {
-				tc[k] = uint8(clampf(w.Color[k]*255+0.5, 0, 255))
+				tc[k] = uint8(ClampF(w.Color[k]*255+0.5, 0, 255))
 			}
 		} else if !enabled {
 			tc[3] /= 2

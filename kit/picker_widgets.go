@@ -15,7 +15,7 @@ import (
 // -- shared choice helpers ---------------------------------------------
 
 func pickerChoiceToText(n *Node) (string, bool) {
-	return itemText(n, int(n.Value)), true
+	return n.ItemText(int(n.Value)), true
 }
 
 func pickerChoiceFromText(n *Node, s string) bool {
@@ -30,7 +30,7 @@ func pickerChoiceFromText(n *Node, s string) bool {
 
 func pickerChoiceStep(n *Node, dir int) {
 	if len(n.Items.V) > 0 {
-		n.SetValue(float64(clampi(int(n.Value)-dir, 0, len(n.Items.V)-1))) // wheel up = previous
+		n.SetValue(float64(ClampI(int(n.Value)-dir, 0, len(n.Items.V)-1))) // wheel up = previous
 	}
 }
 
@@ -74,7 +74,7 @@ func pickerDropdownActivate(n *Node) {
 	items := make([]MenuItem, len(n.Items.V))
 	for i := range items {
 		items[i].Text = n.Items.V[i]
-		items[i].Icon = itemIcon(n, i)
+		items[i].Icon = n.ItemIcon(i)
 		items[i].Checked = -1
 		items[i].Enabled = 1
 		items[i].Data = i // picked index, the menu's fallback sets it
@@ -85,7 +85,7 @@ func pickerDropdownActivate(n *Node) {
 		title = "" // the browser select has no menu title
 	}
 	// the C menu copies the items and marks the current one; openMenu owns its slice
-	current := itemText(n, int(n.Value))
+	current := n.ItemText(int(n.Value))
 	if n.Flags&NFHTML != 0 {
 		current = ""
 	}
@@ -108,7 +108,7 @@ func (rd *Renderer) pickerDropdownMeasure(n *Node) (int, int) {
 	}
 	widest := float32(0)
 	for i := range n.Items.V {
-		widest = max(widest, rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false))
+		widest = max(widest, rd.ContentWidth(n.Items.V[i], n.ItemIcon(i), false))
 	}
 	lw := float32(0)
 	if n.Label != "" {
@@ -119,7 +119,7 @@ func (rd *Renderer) pickerDropdownMeasure(n *Node) (int, int) {
 
 func (rd *Renderer) pickerDropdownDraw(n *Node) {
 	r := R(n.X, n.Y, n.W, n.H)
-	st := stateOf(n)
+	st := StateOf(n)
 	if pickerOwnsPopup(n) {
 		st |= STSelect
 	}
@@ -128,15 +128,15 @@ func (rd *Renderer) pickerDropdownDraw(n *Node) {
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	i := int(n.Value)
 	if n.Flags&NFIconOnly != 0 {
-		rd.Icon(itemIcon(n, i), float32(n.X)+0.6*float32(Unit()), float32(n.Y)+float32(n.H)*0.5,
-			nil, alphaOr(n, 1, 0.5), 0)
+		rd.Icon(n.ItemIcon(i), float32(n.X)+0.6*float32(Unit()), float32(n.Y)+float32(n.H)*0.5,
+			nil, AlphaOr(n, 1, 0.5), 0)
 		return
 	}
-	s := itemText(n, i)
+	s := n.ItemText(i)
 	if n.Label != "" {
 		s = n.Label + ": " + s
 	}
-	rd.TextIcon(r, s, itemIcon(n, i), w.Text, AlignLeft, n.Enabled())
+	rd.TextIcon(r, s, n.ItemIcon(i), w.Text, AlignLeft, n.Enabled())
 }
 
 func pickerDropdownKey(n *Node, e *InputEvent) int {
@@ -179,7 +179,7 @@ func (rd *Renderer) pickerEnumSegW(n *Node, i int) int {
 	if n.Flags&NFIconOnly != 0 {
 		return Unit()
 	}
-	return int(rd.ContentWidth(n.Items.V[i], itemIcon(n, i), false)) + 2*Pad()
+	return int(rd.ContentWidth(n.Items.V[i], n.ItemIcon(i), false)) + 2*Pad()
 }
 
 func (rd *Renderer) pickerEnumMeasure(n *Node) (int, int) {
@@ -206,8 +206,8 @@ func (rd *Renderer) pickerEnumSegment(n *Node, i int) Rect {
 	}
 	x0 := n.X + rd.pickerEnumLabelW(n)
 	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items.V)))
-	a := iround(float32(x0) + float32(i)*sw)
-	b := iround(float32(x0) + float32(i+1)*sw)
+	a := IRound(float32(x0) + float32(i)*sw)
+	b := IRound(float32(x0) + float32(i+1)*sw)
 	return R(a, n.Y, b-a, n.H)
 }
 
@@ -221,7 +221,7 @@ func (rd *Renderer) pickerEnumSegAt(n *Node, x, y int) int {
 }
 
 func pickerEnumMove(n *Node, e *InputEvent) int {
-	hot := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y)
+	hot := RendererOf(n).pickerEnumSegAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		invalidate(n)
@@ -231,7 +231,7 @@ func pickerEnumMove(n *Node, e *InputEvent) int {
 }
 
 func pickerEnumPress(n *Node, e *InputEvent) int {
-	if i := nodeRD(n).pickerEnumSegAt(n, e.X, e.Y); i >= 0 {
+	if i := RendererOf(n).pickerEnumSegAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
 	return 1
@@ -298,7 +298,7 @@ func (rd *Renderer) pickerEnumDraw(n *Node) {
 		if vertical {
 			align = AlignLeft
 		}
-		rd.TextIcon(s, label, itemIcon(n, i), w.Text, align, n.Enabled())
+		rd.TextIcon(s, label, n.ItemIcon(i), w.Text, align, n.Enabled())
 	}
 }
 
@@ -320,8 +320,8 @@ func (pickerEnumBehaviour) Activate(n *Node)                 { pickerEnumActivat
 // -- swatch ------------------------------------------------------------
 
 func pickerSwatchToText(n *Node) (string, bool) {
-	return fmt.Sprintf("#%02x%02x%02x%02x", iround(n.Color[0]*255), iround(n.Color[1]*255),
-		iround(n.Color[2]*255), iround(n.Color[3]*255)), true
+	return fmt.Sprintf("#%02x%02x%02x%02x", IRound(n.Color[0]*255), IRound(n.Color[1]*255),
+		IRound(n.Color[2]*255), IRound(n.Color[3]*255)), true
 }
 
 // ParseHex is bk_parse_hex: "#rrggbb" or "#rrggbbaa" over an alpha.
@@ -331,7 +331,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 		return [4]float32{}, false
 	}
 	var v [4]uint32
-	v[3] = uint32(iround(alpha * 255))
+	v[3] = uint32(IRound(alpha * 255))
 	for i := 0; i < len(s)/2; i++ {
 		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
 		if err != nil {
@@ -394,7 +394,7 @@ func (rd *Renderer) pickerSwatchDraw(n *Node) {
 		rd.TextIn(R(n.X, n.Y, lw, n.H), n.Label, rd.Theme.Text, AlignLeft, false)
 	}
 	r := R(n.X+lw, n.Y, n.W-lw, n.H)
-	st := stateOf(n)
+	st := StateOf(n)
 	var w WCol
 	WidgetState(&w, &rd.Theme.Regular, st)
 	// Blender: opaque color on the left half, color with alpha on the right
@@ -431,7 +431,7 @@ type pickerPopoverPanelData struct {
 
 func (d *pickerPopoverPanelData) popupPlace() *PopupPlacement { return &d.place }
 
-func pickerPopoverPad() int { return 2 * iround(0.2*float32(Unit())) }
+func pickerPopoverPad() int { return 2 * IRound(0.2*float32(Unit())) }
 
 func (rd *Renderer) pickerPopoverPanelMeasure(n *Node) (int, int) {
 	bw, bh := 0, 0
@@ -523,7 +523,7 @@ func (rd *Renderer) pickerPopoverDrawTree(n *Node) {
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return
 	}
-	st := stateOf(n)
+	st := StateOf(n)
 	if pickerOwnsPopup(n) {
 		st |= STSelect
 	}
@@ -534,8 +534,8 @@ func (rd *Renderer) pickerPopoverDrawTree(n *Node) {
 }
 
 func pickerPopoverInit(n *Node) {
-	body := NewNodeOfClass(columnClass)
-	body.Spacing = iround(0.2 * float32(Unit()))
+	body := NewNodeOfClass(ColumnClass())
+	body.Spacing = IRound(0.2 * float32(Unit()))
 	n.Add(body)
 }
 
@@ -568,17 +568,17 @@ func pickerMenubuttonOf(n *Node) *pickerMenuButtonData {
 
 // SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
 func SetMenubuttonItems(n *Node, items []MenuItem) {
-	if n == nil || !sameClass(n, pickerMenubuttonClass) {
+	if n == nil || !SameClass(n, pickerMenubuttonClass) {
 		return
 	}
 	d := pickerMenubuttonOf(n)
-	menuSpecFree(d.items)
-	d.items = menuSpecCopy(items)
+	MenuSpecFree(d.items)
+	d.items = MenuSpecCopy(items)
 }
 
 func pickerMenubuttonFree(n *Node) {
 	if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-		menuSpecFree(d.items)
+		MenuSpecFree(d.items)
 	}
 	n.Ext = nil
 }
@@ -607,7 +607,7 @@ func pickerMenubuttonMove(n *Node, e *InputEvent) int {
 		return 0
 	}
 	owner := ctx.Popups[0].Parent
-	if owner != nil && sameClass(owner, pickerMenubuttonClass) && owner.Parent == n.Parent {
+	if owner != nil && SameClass(owner, pickerMenubuttonClass) && owner.Parent == n.Parent {
 		pickerMenubuttonOpen(n)
 		return 1
 	}
@@ -615,7 +615,7 @@ func pickerMenubuttonMove(n *Node, e *InputEvent) int {
 }
 
 func pickerMenubuttonKey(n *Node, e *InputEvent) int {
-	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "space") {
+	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "space") {
 		pickerMenubuttonOpen(n)
 		return 1
 	}
@@ -660,7 +660,7 @@ func (pickerMenubuttonBehaviour) Key(n *Node, e *InputEvent) int  { return picke
 // -- menu bar ----------------------------------------------------------
 
 func (rd *Renderer) pickerMenubarMeasure(n *Node) (int, int) {
-	p := iround(0.2 * float32(Unit()))
+	p := IRound(0.2 * float32(Unit()))
 	w := 0
 	for _, c := range n.Kids {
 		cw, _ := Natural(c, rd)
@@ -671,10 +671,10 @@ func (rd *Renderer) pickerMenubarMeasure(n *Node) (int, int) {
 
 func (rd *Renderer) pickerMenubarArrange(n *Node) {
 	// menu buttons on the left, other components (weight 0) on the right
-	p := iround(0.2 * float32(Unit()))
+	p := IRound(0.2 * float32(Unit()))
 	xl, xr := n.X+p, n.X+n.W-p
 	for _, c := range n.Kids {
-		if !sameClass(c, pickerMenubuttonClass) {
+		if !SameClass(c, pickerMenubuttonClass) {
 			continue
 		}
 		cw, _ := Natural(c, rd)
@@ -683,13 +683,13 @@ func (rd *Renderer) pickerMenubarArrange(n *Node) {
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
 		c := n.Kids[i]
-		if sameClass(c, pickerMenubuttonClass) {
+		if SameClass(c, pickerMenubuttonClass) {
 			continue
 		}
 		cw, _ := Natural(c, rd)
 		xr -= cw
 		Arrange(c, xr, n.Y+p, cw, Unit(), rd)
-		xr -= iround(0.2 * float32(Unit()))
+		xr -= IRound(0.2 * float32(Unit()))
 	}
 }
 
@@ -721,11 +721,13 @@ var (
 func init() {
 	pickerDropdownClass = NewClass(pickerDropdownBehaviour{}, ClassMeta{
 		Name: "dropdown", A11yRole: RoleComboBox, Flags: ClsInteractive | ClsValue,
+		Caps: CapPopupOwner | CapPopupIndex,
 	})
 	RegisterClass(pickerDropdownClass)
 
 	pickerEnumClass = NewClass(pickerEnumBehaviour{}, ClassMeta{
 		Name: "enum", A11yRole: RoleRadioGroup, Flags: ClsInteractive | ClsValue,
+		Caps: CapPopupOwner | CapPopupIndex,
 	})
 	RegisterClass(pickerEnumClass)
 
@@ -736,16 +738,19 @@ func init() {
 
 	pickerPopoverPanelClass = NewClass(pickerPopoverPanelBehaviour{}, ClassMeta{
 		Name: "popover_panel", A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup,
+		Caps: CapBorrowedBody,
 	})
 	RegisterClass(pickerPopoverPanelClass)
 
 	pickerPopoverClass = NewClass(pickerPopoverBehaviour{}, ClassMeta{
 		Name: "popover", A11yRole: RoleButton, Flags: ClsInteractive,
+		Caps: CapPopupOwner,
 	})
 	RegisterClass(pickerPopoverClass)
 
 	pickerMenubuttonClass = NewClass(pickerMenubuttonBehaviour{}, ClassMeta{
 		Name: "menubutton", A11yRole: RoleButton, Flags: ClsInteractive,
+		Caps: CapPopupOwner,
 	})
 	RegisterClass(pickerMenubuttonClass)
 
@@ -753,4 +758,28 @@ func init() {
 		Name: "menubar", A11yRole: RoleMenuBar,
 	})
 	RegisterClass(pickerMenubarClass)
+}
+
+// Enum: the segments as radio buttons, and a reader picking one.
+func a11yEnumItem(n *Node, i int, r *A11yNode) bool {
+	if i >= len(n.Items.V) {
+		return false
+	}
+	s := RendererOf(n).pickerEnumSegment(n, i)
+	r.Role = RoleRadio
+	r.Name = n.Items.V[i]
+	r.Flags = A11yCheckable | A11yClickable
+	if int(n.Value) == i {
+		r.Flags |= A11yChecked
+	}
+	r.X, r.Y, r.W, r.H = float32(s.Xmin), float32(s.Ymin), float32(s.W()), float32(s.H())
+	return true
+}
+
+func a11yEnumDo(n *Node, item, action int) int {
+	if item < 0 || action != A11yClick {
+		return 0
+	}
+	n.SetValue(float64(item))
+	return 1
 }

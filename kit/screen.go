@@ -208,7 +208,7 @@ func areaOf(n *Node) *areaData {
 
 // areaScreen is AREA_SCREEN.
 func areaScreen(n *Node) *Node {
-	if n != nil && n.Parent != nil && sameClass(n.Parent, screenClass) {
+	if n != nil && n.Parent != nil && n.Parent.Class.Has(CapScreen) {
 		return n.Parent
 	}
 	return nil
@@ -302,7 +302,7 @@ func (rd *Renderer) screenArrange(n *Node) {
 		}
 		if sig != screenDataOf(n).geomSig {
 			screenDataOf(n).geomSig = sig
-			emit(n, EvConfigure, nil, float64(n.W), float64(n.H))
+			Emit(n, EvConfigure, nil, float64(n.W), float64(n.H))
 		}
 	}
 }
@@ -404,7 +404,7 @@ func screenAnimTarget(n *Node) float32 {
 
 func screenAccept(n *Node, child *Node) bool {
 	// only areas; past the first, only those the screen placed
-	if !sameClass(child, areaClass) {
+	if !child.Class.Has(CapArea) {
 		return false
 	}
 	return len(n.Kids) == 0 || areaOf(child).v1 != nil
@@ -422,7 +422,7 @@ func screenClosing(screenNode *Node) bool {
 
 func screenDetach(n *Node, child *Node) {
 	screen := screenDataOf(n)
-	if !sameClass(child, areaClass) {
+	if !child.Class.Has(CapArea) {
 		return
 	}
 	area := areaOf(child)
@@ -448,7 +448,7 @@ func screenDetach(n *Node, child *Node) {
 }
 
 func screenDetached(n *Node, child *Node) {
-	if !sameClass(child, areaClass) {
+	if !child.Class.Has(CapArea) {
 		return
 	}
 	area := areaOf(child)
@@ -665,7 +665,7 @@ func areaHit(n *Node, x, y int) *Node {
 	}
 	for _, c := range n.Kids {
 		r := regionOf(c)
-		if r != nil && r.Visible && c.contains(x, y) &&
+		if r != nil && r.Visible && c.Contains(x, y) &&
 			(r.Type == RgnHeader || r.Type == RgnToolHeader ||
 				r.Type == RgnFooter || r.Type == RgnNavBar) {
 			return n
@@ -783,14 +783,14 @@ func regionProps(n *Node) *Region {
 		}
 		return n.Rgn
 	}
-	if sameClass(n, areaheaderClass) || sameClass(n, sidebarClass) {
+	if n.Class.Has(CapAreaHeader) || n.Class.Has(CapSidebar) {
 		return regionEnsure(n)
 	}
 	return nil
 }
 
 func regionPropsChanged(n *Node) {
-	if n.Parent != nil && sameClass(n.Parent, areaClass) {
+	if n.Parent != nil && n.Parent.Class.Has(CapArea) {
 		relayout(n.Parent)
 		invalidate(n.Parent)
 	}
@@ -909,7 +909,7 @@ func regionSetStr(n *Node, key, v string) int {
 			return -1
 		}
 		var area *Node
-		if n.Parent != nil && sameClass(n.Parent, areaClass) {
+		if n.Parent != nil && n.Parent.Class.Has(CapArea) {
 			area = n.Parent
 		}
 		if area != nil && typ != RgnWindow {
@@ -938,7 +938,7 @@ func regionSetStr(n *Node, key, v string) int {
 		}
 		r.Alignment = side
 	case "hotkey":
-		_, keysym := comboParse(v)
+		_, keysym := ComboParse(v)
 		if v != "" && keysym == "" {
 			return -1
 		}
@@ -1010,7 +1010,7 @@ func apiDone(screenNode *Node) {
 // AreaSplit is BK_area_split: split area at factor (0..1, from the left
 // or bottom); the new area, or nil when it is too small.
 func AreaSplit(area *Node, axis int, factor float32) *Node {
-	rd := nodeRD(area)
+	rd := RendererOf(area)
 	screenNode := rd.apiScreen(area)
 	if screenNode == nil || (axis != AxisH && axis != AxisV) || !(factor > 0) || !(factor < 1) {
 		return nil
@@ -1032,7 +1032,7 @@ func AreaSplit(area *Node, axis int, factor float32) *Node {
 
 // AreaJoin is BK_area_join: gone joins into keep along an edge.
 func AreaJoin(keep, gone *Node) bool {
-	rd := nodeRD(keep)
+	rd := RendererOf(keep)
 	screenNode := rd.apiScreen(keep)
 	if screenNode == nil || rd.apiScreen(gone) != screenNode || keep == gone ||
 		areaGetorientation(areaOf(keep), areaOf(gone)) == dirNone {
@@ -1046,7 +1046,7 @@ func AreaJoin(keep, gone *Node) bool {
 // AreaDock is BK_area_dock: move area beside target (factor) or into its
 // place (DockCenter).
 func AreaDock(area, target *Node, where int, factor float32) bool {
-	rd := nodeRD(area)
+	rd := RendererOf(area)
 	screenNode := rd.apiScreen(area)
 	if screenNode == nil || rd.apiScreen(target) != screenNode || area == target ||
 		where < DockLeft || where > DockCenter || !(factor > 0) || !(factor < 1) {
@@ -1061,7 +1061,7 @@ func AreaDock(area, target *Node, where int, factor float32) bool {
 
 // AreaSwap is BK_area_swap: the two areas trade places.
 func AreaSwap(a, b *Node) bool {
-	rd := nodeRD(a)
+	rd := RendererOf(a)
 	screenNode := rd.apiScreen(a)
 	if screenNode == nil || rd.apiScreen(b) != screenNode || a == b {
 		return false
@@ -1073,7 +1073,7 @@ func AreaSwap(a, b *Node) bool {
 
 // AreaClose is BK_area_close: a neighbor takes its place; false with none.
 func AreaClose(area *Node) bool {
-	rd := nodeRD(area)
+	rd := RendererOf(area)
 	screenNode := rd.apiScreen(area)
 	if screenNode == nil || !screenAreaClose(screenNode, area, nil) {
 		return false
@@ -1107,9 +1107,9 @@ func AreaRegion(area *Node, region string) *Node {
 
 func init() {
 	screenClass = NewClass(screenBehaviour{},
-		ClassMeta{Flags: ClsInteractive, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
+		ClassMeta{Flags: ClsInteractive, Caps: CapScreen, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
 	areaClass = NewClass(areaBehaviour{},
-		ClassMeta{A11yRole: RolePane, Flags: ClsInteractive})
+		ClassMeta{A11yRole: RolePane, Flags: ClsInteractive, Caps: CapArea})
 	RegisterClass(screenClass)
 	RegisterClass(areaClass)
 }

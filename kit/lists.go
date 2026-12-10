@@ -33,13 +33,13 @@ type rowOps struct {
 }
 
 func rowOpsOf(n *Node) *rowOps {
-	if sameClass(n, treeClass) {
+	if n.Class.Has(CapTree) {
 		return &gTreeOps
 	}
 	return &gListOps
 }
 
-func rvPad() int { return iround(0.15 * float32(Unit())) }
+func rvPad() int { return IRound(0.15 * float32(Unit())) }
 
 // rvRowH is rv_row_h: one widget unit unless the view says otherwise.
 func rvRowH(n *Node) int {
@@ -91,7 +91,7 @@ func rvBarW(n *Node) int {
 		return 0
 	}
 	if rowOpsOf(n).count(n) > rvVisible(n) {
-		return iround(0.3 * float32(Unit()))
+		return IRound(0.3 * float32(Unit()))
 	}
 	return 0
 }
@@ -221,7 +221,7 @@ func rvClickSelect(n *Node, row int, e *InputEvent) {
 		ops.selectRow(n, row) // the active row (Shift keeps the anchor)
 	}
 	invalidate(n)
-	emit(n, EvChange, nil, float64(row), 0)
+	Emit(n, EvChange, nil, float64(row), 0)
 }
 
 func rvPress(n *Node, e *InputEvent) int {
@@ -234,7 +234,7 @@ func rvPress(n *Node, e *InputEvent) int {
 		rvColumns(ncols, n.X+rvPad(), n.W-2*rvPad()-rvBarW(n), &xs)
 		for k := 0; k < ncols; k++ {
 			if e.X >= xs[k] && e.X < xs[k+1] {
-				emit(n, EvClick, nil, float64(k), 0)
+				Emit(n, EvClick, nil, float64(k), 0)
 				break
 			}
 		}
@@ -254,7 +254,7 @@ func rvBeginRename(n *Node, row int) {
 	if ops.renameBegin != nil {
 		ops.renameBegin(n, row)
 	}
-	beginEdit(n, ops.text(n, row), true)
+	BeginEdit(n, ops.text(n, row), true)
 }
 
 func rvDbl(n *Node, e *InputEvent) int {
@@ -279,11 +279,11 @@ func rvStep(n *Node, dir int) {
 	if i >= 0 {
 		start = i
 	}
-	ops.selectRow(n, clampi(start-dir, 0, count-1))
+	ops.selectRow(n, ClampI(start-dir, 0, count-1))
 	if n.SelMode >= 2 { // extended / single: the keyboard moves the selection
 		ops.clearMarks(n)
 		ops.mark(n, ops.selected(n), true)
-		emit(n, EvChange, nil, float64(ops.selected(n)), 0)
+		Emit(n, EvChange, nil, float64(ops.selected(n)), 0)
 	}
 	rvScrollIntoView(n)
 }
@@ -297,7 +297,7 @@ func rvWheel(n *Node, e *InputEvent) int {
 		rvStep(n, dir)
 		return 1
 	}
-	ns := clampi(n.Scroll-e.Delta, 0, rvMaxScroll(n))
+	ns := ClampI(n.Scroll-e.Delta, 0, rvMaxScroll(n))
 	if ns != n.Scroll {
 		n.Scroll = ns
 		invalidate(n)
@@ -308,27 +308,27 @@ func rvWheel(n *Node, e *InputEvent) int {
 
 func rvKey(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
-		return editKey(n, e)
+		return EditKey(n, e)
 	}
 	ops := rowOpsOf(n)
-	if keysymIs(e.Keysym, "Up") || keysymIs(e.Keysym, "Down") {
+	if KeysymIs(e.Keysym, "Up") || KeysymIs(e.Keysym, "Down") {
 		dir := -1
-		if keysymIs(e.Keysym, "Up") {
+		if KeysymIs(e.Keysym, "Up") {
 			dir = 1
 		}
 		rvStep(n, dir)
 		return 1
 	}
-	if (keysymIs(e.Keysym, "Home") || keysymIs(e.Keysym, "End")) && ops.count(n) != 0 {
+	if (KeysymIs(e.Keysym, "Home") || KeysymIs(e.Keysym, "End")) && ops.count(n) != 0 {
 		row := ops.count(n) - 1
-		if keysymIs(e.Keysym, "Home") {
+		if KeysymIs(e.Keysym, "Home") {
 			row = 0
 		}
 		ops.selectRow(n, row)
 		rvScrollIntoView(n)
 		return 1
 	}
-	if keysymIs(e.Keysym, "F2") && ops.selected(n) >= 0 {
+	if KeysymIs(e.Keysym, "F2") && ops.selected(n) >= 0 {
 		rvBeginRename(n, ops.selected(n))
 		return 1
 	}
@@ -348,13 +348,13 @@ func rvFinish(n *Node, confirm bool) {
 		ops.renameEnd(n) // release the retained target before the event
 	}
 	if renamed {
-		emit(n, EvRename, nil, float64(n.RenameRow), 0)
+		Emit(n, EvRename, nil, float64(n.RenameRow), 0)
 	}
 }
 
 func (rd *Renderer) rvDraw(n *Node) {
 	ops := rowOpsOf(n)
-	r := n.nodeRect()
+	r := NodeRect(n)
 	box := rd.Theme.Box
 	if !n.Enabled() {
 		box.Inner[3] /= 2
@@ -362,7 +362,7 @@ func (rd *Renderer) rvDraw(n *Node) {
 	br := r
 	rd.WidgetBox(&box, br, n.Corners, nil)
 	p, rh, sb, count := rvPad(), rvRowH(n), rvBarW(n), ops.count(n)
-	n.Scroll = clampi(n.Scroll, 0, rvMaxScroll(n))
+	n.Scroll = ClampI(n.Scroll, 0, rvMaxScroll(n))
 	sel := ops.selected(n)
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
 	rd.rvDrawHeaders(n, n.X+p, n.W-2*p-sb)
@@ -887,7 +887,7 @@ func treeSelect(n *Node, row int) {
 		if it != t.selected {
 			treeSetSelected(n, it)
 			invalidate(n)
-			emit(n, EvChange, it.ref, float64(row), 0)
+			Emit(n, EvChange, it.ref, float64(row), 0)
 		}
 	}
 }
@@ -943,7 +943,7 @@ func treeIndent(n *Node) int {
 	if ind > 0 {
 		return ind
 	}
-	return iround(0.7 * float32(Unit())) // tree_view.cc: indent 0.7 units
+	return IRound(0.7 * float32(Unit())) // tree_view.cc: indent 0.7 units
 }
 
 func treeColX(n *Node, k int) int {
@@ -971,7 +971,7 @@ func treeSetToggle(n *Node, it *TreeItem, col, value int) {
 			it.Toggles &^= bit
 		}
 		invalidate(n)
-		emit(n, EvToggle, it.ref, float64(col), float64(value))
+		Emit(n, EvToggle, it.ref, float64(col), float64(value))
 	}
 }
 
@@ -984,7 +984,7 @@ func treeOpen(n *Node, it *TreeItem, expanded, recursive bool) {
 		if expanded {
 			b = 1
 		}
-		emit(n, EvToggle, it.ref, -1, b)
+		Emit(n, EvToggle, it.ref, -1, b)
 	}
 }
 
@@ -1168,17 +1168,17 @@ func treeRelease(n *Node, e *InputEvent) int {
 func treeKey(n *Node, e *InputEvent) int {
 	t := treeOf(n)
 	if n.Edit == nil && t.selected != nil &&
-		(keysymIs(e.Keysym, "Left") || keysymIs(e.Keysym, "Right")) {
+		(KeysymIs(e.Keysym, "Left") || KeysymIs(e.Keysym, "Right")) {
 		it := t.selected
-		if keysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
+		if KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
 			treeOpen(n, it, true, EvShift(e))
-		} else if keysymIs(e.Keysym, "Left") {
+		} else if KeysymIs(e.Keysym, "Left") {
 			if it.Expanded && len(it.kids) != 0 {
 				treeOpen(n, it, false, EvShift(e))
 			} else if it.parent != nil {
 				parent := it.parent
 				treeSetSelected(n, parent)
-				emit(n, EvChange, parent.ref, float64(treeSelected(n)), 0)
+				Emit(n, EvChange, parent.ref, float64(treeSelected(n)), 0)
 				rvScrollIntoView(n)
 			}
 		}
@@ -1330,7 +1330,7 @@ func NodeClearMarks(n *Node) {
 	if n == nil {
 		return
 	}
-	if sameClass(n, treeClass) {
+	if n.Class.Has(CapTree) {
 		t := treeOf(n)
 		t.rowIcon = nil
 		t.rowIconUsr = nil
@@ -1364,7 +1364,7 @@ func tilePx(n *Node) int {
 	if n.Tile > 0 {
 		tile = float64(n.Tile)
 	}
-	return iround(float32(tile * float64(Unit())))
+	return IRound(float32(tile * float64(Unit())))
 }
 
 func gridCols(n *Node) int {
@@ -1375,7 +1375,7 @@ func gridTile(n *Node, i int) Rect {
 	t, p, cols := tilePx(n), Pad(), gridCols(n)
 	gap := float32(n.W-cols*t) / float32(cols+1)
 	r, c := i/cols, i%cols
-	return R(iround(float32(n.X)+gap+float32(c)*(float32(t)+gap)), n.Y+p+(r-n.Scroll)*(t+p), t, t)
+	return R(IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)), n.Y+p+(r-n.Scroll)*(t+p), t, t)
 }
 
 func gridIndexAt(n *Node, x, y int) int {
@@ -1453,7 +1453,7 @@ func gridviewPress(n *Node, e *InputEvent) int {
 }
 
 func gridviewActivate(n *Node) {
-	emit(n, EvActivate, nil, n.Value, 0)
+	Emit(n, EvActivate, nil, n.Value, 0)
 }
 
 func gridviewDbl(n *Node, e *InputEvent) int {
@@ -1470,10 +1470,10 @@ func gridviewWheel(n *Node, e *InputEvent) int {
 		if e.Delta > 0 {
 			dir = 1
 		}
-		n.SetValue(float64(clampi(int(n.Value)-dir, 0, len(n.Items.V)-1)))
+		n.SetValue(float64(ClampI(int(n.Value)-dir, 0, len(n.Items.V)-1)))
 		return 1
 	}
-	ns := clampi(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
+	ns := ClampI(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
 	if ns != n.Scroll {
 		n.Scroll = ns
 		invalidate(n)
@@ -1485,17 +1485,17 @@ func gridviewWheel(n *Node, e *InputEvent) int {
 func gridviewKey(n *Node, e *InputEvent) int {
 	move := 0
 	switch {
-	case keysymIs(e.Keysym, "Left"):
+	case KeysymIs(e.Keysym, "Left"):
 		move = -1
-	case keysymIs(e.Keysym, "Right"):
+	case KeysymIs(e.Keysym, "Right"):
 		move = 1
-	case keysymIs(e.Keysym, "Up"):
+	case KeysymIs(e.Keysym, "Up"):
 		move = -gridCols(n)
-	case keysymIs(e.Keysym, "Down"):
+	case KeysymIs(e.Keysym, "Down"):
 		move = gridCols(n)
 	}
 	if move != 0 && len(n.Items.V) != 0 {
-		n.SetValue(float64(clampi(int(n.Value)+move, 0, len(n.Items.V)-1)))
+		n.SetValue(float64(ClampI(int(n.Value)+move, 0, len(n.Items.V)-1)))
 		r := int(n.Value) / gridCols(n)
 		vis := gridVisibleRows(n)
 		n.Scroll = min(max(n.Scroll, r-vis+1), r)
@@ -1509,7 +1509,7 @@ func gridviewKey(n *Node, e *InputEvent) int {
 
 func (rd *Renderer) gridviewDraw(n *Node) {
 	g := gridOf(n)
-	r := n.nodeRect()
+	r := NodeRect(n)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, n.Corners, nil)
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
@@ -1567,7 +1567,7 @@ func gridviewToText(n *Node) (string, bool) {
 }
 
 func gridviewStep(n *Node, dir int) {
-	n.SetValue(float64(clampi(int(n.Value)-dir, 0, max(0, len(n.Items.V)-1))))
+	n.SetValue(float64(ClampI(int(n.Value)-dir, 0, max(0, len(n.Items.V)-1))))
 }
 
 // -- class registration ------------------------------------------------
@@ -1627,6 +1627,7 @@ func (treeBehaviour) Key(n *Node, e *InputEvent) int             { return treeKe
 func (treeBehaviour) ContextItems(n *Node) []MenuItem            { return treeContext(n) }
 func (treeBehaviour) ToText(n *Node) (string, bool)              { return treeToText(n) }
 func (treeBehaviour) Reset(n *Node)                              { treeReset(n) }
+func (treeBehaviour) IconsChanged(n *Node)                       { treeColumnsFromIcons(n) }
 func (treeBehaviour) SetNum(n *Node, key string, v float64) bool { return treeSetNum(n, key, v) }
 func (treeBehaviour) GetNum(n *Node, key string) (float64, bool) {
 	return treeGetNum(n, key)
@@ -1657,7 +1658,7 @@ var (
 		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
 	})
 	treeClass = NewClass(treeBehaviour{}, ClassMeta{
-		Flags: ClsInteractive | ClsValue, A11yRole: RoleTree,
+		Flags: ClsInteractive | ClsValue, A11yRole: RoleTree, Caps: CapTree,
 	})
 	gridviewClass = NewClass(gridviewBehaviour{}, ClassMeta{
 		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
@@ -1684,4 +1685,36 @@ func init() {
 	RegisterClass(listClass)
 	RegisterClass(treeClass)
 	RegisterClass(gridviewClass)
+}
+
+// Row views: the rows in view, as options of a list box or items of a tree.
+func a11yRowItem(n *Node, i int, r *A11yNode) bool {
+	ops := rowOpsOf(n)
+	row := n.Scroll + i
+	if i >= rvVisible(n) || row >= ops.count(n) {
+		return false
+	}
+	if n.Class.Has(CapTree) {
+		r.Role = RoleTreeItem
+	} else {
+		r.Role = RoleListBoxOption
+	}
+	r.Name = ops.text(n, row)
+	r.Flags = A11ySelectable | A11yClickable
+	if rvSelectedRow(n, row, ops.selected(n)) {
+		r.Flags |= A11ySelected
+	}
+	r.X = float32(n.X)
+	r.Y = float32(rvRowY(n, row))
+	r.W = float32(n.W - rvBarW(n))
+	r.H = float32(rvRowH(n))
+	return true
+}
+
+func a11yRowDo(n *Node, item, action int) int {
+	if item < 0 || action != A11yClick {
+		return 0
+	}
+	rvClickSelect(n, n.Scroll+item, &InputEvent{})
+	return 1
 }

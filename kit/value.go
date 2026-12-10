@@ -53,28 +53,28 @@ func ValueKey(n *Node, e *InputEvent) bool {
 	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
 	}
-	if e.Mods&Ctrl != 0 && keysymIs(e.Keysym, "c") {
+	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "c") {
 		valueCopy(n)
 		return true
 	}
-	if e.Mods&Ctrl != 0 && keysymIs(e.Keysym, "v") {
+	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "v") {
 		valuePaste(n)
 		return true
 	}
-	if keysymIs(e.Keysym, "BackSpace") {
+	if KeysymIs(e.Keysym, "BackSpace") {
 		if c.CanReset() {
 			c.Reset(n)
 		}
 		return true
 	}
-	if keysymIs(e.Keysym, "minus") || keysymIs(e.Keysym, "KP_Subtract") {
+	if KeysymIs(e.Keysym, "minus") || KeysymIs(e.Keysym, "KP_Subtract") {
 		if c.CanNegate() {
 			c.Negate(n)
 			return true
 		}
 		return false
 	}
-	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") {
+	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
 		if c.CanActivate() {
 			c.Activate(n)
 		}

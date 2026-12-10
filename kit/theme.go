@@ -233,7 +233,7 @@ func updateSettings(fn func(*runtimeSettings)) {
 	currentSettings.Store(&s)
 }
 
-func clampf(v, lo, hi float32) float32 {
+func ClampF(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}
@@ -245,7 +245,7 @@ func clampf(v, lo, hi float32) float32 {
 
 // SetScale is BK_set_scale (1 = 20 px widgets), clamped to [0.5, 4].
 func SetScale(scale float32) {
-	updateSettings(func(s *runtimeSettings) { s.scale = clampf(scale, 0.5, 4) })
+	updateSettings(func(s *runtimeSettings) { s.scale = ClampF(scale, 0.5, 4) })
 	MeasureReset()
 }
 
@@ -281,7 +281,7 @@ func Px() float32 { return float32(max(1, dpi()/64)) }
 
 // Unit is bk_unit: round(18 * dpi/72) + 2*pixelsize. Scale 1 -> 20.
 func Unit() int {
-	return iround(18*(float32(dpi())/72)) + 2*int(Px())
+	return IRound(18*(float32(dpi())/72)) + 2*int(Px())
 }
 
 // SetFont is BK_set_font: the cached widths are of the old family.
@@ -295,7 +295,7 @@ func FontFamily() string { return settingsNow().fontFamily }
 
 // SetFontSize is BK_set_font_size, in points, clamped to [6, 48].
 func SetFontSize(points float32) {
-	updateSettings(func(s *runtimeSettings) { s.fontPoints = clampf(points, 6, 48) })
+	updateSettings(func(s *runtimeSettings) { s.fontPoints = ClampF(points, 6, 48) })
 	MeasureReset()
 }
 
@@ -303,17 +303,17 @@ func SetFontSize(points float32) {
 func FontSizePoints() float32 { return settingsNow().fontPoints }
 
 // Pad is bk_pad: UI_TEXT_MARGIN_X * widget_unit.
-func Pad() int { return int(floorf(0.4*float32(Unit()) + 0.5)) }
+func Pad() int { return int(FloorF(0.4*float32(Unit()) + 0.5)) }
 
 // spaceY is Blender's uiStyle buttonspacey.
-func spaceY() int { return max(1, iround(2*settingsNow().scale)) }
+func spaceY() int { return max(1, IRound(2*settingsNow().scale)) }
 
 // spaceX is Blender's uiStyle buttonspacex.
-func spaceX() int { return iround(0.2 * float32(Unit())) }
+func spaceX() int { return IRound(0.2 * float32(Unit())) }
 
-func iround(v float32) int { return int(floorf(v + 0.5)) }
+func IRound(v float32) int { return int(FloorF(v + 0.5)) }
 
-func floorf(v float32) float32 { return float32(math.Floor(float64(v))) }
+func FloorF(v float32) float32 { return float32(math.Floor(float64(v))) }
 
 // -- drawing (kit_draw.c's BKDraw) -------------------------------------
 // The frame state and every drawing primitive live in renderer.go and
@@ -339,7 +339,7 @@ func textFlags(bold bool) int {
 }
 
 // IconSize is bk_icon_size.
-func IconSize() int { return iround(0.8 * float32(Unit())) }
+func IconSize() int { return IRound(0.8 * float32(Unit())) }
 
 // Label alignment (BK_ALIGN_*).
 const (

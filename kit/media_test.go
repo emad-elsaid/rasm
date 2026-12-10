@@ -107,7 +107,7 @@ func TestVideoNode(t *testing.T) {
 	_, _, ok := NodeImageSize(n)
 	require.False(t, ok, "no frame or poster pixels exist")
 
-	require.Equal(t, iround(300*Px()), mustMeasureW(t, n))
+	require.Equal(t, IRound(300*Px()), mustMeasureW(t, n))
 	SetNodeVideo(n, nil, 0)
 	require.Nil(t, n.Image)
 }

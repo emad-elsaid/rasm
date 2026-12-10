@@ -272,7 +272,7 @@ func eventText(n *Node, index int) string {
 	if n == nil {
 		return ""
 	}
-	if n.Type() == "tree" {
+	if n != nil && n.Class.Has(CapTree) {
 		if it := TreeRow(n, index); it != nil {
 			return it.Label()
 		}

@@ -11,14 +11,14 @@ import (
 func TestPanelInitAndMeasure(t *testing.T) {
 	p := NewNode("panel")
 	require.NotNil(t, p)
-	body := panelBody(p)
+	body := PanelBody(p)
 	require.NotNil(t, body)
 	require.Equal(t, p, body.Parent)
-	require.Equal(t, iround(0.4*float32(Unit())), body.Padding)
+	require.Equal(t, IRound(0.4*float32(Unit())), body.Padding)
 	require.InDelta(t, 1.0, p.Value, 0)
 
 	p.Text = "Header"
-	panelBody(p).Add(labelNode("content"))
+	PanelBody(p).Add(labelNode("content"))
 	w, h := Natural(p, testRD)
 	require.Greater(t, w, 0)
 	require.Greater(t, h, panelHeaderH(p))
@@ -30,7 +30,7 @@ func TestPanelToggle(t *testing.T) {
 	defer SetAnimations(true)
 	p := NewNode("panel")
 	p.Text = "P"
-	panelBody(p).Add(labelNode("content"))
+	PanelBody(p).Add(labelNode("content"))
 	root := NewNode("column")
 	root.Add(p)
 	ctx := NewContext(root)
@@ -42,11 +42,11 @@ func TestPanelToggle(t *testing.T) {
 	require.NotZero(t, p.Flags&NFCollapsed)
 	require.InDelta(t, 0.0, p.Value, 0)
 	Arrange(p, 0, 0, 200, 200, testRD)
-	require.Zero(t, panelBody(p).Flags&NFVisible)
+	require.Zero(t, PanelBody(p).Flags&NFVisible)
 
 	panelSetOpen(p, true)
 	Arrange(p, 0, 0, 200, 200, testRD)
-	require.NotZero(t, panelBody(p).Flags&NFVisible)
+	require.NotZero(t, PanelBody(p).Flags&NFVisible)
 	require.Zero(t, p.Flags&NFCollapsed)
 	require.InDelta(t, 1.0, p.Value, 0)
 	_, h := Natural(p, testRD)
@@ -57,7 +57,7 @@ func TestPanelDrawsBackdrop(t *testing.T) {
 	r := drawRig(200, 120)
 	p := NewNode("panel")
 	p.Text = "Panel"
-	panelBody(p).Add(labelNode("body content"))
+	PanelBody(p).Add(labelNode("body content"))
 	root := NewNode("column")
 	root.Add(p)
 	ctx := NewContext(root)

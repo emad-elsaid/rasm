@@ -95,7 +95,7 @@ func customsSnapshot() []*customData {
 
 // customOf is cust(): the class-specific data of a custom node.
 func customOf(n *Node) *customData {
-	if n == nil || !sameClass(n, customClass) {
+	if n == nil || !SameClass(n, customClass) {
 		return nil
 	}
 	c, _ := n.Ext.(*customData)
@@ -309,7 +309,7 @@ func customLive(n *Node, ctx *Context) bool {
 		return false
 	}
 	for p := n; p != nil; p = p.Parent {
-		if !p.Visible() || (sameClass(p, panelClass) && p != n && p.Flags&NFCollapsed != 0) {
+		if !p.Visible() || (p.Class.Has(CapPanel) && p != n && p.Flags&NFCollapsed != 0) {
 			return false
 		}
 	}
@@ -360,11 +360,11 @@ func (ctx *Context) armTimer() {
 		ctx.customTimerDue = due
 		return
 	}
-	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > nowSeconds() {
+	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > NowSeconds() {
 		return // an earlier timer is pending: it re-arms for this one
 	}
 	ctx.customTimerDue = due
-	ms := int(math.Ceil((due - nowSeconds()) * 1000))
+	ms := int(math.Ceil((due - NowSeconds()) * 1000))
 	if ms < 0 {
 		ms = 0
 	}
@@ -376,7 +376,7 @@ func (ctx *Context) customTimer() {
 	ctx.customTimerDue = 0
 	ctx.touchTick()    // a long press that is due
 	any := ImageTick() // animated images whose frame is due
-	now := nowSeconds() + 0.002
+	now := NowSeconds() + 0.002
 	for _, c := range customsSnapshot() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
@@ -396,7 +396,7 @@ func (ctx *Context) customTimer() {
 
 // customFrames is bk_custom_frames: BK_render's frame callbacks.
 func (ctx *Context) customFrames() {
-	now := nowSeconds() + 0.002
+	now := NowSeconds() + 0.002
 	ctx.inCustomFrame++
 	snapshot := append([]*customData(nil), customs...)
 	for _, c := range snapshot {
@@ -486,7 +486,7 @@ func CustomRequestFrame(n *Node, ms int) {
 		}
 		return
 	}
-	at := nowSeconds() + float64(ms)/1000
+	at := NowSeconds() + float64(ms)/1000
 	if c.wakeAt == 0 || at < c.wakeAt {
 		c.wakeAt = at
 	}
@@ -528,7 +528,7 @@ func customTouch(n *Node, id, phase, x, y, mods int) int {
 	if phase == TouchDown {
 		ctx := n.Ctx()
 		if ctx != nil && ctx.Focus != n { // as a click does (custom_press)
-			ctx.endEdit(true)
+			ctx.EndEdit(true)
 			customTakeFocus(n)
 		}
 	}

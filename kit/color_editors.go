@@ -102,7 +102,7 @@ func rampInit(n *Node) {
 
 func rampChanged(n *Node) {
 	invalidate(n)
-	emit(n, EvChange, nil, float64(rampOf(n).active), 0)
+	Emit(n, EvChange, nil, float64(rampOf(n).active), 0)
 }
 
 // rampAdd adds a stop at pos, interpolating its color; drag makes it
@@ -141,10 +141,10 @@ func rampRemove(n *Node) {
 	rampChanged(n)
 }
 
-func bandH() int { return iround(1.1 * float32(Unit())) }
+func bandH() int { return IRound(1.1 * float32(Unit())) }
 
 func rampPosAt(n *Node, x int) float32 {
-	return clampf(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
+	return ClampF(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
 }
 
 func rampPress(n *Node, e *InputEvent) int {
@@ -173,7 +173,7 @@ func rampDrag(n *Node, e *InputEvent) int {
 	}
 	pos := rampPosAt(n, e.X)
 	if EvCtrl(e) {
-		pos = floorf(pos*10+0.5) / 10
+		pos = FloorF(pos*10+0.5) / 10
 	}
 	d.pos[d.drag] = pos
 	rampChanged(n)
@@ -186,7 +186,7 @@ func rampRelease(n *Node, e *InputEvent) int {
 }
 
 func rampKey(n *Node, e *InputEvent) int {
-	if (keysymIs(e.Keysym, "Delete") || keysymIs(e.Keysym, "x")) && !EvCtrl(e) {
+	if (KeysymIs(e.Keysym, "Delete") || KeysymIs(e.Keysym, "x")) && !EvCtrl(e) {
 		rampRemove(n)
 		return 1
 	}
@@ -194,7 +194,7 @@ func rampKey(n *Node, e *InputEvent) int {
 }
 
 func (rd *Renderer) rampMeasure(n *Node) (int, int) {
-	return 6 * Unit(), iround(1.6 * float32(Unit()))
+	return 6 * Unit(), IRound(1.6 * float32(Unit()))
 }
 
 func (rd *Renderer) rampDraw(n *Node) {
@@ -220,7 +220,7 @@ func (rd *Renderer) rampDraw(n *Node) {
 	rampSorted(d, &order)
 	for k := 0; k < d.n; k++ {
 		i := order[k]
-		sx := floorf(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
+		sx := FloorF(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
 		active := i == d.active
 		dark := [4]float32{0, 0, 0, 0.6}
 		white := [4]float32{1, 1, 1, 1}
@@ -260,7 +260,7 @@ func rampSetNum(n *Node, key string, v float64) bool {
 		return true
 	case "active_pos":
 		if d.n != 0 {
-			d.pos[d.active] = clampf(float32(v), 0, 1)
+			d.pos[d.active] = ClampF(float32(v), 0, 1)
 			invalidate(n)
 			return true
 		}
@@ -320,7 +320,7 @@ func RampSet(n *Node, pos []float32, rgba [][4]float32, count int) {
 	count = min(count, len(rgba))
 	d.n = max(0, min(count, rampMax))
 	for i := 0; i < d.n; i++ {
-		d.pos[i] = clampf(pos[i], 0, 1)
+		d.pos[i] = ClampF(pos[i], 0, 1)
 		d.col[i] = rgba[i]
 	}
 	d.active = 0
@@ -438,7 +438,7 @@ func curveToPx(n *Node, x, y float32) (sx, sy float32) {
 
 func curveChanged(n *Node) {
 	invalidate(n)
-	emit(n, EvChange, nil, float64(curveOf(n).channel), 0)
+	Emit(n, EvChange, nil, float64(curveOf(n).channel), 0)
 }
 
 func curvePress(n *Node, e *InputEvent) int {
@@ -455,8 +455,8 @@ func curvePress(n *Node, e *InputEvent) int {
 		}
 	}
 	if near < 0 {
-		fx := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-		fy := clampf(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+		fx := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		_, cy := curveToPx(n, fx, curveEval(d, ch, fx))
 		onCurve := fAbs(cy-float32(e.Y)) < 0.5*float32(Unit())
 		if (onCurve || EvCtrl(e)) && d.npts[ch] < curveMaxPts {
@@ -483,11 +483,11 @@ func curveDrag(n *Node, e *InputEvent) int {
 	if d.drag < 0 {
 		return 0
 	}
-	fx := clampf(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-	fy := clampf(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+	fx := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 	if EvCtrl(e) { // snap to the grid
-		fx = floorf(fx*8+0.5) / 8
-		fy = floorf(fy*8+0.5) / 8
+		fx = FloorF(fx*8+0.5) / 8
+		fy = FloorF(fy*8+0.5) / 8
 	}
 	d.pts[d.channel][d.drag][0] = fx
 	d.pts[d.channel][d.drag][1] = fy
@@ -512,7 +512,7 @@ func curveRemoveSelected(n *Node) {
 }
 
 func curveKey(n *Node, e *InputEvent) int {
-	if (keysymIs(e.Keysym, "Delete") || keysymIs(e.Keysym, "x")) && !EvCtrl(e) {
+	if (KeysymIs(e.Keysym, "Delete") || KeysymIs(e.Keysym, "x")) && !EvCtrl(e) {
 		curveRemoveSelected(n)
 		return 1
 	}
@@ -538,10 +538,10 @@ func (rd *Renderer) curveDraw(n *Node) {
 		} else {
 			g[3] = 64.0 / 255
 		}
-		rd.FillF(floorf(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+		rd.FillF(FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			floorf(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 	const steps = 96
@@ -691,7 +691,7 @@ func normalAim(n *Node, e *InputEvent) int {
 	}
 	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
 	invalidate(n)
-	emit(n, EvChange, nil, 0, 0)
+	Emit(n, EvChange, nil, 0, 0)
 	return 1
 }
 
@@ -763,10 +763,10 @@ func (rd *Renderer) histDraw(n *Node) {
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}
-		rd.FillF(floorf(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
+		rd.FillF(FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			floorf(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
+			FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 	if h.n >= 2 {
@@ -780,7 +780,7 @@ func (rd *Renderer) histDraw(n *Node) {
 			}
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := 0; i < h.n; i++ {
-				v := clampf(h.bins[i*h.channels+ch], 0, 1)
+				v := ClampF(h.bins[i*h.channels+ch], 0, 1)
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
 			}
@@ -879,6 +879,7 @@ func init() {
 	RegisterClass(curveClass)
 	normalClass = NewClass(normalBehaviour{}, ClassMeta{
 		A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags, Cursor: CursorCrosshair,
+		Caps: CapSignedColor,
 	})
 	RegisterClass(normalClass)
 	histogramClass = NewClass(histogramBehaviour{}, ClassMeta{A11yRole: RoleImage})

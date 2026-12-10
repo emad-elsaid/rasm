@@ -9,19 +9,19 @@ import "github.com/emad-elsaid/bui-go/gpu"
 
 func panelIsSub(n *Node) bool {
 	p := n.Parent
-	return p != nil && p.Parent != nil && p.Parent.Class.Name == "panel" &&
+	return p != nil && p.Parent != nil && p.Parent.Class.Has(CapPanel) &&
 		p.Parent.Ext == p
 }
 
 func panelHeaderH(n *Node) int {
-	return iround(1.25 * float32(Unit())) // PNL_HEADER = UI_UNIT_Y * 1.25
+	return IRound(1.25 * float32(Unit())) // PNL_HEADER = UI_UNIT_Y * 1.25
 }
 
 func panelGripW(n *Node) int {
 	if panelIsSub(n) {
 		return 0
 	}
-	return iround(1.15 * float32(Unit())) // from xmax - 1.15 units
+	return IRound(1.15 * float32(Unit())) // from xmax - 1.15 units
 }
 
 var panelBodyClass *Class
@@ -70,14 +70,14 @@ func (rd *Renderer) panelBodyArrange(n *Node)            { rd.panelBodyLayout(n,
 
 func panelInit(n *Node) {
 	body := NewNodeOfClass(panelBodyClass)
-	body.Padding = iround(0.4 * float32(Unit())) // style->panelspace: 8 px
+	body.Padding = IRound(0.4 * float32(Unit())) // style->panelspace: 8 px
 	n.Ext = body
 	n.Add(body)
 	n.Value = 1 // open
 }
 
 func (rd *Renderer) panelMeasure(n *Node) (int, int) {
-	body := panelBody(n)
+	body := PanelBody(n)
 	bw, bh := Natural(body, rd)
 	hw := int(rd.TextWidth(n.Text, false)) + 3*Unit()
 	for _, c := range n.Kids {
@@ -97,7 +97,7 @@ func (rd *Renderer) panelMeasure(n *Node) (int, int) {
 	return max(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
 }
 
-func panelBody(n *Node) *Node {
+func PanelBody(n *Node) *Node {
 	if b, ok := n.Ext.(*Node); ok {
 		return b
 	}
@@ -109,7 +109,7 @@ func (rd *Renderer) panelHeaderWidgetsW(n *Node) float32 {
 	w := float32(0)
 	count := 0
 	for _, c := range n.Kids {
-		if c != panelBody(n) {
+		if c != PanelBody(n) {
 			cw, _ := Natural(c, rd)
 			w += float32(cw)
 			if count > 0 {
@@ -137,14 +137,14 @@ func (rd *Renderer) panelArrange(n *Node) {
 		hx += 0.7 * float32(Unit())
 	}
 	for _, c := range n.Kids {
-		if c == panelBody(n) {
+		if c == PanelBody(n) {
 			continue
 		}
 		w, _ := Natural(c, rd)
 		Arrange(c, int(hx), n.Y+(hh-Unit())/2, w, Unit(), rd)
 		hx += float32(w) + 0.4*float32(Unit())
 	}
-	body := panelBody(n)
+	body := PanelBody(n)
 	animating := false
 	if ctx := n.Ctx(); ctx != nil {
 		animating = ctx.AnimRunning(n)
@@ -162,7 +162,7 @@ func (rd *Renderer) panelArrange(n *Node) {
 func panelHit(n *Node, x, y int) *Node {
 	if y < n.Y+panelHeaderH(n) {
 		for i := len(n.Kids) - 1; i >= 0; i-- {
-			if n.Kids[i] == panelBody(n) {
+			if n.Kids[i] == PanelBody(n) {
 				continue
 			}
 			if f := Hit(n.Kids[i], x, y); f != nil {
@@ -171,7 +171,7 @@ func panelHit(n *Node, x, y int) *Node {
 		}
 		return n
 	}
-	return Hit(panelBody(n), x, y)
+	return Hit(PanelBody(n), x, y)
 }
 
 func panelYInHeader(n *Node, y int) bool { return y < n.Y+panelHeaderH(n) }
@@ -215,7 +215,7 @@ func panelSetOpen(n *Node, open bool) {
 		ctx.animStart(n)
 	}
 	relayout(n)
-	emit(n, EvChange, nil, btof(open), 0)
+	Emit(n, EvChange, nil, btof(open), 0)
 }
 
 func panelIndex(n *Node) int {
@@ -231,7 +231,7 @@ func panelIndex(n *Node) int {
 }
 
 func panelUsePin(n *Node) bool {
-	return !panelIsSub(n) && sidebarTabsVisible(n.Parent)
+	return !panelIsSub(n) && SidebarTabsVisible(n.Parent)
 }
 
 func panelOnPin(n *Node, x, y int) bool {
@@ -244,7 +244,7 @@ func panelTogglePin(n *Node) {
 	n.Flags ^= NFPinned
 	relayout(n.Parent)
 	invalidate(n.Parent)
-	emit(n, EvToggle, nil, -1, btof(n.Flags&NFPinned != 0))
+	Emit(n, EvToggle, nil, -1, btof(n.Flags&NFPinned != 0))
 }
 
 func panelPress(n *Node, e *InputEvent) int {
@@ -324,15 +324,15 @@ func panelRelease(n *Node, e *InputEvent) int {
 	if moved {
 		from, to := int(n.DragOrig), panelIndex(n)
 		if from >= 0 && to >= 0 && from != to {
-			emit(n, EvMove, nil, float64(from), float64(to)) // instanced panels reorder their data
+			Emit(n, EvMove, nil, float64(from), float64(to)) // instanced panels reorder their data
 		}
 	}
 	return 1
 }
 
 func panelKey(n *Node, e *InputEvent) int {
-	if keysymIs(e.Keysym, "Return") || keysymIs(e.Keysym, "KP_Enter") ||
-		keysymIs(e.Keysym, "space") || (keysymIs(e.Keysym, "a") && e.Mods&Ctrl == 0) {
+	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") ||
+		KeysymIs(e.Keysym, "space") || (KeysymIs(e.Keysym, "a") && e.Mods&Ctrl == 0) {
 		panelSetOpen(n, n.Flags&NFCollapsed != 0) // Blender: A over a header toggles it
 		return 1
 	}
@@ -497,11 +497,11 @@ func init() {
 	panelBodyClass = NewClass(panelBodyBehaviour{}, ClassMeta{Name: "column"}) // a column by design
 	panelClass = NewClass(panelBehaviour{}, ClassMeta{
 		Name: "panel", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
-		DragGroup: DragGroupPanel,
+		Caps: CapPanel, DragGroup: DragGroupPanel,
 	})
 	RegisterClass(panelClass)
 }
 
 var panelClass *Class
 
-func panelIsPanel(n *Node) bool { return sameClass(n, panelClass) }
+func panelIsPanel(n *Node) bool { return n.Has(CapPanel) }

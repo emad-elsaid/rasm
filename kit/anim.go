@@ -45,7 +45,7 @@ func (ctx *Context) animStart(n *Node) {
 		n.Anim = animTarget(n)
 		return
 	}
-	now := nowSeconds()
+	now := NowSeconds()
 	for i := range ctx.Anim {
 		if ctx.Anim[i] == n {
 			// already running: reverse from where it is
@@ -71,7 +71,7 @@ func (ctx *Context) animStep() {
 	if len(ctx.Anim) == 0 {
 		return
 	}
-	now := nowSeconds()
+	now := NowSeconds()
 	ctx.AnimT = now
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
 		n := ctx.Anim[i]

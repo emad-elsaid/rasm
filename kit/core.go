@@ -37,7 +37,7 @@ const (
 	EvChange   = 1 + iota // the node's value changed
 	EvClick               // button pressed
 	EvCall                // menu item / hotkey: call Ref
-	EvRename              // a = row/item index, text via getPropStr("edit")
+	EvRename              // a = row/item index, text via GetPropStr("edit")
 	EvActivate            // grid view double-click / Return: a = index
 	EvToggle              // tree toggle column: a = column, b = new value
 	EvBrowse              // path field browse button
@@ -300,11 +300,6 @@ func NewNode(typ string) *Node { return defaultRegistry.NewNode(typ) }
 // Type is BK_node_type.
 func (n *Node) Type() string { return n.Class.Name }
 
-// sameClass compares class names so a registry replacement keeps behavior.
-func sameClass(n *Node, cls *Class) bool {
-	return n != nil && n.Class != nil && cls != nil && n.Class.Name == cls.Name
-}
-
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
 var gEpoch atomic.Int32
@@ -332,9 +327,6 @@ func (n *Node) Ctx() *Context {
 	}
 	return nil
 }
-
-// nodeRect is bk_node_rect.
-func (n *Node) nodeRect() Rect { return R(n.X, n.Y, n.W, n.H) }
 
 // Add appends a child (bk_node_add).
 func (parent *Node) Add(child *Node) bool { return parent.AddAt(child, -1) }
@@ -523,25 +515,8 @@ func (n *Node) SetRef(ref any) { n.Ref = ref }
 // RefOf is BK_node_ref.
 func (n *Node) RefOf() any { return n.Ref }
 
-// emit is bk_emit: the context's host hears the event.
-func emit(n *Node, kind int, ref any, a, b float64) {
-	if ctx := n.Ctx(); ctx != nil {
-		ctx.emit(n, kind, ref, a, b)
-	}
-}
-
-// changed is bk_changed: invalidate, the kit hook, then the event
-// with the new value as its payload.
-func changed(n *Node) {
-	invalidate(n)
-	if n.OnChange != nil {
-		n.OnChange(n)
-	}
-	emit(n, EvChange, nil, n.Value, 0)
-}
-
-// clampd is BK_CLAMP for float64: NaN keeps v.
-func clampd(v, lo, hi float64) float64 {
+// ClampD is BK_CLAMP for float64: NaN keeps v.
+func ClampD(v, lo, hi float64) float64 {
 	if v < lo {
 		return lo
 	}
@@ -586,7 +561,7 @@ func (n *Node) SetValue(v float64) {
 	recordUndo(n, 0)
 	n.Value = v
 	relayout(n)
-	changed(n)
+	Changed(n)
 }
 
 // -- the property model ------------------------------------------------------
@@ -628,8 +603,8 @@ func btoi(b bool) int {
 
 func btof(b bool) float64 { return float64(btoi(b)) }
 
-// setPropNum is BK_set_num.
-func setPropNum(n *Node, key string, v float64) bool {
+// SetPropNum is BK_set_num.
+func SetPropNum(n *Node, key string, v float64) bool {
 	if key == "" {
 		return false
 	}
@@ -811,8 +786,8 @@ func setNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-// getPropNum is BK_get_num.
-func getPropNum(n *Node, key string) float64 {
+// GetPropNum is BK_get_num.
+func GetPropNum(n *Node, key string) float64 {
 	if key == "" {
 		return 0
 	}
@@ -886,8 +861,8 @@ func getPropNum(n *Node, key string) float64 {
 	return 0
 }
 
-// setPropStr is BK_set_str.
-func setPropStr(n *Node, key, v string) bool {
+// SetPropStr is BK_set_str.
+func SetPropStr(n *Node, key, v string) bool {
 	if !notifies(key) {
 		stale(n)
 	}
@@ -908,7 +883,7 @@ func setStr(n *Node, key, v string) bool {
 		invalidate(n)
 		return true
 	case "value":
-		if sameClass(n, textareaClass) {
+		if n.Class.Has(CapMultilineInput) {
 			return TextareaSetText(n, v)
 		}
 		// string-valued nodes
@@ -922,7 +897,7 @@ func setStr(n *Node, key, v string) bool {
 			n.Text = v
 			editFollowText(n)
 			stale(n)
-			changed(n)
+			Changed(n)
 		}
 		return true
 	case "label":
@@ -971,8 +946,8 @@ func setStr(n *Node, key, v string) bool {
 	return false
 }
 
-// getPropStr is BK_get_str.
-func getPropStr(n *Node, key string) (string, bool) {
+// GetPropStr is BK_get_str.
+func GetPropStr(n *Node, key string) (string, bool) {
 	if v, ok := n.Class.GetStr(n, key); ok {
 		return v, true
 	}
@@ -983,7 +958,7 @@ func getPropStr(n *Node, key string) (string, bool) {
 	case "text", "title":
 		return n.Text, true
 	case "value":
-		if sameClass(n, textareaClass) {
+		if n.Class.Has(CapMultilineInput) {
 			return TextareaText(n), true
 		}
 		return n.Text, true
@@ -1004,14 +979,14 @@ func getPropStr(n *Node, key string) (string, bool) {
 	return "", false
 }
 
-// setPropColor is BK_set_color.
-func setPropColor(n *Node, key string, c [4]float32) bool {
+// SetPropColor is BK_set_color.
+func SetPropColor(n *Node, key string, c [4]float32) bool {
 	switch key {
 	case "color", "value":
 		v := c
-		if n.Class.Name != "normal" { // the C keeps signed components for the normal ball
+		if !n.Class.Has(CapSignedColor) { // the C keeps signed components for the normal ball
 			for k := range v {
-				v[k] = clampf(c[k], 0, 1)
+				v[k] = ClampF(c[k], 0, 1)
 			}
 		}
 		n.Color = v
@@ -1034,20 +1009,20 @@ func setPropColor(n *Node, key string, c [4]float32) bool {
 	case "set_value": // the notifying setter, undo kind 2
 		var v [4]float32
 		for k := range v {
-			v[k] = clampf(c[k], 0, 1)
+			v[k] = ClampF(c[k], 0, 1)
 		}
 		if v != n.Color {
 			recordUndo(n, 2)
 			n.Color = v
-			changed(n) // bk_changed: invalidate only, no relayout
+			Changed(n) // bk_changed: invalidate only, no relayout
 		}
 		return true
 	}
 	return false
 }
 
-// getPropColor is BK_get_color.
-func getPropColor(n *Node, key string) ([4]float32, bool) {
+// GetPropColor is BK_get_color.
+func GetPropColor(n *Node, key string) ([4]float32, bool) {
 	switch key {
 	case "color", "value", "bg": // the C returns n->color for all three
 		return n.Color, true
@@ -1059,9 +1034,9 @@ func getPropColor(n *Node, key string) ([4]float32, bool) {
 	return [4]float32{}, false
 }
 
-// setPropStrs is BK_set_strs: stale the node even when no key matches, as the
+// SetPropStrs is BK_set_strs: stale the node even when no key matches, as the
 // C does before set_strs.
-func setPropStrs(n *Node, key string, v []string) bool {
+func SetPropStrs(n *Node, key string, v []string) bool {
 	stale(n)
 	if n.Class.SetStrs(n, key, v) {
 		return true
@@ -1095,9 +1070,7 @@ func setPropStrs(n *Node, key string, v []string) bool {
 		for i, name := range v {
 			n.ItemIcons[i] = IconsLookup(name)
 		}
-		if sameClass(n, treeClass) {
-			treeColumnsFromIcons(n) // (off, on) icon pairs per toggle column
-		}
+		n.Class.IconsChanged(n) // a tree derives (off, on) pairs per toggle column
 		relayout(n)
 		invalidate(n)
 		return true
@@ -1109,8 +1082,8 @@ func setPropStrs(n *Node, key string, v []string) bool {
 	return false
 }
 
-// propStrsCount is BK_strs_count.
-func propStrsCount(n *Node, key string) int {
+// PropStrsCount is BK_strs_count.
+func PropStrsCount(n *Node, key string) int {
 	if n.Class.CanGetStrs() {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			return len(v)
@@ -1125,9 +1098,9 @@ func propStrsCount(n *Node, key string) int {
 	return 0
 }
 
-// propStrsAt is BK_strs_get: one string of a list property, false when out of
+// PropStrsAt is BK_strs_get: one string of a list property, false when out of
 // range. Headers and groups live in Shortcuts, as set_strs stores them.
-func propStrsAt(n *Node, key string, index int) (string, bool) {
+func PropStrsAt(n *Node, key string, index int) (string, bool) {
 	if n.Class.CanGetStrs() {
 		if v, ok := n.Class.GetStrs(n, key); ok {
 			if index >= 0 && index < len(v) {
@@ -1320,5 +1293,5 @@ func (r *Rect) Resize(x, y int) {
 	r.Ymax = r.Ymin + y
 }
 
-// newRct adapts the old newRct(xmin, xmax, ymin, ymax) call shape.
-func newRct(xmin, xmax, ymin, ymax int) Rect { return NewRect(xmin, ymin, xmax, ymax) }
+// NewRct adapts the old NewRct(xmin, xmax, ymin, ymax) call shape.
+func NewRct(xmin, xmax, ymin, ymax int) Rect { return NewRect(xmin, ymin, xmax, ymax) }

@@ -249,8 +249,8 @@ func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32
 	if ib == nil {
 		return
 	}
-	x := floorf(cx - float32(ib.W)*0.5 + 0.5)
-	y := floorf(cy - float32(ib.H)*0.5 + 0.5)
+	x := FloorF(cx - float32(ib.W)*0.5 + 0.5)
+	y := FloorF(cy - float32(ib.H)*0.5 + 0.5)
 	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
 }
 
@@ -308,7 +308,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 		c[3] *= 0.9
 	}
 	c[3] *= alpha
-	rd.iconsDraw(icon, floorf(cx-s*0.5+0.5), floorf(cy-s*0.5+0.5), s, c)
+	rd.iconsDraw(icon, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
 }
 
 // Tria is bk_tria: 'h' right, 'v' down, 'l' left, 't' up.
@@ -352,7 +352,7 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 // ColorShade is bk_color_shade.
 func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 	for k := 0; k < 3; k++ {
-		out[k] = uint8(clampi(int(c[k])+shade, 0, 255))
+		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
 	}
 	out[3] = c[3]
 	return

@@ -312,7 +312,7 @@ func regionFromJSON(areaNode *Node, r *jsonValue) {
 
 // screenLayoutSet is screen_layout_set: true when the text is a layout.
 func screenLayoutSet(screenNode *Node, text string) bool {
-	root, err := parseThemeJSON([]byte(text))
+	root, err := ParseThemeJSON([]byte(text))
 	if err != nil {
 		return false
 	}

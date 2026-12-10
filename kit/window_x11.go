@@ -1936,7 +1936,7 @@ func (w *Window) focus(active bool) {
 	if !active {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
-		if len(w.ctx.Popups) > 0 && pieDataOf(w.ctx.Popups[len(w.ctx.Popups)-1]) != nil {
+		if len(w.ctx.Popups) > 0 && PieDataOf(w.ctx.Popups[len(w.ctx.Popups)-1]) != nil {
 			w.ctx.ClosePopups() // bk_window_focus: a pie menu closes on deactivate
 		}
 	}
@@ -1951,7 +1951,7 @@ func (w *Window) focus(active bool) {
 // -- host services --
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = clampi(cursor, 0, 12)
+	cursor = ClampI(cursor, 0, 12)
 	w.mu.Lock()
 	xid := w.xid
 	cur := w.cursors[cursor]

@@ -16,11 +16,11 @@ func tabsSelect(n *Node, i int) {
 	if i >= 0 && i < len(n.Kids) && i != n.Current {
 		n.Current = i
 		relayout(n)
-		emit(n, EvChange, nil, float64(i), 0)
+		Emit(n, EvChange, nil, float64(i), 0)
 	}
 }
 
-func tabH() int { return iround(1.25 * float32(Unit())) }
+func tabH() int { return IRound(1.25 * float32(Unit())) }
 
 func (rd *Renderer) tabGeom(n *Node, i int) (x, w int) {
 	xx := n.X
@@ -83,12 +83,12 @@ func tabsHit(n *Node, x, y int) *Node {
 }
 
 func tabsPress(n *Node, e *InputEvent) int {
-	tabsSelect(n, nodeRD(n).tabsTabAt(n, e.X, e.Y))
+	tabsSelect(n, RendererOf(n).tabsTabAt(n, e.X, e.Y))
 	return 1
 }
 
 func tabsMove(n *Node, e *InputEvent) int {
-	hot := nodeRD(n).tabsTabAt(n, e.X, e.Y)
+	hot := RendererOf(n).tabsTabAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		invalidate(n)
@@ -165,9 +165,9 @@ func (rd *Renderer) tabsDrawTree(n *Node) {
 
 // -- side tabs ---------------------------------------------------------
 
-func sideBarW() int { return iround(1.4 * float32(Unit())) }
-func sideTabH() int { return iround(1.4 * float32(Unit())) }
-func sideGap() int  { return iround(0.5 * float32(Unit())) }
+func sideBarW() int { return IRound(1.4 * float32(Unit())) }
+func sideTabH() int { return IRound(1.4 * float32(Unit())) }
+func sideGap() int  { return IRound(0.5 * float32(Unit())) }
 
 func sideGroupStart(n *Node, i int) bool {
 	return i > 0 && i < len(n.Shortcuts.V) && len(n.Shortcuts.V[i]) > 0 && n.Shortcuts.V[i][0] == '1'
@@ -242,7 +242,7 @@ func sidetabsMove(n *Node, e *InputEvent) int {
 		n.Hot = hot
 		// the tooltip shows the hovered tab's name
 		if hot >= 0 {
-			n.Desc = itemText(n, hot)
+			n.Desc = n.ItemText(hot)
 		} else {
 			n.Desc = ""
 		}
@@ -297,6 +297,6 @@ func (rd *Renderer) sidetabsDraw(n *Node) {
 			}
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, CnrAll, c)
 		}
-		rd.Icon(itemIcon(n, i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
+		rd.Icon(n.ItemIcon(i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
 	}
 }

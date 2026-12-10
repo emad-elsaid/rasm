@@ -333,7 +333,7 @@ func linksSetEx(editor *Node, links []Link, notify bool) {
 	editor.Items.V = out
 	invalidate(editor)
 	if notify {
-		emit(editor, EvChange, nil, evLinks, float64(len(links)))
+		Emit(editor, EvChange, nil, evLinks, float64(len(links)))
 	}
 }
 
@@ -508,17 +508,17 @@ func (rd *Renderer) drawGrid(editor *Node) {
 		}
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
-		drawn := ceil(clampf(precise, minPointSize, maxPointSize))
+		drawn := ceil(ClampF(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
 		const alphaCutoff = 0.01
 		if alpha < alphaCutoff {
 			break
 		}
-		alphaClamped := clampf((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
+		alphaClamped := ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
 		fade := float32(1)
 		if levelOffset == gridSubdivisions {
-			fade = 1 - (viewLevel - floorf(viewLevel))
+			fade = 1 - (viewLevel - FloorF(viewLevel))
 		}
 		dc := [4]float32{c[0], c[1], c[2], alphaClamped * fade}
 		step := nodeDY * levelScale * scaleOf(editor)
@@ -779,7 +779,7 @@ func (rd *Renderer) editorDraw(editor *Node) {
 		rd.drawNoodle(x0, y0, x1, y1, socketColor(so.Type), hi, d.zoom)
 	}
 	for i, kid := range editor.Kids {
-		if sameClass(kid, graphNodeClass) && kid.Visible() {
+		if SameClass(kid, graphNodeClass) && kid.Visible() {
 			rd.drawNode(editor, kid, i)
 		}
 	}
@@ -800,8 +800,8 @@ func (rd *Renderer) editorDraw(editor *Node) {
 	if d.mode == modeBox {
 		x0 := float32(min(d.pressX, d.curX))
 		y0 := float32(min(d.pressY, d.curY))
-		bw := float32(abs(d.curX - d.pressX))
-		bh := float32(abs(d.curY - d.pressY))
+		bw := float32(AbsInt(d.curX - d.pressX))
+		bh := float32(AbsInt(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
 		edge := [4]float32{1, 1, 1, 0.6}
 		rd.FillF(x0, y0, bw, bh, fill)
@@ -913,7 +913,7 @@ func selectNode(editor, node *Node, on bool) {
 		node.Flags &^= NFSelected
 	}
 	if was != on {
-		emit(node, EvChange, nil, evSelect, btof(on))
+		Emit(node, EvChange, nil, evSelect, btof(on))
 	}
 }
 
@@ -947,7 +947,7 @@ func raiseNode(editor *Node, index int) {
 	if len(links) > 0 {
 		linksSetEx(editor, links, false) // the same links, renumbered
 	}
-	emit(editor, EvChange, nil, evLinks+2, float64(index))
+	Emit(editor, EvChange, nil, evLinks+2, float64(index))
 }
 
 // NodeEditorViewAll frames every node (view_all / NODE_OT_view_all).
@@ -978,7 +978,7 @@ func viewAll(editor *Node) {
 	bh := (y1 - y0) * settingsNow().scale
 	z := min((float32(editor.W)-2*margin)/max(1, bw),
 		(float32(editor.H)-2*margin)/max(1, bh))
-	d.zoom = clampf(z, 0.09, 1) // space_node_view_flag: don't zoom past 1
+	d.zoom = ClampF(z, 0.09, 1) // space_node_view_flag: don't zoom past 1
 	d.panx = float32(editor.W)*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = float32(editor.H)*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
@@ -987,7 +987,7 @@ func zoomAt(editor *Node, factor float32, x, y int) {
 	d := ed(editor)
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
-	d.zoom = clampf(d.zoom*factor, 0.09, 2.31) // SpaceNode v2d min/max zoom
+	d.zoom = ClampF(d.zoom*factor, 0.09, 2.31) // SpaceNode v2d min/max zoom
 	d.panx = float32(x-editor.X) - gx*scaleOf(editor)
 	d.pany = float32(y-editor.Y) - gy*scaleOf(editor)
 	invalidate(editor)
@@ -1070,7 +1070,7 @@ func setInputValue(node *Node, k int, v float64) {
 	}
 	node.Items.V[so.Item] = buf
 	invalidate(node.Parent)
-	emit(node, EvChange, nil, evValue, float64(k))
+	Emit(node, EvChange, nil, evValue, float64(k))
 }
 
 // ctlSetValue writes a checkbox's or dropdown's value.
@@ -1089,7 +1089,7 @@ func ctlSetValue(node *Node, k, v int) {
 		node.Items.V[c.Item] = buf
 	}
 	invalidate(node.Parent)
-	emit(node, EvChange, nil, evControl, float64(k))
+	Emit(node, EvChange, nil, evControl, float64(k))
 }
 
 // ctlOpenMenu is a dropdown's menu, owned by the editor.
@@ -1116,7 +1116,7 @@ func ctlOpenMenu(editor, node *Node, k int) {
 	ed(editor).ctlK = k
 	cur, _ := ctlOption(&c, c.Value)
 	cur = clipText(cur, 63)         // ctl_option's char[64]
-	menu := menuNew(items, "", cur) // the menu copies its items
+	menu := NewMenu(items, "", cur) // the menu copies its items
 	ctx.OpenPopup(menu, editor, nil)
 }
 
@@ -1195,7 +1195,7 @@ func editorPress(editor *Node, e *InputEvent) int {
 		if float32(e.X) < sx(editor, g.x)+1*float32(Unit())*d.zoom &&
 			float32(e.Y) < sy(editor, g.y)+float32(nodeDY)*s {
 			g.collapsed = !g.collapsed
-			emit(node, EvChange, nil, evCollapse, btof(g.collapsed))
+			Emit(node, EvChange, nil, evCollapse, btof(g.collapsed))
 			d.mode = modeNone
 			invalidate(editor)
 			return 1
@@ -1305,7 +1305,7 @@ func editorRelease(editor *Node, e *InputEvent) int {
 		if e.Dragged {
 			for _, kid := range editor.Kids {
 				if kid.Flags&NFSelected != 0 {
-					emit(kid, EvChange, nil, evMoved, 0)
+					Emit(kid, EvChange, nil, evMoved, 0)
 				}
 			}
 		} else if d.hit != nil && !d.shift { // a click selects only that node
@@ -1415,30 +1415,30 @@ func editorGesture(editor *Node, e *InputEvent, kind int, amount float32) int {
 func editorKey(editor *Node, e *InputEvent) int {
 	k := e.Keysym
 	mode := ed(editor).mode
-	if keysymIs(k, "x") || keysymIs(k, "Delete") {
+	if KeysymIs(k, "x") || KeysymIs(k, "Delete") {
 		if mode == modeLink || mode == modeValue {
 			return 1 // the drag holds node indices a delete would shift
 		}
-		emit(editor, EvChange, nil, evDelete, 0) // NODE_OT_delete
+		Emit(editor, EvChange, nil, evDelete, 0) // NODE_OT_delete
 		return 1
 	}
-	if keysymIs(k, "a") { // NODE_OT_select_all, Alt: deselect
+	if KeysymIs(k, "a") { // NODE_OT_select_all, Alt: deselect
 		for _, kid := range editor.Kids {
 			selectNode(editor, kid, !EvAlt(e))
 		}
 		invalidate(editor)
 		return 1
 	}
-	if keysymIs(k, "Home") { // NODE_OT_view_all
+	if KeysymIs(k, "Home") { // NODE_OT_view_all
 		viewAll(editor)
 		invalidate(editor)
 		return 1
 	}
-	if keysymIs(k, "h") && !EvCtrl(e) { // NODE_OT_hide_toggle
+	if KeysymIs(k, "h") && !EvCtrl(e) { // NODE_OT_hide_toggle
 		for _, kid := range editor.Kids {
 			if kid.Flags&NFSelected != 0 {
 				gn(kid).collapsed = !gn(kid).collapsed
-				emit(kid, EvChange, nil, evCollapse, btof(gn(kid).collapsed))
+				Emit(kid, EvChange, nil, evCollapse, btof(gn(kid).collapsed))
 			}
 		}
 		invalidate(editor)
@@ -1488,7 +1488,7 @@ func editorSetNum(n *Node, key string, v float64) bool {
 	d := ed(n)
 	switch key {
 	case "zoom":
-		d.zoom = clampf(float32(v), 0.09, 2.31)
+		d.zoom = ClampF(float32(v), 0.09, 2.31)
 	case "view_all":
 		viewAll(n)
 	case "panx":

@@ -531,7 +531,7 @@ func (rd *Renderer) fbListLayout(n *Node) fbLayout {
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
-	l.tileH = iround(ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
+	l.tileH = IRound(ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
@@ -582,7 +582,7 @@ func fbTileRect(n *Node, l *fbLayout, i int) Rect {
 
 // FileListRowRect is tile_rect, exported for hosts and tests (Go addition).
 func FileListRowRect(n *Node, i int) Rect {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	return fbTileRect(n, &l, i)
 }
 
@@ -768,7 +768,7 @@ func (rd *Renderer) fbDrawColumnHeader(n *Node, l *fbLayout) {
 
 func (rd *Renderer) fbListDraw(n *Node) {
 	l := rd.fbListLayout(n)
-	n.Scroll = clampi(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	first := max(0, (n.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(n, &l)/l.itemH + 2
 	v := fbViewRect(n, &l)
@@ -797,7 +797,7 @@ func fbListSee(n *Node, i int) {
 	if n == nil {
 		return
 	}
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	y := l.padTop + i*l.itemH
 	vh := fbViewH(n, &l)
 	if y < n.Scroll {
@@ -805,7 +805,7 @@ func fbListSee(n *Node, i int) {
 	} else if y+l.itemH > n.Scroll+vh {
 		n.Scroll = y + l.itemH - vh
 	}
-	n.Scroll = clampi(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	invalidate(n)
 }
 
@@ -861,7 +861,7 @@ func fbWalk(f *fileBrowser, to, mods int) {
 	if f.nvis == 0 {
 		return
 	}
-	to = clampi(to, 0, f.nvis-1)
+	to = ClampI(to, 0, f.nvis-1)
 	extend := f.multiple && mods&Shift != 0
 	if extend && f.anchor < 0 {
 		f.anchor = max(f.active, 0)
@@ -881,7 +881,7 @@ func fbRenameBegin(f *fileBrowser, i int) {
 		return
 	}
 	f.list.RenameRow = i
-	beginEdit(f.list, e.Name, true)
+	BeginEdit(f.list, e.Name, true)
 	fbListSee(f.list, i)
 }
 
@@ -902,7 +902,7 @@ func fbPressScroller(n *Node, l *fbLayout, e *InputEvent) int {
 	vh := max(1, fbViewH(n, l))
 	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
 		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(n, l))
-		n.Scroll = clampi(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
+		n.Scroll = ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
 	}
 	n.DragMode = 1
 	n.DragOrig = float64(n.Scroll)
@@ -924,7 +924,7 @@ func fbPressHeader(n *Node, l *fbLayout, e *InputEvent) int {
 
 func fbListPress(n *Node, e *InputEvent) int {
 	f := fileBrowserOf(n)
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	fbEndRename(n)
 	n.DragMode = 0
 	if f.scrollerHot && fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH {
@@ -947,7 +947,7 @@ func fbListPress(n *Node, e *InputEvent) int {
 
 func fbListDbl(n *Node, e *InputEvent) int {
 	f := fileBrowserOf(n)
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	i := fbRowAt(n, &l, e.Y)
 	if e.Y < n.Y+l.headerH || n.DragMode == 1 || i < 0 {
 		if e.Y < n.Y+l.headerH { // a header click toggles again
@@ -963,12 +963,12 @@ func fbListDbl(n *Node, e *InputEvent) int {
 }
 
 func fbListDrag(n *Node, e *InputEvent) int {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	vh := max(1, fbViewH(n, &l))
 	if n.DragMode != 1 {
 		return 0
 	}
-	n.Scroll = clampi(int(n.DragOrig+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
+	n.Scroll = ClampI(int(n.DragOrig+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
 		fbMaxScroll(n, &l))
 	invalidate(n)
 	return 1
@@ -990,7 +990,7 @@ func fbDirtyRow(n *Node, l *fbLayout, i int) {
 	v := fbViewRect(n, l)
 	y := fbTileRect(n, l, i).Ymin - l.borderY
 	if ctx != nil && i >= 0 {
-		ctx.dirtyRect(Rect{n.X, max(y, v.Ymin), n.X + n.W, min(y+l.itemH, v.Ymax)})
+		ctx.DirtyRect(Rect{n.X, max(y, v.Ymin), n.X + n.W, min(y+l.itemH, v.Ymax)})
 	}
 }
 
@@ -998,7 +998,7 @@ func fbDirtyScroller(n *Node, l *fbLayout) {
 	ctx := n.Ctx()
 	v := fbViewRect(n, l)
 	if ctx != nil {
-		ctx.dirtyRect(Rect{fbScrollerEdge(n), v.Ymin, v.Xmax, v.Ymax})
+		ctx.DirtyRect(Rect{fbScrollerEdge(n), v.Ymin, v.Xmax, v.Ymax})
 	}
 }
 
@@ -1017,7 +1017,7 @@ func fbSetHover(n *Node, l *fbLayout, hot int, onScroller bool) {
 }
 
 func fbListMove(n *Node, e *InputEvent) int {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
 	if !onScroller {
@@ -1028,14 +1028,14 @@ func fbListMove(n *Node, e *InputEvent) int {
 }
 
 func fbListLeave(n *Node) int {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	fbSetHover(n, &l, -1, false)
 	return 0
 }
 
 func fbListWheel(n *Node, e *InputEvent) int {
-	l := nodeRD(n).fbListLayout(n)
-	ns := clampi(n.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(n, &l))
+	l := RendererOf(n).fbListLayout(n)
+	ns := ClampI(n.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(n, &l))
 	if ns == n.Scroll {
 		return 0
 	}
@@ -1048,7 +1048,7 @@ func fbListWheel(n *Node, e *InputEvent) int {
 // fbListKey is list_key: keys go to the rename field while editing.
 func fbListKey(n *Node, e *InputEvent) int {
 	if n.Edit != nil {
-		return editKey(n, e)
+		return EditKey(n, e)
 	}
 	return fbKeymap(fileBrowserOf(n), e)
 }
@@ -1077,13 +1077,13 @@ func fbListPageRows(n *Node) int {
 	if n == nil {
 		return 1
 	}
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	return fbViewH(n, &l) / max(1, l.itemH)
 }
 
 // fbListView is the Tk-style yview in rows.
 func fbListView(n *Node, axis int) (first, visible, total int) {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	if axis == 0 {
 		return n.Scroll / max(1, l.itemH), fbViewH(n, &l) / max(1, l.itemH),
 			fileBrowserOf(n).nvis
@@ -1092,9 +1092,9 @@ func fbListView(n *Node, axis int) (first, visible, total int) {
 }
 
 func fbListSetView(n *Node, axis, first int) {
-	l := nodeRD(n).fbListLayout(n)
+	l := RendererOf(n).fbListLayout(n)
 	if axis == 0 {
-		n.Scroll = clampi(first*l.itemH, 0, fbMaxScroll(n, &l))
+		n.Scroll = ClampI(first*l.itemH, 0, fbMaxScroll(n, &l))
 		invalidate(n)
 	}
 }

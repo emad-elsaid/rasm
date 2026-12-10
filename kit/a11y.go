@@ -320,7 +320,7 @@ func A11yAction(ctx *Context, req *A11yRequest) bool {
 		// the host's node: the host does it
 		q := *req
 		q.ID = src.key
-		emit(src.node, EvA11yAction, &q, float64(req.Action), 0)
+		Emit(src.node, EvA11yAction, &q, float64(req.Action), 0)
 		done = true
 	} else if src.node != nil {
 		done = a11yKitDo(a, ctx, src.node, src.item, req)
@@ -373,7 +373,7 @@ func a11yRead(a *a11yCtx, ctx *Context) {
 	if !a.read {
 		a.read = true
 		if ctx.Root != nil {
-			emit(ctx.Root, EvA11yTree, nil, 0, 0)
+			Emit(ctx.Root, EvA11yTree, nil, 0, 0)
 		}
 	}
 }
@@ -395,10 +395,7 @@ func a11yNumericRole(role int) bool {
 }
 
 // opensPopup: dropdowns, menu buttons, popovers.
-func a11yOpensPopup(n *Node) bool {
-	return sameClass(n, pickerDropdownClass) || sameClass(n, pickerMenubuttonClass) ||
-		sameClass(n, pickerPopoverClass)
-}
+func a11yOpensPopup(n *Node) bool { return n.Has(CapPopupOwner) }
 
 func a11yOwnsPopup(ctx *Context, n *Node) bool {
 	if ctx == nil {
@@ -446,7 +443,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		switch {
 		case n.Edit != nil:
 			t = n.Edit.Text
-		case sameClass(n, textareaClass):
+		case n.Class.Has(CapMultilineInput):
 			t = TextareaText(n)
 		default:
 			t = n.Text
@@ -506,7 +503,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 			r.Flags |= A11yExpanded
 		}
 	}
-	if sameClass(n, panelClass) {
+	if n.Class.Has(CapPanel) {
 		r.Flags |= A11yExpandable
 		if n.Flags&NFCollapsed == 0 {
 			r.Flags |= A11yExpanded
@@ -716,10 +713,10 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 		return true
 	case A11ySetValue:
 		if ctx.Focus == n {
-			ctx.endEdit(false) // the value is the reader's, not what was being typed
+			ctx.EndEdit(false) // the value is the reader's, not what was being typed
 		}
 		if q.Text != nil {
-			if sameClass(n, textareaClass) {
+			if n.Class.Has(CapMultilineInput) {
 				return TextareaSetText(n, *q.Text)
 			}
 			if n.Class.CanFromText() {
@@ -879,139 +876,6 @@ func a11yPanelDo(n *Node, item, action int) int {
 		return 1
 	case A11yClick:
 		panelSetOpen(n, n.Flags&NFCollapsed != 0)
-		return 1
-	}
-	return 0
-}
-
-// Tabs: the tabs as items, and a reader picking one.
-func a11yTabsItem(n *Node, i int, r *A11yNode) bool {
-	if i >= len(n.Items.V) {
-		return false
-	}
-	tx, tw := nodeRD(n).tabGeom(n, i)
-	r.Role = RoleTab
-	r.Name = n.Items.V[i]
-	r.Flags = A11ySelectable | A11yClickable
-	if i == n.Current {
-		r.Flags |= A11ySelected
-	}
-	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH())
-	return true
-}
-
-func a11yTabsDo(n *Node, item, action int) int {
-	if item < 0 || action != A11yClick {
-		return 0
-	}
-	tabsSelect(n, item)
-	return 1
-}
-
-// Enum: the segments as radio buttons, and a reader picking one.
-func a11yEnumItem(n *Node, i int, r *A11yNode) bool {
-	if i >= len(n.Items.V) {
-		return false
-	}
-	s := nodeRD(n).pickerEnumSegment(n, i)
-	r.Role = RoleRadio
-	r.Name = n.Items.V[i]
-	r.Flags = A11yCheckable | A11yClickable
-	if int(n.Value) == i {
-		r.Flags |= A11yChecked
-	}
-	r.X, r.Y, r.W, r.H = float32(s.Xmin), float32(s.Ymin), float32(s.W()), float32(s.H())
-	return true
-}
-
-func a11yEnumDo(n *Node, item, action int) int {
-	if item < 0 || action != A11yClick {
-		return 0
-	}
-	n.SetValue(float64(item))
-	return 1
-}
-
-// Row views: the rows in view, as options of a list box or items of a tree.
-func a11yRowItem(n *Node, i int, r *A11yNode) bool {
-	ops := rowOpsOf(n)
-	row := n.Scroll + i
-	if i >= rvVisible(n) || row >= ops.count(n) {
-		return false
-	}
-	if sameClass(n, treeClass) {
-		r.Role = RoleTreeItem
-	} else {
-		r.Role = RoleListBoxOption
-	}
-	r.Name = ops.text(n, row)
-	r.Flags = A11ySelectable | A11yClickable
-	if rvSelectedRow(n, row, ops.selected(n)) {
-		r.Flags |= A11ySelected
-	}
-	r.X = float32(n.X)
-	r.Y = float32(rvRowY(n, row))
-	r.W = float32(n.W - rvBarW(n))
-	r.H = float32(rvRowH(n))
-	return true
-}
-
-func a11yRowDo(n *Node, item, action int) int {
-	if item < 0 || action != A11yClick {
-		return 0
-	}
-	rvClickSelect(n, n.Scroll+item, &InputEvent{})
-	return 1
-}
-
-// Menu: the rows as menu items, and a reader picking or focusing one.
-func a11yMenuItem(n *Node, i int, r *A11yNode) bool {
-	items := menuItems(n)
-	if i >= len(items) {
-		return false
-	}
-	it := &items[i]
-	if menuSpecIsSep(it) {
-		return true // generic: not shown
-	}
-	r.Role = RoleMenuItem
-	if it.Checked >= 0 {
-		r.Role = RoleMenuItemCheckbox
-	}
-	r.Name = it.Text
-	r.Description = it.Shortcut
-	r.Flags = A11yClickable | A11yFocusable
-	if it.Enabled == 0 {
-		r.Flags |= A11yDisabled
-	}
-	if it.Checked >= 0 {
-		r.Flags |= A11yCheckable
-		if it.Checked != 0 {
-			r.Flags |= A11yChecked
-		}
-	}
-	if len(it.Sub) > 0 {
-		r.Flags |= A11yPopup | A11yExpandable
-		if menuChildRow(n) == i {
-			r.Flags |= A11yExpanded
-		}
-	}
-	rr := MenuRowRect(n, i)
-	r.X, r.Y, r.W, r.H = float32(rr.Xmin), float32(rr.Ymin), float32(rr.W()), float32(rr.H())
-	return true
-}
-
-func a11yMenuDo(n *Node, item, action int) int {
-	if item < 0 {
-		return 0
-	}
-	if action == A11yClick || action == A11yExpand {
-		menuPick(n, item)
-		return 1
-	}
-	if action == A11yFocus {
-		n.Hot = item
-		invalidate(n)
 		return 1
 	}
 	return 0

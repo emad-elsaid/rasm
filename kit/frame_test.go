@@ -65,7 +65,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	require.Equal(t, 5, r)
 	require.Equal(t, 5, b)
 	require.Equal(t, 10+top+b, h)
-	require.Equal(t, iround(1.25*float32(Unit())), frameHeaderH(f))
+	require.Equal(t, IRound(1.25*float32(Unit())), frameHeaderH(f))
 
 	f.X, f.Y, f.W, f.H = 0, 0, 120, h
 	testRD.frameArrange(f)
@@ -231,7 +231,7 @@ func TestCanvasHitItems(t *testing.T) {
 	c := NewNode("canvas")
 	c.Flags |= NFEvents
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
-	setPropNum(c, "hititems", 1)
+	SetPropNum(c, "hititems", 1)
 	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1}})
 	require.Equal(t, c, canvasHit(c, 20, 20))
@@ -243,7 +243,7 @@ func TestCanvasHitItems(t *testing.T) {
 	require.Nil(t, canvasHit(c, 20, 20))
 
 	// without hititems the canvas takes the pointer everywhere
-	setPropNum(c, "hititems", 0)
+	SetPropNum(c, "hititems", 0)
 	require.Equal(t, c, canvasHit(c, 60, 60))
 }
 

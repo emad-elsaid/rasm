@@ -99,7 +99,7 @@ func TestTouchLongPressContextMenu(t *testing.T) {
 	t.Cleanup(func() { openMenu = old })
 
 	ctx.Touch(1, TouchDown, 30, 30, 1000, 0)
-	ctx.touch.LongPressAt = nowSeconds() - 0.01
+	ctx.touch.LongPressAt = NowSeconds() - 0.01
 	ctx.touchTick()
 	require.NotNil(t, opened)
 	require.Equal(t, TouchSpent, ctx.touch.State)
@@ -130,7 +130,7 @@ func TestTouchSlopScrollAndFling(t *testing.T) {
 	ctx.touch.FlingX = fling{DurationMS: 1}
 	ctx.touch.FlingY = fling{DistancePx: -120, DurationMS: 200}
 	ctx.touch.FlingDoneX, ctx.touch.FlingDoneY = 0, 0
-	ctx.touch.FlingT0 = nowSeconds() - 0.1
+	ctx.touch.FlingT0 = NowSeconds() - 0.1
 	ctx.touchFrame()
 	w = lastWheel(log)
 	require.NotNil(t, w)

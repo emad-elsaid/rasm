@@ -50,7 +50,7 @@ func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	require.NotNil(t, src.animFrame)
 
 	first := src.animFrame.Rect[0]
-	src.animDue = nowSeconds() - 1 // due now
+	src.animDue = NowSeconds() - 1 // due now
 	require.False(t, ImageTick(), "nobody draws it: paused")
 
 	ctx := NewContext(nil)
@@ -63,7 +63,7 @@ func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 
 	defer SetAnimations(true)
 	SetAnimations(false)
-	src.animDue = nowSeconds() - 1
+	src.animDue = NowSeconds() - 1
 	require.False(t, ImageTick(), "reduced motion holds the frame")
 	require.Zero(t, imageNextDue(ctx))
 }

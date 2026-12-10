@@ -68,7 +68,7 @@ func (te *TextEdit) moveTo(to int, extend bool) {
 	} else {
 		te.Anchor = -1
 	}
-	te.Caret = clampi(to, 0, te.Len)
+	te.Caret = ClampI(to, 0, te.Len)
 }
 
 func teStep(te *TextEdit, pos int, next, word bool) int {
@@ -86,8 +86,8 @@ func teStep(te *TextEdit, pos int, next, word bool) int {
 // TeKey is bk_te_key: Ctrl+Z/Y walk the edit's own undo stack, every
 // other change is pushed.
 func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
-	if mods&Ctrl != 0 && mods&Alt == 0 && (keysymIs(ks, "z") || keysymIs(ks, "y")) {
-		redo := mods&Shift != 0 || keysymIs(ks, "y")
+	if mods&Ctrl != 0 && mods&Alt == 0 && (KeysymIs(ks, "z") || KeysymIs(ks, "y")) {
+		redo := mods&Shift != 0 || KeysymIs(ks, "y")
 		dir := -1
 		if redo {
 			dir = 1
@@ -95,7 +95,7 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		if s, pos, ok := te.Undo.Undo(dir); ok {
 			te.Text = s
 			te.Len = len(s)
-			te.Caret = clampi(pos, 0, te.Len)
+			te.Caret = ClampI(pos, 0, te.Len)
 			te.Anchor = -1
 		}
 		return TEChanged
@@ -110,34 +110,34 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	ctrl, shift := mods&Ctrl != 0, mods&Shift != 0
-	if keysymIs(ks, "ISO_Left_Tab") { // X11's Shift+Tab
+	if KeysymIs(ks, "ISO_Left_Tab") { // X11's Shift+Tab
 		return TEPrev
 	}
-	if keysymIs(ks, "Tab") {
+	if KeysymIs(ks, "Tab") {
 		if shift {
 			return TEPrev
 		}
 		return TENext // Blender: Tab edits the next field
 	}
-	if keysymIs(ks, "Return") || keysymIs(ks, "KP_Enter") {
+	if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") {
 		return TEConfirm
 	}
-	if keysymIs(ks, "Escape") {
+	if KeysymIs(ks, "Escape") {
 		return TECancel
 	}
 	a, b, hasSel := te.selection()
-	if ctrl && (keysymIs(ks, "a") || keysymIs(ks, "c") || keysymIs(ks, "x") || keysymIs(ks, "v")) {
+	if ctrl && (KeysymIs(ks, "a") || KeysymIs(ks, "c") || KeysymIs(ks, "x") || KeysymIs(ks, "v")) {
 		switch {
-		case keysymIs(ks, "a"):
+		case KeysymIs(ks, "a"):
 			te.Anchor, te.Caret = 0, te.Len
-		case (keysymIs(ks, "c") || keysymIs(ks, "x")) && hasSel:
+		case (KeysymIs(ks, "c") || KeysymIs(ks, "x")) && hasSel:
 			if ctx != nil {
 				ctx.clipboardSet(te.Text[a:b])
 			}
-			if keysymIs(ks, "x") {
+			if KeysymIs(ks, "x") {
 				te.DeleteSelection()
 			}
-		case keysymIs(ks, "v"):
+		case KeysymIs(ks, "v"):
 			if ctx != nil {
 				// C inserts the (possibly empty) clipboard: an active
 				// selection is still deleted
@@ -146,7 +146,7 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		}
 		return TEChanged
 	}
-	if keysymIs(ks, "Left") {
+	if KeysymIs(ks, "Left") {
 		if hasSel && !shift {
 			te.moveTo(a, false)
 		} else {
@@ -154,7 +154,7 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		}
 		return TEChanged
 	}
-	if keysymIs(ks, "Right") {
+	if KeysymIs(ks, "Right") {
 		if hasSel && !shift {
 			te.moveTo(b, false)
 		} else {
@@ -162,21 +162,21 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		}
 		return TEChanged
 	}
-	if keysymIs(ks, "Home") || keysymIs(ks, "Up") {
+	if KeysymIs(ks, "Home") || KeysymIs(ks, "Up") {
 		te.moveTo(0, shift)
 		return TEChanged
 	}
-	if keysymIs(ks, "End") || keysymIs(ks, "Down") {
+	if KeysymIs(ks, "End") || KeysymIs(ks, "Down") {
 		te.moveTo(te.Len, shift)
 		return TEChanged
 	}
-	if keysymIs(ks, "BackSpace") {
+	if KeysymIs(ks, "BackSpace") {
 		if !te.DeleteSelection() && te.Caret > 0 {
 			te.deleteRange(teStep(te, te.Caret, false, ctrl), te.Caret)
 		}
 		return TEChanged
 	}
-	if keysymIs(ks, "Delete") {
+	if KeysymIs(ks, "Delete") {
 		if !te.DeleteSelection() && te.Caret < te.Len {
 			c := te.Caret
 			te.deleteRange(c, teStep(te, c, true, ctrl))
@@ -222,7 +222,7 @@ func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
 
 // TeSelectWord is bk_te_select_word.
 func TeSelectWord(te *TextEdit, index int) {
-	a, b := core.StrCursorStepBoundsUTF8(te.Text, clampi(index, 0, te.Len))
+	a, b := core.StrCursorStepBoundsUTF8(te.Text, ClampI(index, 0, te.Len))
 	if a == b {
 		te.Anchor, te.Caret = 0, te.Len
 	} else {
@@ -235,7 +235,7 @@ const caretBlinkS = 0.53
 
 // TeCaretVisible is bk_te_caret_visible.
 func (te *TextEdit) TeCaretVisible() bool {
-	now := nowSeconds()
+	now := NowSeconds()
 	if te.blinkT0 <= 0 || te.Caret != te.blinkCaret || te.Len != te.blinkLen {
 		te.blinkT0 = now
 		te.blinkCaret = te.Caret
@@ -246,7 +246,7 @@ func (te *TextEdit) TeCaretVisible() bool {
 
 // TeNextToggle is bk_te_next_toggle.
 func (te *TextEdit) TeNextToggle() float64 {
-	now := nowSeconds()
+	now := NowSeconds()
 	base := te.blinkT0 // 0 before the first blink, as the C
 	return base + (float64(int((now-base)/caretBlinkS))+1)*caretBlinkS
 }
@@ -307,7 +307,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		m := 0.15 * h
 		rd.Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, rd.Theme.Selection)
 	}
-	caret := clampi(te.Caret, 0, len(te.Text))
+	caret := ClampI(te.Caret, 0, len(te.Text))
 	if len(ime.Text) > 0 { // text before the caret, the composite, the text after it
 		cx := tx + textPx
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
@@ -317,13 +317,13 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	} else if mask != "" {
 		rd.TextOut(tx, rd.TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
 	} else {
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:clampi(te.Len, 0, len(te.Text))], color, false)
+		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
 	m := 0.2 * h
-	rd.Fill(floorf(tx+caretPx), float32(rect.Ymin)+m, max(1, floorf(0.1*float32(Unit())+0.5)),
+	rd.Fill(FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, FloorF(0.1*float32(Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	imeSetCandidate(ime, int(floorf(tx+caretPx))+5, rect.Ymax+1)
+	imeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
 }
 
 // -- clipboard ---------------------------------------------------------

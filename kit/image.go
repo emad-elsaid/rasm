@@ -161,7 +161,7 @@ func SetImageBudget(bytes int64) {
 // for API parity.
 func SetImageThreads(n int) {
 	// No worker pool exists (decode is synchronous); kept for API parity.
-	_ = clampi(n, 0, 64)
+	_ = ClampI(n, 0, 64)
 }
 
 // SetImageNotify is BK_image_set_notify. The callback is still called
@@ -529,7 +529,7 @@ func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 	s.anim = a
 	if ib, delay := a.Next(); ib != nil {
 		s.animFrame = ib
-		s.animDue = nowSeconds() + animDelay(delay)
+		s.animDue = NowSeconds() + animDelay(delay)
 	}
 	return a
 }
@@ -597,7 +597,7 @@ func imageShown(s *imageSource, gen uint64) bool {
 func imageDamageWaiters(s *imageSource, gen uint64) {
 	for ctx, w := range s.waiters {
 		if w.gen+1 >= gen {
-			ctx.dirtyRect(w.rect)
+			ctx.DirtyRect(w.rect)
 		}
 	}
 }
@@ -610,7 +610,7 @@ func ImageTick() bool {
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
-	now := nowSeconds()
+	now := NowSeconds()
 	gen := imageCache.gen
 	changed := false
 	for _, s := range imageCache.sources {
@@ -928,7 +928,7 @@ func (rd *Renderer) imageMeasure(n *Node) (int, int) {
 
 func (rd *Renderer) imageDraw(n *Node) {
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, n.ImageFrame, box, alphaOr(n, 1, 0.5))
+	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, n.ImageFrame, box, AlphaOr(n, 1, 0.5))
 }
 
 // imageBehaviour is the image class.
@@ -940,6 +940,6 @@ func (imageBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
 }
 func (imageBehaviour) Draw(rd *Renderer, n *Node) { rd.imageDraw(n) }
 
-var imageClass = NewClass(imageBehaviour{}, ClassMeta{A11yRole: RoleImage})
+var imageClass = NewClass(imageBehaviour{}, ClassMeta{A11yRole: RoleImage, Caps: CapImageSource})
 
 func init() { RegisterClass(imageClass) }

@@ -81,7 +81,7 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 	inPopup = inPopup || popup
 	now := Rect{}
 	if shown {
-		now = n.nodeRect()
+		now = NodeRect(n)
 	}
 	if now != n.Shown {
 		m := damageMargin(n, inPopup)
@@ -134,7 +134,7 @@ func (ctx *Context) Layout() {
 	}
 	ctx.ContentH = ch
 	viewH := h - hh
-	ctx.ScrollY = clampi(ctx.ScrollY, 0, max(0, ch-viewH))
+	ctx.ScrollY = ClampI(ctx.ScrollY, 0, max(0, ch-viewH))
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
 	ctx.ArrangeEpoch = int(gEpoch.Load())
@@ -173,8 +173,8 @@ func stackGap(n *Node, row bool) int {
 	if n.Spacing >= 0 {
 		return n.Spacing
 	}
-	if n.Class.Name == "split" {
-		return iround(0.4 * float32(Unit())) // Layout::split: columnspace
+	if n.Class.Has(CapSplit) {
+		return IRound(0.4 * float32(Unit())) // Layout::split: columnspace
 	}
 	if row {
 		return spaceX()
@@ -308,7 +308,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 		} else {
 			cw = avail * c.Weight / total
 		}
-		x0, x1 := iround(x), iround(x+cw)
+		x0, x1 := IRound(x), IRound(x+cw)
 		Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p, rd)
 		x += cw + float32(gap)
 		k++
@@ -358,8 +358,8 @@ func (rd *Renderer) gridArrange(n *Node) {
 		}
 		_, h := Natural(c, rd)
 		col := k % cols
-		x0 := iround(float32(n.X) + float32(col)*(cw+float32(gap)))
-		x1 := iround(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
+		x0 := IRound(float32(n.X) + float32(col)*(cw+float32(gap)))
+		x1 := IRound(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
 		Arrange(c, x0, y, x1-x0, h, rd)
 		rowh = max(rowh, h)
 		if col == cols-1 {
@@ -411,9 +411,9 @@ func (gridBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
 func (gridBehaviour) Arrange(rd *Renderer, n *Node) { rd.gridArrange(n) }
 
 var (
-	columnClass = NewClass(columnBehaviour{}, ClassMeta{Name: "column"})
+	columnClass = NewClass(columnBehaviour{}, ClassMeta{Name: "column", Caps: CapColumn})
 	rowClass    = NewClass(rowBehaviour{}, ClassMeta{Name: "row"})
-	splitClass  = NewClass(splitBehaviour{}, ClassMeta{Name: "split"})
+	splitClass  = NewClass(splitBehaviour{}, ClassMeta{Name: "split", Caps: CapSplit})
 	gridClass   = NewClass(gridBehaviour{}, ClassMeta{Name: "grid"})
 )
 
@@ -431,14 +431,14 @@ func vectorKey(n *Node, e *InputEvent) int {
 		return 0
 	}
 	ctx := n.Ctx()
-	if keysymIs(e.Keysym, "c") {
+	if KeysymIs(e.Keysym, "c") {
 		var b strings.Builder
 		b.WriteByte('[')
 		for i, k := range n.Kids {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			b.WriteString(formatNumber(k, k.Value))
+			b.WriteString(FormatNumber(k, k.Value))
 		}
 		b.WriteByte(']')
 		if ctx != nil {
@@ -446,7 +446,7 @@ func vectorKey(n *Node, e *InputEvent) int {
 		}
 		return 1
 	}
-	if keysymIs(e.Keysym, "v") {
+	if KeysymIs(e.Keysym, "v") {
 		if ctx == nil {
 			return 1
 		}
