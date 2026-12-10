@@ -33,7 +33,7 @@ type rowOps struct {
 }
 
 func rowOpsOf(n *Node) *rowOps {
-	if n.Class == treeClass {
+	if sameClass(n, treeClass) {
 		return &gTreeOps
 	}
 	return &gListOps
@@ -1330,7 +1330,7 @@ func NodeClearMarks(n *Node) {
 	if n == nil {
 		return
 	}
-	if n.Class == treeClass {
+	if sameClass(n, treeClass) {
 		t := treeOf(n)
 		t.rowIcon = nil
 		t.rowIconUsr = nil

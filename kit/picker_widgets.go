@@ -568,7 +568,7 @@ func pickerMenubuttonOf(n *Node) *pickerMenuButtonData {
 
 // SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
 func SetMenubuttonItems(n *Node, items []MenuItem) {
-	if n == nil || n.Class != pickerMenubuttonClass {
+	if n == nil || !sameClass(n, pickerMenubuttonClass) {
 		return
 	}
 	d := pickerMenubuttonOf(n)
@@ -607,7 +607,7 @@ func pickerMenubuttonMove(n *Node, e *InputEvent) int {
 		return 0
 	}
 	owner := ctx.Popups[0].Parent
-	if owner != nil && owner.Class == pickerMenubuttonClass && owner.Parent == n.Parent {
+	if owner != nil && sameClass(owner, pickerMenubuttonClass) && owner.Parent == n.Parent {
 		pickerMenubuttonOpen(n)
 		return 1
 	}
@@ -674,7 +674,7 @@ func (rd *Renderer) pickerMenubarArrange(n *Node) {
 	p := iround(0.2 * float32(Unit()))
 	xl, xr := n.X+p, n.X+n.W-p
 	for _, c := range n.Kids {
-		if c.Class != pickerMenubuttonClass {
+		if !sameClass(c, pickerMenubuttonClass) {
 			continue
 		}
 		cw, _ := Natural(c, rd)
@@ -683,7 +683,7 @@ func (rd *Renderer) pickerMenubarArrange(n *Node) {
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
 		c := n.Kids[i]
-		if c.Class == pickerMenubuttonClass {
+		if sameClass(c, pickerMenubuttonClass) {
 			continue
 		}
 		cw, _ := Natural(c, rd)

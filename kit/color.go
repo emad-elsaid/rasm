@@ -336,7 +336,7 @@ func cAtoi(s string) int {
 
 // PickerPart is BK_picker_part.
 func PickerPart(picker *Node, name string) *Node {
-	if picker == nil || picker.Class != colorPickerClass {
+	if picker == nil || !sameClass(picker, colorPickerClass) {
 		return nil
 	}
 	p := colorPickerOf(picker)

@@ -131,7 +131,7 @@ func inSidebarActive(c *Node, active string) bool {
 
 // sidebarTabsVisible is bk_sidebar_tabs_visible.
 func sidebarTabsVisible(n *Node) bool {
-	return n != nil && n.Class == sidebarClass && sidebarTabsW(n) > 0
+	return n != nil && sameClass(n, sidebarClass) && sidebarTabsW(n) > 0
 }
 
 func (rd *Renderer) sidebarMeasure(n *Node) (int, int) {
@@ -303,7 +303,7 @@ var sidebarClass *Class
 func headerH() int { return iround(26 * settingsNow().scale) }
 
 func isHeaderSpacer(c *Node) bool {
-	return c.Class == separatorClass && c.Weight > 0
+	return sameClass(c, separatorClass) && c.Weight > 0
 }
 
 func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {

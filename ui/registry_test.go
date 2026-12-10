@@ -56,6 +56,15 @@ func TestRegistryPropagatesToCompositeChildren(t *testing.T) {
 	require.Same(t, column, tabs.Kids[0].Class, "the empty page uses the registry")
 }
 
+func TestMissingRegistryClassPanics(t *testing.T) {
+	require.PanicsWithValue(t, `ui: class "button" missing from registry`, func() {
+		Button("ok", ButtonOpts{Opts: Opts{Registry: kit.NewRegistry()}})
+	})
+	require.PanicsWithValue(t, `ui: class "column" missing from registry`, func() {
+		Column(StackOpts{Opts: Opts{Registry: kit.NewRegistry()}})
+	})
+}
+
 func TestNilRegistryUsesDefault(t *testing.T) {
 	b := Button("ok", ButtonOpts{})
 	require.NotNil(t, b)

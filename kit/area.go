@@ -168,10 +168,10 @@ func regionIsHeaderAny(typ int) bool {
 // regionImplicitType is region_implicit_type: the region type a kit
 // class has without saying.
 func regionImplicitType(n *Node) int {
-	if n.Class == areaheaderClass {
+	if sameClass(n, areaheaderClass) {
 		return RgnHeader
 	}
-	if n.Class == sidebarClass {
+	if sameClass(n, sidebarClass) {
 		return RgnUI
 	}
 	return RgnWindow
@@ -195,7 +195,7 @@ func regionEnsure(n *Node) *Region {
 
 // regionOf is region_of: nil when the node is not a region child of an area.
 func regionOf(n *Node) *Region {
-	if n.Parent == nil || n.Parent.Class != areaClass {
+	if n.Parent == nil || !sameClass(n.Parent, areaClass) {
 		return nil
 	}
 	r := n.Rgn
@@ -224,7 +224,7 @@ func areaRegionFind(areaNode *Node, typ int) *Node {
 
 // areaSpace is area_space: the screen, or the lone area.
 func areaSpace(areaNode *Node) *Node {
-	if areaNode.Parent != nil && areaNode.Parent.Class == screenClass {
+	if areaNode.Parent != nil && sameClass(areaNode.Parent, screenClass) {
 		return areaNode.Parent
 	}
 	return areaNode

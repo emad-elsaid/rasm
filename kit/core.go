@@ -300,6 +300,11 @@ func NewNode(typ string) *Node { return defaultRegistry.NewNode(typ) }
 // Type is BK_node_type.
 func (n *Node) Type() string { return n.Class.Name }
 
+// sameClass compares class names so a registry replacement keeps behavior.
+func sameClass(n *Node, cls *Class) bool {
+	return n != nil && n.Class != nil && cls != nil && n.Class.Name == cls.Name
+}
+
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
 var gEpoch atomic.Int32
@@ -903,7 +908,7 @@ func setStr(n *Node, key, v string) bool {
 		invalidate(n)
 		return true
 	case "value":
-		if n.Class == textareaClass {
+		if sameClass(n, textareaClass) {
 			return TextareaSetText(n, v)
 		}
 		// string-valued nodes
@@ -978,7 +983,7 @@ func getPropStr(n *Node, key string) (string, bool) {
 	case "text", "title":
 		return n.Text, true
 	case "value":
-		if n.Class == textareaClass {
+		if sameClass(n, textareaClass) {
 			return TextareaText(n), true
 		}
 		return n.Text, true
@@ -1090,7 +1095,7 @@ func setPropStrs(n *Node, key string, v []string) bool {
 		for i, name := range v {
 			n.ItemIcons[i] = IconsLookup(name)
 		}
-		if n.Class == treeClass {
+		if sameClass(n, treeClass) {
 			treeColumnsFromIcons(n) // (off, on) icon pairs per toggle column
 		}
 		relayout(n)

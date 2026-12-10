@@ -56,6 +56,8 @@
 package ui
 
 import (
+	"fmt"
+
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -150,10 +152,16 @@ type StackOpts struct {
 
 // newNode constructs a class from o's registry, or the default one.
 func newNode(o Opts, typ string) *kit.Node {
+	var n *kit.Node
 	if o.Registry != nil {
-		return o.Registry.NewNode(typ)
+		n = o.Registry.NewNode(typ)
+	} else {
+		n = kit.NewNode(typ)
 	}
-	return kit.NewNode(typ)
+	if n == nil {
+		panic(fmt.Sprintf("ui: class %q missing from registry", typ))
+	}
+	return n
 }
 
 func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {

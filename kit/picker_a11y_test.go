@@ -35,9 +35,16 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 		calls++
 		require.NotEmpty(t, nodes)
 	})
+	A11ySetTitle(ctx, "My Window")
 	r := gpu.NewRaster(80, 40)
 	ctx.Render(r, 80, 40, true)
-	require.GreaterOrEqual(t, calls, 1)
+	ctx.Render(r, 80, 40, true)
+	require.GreaterOrEqual(t, calls, 2)
+	require.Empty(t, ctx.Dirty, "publishing does not damage")
+	A11ySetWanted(ctx, false)
+	before := calls
+	ctx.Render(r, 80, 40, true)
+	require.Equal(t, before, calls, "a disabled reader does not publish")
 }
 
 func TestA11yBridgeSeam(t *testing.T) {

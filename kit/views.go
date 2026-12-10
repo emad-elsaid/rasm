@@ -30,7 +30,7 @@ type undoEntry struct {
 
 // nodeText is the C's node_text: the textarea's own text, else Text.
 func nodeText(n *Node) string {
-	if n.Class == textareaClass {
+	if sameClass(n, textareaClass) {
 		return TextareaText(n)
 	}
 	return n.Text
@@ -99,7 +99,7 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	case UndoNumber:
 		n.SetValue(u.v[slot])
 	case UndoText:
-		if n.Class == textareaClass {
+		if sameClass(n, textareaClass) {
 			TextareaSetText(n, u.t[slot])
 			emit(n, EvChange, nil, 0, 0)
 		} else {
@@ -364,7 +364,7 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 			invalidate(owner)
 		}
 		// free_popup: only the popover panel's body is borrowed
-		if p.Class == pickerPopoverPanelClass && len(p.Kids) > 0 {
+		if sameClass(p, pickerPopoverPanelClass) && len(p.Kids) > 0 {
 			body := p.Kids[0]
 			p.Kids = nil
 			body.Parent = owner

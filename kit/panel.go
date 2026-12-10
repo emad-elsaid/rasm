@@ -504,4 +504,4 @@ func init() {
 
 var panelClass *Class
 
-func panelIsPanel(n *Node) bool { return n.Class == panelClass }
+func panelIsPanel(n *Node) bool { return sameClass(n, panelClass) }

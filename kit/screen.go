@@ -208,7 +208,7 @@ func areaOf(n *Node) *areaData {
 
 // areaScreen is AREA_SCREEN.
 func areaScreen(n *Node) *Node {
-	if n != nil && n.Parent != nil && n.Parent.Class == screenClass {
+	if n != nil && n.Parent != nil && sameClass(n.Parent, screenClass) {
 		return n.Parent
 	}
 	return nil
@@ -404,7 +404,7 @@ func screenAnimTarget(n *Node) float32 {
 
 func screenAccept(n *Node, child *Node) bool {
 	// only areas; past the first, only those the screen placed
-	if child.Class != areaClass {
+	if !sameClass(child, areaClass) {
 		return false
 	}
 	return len(n.Kids) == 0 || areaOf(child).v1 != nil
@@ -422,7 +422,7 @@ func screenClosing(screenNode *Node) bool {
 
 func screenDetach(n *Node, child *Node) {
 	screen := screenDataOf(n)
-	if child.Class != areaClass {
+	if !sameClass(child, areaClass) {
 		return
 	}
 	area := areaOf(child)
@@ -448,7 +448,7 @@ func screenDetach(n *Node, child *Node) {
 }
 
 func screenDetached(n *Node, child *Node) {
-	if child.Class != areaClass {
+	if !sameClass(child, areaClass) {
 		return
 	}
 	area := areaOf(child)
@@ -783,14 +783,14 @@ func regionProps(n *Node) *Region {
 		}
 		return n.Rgn
 	}
-	if n.Class == areaheaderClass || n.Class == sidebarClass {
+	if sameClass(n, areaheaderClass) || sameClass(n, sidebarClass) {
 		return regionEnsure(n)
 	}
 	return nil
 }
 
 func regionPropsChanged(n *Node) {
-	if n.Parent != nil && n.Parent.Class == areaClass {
+	if n.Parent != nil && sameClass(n.Parent, areaClass) {
 		relayout(n.Parent)
 		invalidate(n.Parent)
 	}
@@ -909,7 +909,7 @@ func regionSetStr(n *Node, key, v string) int {
 			return -1
 		}
 		var area *Node
-		if n.Parent != nil && n.Parent.Class == areaClass {
+		if n.Parent != nil && sameClass(n.Parent, areaClass) {
 			area = n.Parent
 		}
 		if area != nil && typ != RgnWindow {

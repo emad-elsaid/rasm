@@ -24,7 +24,7 @@ func stateOf(n *Node) int {
 	}
 	// aligned column: only the bottom button draws the emboss
 	if n.Parent != nil && n.Parent.Flags&NFAlign != 0 && n.Corners&(CnrBL|CnrBR) == 0 &&
-		n.Parent.Class == columnClass {
+		sameClass(n.Parent, columnClass) {
 		st |= STAlignDown
 	}
 	return st
@@ -65,7 +65,7 @@ func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 		return iw + Pad(), max(Unit(), ih+Pad()/2)
 	}
 	s := n.Label
-	if n.Class == buttonClass {
+	if sameClass(n, buttonClass) {
 		s = n.Text
 	}
 	w := Unit()

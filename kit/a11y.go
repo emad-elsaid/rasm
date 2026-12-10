@@ -248,6 +248,9 @@ func (ctx *Context) PublishA11y(title string) {
 		return
 	}
 	nodes, focus := A11yTree(ctx, title)
+	if len(nodes) == 0 {
+		return
+	}
 	ctx.A11y.Update(nodes, focus)
 }
 
@@ -393,8 +396,8 @@ func a11yNumericRole(role int) bool {
 
 // opensPopup: dropdowns, menu buttons, popovers.
 func a11yOpensPopup(n *Node) bool {
-	return n.Class == pickerDropdownClass || n.Class == pickerMenubuttonClass ||
-		n.Class == pickerPopoverClass
+	return sameClass(n, pickerDropdownClass) || sameClass(n, pickerMenubuttonClass) ||
+		sameClass(n, pickerPopoverClass)
 }
 
 func a11yOwnsPopup(ctx *Context, n *Node) bool {
@@ -443,7 +446,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		switch {
 		case n.Edit != nil:
 			t = n.Edit.Text
-		case n.Class == textareaClass:
+		case sameClass(n, textareaClass):
 			t = TextareaText(n)
 		default:
 			t = n.Text
@@ -503,7 +506,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 			r.Flags |= A11yExpanded
 		}
 	}
-	if n.Class == panelClass {
+	if sameClass(n, panelClass) {
 		r.Flags |= A11yExpandable
 		if n.Flags&NFCollapsed == 0 {
 			r.Flags |= A11yExpanded
@@ -716,7 +719,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 			ctx.endEdit(false) // the value is the reader's, not what was being typed
 		}
 		if q.Text != nil {
-			if n.Class == textareaClass {
+			if sameClass(n, textareaClass) {
 				return TextareaSetText(n, *q.Text)
 			}
 			if n.Class.CanFromText() {
@@ -936,7 +939,7 @@ func a11yRowItem(n *Node, i int, r *A11yNode) bool {
 	if i >= rvVisible(n) || row >= ops.count(n) {
 		return false
 	}
-	if n.Class == treeClass {
+	if sameClass(n, treeClass) {
 		r.Role = RoleTreeItem
 	} else {
 		r.Role = RoleListBoxOption

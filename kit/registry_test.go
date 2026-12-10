@@ -77,6 +77,16 @@ func TestRegistryDefaultHasBuiltins(t *testing.T) {
 	}
 }
 
+func TestClassIdentityByName(t *testing.T) {
+	orig := ClassFind("column")
+	repl := NewClass(columnBehaviour{}, ClassMeta{Name: "column"})
+	n := NewNodeOfClass(repl)
+	require.True(t, sameClass(n, orig))
+	require.True(t, sameClass(n, repl))
+	require.False(t, sameClass(n, ClassFind("row")))
+	require.False(t, sameClass(nil, orig))
+}
+
 func TestContextRegistry(t *testing.T) {
 	r := NewRegistry()
 	r.Register(probeClass("context-probe"))

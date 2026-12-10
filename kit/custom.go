@@ -95,7 +95,7 @@ func customsSnapshot() []*customData {
 
 // customOf is cust(): the class-specific data of a custom node.
 func customOf(n *Node) *customData {
-	if n == nil || n.Class != customClass {
+	if n == nil || !sameClass(n, customClass) {
 		return nil
 	}
 	c, _ := n.Ext.(*customData)
@@ -309,7 +309,7 @@ func customLive(n *Node, ctx *Context) bool {
 		return false
 	}
 	for p := n; p != nil; p = p.Parent {
-		if !p.Visible() || (p.Class == panelClass && p != n && p.Flags&NFCollapsed != 0) {
+		if !p.Visible() || (sameClass(p, panelClass) && p != n && p.Flags&NFCollapsed != 0) {
 			return false
 		}
 	}

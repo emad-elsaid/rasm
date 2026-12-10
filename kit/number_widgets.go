@@ -61,10 +61,10 @@ func BKNumberDisplay(n *Node) string {
 
 // isNumber is is_number.
 func isNumber(n *Node) bool {
-	return n.Class == numberClass || n.Class == sliderClass
+	return sameClass(n, numberClass) || sameClass(n, sliderClass)
 }
 
-func isSlider(n *Node) bool { return n.Class == sliderClass }
+func isSlider(n *Node) bool { return sameClass(n, sliderClass) }
 
 // -- value hooks -------------------------------------------------------
 
@@ -499,7 +499,7 @@ func numberRelease(n *Node, e *InputEvent) int {
 	if !e.Dragged && !e.Inside {
 		return 1
 	}
-	if n.Class == numberClass {
+	if sameClass(n, numberClass) {
 		aw := arrowW(n)
 		if e.Lx < aw {
 			numberStep(n, -1)
@@ -535,7 +535,7 @@ func numberWheel(n *Node, e *InputEvent) int {
 // numberMove is number_move.
 func numberMove(n *Node, e *InputEvent) int {
 	// html_number_move port deferred: NFHTML uses this path too
-	if n.Class != numberClass {
+	if !sameClass(n, numberClass) {
 		return 0
 	}
 	aw := arrowW(n)

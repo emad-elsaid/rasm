@@ -47,7 +47,7 @@ func popupPlaceOf(n *Node) *PopupPlacement {
 // PopupPlace is bk_popup_place: measure the popup and put it on screen.
 func PopupPlace(p *Node, winW, winH int) {
 	rd := ctxRenderer(p.Ctx())
-	if p.Class == pieClass {
+	if sameClass(p, pieClass) {
 		Arrange(p, 0, 0, winW, winH, rd)
 		return
 	}
@@ -277,7 +277,7 @@ func menuOpenSub(n *Node, row int) {
 }
 
 func menuRoot(n *Node) *Node {
-	for n.Parent != nil && n.Parent.Class == menuClass {
+	for n.Parent != nil && sameClass(n.Parent, menuClass) {
 		n = n.Parent
 	}
 	return n
@@ -313,7 +313,7 @@ func menuPick(n *Node, row int) {
 		ctx.emit(owner, EvCall, ref, 0, 0)
 	case owner != nil && owner.Class.CanPopupPick():
 		owner.Class.PopupPick(owner, data)
-	case owner != nil && (owner.Class == pickerDropdownClass || owner.Class == pickerEnumClass):
+	case owner != nil && (sameClass(owner, pickerDropdownClass) || sameClass(owner, pickerEnumClass)):
 		if idx, ok := data.(int); ok {
 			owner.SetValue(float64(idx)) // enum menu: the item index
 		}
@@ -488,7 +488,7 @@ func menuKey(n *Node, e *InputEvent) int {
 		menuOpenSub(n, n.Hot)
 		return 1
 	}
-	if keysymIs(e.Keysym, "Left") && n.Parent != nil && n.Parent.Class == menuClass {
+	if keysymIs(e.Keysym, "Left") && n.Parent != nil && sameClass(n.Parent, menuClass) {
 		n.Ctx().ClosePopupsAfter(n.Parent)
 		return 1
 	}
@@ -682,13 +682,13 @@ func MenuRowCount(menu *Node) int {
 	if menu == nil {
 		return 0
 	}
-	if menu.Class == pieClass {
+	if sameClass(menu, pieClass) {
 		if p := pieDataOf(menu); p != nil {
 			return len(p.menu.all)
 		}
 		return 0
 	}
-	if menu.Class == menuClass {
+	if sameClass(menu, menuClass) {
 		return len(menuItems(menu))
 	}
 	return 0
@@ -700,7 +700,7 @@ func MenuRowRect(menu *Node, i int) Rect {
 		return Rect{}
 	}
 	rd := ctxRenderer(menu.Ctx())
-	if menu.Class == pieClass {
+	if sameClass(menu, pieClass) {
 		return rd.pieItemRect(menu, i)
 	}
 	ry, rh := menuRowGeom(menu, i)
@@ -711,11 +711,11 @@ func MenuRowRect(menu *Node, i int) Rect {
 // MenuRowText is BK_menu_row_text.
 func MenuRowText(menu *Node, i int) string {
 	var items []MenuItem
-	if menu != nil && menu.Class == pieClass {
+	if menu != nil && sameClass(menu, pieClass) {
 		if p := pieDataOf(menu); p != nil {
 			items = p.menu.all
 		}
-	} else if menu != nil && menu.Class == menuClass {
+	} else if menu != nil && sameClass(menu, menuClass) {
 		items = menuItems(menu)
 	}
 	if i >= 0 && i < len(items) {

@@ -217,7 +217,7 @@ func frameFree(n *Node) { n.Ext = nil }
 
 // FrameGridWeight is BK_frame_grid_weight.
 func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int) {
-	if n.Class != frameClass || index < 0 || index >= gridMax {
+	if !sameClass(n, frameClass) || index < 0 || index >= gridMax {
 		return
 	}
 	d := n.Ext.(*frameData)
@@ -1014,7 +1014,7 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 }
 
 func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
-	if n.Class != canvasClass {
+	if !sameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)
@@ -1073,7 +1073,7 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 // CanvasPutItem is BK_canvas_put_item: overwrite at index (index == count
 // appends), then truncate.
 func CanvasPutItem(n *Node, index int, item *CanvasItem) {
-	if n.Class != canvasClass {
+	if !sameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)
@@ -1095,7 +1095,7 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 
 // CanvasTruncate is BK_canvas_truncate.
 func CanvasTruncate(n *Node, count int) {
-	if n.Class != canvasClass {
+	if !sameClass(n, canvasClass) {
 		return
 	}
 	d := canvasOf(n)

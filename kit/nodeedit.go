@@ -779,7 +779,7 @@ func (rd *Renderer) editorDraw(editor *Node) {
 		rd.drawNoodle(x0, y0, x1, y1, socketColor(so.Type), hi, d.zoom)
 	}
 	for i, kid := range editor.Kids {
-		if kid.Class == graphNodeClass && kid.Visible() {
+		if sameClass(kid, graphNodeClass) && kid.Visible() {
 			rd.drawNode(editor, kid, i)
 		}
 	}

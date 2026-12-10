@@ -103,10 +103,14 @@ backend advertises them in `Capabilities`.
   `ui.Opts.Registry`/`ui.AppOpts.Registry`; nil means the default registry.
   A custom registry must include the built-in classes it creates (clone the
   default for partial replacements).
-- Some `kit`-internal composite children still construct from pointer-only
-  classes, so they ignore the registry: a panel's body column, a popover's
-  body column, popup menus and color-picker panels, and areas created by
+- Behavior checks now compare class names, so a replaced class still
+  participates in panel/area/a11y rules. Internally constructed children still
+  use `kit`'s built-in class pointers, though: a panel's body column, a
+  popover's body column, popup menus and color-picker panels, file-browser
+  internals, the screen drag tool, and areas created by
   `kit.AreaSplit`/`ui.CreateArea` (as opposed to `ui.Area`, which takes
-  `AreaOpts.Registry`). Replacing those names in a registry does not change
-  the internals.
+  `AreaOpts.Registry`). Replacing those names does not change the internals.
+- A registry that lacks a class makes `ui.newNode` panic with
+  `ui: class "..." missing from registry`; clone the default registry for
+  partial replacements.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.

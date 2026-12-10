@@ -142,7 +142,7 @@ func (ctx *Context) touchPresses(n *Node, x int) bool {
 	if n == nil || !n.Enabled() {
 		return false
 	}
-	if customOf(n) != nil || n.Class == canvasClass {
+	if customOf(n) != nil || sameClass(n, canvasClass) {
 		// a page or an embedded UI scrolls, unless it asked; the strip at
 		// its right edge is its scrollbar
 		return customTouchMode(n) == TouchModePointer || x >= n.X+n.W-Unit()
