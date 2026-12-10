@@ -126,7 +126,11 @@ func (w *Window) upload(data js.Value, x, y, rw, rh int, pix []uint32, stride in
 	rgbaRect(pix, stride, x, y, rw, rh, buf, alpha)
 	view := w.scratchJS(n)
 	js.CopyBytesToJS(view, buf)
-	data.Call("set", view, (y*w.imgW+x)*4)
+	rowBytes := rw * 4
+	for row, off := range imageRowOffsets(x, y, rw, rh, w.imgW) {
+		rowView := view.Call("subarray", row*rowBytes, (row+1)*rowBytes)
+		data.Call("set", rowView, off)
+	}
 	w.g2d.Call("putImageData", w.img, 0, 0, x, y, rw, rh)
 }
 

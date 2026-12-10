@@ -12,6 +12,16 @@ import (
 // offscreen is the pointer-left position (the x11 host's leave motion).
 const offscreen = -100000
 
+// imageRowOffsets is the byte offset of each rect row in a stride-wide
+// ImageData: a rect row does not follow the previous one contiguously.
+func imageRowOffsets(x, y, w, h, stride int) []int {
+	offs := make([]int, h)
+	for row := range offs {
+		offs[row] = ((y+row)*stride + x) * 4
+	}
+	return offs
+}
+
 // modsFor is a DOM modifier state as kit bits; Command maps to Ctrl.
 func modsFor(shift, ctrl, alt, meta bool) int {
 	m := 0
