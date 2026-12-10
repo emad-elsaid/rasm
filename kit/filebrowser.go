@@ -283,7 +283,7 @@ func fbPart(parent *Node, cls *Class) *Node {
 }
 
 func fbButton(f *fileBrowser, icon, text, tip string, cb func(*Node)) *Node {
-	b := fbPart(f.self, buttonClass)
+	b := fbPart(f.self, ClassFind("button"))
 	if icon != "" {
 		b.Icon = IconsLookup(icon)
 	}
@@ -306,10 +306,10 @@ func fbBuildHeader(f *fileBrowser) {
 	f.bParent = fbButton(f, "FILE_PARENT", "", "Move to parent directory", func(*Node) { fbGoParent(f) })
 	f.bRefresh = fbButton(f, "FILE_REFRESH", "", "Refresh the file list", func(*Node) { fbRefresh(f) })
 	f.bNewDir = fbButton(f, "NEWFOLDER", "", "Create a new folder", func(*Node) { fbNewFolder(f) })
-	f.path = fbField(f, textClass, "Directory path", func(n *Node) {
+	f.path = fbField(f, ClassFind("text"), "Directory path", func(n *Node) {
 		fbNavigate(f, n.Text, true) // file_directory_enter_handle
 	})
-	f.searchF = fbField(f, searchClass, "", func(n *Node) {
+	f.searchF = fbField(f, ClassFind("search"), "", func(n *Node) {
 		fbSearchSet(f, n.Text)
 	})
 	f.searchF.Placeholder = "Filter"
@@ -336,7 +336,7 @@ func fbBuildSide(f *fileBrowser) {
 }
 
 func fbBuildExec(f *fileBrowser) {
-	f.fname = fbField(f, textClass, "File name", func(n *Node) {
+	f.fname = fbField(f, ClassFind("text"), "File name", func(n *Node) {
 		// file_filename_enter_handle: a folder name (or path) goes there
 		if n.Text != "" {
 			p := fbPathResolve(f.dir, n.Text)
@@ -348,7 +348,7 @@ func fbBuildExec(f *fileBrowser) {
 		}
 		fbUpdateExec(f)
 	})
-	f.filterDD = fbField(f, pickerDropdownClass, "", func(*Node) { fbFilterSort(f) })
+	f.filterDD = fbField(f, ClassFind("dropdown"), "", func(*Node) { fbFilterSort(f) })
 	f.bCancel = fbButton(f, "", "Cancel", "", func(*Node) { fbFinish(f, FBStateCancelled) })
 	f.bExec = fbButton(f, "", "", "", func(*Node) { fbExecute(f) })
 	f.bExec.Flags |= NFActiveDefault // row.active_default_set(true)

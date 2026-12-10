@@ -288,23 +288,23 @@ func newColorPicker(swatch *Node) *Node {
 	}
 	p.area.Ext = n
 	p.strip.Ext = n
-	p.tabs = pickerChild(n, pickerEnumClass)
+	p.tabs = pickerChild(n, ClassFind("enum"))
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
 	p.tabs.OnChange = func(tabs *Node) { pickerTabsChanged(tabs, n) }
 	for i := 0; i < 3; i++ {
-		p.sl[i] = pickerChild(n, sliderClass)
+		p.sl[i] = pickerChild(n, ClassFind("slider"))
 		p.sl[i].Step = 0.01
 		p.sl[i].OnChange = func(sl *Node) { pickerSliderChanged(sl, n) }
 	}
-	p.alphaSl = pickerChild(n, sliderClass)
+	p.alphaSl = pickerChild(n, ClassFind("slider"))
 	p.alphaSl.Label = "A"
 	p.alphaSl.Step = 0.01
 	p.alphaSl.OnChange = func(sl *Node) { pickerAlphaChanged(sl, n) }
-	p.hex = pickerChild(n, textClass)
+	p.hex = pickerChild(n, ClassFind("text"))
 	p.hex.Label = "Hex"
 	p.hex.OnChange = func(hex *Node) { pickerHexChanged(hex, n) }
-	p.dropper = pickerChild(n, buttonClass)
+	p.dropper = pickerChild(n, ClassFind("button"))
 	p.dropper.Icon = IconsLookup("EYEDROPPER")
 	p.dropper.Desc = "Sample a color from the window"
 	p.dropper.OnClick = func(button *Node) { pickerDropperClicked(button, n) }

@@ -39,6 +39,7 @@ const (
 	CapSignedColor                           // color components may be signed
 	CapImageSource                           // draws an image source
 	CapMediaSource                           // draws a video source
+	CapButtonText                            // measures its label from Text
 )
 
 // ClassMeta is the non-hook half of a class.

@@ -40,7 +40,7 @@ func (rd *Renderer) buttonMeasure(n *Node) (int, int) {
 		return iw + Pad(), max(Unit(), ih+Pad()/2)
 	}
 	s := n.Label
-	if SameClass(n, buttonClass) {
+	if n.Has(CapButtonText) {
 		s = n.Text
 	}
 	w := Unit()
@@ -294,7 +294,7 @@ func (decoratorBehaviour) ContextItems(n *Node) []MenuItem { return nil }
 var (
 	progressClass = NewClass(progressBehaviour{}, ClassMeta{Name: "progress", A11yRole: RoleProgress})
 	buttonClass   = NewClass(buttonBehaviour{}, ClassMeta{
-		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive,
+		Name: "button", A11yRole: RoleButton, Flags: ClsInteractive, Caps: CapButtonText,
 	})
 	checkboxClass = NewClass(checkboxBehaviour{}, ClassMeta{
 		Name: "checkbox", A11yRole: RoleCheckbox, Flags: ClsInteractive | ClsValue, DragGroup: DragGroupToggle,
