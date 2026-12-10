@@ -43,6 +43,15 @@ func Changed(n *Node) {
 	Emit(n, EvChange, nil, n.Value, 0)
 }
 
+// Invalidate marks a node for redraw (bk_invalidate).
+func Invalidate(n *Node) { invalidate(n) }
+
+// NodeHasImage reports whether the node has an image source.
+func NodeHasImage(n *Node) bool { return nodeImageRef(n) != nil }
+
+// DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
+func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) { rd.nodeImageDraw(n, r, alpha) }
+
 // RecordUndo is bk_undo_record: the "before" of an edit.
 func RecordUndo(n *Node, kind int) { recordUndo(n, kind) }
 

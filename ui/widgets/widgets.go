@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 )
 
 // EvalNumber is the Python binding's eval_number: Blender-style number

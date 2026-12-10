@@ -129,7 +129,7 @@ type meterBehaviour struct{}
 func (meterBehaviour) ClassName() string { return "meter" }
 func (meterBehaviour) Init(n *Node)      { meterInit(n) }
 func (meterBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.progressMeasure(n)
+	return 6 * Unit(), Unit() // the progress bar's natural size
 }
 func (meterBehaviour) Draw(rd *Renderer, n *Node) { rd.meterDraw(n) }
 func (meterBehaviour) SetNum(n *Node, key string, v float64) bool {

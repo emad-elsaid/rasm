@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 )
 
 func label(text string) *kit.Node {
