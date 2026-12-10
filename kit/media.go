@@ -4,8 +4,6 @@
 package kit
 
 import (
-	"strconv"
-
 	"errors"
 	"math"
 )
@@ -305,7 +303,8 @@ func SetNodeVideo(n *Node, v *Video, fit int) {
 	invalidate(n)
 }
 
-func nodeVideo(n *Node) *Video {
+// NodeVideo is the player a node borrows, if any.
+func NodeVideo(n *Node) *Video {
 	r := nodeImageRef(n)
 	if r == nil || r.kind != imageRefVideo {
 		return nil
@@ -313,180 +312,24 @@ func nodeVideo(n *Node) *Video {
 	return r.video
 }
 
-// -- the "video" node (video.c) ---------------------------------------
+// VideoControlsOn is the player's controls flag.
+func VideoControlsOn(v *Video) bool { return v != nil && v.controls }
 
-func (rd *Renderer) videoMeasure(n *Node) (int, int) {
-	if w, h, ok := nodeImageSize(n); ok {
-		return w, h
+// VideoScrubbing is the scrub-drag state: dragging and whether it resumes.
+func VideoScrubbing(v *Video) (scrubbing, resume bool) {
+	if v == nil {
+		return false, false
 	}
-	return IRound(300 * Px()), IRound(150 * Px())
+	return v.scrubbing, v.resume
 }
 
-func videoControlsRects(n *Node) (button, scrub, sound Rect, ok bool) {
-	v := nodeVideo(n)
-	uu, pad := Unit(), max(2, Unit()/5)
-	if v == nil || !v.controls || n.H < uu+2*pad || n.W < 3*uu {
-		return button, scrub, sound, false
-	}
-	y := n.Y + n.H - uu - pad
-	sw := 0
-	if VideoHasAudio(v) && n.W >= 4*uu {
-		sw = uu + pad
-	}
-	button = R(n.X+pad, y, uu, uu)
-	scrub = R(n.X+2*pad+uu, y, n.W-3*pad-uu-sw, uu)
-	sound = R(n.X+n.W-pad-uu, y, 0, uu)
-	if sw != 0 {
-		sound = R(n.X+n.W-pad-uu, y, uu, uu)
-	}
-	return button, scrub, sound, true
-}
-
-func videoFormatTime(t float64) string {
-	s := max(0, int(t))
-	sec := s % 60
-	if sec < 10 {
-		return strconv.Itoa(s/60) + ":0" + strconv.Itoa(sec)
-	}
-	return strconv.Itoa(s/60) + ":" + strconv.Itoa(sec)
-}
-
-func (rd *Renderer) videoDraw(n *Node) {
-	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, 0, box, AlphaOr(n, 1, 0.5))
-	rb, rs, ra, ok := videoControlsRects(n)
-	if !ok {
-		return
-	}
-	v := nodeVideo(n)
-	state := VideoState(v)
-	st := 0
-	if !n.Enabled() {
-		st = STDisabled
-	}
-	var w WCol
-	WidgetState(&w, &rd.Theme.Regular, st)
-	rd.WidgetBut(&w, rb, 0, CnrAll)
-	playing := state == VideoPlaying || (v.scrubbing && v.resume)
-	name := "PLAY"
-	if playing {
-		name = "PAUSE"
-	}
-	rd.Icon(IconsLookup(name), float32(rb.Xmin)+float32(rb.W())*0.5,
-		float32(rb.Ymin)+float32(rb.H())*0.5, &w.Text, 1, 0)
-	dur, t := VideoDuration(v), VideoTime(v)
-	sel := 0
-	if v.scrubbing {
-		sel = STSelect
-	}
-	WidgetState(&w, &rd.Theme.Numslider, sel)
-	factor := float32(0)
-	if dur > 0 {
-		factor = float32(ClampD(t/dur, 0, 1))
-	}
-	rd.WidgetNumslider(&w, &rs, 0, CnrAll, factor)
-	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, AlignCenter, false)
-	if ra.W() > 0 {
-		WidgetState(&w, &rd.Theme.Regular, st)
-		rd.WidgetBut(&w, ra, 0, CnrAll)
-		icon := "PLAY_SOUND"
-		if v.muted {
-			icon = "MUTE_IPO_ON"
-		}
-		rd.Icon(IconsLookup(icon), float32(ra.Xmin)+float32(ra.W())*0.5,
-			float32(ra.Ymin)+float32(ra.H())*0.5, &w.Text, 1, 0)
+// VideoSetScrubbing starts (resume) or ends a scrub drag.
+func VideoSetScrubbing(v *Video, scrubbing, resume bool) {
+	if v != nil {
+		v.scrubbing = scrubbing
+		v.resume = resume
 	}
 }
-
-func videoScrubTo(n *Node, x int) {
-	_, rs, _, ok := videoControlsRects(n)
-	v := nodeVideo(n)
-	dur := VideoDuration(v)
-	if ok && dur > 0 {
-		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
-		VideoSeek(v, ClampD(f, 0, 1)*dur)
-	}
-}
-
-func videoPress(n *Node, e *InputEvent) int {
-	v := nodeVideo(n)
-	rb, rs, ra, ok := videoControlsRects(n)
-	if v == nil || !ok || !n.Enabled() {
-		return 0
-	}
-	if ra.W() > 0 && ra.Inside(e.X, e.Y) {
-		VideoSetMuted(v, !v.muted)
-		return 1
-	}
-	if rb.Inside(e.X, e.Y) {
-		if VideoState(v) == VideoPlaying {
-			VideoPause(v)
-		} else {
-			VideoPlay(v)
-		}
-		return 1
-	}
-	if rs.Inside(e.X, e.Y) {
-		v.resume = VideoState(v) == VideoPlaying
-		v.scrubbing = true
-		VideoPause(v)
-		videoScrubTo(n, e.X)
-		return 1
-	}
-	return 0
-}
-
-func videoDrag(n *Node, e *InputEvent) int {
-	if v := nodeVideo(n); v != nil && v.scrubbing {
-		videoScrubTo(n, e.X)
-	}
-	return 1
-}
-
-func videoRelease(n *Node, _ *InputEvent) int {
-	v := nodeVideo(n)
-	if v != nil && v.scrubbing {
-		v.scrubbing = false
-		if v.resume {
-			VideoPlay(v)
-		}
-	}
-	return 1
-}
-
-func videoKey(n *Node, e *InputEvent) int {
-	v := nodeVideo(n)
-	if v == nil || !v.controls || !KeysymIs(e.Keysym, "space") {
-		return 0
-	}
-	if VideoState(v) == VideoPlaying {
-		VideoPause(v)
-	} else {
-		VideoPlay(v)
-	}
-	return 1
-}
-
-// videoBehaviour is the video class.
-type videoBehaviour struct{}
-
-func (videoBehaviour) ClassName() string { return "video" }
-func (videoBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.videoMeasure(n)
-}
-func (videoBehaviour) Draw(rd *Renderer, n *Node)         { rd.videoDraw(n) }
-func (videoBehaviour) Press(n *Node, e *InputEvent) int   { return videoPress(n, e) }
-func (videoBehaviour) Drag(n *Node, e *InputEvent) int    { return videoDrag(n, e) }
-func (videoBehaviour) Release(n *Node, e *InputEvent) int { return videoRelease(n, e) }
-func (videoBehaviour) Key(n *Node, e *InputEvent) int     { return videoKey(n, e) }
-
-var videoClass = NewClass(videoBehaviour{}, ClassMeta{
-	A11yRole: RoleVideo,
-	Flags:    ClsInteractive,
-	Caps:     CapMediaSource,
-})
-
-func init() { RegisterClass(videoClass) }
 
 // Sound is BKSound: one track on the default output, without a picture.
 type Sound struct {

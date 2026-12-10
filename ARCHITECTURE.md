@@ -28,8 +28,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf.go`, `gpu/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
-| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player) |
-| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go` | **done** (API/state machine; no decoder, reports unsupported) |
+| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/image/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
+| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/widgets/video/video.go` | **done** (API/state machine; no decoder, reports unsupported; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |

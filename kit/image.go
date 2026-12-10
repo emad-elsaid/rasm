@@ -788,8 +788,6 @@ func NodeImageSize(n *Node) (w, h int, ok bool) {
 	return 0, 0, false
 }
 
-func nodeImageSize(n *Node) (int, int, bool) { return NodeImageSize(n) }
-
 func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 	if r == nil || rd.R == nil || box[2] <= 0 || box[3] <= 0 {
 		return
@@ -918,28 +916,3 @@ func (rd *Renderer) nodeImageDraw(n *Node, r Rect, alpha float32) {
 	}
 	rd.imageRefDraw(ctx, nodeImageRef(n), FitFill, n.ImageFrame, box, alpha)
 }
-
-func (rd *Renderer) imageMeasure(n *Node) (int, int) {
-	if w, h, ok := NodeImageSize(n); ok {
-		return w, h
-	}
-	return Unit(), Unit()
-}
-
-func (rd *Renderer) imageDraw(n *Node) {
-	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), n.ImageFit, n.ImageFrame, box, AlphaOr(n, 1, 0.5))
-}
-
-// imageBehaviour is the image class.
-type imageBehaviour struct{}
-
-func (imageBehaviour) ClassName() string { return "image" }
-func (imageBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.imageMeasure(n)
-}
-func (imageBehaviour) Draw(rd *Renderer, n *Node) { rd.imageDraw(n) }
-
-var imageClass = NewClass(imageBehaviour{}, ClassMeta{A11yRole: RoleImage, Caps: CapImageSource})
-
-func init() { RegisterClass(imageClass) }
