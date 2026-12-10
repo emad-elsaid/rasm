@@ -146,3 +146,14 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 	PathFieldBrowse(plain)
 	require.Equal(t, "/tmp/keep", PathFieldValue(plain))
 }
+
+func TestPathFieldUsesContextPicker(t *testing.T) {
+	field := PathField("Path", "/old", PathFieldOpts{})
+	ctx := kit.NewContext(Column(StackOpts{}, field))
+	defer ctx.Free()
+	ctx.Picker = kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+		return []string{"/tmp/picked"}, 1, nil
+	})
+	PathFieldBrowse(field)
+	require.Equal(t, "/tmp/picked", PathFieldValue(field))
+}

@@ -21,6 +21,7 @@ type Context struct {
 	Host     Host
 	Registry *Registry   // classes for dynamic construction; default when nil
 	A11y     A11yBridge  // host accessibility publisher; nil disables it
+	Picker   FilePicker  // per-context file picker; nil uses the process default
 	On       func(Event) // context-level events: menu items, hotkeys
 	Tap      func(Event) // sees every event before dispatch (tests, tracing)
 	Events   bool        // false after Unbind: no delivery

@@ -64,3 +64,9 @@ func TestA11yBridgeSeam(t *testing.T) {
 	ctx.PublishA11y("Window")
 	require.NotEmpty(t, got)
 }
+
+func TestNewEventKindUnique(t *testing.T) {
+	a, b := NewEventKind(), NewEventKind()
+	require.NotEqual(t, a, b)
+	require.Greater(t, int(a), int(EvGesture))
+}

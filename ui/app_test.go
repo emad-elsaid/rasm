@@ -144,3 +144,16 @@ func TestAppRegistry(t *testing.T) {
 	require.Same(t, reg, app.Registry)
 	require.Same(t, reg, app.Ctx.Registry)
 }
+
+func TestAppPickerAndA11y(t *testing.T) {
+	picked := ""
+	picker := kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+		picked = "picked"
+		return nil, 0, nil
+	})
+	app := NewApp("Host", [2]int{320, 240}, AppOpts{Picker: picker, A11y: kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})})
+	defer app.Close()
+	require.NotNil(t, app.Ctx.Picker)
+	require.NotNil(t, app.Ctx.A11y)
+	_ = picked
+}

@@ -8,10 +8,19 @@ package kit
 import (
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // EventKind is one BK_EV_* kind.
 type EventKind int
+
+// customEventKind allocates ids after the built-in kinds.
+var customEventKind atomic.Int32
+
+// NewEventKind reserves a kind for a plugin event.
+func NewEventKind() EventKind {
+	return EventKind(int(EvGesture) + 1 + int(customEventKind.Add(1)))
+}
 
 // Event is what Node.On and Context.On receive.
 type Event interface {

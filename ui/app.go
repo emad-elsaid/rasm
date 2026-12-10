@@ -19,10 +19,12 @@ import (
 // AppOpts is App's optional arguments; nil pointers keep the Python
 // defaults.
 type AppOpts struct {
-	Padding  *int          // root padding in px; nil uses 0.4 units
-	Spacing  *int          // root spacing in px; nil uses 0.3 units
-	Header   *kit.Node     // a header column above the root (ctx.set_header)
-	Registry *kit.Registry // class registry; nil uses kit.DefaultRegistry
+	Padding  *int           // root padding in px; nil uses 0.4 units
+	Spacing  *int           // root spacing in px; nil uses 0.3 units
+	Header   *kit.Node      // a header column above the root (ctx.set_header)
+	Registry *kit.Registry  // class registry; nil uses kit.DefaultRegistry
+	Picker   kit.FilePicker // file dialog; nil uses kit.Picker
+	A11y     kit.A11yBridge // accessibility publisher; nil disables publishing
 }
 
 // App is a window hosting a component tree.
@@ -34,6 +36,8 @@ type App struct {
 	Ctx      *kit.Context
 	Window   *kit.Window
 	Registry *kit.Registry
+	Picker   kit.FilePicker
+	A11y     kit.A11yBridge
 
 	Raster       *gpu.Raster // RenderRaster's kept frame buffer
 	closed       bool
@@ -70,6 +74,8 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = kit.NewContextWithRegistry(app.Root, app.Registry)
+	app.Ctx.Picker = o.Picker
+	app.Ctx.A11y = o.A11y
 	Bind(app.Ctx)
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)

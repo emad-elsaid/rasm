@@ -93,9 +93,11 @@ implement it. Text and images travel through the same Sink callbacks, so a
 backend advertises them in `Capabilities`.
 
 `kit.Surface` is the presentation contract; `kit.Window` and
-`kit.NewHeadlessSurface` implement it. `kit.Picker` is the file-dialog seam, and
-`Context.A11y` is the accessibility bridge published by
-`Context.PublishA11y`.
+`kit.NewHeadlessSurface` implement it. `kit.Picker` is the process default for
+file dialogs; `Context.Picker` and `AppOpts.Picker` override it per app.
+`Context.A11y`/`AppOpts.A11y` is the accessibility bridge published by
+`Context.PublishA11y` after each rendered frame. `kit.NewEventKind` allocates a
+kind for a plugin event.
 
 ## Current limits
 
