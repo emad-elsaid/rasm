@@ -159,6 +159,46 @@ func TestToplevelConfigureStates(t *testing.T) {
 	require.False(t, win.maximized)
 }
 
+func TestViewportReappliedOnResize(t *testing.T) {
+	win := &Window{host: &hostState{}, open: true, fracUsed: true, lw: 10, lh: 10, w: 10, h: 10, uiScale: 1, rscale: 1}
+	win.applyViewport()
+	require.Equal(t, 10, win.vpW)
+	require.Equal(t, 10, win.vpH)
+	win.SetSize(30, 40)
+	require.Equal(t, 30, win.lw)
+	require.Equal(t, 40, win.lh)
+	require.Equal(t, 30, win.vpW, "SetSize must re-apply the viewport destination")
+	require.Equal(t, 40, win.vpH)
+}
+
+func TestConfigureSizeReappliesViewport(t *testing.T) {
+	win := &Window{fracUsed: true, lw: 30, lh: 40, w: 30, h: 40, rscale: 1, vpW: 1, vpH: 1}
+	win.configureSize(30, 40)
+	require.Equal(t, 30, win.vpW, "an unchanged configure must still re-apply the destination")
+	require.Equal(t, 40, win.vpH)
+}
+
+func TestCursorShapeFor(t *testing.T) {
+	cases := map[int]cursorShape{
+		kit.CursorDefault:    shapeDefault,
+		kit.CursorEW:         shapeEWResize,
+		kit.CursorNS:         shapeNSResize,
+		kit.CursorText:       shapeText,
+		kit.CursorCrosshair:  shapeCrosshair,
+		kit.CursorHand:       shapePointer,
+		kit.CursorMove:       shapeAllScroll,
+		kit.CursorNone:       shapeHidden,
+		kit.CursorNESW:       shapeNESWResize,
+		kit.CursorNWSE:       shapeNWSEResize,
+		kit.CursorNotAllowed: shapeNotAllowed,
+		kit.CursorWait:       shapeWait,
+		kit.CursorProgress:   shapeProgress,
+	}
+	for c, want := range cases {
+		require.Equal(t, uint32(want), cursorShapeFor(c), "cursor %d", c)
+	}
+}
+
 func TestApplyScale(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1.5")
 	win := &Window{lw: 10, lh: 10, open: true}
@@ -319,9 +359,51 @@ func TestWaylandWindowLive(t *testing.T) {
 	require.Zero(t, h)
 }
 
+func TestWaylandCursorShapeLive(t *testing.T) {
+	liveHost(t)
+	if g.cursorShapeManager == nil {
+		t.Skip("no wp_cursor_shape_manager_v1")
+	}
+	if g.pointer == nil {
+		t.Skip("no pointer")
+	}
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("cursor shape", ctx, 32, 32)
+	require.NoError(t, err)
+	defer win.Free()
+	require.True(t, g.ensureCursorShape(), "the cursor shape device is bound to the pointer")
+}
+
+func TestWaylandResizeViewportLive(t *testing.T) {
+	liveHost(t)
+	t.Setenv("BUI_UI_SCALE", "1")
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("viewport resize", ctx, 64, 64)
+	require.NoError(t, err)
+	defer win.Free()
+	win.Show()
+	win.RenderNow()
+
+	win.SetSize(120, 90)
+	win.mu.Lock()
+	lw, lh, frac, vpw, vph := win.lw, win.lh, win.fracUsed, win.vpW, win.vpH
+	win.mu.Unlock()
+	require.Equal(t, 120, lw)
+	require.Equal(t, 90, lh)
+	if frac {
+		require.Equal(t, 120, vpw, "SetSize re-applies the viewport destination")
+		require.Equal(t, 90, vph)
+	}
+	win.RenderNow()
+	waitFrames(t, win, 2)
+}
+
+// liveWait is generous: the compositor can stall while other packages render.
+const liveWait = 10 * time.Second
+
 func waitFrames(t *testing.T, win *Window, n int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(liveWait)
 	for win.Frames() < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("frame %d never presented (frames=%d)", n, win.Frames())
@@ -366,7 +448,7 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 
 func waitBufFree(t *testing.T, win *Window, i int) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(liveWait)
 	for win.bufs[i].busy {
 		if time.Now().After(deadline) {
 			t.Fatalf("buffer %d never released", i)

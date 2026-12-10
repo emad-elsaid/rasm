@@ -68,21 +68,26 @@ func (p *pointerProxy) Dispatch(opcode uint32, fd int, data []byte) {
 	}
 }
 
+// encodeSetCursor is wl_pointer.set_cursor; hotspots are int32, not wl_fixed.
+func encodeSetCursor(id, serial, surface uint32, hotspotX, hotspotY int32) []byte {
+	const total = 8 + 4 + 4 + 4 + 4
+	buf := make([]byte, total)
+	wl.PutUint32(buf[0:], id)
+	wl.PutUint32(buf[4:], uint32(total<<16)) // opcode 0
+	wl.PutUint32(buf[8:], serial)
+	wl.PutUint32(buf[12:], surface)
+	wl.PutUint32(buf[16:], uint32(hotspotX))
+	wl.PutUint32(buf[20:], uint32(hotspotY))
+	return buf
+}
+
 // SetCursor is wl_pointer.set_cursor.
 func (p *pointerProxy) SetCursor(serial uint32, surface *wl.Surface, hotspotX, hotspotY int32) error {
 	surf := uint32(0)
 	if surface != nil {
 		surf = surface.ID()
 	}
-	const total = 8 + 4 + 4 + 4 + 4
-	buf := make([]byte, total)
-	wl.PutUint32(buf[0:], p.ID())
-	wl.PutUint32(buf[4:], uint32(total<<16)) // opcode 0
-	wl.PutUint32(buf[8:], serial)
-	wl.PutUint32(buf[12:], surf)
-	wl.PutFixed(buf[16:], float64(hotspotX))
-	wl.PutFixed(buf[20:], float64(hotspotY))
-	return p.Context().WriteMsg(buf, nil)
+	return p.Context().WriteMsg(encodeSetCursor(p.ID(), serial, surf, hotspotX, hotspotY), nil)
 }
 
 // Release is wl_pointer.release.

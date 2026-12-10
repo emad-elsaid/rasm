@@ -97,6 +97,7 @@ type Window struct {
 	w, h     int
 	designW  int
 	designH  int
+	vpW, vpH int
 
 	full          bool
 	renderPending bool
@@ -159,9 +160,11 @@ type hostState struct {
 	outputs  [maxOutputs]Output
 	noutputs int
 
-	cursorTheme   *cursor.Theme
-	cursorSurface *wl.Surface
-	cursorScale   int
+	cursorTheme        *cursor.Theme
+	cursorSurface      *wl.Surface
+	cursorScale        int
+	cursorShapeManager *cursorShapeManager
+	cursorShapeDev     *cursorShapeDevice
 
 	serial        uint32
 	pointerSerial uint32
@@ -643,13 +646,22 @@ func (w *Window) applyFractional(scale float32) {
 	w.applyViewport()
 }
 
+// applyViewport pushes the logical size and scale to the surface.
 func (w *Window) applyViewport() {
+	w.mu.Lock()
+	fracUsed, lw, lh := w.fracUsed, w.lw, w.lh
+	xs := w.xdgSurface
+	w.vpW, w.vpH = -1, -1
+	if fracUsed {
+		w.vpW, w.vpH = lw, lh
+	}
+	w.mu.Unlock()
+	if xs != nil {
+		_ = xs.SetWindowGeometry(0, 0, int32(lw), int32(lh))
+	}
 	if w.viewport == nil || w.surface == nil {
 		return
 	}
-	w.mu.Lock()
-	fracUsed, lw, lh := w.fracUsed, w.lw, w.lh
-	w.mu.Unlock()
 	if fracUsed {
 		_ = w.surface.SetBufferScale(1)
 		_ = w.viewport.SetDestination(int32(lw), int32(lh))
@@ -887,9 +899,8 @@ func (w *Window) configureSize(cw, ch int32) {
 			w.renderPending = true
 		}
 		w.mu.Unlock()
-		if w.fracUsed {
-			w.applyViewport()
-		}
+		// the scale or the destination may have changed even when the size did not
+		w.applyViewport()
 	}
 }
 
@@ -1266,14 +1277,10 @@ func (w *Window) SetSize(width, height int) {
 	w.lh = max(1, int(float32(height)*w.uiScale/rscale))
 	w.w = max(1, int(math.Round(float64(w.lw)*float64(rscale))))
 	w.h = max(1, int(math.Round(float64(w.lh)*float64(rscale))))
-	xs := w.xdgSurface
-	lw, lh := w.lw, w.lh
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
-	if xs != nil {
-		_ = xs.SetWindowGeometry(0, 0, int32(lw), int32(lh))
-	}
+	w.applyViewport()
 	w.host.signal()
 }
 
@@ -1879,6 +1886,11 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		obj := fractionalscale.NewFractionalScaleManager(h.display.Context())
 		bind(obj, iface, 1)
 		h.fractionalManager = obj
+	case "wp_cursor_shape_manager_v1":
+		obj := &cursorShapeManager{}
+		h.display.Context().Register(obj)
+		bind(obj, iface, min(version, 1))
+		h.cursorShapeManager = obj
 	case "zwp_pointer_gestures_v1":
 		obj := gestures.NewPointerGestures(h.display.Context())
 		bind(obj, iface, min(version, 1))
