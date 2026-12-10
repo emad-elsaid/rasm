@@ -80,6 +80,12 @@ type Window struct {
 	xdgSurface *xdg.Surface
 	toplevel   *xdg.Toplevel
 	decoration *decoration.ToplevelDecoration
+	layerSurf  *layerSurface
+	layer      int // -1: toplevel, 0 background .. 3 overlay
+	layerOn    bool
+	keyboard   int
+	anchor     int
+	exclusive  int
 	frac       *fractionalscale.FractionalScale
 	viewport   *viewporter.Viewport
 	frameCB    *wl.Callback
@@ -110,6 +116,10 @@ type Window struct {
 	frames        int
 	cursor        int
 	gpu           bool
+	gpuAPI        string
+	gpuErr        error
+	vkBack        gpuFrameSource
+	vkFrame       []uint32
 	lastBuf       int
 
 	lastN     int
@@ -123,6 +133,8 @@ type Window struct {
 	raster *gpu.Raster
 	cb     kit.WindowCallbacks
 
+	onDrag func(DragEvent)
+
 	mu       sync.Mutex
 	renderMu sync.Mutex
 }
@@ -135,6 +147,7 @@ type hostState struct {
 	compositorVersion uint32
 	shm               *wl.Shm
 	wmBase            *xdg.WmBase
+	layerShell        *layerShell
 	decorationManager *decoration.DecorationManager
 	viewporter        *viewporter.Viewporter
 	fractionalManager *fractionalscale.FractionalScaleManager
@@ -156,8 +169,16 @@ type hostState struct {
 	offerMime    string
 	source       *wl.DataSource
 
-	offers    map[uint32]*wl.DataOffer
-	pendingFD int
+	offers     map[uint32]*wl.DataOffer
+	offerMimes map[uint32][]string
+	pendingFD  int
+
+	dragSource *wl.DataSource
+	dragWin    *Window
+	drag       *dragState
+	dragMu     sync.Mutex
+	dragText   string
+	dragURIs   []string
 
 	textInputManager *textinput.TextInputManager
 	textInput        *textInputDriver
@@ -428,6 +449,11 @@ func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
 func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, all, valid bool,
 	lastRects [][4]int, lastN int, lastFull bool) bool {
 	damagedAll := all || len(rects) > maxRects
+	if !damagedAll && len(rects) == 1 {
+		// one rect over the whole frame is a full copy (the sink path)
+		r := rects[0]
+		damagedAll = r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
+	}
 	if damagedAll || !valid || lastFull {
 		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
 			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
@@ -451,6 +477,18 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	w := win.raster.Width()
 	hgt := win.raster.Height()
 	px := win.raster.Pixels()
+	back := win.vulkan()
+	if back != nil {
+		// the sink drew into the Vulkan target: read it back for the same
+		// damage copy the software raster uses
+		frame, err := win.readFrame(back, w, hgt)
+		if err != nil {
+			win.detachVulkanLocked()
+			win.gpuFailed(err)
+			return // the next frame repaints in software
+		}
+		px = frame
+	}
 	var rects [][4]int
 	if !all {
 		rects = win.raster.Damage()
@@ -542,10 +580,16 @@ func (h *hostState) doRender(win *Window) {
 	if b == nil {
 		return // both buffers are with the compositor
 	}
+	win.syncVulkan()
 	win.renderMu.Lock()
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
 	win.renderMu.Unlock()
+	if win.vulkan() != nil {
+		// the Vulkan target is cleared and redrawn per frame: a partial
+		// stream would drop the untouched regions, so present full frames
+		full = true
+	}
 	win.mu.Lock()
 	win.full = false
 	win.mu.Unlock()
@@ -775,6 +819,10 @@ func (w *Window) roleDestroy() {
 		_ = w.toplevel.Destroy()
 		w.toplevel = nil
 	}
+	if w.layerSurf != nil {
+		w.layerSurf.destroy()
+		w.layerSurf = nil
+	}
 	if w.xdgSurface != nil {
 		_ = w.xdgSurface.Destroy()
 		w.xdgSurface = nil
@@ -809,6 +857,19 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 	win.open = false
 	win.mu.Unlock()
+	win.teardownVulkan()
+	if h.drag != nil && h.drag.win == win {
+		h.finishDragOffer(h.drag.offer)
+		h.drag = nil
+		h.dragWin = nil
+	}
+	if h.dragSource != nil && h.dragWin == win {
+		if h.dragSource.Context() != nil {
+			_ = h.dragSource.Destroy()
+		}
+		h.dragSource = nil
+		h.dragWin = nil
+	}
 	if h.pointerWin == win {
 		h.pointerWin = nil
 	}
@@ -933,6 +994,21 @@ func (h *hostState) roleCreate(win *Window) {
 	win.mu.Unlock()
 	if surface == nil {
 		return
+	}
+	win.mu.Lock()
+	layer, layerOn, keyboard := win.layer, win.layerOn, win.keyboard
+	win.mu.Unlock()
+	if layerOn && layer >= 0 && h.layerShell != nil {
+		ls, err := h.layerShell.getLayerSurface(win, surface, uint32(layer), appID)
+		if err == nil {
+			win.mu.Lock()
+			win.layerSurf = ls
+			win.mu.Unlock()
+			_ = ls.setKeyboardInteractivity(uint32(keyboard))
+			win.layerPlace()
+			return
+		}
+		debugLog("layer surface: %v", err)
 	}
 	xs, err := h.wmBase.GetXdgSurface(surface)
 	if err != nil {
@@ -1099,6 +1175,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		return nil, err
 	}
 	h := &g
+	api := gpuKind()
 	win := &Window{
 		host:      h,
 		ctx:       ctx,
@@ -1107,6 +1184,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		title:     title,
 		nextTimer: 1,
 		open:      true,
+		gpu:       api != "",
+		gpuAPI:    api,
+		layer:     -1,
 	}
 	if !h.surfaceCreate(win) {
 		g.initMu.Unlock()
@@ -1300,6 +1380,15 @@ func (w *Window) SetSize(width, height int) {
 	w.renderPending = true
 	w.mu.Unlock()
 	w.applyViewport()
+	w.mu.Lock()
+	hasLayer, surface := w.layerSurf != nil, w.surface
+	w.mu.Unlock()
+	if hasLayer {
+		w.layerPlace()
+		if surface != nil {
+			_ = surface.Commit()
+		}
+	}
 	w.host.signal()
 }
 
@@ -1322,11 +1411,22 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state.
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU records the request; the CPU raster presents here.
-func (w *Window) SetGPU(on bool) { w.mu.Lock(); w.gpu = on; w.mu.Unlock() }
+// SetGPU is bk_wl_window_set_gpu: on asks for BUI_GPU's Wayland presenter
+// (Vulkan). Software stays the default and the fallback.
+func (w *Window) SetGPU(on bool) {
+	w.mu.Lock()
+	if on && w.gpuAPI == "" {
+		w.gpuAPI = gpuKind()
+	}
+	w.gpu = on && w.gpuAPI == "vulkan"
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+}
 
-// GPU is bk_wl_window_gpu: 0, the CPU raster only.
-func (w *Window) GPU() bool { return false }
+// GPU reports whether a readback presenter is attached.
+func (w *Window) GPU() bool { return w.vulkan() != nil }
 
 // Frames is bk_wl_window_frames.
 func (w *Window) Frames() int {
@@ -1413,8 +1513,44 @@ func (w *Window) WM(key string, a, b float64) {
 	if key == "state" {
 		w.host.setHidden(w, a == 2) // 2: withdrawn
 	}
-	if key == "layer" || key == "anchor" {
-		// wlr-layer-shell is not bound: no demo uses screen overlays (W3 notes).
+	if key == "layer" {
+		// a wl_surface keeps its first role: a new role needs a new surface
+		w.mu.Lock()
+		shown := !w.hidden
+		w.mu.Unlock()
+		w.host.setHidden(w, true)
+		w.surfaceExtensionsDestroy()
+		w.mu.Lock()
+		surface := w.surface
+		w.surface = nil
+		w.mu.Unlock()
+		if surface != nil {
+			_ = surface.Destroy()
+		}
+		w.mu.Lock()
+		w.layer = min(max(int(a), -1), 3)
+		w.layerOn = w.layer >= 0
+		w.keyboard = min(max(int(b), 0), 2)
+		w.mu.Unlock()
+		w.host.surfaceCreate(w)
+		if shown {
+			w.host.setHidden(w, false)
+		}
+		return
+	}
+	if key == "anchor" {
+		w.mu.Lock()
+		w.anchor = int(a) & 15
+		w.exclusive = int(b)
+		ls := w.layerSurf
+		surface := w.surface
+		w.mu.Unlock()
+		if ls != nil {
+			w.layerPlace()
+			if surface != nil {
+				_ = surface.Commit()
+			}
+		}
 		return
 	}
 	if key == "override" {
@@ -1489,8 +1625,20 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 			return 0, 0, false
 		}
 		return h.px, h.py, true
-	case "layer":
-		return 0, -1, true
+	case "layer": // the compositor has layer-shell; the window's layer
+		layer := -1
+		if w != nil {
+			w.mu.Lock()
+			if w.layerOn {
+				layer = w.layer
+			}
+			w.mu.Unlock()
+		}
+		has := 0.0
+		if h.layerShell != nil {
+			has = 1
+		}
+		return has, float64(layer), true
 	case "state": // maximized (3) from the configure
 		if w == nil {
 			return 0, 0, false
@@ -1821,6 +1969,7 @@ func (h *hostState) openDisplay() bool {
 		h.display.Context().Register(h.dataDevice)
 		_ = writeIDs(h.dataManager, 1, h.dataDevice.ID(), h.seat.ID()) // get_data_device
 		h.offers = map[uint32]*wl.DataOffer{}
+		h.offerMimes = map[uint32][]string{}
 	}
 	h.setupTextInput()
 	h.setupPrimary()
@@ -1895,6 +2044,11 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		bind(obj, iface, 1)
 		h.wmBase = obj
 		obj.SetPingHandler(func(e xdg.WmBasePingEvent) { _ = obj.Pong(e.Serial) })
+	case "zwlr_layer_shell_v1":
+		obj := &layerShell{h: h}
+		h.display.Context().Register(obj)
+		bind(obj, iface, min(version, 4))
+		h.layerShell = obj
 	case "zxdg_decoration_manager_v1":
 		obj := decoration.NewDecorationManager(h.display.Context())
 		bind(obj, iface, 1)

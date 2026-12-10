@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
@@ -227,4 +228,76 @@ func TestKitImeApplierComposes(t *testing.T) {
 	require.False(t, win.ctx.ImeComposing())
 	a.Update(kit.ImeEvent{Result: "日本", CursorPos: -1, SelStart: -1, SelEnd: -1})
 	require.Equal(t, "ab日本", n.Edit.Text)
+}
+
+func u32(v uint32) []byte {
+	b := make([]byte, 4)
+	wl.PutUint32(b, v)
+	return b
+}
+
+func tiPreedit(text string, begin, end int32) []byte {
+	strLen := len(text) + 1
+	pad := (strLen + 3) &^ 3
+	buf := make([]byte, 4+pad+8)
+	wl.PutUint32(buf[0:], uint32(strLen))
+	copy(buf[4:], text)
+	wl.PutUint32(buf[4+pad:], uint32(begin))
+	wl.PutUint32(buf[8+pad:], uint32(end))
+	return buf
+}
+
+func tiCommit(text string) []byte {
+	strLen := len(text) + 1
+	pad := (strLen + 3) &^ 3
+	buf := make([]byte, 4+pad)
+	wl.PutUint32(buf[0:], uint32(strLen))
+	copy(buf[4:], text)
+	return buf
+}
+
+func tiDelete(before, after uint32) []byte {
+	buf := make([]byte, 8)
+	wl.PutUint32(buf[0:], before)
+	wl.PutUint32(buf[4:], after)
+	return buf
+}
+
+// TestTextInputDispatch routes the hand-written protocol events, including
+// a stale enter for a surface that is already gone (the generated client
+// type-asserted it and panicked).
+func TestTextInputDispatch(t *testing.T) {
+	h := &hostState{syncMode: true}
+	win := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true, surface: &wl.Surface{}}
+	win.surface.SetID(5)
+	h.windows = []*Window{win}
+	d := &textInputDriver{ti: &textInputProxy{h: h}}
+	h.textInput = d
+	tp := &textInputProxy{h: h}
+
+	require.NotPanics(t, func() { tp.Dispatch(0, -1, u32(999)) })
+	require.False(t, d.active, "an unknown surface is not focus")
+
+	tp.Dispatch(0, -1, u32(5))
+	require.True(t, d.active)
+	require.Same(t, win, d.win)
+
+	tp.Dispatch(2, -1, tiPreedit("ab", 0, 1))
+	require.Equal(t, "ab", d.proto.preedit)
+	require.Equal(t, int32(0), d.proto.cursorBegin)
+	require.Equal(t, int32(1), d.proto.cursorEnd)
+
+	tp.Dispatch(3, -1, tiCommit("x"))
+	require.Equal(t, "x", d.proto.commitText)
+
+	tp.Dispatch(4, -1, tiDelete(2, 1))
+	require.Equal(t, uint32(2), d.proto.delBefore)
+	require.Equal(t, uint32(1), d.proto.delAfter)
+
+	tp.Dispatch(5, -1, nil)
+	require.Empty(t, d.proto.preedit, "done clears the double buffer")
+
+	tp.Dispatch(1, -1, u32(5))
+	require.False(t, d.active)
+	require.Nil(t, d.win)
 }

@@ -1,0 +1,172 @@
+//go:build linux && !js
+
+// Drag-and-drop tests: synthetic wl_data_device events and payload parsing.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/stretchr/testify/require"
+)
+
+func putFixed(buf []byte, v float32) {
+	wl.PutUint32(buf, uint32(int32(v*256)))
+}
+
+func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
+	buf := make([]byte, 20)
+	wl.PutUint32(buf[0:], serial)
+	wl.PutUint32(buf[4:], surfaceID)
+	putFixed(buf[8:], x)
+	putFixed(buf[12:], y)
+	wl.PutUint32(buf[16:], offerID)
+	return buf
+}
+
+func motionBytes(x, y float32) []byte {
+	buf := make([]byte, 12)
+	wl.PutUint32(buf[0:], 123)
+	putFixed(buf[4:], x)
+	putFixed(buf[8:], y)
+	return buf
+}
+
+// dndFixture is a loop-synchronous host with one window and one drag offer.
+func dndFixture(t *testing.T) (*hostState, *dataDevice, *Window, *wl.DataOffer, *[]DragEvent) {
+	t.Helper()
+	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
+	win := &Window{host: h, ctx: kit.NewContext(kit.NewNode("column")), open: true, surface: &wl.Surface{}}
+	win.surface.SetID(5)
+	h.windows = []*Window{win}
+	offer := &wl.DataOffer{}
+	offer.SetID(9)
+	h.offers[9] = offer
+	d := &dataDevice{h: h}
+	h.dataDevice = d
+	var events []DragEvent
+	win.SetDragHandler(func(e DragEvent) { events = append(events, e) })
+	return h, d, win, offer, &events
+}
+
+func TestDragEnterMotionDropURIList(t *testing.T) {
+	h, d, _, _, events := dndFixture(t)
+	h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
+	// a drag from this process: the payload is local, no pipe round-trip
+	h.dragSource = &wl.DataSource{}
+	h.dragText = "tip"
+	h.dragURIs = []string{"file:///tmp/a.txt", "file:///tmp/b%20c.txt"}
+
+	d.Dispatch(1, -1, enterBytes(42, 5, 12.5, 7.25, 9))
+	require.Len(t, *events, 1)
+	enter := (*events)[0]
+	require.Equal(t, DragEnter, enter.Phase)
+	require.Equal(t, 12.5, enter.X)
+	require.Equal(t, 7.25, enter.Y)
+	require.Equal(t, "text/uri-list", enter.Mime, "URI lists win over text")
+
+	d.Dispatch(3, -1, motionBytes(20, 30))
+	require.Len(t, *events, 2)
+	require.Equal(t, DragMotion, (*events)[1].Phase)
+	require.Equal(t, float64(20), (*events)[1].X)
+
+	d.Dispatch(4, -1, nil)
+	require.Len(t, *events, 3)
+	drop := (*events)[2]
+	require.Equal(t, DragDrop, drop.Phase)
+	require.Equal(t, "text/uri-list", drop.Mime)
+	require.Equal(t, "file:///tmp/a.txt\r\nfile:///tmp/b%20c.txt\r\n", drop.Text)
+	require.Equal(t, h.dragURIs, drop.URIs)
+	require.Nil(t, h.drag, "the drop ends the drag")
+}
+
+func TestDragLeave(t *testing.T) {
+	h, d, _, _, events := dndFixture(t)
+	h.offerMimes[9] = []string{"text/plain;charset=utf-8"}
+	d.Dispatch(1, -1, enterBytes(1, 5, 1, 2, 9))
+	require.NotNil(t, h.drag)
+	d.Dispatch(2, -1, nil)
+	require.Nil(t, h.drag)
+	require.Len(t, *events, 2)
+	require.Equal(t, DragLeave, (*events)[1].Phase)
+}
+
+func TestDragEnterWithoutATextMimeIsIgnored(t *testing.T) {
+	h, d, _, _, events := dndFixture(t)
+	h.offerMimes[9] = []string{"image/png"}
+	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
+	require.Empty(t, *events)
+	require.Nil(t, h.drag)
+}
+
+func TestDragEnterUnknownSurfaceIsIgnored(t *testing.T) {
+	h, d, _, _, events := dndFixture(t)
+	h.offerMimes[9] = []string{"text/plain"}
+	d.Dispatch(1, -1, enterBytes(1, 77, 0, 0, 9))
+	require.Empty(t, *events)
+	require.Nil(t, h.drag)
+}
+
+func TestDragDropWithoutEnterDoesNothing(t *testing.T) {
+	_, d, _, _, events := dndFixture(t)
+	d.Dispatch(4, -1, nil)
+	d.Dispatch(3, -1, motionBytes(1, 1))
+	d.Dispatch(2, -1, nil)
+	require.Empty(t, *events)
+}
+
+func TestDragMimePriority(t *testing.T) {
+	require.Equal(t, "text/uri-list", dragMime([]string{"text/plain", "text/uri-list"}))
+	require.Equal(t, "text/plain;charset=utf-8", dragMime([]string{"UTF8_STRING", "text/plain;charset=utf-8"}))
+	require.Equal(t, "UTF8_STRING", dragMime([]string{"image/png", "UTF8_STRING"}))
+	require.Empty(t, dragMime([]string{"image/png"}))
+}
+
+func TestParseURIListSkipsCommentsAndBlanks(t *testing.T) {
+	text := "# comment\r\nfile:///a\r\n\r\nfile:///b%20c\r\n"
+	require.Equal(t, []string{"file:///a", "file:///b%20c"}, parseURIList(text))
+	require.Empty(t, parseURIList(""))
+	require.Equal(t, []string{"file:///a"}, parseURIList("file:///a")) // no trailing newline
+}
+
+func TestDragStartGuards(t *testing.T) {
+	require.False(t, (*Window)(nil).DragStart("x", nil))
+	require.False(t, (&Window{}).DragStart("x", nil), "no host")
+
+	h := &hostState{}
+	w := &Window{host: h, open: true}
+	require.False(t, w.DragStart("", nil), "nothing to offer")
+	require.False(t, w.DragStart("x", nil), "no data device manager")
+
+	h.dataManager = &wl.DataDeviceManager{}
+	h.dataDevice = &dataDevice{h: h}
+	w.surface = &wl.Surface{}
+	require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
+}
+
+func TestDragPayload(t *testing.T) {
+	h := &hostState{dragText: "hello", dragURIs: []string{"file:///a", "file:///b"}}
+	require.Equal(t, "hello", h.dragPayload("text/plain"))
+	require.Equal(t, "file:///a\r\nfile:///b\r\n", h.dragPayload("text/uri-list"))
+	h.dragURIs = nil
+	require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
+}
+
+// TestWaylandDragLive can only start a real drag after a real press: the
+// compositor needs the serial of an input event, which no test can fake.
+func TestWaylandDragLive(t *testing.T) {
+	liveHost(t)
+	if g.dataDevice == nil {
+		t.Skip("no wl_data_device")
+	}
+	ctx := kit.NewContext(kit.NewNode("column"))
+	win, err := NewWindow("drag test", ctx, 32, 32)
+	require.NoError(t, err)
+	defer win.Free()
+	if g.serial == 0 {
+		t.Skip("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
+	}
+	require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
+}
