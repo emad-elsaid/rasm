@@ -144,32 +144,77 @@ func (h *hostState) setupTextInput() {
 	if h.textInputManager == nil || h.seat == nil || h.textInput != nil {
 		return
 	}
-	ti, err := h.textInputManager.GetTextInput(h.seat)
-	if err != nil {
+	ti := &textInputProxy{h: h}
+	h.display.Context().Register(ti)
+	// get_text_input(new_id, seat) is opcode 1 (0 is destroy)
+	if err := writeIDs(h.textInputManager, 1, ti.ID(), h.seat.ID()); err != nil {
 		debugLog("text input: %v", err)
+		h.display.Context().Unregister(ti)
 		return
 	}
-	d := &textInputDriver{ti: ti}
-	h.textInput = d
-	ti.SetEnterHandler(func(e textinput.TextInputEnterEvent) {
-		h.post(func() { d.enter(h.findWindow(e.Surface)) })
-	})
-	ti.SetLeaveHandler(func(e textinput.TextInputLeaveEvent) {
-		h.post(func() { d.leave(h.findWindow(e.Surface)) })
-	})
-	ti.SetPreeditStringHandler(func(e textinput.TextInputPreeditStringEvent) {
-		h.post(func() { d.proto.preeditString(e.Text, e.CursorBegin, e.CursorEnd) })
-	})
-	ti.SetCommitStringHandler(func(e textinput.TextInputCommitStringEvent) {
-		h.post(func() { d.proto.commitString(e.Text) })
-	})
-	ti.SetDeleteSurroundingTextHandler(func(e textinput.TextInputDeleteSurroundingTextEvent) {
-		h.post(func() { d.proto.deleteSurrounding(e.BeforeLength, e.AfterLength) })
-	})
-	ti.SetDoneHandler(func(textinput.TextInputDoneEvent) {
-		h.post(func() { d.done() })
-	})
+	h.textInput = &textInputDriver{ti: ti}
 }
+
+// textInputProxy is zwp_text_input_v3 dispatched by hand: the generated
+// client type-asserts the enter/leave surface, which panics for a surface
+// already destroyed when a stale focus event arrives.
+type textInputProxy struct {
+	wl.BaseProxy
+	h *hostState
+}
+
+func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
+	d := t.h.textInput
+	if d == nil {
+		return
+	}
+	switch opcode {
+	case 0: // enter(surface)
+		s := t.h.surfaceByID(wl.Uint32(data[0:]))
+		win := t.h.findWindow(s)
+		if win == nil {
+			return // a focus event for a surface already gone
+		}
+		t.h.post(func() { d.enter(win) })
+	case 1: // leave(surface)
+		s := t.h.surfaceByID(wl.Uint32(data[0:]))
+		t.h.post(func() { d.leave(t.h.findWindow(s)) })
+	case 2: // preedit_string(text, cursor_begin, cursor_end)
+		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
+		text := wl.String(data[4 : 4+textLen])
+		begin := int32(wl.Uint32(data[4+textLen:]))
+		end := int32(wl.Uint32(data[8+textLen:]))
+		t.h.post(func() { d.proto.preeditString(text, begin, end) })
+	case 3: // commit_string(text)
+		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
+		text := wl.String(data[4 : 4+textLen])
+		t.h.post(func() { d.proto.commitString(text) })
+	case 4: // delete_surrounding_text(before_length, after_length)
+		before, after := wl.Uint32(data[0:]), wl.Uint32(data[4:])
+		t.h.post(func() { d.proto.deleteSurrounding(before, after) })
+	case 5: // done(serial)
+		t.h.post(func() { d.done() })
+	}
+}
+
+// Enable is zwp_text_input_v3.enable.
+func (t *textInputProxy) Enable() error { return writeIDs(t, 1) }
+
+// Disable is zwp_text_input_v3.disable.
+func (t *textInputProxy) Disable() error { return writeIDs(t, 2) }
+
+// SetContentType is zwp_text_input_v3.set_content_type.
+func (t *textInputProxy) SetContentType(hint, purpose uint32) error {
+	return writeIDs(t, 5, hint, purpose)
+}
+
+// SetCursorRectangle is zwp_text_input_v3.set_cursor_rectangle.
+func (t *textInputProxy) SetCursorRectangle(x, y, width, height int32) error {
+	return writeIDs(t, 6, uint32(x), uint32(y), uint32(width), uint32(height))
+}
+
+// Commit is zwp_text_input_v3.commit.
+func (t *textInputProxy) Commit() error { return writeIDs(t, 7) }
 
 // enter follows the compositor's text-input focus.
 func (d *textInputDriver) enter(win *Window) {
@@ -306,4 +351,4 @@ func (h *hostState) imeKeyboardFocus(win *Window, active bool) {
 	}
 }
 
-var _ wl.Dispatcher = (*textinput.TextInput)(nil)
+var _ wl.Dispatcher = (*textInputProxy)(nil)
