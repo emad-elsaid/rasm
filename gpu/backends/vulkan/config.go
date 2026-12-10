@@ -31,6 +31,16 @@ var (
 	ErrNoVersion = errors.New("vulkan: device needs Vulkan 1.3")
 	// ErrShortBuffer means the readback destination is too small.
 	ErrShortBuffer = errors.New("vulkan: readback buffer too small")
+	// ErrNoSurface means the instance lacks VK_KHR_surface or the platform
+	// surface extension, so no window can be presented.
+	ErrNoSurface = errors.New("vulkan: no window surface support")
+	// ErrNoWindowSurface means no window surface is attached.
+	ErrNoWindowSurface = errors.New("vulkan: no window surface")
+	// ErrNoPresent means VK_KHR_swapchain is unavailable or no queue
+	// family can present to the surface.
+	ErrNoPresent = errors.New("vulkan: no present support")
+	// ErrPresent means vkQueuePresentKHR failed.
+	ErrPresent = errors.New("vulkan: cannot present")
 )
 
 // Config presizes the offscreen target and bounds the texture caches.
@@ -47,6 +57,14 @@ type Config struct {
 	// MaxTextures bounds each texture cache (images, text). Zero uses
 	// defaultMaxTextures.
 	MaxTextures int
+
+	// Display is an Xlib Display* and Window is the window id on that
+	// display. When Display is non-zero the instance enables VK_KHR_surface
+	// and VK_KHR_xlib_surface, creates a surface for Window and Present
+	// blits the last frame into a VK_KHR_swapchain image. Zero keeps the
+	// backend headless and Present reports ErrNoWindowSurface.
+	Display uintptr
+	Window  uintptr
 }
 
 // defaultMaxTextures caps the cached image textures.
@@ -60,11 +78,14 @@ type Info struct {
 	VendorID        uint32
 	QueueFamily     uint32
 	HeadlessSurface bool
+	// Surface is true when a VK_KHR_xlib_surface is attached and Present
+	// can reach a window.
+	Surface bool
 }
 
 // String renders the device line used by demos and test logs.
 func (i Info) String() string {
-	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v",
+	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v surface %v",
 		i.APIVersion>>22, i.APIVersion>>12&0x3FF, i.APIVersion&0xFFF,
-		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface)
+		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface)
 }

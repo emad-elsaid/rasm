@@ -19,6 +19,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
@@ -65,10 +66,12 @@ type Window struct {
 	cb        kit.WindowCallbacks
 	prevHost  kit.Host
 	gpuWanted bool
+	gpuAPI    string
 	frames    int
 	closed    bool
 
 	glBack *gl.Backend
+	vkBack *vulkan.Backend
 	glDpy  uintptr
 	glXid  xproto.Window
 	gpuErr error
@@ -298,6 +301,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		wake:          make(chan struct{}, 1),
 		readerStop:    make(chan struct{}),
 		gpuWanted:     gpuRequested(),
+		gpuAPI:        gpuKind(),
 	}
 	if !win.createXID(false) {
 		conn.Close()
@@ -670,24 +674,31 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state (the kit's bk_draw).
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU is BK_window_set_gpu: ask for the GL presenter (it attaches on the
+// SetGPU is BK_window_set_gpu: ask for the GPU presenter (it attaches on the
 // next render, on the loop's goroutine). off returns to the software raster.
+// BUI_GPU picks which presenter; SetGPU(true) uses the environment's choice.
 func (w *Window) SetGPU(on bool) {
 	w.mu.Lock()
+	if on && w.gpuAPI == "" {
+		w.gpuAPI = gpuKind()
+	}
+	if on && w.gpuAPI == "" {
+		w.gpuAPI = "gl" // H2 semantics: SetGPU(true) means the GL presenter
+	}
 	w.gpuWanted = on
 	w.mu.Unlock()
 	w.requestFull()
 }
 
-// GPU reports whether the GL presenter is attached. Software remains the
+// GPU reports whether a GPU presenter is attached. Software remains the
 // default and the pixel reference.
 func (w *Window) GPU() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.glBack != nil
+	return w.glBack != nil || w.vkBack != nil
 }
 
-// GPUErr is the last GL attach/present failure, if any. A window falls back
+// GPUErr is the last GPU attach/present failure, if any. A window falls back
 // to software and keeps running.
 func (w *Window) GPUErr() error {
 	w.mu.Lock()
@@ -1620,8 +1631,17 @@ func (w *Window) present(all bool) {
 	xid, gc := w.xid, w.gc
 	depth := w.depth
 	back := w.glBack
+	vk := w.vkBack
 	w.mu.Unlock()
 	if xid == 0 {
+		return
+	}
+	if vk != nil {
+		// the sink drew into the offscreen target: copy into a swapchain
+		// image and present. A hard failure hands the window to software.
+		if err := vk.Present(); err != nil {
+			w.gpuFailed(err)
+		}
 		return
 	}
 	if back != nil {

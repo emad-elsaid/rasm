@@ -34,6 +34,11 @@ type api struct {
 	getDeviceProc            func(uint64, *byte) uintptr
 	destroySurface           func(uint64, uint64, unsafe.Pointer)
 	createHeadlessSurface    func(uint64, *headlessSurfaceCreateInfoEXT, unsafe.Pointer, *uint64) int32
+	createXlibSurface        func(uint64, *xlibSurfaceCreateInfoKHR, unsafe.Pointer, *uint64) int32
+	surfaceSupport           func(uint64, uint32, uint64, *uint32) int32
+	surfaceCapabilities      func(uint64, uint64, *surfaceCapabilities) int32
+	surfaceFormats           func(uint64, uint64, *uint32, *surfaceFormat) int32
+	surfacePresentModes      func(uint64, uint64, *uint32, *uint32) int32
 
 	// device
 	destroyDevice          func(uint64, unsafe.Pointer)
@@ -105,6 +110,15 @@ type api struct {
 	allocateDescSets     func(uint64, *descriptorSetAllocateInfo, *uint64) int32
 	updateDescSets       func(uint64, uint32, *writeDescriptorSet, uint32, unsafe.Pointer)
 	freeDescSets         func(uint64, uint64, uint32, *uint64) int32
+	createSwapchain      func(uint64, *swapchainCreateInfo, unsafe.Pointer, *uint64) int32
+	destroySwapchain     func(uint64, uint64, unsafe.Pointer)
+	getSwapchainImages   func(uint64, uint64, *uint32, *uint64) int32
+	acquireNextImage     func(uint64, uint64, uint64, uint64, uint64, *uint32) int32
+	queuePresent         func(uint64, *presentInfo) int32
+	cmdCopyImage2        func(uint64, *copyImageInfo2)
+	cmdBlitImage2        func(uint64, *blitImageInfo2)
+	createSemaphore      func(uint64, *semaphoreCreateInfo, unsafe.Pointer, *uint64) int32
+	destroySemaphore     func(uint64, uint64, unsafe.Pointer)
 }
 
 // loadVulkan opens the loader and binds the entry points it exports.
@@ -165,6 +179,11 @@ func (a *api) bindInstance(inst uint64) error {
 		{"vkGetDeviceProcAddr", &a.getDeviceProc, true},
 		{"vkCreateHeadlessSurfaceEXT", &a.createHeadlessSurface, false},
 		{"vkDestroySurfaceKHR", &a.destroySurface, false},
+		{"vkCreateXlibSurfaceKHR", &a.createXlibSurface, false},
+		{"vkGetPhysicalDeviceSurfaceSupportKHR", &a.surfaceSupport, false},
+		{"vkGetPhysicalDeviceSurfaceCapabilitiesKHR", &a.surfaceCapabilities, false},
+		{"vkGetPhysicalDeviceSurfaceFormatsKHR", &a.surfaceFormats, false},
+		{"vkGetPhysicalDeviceSurfacePresentModesKHR", &a.surfacePresentModes, false},
 	} {
 		p := resolve(f.name)
 		if p == 0 {
@@ -236,6 +255,8 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkCmdClearAttachments", &a.cmdClearAttachments},
 		{"vkCmdCopyImageToBuffer2", &a.cmdCopyImageToBuffer2},
 		{"vkCmdCopyBufferToImage2", &a.cmdCopyBufferToImage2},
+		{"vkCmdCopyImage2", &a.cmdCopyImage2},
+		{"vkCmdBlitImage2", &a.cmdBlitImage2},
 		{"vkCmdPipelineBarrier", &a.cmdPipelineBarrier},
 		{"vkCmdPushConstants", &a.cmdPushConstants},
 		{"vkCreateFence", &a.createFence},
@@ -246,6 +267,8 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkQueueWaitIdle", &a.queueWaitIdle},
 		{"vkCreateSampler", &a.createSampler},
 		{"vkDestroySampler", &a.destroySampler},
+		{"vkCreateSemaphore", &a.createSemaphore},
+		{"vkDestroySemaphore", &a.destroySemaphore},
 		{"vkCreateDescriptorSetLayout", &a.createDescSetLayout},
 		{"vkDestroyDescriptorSetLayout", &a.destroyDescSetLayout},
 		{"vkCreateDescriptorPool", &a.createDescPool},
@@ -259,6 +282,21 @@ func (a *api) bindDevice(dev uint64) error {
 			return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
 		}
 		purego.RegisterFunc(f.dst, p)
+	}
+	// swapchain entries exist only when VK_KHR_swapchain is enabled.
+	for _, f := range []struct {
+		name string
+		dst  any
+	}{
+		{"vkCreateSwapchainKHR", &a.createSwapchain},
+		{"vkDestroySwapchainKHR", &a.destroySwapchain},
+		{"vkGetSwapchainImagesKHR", &a.getSwapchainImages},
+		{"vkAcquireNextImageKHR", &a.acquireNextImage},
+		{"vkQueuePresentKHR", &a.queuePresent},
+	} {
+		if p := resolve(f.name); p != 0 {
+			purego.RegisterFunc(f.dst, p)
+		}
 	}
 	a.deviceReady = true
 	return nil

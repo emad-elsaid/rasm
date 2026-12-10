@@ -237,6 +237,16 @@ func TestStructSizes(t *testing.T) {
 		{"VkDescriptorImageInfo", unsafe.Sizeof(descriptorImageInfo{}), 24},
 		{"VkWriteDescriptorSet", unsafe.Sizeof(writeDescriptorSet{}), 64},
 		{"VkHeadlessSurfaceCreateInfoEXT", unsafe.Sizeof(headlessSurfaceCreateInfoEXT{}), 24},
+		{"VkXlibSurfaceCreateInfoKHR", unsafe.Sizeof(xlibSurfaceCreateInfoKHR{}), 40},
+		{"VkSurfaceCapabilitiesKHR", unsafe.Sizeof(surfaceCapabilities{}), 52},
+		{"VkSurfaceFormatKHR", unsafe.Sizeof(surfaceFormat{}), 8},
+		{"VkSwapchainCreateInfoKHR", unsafe.Sizeof(swapchainCreateInfo{}), 104},
+		{"VkPresentInfoKHR", unsafe.Sizeof(presentInfo{}), 64},
+		{"VkSemaphoreCreateInfo", unsafe.Sizeof(semaphoreCreateInfo{}), 24},
+		{"VkImageCopy2", unsafe.Sizeof(imageCopy2{}), 88},
+		{"VkCopyImageInfo2", unsafe.Sizeof(copyImageInfo2{}), 56},
+		{"VkImageBlit2", unsafe.Sizeof(imageBlit2{}), 96},
+		{"VkBlitImageInfo2", unsafe.Sizeof(blitImageInfo2{}), 64},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

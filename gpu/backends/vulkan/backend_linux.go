@@ -49,11 +49,29 @@ type Backend struct {
 	dev     uint64
 	queue   uint64
 	qfam    uint32
+	pfam    uint32
 	memProp physicalDeviceMemoryProperties
 
 	cmdPool uint64
 	cmd     uint64
 	fence   uint64
+
+	surface uint64
+	swap    uint64
+
+	swapFmt    uint32
+	swapColor  uint32
+	targetFmt  uint32
+	swapW      int
+	swapH      int
+	swapReqW   int
+	swapReqH   int
+	swapImages []uint64
+	swapLayout []uint32
+	acquireSem uint64
+	renderSems []uint64
+	pcmd       uint64
+	pfence     uint64
 
 	renderPass uint64
 	layout     uint64
@@ -153,7 +171,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		return nil, err
 	}
 	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{},
-		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText}
+		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
+		targetFmt: vkFormatRGBA8UNorm}
 	ok := false
 	defer func() {
 		if !ok {
@@ -161,18 +180,27 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		}
 	}()
 
-	inst, headless, err := newInstance(a)
+	inst, headless, err := newInstance(a, cfg.Display != 0)
 	if err != nil {
 		return nil, err
 	}
 	b.inst = inst
 	b.info.HeadlessSurface = headless
 
-	phys, qfam, props, err := pickDevice(a, inst)
+	if cfg.Display != 0 {
+		surface, err := createXlibSurface(a, inst, cfg.Display, cfg.Window)
+		if err != nil {
+			return nil, err
+		}
+		b.surface = surface
+		b.info.Surface = true
+	}
+
+	phys, qfam, pfam, props, err := pickDevice(a, inst, b.surface)
 	if err != nil {
 		return nil, err
 	}
-	b.phys, b.qfam = phys, qfam
+	b.phys, b.qfam, b.pfam = phys, qfam, pfam
 	if props.APIVersion < vkVersion(1, 3) {
 		return nil, fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
 			props.APIVersion>>22, props.APIVersion>>12&0x3FF)
@@ -188,6 +216,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err := b.createDevice(); err != nil {
 		return nil, err
 	}
+	if b.surface != 0 {
+		// render into the surface's format so the present copy is a byte copy
+		f, err := b.chooseFormat()
+		if err != nil {
+			return nil, err
+		}
+		b.targetFmt, b.swapColor = f.Format, f.ColorSpace
+	}
 	if err := b.init(); err != nil {
 		return nil, err
 	}
@@ -195,15 +231,22 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		if err := b.resize(cfg.Width, cfg.Height); err != nil {
 			return nil, err
 		}
+		if b.surface != 0 {
+			if err := b.ensureSwapchain(cfg.Width, cfg.Height); err != nil {
+				return nil, err
+			}
+		}
 	}
 	b.initSink()
 	ok = true
 	return b, nil
 }
 
-// newInstance creates the instance, enabling VK_EXT_headless_surface when
-// the loader advertises it, and reports whether a headless surface works.
-func newInstance(a *api) (uint64, bool, error) {
+// newInstance creates the instance. wantSurface enables VK_KHR_surface and
+// VK_KHR_xlib_surface, failing with ErrNoSurface when the loader lacks them.
+// Without it the loader's VK_EXT_headless_surface is probed, but the frame
+// path stays offscreen.
+func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
 	var count uint32
 	if res := a.enumInstExt(nil, &count, nil); res != 0 {
 		return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
@@ -214,11 +257,13 @@ func newInstance(a *api) (uint64, bool, error) {
 			return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
 		}
 	}
-	hasHeadless := false
+	has := map[string]bool{}
 	for _, e := range exts {
-		if bytesToString(e.Name[:]) == "VK_EXT_headless_surface" {
-			hasHeadless = true
-		}
+		has[bytesToString(e.Name[:])] = true
+	}
+	hasHeadless := has["VK_EXT_headless_surface"]
+	if wantSurface && (!has["VK_KHR_surface"] || !has["VK_KHR_xlib_surface"]) {
+		return 0, false, fmt.Errorf("%w: VK_KHR_surface/VK_KHR_xlib_surface", ErrNoSurface)
 	}
 
 	appName, _ := syscall.BytePtrFromString("bui-go")
@@ -235,18 +280,26 @@ func newInstance(a *api) (uint64, bool, error) {
 
 	var namePtr []*byte
 	var names []unsafe.Pointer
-	if hasHeadless {
-		cs, _ := syscall.BytePtrFromString("VK_EXT_headless_surface")
+	addExt := func(name string) {
+		cs, _ := syscall.BytePtrFromString(name)
 		namePtr = append(namePtr, cs)
 		names = append(names, unsafe.Pointer(cs))
-		ci.EnabledExtensionCount = 1
+	}
+	if wantSurface {
+		addExt("VK_KHR_surface")
+		addExt("VK_KHR_xlib_surface")
+	} else if hasHeadless {
+		addExt("VK_EXT_headless_surface")
+	}
+	if len(names) > 0 {
+		ci.EnabledExtensionCount = uint32(len(names))
 		ci.PPEnabledExtensionNames = &names[0]
 	}
 	var inst uint64
 	res := a.createInstance(&ci, nil, &inst)
 	runtime.KeepAlive(namePtr)
 	runtime.KeepAlive(names)
-	if res != 0 && hasHeadless {
+	if res != 0 && hasHeadless && !wantSurface {
 		// The loader lists the extension but the driver may refuse it.
 		ci.EnabledExtensionCount = 0
 		ci.PPEnabledExtensionNames = nil
@@ -259,6 +312,9 @@ func newInstance(a *api) (uint64, bool, error) {
 	if err := a.bindInstance(inst); err != nil {
 		a.destroyInstance(inst, nil)
 		return 0, false, err
+	}
+	if wantSurface {
+		return inst, false, nil
 	}
 	if hasHeadless && a.createHeadlessSurface != nil {
 		hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
@@ -274,33 +330,77 @@ func newInstance(a *api) (uint64, bool, error) {
 	return inst, hasHeadless, nil
 }
 
+// createXlibSurface makes the window surface for an Xlib Display*.
+func createXlibSurface(a *api, inst uint64, dpy, window uintptr) (uint64, error) {
+	if a.createXlibSurface == nil {
+		return 0, fmt.Errorf("%w: VK_KHR_xlib_surface", ErrNoSurface)
+	}
+	ci := xlibSurfaceCreateInfoKHR{
+		SType: stXlibSurfaceCreateInfoKHR, Dpy: dpy, Window: window,
+	}
+	var surface uint64
+	if res := a.createXlibSurface(inst, &ci, nil, &surface); res != 0 || surface == 0 {
+		return 0, fmt.Errorf("%w: vkCreateXlibSurfaceKHR %d", ErrNoSurface, res)
+	}
+	return surface, nil
+}
+
 // vkVersion packs a Vulkan version.
 func vkVersion(major, minor uint32) uint32 { return major<<22 | minor<<12 }
 
-// pickDevice returns the first physical device with a graphics queue.
-func pickDevice(a *api, inst uint64) (uint64, uint32, physicalDeviceProperties, error) {
+// pickDevice returns the first physical device with a graphics queue and,
+// when a surface is attached, a queue family that can present to it.
+func pickDevice(a *api, inst, surface uint64) (uint64, uint32, uint32, physicalDeviceProperties, error) {
 	var count uint32
 	if res := a.enumeratePhysicalDevices(inst, &count, nil); res != 0 {
-		return 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
+		return 0, 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
 	}
 	if count == 0 {
-		return 0, 0, physicalDeviceProperties{}, ErrNoDevice
+		return 0, 0, 0, physicalDeviceProperties{}, ErrNoDevice
 	}
 	devices := make([]uint64, count)
 	if res := a.enumeratePhysicalDevices(inst, &count, &devices[0]); res != 0 {
-		return 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
+		return 0, 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
 	}
+	sawGraphics := false
 	for _, phys := range devices[:count] {
 		families := queueFamilies(a, phys)
 		for i, f := range families {
-			if f.QueueFlags&vkQueueGraphics != 0 && f.QueueCount > 0 {
-				var props physicalDeviceProperties
-				a.physicalDeviceProperties(phys, &props)
-				return phys, uint32(i), props, nil
+			if f.QueueFlags&vkQueueGraphics == 0 || f.QueueCount == 0 {
+				continue
 			}
+			sawGraphics = true
+			pfam, ok := presentFamily(a, phys, surface, families)
+			if !ok {
+				continue
+			}
+			var props physicalDeviceProperties
+			a.physicalDeviceProperties(phys, &props)
+			return phys, uint32(i), pfam, props, nil
 		}
 	}
-	return 0, 0, physicalDeviceProperties{}, ErrNoQueue
+	if sawGraphics && surface != 0 {
+		return 0, 0, 0, physicalDeviceProperties{}, ErrNoPresent
+	}
+	return 0, 0, 0, physicalDeviceProperties{}, ErrNoQueue
+}
+
+// presentFamily picks a queue family that can present to the surface; with
+// no surface every family is "presentable" on paper.
+func presentFamily(a *api, phys, surface uint64, families []queueFamilyProperties) (uint32, bool) {
+	if surface == 0 {
+		return 0, true
+	}
+	if a.surfaceSupport == nil {
+		return 0, false
+	}
+	for i := range families {
+		var supported uint32
+		if res := a.surfaceSupport(phys, uint32(i), surface, &supported); res == 0 && supported != 0 {
+			return uint32(i), true
+		}
+	}
+	return 0, false
 }
 
 // queueFamilies returns a device's queue family properties.
@@ -315,25 +415,49 @@ func queueFamilies(a *api, phys uint64) []queueFamilyProperties {
 	return families[:count]
 }
 
-// createDevice makes the logical device and its single graphics queue.
+// createDevice makes the logical device and its graphics queue, plus a
+// separate present queue family when the surface needs one.
 func (b *Backend) createDevice() error {
 	prio := float32(1)
-	qci := deviceQueueCreateInfo{
-		SType:            stDeviceQueueCreateInfo,
-		QueueFamilyIndex: b.qfam,
-		QueueCount:       1,
-		PQueuePriorities: &prio,
+	families := []uint32{b.qfam}
+	if b.pfam != b.qfam {
+		families = append(families, b.pfam)
+	}
+	qcis := make([]deviceQueueCreateInfo, len(families))
+	for i, fam := range families {
+		qcis[i] = deviceQueueCreateInfo{
+			SType:            stDeviceQueueCreateInfo,
+			QueueFamilyIndex: fam,
+			QueueCount:       1,
+			PQueuePriorities: &prio,
+		}
 	}
 	ci := deviceCreateInfo{
 		SType:                stDeviceCreateInfo,
-		QueueCreateInfoCount: 1,
-		PQueueCreateInfos:    &qci,
+		QueueCreateInfoCount: uint32(len(qcis)),
+		PQueueCreateInfos:    &qcis[0],
+	}
+	var extPtr []*byte
+	var extNames []unsafe.Pointer
+	if b.surface != 0 {
+		for _, name := range []string{"VK_KHR_swapchain"} {
+			cs, _ := syscall.BytePtrFromString(name)
+			extPtr = append(extPtr, cs)
+			extNames = append(extNames, unsafe.Pointer(cs))
+		}
+		ci.EnabledExtensionCount = uint32(len(extNames))
+		ci.PPEnabledExtensionNames = &extNames[0]
 	}
 	if res := b.api.createDevice(b.phys, &ci, nil, &b.dev); res != 0 {
 		return fmt.Errorf("vulkan: vkCreateDevice: %d", res)
 	}
+	runtime.KeepAlive(extPtr)
+	runtime.KeepAlive(extNames)
 	if err := b.api.bindDevice(b.dev); err != nil {
 		return err
+	}
+	if b.surface != 0 && b.api.createSwapchain == nil {
+		return fmt.Errorf("%w: VK_KHR_swapchain", ErrNoPresent)
 	}
 	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
 	b.api.memoryProperties(b.phys, &b.memProp)
@@ -387,14 +511,19 @@ func (b *Backend) init() error {
 	}
 	alloc := commandBufferAllocateInfo{
 		SType: stCommandBufferAllocateInfo, CommandPool: b.cmdPool,
-		Level: vkCommandBufferPrimary, CommandBufferCount: 1,
+		Level: vkCommandBufferPrimary, CommandBufferCount: 2,
 	}
-	if res := a.allocateCommandBufs(b.dev, &alloc, &b.cmd); res != 0 {
+	cmds := [2]uint64{}
+	if res := a.allocateCommandBufs(b.dev, &alloc, &cmds[0]); res != 0 {
 		return fmt.Errorf("vulkan: command buffer: %d", res)
 	}
+	b.cmd, b.pcmd = cmds[0], cmds[1]
 	fence := fenceCreateInfo{SType: stFenceCreateInfo}
 	if res := a.createFence(b.dev, &fence, nil, &b.fence); res != 0 {
 		return fmt.Errorf("vulkan: fence: %d", res)
+	}
+	if res := a.createFence(b.dev, &fence, nil, &b.pfence); res != 0 {
+		return fmt.Errorf("vulkan: present fence: %d", res)
 	}
 
 	blank, err := b.newTexture(1, 1, true)
@@ -410,7 +539,7 @@ func (b *Backend) init() error {
 // source on store.
 func (b *Backend) createRenderPass() error {
 	att := attachmentDescription{
-		Format:        vkFormatRGBA8UNorm,
+		Format:        b.targetFmt,
 		Samples:       vkSampleCount1,
 		LoadOp:        vkAttachmentLoadClear,
 		StoreOp:       vkAttachmentStoreStore,
@@ -769,7 +898,7 @@ func (b *Backend) resize(w, h int) error {
 	img := imageCreateInfo{
 		SType:         stImageCreateInfo,
 		ImageType:     vkImageType2D,
-		Format:        vkFormatRGBA8UNorm,
+		Format:        b.targetFmt,
 		Extent:        extent3D{uint32(w), uint32(h), 1},
 		MipLevels:     1,
 		ArrayLayers:   1,
@@ -799,7 +928,7 @@ func (b *Backend) resize(w, h int) error {
 		SType:    stImageViewCreateInfo,
 		Image:    b.image,
 		ViewType: vkImageViewType2D,
-		Format:   vkFormatRGBA8UNorm,
+		Format:   b.targetFmt,
 		SubresourceRange: imageSubresourceRange{
 			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
 		},
@@ -1371,8 +1500,383 @@ func imageUV(w, h int, src *[4]float32) [4]float32 {
 	}
 }
 
-// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,
-// matching Raster.Pixels in its default opaque mode.
+// SurfaceAttached reports whether a window surface was created by the
+// constructor (Config.Display).
+func (b *Backend) SurfaceAttached() bool { return b.surface != 0 && !b.closed }
+
+// ensureSwapchain recreates the swapchain when the frame size changes.
+func (b *Backend) ensureSwapchain(w, h int) error {
+	if b.surface == 0 {
+		return ErrNoWindowSurface
+	}
+	if b.swap != 0 && b.swapReqW == w && b.swapReqH == h {
+		return nil
+	}
+	return b.createSwapchain(w, h)
+}
+
+// chooseFormat picks the surface format the render target uses too. RGBA8
+// keeps the offscreen byte order the readback expects; BGRA8 is the fallback
+// (the target follows it so the present copy stays a byte copy).
+func (b *Backend) chooseFormat() (surfaceFormat, error) {
+	a := b.api
+	count := uint32(0)
+	if res := a.surfaceFormats(b.phys, b.surface, &count, nil); res != 0 || count == 0 {
+		return surfaceFormat{}, fmt.Errorf("%w: surface formats %d", ErrNoPresent, res)
+	}
+	formats := make([]surfaceFormat, count)
+	if res := a.surfaceFormats(b.phys, b.surface, &count, &formats[0]); res != 0 {
+		return surfaceFormat{}, fmt.Errorf("%w: surface formats %d", ErrNoPresent, res)
+	}
+	var rgba, bgra *surfaceFormat
+	for i := range formats[:count] {
+		f := &formats[i]
+		if f.ColorSpace != vkColorSpaceSRGBNonlinear {
+			continue
+		}
+		switch f.Format {
+		case vkFormatRGBA8UNorm:
+			if rgba == nil {
+				rgba = f
+			}
+		case vkFormatBGRA8UNorm:
+			if bgra == nil {
+				bgra = f
+			}
+		}
+	}
+	if rgba != nil {
+		return *rgba, nil
+	}
+	if bgra != nil {
+		return *bgra, nil
+	}
+	return formats[0], nil
+}
+
+// createSwapchain builds a FIFO swapchain for the surface, sized to the
+// requested frame (or the surface's fixed extent when it has one).
+func (b *Backend) createSwapchain(w, h int) error {
+	a := b.api
+	if b.dev != 0 && a.deviceReady {
+		a.deviceWaitIdle(b.dev)
+	}
+	b.destroySwapchain()
+
+	var caps surfaceCapabilities
+	if res := a.surfaceCapabilities(b.phys, b.surface, &caps); res != 0 {
+		return fmt.Errorf("%w: surface capabilities %d", ErrNoPresent, res)
+	}
+	f := surfaceFormat{Format: b.targetFmt, ColorSpace: b.swapColor}
+
+	extent := extent2D{uint32(max(w, 1)), uint32(max(h, 1))}
+	if caps.CurrentExtent.Width != vkQueueFamilyIgnore {
+		extent = caps.CurrentExtent
+	} else {
+		extent.Width = clampu(extent.Width, caps.MinImageExtent.Width, caps.MaxImageExtent.Width)
+		extent.Height = clampu(extent.Height, caps.MinImageExtent.Height, caps.MaxImageExtent.Height)
+	}
+	if extent.Width == 0 || extent.Height == 0 {
+		// a minimized window has no extent: drop frames until it returns
+		b.swapW, b.swapH, b.swapReqW, b.swapReqH = 0, 0, 0, 0
+		return nil
+	}
+
+	images := caps.MinImageCount + 1
+	if caps.MaxImageCount > 0 && images > caps.MaxImageCount {
+		images = caps.MaxImageCount
+	}
+	usage := uint32(vkImageUsageTransferDst)
+	if caps.SupportedUsageFlags&vkImageUsageColorAttachment != 0 {
+		usage |= vkImageUsageColorAttachment
+	}
+	alpha := uint32(vkCompositeAlphaOpaque)
+	if caps.SupportedCompositeAlpha&vkCompositeAlphaOpaque == 0 {
+		alpha = vkCompositeAlphaInherit
+	}
+	sharing := uint32(vkSharingModeExclusive)
+	fams := [2]uint32{b.qfam, b.pfam}
+	famCount := uint32(0)
+	var famPtr *uint32
+	if b.qfam != b.pfam {
+		sharing = vkSharingModeConcurrent
+		famCount = 2
+		famPtr = &fams[0]
+	}
+	ci := swapchainCreateInfo{
+		SType:                 stSwapchainCreateInfoKHR,
+		Surface:               b.surface,
+		MinImageCount:         images,
+		ImageFormat:           f.Format,
+		ImageColorSpace:       f.ColorSpace,
+		ImageExtent:           extent,
+		ImageArrayLayers:      1,
+		ImageUsage:            usage,
+		ImageSharingMode:      sharing,
+		QueueFamilyIndexCount: famCount,
+		PQueueFamilyIndices:   famPtr,
+		PreTransform:          caps.CurrentTransform,
+		CompositeAlpha:        alpha,
+		PresentMode:           vkPresentModeFifo,
+		Clipped:               1,
+	}
+	if res := a.createSwapchain(b.dev, &ci, nil, &b.swap); res != 0 || b.swap == 0 {
+		return fmt.Errorf("%w: vkCreateSwapchainKHR %d", ErrNoPresent, res)
+	}
+	var n uint32
+	if res := a.getSwapchainImages(b.dev, b.swap, &n, nil); res != 0 || n == 0 {
+		return fmt.Errorf("%w: swapchain images %d", ErrNoPresent, res)
+	}
+	imgs := make([]uint64, n)
+	if res := a.getSwapchainImages(b.dev, b.swap, &n, &imgs[0]); res != 0 {
+		return fmt.Errorf("%w: swapchain images %d", ErrNoPresent, res)
+	}
+	sem := semaphoreCreateInfo{SType: stSemaphoreCreateInfo}
+	if res := a.createSemaphore(b.dev, &sem, nil, &b.acquireSem); res != 0 {
+		return fmt.Errorf("%w: acquire semaphore %d", ErrNoPresent, res)
+	}
+	b.renderSems = make([]uint64, n)
+	for i := range b.renderSems {
+		if res := a.createSemaphore(b.dev, &sem, nil, &b.renderSems[i]); res != 0 {
+			return fmt.Errorf("%w: render semaphore %d", ErrNoPresent, res)
+		}
+	}
+	b.swapImages = imgs[:n]
+	b.swapLayout = make([]uint32, n)
+	b.swapFmt = f.Format
+	b.swapW, b.swapH = int(extent.Width), int(extent.Height)
+	b.swapReqW, b.swapReqH = w, h
+	return nil
+}
+
+// destroySwapchain releases the images and per-image semaphores.
+func (b *Backend) destroySwapchain() {
+	a := b.api
+	if a == nil {
+		return
+	}
+	if b.swap != 0 && a.destroySwapchain != nil {
+		a.destroySwapchain(b.dev, b.swap, nil)
+	}
+	for _, s := range b.renderSems {
+		if s != 0 && a.destroySemaphore != nil {
+			a.destroySemaphore(b.dev, s, nil)
+		}
+	}
+	if b.acquireSem != 0 && a.destroySemaphore != nil {
+		a.destroySemaphore(b.dev, b.acquireSem, nil)
+	}
+	b.swap = 0
+	b.swapImages = nil
+	b.swapLayout = nil
+	b.renderSems = nil
+	b.acquireSem = 0
+	b.swapW, b.swapH, b.swapReqW, b.swapReqH = 0, 0, 0, 0
+}
+
+// Present copies the last offscreen frame into a swapchain image and queues
+// it. A failed acquire/present drops the swapchain; the next frame rebuilds
+// it, and the host falls back to software on a hard error.
+func (b *Backend) Present() error {
+	if b.closed || b.surface == 0 || b.api.queuePresent == nil {
+		return ErrNoWindowSurface
+	}
+	if b.fw <= 0 || b.fh <= 0 {
+		return ErrNoFrame
+	}
+	if b.err != nil {
+		return b.err
+	}
+	if err := b.ensureSwapchain(b.fw, b.fh); err != nil {
+		return err
+	}
+	if b.swap == 0 {
+		return nil // zero-sized surface: nothing to present
+	}
+	idx, err := b.acquireImage()
+	if err != nil {
+		return err
+	}
+	if err := b.copyToSwapchain(idx); err != nil {
+		b.destroySwapchain()
+		return err
+	}
+	res := b.presentImage(idx)
+	if res == vkErrorOutOfDate || res == vkSuboptimal {
+		b.destroySwapchain()
+		return nil
+	}
+	if res != vkSuccess {
+		return fmt.Errorf("%w: vkQueuePresentKHR %d", ErrPresent, res)
+	}
+	return nil
+}
+
+// acquireImage gets the next swapchain image, recreating on out-of-date.
+func (b *Backend) acquireImage() (int, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		var idx uint32
+		res := b.api.acquireNextImage(b.dev, b.swap, ^uint64(0), b.acquireSem, 0, &idx)
+		if res == vkErrorOutOfDate || res == vkSuboptimal {
+			if err := b.createSwapchain(b.fw, b.fh); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		if res != vkSuccess {
+			return 0, fmt.Errorf("%w: vkAcquireNextImageKHR %d", ErrPresent, res)
+		}
+		if int(idx) >= len(b.swapImages) {
+			return 0, ErrPresent
+		}
+		return int(idx), nil
+	}
+	return 0, fmt.Errorf("%w: no swapchain image", ErrPresent)
+}
+
+// swapBarrier transitions a swapchain image between present usage and the
+// transfer copy.
+func (b *Backend) swapBarrier(img uint64, from, to uint32) imageMemoryBarrier {
+	src, dst := uint32(0), uint32(0)
+	switch from {
+	case vkImageLayoutTransferDst:
+		src = vkAccessTransferWrite
+	case vkImageLayoutPresentSrc:
+		src = vkAccessMemoryRead
+	}
+	switch to {
+	case vkImageLayoutTransferDst:
+		dst = vkAccessTransferWrite
+	case vkImageLayoutPresentSrc:
+		dst = vkAccessMemoryRead
+	}
+	return imageMemoryBarrier{
+		SType:         stImageMemoryBarrier,
+		SrcAccessMask: src,
+		DstAccessMask: dst,
+		OldLayout:     from,
+		NewLayout:     to,
+		Image:         img,
+		SubresourceRange: imageSubresourceRange{
+			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
+		},
+	}
+}
+
+// copyToSwapchain blits the offscreen frame into image idx and leaves it in
+// the present layout. Equal sizes copy 1:1; a clamped extent scales.
+func (b *Backend) copyToSwapchain(idx int) error {
+	a := b.api
+	if res := a.resetCommandBuffer(b.pcmd, 0); res != 0 {
+		return fmt.Errorf("vulkan: reset present buffer: %d", res)
+	}
+	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
+	if res := a.beginCommandBuffer(b.pcmd, &begin); res != 0 {
+		return fmt.Errorf("vulkan: begin present buffer: %d", res)
+	}
+	img := b.swapImages[idx]
+	barrier := b.swapBarrier(img, b.swapLayout[idx], vkImageLayoutTransferDst)
+	a.cmdPipelineBarrier(b.pcmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+		0, 0, nil, 0, nil, 1, &barrier)
+
+	sub := imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1}
+	srcW, srcH := b.fw, b.fh
+	dstW, dstH := b.swapW, b.swapH
+	if srcW == dstW && srcH == dstH {
+		region := imageCopy2{
+			SType: stImageCopy2, SrcSubresource: sub, DstSubresource: sub,
+			Extent: extent3D{uint32(srcW), uint32(srcH), 1},
+		}
+		ci := copyImageInfo2{
+			SType:          stCopyImageInfo2,
+			SrcImage:       b.image,
+			SrcImageLayout: vkImageLayoutTransferSrc,
+			DstImage:       img,
+			DstImageLayout: vkImageLayoutTransferDst,
+			RegionCount:    1,
+			PRegions:       &region,
+		}
+		a.cmdCopyImage2(b.pcmd, &ci)
+	} else {
+		blit := imageBlit2{
+			SType: stImageBlit2, SrcSubresource: sub,
+			SrcOffsets:     [2]offset3D{{}, {X: int32(srcW), Y: int32(srcH), Z: 1}},
+			DstSubresource: sub,
+			DstOffsets:     [2]offset3D{{}, {X: int32(dstW), Y: int32(dstH), Z: 1}},
+		}
+		ci := blitImageInfo2{
+			SType:          stBlitImageInfo2,
+			SrcImage:       b.image,
+			SrcImageLayout: vkImageLayoutTransferSrc,
+			DstImage:       img,
+			DstImageLayout: vkImageLayoutTransferDst,
+			RegionCount:    1,
+			PRegions:       &blit,
+			Filter:         vkFilterLinear,
+		}
+		a.cmdBlitImage2(b.pcmd, &ci)
+	}
+
+	barrier = b.swapBarrier(img, vkImageLayoutTransferDst, vkImageLayoutPresentSrc)
+	a.cmdPipelineBarrier(b.pcmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+		0, 0, nil, 0, nil, 1, &barrier)
+	if res := a.endCommandBuffer(b.pcmd); res != 0 {
+		return fmt.Errorf("vulkan: end present buffer: %d", res)
+	}
+	b.swapLayout[idx] = vkImageLayoutPresentSrc
+
+	wait := b.acquireSem
+	stage := uint32(vkPipelineStageTransfer)
+	cmd := b.pcmd
+	sig := b.renderSems[idx]
+	submit := submitInfo{
+		SType:                stSubmitInfo,
+		WaitSemaphoreCount:   1,
+		PWaitSemaphores:      &wait,
+		PWaitDstStageMask:    &stage,
+		CommandBufferCount:   1,
+		PCommandBuffers:      &cmd,
+		SignalSemaphoreCount: 1,
+		PSignalSemaphores:    &sig,
+	}
+	if res := a.queueSubmit(b.queue, 1, &submit, b.pfence); res != 0 {
+		return fmt.Errorf("vulkan: present submit: %d", res)
+	}
+	if res := a.waitForFences(b.dev, 1, &b.pfence, 1, ^uint64(0)); res != 0 {
+		return fmt.Errorf("vulkan: present fence: %d", res)
+	}
+	a.resetFences(b.dev, 1, &b.pfence)
+	return nil
+}
+
+// presentImage queues image idx with its render-finished semaphore.
+func (b *Backend) presentImage(idx int) int32 {
+	swap := b.swap
+	sem := b.renderSems[idx]
+	index := uint32(idx)
+	pi := presentInfo{
+		SType:              stPresentInfoKHR,
+		WaitSemaphoreCount: 1,
+		PWaitSemaphores:    &sem,
+		SwapchainCount:     1,
+		PSwapchains:        &swap,
+		PImageIndices:      &index,
+	}
+	return b.api.queuePresent(b.queue, &pi)
+}
+
+// clampu clamps v into [lo, hi].
+func clampu(v, lo, hi uint32) uint32 {
+	if v < lo {
+		return lo
+	}
+	if hi != 0 && v > hi {
+		return hi
+	}
+	return v
+}
+
+// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,// matching Raster.Pixels in its default opaque mode.
 func (b *Backend) ReadFrame(dst []uint32) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
@@ -1384,6 +1888,13 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 		return b.err
 	}
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
+	if b.targetFmt == vkFormatBGRA8UNorm {
+		// BGRA8 bytes pack as 0xAARRGGBB, the frame's own layout.
+		for i, v := range raw {
+			dst[i] = v & 0xFFFFFF
+		}
+		return nil
+	}
 	for i, v := range raw {
 		// RGBA8 bytes pack as 0xAABBGGRR; frames are 0xAARRGGBB.
 		dst[i] = v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
@@ -1409,6 +1920,10 @@ func (b *Backend) dispose() {
 	}
 	if !a.deviceReady {
 		if b.inst != 0 && a.instanceReady {
+			if b.surface != 0 && a.destroySurface != nil {
+				a.destroySurface(b.inst, b.surface, nil)
+				b.surface = 0
+			}
 			a.destroyInstance(b.inst, nil)
 		}
 		if b.lib != 0 {
@@ -1417,6 +1932,7 @@ func (b *Backend) dispose() {
 		}
 		return
 	}
+	b.destroySwapchain()
 	for _, t := range b.textures {
 		if t != nil {
 			b.destroyTexture(t)
@@ -1447,6 +1963,9 @@ func (b *Backend) dispose() {
 	if b.fence != 0 {
 		a.destroyFence(b.dev, b.fence, nil)
 	}
+	if b.pfence != 0 {
+		a.destroyFence(b.dev, b.pfence, nil)
+	}
 	if b.cmdPool != 0 {
 		a.destroyCommandPool(b.dev, b.cmdPool, nil)
 	}
@@ -1473,6 +1992,10 @@ func (b *Backend) dispose() {
 	if b.dev != 0 {
 		a.destroyDevice(b.dev, nil)
 		b.dev = 0
+	}
+	if b.surface != 0 && b.inst != 0 && a.destroySurface != nil {
+		a.destroySurface(b.inst, b.surface, nil)
+		b.surface = 0
 	}
 	if b.inst != 0 {
 		a.destroyInstance(b.inst, nil)
