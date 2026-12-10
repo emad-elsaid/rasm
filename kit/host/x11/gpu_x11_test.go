@@ -1,0 +1,252 @@
+//go:build linux
+
+// GL presenter wiring: the opt-in switch, the software fallback and one live
+// EGL-on-X11 presentation check.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package x11
+
+import (
+	"os"
+	"testing"
+
+	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/stretchr/testify/require"
+)
+
+func TestGPURequestedEnv(t *testing.T) {
+	cases := []struct {
+		value string
+		want  bool
+	}{
+		{"", false},
+		{"gl", true},
+		{"GL", true},
+		{"gles", false},
+		{"1", false},
+		{"vulkan", false},
+	}
+	for _, c := range cases {
+		t.Setenv(gpuEnv, c.value)
+		require.Equal(t, c.want, gpuRequested(), "BUI_GPU=%q", c.value)
+	}
+}
+
+func TestGPUDefaultsToSoftware(t *testing.T) {
+	t.Setenv(gpuEnv, "")
+	r := gpu.NewRaster(16, 16)
+	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r}
+	w.syncGPU()
+	require.Nil(t, w.glBack)
+	require.False(t, w.GPU())
+	require.NoError(t, w.GPUErr())
+	require.False(t, r.SinkAttached(), "the raster keeps drawing pixels")
+}
+
+func TestGPUUnavailableFallsBackToSoftware(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	r := gpu.NewRaster(16, 16)
+	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
+	require.ErrorIs(t, w.gpuSetup(), ErrNoXDisplay)
+	require.Nil(t, w.glBack)
+	require.False(t, r.SinkAttached())
+
+	// the loop records the failure and stops asking for GL
+	w.syncGPU()
+	require.Error(t, w.GPUErr())
+	require.False(t, w.gpuWanted)
+	require.False(t, w.GPU())
+	require.False(t, r.SinkAttached())
+}
+
+func TestGPUSkipsTransparentWindows(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	r := gpu.NewRaster(8, 8)
+	w := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
+	require.ErrorIs(t, w.gpuSetup(), ErrNoGLPresenter)
+	require.False(t, r.SinkAttached())
+}
+
+// TestLiveX11GLPresent renders one kit scene through the GL sink into a real
+// X11 window, presents it and compares the window surface to the software
+// raster with the H1 tolerance; it then resizes and forces a present failure
+// to check the software fallback. It opens one window and closes it at once.
+func TestLiveX11GLPresent(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	t.Setenv(gpuEnv, "")
+	kit.SetAnimations(false)
+
+	win, err := NewWindow("bui-go GL present", kit.NewContext(liveScene()), 96, 96)
+	require.NoError(t, err)
+	require.NotNil(t, win)
+	defer win.Free()
+	win.Show()
+	waitViewable(t, win)
+
+	win.SetGPU(true)
+	win.RenderNow()
+	if !win.GPU() {
+		t.Skipf("EGL-on-X11 unavailable: %v", win.GPUErr())
+	}
+	require.NoError(t, win.GPUErr())
+	require.True(t, win.raster.SinkAttached())
+	win.mu.Lock()
+	back := win.glBack
+	win.mu.Unlock()
+	require.True(t, back.SurfaceAttached())
+
+	compareGL := func(what string) {
+		t.Helper()
+		ww, hh := win.GetSize()
+		ref := gpu.NewRaster(ww, hh)
+		kit.NewContext(liveScene()).Render(ref, ww, hh, true)
+
+		got := make([]uint32, ww*hh)
+		require.NoError(t, back.ReadSurfacePixels(got))
+		fw, fh := back.FrameSize()
+		require.Equal(t, ww, fw, "%s frame width", what)
+		require.Equal(t, hh, fh, "%s frame height", what)
+
+		count, worst := compareNonEdge(got, ref.Pixels(), ww)
+		t.Logf("%s window %dx%d: edge-free pixels=%d worst channel diff=%d",
+			what, ww, hh, count, worst)
+		require.Greater(t, count, ww*hh*6/10, "%s: too few edge-free pixels", what)
+		require.LessOrEqual(t, worst, 4, "%s: edge-free pixels must match", what)
+
+		mean, bad := frameDiff(got, ref.Pixels())
+		t.Logf("%s mean channel diff %.4f, %d/%d pixels over tolerance",
+			what, mean, bad, ww*hh)
+		require.Less(t, mean, 2.2, "%s: mean RGB difference", what)
+		require.Less(t, float64(bad)/float64(ww*hh), 0.08, "%s: over-tolerance share", what)
+		require.Greater(t, distinctColors(got), 8, "%s: the window drew a real frame", what)
+	}
+	compareGL("first frame")
+
+	// the EGL window surface follows ConfigureNotify and the FBO follows the
+	// stream's viewport; both must still match software
+	win.SetSize(120, 100)
+	win.sync()
+	win.RenderNow()
+	compareGL("resized frame")
+
+	// force a present failure: the host must drop the presenter and paint
+	// the next frame with the software raster
+	back.Detach()
+	win.RenderNow()
+	require.False(t, win.GPU(), "a failed present falls back to software")
+	require.ErrorIs(t, win.GPUErr(), gl.ErrNoWindowSurface)
+	require.False(t, win.raster.SinkAttached())
+
+	win.RenderNow()
+	ww, hh := win.GetSize()
+	captured := captureWindow(t, win, ww, hh)
+	for i, v := range captured {
+		require.Equalf(t, win.raster.Pixels()[i]&0x00FFFFFF, v,
+			"software fallback pixel %d at %dx%d", i, ww, hh)
+	}
+
+	win.Close()
+	require.False(t, win.IsOpen())
+}
+
+// liveScene is a mostly flat kit scene: one panel header and three meters.
+func liveScene() *kit.Node {
+	root := kit.NewNode("column")
+	panel := kit.NewNode("panel")
+	panel.Text = "GL live"
+	body := panel.Ext.(*kit.Node)
+	for i := 0; i < 3; i++ {
+		row := kit.NewNode("row")
+		m := kit.NewNode("progress")
+		m.Factor = 0.7
+		m.Text = "70%"
+		m.Weight = 0
+		row.Add(m)
+		body.Add(row)
+	}
+	root.Add(panel)
+	return root
+}
+
+// compareNonEdge returns the non-edge pixel count and the worst channel diff,
+// the same rule the H1 parity test uses.
+func compareNonEdge(got, want []uint32, w int) (count, worst int) {
+	h := min(len(got), len(want)) / w
+	edge := func(px []uint32, x, y int) bool {
+		i := y*w + x
+		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			nx, ny := x+d[0], y+d[1]
+			if nx < 0 || ny < 0 || nx >= w || ny >= h {
+				continue
+			}
+			j := ny*w + nx
+			for s := 0; s < 24; s += 8 {
+				if channel(px[i], s)-channel(px[j], s) > 8 ||
+					channel(px[j], s)-channel(px[i], s) > 8 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if edge(got, x, y) || edge(want, x, y) {
+				continue
+			}
+			i := y*w + x
+			count++
+			for s := 0; s < 24; s += 8 {
+				if d := channel(got[i], s) - channel(want[i], s); d > worst || -d > worst {
+					if d < 0 {
+						d = -d
+					}
+					worst = d
+				}
+			}
+		}
+	}
+	return count, worst
+}
+
+// frameDiff returns the mean RGB difference and the count of pixels whose
+// worst channel differs by more than 24.
+func frameDiff(got, want []uint32) (mean float64, bad int) {
+	n := min(len(got), len(want))
+	if n == 0 {
+		return 0, 0
+	}
+	var sum int64
+	for i := 0; i < n; i++ {
+		worst := 0
+		for s := 0; s < 24; s += 8 {
+			d := channel(got[i], s) - channel(want[i], s)
+			if d < 0 {
+				d = -d
+			}
+			sum += int64(d)
+			worst = max(worst, d)
+		}
+		if worst > 24 {
+			bad++
+		}
+	}
+	return float64(sum) / float64(n*3), bad
+}
+
+// distinctColors counts the distinct RGB values in a frame.
+func distinctColors(px []uint32) int {
+	seen := make(map[uint32]struct{}, 16)
+	for _, v := range px {
+		seen[v&0x00FFFFFF] = struct{}{}
+	}
+	return len(seen)
+}
+
+func channel(v uint32, shift int) int { return int(v >> shift & 0xFF) }

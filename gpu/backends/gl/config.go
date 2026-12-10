@@ -30,6 +30,11 @@ var (
 	ErrNoFrame = errors.New("gl: no frame rendered")
 	// ErrShortBuffer means the readback destination is too small.
 	ErrShortBuffer = errors.New("gl: readback buffer too small")
+	// ErrNoWindowSurface means the native window surface is absent or the
+	// backend's EGL display is not the window's X11 display.
+	ErrNoWindowSurface = errors.New("gl: no window surface")
+	// ErrPresent means eglSwapBuffers failed.
+	ErrPresent = errors.New("gl: cannot present")
 )
 
 // Config selects the offscreen framebuffer and the optional text path.
@@ -49,6 +54,17 @@ type Config struct {
 	// MaxTextures bounds each texture cache (images, text). Zero uses
 	// defaultMaxTextures.
 	MaxTextures int
+
+	// Display is an Xlib Display* for a window-attached context. When it is
+	// non-zero the EGL display is opened on EGL_PLATFORM_X11_KHR and
+	// AttachWindow can create a window surface. Zero uses the headless
+	// surfaceless/GBM display, where AttachWindow reports
+	// ErrNoWindowSurface.
+	Display uintptr
+
+	// Visual is the X visual id a window config must match for
+	// AttachWindow. Zero accepts any window-capable config.
+	Visual uint32
 }
 
 // defaultMaxTextures caps the cached image and text textures.

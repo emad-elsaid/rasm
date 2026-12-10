@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
@@ -52,20 +53,25 @@ type Window struct {
 	atoms  windowAtoms
 	ctx    *kit.Context
 
-	mu       sync.Mutex
-	xid      xproto.Window
-	gc       xproto.Gcontext
-	depth    int
-	cmap     xproto.Colormap
-	title    string
-	w, h     int
-	scale    float32
-	raster   *gpu.Raster
-	cb       kit.WindowCallbacks
-	prevHost kit.Host
-	gpu      bool
-	frames   int
-	closed   bool
+	mu        sync.Mutex
+	xid       xproto.Window
+	gc        xproto.Gcontext
+	depth     int
+	cmap      xproto.Colormap
+	title     string
+	w, h      int
+	scale     float32
+	raster    *gpu.Raster
+	cb        kit.WindowCallbacks
+	prevHost  kit.Host
+	gpuWanted bool
+	frames    int
+	closed    bool
+
+	glBack *gl.Backend
+	glDpy  uintptr
+	glXid  xproto.Window
+	gpuErr error
 
 	frameless bool // "override": kept for a new X window
 	above     bool // "topmost": kept for a new X window
@@ -291,6 +297,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		events:        make(chan xgb.Event, 256),
 		wake:          make(chan struct{}, 1),
 		readerStop:    make(chan struct{}),
+		gpuWanted:     gpuRequested(),
 	}
 	if !win.createXID(false) {
 		conn.Close()
@@ -556,6 +563,8 @@ func (w *Window) Close() {
 	xid := w.xid
 	w.xid = 0
 	w.mu.Unlock()
+	// the EGL surface points at the window: drop it first
+	w.gpuTeardown()
 	if xid != 0 {
 		w.mu.Lock()
 		gc, cmap := w.gc, w.cmap
@@ -661,16 +670,30 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state (the kit's bk_draw).
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU is BK_window_set_gpu. GLX is deferred: only the request is kept.
+// SetGPU is BK_window_set_gpu: ask for the GL presenter (it attaches on the
+// next render, on the loop's goroutine). off returns to the software raster.
 func (w *Window) SetGPU(on bool) {
 	w.mu.Lock()
-	w.gpu = on
+	w.gpuWanted = on
 	w.mu.Unlock()
+	w.requestFull()
 }
 
-// GPU is BK_window_gpu: false until a real GPU presenter is attached;
-// SetGPU only records the request (the software raster presents here).
-func (w *Window) GPU() bool { return false }
+// GPU reports whether the GL presenter is attached. Software remains the
+// default and the pixel reference.
+func (w *Window) GPU() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.glBack != nil
+}
+
+// GPUErr is the last GL attach/present failure, if any. A window falls back
+// to software and keeps running.
+func (w *Window) GPUErr() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.gpuErr
+}
 
 // Frames is BK_window_frames.
 func (w *Window) Frames() int {
@@ -1548,6 +1571,8 @@ func (w *Window) render(full bool) {
 	if xid == 0 {
 		return
 	}
+	// attach or drop the GL presenter before drawing this frame
+	w.syncGPU()
 	if wantFrame && hasFrameCB && cb.OnFrame != nil {
 		cb.OnFrame(cb.Data, w)
 	}
@@ -1591,14 +1616,23 @@ func (w *Window) render(full bool) {
 }
 
 func (w *Window) present(all bool) {
-	pixels := w.raster.Pixels()
 	w.mu.Lock()
 	xid, gc := w.xid, w.gc
 	depth := w.depth
+	back := w.glBack
 	w.mu.Unlock()
 	if xid == 0 {
 		return
 	}
+	if back != nil {
+		// the sink drew into the offscreen target: blit and swap. A failed
+		// swap hands the window back to the software raster.
+		if err := back.Present(); err != nil {
+			w.gpuFailed(err)
+		}
+		return
+	}
+	pixels := w.raster.Pixels()
 	rw, rh := w.raster.Width(), w.raster.Height()
 	rects := [][4]int{{0, 0, rw, rh}}
 	if !all {
