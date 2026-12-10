@@ -181,6 +181,9 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 	if offer.Context() != nil {
 		_ = offer.Accept(serial, mime)
 	}
+	if old := h.drag; old != nil && old.offer != offer {
+		h.finishDragOffer(old.offer) // a missed leave: drop the stale offer
+	}
 	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
 	if h.pendingOffer == offer {
 		h.pendingOffer = nil // a drag offer is not a clipboard selection
