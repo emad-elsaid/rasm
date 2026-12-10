@@ -190,3 +190,119 @@ func TestMesh32ScissorAndOffset(t *testing.T) {
 	require.Equal(t, uint32(0), px(r, 45, 30)) // past the scissor
 	require.Equal(t, uint32(0), px(r, 15, 5))  // outside the mesh
 }
+
+// TestTextureData exposes the straight RGBA8 bytes and their update
+// generation that sink backends upload.
+func TestTextureData(t *testing.T) {
+	resetRegistry()
+	defer resetRegistry()
+	src := []byte{
+		255, 0, 0, 128, 0, 255, 0, 255,
+		0, 0, 255, 64, 255, 255, 255, 0,
+	}
+	id := TextureCreate(2, 2, src, 0)
+	require.NotZero(t, id)
+	w, h, data, gen, ok := TextureData(id)
+	require.True(t, ok)
+	require.Equal(t, 2, w)
+	require.Equal(t, 2, h)
+	require.Equal(t, src, data)
+
+	up := []byte{9, 8, 7, 6}
+	require.True(t, TextureUpdate(id, 1, 1, 1, 1, up, 0))
+	_, _, data, gen2, ok := TextureData(id)
+	require.True(t, ok)
+	require.Greater(t, gen2, gen)
+	require.Equal(t, up, data[(1*2+1)*4:(1*2+1)*4+4])
+
+	_, _, _, _, ok = TextureData(0)
+	require.False(t, ok)
+	_, _, _, _, ok = TextureData(id + 0x10000)
+	require.False(t, ok)
+}
+
+// meshSinkScene renders the same textured and untextured meshes directly
+// and through a SoftwareSink.
+func meshSinkScene(r *Raster, tex int) {
+	r.BeginFrame(64, 64)
+	r.FillRect(0, 0, 64, 64, [4]float32{0.05, 0.1, 0.15, 1})
+	white := uint32(0xFFFFFFFF)
+	half := uint32(0x80FFFFFF)
+	v := meshQuad(
+		MeshVertex{X: 4, Y: 4, U: 0, V: 0, Col: white},
+		MeshVertex{X: 36, Y: 4, U: 1, V: 0, Col: white},
+		MeshVertex{X: 36, Y: 36, U: 1, V: 1, Col: half},
+		MeshVertex{X: 4, Y: 36, U: 0, V: 1, Col: half},
+	)
+	idx := []uint16{0, 1, 2, 0, 2, 3}
+	r.Mesh(v, idx, tex, 0, nil, 0, 0)
+	r.Mesh(v, idx, tex, MeshNearest, nil, 20, 16)
+	r.Mesh(v, idx, 0, 0, nil, 40, 40)
+}
+
+// TestMeshSinkTextureParity requires the sink path to reproduce the CPU
+// mesh pixel for pixel, textured (bilinear and nearest) or untextured.
+func TestMeshSinkTextureParity(t *testing.T) {
+	resetRegistry()
+	defer resetRegistry()
+	rgba := []byte{
+		255, 0, 0, 255, 0, 255, 0, 200, 0, 0, 255, 128, 255, 255, 0, 64,
+		0, 255, 255, 255, 255, 0, 255, 160, 80, 160, 255, 96, 255, 128, 0, 32,
+	}
+	tex := TextureCreate(4, 2, rgba, 0)
+	require.NotZero(t, tex)
+
+	direct := NewRaster(64, 64)
+	meshSinkScene(direct, tex)
+
+	viaSink := NewRaster(64, 64)
+	ss := NewSoftwareSink(viaSink)
+	src := NewRaster(64, 64)
+	src.AttachSink(ss.Sink())
+	meshSinkScene(src, tex)
+	src.DetachSink()
+
+	// One 8-bit rounding step at most: both paths rasterize the same mesh,
+	// but the sink's background fill composites through the coverage
+	// accumulator.
+	bad, gross, maxd := diffFrames(direct.Pixels(), viaSink.Pixels())
+	t.Logf("mesh sink parity: %d differ by >3, %d by >64, max %d", bad, gross, maxd)
+	require.Zero(t, bad)
+	require.Zero(t, gross)
+	require.LessOrEqual(t, maxd, 2)
+	require.Equal(t, 2, ss.Stats().Meshes, "textured meshes use the Mesh extension")
+	require.Positive(t, ss.Stats().Triangles, "the untextured mesh stays a triangle list")
+	// The texture was sampled, not flat-filled: the nearest quad's top-left
+	// texel is red and the bilinear quad's lower half is alpha-blended.
+	require.Greater(t, int(px(viaSink, 26, 20)>>16&0xFF), 200, "nearest texel is red")
+	require.Less(t, int(px(viaSink, 26, 20)>>8&0xFF), 8, "nearest texel has no green")
+	require.NotEqual(t, viaSink.Pixels()[8*64+8], viaSink.Pixels()[30*64+8])
+}
+
+// TestMeshSinkScissor keeps the mesh box scissor through the textured path.
+func TestMeshSinkScissor(t *testing.T) {
+	resetRegistry()
+	defer resetRegistry()
+	tex := TextureCreate(1, 1, []byte{255, 255, 255, 255}, 0)
+	direct := NewRaster(40, 40)
+	viaSink := NewRaster(40, 40)
+	clip := &[4]float32{0, 0, 12, 40}
+	draw := func(r *Raster) {
+		r.BeginFrame(40, 40)
+		v := meshQuad(
+			MeshVertex{X: 4, Y: 4, U: 0, V: 0, Col: 0xFFFFFFFF},
+			MeshVertex{X: 34, Y: 4, U: 1, V: 0, Col: 0xFFFFFFFF},
+			MeshVertex{X: 34, Y: 34, U: 1, V: 1, Col: 0xFFFFFFFF},
+			MeshVertex{X: 4, Y: 34, U: 0, V: 1, Col: 0xFFFFFFFF},
+		)
+		r.Mesh(v, []uint16{0, 1, 2, 0, 2, 3}, tex, 0, clip, 4, 2)
+	}
+	draw(direct)
+	src := NewRaster(40, 40)
+	src.AttachSink(NewSoftwareSink(viaSink).Sink())
+	draw(src)
+	src.DetachSink()
+	require.Equal(t, direct.Pixels(), viaSink.Pixels())
+	require.Equal(t, uint32(0x00FFFFFF), px(viaSink, 12, 10))
+	require.Equal(t, uint32(0), px(viaSink, 21, 10), "the mesh clip bounds the draw")
+}

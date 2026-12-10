@@ -244,3 +244,65 @@ func abs(v int) int {
 	}
 	return v
 }
+
+// meshTextureScene draws one nearest, one linear and one untextured mesh,
+// plus a clipped mesh, through the shared sink contract.
+func meshTextureScene(s *gpu.Sink, tex int) {
+	s.BeginFrame(parityW, parityH)
+	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
+	v := []gpu.MeshVertex{
+		{X: 2, Y: 2, U: 0, V: 0, Col: 0xFFFFFFFF},
+		{X: 30, Y: 2, U: 1, V: 0, Col: 0xFFFFFFFF},
+		{X: 30, Y: 30, U: 1, V: 1, Col: 0x80FFFFFF},
+		{X: 2, Y: 30, U: 0, V: 1, Col: 0x80FFFFFF},
+	}
+	idx := []uint32{0, 1, 2, 0, 2, 3}
+	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 4)
+	s.Mesh(v, idx, tex, 0, 22, 20)
+	s.Mesh(v, idx, 0, 0, 40, 32)
+	s.Scissor(4, 34, 8, 20)
+	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
+	s.Scissor(0, 0, 0, 0)
+	s.EndFrame()
+}
+
+// meshTestTexture is a 4x2 pattern with per-texel alpha: red, green, blue,
+// yellow, cyan, magenta, purple and half-alpha red.
+func meshTestTexture() int {
+	return gpu.TextureCreate(4, 2, []byte{
+		255, 0, 0, 255, 0, 255, 0, 200, 0, 0, 255, 128, 255, 255, 0, 64,
+		0, 255, 255, 255, 255, 0, 255, 160, 80, 160, 255, 96, 255, 128, 0, 32,
+	}, 0)
+}
+
+// TestMeshTextureParity compares the textured mesh sink path with the
+// software raster: identical geometry, texture sampling and alpha.
+func TestMeshTextureParity(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	tex := meshTestTexture()
+	defer gpu.TextureFree(tex)
+
+	meshTextureScene(back.Sink(), tex)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	meshTextureScene(gpu.NewSoftwareSink(ref).Sink(), tex)
+	want := ref.Pixels()
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("mesh parity mean %.4f, %d/%d over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.0)
+	require.Less(t, float64(bad)/float64(len(got)), 0.06)
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("mesh strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	// Linear sampling interpolates premultiplied texels on the GPU and
+	// straight texels in software; alpha texels drift a little.
+	require.LessOrEqual(t, strictMax, 16)
+}

@@ -356,3 +356,36 @@ func TestSinkClipBecomesScissor(t *testing.T) {
 		require.Equal(t, [4]int{10, 5, 20, 10}, d.Scissor)
 	}
 }
+
+// TestBuilderMesh expands an indexed mesh into triangles with UVs and
+// premultiplied vertex colors, translated by the mesh offset.
+func TestBuilderMesh(t *testing.T) {
+	b := &Builder{}
+	b.Begin(32, 32)
+	v := []gpu.MeshVertex{
+		{X: 1, Y: 2, U: 0, V: 0, Col: 0xFF0000FF}, // red, AABBGGRR
+		{X: 9, Y: 2, U: 1, V: 0, Col: 0x8000FF00}, // green, half alpha
+		{X: 9, Y: 10, U: 1, V: 1, Col: 0xFFFFFFFF},
+		{X: 1, Y: 10, U: 0, V: 1, Col: 0xFFFFFFFF},
+	}
+	b.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, 0, 3, 4)
+	draws := b.Draws()
+	require.Len(t, draws, 1)
+	require.Equal(t, DrawTriangles, draws[0].Kind)
+	require.Equal(t, 0, draws[0].Texture)
+	require.Equal(t, 6, draws[0].Count)
+
+	verts := decodeVertices(t, b.Data())
+	require.Len(t, verts, 6)
+	require.InDelta(t, 4, verts[0].x, 1e-6)
+	require.InDelta(t, 6, verts[0].y, 1e-6)
+	require.InDelta(t, 0, verts[0].u, 1e-6)
+	require.InDelta(t, 1, verts[0].r, 1e-6)
+	require.InDelta(t, 1, verts[0].a, 1e-6)
+
+	require.InDelta(t, 12, verts[1].x, 1e-6)
+	require.InDelta(t, 1, verts[1].u, 1e-6)
+	require.InDelta(t, 0, verts[1].r, 1e-6)
+	require.InDelta(t, 128.0/255.0, verts[1].g, 1e-6, "half alpha is premultiplied")
+	require.InDelta(t, 128.0/255.0, verts[1].a, 1e-6)
+}

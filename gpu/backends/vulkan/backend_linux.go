@@ -107,6 +107,8 @@ type Backend struct {
 	slotsDirty bool
 	images     map[imageKey]int
 	imageKeys  []imageKey
+	meshes     map[meshKey]*meshEntry
+	meshOrder  []meshKey
 	blank      *texture
 
 	texts     map[textKey]*textEntry
@@ -161,6 +163,18 @@ type imageKey struct {
 	nearest bool
 }
 
+// meshKey identifies a cached gpu texture at one sampling mode.
+type meshKey struct {
+	id      int
+	nearest bool
+}
+
+// meshEntry is an uploaded mesh texture and the generation it came from.
+type meshEntry struct {
+	slot int
+	gen  uint32
+}
+
 // New creates a headless Vulkan backend with the default config.
 func New() (*Backend, error) { return NewWithConfig(Config{}) }
 
@@ -175,7 +189,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		return nil, err
 	}
 	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{},
-		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
+		meshes: map[meshKey]*meshEntry{}, texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
 		targetFmt: vkFormatRGBA8UNorm, vboMin: cfg.VertexBytes}
 	ok := false
 	defer func() {
@@ -842,6 +856,7 @@ func (b *Backend) initSink() {
 		Points:     b.batch.Points,
 		Font:       b.batch.SetFont,
 		Image:      b.drawImage,
+		Mesh:       b.drawMesh,
 		EndFrame:   b.endFrame,
 	}
 	if b.textAvail {
@@ -1460,6 +1475,62 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
 }
 
+// drawMesh draws an indexed mesh, uploading its gpu texture on first use
+// and on every update generation.
+func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+	if b.closed || b.err != nil || len(vtx) == 0 || len(idx) < 3 {
+		return
+	}
+	slot := webgl.BlankTexture
+	if tex != 0 {
+		if s := b.meshSlot(tex, flags); s >= 0 {
+			slot = s
+		}
+	}
+	b.batch.Mesh(vtx, idx, slot, ox, oy)
+}
+
+func (b *Backend) meshSlot(id, flags int) int {
+	w, h, data, gen, ok := gpu.TextureData(id)
+	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+		return -1
+	}
+	nearest := flags&gpu.MeshNearest != 0
+	k := meshKey{id: id, nearest: nearest}
+	if e := b.meshes[k]; e != nil {
+		if t := b.textures[e.slot]; t != nil && e.gen != gen {
+			b.markDirty(t, webgl.PremultiplyRGBA(data))
+			e.gen = gen
+		}
+		return e.slot
+	}
+	t, err := b.newTexture(w, h, nearest)
+	if err != nil {
+		b.err = err
+		return -1
+	}
+	b.markDirty(t, webgl.PremultiplyRGBA(data))
+	e := &meshEntry{slot: b.addTexture(t), gen: gen}
+	b.meshes[k] = e
+	b.meshOrder = append(b.meshOrder, k)
+	if len(b.meshOrder) > b.maxTex {
+		b.evictMesh()
+	}
+	return e.slot
+}
+
+func (b *Backend) evictMesh() {
+	if len(b.meshOrder) == 0 {
+		return
+	}
+	k := b.meshOrder[0]
+	b.meshOrder = b.meshOrder[1:]
+	if e := b.meshes[k]; e != nil {
+		delete(b.meshes, k)
+		b.retire(e.slot)
+	}
+}
+
 // drawText uploads the software glyph atlas mask as a premultiplied texture.
 func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
 	if b.closed || b.err != nil || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
@@ -1566,6 +1637,11 @@ func (b *Backend) compactTextures() {
 		b.images[k] = remap[slot]
 	}
 	for _, e := range b.texts {
+		if remap[e.slot] >= 0 {
+			e.slot = remap[e.slot]
+		}
+	}
+	for _, e := range b.meshes {
 		if remap[e.slot] >= 0 {
 			e.slot = remap[e.slot]
 		}
@@ -2215,6 +2291,7 @@ func (b *Backend) dispose() {
 	}
 	b.textures = nil
 	b.images = nil
+	b.meshes = nil
 	b.texts = nil
 	b.sink = gpu.Sink{}
 }

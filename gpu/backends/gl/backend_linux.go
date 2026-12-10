@@ -47,6 +47,9 @@ type Backend struct {
 	images     map[imageKey]*imageEntry
 	imageOrder []imageKey
 
+	meshes    map[meshKey]*meshEntry
+	meshOrder []meshKey
+
 	texts     map[textKey]*textEntry
 	textOrder []textKey
 	textAvail bool
@@ -84,6 +87,17 @@ type textKey struct {
 	text   string
 }
 
+type meshKey struct {
+	id      int
+	nearest bool
+}
+
+type meshEntry struct {
+	tex  uint32
+	slot int
+	gen  uint32
+}
+
 type textEntry struct {
 	tex  uint32
 	slot int
@@ -118,6 +132,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		egl:         egl,
 		gl:          gl,
 		images:      map[imageKey]*imageEntry{},
+		meshes:      map[meshKey]*meshEntry{},
 		texts:       map[textKey]*textEntry{},
 		textAvail:   !cfg.NoText,
 		maxTextures: cfg.MaxTextures,
@@ -198,6 +213,7 @@ func (b *Backend) initSink() {
 		Points:     b.batch.Points,
 		Font:       b.batch.SetFont,
 		Image:      b.drawImage,
+		Mesh:       b.drawMesh,
 		EndFrame:   b.endFrame,
 	}
 	if b.textAvail {
@@ -551,6 +567,58 @@ func (b *Backend) evictImage() {
 	}
 }
 
+// drawMesh draws an indexed mesh, uploading its gpu texture on first use
+// and on every update generation.
+func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+	if b.closed || len(vtx) == 0 || len(idx) < 3 {
+		return
+	}
+	slot := webgl.BlankTexture
+	if tex != 0 {
+		if s := b.meshSlot(tex, flags); s >= 0 {
+			slot = s
+		}
+	}
+	b.batch.Mesh(vtx, idx, slot, ox, oy)
+}
+
+func (b *Backend) meshSlot(id, flags int) int {
+	w, h, data, gen, ok := gpu.TextureData(id)
+	if !ok || w <= 0 || h <= 0 || w > b.maxTex || h > b.maxTex {
+		return -1
+	}
+	nearest := flags&gpu.MeshNearest != 0
+	k := meshKey{id: id, nearest: nearest}
+	if e := b.meshes[k]; e != nil {
+		if e.gen != gen {
+			b.uploadRGBA(e.tex, webgl.PremultiplyRGBA(data), w, h)
+			e.gen = gen
+		}
+		return e.slot
+	}
+	tex := b.newTexture(nearest)
+	b.uploadRGBA(tex, webgl.PremultiplyRGBA(data), w, h)
+	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
+	b.meshes[k] = e
+	b.meshOrder = append(b.meshOrder, k)
+	if len(b.meshOrder) > b.maxTextures {
+		b.evictMesh()
+	}
+	return e.slot
+}
+
+func (b *Backend) evictMesh() {
+	if len(b.meshOrder) == 0 {
+		return
+	}
+	k := b.meshOrder[0]
+	b.meshOrder = b.meshOrder[1:]
+	if e := b.meshes[k]; e != nil {
+		delete(b.meshes, k)
+		b.release(e.tex, e.slot)
+	}
+}
+
 // pixmapPtr is the pixel slice identity for an uncached pixmap.
 func pixmapPtr(img *gpu.Pixmap) uintptr {
 	if len(img.PX) > 0 {
@@ -803,6 +871,7 @@ func (b *Backend) dispose() {
 	b.textures = nil
 	b.pending = nil
 	b.images = nil
+	b.meshes = nil
 	b.texts = nil
 	b.sink = gpu.Sink{}
 }
