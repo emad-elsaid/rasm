@@ -31,6 +31,16 @@ var (
 	ErrNoVersion = errors.New("vulkan: device needs Vulkan 1.3")
 	// ErrShortBuffer means the readback destination is too small.
 	ErrShortBuffer = errors.New("vulkan: readback buffer too small")
+	// ErrNoSurface means the instance lacks VK_KHR_surface or the platform
+	// surface extension, so no window can be presented.
+	ErrNoSurface = errors.New("vulkan: no window surface support")
+	// ErrNoWindowSurface means no window surface is attached.
+	ErrNoWindowSurface = errors.New("vulkan: no window surface")
+	// ErrNoPresent means VK_KHR_swapchain is unavailable or no queue
+	// family can present to the surface.
+	ErrNoPresent = errors.New("vulkan: no present support")
+	// ErrPresent means vkQueuePresentKHR failed.
+	ErrPresent = errors.New("vulkan: cannot present")
 )
 
 // Config presizes the offscreen target and bounds the texture caches.
@@ -39,13 +49,38 @@ type Config struct {
 	// Width and Height size the offscreen target before the first frame.
 	Width, Height int
 
-	// MaxTextures bounds the image texture cache. Zero uses
+	// NoText disables the software-glyph text path. Capabilities.Text is
+	// then false and the Text callback stays nil, so the stream skips text
+	// instead of silently dropping it.
+	NoText bool
+
+	// MaxTextures bounds each texture cache (images, text). Zero uses
 	// defaultMaxTextures.
 	MaxTextures int
+
+	// VertexBytes presizes the mapped vertex buffer so a steady frame does
+	// not reallocate it mid-stream. Zero uses defaultVertexBytes; a frame
+	// that outgrows it grows the buffer once.
+	VertexBytes int
+
+	// Validation enables VK_LAYER_KHRONOS_validation when the loader has it,
+	// with a debug-utils messenger on stderr. Absent layer: skipped quietly.
+	Validation bool
+
+	// Display is an Xlib Display* and Window is the window id on that
+	// display. When Display is non-zero the instance enables VK_KHR_surface
+	// and VK_KHR_xlib_surface, creates a surface for Window and Present
+	// blits the last frame into a VK_KHR_swapchain image. Zero keeps the
+	// backend headless and Present reports ErrNoWindowSurface.
+	Display uintptr
+	Window  uintptr
 }
 
 // defaultMaxTextures caps the cached image textures.
 const defaultMaxTextures = 256
+
+// defaultVertexBytes presizes the mapped vertex buffer (32k vertices).
+const defaultVertexBytes = 1 << 20
 
 // Info identifies the live Vulkan device and what it was able to open.
 type Info struct {
@@ -55,11 +90,16 @@ type Info struct {
 	VendorID        uint32
 	QueueFamily     uint32
 	HeadlessSurface bool
+	// Surface is true when a VK_KHR_xlib_surface is attached and Present
+	// can reach a window.
+	Surface bool
+	// Validation is true when VK_LAYER_KHRONOS_validation was enabled.
+	Validation bool
 }
 
 // String renders the device line used by demos and test logs.
 func (i Info) String() string {
-	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v",
+	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v surface %v validation %v",
 		i.APIVersion>>22, i.APIVersion>>12&0x3FF, i.APIVersion&0xFFF,
-		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface)
+		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
 }

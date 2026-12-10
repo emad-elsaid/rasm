@@ -1,6 +1,7 @@
 //go:build linux
 
-// The opt-in EGL-on-X11 presentation path: BUI_GPU=gl or SetGPU(true).
+// The opt-in GPU presentation path: BUI_GPU=gl (EGL-on-X11) or
+// BUI_GPU=vulkan (VK_KHR_xlib_surface + VK_KHR_swapchain).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package x11
@@ -13,12 +14,15 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
+	"github.com/jezek/xgb/xproto"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 )
 
-// gpuEnv is the opt-in switch: BUI_GPU=gl asks every new window for the GL
-// presenter. Software stays the default.
+// gpuEnv is the opt-in switch: BUI_GPU=gl or vulkan asks every new window for
+// that presenter. Software stays the default.
 const gpuEnv = "BUI_GPU"
 
 var (
@@ -77,10 +81,19 @@ func closeXDisplay(dpy uintptr) {
 	}
 }
 
-// gpuRequested is the environment opt-in.
-func gpuRequested() bool {
-	return strings.EqualFold(os.Getenv(gpuEnv), "gl")
+// gpuKind is the environment opt-in: "gl", "vulkan" or "".
+func gpuKind() string {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(gpuEnv))) {
+	case "gl":
+		return "gl"
+	case "vulkan", "vk":
+		return "vulkan"
+	}
+	return ""
 }
+
+// gpuRequested is the environment opt-in.
+func gpuRequested() bool { return gpuKind() != "" }
 
 // syncGPU reconciles the requested presenter with the window's state. It
 // must run on the goroutine that renders: the GL context is current on that
@@ -89,7 +102,7 @@ func (w *Window) syncGPU() {
 	w.mu.Lock()
 	want := w.gpuWanted && !w.closed && w.xid != 0 && w.depth != 32
 	xid := w.xid
-	active := w.glBack != nil
+	active := w.glBack != nil || w.vkBack != nil
 	glXid := w.glXid
 	w.mu.Unlock()
 	if active && (!want || glXid != xid) {
@@ -109,15 +122,16 @@ func (w *Window) syncGPU() {
 	}
 }
 
-// gpuSetup creates the X11 EGL presenter and attaches its sink to the
+// gpuSetup creates the requested GPU presenter and attaches its sink to the
 // window raster. The caller is the render goroutine.
 func (w *Window) gpuSetup() error {
 	w.mu.Lock()
-	if w.glBack != nil {
+	if w.glBack != nil || w.vkBack != nil {
 		w.mu.Unlock()
 		return nil
 	}
 	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
+	api := w.gpuAPI
 	visual := uint32(0)
 	if w.screen != nil {
 		visual = uint32(w.screen.RootVisual)
@@ -133,6 +147,20 @@ func (w *Window) gpuSetup() error {
 	if depth == 32 {
 		return fmt.Errorf("%w: transparent windows stay on software", ErrNoGLPresenter)
 	}
+	if api == "" {
+		api = gpuKind()
+	}
+	switch api {
+	case "gl":
+		return w.setupGL(xid, ww, hh, visual, r)
+	case "vulkan":
+		return w.setupVulkan(xid, ww, hh, r)
+	}
+	return fmt.Errorf("%w: BUI_GPU is not gl or vulkan", ErrNoGLPresenter)
+}
+
+// setupGL creates the EGL-on-X11 presenter for the window.
+func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Raster) error {
 	dpy, err := openXDisplay()
 	if err != nil {
 		return err
@@ -161,14 +189,45 @@ func (w *Window) gpuSetup() error {
 	return nil
 }
 
-// gpuTeardown detaches the sink, destroys the surface and closes the
-// context. The software raster takes over on the next frame.
+// setupVulkan creates the Vulkan presenter with an Xlib surface on the
+// window's display; Present blits each frame into a swapchain image.
+func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error {
+	dpy, err := openXDisplay()
+	if err != nil {
+		return err
+	}
+	back, err := vulkan.NewWithConfig(vulkan.Config{
+		Display: dpy, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
+	})
+	if err != nil {
+		closeXDisplay(dpy)
+		return err
+	}
+	if !back.SurfaceAttached() {
+		back.Close()
+		closeXDisplay(dpy)
+		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
+	}
+	w.mu.Lock()
+	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
+	w.gpuErr = nil
+	w.mu.Unlock()
+	r.AttachSink(back.Sink())
+	r.Invalidate()
+	if os.Getenv("BUI_X11_DEBUG") != "" {
+		fmt.Fprintf(os.Stderr, "bui x11: Vulkan presenter %s\n", back.Info())
+	}
+	return nil
+}
+
+// gpuTeardown detaches the sink, destroys the surface/swapchain and closes
+// the display. The software raster takes over on the next frame.
 func (w *Window) gpuTeardown() {
 	w.mu.Lock()
-	back, dpy := w.glBack, w.glDpy
-	w.glBack, w.glDpy, w.glXid = nil, 0, 0
+	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
+	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, 0, 0
 	w.mu.Unlock()
-	if back == nil && dpy == 0 {
+	if back == nil && vk == nil && dpy == 0 {
 		return
 	}
 	if w.raster != nil {
@@ -178,6 +237,9 @@ func (w *Window) gpuTeardown() {
 	if back != nil {
 		back.Detach()
 		back.Close()
+	}
+	if vk != nil {
+		vk.Close()
 	}
 	closeXDisplay(dpy)
 }

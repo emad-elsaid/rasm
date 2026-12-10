@@ -1,7 +1,7 @@
 //go:build linux && !js
 
-// Vulkan ABI subset: the enums, structs and sizes the headless presenter
-// needs. Field order and types mirror vulkan_core.h so Go's layout rules
+// Vulkan ABI subset: the enums, structs and sizes the presenter needs.
+// Field order and types mirror vulkan_core.h so Go's layout rules
 // give the same offsets; size_test.go pins every struct.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,54 +11,65 @@ import "unsafe"
 
 // VkStructureType values, in header order.
 const (
-	stApplicationInfo               = 0
-	stInstanceCreateInfo            = 1
-	stDeviceQueueCreateInfo         = 2
-	stDeviceCreateInfo              = 3
-	stSubmitInfo                    = 4
-	stMemoryAllocateInfo            = 5
-	stFenceCreateInfo               = 8
-	stBufferCreateInfo              = 12
-	stImageCreateInfo               = 14
-	stImageViewCreateInfo           = 15
-	stShaderModuleCreateInfo        = 16
-	stBufferImageCopy               = 17
-	stPipelineShaderStageCreateInfo = 18
-	stPipelineVertexInputState      = 19
-	stPipelineInputAssemblyState    = 20
-	stPipelineViewportState         = 22
-	stPipelineRasterizationState    = 23
-	stPipelineMultisampleState      = 24
-	stPipelineColorBlendState       = 26
-	stPipelineDynamicState          = 27
-	stGraphicsPipelineCreateInfo    = 28
-	stPipelineLayoutCreateInfo      = 30
-	stSamplerCreateInfo             = 31
-	stDescriptorSetLayoutCreateInfo = 32
-	stDescriptorPoolCreateInfo      = 33
-	stDescriptorSetAllocateInfo     = 34
-	stWriteDescriptorSet            = 35
-	stFramebufferCreateInfo         = 37
-	stRenderPassCreateInfo          = 38
-	stCommandPoolCreateInfo         = 39
-	stCommandBufferAllocateInfo     = 40
-	stCommandBufferBeginInfo        = 42
-	stRenderPassBeginInfo           = 43
-	stImageMemoryBarrier            = 46
-	stHeadlessSurfaceCreateInfoEXT  = 1000257000
-	stCopyImageToBufferInfo2        = 1000266001
-	stCopyBufferToImageInfo2        = 1000266002
-	stBufferImageCopy2              = 1000266008
+	stApplicationInfo                  = 0
+	stInstanceCreateInfo               = 1
+	stDeviceQueueCreateInfo            = 2
+	stDeviceCreateInfo                 = 3
+	stSubmitInfo                       = 4
+	stMemoryAllocateInfo               = 5
+	stFenceCreateInfo                  = 8
+	stBufferCreateInfo                 = 12
+	stImageCreateInfo                  = 14
+	stImageViewCreateInfo              = 15
+	stShaderModuleCreateInfo           = 16
+	stBufferImageCopy                  = 17
+	stPipelineShaderStageCreateInfo    = 18
+	stPipelineVertexInputState         = 19
+	stPipelineInputAssemblyState       = 20
+	stPipelineViewportState            = 22
+	stPipelineRasterizationState       = 23
+	stPipelineMultisampleState         = 24
+	stPipelineColorBlendState          = 26
+	stPipelineDynamicState             = 27
+	stGraphicsPipelineCreateInfo       = 28
+	stPipelineLayoutCreateInfo         = 30
+	stSamplerCreateInfo                = 31
+	stDescriptorSetLayoutCreateInfo    = 32
+	stDescriptorPoolCreateInfo         = 33
+	stDescriptorSetAllocateInfo        = 34
+	stWriteDescriptorSet               = 35
+	stFramebufferCreateInfo            = 37
+	stRenderPassCreateInfo             = 38
+	stCommandPoolCreateInfo            = 39
+	stCommandBufferAllocateInfo        = 40
+	stCommandBufferBeginInfo           = 42
+	stRenderPassBeginInfo              = 43
+	stImageMemoryBarrier               = 46
+	stHeadlessSurfaceCreateInfoEXT     = 1000257000
+	stCopyImageToBufferInfo2           = 1000266001
+	stCopyBufferToImageInfo2           = 1000266002
+	stBufferImageCopy2                 = 1000266008
+	stCopyImageInfo2                   = 1000266000
+	stBlitImageInfo2                   = 1000266003
+	stImageCopy2                       = 1000266004
+	stImageBlit2                       = 1000266005
+	stXlibSurfaceCreateInfoKHR         = 1000004000
+	stSwapchainCreateInfoKHR           = 1000001000
+	stPresentInfoKHR                   = 1000001001
+	stSemaphoreCreateInfo              = 9
+	stDebugUtilsMessengerCreateInfoEXT = 1000128004
 )
 
 // Formats, layouts and flags.
 const (
 	vkFormatRGBA8UNorm = 37
+	vkFormatBGRA8UNorm = 44
 
-	vkImageTilingOptimal   = 0
-	vkImageType2D          = 1
-	vkImageViewType2D      = 1
-	vkSharingModeExclusive = 0
+	vkImageTilingOptimal    = 0
+	vkImageType2D           = 1
+	vkImageViewType2D       = 1
+	vkSharingModeExclusive  = 0
+	vkSharingModeConcurrent = 1
 
 	vkImageUsageTransferSrc     = 0x0001
 	vkImageUsageTransferDst     = 0x0002
@@ -70,6 +81,12 @@ const (
 	vkImageLayoutShaderReadOnly  = 5
 	vkImageLayoutTransferSrc     = 6
 	vkImageLayoutTransferDst     = 7
+	vkImageLayoutPresentSrc      = 1000001002
+
+	vkCompositeAlphaOpaque    = 0x00000001
+	vkCompositeAlphaInherit   = 0x00000008
+	vkPresentModeFifo         = 2
+	vkColorSpaceSRGBNonlinear = 0
 
 	vkImageAspectColor     = 0x0001
 	vkSampleCount1         = 0x0001
@@ -112,9 +129,22 @@ const (
 	vkSamplerMipmapNearest               = 0
 	vkSamplerAddressClampToEdge          = 2
 
-	vkPipelineStageAllCommands = 0x00010000
-	vkAccessMemoryRead         = 0x00020000
-	vkAccessMemoryWrite        = 0x00010000
+	vkPipelineStageAllCommands  = 0x00010000
+	vkPipelineStageBottomOfPipe = 0x00002000
+	vkAccessMemoryRead          = 0x00008000
+	vkAccessMemoryWrite         = 0x00010000
+	vkAccessTransferWrite       = 0x00001000
+
+	vkSuccess           = 0
+	vkSuboptimal        = 1000001003
+	vkErrorOutOfDate    = -1000001004
+	vkQueueFamilyIgnore = 0xFFFFFFFF
+
+	debugSeverityError   = 0x00001000
+	debugSeverityWarning = 0x00000100
+	debugTypeGeneral     = 0x00000001
+	debugTypeValidation  = 0x00000002
+	debugTypePerformance = 0x00000004
 )
 
 // Vulkan structs. Field order and types mirror the headers; unused slots
@@ -143,6 +173,35 @@ type instanceCreateInfo struct {
 type extensionProperties struct {
 	Name     [256]byte
 	SpecVers uint32
+}
+
+type layerProperties struct {
+	LayerName             [256]byte
+	SpecVersion           uint32
+	ImplementationVersion uint32
+	Description           [256]byte
+}
+
+// debugUtilsMessengerCreateInfoEXT is the VK_EXT_debug_utils messenger.
+type debugUtilsMessengerCreateInfoEXT struct {
+	SType           uint32
+	PNext           unsafe.Pointer
+	Flags           uint32
+	MessageSeverity uint32
+	MessageType     uint32
+	PfnCallback     uintptr
+	PUserData       unsafe.Pointer
+}
+
+// debugCallbackData is the callback data prefix up to pMessage; the full
+// struct continues with labels and objects, which the printer ignores.
+type debugCallbackData struct {
+	SType      uint32
+	PNext      unsafe.Pointer
+	Flags      uint32
+	PMessageID *byte
+	MessageID  int32
+	PMessage   *byte
 }
 
 type physicalDeviceProperties struct {
@@ -737,4 +796,113 @@ type headlessSurfaceCreateInfoEXT struct {
 	SType uint32
 	PNext unsafe.Pointer
 	Flags uint32
+}
+
+// xlibSurfaceCreateInfoKHR wraps an Xlib Display* and Window.
+type xlibSurfaceCreateInfoKHR struct {
+	SType  uint32
+	PNext  unsafe.Pointer
+	Flags  uint32
+	Dpy    uintptr
+	Window uintptr
+}
+
+type surfaceCapabilities struct {
+	MinImageCount           uint32
+	MaxImageCount           uint32
+	CurrentExtent           extent2D
+	MinImageExtent          extent2D
+	MaxImageExtent          extent2D
+	MaxImageArrayLayers     uint32
+	SupportedTransforms     uint32
+	CurrentTransform        uint32
+	SupportedCompositeAlpha uint32
+	SupportedUsageFlags     uint32
+}
+
+type surfaceFormat struct {
+	Format     uint32
+	ColorSpace uint32
+}
+
+type swapchainCreateInfo struct {
+	SType                 uint32
+	PNext                 unsafe.Pointer
+	Flags                 uint32
+	Surface               uint64
+	MinImageCount         uint32
+	ImageFormat           uint32
+	ImageColorSpace       uint32
+	ImageExtent           extent2D
+	ImageArrayLayers      uint32
+	ImageUsage            uint32
+	ImageSharingMode      uint32
+	QueueFamilyIndexCount uint32
+	PQueueFamilyIndices   *uint32
+	PreTransform          uint32
+	CompositeAlpha        uint32
+	PresentMode           uint32
+	Clipped               uint32
+	OldSwapchain          uint64
+}
+
+type presentInfo struct {
+	SType              uint32
+	PNext              unsafe.Pointer
+	WaitSemaphoreCount uint32
+	PWaitSemaphores    *uint64
+	SwapchainCount     uint32
+	PSwapchains        *uint64
+	PImageIndices      *uint32
+	PResults           *int32
+}
+
+type semaphoreCreateInfo struct {
+	SType uint32
+	PNext unsafe.Pointer
+	Flags uint32
+}
+
+// imageCopy2 is one VkImageCopy2 region.
+type imageCopy2 struct {
+	SType          uint32
+	PNext          unsafe.Pointer
+	SrcSubresource imageSubresourceLayers
+	SrcOffset      offset3D
+	DstSubresource imageSubresourceLayers
+	DstOffset      offset3D
+	Extent         extent3D
+}
+
+type copyImageInfo2 struct {
+	SType          uint32
+	PNext          unsafe.Pointer
+	SrcImage       uint64
+	SrcImageLayout uint32
+	DstImage       uint64
+	DstImageLayout uint32
+	RegionCount    uint32
+	PRegions       *imageCopy2
+}
+
+// imageBlit2 is one VkImageBlit2 region.
+type imageBlit2 struct {
+	SType          uint32
+	PNext          unsafe.Pointer
+	SrcSubresource imageSubresourceLayers
+	SrcOffsets     [2]offset3D
+	DstSubresource imageSubresourceLayers
+	DstOffsets     [2]offset3D
+}
+
+type blitImageInfo2 struct {
+	SType          uint32
+	PNext          unsafe.Pointer
+	SrcImage       uint64
+	SrcImageLayout uint32
+	DstImage       uint64
+	DstImageLayout uint32
+	RegionCount    uint32
+	PRegions       *imageBlit2
+	Filter         uint32
 }

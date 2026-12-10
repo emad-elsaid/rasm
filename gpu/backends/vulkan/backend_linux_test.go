@@ -48,6 +48,8 @@ func parityScene(s *gpu.Sink) {
 	s.Image(30, 36, 8, 8, img, nil, 1, gpu.ImageNearest)
 	s.Image(40, 38, 8, 8, img, nil, 0.5, gpu.ImageNearest)
 
+	// fractional pen: the software path rounds, the atlas path snaps to match.
+	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
 	s.EndFrame()
 }
 
@@ -62,7 +64,8 @@ func TestHeadlessParity(t *testing.T) {
 	require.True(t, back.Capabilities().Triangles)
 	require.True(t, back.Capabilities().Lines)
 	require.True(t, back.Capabilities().Points)
-	require.False(t, back.Capabilities().Text, "text stays on the software path")
+	require.True(t, back.Capabilities().Text, "the software glyph atlas is built in")
+	require.NotNil(t, back.Sink().Text)
 
 	parityScene(back.Sink())
 	got := make([]uint32, parityW*parityH)
@@ -119,6 +122,76 @@ func TestHeadlessParity(t *testing.T) {
 	require.Greater(t, vkN, 30)
 	require.Greater(t, swN, 30)
 	require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
+
+	// The glyph run must actually land, and land where the software pen put it.
+	vkText, swText := countBright(got, parityW, 4, 52, 44, 64), countBright(want, parityW, 4, 52, 44, 64)
+	t.Logf("text coverage vk=%d sw=%d", vkText, swText)
+	require.Greater(t, swText, 20, "software text reference coverage")
+	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
+}
+
+// TestNoTextCapability checks the honest text flag without pixels; a device
+// failure still skips like the parity test.
+func TestNoTextCapability(t *testing.T) {
+	back, err := NewWithConfig(Config{NoText: true})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	require.False(t, back.Capabilities().Text)
+	require.Nil(t, back.Sink().Text, "no text callback when text is off")
+}
+
+// TestValidationOptIn enables the optional validation layer: with the layer
+// installed the instance reports it and renders; without it the request is
+// skipped, not an error.
+func TestValidationOptIn(t *testing.T) {
+	back, err := NewWithConfig(Config{Validation: true})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	if !back.Info().Validation {
+		t.Skip("VK_LAYER_KHRONOS_validation is not installed")
+	}
+	parityScene(back.Sink())
+	px := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(px))
+	require.Greater(t, countNear(px, 0xFFFF00, 8), 12, "validated frame draws")
+}
+
+// TestTextureCacheChurn pushes more distinct pixmaps and text runs than the
+// cache holds, so eviction runs mid-frame and the descriptor pool must keep
+// handing out sets until the frame's fence frees them.
+func TestTextureCacheChurn(t *testing.T) {
+	back, err := NewWithConfig(Config{MaxTextures: 4})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	for frame := 0; frame < 6; frame++ {
+		s := back.Sink()
+		s.BeginFrame(64, 64)
+		s.ClearRect(0, 0, 64, 64, [4]float32{0, 0, 0, 1})
+		for i := 0; i < 8; i++ {
+			img := &gpu.Pixmap{W: 1, H: 1, PX: []uint32{0xFF000000 | uint32(i*24)<<16}}
+			s.Image(float32(2+i*7), 4, 6, 6, img, nil, 1, gpu.ImageNearest)
+		}
+		for i := 0; i < 8; i++ {
+			s.Text(float32(2+i*6), 32, "t"+string(rune('0'+i)), 8, [4]float32{1, 1, 1, 1})
+		}
+		s.EndFrame()
+		px := make([]uint32, 64*64)
+		require.NoError(t, back.ReadFrame(px))
+		require.Greater(t, countBright(px, 64, 0, 26, 64, 44), 8, "frame %d text", frame)
+		// every pixmap keeps its own colour even after its slot retires
+		for i := 0; i < 8; i++ {
+			require.Equal(t, uint32(i*24)<<16, px[6*64+4+i*7]&0xFFFFFF,
+				"frame %d image %d", frame, i)
+		}
+	}
+	// retired slots are compacted at the next frame, not accumulated
+	require.Less(t, len(back.textures), 64, "slot array stays bounded")
 }
 
 // TestFramesResize renders frames of different sizes through one backend:
@@ -216,6 +289,19 @@ func TestStructSizes(t *testing.T) {
 		{"VkDescriptorImageInfo", unsafe.Sizeof(descriptorImageInfo{}), 24},
 		{"VkWriteDescriptorSet", unsafe.Sizeof(writeDescriptorSet{}), 64},
 		{"VkHeadlessSurfaceCreateInfoEXT", unsafe.Sizeof(headlessSurfaceCreateInfoEXT{}), 24},
+		{"VkXlibSurfaceCreateInfoKHR", unsafe.Sizeof(xlibSurfaceCreateInfoKHR{}), 40},
+		{"VkSurfaceCapabilitiesKHR", unsafe.Sizeof(surfaceCapabilities{}), 52},
+		{"VkSurfaceFormatKHR", unsafe.Sizeof(surfaceFormat{}), 8},
+		{"VkSwapchainCreateInfoKHR", unsafe.Sizeof(swapchainCreateInfo{}), 104},
+		{"VkPresentInfoKHR", unsafe.Sizeof(presentInfo{}), 64},
+		{"VkSemaphoreCreateInfo", unsafe.Sizeof(semaphoreCreateInfo{}), 24},
+		{"VkImageCopy2", unsafe.Sizeof(imageCopy2{}), 88},
+		{"VkCopyImageInfo2", unsafe.Sizeof(copyImageInfo2{}), 56},
+		{"VkImageBlit2", unsafe.Sizeof(imageBlit2{}), 96},
+		{"VkBlitImageInfo2", unsafe.Sizeof(blitImageInfo2{}), 64},
+		{"VkLayerProperties", unsafe.Sizeof(layerProperties{}), 520},
+		{"VkDebugUtilsMessengerCreateInfoEXT", unsafe.Sizeof(debugUtilsMessengerCreateInfoEXT{}), 48},
+		{"VkDebugUtilsMessengerCallbackDataEXT", unsafe.Sizeof(debugCallbackData{}), 48},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -314,6 +400,20 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 			abs(int(v>>8&0xFF)-int(rgb>>8&0xFF)) <= tol &&
 			abs(int(v&0xFF)-int(rgb&0xFF)) <= tol {
 			n++
+		}
+	}
+	return n
+}
+
+// countBright counts pixels above mid-grey in a box.
+func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			v := px[y*w+x]
+			if v>>16&0xFF > 64 && v>>8&0xFF > 64 && v&0xFF > 64 {
+				n++
+			}
 		}
 	}
 	return n

@@ -9,10 +9,12 @@ package x11
 import (
 	"os"
 	"testing"
+	"time"
 
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +29,9 @@ func TestGPURequestedEnv(t *testing.T) {
 		{"GL", true},
 		{"gles", false},
 		{"1", false},
-		{"vulkan", false},
+		{"vulkan", true},
+		{"VK", true},
+		{"vulkan ", true},
 	}
 	for _, c := range cases {
 		t.Setenv(gpuEnv, c.value)
@@ -48,6 +52,7 @@ func TestGPUDefaultsToSoftware(t *testing.T) {
 
 func TestGPUUnavailableFallsBackToSoftware(t *testing.T) {
 	t.Setenv("DISPLAY", "")
+	t.Setenv(gpuEnv, "gl")
 	r := gpu.NewRaster(16, 16)
 	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 	require.ErrorIs(t, w.gpuSetup(), ErrNoXDisplay)
@@ -250,3 +255,119 @@ func distinctColors(px []uint32) int {
 }
 
 func channel(v uint32, shift int) int { return int(v >> shift & 0xFF) }
+
+func TestVulkanUnavailableFallsBackToSoftware(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	t.Setenv(gpuEnv, "vulkan")
+	r := gpu.NewRaster(16, 16)
+	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
+	require.ErrorIs(t, w.gpuSetup(), ErrNoXDisplay)
+	require.Nil(t, w.vkBack)
+	require.False(t, r.SinkAttached())
+}
+
+// TestLiveX11VulkanPresent renders one kit scene through the Vulkan sink into
+// a real X11 window, presents it, and compares the window content to the
+// software raster with the H1 tolerance; it resizes once and then closes the
+// backend to check the software fallback. One window, closed at once.
+func TestLiveX11VulkanPresent(t *testing.T) {
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Skip("no X11 display")
+	}
+	t.Setenv("BUI_UI_SCALE", "1")
+	t.Setenv(gpuEnv, "vulkan")
+	kit.SetAnimations(false)
+
+	win, err := NewWindow("bui-go Vulkan present", kit.NewContext(liveScene()), 96, 96)
+	require.NoError(t, err)
+	require.NotNil(t, win)
+	defer win.Free()
+	win.Show()
+	waitViewable(t, win)
+
+	win.SetGPU(true)
+	win.RenderNow()
+	if !win.GPU() {
+		t.Skipf("Vulkan-on-X11 unavailable: %v", win.GPUErr())
+	}
+	require.NoError(t, win.GPUErr())
+	require.True(t, win.raster.SinkAttached())
+	win.mu.Lock()
+	back := win.vkBack
+	win.mu.Unlock()
+	require.NotNil(t, back)
+	require.True(t, back.SurfaceAttached())
+
+	compareVK := func(what string) {
+		t.Helper()
+		ww, hh := win.GetSize()
+		fw, fh := back.FrameSize()
+		require.Equal(t, ww, fw, "%s frame width", what)
+		require.Equal(t, hh, fh, "%s frame height", what)
+
+		ref := gpu.NewRaster(ww, hh)
+		kit.NewContext(liveScene()).Render(ref, ww, hh, true)
+		want := ref.Pixels()
+
+		// the WSI copy reaches the window asynchronously: poll briefly.
+		var got []uint32
+		var mean float64
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			got = captureWindow(t, win, ww, hh)
+			mean, _ = frameDiff(got, want)
+			if mean < 2.2 || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+
+		count, worst := compareNonEdge(got, want, ww)
+		t.Logf("%s window %dx%d: edge-free pixels=%d worst channel diff=%d",
+			what, ww, hh, count, worst)
+		require.Greater(t, count, ww*hh*6/10, "%s: too few edge-free pixels", what)
+		require.LessOrEqual(t, worst, 4, "%s: edge-free pixels must match", what)
+
+		mean, bad := frameDiff(got, want)
+		t.Logf("%s mean channel diff %.4f, %d/%d pixels over tolerance",
+			what, mean, bad, ww*hh)
+		require.Less(t, mean, 2.2, "%s: mean RGB difference", what)
+		require.Less(t, float64(bad)/float64(ww*hh), 0.08, "%s: over-tolerance share", what)
+		require.Greater(t, distinctColors(got), 8, "%s: the window drew a real frame", what)
+
+		// the offscreen readback stays the reference and uses the target's
+		// byte order (BGRA on X11), so it must match the same raster too.
+		frame := make([]uint32, ww*hh)
+		require.NoError(t, back.ReadFrame(frame))
+		fmean, fbad := frameDiff(frame, want)
+		t.Logf("%s offscreen frame mean channel diff %.4f, %d/%d pixels over tolerance",
+			what, fmean, fbad, ww*hh)
+		require.Less(t, fmean, 2.2, "%s: offscreen mean RGB difference", what)
+		require.Less(t, float64(fbad)/float64(ww*hh), 0.08, "%s: offscreen over-tolerance share", what)
+	}
+	compareVK("first frame")
+
+	win.SetSize(120, 100)
+	win.sync()
+	win.RenderNow()
+	compareVK("resized frame")
+
+	// a closed presenter makes the next Present fail: the host drops the
+	// sink and renders the following frame with the software raster.
+	back.Close()
+	win.RenderNow()
+	require.False(t, win.GPU(), "a failed present falls back to software")
+	require.ErrorIs(t, win.GPUErr(), vulkan.ErrNoWindowSurface)
+	require.False(t, win.raster.SinkAttached())
+
+	win.RenderNow()
+	ww, hh := win.GetSize()
+	captured := captureWindow(t, win, ww, hh)
+	for i, v := range captured {
+		require.Equalf(t, win.raster.Pixels()[i]&0x00FFFFFF, v,
+			"software fallback pixel %d at %dx%d", i, ww, hh)
+	}
+
+	win.Close()
+	require.False(t, win.IsOpen())
+}
