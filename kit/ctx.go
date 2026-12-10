@@ -20,6 +20,7 @@ type Context struct {
 	Header   *Node
 	Host     Host
 	Registry *Registry   // classes for dynamic construction; default when nil
+	A11y     A11yBridge  // host accessibility publisher; nil disables it
 	On       func(Event) // context-level events: menu items, hotkeys
 	Tap      func(Event) // sees every event before dispatch (tests, tracing)
 	Events   bool        // false after Unbind: no delivery

@@ -234,6 +234,26 @@ func A11ySetTitle(ctx *Context, title string) {
 // A11yTree is BK_a11y_tree: build the context's tree now, its root first. The
 // slice and its strings are valid until the next call; focus is the focused
 // node's id. Both are zero while the reader is turned off (A11ySetWanted).
+// A11yBridge is the host's accessibility publisher.
+type A11yBridge interface {
+	Update(nodes []A11yNode, focus uint64)
+}
+
+// A11yBridgeFunc adapts a function to A11yBridge.
+type A11yBridgeFunc func(nodes []A11yNode, focus uint64)
+
+// Update runs f.
+func (f A11yBridgeFunc) Update(nodes []A11yNode, focus uint64) { f(nodes, focus) }
+
+// PublishA11y builds the tree and sends it to the context's bridge, if any.
+func (ctx *Context) PublishA11y(title string) {
+	if ctx == nil || ctx.A11y == nil {
+		return
+	}
+	nodes, focus := A11yTree(ctx, title)
+	ctx.A11y.Update(nodes, focus)
+}
+
 func A11yTree(ctx *Context, title string) (nodes []A11yNode, focus uint64) {
 	if ctx == nil {
 		return nil, 0

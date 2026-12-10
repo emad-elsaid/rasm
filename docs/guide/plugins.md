@@ -69,8 +69,13 @@ by the package-level constructors. `ui/widgets/badge` also exports
 
 `gpu.Backend` is the renderer contract: `Sink() *gpu.Sink` plus
 `Capabilities()`. `gpu.SoftwareSink` and `gpu/backends/recording.Recorder`
-implement it. `kit.Surface` is the presentation contract; `kit.Window` and
-`kit.NewHeadlessSurface` implement it.
+implement it. Text and images travel through the same Sink callbacks, so a
+backend advertises them in `Capabilities`.
+
+`kit.Surface` is the presentation contract; `kit.Window` and
+`kit.NewHeadlessSurface` implement it. `kit.Picker` is the file-dialog seam, and
+`Context.A11y` is the accessibility bridge published by
+`Context.PublishA11y`.
 
 ## Current limits
 

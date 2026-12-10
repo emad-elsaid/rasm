@@ -1008,6 +1008,22 @@ var ErrNoHost = errors.New("no window host")
 // FileDialog is BK_file_dialog: run a browser in its own window until it is
 // answered. count is -1 when no window host exists, 0 cancelled, or the
 // number of chosen paths.
+// FilePicker is the native or host-provided file dialog seam.
+type FilePicker interface {
+	Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) (paths []string, count int, err error)
+}
+
+// FilePickerFunc adapts a function to FilePicker.
+type FilePickerFunc func(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error)
+
+// Pick runs f.
+func (f FilePickerFunc) Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+	return f(title, mode, dir, file, filters, multiple)
+}
+
+// Picker is the process-wide file dialog implementation.
+var Picker FilePicker = FilePickerFunc(FileDialog)
+
 func FileDialog(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 	if !Supported() {
 		return nil, -1, ErrNoHost

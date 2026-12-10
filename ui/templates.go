@@ -295,7 +295,7 @@ func PathFieldBrowse(n *kit.Node) {
 		if h != nil && h.pathDir {
 			mode = kit.FBModeDirectory
 		}
-		paths, count, err := kit.FileDialog("", mode, "", "", nil, false)
+		paths, count, err := kit.Picker.Pick("", mode, "", "", nil, false)
 		if err == nil && count > 0 && len(paths) > 0 {
 			path = paths[0]
 		}

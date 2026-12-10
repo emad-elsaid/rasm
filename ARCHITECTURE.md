@@ -216,7 +216,7 @@ One line per difference: what changed, why.
 - **69** Screen events and queueing match.
 - **70** `AddFont` copies its bytes (C does too).
 
-- **96** Renderer and presentation are explicit seams. `gpu.Backend` is `Sink()` + `Capabilities()`, implemented by `SoftwareSink` and the recording backend. `kit.Surface` is `Size`/`Resize`/`Present`/`Close`, implemented by `Window` and `HeadlessSurface`. `ui.Opts.Apply` replaces the private options/motion application for plugins; `Context.Registry` and `App.Registry` carry a per-app class table without yet threading it through every `ui` constructor.
+- **96** Renderer, presentation and host services are explicit seams. `gpu.Backend` is `Sink()` + `Capabilities()`, implemented by `SoftwareSink` and the recording backend; text/images use the Sink callbacks. `kit.Surface` is `Size`/`Resize`/`Present`/`Close`, implemented by `Window` and `HeadlessSurface`. `kit.Picker` is the file-dialog seam; `Context.A11y`/`PublishA11y` is the accessibility bridge. `ui.Opts.Apply` replaces the private options/motion application for plugins; `Context.Registry` and `App.Registry` carry a per-app class table without yet threading it through every `ui` constructor.
 
 **I. Not porting (project decision)**
 
