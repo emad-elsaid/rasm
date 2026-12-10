@@ -1572,7 +1572,7 @@ func (w *Window) render(full bool) {
 	}
 	regions := w.ctx.Render(w.raster, ww, hh, full)
 	if regions != 0 || full {
-		w.present(full)
+		w.Present(nil, w.raster)
 	}
 	// The post-render bookkeeping runs even when nothing was presented: a
 	// requested or animated frame must keep the pump going (C render_window).
