@@ -9,6 +9,7 @@ import (
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"

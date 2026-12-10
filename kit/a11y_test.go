@@ -246,38 +246,6 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	require.Equal(t, 1, tabs.Current)
 }
 
-func TestA11yEnumSegmentsAndSelection(t *testing.T) {
-	ctx, root := a11yRig()
-	enum := NewNode("enum")
-	enum.Items.V = []string{"Low", "Mid", "High"}
-	enum.Value = 1
-	enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
-	root.Add(enum)
-
-	nodes, _ := A11yTree(ctx, "")
-	group := a11yByID(t, nodes, a11yKitID(enum))
-	require.Equal(t, uint16(RoleRadioGroup), group.Role)
-
-	for i, name := range enum.Items.V {
-		s := testRD.pickerEnumSegment(enum, i)
-		item := a11yByName(t, nodes, name)
-		require.Equal(t, uint16(RoleRadio), item.Role)
-		require.Equal(t, float32(s.Xmin), item.X)
-		require.Equal(t, float32(s.Ymin), item.Y)
-		require.Equal(t, float32(s.W()), item.W)
-		require.Equal(t, float32(s.H()), item.H)
-		require.NotZero(t, item.Flags&A11yCheckable)
-		if i == int(enum.Value) {
-			require.NotZero(t, item.Flags&A11yChecked)
-		}
-	}
-
-	high := a11yByName(t, nodes, "High")
-	require.Equal(t, a11yKitID(enum)|3, high.ID)
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: high.ID, Action: A11yClick}))
-	require.Equal(t, 2.0, enum.Value)
-}
-
 func TestA11yListAndTreeItems(t *testing.T) {
 	ctx, root := a11yRig()
 

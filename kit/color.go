@@ -9,6 +9,8 @@ package kit
 
 import (
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -50,6 +52,28 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 func hsvRGBA(h, s, v float32) [4]float32 {
 	r, g, b := hsvToRGB(h-FloorF(h), s, v)
 	return [4]float32{r, g, b, 1}
+}
+
+// ParseHex is bk_parse_hex: "#rrggbb" or "#rrggbbaa" over an alpha.
+func ParseHex(s string, alpha float32) ([4]float32, bool) {
+	s = strings.TrimLeft(s, " #")
+	if len(s) != 6 && len(s) != 8 {
+		return [4]float32{}, false
+	}
+	var v [4]uint32
+	v[3] = uint32(IRound(alpha * 255))
+	for i := 0; i < len(s)/2; i++ {
+		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
+		if err != nil {
+			return [4]float32{}, false
+		}
+		v[i] = uint32(u)
+	}
+	var out [4]float32
+	for k := 0; k < 4; k++ {
+		out[k] = float32(v[k]) / 255
+	}
+	return out, true
 }
 
 // -- the picker's data --------------------------------------------------
@@ -311,6 +335,10 @@ func newColorPicker(swatch *Node) *Node {
 	pickerSync(n)
 	return n
 }
+
+// NewColorPicker is the plugin seam for bk_picker_new: the popup a
+// swatch opens.
+func NewColorPicker(swatch *Node) *Node { return newColorPicker(swatch) }
 
 // cAtoi is atoi: leading spaces and sign, digits until the first other byte.
 func cAtoi(s string) int {
