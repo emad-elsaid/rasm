@@ -76,7 +76,7 @@ type PanelOpts struct {
 // Python Panel does.
 func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	n := kit.NewNode("panel")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetText(title)
 	if o.Category != "" {
 		n.SetCategory(o.Category)
@@ -165,7 +165,7 @@ type TabsOpts struct {
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 	n := kit.NewNode("tabs")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	titles := make([]string, len(pages))
 	for i, p := range pages {
 		titles[i] = p.Title
@@ -236,7 +236,7 @@ type SideTab struct {
 // SideTabs is the properties editor's icon tab strip on the left.
 func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 	n := kit.NewNode("sidetabs")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
 	groups := make([]string, len(pages))
@@ -280,7 +280,7 @@ type SidebarOpts struct {
 // tab per category.
 func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node {
 	n := kit.NewNode("sidebar")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	for _, p := range panels {
 		n.Add(p)
 	}
@@ -306,7 +306,7 @@ type ScrollOpts struct {
 // ScrollView is a fixed-height viewport over a taller child.
 func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node {
 	n := kit.NewNode("scroll")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(kit.Unit()))
 	} else {

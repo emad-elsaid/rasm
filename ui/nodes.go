@@ -331,7 +331,7 @@ type NodeEditorOpts struct {
 // nil OnDelete removes the nodes, as Python does.
 func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	n := kit.NewNode("nodeeditor")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}

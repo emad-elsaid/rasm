@@ -224,6 +224,6 @@ func (d *demo) customPage() *kit.Node {
 		),
 	)
 
-	return page("Escape hatches: a custom node painting its own pixels, the display-list canvas and the icon set.",
+	return page("Escape hatches: a widget plugin, a custom node painting its own pixels, the display-list canvas and the icon set.",
 		plugin, custom, drawPanel, iconPanel)
 }

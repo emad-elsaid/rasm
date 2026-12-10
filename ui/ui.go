@@ -105,7 +105,8 @@ type Motion struct {
 	Transition map[string]any
 }
 
-func (o Opts) apply(n *kit.Node) {
+// Apply mounts the shared options and motion props on n.
+func (o Opts) Apply(n *kit.Node) {
 	if o.Desc != "" {
 		n.SetDescription(o.Desc)
 	}
@@ -146,7 +147,7 @@ type StackOpts struct {
 
 func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
 	n := kit.NewNode(typ)
-	o.apply(n)
+	o.Apply(n)
 	if o.Align {
 		n.SetAlign(true)
 	}

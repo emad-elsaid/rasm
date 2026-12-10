@@ -29,7 +29,7 @@ type ListViewOpts struct {
 // double-click or F2 renames. Value is the selected index.
 func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	n := kit.NewNode("list")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
 		rows = 5
@@ -259,7 +259,7 @@ type TreeViewOpts struct {
 // renames, the toggle columns are clicked or dragged.
 func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	n := kit.NewNode("tree")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
 		rows = 8
@@ -433,7 +433,7 @@ type GridViewOpts struct {
 // activates a tile.
 func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	n := kit.NewNode("gridview")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
 		tile = 4
@@ -520,7 +520,7 @@ type FileBrowserOpts struct {
 // paths, or an empty slice when cancelled.
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 	n := kit.NewNode("filebrowser")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	kit.FBSetMode(n, int(o.Mode))
 	if o.Multiple {
 		kit.FBSetMultiple(n, true)

@@ -77,6 +77,41 @@ func TestRegistryDefaultHasBuiltins(t *testing.T) {
 	}
 }
 
+func TestContextRegistry(t *testing.T) {
+	r := NewRegistry()
+	r.Register(probeClass("context-probe"))
+	ctx := NewContextWithRegistry(NewNode("column"), r)
+	defer ctx.Free()
+
+	require.Same(t, r, ctx.Registry)
+	n := ctx.NewNode("context-probe")
+	require.NotNil(t, n)
+	require.Equal(t, "context-probe", n.Type())
+	require.Nil(t, ctx.NewNode("absent"))
+	require.Same(t, defaultRegistry, NewContext(NewNode("column")).Registry)
+}
+
+func TestRegistryPluginAndClone(t *testing.T) {
+	r := NewRegistry()
+	r.Use(nil)
+	r.Register(nil)
+	require.Zero(t, r.Len())
+
+	r.Use(probePlugin{})
+	require.NotNil(t, r.Class("probe-plugin"))
+	require.Nil(t, ClassFind("probe-plugin"))
+
+	clone := r.Clone()
+	require.NotNil(t, clone.Class("probe-plugin"))
+	clone.Register(probeClass("clone-only"))
+	require.Nil(t, r.Class("clone-only"))
+	require.Same(t, defaultRegistry, DefaultRegistry())
+}
+
+type probePlugin struct{}
+
+func (probePlugin) Register(r *Registry) { r.Register(probeClass("probe-plugin")) }
+
 func TestRegistryConcurrent(t *testing.T) {
 	r := NewRegistry()
 	stable := probeClass("stable")

@@ -42,7 +42,7 @@ type ImageOpts struct {
 // drawn size and keeps animated files moving.
 func Image(src string, o ImageOpts) *kit.Node {
 	n := kit.NewNode("image")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	kit.SetNodeImageSource(n, src, fitIndex(o.Fit))
 	SetImageFrame(n, o.Frame)
 	return n
@@ -117,7 +117,7 @@ type VideoOpts struct {
 // so the player reports kit.VideoError and draws no frames.
 func Video(src string, o VideoOpts) *kit.Node {
 	n := kit.NewNode("video")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	volume := 1.0
 	if o.Volume != nil {
 		volume = *o.Volume

@@ -16,13 +16,14 @@ const MaxMulti = 32
 
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
-	Root   *Node
-	Header *Node
-	Host   Host
-	On     func(Event) // context-level events: menu items, hotkeys
-	Tap    func(Event) // sees every event before dispatch (tests, tracing)
-	Events bool        // false after Unbind: no delivery
-	User   any         // the binding's own pointer (BK_context_set_user)
+	Root     *Node
+	Header   *Node
+	Host     Host
+	Registry *Registry   // classes for dynamic construction; default when nil
+	On       func(Event) // context-level events: menu items, hotkeys
+	Tap      func(Event) // sees every event before dispatch (tests, tracing)
+	Events   bool        // false after Unbind: no delivery
+	User     any         // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
 
@@ -125,8 +126,17 @@ var animWakeSet bool
 
 // NewContext is BK_context_new: the tree's root claims this context.
 func NewContext(root *Node) *Context {
+	return NewContextWithRegistry(root, nil)
+}
+
+// NewContextWithRegistry is NewContext with a specific class registry.
+func NewContextWithRegistry(root *Node, reg *Registry) *Context {
+	if reg == nil {
+		reg = DefaultRegistry()
+	}
 	ctx := &Context{
 		Root:        root,
+		Registry:    reg,
 		Cursor:      CursorDefault,
 		LayoutDirty: true,
 		FullDirty:   true,
@@ -157,6 +167,14 @@ func NewContext(root *Node) *Context {
 	contexts = append(contexts, ctx)
 	contextsMu.Unlock()
 	return ctx
+}
+
+// NewNode constructs a class from this context's registry.
+func (ctx *Context) NewNode(name string) *Node {
+	if ctx == nil || ctx.Registry == nil {
+		return nil
+	}
+	return ctx.Registry.NewNode(name)
 }
 
 // SetHost is BK_context_set_host. A nil host means headless.

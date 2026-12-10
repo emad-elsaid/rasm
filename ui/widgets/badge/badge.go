@@ -15,8 +15,7 @@
 //
 // The badge always draws a pill-shaped, rounded background with centered
 // text. A nil Color uses the theme accent; a nil TextColor uses the
-// theme's text color. Initial, Animate and Transition are ignored until
-// ui exports a motion mount; the other ui.Opts fields are applied.
+// theme's text color.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package badge
@@ -36,7 +35,7 @@ type Opts struct {
 // Badge is a compact status pill. Its text is the visible label.
 func Badge(text string, o Opts) *kit.Node {
 	n := kit.NewNodeOfClass(badgeClass)
-	applyOpts(n, o.Opts)
+	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Color != nil {
 		n.SetBG([4]float32(*o.Color))
@@ -45,33 +44,6 @@ func Badge(text string, o Opts) *kit.Node {
 		n.SetTextColorF(*o.TextColor)
 	}
 	return n
-}
-
-// applyOpts mirrors ui.Opts' public fields; ui's own apply is unexported.
-func applyOpts(n *kit.Node, o ui.Opts) {
-	if o.Desc != "" {
-		n.SetDescription(o.Desc)
-	}
-	if o.Fixed {
-		n.SetWeight(0)
-	} else if o.Weight != 0 {
-		n.SetWeight(float32(o.Weight))
-	}
-	if o.Fill {
-		n.SetFill(true)
-	}
-	if o.Disabled {
-		n.SetEnabled(false)
-	}
-	if o.Hidden {
-		n.SetVisible(false)
-	}
-	if o.Events {
-		n.SetEvents(true)
-	}
-	if o.ViewEvents {
-		n.SetViewEvents(true)
-	}
 }
 
 type badgeBehaviour struct{}
@@ -114,6 +86,11 @@ func (badgeBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
 }
 
 var badgeClass = kit.NewClass(badgeBehaviour{}, kit.ClassMeta{Name: "badge", A11yRole: kit.RoleStatus})
+
+// Register adds the badge class to reg.
+func Register(reg *kit.Registry) {
+	reg.Register(badgeClass)
+}
 
 func init() {
 	kit.RegisterClass(badgeClass)

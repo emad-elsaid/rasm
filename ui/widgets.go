@@ -38,7 +38,7 @@ type LabelOpts struct {
 // Label is static text, optionally with an icon.
 func Label(text string, o LabelOpts) *kit.Node {
 	n := kit.NewNode("label")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
@@ -66,7 +66,7 @@ type SeparatorOpts struct {
 // Separator is vertical space, optionally with a line.
 func Separator(o SeparatorOpts) *kit.Node {
 	n := kit.NewNode("separator")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Factor != nil {
 		n.SetFactor(*o.Factor)
 	}
@@ -79,7 +79,7 @@ func Separator(o SeparatorOpts) *kit.Node {
 // Spacer is empty space that takes its weight share of a row.
 func Spacer(o Opts) *kit.Node {
 	n := kit.NewNode("separator")
-	o.apply(n)
+	o.Apply(n)
 	n.SetFactor(1)
 	return n
 }
@@ -94,7 +94,7 @@ type ProgressOpts struct {
 // drawing, as upstream.
 func Progress(value float64, o ProgressOpts) *kit.Node {
 	n := kit.NewNode("progress")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetFactor(value)
 	if o.Text != "" {
 		n.SetText(o.Text)
@@ -113,7 +113,7 @@ type ButtonOpts struct {
 // Button is an operator button; OnClick runs when it is released over.
 func Button(text string, o ButtonOpts) *kit.Node {
 	n := kit.NewNode("button")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
@@ -135,7 +135,7 @@ type IconButtonOpts struct {
 // IconButton is an icon-only button, flat unless Emboss.
 func IconButton(icon string, o IconButtonOpts) *kit.Node {
 	n := kit.NewNode("button")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if icon != "" {
 		n.SetIconName(icon)
 	}
@@ -173,7 +173,7 @@ func Decorator(value bool, o CheckOpts) *kit.Node {
 
 func boolNode(typ, label string, value bool, o CheckOpts) *kit.Node {
 	n := kit.NewNode(typ)
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -247,7 +247,7 @@ func NumberSlider(label string, value float64, o NumberOpts) *kit.Node {
 
 func numberNode(typ, label string, value float64, o NumberOpts) *kit.Node {
 	n := kit.NewNode(typ)
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Integer {
 		n.SetInteger(true)
 	}
@@ -324,7 +324,7 @@ func HotkeyField(label, value string, o TextOpts) *kit.Node {
 
 func textNode(typ, label, value string, o TextOpts) *kit.Node {
 	n := kit.NewNode(typ)
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -358,7 +358,7 @@ type TextAreaOpts struct {
 // TextArea is multi-line text.
 func TextArea(value string, o TextAreaOpts) *kit.Node {
 	n := kit.NewNode("textarea")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)
 	}
@@ -416,7 +416,7 @@ func EnumRow(label string, items []string, value string, o EnumOpts) *kit.Node {
 
 func choiceNode(typ, label string, items []string, value string, o ChoiceOpts) *kit.Node {
 	n := kit.NewNode(typ)
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -460,7 +460,7 @@ func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
 	// Python's default is white when the argument is omitted; Go always
 	// takes the value, so a transparent black stays transparent.
 	n := kit.NewNode("swatch")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -491,7 +491,7 @@ type MeterOpts struct {
 // Meter is a progress bar with HTML's low/high/optimum gauge.
 func Meter(value float64, o MeterOpts) *kit.Node {
 	n := kit.NewNode("meter")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Min != nil {
 		n.SetMin(*o.Min)
 	}
@@ -521,7 +521,7 @@ type ScrollbarOpts struct {
 // Scrollbar is the stand-alone Tk-style scrollbar.
 func Scrollbar(o ScrollbarOpts) *kit.Node {
 	n := kit.NewNode("scrollbar")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Horizontal {
 		n.SetVertical(false)
 	}
@@ -538,6 +538,6 @@ func Scrollbar(o ScrollbarOpts) *kit.Node {
 // it.
 func Canvas(o Opts) *kit.Node {
 	n := kit.NewNode("canvas")
-	o.apply(n)
+	o.Apply(n)
 	return n
 }

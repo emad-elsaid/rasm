@@ -16,7 +16,7 @@ type PopoverOpts struct {
 // popover. Children go into its body, as Python's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 	n := kit.NewNode("popover")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)

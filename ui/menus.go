@@ -67,7 +67,7 @@ type MenuButtonOpts struct {
 // MenuButton is a header pulldown (File, Edit, ...).
 func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 	n := kit.NewNode("menubutton")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
@@ -86,7 +86,7 @@ type MenuBarOpts struct {
 // right.
 func MenuBar(o MenuBarOpts, menus ...*kit.Node) *kit.Node {
 	n := kit.NewNode("menubar")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	for _, m := range menus {
 		n.Add(m)
 	}

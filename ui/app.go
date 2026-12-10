@@ -19,19 +19,21 @@ import (
 // AppOpts is App's optional arguments; nil pointers keep the Python
 // defaults.
 type AppOpts struct {
-	Padding *int      // root padding in px; nil uses 0.4 units
-	Spacing *int      // root spacing in px; nil uses 0.3 units
-	Header  *kit.Node // a header column above the root (ctx.set_header)
+	Padding  *int          // root padding in px; nil uses 0.4 units
+	Spacing  *int          // root spacing in px; nil uses 0.3 units
+	Header   *kit.Node     // a header column above the root (ctx.set_header)
+	Registry *kit.Registry // class registry; nil uses kit.DefaultRegistry
 }
 
 // App is a window hosting a component tree.
 type App struct {
-	Title  string
-	Size   [2]int // logical pixels, as the Python size tuple
-	Opts   AppOpts
-	Root   *kit.Node
-	Ctx    *kit.Context
-	Window *kit.Window
+	Title    string
+	Size     [2]int // logical pixels, as the Python size tuple
+	Opts     AppOpts
+	Root     *kit.Node
+	Ctx      *kit.Context
+	Window   *kit.Window
+	Registry *kit.Registry
 
 	Raster       *gpu.Raster // RenderRaster's kept frame buffer
 	closed       bool
@@ -59,9 +61,12 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	if o.Spacing != nil {
 		gap = *o.Spacing
 	}
-	app := &App{Title: title, Size: size, Opts: o}
+	app := &App{Title: title, Size: size, Opts: o, Registry: o.Registry}
+	if app.Registry == nil {
+		app.Registry = kit.DefaultRegistry()
+	}
 	app.Root = Column(StackOpts{Padding: pad, Spacing: &gap}, children...)
-	app.Ctx = kit.NewContext(app.Root)
+	app.Ctx = kit.NewContextWithRegistry(app.Root, app.Registry)
 	Bind(app.Ctx)
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)

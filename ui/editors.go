@@ -46,7 +46,7 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 		stops = fallbackColorStops()
 	}
 	root := kit.NewNode("column")
-	o.StackOpts.apply(root)
+	o.StackOpts.Apply(root)
 
 	band := kit.NewNode("ramp")
 	setRampStops(band, stops)
@@ -396,7 +396,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 		channels = []string{"C"}
 	}
 	root := kit.NewNode("column")
-	o.StackOpts.apply(root)
+	o.StackOpts.Apply(root)
 
 	graph := kit.NewNode("curve")
 	if o.Height != nil {
@@ -630,7 +630,7 @@ type NormalBallOpts struct {
 // The label is stored for accessibility; Python accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	n := kit.NewNode("normal")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -703,7 +703,7 @@ type HistogramOpts struct {
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 	n := kit.NewNode("histogram")
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}

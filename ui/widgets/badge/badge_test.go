@@ -65,6 +65,11 @@ func TestBadgeSharedOptions(t *testing.T) {
 	disabled := badge.Badge("disabled", badge.Opts{Opts: ui.Opts{Disabled: true}})
 	hidden := badge.Badge("hidden", badge.Opts{Opts: ui.Opts{Hidden: true}})
 	events := badge.Badge("events", badge.Opts{Opts: ui.Opts{Events: true, ViewEvents: true}})
+	animated := badge.Badge("animated", badge.Opts{Opts: ui.Opts{
+		Initial:    map[string]any{"factor": 0.0},
+		Animate:    map[string]any{"factor": 1.0},
+		Transition: map[string]any{"duration": 1.0},
+	}})
 
 	require.Zero(t, fixed.Weight)
 	require.Equal(t, float32(2), weighted.Weight)
@@ -73,4 +78,23 @@ func TestBadgeSharedOptions(t *testing.T) {
 	require.False(t, hidden.Visible())
 	require.NotZero(t, events.Flags&kit.NFEvents)
 	require.NotZero(t, events.Flags&kit.NFViewEvents)
+	require.NotNil(t, ui.MotionOf(animated))
+}
+
+func TestBadgeDisabledDimsPill(t *testing.T) {
+	accent := ui.Color{0.18, 0.55, 0.32, 1}
+	render := func(o ui.Opts) (uint32, uint32) {
+		b := badge.Badge("ready", badge.Opts{Opts: o, Color: &accent})
+		ctx := kit.NewContext(ui.Column(ui.StackOpts{}, b))
+		defer ctx.Free()
+		r := gpu.NewRaster(160, 60)
+		ctx.Render(r, 160, 60, true)
+		px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+		return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)
+	}
+
+	enabled, _ := render(ui.Opts{})
+	disabled, bg := render(ui.Opts{Disabled: true})
+	require.NotEqual(t, enabled, disabled, "the disabled pill is dimmed")
+	require.NotEqual(t, bg, disabled, "the disabled pill is still visible")
 }

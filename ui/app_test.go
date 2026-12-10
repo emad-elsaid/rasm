@@ -136,3 +136,11 @@ func TestLiveApp(t *testing.T) {
 	app.RunFor(40 * time.Millisecond)
 	require.NotZero(t, win.Frames())
 }
+
+func TestAppRegistry(t *testing.T) {
+	reg := kit.NewRegistry()
+	app := NewApp("Registry", [2]int{320, 240}, AppOpts{Registry: reg})
+	defer app.Close()
+	require.Same(t, reg, app.Registry)
+	require.Same(t, reg, app.Ctx.Registry)
+}

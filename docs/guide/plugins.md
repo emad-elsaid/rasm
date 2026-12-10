@@ -52,11 +52,30 @@ checks a pixel without editing `kit`.
 `ui/widgets/badge` is a larger example. It imports `ui` for `ui.Opts` and
 registers the `badge` class, while neither `ui` nor `kit` imports it.
 
+## Shared options and motion
+
+`ui.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
+and `Transition` on the node. A plugin that embeds `ui.Opts` should call it
+instead of duplicating the field mapping.
+
+## Registries and plugins
+
+`kit.Plugin` has one method, `Register(*kit.Registry)`; `Registry.Use` runs it.
+`Registry.Clone` copies a registry, and `DefaultRegistry` exposes the one used
+by the package-level constructors. `ui/widgets/badge` also exports
+`badge.Register(reg)` for apps that want the class in their own registry.
+
+## Render and surface seams
+
+`gpu.Backend` is the renderer contract: `Sink() *gpu.Sink` plus
+`Capabilities()`. `gpu.SoftwareSink` and `gpu/backends/recording.Recorder`
+implement it. `kit.Surface` is the presentation contract; `kit.Window` and
+`kit.NewHeadlessSurface` implement it.
+
 ## Current limits
 
-- `ui.Opts.Apply` and the motion mount are not exported yet. A plugin that
-  accepts `ui.Opts` must map the public fields itself; motion props are ignored.
-- Class registration is process-global through the default registry. Passing a
-  local `kit.Registry` isolates a plugin, but the `ui` constructors still use
-  the default registry.
+- `ui.NewApp` takes `AppOpts.Registry` and `kit.Context.Registry` exposes the
+  class table, but the built-in `ui` constructors still resolve through the
+  default registry. Threading a registry through every constructor is the next
+  step.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.

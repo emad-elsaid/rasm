@@ -44,7 +44,7 @@ type ScreenOpts struct {
 // for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	s := kit.NewScreen()
-	o.Opts.apply(s)
+	o.Opts.Apply(s)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		s.SetFill(true)
 	}
@@ -281,7 +281,7 @@ type AreaOpts struct {
 // window body, then the named regions.
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
 	n := kit.NewArea(editor)
-	o.Opts.apply(n)
+	o.Opts.Apply(n)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		n.SetFill(true)
 	}

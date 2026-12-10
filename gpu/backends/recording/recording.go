@@ -135,6 +135,13 @@ func New() *Recorder {
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
 func (r *Recorder) Sink() *gpu.Sink { return &r.sink }
 
+// Capabilities reports the callbacks the recorder consumes.
+func (r *Recorder) Capabilities() gpu.Capabilities {
+	return gpu.Capabilities{Text: true, Images: true, Lines: true, Points: true, Triangles: true}
+}
+
+var _ gpu.Backend = (*Recorder)(nil)
+
 // Ops returns a snapshot of the trace. The result is a deep copy, safe to
 // keep after the Recorder is reset or reused.
 func (r *Recorder) Ops() []Op {
