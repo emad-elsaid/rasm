@@ -567,7 +567,7 @@ func (w *Window) Close() {
 	xid := w.xid
 	w.xid = 0
 	w.mu.Unlock()
-	// the EGL surface points at the window: drop it first
+	// a GPU surface points at the window: drop it first
 	w.gpuTeardown()
 	if xid != 0 {
 		w.mu.Lock()

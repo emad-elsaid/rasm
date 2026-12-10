@@ -334,6 +334,16 @@ func TestLiveX11VulkanPresent(t *testing.T) {
 		require.Less(t, mean, 2.2, "%s: mean RGB difference", what)
 		require.Less(t, float64(bad)/float64(ww*hh), 0.08, "%s: over-tolerance share", what)
 		require.Greater(t, distinctColors(got), 8, "%s: the window drew a real frame", what)
+
+		// the offscreen readback stays the reference and uses the target's
+		// byte order (BGRA on X11), so it must match the same raster too.
+		frame := make([]uint32, ww*hh)
+		require.NoError(t, back.ReadFrame(frame))
+		fmean, fbad := frameDiff(frame, want)
+		t.Logf("%s offscreen frame mean channel diff %.4f, %d/%d pixels over tolerance",
+			what, fmean, fbad, ww*hh)
+		require.Less(t, fmean, 2.2, "%s: offscreen mean RGB difference", what)
+		require.Less(t, float64(fbad)/float64(ww*hh), 0.08, "%s: offscreen over-tolerance share", what)
 	}
 	compareVK("first frame")
 

@@ -10,11 +10,18 @@
 // backend stays headless and inside tests.
 //
 // Geometry comes from webgl's frame Builder, the same one the native GL
-// backend consumes: interleaved pixels and premultiplied RGBA. Text uses the
-// same software glyph atlas as the GL backend: gpu.PrepareText lays out the
-// run, its coverage mask is uploaded as a premultiplied texture and drawn as
-// a snapped textured quad. Capabilities.Text reports whether that path is
+// backend consumes: interleaved pixels and premultiplied RGBA. Draws are
+// batched by (texture, scissor): a descriptor or scissor is set only when it
+// changes, and contiguous ranges merge into one vkCmdDraw. Config.VertexBytes
+// presizes the mapped vertex buffer (1 MiB default). Text uses the same
+// software glyph atlas as the GL backend: gpu.PrepareText lays out the run,
+// its coverage mask is uploaded as a premultiplied texture and drawn as a
+// snapped textured quad. Capabilities.Text reports whether that path is
 // available (Config.NoText disables it).
+//
+// Config.Validation enables VK_LAYER_KHRONOS_validation when the loader has
+// it and prints warnings/errors through VK_EXT_debug_utils; without the layer
+// the option is ignored (Info.Validation stays false).
 //
 // Wayland presentation is not wired: vkCreateWaylandSurfaceKHR needs the
 // wl_display* and wl_surface* objects of the compositor connection, and the

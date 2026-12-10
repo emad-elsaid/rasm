@@ -58,6 +58,15 @@ type Config struct {
 	// defaultMaxTextures.
 	MaxTextures int
 
+	// VertexBytes presizes the mapped vertex buffer so a steady frame does
+	// not reallocate it mid-stream. Zero uses defaultVertexBytes; a frame
+	// that outgrows it grows the buffer once.
+	VertexBytes int
+
+	// Validation enables VK_LAYER_KHRONOS_validation when the loader has it,
+	// with a debug-utils messenger on stderr. Absent layer: skipped quietly.
+	Validation bool
+
 	// Display is an Xlib Display* and Window is the window id on that
 	// display. When Display is non-zero the instance enables VK_KHR_surface
 	// and VK_KHR_xlib_surface, creates a surface for Window and Present
@@ -70,6 +79,9 @@ type Config struct {
 // defaultMaxTextures caps the cached image textures.
 const defaultMaxTextures = 256
 
+// defaultVertexBytes presizes the mapped vertex buffer (32k vertices).
+const defaultVertexBytes = 1 << 20
+
 // Info identifies the live Vulkan device and what it was able to open.
 type Info struct {
 	DeviceName      string
@@ -81,11 +93,13 @@ type Info struct {
 	// Surface is true when a VK_KHR_xlib_surface is attached and Present
 	// can reach a window.
 	Surface bool
+	// Validation is true when VK_LAYER_KHRONOS_validation was enabled.
+	Validation bool
 }
 
 // String renders the device line used by demos and test logs.
 func (i Info) String() string {
-	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v surface %v",
+	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v surface %v validation %v",
 		i.APIVersion>>22, i.APIVersion>>12&0x3FF, i.APIVersion&0xFFF,
-		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface)
+		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
 }

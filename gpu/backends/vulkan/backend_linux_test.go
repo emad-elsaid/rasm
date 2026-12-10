@@ -142,6 +142,58 @@ func TestNoTextCapability(t *testing.T) {
 	require.Nil(t, back.Sink().Text, "no text callback when text is off")
 }
 
+// TestValidationOptIn enables the optional validation layer: with the layer
+// installed the instance reports it and renders; without it the request is
+// skipped, not an error.
+func TestValidationOptIn(t *testing.T) {
+	back, err := NewWithConfig(Config{Validation: true})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	if !back.Info().Validation {
+		t.Skip("VK_LAYER_KHRONOS_validation is not installed")
+	}
+	parityScene(back.Sink())
+	px := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(px))
+	require.Greater(t, countNear(px, 0xFFFF00, 8), 12, "validated frame draws")
+}
+
+// TestTextureCacheChurn pushes more distinct pixmaps and text runs than the
+// cache holds, so eviction runs mid-frame and the descriptor pool must keep
+// handing out sets until the frame's fence frees them.
+func TestTextureCacheChurn(t *testing.T) {
+	back, err := NewWithConfig(Config{MaxTextures: 4})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	for frame := 0; frame < 6; frame++ {
+		s := back.Sink()
+		s.BeginFrame(64, 64)
+		s.ClearRect(0, 0, 64, 64, [4]float32{0, 0, 0, 1})
+		for i := 0; i < 8; i++ {
+			img := &gpu.Pixmap{W: 1, H: 1, PX: []uint32{0xFF000000 | uint32(i*24)<<16}}
+			s.Image(float32(2+i*7), 4, 6, 6, img, nil, 1, gpu.ImageNearest)
+		}
+		for i := 0; i < 8; i++ {
+			s.Text(float32(2+i*6), 32, "t"+string(rune('0'+i)), 8, [4]float32{1, 1, 1, 1})
+		}
+		s.EndFrame()
+		px := make([]uint32, 64*64)
+		require.NoError(t, back.ReadFrame(px))
+		require.Greater(t, countBright(px, 64, 0, 26, 64, 44), 8, "frame %d text", frame)
+		// every pixmap keeps its own colour even after its slot retires
+		for i := 0; i < 8; i++ {
+			require.Equal(t, uint32(i*24)<<16, px[6*64+4+i*7]&0xFFFFFF,
+				"frame %d image %d", frame, i)
+		}
+	}
+	// retired slots are compacted at the next frame, not accumulated
+	require.Less(t, len(back.textures), 64, "slot array stays bounded")
+}
+
 // TestFramesResize renders frames of different sizes through one backend:
 // the target, readback buffer and command buffer are recreated and reused.
 func TestFramesResize(t *testing.T) {
@@ -247,6 +299,9 @@ func TestStructSizes(t *testing.T) {
 		{"VkCopyImageInfo2", unsafe.Sizeof(copyImageInfo2{}), 56},
 		{"VkImageBlit2", unsafe.Sizeof(imageBlit2{}), 96},
 		{"VkBlitImageInfo2", unsafe.Sizeof(blitImageInfo2{}), 64},
+		{"VkLayerProperties", unsafe.Sizeof(layerProperties{}), 520},
+		{"VkDebugUtilsMessengerCreateInfoEXT", unsafe.Sizeof(debugUtilsMessengerCreateInfoEXT{}), 48},
+		{"VkDebugUtilsMessengerCallbackDataEXT", unsafe.Sizeof(debugCallbackData{}), 48},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// The headless Vulkan presenter: instance, device, offscreen target and
-// readback with no surface, swapchain or display. VK_EXT_headless_surface is
-// probed when the loader exposes it, but the frame path stays offscreen.
+// The Vulkan presenter: instance, device, offscreen target and readback,
+// plus an optional X11 surface/swapchain (Config.Display) that Present
+// copies each finished frame into. Without a display it is headless.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package vulkan
@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"os"
 	"runtime"
 	"syscall"
 	"unsafe"
@@ -92,21 +93,21 @@ type Backend struct {
 	vboMem uint64
 	vboPtr unsafe.Pointer
 	vboCap int
+	vboMin int
 
 	staging    uint64
 	stagingMem uint64
 	stagingPtr unsafe.Pointer
 	stagingCap int
 
-	maxTex    int
-	maxTexDim int
-	textures  []*texture
-	pending   []*texture
-	freeSlots []int
-	freeNext  []int
-	images    map[imageKey]int
-	imageKeys []imageKey
-	blank     *texture
+	maxTex     int
+	maxTexDim  int
+	textures   []*texture
+	pending    []retired
+	slotsDirty bool
+	images     map[imageKey]int
+	imageKeys  []imageKey
+	blank      *texture
 
 	texts     map[textKey]*textEntry
 	textOrder []textKey
@@ -119,6 +120,9 @@ type Backend struct {
 	fw, fh int
 	closed bool
 	err    error
+
+	debugMsg uint64
+	debugCb  uintptr
 }
 
 // texture is one sampled image plus its descriptor set.
@@ -172,7 +176,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	}
 	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{},
 		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
-		targetFmt: vkFormatRGBA8UNorm}
+		targetFmt: vkFormatRGBA8UNorm, vboMin: cfg.VertexBytes}
 	ok := false
 	defer func() {
 		if !ok {
@@ -180,12 +184,19 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		}
 	}()
 
-	inst, headless, err := newInstance(a, cfg.Display != 0)
+	ir, err := newInstance(a, cfg.Display != 0, cfg.Validation)
 	if err != nil {
 		return nil, err
 	}
+	inst := ir.inst
 	b.inst = inst
-	b.info.HeadlessSurface = headless
+	b.info.HeadlessSurface = ir.headless
+	b.info.Validation = ir.validated
+	if ir.debug {
+		if err := b.startDebugMessenger(); err != nil {
+			return nil, err
+		}
+	}
 
 	if cfg.Display != 0 {
 		surface, err := createXlibSurface(a, inst, cfg.Display, cfg.Window)
@@ -245,16 +256,17 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 // newInstance creates the instance. wantSurface enables VK_KHR_surface and
 // VK_KHR_xlib_surface, failing with ErrNoSurface when the loader lacks them.
 // Without it the loader's VK_EXT_headless_surface is probed, but the frame
-// path stays offscreen.
-func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
+// path stays offscreen. validation enables VK_LAYER_KHRONOS_validation when
+// it is installed, plus VK_EXT_debug_utils when present.
+func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	var count uint32
 	if res := a.enumInstExt(nil, &count, nil); res != 0 {
-		return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
+		return instanceResult{}, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
 	}
 	exts := make([]extensionProperties, count)
 	if count > 0 {
 		if res := a.enumInstExt(nil, &count, &exts[0]); res != 0 {
-			return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
+			return instanceResult{}, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
 		}
 	}
 	has := map[string]bool{}
@@ -263,8 +275,11 @@ func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
 	}
 	hasHeadless := has["VK_EXT_headless_surface"]
 	if wantSurface && (!has["VK_KHR_surface"] || !has["VK_KHR_xlib_surface"]) {
-		return 0, false, fmt.Errorf("%w: VK_KHR_surface/VK_KHR_xlib_surface", ErrNoSurface)
+		return instanceResult{}, fmt.Errorf("%w: VK_KHR_surface/VK_KHR_xlib_surface", ErrNoSurface)
 	}
+	// The validation layer is optional: no layer, no noise.
+	useValidation := validation && hasLayer(a, "VK_LAYER_KHRONOS_validation")
+	useDebug := useValidation && has["VK_EXT_debug_utils"]
 
 	appName, _ := syscall.BytePtrFromString("bui-go")
 	engineName, _ := syscall.BytePtrFromString("bui-go vulkan")
@@ -291,14 +306,28 @@ func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
 	} else if hasHeadless {
 		addExt("VK_EXT_headless_surface")
 	}
+	if useDebug {
+		addExt("VK_EXT_debug_utils")
+	}
 	if len(names) > 0 {
 		ci.EnabledExtensionCount = uint32(len(names))
 		ci.PPEnabledExtensionNames = &names[0]
+	}
+	var layerPtr []*byte
+	var layerNames []unsafe.Pointer
+	if useValidation {
+		cs, _ := syscall.BytePtrFromString("VK_LAYER_KHRONOS_validation")
+		layerPtr = append(layerPtr, cs)
+		layerNames = append(layerNames, unsafe.Pointer(cs))
+		ci.EnabledLayerCount = 1
+		ci.PPEnabledLayerNames = &layerNames[0]
 	}
 	var inst uint64
 	res := a.createInstance(&ci, nil, &inst)
 	runtime.KeepAlive(namePtr)
 	runtime.KeepAlive(names)
+	runtime.KeepAlive(layerPtr)
+	runtime.KeepAlive(layerNames)
 	if res != 0 && hasHeadless && !wantSurface {
 		// The loader lists the extension but the driver may refuse it.
 		ci.EnabledExtensionCount = 0
@@ -307,14 +336,15 @@ func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
 		hasHeadless = false
 	}
 	if res != 0 {
-		return 0, false, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
+		return instanceResult{}, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
 	}
 	if err := a.bindInstance(inst); err != nil {
 		a.destroyInstance(inst, nil)
-		return 0, false, err
+		return instanceResult{}, err
 	}
+	r := instanceResult{inst: inst, validated: useValidation, debug: useDebug}
 	if wantSurface {
-		return inst, false, nil
+		return r, nil
 	}
 	if hasHeadless && a.createHeadlessSurface != nil {
 		hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
@@ -327,7 +357,92 @@ func newInstance(a *api, wantSurface bool) (uint64, bool, error) {
 	} else {
 		hasHeadless = false
 	}
-	return inst, hasHeadless, nil
+	r.headless = hasHeadless
+	return r, nil
+}
+
+// instanceResult is what newInstance reports about the created instance.
+type instanceResult struct {
+	inst      uint64
+	headless  bool
+	validated bool
+	debug     bool
+}
+
+// hasLayer reports whether the loader advertises an instance layer.
+func hasLayer(a *api, name string) bool {
+	if a.enumInstLayers == nil {
+		return false
+	}
+	var count uint32
+	if res := a.enumInstLayers(&count, nil); res != 0 || count == 0 {
+		return false
+	}
+	layers := make([]layerProperties, count)
+	if res := a.enumInstLayers(&count, &layers[0]); res != 0 {
+		return false
+	}
+	for _, l := range layers[:count] {
+		if bytesToString(l.LayerName[:]) == name {
+			return true
+		}
+	}
+	return false
+}
+
+// startDebugMessenger hooks validation output to stderr.
+func (b *Backend) startDebugMessenger() error {
+	a := b.api
+	if a.createDebugMessenger == nil {
+		return nil
+	}
+	b.debugCb = purego.NewCallback(debugCallback)
+	ci := debugUtilsMessengerCreateInfoEXT{
+		SType:           stDebugUtilsMessengerCreateInfoEXT,
+		MessageSeverity: debugSeverityError | debugSeverityWarning,
+		MessageType:     debugTypeGeneral | debugTypeValidation | debugTypePerformance,
+		PfnCallback:     b.debugCb,
+	}
+	if res := a.createDebugMessenger(b.inst, &ci, nil, &b.debugMsg); res != 0 {
+		b.debugCb = 0
+		return fmt.Errorf("vulkan: debug messenger: %d", res)
+	}
+	return nil
+}
+
+// debugCallback prints one validation message; the info level stays quiet.
+func debugCallback(severity, types uint32, data, _ unsafe.Pointer) uint32 {
+	if data == nil {
+		return 0
+	}
+	cd := (*debugCallbackData)(data)
+	level := "warning"
+	if severity&debugSeverityError != 0 {
+		level = "error"
+	}
+	kind := "validation"
+	if types&debugTypePerformance != 0 {
+		kind = "performance"
+	} else if types&debugTypeGeneral != 0 {
+		kind = "general"
+	}
+	fmt.Fprintf(os.Stderr, "vulkan %s %s: %s\n", level, kind, cString(cd.PMessage))
+	return 0
+}
+
+// cString reads a NUL-terminated C string.
+func cString(p *byte) string {
+	if p == nil {
+		return ""
+	}
+	n := 0
+	for *(*byte)(unsafe.Add(unsafe.Pointer(p), n)) != 0 {
+		n++
+		if n >= 4096 {
+			break
+		}
+	}
+	return string(unsafe.Slice(p, n))
 }
 
 // createXlibSurface makes the window surface for an Xlib Display*.
@@ -473,13 +588,16 @@ func (b *Backend) init() error {
 	if err := b.createPipeline(); err != nil {
 		return err
 	}
+	// every live texture owns a set; a frame that churns the caches allocates
+	// one per new texture until the frame's fence frees the evicted ones.
+	poolSets := uint32(b.maxTex*4 + 16)
 	poolSize := descriptorPoolSize{
-		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: uint32(b.maxTex),
+		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: poolSets,
 	}
 	pool := descriptorPoolCreateInfo{
 		SType:         stDescriptorPoolCreateInfo,
 		Flags:         vkDescriptorPoolFreeSet,
-		MaxSets:       uint32(b.maxTex),
+		MaxSets:       poolSets,
 		PoolSizeCount: 1,
 		PPoolSizes:    &poolSize,
 	}
@@ -532,7 +650,13 @@ func (b *Backend) init() error {
 	}
 	b.blank = blank
 	b.markDirty(blank, []byte{255, 255, 255, 255})
-	return nil
+
+	// preallocate the frame's vertex buffer; uploadVertices only grows it
+	size := b.vboMin
+	if size <= 0 {
+		size = defaultVertexBytes
+	}
+	return b.createVertexBuffer(size)
 }
 
 // createRenderPass builds the single-attachment pass: clear on load, copy
@@ -753,8 +877,9 @@ func (b *Backend) beginFrame(w, h int) {
 		b.err = err
 		return
 	}
-	b.freeSlots = append(b.freeSlots, b.freeNext...)
-	b.freeNext = b.freeNext[:0]
+	if b.slotsDirty {
+		b.compactTextures()
+	}
 }
 
 // endFrame records the uploads, the render pass and the readback copy, then
@@ -778,6 +903,9 @@ func (b *Backend) endFrame() {
 		return
 	}
 	b.recordUploads()
+	if b.err != nil {
+		return
+	}
 
 	clear := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
 	rp := renderPassBeginInfo{
@@ -801,22 +929,51 @@ func (b *Backend) endFrame() {
 	}
 	full := rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}}
 	b.api.cmdSetScissor(b.cmd, 0, 1, &full)
+	// Draws are grouped by (texture, scissor): a bind or scissor only when
+	// the state actually changes, and contiguous ranges merge into one draw.
+	curScissor := [4]int{}
+	bindKey := -2
+	runFirst, runCount, runKey := 0, 0, -2
+	flush := func() {
+		if runCount > 0 {
+			b.api.cmdDraw(b.cmd, uint32(runCount), 1, uint32(runFirst), 0)
+			runFirst, runCount, runKey = 0, 0, -2
+		}
+	}
 	for _, d := range draws {
-		b.setScissor(d.Scissor)
 		if d.Kind == webgl.DrawClear {
+			flush()
+			b.setScissor(d.Scissor)
 			b.recordClear(d)
+			curScissor = d.Scissor
+			bindKey = -2
 			continue
 		}
-		tex := b.blank
+		if d.Scissor != curScissor {
+			flush()
+			b.setScissor(d.Scissor)
+			curScissor = d.Scissor
+		}
+		tex, key := b.blank, -1
 		if d.Texture >= 0 && d.Texture < len(b.textures) {
 			if t := b.textures[d.Texture]; t != nil {
-				tex = t
+				tex, key = t, d.Texture
 			}
 		}
-		b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout,
-			0, 1, &tex.set, 0, nil)
-		b.api.cmdDraw(b.cmd, uint32(d.Count), 1, uint32(d.First), 0)
+		if key != bindKey {
+			flush()
+			b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout,
+				0, 1, &tex.set, 0, nil)
+			bindKey = key
+		}
+		if runCount > 0 && key == runKey && d.First == runFirst+runCount {
+			runCount += d.Count
+			continue
+		}
+		flush()
+		runFirst, runCount, runKey = d.First, d.Count, key
 	}
+	flush()
 	b.api.cmdEndRenderPass(b.cmd)
 
 	region := bufferImageCopy{
@@ -852,8 +1009,11 @@ func (b *Backend) endFrame() {
 		return
 	}
 	b.api.resetFences(b.dev, 1, &b.fence)
-	for _, t := range b.pending {
-		b.destroyTexture(t)
+	for _, r := range b.pending {
+		if r.slot >= 0 && r.slot < len(b.textures) && b.textures[r.slot] == r.tex {
+			b.textures[r.slot] = nil
+		}
+		b.destroyTexture(r.tex)
 	}
 	b.pending = b.pending[:0]
 }
@@ -1117,6 +1277,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (*texture, error) {
 		PSetLayouts:        &layout,
 	}
 	if res := a.allocateDescSets(b.dev, &ds, &t.set); res != 0 {
+		b.destroyTexture(t)
 		return nil, fmt.Errorf("vulkan: descriptor set: %d", res)
 	}
 	info := descriptorImageInfo{
@@ -1364,16 +1525,52 @@ func (b *Backend) evictText() {
 	b.retire(e.slot)
 }
 
-// retire releases a texture slot after the in-flight frame has finished.
+// retired is a texture evicted mid-frame: it stays addressable until the
+// frame's draws finish, then the slot is cleared and the texture released.
+type retired struct {
+	slot int
+	tex  *texture
+}
+
+// retire schedules a texture for release after the in-flight frame. The slot
+// is not reused until beginFrame, so earlier draws still see the texture.
 func (b *Backend) retire(slot int) {
 	if slot < 0 || slot >= len(b.textures) {
 		return
 	}
 	if t := b.textures[slot]; t != nil {
-		b.textures[slot] = nil
-		b.pending = append(b.pending, t)
-		b.freeNext = append(b.freeNext, slot)
+		b.pending = append(b.pending, retired{slot, t})
+		b.slotsDirty = true
 	}
+}
+
+// compactTextures drops the slots retired last frame and remaps the caches,
+// so the slot array stays proportional to the live textures.
+func (b *Backend) compactTextures() {
+	b.slotsDirty = false
+	next := make([]*texture, 0, len(b.textures))
+	remap := make([]int, len(b.textures))
+	for i, t := range b.textures {
+		if t == nil {
+			remap[i] = -1
+			continue
+		}
+		remap[i] = len(next)
+		next = append(next, t)
+	}
+	for k, slot := range b.images {
+		if remap[slot] < 0 {
+			delete(b.images, k)
+			continue
+		}
+		b.images[k] = remap[slot]
+	}
+	for _, e := range b.texts {
+		if remap[e.slot] >= 0 {
+			e.slot = remap[e.slot]
+		}
+	}
+	b.textures = next
 }
 
 // imageSlot returns the cached draw slot of a pixmap, uploading it when
@@ -1415,14 +1612,9 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	return slot
 }
 
-// addTexture records a texture and returns its draw slot.
+// addTexture records a texture and returns its draw slot. Retired slots are
+// compacted at the next beginFrame, never reused within a frame.
 func (b *Backend) addTexture(t *texture) int {
-	if n := len(b.freeSlots); n > 0 {
-		s := b.freeSlots[n-1]
-		b.freeSlots = b.freeSlots[:n-1]
-		b.textures[s] = t
-		return s
-	}
 	b.textures = append(b.textures, t)
 	return len(b.textures) - 1
 }
@@ -1515,9 +1707,9 @@ func (b *Backend) ensureSwapchain(w, h int) error {
 	return b.createSwapchain(w, h)
 }
 
-// chooseFormat picks the surface format the render target uses too. RGBA8
-// keeps the offscreen byte order the readback expects; BGRA8 is the fallback
-// (the target follows it so the present copy stays a byte copy).
+// chooseFormat picks the surface format the render target uses too. BGRA8 is
+// the first choice because surface implementations must support it, so the
+// present copy stays a byte copy; RGBA8 is the fallback.
 func (b *Backend) chooseFormat() (surfaceFormat, error) {
 	a := b.api
 	count := uint32(0)
@@ -1545,11 +1737,11 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 			}
 		}
 	}
-	if rgba != nil {
-		return *rgba, nil
-	}
 	if bgra != nil {
 		return *bgra, nil
+	}
+	if rgba != nil {
+		return *rgba, nil
 	}
 	return formats[0], nil
 }
@@ -1558,9 +1750,6 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 // requested frame (or the surface's fixed extent when it has one).
 func (b *Backend) createSwapchain(w, h int) error {
 	a := b.api
-	if b.dev != 0 && a.deviceReady {
-		a.deviceWaitIdle(b.dev)
-	}
 	b.destroySwapchain()
 
 	var caps surfaceCapabilities
@@ -1655,6 +1844,10 @@ func (b *Backend) destroySwapchain() {
 	if a == nil {
 		return
 	}
+	// the presentation engine may still hold semaphores or images
+	if b.dev != 0 && a.deviceReady {
+		a.deviceWaitIdle(b.dev)
+	}
 	if b.swap != 0 && a.destroySwapchain != nil {
 		a.destroySwapchain(b.dev, b.swap, nil)
 	}
@@ -1717,15 +1910,18 @@ func (b *Backend) acquireImage() (int, error) {
 	for attempt := 0; attempt < 2; attempt++ {
 		var idx uint32
 		res := b.api.acquireNextImage(b.dev, b.swap, ^uint64(0), b.acquireSem, 0, &idx)
-		if res == vkErrorOutOfDate || res == vkSuboptimal {
+		if res == vkErrorOutOfDate {
+			// no image was acquired, so the semaphore stays unsignaled
 			if err := b.createSwapchain(b.fw, b.fh); err != nil {
 				return 0, err
 			}
 			continue
 		}
-		if res != vkSuccess {
+		if res != vkSuccess && res != vkSuboptimal {
 			return 0, fmt.Errorf("%w: vkAcquireNextImageKHR %d", ErrPresent, res)
 		}
+		// SUBOPTIMAL still hands back a usable image (and signals the
+		// semaphore), so present it; the next size change rebuilds.
 		if int(idx) >= len(b.swapImages) {
 			return 0, ErrPresent
 		}
@@ -1919,6 +2115,14 @@ func (b *Backend) dispose() {
 		a.deviceWaitIdle(b.dev)
 	}
 	if !a.deviceReady {
+		if b.dev != 0 && a.destroyDevice != nil {
+			a.destroyDevice(b.dev, nil)
+			b.dev = 0
+		}
+		if b.debugMsg != 0 && a.destroyDebugMessenger != nil {
+			a.destroyDebugMessenger(b.inst, b.debugMsg, nil)
+			b.debugMsg = 0
+		}
 		if b.inst != 0 && a.instanceReady {
 			if b.surface != 0 && a.destroySurface != nil {
 				a.destroySurface(b.inst, b.surface, nil)
@@ -1940,6 +2144,10 @@ func (b *Backend) dispose() {
 	}
 	if b.blank != nil {
 		b.destroyTexture(b.blank)
+	}
+	if b.debugMsg != 0 && a.destroyDebugMessenger != nil {
+		a.destroyDebugMessenger(b.inst, b.debugMsg, nil)
+		b.debugMsg = 0
 	}
 	b.destroyTarget()
 	if b.vbo != 0 {

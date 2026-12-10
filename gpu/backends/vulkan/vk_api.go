@@ -23,6 +23,7 @@ type api struct {
 	// loader and instance
 	createInstance func(*instanceCreateInfo, unsafe.Pointer, *uint64) int32
 	enumInstExt    func(*byte, *uint32, *extensionProperties) int32
+	enumInstLayers func(*uint32, *layerProperties) int32
 	getInstProc    func(uint64, *byte) uintptr
 
 	enumeratePhysicalDevices func(uint64, *uint32, *uint64) int32
@@ -39,6 +40,8 @@ type api struct {
 	surfaceCapabilities      func(uint64, uint64, *surfaceCapabilities) int32
 	surfaceFormats           func(uint64, uint64, *uint32, *surfaceFormat) int32
 	surfacePresentModes      func(uint64, uint64, *uint32, *uint32) int32
+	createDebugMessenger     func(uint64, *debugUtilsMessengerCreateInfoEXT, unsafe.Pointer, *uint64) int32
+	destroyDebugMessenger    func(uint64, uint64, unsafe.Pointer)
 
 	// device
 	destroyDevice          func(uint64, unsafe.Pointer)
@@ -145,6 +148,7 @@ func loadVulkan() (*api, uintptr, error) {
 	}{
 		{"vkCreateInstance", &a.createInstance},
 		{"vkEnumerateInstanceExtensionProperties", &a.enumInstExt},
+		{"vkEnumerateInstanceLayerProperties", &a.enumInstLayers},
 		{"vkGetInstanceProcAddr", &a.getInstProc},
 	} {
 		if err := bind(f.name, f.dst, true); err != nil {
@@ -184,6 +188,8 @@ func (a *api) bindInstance(inst uint64) error {
 		{"vkGetPhysicalDeviceSurfaceCapabilitiesKHR", &a.surfaceCapabilities, false},
 		{"vkGetPhysicalDeviceSurfaceFormatsKHR", &a.surfaceFormats, false},
 		{"vkGetPhysicalDeviceSurfacePresentModesKHR", &a.surfacePresentModes, false},
+		{"vkCreateDebugUtilsMessengerEXT", &a.createDebugMessenger, false},
+		{"vkDestroyDebugUtilsMessengerEXT", &a.destroyDebugMessenger, false},
 	} {
 		p := resolve(f.name)
 		if p == 0 {

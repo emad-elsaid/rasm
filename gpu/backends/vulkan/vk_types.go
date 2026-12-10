@@ -1,7 +1,7 @@
 //go:build linux && !js
 
-// Vulkan ABI subset: the enums, structs and sizes the headless presenter
-// needs. Field order and types mirror vulkan_core.h so Go's layout rules
+// Vulkan ABI subset: the enums, structs and sizes the presenter needs.
+// Field order and types mirror vulkan_core.h so Go's layout rules
 // give the same offsets; size_test.go pins every struct.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,52 +11,53 @@ import "unsafe"
 
 // VkStructureType values, in header order.
 const (
-	stApplicationInfo               = 0
-	stInstanceCreateInfo            = 1
-	stDeviceQueueCreateInfo         = 2
-	stDeviceCreateInfo              = 3
-	stSubmitInfo                    = 4
-	stMemoryAllocateInfo            = 5
-	stFenceCreateInfo               = 8
-	stBufferCreateInfo              = 12
-	stImageCreateInfo               = 14
-	stImageViewCreateInfo           = 15
-	stShaderModuleCreateInfo        = 16
-	stBufferImageCopy               = 17
-	stPipelineShaderStageCreateInfo = 18
-	stPipelineVertexInputState      = 19
-	stPipelineInputAssemblyState    = 20
-	stPipelineViewportState         = 22
-	stPipelineRasterizationState    = 23
-	stPipelineMultisampleState      = 24
-	stPipelineColorBlendState       = 26
-	stPipelineDynamicState          = 27
-	stGraphicsPipelineCreateInfo    = 28
-	stPipelineLayoutCreateInfo      = 30
-	stSamplerCreateInfo             = 31
-	stDescriptorSetLayoutCreateInfo = 32
-	stDescriptorPoolCreateInfo      = 33
-	stDescriptorSetAllocateInfo     = 34
-	stWriteDescriptorSet            = 35
-	stFramebufferCreateInfo         = 37
-	stRenderPassCreateInfo          = 38
-	stCommandPoolCreateInfo         = 39
-	stCommandBufferAllocateInfo     = 40
-	stCommandBufferBeginInfo        = 42
-	stRenderPassBeginInfo           = 43
-	stImageMemoryBarrier            = 46
-	stHeadlessSurfaceCreateInfoEXT  = 1000257000
-	stCopyImageToBufferInfo2        = 1000266001
-	stCopyBufferToImageInfo2        = 1000266002
-	stBufferImageCopy2              = 1000266008
-	stCopyImageInfo2                = 1000266000
-	stBlitImageInfo2                = 1000266003
-	stImageCopy2                    = 1000266004
-	stImageBlit2                    = 1000266005
-	stXlibSurfaceCreateInfoKHR      = 1000004000
-	stSwapchainCreateInfoKHR        = 1000001000
-	stPresentInfoKHR                = 1000001001
-	stSemaphoreCreateInfo           = 9
+	stApplicationInfo                  = 0
+	stInstanceCreateInfo               = 1
+	stDeviceQueueCreateInfo            = 2
+	stDeviceCreateInfo                 = 3
+	stSubmitInfo                       = 4
+	stMemoryAllocateInfo               = 5
+	stFenceCreateInfo                  = 8
+	stBufferCreateInfo                 = 12
+	stImageCreateInfo                  = 14
+	stImageViewCreateInfo              = 15
+	stShaderModuleCreateInfo           = 16
+	stBufferImageCopy                  = 17
+	stPipelineShaderStageCreateInfo    = 18
+	stPipelineVertexInputState         = 19
+	stPipelineInputAssemblyState       = 20
+	stPipelineViewportState            = 22
+	stPipelineRasterizationState       = 23
+	stPipelineMultisampleState         = 24
+	stPipelineColorBlendState          = 26
+	stPipelineDynamicState             = 27
+	stGraphicsPipelineCreateInfo       = 28
+	stPipelineLayoutCreateInfo         = 30
+	stSamplerCreateInfo                = 31
+	stDescriptorSetLayoutCreateInfo    = 32
+	stDescriptorPoolCreateInfo         = 33
+	stDescriptorSetAllocateInfo        = 34
+	stWriteDescriptorSet               = 35
+	stFramebufferCreateInfo            = 37
+	stRenderPassCreateInfo             = 38
+	stCommandPoolCreateInfo            = 39
+	stCommandBufferAllocateInfo        = 40
+	stCommandBufferBeginInfo           = 42
+	stRenderPassBeginInfo              = 43
+	stImageMemoryBarrier               = 46
+	stHeadlessSurfaceCreateInfoEXT     = 1000257000
+	stCopyImageToBufferInfo2           = 1000266001
+	stCopyBufferToImageInfo2           = 1000266002
+	stBufferImageCopy2                 = 1000266008
+	stCopyImageInfo2                   = 1000266000
+	stBlitImageInfo2                   = 1000266003
+	stImageCopy2                       = 1000266004
+	stImageBlit2                       = 1000266005
+	stXlibSurfaceCreateInfoKHR         = 1000004000
+	stSwapchainCreateInfoKHR           = 1000001000
+	stPresentInfoKHR                   = 1000001001
+	stSemaphoreCreateInfo              = 9
+	stDebugUtilsMessengerCreateInfoEXT = 1000128004
 )
 
 // Formats, layouts and flags.
@@ -138,6 +139,12 @@ const (
 	vkSuboptimal        = 1000001003
 	vkErrorOutOfDate    = -1000001004
 	vkQueueFamilyIgnore = 0xFFFFFFFF
+
+	debugSeverityError   = 0x00001000
+	debugSeverityWarning = 0x00000100
+	debugTypeGeneral     = 0x00000001
+	debugTypeValidation  = 0x00000002
+	debugTypePerformance = 0x00000004
 )
 
 // Vulkan structs. Field order and types mirror the headers; unused slots
@@ -166,6 +173,35 @@ type instanceCreateInfo struct {
 type extensionProperties struct {
 	Name     [256]byte
 	SpecVers uint32
+}
+
+type layerProperties struct {
+	LayerName             [256]byte
+	SpecVersion           uint32
+	ImplementationVersion uint32
+	Description           [256]byte
+}
+
+// debugUtilsMessengerCreateInfoEXT is the VK_EXT_debug_utils messenger.
+type debugUtilsMessengerCreateInfoEXT struct {
+	SType           uint32
+	PNext           unsafe.Pointer
+	Flags           uint32
+	MessageSeverity uint32
+	MessageType     uint32
+	PfnCallback     uintptr
+	PUserData       unsafe.Pointer
+}
+
+// debugCallbackData is the callback data prefix up to pMessage; the full
+// struct continues with labels and objects, which the printer ignores.
+type debugCallbackData struct {
+	SType      uint32
+	PNext      unsafe.Pointer
+	Flags      uint32
+	PMessageID *byte
+	MessageID  int32
+	PMessage   *byte
 }
 
 type physicalDeviceProperties struct {
