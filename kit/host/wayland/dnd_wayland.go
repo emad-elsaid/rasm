@@ -1,0 +1,243 @@
+//go:build linux && !js
+
+// Drag and drop over wl_data_device, separate from the clipboard: a drag
+// source (text and/or text/uri-list) via start_drag, and a destination
+// driven by enter/motion/leave/drop.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"strings"
+
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+)
+
+// DragPhase is the destination side of a drag.
+type DragPhase int
+
+const (
+	// DragEnter arrives when a drag enters the window.
+	DragEnter DragPhase = iota
+	// DragMotion reports the pointer inside the window.
+	DragMotion
+	// DragLeave means the drag left or was cancelled.
+	DragLeave
+	// DragDrop carries the payload.
+	DragDrop
+)
+
+// DragEvent is one destination event; Text and URIs are empty before a drop.
+type DragEvent struct {
+	Phase DragPhase
+	X, Y  float64
+	Mime  string
+	Text  string
+	URIs  []string
+}
+
+// dragState is the drag currently over one of our windows.
+type dragState struct {
+	win   *Window
+	offer *wl.DataOffer
+	mime  string
+	x, y  float64
+}
+
+// dragMime picks what the destination asks for: URI lists first, then text.
+func dragMime(mimes []string) string {
+	for _, m := range mimes {
+		if m == "text/uri-list" {
+			return m
+		}
+	}
+	for _, want := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain"} {
+		for _, m := range mimes {
+			if m == want {
+				return m
+			}
+		}
+	}
+	return ""
+}
+
+// parseURIList splits text/uri-list: CRLF lines, '#' comments skipped.
+func parseURIList(s string) []string {
+	var out []string
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// dragPayload is what the source sends for a mime type.
+func (h *hostState) dragPayload(mime string) string {
+	h.dragMu.Lock()
+	defer h.dragMu.Unlock()
+	if mime == "text/uri-list" {
+		list := strings.Join(h.dragURIs, "\r\n")
+		if list != "" {
+			list += "\r\n"
+		}
+		return list
+	}
+	return h.dragText
+}
+
+// DragStart is wl_data_device.start_drag for the window's surface: offers
+// text and/or text/uri-list. The serial is the last input event's, as the
+// protocol requires; without one the compositor refuses the drag.
+func (w *Window) DragStart(text string, uris []string) bool {
+	if w == nil || (text == "" && len(uris) == 0) {
+		return false
+	}
+	h := w.host
+	if h == nil || h.dataManager == nil || h.dataDevice == nil {
+		return false
+	}
+	w.mu.Lock()
+	open, surface := w.open, w.surface
+	w.mu.Unlock()
+	if !open || surface == nil || h.serial == 0 {
+		return false
+	}
+	src, err := h.dataManager.CreateDataSource()
+	if err != nil {
+		return false
+	}
+	h.dragMu.Lock()
+	h.dragText = text
+	h.dragURIs = append([]string(nil), uris...)
+	h.dragMu.Unlock()
+	src.SetSendHandler(func(e wl.DataSourceSendEvent) {
+		writeAll(e.Fd, h.dragPayload(e.MimeType))
+	})
+	// data_source.set_actions: required for drag-and-drop, copy only
+	_ = writeIDs(src, 1, uint32(wl.DataDeviceManagerDndActionCopy))
+	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
+		h.post(func() {
+			if h.dragSource == src {
+				h.dragSource = nil
+				h.dragWin = nil
+			}
+			_ = src.Destroy()
+		})
+	})
+	src.SetDndFinishedHandler(func(wl.DataSourceDndFinishedEvent) {
+		h.post(func() {
+			if h.dragSource == src {
+				h.dragSource = nil
+				h.dragWin = nil
+			}
+			_ = src.Destroy()
+		})
+	})
+	if len(uris) > 0 {
+		_ = writeString(src, 0, "text/uri-list", -1) // offer
+	}
+	if text != "" {
+		_ = writeString(src, 0, "text/plain;charset=utf-8", -1)
+		_ = writeString(src, 0, "UTF8_STRING", -1)
+		_ = writeString(src, 0, "text/plain", -1)
+	}
+	if err := h.dataDevice.StartDrag(src, surface, nil, h.serial); err != nil {
+		_ = src.Destroy()
+		return false
+	}
+	h.dragSource = src
+	h.dragWin = w
+	return true
+}
+
+// SetDragHandler installs the destination callback; nil clears it.
+func (w *Window) SetDragHandler(fn func(DragEvent)) {
+	w.mu.Lock()
+	w.onDrag = fn
+	w.mu.Unlock()
+}
+
+// dragEmit runs the destination callback on the loop.
+func (w *Window) dragEmit(e DragEvent) {
+	w.mu.Lock()
+	fn := w.onDrag
+	w.mu.Unlock()
+	if fn != nil {
+		fn(e)
+	}
+}
+
+// dragEnter is device_data_enter: the drag now targets win.
+func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x, y float64) {
+	if win == nil || offer == nil {
+		return
+	}
+	mime := dragMime(h.offerMimes[offer.ID()])
+	if mime == "" {
+		return // nothing we can take
+	}
+	if offer.Context() != nil {
+		_ = offer.Accept(serial, mime)
+	}
+	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
+	if h.pendingOffer == offer {
+		h.pendingOffer = nil // a drag offer is not a clipboard selection
+	}
+	win.dragEmit(DragEvent{Phase: DragEnter, X: x, Y: y, Mime: mime})
+}
+
+// dragMotion is device_data_motion.
+func (h *hostState) dragMotion(x, y float64) {
+	d := h.drag
+	if d == nil {
+		return
+	}
+	d.x, d.y = x, y
+	d.win.dragEmit(DragEvent{Phase: DragMotion, X: x, Y: y, Mime: d.mime})
+}
+
+// dragDrop is device_data_drop: read the payload and finish.
+func (h *hostState) dragDrop() {
+	d := h.drag
+	if d == nil {
+		return
+	}
+	h.drag = nil
+	text := ""
+	if h.dragSource != nil {
+		text = h.dragPayload(d.mime) // a drag from this process: no pipe
+	} else {
+		text, _ = readOfferText(d.offer, 1, d.mime) // data_offer.receive
+	}
+	e := DragEvent{Phase: DragDrop, X: d.x, Y: d.y, Mime: d.mime, Text: text}
+	if d.mime == "text/uri-list" {
+		e.URIs = parseURIList(text)
+	}
+	h.finishDragOffer(d.offer)
+	d.win.dragEmit(e)
+}
+
+// dragLeave is device_data_leave: the drag left or was cancelled.
+func (h *hostState) dragLeave() {
+	d := h.drag
+	if d == nil {
+		return
+	}
+	h.drag = nil
+	h.finishDragOffer(d.offer)
+	d.win.dragEmit(DragEvent{Phase: DragLeave, X: d.x, Y: d.y, Mime: d.mime})
+}
+
+// finishDragOffer destroys a drag offer and forgets its mime types.
+func (h *hostState) finishDragOffer(offer *wl.DataOffer) {
+	if offer == nil {
+		return
+	}
+	delete(h.offers, offer.ID())
+	delete(h.offerMimes, offer.ID())
+	if offer.Context() != nil {
+		_ = offer.Destroy()
+	}
+}

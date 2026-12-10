@@ -133,6 +133,8 @@ type Window struct {
 	raster *gpu.Raster
 	cb     kit.WindowCallbacks
 
+	onDrag func(DragEvent)
+
 	mu       sync.Mutex
 	renderMu sync.Mutex
 }
@@ -167,8 +169,16 @@ type hostState struct {
 	offerMime    string
 	source       *wl.DataSource
 
-	offers    map[uint32]*wl.DataOffer
-	pendingFD int
+	offers     map[uint32]*wl.DataOffer
+	offerMimes map[uint32][]string
+	pendingFD  int
+
+	dragSource *wl.DataSource
+	dragWin    *Window
+	drag       *dragState
+	dragMu     sync.Mutex
+	dragText   string
+	dragURIs   []string
 
 	textInputManager *textinput.TextInputManager
 	textInput        *textInputDriver
@@ -848,6 +858,18 @@ func (h *hostState) closeWindow(win *Window) {
 	win.open = false
 	win.mu.Unlock()
 	win.teardownVulkan()
+	if h.drag != nil && h.drag.win == win {
+		h.finishDragOffer(h.drag.offer)
+		h.drag = nil
+		h.dragWin = nil
+	}
+	if h.dragSource != nil && h.dragWin == win {
+		if h.dragSource.Context() != nil {
+			_ = h.dragSource.Destroy()
+		}
+		h.dragSource = nil
+		h.dragWin = nil
+	}
 	if h.pointerWin == win {
 		h.pointerWin = nil
 	}
@@ -1947,6 +1969,7 @@ func (h *hostState) openDisplay() bool {
 		h.display.Context().Register(h.dataDevice)
 		_ = writeIDs(h.dataManager, 1, h.dataDevice.ID(), h.seat.ID()) // get_data_device
 		h.offers = map[uint32]*wl.DataOffer{}
+		h.offerMimes = map[uint32][]string{}
 	}
 	h.setupTextInput()
 	h.setupPrimary()

@@ -464,6 +464,22 @@ func (h *hostState) setupSeat() {
 // -- clipboard --
 
 func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
+	if offer == nil {
+		return
+	}
+	if h.offerMimes == nil {
+		h.offerMimes = map[uint32][]string{}
+	}
+	seen := false
+	for _, m := range h.offerMimes[offer.ID()] {
+		if m == mime {
+			seen = true
+			break
+		}
+	}
+	if !seen {
+		h.offerMimes[offer.ID()] = append(h.offerMimes[offer.ID()], mime)
+	}
 	if offer != h.pendingOffer || h.offerMime != "" {
 		return
 	}
@@ -491,6 +507,19 @@ func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 			d.h.post(func() { d.h.acceptMime(offer, e.MimeType) })
 		})
 		d.h.post(func() { d.h.attachOffer(offer) })
+	case 1: // enter(serial, surface, x, y, id)
+		serial := wl.Uint32(data[0:])
+		s := d.h.surfaceByID(wl.Uint32(data[4:]))
+		x, y := wl.Fixed(data[8:]), wl.Fixed(data[12:])
+		offer := d.h.offers[wl.Uint32(data[16:])]
+		d.h.post(func() { d.h.dragEnter(d.h.findWindow(s), offer, serial, x, y) })
+	case 2: // leave
+		d.h.post(func() { d.h.dragLeave() })
+	case 3: // motion(time, x, y)
+		x, y := wl.Fixed(data[4:]), wl.Fixed(data[8:])
+		d.h.post(func() { d.h.dragMotion(x, y) })
+	case 4: // drop
+		d.h.post(func() { d.h.dragDrop() })
 	case 5: // selection(offer)
 		id := wl.Uint32(data[0:])
 		var offer *wl.DataOffer
@@ -499,6 +528,21 @@ func (d *dataDevice) Dispatch(opcode uint32, fd int, data []byte) {
 		}
 		d.h.post(func() { d.h.selectOffer(offer) })
 	}
+}
+
+// StartDrag is wl_data_device.start_drag.
+func (d *dataDevice) StartDrag(source *wl.DataSource, origin, icon *wl.Surface, serial uint32) error {
+	var src, ori, ic uint32
+	if source != nil {
+		src = source.ID()
+	}
+	if origin != nil {
+		ori = origin.ID()
+	}
+	if icon != nil {
+		ic = icon.ID()
+	}
+	return writeIDs(d, 0, src, ori, ic, serial)
 }
 
 // SetSelection is wl_data_device.set_selection.
@@ -522,7 +566,11 @@ func (h *hostState) attachOffer(offer *wl.DataOffer) {
 // selectOffer is device_selection.
 func (h *hostState) selectOffer(offer *wl.DataOffer) {
 	if h.offer != nil && h.offer != offer {
-		_ = h.offer.Destroy()
+		if h.offer.Context() != nil {
+			_ = h.offer.Destroy()
+		}
+		delete(h.offers, h.offer.ID())
+		delete(h.offerMimes, h.offer.ID())
 	}
 	h.offer = offer
 	if offer == nil {
