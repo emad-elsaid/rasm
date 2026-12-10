@@ -1,0 +1,88 @@
+//go:build linux && !js
+
+// Primary selection state and its separation from the clipboard.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	"github.com/stretchr/testify/require"
+)
+
+func TestPrimaryOfferFirstTextMime(t *testing.T) {
+	h := &hostState{}
+	a := &primaryOffer{h: h}
+	h.primaryAttachOffer(a)
+	require.Same(t, a, h.primaryPending)
+
+	h.primaryAcceptMime(a, "image/png")
+	require.Empty(t, h.primaryMime)
+	h.primaryAcceptMime(a, "UTF8_STRING")
+	require.Equal(t, "UTF8_STRING", h.primaryMime)
+	h.primaryAcceptMime(a, "text/plain")
+	require.Equal(t, "UTF8_STRING", h.primaryMime, "the first text mime wins, as the clipboard")
+
+	h.primarySelectOffer(a)
+	require.Same(t, a, h.primaryOffer)
+	require.Nil(t, h.offer, "the regular clipboard offer is untouched")
+	require.Empty(t, h.offerMime)
+	h.primarySelectOffer(nil)
+	require.Nil(t, h.primaryOffer)
+}
+
+func TestPrimaryAttachReplacesPending(t *testing.T) {
+	h := &hostState{}
+	a := &primaryOffer{h: h}
+	b := &primaryOffer{h: h}
+	h.primaryAttachOffer(a)
+	h.primaryAcceptMime(a, "text/plain")
+	h.primaryAttachOffer(b)
+	require.Same(t, b, h.primaryPending)
+	require.Empty(t, h.primaryMime, "a new offer drops the old mime")
+}
+
+func TestPrimaryOfferDispatch(t *testing.T) {
+	h := &hostState{syncMode: true}
+	o := &primaryOffer{h: h}
+	h.primaryAttachOffer(o)
+	buf := make([]byte, 16)
+	const mime = "text/plain"
+	wl.PutUint32(buf[0:], uint32(len(mime)+1))
+	copy(buf[4:], mime+"\x00")
+	o.Dispatch(0, -1, buf)
+	require.Equal(t, mime, h.primaryMime)
+}
+
+func TestPrimarySetWithoutManager(t *testing.T) {
+	h := &hostState{}
+	h.primarySet("ignored")
+	require.Empty(t, h.primaryText)
+}
+
+func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+	n := kit.NewNode("text")
+	n.Text = "ab"
+	root.Add(n)
+	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
+	ctx.Configure(200, 100)
+	win := &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}
+	ctx.FocusNode(n)
+	n.Edit.Anchor = -1
+	n.Edit.Caret = n.Edit.Len
+
+	h := &hostState{primarySource: &primary.PrimarySelectionSource{}, primaryText: "日本"}
+	h.primaryPaste(win, 5, 5)
+	require.Equal(t, "ab日本", n.Edit.Text)
+
+	h.primaryText = ""
+	h.primaryPaste(win, 5, 5)
+	require.Equal(t, "ab日本", n.Edit.Text, "an empty primary selection inserts nothing")
+}

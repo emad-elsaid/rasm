@@ -23,6 +23,8 @@ import (
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	fractionalscale "github.com/rajveermalviya/go-wayland/wayland/staging/fraction-sclae-v1"
 	gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
+	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	textinput "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
 	decoration "github.com/rajveermalviya/go-wayland/wayland/unstable/xdg-decoration-v1"
 	"github.com/unxed/xkb-go"
 	"golang.org/x/sys/unix"
@@ -156,6 +158,18 @@ type hostState struct {
 
 	offers    map[uint32]*wl.DataOffer
 	pendingFD int
+
+	textInputManager *textinput.TextInputManager
+	textInput        *textInputDriver
+
+	primaryManager *primary.PrimarySelectionDeviceManager
+	primaryDevice  *primaryDevice
+	primaryOffers  map[uint32]*primaryOffer
+	primaryOffer   *primaryOffer
+	primaryPending *primaryOffer
+	primaryMime    string
+	primarySource  *primary.PrimarySelectionSource
+	primaryText    string
 
 	outputs  [maxOutputs]Output
 	noutputs int
@@ -569,6 +583,8 @@ func (h *hostState) renderWindow(win *Window) {
 	}
 	win.mu.Unlock()
 	h.doRender(win)
+	// the draw recorded the caret: the IME follows it
+	h.imeSync(win)
 	win.mu.Lock()
 	if win.wantFrame { // the frame callback asked for the next frame
 		win.renderPending = true
@@ -799,6 +815,9 @@ func (h *hostState) closeWindow(win *Window) {
 	if h.keyboardWin == win {
 		h.keyboardWin = nil
 		h.repeatKey = 0
+	}
+	if h.textInput != nil {
+		h.textInput.close(win)
 	}
 	h.contactsCancel(win)
 	win.roleDestroy()
@@ -1395,7 +1414,7 @@ func (w *Window) WM(key string, a, b float64) {
 		w.host.setHidden(w, a == 2) // 2: withdrawn
 	}
 	if key == "layer" || key == "anchor" {
-		// wlr-layer-shell is not bound; see the Phase W notes.
+		// wlr-layer-shell is not bound: no demo uses screen overlays (W3 notes).
 		return
 	}
 	if key == "override" {
@@ -1803,6 +1822,8 @@ func (h *hostState) openDisplay() bool {
 		_ = writeIDs(h.dataManager, 1, h.dataDevice.ID(), h.seat.ID()) // get_data_device
 		h.offers = map[uint32]*wl.DataOffer{}
 	}
+	h.setupTextInput()
+	h.setupPrimary()
 	h.cursorScale = 1
 	for i := 0; i < h.noutputs; i++ {
 		if h.outputs[i].scale > h.cursorScale {
@@ -1908,6 +1929,14 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		obj := wl.NewDataDeviceManager(h.display.Context())
 		bind(obj, iface, 1)
 		h.dataManager = obj
+	case "zwp_text_input_manager_v3":
+		obj := textinput.NewTextInputManager(h.display.Context())
+		bind(obj, iface, min(version, 1))
+		h.textInputManager = obj
+	case "zwp_primary_selection_device_manager_v1":
+		obj := primary.NewPrimarySelectionDeviceManager(h.display.Context())
+		bind(obj, iface, min(version, 1))
+		h.primaryManager = obj
 	case "wl_output":
 		if h.noutputs >= maxOutputs {
 			return

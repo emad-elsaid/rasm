@@ -153,6 +153,9 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 		}
 	case evdevBtnMiddle:
 		win.ctx.Button(x, y, 2, !down, h.modsNow()&^kit.Button1)
+		if down {
+			h.primaryPaste(win, x, y)
+		}
 	}
 }
 
@@ -321,6 +324,7 @@ func (h *hostState) keyboardEnter(e wl.KeyboardEnterEvent) {
 	h.serial = e.Serial
 	if h.keyboardWin != nil {
 		h.focus(h.keyboardWin, true)
+		h.imeKeyboardFocus(h.keyboardWin, true)
 	}
 }
 
@@ -328,6 +332,7 @@ func (h *hostState) keyboardLeave(e wl.KeyboardLeaveEvent) {
 	win := h.findWindow(e.Surface)
 	if win != nil {
 		h.focus(win, false)
+		h.imeKeyboardFocus(win, false)
 	}
 	if h.keyboardWin == win {
 		h.keyboardWin = nil
@@ -526,23 +531,16 @@ func (h *hostState) selectOffer(offer *wl.DataOffer) {
 	}
 }
 
-// clipboardGet is host_clipboard_get.
-func (h *hostState) clipboardGet() (string, bool) {
-	h.clipMu.Lock()
-	own := h.source != nil
-	text := h.clipText
-	h.clipMu.Unlock()
-	if own {
-		return text, true // ours
-	}
-	if h.offer == nil || h.offerMime == "" {
+// readOfferText receives one mime type from an offer into a pipe.
+func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
+	if offer == nil || mime == "" {
 		return "", false
 	}
 	var fds [2]int
 	if err := unix.Pipe2(fds[:], unix.O_CLOEXEC); err != nil {
 		return "", false
 	}
-	_ = writeString(h.offer, 1, h.offerMime, fds[1]) // receive
+	_ = writeString(offer, opcode, mime, fds[1])
 	_ = unix.Close(fds[1])
 	var out []byte
 	deadline := time.Now().Add(300 * time.Millisecond)
@@ -570,6 +568,30 @@ func (h *hostState) clipboardGet() (string, bool) {
 	return string(out), true
 }
 
+// writeAll is a data source's send: the whole buffer, then close.
+func writeAll(fd int, data string) {
+	for len(data) > 0 {
+		n, err := unix.Write(fd, []byte(data))
+		if n <= 0 || err != nil {
+			break
+		}
+		data = data[n:]
+	}
+	_ = unix.Close(fd)
+}
+
+// clipboardGet is host_clipboard_get.
+func (h *hostState) clipboardGet() (string, bool) {
+	h.clipMu.Lock()
+	own := h.source != nil
+	text := h.clipText
+	h.clipMu.Unlock()
+	if own {
+		return text, true // ours
+	}
+	return readOfferText(h.offer, 1, h.offerMime)
+}
+
 // clipboardSet is host_clipboard_set.
 func (h *hostState) clipboardSet(text string) {
 	if h.dataManager == nil || h.dataDevice == nil {
@@ -586,14 +608,7 @@ func (h *hostState) clipboardSet(text string) {
 		h.clipMu.Lock()
 		data := h.clipText
 		h.clipMu.Unlock()
-		for len(data) > 0 {
-			n, err := unix.Write(e.Fd, []byte(data))
-			if n <= 0 || err != nil {
-				break
-			}
-			data = data[n:]
-		}
-		_ = unix.Close(e.Fd)
+		writeAll(e.Fd, data)
 	})
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
 		h.post(func() {
@@ -611,6 +626,8 @@ func (h *hostState) clipboardSet(text string) {
 		_ = h.source.Destroy()
 	}
 	h.source = src
+	// the same text becomes the primary selection, a separate channel
+	h.primarySet(text)
 }
 
 // -- cursor name helpers --

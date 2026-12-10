@@ -113,6 +113,9 @@ type CursorAter interface{ CursorAt(n *Node, x, y int) int }
 type FinishEditer interface{ FinishEdit(n *Node, confirm bool) }
 type ImeOwner interface{ Ime(n *Node) *ImeComp }
 type SelectionDeleter interface{ DeleteSelection(n *Node) bool }
+type SurroundingDeleter interface {
+	DeleteSurrounding(n *Node, before, after int) bool
+}
 
 type TextToTexter interface{ ToText(n *Node) (string, bool) }
 type TextFromTexter interface{ FromText(n *Node, s string) bool }
@@ -189,6 +192,7 @@ type hooks struct {
 	finish    FinishEditer
 	ime       ImeOwner
 	delSel    SelectionDeleter
+	delAround SurroundingDeleter
 	toText    TextToTexter
 	fromText  TextFromTexter
 	step      Stepper
@@ -251,6 +255,7 @@ func NewClass(b Behaviour, m ClassMeta) *Class {
 		finish:    opt[FinishEditer](b),
 		ime:       opt[ImeOwner](b),
 		delSel:    opt[SelectionDeleter](b),
+		delAround: opt[SurroundingDeleter](b),
 		toText:    opt[TextToTexter](b),
 		fromText:  opt[TextFromTexter](b),
 		step:      opt[Stepper](b),
@@ -315,6 +320,9 @@ func (c *Class) CanFinishEdit() bool { return c.hooks.finish != nil }
 func (c *Class) CanIme() bool        { return c.hooks.ime != nil }
 func (c *Class) CanDeleteSelection() bool {
 	return c.hooks.delSel != nil
+}
+func (c *Class) CanDeleteSurrounding() bool {
+	return c.hooks.delAround != nil
 }
 func (c *Class) CanToText() bool       { return c.hooks.toText != nil }
 func (c *Class) CanFromText() bool     { return c.hooks.fromText != nil }
@@ -448,6 +456,13 @@ func (c *Class) DeleteSelection(n *Node) bool {
 		return false
 	}
 	return c.hooks.delSel.DeleteSelection(n)
+}
+
+func (c *Class) DeleteSurrounding(n *Node, before, after int) bool {
+	if c.hooks.delAround == nil {
+		return false
+	}
+	return c.hooks.delAround.DeleteSurrounding(n, before, after)
 }
 
 func (c *Class) ToText(n *Node) (string, bool) {
@@ -659,52 +674,53 @@ type Funcs struct {
 	AnimTime   float64
 	DragGroup  int
 
-	Init            func(n *Node)
-	Free            func(n *Node)
-	Measure         func(rd *Renderer, n *Node) (int, int)
-	Arrange         func(rd *Renderer, n *Node)
-	Draw            func(rd *Renderer, n *Node)
-	DrawTree        func(rd *Renderer, n *Node)
-	Hit             func(n *Node, x, y int) *Node
-	Press           func(n *Node, e *InputEvent) int
-	Dbl             func(n *Node, e *InputEvent) int
-	Drag            func(n *Node, e *InputEvent) int
-	Release         func(n *Node, e *InputEvent) int
-	Cancel          func(n *Node)
-	Move            func(n *Node, e *InputEvent) int
-	Leave           func(n *Node) int
-	Key             func(n *Node, e *InputEvent) int
-	KeyUp           func(n *Node, e *InputEvent) int
-	Wheel           func(n *Node, e *InputEvent) int
-	PopupPick       func(n *Node, data any)
-	ContextItems    func(n *Node) []MenuItem
-	SetMenuItems    func(n *Node, items []MenuItem)
-	Gesture         func(n *Node, e *InputEvent, kind int, amount float32) int
-	CursorAt        func(n *Node, x, y int) int
-	FinishEdit      func(n *Node, confirm bool)
-	Ime             func(n *Node) *ImeComp
-	DeleteSelection func(n *Node) bool
-	ToText          func(n *Node) (string, bool)
-	FromText        func(n *Node, s string) bool
-	Step            func(n *Node, dir int)
-	Reset           func(n *Node)
-	Negate          func(n *Node)
-	Activate        func(n *Node)
-	SetNum          func(n *Node, key string, v float64) bool
-	GetNum          func(n *Node, key string) (float64, bool)
-	SetStr          func(n *Node, key, v string) bool
-	GetStr          func(n *Node, key string) (string, bool)
-	SetStrs         func(n *Node, key string, v []string) bool
-	GetStrs         func(n *Node, key string) ([]string, bool)
-	IconsChanged    func(n *Node)
-	View            func(n *Node, axis int) (first, visible, total int)
-	SetView         func(n *Node, axis, first int)
-	AnimTarget      func(n *Node) float32
-	Accept          func(n *Node, child *Node) bool
-	Detach          func(n *Node, child *Node)
-	Detached        func(n *Node, child *Node)
-	A11yItem        func(n *Node, i int, r *A11yNode) bool
-	A11yDo          func(n *Node, item, action int) int
+	Init              func(n *Node)
+	Free              func(n *Node)
+	Measure           func(rd *Renderer, n *Node) (int, int)
+	Arrange           func(rd *Renderer, n *Node)
+	Draw              func(rd *Renderer, n *Node)
+	DrawTree          func(rd *Renderer, n *Node)
+	Hit               func(n *Node, x, y int) *Node
+	Press             func(n *Node, e *InputEvent) int
+	Dbl               func(n *Node, e *InputEvent) int
+	Drag              func(n *Node, e *InputEvent) int
+	Release           func(n *Node, e *InputEvent) int
+	Cancel            func(n *Node)
+	Move              func(n *Node, e *InputEvent) int
+	Leave             func(n *Node) int
+	Key               func(n *Node, e *InputEvent) int
+	KeyUp             func(n *Node, e *InputEvent) int
+	Wheel             func(n *Node, e *InputEvent) int
+	PopupPick         func(n *Node, data any)
+	ContextItems      func(n *Node) []MenuItem
+	SetMenuItems      func(n *Node, items []MenuItem)
+	Gesture           func(n *Node, e *InputEvent, kind int, amount float32) int
+	CursorAt          func(n *Node, x, y int) int
+	FinishEdit        func(n *Node, confirm bool)
+	Ime               func(n *Node) *ImeComp
+	DeleteSelection   func(n *Node) bool
+	DeleteSurrounding func(n *Node, before, after int) bool
+	ToText            func(n *Node) (string, bool)
+	FromText          func(n *Node, s string) bool
+	Step              func(n *Node, dir int)
+	Reset             func(n *Node)
+	Negate            func(n *Node)
+	Activate          func(n *Node)
+	SetNum            func(n *Node, key string, v float64) bool
+	GetNum            func(n *Node, key string) (float64, bool)
+	SetStr            func(n *Node, key, v string) bool
+	GetStr            func(n *Node, key string) (string, bool)
+	SetStrs           func(n *Node, key string, v []string) bool
+	GetStrs           func(n *Node, key string) ([]string, bool)
+	IconsChanged      func(n *Node)
+	View              func(n *Node, axis int) (first, visible, total int)
+	SetView           func(n *Node, axis, first int)
+	AnimTarget        func(n *Node) float32
+	Accept            func(n *Node, child *Node) bool
+	Detach            func(n *Node, child *Node)
+	Detached          func(n *Node, child *Node)
+	A11yItem          func(n *Node, i int, r *A11yNode) bool
+	A11yDo            func(n *Node, item, action int) int
 }
 
 func (f *Funcs) ClassName() string { return f.Name }
@@ -791,6 +807,9 @@ func NewClassFromFuncs(f *Funcs) *Class {
 	}
 	if f.DeleteSelection != nil {
 		c.hooks.delSel = selectionDeleterFunc(f.DeleteSelection)
+	}
+	if f.DeleteSurrounding != nil {
+		c.hooks.delAround = surroundingDeleterFunc(f.DeleteSurrounding)
 	}
 	if f.ToText != nil {
 		c.hooks.toText = toTextFunc(f.ToText)
@@ -885,6 +904,7 @@ type cursorAtFunc func(*Node, int, int) int
 type finishEditFunc func(*Node, bool)
 type imeOwnerFunc func(*Node) *ImeComp
 type selectionDeleterFunc func(*Node) bool
+type surroundingDeleterFunc func(*Node, int, int) bool
 type toTextFunc func(*Node) (string, bool)
 type fromTextFunc func(*Node, string) bool
 type stepFunc func(*Node, int)
@@ -932,6 +952,7 @@ func (f cursorAtFunc) CursorAt(n *Node, x, y int) int                      { ret
 func (f finishEditFunc) FinishEdit(n *Node, c bool)                        { f(n, c) }
 func (f imeOwnerFunc) Ime(n *Node) *ImeComp                                { return f(n) }
 func (f selectionDeleterFunc) DeleteSelection(n *Node) bool                { return f(n) }
+func (f surroundingDeleterFunc) DeleteSurrounding(n *Node, b, a int) bool  { return f(n, b, a) }
 func (f toTextFunc) ToText(n *Node) (string, bool)                         { return f(n) }
 func (f fromTextFunc) FromText(n *Node, s string) bool                     { return f(n, s) }
 func (f stepFunc) Step(n *Node, d int)                                     { f(n, d) }

@@ -44,6 +44,9 @@ func TestImeTextareaComposition(t *testing.T) {
 
 	ctx.Render(r, 300, 200, true)
 	require.True(t, tData.ime.CandValid)
+	require.True(t, tData.ime.CaretValid)
+	require.GreaterOrEqual(t, tData.ime.CaretX, n.X)
+	require.Equal(t, taLineH(), tData.ime.CaretH)
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
 		Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
@@ -53,6 +56,15 @@ func TestImeTextareaComposition(t *testing.T) {
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionEnd, nil))
 	require.False(t, ctx.ImeComposing())
 	require.Empty(t, tData.ime.Text)
+}
+
+func TestImeTextareaDeleteSurrounding(t *testing.T) {
+	ctx, n, _ := imeRig(t, "abcdef")
+	ctx.FocusNode(n)
+	TextareaSetCaret(n, 4)
+	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+	require.Equal(t, "abf", TextareaText(n))
+	require.Equal(t, 2, TextareaCaret(n))
 }
 
 func TestImeTextareaCommitOnEndEdit(t *testing.T) {
