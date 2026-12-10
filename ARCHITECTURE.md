@@ -273,7 +273,7 @@ Port order from AGENTS.md. Phases 1–10 are done; the widget plugin split (Phas
 | 7 | X11 + Wayland hosts | window/WM/clipboard/cursors/timers/loop, live-verified; Wayland W1+W2+W3 (xdg-shell, shm damage, XKB, clipboard, scale, decoration, touch, pinch, text-input-v3 IME, primary selection; popups in-window, no layer-shell); opt-in EGL-on-X11 GL presentation | XI2; Wayland DnD, layer-shell; Win32/Cocoa |
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
-| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11) | Vulkan backend (H3), glyph atlas text, mesh textures |
+| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), headless Vulkan presenter (H3 spike) | Vulkan swapchain/text, glyph atlas text, mesh textures |
 | 11 | widget plugin split | registry + `builtin` bundle, leaf/text/number/meter/textarea/picker/image/video plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design; native GL (Phase H) and Wayland W3 are separate phases |
 
 ## Upstream drift
