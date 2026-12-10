@@ -269,43 +269,6 @@ const (
 	ClsDrags       = 1 << 4
 )
 
-// The registered classes (g_classes): Register adds to it.
-var classes []*Class
-
-// RegisterClass adds a class to the lookup table.
-func init() { gEpoch.Store(1) }
-
-func RegisterClass(cls *Class) {
-	for i, c := range classes {
-		if c.Name == cls.Name {
-			classes[i] = cls // a re-registration replaces, never silently ignores
-			return
-		}
-	}
-	classes = append(classes, cls)
-}
-
-// internalClassNames are built by pointer only; the C keeps them out of
-// g_classes, so BK_node_new cannot construct them.
-var internalClassNames = map[string]bool{
-	"picker": true, "eyedropper": true, "hsv_circle": true, "hsv_square": true,
-	"hue_strip": true, "value_strip": true, "popover_panel": true,
-	"menu": true, "pie": true, "filelist": true, "fsmenu": true,
-}
-
-// ClassFind is bk_class_find.
-func ClassFind(name string) *Class {
-	if internalClassNames[name] {
-		return nil
-	}
-	for _, c := range classes {
-		if c.Name == name {
-			return c
-		}
-	}
-	return nil
-}
-
 // NewNodeOfClass is bk_node_new_cls.
 func NewNodeOfClass(cls *Class) *Node {
 	n := &Node{
@@ -332,13 +295,7 @@ func NewNodeOfClass(cls *Class) *Node {
 }
 
 // NewNode is BK_node_new: by type name, nil when unknown.
-func NewNode(typ string) *Node {
-	cls := ClassFind(typ)
-	if cls == nil {
-		return nil
-	}
-	return NewNodeOfClass(cls)
-}
+func NewNode(typ string) *Node { return defaultRegistry.NewNode(typ) }
 
 // Type is BK_node_type.
 func (n *Node) Type() string { return n.Class.Name }
@@ -346,6 +303,9 @@ func (n *Node) Type() string { return n.Class.Name }
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
 var gEpoch atomic.Int32
+
+// The first epoch is 1 so a zero NatGen always means stale.
+func init() { gEpoch.Store(1) }
 
 // MeasureReset is bk_measure_reset: every node measures again.
 func MeasureReset() { gEpoch.Add(1) }
