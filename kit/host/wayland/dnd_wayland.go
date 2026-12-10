@@ -116,7 +116,7 @@ func (w *Window) DragStart(text string, uris []string) bool {
 		writeAll(e.Fd, h.dragPayload(e.MimeType))
 	})
 	// data_source.set_actions: required for drag-and-drop, copy only
-	_ = writeIDs(src, 1, uint32(wl.DataDeviceManagerDndActionCopy))
+	_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
 		h.post(func() {
 			if h.dragSource == src {
