@@ -531,7 +531,7 @@ func (rd *Renderer) fbListLayout(n *Node) fbLayout {
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
-	l.tileH = IRound(ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
+	l.tileH = IRound(Ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY

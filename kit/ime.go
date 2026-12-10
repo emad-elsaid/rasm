@@ -62,18 +62,18 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 	}
 }
 
-// imeCaretOffset is bk_ime_caret_offset: the composite's width up to the
+// ImeCaretOffset is bk_ime_caret_offset: the composite's width up to the
 // IME caret, in pixels.
-func (rd *Renderer) imeCaretOffset(c *ImeComp, bold bool) float32 {
+func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
 	if len(c.Text) == 0 || c.Cursor < 0 {
 		return 0
 	}
 	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
 }
 
-// imeDrawUnderline is bk_ime_draw_underline: Blender's
+// ImeDrawUnderline is bk_ime_draw_underline: Blender's
 // widget_draw_text_ime_underline.
-func (rd *Renderer) imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
+func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
 	if len(c.Text) == 0 {
 		return
 	}
@@ -88,8 +88,8 @@ func (rd *Renderer) imeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 	}
 }
 
-// imeSetCandidate is bk_ime_set_candidate.
-func imeSetCandidate(c *ImeComp, x, y int) {
+// ImeSetCandidate is bk_ime_set_candidate.
+func ImeSetCandidate(c *ImeComp, x, y int) {
 	c.CandX, c.CandY = x, y
 	c.CandValid = true
 }
@@ -108,15 +108,7 @@ func imeComp(n *Node) *ImeComp {
 		return &n.Edit.Ime
 	}
 	if n.Class.Has(CapMultilineInput) {
-		return textareaIme(n)
-	}
-	return nil
-}
-
-// textareaIme is bk_textarea_ime.
-func textareaIme(n *Node) *ImeComp {
-	if t := taData(n); t != nil {
-		return &t.ime
+		return n.Class.Ime(n)
 	}
 	return nil
 }
@@ -136,7 +128,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 		if f.Edit != nil {
 			f.Edit.DeleteSelection()
 		} else {
-			TextareaDeleteSelection(f)
+			f.Class.DeleteSelection(f)
 		}
 	case ImeComposition:
 		imeCompSet(c, e)

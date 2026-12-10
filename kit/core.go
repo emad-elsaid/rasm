@@ -454,6 +454,9 @@ func (n *Node) Invalidate() { invalidate(n) }
 // Relayout is BK_node_relayout: measure it again.
 func (n *Node) Relayout() { relayout(n) }
 
+// Stale is bk_stale: the node and its ancestors measure again.
+func (n *Node) Stale() { stale(n) }
+
 // Free is BK_node_free's observable contract: detach, release refs.
 // Go's GC owns the memory; the tree surgery matters because hosts and
 // hooks still hold nodes until this returns.
@@ -884,7 +887,7 @@ func setStr(n *Node, key, v string) bool {
 		return true
 	case "value":
 		if n.Class.Has(CapMultilineInput) {
-			return TextareaSetText(n, v)
+			return n.Class.SetStr(n, "value", v)
 		}
 		// string-valued nodes
 		n.Text = v
@@ -959,7 +962,7 @@ func GetPropStr(n *Node, key string) (string, bool) {
 		return n.Text, true
 	case "value":
 		if n.Class.Has(CapMultilineInput) {
-			return TextareaText(n), true
+			return n.Class.GetStr(n, "value")
 		}
 		return n.Text, true
 	case "label":

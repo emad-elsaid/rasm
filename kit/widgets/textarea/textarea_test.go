@@ -1,39 +1,55 @@
 // Tests for the multi-line text area: measure, editing, selection,
 // clipboard, undo, scrolling, wrapping and the drawn colors.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package textarea
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
-func textareaRig(t *testing.T, w, h int) (*Context, *Node) {
+var testRD = kit.NewRenderer()
+
+// drawRig points the shared test renderer at a fresh raster.
+func drawRig(w, h int) *gpu.Raster {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+	return r
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func textareaRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	ta := NewNode("textarea")
+	ta := kit.NewNode("textarea")
 	require.NotNil(t, ta)
-	ctx := NewContext(ta)
+	ctx := kit.NewContext(ta)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()
 	return ctx, ta
 }
 
-func keyTA(ctx *Context, ta *Node, text, keysym string, mods int) int {
+func keyTA(ctx *kit.Context, ta *kit.Node, text, keysym string, mods int) int {
 	return ctx.Key(text, keysym, mods)
 }
 
 func TestTextareaMeasureRows(t *testing.T) {
 	_, ta := textareaRig(t, 240, 200)
-	w, h := Natural(ta, testRD)
-	require.Equal(t, 12*Unit(), w)
-	require.Equal(t, 8*taLineH()+Pad(), h, "the default rows are 8")
+	w, h := kit.Natural(ta, testRD)
+	require.Equal(t, 12*kit.Unit(), w)
+	require.Equal(t, 8*taLineH()+kit.Pad(), h, "the default rows are 8")
 
-	require.True(t, SetPropNum(ta, "rows", 3))
-	_, h = Natural(ta, testRD)
-	require.Equal(t, 3*taLineH()+Pad(), h)
+	require.True(t, kit.SetPropNum(ta, "rows", 3))
+	_, h = kit.Natural(ta, testRD)
+	require.Equal(t, 3*taLineH()+kit.Pad(), h)
 	require.Equal(t, 3, ta.Rows)
 }
 
@@ -44,7 +60,7 @@ func TestTextareaPressFocusAndTyping(t *testing.T) {
 
 	TextareaSetText(ta, "abc\ndef")
 	// a click on the second line starts editing there
-	ctx.Press(Pad(), Pad()/2+taLineH()+taLineH()/2, 0)
+	ctx.Press(kit.Pad(), kit.Pad()/2+taLineH()+taLineH()/2, 0)
 	require.Same(t, ta, ctx.Focus)
 	require.Equal(t, 4, TextareaCaret(ta), "the offset at the start of line 2")
 
@@ -60,9 +76,9 @@ func TestTextareaPressFocusAndTyping(t *testing.T) {
 
 func TestTextareaValueProperty(t *testing.T) {
 	_, ta := textareaRig(t, 200, 100)
-	require.True(t, SetPropStr(ta, "value", "one\ntwo"))
+	require.True(t, kit.SetPropStr(ta, "value", "one\ntwo"))
 	require.Equal(t, "one\ntwo", TextareaText(ta))
-	s, ok := GetPropStr(ta, "value")
+	s, ok := kit.GetPropStr(ta, "value")
 	require.True(t, ok)
 	require.Equal(t, "one\ntwo", s)
 
@@ -102,9 +118,9 @@ func TestTextareaHomeEndAndPage(t *testing.T) {
 	require.Equal(t, 4, TextareaCaret(ta))
 	keyTA(ctx, ta, "", "End", 0)
 	require.Equal(t, 9, TextareaCaret(ta))
-	keyTA(ctx, ta, "", "Home", Ctrl)
+	keyTA(ctx, ta, "", "Home", kit.Ctrl)
 	require.Equal(t, 0, TextareaCaret(ta))
-	keyTA(ctx, ta, "", "End", Ctrl)
+	keyTA(ctx, ta, "", "End", kit.Ctrl)
 	require.Equal(t, 12, TextareaCaret(ta))
 }
 
@@ -121,15 +137,15 @@ func TestTextareaSelectionClipboard(t *testing.T) {
 	require.Equal(t, 0, a)
 	require.Equal(t, 5, b)
 
-	keyTA(ctx, ta, "", "c", Ctrl)
+	keyTA(ctx, ta, "", "c", kit.Ctrl)
 	require.Equal(t, "hello", ctx.ClipboardGet())
 
 	TextareaSetCaret(ta, 11)
-	keyTA(ctx, ta, "", "v", Ctrl)
+	keyTA(ctx, ta, "", "v", kit.Ctrl)
 	require.Equal(t, "hello worldhello", TextareaText(ta))
 
 	TextareaSetSelection(ta, 0, 5)
-	keyTA(ctx, ta, "", "x", Ctrl)
+	keyTA(ctx, ta, "", "x", kit.Ctrl)
 	require.Equal(t, " worldhello", TextareaText(ta))
 	require.Equal(t, "hello", ctx.ClipboardGet())
 
@@ -143,7 +159,7 @@ func TestTextareaEmptyPasteClearsSelection(t *testing.T) {
 	TextareaSetText(ta, "abc")
 	ctx.ClipboardSet("")
 	TextareaSetSelection(ta, 0, 3)
-	require.Equal(t, 1, keyTA(ctx, ta, "", "v", Ctrl))
+	require.Equal(t, 1, keyTA(ctx, ta, "", "v", kit.Ctrl))
 	require.Equal(t, "", TextareaText(ta), "an empty clipboard still deletes the selection")
 	u, _ := ctx.UndoDepth()
 	require.Equal(t, 1, u, "the paste recorded undo")
@@ -160,9 +176,9 @@ func TestTextareaUndoRedo(t *testing.T) {
 
 	keyTA(ctx, ta, "d", "d", 0)
 	require.Equal(t, "abcd", TextareaText(ta))
-	keyTA(ctx, ta, "", "z", Ctrl)
+	keyTA(ctx, ta, "", "z", kit.Ctrl)
 	require.Equal(t, "abc", TextareaText(ta))
-	keyTA(ctx, ta, "", "y", Ctrl)
+	keyTA(ctx, ta, "", "y", kit.Ctrl)
 	require.Equal(t, "abcd", TextareaText(ta))
 
 	undo, redo := ctx.UndoDepth()
@@ -179,7 +195,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	}
 	b.WriteString("last")
 	TextareaSetText(ta, b.String())
-	require.True(t, SetPropNum(ta, "rows", 4))
+	require.True(t, kit.SetPropNum(ta, "rows", 4))
 
 	ctx.Layout()
 	vis := visibleLines(ta)
@@ -205,7 +221,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 
 func TestTextareaWrapping(t *testing.T) {
 	_, ta := textareaRig(t, 100, 100)
-	require.True(t, SetPropNum(ta, "grow", 1))
+	require.True(t, kit.SetPropNum(ta, "grow", 1))
 	TextareaSetText(ta, strings.Repeat("word ", 30))
 	ctx := ta.Ctx()
 	ctx.Layout()
@@ -221,8 +237,8 @@ func TestTextareaWrapping(t *testing.T) {
 }
 
 func TestTextareaCaretDrawPixels(t *testing.T) {
-	SetTheme("dark")
-	SetScale(1)
+	kit.SetTheme("dark")
+	kit.SetScale(1)
 	drawRig(240, 140)
 	_, ta := textareaRig(t, 240, 140)
 	ctx := ta.Ctx()
@@ -230,12 +246,12 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	ctx.Layout()
 	taData(ta).scroll = 0
 
-	DrawTree(ta, testRD)
+	kit.DrawTree(ta, testRD)
 	bg := pixel(testRD.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
-	cx := ta.X + Pad()
-	cy := ta.Y + Pad()/2 + 1
+	cx := ta.X + kit.Pad()
+	cy := ta.Y + kit.Pad()/2 + 1
 	caret := pixel(testRD.R, cx, cy)
 	require.Equal(t, uint32(0x71A8FF), caret, "the caret paints the cursor color")
 
@@ -243,11 +259,11 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	TextareaSetText(ta, "    \nzz")
 	TextareaSetSelection(ta, 0, 4)
 	ctx.Layout()
-	DrawTree(ta, testRD)
-	sx := ta.X + Pad() + int(testRD.TextWidth("  ", false))
-	sy := ta.Y + Pad()/2 + taLineH()/2
+	kit.DrawTree(ta, testRD)
+	sx := ta.X + kit.Pad() + int(testRD.TextWidth("  ", false))
+	sy := ta.Y + kit.Pad()/2 + taLineH()/2
 	sel := pixel(testRD.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, ActiveTheme().Selection)
+	want := blendBytes([4]uint8{24, 24, 24}, kit.ActiveTheme().Selection)
 	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
 	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
 	require.InDelta(t, int(want[2]), int(byte(sel)), 1)
@@ -256,10 +272,10 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	TextareaSetSelection(ta, 0, 0)
 	TextareaSetText(ta, "MMMM")
 	ctx.Layout()
-	DrawTree(ta, testRD)
+	kit.DrawTree(ta, testRD)
 	bright := 0
-	for y := ta.Y + Pad()/2; y < ta.Y+Pad()/2+taLineH(); y++ {
-		for x := ta.X + Pad(); x < ta.X+Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
+	for y := ta.Y + kit.Pad()/2; y < ta.Y+kit.Pad()/2+taLineH(); y++ {
+		for x := ta.X + kit.Pad(); x < ta.X+kit.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
 			if pixel(testRD.R, x, y)&0xFF > 200 {
 				bright++
 			}
@@ -289,9 +305,9 @@ func TestTextareaSpans(t *testing.T) {
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
-	DrawTree(ta, testRD)
-	sx := ta.X + Pad() + 2
-	sy := ta.Y + Pad()/2 + taLineH()/2
+	kit.DrawTree(ta, testRD)
+	sx := ta.X + kit.Pad() + 2
+	sy := ta.Y + kit.Pad()/2 + taLineH()/2
 	require.Equal(t, uint32(0xFF0000), pixel(testRD.R, sx, sy)&0xFFFFFF)
 }
 

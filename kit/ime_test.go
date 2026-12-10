@@ -19,11 +19,7 @@ func imeRig(t *testing.T, typ, text string) (*Context, *Node, *gpu.Raster) {
 	ctx := NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	n := NewNode(typ)
-	if typ == "textarea" {
-		TextareaSetText(n, text)
-	} else {
-		n.Text = text
-	}
+	n.Text = text
 	root.Add(n)
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)
@@ -118,45 +114,6 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 	require.NotNil(t, n.Edit)
 	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))
 	require.False(t, ctx.ImeComposing())
-}
-
-func TestImeTextareaComposition(t *testing.T) {
-	ctx, n, r := imeRig(t, "textarea", "hello")
-	ctx.FocusNode(n)
-	require.Equal(t, n, ctx.Focus)
-	TextareaSetCaret(n, 5)
-	tData := taData(n)
-	require.NotNil(t, tData)
-
-	require.Equal(t, 1, ctx.ImeEvent(ImeCompositionStart, nil))
-	require.True(t, ctx.ImeComposing())
-	require.Equal(t, 1, ctx.ImeEvent(ImeComposition, &ImeEvent{
-		Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6,
-	}))
-	require.Equal(t, "かな", tData.ime.Text)
-
-	ctx.Render(r, 300, 200, true)
-	require.True(t, tData.ime.CandValid)
-
-	require.Equal(t, 1, ctx.ImeEvent(ImeComposition, &ImeEvent{
-		Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
-	}))
-	require.Equal(t, "hello世界", TextareaText(n))
-
-	require.Equal(t, 1, ctx.ImeEvent(ImeCompositionEnd, nil))
-	require.False(t, ctx.ImeComposing())
-	require.Empty(t, tData.ime.Text)
-}
-
-func TestImeTextareaCommitOnEndEdit(t *testing.T) {
-	ctx, n, _ := imeRig(t, "textarea", "hi")
-	ctx.FocusNode(n)
-	TextareaSetCaret(n, 2)
-	ctx.ImeEvent(ImeCompositionStart, nil)
-	ctx.ImeEvent(ImeComposition, &ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
-	ctx.FocusNode(nil)
-	require.Nil(t, ctx.Focus)
-	require.Equal(t, "hiあ", TextareaText(n))
 }
 
 func TestImeRestartOnAnotherField(t *testing.T) {

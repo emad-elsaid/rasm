@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 func label(text string) *kit.Node {
@@ -84,7 +85,7 @@ func main() {
 	ta1.SetTextValue(code)
 	ta1.SetRows(10)
 	root.Add(ta1)
-	kit.TextareaSetSpans(ta1, []kit.TextSpan{{
+	textarea.TextareaSetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
@@ -93,11 +94,11 @@ func main() {
 
 	second := "first line\n    selected text\nlast line"
 	ta2 := kit.NewNode("textarea")
-	kit.TextareaSetText(ta2, second)
+	textarea.TextareaSetText(ta2, second)
 	ta2.SetRows(4)
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
-	kit.TextareaSetSelection(ta2, 11, 15)
+	textarea.TextareaSetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
 	if !kit.Supported() {

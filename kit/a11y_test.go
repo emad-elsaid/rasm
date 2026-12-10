@@ -738,7 +738,7 @@ func TestA11yTextActions(t *testing.T) {
 	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11yFocus}))
 	require.Equal(t, ta, ctx.Focus)
 	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11ySetValue, Text: strPtr("next")}))
-	require.Equal(t, "next", TextareaText(ta))
+	require.Equal(t, "next", ta.TextValue())
 
 	text := NewNode("text")
 	text.Text = "before"

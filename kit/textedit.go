@@ -292,7 +292,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		compW = rd.TextWidth(ime.Text, false)
 	}
 	textPx := rd.maskedWidth(te.Text, te.Caret, mask, false)
-	caretPx := textPx + rd.imeCaretOffset(ime, false)
+	caretPx := textPx + rd.ImeCaretOffset(ime, false)
 	if caretPx-te.Scroll > inner {
 		te.Scroll = caretPx - inner
 	} else if caretPx-te.Scroll < 0 {
@@ -313,7 +313,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
 		rd.TextOut(cx, rd.TextBaseline(*rect), ime.Text, color, false)
 		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
-		rd.imeDrawUnderline(ime, cx, float32(rect.Ymax), float32(rect.W()), color, false)
+		rd.ImeDrawUnderline(ime, cx, float32(rect.Ymax), float32(rect.W()), color, false)
 	} else if mask != "" {
 		rd.TextOut(tx, rd.TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
 	} else {
@@ -323,7 +323,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	rd.Fill(FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, FloorF(0.1*float32(Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	imeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
+	ImeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
 }
 
 // -- clipboard ---------------------------------------------------------

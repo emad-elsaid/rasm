@@ -422,7 +422,7 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 
 // classMargin is class_margin: what a node draws outside its rect.
 func classMargin(n *Node) int {
-	return max(3, int(ceil(n.Class.Overhang*float32(Unit())))+1)
+	return max(3, int(Ceil(n.Class.Overhang*float32(Unit())))+1)
 }
 
 // damageMargin is damage_margin: the class margin, a popup's with its
@@ -527,7 +527,8 @@ func ScrollAtEnd(pos, max int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= max)
 }
 
-func ceil(v float32) float32 {
+// Ceil rounds a float up.
+func Ceil(v float32) float32 {
 	i := int(v)
 	if v > float32(i) {
 		return float32(i + 1)

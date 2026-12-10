@@ -31,7 +31,8 @@ type undoEntry struct {
 // nodeText is the C's node_text: the textarea's own text, else Text.
 func nodeText(n *Node) string {
 	if n.Class.Has(CapMultilineInput) {
-		return TextareaText(n)
+		s, _ := n.Class.GetStr(n, "value")
+		return s
 	}
 	return n.Text
 }
@@ -100,7 +101,7 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 		n.SetValue(u.v[slot])
 	case UndoText:
 		if n.Class.Has(CapMultilineInput) {
-			TextareaSetText(n, u.t[slot])
+			n.Class.SetStr(n, "value", u.t[slot])
 			Emit(n, EvChange, nil, 0, 0)
 		} else {
 			n.SetValueString(u.t[slot])

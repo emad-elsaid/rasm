@@ -444,7 +444,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		case n.Edit != nil:
 			t = n.Edit.Text
 		case n.Class.Has(CapMultilineInput):
-			t = TextareaText(n)
+			t, _ = n.Class.GetStr(n, "value")
 		default:
 			t = n.Text
 		}
@@ -719,7 +719,7 @@ func a11yKitDo(a *a11yCtx, ctx *Context, n *Node, item int, q *A11yRequest) bool
 		}
 		if q.Text != nil {
 			if n.Class.Has(CapMultilineInput) {
-				return TextareaSetText(n, *q.Text)
+				return n.Class.SetStr(n, "value", *q.Text)
 			}
 			if n.Class.CanFromText() {
 				return n.Class.FromText(n, *q.Text)

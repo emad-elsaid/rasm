@@ -508,7 +508,7 @@ func (rd *Renderer) drawGrid(editor *Node) {
 		}
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
-		drawn := ceil(ClampF(precise, minPointSize, maxPointSize))
+		drawn := Ceil(ClampF(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
 		const alphaCutoff = 0.01

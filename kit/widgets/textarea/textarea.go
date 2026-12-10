@@ -4,12 +4,13 @@
 // breaking, input, drawing and the BK_textarea_* helpers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package textarea
 
 import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/core"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // TextSpan is BKTextSpan: a styled byte range (Tk text tags).
@@ -40,47 +41,47 @@ type textareaData struct {
 	maxH      float32    // CSS max-height of a growing field (0: none)
 	measureW  int        // a width to measure the natural height at (0: the node's own)
 	spans     []TextSpan
-	rowsSet   bool    // "rows" was given (the browser look defaults to 2)
-	ime       ImeComp // the IME composition at the caret
+	rowsSet   bool        // "rows" was given (the browser look defaults to 2)
+	ime       kit.ImeComp // the IME composition at the caret
 }
 
 // taLineH is the C's line_h.
-func taLineH() int { return IRound(0.8 * float32(Unit())) }
+func taLineH() int { return kit.IRound(0.8 * float32(kit.Unit())) }
 
 // taLineHeight is ta_line_h. The HTML look's 15px lines are deferred.
-func taLineHeight(n *Node) int { return taLineH() }
+func taLineHeight(n *kit.Node) int { return taLineH() }
 
 // taPadX is ta_pad_x. The HTML branch is deferred.
-func taPadX(n *Node) int { return Pad() }
+func taPadX(n *kit.Node) int { return kit.Pad() }
 
 // taPadY is ta_pad_y. The HTML branch is deferred.
-func taPadY(n *Node) int { return Pad() / 2 }
+func taPadY(n *kit.Node) int { return kit.Pad() / 2 }
 
 // taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
-func taIns(n *Node, side int) int {
+func taIns(n *kit.Node, side int) int {
 	t := taData(n)
 	base := taPadY(n)
 	if side&1 != 0 {
 		base = taPadX(n)
 	}
 	if t.grow {
-		base += IRound(hpx(t.pad[side]))
+		base += kit.IRound(hpx(t.pad[side]))
 	}
 	return base
 }
 
 // hpx is bk_hpx: CSS px to device px.
-func hpx(css float32) float32 { return css * settingsNow().scale }
+func hpx(css float32) float32 { return css * kit.Scale() }
 
 // taData is TAR(n).
-func taData(n *Node) *textareaData {
+func taData(n *kit.Node) *textareaData {
 	t, _ := n.Ext.(*textareaData)
 	return t
 }
 
 // taSplit is ta_split: the text as visual lines. With store, the line
 // starts and whether each continues the line before are kept.
-func (rd *Renderer) taSplit(n *Node, t *textareaData, wrapPx int, store bool) int {
+func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store bool) int {
 	var lines []int
 	var soft []bool
 	count := 0
@@ -135,13 +136,13 @@ func (rd *Renderer) taSplit(n *Node, t *textareaData, wrapPx int, store bool) in
 }
 
 // taWraps is ta_wraps.
-func taWraps(n *Node) bool {
+func taWraps(n *kit.Node) bool {
 	t := taData(n)
-	return t.grow || (n.Flags&NFHTML != 0 && !t.nowrap)
+	return t.grow || (n.Flags&kit.NFHTML != 0 && !t.nowrap)
 }
 
 // taWrapPx is ta_wrap_px: the width the text may use (0: no wrapping).
-func taWrapPx(n *Node, w int) int {
+func taWrapPx(n *kit.Node, w int) int {
 	if taWraps(n) && w > 0 {
 		return max(1, w-taIns(n, 1)-taIns(n, 3))
 	}
@@ -149,30 +150,30 @@ func taWrapPx(n *Node, w int) int {
 }
 
 // taBarW is ta_bar_w.
-func taBarW() int { return max(2, IRound(hpx(5))) }
+func taBarW() int { return max(2, kit.IRound(hpx(5))) }
 
 // taBarPad is ta_bar_pad.
-func taBarPad() int { return max(1, IRound(hpx(2))) }
+func taBarPad() int { return max(1, kit.IRound(hpx(2))) }
 
 // taReindex is ta_reindex.
-func (rd *Renderer) taReindex(n *Node) {
+func taReindex(rd *kit.Renderer, n *kit.Node) {
 	t := taData(n)
 	wrap := taWrapPx(n, n.W)
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
-	t.nlines = rd.taSplit(n, t, wrap, true)
+	t.nlines = taSplit(rd, n, t, wrap, true)
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
-		t.nlines = rd.taSplit(n, t, max(1, wrap-taBarW()-taBarPad()), true)
+		t.nlines = taSplit(rd, n, t, max(1, wrap-taBarW()-taBarPad()), true)
 	}
 }
 
 // taSync is ta_sync: the data with the lines wrapped for the current width.
-func (rd *Renderer) taSync(n *Node) *textareaData {
+func taSync(rd *kit.Renderer, n *kit.Node) *textareaData {
 	t := taData(n)
 	wrap := taWrapPx(n, n.W)
 	if wrap != t.wrappedPx || (wrap > 0 && t.wrappedH != n.H) {
-		rd.taReindex(n)
+		taReindex(rd, n)
 	}
 	return t
 }
@@ -208,28 +209,28 @@ func taLineOf(t *textareaData, off int) int {
 }
 
 // taInit is ta_init.
-func taInit(n *Node) {
+func taInit(n *kit.Node) {
 	t := &textareaData{anchor: -1}
 	n.Ext = t
-	RendererOf(n).taReindex(n)
+	taReindex(kit.RendererOf(n), n)
 	n.Rows = 8
 }
 
 // taFree is ta_free.
-func taFree(n *Node) { n.Ext = nil }
+func taFree(n *kit.Node) { n.Ext = nil }
 
 // taChanged is ta_changed.
-func (rd *Renderer) taChanged(n *Node) {
-	rd.taReindex(n)
-	invalidate(n)
-	t := rd.taSync(n)
-	Emit(n, EvChange, nil, float64(t.caret), 0)
+func taChanged(rd *kit.Renderer, n *kit.Node) {
+	taReindex(rd, n)
+	kit.Invalidate(n)
+	t := taSync(rd, n)
+	kit.Emit(n, kit.EvChange, nil, float64(t.caret), 0)
 }
 
 // taInsertRaw is ta_insert_raw: spans stay attached to their text.
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
-	off = ClampI(off, 0, t.len)
+	off = kit.ClampI(off, 0, t.len)
 	t.text = t.text[:off] + s + t.text[off:]
 	t.len += n
 	for i := range t.spans {
@@ -244,8 +245,8 @@ func taInsertRaw(t *textareaData, off int, s string) {
 
 // taDeleteRaw is ta_delete_raw.
 func taDeleteRaw(t *textareaData, a, b int) {
-	a = ClampI(a, 0, t.len)
-	b = ClampI(b, a, t.len)
+	a = kit.ClampI(a, 0, t.len)
+	b = kit.ClampI(b, a, t.len)
 	t.text = t.text[:a] + t.text[b:]
 	t.len -= b - a
 	for i := range t.spans {
@@ -264,45 +265,45 @@ func taDeleteRaw(t *textareaData, a, b int) {
 }
 
 // TextareaInsert is BK_textarea_insert.
-func TextareaInsert(n *Node, off int, text string) {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+func TextareaInsert(n *kit.Node, off int, text string) {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	taInsertRaw(t, off, text)
 	if t.caret >= off {
 		t.caret += len(text)
 	}
 	t.anchor = -1
-	rd.taReindex(n)
-	invalidate(n)
+	taReindex(rd, n)
+	kit.Invalidate(n)
 }
 
 // TextareaDelete is BK_textarea_delete.
-func TextareaDelete(n *Node, a, b int) {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+func TextareaDelete(n *kit.Node, a, b int) {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	taDeleteRaw(t, a, b)
 	if t.caret > a {
 		t.caret = max(a, t.caret-(b-a))
 	}
 	t.anchor = -1
-	rd.taReindex(n)
-	invalidate(n)
+	taReindex(rd, n)
+	kit.Invalidate(n)
 }
 
 // TextareaCaret is BK_textarea_caret.
-func TextareaCaret(n *Node) int { return RendererOf(n).taSync(n).caret }
+func TextareaCaret(n *kit.Node) int { return taSync(kit.RendererOf(n), n).caret }
 
 // TextareaSetCaret is BK_textarea_set_caret.
-func TextareaSetCaret(n *Node, off int) {
-	t := RendererOf(n).taSync(n)
-	t.caret = ClampI(off, 0, t.len)
+func TextareaSetCaret(n *kit.Node, off int) {
+	t := taSync(kit.RendererOf(n), n)
+	t.caret = kit.ClampI(off, 0, t.len)
 	t.anchor = -1
-	invalidate(n)
+	kit.Invalidate(n)
 }
 
 // TextareaSelection is BK_textarea_selection.
-func TextareaSelection(n *Node) (start, end int, ok bool) {
-	t := RendererOf(n).taSync(n)
+func TextareaSelection(n *kit.Node) (start, end int, ok bool) {
+	t := taSync(kit.RendererOf(n), n)
 	if t.anchor < 0 || t.anchor == t.caret {
 		return 0, 0, false
 	}
@@ -314,75 +315,75 @@ func TextareaSelection(n *Node) (start, end int, ok bool) {
 }
 
 // TextareaSetSelection is BK_textarea_set_selection.
-func TextareaSetSelection(n *Node, a, b int) {
-	t := RendererOf(n).taSync(n)
-	t.anchor = ClampI(a, 0, t.len)
-	t.caret = ClampI(b, 0, t.len)
-	invalidate(n)
+func TextareaSetSelection(n *kit.Node, a, b int) {
+	t := taSync(kit.RendererOf(n), n)
+	t.anchor = kit.ClampI(a, 0, t.len)
+	t.caret = kit.ClampI(b, 0, t.len)
+	kit.Invalidate(n)
 }
 
 // TextareaSetSpans is BK_textarea_set_spans.
-func TextareaSetSpans(n *Node, spans []TextSpan) {
-	t := RendererOf(n).taSync(n)
+func TextareaSetSpans(n *kit.Node, spans []TextSpan) {
+	t := taSync(kit.RendererOf(n), n)
 	t.spans = append([]TextSpan(nil), spans...)
-	invalidate(n)
+	kit.Invalidate(n)
 }
 
 // visibleLines is visible_lines.
-func visibleLines(n *Node) int {
+func visibleLines(n *kit.Node) int {
 	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineHeight(n))
 }
 
 // taView is ta_view.
-func taView(n *Node, axis int) (first, visible, total int) {
+func taView(n *kit.Node, axis int) (first, visible, total int) {
 	if axis == 0 {
-		t := RendererOf(n).taSync(n)
+		t := taSync(kit.RendererOf(n), n)
 		return t.scroll, visibleLines(n), t.nlines
 	}
 	return 0, 1, 1
 }
 
 // taSetView is ta_set_view.
-func taSetView(n *Node, axis, first int) {
+func taSetView(n *kit.Node, axis, first int) {
 	if axis == 0 {
-		RendererOf(n).taSync(n).scroll = first
+		taSync(kit.RendererOf(n), n).scroll = first
 	}
 }
 
 // TextareaSee is BK_textarea_see: scroll so the offset shows.
-func TextareaSee(n *Node, off int) {
-	t := RendererOf(n).taSync(n)
-	line := taLineOf(t, ClampI(off, 0, t.len))
+func TextareaSee(n *kit.Node, off int) {
+	t := taSync(kit.RendererOf(n), n)
+	line := taLineOf(t, kit.ClampI(off, 0, t.len))
 	vis := visibleLines(n)
 	if line < t.scroll {
 		t.scroll = line
 	} else if line >= t.scroll+vis {
 		t.scroll = line - vis + 1
 	}
-	invalidate(n)
+	kit.Invalidate(n)
 }
 
 // TextareaSetText is bk_textarea_set_text ("value").
-func TextareaSetText(n *Node, s string) bool {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+func TextareaSetText(n *kit.Node, s string) bool {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	taDeleteRaw(t, 0, t.len)
 	t.spans = nil
 	taInsertRaw(t, 0, s)
 	t.caret = min(t.caret, t.len)
 	t.anchor = -1
-	rd.taReindex(n)
-	invalidate(n)
+	taReindex(rd, n)
+	kit.Invalidate(n)
 	return true
 }
 
 // TextareaText is bk_textarea_text.
-func TextareaText(n *Node) string { return RendererOf(n).taSync(n).text }
+func TextareaText(n *kit.Node) string { return taSync(kit.RendererOf(n), n).text }
 
 // -- input -------------------------------------------------------------
 
 // taColAt is col_at: the byte offset nearest the pixel on a line.
-func (rd *Renderer) taColAt(t *textareaData, line int, px float32) int {
+func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 	a := t.lines[line]
 	b := taLineEnd(t, line)
 	prev := float32(0)
@@ -400,19 +401,19 @@ func (rd *Renderer) taColAt(t *textareaData, line int, px float32) int {
 }
 
 // taOffsetAt is offset_at.
-func (rd *Renderer) taOffsetAt(n *Node, x, y int) int {
-	t := rd.taSync(n)
-	line := ClampI((y-n.Y-taIns(n, 0))/taLineHeight(n)+t.scroll, 0, t.nlines-1)
-	return rd.taColAt(t, line, float32(x-n.X-taIns(n, 3)))
+func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
+	t := taSync(rd, n)
+	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineHeight(n)+t.scroll, 0, t.nlines-1)
+	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
 
 // TextareaIndexAt is BK_textarea_index_at: window coordinates to a byte offset.
-func TextareaIndexAt(n *Node, x, y int) int { return RendererOf(n).taOffsetAt(n, x, y) }
+func TextareaIndexAt(n *kit.Node, x, y int) int { return taOffsetAt(kit.RendererOf(n), n, x, y) }
 
 // taCaretX is caret_x.
-func (rd *Renderer) taCaretX(t *textareaData, off int) float32 {
+func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 	line := taLineOf(t, off)
-	return rd.TextWidth(t.text[t.lines[line]:ClampI(off, t.lines[line], t.len)], false)
+	return rd.TextWidth(t.text[t.lines[line]:kit.ClampI(off, t.lines[line], t.len)], false)
 }
 
 // taMove is move.
@@ -424,17 +425,17 @@ func taMove(t *textareaData, to int, extend bool) {
 	} else {
 		t.anchor = -1
 	}
-	t.caret = ClampI(to, 0, t.len)
+	t.caret = kit.ClampI(to, 0, t.len)
 }
 
 // taDeleteSelection is delete_selection.
-func (rd *Renderer) taDeleteSelection(n *Node) bool {
+func taDeleteSelection(rd *kit.Renderer, n *kit.Node) bool {
 	a, b, ok := TextareaSelection(n)
 	if !ok {
 		return false
 	}
-	recordUndo(n, UndoText)
-	t := rd.taSync(n)
+	kit.RecordUndo(n, kit.UndoText)
+	t := taSync(rd, n)
 	taDeleteRaw(t, a, b)
 	t.caret = a
 	t.anchor = -1
@@ -442,47 +443,47 @@ func (rd *Renderer) taDeleteSelection(n *Node) bool {
 }
 
 // TextareaDeleteSelection is bk_textarea_delete_selection.
-func TextareaDeleteSelection(n *Node) bool {
-	rd := RendererOf(n)
-	if rd.taDeleteSelection(n) {
-		rd.taReindex(n)
+func TextareaDeleteSelection(n *kit.Node) bool {
+	rd := kit.RendererOf(n)
+	if taDeleteSelection(rd, n) {
+		taReindex(rd, n)
 		return true
 	}
 	return false
 }
 
 // taBarShown is ta_bar_shown.
-func taBarShown(n *Node, t *textareaData) bool {
+func taBarShown(n *kit.Node, t *textareaData) bool {
 	return taWraps(n) && t.nlines > visibleLines(n)
 }
 
 // taBarRects is ta_bar_rects.
-func taBarRects(n *Node, t *textareaData) (track, thumb Rect) {
+func taBarRects(n *kit.Node, t *textareaData) (track, thumb kit.Rect) {
 	pad, bw := taBarPad(), taBarW()
 	top := n.Y + pad
 	h := max(1, n.H-2*pad)
 	vis := visibleLines(n)
-	track = R(n.X+n.W-pad-bw, top, bw, h)
+	track = kit.R(n.X+n.W-pad-bw, top, bw, h)
 	f := float32(h) / float32(max(1, t.nlines))
-	th := ClampI(int(ceil(f*float32(vis))), min(h, IRound(hpx(10))), h)
-	ty := ClampI(top+int(ceil(f*float32(t.scroll))), top, top+h-th)
-	thumb = R(track.Xmin, ty, bw, th)
+	th := kit.ClampI(int(kit.Ceil(f*float32(vis))), min(h, kit.IRound(hpx(10))), h)
+	ty := kit.ClampI(top+int(kit.Ceil(f*float32(t.scroll))), top, top+h-th)
+	thumb = kit.R(track.Xmin, ty, bw, th)
 	return track, thumb
 }
 
 // taBarTo is ta_bar_to: the thumb follows the mouse at y.
-func taBarTo(n *Node, t *textareaData, y int) {
+func taBarTo(n *kit.Node, t *textareaData, y int) {
 	pad := taBarPad()
 	h := max(1, n.H-2*pad)
 	rng := max(0, t.nlines-visibleLines(n))
-	k := ClampF(float32(y-n.Y-pad)/float32(h), 0, 1)
-	t.scroll = ClampI(int(k*float32(rng)+0.5), 0, rng)
-	invalidate(n)
+	k := kit.ClampF(float32(y-n.Y-pad)/float32(h), 0, 1)
+	t.scroll = kit.ClampI(int(k*float32(rng)+0.5), 0, rng)
+	kit.Invalidate(n)
 }
 
 // taPress is ta_press.
-func taPress(n *Node, e *InputEvent) int {
-	rd := RendererOf(n)
+func taPress(n *kit.Node, e *kit.InputEvent) int {
+	rd := kit.RendererOf(n)
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
 		ctx.ImeCommit() // the composition stays in the field being left
@@ -491,7 +492,7 @@ func taPress(n *Node, e *InputEvent) int {
 		}
 		ctx.Focus = n
 	}
-	t := rd.taSync(n)
+	t := taSync(rd, n)
 	t.barDrag = false
 	if taBarShown(n, t) { // on the scroller: scroll to the mouse
 		track, _ := taBarRects(n, t)
@@ -501,27 +502,27 @@ func taPress(n *Node, e *InputEvent) int {
 			return 1
 		}
 	}
-	taMove(t, rd.taOffsetAt(n, e.X, e.Y), EvShift(e))
-	t.wantX = rd.taCaretX(t, t.caret)
-	invalidate(n)
+	taMove(t, taOffsetAt(rd, n, e.X, e.Y), kit.EvShift(e))
+	t.wantX = taCaretX(rd, t, t.caret)
+	kit.Invalidate(n)
 	return 1
 }
 
 // taDbl is ta_dbl.
-func taDbl(n *Node, e *InputEvent) int {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
-	a, b := core.StrCursorStepBoundsUTF8(t.text, rd.taOffsetAt(n, e.X, e.Y))
+func taDbl(n *kit.Node, e *kit.InputEvent) int {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
+	a, b := core.StrCursorStepBoundsUTF8(t.text, taOffsetAt(rd, n, e.X, e.Y))
 	t.anchor = a
 	t.caret = b
-	invalidate(n)
+	kit.Invalidate(n)
 	return 1
 }
 
 // taDrag is ta_drag.
-func taDrag(n *Node, e *InputEvent) int {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+func taDrag(n *kit.Node, e *kit.InputEvent) int {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	if t.barDrag {
 		taBarTo(n, t, e.Y)
 		return 1
@@ -529,18 +530,18 @@ func taDrag(n *Node, e *InputEvent) int {
 	if t.anchor < 0 {
 		t.anchor = t.caret
 	}
-	t.caret = rd.taOffsetAt(n, e.X, e.Y)
+	t.caret = taOffsetAt(rd, n, e.X, e.Y)
 	TextareaSee(n, t.caret)
 	return 1
 }
 
 // taWheel is ta_wheel.
-func taWheel(n *Node, e *InputEvent) int {
-	t := RendererOf(n).taSync(n)
-	ns := ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(n)))
+func taWheel(n *kit.Node, e *kit.InputEvent) int {
+	t := taSync(kit.RendererOf(n), n)
+	ns := kit.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(n)))
 	if ns != t.scroll {
 		t.scroll = ns
-		invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
@@ -560,44 +561,44 @@ func taStep(t *textareaData, pos int, next, word bool) int {
 }
 
 // taKey is ta_key.
-func taKey(n *Node, e *InputEvent) int {
+func taKey(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil || ctx.Focus != n || !n.Enabled() {
 		return 0
 	}
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	ks := e.Keysym
-	ctrl, shift := EvCtrl(e), EvShift(e)
+	ctrl, shift := kit.EvCtrl(e), kit.EvShift(e)
 	a, b, sel := TextareaSelection(n)
 	edited, keepX := false, false
-	if KeysymIs(ks, "Escape") {
+	if kit.KeysymIs(ks, "Escape") {
 		ctx.Focus = nil
 		t.anchor = -1
-		invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
-	if ctrl && KeysymIs(ks, "a") {
+	if ctrl && kit.KeysymIs(ks, "a") {
 		t.anchor = 0
 		t.caret = t.len
-	} else if ctrl && (KeysymIs(ks, "c") || KeysymIs(ks, "x")) {
+	} else if ctrl && (kit.KeysymIs(ks, "c") || kit.KeysymIs(ks, "x")) {
 		if sel {
-			ctx.clipboardSet(t.text[a:b])
-			if KeysymIs(ks, "x") {
-				edited = rd.taDeleteSelection(n)
+			ctx.ClipboardSet(t.text[a:b])
+			if kit.KeysymIs(ks, "x") {
+				edited = taDeleteSelection(rd, n)
 			}
 		}
-	} else if ctrl && KeysymIs(ks, "v") {
+	} else if ctrl && kit.KeysymIs(ks, "v") {
 		// C's bk_clipboard_get never returns NULL: an empty paste still
 		// records undo and clears the selection
-		clip := ctx.clipboardGet()
-		recordUndo(n, UndoText)
-		rd.taDeleteSelection(n)
+		clip := ctx.ClipboardGet()
+		kit.RecordUndo(n, kit.UndoText)
+		taDeleteSelection(rd, n)
 		taInsertRaw(t, t.caret, clip)
 		t.caret += len(clip)
 		edited = true
-	} else if KeysymIs(ks, "Left") || KeysymIs(ks, "Right") {
-		right := KeysymIs(ks, "Right")
+	} else if kit.KeysymIs(ks, "Left") || kit.KeysymIs(ks, "Right") {
+		right := kit.KeysymIs(ks, "Right")
 		if sel && !shift {
 			if right {
 				taMove(t, b, false)
@@ -607,32 +608,32 @@ func taKey(n *Node, e *InputEvent) int {
 		} else {
 			taMove(t, taStep(t, t.caret, right, ctrl), shift)
 		}
-	} else if KeysymIs(ks, "Up") || KeysymIs(ks, "Down") || KeysymIs(ks, "Prior") ||
-		KeysymIs(ks, "Next") {
+	} else if kit.KeysymIs(ks, "Up") || kit.KeysymIs(ks, "Down") || kit.KeysymIs(ks, "Prior") ||
+		kit.KeysymIs(ks, "Next") {
 		line := taLineOf(t, t.caret)
 		d := 0
-		if KeysymIs(ks, "Up") {
+		if kit.KeysymIs(ks, "Up") {
 			d = -1
-		} else if KeysymIs(ks, "Down") {
+		} else if kit.KeysymIs(ks, "Down") {
 			d = 1
 		}
 		if d == 0 {
 			d = 1
-			if KeysymIs(ks, "Prior") {
+			if kit.KeysymIs(ks, "Prior") {
 				d = -1
 			}
 			d *= visibleLines(n)
 		}
-		target := ClampI(line+d, 0, t.nlines-1)
-		taMove(t, rd.taColAt(t, target, t.wantX), shift)
+		target := kit.ClampI(line+d, 0, t.nlines-1)
+		taMove(t, taColAt(rd, t, target, t.wantX), shift)
 		keepX = true
-	} else if KeysymIs(ks, "Home") {
+	} else if kit.KeysymIs(ks, "Home") {
 		if ctrl {
 			taMove(t, 0, shift)
 		} else {
 			taMove(t, t.lines[taLineOf(t, t.caret)], shift)
 		}
-	} else if KeysymIs(ks, "End") {
+	} else if kit.KeysymIs(ks, "End") {
 		line := taLineOf(t, t.caret)
 		// on a wrapped line the end is before the break, or the caret shows on the next line
 		end := taLineEnd(t, line)
@@ -644,32 +645,32 @@ func taKey(n *Node, e *InputEvent) int {
 		} else {
 			taMove(t, end, shift)
 		}
-	} else if KeysymIs(ks, "BackSpace") {
-		edited = rd.taDeleteSelection(n)
+	} else if kit.KeysymIs(ks, "BackSpace") {
+		edited = taDeleteSelection(rd, n)
 		if !edited && t.caret > 0 {
-			recordUndo(n, UndoText)
+			kit.RecordUndo(n, kit.UndoText)
 			start := taStep(t, t.caret, false, ctrl)
 			taDeleteRaw(t, start, t.caret)
 			t.caret = start
 			edited = true
 		}
-	} else if KeysymIs(ks, "Delete") {
-		edited = rd.taDeleteSelection(n)
+	} else if kit.KeysymIs(ks, "Delete") {
+		edited = taDeleteSelection(rd, n)
 		if !edited && t.caret < t.len {
-			recordUndo(n, UndoText)
+			kit.RecordUndo(n, kit.UndoText)
 			taDeleteRaw(t, t.caret, taStep(t, t.caret, true, ctrl))
 			edited = true
 		}
-	} else if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") ||
-		KeysymIs(ks, "Tab") || (e.Text != "" && e.Text[0] >= 0x20 && !ctrl) {
+	} else if kit.KeysymIs(ks, "Return") || kit.KeysymIs(ks, "KP_Enter") ||
+		kit.KeysymIs(ks, "Tab") || (e.Text != "" && e.Text[0] >= 0x20 && !ctrl) {
 		ins := e.Text
-		if KeysymIs(ks, "Tab") {
+		if kit.KeysymIs(ks, "Tab") {
 			ins = "    "
-		} else if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") {
+		} else if kit.KeysymIs(ks, "Return") || kit.KeysymIs(ks, "KP_Enter") {
 			ins = "\n"
 		}
-		recordUndo(n, UndoText)
-		rd.taDeleteSelection(n)
+		kit.RecordUndo(n, kit.UndoText)
+		taDeleteSelection(rd, n)
 		taInsertRaw(t, t.caret, ins)
 		t.caret += len(ins)
 		t.anchor = -1
@@ -678,42 +679,42 @@ func taKey(n *Node, e *InputEvent) int {
 		return 0
 	}
 	if !keepX {
-		rd.taReindex(n)
-		t.wantX = rd.taCaretX(t, t.caret)
+		taReindex(rd, n)
+		t.wantX = taCaretX(rd, t, t.caret)
 	}
 	if edited {
-		rd.taChanged(n)
+		taChanged(rd, n)
 	}
 	TextareaSee(n, t.caret)
 	return 1
 }
 
 // taCursorAt is ta_cursor.
-func taCursorAt(n *Node, x, y int) int { return CursorText }
+func taCursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
 
 // taFinish is ta_finish.
-func taFinish(n *Node, confirm bool) {
-	RendererOf(n).taSync(n).anchor = -1
-	invalidate(n)
+func taFinish(n *kit.Node, confirm bool) {
+	taSync(kit.RendererOf(n), n).anchor = -1
+	kit.Invalidate(n)
 }
 
 // taMeasure is ta_measure.
-func (rd *Renderer) taMeasure(n *Node) (int, int) {
-	return 12 * Unit(), n.Rows*taLineH() + Pad()
+func taMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 12 * kit.Unit(), n.Rows*taLineH() + kit.Pad()
 }
 
 // -- drawing -----------------------------------------------------------
 
 // taTextF is bk_text_f: widget text in float color.
-func (rd *Renderer) taTextF(x, baseline float32, s string, c [4]float32) {
+func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	if s == "" || c[3] <= 0 {
 		return
 	}
-	rd.R.SetFont(settingsNow().fontFamily, 0)
-	px := FloorF(x + 0.5)
-	py := FloorF(baseline + 0.5)
+	rd.R.SetFont(kit.FontFamily(), 0)
+	px := kit.FloorF(x + 0.5)
+	py := kit.FloorF(baseline + 0.5)
 	shadow := 0
-	if TextShadow() {
+	if kit.TextShadow() {
 		shadow = rd.Shadow
 	}
 	if shadow == 1 {
@@ -733,13 +734,13 @@ func (rd *Renderer) taTextF(x, baseline float32, s string, c [4]float32) {
 
 // taDrawLineSpans is draw_line_spans: span backgrounds, then the text
 // split at span boundaries (later spans win).
-func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *Rect, def [4]uint8) {
-	a = ClampI(a, 0, t.len)
-	b = ClampI(b, 0, t.len)
+func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, line *kit.Rect, def [4]uint8) {
+	a = kit.ClampI(a, 0, t.len)
+	b = kit.ClampI(b, 0, t.len)
 	for i := range t.spans { // backgrounds first
 		s := &t.spans[i]
-		s0 := ClampI(max(s.Start, a), 0, t.len)
-		s1 := ClampI(min(s.End, b), 0, t.len)
+		s0 := kit.ClampI(max(s.Start, a), 0, t.len)
+		s1 := kit.ClampI(min(s.End, b), 0, t.len)
 		if s.HasBg && s1 > s0 {
 			sx := x + rd.TextWidth(t.text[a:s0], false)
 			rd.FillF(sx, float32(line.Ymin), rd.TextWidth(t.text[s0:s1], false), float32(line.H()), s.Bg)
@@ -766,7 +767,7 @@ func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *
 		}
 		sx := x + rd.TextWidth(t.text[a:pos], false)
 		if col != nil {
-			rd.taTextF(sx, base, t.text[pos:min(next, b)], *col)
+			taTextF(rd, sx, base, t.text[pos:min(next, b)], *col)
 		} else {
 			rd.TextOut(sx, base, t.text[pos:min(next, b)], def, false)
 		}
@@ -776,39 +777,39 @@ func (rd *Renderer) taDrawLineSpans(t *textareaData, a, b int, x float32, line *
 
 // taDrawCaretLine is draw_caret_line: the caret's line with an IME
 // composition, the composite underlined.
-func (rd *Renderer) taDrawCaretLine(n *Node, a, b int, x float32, line *Rect, def [4]uint8) {
+func taDrawCaretLine(rd *kit.Renderer, n *kit.Node, a, b int, x float32, line *kit.Rect, def [4]uint8) {
 	t := taData(n)
 	c := &t.ime
-	caret := ClampI(t.caret, a, t.len)
+	caret := kit.ClampI(t.caret, a, t.len)
 	cx := x + rd.TextWidth(t.text[a:caret], false)
-	rd.taDrawLineSpans(t, a, caret, x, line, def)
+	taDrawLineSpans(rd, t, a, caret, x, line, def)
 	rd.TextOut(cx, rd.TextBaseline(*line), c.Text, def, false)
-	rd.taDrawLineSpans(t, caret, b, cx+rd.TextWidth(c.Text, false), line, def)
-	rd.imeDrawUnderline(c, cx, float32(line.Ymax), float32(line.W()), def, false)
+	taDrawLineSpans(rd, t, caret, b, cx+rd.TextWidth(c.Text, false), line, def)
+	rd.ImeDrawUnderline(c, cx, float32(line.Ymax), float32(line.W()), def, false)
 }
 
 // taDraw is ta_draw.
-func (rd *Renderer) taDraw(n *Node) {
-	t := rd.taSync(n)
+func taDraw(rd *kit.Renderer, n *kit.Node) {
+	t := taSync(rd, n)
 	ctx := n.Ctx()
 	focused := ctx != nil && ctx.Focus == n
-	r := NodeRect(n)
+	r := kit.NodeRect(n)
 	st := 0
 	if !n.Enabled() {
-		st = STDisabled
+		st = kit.STDisabled
 	} else if n.Hovered() {
-		st = STHover
+		st = kit.STHover
 	}
 	if focused {
-		st = STSelect
+		st = kit.STSelect
 	}
-	var w WCol
-	WidgetState(&w, &rd.Theme.Textfield, st)
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&w, r, st, n.Corners)
-	p := Pad()
+	p := kit.Pad()
 	lh := taLineH()
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
-	t.scroll = ClampI(t.scroll, 0, max(0, t.nlines-1))
+	t.scroll = kit.ClampI(t.scroll, 0, max(0, t.nlines-1))
 	a, b, sel := TextareaSelection(n)
 	x0 := float32(n.X + p)
 	for line := t.scroll; line < t.nlines; line++ {
@@ -827,18 +828,18 @@ func (rd *Renderer) taDraw(n *Node) {
 			}
 			rd.Fill(sx, float32(y), sw, float32(lh), rd.Theme.Selection)
 		}
-		lr := R(n.X, y, n.W, lh)
+		lr := kit.R(n.X, y, n.W, lh)
 		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
-			rd.taDrawCaretLine(n, la, lb, x0, &lr, w.Text)
+			taDrawCaretLine(rd, n, la, lb, x0, &lr, w.Text)
 		} else {
-			rd.taDrawLineSpans(t, la, lb, x0, &lr, w.Text)
+			taDrawLineSpans(rd, t, la, lb, x0, &lr, w.Text)
 		}
 		if focused && t.caret >= la && t.caret <= lb {
-			caret := ClampI(t.caret, la, t.len)
-			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.imeCaretOffset(&t.ime, false)
-			rd.Fill(FloorF(cx), float32(y)+1, max(1, FloorF(0.1*float32(Unit())+0.5)),
+			caret := kit.ClampI(t.caret, la, t.len)
+			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.ImeCaretOffset(&t.ime, false)
+			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(kit.Unit())+0.5)),
 				float32(lh)-2, rd.Theme.Cursor)
-			imeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
+			kit.ImeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
 		}
 	}
 	rd.ClipPop()
@@ -848,78 +849,105 @@ func (rd *Renderer) taDraw(n *Node) {
 // The textarea class (bk_cls_textarea).
 type textareaBehaviour struct{}
 
-func (textareaBehaviour) ClassName() string                        { return "textarea" }
-func (textareaBehaviour) Init(n *Node)                             { taInit(n) }
-func (textareaBehaviour) Free(n *Node)                             { taFree(n) }
-func (textareaBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.taMeasure(n) }
-func (textareaBehaviour) Draw(rd *Renderer, n *Node)               { rd.taDraw(n) }
-func (textareaBehaviour) Press(n *Node, e *InputEvent) int         { return taPress(n, e) }
-func (textareaBehaviour) Dbl(n *Node, e *InputEvent) int           { return taDbl(n, e) }
-func (textareaBehaviour) Drag(n *Node, e *InputEvent) int          { return taDrag(n, e) }
-func (textareaBehaviour) Wheel(n *Node, e *InputEvent) int         { return taWheel(n, e) }
-func (textareaBehaviour) Key(n *Node, e *InputEvent) int           { return taKey(n, e) }
-func (textareaBehaviour) SetNum(n *Node, key string, v float64) bool {
+func (textareaBehaviour) ClassName() string { return "textarea" }
+func (textareaBehaviour) Init(n *kit.Node)  { taInit(n) }
+func (textareaBehaviour) Free(n *kit.Node)  { taFree(n) }
+func (textareaBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return taMeasure(rd, n)
+}
+func (textareaBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { taDraw(rd, n) }
+func (textareaBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
+	return taPress(n, e)
+}
+func (textareaBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int { return taDbl(n, e) }
+func (textareaBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
+	return taDrag(n, e)
+}
+func (textareaBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int {
+	return taWheel(n, e)
+}
+func (textareaBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return taKey(n, e) }
+func (textareaBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
 	return taSetNum(n, key, v)
 }
-func (textareaBehaviour) CursorAt(n *Node, x, y int) int { return taCursorAt(n, x, y) }
-func (textareaBehaviour) FinishEdit(n *Node, confirm bool) {
+func (textareaBehaviour) GetStr(n *kit.Node, key string) (string, bool) {
+	if key != "value" {
+		return "", false
+	}
+	return TextareaText(n), true
+}
+func (textareaBehaviour) SetStr(n *kit.Node, key, v string) bool {
+	if key != "value" {
+		return false
+	}
+	return TextareaSetText(n, v)
+}
+func (textareaBehaviour) Ime(n *kit.Node) *kit.ImeComp {
+	if t := taData(n); t != nil {
+		return &t.ime
+	}
+	return nil
+}
+func (textareaBehaviour) DeleteSelection(n *kit.Node) bool   { return TextareaDeleteSelection(n) }
+func (textareaBehaviour) CursorAt(n *kit.Node, x, y int) int { return taCursorAt(n, x, y) }
+func (textareaBehaviour) FinishEdit(n *kit.Node, confirm bool) {
 	taFinish(n, confirm)
 }
-func (textareaBehaviour) View(n *Node, axis int) (first, visible, total int) {
+func (textareaBehaviour) View(n *kit.Node, axis int) (first, visible, total int) {
 	return taView(n, axis)
 }
-func (textareaBehaviour) SetView(n *Node, axis, first int) { taSetView(n, axis, first) }
+func (textareaBehaviour) SetView(n *kit.Node, axis, first int) { taSetView(n, axis, first) }
 
-var textareaClass = NewClass(textareaBehaviour{}, ClassMeta{
-	A11yRole: RoleMultilineTextInput, Flags: ClsInteractive | ClsDrags,
-	Caps: CapMultilineInput, Cursor: CursorText,
+var textareaClass = kit.NewClass(textareaBehaviour{}, kit.ClassMeta{
+	A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags,
+	Caps: kit.CapMultilineInput, Cursor: kit.CursorText,
 })
 
 func init() {
-	RegisterClass(textareaClass)
+	kit.RegisterClass(textareaClass)
 }
 
 // taSetNum is ta_set_num.
-func taSetNum(n *Node, key string, v float64) bool {
-	rd := RendererOf(n)
-	t := rd.taSync(n)
+func taSetNum(n *kit.Node, key string, v float64) bool {
+	rd := kit.RendererOf(n)
+	t := taSync(rd, n)
 	switch {
 	case key == "rows":
 		n.Rows = int(v)
 		t.rowsSet = true
-		relayout(n)
+		n.Relayout()
 		return true
 	case strings.HasPrefix(key, "pad_") && len(key) == 5 && strings.IndexByte("trbl", key[4]) >= 0:
 		// CSS padding, in CSS px
 		t.pad[strings.IndexByte("trbl", key[4])] = float32(v)
 		n.NatGen = 0
-		rd.taReindex(n)
-		relayout(n)
-		invalidate(n)
+		taReindex(rd, n)
+		n.Relayout()
+		kit.Invalidate(n)
 		return true
 	case key == "max_h": // CSS px
 		t.maxH = float32(v)
 		n.NatGen = 0
-		relayout(n)
+		n.Relayout()
 		return true
 	case key == "measure_w": // the width a following natural size is asked for
 		t.measureW = int(v)
-		stale(n)
+		n.Stale()
 		return true
 	case key == "wrap": // 0: the browser look's wrap="off"
 		nowrap := v == 0
 		if t.nowrap != nowrap {
 			t.nowrap = nowrap
-			rd.taReindex(n)
-			invalidate(n)
+			taReindex(rd, n)
+			kit.Invalidate(n)
 		}
 		return true
 	case key == "grow": // field-sizing: content
 		grow := v != 0
 		if t.grow != grow {
 			t.grow = grow
-			rd.taReindex(n)
-			relayout(n)
+			taReindex(rd, n)
+			n.Relayout()
 		}
 		return true
 	}
