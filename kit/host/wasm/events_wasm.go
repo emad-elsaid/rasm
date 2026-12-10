@@ -1,0 +1,434 @@
+//go:build js && wasm
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// DOM listeners to kit input, dispatched on the window's loop.
+package wasm
+
+import (
+	"strings"
+	"syscall/js"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+type inputKind int
+
+const (
+	evMotion inputKind = iota
+	evPress
+	evRelease
+	evButton
+	evContext
+	evWheel
+	evKey
+	evKeyUp
+	evTouch
+	evLeave
+	evFocus
+	evPaste
+)
+
+type inputEvent struct {
+	kind    inputKind
+	x, y    int
+	mods    int
+	button  int
+	release bool
+	dx, dy  float32
+	text    string
+	keysym  string
+	id      int
+	phase   int
+	timeMs  float64
+	active  bool
+}
+
+// attach installs the listeners and the frame callback.
+func (w *Window) attach() {
+	w.onFrameFn = js.FuncOf(func(js.Value, []js.Value) any {
+		w.onFrame()
+		return nil
+	})
+
+	w.listen(w.canvas, "mousedown", w.onMouseDown)
+	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
+	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
+	w.listen(w.canvas, "contextmenu", w.onContextMenu)
+	w.listen(w.canvas, "touchstart", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchmove", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchend", w.onTouch)
+	w.listen(w.canvas, "touchcancel", w.onTouch)
+	w.listen(w.win, "mousemove", w.onMouseMove)
+	w.listen(w.win, "mouseup", w.onMouseUp)
+	w.listen(w.win, "keydown", w.onKey)
+	w.listen(w.win, "keyup", w.onKey)
+	w.listen(w.win, "blur", w.onBlur)
+	w.listen(w.win, "focus", w.onFocus)
+	w.listen(w.win, "resize", w.onResize)
+	w.listen(w.doc, "paste", w.onPaste)
+	w.observeResize()
+}
+
+// listen adds one DOM listener and keeps it for detach.
+func (w *Window) listen(target js.Value, name string, handler func(js.Value, []js.Value) any, opts ...any) {
+	fn := js.FuncOf(handler)
+	w.listeners = append(w.listeners, listener{target: target, name: name, fn: fn})
+	if len(opts) > 0 {
+		target.Call("addEventListener", name, fn, opts[0])
+		return
+	}
+	target.Call("addEventListener", name, fn)
+}
+
+// detach removes every listener and observer; it is idempotent.
+func (w *Window) detach() {
+	for _, l := range w.listeners {
+		l.target.Call("removeEventListener", l.name, l.fn)
+		l.fn.Release()
+	}
+	w.listeners = nil
+	if w.resizeObs.Truthy() {
+		w.resizeObs.Call("disconnect")
+		w.resizeObs = js.Value{}
+	}
+}
+
+// observeResize follows the canvas's CSS box when the browser has an observer.
+func (w *Window) observeResize() {
+	ctor := js.Global().Get("ResizeObserver")
+	if !ctor.Truthy() {
+		return
+	}
+	fn := js.FuncOf(func(js.Value, []js.Value) any {
+		w.measure(0, 0)
+		return nil
+	})
+	w.funcs = append(w.funcs, fn)
+	w.resizeObs = ctor.New(fn)
+	w.resizeObs.Call("observe", w.canvas)
+}
+
+// onFrame is the rAF callback: signal the loop, or render when none runs.
+func (w *Window) onFrame() {
+	w.mu.Lock()
+	w.frameScheduled = false
+	w.rafID = js.Value{}
+	running := w.running
+	closed := w.closed
+	w.inFrame = !closed
+	w.mu.Unlock()
+	if closed {
+		return
+	}
+	defer func() {
+		w.mu.Lock()
+		w.inFrame = false
+		w.mu.Unlock()
+	}()
+	if !running {
+		w.tick(true)
+		return
+	}
+	select {
+	case w.frame <- struct{}{}:
+	default:
+	}
+	w.wakeLoop()
+}
+
+// postEvent queues one input event for the loop.
+func (w *Window) postEvent(ev inputEvent) {
+	select {
+	case w.events <- ev:
+	default: // a full queue drops it, like a lost host event
+	}
+	w.wakeLoop()
+}
+
+// dispatchEvents drains the queued input.
+func (w *Window) dispatchEvents() {
+	for {
+		select {
+		case ev := <-w.events:
+			w.dispatch(ev)
+		default:
+			return
+		}
+	}
+}
+
+// dispatch delivers one event to the context.
+func (w *Window) dispatch(ev inputEvent) {
+	if w.ctx == nil || w.isClosed() {
+		return
+	}
+	switch ev.kind {
+	case evMotion:
+		w.ctx.Motion(ev.x, ev.y, ev.mods)
+	case evPress:
+		w.ctx.Press(ev.x, ev.y, ev.mods)
+	case evRelease:
+		w.ctx.Release(ev.x, ev.y, ev.mods)
+	case evButton:
+		w.ctx.Button(ev.x, ev.y, ev.button, ev.release, ev.mods)
+	case evContext:
+		w.ctx.ContextMenu(ev.x, ev.y, ev.mods)
+	case evWheel:
+		w.ctx.ScrollPx(ev.x, ev.y, ev.dx, ev.dy, ev.mods)
+	case evKey:
+		w.ctx.Key(ev.text, ev.keysym, ev.mods)
+	case evKeyUp:
+		w.ctx.KeyRelease(ev.keysym, ev.mods)
+	case evTouch:
+		w.ctx.Touch(ev.id, ev.phase, float32(ev.x), float32(ev.y), ev.timeMs, ev.mods)
+	case evLeave:
+		w.ctx.Motion(offscreen, offscreen, 0)
+	case evFocus:
+		w.focus(ev.active)
+	case evPaste:
+		w.ctx.Key("", "v", kit.Ctrl)
+	}
+}
+
+// focus is bk_window_focus: a page that loses focus drops the keys.
+func (w *Window) focus(active bool) {
+	if !active {
+		w.ctx.KeyHeld = ""
+		w.ctx.CancelTouches()
+		if n := len(w.ctx.Popups); n > 0 && kit.PieDataOf(w.ctx.Popups[n-1]) != nil {
+			w.ctx.ClosePopups()
+		}
+	}
+	w.mu.Lock()
+	cb := w.cb
+	w.mu.Unlock()
+	if cb.OnFocus != nil {
+		cb.OnFocus(cb.Data, w, active)
+	}
+}
+
+// -- mouse --
+
+func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	x, y := w.point(e)
+	mods := mouseMods(e)
+	switch e.Get("button").Int() {
+	case 0:
+		e.Call("preventDefault") // no text selection drag
+		w.canvas.Call("focus")
+		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | kit.Button1})
+	case 1:
+		e.Call("preventDefault") // no autoscroll
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2})
+	}
+	return nil
+}
+
+func (w *Window) onMouseMove(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	x, y := w.point(e)
+	w.postEvent(inputEvent{kind: evMotion, x: x, y: y, mods: mouseMods(e)})
+	return nil
+}
+
+func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	x, y := w.point(e)
+	mods := mouseMods(e)
+	switch e.Get("button").Int() {
+	case 0:
+		w.postEvent(inputEvent{kind: evRelease, x: x, y: y, mods: mods &^ kit.Button1})
+	case 1:
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2, release: true})
+	case 2:
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 3, release: true})
+	}
+	return nil
+}
+
+func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	if args[0].Get("buttons").Int() != 0 {
+		return nil // a drag keeps the pointer
+	}
+	w.postEvent(inputEvent{kind: evLeave})
+	return nil
+}
+
+// onWheel maps a wheel delta to pixel scroll; kit wants up/left negative.
+func (w *Window) onWheel(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	e.Call("preventDefault")
+	x, y := w.point(e)
+	page := w.canvas.Get("height").Int()
+	mode := e.Get("deltaMode").Int()
+	dx := wheelPixels(e.Get("deltaX").Float(), mode, page)
+	dy := wheelPixels(e.Get("deltaY").Float(), mode, page)
+	if dx == 0 && dy == 0 {
+		return nil
+	}
+	w.postEvent(inputEvent{kind: evWheel, x: x, y: y, dx: -dx, dy: -dy, mods: keyMods(e)})
+	return nil
+}
+
+func (w *Window) onContextMenu(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	e.Call("preventDefault")
+	x, y := w.point(e)
+	w.postEvent(inputEvent{kind: evContext, x: x, y: y, mods: keyMods(e)})
+	return nil
+}
+
+// -- touch --
+
+func (w *Window) onTouch(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	e.Call("preventDefault")
+	phase := kit.TouchMove
+	switch e.Get("type").String() {
+	case "touchstart":
+		phase = kit.TouchDown
+	case "touchend":
+		phase = kit.TouchUp
+	case "touchcancel":
+		phase = kit.TouchCancel
+	}
+	mods := keyMods(e)
+	ts := e.Get("timeStamp").Float()
+	list := e.Get("changedTouches")
+	for i := 0; i < list.Length(); i++ {
+		t := list.Index(i)
+		x, y := w.point(t)
+		w.postEvent(inputEvent{
+			kind: evTouch, id: t.Get("identifier").Int(), phase: phase,
+			x: x, y: y, timeMs: ts, mods: mods,
+		})
+	}
+	return nil
+}
+
+// -- keyboard --
+
+func (w *Window) onKey(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	if ignoreKeyTarget(e.Get("target")) {
+		return nil // a page control owns the keyboard
+	}
+	down := e.Get("type").String() == "keydown"
+	key := e.Get("key").String()
+	code := e.Get("code").String()
+	shift := e.Get("shiftKey").Truthy()
+	mods := keyMods(e)
+	if down && mods&kit.Ctrl != 0 && !shift && (key == "v" || key == "V") {
+		w.readClipboard() // the paste event carries the text
+		return nil
+	}
+	if down && mods&kit.Ctrl != 0 {
+		switch key {
+		case "c", "C", "x", "X", "a", "A":
+			e.Call("preventDefault") // the kit copies; the page has no selection
+		}
+	}
+	ks := keysymName(code, key, shift)
+	if ks == "" {
+		return nil // a dead key or one the kit has no name for
+	}
+	if down && mods&kit.Ctrl == 0 && mods&kit.Alt == 0 {
+		e.Call("preventDefault") // scrolling and page find stay the kit's
+	}
+	if down {
+		w.postEvent(inputEvent{kind: evKey, text: keyText(key, mods), keysym: ks, mods: mods})
+	} else {
+		w.postEvent(inputEvent{kind: evKeyUp, keysym: ks, mods: mods})
+	}
+	return nil
+}
+
+func (w *Window) onBlur(_ js.Value, _ []js.Value) any {
+	w.postEvent(inputEvent{kind: evFocus, active: false})
+	return nil
+}
+
+func (w *Window) onFocus(_ js.Value, _ []js.Value) any {
+	w.postEvent(inputEvent{kind: evFocus, active: true})
+	return nil
+}
+
+func (w *Window) onResize(_ js.Value, _ []js.Value) any {
+	w.measure(0, 0)
+	return nil
+}
+
+// -- clipboard events --
+
+// onPaste caches the browser's text and lets the kit paste it.
+func (w *Window) onPaste(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+	e := args[0]
+	e.Call("preventDefault")
+	text := ""
+	if cd := e.Get("clipboardData"); cd.Truthy() {
+		text = cd.Call("getData", "text/plain").String()
+	}
+	if text == "" {
+		return nil
+	}
+	w.mu.Lock()
+	w.clipText, w.clipHave = text, true
+	w.mu.Unlock()
+	w.postEvent(inputEvent{kind: evPaste})
+	return nil
+}
+
+// -- modifiers --
+
+func keyMods(e js.Value) int {
+	return modsFor(e.Get("shiftKey").Truthy(), e.Get("ctrlKey").Truthy(),
+		e.Get("altKey").Truthy(), e.Get("metaKey").Truthy())
+}
+
+func mouseMods(e js.Value) int {
+	mods := keyMods(e)
+	if e.Get("buttons").Int()&1 != 0 {
+		mods |= kit.Button1
+	}
+	return mods
+}
+
+// ignoreKeyTarget reports a focused page control, which keeps the keys.
+func ignoreKeyTarget(t js.Value) bool {
+	if !t.Truthy() {
+		return false
+	}
+	switch strings.ToLower(t.Get("tagName").String()) {
+	case "input", "textarea", "select":
+		return true
+	}
+	return t.Get("isContentEditable").Truthy()
+}
