@@ -617,7 +617,7 @@ func fontGet(family string, flags int, size float32) *fontSlot {
 // the 8-bit coverage mask. Runs stay valid while TextGeneration is
 // unchanged.
 type TextRun struct {
-	mu      sync.Mutex // guards the one-time mask build
+	mu      sync.Mutex // guards the one-time mask and glyph builds
 	font    *fontSlot
 	text    string
 	advance float32
@@ -625,6 +625,31 @@ type TextRun struct {
 	mask    []byte
 	mw, mh  int
 	ox, oy  int // ox: left padding baked into the mask; oy: baseline row
+
+	layout     []runGlyph
+	glyphReady bool
+	glyphs     []TextGlyph
+}
+
+// runGlyph is one glyph of a run's pen walk: the rune, the face that draws
+// it, the pen where it starts and its advance (synthetic bold included).
+type runGlyph struct {
+	r    rune
+	face *fontFace
+	pen  fixed.Int26_6
+	adv  fixed.Int26_6
+}
+
+// TextGlyph is one glyph of a prepared run, for per-glyph atlases. Mask is
+// W*H bytes of 8-bit coverage at the glyph's actual pen phase; X, Y are the
+// crop's top-left relative to the run mask origin (Mask's ox, oy). Phase is
+// the pen's 1/64 px fraction, part of the glyph's rasterization identity.
+type TextGlyph struct {
+	R     rune
+	X, Y  int
+	W, H  int
+	Phase int
+	Mask  []byte
 }
 
 var gRuns = map[runKey]*TextRun{}
@@ -645,7 +670,8 @@ func runGet(s *fontSlot, text string) *TextRun {
 	}
 	cacheMu.RUnlock()
 	e := &TextRun{font: s, text: text}
-	e.advance = measureRun(s, text)
+	e.layout = layoutRun(s, text)
+	e.advance = layoutAdvance(e.layout)
 	cacheMu.Lock()
 	if len(gRuns) >= maxRunFill { // runs_flush
 		gRuns = map[runKey]*TextRun{}
@@ -822,8 +848,24 @@ func runRunes(text string) []rune {
 // the walk pre-filter, and each face's synthetic-bold spacing, with the
 // same fractional pen the drawing walks.
 func measureRun(s *fontSlot, text string) float32 {
+	return layoutAdvance(layoutRun(s, text))
+}
+
+// layoutAdvance is the floor of the pen after the last glyph.
+func layoutAdvance(g []runGlyph) float32 {
+	if len(g) == 0 {
+		return 0
+	}
+	last := g[len(g)-1]
+	return float32(math.Floor(float64(flt26(last.pen+last.adv)) + 0.5))
+}
+
+// layoutRun walks the run's glyphs once, recording each glyph's face and
+// pen so measure, mask build and per-glyph atlases share one layout.
+func layoutRun(s *fontSlot, text string) []runGlyph {
 	runes := runRunes(text)
 	rs := newRunScript(runes, s.flags)
+	out := make([]runGlyph, 0, len(runes))
 	pen := fixed.I(0)
 	prev := rune(-1)
 	var prevFace *fontFace
@@ -836,11 +878,12 @@ func measureRun(s *fontSlot, text string) float32 {
 		if prev >= 0 && face == prevFace { // glyph_walk kerns within a face only
 			pen += kernAdvance(face, prev, r)
 		}
-		pen += s.advanceFor(face, r)
-		pen += face.emboldenStep()
+		adv := s.advanceFor(face, r) + face.emboldenStep()
+		out = append(out, runGlyph{r: r, face: face, pen: pen, adv: adv})
+		pen += adv
 		prev, prevFace = r, face
 	}
-	return float32(math.Floor(float64(flt26(pen)) + 0.5))
+	return out
 }
 
 func flt26(v fixed.Int26_6) float32 { return float32(v) / 64 }
@@ -921,24 +964,15 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 // glyphs internally and is not safe for concurrent use.
 var glyphMu sync.Mutex
 
-// build is be_build: draw the run into its coverage mask in each glyph's
-// own face's synthetic style, then the underline.
-func (e *TextRun) build() {
-	glyphMu.Lock()
-	defer glyphMu.Unlock()
+// metrics computes the run mask layout: the ink bounds over every glyph
+// (be_build grows above/below from the actual ink, not only face metrics),
+// the side padding and the mask size.
+func (e *TextRun) metrics() (pad, above, below, mw, mh int) {
 	s := e.font
-	runes := runRunes(e.text)
-	rs := newRunScript(runes, s.flags)
-	// the mask spans every glyph drawn (be_build grows above/below from
-	// the actual ink, not only the face metrics)
-	above := s.ascent
-	below := s.height - s.ascent
-	for i, r := range runes {
-		r, ok := walkRune(r)
-		if !ok {
-			continue
-		}
-		if bounds, _, ok2 := s.pick(r, rs, asksEmoji(runes, i)).face.GlyphBounds(r); ok2 {
+	above = s.ascent
+	below = s.height - s.ascent
+	for _, g := range e.layout {
+		if bounds, _, ok := g.face.face.GlyphBounds(g.r); ok {
 			if ga := ceil26(-bounds.Min.Y); ga > above {
 				above = ga
 			}
@@ -947,39 +981,33 @@ func (e *TextRun) build() {
 			}
 		}
 	}
-	pad := 2 + s.px/4 // bearings / italic overhang
-	mw := int(e.advance) + pad*2
-	mh := above + below + 1
+	pad = 2 + s.px/4 // bearings / italic overhang
+	mw = int(e.advance) + pad*2
+	mh = above + below + 1
+	return pad, above, below, mw, mh
+}
+
+// build is be_build: draw the run into its coverage mask in each glyph's
+// own face's synthetic style, then the underline.
+func (e *TextRun) build() {
+	glyphMu.Lock()
+	defer glyphMu.Unlock()
+	s := e.font
+	pad, above, _, mw, mh := e.metrics()
 
 	dst := image.NewGray(image.Rect(0, 0, mw, mh))
 	// the same fractional-pen walk as measureRun (glyph_walk): Glyph
 	// rasterizes at the sub-pixel dot, as the C's quarter-pixel phases
-	pen := fixed.I(0)
-	prev := rune(-1)
-	var prevFace *fontFace
-	dot := fixed.Point26_6{X: fixed.I(pad), Y: fixed.I(above)}
-	for i, r := range runes {
-		r, ok := walkRune(r)
-		if !ok {
-			continue
-		}
-		face := s.pick(r, rs, asksEmoji(runes, i))
-		if prev >= 0 && face == prevFace {
-			pen += kernAdvance(face, prev, r)
-		}
-		dot.X = fixed.I(pad) + pen
-		dr, glyphMask, maskp, advance, _ := face.face.Glyph(dot, r)
+	for _, g := range e.layout {
+		dot := fixed.Point26_6{X: fixed.I(pad) + g.pen, Y: fixed.I(above)}
+		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
 		if glyphMask != nil {
 			// Glyph rasterizes the .notdef outline for a rune the face
 			// lacks and reports ok=false: glyph_walk draws it, not a box
-			blitGlyph(dst, glyphMask, maskp, dr, above, face)
-			pen += advance
+			blitGlyph(dst, glyphMask, maskp, dr, above, g.face)
 		} else {
-			s.notdefBox(dst, dot.X, fixed.I(above), s.advanceFor(face, r))
-			pen += s.advanceFor(face, r)
+			s.notdefBox(dst, dot.X, fixed.I(above), s.advanceFor(g.face, g.r))
 		}
-		pen += face.emboldenStep()
-		prev, prevFace = r, face
 	}
 
 	mask := dst.Pix
@@ -1093,6 +1121,82 @@ func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
 		return nil, 0, 0, 0, 0, false
 	}
 	return e.mask, e.mw, e.mh, e.ox, e.oy, true
+}
+
+// Origin returns the mask origin Mask reports as ox, oy.
+func (e *TextRun) Origin() (ox, oy int) {
+	if e == nil {
+		return 0, 0
+	}
+	return e.ox, e.oy
+}
+
+// Glyphs returns the run's per-glyph coverage masks for a glyph atlas.
+// Each mask is cropped to the glyph's ink at its actual pen phase, so an
+// atlas can cache and draw glyphs individually. nil means the run has no
+// ink or cannot be split faithfully (underline is a run-level stroke); the
+// caller then falls back to Mask.
+func (e *TextRun) Glyphs() []TextGlyph {
+	if e == nil || e.font == nil {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.glyphReady {
+		return e.glyphs
+	}
+	e.glyphReady = true
+	if e.mask == nil || e.font.flags&FontUnderline != 0 {
+		return nil
+	}
+	glyphMu.Lock()
+	defer glyphMu.Unlock()
+	pad, above, _, mw, mh := e.metrics()
+	if mw <= 0 || mh <= 0 {
+		return nil
+	}
+	scratch := image.NewGray(image.Rect(0, 0, mw, mh))
+	s := e.font
+	for _, g := range e.layout {
+		clear(scratch.Pix)
+		dot := fixed.Point26_6{X: fixed.I(pad) + g.pen, Y: fixed.I(above)}
+		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
+		if glyphMask != nil {
+			blitGlyph(scratch, glyphMask, maskp, dr, above, g.face)
+		} else {
+			s.notdefBox(scratch, dot.X, fixed.I(above), s.advanceFor(g.face, g.r))
+		}
+		x0, y0, x1, y1, ok := inkBounds(scratch)
+		if !ok {
+			continue
+		}
+		mask := make([]byte, (x1-x0)*(y1-y0))
+		for y := y0; y < y1; y++ {
+			copy(mask[(y-y0)*(x1-x0):], scratch.Pix[y*scratch.Stride+x0:y*scratch.Stride+x1])
+		}
+		e.glyphs = append(e.glyphs, TextGlyph{
+			R: g.r, X: x0, Y: y0, W: x1 - x0, H: y1 - y0,
+			Phase: int(g.pen) & 63, Mask: mask,
+		})
+	}
+	return e.glyphs
+}
+
+// inkBounds returns the tight bounds of non-zero coverage, if any.
+func inkBounds(img *image.Gray) (x0, y0, x1, y1 int, ok bool) {
+	x0, y0 = img.Rect.Max.X, img.Rect.Max.Y
+	x1, y1 = img.Rect.Min.X, img.Rect.Min.Y
+	for y := 0; y < img.Rect.Dy(); y++ {
+		row := img.Pix[y*img.Stride : y*img.Stride+img.Rect.Dx()]
+		for x, v := range row {
+			if v == 0 {
+				continue
+			}
+			x0, y0 = min(x0, x), min(y0, y)
+			x1, y1 = max(x1, x+1), max(y1, y+1)
+		}
+	}
+	return x0, y0, x1, y1, x1 > x0 && y1 > y0
 }
 
 // SetFont sets the family (a CSS list "A, B, C") and flags DrawText

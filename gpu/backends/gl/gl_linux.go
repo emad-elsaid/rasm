@@ -126,6 +126,7 @@ type glAPI struct {
 	bindTexture    func(uint32, uint32)
 	texParameteri  func(uint32, uint32, int32)
 	texImage2D     func(uint32, int32, int32, int32, int32, int32, uint32, uint32, []byte)
+	texSubImage2D  func(uint32, int32, int32, int32, int32, int32, uint32, uint32, []byte)
 	activeTexture  func(uint32)
 	deleteTextures func(int32, *uint32)
 
@@ -205,6 +206,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	bind("glBindTexture", &g.bindTexture)
 	bind("glTexParameteri", &g.texParameteri)
 	bind("glTexImage2D", &g.texImage2D)
+	bind("glTexSubImage2D", &g.texSubImage2D)
 	bind("glActiveTexture", &g.activeTexture)
 	bind("glDeleteTextures", &g.deleteTextures)
 	bind("glGenFramebuffers", &g.genFramebuffers)

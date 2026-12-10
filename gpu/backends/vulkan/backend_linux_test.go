@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
 )
 
 const (
@@ -531,4 +532,102 @@ func TestMeshTextureUpdate(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000), draw())
 	require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
 	require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
+}
+
+// textAtlasScene draws fractional-pen runs in three styles so the
+// per-glyph atlas sees phases, synthetic bold and synthetic italic.
+func textAtlasScene(s *gpu.Sink) {
+	s.BeginFrame(parityW, parityH)
+	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+	white := [4]float32{1, 1, 1, 1}
+	s.Font("", 0)
+	s.Text(3.4, 14.3, "Agy", 13, white)
+	s.Font("", gpu.FontBold)
+	s.Text(2.2, 32.7, "WjQ", 14, [4]float32{1, 0.8, 0.2, 0.8})
+	s.Font("", gpu.FontItalic)
+	s.Text(18.5, 54.2, "fi 2", 11, [4]float32{0.4, 0.9, 1, 1})
+	s.Font("", 0)
+	s.EndFrame()
+}
+
+// TestGlyphAtlasParity checks the per-glyph atlas against the software
+// raster and requires glyph interiors to line up.
+func TestGlyphAtlasParity(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+
+	textAtlasScene(back.Sink())
+	require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
+	require.NotEmpty(t, back.atlasPages)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	textAtlasScene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("atlas text mean %.4f, %d/%d over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.2)
+	require.Less(t, float64(bad)/float64(len(got)), 0.08)
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("atlas text strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.LessOrEqual(t, strictMax, 4)
+
+	vkText := countBright(got, parityW, 0, 0, parityW, parityH)
+	swText := countBright(want, parityW, 0, 0, parityW, parityH)
+	t.Logf("atlas text coverage vk=%d sw=%d", vkText, swText)
+	require.Greater(t, swText, 40)
+	require.InDelta(t, swText, vkText, float64(swText)/4)
+}
+
+// TestGlyphAtlasFallback forces packing to fail and checks the whole-run
+// mask still draws.
+func TestGlyphAtlasFallback(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	back.atlas = webgl.NewGlyphAtlas(1) // no glyph fits
+	back.atlasGen = gpu.TextGeneration()
+
+	textAtlasScene(back.Sink())
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+	require.Zero(t, back.atlas.Len(), "fallback caches no glyphs")
+	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40,
+		"the whole-run mask still paints")
+}
+
+// TestGlyphAtlasChurn rolls small atlas pages, keeps drawing after they
+// fill (fallback), and never grows past the page cap.
+func TestGlyphAtlasChurn(t *testing.T) {
+	back, err := NewWithConfig(Config{AtlasSize: 24})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	white := [4]float32{1, 1, 1, 1}
+	for frame := 0; frame < 8; frame++ {
+		s := back.Sink()
+		s.BeginFrame(96, 64)
+		s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
+		for i := 0; i < 8; i++ {
+			txt := string(rune('A'+i)) + string(rune('a'+frame))
+			s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
+		}
+		s.EndFrame()
+		px := make([]uint32, 96*64)
+		require.NoError(t, back.ReadFrame(px))
+		require.Greater(t, countBright(px, 96, 0, 0, 96, 64), 0, "frame %d text", frame)
+	}
+	require.Greater(t, back.atlas.Len(), 0)
+	require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
+	require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
 }
