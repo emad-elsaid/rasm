@@ -32,9 +32,12 @@ const (
 	eglOpenGLESAPI       = 0x30A0
 	eglPlatformGBMKHR    = 0x31D7
 	eglPlatformSurflMesa = 0x31DD
+	eglPlatformX11KHR    = 0x31D5
 	eglVendor            = 0x3053
 	eglVersion           = 0x3054
 	eglClientAPIs        = 0x308D
+	eglWindowBit         = 0x0004
+	eglNativeVisualID    = 0x302E
 )
 
 // eglAPI is the dynamically bound EGL surface.
@@ -51,7 +54,11 @@ type eglAPI struct {
 	destroyContext        func(uintptr, uintptr) uint32
 	makeCurrent           func(uintptr, uintptr, uintptr, uintptr) uint32
 	createPbufferSurface  func(uintptr, uintptr, []int32) uintptr
+	createWindowSurface   func(uintptr, uintptr, uintptr, []int32) uintptr
 	destroySurface        func(uintptr, uintptr) uint32
+	swapBuffers           func(uintptr, uintptr) uint32
+	swapInterval          func(uintptr, int32) uint32
+	querySurface          func(uintptr, uintptr, int32, *int32) uint32
 	releaseThread         func() uint32
 	getError              func() int32
 	queryString           func(uintptr, int32) unsafe.Pointer
@@ -74,19 +81,27 @@ type eglState struct {
 	version   string
 	clientAPI string
 
+	nativeDisplay uintptr
+	winVisual     uint32
+	winConfig     uintptr
+	winSurface    uintptr
+	winW          int
+	winH          int
+
 	gbmLib    uintptr
 	gbmDevice uintptr
 	gbmFile   *os.File
 	gbmClose  func(uintptr)
 }
 
-// newEGLState loads libEGL and creates a current GLES2 context.
-func newEGLState() (*eglState, error) {
+// newEGLState loads libEGL and creates a current GLES2 context. A non-zero
+// nativeDisplay opens EGL on the X11 platform; zero is headless.
+func newEGLState(nativeDisplay uintptr, visual uint32) (*eglState, error) {
 	lib, err := purego.Dlopen("libEGL.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoEGL, err)
 	}
-	e := &eglState{lib: lib}
+	e := &eglState{lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
 	if err := e.bind(); err != nil {
 		purego.Dlclose(lib)
 		return nil, err
@@ -141,7 +156,11 @@ func (e *eglState) bind() error {
 		{"eglTerminate", &e.api.terminate},
 		{"eglDestroyContext", &e.api.destroyContext},
 		{"eglCreatePbufferSurface", &e.api.createPbufferSurface},
+		{"eglCreateWindowSurface", &e.api.createWindowSurface},
 		{"eglDestroySurface", &e.api.destroySurface},
+		{"eglSwapBuffers", &e.api.swapBuffers},
+		{"eglSwapInterval", &e.api.swapInterval},
+		{"eglQuerySurface", &e.api.querySurface},
 		{"eglReleaseThread", &e.api.releaseThread},
 	}
 	for _, f := range optional {
@@ -155,10 +174,26 @@ func (e *eglState) bind() error {
 	return nil
 }
 
-// openDisplay tries surfaceless, GBM and default, recording each failure.
+// openDisplay tries X11 (when a native display was given), then surfaceless,
+// GBM and default, recording each failure.
 func (e *eglState) openDisplay() error {
 	var reasons []string
-	if d, ok := e.platformDisplay(eglPlatformSurflMesa); ok {
+	if e.nativeDisplay != 0 {
+		if d, ok := e.platformDisplay(eglPlatformX11KHR, e.nativeDisplay); ok {
+			if e.initializeDisplay(d) == nil {
+				e.display = d
+				e.platform = "x11"
+				return nil
+			}
+			reasons = append(reasons, "x11: "+e.lastError())
+			if e.api.terminate != nil {
+				e.api.terminate(d)
+			}
+		} else {
+			reasons = append(reasons, "x11: no platform display")
+		}
+	}
+	if d, ok := e.platformDisplay(eglPlatformSurflMesa, 0); ok {
 		if e.initializeDisplay(d) == nil {
 			e.display = d
 			e.platform = "surfaceless"
@@ -200,15 +235,15 @@ func (e *eglState) openDisplay() error {
 	return fmt.Errorf("%w (%s)", ErrNoDisplay, joinReasons(reasons))
 }
 
-func (e *eglState) platformDisplay(platform uint32) (uintptr, bool) {
+func (e *eglState) platformDisplay(platform uint32, native uintptr) (uintptr, bool) {
 	if e.api.getPlatformDisplayEXT != nil {
-		if d := e.api.getPlatformDisplayEXT(platform, 0, 0); d != 0 {
+		if d := e.api.getPlatformDisplayEXT(platform, native, 0); d != 0 {
 			return d, true
 		}
 		return 0, false
 	}
 	if e.api.getPlatformDisplay != nil {
-		if d := e.api.getPlatformDisplay(platform, 0, 0); d != 0 {
+		if d := e.api.getPlatformDisplay(platform, native, 0); d != 0 {
 			return d, true
 		}
 	}
@@ -250,7 +285,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 			continue
 		}
 		e.gbmLib, e.gbmDevice, e.gbmFile, e.gbmClose = lib, dev, f, destroy
-		d, _ := e.platformDisplay(eglPlatformGBMKHR)
+		d, _ := e.platformDisplay(eglPlatformGBMKHR, 0)
 		if d == 0 {
 			return 0, "eglGetPlatformDisplay(GBM) returned no display"
 		}
@@ -319,6 +354,105 @@ func (e *eglState) chooseConfig() uintptr {
 	return 0
 }
 
+// chooseWindowConfig picks a window-capable ES2 config, matching the X
+// visual when one is given.
+func (e *eglState) chooseWindowConfig(visual uint32) uintptr {
+	base := []int32{
+		eglSurfaceType, eglWindowBit,
+		eglRenderableType, eglOpenGLES2Bit,
+		eglRedSize, 8, eglGreenSize, 8, eglBlueSize, 8, eglAlphaSize, 8,
+		eglNone,
+	}
+	tries := [][]int32{base}
+	if visual != 0 {
+		match := append([]int32{eglNativeVisualID, int32(visual)}, base...)
+		tries = append([][]int32{match}, base)
+	}
+	for _, attrs := range tries {
+		var n int32
+		configs := make([]uintptr, 1)
+		if e.api.chooseConfig(e.display, attrs, configs, 1, &n) != 0 && n > 0 {
+			return configs[0]
+		}
+	}
+	return 0
+}
+
+// attachWindow creates the EGL window surface on the X11 window and makes
+// it current. The backend's EGL display must be the window's display.
+func (e *eglState) attachWindow(display uintptr, window uint32, w, h int) error {
+	if e.display == 0 || e.nativeDisplay == 0 || (display != 0 && display != e.nativeDisplay) {
+		return fmt.Errorf("%w: backend is not on the window's X11 display", ErrNoWindowSurface)
+	}
+	if e.api.createWindowSurface == nil || e.api.swapBuffers == nil {
+		return fmt.Errorf("%w: missing eglCreateWindowSurface/eglSwapBuffers", ErrNoEGL)
+	}
+	if window == 0 {
+		return fmt.Errorf("%w: no X11 window", ErrNoWindowSurface)
+	}
+	e.detachWindow()
+	cfg := e.chooseWindowConfig(e.winVisual)
+	if cfg == 0 {
+		return fmt.Errorf("%w: eglChooseConfig window %s", ErrNoConfig, e.lastError())
+	}
+	surf := e.api.createWindowSurface(e.display, cfg, uintptr(window), []int32{eglNone})
+	if surf == 0 {
+		return fmt.Errorf("%w: eglCreateWindowSurface %s", ErrNoWindowSurface, e.lastError())
+	}
+	if e.api.makeCurrent(e.display, surf, surf, e.context) == 0 {
+		err := e.lastError()
+		e.api.destroySurface(e.display, surf)
+		return fmt.Errorf("%w: eglMakeCurrent window %s", ErrNoSurface, err)
+	}
+	if e.api.swapInterval != nil {
+		e.api.swapInterval(e.display, 0) // the host paces frames itself
+	}
+	e.winConfig, e.winSurface, e.winW, e.winH = cfg, surf, w, h
+	return nil
+}
+
+// detachWindow makes the offscreen surface current again and destroys the
+// window surface.
+func (e *eglState) detachWindow() {
+	if e.winSurface == 0 {
+		return
+	}
+	if e.api.makeCurrent != nil && e.display != 0 && e.context != 0 {
+		e.api.makeCurrent(e.display, e.surface, e.surface, e.context)
+	}
+	if e.api.destroySurface != nil {
+		e.api.destroySurface(e.display, e.winSurface)
+	}
+	e.winConfig, e.winSurface, e.winW, e.winH = 0, 0, 0, 0
+}
+
+// swapPresents flushes the window surface to the screen.
+func (e *eglState) swapPresents() error {
+	if e.winSurface == 0 {
+		return ErrNoWindowSurface
+	}
+	if e.api.swapBuffers == nil || e.api.swapBuffers(e.display, e.winSurface) == 0 {
+		return fmt.Errorf("%w: eglSwapBuffers %s", ErrPresent, e.lastError())
+	}
+	return nil
+}
+
+// surfaceSize returns the window surface's current size, falling back to
+// the size given at attach.
+func (e *eglState) surfaceSize() (int, int) {
+	sw, sh := e.winW, e.winH
+	if e.winSurface != 0 && e.api.querySurface != nil {
+		var v int32
+		if e.api.querySurface(e.display, e.winSurface, eglWidth, &v) != 0 && v > 0 {
+			sw = int(v)
+		}
+		if e.api.querySurface(e.display, e.winSurface, eglHeight, &v) != 0 && v > 0 {
+			sh = int(v)
+		}
+	}
+	return sw, sh
+}
+
 func (e *eglState) queryString(d uintptr, name int32) string {
 	if e.api.queryString == nil {
 		return ""
@@ -329,6 +463,7 @@ func (e *eglState) queryString(d uintptr, name int32) string {
 func (e *eglState) lastError() string { return e.eglError(e.api.getError()) }
 
 func (e *eglState) destroy() {
+	e.detachWindow()
 	if e.api.makeCurrent != nil && e.display != 0 {
 		e.api.makeCurrent(e.display, 0, 0, 0)
 	}

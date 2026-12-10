@@ -1,8 +1,9 @@
 // Package gl is the native Linux GPU presenter: it consumes the gpu.Sink
 // primitive stream and draws it with OpenGL ES 2.0 (GLSL 100) into a
 // headless EGL framebuffer, with glReadPixels readback for tests and
-// offscreen hosts. It is the Phase H1 sibling of gpu/backends/webgl; the
-// software raster in gpu remains the pixel reference.
+// offscreen hosts, and an opt-in EGL-on-X11 window surface for the X11
+// host. It is the Phase H1 sibling of gpu/backends/webgl; the software
+// raster in gpu remains the pixel reference.
 //
 // There is no cgo: libEGL, libGBM and libGLESv2 are loaded at run time with
 // github.com/ebitengine/purego, and every entry point comes from dlsym or
@@ -29,17 +30,31 @@
 //	}
 //
 // BeginFrame owns the target size: the backend recreates the offscreen
-// RGBA8 texture and framebuffer when the viewport changes. Nothing is
-// presented to a window in H1; this is a readback/offscreen presenter.
+// RGBA8 texture and framebuffer when the viewport changes.
+//
+// # Window presentation (H2)
+//
+// A backend created with Config.Display (an Xlib Display*) opens its EGL
+// display on EGL_PLATFORM_X11_KHR. AttachWindow then creates an EGL window
+// surface on an X11 window and makes it current; BeginFrame and the sink
+// keep drawing into the offscreen framebuffer, Present blits that texture
+// to the window's back buffer with a full-screen quad (GLES2 has no
+// glBlitFramebuffer) and calls eglSwapBuffers, and Detach returns to the
+// offscreen target. ReadSurfacePixels blits and reads the window's back
+// buffer for hosts and live tests. kit/host/x11 drives this path when
+// BUI_GPU=gl or the window asked with SetGPU(true), and stays on the
+// software raster otherwise.
 //
 // # Context creation
 //
-// EGL_PLATFORM_SURFACELESS_MESA is tried first through
-// eglGetPlatformDisplayEXT (or eglGetPlatformDisplay on EGL 1.5), then a
-// GBM display on /dev/dri/renderD*, then eglGetDisplay(EGL_DEFAULT_DISPLAY).
-// eglMakeCurrent uses a surfaceless context, falling back to a 1x1 pbuffer.
-// A GLES2 client context is requested; Mesa may return a newer GLES version
-// whose GLSL 100 compatibility keeps the WebGL shader pair valid.
+// With Config.Display zero, EGL_PLATFORM_SURFACELESS_MESA is tried first
+// through eglGetPlatformDisplayEXT (or eglGetPlatformDisplay on EGL 1.5),
+// then a GBM display on /dev/dri/renderD*, then
+// eglGetDisplay(EGL_DEFAULT_DISPLAY). With a display, EGL_PLATFORM_X11_KHR
+// comes first. eglMakeCurrent uses a surfaceless context, falling back to a
+// 1x1 pbuffer. A GLES2 client context is requested; Mesa may return a newer
+// GLES version whose GLSL 100 compatibility keeps the WebGL shader pair
+// valid.
 //
 // # Coordinate and blending contract
 //
@@ -79,14 +94,15 @@
 //
 // # Not implemented here
 //
-//   - window presentation / swap chains: H2 wires this context into
-//     kit/host/x11 (EGL-on-X11 or GLX); H1 is offscreen only.
-//   - damage-preserving presentation: the stream redraws the full frame per
-//     BeginFrame.
+//   - damage-preserving presentation: the window path blits the persistent
+//     offscreen target whole; only the sink's drawn region is redrawn.
 //   - MSAA, sRGB, mipmaps, texture atlasing and GPU glyph rasterization:
 //     H3 covers the atlas and Vulkan.
 //   - concurrent Backends or concurrent Sink calls: one context per backend,
-//     current on the creating goroutine. A host must serialize access.
+//     current on the creating goroutine. A host must serialize access; an
+//     X11 window's render loop is that goroutine.
+//   - a GL presenter for transparent (32-bit ARGB) X11 windows: they stay on
+//     the software raster.
 //
 // A Backend must come from New or NewWithConfig; the zero value cannot draw.
 //

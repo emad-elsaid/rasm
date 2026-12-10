@@ -60,6 +60,7 @@ type Backend struct {
 	scissorOn  bool
 	curScissor [4]int
 	readBuf    []byte
+	surfaceBuf []byte
 	frameBuf   []byte
 }
 
@@ -102,7 +103,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if cfg.MaxTextures <= 0 {
 		cfg.MaxTextures = defaultMaxTextures
 	}
-	egl, err := newEGLState()
+	egl, err := newEGLState(cfg.Display, cfg.Visual)
 	if err != nil {
 		runtime.UnlockOSThread()
 		return nil, err
@@ -215,6 +216,130 @@ func (b *Backend) Capabilities() gpu.Capabilities { return b.caps }
 
 // FrameSize returns the offscreen target size of the last frame.
 func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
+
+// AttachWindow creates an EGL window surface for an X11 window and makes it
+// current, so Present and ReadSurfacePixels reach the window. display is the
+// Xlib Display* the backend was created with (Config.Display); the window id
+// is valid on that display. w and h are the initial surface size (a window
+// surface tracks later ConfigureNotify sizes on its own).
+func (b *Backend) AttachWindow(display uintptr, window uint32, w, h int) error {
+	if b.closed || b.egl == nil {
+		return ErrNoWindowSurface
+	}
+	return b.egl.attachWindow(display, window, w, h)
+}
+
+// Detach destroys the window surface and makes the offscreen target current
+// again. Sink frames keep rendering to the framebuffer.
+func (b *Backend) Detach() {
+	if b.egl == nil {
+		return
+	}
+	b.egl.detachWindow()
+	if b.gl != nil && b.fb != 0 {
+		b.gl.bindFramebuffer(glFramebuffer, b.fb)
+	}
+}
+
+// SurfaceAttached reports whether a window surface is current.
+func (b *Backend) SurfaceAttached() bool {
+	return b.egl != nil && b.egl.winSurface != 0
+}
+
+// Present draws the last frame's texture into the window's back buffer with
+// a full-screen quad (GLES2 has no glBlitFramebuffer) and swaps it in.
+func (b *Backend) Present() error {
+	if b.closed || b.egl == nil || b.egl.winSurface == 0 {
+		return ErrNoWindowSurface
+	}
+	if b.fw <= 0 || b.fh <= 0 || b.fbTex == 0 {
+		return ErrNoFrame
+	}
+	if b.err != nil {
+		return b.err
+	}
+	b.blitSurface()
+	return b.egl.swapPresents()
+}
+
+// blitSurface clears the window's back buffer and draws the frame texture
+// 1:1 at the top-left, flipped so row 0 is the top.
+func (b *Backend) blitSurface() {
+	sw, sh := b.egl.surfaceSize()
+	if sw <= 0 || sh <= 0 {
+		sw, sh = b.fw, b.fh
+	}
+	gl := b.gl
+	gl.bindFramebuffer(glFramebuffer, 0)
+	gl.viewport(0, 0, int32(sw), int32(sh))
+	if b.scissorOn {
+		gl.disable(glScissorTest)
+		b.scissorOn = false
+	}
+	gl.clearColor(0, 0, 0, 1)
+	gl.clear(glColorBufferBit)
+	gl.useProgram(b.prog)
+	gl.uniform2f(b.viewLoc, float32(sw), float32(sh))
+	gl.activeTexture(glTexture0)
+	gl.bindTexture(glTexture2D, b.fbTex)
+	b.uploadPresentQuad(float32(b.fw), float32(b.fh))
+	gl.drawArrays(glTriangles, 0, 6)
+	gl.flush()
+}
+
+// uploadPresentQuad loads the blit quad: a_pos pixels, white, uv with v
+// flipped so the framebuffer's top row shows the frame's top row.
+func (b *Backend) uploadPresentQuad(w, h float32) {
+	v := [6 * 8]float32{
+		0, 0, 1, 1, 1, 1, 0, 1,
+		w, 0, 1, 1, 1, 1, 1, 1,
+		w, h, 1, 1, 1, 1, 1, 0,
+		0, 0, 1, 1, 1, 1, 0, 1,
+		w, h, 1, 1, 1, 1, 1, 0,
+		0, h, 1, 1, 1, 1, 0, 0,
+	}
+	raw := unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*4)
+	b.gl.bindBuffer(glArrayBuffer, b.vbo)
+	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw, glDynamicDraw)
+}
+
+// ReadSurfacePixels blits the last frame into the window's back buffer and
+// reads it back as top-down 0x00RRGGBB words, for hosts and live tests.
+func (b *Backend) ReadSurfacePixels(dst []uint32) error {
+	if b.closed || b.egl == nil || b.egl.winSurface == 0 {
+		return ErrNoWindowSurface
+	}
+	sw, sh := b.egl.surfaceSize()
+	if sw <= 0 || sh <= 0 || b.fw <= 0 || b.fh <= 0 {
+		return ErrNoFrame
+	}
+	if len(dst) < sw*sh {
+		return ErrShortBuffer
+	}
+	b.blitSurface()
+	n := sw * sh * 4
+	if len(b.surfaceBuf) < n {
+		b.surfaceBuf = make([]byte, n)
+	}
+	raw := b.surfaceBuf[:n]
+	b.gl.bindFramebuffer(glFramebuffer, 0)
+	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
+		// drain stale errors so the readback check below is meaningful
+	}
+	b.gl.readPixels(0, 0, int32(sw), int32(sh), glRGBA, glUnsignedByte, raw)
+	if code := b.gl.getError(); code != glNoError {
+		return fmt.Errorf("gl: read window pixels: 0x%04X", code)
+	}
+	row := sw * 4
+	for y := 0; y < sh; y++ {
+		src := raw[(sh-1-y)*row : (sh-y)*row]
+		out := dst[y*sw : (y+1)*sw]
+		for x := range out {
+			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])
+		}
+	}
+	return nil
+}
 
 var _ gpu.Backend = (*Backend)(nil)
 var _ gpu.Presenter = (*Backend)(nil)

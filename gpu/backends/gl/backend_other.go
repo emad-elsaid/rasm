@@ -35,6 +35,23 @@ func (b *Backend) ReadFrame(dst []uint32) error { return ErrUnsupported }
 // ReadPixels always reports ErrUnsupported outside Linux.
 func (b *Backend) ReadPixels(dst []byte) error { return ErrUnsupported }
 
+// AttachWindow always reports ErrUnsupported outside Linux.
+func (b *Backend) AttachWindow(display uintptr, window uint32, w, h int) error {
+	return ErrUnsupported
+}
+
+// Detach is a no-op outside Linux.
+func (b *Backend) Detach() {}
+
+// SurfaceAttached is always false outside Linux.
+func (b *Backend) SurfaceAttached() bool { return false }
+
+// Present always reports ErrUnsupported outside Linux.
+func (b *Backend) Present() error { return ErrUnsupported }
+
+// ReadSurfacePixels always reports ErrUnsupported outside Linux.
+func (b *Backend) ReadSurfacePixels(dst []uint32) error { return ErrUnsupported }
+
 // FrameSize reports an empty target.
 func (b *Backend) FrameSize() (int, int) { return 0, 0 }
 
