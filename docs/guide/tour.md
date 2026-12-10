@@ -4,6 +4,11 @@ Start with one label. Each step adds one idea, and every image is rendered from
 the code beside it. The programs live in `docs/examples/`; the guide imports
 their usage region.
 
+Every step is live: the frame is a canvas running the example's own Go code as
+a WebAssembly module. A canvas starts only when it scrolls near the viewport,
+and it then keeps a full Go runtime and heap (tens of megabytes) until you
+reload the page, so a long tour holds several of them at once.
+
 ## 1. A label
 
 The smallest component: text. `Bold` is one of the label's options.

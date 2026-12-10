@@ -15,7 +15,8 @@
   text-align: center;
 }
 
-.rendered-image img {
+.rendered-image img,
+.rendered-image canvas {
   display: block;
   max-width: 100%;
   margin: 0 auto;
@@ -23,6 +24,22 @@
   border-radius: 8px;
   background: var(--vp-c-bg-soft);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+.rendered-image canvas {
+  width: 100%;
+}
+
+.rendered-image .example-note,
+.rendered-image .example-error {
+  margin: 0.5rem auto 0;
+  max-width: 60ch;
+  color: var(--vp-c-text-2);
+  font-size: 0.85rem;
+}
+
+.rendered-image .example-error {
+  color: var(--vp-c-danger-1);
 }
 
 .rendered-image figcaption {

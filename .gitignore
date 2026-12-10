@@ -4,6 +4,10 @@ docs/node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 
+# generated example players: npm run examples in docs/
+docs/public/examples/*.wasm
+docs/public/examples/wasm_exec.js
+
 # compiled test binaries
 *.test
 *.out

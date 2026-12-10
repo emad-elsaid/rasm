@@ -1,0 +1,96 @@
+// Page-wide example runtime: one wasm_exec.js, one compiled module per
+// example, one Go instance per canvas. Startup is serialized because the host
+// reads the canvas from globalThis.__bui_canvas.
+
+const modules = new Map()
+let runtime = null
+let startup = Promise.resolve()
+
+export function supported() {
+  return typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function'
+}
+
+// loadRuntime injects wasm_exec.js once per page.
+export function loadRuntime(base) {
+  if (runtime) return runtime
+  runtime = new Promise((resolve, reject) => {
+    if (typeof globalThis.Go === 'function') {
+      resolve(globalThis.Go)
+      return
+    }
+    const el = document.createElement('script')
+    el.src = `${base}examples/wasm_exec.js`
+    el.onload = () => {
+      if (typeof globalThis.Go !== 'function') {
+        reject(new Error('wasm_exec.js did not define Go'))
+        return
+      }
+      resolve(globalThis.Go)
+    }
+    el.onerror = () => reject(new Error(`cannot load ${el.src}`))
+    document.head.appendChild(el)
+  })
+  runtime.catch(() => { runtime = null })
+  return runtime
+}
+
+// loadModule fetches and compiles one example, cached by URL.
+export function loadModule(base, name) {
+  const url = `${base}examples/${name}.wasm`
+  const hit = modules.get(url)
+  if (hit) return hit
+  const mod = fetch(url).then((res) => {
+    if (!res.ok) throw new Error(`cannot load ${name}.wasm: HTTP ${res.status}`)
+    return res.arrayBuffer()
+  }).then((bytes) => WebAssembly.compile(bytes))
+  modules.set(url, mod)
+  mod.catch(() => modules.delete(url))
+  return mod
+}
+
+// mountExample starts one Go instance drawing into canvas. onError receives
+// startup and runtime failures.
+export function mountExample(canvas, name, base, onError) {
+  return Promise.all([loadRuntime(base), loadModule(base, name)]).then(([Go, module]) => {
+    const go = new Go()
+    return WebAssembly.instantiate(module, go.importObject).then((instance) => {
+      return serialize(async () => {
+        globalThis.__bui_canvas = canvas
+        go.run(instance).catch(onError)
+        try {
+          await claimed(canvas)
+        } finally {
+          if (globalThis.__bui_canvas === canvas) delete globalThis.__bui_canvas
+        }
+      })
+    })
+  })
+}
+
+// claimed waits for the host to resize the canvas: startup read the global.
+function claimed(canvas) {
+  const w = canvas.width
+  const h = canvas.height
+  return new Promise((resolve) => {
+    let frames = 0
+    const tick = () => {
+      if (canvas.width !== w || canvas.height !== h) {
+        resolve()
+        return
+      }
+      if (++frames > 120) {
+        resolve() // about two seconds: never wedge the queue
+        return
+      }
+      requestAnimationFrame(tick)
+    }
+    tick()
+  })
+}
+
+// serialize runs startup tasks one at a time, failures included.
+function serialize(task) {
+  const run = startup.then(task, task)
+  startup = run.catch(() => {})
+  return run
+}

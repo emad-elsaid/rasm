@@ -22,8 +22,13 @@ npm run dev
 ```
 
 The site is built with VitePress and deployed from `docs/.vitepress/dist`.
-Rendered example images live in `docs/public/examples/`; rebuild them with
-`npm run examples` (needs Go).
+Each `::: example` block embeds a live canvas that runs
+`docs/public/examples/<name>.wasm`, loaded lazily when it nears the viewport.
+Build the wasm modules and copy the toolchain's `wasm_exec.js` with
+`npm run examples` (needs Go) before `npm run build`; `npm run examples:png`
+still renders the static `docs/public/examples/<name>.png` fallbacks. Every
+started example keeps its own Go runtime and heap for the life of the page
+(tens of MB each), which is why the canvases only start on approach.
 
 ## Why
 

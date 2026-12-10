@@ -8,7 +8,8 @@
     "dev": "vitepress dev .",
     "build": "vitepress build .",
     "preview": "vitepress preview .",
-    "examples": "go run ../cmd/docsexamples"
+    "examples": "go run ../cmd/docsexamples -wasm",
+    "examples:png": "go run ../cmd/docsexamples -png"
   },
   "devDependencies": {
     "vitepress": "^1.6.4"
