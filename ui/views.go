@@ -28,7 +28,7 @@ type ListViewOpts struct {
 // ListView is Blender's UI list: wheel scrolls, arrows select,
 // double-click or F2 renames. Value is the selected index.
 func ListView(items []string, value int, o ListViewOpts) *kit.Node {
-	n := kit.NewNode("list")
+	n := newNode(o.Opts, "list")
 	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -258,7 +258,7 @@ type TreeViewOpts struct {
 // TreeView is Blender's outliner. Arrows expand, double-click or F2
 // renames, the toggle columns are clicked or dragged.
 func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
-	n := kit.NewNode("tree")
+	n := newNode(o.Opts, "tree")
 	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -432,7 +432,7 @@ type GridViewOpts struct {
 // GridView is Blender's preview-tile grid; double-click or Return
 // activates a tile.
 func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
-	n := kit.NewNode("gridview")
+	n := newNode(o.Opts, "gridview")
 	o.Opts.Apply(n)
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
@@ -519,7 +519,7 @@ type FileBrowserOpts struct {
 // gets; browsing reads the real file system. OnSubmit gets the chosen
 // paths, or an empty slice when cancelled.
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
-	n := kit.NewNode("filebrowser")
+	n := newNode(o.Opts, "filebrowser")
 	o.Opts.Apply(n)
 	kit.FBSetMode(n, int(o.Mode))
 	if o.Multiple {

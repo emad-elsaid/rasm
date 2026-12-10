@@ -96,6 +96,9 @@ type Opts struct {
 	Initial    map[string]any
 	Animate    map[string]any
 	Transition map[string]any
+
+	// Registry builds this component's class; nil uses kit.DefaultRegistry.
+	Registry *kit.Registry
 }
 
 // Motion is the metadata Opts stores for a component's motion props.
@@ -145,8 +148,16 @@ type StackOpts struct {
 	Padding int  // inside padding in px
 }
 
+// newNode constructs a class from o's registry, or the default one.
+func newNode(o Opts, typ string) *kit.Node {
+	if o.Registry != nil {
+		return o.Registry.NewNode(typ)
+	}
+	return kit.NewNode(typ)
+}
+
 func newStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
-	n := kit.NewNode(typ)
+	n := newNode(o.Opts, typ)
 	o.Apply(n)
 	if o.Align {
 		n.SetAlign(true)

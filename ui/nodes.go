@@ -70,12 +70,13 @@ type GraphNodeOpts struct {
 	Collapsed bool
 	Controls  []Control
 	OnChange  func(node *kit.Node, what string, value any)
+	Registry  *kit.Registry // class table; nil uses kit.DefaultRegistry
 }
 
 // GraphNode is one node. A value on an unlinked input draws a field;
 // the controls sit in the body between outputs and inputs.
 func GraphNode(title string, o GraphNodeOpts) *kit.Node {
-	n := kit.NewNode("graphnode")
+	n := newNode(Opts{Registry: o.Registry}, "graphnode")
 	if title == "" {
 		title = "Node"
 	}
@@ -330,7 +331,7 @@ type NodeEditorOpts struct {
 // links, relinks or cuts; OnDelete asks to delete the selection, and a
 // nil OnDelete removes the nodes, as Python does.
 func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
-	n := kit.NewNode("nodeeditor")
+	n := newNode(o.Opts, "nodeeditor")
 	o.Opts.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))

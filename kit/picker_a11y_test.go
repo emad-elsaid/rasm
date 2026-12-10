@@ -4,6 +4,8 @@ package kit
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,6 +21,23 @@ func TestFilePickerSeam(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, count)
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, paths)
+}
+
+func TestA11yBridgePublishesOnRender(t *testing.T) {
+	root := NewNode("column")
+	label := NewNode("label")
+	label.SetText("live")
+	root.Add(label)
+	ctx := NewContext(root)
+	defer ctx.Free()
+	calls := 0
+	ctx.A11y = A11yBridgeFunc(func(nodes []A11yNode, focus uint64) {
+		calls++
+		require.NotEmpty(t, nodes)
+	})
+	r := gpu.NewRaster(80, 40)
+	ctx.Render(r, 80, 40, true)
+	require.GreaterOrEqual(t, calls, 1)
 }
 
 func TestA11yBridgeSeam(t *testing.T) {

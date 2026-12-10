@@ -138,7 +138,7 @@ func TestLiveApp(t *testing.T) {
 }
 
 func TestAppRegistry(t *testing.T) {
-	reg := kit.NewRegistry()
+	reg := kit.DefaultRegistry().Clone()
 	app := NewApp("Registry", [2]int{320, 240}, AppOpts{Registry: reg})
 	defer app.Close()
 	require.Same(t, reg, app.Registry)

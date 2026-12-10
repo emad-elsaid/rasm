@@ -65,6 +65,26 @@ instead of duplicating the field mapping.
 by the package-level constructors. `ui/widgets/badge` also exports
 `badge.Register(reg)` for apps that want the class in their own registry.
 
+Every `ui` constructor that takes `ui.Opts` reads the shared `ui.Opts.Registry`
+(and `GraphNodeOpts.Registry` does the same), passing it to the children they
+build. A nil registry uses `kit.DefaultRegistry()`. To replace one built-in
+class while keeping the rest, start from a clone:
+
+```go
+reg := kit.DefaultRegistry().Clone()
+reg.Register(kit.NewClass(myButton{}, kit.ClassMeta{Name: "button"}))
+
+root := ui.Column(ui.StackOpts{Opts: ui.Opts{Registry: reg}},
+    ui.Button("Save", ui.ButtonOpts{Opts: ui.Opts{Registry: reg}}),
+)
+app := ui.NewApp("app", [2]int{480, 320}, ui.AppOpts{Registry: reg})
+```
+
+A registry must contain every class the constructors it reaches will build.
+An isolated `kit.NewRegistry()` builds only the classes registered in it, so
+use a clone of the default for partial replacements. `ui.App.Registry` and
+`ui.App.Ctx.Registry` are the same table.
+
 ## Render and surface seams
 
 `gpu.Backend` is the renderer contract: `Sink() *gpu.Sink` plus
@@ -79,8 +99,14 @@ backend advertises them in `Capabilities`.
 
 ## Current limits
 
-- `ui.NewApp` takes `AppOpts.Registry` and `kit.Context.Registry` exposes the
-  class table, but the built-in `ui` constructors still resolve through the
-  default registry. Threading a registry through every constructor is the next
-  step.
+- `ui` constructors, their composite children and the `ui.App` root use
+  `ui.Opts.Registry`/`ui.AppOpts.Registry`; nil means the default registry.
+  A custom registry must include the built-in classes it creates (clone the
+  default for partial replacements).
+- Some `kit`-internal composite children still construct from pointer-only
+  classes, so they ignore the registry: a panel's body column, a popover's
+  body column, popup menus and color-picker panels, and areas created by
+  `kit.AreaSplit`/`ui.CreateArea` (as opposed to `ui.Area`, which takes
+  `AreaOpts.Registry`). Replacing those names in a registry does not change
+  the internals.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.

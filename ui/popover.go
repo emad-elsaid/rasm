@@ -15,7 +15,7 @@ type PopoverOpts struct {
 // Popover is a button that opens a panel of components: Blender's
 // popover. Children go into its body, as Python's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
-	n := kit.NewNode("popover")
+	n := newNode(o.Opts, "popover")
 	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {

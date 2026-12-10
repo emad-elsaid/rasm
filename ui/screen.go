@@ -43,7 +43,7 @@ type ScreenOpts struct {
 // Screen builds a screen from area templates in visual order (left/right
 // for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
-	s := kit.NewScreen()
+	s := newNode(o.Opts, "screen")
 	o.Opts.Apply(s)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		s.SetFill(true)
@@ -280,13 +280,14 @@ type AreaOpts struct {
 // Area builds an area showing editor: an optional header, the main
 // window body, then the named regions.
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
-	n := kit.NewArea(editor)
+	n := newNode(o.Opts, "area")
+	n.Text = editor
 	o.Opts.Apply(n)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		n.SetFill(true)
 	}
 	if o.Header != nil {
-		n.Add(AreaHeader(StackOpts{}, o.Header...))
+		n.Add(AreaHeader(StackOpts{Opts: Opts{Registry: o.Registry}}, o.Header...))
 	}
 	if body != nil {
 		n.Add(body)

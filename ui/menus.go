@@ -66,7 +66,7 @@ type MenuButtonOpts struct {
 
 // MenuButton is a header pulldown (File, Edit, ...).
 func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
-	n := kit.NewNode("menubutton")
+	n := newNode(o.Opts, "menubutton")
 	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
@@ -85,7 +85,7 @@ type MenuBarOpts struct {
 // MenuBar is Blender's top bar: pulldowns on the left, Right on the
 // right.
 func MenuBar(o MenuBarOpts, menus ...*kit.Node) *kit.Node {
-	n := kit.NewNode("menubar")
+	n := newNode(o.Opts, "menubar")
 	o.Opts.Apply(n)
 	for _, m := range menus {
 		n.Add(m)

@@ -45,31 +45,32 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	if stops == nil {
 		stops = fallbackColorStops()
 	}
-	root := kit.NewNode("column")
+	reg := Opts{Registry: o.Registry}
+	root := newNode(o.StackOpts.Opts, "column")
 	o.StackOpts.Apply(root)
 
-	band := kit.NewNode("ramp")
+	band := newNode(o.StackOpts.Opts, "ramp")
 	setRampStops(band, stops)
 	interp := colorRampInterpIndex(o.Interpolation)
 
 	posField := NumberField("Pos", 0, NumberOpts{
-		Min: Ptr(0.0), Max: Ptr(1.0), Step: Ptr(0.01),
+		Opts: reg, Min: Ptr(0.0), Max: Ptr(1.0), Step: Ptr(0.01),
 	})
-	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{})
+	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{Opts: reg})
 	interpNode := Dropdown("", rampInterpolations, rampInterpolations[interp], DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 3}},
+		ChoiceOpts: ChoiceOpts{Opts: Opts{Registry: o.Registry, Weight: 3}},
 	})
 	add := IconButton("ADD", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
 	})
 	remove := IconButton("REMOVE", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
 	})
-	tools := Row(StackOpts{}, add, remove, Spacer(Opts{Weight: 3}), interpNode)
+	tools := Row(StackOpts{Opts: reg}, add, remove, Spacer(Opts{Registry: o.Registry, Weight: 3}), interpNode)
 
 	root.Add(tools)
 	root.Add(band)
-	root.Add(Row(StackOpts{}, posField, swatch))
+	root.Add(Row(StackOpts{Opts: reg}, posField, swatch))
 
 	notify := func() {
 		colorRampSync(root)
@@ -395,10 +396,11 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	if len(channels) == 0 {
 		channels = []string{"C"}
 	}
-	root := kit.NewNode("column")
+	reg := Opts{Registry: o.Registry}
+	root := newNode(o.StackOpts.Opts, "column")
 	o.StackOpts.Apply(root)
 
-	graph := kit.NewNode("curve")
+	graph := newNode(o.StackOpts.Opts, "curve")
 	if o.Height != nil {
 		graph.SetHeight(float32(*o.Height))
 	}
@@ -410,15 +412,15 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	var first *kit.Node
 	if len(channels) > 1 {
 		first = EnumRow("", channels, channels[0], EnumOpts{
-			ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 4}},
+			ChoiceOpts: ChoiceOpts{Opts: Opts{Registry: o.Registry, Weight: 4}},
 		})
 	} else {
-		first = Spacer(Opts{Weight: 4})
+		first = Spacer(Opts{Registry: o.Registry, Weight: 4})
 	}
 	reset := IconButton("LOOP_BACK", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Reset the curve"}, Emboss: true,
 	})
-	tools := Row(StackOpts{}, first, reset)
+	tools := Row(StackOpts{Opts: reg}, first, reset)
 	root.Add(tools)
 	root.Add(graph)
 
@@ -629,7 +631,7 @@ type NormalBallOpts struct {
 // NormalBall is a direction picker drawn as a lit sphere; drag to aim.
 // The label is stored for accessibility; Python accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
-	n := kit.NewNode("normal")
+	n := newNode(o.Opts, "normal")
 	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
@@ -702,7 +704,7 @@ type HistogramOpts struct {
 // with Channels 3 they are interleaved r, g, b triples (Python's tuple
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
-	n := kit.NewNode("histogram")
+	n := newNode(o.Opts, "histogram")
 	o.Opts.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))

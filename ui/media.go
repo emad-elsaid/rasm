@@ -41,7 +41,7 @@ type ImageOpts struct {
 // Image is an image file fitted into its rect; the kit decodes at the
 // drawn size and keeps animated files moving.
 func Image(src string, o ImageOpts) *kit.Node {
-	n := kit.NewNode("image")
+	n := newNode(o.Opts, "image")
 	o.Opts.Apply(n)
 	kit.SetNodeImageSource(n, src, fitIndex(o.Fit))
 	SetImageFrame(n, o.Frame)
@@ -116,7 +116,7 @@ type VideoOpts struct {
 // Video is a video player and its controls. This build has no decoder,
 // so the player reports kit.VideoError and draws no frames.
 func Video(src string, o VideoOpts) *kit.Node {
-	n := kit.NewNode("video")
+	n := newNode(o.Opts, "video")
 	o.Opts.Apply(n)
 	volume := 1.0
 	if o.Volume != nil {

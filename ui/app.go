@@ -65,7 +65,10 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	if app.Registry == nil {
 		app.Registry = kit.DefaultRegistry()
 	}
-	app.Root = Column(StackOpts{Padding: pad, Spacing: &gap}, children...)
+	app.Root = Column(StackOpts{
+		Opts:    Opts{Registry: app.Registry},
+		Padding: pad, Spacing: &gap,
+	}, children...)
 	app.Ctx = kit.NewContextWithRegistry(app.Root, app.Registry)
 	Bind(app.Ctx)
 	if o.Header != nil {

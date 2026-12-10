@@ -75,7 +75,7 @@ type PanelOpts struct {
 // Panel is a collapsible panel. Children go into the panel body, as the
 // Python Panel does.
 func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
-	n := kit.NewNode("panel")
+	n := newNode(o.Opts, "panel")
 	o.Opts.Apply(n)
 	n.SetText(title)
 	if o.Category != "" {
@@ -164,7 +164,7 @@ type TabsOpts struct {
 
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, o TabsOpts) *kit.Node {
-	n := kit.NewNode("tabs")
+	n := newNode(o.Opts, "tabs")
 	o.Opts.Apply(n)
 	titles := make([]string, len(pages))
 	for i, p := range pages {
@@ -175,7 +175,7 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{})) // keep title/page indices aligned
+			n.Add(Column(StackOpts{Opts: Opts{Registry: o.Registry}})) // keep title/page indices aligned
 		}
 	}
 	if o.Current != 0 {
@@ -235,7 +235,7 @@ type SideTab struct {
 
 // SideTabs is the properties editor's icon tab strip on the left.
 func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
-	n := kit.NewNode("sidetabs")
+	n := newNode(o.Opts, "sidetabs")
 	o.Opts.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
@@ -256,7 +256,7 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{}))
+			n.Add(Column(StackOpts{Opts: Opts{Registry: o.Registry}}))
 		}
 	}
 	if o.Current != 0 {
@@ -279,7 +279,7 @@ type SidebarOpts struct {
 // Sidebar is an editor's N-panel: panels with a Category show under a
 // tab per category.
 func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node {
-	n := kit.NewNode("sidebar")
+	n := newNode(o.Opts, "sidebar")
 	o.Opts.Apply(n)
 	for _, p := range panels {
 		n.Add(p)
@@ -305,7 +305,7 @@ type ScrollOpts struct {
 
 // ScrollView is a fixed-height viewport over a taller child.
 func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node {
-	n := kit.NewNode("scroll")
+	n := newNode(o.Opts, "scroll")
 	o.Opts.Apply(n)
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(kit.Unit()))
@@ -418,20 +418,21 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 			Suffix: o.Suffix,
 		})
 	}
-	block := Column(StackOpts{Align: true}, fields...)
+	reg := Opts{Registry: o.Registry}
+	block := Column(StackOpts{Opts: reg, Align: true}, fields...)
 	if len(fields) > 0 {
 		linkFields(fields)
 	}
 	children := make([]*kit.Node, 0, 2)
 	if label != "" {
-		children = append(children, Label(label, LabelOpts{}))
+		children = append(children, Label(label, LabelOpts{Opts: reg}))
 	}
 	children = append(children, block)
 	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1))
 	if spacing < 1 {
 		spacing = 1
 	}
-	out := Column(StackOpts{Spacing: &spacing}, children...)
+	out := Column(StackOpts{Opts: reg, Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		read := func(*kit.Node) {

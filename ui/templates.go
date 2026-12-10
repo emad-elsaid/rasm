@@ -41,20 +41,20 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	}
 
 	browse := Dropdown("", items, value, DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Opts: Opts{Fixed: true, Desc: "Browse data-blocks"}, Icons: icons},
+		ChoiceOpts: ChoiceOpts{Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Browse data-blocks"}, Icons: icons},
 		IconOnly:   true,
 	})
-	name := TextField("", value, TextOpts{Opts: Opts{Weight: 6, Desc: "Data-block name"}})
+	name := TextField("", value, TextOpts{Opts: Opts{Registry: o.Registry, Weight: 6, Desc: "Data-block name"}})
 	fake := Toggle("", o.FakeUser, CheckOpts{
-		Opts:   Opts{Fixed: true, Desc: "Save this data-block even if it has no users"},
+		Opts:   Opts{Registry: o.Registry, Fixed: true, Desc: "Save this data-block even if it has no users"},
 		Icon:   "FAKE_USER_OFF",
 		IconOn: "FAKE_USER_ON",
 	})
 	dup := IconButton("DUPLICATE", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Duplicate the data-block"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Duplicate the data-block"}, Emboss: true,
 	})
 	unlink := IconButton("X", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Unlink the data-block"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Unlink the data-block"}, Emboss: true,
 	})
 
 	stack := o.StackOpts
@@ -242,9 +242,11 @@ type PathFieldOpts struct {
 // picker; without it the kit's FileDialog runs (folder mode when
 // Directory), and a headless build with no window does nothing.
 func PathField(label, value string, o PathFieldOpts) *kit.Node {
-	field := TextField(label, value, TextOpts{Opts: Opts{Weight: 8}, OnChange: o.OnChange})
+	field := TextField(label, value, TextOpts{
+		Opts: Opts{Registry: o.Registry, Weight: 8}, OnChange: o.OnChange,
+	})
 	button := IconButton("FILE_FOLDER", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Open the file browser"}, Emboss: true,
+		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Open the file browser"}, Emboss: true,
 	})
 	stack := o.StackOpts
 	stack.Align = true
