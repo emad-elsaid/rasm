@@ -50,20 +50,20 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** |
 | `kit/intern/kit_widgets.c` (panels, tabs, side tabs, scroll view, scrollbar) | `kit/panel.go`, `kit/tabs.go`, `kit/scroll.go` | **done** |
-| `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/leaf_widgets.go` | **done** |
-| `kit/intern/kit_widgets.c` (number, slider) | `kit/number_widgets.go` | **done** |
-| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/text_widgets.go` | **done** |
+| `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/widgets/leaf/leaf_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/picker_widgets.go` | **done** |
 | `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/color.go` | **done** |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/color_editors.go` | **done** |
-| `kit/intern/kit_widgets.c` (meter) | `kit/meter.go` | **done** |
+| `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/textarea.go` | **done** (Blender path; HTML look not ported) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/textarea/textarea.go` | **done** (plugin; Blender path, HTML look not ported) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (Blender menus) |
@@ -81,15 +81,16 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/screen.go`, `kit/screen_geom.go`, `kit/area.go`, `kit/screen_edit.go`, `kit/screen_ops.go`, `kit/screen_draw.go`, `kit/screen_layout.go` | **done** |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
-| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
-| `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go` | **done** (X11 only; Wayland deferred) |
+| `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; GLX, XI2 deferred) |
+| `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go` | **done** (X11/XWayland now; native Wayland is Phase W) |
 | n/a (Go addition) | `kit/host/wasm`, `kit/host/host_js.go` | **done** (browser canvas host: page canvas by id or `__bui_canvas`, ImageData frames, DOM input, rAF loop; clipboard async, no IME/Warp) |
-| `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
+| `kit/intern/kit_window_wayland.c` | `kit/host/wayland` | **todo** (Phase W) |
+| `kit/intern/kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |
 | n/a (Go addition) | `kit/registry.go`, `kit/plugin_example_test.go` | **done** (plugin class registry) |
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
-| n/a (Go addition) | `gpu/backends/webgl` | **done** (Sink → WebGL2/1 in the browser: triangles, lines, points, images, Canvas2D text fallback; native GL deferred) |
+| n/a (Go addition) | `gpu/backends/webgl` | **done** (Sink → WebGL2/1 in the browser: triangles, lines, points, images, Canvas2D text fallback). Native GL/Vulkan is Phase H, open |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
 | n/a (Go addition) | `ui/core` | **done** (shared options, events, motion, App, structural containers; root `ui` re-exports) |
 | n/a (Go addition) | `ui/widgets` | **done** (leaf widgets, vector fields, per-package state) |
@@ -252,7 +253,7 @@ One line per difference: what changed, why.
 
 ## Phases
 
-Port order from AGENTS.md. All ten phases are done.
+Port order from AGENTS.md. Phases 1–10 are done; the widget plugin split (Phase D) and the native GPU presenter (Phase H) are tracked separately.
 
 | # | Phase | Delivered | Deferred |
 | --- | --- | --- | --- |
@@ -262,10 +263,10 @@ Port order from AGENTS.md. All ten phases are done.
 | 4 | kit tree | node/class/props, context/damage, theme, layout, containers | — |
 | 5 | input | hit/press/drag/key/wheel/menu/bindings/tooltip/modal, custom/touch/IME | XI2 delivery (host) |
 | 6 | widgets + theme + undo | 46 classes, draw primitives, icons, presets/keys, undo | — |
-| 7 | X11 host | window/WM/clipboard/cursors/timers/loop, live-verified | GLX, XI2, Wayland/Win32/Cocoa |
+| 7 | X11 host | window/WM/clipboard/cursors/timers/loop, live-verified | GLX, XI2; native Wayland is Phase W; Win32/Cocoa |
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
-| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter | native GL/Vulkan presenter, glyph atlas text, mesh textures |
+| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter | native GL/Vulkan presenter (Phase H, open), glyph atlas text, mesh textures |
 | 11 | plugin slice (partial) | registry, recording backend, badge widget, renderer/surface seams, `Opts.Apply`, constructor registry threading | package split, kit-internal composite registry, text/image/host backends |
 
 ## Upstream drift

@@ -72,7 +72,7 @@ Ported code stays faithful. Vendored C is replaced, not ported:
 | dav1d/libavif, libjxl              | dropped (no pure-Go decoder)                             |
 | highway (SIMD)                     | plain Go; revisit with SIMD intrinsics later             |
 | X11 host                           | `jezek/xgb` (pure Go X protocol)                         |
-| Wayland host                       | XWayland for now; pure-Go Wayland later                  |
+| Wayland host                       | native pure-Go host in Phase W; XWayland fallback        |
 | Win32 host                         | `x/sys/windows` syscalls, later                          |
 | Cocoa host                         | out of scope for now                                     |
 | D3D11/D3D12/OpenGL                 | later: GPU backend via syscall-loaded GL/Vulkan          |
