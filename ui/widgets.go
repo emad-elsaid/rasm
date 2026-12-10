@@ -194,7 +194,7 @@ func boolNode(typ, label string, value bool, o CheckOpts) *kit.Node {
 	n.SetDefault(onOff(def))
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) { cb(n.Value != 0) }})
+		On(n, Handlers{Change: func(n *kit.Node) { cb(n.Value != 0) }})
 	}
 	return n
 }
@@ -287,7 +287,7 @@ func numberNode(typ, label string, value float64, o NumberOpts) *kit.Node {
 	n.SetDefault(def)
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) { cb(n.Value) }})
+		On(n, Handlers{Change: func(n *kit.Node) { cb(n.Value) }})
 	}
 	return n
 }
@@ -340,7 +340,7 @@ func textNode(typ, label, value string, o TextOpts) *kit.Node {
 	n.SetTextValue(value)
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) {
+		On(n, Handlers{Change: func(n *kit.Node) {
 			s := n.TextValue()
 			cb(s)
 		}})
@@ -365,7 +365,7 @@ func TextArea(value string, o TextAreaOpts) *kit.Node {
 	n.SetTextValue(value)
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) {
+		On(n, Handlers{Change: func(n *kit.Node) {
 			s := n.TextValue()
 			cb(s)
 		}})
@@ -435,7 +435,7 @@ func choiceNode(typ, label string, items []string, value string, o ChoiceOpts) *
 	n.SetDefault(n.Value)
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) {
+		On(n, Handlers{Change: func(n *kit.Node) {
 			i := int(n.Value)
 			if i >= 0 && i < len(n.Items.V) {
 				cb(n.Items.V[i])
@@ -473,7 +473,7 @@ func ColorSwatch(label string, value Color, o SwatchOpts) *kit.Node {
 	n.SetColor([4]float32(value))
 	if o.OnChange != nil {
 		cb := o.OnChange
-		attach(n, &handler{change: func(n *kit.Node) {
+		On(n, Handlers{Change: func(n *kit.Node) {
 			c := n.ColorValue()
 			cb(Color(c))
 		}})

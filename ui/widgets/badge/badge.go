@@ -1,13 +1,13 @@
 // Package badge adds a status badge widget to an ordinary ui tree without
 // changing kit or ui. Importing the package registers the "badge" class.
 //
-// App composition:
+// App composition (ui re-exports core, so either package works):
 //
 //	app := ui.NewApp("status", [2]int{480, 120}, ui.AppOpts{},
 //		ui.Row(ui.StackOpts{},
 //			ui.Label("build", ui.LabelOpts{}),
 //			badge.Badge("ready", badge.Opts{
-//				Opts: ui.Opts{Desc: "last build"},
+//				Opts:  ui.Opts{Desc: "last build"},
 //				Color: &ui.Color{0.18, 0.55, 0.32, 1},
 //			}),
 //		),
@@ -22,14 +22,14 @@ package badge
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // Opts is Badge's option set.
 type Opts struct {
-	ui.Opts
-	Color     *ui.Color // nil keeps the theme accent
-	TextColor *ui.Color // nil keeps the theme text color
+	core.Opts
+	Color     *core.Color // nil keeps the theme accent
+	TextColor *core.Color // nil keeps the theme text color
 }
 
 // Badge is a compact status pill. Its text is the visible label.

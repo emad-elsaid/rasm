@@ -6,12 +6,12 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/core"
 	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
 	"github.com/stretchr/testify/require"
 )
 
-func rgb(c ui.Color) uint32 {
+func rgb(c core.Color) uint32 {
 	r := uint32(c[0]*255 + 0.5)
 	g := uint32(c[1]*255 + 0.5)
 	b := uint32(c[2]*255 + 0.5)
@@ -19,10 +19,10 @@ func rgb(c ui.Color) uint32 {
 }
 
 func TestBadgeRendersThroughUI(t *testing.T) {
-	accent := ui.Color{0.18, 0.55, 0.32, 1}
-	textColor := ui.Color{0.9, 0.9, 0.85, 1}
+	accent := core.Color{0.18, 0.55, 0.32, 1}
+	textColor := core.Color{0.9, 0.9, 0.85, 1}
 	b := badge.Badge("ready", badge.Opts{
-		Opts:      ui.Opts{Desc: "last build"},
+		Opts:      core.Opts{Desc: "last build"},
 		Color:     &accent,
 		TextColor: &textColor,
 	})
@@ -32,7 +32,7 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	require.Equal(t, "last build", b.Desc)
 	require.True(t, b.HasColorText)
 
-	root := ui.Column(ui.StackOpts{}, b)
+	root := core.Column(core.StackOpts{}, b)
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 
@@ -67,13 +67,13 @@ func TestBadgeRegister(t *testing.T) {
 }
 
 func TestBadgeSharedOptions(t *testing.T) {
-	fixed := badge.Badge("fixed", badge.Opts{Opts: ui.Opts{Fixed: true}})
-	weighted := badge.Badge("weighted", badge.Opts{Opts: ui.Opts{Weight: 2}})
-	filled := badge.Badge("filled", badge.Opts{Opts: ui.Opts{Fill: true}})
-	disabled := badge.Badge("disabled", badge.Opts{Opts: ui.Opts{Disabled: true}})
-	hidden := badge.Badge("hidden", badge.Opts{Opts: ui.Opts{Hidden: true}})
-	events := badge.Badge("events", badge.Opts{Opts: ui.Opts{Events: true, ViewEvents: true}})
-	animated := badge.Badge("animated", badge.Opts{Opts: ui.Opts{
+	fixed := badge.Badge("fixed", badge.Opts{Opts: core.Opts{Fixed: true}})
+	weighted := badge.Badge("weighted", badge.Opts{Opts: core.Opts{Weight: 2}})
+	filled := badge.Badge("filled", badge.Opts{Opts: core.Opts{Fill: true}})
+	disabled := badge.Badge("disabled", badge.Opts{Opts: core.Opts{Disabled: true}})
+	hidden := badge.Badge("hidden", badge.Opts{Opts: core.Opts{Hidden: true}})
+	events := badge.Badge("events", badge.Opts{Opts: core.Opts{Events: true, ViewEvents: true}})
+	animated := badge.Badge("animated", badge.Opts{Opts: core.Opts{
 		Initial:    map[string]any{"factor": 0.0},
 		Animate:    map[string]any{"factor": 1.0},
 		Transition: map[string]any{"duration": 1.0},
@@ -86,14 +86,14 @@ func TestBadgeSharedOptions(t *testing.T) {
 	require.False(t, hidden.Visible())
 	require.NotZero(t, events.Flags&kit.NFEvents)
 	require.NotZero(t, events.Flags&kit.NFViewEvents)
-	require.NotNil(t, ui.MotionOf(animated))
+	require.NotNil(t, core.MotionOf(animated))
 }
 
 func TestBadgeDisabledDimsPill(t *testing.T) {
-	accent := ui.Color{0.18, 0.55, 0.32, 1}
-	render := func(o ui.Opts) (uint32, uint32) {
+	accent := core.Color{0.18, 0.55, 0.32, 1}
+	render := func(o core.Opts) (uint32, uint32) {
 		b := badge.Badge("ready", badge.Opts{Opts: o, Color: &accent})
-		ctx := kit.NewContext(ui.Column(ui.StackOpts{}, b))
+		ctx := kit.NewContext(core.Column(core.StackOpts{}, b))
 		defer ctx.Free()
 		r := gpu.NewRaster(160, 60)
 		ctx.Render(r, 160, 60, true)
@@ -101,8 +101,8 @@ func TestBadgeDisabledDimsPill(t *testing.T) {
 		return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)
 	}
 
-	enabled, _ := render(ui.Opts{})
-	disabled, bg := render(ui.Opts{Disabled: true})
+	enabled, _ := render(core.Opts{})
+	disabled, bg := render(core.Opts{Disabled: true})
 	require.NotEqual(t, enabled, disabled, "the disabled pill is dimmed")
 	require.NotEqual(t, bg, disabled, "the disabled pill is still visible")
 }

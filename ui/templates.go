@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // IDSelectorOpts is IDSelector.
@@ -61,12 +62,12 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	stack.Align = true
 	root := Row(stack, browse, name, fake, dup, unlink)
 
-	attach(root, &handler{
-		change: func(n *kit.Node) {
-			if o.OnChange != nil {
-				o.OnChange(IDSelectorValue(n))
-			}
-		},
+	On(root, Handlers{Change: func(n *kit.Node) {
+		if o.OnChange != nil {
+			o.OnChange(IDSelectorValue(n))
+		}
+	}})
+	setLeaf(root, &leafState{
 		idNew:    o.OnNew,
 		idUnlink: o.OnUnlink,
 		idIcon:   icon,
@@ -144,8 +145,8 @@ func IDSelectorDuplicate(n *kit.Node) {
 	}
 	setIDItems(n, append(items, name))
 	SetIDSelectorValue(n, name)
-	if h := handlerOf(n); h != nil && h.idNew != nil {
-		h.idNew(name)
+	if s := leafOf(n); s != nil && s.idNew != nil {
+		s.idNew(name)
 	}
 }
 
@@ -154,8 +155,8 @@ func IDSelectorUnlink(n *kit.Node) {
 	if t := idName(n); t != nil {
 		t.SetTextValue("")
 	}
-	if h := handlerOf(n); h != nil && h.idUnlink != nil {
-		h.idUnlink()
+	if s := leafOf(n); s != nil && s.idUnlink != nil {
+		s.idUnlink()
 	}
 }
 
@@ -183,8 +184,8 @@ func setIDItems(n *kit.Node, items []string) {
 		return
 	}
 	icon := "MESH_DATA"
-	if h := handlerOf(n); h != nil && h.idIcon != "" {
-		icon = h.idIcon
+	if s := leafOf(n); s != nil && s.idIcon != "" {
+		icon = s.idIcon
 	}
 	icons := make([]string, len(items))
 	for i := range icons {
@@ -208,8 +209,8 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 		}
 	}
 	if notify {
-		if h := handlerOf(n); h != nil && h.change != nil {
-			h.change(n)
+		if h := core.Callbacks(n); h.Change != nil {
+			h.Change(n)
 		}
 	}
 }
@@ -225,8 +226,8 @@ func idSelectorRenamed(n *kit.Node, name string) {
 		setIDItems(n, items)
 		setIDSelectorValue(n, name, false)
 	}
-	if h := handlerOf(n); h != nil && h.change != nil {
-		h.change(n)
+	if h := core.Callbacks(n); h.Change != nil {
+		h.Change(n)
 	}
 }
 
@@ -251,7 +252,7 @@ func PathField(label, value string, o PathFieldOpts) *kit.Node {
 	stack := o.StackOpts
 	stack.Align = true
 	root := Row(stack, field, button)
-	attach(root, &handler{
+	setLeaf(root, &leafState{
 		pathDir:    o.Directory,
 		pathBrowse: o.OnBrowse,
 	})
@@ -279,8 +280,8 @@ func SetPathFieldValueSilent(n *kit.Node, path string) {
 
 // PathFieldDirectory reports whether the picker chooses folders.
 func PathFieldDirectory(n *kit.Node) bool {
-	h := handlerOf(n)
-	return h != nil && h.pathDir
+	s := leafOf(n)
+	return s != nil && s.pathDir
 }
 
 // PathFieldBrowse runs the folder button, Python's PathField.browse.
@@ -288,13 +289,13 @@ func PathFieldBrowse(n *kit.Node) {
 	if n == nil {
 		return
 	}
-	h := handlerOf(n)
+	s := leafOf(n)
 	path := ""
-	if h != nil && h.pathBrowse != nil {
-		path = h.pathBrowse()
+	if s != nil && s.pathBrowse != nil {
+		path = s.pathBrowse()
 	} else {
 		mode := kit.FBModeOpen
-		if h != nil && h.pathDir {
+		if s != nil && s.pathDir {
 			mode = kit.FBModeDirectory
 		}
 		picker := kit.Picker

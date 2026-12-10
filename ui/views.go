@@ -78,8 +78,8 @@ func treeColumnsOf(n *kit.Node) []string {
 	if n == nil {
 		return nil
 	}
-	if h := handlerOf(n); h != nil {
-		return h.treeColumns
+	if s := leafOf(n); s != nil {
+		return s.treeColumns
 	}
 	return nil
 }
@@ -295,6 +295,14 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 			}
 		},
 		TreeToggle: func(n *kit.Node, ref any, col int, value bool) {
+			// real toggle columns mirror into the item; Column -1 is
+			// expand/collapse and must not flip the last column
+			if it := itemOfRef(ref); it != nil && col >= 0 {
+				if it.Toggles == nil {
+					it.Toggles = map[string]bool{}
+				}
+				it.Toggles[colName(treeColumnsOf(n), col)] = value
+			}
 			if tog != nil {
 				tog(itemOfRef(ref), colName(cols, col), value)
 			}
@@ -305,11 +313,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 			}
 		},
 	})
-	if h := handlerOf(n); h != nil {
-		h.treeColumns = append([]string(nil), cols...)
-	} else {
-		attach(n, &handler{treeColumns: append([]string(nil), cols...)})
-	}
+	setLeaf(n, &leafState{treeColumns: append([]string(nil), cols...)})
 	return n
 }
 

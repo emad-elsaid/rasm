@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // rampInterpolations is the Python binding's INTERPOLATIONS order.
@@ -78,7 +79,7 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 			o.OnChange(ColorRampSortedStops(root))
 		}
 	}
-	attach(root, &handler{rampNotify: notify})
+	setLeaf(root, &leafState{rampNotify: notify})
 
 	On(band, Handlers{Change: func(*kit.Node) { notify() }})
 	On(posField, Handlers{Change: func(n *kit.Node) {
@@ -194,8 +195,8 @@ func uiDispatches(n *kit.Node) bool {
 
 // colorRampNotify runs the ColorRamp's OnChange path, if it has one.
 func colorRampNotify(n *kit.Node) {
-	if h := handlerOf(n); h != nil && h.rampNotify != nil {
-		h.rampNotify()
+	if s := leafOf(n); s != nil && s.rampNotify != nil {
+		s.rampNotify()
 	}
 }
 
@@ -429,7 +430,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 			o.OnChange(CurveChannel(root), CurvePoints(root))
 		}
 	}
-	attach(root, &handler{
+	setLeaf(root, &leafState{
 		curveNotify:   notify,
 		curveChannels: append([]string(nil), channels...),
 	})
@@ -456,8 +457,8 @@ func curveGraph(n *kit.Node) *kit.Node {
 
 // CurveChannels is Python's CurveMapping.channels.
 func CurveChannels(n *kit.Node) []string {
-	if h := handlerOf(n); h != nil && len(h.curveChannels) > 0 {
-		return append([]string(nil), h.curveChannels...)
+	if s := leafOf(n); s != nil && len(s.curveChannels) > 0 {
+		return append([]string(nil), s.curveChannels...)
 	}
 	return []string{"C"}
 }
@@ -597,8 +598,8 @@ func CurveEvaluateChannel(n *kit.Node, channel string, x float64) float64 {
 
 // curveNotify runs the CurveMapping's OnChange path, if it has one.
 func curveNotify(n *kit.Node) {
-	if h := handlerOf(n); h != nil && h.curveNotify != nil {
-		h.curveNotify()
+	if s := leafOf(n); s != nil && s.curveNotify != nil {
+		s.curveNotify()
 	}
 }
 
@@ -678,8 +679,8 @@ func NormalBallValue(n *kit.Node) [3]float64 {
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *kit.Node, value [3]float64) {
 	normalBallStore(n, value)
-	if h := handlerOf(n); h != nil && h.change != nil {
-		h.change(n)
+	if h := core.Callbacks(n); h.Change != nil {
+		h.Change(n)
 	}
 }
 

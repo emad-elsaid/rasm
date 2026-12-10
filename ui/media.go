@@ -164,16 +164,12 @@ func setVideoMeta(n *kit.Node, m *videoMeta) {
 	if n == nil {
 		return
 	}
-	if h, ok := n.RefOf().(*handler); ok && h != nil {
-		h.video = m
-		return
-	}
-	attach(n, &handler{video: m})
+	setLeaf(n, &leafState{video: m})
 }
 
 func metaOf(n *kit.Node) *videoMeta {
-	if h := handlerOf(n); h != nil {
-		return h.video
+	if s := leafOf(n); s != nil {
+		return s.video
 	}
 	return nil
 }

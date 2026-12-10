@@ -89,6 +89,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `kit/registry.go`, `kit/plugin_example_test.go` | **done** (plugin class registry) |
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
+| n/a (Go addition) | `ui/core` | **done** (shared options, events, motion, App, structural containers; root `ui` re-exports) |
 | n/a (Go addition) | `gpu/backend.go`, `kit/surface.go` | **done** (renderer/surface seams) |
 
 ## Deviations from upstream

@@ -435,9 +435,5 @@ func setResize(n *kit.Node, cb func(size int, hidden bool)) {
 		return
 	}
 	fn := func(_ *kit.Node, size int, hidden bool) { cb(size, hidden) }
-	if h, ok := n.RefOf().(*handler); ok && h != nil {
-		h.resize = fn
-		return
-	}
-	attach(n, &handler{resize: fn})
+	On(n, Handlers{Resize: fn})
 }
