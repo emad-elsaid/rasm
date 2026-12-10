@@ -315,3 +315,57 @@ func absInt(v int) int {
 	}
 	return v
 }
+
+// TestTextGlyphsReconstructMask checks the per-glyph masks compose back to
+// the whole-run coverage mask, so an atlas path stays pixel-faithful.
+func TestTextGlyphsReconstructMask(t *testing.T) {
+	for _, text := range []string{"Hello", "Ag j", "WAVE", "fi"} {
+		t.Run(text, func(t *testing.T) {
+			run, width := PrepareText("", 0, 16, text)
+			require.NotNil(t, run)
+			require.Positive(t, width)
+			mask, w, h, _, _, ok := run.Mask()
+			require.True(t, ok)
+			glyphs := run.Glyphs()
+			require.NotEmpty(t, glyphs, "every glyph has ink")
+
+			got := make([]byte, w*h)
+			phases := map[int]bool{}
+			for _, g := range glyphs {
+				require.Positive(t, g.W)
+				require.Positive(t, g.H)
+				phases[g.Phase] = true
+				for y := 0; y < g.H; y++ {
+					for x := 0; x < g.W; x++ {
+						i := (g.Y+y)*w + g.X + x
+						require.GreaterOrEqual(t, i, 0)
+						v := int(got[i]) + int(g.Mask[y*g.W+x])
+						if v > 255 {
+							v = 255
+						}
+						got[i] = byte(v)
+					}
+				}
+			}
+			require.Equal(t, mask, got)
+			require.NotEmpty(t, phases)
+		})
+	}
+}
+
+// TestTextGlyphsFallback marks the runs the atlas cannot split.
+func TestTextGlyphsFallback(t *testing.T) {
+	run, _ := PrepareText("", 0, 14, "   ")
+	if run != nil {
+		require.Nil(t, run.Glyphs(), "whitespace has no glyph ink")
+	}
+	run, _ = PrepareText("", FontUnderline, 14, "under")
+	require.NotNil(t, run)
+	require.Nil(t, run.Glyphs(), "the underline is a run-level stroke")
+
+	var empty *TextRun
+	require.Nil(t, empty.Glyphs())
+	ox, oy := empty.Origin()
+	require.Zero(t, ox)
+	require.Zero(t, oy)
+}

@@ -30,5 +30,11 @@ type Sink struct {
 	Font       func(family string, flags int)
 	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text       func(x, y float32, text string, size float32, rgba [4]float32)
-	EndFrame   func()
+	// Mesh draws indexed triangles with per-vertex UVs and colors, sampling
+	// the gpu texture tex (0 draws vertex colors only); flags carry
+	// MeshNearest. Positions are translated by ox, oy; the scissor is
+	// already set. This is a Go extension like Image: upstream's sink has
+	// no mesh because its hosts own geometry.
+	Mesh     func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	EndFrame func()
 }

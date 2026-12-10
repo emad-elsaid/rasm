@@ -130,6 +130,41 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	d.Count += n
 }
 
+// Mesh appends an indexed triangle list with per-vertex UVs and colors.
+// tex is a texture slot (BlankTexture for vertex colors only); positions
+// are translated by ox, oy. The caller applies nearest sampling when it
+// creates the texture.
+func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float32) {
+	n := len(idx) - len(idx)%3
+	if len(vtx) == 0 || n < 3 {
+		return
+	}
+	d := b.draw(DrawTriangles, tex)
+	added := 0
+	for i := 0; i+2 < n; i += 3 {
+		a, c, e := int(idx[i]), int(idx[i+1]), int(idx[i+2])
+		if a >= len(vtx) || c >= len(vtx) || e >= len(vtx) {
+			continue
+		}
+		for _, k := range [3]int{a, c, e} {
+			v := vtx[k]
+			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colUnpack(v.Col))
+			added++
+		}
+	}
+	d.Count += added
+}
+
+// colUnpack unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
+func colUnpack(c uint32) [4]float32 {
+	return [4]float32{
+		float32(c&0xFF) * (1.0 / 255.0),
+		float32((c>>8)&0xFF) * (1.0 / 255.0),
+		float32((c>>16)&0xFF) * (1.0 / 255.0),
+		float32(c>>24) * (1.0 / 255.0),
+	}
+}
+
 // Lines expands each endpoint pair into a 1px quad: the sink carries no
 // line width, and the stream already made thicker lines triangles.
 func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
@@ -259,6 +294,21 @@ func premul(c [4]float32) [4]float32 {
 }
 
 func clamp01(v float32) float32 { return min(max(v, 0), 1) }
+
+// PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in
+// premultiplied form, what the presenters' blend equation expects. Mesh
+// textures are authored straight like the software raster samples them.
+func PremultiplyRGBA(src []byte) []byte {
+	out := make([]byte, len(src)/4*4)
+	for i := 0; i+3 < len(src); i += 4 {
+		a := uint32(src[i+3])
+		out[i+0] = byte((uint32(src[i+0])*a + 127) / 255)
+		out[i+1] = byte((uint32(src[i+1])*a + 127) / 255)
+		out[i+2] = byte((uint32(src[i+2])*a + 127) / 255)
+		out[i+3] = src[i+3]
+	}
+	return out
+}
 
 func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
 

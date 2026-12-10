@@ -107,11 +107,18 @@ type Backend struct {
 	slotsDirty bool
 	images     map[imageKey]int
 	imageKeys  []imageKey
+	meshes     map[meshKey]*meshEntry
+	meshOrder  []meshKey
 	blank      *texture
 
 	texts     map[textKey]*textEntry
 	textOrder []textKey
 	textAvail bool
+
+	atlas      *webgl.GlyphAtlas
+	atlasPages []vkAtlasPage
+	atlasGen   uint
+	atlasSize  int
 
 	batch webgl.Builder
 	sink  gpu.Sink
@@ -127,13 +134,14 @@ type Backend struct {
 
 // texture is one sampled image plus its descriptor set.
 type texture struct {
-	image  uint64
-	mem    uint64
-	view   uint64
-	set    uint64
-	w, h   int
-	layout uint32
-	dirty  []byte
+	image     uint64
+	mem       uint64
+	view      uint64
+	set       uint64
+	w, h      int
+	layout    uint32
+	dirty     []byte
+	dirtyRect [4]int // pending upload rect x, y, w, h; zero means full
 }
 
 // textKey identifies one cached glyph run.
@@ -161,6 +169,25 @@ type imageKey struct {
 	nearest bool
 }
 
+// meshKey identifies a cached gpu texture at one sampling mode.
+type meshKey struct {
+	id      int
+	nearest bool
+}
+
+// meshEntry is an uploaded mesh texture and the generation it came from.
+type meshEntry struct {
+	slot int
+	gen  uint32
+}
+
+// vkAtlasPage is one uploaded glyph-atlas page and its generation.
+type vkAtlasPage struct {
+	tex  *texture
+	slot int
+	gen  uint32
+}
+
 // New creates a headless Vulkan backend with the default config.
 func New() (*Backend, error) { return NewWithConfig(Config{}) }
 
@@ -175,7 +202,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		return nil, err
 	}
 	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{},
-		texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
+		meshes: map[meshKey]*meshEntry{}, texts: map[textKey]*textEntry{}, textAvail: !cfg.NoText,
+		atlasSize: cfg.AtlasSize,
 		targetFmt: vkFormatRGBA8UNorm, vboMin: cfg.VertexBytes}
 	ok := false
 	defer func() {
@@ -842,10 +870,17 @@ func (b *Backend) initSink() {
 		Points:     b.batch.Points,
 		Font:       b.batch.SetFont,
 		Image:      b.drawImage,
+		Mesh:       b.drawMesh,
 		EndFrame:   b.endFrame,
 	}
 	if b.textAvail {
 		b.sink.Text = b.drawText
+		size := b.atlasSize
+		if size <= 0 {
+			size = webgl.DefaultAtlasSize
+		}
+		b.atlas = webgl.NewGlyphAtlas(min(size, b.maxTexDim))
+		b.atlasGen = gpu.TextGeneration()
 	}
 	b.caps = gpu.Capabilities{
 		Text: b.textAvail, Images: true, Lines: true, Points: true, Triangles: true,
@@ -905,6 +940,9 @@ func (b *Backend) endFrame() {
 	b.recordUploads()
 	if b.err != nil {
 		return
+	}
+	for _, p := range b.atlas.Pages {
+		p.ClearDirty()
 	}
 
 	clear := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
@@ -1318,6 +1356,20 @@ func (b *Backend) markDirty(t *texture, data []byte) {
 		return
 	}
 	t.dirty = append(t.dirty[:0], data...)
+	t.dirtyRect = [4]int{}
+}
+
+// markDirtyRect queues one tightly packed rectangle for upload.
+func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch int) {
+	if w <= 0 || h <= 0 || pitch < w*4 || len(pix) < (y+h)*pitch ||
+		x < 0 || y < 0 || x+w > t.w || y+h > t.h {
+		return
+	}
+	t.dirty = t.dirty[:0]
+	for row := 0; row < h; row++ {
+		t.dirty = append(t.dirty, pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4]...)
+	}
+	t.dirtyRect = [4]int{x, y, w, h}
 }
 
 // recordUploads copies every dirty texture through one pre-sized staging
@@ -1359,11 +1411,16 @@ func (b *Backend) recordUploads() {
 		barrier := b.imageBarrier(t.image, t.layout, vkImageLayoutTransferDst)
 		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
 			0, 0, nil, 0, nil, 1, &barrier)
+		r := t.dirtyRect
+		if r[2] <= 0 || r[3] <= 0 {
+			r = [4]int{0, 0, t.w, t.h}
+		}
 		region := bufferImageCopy{
 			SType:            stBufferImageCopy2,
 			BufferOffset:     uint64(j.off),
 			ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-			ImageExtent:      extent3D{uint32(t.w), uint32(t.h), 1},
+			ImageOffset:      offset3D{X: int32(r[0]), Y: int32(r[1])},
+			ImageExtent:      extent3D{uint32(r[2]), uint32(r[3]), 1},
 		}
 		copyInfo := copyBufferToImageInfo2{
 			SType:          stCopyBufferToImageInfo2,
@@ -1460,9 +1517,70 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
 }
 
-// drawText uploads the software glyph atlas mask as a premultiplied texture.
+// drawMesh draws an indexed mesh, uploading its gpu texture on first use
+// and on every update generation.
+func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+	if b.closed || b.err != nil || len(vtx) == 0 || len(idx) < 3 {
+		return
+	}
+	slot := webgl.BlankTexture
+	if tex != 0 {
+		if s := b.meshSlot(tex, flags); s >= 0 {
+			slot = s
+		}
+	}
+	b.batch.Mesh(vtx, idx, slot, ox, oy)
+}
+
+func (b *Backend) meshSlot(id, flags int) int {
+	w, h, data, gen, ok := gpu.TextureData(id)
+	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+		return -1
+	}
+	nearest := flags&gpu.MeshNearest != 0
+	k := meshKey{id: id, nearest: nearest}
+	if e := b.meshes[k]; e != nil {
+		if t := b.textures[e.slot]; t != nil && e.gen != gen {
+			b.markDirty(t, webgl.PremultiplyRGBA(data))
+			e.gen = gen
+		}
+		return e.slot
+	}
+	t, err := b.newTexture(w, h, nearest)
+	if err != nil {
+		b.err = err
+		return -1
+	}
+	b.markDirty(t, webgl.PremultiplyRGBA(data))
+	e := &meshEntry{slot: b.addTexture(t), gen: gen}
+	b.meshes[k] = e
+	b.meshOrder = append(b.meshOrder, k)
+	if len(b.meshOrder) > b.maxTex {
+		b.evictMesh()
+	}
+	return e.slot
+}
+
+func (b *Backend) evictMesh() {
+	if len(b.meshOrder) == 0 {
+		return
+	}
+	k := b.meshOrder[0]
+	b.meshOrder = b.meshOrder[1:]
+	if e := b.meshes[k]; e != nil {
+		delete(b.meshes, k)
+		b.retire(e.slot)
+	}
+}
+
+// drawText draws a string from the per-glyph atlas, falling back to one
+// whole-run mask texture when a glyph cannot be packed or the run cannot be
+// split (underline).
 func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
 	if b.closed || b.err != nil || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
+		return
+	}
+	if b.drawGlyphs(x, y, text, size, rgba) {
 		return
 	}
 	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
@@ -1479,6 +1597,93 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	b.batch.TexturedQuad(
 		[4]float32{qx, qy, float32(e.w), float32(e.h)},
 		[4]float32{0, 0, 1, 1}, rgba, e.slot)
+}
+
+// drawGlyphs draws one quad per glyph from the atlas; false means fall back.
+func (b *Backend) drawGlyphs(x, y float32, text string, size float32, rgba [4]float32) bool {
+	if b.atlas == nil {
+		return false
+	}
+	if gen := gpu.TextGeneration(); gen != b.atlasGen {
+		b.resetAtlas()
+		b.atlasGen = gen
+	}
+	family, flags := b.batch.FontFamily(), b.batch.FontFlags()
+	run, _ := gpu.PrepareText(family, flags, size, text)
+	if run == nil {
+		return false
+	}
+	glyphs := run.Glyphs()
+	if len(glyphs) == 0 {
+		return false
+	}
+	entries := make([]webgl.AtlasEntry, len(glyphs))
+	for i, g := range glyphs {
+		k := webgl.GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
+		e, ok := b.atlas.Lookup(k)
+		if !ok {
+			e, ok = b.atlas.Add(k, g.Mask, g.W, g.H)
+			if !ok {
+				return false
+			}
+		}
+		entries[i] = e
+	}
+	slots := make([]int, len(b.atlas.Pages))
+	for i, p := range b.atlas.Pages {
+		slot := b.ensureAtlasPage(i, p)
+		if slot < 0 {
+			return false
+		}
+		slots[i] = slot
+	}
+	ox, oy := run.Origin()
+	qx := float32(math.Floor(float64(x)+0.5)) - float32(ox)
+	qy := float32(math.Floor(float64(y)+0.5)) - float32(oy)
+	for i, g := range glyphs {
+		b.batch.TexturedQuad(
+			[4]float32{qx + float32(g.X), qy + float32(g.Y), float32(g.W), float32(g.H)},
+			b.atlas.UV(entries[i]), rgba, slots[entries[i].Page])
+	}
+	return true
+}
+
+func (b *Backend) ensureAtlasPage(i int, p *webgl.AtlasPage) int {
+	for len(b.atlasPages) <= i {
+		b.atlasPages = append(b.atlasPages, vkAtlasPage{slot: -1})
+	}
+	e := &b.atlasPages[i]
+	if e.tex == nil {
+		t, err := b.newTexture(p.W, p.H, true)
+		if err != nil {
+			b.err = err
+			return -1
+		}
+		e.tex = t
+		e.slot = b.addTexture(t)
+		e.gen = 0
+	}
+	if e.gen != p.Gen {
+		x, y, w, h, ok := p.DirtyRect()
+		if e.gen != 0 && ok {
+			b.markDirtyRect(e.tex, x, y, w, h, p.Pix, p.W*4)
+		} else {
+			b.markDirty(e.tex, p.Pix)
+		}
+		e.gen = p.Gen
+	}
+	return e.slot
+}
+
+// resetAtlas retires the pages after the frame that may still draw them.
+func (b *Backend) resetAtlas() {
+	for _, e := range b.atlasPages {
+		if e.tex != nil {
+			b.retire(e.slot)
+		}
+	}
+	b.atlasPages = nil
+	b.atlas.Reset()
 }
 
 // makeText rasterizes one string with gpu.PrepareText and uploads its mask.
@@ -1568,6 +1773,16 @@ func (b *Backend) compactTextures() {
 	for _, e := range b.texts {
 		if remap[e.slot] >= 0 {
 			e.slot = remap[e.slot]
+		}
+	}
+	for _, e := range b.meshes {
+		if remap[e.slot] >= 0 {
+			e.slot = remap[e.slot]
+		}
+	}
+	for i := range b.atlasPages {
+		if remap[b.atlasPages[i].slot] >= 0 {
+			b.atlasPages[i].slot = remap[b.atlasPages[i].slot]
 		}
 	}
 	b.textures = next
@@ -2215,6 +2430,7 @@ func (b *Backend) dispose() {
 	}
 	b.textures = nil
 	b.images = nil
+	b.meshes = nil
 	b.texts = nil
 	b.sink = gpu.Sink{}
 }

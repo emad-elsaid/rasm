@@ -55,6 +55,11 @@ type Config struct {
 	// defaultMaxTextures.
 	MaxTextures int
 
+	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
+	// shared default. Small pages force page rollover, 1 disables packing
+	// (runs fall back to the whole-run mask).
+	AtlasSize int
+
 	// Display is an Xlib Display* for a window-attached context. When it is
 	// non-zero the EGL display is opened on EGL_PLATFORM_X11_KHR and
 	// AttachWindow can create a window surface. Zero uses the headless

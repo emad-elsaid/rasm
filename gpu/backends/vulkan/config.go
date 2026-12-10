@@ -58,6 +58,11 @@ type Config struct {
 	// defaultMaxTextures.
 	MaxTextures int
 
+	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
+	// shared default. Small pages force page rollover, 1 disables packing
+	// (runs fall back to the whole-run mask).
+	AtlasSize int
+
 	// VertexBytes presizes the mapped vertex buffer so a steady frame does
 	// not reallocate it mid-stream. Zero uses defaultVertexBytes; a frame
 	// that outgrows it grows the buffer once.

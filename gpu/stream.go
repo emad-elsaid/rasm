@@ -1029,18 +1029,25 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	r.emitBatch(&b)
 }
 
-func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, clip *[4]float32, ox, oy float32) {
-	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, clip, ox, oy)
+func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, tex, flags int, clip *[4]float32, ox, oy float32) {
+	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, tex, flags, clip, ox, oy)
 }
 
-func (r *Raster) streamMesh32(vtx []MeshVertex, idx []uint32, clip *[4]float32, ox, oy float32) {
-	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, clip, ox, oy)
+func (r *Raster) streamMesh32(vtx []MeshVertex, idx []uint32, tex, flags int, clip *[4]float32, ox, oy float32) {
+	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, tex, flags, clip, ox, oy)
 }
 
-// streamMeshIdx emits the mesh triangles with their vertex colors; the
-// textured variant needs a texture-carrying sink extension.
-func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int, clip *[4]float32, ox, oy float32) {
-	if len(vtx) == 0 || n < 3 || r.sink == nil || r.sink.Triangles == nil {
+// streamMeshIdx emits a mesh through the sink: the textured path uses the
+// Mesh extension (texture id, UVs, flags), untextured meshes keep the plain
+// triangle list.
+func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
+	tex, flags int, clip *[4]float32, ox, oy float32) {
+	if len(vtx) == 0 || n < 3 || r.sink == nil {
+		return
+	}
+	t := meshTex(tex)
+	textured := t != nil && r.sink.Mesh != nil
+	if !textured && r.sink.Triangles == nil {
 		return
 	}
 	cx0, cy0, cx1, cy1 := r.meshClip(clip, ox, oy)
@@ -1053,18 +1060,32 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int, clip *
 	} else {
 		r.emitClip()
 	}
-	var b streamBatch
-	for i := 0; i+2 < n; i += 3 {
-		a, c, d := at(i), at(i+1), at(i+2)
-		if a >= len(vtx) || c >= len(vtx) || d >= len(vtx) {
-			continue
+	if textured {
+		ids := make([]uint32, 0, n)
+		for i := 0; i+2 < n; i += 3 {
+			a, c, d := at(i), at(i+1), at(i+2)
+			if a >= len(vtx) || c >= len(vtx) || d >= len(vtx) {
+				continue
+			}
+			ids = append(ids, uint32(a), uint32(c), uint32(d))
 		}
-		va, vc, vd := vtx[a], vtx[c], vtx[d]
-		b.tri(vec2{va.X + ox, va.Y + oy}, vec2{vc.X + ox, vc.Y + oy},
-			vec2{vd.X + ox, vd.Y + oy}, colUnpack(va.Col), colUnpack(vc.Col), colUnpack(vd.Col))
+		if len(ids) >= 3 {
+			r.sink.Mesh(vtx, ids, tex, flags, ox, oy)
+		}
+	} else {
+		var b streamBatch
+		for i := 0; i+2 < n; i += 3 {
+			a, c, d := at(i), at(i+1), at(i+2)
+			if a >= len(vtx) || c >= len(vtx) || d >= len(vtx) {
+				continue
+			}
+			va, vc, vd := vtx[a], vtx[c], vtx[d]
+			b.tri(vec2{va.X + ox, va.Y + oy}, vec2{vc.X + ox, vc.Y + oy},
+				vec2{vd.X + ox, vd.Y + oy}, colUnpack(va.Col), colUnpack(vc.Col), colUnpack(vd.Col))
+		}
+		// raw: the per-mesh box scissor set above must survive emitClip
+		r.sinkTrisRaw(b.co, b.col)
 	}
-	// raw: the per-mesh box scissor set above must survive emitClip
-	r.sinkTrisRaw(b.co, b.col)
 	if clipped {
 		r.sinkClipValid = false
 		r.emitClip()
@@ -1083,7 +1104,7 @@ func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]flo
 
 // SinkStats counts what a SoftwareSink consumed.
 type SinkStats struct {
-	Frames, Triangles, Lines, Points, Texts, Scissors int
+	Frames, Triangles, Lines, Points, Texts, Scissors, Meshes int
 }
 
 // SoftwareSink consumes the stream into a Raster, so the stream output can
@@ -1188,6 +1209,13 @@ func (s *SoftwareSink) Sink() *Sink {
 				return
 			}
 			s.Target.DrawText(x, y, text, size, rgba)
+		},
+		Mesh: func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+			if s.Target == nil {
+				return
+			}
+			s.stats.Meshes++
+			s.Target.Mesh32(vtx, idx, tex, flags, nil, ox, oy)
 		},
 		EndFrame: func() {
 			if s.Target != nil {

@@ -197,6 +197,18 @@ func TextureSize(tex int) (w, h int, ok bool) {
 	return t.w, t.h, true
 }
 
+// TextureData exposes a CPU texture's straight-alpha RGBA8 bytes and its
+// generation, for sinks that upload textures. The slice is live and
+// read-only; gen changes on every TextureUpdate. ok is false for a bad id
+// or a render target.
+func TextureData(tex int) (w, h int, rgba []byte, gen uint32, ok bool) {
+	t := texGet(tex)
+	if t == nil || t.rgba == nil {
+		return 0, 0, nil, 0, false
+	}
+	return t.w, t.h, t.rgba, t.gen, true
+}
+
 // texSample samples the texture at (u, v), clamped to the edge, texel
 // centers at +0.5 like the GPU samplers; out is 0..1 RGBA.
 func texSample(t *texture, u, v float32, nearest bool, out *[4]float32) {
@@ -377,7 +389,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 // the raster's clip to whole pixels like a scissor rectangle.
 func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *[4]float32, ox, oy float32) {
 	if r.sink != nil {
-		r.streamMesh(vtx, idx, clip, ox, oy)
+		r.streamMesh(vtx, idx, tex, flags, clip, ox, oy)
 		return
 	}
 	if len(vtx) == 0 || len(idx) < 3 {
@@ -401,7 +413,7 @@ func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *
 // Mesh32 is Mesh with uint32 indices.
 func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex int, flags int, clip *[4]float32, ox, oy float32) {
 	if r.sink != nil {
-		r.streamMesh32(vtx, idx, clip, ox, oy)
+		r.streamMesh32(vtx, idx, tex, flags, clip, ox, oy)
 		return
 	}
 	if len(vtx) == 0 || len(idx) < 3 {
