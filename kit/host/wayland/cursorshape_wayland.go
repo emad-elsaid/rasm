@@ -37,7 +37,7 @@ var cursorShapes = map[int]cursorShape{
 	kit.CursorText:       shapeText,
 	kit.CursorCrosshair:  shapeCrosshair,
 	kit.CursorHand:       shapePointer,
-	kit.CursorMove:       shapeAllScroll,
+	kit.CursorMove:       shapeMove,
 	kit.CursorNone:       shapeHidden,
 	kit.CursorNESW:       shapeNESWResize,
 	kit.CursorNWSE:       shapeNWSEResize,
