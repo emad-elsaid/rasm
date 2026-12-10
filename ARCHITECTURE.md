@@ -269,7 +269,7 @@ Port order from AGENTS.md. Phases 1–10 are done; the widget plugin split (Phas
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter | native GL/Vulkan presenter (Phase H, open), glyph atlas text, mesh textures |
-| 11 | plugin slice (partial) | registry, recording backend, badge widget, renderer/surface seams, `Opts.Apply`, constructor registry threading | package split, kit-internal composite registry, text/image/host backends |
+| 11 | widget plugin split | registry + `builtin` bundle, leaf/text/number/meter/textarea/picker/image/video plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design; native GL (Phase H) and Wayland W3 are separate phases |
 
 ## Upstream drift
 
