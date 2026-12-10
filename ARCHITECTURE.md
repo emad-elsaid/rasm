@@ -83,11 +83,13 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; GLX, XI2, Wayland deferred) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go` | **done** (X11 only; Wayland deferred) |
+| n/a (Go addition) | `kit/host/wasm`, `kit/host/host_js.go` | **done** (browser canvas host: page canvas by id or `__bui_canvas`, ImageData frames, DOM input, rAF loop; clipboard async, no IME/Warp) |
 | `kit/intern/kit_window_wayland.c`, `kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme.go` | **done** |
 | n/a (Go addition) | `kit/registry.go`, `kit/plugin_example_test.go` | **done** (plugin class registry) |
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
+| n/a (Go addition) | `gpu/backends/webgl` | **done** (Sink → WebGL2/1 in the browser: triangles, lines, points, images, Canvas2D text fallback; native GL deferred) |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
 | n/a (Go addition) | `ui/core` | **done** (shared options, events, motion, App, structural containers; root `ui` re-exports) |
 | n/a (Go addition) | `ui/widgets` | **done** (leaf widgets, vector fields, per-package state) |
@@ -192,10 +194,12 @@ One line per difference: what changed, why.
 
 **D. Host/platform boundary** — the headless kit exposes a seam.
 
-- **53** GPU phase absent: atlas/forget-log/targets/effects and `gpu_null` recording API; stream seam only.
+- **53** GPU phase absent: atlas/forget-log/targets/effects and `gpu_null` recording API; stream seam only, now with the WebGL presenter (98).
 - **54** No codecs/audio devices; media APIs are state machines.
 - **55** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
 - **56** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
+- **97** The browser host (`kit/host/wasm`) presents `gpu.Raster` damage as canvas `ImageData`, takes its scale from `devicePixelRatio`, drives frames from `requestAnimationFrame` and maps DOM mouse/touch/wheel/key/paste events into the context. The DOM has no pointer warp, no IME overlay (no hidden editable element), no taskbar progress and no native window id (`Handle` is 0); clipboard reads are async, so `ClipGet` serves the text cached from `navigator.clipboard`, a paste event or the `execCommand` fallback.
+- **98** The WebGL presenter (`gpu/backends/webgl`, `js/wasm`) consumes `gpu.Sink` directly: one interleaved vertex buffer per frame, premultiplied source-over blending, `drawArrays` ranges with GL scissor, and texture caches keyed by `Pixmap.Key` (zero keys re-upload). Lines are 1px quads (the sink carries no width), points are 12..64-gon fans, NV12 images convert on the CPU. Text is the browser's Canvas2D text stack rasterized per string, not the software raster's glyph atlas, so text is not pixel-identical; `Capabilities.Text` is false when that path is unavailable. Software remains the pixel reference; there is no native GL/Vulkan presenter yet.
 
 **E. Deliberate behavior**
 
@@ -244,6 +248,7 @@ One line per difference: what changed, why.
 - Images verified numerically and by vision: `kit-demo.png` (`efccfebc…`), `cmd/editordemo`, screen/menu demos.
 - Go-native rework: `kit/bench_test.go` (layout/draw/text), `kit/concurrency_test.go` (four contexts, `-race`), `kit/renderer_test.go`, `kit/events_test.go`, `kit/theme_ctx_test.go`. The three headless demos stay byte-identical across the rework.
 - Registry/plugin slice: `kit/registry_test.go`, `kit/plugin_example_test.go`, `gpu/backends/recording`, `ui/widgets/badge`; `go test ./...`, `go test -race ./...`, and `go test -tags noanim ./...` are green.
+- WebGL presenter: `gpu/backends/webgl` tests the browser-free half (vertex batching, scissor splits, line/point expansion, clear intersection, UVs, ARGB/NV12 swizzle, CSS font strings, capabilities); `GOOS=js GOARCH=wasm go build/vet` is green. The GL and Canvas2D paths are compile-verified only (no browser in the loop).
 
 ## Phases
 
@@ -260,7 +265,7 @@ Port order from AGENTS.md. All ten phases are done.
 | 7 | X11 host | window/WM/clipboard/cursors/timers/loop, live-verified | GLX, XI2, Wayland/Win32/Cocoa |
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
-| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests | GL/Vulkan presenter, mesh textures |
+| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter | native GL/Vulkan presenter, glyph atlas text, mesh textures |
 | 11 | plugin slice (partial) | registry, recording backend, badge widget, renderer/surface seams, `Opts.Apply`, constructor registry threading | package split, kit-internal composite registry, text/image/host backends |
 
 ## Upstream drift
