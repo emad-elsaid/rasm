@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
@@ -14,7 +16,7 @@ func main() {
 	dir := filepath.Join(os.TempDir(), "opencode", "bui-docs-files")
 	_ = os.RemoveAll(dir)
 	_ = os.MkdirAll(filepath.Join(dir, "Projects"), 0o755)
-	now := time.Now()
+	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local) // fixed mtime keeps the docs image stable
 	for _, f := range []struct {
 		name string
 		size int
