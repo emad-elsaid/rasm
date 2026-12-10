@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"

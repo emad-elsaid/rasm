@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 func findDescendant(n *kit.Node, typ string) *kit.Node {
 	if n == nil {

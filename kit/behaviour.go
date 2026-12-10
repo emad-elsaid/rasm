@@ -103,6 +103,9 @@ type Wheeler interface {
 }
 type PopupPicker interface{ PopupPick(n *Node, data any) }
 type ContextItemser interface{ ContextItems(n *Node) []MenuItem }
+type MenuItemOwner interface {
+	SetMenuItems(n *Node, items []MenuItem)
+}
 type Gesturer interface {
 	Gesture(n *Node, e *InputEvent, kind int, amount float32) int
 }
@@ -161,51 +164,52 @@ type A11yDoer interface {
 
 // hooks is the cached capability set of one class.
 type hooks struct {
-	init     Initializer
-	free     Freer
-	measure  Measurer
-	arrange  Arranger
-	draw     Drawer
-	drawTree DrawTreer
-	hit      Hitter
-	press    Presser
-	dbl      Doubler
-	drag     Dragger
-	release  Releaser
-	cancel   Canceler
-	move     Mover
-	leave    Leaver
-	key      Keyer
-	keyUp    KeyUpper
-	wheel    Wheeler
-	popup    PopupPicker
-	ctxItems ContextItemser
-	gesture  Gesturer
-	cursorAt CursorAter
-	finish   FinishEditer
-	ime      ImeOwner
-	delSel   SelectionDeleter
-	toText   TextToTexter
-	fromText TextFromTexter
-	step     Stepper
-	reset    Resetter
-	negate   Negater
-	activate Activater
-	setNum   NumSeter
-	getNum   NumGeter
-	setStr   StrSeter
-	getStr   StrGeter
-	setStrs  StrsSeter
-	getStrs  StrsGeter
-	icons    IconsChanger
-	view     Viewer
-	setView  ViewSeter
-	anim     AnimTargeter
-	accept   Accepter
-	detach   Detacher
-	detached Detacheder
-	a11yItem A11yItemer
-	a11yDo   A11yDoer
+	init      Initializer
+	free      Freer
+	measure   Measurer
+	arrange   Arranger
+	draw      Drawer
+	drawTree  DrawTreer
+	hit       Hitter
+	press     Presser
+	dbl       Doubler
+	drag      Dragger
+	release   Releaser
+	cancel    Canceler
+	move      Mover
+	leave     Leaver
+	key       Keyer
+	keyUp     KeyUpper
+	wheel     Wheeler
+	popup     PopupPicker
+	ctxItems  ContextItemser
+	menuItems MenuItemOwner
+	gesture   Gesturer
+	cursorAt  CursorAter
+	finish    FinishEditer
+	ime       ImeOwner
+	delSel    SelectionDeleter
+	toText    TextToTexter
+	fromText  TextFromTexter
+	step      Stepper
+	reset     Resetter
+	negate    Negater
+	activate  Activater
+	setNum    NumSeter
+	getNum    NumGeter
+	setStr    StrSeter
+	getStr    StrGeter
+	setStrs   StrsSeter
+	getStrs   StrsGeter
+	icons     IconsChanger
+	view      Viewer
+	setView   ViewSeter
+	anim      AnimTargeter
+	accept    Accepter
+	detach    Detacher
+	detached  Detacheder
+	a11yItem  A11yItemer
+	a11yDo    A11yDoer
 }
 
 // Class is one registered widget class.
@@ -222,51 +226,52 @@ func NewClass(b Behaviour, m ClassMeta) *Class {
 	}
 	c := &Class{ClassMeta: m, behaviour: b}
 	c.hooks = hooks{
-		init:     opt[Initializer](b),
-		free:     opt[Freer](b),
-		measure:  opt[Measurer](b),
-		arrange:  opt[Arranger](b),
-		draw:     opt[Drawer](b),
-		drawTree: opt[DrawTreer](b),
-		hit:      opt[Hitter](b),
-		press:    opt[Presser](b),
-		dbl:      opt[Doubler](b),
-		drag:     opt[Dragger](b),
-		release:  opt[Releaser](b),
-		cancel:   opt[Canceler](b),
-		move:     opt[Mover](b),
-		leave:    opt[Leaver](b),
-		key:      opt[Keyer](b),
-		keyUp:    opt[KeyUpper](b),
-		wheel:    opt[Wheeler](b),
-		popup:    opt[PopupPicker](b),
-		ctxItems: opt[ContextItemser](b),
-		gesture:  opt[Gesturer](b),
-		cursorAt: opt[CursorAter](b),
-		finish:   opt[FinishEditer](b),
-		ime:      opt[ImeOwner](b),
-		delSel:   opt[SelectionDeleter](b),
-		toText:   opt[TextToTexter](b),
-		fromText: opt[TextFromTexter](b),
-		step:     opt[Stepper](b),
-		reset:    opt[Resetter](b),
-		negate:   opt[Negater](b),
-		activate: opt[Activater](b),
-		setNum:   opt[NumSeter](b),
-		getNum:   opt[NumGeter](b),
-		setStr:   opt[StrSeter](b),
-		getStr:   opt[StrGeter](b),
-		setStrs:  opt[StrsSeter](b),
-		getStrs:  opt[StrsGeter](b),
-		icons:    opt[IconsChanger](b),
-		view:     opt[Viewer](b),
-		setView:  opt[ViewSeter](b),
-		anim:     opt[AnimTargeter](b),
-		accept:   opt[Accepter](b),
-		detach:   opt[Detacher](b),
-		detached: opt[Detacheder](b),
-		a11yItem: opt[A11yItemer](b),
-		a11yDo:   opt[A11yDoer](b),
+		init:      opt[Initializer](b),
+		free:      opt[Freer](b),
+		measure:   opt[Measurer](b),
+		arrange:   opt[Arranger](b),
+		draw:      opt[Drawer](b),
+		drawTree:  opt[DrawTreer](b),
+		hit:       opt[Hitter](b),
+		press:     opt[Presser](b),
+		dbl:       opt[Doubler](b),
+		drag:      opt[Dragger](b),
+		release:   opt[Releaser](b),
+		cancel:    opt[Canceler](b),
+		move:      opt[Mover](b),
+		leave:     opt[Leaver](b),
+		key:       opt[Keyer](b),
+		keyUp:     opt[KeyUpper](b),
+		wheel:     opt[Wheeler](b),
+		popup:     opt[PopupPicker](b),
+		ctxItems:  opt[ContextItemser](b),
+		menuItems: opt[MenuItemOwner](b),
+		gesture:   opt[Gesturer](b),
+		cursorAt:  opt[CursorAter](b),
+		finish:    opt[FinishEditer](b),
+		ime:       opt[ImeOwner](b),
+		delSel:    opt[SelectionDeleter](b),
+		toText:    opt[TextToTexter](b),
+		fromText:  opt[TextFromTexter](b),
+		step:      opt[Stepper](b),
+		reset:     opt[Resetter](b),
+		negate:    opt[Negater](b),
+		activate:  opt[Activater](b),
+		setNum:    opt[NumSeter](b),
+		getNum:    opt[NumGeter](b),
+		setStr:    opt[StrSeter](b),
+		getStr:    opt[StrGeter](b),
+		setStrs:   opt[StrsSeter](b),
+		getStrs:   opt[StrsGeter](b),
+		icons:     opt[IconsChanger](b),
+		view:      opt[Viewer](b),
+		setView:   opt[ViewSeter](b),
+		anim:      opt[AnimTargeter](b),
+		accept:    opt[Accepter](b),
+		detach:    opt[Detacher](b),
+		detached:  opt[Detacheder](b),
+		a11yItem:  opt[A11yItemer](b),
+		a11yDo:    opt[A11yDoer](b),
 	}
 	return c
 }
@@ -300,6 +305,9 @@ func (c *Class) CanWheel() bool     { return c.hooks.wheel != nil }
 func (c *Class) CanPopupPick() bool { return c.hooks.popup != nil }
 func (c *Class) CanContextItems() bool {
 	return c.hooks.ctxItems != nil
+}
+func (c *Class) CanSetMenuItems() bool {
+	return c.hooks.menuItems != nil
 }
 func (c *Class) CanGesture() bool    { return c.hooks.gesture != nil }
 func (c *Class) CanCursorAt() bool   { return c.hooks.cursorAt != nil }
@@ -400,6 +408,12 @@ func (c *Class) ContextItems(n *Node) []MenuItem {
 		return nil
 	}
 	return c.hooks.ctxItems.ContextItems(n)
+}
+
+func (c *Class) SetMenuItems(n *Node, items []MenuItem) {
+	if c.hooks.menuItems != nil {
+		c.hooks.menuItems.SetMenuItems(n, items)
+	}
 }
 
 func (c *Class) Gesture(n *Node, e *InputEvent, kind int, amount float32) int {
@@ -664,6 +678,7 @@ type Funcs struct {
 	Wheel           func(n *Node, e *InputEvent) int
 	PopupPick       func(n *Node, data any)
 	ContextItems    func(n *Node) []MenuItem
+	SetMenuItems    func(n *Node, items []MenuItem)
 	Gesture         func(n *Node, e *InputEvent, kind int, amount float32) int
 	CursorAt        func(n *Node, x, y int) int
 	FinishEdit      func(n *Node, confirm bool)
@@ -758,6 +773,9 @@ func NewClassFromFuncs(f *Funcs) *Class {
 	}
 	if f.ContextItems != nil {
 		c.hooks.ctxItems = contextItemsFunc(f.ContextItems)
+	}
+	if f.SetMenuItems != nil {
+		c.hooks.menuItems = menuItemsFunc(f.SetMenuItems)
 	}
 	if f.Gesture != nil {
 		c.hooks.gesture = gestureFunc(f.Gesture)
@@ -861,6 +879,7 @@ type keyUpFunc func(*Node, *InputEvent) int
 type wheelFunc func(*Node, *InputEvent) int
 type popupPickFunc func(*Node, any)
 type contextItemsFunc func(*Node) []MenuItem
+type menuItemsFunc func(*Node, []MenuItem)
 type gestureFunc func(*Node, *InputEvent, int, float32) int
 type cursorAtFunc func(*Node, int, int) int
 type finishEditFunc func(*Node, bool)
@@ -907,6 +926,7 @@ func (f keyUpFunc) KeyUp(n *Node, e *InputEvent) int                       { ret
 func (f wheelFunc) Wheel(n *Node, e *InputEvent) int                       { return f(n, e) }
 func (f popupPickFunc) PopupPick(n *Node, d any)                           { f(n, d) }
 func (f contextItemsFunc) ContextItems(n *Node) []MenuItem                 { return f(n) }
+func (f menuItemsFunc) SetMenuItems(n *Node, items []MenuItem)             { f(n, items) }
 func (f gestureFunc) Gesture(n *Node, e *InputEvent, k int, a float32) int { return f(n, e, k, a) }
 func (f cursorAtFunc) CursorAt(n *Node, x, y int) int                      { return f(n, x, y) }
 func (f finishEditFunc) FinishEdit(n *Node, c bool)                        { f(n, c) }

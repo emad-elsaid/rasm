@@ -33,9 +33,9 @@ class with the same name, `Class` looks one up, `NewNode` constructs it and
 `Len` reports the count.
 
 `kit.RegisterClass`, `kit.ClassFind` and `kit.NewNode` are the default registry.
-The built-in widgets register there during `kit`'s init, so existing code keeps
-working. A plugin that wants isolation registers in its own registry and passes
-that registry to its constructors.
+The standard widget plugins register there when the application imports
+`github.com/emad-elsaid/bui-go/builtin`. A plugin that wants isolation registers
+in its own registry and passes that registry to its constructors.
 
 Replacing a class only affects nodes created afterward; existing nodes keep the
 `*Class` they were built with. Classes that `kit` constructs by pointer only are
@@ -44,8 +44,19 @@ never visible through a registry.
 ## Boundaries
 
 A widget plugin package may import `kit` (and `gpu` through `kit.Renderer`).
-`kit` and `ui` must never import the plugin; the application that uses the
-plugin wires it in. `kit/plugin_example_test.go` is the reference: it lives in
+Production `kit` and `ui` packages never import a plugin. Applications and
+`_test` packages are the only wiring point: import
+`github.com/emad-elsaid/bui-go/builtin` once for the standard set, or import
+selected plugin packages directly. Nothing registers implicitly.
+
+```go
+import (
+	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+```
+
+`kit/plugin_example_test.go` is the reference for a private widget: it lives in
 `package kit_test`, registers a widget in a local registry, renders it and
 checks a pixel without editing `kit`.
 
@@ -114,6 +125,6 @@ kind for a plugin event.
   `kit.AreaSplit`/`ui.CreateArea` (as opposed to `ui.Area`, which takes
   `AreaOpts.Registry`). Replacing those names does not change the internals.
 - A registry that lacks a class makes `ui/core.NewNode` panic with
-  `ui: class "..." missing from registry`; clone the default registry for
-  partial replacements.
+  `ui: class "..." missing from registry: import github.com/emad-elsaid/bui-go/builtin or register the plugin`;
+  clone the default registry for partial replacements.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.

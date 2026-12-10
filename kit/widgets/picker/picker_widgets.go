@@ -483,9 +483,10 @@ func pickerMenubuttonOf(n *kit.Node) *pickerMenuButtonData {
 
 // SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
 func SetMenubuttonItems(n *kit.Node, items []kit.MenuItem) {
-	if n == nil || !kit.SameClass(n, pickerMenubuttonClass) {
-		return
-	}
+	kit.SetMenuItems(n, items)
+}
+
+func pickerMenubuttonSetItems(n *kit.Node, items []kit.MenuItem) {
 	d := pickerMenubuttonOf(n)
 	kit.MenuSpecFree(d.items)
 	d.items = kit.MenuSpecCopy(items)
@@ -562,6 +563,9 @@ type pickerMenubuttonBehaviour struct{}
 
 func (pickerMenubuttonBehaviour) ClassName() string { return "menubutton" }
 func (pickerMenubuttonBehaviour) Free(n *kit.Node)  { pickerMenubuttonFree(n) }
+func (pickerMenubuttonBehaviour) SetMenuItems(n *kit.Node, items []kit.MenuItem) {
+	pickerMenubuttonSetItems(n, items)
+}
 func (pickerMenubuttonBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	return pickerMenubuttonMeasure(rd, n)
 }

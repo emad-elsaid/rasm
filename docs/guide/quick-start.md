@@ -13,8 +13,9 @@ go run .
 
 The docs program calls `example.Run` after building the app: it opens the
 window normally, and writes the PNG when the docs generator sets
-`BUI_DOCS_RENDER`. In your own program use `app.Run()` and drop the
-`docs/examples/example` import.
+`BUI_DOCS_RENDER`. In your own program import
+`github.com/emad-elsaid/bui-go/builtin` once (it registers the standard widget
+plugins), call `app.Run()` and drop the `docs/examples/example` import.
 
 You should see a 380x170 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.

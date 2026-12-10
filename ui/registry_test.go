@@ -57,10 +57,10 @@ func TestRegistryPropagatesToCompositeChildren(t *testing.T) {
 }
 
 func TestMissingRegistryClassPanics(t *testing.T) {
-	require.PanicsWithValue(t, `ui: class "button" missing from registry`, func() {
+	require.PanicsWithValue(t, `ui: class "button" missing from registry: import github.com/emad-elsaid/bui-go/builtin or register the plugin`, func() {
 		Button("ok", ButtonOpts{Opts: Opts{Registry: kit.NewRegistry()}})
 	})
-	require.PanicsWithValue(t, `ui: class "column" missing from registry`, func() {
+	require.PanicsWithValue(t, `ui: class "column" missing from registry: import github.com/emad-elsaid/bui-go/builtin or register the plugin`, func() {
 		Column(StackOpts{Opts: Opts{Registry: kit.NewRegistry()}})
 	})
 }

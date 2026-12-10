@@ -12,13 +12,10 @@ import (
 	"os"
 	"time"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func label(text string) *kit.Node {

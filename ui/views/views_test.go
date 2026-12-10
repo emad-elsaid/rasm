@@ -12,12 +12,9 @@ import (
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 

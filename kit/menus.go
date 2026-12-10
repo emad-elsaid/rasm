@@ -110,6 +110,14 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 	return out
 }
 
+// SetMenuItems stores a menu button's items through the class's MenuItemOwner hook.
+func SetMenuItems(n *Node, items []MenuItem) {
+	if n == nil {
+		return
+	}
+	n.Class.SetMenuItems(n, items)
+}
+
 func MenuSpecFreeItem(it *MenuItem) {
 	MenuSpecFree(it.Sub)
 }

@@ -13,10 +13,13 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the facade:
+Then import the facade and the standard widget set:
 
 ```go
-import "github.com/emad-elsaid/bui-go/ui"
+import (
+	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/ui"
+)
 ```
 
 ## Run the demos

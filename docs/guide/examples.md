@@ -75,6 +75,7 @@ Add one:
 package main
 
 import (
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
 )

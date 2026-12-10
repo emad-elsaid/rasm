@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/picker"
 )
 
 func label(text string) *kit.Node {
@@ -95,14 +95,14 @@ func main() {
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	picker.SetMenubuttonItems(file, []kit.MenuItem{
+	kit.SetMenuItems(file, []kit.MenuItem{
 		{Text: "New", Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 	})
 	edit := kit.NewNode("menubutton")
 	edit.Text = "Edit"
 	edit.Weight = 0
-	picker.SetMenubuttonItems(edit, []kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
+	kit.SetMenuItems(edit, []kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)

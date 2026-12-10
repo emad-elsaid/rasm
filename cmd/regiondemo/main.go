@@ -13,10 +13,10 @@ import (
 	"os"
 	"time"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 )
 
 type scene struct {

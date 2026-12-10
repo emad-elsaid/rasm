@@ -3,6 +3,13 @@
 Every context can render without a display. That is how the project tests
 widgets, input and pixels.
 
+Production `kit` and `ui` packages never import widget plugins. Test packages
+wire the standard set with a blank import:
+
+```go
+import _ "github.com/emad-elsaid/bui-go/builtin"
+```
+
 ## Render a frame
 
 ```go

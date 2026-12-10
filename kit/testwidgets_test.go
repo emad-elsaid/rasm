@@ -1,17 +1,12 @@
-// External-test widget bundle; Phase D imports the widget plugins here.
+// External-test widget bundle; imports the standard builtin set.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit_test
 
 import (
 	"testing"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
