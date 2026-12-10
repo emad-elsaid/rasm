@@ -1,0 +1,45 @@
+//go:build !linux || js
+
+// The stub: the package keeps its API on every platform, but there is no
+// native GL context, so the constructor reports ErrUnsupported. The wasm
+// sibling is gpu/backends/webgl.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gl
+
+import "github.com/emad-elsaid/bui-go/gpu"
+
+// Backend is the native GL presenter; unavailable on this platform.
+type Backend struct {
+	sink gpu.Sink
+}
+
+// New always returns ErrUnsupported outside Linux.
+func New() (*Backend, error) { return nil, ErrUnsupported }
+
+// NewWithConfig always returns ErrUnsupported outside Linux.
+func NewWithConfig(cfg Config) (*Backend, error) { return nil, ErrUnsupported }
+
+// Sink returns the empty callback set of a backend that cannot draw.
+func (b *Backend) Sink() *gpu.Sink { return &b.sink }
+
+// Capabilities reports no support outside Linux.
+func (b *Backend) Capabilities() gpu.Capabilities { return gpu.Capabilities{} }
+
+// Info returns an empty context description.
+func (b *Backend) Info() Info { return Info{} }
+
+// ReadFrame always reports ErrUnsupported outside Linux.
+func (b *Backend) ReadFrame(dst []uint32) error { return ErrUnsupported }
+
+// ReadPixels always reports ErrUnsupported outside Linux.
+func (b *Backend) ReadPixels(dst []byte) error { return ErrUnsupported }
+
+// FrameSize reports an empty target.
+func (b *Backend) FrameSize() (int, int) { return 0, 0 }
+
+// Close is a no-op.
+func (b *Backend) Close() {}
+
+var _ gpu.Backend = (*Backend)(nil)
+var _ gpu.Presenter = (*Backend)(nil)

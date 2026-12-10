@@ -1,0 +1,246 @@
+//go:build linux && !js
+
+// Headless parity against the software raster; skips with the EGL diagnostic.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gl
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
+
+const (
+	parityW = 64
+	parityH = 64
+)
+
+// parityScene is the shared input: flat and gradient triangles, a point, a
+// line, a nearest-scaled pixmap and one fractional-position text run (the
+// software path rounds the pen, the GL path snaps to match).
+func parityScene(s *gpu.Sink) {
+	s.BeginFrame(parityW, parityH)
+	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+
+	flat := [][2]float32{{6, 6}, {40, 6}, {6, 40}}
+	red := [4]float32{1, 0, 0, 1}
+	s.Triangles(flat, [][4]float32{red, red, red})
+
+	grad := [][2]float32{{40, 6}, {58, 6}, {58, 24}}
+	s.Triangles(grad, [][4]float32{
+		{0, 0, 1, 1}, {0, 1, 0, 1}, {1, 0, 1, 1},
+	})
+
+	s.Points([][2]float32{{18, 18}}, [][4]float32{{1, 1, 0, 1}}, 6)
+
+	s.Lines([][2]float32{{6, 48}, {58, 48}},
+		[][4]float32{{0, 1, 0, 1}, {0, 1, 0, 1}})
+
+	img := &gpu.Pixmap{W: 2, H: 2, PX: []uint32{
+		0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF,
+	}}
+	s.Image(30, 36, 8, 8, img, nil, 1, gpu.ImageNearest)
+	s.Image(40, 38, 8, 8, img, nil, 0.5, gpu.ImageNearest)
+
+	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
+	s.EndFrame()
+}
+
+// TestHeadlessParity renders one scene both ways and compares pixels.
+func TestHeadlessParity(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	info := back.Info()
+	t.Logf("headless GL: %s", info)
+	require.True(t, back.Capabilities().Triangles)
+	require.True(t, back.Capabilities().Text, "the software glyph path is built in")
+
+	parityScene(back.Sink())
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+	fw, fh := back.FrameSize()
+	require.Equal(t, parityW, fw)
+	require.Equal(t, parityH, fh)
+
+	ref := gpu.NewRaster(parityW, parityH)
+	parityScene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	// Edges differ by design (coverage vs binary fill), so match interiors.
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)*6/10, "too few edge-free pixels to compare")
+	require.LessOrEqual(t, strictMax, 4, "edge-free pixels must match the software raster")
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("mean channel diff %.4f, %d/%d pixels over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.2, "mean RGB difference against the software raster")
+	require.Less(t, float64(bad)/float64(len(got)), 0.08,
+		"share of pixels whose worst channel differs by more than 24")
+
+	// Interior probes are outside every antialiased edge, so they must match.
+	probes := []struct {
+		name string
+		x, y int
+	}{
+		{"flat triangle", 12, 12},
+		{"gradient interior", 56, 8},
+		{"background", 2, 62},
+		{"image red block", 32, 38},
+		{"image green block", 35, 38},
+		{"image blue block", 32, 42},
+		{"image half alpha", 42, 40},
+	}
+	for _, p := range probes {
+		gotRGB := got[p.y*parityW+p.x] & 0xFFFFFF
+		wantRGB := want[p.y*parityW+p.x] & 0xFFFFFF
+		what := fmt.Sprintf("%s at (%d,%d): gl=#%06X sw=#%06X", p.name, p.x, p.y, gotRGB, wantRGB)
+		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
+		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
+		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
+	}
+
+	// The point and the line must actually be drawn, not just agree on black.
+	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
+	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
+	require.Greater(t, countGreen(got), 30, "line coverage")
+	require.Greater(t, countGreen(want), 30, "line reference coverage")
+
+	// Software centers a 1px line at y-0.5, the shared quad builder at y.
+	glY, glN := lineCentroid(got, parityW, 44, 52, 10, 54)
+	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
+	t.Logf("line centroid gl=%.2f (%d px) sw=%.2f (%d px)", glY, glN, swY, swN)
+	require.Greater(t, glN, 30)
+	require.Greater(t, swN, 30)
+	require.InDelta(t, swY, glY, 1.0, "1px line centroid")
+}
+
+// compareNonEdge returns non-edge pixel count and worst channel diff.
+func compareNonEdge(a, b []uint32) (count, worst int) {
+	w := parityW
+	h := min(len(a), len(b)) / w
+	edge := func(px []uint32, x, y int) bool {
+		i := y*w + x
+		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			nx, ny := x+d[0], y+d[1]
+			if nx < 0 || ny < 0 || nx >= w || ny >= h {
+				continue
+			}
+			j := ny*w + nx
+			for s := 0; s < 24; s += 8 {
+				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if edge(a, x, y) || edge(b, x, y) {
+				continue
+			}
+			i := y*w + x
+			count++
+			for s := 0; s < 24; s += 8 {
+				if d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF)); d > worst {
+					worst = d
+				}
+			}
+		}
+	}
+	return count, worst
+}
+
+// lineCentroid returns the green band's vertical center of mass in a box.
+func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
+	var sum float64
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			v := px[y*w+x]
+			g := int(v >> 8 & 0xFF)
+			r := int(v >> 16 & 0xFF)
+			b := int(v & 0xFF)
+			if g > 128 && r < 32 && b < 32 {
+				sum += float64(y) + 0.5
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return 0, 0
+	}
+	return sum / float64(n), n
+}
+
+// TestCapabilitiesHonoursNoText checks the honest text flag without needing
+// pixels; a context failure still skips like the parity test.
+func TestCapabilitiesHonoursNoText(t *testing.T) {
+	back, err := NewWithConfig(Config{NoText: true})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	require.False(t, back.Capabilities().Text)
+	require.Nil(t, back.Sink().Text, "no text callback when text is off")
+	require.NotNil(t, back.Sink().BeginFrame)
+}
+
+// frameDiff returns mean RGB diff and the count over 24 per channel.
+func frameDiff(a, b []uint32) (mean float64, bad int) {
+	n := min(len(a), len(b))
+	var sum int64
+	for i := 0; i < n; i++ {
+		ar, ag, ab := int(a[i]>>16&0xFF), int(a[i]>>8&0xFF), int(a[i]&0xFF)
+		br, bg, bb := int(b[i]>>16&0xFF), int(b[i]>>8&0xFF), int(b[i]&0xFF)
+		dr, dg, db := abs(ar-br), abs(ag-bg), abs(ab-bb)
+		sum += int64(dr + dg + db)
+		if max(dr, max(dg, db)) > 24 {
+			bad++
+		}
+	}
+	if n == 0 {
+		return 0, 0
+	}
+	return float64(sum) / float64(n*3), bad
+}
+
+// countGreen counts the covered line pixels in either coverage convention.
+func countGreen(px []uint32) int {
+	n := 0
+	for _, v := range px {
+		if v>>8&0xFF > 100 && v>>16&0xFF < 40 && v&0xFF < 40 {
+			n++
+		}
+	}
+	return n
+}
+
+// countNear counts pixels within tolerance of an RGB triple.
+func countNear(px []uint32, rgb uint32, tol int) int {
+	n := 0
+	for _, v := range px {
+		dr := abs(int(v>>16&0xFF) - int(rgb>>16&0xFF))
+		dg := abs(int(v>>8&0xFF) - int(rgb>>8&0xFF))
+		db := abs(int(v&0xFF) - int(rgb&0xFF))
+		if max(dr, max(dg, db)) <= tol {
+			n++
+		}
+	}
+	return n
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

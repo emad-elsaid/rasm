@@ -3,6 +3,7 @@ module github.com/emad-elsaid/bui-go
 go 1.27.4
 
 require (
+	github.com/ebitengine/purego v0.10.1
 	github.com/jezek/xgb v1.3.1
 	github.com/srwiley/oksvg v0.0.0-20261206015105-b66d710fef9d
 	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592
