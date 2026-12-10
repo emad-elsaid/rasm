@@ -1,0 +1,1429 @@
+//go:build linux && !js
+
+// The headless Vulkan presenter: instance, device, offscreen target and
+// readback with no surface, swapchain or display. VK_EXT_headless_surface is
+// probed when the loader exposes it, but the frame path stays offscreen.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package vulkan
+
+import (
+	"fmt"
+	"runtime"
+	"syscall"
+	"unsafe"
+
+	"github.com/ebitengine/purego"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
+)
+
+// vertexBytes is the shared interleaved stride: 8 float32 as
+// webgl/batch.go lays it out.
+const vertexBytes = 8 * 4
+
+// pushBytes is the vertex shader's push constant: the viewport size.
+const pushBytes = 8
+
+// Subpass dependency constants for the single color attachment.
+const (
+	vkSubpassExternal            = 0xFFFFFFFF
+	vkPipelineStageColorOutput   = 0x00000400
+	vkPipelineStageTransfer      = 0x00001000
+	vkAccessColorAttachmentWrite = 0x00000100
+	vkAccessTransferRead         = 0x00000800
+	vkDescriptorPoolFreeSet      = 0x0001
+)
+
+// Backend is the headless Vulkan presenter of a gpu.Sink stream.
+type Backend struct {
+	api  *api
+	lib  uintptr
+	info Info
+
+	inst    uint64
+	phys    uint64
+	dev     uint64
+	queue   uint64
+	qfam    uint32
+	memProp physicalDeviceMemoryProperties
+
+	cmdPool uint64
+	cmd     uint64
+	fence   uint64
+
+	renderPass uint64
+	layout     uint64
+	pipeline   uint64
+	descLayout uint64
+	descPool   uint64
+	samplers   [2]uint64 // 0 nearest, 1 linear
+
+	image     uint64
+	imageMem  uint64
+	imageView uint64
+	fb        uint64
+	readBuf   uint64
+	readMem   uint64
+	readPtr   unsafe.Pointer
+
+	vbo    uint64
+	vboMem uint64
+	vboPtr unsafe.Pointer
+	vboCap int
+
+	staging    uint64
+	stagingMem uint64
+	stagingPtr unsafe.Pointer
+	stagingCap int
+
+	maxTex    int
+	textures  []*texture
+	pending   []*texture
+	freeSlots []int
+	freeNext  []int
+	images    map[imageKey]int
+	imageKeys []imageKey
+	blank     *texture
+
+	batch webgl.Builder
+	sink  gpu.Sink
+	caps  gpu.Capabilities
+
+	fw, fh int
+	closed bool
+	err    error
+}
+
+// texture is one sampled image plus its descriptor set.
+type texture struct {
+	image  uint64
+	mem    uint64
+	view   uint64
+	set    uint64
+	w, h   int
+	layout uint32
+	dirty  []byte
+}
+
+// imageKey identifies a cached pixmap: content key, or slice identity for
+// uncached (volatile) pixmaps.
+type imageKey struct {
+	key     uint64
+	ptr     uintptr
+	w, h    int
+	format  gpu.PixmapFormat
+	nearest bool
+}
+
+// New creates a headless Vulkan backend with the default config.
+func New() (*Backend, error) { return NewWithConfig(Config{}) }
+
+// NewWithConfig creates the instance, device and pipeline, then probes the
+// optional headless surface. The frame size comes from Sink.BeginFrame.
+func NewWithConfig(cfg Config) (*Backend, error) {
+	if cfg.MaxTextures <= 0 {
+		cfg.MaxTextures = defaultMaxTextures
+	}
+	a, lib, err := loadVulkan()
+	if err != nil {
+		return nil, err
+	}
+	b := &Backend{api: a, lib: lib, maxTex: cfg.MaxTextures, images: map[imageKey]int{}}
+	ok := false
+	defer func() {
+		if !ok {
+			b.dispose()
+		}
+	}()
+
+	inst, headless, err := newInstance(a)
+	if err != nil {
+		return nil, err
+	}
+	b.inst = inst
+	b.info.HeadlessSurface = headless
+
+	phys, qfam, props, err := pickDevice(a, inst)
+	if err != nil {
+		return nil, err
+	}
+	b.phys, b.qfam = phys, qfam
+	if props.APIVersion < vkVersion(1, 3) {
+		return nil, fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
+			props.APIVersion>>22, props.APIVersion>>12&0x3FF)
+	}
+	b.info.DeviceName = bytesToString(props.DeviceName[:])
+	b.info.APIVersion = props.APIVersion
+	b.info.DriverVersion = props.DriverVersion
+	b.info.VendorID = props.VendorID
+	b.info.QueueFamily = qfam
+
+	if err := b.createDevice(); err != nil {
+		return nil, err
+	}
+	if err := b.init(); err != nil {
+		return nil, err
+	}
+	if cfg.Width > 0 && cfg.Height > 0 {
+		if err := b.resize(cfg.Width, cfg.Height); err != nil {
+			return nil, err
+		}
+	}
+	b.initSink()
+	ok = true
+	return b, nil
+}
+
+// newInstance creates the instance, enabling VK_EXT_headless_surface when
+// the loader advertises it, and reports whether a headless surface works.
+func newInstance(a *api) (uint64, bool, error) {
+	var count uint32
+	if res := a.enumInstExt(nil, &count, nil); res != 0 {
+		return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
+	}
+	exts := make([]extensionProperties, count)
+	if count > 0 {
+		if res := a.enumInstExt(nil, &count, &exts[0]); res != 0 {
+			return 0, false, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
+		}
+	}
+	hasHeadless := false
+	for _, e := range exts {
+		if bytesToString(e.Name[:]) == "VK_EXT_headless_surface" {
+			hasHeadless = true
+		}
+	}
+
+	appName, _ := syscall.BytePtrFromString("bui-go")
+	engineName, _ := syscall.BytePtrFromString("bui-go vulkan")
+	app := applicationInfo{
+		SType:              stApplicationInfo,
+		PApplicationName:   appName,
+		ApplicationVersion: 1,
+		PEngineName:        engineName,
+		EngineVersion:      1,
+		APIVersion:         vkVersion(1, 3),
+	}
+	ci := instanceCreateInfo{SType: stInstanceCreateInfo, PApplicationInfo: &app}
+
+	var namePtr []*byte
+	var names []unsafe.Pointer
+	if hasHeadless {
+		cs, _ := syscall.BytePtrFromString("VK_EXT_headless_surface")
+		namePtr = append(namePtr, cs)
+		names = append(names, unsafe.Pointer(cs))
+		ci.EnabledExtensionCount = 1
+		ci.PPEnabledExtensionNames = &names[0]
+	}
+	var inst uint64
+	res := a.createInstance(&ci, nil, &inst)
+	runtime.KeepAlive(namePtr)
+	runtime.KeepAlive(names)
+	if res != 0 && hasHeadless {
+		// The loader lists the extension but the driver may refuse it.
+		ci.EnabledExtensionCount = 0
+		ci.PPEnabledExtensionNames = nil
+		res = a.createInstance(&ci, nil, &inst)
+		hasHeadless = false
+	}
+	if res != 0 {
+		return 0, false, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
+	}
+	if err := a.bindInstance(inst); err != nil {
+		a.destroyInstance(inst, nil)
+		return 0, false, err
+	}
+	if hasHeadless && a.createHeadlessSurface != nil {
+		hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
+		var surface uint64
+		if res := a.createHeadlessSurface(inst, &hs, nil, &surface); res == 0 && surface != 0 {
+			a.destroySurface(inst, surface, nil)
+		} else {
+			hasHeadless = false
+		}
+	} else {
+		hasHeadless = false
+	}
+	return inst, hasHeadless, nil
+}
+
+// vkVersion packs a Vulkan version.
+func vkVersion(major, minor uint32) uint32 { return major<<22 | minor<<12 }
+
+// pickDevice returns the first physical device with a graphics queue.
+func pickDevice(a *api, inst uint64) (uint64, uint32, physicalDeviceProperties, error) {
+	var count uint32
+	if res := a.enumeratePhysicalDevices(inst, &count, nil); res != 0 {
+		return 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
+	}
+	if count == 0 {
+		return 0, 0, physicalDeviceProperties{}, ErrNoDevice
+	}
+	devices := make([]uint64, count)
+	if res := a.enumeratePhysicalDevices(inst, &count, &devices[0]); res != 0 {
+		return 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
+	}
+	for _, phys := range devices[:count] {
+		families := queueFamilies(a, phys)
+		for i, f := range families {
+			if f.QueueFlags&vkQueueGraphics != 0 && f.QueueCount > 0 {
+				var props physicalDeviceProperties
+				a.physicalDeviceProperties(phys, &props)
+				return phys, uint32(i), props, nil
+			}
+		}
+	}
+	return 0, 0, physicalDeviceProperties{}, ErrNoQueue
+}
+
+// queueFamilies returns a device's queue family properties.
+func queueFamilies(a *api, phys uint64) []queueFamilyProperties {
+	var count uint32
+	a.queueFamilyProperties(phys, &count, nil)
+	if count == 0 {
+		return nil
+	}
+	families := make([]queueFamilyProperties, count)
+	a.queueFamilyProperties(phys, &count, &families[0])
+	return families[:count]
+}
+
+// createDevice makes the logical device and its single graphics queue.
+func (b *Backend) createDevice() error {
+	prio := float32(1)
+	qci := deviceQueueCreateInfo{
+		SType:            stDeviceQueueCreateInfo,
+		QueueFamilyIndex: b.qfam,
+		QueueCount:       1,
+		PQueuePriorities: &prio,
+	}
+	ci := deviceCreateInfo{
+		SType:                stDeviceCreateInfo,
+		QueueCreateInfoCount: 1,
+		PQueueCreateInfos:    &qci,
+	}
+	if res := b.api.createDevice(b.phys, &ci, nil, &b.dev); res != 0 {
+		return fmt.Errorf("vulkan: vkCreateDevice: %d", res)
+	}
+	if err := b.api.bindDevice(b.dev); err != nil {
+		return err
+	}
+	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
+	b.api.memoryProperties(b.phys, &b.memProp)
+	return nil
+}
+
+// init builds the render pass, pipeline, descriptor layout and resources.
+func (b *Backend) init() error {
+	a := b.api
+	if err := b.createRenderPass(); err != nil {
+		return err
+	}
+	if err := b.createPipeline(); err != nil {
+		return err
+	}
+	poolSize := descriptorPoolSize{
+		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: uint32(b.maxTex),
+	}
+	pool := descriptorPoolCreateInfo{
+		SType:         stDescriptorPoolCreateInfo,
+		Flags:         vkDescriptorPoolFreeSet,
+		MaxSets:       uint32(b.maxTex),
+		PoolSizeCount: 1,
+		PPoolSizes:    &poolSize,
+	}
+	if res := a.createDescPool(b.dev, &pool, nil, &b.descPool); res != 0 {
+		return fmt.Errorf("vulkan: descriptor pool: %d", res)
+	}
+	for i, nearest := range []bool{true, false} {
+		s := samplerCreateInfo{
+			SType:        stSamplerCreateInfo,
+			MagFilter:    vkFilterNearest,
+			MinFilter:    vkFilterNearest,
+			MipmapMode:   vkSamplerMipmapNearest,
+			AddressModeU: vkSamplerAddressClampToEdge,
+			AddressModeV: vkSamplerAddressClampToEdge,
+			AddressModeW: vkSamplerAddressClampToEdge,
+			MaxLod:       0,
+		}
+		if !nearest {
+			s.MagFilter, s.MinFilter = vkFilterLinear, vkFilterLinear
+		}
+		if res := a.createSampler(b.dev, &s, nil, &b.samplers[i]); res != 0 {
+			return fmt.Errorf("vulkan: sampler: %d", res)
+		}
+	}
+
+	cp := commandPoolCreateInfo{SType: stCommandPoolCreateInfo, Flags: vkCommandPoolReset, QueueFamilyIndex: b.qfam}
+	if res := a.createCommandPool(b.dev, &cp, nil, &b.cmdPool); res != 0 {
+		return fmt.Errorf("vulkan: command pool: %d", res)
+	}
+	alloc := commandBufferAllocateInfo{
+		SType: stCommandBufferAllocateInfo, CommandPool: b.cmdPool,
+		Level: vkCommandBufferPrimary, CommandBufferCount: 1,
+	}
+	if res := a.allocateCommandBufs(b.dev, &alloc, &b.cmd); res != 0 {
+		return fmt.Errorf("vulkan: command buffer: %d", res)
+	}
+	fence := fenceCreateInfo{SType: stFenceCreateInfo}
+	if res := a.createFence(b.dev, &fence, nil, &b.fence); res != 0 {
+		return fmt.Errorf("vulkan: fence: %d", res)
+	}
+
+	blank, err := b.newTexture(1, 1, true)
+	if err != nil {
+		return err
+	}
+	b.blank = blank
+	b.markDirty(blank, []byte{255, 255, 255, 255})
+	return nil
+}
+
+// createRenderPass builds the single-attachment pass: clear on load, copy
+// source on store.
+func (b *Backend) createRenderPass() error {
+	att := attachmentDescription{
+		Format:        vkFormatRGBA8UNorm,
+		Samples:       vkSampleCount1,
+		LoadOp:        vkAttachmentLoadClear,
+		StoreOp:       vkAttachmentStoreStore,
+		InitialLayout: vkImageLayoutUndefined,
+		FinalLayout:   vkImageLayoutTransferSrc,
+	}
+	ref := attachmentReference{Attachment: 0, Layout: vkImageLayoutColorAttachment}
+	sub := subpassDescription{
+		PipelineBindPoint:    vkPipelineBindPointGraphics,
+		ColorAttachmentCount: 1,
+		PColorAttachments:    &ref,
+	}
+	deps := [2]subpassDependency{
+		{
+			SrcSubpass:    vkSubpassExternal,
+			DstSubpass:    0,
+			SrcStageMask:  vkPipelineStageAllCommands,
+			DstStageMask:  vkPipelineStageAllCommands,
+			SrcAccessMask: vkAccessMemoryWrite,
+			DstAccessMask: vkAccessColorAttachmentWrite,
+		},
+		{
+			SrcSubpass:    0,
+			DstSubpass:    vkSubpassExternal,
+			SrcStageMask:  vkPipelineStageColorOutput,
+			DstStageMask:  vkPipelineStageTransfer,
+			SrcAccessMask: vkAccessColorAttachmentWrite,
+			DstAccessMask: vkAccessTransferRead,
+		},
+	}
+	ci := renderPassCreateInfo{
+		SType:           stRenderPassCreateInfo,
+		AttachmentCount: 1,
+		PAttachments:    &att,
+		SubpassCount:    1,
+		PSubpasses:      &sub,
+		DependencyCount: 2,
+		PDependencies:   &deps[0],
+	}
+	if res := b.api.createRenderPass(b.dev, &ci, nil, &b.renderPass); res != 0 {
+		return fmt.Errorf("vulkan: render pass: %d", res)
+	}
+	return nil
+}
+
+// createPipeline builds the vertex-colour pipeline with dynamic viewport and
+// scissor and premultiplied alpha blending.
+func (b *Backend) createPipeline() error {
+	a := b.api
+	binding := vertexInputBindingDescription{Binding: 0, Stride: vertexBytes, InputRate: 0}
+	attrs := [3]vertexInputAttributeDescription{
+		{Location: 0, Binding: 0, Format: 103, Offset: 0},
+		{Location: 1, Binding: 0, Format: 109, Offset: 8},
+		{Location: 2, Binding: 0, Format: 103, Offset: 24},
+	}
+	vin := pipelineVertexInputStateCreateInfo{
+		SType:                           stPipelineVertexInputState,
+		VertexBindingDescriptionCount:   1,
+		PVertexBindingDescriptions:      &binding,
+		VertexAttributeDescriptionCount: 3,
+		PVertexAttributeDescriptions:    &attrs[0],
+	}
+	ia := pipelineInputAssemblyStateCreateInfo{
+		SType: stPipelineInputAssemblyState, Topology: vkPrimitiveTriangleList,
+	}
+	vp := pipelineViewportStateCreateInfo{
+		SType: stPipelineViewportState, ViewportCount: 1, ScissorCount: 1,
+	}
+	rs := pipelineRasterizationStateCreateInfo{
+		SType:       stPipelineRasterizationState,
+		PolygonMode: vkPolygonModeFill,
+		CullMode:    vkCullModeNone,
+		FrontFace:   vkFrontFaceCCW,
+		LineWidth:   1,
+	}
+	ms := pipelineMultisampleStateCreateInfo{
+		SType: stPipelineMultisampleState, RasterizationSamples: vkSampleCount1,
+	}
+	blend := pipelineColorBlendAttachmentState{
+		BlendEnable:         1,
+		SrcColorBlendFactor: vkBlendFactorOne,
+		DstColorBlendFactor: vkBlendFactorOneMinusSrcAlpha,
+		ColorBlendOp:        vkBlendOpAdd,
+		SrcAlphaBlendFactor: vkBlendFactorOne,
+		DstAlphaBlendFactor: vkBlendFactorOneMinusSrcAlpha,
+		AlphaBlendOp:        vkBlendOpAdd,
+		ColorWriteMask:      vkColorComponentRGBA,
+	}
+	cb := pipelineColorBlendStateCreateInfo{
+		SType: stPipelineColorBlendState, AttachmentCount: 1, PAttachments: &blend,
+	}
+	dyn := [2]uint32{vkDynamicViewport, vkDynamicScissor}
+	ds := pipelineDynamicStateCreateInfo{
+		SType: stPipelineDynamicState, DynamicStateCount: 2, PDynamicStates: &dyn[0],
+	}
+
+	binding0 := descriptorSetLayoutBinding{
+		Binding: 0, DescriptorType: vkDescriptorTypeCombinedImageSampler,
+		DescriptorCount: 1, StageFlags: vkShaderStageFragment,
+	}
+	dl := descriptorSetLayoutCreateInfo{
+		SType: stDescriptorSetLayoutCreateInfo, BindingCount: 1, PBindings: &binding0,
+	}
+	if res := a.createDescSetLayout(b.dev, &dl, nil, &b.descLayout); res != 0 {
+		return fmt.Errorf("vulkan: descriptor set layout: %d", res)
+	}
+	pr := pushConstantRange{
+		StageFlags: vkShaderStageVertex, Offset: 0, Size: pushBytes,
+	}
+	pl := pipelineLayoutCreateInfo{
+		SType: stPipelineLayoutCreateInfo, SetLayoutCount: 1, PSetLayouts: &b.descLayout,
+		PushConstantRangeCount: 1, PPushConstantRanges: &pr,
+	}
+	if res := a.createPipelineLayout(b.dev, &pl, nil, &b.layout); res != 0 {
+		return fmt.Errorf("vulkan: pipeline layout: %d", res)
+	}
+
+	vert, err := b.shaderModule(vertSPV)
+	if err != nil {
+		return err
+	}
+	defer a.destroyShaderModule(b.dev, vert, nil)
+	frag, err := b.shaderModule(fragSPV)
+	if err != nil {
+		return err
+	}
+	defer a.destroyShaderModule(b.dev, frag, nil)
+	main, _ := syscall.BytePtrFromString("main")
+	stages := [2]pipelineShaderStageCreateInfo{
+		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageVertex, Module: vert, PName: main},
+		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageFragment, Module: frag, PName: main},
+	}
+	gi := graphicsPipelineCreateInfo{
+		SType:               stGraphicsPipelineCreateInfo,
+		StageCount:          2,
+		PStages:             &stages[0],
+		PVertexInputState:   &vin,
+		PInputAssemblyState: &ia,
+		PViewportState:      &vp,
+		PRasterizationState: &rs,
+		PMultisampleState:   &ms,
+		PColorBlendState:    &cb,
+		PDynamicState:       &ds,
+		Layout:              b.layout,
+		RenderPass:          b.renderPass,
+	}
+	if res := a.createGraphicsPipeline(b.dev, 0, 1, &gi, nil, &b.pipeline); res != 0 {
+		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
+	}
+	return nil
+}
+
+// shaderModule uploads one SPIR-V blob.
+func (b *Backend) shaderModule(code []byte) (uint64, error) {
+	ci := shaderModuleCreateInfo{
+		SType:    stShaderModuleCreateInfo,
+		CodeSize: uintptr(len(code)),
+		PCode:    (*uint32)(unsafe.Pointer(unsafe.SliceData(code))),
+	}
+	var mod uint64
+	if res := b.api.createShaderModule(b.dev, &ci, nil, &mod); res != 0 {
+		return 0, fmt.Errorf("vulkan: shader module: %d", res)
+	}
+	return mod, nil
+}
+
+// initSink wires the Sink callbacks. Text stays nil: glyph raster is the
+// software path's, and Capabilities reports it honestly.
+func (b *Backend) initSink() {
+	b.sink = gpu.Sink{
+		BeginFrame: b.beginFrame,
+		Scissor:    b.batch.Scissor,
+		ClearRect:  b.batch.Clear,
+		Triangles:  b.batch.Triangles,
+		Lines:      b.batch.Lines,
+		Points:     b.batch.Points,
+		Font:       b.batch.SetFont,
+		Image:      b.drawImage,
+		EndFrame:   b.endFrame,
+	}
+	b.caps = gpu.Capabilities{Text: false, Images: true, Lines: true, Points: true, Triangles: true}
+}
+
+// Sink returns the callbacks to install with gpu.Raster.AttachSink.
+func (b *Backend) Sink() *gpu.Sink { return &b.sink }
+
+// Capabilities reports the callbacks this backend consumes.
+func (b *Backend) Capabilities() gpu.Capabilities { return b.caps }
+
+// Info returns the device identity of the live instance.
+func (b *Backend) Info() Info { return b.info }
+
+// FrameSize returns the offscreen target size of the last frame.
+func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
+
+var _ gpu.Backend = (*Backend)(nil)
+var _ gpu.Presenter = (*Backend)(nil)
+
+// beginFrame sizes the target and starts the frame builder.
+func (b *Backend) beginFrame(w, h int) {
+	if b.closed || w <= 0 || h <= 0 {
+		return
+	}
+	b.batch.Begin(w, h)
+	if err := b.resize(w, h); err != nil {
+		b.err = err
+		return
+	}
+	b.freeSlots = append(b.freeSlots, b.freeNext...)
+	b.freeNext = b.freeNext[:0]
+}
+
+// endFrame records the uploads, the render pass and the readback copy, then
+// submits and waits.
+func (b *Backend) endFrame() {
+	if b.closed || b.err != nil {
+		return
+	}
+	data, draws := b.batch.Data(), b.batch.Draws()
+	if err := b.uploadVertices(data); err != nil {
+		b.err = err
+		return
+	}
+	if res := b.api.resetCommandBuffer(b.cmd, 0); res != 0 {
+		b.err = fmt.Errorf("vulkan: reset command buffer: %d", res)
+		return
+	}
+	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
+	if res := b.api.beginCommandBuffer(b.cmd, &begin); res != 0 {
+		b.err = fmt.Errorf("vulkan: begin command buffer: %d", res)
+		return
+	}
+	b.recordUploads()
+
+	clear := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
+	rp := renderPassBeginInfo{
+		SType:           stRenderPassBeginInfo,
+		RenderPass:      b.renderPass,
+		Framebuffer:     b.fb,
+		RenderArea:      rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}},
+		ClearValueCount: 1,
+		PClearValues:    &clear,
+	}
+	b.api.cmdBeginRenderPass(b.cmd, &rp, 0)
+	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
+	vp := viewport{Width: float32(b.fw), Height: float32(b.fh), MaxDepth: 1}
+	b.api.cmdSetViewport(b.cmd, 0, 1, &vp)
+	if len(data) > 0 && len(draws) > 0 {
+		off := uint64(0)
+		b.api.cmdBindVertexBuffers(b.cmd, 0, 1, &b.vbo, &off)
+		size := [2]float32{float32(b.fw), float32(b.fh)}
+		b.api.cmdPushConstants(b.cmd, b.layout, vkShaderStageVertex, 0, pushBytes,
+			unsafe.Pointer(&size[0]))
+	}
+	full := rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}}
+	b.api.cmdSetScissor(b.cmd, 0, 1, &full)
+	for _, d := range draws {
+		b.setScissor(d.Scissor)
+		if d.Kind == webgl.DrawClear {
+			b.recordClear(d)
+			continue
+		}
+		tex := b.blank
+		if d.Texture >= 0 && d.Texture < len(b.textures) {
+			if t := b.textures[d.Texture]; t != nil {
+				tex = t
+			}
+		}
+		b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout,
+			0, 1, &tex.set, 0, nil)
+		b.api.cmdDraw(b.cmd, uint32(d.Count), 1, uint32(d.First), 0)
+	}
+	b.api.cmdEndRenderPass(b.cmd)
+
+	region := bufferImageCopy{
+		SType:            stBufferImageCopy2,
+		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
+		ImageExtent:      extent3D{uint32(b.fw), uint32(b.fh), 1},
+	}
+	copyInfo := copyImageToBufferInfo2{
+		SType:          stCopyImageToBufferInfo2,
+		SrcImage:       b.image,
+		SrcImageLayout: vkImageLayoutTransferSrc,
+		DstBuffer:      b.readBuf,
+		RegionCount:    1,
+		PRegions:       &region,
+	}
+	b.api.cmdCopyImageToBuffer2(b.cmd, &copyInfo)
+	if res := b.api.endCommandBuffer(b.cmd); res != 0 {
+		b.err = fmt.Errorf("vulkan: end command buffer: %d", res)
+		return
+	}
+	cmd := b.cmd
+	submit := submitInfo{
+		SType:              stSubmitInfo,
+		CommandBufferCount: 1,
+		PCommandBuffers:    &cmd,
+	}
+	if res := b.api.queueSubmit(b.queue, 1, &submit, b.fence); res != 0 {
+		b.err = fmt.Errorf("vulkan: queue submit: %d", res)
+		return
+	}
+	if res := b.api.waitForFences(b.dev, 1, &b.fence, 1, ^uint64(0)); res != 0 {
+		b.err = fmt.Errorf("vulkan: wait for fence: %d", res)
+		return
+	}
+	b.api.resetFences(b.dev, 1, &b.fence)
+	for _, t := range b.pending {
+		b.destroyTexture(t)
+	}
+	b.pending = b.pending[:0]
+}
+
+// setScissor applies a draw's clip; w/h <= 0 is the whole target.
+func (b *Backend) setScissor(s [4]int) {
+	r := rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}}
+	if s[2] > 0 && s[3] > 0 {
+		r = rect2D{
+			Offset: offset2D{X: int32(s[0]), Y: int32(s[1])},
+			Extent: extent2D{uint32(s[2]), uint32(s[3])},
+		}
+	}
+	b.api.cmdSetScissor(b.cmd, 0, 1, &r)
+}
+
+// recordClear records one replace-style rectangle clear.
+func (b *Backend) recordClear(d webgl.Draw) {
+	att := clearAttachment{
+		AspectMask: vkImageAspectColor,
+		ClearValue: clearValue{Color: clearColorValue{
+			Float32: [4]float32{d.Color[0], d.Color[1], d.Color[2], d.Color[3]},
+		}},
+	}
+	rect := clearRect{
+		Rect: rect2D{
+			Offset: offset2D{X: int32(d.Scissor[0]), Y: int32(d.Scissor[1])},
+			Extent: extent2D{uint32(d.Scissor[2]), uint32(d.Scissor[3])},
+		},
+		LayerCount: 1,
+	}
+	b.api.cmdClearAttachments(b.cmd, 1, &att, 1, &rect)
+}
+
+// resize recreates the target image, view, framebuffer and readback buffer.
+func (b *Backend) resize(w, h int) error {
+	if b.image != 0 && b.fw == w && b.fh == h {
+		return nil
+	}
+	b.destroyTarget()
+	a := b.api
+	img := imageCreateInfo{
+		SType:         stImageCreateInfo,
+		ImageType:     vkImageType2D,
+		Format:        vkFormatRGBA8UNorm,
+		Extent:        extent3D{uint32(w), uint32(h), 1},
+		MipLevels:     1,
+		ArrayLayers:   1,
+		Samples:       vkSampleCount1,
+		Tiling:        vkImageTilingOptimal,
+		Usage:         vkImageUsageColorAttachment | vkImageUsageTransferSrc,
+		SharingMode:   vkSharingModeExclusive,
+		InitialLayout: vkImageLayoutUndefined,
+	}
+	if res := a.createImage(b.dev, &img, nil, &b.image); res != 0 {
+		return fmt.Errorf("vulkan: target image: %d", res)
+	}
+	var req memoryRequirements
+	a.imageMemoryReqs(b.dev, b.image, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
+	if err != nil {
+		return err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &b.imageMem); res != 0 {
+		return fmt.Errorf("vulkan: target memory: %d", res)
+	}
+	if res := a.bindImageMemory(b.dev, b.image, b.imageMem, 0); res != 0 {
+		return fmt.Errorf("vulkan: bind target memory: %d", res)
+	}
+	view := imageViewCreateInfo{
+		SType:    stImageViewCreateInfo,
+		Image:    b.image,
+		ViewType: vkImageViewType2D,
+		Format:   vkFormatRGBA8UNorm,
+		SubresourceRange: imageSubresourceRange{
+			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
+		},
+	}
+	if res := a.createImageView(b.dev, &view, nil, &b.imageView); res != 0 {
+		return fmt.Errorf("vulkan: target view: %d", res)
+	}
+	fb := framebufferCreateInfo{
+		SType:           stFramebufferCreateInfo,
+		RenderPass:      b.renderPass,
+		AttachmentCount: 1,
+		PAttachments:    &b.imageView,
+		Width:           uint32(w),
+		Height:          uint32(h),
+		Layers:          1,
+	}
+	if res := a.createFramebuffer(b.dev, &fb, nil, &b.fb); res != 0 {
+		return fmt.Errorf("vulkan: framebuffer: %d", res)
+	}
+	if err := b.createReadback(w, h); err != nil {
+		return err
+	}
+	b.fw, b.fh = w, h
+	return nil
+}
+
+// createReadback allocates and maps the host-visible copy destination.
+func (b *Backend) createReadback(w, h int) error {
+	a := b.api
+	buf := bufferCreateInfo{
+		SType:       stBufferCreateInfo,
+		Size:        uint64(w * h * 4),
+		Usage:       vkBufferUsageTransferDst,
+		SharingMode: vkSharingModeExclusive,
+	}
+	if res := a.createBuffer(b.dev, &buf, nil, &b.readBuf); res != 0 {
+		return fmt.Errorf("vulkan: readback buffer: %d", res)
+	}
+	var req memoryRequirements
+	a.bufferMemoryReqs(b.dev, b.readBuf, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits,
+		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	if err != nil {
+		return err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &b.readMem); res != 0 {
+		return fmt.Errorf("vulkan: readback memory: %d", res)
+	}
+	if res := a.bindBufferMemory(b.dev, b.readBuf, b.readMem, 0); res != 0 {
+		return fmt.Errorf("vulkan: bind readback memory: %d", res)
+	}
+	if res := a.mapMemory(b.dev, b.readMem, 0, ^uint64(0), 0, &b.readPtr); res != 0 {
+		return fmt.Errorf("vulkan: map readback memory: %d", res)
+	}
+	return nil
+}
+
+// uploadVertices copies the frame's vertices into the mapped buffer,
+// reallocating it when the frame outgrows it.
+func (b *Backend) uploadVertices(data []byte) error {
+	if len(data) == 0 {
+		return nil
+	}
+	if len(data) > b.vboCap {
+		if err := b.createVertexBuffer(len(data)); err != nil {
+			return err
+		}
+	}
+	copy(unsafe.Slice((*byte)(b.vboPtr), b.vboCap), data)
+	return nil
+}
+
+// createVertexBuffer replaces the mapped vertex buffer with a bigger one.
+func (b *Backend) createVertexBuffer(size int) error {
+	a := b.api
+	if b.vbo != 0 {
+		a.destroyBuffer(b.dev, b.vbo, nil)
+		b.vbo = 0
+	}
+	if b.vboMem != 0 {
+		if b.vboPtr != nil {
+			a.unmapMemory(b.dev, b.vboMem)
+			b.vboPtr = nil
+		}
+		a.freeMemory(b.dev, b.vboMem, nil)
+		b.vboMem = 0
+	}
+	buf := bufferCreateInfo{
+		SType:       stBufferCreateInfo,
+		Size:        uint64(size),
+		Usage:       vkBufferUsageVertex,
+		SharingMode: vkSharingModeExclusive,
+	}
+	if res := a.createBuffer(b.dev, &buf, nil, &b.vbo); res != 0 {
+		return fmt.Errorf("vulkan: vertex buffer: %d", res)
+	}
+	var req memoryRequirements
+	a.bufferMemoryReqs(b.dev, b.vbo, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits,
+		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	if err != nil {
+		return err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &b.vboMem); res != 0 {
+		return fmt.Errorf("vulkan: vertex memory: %d", res)
+	}
+	if res := a.bindBufferMemory(b.dev, b.vbo, b.vboMem, 0); res != 0 {
+		return fmt.Errorf("vulkan: bind vertex memory: %d", res)
+	}
+	if res := a.mapMemory(b.dev, b.vboMem, 0, ^uint64(0), 0, &b.vboPtr); res != 0 {
+		return fmt.Errorf("vulkan: map vertex memory: %d", res)
+	}
+	b.vboCap = int(req.Size)
+	return nil
+}
+
+// memoryType picks a memory type with all required property flags.
+func (b *Backend) memoryType(bits, props uint32) (uint32, error) {
+	for i := 0; i < int(b.memProp.MemoryTypeCount); i++ {
+		t := b.memProp.MemoryTypes[i]
+		if bits&(1<<uint(i)) != 0 && t.PropertyFlags&props == props {
+			return uint32(i), nil
+		}
+	}
+	return 0, ErrNoMemory
+}
+
+// newTexture creates a sampled image, its view and descriptor set.
+func (b *Backend) newTexture(w, h int, nearest bool) (*texture, error) {
+	a := b.api
+	t := &texture{w: w, h: h, layout: vkImageLayoutUndefined}
+	img := imageCreateInfo{
+		SType:         stImageCreateInfo,
+		ImageType:     vkImageType2D,
+		Format:        vkFormatRGBA8UNorm,
+		Extent:        extent3D{uint32(w), uint32(h), 1},
+		MipLevels:     1,
+		ArrayLayers:   1,
+		Samples:       vkSampleCount1,
+		Tiling:        vkImageTilingOptimal,
+		Usage:         vkImageUsageSampled | vkImageUsageTransferDst,
+		SharingMode:   vkSharingModeExclusive,
+		InitialLayout: vkImageLayoutUndefined,
+	}
+	if res := a.createImage(b.dev, &img, nil, &t.image); res != 0 {
+		return nil, fmt.Errorf("vulkan: texture image: %d", res)
+	}
+	var req memoryRequirements
+	a.imageMemoryReqs(b.dev, t.image, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
+	if err != nil {
+		a.destroyImage(b.dev, t.image, nil)
+		return nil, err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &t.mem); res != 0 {
+		a.destroyImage(b.dev, t.image, nil)
+		return nil, fmt.Errorf("vulkan: texture memory: %d", res)
+	}
+	if res := a.bindImageMemory(b.dev, t.image, t.mem, 0); res != 0 {
+		return nil, fmt.Errorf("vulkan: bind texture memory: %d", res)
+	}
+	view := imageViewCreateInfo{
+		SType:    stImageViewCreateInfo,
+		Image:    t.image,
+		ViewType: vkImageViewType2D,
+		Format:   vkFormatRGBA8UNorm,
+		SubresourceRange: imageSubresourceRange{
+			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
+		},
+	}
+	if res := a.createImageView(b.dev, &view, nil, &t.view); res != 0 {
+		return nil, fmt.Errorf("vulkan: texture view: %d", res)
+	}
+	samp := b.samplers[0]
+	if !nearest {
+		samp = b.samplers[1]
+	}
+	layout := b.descLayout
+	ds := descriptorSetAllocateInfo{
+		SType:              stDescriptorSetAllocateInfo,
+		DescriptorPool:     b.descPool,
+		DescriptorSetCount: 1,
+		PSetLayouts:        &layout,
+	}
+	if res := a.allocateDescSets(b.dev, &ds, &t.set); res != 0 {
+		return nil, fmt.Errorf("vulkan: descriptor set: %d", res)
+	}
+	info := descriptorImageInfo{
+		Sampler: samp, ImageView: t.view, ImageLayout: vkImageLayoutShaderReadOnly,
+	}
+	write := writeDescriptorSet{
+		SType:           stWriteDescriptorSet,
+		DstSet:          t.set,
+		DstBinding:      0,
+		DescriptorCount: 1,
+		DescriptorType:  vkDescriptorTypeCombinedImageSampler,
+		PImageInfo:      &info,
+	}
+	a.updateDescSets(b.dev, 1, &write, 0, nil)
+	return t, nil
+}
+
+// destroyTexture releases a cached texture; its slot can be reused.
+func (b *Backend) destroyTexture(t *texture) {
+	a := b.api
+	if t.set != 0 {
+		a.freeDescSets(b.dev, b.descPool, 1, &t.set)
+	}
+	if t.view != 0 {
+		a.destroyImageView(b.dev, t.view, nil)
+	}
+	if t.image != 0 {
+		a.destroyImage(b.dev, t.image, nil)
+	}
+	if t.mem != 0 {
+		a.freeMemory(b.dev, t.mem, nil)
+	}
+}
+
+// markDirty queues rows for upload at the next EndFrame.
+func (b *Backend) markDirty(t *texture, data []byte) {
+	if len(data) < t.w*t.h*4 {
+		return
+	}
+	t.dirty = append(t.dirty[:0], data...)
+}
+
+// recordUploads copies every dirty texture through one pre-sized staging
+// buffer, transitioning each image to shader-read layout. The buffer is
+// sized before recording: freeing it mid-record would dangle the copies.
+func (b *Backend) recordUploads() {
+	a := b.api
+	all := make([]*texture, 0, len(b.textures)+1)
+	if b.blank != nil {
+		all = append(all, b.blank)
+	}
+	all = append(all, b.textures...)
+	type upload struct {
+		t   *texture
+		off int
+	}
+	var jobs []upload
+	total := 0
+	for _, t := range all {
+		if t == nil || len(t.dirty) == 0 {
+			continue
+		}
+		jobs = append(jobs, upload{t, total})
+		total += len(t.dirty)
+	}
+	if total == 0 {
+		return
+	}
+	if err := b.ensureStaging(total); err != nil {
+		b.err = err
+		return
+	}
+	staged := unsafe.Slice((*byte)(b.stagingPtr), b.stagingCap)
+	for _, j := range jobs {
+		copy(staged[j.off:], j.t.dirty)
+	}
+	for _, j := range jobs {
+		t := j.t
+		barrier := b.imageBarrier(t.image, t.layout, vkImageLayoutTransferDst)
+		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+			0, 0, nil, 0, nil, 1, &barrier)
+		region := bufferImageCopy{
+			SType:            stBufferImageCopy2,
+			BufferOffset:     uint64(j.off),
+			ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
+			ImageExtent:      extent3D{uint32(t.w), uint32(t.h), 1},
+		}
+		copyInfo := copyBufferToImageInfo2{
+			SType:          stCopyBufferToImageInfo2,
+			SrcBuffer:      b.staging,
+			DstImage:       t.image,
+			DstImageLayout: vkImageLayoutTransferDst,
+			RegionCount:    1,
+			PRegions:       &region,
+		}
+		a.cmdCopyBufferToImage2(b.cmd, &copyInfo)
+		barrier = b.imageBarrier(t.image, vkImageLayoutTransferDst, vkImageLayoutShaderReadOnly)
+		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+			0, 0, nil, 0, nil, 1, &barrier)
+		t.layout = vkImageLayoutShaderReadOnly
+		t.dirty = t.dirty[:0]
+	}
+}
+
+// ensureStaging grows the mapped staging buffer to at least size bytes.
+func (b *Backend) ensureStaging(size int) error {
+	if size <= b.stagingCap {
+		return nil
+	}
+	a := b.api
+	if b.staging != 0 {
+		a.destroyBuffer(b.dev, b.staging, nil)
+		b.staging = 0
+	}
+	if b.stagingMem != 0 {
+		if b.stagingPtr != nil {
+			a.unmapMemory(b.dev, b.stagingMem)
+			b.stagingPtr = nil
+		}
+		a.freeMemory(b.dev, b.stagingMem, nil)
+		b.stagingMem = 0
+	}
+	buf := bufferCreateInfo{
+		SType:       stBufferCreateInfo,
+		Size:        uint64(size),
+		Usage:       vkBufferUsageTransferSrc,
+		SharingMode: vkSharingModeExclusive,
+	}
+	if res := a.createBuffer(b.dev, &buf, nil, &b.staging); res != 0 {
+		return fmt.Errorf("vulkan: staging buffer: %d", res)
+	}
+	var req memoryRequirements
+	a.bufferMemoryReqs(b.dev, b.staging, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits,
+		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	if err != nil {
+		return err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &b.stagingMem); res != 0 {
+		return fmt.Errorf("vulkan: staging memory: %d", res)
+	}
+	if res := a.bindBufferMemory(b.dev, b.staging, b.stagingMem, 0); res != 0 {
+		return fmt.Errorf("vulkan: bind staging memory: %d", res)
+	}
+	if res := a.mapMemory(b.dev, b.stagingMem, 0, ^uint64(0), 0, &b.stagingPtr); res != 0 {
+		return fmt.Errorf("vulkan: map staging memory: %d", res)
+	}
+	b.stagingCap = int(req.Size)
+	return nil
+}
+
+// imageBarrier builds a layout transition with the coarse all-commands scope.
+func (b *Backend) imageBarrier(image uint64, from, to uint32) imageMemoryBarrier {
+	return imageMemoryBarrier{
+		SType:         stImageMemoryBarrier,
+		SrcAccessMask: vkAccessMemoryWrite,
+		DstAccessMask: vkAccessMemoryRead | vkAccessMemoryWrite,
+		OldLayout:     from,
+		NewLayout:     to,
+		Image:         image,
+		SubresourceRange: imageSubresourceRange{
+			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
+		},
+	}
+}
+
+// drawImage uploads a pixmap by content key and draws its quad.
+func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32,
+	alpha float32, flags int) {
+	if b.closed || b.err != nil || img == nil || img.W <= 0 || img.H <= 0 ||
+		!(alpha > 0) || w == 0 || h == 0 {
+		return
+	}
+	slot := b.imageSlot(img, flags)
+	if slot < 0 {
+		return
+	}
+	c := [4]float32{1, 1, 1, alpha}
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
+}
+
+// imageSlot returns the cached draw slot of a pixmap, uploading it when
+// new or volatile.
+func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
+	volatile := img.Key == 0
+	nearest := flags&gpu.ImageNearest != 0
+	k := imageKey{w: img.W, h: img.H, format: img.Format, nearest: nearest}
+	if volatile {
+		k.ptr = pixmapPtr(img)
+	} else {
+		k.key = img.Key
+	}
+	if i, ok := b.images[k]; ok {
+		t := b.textures[i]
+		if t != nil && volatile {
+			if data := pixmapRGBA(img); data != nil {
+				b.markDirty(t, data)
+			}
+		}
+		return i
+	}
+	data := pixmapRGBA(img)
+	if data == nil {
+		return -1
+	}
+	t, err := b.newTexture(img.W, img.H, nearest)
+	if err != nil {
+		b.err = err
+		return -1
+	}
+	b.markDirty(t, data)
+	slot := b.addTexture(t)
+	b.images[k] = slot
+	b.imageKeys = append(b.imageKeys, k)
+	if len(b.imageKeys) > b.maxTex {
+		b.evictImage()
+	}
+	return slot
+}
+
+// addTexture records a texture and returns its draw slot.
+func (b *Backend) addTexture(t *texture) int {
+	if n := len(b.freeSlots); n > 0 {
+		s := b.freeSlots[n-1]
+		b.freeSlots = b.freeSlots[:n-1]
+		b.textures[s] = t
+		return s
+	}
+	b.textures = append(b.textures, t)
+	return len(b.textures) - 1
+}
+
+// evictImage drops the oldest cached pixmap after the frame that may still
+// reference it has finished.
+func (b *Backend) evictImage() {
+	if len(b.imageKeys) == 0 {
+		return
+	}
+	k := b.imageKeys[0]
+	b.imageKeys = b.imageKeys[1:]
+	i, ok := b.images[k]
+	if !ok {
+		return
+	}
+	delete(b.images, k)
+	if t := b.textures[i]; t != nil {
+		b.textures[i] = nil
+		b.pending = append(b.pending, t)
+		b.freeNext = append(b.freeNext, i)
+	}
+}
+
+// pixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
+// converting NV12 on the CPU exactly as drawing does.
+func pixmapRGBA(img *gpu.Pixmap) []byte {
+	if img == nil || img.W <= 0 || img.H <= 0 {
+		return nil
+	}
+	n := img.W * img.H
+	if img.Format == gpu.PixmapARGB {
+		if len(img.PX) < n {
+			return nil
+		}
+	} else if len(img.NV12) < n*3/2 {
+		return nil
+	}
+	words := make([]uint32, n)
+	gpu.PixmapRead(img, 0, img.H, words)
+	out := make([]byte, n*4)
+	for i, v := range words {
+		out[4*i+0] = byte(v >> 16)
+		out[4*i+1] = byte(v >> 8)
+		out[4*i+2] = byte(v)
+		out[4*i+3] = byte(v >> 24)
+	}
+	return out
+}
+
+// pixmapPtr is the pixel slice identity for an uncached pixmap.
+func pixmapPtr(img *gpu.Pixmap) uintptr {
+	if len(img.PX) > 0 {
+		return uintptr(unsafe.Pointer(unsafe.SliceData(img.PX)))
+	}
+	if len(img.NV12) > 0 {
+		return uintptr(unsafe.Pointer(unsafe.SliceData(img.NV12)))
+	}
+	return 0
+}
+
+// imageUV maps a source pixel rect of a w x h pixmap to normalized texture
+// coordinates; a nil or empty rect is the whole image.
+func imageUV(w, h int, src *[4]float32) [4]float32 {
+	whole := [4]float32{0, 0, 1, 1}
+	if w <= 0 || h <= 0 || src == nil {
+		return whole
+	}
+	sx := min(max(src[0], 0), float32(w))
+	sy := min(max(src[1], 0), float32(h))
+	sw := min(max(src[2], 0), float32(w)-sx)
+	sh := min(max(src[3], 0), float32(h)-sy)
+	if sw <= 0 || sh <= 0 {
+		return whole
+	}
+	return [4]float32{
+		sx / float32(w), sy / float32(h),
+		(sx + sw) / float32(w), (sy + sh) / float32(h),
+	}
+}
+
+// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,
+// matching Raster.Pixels in its default opaque mode.
+func (b *Backend) ReadFrame(dst []uint32) error {
+	if b.fw <= 0 || b.fh <= 0 {
+		return ErrNoFrame
+	}
+	if len(dst) < b.fw*b.fh {
+		return ErrShortBuffer
+	}
+	if b.err != nil {
+		return b.err
+	}
+	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
+	for i, v := range raw {
+		// RGBA8 bytes pack as 0xAABBGGRR; frames are 0xAARRGGBB.
+		dst[i] = v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
+	}
+	return nil
+}
+
+// Close releases every Vulkan object and turns the Sink into a no-op.
+func (b *Backend) Close() { b.dispose() }
+
+// dispose frees the device and instance; safe to call twice.
+func (b *Backend) dispose() {
+	if b.closed {
+		return
+	}
+	b.closed = true
+	a := b.api
+	if a == nil {
+		return
+	}
+	if b.dev != 0 && a.deviceReady {
+		a.deviceWaitIdle(b.dev)
+	}
+	if !a.deviceReady {
+		if b.inst != 0 && a.instanceReady {
+			a.destroyInstance(b.inst, nil)
+		}
+		if b.lib != 0 {
+			purego.Dlclose(b.lib)
+			b.lib = 0
+		}
+		return
+	}
+	for _, t := range b.textures {
+		if t != nil {
+			b.destroyTexture(t)
+		}
+	}
+	if b.blank != nil {
+		b.destroyTexture(b.blank)
+	}
+	b.destroyTarget()
+	if b.vbo != 0 {
+		a.destroyBuffer(b.dev, b.vbo, nil)
+	}
+	if b.vboMem != 0 {
+		if b.vboPtr != nil {
+			a.unmapMemory(b.dev, b.vboMem)
+		}
+		a.freeMemory(b.dev, b.vboMem, nil)
+	}
+	if b.staging != 0 {
+		a.destroyBuffer(b.dev, b.staging, nil)
+	}
+	if b.stagingMem != 0 {
+		if b.stagingPtr != nil {
+			a.unmapMemory(b.dev, b.stagingMem)
+		}
+		a.freeMemory(b.dev, b.stagingMem, nil)
+	}
+	if b.fence != 0 {
+		a.destroyFence(b.dev, b.fence, nil)
+	}
+	if b.cmdPool != 0 {
+		a.destroyCommandPool(b.dev, b.cmdPool, nil)
+	}
+	if b.pipeline != 0 {
+		a.destroyPipeline(b.dev, b.pipeline, nil)
+	}
+	if b.layout != 0 {
+		a.destroyPipelineLayout(b.dev, b.layout, nil)
+	}
+	if b.descPool != 0 {
+		a.destroyDescPool(b.dev, b.descPool, nil)
+	}
+	if b.descLayout != 0 {
+		a.destroyDescSetLayout(b.dev, b.descLayout, nil)
+	}
+	for _, s := range b.samplers {
+		if s != 0 {
+			a.destroySampler(b.dev, s, nil)
+		}
+	}
+	if b.renderPass != 0 {
+		a.destroyRenderPass(b.dev, b.renderPass, nil)
+	}
+	if b.dev != 0 {
+		a.destroyDevice(b.dev, nil)
+		b.dev = 0
+	}
+	if b.inst != 0 {
+		a.destroyInstance(b.inst, nil)
+		b.inst = 0
+	}
+	if b.lib != 0 {
+		purego.Dlclose(b.lib)
+		b.lib = 0
+	}
+	b.textures = nil
+	b.images = nil
+	b.sink = gpu.Sink{}
+}
+
+// destroyTarget frees the offscreen image, view, framebuffer and readback.
+func (b *Backend) destroyTarget() {
+	a := b.api
+	if b.fb != 0 {
+		a.destroyFramebuffer(b.dev, b.fb, nil)
+		b.fb = 0
+	}
+	if b.imageView != 0 {
+		a.destroyImageView(b.dev, b.imageView, nil)
+		b.imageView = 0
+	}
+	if b.image != 0 {
+		a.destroyImage(b.dev, b.image, nil)
+		b.image = 0
+	}
+	if b.imageMem != 0 {
+		a.freeMemory(b.dev, b.imageMem, nil)
+		b.imageMem = 0
+	}
+	if b.readBuf != 0 {
+		a.destroyBuffer(b.dev, b.readBuf, nil)
+		b.readBuf = 0
+	}
+	if b.readMem != 0 {
+		if b.readPtr != nil {
+			a.unmapMemory(b.dev, b.readMem)
+			b.readPtr = nil
+		}
+		a.freeMemory(b.dev, b.readMem, nil)
+		b.readMem = 0
+	}
+	b.fw, b.fh = 0, 0
+}
+
+// bytesToString trims a fixed C string buffer.
+func bytesToString(b []byte) string {
+	for i, c := range b {
+		if c == 0 {
+			return string(b[:i])
+		}
+	}
+	return string(b)
+}

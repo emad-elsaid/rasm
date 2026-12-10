@@ -1,0 +1,338 @@
+//go:build linux && !js
+
+// Headless parity against the software raster; skips with the loader
+// diagnostic when no Vulkan device is present. The size test pins the
+// struct ABI that the purego calls depend on.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package vulkan
+
+import (
+	"fmt"
+	"testing"
+	"unsafe"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
+
+const (
+	parityW = 64
+	parityH = 64
+)
+
+// parityScene is the shared input: flat and gradient triangles, a point, a
+// line and two nearest-scaled pixmaps.
+func parityScene(s *gpu.Sink) {
+	s.BeginFrame(parityW, parityH)
+	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+
+	flat := [][2]float32{{6, 6}, {40, 6}, {6, 40}}
+	red := [4]float32{1, 0, 0, 1}
+	s.Triangles(flat, [][4]float32{red, red, red})
+
+	grad := [][2]float32{{40, 6}, {58, 6}, {58, 24}}
+	s.Triangles(grad, [][4]float32{
+		{0, 0, 1, 1}, {0, 1, 0, 1}, {1, 0, 1, 1},
+	})
+
+	s.Points([][2]float32{{18, 18}}, [][4]float32{{1, 1, 0, 1}}, 6)
+
+	s.Lines([][2]float32{{6, 48}, {58, 48}},
+		[][4]float32{{0, 1, 0, 1}, {0, 1, 0, 1}})
+
+	img := &gpu.Pixmap{W: 2, H: 2, PX: []uint32{
+		0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF,
+	}}
+	s.Image(30, 36, 8, 8, img, nil, 1, gpu.ImageNearest)
+	s.Image(40, 38, 8, 8, img, nil, 0.5, gpu.ImageNearest)
+
+	s.EndFrame()
+}
+
+// TestHeadlessParity renders one scene both ways and compares pixels.
+func TestHeadlessParity(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	t.Logf("headless Vulkan: %s", back.Info())
+	require.True(t, back.Capabilities().Triangles)
+	require.True(t, back.Capabilities().Lines)
+	require.True(t, back.Capabilities().Points)
+	require.False(t, back.Capabilities().Text, "text stays on the software path")
+
+	parityScene(back.Sink())
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+	fw, fh := back.FrameSize()
+	require.Equal(t, parityW, fw)
+	require.Equal(t, parityH, fh)
+
+	ref := gpu.NewRaster(parityW, parityH)
+	parityScene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	// Vulkan renders without MSAA, so edges are hard; compare interiors.
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)*6/10, "too few edge-free pixels to compare")
+	require.LessOrEqual(t, strictMax, 4, "edge-free pixels must match the software raster")
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("mean channel diff %.4f, %d/%d pixels over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.2, "mean RGB difference against the software raster")
+	require.Less(t, float64(bad)/float64(len(got)), 0.08,
+		"share of pixels whose worst channel differs by more than 24")
+
+	probes := []struct {
+		name string
+		x, y int
+	}{
+		{"flat triangle", 12, 12},
+		{"gradient interior", 56, 8},
+		{"background", 2, 62},
+		{"image red block", 32, 38},
+		{"image green block", 35, 38},
+		{"image blue block", 32, 42},
+		{"image half alpha", 42, 40},
+	}
+	for _, p := range probes {
+		gotRGB := got[p.y*parityW+p.x] & 0xFFFFFF
+		wantRGB := want[p.y*parityW+p.x] & 0xFFFFFF
+		what := fmt.Sprintf("%s at (%d,%d): vk=#%06X sw=#%06X", p.name, p.x, p.y, gotRGB, wantRGB)
+		require.InDelta(t, int(wantRGB>>16&0xFF), int(gotRGB>>16&0xFF), 4, what+" red")
+		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
+		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
+	}
+
+	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
+	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
+	require.Greater(t, countGreen(got), 30, "line coverage")
+	require.Greater(t, countGreen(want), 30, "line reference coverage")
+
+	vkY, vkN := lineCentroid(got, parityW, 44, 52, 10, 54)
+	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
+	t.Logf("line centroid vk=%.2f (%d px) sw=%.2f (%d px)", vkY, vkN, swY, swN)
+	require.Greater(t, vkN, 30)
+	require.Greater(t, swN, 30)
+	require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
+}
+
+// TestFramesResize renders frames of different sizes through one backend:
+// the target, readback buffer and command buffer are recreated and reused.
+func TestFramesResize(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+
+	for _, size := range [][2]int{{16, 16}, {64, 32}, {17, 9}} {
+		w, h := size[0], size[1]
+		s := back.Sink()
+		s.BeginFrame(w, h)
+		s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
+		s.Triangles([][2]float32{{0, 0}, {float32(w), 0}, {0, float32(h)}},
+			[][4]float32{{1, 0, 0, 1}, {1, 0, 0, 1}, {1, 0, 0, 1}})
+		s.EndFrame()
+		fw, fh := back.FrameSize()
+		require.Equal(t, w, fw)
+		require.Equal(t, h, fh)
+		px := make([]uint32, w*h)
+		require.NoError(t, back.ReadFrame(px))
+		require.Equal(t, uint32(0x0000FF), px[(h-1)*w+w-1]&0xFFFFFF, "blue background at %dx%d", w, h)
+		require.Equal(t, uint32(0xFF0000), px[(h/4)*w+w/4]&0xFFFFFF, "red triangle at %dx%d", w, h)
+	}
+}
+
+// TestStructSizes pins the ABI of every struct passed to the driver. A
+// mismatch means purego would hand Vulkan a differently laid out buffer.
+func TestStructSizes(t *testing.T) {
+	cases := []struct {
+		name string
+		got  uintptr
+		want uintptr
+	}{
+		{"VkApplicationInfo", unsafe.Sizeof(applicationInfo{}), 48},
+		{"VkInstanceCreateInfo", unsafe.Sizeof(instanceCreateInfo{}), 64},
+		{"VkExtensionProperties", unsafe.Sizeof(extensionProperties{}), 260},
+		{"VkPhysicalDeviceProperties", unsafe.Sizeof(physicalDeviceProperties{}), 832},
+		{"VkQueueFamilyProperties", unsafe.Sizeof(queueFamilyProperties{}), 24},
+		{"VkExtent3D", unsafe.Sizeof(extent3D{}), 12},
+		{"VkDeviceQueueCreateInfo", unsafe.Sizeof(deviceQueueCreateInfo{}), 40},
+		{"VkPhysicalDeviceFeatures", unsafe.Sizeof(physicalDeviceFeatures{}), 220},
+		{"VkDeviceCreateInfo", unsafe.Sizeof(deviceCreateInfo{}), 72},
+		{"VkMemoryType", unsafe.Sizeof(memoryType{}), 8},
+		{"VkMemoryHeap", unsafe.Sizeof(memoryHeap{}), 16},
+		{"VkPhysicalDeviceMemoryProperties", unsafe.Sizeof(physicalDeviceMemoryProperties{}), 520},
+		{"VkMemoryRequirements", unsafe.Sizeof(memoryRequirements{}), 24},
+		{"VkMemoryAllocateInfo", unsafe.Sizeof(memoryAllocateInfo{}), 32},
+		{"VkBufferCreateInfo", unsafe.Sizeof(bufferCreateInfo{}), 56},
+		{"VkImageCreateInfo", unsafe.Sizeof(imageCreateInfo{}), 88},
+		{"VkImageViewCreateInfo", unsafe.Sizeof(imageViewCreateInfo{}), 80},
+		{"VkShaderModuleCreateInfo", unsafe.Sizeof(shaderModuleCreateInfo{}), 40},
+		{"VkPipelineShaderStageCreateInfo", unsafe.Sizeof(pipelineShaderStageCreateInfo{}), 48},
+		{"VkVertexInputBindingDescription", unsafe.Sizeof(vertexInputBindingDescription{}), 12},
+		{"VkVertexInputAttributeDescription", unsafe.Sizeof(vertexInputAttributeDescription{}), 16},
+		{"VkPipelineVertexInputStateCreateInfo", unsafe.Sizeof(pipelineVertexInputStateCreateInfo{}), 48},
+		{"VkPipelineInputAssemblyStateCreateInfo", unsafe.Sizeof(pipelineInputAssemblyStateCreateInfo{}), 32},
+		{"VkViewport", unsafe.Sizeof(viewport{}), 24},
+		{"VkRect2D", unsafe.Sizeof(rect2D{}), 16},
+		{"VkPipelineViewportStateCreateInfo", unsafe.Sizeof(pipelineViewportStateCreateInfo{}), 48},
+		{"VkPipelineRasterizationStateCreateInfo", unsafe.Sizeof(pipelineRasterizationStateCreateInfo{}), 64},
+		{"VkPipelineMultisampleStateCreateInfo", unsafe.Sizeof(pipelineMultisampleStateCreateInfo{}), 48},
+		{"VkPipelineColorBlendAttachmentState", unsafe.Sizeof(pipelineColorBlendAttachmentState{}), 32},
+		{"VkPipelineColorBlendStateCreateInfo", unsafe.Sizeof(pipelineColorBlendStateCreateInfo{}), 56},
+		{"VkPipelineDynamicStateCreateInfo", unsafe.Sizeof(pipelineDynamicStateCreateInfo{}), 32},
+		{"VkPushConstantRange", unsafe.Sizeof(pushConstantRange{}), 12},
+		{"VkPipelineLayoutCreateInfo", unsafe.Sizeof(pipelineLayoutCreateInfo{}), 48},
+		{"VkGraphicsPipelineCreateInfo", unsafe.Sizeof(graphicsPipelineCreateInfo{}), 144},
+		{"VkAttachmentDescription", unsafe.Sizeof(attachmentDescription{}), 36},
+		{"VkAttachmentReference", unsafe.Sizeof(attachmentReference{}), 8},
+		{"VkSubpassDescription", unsafe.Sizeof(subpassDescription{}), 72},
+		{"VkSubpassDependency", unsafe.Sizeof(subpassDependency{}), 28},
+		{"VkRenderPassCreateInfo", unsafe.Sizeof(renderPassCreateInfo{}), 64},
+		{"VkFramebufferCreateInfo", unsafe.Sizeof(framebufferCreateInfo{}), 64},
+		{"VkClearValue", unsafe.Sizeof(clearValue{}), 16},
+		{"VkClearAttachment", unsafe.Sizeof(clearAttachment{}), 24},
+		{"VkClearRect", unsafe.Sizeof(clearRect{}), 24},
+		{"VkImageMemoryBarrier", unsafe.Sizeof(imageMemoryBarrier{}), 72},
+		{"VkBufferImageCopy", unsafe.Sizeof(bufferImageCopy{}), 72},
+		{"VkCommandPoolCreateInfo", unsafe.Sizeof(commandPoolCreateInfo{}), 24},
+		{"VkCommandBufferAllocateInfo", unsafe.Sizeof(commandBufferAllocateInfo{}), 32},
+		{"VkCommandBufferBeginInfo", unsafe.Sizeof(commandBufferBeginInfo{}), 32},
+		{"VkRenderPassBeginInfo", unsafe.Sizeof(renderPassBeginInfo{}), 64},
+		{"VkFenceCreateInfo", unsafe.Sizeof(fenceCreateInfo{}), 24},
+		{"VkSubmitInfo", unsafe.Sizeof(submitInfo{}), 72},
+		{"VkSamplerCreateInfo", unsafe.Sizeof(samplerCreateInfo{}), 80},
+		{"VkDescriptorSetLayoutBinding", unsafe.Sizeof(descriptorSetLayoutBinding{}), 24},
+		{"VkDescriptorSetLayoutCreateInfo", unsafe.Sizeof(descriptorSetLayoutCreateInfo{}), 32},
+		{"VkDescriptorPoolSize", unsafe.Sizeof(descriptorPoolSize{}), 8},
+		{"VkDescriptorPoolCreateInfo", unsafe.Sizeof(descriptorPoolCreateInfo{}), 40},
+		{"VkDescriptorSetAllocateInfo", unsafe.Sizeof(descriptorSetAllocateInfo{}), 40},
+		{"VkDescriptorImageInfo", unsafe.Sizeof(descriptorImageInfo{}), 24},
+		{"VkWriteDescriptorSet", unsafe.Sizeof(writeDescriptorSet{}), 64},
+		{"VkHeadlessSurfaceCreateInfoEXT", unsafe.Sizeof(headlessSurfaceCreateInfoEXT{}), 24},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			require.Equal(t, c.want, c.got, "%s size", c.name)
+		})
+	}
+}
+
+// compareNonEdge returns non-edge pixel count and worst channel diff.
+func compareNonEdge(a, b []uint32) (count, worst int) {
+	w := parityW
+	h := min(len(a), len(b)) / w
+	edge := func(px []uint32, x, y int) bool {
+		i := y*w + x
+		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+			nx, ny := x+d[0], y+d[1]
+			if nx < 0 || ny < 0 || nx >= w || ny >= h {
+				continue
+			}
+			j := ny*w + nx
+			for s := 0; s < 24; s += 8 {
+				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if edge(a, x, y) || edge(b, x, y) {
+				continue
+			}
+			i := y*w + x
+			count++
+			for s := 0; s < 24; s += 8 {
+				if d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF)); d > worst {
+					worst = d
+				}
+			}
+		}
+	}
+	return count, worst
+}
+
+// lineCentroid returns the green band's vertical center of mass in a box.
+func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
+	var sum float64
+	n := 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			v := px[y*w+x]
+			g := int(v >> 8 & 0xFF)
+			r := int(v >> 16 & 0xFF)
+			b := int(v & 0xFF)
+			if g > 128 && r < 32 && b < 32 {
+				sum += float64(y) + 0.5
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return 0, 0
+	}
+	return sum / float64(n), n
+}
+
+// frameDiff returns mean RGB diff and the count over 24 per channel.
+func frameDiff(a, b []uint32) (mean float64, bad int) {
+	n := min(len(a), len(b))
+	if n == 0 {
+		return 0, 0
+	}
+	var sum int64
+	for i := 0; i < n; i++ {
+		worst := 0
+		for s := 0; s < 24; s += 8 {
+			d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF))
+			sum += int64(d)
+			if d > worst {
+				worst = d
+			}
+		}
+		if worst > 24 {
+			bad++
+		}
+	}
+	return float64(sum) / float64(n*3), bad
+}
+
+// countNear counts pixels within tol on every channel of rgb.
+func countNear(px []uint32, rgb uint32, tol int) int {
+	n := 0
+	for _, v := range px {
+		if abs(int(v>>16&0xFF)-int(rgb>>16&0xFF)) <= tol &&
+			abs(int(v>>8&0xFF)-int(rgb>>8&0xFF)) <= tol &&
+			abs(int(v&0xFF)-int(rgb&0xFF)) <= tol {
+			n++
+		}
+	}
+	return n
+}
+
+// countGreen counts strongly green pixels.
+func countGreen(px []uint32) int {
+	n := 0
+	for _, v := range px {
+		if v>>8&0xFF > 128 && v>>16&0xFF < 32 && v&0xFF < 32 {
+			n++
+		}
+	}
+	return n
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
