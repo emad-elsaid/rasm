@@ -2,18 +2,18 @@
 
 ## `NewWindow` returns an error
 
-There is no usable X11 display. The error wraps the cause:
+There is no usable display or host. The error wraps the cause:
 
 ```go
-win, err := kit.NewWindow(ctx, "Title", 800, 600)
+win, err := kit.NewWindow("Title", ctx, 800, 600)
 if err != nil {
-	log.Fatal(err) // e.g. x11: connect: ...
+	log.Fatal(err) // e.g. x11: connect: ... or kit.ErrNoHost
 }
 ```
 
-Set `DISPLAY`, run inside an X session, or use headless rendering
-(`App.RenderRaster` / `Context.Render`). `kit.Supported()` is still the
-cheap pre-check.
+Set `DISPLAY`, start a Wayland session, import the `kit/host` bundle, or use
+headless rendering (`App.RenderRaster` / `Context.Render`). `kit.Supported()` is
+still the cheap pre-check.
 
 ## The window is blank
 

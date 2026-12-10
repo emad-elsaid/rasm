@@ -3,10 +3,10 @@
 Four objects explain almost everything:
 
 ```
-ui constructors          kit.Context              kit.Window
+ui constructors          kit.Context              kit.HostWindow
       |                       |                       |
       v                       v                       v
- *kit.Node tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  X11
+ *kit.Node tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  host
 ```
 
 ## The node tree
@@ -55,10 +55,12 @@ ctx := kit.NewContext(root)
 
 ## The window
 
-`kit.Window` is the X11 host. It owns a connection, a raster and a loop:
+`kit.HostWindow` is the platform host (`*x11.Window`, `*wayland.Window` or
+`*wasm.Window`, chosen by `kit/host`). It owns a connection, a raster and a
+loop:
 
 ```go
-win, err := kit.NewWindow(ctx, "Title", 800, 600)
+win, err := kit.NewWindow("Title", ctx, 800, 600)
 if err != nil {
 	panic(err) // e.g. no DISPLAY
 }

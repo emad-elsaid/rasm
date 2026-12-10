@@ -24,7 +24,7 @@ features:
   - title: Declarative Facade
     details: Build a tree with ui.Column, ui.Button, ui.TreeView and typed callbacks, or drop to kit for exact control.
   - title: Headless Rendering
-    details: Render any context into a gpu.Raster, assert pixels in tests, and present through the X11 host.
+    details: Render any context into a gpu.Raster, assert pixels in tests, and present through the native Wayland/X11 hosts or the WebGL, GL and Vulkan presenters.
   - title: Pixel Fidelity
     details: The raster follows the C renderer; widgets, spacing and damage tracking are ported from BUI.
   - title: GPL-3.0

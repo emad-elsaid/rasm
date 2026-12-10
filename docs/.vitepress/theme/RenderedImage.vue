@@ -7,6 +7,7 @@ const props = defineProps({
   name: { type: String, required: true },
   caption: { type: String, default: '' },
   aspect: { type: String, default: '16 / 10' },
+  static: { type: Boolean, default: false },
 })
 
 const { site } = useData()
@@ -29,6 +30,10 @@ function start() {
 }
 
 onMounted(() => {
+  if (props.static) {
+    state.value = 'static'
+    return
+  }
   if (!supported()) {
     state.value = 'none'
     return
@@ -57,7 +62,7 @@ onBeforeUnmount(() => {
 <template>
   <figure class="rendered-image">
     <canvas
-      v-if="state !== 'none'"
+      v-if="state !== 'none' && state !== 'static'"
       ref="canvasEl"
       class="example-canvas"
       :style="frameStyle"
@@ -70,7 +75,7 @@ onBeforeUnmount(() => {
         loading="lazy"
         @error="(event) => event.target.remove()"
       />
-      <p class="example-note">
+      <p v-if="state === 'none'" class="example-note">
         This browser cannot run WebAssembly, so the interactive example is
         unavailable. The static render is shown instead.
       </p>

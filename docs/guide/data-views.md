@@ -51,8 +51,12 @@ tile := ui.GridTileRect(grid, 1)
 
 ## File browser
 
-::: example file-browser
+::: example file-browser static
 :::
+
+This example is a static render: it seeds its sample folder through `os`, and
+the browser host has no filesystem, so the live WASM canvas would show an empty
+directory.
 
 Modes are `kit.FBModeOpen`, `kit.FBModeSave` and `kit.FBModeDirectory`.
 Filters are `"Label\tpattern ..."` entries. The component browses in place; for

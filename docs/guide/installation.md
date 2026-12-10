@@ -3,7 +3,8 @@
 ## Requirements
 
 - Go 1.27 or newer (the version in `go.mod`).
-- Linux with X11 for a real window.
+- Linux for a native window: X11/XWayland, or a Wayland compositor.
+- A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.
 - Headless rendering works on any OS: only `gpu` and `kit` are used.
 
@@ -13,14 +14,19 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the facade and the standard widget set:
+Then import the facade, the standard widget set and the host bundle:
 
 ```go
 import (
 	_ "github.com/emad-elsaid/bui-go/builtin"
+	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 ```
+
+`builtin` registers the widget plugins; `kit/host` installs the platform window
+factory. Applications that only render headlessly can omit `kit/host` and use
+`kit.NewHeadlessSurface` when they need a surface.
 
 ## Run the demos
 
@@ -32,14 +38,24 @@ go run ./cmd/uifull
 go run ./cmd/kitdemo
 ```
 
-`uidemo` and `uifull` open an X11 window. `kitdemo` renders headlessly and writes
-`/tmp/opencode/kit-demo.png`.
+`uidemo` and `uifull` open a platform window. `kitdemo` renders headlessly and
+writes `/tmp/opencode/kit-demo.png`.
 
-If you see `no X11 display`, set `DISPLAY`, or use a headless demo:
+If you see `no X11 display` or `no window host`, set `DISPLAY`, start a Wayland
+session, or use a headless demo:
 
 ```bash
 DISPLAY=:0 go run ./cmd/uidemo
+BUI_HOST=wayland go run ./cmd/uidemo
 ```
+
+## Choose a host or renderer
+
+`kit/host` prefers Wayland when the session has one and falls back to
+X11/XWayland. Force a host with `BUI_HOST=wayland` or `BUI_HOST=x11`. The
+software raster is the default renderer; opt into a native presenter with
+`BUI_GPU=gl` or `BUI_GPU=vulkan`. See [Hosts](/guide/hosts) and
+[Renderers](/guide/renderers).
 
 ## Build the documentation
 
@@ -67,4 +83,6 @@ go vet ./...
 ## Next
 
 - [Quick Start](/guide/quick-start)
+- [Hosts](/guide/hosts)
+- [Renderers](/guide/renderers)
 - [Mental Model](/guide/mental-model)

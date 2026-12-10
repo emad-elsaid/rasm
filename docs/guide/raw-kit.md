@@ -55,22 +55,34 @@ true draws everything; later calls draw only damaged rects.
 
 ## Open a window
 
+Import the host bundle once; it installs the window factory:
+
+```go
+import _ "github.com/emad-elsaid/bui-go/kit/host"
+```
+
+Then open a window with the context:
+
 ```go
 ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-win, err := kit.NewWindow(ctx, "kit demo", 480, 360)
+if !kit.Supported() {
+	panic("no window host") // e.g. no DISPLAY and no WAYLAND_DISPLAY
+}
+win, err := kit.NewWindow("kit demo", ctx, 480, 360)
 if err != nil {
-	panic(err) // e.g. no DISPLAY
+	panic(err)
 }
 defer win.Free()
 win.Show()
 win.Run()
 ```
 
-`Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded duration;
-`Window.RenderNow` renders once without entering the loop.
+`kit.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when no host bundle is
+registered. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
+duration; `Window.RenderNow` renders once without entering the loop.
 
 ## The host seam
 
@@ -90,8 +102,9 @@ type Host interface {
 }
 ```
 
-`*kit.Window` implements it. For tests or a custom loop, `kit.HostFuncs`
-adapts functions:
+The platform windows implement it through `kit.HostWindow`
+(`*x11.Window`, `*wayland.Window`, `*wasm.Window`). For tests or a custom loop,
+`kit.HostFuncs` adapts functions:
 
 ```go
 ctx.SetHost(kit.HostFuncs{
@@ -103,6 +116,20 @@ ctx.SetHost(kit.HostFuncs{
 
 `After` replaces the old timer ids: the host calls `f` later and `Timer.Stop`
 cancels it. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
+
+A custom host registers itself with the factory instead of importing a
+platform package into `kit`:
+
+```go
+kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+    return myWindow(title, ctx, w, h)
+})
+kit.SetWindowSupported(func() bool { return myDisplayAvailable() })
+```
+
+`kit.Supported()` reflects the factory and its probe. `kit.NewHeadlessSurface`
+implements `kit.Surface` when you need presentation without a window. See
+[Hosts](/guide/hosts) for the platform hosts and the `BUI_HOST` choice.
 
 ## Custom drawing
 
@@ -158,6 +185,63 @@ r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 `gpu.DecodeFrame` reads one frame of an animation; `gpu.Probe` reads a header
 without decoding pixels.
 
+## Use a renderer directly
+
+The raster is the default renderer. To send the same draw calls to another
+backend, attach its `gpu.Sink` to a source raster and render the context into
+that source. The sink sees the stream; the source raster is only a coordinate
+surface and is never filled.
+
+Software, as the reference, consumes the stream back into pixels:
+
+```go
+src := gpu.NewRaster(320, 200)
+dst := gpu.NewRaster(320, 200)
+
+ss := gpu.NewSoftwareSink(dst)
+src.AttachSink(ss.Sink())
+ctx.Render(src, 320, 200, true)
+src.DetachSink()
+```
+
+GL and Vulkan are opt-in native presenters; both are pure Go and require
+`linux`:
+
+```go
+import (
+    "github.com/emad-elsaid/bui-go/gpu"
+    "github.com/emad-elsaid/bui-go/gpu/backends/gl"
+)
+
+back, err := gl.New()
+if err != nil {
+    return // no EGL driver or display
+}
+defer back.Close()
+
+src := gpu.NewRaster(320, 200)
+src.SetFont(kit.FontFamily(), 0)
+src.AttachSink(back.Sink())
+ctx.Render(src, 320, 200, true)
+
+frame := make([]uint32, 320*200)
+err = back.ReadFrame(frame) // top-down 0x00RRGGBB
+```
+
+`vulkan.New()` has the same shape and requires Vulkan 1.3. For the X11 window
+path, let the host own the presenter instead of attaching manually:
+
+```bash
+BUI_GPU=gl go run ./cmd/uidemo
+BUI_GPU=vulkan go run ./cmd/uidemo
+```
+
+`win.SetGPU(true)` asks the same from code; `win.GPU()` reports the state. A
+window that already presents through a host must not have a second sink
+attached. `webgl.New(canvasID)` is the browser equivalent and needs
+`GOOS=js GOARCH=wasm`. See [Renderers](/guide/renderers) for capabilities,
+configs and the parity rules.
+
 ## Widget primitives
 
 The kit's drawing primitives are methods on the frame's renderer:
@@ -186,5 +270,7 @@ the theme colors and the unit-based rects.
 
 ## Next
 
+- [Hosts](/guide/hosts)
+- [Renderers](/guide/renderers)
 - [Examples Tour](/guide/examples)
 - [Porting Notes](/guide/porting)

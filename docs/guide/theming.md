@@ -121,7 +121,9 @@ kit.SetTextShadowStyle(1)
 ```
 
 Text shadows are used by widget labels and menus. The kit version is a simple
-offset; the GPU backend will eventually do the same.
+offset. The GL and Vulkan presenters reuse the same software text mask, so text
+stays on the CPU coverage path; the software raster remains the exact pixel
+reference.
 
 ## Next
 

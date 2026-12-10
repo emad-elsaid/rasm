@@ -75,7 +75,6 @@ Add one:
 package main
 
 import (
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
 )
@@ -88,16 +87,32 @@ func main() {
 }
 ```
 
-2. Render it:
+The `example` helper already blank-imports `builtin`; do not import it again in
+the example.
+
+2. Build the interactive player, or render just the PNG:
 
 ```bash
-go run ./cmd/docsexamples -only name
+go run ./cmd/docsexamples -only name        # docs/public/examples/name.wasm
+go run ./cmd/docsexamples -only name -png   # docs/public/examples/name.png
 ```
+
+`npm run examples` builds every wasm player; `npm run examples:png`
+regenerates every PNG. `npm run build` only bundles the files that already
+exist in `docs/public/examples/`.
 
 3. Add the directive to a page:
 
 ```md
 ::: example name
+:::
+```
+
+For an example that cannot work in the browser (host-only filesystem access,
+for instance), add `static` to show the committed PNG and skip the wasm player:
+
+```md
+::: example file-browser static
 :::
 ```
 
@@ -110,5 +125,4 @@ npm run build
 `example.Show` wraps the children in a padded app. `example.Run` runs or renders
 an app you built yourself. Both open the window when you run the program
 directly, and render the PNG when `BUI_DOCS_RENDER` is set. Images are
-committed, so regenerate them whenever an example changes. The generator also
-accepts no flags to rebuild every example.
+committed, so regenerate them whenever an example changes.

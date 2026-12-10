@@ -48,9 +48,16 @@ what changed. This is the basis of [headless testing](/guide/testing).
 
 ## Manual version
 
-If you do not want `App`, build the same thing yourself:
+If you do not want `App`, build the same thing yourself. Import the host bundle
+once so `kit.NewWindow` has a factory:
 
 ```go
+import (
+	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
 root := ui.Column(ui.StackOpts{},
 	ui.Label("Hello", ui.LabelOpts{}),
 )
@@ -58,14 +65,18 @@ ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-win, err := kit.NewWindow(ctx, "Hello", 420, 320)
+win, err := kit.NewWindow("Hello", ctx, 420, 320)
 if err != nil {
-	panic(err) // e.g. no DISPLAY
+	panic(err) // e.g. no DISPLAY and no WAYLAND_DISPLAY
 }
 defer win.Free()
 win.Show()
 win.Run()
 ```
+
+`kit/host` prefers Wayland and falls back to X11/XWayland; `BUI_HOST=wayland`
+or `BUI_HOST=x11` forces one. `BUI_GPU=gl` or `BUI_GPU=vulkan` opts into a
+native presenter. See [Hosts](/guide/hosts) and [Renderers](/guide/renderers).
 
 This is the form used by `cmd/uidemo`. See [Raw kit and gpu](/guide/raw-kit)
 for the lower-level version.

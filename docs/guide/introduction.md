@@ -14,7 +14,10 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
   fields, menus, a node editor and Blender's screen/area system.
 - A `kit.Context` that lays the tree out, handles input and tracks damage.
 - A CPU raster (`gpu.Raster`) that draws the same widgets as the C version.
-- An X11 window host (`kit.Window`) that presents the raster and delivers events.
+- Native window hosts (`kit/host/x11`, `kit/host/wayland`, `kit/host/wasm`)
+  that present the raster and deliver events.
+- GPU presenters (`gpu/backends/gl`, `gpu/backends/vulkan`,
+  `gpu/backends/webgl`); software remains the pixel reference.
 - A declarative facade (`ui`) with constructors and typed callbacks.
 - Headless rendering: no display is needed to render, test or export a frame.
 
@@ -35,15 +38,16 @@ for custom drawing.
 
 - It is not a browser or HTML UI toolkit. `NFHTML` widgets use Blender's look.
 - It is not cgo. The library builds with the standard Go toolchain.
-- The GPU backend is a seam, not a complete renderer yet. The CPU raster is the
-  reference.
-- Wayland is not native; XWayland works. Windows and macOS hosts are future work.
+- The GPU presenters are opt-in; the CPU raster is the reference.
+- Wayland and X11/XWayland are native on Linux. Windows and macOS hosts are
+  future work.
 
 ## Status
 
-The raster, text stack, widget kit, input rules, X11 host and `ui` facade are
-implemented. `ARCHITECTURE.md` tracks the per-file port and the deliberate
-deviations. The upstream C source is the authority when in doubt.
+The raster, text stack, widget kit, input rules, X11 and Wayland hosts, the
+browser host and the `ui` facade are implemented. `ARCHITECTURE.md` tracks the
+per-file port and the deliberate deviations. The upstream C source is the
+authority when in doubt.
 
 ## License
 

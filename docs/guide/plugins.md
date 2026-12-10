@@ -37,6 +37,38 @@ The standard widget plugins register there when the application imports
 `github.com/emad-elsaid/bui-go/builtin`. A plugin that wants isolation registers
 in its own registry and passes that registry to its constructors.
 
+## Built-in bundle
+
+`builtin` is the single wiring point for the standard widget set:
+
+```go
+import (
+	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/ui"
+)
+```
+
+It imports, for their registration side effects, `kit/widgets/image`,
+`kit/widgets/leaf`, `kit/widgets/meter`, `kit/widgets/number`,
+`kit/widgets/picker`, `kit/widgets/text`, `kit/widgets/textarea` and
+`kit/widgets/video`. Import it once in the application or test binary; demos
+and `_test` packages are the other legitimate wiring points.
+
+## Plugin types
+
+The same registry/factory pattern covers three kinds of extension:
+
+| Type | Contract | Wiring |
+|---|---|---|
+| Widget | `kit.Behaviour` plus the hooks in `kit/behaviour.go` | `kit.Registry.Register`, usually from the plugin's `init` |
+| Host | `kit.HostWindow` (or `kit.Surface`) | `kit.SetWindowFactory` and `kit.SetWindowSupported` from a host bundle |
+| Renderer/backend | `gpu.Backend`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
+
+Widgets live under `kit/widgets/*`; hosts under `kit/host/*`; renderers under
+`gpu/backends/*`. Only widgets are registered by class name. A host registers a
+constructor for the process, and a renderer is attached to a raster by the
+host or application.
+
 Replacing a class only affects nodes created afterward; existing nodes keep the
 `*Class` they were built with. Classes that `kit` constructs by pointer only are
 never visible through a registry.
@@ -44,10 +76,11 @@ never visible through a registry.
 ## Boundaries
 
 A widget plugin package may import `kit` (and `gpu` through `kit.Renderer`).
-Production `kit` and `ui` packages never import a plugin. Applications and
-`_test` packages are the only wiring point: import
-`github.com/emad-elsaid/bui-go/builtin` once for the standard set, or import
-selected plugin packages directly. Nothing registers implicitly.
+Production `kit`, `ui` and `ui/core` import zero widget plugins; no package
+under `kit` imports `kit/widgets/*`. Applications and `_test` packages are the
+only wiring point: import `github.com/emad-elsaid/bui-go/builtin` once for the
+standard set, or import selected plugin packages directly. Nothing registers
+implicitly.
 
 ```go
 import (
@@ -104,8 +137,9 @@ use a clone of the default for partial replacements. `ui.App.Registry` and
 implement it. Text and images travel through the same Sink callbacks, so a
 backend advertises them in `Capabilities`.
 
-`kit.Surface` is the presentation contract; `kit.Window` and
-`kit.NewHeadlessSurface` implement it. `kit.Picker` is the process default for
+`kit.Surface` is the presentation contract; `kit.NewHeadlessSurface` and the
+platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
+it. `kit.Picker` is the process default for
 file dialogs; `Context.Picker` and `AppOpts.Picker` override it per app.
 `Context.A11y`/`AppOpts.A11y` is the accessibility bridge published by
 `Context.PublishA11y` after each rendered frame. `kit.NewEventKind` allocates a
@@ -128,3 +162,9 @@ kind for a plugin event.
   `ui: class "..." missing from registry: import github.com/emad-elsaid/bui-go/builtin or register the plugin`;
   clone the default registry for partial replacements.
 - Plugin event kinds, theme tokens and icons do not have per-app registries yet.
+
+## Next
+
+- [Architecture](/guide/architecture)
+- [Hosts](/guide/hosts)
+- [Renderers](/guide/renderers)
