@@ -146,6 +146,7 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 
 	// without a host callback the kit dialog runs; headless it is a no-op
 	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
 	plain := PathField("", "/tmp/keep", PathFieldOpts{Directory: true})
 	PathFieldBrowse(plain)
 	require.Equal(t, "/tmp/keep", PathFieldValue(plain))
