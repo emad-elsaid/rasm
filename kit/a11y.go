@@ -455,7 +455,9 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 		}
 		r.Flags |= A11yEditable
 	} else if role == RoleSpinButton || role == RoleSlider {
-		r.Value = BKNumberDisplay(n)
+		if s, ok := n.Class.GetStr(n, "display"); ok {
+			r.Value = s
+		}
 	} else if n.Class.CanToText() && (role == RoleComboBox || role == RoleColorWell) {
 		if s, ok := n.Class.ToText(n); ok {
 			r.Value = s

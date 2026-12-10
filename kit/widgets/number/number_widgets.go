@@ -4,23 +4,23 @@
 // number text helpers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package number
 
 import (
 	"math"
 	"strconv"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/core"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- the value text ----------------------------------------------------
 
 // numberText is number_text: the plain text, or the unit form with the
 // trailing zeros stripped.
-func numberText(n *Node) string {
-	buf := FormatNumber(n, n.Value)
-	if n.Suffix != "" && n.Flags&NFInteger == 0 {
+func numberText(n *kit.Node) string {
+	buf := kit.FormatNumber(n, n.Value)
+	if n.Suffix != "" && n.Flags&kit.NFInteger == 0 {
 		// BKE_unit_value_as_string: up to five decimals, zeros stripped
 		prec := n.Precision
 		if prec < 5 {
@@ -39,7 +39,7 @@ func numberText(n *Node) string {
 }
 
 // BKNumberDisplay is bk_number_display: the value text as drawn.
-func BKNumberDisplay(n *Node) string {
+func BKNumberDisplay(n *kit.Node) string {
 	if !isNumber(n) {
 		return ""
 	}
@@ -47,36 +47,22 @@ func BKNumberDisplay(n *Node) string {
 }
 
 // isNumber is is_number.
-func isNumber(n *Node) bool {
-	return n.Class.Has(CapNumberInput) || n.Class.Has(CapSliderInput)
+func isNumber(n *kit.Node) bool {
+	return n.Class.Has(kit.CapNumberInput) || n.Class.Has(kit.CapSliderInput)
 }
 
-func isSlider(n *Node) bool { return n.Class.Has(CapSliderInput) }
+func isSlider(n *kit.Node) bool { return n.Class.Has(kit.CapSliderInput) }
 
 // -- value hooks -------------------------------------------------------
 
 // numberToText is number_to_text.
-func numberToText(n *Node) (string, bool) {
-	return FormatNumber(n, n.Value), true
-}
-
-// evalNumber is BK_eval_number: a failed parse, a math error or a
-// non-finite result is no number.
-func evalNumber(s string) (float64, bool) {
-	e, err := core.ParseExpr(s, nil)
-	if err != nil {
-		return 0, false
-	}
-	v, status := e.Eval(nil)
-	if status != core.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
-		return 0, false
-	}
-	return v, true
+func numberToText(n *kit.Node) (string, bool) {
+	return kit.FormatNumber(n, n.Value), true
 }
 
 // numberFromText is number_from_text: the suffix comes off, then the
 // rest is an expression.
-func numberFromText(n *Node, s string) bool {
+func numberFromText(n *kit.Node, s string) bool {
 	tmp := s
 	if n.Suffix != "" {
 		ls, lf := len(tmp), len(n.Suffix)
@@ -84,7 +70,7 @@ func numberFromText(n *Node, s string) bool {
 			tmp = tmp[:ls-lf]
 		}
 	}
-	v, ok := evalNumber(tmp)
+	v, ok := kit.EvalNumber(tmp)
 	if !ok {
 		return false
 	}
@@ -93,10 +79,10 @@ func numberFromText(n *Node, s string) bool {
 }
 
 // numberStep is number_step: sliders step by a fixed 0.01 or 1.
-func numberStep(n *Node, dir int) {
+func numberStep(n *kit.Node, dir int) {
 	step := n.Step
 	if isSlider(n) {
-		if n.Flags&NFInteger != 0 {
+		if n.Flags&kit.NFInteger != 0 {
 			step = 1
 		} else {
 			step = 0.01
@@ -106,40 +92,40 @@ func numberStep(n *Node, dir int) {
 }
 
 // numberReset is number_reset.
-func numberReset(n *Node) { n.SetValue(n.Defval) }
+func numberReset(n *kit.Node) { n.SetValue(n.Defval) }
 
 // numberNegate is number_negate.
-func numberNegate(n *Node) { n.SetValue(-n.Value) }
+func numberNegate(n *kit.Node) { n.SetValue(-n.Value) }
 
 // numberBeginText is number_begin_text.
-func numberBeginText(n *Node) {
-	BeginEdit(n, FormatNumber(n, n.Value), true)
+func numberBeginText(n *kit.Node) {
+	kit.BeginEdit(n, kit.FormatNumber(n, n.Value), true)
 }
 
 // numberFinish is number_finish.
-func numberFinish(n *Node, confirm bool) {
+func numberFinish(n *kit.Node, confirm bool) {
 	if confirm && n.Edit != nil {
 		numberFromText(n, n.Edit.Text)
 	}
 }
 
 // numberCursorAt is number_cursor_at.
-func numberCursorAt(n *Node, x, y int) int {
+func numberCursorAt(n *kit.Node, x, y int) int {
 	// html_number_cursor/html_range_cursor port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		return CursorText
+		return kit.CursorText
 	}
-	return CursorEW
+	return kit.CursorEW
 }
 
 // -- the drag math -----------------------------------------------------
 
 // numberDragValue is number_drag_value: the cursor-warp mapping; past a
 // limit the start point moves, so dragging back responds at once.
-func numberDragValue(n *Node, mx float64, mods int) float64 {
+func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 	vmin, vmax := n.Vmin, n.Vmax
 	rng := vmax - vmin
-	if n.Flags&NFInteger != 0 {
+	if n.Flags&kit.NFInteger != 0 {
 		fac := 1.0 / 16.0
 		if rng > 256 {
 			fac = 1.0
@@ -147,7 +133,7 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 			fac = 0.5
 		}
 		t := float64(int64(n.DragStart + (mx-n.DragX0)*fac))
-		t = Snap(n, t, mods)
+		t = kit.Snap(n, t, mods)
 		if t < vmin {
 			n.DragX0 -= (vmin - t) / fac
 			t = vmin
@@ -161,10 +147,10 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 	if n.Step > 0 {
 		fac = n.Step
 	}
-	if mods&Shift != 0 {
+	if mods&kit.Shift != 0 {
 		fac *= 0.1
 	}
-	t := Snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
+	t := kit.Snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
 	if t < vmin {
 		n.DragX0 -= (vmin - t) / fac
 		t = vmin
@@ -177,30 +163,30 @@ func numberDragValue(n *Node, mx float64, mods int) float64 {
 
 // sliderDragValue is slider_drag_value: the value follows the pointer
 // over the slider's width (Shift: 1/20 the speed).
-func sliderDragValue(n *Node, mx float64, mods int) float64 {
+func sliderDragValue(n *kit.Node, mx float64, mods int) float64 {
 	w := float64(max(1, n.W))
 	fac := 1.0
-	if mods&Shift != 0 {
+	if mods&kit.Shift != 0 {
 		fac = 0.05 // mouse_scale_warp
 	}
 	mxFl := n.DragX0*(1.0-fac) + mx*fac
-	f := ClampD((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
+	f := kit.ClampD((mxFl-n.DragX0)/w+float64(n.DragF0), 0, 1)
 	if ctx := n.Ctx(); ctx != nil { // USE_CONT_MOUSE_CORRECT
 		x := int(float64(n.X) + f*w)
-		ctx.UngrabX = ClampI(x, n.X, n.X+n.W-1)
+		ctx.UngrabX = kit.ClampI(x, n.X, n.X+n.W-1)
 		ctx.UngrabY = n.Y + n.H/2
 		ctx.HasUngrab = true
 	}
 	t := n.Vmin + f*(n.Vmax-n.Vmin)
-	if n.Flags&NFInteger != 0 {
+	if n.Flags&kit.NFInteger != 0 {
 		t = math.Round(t)
 	}
-	return Snap(n, t, mods)
+	return kit.Snap(n, t, mods)
 }
 
 // scrubValue is scrub_value: a Shift press or release restarts from here.
-func scrubValue(n *Node, e *InputEvent) float64 {
-	if e.Mods&Shift != n.DragMods&Shift {
+func scrubValue(n *kit.Node, e *kit.InputEvent) float64 {
+	if e.Mods&kit.Shift != n.DragMods&kit.Shift {
 		n.DragMods = e.Mods
 		if isSlider(n) {
 			span := n.Vmax - n.Vmin
@@ -221,10 +207,10 @@ func scrubValue(n *Node, e *InputEvent) float64 {
 }
 
 // dragOrigin is drag_origin: the motion within the drag threshold is ignored.
-func dragOrigin(n *Node, e *InputEvent) {
+func dragOrigin(n *kit.Node, e *kit.InputEvent) {
 	span := n.Vmax - n.Vmin
-	th := max(3, int(0.15*float32(Unit()))) // the core's drag threshold
-	n.DragX0 = float64((e.X - e.Dx) + ClampI(e.Dx, -th, th))
+	th := max(3, int(0.15*float32(kit.Unit()))) // the core's drag threshold
+	n.DragX0 = float64((e.X - e.Dx) + kit.ClampI(e.Dx, -th, th))
 	if span != 0 {
 		n.DragF0 = float32((n.Value - n.Vmin) / span)
 	} else {
@@ -237,14 +223,14 @@ func dragOrigin(n *Node, e *InputEvent) {
 // -- the class hooks ---------------------------------------------------
 
 // numberPress is number_press.
-func numberPress(n *Node, e *InputEvent) int {
+func numberPress(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_press/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		RendererOf(n).TeClick(n.Edit, float32(e.Lx-Pad()), EvShift(e))
-		invalidate(n)
+		kit.RendererOf(n).TeClick(n.Edit, float32(e.Lx-kit.Pad()), kit.EvShift(e))
+		kit.Invalidate(n)
 		return 1
 	}
-	if EvCtrl(e) { // Blender: Ctrl+click types a value
+	if kit.EvCtrl(e) { // Blender: Ctrl+click types a value
 		numberBeginText(n)
 		n.DragMode = -1
 		return 1
@@ -261,14 +247,14 @@ func numberPress(n *Node, e *InputEvent) int {
 }
 
 // numberCancel is number_cancel.
-func numberCancel(n *Node) {
+func numberCancel(n *kit.Node) {
 	ctx := n.Ctx()
 	// html_range_cancel port deferred: NFHTML uses this path too
 	if n.DragMode >= 2 && ctx != nil {
 		for i, m := range ctx.Multi {
 			m.SetValue(ctx.MultiStart[i])
-			m.Flags &^= NFSelected
-			invalidate(m)
+			m.Flags &^= kit.NFSelected
+			kit.Invalidate(m)
 		}
 		ctx.Multi = ctx.Multi[:0]
 		ctx.MultiStart = ctx.MultiStart[:0]
@@ -284,23 +270,23 @@ func numberCancel(n *Node) {
 }
 
 // multiDrag is multi_drag: collect number fields, then edit them all.
-func multiDrag(n *Node, e *InputEvent) int {
+func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
 	}
 	// DRAG_MULTINUM_THRESHOLD_DRAG_X: UI_UNIT_Y / 4
-	threshold := max(3, int(0.25*float32(Unit())))
+	threshold := max(3, int(0.25*float32(kit.Unit())))
 	if n.DragMode == 2 { // collecting
-		under := ctx.hitAll(n.X+n.W/2, e.Y)
+		under := ctx.HitAt(n.X+n.W/2, e.Y)
 		if under != nil && under != n && isNumber(under) && under.Enabled() &&
-			under.Flags&NFSelected == 0 && len(ctx.Multi) < MaxMulti {
-			under.Flags |= NFSelected
+			under.Flags&kit.NFSelected == 0 && len(ctx.Multi) < kit.MaxMulti {
+			under.Flags |= kit.NFSelected
 			ctx.MultiStart = append(ctx.MultiStart, under.Value)
 			ctx.Multi = append(ctx.Multi, under)
-			invalidate(under)
+			kit.Invalidate(under)
 		}
-		if AbsInt(e.X-ctx.MultiX0) > threshold && len(ctx.Multi) > 1 {
+		if kit.AbsInt(e.X-ctx.MultiX0) > threshold && len(ctx.Multi) > 1 {
 			n.DragMode = 3 // now edit them all
 			ctx.MultiX0 = e.X
 		}
@@ -328,22 +314,22 @@ func multiDrag(n *Node, e *InputEvent) int {
 }
 
 // numberDbl is number_dbl.
-func numberDbl(n *Node, e *InputEvent) int {
+func numberDbl(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_dbl/html_range_press port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		TeSelectWord(n.Edit, RendererOf(n).TeIndexAt(n.Edit, float32(e.Lx-Pad())))
-		invalidate(n)
+		kit.TeSelectWord(n.Edit, kit.RendererOf(n).TeIndexAt(n.Edit, float32(e.Lx-kit.Pad())))
+		kit.Invalidate(n)
 		return 1
 	}
 	return numberPress(n, e)
 }
 
 // numberDrag is number_drag.
-func numberDrag(n *Node, e *InputEvent) int {
+func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_drag/html_range_drag port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		RendererOf(n).TeDrag(n.Edit, float32(e.Lx-Pad()))
-		invalidate(n)
+		kit.RendererOf(n).TeDrag(n.Edit, float32(e.Lx-kit.Pad()))
+		kit.Invalidate(n)
 		return 1
 	}
 	if n.DragMode < 0 {
@@ -351,7 +337,7 @@ func numberDrag(n *Node, e *InputEvent) int {
 	}
 	if n.DragMode == 0 { // the gesture decides: vertical = multi-drag
 		len2 := float32(e.Dx)*float32(e.Dx) + float32(e.Dy)*float32(e.Dy)
-		margin := 0.25 * float32(Unit())
+		margin := 0.25 * float32(kit.Unit())
 		if len2 <= margin*margin {
 			return 1
 		}
@@ -359,11 +345,11 @@ func numberDrag(n *Node, e *InputEvent) int {
 		ctx := n.Ctx()
 		if ctx != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
 			n.DragMode = 2
-			n.Flags |= NFSelected
+			n.Flags |= kit.NFSelected
 			ctx.Multi = append(ctx.Multi[:0], n)
 			ctx.MultiStart = append(ctx.MultiStart[:0], n.DragStart)
 			ctx.MultiX0 = e.X
-			invalidate(n)
+			kit.Invalidate(n)
 			return 1
 		}
 		n.DragMode = 1
@@ -372,7 +358,7 @@ func numberDrag(n *Node, e *InputEvent) int {
 		return multiDrag(n, e)
 	}
 	n.SetValue(scrubValue(n, e))
-	if EvAlt(e) { // Blender: Alt edits all linked fields by the same amount
+	if kit.EvAlt(e) { // Blender: Alt edits all linked fields by the same amount
 		delta := n.Value - n.DragOrig
 		for i := range n.Linked {
 			if i < len(n.LinkedStart) {
@@ -384,16 +370,16 @@ func numberDrag(n *Node, e *InputEvent) int {
 }
 
 // arrowW is arrow_w: handle_width.
-func arrowW(n *Node) int { return min(n.W/3, int(float32(n.H)*0.7)) }
+func arrowW(n *kit.Node) int { return min(n.W/3, int(float32(n.H)*0.7)) }
 
 // numberRelease is number_release.
-func numberRelease(n *Node, e *InputEvent) int {
+func numberRelease(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_release/html_range_release port deferred: NFHTML uses this path too
 	ctx := n.Ctx()
 	if ctx != nil && n.DragMode >= 2 {
 		for _, m := range ctx.Multi {
-			m.Flags &^= NFSelected
-			invalidate(m)
+			m.Flags &^= kit.NFSelected
+			kit.Invalidate(m)
 		}
 		ctx.Multi = ctx.Multi[:0]
 		ctx.MultiStart = ctx.MultiStart[:0]
@@ -412,7 +398,7 @@ func numberRelease(n *Node, e *InputEvent) int {
 	if !e.Dragged && !e.Inside {
 		return 1
 	}
-	if n.Class.Has(CapNumberInput) {
+	if n.Class.Has(kit.CapNumberInput) {
 		aw := arrowW(n)
 		if e.Lx < aw {
 			numberStep(n, -1)
@@ -428,27 +414,27 @@ func numberRelease(n *Node, e *InputEvent) int {
 }
 
 // numberKey is number_key.
-func numberKey(n *Node, e *InputEvent) int {
+func numberKey(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_key/html_range_key port deferred: NFHTML uses this path too
 	if n.Edit != nil {
-		return EditKey(n, e)
+		return kit.EditKey(n, e)
 	}
-	if ValueKey(n, e) {
+	if kit.ValueKey(n, e) {
 		return 1
 	}
 	return 0
 }
 
 // numberWheel is number_wheel.
-func numberWheel(n *Node, e *InputEvent) int {
+func numberWheel(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_spin port deferred: NFHTML uses the value wheel too
-	return ValueWheel(n, e)
+	return kit.ValueWheel(n, e)
 }
 
 // numberMove is number_move.
-func numberMove(n *Node, e *InputEvent) int {
+func numberMove(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_move port deferred: NFHTML uses this path too
-	if !n.Class.Has(CapNumberInput) {
+	if !n.Class.Has(kit.CapNumberInput) {
 		return 0
 	}
 	aw := arrowW(n)
@@ -460,87 +446,87 @@ func numberMove(n *Node, e *InputEvent) int {
 	}
 	if zone != n.Hot {
 		n.Hot = zone
-		invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
 }
 
 // numberLeave is number_leave.
-func numberLeave(n *Node) int {
+func numberLeave(n *kit.Node) int {
 	n.Hot = -1
 	return 1
 }
 
-func (rd *Renderer) numberMeasure(n *Node) (int, int) {
+func numberMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	tw := rd.TextWidth(numberText(n), false)
 	if n.Label != "" {
 		tw += rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
-	return max(int(tw)+2*Unit(), 5*Unit()), Unit()
+	return max(int(tw)+2*kit.Unit(), 5*kit.Unit()), kit.Unit()
 }
 
-func (rd *Renderer) numberTexts(n *Node, r Rect, color [4]uint8) {
+func numberTexts(rd *kit.Renderer, n *kit.Node, r kit.Rect, color [4]uint8) {
 	val := numberText(n)
 	tr := r // narrowed by the widget (arrow zones), plus the text margin
 	if n.Label != "" {
 		vw := rd.TextWidth(val, false)
 		lr := tr
-		lr.Xmax = int(float64(tr.Xmax) - float64(vw) - float64(Pad()))
-		rd.TextIn(lr, n.Label, color, AlignLeft, false)
-		rd.TextIn(tr, val, color, AlignRight, false)
+		lr.Xmax = int(float64(tr.Xmax) - float64(vw) - float64(kit.Pad()))
+		rd.TextIn(lr, n.Label, color, kit.AlignLeft, false)
+		rd.TextIn(tr, val, color, kit.AlignRight, false)
 	} else {
-		rd.TextIn(tr, val, color, AlignCenter, false)
+		rd.TextIn(tr, val, color, kit.AlignCenter, false)
 	}
 }
 
-func (rd *Renderer) drawEditing(n *Node) {
-	r := NodeRect(n)
-	var w WCol
-	WidgetState(&w, &rd.Theme.Textfield, STSelect|STTextInput)
-	rd.WidgetTextbut(&w, r, STSelect, n.Corners)
+func drawEditing(rd *kit.Renderer, n *kit.Node) {
+	r := kit.NodeRect(n)
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Textfield, kit.STSelect|kit.STTextInput)
+	rd.WidgetTextbut(&w, r, kit.STSelect, n.Corners)
 	rd.TeDraw(n.Edit, &r, w.Text)
 }
 
-func (rd *Renderer) numberDraw(n *Node) {
+func numberDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.Edit != nil {
-		rd.drawEditing(n)
+		drawEditing(rd, n)
 		return
 	}
-	r := NodeRect(n)
-	st := StateOf(n)
-	if st&STHover != 0 {
+	r := kit.NodeRect(n)
+	st := kit.StateOf(n)
+	if st&kit.STHover != 0 {
 		if n.Hot == 1 {
-			st |= STHoverLeft
+			st |= kit.STHoverLeft
 		} else if n.Hot == 2 {
-			st |= STHoverRight
+			st |= kit.STHoverRight
 		}
 	}
-	var w WCol
-	WidgetState(&w, &rd.Theme.Num, st)
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Num, st)
 	rd.WidgetNumbut(&w, &r, st, n.Corners)
-	rd.numberTexts(n, r, w.Text)
+	numberTexts(rd, n, r, w.Text)
 }
 
-func (rd *Renderer) sliderDraw(n *Node) {
+func sliderDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.Edit != nil {
-		rd.drawEditing(n)
+		drawEditing(rd, n)
 		return
 	}
-	r := NodeRect(n)
-	st := StateOf(n)
-	var w WCol
-	WidgetState(&w, &rd.Theme.Numslider, st)
+	r := kit.NodeRect(n)
+	st := kit.StateOf(n)
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Numslider, st)
 	span := n.Vmax - n.Vmin
 	if span == 0 {
 		span = 1
 	}
 	rd.WidgetNumslider(&w, &r, st, n.Corners, float32((n.Value-n.Vmin)/span))
-	rd.numberTexts(n, r, w.Text)
+	numberTexts(rd, n, r, w.Text)
 }
 
 // getStrDisplay is BK_get_str's "display" key for the number classes.
-func getStrDisplay(n *Node, key string) (string, bool) {
+func getStrDisplay(n *kit.Node, key string) (string, bool) {
 	if key == "display" {
 		return BKNumberDisplay(n), true
 	}
@@ -554,26 +540,26 @@ func getStrDisplay(n *Node, key string) (string, bool) {
 // numberBehaviour is the shared number value hooks.
 type numberBehaviour struct{}
 
-func (numberBehaviour) ClassName() string                        { return "number" }
-func (numberBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.numberMeasure(n) }
-func (numberBehaviour) Press(n *Node, e *InputEvent) int         { return numberPress(n, e) }
-func (numberBehaviour) Dbl(n *Node, e *InputEvent) int           { return numberDbl(n, e) }
-func (numberBehaviour) Drag(n *Node, e *InputEvent) int          { return numberDrag(n, e) }
-func (numberBehaviour) Release(n *Node, e *InputEvent) int       { return numberRelease(n, e) }
-func (numberBehaviour) Key(n *Node, e *InputEvent) int           { return numberKey(n, e) }
-func (numberBehaviour) Move(n *Node, e *InputEvent) int          { return numberMove(n, e) }
-func (numberBehaviour) Leave(n *Node) int                        { return numberLeave(n) }
-func (numberBehaviour) CursorAt(n *Node, x, y int) int           { return numberCursorAt(n, x, y) }
-func (numberBehaviour) Wheel(n *Node, e *InputEvent) int         { return numberWheel(n, e) }
-func (numberBehaviour) Cancel(n *Node)                           { numberCancel(n) }
-func (numberBehaviour) FinishEdit(n *Node, confirm bool)         { numberFinish(n, confirm) }
-func (numberBehaviour) ToText(n *Node) (string, bool)            { return numberToText(n) }
-func (numberBehaviour) FromText(n *Node, s string) bool          { return numberFromText(n, s) }
-func (numberBehaviour) Step(n *Node, dir int)                    { numberStep(n, dir) }
-func (numberBehaviour) Reset(n *Node)                            { numberReset(n) }
-func (numberBehaviour) Negate(n *Node)                           { numberNegate(n) }
-func (numberBehaviour) Activate(n *Node)                         { numberBeginText(n) }
-func (numberBehaviour) GetStr(n *Node, key string) (string, bool) {
+func (numberBehaviour) ClassName() string                                { return "number" }
+func (numberBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return numberMeasure(rd, n) }
+func (numberBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return numberPress(n, e) }
+func (numberBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int           { return numberDbl(n, e) }
+func (numberBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return numberDrag(n, e) }
+func (numberBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return numberRelease(n, e) }
+func (numberBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return numberKey(n, e) }
+func (numberBehaviour) Move(n *kit.Node, e *kit.InputEvent) int          { return numberMove(n, e) }
+func (numberBehaviour) Leave(n *kit.Node) int                            { return numberLeave(n) }
+func (numberBehaviour) CursorAt(n *kit.Node, x, y int) int               { return numberCursorAt(n, x, y) }
+func (numberBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int         { return numberWheel(n, e) }
+func (numberBehaviour) Cancel(n *kit.Node)                               { numberCancel(n) }
+func (numberBehaviour) FinishEdit(n *kit.Node, confirm bool)             { numberFinish(n, confirm) }
+func (numberBehaviour) ToText(n *kit.Node) (string, bool)                { return numberToText(n) }
+func (numberBehaviour) FromText(n *kit.Node, s string) bool              { return numberFromText(n, s) }
+func (numberBehaviour) Step(n *kit.Node, dir int)                        { numberStep(n, dir) }
+func (numberBehaviour) Reset(n *kit.Node)                                { numberReset(n) }
+func (numberBehaviour) Negate(n *kit.Node)                               { numberNegate(n) }
+func (numberBehaviour) Activate(n *kit.Node)                             { numberBeginText(n) }
+func (numberBehaviour) GetStr(n *kit.Node, key string) (string, bool) {
 	return getStrDisplay(n, key)
 }
 
@@ -583,33 +569,33 @@ type sliderBehaviour struct{ numberBehaviour }
 func (sliderBehaviour) ClassName() string { return "slider" }
 
 var (
-	numberClass = NewClass(numberBehaviour{}, ClassMeta{
-		A11yRole: RoleSpinButton, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Caps: CapNumberInput, Cursor: CursorEW, DragCursor: CursorNone,
+	numberClass = kit.NewClass(numberBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleSpinButton, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps: kit.CapNumberInput, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
 	})
-	sliderClass = NewClass(sliderBehaviour{}, ClassMeta{
-		A11yRole: RoleSlider, Flags: ClsInteractive | ClsValue | ClsDrags,
-		Caps: CapSliderInput, Cursor: CursorEW, DragCursor: CursorNone,
+	sliderClass = kit.NewClass(sliderBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleSlider, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps: kit.CapSliderInput, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
 	})
 )
 
-func numberInit(n *Node) {
+func numberInit(n *kit.Node) {
 	n.Vmin = -1e30
 	n.Vmax = 1e30
 }
 
-func sliderInit(n *Node) {
+func sliderInit(n *kit.Node) {
 	n.Vmin = 0
 	n.Vmax = 1
-	n.Flags |= NFHasMin | NFHasMax
+	n.Flags |= kit.NFHasMin | kit.NFHasMax
 }
 
-func (numberBehaviour) Init(n *Node)               { numberInit(n) }
-func (numberBehaviour) Draw(rd *Renderer, n *Node) { rd.numberDraw(n) }
-func (sliderBehaviour) Init(n *Node)               { sliderInit(n) }
-func (sliderBehaviour) Draw(rd *Renderer, n *Node) { rd.sliderDraw(n) }
+func (numberBehaviour) Init(n *kit.Node)                   { numberInit(n) }
+func (numberBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { numberDraw(rd, n) }
+func (sliderBehaviour) Init(n *kit.Node)                   { sliderInit(n) }
+func (sliderBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { sliderDraw(rd, n) }
 
 func init() {
-	RegisterClass(numberClass)
-	RegisterClass(sliderClass)
+	kit.RegisterClass(numberClass)
+	kit.RegisterClass(sliderClass)
 }

@@ -2,24 +2,39 @@
 // edit lifecycle, keys and clipboard, the field walk, the search icon,
 // key capture, and drawn pixels.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package text
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
+var testRD = kit.NewRenderer()
+
+// drawRig points the shared test renderer at a fresh raster.
+func drawRig(w, h int) *gpu.Raster {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+	return r
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
 // fieldRig is a laid-out column holding one field of the given type.
-func fieldRig(t *testing.T, typ string) (*Context, *Node, *Node) {
+func fieldRig(t *testing.T, typ string) (*kit.Context, *kit.Node, *kit.Node) {
 	t.Helper()
 	drawRig(240, 120)
-	root := NewNode("column")
-	ctx := NewContext(root)
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 240, 120
-	n := NewNode(typ)
+	n := kit.NewNode(typ)
 	root.Add(n)
 	ctx.Layout()
 	return ctx, root, n
@@ -38,40 +53,40 @@ func countAbove(r *gpu.Raster, x0, y0, x1, y1, min int) int {
 	return n
 }
 
-func drawFresh(root *Node) *gpu.Raster {
+func drawFresh(root *kit.Node) *gpu.Raster {
 	r := drawRig(240, 120)
-	DrawTree(root, testRD)
+	kit.DrawTree(root, testRD)
 	return r
 }
 
 func TestTextClassesRegistered(t *testing.T) {
-	require.Same(t, textClass, ClassFind("text"))
-	require.Same(t, searchClass, ClassFind("search"))
-	require.Same(t, hotkeyClass, ClassFind("hotkey"))
+	require.Same(t, textClass, kit.ClassFind("text"))
+	require.Same(t, searchClass, kit.ClassFind("search"))
+	require.Same(t, hotkeyClass, kit.ClassFind("hotkey"))
 
-	require.Equal(t, ClsInteractive|ClsValue|ClsDrags, textClass.Flags)
-	require.Equal(t, CursorText, textClass.Cursor)
+	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, textClass.Flags)
+	require.Equal(t, kit.CursorText, textClass.Cursor)
 	require.True(t, textClass.CanFinishEdit())
 	require.True(t, textClass.CanFromText())
 
-	require.Equal(t, ClsInteractive|ClsValue|ClsDrags, searchClass.Flags)
-	require.Equal(t, ClsInteractive|ClsValue, hotkeyClass.Flags)
+	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, searchClass.Flags)
+	require.Equal(t, kit.ClsInteractive|kit.ClsValue, hotkeyClass.Flags)
 }
 
 func TestTextMeasure(t *testing.T) {
-	n := NewNode("text")
+	n := kit.NewNode("text")
 	w, h := textClass.Measure(testRD, n)
-	require.Equal(t, 7*Unit(), w)
-	require.Equal(t, Unit(), h)
+	require.Equal(t, 7*kit.Unit(), w)
+	require.Equal(t, kit.Unit(), h)
 
-	hk := NewNode("hotkey")
+	hk := kit.NewNode("hotkey")
 	w, h = hotkeyClass.Measure(testRD, hk)
-	require.Equal(t, 6*Unit(), w)
-	require.Equal(t, Unit(), h)
+	require.Equal(t, 6*kit.Unit(), w)
+	require.Equal(t, kit.Unit(), h)
 }
 
 func TestTextToFromText(t *testing.T) {
-	n := NewNode("text")
+	n := kit.NewNode("text")
 	n.Text = "old"
 	s, ok := textClass.ToText(n)
 	require.True(t, ok)
@@ -89,15 +104,9 @@ func TestTextClickFocusTypeConfirm(t *testing.T) {
 	ctx.Layout()
 
 	submits := 0
-	n.Flags |= NFEvents
-	ctx.Tap = func(e Event) {
-		node, kind, ref, a, b := rawOf(e)
-		_ = node
-		_ = kind
-		_ = ref
-		_ = a
-		_ = b
-		if kind == EvSubmit {
+	n.Flags |= kit.NFEvents
+	ctx.Tap = func(e kit.Event) {
+		if e.EventKind() == kit.EventKind(kit.EvSubmit) {
 			submits++
 		}
 	}
@@ -126,16 +135,16 @@ func TestTextClickFocusTypeConfirm(t *testing.T) {
 
 func TestTextDoubleAndDragSelect(t *testing.T) {
 	_, _, n := fieldRig(t, "text")
-	n.Edit = NewTextEdit("one two", false)
+	n.Edit = kit.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, textDbl(n, &InputEvent{Lx: Pad() + 2}))
+	require.Equal(t, 1, textDbl(n, &kit.InputEvent{Lx: kit.Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
 	px := int(testRD.TextWidth("one t", false))
-	require.Equal(t, 1, textDrag(n, &InputEvent{Lx: Pad() + px}))
+	require.Equal(t, 1, textDrag(n, &kit.InputEvent{Lx: kit.Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
@@ -161,14 +170,14 @@ func TestTextCtrlACV(t *testing.T) {
 	ctx.Layout()
 
 	ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-	ctx.Key("", "a", Ctrl)
+	ctx.Key("", "a", kit.Ctrl)
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
-	ctx.Key("", "c", Ctrl)
+	ctx.Key("", "c", kit.Ctrl)
 	require.Equal(t, "abc", ctx.ClipboardGet())
 
 	ctx.Key("", "End", 0)
-	ctx.Key("", "v", Ctrl)
+	ctx.Key("", "v", kit.Ctrl)
 	require.Equal(t, "abcabc", n.Edit.Text)
 	ctx.Key("", "Return", 0)
 	require.Equal(t, "abcabc", n.Text)
@@ -177,7 +186,7 @@ func TestTextCtrlACV(t *testing.T) {
 func TestTextTabWalksFields(t *testing.T) {
 	ctx, root, a := fieldRig(t, "text")
 	a.Text = "one"
-	b := NewNode("text")
+	b := kit.NewNode("text")
 	b.Text = "two"
 	root.Add(b)
 	ctx.LayoutDirty = true
@@ -194,10 +203,10 @@ func TestTextTabWalksFields(t *testing.T) {
 }
 
 func TestSearchInitAndLiveEdit(t *testing.T) {
-	s := NewNode("search")
+	s := kit.NewNode("search")
 	require.Equal(t, "Search", s.Placeholder)
-	require.NotZero(t, s.Flags&NFLive)
-	require.Equal(t, "SEARCH", IconName(s.Icon))
+	require.NotZero(t, s.Flags&kit.NFLive)
+	require.Equal(t, "SEARCH", kit.IconName(s.Icon))
 
 	ctx, _, s := fieldRig(t, "search")
 	// a press on the magnifier still edits: the C has no clear button
@@ -214,12 +223,12 @@ func TestSearchDrawsMagnifier(t *testing.T) {
 	ctx.Layout()
 
 	drawFresh(root)
-	icon := countAbove(testRD.R, s.X, s.Y, s.X+IconSize()+4, s.Y+s.H, 90)
+	icon := countAbove(testRD.R, s.X, s.Y, s.X+kit.IconSize()+4, s.Y+s.H, 90)
 	require.Greater(t, icon, 0, "the magnifier paints over the field")
 
 	_, root2, tf := fieldRig(t, "text")
 	drawFresh(root2)
-	plain := countAbove(testRD.R, tf.X, tf.Y, tf.X+IconSize()+4, tf.Y+tf.H, 90)
+	plain := countAbove(testRD.R, tf.X, tf.Y, tf.X+kit.IconSize()+4, tf.Y+tf.H, 90)
 	require.Zero(t, plain)
 }
 
@@ -228,7 +237,7 @@ func TestTextFieldDrawsInnerAndCaret(t *testing.T) {
 	n.Text = "Hi"
 	ctx.LayoutDirty = true
 	ctx.Layout()
-	DrawTree(root, testRD)
+	kit.DrawTree(root, testRD)
 	require.Equal(t, uint32(0x001D1D1D), pixel(testRD.R, n.X+n.W-5, n.Y+n.H/2))
 
 	// an empty focused field puts the solid caret at the left text edge
@@ -237,44 +246,44 @@ func TestTextFieldDrawsInnerAndCaret(t *testing.T) {
 	ctx.Layout()
 	ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
 	drawFresh(root)
-	require.Equal(t, uint32(0x0071A8FF), pixel(testRD.R, n.X+Pad(), n.Y+n.H/2))
+	require.Equal(t, uint32(0x0071A8FF), pixel(testRD.R, n.X+kit.Pad(), n.Y+n.H/2))
 }
 
 func TestTeDrawSelectionAndMask(t *testing.T) {
 	color := [4]uint8{230, 230, 230, 255}
-	rect := R(10, 10, 100, 20)
+	rect := kit.R(10, 10, 100, 20)
 	r := drawRig(120, 40)
-	te := NewTextEdit("abc", false)
-	TeKey(te, nil, "", "a", Ctrl)
+	te := kit.NewTextEdit("abc", false)
+	kit.TeKey(te, nil, "", "a", kit.Ctrl)
 	testRD.TeDraw(te, &rect, color)
 	p := pixel(r, 20, 14)
 	require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
 	r = drawRig(120, 40)
-	te = NewTextEdit("abc", false)
+	te = kit.NewTextEdit("abc", false)
 	te.Mask = '*'
 	testRD.TeDraw(te, &rect, color)
 	masked := append([]uint32(nil), r.Pixels()...)
 	r = drawRig(120, 40)
-	te = NewTextEdit("abc", false)
+	te = kit.NewTextEdit("abc", false)
 	testRD.TeDraw(te, &rect, color)
 	require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 }
 
 func TestTeDrawScrollsLongText(t *testing.T) {
 	drawRig(120, 40)
-	rect := R(10, 10, 60, 20)
-	te := NewTextEdit(strings.Repeat("x", 100), false)
+	rect := kit.R(10, 10, 60, 20)
+	te := kit.NewTextEdit(strings.Repeat("x", 100), false)
 	testRD.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
 	require.Greater(t, te.Scroll, float32(0))
 }
 
 func TestKeyLabel(t *testing.T) {
-	require.Equal(t, "Ctrl Alt Shift A", keyLabel(&InputEvent{Keysym: "a", Mods: Ctrl | Alt | Shift}, 96))
-	require.Equal(t, "Spacebar", keyLabel(&InputEvent{Keysym: "space"}, 96))
-	require.Equal(t, "Page Up", keyLabel(&InputEvent{Keysym: "Prior"}, 96))
-	require.Equal(t, "Esc", keyLabel(&InputEvent{Keysym: "Escape"}, 96))
-	require.Equal(t, "F1", keyLabel(&InputEvent{Keysym: "F1"}, 96))
+	require.Equal(t, "Ctrl Alt Shift A", keyLabel(&kit.InputEvent{Keysym: "a", Mods: kit.Ctrl | kit.Alt | kit.Shift}, 96))
+	require.Equal(t, "Spacebar", keyLabel(&kit.InputEvent{Keysym: "space"}, 96))
+	require.Equal(t, "Page Up", keyLabel(&kit.InputEvent{Keysym: "Prior"}, 96))
+	require.Equal(t, "Esc", keyLabel(&kit.InputEvent{Keysym: "Escape"}, 96))
+	require.Equal(t, "F1", keyLabel(&kit.InputEvent{Keysym: "F1"}, 96))
 	require.True(t, isModifier("Shift_L"))
 	require.True(t, isModifier("Control_R"))
 	require.False(t, isModifier("a"))
@@ -292,7 +301,7 @@ func TestHotkeyCapture(t *testing.T) {
 	require.Empty(t, hk.Text)
 
 	// a real key labels the combination and leaves capture
-	ctx.Key("a", "a", Ctrl)
+	ctx.Key("a", "a", kit.Ctrl)
 	require.Zero(t, hk.DragMode)
 	require.Nil(t, ctx.Focus)
 	require.Equal(t, "Ctrl A", hk.Text)
@@ -309,7 +318,7 @@ func TestHotkeyCapture(t *testing.T) {
 func TestHotkeyValueActivate(t *testing.T) {
 	ctx, _, hk := fieldRig(t, "hotkey")
 	hk.Text = "Ctrl B"
-	require.Equal(t, 1, hotkeyClass.Key(hk, &InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, hotkeyClass.Key(hk, &kit.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 99, hk.DragMode)
 	require.Equal(t, hk, ctx.Focus)
 }
@@ -332,29 +341,29 @@ func TestHotkeyDrawStates(t *testing.T) {
 }
 
 func TestTextFieldWalkWraps(t *testing.T) {
-	a := NewNode("text")
-	b := NewNode("text")
-	root := NewNode("column")
+	a := kit.NewNode("text")
+	b := kit.NewNode("text")
+	root := kit.NewNode("column")
 	root.Add(a)
 	root.Add(b)
-	ctx := NewContext(root)
+	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 	ctx.Layout()
-	BeginEdit(a, "a", false)
-	EditNext(a, 1)
+	kit.BeginEdit(a, "a", false)
+	kit.EditNext(a, 1)
 	require.Equal(t, b, ctx.Focus)
 	// Tab from the last field wraps to the first
-	EditNext(b, 1)
+	kit.EditNext(b, 1)
 	require.Equal(t, a, ctx.Focus)
 	// Shift+Tab from the first wraps to the last
-	EditNext(a, -1)
+	kit.EditNext(a, -1)
 	require.Equal(t, b, ctx.Focus)
 }
 
 func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	r := drawRig(120, 24)
-	n := NewNode("text")
+	n := kit.NewNode("text")
 	n.Placeholder = "Search"
 	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
 	n.Class.Draw(testRD, n)
@@ -368,8 +377,8 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	}
 	require.Greater(t, ph, 0, "the placeholder draws")
 
-	m := NewNode("text")
-	m.Edit = NewTextEdit("secret", false)
+	m := kit.NewNode("text")
+	m.Edit = kit.NewTextEdit("secret", false)
 	m.Mask = '*'
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	rm := drawRig(120, 24)
@@ -385,7 +394,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 
 func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	r := drawRig(120, 40)
-	h := NewNode("hotkey")
+	h := kit.NewNode("hotkey")
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 	h.Class.Draw(testRD, h)
 	off := 0

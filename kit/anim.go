@@ -9,6 +9,8 @@ package kit
 import (
 	"math"
 	"sync/atomic"
+
+	"github.com/emad-elsaid/bui-go/core"
 )
 
 const (
@@ -127,7 +129,16 @@ func (ctx *Context) AnimRunning(n *Node) bool {
 	return false
 }
 
-// EvalNumber is BK_eval_number: parse and evaluate an expression.
+// EvalNumber is BK_eval_number: a failed parse, a math error or a
+// non-finite result is no number.
 func EvalNumber(expr string) (float64, bool) {
-	return evalNumber(expr)
+	e, err := core.ParseExpr(expr, nil)
+	if err != nil {
+		return 0, false
+	}
+	v, status := e.Eval(nil)
+	if status != core.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0, false
+	}
+	return v, true
 }

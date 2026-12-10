@@ -159,7 +159,9 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	num := a11yByID(t, nodes, a11yKitID(number))
 	require.Equal(t, uint16(RoleSpinButton), num.Role)
 	require.Equal(t, "Count", num.Name)
-	require.Equal(t, BKNumberDisplay(number), num.Value)
+	numDisp, ok := number.Class.GetStr(number, "display")
+	require.True(t, ok)
+	require.Equal(t, numDisp, num.Value)
 	require.NotZero(t, num.Flags&A11yNumeric)
 	require.Zero(t, num.Flags&A11yReadonly)
 	require.Equal(t, 3.0, num.Num)
@@ -169,7 +171,9 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 
 	sl := a11yByID(t, nodes, a11yKitID(slider))
 	require.Equal(t, uint16(RoleSlider), sl.Role)
-	require.Equal(t, BKNumberDisplay(slider), sl.Value)
+	slDisp, ok := slider.Class.GetStr(slider, "display")
+	require.True(t, ok)
+	require.Equal(t, slDisp, sl.Value)
 	require.Equal(t, 0.0, sl.Min) // sliders are always ranged
 	require.Equal(t, 1.0, sl.Max)
 

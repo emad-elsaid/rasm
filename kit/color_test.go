@@ -64,7 +64,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.NotZero(t, p.dropper.Icon)
 	require.Equal(t, "Sample a color from the window", p.dropper.Desc)
 	for i := 0; i < 3; i++ {
-		require.Equal(t, sliderClass, p.sl[i].Class)
+		require.Equal(t, ClassFind("slider"), p.sl[i].Class)
 		require.InDelta(t, 0.01, p.sl[i].Step, 0)
 	}
 	require.Equal(t, "A", p.alphaSl.Label)

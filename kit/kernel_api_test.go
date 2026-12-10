@@ -11,38 +11,41 @@ import (
 func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 	cases := []struct {
 		name string
-		cls  *Class
 		want Capability
 	}{
-		{"text", textClass, CapTextInput},
-		{"search", searchClass, CapTextInput},
-		{"textarea", textareaClass, CapMultilineInput},
-		{"number", numberClass, CapNumberInput},
-		{"slider", sliderClass, CapSliderInput},
-		{"hotkey", hotkeyClass, CapHotkeyInput},
-		{"dropdown", pickerDropdownClass, CapPopupOwner | CapPopupIndex},
-		{"enum", pickerEnumClass, CapPopupOwner | CapPopupIndex},
-		{"menubutton", pickerMenubuttonClass, CapPopupOwner},
-		{"popover", pickerPopoverClass, CapPopupOwner},
-		{"popover_panel", pickerPopoverPanelClass, CapBorrowedBody},
-		{"tree", treeClass, CapTree},
-		{"canvas", canvasClass, CapCanvas},
-		{"screen", screenClass, CapScreen},
-		{"area", areaClass, CapArea},
-		{"areaheader", areaheaderClass, CapAreaHeader},
-		{"sidebar", sidebarClass, CapSidebar},
-		{"panel", panelClass, CapPanel},
-		{"split", splitClass, CapSplit},
-		{"separator", separatorClass, CapSeparator},
-		{"column", columnClass, CapColumn},
-		{"normal", normalClass, CapSignedColor},
-		{"image", imageClass, CapImageSource},
-		{"video", videoClass, CapMediaSource},
+		{"text", CapTextInput},
+		{"search", CapTextInput},
+		{"textarea", CapMultilineInput},
+		{"number", CapNumberInput},
+		{"slider", CapSliderInput},
+		{"hotkey", CapHotkeyInput},
+		{"dropdown", CapPopupOwner | CapPopupIndex},
+		{"enum", CapPopupOwner | CapPopupIndex},
+		{"menubutton", CapPopupOwner},
+		{"popover", CapPopupOwner},
+		{"popover_panel", CapBorrowedBody},
+		{"tree", CapTree},
+		{"canvas", CapCanvas},
+		{"screen", CapScreen},
+		{"area", CapArea},
+		{"areaheader", CapAreaHeader},
+		{"sidebar", CapSidebar},
+		{"panel", CapPanel},
+		{"split", CapSplit},
+		{"separator", CapSeparator},
+		{"column", CapColumn},
+		{"normal", CapSignedColor},
+		{"image", CapImageSource},
+		{"video", CapMediaSource},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.NotNil(t, c.cls)
-			require.True(t, c.cls.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, c.cls.Caps)
+			cls := ClassFind(c.name)
+			if cls == nil && c.name == "popover_panel" { // internal: pointer only
+				cls = pickerPopoverPanelClass
+			}
+			require.NotNil(t, cls)
+			require.True(t, cls.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, cls.Caps)
 		})
 	}
 }
