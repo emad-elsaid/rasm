@@ -324,6 +324,8 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
 	ImeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
+	ImeSetCaret(ime, int(FloorF(tx+caretPx)), rect.Ymin,
+		int(FloorF(0.1*float32(Unit())+0.5)), rect.H())
 }
 
 // -- clipboard ---------------------------------------------------------

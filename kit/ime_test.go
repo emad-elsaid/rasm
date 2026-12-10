@@ -58,8 +58,12 @@ func TestImeTextFieldComposition(t *testing.T) {
 	// the draw records the composition width and the candidate window
 	ctx.Render(r, 300, 200, true)
 	require.True(t, te.Ime.CandValid)
+	require.True(t, te.Ime.CaretValid)
 	require.Equal(t, 1, ctx.ImeState(&st))
 	require.Greater(t, st.X, n.X)
+	require.Greater(t, st.CaretX, n.X)
+	require.Positive(t, st.CaretW)
+	require.Positive(t, st.CaretH)
 
 	// typed text and Escape belong to the IME
 	require.Equal(t, 1, ctx.Key("x", "", 0))
@@ -114,6 +118,33 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 	require.NotNil(t, n.Edit)
 	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))
 	require.False(t, ctx.ImeComposing())
+}
+
+func TestImeDeleteSurroundingTextField(t *testing.T) {
+	ctx, n, _ := imeRig(t, "text", "abcdef")
+	ctx.FocusNode(n)
+	n.Edit.Anchor = -1
+	n.Edit.Caret = 4
+	require.True(t, ctx.ImeTextFocus())
+	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+	require.Equal(t, "abf", n.Edit.Text, "two bytes before, one after")
+	require.Equal(t, 2, n.Edit.Caret)
+
+	// the window is clamped to rune starts: no half rune is deleted
+	ctx, n, _ = imeRig(t, "text", "aあい")
+	ctx.FocusNode(n)
+	n.Edit.Anchor = -1
+	n.Edit.Caret = len(n.Edit.Text)
+	require.True(t, ctx.ImeDeleteSurrounding(4, 0))
+	require.Equal(t, "aあ", n.Edit.Text, "4 bytes cut one rune, not one and a half")
+
+	require.False(t, ctx.ImeDeleteSurrounding(0, 0))
+}
+
+func TestImeTextFocusExcludesNumbersAndMasks(t *testing.T) {
+	ctx, n, _ := imeRig(t, "number", "1")
+	BeginEdit(n, "1", true)
+	require.False(t, ctx.ImeTextFocus())
 }
 
 func TestImeRestartOnAnotherField(t *testing.T) {

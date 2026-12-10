@@ -1,0 +1,309 @@
+//go:build linux && !js
+
+// zwp_text_input_v3 IME: the double-buffered protocol events mapped onto
+// the kit's ImeEvent composition API.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	textinput "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
+)
+
+// imeApplier is the kit side of a done event, in protocol order.
+type imeApplier interface {
+	Start()
+	Update(e kit.ImeEvent)
+	End()
+	DeleteBefore(n int)
+	DeleteAfter(n int)
+}
+
+// kitImeApplier applies a composition to one context.
+type kitImeApplier struct{ ctx *kit.Context }
+
+func (k kitImeApplier) Start()                { k.ctx.ImeEvent(kit.ImeCompositionStart, nil) }
+func (k kitImeApplier) Update(e kit.ImeEvent) { k.ctx.ImeEvent(kit.ImeComposition, &e) }
+func (k kitImeApplier) End()                  { k.ctx.ImeEvent(kit.ImeCompositionEnd, nil) }
+func (k kitImeApplier) DeleteBefore(n int)    { k.ctx.ImeDeleteSurrounding(n, 0) }
+func (k kitImeApplier) DeleteAfter(n int)     { k.ctx.ImeDeleteSurrounding(0, n) }
+
+// imeProtocol is the pending half of text-input-v3: events change a pending
+// state that only applies on done, in the protocol's documented order.
+type imeProtocol struct {
+	preedit                string
+	cursorBegin, cursorEnd int32
+	commitText             string
+	delBefore, delAfter    uint32
+	composing              bool
+}
+
+// preeditString is the preedit_string event (double-buffered).
+func (p *imeProtocol) preeditString(text string, begin, end int32) {
+	p.preedit, p.cursorBegin, p.cursorEnd = text, begin, end
+}
+
+// commitString is the commit_string event (double-buffered).
+func (p *imeProtocol) commitString(text string) { p.commitText = text }
+
+// deleteSurrounding is the delete_surrounding_text event (double-buffered).
+func (p *imeProtocol) deleteSurrounding(before, after uint32) {
+	p.delBefore, p.delAfter = before, after
+}
+
+// clearPending is the double buffer reset after done.
+func (p *imeProtocol) clearPending() {
+	p.preedit = ""
+	p.cursorBegin, p.cursorEnd = 0, 0
+	p.commitText = ""
+	p.delBefore, p.delAfter = 0, 0
+}
+
+// preeditEvent is a preedit string as a kit composition event: the
+// cursor_begin/end pair is the clause highlight, the caret is its end.
+func (p *imeProtocol) preeditEvent(text string) kit.ImeEvent {
+	e := kit.ImeEvent{Composite: text, CursorPos: -1, SelStart: -1, SelEnd: -1}
+	if p.cursorBegin < 0 || int(p.cursorBegin) > len(text) {
+		return e
+	}
+	e.CursorPos = int(p.cursorBegin)
+	if p.cursorEnd >= 0 && p.cursorEnd != p.cursorBegin && int(p.cursorEnd) <= len(text) {
+		e.SelStart, e.SelEnd = int(p.cursorBegin), int(p.cursorEnd)
+		if e.SelStart > e.SelEnd {
+			e.SelStart, e.SelEnd = e.SelEnd, e.SelStart
+		}
+		e.CursorPos = e.SelEnd
+	}
+	return e
+}
+
+// apply is the done event: replace the old preedit, delete surrounding
+// text, insert the commit string, then start the new preedit.
+func (p *imeProtocol) apply(a imeApplier) {
+	text := p.preedit
+	// an edit lands after the old preedit is gone
+	if p.composing && (text == "" || p.commitText != "" || p.delBefore > 0 || p.delAfter > 0) {
+		a.End()
+		p.composing = false
+	}
+	if p.delBefore > 0 {
+		a.DeleteBefore(int(p.delBefore))
+	}
+	if p.delAfter > 0 {
+		a.DeleteAfter(int(p.delAfter))
+	}
+	if p.commitText != "" {
+		a.Update(kit.ImeEvent{Result: p.commitText, CursorPos: -1, SelStart: -1, SelEnd: -1})
+	}
+	if text != "" {
+		if !p.composing {
+			a.Start()
+			p.composing = true
+		}
+		a.Update(p.preeditEvent(text))
+	}
+	p.clearPending()
+}
+
+// cancel ends a composition the compositor will send no done for.
+func (p *imeProtocol) cancel(a imeApplier) {
+	if p.composing {
+		a.End()
+	}
+	p.composing = false
+	p.clearPending()
+}
+
+// imeRequests is the text-input-v3 request half *textinput.TextInput sends.
+type imeRequests interface {
+	Enable() error
+	Disable() error
+	Commit() error
+	SetContentType(hint, purpose uint32) error
+	SetCursorRectangle(x, y, width, height int32) error
+}
+
+// textInputDriver owns the seat's text input object and the enabled state.
+type textInputDriver struct {
+	ti    imeRequests
+	win   *Window
+	proto imeProtocol
+
+	active   bool // text-input enter received
+	enabled  bool // enable committed
+	haveRect bool
+	lastRect [4]int32
+}
+
+// setupTextInput creates the seat's text input object after both globals
+// are known. A missing manager leaves the host without an IME.
+func (h *hostState) setupTextInput() {
+	if h.textInputManager == nil || h.seat == nil || h.textInput != nil {
+		return
+	}
+	ti, err := h.textInputManager.GetTextInput(h.seat)
+	if err != nil {
+		debugLog("text input: %v", err)
+		return
+	}
+	d := &textInputDriver{ti: ti}
+	h.textInput = d
+	ti.SetEnterHandler(func(e textinput.TextInputEnterEvent) {
+		h.post(func() { d.enter(h.findWindow(e.Surface)) })
+	})
+	ti.SetLeaveHandler(func(e textinput.TextInputLeaveEvent) {
+		h.post(func() { d.leave(h.findWindow(e.Surface)) })
+	})
+	ti.SetPreeditStringHandler(func(e textinput.TextInputPreeditStringEvent) {
+		h.post(func() { d.proto.preeditString(e.Text, e.CursorBegin, e.CursorEnd) })
+	})
+	ti.SetCommitStringHandler(func(e textinput.TextInputCommitStringEvent) {
+		h.post(func() { d.proto.commitString(e.Text) })
+	})
+	ti.SetDeleteSurroundingTextHandler(func(e textinput.TextInputDeleteSurroundingTextEvent) {
+		h.post(func() { d.proto.deleteSurrounding(e.BeforeLength, e.AfterLength) })
+	})
+	ti.SetDoneHandler(func(textinput.TextInputDoneEvent) {
+		h.post(func() { d.done() })
+	})
+}
+
+// enter follows the compositor's text-input focus.
+func (d *textInputDriver) enter(win *Window) {
+	d.active = true
+	d.win = win
+	d.sync(win)
+}
+
+// leave follows the compositor's text-input focus loss.
+func (d *textInputDriver) leave(win *Window) {
+	if win != nil && d.win != nil && d.win != win {
+		return
+	}
+	if d.win != nil {
+		d.proto.cancel(kitImeApplier{ctx: d.win.ctx})
+	}
+	d.active, d.enabled, d.haveRect, d.win = false, false, false, nil
+}
+
+// keyboardFocus is the keyboard enter/leave half: a field only takes text
+// while the seat's keyboard is on its surface.
+func (d *textInputDriver) keyboardFocus(win *Window, active bool) {
+	if !active {
+		if d.enabled {
+			_ = d.ti.Disable()
+			d.commit()
+			d.enabled = false
+		}
+		if d.win != nil {
+			d.proto.cancel(kitImeApplier{ctx: d.win.ctx})
+		}
+		d.haveRect = false
+		return
+	}
+	if d.active && d.win == win {
+		d.sync(win)
+	}
+}
+
+// close drops a composition whose window is closing; no requests after the
+// surface is gone.
+func (d *textInputDriver) close(win *Window) {
+	if win != nil && d.win != nil && d.win != win {
+		return
+	}
+	if d.win != nil {
+		d.proto.cancel(kitImeApplier{ctx: d.win.ctx})
+	}
+	d.active, d.enabled, d.haveRect, d.win = false, false, false, nil
+}
+
+// done applies the double buffer and refreshes the compositor state.
+func (d *textInputDriver) done() {
+	if !d.active || d.win == nil {
+		d.proto.clearPending()
+		return
+	}
+	d.proto.apply(kitImeApplier{ctx: d.win.ctx})
+	d.sync(d.win)
+}
+
+// sync tells the compositor whether the focused node takes text and where
+// its caret is. It runs after draws and focus changes.
+func (d *textInputDriver) sync(win *Window) {
+	if d.ti == nil || !d.active || d.win != win || win == nil || !win.IsOpen() {
+		return
+	}
+	var st kit.ImeState
+	win.ctx.ImeState(&st)
+	if st.Enabled == 0 {
+		if d.enabled {
+			_ = d.ti.Disable()
+			d.commit()
+			d.enabled, d.haveRect = false, false
+		}
+		return
+	}
+	rect := d.cursorRect(win, st)
+	if !d.enabled {
+		_ = d.ti.Enable()
+		d.contentType(win)
+		_ = d.ti.SetCursorRectangle(rect[0], rect[1], rect[2], rect[3])
+		d.commit()
+		d.enabled, d.haveRect, d.lastRect = true, true, rect
+		return
+	}
+	if st.Restart != 0 || !d.haveRect || rect != d.lastRect {
+		d.contentType(win)
+		_ = d.ti.SetCursorRectangle(rect[0], rect[1], rect[2], rect[3])
+		d.commit()
+		d.haveRect, d.lastRect = true, rect
+	}
+}
+
+// contentType marks a multiline field, so the IME does not commit Return.
+func (d *textInputDriver) contentType(win *Window) {
+	hint := textinput.TextInputContentHintNone
+	if f := win.ctx.Focus; f != nil && f.Class.Has(kit.CapMultilineInput) {
+		hint |= textinput.TextInputContentHintMultiline
+	}
+	_ = d.ti.SetContentType(uint32(hint), uint32(textinput.TextInputContentPurposeNormal))
+}
+
+// commit applies the buffered enable/disable and state requests.
+func (d *textInputDriver) commit() { _ = d.ti.Commit() }
+
+// cursorRect is the focused caret in surface-local pixels: the widgets'
+// caret rect is in raster pixels, over the buffer scale.
+func (d *textInputDriver) cursorRect(win *Window, st kit.ImeState) [4]int32 {
+	win.mu.Lock()
+	scale := float64(win.rscale)
+	win.mu.Unlock()
+	if scale <= 0 {
+		scale = 1
+	}
+	x := int32(math.Round(float64(st.CaretX) / scale))
+	y := int32(math.Round(float64(st.CaretY) / scale))
+	w := max(1, int32(math.Round(float64(st.CaretW)/scale)))
+	h := max(1, int32(math.Round(float64(st.CaretH)/scale)))
+	return [4]int32{x, y, w, h}
+}
+
+// imeSync is the host's after-render nudge for the entered surface.
+func (h *hostState) imeSync(win *Window) {
+	if h.textInput != nil {
+		h.textInput.sync(win)
+	}
+}
+
+// imeKeyboardFocus forwards keyboard focus changes.
+func (h *hostState) imeKeyboardFocus(win *Window, active bool) {
+	if h.textInput != nil {
+		h.textInput.keyboardFocus(win, active)
+	}
+}
+
+var _ wl.Dispatcher = (*textinput.TextInput)(nil)

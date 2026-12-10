@@ -8,6 +8,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "unicode/utf8"
+
 // ImeEvent is BKImeEvent: what the platform's composition reports.
 type ImeEvent struct {
 	Result    string // text the IME committed (UTF-8), "" = none
@@ -29,18 +31,25 @@ type ImeState struct {
 	Enabled int // a field takes text: the IME should be on
 	Restart int // another field began being edited: end, then begin
 	X, Y    int // candidate window position in window pixels
+	// the focused caret in window pixels, for text-input cursor rectangles
+	CaretX, CaretY, CaretW, CaretH int
 }
 
 // ImeComp is BKImeComp: the composition state shared by every editable node.
 type ImeComp struct {
-	Text      string // composite string (UTF-8), "" = none
-	Cursor    int    // IME caret as a byte offset in Text, -1 = none
-	SelStart  int    // the clause being converted, bytes in Text, -1 = none
-	SelEnd    int
-	Composing bool // between START and END
-	CandX     int  // where the last draw wants the candidate window
-	CandY     int
-	CandValid bool
+	Text       string // composite string (UTF-8), "" = none
+	Cursor     int    // IME caret as a byte offset in Text, -1 = none
+	SelStart   int    // the clause being converted, bytes in Text, -1 = none
+	SelEnd     int
+	Composing  bool // between START and END
+	CandX      int  // where the last draw wants the candidate window
+	CandY      int
+	CandValid  bool
+	CaretX     int // the caret rect the last draw reported (W3 host)
+	CaretY     int
+	CaretW     int
+	CaretH     int
+	CaretValid bool
 }
 
 var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}
@@ -92,6 +101,12 @@ func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 func ImeSetCandidate(c *ImeComp, x, y int) {
 	c.CandX, c.CandY = x, y
 	c.CandValid = true
+}
+
+// ImeSetCaret records the caret rect for text-input-v3's cursor rectangle.
+func ImeSetCaret(c *ImeComp, x, y, w, h int) {
+	c.CaretX, c.CaretY, c.CaretW, c.CaretH = x, y, max(1, w), max(1, h)
+	c.CaretValid = true
 }
 
 // imeComp is bk_ime_comp: the composition of the node being edited.
@@ -177,6 +192,47 @@ func (ctx *Context) ImeComposing() bool {
 	return c != nil && c.Composing
 }
 
+// ImeTextFocus is whether the focused node takes IME text.
+func (ctx *Context) ImeTextFocus() bool { return imeComp(ctx.Focus) != nil }
+
+// ImeDeleteSurrounding is text-input delete_surrounding_text: remove up to
+// before bytes before the caret and after bytes after it. Edit fields delete
+// through the key path, so undo and live changes still apply; widgets keep
+// their own hook.
+func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
+	f := ctx.Focus
+	if imeComp(f) == nil || (before <= 0 && after <= 0) {
+		return false
+	}
+	if f.Edit == nil {
+		return f.Class.DeleteSurrounding(f, before, after)
+	}
+	te := f.Edit
+	a, b := imeRuneRange(te.Text, te.Caret, before, after)
+	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
+	na := utf8.RuneCountInString(te.Text[te.Caret:b])
+	for i := 0; i < nb; i++ {
+		ctx.Key("", "BackSpace", 0)
+	}
+	for i := 0; i < na; i++ {
+		ctx.Key("", "Delete", 0)
+	}
+	return nb+na > 0
+}
+
+// imeRuneRange clamps a caret's before/after byte window to rune starts.
+func imeRuneRange(s string, caret, before, after int) (a, b int) {
+	caret = min(max(caret, 0), len(s))
+	a, b = max(0, caret-before), min(len(s), caret+after)
+	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
+		a++
+	}
+	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
+		b--
+	}
+	return a, b
+}
+
 // ImeState is BK_ime_state: fills state, returns non-zero when what the
 // host tells the platform changed.
 func (ctx *Context) ImeState(state *ImeState) int {
@@ -191,6 +247,15 @@ func (ctx *Context) ImeState(state *ImeState) int {
 			s.X, s.Y = c.CandX, c.CandY
 		} else {
 			s.X, s.Y = f.X, f.Y+f.H+1
+		}
+		if c.CaretValid {
+			s.CaretX, s.CaretY, s.CaretW, s.CaretH = c.CaretX, c.CaretY, c.CaretW, c.CaretH
+		} else {
+			h := f.H
+			if ctx.RD != nil {
+				h = min(h, int(ctx.RD.LineHeight()))
+			}
+			s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
 		}
 	}
 	changed := s.Enabled != ctx.ime.enabled || s.Restart != 0 || s.X != ctx.ime.x || s.Y != ctx.ime.y

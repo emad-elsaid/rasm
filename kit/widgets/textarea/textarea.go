@@ -8,6 +8,7 @@ package textarea
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -288,6 +289,40 @@ func TextareaDelete(n *kit.Node, a, b int) {
 	t.anchor = -1
 	taReindex(rd, n)
 	kit.Invalidate(n)
+}
+
+// TextareaDeleteSurrounding is the text-input delete_surrounding_text hook:
+// up to before/after bytes around the caret, clamped to whole runes. The
+// deletes go through the key path so undo and live changes still apply.
+func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
+	t := taSync(kit.RendererOf(n), n)
+	ctx := n.Ctx()
+	if t == nil || ctx == nil {
+		return false
+	}
+	a, b := taRuneWindow(t.text, t.caret, before, after)
+	nb := utf8.RuneCountInString(t.text[a:t.caret])
+	na := utf8.RuneCountInString(t.text[t.caret:b])
+	for i := 0; i < nb; i++ {
+		ctx.Key("", "BackSpace", 0)
+	}
+	for i := 0; i < na; i++ {
+		ctx.Key("", "Delete", 0)
+	}
+	return nb+na > 0
+}
+
+// taRuneWindow clamps a caret's before/after byte window to rune starts.
+func taRuneWindow(s string, caret, before, after int) (a, b int) {
+	caret = kit.ClampI(caret, 0, len(s))
+	a, b = max(0, caret-before), min(len(s), caret+after)
+	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
+		a++
+	}
+	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
+		b--
+	}
+	return a, b
 }
 
 // TextareaCaret is BK_textarea_caret.
@@ -840,6 +875,8 @@ func taDraw(rd *kit.Renderer, n *kit.Node) {
 			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(kit.Unit())+0.5)),
 				float32(lh)-2, rd.Theme.Cursor)
 			kit.ImeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
+			kit.ImeSetCaret(&t.ime, int(kit.FloorF(cx)), y,
+				max(1, int(kit.FloorF(0.1*float32(kit.Unit())+0.5))), lh)
 		}
 	}
 	rd.ClipPop()
@@ -888,7 +925,10 @@ func (textareaBehaviour) Ime(n *kit.Node) *kit.ImeComp {
 	}
 	return nil
 }
-func (textareaBehaviour) DeleteSelection(n *kit.Node) bool   { return TextareaDeleteSelection(n) }
+func (textareaBehaviour) DeleteSelection(n *kit.Node) bool { return TextareaDeleteSelection(n) }
+func (textareaBehaviour) DeleteSurrounding(n *kit.Node, before, after int) bool {
+	return TextareaDeleteSurrounding(n, before, after)
+}
 func (textareaBehaviour) CursorAt(n *kit.Node, x, y int) int { return taCursorAt(n, x, y) }
 func (textareaBehaviour) FinishEdit(n *kit.Node, confirm bool) {
 	taFinish(n, confirm)
