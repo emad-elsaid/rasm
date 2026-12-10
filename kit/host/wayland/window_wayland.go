@@ -110,6 +110,10 @@ type Window struct {
 	frames        int
 	cursor        int
 	gpu           bool
+	gpuAPI        string
+	gpuErr        error
+	vkBack        gpuFrameSource
+	vkFrame       []uint32
 	lastBuf       int
 
 	lastN     int
@@ -428,6 +432,11 @@ func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
 func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, all, valid bool,
 	lastRects [][4]int, lastN int, lastFull bool) bool {
 	damagedAll := all || len(rects) > maxRects
+	if !damagedAll && len(rects) == 1 {
+		// one rect over the whole frame is a full copy (the sink path)
+		r := rects[0]
+		damagedAll = r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
+	}
 	if damagedAll || !valid || lastFull {
 		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
 			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
@@ -451,6 +460,18 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	w := win.raster.Width()
 	hgt := win.raster.Height()
 	px := win.raster.Pixels()
+	back := win.vulkan()
+	if back != nil {
+		// the sink drew into the Vulkan target: read it back for the same
+		// damage copy the software raster uses
+		frame, err := win.readFrame(back, w, hgt)
+		if err != nil {
+			win.detachVulkanLocked()
+			win.gpuFailed(err)
+			return // the next frame repaints in software
+		}
+		px = frame
+	}
 	var rects [][4]int
 	if !all {
 		rects = win.raster.Damage()
@@ -542,10 +563,16 @@ func (h *hostState) doRender(win *Window) {
 	if b == nil {
 		return // both buffers are with the compositor
 	}
+	win.syncVulkan()
 	win.renderMu.Lock()
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
 	win.renderMu.Unlock()
+	if win.vulkan() != nil {
+		// the Vulkan target is cleared and redrawn per frame: a partial
+		// stream would drop the untouched regions, so present full frames
+		full = true
+	}
 	win.mu.Lock()
 	win.full = false
 	win.mu.Unlock()
@@ -809,6 +836,7 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 	win.open = false
 	win.mu.Unlock()
+	win.teardownVulkan()
 	if h.pointerWin == win {
 		h.pointerWin = nil
 	}
@@ -1099,6 +1127,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		return nil, err
 	}
 	h := &g
+	api := gpuKind()
 	win := &Window{
 		host:      h,
 		ctx:       ctx,
@@ -1107,6 +1136,8 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		title:     title,
 		nextTimer: 1,
 		open:      true,
+		gpu:       api != "",
+		gpuAPI:    api,
 	}
 	if !h.surfaceCreate(win) {
 		g.initMu.Unlock()
@@ -1322,11 +1353,22 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state.
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU records the request; the CPU raster presents here.
-func (w *Window) SetGPU(on bool) { w.mu.Lock(); w.gpu = on; w.mu.Unlock() }
+// SetGPU is bk_wl_window_set_gpu: on asks for BUI_GPU's Wayland presenter
+// (Vulkan). Software stays the default and the fallback.
+func (w *Window) SetGPU(on bool) {
+	w.mu.Lock()
+	if on && w.gpuAPI == "" {
+		w.gpuAPI = gpuKind()
+	}
+	w.gpu = on && w.gpuAPI == "vulkan"
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+}
 
-// GPU is bk_wl_window_gpu: 0, the CPU raster only.
-func (w *Window) GPU() bool { return false }
+// GPU reports whether a readback presenter is attached.
+func (w *Window) GPU() bool { return w.vulkan() != nil }
 
 // Frames is bk_wl_window_frames.
 func (w *Window) Frames() int {
