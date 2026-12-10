@@ -52,6 +52,12 @@ func NodeHasImage(n *Node) bool { return nodeImageRef(n) != nil }
 // DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
 func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) { rd.nodeImageDraw(n, r, alpha) }
 
+// DrawNodeImageFit is imageRefDraw: the node's image with an explicit fit,
+// frame and destination box (the media widget primitive).
+func (rd *Renderer) DrawNodeImageFit(n *Node, fit, frame int, box [4]float32, alpha float32) {
+	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), fit, frame, box, alpha)
+}
+
 // RecordUndo is bk_undo_record: the "before" of an edit.
 func RecordUndo(n *Node, kind int) { recordUndo(n, kind) }
 

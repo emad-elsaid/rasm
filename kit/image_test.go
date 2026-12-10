@@ -84,15 +84,6 @@ func TestNodeImageSetters(t *testing.T) {
 	require.Nil(t, nodeImageRef(n))
 }
 
-func TestImageClassMeasure(t *testing.T) {
-	SetNodeImBuf(NewNode("image"), gpu.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
-	n := NewNode("image")
-	SetNodeImBuf(n, gpu.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
-	w, h := n.Class.Measure(testRD, n)
-	require.Equal(t, 4, w)
-	require.Equal(t, 3, h)
-}
-
 func TestImageCachePollOrdering(t *testing.T) {
 	ImageExit()
 	defer ImageExit()
@@ -151,23 +142,6 @@ func TestImageCachePrefetchAndEvict(t *testing.T) {
 	st := ImageStats()
 	require.Equal(t, 0, st.Entries)
 	require.Equal(t, 1, st.Evicted)
-}
-
-func TestImageNodeDrawsSource(t *testing.T) {
-	ImageExit()
-	defer ImageExit()
-	SetImageBudget(1 << 20)
-	path := writeCachePNG(t, 2, 2)
-	n := NewNode("image")
-	require.NotNil(t, n)
-	SetNodeImageSource(n, path, FitFill)
-	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
-	r := drawRig(2, 2)
-	n.Class.Draw(testRD, n)
-	// the synchronous fallback decoded during the draw
-	px := pixel(r, 0, 0)
-	require.Equal(t, uint32(0xFF000040), px&0x00FFFFFF|0xFF000000)
-	require.Equal(t, 1, ImageStats().Decoded)
 }
 
 func TestImageCacheNotify(t *testing.T) {

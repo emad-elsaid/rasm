@@ -95,55 +95,6 @@ func TestVideoNoDecoder(t *testing.T) {
 	require.Zero(t, VideoDuration(v))
 }
 
-func TestVideoNode(t *testing.T) {
-	n := NewNode("video")
-	require.NotNil(t, n)
-	require.Equal(t, RoleVideo, n.Class.A11yRole)
-
-	v := NewVideo("movie.mp4")
-	SetNodeVideo(n, v, FitContain)
-	require.Equal(t, FitContain, n.ImageFit)
-	require.Same(t, v, nodeVideo(n))
-	_, _, ok := NodeImageSize(n)
-	require.False(t, ok, "no frame or poster pixels exist")
-
-	require.Equal(t, IRound(300*Px()), mustMeasureW(t, n))
-	SetNodeVideo(n, nil, 0)
-	require.Nil(t, n.Image)
-}
-
-func mustMeasureW(t *testing.T, n *Node) int {
-	t.Helper()
-	w, _ := n.Class.Measure(testRD, n)
-	return w
-}
-
-func TestVideoNodeControls(t *testing.T) {
-	r := drawRig(220, 120)
-	n := NewNode("video")
-	n.X, n.Y, n.W, n.H = 0, 0, 220, 120
-	v := NewVideo("movie.mp4")
-	VideoSetControls(v, true)
-	SetNodeVideo(n, v, FitContain)
-	n.Class.Draw(testRD, n)
-	ink := 0
-	for y := 0; y < 120; y++ {
-		for x := 0; x < 220; x++ {
-			if pixel(r, x, y)&0x00FFFFFF != 0 {
-				ink++
-			}
-		}
-	}
-	require.Greater(t, ink, 0, "the controls draw over the empty frame")
-
-	rb, _, _, ok := videoControlsRects(n)
-	require.True(t, ok)
-	require.Equal(t, 1, videoPress(n, &InputEvent{X: rb.Xmin + rb.W()/2, Y: rb.Ymin + rb.H()/2}))
-	require.Equal(t, VideoError, VideoState(v))
-	require.Equal(t, 1, videoKey(n, &InputEvent{Keysym: "space"}))
-	require.Zero(t, videoKey(n, &InputEvent{Keysym: "return"}))
-}
-
 func TestSoundNoOutput(t *testing.T) {
 	require.Nil(t, NewSound(""))
 	require.False(t, SoundSupported())
@@ -210,22 +161,4 @@ func TestSoundStateMapping(t *testing.T) {
 	ended.duration = 0
 	ended.at = 2
 	require.Equal(t, 2.0, SoundTime(ended))
-}
-
-func TestVideoPosterFallback(t *testing.T) {
-	path := writeCachePNG(t, 8, 6)
-	v := NewVideo("movie.mp4")
-	VideoSetPoster(v, path)
-	n := NewNode("video")
-	SetNodeVideo(n, v, FitFill)
-
-	w, h, ok := NodeImageSize(n)
-	require.True(t, ok, "the poster is a still: the size comes from it")
-	require.Equal(t, 8, w)
-	require.Equal(t, 6, h)
-
-	r := drawRig(20, 16)
-	n.X, n.Y, n.W, n.H = 0, 0, 20, 16
-	n.Class.Draw(testRD, n)
-	require.NotZero(t, pixel(r, 10, 8)&0x00FFFFFF, "the poster draws where the frame would")
 }

@@ -7,7 +7,7 @@ package kit
 
 // labelMeasure is label_measure: the widest line of a multi-line label.
 func (rd *Renderer) labelMeasure(n *Node) (int, int) {
-	if iw, ih, ok := nodeImageSize(n); ok && n.Text == "" {
+	if iw, ih, ok := NodeImageSize(n); ok && n.Text == "" {
 		return iw, ih
 	}
 	s := n.Text
