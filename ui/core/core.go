@@ -1,7 +1,7 @@
 // Package core is the shared foundation of the ui facade: the option
 // structs, the event handlers and dispatcher, motion props, the App host
-// and the structural containers. Widget classes stay in the ui package
-// and build on these types.
+// and the structural containers. Widget implementations live in ui/widgets
+// and its sibling packages and build on these types.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core

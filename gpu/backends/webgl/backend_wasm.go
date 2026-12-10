@@ -667,3 +667,5 @@ func (b *Backend) Close() {
 	b.text.order = nil
 	b.sink = &gpu.Sink{}
 }
+
+var _ gpu.Presenter = (*Backend)(nil)

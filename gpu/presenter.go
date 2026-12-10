@@ -11,8 +11,8 @@ package gpu
 // no-op; the presenter must not be reused afterwards.
 //
 // The interface imports nothing, so it is valid in both js and native
-// builds. gpu/backends/webgl and gpu/backends/gl implement it; the native
-// backend reuses webgl's pure-Go frame Builder (no browser runtime).
+// builds. gpu/backends/webgl, gpu/backends/gl and gpu/backends/vulkan
+// implement it; the native backends reuse webgl's pure-Go frame Builder.
 type Presenter interface {
 	Backend
 	Close()

@@ -32,3 +32,5 @@ func (b *Backend) Capabilities() gpu.Capabilities { return gpu.Capabilities{} }
 func (b *Backend) Close() {}
 
 var _ gpu.Backend = (*Backend)(nil)
+
+var _ gpu.Presenter = (*Backend)(nil)
