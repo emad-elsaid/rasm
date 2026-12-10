@@ -3,14 +3,16 @@
 // Faithful port of kit_widgets.c's meter class.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package meter
+
+import "github.com/emad-elsaid/bui-go/kit"
 
 type meterData struct {
 	low, high, optimum float64
 	has                uint // 1 low, 2 high, 4 optimum
 }
 
-func meterOf(n *Node) *meterData {
+func meterOf(n *kit.Node) *meterData {
 	if m, ok := n.Ext.(*meterData); ok {
 		return m
 	}
@@ -19,14 +21,14 @@ func meterOf(n *Node) *meterData {
 	return m
 }
 
-func meterInit(n *Node) {
+func meterInit(n *kit.Node) {
 	n.Vmin, n.Vmax = 0, 1
-	n.Flags |= NFHasMin | NFHasMax
+	n.Flags |= kit.NFHasMin | kit.NFHasMax
 	n.Ext = &meterData{}
 }
 
 // MeterSetNum is meter_set_num.
-func MeterSetNum(n *Node, key string, v float64) bool {
+func MeterSetNum(n *kit.Node, key string, v float64) bool {
 	m := meterOf(n)
 	switch key {
 	case "low":
@@ -38,22 +40,22 @@ func MeterSetNum(n *Node, key string, v float64) bool {
 	default:
 		return false
 	}
-	invalidate(n)
+	kit.Invalidate(n)
 	return true
 }
 
 // MeterGetNum is meter_get_num: the clamped low/high/optimum.
-func MeterGetNum(n *Node, key string) (float64, bool) {
+func MeterGetNum(n *kit.Node, key string) (float64, bool) {
 	m := meterOf(n)
 	lo := n.Vmin
 	hi := fmaxFloat(n.Vmin, n.Vmax)
 	low := lo
 	if m.has&1 != 0 {
-		low = ClampD(m.low, lo, hi)
+		low = kit.ClampD(m.low, lo, hi)
 	}
 	high := hi
 	if m.has&2 != 0 {
-		high = ClampD(m.high, low, hi)
+		high = kit.ClampD(m.high, low, hi)
 	}
 	switch key {
 	case "low":
@@ -62,7 +64,7 @@ func MeterGetNum(n *Node, key string) (float64, bool) {
 		return high, true
 	case "optimum":
 		if m.has&4 != 0 {
-			return ClampD(m.optimum, lo, hi), true
+			return kit.ClampD(m.optimum, lo, hi), true
 		}
 		return (lo + hi) * 0.5, true
 	}
@@ -70,11 +72,11 @@ func MeterGetNum(n *Node, key string) (float64, bool) {
 }
 
 // meterRegion is meter_region: 0 optimum, 1 suboptimum, 2 less good.
-func meterRegion(n *Node) int {
+func meterRegion(n *kit.Node) int {
 	low, _ := MeterGetNum(n, "low")
 	high, _ := MeterGetNum(n, "high")
 	opt, _ := MeterGetNum(n, "optimum")
-	v := ClampD(n.Value, n.Vmin, fmaxFloat(n.Vmin, n.Vmax))
+	v := kit.ClampD(n.Value, n.Vmin, fmaxFloat(n.Vmin, n.Vmax))
 	if opt < low { // the low region is optimal
 		if v <= low {
 			return 0
@@ -99,19 +101,19 @@ func meterRegion(n *Node) int {
 	return 1
 }
 
-func (rd *Renderer) meterDraw(n *Node) {
+func meterDraw(rd *kit.Renderer, n *kit.Node) {
 	// Blender look: a progress bar of the value
-	r := R(n.X, n.Y, n.W, n.H)
+	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := 0
 	if !n.Enabled() {
-		st = STDisabled
+		st = kit.STDisabled
 	}
-	var w WCol
-	WidgetState(&w, &rd.Theme.Progress, st)
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Progress, st)
 	span := n.Vmax - n.Vmin
 	f := float32(0)
 	if span > 0 {
-		f = float32(ClampD((n.Value-n.Vmin)/span, 0, 1))
+		f = float32(kit.ClampD((n.Value-n.Vmin)/span, 0, 1))
 	}
 	rd.WidgetProgress(&w, r, n.Corners, f)
 }
@@ -127,18 +129,18 @@ func fmaxFloat(a, b float64) float64 {
 type meterBehaviour struct{}
 
 func (meterBehaviour) ClassName() string { return "meter" }
-func (meterBehaviour) Init(n *Node)      { meterInit(n) }
-func (meterBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return 6 * Unit(), Unit() // the progress bar's natural size
+func (meterBehaviour) Init(n *kit.Node)  { meterInit(n) }
+func (meterBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 6 * kit.Unit(), kit.Unit() // the progress bar's natural size
 }
-func (meterBehaviour) Draw(rd *Renderer, n *Node) { rd.meterDraw(n) }
-func (meterBehaviour) SetNum(n *Node, key string, v float64) bool {
+func (meterBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { meterDraw(rd, n) }
+func (meterBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
 	return MeterSetNum(n, key, v)
 }
-func (meterBehaviour) GetNum(n *Node, key string) (float64, bool) {
+func (meterBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
 	return MeterGetNum(n, key)
 }
 
 func init() {
-	RegisterClass(NewClass(meterBehaviour{}, ClassMeta{Name: "meter", A11yRole: RoleMeter}))
+	kit.RegisterClass(kit.NewClass(meterBehaviour{}, kit.ClassMeta{Name: "meter", A11yRole: kit.RoleMeter}))
 }

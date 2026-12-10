@@ -430,7 +430,7 @@ func TestSwatchAndMeter(t *testing.T) {
 	require.InDelta(t, 10, m.Vmax, 1e-9)
 	require.InDelta(t, 3, m.Value, 1e-9)
 	for key, want := range map[string]float64{"low": -2, "high": 4, "optimum": 0} {
-		gotV, ok := kit.MeterGetNum(m, key)
+		gotV, ok := m.Class.GetNum(m, key)
 		require.True(t, ok)
 		require.InDelta(t, want, gotV, 1e-9)
 	}

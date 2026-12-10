@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -14,7 +15,7 @@ import (
 
 var builtinWidgets = []string{
 	"button", "checkbox", "toggle", "decorator", "progress",
-	"text", "search", "hotkey", "textarea", "number", "slider",
+	"text", "search", "hotkey", "textarea", "number", "slider", "meter",
 	"dropdown", "enum", "swatch", "menubutton", "popover", "tabs",
 	"label", "separator", "box", "list", "tree", "gridview", "image", "video",
 }

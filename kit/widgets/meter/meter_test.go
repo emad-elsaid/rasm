@@ -1,15 +1,31 @@
 // Tests for the meter gauge.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package meter
 
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
+var testRD = kit.NewRenderer()
+
+// drawRig points the shared test renderer at a fresh raster.
+func drawRig(w, h int) *gpu.Raster {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+	return r
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
 func TestMeterRangeDefaults(t *testing.T) {
-	m := NewNode("meter")
+	m := kit.NewNode("meter")
 	require.NotNil(t, m)
 	lo, _ := MeterGetNum(m, "low")
 	hi, _ := MeterGetNum(m, "high")
@@ -22,7 +38,7 @@ func TestMeterRangeDefaults(t *testing.T) {
 }
 
 func TestMeterClampsAndRegions(t *testing.T) {
-	m := NewNode("meter")
+	m := kit.NewNode("meter")
 	require.True(t, MeterSetNum(m, "low", 0.2))
 	require.True(t, MeterSetNum(m, "high", 0.8))
 	require.True(t, MeterSetNum(m, "optimum", 1.5)) // clamped to vmax=1
@@ -57,12 +73,12 @@ func TestMeterClampsAndRegions(t *testing.T) {
 
 func TestMeterDrawsProgress(t *testing.T) {
 	r := drawRig(120, 20)
-	m := NewNode("meter")
+	m := kit.NewNode("meter")
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
 	m.Class.Draw(testRD, m)
-	fill := RGBA(ActiveTheme().Progress.Item)
+	fill := kit.RGBA(kit.ActiveTheme().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixel(r, 10, 10)&0xFF)/255, 0.02)
-	track := RGBA(ActiveTheme().Progress.Inner)
+	track := kit.RGBA(kit.ActiveTheme().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixel(r, 90, 10)&0xFF)/255, 0.02)
 }
