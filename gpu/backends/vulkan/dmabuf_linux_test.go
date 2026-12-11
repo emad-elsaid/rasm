@@ -234,6 +234,12 @@ func TestDmabufLifetime(t *testing.T) {
 	require.NoError(t, b.UseDmabufImage(0))
 	parityScene(b.Sink())
 	require.ErrorIs(t, b.ReadFrame(want), ErrDmabufSize, "size mismatch surfaces as a frame error")
+	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on returning to readback")
+	require.NoError(t, b.UseDmabufImage(0))
+	parityScene(b.Sink())
+	require.ErrorIs(t, b.ReadFrame(want), ErrDmabufSize)
+	b.FreeDmabufImages()
+	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on free")
 }
 
 func bigScene(s *gpu.Sink) {

@@ -9,6 +9,7 @@
 package vulkan
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"syscall"
@@ -485,6 +486,7 @@ func (b *Backend) destroyDmabufTarget(t *dmabufTarget) {
 // UseDmabufImage makes image i the target of the next frame; -1 returns to
 // the readback target. While one is selected ReadFrame reports ErrDmabufFrame.
 func (b *Backend) UseDmabufImage(i int) error {
+	b.clearSizeErr()
 	if i == -1 {
 		b.dma.sel = 0
 		return nil
@@ -499,6 +501,7 @@ func (b *Backend) UseDmabufImage(i int) error {
 // FreeDmabufImages releases every exported image; it is idempotent. The
 // caller's fd dups stay valid.
 func (b *Backend) FreeDmabufImages() {
+	b.clearSizeErr()
 	if len(b.dma.targets) == 0 {
 		b.dma.sel = 0
 		return
@@ -510,4 +513,11 @@ func (b *Backend) FreeDmabufImages() {
 		}
 	}
 	b.dma.targets, b.dma.sel = nil, 0
+}
+
+// clearSizeErr drops a sticky size mismatch so the backend is usable again.
+func (b *Backend) clearSizeErr() {
+	if errors.Is(b.err, ErrDmabufSize) {
+		b.err = nil
+	}
 }

@@ -196,6 +196,9 @@ func (b *Backend) Present() error {
 	if b.err != nil {
 		return b.err
 	}
+	if b.dmaTarget() != nil {
+		return ErrDmabufFrame
+	}
 	if err := b.ensureSwapchain(b.fw, b.fh); err != nil {
 		return err
 	}
