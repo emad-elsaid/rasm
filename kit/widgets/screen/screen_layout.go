@@ -12,7 +12,9 @@
 // closed (BK_AREA_CLOSE). Faithful port of screen_layout.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package screen
+
+import "github.com/emad-elsaid/bui-go/kit"
 
 import (
 	"fmt"
@@ -65,7 +67,7 @@ func writeJSONString(b *strings.Builder, s string) {
 }
 
 // screenLayoutGet is screen_layout_get.
-func screenLayoutGet(screenNode *Node) string {
+func screenLayoutGet(screenNode *kit.Node) string {
 	screen := screenDataOf(screenNode)
 	var b strings.Builder
 	fmt.Fprintf(&b, "{\"bui_screen\": 1, \"size\": [%d, %d], \"verts\": [",
@@ -152,18 +154,18 @@ func screenLayoutGet(screenNode *Node) string {
 
 // -- reading -----------------------------------------------------------
 
-func jsonInt(v *jsonValue, fallback int) int {
+func jsonInt(v *kit.JSONValue, fallback int) int {
 	// in int range, or the fallback (the cast of anything else is undefined)
-	if v != nil && v.kind == jsonNumber && v.num >= math.MinInt32 && v.num <= math.MaxInt32 {
-		return int(v.num)
+	if v != nil && v.Kind == kit.JSONNumber && v.Num >= math.MinInt32 && v.Num <= math.MaxInt32 {
+		return int(v.Num)
 	}
 	return fallback
 }
 
 // jsonFlag is a flag: the numbers screen_layout_get writes, or a JSON boolean.
-func jsonFlag(v *jsonValue, fallback int) int {
-	if v != nil && v.kind == jsonBool {
-		if v.b {
+func jsonFlag(v *kit.JSONValue, fallback int) int {
+	if v != nil && v.Kind == kit.JSONBool {
+		if v.B {
 			return 1
 		}
 		return 0
@@ -172,31 +174,31 @@ func jsonFlag(v *jsonValue, fallback int) int {
 }
 
 // jsonCoordOK is a vertex coordinate: a whole number a scrVert holds.
-func jsonCoordOK(v *jsonValue) bool {
-	return v != nil && v.kind == jsonNumber && v.num >= math.MinInt16 && v.num <= math.MaxInt16 &&
-		v.num == math.Floor(v.num)
+func jsonCoordOK(v *kit.JSONValue) bool {
+	return v != nil && v.Kind == kit.JSONNumber && v.Num >= math.MinInt16 && v.Num <= math.MaxInt16 &&
+		v.Num == math.Floor(v.Num)
 }
 
-func jsonAt(arr *jsonValue, i int) *jsonValue {
-	if arr == nil || arr.kind != jsonArray {
+func jsonAt(arr *kit.JSONValue, i int) *kit.JSONValue {
+	if arr == nil || arr.Kind != kit.JSONArray {
 		return nil
 	}
-	if i < 0 || i >= len(arr.arr) {
+	if i < 0 || i >= len(arr.Arr) {
 		return nil
 	}
-	return &arr.arr[i]
+	return &arr.Arr[i]
 }
 
-func jsonLen(arr *jsonValue) int {
-	if arr == nil || arr.kind != jsonArray {
+func jsonLen(arr *kit.JSONValue) int {
+	if arr == nil || arr.Kind != kit.JSONArray {
 		return 0
 	}
-	return len(arr.arr)
+	return len(arr.Arr)
 }
 
 // layoutValid is layout_valid: every area's corners name saved vertices and
 // make a rectangle; validated before anything changes.
-func layoutValid(verts, areas *jsonValue) bool {
+func layoutValid(verts, areas *kit.JSONValue) bool {
 	nverts, nareas := jsonLen(verts), jsonLen(areas)
 	if nverts < 4 || nareas < 1 {
 		return false
@@ -209,7 +211,7 @@ func layoutValid(verts, areas *jsonValue) bool {
 	}
 	for i := 0; i < nareas; i++ {
 		a := jsonAt(areas, i)
-		vs := a.get("v")
+		vs := a.Get("v")
 		if jsonLen(vs) != 4 {
 			return false
 		}
@@ -231,7 +233,7 @@ func layoutValid(verts, areas *jsonValue) bool {
 	return true
 }
 
-func regionRecordApply(node *Node, rec *regionRecord) {
+func regionRecordApply(node *kit.Node, rec *regionRecord) {
 	if rec.side != "" {
 		regionSetStr(node, "side", rec.side)
 	}
@@ -241,12 +243,12 @@ func regionRecordApply(node *Node, rec *regionRecord) {
 
 // regionRecordApplyIn applies a pending record; in focus mode the region's
 // saved flag is its fullscreen one too.
-func regionRecordApplyIn(areaNode *Node, node *Node, rec *regionRecord) {
+func regionRecordApplyIn(areaNode *kit.Node, node *kit.Node, rec *regionRecord) {
 	regionRecordApply(node, rec)
 	if areaOf(areaNode).full == ScreenFull {
-		node.Rgn.FlagFullscreen = node.Rgn.Flag
-		if regionHiddenInFocus(node.Rgn.Type) {
-			node.Rgn.Flag |= RgnFlagHidden
+		rgnOf(node).FlagFullscreen = rgnOf(node).Flag
+		if regionHiddenInFocus(rgnOf(node).Type) {
+			rgnOf(node).Flag |= RgnFlagHidden
 		}
 	}
 }
@@ -258,13 +260,13 @@ func areaFreePendingRegions(area *areaData) {
 
 // areaRestoreRegions is area_restore_regions: applies (and drops) the saved
 // region records whose regions the area has by now.
-func areaRestoreRegions(areaNode *Node) {
+func areaRestoreRegions(areaNode *kit.Node) {
 	area := areaOf(areaNode)
 	kept := area.pendingRegions[:0]
 	for i := range area.pendingRegions {
 		rec := &area.pendingRegions[i]
 		node := areaRegionFind(areaNode, rec.typ)
-		if node != nil && node.Rgn != nil {
+		if node != nil && rgnOf(node) != nil {
 			regionRecordApplyIn(areaNode, node, rec)
 		} else {
 			kept = append(kept, *rec)
@@ -273,25 +275,25 @@ func areaRestoreRegions(areaNode *Node) {
 	area.pendingRegions = kept
 }
 
-func regionFromJSON(areaNode *Node, r *jsonValue) {
-	typ := r.get("region")
-	if typ == nil || typ.kind != jsonString {
+func regionFromJSON(areaNode *kit.Node, r *kit.JSONValue) {
+	typ := r.Get("region")
+	if typ == nil || typ.Kind != kit.JSONString {
 		return
 	}
-	t := regionTypeFromName(typ.str)
+	t := regionTypeFromName(typ.Str)
 	if t < 0 {
 		return
 	}
 	rec := regionRecord{
 		typ:    t,
-		size:   jsonInt(r.get("size"), 0),
-		hidden: jsonFlag(r.get("hidden"), 0),
+		size:   jsonInt(r.Get("size"), 0),
+		hidden: jsonFlag(r.Get("hidden"), 0),
 	}
-	if side := r.get("side"); side != nil && side.kind == jsonString {
-		rec.side = side.str
+	if side := r.Get("side"); side != nil && side.Kind == kit.JSONString {
+		rec.side = side.Str
 	}
 	node := areaRegionFind(areaNode, t)
-	if node != nil && node.Rgn != nil {
+	if node != nil && rgnOf(node) != nil {
 		regionRecordApplyIn(areaNode, node, &rec)
 		return
 	}
@@ -311,14 +313,14 @@ func regionFromJSON(areaNode *Node, r *jsonValue) {
 }
 
 // screenLayoutSet is screen_layout_set: true when the text is a layout.
-func screenLayoutSet(screenNode *Node, text string) bool {
-	root, err := ParseThemeJSON([]byte(text))
+func screenLayoutSet(screenNode *kit.Node, text string) bool {
+	root, err := kit.ParseThemeJSON([]byte(text))
 	if err != nil {
 		return false
 	}
-	verts := root.get("verts")
-	areas := root.get("areas")
-	if jsonInt(root.get("bui_screen"), 0) != 1 || !layoutValid(verts, areas) {
+	verts := root.Get("verts")
+	areas := root.Get("areas")
+	if jsonInt(root.Get("bui_screen"), 0) != 1 || !layoutValid(verts, areas) {
 		return false
 	}
 	screen := screenDataOf(screenNode)
@@ -347,17 +349,17 @@ func screenLayoutSet(screenNode *Node, text string) bool {
 	}
 	for i := 0; i < nareas; i++ {
 		a := jsonAt(areas, i)
-		av := a.get("v")
-		var node *Node
+		av := a.Get("v")
+		var node *kit.Node
 		made := false
 		if i < len(screenNode.Kids) {
 			node = screenNode.Kids[i]
 		} else {
-			node = NewNodeOfClass(areaClass)
+			node = kit.NewNodeOfClass(areaClass)
 			made = true
 		}
-		if editor := a.get("editor"); editor != nil && editor.kind == jsonString {
-			node.Text = editor.str
+		if editor := a.Get("editor"); editor != nil && editor.Kind == kit.JSONString {
+			node.Text = editor.Str
 		}
 		area := areaOf(node)
 		var c [4]*scrVert
@@ -374,7 +376,7 @@ func screenLayoutSet(screenNode *Node, text string) bool {
 		if made {
 			area.newPending = true // the host fills it, told once the layout is done
 		}
-		regions := a.get("regions")
+		regions := a.Get("regions")
 		for k := 0; k < jsonLen(regions); k++ {
 			regionFromJSON(node, jsonAt(regions, k))
 		}
@@ -382,7 +384,7 @@ func screenLayoutSet(screenNode *Node, text string) bool {
 	screenRemoveDoubleScredges(screen)
 	screen.state = ScreenNormal
 	for i := 0; i < nareas && i < len(screenNode.Kids); i++ {
-		full := jsonInt(jsonAt(areas, i).get("full"), 0)
+		full := jsonInt(jsonAt(areas, i).Get("full"), 0)
 		if full == ScreenMaximized || full == ScreenFull {
 			screenStateApply(screenNode, screenNode.Kids[i], full)
 			break

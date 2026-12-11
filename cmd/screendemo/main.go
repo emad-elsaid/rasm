@@ -9,6 +9,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"image/png"
 	"log"
 	"os"
@@ -60,14 +61,14 @@ func panel(name, category string) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.screen = kit.NewScreen()
-	s.editor = kit.NewArea("3D Viewport")
+	s.screen = screen.NewScreen()
+	s.editor = screen.NewArea("3D Viewport")
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
 	}
 
 	// the split: the original area keeps the left part
-	s.right = kit.AreaSplit(s.editor, kit.AxisV, 0.55)
+	s.right = screen.AreaSplit(s.editor, screen.AxisV, 0.55)
 	if s.right == nil {
 		log.Fatal("cannot split the area")
 	}

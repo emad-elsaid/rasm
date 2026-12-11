@@ -88,19 +88,6 @@ func TestEventsOffStopsDelivery(t *testing.T) {
 	require.Equal(t, 1, calls)
 }
 
-func TestAreaEventReachesScreenThenArea(t *testing.T) {
-	SetScale(1)
-	screen := NewScreen()
-	area := NewArea("Viewport")
-	screen.Add(area)
-	ctx := NewContext(screen)
-	var order []string
-	screen.On = func(Event) { order = append(order, "screen") }
-	area.On = func(Event) { order = append(order, "area") }
-	ctx.Deliver(area, AreaEvent{N: area, A: 0, B: AreaWindow})
-	require.Equal(t, []string{"screen", "area"}, order)
-}
-
 func TestNewEventMatchesTypedFields(t *testing.T) {
 	ctx, n := eventRig()
 	var got WheelEvent

@@ -6,19 +6,20 @@ package screen
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // Screen axes and dock targets, as kit's BK_AXIS_* / BK_DOCK_*.
 const (
-	AxisH = kit.AxisH
-	AxisV = kit.AxisV
+	AxisH = screen.AxisH
+	AxisV = screen.AxisV
 
-	DockLeft   = kit.DockLeft
-	DockRight  = kit.DockRight
-	DockTop    = kit.DockTop
-	DockBottom = kit.DockBottom
-	DockCenter = kit.DockCenter
+	DockLeft   = screen.DockLeft
+	DockRight  = screen.DockRight
+	DockTop    = screen.DockTop
+	DockBottom = screen.DockBottom
+	DockCenter = screen.DockCenter
 )
 
 // Region names as the Python binding sets them.
@@ -33,7 +34,7 @@ const (
 // ScreenOpts is Screen.
 type ScreenOpts struct {
 	Opts
-	Axis        int     // kit.AxisV (left/right) or kit.AxisH (top/bottom)
+	Axis        int     // screen.AxisV (left/right) or screen.AxisH (top/bottom)
 	Factor      float32 // 0.5 when zero
 	Saved       string  // a ScreenLayout arrangement; the host refills editors
 	ResizeOnly  bool    // only the edges drag (Python ops="resize")
@@ -58,19 +59,19 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		kit.ScreenSetTransparent(s, true)
 	}
 	axis, factor := o.Axis, o.Factor
-	if axis != kit.AxisH {
-		axis = kit.AxisV
+	if axis != screen.AxisH {
+		axis = screen.AxisV
 	}
 	if factor <= 0 || factor >= 1 {
 		factor = 0.5
 	}
 	// kit factors run from the left, and from the bottom for AxisH
 	kitFactor := factor
-	if axis == kit.AxisH {
+	if axis == screen.AxisH {
 		kitFactor = 1 - factor
 	}
 	newIsFirst := kitFactor <= 0.5
-	if axis == kit.AxisH {
+	if axis == screen.AxisH {
 		newIsFirst = kitFactor > 0.5
 	}
 	var current *kit.Node
@@ -83,7 +84,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 			current = tpl
 			continue
 		}
-		next := kit.AreaSplit(current, axis, kitFactor)
+		next := screen.AreaSplit(current, axis, kitFactor)
 		if next == nil {
 			break
 		}
@@ -111,7 +112,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 						area = n.Kids[index]
 					}
 				}
-				if kind == kit.AreaWindow && win != nil {
+				if kind == screen.AreaWindow && win != nil {
 					win(area)
 				}
 				if cb != nil {
@@ -168,7 +169,7 @@ func SplitArea(area *kit.Node, axis int, factor float32) *kit.Node {
 	if area == nil {
 		return nil
 	}
-	return kit.AreaSplit(area, axis, factor)
+	return screen.AreaSplit(area, axis, factor)
 }
 
 // CreateArea makes an area showing editor: the first area on an empty
@@ -178,7 +179,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 		return nil
 	}
 	if len(s.Kids) == 0 {
-		a := kit.NewArea(editor)
+		a := screen.NewArea(editor)
 		a.SetFill(true) // Python's self-made areas fill
 		s.Add(a)
 		return a
@@ -191,18 +192,18 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 }
 
 // JoinArea makes gone join into keep along their shared edge.
-func JoinArea(keep, gone *kit.Node) bool { return kit.AreaJoin(keep, gone) }
+func JoinArea(keep, gone *kit.Node) bool { return screen.AreaJoin(keep, gone) }
 
 // DockArea moves area beside target (or into it with DockCenter).
 func DockArea(area, target *kit.Node, where int, factor float32) bool {
-	return kit.AreaDock(area, target, where, factor)
+	return screen.AreaDock(area, target, where, factor)
 }
 
 // SwapArea trades the two areas' places.
-func SwapArea(a, b *kit.Node) bool { return kit.AreaSwap(a, b) }
+func SwapArea(a, b *kit.Node) bool { return screen.AreaSwap(a, b) }
 
 // CloseArea lets a neighbor take the area's place.
-func CloseArea(area *kit.Node) bool { return kit.AreaClose(area) }
+func CloseArea(area *kit.Node) bool { return screen.AreaClose(area) }
 
 // ScreenLayout is the arrangement as JSON text; store it to restore.
 func ScreenLayout(s *kit.Node) string {
@@ -362,14 +363,14 @@ func SetAreaEditor(a *kit.Node, editor string) {
 }
 
 // AreaScreen is the screen the area is on, or nil.
-func AreaScreen(a *kit.Node) *kit.Node { return kit.ScreenOf(a) }
+func AreaScreen(a *kit.Node) *kit.Node { return screen.ScreenOf(a) }
 
 // AreaRegionOf is the area's child of a region type ("window" for main).
 func AreaRegionOf(a *kit.Node, region string) *kit.Node {
 	if a == nil {
 		return nil
 	}
-	return kit.AreaRegion(a, region)
+	return screen.AreaRegion(a, region)
 }
 
 // AreaFull is "", "maximized" or "focus".

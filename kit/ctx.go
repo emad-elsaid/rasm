@@ -331,7 +331,7 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 	// an area notice reaches its screen's handler first, as the old
 	// dispatcher did, then the area's own handler
 	if e.EventKind() == EvArea && n.Class.Has(CapArea) {
-		if s := ScreenOf(n); s != nil && s.On != nil {
+		if s := AreaScreenOf(n); s != nil && s.On != nil {
 			s.On(e)
 		}
 	}

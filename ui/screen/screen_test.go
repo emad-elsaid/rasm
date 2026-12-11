@@ -5,6 +5,7 @@
 package screen
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"strings"
 	"testing"
@@ -207,17 +208,17 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 	ctx.Configure(700, 500)
 
 	areas := ScreenAreas(s)
-	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, 0, kit.AreaNew))
+	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, 0, screen.AreaNew))
 	require.Len(t, got, 1)
 	require.Same(t, areas[0], got[0].area)
 	require.Equal(t, 0, got[0].index)
-	require.Equal(t, kit.AreaNew, got[0].kind)
+	require.Equal(t, screen.AreaNew, got[0].kind)
 
-	ctx.Deliver(areas[1], kit.NewEvent(areas[1], kit.EvArea, nil, 1, kit.AreaWindow))
+	ctx.Deliver(areas[1], kit.NewEvent(areas[1], kit.EvArea, nil, 1, screen.AreaWindow))
 	require.Len(t, got, 2)
 	require.Same(t, areas[1], got[1].area)
 	require.Equal(t, 1, got[1].index)
-	require.Equal(t, kit.AreaWindow, got[1].kind)
+	require.Equal(t, screen.AreaWindow, got[1].kind)
 
 	ctx.Deliver(s, kit.NewEvent(s, kit.EvChange, nil, 0, 0))
 	require.Equal(t, 1, changes)
@@ -227,7 +228,7 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 	got, changes = nil, 0
 	require.NotNil(t, SplitArea(areas[0], AxisV, 0.5))
 	require.NotEmpty(t, got)
-	require.Equal(t, kit.AreaNew, got[0].kind)
+	require.Equal(t, screen.AreaNew, got[0].kind)
 	require.NotZero(t, changes)
 }
 
@@ -309,7 +310,7 @@ func TestScreenOnWindow(t *testing.T) {
 			index = i
 		}
 	}
-	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, float64(index), float64(kit.AreaWindow)))
+	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, float64(index), float64(screen.AreaWindow)))
 	require.Same(t, a, got, "Python's on_window")
 }
 

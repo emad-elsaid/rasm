@@ -231,7 +231,7 @@ func panelIndex(n *Node) int {
 }
 
 func panelUsePin(n *Node) bool {
-	return !panelIsSub(n) && SidebarTabsVisible(n.Parent)
+	return !panelIsSub(n) && SidebarTabsVisible != nil && SidebarTabsVisible(n.Parent)
 }
 
 func panelOnPin(n *Node, x, y int) bool {

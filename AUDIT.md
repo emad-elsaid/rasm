@@ -862,6 +862,23 @@ Kernel seams and names:
 
 Test-only sideways imports (the features build children by class name): picker and nodeedit tests import `menus` for the menu row helpers; colorpicker tests blank-import coloreditors, leaf, number, picker, text; filebrowser tests blank-import leaf, picker, text. Non-test exception (blank imports for class registration only): colorpicker -> leaf, number, text; filebrowser -> leaf, picker, text. No import cycle; a kit user importing only colorpicker or filebrowser gets working children without `builtin`.
 
-Stays in kit, why: screen/area/regions (the kernel's window model), media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class).
+Stays in kit, why: media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class).
 
 - Wave 3 follow-up: importing `ui` alone is enough; each `ui` sub-package blank-imports the `kit/widgets/*` plugins it instantiates, and `builtin` remains the all-plugins bundle for apps using `kit` directly.
+
+## Wave 4 status
+
+Screen/area/region docking moved to `kit/widgets/screen` (6816 LOC with tests): `screen`, `screen_geom`, `area`, `screen_edit`, `screen_ops`, `screen_draw`, `screen_layout`, `regions` and their tests. One package; no cycle.
+
+| Kernel -> screen edge | Cut |
+|---|---|
+| `Node.Rgn *Region` (`core.go`) | `Rgn any`; the plugin reads it through `rgnOf` |
+| `core_props.go` -> `regionSet/GetNum/Str` | `RegionSetNum/GetNum/SetStr/GetStr` hooks (nil-safe wrappers), set in screen `init` |
+| `ctx.go` -> `ScreenOf` | `AreaScreenOfHook` + `AreaScreenOf` (nil without the plugin) |
+| `panel.go` -> `SidebarTabsVisible` | `kit.SidebarTabsVisible` func var, nil-checked |
+
+Kernel names exported for the plugin: `JSONValue`, `JSONKind` and `JSONNull/Bool/Number/String/Array/Object`, fields `Kind/Str/Num/B/Arr`, method `Get` (theme_json.go). `Scale()` and `FontFamily()` replace `settingsNow()` reads. Renderer methods in the moved files became package funcs taking `*kit.Renderer`. Class registration (`area`, `screen`, `sidebar`, `areaheader`) now happens in the plugin `init`.
+
+Importers retargeted directly: `ui/screen`, `cmd/screendemo`, `docs/examples/{screen,tour-screen}`; `ui/core` blank-imports the plugin (it builds `sidebar`); `builtin` blank-imports it. `ui/importonly_test.go` covers screens. Kernel `events_test.go` area-event test moved with the plugin; `regionSetup` is a kernel test helper.
+
+Stays in kit, why: media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class). No blockers left for screen.

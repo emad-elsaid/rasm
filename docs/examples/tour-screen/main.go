@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
@@ -31,7 +32,7 @@ func main() {
 	)
 	screen := ui.Screen(ui.ScreenOpts{
 		Opts:   ui.Opts{Fill: true},
-		Axis:   kit.AxisV,
+		Axis:   screen.AxisV,
 		Factor: 0.6,
 	}, viewport, outliner)
 	// #endregion tour-screen

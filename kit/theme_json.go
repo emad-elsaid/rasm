@@ -17,33 +17,33 @@ import (
 
 // -- ordered JSON preserves the C's apply-order of names and keys --
 
-type jsonKind uint8
+type JSONKind uint8
 
 const (
-	jsonNull jsonKind = iota
-	jsonBool
-	jsonNumber
-	jsonString
-	jsonArray
-	jsonObject
+	JSONNull JSONKind = iota
+	JSONBool
+	JSONNumber
+	JSONString
+	JSONArray
+	JSONObject
 )
 
 type jsonMember struct {
 	key string
-	val jsonValue
+	val JSONValue
 }
 
-type jsonValue struct {
-	kind jsonKind
-	str  string
-	num  float64
-	b    bool
-	arr  []jsonValue
+type JSONValue struct {
+	Kind JSONKind
+	Str  string
+	Num  float64
+	B    bool
+	Arr  []JSONValue
 	obj  []jsonMember
 }
 
-func (v *jsonValue) get(key string) *jsonValue {
-	if v == nil || v.kind != jsonObject {
+func (v *JSONValue) Get(key string) *JSONValue {
+	if v == nil || v.Kind != JSONObject {
 		return nil
 	}
 	for i := range v.obj {
@@ -54,7 +54,7 @@ func (v *jsonValue) get(key string) *jsonValue {
 	return nil
 }
 
-func ParseThemeJSON(data []byte) (*jsonValue, error) {
+func ParseThemeJSON(data []byte) (*JSONValue, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	v, err := parseJSONValue(dec, 0)
@@ -70,7 +70,7 @@ func ParseThemeJSON(data []byte) (*jsonValue, error) {
 	return v, nil
 }
 
-func parseJSONValue(dec *json.Decoder, depth int) (*jsonValue, error) {
+func parseJSONValue(dec *json.Decoder, depth int) (*JSONValue, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func parseJSONValue(dec *json.Decoder, depth int) (*jsonValue, error) {
 			if depth >= 32 {
 				return nil, errors.New("nested too deeply")
 			}
-			v := &jsonValue{kind: jsonObject}
+			v := &JSONValue{Kind: JSONObject}
 			for dec.More() {
 				kt, err := dec.Token()
 				if err != nil {
@@ -103,13 +103,13 @@ func parseJSONValue(dec *json.Decoder, depth int) (*jsonValue, error) {
 			if depth >= 32 {
 				return nil, errors.New("nested too deeply")
 			}
-			v := &jsonValue{kind: jsonArray}
+			v := &JSONValue{Kind: JSONArray}
 			for dec.More() {
 				val, err := parseJSONValue(dec, depth+1)
 				if err != nil {
 					return nil, err
 				}
-				v.arr = append(v.arr, *val)
+				v.Arr = append(v.Arr, *val)
 			}
 			if _, err := dec.Token(); err != nil {
 				return nil, err
@@ -118,37 +118,37 @@ func parseJSONValue(dec *json.Decoder, depth int) (*jsonValue, error) {
 		}
 		return nil, errors.New("unexpected delimiter")
 	case string:
-		return &jsonValue{kind: jsonString, str: t}, nil
+		return &JSONValue{Kind: JSONString, Str: t}, nil
 	case json.Number:
 		f, err := strconv.ParseFloat(string(t), 64)
 		if err != nil {
 			f = math.Inf(1) // a number can overflow to infinity, as in the C
 		}
-		return &jsonValue{kind: jsonNumber, num: f}, nil
+		return &JSONValue{Kind: JSONNumber, Num: f}, nil
 	case bool:
-		return &jsonValue{kind: jsonBool, b: t}, nil
+		return &JSONValue{Kind: JSONBool, B: t}, nil
 	case nil:
-		return &jsonValue{kind: jsonNull}, nil
+		return &JSONValue{Kind: JSONNull}, nil
 	}
 	return nil, errors.New("unexpected JSON value")
 }
 
 // -- theme definitions from JSON --------------------------------------
 
-func addThemeCustom(d *themeDef, key string, v *jsonValue) error {
+func addThemeCustom(d *themeDef, key string, v *JSONValue) error {
 	var e themeEntry
-	switch v.kind {
-	case jsonString:
-		c, ok := parseThemeColor(v.str)
+	switch v.Kind {
+	case JSONString:
+		c, ok := parseThemeColor(v.Str)
 		if !ok {
 			return nil
 		}
 		e.isColor = true
 		e.color = c
-	case jsonNumber:
-		e.num = v.num
-	case jsonBool:
-		e.num = themeBoolNum(v.b)
+	case JSONNumber:
+		e.num = v.Num
+	case JSONBool:
+		e.num = themeBoolNum(v.B)
 	default:
 		return nil
 	}
@@ -167,8 +167,8 @@ func addThemeCustom(d *themeDef, key string, v *jsonValue) error {
 	return nil
 }
 
-func addThemeEntry(d *themeDef, key string, v *jsonValue) error {
-	if v.kind == jsonNull {
+func addThemeEntry(d *themeDef, key string, v *JSONValue) error {
+	if v.Kind == JSONNull {
 		return nil
 	}
 	k := findThemeKey(key)
@@ -181,24 +181,24 @@ func addThemeEntry(d *themeDef, key string, v *jsonValue) error {
 		return addThemeCustom(d, key, v)
 	}
 	e := themeEntry{key: k, aliasTargets: alias, name: key}
-	switch v.kind {
-	case jsonString:
-		c, ok := parseThemeColor(v.str)
+	switch v.Kind {
+	case JSONString:
+		c, ok := parseThemeColor(v.Str)
 		if !ok || (k != nil && k.kind != tkColor) {
 			themeIgnored++
 			return nil
 		}
 		e.isColor = true
 		e.color = c
-	case jsonNumber, jsonBool:
+	case JSONNumber, JSONBool:
 		if alias != nil || (k != nil && k.kind == tkColor) {
 			themeIgnored++
 			return nil
 		}
-		if v.kind == jsonNumber {
-			e.num = v.num
+		if v.Kind == JSONNumber {
+			e.num = v.Num
 		} else {
-			e.num = themeBoolNum(v.b)
+			e.num = themeBoolNum(v.B)
 		}
 	default:
 		themeIgnored++
@@ -211,38 +211,38 @@ func addThemeEntry(d *themeDef, key string, v *jsonValue) error {
 	return nil
 }
 
-func themeDefFromJSON(v *jsonValue, index int) (*themeDef, error) {
+func themeDefFromJSON(v *JSONValue, index int) (*themeDef, error) {
 	var name string
-	if v.kind == jsonObject {
-		if n := v.get("name"); n != nil && n.kind == jsonString {
-			name = n.str
+	if v.Kind == JSONObject {
+		if n := v.Get("name"); n != nil && n.Kind == JSONString {
+			name = n.Str
 		}
 	}
 	if name == "" {
 		return nil, fmt.Errorf("themes[%d]: a theme needs a \"name\"", index)
 	}
 	d := &themeDef{name: name, shadow: -1, radius: -1}
-	if mode := v.get("mode"); mode != nil && mode.kind == jsonString {
-		if strings.EqualFold(mode.str, "light") {
+	if mode := v.Get("mode"); mode != nil && mode.Kind == JSONString {
+		if strings.EqualFold(mode.Str, "light") {
 			d.light = true
-		} else if !strings.EqualFold(mode.str, "dark") {
+		} else if !strings.EqualFold(mode.Str, "dark") {
 			return nil, fmt.Errorf("theme \"%s\": mode must be \"light\" or \"dark\"", name)
 		}
 	}
-	if fam := v.get("font.family"); fam != nil && fam.kind == jsonString {
-		d.fontFamily = fam.str
+	if fam := v.Get("font.family"); fam != nil && fam.Kind == JSONString {
+		d.fontFamily = fam.Str
 		d.fontSet = true
 	}
-	if size := v.get("font.size"); size != nil && size.kind == jsonNumber && size.num > 0 {
-		d.fontSize = float32(size.num)
+	if size := v.Get("font.size"); size != nil && size.Kind == JSONNumber && size.Num > 0 {
+		d.fontSize = float32(size.Num)
 	}
-	if shadow := v.get("shadow"); shadow != nil && shadow.kind == jsonBool {
-		d.shadow = int(themeBoolNum(shadow.b))
+	if shadow := v.Get("shadow"); shadow != nil && shadow.Kind == JSONBool {
+		d.shadow = int(themeBoolNum(shadow.B))
 	}
-	if radius := v.get("radius"); radius != nil && radius.kind == jsonNumber {
-		d.radius = float32(ClampD(radius.num, 0, 1))
+	if radius := v.Get("radius"); radius != nil && radius.Kind == JSONNumber {
+		d.radius = float32(ClampD(radius.Num, 0, 1))
 	}
-	if colors := v.get("colors"); colors != nil && colors.kind == jsonObject {
+	if colors := v.Get("colors"); colors != nil && colors.Kind == JSONObject {
 		for i := range colors.obj {
 			m := &colors.obj[i]
 			if err := addThemeEntry(d, m.key, &m.val); err != nil {
@@ -271,19 +271,19 @@ func ThemeLoadJSON(data []byte) error {
 	if err != nil {
 		return fmt.Errorf("theme file: %w", err)
 	}
-	if root.kind != jsonObject {
+	if root.Kind != JSONObject {
 		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
-	themes := root.get("themes")
-	if themes == nil || themes.kind != jsonArray {
+	themes := root.Get("themes")
+	if themes == nil || themes.Kind != JSONArray {
 		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
-	parsed := make([]*themeDef, 0, len(themes.arr))
-	for i := range themes.arr {
+	parsed := make([]*themeDef, 0, len(themes.Arr))
+	for i := range themes.Arr {
 		if len(parsed) >= maxThemes {
 			return fmt.Errorf("%w: too many themes", ErrBadTheme)
 		}
-		d, err := themeDefFromJSON(&themes.arr[i], i)
+		d, err := themeDefFromJSON(&themes.Arr[i], i)
 		if err != nil {
 			return fmt.Errorf("theme file: %w", err)
 		}

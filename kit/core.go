@@ -236,7 +236,7 @@ type Node struct {
 	ImageFrame int
 
 	Ext any // type-specific data
-	Rgn *Region
+	Rgn any // region state (screen plugin)
 
 	// accessibility (a11y.go)
 	a11yID     uint64

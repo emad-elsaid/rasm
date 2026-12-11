@@ -3,7 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
 
 var testRD = NewRenderer()
 
@@ -11,4 +15,10 @@ var testRD = NewRenderer()
 func testFrame(r *gpu.Raster) *Renderer {
 	testRD.BeginFrame(r, r.Width(), r.Height())
 	return testRD
+}
+
+func regionSetup(t *testing.T) {
+	t.Helper()
+	SetScale(1)
+	MeasureReset()
 }

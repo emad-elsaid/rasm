@@ -3,7 +3,9 @@
 // panel_category_tabs_draw_all and ED_region_header_layout).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package screen
+
+import "github.com/emad-elsaid/bui-go/kit"
 
 import (
 	"sync"
@@ -40,8 +42,8 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 	for i := 0; i < len(s); i++ {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
-	for i := 0; i < len(settingsNow().fontFamily); i++ {
-		h = (h ^ uint64(settingsNow().fontFamily[i])) * 1099511628211
+	for i := 0; i < len(kit.FontFamily()); i++ {
+		h = (h ^ uint64(kit.FontFamily()[i])) * 1099511628211
 	}
 	h = (h ^ uint64(size*64)) * 1099511628211
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
@@ -50,7 +52,7 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 }
 
 // textRotated draws a string rotated a quarter turn clockwise (text_rotated).
-func (rd *Renderer) textRotated(bx, by float32, s string, color [4]uint8) {
+func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
 	key := rotHash(s, size, color)
 	gen := gpu.TextGeneration()
@@ -58,7 +60,7 @@ func (rd *Renderer) textRotated(bx, by float32, s string, color [4]uint8) {
 	e := rotCache[key]
 	rotCacheMu.Unlock()
 	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(settingsNow().fontFamily, 0, size, s)
+		run, _ := gpu.PrepareText(kit.FontFamily(), 0, size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 		if !ok {
 			return
@@ -82,15 +84,15 @@ func (rd *Renderer) textRotated(bx, by float32, s string, color [4]uint8) {
 		rotCacheMu.Unlock()
 	}
 	w, h := float32(e.img.W), float32(e.img.H)
-	x0 := FloorF(bx+0.5) + float32(e.ascent) - w
-	y0 := FloorF(by+0.5) - float32(e.ox)
+	x0 := kit.FloorF(bx+0.5) + float32(e.ascent) - w
+	y0 := kit.FloorF(by+0.5) - float32(e.ox)
 	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }
 
 // -- sidebar region ---------------------------------------------------
 
 // sidebarCategories collects each child's category in order (sidebar_categories).
-func sidebarCategories(n *Node) []string {
+func sidebarCategories(n *kit.Node) []string {
 	out := make([]string, 0, maxCategories)
 	for _, c := range n.Kids {
 		cat := c.Category
@@ -109,39 +111,39 @@ func sidebarCategories(n *Node) []string {
 }
 
 // sidebarActive is sidebar_active.
-func sidebarActive(n *Node, cats []string) string {
+func sidebarActive(n *kit.Node, cats []string) string {
 	if len(cats) == 0 {
 		return ""
 	}
-	return cats[ClampI(n.Current, 0, len(cats)-1)]
+	return cats[kit.ClampI(n.Current, 0, len(cats)-1)]
 }
 
 // sidebarTabsW is sidebar_tabs_w: one unit when there is more than one category.
-func sidebarTabsW(n *Node) int {
+func sidebarTabsW(n *kit.Node) int {
 	if len(sidebarCategories(n)) > 1 {
-		return Unit()
+		return kit.Unit()
 	}
 	return 0
 }
 
 // inSidebarActive is in_active: a pinned panel shows whichever category is active.
-func inSidebarActive(c *Node, active string) bool {
-	return c.Flags&NFPinned != 0 || c.Category == active
+func inSidebarActive(c *kit.Node, active string) bool {
+	return c.Flags&kit.NFPinned != 0 || c.Category == active
 }
 
 // SidebarTabsVisible is bk_sidebar_tabs_visible.
-func SidebarTabsVisible(n *Node) bool {
-	return n.Has(CapSidebar) && sidebarTabsW(n) > 0
+func SidebarTabsVisible(n *kit.Node) bool {
+	return n.Has(kit.CapSidebar) && sidebarTabsW(n) > 0
 }
 
-func (rd *Renderer) sidebarMeasure(n *Node) (int, int) {
+func sidebarMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
-	mx, my := IRound(0.4*float32(Unit())), IRound(0.1*float32(Unit()))
+	mx, my := kit.IRound(0.4*float32(kit.Unit())), kit.IRound(0.1*float32(kit.Unit()))
 	w, h := 0, my
 	for _, c := range n.Kids {
 		if inSidebarActive(c, active) {
-			cw, ch := Natural(c, rd)
+			cw, ch := kit.Natural(c, rd)
 			w = max(w, cw)
 			h += ch + my
 		}
@@ -149,41 +151,41 @@ func (rd *Renderer) sidebarMeasure(n *Node) (int, int) {
 	return w + 2*mx + sidebarTabsW(n), h
 }
 
-func (rd *Renderer) sidebarArrange(n *Node) {
+func sidebarArrange(rd *kit.Renderer, n *kit.Node) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
-	mx, my := IRound(0.4*float32(Unit())), IRound(0.1*float32(Unit()))
+	mx, my := kit.IRound(0.4*float32(kit.Unit())), kit.IRound(0.1*float32(kit.Unit()))
 	x0 := n.X + mx
 	w := n.W - 2*mx - sidebarTabsW(n)
 	y := n.Y + my
 	for _, c := range n.Kids {
 		if !inSidebarActive(c, active) {
-			c.Flags &^= NFVisible
+			c.Flags &^= kit.NFVisible
 			continue
 		}
-		c.Flags |= NFVisible
-		_, ch := Natural(c, rd)
-		Arrange(c, x0, y, w, ch, rd)
+		c.Flags |= kit.NFVisible
+		_, ch := kit.Natural(c, rd)
+		kit.Arrange(c, x0, y, w, ch, rd)
 		y += ch + my
 	}
 }
 
 // sidebarTabRects is sidebar_tab_rects: the tab rectangles, top to bottom.
-func (rd *Renderer) sidebarTabRects(n *Node) ([]Rect, []string) {
+func sidebarTabRects(rd *kit.Renderer, n *kit.Node) ([]kit.Rect, []string) {
 	cats := sidebarCategories(n)
 	if len(cats) < 2 {
 		return nil, nil
 	}
-	s := settingsNow().scale
+	s := kit.Scale()
 	px := max(1, int(s+0.5))
-	padText := int(FloorF(6*s+0.5)) + 2*px
-	pad := int(FloorF(4*s + 0.5))
+	padText := int(kit.FloorF(6*s+0.5)) + 2*px
+	pad := int(kit.FloorF(4*s + 0.5))
 	xmax := n.X + n.W
 	y := n.Y + pad
-	rects := make([]Rect, len(cats))
+	rects := make([]kit.Rect, len(cats))
 	for i, cat := range cats {
-		tw := int(FloorF(rd.TextWidth(cat, false) + 0.5))
-		rects[i] = Rect{
+		tw := int(kit.FloorF(rd.TextWidth(cat, false) + 0.5))
+		rects[i] = kit.Rect{
 			Xmin: xmax - sidebarTabsW(n),
 			Xmax: xmax - 3,
 			Ymin: y,
@@ -194,8 +196,8 @@ func (rd *Renderer) sidebarTabRects(n *Node) ([]Rect, []string) {
 	return rects, cats
 }
 
-func (rd *Renderer) sidebarTabAt(n *Node, x, y int) int {
-	rects, _ := rd.sidebarTabRects(n)
+func sidebarTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
+	rects, _ := sidebarTabRects(rd, n)
 	for i, r := range rects {
 		if x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax {
 			return i
@@ -204,25 +206,25 @@ func (rd *Renderer) sidebarTabAt(n *Node, x, y int) int {
 	return -1
 }
 
-func sidebarHit(n *Node, x, y int) *Node {
+func sidebarHit(n *kit.Node, x, y int) *kit.Node {
 	if x >= n.X+n.W-sidebarTabsW(n) {
 		return n
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
-		if f := Hit(n.Kids[i], x, y); f != nil {
+		if f := kit.Hit(n.Kids[i], x, y); f != nil {
 			return f
 		}
 	}
 	return n
 }
 
-func sidebarPress(n *Node, e *InputEvent) int {
-	i := RendererOf(n).sidebarTabAt(n, e.X, e.Y)
+func sidebarPress(n *kit.Node, e *kit.InputEvent) int {
+	i := sidebarTabAt(kit.RendererOf(n), n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
 		n.Current = i
-		Relayout(n)
-		Invalidate(n)
-		Emit(n, EvChange, nil, float64(i), 0)
+		kit.Relayout(n)
+		kit.Invalidate(n)
+		kit.Emit(n, kit.EvChange, nil, float64(i), 0)
 	}
 	if i >= 0 {
 		return 1
@@ -230,10 +232,10 @@ func sidebarPress(n *Node, e *InputEvent) int {
 	return 0
 }
 
-func sidebarWheel(n *Node, e *InputEvent) int {
+func sidebarWheel(n *kit.Node, e *kit.InputEvent) int {
 	cats := sidebarCategories(n)
 	count := len(cats)
-	if e.Mods&Ctrl == 0 || count < 2 {
+	if e.Mods&kit.Ctrl == 0 || count < 2 {
 		return 0
 	}
 	d := 1
@@ -241,78 +243,78 @@ func sidebarWheel(n *Node, e *InputEvent) int {
 		d = count - 1
 	}
 	n.Current = (n.Current + d) % count
-	Relayout(n)
-	Invalidate(n)
-	Emit(n, EvChange, nil, float64(n.Current), 0)
+	kit.Relayout(n)
+	kit.Invalidate(n)
+	kit.Emit(n, kit.EvChange, nil, float64(n.Current), 0)
 	return 1
 }
 
-func (rd *Renderer) sidebarDraw(n *Node) {
+func sidebarDraw(rd *kit.Renderer, n *kit.Node) {
 	if !regionOverlaps(n) { // region overlap: no background over the main region
 		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.RegionBg)
 	}
-	rects, cats := rd.sidebarTabRects(n)
+	rects, cats := sidebarTabRects(rd, n)
 	if len(rects) == 0 {
 		return
 	}
 	tw := sidebarTabsW(n)
 	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
-	rad := rd.Theme.Tab.Roundness * float32(Unit())
-	px := max(1, int(settingsNow().scale+0.5))
+	rad := rd.Theme.Tab.Roundness * float32(kit.Unit())
+	px := max(1, int(kit.Scale()+0.5))
 	for i, r := range rects {
-		active := i == ClampI(n.Current, 0, len(rects)-1)
-		fill := RGBA(rd.Theme.Tab.Inner)
-		line := RGBA(rd.Theme.Tab.Outline)
+		active := i == kit.ClampI(n.Current, 0, len(rects)-1)
+		fill := kit.RGBA(rd.Theme.Tab.Inner)
+		line := kit.RGBA(rd.Theme.Tab.Outline)
 		if active {
-			fill = RGBA(rd.Theme.Tab.InnerSel)
-			line = RGBA(rd.Theme.Tab.OutlineSel)
+			fill = kit.RGBA(rd.Theme.Tab.InnerSel)
+			line = kit.RGBA(rd.Theme.Tab.OutlineSel)
 		}
 		x, y, w, h := r.Xmin, r.Ymin, r.W(), r.H()
 		rd.R.WidgetBase(&gpu.WidgetBase{
 			Rect: [4]float32{float32(x), float32(y), float32(w), float32(h)},
-			Rad:  rad, Radi: rad, Corners: CnrTR | CnrBR,
+			Rad:  rad, Radi: rad, Corners: kit.CnrTR | kit.CnrBR,
 			Inner1: fill, Inner2: fill, Outline: fill, Pixelsize: 1,
 		})
 		rd.R.WidgetBase(&gpu.WidgetBase{
 			Rect: [4]float32{float32(x), float32(y), float32(w), float32(h)},
-			Rad:  rad, Radi: rad - 1, Corners: CnrTR | CnrBR,
+			Rad:  rad, Radi: rad - 1, Corners: kit.CnrTR | kit.CnrBR,
 			Outline: line, Pixelsize: 1,
 		})
 		// disguise the outline on the panel side to join the tab to the panel
 		rd.FillF(float32(x), float32(y+px), float32(px), float32(h-2*px), fill)
-		vOfs := int(FloorF(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
-		sizeOfs := int(FloorF(rd.FontSize()*0.35 + 0.5))
-		padText := int(FloorF(6*settingsNow().scale+0.5)) + 2*px
+		vOfs := int(kit.FloorF(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
+		sizeOfs := int(kit.FloorF(rd.FontSize()*0.35 + 0.5))
+		padText := int(kit.FloorF(6*kit.Scale()+0.5)) + 2*px
 		black := [4]uint8{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
-		rd.textRotated(bx-1, by, cats[i], black)
+		textRotated(rd, bx-1, by, cats[i], black)
 		if active {
-			rd.textRotated(bx, by, cats[i], rd.Theme.Tab.TextSel)
+			textRotated(rd, bx, by, cats[i], rd.Theme.Tab.TextSel)
 		} else {
-			rd.textRotated(bx, by, cats[i], rd.Theme.Tab.Text)
+			textRotated(rd, bx, by, cats[i], rd.Theme.Tab.Text)
 		}
 	}
 }
 
-var sidebarClass *Class
+var sidebarClass *kit.Class
 
 // -- area header (ED_region_header_layout) ----------------------------
 
 // headerH is HEADERY: 20 + HEADER_PADDING_Y (6), scaled.
 // HeaderH is the scaled header band height.
-func HeaderH() int { return IRound(26 * settingsNow().scale) }
+func HeaderH() int { return kit.IRound(26 * kit.Scale()) }
 
-func isHeaderSpacer(c *Node) bool {
-	return c.Has(CapSeparator) && c.Weight > 0
+func isHeaderSpacer(c *kit.Node) bool {
+	return c.Has(kit.CapSeparator) && c.Weight > 0
 }
 
-func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
-	gap := IRound(0.2 * float32(Unit()))
-	w := IRound(8*settingsNow().scale) * 2
+func areaheaderMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	gap := kit.IRound(0.2 * float32(kit.Unit()))
+	w := kit.IRound(8*kit.Scale()) * 2
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
-			cw := NaturalW(c, rd)
+			cw := kit.NaturalW(c, rd)
 			w += cw + gap
 		}
 	}
@@ -321,8 +323,8 @@ func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
 
 // areaheaderArrange places items from UI_HEADER_OFFSET, left to right;
 // spacers (layout.separator_spacer) share the spare width.
-func (rd *Renderer) areaheaderArrange(n *Node) {
-	gap, ofs := IRound(0.2*float32(Unit())), IRound(8*settingsNow().scale)
+func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
+	gap, ofs := kit.IRound(0.2*float32(kit.Unit())), kit.IRound(8*kit.Scale())
 	used, spacers := 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -332,11 +334,11 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			spacers++
 			continue
 		}
-		cw := NaturalW(c, rd)
+		cw := kit.NaturalW(c, rd)
 		used += cw + gap
 	}
 	spare := max(0, n.W-2*ofs-used)
-	y := n.Y + (n.H-Unit())/2
+	y := n.Y + (n.H-kit.Unit())/2
 	x := n.X + ofs
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -347,48 +349,48 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			if spacers > 0 {
 				sw = spare / spacers
 			}
-			Arrange(c, x, y, sw, Unit(), rd)
+			kit.Arrange(c, x, y, sw, kit.Unit(), rd)
 			x += sw
 			continue
 		}
-		cw := NaturalW(c, rd)
-		Arrange(c, x, y, cw, Unit(), rd)
+		cw := kit.NaturalW(c, rd)
+		kit.Arrange(c, x, y, cw, kit.Unit(), rd)
 		x += cw + gap
 	}
 }
 
-func (rd *Renderer) areaheaderDraw(n *Node) {
+func areaheaderDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.AreaHeader)
 }
 
-var areaheaderClass *Class
+var areaheaderClass *kit.Class
 
 // sidebarBehaviour is the sidebar class.
 type sidebarBehaviour struct{}
 
 func (sidebarBehaviour) ClassName() string { return "sidebar" }
-func (sidebarBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.sidebarMeasure(n)
+func (sidebarBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return sidebarMeasure(rd, n)
 }
-func (sidebarBehaviour) Arrange(rd *Renderer, n *Node)    { rd.sidebarArrange(n) }
-func (sidebarBehaviour) Draw(rd *Renderer, n *Node)       { rd.sidebarDraw(n) }
-func (sidebarBehaviour) Hit(n *Node, x, y int) *Node      { return sidebarHit(n, x, y) }
-func (sidebarBehaviour) Press(n *Node, e *InputEvent) int { return sidebarPress(n, e) }
-func (sidebarBehaviour) Wheel(n *Node, e *InputEvent) int { return sidebarWheel(n, e) }
+func (sidebarBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)    { sidebarArrange(rd, n) }
+func (sidebarBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { sidebarDraw(rd, n) }
+func (sidebarBehaviour) Hit(n *kit.Node, x, y int) *kit.Node      { return sidebarHit(n, x, y) }
+func (sidebarBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return sidebarPress(n, e) }
+func (sidebarBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return sidebarWheel(n, e) }
 
 // areaheaderBehaviour is the area header class.
 type areaheaderBehaviour struct{}
 
 func (areaheaderBehaviour) ClassName() string { return "areaheader" }
-func (areaheaderBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.areaheaderMeasure(n)
+func (areaheaderBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return areaheaderMeasure(rd, n)
 }
-func (areaheaderBehaviour) Arrange(rd *Renderer, n *Node) { rd.areaheaderArrange(n) }
-func (areaheaderBehaviour) Draw(rd *Renderer, n *Node)    { rd.areaheaderDraw(n) }
+func (areaheaderBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { areaheaderArrange(rd, n) }
+func (areaheaderBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { areaheaderDraw(rd, n) }
 
 func init() {
-	sidebarClass = NewClass(sidebarBehaviour{}, ClassMeta{A11yRole: RolePane, Flags: ClsInteractive, Caps: CapSidebar})
-	areaheaderClass = NewClass(areaheaderBehaviour{}, ClassMeta{A11yRole: RoleToolbar, Caps: CapAreaHeader})
-	RegisterClass(sidebarClass)
-	RegisterClass(areaheaderClass)
+	sidebarClass = kit.NewClass(sidebarBehaviour{}, kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapSidebar})
+	areaheaderClass = kit.NewClass(areaheaderBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleToolbar, Caps: kit.CapAreaHeader})
+	kit.RegisterClass(sidebarClass)
+	kit.RegisterClass(areaheaderClass)
 }

@@ -566,3 +566,53 @@ func PropStrsAt(n *Node, key string, index int) (string, bool) {
 	}
 	return "", false
 }
+
+// Region property hooks, installed by the screen plugin.
+var (
+	RegionSetNum func(n *Node, key string, v float64) int
+	RegionGetNum func(n *Node, key string) (float64, bool)
+	RegionSetStr func(n *Node, key, v string) int
+	RegionGetStr func(n *Node, key string) (string, bool)
+)
+
+func regionSetNum(n *Node, key string, v float64) int {
+	if RegionSetNum == nil {
+		return 0
+	}
+	return RegionSetNum(n, key, v)
+}
+
+func regionGetNum(n *Node, key string) (float64, bool) {
+	if RegionGetNum == nil {
+		return 0, false
+	}
+	return RegionGetNum(n, key)
+}
+
+func regionSetStr(n *Node, key, v string) int {
+	if RegionSetStr == nil {
+		return 0
+	}
+	return RegionSetStr(n, key, v)
+}
+
+func regionGetStr(n *Node, key string) (string, bool) {
+	if RegionGetStr == nil {
+		return "", false
+	}
+	return RegionGetStr(n, key)
+}
+
+// AreaScreenOf is the screen an area is on, or nil (set by the screen plugin).
+var AreaScreenOfHook func(area *Node) *Node
+
+// AreaScreenOf returns the area's screen, or nil without the screen plugin.
+func AreaScreenOf(area *Node) *Node {
+	if AreaScreenOfHook == nil {
+		return nil
+	}
+	return AreaScreenOfHook(area)
+}
+
+// SidebarTabsVisible is set by the screen plugin.
+var SidebarTabsVisible func(n *Node) bool

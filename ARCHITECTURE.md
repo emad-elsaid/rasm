@@ -56,7 +56,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`; opened via `kit.ColorPickerOpener`)  |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
-| `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
+| `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/screen/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
@@ -77,7 +77,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go` (draw/forwarders), `kit/icons/` (`icons.go` registry+raster, `svg_data.go`, `vector_data.go`) | **done** (substitution) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
-| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/screen.go`, `kit/screen_geom.go`, `kit/area.go`, `kit/screen_edit.go`, `kit/screen_ops.go`, `kit/screen_draw.go`, `kit/screen_layout.go` | **done** |
+| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/widgets/screen/{screen,screen_geom,area,screen_edit,screen_ops,screen_draw,screen_layout}.go` | **done** |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/anim/{ease,spring,anim_value,motion}*.go`, `kit/anim_node.go` (Node glue), `kit/anim_api.go` (forwarders) | **done** |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim/anim_off.go`, `kit/anim_node_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; XI2 deferred; automatic Vulkan/GL/software presentation in `gpu_x11.go`) |

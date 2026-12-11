@@ -1,9 +1,13 @@
 // Fuzz the screen-layout JSON reader: arbitrary bytes must not panic.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package screen
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 func FuzzParseThemeJSON(f *testing.F) {
 	for _, s := range []string{
@@ -14,13 +18,13 @@ func FuzzParseThemeJSON(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		root, err := ParseThemeJSON([]byte(s))
+		root, err := kit.ParseThemeJSON([]byte(s))
 		if err != nil {
 			return
 		}
 		// a parsed value must be walkable without panicking
-		_ = layoutValid(root.get("verts"), root.get("areas"))
-		_ = root.get("bui_screen")
+		_ = layoutValid(root.Get("verts"), root.Get("areas"))
+		_ = root.Get("bui_screen")
 		_ = jsonLen(root)
 	})
 }
