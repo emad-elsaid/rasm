@@ -66,6 +66,12 @@ func (w *Window) vulkan() gpuFrameSource {
 // syncVulkan reconciles the requested presenter with the window. The caller
 // is the render goroutine.
 func (w *Window) syncVulkan() {
+	w.syncVulkanPlan(nil, nil)
+}
+
+// syncVulkanPlan is syncVulkan with an explicit candidate list and presenter
+// factory; nil means the real Vulkan backend.
+func (w *Window) syncVulkanPlan(candidates []selection.RendererOption, makePresenter func(int, int) (gpuFrameSource, error)) {
 	w.mu.Lock()
 	want := w.gpu && w.open
 	api, forced := w.gpuAPI, w.gpuForced
@@ -80,8 +86,19 @@ func (w *Window) syncVulkan() {
 	w.mu.Lock()
 	r := w.raster
 	w.mu.Unlock()
-	if r == nil || r.Alpha() { // alpha frames need the software format
+	if r == nil {
 		return
+	}
+	if r.Alpha() {
+		if attached != nil {
+			w.teardownVulkan()
+			w.mu.Lock()
+			w.gpuErr = fmt.Errorf("%w: transparent window stays on software", ErrNoVulkanPresenter)
+			w.full = true
+			w.renderPending = true
+			w.mu.Unlock()
+		}
+		return // alpha frames need the software format; keep the request armed
 	}
 	if !forced {
 		mode, err := requestedRenderer()
@@ -94,7 +111,10 @@ func (w *Window) syncVulkan() {
 	if api == "" {
 		api = selection.Auto
 	}
-	plan, _, err := selection.PlanRenderers(api, selection.Wayland, RendererCandidates())
+	if candidates == nil {
+		candidates = RendererCandidates()
+	}
+	plan, _, err := selection.PlanRenderers(api, selection.Wayland, candidates)
 	if err != nil {
 		w.failRenderer(err)
 		return
@@ -112,9 +132,38 @@ func (w *Window) syncVulkan() {
 		return
 	}
 	ww, hh := max(1, r.Width()), max(1, r.Height())
-	if err := w.setupVulkan(ww, hh); err != nil {
+	if err := w.setupVulkanWith(ww, hh, makePresenter); err != nil {
 		w.failRenderer(err)
 	}
+}
+
+// setupVulkanWith creates the headless presenter and attaches its sink to
+// the raster; a nil constructor uses the real Vulkan backend.
+func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFrameSource, error)) error {
+	if makePresenter == nil {
+		makePresenter = func(ww, hh int) (gpuFrameSource, error) {
+			return vulkan.NewWithConfig(vulkan.Config{Width: ww, Height: hh})
+		}
+	}
+	back, err := makePresenter(ww, hh)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrNoVulkanPresenter, err)
+	}
+	if back == nil {
+		return fmt.Errorf("%w: nil presenter", ErrNoVulkanPresenter)
+	}
+	w.renderMu.Lock()
+	w.mu.Lock()
+	w.vkBack = back
+	w.gpuErr = nil
+	w.mu.Unlock()
+	w.raster.AttachSink(back.Sink())
+	w.raster.Invalidate()
+	w.renderMu.Unlock()
+	if b, ok := back.(*vulkan.Backend); ok {
+		debugLog("Vulkan presenter: %s", b.Info())
+	}
+	return nil
 }
 
 // failRenderer records an attach error and returns to software.
@@ -127,25 +176,6 @@ func (w *Window) failRenderer(err error) {
 	w.mu.Unlock()
 	w.teardownVulkan()
 	debugLog("presenter off: %v", err)
-}
-
-// setupVulkan creates the headless presenter and attaches its sink to the
-// raster.
-func (w *Window) setupVulkan(ww, hh int) error {
-	back, err := vulkan.NewWithConfig(vulkan.Config{Width: ww, Height: hh})
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrNoVulkanPresenter, err)
-	}
-	w.renderMu.Lock()
-	w.mu.Lock()
-	w.vkBack = back
-	w.gpuErr = nil
-	w.mu.Unlock()
-	w.raster.AttachSink(back.Sink())
-	w.raster.Invalidate()
-	w.renderMu.Unlock()
-	debugLog("Vulkan presenter: %s", back.Info())
-	return nil
 }
 
 // detachVulkanLocked drops the sink and closes the presenter. The caller
