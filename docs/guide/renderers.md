@@ -93,18 +93,68 @@ no texture).
 
 | Variable | Values | Effect |
 |---|---|---|
+| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the host whose renderer plan is used; `auto` is the default |
 | `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter; `auto` walks the host priority |
+| `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
-| `BUI_HOST_DEBUG` | any non-empty value | Print the selected host |
+| `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
+| `BUI_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
-`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan and `cpu`/`raster` are
-software. With `auto`, X11 tries Vulkan, GL and software; Wayland tries Vulkan
-and software; the browser tries WebGL and software; headless is software. A
-forced renderer is tried alone and fails with a clear error when unavailable.
-A window can also request a presenter with `SetGPU(true)` (automatic unless a
-renderer was forced) or `SetGPU(false)` (software). `kit/host` exposes
-`SetRenderer`, `RendererName`, `RendererCandidates` and `Selected`, and a
-window exposes `SetRenderer`, `RendererName`, `GPU` and `GPUErr`.
+`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan, `cpu`/`raster` are
+software, `gles`/`egl` are GL and `webgl2` is WebGL. The host is resolved first,
+so `BUI_HOST` decides which candidates exist before `BUI_GPU` is read. With
+`auto`, X11 tries Vulkan, GL and software; Wayland tries Vulkan and software;
+the browser tries WebGL and software; headless is software. A forced renderer is
+planned alone and fails with a clear error when unavailable; only `auto` falls
+through the candidates.
+
+Native hosts attach the automatic plan on their own. `SetGPU(false)` forces one
+window to software, and `SetGPU(true)` re-arms the automatic plan unless a
+renderer was forced. The X11 and Wayland windows expose `SetRenderer`,
+`RendererName`, `GPU` and `GPUErr`; `kit/host` exposes `SetRenderer`,
+`RendererName`, `RendererCandidates` and `Selected`. `host.SetRenderer`
+validates against the current host up front and returns
+`selection.ErrRendererUnavailable`, `selection.ErrRendererUnsupported` or
+`selection.ErrUnknownRenderer` instead of choosing another renderer.
+`host.SetRenderer("auto")` clears the override and restores the plan.
+
+### Detecting the choice
+
+```go
+import "github.com/emad-elsaid/bui-go/kit/host"
+
+sel, err := host.Selected()
+sel.Host.Name          // wayland, x11, wasm or headless
+sel.Host.Mode          // auto or the forced host
+sel.Host.Candidates    // []selection.HostOption{Name, Available, Detail}
+sel.Renderer.Name      // vulkan, gl, webgl or software
+sel.Renderer.Mode      // auto or the forced renderer
+sel.Renderer.Candidates
+```
+
+`Available` is an optimistic load or probe, not proof of a usable device or
+context. A renderer candidate is available when its libraries load
+(`libEGL`/`libGLESv2`, `libvulkan`) or a detached canvas can create a WebGL
+context; a window host candidate is available when its display variable is set
+and the probe can connect, while headless is always available.
+`HostName`/`RendererName` therefore report the planned
+selection before any window exists, and attaching can still walk to the next
+candidate or fall back to software.
+
+`host.RendererName()` and `host.RendererCandidates()` are shortcuts for the
+resolved host. A live window reports what actually attached with
+`win.RendererName()`, `win.GPU()` and `win.GPUErr()`; `GPUErr` is the last
+attach or present failure before the fallback. On Linux, `BUI_HOST_DEBUG=1`
+prints the host and mode when the window factory resolves the host, while
+`BUI_X11_DEBUG`/`BUI_WAYLAND_DEBUG` include presenter diagnostics.
+
+```bash
+BUI_HOST_DEBUG=1 go run ./cmd/uidemo
+# bui host: wayland (auto)
+```
+
+`BUI_GPU=software` is the deterministic opt-out for tests and pixel
+comparisons: the host keeps the software raster and never attempts an attach.
 
 ## Recording
 
@@ -151,6 +201,11 @@ other constructors. `Config` has `CanvasID`, `Opaque`, `NoAntialias`,
 `PreserveDrawingBuffer`, `NoText` and `MaxTextures`. The backend owns the
 canvas backing size: `BeginFrame` sets `canvas.width`/`height` and the viewport,
 so nothing else may resize that canvas.
+
+The browser host owns this path when the plan selects WebGL: it builds the
+backend with `webgl.NewFromElement(canvas)` and attaches its sink to the window
+raster. `BUI_GPU=software` or a failed attach leaves the host on the Canvas2D
+`ImageData` presenter, with the failure in `GPUErr`.
 
 Implemented callbacks: triangles in one interleaved buffer with premultiplied
 source-over blending, 1px line quads, 12..64-gon point fans, scissored clears,
@@ -268,9 +323,10 @@ Presentation is full-surface here too: damage gates frame rendering, and
 damage-preserving swapchain path.
 
 `kit/host/x11` walks to it first in the automatic plan; force it with
-`BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach and present failures detach
-the sink and fall back to the next candidate, then software. Draws batch by
-texture and scissor; `Config.VertexBytes` presizes the mapped vertex buffer.
+`BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
+candidate, then software; present failures detach the sink and drop straight to
+software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
+mapped vertex buffer.
 `Config.Validation` enables `VK_LAYER_KHRONOS_validation` with
 `VK_EXT_debug_utils` when the layer is installed, and is ignored otherwise.
 
@@ -303,16 +359,20 @@ swapchain and the software fallback.
 
 ## Choosing a renderer
 
-| Renderer | When to use | Gate |
-|---|---|---|
-| software | tests, reference pixels, `BUI_GPU=software` | none |
-| recording | inspect the stream, prove a sink | none |
-| WebGL | browser canvas (automatic) | `GOOS=js GOARCH=wasm` |
-| native GL | X11 with EGL/GLES2 (automatic after Vulkan) | `BUI_GPU=gl` on X11 |
-| Vulkan | X11 swapchain or Wayland readback, Vulkan 1.3 (automatic first) | `BUI_GPU=vulkan` |
+| Renderer | Automatic priority | When to use | Force | Build |
+|---|---|---|---|---|
+| software | fallback on every host | tests, reference pixels, deterministic output | `BUI_GPU=software` (opt-out) | any |
+| recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
+| WebGL | browser first, before software | browser canvas | `BUI_GPU=webgl` (browser only) | `js/wasm` |
+| native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `BUI_GPU=gl` (X11 only) | `linux` |
+| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain or readback | `BUI_GPU=vulkan`/`vk` | `linux` |
 
-Software remains the authority: a GPU presenter is accepted by parity tests
-against the software raster, not by matching a driver's output.
+Host selection runs first: `auto` uses only the renderers
+`selection.SupportedRenderers(host)` allows, then filters them by the
+`Available` probe. `BUI_GPU` or `host.SetRenderer` replaces that priority with
+one renderer; an unavailable or unsupported forced renderer is an error, not a
+fallback. Software remains the authority: a GPU presenter is accepted by parity
+tests against the software raster, not by matching a driver's output.
 
 ## Next
 

@@ -6,8 +6,8 @@ the window factory; `kit` itself imports no platform package.
 
 | Host | Package | Build | Presentation |
 |---|---|---|---|
-| X11 / XWayland | `kit/host/x11` | Linux | `XPutImage`, EGL/Vulkan, or software |
-| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers, or Vulkan readback |
+| X11 / XWayland | `kit/host/x11` | Linux | `XPutImage` (software), EGL/GL or Vulkan swapchain |
+| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan readback |
 | Browser | `kit/host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
 
@@ -30,21 +30,27 @@ import (
 - `host_stub.go` registers nothing elsewhere, so `kit.NewWindow` returns
   `kit.ErrNoHost`.
 
-On Linux the factory picks a host in this order:
+On Linux the bundle resolves a host in this order:
 
-1. `BUI_HOST=wayland` or `host.SetHost("wayland")` forces Wayland.
-2. `BUI_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
-3. With no override, a non-empty `WAYLAND_DISPLAY` that
-   `wayland.Supported()` can connect selects Wayland.
-4. Everything else with a working `DISPLAY`, including XWayland sessions, uses
-   X11.
-5. With no display, the selection is `headless` and `kit.NewWindow` returns
+1. **Wayland**, when `WAYLAND_DISPLAY` is set and `wayland.Supported()` can
+   connect.
+2. **X11/XWayland**, when `DISPLAY` works, including XWayland sessions.
+3. **Headless**, when neither connects; `kit.NewWindow` returns
    `kit.ErrNoHost`.
 
+`BUI_HOST` or `host.SetHost` replaces the automatic plan:
+
+- `BUI_HOST=wayland` or `host.SetHost("wayland")` forces Wayland.
+- `BUI_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
+- `host.SetHost("auto")`, or `BUI_HOST=auto` when no Go override is set, clears
+  the override and restores the automatic order. `headless` is accepted to
+  force the no-window choice.
+
 Forcing `BUI_HOST=wayland` without a compositor makes `NewWindow` fail; it does
-not fall back. The automatic path checks `wayland.Supported()` first, so it
-falls back to X11. `host.SetHost` validates the forced host up front and returns
-`selection.ErrHostUnavailable` instead of silently choosing another.
+not fall back. `host.SetHost` validates the forced host up front and returns
+`selection.ErrHostUnavailable` (or `selection.ErrUnknownHost` for a name it does
+not know) instead of silently choosing another. The automatic path checks
+`wayland.Supported()` first, so it falls back to X11, then headless.
 
 `kit.Supported()` reports whether the registered factory can open a window.
 `kit.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when no factory is
@@ -63,28 +69,40 @@ host.Available()        // false for headless
 sel, err := host.Selected() // both selections plus the candidate lists
 ```
 
-`BUI_HOST_DEBUG=1` (or either platform debug variable) prints the chosen host.
+Each `HostOption` and `RendererOption` has `Name`, `Available` and a `Detail`
+explaining a miss, such as `WAYLAND_DISPLAY is not set` or
+`libvulkan does not load`. `Available` is an optimistic display/library probe,
+not proof that a window or presenter will attach. `host.Selected()` returns a
+`selection.Selection` with the resolved `Host` and `Renderer` infos; each info
+also carries `Mode` (`auto` or the forced name) and its ordered candidate list.
+See [Renderers](/guide/renderers#detecting-the-choice) for the renderer probe
+details.
+
+On Linux, `BUI_HOST_DEBUG=1` prints one `bui host: <name> (<mode>)` line to
+stderr when the window factory resolves a host. `BUI_X11_DEBUG` and
+`BUI_WAYLAND_DEBUG` print the same line plus their platform diagnostics.
 
 ### Environment
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib` | Force the Linux host; `auto` is the default |
+| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the Linux host; `auto` is the default |
 | `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a renderer; `auto` is the default |
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
-| `BUI_HOST_DEBUG` | any non-empty value | Print the selected host on window creation |
+| `BUI_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
 `BUI_HOST` and `BUI_GPU` are trimmed and lowercased. `xlib` is `x11`, `vk` is
-`vulkan`, and `cpu`/`raster` are `software`. With no variable set, the platform
-default is Wayland-if-available, X11 otherwise, and the host-aware renderer
-priority below. `BUI_GPU=software` is the deterministic opt-out for tests and
-pixel comparisons.
+`vulkan`, `cpu`/`raster` are `software`, and `none` is `headless`. With no
+variable set, the platform default is Wayland-if-available, X11 otherwise, and
+the host-aware renderer priority below. `BUI_GPU=software` is the deterministic
+opt-out for tests and pixel comparisons.
 
 ## Automatic renderers
 
-The renderer is chosen per host:
+Host selection runs first, then the renderer plan is derived from the chosen
+host:
 
 | Host | Priority |
 |---|---|
@@ -141,8 +159,9 @@ and `win.RendererName()` names it (`vulkan`, `gl` or `software`).
 
 The presenter attaches on the render goroutine before a frame draws.
 `raster.AttachSink` replaces `XPutImage`; the window keeps no GPU state in
-`kit`. Any attach or swap failure detaches the sink, marks the raster dirty and
-continues on software. Transparent (32-bit ARGB) windows stay on software.
+`kit`. An attach failure walks to the next candidate, then software; a swap
+failure detaches the sink, marks the raster dirty and continues on software.
+Transparent (32-bit ARGB) windows stay on software.
 
 `kit/host/x11` also exposes `SetKeepAlive` and `SetStopCheck` for hosts that
 drive `Pump` themselves.
@@ -250,10 +269,12 @@ synthetic routing tests (`TestDragEnterMotionDropURIList`, `TestDragLeave`,
 - **Injected canvas** — when the embedder sets `globalThis.__bui_canvas` to an
   `HTMLCanvasElement`, the host captures it once per instance and uses it
   instead of looking up the id.
-- **Frames** — WebGL draws the sink stream straight to the canvas. When WebGL is
-  unavailable or `BUI_GPU=software` is set, the raster's damaged rects are
-  copied into canvas `ImageData` rows at their stride offset.
-  `requestAnimationFrame` drives frames.
+- **Frames** — WebGL draws the sink stream straight to the canvas through
+  `webgl.NewFromElement`. When WebGL is unavailable or `BUI_GPU=software` is
+  set, the raster's damaged rects are copied into canvas `ImageData` rows at
+  their stride offset. A failed WebGL attach records `GPUErr`; if the attempt
+  locked the canvas, the host replaces it with a fresh 2D canvas and continues
+  on `ImageData`. `requestAnimationFrame` drives frames.
 - **Scale** — `devicePixelRatio` becomes the kit scale; the canvas backing
   size is the CSS size times DPR. A `ResizeObserver` follows the CSS box when
   the browser has one, and the `resize` event is a fallback.
@@ -273,9 +294,10 @@ The browser host tries WebGL first, then software `ImageData`. `BUI_GPU=webgl`
 forces WebGL and `BUI_GPU=software` keeps the deterministic Canvas2D path;
 either way the canvas sizing, DPR, cursor and clipboard behavior are unchanged.
 WebGL text uses the Canvas2D fallback, so glyph shapes can differ from the
-software raster; use `BUI_GPU=software` for pixel comparisons. The documentation
-examples call `host.SetRenderer("software")` so their canvases stay on the
-deterministic `ImageData` path. See [WebGL](/guide/renderers#webgl).
+software raster; use `BUI_GPU=software` for pixel comparisons. The shared docs
+example runner, `docs/examples/example.Run`, calls `host.SetRenderer("software")`
+so every example canvas stays on the deterministic `ImageData` path. See
+[WebGL](/guide/renderers#webgl).
 
 ### Documentation player
 
