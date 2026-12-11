@@ -304,6 +304,9 @@ func PathFieldBrowse(n *kit.Node) {
 		if ctx := n.Ctx(); ctx != nil && ctx.Picker != nil {
 			picker = ctx.Picker
 		}
+		if picker == nil {
+			return
+		}
 		paths, count, err := picker.Pick("", mode, "", "", nil, false)
 		if err == nil && count > 0 && len(paths) > 0 {
 			path = paths[0]

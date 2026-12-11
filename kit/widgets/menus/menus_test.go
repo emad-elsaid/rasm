@@ -6,6 +6,7 @@ package menus
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	"strconv"
 
 	"strings"
@@ -237,6 +238,22 @@ func TestPopupPlacementClamps(t *testing.T) {
 	sw, _ := kit.Natural(sub, testRD)
 	require.Equal(t, max(0, 300-sw), sub.X)
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
+}
+
+func TestDropdownOpensRealMenu(t *testing.T) {
+	ctx, root := menuRig(t)
+	dd := kit.NewNode("dropdown")
+	dd.Items.V = []string{"One", "Two"}
+	dd.Value = 1
+	root.Add(dd)
+	ctx.Layout()
+
+	require.Equal(t, 1, dd.Class.Press(dd, &kit.InputEvent{}))
+	require.Equal(t, 1, ctx.PopupCount())
+	menu := ctx.Popup(0)
+	require.Equal(t, menuClass, menu.Class)
+	require.Equal(t, 1, menu.Hot) // the current item
+	require.Equal(t, dd, ctx.PopupOwner(0))
 }
 
 func TestPieGeometryAndDirectionPick(t *testing.T) {

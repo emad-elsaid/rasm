@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
@@ -380,20 +381,26 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 
 func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	ctx, root := pickerRig(t)
-	var opened *kit.Node
-	old := kit.ColorPickerOpener
-	kit.ColorPickerOpener = func(swatch *kit.Node) *kit.Node {
-		opened = swatch
-		return kit.NewNode("column")
-	}
-	t.Cleanup(func() { kit.ColorPickerOpener = old })
 	sw := kit.NewNode("swatch")
 	root.Add(sw)
 	ctx.Layout()
 	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, sw, opened)
+	require.Equal(t, "picker", ctx.Popup(0).Type())
 	require.Same(t, sw, ctx.PopupOwner(0))
+	require.NotNil(t, colorpicker.PickerPart(ctx.Popup(0), "area"))
+}
+
+func TestSwatchPressWithoutColorPicker(t *testing.T) {
+	ctx, root := pickerRig(t)
+	old := kit.ColorPickerOpener
+	kit.ColorPickerOpener = nil
+	t.Cleanup(func() { kit.ColorPickerOpener = old })
+	sw := kit.NewNode("swatch")
+	root.Add(sw)
+	ctx.Layout()
+	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
+	require.Zero(t, ctx.PopupCount())
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {

@@ -89,7 +89,9 @@ func pickerDropdownActivate(n *kit.Node) {
 	if n.Flags&kit.NFHTML != 0 {
 		current = ""
 	}
-	kit.ContextMenuOpener(ctx, n, items, title, current, 0, 0) // no at position: placement is the menu's
+	if kit.ContextMenuOpener != nil {
+		kit.ContextMenuOpener(ctx, n, items, title, current, 0, 0) // no at position: placement is the menu's
+	}
 }
 
 func pickerDropdownPress(n *kit.Node, e *kit.InputEvent) int {
@@ -346,7 +348,7 @@ func pickerSwatchReset(n *kit.Node) {
 }
 
 func pickerSwatchActivate(n *kit.Node) {
-	if ctx := n.Ctx(); ctx != nil {
+	if ctx := n.Ctx(); ctx != nil && kit.ColorPickerOpener != nil {
 		ctx.OpenPopup(kit.ColorPickerOpener(n), n, nil)
 	}
 }
@@ -502,7 +504,9 @@ func pickerMenubuttonFree(n *kit.Node) {
 func pickerMenubuttonOpen(n *kit.Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-			kit.ContextMenuOpener(ctx, n, d.items, "", "", 0, 0) // no at position: placement is the menu's
+			if kit.ContextMenuOpener != nil {
+				kit.ContextMenuOpener(ctx, n, d.items, "", "", 0, 0) // no at position: placement is the menu's
+			}
 		}
 	}
 }
