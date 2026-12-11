@@ -93,8 +93,9 @@ func TestTouchLongPressContextMenu(t *testing.T) {
 	log.items = []MenuItem{{Text: "Item"}}
 	var opened *Node
 	old := ContextMenuOpener
-	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) {
+	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node {
 		opened = owner
+		return nil
 	}
 	t.Cleanup(func() { ContextMenuOpener = old })
 

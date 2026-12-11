@@ -2,10 +2,11 @@
 // (kit_filebrowser_posix.c, kit_fsmenu.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package filebrowser
 
 import (
 	"bufio"
+	"github.com/emad-elsaid/bui-go/kit"
 	"io"
 	"os"
 	"path/filepath"
@@ -225,7 +226,7 @@ func fbPlaceDefaultLabel(path string) string {
 }
 
 func fbPlaceInsert(f *fileBrowser, cat FBCategory, at int, path, label, icon string) {
-	pl := FBPlace{Path: path, Icon: IconsLookup(icon), Label: label}
+	pl := FBPlace{Path: path, Icon: kit.IconsLookup(icon), Label: label}
 	if label == "" {
 		pl.Label = fbPlaceDefaultLabel(path)
 	}
@@ -360,7 +361,7 @@ func fbAddRecent(f *fileBrowser, dir string) {
 func fbBookmarkDir(f *fileBrowser) {
 	fbPlaceAdd(f, FBCatBookmarks, f.dir, "", fbSectionIcons[FBCatBookmarks], false)
 	fbSaveBookmarks(f)
-	Relayout(f.self)
+	kit.Relayout(f.self)
 	fbInvalidate(f.side)
 }
 
@@ -378,8 +379,8 @@ func fbPlacesRead(f *fileBrowser) {
 	fbReadBookmarks(f)
 }
 
-func fbInvalidate(n *Node) {
+func fbInvalidate(n *kit.Node) {
 	if n != nil {
-		Invalidate(n)
+		kit.Invalidate(n)
 	}
 }

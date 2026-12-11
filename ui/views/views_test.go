@@ -16,6 +16,7 @@ import (
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 	"github.com/stretchr/testify/require"
 )
@@ -176,9 +177,9 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "filebrowser", fb.Type())
 	require.Equal(t, dir, strings.TrimSuffix(FileBrowserDirectory(fb), "/"))
 	require.Equal(t, "out.png", FileBrowserFile(fb))
-	require.Equal(t, kit.FBModeSave, kit.FBMode(kit.FBGetMode(fb)))
-	require.Equal(t, 1, int(coretest.OnOff(kit.FBIsMultiple(fb))))
-	require.Equal(t, kit.FBStateBrowsing, FileBrowserState(fb))
+	require.Equal(t, kit.FBModeSave, kit.FBMode(filebrowser.FBGetMode(fb)))
+	require.Equal(t, 1, int(coretest.OnOff(filebrowser.FBIsMultiple(fb))))
+	require.Equal(t, filebrowser.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 
 	ctx.Deliver(fb, kit.NewEvent(fb, kit.EvChange, nil, 0, 0))
@@ -196,7 +197,7 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.True(t, FileBrowserHidden(fb))
 	FileBrowserRefresh(fb)
 	FileBrowserCancel(fb)
-	require.Equal(t, kit.FBStateCancelled, FileBrowserState(fb))
+	require.Equal(t, filebrowser.FBStateCancelled, FileBrowserState(fb))
 	require.Empty(t, FileBrowserResult(fb))
 
 	exp := expandUser("~/renders")

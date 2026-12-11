@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -102,7 +103,7 @@ func makeSample() (string, error) {
 
 // rowRect is the list view's tile rect, from the kit itself.
 func rowRect(list *kit.Node, i int) kit.Rect {
-	return kit.FileListRowRect(list, i)
+	return filebrowser.FileListRowRect(list, i)
 }
 
 func main() {
@@ -127,10 +128,10 @@ func main() {
 	if fb == nil {
 		log.Fatal("filebrowser class not registered")
 	}
-	kit.FBSetMode(fb, int(kit.FBModeOpen))
-	kit.FBSetMultiple(fb, true)
-	kit.FBSetFilters(fb, []string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
-	kit.FBSetDir(fb, dir)
+	filebrowser.FBSetMode(fb, int(kit.FBModeOpen))
+	filebrowser.FBSetMultiple(fb, true)
+	filebrowser.FBSetFilters(fb, []string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
+	filebrowser.FBSetDir(fb, dir)
 
 	ctx := kit.NewContext(fb)
 	const W, H = 1000, 620
@@ -185,8 +186,8 @@ func main() {
 	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
 
-	selected := int(kit.FBSelectedIndex(fb))
-	count := int(kit.FBCount(fb))
+	selected := int(filebrowser.FBSelectedIndex(fb))
+	count := int(filebrowser.FBCount(fb))
 	ok := true
 	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
 	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",

@@ -1,7 +1,7 @@
 // Tests for the file browser: paths, listing and sort, filters, bookmarks,
 // selection, column formatting and file operations in a temp folder.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package filebrowser
 
 import (
 	"os"
@@ -10,6 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,10 +22,10 @@ import (
 // newBareBrowser builds just enough state for the pure listing/model tests.
 func newBareBrowser(dir string) *fileBrowser {
 	f := &fileBrowser{dir: dir, active: -1, anchor: -1}
-	f.fname = NewNode("text")
-	f.bExec = NewNode("button")
+	f.fname = kit.NewNode("text")
+	f.bExec = kit.NewNode("button")
 	f.bExec.Text = "Open"
-	f.list = NewNodeOfClass(fbListClass)
+	f.list = kit.NewNodeOfClass(fbListClass)
 	f.list.Ext = f
 	fbReadDir(f)
 	fbFilterSort(f)
@@ -29,9 +33,9 @@ func newBareBrowser(dir string) *fileBrowser {
 }
 
 // newTestBrowser uses the real class, so the parts and properties are wired.
-func newTestBrowser(t *testing.T, dir string) (*Node, *fileBrowser) {
+func newTestBrowser(t *testing.T, dir string) (*kit.Node, *fileBrowser) {
 	t.Helper()
-	n := NewNode("filebrowser")
+	n := kit.NewNode("filebrowser")
 	require.NotNil(t, n)
 	f := fileBrowserOf(n)
 	f.bookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
@@ -178,7 +182,7 @@ func TestFBListingSort(t *testing.T) {
 	require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 	t.Run("hidden", func(t *testing.T) {
-		f.bHidden = NewNode("toggle")
+		f.bHidden = kit.NewNode("toggle")
 		f.bHidden.Value = 1
 		fbFilterSort(f)
 		require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
@@ -218,10 +222,10 @@ func TestFBListingSort(t *testing.T) {
 	})
 
 	t.Run("directory mode", func(t *testing.T) {
-		f.mode = FBModeDirectory
+		f.mode = kit.FBModeDirectory
 		fbFilterSort(f)
 		require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
-		f.mode = FBModeOpen
+		f.mode = kit.FBModeOpen
 		fbFilterSort(f)
 	})
 
@@ -303,7 +307,7 @@ func TestFBGlobAndFilters(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "b.py"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "c.bin"), 1, time.Now())
 		f := newBareBrowser(dir)
-		f.filterDD = NewNode("dropdown")
+		f.filterDD = kit.NewNode("dropdown")
 		fbFiltersSet(f, []string{"Scripts\t.py", "Text\t.txt .md"})
 		require.Equal(t, []string{"Scripts", "Text"}, f.filterDD.Items.V)
 
@@ -409,12 +413,12 @@ func TestFBSelection(t *testing.T) {
 	require.Equal(t, 1, f.anchor)
 	require.Equal(t, "a", f.fname.Text)
 
-	fbClickSelect(f, 2, Ctrl)
+	fbClickSelect(f, 2, kit.Ctrl)
 	require.True(t, fbVisEntry(f, 1).Sel)
 	require.True(t, fbVisEntry(f, 2).Sel)
 	require.Equal(t, 2, f.active)
 
-	fbClickSelect(f, 3, Shift)
+	fbClickSelect(f, 3, kit.Shift)
 	require.Equal(t, 2, fbCountSelected(f, false, nil)) // Shift without Ctrl clears, then 2..3
 	require.False(t, fbVisEntry(f, 1).Sel)
 
@@ -426,7 +430,7 @@ func TestFBSelection(t *testing.T) {
 	// Shift from the anchor fills a range and the parent never selects
 	f.anchor = 1
 	fbSelectNone(f)
-	fbClickSelect(f, 3, Shift)
+	fbClickSelect(f, 3, kit.Shift)
 	require.Equal(t, 3, fbCountSelected(f, false, nil)) // 1..3
 	require.False(t, fbVisEntry(f, 0).Sel)
 
@@ -439,7 +443,7 @@ func TestFBSelection(t *testing.T) {
 
 	// a non-multiple click never toggles
 	f.multiple = false
-	fbClickSelect(f, 1, Ctrl)
+	fbClickSelect(f, 1, kit.Ctrl)
 	require.True(t, fbVisEntry(f, 1).Sel)
 	require.Equal(t, 1, fbCountSelected(f, false, nil))
 
@@ -447,7 +451,7 @@ func TestFBSelection(t *testing.T) {
 		f.multiple = true
 		f.active, f.anchor = -1, -1
 		fbSelectNone(f)
-		fbWalk(f, 2, Shift)
+		fbWalk(f, 2, kit.Shift)
 		require.Equal(t, 2, f.active)
 		require.Equal(t, 2, fbCountSelected(f, false, nil)) // 1..2
 		fbWalk(f, 2, 0)
@@ -459,7 +463,7 @@ func TestFBSelection(t *testing.T) {
 		f.anchor = 99
 		fbFilterSort(f)
 		require.LessOrEqual(t, f.anchor, f.nvis-1)
-		fbClickSelect(f, 1, Shift) // must not index past the list
+		fbClickSelect(f, 1, kit.Shift) // must not index past the list
 		require.Equal(t, 1, f.active)
 	})
 
@@ -478,7 +482,7 @@ func TestFBSelection(t *testing.T) {
 		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
 		require.Equal(t, 3, g.anchor) // clamped from the stale 4
 
-		fbClickSelect(g, 1, Shift) // extends from the clamped anchor
+		fbClickSelect(g, 1, kit.Shift) // extends from the clamped anchor
 		require.Equal(t, 1, g.active)
 		require.Equal(t, 3, fbCountSelected(g, false, nil))
 	})
@@ -564,9 +568,9 @@ func TestFBOps(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "b.txt"), 1, time.Now())
 		n, f := newTestBrowser(t, dir)
-		SetPropNum(n, "multiple", 1)
+		kit.SetPropNum(n, "multiple", 1)
 		fbClickSelect(f, 1, 0)
-		fbClickSelect(f, 2, Ctrl)
+		fbClickSelect(f, 2, kit.Ctrl)
 		fbExecute(f)
 		require.Equal(t, FBStateChosen, f.state)
 		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.result)
@@ -590,69 +594,69 @@ func TestFBProperties(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
 	n, f := newTestBrowser(t, dir)
 
-	require.Equal(t, float64(FBModeOpen), GetPropNum(n, "mode"))
-	SetPropNum(n, "mode", float64(FBModeSave))
-	require.Equal(t, FBModeSave, f.mode)
+	require.Equal(t, float64(kit.FBModeOpen), kit.GetPropNum(n, "mode"))
+	kit.SetPropNum(n, "mode", float64(kit.FBModeSave))
+	require.Equal(t, kit.FBModeSave, f.mode)
 	require.Equal(t, "Save", f.bExec.Text)
 
-	SetPropNum(n, "multiple", 1)
-	require.Equal(t, 1.0, GetPropNum(n, "multiple"))
-	SetPropNum(n, "hidden", 1)
+	kit.SetPropNum(n, "multiple", 1)
+	require.Equal(t, 1.0, kit.GetPropNum(n, "multiple"))
+	kit.SetPropNum(n, "hidden", 1)
 	require.True(t, fbShowHidden(f))
-	require.Equal(t, 1.0, GetPropNum(n, "show_hidden"))
-	SetPropNum(n, "sort", float64(FBSortTime))
+	require.Equal(t, 1.0, kit.GetPropNum(n, "show_hidden"))
+	kit.SetPropNum(n, "sort", float64(FBSortTime))
 	require.Equal(t, FBSortTime, f.sort)
-	SetPropNum(n, "invert", 1)
+	kit.SetPropNum(n, "invert", 1)
 	require.True(t, f.invert)
 
-	require.Equal(t, float64(f.nvis), GetPropNum(n, "count"))
-	require.Equal(t, float64(fbDialogW*Unit()), GetPropNum(n, "dialog_width"))
+	require.Equal(t, float64(f.nvis), kit.GetPropNum(n, "count"))
+	require.Equal(t, float64(fbDialogW*kit.Unit()), kit.GetPropNum(n, "dialog_width"))
 
 	t.Run("filters", func(t *testing.T) {
-		SetPropStrs(n, "filters", []string{"Text\t.txt", "All\t*"})
+		kit.SetPropStrs(n, "filters", []string{"Text\t.txt", "All\t*"})
 		require.Len(t, f.filters, 2)
 		require.Equal(t, []string{"Text", "All"}, f.filterDD.Items.V)
-		SetPropNum(n, "filter", 0)
-		require.Equal(t, 0.0, GetPropNum(n, "filter"))
+		kit.SetPropNum(n, "filter", 0)
+		require.Equal(t, 0.0, kit.GetPropNum(n, "filter"))
 	})
 
 	t.Run("file path property", func(t *testing.T) {
-		SetPropStr(n, "dir", dir)
+		kit.SetPropStr(n, "dir", dir)
 		p := filepath.Join(dir, "sub", "name.txt")
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
-		SetPropStr(n, "file", p)
+		kit.SetPropStr(n, "file", p)
 		require.Equal(t, filepath.Join(dir, "sub")+"/", f.dir)
 		require.Equal(t, "name.txt", f.fname.Text)
-		got, ok := GetPropStr(n, "file")
+		got, ok := kit.GetPropStr(n, "file")
 		require.True(t, ok)
 		require.Equal(t, "name.txt", got)
 	})
 
 	t.Run("overwrite label", func(t *testing.T) {
-		SetPropStr(n, "dir", dir)
-		SetPropStr(n, "file", filepath.Join(dir, "a.txt"))
-		SetPropNum(n, "mode", float64(FBModeSave))
+		kit.SetPropStr(n, "dir", dir)
+		kit.SetPropStr(n, "file", filepath.Join(dir, "a.txt"))
+		kit.SetPropNum(n, "mode", float64(kit.FBModeSave))
 		require.Equal(t, "Overwrite", f.bExec.Text) // saving over a file wins
-		SetPropStr(n, "file", filepath.Join(dir, "new.txt"))
-		SetPropStr(n, "button", "Pick")
+		kit.SetPropStr(n, "file", filepath.Join(dir, "new.txt"))
+		kit.SetPropStr(n, "button", "Pick")
 		require.Equal(t, "Pick", f.bExec.Text) // the custom label otherwise
 	})
 
 	t.Run("getters", func(t *testing.T) {
-		got, ok := GetPropStr(n, "dir")
+		got, ok := kit.GetPropStr(n, "dir")
 		require.True(t, ok)
 		require.Equal(t, f.dir, got)
-		_, ok = GetPropStr(n, "nope")
+		_, ok = kit.GetPropStr(n, "nope")
 		require.False(t, ok)
-		require.Zero(t, GetPropNum(n, "nope"))
+		require.Zero(t, kit.GetPropNum(n, "nope"))
 	})
 
 	t.Run("state", func(t *testing.T) {
-		SetPropNum(n, "state", 1)
+		kit.SetPropNum(n, "state", 1)
 		require.Equal(t, FBStateChosen, f.state)
-		SetPropNum(n, "state", -1)
+		kit.SetPropNum(n, "state", -1)
 		require.Equal(t, FBStateCancelled, f.state)
-		SetPropNum(n, "state", 0)
+		kit.SetPropNum(n, "state", 0)
 		require.Equal(t, FBStateBrowsing, f.state)
 	})
 }

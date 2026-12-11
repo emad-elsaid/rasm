@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 )
 
 func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
@@ -72,13 +73,13 @@ func picker(timeout time.Duration, dump string) {
 	regionBg := demoutil.ARGB(theme.RegionBg)
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
-	area := kit.PickerPart(picker, "area")
-	strip := kit.PickerPart(picker, "strip")
-	sl0 := kit.PickerPart(picker, "slider0")
-	sl1 := kit.PickerPart(picker, "slider1")
-	alpha := kit.PickerPart(picker, "alpha")
-	hex := kit.PickerPart(picker, "hex")
-	dropper := kit.PickerPart(picker, "dropper")
+	area := colorpicker.PickerPart(picker, "area")
+	strip := colorpicker.PickerPart(picker, "strip")
+	sl0 := colorpicker.PickerPart(picker, "slider0")
+	sl1 := colorpicker.PickerPart(picker, "slider1")
+	alpha := colorpicker.PickerPart(picker, "alpha")
+	hex := colorpicker.PickerPart(picker, "hex")
+	dropper := colorpicker.PickerPart(picker, "dropper")
 	demoutil.Check("all picker parts exist",
 		area != nil && strip != nil && sl0 != nil && sl1 != nil &&
 			alpha != nil && hex != nil && dropper != nil)

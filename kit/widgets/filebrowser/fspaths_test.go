@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package filebrowser
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -41,7 +42,7 @@ func TestOverwriteLabelForTypedAbsolutePath(t *testing.T) {
 	existing := filepath.Join(other, "x.txt")
 	writeFile(t, existing, 1, time.Now())
 	n, f := newTestBrowser(t, dir)
-	SetPropNum(n, "mode", float64(FBModeSave))
+	kit.SetPropNum(n, "mode", float64(kit.FBModeSave))
 	f.fname.Text = existing
 	fbUpdateExec(f)
 	require.Equal(t, "Overwrite", f.bExec.Text)

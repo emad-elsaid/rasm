@@ -5,6 +5,7 @@ package menus
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 
@@ -120,7 +121,7 @@ func MenuShow(ctx *kit.Context, owner *kit.Node, items []MenuItem, o MenuOpts) *
 	if o.At != nil {
 		x, y = o.At[0], o.At[1]
 	}
-	return kit.OpenMenu(ctx, owner, spec, o.Title, "", x, y)
+	return menus.OpenMenu(ctx, owner, spec, o.Title, "", x, y)
 }
 
 // PieMenuShow opens a radial menu around the pointer or at (atX, atY),
@@ -129,7 +130,7 @@ func PieMenuShow(ctx *kit.Context, items []MenuItem, title string, atX, atY int)
 	if ctx == nil {
 		return nil
 	}
-	return kit.OpenPie(ctx, menuSpec(items), title, atX, atY)
+	return menus.OpenPie(ctx, menuSpec(items), title, atX, atY)
 }
 
 // menuSpecPick is menu_items(items, on_pick): plain items call

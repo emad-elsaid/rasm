@@ -60,8 +60,8 @@ func srgbToGrayscaleByte(c [3]uint8) int {
 	return (54*int(c[0]) + 182*int(c[1]) + 19*int(c[2])) / 255
 }
 
-// rgbToHSL is math_color.c's rgb_to_hsl.
-func rgbToHSL(r, g, b float32) (h, s, l float32) {
+// RGBToHSL is math_color.c's rgb_to_hsl.
+func RGBToHSL(r, g, b float32) (h, s, l float32) {
 	cmax := max(r, g, b)
 	cmin := min(r, g, b)
 	l = min(1, (cmax+cmin)/2)
@@ -88,8 +88,8 @@ func rgbToHSL(r, g, b float32) (h, s, l float32) {
 	return h / 6, s, l
 }
 
-// hslToRGB is math_color.c's hsl_to_rgb.
-func hslToRGB(h, s, l float32) (r, g, b float32) {
+// HSLToRGB is math_color.c's hsl_to_rgb.
+func HSLToRGB(h, s, l float32) (r, g, b float32) {
 	nr := FAbs(h*6-3) - 1
 	ng := 2 - FAbs(h*6-2)
 	nb := 2 - FAbs(h*6-4)
@@ -101,11 +101,11 @@ func hslToRGB(h, s, l float32) (r, g, b float32) {
 }
 
 func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
-	h, s, l := rgbToHSL(float32(ch[0])/255, float32(ch[1])/255, float32(ch[2])/255)
+	h, s, l := RGBToHSL(float32(ch[0])/255, float32(ch[1])/255, float32(ch[2])/255)
 	h *= hFactor
 	s *= sFactor
 	l *= lFactor
-	r, g, b := hslToRGB(h, s, l)
+	r, g, b := HSLToRGB(h, s, l)
 	ch[0] = uint8(ClampF(r*255+0.5, 0, 255))
 	ch[1] = uint8(ClampF(g*255+0.5, 0, 255))
 	ch[2] = uint8(ClampF(b*255+0.5, 0, 255))

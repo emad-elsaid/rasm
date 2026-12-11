@@ -5,7 +5,7 @@
 // context_menu, end_press, bk_cancel_press, make_event, hit_all,
 // set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
 // Custom-node events, touch, gestures and the IME are wired here.
-// Menu opening goes through the ContextMenuOpener hook (kit/menus.go).
+// Menu opening goes through the ContextMenuOpener hook (kit/widgets/menus).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -967,8 +967,8 @@ func collectContextItems(n *Node) []MenuItem {
 	return items
 }
 
-// ContextMenuOpener opens a menu (BK_open_menu); the menus feature installs it.
-var ContextMenuOpener func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int)
+// ContextMenuOpener is BK_open_menu: opens a menu and returns it; the menus feature installs it.
+var ContextMenuOpener func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {

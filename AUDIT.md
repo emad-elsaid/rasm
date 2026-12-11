@@ -845,4 +845,21 @@ Moved to plugins (no new kernel names needed; every kernel symbol they use was a
 - `kit/color_editors.go` (887 LOC) -> `kit/widgets/coloreditors` (+ `props.go`: ramp/curve typed setters from `typed_class_props.go`).
 - `kit/lists.go` (1729 LOC) -> `kit/widgets/lists`; tree/list a11y and icons-changed tests moved with it.
 - `kit/nodeedit.go` (1638 LOC) -> `kit/widgets/nodeedit` (+ `props.go`: graph node/editor typed setters); `builtin` blank-imports all three, `ui/editors`, `ui/views`, `ui/nodes` import them directly.
-- TODO: `kit/color.go` (picker popup) stays in kit: `kit/widgets/picker`'s swatch calls `NewColorPicker`, and `ParseHex`/`CAtoi`/`OutlineRect` are shared. Moving it needs a picker-open hook seam in the kernel.
+
+### Batch 2
+
+Moved (code and tests):
+- `kit/menus.go` (1209 LOC) -> `kit/widgets/menus` (menu, rows, submenus, search, pie; `a11y_test.go` carries the menu a11y test). Renderer methods became package funcs. The tooltip tests stayed in the kernel (`kit/tooltip_test.go`).
+- `kit/color.go` (picker popup, HSV wheel, sliders, hex, eyedropper, hsv conversions; 600 LOC) -> `kit/widgets/colorpicker`. Shared `ParseHex`, `CAtoi`, `OutlineRect` stay in the kernel (`kit/color_util.go`).
+- `kit/filelist.go`, `filebrowser.go`, `fspaths.go`, `fsplaces.go`, `fbplaces_view.go` (2900 LOC) -> `kit/widgets/filebrowser` (+ `props.go`: the `FB*` typed setters/getters from `typed_class_props.go`). `kit/file_picker.go` stays as the seam.
+
+Kernel seams and names:
+- `ContextMenuOpener` now returns the menu node; `kit/widgets/picker` and `nodeedit` open menus through it instead of `OpenMenu`/`NewMenu`.
+- `IsFullWindowPopup` (hosts closed a pie on focus loss via `PieDataOf`), `PopupPlaceOf`.
+- `ColorPickerOpener` (set by colorpicker, used by the picker swatch); `RGBToHSL`/`HSLToRGB` (kernel `draw.go`, used by the picker).
+- `Picker` is now an empty kernel var that `filebrowser` fills; `FileDialog` lives in `filebrowser`.
+- `builtin` blank-imports menus, colorpicker and filebrowser; `ui/menus`, `ui/popover`, `ui/views` and `cmd/{menudemo,colordemo,filedemo}` import them directly.
+
+Test-only sideways imports (the features build children by class name): picker and nodeedit tests import `menus` for the menu row helpers; colorpicker tests blank-import coloreditors, leaf, number, picker, text; filebrowser tests blank-import leaf, picker, text. No non-test feature imports another.
+
+Stays in kit, why: screen/area/regions (the kernel's window model), media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class).

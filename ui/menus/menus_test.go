@@ -13,6 +13,7 @@ import (
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/stretchr/testify/require"
 )
 
@@ -118,13 +119,13 @@ func TestMenuShowAndPieMenuShow(t *testing.T) {
 	require.NotNil(t, menu)
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Equal(t, "menu", menu.Type())
-	require.Equal(t, "New", kit.MenuRowText(menu, 0))
-	require.Equal(t, "-", kit.MenuRowText(menu, 1))
+	require.Equal(t, "New", menus.MenuRowText(menu, 0))
+	require.Equal(t, "-", menus.MenuRowText(menu, 1))
 
 	// lay the popup out before clicking its first row
 	r := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
 	_ = r
-	row := kit.MenuRowRect(menu, 0)
+	row := menus.MenuRowRect(menu, 0)
 	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
 	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)
 	require.Equal(t, "New", picked)

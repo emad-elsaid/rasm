@@ -1,11 +1,12 @@
 // Popover and ColorPicker: the Python binding's popover button and
-// Blender's color field (kit/picker_widgets.go, kit/color.go).
+// Blender's color field (kit/widgets/picker, kit/widgets/colorpicker).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package popover
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
 )
@@ -55,5 +56,5 @@ func ColorPicker(label string, value Color, o ColorPickerOpts) *kit.Node {
 // ColorPickerPart is one named part of an open picker popup: "area",
 // "strip", "tabs", "slider0".."slider2", "alpha", "hex" or "dropper".
 func ColorPickerPart(picker *kit.Node, name string) *kit.Node {
-	return kit.PickerPart(picker, name)
+	return colorpicker.PickerPart(picker, name)
 }

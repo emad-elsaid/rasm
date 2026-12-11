@@ -15,11 +15,6 @@ func TestNewWindowWithoutFactory(t *testing.T) {
 	win, err := NewWindow("test", NewContext(NewNode("column")), 32, 32)
 	require.ErrorIs(t, err, ErrNoHost)
 	require.Nil(t, win)
-
-	paths, count, err := FileDialog("open", FBModeOpen, "", "", nil, false)
-	require.ErrorIs(t, err, ErrNoHost)
-	require.Nil(t, paths)
-	require.Equal(t, -1, count)
 }
 
 func TestSetWindowFactory(t *testing.T) {

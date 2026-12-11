@@ -1,10 +1,11 @@
-// Tests for the menu, pie and tooltip ports: measure, rows, keyboard
-// navigation, selection, submenus, search, placement clamping, pie
-// geometry and direction picking, tooltip wrap/rect and drawing.
+// Tests for the menu and pie ports: measure, rows, keyboard navigation,
+// selection, submenus, search, placement clamping, pie geometry and
+// direction picking.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package menus
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
 	"strconv"
 
 	"strings"
@@ -14,35 +15,35 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func menuRig(t *testing.T) (*Context, *Node) {
+func menuRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
-	SetScale(1)
-	MeasureReset()
-	root := NewNode("column")
-	ctx := NewContext(root)
+	kit.SetScale(1)
+	kit.MeasureReset()
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = HostFuncs{RequestFunc: func() {}}
+	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
 	return ctx, root
 }
 
 func TestMenuMeasureAndRows(t *testing.T) {
-	menu := NewMenu([]MenuItem{
-		{Text: "Alpha", Icon: IconsLookup("CHECKMARK"), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
+	menu := NewMenu([]kit.MenuItem{
+		{Text: "Alpha", Icon: kit.IconsLookup("CHECKMARK"), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
 	}, "Title", "Beta")
-	w, h := Natural(menu, testRD)
-	u, pad := Unit(), menuPad(menu)
-	require.Equal(t, u+3*u+IRound(0.5*float32(u))+2*pad, h)
+	w, h := kit.Natural(menu, testRD)
+	u, pad := kit.Unit(), menuPad(menu)
+	require.Equal(t, u+3*u+kit.IRound(0.5*float32(u))+2*pad, h)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
-	Arrange(menu, 10, 20, w, h, testRD)
+	kit.Arrange(menu, 10, 20, w, h, testRD)
 	r0 := MenuRowRect(menu, 0)
-	require.Equal(t, R(10+pad, 20+pad+u, w-2*pad, u), r0)
+	require.Equal(t, kit.R(10+pad, 20+pad+u, w-2*pad, u), r0)
 	r1 := MenuRowRect(menu, 1)
-	require.Equal(t, IRound(0.5*float32(u)), r1.H())
+	require.Equal(t, kit.IRound(0.5*float32(u)), r1.H())
 	require.Equal(t, r0.Ymin+u, r1.Ymin)
 
 	// icons widen the rows' text start; the check row still measures to the title.
@@ -53,7 +54,7 @@ func TestMenuMeasureAndRows(t *testing.T) {
 func TestMenuNavigationAndReturn(t *testing.T) {
 	ctx, root := menuRig(t)
 	var picked []string
-	items := []MenuItem{
+	items := []kit.MenuItem{
 		{Text: "-", Enabled: 1},
 		{Text: "Alpha", Enabled: 1, Fn: func(any) { picked = append(picked, "Alpha") }},
 		{Text: "Beta", Enabled: 0, Fn: func(any) { picked = append(picked, "Beta") }},
@@ -90,7 +91,7 @@ func TestMenuNavigationAndReturn(t *testing.T) {
 func TestMenuClickSelects(t *testing.T) {
 	ctx, root := menuRig(t)
 	var picked []string
-	items := []MenuItem{
+	items := []kit.MenuItem{
 		{Text: "-"},
 		{Text: "Alpha", Enabled: 1},
 		{Text: "Beta", Enabled: 1, Fn: func(any) { picked = append(picked, "Beta") }},
@@ -109,13 +110,13 @@ func TestMenuRefEmitsCall(t *testing.T) {
 	ctx, root := menuRig(t)
 	ref := struct{ name string }{"target"}
 	var gotRef any
-	var gotNode *Node
-	ctx.On = func(e Event) {
-		if c, ok := e.(CallEvent); ok {
+	var gotNode *kit.Node
+	ctx.On = func(e kit.Event) {
+		if c, ok := e.(kit.CallEvent); ok {
 			gotNode, gotRef = c.N, c.Fn
 		}
 	}
-	menu := OpenMenu(ctx, root, []MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
+	menu := OpenMenu(ctx, root, []kit.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
 	ctx.Layout()
 	ctx.Key("", "Down", 0)
 	ctx.Key("", "Return", 0)
@@ -127,9 +128,9 @@ func TestMenuRefEmitsCall(t *testing.T) {
 func TestMenuSubmenuOpensAndCloses(t *testing.T) {
 	ctx, root := menuRig(t)
 	var picked string
-	items := []MenuItem{{
+	items := []kit.MenuItem{{
 		Text: "Sub", Enabled: 1,
-		Sub: []MenuItem{{Text: "Child", Enabled: 1, Fn: func(any) { picked = "child" }}},
+		Sub: []kit.MenuItem{{Text: "Child", Enabled: 1, Fn: func(any) { picked = "child" }}},
 	}}
 	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
 	ctx.Layout()
@@ -156,10 +157,10 @@ func TestMenuSubmenuOpensAndCloses(t *testing.T) {
 func TestMenuSearchFiltersAndPicks(t *testing.T) {
 	ctx, root := menuRig(t)
 	var picked string
-	items := []MenuItem{
+	items := []kit.MenuItem{
 		{Text: "Cube", Enabled: 1, Fn: func(any) { picked = "Cube" }},
 		{Text: "Sphere", Enabled: 1, Fn: func(any) { picked = "Sphere" }},
-		{Text: "Tools", Enabled: 1, Sub: []MenuItem{
+		{Text: "Tools", Enabled: 1, Sub: []kit.MenuItem{
 			{Text: "Cylinder", Enabled: 1, Fn: func(any) { picked = "Cylinder" }},
 		}},
 	}
@@ -203,13 +204,13 @@ func TestMenuSearchFiltersAndPicks(t *testing.T) {
 
 func TestPopupPlacementClamps(t *testing.T) {
 	ctx, root := menuRig(t)
-	var items []MenuItem
+	var items []kit.MenuItem
 	for i := 0; i < 6; i++ {
-		items = append(items, MenuItem{Text: "Item", Enabled: 1})
+		items = append(items, kit.MenuItem{Text: "Item", Enabled: 1})
 	}
 	menu := OpenMenu(ctx, root, items, "", "", 395, 295)
 	ctx.Layout()
-	w, h := Natural(menu, testRD)
+	w, h := kit.Natural(menu, testRD)
 	require.Equal(t, 400-w, menu.X)
 	require.Equal(t, max(0, 295-h), menu.Y)
 	require.GreaterOrEqual(t, menu.X, 0)
@@ -218,7 +219,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := NewNode("menubutton")
+	owner := kit.NewNode("column")
 	owner.Text = "Menu"
 	owner.Weight = 0
 	root.Add(owner)
@@ -230,41 +231,25 @@ func TestPopupPlacementClamps(t *testing.T) {
 
 	// a submenu beside the row flips left when it does not fit
 	sub := NewMenu(items, "", "")
-	pl := popupPlaceOf(sub)
+	pl := kit.PopupPlaceOf(sub)
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
-	sw, _ := Natural(sub, testRD)
+	sw, _ := kit.Natural(sub, testRD)
 	require.Equal(t, max(0, 300-sw), sub.X)
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
-}
-
-func TestDropdownOpensRealMenu(t *testing.T) {
-	ctx, root := menuRig(t)
-	dd := NewNode("dropdown")
-	dd.Items.V = []string{"One", "Two"}
-	dd.Value = 1
-	root.Add(dd)
-	ctx.Layout()
-
-	require.Equal(t, 1, dd.Class.Press(dd, &InputEvent{}))
-	require.Equal(t, 1, ctx.PopupCount())
-	menu := ctx.Popup(0)
-	require.Equal(t, menuClass, menu.Class)
-	require.Equal(t, 1, menu.Hot) // the current item
-	require.Equal(t, dd, ctx.PopupOwner(0))
 }
 
 func TestPieGeometryAndDirectionPick(t *testing.T) {
 	ctx, _ := menuRig(t)
 	ctx.PointerX, ctx.PointerY = 200, 150
 	var picked []string
-	items := []MenuItem{
+	items := []kit.MenuItem{
 		{Text: "West", Enabled: 1, Fn: func(any) { picked = append(picked, "West") }},
 		{Text: "East", Enabled: 1, Fn: func(any) { picked = append(picked, "East") }},
 		{Text: "South", Enabled: 1, Fn: func(any) { picked = append(picked, "South") }},
 		{Text: "North", Enabled: 1, Fn: func(any) { picked = append(picked, "North") }},
 	}
-	pie := OpenPie(ctx, items, "", PlaceNone, PlaceNone)
+	pie := OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1 // no animation: the items are on the radius
 	ctx.Layout()
 	pd := PieDataOf(pie)
@@ -290,13 +275,13 @@ func TestPieGeometryAndDirectionPick(t *testing.T) {
 func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx, _ := menuRig(t)
 	ctx.PointerX, ctx.PointerY = 200, 150
-	var items []MenuItem
+	var items []kit.MenuItem
 	for i := 1; i <= 10; i++ {
 		name := "I" + strconv.Itoa(i)
-		items = append(items, MenuItem{Text: name, Enabled: 1,
+		items = append(items, kit.MenuItem{Text: name, Enabled: 1,
 			Fn: func(any) {}})
 	}
-	pie := OpenPie(ctx, items, "", PlaceNone, PlaceNone)
+	pie := OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, MenuRowCount(pie))
@@ -308,7 +293,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 
 	// the first item's accelerator is its first letter
-	pie = OpenPie(ctx, items, "", PlaceNone, PlaceNone)
+	pie = OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	require.Equal(t, byte('i'), PieDataOf(pie).accel[0])
@@ -317,7 +302,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 
 	// opened with a held key: a quick release turns it into a click pie
 	ctx.KeyHeld = "q"
-	pie = OpenPie(ctx, items, "Title", PlaceNone, PlaceNone)
+	pie = OpenPie(ctx, items, "Title", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	pd := PieDataOf(pie)
@@ -331,109 +316,20 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 
 func TestMenuSearchPathClips(t *testing.T) {
 	long := strings.Repeat("x", 400)
-	var out []MenuItem
-	menuFilterWalk([]MenuItem{{Text: long, Sub: []MenuItem{{Text: long}}}}, "", &out)
+	var out []kit.MenuItem
+	menuFilterWalk([]kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", &out)
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Text, 511) // snprintf full[512]
 
 	out = nil
-	menuFilterWalk([]MenuItem{{Text: strings.Repeat("y", 600)}}, "", &out)
+	menuFilterWalk([]kit.MenuItem{{Text: strings.Repeat("y", 600)}}, "", &out)
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Text, 511)
 }
 
-func TestOpenPopupTooltipDamagesRawRect(t *testing.T) {
-	ctx, _ := menuRig(t)
-	ctx.FullDirty = false
-	ctx.TipShown = 1
-	ctx.TipRect = R(100, 100, 50, 20)
-
-	// hide_tooltip grows the rect by 12 on each side
-	ctx.Dirty = nil
-	ctx.hideTooltip()
-	require.Equal(t, []Rect{R(88, 88, 74, 44)}, ctx.Dirty)
-
-	// bk_open_popup damages only the raw rect
-	ctx.TipShown = 1
-	ctx.Dirty = nil
-	ctx.openPopupTooltip()
-	require.Equal(t, []Rect{R(100, 100, 50, 20)}, ctx.Dirty)
-}
-
-func TestTooltipWrapAndRect(t *testing.T) {
-	ctx, root := menuRig(t)
-	node := NewNode("button")
-	node.Text = "Hover"
-	node.Desc = "A tooltip long enough that it wraps over several lines when the window is narrow," +
-		" because the wrap width follows the window with a sensible maximum."
-	node.Weight = 0
-	root.Add(node)
-	ctx.Layout()
-
-	ctx.TipNode = node
-	ctx.TipX, ctx.TipY = node.X+5, node.Y+5
-	var w float32
-	h := testRD.tooltipText(ctx, nil, &w)
-	require.Greater(t, h, testRD.LineHeight())
-	wrap := max(testRD.LineHeight(), min(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX))
-	require.LessOrEqual(t, w, wrap+1)
-
-	// a short tooltip fits the window's clamps exactly
-	node.Desc = "Short tip"
-	var r Rect
-	TooltipRect(ctx, &r)
-	require.Greater(t, r.W(), 0)
-	require.Greater(t, r.H(), 0)
-	mx, my := int(5*settingsNow().scale), int(7*settingsNow().scale)
-	require.GreaterOrEqual(t, r.Xmin, mx)
-	require.GreaterOrEqual(t, r.Ymin, my)
-	require.LessOrEqual(t, r.Xmax, ctx.WinW-mx)
-	require.LessOrEqual(t, r.Ymax, ctx.WinH-my)
-
-	// a newline adds the 0.3 line spacer after the first paragraph
-	node.Desc = "one\ntwo"
-	require.InDelta(t, float64(2*testRD.LineHeight()+testRD.LineHeight()*tipSpacer),
-		float64(testRD.tooltipText(ctx, nil, nil)), 0.01)
-}
-
-func TestTooltipTimerAndDraw(t *testing.T) {
-	ctx, root := menuRig(t)
-	node := NewNode("button")
-	node.Text = "Hover"
-	node.Desc = "Tip"
-	node.Weight = 0
-	root.Add(node)
-	r := gpu.NewRaster(400, 300)
-	ctx.Render(r, 400, 300, true)
-
-	ctx.TipNode = node
-	ctx.TipX, ctx.TipY = node.X+5, node.Y+3
-	ctx.Hover = node
-	ctx.TipShown = 0
-	ctx.Grab = nil
-	ctx.TooltipTimeout()
-	require.Equal(t, 1, ctx.TipShown)
-	require.NotEmpty(t, ctx.Dirty)
-	rr := ctx.TipRect
-	require.Greater(t, rr.W(), 0)
-	require.Greater(t, rr.H(), 0)
-
-	px, py := rr.Xmin+rr.W()/2, rr.Ymin+rr.H()/2
-	before := pixel(r, px, py)
-	ctx.FullDirty = true
-	ctx.Render(r, 400, 300, true)
-	after := pixel(r, px, py)
-	require.NotEqual(t, before, after, "the tooltip is drawn")
-
-	// hiding damages its rect again
-	ctx.Dirty = ctx.Dirty[:0]
-	require.Equal(t, 1, ctx.hideTooltip())
-	require.NotEmpty(t, ctx.Dirty)
-}
-
 func TestMenuHoverChangesPixels(t *testing.T) {
 	ctx, root := menuRig(t)
-	menu := OpenMenu(ctx, root, []MenuItem{
+	menu := OpenMenu(ctx, root, []kit.MenuItem{
 		{Text: "One", Enabled: 1},
 		{Text: "Two", Enabled: 1},
 	}, "", "", 40, 40)
@@ -445,8 +341,14 @@ func TestMenuHoverChangesPixels(t *testing.T) {
 	x, y := row.Xmin+4, row.Ymin+row.H()/2
 	before := pixel(r, x, y)
 	menu.Hot = 1
-	Invalidate(menu)
+	kit.Invalidate(menu)
 	ctx.FullDirty = true
 	ctx.Render(r, 400, 300, true)
 	require.NotEqual(t, before, pixel(r, x, y), "the hovered row is filled")
+}
+
+var testRD = kit.NewRenderer()
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
 }

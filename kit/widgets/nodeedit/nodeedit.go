@@ -1116,9 +1116,8 @@ func ctlOpenMenu(editor, node *kit.Node, k int) {
 	ed(editor).ctlNode = node
 	ed(editor).ctlK = k
 	cur, _ := ctlOption(&c, c.Value)
-	cur = clipText(cur, 63)             // ctl_option's char[64]
-	menu := kit.NewMenu(items, "", cur) // the menu copies its items
-	ctx.OpenPopup(menu, editor, nil)
+	cur = clipText(cur, 63)                                  // ctl_option's char[64]
+	kit.ContextMenuOpener(ctx, editor, items, "", cur, 0, 0) // the menu copies its items
 }
 
 func editorPopupPick(editor *kit.Node, data any) {

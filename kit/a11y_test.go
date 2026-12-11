@@ -246,48 +246,6 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	require.Equal(t, 1, tabs.Current)
 }
 
-func TestA11yMenuItemsAndPick(t *testing.T) {
-	ctx, root := a11yRig()
-	picked := 0
-	items := []MenuItem{
-		{Text: "Alpha", Shortcut: "Ctrl+A", Checked: -1, Enabled: 1, Fn: func(any) { picked = 1 }},
-		{Text: "-"},
-		{Text: "Beta", Checked: 1, Enabled: 1},
-		{Text: "Gamma", Enabled: 0},
-	}
-	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
-	w, h := Natural(menu, testRD)
-	Arrange(menu, menu.X, menu.Y, w, h, testRD)
-
-	nodes, _ := A11yTree(ctx, "")
-	require.Equal(t, uint16(RoleMenu), a11yByID(t, nodes, a11yKitID(menu)).Role)
-
-	alpha := a11yByName(t, nodes, "Alpha")
-	require.Equal(t, uint16(RoleMenuItem), alpha.Role)
-	require.Equal(t, "Ctrl+A", alpha.Description)
-	require.NotZero(t, alpha.Flags&A11yClickable)
-	require.NotZero(t, alpha.Flags&A11yFocusable)
-	r := MenuRowRect(menu, 0)
-	require.Equal(t, [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
-		[4]float32{alpha.X, alpha.Y, alpha.W, alpha.H})
-
-	beta := a11yByName(t, nodes, "Beta")
-	require.Equal(t, uint16(RoleMenuItemCheckbox), beta.Role)
-	require.NotZero(t, beta.Flags&A11yCheckable)
-	require.NotZero(t, beta.Flags&A11yChecked)
-
-	gamma := a11yByName(t, nodes, "Gamma")
-	require.NotZero(t, gamma.Flags&A11yDisabled)
-	require.Equal(t, -1, a11yIndexOfName(nodes, "-")) // separators are looked through
-
-	// a reader focuses and then clicks a row
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: alpha.ID, Action: A11yFocus}))
-	require.Equal(t, 0, menu.Hot)
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: alpha.ID, Action: A11yClick}))
-	require.Equal(t, 1, picked)
-	require.Zero(t, ctx.PopupCount())
-}
-
 func TestA11yPanelExpandCollapse(t *testing.T) {
 	ctx, root := a11yRig()
 	panel := NewNode("panel")

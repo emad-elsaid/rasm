@@ -25,7 +25,13 @@ type Placed interface{ Placement() *PopupPlacement }
 // FullWindowPopup is ext data of a popup that fills the window (pie menus).
 type FullWindowPopup interface{ FullWindow() }
 
-func popupPlaceOf(n *Node) *PopupPlacement {
+// IsFullWindowPopup reports whether n is a popup that fills the window.
+func IsFullWindowPopup(n *Node) bool {
+	_, ok := n.Ext.(FullWindowPopup)
+	return ok
+}
+
+func PopupPlaceOf(n *Node) *PopupPlacement {
 	if p, ok := n.Ext.(Placed); ok {
 		return p.Placement()
 	}
@@ -35,11 +41,11 @@ func popupPlaceOf(n *Node) *PopupPlacement {
 // PopupPlace is bk_popup_place: measure the popup and put it on screen.
 func PopupPlace(p *Node, winW, winH int) {
 	rd := CtxRenderer(p.Ctx())
-	if _, ok := p.Ext.(FullWindowPopup); ok {
+	if IsFullWindowPopup(p) {
 		Arrange(p, 0, 0, winW, winH, rd)
 		return
 	}
-	pl := popupPlaceOf(p)
+	pl := PopupPlaceOf(p)
 	if pl == nil {
 		return
 	}

@@ -46,35 +46,6 @@ func RegionSetOverlap(n *Node, on bool) { SetPropNum(n, "overlap", Btof(on)) }
 // RegionSetResizable allows resizing a region.
 func RegionSetResizable(n *Node, on bool) { SetPropNum(n, "resizable", Btof(on)) }
 
-// -- file browser ------------------------------------------------------
-
-// FBSetMode sets the browser mode (file, dir, save ...).
-func FBSetMode(n *Node, mode int) { SetPropNum(n, "mode", float64(mode)) }
-
-// FBSetMultiple allows multi-selection.
-func FBSetMultiple(n *Node, on bool) { SetPropNum(n, "multiple", Btof(on)) }
-
-// FBSetFilters sets the extension filters.
-func FBSetFilters(n *Node, filters []string) { SetPropStrs(n, "filters", filters) }
-
-// FBSetButton sets the operator button's text.
-func FBSetButton(n *Node, text string) { SetPropStr(n, "button", text) }
-
-// FBSetDir sets the browser's directory.
-func FBSetDir(n *Node, path string) { SetPropStr(n, "dir", path) }
-
-// FBSetFile sets the selected file name.
-func FBSetFile(n *Node, name string) { SetPropStr(n, "file", name) }
-
-// FBExecute confirms the browser.
-func FBExecute(n *Node) { SetPropNum(n, "execute", 1) }
-
-// FBCancel closes the browser without a result.
-func FBCancel(n *Node) { SetPropNum(n, "cancel", 1) }
-
-// FBRefresh rescans the directory.
-func FBRefresh(n *Node) { SetPropNum(n, "refresh", 1) }
-
 // -- meter -------------------------------------------------------------
 
 // MeterSetBounds sets the meter's low, high and optimum marks.
@@ -181,72 +152,6 @@ func ScreenLayout(n *Node) string {
 	return s
 }
 
-// FBDir is the browser's directory.
-func FBDir(n *Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := GetPropStr(n, "dir")
-	return s
-}
-
-// FBFile is the browser's selected file name.
-func FBFile(n *Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := GetPropStr(n, "file")
-	return s
-}
-
-// FBIsHidden reports the browser region's hidden state.
-func FBIsHidden(n *Node) bool {
-	if n == nil {
-		return false
-	}
-	return GetPropNum(n, "hidden") != 0
-}
-
-// FBStateValue is the browser's state machine value.
-func FBStateValue(n *Node) float64 {
-	if n == nil {
-		return 0
-	}
-	return GetPropNum(n, "state")
-}
-
-// FBResultCount is how many results the browser lists.
-func FBResultCount(n *Node) int {
-	if n == nil {
-		return 0
-	}
-	return PropStrsCount(n, "result")
-}
-
-// FBResultAt is one result path.
-func FBResultAt(n *Node, i int) (string, bool) {
-	if n == nil {
-		return "", false
-	}
-	return PropStrsAt(n, "result", i)
-}
-
-// FBSelectedIndex is the browser's selection.
-func FBSelectedIndex(n *Node) int {
-	if n == nil {
-		return 0
-	}
-	return int(GetPropNum(n, "selected"))
-}
-
-// FBCount is the browser's entry count.
-func FBCount(n *Node) int {
-	if n == nil {
-		return 0
-	}
-	return int(GetPropNum(n, "count"))
-}
-
 // RegionSize is a region's current size in pixels.
 func RegionSize(n *Node) int {
 	if n == nil {
@@ -328,20 +233,4 @@ func AreaFullMode(n *Node) string {
 	}
 	s, _ := GetPropStr(n, "full")
 	return s
-}
-
-// FBGetMode is the browser's mode.
-func FBGetMode(n *Node) int {
-	if n == nil {
-		return 0
-	}
-	return int(GetPropNum(n, "mode"))
-}
-
-// FBIsMultiple reports whether the browser selects several files.
-func FBIsMultiple(n *Node) bool {
-	if n == nil {
-		return false
-	}
-	return GetPropNum(n, "multiple") != 0
 }

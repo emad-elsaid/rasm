@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 )
 
@@ -528,28 +529,28 @@ type FileBrowserOpts struct {
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 	n := newNode(o.Opts, "filebrowser")
 	o.Opts.Apply(n)
-	kit.FBSetMode(n, int(o.Mode))
+	filebrowser.FBSetMode(n, int(o.Mode))
 	if o.Multiple {
-		kit.FBSetMultiple(n, true)
+		filebrowser.FBSetMultiple(n, true)
 	}
 	if len(o.Filters) > 0 {
-		kit.FBSetFilters(n, o.Filters)
+		filebrowser.FBSetFilters(n, o.Filters)
 	}
 	if o.Button != "" {
-		kit.FBSetButton(n, o.Button)
+		filebrowser.FBSetButton(n, o.Button)
 	}
 	if directory != "" {
-		kit.FBSetDir(n, expandUser(directory))
+		filebrowser.FBSetDir(n, expandUser(directory))
 	}
 	if o.File != "" {
-		kit.FBSetFile(n, o.File)
+		filebrowser.FBSetFile(n, o.File)
 	}
 	if o.OnChange != nil || o.OnSubmit != nil {
 		ch, sub := o.OnChange, o.OnSubmit
 		On(n, Handlers{
 			Change: func(n *kit.Node) {
 				if ch != nil {
-					dir := kit.FBDir(n)
+					dir := filebrowser.FBDir(n)
 					ch(dir)
 				}
 			},
@@ -604,7 +605,7 @@ func FileBrowserDirectory(n *kit.Node) string {
 	if n == nil {
 		return ""
 	}
-	s := kit.FBDir(n)
+	s := filebrowser.FBDir(n)
 	return s
 }
 
@@ -616,7 +617,7 @@ func SetFileBrowserDirectory(n *kit.Node, path string) {
 	}
 	path = expandUser(path)
 	if strings.TrimSuffix(path, "/") != strings.TrimSuffix(FileBrowserDirectory(n), "/") {
-		kit.FBSetDir(n, path)
+		filebrowser.FBSetDir(n, path)
 	}
 }
 
@@ -625,20 +626,20 @@ func FileBrowserFile(n *kit.Node) string {
 	if n == nil {
 		return ""
 	}
-	s := kit.FBFile(n)
+	s := filebrowser.FBFile(n)
 	return s
 }
 
 // SetFileBrowserFile is Python's FileBrowser.file setter.
 func SetFileBrowserFile(n *kit.Node, name string) {
 	if n != nil {
-		kit.FBSetFile(n, name)
+		filebrowser.FBSetFile(n, name)
 	}
 }
 
 // FileBrowserHidden reports whether hidden entries are shown.
 func FileBrowserHidden(n *kit.Node) bool {
-	return n != nil && kit.FBIsHidden(n)
+	return n != nil && filebrowser.FBIsHidden(n)
 }
 
 // SetFileBrowserHidden shows or hides hidden entries.
@@ -649,11 +650,11 @@ func SetFileBrowserHidden(n *kit.Node, show bool) {
 }
 
 // FileBrowserState is 0 browsing, 1 chosen, -1 cancelled.
-func FileBrowserState(n *kit.Node) kit.FBState {
+func FileBrowserState(n *kit.Node) filebrowser.FBState {
 	if n == nil {
-		return kit.FBStateBrowsing
+		return filebrowser.FBStateBrowsing
 	}
-	return kit.FBState(kit.FBStateValue(n))
+	return filebrowser.FBState(filebrowser.FBStateValue(n))
 }
 
 // FileBrowserResult is the chosen paths (empty until chosen).
@@ -661,10 +662,10 @@ func FileBrowserResult(n *kit.Node) []string {
 	if n == nil {
 		return nil
 	}
-	count := kit.FBResultCount(n)
+	count := filebrowser.FBResultCount(n)
 	out := make([]string, 0, count)
 	for i := 0; i < count; i++ {
-		if s, ok := kit.FBResultAt(n, i); ok {
+		if s, ok := filebrowser.FBResultAt(n, i); ok {
 			out = append(out, s)
 		}
 	}
@@ -675,20 +676,20 @@ func FileBrowserResult(n *kit.Node) []string {
 // Folder), as Python's execute does.
 func FileBrowserExecute(n *kit.Node) {
 	if n != nil {
-		kit.FBExecute(n)
+		filebrowser.FBExecute(n)
 	}
 }
 
 // FileBrowserCancel presses Cancel.
 func FileBrowserCancel(n *kit.Node) {
 	if n != nil {
-		kit.FBCancel(n)
+		filebrowser.FBCancel(n)
 	}
 }
 
 // FileBrowserRefresh reads the folder again.
 func FileBrowserRefresh(n *kit.Node) {
 	if n != nil {
-		kit.FBRefresh(n)
+		filebrowser.FBRefresh(n)
 	}
 }

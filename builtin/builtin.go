@@ -4,9 +4,12 @@ package builtin
 
 import (
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/image"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/lists"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"

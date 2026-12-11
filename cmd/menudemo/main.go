@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
 // closeRGB: each color channel within d.
@@ -91,7 +92,7 @@ func main() {
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, kit.Scale(), kit.Unit())
 
-	menu := kit.OpenMenu(ctx, file, []kit.MenuItem{
+	menu := menus.OpenMenu(ctx, file, []kit.MenuItem{
 		{Text: "New", Icon: kit.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: kit.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
@@ -128,14 +129,14 @@ func main() {
 	demoutil.Check("menu back differs from the region", gotBg != regionBg)
 	demoutil.Check("menu rows and text draw", ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200)
 
-	cur := kit.MenuRowRect(menu, 3)
+	cur := menus.MenuRowRect(menu, 3)
 	curPx := demoutil.Px(r, cur.Xmin+6, cur.Ymin+cur.H()/2)
-	hov := kit.MenuRowRect(menu, 1)
+	hov := menus.MenuRowRect(menu, 1)
 	hovPx := demoutil.Px(r, hov.Xmin+6, hov.Ymin+hov.H()/2)
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
 	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
-		menu.X, menu.Y, menu.W, menu.H, kit.MenuRowCount(menu), curPx, hovPx)
+		menu.X, menu.Y, menu.W, menu.H, menus.MenuRowCount(menu), curPx, hovPx)
 
 	demoutil.Check("tooltip rect is inside the window",
 		tip.Xmin >= 0 && tip.Ymin >= 0 && tip.Xmax <= W && tip.Ymax <= H && tip.W() > 0)
@@ -154,7 +155,7 @@ func main() {
 	ctx.ClosePopups()
 	ctx.TipShown, ctx.TipNode, ctx.Hover = 0, nil, nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
-	pie := kit.OpenPie(ctx, []kit.MenuItem{
+	pie := menus.OpenPie(ctx, []kit.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -173,13 +174,13 @@ func main() {
 	east := demoutil.Px(r, cx+ring, cy)
 	west := demoutil.Px(r, cx-ring, cy)
 	demoutil.Check("pie rows grow outward",
-		kit.MenuRowRect(pie, 1).Xmin > kit.MenuRowRect(pie, 0).Xmax &&
-			kit.MenuRowRect(pie, 3).Ymin < kit.MenuRowRect(pie, 2).Ymin)
+		menus.MenuRowRect(pie, 1).Xmin > menus.MenuRowRect(pie, 0).Xmax &&
+			menus.MenuRowRect(pie, 3).Ymin < menus.MenuRowRect(pie, 2).Ymin)
 	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
 	demoutil.Check("pie draws its ring and items", ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
-		cx, cy, east, west, pie.Hot, kit.MenuRowCount(pie))
+		cx, cy, east, west, pie.Hot, menus.MenuRowCount(pie))
 	if *dump != "" {
 		piePath := strings.TrimSuffix(*dump, ".png") + "-pie.png"
 		demoutil.DumpPNG(win, piePath)

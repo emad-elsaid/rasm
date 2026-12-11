@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/stretchr/testify/require"
 )
 
@@ -461,8 +462,8 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	ctx.Release(dx, dy, 0)
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
-	require.Equal(t, 2, kit.MenuRowCount(menu))
-	mr := kit.MenuRowRect(menu, 1)
+	require.Equal(t, 2, menus.MenuRowCount(menu))
+	mr := menus.MenuRowRect(menu, 1)
 	ctx.Press((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
 	ctx.Release((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
 	require.Equal(t, 0, ctx.PopupCount())

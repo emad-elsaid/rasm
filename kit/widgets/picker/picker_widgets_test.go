@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -94,9 +95,9 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, dd, ctx.PopupOwner(0))
-	require.Equal(t, 2, kit.MenuRowCount(menu))
-	require.Equal(t, "One", kit.MenuRowText(menu, 0))
-	require.Equal(t, "Two", kit.MenuRowText(menu, 1))
+	require.Equal(t, 2, menus.MenuRowCount(menu))
+	require.Equal(t, "One", menus.MenuRowText(menu, 0))
+	require.Equal(t, "Two", menus.MenuRowText(menu, 1))
 	require.Equal(t, 1, menu.Hot) // the selected row is highlighted by the menu
 
 	// value behavior: wheel step, text round trip, reset
@@ -285,8 +286,8 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, mb, ctx.PopupOwner(0))
-	require.Equal(t, 2, kit.MenuRowCount(menu))
-	require.Equal(t, "Open", kit.MenuRowText(menu, 0))
+	require.Equal(t, 2, menus.MenuRowCount(menu))
+	require.Equal(t, "Open", menus.MenuRowText(menu, 0))
 	ctx.ClosePopups() // the draw checks the plain, unopened look
 
 	w, h := kit.Natural(mb, testRD)
@@ -337,7 +338,7 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	require.Equal(t, 1, b.Class.Move(b, &kit.InputEvent{}), "hovering switches the menu")
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, b, ctx.PopupOwner(0))
-	require.Equal(t, "B", kit.MenuRowText(ctx.Popup(0), 0))
+	require.Equal(t, "B", menus.MenuRowText(ctx.Popup(0), 0))
 
 	// with no menu open it does nothing
 	ctx.ClosePopups()
@@ -379,14 +380,20 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 
 func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	ctx, root := pickerRig(t)
+	var opened *kit.Node
+	old := kit.ColorPickerOpener
+	kit.ColorPickerOpener = func(swatch *kit.Node) *kit.Node {
+		opened = swatch
+		return kit.NewNode("column")
+	}
+	t.Cleanup(func() { kit.ColorPickerOpener = old })
 	sw := kit.NewNode("swatch")
 	root.Add(sw)
 	ctx.Layout()
 	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, "picker", ctx.Popup(0).Type())
+	require.Same(t, sw, opened)
 	require.Same(t, sw, ctx.PopupOwner(0))
-	require.NotNil(t, kit.PickerPart(ctx.Popup(0), "area"))
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
@@ -412,7 +419,7 @@ func TestMenubuttonKeyOpens(t *testing.T) {
 	require.Equal(t, 1, mb.Class.Key(mb, &kit.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, mb, ctx.PopupOwner(0))
-	require.Equal(t, 2, kit.MenuRowCount(ctx.Popup(0)))
+	require.Equal(t, 2, menus.MenuRowCount(ctx.Popup(0)))
 }
 
 func TestPopoverPanelDrawsMenuBack(t *testing.T) {

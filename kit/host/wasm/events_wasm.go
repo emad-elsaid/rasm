@@ -195,7 +195,7 @@ func (w *Window) focus(active bool) {
 	if !active {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches()
-		if n := len(w.ctx.Popups); n > 0 && kit.PieDataOf(w.ctx.Popups[n-1]) != nil {
+		if n := len(w.ctx.Popups); n > 0 && kit.IsFullWindowPopup(w.ctx.Popups[n-1]) {
 			w.ctx.ClosePopups()
 		}
 	}

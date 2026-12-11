@@ -289,7 +289,10 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	var opened *Node
 	oldMenu := ContextMenuOpener
-	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) { opened = owner }
+	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) *Node {
+		opened = owner
+		return nil
+	}
 	defer func() { ContextMenuOpener = oldMenu }()
 
 	cls := NewClassFromFuncs(&Funcs{Name: "menu-items", Flags: ClsInteractive,

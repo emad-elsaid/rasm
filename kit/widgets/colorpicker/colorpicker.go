@@ -5,26 +5,24 @@
 // (core/intern/math_color.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package colorpicker
 
 import (
 	"math"
-	"strconv"
-	"strings"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- color conversions (math_color.c) ----------------------------------
 
 // hsvToRGB is hsv_to_rgb: hue in turns, no wrapping (the C's callers do it).
 func hsvToRGB(h, s, v float32) (r, g, b float32) {
-	nr := FAbs(h*6-3) - 1
-	ng := 2 - FAbs(h*6-2)
-	nb := 2 - FAbs(h*6-4)
-	nr = ClampF(nr, 0, 1)
-	nb = ClampF(nb, 0, 1)
-	ng = ClampF(ng, 0, 1)
+	nr := kit.FAbs(h*6-3) - 1
+	ng := 2 - kit.FAbs(h*6-2)
+	nb := 2 - kit.FAbs(h*6-4)
+	nr = kit.ClampF(nr, 0, 1)
+	nb = kit.ClampF(nb, 0, 1)
+	ng = kit.ClampF(ng, 0, 1)
 	return ((nr-1)*s + 1) * v, ((ng-1)*s + 1) * v, ((nb-1)*s + 1) * v
 }
 
@@ -42,7 +40,7 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 		minGB = min(g, b)
 	}
 	chroma := r - minGB
-	h = FAbs(k + (g-b)/(6*chroma+1e-20))
+	h = kit.FAbs(k + (g-b)/(6*chroma+1e-20))
 	s = chroma / (r + 1e-20)
 	v = r
 	return h, s, v
@@ -50,52 +48,30 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 
 // hsvRGBA is hsv_rgba: the wrapped hue to an opaque color.
 func hsvRGBA(h, s, v float32) [4]float32 {
-	r, g, b := hsvToRGB(h-FloorF(h), s, v)
+	r, g, b := hsvToRGB(h-kit.FloorF(h), s, v)
 	return [4]float32{r, g, b, 1}
-}
-
-// ParseHex is bk_parse_hex: "#rrggbb" or "#rrggbbaa" over an alpha.
-func ParseHex(s string, alpha float32) ([4]float32, bool) {
-	s = strings.TrimLeft(s, " #")
-	if len(s) != 6 && len(s) != 8 {
-		return [4]float32{}, false
-	}
-	var v [4]uint32
-	v[3] = uint32(IRound(alpha * 255))
-	for i := 0; i < len(s)/2; i++ {
-		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
-		if err != nil {
-			return [4]float32{}, false
-		}
-		v[i] = uint32(u)
-	}
-	var out [4]float32
-	for k := 0; k < 4; k++ {
-		out[k] = float32(v[k]) / 255
-	}
-	return out, true
 }
 
 // -- the picker's data --------------------------------------------------
 
 type colorPickerData struct {
-	place  PopupPlacement
-	swatch *Node
+	place  kit.PopupPlacement
+	swatch *kit.Node
 	hsv    [3]float32
 	alpha  float32
 	square bool
-	area   *Node
-	strip  *Node
-	tabs   *Node
-	sl     [3]*Node
+	area   *kit.Node
+	strip  *kit.Node
+	tabs   *kit.Node
+	sl     [3]*kit.Node
 	alphaSl,
-	hex, dropper *Node
+	hex, dropper *kit.Node
 }
 
-func (d *colorPickerData) Placement() *PopupPlacement { return &d.place }
+func (d *colorPickerData) Placement() *kit.PopupPlacement { return &d.place }
 
 // colorPickerOf is PICKER(n).
-func colorPickerOf(n *Node) *colorPickerData {
+func colorPickerOf(n *kit.Node) *colorPickerData {
 	d, _ := n.Ext.(*colorPickerData)
 	return d
 }
@@ -105,10 +81,10 @@ func pickerRGBA(p *colorPickerData) [4]float32 {
 	return [4]float32{r, g, b, p.alpha}
 }
 
-func pickerSync(picker *Node) {
+func pickerSync(picker *kit.Node) {
 	p := colorPickerOf(picker)
 	rgba := pickerRGBA(p)
-	mode := ClampI(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+	mode := kit.ClampI(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 	var vals [3]float32
 	names := [3][3]string{{"R", "G", "B"}, {"H", "S", "V"}, {"H", "S", "L"}}
 	switch mode {
@@ -117,7 +93,7 @@ func pickerSync(picker *Node) {
 	case 1:
 		vals = p.hsv
 	default:
-		h, s, l := rgbToHSL(rgba[0], rgba[1], rgba[2])
+		h, s, l := kit.RGBToHSL(rgba[0], rgba[1], rgba[2])
 		if s == 0 {
 			h = p.hsv[0]
 		}
@@ -126,34 +102,34 @@ func pickerSync(picker *Node) {
 	for i := 0; i < 3; i++ {
 		p.sl[i].Label = names[mode][i]
 		p.sl[i].Value = float64(vals[i])
-		Invalidate(p.sl[i])
+		kit.Invalidate(p.sl[i])
 	}
 	p.alphaSl.Value = float64(p.alpha)
 	p.hex.Text = "#" + hexByte(rgba[0]) + hexByte(rgba[1]) + hexByte(rgba[2])
-	Invalidate(picker)
+	kit.Invalidate(picker)
 }
 
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
-	n := IRound(v * 255)
+	n := kit.IRound(v * 255)
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }
 
-func pickerApply(picker *Node) {
+func pickerApply(picker *kit.Node) {
 	p := colorPickerOf(picker)
-	SetPropColor(p.swatch, "set_value", pickerRGBA(p))
+	kit.SetPropColor(p.swatch, "set_value", pickerRGBA(p))
 	pickerSync(picker)
 }
 
-func pickerSetHSV(picker *Node, h, s, v float32) {
+func pickerSetHSV(picker *kit.Node, h, s, v float32) {
 	p := colorPickerOf(picker)
 	p.hsv[0] = h
-	p.hsv[1] = ClampF(s, 0, 1)
-	p.hsv[2] = ClampF(v, 0, 1)
+	p.hsv[1] = kit.ClampF(s, 0, 1)
+	p.hsv[2] = kit.ClampF(v, 0, 1)
 	pickerApply(picker)
 }
 
-func pickerSetRGB(picker *Node, rgb [3]float32) {
+func pickerSetRGB(picker *kit.Node, rgb [3]float32) {
 	p := colorPickerOf(picker)
 	h, s, v := rgbToHSV(rgb[0], rgb[1], rgb[2])
 	if s == 0 {
@@ -165,7 +141,7 @@ func pickerSetRGB(picker *Node, rgb [3]float32) {
 	pickerSetHSV(picker, h, s, v)
 }
 
-func pickerSliderChanged(slider *Node, data *Node) {
+func pickerSliderChanged(slider *kit.Node, data *kit.Node) {
 	picker := data
 	p := colorPickerOf(picker)
 	a := float32(p.sl[0].Value)
@@ -177,22 +153,22 @@ func pickerSliderChanged(slider *Node, data *Node) {
 	case 1:
 		pickerSetHSV(picker, a, b, c)
 	default:
-		r, g, bl := hslToRGB(a, b, c)
+		r, g, bl := kit.HSLToRGB(a, b, c)
 		pickerSetRGB(picker, [3]float32{r, g, bl})
 	}
 }
 
-func pickerAlphaChanged(slider *Node, data *Node) {
+func pickerAlphaChanged(slider *kit.Node, data *kit.Node) {
 	picker := data
 	colorPickerOf(picker).alpha = float32(slider.Value)
 	pickerApply(picker)
 }
 
-func pickerTabsChanged(tabs *Node, data *Node) { pickerSync(data) }
+func pickerTabsChanged(tabs *kit.Node, data *kit.Node) { pickerSync(data) }
 
-func pickerHexChanged(hex *Node, data *Node) {
+func pickerHexChanged(hex *kit.Node, data *kit.Node) {
 	picker := data
-	c, ok := ParseHex(hex.Text, colorPickerOf(picker).alpha)
+	c, ok := kit.ParseHex(hex.Text, colorPickerOf(picker).alpha)
 	if ok {
 		pickerSetRGB(picker, [3]float32{c[0], c[1], c[2]})
 	} else {
@@ -200,22 +176,22 @@ func pickerHexChanged(hex *Node, data *Node) {
 	}
 }
 
-func pickerEyedropperPick(data *Node, rgb [3]float32) { pickerSetRGB(data, rgb) }
+func pickerEyedropperPick(data *kit.Node, rgb [3]float32) { pickerSetRGB(data, rgb) }
 
-func pickerDropperClicked(button *Node, data *Node) {
+func pickerDropperClicked(button *kit.Node, data *kit.Node) {
 	if ctx := button.Ctx(); ctx != nil {
 		eyedropperStart(ctx, pickerEyedropperPick, data)
 	}
 }
 
-func pickerAreaH() int { return IRound(7.5 * float32(Unit())) }
+func pickerAreaH() int { return kit.IRound(7.5 * float32(kit.Unit())) }
 
-func (rd *Renderer) pickerMeasure(n *Node) (int, int) {
+func pickerMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	p := colorPickerOf(n)
-	uu := Unit()
-	pad := 2 * IRound(0.2*float32(uu))
+	uu := kit.Unit()
+	pad := 2 * kit.IRound(0.2*float32(uu))
 	rows := 5
-	if p.swatch.Flags&NFAlpha != 0 {
+	if p.swatch.Flags&kit.NFAlpha != 0 {
 		rows++
 	}
 	h := pickerAreaH() + int(1.0*float32(uu)) + rows*uu
@@ -225,59 +201,59 @@ func (rd *Renderer) pickerMeasure(n *Node) (int, int) {
 	return 10*uu + 2*pad, h + 2*pad
 }
 
-func (rd *Renderer) pickerArrange(n *Node) {
+func pickerArrange(rd *kit.Renderer, n *kit.Node) {
 	p := colorPickerOf(n)
-	uu := Unit()
-	pad := 2 * IRound(0.2*float32(uu))
+	uu := kit.Unit()
+	pad := 2 * kit.IRound(0.2*float32(uu))
 	iw := n.W - 2*pad
 	y := n.Y + pad
 	ah := pickerAreaH()
 	if p.square {
-		Arrange(p.area, n.X+pad, y, iw, ah, rd)
+		kit.Arrange(p.area, n.X+pad, y, iw, ah, rd)
 		y += ah + int(0.3*float32(uu))
-		Arrange(p.strip, n.X+pad, y, iw, int(0.8*float32(uu)), rd)
+		kit.Arrange(p.strip, n.X+pad, y, iw, int(0.8*float32(uu)), rd)
 		y += int(0.8 * float32(uu))
 	} else {
-		sw := IRound(0.9 * float32(uu))
-		gap := IRound(0.5 * float32(uu))
-		Arrange(p.area, n.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
-		Arrange(p.strip, n.X+pad+iw-sw, y, sw, ah, rd)
+		sw := kit.IRound(0.9 * float32(uu))
+		gap := kit.IRound(0.5 * float32(uu))
+		kit.Arrange(p.area, n.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
+		kit.Arrange(p.strip, n.X+pad+iw-sw, y, sw, ah, rd)
 		y += ah
 	}
 	y += int(0.4 * float32(uu))
-	Arrange(p.tabs, n.X+pad, y, iw, uu, rd)
+	kit.Arrange(p.tabs, n.X+pad, y, iw, uu, rd)
 	y += uu + int(0.2*float32(uu))
-	col := [4]*Node{p.sl[0], p.sl[1], p.sl[2], p.alphaSl}
+	col := [4]*kit.Node{p.sl[0], p.sl[1], p.sl[2], p.alphaSl}
 	ncol := 3
-	if p.swatch.Flags&NFAlpha != 0 {
+	if p.swatch.Flags&kit.NFAlpha != 0 {
 		ncol = 4
 	}
 	if ncol == 4 {
-		p.alphaSl.Flags |= NFVisible
+		p.alphaSl.Flags |= kit.NFVisible
 	} else {
-		p.alphaSl.Flags &^= NFVisible
+		p.alphaSl.Flags &^= kit.NFVisible
 	}
 	for i := 0; i < ncol; i++ {
 		col[i].Corners = 0
 		if i == 0 {
-			col[i].Corners |= CnrTL | CnrTR
+			col[i].Corners |= kit.CnrTL | kit.CnrTR
 		}
 		if i == ncol-1 {
-			col[i].Corners |= CnrBL | CnrBR
+			col[i].Corners |= kit.CnrBL | kit.CnrBR
 		}
-		Arrange(col[i], n.X+pad, y, iw, uu, rd)
+		kit.Arrange(col[i], n.X+pad, y, iw, uu, rd)
 		y += uu
 	}
 	y += int(0.2 * float32(uu))
-	Arrange(p.hex, n.X+pad, y, iw-uu-int(0.2*float32(uu)), uu, rd)
-	Arrange(p.dropper, n.X+pad+iw-uu, y, uu, uu, rd)
+	kit.Arrange(p.hex, n.X+pad, y, iw-uu-int(0.2*float32(uu)), uu, rd)
+	kit.Arrange(p.dropper, n.X+pad+iw-uu, y, uu, uu, rd)
 }
 
-func (rd *Renderer) pickerDraw(n *Node) {
-	rd.WidgetMenuBack(R(n.X, n.Y, n.W, n.H), CnrAll)
+func pickerDraw(rd *kit.Renderer, n *kit.Node) {
+	rd.WidgetMenuBack(kit.R(n.X, n.Y, n.W, n.H), kit.CnrAll)
 }
 
-func pickerFree(n *Node) {
+func pickerFree(n *kit.Node) {
 	p := colorPickerOf(n)
 	if p != nil {
 		p.swatch = nil
@@ -287,19 +263,19 @@ func pickerFree(n *Node) {
 
 // -- picker construction and part lookup -------------------------------
 
-func pickerChild(picker *Node, cls *Class) *Node {
-	c := NewNodeOfClass(cls)
+func pickerChild(picker *kit.Node, cls *kit.Class) *kit.Node {
+	c := kit.NewNodeOfClass(cls)
 	picker.Add(c)
 	return c
 }
 
 // newColorPicker is bk_picker_new.
-func newColorPicker(swatch *Node) *Node {
-	n := NewNodeOfClass(colorPickerClass)
+func newColorPicker(swatch *kit.Node) *kit.Node {
+	n := kit.NewNodeOfClass(colorPickerClass)
 	p := &colorPickerData{}
 	p.place.Reset()
 	p.swatch = swatch
-	p.square = swatch.Flags&NFSquare != 0
+	p.square = swatch.Flags&kit.NFSquare != 0
 	p.hsv[0], p.hsv[1], p.hsv[2] = rgbToHSV(swatch.Color[0], swatch.Color[1], swatch.Color[2])
 	p.alpha = swatch.Color[3]
 	n.Ext = p
@@ -312,59 +288,37 @@ func newColorPicker(swatch *Node) *Node {
 	}
 	p.area.Ext = n
 	p.strip.Ext = n
-	p.tabs = pickerChild(n, ClassFind("enum"))
+	p.tabs = pickerChild(n, kit.ClassFind("enum"))
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
-	p.tabs.OnChange = func(tabs *Node) { pickerTabsChanged(tabs, n) }
+	p.tabs.OnChange = func(tabs *kit.Node) { pickerTabsChanged(tabs, n) }
 	for i := 0; i < 3; i++ {
-		p.sl[i] = pickerChild(n, ClassFind("slider"))
+		p.sl[i] = pickerChild(n, kit.ClassFind("slider"))
 		p.sl[i].Step = 0.01
-		p.sl[i].OnChange = func(sl *Node) { pickerSliderChanged(sl, n) }
+		p.sl[i].OnChange = func(sl *kit.Node) { pickerSliderChanged(sl, n) }
 	}
-	p.alphaSl = pickerChild(n, ClassFind("slider"))
+	p.alphaSl = pickerChild(n, kit.ClassFind("slider"))
 	p.alphaSl.Label = "A"
 	p.alphaSl.Step = 0.01
-	p.alphaSl.OnChange = func(sl *Node) { pickerAlphaChanged(sl, n) }
-	p.hex = pickerChild(n, ClassFind("text"))
+	p.alphaSl.OnChange = func(sl *kit.Node) { pickerAlphaChanged(sl, n) }
+	p.hex = pickerChild(n, kit.ClassFind("text"))
 	p.hex.Label = "Hex"
-	p.hex.OnChange = func(hex *Node) { pickerHexChanged(hex, n) }
-	p.dropper = pickerChild(n, ClassFind("button"))
-	p.dropper.Icon = IconsLookup("EYEDROPPER")
+	p.hex.OnChange = func(hex *kit.Node) { pickerHexChanged(hex, n) }
+	p.dropper = pickerChild(n, kit.ClassFind("button"))
+	p.dropper.Icon = kit.IconsLookup("EYEDROPPER")
 	p.dropper.Desc = "Sample a color from the window"
-	p.dropper.OnClick = func(button *Node) { pickerDropperClicked(button, n) }
+	p.dropper.OnClick = func(button *kit.Node) { pickerDropperClicked(button, n) }
 	pickerSync(n)
 	return n
 }
 
 // NewColorPicker is the plugin seam for bk_picker_new: the popup a
 // swatch opens.
-func NewColorPicker(swatch *Node) *Node { return newColorPicker(swatch) }
-
-// CAtoi is atoi: leading spaces and sign, digits until the first other byte.
-func CAtoi(s string) int {
-	i := 0
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
-		s[i] == '\v' || s[i] == '\f') {
-		i++
-	}
-	sign := 1
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		if s[i] == '-' {
-			sign = -1
-		}
-		i++
-	}
-	v := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		v = v*10 + int(s[i]-'0')
-		i++
-	}
-	return sign * v
-}
+func NewColorPicker(swatch *kit.Node) *kit.Node { return newColorPicker(swatch) }
 
 // PickerPart is BK_picker_part.
-func PickerPart(picker *Node, name string) *Node {
-	if picker == nil || !SameClass(picker, colorPickerClass) {
+func PickerPart(picker *kit.Node, name string) *kit.Node {
+	if picker == nil || !kit.SameClass(picker, colorPickerClass) {
 		return nil
 	}
 	p := colorPickerOf(picker)
@@ -376,7 +330,7 @@ func PickerPart(picker *Node, name string) *Node {
 	case name == "tabs":
 		return p.tabs
 	case len(name) >= 6 && name[:6] == "slider":
-		i := CAtoi(name[6:])
+		i := kit.CAtoi(name[6:])
 		if i >= 0 && i < 3 {
 			return p.sl[i]
 		}
@@ -394,18 +348,18 @@ func PickerPart(picker *Node, name string) *Node {
 // -- picker parts: HSV wheel, SV square, hue strip, value strip ---------
 
 // partPicker is part_picker: the picker that owns this part.
-func partPicker(n *Node) *Node {
-	picker, _ := n.Ext.(*Node)
+func partPicker(n *kit.Node) *kit.Node {
+	picker, _ := n.Ext.(*kit.Node)
 	return picker
 }
 
-func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
+func hsvCursor(rd *kit.Renderer, x, y float32, part *kit.Node) {
 	// interface_widgets.cc hsv_cursor(): a disc of the current color, outlines follow the value
 	p := colorPickerOf(partPicker(part))
 	rgba := pickerRGBA(p)
-	radius := ((12.0 * settingsNow().scale) + Px()) * 0.5
+	radius := ((12.0 * kit.Scale()) + kit.Px()) * 0.5
 	if part.Pressed() {
-		radius = ((20.0 * settingsNow().scale) + Px()) * 0.5
+		radius = ((20.0 * kit.Scale()) + kit.Px()) * 0.5
 	}
 	v := p.hsv[2]
 	bg := [4]float32{0, 0, 0, v / 2}
@@ -416,7 +370,7 @@ func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
 	rd.R.Circle(x, y, radius-1, 0, col)
 }
 
-func partWheel(n *Node, e *InputEvent) int {
+func partWheel(n *kit.Node, e *kit.InputEvent) int {
 	// Blender: wheel over the picker changes the value
 	picker := partPicker(n)
 	if picker == nil {
@@ -427,14 +381,14 @@ func partWheel(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func circleGeom(n *Node) (cx, cy, r float32) {
+func circleGeom(n *kit.Node) (cx, cy, r float32) {
 	r = float32(min(n.W, n.H))*0.5 - 1
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
 	return
 }
 
-func partDrag(n *Node, e *InputEvent) int {
+func partDrag(n *kit.Node, e *kit.InputEvent) int {
 	picker := partPicker(n)
 	if picker == nil {
 		return 0
@@ -448,7 +402,7 @@ func partDrag(n *Node, e *InputEvent) int {
 		dx := float32(e.X) - cx
 		dy := cy - float32(e.Y)
 		hue := float32(math.Atan2(float64(dx), float64(dy)))/(2*math.Pi) + 0.5
-		hue -= FloorF(hue)
+		hue -= kit.FloorF(hue)
 		dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / max(1, r)
 		pickerSetHSV(picker, hue, min(1, dist), p.hsv[2])
 	case hsvSquareClass:
@@ -456,7 +410,7 @@ func partDrag(n *Node, e *InputEvent) int {
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 		pickerSetHSV(picker, p.hsv[0], s, v)
 	case hueStripClass:
-		h := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+		h := kit.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 		pickerSetHSV(picker, h, p.hsv[1], p.hsv[2])
 	default:
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
@@ -465,20 +419,9 @@ func partDrag(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func partPress(n *Node, e *InputEvent) int { return partDrag(n, e) }
+func partPress(n *kit.Node, e *kit.InputEvent) int { return partDrag(n, e) }
 
-// OutlineRect is outline_rect: the node rect with its outline.
-func (rd *Renderer) OutlineRect(n *Node) {
-	wb := gpu.WidgetBase{
-		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
-		Corners:   CnrAll,
-		Outline:   RGBA(rd.Theme.Regular.Outline),
-		Pixelsize: 1,
-	}
-	rd.R.WidgetBase(&wb)
-}
-
-func (rd *Renderer) hsvCircleDraw(n *Node) {
+func hsvCircleDraw(rd *kit.Renderer, n *kit.Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -486,15 +429,15 @@ func (rd *Renderer) hsvCircleDraw(n *Node) {
 	p := colorPickerOf(picker)
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, p.hsv[2])
-	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(rd.Theme.Regular.Outline))
+	rd.R.Ellipse(cx, cy, r, r, 1, kit.RGBA(rd.Theme.Regular.Outline))
 	// hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang))
 	ang := 2*float32(math.Pi)*p.hsv[0] + float32(math.Pi/2)
-	rad := ClampF(p.hsv[1], 0, 1) * r
-	rd.hsvCursor(cx+float32(math.Cos(float64(-ang)))*rad,
+	rad := kit.ClampF(p.hsv[1], 0, 1) * r
+	hsvCursor(rd, cx+float32(math.Cos(float64(-ang)))*rad,
 		cy-float32(math.Sin(float64(-ang)))*rad, n)
 }
 
-func (rd *Renderer) hsvSquareDraw(n *Node) {
+func hsvSquareDraw(rd *kit.Renderer, n *kit.Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -506,11 +449,11 @@ func (rd *Renderer) hsvSquareDraw(n *Node) {
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		white, hue, black, black)
 	rd.OutlineRect(n)
-	rd.hsvCursor(float32(n.X)+p.hsv[1]*float32(n.W),
+	hsvCursor(rd, float32(n.X)+p.hsv[1]*float32(n.W),
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }
 
-func (rd *Renderer) hueStripDraw(n *Node) {
+func hueStripDraw(rd *kit.Renderer, n *kit.Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -519,16 +462,16 @@ func (rd *Renderer) hueStripDraw(n *Node) {
 	for i := 0; i < 6; i++ {
 		a := hsvRGBA(float32(i)/6, 1, 1)
 		b := hsvRGBA(float32(i+1)/6, 1, 1)
-		x0 := IRound(float32(n.X) + float32(i)*seg)
-		x1 := IRound(float32(n.X) + float32(i+1)*seg)
+		x0 := kit.IRound(float32(n.X) + float32(i)*seg)
+		x1 := kit.IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
 	rd.OutlineRect(n)
-	rd.hsvCursor(float32(n.X)+colorPickerOf(picker).hsv[0]*float32(n.W),
+	hsvCursor(rd, float32(n.X)+colorPickerOf(picker).hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5, n)
 }
 
-func (rd *Renderer) valueStripDraw(n *Node) {
+func valueStripDraw(rd *kit.Renderer, n *kit.Node) {
 	picker := partPicker(n)
 	if picker == nil {
 		return
@@ -539,18 +482,18 @@ func (rd *Renderer) valueStripDraw(n *Node) {
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
 	rd.OutlineRect(n)
-	rd.hsvCursor(float32(n.X)+float32(n.W)*0.5,
+	hsvCursor(rd, float32(n.X)+float32(n.W)*0.5,
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }
 
 // -- eyedropper (modal: the next click samples the window) --------------
 
 type eyedropperData struct {
-	pick func(data *Node, rgb [3]float32)
-	data *Node
+	pick func(data *kit.Node, rgb [3]float32)
+	data *kit.Node
 }
 
-func eyedropperPress(n *Node, e *InputEvent) int {
+func eyedropperPress(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	d := n.Ext.(*eyedropperData)
 	var rgb [3]float32
@@ -574,8 +517,8 @@ func eyedropperPress(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func eyedropperStart(ctx *Context, pick func(data *Node, rgb [3]float32), data *Node) {
-	n := NewNodeOfClass(eyedropperClass)
+func eyedropperStart(ctx *kit.Context, pick func(data *kit.Node, rgb [3]float32), data *kit.Node) {
+	n := kit.NewNodeOfClass(eyedropperClass)
 	n.Ext = &eyedropperData{pick: pick, data: data}
 	ctx.BeginModal(n)
 }
@@ -583,62 +526,63 @@ func eyedropperStart(ctx *Context, pick func(data *Node, rgb [3]float32), data *
 // -- classes ------------------------------------------------------------
 
 var (
-	colorPickerClass *Class
-	hsvCircleClass   *Class
-	hsvSquareClass   *Class
-	hueStripClass    *Class
-	valueStripClass  *Class
-	eyedropperClass  *Class
+	colorPickerClass *kit.Class
+	hsvCircleClass   *kit.Class
+	hsvSquareClass   *kit.Class
+	hueStripClass    *kit.Class
+	valueStripClass  *kit.Class
+	eyedropperClass  *kit.Class
 )
 
 // colorPartBehaviour is the shared behaviour of the picker's interactive
 // parts: they differ only in name and draw.
 type colorPartBehaviour struct {
 	name string
-	draw func(*Renderer, *Node)
+	draw func(*kit.Renderer, *kit.Node)
 }
 
-func (b colorPartBehaviour) ClassName() string              { return b.name }
-func (b colorPartBehaviour) Draw(rd *Renderer, n *Node)     { b.draw(rd, n) }
-func (colorPartBehaviour) Press(n *Node, e *InputEvent) int { return partPress(n, e) }
-func (colorPartBehaviour) Drag(n *Node, e *InputEvent) int  { return partDrag(n, e) }
-func (colorPartBehaviour) Wheel(n *Node, e *InputEvent) int { return partWheel(n, e) }
+func (b colorPartBehaviour) ClassName() string                      { return b.name }
+func (b colorPartBehaviour) Draw(rd *kit.Renderer, n *kit.Node)     { b.draw(rd, n) }
+func (colorPartBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return partPress(n, e) }
+func (colorPartBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int  { return partDrag(n, e) }
+func (colorPartBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return partWheel(n, e) }
 
-func partClass(name string, draw func(*Renderer, *Node)) *Class {
-	return NewClass(colorPartBehaviour{name: name, draw: draw},
-		ClassMeta{Flags: ClsInteractive, Cursor: CursorCrosshair})
+func partClass(name string, draw func(*kit.Renderer, *kit.Node)) *kit.Class {
+	return kit.NewClass(colorPartBehaviour{name: name, draw: draw},
+		kit.ClassMeta{Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair})
 }
 
 // colorPickerBehaviour is the picker popup class.
 type colorPickerBehaviour struct{}
 
 func (colorPickerBehaviour) ClassName() string { return "picker" }
-func (colorPickerBehaviour) Free(n *Node)      { pickerFree(n) }
-func (colorPickerBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.pickerMeasure(n)
+func (colorPickerBehaviour) Free(n *kit.Node)  { pickerFree(n) }
+func (colorPickerBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return pickerMeasure(rd, n)
 }
-func (colorPickerBehaviour) Arrange(rd *Renderer, n *Node) { rd.pickerArrange(n) }
-func (colorPickerBehaviour) Draw(rd *Renderer, n *Node)    { rd.pickerDraw(n) }
+func (colorPickerBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { pickerArrange(rd, n) }
+func (colorPickerBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { pickerDraw(rd, n) }
 
 // eyedropperBehaviour is the modal eyedropper class.
 type eyedropperBehaviour struct{}
 
-func (eyedropperBehaviour) ClassName() string                { return "eyedropper" }
-func (eyedropperBehaviour) Press(n *Node, e *InputEvent) int { return eyedropperPress(n, e) }
+func (eyedropperBehaviour) ClassName() string                        { return "eyedropper" }
+func (eyedropperBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return eyedropperPress(n, e) }
 
 func init() {
-	colorPickerClass = NewClass(colorPickerBehaviour{}, ClassMeta{
-		A11yRole: RoleDialog, Flags: ClsInteractive | ClsPopup | ClsDrags,
+	kit.ColorPickerOpener = NewColorPicker
+	colorPickerClass = kit.NewClass(colorPickerBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags,
 	})
-	RegisterClass(colorPickerClass)
-	hsvCircleClass = partClass("hsv_circle", (*Renderer).hsvCircleDraw)
-	RegisterClass(hsvCircleClass)
-	hsvSquareClass = partClass("hsv_square", (*Renderer).hsvSquareDraw)
-	RegisterClass(hsvSquareClass)
-	hueStripClass = partClass("hue_strip", (*Renderer).hueStripDraw)
-	RegisterClass(hueStripClass)
-	valueStripClass = partClass("value_strip", (*Renderer).valueStripDraw)
-	RegisterClass(valueStripClass)
-	eyedropperClass = NewClass(eyedropperBehaviour{}, ClassMeta{Cursor: CursorCrosshair})
-	RegisterClass(eyedropperClass)
+	kit.RegisterClass(colorPickerClass)
+	hsvCircleClass = partClass("hsv_circle", hsvCircleDraw)
+	kit.RegisterClass(hsvCircleClass)
+	hsvSquareClass = partClass("hsv_square", hsvSquareDraw)
+	kit.RegisterClass(hsvSquareClass)
+	hueStripClass = partClass("hue_strip", hueStripDraw)
+	kit.RegisterClass(hueStripClass)
+	valueStripClass = partClass("value_strip", valueStripDraw)
+	kit.RegisterClass(valueStripClass)
+	eyedropperClass = kit.NewClass(eyedropperBehaviour{}, kit.ClassMeta{Cursor: kit.CursorCrosshair})
+	kit.RegisterClass(eyedropperClass)
 }

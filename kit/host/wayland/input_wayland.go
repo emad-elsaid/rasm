@@ -360,7 +360,7 @@ func (h *hostState) focus(win *Window, active bool) {
 	if !active {
 		win.ctx.KeyHeld = ""
 		win.ctx.CancelTouches()
-		if len(win.ctx.Popups) > 0 && kit.PieDataOf(win.ctx.Popups[len(win.ctx.Popups)-1]) != nil {
+		if len(win.ctx.Popups) > 0 && kit.IsFullWindowPopup(win.ctx.Popups[len(win.ctx.Popups)-1]) {
 			win.ctx.ClosePopups()
 		}
 	}

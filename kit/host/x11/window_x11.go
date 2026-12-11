@@ -1535,7 +1535,7 @@ func (w *Window) focus(active bool) {
 	if !active {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
-		if len(w.ctx.Popups) > 0 && kit.PieDataOf(w.ctx.Popups[len(w.ctx.Popups)-1]) != nil {
+		if len(w.ctx.Popups) > 0 && kit.IsFullWindowPopup(w.ctx.Popups[len(w.ctx.Popups)-1]) {
 			w.ctx.ClosePopups() // bk_window_focus: a pie menu closes on deactivate
 		}
 	}
