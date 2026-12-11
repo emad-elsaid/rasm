@@ -1,7 +1,6 @@
 //go:build linux
 
-// The opt-in GPU presentation path: BUI_GPU=gl (EGL-on-X11) or
-// BUI_GPU=vulkan (VK_KHR_xlib_surface + VK_KHR_swapchain).
+// The automatic GPU path: Vulkan, then GL, then software.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package x11
@@ -10,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 
 	"github.com/ebitengine/purego"
@@ -19,18 +17,49 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 )
 
-// gpuEnv is the opt-in switch: BUI_GPU=gl or vulkan asks every new window for
-// that presenter. Software stays the default.
-const gpuEnv = "BUI_GPU"
+// gpuEnv is the renderer switch: BUI_GPU=auto|vulkan|vk|gl|software.
+const gpuEnv = selection.RendererEnv
 
 var (
 	// ErrNoXDisplay means libX11 could not be loaded or XOpenDisplay failed.
 	ErrNoXDisplay = errors.New("x11: cannot open the X display for EGL")
-	// ErrNoGLPresenter means this window cannot use the GL path.
-	ErrNoGLPresenter = errors.New("x11: GL presenter unavailable")
+	// ErrNoGLPresenter means this window cannot use a GPU presenter.
+	ErrNoGLPresenter = errors.New("x11: GPU presenter unavailable")
 )
+
+// RendererCandidates lists the X11 renderers in priority order.
+func RendererCandidates() []selection.RendererOption {
+	display := os.Getenv("DISPLAY") != ""
+	vkOK, glOK := display && vulkan.Available(), display && gl.Available()
+	vkDetail, glDetail := "", ""
+	if !display {
+		vkDetail, glDetail = "DISPLAY is not set", "DISPLAY is not set"
+	} else {
+		if !vkOK {
+			vkDetail = "libvulkan does not load"
+		}
+		if !glOK {
+			glDetail = "libEGL/libGLESv2 do not load"
+		}
+	}
+	return []selection.RendererOption{
+		{Name: selection.Vulkan, Available: vkOK, Detail: vkDetail},
+		{Name: selection.GL, Available: glOK, Detail: glDetail},
+		{Name: selection.Software, Available: true},
+	}
+}
+
+// requestedRenderer reads the override or BUI_GPU; errors stay visible.
+func requestedRenderer() (string, error) {
+	mode, err := selection.RendererRequest()
+	if err != nil {
+		return selection.Software, err
+	}
+	return mode, nil
+}
 
 // xlib is the two Xlib entry points EGL needs: EGL wants a Display*, and
 // xgb talks the protocol without one. Loaded once with purego.
@@ -81,49 +110,43 @@ func closeXDisplay(dpy uintptr) {
 	}
 }
 
-// gpuKind is the environment opt-in: "gl", "vulkan" or "".
-func gpuKind() string {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(gpuEnv))) {
-	case "gl":
-		return "gl"
-	case "vulkan", "vk":
-		return "vulkan"
-	}
-	return ""
-}
-
-// gpuRequested is the environment opt-in.
-func gpuRequested() bool { return gpuKind() != "" }
-
-// syncGPU reconciles the requested presenter with the window's state. It
+// syncGPU reconciles the requested renderer with the window's state. It
 // must run on the goroutine that renders: the GL context is current on that
 // goroutine's OS thread.
 func (w *Window) syncGPU() {
 	w.mu.Lock()
-	want := w.gpuWanted && !w.closed && w.xid != 0 && w.depth != 32
+	want := w.gpuWanted && !w.closed && w.xid != 0
 	xid := w.xid
 	active := w.glBack != nil || w.vkBack != nil
 	glXid := w.glXid
+	dirty := w.gpuDirty
+	w.gpuDirty = false
 	w.mu.Unlock()
-	if active && (!want || glXid != xid) {
+	if active && (dirty || !want || glXid != xid) {
 		w.gpuTeardown()
 		active = false
 	}
-	if want && !active {
-		if err := w.gpuSetup(); err != nil {
-			w.mu.Lock()
-			w.gpuWanted = false
-			w.gpuErr = err
-			w.mu.Unlock()
-			if os.Getenv("BUI_X11_DEBUG") != "" {
-				fmt.Fprintf(os.Stderr, "bui x11: GL presenter off: %v\n", err)
-			}
-		}
+	if !want || active {
+		return
 	}
+	if err := w.gpuSetup(); err != nil {
+		w.mu.Lock()
+		w.gpuWanted = false
+		w.gpuErr = err
+		w.mu.Unlock()
+		debugGPU("renderer off: %v", err)
+		return
+	}
+	w.mu.Lock()
+	attached := w.glBack != nil || w.vkBack != nil
+	if !attached {
+		w.gpuWanted = false // software was selected
+	}
+	w.mu.Unlock()
 }
 
-// gpuSetup creates the requested GPU presenter and attaches its sink to the
-// window raster. The caller is the render goroutine.
+// gpuSetup walks the renderer plan and attaches the first one that works.
+// An explicit choice is tried alone; auto walks Vulkan, GL, software.
 func (w *Window) gpuSetup() error {
 	w.mu.Lock()
 	if w.glBack != nil || w.vkBack != nil {
@@ -131,7 +154,7 @@ func (w *Window) gpuSetup() error {
 		return nil
 	}
 	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
-	api := w.gpuAPI
+	api, forced := w.gpuAPI, w.gpuForced
 	visual := uint32(0)
 	if w.screen != nil {
 		visual = uint32(w.screen.RootVisual)
@@ -144,19 +167,52 @@ func (w *Window) gpuSetup() error {
 	if r == nil {
 		return fmt.Errorf("%w: no raster", ErrNoGLPresenter)
 	}
-	if depth == 32 {
-		return fmt.Errorf("%w: transparent windows stay on software", ErrNoGLPresenter)
+	if !forced {
+		mode, err := requestedRenderer()
+		if err != nil {
+			return err
+		}
+		api = mode
 	}
 	if api == "" {
-		api = gpuKind()
+		api = selection.Auto
 	}
-	switch api {
-	case "gl":
-		return w.setupGL(xid, ww, hh, visual, r)
-	case "vulkan":
-		return w.setupVulkan(xid, ww, hh, r)
+	if depth == 32 {
+		if api == selection.Auto || api == selection.Software {
+			return nil // software is the plan for transparent windows
+		}
+		return fmt.Errorf("%w: transparent windows stay on software", ErrNoGLPresenter)
 	}
-	return fmt.Errorf("%w: BUI_GPU is not gl or vulkan", ErrNoGLPresenter)
+	plan, explicit, err := selection.PlanRenderers(api, selection.X11, RendererCandidates())
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, opt := range plan {
+		if opt.Name == selection.Software {
+			break
+		}
+		var err error
+		switch opt.Name {
+		case selection.Vulkan:
+			err = w.setupVulkan(xid, ww, hh, r)
+		case selection.GL:
+			err = w.setupGL(xid, ww, hh, visual, r)
+		default:
+			err = fmt.Errorf("%w: %s", ErrNoGLPresenter, opt.Name)
+		}
+		if err == nil {
+			return nil
+		}
+		failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
+		if explicit {
+			return failures[0]
+		}
+	}
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	return nil // software selected: not an error
 }
 
 // setupGL creates the EGL-on-X11 presenter for the window.
@@ -179,13 +235,11 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	}
 	w.mu.Lock()
 	w.glBack, w.glDpy, w.glXid = back, dpy, xid
-	w.gpuErr = nil
+	w.gpuActive, w.gpuErr = selection.GL, nil
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
-	if os.Getenv("BUI_X11_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "bui x11: GL presenter %s\n", back.Info())
-	}
+	debugGPU("GL presenter %s", back.Info())
 	return nil
 }
 
@@ -210,13 +264,11 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	}
 	w.mu.Lock()
 	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
-	w.gpuErr = nil
+	w.gpuActive, w.gpuErr = selection.Vulkan, nil
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
-	if os.Getenv("BUI_X11_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "bui x11: Vulkan presenter %s\n", back.Info())
-	}
+	debugGPU("Vulkan presenter %s", back.Info())
 	return nil
 }
 
@@ -226,6 +278,7 @@ func (w *Window) gpuTeardown() {
 	w.mu.Lock()
 	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
 	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, 0, 0
+	w.gpuActive = ""
 	w.mu.Unlock()
 	if back == nil && vk == nil && dpy == 0 {
 		return
@@ -253,4 +306,12 @@ func (w *Window) gpuFailed(err error) {
 	w.mu.Unlock()
 	w.gpuTeardown()
 	w.requestFull()
+}
+
+// debugGPU reports renderer setup under the host's debug switches.
+func debugGPU(format string, args ...any) {
+	if os.Getenv("BUI_X11_DEBUG") == "" && os.Getenv("BUI_HOST_DEBUG") == "" {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "bui x11: "+format+"\n", args...)
 }

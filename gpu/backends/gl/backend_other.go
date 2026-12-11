@@ -14,6 +14,9 @@ type Backend struct {
 	sink gpu.Sink
 }
 
+// Available is always false outside Linux.
+func Available() bool { return false }
+
 // New always returns ErrUnsupported outside Linux.
 func New() (*Backend, error) { return nil, ErrUnsupported }
 

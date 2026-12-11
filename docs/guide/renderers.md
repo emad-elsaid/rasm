@@ -93,14 +93,18 @@ no texture).
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_GPU` | `gl`, `vulkan`, `vk` | Attach that native presenter: `gl` on X11, `vulkan`/`vk` on X11 and Wayland |
+| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter; `auto` walks the host priority |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
+| `BUI_HOST_DEBUG` | any non-empty value | Print the selected host |
 
-`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan. `kit/host/x11` reads it for
-both presenters; `kit/host/wayland` reads it for Vulkan only and ignores `gl`.
-A window can also request a presenter with `SetGPU(true)`: the environment
-picks the API, and with no `BUI_GPU` that means GL on X11 and no presenter on
-Wayland. The browser host presents through Canvas2D.
+`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan and `cpu`/`raster` are
+software. With `auto`, X11 tries Vulkan, GL and software; Wayland tries Vulkan
+and software; the browser tries WebGL and software; headless is software. A
+forced renderer is tried alone and fails with a clear error when unavailable.
+A window can also request a presenter with `SetGPU(true)` (automatic unless a
+renderer was forced) or `SetGPU(false)` (software). `kit/host` exposes
+`SetRenderer`, `RendererName`, `RendererCandidates` and `Selected`, and a
+window exposes `SetRenderer`, `RendererName`, `GPU` and `GPUErr`.
 
 ## Recording
 
@@ -203,8 +207,9 @@ target; `Present()` draws that texture to the window with a full-screen quad
 and calls `eglSwapBuffers`. `Detach()` returns to offscreen rendering, and
 `ReadSurfacePixels` reads the window's back buffer.
 
-`kit/host/x11` drives this path when `BUI_GPU=gl` or the window calls
-`SetGPU(true)`. Software remains the default. Text comes from the per-glyph
+`kit/host/x11` drives this path when the renderer plan reaches GL (default
+after Vulkan) or the window forces it with `SetGPU(true)`/`SetRenderer("gl")`.
+Software stays the fallback. Text comes from the per-glyph
 atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
 `webgl.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
 one nearest-sampled quad with the software pen snap. `Config.AtlasSize` bounds
@@ -262,12 +267,12 @@ Presentation is full-surface here too: damage gates frame rendering, and
 `Present` copies the complete offscreen image into the swapchain. There is no
 damage-preserving swapchain path.
 
-`kit/host/x11` drives it with `BUI_GPU=vulkan` (or `SetGPU(true)` after setting
-that environment). Attach and present failures detach the sink and fall back to
-software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
-mapped vertex buffer. `Config.Validation` enables
-`VK_LAYER_KHRONOS_validation` with `VK_EXT_debug_utils` when the layer is
-installed, and is ignored otherwise.
+`kit/host/x11` walks to it first in the automatic plan; force it with
+`BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach and present failures detach
+the sink and fall back to the next candidate, then software. Draws batch by
+texture and scissor; `Config.VertexBytes` presizes the mapped vertex buffer.
+`Config.Validation` enables `VK_LAYER_KHRONOS_validation` with
+`VK_EXT_debug_utils` when the layer is installed, and is ignored otherwise.
 
 Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
 `TextRun.Glyphs()` crops each glyph's coverage at its pen phase,
@@ -284,11 +289,12 @@ it, calls `ReadFrame`, and copies the pixels into the `wl_shm` buffer the
 software path presents. It is a CPU readback, not zero-copy:
 `vkCreateWaylandSurfaceKHR` needs the connection's `wl_display*` and the
 surface's `wl_surface*`, and the pinned pure-Go client keeps object ids only,
-so `VK_KHR_wayland_surface` stays unbound. Enable it with `BUI_GPU=vulkan` or
-`BUI_GPU=vk`. The host draws full frames while the sink is attached (the
-target is cleared per frame) and stays on software for transparent windows or
-after any attach/present failure. The test `TestWaylandVulkanLive` checks that
-the presented `wl_shm` buffer holds the readback.
+so `VK_KHR_wayland_surface` stays unbound. It is first in the wayland plan;
+force it with `BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames
+while the sink is attached (the target is cleared per frame) and stays on
+software for transparent windows or after any attach/present failure. The test
+`TestWaylandVulkanLive` checks that the presented `wl_shm` buffer holds the
+readback.
 
 Parity: `TestHeadlessParity`, `TestNoTextCapability`, `TestFramesResize`,
 `TestTextureCacheChurn`, `TestMeshTextureParity`, `TestGlyphAtlasParity` and
@@ -299,11 +305,11 @@ swapchain and the software fallback.
 
 | Renderer | When to use | Gate |
 |---|---|---|
-| software | default, tests, reference pixels | none |
+| software | tests, reference pixels, `BUI_GPU=software` | none |
 | recording | inspect the stream, prove a sink | none |
-| WebGL | browser canvas | `GOOS=js GOARCH=wasm` |
-| native GL | X11 with EGL/GLES2 | `BUI_GPU=gl` on X11 or `SetGPU(true)` |
-| Vulkan | X11 swapchain or Wayland readback, Vulkan 1.3 | `BUI_GPU=vulkan` |
+| WebGL | browser canvas (automatic) | `GOOS=js GOARCH=wasm` |
+| native GL | X11 with EGL/GLES2 (automatic after Vulkan) | `BUI_GPU=gl` on X11 |
+| Vulkan | X11 swapchain or Wayland readback, Vulkan 1.3 (automatic first) | `BUI_GPU=vulkan` |
 
 Software remains the authority: a GPU presenter is accepted by parity tests
 against the software raster, not by matching a driver's output.

@@ -10,6 +10,9 @@ import "github.com/emad-elsaid/bui-go/gpu"
 // Backend is unavailable on this platform.
 type Backend struct{}
 
+// Available is always false outside Linux.
+func Available() bool { return false }
+
 // New always fails with ErrUnsupported.
 func New() (*Backend, error) { return nil, ErrUnsupported }
 

@@ -38,7 +38,8 @@ for custom drawing.
 
 - It is not a browser or HTML UI toolkit. `NFHTML` widgets use Blender's look.
 - It is not cgo. The library builds with the standard Go toolchain.
-- The GPU presenters are opt-in; the CPU raster is the reference.
+- The GPU presenters are chosen automatically by host and can be forced; the
+  CPU raster is the reference.
 - Wayland and X11/XWayland are native on Linux. Windows and macOS hosts are
   future work.
 

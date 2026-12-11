@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 )
@@ -67,6 +68,9 @@ type Window struct {
 	prevHost  kit.Host
 	gpuWanted bool
 	gpuAPI    string
+	gpuForced bool
+	gpuActive string
+	gpuDirty  bool
 	frames    int
 	closed    bool
 
@@ -300,9 +304,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		events:        make(chan xgb.Event, 256),
 		wake:          make(chan struct{}, 1),
 		readerStop:    make(chan struct{}),
-		gpuWanted:     gpuRequested(),
-		gpuAPI:        gpuKind(),
 	}
+	win.gpuAPI, win.gpuErr = requestedRenderer()
+	win.gpuWanted = win.gpuAPI != selection.Software
 	if !win.createXID(false) {
 		conn.Close()
 		return nil, errors.New("x11: cannot create the window")
@@ -674,20 +678,63 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state (the kit's bk_draw).
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU is BK_window_set_gpu: ask for the GPU presenter (it attaches on the
-// next render, on the loop's goroutine). off returns to the software raster.
-// BUI_GPU picks which presenter; SetGPU(true) uses the environment's choice.
+// SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
+// by default), false returns to software. It attaches on the next frame.
 func (w *Window) SetGPU(on bool) {
 	w.mu.Lock()
-	if on && w.gpuAPI == "" {
-		w.gpuAPI = gpuKind()
+	if on {
+		var err error
+		if !w.gpuForced {
+			w.gpuAPI, err = requestedRenderer()
+		}
+		if err != nil {
+			w.gpuErr = err
+			w.gpuWanted = false
+		} else {
+			w.gpuErr = nil
+			w.gpuWanted = w.gpuAPI != selection.Software
+		}
+	} else {
+		w.gpuAPI, w.gpuForced = selection.Software, false
+		w.gpuWanted = false
 	}
-	if on && w.gpuAPI == "" {
-		w.gpuAPI = "gl" // H2 semantics: SetGPU(true) means the GL presenter
-	}
-	w.gpuWanted = on
+	w.gpuDirty = true
 	w.mu.Unlock()
 	w.requestFull()
+}
+
+// SetRenderer forces one renderer for this window; an unavailable explicit
+// renderer returns an error instead of silently using another.
+func (w *Window) SetRenderer(name string) error {
+	mode, err := selection.NormalizeRenderer(name)
+	if err != nil {
+		return err
+	}
+	if _, _, err := selection.PlanRenderers(mode, selection.X11, RendererCandidates()); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	w.gpuAPI = mode
+	w.gpuForced = mode != selection.Auto
+	w.gpuWanted = mode != selection.Software
+	w.gpuErr = nil
+	w.gpuDirty = true
+	w.mu.Unlock()
+	w.requestFull()
+	return nil
+}
+
+// RendererName is the attached renderer, or software.
+func (w *Window) RendererName() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.vkBack != nil {
+		return selection.Vulkan
+	}
+	if w.glBack != nil {
+		return selection.GL
+	}
+	return selection.Software
 }
 
 // GPU reports whether a GPU presenter is attached. Software remains the

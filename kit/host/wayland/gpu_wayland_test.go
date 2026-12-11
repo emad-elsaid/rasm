@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,23 +39,22 @@ func (f *fakeSource) ReadFrame(dst []uint32) error {
 	return nil
 }
 
-func TestGPUKindFromEnvironment(t *testing.T) {
-	cases := map[string]string{
-		"":           "",
-		"gl":         "",
-		"vulkan":     "vulkan",
-		"VK":         "vulkan",
-		"  Vulkan  ": "vulkan",
-		"wayland":    "",
-		"xvk":        "",
-		"gl,vulkan":  "",
-	}
-	for value, want := range cases {
-		t.Run(value, func(t *testing.T) {
-			t.Setenv(gpuEnv, value)
-			require.Equal(t, want, gpuKind())
-		})
-	}
+func TestRendererCandidatesOrder(t *testing.T) {
+	cands := RendererCandidates()
+	require.Len(t, cands, 2)
+	require.Equal(t, selection.Vulkan, cands[0].Name)
+	require.Equal(t, selection.Software, cands[1].Name)
+	require.True(t, cands[1].Available)
+}
+
+func TestSetRendererExplicitFailure(t *testing.T) {
+	w := &Window{host: &hostState{}}
+	require.ErrorIs(t, w.SetRenderer("gl"), selection.ErrRendererUnsupported)
+	require.ErrorIs(t, w.SetRenderer("webgl"), selection.ErrRendererUnsupported)
+	require.NoError(t, w.SetRenderer("software"))
+	require.False(t, w.gpu)
+	require.True(t, w.gpuForced)
+	require.Equal(t, selection.Software, w.RendererName())
 }
 
 func TestReadFrameCopiesTheTarget(t *testing.T) {

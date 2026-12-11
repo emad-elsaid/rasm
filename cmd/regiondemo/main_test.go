@@ -15,6 +15,7 @@ func TestRegionDemoLive(t *testing.T) {
 	if os.Getenv("BUI_LIVE_X11") != "1" {
 		t.Skip("set BUI_LIVE_X11=1 for the live X11 test")
 	}
+	t.Setenv("BUI_GPU", "software") // the test samples raster pixels
 	if !kit.Supported() {
 		t.Skip("no X11 display")
 	}

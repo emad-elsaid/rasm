@@ -74,9 +74,10 @@ win.Show()
 win.Run()
 ```
 
-`kit/host` prefers Wayland and falls back to X11/XWayland; `BUI_HOST=wayland`
-or `BUI_HOST=x11` forces one. `BUI_GPU=gl` (X11) or `BUI_GPU=vulkan`/`vk`
-(X11 or Wayland) opts into a native presenter. See [Hosts](/guide/hosts) and
+`kit/host` prefers Wayland and falls back to X11/XWayland, then headless.
+`BUI_HOST=wayland` or `BUI_HOST=x11` forces one. Renderers are automatic:
+`BUI_GPU=software` opts out, while `gl`, `vulkan`/`vk` and `webgl` force a
+specific presenter. See [Hosts](/guide/hosts) and
 [Renderers](/guide/renderers).
 
 This is the form used by `cmd/uidemo`. See [Raw kit and gpu](/guide/raw-kit)

@@ -13,6 +13,9 @@ type Backend struct {
 	sink gpu.Sink
 }
 
+// Available is always false outside the browser.
+func Available() bool { return false }
+
 // New always returns ErrUnsupported on a non-JS build.
 func New(canvasID string) (*Backend, error) { return nil, ErrUnsupported }
 
