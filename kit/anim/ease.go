@@ -3,7 +3,7 @@
 // Easing: the Penner families, cubic curves, steps and sampled tables (port of anim/ease.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"
@@ -172,7 +172,7 @@ func cosQuarter(t float32) float32 {
 
 // fastExp2 is 2^x without a library call (expo eases, every frame).
 func fastExp2(x float32) float32 {
-	x = ClampF(x, -126.0, 126.0)
+	x = clampF(x, -126.0, 126.0)
 	fi := float32(int(x+126.0) - 126)
 	f := x - fi
 	p := 1.0 + f*(0.6931472+f*(0.2402265+f*(0.0555041+f*(0.0096181+f*0.0013334))))
@@ -267,7 +267,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 		jumps = n + 1
 	}
 	if jumps > 0 {
-		return ClampF(float32(step)/float32(jumps), 0.0, 1.0)
+		return clampF(float32(step)/float32(jumps), 0.0, 1.0)
 	}
 	return 1.0
 }
@@ -379,7 +379,7 @@ func EaseEval(e *Ease, t float32) float32 {
 		}
 		return t
 	case EaseKindSlow:
-		return slowEase(e.P, ClampF(t, 0.0, 1.0))
+		return slowEase(e.P, clampF(t, 0.0, 1.0))
 	case EaseKindExpoScale:
 		a, b := e.P[0], e.P[1]
 		if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
@@ -465,9 +465,9 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 		Kind: EaseKindBezier,
 		Mode: EaseAsIs,
 		P: [4]float32{
-			ClampF(finiteOr32(x1, 0.0), 0.0, 1.0),
+			clampF(finiteOr32(x1, 0.0), 0.0, 1.0),
 			finiteOr32(y1, 0.0),
-			ClampF(finiteOr32(x2, 0.0), 0.0, 1.0),
+			clampF(finiteOr32(x2, 0.0), 0.0, 1.0),
 			finiteOr32(y2, 0.0),
 		},
 	}
@@ -557,7 +557,7 @@ func wiggleFn(p []float32, t float32) float32 {
 
 // customBounceFn is GSAP's CustomBounce: a drop, then bounces that shrink by strength.
 func customBounceFn(p []float32, t float32) float32 {
-	k := ClampF(p[0], 0.0, 0.999)
+	k := clampF(p[0], 0.0, 0.999)
 	total, h := float32(1.0), float32(1.0)
 	for i := 0; i < 12 && h > 1e-3; i++ {
 		h *= k
@@ -599,7 +599,7 @@ func roughEase(p [4]float32, tmpl *Ease, rEase *Ease) bool {
 		}
 		y := EaseEval(tmpl, x) + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
-			y = ClampF(y, 0.0, 1.0)
+			y = clampF(y, 0.0, 1.0)
 		}
 		xy[i][0] = x
 		xy[i][1] = y

@@ -3,7 +3,7 @@
 // Springs and inertia, as Motion defines them, solved in closed form (port of anim/spring.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import "math"
 
@@ -42,7 +42,7 @@ func SpringBounce(bounce, visualDuration float32) Spring {
 	s := SpringDefault()
 	root := 2.0 * piD / (max(0.01, float64(visualDuration)) * 1.2)
 	s.Stiffness = float32(root * root)
-	s.Damping = float32(2.0 * ClampD(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
+	s.Damping = float32(2.0 * clampD(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
 	return s
 }
 
@@ -55,8 +55,8 @@ func SpringDuration(duration, bounce, velocity, mass float32) Spring {
 	// Motion's findSpring: the frequency whose envelope reaches safe_min at duration, by Newton from 5/duration
 	const safeMin = 0.001
 	v := float64(velocity)
-	ratio := ClampD(1.0-float64(bounce), 0.05, 1.0)
-	d := ClampD(float64(duration), 0.01, 10.0)
+	ratio := clampD(1.0-float64(bounce), 0.05, 1.0)
+	d := clampD(float64(duration), 0.01, 10.0)
 	f := 5.0 / d
 	for i := 0; i < 12; i++ {
 		var env, der float64

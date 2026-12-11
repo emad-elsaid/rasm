@@ -3,7 +3,7 @@
 // The animation API without the engine (noanim): present but inert (port of anim/anim_off.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 // Ease kinds (BK_EASE_*).
 const (
@@ -428,9 +428,3 @@ func AnimSetWake(wake func(any), data any) {}
 
 // AnimExit is BK_anim_exit.
 func AnimExit() {}
-
-// AnimNode is BK_anim_node.
-var AnimNode = AnimClass{}
-
-// AnimNodeHas is BK_anim_node_has.
-func AnimNodeHas(node *Node, prop, n int) bool { return false }

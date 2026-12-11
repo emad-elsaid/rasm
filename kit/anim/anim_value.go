@@ -3,7 +3,7 @@
 // Property ids and values as text ("100px", "#f80", "rgb(...)", "+=50") (port of anim/value.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"
@@ -324,7 +324,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 		}
 	}
 	for c := 0; c < 4; c++ {
-		rgba[c] = ClampF(rgba[c], 0.0, 1.0)
+		rgba[c] = clampF(rgba[c], 0.0, 1.0)
 	}
 	return true
 }

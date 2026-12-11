@@ -5,6 +5,7 @@
 package kit
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/theme"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -16,22 +17,22 @@ func TestContextTheme(t *testing.T) {
 	SetTheme("dark")
 	a := NewContext(NewNode("column"))
 	b := NewContext(NewNode("column"))
-	require.Equal(t, DarkTheme, *a.Theme)
-	require.Equal(t, DarkTheme, *b.Theme)
+	require.Equal(t, theme.DarkTheme, *a.Theme)
+	require.Equal(t, theme.DarkTheme, *b.Theme)
 
 	require.True(t, a.SetTheme("light"))
 	require.NotSame(t, a.Theme, b.Theme)
 	require.True(t, a.ThemePinned)
-	require.Equal(t, LightTheme, *a.Theme)
+	require.Equal(t, theme.LightTheme, *a.Theme)
 
 	// a later process-wide change reaches b but not the pinned a
 	SetTheme("dark")
-	require.Equal(t, DarkTheme, *b.Theme)
-	require.Equal(t, LightTheme, *a.Theme, "a pinned context keeps its theme")
+	require.Equal(t, theme.DarkTheme, *b.Theme)
+	require.Equal(t, theme.LightTheme, *a.Theme, "a pinned context keeps its theme")
 
 	// rendering leaves the pinned theme on the context
 	a.Render(gpu.NewRaster(40, 20), 40, 20, true)
-	require.Equal(t, LightTheme, *a.Theme)
+	require.Equal(t, theme.LightTheme, *a.Theme)
 }
 
 func TestSetThemeEmptyIsUnknown(t *testing.T) {

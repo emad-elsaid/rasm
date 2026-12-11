@@ -10,6 +10,7 @@ package kit
 
 import (
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/anim"
 	"os"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -50,8 +51,8 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	ctx.RD.BeginFrame(r, w, h)
 	ctx.Raster = r
 	ImageTick() // the C polls/tick images before the frame; waiters are damaged
-	if !AnimHostClock() {
-		AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
+	if !anim.AnimHostClock() {
+		anim.AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)

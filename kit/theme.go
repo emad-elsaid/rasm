@@ -16,38 +16,13 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit/theme"
 )
 
-// WCol is a widget color set (Blender's uiWidgetColors).
-type WCol struct {
-	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel [4]uint8
-	Shaded                                                    uint8
-	Shadetop                                                  int16
-	Shadedown                                                 int16
-	Roundness                                                 float32
-	// what BUI adds over Blender's: theme "border.width" and friends
-	BorderExtra   float32 // the outline is 1 + this wide; <= -1: no outline
-	SquareCorners uint8   // CNR_* corners drawn square whatever the layout asks
-	NoEmboss      uint8   // nonzero: no emboss line under the widget
-}
-
-// Theme is BKTheme.
-type Theme struct {
-	Regular, Tool, Toggle, Radio, Option, Textfield, Num, Numslider, Menu,
-	Pulldown, MenuBack, MenuItem, ListItem, Box, Scroll, Progress, Tooltip,
-	Tab, PieMenu, Curve WCol
-	RegionBg, HeaderBg, TabsBg                         [4]uint8
-	PanelHeader, PanelBack, PanelSubBack, PanelOutline [4]uint8
-	Text, TextHi, Emboss, Cursor, Selection            [4]uint8
-	MenuShadowFac                                      float32
-	MenuShadowWidth                                    int
-	PanelRoundness                                     float32
-	FileBack, FileText, FileHeader, FileRowAlternate   [4]uint8
-	NodeBack, NodeGrid, NodeWire, NodeBody, NodeOutline,
-	NodeSelected, NodeActive [4]uint8
-	AreaHeader                                       [4]uint8
-	EditorBorder, EditorOutline, EditorOutlineActive [4]uint8
-}
+type (
+	WCol  = theme.WCol
+	Theme = theme.Theme
+)
 
 // The active theme, its generation and its mode are read from render and
 // app goroutines alike; every write replaces an immutable snapshot.
@@ -60,7 +35,7 @@ var (
 )
 
 func init() {
-	t := DarkTheme
+	t := theme.DarkTheme
 	activeTheme.Store(&t)
 	n := "dark"
 	themeName.Store(&n)
@@ -71,7 +46,7 @@ func ActiveTheme() *Theme {
 	if t := activeTheme.Load(); t != nil {
 		return t
 	}
-	t := DarkTheme
+	t := theme.DarkTheme
 	activeTheme.CompareAndSwap(nil, &t)
 	return activeTheme.Load()
 }
@@ -161,10 +136,10 @@ func themeEnvInit() {
 func themeFrom(light int) {
 	themeLight.Store(light != 0)
 	if themeLight.Load() {
-		setActiveTheme(LightTheme)
+		setActiveTheme(theme.LightTheme)
 		setThemeName("light")
 	} else {
-		setActiveTheme(DarkTheme)
+		setActiveTheme(theme.DarkTheme)
 		setThemeName("dark")
 	}
 	activeDef = nil
@@ -182,9 +157,9 @@ func (ctx *Context) SetTheme(name string) bool {
 	var t Theme
 	switch {
 	case strings.EqualFold(name, "dark"):
-		t = DarkTheme
+		t = theme.DarkTheme
 	case strings.EqualFold(name, "light"):
-		t = LightTheme
+		t = theme.LightTheme
 	default:
 		return false
 	}

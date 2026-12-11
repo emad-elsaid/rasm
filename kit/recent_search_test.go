@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/core"
+	"github.com/stretchr/testify/require"
+)
+
+func TestSearchRecentCache(t *testing.T) {
+	RecentSearchesEnable(true)
+	defer RecentSearchesEnable(true)
+	RecentSearchesClear()
+	defer RecentSearchesClear()
+
+	AddRecentSearch("Add Cube")
+	s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+	s.Add("Add Cube", 0, 0)
+	s.Add("Add Cylinder", 1, 0)
+	// a short query prefers recently used items
+	require.Equal(t, 0, s.Query("a")[0])
+
+	// the empty query lists everything, recents first; recentTime is
+	// captured when items are added, so build the search after them
+	AddRecentSearch("Add Cylinder")
+	s = core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+	s.Add("Add Cube", 0, 0)
+	s.Add("Add Cylinder", 1, 0)
+	results := s.Query("")
+	require.Equal(t, 1, results[0])
+	require.Equal(t, 0, results[1])
+}
+
+func TestRecentSearchesSaveLoad(t *testing.T) {
+	RecentSearchesEnable(true)
+	defer RecentSearchesEnable(true)
+	RecentSearchesClear()
+	defer RecentSearchesClear()
+
+	AddRecentSearch("first")
+	AddRecentSearch("second")
+	path := filepath.Join(t.TempDir(), "recent-searches.txt")
+	require.NoError(t, RecentSearchesSave(path))
+
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, "first\nsecond\n", string(data)) // oldest first
+
+	RecentSearchesClear()
+	require.NoError(t, RecentSearchesLoad(path))
+	require.Equal(t, 0, RecentSearchesCache().LogicalTimeByStr["first"])
+	require.Equal(t, 1, RecentSearchesCache().LogicalTimeByStr["second"])
+	// getline semantics: no phantom empty-string entry from the
+	// trailing newline, so the next add gets time 2, not 3
+	_, ok := RecentSearchesCache().LogicalTimeByStr[""]
+	require.False(t, ok)
+	AddRecentSearch("third")
+	require.Equal(t, 2, RecentSearchesCache().LogicalTimeByStr["third"])
+
+	// save -> load -> save is byte-identical
+	require.NoError(t, RecentSearchesSave(path))
+	data2, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, "first\nsecond\nthird\n", string(data2))
+}
+
+func TestRecentSearchesClearInPlace(t *testing.T) {
+	RecentSearchesClear()
+	c := RecentSearchesCache()
+	AddRecentSearch("x")
+	require.Contains(t, c.LogicalTimeByStr, "x")
+	RecentSearchesClear()
+	require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
+	require.Same(t, c, RecentSearchesCache())
+}
+
+func TestQueryRecentOrdering(t *testing.T) {
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	AddRecentSearch("cube c")
+	AddRecentSearch("cube b")
+	s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+	for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
+		s.Add(str, i, 0)
+	}
+	require.Equal(t, []int{1, 2, 0, 3}, s.Query("c"))
+}
+
+func TestRecentSearchesLoadLimits(t *testing.T) {
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	require.NoError(t, RecentSearchesLoad(t.TempDir()+"/missing"))
+
+	path := filepath.Join(t.TempDir(), "recent")
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("x\n", 5)+numberedLines(maxRecentLines+50)), 0o600))
+	require.NoError(t, RecentSearchesLoad(path))
+	require.Len(t, RecentSearchesCache().LogicalTimeByStr, maxRecentLines)
+}
+
+func numberedLines(n int) string {
+	var b strings.Builder
+	for i := range n {
+		b.WriteString(strconv.Itoa(i) + "\n")
+	}
+	return b.String()
+}

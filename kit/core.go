@@ -8,11 +8,10 @@
 package kit
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/anim"
 	"sync/atomic"
 
 	"math"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 // Version reports the library version (BUI_KIT_VERSION), matching the
@@ -463,8 +462,8 @@ func (n *Node) Free() {
 		return
 	}
 	ctx := n.Ctx()
-	AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
-	a11yNodeFree(n)       // no accessibility subtree shows it, nor does it hold one
+	anim.AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
+	a11yNodeFree(n)            // no accessibility subtree shows it, nor does it hold one
 	if n.Parent != nil {
 		nodeDetach(n)
 	} else if ctx != nil {
@@ -628,7 +627,7 @@ type TextEdit struct {
 	Anchor int
 	Mask   rune
 	Scroll float32
-	Undo   *core.TextUndo
+	Undo   *TextUndo
 
 	Ime ImeComp // the composition at the caret
 
@@ -646,7 +645,7 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 		te.Caret = len(text)
 	}
 	// ui_textedit_begin: create the stack and push the initial string
-	te.Undo = core.NewTextUndo()
+	te.Undo = NewTextUndo()
 	te.Undo.Push(te.Text, te.Caret)
 	return te
 }

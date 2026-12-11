@@ -3,7 +3,7 @@
 // from Blender's interface_theme presets). Do not edit by hand.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package theme
 
 // DarkTheme is Blender's "dark" preset.
 var DarkTheme = Theme{

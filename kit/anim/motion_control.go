@@ -3,7 +3,7 @@
 // Motion playback controls (port of anim/motion.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 // Controls.
 
@@ -59,7 +59,7 @@ func MotionSeek(m *Motion, time float64) bool {
 	}
 	ensurePlaced(m)
 	m.anchorParent = parentTime(m)
-	m.anchorLocal = ClampD(time, 0.0, MotionTotalDuration(m))
+	m.anchorLocal = clampD(time, 0.0, MotionTotalDuration(m))
 	renderMotion(m, m.anchorLocal, true)
 	return true
 }
@@ -83,7 +83,7 @@ func MotionSetProgress(m *Motion, progress float64) bool {
 	}
 	if m != nil {
 		iter := m.iteration
-		it := ClampD(progress, 0.0, 1.0) * m.dur
+		it := clampD(progress, 0.0, 1.0) * m.dur
 		if m.yoyo && iter&1 != 0 {
 			it = m.dur - it
 		}
@@ -103,7 +103,7 @@ func MotionSetTotalProgress(m *Motion, progress float64) bool {
 		if total >= never {
 			span = m.dur
 		}
-		MotionSeek(m, ClampD(progress, 0.0, 1.0)*span)
+		MotionSeek(m, clampD(progress, 0.0, 1.0)*span)
 	}
 	return true
 }

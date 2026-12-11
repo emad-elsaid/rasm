@@ -3,7 +3,7 @@
 // Motions: tweens and timelines on one clock, with GSAP's controls (port of anim/motion.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"
@@ -293,7 +293,7 @@ func saneDelay(d float64) float64 {
 	if math.IsNaN(d) {
 		return 0.0
 	}
-	return ClampD(d, -MaxMotionTime, MaxMotionTime)
+	return clampD(d, -MaxMotionTime, MaxMotionTime)
 }
 
 // MotionClampRepeat is BK_motion_clamp_repeat.
@@ -463,7 +463,7 @@ func localAt(m *Motion, pt float64) float64 {
 
 func reanchor(m *Motion) {
 	pt := parentTime(m)
-	m.anchorLocal = ClampD(localAt(m, pt), 0.0, MotionTotalDuration(m))
+	m.anchorLocal = clampD(localAt(m, pt), 0.0, MotionTotalDuration(m))
 	m.anchorParent = pt
 }
 
@@ -650,7 +650,7 @@ func trackEval(m *Motion, t *track, it, p float64, out *[4]float32) {
 		u = fk - float32(seg)
 	}
 	if t.eases != nil {
-		u = EaseEval(&t.eases[seg], ClampF(u, 0.0, 1.0))
+		u = EaseEval(&t.eases[seg], clampF(u, 0.0, 1.0))
 	}
 	a := t.values[seg*t.n:]
 	b := t.values[(seg+1)*t.n:]
@@ -766,7 +766,7 @@ func renderTimeline(tl *Motion, it, prevIt float64) {
 // renderMotion renders m at total time T (clamped); force renders even when T is unchanged.
 func renderMotion(m *Motion, T float64, force bool) {
 	total := MotionTotalDuration(m)
-	T = ClampD(T, 0.0, total)
+	T = clampD(T, 0.0, total)
 	if !force && m.rendered && T == m.t {
 		return
 	}

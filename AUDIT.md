@@ -799,3 +799,9 @@ None found. The `-wasm` default-true flag in `cmd/docsexamples/main.go:23-40` is
 - Both `go.yaml.in/yaml/v3` and `golang.org/x/text` are indirect, via testify.
 - `go.sum` is OK.
 
+
+## Wave 2 status
+
+- Done: `kit/anim` (pure animation math, `noanim` tag inside it; Node glue and forwarders in `kit/anim_node*.go`, `kit/anim_api.go`), `kit/theme` (Theme/WCol structs + presets), recent-search state and `TextUndo` moved from `core` to `kit`.
+- Skipped: `theme_custom.go`, `theme_json.go` and the rest of `theme.go` stay in `kit`. They hold the active-theme/settings atomics and call `MeasureReset`, `SetFont*`, `snapshotContexts` and `Context.Theme`; moving them needs an import cycle or exporting kernel internals.
+- `kit/host/x11` live tests currently fail on this machine at HEAD too ("window did not become viewable"); environmental.

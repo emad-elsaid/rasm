@@ -3,6 +3,7 @@ package kit
 
 import (
 	"errors"
+	"github.com/emad-elsaid/bui-go/kit/theme"
 	"math"
 	"strings"
 )
@@ -1092,9 +1093,9 @@ func setRegisteredTheme(name string) bool {
 func themeLoadPreset(light bool) {
 	themeLight.Store(light)
 	if light {
-		setActiveTheme(LightTheme)
+		setActiveTheme(theme.LightTheme)
 	} else {
-		setActiveTheme(DarkTheme)
+		setActiveTheme(theme.DarkTheme)
 	}
 }
 
@@ -1185,9 +1186,9 @@ func applyThemeDef(d *themeDef) {
 func materializeTheme(d *themeDef) Theme {
 	var t Theme
 	if d.light {
-		t = LightTheme
+		t = theme.LightTheme
 	} else {
-		t = DarkTheme
+		t = theme.DarkTheme
 	}
 	applyThemeValues(&t, d)
 	return t

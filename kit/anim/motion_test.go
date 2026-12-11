@@ -1,7 +1,7 @@
 //go:build !noanim
 
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"
@@ -601,35 +601,6 @@ func TestMotionOverwrite(t *testing.T) {
 	require.InDelta(t, 10, o.V[0], 1e-6, "the newer motion drives the property")
 }
 
-func TestAnimNodeClass(t *testing.T) {
-	num := NewNode("number")
-	num.Value = 3
-	var val [4]float32
-	unit := 0
-	require.Equal(t, 1, AnimNode.Get(num, PropValue, &val, &unit))
-	require.Equal(t, UnitNone, unit)
-	require.InDelta(t, 3, val[0], 1e-6)
-	AnimNode.Set(num, PropValue, []float32{7}, 1, UnitNone)
-	require.InDelta(t, 7, num.Value, 1e-6)
-	require.True(t, AnimNodeHas(num, PropValue, 1))
-	require.False(t, AnimNodeHas(num, PropX, 1))
-
-	n := NewNode("column")
-	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
-	require.True(t, AnimNodeHas(n, PropColor, 4))
-	require.True(t, AnimNodeHas(n, PropBackgroundColor, 4))
-	require.False(t, AnimNodeHas(n, PropX, 4))
-	var c [4]float32
-	unit = 0
-	require.Equal(t, 4, AnimNode.Get(n, PropBackgroundColor, &c, &unit))
-	require.Equal(t, UnitColor, unit)
-	require.Equal(t, n.Color, c)
-	AnimNode.Set(n, PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, 4, UnitColor)
-	gb, ok := GetPropColor(n, "bg")
-	require.True(t, ok)
-	require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, gb)
-}
-
 func TestAnimExit(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
@@ -641,55 +612,4 @@ func TestAnimExit(t *testing.T) {
 	require.False(t, AnimActive())
 	require.False(t, AnimTick(1))
 	require.Equal(t, 0.0, MotionTotalTime(m))
-}
-
-func TestContextAnimatingIncludesMotions(t *testing.T) {
-	resetAnimEngine()
-	AnimSetHostClock(false)
-	defer AnimSetHostClock(false)
-	ctx := NewContext(NewNode("column"))
-	o := &testTarget{}
-	v := linearVars(1)
-	Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
-	AnimTick(0)
-	AnimTick(1)
-	AnimTick(1.01)
-	require.False(t, ctx.Animating())
-}
-
-func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
-	defer SetAnimations(true)
-	AnimSetReducedMotion(false)
-	SetAnimations(false)
-	require.True(t, AnimReducedMotion())
-	require.False(t, ImageTick())
-}
-
-func pickerRig(t *testing.T) (*Context, *Node) {
-	t.Helper()
-	root := NewNode("column")
-	ctx := NewContext(root)
-	ctx.WinW, ctx.WinH = 320, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
-	return ctx, root
-}
-
-func TestPopoverBodySurvivesClose(t *testing.T) {
-	ctx, root := pickerRig(t)
-	pop := NewNode("popover")
-	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
-	body := NewNode("column")
-	keep := labelNode("survives")
-	body.Add(keep)
-	pop.Add(body)
-	root.Add(pop)
-	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &InputEvent{Inside: true}))
-	require.Equal(t, 1, ctx.PopupCount())
-
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
-	require.Same(t, pop, body.Parent)
-	require.Contains(t, body.Kids, keep)
 }

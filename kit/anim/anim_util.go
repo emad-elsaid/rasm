@@ -3,7 +3,7 @@
 // Shared number helpers for the animation engine (anim_intern.h).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"
@@ -83,4 +83,24 @@ func scanFloatPrefix(s string) (float64, string, bool) {
 	}
 	v, _ := strconv.ParseFloat(s[start:i], 32)
 	return v, s[i:], true
+}
+
+func clampF(v, lo, hi float32) float32 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func clampD(v, lo, hi float64) float64 {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }

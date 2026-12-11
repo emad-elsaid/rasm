@@ -39,12 +39,12 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
 | `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
 | `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
-| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go` | **done** |
-| `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/undo.go` | **done** |
+| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go`, `kit/recent_search.go` | **done** (fuzzy search in core; recent-search state/persistence in kit) |
+| `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/precision.go`, `kit/textundo.go` | **done** (float precision in core; text undo in kit) |
 | `kit/intern/kit_core.c` (nodes, tree ops, refs, property model) + `kit_intern.h` structs | `kit/core.go` | **done** |
 | `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** |
 | `kit/intern/kit_core.c` (layout passes, damage walk, draw tree) | `kit/layout.go`, `kit/widgets.go` | **done** |
-| `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme_gen.go` | **done** (generated) |
+| `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme/presets.go` | **done** (generated) |
 | `kit/intern/kit_theme.c`, `kit_theme_keys.inc`, `kit_theme_aliases.inc` (key table, aliases, files, registry, mode/env) | `kit/theme_custom.go` | **done** (`ThemeAt` returns the materialized theme, plus `ThemeNameAt`) |
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** |
@@ -78,15 +78,15 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
 | `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/screen.go`, `kit/screen_geom.go`, `kit/area.go`, `kit/screen_edit.go`, `kit/screen_ops.go`, `kit/screen_draw.go`, `kit/screen_layout.go` | **done** |
-| `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/ease.go`, `kit/spring.go`, `kit/anim_value.go`, `kit/motion.go`, `kit/anim_node.go` | **done** |
-| `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim_off.go` (`noanim` tag) | **done** |
+| `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/anim/{ease,spring,anim_value,motion}*.go`, `kit/anim_node.go` (Node glue), `kit/anim_api.go` (forwarders) | **done** |
+| `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim/anim_off.go`, `kit/anim_node_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; XI2 deferred; automatic Vulkan/GL/software presentation in `gpu_x11.go`) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go`, `kit/host/selection` | **done** (Wayland when `WAYLAND_DISPLAY` works; X11/XWayland fallback; headless; `BUI_HOST=auto|wayland|x11|xlib` and `host.SetHost`; host-aware renderer plans) |
 | n/a (Go addition) | `kit/host/wasm`, `kit/host/host_js.go` | **done** (browser canvas host: page canvas by id or `__bui_canvas`, ImageData frames, DOM input, rAF loop; clipboard async, no IME/Warp) |
 | `kit/intern/kit_window_wayland.c` | `kit/host/wayland/window_wayland.go`, `input_wayland.go`, `seat_wayland.go`, `protocol.go`, `gpu_wayland.go`, `layershell_wayland.go`, `dnd_wayland.go`, `surface.go`, `textinput_wayland.go`, `primary_wayland.go` | **done** (W1+W2+W3 plus Vulkan readback, layer-shell and DnD; popup surfaces not needed, see 99) |
 | `kit/intern/kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
-| `types/dna` (theme structs) | `kit/theme.go` | **done** |
+| `types/dna` (theme structs) | `kit/theme/theme.go` (aliased in `kit/theme.go`) | **done** |
 | n/a (Go addition) | `kit/registry.go`, `kit/plugin_example_test.go` | **done** (plugin class registry) |
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
 | n/a (Go addition) | `gpu/backends/webgl` | **done** (Sink → WebGL2/1 in the browser: triangles, lines, points, images, Canvas2D text fallback) |

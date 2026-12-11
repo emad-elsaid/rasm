@@ -6,6 +6,7 @@
 package kit
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/anim"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -155,11 +156,11 @@ func NewContextWithRegistry(root *Node, reg *Registry) *Context {
 	themeEnvInit()
 	contextsMu.Lock()
 	if !animClockSet { // BK_context_new installs the kit clock once
-		AnimSetClock(NowSeconds)
+		anim.AnimSetClock(NowSeconds)
 		animClockSet = true
 	}
 	if !animWakeSet { // one global wake requests every live context
-		AnimSetWake(func(any) {
+		anim.AnimSetWake(func(any) {
 			for _, c := range snapshotContexts() {
 				c.request()
 			}

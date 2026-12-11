@@ -8,8 +8,6 @@ package core
 
 import (
 	"cmp"
-	"errors"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -34,6 +32,7 @@ type searchItem[T any] struct {
 // RecentCache stores a logical time stamp per previously chosen item;
 // the higher, the more recently it was selected.
 type RecentCache struct {
+	Mu               sync.Mutex
 	LogicalTimeByStr map[string]int
 }
 
@@ -472,11 +471,11 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	words, wordGroupIDs := extractNormalizedWords(str)
 	recentTime := -1
 	if s.recentCache != nil {
-		recentMu.Lock()
+		s.recentCache.Mu.Lock()
 		if t, ok := s.recentCache.LogicalTimeByStr[str]; ok {
 			recentTime = t
 		}
-		recentMu.Unlock()
+		s.recentCache.Mu.Unlock()
 	}
 	mainGroupID := 0
 	if len(wordGroupIDs) > 0 {
@@ -581,133 +580,3 @@ func (s *StringSearch[T]) Query(query string) []T {
 	}
 	return results
 }
-
-// -- the recent-searches cache (interface_string_search.cc) --------------
-
-var (
-	recentMu               sync.Mutex
-	recentSearchesDisabled bool
-	recentSearchesClock    int
-	recentSearches         = &RecentCache{LogicalTimeByStr: map[string]int{}}
-)
-
-// RecentSearchesEnable is BK_recent_searches_enable.
-func RecentSearchesEnable(enabled bool) {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	recentSearchesDisabled = !enabled
-}
-
-// RecentSearchesClear is BK_recent_searches_clear: the cache object is a
-// singleton, cleared in place (a held pointer sees the clear).
-func RecentSearchesClear() {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	clearRecent()
-}
-
-func clearRecent() {
-	recentSearchesClock = 0
-	if recentSearches == nil {
-		recentSearches = &RecentCache{LogicalTimeByStr: map[string]int{}}
-		return
-	}
-	for k := range recentSearches.LogicalTimeByStr {
-		delete(recentSearches.LogicalTimeByStr, k)
-	}
-}
-
-// AddRecentSearch is bk_search_recent_add: the chosen item ranks first
-// for short queries afterwards.
-func AddRecentSearch(chosen string) {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	if recentSearchesDisabled {
-		return
-	}
-	recentSearches.LogicalTimeByStr[chosen] = recentSearchesClock
-	recentSearchesClock++
-}
-
-// RecentSearchesCache is bk_search_recent_cache: nil when disabled.
-func RecentSearchesCache() *RecentCache {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	if recentSearchesDisabled {
-		return nil
-	}
-	return recentSearches
-}
-
-// RecentSearchesSave is BK_recent_searches_save: one item per line,
-// oldest first; no file when the cache is empty.
-func RecentSearchesSave(path string) error {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	if recentSearchesDisabled || path == "" || len(recentSearches.LogicalTimeByStr) == 0 {
-		return nil
-	}
-	type entry struct {
-		time int
-		str  string
-	}
-	values := make([]entry, 0, len(recentSearches.LogicalTimeByStr))
-	for str, t := range recentSearches.LogicalTimeByStr {
-		values = append(values, entry{t, str})
-	}
-	slices.SortFunc(values, func(a, b entry) int {
-		return cmp.Or(cmp.Compare(a.time, b.time), strings.Compare(a.str, b.str))
-	})
-	var b strings.Builder
-	for _, e := range values {
-		b.WriteString(e.str)
-		b.WriteByte('\n')
-	}
-	return writeFile(path, []byte(b.String()), 0o644)
-}
-
-// RecentSearchesLoad is BK_recent_searches_load.
-func RecentSearchesLoad(path string) error {
-	recentMu.Lock()
-	defer recentMu.Unlock()
-	if recentSearchesDisabled || path == "" {
-		return nil
-	}
-	// a load resets the clock and reads one entry per line, as
-	// std::getline: no phantom entry for the trailing newline
-	recentSearchesClock = 0
-	clearRecent()
-	data, err := readFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if len(data) > maxRecentBytes {
-		data = data[len(data)-maxRecentBytes:]
-	}
-	lines := strings.Split(string(data), "\n")
-	if n := len(lines); n > 0 && lines[n-1] == "" {
-		lines = lines[:n-1]
-	}
-	if len(lines) > maxRecentLines {
-		lines = lines[len(lines)-maxRecentLines:]
-	}
-	for _, line := range lines {
-		recentSearches.LogicalTimeByStr[line] = recentSearchesClock
-		recentSearchesClock++
-	}
-	return nil
-}
-
-const (
-	maxRecentBytes = 1 << 20
-	maxRecentLines = 10000
-)
-
-// readFile and writeFile go through os directly.
-var (
-	readFile  = os.ReadFile
-	writeFile = os.WriteFile
-)

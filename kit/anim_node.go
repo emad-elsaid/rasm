@@ -5,15 +5,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
+import "github.com/emad-elsaid/bui-go/kit/anim"
+
 func animNodeIsColor(prop int) bool {
-	return prop == PropColor || prop == PropBackgroundColor
+	return prop == anim.PropColor || prop == anim.PropBackgroundColor
 }
 
 func animNodeKey(prop int) string {
-	if prop == PropBackgroundColor {
+	if prop == anim.PropBackgroundColor {
 		return "bg"
 	}
-	return AnimPropName(prop)
+	return anim.AnimPropName(prop)
 }
 
 func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
@@ -26,7 +28,7 @@ func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
 		return 0
 	}
 	if animNodeIsColor(prop) {
-		*rUnit = UnitColor
+		*rUnit = anim.UnitColor
 		c, ok := GetPropColor(n, k)
 		if !ok {
 			return 0
@@ -34,7 +36,7 @@ func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
 		*rValue = c
 		return 4
 	}
-	*rUnit = UnitNone
+	*rUnit = anim.UnitNone
 	rValue[0] = float32(GetPropNum(n, k))
 	return 1
 }
@@ -62,7 +64,7 @@ func animNodeSet(obj any, prop int, value []float32, n, unit int) {
 }
 
 // AnimNode is BK_anim_node: kit nodes as animation targets.
-var AnimNode = AnimClass{Get: animNodeGet, Set: animNodeSet}
+var AnimNode = anim.AnimClass{Get: animNodeGet, Set: animNodeSet}
 
 // AnimNodeHas is BK_anim_node_has: whether node has property prop as n numbers.
 func AnimNodeHas(node *Node, prop, n int) bool {

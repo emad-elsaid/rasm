@@ -3,7 +3,7 @@
 // Ease paths, names and the string parser (port of anim/ease.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"math"

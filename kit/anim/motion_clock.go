@@ -3,7 +3,7 @@
 // The motion clock and global controls (port of anim/motion.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import "sync"
 

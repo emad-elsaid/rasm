@@ -3,6 +3,7 @@
 package kit
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/theme"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -152,7 +153,7 @@ func TestThemeEnvInit(t *testing.T) {
 	reset := func(env string) *Context {
 		t.Setenv("BUI_THEME", env)
 		themeMarked.Store(false)
-		setActiveTheme(DarkTheme)
+		setActiveTheme(theme.DarkTheme)
 		setThemeName("dark")
 		themeLight.Store(false)
 		activeDef = nil
@@ -181,7 +182,7 @@ func TestThemeEnvInit(t *testing.T) {
 	// an explicit SetTheme wins over the environment
 	t.Setenv("BUI_THEME", "light")
 	themeMarked.Store(false)
-	setActiveTheme(DarkTheme)
+	setActiveTheme(theme.DarkTheme)
 	setThemeName("dark")
 	themeLight.Store(false)
 	activeDef = nil

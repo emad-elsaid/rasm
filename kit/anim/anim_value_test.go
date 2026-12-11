@@ -1,7 +1,7 @@
 //go:build !noanim
 
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"testing"

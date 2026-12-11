@@ -1,7 +1,7 @@
 //go:build noanim
 
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package anim
 
 import (
 	"testing"
@@ -105,6 +105,4 @@ func TestAnimOffFallbacks(t *testing.T) {
 	AnimSetClock(nil)
 	AnimSetWake(nil, nil)
 	AnimExit()
-
-	require.False(t, AnimNodeHas(nil, PropX, 1))
 }
