@@ -57,6 +57,20 @@ func TestSetRendererExplicitFailure(t *testing.T) {
 	require.Equal(t, selection.Software, w.RendererName())
 }
 
+func TestSyncVulkanPlanKeepsAlphaPresenter(t *testing.T) {
+	w := &Window{host: &hostState{}, open: true, gpu: true, gpuForced: true, gpuAPI: selection.Vulkan}
+	w.raster = gpu.NewRaster(4, 4)
+	src := &fakeSource{fw: 4, fh: 4}
+	make := func(int, int) (gpuFrameSource, error) { return src, nil }
+	cands := []selection.RendererOption{{Name: selection.Vulkan, Available: true}}
+	w.syncVulkanPlan(cands, make)
+	require.Same(t, src, w.vulkan())
+	w.raster.SetAlpha(true)
+	w.syncVulkanPlan(cands, make)
+	require.Same(t, src, w.vulkan(), "an alpha raster keeps the Vulkan presenter")
+	require.False(t, src.closed)
+}
+
 func TestReadFrameCopiesTheTarget(t *testing.T) {
 	win := &Window{}
 	src := &fakeSource{fw: 3, fh: 2, px: []uint32{1, 2, 3, 4, 5, 6}}
@@ -174,7 +188,7 @@ func TestWaylandVulkanLive(t *testing.T) {
 }
 
 func TestVulkanFrameMatchesSoftwareShape(t *testing.T) {
-	// the readback is top-down 0x00RRGGBB: the same words blitDamage copies
+	// the readback is top-down 0xAARRGGBB: the same words blitDamage copies
 	const w, h = 2, 2
 	frame := []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC}
 	b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
