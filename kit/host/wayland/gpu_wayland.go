@@ -13,29 +13,38 @@ package wayland
 import (
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 )
 
-// gpuEnv is the opt-in switch; only vulkan is a Wayland presenter.
-const gpuEnv = "BUI_GPU"
+// gpuEnv is the renderer switch: BUI_GPU=auto|vulkan|vk|software.
+const gpuEnv = selection.RendererEnv
 
 // ErrNoVulkanPresenter means this window cannot use the Vulkan path.
 var ErrNoVulkanPresenter = errors.New("wayland: Vulkan presenter unavailable")
 
-// gpuKind is the environment opt-in: "vulkan" or "".
-func gpuKind() string {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(gpuEnv))) {
-	case "vulkan", "vk":
-		return "vulkan"
-	case "gl":
-		// no EGL path in the Wayland host: software
-		return ""
+// RendererCandidates lists the Wayland renderers: Vulkan, then software.
+func RendererCandidates() []selection.RendererOption {
+	ok := vulkan.Available()
+	detail := ""
+	if !ok {
+		detail = "libvulkan does not load"
 	}
-	return ""
+	return []selection.RendererOption{
+		{Name: selection.Vulkan, Available: ok, Detail: detail},
+		{Name: selection.Software, Available: true},
+	}
+}
+
+// requestedRenderer reads the override or BUI_GPU; errors stay visible.
+func requestedRenderer() (string, error) {
+	mode, err := selection.RendererRequest()
+	if err != nil {
+		return selection.Software, err
+	}
+	return mode, nil
 }
 
 // gpuFrameSource is the readback surface of a presenter, so tests can stand
@@ -58,14 +67,14 @@ func (w *Window) vulkan() gpuFrameSource {
 // is the render goroutine.
 func (w *Window) syncVulkan() {
 	w.mu.Lock()
-	want := w.gpu && w.gpuAPI == "vulkan" && w.open
+	want := w.gpu && w.open
+	api, forced := w.gpuAPI, w.gpuForced
 	w.mu.Unlock()
 	attached := w.vulkan()
-	if attached != nil && !want {
-		w.teardownVulkan()
-		return
-	}
-	if !want || attached != nil {
+	if !want {
+		if attached != nil {
+			w.teardownVulkan()
+		}
 		return
 	}
 	w.mu.Lock()
@@ -74,16 +83,50 @@ func (w *Window) syncVulkan() {
 	if r == nil || r.Alpha() { // alpha frames need the software format
 		return
 	}
+	if !forced {
+		mode, err := requestedRenderer()
+		if err != nil {
+			w.failRenderer(err)
+			return
+		}
+		api = mode
+	}
+	if api == "" {
+		api = selection.Auto
+	}
+	plan, _, err := selection.PlanRenderers(api, selection.Wayland, RendererCandidates())
+	if err != nil {
+		w.failRenderer(err)
+		return
+	}
+	if len(plan) == 0 || plan[0].Name != selection.Vulkan {
+		w.mu.Lock()
+		w.gpu = false
+		w.mu.Unlock()
+		if attached != nil {
+			w.teardownVulkan()
+		}
+		return
+	}
+	if attached != nil {
+		return
+	}
 	ww, hh := max(1, r.Width()), max(1, r.Height())
 	if err := w.setupVulkan(ww, hh); err != nil {
-		w.mu.Lock()
-		w.gpuErr = err
-		w.gpu = false // software takes over
-		w.full = true
-		w.renderPending = true
-		w.mu.Unlock()
-		debugLog("Vulkan presenter off: %v", err)
+		w.failRenderer(err)
 	}
+}
+
+// failRenderer records an attach error and returns to software.
+func (w *Window) failRenderer(err error) {
+	w.mu.Lock()
+	w.gpuErr = err
+	w.gpu = false
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.teardownVulkan()
+	debugLog("presenter off: %v", err)
 }
 
 // setupVulkan creates the headless presenter and attaches its sink to the

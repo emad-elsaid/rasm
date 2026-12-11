@@ -52,10 +52,12 @@ BUI_HOST=wayland go run ./cmd/uidemo
 ## Choose a host or renderer
 
 `kit/host` prefers Wayland when the session has one and falls back to
-X11/XWayland. Force a host with `BUI_HOST=wayland` or `BUI_HOST=x11`. The
-software raster is the default renderer; opt into a native presenter with
-`BUI_GPU=gl` on X11 or `BUI_GPU=vulkan` (also `vk`) on X11 or Wayland. See
-[Hosts](/guide/hosts) and [Renderers](/guide/renderers).
+X11/XWayland, then headless. Force a host with `BUI_HOST=wayland` or
+`BUI_HOST=x11`. The renderer is automatic per host (Vulkan, then GL, then
+software on X11; Vulkan then software on Wayland; WebGL then software in the
+browser). Force one with `BUI_GPU=software`, `BUI_GPU=gl` or
+`BUI_GPU=vulkan` (also `vk`). See [Hosts](/guide/hosts) and
+[Renderers](/guide/renderers).
 
 ## Build the documentation
 

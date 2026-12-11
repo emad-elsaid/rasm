@@ -16,37 +16,34 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/stretchr/testify/require"
 )
 
-func TestGPURequestedEnv(t *testing.T) {
-	cases := []struct {
-		value string
-		want  bool
-	}{
-		{"", false},
-		{"gl", true},
-		{"GL", true},
-		{"gles", false},
-		{"1", false},
-		{"vulkan", true},
-		{"VK", true},
-		{"vulkan ", true},
-	}
-	for _, c := range cases {
-		t.Setenv(gpuEnv, c.value)
-		require.Equal(t, c.want, gpuRequested(), "BUI_GPU=%q", c.value)
-	}
+func TestRendererCandidatesNeedADisplay(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	cands := RendererCandidates()
+	require.Len(t, cands, 3)
+	require.Equal(t, selection.Vulkan, cands[0].Name)
+	require.False(t, cands[0].Available)
+	require.Equal(t, selection.GL, cands[1].Name)
+	require.False(t, cands[1].Available)
+	require.Equal(t, selection.Software, cands[2].Name)
+	require.True(t, cands[2].Available)
+	require.Contains(t, cands[0].Detail, "DISPLAY")
 }
 
-func TestGPUDefaultsToSoftware(t *testing.T) {
+func TestGPUAutoUsesSoftwareWithoutDisplay(t *testing.T) {
+	t.Setenv("DISPLAY", "")
 	t.Setenv(gpuEnv, "")
 	r := gpu.NewRaster(16, 16)
-	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r}
+	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 	w.syncGPU()
 	require.Nil(t, w.glBack)
+	require.Nil(t, w.vkBack)
 	require.False(t, w.GPU())
 	require.NoError(t, w.GPUErr())
+	require.False(t, w.gpuWanted, "no GPU is selected")
 	require.False(t, r.SinkAttached(), "the raster keeps drawing pixels")
 }
 
@@ -55,7 +52,7 @@ func TestGPUUnavailableFallsBackToSoftware(t *testing.T) {
 	t.Setenv(gpuEnv, "gl")
 	r := gpu.NewRaster(16, 16)
 	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
-	require.ErrorIs(t, w.gpuSetup(), ErrNoXDisplay)
+	require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)
 	require.Nil(t, w.glBack)
 	require.False(t, r.SinkAttached())
 
@@ -69,9 +66,15 @@ func TestGPUUnavailableFallsBackToSoftware(t *testing.T) {
 
 func TestGPUSkipsTransparentWindows(t *testing.T) {
 	t.Setenv("DISPLAY", "")
+	t.Setenv(gpuEnv, "")
 	r := gpu.NewRaster(8, 8)
-	w := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
-	require.ErrorIs(t, w.gpuSetup(), ErrNoGLPresenter)
+	auto := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
+	require.NoError(t, auto.gpuSetup(), "auto keeps transparent windows on software")
+	require.False(t, r.SinkAttached())
+
+	t.Setenv(gpuEnv, "gl")
+	explicit := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
+	require.ErrorIs(t, explicit.gpuSetup(), ErrNoGLPresenter)
 	require.False(t, r.SinkAttached())
 }
 
@@ -84,7 +87,7 @@ func TestLiveX11GLPresent(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	t.Setenv(gpuEnv, "")
+	t.Setenv(gpuEnv, "gl")
 	kit.SetAnimations(false)
 
 	win, err := NewWindow("bui-go GL present", kit.NewContext(liveScene()), 96, 96)
@@ -261,9 +264,30 @@ func TestVulkanUnavailableFallsBackToSoftware(t *testing.T) {
 	t.Setenv(gpuEnv, "vulkan")
 	r := gpu.NewRaster(16, 16)
 	w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
-	require.ErrorIs(t, w.gpuSetup(), ErrNoXDisplay)
+	require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)
 	require.Nil(t, w.vkBack)
 	require.False(t, r.SinkAttached())
+}
+
+func TestSetRendererExplicitFailure(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	w := &Window{}
+	require.ErrorIs(t, w.SetRenderer("webgl"), selection.ErrRendererUnsupported)
+	require.ErrorIs(t, w.SetRenderer("vulkan"), selection.ErrRendererUnavailable)
+	require.NoError(t, w.SetRenderer("software"))
+	require.False(t, w.gpuWanted)
+	require.True(t, w.gpuForced)
+	require.Equal(t, selection.Software, w.RendererName())
+}
+
+func TestSetGPUFalseIsSoftware(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	t.Setenv(gpuEnv, "")
+	w := &Window{gpuWanted: true, gpuAPI: selection.Auto}
+	w.SetGPU(false)
+	require.False(t, w.gpuWanted)
+	require.Equal(t, selection.Software, w.gpuAPI)
+	require.Equal(t, selection.Software, w.RendererName())
 }
 
 // TestLiveX11VulkanPresent renders one kit scene through the Vulkan sink into

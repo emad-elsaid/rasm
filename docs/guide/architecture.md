@@ -215,14 +215,14 @@ mask when a run cannot be split. Backends that do not consume an extension
 degrade to the older primitive: an untextured triangle list, or a single
 text-mask quad.
 
-The host owns the presenter decision. On X11, `kit/host/x11` attaches
-`gpu/backends/gl` or `gpu/backends/vulkan` to the window raster when
-`BUI_GPU=gl|vulkan` or `SetGPU(true)` asks for it; any attach or present error
-returns the window to software. On Wayland, `kit/host/wayland` attaches the
-headless Vulkan target for `BUI_GPU=vulkan|vk` and copies `ReadFrame` into the
-`wl_shm` buffer it already presents, a CPU readback rather than a Vulkan
-surface. The browser host stays on Canvas2D and WebGL is a separate backend.
-See [Renderers](/guide/renderers).
+The host owns the presenter decision. On X11, `kit/host/x11` walks Vulkan then
+GL and attaches the winner to the window raster; `BUI_GPU` or `SetGPU(true)`
+selects the plan, `SetRenderer` forces one, and any attach or present error
+returns the window to the next candidate, then software. On Wayland,
+`kit/host/wayland` attaches the headless Vulkan target and copies `ReadFrame`
+into the `wl_shm` buffer it already presents, a CPU readback rather than a
+Vulkan surface. The browser host attaches WebGL to the canvas and falls back to
+Canvas2D `ImageData`. See [Renderers](/guide/renderers).
 
 ## Adding a widget plugin
 
@@ -266,8 +266,8 @@ See [Hosts](/guide/hosts).
    callbacks nil and set the corresponding `Capabilities` field false.
 4. Compare against `gpu.SoftwareSink` and the software raster in a headless
    parity test. Software remains the pixel reference.
-5. If it presents into a window, wire the opt-in in the host and fall back to
-   software on any setup or present failure.
+5. If it presents into a window, add it to the host's renderer plan and fall
+   back to the next candidate (then software) on any setup or present failure.
 
 See [Renderers](/guide/renderers).
 

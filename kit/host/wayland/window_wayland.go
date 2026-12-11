@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
@@ -117,6 +118,7 @@ type Window struct {
 	cursor        int
 	gpu           bool
 	gpuAPI        string
+	gpuForced     bool
 	gpuErr        error
 	vkBack        gpuFrameSource
 	vkFrame       []uint32
@@ -1174,7 +1176,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		return nil, err
 	}
 	h := &g
-	api := gpuKind()
+	api, apiErr := requestedRenderer()
 	win := &Window{
 		host:      h,
 		ctx:       ctx,
@@ -1183,8 +1185,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		title:     title,
 		nextTimer: 1,
 		open:      true,
-		gpu:       api != "",
+		gpu:       api != selection.Software && apiErr == nil,
 		gpuAPI:    api,
+		gpuErr:    apiErr,
 		layer:     -1,
 	}
 	if !h.surfaceCreate(win) {
@@ -1410,18 +1413,60 @@ func (w *Window) Raster() *gpu.Raster { return w.raster }
 // Renderer is the window context's frame state.
 func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
 
-// SetGPU is bk_wl_window_set_gpu: on asks for BUI_GPU's Wayland presenter
-// (Vulkan). Software stays the default and the fallback.
+// SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
+// by default), false returns to software.
 func (w *Window) SetGPU(on bool) {
 	w.mu.Lock()
-	if on && w.gpuAPI == "" {
-		w.gpuAPI = gpuKind()
+	if on {
+		var err error
+		if !w.gpuForced {
+			w.gpuAPI, err = requestedRenderer()
+		}
+		if err != nil {
+			w.gpuErr = err
+			w.gpu = false
+		} else {
+			w.gpuErr = nil
+			w.gpu = w.gpuAPI != selection.Software
+		}
+	} else {
+		w.gpuAPI, w.gpuForced = selection.Software, false
+		w.gpu = false
 	}
-	w.gpu = on && w.gpuAPI == "vulkan"
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
 	w.host.signal()
+}
+
+// SetRenderer forces one renderer for this window; an unavailable explicit
+// renderer returns an error instead of silently using another.
+func (w *Window) SetRenderer(name string) error {
+	mode, err := selection.NormalizeRenderer(name)
+	if err != nil {
+		return err
+	}
+	if _, _, err := selection.PlanRenderers(mode, selection.Wayland, RendererCandidates()); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	w.gpuAPI = mode
+	w.gpuForced = mode != selection.Auto
+	w.gpu = mode != selection.Software
+	w.gpuErr = nil
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+	return nil
+}
+
+// RendererName is the attached renderer, or software.
+func (w *Window) RendererName() string {
+	if w.vulkan() != nil {
+		return selection.Vulkan
+	}
+	return selection.Software
 }
 
 // GPU reports whether a readback presenter is attached.

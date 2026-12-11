@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -105,6 +106,10 @@ type Window struct {
 	u8      js.Value
 	scratch []byte
 
+	gpuBack *webgl.Backend
+	gpuAPI  string
+	gpuErr  error
+
 	clipText string
 	clipHave bool
 
@@ -171,9 +176,17 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 			style.Set("height", strconv.Itoa(height)+"px")
 		}
 	}
-	g2d := canvas.Call("getContext", "2d")
-	if !g2d.Truthy() {
-		return nil, errors.New("wasm: canvas has no 2d context")
+	mode, modeErr := requestedRenderer()
+	gpuBack, gpuErr := chooseRenderer(canvas, mode, modeErr)
+	g2d := js.Value{}
+	if gpuBack == nil {
+		g2d = canvas.Call("getContext", "2d")
+		if !g2d.Truthy() {
+			canvas, g2d = replaceCanvas(canvas)
+		}
+		if !g2d.Truthy() {
+			return nil, errors.New("wasm: canvas has no 2d context")
+		}
 	}
 
 	w := &Window{
@@ -182,6 +195,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		win:       js.Global(),
 		canvas:    canvas,
 		g2d:       g2d,
+		gpuBack:   gpuBack,
+		gpuAPI:    mode,
+		gpuErr:    gpuErr,
 		title:     title,
 		created:   created,
 		injected:  page.Truthy(),
@@ -193,6 +209,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	}
 	w.measure(width, height)
 	w.raster = gpu.NewRaster(w.w, w.h)
+	if w.gpuBack != nil {
+		w.raster.AttachSink(w.gpuBack.Sink())
+	}
 	w.installHost()
 	w.attach()
 	w.SetTitle(title)
@@ -332,6 +351,7 @@ func (w *Window) Close() {
 		}
 	}
 	w.detach()
+	w.dropGPU()
 	if created {
 		w.canvas.Call("remove")
 	}
@@ -344,6 +364,7 @@ func (w *Window) Free() {
 		return
 	}
 	w.Close()
+	w.dropGPU()
 	w.mu.Lock()
 	if w.freed {
 		w.mu.Unlock()

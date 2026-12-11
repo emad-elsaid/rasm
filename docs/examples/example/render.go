@@ -10,12 +10,14 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
 // Run opens app, or renders it when BUI_DOCS_RENDER is set.
 func Run(app *ui.App, name string, w, h int) {
 	defer app.Close()
+	_ = host.SetRenderer("software") // docs keep the deterministic ImageData path
 	if os.Getenv("BUI_DOCS_RENDER") == "" {
 		_ = app.Run() // the example has no error UI
 		return

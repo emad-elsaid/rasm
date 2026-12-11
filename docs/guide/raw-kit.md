@@ -204,8 +204,8 @@ ctx.Render(src, 320, 200, true)
 src.DetachSink()
 ```
 
-GL and Vulkan are opt-in native presenters; both are pure Go and require
-`linux`:
+GL and Vulkan are native presenters chosen by the host plan; both are pure Go
+and require `linux`:
 
 ```go
 import (
@@ -235,11 +235,13 @@ attaching manually:
 ```bash
 BUI_GPU=gl go run ./cmd/uidemo
 BUI_GPU=vulkan go run ./cmd/uidemo
+BUI_GPU=software go run ./cmd/uidemo
 ```
 
-`win.SetGPU(true)` asks the same from code; `win.GPU()` reports the state. A
-window that already presents through a host must not have a second sink
-attached. `webgl.New(canvasID)` is the browser equivalent and needs
+`win.SetGPU(true)` asks the same from code (automatic unless a renderer is
+forced); `win.SetRenderer` forces one and `win.RendererName()` reports the
+attached renderer. A window that already presents through a host must not have
+a second sink attached. `webgl.New(canvasID)` is the browser equivalent and needs
 `GOOS=js GOARCH=wasm`. See [Renderers](/guide/renderers) for capabilities,
 configs and the parity rules.
 

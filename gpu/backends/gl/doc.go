@@ -41,9 +41,9 @@
 // to the window's back buffer with a full-screen quad (GLES2 has no
 // glBlitFramebuffer) and calls eglSwapBuffers, and Detach returns to the
 // offscreen target. ReadSurfacePixels blits and reads the window's back
-// buffer for hosts and live tests. kit/host/x11 drives this path when
-// BUI_GPU=gl or the window asked with SetGPU(true), and stays on the
-// software raster otherwise.
+// buffer for hosts and live tests. kit/host/x11 reaches this path in the
+// automatic renderer plan (after Vulkan); BUI_GPU=gl or SetRenderer("gl")
+// forces it, and software stays the fallback.
 //
 // # Context creation
 //

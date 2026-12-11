@@ -70,6 +70,9 @@ func (w *Window) point(e js.Value) (int, int) {
 
 // Present is gpu_raster.c's copy to the window: damaged rects only.
 func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {
+	if w.gpuBack != nil {
+		return // WebGL drew the frame from the sink
+	}
 	if r == nil {
 		r = w.raster
 	}

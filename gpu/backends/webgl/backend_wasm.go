@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"sync"
 	"syscall/js"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -184,6 +185,33 @@ func NewFromElement(el any) (*Backend, error) {
 		return nil, ErrNoCanvas
 	}
 	return newBackend(v, Config{})
+}
+
+// Available reports whether a detached canvas can create a WebGL context.
+func Available() bool {
+	availableOnce.Do(func() { availableResult = probeWebGL() })
+	return availableResult
+}
+
+var (
+	availableOnce   sync.Once
+	availableResult bool
+)
+
+func probeWebGL() bool {
+	var canvas js.Value
+	if doc := js.Global().Get("document"); doc.Truthy() {
+		canvas = doc.Call("createElement", "canvas")
+	} else if ctor := js.Global().Get("OffscreenCanvas"); ctor.Truthy() {
+		canvas = ctor.New(1, 1)
+	}
+	if !canvas.Truthy() {
+		return false
+	}
+	if canvas.Call("getContext", "webgl2").Truthy() {
+		return true
+	}
+	return canvas.Call("getContext", "webgl").Truthy()
 }
 
 func newBackend(el js.Value, cfg Config) (*Backend, error) {
