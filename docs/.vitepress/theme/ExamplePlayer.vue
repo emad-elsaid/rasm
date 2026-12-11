@@ -7,7 +7,6 @@ const props = defineProps({
   name: { type: String, required: true },
   caption: { type: String, default: '' },
   aspect: { type: String, default: '16 / 10' },
-  static: { type: Boolean, default: false },
 })
 
 const { site } = useData()
@@ -16,7 +15,6 @@ const state = ref('pending')
 const error = ref('')
 let observer = null
 
-const imageSrc = computed(() => `${site.value.base}examples/${props.name}.png`)
 const frameStyle = computed(() => ({ aspectRatio: props.aspect }))
 
 function fail(err) {
@@ -30,10 +28,6 @@ function start() {
 }
 
 onMounted(() => {
-  if (props.static) {
-    state.value = 'static'
-    return
-  }
   if (!supported()) {
     state.value = 'none'
     return
@@ -60,28 +54,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <figure class="rendered-image">
+  <figure class="example-player">
+    <p v-if="state === 'none'" class="example-error">This example needs WebAssembly.</p>
     <canvas
-      v-if="state !== 'none' && state !== 'static'"
+      v-else
       ref="canvasEl"
       class="example-canvas"
       :style="frameStyle"
       :aria-label="caption || `${name} example`"
     />
-    <template v-else>
-      <img
-        :src="imageSrc"
-        :alt="caption || name"
-        loading="lazy"
-        @error="(event) => event.target.remove()"
-      />
-      <p v-if="state === 'none'" class="example-note">
-        This browser cannot run WebAssembly, so the interactive example is
-        unavailable. The static render is shown instead.
-      </p>
-    </template>
     <p v-if="state === 'error'" class="example-error">
-      The interactive example failed to start: {{ error }}
+      This example failed to start: {{ error }}
     </p>
     <figcaption v-if="caption">{{ caption }}</figcaption>
   </figure>

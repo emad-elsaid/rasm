@@ -46,5 +46,5 @@ func main() {
 		Spacing: ui.Ptr(10),
 	}, row)
 	// #endregion data-views
-	example.Run(app, "data-views", 920, 340)
+	example.Run(app)
 }

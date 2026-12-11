@@ -6,6 +6,8 @@ package menus
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 

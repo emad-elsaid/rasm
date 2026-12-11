@@ -860,6 +860,8 @@ Kernel seams and names:
 - `Picker` is now an empty kernel var that `filebrowser` fills; `FileDialog` lives in `filebrowser`.
 - `builtin` blank-imports menus, colorpicker and filebrowser; `ui/menus`, `ui/popover`, `ui/views` and `cmd/{menudemo,colordemo,filedemo}` import them directly.
 
-Test-only sideways imports (the features build children by class name): picker and nodeedit tests import `menus` for the menu row helpers; colorpicker tests blank-import coloreditors, leaf, number, picker, text; filebrowser tests blank-import leaf, picker, text. No non-test feature imports another.
+Test-only sideways imports (the features build children by class name): picker and nodeedit tests import `menus` for the menu row helpers; colorpicker tests blank-import coloreditors, leaf, number, picker, text; filebrowser tests blank-import leaf, picker, text. Non-test exception (blank imports for class registration only): colorpicker -> leaf, number, text; filebrowser -> leaf, picker, text. No import cycle; a kit user importing only colorpicker or filebrowser gets working children without `builtin`.
 
 Stays in kit, why: screen/area/regions (the kernel's window model), media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class).
+
+- Wave 3 follow-up: importing `ui` alone is enough; each `ui` sub-package blank-imports the `kit/widgets/*` plugins it instantiates, and `builtin` remains the all-plugins bundle for apps using `kit` directly.

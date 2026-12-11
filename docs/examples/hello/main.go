@@ -19,5 +19,5 @@ func main() {
 		ui.Button("Click me", ui.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello
-	example.Run(app, "hello", 380, 170)
+	example.Run(app)
 }

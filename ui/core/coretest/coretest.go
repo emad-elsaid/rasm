@@ -4,7 +4,6 @@
 package coretest
 
 import (
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui/core"
 )

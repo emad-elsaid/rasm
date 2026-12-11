@@ -7,7 +7,6 @@ import (
 	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"

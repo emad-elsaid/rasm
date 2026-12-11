@@ -30,5 +30,5 @@ func main() {
 		At:    &[2]int{16, 42},
 	})
 	// #endregion menu-open
-	example.Run(app, "menu-open", 620, 260)
+	example.Run(app)
 }

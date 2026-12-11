@@ -5,9 +5,9 @@
 package core_test
 
 import (
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
 	"testing"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui/core"
 	"github.com/stretchr/testify/require"

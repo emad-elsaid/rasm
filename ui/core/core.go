@@ -110,7 +110,7 @@ func NewNode(o Opts, typ string) *kit.Node {
 		n = kit.NewNode(typ)
 	}
 	if n == nil {
-		panic(fmt.Sprintf("ui: class %q missing from registry: import github.com/emad-elsaid/bui-go/builtin or register the plugin", typ))
+		panic(fmt.Sprintf("ui: class %q missing from registry: register the plugin that provides it (kit/widgets/...)", typ))
 	}
 	return n
 }

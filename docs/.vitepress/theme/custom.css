@@ -6,17 +6,16 @@
   margin: 0;
 }
 
-.example .rendered-image {
+.example .example-player {
   margin: 0.75rem 0 0;
 }
 
-.rendered-image {
+.example-player {
   margin: 1.25rem 0 1.75rem;
   text-align: center;
 }
 
-.rendered-image img,
-.rendered-image canvas {
+.example-player canvas {
   display: block;
   max-width: 100%;
   margin: 0 auto;
@@ -26,23 +25,22 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
 }
 
-.rendered-image canvas {
+.example-player canvas {
   width: 100%;
 }
 
-.rendered-image .example-note,
-.rendered-image .example-error {
+.example-player .example-error {
   margin: 0.5rem auto 0;
   max-width: 60ch;
   color: var(--vp-c-text-2);
   font-size: 0.85rem;
 }
 
-.rendered-image .example-error {
+.example-player .example-error {
   color: var(--vp-c-danger-1);
 }
 
-.rendered-image figcaption {
+.example-player figcaption {
   margin-top: 0.5rem;
   color: var(--vp-c-text-2);
   font-size: 0.85rem;

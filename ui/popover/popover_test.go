@@ -10,7 +10,6 @@ import (
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )

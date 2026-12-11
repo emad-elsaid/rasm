@@ -45,5 +45,5 @@ func main() {
 		Spacing: ui.Ptr(8),
 	}, editor)
 	// #endregion node-editor
-	example.Run(app, "node-editor", 760, 340)
+	example.Run(app)
 }

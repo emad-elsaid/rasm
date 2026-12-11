@@ -56,5 +56,5 @@ func main() {
 		Spacing: ui.Ptr(6),
 	}, screen)
 	// #endregion screen
-	example.Run(app, "screen", 820, 420)
+	example.Run(app)
 }

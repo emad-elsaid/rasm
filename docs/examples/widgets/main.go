@@ -37,5 +37,5 @@ func main() {
 		),
 	)
 	// #endregion widgets
-	example.Run(app, "widgets", 620, 360)
+	example.Run(app)
 }

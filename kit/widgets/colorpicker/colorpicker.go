@@ -8,6 +8,9 @@
 package colorpicker
 
 import (
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"math"
 
 	"github.com/emad-elsaid/bui-go/kit"

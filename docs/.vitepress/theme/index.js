@@ -1,10 +1,10 @@
 import DefaultTheme from 'vitepress/theme'
-import RenderedImage from './RenderedImage.vue'
+import ExamplePlayer from './ExamplePlayer.vue'
 import './custom.css'
 
 export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
-    app.component('RenderedImage', RenderedImage)
+    app.component('ExamplePlayer', ExamplePlayer)
   },
 }

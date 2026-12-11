@@ -45,5 +45,5 @@ func main() {
 		ui.Row(ui.StackOpts{}, left, right),
 	)
 	// #endregion editors
-	example.Run(app, "editors", 900, 430)
+	example.Run(app)
 }

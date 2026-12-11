@@ -7,6 +7,7 @@ package nodes
 
 import (
 	"fmt"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 	"strconv"
 	"strings"
 

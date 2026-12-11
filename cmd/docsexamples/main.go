@@ -1,8 +1,8 @@
 // Command docsexamples builds the assets behind the "::: example" blocks.
 //
-// By default it compiles docs/examples/<name> to
+// It compiles docs/examples/<name> to
 // docs/public/examples/<name>.wasm with GOOS=js GOARCH=wasm and copies the
-// toolchain's wasm_exec.js beside it. -png renders static PNGs instead.
+// toolchain's wasm_exec.js beside it.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
@@ -19,14 +19,7 @@ import (
 
 func main() {
 	only := flag.String("only", "", "build one example by name")
-	wasm := flag.Bool("wasm", true, "build interactive wasm players (default)")
-	png := flag.Bool("png", false, "render PNGs instead of wasm players")
 	flag.Parse()
-
-	if !*wasm && !*png {
-		fmt.Fprintln(os.Stderr, "docsexamples: nothing to build: pass -wasm (default) or -png")
-		os.Exit(2)
-	}
 
 	root, err := moduleRoot()
 	if err != nil {
@@ -38,12 +31,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if *png {
-		err = renderPNG(root, names)
-	} else {
-		err = buildWasm(root, names)
-	}
-	if err != nil {
+	if err := buildWasm(root, names); err != nil {
 		fmt.Fprintln(os.Stderr, "docsexamples:", err)
 		os.Exit(1)
 	}
@@ -100,22 +88,6 @@ func buildWasm(root string, names []string) error {
 			return fmt.Errorf("%s: wasm build failed (is the wasm host complete?): %w", name, err)
 		}
 		fmt.Println("built docs/public/examples/" + name + ".wasm")
-	}
-	return nil
-}
-
-// renderPNG runs each example headless and writes its PNG the old way.
-func renderPNG(root string, names []string) error {
-	for _, name := range names {
-		cmd := exec.Command("go", "run", "./docs/examples/"+name)
-		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "BUI_DOCS_RENDER=1")
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		fmt.Println("rendered", name)
 	}
 	return nil
 }

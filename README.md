@@ -24,10 +24,8 @@ npm run dev
 The site is built with VitePress and deployed from `docs/.vitepress/dist`.
 Each `::: example` block embeds a live canvas that runs
 `docs/public/examples/<name>.wasm`, loaded lazily when it nears the viewport.
-Build the wasm modules and copy the toolchain's `wasm_exec.js` with
-`npm run examples` (needs Go) before `npm run build`; `npm run examples:png`
-still renders the static `docs/public/examples/<name>.png` fallbacks. Every
-started example keeps its own Go runtime and heap for the life of the page
+`npm run build` builds the wasm modules first (needs Go); `npm run examples`
+does only that step. Every started example keeps its own Go runtime and heap for the life of the page
 (tens of MB each), which is why the canvases only start on approach.
 
 ## Why
@@ -47,7 +45,7 @@ per-context renderers instead of global draw state, typed events, typed
 properties, a `Behaviour` interface instead of the class vtable, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). The physical architecture is split: `ui/core` plus widget packages,
-kernel widget plugins wired through `builtin`, X11/Wayland/WASM hosts behind one
+kernel widget plugins (each `ui` package imports the ones it needs; `builtin` bundles all for direct kit use), X11/Wayland/WASM hosts behind one
 factory, and software/WebGL/native GL/Vulkan presenters over `gpu.Sink` (software
 remains the pixel reference; Vulkan on Wayland is blocked by the pure-Go client).
 Known deviations live in [ARCHITECTURE.md](ARCHITECTURE.md).

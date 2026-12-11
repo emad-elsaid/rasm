@@ -26,5 +26,5 @@ func main() {
 		ui.Panel("Settings", ui.PanelOpts{}, form),
 	)
 	// #endregion layout
-	example.Run(app, "layout", 480, 250)
+	example.Run(app)
 }

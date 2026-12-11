@@ -27,7 +27,7 @@ Most demos accept:
 
 ```bash
 -timeout 4s     # run for four seconds; 0 waits for the window to close
--dump out.png   # write the rendered frame
+-dump out.png   # write the rendered frame (cmd demos)
 -tab 7          # showcase: start on the Motion tab
 -dump-tabs dir  # showcase: render every tab headlessly
 ```
@@ -55,13 +55,13 @@ go run ./cmd/demo -mode ui -timeout 2s -dump /tmp/ui.png
 Open the PNG and compare it with the widget checks printed on stdout. The
 `cmd/*` source is also the best place to copy accurate option combinations.
 
-## Rendered examples
+## Interactive examples
 
-Some guide pages show a highlighted code block followed by its rendered image.
-The code is a real program under `docs/examples/<name>/main.go`; the image is
-`docs/public/examples/<name>.png`. The directive imports a `// #region <name>`
-block from that file, so the page shows only the usage code, not the whole
-program.
+Some guide pages show a highlighted code block followed by a live player. The
+code is a real program under `docs/examples/<name>/main.go`, compiled to
+WebAssembly. The directive imports a `// #region <name>` block from that file,
+so the page shows only the usage code, not the whole program. Browsers without
+WebAssembly see a short notice instead.
 
 Add one:
 
@@ -86,16 +86,11 @@ func main() {
 The `example` helper already blank-imports `builtin`; do not import it again in
 the example.
 
-2. Build the interactive player, or render just the PNG:
+2. Build the player (`npm run build` does this for every example):
 
 ```bash
-go run ./cmd/docsexamples -only name        # docs/public/examples/name.wasm
-go run ./cmd/docsexamples -only name -png   # docs/public/examples/name.png
+go run ./cmd/docsexamples -only name   # docs/public/examples/name.wasm
 ```
-
-`npm run examples` builds every wasm player; `npm run examples:png`
-regenerates every PNG. `npm run build` only bundles the files that already
-exist in `docs/public/examples/`.
 
 3. Add the directive to a page:
 
@@ -104,21 +99,6 @@ exist in `docs/public/examples/`.
 :::
 ```
 
-For an example that cannot work in the browser (host-only filesystem access,
-for instance), add `static` to show the committed PNG and skip the wasm player:
-
-```md
-::: example file-browser static
-:::
-```
-
-4. Build the docs and check the image:
-
-```bash
-npm run build
-```
-
-`example.Show` wraps the children in a padded app. `example.Run` runs or renders
-an app you built yourself. Both open the window when you run the program
-directly, and render the PNG when `BUI_DOCS_RENDER` is set. Images are
-committed, so regenerate them whenever an example changes.
+`example.Show` wraps the children in a padded app. `example.Run` runs an app
+you built yourself. The `.wasm` files and `wasm_exec.js` are generated and
+git-ignored.
