@@ -28,9 +28,6 @@ func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
 				win.bufs[i].busy = false
 			}
 		}
-		win.mu.Lock()
-		win.renderPending = true // a render that waited for a free buffer
-		win.mu.Unlock()
 	})
 }
 
