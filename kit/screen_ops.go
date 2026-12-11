@@ -1056,7 +1056,7 @@ func areaMenuItems(areaNode *Node, items []MenuItem, touch bool) []MenuItem {
 func areaTouchMenu(screenNode *Node, areaNode *Node, wx, wy int) {
 	items := areaMenuItems(areaNode, nil, true)
 	ctx := screenNode.Ctx()
-	if ctx != nil && len(items) > 0 {
+	if ctx != nil && ContextMenuOpener != nil && len(items) > 0 {
 		ContextMenuOpener(ctx, areaNode, items, "Area Options", "", wx, wy)
 	}
 }
