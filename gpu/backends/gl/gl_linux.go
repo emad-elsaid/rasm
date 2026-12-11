@@ -11,6 +11,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 // GL constants, from GLES2/gl2.h and gl2ext.h.
@@ -53,31 +55,6 @@ const (
 	glRendererString     = 0x1F01
 	glShaderInfoLogLimit = 4096
 )
-
-// The shader pair is GLSL 100, byte for byte the pair the WebGL presenter
-// compiles, so both backends rasterize the same vertices the same way.
-const vertexShaderSrc = `
-attribute vec2 a_pos;
-attribute vec4 a_col;
-attribute vec2 a_uv;
-uniform vec2 u_view;
-varying vec4 v_col;
-varying vec2 v_uv;
-void main() {
-	v_col = a_col;
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos.x / u_view.x * 2.0 - 1.0,
-		1.0 - a_pos.y / u_view.y * 2.0, 0.0, 1.0);
-}`
-
-const fragmentShaderSrc = `
-precision mediump float;
-uniform sampler2D u_tex;
-varying vec4 v_col;
-varying vec2 v_uv;
-void main() {
-	gl_FragColor = v_col * texture2D(u_tex, v_uv);
-}`
 
 // glAPI is the dynamically bound GLES2 surface.
 type glAPI struct {
@@ -254,11 +231,11 @@ func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 
 // buildProgram links the GLSL 100 pair.
 func (g *glAPI) buildProgram() (uint32, error) {
-	vs, err := g.compileStage(glVertexShader, vertexShaderSrc)
+	vs, err := g.compileStage(glVertexShader, frame.VertexShaderES)
 	if err != nil {
 		return 0, err
 	}
-	fs, err := g.compileStage(glFragmentShader, fragmentShaderSrc)
+	fs, err := g.compileStage(glFragmentShader, frame.FragmentShaderES)
 	if err != nil {
 		g.deleteShader(vs)
 		return 0, err
@@ -297,5 +274,5 @@ func (g *glAPI) infoLog(read func(buf []byte, n *int32)) string {
 
 // glString reads a zero-terminated GL string.
 func (g *glAPI) glString(name uint32) string {
-	return cString(g.getString(name))
+	return frame.CString(g.getString(name))
 }

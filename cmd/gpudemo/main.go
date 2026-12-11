@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -25,12 +27,6 @@ const (
 	W, H = 480, 360
 )
 
-func label(text string) *kit.Node {
-	n := kit.NewNode("label")
-	n.Text = text
-	return n
-}
-
 // buildScene is the kitdemo tree: panels, tabs, scroll, leaf widgets,
 // number/slider/text/dropdown/swatch and a scrollbar.
 func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit.Node) {
@@ -40,14 +36,14 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	p1 = kit.NewNode("panel")
 	p1.Text = "First Panel"
 	body := p1.Ext.(*kit.Node)
-	body.Add(label("A label in the first panel"))
+	body.Add(demoutil.Label("A label in the first panel"))
 
 	tabs = kit.NewNode("tabs")
 	tabs.Items.V = []string{"Tab A", "Tab B"}
 	pageA := kit.NewNode("column")
-	pageA.Add(label("page A content"))
+	pageA.Add(demoutil.Label("page A content"))
 	pageB := kit.NewNode("column")
-	pageB.Add(label("page B content"))
+	pageB.Add(demoutil.Label("page B content"))
 	tabs.Add(pageA)
 	tabs.Add(pageB)
 	body.Add(tabs)
@@ -56,7 +52,7 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	sc.Rows = 3
 	tall := kit.NewNode("column")
 	for i := 0; i < 6; i++ {
-		tall.Add(label(fmt.Sprintf("scroll row %d", i+1)))
+		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
 	}
 	sc.Add(tall)
 	body.Add(sc)
@@ -121,7 +117,7 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	p2 := kit.NewNode("panel")
 	p2.Text = "Collapsed"
 	p2.Flags |= kit.NFCollapsed
-	p2.Ext.(*kit.Node).Add(label("hidden body"))
+	p2.Ext.(*kit.Node).Add(demoutil.Label("hidden body"))
 	root.Add(p2)
 
 	sb := kit.NewNode("scrollbar")

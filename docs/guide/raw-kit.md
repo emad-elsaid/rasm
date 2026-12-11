@@ -168,7 +168,7 @@ r.RoundRect(20, 20, 120, 28, 4, [4]float32{0.2, 0.5, 0.9, 1})
 r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
 ```
 
-`cmd/demo` and `cmd/widgetgallery` show the primitive set: rectangles, circles,
+`cmd/demo` shows the primitive set: rectangles, circles,
 polygons, gradients, images, text, meshes and the widget base shapes.
 
 Images decode with `gpu.LoadFile` (path) or `gpu.Decode` (bytes), then draw
@@ -233,9 +233,9 @@ path (X11, or the Wayland readback), let the host own the presenter instead of
 attaching manually:
 
 ```bash
-BUI_GPU=gl go run ./cmd/uidemo
-BUI_GPU=vulkan go run ./cmd/uidemo
-BUI_GPU=software go run ./cmd/uidemo
+BUI_GPU=gl go run ./cmd/demo -mode ui
+BUI_GPU=vulkan go run ./cmd/demo -mode ui
+BUI_GPU=software go run ./cmd/demo -mode ui
 ```
 
 `win.SetGPU(true)` asks the same from code (automatic unless a renderer is

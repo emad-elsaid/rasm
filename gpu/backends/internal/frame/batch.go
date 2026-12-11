@@ -1,0 +1,379 @@
+// Frame assembly behind the presenter: Sink calls become one interleaved
+// vertex buffer plus draw ranges. Pure Go, so batching, scissor handling and
+// the geometry expansions are testable without a browser. A native GL host
+// (Phase F, later) can consume the same frame.
+//
+// Vertex layout per vertex: x, y, r, g, b, a, u, v. Positions are pixels,
+// y down; colors are premultiplied by alpha; UVs are normalized.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package frame
+
+import (
+	"encoding/binary"
+	"math"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+)
+
+const (
+	vertexFloats = 8
+	VertexBytes  = vertexFloats * 4
+
+	// Byte offsets of the position, color and UV attributes in a vertex.
+	PosOffset = 0
+	ColOffset = 8
+	UVOffset  = 24
+
+	// BlankTexture is Draw.Texture for the 1x1 white texture: solid
+	// triangles still sample, so the fragment shader has no branch.
+	BlankTexture = -1
+)
+
+// DrawKind is the operation of a Draw range.
+type DrawKind uint8
+
+const (
+	// DrawTriangles draws Count vertices from the frame buffer.
+	DrawTriangles DrawKind = iota + 1
+	// DrawClear clears Scope with Color, ignoring blending.
+	DrawClear
+)
+
+// Draw is one GL operation.
+type Draw struct {
+	Kind    DrawKind
+	First   int        // first vertex of the range
+	Count   int        // vertices in the range, a multiple of 3
+	Texture int        // texture slot, or BlankTexture
+	Scissor [4]int     // x, y, w, h; w/h <= 0 means no clip
+	Color   [4]float32 // DrawClear: premultiplied clear color
+}
+
+// Builder accumulates the primitive stream of one frame.
+type Builder struct {
+	w, h    int
+	data    []byte
+	draws   []Draw
+	scissor [4]int
+	clipped bool
+	family  string
+	flags   int
+	sink    gpu.Sink
+}
+
+// Begin starts a frame of w x h pixels and resets the clip.
+func (b *Builder) Begin(w, h int) {
+	b.w, b.h = max(w, 0), max(h, 0)
+	b.data = b.data[:0]
+	b.draws = b.draws[:0]
+	b.scissor, b.clipped = [4]int{}, false
+}
+
+// Width returns the frame width of the current (or last) frame.
+func (b *Builder) Width() int { return b.w }
+
+// Height returns the frame height of the current (or last) frame.
+func (b *Builder) Height() int { return b.h }
+
+// Data returns the interleaved vertex bytes of the frame. The slice is only
+// valid until the next Begin; the presenter uploads it in place.
+func (b *Builder) Data() []byte { return b.data }
+
+// Draws returns the draw ranges of the frame, in stream order.
+func (b *Builder) Draws() []Draw { return b.draws }
+
+// FontFamily returns the last family set through the Font callback.
+func (b *Builder) FontFamily() string { return b.family }
+
+// FontFlags returns the last flags set through the Font callback.
+func (b *Builder) FontFlags() int { return b.flags }
+
+// SetFont records the sink's Font state. Text drawing reads it.
+func (b *Builder) SetFont(family string, flags int) {
+	b.family = family
+	b.flags = flags & (gpu.FontBold | gpu.FontItalic)
+}
+
+// Scissor sets the clip; w/h <= 0 removes it.
+func (b *Builder) Scissor(x, y, w, h int) {
+	if w <= 0 || h <= 0 {
+		b.scissor, b.clipped = [4]int{}, false
+		return
+	}
+	b.scissor, b.clipped = [4]int{x, y, w, h}, true
+}
+
+// Clear records a replace-style rectangle clear, clipped to the scissor.
+func (b *Builder) Clear(x, y, w, h int, rgba [4]float32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	r := [4]int{x, y, w, h}
+	if b.clipped {
+		r = intersect(r, b.scissor)
+		if r[2] <= 0 || r[3] <= 0 {
+			return
+		}
+	}
+	b.draws = append(b.draws, Draw{
+		Kind: DrawClear, Texture: BlankTexture, Scissor: r, Color: premul(rgba),
+	})
+}
+
+// Triangles appends one triangle list with per-vertex colors.
+func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
+	n := min(len(co), len(colors))
+	n -= n % 3
+	if n < 3 {
+		return
+	}
+	d := b.draw(DrawTriangles, BlankTexture)
+	for i := 0; i < n; i++ {
+		b.vertex(co[i][0], co[i][1], 0, 0, colors[i])
+	}
+	d.Count += n
+}
+
+// Mesh appends an indexed triangle list with per-vertex UVs and colors.
+// tex is a texture slot (BlankTexture for vertex colors only); positions
+// are translated by ox, oy. The caller applies nearest sampling when it
+// creates the texture.
+func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float32) {
+	n := len(idx) - len(idx)%3
+	if len(vtx) == 0 || n < 3 {
+		return
+	}
+	d := b.draw(DrawTriangles, tex)
+	added := 0
+	for i := 0; i+2 < n; i += 3 {
+		a, c, e := int(idx[i]), int(idx[i+1]), int(idx[i+2])
+		if a >= len(vtx) || c >= len(vtx) || e >= len(vtx) {
+			continue
+		}
+		for _, k := range [3]int{a, c, e} {
+			v := vtx[k]
+			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colUnpack(v.Col))
+			added++
+		}
+	}
+	d.Count += added
+}
+
+// colUnpack unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
+func colUnpack(c uint32) [4]float32 {
+	return [4]float32{
+		float32(c&0xFF) * (1.0 / 255.0),
+		float32((c>>8)&0xFF) * (1.0 / 255.0),
+		float32((c>>16)&0xFF) * (1.0 / 255.0),
+		float32(c>>24) * (1.0 / 255.0),
+	}
+}
+
+// Lines expands each endpoint pair into a 1px quad: the sink carries no
+// line width, and the stream already made thicker lines triangles.
+func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
+	n := min(len(co), len(colors))
+	for i := 0; i+1 < n; i += 2 {
+		b.line(co[i], co[i+1], colors[i])
+	}
+}
+
+// lineHalf is half a pixel: the quad is one pixel wide.
+const lineHalf = 0.5
+
+func (b *Builder) line(p, q [2]float32, c [4]float32) {
+	dx, dy := float64(q[0]-p[0]), float64(q[1]-p[1])
+	l := math.Hypot(dx, dy)
+	if !(l > 0) {
+		return
+	}
+	nx := float32(-dy / l * lineHalf)
+	ny := float32(dx / l * lineHalf)
+	d := b.draw(DrawTriangles, BlankTexture)
+	a := [2]float32{p[0] - nx, p[1] - ny}
+	bv := [2]float32{q[0] - nx, q[1] - ny}
+	cv := [2]float32{q[0] + nx, q[1] + ny}
+	dv := [2]float32{p[0] + nx, p[1] + ny}
+	for _, v := range [6][2]float32{a, bv, cv, a, cv, dv} {
+		b.vertex(v[0], v[1], 0, 0, c)
+	}
+	d.Count += 6
+}
+
+// pointSegs is the polygon side count of a point disc.
+func pointSegs(rad float32) int {
+	return clampi(int(math.Ceil(float64(rad)*6)), 12, 64)
+}
+
+// Points expands each coordinate into a disc of radius max(size/2, 0.5),
+// matching Raster.Points.
+func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
+	n := min(len(co), len(colors))
+	if n == 0 {
+		return
+	}
+	rad := max(size*0.5, 0.5)
+	segs := pointSegs(rad)
+	d := b.draw(DrawTriangles, BlankTexture)
+	for i := 0; i < n; i++ {
+		cx, cy := co[i][0], co[i][1]
+		for s := 0; s < segs; s++ {
+			a := 2 * math.Pi * float64(s) / float64(segs)
+			e := 2 * math.Pi * float64(s+1) / float64(segs)
+			b.vertex(cx, cy, 0, 0, colors[i])
+			b.vertex(cx+rad*float32(math.Cos(a)), cy+rad*float32(math.Sin(a)), 0, 0, colors[i])
+			b.vertex(cx+rad*float32(math.Cos(e)), cy+rad*float32(math.Sin(e)), 0, 0, colors[i])
+		}
+	}
+	d.Count += segs * 3 * n
+}
+
+// TexturedQuad appends a textured quad: box is x, y, w, h in pixels, uv is
+// u0, v0, u1, v1, color is straight RGBA, tex a texture slot.
+func (b *Builder) TexturedQuad(box [4]float32, uv [4]float32, color [4]float32, tex int) {
+	if box[2] == 0 || box[3] == 0 {
+		return
+	}
+	x, y, w, h := box[0], box[1], box[2], box[3]
+	u0, v0, u1, v1 := uv[0], uv[1], uv[2], uv[3]
+	d := b.draw(DrawTriangles, tex)
+	b.vertex(x, y, u0, v0, color)
+	b.vertex(x+w, y, u1, v0, color)
+	b.vertex(x+w, y+h, u1, v1, color)
+	b.vertex(x, y, u0, v0, color)
+	b.vertex(x+w, y+h, u1, v1, color)
+	b.vertex(x, y+h, u0, v1, color)
+	d.Count += 6
+}
+
+// draw returns the range new geometry extends: the last one when the state
+// matches, so consecutive sink calls share a draw.
+func (b *Builder) draw(kind DrawKind, tex int) *Draw {
+	if n := len(b.draws); n > 0 {
+		d := &b.draws[n-1]
+		if d.Kind == kind && d.Kind == DrawTriangles && d.Texture == tex &&
+			d.Scissor == b.scissor {
+			return d
+		}
+	}
+	b.draws = append(b.draws, Draw{
+		Kind: kind, First: len(b.data) / VertexBytes,
+		Texture: tex, Scissor: b.scissor,
+	})
+	return &b.draws[len(b.draws)-1]
+}
+
+func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
+	p := premul(c)
+	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
+	var raw [VertexBytes]byte
+	for i := range vals {
+		binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(vals[i]))
+	}
+	b.data = append(b.data, raw[:]...)
+}
+
+// Sink returns the callbacks to install with gpu.Raster.AttachSink. Image
+// and Text stay nil: a presenter that can draw them owns those two
+// callbacks, and the stream keeps its documented fallbacks otherwise.
+func (b *Builder) Sink() *gpu.Sink {
+	if b.sink.BeginFrame == nil {
+		b.sink = gpu.Sink{
+			BeginFrame: b.Begin,
+			Scissor:    b.Scissor,
+			ClearRect:  b.Clear,
+			Triangles:  b.Triangles,
+			Lines:      b.Lines,
+			Points:     b.Points,
+			Font:       b.SetFont,
+		}
+	}
+	return &b.sink
+}
+
+// premul converts straight RGBA to premultiplied and clamps to 0..1.
+func premul(c [4]float32) [4]float32 {
+	a := clamp01(c[3])
+	return [4]float32{clamp01(c[0]) * a, clamp01(c[1]) * a, clamp01(c[2]) * a, a}
+}
+
+func clamp01(v float32) float32 { return min(max(v, 0), 1) }
+
+// PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in
+// premultiplied form, what the presenters' blend equation expects. Mesh
+// textures are authored straight like the software raster samples them.
+func PremultiplyRGBA(src []byte) []byte {
+	out := make([]byte, len(src)/4*4)
+	for i := 0; i+3 < len(src); i += 4 {
+		a := uint32(src[i+3])
+		out[i+0] = byte((uint32(src[i+0])*a + 127) / 255)
+		out[i+1] = byte((uint32(src[i+1])*a + 127) / 255)
+		out[i+2] = byte((uint32(src[i+2])*a + 127) / 255)
+		out[i+3] = src[i+3]
+	}
+	return out
+}
+
+func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+
+// intersect returns the overlap of two rects; a zero w/h means no overlap.
+func intersect(a, c [4]int) [4]int {
+	x0, y0 := max(a[0], c[0]), max(a[1], c[1])
+	x1 := min(a[0]+a[2], c[0]+c[2])
+	y1 := min(a[1]+a[3], c[1]+c[3])
+	return [4]int{x0, y0, max(0, x1-x0), max(0, y1-y0)}
+}
+
+// ImageUV maps a source pixel rect of a w x h pixmap to normalized texture
+// coordinates; a nil or empty rect is the whole image.
+func ImageUV(w, h int, src *[4]float32) [4]float32 {
+	whole := [4]float32{0, 0, 1, 1}
+	if w <= 0 || h <= 0 || src == nil {
+		return whole
+	}
+	sx := min(max(src[0], 0), float32(w))
+	sy := min(max(src[1], 0), float32(h))
+	sw := min(max(src[2], 0), float32(w)-sx)
+	sh := min(max(src[3], 0), float32(h)-sy)
+	if sw <= 0 || sh <= 0 {
+		return whole
+	}
+	return [4]float32{
+		sx / float32(w), sy / float32(h),
+		(sx + sw) / float32(w), (sy + sh) / float32(h),
+	}
+}
+
+// PixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
+// converting NV12 on the CPU exactly as drawing does. Nil means the pixmap
+// has no usable pixels.
+func PixmapRGBA(img *gpu.Pixmap) []byte {
+	if img == nil || img.W <= 0 || img.H <= 0 {
+		return nil
+	}
+	n := img.W * img.H
+	if img.Format == gpu.PixmapARGB {
+		if len(img.PX) < n {
+			return nil
+		}
+	} else if len(img.NV12) < n*3/2 {
+		return nil
+	}
+	words := make([]uint32, n)
+	gpu.PixmapRead(img, 0, img.H, words)
+	out := make([]byte, n*4)
+	for i, v := range words {
+		out[4*i+0] = byte(v >> 16)
+		out[4*i+1] = byte(v >> 8)
+		out[4*i+2] = byte(v)
+		out[4*i+3] = byte(v >> 24)
+	}
+	return out
+}
+
+// Capabilities is what the presenter consumes; text depends on the host
+// text path, everything else is unconditional.
+func Capabilities(text bool) gpu.Capabilities {
+	return gpu.Capabilities{Text: text, Images: true, Lines: true, Points: true, Triangles: true}
+}

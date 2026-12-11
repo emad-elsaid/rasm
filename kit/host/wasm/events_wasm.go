@@ -400,7 +400,7 @@ func (w *Window) onPaste(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	w.mu.Lock()
-	w.clipText, w.clipHave = text, true
+	w.clipText, w.clipHave = clipIn(text), true
 	w.mu.Unlock()
 	w.postEvent(inputEvent{kind: evPaste})
 	return nil

@@ -5,17 +5,12 @@
 package ui
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
-
-func bind(root *kit.Node) *kit.Context {
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	return ctx
-}
 
 func TestStackMapping(t *testing.T) {
 	a, b := Label("a", LabelOpts{}), Label("b", LabelOpts{})
@@ -154,7 +149,7 @@ func TestLabelAndTextMapping(t *testing.T) {
 
 func TestTextCallbacksThroughBind(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 
 	var gotText string
 	tf := TextField("", "", TextOpts{OnChange: func(s string) { gotText = s }})
@@ -173,7 +168,7 @@ func TestTextCallbacksThroughBind(t *testing.T) {
 
 func TestNumberAndBooleanCallbacks(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 
 	numberEvents, lastNumber := 0, -1.0
 	num := NumberField("Count", 5, NumberOpts{
@@ -250,7 +245,7 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 
 func TestButtonClick(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	clicks := 0
 	btn := Button("Run", ButtonOpts{Icon: "PLAY", OnClick: func() { clicks++ }})
 	root.Add(btn)
@@ -295,7 +290,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 0, tabs.Current)
 
 	root := Column(StackOpts{}, tabs)
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	ctx.Configure(400, 300)
 	x := tabs.X + int(kit.NewRenderer().TextWidth("One", false)) + 2*kit.Unit() + 2 + 3
 	ctx.Press(x, tabs.Y+3, 0)
@@ -320,7 +315,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Same(t, hdr, p.Kids[1])
 
 	root2 := Column(StackOpts{}, p)
-	ctx2 := bind(root2)
+	ctx2 := coretest.Bind(root2)
 	ctx2.Configure(400, 300)
 	ctx2.Press(p.X+5, p.Y+5, 0)
 	ctx2.Release(p.X+5, p.Y+5, 0)
@@ -332,7 +327,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 		Label("a", LabelOpts{}))
 	p2 := Panel("Two", PanelOpts{}, Label("b", LabelOpts{}))
 	orderRoot := Column(StackOpts{}, p1, p2)
-	ctxOrder := bind(orderRoot)
+	ctxOrder := coretest.Bind(orderRoot)
 	ctxOrder.Configure(300, 300)
 	gx := p1.X + p1.W - 3
 	gy := p1.Y + 5
@@ -355,7 +350,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 		Label("pin", LabelOpts{}))
 	other := Panel("Other", PanelOpts{Category: "Two"}, Label("other", LabelOpts{}))
 	pinSide := Sidebar([]*kit.Node{pinPanel, other}, SidebarOpts{})
-	ctxPin := bind(pinSide)
+	ctxPin := coretest.Bind(pinSide)
 	ctxPin.Configure(240, 300)
 	ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
 	ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
@@ -379,7 +374,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 0, sb.Current)
 	sb.SetValueInitial(1) // restore for the tab click below
 
-	ctxSide := bind(sb)
+	ctxSide := coretest.Bind(sb)
 	ctxSide.Configure(240, 300)
 	ctxSide.Press(sb.X+sb.W-10, sb.Y+10, 0)
 	ctxSide.Release(sb.X+sb.W-10, sb.Y+10, 0)
@@ -414,7 +409,7 @@ func TestSwatchAndMeter(t *testing.T) {
 	require.Zero(t, sw.Flags&kit.NFAlpha)
 
 	root := Column(StackOpts{}, sw)
-	_ = bind(root)
+	_ = coretest.Bind(root)
 	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
 	require.InDelta(t, 0.1, got[0], 1e-6)
 	require.InDelta(t, 0.2, got[1], 1e-6)
@@ -489,7 +484,7 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	require.Empty(t, vf.Desc)
 
 	root := Column(StackOpts{}, vf)
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	_ = ctx
 	block.Kids[0].SetValue(4)
 	require.Equal(t, []float64{4, 2, 3}, gotVec)

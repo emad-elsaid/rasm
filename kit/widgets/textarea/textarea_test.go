@@ -208,7 +208,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	TextareaSee(ta, TextareaCaret(ta))
 	require.Equal(t, taData(ta).nlines-vis, taData(ta).scroll)
 
-	first, visible, total := taView(ta, 0)
+	first, visible, total := textareaBehaviour{}.View(ta, 0)
 	require.Equal(t, taData(ta).nlines-vis, first)
 	require.Equal(t, vis, visible)
 	require.Equal(t, taData(ta).nlines, total)
@@ -232,7 +232,7 @@ func TestTextareaWrapping(t *testing.T) {
 	for i := 1; i < len(tf.lines); i++ {
 		require.Greater(t, tf.lines[i], tf.lines[i-1])
 	}
-	_, _, total := taView(ta, 0)
+	_, _, total := textareaBehaviour{}.View(ta, 0)
 	require.Equal(t, tf.nlines, total)
 }
 

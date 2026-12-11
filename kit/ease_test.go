@@ -5,6 +5,8 @@ package kit
 
 import (
 	"math"
+	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -187,4 +189,34 @@ func TestEaseExitInvalidatesTables(t *testing.T) {
 	require.InDelta(t, 0.5, EaseEval(&e, 0.5), 1e-6)
 	AnimExit()
 	require.Equal(t, float32(0.5), EaseEval(&e, 0.5), "a table from before AnimExit reads as none")
+}
+
+func TestEaseConcurrentRegisterAndEval(t *testing.T) {
+	var wg sync.WaitGroup
+	for g := 0; g < 4; g++ {
+		wg.Add(2)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				e := EaseBezier(float32(i%10)/10, 0.2, 0.7, float32(g))
+				var p Ease
+				EasePoints([][2]float32{{0, 0}, {float32(i%7+1) / 8, 0.5}, {1, 1}}, &p)
+				EaseRegister("race"+strconv.Itoa(g), &e)
+				EaseParse("race"+strconv.Itoa(g), &p)
+			}
+		}(g)
+		go func() {
+			defer wg.Done()
+			e := EaseBezier(0.25, 0.1, 0.25, 1)
+			for i := 0; i < 2000; i++ {
+				EaseEval(&e, float32(i%100)/100)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestPoolAddRejectsShortTables(t *testing.T) {
+	id, _ := poolAdd([]float32{0, 0}, nil)
+	require.Zero(t, id)
 }

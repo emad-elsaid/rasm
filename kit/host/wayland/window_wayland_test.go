@@ -293,9 +293,10 @@ func TestWMGetValues(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestCursorNamesCoverKit(t *testing.T) {
+func TestCursorShapesCoverKit(t *testing.T) {
 	for i := kit.CursorDefault; i <= kit.CursorProgress; i++ {
-		require.NotEmpty(t, cursorNames[i], "cursor %d", i)
+		_, ok := cursorShapes[i]
+		require.True(t, ok, "cursor %d", i)
 	}
 }
 

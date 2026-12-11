@@ -159,3 +159,13 @@ func TestImageCacheNotify(t *testing.T) {
 	require.Equal(t, 1, ImageStats().Decoded)
 	SetImageNotify(nil, nil)
 }
+
+func TestContextFreeForgetsImageWaiters(t *testing.T) {
+	ctx := NewContext(NewNode("column"))
+	src := imageSourceGet("nowhere.png")
+	require.NotNil(t, src)
+	src.waiters = map[*Context]imageWaiter{ctx: {rect: Rect{0, 0, 4, 4}}}
+	ctx.Free()
+	_, ok := src.waiters[ctx]
+	require.False(t, ok, "bk_image_forget_context drops the ctx")
+}

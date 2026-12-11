@@ -14,18 +14,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
-
-func label(text string) *kit.Node {
-	n := kit.NewNode("label")
-	n.Text = text
-	n.Align = kit.AlignCenter
-	return n
-}
 
 type scene struct {
 	screen  *kit.Node
@@ -85,14 +80,14 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = label("Status: ready")
+	s.footer = demoutil.Label("Status: ready")
 	kit.RegionSetName(s.footer, "footer")
 	kit.RegionSetSide(s.footer, "bottom")
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
 	kit.RegionSetHidden(s.footer, true)
-	s.mainL = label("3D Viewport")
+	s.mainL = demoutil.Label("3D Viewport")
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -103,15 +98,15 @@ func buildScene() *scene {
 		log.Fatal("cannot add the sidebar")
 	}
 	item := panel("Transform", "Item")
-	item.Ext.(*kit.Node).Add(label("Location"))
-	item.Ext.(*kit.Node).Add(label("Rotation"))
-	item.Ext.(*kit.Node).Add(label("Scale"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Location"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Rotation"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Scale"))
 	tool := panel("Snap", "Tool")
-	tool.Ext.(*kit.Node).Add(label("Increment"))
-	tool.Ext.(*kit.Node).Add(label("Absolute Grid"))
+	tool.Ext.(*kit.Node).Add(demoutil.Label("Increment"))
+	tool.Ext.(*kit.Node).Add(demoutil.Label("Absolute Grid"))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
-	s.mainR = label("Properties")
+	s.mainR = demoutil.Label("Properties")
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}
@@ -124,15 +119,8 @@ func rgb(px uint32) (int, int, int) {
 
 func near(got uint32, want [4]uint8, tol int) bool {
 	r, g, b := rgb(got)
-	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
-		abs(b-int(want[2])) <= tol
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
+		demoutil.Abs(b-int(want[2])) <= tol
 }
 
 func rectOf(n *kit.Node) kit.Rect { return kit.R(n.X, n.Y, n.W, n.H) }

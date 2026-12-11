@@ -9,7 +9,7 @@
 // when offered, else BGRA8) so that copy is a byte copy. Without a display the
 // backend stays headless and inside tests.
 //
-// Geometry comes from webgl's frame Builder, the same one the native GL
+// Geometry comes from the shared internal frame Builder, the same one the native GL
 // backend consumes: interleaved pixels and premultiplied RGBA. Draws are
 // batched by (texture, scissor): a descriptor or scissor is set only when it
 // changes, and contiguous ranges merge into one vkCmdDraw. Config.VertexBytes

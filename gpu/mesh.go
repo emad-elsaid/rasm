@@ -392,22 +392,7 @@ func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *
 		r.streamMesh(vtx, idx, tex, flags, clip, ox, oy)
 		return
 	}
-	if len(vtx) == 0 || len(idx) < 3 {
-		return
-	}
-	cx0, cy0, cx1, cy1 := r.meshClip(clip, ox, oy)
-	if cx0 >= cx1 || cy0 >= cy1 {
-		return
-	}
-	t := meshTex(tex)
-	nearest := flags&MeshNearest != 0
-	for i := 0; i+2 < len(idx); i += 3 {
-		a, b, c := int(idx[i]), int(idx[i+1]), int(idx[i+2])
-		if a >= len(vtx) || b >= len(vtx) || c >= len(vtx) {
-			continue
-		}
-		r.meshTriangle(&vtx[a], &vtx[b], &vtx[c], ox, oy, t, nearest, cx0, cy0, cx1, cy1, r.alpha != 0)
-	}
+	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
 }
 
 // Mesh32 is Mesh with uint32 indices.
@@ -416,6 +401,10 @@ func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex int, flags int, clip
 		r.streamMesh32(vtx, idx, tex, flags, clip, ox, oy)
 		return
 	}
+	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
+}
+
+func meshIndexed[I uint16 | uint32](r *Raster, vtx []MeshVertex, idx []I, tex int, flags int, clip *[4]float32, ox, oy float32) {
 	if len(vtx) == 0 || len(idx) < 3 {
 		return
 	}

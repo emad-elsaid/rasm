@@ -5,6 +5,7 @@
 package templates
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -52,7 +53,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Zero(t, unlink.Weight)
 
 	root := Column(StackOpts{}, sel)
-	bind(root)
+	coretest.Bind(root)
 
 	// picking from the menu selects the name
 	browse.SetValue(1)
@@ -122,7 +123,7 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 	require.Equal(t, "/tmp/start", PathFieldValue(field))
 
 	root := Column(StackOpts{}, field)
-	bind(root)
+	coretest.Bind(root)
 	Click(button)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 	require.Equal(t, "/tmp/chosen", PathFieldValue(field))
@@ -167,7 +168,7 @@ func TestTemplatesHeadlessRender(t *testing.T) {
 	id := IDSelector([]string{"Metal", "Glass"}, "Metal", IDSelectorOpts{})
 	path := PathField("Path", "/tmp/file", PathFieldOpts{})
 	root := Column(StackOpts{Padding: 4}, id, path)
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	ctx.Configure(420, 120)
 	raster := gpu.NewRaster(420, 120)
 	ctx.Render(raster, 420, 120, true)

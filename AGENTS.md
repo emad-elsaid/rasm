@@ -68,6 +68,7 @@ Ported code stays faithful. Vendored C is replaced, not ported:
 | FreeType 4.9MB                     | `golang.org/x/image/font/sfnt` + `go-text/typesetting`   |
 | stb_truetype                       | `golang.org/x/image/font`                                |
 | nanosvg (icons)                    | rasterize 781 SVGs once with `oksvg`, commit the bitmaps |
+| Wuffs (QOI, GIF, etc.)             | pure-Go `gpu/format_*.go` decoders (QOI hand-written)    |
 | zlib, jpeg, tiff, webp, png codecs | stdlib `image/*` + `x/image`                             |
 | dav1d/libavif, libjxl              | dropped (no pure-Go decoder)                             |
 | highway (SIMD)                     | plain Go; revisit with SIMD intrinsics later             |

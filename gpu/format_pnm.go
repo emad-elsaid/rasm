@@ -76,6 +76,9 @@ func decodePNM(d []byte) *ImBuf {
 	if !ascii && len(d)-p < n*bytes {
 		return nil // truncated
 	}
+	if ascii && n > len(d)/2 { // each ASCII sample takes at least 2 bytes
+		return nil
+	}
 	ib := NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil

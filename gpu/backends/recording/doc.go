@@ -2,7 +2,7 @@
 // gpu.Sink primitive stream into an in-memory command trace instead of
 // rasterizing pixels or talking to a GPU.
 //
-// This is a backend seam proof, not a GPU implementation. It shows that
+// This is a backend seam proof for tests, not a GPU implementation. It shows that
 // anything behind gpu.Sink (a QPainter host, an SVG writer, a real
 // GL/Vulkan presenter) can be dropped in without touching gpu.Raster.
 // The trace is deterministic and detached from raster memory: coordinate

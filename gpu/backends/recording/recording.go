@@ -160,7 +160,10 @@ func (r *Recorder) Ops() []Op {
 }
 
 // Reset drops the trace, keeping the Sink callbacks valid.
-func (r *Recorder) Reset() { r.ops = r.ops[:0] }
+func (r *Recorder) Reset() {
+	clear(r.ops)
+	r.ops = r.ops[:0]
+}
 
 // snapshotPixmap copies a pixmap so the trace does not alias caller pixels.
 func snapshotPixmap(p *gpu.Pixmap) gpu.Pixmap {

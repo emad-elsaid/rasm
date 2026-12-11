@@ -14,17 +14,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
-
-func label(text string) *kit.Node {
-	n := kit.NewNode("label")
-	n.Text = text
-	return n
-}
 
 func rgb(px uint32) (int, int, int) {
 	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
@@ -32,15 +28,8 @@ func rgb(px uint32) (int, int, int) {
 
 func near(px uint32, want [4]uint8, tol int) bool {
 	r, g, b := rgb(px)
-	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
-		abs(b-int(want[2])) <= tol
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
+		demoutil.Abs(b-int(want[2])) <= tol
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
@@ -58,7 +47,7 @@ func main() {
 	root := kit.NewNode("column")
 	root.Padding = 12
 	ctx := kit.NewContext(root)
-	root.Add(label("Data views: tree, list, grid view"))
+	root.Add(demoutil.Label("Data views: tree, list, grid view"))
 
 	views := kit.NewNode("row")
 	tree := kit.NewNode("tree")
@@ -68,7 +57,7 @@ func main() {
 	views.Add(tree)
 	views.Add(list)
 	root.Add(views)
-	root.Add(label("Grid view: preview tiles (one selected, one colored)"))
+	root.Add(demoutil.Label("Grid view: preview tiles (one selected, one colored)"))
 
 	scene := kit.NewTreeItem("Scene", kit.IconsLookup("SCENE_DATA"))
 	camera := kit.NewTreeItem("Camera", kit.IconsLookup("CAMERA_DATA"))

@@ -5,6 +5,7 @@
 package ui
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -13,7 +14,7 @@ import (
 
 func TestDispatchEveryKind(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	n := ListView([]string{"one", "two"}, 0, ListViewOpts{})
 	root.Add(n)
 
@@ -176,7 +177,7 @@ func TestDispatchEveryKind(t *testing.T) {
 
 func TestDispatchChangeTogglePanelShape(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	n := Label("x", LabelOpts{})
 	root.Add(n)
 	got := false
@@ -189,7 +190,7 @@ func TestDispatchChangeTogglePanelShape(t *testing.T) {
 
 func TestDispatchCallRunsBoundFunction(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	n := Label("x", LabelOpts{})
 	root.Add(n)
 	On(n, Handlers{Click: func() {}})
@@ -206,7 +207,7 @@ func TestDispatchCallRunsBoundFunction(t *testing.T) {
 
 func TestEventsEnableRawDelivery(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	n := Label("raw", LabelOpts{Opts: Opts{Events: true, ViewEvents: true}})
 	plain := Label("plain", LabelOpts{})
 	root.Add(n)
@@ -249,7 +250,7 @@ func TestEventsEnableRawDelivery(t *testing.T) {
 
 func TestUnbindStopsDelivery(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	calls := 0
 	On(root, Handlers{Click: func() { calls++ }})
 	ctx.Deliver(root, kit.ClickEvent{N: root})

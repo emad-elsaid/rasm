@@ -9,13 +9,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 // EGL constants, from eglext.h / EGL 1.5.
 const (
+	eglContextLost       = 0x300E
 	eglNone              = 0x3038
 	eglSuccess           = 0x3000
 	eglWidth             = 0x3057
@@ -232,7 +236,7 @@ func (e *eglState) openDisplay() error {
 			}
 		}
 	}
-	return fmt.Errorf("%w (%s)", ErrNoDisplay, joinReasons(reasons))
+	return fmt.Errorf("%w (%s)", ErrNoDisplay, noPlatform(reasons))
 }
 
 func (e *eglState) platformDisplay(platform uint32, native uintptr) (uintptr, bool) {
@@ -298,7 +302,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 func (e *eglState) initializeDisplay(d uintptr) error {
 	var major, minor int32
 	if e.api.initialize(d, &major, &minor) == 0 {
-		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, e.eglError(e.api.getError()))
+		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, eglError(e.api.getError()))
 	}
 	e.major, e.minor = major, minor
 	e.vendor = e.queryString(d, eglVendor)
@@ -310,16 +314,16 @@ func (e *eglState) initializeDisplay(d uintptr) error {
 // makeCurrent binds a GLES2 context, with a 1x1 pbuffer fallback.
 func (e *eglState) makeCurrent() error {
 	if e.api.bindAPI(eglOpenGLESAPI) == 0 {
-		return fmt.Errorf("%w: eglBindAPI %s", ErrNoSurface, e.eglError(e.api.getError()))
+		return fmt.Errorf("%w: eglBindAPI %s", ErrNoSurface, eglError(e.api.getError()))
 	}
 	e.config = e.chooseConfig()
 	if e.config == 0 {
-		return fmt.Errorf("%w: eglChooseConfig %s", ErrNoConfig, e.eglError(e.api.getError()))
+		return fmt.Errorf("%w: eglChooseConfig %s", ErrNoConfig, eglError(e.api.getError()))
 	}
 	ctx := e.api.createContext(e.display, e.config, 0,
 		[]int32{eglContextClientVer, 2, eglNone})
 	if ctx == 0 {
-		return fmt.Errorf("%w: eglCreateContext %s", ErrNoContext, e.eglError(e.api.getError()))
+		return fmt.Errorf("%w: eglCreateContext %s", ErrNoContext, eglError(e.api.getError()))
 	}
 	e.context = ctx
 	if e.api.makeCurrent(e.display, 0, 0, ctx) != 0 {
@@ -333,7 +337,7 @@ func (e *eglState) makeCurrent() error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%w: %s", ErrNoSurface, e.eglError(e.api.getError()))
+	return fmt.Errorf("%w: %s", ErrNoSurface, eglError(e.api.getError()))
 }
 
 // chooseConfig prefers RGBA8 ES2 pbuffer configs, then surfaceless ones.
@@ -432,7 +436,11 @@ func (e *eglState) swapPresents() error {
 		return ErrNoWindowSurface
 	}
 	if e.api.swapBuffers == nil || e.api.swapBuffers(e.display, e.winSurface) == 0 {
-		return fmt.Errorf("%w: eglSwapBuffers %s", ErrPresent, e.lastError())
+		code := e.api.getError()
+		if code == eglContextLost {
+			return fmt.Errorf("%w: %w: eglSwapBuffers", ErrPresent, ErrContextLost)
+		}
+		return fmt.Errorf("%w: eglSwapBuffers %s", ErrPresent, eglError(code))
 	}
 	return nil
 }
@@ -457,10 +465,10 @@ func (e *eglState) queryString(d uintptr, name int32) string {
 	if e.api.queryString == nil {
 		return ""
 	}
-	return cString(e.api.queryString(d, name))
+	return frame.CString(e.api.queryString(d, name))
 }
 
-func (e *eglState) lastError() string { return e.eglError(e.api.getError()) }
+func (e *eglState) lastError() string { return eglError(e.api.getError()) }
 
 func (e *eglState) destroy() {
 	e.detachWindow()
@@ -491,34 +499,6 @@ func (e *eglState) destroy() {
 	if e.lib != 0 {
 		purego.Dlclose(e.lib)
 	}
-}
-
-// cString converts a bounded NUL-terminated C string.
-func cString(p unsafe.Pointer) string {
-	if p == nil {
-		return ""
-	}
-	b := unsafe.Slice((*byte)(p), 4096)
-	for i, c := range b {
-		if c == 0 {
-			return string(b[:i])
-		}
-	}
-	return string(b)
-}
-
-func joinReasons(r []string) string {
-	out := ""
-	for i, s := range r {
-		if i > 0 {
-			out += "; "
-		}
-		out += s
-	}
-	if out == "" {
-		return "no EGL platform available"
-	}
-	return out
 }
 
 // eglError names the common EGL 1.5 errors and falls back to the code.
@@ -553,7 +533,7 @@ func eglError(code int32) string {
 		name = "EGL_BAD_PARAMETER"
 	case 0x300D:
 		name = "EGL_BAD_SURFACE"
-	case 0x300E:
+	case eglContextLost:
 		name = "EGL_CONTEXT_LOST"
 	}
 	if code == eglSuccess {
@@ -562,5 +542,9 @@ func eglError(code int32) string {
 	return fmt.Sprintf("%s (0x%04X)", name, uint32(code))
 }
 
-// eglError is the method form used by openDisplay's reasons.
-func (e *eglState) eglError(code int32) string { return eglError(code) }
+func noPlatform(reasons []string) string {
+	if len(reasons) == 0 {
+		return "no EGL platform available"
+	}
+	return strings.Join(reasons, "; ")
+}

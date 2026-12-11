@@ -477,3 +477,11 @@ func TestPickerSquareAndHueStripPixels(t *testing.T) {
 	magenta := pixel(r, hs.X+hs.W*5/6, hs.Y+hs.H/2)
 	require.True(t, pixNear(magenta, [4]uint8{255, 0, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
 }
+
+func TestNormalColorKeepsSigns(t *testing.T) {
+	n := NewNode("normal")
+	require.NotNil(t, n)
+	SetPropColor(n, "color", [4]float32{-0.5, 1.5, 0.25, 1})
+	require.InDelta(t, -0.5, n.Color[0], 1e-6)
+	require.InDelta(t, 1.5, n.Color[1], 1e-6)
+}

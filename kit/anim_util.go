@@ -11,20 +11,6 @@ import (
 	"strings"
 )
 
-func mind(a, b float64) float64 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func maxd(a, b float64) float64 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func isFinite64(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
 
 func isFinite32(x float32) bool { return !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0) }

@@ -115,3 +115,11 @@ func TestQOIRunDoesNotCache(t *testing.T) {
 	require.Equal(t, uint32(0xFF000000), px[1])
 	require.Equal(t, uint32(0), px[2], "Wuffs skips the index update on RUN")
 }
+
+func TestDecodeHugeHeaderShortBody(t *testing.T) {
+	q := append([]byte("qoif"), 0, 0, 0x40, 0, 0, 0, 0x40, 0, 4, 0)
+	require.Nil(t, decodeQOI(append(q, 0, 0, 0, 0)))
+	require.Nil(t, decodePNM([]byte("P3\n16000 16000\n255\n0 0 0")))
+	allocs := testing.AllocsPerRun(3, func() { decodeQOI(q) })
+	require.Less(t, allocs, 10.0)
+}

@@ -5,6 +5,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,7 +43,7 @@ func TestFuzzyMatchErrors(t *testing.T) {
 }
 
 func newMenuSearch() *StringSearch[int] {
-	s := NewStringSearch[int](nil, HeuristicAll)
+	s := NewStringSearch[int](nil, HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 	s.Add("Add Camera", 2, 0)
@@ -60,7 +61,7 @@ func TestSearchAdCuFindsAddCubeFirst(t *testing.T) {
 }
 
 func TestSearchInitials(t *testing.T) {
-	s := NewStringSearch[string](nil, HeuristicAll)
+	s := NewStringSearch[string](nil, HeuristicFirstGroup)
 	s.Add("Mark Sharp from Vertices", "msfv-target", 0)
 	s.Add("rotate edge ccw", "rocc-target", 0)
 	s.Add("select boundary", "bose-target", 0)
@@ -72,14 +73,14 @@ func TestSearchInitials(t *testing.T) {
 }
 
 func TestSearchWeightsAndDeprecated(t *testing.T) {
-	s := NewStringSearch[string](nil, HeuristicAll)
+	s := NewStringSearch[string](nil, HeuristicFirstGroup)
 	s.Add("old thing (deprecated)", "dep", 0)
 	s.Add("new thing", "new", 0)
 	results := s.Query("thing")
 	require.Len(t, results, 2)
 	require.Equal(t, "new", results[0]) // deprecated sorts to the bottom
 
-	w := NewStringSearch[string](nil, HeuristicAll)
+	w := NewStringSearch[string](nil, HeuristicFirstGroup)
 	w.Add("cub", "a", 0)
 	w.Add("cud", "b", 5) // larger weight breaks the length tie
 	require.Equal(t, []string{"b", "a"}, w.Query("cu"))
@@ -92,7 +93,7 @@ func TestSearchRecentCache(t *testing.T) {
 	defer RecentSearchesClear()
 
 	AddRecentSearch("Add Cube")
-	s := NewStringSearch[int](RecentSearchesCache(), HeuristicAll)
+	s := NewStringSearch[int](RecentSearchesCache(), HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 	// a short query prefers recently used items
@@ -101,7 +102,7 @@ func TestSearchRecentCache(t *testing.T) {
 	// the empty query lists everything, recents first; recentTime is
 	// captured when items are added, so build the search after them
 	AddRecentSearch("Add Cylinder")
-	s = NewStringSearch[int](RecentSearchesCache(), HeuristicAll)
+	s = NewStringSearch[int](RecentSearchesCache(), HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 	results := s.Query("")
@@ -197,4 +198,42 @@ func TestRecentSearchesClearInPlace(t *testing.T) {
 	RecentSearchesClear()
 	require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
 	require.Same(t, c, RecentSearchesCache())
+}
+
+func TestQueryTieBreakOrdering(t *testing.T) {
+	s := NewStringSearch[int](nil, HeuristicFirstGroup)
+	for i, str := range []string{"cube a", "cube", "cubes long", "cube x", "cube y"} {
+		s.Add(str, i, 0)
+	}
+	require.Equal(t, []int{1, 0, 3, 4, 2}, s.Query("cube"))
+
+	w := NewStringSearch[int](nil, HeuristicFirstGroup)
+	w.Add("cube a", 0, 0)
+	w.Add("cube b", 1, 2)
+	w.Add("cube c", 2, 1)
+	w.Add("cube d", 3, 2)
+	require.Equal(t, []int{1, 3, 2, 0}, w.Query("cube"))
+}
+
+func TestQueryRecentOrdering(t *testing.T) {
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	AddRecentSearch("cube c")
+	AddRecentSearch("cube b")
+	s := NewStringSearch[int](RecentSearchesCache(), HeuristicFirstGroup)
+	for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
+		s.Add(str, i, 0)
+	}
+	require.Equal(t, []int{1, 2, 0, 3}, s.Query("c"))
+}
+
+func TestRecentSearchesLoadLimits(t *testing.T) {
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	require.NoError(t, RecentSearchesLoad(t.TempDir()+"/missing"))
+}
+
+func TestExprMaxStackRejectedAtParse(t *testing.T) {
+	_, err := ParseExpr(strings.Repeat("1+(", 1100)+"1"+strings.Repeat(")", 1100), nil)
+	require.Error(t, err)
 }

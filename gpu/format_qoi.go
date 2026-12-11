@@ -56,6 +56,9 @@ func decodeQOI(d []byte) *ImBuf {
 	if h.w > ImBufMaxSide || h.h > ImBufMaxSide {
 		return nil
 	}
+	if h.w*h.h > 64*len(d) { // QOI packs at most 62 px per byte
+		return nil
+	}
 	ib := NewImBuf(h.w, h.h, 1)
 	if ib == nil {
 		return nil

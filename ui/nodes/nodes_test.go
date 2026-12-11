@@ -4,6 +4,7 @@
 package nodes
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
@@ -12,15 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func bind(root *kit.Node) *kit.Context {
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	return ctx
-}
-
 func TestGraphNodeAndNodeEditor(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	a := GraphNode("Value", GraphNodeOpts{
 		Outputs:  []Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-200, 0},
@@ -116,7 +111,7 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 
 func TestViewSettersAndNodeEditorEdit(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 
 	a := GraphNode("N", GraphNodeOpts{})
 	b := GraphNode("N", GraphNodeOpts{})

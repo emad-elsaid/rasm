@@ -4,6 +4,7 @@
 package menus
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	_ "github.com/emad-elsaid/bui-go/builtin"
@@ -14,12 +15,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
-
-func bind(root *kit.Node) *kit.Context {
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	return ctx
-}
 
 func TestChoiceAndMenuMapping(t *testing.T) {
 	var picked string
@@ -34,7 +29,7 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 	require.Equal(t, 1, int(dd.Defval))
 
 	root := Column(StackOpts{}, dd)
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	dd.SetValue(2)
 	require.Equal(t, "Sculpt", picked)
 	_ = ctx
@@ -97,7 +92,7 @@ func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
 	require.Equal(t, "Create a file", it.Description)
 
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	ctx.Configure(200, 200)
 	// menuSpecPick assigns Fn only to plain items without their own callback
 	spec := menuSpecPick([]MenuItem{
@@ -112,7 +107,7 @@ func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
 
 func TestMenuShowAndPieMenuShow(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	ctx.Configure(320, 240)
 	var picked string
 	menu := MenuShow(ctx, root, []MenuItem{

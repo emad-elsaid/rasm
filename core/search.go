@@ -8,9 +8,11 @@ package core
 
 import (
 	"cmp"
+	"errors"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // menuArrowSep is the menu path separator (UI_MENU_ARROW_SEP), ▸.
@@ -80,10 +82,13 @@ func countCodePoints(str string) int {
 // number of deletions, insertions, substitutions and transpositions,
 // counted per code point.
 func DamerauLevenshtein(a, b string) int {
+	return damerauLevenshtein([]rune(a), []rune(b))
+}
+
+func damerauLevenshtein(ra, rb []rune) int {
 	const deletionCost, insertionCost = 1, 1
 	const substitutionCost, transpositionCost = 1, 1
 
-	ra, rb := []rune(a), []rune(b)
 	sizeA, sizeB := len(ra), len(rb)
 
 	// only three rows of the table are ever needed
@@ -151,12 +156,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 		return -1
 	}
 
-	// allow more errors when the query grows; <= 1 is never reached
-	// here (the substring check above returns first), kept as the C
-	maxErrors := 0
-	if querySize > 1 {
-		maxErrors = querySize/8 + 1
-	}
+	maxErrors := querySize/8 + 1
 
 	// a query much longer than the target cannot match
 	if querySize-fullSize > maxErrors {
@@ -177,12 +177,11 @@ func GetFuzzyMatchErrors(query, full string) int {
 
 	windowBegin, windowEnd := 0, windowSize
 	for {
-		window := string(fullRunes[windowBegin:windowEnd])
 		distance := 0
 		// expect the first or second query character to be correct;
 		// this avoids the expensive distance computation most times
 		if c := fullRunes[windowBegin]; c == queryFirst || c == querySecond {
-			distance = DamerauLevenshtein(query, window)
+			distance = damerauLevenshtein(queryRunes, fullRunes[windowBegin:windowEnd])
 			if distance <= maxAcceptable {
 				return distance
 			}
@@ -473,9 +472,11 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	words, wordGroupIDs := extractNormalizedWords(str)
 	recentTime := -1
 	if s.recentCache != nil {
+		recentMu.Lock()
 		if t, ok := s.recentCache.LogicalTimeByStr[str]; ok {
 			recentTime = t
 		}
+		recentMu.Unlock()
 	}
 	mainGroupID := 0
 	if len(wordGroupIDs) > 0 {
@@ -518,7 +519,12 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 // Query filters and sorts all added items; the best matches come
 // first, ties keep insertion order unless refined by length, weight
 // and recent-ness.
+const maxQueryRunes = 256
+
 func (s *StringSearch[T]) Query(query string) []T {
+	if r := []rune(query); len(r) > maxQueryRunes {
+		query = string(r[:maxQueryRunes])
+	}
 	queryWords, _ := extractNormalizedWords(query)
 
 	// score every item
@@ -550,19 +556,19 @@ func (s *StringSearch[T]) Query(query string) []T {
 				// shorter items are more likely the ones looked for;
 				// exact matches outrank their superstrings
 				slices.SortFunc(indices, func(a, b int) int {
-					ia, ib := s.items[indices[a]], s.items[indices[b]]
+					ia, ib := s.items[a], s.items[b]
 					return cmp.Or(cmp.Compare(ia.mainGroupLen, ib.mainGroupLen),
 						cmp.Compare(ia.totalLen, ib.totalLen))
 				})
 				// then prefer larger weights, keeping equal-weight order
 				slices.SortStableFunc(indices, func(a, b int) int {
-					return cmp.Compare(s.items[indices[b]].weight, s.items[indices[a]].weight)
+					return cmp.Compare(s.items[b].weight, s.items[a].weight)
 				})
 			}
 			// a longer query means recents are less likely wanted
 			if len(query) <= 1 {
 				slices.SortStableFunc(indices, func(a, b int) int {
-					return cmp.Compare(s.items[indices[b]].recentTime, s.items[indices[a]].recentTime)
+					return cmp.Compare(s.items[b].recentTime, s.items[a].recentTime)
 				})
 			}
 		}
@@ -579,17 +585,28 @@ func (s *StringSearch[T]) Query(query string) []T {
 // -- the recent-searches cache (interface_string_search.cc) --------------
 
 var (
+	recentMu               sync.Mutex
 	recentSearchesDisabled bool
 	recentSearchesClock    int
 	recentSearches         = &RecentCache{LogicalTimeByStr: map[string]int{}}
 )
 
 // RecentSearchesEnable is BK_recent_searches_enable.
-func RecentSearchesEnable(enabled bool) { recentSearchesDisabled = !enabled }
+func RecentSearchesEnable(enabled bool) {
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	recentSearchesDisabled = !enabled
+}
 
 // RecentSearchesClear is BK_recent_searches_clear: the cache object is a
 // singleton, cleared in place (a held pointer sees the clear).
 func RecentSearchesClear() {
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	clearRecent()
+}
+
+func clearRecent() {
 	recentSearchesClock = 0
 	if recentSearches == nil {
 		recentSearches = &RecentCache{LogicalTimeByStr: map[string]int{}}
@@ -603,6 +620,8 @@ func RecentSearchesClear() {
 // AddRecentSearch is bk_search_recent_add: the chosen item ranks first
 // for short queries afterwards.
 func AddRecentSearch(chosen string) {
+	recentMu.Lock()
+	defer recentMu.Unlock()
 	if recentSearchesDisabled {
 		return
 	}
@@ -612,6 +631,8 @@ func AddRecentSearch(chosen string) {
 
 // RecentSearchesCache is bk_search_recent_cache: nil when disabled.
 func RecentSearchesCache() *RecentCache {
+	recentMu.Lock()
+	defer recentMu.Unlock()
 	if recentSearchesDisabled {
 		return nil
 	}
@@ -621,6 +642,8 @@ func RecentSearchesCache() *RecentCache {
 // RecentSearchesSave is BK_recent_searches_save: one item per line,
 // oldest first; no file when the cache is empty.
 func RecentSearchesSave(path string) error {
+	recentMu.Lock()
+	defer recentMu.Unlock()
 	if recentSearchesDisabled || path == "" || len(recentSearches.LogicalTimeByStr) == 0 {
 		return nil
 	}
@@ -645,18 +668,29 @@ func RecentSearchesSave(path string) error {
 
 // RecentSearchesLoad is BK_recent_searches_load.
 func RecentSearchesLoad(path string) error {
+	recentMu.Lock()
+	defer recentMu.Unlock()
 	if recentSearchesDisabled || path == "" {
 		return nil
 	}
 	// a load resets the clock and reads one entry per line, as
 	// std::getline: no phantom entry for the trailing newline
 	recentSearchesClock = 0
-	RecentSearchesClear()
+	clearRecent()
 	data, err := readFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
+	if len(data) > maxRecentBytes {
+		data = data[len(data)-maxRecentBytes:]
+	}
 	lines := strings.Split(string(data), "\n")
+	if len(lines) > maxRecentLines {
+		lines = lines[len(lines)-maxRecentLines:]
+	}
 	if n := len(lines); n > 0 && lines[n-1] == "" {
 		lines = lines[:n-1]
 	}
@@ -666,6 +700,11 @@ func RecentSearchesLoad(path string) error {
 	}
 	return nil
 }
+
+const (
+	maxRecentBytes = 1 << 20
+	maxRecentLines = 10000
+)
 
 // readFile and writeFile go through os directly.
 var (

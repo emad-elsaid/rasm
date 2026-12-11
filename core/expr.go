@@ -358,7 +358,13 @@ func (e *Expr) Eval(paramValues []float64) (result float64, status EvalStatus) {
 	if e.maxStack <= 0 || e.maxStack > 1000 {
 		return 0, EvalFatalError
 	}
-	stack := make([]float64, e.maxStack)
+	var buf [32]float64
+	var stack []float64
+	if e.maxStack <= len(buf) {
+		stack = buf[:e.maxStack]
+	} else {
+		stack = make([]float64, e.maxStack)
+	}
 	fe := &exprFE{}
 	fe.clear()
 	sp, pc := 0, 0
@@ -1031,7 +1037,7 @@ func ParseExpr(expression string, paramNames []string) (*Expr, error) {
 		paramNames: paramNames,
 	}
 	expr := &Expr{}
-	if s.nextToken() && s.parseExpr() && s.token == 0 {
+	if s.nextToken() && s.parseExpr() && s.token == 0 && s.maxStack <= 1000 {
 		expr.maxStack = s.maxStack
 		expr.ops = s.ops
 		return expr, nil

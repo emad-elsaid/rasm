@@ -5,6 +5,7 @@
 package views
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"math"
 	"os"
 	"strings"
@@ -20,7 +21,7 @@ import (
 
 func TestListViewMappingAndCallbacks(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	changed, renamed := -1, -1
 	name := ""
 	lv := ListView([]string{"One", "Two"}, 1, ListViewOpts{
@@ -59,7 +60,7 @@ func TestListAndGridKeepPythonValue(t *testing.T) {
 func treeFixture(t *testing.T) (*kit.Context, *kit.Node, *TreeItem, *TreeItem) {
 	t.Helper()
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	child := NewTreeItem("Child", TreeItemOpts{Icon: "MESH_DATA"})
 	top := NewTreeItem("Top", TreeItemOpts{Data: "payload"},
 		child,
@@ -126,7 +127,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 
 func TestGridViewMappingAndCallbacks(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	changed, activated := -1, -1
 	gv := GridView([]GridItem{
 		{Label: "mat", Icon: "NODE_MATERIAL"},
@@ -158,7 +159,7 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	dir := t.TempDir()
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	changedDir := ""
 	var submitted []string
 	submittedSet := false
@@ -175,7 +176,7 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, dir, strings.TrimSuffix(FileBrowserDirectory(fb), "/"))
 	require.Equal(t, "out.png", FileBrowserFile(fb))
 	require.Equal(t, kit.FBModeSave, kit.FBMode(kit.FBGetMode(fb)))
-	require.Equal(t, 1, int(onOff(kit.FBIsMultiple(fb))))
+	require.Equal(t, 1, int(coretest.OnOff(kit.FBIsMultiple(fb))))
 	require.Equal(t, kit.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 
@@ -217,7 +218,7 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 			col = c
 		},
 	})
-	ctx := bind(Column(StackOpts{}, tree))
+	ctx := coretest.Bind(Column(StackOpts{}, tree))
 	ctx.Configure(300, 200)
 	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
 
@@ -247,7 +248,7 @@ func TestExpandUserLooksUpPasswd(t *testing.T) {
 func TestSelectTreeItemNilClears(t *testing.T) {
 	row := NewTreeItem("x", TreeItemOpts{})
 	tree := TreeView([]*TreeItem{row}, TreeViewOpts{})
-	bind(Column(StackOpts{}, tree))
+	coretest.Bind(Column(StackOpts{}, tree))
 	require.Equal(t, 0, SelectTreeItem(tree, row))
 	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
@@ -256,7 +257,7 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 
 func TestViewSetters(t *testing.T) {
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 
 	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})
 	root.Add(tree)

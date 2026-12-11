@@ -33,20 +33,20 @@ factory. Applications that only render headlessly can omit `kit/host` and use
 From a clone of the repository:
 
 ```bash
-go run ./cmd/uidemo
-go run ./cmd/uifull
-go run ./cmd/kitdemo
+go run ./cmd/demo -mode ui
+go run ./cmd/showcase
+go run ./cmd/demo -mode kit
 ```
 
-`uidemo` and `uifull` open a platform window. `kitdemo` renders headlessly and
+`demo -mode ui` and `showcase` open a platform window. `demo -mode kit` renders headlessly and
 writes `/tmp/opencode/kit-demo.png`.
 
 If you see `no X11 display` or `no window host`, set `DISPLAY`, start a Wayland
 session, or use a headless demo:
 
 ```bash
-DISPLAY=:0 go run ./cmd/uidemo
-BUI_HOST=wayland go run ./cmd/uidemo
+DISPLAY=:0 go run ./cmd/demo -mode ui
+BUI_HOST=wayland go run ./cmd/demo -mode ui
 ```
 
 ## Choose a host or renderer

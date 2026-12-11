@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -27,15 +29,8 @@ func rgb(px uint32) (int, int, int) {
 
 func near(px uint32, want [4]uint8, tol int) bool {
 	r, g, b := rgb(px)
-	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
-		abs(b-int(want[2])) <= tol
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
+		demoutil.Abs(b-int(want[2])) <= tol
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

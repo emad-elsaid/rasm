@@ -6,7 +6,9 @@
 package kit
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -396,7 +398,7 @@ func (rd *Renderer) fbArrangeShown(c *Node, on bool, x, y, w, h int) {
 }
 
 func (rd *Renderer) fbNaturalAtLeast(c *Node, min int) int {
-	w, _ := Natural(c, rd)
+	w := naturalW(c, rd)
 	return max(w, min)
 }
 
@@ -800,7 +802,8 @@ func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	}
 	from := fbPathJoin(f.dir, e.Name)
 	to := fbPathJoin(f.dir, name)
-	if strings.IndexByte(name, fbOSSep()) >= 0 || fbPathExists(to) || os.Rename(from, to) != nil {
+	if name == "" || name == "." || name == ".." || strings.IndexByte(name, fbOSSep()) >= 0 ||
+		(fbPathExists(to) && !fbSameFile(from, to)) || os.Rename(from, to) != nil {
 		f.err = fmt.Sprintf("Could not rename \"%s\"", e.Name)
 		fbInvalidate(f.list)
 		return false
@@ -810,6 +813,22 @@ func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	return true
 }
 
+// fbSameFile is whether two paths are one file (a case-only rename).
+func fbSameFile(a, b string) bool {
+	sa, errA := os.Stat(a)
+	sb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(sa, sb)
+}
+
+// fbErrReason is the OS reason of an error, without the operation and path.
+func fbErrReason(err error) string {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err.Error()
+	}
+	return err.Error()
+}
+
 // fbDelete is a Go addition: upstream's file ops have no delete.
 func fbDelete(f *fileBrowser, i int) bool {
 	e := fbVisEntry(f, i)
@@ -817,7 +836,7 @@ func fbDelete(f *fileBrowser, i int) bool {
 		return false
 	}
 	if err := os.Remove(fbPathJoin(f.dir, e.Name)); err != nil {
-		f.err = fmt.Sprintf("Could not delete \"%s\"", e.Name)
+		f.err = fmt.Sprintf("Could not delete \"%s\": %s", e.Name, fbErrReason(err))
 		fbInvalidate(f.list)
 		return false
 	}
@@ -834,7 +853,7 @@ func fbUpdateExec(f *fileBrowser) {
 	if f.fname != nil {
 		typed = f.fname.Text
 	}
-	p := fbPathJoin(f.dir, typed)
+	p := fbPathResolve(f.dir, typed)
 	overwrite := f.mode == FBModeSave && typed != "" && fbPathExists(p) && !fbPathIsDir(p)
 	label := labels[f.mode]
 	if overwrite {
@@ -854,7 +873,7 @@ func fbFinish(f *fileBrowser, state FBState) {
 	f.state = state
 	if state == FBStateChosen {
 		fbAddRecent(f, f.dir)
-		fbWriteBookmarks(f)
+		fbSaveBookmarks(f)
 	}
 	Emit(f.self, EvSubmit, nil, float64(state), 0)
 }

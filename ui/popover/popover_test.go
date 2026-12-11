@@ -4,6 +4,7 @@
 package popover
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
@@ -13,12 +14,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
-
-func bind(root *kit.Node) *kit.Context {
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	return ctx
-}
 
 func TestPopoverAndColorPicker(t *testing.T) {
 	label := Label("inside", LabelOpts{})
@@ -33,7 +28,7 @@ func TestPopoverAndColorPicker(t *testing.T) {
 	require.Nil(t, PopoverBody(nil))
 
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	cp := ColorPicker("Color", Color{0.2, 0.4, 0.6, 1}, ColorPickerOpts{})
 	root.Add(cp)
 	require.Equal(t, "swatch", cp.Type())

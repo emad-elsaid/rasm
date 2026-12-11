@@ -6,8 +6,6 @@
 package kit
 
 import (
-	"sync"
-
 	"math"
 	"strconv"
 	"strings"
@@ -286,7 +284,7 @@ func setDur(m *Motion, dur float64) {
 // saneTime is what comes in from outside: a time is 0 .. MaxMotionTime.
 func saneTime(t float64) float64 {
 	if t > 0.0 {
-		return mind(t, MaxMotionTime)
+		return min(t, MaxMotionTime)
 	}
 	return 0.0
 }
@@ -306,7 +304,7 @@ func MotionClampRepeat(repeat float64) int {
 	if repeat < 0.0 || math.IsInf(repeat, 1) {
 		return -1
 	}
-	return int(mind(repeat, float64(MaxMotionRepeat)))
+	return int(min(repeat, float64(MaxMotionRepeat)))
 }
 
 // MotionVarsCheck is BK_motion_vars_check.
@@ -575,7 +573,7 @@ func resolve(m *Motion) {
 				s.Velocity = 0.0
 			}
 			physicsInit(t.ph, m.kind, &s, &in, from, to)
-			longest = maxd(longest, t.ph.duration)
+			longest = max(longest, t.ph.duration)
 		}
 	}
 	if m.kind != MotionTweenKind {
@@ -690,7 +688,7 @@ func iterationTime(m *Motion, T float64, rIter *int) float64 {
 		}
 	}
 	it := T - float64(iter)*cycle
-	it = mind(it, m.dur)
+	it = min(it, m.dur)
 	if m.yoyo && iter&1 != 0 {
 		it = m.dur - it
 	}
@@ -921,7 +919,7 @@ func timelineMeasure(tl *Motion) {
 		if total >= never {
 			span = c.dur
 		}
-		end = maxd(end, startInParent(c)+span/c.ts)
+		end = max(end, startInParent(c)+span/c.ts)
 	}
 	tl.open = open
 	setDur(tl, end)
@@ -1370,432 +1368,6 @@ func Timeline(vars *MotionVars) *Motion {
 	return m
 }
 
-// Controls.
-
-// MotionPlay is BK_motion_play.
-func MotionPlay(m *Motion) {
-	if m == nil || m.killed {
-		return
-	}
-	ensurePlaced(m)
-	reanchor(m)
-	m.paused = false
-	m.reversed = false
-	wake(m)
-}
-
-// MotionPause is BK_motion_pause.
-func MotionPause(m *Motion) {
-	if m != nil && !m.paused {
-		reanchor(m)
-		m.paused = true
-	}
-}
-
-// MotionResume is BK_motion_resume.
-func MotionResume(m *Motion) {
-	if m != nil && m.paused && !m.killed {
-		ensurePlaced(m)
-		m.anchorParent = parentTime(m)
-		m.paused = false
-		wake(m)
-	}
-}
-
-// MotionReverse is BK_motion_reverse.
-func MotionReverse(m *Motion) {
-	if m == nil || m.killed {
-		return
-	}
-	ensurePlaced(m)
-	reanchor(m)
-	m.reversed = !m.reversed
-	m.paused = false
-	wake(m)
-}
-
-// MotionSeek is BK_motion_seek.
-func MotionSeek(m *Motion, time float64) bool {
-	if !isFinite64(time) {
-		return false
-	}
-	if m == nil || m.killed {
-		return true
-	}
-	ensurePlaced(m)
-	m.anchorParent = parentTime(m)
-	m.anchorLocal = ClampD(time, 0.0, MotionTotalDuration(m))
-	renderMotion(m, m.anchorLocal, true)
-	return true
-}
-
-// MotionRestart is BK_motion_restart.
-func MotionRestart(m *Motion) {
-	if m == nil || m.killed {
-		return
-	}
-	m.started = false
-	m.reversed = false
-	m.paused = false
-	MotionSeek(m, 0.0)
-	wake(m)
-}
-
-// MotionSetProgress is BK_motion_set_progress: progress of one iteration.
-func MotionSetProgress(m *Motion, progress float64) bool {
-	if !isFinite64(progress) {
-		return false
-	}
-	if m != nil {
-		iter := m.iteration
-		it := ClampD(progress, 0.0, 1.0) * m.dur
-		if m.yoyo && iter&1 != 0 {
-			it = m.dur - it
-		}
-		MotionSeek(m, float64(iter)*(m.dur+m.rdelay)+it)
-	}
-	return true
-}
-
-// MotionSetTotalProgress is BK_motion_set_total_progress.
-func MotionSetTotalProgress(m *Motion, progress float64) bool {
-	if !isFinite64(progress) {
-		return false
-	}
-	if m != nil {
-		total := MotionTotalDuration(m)
-		span := total
-		if total >= never {
-			span = m.dur
-		}
-		MotionSeek(m, ClampD(progress, 0.0, 1.0)*span)
-	}
-	return true
-}
-
-// MotionSetTimeScale is BK_motion_set_time_scale.
-func MotionSetTimeScale(m *Motion, scale float64) bool {
-	if !isFinite64(scale) {
-		return false
-	}
-	if m != nil && scale > 0.0 {
-		reanchor(m)
-		m.ts = mind(scale, 1e300)
-		if m.parent != nil && m.parent.timeline {
-			timelineMeasure(m.parent)
-		}
-	}
-	return true
-}
-
-// MotionComplete is BK_motion_complete: to its end now.
-func MotionComplete(m *Motion) {
-	if m != nil && !m.killed {
-		total := MotionTotalDuration(m)
-		if total >= never {
-			MotionSeek(m, m.dur)
-		} else {
-			MotionSeek(m, total)
-		}
-		m.paused = true
-	}
-}
-
-// MotionKill is BK_motion_kill: stopped where it is, out of its timeline.
-func MotionKill(m *Motion) {
-	if m == nil || m.killed {
-		return
-	}
-	m.killed = true
-	for i := range m.tracks {
-		if !m.tracks[i].killed {
-			driverDrop(m, i)
-			m.tracks[i].killed = true
-		}
-	}
-	// next first: killing a child detaches it
-	for c := m.first; c != nil; {
-		next := c.next
-		MotionKill(c)
-		c = next
-	}
-	if m.timeline {
-		timelineMeasure(m) // once: its children left without measuring
-	}
-	detach(m)
-}
-
-// MotionIsActive is BK_motion_is_active.
-func MotionIsActive(m *Motion) bool {
-	if m == nil || m.parent == nil || m.paused || m.killed {
-		return false
-	}
-	t := localAt(m, parentTime(m))
-	return t >= 0.0 && t < MotionTotalDuration(m)
-}
-
-// MotionPaused is BK_motion_paused.
-func MotionPaused(m *Motion) bool { return m != nil && m.paused }
-
-// MotionReversed is BK_motion_reversed.
-func MotionReversed(m *Motion) bool { return m != nil && m.reversed }
-
-// MotionTotalTime is BK_motion_total_time.
-func MotionTotalTime(m *Motion) float64 {
-	if m == nil {
-		return 0.0
-	}
-	return m.t
-}
-
-// MotionTime is BK_motion_time: the motion's own time, without repeats.
-func MotionTime(m *Motion) float64 {
-	if m == nil {
-		return 0.0
-	}
-	var iter int
-	return iterationTime(m, m.t, &iter)
-}
-
-// MotionProgress is BK_motion_progress.
-func MotionProgress(m *Motion) float64 {
-	if m != nil && m.dur > 0.0 {
-		return MotionTime(m) / m.dur
-	}
-	return 1.0
-}
-
-// MotionTimeScale is BK_motion_time_scale.
-func MotionTimeScale(m *Motion) float64 {
-	if m == nil {
-		return 1.0
-	}
-	return m.ts
-}
-
-// MotionVelocity is BK_motion_velocity: a property's velocity now (units per second).
-func MotionVelocity(m *Motion, prop int) float32 {
-	if m == nil || m.timeline {
-		return 0.0
-	}
-	for i := range m.tracks {
-		t := &m.tracks[i]
-		if t.prop != prop || t.killed || !m.resolved {
-			continue
-		}
-		var iter int
-		it := iterationTime(m, m.t, &iter)
-		if m.kind != MotionTweenKind && t.n == 1 {
-			var pos, vel float32
-			physicsEval(t.ph, it, &pos, &vel)
-			return vel
-		}
-		// a keyframed value: its slope at this time
-		h := 1.0 / 240.0
-		a := maxd(0.0, it-h)
-		b := mind(m.dur, it+h)
-		if b <= a || m.dur <= 0.0 {
-			return 0.0
-		}
-		var va, vb [4]float32
-		trackEval(m, t, a, a/m.dur, &va)
-		trackEval(m, t, b, b/m.dur, &vb)
-		return float32((float64(vb[0]) - float64(va[0])) / (b - a) * m.ts)
-	}
-	return 0.0
-}
-
-// The clock.
-
-// animTickMu serializes clock advances: frames render concurrently, but
-// the timeline must advance once per instant.
-var animTickMu sync.Mutex
-
-// AnimTick is BK_anim_tick: advance every motion to now; true while something animates.
-func AnimTick(now float64) bool {
-	animTickMu.Lock()
-	defer animTickMu.Unlock()
-	if (animState.ticked && now == animState.lastNow) || !isFinite64(now) || animState.inTick {
-		return AnimActive() // the same time, no time, or a callback of this very tick
-	}
-	dt := 0.0
-	if animState.ticked {
-		dt = now - animState.lastNow
-	}
-	if dt > animState.lagThreshold {
-		dt = animState.lagAdjusted // GSAP's lag smoothing: a stall isn't a jump
-	}
-	animState.lastNow = now
-	animState.ticked = true
-	animState.rootTime += maxd(0.0, dt) * animState.timeScale
-	r := animState.root
-	if r == nil {
-		return false // nothing was ever started: nothing to keep
-	}
-	r.t = animState.rootTime
-	r.itTime = animState.rootTime
-	animState.inTick = true
-	for i := 0; i < len(animState.run); {
-		c := animState.run[i]
-		MotionRetain(c)
-		renderMotion(c, localAt(c, animState.rootTime), false)
-		// GSAP's global timeline lets go of what has finished playing
-		t := localAt(c, animState.rootTime)
-		over := !c.paused
-		if c.reversed {
-			over = over && t <= 0.0
-		} else {
-			over = over && t >= MotionTotalDuration(c)
-		}
-		if over && c.parent == r {
-			detach(c) // the last one takes its place: look at index i again
-		}
-		if i < len(animState.run) && animState.run[i] == c {
-			i++
-		}
-		MotionRelease(c)
-	}
-	animState.inTick = false
-	if len(animState.run) == 0 && animState.root == r { // all done
-		animState.root = nil
-		MotionRelease(r)
-		return false
-	}
-	return AnimActive()
-}
-
-// AnimActive is BK_anim_active.
-func AnimActive() bool {
-	if animState.root == nil {
-		return false
-	}
-	for i := range animState.run {
-		if !animState.run[i].paused {
-			return true
-		}
-	}
-	return false
-}
-
-// AnimSetClock is BK_anim_set_clock.
-func AnimSetClock(now func() float64) { animState.clock = now }
-
-// AnimSetHostClock is BK_anim_set_host_clock.
-func AnimSetHostClock(on bool) { animState.hostClock = on }
-
-// AnimHostClock is BK_anim_host_clock.
-func AnimHostClock() bool { return animState.hostClock }
-
-// AnimSetReducedMotion is BK_anim_set_reduced_motion.
-func AnimSetReducedMotion(on bool) { animState.reduced = on }
-
-// AnimReducedMotion is BK_anim_reduced_motion.
-func AnimReducedMotion() bool { return animState.reduced }
-
-// AnimSetTimeScale is BK_anim_set_time_scale.
-func AnimSetTimeScale(scale float64) {
-	if scale > 0.0 {
-		animState.timeScale = scale
-	}
-}
-
-// AnimSetLagSmoothing is BK_anim_set_lag_smoothing.
-func AnimSetLagSmoothing(threshold, adjusted float64) {
-	if threshold > 0.0 {
-		animState.lagThreshold = threshold
-	} else {
-		animState.lagThreshold = 1e30 // 0: off
-	}
-	animState.lagAdjusted = maxd(0.0, adjusted)
-}
-
-// AnimSetWake is BK_anim_set_wake.
-func AnimSetWake(wake func(any), data any) {
-	animState.wake = wake
-	animState.wakeData = data
-}
-
-func wake(m *Motion) {
-	if animState.wake != nil && !m.paused {
-		animState.wake(animState.wakeData)
-	}
-}
-
-// killTween stops tween c's tracks of obj (prop < 0: all); a tween left with none stops.
-func killTween(c *Motion, obj any, prop int) {
-	if c.obj != obj {
-		return
-	}
-	remaining := false
-	for i := range c.tracks {
-		t := &c.tracks[i]
-		if !t.killed && (prop < 0 || t.prop == prop) {
-			driverDrop(c, i)
-			t.killed = true
-		}
-		remaining = remaining || !t.killed
-	}
-	if !remaining {
-		MotionKill(c)
-	}
-}
-
-// AnimKillTarget is BK_anim_kill_target: stop and forget every motion of obj.
-func AnimKillTarget(obj any, prop int) {
-	if obj == nil {
-		return
-	}
-	e := objFind(obj)
-	if e == nil {
-		return
-	}
-	for c := e.head; c != nil; {
-		next := c.onext
-		MotionRetain(c) // stopping its last track lets go of the timeline's hold
-		killTween(c, obj, prop)
-		MotionRelease(c)
-		c = next
-	}
-}
-
-func motionExit() {
-	if animState.root != nil {
-		for len(animState.run) > 0 { // every one leaves, killed or not
-			m := animState.run[len(animState.run)-1]
-			MotionRetain(m)
-			MotionKill(m)
-			if m.parent == animState.root {
-				detach(m)
-			}
-			MotionRelease(m)
-		}
-		MotionRelease(animState.root)
-		animState.root = nil
-	}
-	animState.run = nil
-	animState.drivers = make(map[driverKey]*driver)
-	// motions still held keep no stale links
-	for _, e := range animState.objs {
-		for c := e.head; c != nil; {
-			next := c.onext
-			c.oprev, c.onext = nil, nil
-			c.olinked = false
-			c = next
-		}
-	}
-	animState.objs = make(map[any]*objEntry)
-	animState.rootTime, animState.lastNow = 0.0, 0.0
-	animState.ticked = false
-	animState.inTick = false
-}
-
-// AnimExit is BK_anim_exit: free every motion and the pools.
-func AnimExit() {
-	motionExit()
-	easeExit()
-	valueExit()
-}
-
 // Stagger (GSAP's distribute).
 
 // StaggerOffsets is BK_stagger: the start offsets of count targets (seconds).
@@ -1884,7 +1456,7 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 			}
 		}
 		offsets[i] = d
-		dmax = maxd(dmax, d)
+		dmax = max(dmax, d)
 	}
 	eased := s.Ease.Kind != EaseKindLinear
 	for i := 0; i < count; i++ {

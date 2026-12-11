@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package textarea
+
+import (
+	"github.com/emad-elsaid/bui-go/core"
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// taLineH is the C's line_h.
+func taLineH() int { return kit.IRound(0.8 * float32(kit.Unit())) }
+
+// taLineHeight is ta_line_h. The HTML look's 15px lines are deferred.
+func taLineHeight(n *kit.Node) int { return taLineH() }
+
+// taPadX is ta_pad_x. The HTML branch is deferred.
+func taPadX(n *kit.Node) int { return kit.Pad() }
+
+// taPadY is ta_pad_y. The HTML branch is deferred.
+func taPadY(n *kit.Node) int { return kit.Pad() / 2 }
+
+// taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
+func taIns(n *kit.Node, side int) int {
+	t := taData(n)
+	base := taPadY(n)
+	if side&1 != 0 {
+		base = taPadX(n)
+	}
+	if t.grow {
+		base += kit.IRound(hpx(t.pad[side]))
+	}
+	return base
+}
+
+// hpx is bk_hpx: CSS px to device px.
+func hpx(css float32) float32 { return css * kit.Scale() }
+
+// taSplit is ta_split: the text as visual lines. With store, the line
+// starts and whether each continues the line before are kept.
+func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store bool) int {
+	var lines []int
+	var soft []bool
+	count := 0
+	a := 0
+	for {
+		b := a
+		for b < t.len && t.text[b] != '\n' {
+			b++
+		}
+		start := a
+		for {
+			end := b
+			if wrapPx > 0 && b > start && rd.TextWidth(t.text[start:b], false) > float32(wrapPx) {
+				i := start
+				afterSpace := -1
+				for i < b {
+					nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
+					if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
+						break
+					}
+					if i < t.len && t.text[i] == ' ' {
+						afterSpace = nx
+					}
+					i = nx
+				}
+				if i < b && afterSpace > start {
+					end = afterSpace
+				} else {
+					end = i
+				}
+			}
+			if store {
+				lines = append(lines, start)
+				soft = append(soft, start != a)
+			}
+			count++
+			if end >= b {
+				break
+			}
+			start = end
+		}
+		if b >= t.len {
+			break
+		}
+		a = b + 1
+	}
+	if store {
+		t.lines = lines
+		t.soft = soft
+	}
+	return count
+}
+
+// taWraps is ta_wraps.
+func taWraps(n *kit.Node) bool {
+	t := taData(n)
+	return t.grow || (n.Flags&kit.NFHTML != 0 && !t.nowrap)
+}
+
+// taWrapPx is ta_wrap_px: the width the text may use (0: no wrapping).
+func taWrapPx(n *kit.Node, w int) int {
+	if taWraps(n) && w > 0 {
+		return max(1, w-taIns(n, 1)-taIns(n, 3))
+	}
+	return 0
+}
+
+// taBarW is ta_bar_w.
+func taBarW() int { return max(2, kit.IRound(hpx(5))) }
+
+// taBarPad is ta_bar_pad.
+func taBarPad() int { return max(1, kit.IRound(hpx(2))) }
+
+// taReindex is ta_reindex.
+func taReindex(rd *kit.Renderer, n *kit.Node) {
+	t := taData(n)
+	wrap := taWrapPx(n, n.W)
+	t.wrappedPx = wrap
+	t.wrappedH = n.H
+	t.nlines = taSplit(rd, n, t, wrap, true)
+	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
+		// the scroller takes its width from the text
+		t.nlines = taSplit(rd, n, t, max(1, wrap-taBarW()-taBarPad()), true)
+	}
+}
+
+// taSync is ta_sync: the data with the lines wrapped for the current width.
+func taSync(rd *kit.Renderer, n *kit.Node) *textareaData {
+	t := taData(n)
+	wrap := taWrapPx(n, n.W)
+	if wrap != t.wrappedPx || (wrap > 0 && t.wrappedH != n.H) {
+		taReindex(rd, n)
+	}
+	return t
+}
+
+// taLineEnd is line_end.
+func taLineEnd(t *textareaData, line int) int {
+	if line+1 < t.nlines {
+		if t.soft[line+1] {
+			return t.lines[line+1]
+		}
+		return t.lines[line+1] - 1
+	}
+	return t.len
+}
+
+// taLineHardEnd is line_hard_end: the line ends at a newline, not a wrap.
+func taLineHardEnd(t *textareaData, line int) bool {
+	return line+1 < t.nlines && !t.soft[line+1]
+}
+
+// taLineOf is line_of.
+func taLineOf(t *textareaData, off int) int {
+	lo, hi := 0, t.nlines-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if t.lines[mid] <= off {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}
+
+// visibleLines is visible_lines.
+func visibleLines(n *kit.Node) int {
+	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineHeight(n))
+}
+
+// taView is ta_view.
+func (textareaBehaviour) View(n *kit.Node, axis int) (first, visible, total int) {
+	if axis == 0 {
+		t := taSync(kit.RendererOf(n), n)
+		return t.scroll, visibleLines(n), t.nlines
+	}
+	return 0, 1, 1
+}
+
+// taSetView is ta_set_view.
+func (textareaBehaviour) SetView(n *kit.Node, axis, first int) {
+	if axis == 0 {
+		taSync(kit.RendererOf(n), n).scroll = first
+	}
+}
+
+// taColAt is col_at: the byte offset nearest the pixel on a line.
+func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
+	a := t.lines[line]
+	b := taLineEnd(t, line)
+	prev := float32(0)
+	i := a
+	for i < b {
+		nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
+		w := rd.TextWidth(t.text[a:min(nx, t.len)], false)
+		if px < (prev+w)*0.5 {
+			return i
+		}
+		prev = w
+		i = nx
+	}
+	return b
+}
+
+// taOffsetAt is offset_at.
+func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
+	t := taSync(rd, n)
+	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineHeight(n)+t.scroll, 0, t.nlines-1)
+	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
+}
+
+// TextareaIndexAt is BK_textarea_index_at: window coordinates to a byte offset.
+func TextareaIndexAt(n *kit.Node, x, y int) int { return taOffsetAt(kit.RendererOf(n), n, x, y) }
+
+// taCaretX is caret_x.
+func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
+	line := taLineOf(t, off)
+	return rd.TextWidth(t.text[t.lines[line]:kit.ClampI(off, t.lines[line], t.len)], false)
+}
+
+// taMeasure is ta_measure.
+func (textareaBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 12 * kit.Unit(), n.Rows*taLineH() + kit.Pad()
+}

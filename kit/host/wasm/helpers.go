@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 )
 
 // offscreen is the pointer-left position (the x11 host's leave motion).
@@ -213,32 +214,12 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 }
 
 // canvasCursor is the CSS cursor for a kit cursor shape.
-func canvasCursor(k int) string {
-	switch k {
-	case kit.CursorEW:
-		return "ew-resize"
-	case kit.CursorNS:
-		return "ns-resize"
-	case kit.CursorText:
-		return "text"
-	case kit.CursorCrosshair:
-		return "crosshair"
-	case kit.CursorHand:
-		return "pointer"
-	case kit.CursorMove:
-		return "move"
-	case kit.CursorNone:
-		return "none"
-	case kit.CursorNESW:
-		return "nesw-resize"
-	case kit.CursorNWSE:
-		return "nwse-resize"
-	case kit.CursorNotAllowed:
-		return "not-allowed"
-	case kit.CursorWait:
-		return "wait"
-	case kit.CursorProgress:
-		return "progress"
+func canvasCursor(k int) string { return hostutil.CursorFor(k).CSS }
+
+// clipIn applies the shared clipboard policy to received text.
+func clipIn(s string) string {
+	if len(s) > hostutil.ClipMaxBytes {
+		s = s[:hostutil.ClipMaxBytes]
 	}
-	return "default"
+	return hostutil.ClipSanitize(s)
 }

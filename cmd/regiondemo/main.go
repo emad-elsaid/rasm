@@ -13,6 +13,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -26,12 +28,6 @@ type scene struct {
 	frame   *kit.Node
 	canvas  *kit.Node
 	radios  []*kit.Node
-}
-
-func label(text string) *kit.Node {
-	n := kit.NewNode("label")
-	n.Text = text
-	return n
 }
 
 func panel(name, category string, pinned bool) *kit.Node {
@@ -72,14 +68,14 @@ func buildScene() *scene {
 	s.sidebar.Current = 0
 
 	item := panel("Transform", "Item", false)
-	item.Ext.(*kit.Node).Add(label("Location"))
-	item.Ext.(*kit.Node).Add(label("Rotation"))
-	item.Ext.(*kit.Node).Add(label("Scale"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Location"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Rotation"))
+	item.Ext.(*kit.Node).Add(demoutil.Label("Scale"))
 	tool := panel("Snap", "Tool", false)
-	tool.Ext.(*kit.Node).Add(label("Increment"))
-	tool.Ext.(*kit.Node).Add(label("Absolute Grid"))
+	tool.Ext.(*kit.Node).Add(demoutil.Label("Increment"))
+	tool.Ext.(*kit.Node).Add(demoutil.Label("Absolute Grid"))
 	pinned := panel("Pinned", "View", true)
-	pinned.Ext.(*kit.Node).Add(label("Always visible"))
+	pinned.Ext.(*kit.Node).Add(demoutil.Label("Always visible"))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 	s.sidebar.Add(pinned)
@@ -177,15 +173,8 @@ func rgb(px uint32) (int, int, int) {
 
 func near(got uint32, want [4]uint8, tol int) bool {
 	r, g, b := rgb(got)
-	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
-		abs(b-int(want[2])) <= tol
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
+		demoutil.Abs(b-int(want[2])) <= tol
 }
 
 func main() {

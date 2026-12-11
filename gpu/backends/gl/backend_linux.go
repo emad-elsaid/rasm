@@ -6,18 +6,14 @@
 package gl
 
 import (
+	"errors"
 	"fmt"
-	"math"
 	"runtime"
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
-
-// glVertexBytes is the shared interleaved vertex stride: 8 float32
-// (x, y, r, g, b, a, u, v), as webgl/batch.go lays it out.
-const glVertexBytes = 8 * 4
 
 // Backend is the native GL presenter of a gpu.Sink stream. It owns an EGL
 // display, a GLES2 context and an RGBA8 offscreen target.
@@ -25,13 +21,13 @@ type Backend struct {
 	egl *eglState
 	gl  *glAPI
 
-	batch webgl.Builder
+	batch frame.Builder
 
-	prog    uint32
-	vbo     uint32
-	blank   uint32
-	viewLoc int32
-	maxTex  int
+	prog      uint32
+	vbo       uint32
+	blank     uint32
+	viewLoc   int32
+	maxTexDim int
 
 	fb    uint32
 	fbTex uint32
@@ -44,19 +40,13 @@ type Backend struct {
 	freeNext  []int
 	pending   []uint32
 
-	images     map[imageKey]*imageEntry
-	imageOrder []imageKey
-
-	meshes    map[meshKey]*meshEntry
-	meshOrder []meshKey
-
-	texts     map[textKey]*textEntry
-	textOrder []textKey
+	images    *frame.Cache[imageKey, *imageEntry]
+	meshes    *frame.Cache[meshKey, *meshEntry]
+	texts     *frame.Cache[textKey, *textEntry]
 	textAvail bool
 
-	atlas      *webgl.GlyphAtlas
+	atlas      *frame.GlyphAtlas
 	atlasPages []atlasPage
-	atlasGen   uint
 	atlasSize  int
 
 	maxTextures int
@@ -70,52 +60,6 @@ type Backend struct {
 	readBuf    []byte
 	surfaceBuf []byte
 	frameBuf   []byte
-}
-
-type imageKey struct {
-	key    uint64
-	ptr    uintptr
-	w, h   int
-	format gpu.PixmapFormat
-}
-
-type imageEntry struct {
-	tex      uint32
-	slot     int
-	volatile bool
-}
-
-type textKey struct {
-	family string
-	flags  int
-	size   float32
-	text   string
-}
-
-type meshKey struct {
-	id      int
-	nearest bool
-}
-
-type meshEntry struct {
-	tex  uint32
-	slot int
-	gen  uint32
-}
-
-// atlasPage is one uploaded glyph-atlas page and the generation it holds.
-type atlasPage struct {
-	tex  uint32
-	slot int
-	gen  uint32
-}
-
-type textEntry struct {
-	tex  uint32
-	slot int
-	w, h int
-	ox   int
-	oy   int
 }
 
 // New creates a headless GL backend. The frame size comes from
@@ -143,9 +87,9 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	b := &Backend{
 		egl:         egl,
 		gl:          gl,
-		images:      map[imageKey]*imageEntry{},
-		meshes:      map[meshKey]*meshEntry{},
-		texts:       map[textKey]*textEntry{},
+		images:      frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
+		meshes:      frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
+		texts:       frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
 		textAvail:   !cfg.NoText,
 		maxTextures: cfg.MaxTextures,
 		atlasSize:   cfg.AtlasSize,
@@ -188,15 +132,15 @@ func (b *Backend) init() error {
 	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
 	if pos >= 0 {
 		gl.enableVertexAttribArray(uint32(pos))
-		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, glVertexBytes, 0)
+		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, frame.VertexBytes, frame.PosOffset)
 	}
 	if col >= 0 {
 		gl.enableVertexAttribArray(uint32(col))
-		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, glVertexBytes, 8)
+		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, frame.VertexBytes, frame.ColOffset)
 	}
 	if uv >= 0 {
 		gl.enableVertexAttribArray(uint32(uv))
-		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, glVertexBytes, 24)
+		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, frame.VertexBytes, frame.UVOffset)
 	}
 
 	gl.disable(glDepthTest)
@@ -207,11 +151,10 @@ func (b *Backend) init() error {
 
 	var maxTex int32
 	gl.getIntegerv(glMaxTextureSize, &maxTex)
-	b.maxTex = int(maxTex)
+	b.maxTexDim = int(maxTex)
 
 	b.blank = b.newTexture(true)
-	b.uploadRGBA(b.blank, []byte{255, 255, 255, 255}, 1, 1)
-	return nil
+	return b.uploadRGBA(b.blank, []byte{255, 255, 255, 255}, 1, 1)
 }
 
 // initSink wires the Sink callbacks. The frame builder owns the untextured
@@ -233,10 +176,9 @@ func (b *Backend) initSink() {
 		b.sink.Text = b.drawText
 		size := b.atlasSize
 		if size <= 0 {
-			size = webgl.DefaultAtlasSize
+			size = frame.DefaultAtlasSize
 		}
-		b.atlas = webgl.NewGlyphAtlas(min(size, b.maxTex))
-		b.atlasGen = gpu.TextGeneration()
+		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
 	}
 	b.caps = gpu.Capabilities{
 		Text: b.textAvail, Images: true, Lines: true, Points: true, Triangles: true,
@@ -294,7 +236,11 @@ func (b *Backend) Present() error {
 		return b.err
 	}
 	b.blitSurface()
-	return b.egl.swapPresents()
+	err := b.egl.swapPresents()
+	if errors.Is(err, ErrContextLost) {
+		b.err = err
+	}
+	return err
 }
 
 // blitSurface clears the window's back buffer and draws the frame texture
@@ -413,10 +359,10 @@ func (b *Backend) endFrame() {
 	for _, d := range draws {
 		b.setScissor(d.Scissor)
 		switch d.Kind {
-		case webgl.DrawClear:
+		case frame.DrawClear:
 			b.gl.clearColor(d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.clear(glColorBufferBit)
-		case webgl.DrawTriangles:
+		case frame.DrawTriangles:
 			tex := b.blank
 			if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
@@ -426,10 +372,7 @@ func (b *Backend) endFrame() {
 		}
 	}
 	b.gl.flush()
-	for _, t := range b.pending {
-		b.gl.deleteTextures(1, &t)
-	}
-	b.pending = b.pending[:0]
+	b.deletePending()
 }
 
 // setScissor applies a draw's clip in GL's bottom-left coordinates.
@@ -483,378 +426,6 @@ func (b *Backend) resize(w, h int) {
 	}
 }
 
-// newTexture creates a texture with clamped, filtered sampling.
-func (b *Backend) newTexture(nearest bool) uint32 {
-	filter := int32(glLinear)
-	if nearest {
-		filter = glNearest
-	}
-	var t uint32
-	b.gl.genTextures(1, &t)
-	b.gl.bindTexture(glTexture2D, t)
-	b.gl.texParameteri(glTexture2D, glTextureMinFilter, filter)
-	b.gl.texParameteri(glTexture2D, glTextureMagFilter, filter)
-	b.gl.texParameteri(glTexture2D, glTextureWrapS, glClampToEdge)
-	b.gl.texParameteri(glTexture2D, glTextureWrapT, glClampToEdge)
-	return t
-}
-
-// uploadRGBA uploads top-down RGBA8 rows and keeps row 0 at v = 0.
-func (b *Backend) uploadRGBA(tex uint32, data []byte, w, h int) {
-	if len(data) < w*h*4 || w <= 0 || h <= 0 {
-		return
-	}
-	b.gl.bindTexture(glTexture2D, tex)
-	b.gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0,
-		glRGBA, glUnsignedByte, data)
-}
-
-// addTexture records a texture and returns its draw slot.
-func (b *Backend) addTexture(t uint32) int {
-	if n := len(b.freeSlots); n > 0 {
-		s := b.freeSlots[n-1]
-		b.freeSlots = b.freeSlots[:n-1]
-		b.textures[s] = t
-		return s
-	}
-	b.textures = append(b.textures, t)
-	return len(b.textures) - 1
-}
-
-// release keeps evicted textures alive until the current frame is flushed.
-func (b *Backend) release(t uint32, slot int) {
-	b.pending = append(b.pending, t)
-	b.freeNext = append(b.freeNext, slot)
-}
-
-// drawImage uploads a pixmap by content key and draws its quad.
-func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32,
-	alpha float32, flags int) {
-	if b.closed || img == nil || img.W <= 0 || img.H <= 0 || !(alpha > 0) ||
-		w == 0 || h == 0 {
-		return
-	}
-	slot := b.imageSlot(img, flags)
-	if slot < 0 {
-		return
-	}
-	// straight white: the builder premultiplies once, as software does.
-	c := [4]float32{1, 1, 1, alpha}
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
-}
-
-func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
-	volatile := img.Key == 0
-	k := imageKey{w: img.W, h: img.H, format: img.Format}
-	if volatile {
-		k.ptr = pixmapPtr(img)
-	} else {
-		k.key = img.Key
-	}
-	if e := b.images[k]; e != nil {
-		if volatile {
-			if data := pixmapRGBA(img); data != nil {
-				b.uploadRGBA(e.tex, data, img.W, img.H)
-			}
-		}
-		return e.slot
-	}
-	data := pixmapRGBA(img)
-	if data == nil {
-		return -1
-	}
-	tex := b.newTexture(flags&gpu.ImageNearest != 0)
-	b.uploadRGBA(tex, data, img.W, img.H)
-	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
-	b.images[k] = e
-	b.imageOrder = append(b.imageOrder, k)
-	if len(b.imageOrder) > b.maxTextures {
-		b.evictImage()
-	}
-	return e.slot
-}
-
-func (b *Backend) evictImage() {
-	if len(b.imageOrder) == 0 {
-		return
-	}
-	k := b.imageOrder[0]
-	b.imageOrder = b.imageOrder[1:]
-	if e := b.images[k]; e != nil {
-		delete(b.images, k)
-		b.release(e.tex, e.slot)
-	}
-}
-
-// drawMesh draws an indexed mesh, uploading its gpu texture on first use
-// and on every update generation.
-func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
-	if b.closed || len(vtx) == 0 || len(idx) < 3 {
-		return
-	}
-	slot := webgl.BlankTexture
-	if tex != 0 {
-		if s := b.meshSlot(tex, flags); s >= 0 {
-			slot = s
-		}
-	}
-	b.batch.Mesh(vtx, idx, slot, ox, oy)
-}
-
-func (b *Backend) meshSlot(id, flags int) int {
-	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || w <= 0 || h <= 0 || w > b.maxTex || h > b.maxTex {
-		return -1
-	}
-	nearest := flags&gpu.MeshNearest != 0
-	k := meshKey{id: id, nearest: nearest}
-	if e := b.meshes[k]; e != nil {
-		if e.gen != gen {
-			b.uploadRGBA(e.tex, webgl.PremultiplyRGBA(data), w, h)
-			e.gen = gen
-		}
-		return e.slot
-	}
-	tex := b.newTexture(nearest)
-	b.uploadRGBA(tex, webgl.PremultiplyRGBA(data), w, h)
-	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
-	b.meshes[k] = e
-	b.meshOrder = append(b.meshOrder, k)
-	if len(b.meshOrder) > b.maxTextures {
-		b.evictMesh()
-	}
-	return e.slot
-}
-
-func (b *Backend) evictMesh() {
-	if len(b.meshOrder) == 0 {
-		return
-	}
-	k := b.meshOrder[0]
-	b.meshOrder = b.meshOrder[1:]
-	if e := b.meshes[k]; e != nil {
-		delete(b.meshes, k)
-		b.release(e.tex, e.slot)
-	}
-}
-
-// pixmapPtr is the pixel slice identity for an uncached pixmap.
-func pixmapPtr(img *gpu.Pixmap) uintptr {
-	if len(img.PX) > 0 {
-		return uintptr(unsafe.Pointer(unsafe.SliceData(img.PX)))
-	}
-	if len(img.NV12) > 0 {
-		return uintptr(unsafe.Pointer(unsafe.SliceData(img.NV12)))
-	}
-	return 0
-}
-
-// imageUV maps a source pixel rect of a w x h pixmap to normalized texture
-// coordinates; a nil or empty rect is the whole image.
-func imageUV(w, h int, src *[4]float32) [4]float32 {
-	whole := [4]float32{0, 0, 1, 1}
-	if w <= 0 || h <= 0 || src == nil {
-		return whole
-	}
-	sx := min(max(src[0], 0), float32(w))
-	sy := min(max(src[1], 0), float32(h))
-	sw := min(max(src[2], 0), float32(w)-sx)
-	sh := min(max(src[3], 0), float32(h)-sy)
-	if sw <= 0 || sh <= 0 {
-		return whole
-	}
-	return [4]float32{
-		sx / float32(w), sy / float32(h),
-		(sx + sw) / float32(w), (sy + sh) / float32(h),
-	}
-}
-
-// pixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,
-// converting NV12 on the CPU exactly as drawing does.
-func pixmapRGBA(img *gpu.Pixmap) []byte {
-	if img == nil || img.W <= 0 || img.H <= 0 {
-		return nil
-	}
-	n := img.W * img.H
-	if img.Format == gpu.PixmapARGB {
-		if len(img.PX) < n {
-			return nil
-		}
-	} else if len(img.NV12) < n*3/2 {
-		return nil
-	}
-	words := make([]uint32, n)
-	gpu.PixmapRead(img, 0, img.H, words)
-	out := make([]byte, n*4)
-	for i, v := range words {
-		out[4*i+0] = byte(v >> 16)
-		out[4*i+1] = byte(v >> 8)
-		out[4*i+2] = byte(v)
-		out[4*i+3] = byte(v >> 24)
-	}
-	return out
-}
-
-// drawText draws a string from the per-glyph atlas, falling back to one
-// whole-run mask texture when a glyph cannot be packed or the run cannot be
-// split (underline).
-func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
-	if b.closed || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
-		return
-	}
-	if b.drawGlyphs(x, y, text, size, rgba) {
-		return
-	}
-	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
-	e := b.texts[k]
-	if e == nil {
-		e = b.makeText(k)
-		if e == nil {
-			return
-		}
-	}
-	// snap like the software pen so nearest sampling maps texels 1:1.
-	qx := float32(math.Floor(float64(x)+0.5)) - float32(e.ox)
-	qy := float32(math.Floor(float64(y)+0.5)) - float32(e.oy)
-	b.batch.TexturedQuad(
-		[4]float32{qx, qy, float32(e.w), float32(e.h)},
-		[4]float32{0, 0, 1, 1}, rgba, e.slot)
-}
-
-// drawGlyphs draws one quad per glyph from the atlas; false means fall back.
-func (b *Backend) drawGlyphs(x, y float32, text string, size float32, rgba [4]float32) bool {
-	if b.atlas == nil {
-		return false
-	}
-	if gen := gpu.TextGeneration(); gen != b.atlasGen {
-		b.resetAtlas()
-		b.atlasGen = gen
-	}
-	family, flags := b.batch.FontFamily(), b.batch.FontFlags()
-	run, _ := gpu.PrepareText(family, flags, size, text)
-	if run == nil {
-		return false
-	}
-	glyphs := run.Glyphs()
-	if len(glyphs) == 0 {
-		return false
-	}
-	entries := make([]webgl.AtlasEntry, len(glyphs))
-	for i, g := range glyphs {
-		k := webgl.GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
-		e, ok := b.atlas.Lookup(k)
-		if !ok {
-			e, ok = b.atlas.Add(k, g.Mask, g.W, g.H)
-			if !ok {
-				return false
-			}
-		}
-		entries[i] = e
-	}
-	slots := make([]int, len(b.atlas.Pages))
-	for i, p := range b.atlas.Pages {
-		slot := b.ensureAtlasPage(i, p)
-		if slot < 0 {
-			return false
-		}
-		slots[i] = slot
-	}
-	ox, oy := run.Origin()
-	qx := float32(math.Floor(float64(x)+0.5)) - float32(ox)
-	qy := float32(math.Floor(float64(y)+0.5)) - float32(oy)
-	for i, g := range glyphs {
-		b.batch.TexturedQuad(
-			[4]float32{qx + float32(g.X), qy + float32(g.Y), float32(g.W), float32(g.H)},
-			b.atlas.UV(entries[i]), rgba, slots[entries[i].Page])
-	}
-	return true
-}
-
-func (b *Backend) ensureAtlasPage(i int, p *webgl.AtlasPage) int {
-	for len(b.atlasPages) <= i {
-		b.atlasPages = append(b.atlasPages, atlasPage{})
-	}
-	e := &b.atlasPages[i]
-	if e.tex == 0 {
-		e.tex = b.newTexture(true)
-		e.slot = b.addTexture(e.tex)
-		b.uploadRGBA(e.tex, p.Pix, p.W, p.H)
-		e.gen = p.Gen
-		p.ClearDirty()
-		return e.slot
-	}
-	if e.gen != p.Gen {
-		if x, y, w, h, ok := p.DirtyRect(); ok {
-			b.uploadSubRGBA(e.tex, x, y, w, h, p.Pix, p.W*4)
-		}
-		e.gen = p.Gen
-		p.ClearDirty()
-	}
-	return e.slot
-}
-
-// uploadSubRGBA replaces a rectangle of top-down RGBA8 rows.
-func (b *Backend) uploadSubRGBA(tex uint32, x, y, w, h int, pix []byte, pitch int) {
-	if w <= 0 || h <= 0 || pitch < w*4 || len(pix) < (y+h)*pitch {
-		return
-	}
-	rect := make([]byte, w*h*4)
-	for row := 0; row < h; row++ {
-		copy(rect[row*w*4:(row+1)*w*4], pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4])
-	}
-	b.gl.bindTexture(glTexture2D, tex)
-	b.gl.texSubImage2D(glTexture2D, 0, int32(x), int32(y), int32(w), int32(h),
-		glRGBA, glUnsignedByte, rect)
-}
-
-// resetAtlas drops the pages after the frame that may still draw them.
-func (b *Backend) resetAtlas() {
-	for _, e := range b.atlasPages {
-		if e.tex != 0 {
-			b.release(e.tex, e.slot)
-		}
-	}
-	b.atlasPages = nil
-	b.atlas.Reset()
-}
-
-// makeText rasterizes one string with gpu.PrepareText and uploads its mask.
-func (b *Backend) makeText(k textKey) *textEntry {
-	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
-	mask, w, h, ox, oy, ok := run.Mask()
-	if !ok || w <= 0 || h <= 0 || w > b.maxTex || h > b.maxTex {
-		return nil
-	}
-	data := make([]byte, w*h*4)
-	for i, cov := range mask {
-		data[4*i+0] = cov
-		data[4*i+1] = cov
-		data[4*i+2] = cov
-		data[4*i+3] = cov
-	}
-	tex := b.newTexture(true)
-	b.uploadRGBA(tex, data, w, h)
-	e := &textEntry{tex: tex, slot: b.addTexture(tex), w: w, h: h, ox: ox, oy: oy}
-	b.texts[k] = e
-	b.textOrder = append(b.textOrder, k)
-	if len(b.textOrder) > b.maxTextures {
-		b.evictText()
-	}
-	return e
-}
-
-func (b *Backend) evictText() {
-	if len(b.textOrder) == 0 {
-		return
-	}
-	k := b.textOrder[0]
-	b.textOrder = b.textOrder[1:]
-	if e := b.texts[k]; e != nil {
-		delete(b.texts, k)
-		b.release(e.tex, e.slot)
-	}
-}
-
 // Info returns the live context's identity.
 func (b *Backend) Info() Info {
 	return Info{
@@ -864,7 +435,7 @@ func (b *Backend) Info() Info {
 		EGLClientAPIs: b.egl.clientAPI,
 		GLVersion:     b.gl.glString(glVersionString),
 		GLRenderer:    b.gl.glString(glRendererString),
-		MaxTexture:    b.maxTex,
+		MaxTexture:    b.maxTexDim,
 	}
 }
 
@@ -947,7 +518,7 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 }
 
 // Close releases the GL objects and the EGL context, then unlocks the
-// creating OS thread. The Sink callbacks become no-ops.
+// creating OS thread; call it from the goroutine that created the backend. The Sink callbacks become no-ops.
 func (b *Backend) Close() {
 	b.dispose()
 	if b.locked {
@@ -964,9 +535,6 @@ func (b *Backend) dispose() {
 	b.closed = true
 	if b.gl != nil {
 		for _, t := range b.textures {
-			b.gl.deleteTextures(1, &t)
-		}
-		for _, t := range b.pending {
 			b.gl.deleteTextures(1, &t)
 		}
 		if b.blank != 0 {

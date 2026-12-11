@@ -35,6 +35,9 @@ var (
 	ErrNoWindowSurface = errors.New("gl: no window surface")
 	// ErrPresent means eglSwapBuffers failed.
 	ErrPresent = errors.New("gl: cannot present")
+	// ErrContextLost means the EGL context was lost; the backend must be
+	// recreated or the host must fall back to software.
+	ErrContextLost = errors.New("gl: context lost")
 )
 
 // Config selects the offscreen framebuffer and the optional text path.

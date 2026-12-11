@@ -5,6 +5,7 @@
 package screen
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: Ptr(false),
 		MaxSize:   Ptr(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, int(onOff(hidden))} },
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, int(coretest.OnOff(hidden))} },
 	}})
 	require.Equal(t, "area", area.Type())
 	require.Equal(t, "3D Viewport", AreaEditor(area))
@@ -69,7 +70,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 	require.Equal(t, "bottom", RegionSide(footer))
 	require.Empty(t, RegionName(AreaRegionOf(area, RegionWindow)))
 
-	ctx := bind(Column(StackOpts{}, area))
+	ctx := coretest.Bind(Column(StackOpts{}, area))
 	ctx.Configure(800, 500)
 	ctx.Deliver(sideContent, kit.NewEvent(sideContent, kit.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
@@ -103,7 +104,7 @@ func TestAreaTemplatesKeepTheirHandlers(t *testing.T) {
 			On(first, Handlers{Click: func() { firstClicks++ }})
 			On(second, Handlers{Click: func() { secondClicks++ }})
 			s := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: c.factor}, first, second)
-			ctx := bind(s)
+			ctx := coretest.Bind(s)
 			viewport := AreaByEditor(s, "Viewport")
 			props := AreaByEditor(s, "Properties")
 			require.NotNil(t, viewport)
@@ -137,7 +138,7 @@ func TestScreenBuildAndAreaOperations(t *testing.T) {
 
 	// headless layout and render
 	root := Column(StackOpts{}, s)
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	raster := gpu.NewRaster(900, 600)
 	ctx.Render(raster, 900, 600, true)
 	for _, a := range ScreenAreas(s) {
@@ -202,7 +203,7 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 		},
 		OnChange: func(text string) { changes++; layout = text },
 	}, first, second)
-	ctx := bind(s)
+	ctx := coretest.Bind(s)
 	ctx.Configure(700, 500)
 
 	areas := ScreenAreas(s)
@@ -233,7 +234,7 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 func TestAreaFullModeAndAccessors(t *testing.T) {
 	a := Area("Viewport", areaBody("v"), AreaOpts{})
 	s := Screen(ScreenOpts{}, a)
-	ctx := bind(s)
+	ctx := coretest.Bind(s)
 	ctx.Configure(600, 400)
 	MaximizeArea(a)
 	require.Equal(t, "maximized", AreaFull(a))
@@ -256,7 +257,7 @@ func TestTwoAreaScreenVisualOrder(t *testing.T) {
 	first := Area("Viewport", areaBody("view"), AreaOpts{})
 	second := Area("Properties", areaBody("props"), AreaOpts{})
 	s := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: 0.5}, first, second)
-	ctx := bind(s)
+	ctx := coretest.Bind(s)
 	ctx.Configure(800, 400)
 	ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	a, b := AreaByEditor(s, "Viewport"), AreaByEditor(s, "Properties")
@@ -268,7 +269,7 @@ func TestTwoAreaScreenVisualOrder(t *testing.T) {
 	first2 := Area("Viewport", areaBody("view"), AreaOpts{})
 	second2 := Area("Properties", areaBody("props"), AreaOpts{})
 	s2 := TwoAreaScreen(ScreenOpts{Axis: AxisH, Factor: 0.5}, first2, second2)
-	ctx2 := bind(s2)
+	ctx2 := coretest.Bind(s2)
 	ctx2.Configure(800, 400)
 	ctx2.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	a2, b2 := AreaByEditor(s2, "Viewport"), AreaByEditor(s2, "Properties")
@@ -280,7 +281,7 @@ func TestTwoAreaScreenVisualOrder(t *testing.T) {
 	first3 := Area("Viewport", areaBody("view"), AreaOpts{})
 	second3 := Area("Properties", areaBody("props"), AreaOpts{})
 	s3 := TwoAreaScreen(ScreenOpts{Axis: AxisV, Factor: 0.25}, first3, second3)
-	ctx3 := bind(s3)
+	ctx3 := coretest.Bind(s3)
 	ctx3.Configure(800, 400)
 	ctx3.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	a3, b3 := AreaByEditor(s3, "Viewport"), AreaByEditor(s3, "Properties")
@@ -298,7 +299,7 @@ func TestScreenOnWindow(t *testing.T) {
 			got = area
 		},
 	}, first, second)
-	ctx := bind(s)
+	ctx := coretest.Bind(s)
 	ctx.Configure(800, 400)
 	ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	a := AreaByEditor(s, "Viewport")

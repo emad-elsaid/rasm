@@ -15,7 +15,7 @@ type Host interface {
 	ClipSet(text string)          //
 	Data() any                    // the host's own object (BK_context_host_data)
 	CanSchedule() bool            // whether After actually schedules
-	After(ms int, f func()) Timer // call f later; nil when unsupported
+	After(ms int, f func()) Timer // call f later; a no-op Timer when unsupported
 }
 
 // Timer cancels a pending After.
@@ -31,7 +31,12 @@ func (NoHost) ClipGet() (string, bool) { return "", false }
 func (NoHost) ClipSet(string)          {}
 func (NoHost) Data() any               { return nil }
 func (NoHost) CanSchedule() bool       { return false }
-func (NoHost) After(int, func()) Timer { return nil }
+func (NoHost) After(int, func()) Timer { return noTimer{} }
+
+// noTimer is the Timer of an After that did not schedule.
+type noTimer struct{}
+
+func (noTimer) Stop() {}
 
 // HostFuncs adapts functions to Host, for tests and embedding hosts.
 // Nil functions are no-ops.
@@ -88,7 +93,7 @@ func (h HostFuncs) CanSchedule() bool { return h.CanSchedule_ && h.AfterFunc != 
 
 func (h HostFuncs) After(ms int, f func()) Timer {
 	if h.AfterFunc == nil {
-		return nil
+		return noTimer{}
 	}
 	return h.AfterFunc(ms, f)
 }

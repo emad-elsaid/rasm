@@ -5,6 +5,7 @@
 package ui
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -49,7 +50,7 @@ func TestRegistryPropagatesToCompositeChildren(t *testing.T) {
 	ramp := ColorRamp(nil, ColorRampOpts{StackOpts: StackOpts{Opts: Opts{Registry: reg}}})
 	require.NotNil(t, ramp)
 	require.Same(t, column, ramp.Class)
-	require.Same(t, button, findDescendant(ramp, "button").Class)
+	require.Same(t, button, coretest.FindDescendant(ramp, "button").Class)
 
 	tabs := Tabs([]Tab{{Title: "one"}}, TabsOpts{Opts: Opts{Registry: reg}})
 	require.NotNil(t, tabs)

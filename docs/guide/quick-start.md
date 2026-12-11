@@ -80,7 +80,7 @@ win.Run()
 specific presenter. See [Hosts](/guide/hosts) and
 [Renderers](/guide/renderers).
 
-This is the form used by `cmd/uidemo`. See [Raw kit and gpu](/guide/raw-kit)
+This is the form used by `cmd/demo -mode ui`. See [Raw kit and gpu](/guide/raw-kit)
 for the lower-level version.
 
 ## Next

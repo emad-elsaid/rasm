@@ -14,6 +14,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -21,27 +23,14 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
-func label(text string) *kit.Node {
-	n := kit.NewNode("label")
-	n.Text = text
-	return n
-}
-
 func rgb(px uint32) (int, int, int) {
 	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
 }
 
 func near(got uint32, want [4]uint8, tol int) bool {
 	r, g, b := rgb(got)
-	return abs(r-int(want[0])) <= tol && abs(g-int(want[1])) <= tol &&
-		abs(b-int(want[2])) <= tol
-}
-
-func abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
+		demoutil.Abs(b-int(want[2])) <= tol
 }
 
 // blend is the raster's src-over blend at the source's alpha.
@@ -72,7 +61,7 @@ func main() {
 	root.Padding = 14
 	ctx := kit.NewContext(root)
 
-	root.Add(label("Multi-line textarea (Blender text box look)"))
+	root.Add(demoutil.Label("Multi-line textarea (Blender text box look)"))
 
 	code := `package main
 
@@ -91,7 +80,7 @@ func main() {
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
 
-	root.Add(label("Focused area: four leading spaces selected"))
+	root.Add(demoutil.Label("Focused area: four leading spaces selected"))
 
 	second := "first line\n    selected text\nlast line"
 	ta2 := kit.NewNode("textarea")

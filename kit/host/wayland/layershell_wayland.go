@@ -44,19 +44,7 @@ type layerSurface struct {
 // encodeLayerSurface is get_layer_surface: id, surface, output(NULL), layer,
 // namespace.
 func encodeLayerSurface(shellID, surfaceID, layerSurfaceID, layer uint32, namespace string) []byte {
-	strLen := len(namespace) + 1
-	pad := (strLen + 3) &^ 3
-	total := 8 + 4 + 4 + 4 + 4 + 4 + pad
-	buf := make([]byte, total)
-	wl.PutUint32(buf[0:], shellID)
-	wl.PutUint32(buf[4:], uint32(total<<16)|0)
-	wl.PutUint32(buf[8:], layerSurfaceID)
-	wl.PutUint32(buf[12:], surfaceID)
-	wl.PutUint32(buf[16:], 0) // NULL output: the compositor picks one
-	wl.PutUint32(buf[20:], layer)
-	wl.PutUint32(buf[24:], uint32(strLen))
-	copy(buf[28:], namespace)
-	return buf
+	return encode(shellID, 0, layerSurfaceID, surfaceID, uint32(0), layer, namespace)
 }
 
 // getLayerSurface is zwlr_layer_shell_v1.get_layer_surface.

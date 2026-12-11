@@ -178,8 +178,7 @@ func TestDragPayload(t *testing.T) {
 	require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
 }
 
-// TestDragStateConcurrency drives the drag source and input serial from two
-// goroutines: the race detector must see every access under dragMu/serialMu.
+// Race test: asserts nothing, run with -race.
 func TestDragStateConcurrency(t *testing.T) {
 	h := &hostState{dragText: "x"}
 	src := &wl.DataSource{}

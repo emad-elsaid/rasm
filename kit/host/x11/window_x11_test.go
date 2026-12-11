@@ -399,13 +399,11 @@ func TestX11ClipboardTimeout(t *testing.T) {
 	clipTimeout = 10 * time.Millisecond
 	t.Cleanup(func() { clipTimeout = old })
 
-	w := &Window{clipPending: true, clipWait: make(chan struct{}),
-		clipForeign: "cached", clipForeignOK: true}
-	w.clipAwait(w.clipWait)
-	require.False(t, w.clipPending)
-	require.Nil(t, w.clipWait)
-	require.True(t, w.clipForeignOK)
-	require.Equal(t, "cached", w.clipForeign)
+	req := &clipRequest{done: make(chan struct{})}
+	w := &Window{clipReq: req}
+	w.clipAwait(req)
+	require.Nil(t, w.clipReq)
+	require.False(t, req.ok)
 }
 
 func TestX11WakeKeepAliveStopCheck(t *testing.T) {

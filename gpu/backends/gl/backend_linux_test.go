@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 const (
@@ -455,8 +455,7 @@ func TestGlyphAtlasFallback(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
-	back.atlas = webgl.NewGlyphAtlas(1) // no glyph fits
-	back.atlasGen = gpu.TextGeneration()
+	back.atlas = frame.NewGlyphAtlas(1) // no glyph fits
 
 	textAtlasScene(back.Sink())
 	got := make([]uint32, parityW*parityH)
@@ -541,4 +540,30 @@ func TestMeshTextureUpdate(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000), draw())
 	require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
 	require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
+}
+
+func TestImageCacheKeysFilter(t *testing.T) {
+	back, err := NewWithConfig(Config{})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
+	s := back.Sink()
+	s.BeginFrame(8, 8)
+	s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
+	s.Image(4, 4, 4, 4, img, nil, 1, 0)
+	s.EndFrame()
+	require.Equal(t, 2, back.images.Len())
+}
+
+func TestOversizedImageIsSkipped(t *testing.T) {
+	back, err := NewWithConfig(Config{})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: 9}
+	require.Equal(t, -1, back.imageSlot(img, 0))
+	require.NoError(t, back.err)
 }

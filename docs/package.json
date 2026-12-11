@@ -9,7 +9,8 @@
     "build": "vitepress build .",
     "preview": "vitepress preview .",
     "examples": "go run ../cmd/docsexamples -wasm",
-    "examples:png": "go run ../cmd/docsexamples -png"
+    "examples:png": "go run ../cmd/docsexamples -png",
+    "examples:check": "go run ../cmd/docsexamples -png && git diff --exit-code -- public/examples"
   },
   "devDependencies": {
     "vitepress": "^1.6.4"

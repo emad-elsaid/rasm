@@ -5,6 +5,7 @@
 package media
 
 import (
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"image"
 	"image/color"
 	"image/png"
@@ -40,7 +41,7 @@ func TestImageMappingAndPixel(t *testing.T) {
 	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
 
 	root := Column(StackOpts{})
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	img := Image(path, ImageOpts{Fit: "fill", Frame: Ptr(1)})
 	root.Add(img)
 	require.Equal(t, "image", img.Type())

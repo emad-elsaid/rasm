@@ -39,7 +39,7 @@ func textFromText(n *kit.Node, s string) bool {
 func textReset(n *kit.Node) { textFromText(n, "") }
 
 // textActivate is text_activate.
-func textActivate(n *kit.Node) { kit.BeginEdit(n, n.Text, true) }
+func (textBehaviour) Activate(n *kit.Node) { kit.BeginEdit(n, n.Text, true) }
 
 // textFinish is text_finish.
 func textFinish(n *kit.Node, confirm bool) {
@@ -65,7 +65,7 @@ func textPress(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // textDbl is text_dbl.
-func textDbl(n *kit.Node, e *kit.InputEvent) int {
+func (textBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int {
 	if n.Edit == nil {
 		return textPress(n, e)
 	}
@@ -75,7 +75,7 @@ func textDbl(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // textDrag is text_drag.
-func textDrag(n *kit.Node, e *kit.InputEvent) int {
+func (textBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
 	if n.Edit != nil {
 		kit.RendererOf(n).TeDrag(n.Edit, textX(n, e))
 		kit.Invalidate(n)
@@ -84,7 +84,7 @@ func textDrag(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // textKey is text_key.
-func textKey(n *kit.Node, e *kit.InputEvent) int {
+func (textBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
 	if n.Edit == nil {
 		if kit.ValueKey(n, e) {
 			return 1
@@ -131,10 +131,12 @@ func textKey(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // textCursorAt is text_cursor_at.
-func textCursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
+func (textBehaviour) CursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
 
 // textMeasure is text_measure.
-func textMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return 7 * kit.Unit(), kit.Unit() }
+func (textBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 7 * kit.Unit(), kit.Unit()
+}
 
 // nodeMaskString is the node mask as the C's NUL-terminated char array.
 func nodeMaskString(m rune) string {
@@ -145,7 +147,7 @@ func nodeMaskString(m rune) string {
 }
 
 // textDraw is text_draw.
-func textDraw(rd *kit.Renderer, n *kit.Node) {
+func (textBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	inset := textInset(n)
 	editing := n.Edit != nil
@@ -184,7 +186,7 @@ func textDraw(rd *kit.Renderer, n *kit.Node) {
 }
 
 // searchInit is search_init.
-func searchInit(n *kit.Node) {
+func (searchBehaviour) Init(n *kit.Node) {
 	n.Icon = kit.IconsLookup("SEARCH")
 	n.Flags |= kit.NFLive
 	n.Placeholder = "Search"
@@ -262,7 +264,7 @@ func hotkeyActivate(n *kit.Node) {
 }
 
 // hotkeyPress is hotkey_press.
-func hotkeyPress(n *kit.Node, e *kit.InputEvent) int {
+func (hotkeyBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
 	if n.DragMode != 99 {
 		hotkeyActivate(n)
 	}
@@ -276,7 +278,7 @@ func hotkeyFinish(n *kit.Node, confirm bool) {
 }
 
 // hotkeyKey is hotkey_key.
-func hotkeyKey(n *kit.Node, e *kit.InputEvent) int {
+func (hotkeyBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
 	if n.DragMode != 99 {
 		if kit.ValueKey(n, e) {
 			return 1
@@ -301,10 +303,12 @@ func hotkeyKey(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // hotkeyMeasure is hotkey_measure.
-func hotkeyMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return 6 * kit.Unit(), kit.Unit() }
+func (hotkeyBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 6 * kit.Unit(), kit.Unit()
+}
 
 // hotkeyDraw is hotkey_draw.
-func hotkeyDraw(rd *kit.Renderer, n *kit.Node) {
+func (hotkeyBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	cap := n.DragMode == 99
 	st := kit.StateOf(n)
@@ -333,41 +337,27 @@ func hotkeyDraw(rd *kit.Renderer, n *kit.Node) {
 // textBehaviour is TEXT_CLASS_COMMON: the single-line text editing hooks.
 type textBehaviour struct{}
 
-func (textBehaviour) ClassName() string                                { return "text" }
-func (textBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return textMeasure(rd, n) }
-func (textBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { textDraw(rd, n) }
-func (textBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return textPress(n, e) }
-func (textBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int           { return textDbl(n, e) }
-func (textBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return textDrag(n, e) }
-func (textBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return textKey(n, e) }
-func (textBehaviour) CursorAt(n *kit.Node, x, y int) int               { return textCursorAt(n, x, y) }
-func (textBehaviour) FinishEdit(n *kit.Node, confirm bool)             { textFinish(n, confirm) }
-func (textBehaviour) ToText(n *kit.Node) (string, bool)                { return textToText(n) }
-func (textBehaviour) FromText(n *kit.Node, s string) bool              { return textFromText(n, s) }
-func (textBehaviour) Reset(n *kit.Node)                                { textReset(n) }
-func (textBehaviour) Activate(n *kit.Node)                             { textActivate(n) }
+func (textBehaviour) ClassName() string                        { return "text" }
+func (textBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return textPress(n, e) }
+func (textBehaviour) FinishEdit(n *kit.Node, confirm bool)     { textFinish(n, confirm) }
+func (textBehaviour) ToText(n *kit.Node) (string, bool)        { return textToText(n) }
+func (textBehaviour) FromText(n *kit.Node, s string) bool      { return textFromText(n, s) }
+func (textBehaviour) Reset(n *kit.Node)                        { textReset(n) }
 
 // searchBehaviour is the search field class.
 type searchBehaviour struct{ textBehaviour }
 
 func (searchBehaviour) ClassName() string { return "search" }
-func (searchBehaviour) Init(n *kit.Node)  { searchInit(n) }
 
 // hotkeyBehaviour is the key capture class.
 type hotkeyBehaviour struct{}
 
-func (hotkeyBehaviour) ClassName() string { return "hotkey" }
-func (hotkeyBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return hotkeyMeasure(rd, n)
-}
-func (hotkeyBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { hotkeyDraw(rd, n) }
-func (hotkeyBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return hotkeyPress(n, e) }
-func (hotkeyBehaviour) Key(n *kit.Node, e *kit.InputEvent) int   { return hotkeyKey(n, e) }
-func (hotkeyBehaviour) FinishEdit(n *kit.Node, confirm bool)     { hotkeyFinish(n, confirm) }
-func (hotkeyBehaviour) ToText(n *kit.Node) (string, bool)        { return textToText(n) }
-func (hotkeyBehaviour) FromText(n *kit.Node, s string) bool      { return textFromText(n, s) }
-func (hotkeyBehaviour) Reset(n *kit.Node)                        { textReset(n) }
-func (hotkeyBehaviour) Activate(n *kit.Node)                     { hotkeyActivate(n) }
+func (hotkeyBehaviour) ClassName() string                    { return "hotkey" }
+func (hotkeyBehaviour) FinishEdit(n *kit.Node, confirm bool) { hotkeyFinish(n, confirm) }
+func (hotkeyBehaviour) ToText(n *kit.Node) (string, bool)    { return textToText(n) }
+func (hotkeyBehaviour) FromText(n *kit.Node, s string) bool  { return textFromText(n, s) }
+func (hotkeyBehaviour) Reset(n *kit.Node)                    { textReset(n) }
+func (hotkeyBehaviour) Activate(n *kit.Node)                 { hotkeyActivate(n) }
 
 var (
 	textClass = kit.NewClass(textBehaviour{}, kit.ClassMeta{

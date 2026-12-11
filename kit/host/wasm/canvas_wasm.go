@@ -191,7 +191,7 @@ func (w *Window) readClipboard() {
 		settle.Release() // resolve or reject, the cache stays as it was
 		if len(args) > 0 && args[0].Type() == js.TypeString {
 			w.mu.Lock()
-			w.clipText, w.clipHave = args[0].String(), true
+			w.clipText, w.clipHave = clipIn(args[0].String()), true
 			w.mu.Unlock()
 		}
 		return nil

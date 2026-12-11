@@ -6,13 +6,10 @@ package wayland
 
 import (
 	stdcontext "context"
-	"os"
-	"strconv"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
-	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 	gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
 	"github.com/unxed/xkb-go"
 	"golang.org/x/sys/unix"
@@ -25,68 +22,6 @@ const (
 )
 
 // -- seat: pointer --
-
-// applyCursor is apply_cursor: xcursor names, as GHOST_SystemWayland's table.
-func (h *hostState) applyCursor(win *Window) {
-	if h.pointer == nil || h.pointerWin != win {
-		return
-	}
-	win.mu.Lock()
-	c := kit.ClampI(win.cursor, 0, 12)
-	win.mu.Unlock()
-	if h.ensureCursorShape() {
-		if err := h.cursorShapeDev.SetShape(h.pointerSerial, cursorShapeFor(c)); err != nil {
-			debugLog("cursor shape: %v", err)
-		}
-		return
-	}
-	if c == kit.CursorNone {
-		_ = h.pointer.SetCursor(h.pointerSerial, nil, 0, 0)
-		return
-	}
-	if !h.cursorThemeEnsure() {
-		return
-	}
-	cur := h.cursorTheme.GetCursor(cursorNames[c])
-	if cur == nil || len(cur.Images) == 0 {
-		return
-	}
-	image := cur.Images[0]
-	buf, err := image.GetBuffer()
-	if err != nil {
-		return
-	}
-	_ = h.cursorSurface.SetBufferScale(int32(h.cursorScale))
-	_ = h.cursorSurface.Attach(buf, 0, 0)
-	_ = h.cursorSurface.DamageBuffer(0, 0, int32(image.Width), int32(image.Height))
-	_ = h.cursorSurface.Commit()
-	_ = h.pointer.SetCursor(h.pointerSerial, h.cursorSurface,
-		int32(image.HotspotX)/int32(h.cursorScale), int32(image.HotspotY)/int32(h.cursorScale))
-}
-
-// cursorThemeEnsure is cursor_theme_ensure.
-func (h *hostState) cursorThemeEnsure() bool {
-	if h.cursorTheme == nil {
-		size := 24
-		if v := os.Getenv("XCURSOR_SIZE"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				size = n
-			}
-		}
-		theme, err := cursor.LoadTheme(os.Getenv("XCURSOR_THEME"), size*h.cursorScale, h.shm)
-		if err != nil {
-			debugLog("cursor theme: %v", err)
-		}
-		if err == nil {
-			h.cursorTheme = theme
-			s, err := h.compositor.CreateSurface()
-			if err == nil {
-				h.cursorSurface = s
-			}
-		}
-	}
-	return h.cursorTheme != nil && h.cursorSurface != nil
-}
 
 // surfacePx is surface_px: a surface-local coordinate in raster pixels.
 func (w *Window) surfacePx(v float64) float64 {
@@ -587,134 +522,4 @@ func (h *hostState) forgetOffer(offer *wl.DataOffer) {
 	if offer.Context() != nil {
 		_ = offer.Destroy()
 	}
-}
-
-// selectOffer is device_selection.
-func (h *hostState) selectOffer(offer *wl.DataOffer) {
-	if h.offer != nil && h.offer != offer {
-		h.forgetOffer(h.offer)
-	}
-	h.offer = offer
-	if offer == nil {
-		h.pendingOffer = nil
-		h.offerMime = ""
-	}
-}
-
-// readOfferText receives one mime type from an offer into a pipe.
-func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
-	if offer == nil || mime == "" {
-		return "", false
-	}
-	var fds [2]int
-	if err := unix.Pipe2(fds[:], unix.O_CLOEXEC); err != nil {
-		return "", false
-	}
-	_ = writeString(offer, opcode, mime, fds[1])
-	_ = unix.Close(fds[1])
-	var out []byte
-	deadline := time.Now().Add(300 * time.Millisecond)
-	for {
-		left := time.Until(deadline)
-		if left <= 0 {
-			break
-		}
-		pfd := []unix.PollFd{{Fd: int32(fds[0]), Events: unix.POLLIN}}
-		n, err := unix.Poll(pfd, int(left/time.Millisecond))
-		if err != nil || n <= 0 {
-			break
-		}
-		buf := make([]byte, 4096)
-		nr, err := unix.Read(fds[0], buf)
-		if nr <= 0 || err != nil {
-			break
-		}
-		out = append(out, buf[:nr]...)
-	}
-	_ = unix.Close(fds[0])
-	if out == nil {
-		return "", false
-	}
-	return string(out), true
-}
-
-// writeAll is a data source's send: the whole buffer, then close.
-func writeAll(fd int, data string) {
-	for len(data) > 0 {
-		n, err := unix.Write(fd, []byte(data))
-		if n <= 0 || err != nil {
-			break
-		}
-		data = data[n:]
-	}
-	_ = unix.Close(fd)
-}
-
-// clipboardGet is host_clipboard_get.
-func (h *hostState) clipboardGet() (string, bool) {
-	h.clipMu.Lock()
-	own := h.source != nil
-	text := h.clipText
-	h.clipMu.Unlock()
-	if own {
-		return text, true // ours
-	}
-	return readOfferText(h.offer, 1, h.offerMime)
-}
-
-// clipboardSet is host_clipboard_set.
-func (h *hostState) clipboardSet(text string) {
-	if h.dataManager == nil || h.dataDevice == nil {
-		return
-	}
-	h.clipMu.Lock()
-	h.clipText = text
-	h.clipMu.Unlock()
-	src, err := h.dataManager.CreateDataSource()
-	if err != nil {
-		return
-	}
-	src.SetSendHandler(func(e wl.DataSourceSendEvent) {
-		h.clipMu.Lock()
-		data := h.clipText
-		h.clipMu.Unlock()
-		writeAll(e.Fd, data)
-	})
-	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
-		h.post(func() {
-			if h.source == src {
-				h.source = nil
-			}
-			_ = src.Destroy()
-		})
-	})
-	_ = writeString(src, 0, "text/plain;charset=utf-8", -1) // offer
-	_ = writeString(src, 0, "UTF8_STRING", -1)
-	_ = writeString(src, 0, "text/plain", -1)
-	_ = h.dataDevice.SetSelection(src, h.lastSerial())
-	if h.source != nil {
-		_ = h.source.Destroy()
-	}
-	h.source = src
-	// the same text becomes the primary selection, a separate channel
-	h.primarySet(text)
-}
-
-// -- cursor name helpers --
-
-// cursorNames is GHOST_SystemWayland's cursor table (X11's shapes).
-var cursorNames = map[int]string{
-	kit.CursorDefault:    cursor.LeftPtr,
-	kit.CursorEW:         "sb_h_double_arrow",
-	kit.CursorNS:         "sb_v_double_arrow",
-	kit.CursorText:       cursor.Xterm,
-	kit.CursorCrosshair:  "crosshair",
-	kit.CursorHand:       "hand2",
-	kit.CursorMove:       "fleur",
-	kit.CursorNone:       cursor.LeftPtr,
-	kit.CursorNESW:       "bottom_left_corner",
-	kit.CursorNWSE:       "bottom_right_corner",
-	kit.CursorNotAllowed: "X_cursor",
-	kit.CursorWait:       cursor.Watch,
-	kit.CursorProgress:   cursor.Watch,
 }

@@ -137,8 +137,8 @@ The window provides:
 - UI scale from `BUI_UI_SCALE`, else `Xft.dpi / 96`, clamped to at least 1.
 
 ```bash
-BUI_UI_SCALE=1.5 go run ./cmd/uidemo
-BUI_X11_DEBUG=1 go run ./cmd/uidemo
+BUI_UI_SCALE=1.5 go run ./cmd/demo -mode ui
+BUI_X11_DEBUG=1 go run ./cmd/demo -mode ui
 ```
 
 `BUI_X11_DEBUG` prints X11 setup and loop diagnostics to stderr.
@@ -148,9 +148,9 @@ BUI_X11_DEBUG=1 go run ./cmd/uidemo
 X11 tries Vulkan, GL and then software. Force one with:
 
 ```bash
-BUI_GPU=gl go run ./cmd/uidemo
-BUI_GPU=vulkan go run ./cmd/uidemo
-BUI_GPU=software go run ./cmd/uidemo
+BUI_GPU=gl go run ./cmd/demo -mode ui
+BUI_GPU=vulkan go run ./cmd/demo -mode ui
+BUI_GPU=software go run ./cmd/demo -mode ui
 ```
 
 A window can also ask with `win.SetGPU(true)`; without a forced renderer that
@@ -198,8 +198,8 @@ It is pure Go and needs no cgo or X server.
 ### Vulkan readback
 
 ```bash
-BUI_GPU=vulkan go run ./cmd/uidemo
-BUI_GPU=vk BUI_WAYLAND_DEBUG=1 go run ./cmd/uidemo
+BUI_GPU=vulkan go run ./cmd/demo -mode ui
+BUI_GPU=vk BUI_WAYLAND_DEBUG=1 go run ./cmd/demo -mode ui
 ```
 
 With no `BUI_GPU` the Wayland host tries Vulkan and falls back to software.
@@ -242,8 +242,8 @@ Deliberate limitations:
   with the fixed xcursor client cursor as fallback.
 
 ```bash
-BUI_HOST=wayland BUI_WAYLAND_DEBUG=1 go run ./cmd/uidemo
-BUI_UI_SCALE=1.5 go run ./cmd/uidemo
+BUI_HOST=wayland BUI_WAYLAND_DEBUG=1 go run ./cmd/demo -mode ui
+BUI_UI_SCALE=1.5 go run ./cmd/demo -mode ui
 ```
 
 Live tests: `TestWaylandWindowLive`, `TestWaylandPresentDamageLive`,

@@ -149,7 +149,7 @@ prints the host and mode when the window factory resolves the host, while
 `BUI_X11_DEBUG`/`BUI_WAYLAND_DEBUG` include presenter diagnostics.
 
 ```bash
-BUI_HOST_DEBUG=1 go run ./cmd/uidemo
+BUI_HOST_DEBUG=1 go run ./cmd/demo -mode ui
 # bui host: wayland (auto)
 ```
 

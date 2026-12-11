@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
+// Race test: asserts nothing, run with -race.
 func TestConcurrentSettingsChanges(t *testing.T) {
 	SetScale(1)
 	SetFont("")

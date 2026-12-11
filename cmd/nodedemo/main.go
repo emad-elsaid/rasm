@@ -6,27 +6,16 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image/png"
 	"log"
-	"os"
 	"time"
+
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
-
-func px(r *gpu.Raster, x, y int) uint32 {
-	if x < 0 || y < 0 || x >= r.Width() || y >= r.Height() {
-		return 0
-	}
-	return r.Pixels()[y*r.Width()+x]
-}
-
-func argb(c [4]uint8) uint32 {
-	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
-}
 
 func near(p uint32, c [4]uint8, d int) bool {
 	for i, sh := range []uint{16, 8, 0} {
@@ -40,13 +29,6 @@ func near(p uint32, c [4]uint8, d int) bool {
 }
 
 func closeTo(v, want, d int) bool { return v-want <= d && want-v <= d }
-
-func check(name string, ok bool) {
-	if !ok {
-		log.Fatalf("check failed: %s", name)
-	}
-	fmt.Printf("check %-46s ok\n", name)
-}
 
 func hexColor(s string) [4]float32 {
 	if len(s) > 0 && s[0] == '#' {
@@ -71,18 +53,6 @@ func colorBytes(c [4]float32) [4]uint8 {
 	return o
 }
 
-func dumpPNG(win kit.HostWindow, path string) {
-	f, err := os.Create(path)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer f.Close()
-	if err := png.Encode(f, win.Raster().Image()); err != nil {
-		log.Fatal(err)
-	}
-	fmt.Printf("wrote %s (%dx%d)\n", path, win.Raster().Width(), win.Raster().Height())
-}
-
 func graphNode(title string, color string, x, y float32, items []string) *kit.Node {
 	n := kit.NewNode("graphnode")
 	n.Label = title
@@ -98,7 +68,7 @@ func edgeHas(r *gpu.Raster, x, y, w, h float32, test func(uint32) bool) bool {
 	x0, y0, y1 := int(x), int(y)+10, int(y+h)-10
 	for yy := y0; yy < y1; yy++ {
 		for xx := x0 - 3; xx <= x0+3; xx++ {
-			if test(px(r, xx, yy)) {
+			if test(demoutil.Px(r, xx, yy)) {
 				return true
 			}
 		}
@@ -175,9 +145,9 @@ func main() {
 	r := win.Raster()
 	zoom := kit.NodeEditorZoom(editor)
 	panx, pany := kit.NodeEditorPan(editor)
-	check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
+	demoutil.Check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
 		closeTo(int(panx), 30, 1) && closeTo(int(pany), 20, 1))
-	check("three links are stored", len(kit.NodeEditorLinks(editor)) == 3)
+	demoutil.Check("three links are stored", len(kit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
 	for _, n := range editor.Kids {
@@ -188,25 +158,25 @@ func main() {
 			active++
 		}
 	}
-	check("one selected and one active", selected == 2 && active == 1)
+	demoutil.Check("one selected and one active", selected == 2 && active == 1)
 
 	// every node header carries its class color.
 	headers := true
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
 		hx, hy, hw, _ := kit.GraphNodeScreenRect(editor, n)
-		got := px(r, int(hx+hw/2), int(hy+8))
+		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
 		if !near(got, colorBytes(n.Color), 3) {
 			headers = false
 		}
 	}
-	check("node headers use their class colors", headers)
+	demoutil.Check("node headers use their class colors", headers)
 
 	// node body: a blank point inside Value, below its socket row.
 	vx, vy, vw, vh := kit.GraphNodeScreenRect(editor, value)
-	body := px(r, int(vx+vw/2), int(vy+vh-5))
-	check("node body is the node-body color", near(body, theme.NodeBody, 2))
+	body := demoutil.Px(r, int(vx+vw/2), int(vy+vh-5))
+	demoutil.Check("node body is the node-body color", near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
-		body, argb(theme.NodeBody), vx, vy, vw, vh)
+		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
 	rx, ry, rw, rh := kit.GraphNodeScreenRect(editor, rgb)
@@ -214,7 +184,7 @@ func main() {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 		return rr > 180 && gg > 45 && gg < 120 && bb < 55
 	})
-	check("selected node has the select outline", orange)
+	demoutil.Check("selected node has the select outline", orange)
 
 	// active node: the white active outline.
 	mx, my, mw, mh := kit.GraphNodeScreenRect(editor, math)
@@ -222,19 +192,19 @@ func main() {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 		return rr > 160 && gg > 160 && bb > 160 && closeTo(rr, gg, 6) && closeTo(rr, bb, 6)
 	})
-	check("active node has the active outline", white)
+	demoutil.Check("active node has the active outline", white)
 
 	// the Value -> Math link, sampled at its midpoint. Math is selected,
 	// so the link is brightened (edge_select).
 	lx0, ly0, ok := kit.GraphNodeSocketPos(editor, value, false, 0)
-	check("value output socket exists", ok)
+	demoutil.Check("value output socket exists", ok)
 	lx1, ly1, ok := kit.GraphNodeSocketPos(editor, math, true, 0)
-	check("math input socket exists", ok)
+	demoutil.Check("math input socket exists", ok)
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
 	linkOK := false
 	for y := linkY - 3; y <= linkY+3 && !linkOK; y++ {
 		for x := linkX - 3; x <= linkX+3; x++ {
-			p := px(r, x, y)
+			p := demoutil.Px(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 			if rr > 175 && rr < 235 && closeTo(rr, gg, 4) && closeTo(rr, bb, 4) {
 				linkOK = true
@@ -242,34 +212,34 @@ func main() {
 			}
 		}
 	}
-	check("link draws its brightened float color", linkOK)
-	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, px(r, linkX, linkY))
+	demoutil.Check("link draws its brightened float color", linkOK)
+	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, demoutil.Px(r, linkX, linkY))
 
 	// the grid background away from every node.
 	bgOK := 0
 	for y := H - 8; y < H-2; y++ {
 		for x := W - 8; x < W-2; x++ {
-			if near(px(r, x, y), theme.NodeBack, 30) {
+			if near(demoutil.Px(r, x, y), theme.NodeBack, 30) {
 				bgOK++
 			}
 		}
 	}
-	check("editor background and grid draw", bgOK >= 9)
+	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
 	// the node titles draw ink over their headers.
 	ink := 0
 	for y := int(vy) + 2; y < int(vy+20); y++ {
 		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
-			if !near(px(r, x, y), [4]uint8{byte(value.Color[0] * 255),
+			if !near(demoutil.Px(r, x, y), [4]uint8{byte(value.Color[0] * 255),
 				byte(value.Color[1] * 255), byte(value.Color[2] * 255)}, 6) {
 				ink++
 			}
 		}
 	}
-	check("node title draws in the header", ink > 20)
+	demoutil.Check("node title draws in the header", ink > 20)
 
 	if *dump != "" {
-		dumpPNG(win, *dump)
+		demoutil.DumpPNG(win, *dump)
 	}
 
 	// a wheel zoom over the canvas exercises the live input path.
@@ -277,7 +247,7 @@ func main() {
 	ctx.Wheel(W/2, H/2, 1, 0)
 	win.RenderNow()
 	after := kit.NodeEditorZoom(editor)
-	check("wheel zooms the live canvas", after > before)
+	demoutil.Check("wheel zooms the live canvas", after > before)
 	kit.NodeEditorSetZoom(editor, zoom) // back to the captured view
 	win.RenderNow()
 

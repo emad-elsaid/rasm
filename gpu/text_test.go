@@ -3,10 +3,11 @@
 package gpu
 
 import (
-	"golang.org/x/image/math/fixed"
 	"math"
 	"os"
 	"testing"
+
+	"golang.org/x/image/math/fixed"
 
 	"github.com/stretchr/testify/require"
 )

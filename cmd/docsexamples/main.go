@@ -76,14 +76,6 @@ func exampleNames(root, only string) ([]string, error) {
 
 // buildWasm compiles every example and stages wasm_exec.js beside the wasm.
 func buildWasm(root string, names []string) error {
-	for _, rel := range []string{
-		filepath.Join("kit", "host", "wasm"),
-		filepath.Join("kit", "host", "host_js.go"),
-	} {
-		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
-			return fmt.Errorf("wasm host is not available yet (missing %s): the docs player needs it before wasm examples can build", rel)
-		}
-	}
 	outDir := filepath.Join(root, "docs", "public", "examples")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err

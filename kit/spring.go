@@ -40,7 +40,7 @@ func SpringDefault() Spring {
 func SpringBounce(bounce, visualDuration float32) Spring {
 	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*ClampI(0.05,1,1-bounce)*sqrt(stiffness)
 	s := SpringDefault()
-	root := 2.0 * piD / (maxd(0.01, float64(visualDuration)) * 1.2)
+	root := 2.0 * piD / (max(0.01, float64(visualDuration)) * 1.2)
 	s.Stiffness = float32(root * root)
 	s.Damping = float32(2.0 * ClampD(1.0-float64(bounce), 0.05, 1.0) * math.Sqrt(float64(s.Stiffness)))
 	return s
@@ -269,7 +269,7 @@ func exitWave(f *response, th float64) float64 {
 	if lo >= settleMax {
 		return settleMax
 	}
-	return responseFall(f, th, lo, mind(hi, settleMax))
+	return responseFall(f, th, lo, min(hi, settleMax))
 }
 
 // responseZero is the time f (critical or over-damped) is 0, or -1.
@@ -306,7 +306,7 @@ func exitDecay(f *response, th float64) float64 {
 		return settleMax
 	}
 	// the pieces where |f| is monotone: split at its zero and its extremum (f' = 0)
-	up := mind(math.Log(k/th)/rate, settleMax)
+	up := min(math.Log(k/th)/rate, settleMax)
 	d := responseDerivative(f)
 	bp := [4]float64{0.0, responseZero(f), responseZero(&d), up}
 	n := 1
@@ -346,7 +346,7 @@ func SpringSettle(s *Spring, from, to float32) float64 {
 	springRest(s, from, to, &rd, &rs)
 	pos := springResponse(s, from, to)
 	vel := responseDerivative(&pos)
-	return maxd(responseExit(&pos, rd), responseExit(&vel, rs))
+	return max(responseExit(&pos, rd), responseExit(&vel, rs))
 }
 
 // InertiaDefault is BK_inertia_default.
@@ -439,7 +439,7 @@ func physicsEval(ph *physics, t float64, rPos, rVel *float32) {
 		SpringEval(&ph.bspring, ph.bound, ph.bound, t-ph.switchT, rPos, rVel)
 		return
 	}
-	tc := maxd(1e-3, float64(ph.inertia.TimeConstant))
+	tc := max(1e-3, float64(ph.inertia.TimeConstant))
 	e := math.Exp(-t / tc)
 	*rPos = float32(float64(ph.to) - float64(ph.amplitude)*e)
 	if rVel != nil {

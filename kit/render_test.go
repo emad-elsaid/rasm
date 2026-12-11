@@ -176,3 +176,10 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }
+
+func TestPopupDamageMarginIncludesShadow(t *testing.T) {
+	n := NewNode("column")
+	n.Class = NewClassFromFuncs(&Funcs{Name: "popup-test", Flags: ClsPopup})
+	require.GreaterOrEqual(t, damageMargin(n, true),
+		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
+}

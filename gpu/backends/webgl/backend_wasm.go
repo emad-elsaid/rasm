@@ -9,11 +9,11 @@ package webgl
 import (
 	"fmt"
 	"math"
-	"reflect"
 	"sync"
 	"syscall/js"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 // GL constants, from the WebGL1/2 IDL.
@@ -47,41 +47,17 @@ const (
 	glLinkStatus        = 0x8B82
 )
 
-// The shader pair is GLSL 100, so one program runs on WebGL1 and WebGL2.
-const vertexShaderSrc = `
-attribute vec2 a_pos;
-attribute vec4 a_col;
-attribute vec2 a_uv;
-uniform vec2 u_view;
-varying vec4 v_col;
-varying vec2 v_uv;
-void main() {
-	v_col = a_col;
-	v_uv = a_uv;
-	gl_Position = vec4(a_pos.x / u_view.x * 2.0 - 1.0,
-		1.0 - a_pos.y / u_view.y * 2.0, 0.0, 1.0);
-}`
-
-const fragmentShaderSrc = `
-precision mediump float;
-uniform sampler2D u_tex;
-varying vec4 v_col;
-varying vec2 v_uv;
-void main() {
-	gl_FragColor = v_col * texture2D(u_tex, v_uv);
-}`
-
 // Backend is the WebGL presenter of a gpu.Sink stream.
 type Backend struct {
 	canvas js.Value
 	gl     js.Value
 	webgl2 bool
 
-	prog   js.Value
-	vbo    js.Value
-	blank  js.Value
-	u8     js.Value // scratch Uint8Array for vertex and pixel upload
-	maxTex int
+	prog      js.Value
+	vbo       js.Value
+	blank     js.Value
+	u8        js.Value // scratch Uint8Array for vertex and pixel upload
+	maxTexDim int
 
 	viewLoc js.Value
 
@@ -90,17 +66,14 @@ type Backend struct {
 	freeNext  []int
 	pending   []js.Value // textures to delete after the frame
 
-	images     map[imageKey]*imageEntry
-	imageOrder []imageKey
-
-	meshes    map[meshKey]*meshEntry
-	meshOrder []meshKey
+	images *frame.Cache[imageKey, *imageEntry]
+	meshes *frame.Cache[meshKey, *meshEntry]
 
 	textCanvas js.Value
 	textCtx    js.Value
-	text       textCache
+	texts      *frame.Cache[textKey, *textEntry]
 
-	batch Builder
+	batch frame.Builder
 
 	fbW, fbH    int
 	curScissor  [4]int
@@ -114,10 +87,11 @@ type Backend struct {
 }
 
 type imageKey struct {
-	key    uint64
-	ptr    uintptr
-	w, h   int
-	format int
+	key     uint64
+	ptr     uintptr
+	w, h    int
+	format  int
+	nearest bool
 }
 
 type imageEntry struct {
@@ -149,11 +123,6 @@ type textEntry struct {
 	slot     int
 	w, h     float32
 	baseline float32 // quad top to baseline
-}
-
-type textCache struct {
-	entries map[textKey]*textEntry
-	order   []textKey
 }
 
 // New creates a backend on the canvas with the given element id.
@@ -241,8 +210,8 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 		canvas:      el,
 		gl:          gl,
 		webgl2:      webgl2,
-		images:      map[imageKey]*imageEntry{},
-		meshes:      map[meshKey]*meshEntry{},
+		images:      frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
+		meshes:      frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
 		maxTextures: cfg.MaxTextures,
 	}
 	if err := b.initProgram(); err != nil {
@@ -275,15 +244,15 @@ func (b *Backend) initProgram() error {
 	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
 	if pos.Int() >= 0 {
 		gl.Call("enableVertexAttribArray", pos)
-		gl.Call("vertexAttribPointer", pos, 2, glFloat, false, vertexBytes, 0)
+		gl.Call("vertexAttribPointer", pos, 2, glFloat, false, frame.VertexBytes, frame.PosOffset)
 	}
 	if col.Int() >= 0 {
 		gl.Call("enableVertexAttribArray", col)
-		gl.Call("vertexAttribPointer", col, 4, glFloat, false, vertexBytes, 8)
+		gl.Call("vertexAttribPointer", col, 4, glFloat, false, frame.VertexBytes, frame.ColOffset)
 	}
 	if uv.Int() >= 0 {
 		gl.Call("enableVertexAttribArray", uv)
-		gl.Call("vertexAttribPointer", uv, 2, glFloat, false, vertexBytes, 24)
+		gl.Call("vertexAttribPointer", uv, 2, glFloat, false, frame.VertexBytes, frame.UVOffset)
 	}
 
 	gl.Call("disable", 0x0B71) // DEPTH_TEST
@@ -291,7 +260,7 @@ func (b *Backend) initProgram() error {
 	gl.Call("enable", glBlend)
 	gl.Call("blendFunc", glOne, glOneMinusSrcAlpha)
 	gl.Call("blendEquation", 0x8006) // FUNC_ADD
-	b.maxTex = gl.Call("getParameter", glMaxTextureSize).Int()
+	b.maxTexDim = gl.Call("getParameter", glMaxTextureSize).Int()
 
 	b.blank = b.newTexture(true)
 	b.uploadBytes(b.blank, []byte{255, 255, 255, 255}, 1, 1, false)
@@ -301,7 +270,7 @@ func (b *Backend) initProgram() error {
 // initText creates the offscreen scratch canvas of the text fallback; a
 // missing document/OffscreenCanvas leaves the text path off, not broken.
 func (b *Backend) initText() {
-	if b.maxTex < 1 {
+	if b.maxTexDim < 1 {
 		return // no usable texture limit: leave text off
 	}
 	var canvas js.Value
@@ -318,7 +287,7 @@ func (b *Backend) initText() {
 		return
 	}
 	b.textCanvas, b.textCtx = canvas, ctx
-	b.text.entries = map[textKey]*textEntry{}
+	b.texts = frame.NewCache[textKey, *textEntry](b.maxTextures)
 }
 
 // initSink wires the Sink callbacks. Image and Text are the presenter's
@@ -333,7 +302,7 @@ func (b *Backend) initSink() {
 		s.Text = b.drawText
 	}
 	b.sink = s
-	b.caps = capabilities(b.textCtx.Truthy())
+	b.caps = frame.Capabilities(b.textCtx.Truthy())
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
@@ -364,11 +333,11 @@ func (b *Backend) WebGL2() bool { return b.webgl2 }
 var _ gpu.Backend = (*Backend)(nil)
 
 func buildProgram(gl js.Value) (js.Value, error) {
-	vs, err := compileShader(gl, glVertexShader, vertexShaderSrc)
+	vs, err := compileShader(gl, glVertexShader, frame.VertexShaderES)
 	if err != nil {
 		return js.Value{}, err
 	}
-	fs, err := compileShader(gl, glFragmentShader, fragmentShaderSrc)
+	fs, err := compileShader(gl, glFragmentShader, frame.FragmentShaderES)
 	if err != nil {
 		gl.Call("deleteShader", vs)
 		return js.Value{}, err
@@ -435,10 +404,10 @@ func (b *Backend) endFrame() {
 	for _, d := range draws {
 		b.setScissor(d.Scissor)
 		switch d.Kind {
-		case DrawClear:
+		case frame.DrawClear:
 			b.gl.Call("clearColor", d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.Call("clear", glColorBufferBit)
-		case DrawTriangles:
+		case frame.DrawTriangles:
 			tex := b.blank
 			if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
@@ -547,50 +516,37 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		return
 	}
 	c := [4]float32{alpha, alpha, alpha, alpha}
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, imageUV(img.W, img.H, src), c, slot)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, frame.ImageUV(img.W, img.H, src), c, slot)
 }
 
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	volatile := img.Key == 0
-	k := imageKey{w: img.W, h: img.H, format: int(img.Format)}
+	nearest := flags&gpu.ImageNearest != 0
+	k := imageKey{w: img.W, h: img.H, format: int(img.Format), nearest: nearest}
 	if volatile {
-		k.ptr = pixmapPtr(img)
+		k.ptr = frame.PixmapPtr(img)
 	} else {
 		k.key = img.Key
 	}
-	if e := b.images[k]; e != nil {
+	if e, _ := b.images.Get(k); e != nil {
 		if volatile {
-			if data := pixmapRGBA(img); data != nil {
+			if data := frame.PixmapRGBA(img); data != nil {
 				b.uploadBytes(e.tex, data, img.W, img.H, false)
 			}
 		}
 		return e.slot
 	}
-	data := pixmapRGBA(img)
+	data := frame.PixmapRGBA(img)
 	if data == nil {
 		return -1
 	}
-	tex := b.newTexture(flags&gpu.ImageNearest != 0)
+	tex := b.newTexture(nearest)
 	b.uploadBytes(tex, data, img.W, img.H, false)
 	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
-	b.images[k] = e
-	b.imageOrder = append(b.imageOrder, k)
-	if len(b.imageOrder) > b.maxTextures {
-		b.evictImage()
+	if old, ok := b.images.Put(k, e); ok {
+		b.release(old.tex, old.slot)
 	}
 	return e.slot
-}
-
-func (b *Backend) evictImage() {
-	if len(b.imageOrder) == 0 {
-		return
-	}
-	k := b.imageOrder[0]
-	b.imageOrder = b.imageOrder[1:]
-	if e := b.images[k]; e != nil {
-		delete(b.images, k)
-		b.release(e.tex, e.slot)
-	}
 }
 
 // drawMesh draws an indexed mesh, uploading its gpu texture on first use
@@ -599,7 +555,7 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 	if b.closed || len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
-	slot := BlankTexture
+	slot := frame.BlankTexture
 	if tex != 0 {
 		if s := b.meshSlot(tex, flags); s >= 0 {
 			slot = s
@@ -610,47 +566,25 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 
 func (b *Backend) meshSlot(id, flags int) int {
 	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || w <= 0 || h <= 0 || w > b.maxTex || h > b.maxTex {
+	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
-	if e := b.meshes[k]; e != nil {
+	if e, _ := b.meshes.Get(k); e != nil {
 		if e.gen != gen {
-			b.uploadBytes(e.tex, PremultiplyRGBA(data), w, h, false)
+			b.uploadBytes(e.tex, frame.PremultiplyRGBA(data), w, h, false)
 			e.gen = gen
 		}
 		return e.slot
 	}
 	tex := b.newTexture(nearest)
-	b.uploadBytes(tex, PremultiplyRGBA(data), w, h, false)
+	b.uploadBytes(tex, frame.PremultiplyRGBA(data), w, h, false)
 	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
-	b.meshes[k] = e
-	b.meshOrder = append(b.meshOrder, k)
-	if len(b.meshOrder) > b.maxTextures {
-		b.evictMesh()
+	if old, ok := b.meshes.Put(k, e); ok {
+		b.release(old.tex, old.slot)
 	}
 	return e.slot
-}
-
-func (b *Backend) evictMesh() {
-	if len(b.meshOrder) == 0 {
-		return
-	}
-	k := b.meshOrder[0]
-	b.meshOrder = b.meshOrder[1:]
-	if e := b.meshes[k]; e != nil {
-		delete(b.meshes, k)
-		b.release(e.tex, e.slot)
-	}
-}
-
-// pixmapPtr is the pixel slice identity for an uncached pixmap.
-func pixmapPtr(img *gpu.Pixmap) uintptr {
-	if len(img.PX) > 0 {
-		return reflect.ValueOf(img.PX).Pointer()
-	}
-	return reflect.ValueOf(img.NV12).Pointer()
 }
 
 // drawText draws through the Canvas2D fallback: one cached texture per
@@ -660,7 +594,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		return
 	}
 	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
-	e := b.text.entries[k]
+	e, _ := b.texts.Get(k)
 	if e == nil {
 		e = b.makeText(k)
 		if e == nil {
@@ -687,7 +621,7 @@ func (b *Backend) makeText(k textKey) *textEntry {
 		metric(m, "fontBoundingBoxDescent"), k.size)
 	cw := int(math.Ceil(float64(width))) + 2*textPad
 	ch := int(math.Ceil(float64(up+down))) + 2*textPad
-	if cw < 1 || ch < 1 || cw > b.maxTex || ch > b.maxTex {
+	if cw < 1 || ch < 1 || cw > b.maxTexDim || ch > b.maxTexDim {
 		return nil
 	}
 	c.Set("width", cw)
@@ -708,24 +642,10 @@ func (b *Backend) makeText(k textKey) *textEntry {
 		w: float32(cw), h: float32(ch),
 		baseline: float32(textPad) + up,
 	}
-	b.text.entries[k] = e
-	b.text.order = append(b.text.order, k)
-	if len(b.text.order) > b.maxTextures {
-		b.evictText()
+	if old, ok := b.texts.Put(k, e); ok {
+		b.release(old.tex, old.slot)
 	}
 	return e
-}
-
-func (b *Backend) evictText() {
-	if len(b.text.order) == 0 {
-		return
-	}
-	k := b.text.order[0]
-	b.text.order = b.text.order[1:]
-	if e := b.text.entries[k]; e != nil {
-		delete(b.text.entries, k)
-		b.release(e.tex, e.slot)
-	}
 }
 
 // metric reads a TextMetrics field, 0 when the browser omits it.
@@ -760,8 +680,7 @@ func (b *Backend) Close() {
 	b.pending = nil
 	b.images = nil
 	b.meshes = nil
-	b.text.entries = nil
-	b.text.order = nil
+	b.texts = nil
 	b.sink = &gpu.Sink{}
 }
 

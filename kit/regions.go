@@ -311,7 +311,7 @@ func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
 	w := IRound(8*settingsNow().scale) * 2
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
-			cw, _ := Natural(c, rd)
+			cw := naturalW(c, rd)
 			w += cw + gap
 		}
 	}
@@ -331,7 +331,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			spacers++
 			continue
 		}
-		cw, _ := Natural(c, rd)
+		cw := naturalW(c, rd)
 		used += cw + gap
 	}
 	spare := max(0, n.W-2*ofs-used)
@@ -350,7 +350,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			x += sw
 			continue
 		}
-		cw, _ := Natural(c, rd)
+		cw := naturalW(c, rd)
 		Arrange(c, x, y, cw, Unit(), rd)
 		x += cw + gap
 	}

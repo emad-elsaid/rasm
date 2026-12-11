@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"sync"
 	"time"
-	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -37,23 +36,6 @@ const (
 	maxOutputs  = 8
 	maxContacts = 10 // BK_MAX_TOUCH
 )
-
-// Buf is one wl_shm buffer and its mapping (Buf in the C).
-type Buf struct {
-	buffer *wl.Buffer
-	data   []byte
-	size   int
-	w, h   int
-	busy   bool
-	valid  bool
-}
-
-// windowTimer is the C's Timer: id > 0 user, negative host timers.
-type windowTimer struct {
-	id  int
-	due time.Time
-	fn  func()
-}
 
 // Output is a wl_output and what the registry learned (Output in the C).
 type Output struct {
@@ -173,7 +155,7 @@ type hostState struct {
 
 	offers     map[uint32]*wl.DataOffer
 	offerMimes map[uint32][]string
-	pendingFD  int
+	pendingFD  int // a keymap fd that rode in on an earlier message of its flush
 
 	dragSource *wl.DataSource
 	dragWin    *Window
@@ -335,231 +317,6 @@ func (h *hostState) signal() {
 }
 
 // -- shm buffers --
-
-func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
-	h.post(func() {
-		for i := range win.bufs {
-			if win.bufs[i].buffer == b {
-				win.bufs[i].busy = false
-			}
-		}
-		win.mu.Lock()
-		win.renderPending = true // a render that waited for a free buffer
-		win.mu.Unlock()
-	})
-}
-
-func (b *Buf) destroy() {
-	if b.buffer != nil {
-		_ = b.buffer.Destroy()
-	}
-	if b.data != nil {
-		_ = unix.Munmap(b.data)
-	}
-	*b = Buf{}
-}
-
-func (h *hostState) bufCreate(win *Window, b *Buf, w, hgt int) bool {
-	stride := w * 4
-	size := stride * hgt
-	fd, err := unix.MemfdCreate("bui-shm", unix.MFD_CLOEXEC)
-	if err != nil {
-		return false
-	}
-	ok := false
-	defer func() {
-		if !ok {
-			_ = unix.Close(fd)
-		}
-	}()
-	if err := unix.Ftruncate(fd, int64(size)); err != nil {
-		return false
-	}
-	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
-	if err != nil {
-		return false
-	}
-	pool, err := h.shm.CreatePool(fd, int32(size))
-	if err != nil {
-		_ = unix.Munmap(data)
-		return false
-	}
-	// ARGB8888 is premultiplied: the raster's frame when it keeps alpha
-	format := uint32(wl.ShmFormatXrgb8888)
-	if win.raster.Alpha() {
-		format = uint32(wl.ShmFormatArgb8888)
-	}
-	// CreateBuffer(offset, width, height, stride, format)
-	buf, err := pool.CreateBuffer(0, int32(w), int32(hgt), int32(stride), format)
-	_ = pool.Destroy()
-	_ = unix.Close(fd)
-	ok = true
-	if err != nil {
-		_ = unix.Munmap(data)
-		return false
-	}
-	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
-	b.buffer = buf
-	b.data = data
-	b.size = size
-	b.w = w
-	b.h = hgt
-	b.busy = false
-	b.valid = false
-	return true
-}
-
-// bufAcquire is buf_acquire: a buffer of the size the compositor is not holding.
-func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
-	for i := range win.bufs { // a new size drops the old buffers
-		b := &win.bufs[i]
-		if b.buffer != nil && (b.w != w || b.h != hgt) {
-			b.destroy()
-		}
-	}
-	for i := range win.bufs {
-		b := &win.bufs[i]
-		if b.buffer == nil && !h.bufCreate(win, b, w, hgt) {
-			continue
-		}
-		if !b.busy {
-			return b
-		}
-	}
-	return nil
-}
-
-func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
-	for y := r[1]; y < r[1]+r[3]; y++ {
-		if y < 0 || y >= dstH {
-			continue
-		}
-		n := r[2] * 4
-		off := y*dstW*4 + r[0]*4
-		if r[0] < 0 || off < 0 || off+n > len(dst) {
-			continue
-		}
-		srcOff := y*srcW + r[0]
-		if srcOff < 0 || srcOff+r[2] > len(src) {
-			continue
-		}
-		row := unsafe.Slice((*byte)(unsafe.Pointer(&src[srcOff])), n)
-		copy(dst[off:off+n], row)
-	}
-}
-
-// blitDamage copies all or the two frames' damage into b; true means a full copy.
-func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, all, valid bool,
-	lastRects [][4]int, lastN int, lastFull bool) bool {
-	damagedAll := all || len(rects) > maxRects
-	if !damagedAll && len(rects) == 1 {
-		// one rect over the whole frame is a full copy (the sink path)
-		r := rects[0]
-		damagedAll = r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
-	}
-	if damagedAll || !valid || lastFull {
-		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
-			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
-			copy(b.data, src)
-		}
-		return true
-	}
-	for i := 0; i < lastN; i++ {
-		memcpyRect(b.data, w, hgt, px, w, lastRects[i])
-	}
-	for i := 0; i < len(rects); i++ {
-		memcpyRect(b.data, w, hgt, px, w, rects[i])
-	}
-	return false
-}
-
-// present is present: copy damage (or all) into b and commit it.
-func (h *hostState) present(win *Window, b *Buf, all bool) {
-	win.renderMu.Lock()
-	defer win.renderMu.Unlock()
-	w := win.raster.Width()
-	hgt := win.raster.Height()
-	px := win.raster.Pixels()
-	back := win.vulkan()
-	if back != nil {
-		// the sink drew into the Vulkan target: read it back for the same
-		// damage copy the software raster uses
-		frame, err := win.readFrame(back, w, hgt)
-		if err != nil {
-			win.detachVulkanLocked()
-			win.gpuFailed(err)
-			return // the next frame repaints in software
-		}
-		px = frame
-	}
-	var rects [][4]int
-	if !all {
-		rects = win.raster.Damage()
-	}
-	damagedAll := blitDamage(b, px, w, hgt, rects, all, b.valid, win.lastRects[:], win.lastN, win.lastFull)
-	n := len(rects)
-	// the surface changed only where this frame's raster did
-	if damagedAll {
-		_ = win.surface.DamageBuffer(0, 0, int32(w), int32(hgt))
-	}
-	for i := 0; !damagedAll && i < n; i++ {
-		r := rects[i]
-		_ = win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3]))
-	}
-	// the frame's own damage, not the copy
-	win.lastFull = damagedAll
-	win.lastN = 0
-	if !damagedAll {
-		win.lastN = min(n, maxRects)
-		for i := 0; i < win.lastN; i++ {
-			win.lastRects[i] = rects[i]
-		}
-	}
-	b.valid = true
-	b.busy = true
-	win.mu.Lock()
-	win.lastBuf = 0
-	if &win.bufs[1] == b {
-		win.lastBuf = 1
-	}
-	win.mu.Unlock()
-	cb, err := win.surface.Frame()
-	if err == nil {
-		win.frameCB = cb
-		cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
-			h.post(func() { h.frameDone(win, cb) })
-		})
-	}
-	win.mu.Lock()
-	bscale, fracUsed := win.bscale, win.fracUsed
-	win.mu.Unlock()
-	if fracUsed {
-		_ = win.surface.SetBufferScale(1)
-	} else {
-		_ = win.surface.SetBufferScale(int32(bscale))
-	}
-	_ = win.surface.Attach(b.buffer, 0, 0)
-	_ = win.surface.Commit()
-}
-
-// presentRaster presents the window's current raster damage, acquiring a buffer.
-func (h *hostState) presentRaster(win *Window, all bool) {
-	win.mu.Lock()
-	open, configured := win.open, win.configured
-	win.mu.Unlock()
-	if !open || !configured {
-		return
-	}
-	rw, rh := win.raster.Width(), win.raster.Height()
-	b := h.bufAcquire(win, max(1, rw), max(1, rh))
-	if b == nil {
-		win.mu.Lock()
-		win.renderPending = true
-		win.mu.Unlock()
-		return
-	}
-	h.present(win, b, all)
-}
 
 // frameDone is frame_done.
 func (h *hostState) frameDone(win *Window, cb *wl.Callback) {
@@ -744,13 +501,6 @@ func (w *Window) Request() {
 	w.host.signal()
 }
 
-func (w *Window) SetCursor(c int) {
-	w.mu.Lock()
-	w.cursor = c
-	w.mu.Unlock()
-	w.host.applyCursor(w)
-}
-
 // Warp is host_warp: Wayland has no pointer warping for ordinary clients.
 func (w *Window) Warp(int, int) {}
 
@@ -761,50 +511,6 @@ func (w *Window) ClipSet(text string) { w.host.clipboardSet(text) }
 func (w *Window) Data() any { return w }
 
 func (w *Window) CanSchedule() bool { return true }
-
-// After is host_schedule for the Go Host contract: f runs on the loop.
-func (w *Window) After(ms int, f func()) kit.Timer {
-	if f == nil {
-		return nil
-	}
-	w.mu.Lock()
-	idx := w.freeTimer()
-	if idx < 0 {
-		w.mu.Unlock()
-		return nil
-	}
-	w.nextHostTimer--
-	key := w.nextHostTimer
-	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
-	w.mu.Unlock()
-	w.host.signal()
-	return timerHandle{w: w, key: key}
-}
-
-type timerHandle struct {
-	w   *Window
-	key int
-}
-
-func (t timerHandle) Stop() {
-	t.w.mu.Lock()
-	for i := range t.w.timers {
-		if t.w.timers[i].id == t.key {
-			t.w.timers[i] = windowTimer{}
-		}
-	}
-	t.w.mu.Unlock()
-}
-
-// freeTimer returns a free slot (-1: none). Caller holds mu.
-func (w *Window) freeTimer() int {
-	for i := range w.timers {
-		if w.timers[i].id == 0 {
-			return i
-		}
-	}
-	return -1
-}
 
 // -- xdg-shell --
 
@@ -1276,24 +982,54 @@ func (h *hostState) dispatchOne() error {
 // dispatchMsg routes one message; server-created data offers route by id.
 func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 	ctx := h.display.Context()
-	// a keymap fd may arrive on an earlier message of the same flush
-	if fd >= 0 {
-		h.pendingFD = fd
+	p := ctx.GetProxy(sender)
+	if fd >= 0 && !ownsFD(p) {
+		h.setPendingFD(fd)
 	}
-	if p := ctx.GetProxy(sender); p != nil {
+	if p != nil {
 		if d, ok := p.(wl.Dispatcher); ok {
-			d.Dispatch(opcode, fd, data)
+			safeDispatch(d, opcode, fd, data)
 			return
 		}
 	}
 	if offer := h.offers[sender]; offer != nil {
-		offer.Dispatch(opcode, fd, data)
+		safeDispatch(offer, opcode, fd, data)
 		return
 	}
 	debugLog("event %d for unknown object %d", opcode, sender)
 	if fd >= 0 {
 		_ = unix.Close(fd)
 	}
+}
+
+// ownsFD is true for proxies whose handler consumes the fd of its own message.
+func ownsFD(p wl.Proxy) bool {
+	switch p.(type) {
+	case *wl.DataSource, *primary.PrimarySelectionSource:
+		return true
+	}
+	return false
+}
+
+// setPendingFD remembers fd for the keymap, closing one it replaces.
+func (h *hostState) setPendingFD(fd int) {
+	if h.pendingFD >= 0 && h.pendingFD != fd {
+		_ = unix.Close(h.pendingFD)
+	}
+	h.pendingFD = fd
+}
+
+// safeDispatch drops a malformed message instead of panicking on a short payload.
+func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
+	defer func() {
+		if r := recover(); r != nil {
+			debugLog("dropped malformed message %d: %v", opcode, r)
+			if fd >= 0 {
+				_ = unix.Close(fd)
+			}
+		}
+	}()
+	d.Dispatch(opcode, fd, data)
 }
 
 // SetCallbacks is bk_wl_window_set_callbacks.
@@ -1502,33 +1238,6 @@ func (w *Window) RenderNow() {
 	}
 }
 
-// Timer is bk_wl_window_timer: a one-shot user timer, id > 0.
-func (w *Window) Timer(ms int) int {
-	w.mu.Lock()
-	idx := w.freeTimer()
-	if idx < 0 {
-		w.mu.Unlock()
-		return -1
-	}
-	id := w.nextTimer
-	w.nextTimer++
-	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond)}
-	w.mu.Unlock()
-	w.host.signal()
-	return id
-}
-
-// CancelTimer is bk_wl_window_cancel_timer.
-func (w *Window) CancelTimer(id int) {
-	w.mu.Lock()
-	for i := range w.timers {
-		if w.timers[i].id == id {
-			w.timers[i] = windowTimer{}
-		}
-	}
-	w.mu.Unlock()
-}
-
 // RequestFrame is bk_wl_window_request_frame.
 func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
@@ -1539,245 +1248,10 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.host.signal()
 }
 
-// WM is bk_wl_window_wm: min/max size, maximize, minimize, hide, move.
-func (w *Window) WM(key string, a, b float64) {
-	if w == nil {
-		return
-	}
-	w.mu.Lock()
-	open, tl := w.open, w.toplevel
-	rscale := float64(w.rscale)
-	w.mu.Unlock()
-	if !open {
-		return
-	}
-	if rscale <= 0 {
-		rscale = 1
-	}
-	if key == "state" {
-		w.host.setHidden(w, a == 2) // 2: withdrawn
-	}
-	if key == "layer" {
-		// a wl_surface keeps its first role: a new role needs a new surface
-		w.mu.Lock()
-		shown := !w.hidden
-		w.mu.Unlock()
-		w.host.setHidden(w, true)
-		w.surfaceExtensionsDestroy()
-		w.mu.Lock()
-		surface := w.surface
-		w.surface = nil
-		w.mu.Unlock()
-		if surface != nil {
-			_ = surface.Destroy()
-		}
-		w.mu.Lock()
-		w.layer = min(max(int(a), -1), 3)
-		w.layerOn = w.layer >= 0
-		w.keyboard = min(max(int(b), 0), 2)
-		w.mu.Unlock()
-		w.host.surfaceCreate(w)
-		if shown {
-			w.host.setHidden(w, false)
-		}
-		return
-	}
-	if key == "anchor" {
-		w.mu.Lock()
-		w.anchor = int(a) & 15
-		w.exclusive = int(b)
-		ls := w.layerSurf
-		surface := w.surface
-		w.mu.Unlock()
-		if ls != nil {
-			w.layerPlace()
-			if surface != nil {
-				_ = surface.Commit()
-			}
-		}
-		return
-	}
-	if key == "override" {
-		w.mu.Lock()
-		w.frameless = a != 0
-		w.mu.Unlock()
-		if w.decoration != nil {
-			w.setFrame()
-		}
-	}
-	if key == "move" {
-		buttons := w.host.buttons
-		if tl != nil && w.host.seat != nil {
-			_ = tl.Move(w.host.seat, w.host.lastSerial())
-			if buttons&kit.Button1 != 0 { // the compositor has the pointer
-				w.host.buttons &^= kit.Button1
-				kit.CancelPress(w.ctx, 0)
-			}
-		}
-	}
-	if key == "transparent" {
-		want := a != 0
-		if want != w.raster.Alpha() {
-			w.raster.SetAlpha(want)
-			w.bufs[0].destroy() // new buffers in the other format
-			w.bufs[1].destroy()
-			w.mu.Lock()
-			w.full = true
-			w.renderPending = true
-			w.mu.Unlock()
-		}
-	}
-	if tl == nil {
-		return
-	}
-	switch key {
-	case "minsize":
-		_ = tl.SetMinSize(int32(a/rscale), int32(b/rscale))
-	case "maxsize":
-		_ = tl.SetMaxSize(int32(a/rscale), int32(b/rscale))
-	case "state":
-		switch int(a) {
-		case 1:
-			_ = tl.SetMinimized()
-		case 3:
-			_ = tl.SetMaximized()
-		case 0:
-			_ = tl.UnsetMaximized()
-		}
-	}
-}
-
-// WMGet is bk_wl_window_wm_get.
-func (w *Window) WMGet(key string) (float64, float64, bool) {
-	h := &g
-	switch key {
-	case "screen":
-		if h.noutputs == 0 {
-			return 0, 0, false
-		}
-		return float64(h.outputs[0].w), float64(h.outputs[0].h), true
-	case "scale":
-		if w == nil {
-			return 1, 1, true
-		}
-		w.mu.Lock()
-		scale := w.uiScale
-		w.mu.Unlock()
-		return float64(scale), float64(scale), true
-	case "pointer": // Wayland gives no global position: the window's own
-		if h.pointerWin == nil {
-			return 0, 0, false
-		}
-		return h.px, h.py, true
-	case "layer": // the compositor has layer-shell; the window's layer
-		layer := -1
-		if w != nil {
-			w.mu.Lock()
-			if w.layerOn {
-				layer = w.layer
-			}
-			w.mu.Unlock()
-		}
-		has := 0.0
-		if h.layerShell != nil {
-			has = 1
-		}
-		return has, float64(layer), true
-	case "state": // maximized (3) from the configure
-		if w == nil {
-			return 0, 0, false
-		}
-		w.mu.Lock()
-		m := w.maximized
-		w.mu.Unlock()
-		if m {
-			return 3, 0, true
-		}
-		return 0, 0, true
-	}
-	return 0, 0, false // "pos": not available to a Wayland client
-}
-
 // SetProgress is bk_window_set_progress: no taskbar progress here.
 func (w *Window) SetProgress(int, float32) bool { return false }
 
 // -- the loop --
-
-func (h *hostState) runDueTimers() {
-	now := time.Now()
-	h.initMu.Lock()
-	windows := append([]*Window(nil), h.windows...)
-	h.initMu.Unlock()
-	for _, win := range windows {
-		win.mu.Lock()
-		if !win.open {
-			win.mu.Unlock()
-			continue
-		}
-		var due []windowTimer
-		for i := range win.timers {
-			t := &win.timers[i]
-			if t.id != 0 && !t.due.After(now) {
-				due = append(due, *t)
-				*t = windowTimer{}
-			}
-		}
-		cb := win.cb
-		win.mu.Unlock()
-		for _, t := range due {
-			if t.fn != nil {
-				t.fn()
-				continue
-			}
-			if cb.OnTimer != nil {
-				cb.OnTimer(cb.Data, win, t.id)
-			}
-		}
-	}
-}
-
-// nextWait is next_wait: the milliseconds until the next timer, frame or repeat.
-func (h *hostState) nextWait() float64 {
-	wait := -1.0
-	now := time.Now()
-	h.initMu.Lock()
-	windows := append([]*Window(nil), h.windows...)
-	h.initMu.Unlock()
-	for _, win := range windows {
-		win.mu.Lock()
-		if !win.open {
-			win.mu.Unlock()
-			continue
-		}
-		if win.renderPending && win.configured && win.frameCB == nil {
-			hold := win.holdUntil.Sub(now)
-			if hold <= 0 {
-				win.mu.Unlock()
-				return 0
-			}
-			d := float64(hold) / 1e6
-			if wait < 0 || d < wait {
-				wait = d
-			}
-		}
-		for i := range win.timers {
-			if win.timers[i].id != 0 {
-				d := max(0.0, float64(win.timers[i].due.Sub(now))/1e6)
-				if wait < 0 || d < wait {
-					wait = d
-				}
-			}
-		}
-		win.mu.Unlock()
-	}
-	if h.repeatKey != 0 {
-		d := max(0.0, float64(h.repeatDue.Sub(now))/1e6)
-		if wait < 0 || d < wait {
-			wait = d
-		}
-	}
-	return wait
-}
 
 // drainWake is drain_wake: run the queued protocol callbacks.
 func (h *hostState) processQueue() {
@@ -1810,18 +1284,6 @@ func (h *hostState) turn() {
 		if ready {
 			h.renderWindow(win)
 		}
-	}
-}
-
-// runRepeat is run_repeat: calls for the held key at the compositor's rate.
-func (h *hostState) runRepeat() {
-	if h.repeatKey == 0 || h.keyboardWin == nil || h.repeatRate <= 0 {
-		return
-	}
-	t := time.Now()
-	for h.repeatKey != 0 && !t.Before(h.repeatDue) {
-		h.sendKey(h.keyboardWin, h.repeatKey, true)
-		h.repeatDue = h.repeatDue.Add(time.Second / time.Duration(h.repeatRate))
 	}
 }
 

@@ -62,8 +62,8 @@ func TestNumberText(t *testing.T) {
 
 	disp := kit.NewNode("number")
 	disp.Value = 1.25
-	require.Equal(t, "1.250", BKNumberDisplay(disp), "number fields display their text")
-	require.Equal(t, "", BKNumberDisplay(kit.NewNode("label")))
+	require.Equal(t, "1.250", NumberDisplay(disp), "number fields display their text")
+	require.Equal(t, "", NumberDisplay(kit.NewNode("label")))
 }
 
 func TestNumberFromText(t *testing.T) {
@@ -258,8 +258,8 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	require.Zero(t, a.DragMode)
 	// a mostly vertical drag starts the gesture, collects B under the pointer
 	ev := &kit.InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
-	numberDrag(a, ev) // the gesture decides: collects the start field
-	numberDrag(a, ev) // and the field under the pointer
+	numberBehaviour{}.Drag(a, ev) // the gesture decides: collects the start field
+	numberBehaviour{}.Drag(a, ev) // and the field under the pointer
 	require.Equal(t, 2, a.DragMode)
 	require.Len(t, ctx.Multi, 2)
 	require.Contains(t, ctx.Multi, a)
@@ -268,14 +268,14 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 
 	// moving past the x threshold edits them all by the same motion
 	ev2 := &kit.InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
-	numberDrag(a, ev2) // crosses the threshold: switch to editing
+	numberBehaviour{}.Drag(a, ev2) // crosses the threshold: switch to editing
 	require.Equal(t, 3, a.DragMode)
-	numberDrag(a, &kit.InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
+	numberBehaviour{}.Drag(a, &kit.InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
 	require.InDelta(t, 11.0, a.Value, 1e-9)
 	require.InDelta(t, 21.0, b.Value, 1e-9)
 
 	// release clears the collection and the selection flags
-	require.Equal(t, 1, numberRelease(a, &kit.InputEvent{Dragged: true}))
+	require.Equal(t, 1, numberBehaviour{}.Release(a, &kit.InputEvent{Dragged: true}))
 	require.Empty(t, ctx.Multi)
 	require.Zero(t, b.Flags&kit.NFSelected)
 }

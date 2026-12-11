@@ -470,3 +470,42 @@ func TestKeysymIs(t *testing.T) {
 	require.False(t, KeysymIs("é", "É")) // ASCII-only folding
 	require.Equal(t, -1, timerCustom)
 }
+
+func TestEmptyClipboardPasteClearsSelection(t *testing.T) {
+	ctx := NewContext(nil)
+	ctx.ClipboardSet("")
+	te := NewTextEdit("abc", true) // all selected
+	TeKey(te, ctx, "", "v", Ctrl)
+	require.Equal(t, "", te.Text)
+}
+
+func TestValuePasteTrimsASCIIOnly(t *testing.T) {
+	n := NewNode("number")
+	ctx := NewContext(n)
+	ctx.ClipboardSet(" \t42 \t")
+	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
+
+	ctx.ClipboardSet("\u00a042\u00a0")
+	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
+}
+
+func TestVectorKeyCopyPaste(t *testing.T) {
+	root := NewNode("column")
+	root.Flags |= NFVector
+	ctx := NewContext(root)
+	a, b := NewNode("number"), NewNode("number")
+	a.Value, b.Value = 1, 2
+	root.Add(a)
+	root.Add(b)
+
+	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
+	require.Equal(t, "[1.000, 2.000]", ctx.ClipboardGet())
+
+	ctx.ClipboardSet("[4, 5]")
+	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "v", Mods: Ctrl | Alt}))
+	require.InDelta(t, 4.0, a.Value, 0)
+	require.InDelta(t, 5.0, b.Value, 0)
+
+	// without both modifiers it is not the vector's key
+	require.Zero(t, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl}))
+}

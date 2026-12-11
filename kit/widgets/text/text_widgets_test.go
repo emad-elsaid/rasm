@@ -138,13 +138,13 @@ func TestTextDoubleAndDragSelect(t *testing.T) {
 	n.Edit = kit.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, textDbl(n, &kit.InputEvent{Lx: kit.Pad() + 2}))
+	require.Equal(t, 1, textBehaviour{}.Dbl(n, &kit.InputEvent{Lx: kit.Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
 	px := int(testRD.TextWidth("one t", false))
-	require.Equal(t, 1, textDrag(n, &kit.InputEvent{Lx: kit.Pad() + px}))
+	require.Equal(t, 1, textBehaviour{}.Drag(n, &kit.InputEvent{Lx: kit.Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 

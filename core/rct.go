@@ -1,4 +1,3 @@
-// Package core is Blender's blenlib: the subset the kit uses.
 // Rctf is the one float rectangle the screen drawing needs.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later

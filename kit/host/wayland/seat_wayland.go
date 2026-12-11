@@ -70,15 +70,7 @@ func (p *pointerProxy) Dispatch(opcode uint32, fd int, data []byte) {
 
 // encodeSetCursor is wl_pointer.set_cursor; hotspots are int32, not wl_fixed.
 func encodeSetCursor(id, serial, surface uint32, hotspotX, hotspotY int32) []byte {
-	const total = 8 + 4 + 4 + 4 + 4
-	buf := make([]byte, total)
-	wl.PutUint32(buf[0:], id)
-	wl.PutUint32(buf[4:], uint32(total<<16)) // opcode 0
-	wl.PutUint32(buf[8:], serial)
-	wl.PutUint32(buf[12:], surface)
-	wl.PutUint32(buf[16:], uint32(hotspotX))
-	wl.PutUint32(buf[20:], uint32(hotspotY))
-	return buf
+	return encode(id, 0, serial, surface, hotspotX, hotspotY)
 }
 
 // SetCursor is wl_pointer.set_cursor.
@@ -103,6 +95,9 @@ func (k *keyboardProxy) Dispatch(opcode uint32, fd int, data []byte) {
 			fd = k.h.pendingFD
 		}
 		k.h.pendingFD = -1
+		if fd < 0 {
+			return
+		}
 		k.h.post(func() { k.h.installKeymap(fd, int(size), format) })
 	case 1: // enter(serial, surface, keys)
 		serial := wl.Uint32(data[0:])

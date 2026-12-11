@@ -13,6 +13,7 @@
 package kit
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"sync"
@@ -156,13 +157,8 @@ func SetImageBudget(bytes int64) {
 	imageMu.Unlock()
 }
 
-// SetImageThreads is BK_image_set_threads. There is no worker pool here:
-// requests decode synchronously, so the value is only clamped and kept
-// for API parity.
-func SetImageThreads(n int) {
-	// No worker pool exists (decode is synchronous); kept for API parity.
-	_ = ClampI(n, 0, 64)
-}
+// SetImageThreads is BK_image_set_threads: a no-op, requests decode synchronously.
+func SetImageThreads(int) {}
 
 // SetImageNotify is BK_image_set_notify. The callback is still called
 // when a result is ready; a host's callback may call ImagePoll.
@@ -270,11 +266,25 @@ func imageEntryRekey(e *imageEntry, target gpu.ImageFit) {
 	imageCache.entries[imageKeyOf(e.source, e.target)] = e
 }
 
+const imageMaxFileBytes = 256 << 20
+
+// imageReadFile reads an image file, refusing one over imageMaxFileBytes.
+func imageReadFile(path string) ([]byte, error) {
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > imageMaxFileBytes {
+		return nil, fmt.Errorf("image %s is too large", path)
+	}
+	return os.ReadFile(path)
+}
+
 // imageStartRequest queues a request. Unlike the C's worker, the decode
 // happens here; ImagePoll still hands the result to the cache.
 func imageStartRequest(e *imageEntry, priority int) {
 	start := time.Now()
-	data, err := os.ReadFile(e.source)
+	data, err := imageReadFile(e.source)
 	var ib *gpu.ImBuf
 	target := e.target
 	if err == nil {
@@ -517,7 +527,7 @@ func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 		return s.anim
 	}
 	s.animChecked = true
-	data, err := os.ReadFile(s.path)
+	data, err := imageReadFile(s.path)
 	if err != nil {
 		return nil
 	}

@@ -11,6 +11,12 @@ import (
 	"strings"
 )
 
+// naturalW is the width of Natural.
+func naturalW(n *Node, rd *Renderer) int {
+	w, _ := Natural(n, rd)
+	return w
+}
+
 // Natural is bk_natural: the node's measured size, cached on the epoch.
 func Natural(n *Node, rd *Renderer) (w, h int) {
 	if n.NatGen != int(gEpoch.Load()) {

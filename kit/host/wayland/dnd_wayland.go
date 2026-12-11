@@ -9,31 +9,22 @@ package wayland
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-// DragPhase is the destination side of a drag.
-type DragPhase int
-
-const (
-	// DragEnter arrives when a drag enters the window.
-	DragEnter DragPhase = iota
-	// DragMotion reports the pointer inside the window.
-	DragMotion
-	// DragLeave means the drag left or was cancelled.
-	DragLeave
-	// DragDrop carries the payload.
-	DragDrop
+// Aliases of the host-neutral kit types.
+type (
+	DragPhase = kit.DragPhase
+	DragEvent = kit.DragEvent
 )
 
-// DragEvent is one destination event; Text and URIs are empty before a drop.
-type DragEvent struct {
-	Phase DragPhase
-	X, Y  float64
-	Mime  string
-	Text  string
-	URIs  []string
-}
+const (
+	DragEnter  = kit.DragEnter
+	DragMotion = kit.DragMotion
+	DragLeave  = kit.DragLeave
+	DragDrop   = kit.DragDrop
+)
 
 // dragState is the drag currently over one of our windows.
 type dragState struct {

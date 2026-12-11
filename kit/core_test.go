@@ -385,3 +385,89 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 	SetPropNum(n, "set_value", 3.5)
 	require.InDelta(t, 3.5, got, 0)
 }
+
+func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
+	freed := 0
+	cls := NewClassFromFuncs(&Funcs{Name: "free-child", Free: func(n *Node) { freed++ }})
+	RegisterClass(cls)
+	parent := NewNode("column")
+	child := NewNode("free-child")
+	parent.Add(child)
+	parent.Free()
+	require.Equal(t, 1, freed)
+
+	// host-owned children are detached, not freed
+	freed = 0
+	parent2 := NewNode("column")
+	child2 := NewNode("free-child")
+	child2.Ref = "host"
+	parent2.Add(child2)
+	parent2.Free()
+	require.Zero(t, freed)
+	require.Nil(t, child2.Parent)
+}
+
+func TestHitAtAndLinkFields(t *testing.T) {
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 200, 100
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+	b := NewNode("button")
+	b.Text = "B"
+	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
+	root.Add(b)
+	require.Equal(t, b, ctx.HitAt(20, 15))
+
+	a, c := NewNode("number"), NewNode("number")
+	row := NewNode("column")
+	row.Add(a)
+	row.Add(c)
+	LinkFields([]*Node{a, c})
+	require.NotZero(t, row.Flags&NFVector)
+	require.Equal(t, []*Node{c}, a.Linked)
+	require.Equal(t, []*Node{a}, c.Linked)
+}
+
+func TestPopupChildFreeRuns(t *testing.T) {
+	ctx := NewContext(NewNode("column"))
+	freed := 0
+	pop := NewNode("column")
+	custom := NewNode("custom")
+	require.True(t, CustomSet(custom, &CustomClass{Free: func(any, *Node) { freed++ }}, nil))
+	pop.Add(custom)
+	ctx.OpenPopup(pop, ctx.Root, nil)
+	require.Equal(t, 1, ctx.PopupCount())
+	ctx.ClosePopups()
+	require.Zero(t, ctx.PopupCount())
+	require.Equal(t, 1, freed, "a popup's children are freed, not detached")
+}
+
+func TestFreeChildSkipsDetachHooks(t *testing.T) {
+	detached, detachedAfter := 0, 0
+	parentCls := NewClassFromFuncs(&Funcs{Name: "free-parent",
+		Detach:   func(*Node, *Node) { detached++ },
+		Detached: func(*Node, *Node) { detachedAfter++ }})
+	RegisterClass(parentCls)
+	parent := NewNode("free-parent")
+	child := NewNode("column")
+	parent.Add(child)
+	parent.Free()
+	require.Zero(t, detached, "C clears the child's parent before freeing")
+	require.Zero(t, detachedAfter)
+}
+
+func TestVersionIntAndAtLeast(t *testing.T) {
+	require.Equal(t, 600, VersionInt())
+	require.True(t, VersionAtLeast(0, 6, 0))
+	require.False(t, VersionAtLeast(0, 7, 0))
+}
+
+func TestGetColorValueAndBg(t *testing.T) {
+	n := NewNode("column")
+	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
+	for _, key := range []string{"color", "value", "bg"} {
+		c, ok := GetPropColor(n, key)
+		require.True(t, ok, key)
+		require.Equal(t, n.Color, c)
+	}
+}

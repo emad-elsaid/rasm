@@ -33,3 +33,7 @@ func TestContextTheme(t *testing.T) {
 	a.Render(gpu.NewRaster(40, 20), 40, 20, true)
 	require.Equal(t, LightTheme, *a.Theme)
 }
+
+func TestSetThemeEmptyIsUnknown(t *testing.T) {
+	require.ErrorIs(t, SetTheme(""), ErrUnknownTheme)
+}

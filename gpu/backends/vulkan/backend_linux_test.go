@@ -9,13 +9,16 @@ package vulkan
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"unsafe"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 const (
@@ -689,8 +692,7 @@ func TestGlyphAtlasFallback(t *testing.T) {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
-	back.atlas = webgl.NewGlyphAtlas(1) // no glyph fits
-	back.atlasGen = gpu.TextGeneration()
+	back.atlas = frame.NewGlyphAtlas(1) // no glyph fits
 
 	textAtlasScene(back.Sink())
 	got := make([]uint32, parityW*parityH)
@@ -794,5 +796,46 @@ func TestHeadlessAlphaParity(t *testing.T) {
 		for s := 0; s < 32; s += 8 {
 			require.InDelta(t, int(w>>s&0xFF), int(g>>s&0xFF), 4, "probe %v shift %d", p, s)
 		}
+	}
+}
+
+func TestImageCacheKeysFilter(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
+	s := back.Sink()
+	s.BeginFrame(8, 8)
+	s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
+	s.Image(4, 4, 4, 4, img, nil, 1, 0)
+	s.EndFrame()
+	require.Equal(t, 2, back.images.Len())
+}
+
+func TestOversizedImageDoesNotPoisonBackend(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: 9}
+	require.Equal(t, -1, back.imageSlot(img, 0))
+	require.NoError(t, back.err)
+}
+
+func TestShaderSourcesStayInSync(t *testing.T) {
+	if _, err := exec.LookPath("glslc"); err != nil {
+		t.Skip("glslc not installed")
+	}
+	for _, n := range []string{"vert", "frag"} {
+		out := filepath.Join(t.TempDir(), n+".spv")
+		require.NoError(t, exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", out, "shaders/sink."+n).Run())
+		got, err := os.ReadFile(out)
+		require.NoError(t, err)
+		want, err := os.ReadFile("shaders/sink_" + n + ".spv")
+		require.NoError(t, err)
+		require.Equal(t, want, got, n)
 	}
 }

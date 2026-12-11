@@ -1,0 +1,566 @@
+// The node property model (port of kit/intern/kit_core.c).
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+package kit
+
+import "unicode/utf8"
+
+// -- the property model ------------------------------------------------------
+
+// flagProp is g_flag_props: a bool property over a node flag.
+type flagProp struct {
+	key      string
+	flag     int
+	relayout bool
+}
+
+var flagProps = []flagProp{
+	{"visible", NFVisible, true}, {"enabled", NFEnabled, false},
+	{"align", NFAlign, true}, {"emboss", NFEmboss, false},
+	{"vertical", NFVertical, true}, {"icon_only", NFIconOnly, true},
+	{"collapsed", NFCollapsed, true}, {"integer", NFInteger, false},
+	{"pinned", NFPinned, true},
+	{"live", NFLive, false}, {"alpha", NFAlpha, false},
+	{"square", NFSquare, false}, {"directory", NFDirectory, false},
+	{"line", NFLine, false}, {"bold", NFBold, true},
+	{"events", NFEvents, false}, {"nopropagate", NFNopropagate, true},
+	{"viewevents", NFViewEvents, false}, {"noscrollbar", NFNoScrollbar, true},
+	{"opaque", NFOpaque, false},
+	{"html", NFHTML, true},
+	{"bare", NFBare, false},
+	{"active_default", NFActiveDefault, false},
+	{"select", NFSelect, false},
+}
+
+// notifies is the C's notifies: keys that emit their own change.
+func notifies(key string) bool { return key == "set_value" }
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func btof(b bool) float64 { return float64(btoi(b)) }
+
+// SetPropNum is BK_set_num.
+func SetPropNum(n *Node, key string, v float64) bool {
+	if key == "" {
+		return false
+	}
+	if !notifies(key) {
+		stale(n)
+	}
+	return setNum(n, key, v)
+}
+
+func setNum(n *Node, key string, v float64) bool {
+	if n.Class.SetNum(n, key, v) {
+		return true
+	}
+	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
+		return r > 0
+	}
+	if (key[0] == 'x' || key[0] == 'y') && viewSetNum(n, key, v) {
+		return true
+	}
+	if key == "viewevents" && v != 0 { // the C counts the set, before the unchanged test
+		viewWatchers++
+	}
+	for _, fp := range flagProps {
+		if key == fp.key {
+			on := v != 0
+			if (n.Flags&fp.flag != 0) == on {
+				return true
+			}
+			if on {
+				n.Flags |= fp.flag
+			} else {
+				n.Flags &^= fp.flag
+			}
+			if fp.relayout {
+				relayout(n)
+			}
+			if key == "enabled" || key == "visible" {
+				if ctx := n.Ctx(); ctx != nil && !on {
+					ctx.forget(n)
+				}
+			}
+			invalidate(n)
+			return true
+		}
+	}
+	switch key {
+	case "value":
+		switch n.Type() { // BK_set_num: "value" is the active index for these
+		case "tabs", "sidetabs", "sidebar":
+			n.Current = int(v)
+			relayout(n)
+			invalidate(n)
+			return true
+		}
+		if n.Flags&NFDefaultSet == 0 { // the first value is the default
+			n.Defval = v
+			n.Flags |= NFDefaultSet
+		}
+		n.SetValueSilent(v)
+		return true
+	case "set_value": // the notifying setter
+		n.SetValue(v)
+		return true
+	case "default":
+		n.Defval = v
+		n.Flags |= NFDefaultSet
+		return true
+	case "min":
+		n.Vmin = v
+		n.Flags |= NFHasMin
+		return true
+	case "max":
+		n.Vmax = v
+		n.Flags |= NFHasMax
+		return true
+	case "step":
+		n.Step = v
+		return true
+	case "precision":
+		n.Precision = int(v) // no clamp, as the C
+		invalidate(n)
+		return true
+	case "radius": // HTML look; has only when non-negative
+		n.HasRadius = v >= 0
+		n.Radius = float32(v)
+		invalidate(n)
+		return true
+	case "weight":
+		n.Weight = float32(v)
+		relayout(n)
+		return true
+	case "fill":
+		if v != 0 {
+			n.Fill = 1
+		} else {
+			n.Fill = 0
+		}
+		relayout(n)
+		return true
+	case "factor":
+		n.Factor = v
+		relayout(n)
+		invalidate(n)
+		return true
+	case "spacing":
+		n.Spacing = int(v)
+		relayout(n)
+		return true
+	case "padding":
+		n.Padding = int(v)
+		relayout(n)
+		return true
+	case "columns":
+		n.Columns = int(v)
+		relayout(n)
+		return true
+	case "rows":
+		n.Rows = int(v)
+		relayout(n)
+		return true
+	case "tile":
+		n.Tile = float32(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "height":
+		n.HeightUnits = float32(v)
+		relayout(n)
+		return true
+	case "split":
+		n.Split = float32(v)
+		relayout(n)
+		return true
+	case "scroll":
+		n.Scroll = int(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "scroll_x":
+		n.ScrollX = int(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "selmode":
+		n.SelMode = int(v)
+		invalidate(n)
+		return true
+	case "font_scale":
+		n.FontScale = float32(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "cursor": // < 0: back to the class cursor
+		if v < 0 {
+			n.CursorOverride = 0
+		} else {
+			n.CursorOverride = int(v) + 1
+		}
+		return true
+	case "current":
+		n.Current = int(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "icon":
+		n.Icon = int(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "field_bg": // 0xAARRGGBB
+		n.FieldBg = argbBytes(v)
+		invalidate(n)
+		return true
+	case "text_color": // 0xAARRGGBB
+		n.TextColor = argbBytes(v)
+		invalidate(n)
+		return true
+	}
+	return false
+}
+
+// GetPropNum is BK_get_num.
+func GetPropNum(n *Node, key string) float64 {
+	if key == "" {
+		return 0
+	}
+	if v, ok := n.Class.GetNum(n, key); ok {
+		return v
+	}
+	if v, ok := regionGetNum(n, key); ok {
+		return v
+	}
+	for _, fp := range flagProps {
+		if key == fp.key {
+			if n.Flags&fp.flag != 0 {
+				return 1
+			}
+			return 0
+		}
+	}
+	if key[0] == 'x' || key[0] == 'y' {
+		if v, ok := viewGetNum(n, key); ok {
+			return v
+		}
+	}
+	switch key {
+	case "value":
+		switch n.Type() { // BK_get_num: tabs/sidetabs/sidebar keep it in current
+		case "tabs", "sidetabs", "sidebar":
+			return float64(n.Current)
+		}
+		return n.Value
+	case "default":
+		return n.Defval
+	case "min":
+		return n.Vmin
+	case "max":
+		return n.Vmax
+	case "step":
+		return n.Step
+	case "factor":
+		return n.Factor
+	case "weight":
+		return float64(n.Weight)
+	case "fill":
+		return float64(n.Fill)
+	case "scroll":
+		return float64(n.Scroll)
+	case "scroll_x":
+		return float64(n.ScrollX)
+	case "current":
+		return float64(n.Current)
+	case "tile":
+		return float64(n.Tile)
+	case "height":
+		return float64(n.HeightUnits)
+	case "hot":
+		return float64(n.Hot)
+	case "editing":
+		if n.Edit != nil || n.DragMode == 99 {
+			return 1
+		}
+		return 0
+	case "corners":
+		return float64(n.Corners)
+	case "radius":
+		if n.HasRadius {
+			return float64(n.Radius)
+		}
+		return -1
+	case "rename_row":
+		return float64(n.RenameRow)
+	}
+	return 0
+}
+
+// SetPropStr is BK_set_str.
+func SetPropStr(n *Node, key, v string) bool {
+	if !notifies(key) {
+		stale(n)
+	}
+	return setStr(n, key, v)
+}
+
+func setStr(n *Node, key, v string) bool {
+	if n.Class.SetStr(n, key, v) {
+		return true
+	}
+	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
+		return r > 0
+	}
+	switch key {
+	case "text", "title":
+		n.Text = v
+		relayout(n)
+		invalidate(n)
+		return true
+	case "value":
+		if n.Class.Has(CapMultilineInput) {
+			return n.Class.SetStr(n, "value", v)
+		}
+		// string-valued nodes
+		n.Text = v
+		editFollowText(n)
+		invalidate(n)
+		return true
+	case "set_value":
+		if n.Text != v {
+			recordUndo(n, 1)
+			n.Text = v
+			editFollowText(n)
+			stale(n)
+			Changed(n)
+		}
+		return true
+	case "label":
+		n.Label = v
+		relayout(n)
+		invalidate(n)
+		return true
+	case "description":
+		n.Desc = v
+		return true
+	case "placeholder":
+		n.Placeholder = v
+		invalidate(n)
+		return true
+	case "mask": // one UTF-8 character, "" = plain
+		r, _ := utf8.DecodeRuneInString(v)
+		n.Mask = r
+		if n.Edit != nil {
+			n.Edit.Mask = n.Mask
+		}
+		invalidate(n)
+		return true
+	case "suffix":
+		n.Suffix = v
+		invalidate(n)
+		return true
+	case "category":
+		n.Category = v
+		relayout(n)
+		invalidate(n)
+		return true
+	case "icon":
+		n.Icon = IconsLookup(v)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "icon_on":
+		n.IconOn = IconsLookup(v)
+		invalidate(n)
+		return true
+	case "text_align":
+		n.Align = strAlign(v)
+		invalidate(n)
+		return true
+	}
+	return false
+}
+
+// GetPropStr is BK_get_str.
+func GetPropStr(n *Node, key string) (string, bool) {
+	if v, ok := n.Class.GetStr(n, key); ok {
+		return v, true
+	}
+	if v, ok := regionGetStr(n, key); ok {
+		return v, true
+	}
+	switch key {
+	case "text", "title":
+		return n.Text, true
+	case "value":
+		if n.Class.Has(CapMultilineInput) {
+			return n.Class.GetStr(n, "value")
+		}
+		return n.Text, true
+	case "label":
+		return n.Label, true
+	case "description":
+		return n.Desc, true
+	case "type":
+		return n.Class.Name, true
+	case "edit":
+		if n.Edit != nil {
+			return n.Edit.Text, true
+		}
+		return "", true
+	}
+	// placeholder, suffix and category are settable but not gettable in
+	// the C, and "display" arrives with the number class
+	return "", false
+}
+
+// SetPropColor is BK_set_color.
+func SetPropColor(n *Node, key string, c [4]float32) bool {
+	switch key {
+	case "color", "value":
+		v := c
+		if !n.Class.Has(CapSignedColor) { // the C keeps signed components for the normal ball
+			for k := range v {
+				v[k] = ClampF(c[k], 0, 1)
+			}
+		}
+		n.Color = v
+		invalidate(n)
+		return true
+	case "bg": // fill the node's rect with Color (NFHasBG)
+		n.Color = c
+		if c[3] > 0 {
+			n.Flags |= NFHasBG
+		} else {
+			n.Flags &^= NFHasBG
+		}
+		invalidate(n)
+		return true
+	case "text_color":
+		n.ColorText = rgbaBytes(c)
+		n.HasColorText = true
+		invalidate(n)
+		return true
+	case "set_value": // the notifying setter, undo kind 2
+		var v [4]float32
+		for k := range v {
+			v[k] = ClampF(c[k], 0, 1)
+		}
+		if v != n.Color {
+			recordUndo(n, 2)
+			n.Color = v
+			Changed(n) // bk_changed: invalidate only, no relayout
+		}
+		return true
+	}
+	return false
+}
+
+// GetPropColor is BK_get_color.
+func GetPropColor(n *Node, key string) ([4]float32, bool) {
+	switch key {
+	case "color", "value", "bg": // the C returns n->color for all three
+		return n.Color, true
+	case "text_color":
+		if n.HasColorText {
+			return RGBA(n.ColorText), true
+		}
+	}
+	return [4]float32{}, false
+}
+
+// SetPropStrs is BK_set_strs: stale the node even when no key matches, as the
+// C does before set_strs.
+func SetPropStrs(n *Node, key string, v []string) bool {
+	stale(n)
+	if n.Class.SetStrs(n, key, v) {
+		return true
+	}
+	switch key {
+	case "headers": // tree/table column headers
+		n.Shortcuts.V = append([]string(nil), v...)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "groups": // side tabs: "1" where a tab group starts
+		n.Shortcuts.V = append([]string(nil), v...)
+		relayout(n)
+		invalidate(n)
+		return true
+	case "items":
+		n.Items.V = append([]string(nil), v...)
+		if int(n.Value) >= len(n.Items.V) {
+			if len(n.Items.V) > 0 {
+				n.Value = float64(len(n.Items.V) - 1)
+			} else {
+				n.Value = 0
+			}
+		}
+		relayout(n)
+		invalidate(n)
+		return true
+	case "icons":
+		n.ItemIconsS.V = append([]string(nil), v...)
+		n.ItemIcons = make([]int, max(1, len(v)))
+		for i, name := range v {
+			n.ItemIcons[i] = IconsLookup(name)
+		}
+		n.Class.IconsChanged(n) // a tree derives (off, on) pairs per toggle column
+		relayout(n)
+		invalidate(n)
+		return true
+	case "shortcuts":
+		n.Shortcuts.V = append([]string(nil), v...)
+		invalidate(n)
+		return true
+	}
+	return false
+}
+
+// PropStrsCount is BK_strs_count.
+func PropStrsCount(n *Node, key string) int {
+	if n.Class.CanGetStrs() {
+		if v, ok := n.Class.GetStrs(n, key); ok {
+			return len(v)
+		}
+	}
+	switch key {
+	case "items":
+		return len(n.Items.V)
+	case "shortcuts":
+		return len(n.Shortcuts.V)
+	}
+	return 0
+}
+
+// PropStrsAt is BK_strs_get: one string of a list property, false when out of
+// range. Headers and groups live in Shortcuts, as set_strs stores them.
+func PropStrsAt(n *Node, key string, index int) (string, bool) {
+	if n.Class.CanGetStrs() {
+		if v, ok := n.Class.GetStrs(n, key); ok {
+			if index >= 0 && index < len(v) {
+				return v[index], true
+			}
+			return "", false
+		}
+	}
+	var v []string
+	switch key {
+	case "items":
+		v = n.Items.V
+	case "icons":
+		v = n.ItemIconsS.V
+	case "shortcuts", "headers", "groups":
+		v = n.Shortcuts.V
+	}
+	if index >= 0 && index < len(v) {
+		return v[index], true
+	}
+	return "", false
+}

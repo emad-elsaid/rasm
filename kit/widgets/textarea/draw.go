@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package textarea
+
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// taTextF is bk_text_f: widget text in float color.
+func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
+	if s == "" || c[3] <= 0 {
+		return
+	}
+	rd.R.SetFont(kit.FontFamily(), 0)
+	px := kit.FloorF(x + 0.5)
+	py := kit.FloorF(baseline + 0.5)
+	shadow := 0
+	if kit.TextShadow() {
+		shadow = rd.Shadow
+	}
+	if shadow == 1 {
+		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
+		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
+	} else if shadow == 3 {
+		k := [3]float32{1, 2, 1}
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				sc := [4]float32{0, 0, 0, 0.5 * c[3] * k[dx+1] * k[dy+1] / 16}
+				rd.R.DrawText(px+float32(dx), py+1+float32(dy), s, rd.FontSize(), sc)
+			}
+		}
+	}
+	rd.R.DrawText(px, py, s, rd.FontSize(), c)
+}
+
+// taDrawLineSpans is draw_line_spans: span backgrounds, then the text
+// split at span boundaries (later spans win).
+func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, line *kit.Rect, def [4]uint8) {
+	a = kit.ClampI(a, 0, t.len)
+	b = kit.ClampI(b, 0, t.len)
+	for i := range t.spans { // backgrounds first
+		s := &t.spans[i]
+		s0 := kit.ClampI(max(s.Start, a), 0, t.len)
+		s1 := kit.ClampI(min(s.End, b), 0, t.len)
+		if s.HasBg && s1 > s0 {
+			sx := x + rd.TextWidth(t.text[a:s0], false)
+			rd.FillF(sx, float32(line.Ymin), rd.TextWidth(t.text[s0:s1], false), float32(line.H()), s.Bg)
+		}
+	}
+	base := rd.TextBaseline(*line)
+	pos := a
+	for pos < b {
+		next := b
+		var col *[4]float32
+		for i := range t.spans {
+			s := &t.spans[i]
+			if s.Start <= pos && s.End > pos {
+				if s.HasFg {
+					col = &s.Fg
+				}
+				next = min(next, s.End)
+			} else if s.Start > pos {
+				next = min(next, s.Start)
+			}
+		}
+		if next <= pos { // a malformed span would stall the walk
+			next = b
+		}
+		sx := x + rd.TextWidth(t.text[a:pos], false)
+		if col != nil {
+			taTextF(rd, sx, base, t.text[pos:min(next, b)], *col)
+		} else {
+			rd.TextOut(sx, base, t.text[pos:min(next, b)], def, false)
+		}
+		pos = next
+	}
+}
+
+// taDrawCaretLine is draw_caret_line: the caret's line with an IME
+// composition, the composite underlined.
+func taDrawCaretLine(rd *kit.Renderer, n *kit.Node, a, b int, x float32, line *kit.Rect, def [4]uint8) {
+	t := taData(n)
+	c := &t.ime
+	caret := kit.ClampI(t.caret, a, t.len)
+	cx := x + rd.TextWidth(t.text[a:caret], false)
+	taDrawLineSpans(rd, t, a, caret, x, line, def)
+	rd.TextOut(cx, rd.TextBaseline(*line), c.Text, def, false)
+	taDrawLineSpans(rd, t, caret, b, cx+rd.TextWidth(c.Text, false), line, def)
+	rd.ImeDrawUnderline(c, cx, float32(line.Ymax), float32(line.W()), def, false)
+}
+
+// taDraw is ta_draw.
+func (textareaBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
+	t := taSync(rd, n)
+	ctx := n.Ctx()
+	focused := ctx != nil && ctx.Focus == n
+	r := kit.NodeRect(n)
+	st := 0
+	if !n.Enabled() {
+		st = kit.STDisabled
+	} else if n.Hovered() {
+		st = kit.STHover
+	}
+	if focused {
+		st = kit.STSelect
+	}
+	var w kit.WCol
+	kit.WidgetState(&w, &rd.Theme.Textfield, st)
+	rd.WidgetTextbut(&w, r, st, n.Corners)
+	p := kit.Pad()
+	lh := taLineH()
+	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
+	t.scroll = kit.ClampI(t.scroll, 0, max(0, t.nlines-1))
+	a, b, sel := TextareaSelection(n)
+	x0 := float32(n.X + p)
+	for line := t.scroll; line < t.nlines; line++ {
+		y := n.Y + p/2 + (line-t.scroll)*lh
+		if y > n.Y+n.H {
+			break
+		}
+		la, lb := t.lines[line], taLineEnd(t, line)
+		if sel && a < lb+1 && b > la { // selection on this line
+			s0 := max(a, la)
+			s1 := min(b, lb)
+			sx := x0 + rd.TextWidth(t.text[la:s0], false)
+			sw := rd.TextWidth(t.text[s0:s1], false)
+			if b > lb && taLineHardEnd(t, line) {
+				sw += rd.FontSize() * 0.4 // the newline
+			}
+			rd.Fill(sx, float32(y), sw, float32(lh), rd.Theme.Selection)
+		}
+		lr := kit.R(n.X, y, n.W, lh)
+		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
+			taDrawCaretLine(rd, n, la, lb, x0, &lr, w.Text)
+		} else {
+			taDrawLineSpans(rd, t, la, lb, x0, &lr, w.Text)
+		}
+		if focused && t.caret >= la && t.caret <= lb {
+			caret := kit.ClampI(t.caret, la, t.len)
+			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.ImeCaretOffset(&t.ime, false)
+			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(kit.Unit())+0.5)),
+				float32(lh)-2, rd.Theme.Cursor)
+			kit.ImeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
+			kit.ImeSetCaret(&t.ime, int(kit.FloorF(cx)), y,
+				max(1, int(kit.FloorF(0.1*float32(kit.Unit())+0.5))), lh)
+		}
+	}
+	rd.ClipPop()
+	// the visible scroller is bk_textarea_html_draw's (the HTML look), deferred
+}
