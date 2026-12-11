@@ -83,7 +83,7 @@ type Context struct {
 
 	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
 
-	a11y *a11yCtx // the accessibility tree (a11y.go)
+	A11yState any // the accessibility tree (kit/a11y)
 
 	// tooltip state
 	TipNode    *Node
@@ -162,7 +162,7 @@ func NewContextWithRegistry(root *Node, reg *Registry) *Context {
 	if !animWakeSet { // one global wake requests every live context
 		anim.AnimSetWake(func(any) {
 			for _, c := range snapshotContexts() {
-				c.request()
+				c.Request()
 			}
 		}, nil)
 		animWakeSet = true
@@ -196,7 +196,9 @@ func (ctx *Context) HostData() any { return ctx.Host.Data() }
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
 	imageForgetContext(ctx)
-	a11yCtxFree(ctx)
+	if A11yHooks.CtxFree != nil {
+		A11yHooks.CtxFree(ctx)
+	}
 	ctx.Keys = nil
 	contextsMu.Lock()
 	for i, c := range contexts {
@@ -254,7 +256,9 @@ func (ctx *Context) SetHeader(header *Node) {
 
 // forget is bk_forget: a subtree leaves the context's interaction state.
 func (ctx *Context) forget(subtree *Node) {
-	a11yForget(ctx, subtree)
+	if A11yHooks.Forget != nil {
+		A11yHooks.Forget(ctx, subtree)
+	}
 	if ctx.Hover != nil && ctx.Hover.IsWithin(subtree) {
 		ctx.Hover = nil
 	}
@@ -362,8 +366,8 @@ func (ctx *Context) EndEdit(confirm bool) {
 	}
 }
 
-// request is bk_ctx_request: schedule a render.
-func (ctx *Context) request() {
+// Request is bk_ctx_request: schedule a render.
+func (ctx *Context) Request() {
 	if ctx.inCustomFrame != 0 {
 		return // the frame callbacks' damage draws right after
 	}
@@ -380,7 +384,7 @@ func (ctx *Context) DirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
-	ctx.request()
+	ctx.Request()
 	if ctx.FullDirty {
 		return // everything is already dirty
 	}
@@ -467,7 +471,7 @@ func Relayout(n *Node) {
 	stale(n)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.LayoutDirty = true
-		ctx.request()
+		ctx.Request()
 	}
 }
 

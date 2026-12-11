@@ -239,10 +239,10 @@ type Node struct {
 	Body *Node // child node that holds a composite widget's content
 	Rgn  any   // region state (screen plugin)
 
-	// accessibility (a11y.go)
-	a11yID     uint64
-	a11ySub    *a11ySub
-	a11yHolder *Node
+	// accessibility (kit/a11y)
+	A11yID     uint64
+	A11ySub    any
+	A11yHolder *Node
 
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
@@ -273,7 +273,7 @@ const (
 func NewNodeOfClass(cls *Class) *Node {
 	n := &Node{
 		Class:     cls,
-		a11yID:    newA11yID(),
+		A11yID:    NewA11yID(),
 		Flags:     NFVisible | NFEnabled | NFEmboss | NFArrange,
 		Weight:    1,
 		Corners:   CnrAll,
@@ -465,8 +465,10 @@ func (n *Node) Free() {
 		return
 	}
 	ctx := n.Ctx()
-	anim.AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
-	a11yNodeFree(n)            // no accessibility subtree shows it, nor does it hold one
+	anim.AnimKillTarget(n, -1)     // its motions go with it (bk_anim_kill_target)
+	if A11yHooks.NodeFree != nil { // no accessibility subtree shows it, nor does it hold one
+		A11yHooks.NodeFree(n)
+	}
 	if n.Parent != nil {
 		nodeDetach(n)
 	} else if ctx != nil {
@@ -484,7 +486,7 @@ func (n *Node) Free() {
 		}
 		if dirty {
 			ctx.LayoutDirty = true // its band no longer exists
-			ctx.request()
+			ctx.Request()
 		}
 		n.CtxRoot = nil
 	}

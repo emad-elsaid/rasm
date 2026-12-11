@@ -53,7 +53,7 @@ func TestFuncsCarryCapabilities(t *testing.T) {
 }
 
 func TestInputCapsDriveFocusAndIME(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := rig()
 
 	text := NewNode("text")
 	text.Text = "abc"
@@ -92,7 +92,7 @@ func TestInputCapsDriveFocusAndIME(t *testing.T) {
 }
 
 func TestKernelRectAndDamageAPI(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := rig()
 	n := NewNode("label")
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
 	root.Add(n)
@@ -110,7 +110,7 @@ func TestKernelRectAndDamageAPI(t *testing.T) {
 }
 
 func TestBeginEditAndEditKey(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := rig()
 	a := NewNode("text")
 	a.Text = "one"
 	root.Add(a)
@@ -142,4 +142,14 @@ func TestMenuSpecCopyAndNewMenu(t *testing.T) {
 	require.Len(t, cp[0].Sub, 1)
 	cp[0].Sub[0].Text = "changed"
 	require.Equal(t, "B", items[0].Sub[0].Text) // a deep copy
+}
+
+func rig() (*Context, *Node) {
+	SetScale(1)
+	MeasureReset()
+	root := NewNode("column")
+	ctx := NewContext(root)
+	ctx.WinW, ctx.WinH = 400, 300
+	ctx.Host = HostFuncs{RequestFunc: func() {}}
+	return ctx, root
 }

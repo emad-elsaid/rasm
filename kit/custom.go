@@ -390,7 +390,7 @@ func (ctx *Context) customTimer() {
 	}
 	ctx.armTimer()
 	if any {
-		ctx.request()
+		ctx.Request()
 	}
 }
 
@@ -482,7 +482,7 @@ func CustomRequestFrame(n *Node, ms int) {
 	if ms <= 0 {
 		c.wantFrame = true
 		if ctx != nil && ctx.inCustomFrame == 0 {
-			ctx.request()
+			ctx.Request()
 		}
 		return
 	}

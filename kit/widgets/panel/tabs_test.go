@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/stretchr/testify/require"
 )
 
@@ -100,7 +101,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	tabs.Add(page2)
 	root.Add(tabs)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	tli, _ := a11yByRole(t, nodes, kit.RoleTabList)
 
 	for i, name := range tabs.Items.V {
@@ -126,7 +127,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	}
 
 	two := a11yByName(t, nodes, "Two")
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: two.ID, Action: kit.A11yClick}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: two.ID, Action: kit.A11yClick}))
 	require.Equal(t, 1, tabs.Current)
 }
 
@@ -135,17 +136,17 @@ func TestA11yPanelExpandCollapse(t *testing.T) {
 	p := kit.NewNode("panel")
 	root.Add(p)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	_, an := a11yByRole(t, nodes, kit.RoleGroup)
 	require.NotZero(t, an.Flags&kit.A11yExpandable)
 	require.NotZero(t, an.Flags&kit.A11yExpanded)
 
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yCollapse}))
-	nodes, _ = kit.A11yTree(ctx, "")
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yCollapse}))
+	nodes, _ = a11y.Tree(ctx, "")
 	_, an = a11yByRole(t, nodes, kit.RoleGroup)
 	require.NotZero(t, p.Flags&kit.NFCollapsed)
 	require.Zero(t, an.Flags&kit.A11yExpanded)
 
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yExpand}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yExpand}))
 	require.Zero(t, p.Flags&kit.NFCollapsed)
 }

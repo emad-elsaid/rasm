@@ -1,0 +1,719 @@
+// Accessibility tree builder, port of upstream kit/intern/a11y/a11y.c.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package a11y
+
+import (
+	"math"
+	"unicode/utf8"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+func peek(ctx *kit.Context) *a11yCtx {
+	a, _ := ctx.A11yState.(*a11yCtx)
+	return a
+}
+
+func subOf(n *kit.Node) *a11ySub {
+	if n == nil {
+		return nil
+	}
+	s, _ := n.A11ySub.(*a11ySub)
+	return s
+}
+
+// a11ySub is BKA11ySub: a host's copied subtree.
+type a11ySub struct {
+	n     int
+	nodes []kit.A11yNode
+}
+
+// a11ySrc is BKA11ySrc: where a tree node came from.
+type a11ySrc struct {
+	node *kit.Node // the kit node, or the node holding the host's subtree
+	key  uint64    // the host's key; 0: not a host node
+	item int
+}
+
+// a11yCtx is BKA11yCtx: one context's tree and reader state.
+type a11yCtx struct {
+	nodes   []kit.A11yNode // the last tree, its root first
+	src     []a11ySrc
+	mapn    []int // while subtrees are added: their node index -> tree index
+	title   string
+	focus   *kit.Node // a kit node a reader focused
+	focusID uint64    // the tree's focus
+	read    bool      // a reader asked: hosts keep their subtrees
+	off     bool      // the host turned the reader off
+	dirty   bool      // changed since the tree last went out
+}
+
+// Supported is BK_a11y_supported: the port always has the feature.
+func Supported() bool { return true }
+
+// Wanted is BK_a11y_wanted: a reader reads the context `node` is in.
+func Wanted(node *kit.Node) bool {
+	if node == nil {
+		return false
+	}
+	ctx := node.Ctx()
+	a := peek(ctx)
+	return a != nil && a.read && !a.off
+}
+
+// SetWanted is the host's switch (the C's reader attaching or not). Off
+// makes Tree return nothing; on, the root gets EvA11yTree.
+func SetWanted(ctx *kit.Context, wanted bool) {
+	if ctx == nil {
+		return
+	}
+	a := a11yState(ctx)
+	a.off = !wanted
+	if wanted {
+		a11yRead(a, ctx)
+	} else {
+		a.read = false
+		a.focus = nil
+	}
+}
+
+// SetTitle is bk_a11y_title: the tree root's name when Tree gets none.
+func SetTitle(ctx *kit.Context, title string) {
+	if ctx == nil {
+		return
+	}
+	a := a11yState(ctx)
+	if a.title != title {
+		a.title = title
+		a.dirty = true
+	}
+}
+
+// Publish builds the tree and sends it to the context's bridge, if any.
+func Publish(ctx *kit.Context, title string) {
+	if ctx == nil || ctx.A11y == nil {
+		return
+	}
+	nodes, focus := Tree(ctx, title)
+	if len(nodes) == 0 {
+		return
+	}
+	ctx.A11y.Update(nodes, focus)
+}
+
+// Tree is BK_a11y_tree: build the context's tree now, its root first. The
+// slice and its strings are valid until the next call; focus is the focused
+// node's id. Both are zero while the reader is turned off (SetWanted).
+func Tree(ctx *kit.Context, title string) (nodes []kit.A11yNode, focus uint64) {
+	if ctx == nil {
+		return nil, 0
+	}
+	a := a11yState(ctx)
+	if a.off {
+		return nil, 0
+	}
+	a11yRead(a, ctx)
+	a11yBuild(a, ctx, title)
+	return a.nodes, a.focusID
+}
+
+// SetSubtree is BK_a11y_set_subtree: the host's content of `node` as its
+// subtree, copied, shown in place of the node's children (nil removes it).
+func SetSubtree(node *kit.Node, nodes []kit.A11yNode) bool {
+	if node == nil || !a11yValidate(nodes) {
+		return false
+	}
+	for i := range nodes {
+		w := nodes[i].Widget
+		if w == nil {
+			continue
+		}
+		if a11yAround(w, node) || a11yTop(w) != a11yTop(node) ||
+			(w.A11yHolder != nil && w.A11yHolder != node) {
+			return false
+		}
+	}
+	a11ySubRelease(node)
+	if len(nodes) > 0 {
+		sub := &a11ySub{n: len(nodes), nodes: append([]kit.A11yNode(nil), nodes...)}
+		for i := range sub.nodes {
+			if w := sub.nodes[i].Widget; w != nil {
+				w.A11yHolder = node
+			}
+		}
+		node.A11ySub = sub
+	}
+	if ctx := node.Ctx(); ctx != nil && peek(ctx) != nil {
+		peek(ctx).dirty = true
+		ctx.Request()
+	}
+	return true
+}
+
+// Action is BK_a11y_action: perform a reader's request on a tree node.
+func Action(ctx *kit.Context, req *kit.A11yRequest) bool {
+	if ctx == nil || req == nil || req.Action < 0 || req.Action >= kit.A11yActionCount {
+		return false
+	}
+	a := a11yState(ctx)
+	a11yBuild(a, ctx, "") // this frame's nodes: the last tree's may be gone
+	i := a11yFind(a, req.ID)
+	if i < 0 {
+		return false
+	}
+	src := a.src[i]
+	done := false
+	if src.key != 0 {
+		// the host's node: the host does it
+		q := *req
+		q.ID = src.key
+		kit.Emit(src.node, kit.EvA11yAction, &q, float64(req.Action), 0)
+		done = true
+	} else if src.node != nil {
+		done = a11yKitDo(a, ctx, src.node, src.item, req)
+	}
+	if done {
+		a.dirty = true
+		ctx.Request()
+	}
+	return done
+}
+
+// -- ids --------------------------------------------------------------
+
+const (
+	a11yHostBit  = uint64(1) << 63
+	a11yRootID   = uint64(1)
+	a11yMaxItems = 0xfffe
+)
+
+func a11yKitID(n *kit.Node) uint64 {
+	if n.A11yID == 0 { // a node built without NewNodeOfClass still gets an id
+		n.A11yID = kit.NewA11yID()
+	}
+	return n.A11yID << 16
+}
+
+func a11yHostID(holder *kit.Node, key uint64) uint64 {
+	z := key ^ a11yKitID(holder) // splitmix64
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+	return (z ^ (z >> 31)) | a11yHostBit
+}
+
+// -- building ---------------------------------------------------------
+
+func a11yState(ctx *kit.Context) *a11yCtx {
+	a := peek(ctx)
+	if a == nil {
+		a = &a11yCtx{}
+		ctx.A11yState = a
+	}
+	return a
+}
+
+func a11yRead(a *a11yCtx, ctx *kit.Context) {
+	if !a.read {
+		a.read = true
+		if ctx.Root != nil {
+			kit.Emit(ctx.Root, kit.EvA11yTree, nil, 0, 0)
+		}
+	}
+}
+
+func a11yPush(a *a11yCtx, node *kit.A11yNode, src a11ySrc) int {
+	a.nodes = append(a.nodes, *node)
+	a.src = append(a.src, src)
+	return len(a.nodes) - 1
+}
+
+func a11yTextRole(role int) bool {
+	return role == kit.RoleTextInput || role == kit.RoleMultilineTextInput ||
+		role == kit.RoleSearchInput || role == kit.RolePasswordInput
+}
+
+func a11yNumericRole(role int) bool {
+	return role == kit.RoleSpinButton || role == kit.RoleSlider || role == kit.RoleProgress ||
+		role == kit.RoleMeter || role == kit.RoleScrollBar
+}
+
+// opensPopup: dropdowns, menu buttons, popovers.
+func a11yOpensPopup(n *kit.Node) bool { return n.Has(kit.CapPopupOwner) }
+
+func a11yOwnsPopup(ctx *kit.Context, n *kit.Node) bool {
+	if ctx == nil {
+		return false
+	}
+	for _, p := range ctx.Popups {
+		if p.Parent == n {
+			return true
+		}
+	}
+	return false
+}
+
+func a11yMaskString(m rune) string {
+	if m == 0 {
+		return ""
+	}
+	return string(m)
+}
+
+// a11yDescribe is describe: a kit node as a reader sees it.
+func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
+	role := n.Class.A11yRole
+	*r = kit.A11yNode{}
+	r.ID = a11yKitID(n)
+	r.Role = uint16(role)
+	r.Min, r.Max = math.NaN(), math.NaN()
+	r.X, r.Y, r.W, r.H = float32(n.X), float32(n.Y), float32(n.W), float32(n.H)
+	// the name: its label, else its text (unless that is its value), else its tooltip
+	name := n.Label
+	if name == "" && !a11yTextRole(role) {
+		name = n.Text
+	}
+	if name == "" && a11yTextRole(role) {
+		name = n.Placeholder
+	}
+	desc := n.Desc
+	if name == "" {
+		name, desc = desc, ""
+	}
+	r.Name = name
+	r.Description = desc
+	if a11yTextRole(role) {
+		var t string
+		switch {
+		case n.Edit != nil:
+			t = n.Edit.Text
+		case n.Class.Has(kit.CapMultilineInput):
+			t, _ = n.Class.GetStr(n, "value")
+		default:
+			t = n.Text
+		}
+		if n.Mask != 0 { // a password: what it shows
+			r.Value = kit.MaskText(t, len(t), a11yMaskString(n.Mask))
+		} else {
+			r.Value = t
+		}
+		r.Flags |= kit.A11yEditable
+	} else if role == kit.RoleSpinButton || role == kit.RoleSlider {
+		if s, ok := n.Class.GetStr(n, "display"); ok {
+			r.Value = s
+		}
+	} else if n.Class.CanToText() && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
+		if s, ok := n.Class.ToText(n); ok {
+			r.Value = s
+		}
+	}
+	if a11yNumericRole(role) {
+		r.Flags |= kit.A11yNumeric
+		r.Num = n.Value
+		ranged := role != kit.RoleSpinButton
+		if ranged || n.Flags&kit.NFHasMin != 0 {
+			r.Min = n.Vmin
+		}
+		if ranged || n.Flags&kit.NFHasMax != 0 {
+			r.Max = n.Vmax
+		}
+		if !(r.Max > r.Min) {
+			r.Min, r.Max = math.NaN(), math.NaN()
+		}
+		r.Step = n.Step
+		if role == kit.RoleProgress || role == kit.RoleMeter {
+			r.Flags |= kit.A11yReadonly
+		}
+	}
+	// states
+	if !n.Enabled() {
+		r.Flags |= kit.A11yDisabled
+	}
+	if n.Class.Flags&kit.ClsInteractive != 0 {
+		r.Flags |= kit.A11yFocusable | kit.A11yClickable
+	}
+	if n.Class.Flags&kit.ClsValue != 0 {
+		r.Flags |= kit.A11yContextMenu
+	}
+	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
+	if role == kit.RoleCheckbox || role == kit.RoleRadio || role == kit.RoleSwitch ||
+		(role == kit.RoleButton && n.Class.Flags&kit.ClsValue != 0) {
+		r.Flags |= kit.A11yCheckable
+		if n.Value != 0 {
+			r.Flags |= kit.A11yChecked
+		}
+	}
+	if a11yOpensPopup(n) {
+		r.Flags |= kit.A11yPopup | kit.A11yExpandable
+		if a11yOwnsPopup(ctx, n) {
+			r.Flags |= kit.A11yExpanded
+		}
+	}
+	if n.Class.Flags&kit.ClsCollapsible != 0 {
+		r.Flags |= kit.A11yExpandable
+		if n.Flags&kit.NFCollapsed == 0 {
+			r.Flags |= kit.A11yExpanded
+		}
+	}
+	if n.Flags&kit.NFActiveDefault != 0 {
+		r.Flags |= kit.A11yDefault
+	}
+	if role == kit.RoleListBox && n.SelMode != 0 {
+		r.Flags |= kit.A11yMultiselectable
+	}
+	if ctx.Focus == n {
+		r.Flags |= kit.A11yFocusable | kit.A11yFocused
+	}
+}
+
+// a11yAddKit is add_kit: a kit node, its items and its children under parent.
+func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name string, named bool) int {
+	var r kit.A11yNode
+	a11yDescribe(ctx, n, &r)
+	if named {
+		r.Name = name
+	}
+	r.Parent = int32(parent)
+	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
+	for i := 0; n.Class.CanA11yItem() && i < a11yMaxItems; i++ {
+		var it kit.A11yNode
+		it.Min, it.Max = math.NaN(), math.NaN()
+		if !n.Class.A11yItem(n, i, &it) {
+			break
+		}
+		if it.Role == kit.RoleGeneric { // separators and the like
+			continue
+		}
+		it.ID = a11yKitID(n) | uint64(i+1)
+		it.Parent = int32(at)
+		if !n.Enabled() {
+			it.Flags |= kit.A11yDisabled
+		}
+		a11yPush(a, &it, a11ySrc{node: n, item: i})
+	}
+	for _, k := range n.Kids {
+		a11yWalk(a, ctx, k, at)
+	}
+	return at
+}
+
+// a11yAddSubtree is add_subtree: the subtree holder shows, under parent.
+func a11yAddSubtree(a *a11yCtx, ctx *kit.Context, holder *kit.Node, parent int) {
+	sub := subOf(holder)
+	// a widget in it may hold a subtree too: each takes its own part of map
+	base := len(a.mapn)
+	need := base + sub.n
+	if len(a.mapn) < need {
+		a.mapn = append(a.mapn, make([]int, need-len(a.mapn))...)
+	}
+	a.mapn = a.mapn[:need]
+	for i := 0; i < sub.n; i++ {
+		h := &sub.nodes[i]
+		up := parent
+		if h.Parent >= 0 {
+			up = a.mapn[base+int(h.Parent)]
+		}
+		var at int
+		switch {
+		case h.Widget != nil:
+			// the kit widget, named as the host names it (an HTML <label>)
+			at = a11yAddKit(a, ctx, h.Widget, up, h.Name, h.Name != "")
+			if h.Flags&kit.A11yFocused != 0 {
+				a.nodes[at].Flags |= kit.A11yFocusable | kit.A11yFocused
+			}
+		case h.Role == kit.RoleGeneric && h.Name == "" && h.Flags&^kit.A11yClips == 0:
+			at = up // a plain container: looked through
+		default:
+			r := *h // its strings copied: the host may replace the subtree
+			r.ID = a11yHostID(holder, h.ID)
+			r.Parent = int32(up)
+			at = a11yPush(a, &r, a11ySrc{node: holder, key: h.ID, item: -1})
+		}
+		a.mapn[base+i] = at
+	}
+	a.mapn = a.mapn[:base]
+}
+
+func a11yWalk(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int) {
+	if !n.Visible() || n.A11yHolder != nil {
+		return // hidden, or shown in its holder's subtree
+	}
+	if subOf(n) != nil {
+		a11yAddSubtree(a, ctx, n, parent)
+		return
+	}
+	if n.Class.A11yRole == kit.RoleGeneric {
+		for _, k := range n.Kids {
+			a11yWalk(a, ctx, k, parent)
+		}
+		return
+	}
+	a11yAddKit(a, ctx, n, parent, "", false)
+}
+
+func a11yFind(a *a11yCtx, id uint64) int {
+	for i := range a.nodes {
+		if a.nodes[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// a11yFocusOf is focus_of: the open menu's row, else the field being edited,
+// else what the host focused, else what a reader focused, else the window.
+func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
+	if len(ctx.Popups) > 0 {
+		top := ctx.Popups[len(ctx.Popups)-1]
+		row := a11yKitID(top) | uint64(top.Hot+1)
+		if top.Hot >= 0 && a11yFind(a, row) >= 0 {
+			return row
+		}
+		return a11yKitID(top)
+	}
+	if ctx.Focus != nil {
+		return a11yKitID(ctx.Focus)
+	}
+	for i := range a.nodes {
+		if a.nodes[i].Flags&kit.A11yFocused != 0 {
+			return a.nodes[i].ID
+		}
+	}
+	if a.focus != nil && a11yFind(a, a11yKitID(a.focus)) >= 0 {
+		return a11yKitID(a.focus)
+	}
+	return a11yRootID
+}
+
+func a11yBuild(a *a11yCtx, ctx *kit.Context, title string) {
+	a.nodes = a.nodes[:0]
+	a.src = a.src[:0]
+	root := kit.A11yNode{
+		ID: a11yRootID, Parent: -1, Role: kit.RoleWindow,
+		W: float32(ctx.WinW), H: float32(ctx.WinH),
+	}
+	root.Min, root.Max = math.NaN(), math.NaN()
+	if title != "" {
+		root.Name = title
+	} else {
+		root.Name = a.title
+	}
+	a11yPush(a, &root, a11ySrc{item: -1})
+	a.mapn = a.mapn[:0]
+	if ctx.Header != nil {
+		a11yWalk(a, ctx, ctx.Header, 0)
+	}
+	if ctx.Root != nil {
+		a11yWalk(a, ctx, ctx.Root, 0)
+	}
+	for _, p := range ctx.Popups {
+		a11yWalk(a, ctx, p, 0)
+	}
+	a.focusID = a11yFocusOf(a, ctx)
+}
+
+// -- requests ---------------------------------------------------------
+
+// a11yKitDo is kit_do: a request on a kit node (item -1) or one of its items.
+func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yRequest) bool {
+	if !n.Enabled() && q.Action != kit.A11yFocus {
+		return false
+	}
+	if n.Class.CanA11yDo() && n.Class.A11yDo(n, item, q.Action) != 0 {
+		return true
+	}
+	if item >= 0 {
+		return false
+	}
+	cx, cy := n.X+n.W/2, n.Y+n.H/2
+	role := n.Class.A11yRole
+	switch q.Action {
+	case kit.A11yExpand:
+		if a11yOpensPopup(n) && a11yOwnsPopup(ctx, n) {
+			return true
+		}
+		fallthrough // opening is its default action
+	case kit.A11yClick:
+		// what Return does to it, as for a keyboard user; else a click on its middle
+		e := kit.InputEvent{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
+		if kit.NodeKey(n, &e) {
+			return true
+		}
+		if n.Class.Flags&kit.ClsInteractive != 0 {
+			ctx.Press(cx, cy, 0)
+			ctx.Release(cx, cy, 0)
+			return true
+		}
+		return false
+	case kit.A11yCollapse:
+		if a11yOwnsPopup(ctx, n) {
+			ctx.ClosePopups()
+			return true
+		}
+		return false
+	case kit.A11yFocus:
+		a.focus = n
+		if a11yTextRole(role) || role == kit.RoleSpinButton {
+			ctx.FocusNode(n)
+		}
+		return true
+	case kit.A11ySetValue:
+		if ctx.Focus == n {
+			ctx.EndEdit(false) // the value is the reader's, not what was being typed
+		}
+		if q.Text != nil {
+			if n.Class.Has(kit.CapMultilineInput) {
+				return n.Class.SetStr(n, "value", *q.Text)
+			}
+			if n.Class.CanFromText() {
+				return n.Class.FromText(n, *q.Text)
+			}
+			return false
+		}
+		if n.Class.Flags&kit.ClsValue != 0 && math.IsNaN(q.Num) == false && math.IsInf(q.Num, 0) == false {
+			n.SetValue(q.Num)
+			return true
+		}
+		return false
+	case kit.A11yIncrement, kit.A11yDecrement:
+		if n.Class.CanStep() {
+			dir := 1
+			if q.Action == kit.A11yDecrement {
+				dir = -1
+			}
+			n.Class.Step(n, dir)
+			return true
+		}
+		return false
+	case kit.A11yContextMenuShow:
+		return ctx.ContextMenu(cx, cy, 0) != 0
+	}
+	return false
+}
+
+// -- subtree validation -----------------------------------------------
+
+// a11yValidate is bui_a11y_validate for a subtree: ids, parents, roles, flags,
+// UTF-8. Widgets are checked by SetSubtree (they need the tree).
+func a11yValidate(nodes []kit.A11yNode) bool {
+	ids := make(map[uint64]struct{}, len(nodes))
+	for i := range nodes {
+		if nodes[i].ID == 0 {
+			return false
+		}
+		if _, dup := ids[nodes[i].ID]; dup {
+			return false
+		}
+		ids[nodes[i].ID] = struct{}{}
+		p := nodes[i].Parent
+		if p != -1 && (p < 0 || int(p) >= i) {
+			return false
+		}
+		if int(nodes[i].Role) >= kit.RoleCount {
+			return false
+		}
+		if !a11yFlagsValid(nodes[i].Flags) {
+			return false
+		}
+		if !utf8.ValidString(nodes[i].Name) || !utf8.ValidString(nodes[i].Description) ||
+			!utf8.ValidString(nodes[i].Value) {
+			return false
+		}
+	}
+	return true
+}
+
+func a11yLacks(f, state, ability uint32) bool { return f&state != 0 && f&ability == 0 }
+
+func a11yFlagsValid(f uint32) bool {
+	if f&^uint32(kit.A11yFlagsAll) != 0 {
+		return false
+	}
+	return !a11yLacks(f, kit.A11yChecked|kit.A11yMixed, kit.A11yCheckable) &&
+		f&(kit.A11yChecked|kit.A11yMixed) != kit.A11yChecked|kit.A11yMixed &&
+		!a11yLacks(f, kit.A11yExpanded, kit.A11yExpandable) &&
+		!a11yLacks(f, kit.A11ySelected, kit.A11ySelectable) &&
+		!a11yLacks(f, kit.A11yFocused, kit.A11yFocusable) &&
+		f&(kit.A11yLivePolite|kit.A11yLiveAssertive) != kit.A11yLivePolite|kit.A11yLiveAssertive
+}
+
+func a11yAround(w, holder *kit.Node) bool {
+	for p := holder; p != nil; p = p.Parent {
+		if p == w {
+			return true
+		}
+	}
+	return false
+}
+
+func a11yTop(n *kit.Node) *kit.Node {
+	for n.Parent != nil {
+		n = n.Parent
+	}
+	return n
+}
+
+func a11ySubRelease(holder *kit.Node) {
+	sub := subOf(holder)
+	if sub == nil {
+		return
+	}
+	for i := range sub.nodes {
+		if w := sub.nodes[i].Widget; w != nil && w.A11yHolder == holder {
+			w.A11yHolder = nil
+		}
+	}
+	holder.A11ySub = nil
+}
+
+// -- kit internals ----------------------------------------------------
+
+func a11yNodeFree(n *kit.Node) {
+	a11ySubRelease(n)
+	holder := n.A11yHolder
+	if hs := subOf(holder); hs != nil { // its holder's subtree no longer shows it
+		for i := range hs.nodes {
+			if hs.nodes[i].Widget == n {
+				hs.nodes[i].Widget = nil
+			}
+		}
+	}
+	n.A11yHolder = nil
+}
+
+func a11yCtxFree(ctx *kit.Context) {
+	// holders and widgets must not keep a stale holder after the context goes,
+	// even when the reader never built its tree
+	var walk func(*kit.Node)
+	walk = func(n *kit.Node) {
+		if n == nil {
+			return
+		}
+		a11yNodeFree(n)
+		for _, k := range n.Kids {
+			walk(k)
+		}
+	}
+	walk(ctx.Root)
+	walk(ctx.Header)
+	a := peek(ctx)
+	if a == nil {
+		return
+	}
+	a.nodes, a.src, a.mapn = nil, nil, nil
+	a.focus = nil
+	ctx.A11yState = nil
+}
+
+func a11yForget(ctx *kit.Context, subtree *kit.Node) {
+	a := peek(ctx)
+	if a != nil && a.focus != nil && a.focus.IsWithin(subtree) {
+		a.focus = nil
+	}
+}
+
+func init() {
+	kit.A11yHooks.NodeFree = a11yNodeFree
+	kit.A11yHooks.CtxFree = a11yCtxFree
+	kit.A11yHooks.Forget = a11yForget
+	kit.A11yHooks.Publish = Publish
+}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,7 +23,7 @@ func TestA11yMenuItemsAndPick(t *testing.T) {
 	w, h := kit.Natural(menu, testRD)
 	kit.Arrange(menu, menu.X, menu.Y, w, h, testRD)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(kit.RoleMenu)), 1)
 
 	alpha := a11yByName(t, nodes, "Alpha")
@@ -44,9 +45,9 @@ func TestA11yMenuItemsAndPick(t *testing.T) {
 	require.Equal(t, -1, a11yIndexOfName(nodes, "-")) // separators are looked through
 
 	// a reader focuses and then clicks a row
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yFocus}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yFocus}))
 	require.Equal(t, 0, menu.Hot)
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
 	require.Equal(t, 1, picked)
 	require.Zero(t, ctx.PopupCount())
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
@@ -385,7 +386,7 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
 	root.Add(enum)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	var group kit.A11yNode
 	found := false
 	for _, n := range nodes {
@@ -412,6 +413,6 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	}
 
 	high := a11yByName(t, nodes, "High")
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: high.ID, Action: kit.A11yClick}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: high.ID, Action: kit.A11yClick}))
 	require.Equal(t, 2.0, enum.Value)
 }

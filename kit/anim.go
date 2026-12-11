@@ -64,7 +64,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 		ctx.Anim = append(ctx.Anim, n)
 		ctx.AnimStart = append(ctx.AnimStart, now)
 		ctx.AnimFrom = append(ctx.AnimFrom, n.Anim)
-		ctx.request()
+		ctx.Request()
 	}
 }
 

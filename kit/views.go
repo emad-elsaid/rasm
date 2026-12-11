@@ -373,7 +373,7 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 		p.Parent = nil
 		p.Free()
 	}
-	ctx.request()
+	ctx.Request()
 }
 
 // ClosePopups is BK_close_popups.

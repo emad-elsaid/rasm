@@ -30,7 +30,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/media/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
 | `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/widgets/media/video.go` | **done** (API/state machine; no decoder, reports unsupported; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
-| `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
+| `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
@@ -39,7 +39,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
 | `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
 | `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
-| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go`, `kit/recent_search.go` | **done** (fuzzy search in core; recent-search state/persistence in kit) |
+| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go`, `kit/widgets/menus/recent_search.go` | **done** (fuzzy search in core; recent-search state/persistence in kit) |
 | `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/precision.go`, `kit/textundo.go` | **done** (float precision in core; text undo in kit) |
 | `kit/intern/kit_core.c` (nodes, tree ops, refs, property model) + `kit_intern.h` structs | `kit/core.go` | **done** |
 | `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** |
@@ -70,7 +70,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/menus/menus.go` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
-| `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` | **done** (host adapters deferred) |
+| `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` (roles, flags, `A11yNode`, bridge, `A11yHooks`), `kit/a11y/a11y.go` (tree builder, actions, host subtrees) | **done** (host adapters deferred; builder installs itself through `kit.A11yHooks`) |
 | `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go` | **done** |
 | `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done** (Blender paths) |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; installs `kit.Picker`) |

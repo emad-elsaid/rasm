@@ -330,7 +330,7 @@ func (ctx *Context) BeginModal(tool *Node) {
 	}
 	ctx.Modal = tool
 	ctx.updateCursor()
-	ctx.request()
+	ctx.Request()
 }
 
 // EndModal is bk_end_modal.
@@ -342,7 +342,7 @@ func (ctx *Context) EndModal() {
 		m.Free()
 	}
 	ctx.updateCursor()
-	ctx.request()
+	ctx.Request()
 }
 
 // -- the entry points ------------------------------------------------
@@ -1134,7 +1134,7 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 		if moved {
 			ctx.ScrollY = ns
 			ctx.LayoutDirty = true
-			ctx.request()
+			ctx.Request()
 		}
 		if ScrollAtEnd(ns, ctx.ContentH-viewH, px) {
 			ctx.ScrollRem = 0 // at the end, the leftover is not carried

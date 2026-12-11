@@ -286,7 +286,7 @@ func (ctx *Context) touchFlingStart(tMS float64) {
 	}
 	t.FlingDoneX, t.FlingDoneY = 0, 0
 	t.FlingT0 = NowSeconds()
-	ctx.request() // the frames that step it (Animating)
+	ctx.Request() // the frames that step it (Animating)
 }
 
 // touchLeadMove is lead_move.

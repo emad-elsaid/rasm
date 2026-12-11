@@ -1,9 +1,13 @@
 // The desktop shell's API and bookkeeping; no tray/notify/progress transport.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package shell
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 // Shell feature bits, BK_SHELL_*.
 const (
@@ -35,7 +39,7 @@ type ShellCallbacks struct {
 type Tray struct {
 	icon    string
 	tooltip string
-	menu    []MenuItem
+	menu    []kit.MenuItem
 }
 
 var shellMu sync.Mutex
@@ -110,12 +114,12 @@ func TraySetTooltip(t *Tray, tooltip string) bool {
 }
 
 // TraySetMenu is BK_tray_set_menu: copied as the C does, but false.
-func TraySetMenu(t *Tray, items []MenuItem) bool {
+func TraySetMenu(t *Tray, items []kit.MenuItem) bool {
 	if t == nil {
 		return false
 	}
-	MenuSpecFree(t.menu)
-	t.menu = MenuSpecCopy(items)
+	kit.MenuSpecFree(t.menu)
+	t.menu = kit.MenuSpecCopy(items)
 	return false
 }
 
@@ -131,14 +135,14 @@ func ShellNotify(title, body, icon string) int {
 }
 
 // WindowSetProgress is BK_window_set_progress; SetProgress is the host seam.
-func WindowSetProgress(win HostWindow, state int, value float32) bool {
+func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 	if win == nil || state < ProgressNone || state > ProgressError {
 		return false
 	}
 	if value != value { // NaN: 0, as the C
 		value = 0
 	}
-	value = ClampF(value, 0, 1)
+	value = kit.ClampF(value, 0, 1)
 	if ShellFeatures()&ShellFeatureProgress == 0 {
 		return false
 	}

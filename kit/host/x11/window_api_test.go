@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/shell"
 	"github.com/jezek/xgb"
 	"github.com/stretchr/testify/require"
 )
@@ -45,10 +46,10 @@ func TestHostWindowCallbackReceivesContract(t *testing.T) {
 
 func TestWindowSetProgressUnsupported(t *testing.T) {
 	win := &Window{}
-	require.False(t, kit.WindowSetProgress(nil, kit.ProgressNormal, 0.5))
-	require.False(t, kit.WindowSetProgress(win, kit.ProgressNone-1, 0.5))
-	require.False(t, kit.WindowSetProgress(win, kit.ProgressError+1, 0.5))
-	require.False(t, kit.WindowSetProgress(win, kit.ProgressNormal, 0.5))
-	require.False(t, kit.WindowSetProgress(win, kit.ProgressIndeterminate, float32(math.NaN())))
-	require.False(t, kit.WindowSetProgress(win, kit.ProgressError, 2))
+	require.False(t, shell.WindowSetProgress(nil, shell.ProgressNormal, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressNone-1, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressError+1, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressNormal, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressIndeterminate, float32(math.NaN())))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressError, 2))
 }

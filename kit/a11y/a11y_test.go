@@ -1,27 +1,29 @@
 // Tests for the accessibility tree: roles, names, values, states, bounds,
 // item enumeration, action dispatch and host subtrees.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package a11y
 
 import (
 	"math"
 	"testing"
 
+	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*Context, *Node) {
-	SetScale(1)
-	MeasureReset()
-	root := NewNode("column")
-	ctx := NewContext(root)
+func a11yRig() (*kit.Context, *kit.Node) {
+	kit.SetScale(1)
+	kit.MeasureReset()
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = HostFuncs{RequestFunc: func() {}}
+	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
 	return ctx, root
 }
 
-func a11yByID(t *testing.T, nodes []A11yNode, id uint64) A11yNode {
+func a11yByID(t *testing.T, nodes []kit.A11yNode, id uint64) kit.A11yNode {
 	t.Helper()
 	for _, n := range nodes {
 		if n.ID == id {
@@ -29,10 +31,10 @@ func a11yByID(t *testing.T, nodes []A11yNode, id uint64) A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node with id %#x", id)
-	return A11yNode{}
+	return kit.A11yNode{}
 }
 
-func a11yByName(t *testing.T, nodes []A11yNode, name string) A11yNode {
+func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Helper()
 	for _, n := range nodes {
 		if n.Name == name {
@@ -40,29 +42,29 @@ func a11yByName(t *testing.T, nodes []A11yNode, name string) A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node named %q", name)
-	return A11yNode{}
+	return kit.A11yNode{}
 }
 
 func strPtr(s string) *string { return &s }
 
 func TestA11ySupportedAndWanted(t *testing.T) {
 	ctx, root := a11yRig()
-	require.True(t, A11ySupported())
-	require.False(t, A11yWanted(root))
+	require.True(t, Supported())
+	require.False(t, Wanted(root))
 
 	trees := 0
-	root.On = func(e Event) {
-		if e.EventKind() == EvA11yTree {
+	root.On = func(e kit.Event) {
+		if e.EventKind() == kit.EvA11yTree {
 			trees++
 		}
 	}
-	nodes, focus := A11yTree(ctx, "Window")
+	nodes, focus := Tree(ctx, "Window")
 	require.NotEmpty(t, nodes)
-	require.True(t, A11yWanted(root))
+	require.True(t, Wanted(root))
 	require.Equal(t, 1, trees) // the reader attached once
 	require.Equal(t, a11yRootID, nodes[0].ID)
 	require.Equal(t, nodes[0].ID, focus)
-	require.Equal(t, uint16(RoleWindow), nodes[0].Role)
+	require.Equal(t, uint16(kit.RoleWindow), nodes[0].Role)
 	require.Equal(t, "Window", nodes[0].Name)
 	require.Equal(t, float32(400), nodes[0].W)
 	require.Equal(t, float32(300), nodes[0].H)
@@ -70,107 +72,107 @@ func TestA11ySupportedAndWanted(t *testing.T) {
 	require.Equal(t, 1, trees) // a second build does not attach again
 
 	// the stored title names the root when Tree gets none
-	A11ySetTitle(ctx, "Stored")
-	nodes, _ = A11yTree(ctx, "")
+	SetTitle(ctx, "Stored")
+	nodes, _ = Tree(ctx, "")
 	require.Equal(t, "Stored", nodes[0].Name)
-	nodes, _ = A11yTree(ctx, "Given")
+	nodes, _ = Tree(ctx, "Given")
 	require.Equal(t, "Given", nodes[0].Name)
 
 	// a host that says no reader reads gets no tree
-	A11ySetWanted(ctx, false)
-	require.False(t, A11yWanted(root))
-	nodes, focus = A11yTree(ctx, "Window")
+	SetWanted(ctx, false)
+	require.False(t, Wanted(root))
+	nodes, focus = Tree(ctx, "Window")
 	require.Empty(t, nodes)
 	require.Zero(t, focus)
 
 	// and can turn it back on
-	A11ySetWanted(ctx, true)
-	require.True(t, A11yWanted(root))
-	nodes, _ = A11yTree(ctx, "Window")
+	SetWanted(ctx, true)
+	require.True(t, Wanted(root))
+	nodes, _ = Tree(ctx, "Window")
 	require.NotEmpty(t, nodes)
 }
 
 func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	ctx, root := a11yRig()
 
-	button := NewNode("button")
+	button := kit.NewNode("button")
 	button.Label = "OK"
 	button.X, button.Y, button.W, button.H = 10, 20, 80, 20
-	button.Flags |= NFActiveDefault
+	button.Flags |= kit.NFActiveDefault
 	root.Add(button)
 
-	checkbox := NewNode("checkbox")
+	checkbox := kit.NewNode("checkbox")
 	checkbox.Text = "Toggle"
 	checkbox.Value = 1
 	root.Add(checkbox)
 
-	number := NewNode("number")
+	number := kit.NewNode("number")
 	number.Label = "Count"
 	number.Value, number.Vmin, number.Vmax, number.Step = 3, 0, 10, 0.5
-	number.Flags |= NFHasMin | NFHasMax
+	number.Flags |= kit.NFHasMin | kit.NFHasMax
 	root.Add(number)
 
-	slider := NewNode("slider")
+	slider := kit.NewNode("slider")
 	slider.Value = 0.5
 	root.Add(slider)
 
-	meter := NewNode("meter")
+	meter := kit.NewNode("meter")
 	meter.Value, meter.Vmin, meter.Vmax = 0.4, 0, 1
 	root.Add(meter)
 
-	text := NewNode("text")
+	text := kit.NewNode("text")
 	text.Placeholder = "Type here"
 	text.Text = "hello"
 	root.Add(text)
 
-	pass := NewNode("text")
+	pass := kit.NewNode("text")
 	pass.Placeholder = "Password"
 	pass.Text = "secret"
 	pass.Mask = '*'
 	root.Add(pass)
 
-	label := NewNode("label")
+	label := kit.NewNode("label")
 	label.Text = "Static"
 	root.Add(label)
 
-	disabled := NewNode("button")
+	disabled := kit.NewNode("button")
 	disabled.Text = "Off"
-	disabled.Flags &^= NFEnabled
+	disabled.Flags &^= kit.NFEnabled
 	root.Add(disabled)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	require.NotEmpty(t, nodes)
 
 	btn := a11yByID(t, nodes, a11yKitID(button))
-	require.Equal(t, uint16(RoleButton), btn.Role)
+	require.Equal(t, uint16(kit.RoleButton), btn.Role)
 	require.Equal(t, "OK", btn.Name)
 	require.Equal(t, int32(0), btn.Parent)
 	require.Equal(t, [4]float32{10, 20, 80, 20}, [4]float32{btn.X, btn.Y, btn.W, btn.H})
-	require.NotZero(t, btn.Flags&A11yFocusable)
-	require.NotZero(t, btn.Flags&A11yClickable)
-	require.NotZero(t, btn.Flags&A11yDefault)
+	require.NotZero(t, btn.Flags&kit.A11yFocusable)
+	require.NotZero(t, btn.Flags&kit.A11yClickable)
+	require.NotZero(t, btn.Flags&kit.A11yDefault)
 
 	cb := a11yByID(t, nodes, a11yKitID(checkbox))
-	require.Equal(t, uint16(RoleCheckbox), cb.Role)
+	require.Equal(t, uint16(kit.RoleCheckbox), cb.Role)
 	require.Equal(t, "Toggle", cb.Name)
-	require.NotZero(t, cb.Flags&A11yCheckable)
-	require.NotZero(t, cb.Flags&A11yChecked)
+	require.NotZero(t, cb.Flags&kit.A11yCheckable)
+	require.NotZero(t, cb.Flags&kit.A11yChecked)
 
 	num := a11yByID(t, nodes, a11yKitID(number))
-	require.Equal(t, uint16(RoleSpinButton), num.Role)
+	require.Equal(t, uint16(kit.RoleSpinButton), num.Role)
 	require.Equal(t, "Count", num.Name)
 	numDisp, ok := number.Class.GetStr(number, "display")
 	require.True(t, ok)
 	require.Equal(t, numDisp, num.Value)
-	require.NotZero(t, num.Flags&A11yNumeric)
-	require.Zero(t, num.Flags&A11yReadonly)
+	require.NotZero(t, num.Flags&kit.A11yNumeric)
+	require.Zero(t, num.Flags&kit.A11yReadonly)
 	require.Equal(t, 3.0, num.Num)
 	require.Equal(t, 0.0, num.Min)
 	require.Equal(t, 10.0, num.Max)
 	require.Equal(t, 0.5, num.Step)
 
 	sl := a11yByID(t, nodes, a11yKitID(slider))
-	require.Equal(t, uint16(RoleSlider), sl.Role)
+	require.Equal(t, uint16(kit.RoleSlider), sl.Role)
 	slDisp, ok := slider.Class.GetStr(slider, "display")
 	require.True(t, ok)
 	require.Equal(t, slDisp, sl.Value)
@@ -178,50 +180,50 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	require.Equal(t, 1.0, sl.Max)
 
 	mt := a11yByID(t, nodes, a11yKitID(meter))
-	require.Equal(t, uint16(RoleMeter), mt.Role)
-	require.NotZero(t, mt.Flags&A11yNumeric)
-	require.NotZero(t, mt.Flags&A11yReadonly)
+	require.Equal(t, uint16(kit.RoleMeter), mt.Role)
+	require.NotZero(t, mt.Flags&kit.A11yNumeric)
+	require.NotZero(t, mt.Flags&kit.A11yReadonly)
 
 	tx := a11yByID(t, nodes, a11yKitID(text))
-	require.Equal(t, uint16(RoleTextInput), tx.Role)
+	require.Equal(t, uint16(kit.RoleTextInput), tx.Role)
 	require.Equal(t, "Type here", tx.Name) // a text field is named by its placeholder
 	require.Equal(t, "hello", tx.Value)
-	require.NotZero(t, tx.Flags&A11yEditable)
+	require.NotZero(t, tx.Flags&kit.A11yEditable)
 
 	pw := a11yByID(t, nodes, a11yKitID(pass))
 	require.Equal(t, "******", pw.Value)
 
 	lb := a11yByID(t, nodes, a11yKitID(label))
-	require.Equal(t, uint16(RoleLabel), lb.Role)
+	require.Equal(t, uint16(kit.RoleLabel), lb.Role)
 	require.Equal(t, "Static", lb.Name)
 
 	off := a11yByID(t, nodes, a11yKitID(disabled))
-	require.NotZero(t, off.Flags&A11yDisabled)
+	require.NotZero(t, off.Flags&kit.A11yDisabled)
 	require.Equal(t, "Off", off.Name)
 }
 
 func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 	ctx, root := a11yRig()
-	holder := NewNode("box")
+	holder := kit.NewNode("box")
 	root.Add(holder)
-	own := NewNode("label")
+	own := kit.NewNode("label")
 	own.Text = "Own"
 	holder.Add(own)
-	widget := NewNode("button")
+	widget := kit.NewNode("button")
 	widget.Text = "Real"
 	root.Add(widget)
 
-	sub := []A11yNode{
-		{ID: 7, Parent: -1, Role: RoleGroup, Name: "Host"},
-		{ID: 8, Parent: 0, Role: RoleButton, Name: "Press", Value: "v"},
-		{ID: 9, Parent: 0, Role: RoleButton, Name: "Named", Widget: widget},
+	sub := []kit.A11yNode{
+		{ID: 7, Parent: -1, Role: kit.RoleGroup, Name: "Host"},
+		{ID: 8, Parent: 0, Role: kit.RoleButton, Name: "Press", Value: "v"},
+		{ID: 9, Parent: 0, Role: kit.RoleButton, Name: "Named", Widget: widget},
 	}
-	require.True(t, A11ySetSubtree(holder, sub))
-	require.Equal(t, holder, widget.a11yHolder)
+	require.True(t, SetSubtree(holder, sub))
+	require.Equal(t, holder, widget.A11yHolder)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	host := a11yByName(t, nodes, "Host")
-	require.Equal(t, uint16(RoleGroup), host.Role)
+	require.Equal(t, uint16(kit.RoleGroup), host.Role)
 	require.Equal(t, int32(0), host.Parent) // the holder's children replace it
 
 	press := a11yByName(t, nodes, "Press")
@@ -231,77 +233,77 @@ func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 
 	named := a11yByName(t, nodes, "Named")
 	require.Equal(t, a11yKitID(widget), named.ID)
-	require.Equal(t, uint16(RoleButton), named.Role)
+	require.Equal(t, uint16(kit.RoleButton), named.Role)
 	require.Equal(t, "Named", named.Name) // the host's name replaces the widget's
 
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Own")) // the subtree replaces the holder's children
 	require.Equal(t, 1, a11yCountID(nodes, a11yKitID(widget)))
 
 	// the host hears a request on its own node
-	var got *A11yRequest
-	ctx.Tap = func(e Event) {
-		if r, ok := e.(RawEvent); ok && r.Kind == EvA11yAction {
-			got = r.Ref.(*A11yRequest)
+	var got *kit.A11yRequest
+	ctx.Tap = func(e kit.Event) {
+		if r, ok := e.(kit.RawEvent); ok && r.Kind == kit.EvA11yAction {
+			got = r.Ref.(*kit.A11yRequest)
 		}
 	}
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: press.ID, Action: A11yClick}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: press.ID, Action: kit.A11yClick}))
 	require.NotNil(t, got)
 	require.Equal(t, uint64(8), got.ID)
-	require.Equal(t, A11yClick, got.Action)
+	require.Equal(t, kit.A11yClick, got.Action)
 
 	// a bad subtree is refused, the previous one stays
-	before := holder.a11ySub
-	require.False(t, A11ySetSubtree(holder, []A11yNode{
-		{ID: 1, Parent: -1, Role: RoleButton}, {ID: 1, Parent: 0, Role: RoleButton},
+	before := holder.A11ySub
+	require.False(t, SetSubtree(holder, []kit.A11yNode{
+		{ID: 1, Parent: -1, Role: kit.RoleButton}, {ID: 1, Parent: 0, Role: kit.RoleButton},
 	}))
-	require.Same(t, before, holder.a11ySub)
+	require.Same(t, before, holder.A11ySub)
 
 	// detaching shows the holder's own content again
-	require.True(t, A11ySetSubtree(holder, nil))
-	require.Nil(t, widget.a11yHolder)
-	require.Nil(t, holder.a11ySub)
-	nodes, _ = A11yTree(ctx, "")
+	require.True(t, SetSubtree(holder, nil))
+	require.Nil(t, widget.A11yHolder)
+	require.Nil(t, holder.A11ySub)
+	nodes, _ = Tree(ctx, "")
 	require.NotZero(t, a11yIndexOfName(nodes, "Own"))
 	require.NotZero(t, a11yIndexOfName(nodes, "Real"))
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Host"))
 }
 
 func TestA11yContextFreeClearsHoldersWithoutTree(t *testing.T) {
-	root := NewNode("column")
-	ctx := NewContext(root)
-	holder := NewNode("column")
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
+	holder := kit.NewNode("column")
 	root.Add(holder)
-	widget := NewNode("button")
+	widget := kit.NewNode("button")
 	widget.Text = "Real"
 	root.Add(widget)
-	require.True(t, A11ySetSubtree(holder, []A11yNode{
-		{ID: 1, Parent: -1, Role: RoleButton, Widget: widget},
+	require.True(t, SetSubtree(holder, []kit.A11yNode{
+		{ID: 1, Parent: -1, Role: kit.RoleButton, Widget: widget},
 	}))
-	require.Equal(t, holder, widget.a11yHolder)
+	require.Equal(t, holder, widget.A11yHolder)
 	ctx.Free() // no A11yTree: the holder cleanup must not need it
-	require.Nil(t, widget.a11yHolder)
-	require.Nil(t, holder.a11ySub)
+	require.Nil(t, widget.A11yHolder)
+	require.Nil(t, holder.A11ySub)
 
-	root2 := NewNode("column")
-	ctx2 := NewContext(root2)
+	root2 := kit.NewNode("column")
+	ctx2 := kit.NewContext(root2)
 	defer ctx2.Free()
 	root2.Add(widget) // the host may move the widget to a new tree
-	holder2 := NewNode("column")
+	holder2 := kit.NewNode("column")
 	root2.Add(holder2)
-	require.True(t, A11ySetSubtree(holder2, []A11yNode{
-		{ID: 1, Parent: -1, Role: RoleButton, Widget: widget},
+	require.True(t, SetSubtree(holder2, []kit.A11yNode{
+		{ID: 1, Parent: -1, Role: kit.RoleButton, Widget: widget},
 	}), "a freed context leaves no holder that blocks reuse")
 }
 
 func TestFreeClearsMatchingContextField(t *testing.T) {
-	SetScale(1)
-	MeasureReset()
-	root := NewNode("column")
-	ctx := NewContext(root)
+	kit.SetScale(1)
+	kit.MeasureReset()
+	root := kit.NewNode("column")
+	ctx := kit.NewContext(root)
 	defer ctx.Free()
 	ctx.WinW, ctx.WinH = 100, 100
-	header := NewNode("row")
-	header.Add(NewNode("button"))
+	header := kit.NewNode("row")
+	header.Add(kit.NewNode("button"))
 	ctx.SetHeader(header)
 	ctx.Layout()
 	require.NotZero(t, ctx.HeaderH)
@@ -321,23 +323,23 @@ func TestFreeClearsMatchingContextField(t *testing.T) {
 
 func TestRenderReentrantFromFrameCallback(t *testing.T) {
 	ra := gpu.NewRaster(60, 60)
-	rootA := NewNode("column")
-	ctxA := NewContext(rootA)
+	rootA := kit.NewNode("column")
+	ctxA := kit.NewContext(rootA)
 	defer ctxA.Free()
-	n := NewNode("custom")
+	n := kit.NewNode("custom")
 	rootA.Add(n)
 
 	rb := gpu.NewRaster(40, 40)
-	rootB := NewNode("column")
-	ctxB := NewContext(rootB)
+	rootB := kit.NewNode("column")
+	ctxB := kit.NewContext(rootB)
 	defer ctxB.Free()
-	b := NewNode("button")
+	b := kit.NewNode("button")
 	b.Text = "B"
 	rootB.Add(b)
 
-	cls := CustomClass{NaturalW: 20, NaturalH: 20}
+	cls := kit.CustomClass{NaturalW: 20, NaturalH: 20}
 	done := false
-	cls.Frame = func(_ any, _ *Node) {
+	cls.Frame = func(_ any, _ *kit.Node) {
 		if done {
 			return
 		}
@@ -345,7 +347,7 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 		ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
 		require.Same(t, ra, ctxA.RD.R, "the outer draw state is restored")
 	}
-	require.True(t, CustomSet(n, &cls, nil))
+	require.True(t, kit.CustomSet(n, &cls, nil))
 	defer n.Free()
 	n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 
@@ -356,76 +358,76 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 
 func TestA11yFocusForgetsRemovedNode(t *testing.T) {
 	ctx, root := a11yRig()
-	button := NewNode("button")
+	button := kit.NewNode("button")
 	root.Add(button)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	require.NotZero(t, a11yIndex(nodes, a11yKitID(button)))
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: a11yKitID(button), Action: A11yFocus}))
-	_, focus := A11yTree(ctx, "")
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(button), Action: kit.A11yFocus}))
+	_, focus := Tree(ctx, "")
 	require.Equal(t, a11yKitID(button), focus)
 
 	root.Remove(button) // the context forgets a leaving subtree
-	_, focus = A11yTree(ctx, "")
+	_, focus = Tree(ctx, "")
 	require.Equal(t, a11yRootID, focus)
 }
 
 func TestA11ySubtreeValidation(t *testing.T) {
 	_, root := a11yRig()
-	holder := NewNode("box")
+	holder := kit.NewNode("box")
 	root.Add(holder)
-	kid := NewNode("button")
+	kid := kit.NewNode("button")
 	holder.Add(kid)
-	other := NewNode("button")
+	other := kit.NewNode("button")
 	root.Add(other)
 
-	ok := []A11yNode{
-		{ID: 1, Parent: -1, Role: RoleGroup},
-		{ID: 2, Parent: 0, Role: RoleButton, Flags: A11yCheckable | A11yChecked},
+	ok := []kit.A11yNode{
+		{ID: 1, Parent: -1, Role: kit.RoleGroup},
+		{ID: 2, Parent: 0, Role: kit.RoleButton, Flags: kit.A11yCheckable | kit.A11yChecked},
 	}
-	require.True(t, A11ySetSubtree(holder, ok))
-	require.True(t, A11ySetSubtree(holder, nil))
+	require.True(t, SetSubtree(holder, ok))
+	require.True(t, SetSubtree(holder, nil))
 
-	for name, nodes := range map[string][]A11yNode{
-		"zero id":               {{ID: 0, Parent: -1, Role: RoleButton}},
+	for name, nodes := range map[string][]kit.A11yNode{
+		"zero id":               {{ID: 0, Parent: -1, Role: kit.RoleButton}},
 		"duplicate id":          {{ID: 1, Parent: -1}, {ID: 1, Parent: 0}},
 		"parent not earlier":    {{ID: 1, Parent: -1}, {ID: 2, Parent: 2}},
-		"bad role":              {{ID: 1, Parent: -1, Role: uint16(RoleCount)}},
+		"bad role":              {{ID: 1, Parent: -1, Role: uint16(kit.RoleCount)}},
 		"bad flags":             {{ID: 1, Parent: -1, Flags: 1 << 30}},
-		"state without ability": {{ID: 1, Parent: -1, Flags: A11yChecked}},
-		"both live":             {{ID: 1, Parent: -1, Role: RoleAlert, Flags: A11yLivePolite | A11yLiveAssertive}},
+		"state without ability": {{ID: 1, Parent: -1, Flags: kit.A11yChecked}},
+		"both live":             {{ID: 1, Parent: -1, Role: kit.RoleAlert, Flags: kit.A11yLivePolite | kit.A11yLiveAssertive}},
 	} {
-		require.False(t, A11ySetSubtree(holder, nodes), name)
+		require.False(t, SetSubtree(holder, nodes), name)
 	}
 
 	// a widget must be in the same tree, not the holder or around it
-	far := NewNode("button")
-	otherRoot := NewNode("column")
-	NewContext(otherRoot)
+	far := kit.NewNode("button")
+	otherRoot := kit.NewNode("column")
+	kit.NewContext(otherRoot)
 	otherRoot.Add(far)
-	require.False(t, A11ySetSubtree(holder, []A11yNode{{ID: 1, Parent: -1, Widget: holder}}))
-	require.False(t, A11ySetSubtree(holder, []A11yNode{{ID: 1, Parent: -1, Widget: far}}))
+	require.False(t, SetSubtree(holder, []kit.A11yNode{{ID: 1, Parent: -1, Widget: holder}}))
+	require.False(t, SetSubtree(holder, []kit.A11yNode{{ID: 1, Parent: -1, Widget: far}}))
 	// a widget of another subtree is taken already
-	require.True(t, A11ySetSubtree(other, []A11yNode{{ID: 1, Parent: -1, Widget: kid}}))
-	require.False(t, A11ySetSubtree(holder, []A11yNode{{ID: 1, Parent: -1, Widget: kid}}))
+	require.True(t, SetSubtree(other, []kit.A11yNode{{ID: 1, Parent: -1, Widget: kid}}))
+	require.False(t, SetSubtree(holder, []kit.A11yNode{{ID: 1, Parent: -1, Widget: kid}}))
 }
 
 func TestA11yTreeDeterministic(t *testing.T) {
 	ctx, root := a11yRig()
-	l := NewNode("label")
+	l := kit.NewNode("label")
 	l.Text = "Repeat"
 	root.Add(l)
 
-	first, focus1 := A11yTree(ctx, "T")
-	first = append([]A11yNode(nil), first...)
-	second, focus2 := A11yTree(ctx, "T")
+	first, focus1 := Tree(ctx, "T")
+	first = append([]kit.A11yNode(nil), first...)
+	second, focus2 := Tree(ctx, "T")
 	require.Equal(t, a11yNoNaN(first), a11yNoNaN(second))
 	require.Equal(t, focus1, focus2)
 }
 
 // a11yNoNaN makes the unbounded range comparable (NaN != NaN).
-func a11yNoNaN(nodes []A11yNode) []A11yNode {
-	out := append([]A11yNode(nil), nodes...)
+func a11yNoNaN(nodes []kit.A11yNode) []kit.A11yNode {
+	out := append([]kit.A11yNode(nil), nodes...)
 	for i := range out {
 		if math.IsNaN(out[i].Min) {
 			out[i].Min = 0
@@ -437,7 +439,7 @@ func a11yNoNaN(nodes []A11yNode) []A11yNode {
 	return out
 }
 
-func a11yIndex(nodes []A11yNode, id uint64) int {
+func a11yIndex(nodes []kit.A11yNode, id uint64) int {
 	for i := range nodes {
 		if nodes[i].ID == id {
 			return i
@@ -446,7 +448,7 @@ func a11yIndex(nodes []A11yNode, id uint64) int {
 	return -1
 }
 
-func a11yIndexOfName(nodes []A11yNode, name string) int {
+func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 	for i := range nodes {
 		if nodes[i].Name == name {
 			return i
@@ -455,7 +457,7 @@ func a11yIndexOfName(nodes []A11yNode, name string) int {
 	return -1
 }
 
-func a11yCountID(nodes []A11yNode, id uint64) int {
+func a11yCountID(nodes []kit.A11yNode, id uint64) int {
 	count := 0
 	for i := range nodes {
 		if nodes[i].ID == id {
@@ -468,16 +470,16 @@ func a11yCountID(nodes []A11yNode, id uint64) int {
 func TestA11yBoundsAndVisibility(t *testing.T) {
 	ctx, root := a11yRig()
 	// a node outside the window keeps its laid-out bounds: the tree does not clip them
-	out := NewNode("label")
+	out := kit.NewNode("label")
 	out.Text = "Out"
 	out.X, out.Y, out.W, out.H = -20, 310, 50, 30
 	root.Add(out)
-	hidden := NewNode("label")
+	hidden := kit.NewNode("label")
 	hidden.Text = "Hidden"
-	hidden.Flags &^= NFVisible
+	hidden.Flags &^= kit.NFVisible
 	root.Add(hidden)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	o := a11yByID(t, nodes, a11yKitID(out))
 	require.Equal(t, float32(-20), o.X)
 	require.Equal(t, float32(310), o.Y)
@@ -488,43 +490,43 @@ func TestA11yBoundsAndVisibility(t *testing.T) {
 
 func TestA11yNumericActions(t *testing.T) {
 	ctx, root := a11yRig()
-	num := NewNode("number")
+	num := kit.NewNode("number")
 	num.Value = 1
 	num.Step = 1
 	root.Add(num)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	id := a11yKitID(num)
 	require.NotZero(t, a11yIndex(nodes, id))
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11yIncrement}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yIncrement}))
 	require.Equal(t, 2.0, num.Value)
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11yDecrement}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yDecrement}))
 	require.Equal(t, 1.0, num.Value)
 
 	// SET_VALUE with a number
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11ySetValue, Num: 7}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Num: 7}))
 	require.Equal(t, 7.0, num.Value)
-	require.False(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11ySetValue, Num: math.NaN()}))
+	require.False(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Num: math.NaN()}))
 }
 
 func TestA11yTextActions(t *testing.T) {
 	ctx, root := a11yRig()
-	ta := NewNode("textarea")
+	ta := kit.NewNode("textarea")
 	ta.Text = "start"
 	root.Add(ta)
 
-	nodes, _ := A11yTree(ctx, "")
+	nodes, _ := Tree(ctx, "")
 	id := a11yKitID(ta)
 	require.NotZero(t, a11yIndex(nodes, id))
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11yFocus}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yFocus}))
 	require.Equal(t, ta, ctx.Focus)
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: id, Action: A11ySetValue, Text: strPtr("next")}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Text: strPtr("next")}))
 	require.Equal(t, "next", ta.TextValue())
 
-	text := NewNode("text")
+	text := kit.NewNode("text")
 	text.Text = "before"
 	root.Add(text)
-	nodes, _ = A11yTree(ctx, "")
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: a11yKitID(text), Action: A11ySetValue, Text: strPtr("after")}))
+	nodes, _ = Tree(ctx, "")
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(text), Action: kit.A11ySetValue, Text: strPtr("after")}))
 	require.Equal(t, "after", text.Text)
 }

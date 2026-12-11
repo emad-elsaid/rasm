@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	_ "github.com/emad-elsaid/bui-go/kit/a11y"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 )
 

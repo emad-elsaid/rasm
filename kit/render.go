@@ -103,8 +103,8 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	}
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
-	if ctx.A11y != nil {
-		ctx.PublishA11y("")
+	if ctx.A11y != nil && A11yHooks.Publish != nil {
+		A11yHooks.Publish(ctx, "")
 	}
 	if imageNextDue(ctx) > 0 { // an animated image owns a timer
 		ctx.armTimer()

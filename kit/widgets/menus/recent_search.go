@@ -1,7 +1,7 @@
 // The recent-searches cache (interface_string_search.cc) and its persistence.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package menus
 
 import (
 	"cmp"

@@ -169,7 +169,7 @@ func (ctx *Context) SetTheme(name string) bool {
 	MeasureReset()
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
-	ctx.request()
+	ctx.Request()
 	return true
 }
 

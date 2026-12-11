@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/stretchr/testify/require"
 )
 
@@ -60,7 +61,7 @@ func TestA11yScrolledListBounds(t *testing.T) {
 	list.Value = 1
 	root.Add(list)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	row1 := a11yByName(t, nodes, "R1")
 	row2 := a11yByName(t, nodes, "R2")
 	require.Equal(t, float32(rvRowY(list, 1)), row1.Y)
@@ -82,7 +83,7 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	list.Value = 1
 	root.Add(list)
 
-	nodes, _ := kit.A11yTree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	require.Equal(t, uint16(kit.RoleListBox), a11yByRole(t, nodes, uint16(kit.RoleListBox)).Role)
 
 	// only the rows in view, with their row geometry
@@ -108,7 +109,7 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
 
 	alpha := a11yByName(t, nodes, "Alpha")
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
 	require.Equal(t, 0.0, list.Value)
 
 	// the tree's rows are tree items
@@ -123,10 +124,10 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	TreeSetRoots(tree, []*TreeItem{r})
 	root.Add(tree)
 
-	nodes, _ = kit.A11yTree(ctx, "")
+	nodes, _ = a11y.Tree(ctx, "")
 	require.Equal(t, uint16(kit.RoleTree), a11yByRole(t, nodes, uint16(kit.RoleTree)).Role)
 	camItem := a11yByName(t, nodes, "Camera")
 	require.Equal(t, uint16(kit.RoleTreeItem), camItem.Role)
-	require.True(t, kit.A11yAction(ctx, &kit.A11yRequest{ID: camItem.ID, Action: kit.A11yClick}))
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: camItem.ID, Action: kit.A11yClick}))
 	require.Equal(t, cam, TreeSelected(tree))
 }

@@ -205,7 +205,7 @@ func menuPick(n *kit.Node, row int) {
 	owner := menuRoot(n).Parent
 	if m := menuDataOf(menuRoot(n)); m != nil && m.query != "" {
 		// a menu-search result: remembered as a recent search
-		kit.AddRecentSearch(items[row].Text)
+		AddRecentSearch(items[row].Text)
 	}
 	ctx.ClosePopups()
 	switch {
@@ -260,7 +260,7 @@ func menuFilter(n *kit.Node) {
 		// Blender's menu search: every leaf as "Menu > Sub > Item".
 		var all []kit.MenuItem
 		menuFilterWalk(m.all, "", &all)
-		search := core.NewStringSearch[int](kit.RecentSearchesCache(), core.HeuristicLastGroup)
+		search := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
 		}

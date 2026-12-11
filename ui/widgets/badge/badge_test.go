@@ -6,6 +6,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/emad-elsaid/bui-go/ui/core"
 	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
 	"github.com/stretchr/testify/require"
@@ -47,7 +48,7 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	require.Equal(t, rgb(accent), got, "the badge uses the requested color")
 	require.NotEqual(t, bg, got, "the badge covered the region background")
 
-	nodes, _ := kit.A11yTree(ctx, "Window")
+	nodes, _ := a11y.Tree(ctx, "Window")
 	found := false
 	for _, n := range nodes {
 		if n.Name == "ready" {

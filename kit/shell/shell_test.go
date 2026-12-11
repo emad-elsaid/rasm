@@ -1,10 +1,12 @@
 // Shell bookkeeping and its unsupported tray/notify/progress boundary.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package shell
 
 import (
 	"fmt"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
 
 	"github.com/stretchr/testify/require"
 )
@@ -46,9 +48,9 @@ func TestShellCallbacks(t *testing.T) {
 		},
 	})
 	require.NotNil(t, shellState.cb.Emit)
-	shellEmit(nil, EvActivate, "item", 3, 0.5)
+	shellEmit(nil, kit.EvActivate, "item", 3, 0.5)
 	require.Nil(t, got.tray)
-	require.Equal(t, EvActivate, got.kind)
+	require.Equal(t, kit.EvActivate, got.kind)
 	require.Equal(t, "item", got.ref)
 	require.Equal(t, 3.0, got.a)
 	require.Equal(t, 0.5, got.b)
@@ -56,7 +58,7 @@ func TestShellCallbacks(t *testing.T) {
 
 	ShellSetCallbacks(nil)
 	require.Nil(t, shellState.cb.Emit)
-	shellEmit(nil, EvClick, nil, 1, 0) // nil listener: no panic
+	shellEmit(nil, kit.EvClick, nil, 1, 0) // nil listener: no panic
 }
 
 func TestTrayAndNotifyUnsupported(t *testing.T) {
@@ -64,7 +66,7 @@ func TestTrayAndNotifyUnsupported(t *testing.T) {
 
 	require.False(t, TraySetIcon(nil, "icon.png"))
 	require.False(t, TraySetTooltip(nil, "tooltip"))
-	require.False(t, TraySetMenu(nil, []MenuItem{{Text: "Open"}}))
+	require.False(t, TraySetMenu(nil, []kit.MenuItem{{Text: "Open"}}))
 
 	// The method bookkeeping exists for a host that grows a transport later.
 	tray := &Tray{}
@@ -72,9 +74,9 @@ func TestTrayAndNotifyUnsupported(t *testing.T) {
 	require.Equal(t, "icon.png", tray.icon)
 	require.False(t, TraySetTooltip(tray, "tooltip"))
 	require.Equal(t, "tooltip", tray.tooltip)
-	require.False(t, TraySetMenu(tray, []MenuItem{{Text: "Open"}, {Text: "-"}}))
+	require.False(t, TraySetMenu(tray, []kit.MenuItem{{Text: "Open"}, {Text: "-"}}))
 	require.Len(t, tray.menu, 2)
-	MenuSpecFree(tray.menu)
+	kit.MenuSpecFree(tray.menu)
 
 	require.Zero(t, ShellNotify("title", "body", ""))
 	require.Zero(t, ShellNotify("", "", ""))

@@ -948,3 +948,13 @@ Regrouped `kit/widgets/*` by domain and cut every plugin-to-plugin import.
 - `import ui` alone still works: `ui/views` imports controls, text, menus, panel; `ui/popover` imports number, text, controls, menus; `ui/widgets` imports colorpicker for `swatch`. `ui/importonly_test.go` also builds progress, toggle, search, hotkey, enum and swatch.
 - Duplicated: a 10-line `pickerOwnsPopup` in `colorpicker/swatch.go` (dropdown keeps its own in `menus`), to avoid a kernel name.
 - Blockers: none.
+
+## Wave 8 status
+
+- Moved `kit/shell.go` (180 LOC) to `kit/shell`: needs only `MenuItem`, `HostWindow`, `ClampF` (exported). Only importer: `kit/host/x11` test.
+- Moved the a11y tree builder (~700 LOC + 530 LOC tests) to `kit/a11y` (`Tree`, `Action`, `SetSubtree`, `Wanted`, `SetWanted`, `SetTitle`, `Supported`, `Publish`). Roles, flags, `A11yNode`, `A11yRequest`, `A11yBridge` stay in kit: `Class` hooks name them and `A11yNode.Widget` is a `*Node`.
+- Kernel names exported: `Node.A11yID/A11ySub/A11yHolder`, `Context.A11yState`, `NewA11yID`, `Context.Request` (was `request`), `A11yHooks{NodeFree, CtxFree, Forget, Publish}` (nil-safe, installed by `kit/a11y` init). `ui/core` blank-imports `kit/a11y`; a kit-direct app that sets `Context.A11y` must import it too. `PublishA11y` method is now `a11y.Publish(ctx, title)`.
+- Moved `recent_search.go` (+test) to `kit/widgets/menus`: only menus uses it; it needed only `core`.
+- Kept: `textedit.go`/`textundo.go` (input service of the text focus).
+- Not moved, image/media cache (`image.go` 928, `media.go` 459 LOC): the cache half (lines 1-650) is separable (needs `Rect`, `AnimationsEnabled`, `NowSeconds`, `Context.DirtyRect`: 4 names, plus a waiter interface replacing `map[*Context]imageWaiter`), but `Rect` and the clock/animation switch live in kit, so the package needs them moved to `core` or injected first; the node glue (`imageRef`, `SetNodeImage*`, `Renderer.imageRefDraw`, `SetNodeVideo`) stays in kit and kernel calls `ImageTick/ImageFrameBegin/imageNextDue/imageForgetContext` from render, custom frame and ctx free. Needs its own wave.
+- Not moved, `theme_custom.go` + `theme_json.go` (1583 LOC): touches 7 unexported theme.go symbols (`activeTheme`, `setActiveTheme`, `updateActiveTheme`, `setThemeName`, `themeEnvInit`, `themeGen`, `themeLight`) and `Context.SetTheme`; feasible with a seam but not attempted.
