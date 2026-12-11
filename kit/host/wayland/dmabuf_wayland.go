@@ -50,7 +50,8 @@ type dmabufGlobal struct {
 // dmabufParams is zwp_linux_buffer_params_v1.
 type dmabufParams struct {
 	wl.BaseProxy
-	h *hostState
+	h    *hostState
+	done func(*wl.Buffer, bool) // async create result; nil for create_immed
 }
 
 func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
@@ -79,9 +80,37 @@ func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
 }
 
 func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
-	if opcode == 1 { // failed
-		p.h.setErr(errors.New("wayland: linux-dmabuf buffer creation failed"))
+	if p.done == nil {
+		if opcode == 1 { // failed
+			p.h.setErr(errors.New("wayland: linux-dmabuf buffer creation failed"))
+		}
+		return
 	}
+	done := p.done
+	p.done = nil
+	var buf *wl.Buffer
+	switch opcode {
+	case 0: // created(new_id): a server-allocated wl_buffer routed by id
+		if len(data) < 4 {
+			return
+		}
+		buf = &wl.Buffer{}
+		buf.SetContext(p.Context())
+		buf.SetID(wl.Uint32(data))
+		if p.h.srvBufs == nil {
+			p.h.srvBufs = map[uint32]*wl.Buffer{}
+		}
+		p.h.srvBufs[buf.ID()] = buf
+	case 1: // failed
+	default:
+		p.done = done
+		return
+	}
+	if ctx := p.Context(); ctx != nil {
+		_ = writeIDs(p, 0) // destroy
+		ctx.Unregister(p)
+	}
+	done(buf, buf != nil)
 }
 
 // addDmabufFormat adds fourcc and mods in first-seen order without duplicates.
@@ -183,6 +212,10 @@ func encodeDmabufAdd(paramsID, plane uint32, p dmabufPlane, modifier uint64) []b
 	return encode(paramsID, 1, plane, p.Offset, p.Stride, uint32(modifier>>32), uint32(modifier))
 }
 
+func encodeDmabufCreate(paramsID uint32, w, h int, fourcc, flags uint32) []byte {
+	return encode(paramsID, 2, uint32(w), uint32(h), fourcc, flags)
+}
+
 func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
 	return encode(paramsID, 3, bufferID, uint32(w), uint32(h), fourcc, flags)
 }
@@ -219,4 +252,52 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 		return nil, err
 	}
 	return buf, nil
+}
+
+// dmabufCreateAsync is the non-fatal create: done gets the wl_buffer on created, or false on failed. The fds stay the caller's.
+func (h *hostState) dmabufCreateAsync(w, hgt int, fourcc uint32, modifier uint64, planes []dmabufPlane, done func(*wl.Buffer, bool)) error {
+	d := h.dmabuf
+	switch {
+	case d == nil:
+		return errors.New("wayland: no linux-dmabuf")
+	case w <= 0 || hgt <= 0:
+		return fmt.Errorf("wayland: bad dmabuf size %dx%d", w, hgt)
+	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
+		return fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))
+	}
+	if h.srvBufs == nil {
+		h.srvBufs = map[uint32]*wl.Buffer{}
+	}
+	ctx := d.Context()
+	p := &dmabufParams{h: h, done: done}
+	ctx.Register(p)
+	fail := func(err error) error {
+		_ = writeIDs(p, 0)
+		ctx.Unregister(p)
+		return err
+	}
+	if err := ctx.WriteMsg(encodeDmabufCreateParams(d.ID(), p.ID()), nil); err != nil {
+		ctx.Unregister(p)
+		return err
+	}
+	for i, pl := range planes {
+		if err := ctx.WriteMsg(encodeDmabufAdd(p.ID(), uint32(i), pl, modifier), unix.UnixRights(pl.FD)); err != nil {
+			return fail(err)
+		}
+	}
+	if err := ctx.WriteMsg(encodeDmabufCreate(p.ID(), w, hgt, fourcc, 0), nil); err != nil {
+		return fail(err)
+	}
+	return nil
+}
+
+// dmabufBufDestroy destroys a server-created buffer and forgets its id.
+func (h *hostState) dmabufBufDestroy(b *wl.Buffer) {
+	if b == nil {
+		return
+	}
+	delete(h.srvBufs, b.ID())
+	if b.Context() != nil {
+		_ = b.Destroy()
+	}
 }

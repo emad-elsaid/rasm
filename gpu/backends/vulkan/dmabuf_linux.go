@@ -14,6 +14,8 @@ import (
 	"slices"
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 // DRM fourcc codes of the little-endian BGRA byte order the target renders.
@@ -48,6 +50,8 @@ var dmabufExtensions = [...]string{
 
 const (
 	stFormatProperties2                 = 1000059002
+	stPhysicalDeviceProperties2         = 1000059001
+	stPhysicalDeviceDrmProperties       = 1000353000
 	stImageFormatProperties2            = 1000059003
 	stPhysicalDeviceImageFormatInfo2    = 1000059004
 	stPhysicalDeviceExternalImageFormat = 1000071000
@@ -187,6 +191,20 @@ type subresourceLayout struct {
 	Offset, Size, RowPitch, ArrayPitch, DepthPitch uint64
 }
 
+type physicalDeviceProperties2 struct {
+	SType uint32
+	PNext unsafe.Pointer
+	Props physicalDeviceProperties
+}
+
+type physicalDeviceDrmProperties struct {
+	SType                      uint32
+	PNext                      unsafe.Pointer
+	HasPrimary, HasRender      uint32
+	PrimaryMajor, PrimaryMinor int64
+	RenderMajor, RenderMinor   int64
+}
+
 type dmabufTarget struct {
 	image, mem, view, fb uint64
 	w, h                 int
@@ -300,6 +318,46 @@ func (b *Backend) modifierExportable(mod uint64) bool {
 		return false
 	}
 	return eprops.Features&vkExternalFeatureExport != 0
+}
+
+// DrmDevices returns the dev_t of the device's DRM primary and render nodes
+// (0 when absent); ok is false when the driver cannot report them.
+func (b *Backend) DrmDevices() (primary, render uint64, ok bool) {
+	if b.closed || b.api.physicalProps2 == nil || !b.hasDeviceExt("VK_EXT_physical_device_drm") {
+		return 0, 0, false
+	}
+	drm := physicalDeviceDrmProperties{SType: stPhysicalDeviceDrmProperties}
+	p := physicalDeviceProperties2{SType: stPhysicalDeviceProperties2, PNext: unsafe.Pointer(&drm)}
+	b.api.physicalProps2(b.phys, &p)
+	if drm.HasPrimary != 0 {
+		primary = mkdev(drm.PrimaryMajor, drm.PrimaryMinor)
+	}
+	if drm.HasRender != 0 {
+		render = mkdev(drm.RenderMajor, drm.RenderMinor)
+	}
+	return primary, render, primary != 0 || render != 0
+}
+
+func mkdev(major, minor int64) uint64 {
+	return uint64(unix.Mkdev(uint32(major), uint32(minor)))
+}
+
+func (b *Backend) hasDeviceExt(name string) bool {
+	a := b.api
+	var count uint32
+	if a.enumDeviceExt == nil || a.enumDeviceExt(b.phys, nil, &count, nil) != 0 || count == 0 {
+		return false
+	}
+	exts := make([]extensionProperties, count)
+	if a.enumDeviceExt(b.phys, nil, &count, &exts[0]) != 0 {
+		return false
+	}
+	for _, e := range exts[:count] {
+		if bytesToString(e.Name[:]) == name {
+			return true
+		}
+	}
+	return false
 }
 
 // DmabufFormats lists the formats and modifiers the device can render into
@@ -520,4 +578,77 @@ func (b *Backend) clearSizeErr() {
 	if errors.Is(b.err, ErrDmabufSize) {
 		b.err = nil
 	}
+}
+
+// Err is the sticky frame error, nil while the backend is healthy.
+func (b *Backend) Err() error { return b.err }
+
+// ReadDmabufImage copies the pixels of exported image i into dst (the driver
+// untiles them); it is for verification, not the frame path.
+func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
+	if b.closed || b.err != nil || i < 0 || i >= len(b.dma.targets) {
+		return fmt.Errorf("vulkan: dmabuf image %d of %d", i, len(b.dma.targets))
+	}
+	t := b.dma.targets[i]
+	n := t.w * t.h
+	if len(dst) < n {
+		return ErrShortBuffer
+	}
+	a := b.api
+	bi := bufferCreateInfo{SType: stBufferCreateInfo, Size: uint64(n * 4), Usage: vkBufferUsageTransferDst, SharingMode: vkSharingModeExclusive}
+	var buf, mem uint64
+	if res := a.createBuffer(b.dev, &bi, nil, &buf); res != 0 {
+		return fmt.Errorf("vulkan: create buffer: %d", res)
+	}
+	defer a.destroyBuffer(b.dev, buf, nil)
+	var req memoryRequirements
+	a.bufferMemoryReqs(b.dev, buf, &req)
+	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+	if err != nil {
+		return err
+	}
+	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &mem); res != 0 {
+		return fmt.Errorf("vulkan: allocate memory: %d", res)
+	}
+	defer a.freeMemory(b.dev, mem, nil)
+	var ptr unsafe.Pointer
+	if a.bindBufferMemory(b.dev, buf, mem, 0) != 0 || a.mapMemory(b.dev, mem, 0, ^uint64(0), 0, &ptr) != 0 {
+		return errors.New("vulkan: map readback buffer")
+	}
+	defer a.unmapMemory(b.dev, mem)
+	if a.resetCommandBuffer(b.cmd, 0) != 0 {
+		return errors.New("vulkan: reset command buffer")
+	}
+	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
+	if a.beginCommandBuffer(b.cmd, &begin) != 0 {
+		return errors.New("vulkan: begin command buffer")
+	}
+	bar := b.imageBarrier(t.image, vkImageLayoutGeneral, vkImageLayoutTransferSrc)
+	bar.SrcQueueFamilyIndex, bar.DstQueueFamilyIndex = 0xFFFFFFFF, 0xFFFFFFFF
+	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands, 0, 0, nil, 0, nil, 1, &bar)
+	region := bufferImageCopy{
+		SType:            stBufferImageCopy2,
+		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
+		ImageExtent:      extent3D{uint32(t.w), uint32(t.h), 1},
+	}
+	cp := copyImageToBufferInfo2{
+		SType: stCopyImageToBufferInfo2, SrcImage: t.image, SrcImageLayout: vkImageLayoutTransferSrc,
+		DstBuffer: buf, RegionCount: 1, PRegions: &region,
+	}
+	a.cmdCopyImageToBuffer2(b.cmd, &cp)
+	back := b.imageBarrier(t.image, vkImageLayoutTransferSrc, vkImageLayoutGeneral)
+	back.SrcQueueFamilyIndex, back.DstQueueFamilyIndex = 0xFFFFFFFF, 0xFFFFFFFF
+	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands, 0, 0, nil, 0, nil, 1, &back)
+	if a.endCommandBuffer(b.cmd) != 0 {
+		return errors.New("vulkan: end command buffer")
+	}
+	cmd := b.cmd
+	si := submitInfo{SType: stSubmitInfo, CommandBufferCount: 1, PCommandBuffers: &cmd}
+	if a.queueSubmit(b.queue, 1, &si, b.fence) != 0 || a.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout) != 0 {
+		return errors.New("vulkan: submit readback")
+	}
+	a.resetFences(b.dev, 1, &b.fence)
+	copy(dst, unsafe.Slice((*uint32)(ptr), n))
+	return nil
 }

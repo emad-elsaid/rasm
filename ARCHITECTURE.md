@@ -133,7 +133,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; XI2 deferred; automatic Vulkan/GL/software presentation in `gpu_x11.go`) |
 | `kit/intern/kit_window_linux.c` (host picker) | `kit/host/host_linux.go`, `kit/host_factory.go`, `kit/host/selection` | **done** (Wayland when `WAYLAND_DISPLAY` works; X11/XWayland fallback; headless; `BUI_HOST=auto|wayland|x11|xlib` and `host.SetHost`; host-aware renderer plans) |
 | n/a (Go addition) | `kit/host/wasm`, `kit/host/host_js.go` | **done** (browser canvas host: page canvas by id or `__bui_canvas`, ImageData frames, DOM input, rAF loop; clipboard async, no IME/Warp) |
-| `kit/intern/kit_window_wayland.c` | `kit/host/wayland/window_wayland.go`, `input_wayland.go`, `seat_wayland.go`, `protocol.go`, `gpu_wayland.go`, `layershell_wayland.go`, `dnd_wayland.go`, `surface.go`, `textinput_wayland.go`, `primary_wayland.go` | **done** (W1+W2+W3 plus Vulkan readback, layer-shell and DnD; popup surfaces not needed, see 99) |
+| `kit/intern/kit_window_wayland.c` | `kit/host/wayland/window_wayland.go`, `input_wayland.go`, `seat_wayland.go`, `protocol.go`, `gpu_wayland.go`, `dmabuf_wayland.go`, `dmabuf_feedback_wayland.go`, `dmabuf_present_wayland.go`, `layershell_wayland.go`, `dnd_wayland.go`, `surface.go`, `textinput_wayland.go`, `primary_wayland.go` | **done** (W1+W2+W3 plus Vulkan dmabuf zero-copy (readback fallback), layer-shell and DnD; popup surfaces not needed, see 99) |
 | `kit/intern/kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme/theme.go` (aliased in `kit/theme.go`) | **done** |
@@ -251,7 +251,7 @@ One line per difference: what changed, why.
 - **55** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
 - **56** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
 - **97** Browser host (`kit/host/wasm`): canvas `ImageData` present, rAF frames, DOM input; no pointer warp, IME overlay, taskbar progress or window id. Details: `docs/guide/presenter-notes.md`.
-- **99** Native Wayland host (`kit/host/wayland`): hand-written protocol parts where the pinned client fails; popups draw in-window; Vulkan is a CPU readback. Details: `docs/guide/presenter-notes.md`.
+- **99** Native Wayland host (`kit/host/wayland`): hand-written protocol parts where the pinned client fails; popups draw in-window; Vulkan presents zero-copy through `zwp_linux_dmabuf_v1` (async-probed buffers, device-matched modifiers; falls back to readback, then software; `BUI_WAYLAND_DMABUF=0`). Details: `docs/guide/presenter-notes.md`.
 - **98** WebGL presenter (`gpu/backends/webgl`) consumes `gpu.Sink`; text is Canvas2D, so not pixel-identical. Software stays the reference. Details: `docs/guide/presenter-notes.md`.
 - **100** Native GL presenter (`gpu/backends/gl`): purego EGL/GLES2, per-glyph atlas, software fallback on any failure. Details: `docs/guide/presenter-notes.md`.
 - **101** Vulkan presenter (`gpu/backends/vulkan`): Vulkan 1.3 only, offscreen readback plus X11 swapchain, benchmarks and parity numbers in `docs/guide/presenter-notes.md`.
@@ -302,7 +302,7 @@ One line per difference: what changed, why.
 
 ## Phases
 
-Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin split (Phase D), the native GPU presenters (Phase H1–H3, X11) with textured meshes and a per-glyph text atlas, and the native Wayland host (Phase W1–W4: Vulkan readback, layer-shell, DnD). Remaining: Vulkan zero-copy on Wayland (blocked by the pure-Go client), Win32/Cocoa.
+Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin split (Phase D), the native GPU presenters (Phase H1–H3, X11) with textured meshes and a per-glyph text atlas, and the native Wayland host (Phase W1–W4: Vulkan readback, layer-shell, DnD). Remaining: explicit-sync for Wayland zero-copy, Win32/Cocoa.
 
 | # | Phase | Delivered | Deferred |
 | --- | --- | --- | --- |
@@ -312,10 +312,10 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 4 | kit tree | node/class/props, context/damage, theme, layout, containers | — |
 | 5 | input | hit/press/drag/key/wheel/menu/bindings/tooltip/modal, custom/touch/IME | XI2 delivery (host) |
 | 6 | widgets + theme + undo | 46 classes, draw primitives, icons, presets/keys, undo | — |
-| 7 | X11 + Wayland hosts | window/WM/clipboard/cursors/timers/loop, live-verified; Wayland W1–W4 (xdg-shell, shm damage, XKB, clipboard, scale, decoration, touch, pinch, text-input-v3 IME, primary selection, layer-shell, DnD, Vulkan readback; popups in-window); automatic Vulkan/GL/software on X11 | XI2; Win32/Cocoa |
+| 7 | X11 + Wayland hosts | window/WM/clipboard/cursors/timers/loop, live-verified; Wayland W1–W4 (xdg-shell, shm damage, XKB, clipboard, scale, decoration, touch, pinch, text-input-v3 IME, primary selection, layer-shell, DnD, Vulkan zero-copy dmabuf with readback fallback; popups in-window); automatic Vulkan/GL/software on X11 | XI2; Win32/Cocoa |
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
-| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland readback presentation, per-glyph text atlas, textured meshes, batching, opt-in validation) | Vulkan zero-copy on Wayland (blocked: pure-Go client has no libwayland handles) |
+| 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
 | 11 | widget plugin split | registry + `builtin` bundle, controls/text/number/meter/menus/colorpicker/media plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design (native GL/Vulkan and Wayland W3 are delivered; see rows 7/10) |
 
 ## Upstream drift

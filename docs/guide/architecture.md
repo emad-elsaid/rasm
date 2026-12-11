@@ -254,8 +254,9 @@ raster; `BUI_GPU` or `SetGPU(true)` sets the request, `SetRenderer` forces one,
 and attach or context-creation failures walk to the next candidate, then
 software. A present or swap failure after attach drops straight to software; it
 does not retry the remaining candidates. On Wayland, `kit/host/wayland` attaches
-the headless Vulkan target and copies `ReadFrame` into the `wl_shm` buffer it
-already presents, a CPU readback rather than a Vulkan surface. The browser host
+the Vulkan presenter and renders straight into exported dmabuf images the
+compositor samples (zero-copy), falling back to a `ReadFrame` copy into the
+`wl_shm` buffer, then to software. The browser host
 attaches WebGL to the canvas and falls back to Canvas2D `ImageData`. Only `auto`
 walks the attach plan; a forced renderer is tried alone. See
 [Renderers](/guide/renderers).

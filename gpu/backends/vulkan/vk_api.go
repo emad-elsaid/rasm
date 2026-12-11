@@ -46,6 +46,7 @@ type api struct {
 	enumDeviceExt            func(uint64, *byte, *uint32, *extensionProperties) int32
 	formatProps2             func(uint64, uint32, *formatProperties2)
 	imageFormatProps2        func(uint64, *physicalDeviceImageFormatInfo2, *imageFormatProperties2) int32
+	physicalProps2           func(uint64, *physicalDeviceProperties2)
 
 	// device
 	destroyDevice          func(uint64, unsafe.Pointer)
@@ -201,6 +202,7 @@ func (a *api) bindInstance(inst uint64) error {
 		{"vkEnumerateDeviceExtensionProperties", &a.enumDeviceExt, false},
 		{"vkGetPhysicalDeviceFormatProperties2", &a.formatProps2, false},
 		{"vkGetPhysicalDeviceImageFormatProperties2", &a.imageFormatProps2, false},
+		{"vkGetPhysicalDeviceProperties2", &a.physicalProps2, false},
 	} {
 		p := resolve(f.name)
 		if p == 0 {

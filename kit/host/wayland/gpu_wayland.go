@@ -146,11 +146,16 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	w.mu.Lock()
 	w.vkBack = back
 	w.gpuErr = nil
+	w.dmaOff = false
+	w.dmaInfo = ""
 	w.mu.Unlock()
 	w.raster.AttachSink(back.Sink())
 	w.raster.Invalidate()
 	w.renderMu.Unlock()
 	if b, ok := back.(*vulkan.Backend); ok {
+		w.mu.Lock()
+		w.vkInfo = b.Info().String()
+		w.mu.Unlock()
 		debugLog("Vulkan presenter: %s", b.Info())
 	}
 	return nil
@@ -183,6 +188,7 @@ func (w *Window) detachVulkanLocked() {
 		r.DetachSink()
 		r.Invalidate()
 	}
+	w.host.dmaFree(w, back)
 	back.Close()
 }
 

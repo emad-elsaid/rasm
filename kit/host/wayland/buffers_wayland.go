@@ -24,6 +24,13 @@ type Buf struct {
 
 func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
 	h.post(func() {
+		if d := win.dma; d != nil {
+			for i := range d.bufs {
+				if d.bufs[i] == b {
+					d.busy[i] = false
+				}
+			}
+		}
 		for i := range win.bufs {
 			if win.bufs[i].buffer == b {
 				win.bufs[i].busy = false
@@ -206,6 +213,11 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 		win.lastBuf = 1
 	}
 	win.mu.Unlock()
+	h.commit(win, b.buffer)
+}
+
+// commit arms the frame callback, sets the scale and commits buffer.
+func (h *hostState) commit(win *Window, buffer *wl.Buffer) {
 	cb, err := win.surface.Frame()
 	if err == nil {
 		win.frameCB = cb
@@ -221,7 +233,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	} else {
 		_ = win.surface.SetBufferScale(int32(bscale))
 	}
-	_ = win.surface.Attach(b.buffer, 0, 0)
+	_ = win.surface.Attach(buffer, 0, 0)
 	_ = win.surface.Commit()
 }
 

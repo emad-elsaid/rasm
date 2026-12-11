@@ -106,6 +106,11 @@ type Window struct {
 	vkBack        gpuFrameSource
 	vkFrame       []uint32
 	lastBuf       int
+	dma           *dmabufSet
+	dmaOff        bool
+	zeroCopy      bool
+	dmaInfo       string
+	vkInfo        string
 
 	lastN     int
 	lastRects [maxRects][4]int
@@ -155,6 +160,7 @@ type hostState struct {
 	offerMime    string
 	source       *wl.DataSource
 
+	srvBufs    map[uint32]*wl.Buffer // server-created dmabuf buffers by id
 	offers     map[uint32]*wl.DataOffer
 	offerMimes map[uint32][]string
 	pendingFD  int // a keymap fd that rode in on an earlier message of its flush
@@ -338,14 +344,27 @@ func (h *hostState) doRender(win *Window) {
 	w, hgt := max(1, win.w), max(1, win.h)
 	full := win.full
 	win.mu.Unlock()
-	b := h.bufAcquire(win, w, hgt)
-	if b == nil {
+	win.syncVulkan()
+	var b *Buf
+	zi := -1
+	s := h.dmaEnsure(win, w, hgt)
+	if s != nil {
+		zi = s.acquire()
+	} else {
+		b = h.bufAcquire(win, w, hgt)
+	}
+	if b == nil && zi < 0 {
 		win.mu.Lock()
 		win.renderPending = true // retried by the hold timer until a release
 		win.mu.Unlock()
-		return // both buffers are with the compositor
+		return // every buffer is with the compositor
 	}
-	win.syncVulkan()
+	if s != nil {
+		if err := win.vulkan().(dmabufSource).UseDmabufImage(zi); err != nil {
+			h.dmaDemote(win, err)
+			return
+		}
+	}
 	win.renderMu.Lock()
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
@@ -360,7 +379,11 @@ func (h *hostState) doRender(win *Window) {
 	win.mu.Unlock()
 	regions := win.ctx.Render(win.raster, w, hgt, full)
 	if regions != 0 || full {
-		h.present(win, b, full)
+		if s != nil {
+			h.presentDmabuf(win, s, zi)
+		} else {
+			h.present(win, b, full)
+		}
 		win.mu.Lock()
 		win.frames++
 		win.mu.Unlock()
@@ -996,6 +1019,10 @@ func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 			safeDispatch(d, opcode, fd, data)
 			return
 		}
+	}
+	if b := h.srvBufs[sender]; b != nil {
+		safeDispatch(b, opcode, fd, data)
+		return
 	}
 	if offer := h.offers[sender]; offer != nil {
 		safeDispatch(offer, opcode, fd, data)

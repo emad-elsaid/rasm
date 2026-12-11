@@ -98,6 +98,7 @@ no texture).
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
+| `BUI_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
 | `BUI_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
 `BUI_GPU` is trimmed and lowercased; `vk` is Vulkan, `cpu`/`raster` are
@@ -339,19 +340,21 @@ full pages, overlapping ink) fall back to the whole-run mask texture, and `Capab
 true. `Info` reports the device, API and driver versions, queue family,
 `HeadlessSurface`, `Surface` and `Validation`.
 
-Vulkan on Wayland is a readback presenter, not a surface swapchain:
-`kit/host/wayland` creates the same headless target, renders the stream into
-it, calls `ReadFrame`, and copies the pixels into the `wl_shm` buffer the
-software path presents. It is a CPU readback, not zero-copy:
-`vkCreateWaylandSurfaceKHR` needs the connection's `wl_display*` and the
-surface's `wl_surface*`, and the pinned pure-Go client keeps object ids only,
-so `VK_KHR_wayland_surface` stays unbound. It is first in the wayland plan;
-force it with `BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames
-while the sink is attached (the target is cleared per frame) and stays on
-software after any attach/present failure. Transparent Wayland windows keep it:
-`ReadFrame` returns premultiplied `0xAARRGGBB`; X11 transparent windows stay software. The test
-`TestWaylandVulkanLive` checks that the presented `wl_shm` buffer holds the
-readback.
+Vulkan on Wayland presents zero-copy when it can and falls back automatically:
+zero-copy dmabuf (`zwp_linux_dmabuf_v1`), then Vulkan readback, then software.
+`kit/host/wayland` renders the stream into exported dmabuf images
+(`NewDmabufImages`, `UseDmabufImage`; `EndFrame` waits on the fence) and
+attaches them as `wl_buffer`s; the readback fallback renders into the headless
+target, calls `ReadFrame` and copies into the `wl_shm` buffer the software path
+presents. `BUI_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
+`Window.GPUInfo()` (also logged with `BUI_WAYLAND_DEBUG`) report the choice,
+modifier and device match. Negotiation and limits are in
+[Hosts](/guide/hosts). Vulkan is first in the wayland plan; force it with
+`BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames while the sink is
+attached and stays on software after any attach/present failure. Transparent
+Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
+stay software. `TestWaylandVulkanLive` checks the readback path,
+`TestWaylandZeroCopyLive` the dmabuf path.
 
 Parity: `TestHeadlessParity`, `TestNoTextCapability`, `TestFramesResize`,
 `TestTextureCacheChurn`, `TestMeshTextureParity`, `TestGlyphAtlasParity` and
@@ -366,7 +369,7 @@ swapchain and the software fallback.
 | recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
 | WebGL | browser first, before software | browser canvas | `BUI_GPU=webgl` (browser only) | `js/wasm` |
 | native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `BUI_GPU=gl` (X11 only) | `linux` |
-| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain or readback | `BUI_GPU=vulkan`/`vk` | `linux` |
+| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain, dmabuf zero-copy or readback | `BUI_GPU=vulkan`/`vk` | `linux` |
 
 Host selection runs first: `auto` uses only the renderers
 `selection.SupportedRenderers(host)` allows, then filters them by the

@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -198,6 +199,9 @@ func TestDmabufRender(t *testing.T) {
 				// no extra waits: the frame is complete when EndFrame returns
 				got := importRead(t, b, img)
 				require.Equal(t, want, got, "imported dmabuf content")
+				own := make([]uint32, len(want))
+				require.NoError(t, b.ReadDmabufImage(i, own))
+				require.Equal(t, want, own, "ReadDmabufImage content")
 				if img.Modifier == modLinear {
 					require.Equal(t, want, mmapRead(t, img), "mmap content")
 				}
@@ -297,4 +301,20 @@ func TestDmabufFrameTime(t *testing.T) {
 	_ = b.UseDmabufImage(-1)
 	rb := avg(func(int) { bigScene(b.Sink()); _ = b.ReadFrame(px) })
 	t.Logf("1080p per frame: dmabuf %v, readback %v", dma, rb)
+}
+
+func TestDrmDevices(t *testing.T) {
+	b := dmabufBackend(t)
+	primary, render, ok := b.DrmDevices()
+	if !ok {
+		t.Skip("driver lacks VK_EXT_physical_device_drm")
+	}
+	t.Logf("primary %#x render %#x", primary, render)
+	require.True(t, primary != 0 || render != 0)
+	for _, dev := range []uint64{primary, render} {
+		if dev == 0 {
+			continue
+		}
+		require.NotZero(t, unix.Major(dev))
+	}
 }

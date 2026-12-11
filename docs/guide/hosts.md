@@ -7,7 +7,7 @@ the window factory; `kit` itself imports no platform package.
 | Host | Package | Build | Presentation |
 |---|---|---|---|
 | X11 / XWayland | `kit/host/x11` | Linux | `XPutImage` (software), EGL/GL or Vulkan swapchain |
-| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan readback |
+| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan (zero-copy dmabuf, readback fallback) |
 | Browser | `kit/host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
 
@@ -89,6 +89,7 @@ stderr when the window factory resolves a host. `BUI_X11_DEBUG` and
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
+| `BUI_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
 | `BUI_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
 `BUI_HOST` and `BUI_GPU` are trimmed and lowercased. `xlib` is `x11`, `vk` is
@@ -105,7 +106,7 @@ host:
 | Host | Priority |
 |---|---|
 | X11 | Vulkan (Xlib swapchain), GL (EGL-on-X11), software |
-| Wayland | Vulkan (offscreen readback + `wl_shm`), software |
+| Wayland | Vulkan (dmabuf zero-copy, `wl_shm` readback fallback), software |
 | Browser | WebGL, software `ImageData` |
 | Headless | software |
 
@@ -188,27 +189,54 @@ It is pure Go and needs no cgo or X server.
   stale focus enter for an already destroyed surface is ignored instead of
   panicking the reader.
 - **W4** — Vulkan presentation, layer-shell and drag-and-drop. The frame
-  renders into the headless Vulkan target and `ReadFrame` copies it into the
-  same `wl_shm` buffer the software path presents. `zwlr_layer_shell_v1` v4 maps
+  renders into exported dmabuf images the compositor samples (or, as a fallback,
+  the headless target copied into the `wl_shm` buffer the software path
+  presents). `zwlr_layer_shell_v1` v4 maps
   a window onto a background/bottom/top/overlay layer, and `wl_data_device`
   carries drag sources and destinations.
 
-### Vulkan readback
+### Vulkan zero-copy and readback
 
 ```bash
 BUI_GPU=vulkan go run ./cmd/demo -mode ui
 BUI_GPU=vk BUI_WAYLAND_DEBUG=1 go run ./cmd/demo -mode ui
+BUI_WAYLAND_DMABUF=0 BUI_GPU=vulkan go run ./cmd/demo -mode ui
 ```
 
 With no `BUI_GPU` the Wayland host tries Vulkan and falls back to software.
-`BUI_GPU=vulkan` (or `vk`) forces the same headless `gpu/backends/vulkan`
-presenter X11 uses and presents through the software buffer path. It is a CPU
-readback, not zero-copy: `vkCreateWaylandSurfaceKHR`
-needs the connection's `wl_display*` and the surface's `wl_surface*`, and the
-pinned pure-Go client keeps object ids only, so `VK_KHR_wayland_surface` stays
-unbound. The target is cleared and redrawn each frame while the sink is
-attached, so the host presents full frames; transparent windows keep Vulkan
-(`ReadFrame` returns premultiplied `0xAARRGGBB`). Any attach or present failure drops the sink and continues on the
+`BUI_GPU=vulkan` (or `vk`) forces Vulkan with the best present path, in this
+order: **zero-copy dmabuf**, then **Vulkan readback** into the `wl_shm` buffer
+the software path presents, then **software**.
+
+Zero-copy: the presenter renders into three exportable dmabuf images and the
+host hands them to the compositor as `wl_buffer`s from the hand-written
+`zwp_linux_dmabuf_v1` client. It is tried only when the compositor advertises
+ARGB8888 (used for every window, premultiplied like the raster), the Vulkan
+device exports a modifier the compositor accepts, and the device matches
+(the v4 feedback `main_device` against the Vulkan DRM nodes; on a hybrid GPU
+only a tranche whose target device is the Vulkan device counts). Modifiers go
+in compositor tranche order with LINEAR last. Every buffer is probed with the
+asynchronous `params.create` (`created`/`failed` are non-fatal, unlike
+`create_immed`), so a rejected modifier just moves to the next one; frames use
+the readback path until a probe succeeds. A display error or any Vulkan error
+afterwards demotes the window to readback (and then software) and is reported
+by `GPUErr`. Resizes and scale changes recreate the images and buffers.
+`Window.GPUZeroCopy()` reports the path; `Window.GPUInfo()` and
+`BUI_WAYLAND_DEBUG` add the modifier and device-match result.
+`BUI_WAYLAND_DMABUF=0` forces readback.
+
+Known limits: a hybrid GPU whose compositor has no tranche on the Vulkan device
+reads back; a compositor without `zwp_linux_dmabuf_v1` reads back; only the
+default (not per-surface) feedback is used, so later feedback changes are
+ignored; synchronisation is a CPU wait on the frame fence before commit, not
+explicit sync (`wp_linux_drm_syncobj`); `VK_KHR_wayland_surface` stays unbound
+because the pinned client has object ids only.
+
+The readback path renders into the headless `gpu/backends/vulkan` target and
+copies `ReadFrame` into the `wl_shm` buffer. The target is cleared and redrawn
+each frame while the sink is attached, so the host presents full frames;
+transparent windows keep Vulkan (premultiplied `0xAARRGGBB`, ARGB8888 on both
+paths). Any attach or present failure drops the sink and continues on the
 software raster (`GPUErr` reports it). `win.SetGPU(true)` asks for the
 automatic priority, and `win.GPU()` reports whether one is attached.
 

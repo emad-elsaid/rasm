@@ -230,7 +230,7 @@ err = back.ReadFrame(frame) // top-down 0x00RRGGBB
 ```
 
 `vulkan.New()` has the same shape and requires Vulkan 1.3. For the window
-path (X11, or the Wayland readback), let the host own the presenter instead of
+path (X11, or the Wayland dmabuf/readback paths), let the host own the presenter instead of
 attaching manually:
 
 ```bash
