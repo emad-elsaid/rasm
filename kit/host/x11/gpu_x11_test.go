@@ -115,13 +115,22 @@ func TestLiveX11GLPresent(t *testing.T) {
 		ref := gpu.NewRaster(ww, hh)
 		kit.NewContext(liveScene()).Render(ref, ww, hh, true)
 
-		got := make([]uint32, ww*hh)
-		require.NoError(t, back.ReadSurfacePixels(got))
-		fw, fh := back.FrameSize()
-		require.Equal(t, ww, fw, "%s frame width", what)
-		require.Equal(t, hh, fh, "%s frame height", what)
-
-		count, worst := compareNonEdge(got, ref.Pixels(), ww)
+		// the surface follows the resize asynchronously: poll briefly
+		var got []uint32
+		var count, worst int
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			got = make([]uint32, ww*hh)
+			require.NoError(t, back.ReadSurfacePixels(got))
+			fw, fh := back.FrameSize()
+			require.Equal(t, ww, fw, "%s frame width", what)
+			require.Equal(t, hh, fh, "%s frame height", what)
+			count, worst = compareNonEdge(got, ref.Pixels(), ww)
+			if count > ww*hh*6/10 || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 		t.Logf("%s window %dx%d: edge-free pixels=%d worst channel diff=%d",
 			what, ww, hh, count, worst)
 		require.Greater(t, count, ww*hh*6/10, "%s: too few edge-free pixels", what)
