@@ -3,6 +3,7 @@
 // Property ids and values as text ("100px", "#f80", "rgb(...)", "+=50") (port of anim/value.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 import (

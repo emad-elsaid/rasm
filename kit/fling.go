@@ -3,6 +3,7 @@
 // Faithful port of upstream kit/intern/kit_fling.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

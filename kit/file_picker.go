@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // FBMode is the file dialog's mode.

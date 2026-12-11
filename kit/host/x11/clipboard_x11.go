@@ -2,6 +2,7 @@
 
 // CLIPBOARD selection: reading from other owners and serving ours.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

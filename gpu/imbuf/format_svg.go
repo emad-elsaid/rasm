@@ -5,6 +5,7 @@
 // transparent background, premultiplied output.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package imbuf
 
 import (

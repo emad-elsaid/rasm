@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // PlaceNone is PLACE_NONE: the placement fields' "unset" sentinel; OpenPie takes it to open at the pointer.

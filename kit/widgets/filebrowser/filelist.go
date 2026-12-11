@@ -3,6 +3,7 @@
 // kit/intern/kit_filelist.c and kit_filelist_view.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package filebrowser
 
 import (

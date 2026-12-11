@@ -1,6 +1,7 @@
 // The GPU presenter contract: what a real render backend exposes to a host.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 // Presenter is a GPU consumer of the Sink stream. Frame boundaries are

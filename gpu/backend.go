@@ -1,6 +1,7 @@
 // Render backends: the minimal capability set and the Sink contract.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 // Capabilities reports what a backend can consume.

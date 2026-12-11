@@ -3,6 +3,7 @@
 // BUI's vector icon tables, with name lookups.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package icons
 
 import (

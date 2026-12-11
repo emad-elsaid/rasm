@@ -3,6 +3,7 @@
 // Headless EGL: surfaceless first, then GBM, then the default display.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import (

@@ -3,6 +3,7 @@
 // zwp_primary_selection_v1: a selection channel of its own, separate from
 // the wl_data_device clipboard. Middle click pastes it into a text focus.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

@@ -3,6 +3,7 @@
 // context can render independently of every other context.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

@@ -3,6 +3,7 @@
 // Shared number helpers for the animation engine (anim_intern.h).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 import (

@@ -4,6 +4,7 @@
 // source (text and/or text/uri-list) via start_drag, and a destination
 // driven by enter/motion/leave/drop.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

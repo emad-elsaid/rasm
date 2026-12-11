@@ -5,6 +5,7 @@
 // the GPU backend phase.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 // Mesh flags. The index width is the choice of Mesh vs Mesh32, so

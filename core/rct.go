@@ -1,6 +1,7 @@
 // Rctf is the one float rectangle the screen drawing needs.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 // Rctf is Blender's rctf: Xmin, Xmax, Ymin, Ymax (max exclusive in the

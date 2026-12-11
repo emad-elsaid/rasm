@@ -3,6 +3,7 @@
 // Render pass, graphics pipeline, descriptor pool and samplers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (

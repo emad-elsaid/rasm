@@ -3,6 +3,7 @@
 // The optional X11 surface: swapchain, acquire, copy and present.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import "fmt"

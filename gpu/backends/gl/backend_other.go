@@ -5,6 +5,7 @@
 // sibling is gpu/backends/webgl.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import "github.com/emad-elsaid/bui-go/gpu"

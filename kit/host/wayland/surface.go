@@ -2,6 +2,7 @@
 
 // The Wayland window as a kit presentation surface.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

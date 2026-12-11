@@ -1,6 +1,7 @@
 // Video widget plugin: the "video" class and its transport controls.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package media
 
 import (

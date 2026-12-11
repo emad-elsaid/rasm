@@ -4,6 +4,7 @@
 // caches and the per-frame flush.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package webgl
 
 import (

@@ -1,5 +1,6 @@
 // Accessibility tree builder, port of upstream kit/intern/a11y/a11y.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package a11y
 
 import (

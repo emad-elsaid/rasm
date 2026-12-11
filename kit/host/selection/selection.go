@@ -1,6 +1,7 @@
 // Host and renderer selection: priority, overrides and availability plans.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package selection
 
 import (

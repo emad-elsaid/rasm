@@ -4,6 +4,7 @@
 // container classes from kit_widgets.c (column, row, split, grid).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

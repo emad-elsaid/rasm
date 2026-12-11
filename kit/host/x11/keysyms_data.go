@@ -3,6 +3,7 @@
 // X11 keysym names (XKeysymToString), generated from keysymdef.h and
 // XF86keysym.h. The first name for a value wins, as the X database does.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import "github.com/jezek/xgb/xproto"

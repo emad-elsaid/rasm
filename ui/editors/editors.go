@@ -4,6 +4,7 @@
 // arguments, the child controls and the typed callbacks.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package editors
 
 import (

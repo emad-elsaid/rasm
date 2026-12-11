@@ -8,6 +8,7 @@
 // not applied.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 // Sink receives the toolkit's immediate-mode primitives. It is the

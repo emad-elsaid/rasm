@@ -3,6 +3,7 @@
 // its own quad. Pure Go, so packing and fallback are testable headless.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package frame
 
 import (

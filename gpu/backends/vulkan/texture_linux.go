@@ -3,6 +3,7 @@
 // Textures, uploads and the image, mesh, text and glyph caches.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (

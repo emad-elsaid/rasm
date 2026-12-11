@@ -1,6 +1,7 @@
 // Helpers and shader sources shared by every presenter.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package frame
 
 import (

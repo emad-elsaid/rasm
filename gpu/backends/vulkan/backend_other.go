@@ -3,6 +3,7 @@
 // The non-Linux stub: the Vulkan loader lives on the desktop only.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import "github.com/emad-elsaid/bui-go/gpu"

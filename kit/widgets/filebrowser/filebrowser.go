@@ -3,6 +3,7 @@
 // kit/intern/kit_filebrowser.c and kit_fileops.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package filebrowser
 
 import (

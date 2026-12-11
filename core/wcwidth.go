@@ -5,6 +5,7 @@
 // variant is unused by the kit and not ported.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import "sort"

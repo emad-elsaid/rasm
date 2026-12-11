@@ -1,6 +1,7 @@
 // Helpers the menu constructors share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package menus
 
 import (

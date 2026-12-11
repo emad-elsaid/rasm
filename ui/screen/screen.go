@@ -2,6 +2,7 @@
 // (kit/screen.go, kit/area.go): splits, joins, docks, regions.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package screen
 
 import (

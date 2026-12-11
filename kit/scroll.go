@@ -3,6 +3,7 @@
 // Faithful port of kit_widgets.c's ScrollView and Scrollbar.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 func scrollBarW() int {

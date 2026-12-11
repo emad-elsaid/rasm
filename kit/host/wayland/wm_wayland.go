@@ -2,6 +2,7 @@
 
 // Window manager requests and queries (WM, WMGet).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import "github.com/emad-elsaid/bui-go/kit"

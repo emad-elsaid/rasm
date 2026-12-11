@@ -3,6 +3,7 @@
 // with a folder button.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package templates
 
 import (

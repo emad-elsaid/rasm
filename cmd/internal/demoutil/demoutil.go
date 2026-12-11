@@ -1,6 +1,7 @@
-// Package demoutil holds the helpers the demo commands share.
+// The demoutil package: holds the helpers the demo commands share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package demoutil
 
 import (

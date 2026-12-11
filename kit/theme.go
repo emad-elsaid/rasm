@@ -3,6 +3,7 @@
 // kit_intern.h and kit_draw.c's clip stack and text-in-rect.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

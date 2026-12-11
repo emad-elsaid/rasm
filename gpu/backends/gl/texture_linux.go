@@ -3,6 +3,7 @@
 // Texture slots, uploads and the image, mesh and text caches.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import (

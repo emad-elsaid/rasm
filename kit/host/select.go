@@ -1,6 +1,7 @@
 // The automatic host/renderer API: candidates, overrides and what was chosen.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package host
 
 import "github.com/emad-elsaid/bui-go/kit/host/selection"

@@ -3,6 +3,7 @@
 // a checked call instead of a property-name string.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // Text and identity.

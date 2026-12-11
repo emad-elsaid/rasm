@@ -2,6 +2,7 @@
 // Faithful port of kit_widgets.c's swatch section.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package colorpicker
 
 import (

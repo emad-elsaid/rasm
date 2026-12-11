@@ -3,6 +3,7 @@
 // and draw_tree_in from kit_core.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // labelMeasure is label_measure: the widest line of a multi-line label.

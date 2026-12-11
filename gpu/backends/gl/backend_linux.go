@@ -3,6 +3,7 @@
 // The native Linux GL presenter: headless EGL, offscreen FBO, readback.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import (

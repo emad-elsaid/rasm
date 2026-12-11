@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Cursor shapes shared by the hosts, one row per kit.Cursor* constant.
+
 package hostutil
 
 import "github.com/emad-elsaid/bui-go/kit"

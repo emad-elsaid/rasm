@@ -5,6 +5,7 @@
 // (core/intern/math_color.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package colorpicker
 
 import (

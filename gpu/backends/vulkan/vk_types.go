@@ -5,6 +5,7 @@
 // give the same offsets; size_test.go pins every struct.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import "unsafe"

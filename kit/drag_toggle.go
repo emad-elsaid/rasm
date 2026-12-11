@@ -4,6 +4,7 @@
 // drag_toggle_apply/drag_toggle_segment; hit_all is the input's.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "math"

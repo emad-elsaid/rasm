@@ -1,7 +1,8 @@
-// Package ui re-exports the widget packages; the implementations live
+// The ui package: re-exports the widget packages; the implementations live
 // in the subpackages and import ui/core directly.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package ui
 
 import (

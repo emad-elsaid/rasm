@@ -2,6 +2,7 @@
 // and the canvas display list. Faithful port of kit/intern/kit_frame.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

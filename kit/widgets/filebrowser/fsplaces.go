@@ -2,6 +2,7 @@
 // (kit_filebrowser_posix.c, kit_fsmenu.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package filebrowser
 
 import (

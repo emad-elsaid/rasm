@@ -6,6 +6,7 @@
 // without an IME are unaffected.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "unicode/utf8"

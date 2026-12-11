@@ -2,6 +2,7 @@
 // upstream kit/intern/blender/interface_utils.cc.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import "math"

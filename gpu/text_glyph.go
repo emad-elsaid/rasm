@@ -1,5 +1,6 @@
 // Glyph masks, coverage, metrics and Raster text drawing.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (

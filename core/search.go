@@ -4,6 +4,7 @@
 // recent-searches cache from kit/intern/blender/interface_string_search.cc.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import (

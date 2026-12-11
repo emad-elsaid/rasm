@@ -1,6 +1,7 @@
 // Rect geometry helpers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // Rect geometry, filling what Rect used to provide so the kit has

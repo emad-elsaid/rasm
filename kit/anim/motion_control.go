@@ -3,6 +3,7 @@
 // Motion playback controls (port of anim/motion.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 // Controls.

@@ -1,10 +1,11 @@
-// Package kit is Blender's UI engine: the node tree, the class
+// The kit package: is Blender's UI engine: the node tree, the class
 // vtables, the property model, and the context. Faithful port of the
 // node core of upstream kit/intern/kit_core.c and the structs of
 // kit_intern.h. Drawing, layout passes and input classes arrive with
 // their files; the foundation here carries the tree and the data.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

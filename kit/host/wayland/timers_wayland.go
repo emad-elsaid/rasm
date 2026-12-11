@@ -2,6 +2,7 @@
 
 // Host timers, frame timers and the loop wait computation.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

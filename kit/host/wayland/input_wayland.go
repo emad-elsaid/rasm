@@ -2,6 +2,7 @@
 
 // Seat, input, cursor and clipboard half of the Wayland host.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

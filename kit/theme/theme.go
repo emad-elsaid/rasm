@@ -1,6 +1,7 @@
 // Theme data: the BKTheme/BKWCol structs.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package theme
 
 // WCol is a widget color set (Blender's uiWidgetColors).

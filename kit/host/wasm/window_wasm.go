@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The browser host: a canvas, DOM events, requestAnimationFrame and the kit
 // HostWindow contract. Pure syscall/js, no WASI and no cgo.
+
 package wasm
 
 import (

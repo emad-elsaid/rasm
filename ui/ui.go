@@ -1,4 +1,4 @@
-// Package ui is the declarative facade over kit: constructor functions
+// The ui package: is the declarative facade over kit: constructor functions
 // return kit.Node trees the kit lays out, draws and handles input.
 //
 // Build a tree, make a context, then Bind the context so component
@@ -58,6 +58,7 @@
 // them for the declarative facade.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package ui
 
 import (

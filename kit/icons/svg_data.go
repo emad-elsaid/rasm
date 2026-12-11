@@ -1,6 +1,7 @@
 // Blender's SVG icons, generated from ../BUI kit/intern/kit_icons_svg.c
 // (GPL-2.0-or-later, Blender's icons). Do not edit.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 package icons
 
 type svgIcon struct {

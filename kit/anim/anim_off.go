@@ -3,6 +3,7 @@
 // The animation API without the engine (noanim): present but inert (port of anim/anim_off.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 // Ease kinds (BK_EASE_*).

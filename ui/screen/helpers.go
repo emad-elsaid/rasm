@@ -1,6 +1,7 @@
 // Helpers the screen constructors share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package screen
 
 import (

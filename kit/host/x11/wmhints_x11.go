@@ -2,6 +2,7 @@
 
 // Window manager requests: EWMH state, Motif hints, size hints, WM keys.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

@@ -2,6 +2,7 @@
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 // DOM listeners to kit input, dispatched on the window's loop.
+
 package wasm
 
 import (

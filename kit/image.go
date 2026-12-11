@@ -10,6 +10,7 @@
 // without goroutines or a notify thread.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

@@ -1,6 +1,7 @@
 // The presentation surface: what a window or headless frame buffer exposes.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "github.com/emad-elsaid/bui-go/gpu"

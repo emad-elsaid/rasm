@@ -1,6 +1,7 @@
 // Media state and the helper the media constructors share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package media
 
 import (

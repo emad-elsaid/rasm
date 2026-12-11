@@ -4,6 +4,7 @@
 // pinned client ships no wlr-layer-shell protocol. Wire format follows
 // wlr-layer-shell-unstable-v1 (version 4).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

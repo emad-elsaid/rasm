@@ -2,6 +2,7 @@
 // Blender's color field (kit/widgets/menus, kit/widgets/colorpicker).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package popover
 
 import (

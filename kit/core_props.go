@@ -1,6 +1,7 @@
 // The node property model (port of kit/intern/kit_core.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "unicode/utf8"

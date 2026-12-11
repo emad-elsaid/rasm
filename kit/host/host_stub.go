@@ -3,6 +3,7 @@
 // Non-Linux, non-browser builds have no window host: headless software.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package host
 
 import "github.com/emad-elsaid/bui-go/kit/host/selection"

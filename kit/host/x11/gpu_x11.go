@@ -3,6 +3,7 @@
 // The automatic GPU path: Vulkan, then GL, then software.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

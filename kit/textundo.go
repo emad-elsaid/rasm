@@ -1,6 +1,7 @@
 // The text edit undo stack (interface_undo.cc).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // textUndoState is one snapshot of a text field: the text and the

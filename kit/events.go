@@ -3,6 +3,7 @@
 // it. NewEvent keeps the C tuple available to ports.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

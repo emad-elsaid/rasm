@@ -4,6 +4,7 @@
 // BLI_expr_pylike_eval.h.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import (

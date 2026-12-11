@@ -3,6 +3,7 @@
 // panel_category_tabs_draw_all and ED_region_header_layout).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package screen
 
 import "github.com/emad-elsaid/bui-go/kit"

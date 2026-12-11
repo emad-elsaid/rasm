@@ -1,6 +1,7 @@
 // File browser paths: the BLI_path_utils subset (kit_filebrowser_paths.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package filebrowser
 
 import (

@@ -1,5 +1,6 @@
-// Package builtin registers the standard kit widget set; applications import it once.
+// The builtin package: registers the standard kit widget set; applications import it once.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package builtin
 
 import (

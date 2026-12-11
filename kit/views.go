@@ -4,6 +4,7 @@
 // bk_view_fractions/bk_views_check, and the popup open/close stack.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "math"

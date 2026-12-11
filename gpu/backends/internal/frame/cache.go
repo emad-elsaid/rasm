@@ -1,6 +1,7 @@
 // A bounded FIFO cache shared by the presenters' image, mesh and text maps.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package frame
 
 // Cache maps keys (a nil Cache reads as empty) to entries and evicts the oldest insertion past Max.

@@ -2,6 +2,7 @@
 // It implements color.Color, so stdlib colors convert both ways.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "image/color"

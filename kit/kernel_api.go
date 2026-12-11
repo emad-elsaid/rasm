@@ -3,6 +3,7 @@
 // the kernel must know about a widget.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

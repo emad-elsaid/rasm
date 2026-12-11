@@ -1,6 +1,7 @@
 // Typed setters for the graph node and node editor class properties.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package nodeedit
 
 import "github.com/emad-elsaid/bui-go/kit"

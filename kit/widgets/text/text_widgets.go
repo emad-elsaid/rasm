@@ -6,6 +6,7 @@
 // its drawing are textedit.go's Te* functions.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package text
 
 import (

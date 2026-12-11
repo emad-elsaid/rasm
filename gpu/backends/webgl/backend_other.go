@@ -4,6 +4,7 @@
 // there is no GL, so constructors report ErrUnsupported.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package webgl
 
 import "github.com/emad-elsaid/bui-go/gpu"

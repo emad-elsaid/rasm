@@ -2,6 +2,7 @@
 // kit's image cache (image.go) and API-only video player (media.go).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package media
 
 import (

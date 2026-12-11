@@ -2,6 +2,7 @@
 
 // Request writer: one encoder for uint32 and string arguments.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

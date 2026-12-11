@@ -1,6 +1,7 @@
 // The desktop shell's API and bookkeeping; no tray/notify/progress transport.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package shell
 
 import (

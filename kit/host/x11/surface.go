@@ -3,6 +3,7 @@
 // The X11 window as a kit presentation surface.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

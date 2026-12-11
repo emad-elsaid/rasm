@@ -1,6 +1,7 @@
-// Package coretest holds helpers shared by the ui package tests.
+// The coretest package: holds helpers shared by the ui package tests.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package coretest
 
 import (

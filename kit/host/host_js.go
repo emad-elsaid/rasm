@@ -3,6 +3,7 @@
 // The browser host bundle: the canvas host with WebGL, then software.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package host
 
 import (

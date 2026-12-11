@@ -2,6 +2,7 @@
 
 // Pointer shapes and warping.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

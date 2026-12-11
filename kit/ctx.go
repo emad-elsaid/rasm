@@ -3,6 +3,7 @@
 // kit/intern/kit_core.c (damage_moved, bk_ctx_request, bk_hit).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

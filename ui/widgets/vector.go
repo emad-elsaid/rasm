@@ -2,6 +2,7 @@
 // ui/core, the widget-backed vector fields stay here.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package widgets
 
 import (

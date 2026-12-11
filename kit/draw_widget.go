@@ -4,6 +4,7 @@
 // wd_text_at and wd_draw.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

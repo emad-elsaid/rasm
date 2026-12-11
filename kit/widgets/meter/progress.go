@@ -1,6 +1,7 @@
 // The progress bar. Faithful port of kit_widgets.c's progress section.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package meter
 
 import "github.com/emad-elsaid/bui-go/kit"

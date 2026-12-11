@@ -2,6 +2,7 @@
 // facade and the shell. Platform hosts implement it behind the factory.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Clipboard policy shared by the hosts.
+
 package hostutil
 
 import (

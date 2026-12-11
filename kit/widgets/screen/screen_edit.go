@@ -7,6 +7,7 @@
 // areas when told (BK_EV_AREA).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package screen
 
 import "github.com/emad-elsaid/bui-go/kit"

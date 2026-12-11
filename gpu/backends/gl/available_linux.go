@@ -3,6 +3,7 @@
 // A cheap availability probe: the EGL and GLES2 libraries load.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import "github.com/emad-elsaid/bui-go/gpu/backends/internal/dl"

@@ -3,6 +3,7 @@
 // compare as themselves, exactly as upstream does for UTF-8.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import (

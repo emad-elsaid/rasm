@@ -5,6 +5,7 @@
 // into a Raster for pixel parity.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (

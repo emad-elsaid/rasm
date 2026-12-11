@@ -1,6 +1,7 @@
 // Ordered theme JSON parsing and loading.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

@@ -4,6 +4,7 @@
 // for the GPU backend phase.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 // PixmapFormat selects the storage of a Pixmap.

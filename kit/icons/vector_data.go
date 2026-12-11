@@ -1,5 +1,6 @@
 // BUI's vector icon tables, generated from ../BUI kit/intern/kit_icons_data.c.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 package icons
 
 const (

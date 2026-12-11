@@ -8,6 +8,7 @@
 // Menu opening goes through the ContextMenuOpener hook (kit/widgets/menus).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

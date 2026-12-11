@@ -2,6 +2,7 @@
 
 // X11 legacy keysym -> Unicode, from keysymdef.h/XF86keysym.h comments.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import "github.com/jezek/xgb/xproto"

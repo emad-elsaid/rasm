@@ -3,6 +3,7 @@
 // variants are unused by the kit and not ported.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package core
 
 import "unicode/utf8"

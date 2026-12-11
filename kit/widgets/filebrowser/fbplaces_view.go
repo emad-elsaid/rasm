@@ -1,6 +1,7 @@
 // The tools-region place list (template_list over FILEBROWSER_UL_dir).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package filebrowser
 
 import "github.com/emad-elsaid/bui-go/kit"

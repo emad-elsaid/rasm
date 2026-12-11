@@ -2,6 +2,7 @@
 
 // Keysym names, legacy keysyms and keysym to text.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

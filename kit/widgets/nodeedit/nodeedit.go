@@ -3,6 +3,7 @@
 // node_draw.cc, drawnode.cc, node_select.cc and view2d_ops.cc).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package nodeedit
 
 import (

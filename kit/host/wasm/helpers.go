@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // DOM events as kit input and frame pixels as canvas RGBA, kept testable.
+
 package wasm
 
 import (

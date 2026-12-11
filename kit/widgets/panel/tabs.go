@@ -3,6 +3,7 @@
 // kit_widgets.c's tabs/sidetabs.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package panel
 
 import "github.com/emad-elsaid/bui-go/kit"

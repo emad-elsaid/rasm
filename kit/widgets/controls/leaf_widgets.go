@@ -3,6 +3,7 @@
 // progress and Button/Toggle/Checkbox/Decorator sections.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package controls
 
 import "github.com/emad-elsaid/bui-go/kit"

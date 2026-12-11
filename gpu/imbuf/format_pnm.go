@@ -3,6 +3,7 @@
 // signature, so neither is here).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package imbuf
 
 // isPNM is imb_is_a_pnm: a 'P' and 2..6 but not 4, then one ASCII space

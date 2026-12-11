@@ -3,6 +3,7 @@
 // Easing: the Penner families, cubic curves, steps and sampled tables (port of anim/ease.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 import (

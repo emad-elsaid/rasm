@@ -1,6 +1,7 @@
 // Shared colour helpers the kernel and the colour features use.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

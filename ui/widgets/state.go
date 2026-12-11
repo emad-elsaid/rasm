@@ -1,6 +1,7 @@
 // Widget state and the small helpers the leaf constructors share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package widgets
 
 import (

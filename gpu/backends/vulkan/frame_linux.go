@@ -3,6 +3,7 @@
 // Frame recording, the offscreen target, vertex buffer and readback.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (

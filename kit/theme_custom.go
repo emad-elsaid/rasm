@@ -1,4 +1,5 @@
 // Custom themes: kit_theme.c port. SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

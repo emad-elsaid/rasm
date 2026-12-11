@@ -3,6 +3,7 @@
 // tooltip_rect, draw_tooltip and hide_tooltip (interface_region_tooltip.cc).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "strings"

@@ -1,9 +1,10 @@
-// Package gpu is BUI's software raster: a complete frame renderer with
+// The gpu package: is BUI's software raster: a complete frame renderer with
 // damage tracking, the role Blender's GPU module plays.
 // Faithful port of upstream gpu/intern/gpu_raster.c (core primitives).
 // Pixel layout: uint32 0x00RRGGBB, top-down rows, stride == width.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (

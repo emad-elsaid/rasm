@@ -1,6 +1,7 @@
 // Typed setters and getters for the meter class properties.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package meter
 
 import "github.com/emad-elsaid/bui-go/kit"

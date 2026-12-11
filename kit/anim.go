@@ -4,6 +4,7 @@
 // node frames and touch flings keep frames coming through Animating.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

@@ -3,6 +3,7 @@
 // ViewConfiguration). Faithful port of upstream kit/intern/kit_touch.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import "math"

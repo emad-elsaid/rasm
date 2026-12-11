@@ -5,6 +5,7 @@
 // histogram" sections.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package coloreditors
 
 import (

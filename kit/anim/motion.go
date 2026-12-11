@@ -3,6 +3,7 @@
 // Motions: tweens and timelines on one clock, with GSAP's controls (port of anim/motion.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 import (

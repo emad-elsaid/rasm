@@ -5,6 +5,7 @@
 // copies each finished frame into. Without a display it is headless.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (

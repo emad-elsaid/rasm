@@ -5,6 +5,7 @@
 // the same embedded Inter font bytes.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (

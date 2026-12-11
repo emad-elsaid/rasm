@@ -3,6 +3,7 @@
 // callback and a headless context is a plain NoHost.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // Host is the window integration (BKHost). NoHost implements the

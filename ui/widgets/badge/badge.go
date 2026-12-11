@@ -1,4 +1,4 @@
-// Package badge adds a status badge widget to an ordinary ui tree without
+// The badge package: adds a status badge widget to an ordinary ui tree without
 // changing kit or ui. Importing the package registers the "badge" class.
 //
 // App composition (ui re-exports core, so either package works):
@@ -18,6 +18,7 @@
 // theme's text color.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package badge
 
 import (

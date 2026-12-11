@@ -6,6 +6,7 @@
 // bitmaps are cached exactly like svg_bitmap's SVG_CACHE).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

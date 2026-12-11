@@ -1,6 +1,7 @@
 // Menus: menu items, header pulldowns and the menu bar.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package menus
 
 import (

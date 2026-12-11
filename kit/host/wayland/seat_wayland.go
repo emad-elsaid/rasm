@@ -2,6 +2,7 @@
 
 // Seat devices dispatched by hand; the client type-asserts event surfaces.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

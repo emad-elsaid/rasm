@@ -3,6 +3,52 @@
 A faithful, pure-Go port of BUI (`../BUI`, upstream branch `main`). This
 file is the port checklist plus short deviation notes; long write-ups live in `docs/`.
 
+## Package map
+
+Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
+
+| Package | Domain | Imports allowed |
+| --- | --- | --- |
+| `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
+| `gpu` | Pure-Go software raster, text engine, damage tiles and the Sink primitive stream. | none |
+| `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
+| `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
+| `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |
+| `kit` | The UI kernel: Context, node tree, layout primitives, input, render, class registry and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme and kit/icons; never widgets, hosts or ui |
+| `kit/anim` | Easing, springs and motion clocks driving animated values. | core only |
+| `kit/theme` | Theme data and the built-in theme presets. | no module package |
+| `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
+| `kit/shell` | Desktop shell integration API: tray, notifications, progress and recent files. | kit only |
+| `kit/a11y` | Accessibility tree built from a kit node tree. | kit only |
+| `kit/host` | Window host selection: picks the X11, Wayland or wasm host for the platform. | kit and the kit/host sub-packages; never ui |
+| `kit/host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | kit only |
+| `kit/host/selection` | Selection (clipboard) ownership and transfer bookkeeping shared by the hosts. | no module package |
+| `kit/host/wasm` | Browser window host over syscall/js and a canvas. | kit and kit/host/hostutil |
+| `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit and kit/host helpers; never ui |
+| `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never ui |
+| `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
+| `ui` | Declarative facade over kit: constructors and options; importing it registers every widget. | kit and the ui sub-packages; never cmd |
+| `ui/core` | Shared foundation of the ui facade: options, app runner, containers and events. | kit, kit/host and widget packages it wraps; never cmd |
+| `ui/core/coretest` | Test helpers shared by the ui package tests. | kit and ui/core |
+| `ui/editors` | ui constructors for the color editor widgets. | kit, kit/widgets and ui/core, ui/widgets |
+| `ui/media` | ui constructors for image and video widgets. | kit, kit/widgets and ui/core |
+| `ui/menus` | ui constructors for menus and choices. | kit, kit/widgets and ui/core |
+| `ui/nodes` | ui constructors for the node editor. | kit, kit/widgets and ui/core |
+| `ui/popover` | ui constructors for popovers and pickers. | kit, kit/widgets and ui/core, ui/widgets |
+| `ui/screen` | ui constructors for screen areas and regions. | kit, kit/widgets and ui/core |
+| `ui/templates` | ui form templates composed from basic widgets. | kit and ui/core, ui/widgets |
+| `ui/views` | ui constructors for lists, trees, panels, file browser and text areas. | kit, kit/widgets and ui/core |
+| `ui/widgets` | ui constructors for basic controls, numbers, meters and text fields. | core, kit, kit/widgets and ui/core |
+| `ui/widgets/badge` | Example third-party widget: a status badge added to a ui tree without touching kit. | kit and ui/core |
+| `builtin` | Registers the standard kit widget set; kit-direct applications import it once. | kit/widgets/* only |
+| `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and kit |
+| `docs/examples/example` | Harness that runs and renders the documentation examples. | builtin, kit, kit/host and ui |
+| `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | one widget plugin each | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons only |
+
+**Plugin contract.** Every `kit/widgets` plugin is a behaviour struct plus `kit.NewClass(ClassMeta)` and `kit.RegisterClass` in `init`. It imports only kit, core, gpu, kit/anim, kit/theme and kit/icons, and reaches the kernel through hooks (`ContextMenuOpener`, `ColorPickerOpener`, `FilePicker`, `RegionSetNum...`, the a11y hooks). `import ui` alone registers everything; kit-direct apps import `builtin`.
+
+**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the class registry, the host seams, the theme runtime and the image/media cache (see AUDIT Wave 8 blockers).
+
 ## Measured port target
 
 From the upstream tree (2026-12-06, shallow clone):

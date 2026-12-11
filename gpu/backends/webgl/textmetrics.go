@@ -2,6 +2,7 @@
 // and the metric fallbacks when a browser reports no font box.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package webgl
 
 import (

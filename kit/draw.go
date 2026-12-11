@@ -6,6 +6,7 @@
 // math_color.c's rgb_to_hsl/hsl_to_rgb.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 import (

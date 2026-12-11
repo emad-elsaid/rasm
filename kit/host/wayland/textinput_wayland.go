@@ -3,6 +3,7 @@
 // zwp_text_input_v3 IME: the double-buffered protocol events mapped onto
 // the kit's ImeEvent composition API.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

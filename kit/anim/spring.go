@@ -3,6 +3,7 @@
 // Springs and inertia, as Motion defines them, solved in closed form (port of anim/spring.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package anim
 
 import "math"

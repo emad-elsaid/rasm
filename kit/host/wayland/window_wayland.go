@@ -2,6 +2,7 @@
 
 // Native Wayland window host; port of upstream kit_window_wayland.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

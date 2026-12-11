@@ -2,6 +2,7 @@
 
 // Pointer cursor from the theme.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

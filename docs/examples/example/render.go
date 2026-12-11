@@ -1,5 +1,5 @@
-// Package example runs documentation examples.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package example
 
 import (

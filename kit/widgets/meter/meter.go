@@ -3,6 +3,7 @@
 // Faithful port of kit_widgets.c's meter class.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package meter
 
 import "github.com/emad-elsaid/bui-go/kit"

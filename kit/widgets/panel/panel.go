@@ -3,6 +3,7 @@
 // Faithful port of kit_widgets.c's panel section.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package panel
 
 import (

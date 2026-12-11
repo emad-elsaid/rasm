@@ -2,6 +2,7 @@
 
 // X11 window host over xgb; port of upstream kit_window_x11.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package x11
 
 import (

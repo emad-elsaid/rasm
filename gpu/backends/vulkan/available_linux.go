@@ -3,6 +3,7 @@
 // A cheap availability probe: the Vulkan loader loads.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import "github.com/emad-elsaid/bui-go/gpu/backends/internal/dl"

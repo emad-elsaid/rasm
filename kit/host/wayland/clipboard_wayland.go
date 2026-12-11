@@ -2,6 +2,7 @@
 
 // Clipboard over wl_data_device: reading offers, serving our source.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

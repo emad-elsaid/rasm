@@ -4,6 +4,7 @@
 // "this class does not implement it") instead of a no-op base class.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package kit
 
 // Behaviour is a widget class. Its Name is the type string (`button`,

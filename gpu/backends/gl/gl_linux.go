@@ -3,6 +3,7 @@
 // GLES2 entry points, loaded with purego from libGLESv2 or eglGetProcAddress.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package gl
 
 import (

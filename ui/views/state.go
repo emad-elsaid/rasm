@@ -1,6 +1,7 @@
 // Tree state and the helpers the view constructors share.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package views
 
 import (
