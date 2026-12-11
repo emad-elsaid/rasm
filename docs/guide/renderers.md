@@ -348,7 +348,8 @@ surface's `wl_surface*`, and the pinned pure-Go client keeps object ids only,
 so `VK_KHR_wayland_surface` stays unbound. It is first in the wayland plan;
 force it with `BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames
 while the sink is attached (the target is cleared per frame) and stays on
-software for transparent windows or after any attach/present failure. The test
+software after any attach/present failure. Transparent Wayland windows keep it:
+`ReadFrame` returns premultiplied `0xAARRGGBB`; X11 transparent windows stay software. The test
 `TestWaylandVulkanLive` checks that the presented `wl_shm` buffer holds the
 readback.
 

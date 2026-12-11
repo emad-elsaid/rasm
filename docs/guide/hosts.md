@@ -209,8 +209,8 @@ readback, not zero-copy: `vkCreateWaylandSurfaceKHR`
 needs the connection's `wl_display*` and the surface's `wl_surface*`, and the
 pinned pure-Go client keeps object ids only, so `VK_KHR_wayland_surface` stays
 unbound. The target is cleared and redrawn each frame while the sink is
-attached, so the host presents full frames; transparent windows stay on
-software. Any attach or present failure drops the sink and continues on the
+attached, so the host presents full frames; transparent windows keep Vulkan
+(`ReadFrame` returns premultiplied `0xAARRGGBB`). Any attach or present failure drops the sink and continues on the
 software raster (`GPUErr` reports it). `win.SetGPU(true)` asks for the
 automatic priority, and `win.GPU()` reports whether one is attached.
 
