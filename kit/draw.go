@@ -28,7 +28,8 @@ const (
 	STActiveDefault = 1 << 9
 )
 
-func fAbs(a float32) float32 {
+// FAbs is fabsf.
+func FAbs(a float32) float32 {
 	if a < 0 {
 		return -a
 	}
@@ -89,13 +90,13 @@ func rgbToHSL(r, g, b float32) (h, s, l float32) {
 
 // hslToRGB is math_color.c's hsl_to_rgb.
 func hslToRGB(h, s, l float32) (r, g, b float32) {
-	nr := fAbs(h*6-3) - 1
-	ng := 2 - fAbs(h*6-2)
-	nb := 2 - fAbs(h*6-4)
+	nr := FAbs(h*6-3) - 1
+	ng := 2 - FAbs(h*6-2)
+	nb := 2 - FAbs(h*6-4)
 	nr = ClampF(nr, 0, 1)
 	nb = ClampF(nb, 0, 1)
 	ng = ClampF(ng, 0, 1)
-	chroma := (1 - fAbs(2*l-1)) * s
+	chroma := (1 - FAbs(2*l-1)) * s
 	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
 }
 

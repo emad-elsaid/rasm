@@ -389,7 +389,7 @@ func screenMove(n *Node, e *InputEvent) int {
 	area := screenFindAreaXY(n, x, y)
 	if area != screen.active {
 		screen.active = area
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -465,7 +465,7 @@ func screenSetNum(n *Node, key string, v float64) bool {
 	switch key {
 	case "transparent":
 		screenDataOf(n).hostContent = v != 0
-		invalidate(n)
+		Invalidate(n)
 		return true
 	}
 	return false
@@ -791,8 +791,8 @@ func regionProps(n *Node) *Region {
 
 func regionPropsChanged(n *Node) {
 	if n.Parent != nil && n.Parent.Class.Has(CapArea) {
-		relayout(n.Parent)
-		invalidate(n.Parent)
+		Relayout(n.Parent)
+		Invalidate(n.Parent)
 	}
 }
 

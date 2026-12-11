@@ -119,7 +119,7 @@ func rvScrollIntoView(n *Node) {
 	} else if i >= n.Scroll+vis {
 		n.Scroll = i - vis + 1
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 func (rd *Renderer) rvMeasure(n *Node) (int, int) {
@@ -176,7 +176,7 @@ func rvMove(n *Node, e *InputEvent) int {
 	hot := rvRowAt(n, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -220,7 +220,7 @@ func rvClickSelect(n *Node, row int, e *InputEvent) {
 	if !EvShift(e) {
 		ops.selectRow(n, row) // the active row (Shift keeps the anchor)
 	}
-	invalidate(n)
+	Invalidate(n)
 	Emit(n, EvChange, nil, float64(row), 0)
 }
 
@@ -300,7 +300,7 @@ func rvWheel(n *Node, e *InputEvent) int {
 	ns := ClampI(n.Scroll-e.Delta, 0, rvMaxScroll(n))
 	if ns != n.Scroll {
 		n.Scroll = ns
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -472,14 +472,14 @@ func listMark(n *Node, row int, on bool) {
 	} else {
 		n.Marks[row] = 0
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 func listClearMarks(n *Node) {
 	for i := range n.Marks {
 		n.Marks[i] = 0
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 // markIndex is the C's "mark12" key test plus atoi.
@@ -818,7 +818,7 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 	for _, root := range roots {
 		if root.parent != nil {
 			if source := treeOwner(root); source != nil && source != n {
-				invalidate(source) // the source tree lost rows
+				Invalidate(source) // the source tree lost rows
 			}
 		}
 		root.promoting = true
@@ -852,7 +852,7 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 		root.promoting = false
 	}
 	treeFlatten(n)
-	invalidate(n)
+	Invalidate(n)
 }
 
 func treeCount(n *Node) int {
@@ -886,7 +886,7 @@ func treeSelect(n *Node, row int) {
 		it := t.rows[row]
 		if it != t.selected {
 			treeSetSelected(n, it)
-			invalidate(n)
+			Invalidate(n)
 			Emit(n, EvChange, it.ref, float64(row), 0)
 		}
 	}
@@ -970,7 +970,7 @@ func treeSetToggle(n *Node, it *TreeItem, col, value int) {
 		} else {
 			it.Toggles &^= bit
 		}
-		invalidate(n)
+		Invalidate(n)
 		Emit(n, EvToggle, it.ref, float64(col), float64(value))
 	}
 }
@@ -995,16 +995,16 @@ func treePressRow(n *Node, row int, e *InputEvent) bool {
 	ax := n.X + rvPad() + t.depth[row]*ind
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
 		treeOpen(n, it, !it.Expanded, EvShift(e)) // Shift: recursively
-		invalidate(n)
+		Invalidate(n)
 		return true
 	}
 	for k := 0; k < t.ncolumns; k++ {
 		cx := treeColX(n, k)
 		if e.X >= cx && e.X < cx+Unit() {
 			value := !((it.Toggles>>uint(k))&1 != 0)
-			treeSetToggle(n, it, k, btoi(value))
+			treeSetToggle(n, it, k, Btoi(value))
 			t.toggleCol = k + 1
-			t.toggleValue = btoi(value)
+			t.toggleValue = Btoi(value)
 			return true
 		}
 	}
@@ -1128,7 +1128,7 @@ func treeMark(n *Node, row int, on bool) {
 	treeFlatten(n)
 	if row >= 0 && row < len(treeOf(n).rows) {
 		treeOf(n).rows[row].Marked = on
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 
@@ -1143,7 +1143,7 @@ func treeClearMarks(n *Node) {
 	for _, root := range treeOf(n).roots {
 		treeUnmark(root)
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 var gTreeOps rowOps
@@ -1182,7 +1182,7 @@ func treeKey(n *Node, e *InputEvent) int {
 				rvScrollIntoView(n)
 			}
 		}
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return rvKey(n, e)
@@ -1192,7 +1192,7 @@ func treeExpandAll(data any) {
 	n := data.(*Node)
 	if t := treeOf(n); t.selected != nil {
 		treeOpen(n, t.selected, true, true)
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 
@@ -1200,7 +1200,7 @@ func treeCollapseAll(data any) {
 	n := data.(*Node)
 	if t := treeOf(n); t.selected != nil {
 		treeOpen(n, t.selected, false, true)
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 
@@ -1243,22 +1243,22 @@ func treeSetNum(n *Node, key string, v float64) bool {
 		h := treeMetric(v)
 		if h != t.rowH {
 			t.rowH = h
-			relayout(n)
-			invalidate(n)
+			Relayout(n)
+			Invalidate(n)
 		}
 		return true
 	case "indent":
 		ind := treeMetric(v)
 		if ind != t.indent {
 			t.indent = ind
-			invalidate(n)
+			Invalidate(n)
 		}
 		return true
 	case "guides":
 		on := v != 0
 		if on != t.guides {
 			t.guides = on
-			invalidate(n)
+			Invalidate(n)
 		}
 		return true
 	}
@@ -1296,7 +1296,7 @@ func TreeSelected(n *Node) *TreeItem { return treeOf(n).selected }
 // TreeSelect is BK_tree_select.
 func TreeSelect(n *Node, it *TreeItem) {
 	treeSetSelected(n, it)
-	invalidate(n)
+	Invalidate(n)
 }
 
 // TreeRowCount is BK_tree_row_count.
@@ -1312,6 +1312,15 @@ func TreeRow(n *Node, row int) *TreeItem {
 	return nil
 }
 
+func init() {
+	TreeRowText = func(n *Node, row int) string {
+		if it := TreeRow(n, row); it != nil {
+			return it.Label()
+		}
+		return ""
+	}
+}
+
 // TreeRowRect is BK_tree_row_rect.
 func TreeRowRect(n *Node, row int) Rect {
 	return R(n.X+rvPad(), rvRowY(n, row), n.W-2*rvPad()-rvBarW(n), rvRowH(n))
@@ -1322,7 +1331,7 @@ func TreeSetRowIcon(n *Node, draw RowIconFn, user any) {
 	t := treeOf(n)
 	t.rowIcon = draw
 	t.rowIconUsr = user
-	invalidate(n)
+	Invalidate(n)
 }
 
 // NodeClearMarks is BK_node_clear_marks.
@@ -1425,7 +1434,7 @@ func GridviewSetColors(n *Node, colors [][4]float32) {
 	g.colors = make([][4]float32, max(1, len(colors)))
 	copy(g.colors, colors)
 	g.ncolors = len(colors)
-	invalidate(n)
+	Invalidate(n)
 }
 
 func (rd *Renderer) gridviewMeasure(n *Node) (int, int) {
@@ -1439,7 +1448,7 @@ func gridviewMove(n *Node, e *InputEvent) int {
 	hot := gridIndexAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -1476,7 +1485,7 @@ func gridviewWheel(n *Node, e *InputEvent) int {
 	ns := ClampI(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
 	if ns != n.Scroll {
 		n.Scroll = ns
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0

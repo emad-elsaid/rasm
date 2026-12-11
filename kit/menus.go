@@ -13,118 +13,13 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-// placeNone is PLACE_NONE: the placement fields' "unset" sentinel.
-const placeNone = -100000
-
-// PlaceNone is the public spelling of PLACE_NONE: pass it to OpenPie to
-// open at the pointer.
-const PlaceNone = placeNone
-
-// PopupPlacement is BKPopupPlace: where a popup goes. At is a point
-// (context menus), Side is beside a parent menu's row; neither means
-// below the owner.
-type PopupPlacement struct {
-	AtX, AtY     int
-	SideX, SideY int
-	SideXL       int
-}
-
-func (pl *PopupPlacement) init() {
-	pl.AtX, pl.AtY = placeNone, placeNone
-	pl.SideX, pl.SideY, pl.SideXL = placeNone, placeNone, placeNone
-}
-
-// placeable is a popup class's ext data carrying its placement.
-type placeable interface{ popupPlace() *PopupPlacement }
-
-func popupPlaceOf(n *Node) *PopupPlacement {
-	if p, ok := n.Ext.(placeable); ok {
-		return p.popupPlace()
-	}
-	return nil
-}
-
-// PopupPlace is bk_popup_place: measure the popup and put it on screen.
-func PopupPlace(p *Node, winW, winH int) {
-	rd := CtxRenderer(p.Ctx())
-	if SameClass(p, pieClass) {
-		Arrange(p, 0, 0, winW, winH, rd)
-		return
-	}
-	pl := popupPlaceOf(p)
-	if pl == nil {
-		return
-	}
-	w, h := Natural(p, rd)
-	var x, y int
-	o := p.Parent
-	switch {
-	case pl.SideX != placeNone: // submenu beside its row
-		if pl.SideX+w <= winW {
-			x = pl.SideX
-		} else {
-			x = max(0, pl.SideXL-w)
-		}
-		y = max(0, min(pl.SideY, winH-h))
-	case pl.AtX != placeNone: // at a point (context menus)
-		x = max(0, min(pl.AtX, winW-w))
-		y = pl.AtY
-		if y+h > winH {
-			y = max(0, y-h)
-		}
-	default: // below the owner; flipped above when there is no room
-		if o != nil {
-			w = max(w, o.W)
-		}
-		var ox, oy, oh int
-		if o != nil {
-			ox, oy, oh = o.X, o.Y, o.H
-		}
-		y = oy + oh
-		if y+h > winH && oy-h >= 0 {
-			y = oy - h
-		}
-		x = max(0, min(ox, winW-w))
-	}
-	Arrange(p, x, y, w, h, rd)
-}
-
 // -- menu specs -------------------------------------------------------
 
 func menuSpecIsSep(s *MenuItem) bool { return s.Text == "" || s.Text == "-" }
 
-func MenuSpecCopy(items []MenuItem) []MenuItem {
-	if len(items) == 0 {
-		return nil
-	}
-	out := make([]MenuItem, len(items))
-	for i := range items {
-		out[i] = items[i]
-		if out[i].Text == "" {
-			out[i].Text = "-"
-		}
-		if len(items[i].Sub) > 0 {
-			out[i].Sub = MenuSpecCopy(items[i].Sub)
-		}
-	}
-	return out
-}
-
-// SetMenuItems stores a menu button's items through the class's MenuItemOwner hook.
-func SetMenuItems(n *Node, items []MenuItem) {
-	if n == nil {
-		return
-	}
-	n.Class.SetMenuItems(n, items)
-}
-
-func MenuSpecFreeItem(it *MenuItem) {
-	MenuSpecFree(it.Sub)
-}
-
-func MenuSpecFree(items []MenuItem) {
-	for i := range items {
-		MenuSpecFreeItem(&items[i])
+func init() {
+	ContextMenuOpener = func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int) {
+		OpenMenu(ctx, owner, items, title, current, x, y)
 	}
 }
 
@@ -141,7 +36,7 @@ type MenuData struct {
 	fromRow  int // the parent menu's row that opened this submenu
 }
 
-func (d *MenuData) popupPlace() *PopupPlacement { return &d.place }
+func (d *MenuData) Placement() *PopupPlacement { return &d.place }
 
 func menuDataOf(n *Node) *MenuData {
 	d, _ := n.Ext.(*MenuData)
@@ -392,13 +287,13 @@ func menuFilter(n *Node) {
 	if m.query != "" && len(m.filtered) > 0 {
 		n.Hot = 0
 	}
-	relayout(n)
+	Relayout(n)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.ClosePopupsAfter(n)
-		invalidate(n) // old size
+		Invalidate(n) // old size
 		PopupPlace(n, ctx.WinW, ctx.WinH)
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 func menuMove(n *Node, e *InputEvent) int {
@@ -407,7 +302,7 @@ func menuMove(n *Node, e *InputEvent) int {
 		return 0
 	}
 	n.Hot = hot
-	invalidate(n)
+	Invalidate(n)
 	items := menuItems(n)
 	if hot >= 0 && len(items[hot].Sub) > 0 {
 		menuOpenSub(n, hot)
@@ -441,7 +336,7 @@ func menuStep(n *Node, d int) {
 		}
 		if !menuSpecIsSep(&items[i]) && items[i].Enabled != 0 {
 			n.Hot = i
-			invalidate(n)
+			Invalidate(n)
 			return
 		}
 	}
@@ -660,7 +555,7 @@ var menuClass *Class
 func NewMenu(items []MenuItem, title, current string) *Node {
 	n := NewNodeOfClass(menuClass)
 	m := &MenuData{all: MenuSpecCopy(items), title: title, current: current, fromRow: -1}
-	m.place.init()
+	m.place.Reset()
 	n.Ext = m
 	n.Hot = -1
 	if current != "" {
@@ -677,7 +572,7 @@ func NewMenu(items []MenuItem, title, current string) *Node {
 // item highlighted. A non-zero point places it there (context menus).
 func OpenMenu(ctx *Context, owner *Node, items []MenuItem, title, current string, atX, atY int) *Node {
 	menu := NewMenu(items, title, current)
-	if atX > placeNone && atY > placeNone && (atX != 0 || atY != 0) {
+	if atX > PlaceNone && atY > PlaceNone && (atX != 0 || atY != 0) {
 		pl := popupPlaceOf(menu)
 		pl.AtX, pl.AtY = atX, atY
 	}
@@ -765,7 +660,10 @@ type PieData struct {
 	opened     float64           // seconds at open
 }
 
-func (d *PieData) popupPlace() *PopupPlacement { return &d.menu.place }
+func (d *PieData) Placement() *PopupPlacement { return &d.menu.place }
+
+// FullWindow marks the pie as filling the window.
+func (d *PieData) FullWindow() {}
 
 func PieDataOf(n *Node) *PieData {
 	d, _ := n.Ext.(*PieData)
@@ -778,8 +676,8 @@ func pieRdirVec(rdir int) [2]float32 {
 	return [2]float32{float32(math.Cos(a)), float32(math.Sin(a))}
 }
 
-func pieRadius() float32    { return 100 * settingsNow().scale } // U.pie_menu_radius * UI_SCALE_FAC
-func pieThreshold() float32 { return 12 * settingsNow().scale }  // U.pie_menu_threshold * UI_SCALE_FAC
+func pieRadius() float32    { return 100 * Scale() } // U.pie_menu_radius * UI_SCALE_FAC
+func pieThreshold() float32 { return 12 * Scale() }  // U.pie_menu_threshold * UI_SCALE_FAC
 
 // pieItemRect is LayoutRadial::resolve_impl: buttons 1.5 units tall and
 // 1.5 units wider, on the pie radius; edges align to the circle.
@@ -891,11 +789,11 @@ func (rd *Renderer) pieArrange(n *Node) {
 	uu := float32(Unit())
 	mx, my := r+6*uu, r+2.5*uu
 	ax := float32(n.W) * 0.5
-	if pd.atX > placeNone {
+	if pd.atX > PlaceNone {
 		ax = float32(pd.atX)
 	}
 	ay := float32(n.H) * 0.5
-	if pd.atY > placeNone {
+	if pd.atY > PlaceNone {
 		ay = float32(pd.atY)
 	}
 	pd.cx = max(mx, min(float32(n.W)-mx, ax))
@@ -919,7 +817,7 @@ func piePick(n *Node, i int) {
 		sub := MenuSpecCopy(pd.menu.all[i].Sub)
 		title := pd.menu.all[i].Text
 		ctx.ClosePopups()
-		OpenPie(ctx, sub, title, placeNone, placeNone)
+		OpenPie(ctx, sub, title, PlaceNone, PlaceNone)
 		MenuSpecFree(sub)
 		return
 	}
@@ -947,7 +845,7 @@ func pieMove(n *Node, e *InputEvent) int {
 	// the center sector tracks the pointer direction
 	if hot != n.Hot || pd.dirValid || wasValid {
 		n.Hot = hot
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -1086,7 +984,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 	var c [4]float32
 	// draw_pie_center: ring between the threshold and threshold + 7,
 	// the pointer direction's sector in inner_sel, outline circles.
-	rIn, rOut := pieThreshold(), (12+7)*settingsNow().scale
+	rIn, rOut := pieThreshold(), (12+7)*Scale()
 	c = RGBA(rd.Theme.PieMenu.Inner)
 	rd.pieDrawDisk(pd.cx, pd.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 	if pd.dirValid {
@@ -1110,7 +1008,7 @@ func (rd *Renderer) pieDraw(n *Node) {
 	if pd.menu.title != "" {
 		// LayoutRootPieMenu: the title bottom at threshold + 9 above the center
 		tw := rd.TextWidth(pd.menu.title, false) + 2*float32(Pad())
-		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*settingsNow().scale-uu), int(tw), int(uu))
+		tr := R(int(pd.cx-tw*0.5), int(pd.cy-(12+9)*Scale()-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, CnrAll)
 		rd.TextIn(tr, pd.menu.title, rd.Theme.MenuBack.Text, AlignCenter, false)
 	}
@@ -1151,9 +1049,9 @@ func (rd *Renderer) pieDraw(n *Node) {
 			if it.Enabled == 0 {
 				alpha = 0.5
 			}
-			rd.Icon(it.Icon, x0+4*settingsNow().scale+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+			rd.Icon(it.Icon, x0+4*Scale()+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 			tr := r
-			tr.Xmin = int(x0 + is + 2*settingsNow().scale)
+			tr.Xmin = int(x0 + is + 2*Scale())
 			rd.TextIn(tr, it.Text, w.Text, AlignCenter, false)
 		} else {
 			rd.TextIcon(r, it.Text, it.Icon, w.Text, AlignCenter, it.Enabled != 0)
@@ -1174,9 +1072,9 @@ func pieFree(n *Node) {
 var pieClass *Class
 
 // OpenPie is BK_open_pie: past pieMaxItems the last slot is "More" with
-// the rest. atX/atY placeNone puts the pie at the pointer.
+// the rest. atX/atY PlaceNone puts the pie at the pointer.
 func OpenPie(ctx *Context, items []MenuItem, title string, atX, atY int) *Node {
-	at := atX > placeNone && atY > placeNone
+	at := atX > PlaceNone && atY > PlaceNone
 	if len(items) > pieMaxItems {
 		// pie_menu_level_create: the last slot is "More" with the rest
 		level := make([]MenuItem, pieMaxItems)
@@ -1189,7 +1087,7 @@ func OpenPie(ctx *Context, items []MenuItem, title string, atX, atY int) *Node {
 	}
 	pie := NewNodeOfClass(pieClass)
 	pd := &PieData{}
-	pd.menu.place.init()
+	pd.menu.place.Reset()
 	pd.menu.all = MenuSpecCopy(items)
 	pd.menu.title = title
 	pieSetKeyaccels(pd)
@@ -1207,7 +1105,7 @@ func OpenPie(ctx *Context, items []MenuItem, title string, atX, atY int) *Node {
 	pie.Hot = -1
 	pie.Anim = 0 // items grow out of the center (none with reduced motion)
 	ctx.OpenPopup(pie, ctx.Root, nil)
-	ctx.animStart(pie)
+	ctx.AnimBegin(pie)
 	return pie
 }
 
@@ -1304,7 +1202,7 @@ func a11yMenuDo(n *Node, item, action int) int {
 	}
 	if action == A11yFocus {
 		n.Hot = item
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0

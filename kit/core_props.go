@@ -35,14 +35,16 @@ var flagProps = []flagProp{
 // notifies is the C's notifies: keys that emit their own change.
 func notifies(key string) bool { return key == "set_value" }
 
-func btoi(b bool) int {
+// Btoi is b ? 1 : 0.
+func Btoi(b bool) int {
 	if b {
 		return 1
 	}
 	return 0
 }
 
-func btof(b bool) float64 { return float64(btoi(b)) }
+// Btof is b ? 1 : 0 as a float.
+func Btof(b bool) float64 { return float64(Btoi(b)) }
 
 // SetPropNum is BK_set_num.
 func SetPropNum(n *Node, key string, v float64) bool {
@@ -80,14 +82,14 @@ func setNum(n *Node, key string, v float64) bool {
 				n.Flags &^= fp.flag
 			}
 			if fp.relayout {
-				relayout(n)
+				Relayout(n)
 			}
 			if key == "enabled" || key == "visible" {
 				if ctx := n.Ctx(); ctx != nil && !on {
 					ctx.forget(n)
 				}
 			}
-			invalidate(n)
+			Invalidate(n)
 			return true
 		}
 	}
@@ -96,8 +98,8 @@ func setNum(n *Node, key string, v float64) bool {
 		switch n.Type() { // BK_set_num: "value" is the active index for these
 		case "tabs", "sidetabs", "sidebar":
 			n.Current = int(v)
-			relayout(n)
-			invalidate(n)
+			Relayout(n)
+			Invalidate(n)
 			return true
 		}
 		if n.Flags&NFDefaultSet == 0 { // the first value is the default
@@ -126,16 +128,16 @@ func setNum(n *Node, key string, v float64) bool {
 		return true
 	case "precision":
 		n.Precision = int(v) // no clamp, as the C
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "radius": // HTML look; has only when non-negative
 		n.HasRadius = v >= 0
 		n.Radius = float32(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "weight":
 		n.Weight = float32(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "fill":
 		if v != 0 {
@@ -143,60 +145,60 @@ func setNum(n *Node, key string, v float64) bool {
 		} else {
 			n.Fill = 0
 		}
-		relayout(n)
+		Relayout(n)
 		return true
 	case "factor":
 		n.Factor = v
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "spacing":
 		n.Spacing = int(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "padding":
 		n.Padding = int(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "columns":
 		n.Columns = int(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "rows":
 		n.Rows = int(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "tile":
 		n.Tile = float32(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "height":
 		n.HeightUnits = float32(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "split":
 		n.Split = float32(v)
-		relayout(n)
+		Relayout(n)
 		return true
 	case "scroll":
 		n.Scroll = int(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "scroll_x":
 		n.ScrollX = int(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "selmode":
 		n.SelMode = int(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "font_scale":
 		n.FontScale = float32(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "cursor": // < 0: back to the class cursor
 		if v < 0 {
@@ -207,21 +209,21 @@ func setNum(n *Node, key string, v float64) bool {
 		return true
 	case "current":
 		n.Current = int(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "icon":
 		n.Icon = int(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "field_bg": // 0xAARRGGBB
 		n.FieldBg = argbBytes(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "text_color": // 0xAARRGGBB
 		n.TextColor = argbBytes(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	}
 	return false
@@ -320,8 +322,8 @@ func setStr(n *Node, key, v string) bool {
 	switch key {
 	case "text", "title":
 		n.Text = v
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "value":
 		if n.Class.Has(CapMultilineInput) {
@@ -330,7 +332,7 @@ func setStr(n *Node, key, v string) bool {
 		// string-valued nodes
 		n.Text = v
 		editFollowText(n)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "set_value":
 		if n.Text != v {
@@ -343,15 +345,15 @@ func setStr(n *Node, key, v string) bool {
 		return true
 	case "label":
 		n.Label = v
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "description":
 		n.Desc = v
 		return true
 	case "placeholder":
 		n.Placeholder = v
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "mask": // one UTF-8 character, "" = plain
 		r, _ := utf8.DecodeRuneInString(v)
@@ -359,29 +361,29 @@ func setStr(n *Node, key, v string) bool {
 		if n.Edit != nil {
 			n.Edit.Mask = n.Mask
 		}
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "suffix":
 		n.Suffix = v
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "category":
 		n.Category = v
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "icon":
 		n.Icon = IconsLookup(v)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "icon_on":
 		n.IconOn = IconsLookup(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "text_align":
 		n.Align = strAlign(v)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	}
 	return false
@@ -431,7 +433,7 @@ func SetPropColor(n *Node, key string, c [4]float32) bool {
 			}
 		}
 		n.Color = v
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "bg": // fill the node's rect with Color (NFHasBG)
 		n.Color = c
@@ -440,12 +442,12 @@ func SetPropColor(n *Node, key string, c [4]float32) bool {
 		} else {
 			n.Flags &^= NFHasBG
 		}
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "text_color":
 		n.ColorText = rgbaBytes(c)
 		n.HasColorText = true
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "set_value": // the notifying setter, undo kind 2
 		var v [4]float32
@@ -485,13 +487,13 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 	switch key {
 	case "headers": // tree/table column headers
 		n.Shortcuts.V = append([]string(nil), v...)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "groups": // side tabs: "1" where a tab group starts
 		n.Shortcuts.V = append([]string(nil), v...)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "items":
 		n.Items.V = append([]string(nil), v...)
@@ -502,8 +504,8 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 				n.Value = 0
 			}
 		}
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "icons":
 		n.ItemIconsS.V = append([]string(nil), v...)
@@ -512,12 +514,12 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 			n.ItemIcons[i] = IconsLookup(name)
 		}
 		n.Class.IconsChanged(n) // a tree derives (off, on) pairs per toggle column
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return true
 	case "shortcuts":
 		n.Shortcuts.V = append([]string(nil), v...)
-		invalidate(n)
+		Invalidate(n)
 		return true
 	}
 	return false

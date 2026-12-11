@@ -156,7 +156,7 @@ func (rd *Renderer) panelArrange(n *Node) {
 	}
 	_, bh := Natural(body, rd)
 	Arrange(body, n.X, n.Y+hh, n.W, bh, rd) // clipped while animating
-	n.Value = btof(n.Flags&NFCollapsed == 0)
+	n.Value = Btof(n.Flags&NFCollapsed == 0)
 }
 
 func panelHit(n *Node, x, y int) *Node {
@@ -210,12 +210,12 @@ func panelSetOpen(n *Node, open bool) {
 	} else {
 		n.Flags |= NFCollapsed
 	}
-	n.Value = btof(open)
+	n.Value = Btof(open)
 	if ctx != nil {
-		ctx.animStart(n)
+		ctx.AnimBegin(n)
 	}
-	relayout(n)
-	Emit(n, EvChange, nil, btof(open), 0)
+	Relayout(n)
+	Emit(n, EvChange, nil, Btof(open), 0)
 }
 
 func panelIndex(n *Node) int {
@@ -242,9 +242,9 @@ func panelOnPin(n *Node, x, y int) bool {
 
 func panelTogglePin(n *Node) {
 	n.Flags ^= NFPinned
-	relayout(n.Parent)
-	invalidate(n.Parent)
-	Emit(n, EvToggle, nil, -1, btof(n.Flags&NFPinned != 0))
+	Relayout(n.Parent)
+	Invalidate(n.Parent)
+	Emit(n, EvToggle, nil, -1, Btof(n.Flags&NFPinned != 0))
 }
 
 func panelPress(n *Node, e *InputEvent) int {
@@ -314,7 +314,7 @@ func panelDrag(n *Node, e *InputEvent) int {
 	copy(p.Kids[self:], p.Kids[self+1:])
 	copy(p.Kids[target+1:], p.Kids[target:])
 	p.Kids[target] = n2
-	relayout(n)
+	Relayout(n)
 	return 1
 }
 

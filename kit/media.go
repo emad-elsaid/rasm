@@ -299,8 +299,8 @@ func SetNodeVideo(n *Node, v *Video, fit int) {
 		n.Image = &imageRef{kind: imageRefVideo, video: v}
 	}
 	n.ImageFit = fit
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 }
 
 // NodeVideo is the player a node borrows, if any.

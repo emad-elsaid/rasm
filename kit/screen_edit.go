@@ -34,8 +34,8 @@ func screenWindowRect(screenNode *Node) Rect {
 // screenChanged is screen_changed: relayout, then BK_EV_AREA for the areas
 // the edit made, then BK_EV_CHANGE.
 func screenChanged(screenNode *Node) {
-	relayout(screenNode)
-	invalidate(screenNode)
+	Relayout(screenNode)
+	Invalidate(screenNode)
 	// Each notice is taken before it is sent; the areas are looked at again
 	// after each one (a handler may edit the screen again).
 	for i := 0; i < len(screenNode.Kids); i++ {
@@ -471,7 +471,7 @@ func areaSwapspace(screenNode *Node, n1, n2 *Node) {
 	a.v3, b.v3 = b.v3, a.v3
 	a.v4, b.v4 = b.v4, a.v4
 	a.totrct, b.totrct = b.totrct, a.totrct
-	relayout(screenNode)
+	Relayout(screenNode)
 }
 
 // areaDockingApply is area_docking_apply.

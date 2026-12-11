@@ -45,7 +45,7 @@ func geomEnsure(n *Node) *Geom {
 // SetGeomManager is BK_geom_set_manager.
 func SetGeomManager(n *Node, manager int) {
 	geomEnsure(n).Manager = manager
-	relayout(n)
+	Relayout(n)
 }
 
 // GeomManager is BK_geom_manager.
@@ -136,7 +136,7 @@ func GeomSet(n *Node, key string, v float64) {
 		g.HasClip = false
 	}
 	if fresh || old != *g { // unchanged: no relayout
-		relayout(n)
+		Relayout(n)
 	}
 }
 
@@ -228,7 +228,7 @@ func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int
 		d.rowWeight[index] = float32(weight)
 		d.rowMin[index] = minsize
 	}
-	relayout(n)
+	Relayout(n)
 }
 
 func frameHeaderH(n *Node) int {

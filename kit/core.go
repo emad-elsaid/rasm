@@ -360,7 +360,7 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 	copy(parent.Kids[index+1:], parent.Kids[index:])
 	parent.Kids[index] = child
 	child.Parent = parent
-	relayout(parent)
+	Relayout(parent)
 	return true
 }
 
@@ -402,7 +402,7 @@ func (parent *Node) Move(child *Node, index int) bool {
 	parent.Kids[index] = child
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
-	relayout(parent)
+	Relayout(parent)
 	return true
 }
 
@@ -431,7 +431,7 @@ func nodeDetach(child *Node) {
 	if ctx := child.Ctx(); ctx != nil {
 		ctx.forget(child)
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
-		relayout(p)
+		Relayout(p)
 	}
 	for i, k := range p.Kids {
 		if k == child {
@@ -446,10 +446,10 @@ func nodeDetach(child *Node) {
 }
 
 // Invalidate is BK_node_invalidate: redraw what the node shows.
-func (n *Node) Invalidate() { invalidate(n) }
+func (n *Node) Invalidate() { Invalidate(n) }
 
 // Relayout is BK_node_relayout: measure it again.
-func (n *Node) Relayout() { relayout(n) }
+func (n *Node) Relayout() { Relayout(n) }
 
 // Stale is bk_stale: the node and its ancestors measure again.
 func (n *Node) Stale() { stale(n) }
@@ -548,8 +548,8 @@ func (n *Node) SetValueSilent(v float64) {
 		return
 	}
 	n.Value = v
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetValue is bk_set_value: clamp, relayout and notify, only on change.
@@ -560,7 +560,7 @@ func (n *Node) SetValue(v float64) {
 	}
 	recordUndo(n, 0)
 	n.Value = v
-	relayout(n)
+	Relayout(n)
 	Changed(n)
 }
 

@@ -208,7 +208,7 @@ func viewSetFirst(n *Node, axis, first int) {
 	}
 	if n.Class.CanSetView() && first != cur {
 		n.Class.SetView(n, axis, first)
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 
@@ -343,9 +343,9 @@ func (ctx *Context) OpenPopup(popup, owner, parentPopup *Node) {
 	if ctx.WinW > 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
 	}
-	invalidate(popup)
+	Invalidate(popup)
 	if owner != nil {
-		invalidate(owner)
+		Invalidate(owner)
 	}
 }
 
@@ -358,11 +358,11 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 	for len(ctx.Popups) > keep {
 		p := ctx.Popups[len(ctx.Popups)-1]
 		ctx.Popups = ctx.Popups[:len(ctx.Popups)-1]
-		invalidate(p)
+		Invalidate(p)
 		ctx.forget(p)
 		owner := p.Parent
 		if owner != nil {
-			invalidate(owner)
+			Invalidate(owner)
 		}
 		// free_popup: only the popover panel's body is borrowed
 		if p.Class.Has(CapBorrowedBody) && len(p.Kids) > 0 {

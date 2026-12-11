@@ -11,7 +11,7 @@ type pickerPopoverPanelData struct {
 	place       PopupPlacement
 }
 
-func (d *pickerPopoverPanelData) popupPlace() *PopupPlacement { return &d.place }
+func (d *pickerPopoverPanelData) Placement() *PopupPlacement { return &d.place }
 
 func pickerPopoverPad() int { return 2 * IRound(0.2*float32(Unit())) }
 
@@ -58,7 +58,7 @@ var pickerPopoverPanelClass *Class
 func pickerPopoverPanelNew(owner, body *Node) *Node {
 	p := NewNodeOfClass(pickerPopoverPanelClass)
 	d := &pickerPopoverPanelData{owner: owner, body: body}
-	d.place.init()
+	d.place.Reset()
 	p.Ext = d
 	p.Kids = []*Node{body}
 	body.Parent = p

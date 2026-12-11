@@ -15,14 +15,6 @@ import (
 )
 
 // Browser modes, states, entry kinds and sort orders (FB_*).
-type FBMode int
-
-const (
-	FBModeOpen FBMode = iota
-	FBModeSave
-	FBModeDirectory
-)
-
 type FBState int
 
 const (
@@ -175,8 +167,8 @@ func fbActActivate(f *fileBrowser, mods int)  { fbActivate(f) }
 func fbActBookmark(f *fileBrowser, mods int)  { fbBookmarkDir(f) }
 func fbActHidden(f *fileBrowser, mods int) {
 	if f.bHidden != nil {
-		f.bHidden.Value = btof(!fbShowHidden(f))
-		invalidate(f.bHidden)
+		f.bHidden.Value = Btof(!fbShowHidden(f))
+		Invalidate(f.bHidden)
 	}
 	fbFilterSort(f)
 }
@@ -398,7 +390,7 @@ func (rd *Renderer) fbArrangeShown(c *Node, on bool, x, y, w, h int) {
 }
 
 func (rd *Renderer) fbNaturalAtLeast(c *Node, min int) int {
-	w := naturalW(c, rd)
+	w := NaturalW(c, rd)
 	return max(w, min)
 }
 
@@ -548,8 +540,8 @@ func fbSetStr(n *Node, key, v string) bool {
 	default:
 		return false
 	}
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 	return true
 }
 
@@ -582,8 +574,8 @@ func fbSetStrs(n *Node, key string, v []string) bool {
 	}
 	fbFiltersSet(fileBrowserOf(n), v)
 	fbFilterSort(fileBrowserOf(n))
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 	return true
 }
 
@@ -599,13 +591,13 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 	switch key {
 	case "hidden", "show_hidden":
 		if f.bHidden != nil {
-			f.bHidden.Value = btof(v != 0)
-			invalidate(f.bHidden)
+			f.bHidden.Value = Btof(v != 0)
+			Invalidate(f.bHidden)
 		}
 	case "filter":
 		if f.filterDD != nil {
 			f.filterDD.Value = float64(ClampI(int(v), 0, max(0, len(f.filters)-1)))
-			invalidate(f.filterDD)
+			Invalidate(f.filterDD)
 		}
 	case "sort":
 		f.sort = FBSort(ClampI(int(v), int(FBSortAlpha), int(FBSortSize)))
@@ -614,7 +606,7 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 	case "mode":
 		f.mode = FBMode(ClampI(int(v), int(FBModeOpen), int(FBModeDirectory)))
 		fbUpdateExec(f)
-		relayout(f.self)
+		Relayout(f.self)
 	default:
 		return false
 	}
@@ -656,15 +648,15 @@ func fbGetNum(n *Node, key string) (float64, bool) {
 	case "mode":
 		return float64(f.mode), true
 	case "multiple":
-		return btof(f.multiple), true
+		return Btof(f.multiple), true
 	case "hidden", "show_hidden":
-		return btof(fbShowHidden(f)), true
+		return Btof(fbShowHidden(f)), true
 	case "filter":
 		return float64(fbFilterIndex(f)), true
 	case "sort":
 		return float64(f.sort), true
 	case "invert":
-		return btof(f.invert), true
+		return Btof(f.invert), true
 	case "state":
 		return float64(f.state), true
 	case "count":
@@ -711,7 +703,7 @@ func fbGoForward(f *fileBrowser) { fbHistoryStep(f, &f.fwd, &f.back) }
 func fbUpdateParts(f *fileBrowser) {
 	if f.path != nil {
 		f.path.Text = f.dir
-		invalidate(f.path)
+		Invalidate(f.path)
 	}
 	f.bPrev.SetEnabled(len(f.back) > 0)
 	f.bNext.SetEnabled(len(f.fwd) > 0)
@@ -731,7 +723,7 @@ func fbNavigate(f *fileBrowser, dirIn string, history bool) {
 	if !fbPathIsDir(dir) { // keep the current folder
 		if f.path != nil {
 			f.path.Text = f.dir
-			invalidate(f.path)
+			Invalidate(f.path)
 		}
 		return
 	}
@@ -863,7 +855,7 @@ func fbUpdateExec(f *fileBrowser) {
 	}
 	if f.bExec != nil && f.bExec.Text != label {
 		f.bExec.Text = label
-		relayout(f.bExec)
+		Relayout(f.bExec)
 	}
 	fbInvalidate(f.bExec)
 }
@@ -1019,19 +1011,6 @@ func init() {
 
 var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 
-// FilePicker is the native or host-provided file dialog seam.
-type FilePicker interface {
-	Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) (paths []string, count int, err error)
-}
-
-// FilePickerFunc adapts a function to FilePicker.
-type FilePickerFunc func(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error)
-
-// Pick runs f.
-func (f FilePickerFunc) Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-	return f(title, mode, dir, file, filters, multiple)
-}
-
 // Picker is the process-wide file dialog implementation.
 var Picker FilePicker = FilePickerFunc(FileDialog)
 
@@ -1047,7 +1026,7 @@ func FileDialog(title string, mode FBMode, dir, file string, filters []string, m
 		return nil, -1, ErrNoHost
 	}
 	SetPropNum(fb, "mode", float64(mode))
-	SetPropNum(fb, "multiple", btof(multiple))
+	SetPropNum(fb, "multiple", Btof(multiple))
 	if len(filters) > 0 {
 		SetPropStrs(fb, "filters", filters)
 	}

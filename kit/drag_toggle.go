@@ -26,7 +26,7 @@ func (ctx *Context) StartDragToggle(group, value int) {
 // dragToggleApply is drag_toggle_apply.
 func (ctx *Context) dragToggleApply(under *Node) int {
 	if under == nil || under.Class.DragGroup != ctx.DtGroup || !under.Enabled() ||
-		under == ctx.Grab || btoi(under.Value != 0) == ctx.DtValue {
+		under == ctx.Grab || Btoi(under.Value != 0) == ctx.DtValue {
 		return 0
 	}
 	if under.Class.DragGroup == DragGroupPanel {
@@ -43,8 +43,8 @@ func (ctx *Context) dragToggleApply(under *Node) int {
 			under.Flags |= NFCollapsed
 		}
 		under.Value = float64(ctx.DtValue)
-		ctx.animStart(under)
-		relayout(under)
+		ctx.AnimBegin(under)
+		Relayout(under)
 	} else {
 		under.SetValue(float64(ctx.DtValue))
 	}

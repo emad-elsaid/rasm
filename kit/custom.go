@@ -385,7 +385,7 @@ func (ctx *Context) customTimer() {
 		}
 	}
 	if ctx.Focus != nil && ctx.Focus.Edit != nil { // the caret blinks
-		invalidate(ctx.Focus)
+		Invalidate(ctx.Focus)
 		any = true
 	}
 	ctx.armTimer()
@@ -420,7 +420,7 @@ func (ctx *Context) customFrames() {
 		if c.cls.Frame != nil {
 			c.cls.Frame(c.data, n)
 		} else {
-			invalidate(n)
+			Invalidate(n)
 		}
 	}
 	ctx.inCustomFrame--
@@ -460,7 +460,7 @@ func CustomSet(n *Node, cls *CustomClass, data any) bool {
 	}
 	c.data = data
 	c.framed = false // the first render calls frame
-	relayout(n)
+	Relayout(n)
 	return true
 }
 

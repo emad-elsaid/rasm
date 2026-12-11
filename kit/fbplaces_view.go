@@ -74,14 +74,14 @@ func fbPlacesMove(n *Node, e *InputEvent) int {
 		} else {
 			n.Desc = ""
 		}
-		invalidate(n)
+		Invalidate(n)
 	}
 	return 0
 }
 
 func fbPlacesLeave(n *Node) int {
 	n.Hot = -1
-	invalidate(n)
+	Invalidate(n)
 	return 0
 }
 
@@ -108,8 +108,8 @@ func fbPlacesKey(n *Node, e *InputEvent) int {
 	fbPlaceRemove(pv.f, pv.cat, hot)
 	n.Hot = -1
 	fbSaveBookmarks(pv.f)
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 	return 1
 }
 

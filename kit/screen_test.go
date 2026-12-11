@@ -588,7 +588,7 @@ func TestScreenTransparentConfigure(t *testing.T) {
 	a := r.scr.Kids[0]
 	require.True(t, SetPropNum(r.scr, "transparent", 1))
 	require.Equal(t, 1.0, GetPropNum(r.scr, "transparent"))
-	relayout(r.scr)
+	Relayout(r.scr)
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, EvConfigure))
 	require.NotNil(t, AreaSplit(a, AxisV, 0.4))
@@ -723,7 +723,7 @@ func TestAreaResizeOnly(t *testing.T) {
 	r.layout()
 	// an area only rearranges when its rect moves or it is marked stale;
 	// a relayout of it drops the action zones in resize-only mode
-	relayout(r.scr.Kids[0])
+	Relayout(r.scr.Kids[0])
 	r.layout()
 	ad := areaOf(r.scr.Kids[0])
 	require.Empty(t, ad.azones)

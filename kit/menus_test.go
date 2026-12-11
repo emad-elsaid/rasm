@@ -264,7 +264,7 @@ func TestPieGeometryAndDirectionPick(t *testing.T) {
 		{Text: "South", Enabled: 1, Fn: func(any) { picked = append(picked, "South") }},
 		{Text: "North", Enabled: 1, Fn: func(any) { picked = append(picked, "North") }},
 	}
-	pie := OpenPie(ctx, items, "", placeNone, placeNone)
+	pie := OpenPie(ctx, items, "", PlaceNone, PlaceNone)
 	pie.Anim = 1 // no animation: the items are on the radius
 	ctx.Layout()
 	pd := PieDataOf(pie)
@@ -296,7 +296,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 		items = append(items, MenuItem{Text: name, Enabled: 1,
 			Fn: func(any) {}})
 	}
-	pie := OpenPie(ctx, items, "", placeNone, placeNone)
+	pie := OpenPie(ctx, items, "", PlaceNone, PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, MenuRowCount(pie))
@@ -308,7 +308,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 
 	// the first item's accelerator is its first letter
-	pie = OpenPie(ctx, items, "", placeNone, placeNone)
+	pie = OpenPie(ctx, items, "", PlaceNone, PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	require.Equal(t, byte('i'), PieDataOf(pie).accel[0])
@@ -317,7 +317,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 
 	// opened with a held key: a quick release turns it into a click pie
 	ctx.KeyHeld = "q"
-	pie = OpenPie(ctx, items, "Title", placeNone, placeNone)
+	pie = OpenPie(ctx, items, "Title", PlaceNone, PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
 	pd := PieDataOf(pie)
@@ -445,7 +445,7 @@ func TestMenuHoverChangesPixels(t *testing.T) {
 	x, y := row.Xmin+4, row.Ymin+row.H()/2
 	before := pixel(r, x, y)
 	menu.Hot = 1
-	invalidate(menu)
+	Invalidate(menu)
 	ctx.FullDirty = true
 	ctx.Render(r, 400, 300, true)
 	require.NotEqual(t, before, pixel(r, x, y), "the hovered row is filled")

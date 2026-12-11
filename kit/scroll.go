@@ -65,7 +65,7 @@ func (rd *Renderer) scrollSet(n *Node, v int) {
 	v = ClampI(v, 0, rd.scrollMax(n))
 	if v != n.Scroll {
 		n.Scroll = v
-		relayout(n)
+		Relayout(n)
 	}
 }
 
@@ -104,7 +104,7 @@ func scrollWheel(n *Node, e *InputEvent) int {
 	if atEnd {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
-	return btoi(n.Scroll != old || (px != 0 && !atEnd))
+	return Btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
 
 func (rd *Renderer) scrollDrawTree(n *Node) {
@@ -244,11 +244,11 @@ func ScrollbarSetNum(n *Node, key string, v float64) bool {
 	if key == "first" {
 		if n.Value != v {
 			n.Value = v
-			invalidate(n)
+			Invalidate(n)
 		}
 	} else if n.Factor != v {
 		n.Factor = v
-		invalidate(n)
+		Invalidate(n)
 	}
 	return true
 }

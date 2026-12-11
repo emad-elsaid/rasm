@@ -42,8 +42,8 @@ func animTarget(n *Node) float32 {
 	return 1
 }
 
-// animStart is bk_anim_start.
-func (ctx *Context) animStart(n *Node) {
+// AnimBegin is bk_anim_start.
+func (ctx *Context) AnimBegin(n *Node) {
 	if ctx == nil || !animationsOn.Load() {
 		n.Anim = animTarget(n)
 		return
@@ -92,7 +92,7 @@ func (ctx *Context) animStep() {
 			n.Anim = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
 		}
 		stale(n)      // its size follows `anim`
-		invalidate(n) // its pixels follow it, even when its rect stays
+		Invalidate(n) // its pixels follow it, even when its rect stays
 		if n.Anim == target {
 			last := len(ctx.Anim) - 1
 			ctx.Anim[i] = ctx.Anim[last]

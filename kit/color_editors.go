@@ -101,7 +101,7 @@ func rampInit(n *Node) {
 }
 
 func rampChanged(n *Node) {
-	invalidate(n)
+	Invalidate(n)
 	Emit(n, EvChange, nil, float64(rampOf(n).active), 0)
 }
 
@@ -156,7 +156,7 @@ func rampPress(n *Node, e *InputEvent) int {
 	}
 	best := 0
 	for i := 1; i < d.n; i++ {
-		if fAbs(d.pos[i]-pos) < fAbs(d.pos[best]-pos) {
+		if FAbs(d.pos[i]-pos) < FAbs(d.pos[best]-pos) {
 			best = i
 		}
 	}
@@ -214,7 +214,7 @@ func (rd *Renderer) rampDraw(n *Node) {
 			float32(bh), c0, c1, c1, c0)
 	}
 	band := &Node{X: n.X, Y: n.Y, W: n.W, H: bh}
-	rd.outlineRect(band)
+	rd.OutlineRect(band)
 	uu := float32(Unit())
 	var order [rampMax]int
 	rampSorted(d, &order)
@@ -252,16 +252,16 @@ func rampSetNum(n *Node, key string, v float64) bool {
 	switch key {
 	case "interpolation":
 		d.interp = max(0, min(int(v), 3))
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "active":
 		d.active = max(0, min(int(v), max(0, d.n-1)))
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "active_pos":
 		if d.n != 0 {
 			d.pos[d.active] = ClampF(float32(v), 0, 1)
-			invalidate(n)
+			Invalidate(n)
 			return true
 		}
 	case "add":
@@ -293,7 +293,7 @@ func rampColorSet(n *Node, c [4]float32) bool {
 		return false
 	}
 	d.col[d.active] = c
-	invalidate(n)
+	Invalidate(n)
 	return true
 }
 
@@ -324,7 +324,7 @@ func RampSet(n *Node, pos []float32, rgba [][4]float32, count int) {
 		d.col[i] = rgba[i]
 	}
 	d.active = 0
-	invalidate(n)
+	Invalidate(n)
 }
 
 // RampActive is BK_ramp_active.
@@ -437,7 +437,7 @@ func curveToPx(n *Node, x, y float32) (sx, sy float32) {
 }
 
 func curveChanged(n *Node) {
-	invalidate(n)
+	Invalidate(n)
 	Emit(n, EvChange, nil, float64(curveOf(n).channel), 0)
 }
 
@@ -458,7 +458,7 @@ func curvePress(n *Node, e *InputEvent) int {
 		fx := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
 		fy := ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		_, cy := curveToPx(n, fx, curveEval(d, ch, fx))
-		onCurve := fAbs(cy-float32(e.Y)) < 0.5*float32(Unit())
+		onCurve := FAbs(cy-float32(e.Y)) < 0.5*float32(Unit())
 		if (onCurve || EvCtrl(e)) && d.npts[ch] < curveMaxPts {
 			// click the curve (or Ctrl+click anywhere) adds a point
 			near = d.npts[ch]
@@ -474,7 +474,7 @@ func curvePress(n *Node, e *InputEvent) int {
 	}
 	d.selected = near
 	d.drag = near
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 
@@ -581,7 +581,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 	}
 	ch := d.channel
 	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
-	pointSize := max(2*Px(), min(6*settingsNow().scale, 20))
+	pointSize := max(2*Px(), min(6*Scale(), 20))
 	pt := RGBA(wc.Text)
 	ptSel := RGBA(wc.TextSel)
 	pt[3] = 1
@@ -605,12 +605,12 @@ func curveSetNum(n *Node, key string, v float64) bool {
 	switch key {
 	case "channels":
 		d.nchannels = max(1, min(int(v), 4))
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "channel":
 		d.channel = max(0, min(int(v), d.nchannels-1))
 		d.selected = -1
-		invalidate(n)
+		Invalidate(n)
 		return true
 	case "remove_selected":
 		curveRemoveSelected(n)
@@ -651,7 +651,7 @@ func CurveSet(n *Node, ch int, xy [][2]float32, count int) {
 	d.npts[ch] = max(0, min(count, curveMaxPts))
 	copy(d.pts[ch][:d.npts[ch]], xy)
 	d.selected = -1
-	invalidate(n)
+	Invalidate(n)
 }
 
 // CurveEvaluate is BK_curve_evaluate.
@@ -690,7 +690,7 @@ func normalAim(n *Node, e *InputEvent) int {
 		ny /= d
 	}
 	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
-	invalidate(n)
+	Invalidate(n)
 	Emit(n, EvChange, nil, 0, 0)
 	return 1
 }
@@ -748,7 +748,7 @@ func HistogramSet(n *Node, bins []float32, count, channels int) {
 	copy(h.bins, bins)
 	h.n = count
 	h.channels = channels
-	invalidate(n)
+	Invalidate(n)
 }
 
 func (rd *Renderer) histMeasure(n *Node) (int, int) {
@@ -794,7 +794,7 @@ func (rd *Renderer) histDraw(n *Node) {
 		}
 	}
 	rd.ClipPop()
-	rd.outlineRect(n)
+	rd.OutlineRect(n)
 }
 
 // outlineRectTheme is outline_rect with an explicit outline color.

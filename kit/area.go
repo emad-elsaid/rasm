@@ -834,8 +834,8 @@ func areaMaxRegionsize(area *areaData, scaleNode *Node, edge int) int {
 // flipped: relayout, BK_EV_RESIZE on it, BK_EV_CHANGE.
 func regionChanged(areaNode *Node, regionNode *Node) {
 	region := regionNode.Rgn
-	relayout(areaNode)
-	invalidate(areaNode)
+	Relayout(areaNode)
+	Invalidate(areaNode)
 	size := region.SizeY
 	if region.Alignment == RgnAlignLeft || region.Alignment == RgnAlignRight {
 		size = region.SizeX

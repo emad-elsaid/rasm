@@ -806,7 +806,7 @@ func fbListSee(n *Node, i int) {
 		n.Scroll = y + l.itemH - vh
 	}
 	n.Scroll = ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
-	invalidate(n)
+	Invalidate(n)
 }
 
 // fbSyncFilename is sync_filename: the name field follows the last
@@ -906,7 +906,7 @@ func fbPressScroller(n *Node, l *fbLayout, e *InputEvent) int {
 	}
 	n.DragMode = 1
 	n.DragOrig = float64(n.Scroll)
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 
@@ -941,7 +941,7 @@ func fbListPress(n *Node, e *InputEvent) int {
 	fbSelectNone(f) // empty space deselects
 	f.active = -1
 	fbUpdateExec(f)
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 
@@ -970,13 +970,13 @@ func fbListDrag(n *Node, e *InputEvent) int {
 	}
 	n.Scroll = ClampI(int(n.DragOrig+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
 		fbMaxScroll(n, &l))
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 
 func fbListRelease(n *Node, e *InputEvent) int {
 	n.DragMode = 0
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 
@@ -1040,7 +1040,7 @@ func fbListWheel(n *Node, e *InputEvent) int {
 		return 0
 	}
 	n.Scroll = ns
-	invalidate(n) // first, so the hover rows below merge into it
+	Invalidate(n) // first, so the hover rows below merge into it
 	fbListMove(n, e)
 	return 1
 }
@@ -1060,7 +1060,7 @@ func fbListFinishEdit(n *Node, confirm bool) {
 	if confirm && n.Edit != nil && n.Edit.Text != "" {
 		fbRename(f, i, n.Edit.Text)
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 func fbListCursorAt(n *Node, x, y int) int {
@@ -1095,7 +1095,7 @@ func fbListSetView(n *Node, axis, first int) {
 	l := RendererOf(n).fbListLayout(n)
 	if axis == 0 {
 		n.Scroll = ClampI(first*l.itemH, 0, fbMaxScroll(n, &l))
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 

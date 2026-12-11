@@ -273,8 +273,8 @@ func eventText(n *Node, index int) string {
 		return ""
 	}
 	if n != nil && n.Class.Has(CapTree) {
-		if it := TreeRow(n, index); it != nil {
-			return it.Label()
+		if TreeRowText != nil {
+			return TreeRowText(n, index)
 		}
 		return ""
 	}
@@ -333,3 +333,6 @@ func wheelParts(ref any) (mods, button, phase, lx, ly int) {
 	}
 	return get(0), get(1), get(2), get(3), get(4)
 }
+
+// TreeRowText is the label of a tree row; the tree feature installs it.
+var TreeRowText func(n *Node, row int) string

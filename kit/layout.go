@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// naturalW is the width of Natural.
-func naturalW(n *Node, rd *Renderer) int {
+// NaturalW is the width of Natural.
+func NaturalW(n *Node, rd *Renderer) int {
 	w, _ := Natural(n, rd)
 	return w
 }

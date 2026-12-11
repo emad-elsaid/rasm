@@ -156,8 +156,8 @@ func TestAreaHeaderLayout(t *testing.T) {
 	w1, _ := Natural(b1, testRD)
 	w2, _ := Natural(b2, testRD)
 	require.Equal(t, IRound(8*settingsNow().scale)*2+w1+w2+2*gap, w)
-	require.Equal(t, headerH(), hh)
-	require.Equal(t, IRound(26*settingsNow().scale), headerH())
+	require.Equal(t, HeaderH(), hh)
+	require.Equal(t, IRound(26*settingsNow().scale), HeaderH())
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	testRD.areaheaderArrange(h)

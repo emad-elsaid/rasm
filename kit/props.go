@@ -24,7 +24,7 @@ func (n *Node) SetIconOn(id int)          { SetPropNum(n, "icon_on", float64(id)
 
 // Numbers and factors.
 func (n *Node) SetWeight(w float32)    { SetPropNum(n, "weight", float64(w)) }
-func (n *Node) SetFill(on bool)        { SetPropNum(n, "fill", btof(on)) }
+func (n *Node) SetFill(on bool)        { SetPropNum(n, "fill", Btof(on)) }
 func (n *Node) SetFactor(f float64)    { SetPropNum(n, "factor", f) }
 func (n *Node) SetMin(v float64)       { SetPropNum(n, "min", v) }
 func (n *Node) SetMax(v float64)       { SetPropNum(n, "max", v) }
@@ -45,32 +45,32 @@ func (n *Node) SetFontScale(s float32) { SetPropNum(n, "font_scale", float64(s))
 func (n *Node) SetRadius(r float32)    { SetPropNum(n, "radius", float64(r)) }
 func (n *Node) SetSelMode(m int)       { SetPropNum(n, "selmode", float64(m)) }
 func (n *Node) SetCursor(c int)        { SetPropNum(n, "cursor", float64(c)) }
-func (n *Node) SetAlpha(on bool)       { SetPropNum(n, "alpha", btof(on)) }
+func (n *Node) SetAlpha(on bool)       { SetPropNum(n, "alpha", Btof(on)) }
 
 // Flags.
-func (n *Node) SetVisible(on bool)       { SetPropNum(n, "visible", btof(on)) }
-func (n *Node) SetEnabled(on bool)       { SetPropNum(n, "enabled", btof(on)) }
-func (n *Node) SetAlign(on bool)         { SetPropNum(n, "align", btof(on)) }
-func (n *Node) SetEmboss(on bool)        { SetPropNum(n, "emboss", btof(on)) }
-func (n *Node) SetVertical(on bool)      { SetPropNum(n, "vertical", btof(on)) }
-func (n *Node) SetIconOnly(on bool)      { SetPropNum(n, "icon_only", btof(on)) }
-func (n *Node) SetCollapsed(on bool)     { SetPropNum(n, "collapsed", btof(on)) }
-func (n *Node) SetInteger(on bool)       { SetPropNum(n, "integer", btof(on)) }
-func (n *Node) SetPinned(on bool)        { SetPropNum(n, "pinned", btof(on)) }
-func (n *Node) SetLive(on bool)          { SetPropNum(n, "live", btof(on)) }
-func (n *Node) SetSquare(on bool)        { SetPropNum(n, "square", btof(on)) }
-func (n *Node) SetDirectory(on bool)     { SetPropNum(n, "directory", btof(on)) }
-func (n *Node) SetLine(on bool)          { SetPropNum(n, "line", btof(on)) }
-func (n *Node) SetBold(on bool)          { SetPropNum(n, "bold", btof(on)) }
-func (n *Node) SetEvents(on bool)        { SetPropNum(n, "events", btof(on)) }
-func (n *Node) SetNoPropagate(on bool)   { SetPropNum(n, "nopropagate", btof(on)) }
-func (n *Node) SetViewEvents(on bool)    { SetPropNum(n, "viewevents", btof(on)) }
-func (n *Node) SetNoScrollbar(on bool)   { SetPropNum(n, "noscrollbar", btof(on)) }
-func (n *Node) SetOpaque(on bool)        { SetPropNum(n, "opaque", btof(on)) }
-func (n *Node) SetHTML(on bool)          { SetPropNum(n, "html", btof(on)) }
-func (n *Node) SetBare(on bool)          { SetPropNum(n, "bare", btof(on)) }
-func (n *Node) SetActiveDefault(on bool) { SetPropNum(n, "active_default", btof(on)) }
-func (n *Node) SetSelect(on bool)        { SetPropNum(n, "select", btof(on)) }
+func (n *Node) SetVisible(on bool)       { SetPropNum(n, "visible", Btof(on)) }
+func (n *Node) SetEnabled(on bool)       { SetPropNum(n, "enabled", Btof(on)) }
+func (n *Node) SetAlign(on bool)         { SetPropNum(n, "align", Btof(on)) }
+func (n *Node) SetEmboss(on bool)        { SetPropNum(n, "emboss", Btof(on)) }
+func (n *Node) SetVertical(on bool)      { SetPropNum(n, "vertical", Btof(on)) }
+func (n *Node) SetIconOnly(on bool)      { SetPropNum(n, "icon_only", Btof(on)) }
+func (n *Node) SetCollapsed(on bool)     { SetPropNum(n, "collapsed", Btof(on)) }
+func (n *Node) SetInteger(on bool)       { SetPropNum(n, "integer", Btof(on)) }
+func (n *Node) SetPinned(on bool)        { SetPropNum(n, "pinned", Btof(on)) }
+func (n *Node) SetLive(on bool)          { SetPropNum(n, "live", Btof(on)) }
+func (n *Node) SetSquare(on bool)        { SetPropNum(n, "square", Btof(on)) }
+func (n *Node) SetDirectory(on bool)     { SetPropNum(n, "directory", Btof(on)) }
+func (n *Node) SetLine(on bool)          { SetPropNum(n, "line", Btof(on)) }
+func (n *Node) SetBold(on bool)          { SetPropNum(n, "bold", Btof(on)) }
+func (n *Node) SetEvents(on bool)        { SetPropNum(n, "events", Btof(on)) }
+func (n *Node) SetNoPropagate(on bool)   { SetPropNum(n, "nopropagate", Btof(on)) }
+func (n *Node) SetViewEvents(on bool)    { SetPropNum(n, "viewevents", Btof(on)) }
+func (n *Node) SetNoScrollbar(on bool)   { SetPropNum(n, "noscrollbar", Btof(on)) }
+func (n *Node) SetOpaque(on bool)        { SetPropNum(n, "opaque", Btof(on)) }
+func (n *Node) SetHTML(on bool)          { SetPropNum(n, "html", Btof(on)) }
+func (n *Node) SetBare(on bool)          { SetPropNum(n, "bare", Btof(on)) }
+func (n *Node) SetActiveDefault(on bool) { SetPropNum(n, "active_default", Btof(on)) }
+func (n *Node) SetSelect(on bool)        { SetPropNum(n, "select", Btof(on)) }
 
 // Lists.
 func (n *Node) SetItems(v []string)     { SetPropStrs(n, "items", v) }

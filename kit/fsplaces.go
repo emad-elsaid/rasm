@@ -360,7 +360,7 @@ func fbAddRecent(f *fileBrowser, dir string) {
 func fbBookmarkDir(f *fileBrowser) {
 	fbPlaceAdd(f, FBCatBookmarks, f.dir, "", fbSectionIcons[FBCatBookmarks], false)
 	fbSaveBookmarks(f)
-	relayout(f.self)
+	Relayout(f.self)
 	fbInvalidate(f.side)
 }
 
@@ -380,6 +380,6 @@ func fbPlacesRead(f *fileBrowser) {
 
 func fbInvalidate(n *Node) {
 	if n != nil {
-		invalidate(n)
+		Invalidate(n)
 	}
 }

@@ -36,15 +36,12 @@ func Emit(n *Node, kind int, ref any, a, b float64) {
 // Changed is bk_changed: invalidate, the kit hook, then the event with
 // the new value as its payload.
 func Changed(n *Node) {
-	invalidate(n)
+	Invalidate(n)
 	if n.OnChange != nil {
 		n.OnChange(n)
 	}
 	Emit(n, EvChange, nil, n.Value, 0)
 }
-
-// Invalidate marks a node for redraw (bk_invalidate).
-func Invalidate(n *Node) { invalidate(n) }
 
 // NodeHasImage reports whether the node has an image source.
 func NodeHasImage(n *Node) bool { return nodeImageRef(n) != nil }
@@ -190,7 +187,7 @@ func BeginEdit(n *Node, text string, selectAll bool) {
 		ctx.Focus = n
 		ctx.Cursor = -1 // re-evaluate (text cursor)
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 // EditKey is bk_edit_key.
@@ -207,7 +204,7 @@ func EditKey(n *Node, e *InputEvent) int {
 		}
 		EditNext(n, dir) // bk_edit_next
 	}
-	invalidate(n)
+	Invalidate(n)
 	return 1
 }
 

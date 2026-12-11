@@ -272,7 +272,7 @@ func canvasAllDamaged(n *Node) bool {
 
 func canvasDamageAll(n *Node) {
 	canvasOf(n).allDamaged = true
-	invalidate(n)
+	Invalidate(n)
 }
 
 func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
@@ -411,7 +411,7 @@ func CanvasDelete(n *Node, id int) {
 	if id < 0 {
 		d.items = d.items[:0]
 		d.idxValid = false
-		invalidate(n)
+		Invalidate(n)
 		return
 	}
 	for {

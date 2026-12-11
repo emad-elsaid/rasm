@@ -122,7 +122,7 @@ func gn(n *Node) *gnode { return n.Ext.(*gnode) }
 func ed(n *Node) *nodeEdit { return n.Ext.(*nodeEdit) }
 
 // scaleOf is scale_of: screen pixels per graph unit.
-func scaleOf(editor *Node) float32 { return settingsNow().scale * ed(editor).zoom }
+func scaleOf(editor *Node) float32 { return Scale() * ed(editor).zoom }
 
 // sx is a graph x to screen x.
 func sx(editor *Node, gx float32) float32 {
@@ -229,7 +229,7 @@ func ctlParse(s string) (Ctl, bool) {
 	r.Label = clipText(label, 63)
 	if r.Kind != ctlButton && end >= 0 {
 		rest := p[end+1:]
-		r.Value = cAtoi(rest)
+		r.Value = CAtoi(rest)
 		if o := strings.IndexByte(rest, '|'); r.Kind == ctlMenu && o >= 0 {
 			r.Opts = clipText(rest[o+1:], 255)
 		}
@@ -331,7 +331,7 @@ func linksSetEx(editor *Node, links []Link, notify bool) {
 		out[i] = fmt.Sprintf("%d %d %d %d", l.From, l.Out, l.To, l.In)
 	}
 	editor.Items.V = out
-	invalidate(editor)
+	Invalidate(editor)
 	if notify {
 		Emit(editor, EvChange, nil, evLinks, float64(len(links)))
 	}
@@ -462,7 +462,7 @@ func gnodeSetNum(n *Node, key string, v float64) bool {
 		return false
 	}
 	if n.Parent != nil {
-		invalidate(n.Parent)
+		Invalidate(n.Parent)
 	}
 	return true
 }
@@ -477,11 +477,11 @@ func gnodeGetNum(n *Node, key string) (float64, bool) {
 	case "nwidth":
 		return float64(g.width), true
 	case "collapsed":
-		return btof(g.collapsed), true
+		return Btof(g.collapsed), true
 	case "selected":
-		return btof(n.Flags&NFSelected != 0), true
+		return Btof(n.Flags&NFSelected != 0), true
 	case "active":
-		return btof(g.active), true
+		return Btof(g.active), true
 	}
 	return 0, false
 }
@@ -499,7 +499,7 @@ func (rd *Renderer) drawGrid(editor *Node) {
 	px := Px()
 	minPointSize := 2 * px
 	maxPointSize := 1.5 * minPointSize
-	viewLevel := float32(math.Log(float64(nodeDY*settingsNow().scale/zoom))) / float32(math.Log(5))
+	viewLevel := float32(math.Log(float64(nodeDY*Scale()/zoom))) / float32(math.Log(5))
 	largest := int(viewLevel)
 	for levelOffset := 0; levelOffset <= gridSubdivisions; levelOffset++ {
 		level := largest - levelOffset
@@ -540,8 +540,8 @@ func (rd *Renderer) drawGrid(editor *Node) {
 // bezierPoints is calculate_inner_link_bezier_points + evaluation.
 func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	const n = nodeLinkResol * 2
-	distX := fAbs(x0 - x3)
-	distY := fAbs(y0 - y3)
+	distX := FAbs(x0 - x3)
+	distY := FAbs(y0 - y3)
 	slope := float32(0)
 	if distX != 0 {
 		slope = distY / distX
@@ -567,7 +567,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 func (rd *Renderer) drawNoodle(x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 	pts := bezierPoints(x0, y0, x3, y3)
-	linkW := 2.5 * max(settingsNow().scale*zoom, 1)
+	linkW := 2.5 * max(Scale()*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
 	wire := RGBA(rd.Theme.NodeWire)
@@ -591,7 +591,7 @@ func (rd *Renderer) drawSocket(x, y float32, typ string, s float32) {
 	o[3] = 1
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
-	rd.R.Circle(x, y, r+max(1, settingsNow().scale), 0, o)
+	rd.R.Circle(x, y, r+max(1, Scale()), 0, o)
 	rd.R.Circle(x, y, r, 0, c)
 }
 
@@ -687,7 +687,7 @@ func (rd *Renderer) drawNode(editor, node *Node, index int) {
 		Outline: line,
 	}
 	if selected {
-		wb.Pixelsize = 1.5 * settingsNow().scale
+		wb.Pixelsize = 1.5 * Scale()
 	} else {
 		wb.Pixelsize = 1
 	}
@@ -874,7 +874,7 @@ func fieldAt(editor *Node, x, y int) (node, k int, ok bool) {
 		so, _ := sockGet(nd, true, kk)
 		cy := sy(editor, socketY(nd, true, kk))
 		_, linked := inputLinked(editor, i, kk)
-		if so.Value != "" && fAbs(float32(y)-cy) <= float32(nodeDY)*s*0.5 && !linked {
+		if so.Value != "" && FAbs(float32(y)-cy) <= float32(nodeDY)*s*0.5 && !linked {
 			return i, kk, true
 		}
 	}
@@ -896,7 +896,7 @@ func ctlAt(editor *Node, x, y int) (node, k int, ok bool) {
 	}
 	count := ctlCount(nd)
 	for kk := 0; kk < count; kk++ {
-		if fAbs(float32(y)-sy(editor, ctlY(nd, kk))) <= float32(nodeDY)*s*0.5 {
+		if FAbs(float32(y)-sy(editor, ctlY(nd, kk))) <= float32(nodeDY)*s*0.5 {
 			return i, kk, true
 		}
 	}
@@ -913,7 +913,7 @@ func selectNode(editor, node *Node, on bool) {
 		node.Flags &^= NFSelected
 	}
 	if was != on {
-		Emit(node, EvChange, nil, evSelect, btof(on))
+		Emit(node, EvChange, nil, evSelect, Btof(on))
 	}
 }
 
@@ -953,7 +953,7 @@ func raiseNode(editor *Node, index int) {
 // NodeEditorViewAll frames every node (view_all / NODE_OT_view_all).
 func NodeEditorViewAll(editor *Node) {
 	viewAll(editor)
-	invalidate(editor) // NODE_OT_view_all repaints
+	Invalidate(editor) // NODE_OT_view_all repaints
 }
 
 func viewAll(editor *Node) {
@@ -974,8 +974,8 @@ func viewAll(editor *Node) {
 		y1 = max(y1, g.y+nodeHeight(kid))
 	}
 	margin := 2 * float32(Unit())
-	bw := (x1 - x0) * settingsNow().scale
-	bh := (y1 - y0) * settingsNow().scale
+	bw := (x1 - x0) * Scale()
+	bh := (y1 - y0) * Scale()
 	z := min((float32(editor.W)-2*margin)/max(1, bw),
 		(float32(editor.H)-2*margin)/max(1, bh))
 	d.zoom = ClampF(z, 0.09, 1) // space_node_view_flag: don't zoom past 1
@@ -990,7 +990,7 @@ func zoomAt(editor *Node, factor float32, x, y int) {
 	d.zoom = ClampF(d.zoom*factor, 0.09, 2.31) // SpaceNode v2d min/max zoom
 	d.panx = float32(x-editor.X) - gx*scaleOf(editor)
 	d.pany = float32(y-editor.Y) - gy*scaleOf(editor)
-	invalidate(editor)
+	Invalidate(editor)
 }
 
 func segmentsCross(a, b, c, d [2]float32) bool {
@@ -1069,7 +1069,7 @@ func setInputValue(node *Node, k int, v float64) {
 		buf = fmt.Sprintf("i|%s|%s|%.3f", so.Name, so.Type, v)
 	}
 	node.Items.V[so.Item] = buf
-	invalidate(node.Parent)
+	Invalidate(node.Parent)
 	Emit(node, EvChange, nil, evValue, float64(k))
 }
 
@@ -1082,13 +1082,13 @@ func ctlSetValue(node *Node, k, v int) {
 	if c.Kind != ctlButton {
 		var buf string
 		if c.Kind == ctlCheck {
-			buf = fmt.Sprintf("c|%s|%d", c.Label, btoi(v != 0))
+			buf = fmt.Sprintf("c|%s|%d", c.Label, Btoi(v != 0))
 		} else {
 			buf = fmt.Sprintf("d|%s|%d|%s", c.Label, v, c.Opts)
 		}
 		node.Items.V[c.Item] = buf
 	}
-	invalidate(node.Parent)
+	Invalidate(node.Parent)
 	Emit(node, EvChange, nil, evControl, float64(k))
 }
 
@@ -1171,13 +1171,13 @@ func editorPress(editor *Node, e *InputEvent) int {
 			editorLinkGrab(editor, ni, k, input)
 		}
 		d.mode = modeLink
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	if ni, k, ok := ctlAt(editor, e.X, e.Y); ok { // a node's button, checkbox or dropdown
 		d.mode = modeControl
 		d.ctlNode, d.ctlK = editor.Kids[ni], k
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	if ni, k, ok := fieldAt(editor, e.X, e.Y); ok { // a node's number field
@@ -1195,9 +1195,9 @@ func editorPress(editor *Node, e *InputEvent) int {
 		if float32(e.X) < sx(editor, g.x)+1*float32(Unit())*d.zoom &&
 			float32(e.Y) < sy(editor, g.y)+float32(nodeDY)*s {
 			g.collapsed = !g.collapsed
-			Emit(node, EvChange, nil, evCollapse, btof(g.collapsed))
+			Emit(node, EvChange, nil, evCollapse, Btof(g.collapsed))
 			d.mode = modeNone
-			invalidate(editor)
+			Invalidate(editor)
 			return 1
 		}
 		if EvShift(e) {
@@ -1217,7 +1217,7 @@ func editorPress(editor *Node, e *InputEvent) int {
 			kid.DragX0 = float64(gn(kid).x)
 			kid.DragStart = float64(gn(kid).y)
 		}
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	d.mode = modeBox // tweak on empty space: box select; a click deselects
@@ -1283,7 +1283,7 @@ func editorDrag(editor *Node, e *InputEvent) int {
 			d.ncut++
 		}
 	}
-	invalidate(editor)
+	Invalidate(editor)
 	return 1
 }
 
@@ -1344,14 +1344,14 @@ func editorRelease(editor *Node, e *InputEvent) int {
 				} else {
 					v := 0
 					if c.Kind == ctlCheck {
-						v = btoi(!boolValue(c.Value))
+						v = Btoi(!boolValue(c.Value))
 					}
 					ctlSetValue(d.ctlNode, k, v)
 				}
 			}
 		}
 	}
-	invalidate(editor)
+	Invalidate(editor)
 	return 1
 }
 
@@ -1375,7 +1375,7 @@ func editorCancel(editor *Node) {
 		}
 	}
 	d.mode = modeNone
-	invalidate(editor)
+	Invalidate(editor)
 }
 
 func editorWheel(editor *Node, e *InputEvent) int {
@@ -1399,7 +1399,7 @@ func editorWheel(editor *Node, e *InputEvent) int {
 		}
 		zoomAt(editor, f, e.X, e.Y)
 	}
-	invalidate(editor)
+	Invalidate(editor)
 	return 1
 }
 
@@ -1426,22 +1426,22 @@ func editorKey(editor *Node, e *InputEvent) int {
 		for _, kid := range editor.Kids {
 			selectNode(editor, kid, !EvAlt(e))
 		}
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	if KeysymIs(k, "Home") { // NODE_OT_view_all
 		viewAll(editor)
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	if KeysymIs(k, "h") && !EvCtrl(e) { // NODE_OT_hide_toggle
 		for _, kid := range editor.Kids {
 			if kid.Flags&NFSelected != 0 {
 				gn(kid).collapsed = !gn(kid).collapsed
-				Emit(kid, EvChange, nil, evCollapse, btof(gn(kid).collapsed))
+				Emit(kid, EvChange, nil, evCollapse, Btof(gn(kid).collapsed))
 			}
 		}
-		invalidate(editor)
+		Invalidate(editor)
 		return 1
 	}
 	return 0
@@ -1498,7 +1498,7 @@ func editorSetNum(n *Node, key string, v float64) bool {
 	default:
 		return false
 	}
-	invalidate(n)
+	Invalidate(n)
 	return true
 }
 

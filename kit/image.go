@@ -699,15 +699,15 @@ func SetNodeImage(n *Node, rgba []byte, w, h int) {
 	}
 	if len(rgba) == 0 || w <= 0 || h <= 0 {
 		imageRefClear(n)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return
 	}
 	fresh := gpu.FromRGBA(rgba, w, h, 0)
 	if fresh == nil {
 		imageRefClear(n)
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		return
 	}
 	r := nodeImageRef(n)
@@ -720,9 +720,9 @@ func SetNodeImage(n *Node, rgba []byte, w, h int) {
 		r.owned.Rekey()
 	}
 	if resized {
-		relayout(n)
+		Relayout(n)
 	}
-	invalidate(n)
+	Invalidate(n)
 }
 
 // SetNodeImBuf is BK_node_set_imbuf: a borrowed buffer.
@@ -735,8 +735,8 @@ func SetNodeImBuf(n *Node, ib *gpu.ImBuf) {
 	} else {
 		n.Image = &imageRef{kind: imageRefBorrowed, borrowed: ib}
 	}
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetNodeImageSource is BK_node_set_image_source.
@@ -753,8 +753,8 @@ func SetNodeImageSource(n *Node, src string, fit int) {
 		}
 	}
 	n.ImageFit = fit
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetNodeImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
@@ -767,7 +767,7 @@ func SetNodeImageFrame(n *Node, frame int) {
 	}
 	if n.ImageFrame != frame {
 		n.ImageFrame = frame
-		invalidate(n)
+		Invalidate(n)
 	}
 }
 

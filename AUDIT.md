@@ -824,3 +824,19 @@ None found. The `-wasm` default-true flag in `cmd/docsexamples/main.go:23-40` is
 - Skipped `kit/screen`: `screen_geom.go`/`screen_layout.go` operate on `*Node`, `areaData`, `screenData`, `Rect` (kernel types), so a package would import kit (cycle).
 - Evaluated widget moves (unexported kernel symbols used / exported defs / defs used by kit root): menus 6/66/9 (`animStart popupPlace relayout invalidate settingsNow`), lists 6/128/2 (`hooks btoi relayout invalidate selection`), color_editors 5/57/1 (`outlineRect fAbs invalidate settingsNow`), nodeedit 10/82/4 (`btof btoi cAtoi fAbs notify(ies) touch settingsNow invalidate`), filelist 7/1123 LOC/18 (`fbInvalidate fbOSPathIsRoot fbOSReadDir headerH invalidate stale`), filebrowser 27/83/16 (`fb*` path/places helpers, `naturalW request`).
 - Follow-up plan: kernel surface is small (~8 exports: `Invalidate`, `Relayout`, `SettingsNow`, `AnimStart`, `PopupPlace`, `Notify`, `Touch`, `Btoi/Btof`, `FAbs`); order: color_editors, lists, menus, nodeedit, then filelist+filebrowser together (shared `fb*` helpers; move `fspaths.go`/`fsplaces.go` first). Each needs forwarders for 57-128 exported names used by `ui/` and `kit/widgets`, which is the real cost.
+
+## Wave 3 status
+
+Step 0 of the feature split: the kernel no longer names menus, lists, file browser, node editor or colour editors, and the exported kernel surface features need is in place. No feature moved yet.
+
+| Kernel -> feature edge | Cut |
+|---|---|
+| `input.go` called `openMenu` -> `OpenMenu` | `ContextMenuOpener` hook (nil-safe), installed by `menus.go` init |
+| `input.go` owned `MenuItem` | `menu_spec.go` (kernel vocabulary, with `MenuSpecCopy/Free/FreeItem`, `SetMenuItems`) |
+| `layout.go`/`views.go` -> `PopupPlace`, `PopupPlacement`, `pieClass` in `menus.go` | `popup_place.go` (kernel); pie opts in via `FullWindowPopup`; `placeable.popupPlace` became exported `Placed.Placement`; `placeNone` is `PlaceNone`, `init` is `Reset` |
+| `events.go` -> `TreeRow` | `TreeRowText` hook, installed by `lists.go` |
+| `ctx.go` `Picker FilePicker` -> `filebrowser.go` | `FBMode`, `FilePicker`, `FilePickerFunc` moved to `file_picker.go` |
+| `shell.go` -> `MenuSpecCopy/Free` | now kernel (`menu_spec.go`) |
+| `color.go`, `popover_panel.go` -> `PopupPlacement` | now kernel (`popup_place.go`) |
+
+Kernel names features use, now exported: `Invalidate`, `Relayout` (package funcs; `Node.Invalidate/Relayout` call them), `Context.AnimBegin`, `Renderer.OutlineRect`, `NaturalW`, `HeaderH`, `Btoi`, `Btof`, `FAbs`, `CAtoi`; `settingsNow().scale` uses the existing `Scale()`. `notify`, `touch`, `stale`, `request` are not used by any feature file, so they stay unexported.

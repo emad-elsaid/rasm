@@ -358,7 +358,7 @@ func (ctx *Context) EndEdit(confirm bool) {
 			f.Class.FinishEdit(f, confirm)
 		}
 		f.Edit = nil // bk_te_free(f->edit); f->edit = NULL
-		invalidate(f)
+		Invalidate(f)
 	}
 }
 
@@ -448,8 +448,8 @@ func nodeInPopup(n *Node) bool {
 	return false
 }
 
-// invalidate is bk_invalidate: what the node's rect shows goes.
-func invalidate(n *Node) {
+// Invalidate is bk_invalidate: what the node's rect shows goes.
+func Invalidate(n *Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
@@ -462,8 +462,8 @@ func invalidateReach(n *Node) {
 	}
 }
 
-// relayout is bk_relayout: measure again and schedule a layout.
-func relayout(n *Node) {
+// Relayout is bk_relayout: measure again and schedule a layout.
+func Relayout(n *Node) {
 	stale(n)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.LayoutDirty = true

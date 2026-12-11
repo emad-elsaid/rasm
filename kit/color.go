@@ -19,9 +19,9 @@ import (
 
 // hsvToRGB is hsv_to_rgb: hue in turns, no wrapping (the C's callers do it).
 func hsvToRGB(h, s, v float32) (r, g, b float32) {
-	nr := fAbs(h*6-3) - 1
-	ng := 2 - fAbs(h*6-2)
-	nb := 2 - fAbs(h*6-4)
+	nr := FAbs(h*6-3) - 1
+	ng := 2 - FAbs(h*6-2)
+	nb := 2 - FAbs(h*6-4)
 	nr = ClampF(nr, 0, 1)
 	nb = ClampF(nb, 0, 1)
 	ng = ClampF(ng, 0, 1)
@@ -42,7 +42,7 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 		minGB = min(g, b)
 	}
 	chroma := r - minGB
-	h = fAbs(k + (g-b)/(6*chroma+1e-20))
+	h = FAbs(k + (g-b)/(6*chroma+1e-20))
 	s = chroma / (r + 1e-20)
 	v = r
 	return h, s, v
@@ -92,7 +92,7 @@ type colorPickerData struct {
 	hex, dropper *Node
 }
 
-func (d *colorPickerData) popupPlace() *PopupPlacement { return &d.place }
+func (d *colorPickerData) Placement() *PopupPlacement { return &d.place }
 
 // colorPickerOf is PICKER(n).
 func colorPickerOf(n *Node) *colorPickerData {
@@ -126,11 +126,11 @@ func pickerSync(picker *Node) {
 	for i := 0; i < 3; i++ {
 		p.sl[i].Label = names[mode][i]
 		p.sl[i].Value = float64(vals[i])
-		invalidate(p.sl[i])
+		Invalidate(p.sl[i])
 	}
 	p.alphaSl.Value = float64(p.alpha)
 	p.hex.Text = "#" + hexByte(rgba[0]) + hexByte(rgba[1]) + hexByte(rgba[2])
-	invalidate(picker)
+	Invalidate(picker)
 }
 
 func hexByte(v float32) string {
@@ -297,7 +297,7 @@ func pickerChild(picker *Node, cls *Class) *Node {
 func newColorPicker(swatch *Node) *Node {
 	n := NewNodeOfClass(colorPickerClass)
 	p := &colorPickerData{}
-	p.place.init()
+	p.place.Reset()
 	p.swatch = swatch
 	p.square = swatch.Flags&NFSquare != 0
 	p.hsv[0], p.hsv[1], p.hsv[2] = rgbToHSV(swatch.Color[0], swatch.Color[1], swatch.Color[2])
@@ -340,8 +340,8 @@ func newColorPicker(swatch *Node) *Node {
 // swatch opens.
 func NewColorPicker(swatch *Node) *Node { return newColorPicker(swatch) }
 
-// cAtoi is atoi: leading spaces and sign, digits until the first other byte.
-func cAtoi(s string) int {
+// CAtoi is atoi: leading spaces and sign, digits until the first other byte.
+func CAtoi(s string) int {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
 		s[i] == '\v' || s[i] == '\f') {
@@ -376,7 +376,7 @@ func PickerPart(picker *Node, name string) *Node {
 	case name == "tabs":
 		return p.tabs
 	case len(name) >= 6 && name[:6] == "slider":
-		i := cAtoi(name[6:])
+		i := CAtoi(name[6:])
 		if i >= 0 && i < 3 {
 			return p.sl[i]
 		}
@@ -467,7 +467,8 @@ func partDrag(n *Node, e *InputEvent) int {
 
 func partPress(n *Node, e *InputEvent) int { return partDrag(n, e) }
 
-func (rd *Renderer) outlineRect(n *Node) {
+// OutlineRect is outline_rect: the node rect with its outline.
+func (rd *Renderer) OutlineRect(n *Node) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
@@ -504,7 +505,7 @@ func (rd *Renderer) hsvSquareDraw(n *Node) {
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		white, hue, black, black)
-	rd.outlineRect(n)
+	rd.OutlineRect(n)
 	rd.hsvCursor(float32(n.X)+p.hsv[1]*float32(n.W),
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }
@@ -522,7 +523,7 @@ func (rd *Renderer) hueStripDraw(n *Node) {
 		x1 := IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
-	rd.outlineRect(n)
+	rd.OutlineRect(n)
 	rd.hsvCursor(float32(n.X)+colorPickerOf(picker).hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5, n)
 }
@@ -537,7 +538,7 @@ func (rd *Renderer) valueStripDraw(n *Node) {
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
-	rd.outlineRect(n)
+	rd.OutlineRect(n)
 	rd.hsvCursor(float32(n.X)+float32(n.W)*0.5,
 		float32(n.Y)+(1-p.hsv[2])*float32(n.H), n)
 }

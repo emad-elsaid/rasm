@@ -5,8 +5,7 @@
 // context_menu, end_press, bk_cancel_press, make_event, hit_all,
 // set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
 // Custom-node events, touch, gestures and the IME are wired here.
-// Menu opening is BK_open_menu plus the dropdown's current item
-// (kit/menus.go), behind the openMenu hook.
+// Menu opening goes through the ContextMenuOpener hook (kit/menus.go).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
@@ -188,11 +187,11 @@ func (ctx *Context) setHover(n *Node) {
 		if old.Class.CanLeave() {
 			old.Class.Leave(old)
 		}
-		invalidate(old)
+		Invalidate(old)
 		rawEvent(old, EvLeave, 0, nil, 1)
 	}
 	if n != nil {
-		invalidate(n)
+		Invalidate(n)
 		rawEvent(n, EvEnter, 0, nil, 1)
 	}
 }
@@ -525,7 +524,7 @@ func (ctx *Context) FocusNode(n *Node) {
 			ctx.EndEdit(true)
 		}
 		ctx.Focus = n
-		invalidate(n)
+		Invalidate(n)
 	case n.Class.Has(CapTextInput), n.Class.Has(CapNumberInput):
 		if n.Class.CanActivate() {
 			n.Class.Activate(n)
@@ -754,7 +753,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	}
 	ctx.Grab = target
 	ctx.Interaction++
-	invalidate(target)
+	Invalidate(target)
 	e := ctx.makeEvent(target, x, y, mods)
 	now := NowSeconds()
 	dblPx := doubleClickPx
@@ -804,7 +803,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	grab = ctx.Grab
 	ctx.Grab = nil
 	if grab != nil {
-		invalidate(grab)
+		Invalidate(grab)
 	}
 	if ctx.Dragging && !cancelled && ctx.PopupIndex(grab) < 0 {
 		// press a menu button, drag onto an item, release to pick
@@ -943,24 +942,13 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			if inPopup {
 				ctx.ClosePopups()
 			}
-			openMenu(ctx, n, items, n.Label, "", x, y)
+			if ContextMenuOpener != nil {
+				ContextMenuOpener(ctx, n, items, n.Label, "", x, y)
+			}
 			return 1
 		}
 	}
 	return 1
-}
-
-// MenuItem is one entry of BKMenuSpec.
-type MenuItem struct {
-	Text     string // "-" is a separator
-	Icon     int
-	Shortcut string
-	Checked  int // -1 none, 0/1 checkbox
-	Enabled  int
-	Ref      any
-	Sub      []MenuItem
-	Fn       func(data any)
-	Data     any
 }
 
 const maxContextItems = 16 // BKMenuSpec items[16]
@@ -979,12 +967,8 @@ func collectContextItems(n *Node) []MenuItem {
 	return items
 }
 
-// openMenu is BK_open_menu plus bk_menu_new's current item (the C's
-// dropdown calls bk_menu_new directly). The variable stays a hook so
-// tests and hosts can intercept it; the default is the real menu.
-var openMenu = func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int) {
-	OpenMenu(ctx, owner, items, title, current, x, y)
-}
+// ContextMenuOpener opens a menu (BK_open_menu); the menus feature installs it.
+var ContextMenuOpener func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int)
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {

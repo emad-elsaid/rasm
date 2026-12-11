@@ -161,7 +161,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 	default:
 		return 0
 	}
-	invalidate(f)
+	Invalidate(f)
 	return 1
 }
 
@@ -241,7 +241,7 @@ func (ctx *Context) ImeState(state *ImeState) int {
 	s := ImeState{}
 	if c != nil {
 		s.Enabled = 1
-		s.Restart = btoi(f != ctx.ime.node)
+		s.Restart = Btoi(f != ctx.ime.node)
 		// before the first draw of a field: just below it
 		if c.CandValid {
 			s.X, s.Y = c.CandX, c.CandY
@@ -267,7 +267,7 @@ func (ctx *Context) ImeState(state *ImeState) int {
 	ctx.ime.enabled = s.Enabled
 	ctx.ime.x, ctx.ime.y = s.X, s.Y
 	*state = s
-	return btoi(changed)
+	return Btoi(changed)
 }
 
 // imeCtxState is the C Context's ime struct: what ImeState last reported.

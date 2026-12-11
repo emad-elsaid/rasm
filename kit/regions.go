@@ -220,8 +220,8 @@ func sidebarPress(n *Node, e *InputEvent) int {
 	i := RendererOf(n).sidebarTabAt(n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
 		n.Current = i
-		relayout(n)
-		invalidate(n)
+		Relayout(n)
+		Invalidate(n)
 		Emit(n, EvChange, nil, float64(i), 0)
 	}
 	if i >= 0 {
@@ -241,8 +241,8 @@ func sidebarWheel(n *Node, e *InputEvent) int {
 		d = count - 1
 	}
 	n.Current = (n.Current + d) % count
-	relayout(n)
-	invalidate(n)
+	Relayout(n)
+	Invalidate(n)
 	Emit(n, EvChange, nil, float64(n.Current), 0)
 	return 1
 }
@@ -300,7 +300,8 @@ var sidebarClass *Class
 // -- area header (ED_region_header_layout) ----------------------------
 
 // headerH is HEADERY: 20 + HEADER_PADDING_Y (6), scaled.
-func headerH() int { return IRound(26 * settingsNow().scale) }
+// HeaderH is the scaled header band height.
+func HeaderH() int { return IRound(26 * settingsNow().scale) }
 
 func isHeaderSpacer(c *Node) bool {
 	return c.Has(CapSeparator) && c.Weight > 0
@@ -311,11 +312,11 @@ func (rd *Renderer) areaheaderMeasure(n *Node) (int, int) {
 	w := IRound(8*settingsNow().scale) * 2
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
-			cw := naturalW(c, rd)
+			cw := NaturalW(c, rd)
 			w += cw + gap
 		}
 	}
-	return w, headerH()
+	return w, HeaderH()
 }
 
 // areaheaderArrange places items from UI_HEADER_OFFSET, left to right;
@@ -331,7 +332,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			spacers++
 			continue
 		}
-		cw := naturalW(c, rd)
+		cw := NaturalW(c, rd)
 		used += cw + gap
 	}
 	spare := max(0, n.W-2*ofs-used)
@@ -350,7 +351,7 @@ func (rd *Renderer) areaheaderArrange(n *Node) {
 			x += sw
 			continue
 		}
-		cw := naturalW(c, rd)
+		cw := NaturalW(c, rd)
 		Arrange(c, x, y, cw, Unit(), rd)
 		x += cw + gap
 	}

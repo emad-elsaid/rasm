@@ -15,7 +15,7 @@ func currentPage(n *Node) *Node {
 func tabsSelect(n *Node, i int) {
 	if i >= 0 && i < len(n.Kids) && i != n.Current {
 		n.Current = i
-		relayout(n)
+		Relayout(n)
 		Emit(n, EvChange, nil, float64(i), 0)
 	}
 }
@@ -91,7 +91,7 @@ func tabsMove(n *Node, e *InputEvent) int {
 	hot := RendererOf(n).tabsTabAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0
@@ -246,7 +246,7 @@ func sidetabsMove(n *Node, e *InputEvent) int {
 		} else {
 			n.Desc = ""
 		}
-		invalidate(n)
+		Invalidate(n)
 		return 1
 	}
 	return 0

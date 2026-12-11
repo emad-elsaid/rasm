@@ -46,8 +46,8 @@ func screenAreaEdgeFromCursor(screenNode *Node, x, y int) (actedge *scrEdge, sa1
 }
 
 func screenRedraw(screenNode *Node) {
-	relayout(screenNode)
-	invalidate(screenNode)
+	Relayout(screenNode)
+	Invalidate(screenNode)
 }
 
 // -- move area edge (SCREEN_OT_area_move) ------------------------------
@@ -121,7 +121,7 @@ func areaMoveInit(screenNode *Node, x, y int, extend, snap bool) bool {
 	screen.op = opMove
 	screen.fadeAxis = screen.md.dirAxis
 	if ctx := screenNode.Ctx(); ctx != nil {
-		ctx.animStart(screenNode) // AREA_MOVE_LINE_FADEIN
+		ctx.AnimBegin(screenNode) // AREA_MOVE_LINE_FADEIN
 	}
 	return true
 }
@@ -308,7 +308,7 @@ func areaMoveExit(screenNode *Node, changed bool) {
 	screen := screenDataOf(screenNode)
 	screen.op = opNone
 	if ctx := screenNode.Ctx(); ctx != nil {
-		ctx.animStart(screenNode) // AREA_MOVE_LINE_FADEOUT
+		ctx.AnimBegin(screenNode) // AREA_MOVE_LINE_FADEOUT
 	}
 	screenRemoveDoubleScredges(screen)
 	if changed {
@@ -476,7 +476,7 @@ func areaSplitFactor(screenNode *Node, e *InputEvent, ex, ey int) float32 {
 			nearFac = float32(loc-sa1.totrct.Ymin) / float32(sa1.WinY+1)
 		}
 		fracFac := float32(math.Round(float64(fac)*12)) / 12
-		if fAbs(nearFac-fac) < fAbs(fracFac-fac) {
+		if FAbs(nearFac-fac) < FAbs(fracFac-fac) {
 			fac = nearFac
 		} else {
 			fac = fracFac
@@ -1057,7 +1057,7 @@ func areaTouchMenu(screenNode *Node, areaNode *Node, wx, wy int) {
 	items := areaMenuItems(areaNode, nil, true)
 	ctx := screenNode.Ctx()
 	if ctx != nil && len(items) > 0 {
-		openMenu(ctx, areaNode, items, "Area Options", "", wx, wy)
+		ContextMenuOpener(ctx, areaNode, items, "Area Options", "", wx, wy)
 	}
 }
 
@@ -1189,7 +1189,7 @@ func areaOpPress(areaNode *Node, e *InputEvent) int {
 	}
 	area.rmd.maxSize = ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
-	invalidate(areaNode)
+	Invalidate(areaNode)
 	return 1
 }
 
@@ -1257,8 +1257,8 @@ func areaOpDrag(areaNode *Node, e *InputEvent) int {
 	if region.Flag&RgnFlagNoUserResize != 0 || info.FixedHeight {
 		*size = area.rmd.origval
 	}
-	relayout(areaNode)
-	invalidate(areaNode)
+	Relayout(areaNode)
+	Invalidate(areaNode)
 	return 1
 }
 
@@ -1287,7 +1287,7 @@ func areaOpCancel(areaNode *Node) {
 	if area.rmd.active {
 		// region_scale_modal on Escape: the operator ends where the region is
 		area.rmd.active = false
-		invalidate(areaNode)
+		Invalidate(areaNode)
 	}
 }
 

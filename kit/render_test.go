@@ -143,7 +143,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	// animations off: the target applies at once
 	SetAnimations(false)
 	n.Flags |= NFCollapsed
-	ctx.animStart(n)
+	ctx.AnimBegin(n)
 	require.InDelta(t, 0.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
 
@@ -151,7 +151,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	SetAnimations(true)
 	n.Flags &^= NFCollapsed
 	n.Anim = 0
-	ctx.animStart(n)
+	ctx.AnimBegin(n)
 	require.True(t, ctx.Animating())
 	ctx.AnimStart[0] = NowSeconds() - 1 // the ease is done
 	ctx.animStep()
@@ -161,7 +161,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	// reversing a running animation restarts from where it is
 	n.Anim = 0.4
 	n.Flags |= NFCollapsed // target 0
-	ctx.animStart(n)
+	ctx.AnimBegin(n)
 	require.Len(t, ctx.Anim, 1)
 	require.InDelta(t, 0.4, float64(ctx.AnimFrom[0]), 1e-6)
 
@@ -171,7 +171,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	oldAnimTime := n.Class.AnimTime
 	n.Class.AnimTime = 1.0
 	defer func() { n.Class.AnimTime = oldAnimTime }()
-	ctx.animStart(n)
+	ctx.AnimBegin(n)
 	ctx.AnimStart[0] = NowSeconds() - 0.5
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
