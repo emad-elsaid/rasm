@@ -726,3 +726,13 @@ func TestGlyphAtlasChurn(t *testing.T) {
 	require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
 	require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
 }
+
+func TestCompactTexturesSkipsNegativeAtlasSlot(t *testing.T) {
+	b := &Backend{
+		textures:   []*texture{nil, {}},
+		atlasPages: []vkAtlasPage{{slot: -1}, {slot: 1}},
+	}
+	b.compactTextures()
+	require.Equal(t, -1, b.atlasPages[0].slot, "a page without a texture keeps -1")
+	require.Equal(t, 0, b.atlasPages[1].slot, "a live page follows its texture remap")
+}
