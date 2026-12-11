@@ -62,6 +62,20 @@ CG-S1 (`imbuf.go`, `text.go`, `raster.go`, `stream.go`), BK-S1/S2 (`vulkan/backe
 
 BK-G1 no EGL context-loss mapping or `glGetError` checks, BK-G3 `mediump` in the fragment shader, BK-G4 GL thread-lock contract, KB-G1 Windows path semantics compile silently on POSIX (needs build tag), KB-G3, KH-G2 no X11 PRIMARY selection (parity gap), KH-X1 silent `Warp`/`SetProgress` no-ops. Deferred per ARCHITECTURE.md and not re-audited: Win32/Cocoa/Android hosts, EXR/AVIF/JXL decoding, video/audio decode.
 
+## Resolution status (2026-12-11)
+
+Fixed in four commits on the working branch: all P0 bugs, the P1 bugs except the items below, P2 backend shared package, `kit/anim`, `kit/theme` (data only), `kit/icons`, core to kit moves, P3 file splits (except `raster.go`, `stream.go`, `window_wasm.go`), P4 dead code, duplication, test and docs cleanup.
+
+Deliberately not done, for a follow-up agent:
+- KB-B4 image decode outside the cache lock (risky restructure; 256 MiB read cap is in).
+- KH-B5 drain queued Wayland closures and close their fds on shutdown (needs an fd-carrying message type).
+- KH-X2 inline `HostCandidates`/`Available` (exported API).
+- KB-B7 delete confirmation, KB-B6 no-replace rename.
+- CG-X2 `gpu.Presenter`/`Backend` single implementer (exported API).
+- UT-D3 collapsing `docs/examples/tour-*` (docs reference them by name).
+- `docs/public/examples/file-browser.png` regenerates differently from the committed one (nondeterministic render or stale asset).
+- Package split remainder: `kit/screen`, media/image cache, widget set move, rest of theme. See the Wave 2 status below for blockers and the plan.
+
 ## Not covered or only lightly covered
 
 `gpu/raster.go`, `gpu/stream.go` and `gpu/text.go` were grepped, not read. `kit` `screen*`, `nodeedit`, `lists`, `menus`, `color*`, `icons*` got grep-level triage only (no TODO/panic hits). Most `cmd/` and `docs/examples` findings are judged from headers and sizes. A line-by-line pass over those is the obvious next audit.
@@ -804,4 +818,9 @@ None found. The `-wasm` default-true flag in `cmd/docsexamples/main.go:23-40` is
 
 - Done: `kit/anim` (pure animation math, `noanim` tag inside it; Node glue and forwarders in `kit/anim_node*.go`, `kit/anim_api.go`), `kit/theme` (Theme/WCol structs + presets), recent-search state and `TextUndo` moved from `core` to `kit`.
 - Skipped: `theme_custom.go`, `theme_json.go` and the rest of `theme.go` stay in `kit`. They hold the active-theme/settings atomics and call `MeasureReset`, `SetFont*`, `snapshotContexts` and `Context.Theme`; moving them needs an import cycle or exporting kernel internals.
-- `kit/host/x11` live tests currently fail on this machine at HEAD too ("window did not become viewable"); environmental.
+- Live host tests were flaky for two real reasons, both fixed: Wayland string requests used the vendored padded length (KWin rejects it) plus a double offer destroy; the Wayland and X11 test binaries ran in parallel on one screen (now serialized by `kit/host/internal/livelock`) and the GL resize readback was not polled.
+- Wave 2b done: `kit/icons` (SVG registry, rasterizer+cache, vector tables, name lookups, tints; ~1.5k LOC data+logic). `kit/icons.go` keeps Renderer drawing plus `IconImage/IconTint/IconsLookup/IconID/IconCount/IconList*/IconName` forwarders.
+- Skipped `kit/media`+image cache: `Video.videoSize` needs the `ImageInfo` cache, and the image cache (`image.go`) records per-`Context` waiters (`imageNoteWaiter`, `imageDamageWaiters`, `imageForgetContext`) and draws through `Node`/`Renderer`; moving needs a waiter callback seam plus ~45 `Video*/Sound*` forwarders.
+- Skipped `kit/screen`: `screen_geom.go`/`screen_layout.go` operate on `*Node`, `areaData`, `screenData`, `Rect` (kernel types), so a package would import kit (cycle).
+- Evaluated widget moves (unexported kernel symbols used / exported defs / defs used by kit root): menus 6/66/9 (`animStart popupPlace relayout invalidate settingsNow`), lists 6/128/2 (`hooks btoi relayout invalidate selection`), color_editors 5/57/1 (`outlineRect fAbs invalidate settingsNow`), nodeedit 10/82/4 (`btof btoi cAtoi fAbs notify(ies) touch settingsNow invalidate`), filelist 7/1123 LOC/18 (`fbInvalidate fbOSPathIsRoot fbOSReadDir headerH invalidate stale`), filebrowser 27/83/16 (`fb*` path/places helpers, `naturalW request`).
+- Follow-up plan: kernel surface is small (~8 exports: `Invalidate`, `Relayout`, `SettingsNow`, `AnimStart`, `PopupPlace`, `Notify`, `Touch`, `Btoi/Btof`, `FAbs`); order: color_editors, lists, menus, nodeedit, then filelist+filebrowser together (shared `fb*` helpers; move `fspaths.go`/`fsplaces.go` first). Each needs forwarders for 57-128 exported names used by `ui/` and `kit/widgets`, which is the real cost.

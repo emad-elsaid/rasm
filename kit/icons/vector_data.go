@@ -1,28 +1,28 @@
 // BUI's vector icon tables, generated from ../BUI kit/intern/kit_icons_data.c.
 // SPDX-License-Identifier: GPL-2.0-or-later
-package kit
+package icons
 
 const (
-	IconLine = iota
-	IconPoly
-	IconDisc
-	IconRing
-	IconRect
-	IconFrame
-	IconBox
+	Line = iota
+	Poly
+	Disc
+	Ring
+	Rect
+	Frame
+	Box
 )
 
-type iconOp struct {
-	op        uint8
-	colorMode uint8
-	k         float32
-	rgba      [4]float32
-	a         [6]float32
-	ptsOffset int
-	npts      int
+type Op struct {
+	Kind      uint8
+	ColorMode uint8
+	K         float32
+	RGBA      [4]float32
+	A         [6]float32
+	PtsOffset int
+	NPts      int
 }
 
-type iconDef struct {
+type def struct {
 	name    string
 	first   int
 	count   int
@@ -30,7 +30,7 @@ type iconDef struct {
 	tint    [4]float32
 }
 
-var iconOps = []iconOp{
+var ops = []Op{
 	{0, 0, 1.0, [4]float32{0.0, 0.0, 0.0, 0.0}, [6]float32{0.5, 0.18, 0.5, 0.82, 1.2, 0.0}, 0, 0},
 	{0, 0, 1.0, [4]float32{0.0, 0.0, 0.0, 0.0}, [6]float32{0.18, 0.5, 0.82, 0.5, 1.2, 0.0}, 0, 0},
 	{0, 0, 1.0, [4]float32{0.0, 0.0, 0.0, 0.0}, [6]float32{0.8, 0.14, 0.42, 0.56, 1.6, 0.0}, 0, 0},
@@ -389,7 +389,7 @@ var iconOps = []iconOp{
 	{0, 0, 1.0, [4]float32{0.0, 0.0, 0.0, 0.0}, [6]float32{0.32, 0.43, 0.54, 0.43, 1.0, 0.0}, 102, 0},
 }
 
-var iconPts = [][2]float32{
+var pts = [][2]float32{
 	{0.42, 0.5},
 	{0.5, 0.6},
 	{0.3, 0.86},
@@ -494,7 +494,7 @@ var iconPts = [][2]float32{
 	{0.62, 0.5},
 }
 
-var iconDefs = []iconDef{
+var defs = []def{
 	{"", 0, 0, false, [4]float32{0.0, 0.0, 0.0, 0.0}},
 	{"ADD", 0, 2, false, [4]float32{0.0, 0.0, 0.0, 0.0}},
 	{"BRUSH_DATA", 2, 2, false, [4]float32{0.0, 0.0, 0.0, 0.0}},

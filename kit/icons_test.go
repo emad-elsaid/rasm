@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,7 +21,7 @@ func TestIconLookup(t *testing.T) {
 	require.Zero(t, IconsLookup("NO_SUCH_ICON"))
 
 	// every listed name maps back to its own index
-	require.Equal(t, 781, len(svgIcons))
+	require.Equal(t, 781, icons.SVGCount())
 	require.Equal(t, 787, IconListCount())
 	for i := 0; i < IconListCount(); i++ {
 		name := IconListName(i)
