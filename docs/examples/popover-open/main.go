@@ -23,5 +23,5 @@ func main() {
 	app.Ctx.Press(x, y, 0)
 	app.Ctx.Release(x, y, 0)
 	// #endregion popover-open
-	example.Save(app, "popover-open", 520, 260)
+	example.Run(app, "popover-open", 520, 260)
 }
