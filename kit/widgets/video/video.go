@@ -195,5 +195,4 @@ func (videoBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return videoKey(
 var videoClass = kit.NewClass(videoBehaviour{}, kit.ClassMeta{
 	A11yRole: kit.RoleVideo,
 	Flags:    kit.ClsInteractive,
-	Caps:     kit.CapMediaSource,
 })

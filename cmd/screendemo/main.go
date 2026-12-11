@@ -82,12 +82,12 @@ func buildScene() *scene {
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
 	s.footer = demoutil.Label("Status: ready")
-	kit.RegionSetName(s.footer, "footer")
-	kit.RegionSetSide(s.footer, "bottom")
+	screen.RegionSetName(s.footer, "footer")
+	screen.RegionSetSide(s.footer, "bottom")
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
-	kit.RegionSetHidden(s.footer, true)
+	screen.RegionSetHidden(s.footer, true)
 	s.mainL = demoutil.Label("3D Viewport")
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
@@ -240,7 +240,7 @@ func main() {
 
 // shortLayout is the screen's saved layout, trimmed for the log.
 func shortLayout(s *scene) string {
-	l := kit.ScreenLayout(s.screen)
+	l := screen.ScreenLayout(s.screen)
 	if len(l) > 240 {
 		return l[:240] + "..."
 	}

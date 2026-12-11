@@ -48,10 +48,10 @@ func NumberDisplay(n *kit.Node) string {
 
 // isNumber is is_number.
 func isNumber(n *kit.Node) bool {
-	return n.Class.Has(kit.CapNumberInput) || n.Class.Has(kit.CapSliderInput)
+	return n.Class == numberClass || n.Class == sliderClass
 }
 
-func isSlider(n *kit.Node) bool { return n.Class.Has(kit.CapSliderInput) }
+func isSlider(n *kit.Node) bool { return n.Class == sliderClass }
 
 // -- value hooks -------------------------------------------------------
 
@@ -133,7 +133,7 @@ func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 			fac = 0.5
 		}
 		t := float64(int64(n.DragStart + (mx-n.DragX0)*fac))
-		t = kit.Snap(n, t, mods)
+		t = Snap(n, t, mods)
 		if t < vmin {
 			n.DragX0 -= (vmin - t) / fac
 			t = vmin
@@ -150,7 +150,7 @@ func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 	if mods&kit.Shift != 0 {
 		fac *= 0.1
 	}
-	t := kit.Snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
+	t := Snap(n, n.DragStart+(mx-n.DragX0)*fac, mods)
 	if t < vmin {
 		n.DragX0 -= (vmin - t) / fac
 		t = vmin
@@ -181,7 +181,7 @@ func sliderDragValue(n *kit.Node, mx float64, mods int) float64 {
 	if n.Flags&kit.NFInteger != 0 {
 		t = math.Round(t)
 	}
-	return kit.Snap(n, t, mods)
+	return Snap(n, t, mods)
 }
 
 // scrubValue is scrub_value: a Shift press or release restarts from here.
@@ -398,7 +398,7 @@ func (numberBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
 	if !e.Dragged && !e.Inside {
 		return 1
 	}
-	if n.Class.Has(kit.CapNumberInput) {
+	if n.Class == numberClass {
 		aw := arrowW(n)
 		if e.Lx < aw {
 			numberStep(n, -1)
@@ -434,7 +434,7 @@ func (numberBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int {
 // numberMove is number_move.
 func (numberBehaviour) Move(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_move port deferred: NFHTML uses this path too
-	if !n.Class.Has(kit.CapNumberInput) {
+	if n.Class != numberClass {
 		return 0
 	}
 	aw := arrowW(n)
@@ -554,11 +554,11 @@ func (sliderBehaviour) ClassName() string { return "slider" }
 var (
 	numberClass = kit.NewClass(numberBehaviour{}, kit.ClassMeta{
 		A11yRole: kit.RoleSpinButton, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
-		Caps: kit.CapNumberInput, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
+		Caps: kit.CapTextInput | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
 	})
 	sliderClass = kit.NewClass(sliderBehaviour{}, kit.ClassMeta{
 		A11yRole: kit.RoleSlider, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
-		Caps: kit.CapSliderInput, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
+		Caps: kit.CapTabStop | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone,
 	})
 )
 
@@ -576,4 +576,57 @@ func (sliderBehaviour) Init(n *kit.Node) {
 func init() {
 	kit.RegisterClass(numberClass)
 	kit.RegisterClass(sliderClass)
+}
+
+// isDegrees is is_degrees.
+func isDegrees(n *kit.Node) bool { return strings.Contains(n.Suffix, "°") }
+
+// snapFloat is snap_float.
+func snapFloat(v, rng float64, small bool) float64 {
+	f := 1.0
+	if small {
+		f = 0.1
+	}
+	if rng < 2.10 {
+		return math.Round(v*10.0/f) * 0.1 * f
+	}
+	if rng < 21.0 {
+		return math.Round(v/f) * f
+	}
+	return math.Round(v*0.1/f) * 10.0 * f
+}
+
+// Snap is snap: Ctrl snaps, Shift makes it finer, the limits never snap.
+func Snap(n *kit.Node, v float64, mods int) float64 {
+	if mods&kit.Ctrl == 0 || v == n.Vmin || v == n.Vmax {
+		return v
+	}
+	small := mods&kit.Shift != 0
+	if n.Flags&kit.NFInteger != 0 {
+		t := int64(v)
+		m := int64(10)
+		if small {
+			m = 100
+		}
+		return float64(m * (t / m))
+	}
+	rng := n.Vmax - n.Vmin
+	if isSlider(n) {
+		// numedit_but_SLI: Shift makes the snap finer by ten
+		if small {
+			if rng < 2.10 {
+				return math.Round(v*100.0) * 0.01
+			}
+			if rng < 21.0 {
+				return math.Round(v*10.0) * 0.1
+			}
+			return math.Round(v)
+		}
+		return snapFloat(v, rng, false)
+	}
+	// too coarse for unbounded floats, but allowed for degrees
+	if rng >= 21.0 && !isDegrees(n) {
+		rng = 20.0
+	}
+	return snapFloat(v, rng, small)
 }

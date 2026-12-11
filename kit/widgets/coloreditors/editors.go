@@ -881,8 +881,7 @@ func init() {
 	})
 	kit.RegisterClass(curveClass)
 	normalClass = kit.NewClass(normalBehaviour{}, kit.ClassMeta{
-		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags, Cursor: kit.CursorCrosshair,
-		Caps: kit.CapSignedColor,
+		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped, Cursor: kit.CursorCrosshair,
 	})
 	kit.RegisterClass(normalClass)
 	histogramClass = kit.NewClass(histogramBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage})

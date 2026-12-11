@@ -1,6 +1,6 @@
 // Box scaling, fit planning, crop and orient.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import "math"
 
@@ -322,4 +322,34 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	ib.Crop[2] = float32(math.Min(cw, float64(ib.X)-float64(ib.Crop[0])))
 	ib.Crop[3] = float32(math.Min(ch, float64(ib.Y)-float64(ib.Crop[1])))
 	return ib
+}
+
+func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+
+// fminf returns the smaller of a and b; when one is NaN, the other (C libm fminf).
+func fminf(a, b float32) float32 {
+	if a < b {
+		return a
+	}
+	if b < a {
+		return b
+	}
+	if a == a { // a is not NaN
+		return a
+	}
+	return b
+}
+
+// fmaxf returns the larger of a and b; when one is NaN, the other (C libm fmaxf).
+func fmaxf(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	if b > a {
+		return b
+	}
+	if a == a { // a is not NaN
+		return a
+	}
+	return b
 }

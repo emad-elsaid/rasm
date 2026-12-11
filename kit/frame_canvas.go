@@ -734,3 +734,6 @@ func (canvasBehaviour) Draw(rd *Renderer, n *Node)    { rd.canvasDraw(n) }
 func (canvasBehaviour) Hit(n *Node, x, y int) *Node   { return canvasHit(n, x, y) }
 
 var canvasClass = NewClass(canvasBehaviour{}, ClassMeta{Caps: CapCanvas})
+
+// CanvasSetHitItems makes each canvas item pickable.
+func CanvasSetHitItems(n *Node, on bool) { SetPropNum(n, "hititems", Btof(on)) }

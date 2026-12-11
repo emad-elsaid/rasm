@@ -1,6 +1,6 @@
 // TGA decode tests: hand-encoded headers, origins, RLE and colormaps.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"encoding/binary"

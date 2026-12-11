@@ -102,7 +102,7 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 		On(n, Handlers{ChangeArgs: func(node *kit.Node, a, b float64) {
 			switch int(a) {
 			case NodeEventMove:
-				x, y := kit.GraphNodePos(node)
+				x, y := nodeedit.GraphNodePos(node)
 				cb(node, "location", [2]float64{x, y})
 			case NodeEventSelect:
 				cb(node, "select", b != 0)
@@ -193,7 +193,7 @@ func GraphNodeLocation(n *kit.Node) [2]float64 {
 	if n == nil {
 		return [2]float64{}
 	}
-	x, y := kit.GraphNodePos(n)
+	x, y := nodeedit.GraphNodePos(n)
 	return [2]float64{x, y}
 }
 
@@ -219,7 +219,7 @@ func SetGraphNodeSelected(n *kit.Node, v bool) {
 
 // GraphNodeCollapsed is Python's Node.collapsed.
 func GraphNodeCollapsed(n *kit.Node) bool {
-	return n != nil && kit.GraphNodeCollapsed(n)
+	return n != nil && nodeedit.GraphNodeCollapsed(n)
 }
 
 // SetGraphNodeCollapsed folds or opens the node.
@@ -529,7 +529,7 @@ func NodeEditorZoom(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
-	return kit.NodeEditorZoom(n)
+	return nodeedit.NodeEditorZoom(n)
 }
 
 // SetNodeEditorZoom sets the canvas zoom.

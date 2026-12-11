@@ -215,10 +215,6 @@ func menuPick(n *kit.Node, row int) {
 		ctx.Emit(owner, kit.EvCall, ref, 0, 0)
 	case owner != nil && owner.Class.CanPopupPick():
 		owner.Class.PopupPick(owner, data)
-	case owner != nil && owner.Class.Has(kit.CapPopupIndex):
-		if idx, ok := data.(int); ok {
-			owner.SetValue(float64(idx)) // enum menu: the item index
-		}
 	}
 }
 

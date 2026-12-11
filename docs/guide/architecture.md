@@ -136,16 +136,15 @@ once. Missing hooks stay cheap `Class.CanX()` checks. `kit.Funcs` and
 ### Capabilities
 
 `ClassMeta.Caps` is a `kit.Capability` bit set that tells the kernel what role a
-class plays without naming it. Bits include `CapTextInput`,
-`CapMultilineInput`, `CapNumberInput`, `CapSliderInput`, `CapHotkeyInput`,
-`CapPopupOwner`, `CapPopupIndex`, `CapBorrowedBody`, `CapTree`, `CapCanvas`,
-`CapScreen`, `CapArea`, `CapAreaHeader`, `CapSidebar`, `CapPanel`, `CapSplit`,
-`CapSeparator`, `CapColumn`, `CapSignedColor`, `CapImageSource`,
-`CapMediaSource` and `CapButtonText`.
+class plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
+`CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
+`CapCanvas`, `CapSplit` and `CapColumn`. Everything else is an optional
+behaviour interface (`PopupPicker`, `RowTexter`, `EventForwarder`, ...) or a
+class flag (`ClsCollapsible`, `ClsUnclamped`).
 
 Class hooks and capability bits answer different questions: `Caps` is what the
 kernel must know before a node exists; the hooks are what the class does. A
-class with `CapButtonText`, for example, is measured from its `Text`; one with
+class with `CapTextInput`, for example, opens an edit on focus; one with
 `CapPopupOwner` opens a popup.
 
 ### Registries

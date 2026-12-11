@@ -32,3 +32,19 @@ func CurveSetChannelCount(n *kit.Node, count int) { kit.SetPropNum(n, "channels"
 
 // CurveRemoveSelected deletes the selected point.
 func CurveRemoveSelected(n *kit.Node) { kit.SetPropNum(n, "remove_selected", 1) }
+
+// RampInterpolation is the band's interpolation mode.
+func RampInterpolation(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return int(kit.GetPropNum(n, "interpolation"))
+}
+
+// CurveChannel is the curve editor's active channel.
+func CurveChannel(n *kit.Node) int {
+	if n == nil {
+		return 0
+	}
+	return int(kit.GetPropNum(n, "channel"))
+}

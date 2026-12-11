@@ -6,7 +6,7 @@ package widgets
 
 import (
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
@@ -507,13 +507,13 @@ func Meter(value float64, o MeterOpts) *kit.Node {
 		n.SetMax(*o.Max)
 	}
 	if o.Low != nil {
-		kit.MeterSetLow(n, *o.Low)
+		meter.MeterSetLow(n, *o.Low)
 	}
 	if o.High != nil {
-		kit.MeterSetHigh(n, *o.High)
+		meter.MeterSetHigh(n, *o.High)
 	}
 	if o.Optimum != nil {
-		kit.MeterSetOptimum(n, *o.Optimum)
+		meter.MeterSetOptimum(n, *o.Optimum)
 	}
 	n.SetValueInitial(value)
 	return n
@@ -534,10 +534,10 @@ func Scrollbar(o ScrollbarOpts) *kit.Node {
 		n.SetVertical(false)
 	}
 	if o.First != 0 {
-		kit.MeterSetFirst(n, o.First)
+		meter.MeterSetFirst(n, o.First)
 	}
 	if o.Last != 0 {
-		kit.MeterSetLast(n, o.Last)
+		meter.MeterSetLast(n, o.Last)
 	}
 	return n
 }

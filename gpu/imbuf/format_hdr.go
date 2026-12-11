@@ -5,7 +5,7 @@
 // sRGB-encoded through a 4096-step table, imb_srgb in imbuf.c).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"bytes"

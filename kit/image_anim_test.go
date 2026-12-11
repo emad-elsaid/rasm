@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,7 +43,7 @@ func writeGIF(t *testing.T) string {
 func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
-	var info gpu.ImageInfo
+	var info imbuf.ImageInfo
 	require.True(t, imageSourceInfo(src, &info))
 	a := imageSourceAnim(src)
 	require.NotNil(t, a, "the GIF opens as an animation")

@@ -21,3 +21,57 @@ func GraphNodeSetSelected(n *kit.Node, on bool) { kit.SetPropNum(n, "selected", 
 
 // NodeEditorSetZoom sets the editor's zoom.
 func NodeEditorSetZoom(n *kit.Node, z float64) { kit.SetPropNum(n, "zoom", z) }
+
+// NodeEditorSetActive marks a graph node active.
+func NodeEditorSetActive(n *kit.Node, on bool) { kit.SetPropNum(n, "active", kit.Btof(on)) }
+
+// NodeEditorSetPan moves the editor's view.
+func NodeEditorSetPan(n *kit.Node, x, y float64) {
+	kit.SetPropNum(n, "panx", x)
+	kit.SetPropNum(n, "pany", y)
+}
+
+// GraphNodePos is a graph node's position.
+func GraphNodePos(n *kit.Node) (x, y float64) {
+	if n == nil {
+		return 0, 0
+	}
+	return kit.GetPropNum(n, "nx"), kit.GetPropNum(n, "ny")
+}
+
+// GraphNodeSelected reports the node's selection.
+func GraphNodeSelected(n *kit.Node) bool {
+	if n == nil {
+		return false
+	}
+	return kit.GetPropNum(n, "selected") != 0
+}
+
+// GraphNodeActive reports the node's active state.
+func GraphNodeActive(n *kit.Node) bool {
+	if n == nil {
+		return false
+	}
+	return kit.GetPropNum(n, "active") != 0
+}
+
+// GraphNodeCollapsed reports the node's collapsed state.
+func GraphNodeCollapsed(n *kit.Node) bool {
+	if n == nil {
+		return false
+	}
+	return kit.GetPropNum(n, "collapsed") != 0
+}
+
+// NodeEditorZoom is the editor's zoom factor.
+func NodeEditorZoom(n *kit.Node) float64 {
+	if n == nil {
+		return 0
+	}
+	return kit.GetPropNum(n, "zoom")
+}
+
+// NodeEditorPan is the editor's pan offset.
+func NodeEditorPan(n *kit.Node) (x, y float64) {
+	return kit.GetPropNum(n, "panx"), kit.GetPropNum(n, "pany")
+}

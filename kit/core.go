@@ -264,6 +264,8 @@ const (
 	ClsPopup       = 1 << 2
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
+	ClsCollapsible = 1 << 5 // hides its content while NFCollapsed
+	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
 // NewNodeOfClass is bk_node_new_cls.

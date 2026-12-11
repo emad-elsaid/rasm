@@ -427,7 +427,7 @@ func SetPropColor(n *Node, key string, c [4]float32) bool {
 	switch key {
 	case "color", "value":
 		v := c
-		if !n.Class.Has(CapSignedColor) { // the C keeps signed components for the normal ball
+		if n.Class.Flags&ClsUnclamped == 0 { // the C keeps signed components for the normal ball
 			for k := range v {
 				v[k] = ClampF(c[k], 0, 1)
 			}
@@ -601,17 +601,6 @@ func regionGetStr(n *Node, key string) (string, bool) {
 		return "", false
 	}
 	return RegionGetStr(n, key)
-}
-
-// AreaScreenOf is the screen an area is on, or nil (set by the screen plugin).
-var AreaScreenOfHook func(area *Node) *Node
-
-// AreaScreenOf returns the area's screen, or nil without the screen plugin.
-func AreaScreenOf(area *Node) *Node {
-	if AreaScreenOfHook == nil {
-		return nil
-	}
-	return AreaScreenOfHook(area)
 }
 
 // SidebarTabsVisible is set by the screen plugin.

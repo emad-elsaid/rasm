@@ -523,7 +523,7 @@ func areaDrawRegionsBack(rd *kit.Renderer, areaNode *kit.Node) {
 	}
 	for _, c := range areaNode.Kids {
 		region := regionOf(c)
-		if c.W <= 0 || c.H <= 0 || c.Class.Has(kit.CapAreaHeader) || c.Class.Has(kit.CapSidebar) {
+		if c.W <= 0 || c.H <= 0 || c.Class == areaheaderClass || c.Class == sidebarClass {
 			continue // hidden, or a region class that draws its own background
 		}
 		if region != nil && region.Overlap {

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
 const (
@@ -45,10 +45,10 @@ type ImageCacheStats struct {
 type imageSource struct {
 	path  string
 	state int // 0 unknown, 1 read, -1 not an image
-	info  gpu.ImageInfo
+	info  imbuf.ImageInfo
 
-	anim        *gpu.Anim // GIF / animated WebP (nil: still)
-	animFrame   *gpu.ImBuf
+	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
+	animFrame   *imbuf.ImBuf
 	animDue     float64 // when the next frame is due
 	animChecked bool
 
@@ -63,13 +63,13 @@ type imageWaiter struct {
 
 type imageKey struct {
 	source string
-	target gpu.ImageFit
+	target imbuf.ImageFit
 }
 
 type imageEntry struct {
 	source string
-	target gpu.ImageFit
-	ib     *gpu.ImBuf
+	target imbuf.ImageFit
+	ib     *imbuf.ImBuf
 	used   uint64
 	bytes  int64
 	prev   *imageEntry
@@ -79,8 +79,8 @@ type imageEntry struct {
 
 type imageRequest struct {
 	entry     *imageEntry
-	target    gpu.ImageFit
-	ib        *gpu.ImBuf
+	target    imbuf.ImageFit
+	ib        *imbuf.ImBuf
 	cancelled bool
 }
 
@@ -126,15 +126,15 @@ func imageSourceGetLocked(src string) *imageSource {
 	return s
 }
 
-func imageSourceInfo(s *imageSource, info *gpu.ImageInfo) bool {
+func imageSourceInfo(s *imageSource, info *imbuf.ImageInfo) bool {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	return imageSourceInfoLocked(s, info)
 }
 
-func imageSourceInfoLocked(s *imageSource, info *gpu.ImageInfo) bool {
+func imageSourceInfoLocked(s *imageSource, info *imbuf.ImageInfo) bool {
 	if s.state == 0 {
-		if i, ok := gpu.ProbeFile(s.path); ok {
+		if i, ok := imbuf.ProbeFile(s.path); ok {
 			s.info = i
 			s.state = 1
 		} else {
@@ -182,24 +182,24 @@ func ImageStats() ImageCacheStats {
 }
 
 // ImageProbeFile is BK_image_probe_file.
-func ImageProbeFile(path string) (gpu.ImageInfo, bool) { return gpu.ProbeFile(path) }
+func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imbuf.ProbeFile(path) }
 
 // ImageInfo is BK_image_info: the source's header, probed once.
-func ImageInfo(src string) (gpu.ImageInfo, bool) {
+func ImageInfo(src string) (imbuf.ImageInfo, bool) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	s := imageSourceGetLocked(src)
 	if s == nil {
-		return gpu.ImageInfo{}, false
+		return imbuf.ImageInfo{}, false
 	}
-	var info gpu.ImageInfo
+	var info imbuf.ImageInfo
 	ok := imageSourceInfoLocked(s, &info)
 	return info, ok
 }
 
 // -- the cache ---------------------------------------------------------
 
-func imageKeyOf(source string, target gpu.ImageFit) imageKey {
+func imageKeyOf(source string, target imbuf.ImageFit) imageKey {
 	return imageKey{source: source, target: target}
 }
 
@@ -256,7 +256,7 @@ func imageEntryFree(e *imageEntry) {
 	imageCache.count--
 }
 
-func imageEntryRekey(e *imageEntry, target gpu.ImageFit) {
+func imageEntryRekey(e *imageEntry, target imbuf.ImageFit) {
 	old := e.target
 	delete(imageCache.entries, imageKeyOf(e.source, old))
 	e.target = target
@@ -285,20 +285,20 @@ func imageReadFile(path string) ([]byte, error) {
 func imageStartRequest(e *imageEntry, priority int) {
 	start := time.Now()
 	data, err := imageReadFile(e.source)
-	var ib *gpu.ImBuf
+	var ib *imbuf.ImBuf
 	target := e.target
 	if err == nil {
-		if target.Fit >= gpu.FitWhole {
+		if target.Fit >= imbuf.FitWhole {
 			want := target
-			want.Fit -= gpu.FitWhole
-			if info, ok := gpu.Probe(data); ok {
-				if whole, ok := gpu.WholeFit(info, want); ok {
+			want.Fit -= imbuf.FitWhole
+			if info, ok := imbuf.Probe(data); ok {
+				if whole, ok := imbuf.WholeFit(info, want); ok {
 					target = whole
-					ib, _ = gpu.DecodeFit(data, target)
+					ib, _ = imbuf.DecodeFit(data, target)
 				}
 			}
 		} else {
-			ib, _ = gpu.DecodeFit(data, target)
+			ib, _ = imbuf.DecodeFit(data, target)
 		}
 	}
 	imageCache.stats.DecodeMS += float64(time.Since(start).Microseconds()) / 1000
@@ -321,7 +321,7 @@ func imageFireNotify() {
 	}
 }
 
-func imageLookupLocked(src string, target gpu.ImageFit, priority int) *imageEntry {
+func imageLookupLocked(src string, target imbuf.ImageFit, priority int) *imageEntry {
 	if src == "" {
 		return nil
 	}
@@ -367,7 +367,7 @@ func ImagePoll() int {
 			continue
 		}
 		if req.ib != nil {
-			if e.target.Fit >= gpu.FitWhole && req.target.Fit < gpu.FitWhole {
+			if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
 				imageEntryRekey(e, req.target)
 			}
 			e.ib = req.ib
@@ -375,7 +375,7 @@ func ImagePoll() int {
 			e.used = imageCache.gen
 			imageCache.stats.Decoded++
 			if s := imageSourceGetLocked(e.source); s.state <= 0 {
-				s.info = gpu.ImageInfo{
+				s.info = imbuf.ImageInfo{
 					Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
 					Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
 				}
@@ -413,31 +413,31 @@ func ImageFrameBegin() {
 }
 
 // ImageCacheWhole is bk_image_cache_whole.
-func ImageCacheWhole(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
+func ImageCacheWhole(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	return imageCacheWholeLocked(src, want)
 }
 
-func imageCacheWholeLocked(src string, want gpu.ImageFit) (gpu.ImageFit, bool) {
+func imageCacheWholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
 	if src == "" {
-		return gpu.ImageFit{}, false
+		return imbuf.ImageFit{}, false
 	}
 	s := imageSourceGetLocked(src)
 	if s.state <= 0 {
 		w := want
-		w.Fit += gpu.FitWhole
+		w.Fit += imbuf.FitWhole
 		return w, true
 	}
-	return gpu.WholeFit(s.info, want)
+	return imbuf.WholeFit(s.info, want)
 }
 
 // ImageCacheGet is bk_image_cache_get. A first call queues the decode and
 // returns nil; ImagePoll hands it to the cache and the next call returns it.
-func ImageCacheGet(src string, target gpu.ImageFit) *gpu.ImBuf {
+func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	imageMu.Lock()
 	e := imageLookupLocked(src, target, imagePriorityVis)
-	var ib *gpu.ImBuf
+	var ib *imbuf.ImBuf
 	if e != nil {
 		ib = e.ib
 	}
@@ -447,7 +447,7 @@ func ImageCacheGet(src string, target gpu.ImageFit) *gpu.ImBuf {
 }
 
 // ImageCacheScaled is bk_image_cache_scaled.
-func ImageCacheScaled(src string, want gpu.ImageFit) (*gpu.ImBuf, bool) {
+func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 	imageMu.Lock()
 	whole, ok := imageCacheWholeLocked(src, want)
 	if !ok {
@@ -455,7 +455,7 @@ func ImageCacheScaled(src string, want gpu.ImageFit) (*gpu.ImBuf, bool) {
 		return nil, false
 	}
 	e := imageLookupLocked(src, whole, imagePriorityVis)
-	var ib *gpu.ImBuf
+	var ib *imbuf.ImBuf
 	if e != nil {
 		ib = e.ib
 	}
@@ -465,7 +465,7 @@ func ImageCacheScaled(src string, want gpu.ImageFit) (*gpu.ImBuf, bool) {
 }
 
 // ImageCachePrefetch is bk_image_cache_prefetch.
-func ImageCachePrefetch(src string, target gpu.ImageFit) {
+func ImageCachePrefetch(src string, target imbuf.ImageFit) {
 	imageMu.Lock()
 	whole, ok := imageCacheWholeLocked(src, target)
 	if !ok {
@@ -478,7 +478,7 @@ func ImageCachePrefetch(src string, target gpu.ImageFit) {
 
 // ImagePrefetch is BK_image_prefetch.
 func ImagePrefetch(src string, w, h, fit int) {
-	t := gpu.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
+	t := imbuf.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
 	ImageCachePrefetch(src, t)
 }
 
@@ -516,13 +516,13 @@ func ImageExit() {
 
 // ImageTick is bk_image_tick's animation step. The synchronous player is
 // driven by the caller (OpenAnim/Next); cached stills have nothing to step.
-func imageSourceAnim(s *imageSource) *gpu.Anim {
+func imageSourceAnim(s *imageSource) *imbuf.Anim {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	return imageSourceAnimLocked(s)
 }
 
-func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
+func imageSourceAnimLocked(s *imageSource) *imbuf.Anim {
 	if s.animChecked {
 		return s.anim
 	}
@@ -532,7 +532,7 @@ func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 		return nil
 	}
 	w, h := max(1, s.info.Width), max(1, s.info.Height)
-	a, err := gpu.OpenAnim(data, w, h)
+	a, err := imbuf.OpenAnim(data, w, h)
 	if err != nil {
 		return nil
 	}
@@ -546,7 +546,7 @@ func imageSourceAnimLocked(s *imageSource) *gpu.Anim {
 
 // imageAnimFrame is the animated source's current frame, if it is an
 // animation. It takes the cache lock because ImageTick writes animFrame.
-func imageAnimFrame(src string) *gpu.ImBuf {
+func imageAnimFrame(src string) *imbuf.ImBuf {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	s := imageSourceGetLocked(src)
@@ -657,8 +657,8 @@ const (
 
 type imageRef struct {
 	kind     int
-	owned    *gpu.ImBuf
-	borrowed *gpu.ImBuf
+	owned    *imbuf.ImBuf
+	borrowed *imbuf.ImBuf
 	source   string
 	video    *Video
 }
@@ -703,7 +703,7 @@ func SetNodeImage(n *Node, rgba []byte, w, h int) {
 		Invalidate(n)
 		return
 	}
-	fresh := gpu.FromRGBA(rgba, w, h, 0)
+	fresh := imbuf.FromRGBA(rgba, w, h, 0)
 	if fresh == nil {
 		imageRefClear(n)
 		Relayout(n)
@@ -726,7 +726,7 @@ func SetNodeImage(n *Node, rgba []byte, w, h int) {
 }
 
 // SetNodeImBuf is BK_node_set_imbuf: a borrowed buffer.
-func SetNodeImBuf(n *Node, ib *gpu.ImBuf) {
+func SetNodeImBuf(n *Node, ib *imbuf.ImBuf) {
 	if n == nil {
 		return
 	}
@@ -802,11 +802,11 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	if r == nil || rd.R == nil || box[2] <= 0 || box[3] <= 0 {
 		return
 	}
-	target := gpu.ImageFit{
+	target := imbuf.ImageFit{
 		Fit: fit, BoxW: max(1, int(box[2]+0.5)), BoxH: max(1, int(box[3]+0.5)),
 		PosX: 0.5, PosY: 0.5, Frame: max(0, frame),
 	}
-	var ib *gpu.ImBuf
+	var ib *imbuf.ImBuf
 	var dst, src [4]float32
 	switch r.kind {
 	case imageRefOwned:
@@ -814,13 +814,13 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		if ib == nil {
 			return
 		}
-		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+		imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
 	case imageRefBorrowed:
 		ib = r.borrowed
 		if ib == nil {
 			return
 		}
-		gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+		imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
 	case imageRefVideo:
 		poster := ""
 		if r.video != nil {
@@ -843,7 +843,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
 			return
 		}
-		gpu.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
+		imbuf.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
 		kx, ky := ib.Crop[2]/float32(ib.SrcX), ib.Crop[3]/float32(ib.SrcY)
 		src[0] = ib.Crop[0] + src[0]*kx
 		src[1] = ib.Crop[1] + src[1]*ky
@@ -853,7 +853,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		if frame == 0 {
 			if anim := imageAnimFrame(r.source); anim != nil {
 				ib = anim
-				gpu.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+				imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
 				break
 			}
 		}
@@ -873,7 +873,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
 			return
 		}
-		gpu.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
+		imbuf.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
 		kx := ib.Crop[2] / float32(ib.SrcX)
 		ky := ib.Crop[3] / float32(ib.SrcY)
 		src[0] = ib.Crop[0] + src[0]*kx

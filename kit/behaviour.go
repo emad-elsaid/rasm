@@ -18,28 +18,15 @@ type Behaviour interface {
 type Capability uint32
 
 const (
-	CapTextInput      Capability = 1 << iota // single-line text entry
+	CapTextInput      Capability = 1 << iota // focus opens its edit; the Tab walk visits it
+	CapTabStop                               // the Tab walk visits it
 	CapMultilineInput                        // multi-line text entry
-	CapNumberInput                           // numeric spin field
-	CapSliderInput                           // numeric slider
-	CapHotkeyInput                           // key-capture field
+	CapNoIme                                 // edits without IME composition
 	CapPopupOwner                            // opens a popup on click
-	CapPopupIndex                            // its popup picks by integer index
 	CapBorrowedBody                          // closing its popup returns the body
-	CapTree                                  // tree rows with toggle columns
 	CapCanvas                                // custom-drawn content
-	CapScreen                                // screen container
-	CapArea                                  // area container
-	CapAreaHeader                            // area header region
-	CapSidebar                               // sidebar region
-	CapPanel                                 // collapsible panel
-	CapSplit                                 // split container
-	CapSeparator                             // separator widget
+	CapSplit                                 // split layout participant
 	CapColumn                                // aligned column container
-	CapSignedColor                           // color components may be signed
-	CapImageSource                           // draws an image source
-	CapMediaSource                           // draws a video source
-	CapButtonText                            // measures its label from Text
 )
 
 // ClassMeta is the non-hook half of a class.
@@ -101,6 +88,8 @@ type KeyUpper interface {
 type Wheeler interface {
 	Wheel(n *Node, e *InputEvent) int
 }
+type RowTexter interface{ RowText(n *Node, row int) string }
+type EventForwarder interface{ ForwardEvent(n *Node) *Node }
 type PopupPicker interface{ PopupPick(n *Node, data any) }
 type ContextItemser interface{ ContextItems(n *Node) []MenuItem }
 type MenuItemOwner interface {
@@ -185,6 +174,8 @@ type hooks struct {
 	keyUp     KeyUpper
 	wheel     Wheeler
 	popup     PopupPicker
+	rowText   RowTexter
+	forward   EventForwarder
 	ctxItems  ContextItemser
 	menuItems MenuItemOwner
 	gesture   Gesturer
@@ -248,6 +239,8 @@ func NewClass(b Behaviour, m ClassMeta) *Class {
 		keyUp:     opt[KeyUpper](b),
 		wheel:     opt[Wheeler](b),
 		popup:     opt[PopupPicker](b),
+		rowText:   opt[RowTexter](b),
+		forward:   opt[EventForwarder](b),
 		ctxItems:  opt[ContextItemser](b),
 		menuItems: opt[MenuItemOwner](b),
 		gesture:   opt[Gesturer](b),

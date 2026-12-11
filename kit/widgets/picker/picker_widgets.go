@@ -648,12 +648,12 @@ var (
 func newPickerClasses() {
 	pickerDropdownClass = kit.NewClass(pickerDropdownBehaviour{}, kit.ClassMeta{
 		Name: "dropdown", A11yRole: kit.RoleComboBox, Flags: kit.ClsInteractive | kit.ClsValue,
-		Caps: kit.CapPopupOwner | kit.CapPopupIndex,
+		Caps: kit.CapPopupOwner,
 	})
 
 	pickerEnumClass = kit.NewClass(pickerEnumBehaviour{}, kit.ClassMeta{
 		Name: "enum", A11yRole: kit.RoleRadioGroup, Flags: kit.ClsInteractive | kit.ClsValue,
-		Caps: kit.CapPopupOwner | kit.CapPopupIndex,
+		Caps: kit.CapPopupOwner,
 	})
 
 	pickerSwatchClass = kit.NewClass(pickerSwatchBehaviour{}, kit.ClassMeta{
@@ -698,3 +698,12 @@ func a11yEnumDo(n *kit.Node, item, action int) int {
 	n.SetValue(float64(item))
 	return 1
 }
+
+func popupPickIndex(n *kit.Node, data any) {
+	if idx, ok := data.(int); ok {
+		n.SetValue(float64(idx)) // enum menu: the item index
+	}
+}
+
+func (pickerDropdownBehaviour) PopupPick(n *kit.Node, data any) { popupPickIndex(n, data) }
+func (pickerEnumBehaviour) PopupPick(n *kit.Node, data any)     { popupPickIndex(n, data) }

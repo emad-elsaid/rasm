@@ -31,9 +31,10 @@ panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})
 ```
 
-Class-specific properties have their own functions (`kit.RegionSetSize`,
-`kit.FBSetDir`, `kit.RampSetActive`, `kit.MeterSetBounds`, …), and typed
-getters mirror them (`kit.FBResultAt`, `kit.GraphNodePos`, `n.TextValue()`).
+Class-specific properties have their own functions in the plugin that owns the
+class (`screen.RegionSetSize`, `filebrowser.FBSetDir`, `coloreditors.RampSetActive`,
+`meter.MeterSetBounds`, …), and typed getters mirror them
+(`filebrowser.FBResultAt`, `nodeedit.GraphNodePos`, `n.TextValue()`).
 
 ## Render headlessly
 
@@ -171,18 +172,18 @@ r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
 `cmd/demo` shows the primitive set: rectangles, circles,
 polygons, gradients, images, text, meshes and the widget base shapes.
 
-Images decode with `gpu.LoadFile` (path) or `gpu.Decode` (bytes), then draw
+Images decode with `imbuf.LoadFile` (path) or `imbuf.Decode` (bytes), then draw
 from the frame's pixmap:
 
 ```go
-ib, err := gpu.LoadFile("scene.png", 800, 600)
+ib, err := imbuf.LoadFile("scene.png", 800, 600)
 if err != nil {
     return // unsupported, corrupt, or unreadable
 }
 r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 ```
 
-`gpu.DecodeFrame` reads one frame of an animation; `gpu.Probe` reads a header
+`imbuf.DecodeFrame` reads one frame of an animation; `imbuf.Probe` reads a header
 without decoding pixels.
 
 ## Use a renderer directly

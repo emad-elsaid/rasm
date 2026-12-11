@@ -34,7 +34,7 @@ type rowOps struct {
 }
 
 func rowOpsOf(n *kit.Node) *rowOps {
-	if n.Class.Has(kit.CapTree) {
+	if n.Class == treeClass {
 		return &gTreeOps
 	}
 	return &gListOps
@@ -1313,13 +1313,11 @@ func TreeRow(n *kit.Node, row int) *TreeItem {
 	return nil
 }
 
-func init() {
-	kit.TreeRowText = func(n *kit.Node, row int) string {
-		if it := TreeRow(n, row); it != nil {
-			return it.Label()
-		}
-		return ""
+func (treeBehaviour) RowText(n *kit.Node, row int) string {
+	if it := TreeRow(n, row); it != nil {
+		return it.Label()
 	}
+	return ""
 }
 
 // TreeRowRect is BK_tree_row_rect.
@@ -1340,7 +1338,7 @@ func NodeClearMarks(n *kit.Node) {
 	if n == nil {
 		return
 	}
-	if n.Class.Has(kit.CapTree) {
+	if n.Class == treeClass {
 		t := treeOf(n)
 		t.rowIcon = nil
 		t.rowIconUsr = nil
@@ -1668,7 +1666,7 @@ var (
 		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
 	})
 	treeClass = kit.NewClass(treeBehaviour{}, kit.ClassMeta{
-		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleTree, Caps: kit.CapTree,
+		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleTree,
 	})
 	gridviewClass = kit.NewClass(gridviewBehaviour{}, kit.ClassMeta{
 		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
@@ -1704,7 +1702,7 @@ func a11yRowItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	if i >= rvVisible(n) || row >= ops.count(n) {
 		return false
 	}
-	if n.Class.Has(kit.CapTree) {
+	if n.Class == treeClass {
 		r.Role = kit.RoleTreeItem
 	} else {
 		r.Role = kit.RoleListBoxOption

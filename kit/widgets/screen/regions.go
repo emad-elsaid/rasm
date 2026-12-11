@@ -133,7 +133,7 @@ func inSidebarActive(c *kit.Node, active string) bool {
 
 // SidebarTabsVisible is bk_sidebar_tabs_visible.
 func SidebarTabsVisible(n *kit.Node) bool {
-	return n.Has(kit.CapSidebar) && sidebarTabsW(n) > 0
+	return n != nil && n.Class == sidebarClass && sidebarTabsW(n) > 0
 }
 
 func sidebarMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
@@ -306,7 +306,7 @@ var sidebarClass *kit.Class
 func HeaderH() int { return kit.IRound(26 * kit.Scale()) }
 
 func isHeaderSpacer(c *kit.Node) bool {
-	return c.Has(kit.CapSeparator) && c.Weight > 0
+	return c.Class == kit.SeparatorClass() && c.Weight > 0
 }
 
 func areaheaderMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
@@ -389,8 +389,8 @@ func (areaheaderBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { areaheaderAr
 func (areaheaderBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { areaheaderDraw(rd, n) }
 
 func init() {
-	sidebarClass = kit.NewClass(sidebarBehaviour{}, kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapSidebar})
-	areaheaderClass = kit.NewClass(areaheaderBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleToolbar, Caps: kit.CapAreaHeader})
+	sidebarClass = kit.NewClass(sidebarBehaviour{}, kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive})
+	areaheaderClass = kit.NewClass(areaheaderBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleToolbar})
 	kit.RegisterClass(sidebarClass)
 	kit.RegisterClass(areaheaderClass)
 }

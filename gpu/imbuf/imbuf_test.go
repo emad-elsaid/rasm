@@ -1,6 +1,6 @@
 // Tests for the ImBuf decode, fit, texture and animation paths.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"bytes"
@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -263,19 +264,20 @@ func TestImBufTexture(t *testing.T) {
 	ib := FromRGBA([]byte{255, 128, 0, 128}, 1, 1, 0)
 	tex := ib.Texture(0)
 	require.NotZero(t, tex)
-	defer TextureFree(tex)
-	w, h, ok := TextureSize(tex)
+	defer gpu.TextureFree(tex)
+	w, h, ok := gpu.TextureSize(tex)
 	require.True(t, ok)
 	require.Equal(t, 1, w)
 	require.Equal(t, 1, h)
-	require.Equal(t, []byte{255, 128, 0, 128}, texGet(tex).rgba)
+	_, _, rgba, _, _ := gpu.TextureData(tex)
+	require.Equal(t, []byte{255, 128, 0, 128}, rgba)
 	require.False(t, ib.TextureUpdate(1, tex))
 	require.True(t, ib.TextureUpdate(0, tex))
 
 	other := FromRGBA([]byte{0, 255, 0, 255, 0, 255, 0, 255}, 2, 1, 0)
 	otherTex := other.Texture(0)
 	require.NotZero(t, otherTex)
-	defer TextureFree(otherTex)
+	defer gpu.TextureFree(otherTex)
 	require.False(t, ib.TextureUpdate(0, otherTex)) // size mismatch
 }
 
@@ -306,14 +308,14 @@ func TestWebPAnimFrameCoordinatesAndFlags(t *testing.T) {
 }
 
 func TestAddFontCopiesItsData(t *testing.T) {
-	data, err := DefaultFont()
+	data, err := gpu.DefaultFont()
 	require.NoError(t, err)
 	buf := append([]byte(nil), data...)
-	require.NoError(t, AddFont("copytest", 0, buf))
+	require.NoError(t, gpu.AddFont("copytest", 0, buf))
 	for i := range buf {
 		buf[i] = 0 // the caller reuses its buffer
 	}
-	run, width := PrepareText("copytest", 0, 16, "Hi")
+	run, width := gpu.PrepareText("copytest", 0, 16, "Hi")
 	require.NotNil(t, run, "the registered face survives the caller's buffer")
 	require.Greater(t, width, float32(0))
 }
@@ -325,27 +327,6 @@ func TestImBufSizeMatchesAllocation(t *testing.T) {
 
 	frames := NewImBuf(2, 2, 2)
 	require.Equal(t, ((96+2*4+15)&^15)+2*2*2*4, frames.Size, "delays join the header")
-}
-
-func TestFontListResolvesFallbacks(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	require.NoError(t, AddFont("FallbackFace", 0, data))
-
-	list := resolveFonts("Inter, FallbackFace", 0)
-	require.Len(t, list, 2, "the list resolves to primary + fallback")
-	require.Equal(t, "FallbackFace", list[1].family)
-
-	slot := openSlot("Inter, FallbackFace", 0, 16)
-	require.NotNil(t, slot)
-	require.Len(t, slot.fallbacks, 1)
-	require.Same(t, slot.primary, slot.faceFor('A'), "the primary has ASCII")
-	// a rune both faces lack still uses the primary's .notdef
-	require.Same(t, slot.primary, slot.faceFor(0x10FFFD))
-
-	run, width := PrepareText("Inter, FallbackFace", 0, 16, "Hello")
-	require.NotNil(t, run)
-	require.Greater(t, width, float32(0))
 }
 
 func TestScaledGIFKeepsLoops(t *testing.T) {

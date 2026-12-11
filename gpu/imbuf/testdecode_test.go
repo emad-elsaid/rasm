@@ -1,7 +1,7 @@
 // Shared helpers for the decoder tests.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"testing"

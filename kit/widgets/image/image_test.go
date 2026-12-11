@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +48,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 
 func TestImageClassMeasure(t *testing.T) {
 	n := kit.NewNode("image")
-	kit.SetNodeImBuf(n, gpu.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
+	kit.SetNodeImBuf(n, imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 	w, h := n.Class.Measure(testRD, n)
 	require.Equal(t, 4, w)
 	require.Equal(t, 3, h)

@@ -163,6 +163,7 @@ Finding IDs: `-B` bug, `-D` duplication, `-X` dead code/tests, `-A` architecture
 #### CG-A3 gpu mixes the raster core with the image codecs and font discovery
 - Severity: Low. Confidence: Med.
 - Location: gpu/imbuf.go (1746 lines), format_*.go, fonts_*.go all inside the raster package.
+- Status: image codecs moved to gpu/imbuf (Wave 5); fonts stay.
 - Problem: gpu/ should be the raster plus text; the ImBuf/codec layer (webp mux, gif, svg, TGA, QOI, HDR, PNM) is a separate concern, so it makes compile and test units large.
 - Fix: later extract an `imbuf` (or gpu/image) package; the Pixmap boundary already exists.
 
@@ -882,3 +883,26 @@ Kernel names exported for the plugin: `JSONValue`, `JSONKind` and `JSONNull/Bool
 Importers retargeted directly: `ui/screen`, `cmd/screendemo`, `docs/examples/{screen,tour-screen}`; `ui/core` blank-imports the plugin (it builds `sidebar`); `builtin` blank-imports it. `ui/importonly_test.go` covers screens. Kernel `events_test.go` area-event test moved with the plugin; `regionSetup` is a kernel test helper.
 
 Stays in kit, why: media/image cache (decode shared by image and video), `theme_custom` (theme runtime shared by every class). No blockers left for screen.
+
+## Wave 5 status
+
+- gpu (CG-A3): `imbuf*.go`, `format_*.go` and their tests (about 4.4k LOC with tests) moved to `gpu/imbuf`. It imports `gpu` only for `Pixmap`/`PixmapFormat` and the texture registry; `gpu` has no reference to it. Importers (`kit/image*.go`, docs) retargeted, no forwarders. Two tiny helpers (`clampi`, `fminf`/`fmaxf`) are duplicated locally.
+- Stays in `gpu`: raster, `Pixmap`, mesh/textures, text, and the Sink/Backend/Presenter/stream contract. `Raster` implements `Sink` and `stream.go` replays raster draw calls into it, so they are mutually recursive and one package.
+- Fonts not split: `fonts_fallback.go` builds `fontSource` and `fonts_index.go` feeds the slot/cache in `text.go`; a `gpu/fonts` package would need `text.go` types, so it would be an import cycle. The font-list test moved from the imbuf tests back to `text_test.go`.
+- Kernel caps (CG-A1): `ClassMeta.Caps` now names kernel mechanisms only.
+
+| Old Cap / typed API | Now |
+|---|---|
+| `CapTextInput`, `CapMultilineInput`, `CapPopupOwner`, `CapBorrowedBody`, `CapCanvas`, `CapSplit`, `CapColumn` | kept (mechanisms) |
+| `CapNumberInput` | `CapTextInput \| CapNoIme`; plugin compares `numberClass` |
+| `CapSliderInput` | `CapTabStop \| CapNoIme`; `Snap`/`snapFloat`/`isDegrees` moved to `kit/widgets/number` |
+| `CapHotkeyInput` | `CapNoIme` |
+| `CapPopupIndex` | `PopupPicker` on dropdown/enum behaviours |
+| `CapTree` + `TreeRowText` var | `RowTexter` interface; lists compares `treeClass` |
+| `CapScreen/Area/AreaHeader/Sidebar/Separator` | plugin class-pointer compares; `AreaScreenOfHook` -> `EventForwarder` on the area behaviour |
+| `CapPanel` | `ClsCollapsible` flag (a11y, collapsed-skip); `panelClass` inside panel.go |
+| `CapSignedColor` | `ClsUnclamped` flag |
+| `CapImageSource`, `CapMediaSource` | deleted (unused) |
+| `CapButtonText` | leaf compares `buttonClass` |
+| `typed_class_props.go` | deleted: screen/area/region -> `widgets/screen/props.go`, meter -> `widgets/meter/props.go`, node editor/graph node -> `widgets/nodeedit/props.go`, ramp/curve -> `widgets/coloreditors/props.go`, `CanvasSetHitItems` -> `frame_canvas.go` (canvas is a kernel class) |
+- Left: `kit.RegionSetNum/GetNum/SetStr/GetStr` and `SidebarTabsVisible` hooks (Wave 3 cuts), `props.go`/`value.go` generic setters.

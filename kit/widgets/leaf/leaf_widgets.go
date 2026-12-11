@@ -42,7 +42,7 @@ func buttonMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 		return iw + kit.Pad(), max(kit.Unit(), ih+kit.Pad()/2)
 	}
 	s := n.Label
-	if n.Has(kit.CapButtonText) {
+	if n.Class == buttonClass {
 		s = n.Text
 	}
 	w := kit.Unit()
@@ -304,7 +304,7 @@ func (decoratorBehaviour) ContextItems(n *kit.Node) []kit.MenuItem { return nil 
 var (
 	progressClass = kit.NewClass(progressBehaviour{}, kit.ClassMeta{Name: "progress", A11yRole: kit.RoleProgress})
 	buttonClass   = kit.NewClass(buttonBehaviour{}, kit.ClassMeta{
-		Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive, Caps: kit.CapButtonText,
+		Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
 	})
 	checkboxClass = kit.NewClass(checkboxBehaviour{}, kit.ClassMeta{
 		Name: "checkbox", A11yRole: kit.RoleCheckbox, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,

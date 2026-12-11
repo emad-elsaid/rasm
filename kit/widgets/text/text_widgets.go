@@ -370,7 +370,7 @@ var (
 	})
 	hotkeyClass = kit.NewClass(hotkeyBehaviour{}, kit.ClassMeta{
 		A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue,
-		Caps: kit.CapHotkeyInput,
+		Caps: kit.CapNoIme,
 	})
 )
 

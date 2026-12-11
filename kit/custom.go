@@ -309,7 +309,7 @@ func customLive(n *Node, ctx *Context) bool {
 		return false
 	}
 	for p := n; p != nil; p = p.Parent {
-		if !p.Visible() || (p.Class.Has(CapPanel) && p != n && p.Flags&NFCollapsed != 0) {
+		if !p.Visible() || (p.Class.Flags&ClsCollapsible != 0 && p != n && p.Flags&NFCollapsed != 0) {
 			return false
 		}
 	}

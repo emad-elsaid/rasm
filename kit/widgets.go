@@ -115,7 +115,7 @@ func (separatorBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
 }
 func (separatorBehaviour) Draw(rd *Renderer, n *Node) { rd.separatorDraw(n) }
 
-var separatorClass = NewClass(separatorBehaviour{}, ClassMeta{Name: "separator", Caps: CapSeparator})
+var separatorClass = NewClass(separatorBehaviour{}, ClassMeta{Name: "separator"})
 
 // boxInit is box_init.
 func boxInit(n *Node) { n.Padding = IRound(0.3 * float32(Unit())) }

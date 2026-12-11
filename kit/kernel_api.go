@@ -8,7 +8,6 @@ package kit
 import (
 	"math"
 	"strconv"
-	"strings"
 
 	"github.com/emad-elsaid/bui-go/core"
 )
@@ -116,59 +115,6 @@ func FormatNumber(n *Node, v float64) string {
 	return strconv.FormatFloat(v, 'f', prec, 64)
 }
 
-// isDegrees is is_degrees.
-func isDegrees(n *Node) bool { return strings.Contains(n.Suffix, "°") }
-
-// snapFloat is snap_float.
-func snapFloat(v, rng float64, small bool) float64 {
-	f := 1.0
-	if small {
-		f = 0.1
-	}
-	if rng < 2.10 {
-		return math.Round(v*10.0/f) * 0.1 * f
-	}
-	if rng < 21.0 {
-		return math.Round(v/f) * f
-	}
-	return math.Round(v*0.1/f) * 10.0 * f
-}
-
-// Snap is snap: Ctrl snaps, Shift makes it finer, the limits never snap.
-func Snap(n *Node, v float64, mods int) float64 {
-	if mods&Ctrl == 0 || v == n.Vmin || v == n.Vmax {
-		return v
-	}
-	small := mods&Shift != 0
-	if n.Flags&NFInteger != 0 {
-		t := int64(v)
-		m := int64(10)
-		if small {
-			m = 100
-		}
-		return float64(m * (t / m))
-	}
-	rng := n.Vmax - n.Vmin
-	if n.Class.Has(CapSliderInput) {
-		// numedit_but_SLI: Shift makes the snap finer by ten
-		if small {
-			if rng < 2.10 {
-				return math.Round(v*100.0) * 0.01
-			}
-			if rng < 21.0 {
-				return math.Round(v*10.0) * 0.1
-			}
-			return math.Round(v)
-		}
-		return snapFloat(v, rng, false)
-	}
-	// too coarse for unbounded floats, but allowed for degrees
-	if rng >= 21.0 && !isDegrees(n) {
-		rng = 20.0
-	}
-	return snapFloat(v, rng, small)
-}
-
 // BeginEdit is bk_begin_edit: another field's edit confirms first, but
 // the C leaves that field's edit pointer in place.
 func BeginEdit(n *Node, text string, selectAll bool) {
@@ -210,8 +156,7 @@ func EditKey(n *Node, e *InputEvent) int {
 
 // isEditable is is_editable: a field the Tab walk visits.
 func isEditable(n *Node) bool {
-	return n.Class.Has(CapTextInput) || n.Class.Has(CapNumberInput) ||
-		n.Class.Has(CapSliderInput)
+	return n.Class.Has(CapTextInput | CapTabStop)
 }
 
 // collectEditable is collect_editable.
@@ -219,7 +164,7 @@ func collectEditable(n *Node, out []*Node) []*Node {
 	if !n.Visible() || len(out) >= 512 {
 		return out
 	}
-	if n.Class.Has(CapPanel) && n.Flags&NFCollapsed != 0 {
+	if n.Class.Flags&ClsCollapsible != 0 && n.Flags&NFCollapsed != 0 {
 		return out
 	}
 	if isEditable(n) && n.Enabled() {

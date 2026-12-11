@@ -119,10 +119,10 @@ func main() {
 
 	// one selected, one active and selected, panned and zoomed in.
 	nodeedit.GraphNodeSetSelected(math, true)
-	kit.NodeEditorSetActive(math, true)
+	nodeedit.NodeEditorSetActive(math, true)
 	nodeedit.GraphNodeSetSelected(rgb, true)
 	nodeedit.NodeEditorSetZoom(editor, 1.08)
-	kit.NodeEditorSetPan(editor, 30, 20)
+	nodeedit.NodeEditorSetPan(editor, 30, 20)
 
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
@@ -144,18 +144,18 @@ func main() {
 
 	theme := kit.ActiveTheme()
 	r := win.Raster()
-	zoom := kit.NodeEditorZoom(editor)
-	panx, pany := kit.NodeEditorPan(editor)
+	zoom := nodeedit.NodeEditorZoom(editor)
+	panx, pany := nodeedit.NodeEditorPan(editor)
 	demoutil.Check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
 		closeTo(int(panx), 30, 1) && closeTo(int(pany), 20, 1))
 	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
 	for _, n := range editor.Kids {
-		if kit.GraphNodeSelected(n) {
+		if nodeedit.GraphNodeSelected(n) {
 			selected++
 		}
-		if kit.GraphNodeActive(n) {
+		if nodeedit.GraphNodeActive(n) {
 			active++
 		}
 	}
@@ -244,10 +244,10 @@ func main() {
 	}
 
 	// a wheel zoom over the canvas exercises the live input path.
-	before := kit.NodeEditorZoom(editor)
+	before := nodeedit.NodeEditorZoom(editor)
 	ctx.Wheel(W/2, H/2, 1, 0)
 	win.RenderNow()
-	after := kit.NodeEditorZoom(editor)
+	after := nodeedit.NodeEditorZoom(editor)
 	demoutil.Check("wheel zooms the live canvas", after > before)
 	nodeedit.NodeEditorSetZoom(editor, zoom) // back to the captured view
 	win.RenderNow()
@@ -258,5 +258,5 @@ func main() {
 		win.Run()
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), kit.NodeEditorZoom(editor))
+		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), nodeedit.NodeEditorZoom(editor))
 }

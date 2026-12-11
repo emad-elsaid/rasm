@@ -505,7 +505,7 @@ func a11yDescribe(ctx *Context, n *Node, r *A11yNode) {
 			r.Flags |= A11yExpanded
 		}
 	}
-	if n.Class.Has(CapPanel) {
+	if n.Class.Flags&ClsCollapsible != 0 {
 		r.Flags |= A11yExpandable
 		if n.Flags&NFCollapsed == 0 {
 			r.Flags |= A11yExpanded

@@ -208,7 +208,7 @@ func areaOf(n *kit.Node) *areaData {
 
 // areaScreen is AREA_SCREEN.
 func areaScreen(n *kit.Node) *kit.Node {
-	if n != nil && n.Parent != nil && n.Parent.Class.Has(kit.CapScreen) {
+	if n != nil && n.Parent != nil && n.Parent.Class == screenClass {
 		return n.Parent
 	}
 	return nil
@@ -406,7 +406,7 @@ func screenAnimTarget(n *kit.Node) float32 {
 
 func screenAccept(n *kit.Node, child *kit.Node) bool {
 	// only areas; past the first, only those the screen placed
-	if !child.Class.Has(kit.CapArea) {
+	if child.Class != areaClass {
 		return false
 	}
 	return len(n.Kids) == 0 || areaOf(child).v1 != nil
@@ -424,7 +424,7 @@ func screenClosing(screenNode *kit.Node) bool {
 
 func screenDetach(n *kit.Node, child *kit.Node) {
 	screen := screenDataOf(n)
-	if !child.Class.Has(kit.CapArea) {
+	if child.Class != areaClass {
 		return
 	}
 	area := areaOf(child)
@@ -450,7 +450,7 @@ func screenDetach(n *kit.Node, child *kit.Node) {
 }
 
 func screenDetached(n *kit.Node, child *kit.Node) {
-	if !child.Class.Has(kit.CapArea) {
+	if child.Class != areaClass {
 		return
 	}
 	area := areaOf(child)
@@ -765,6 +765,7 @@ func (areaBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
 func (areaBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
 	return areaOpRelease(n, e)
 }
+func (areaBehaviour) ForwardEvent(n *kit.Node) *kit.Node     { return areaScreen(n) }
 func (areaBehaviour) Cancel(n *kit.Node)                     { areaOpCancel(n) }
 func (areaBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return areaKey(n, e) }
 func (areaBehaviour) CursorAt(n *kit.Node, x, y int) int     { return areaCursorAt(n, x, y) }
@@ -785,14 +786,14 @@ func regionProps(n *kit.Node) *Region {
 		}
 		return rgnOf(n)
 	}
-	if n.Class.Has(kit.CapAreaHeader) || n.Class.Has(kit.CapSidebar) {
+	if n.Class == areaheaderClass || n.Class == sidebarClass {
 		return regionEnsure(n)
 	}
 	return nil
 }
 
 func regionPropsChanged(n *kit.Node) {
-	if n.Parent != nil && n.Parent.Class.Has(kit.CapArea) {
+	if n.Parent != nil && n.Parent.Class == areaClass {
 		kit.Relayout(n.Parent)
 		kit.Invalidate(n.Parent)
 	}
@@ -911,7 +912,7 @@ func regionSetStr(n *kit.Node, key, v string) int {
 			return -1
 		}
 		var area *kit.Node
-		if n.Parent != nil && n.Parent.Class.Has(kit.CapArea) {
+		if n.Parent != nil && n.Parent.Class == areaClass {
 			area = n.Parent
 		}
 		if area != nil && typ != RgnWindow {
@@ -1109,9 +1110,9 @@ func AreaRegion(area *kit.Node, region string) *kit.Node {
 
 func init() {
 	screenClass = kit.NewClass(screenBehaviour{},
-		kit.ClassMeta{Flags: kit.ClsInteractive, Caps: kit.CapScreen, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
+		kit.ClassMeta{Flags: kit.ClsInteractive, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
 	areaClass = kit.NewClass(areaBehaviour{},
-		kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapArea})
+		kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive})
 	kit.RegisterClass(screenClass)
 	kit.RegisterClass(areaClass)
 }
@@ -1121,6 +1122,5 @@ func init() {
 	kit.RegionGetNum = regionGetNum
 	kit.RegionSetStr = regionSetStr
 	kit.RegionGetStr = regionGetStr
-	kit.AreaScreenOfHook = areaScreen
 	kit.SidebarTabsVisible = SidebarTabsVisible
 }

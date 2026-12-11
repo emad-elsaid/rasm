@@ -30,4 +30,4 @@ func (imageBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
 }
 func (imageBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { imageDraw(rd, n) }
 
-var imageClass = kit.NewClass(imageBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage, Caps: kit.CapImageSource})
+var imageClass = kit.NewClass(imageBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage})

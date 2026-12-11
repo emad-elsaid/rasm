@@ -1,7 +1,7 @@
 // QOI decode tests: RGB/RGBA chunks, index, diff, luma, run and the end
 // marker.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"encoding/binary"

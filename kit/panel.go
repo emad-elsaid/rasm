@@ -9,7 +9,7 @@ import "github.com/emad-elsaid/bui-go/gpu"
 
 func panelIsSub(n *Node) bool {
 	p := n.Parent
-	return p != nil && p.Parent != nil && p.Parent.Class.Has(CapPanel) &&
+	return p != nil && p.Parent != nil && p.Parent.Class == panelClass &&
 		p.Parent.Ext == p
 }
 
@@ -496,12 +496,12 @@ func init() {
 	// the panel body is built by pointer only; C keeps it out of g_classes
 	panelBodyClass = NewClass(panelBodyBehaviour{}, ClassMeta{Name: "column"}) // a column by design
 	panelClass = NewClass(panelBehaviour{}, ClassMeta{
-		Name: "panel", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
-		Caps: CapPanel, DragGroup: DragGroupPanel,
+		Name: "panel", A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags | ClsCollapsible,
+		DragGroup: DragGroupPanel,
 	})
 	RegisterClass(panelClass)
 }
 
 var panelClass *Class
 
-func panelIsPanel(n *Node) bool { return n.Has(CapPanel) }
+func panelIsPanel(n *Node) bool { return n != nil && n.Class == panelClass }

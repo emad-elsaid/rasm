@@ -4,7 +4,7 @@
 // descriptor's attribute count; so does this.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import "encoding/binary"
 

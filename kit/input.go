@@ -525,7 +525,7 @@ func (ctx *Context) FocusNode(n *Node) {
 		}
 		ctx.Focus = n
 		Invalidate(n)
-	case n.Class.Has(CapTextInput), n.Class.Has(CapNumberInput):
+	case n.Class.Has(CapTextInput):
 		if n.Class.CanActivate() {
 			n.Class.Activate(n)
 		}

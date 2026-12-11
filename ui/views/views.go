@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 )
 
 // ListViewOpts is ListView.
@@ -647,7 +648,7 @@ func FileBrowserHidden(n *kit.Node) bool {
 // SetFileBrowserHidden shows or hides hidden entries.
 func SetFileBrowserHidden(n *kit.Node, show bool) {
 	if n != nil {
-		kit.RegionSetHidden(n, show)
+		screen.RegionSetHidden(n, show)
 	}
 }
 

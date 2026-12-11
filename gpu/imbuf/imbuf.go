@@ -5,7 +5,7 @@
 // AGENTS.md.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package gpu
+package imbuf
 
 import (
 	"bytes"
@@ -19,6 +19,7 @@ import (
 	"os"
 	"sync/atomic"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 	"golang.org/x/image/webp"
@@ -105,7 +106,7 @@ type ImBuf struct {
 	Frames int
 	FType  int
 	// PixmapFormat is BUI_PIXMAP_* (only ARGB is produced here).
-	PixmapFormat PixmapFormat
+	PixmapFormat gpu.PixmapFormat
 	Stream       uint64
 	SrcX, SrcY   int
 	SrcFlags     int
@@ -133,7 +134,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 		X: x, Y: y, Frames: frames,
 		SrcX: x, SrcY: y,
 		Key:          newImBufKey(),
-		PixmapFormat: PixmapARGB,
+		PixmapFormat: gpu.PixmapARGB,
 		Rect:         make([]uint32, x*y*frames),
 	}
 	ib.Size = imbAllocationSize(frames, x, y)
@@ -207,7 +208,7 @@ func (ib *ImBuf) frameSlice(frame int) []uint32 {
 
 // Pixels is BK_imbuf_pixels: the frame's premultiplied words.
 func (ib *ImBuf) Pixels(frame int) []uint32 {
-	if ib == nil || ib.PixmapFormat != PixmapARGB {
+	if ib == nil || ib.PixmapFormat != gpu.PixmapARGB {
 		return nil
 	}
 	return ib.frameSlice(frame)
@@ -256,12 +257,12 @@ func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 }
 
 // Pixmap is imb_pixmap: a frame handed to the raster.
-func (ib *ImBuf) Pixmap(frame int) *Pixmap {
+func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	px := ib.Pixels(frame)
 	if px == nil {
 		return nil
 	}
-	return &Pixmap{PX: px, W: ib.X, H: ib.Y, Key: ib.Key, Format: ib.PixmapFormat, Stream: ib.Stream}
+	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: ib.Key, Format: ib.PixmapFormat, Stream: ib.Stream}
 }
 
 // Premultiply is imb_premultiply_rgba.
@@ -614,7 +615,7 @@ func (ib *ImBuf) Texture(frame int) int {
 	}
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
-	return TextureCreate(ib.X, ib.Y, rgba, ib.X*4)
+	return gpu.TextureCreate(ib.X, ib.Y, rgba, ib.X*4)
 }
 
 // TextureUpdate is BK_imbuf_texture_update: same-size frames update in place.
@@ -622,7 +623,7 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	if tex <= 0 {
 		return false
 	}
-	tw, th, ok := TextureSize(tex)
+	tw, th, ok := gpu.TextureSize(tex)
 	if !ok || tw != ib.X || th != ib.Y {
 		return false
 	}
@@ -632,7 +633,7 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	}
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
-	return TextureUpdate(tex, 0, 0, ib.X, ib.Y, rgba, ib.X*4)
+	return gpu.TextureUpdate(tex, 0, 0, ib.X, ib.Y, rgba, ib.X*4)
 }
 
 // -- animated player (anim.c's public BK_anim_*) -----------------------

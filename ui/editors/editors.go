@@ -246,7 +246,7 @@ func ColorRampInterpolation(n *kit.Node) string {
 	if band == nil {
 		return ""
 	}
-	i := kit.RampInterpolation(band)
+	i := coloreditors.RampInterpolation(band)
 	if i < 0 || i >= len(rampInterpolations) {
 		return ""
 	}
@@ -286,7 +286,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 	if i < 0 {
 		return
 	}
-	if kit.RampInterpolation(band) == i { // Python's set_value: no change
+	if coloreditors.RampInterpolation(band) == i { // Python's set_value: no change
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
@@ -477,7 +477,7 @@ func CurveChannel(n *kit.Node) string {
 func curveChannelIndex(n *kit.Node, channels []string) int {
 	i := 0
 	if g := curveGraph(n); g != nil {
-		i = kit.CurveChannel(g)
+		i = coloreditors.CurveChannel(g)
 	}
 	if i < 0 {
 		i = 0
@@ -514,7 +514,7 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	if g == nil {
 		return nil
 	}
-	return curvePointsAt(g, kit.CurveChannel(g))
+	return curvePointsAt(g, coloreditors.CurveChannel(g))
 }
 
 // CurvePointsFor is Python's curve(channel); nil for an unknown channel
@@ -562,7 +562,7 @@ func SetCurvePoints(n *kit.Node, points []CurvePoint) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, kit.CurveChannel(g), points)
+	setCurvePoints(g, coloreditors.CurveChannel(g), points)
 	curveNotify(n)
 }
 
@@ -582,7 +582,7 @@ func CurveEvaluate(n *kit.Node, x float64) float64 {
 	if g == nil {
 		return 0
 	}
-	return float64(coloreditors.CurveEvaluate(g, kit.CurveChannel(g), float32(x)))
+	return float64(coloreditors.CurveEvaluate(g, coloreditors.CurveChannel(g), float32(x)))
 }
 
 // CurveEvaluateChannel is Python's evaluate(x, channel).
@@ -613,7 +613,7 @@ func CurveReset(n *kit.Node) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, kit.CurveChannel(g), fallbackCurvePoints())
+	setCurvePoints(g, coloreditors.CurveChannel(g), fallbackCurvePoints())
 	curveNotify(n)
 }
 

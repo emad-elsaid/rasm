@@ -389,3 +389,24 @@ func TestTextGlyphsFallback(t *testing.T) {
 	require.Zero(t, ox)
 	require.Zero(t, oy)
 }
+
+func TestFontListResolvesFallbacks(t *testing.T) {
+	data, err := DefaultFont()
+	require.NoError(t, err)
+	require.NoError(t, AddFont("FallbackFace", 0, data))
+
+	list := resolveFonts("Inter, FallbackFace", 0)
+	require.Len(t, list, 2, "the list resolves to primary + fallback")
+	require.Equal(t, "FallbackFace", list[1].family)
+
+	slot := openSlot("Inter, FallbackFace", 0, 16)
+	require.NotNil(t, slot)
+	require.Len(t, slot.fallbacks, 1)
+	require.Same(t, slot.primary, slot.faceFor('A'), "the primary has ASCII")
+	// a rune both faces lack still uses the primary's .notdef
+	require.Same(t, slot.primary, slot.faceFor(0x10FFFD))
+
+	run, width := PrepareText("Inter, FallbackFace", 0, 16, "Hello")
+	require.NotNil(t, run)
+	require.Greater(t, width, float32(0))
+}

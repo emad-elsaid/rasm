@@ -16,27 +16,17 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 		{"text", CapTextInput},
 		{"search", CapTextInput},
 		{"textarea", CapMultilineInput},
-		{"number", CapNumberInput},
-		{"slider", CapSliderInput},
-		{"hotkey", CapHotkeyInput},
-		{"dropdown", CapPopupOwner | CapPopupIndex},
-		{"enum", CapPopupOwner | CapPopupIndex},
+		{"number", CapTextInput | CapNoIme},
+		{"slider", CapTabStop | CapNoIme},
+		{"hotkey", CapNoIme},
+		{"dropdown", CapPopupOwner},
+		{"enum", CapPopupOwner},
 		{"menubutton", CapPopupOwner},
 		{"popover", CapPopupOwner},
 		{"popover_panel", CapBorrowedBody},
-		{"tree", CapTree},
 		{"canvas", CapCanvas},
-		{"screen", CapScreen},
-		{"area", CapArea},
-		{"areaheader", CapAreaHeader},
-		{"sidebar", CapSidebar},
-		{"panel", CapPanel},
 		{"split", CapSplit},
-		{"separator", CapSeparator},
 		{"column", CapColumn},
-		{"normal", CapSignedColor},
-		{"image", CapImageSource},
-		{"video", CapMediaSource},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -60,9 +50,9 @@ func TestCapabilityQueriesAreNilSafe(t *testing.T) {
 }
 
 func TestFuncsCarryCapabilities(t *testing.T) {
-	c := NewClassFromFuncs(&Funcs{Name: "caps-funcs", Caps: CapPopupOwner | CapTree})
+	c := NewClassFromFuncs(&Funcs{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas})
 	require.True(t, c.Has(CapPopupOwner))
-	require.True(t, c.Has(CapTree))
+	require.True(t, c.Has(CapCanvas))
 	require.False(t, c.Has(CapTextInput))
 }
 

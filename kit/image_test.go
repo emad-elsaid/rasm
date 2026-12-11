@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
 )
 
@@ -59,7 +59,7 @@ func TestNodeImageSetters(t *testing.T) {
 	SetNodeImage(n, rgba, 2, 2)
 	require.NotEqual(t, key, r.owned.Key)
 
-	ib := gpu.FromARGB([]uint32{0xFF112233}, 1, 1)
+	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
 	SetNodeImBuf(n, ib)
 	r = nodeImageRef(n)
 	require.Equal(t, imageRefBorrowed, r.kind)
@@ -92,7 +92,7 @@ func TestImageCachePollOrdering(t *testing.T) {
 	SetImageNotify(nil, nil)
 
 	path := writeCachePNG(t, 8, 8)
-	target := gpu.ImageFit{Fit: FitContain, BoxW: 4, BoxH: 4, PosX: 0.5, PosY: 0.5}
+	target := imbuf.ImageFit{Fit: FitContain, BoxW: 4, BoxH: 4, PosX: 0.5, PosY: 0.5}
 
 	require.Nil(t, ImageCacheGet(path, target), "the first lookup only queues")
 	st := ImageStats()
@@ -114,7 +114,7 @@ func TestImageCachePollOrdering(t *testing.T) {
 
 	info, ok := ImageInfo(path)
 	require.True(t, ok)
-	require.Equal(t, gpu.ImagePNG, info.Format)
+	require.Equal(t, imbuf.ImagePNG, info.Format)
 	require.Equal(t, 8, info.Width)
 	require.Equal(t, 8, info.Height)
 
