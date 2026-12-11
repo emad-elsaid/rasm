@@ -429,9 +429,9 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 
 	win.Show()
 	render := func(text string, frame int, buf int) {
+		waitBufFree(t, win, buf)
 		child.Text = text
 		child.Invalidate()
-		waitBufFree(t, win, buf)
 		win.RenderNow()
 		waitFrames(t, win, frame)
 		win.mu.Lock()
