@@ -7,7 +7,6 @@
 package editors
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
 	"math"
 	"sort"
 

@@ -48,10 +48,7 @@ import (
 )
 ```
 
-It imports, for their registration side effects, `kit/widgets/image`,
-`kit/widgets/leaf`, `kit/widgets/meter`, `kit/widgets/number`,
-`kit/widgets/picker`, `kit/widgets/text`, `kit/widgets/textarea` and
-`kit/widgets/video`. Import it once in the application or test binary; demos
+It imports every `kit/widgets/*` package for their registration side effects. Import it once in the application or test binary; demos
 and `_test` packages are the other legitimate wiring points.
 
 ## Plugin types

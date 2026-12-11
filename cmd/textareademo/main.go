@@ -20,7 +20,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -75,7 +75,7 @@ func main() {
 	ta1.SetTextValue(code)
 	ta1.SetRows(10)
 	root.Add(ta1)
-	textarea.TextareaSetSpans(ta1, []textarea.TextSpan{{
+	text.TextareaSetSpans(ta1, []text.TextSpan{{
 		Start: 13, End: 17,
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
@@ -84,11 +84,11 @@ func main() {
 
 	second := "first line\n    selected text\nlast line"
 	ta2 := kit.NewNode("textarea")
-	textarea.TextareaSetText(ta2, second)
+	text.TextareaSetText(ta2, second)
 	ta2.SetRows(4)
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
-	textarea.TextareaSetSelection(ta2, 11, 15)
+	text.TextareaSetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
 	if !kit.Supported() {

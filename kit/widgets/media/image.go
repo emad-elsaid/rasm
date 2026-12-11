@@ -1,7 +1,7 @@
 // Image widget plugin: the "image" class over the kernel image cache.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package image
+package media
 
 import "github.com/emad-elsaid/bui-go/kit"
 

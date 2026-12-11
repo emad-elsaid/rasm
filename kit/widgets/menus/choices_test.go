@@ -1,32 +1,24 @@
-// Tests for the picker widgets: dropdown, enum, swatch, popover, menu
+// Tests for the choice widgets: dropdown, enum, popover, menu
 // button and menu bar.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package picker
+package menus
 
 import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
-
-var testRD = kit.NewRenderer()
 
 func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
 	return r
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }
 
 func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
@@ -96,9 +88,9 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, dd, ctx.PopupOwner(0))
-	require.Equal(t, 2, menus.MenuRowCount(menu))
-	require.Equal(t, "One", menus.MenuRowText(menu, 0))
-	require.Equal(t, "Two", menus.MenuRowText(menu, 1))
+	require.Equal(t, 2, MenuRowCount(menu))
+	require.Equal(t, "One", MenuRowText(menu, 0))
+	require.Equal(t, "Two", MenuRowText(menu, 1))
 	require.Equal(t, 1, menu.Hot) // the selected row is highlighted by the menu
 
 	// value behavior: wheel step, text round trip, reset
@@ -162,60 +154,6 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	vw, vh := kit.Natural(ev, testRD)
 	require.GreaterOrEqual(t, vw, int(testRD.TextWidth("Mode", false)))
 	require.Equal(t, 2*kit.Unit()+kit.Unit(), vh)
-}
-
-func TestSwatchMeasureHexAndDraw(t *testing.T) {
-	sw := kit.NewNode("swatch")
-	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
-	require.NotZero(t, sw.Flags&kit.NFAlpha)
-
-	w, h := kit.Natural(sw, testRD)
-	require.Equal(t, 3*kit.Unit(), w)
-	require.Equal(t, kit.Unit(), h)
-	sw.Label = "Color"
-	w, _ = sw.Class.Measure(testRD, sw)
-	require.Equal(t, int(testRD.TextWidth("Color", false))+2*kit.Pad()+3*kit.Unit(), w)
-
-	s, ok := sw.Class.ToText(sw)
-	require.True(t, ok)
-	require.Equal(t, "#ffffffff", s)
-
-	c, ok := kit.ParseHex("#ff8000", 0.5)
-	require.True(t, ok)
-	require.InDelta(t, 1, c[0], 1e-6)
-	require.InDelta(t, 128.0/255, c[1], 1e-6)
-	require.InDelta(t, 0, c[2], 1e-6)
-	require.InDelta(t, 128.0/255, c[3], 1e-6)
-	_, ok = kit.ParseHex("#ff80", 1)
-	require.False(t, ok)
-	_, ok = kit.ParseHex("#zzzzzz", 1)
-	require.False(t, ok)
-	_, ok = kit.ParseHex("  #00ff00ff", 1)
-	require.True(t, ok)
-
-	require.True(t, sw.Class.FromText(sw, "#ff8000"))
-	require.InDelta(t, 1, sw.Color[0], 1e-6)
-	require.InDelta(t, 128.0/255, sw.Color[1], 1e-6)
-	require.InDelta(t, 1, sw.Color[3], 1e-6)
-
-	// opaque red: the whole well is red
-	r := drawRig(96, 20)
-	sw.Color = [4]float32{1, 0, 0, 1}
-	sw.Label = ""
-	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
-	sw.Class.Draw(testRD, sw)
-	px := pixel(r, 48, 10)
-	require.Greater(t, (px>>16)&0xFF, uint32(240), "red channel")
-	require.Less(t, (px>>8)&0xFF, uint32(20), "green channel")
-
-	// half alpha: the right half shows the checker through the color
-	r = drawRig(96, 20)
-	sw.Color = [4]float32{1, 0, 0, 0.5}
-	sw.Class.Draw(testRD, sw)
-	dark := pixel(r, 52, 4)
-	light := pixel(r, 60, 4)
-	require.NotEqual(t, dark, light, "alpha checker cells differ")
-	require.Greater(t, (light>>8)&0xFF, (dark>>8)&0xFF)
 }
 
 func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
@@ -288,8 +226,8 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, mb, ctx.PopupOwner(0))
-	require.Equal(t, 2, menus.MenuRowCount(menu))
-	require.Equal(t, "Open", menus.MenuRowText(menu, 0))
+	require.Equal(t, 2, MenuRowCount(menu))
+	require.Equal(t, "Open", MenuRowText(menu, 0))
 	ctx.ClosePopups() // the draw checks the plain, unopened look
 
 	w, h := kit.Natural(mb, testRD)
@@ -340,7 +278,7 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	require.Equal(t, 1, b.Class.Move(b, &kit.InputEvent{}), "hovering switches the menu")
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, b, ctx.PopupOwner(0))
-	require.Equal(t, "B", menus.MenuRowText(ctx.Popup(0), 0))
+	require.Equal(t, "B", MenuRowText(ctx.Popup(0), 0))
 
 	// with no menu open it does nothing
 	ctx.ClosePopups()
@@ -380,30 +318,6 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	require.Equal(t, kit.RGBA(kit.ActiveTheme().HeaderBg), kit.RGBA([4]uint8{uint8(px >> 16), uint8(px >> 8), uint8(px), 255}))
 }
 
-func TestSwatchPressOpensTheColorPicker(t *testing.T) {
-	ctx, root := pickerRig(t)
-	sw := kit.NewNode("swatch")
-	root.Add(sw)
-	ctx.Layout()
-	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, "picker", ctx.Popup(0).Type())
-	require.Same(t, sw, ctx.PopupOwner(0))
-	require.NotNil(t, colorpicker.PickerPart(ctx.Popup(0), "area"))
-}
-
-func TestSwatchPressWithoutColorPicker(t *testing.T) {
-	ctx, root := pickerRig(t)
-	old := kit.ColorPickerOpener
-	kit.ColorPickerOpener = nil
-	t.Cleanup(func() { kit.ColorPickerOpener = old })
-	sw := kit.NewNode("swatch")
-	root.Add(sw)
-	ctx.Layout()
-	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
-	require.Zero(t, ctx.PopupCount())
-}
-
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
 	en := kit.NewNode("enum")
 	en.Items.V = []string{"One", "Two", "Three"}
@@ -427,7 +341,7 @@ func TestMenubuttonKeyOpens(t *testing.T) {
 	require.Equal(t, 1, mb.Class.Key(mb, &kit.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, mb, ctx.PopupOwner(0))
-	require.Equal(t, 2, menus.MenuRowCount(ctx.Popup(0)))
+	require.Equal(t, 2, MenuRowCount(ctx.Popup(0)))
 }
 
 func TestPopoverPanelDrawsMenuBack(t *testing.T) {
@@ -461,17 +375,6 @@ func a11yRig() (*kit.Context, *kit.Node) {
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
 	return ctx, root
-}
-
-func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
-	t.Helper()
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-	t.Fatalf("no accessibility node named %q", name)
-	return kit.A11yNode{}
 }
 
 func TestA11yEnumSegmentsAndSelection(t *testing.T) {

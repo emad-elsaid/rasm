@@ -235,8 +235,9 @@ type Node struct {
 	ImageFit   int
 	ImageFrame int
 
-	Ext any // type-specific data
-	Rgn any // region state (screen plugin)
+	Ext  any   // type-specific data
+	Body *Node // child node that holds a composite widget's content
+	Rgn  any   // region state (screen plugin)
 
 	// accessibility (a11y.go)
 	a11yID     uint64

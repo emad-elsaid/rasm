@@ -35,7 +35,7 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 
 	p1 = kit.NewNode("panel")
 	p1.Text = "First Panel"
-	body := p1.Ext.(*kit.Node)
+	body := p1.Body
 	body.Add(demoutil.Label("A label in the first panel"))
 
 	tabs = kit.NewNode("tabs")
@@ -117,7 +117,7 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	p2 := kit.NewNode("panel")
 	p2.Text = "Collapsed"
 	p2.Flags |= kit.NFCollapsed
-	p2.Ext.(*kit.Node).Add(demoutil.Label("hidden body"))
+	p2.Body.Add(demoutil.Label("hidden body"))
 	root.Add(p2)
 
 	sb := kit.NewNode("scrollbar")

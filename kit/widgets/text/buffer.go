@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package textarea
+package text
 
 import (
 	"unicode/utf8"

@@ -73,14 +73,15 @@ Leaf widgets are separate packages under `kit/widgets/*`:
 
 | Package | Classes |
 |---|---|
-| `kit/widgets/leaf` | `progress`, `button`, `checkbox`, `toggle`, `decorator` |
-| `kit/widgets/text` | `text`, `search`, `hotkey` |
+| `kit/widgets/controls` | `button`, `checkbox`, `toggle`, `decorator`, `radio` |
+| `kit/widgets/text` | `text`, `search`, `hotkey`, multiline `textarea` |
 | `kit/widgets/number` | `number`, `slider` |
-| `kit/widgets/meter` | `meter` |
-| `kit/widgets/textarea` | multiline `textarea` |
-| `kit/widgets/picker` | `dropdown`, `enum`, `swatch`, `popover`, `menubutton`, `menubar` |
-| `kit/widgets/image` | `image` |
-| `kit/widgets/video` | `video` |
+| `kit/widgets/meter` | `progress`, `meter` |
+| `kit/widgets/menus` | `dropdown`, `enum`, `popover`, `menubutton`, `menubar`, menus, pie menus |
+| `kit/widgets/colorpicker` | colour picker popup, eyedropper, `swatch` |
+| `kit/widgets/media` | `image`, `video` |
+
+Plugins import only the kernel, never each other. A plugin that builds children by class name (`filebrowser`, `colorpicker`) finds them in the registry, so the binary must import `builtin` or the providing plugins.
 
 `builtin` imports all of them for its registration side effects:
 

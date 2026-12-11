@@ -1,6 +1,6 @@
 // Tests for the image node widget.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package image
+package media
 
 import (
 	"bytes"

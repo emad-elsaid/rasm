@@ -27,8 +27,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf/imbuf*.go`, `gpu/imbuf/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
-| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/image/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
-| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/widgets/video/video.go` | **done** (API/state machine; no decoder, reports unsupported; "video" class is a plugin) |
+| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/media/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
+| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/widgets/media/video.go` | **done** (API/state machine; no decoder, reports unsupported; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
@@ -50,11 +50,13 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** |
 | `kit/intern/kit_widgets.c` (scroll view, scrollbar) | `kit/scroll.go` | **done** |
 | `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/panel/panel.go`, `kit/widgets/panel/tabs.go` | **done** (plugin; the pin reads `kit.SidebarTabsVisible`) |
-| `kit/intern/kit_frame.c` (radio button) | `kit/widgets/leaf/radio.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/widgets/leaf/leaf_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_frame.c` (radio button) | `kit/widgets/controls/radio.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/controls/leaf_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (progress) | `kit/widgets/meter/progress.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/widgets/picker/picker_widgets.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/picker/popover_panel.go`) |
+| `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/menus/choices.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/menus/popover_panel.go`) |
+| `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/colorpicker/swatch.go` | **done** (plugin; opens the picker through `kit.ColorPickerOpener`) |
 | `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`; opened via `kit.ColorPickerOpener`)  |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
@@ -64,7 +66,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/textarea/textarea.go` | **done** (plugin; Blender path, HTML look not ported) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/text/textarea.go` | **done** (plugin; Blender path, HTML look not ported) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/menus/menus.go` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
@@ -268,7 +270,7 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland readback presentation, per-glyph text atlas, textured meshes, batching, opt-in validation) | Vulkan zero-copy on Wayland (blocked: pure-Go client has no libwayland handles) |
-| 11 | widget plugin split | registry + `builtin` bundle, leaf/text/number/meter/textarea/picker/image/video plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design (native GL/Vulkan and Wayland W3 are delivered; see rows 7/10) |
+| 11 | widget plugin split | registry + `builtin` bundle, controls/text/number/meter/menus/colorpicker/media plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design (native GL/Vulkan and Wayland W3 are delivered; see rows 7/10) |
 
 ## Upstream drift
 

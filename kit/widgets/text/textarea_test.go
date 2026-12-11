@@ -1,31 +1,16 @@
 // Tests for the multi-line text area: measure, editing, selection,
 // clipboard, undo, scrolling, wrapping and the drawn colors.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package textarea
+package text
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
-
-var testRD = kit.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-	return r
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
 
 func textareaRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()

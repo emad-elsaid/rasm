@@ -4,7 +4,7 @@
 package screen
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"

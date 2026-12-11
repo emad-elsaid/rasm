@@ -1,7 +1,7 @@
 // The internal popover panel: the popup a popover opens, carrying its body.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package picker
+package menus
 
 import "github.com/emad-elsaid/bui-go/kit"
 

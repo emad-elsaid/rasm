@@ -1,5 +1,5 @@
 // Popover and ColorPicker: the Python binding's popover button and
-// Blender's color field (kit/widgets/picker, kit/widgets/colorpicker).
+// Blender's color field (kit/widgets/menus, kit/widgets/colorpicker).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package popover
@@ -7,8 +7,10 @@ package popover
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
 )

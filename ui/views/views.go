@@ -6,8 +6,10 @@
 package views
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/lists"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"math"
 	"strconv"
 

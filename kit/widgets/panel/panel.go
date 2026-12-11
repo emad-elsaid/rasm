@@ -13,7 +13,7 @@ import (
 func panelIsSub(n *kit.Node) bool {
 	p := n.Parent
 	return p != nil && p.Parent != nil && p.Parent.Class == panelClass &&
-		p.Parent.Ext == p
+		p.Parent.Body == p
 }
 
 func panelHeaderH(n *kit.Node) int {
@@ -74,7 +74,7 @@ func panelBodyArrange(rd *kit.Renderer, n *kit.Node)            { panelBodyLayou
 func panelInit(n *kit.Node) {
 	body := kit.NewNodeOfClass(panelBodyClass)
 	body.Padding = kit.IRound(0.4 * float32(kit.Unit())) // style->panelspace: 8 px
-	n.Ext = body
+	n.Body = body
 	n.Add(body)
 	n.Value = 1 // open
 }
@@ -102,10 +102,7 @@ func panelMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 
 // Body is the node that holds a panel's children.
 func Body(n *kit.Node) *kit.Node {
-	if b, ok := n.Ext.(*kit.Node); ok {
-		return b
-	}
-	return nil
+	return n.Body
 }
 
 // panelHeaderWidgetsW is draw_header's width (Blender's labelofs).

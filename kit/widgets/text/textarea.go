@@ -4,7 +4,7 @@
 // breaking, input, drawing and the BK_textarea_* helpers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package textarea
+package text
 
 import (
 	"strings"

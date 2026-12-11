@@ -917,9 +917,9 @@ Decision table for the classes the kernel still registered:
 | `column`, `row`, `split`, `grid`, `frame`, `canvas` | kernel | layout primitives (`Cap*` mechanisms, hit-testing, drawing) |
 | `scroll`, `scrollbar` | kernel | viewport mechanism |
 | `label`, `separator`, `box` | kernel | content primitives |
-| `radio` | moved to `kit/widgets/leaf/radio.go` | a leaf widget like checkbox; no kernel reference |
+| `radio` | moved to `kit/widgets/controls/radio.go` | a leaf widget like checkbox; no kernel reference |
 | `panel`, `tabs`, `sidetabs` | moved to `kit/widgets/panel` (`panel.go`, `tabs.go`, tests) | container widgets |
-| `popover_panel` | moved to `kit/widgets/picker/popover_panel.go` | only the popover class uses it; `Placed` is already exported |
+| `popover_panel` | moved to `kit/widgets/menus/popover_panel.go` | only the popover class uses it; `Placed` is already exported |
 
 - Kernel names exported: `StackGap` (was `stackGap`, used by the panel body column). Nothing else: the plugin only needed names that were already exported.
 - Kernel names removed: `PanelClass`, `PanelBody`, `NewPopoverPanel`, `a11yPanelDo`, `a11yTabsItem/Do`, `tabsClass`, `panelClass`.
@@ -927,4 +927,24 @@ Decision table for the classes the kernel still registered:
 - Edges cut: the a11y hooks moved into the class behaviours (`A11yDo`, `A11yItem`); the pin still reads the kernel `kit.SidebarTabsVisible` hook (set by `screen`, nil-safe), so `panel` and `screen` do not import each other. `ClsCollapsible` stays the kernel flag (a11y, collapsed-skip). `core_props.go` still matches the strings `tabs/sidetabs/sidebar` for `value` (a name check, not a class reference).
 - Importers: `ui/core` imports `panel` (it builds the nodes), `filebrowser` imports it for the places panels, `builtin` blank-imports it. Tests that build `panel` by name (`screen` regions) blank-import it. `ui/importonly_test.go` now builds panel, tabs and sidetabs.
 - Tests moved with the code: panel and tabs tests and their a11y tests (the a11y ones look nodes up by role and name, since `a11yKitID` is kernel-private), the radio test, and the popover-panel cap assertion (now in the picker test). Kernel `scroll_test.go` keeps the scroll and scrollbar tests.
+- Blockers: none.
+
+## Wave 7 status
+
+Regrouped `kit/widgets/*` by domain and cut every plugin-to-plugin import.
+
+| Old | New |
+|---|---|
+| `leaf` (button, checkbox, toggle, decorator, radio) | `controls` |
+| `leaf` progress | `meter` (`progress.go`) |
+| `picker` dropdown, enum, popover, menubutton, menubar, popover panel | `menus` (`choices.go`, `popover_panel.go`) |
+| `picker` swatch | `colorpicker` (`swatch.go`) |
+| `textarea` | `text` (source files kept) |
+| `image`, `video` | `media` |
+
+- Result set: controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text.
+- Kernel name exported: `Node.Body`, the child node holding a composite widget's content. `panel` sets it, `panel.Body(n)` returns it, `filebrowser` reads `pn.Body` and builds panels with `kit.ClassFind("panel")`, so it no longer imports `panel`. Demos and tests read `Body` instead of `Ext.(*kit.Node)`.
+- Non-test imports between plugins: none. `filebrowser` and `colorpicker` create children by class name, so a kit-direct user must import `builtin` (or the providing plugins: controls, text, menus, panel for filebrowser; controls, number, text, menus for colorpicker). Their tests blank-import them.
+- `import ui` alone still works: `ui/views` imports controls, text, menus, panel; `ui/popover` imports number, text, controls, menus; `ui/widgets` imports colorpicker for `swatch`. `ui/importonly_test.go` also builds progress, toggle, search, hotkey, enum and swatch.
+- Duplicated: a 10-line `pickerOwnsPopup` in `colorpicker/swatch.go` (dropdown keeps its own in `menus`), to avoid a kernel name.
 - Blockers: none.

@@ -177,7 +177,7 @@ func liveScene() *kit.Node {
 	root := kit.NewNode("column")
 	panel := kit.NewNode("panel")
 	panel.Text = "GL live"
-	body := panel.Ext.(*kit.Node)
+	body := panel.Body
 	for i := 0; i < 3; i++ {
 		row := kit.NewNode("row")
 		m := kit.NewNode("progress")

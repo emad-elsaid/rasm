@@ -1,7 +1,7 @@
 // Tests for the text area's IME: composition, candidate placement and
 // the commit when the edit ends.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package textarea
+package text
 
 import (
 	"testing"

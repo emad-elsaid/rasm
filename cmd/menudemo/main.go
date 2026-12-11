@@ -68,7 +68,7 @@ func main() {
 
 	panel := kit.NewNode("panel")
 	panel.Text = "Menus and tooltips"
-	body := panel.Ext.(*kit.Node)
+	body := panel.Body
 	body.Add(demoutil.Label("The File menu is opened programmatically; Auto Save is the current item,"))
 	body.Add(demoutil.Label("Open... is hovered. The tooltip is laid out by the timer path."))
 	body.Add(demoutil.Label("A pie menu replaces the view for the second capture."))

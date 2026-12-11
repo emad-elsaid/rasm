@@ -6,8 +6,7 @@ package media
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/image"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/video"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/media"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 

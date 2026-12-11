@@ -5,7 +5,7 @@
 package core_test
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"

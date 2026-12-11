@@ -1,9 +1,9 @@
-// Leaf widgets: progress, button, checkbox, toggle and decorator, with
+// Leaf widgets: button, checkbox, toggle and decorator, with
 // the shared boolean value behavior. Faithful port of kit_widgets.c's
 // progress and Button/Toggle/Checkbox/Decorator sections.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package leaf
+package controls
 
 import "github.com/emad-elsaid/bui-go/kit"
 
@@ -14,24 +14,6 @@ func buttonClick(n *kit.Node) {
 			n.OnClick(n)
 		}
 		kit.Emit(n, kit.EvClick, nil, 0, 0)
-	}
-}
-
-// -- progress ----------------------------------------------------------
-
-func progressMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return 6 * kit.Unit(), kit.Unit() }
-
-func progressDraw(rd *kit.Renderer, n *kit.Node) {
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	st := 0
-	if !n.Enabled() {
-		st = kit.STDisabled
-	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Progress, st)
-	rd.WidgetProgress(&w, r, n.Corners, float32(n.Factor))
-	if n.Text != "" {
-		rd.TextIn(r, n.Text, w.Text, kit.AlignCenter, false)
 	}
 }
 
@@ -252,15 +234,6 @@ func (boolBehaviour) Step(n *kit.Node, dir int)                  { boolStep(n, d
 func (boolBehaviour) Reset(n *kit.Node)                          { boolReset(n) }
 func (boolBehaviour) Activate(n *kit.Node)                       { boolToggle(n) }
 
-// progressBehaviour is the progress class.
-type progressBehaviour struct{}
-
-func (progressBehaviour) ClassName() string { return "progress" }
-func (progressBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return progressMeasure(rd, n)
-}
-func (progressBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { progressDraw(rd, n) }
-
 // buttonBehaviour is the button class.
 type buttonBehaviour struct{}
 
@@ -302,8 +275,7 @@ func (decoratorBehaviour) Draw(rd *kit.Renderer, n *kit.Node)      { decoratorDr
 func (decoratorBehaviour) ContextItems(n *kit.Node) []kit.MenuItem { return nil }
 
 var (
-	progressClass = kit.NewClass(progressBehaviour{}, kit.ClassMeta{Name: "progress", A11yRole: kit.RoleProgress})
-	buttonClass   = kit.NewClass(buttonBehaviour{}, kit.ClassMeta{
+	buttonClass = kit.NewClass(buttonBehaviour{}, kit.ClassMeta{
 		Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
 	})
 	checkboxClass = kit.NewClass(checkboxBehaviour{}, kit.ClassMeta{

@@ -13,7 +13,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	"github.com/stretchr/testify/require"
 	"github.com/unxed/xkb-go"
