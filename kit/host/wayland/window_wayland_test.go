@@ -476,3 +476,37 @@ func rasterBytes(r *gpu.Raster) []byte {
 	}
 	return out
 }
+
+func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
+	liveHost(t)
+	t.Setenv("BUI_UI_SCALE", "1")
+	root := kit.NewNode("column")
+	child := kit.NewNode("button")
+	child.Text = "A"
+	root.Add(child)
+	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)
+	require.NoError(t, err)
+	defer win.Free()
+	win.Show()
+	waitFrames(t, win, 1)
+	for i := 0; i < 20; i++ {
+		win.Pump()
+		time.Sleep(5 * time.Millisecond)
+	}
+	win.host.turnMu.Lock()
+	for i := range win.bufs {
+		win.bufs[i].busy = true
+	}
+	win.host.turnMu.Unlock()
+	before := win.Frames()
+	child.Text = "B"
+	child.Invalidate()
+	win.RenderNow()
+	require.Equal(t, before, win.Frames())
+	win.mu.Lock()
+	require.True(t, win.renderPending)
+	buf := win.bufs[1].buffer
+	win.mu.Unlock()
+	win.host.bufferRelease(win, buf)
+	waitFrames(t, win, before+1)
+}

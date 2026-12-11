@@ -338,6 +338,9 @@ func (h *hostState) doRender(win *Window) {
 	win.mu.Unlock()
 	b := h.bufAcquire(win, w, hgt)
 	if b == nil {
+		win.mu.Lock()
+		win.renderPending = true // retried by the hold timer until a release
+		win.mu.Unlock()
 		return // both buffers are with the compositor
 	}
 	win.syncVulkan()
