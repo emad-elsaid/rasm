@@ -209,7 +209,7 @@ atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
 `webgl.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
 one nearest-sampled quad with the software pen snap. `Config.AtlasSize` bounds
 a page. Runs that cannot be split faithfully (an underline, an oversized glyph,
-full pages) fall back to a whole-run mask texture, so coverage still matches
+full pages, overlapping ink) fall back to a whole-run mask texture, so coverage still matches
 the CPU raster. GL's fill rule is binary while the raster integrates exact
 coverage, so shape edges can differ by one pixel of antialiasing. One backend
 is current on one goroutine; the window's render loop is that goroutine.
@@ -274,7 +274,7 @@ Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
 `webgl.GlyphAtlas` packs the masks into pages (sub-rect uploads through
 `vkCmdCopyBufferToImage2`), and each glyph draws as a nearest-sampled quad with
 the software pen snap. Runs that cannot be split (underline, oversized glyph,
-full pages) fall back to the whole-run mask texture, and `Capabilities.Text` is
+full pages, overlapping ink) fall back to the whole-run mask texture, and `Capabilities.Text` is
 true. `Info` reports the device, API and driver versions, queue family,
 `HeadlessSurface`, `Surface` and `Validation`.
 
