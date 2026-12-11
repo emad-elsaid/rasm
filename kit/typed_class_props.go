@@ -5,51 +5,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
-// -- color ramp band ---------------------------------------------------
-
-// RampSetActive selects the active stop.
-func RampSetActive(n *Node, i int) { SetPropNum(n, "active", float64(i)) }
-
-// RampSetActivePos moves the active stop.
-func RampSetActivePos(n *Node, pos float64) { SetPropNum(n, "active_pos", pos) }
-
-// RampAddStopAt inserts a stop at pos.
-func RampAddStopAt(n *Node, pos float64) { SetPropNum(n, "add", pos) }
-
-// RampRemoveActive deletes the active stop.
-func RampRemoveActive(n *Node) { SetPropNum(n, "remove", 1) }
-
-// RampSetInterpolation selects the interpolation mode.
-func RampSetInterpolation(n *Node, mode int) { SetPropNum(n, "interpolation", float64(mode)) }
-
-// -- curve mapping -----------------------------------------------------
-
-// CurveSetChannel selects the active channel.
-func CurveSetChannel(n *Node, channel int) { SetPropNum(n, "channel", float64(channel)) }
-
-// CurveSetChannelCount sets how many channels there are.
-func CurveSetChannelCount(n *Node, count int) { SetPropNum(n, "channels", float64(count)) }
-
-// CurveRemoveSelected deletes the selected point.
-func CurveRemoveSelected(n *Node) { SetPropNum(n, "remove_selected", 1) }
-
-// -- graph nodes and the node editor -----------------------------------
-
-// GraphNodeSetPos moves a node in graph space.
-func GraphNodeSetPos(n *Node, x, y float64) {
-	SetPropNum(n, "nx", x)
-	SetPropNum(n, "ny", y)
-}
-
-// GraphNodeSetWidth sets a node's width.
-func GraphNodeSetWidth(n *Node, w float64) { SetPropNum(n, "nwidth", w) }
-
-// GraphNodeSetSelected marks a node selected.
-func GraphNodeSetSelected(n *Node, on bool) { SetPropNum(n, "selected", Btof(on)) }
-
-// NodeEditorSetZoom sets the editor's zoom.
-func NodeEditorSetZoom(n *Node, z float64) { SetPropNum(n, "zoom", z) }
-
 // -- screens, areas and regions ----------------------------------------
 
 // ScreenSetOps sets the pending screen operation.

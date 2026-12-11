@@ -13,6 +13,7 @@ import (
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 )
 
 // Graph node change kinds (the kit's EV_MOVED, EV_SELECT, EV_VALUE,
@@ -90,7 +91,7 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	if width <= 0 {
 		width = 140
 	}
-	kit.GraphNodeSetWidth(n, width)
+	nodeedit.GraphNodeSetWidth(n, width)
 	if o.Collapsed {
 		n.SetCollapsed(true)
 	}
@@ -200,7 +201,7 @@ func SetGraphNodeLocation(n *kit.Node, x, y float64) {
 	if n == nil {
 		return
 	}
-	kit.GraphNodeSetPos(n, x, y)
+	nodeedit.GraphNodeSetPos(n, x, y)
 }
 
 // GraphNodeSelected is Python's Node.selected.
@@ -211,7 +212,7 @@ func GraphNodeSelected(n *kit.Node) bool {
 // SetGraphNodeSelected selects or deselects the node.
 func SetGraphNodeSelected(n *kit.Node, v bool) {
 	if n != nil {
-		kit.GraphNodeSetSelected(n, v)
+		nodeedit.GraphNodeSetSelected(n, v)
 	}
 }
 
@@ -372,7 +373,7 @@ func NodeEditorLinks(n *kit.Node) []NodeLink {
 	if n == nil {
 		return nil
 	}
-	ks := kit.NodeEditorLinks(n)
+	ks := nodeedit.NodeEditorLinks(n)
 	out := make([]NodeLink, 0, len(ks))
 	for _, k := range ks {
 		out = append(out, NodeLink{
@@ -533,13 +534,13 @@ func NodeEditorZoom(n *kit.Node) float64 {
 // SetNodeEditorZoom sets the canvas zoom.
 func SetNodeEditorZoom(n *kit.Node, z float64) {
 	if n != nil {
-		kit.NodeEditorSetZoom(n, z)
+		nodeedit.NodeEditorSetZoom(n, z)
 	}
 }
 
 // NodeEditorViewAll frames every node.
 func NodeEditorViewAll(n *kit.Node) {
 	if n != nil {
-		kit.NodeEditorViewAll(n)
+		nodeedit.NodeEditorViewAll(n)
 	}
 }

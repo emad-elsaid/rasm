@@ -60,12 +60,3 @@ func TestGestureRawEvent(t *testing.T) {
 	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
 	require.InDelta(t, 15.0, amount, 1e-6)
 }
-
-func TestNodeEditorMagnifyZooms(t *testing.T) {
-	ctx, editor := nodeRig(t, 400, 300)
-	ctx.LayoutDirty = true
-	ctx.Layout()
-	before := ed(editor).zoom
-	require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
-	require.NotEqual(t, before, ed(editor).zoom, "the editor gesture zooms")
-}

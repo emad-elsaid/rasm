@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 )
 
 // ListViewOpts is ListView.
@@ -93,7 +94,7 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 		return
 	}
 	cols := treeColumnsOf(n)
-	items := make([]*kit.TreeItem, 0, len(roots))
+	items := make([]*lists.TreeItem, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
 			continue
@@ -102,7 +103,7 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 		r.SetRef(r)
 		items = append(items, r.TreeItem)
 	}
-	kit.TreeSetRoots(n, items)
+	lists.TreeSetRoots(n, items)
 }
 
 // TreeViewRoots is Python's TreeView.roots.
@@ -111,7 +112,7 @@ func TreeViewRoots(n *kit.Node) []*TreeItem {
 		return nil
 	}
 	out := make([]*TreeItem, 0)
-	for _, it := range kit.TreeRoots(n) {
+	for _, it := range lists.TreeRoots(n) {
 		if w := wrapperOf(it); w != nil {
 			out = append(out, w)
 		}
@@ -126,7 +127,7 @@ func GridViewItems(n *kit.Node) []GridItem {
 	}
 	labels := n.Items.V
 	icons := n.ItemIconsS.V
-	colors := kit.GridviewColors(n)
+	colors := lists.GridviewColors(n)
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
 		out[i].Label = label
@@ -158,7 +159,7 @@ func SetGridViewItems(n *kit.Node, items []GridItem) {
 	}
 	n.SetItems(labels)
 	n.SetIconNames(icons)
-	kit.GridviewSetColors(n, colors)
+	lists.GridviewSetColors(n, colors)
 }
 
 // ListScroll is Python's ListView.scroll.
@@ -177,7 +178,7 @@ func ListEditing(n *kit.Node) bool {
 // TreeItem is one tree row: Python's TreeItem. Data is the caller's
 // payload; Toggles mirrors the per-column states the view pushes down.
 type TreeItem struct {
-	*kit.TreeItem
+	*lists.TreeItem
 	Data    any
 	Toggles map[string]bool
 }
@@ -193,7 +194,7 @@ type TreeItemOpts struct {
 // NewTreeItem builds a tree row and its children.
 func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
 	it := &TreeItem{
-		TreeItem: kit.NewTreeItem(label, kit.IconsLookup(o.Icon)),
+		TreeItem: lists.NewTreeItem(label, kit.IconsLookup(o.Icon)),
 		Data:     o.Data,
 		Toggles:  map[string]bool{},
 	}
@@ -278,7 +279,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	if len(icons) > 0 {
 		n.SetIconNames(icons)
 	}
-	items := make([]*kit.TreeItem, 0, len(roots))
+	items := make([]*lists.TreeItem, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
 			continue
@@ -287,13 +288,13 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		r.SetRef(r)
 		items = append(items, r.TreeItem)
 	}
-	kit.TreeSetRoots(n, items)
+	lists.TreeSetRoots(n, items)
 	cols := o.Columns
 	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
 	On(n, Handlers{ // always: the handler carries the columns and mirror
 		Change: func(n *kit.Node) {
 			if cb != nil {
-				cb(itemOf(n, kit.TreeSelected(n)))
+				cb(itemOf(n, lists.TreeSelected(n)))
 			}
 		},
 		TreeToggle: func(n *kit.Node, ref any, col int, value bool) {
@@ -311,7 +312,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		},
 		Rename: func(n *kit.Node, row int, text string) {
 			if ren != nil {
-				ren(itemOf(n, kit.TreeRow(n, row)), text)
+				ren(itemOf(n, lists.TreeRow(n, row)), text)
 			}
 		},
 	})
@@ -334,7 +335,7 @@ func treePushToggles(t *TreeItem, columns []string) {
 }
 
 // wrapperOf is the Go wrapper on a kit item's ref.
-func wrapperOf(it *kit.TreeItem) *TreeItem {
+func wrapperOf(it *lists.TreeItem) *TreeItem {
 	if it == nil {
 		return nil
 	}
@@ -348,11 +349,11 @@ func itemOfRef(ref any) *TreeItem {
 }
 
 // itemOf prefers the event's item, then the row's.
-func itemOf(n *kit.Node, it *kit.TreeItem) *TreeItem {
+func itemOf(n *kit.Node, it *lists.TreeItem) *TreeItem {
 	if w := wrapperOf(it); w != nil {
 		return w
 	}
-	if w := wrapperOf(kit.TreeSelected(n)); w != nil {
+	if w := wrapperOf(lists.TreeSelected(n)); w != nil {
 		return w
 	}
 	return nil
@@ -373,7 +374,7 @@ func SelectedTreeItem(n *kit.Node) *TreeItem {
 	if n == nil {
 		return nil
 	}
-	return wrapperOf(kit.TreeSelected(n))
+	return wrapperOf(lists.TreeSelected(n))
 }
 
 // SelectTreeItem selects an item and returns the row index, or -1.
@@ -382,12 +383,12 @@ func SelectTreeItem(n *kit.Node, item *TreeItem) int {
 		return -1
 	}
 	if item == nil { // Python's value = None clears the selection
-		kit.TreeSelect(n, nil)
+		lists.TreeSelect(n, nil)
 		return -1
 	}
-	kit.TreeSelect(n, item.TreeItem)
-	for i := 0; i < kit.TreeRowCount(n); i++ {
-		if kit.TreeRow(n, i) == item.TreeItem {
+	lists.TreeSelect(n, item.TreeItem)
+	for i := 0; i < lists.TreeRowCount(n); i++ {
+		if lists.TreeRow(n, i) == item.TreeItem {
 			return i
 		}
 	}
@@ -399,7 +400,7 @@ func TreeRowCount(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
-	return kit.TreeRowCount(n)
+	return lists.TreeRowCount(n)
 }
 
 // TreeRowRect is the visible row's rect.
@@ -407,7 +408,7 @@ func TreeRowRect(n *kit.Node, row int) kit.Rect {
 	if n == nil {
 		return kit.Rect{}
 	}
-	return kit.TreeRowRect(n, row)
+	return lists.TreeRowRect(n, row)
 }
 
 // TreeRowAt is the visible row's item wrapper, or nil.
@@ -415,7 +416,7 @@ func TreeRowAt(n *kit.Node, row int) *TreeItem {
 	if n == nil {
 		return nil
 	}
-	return wrapperOf(kit.TreeRow(n, row))
+	return wrapperOf(lists.TreeRow(n, row))
 }
 
 // GridItem is one grid tile: a label with an icon or an RGBA preview.
@@ -460,7 +461,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 		}
 	}
 	n.SetItems(labels)
-	kit.GridviewSetColors(n, colors)
+	lists.GridviewSetColors(n, colors)
 	if len(icons) > 0 {
 		n.SetIconNames(icons)
 	}

@@ -2,7 +2,7 @@
 // tiles). Faithful port of upstream kit/intern/kit_views.c.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package lists
 
 import (
 	"math"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // math.MaxInt32 is INT_MAX in the C.
@@ -17,32 +18,32 @@ import (
 
 // rowOps is RowOps: what a row view's class describes.
 type rowOps struct {
-	count       func(n *Node) int
-	text        func(n *Node, row int) string
-	selected    func(n *Node) int
-	selectRow   func(n *Node, row int)
-	renameBegin func(n *Node, row int)
-	rename      func(n *Node, row int, text string) bool
-	renameEnd   func(n *Node)
-	pressRow    func(n *Node, row int, e *InputEvent) bool
-	rowH        func(n *Node) int
-	drawRow     func(rd *Renderer, n *Node, row int, r Rect, color [4]uint8)
-	marked      func(n *Node, row int) bool
-	mark        func(n *Node, row int, on bool)
-	clearMarks  func(n *Node)
+	count       func(n *kit.Node) int
+	text        func(n *kit.Node, row int) string
+	selected    func(n *kit.Node) int
+	selectRow   func(n *kit.Node, row int)
+	renameBegin func(n *kit.Node, row int)
+	rename      func(n *kit.Node, row int, text string) bool
+	renameEnd   func(n *kit.Node)
+	pressRow    func(n *kit.Node, row int, e *kit.InputEvent) bool
+	rowH        func(n *kit.Node) int
+	drawRow     func(rd *kit.Renderer, n *kit.Node, row int, r kit.Rect, color [4]uint8)
+	marked      func(n *kit.Node, row int) bool
+	mark        func(n *kit.Node, row int, on bool)
+	clearMarks  func(n *kit.Node)
 }
 
-func rowOpsOf(n *Node) *rowOps {
-	if n.Class.Has(CapTree) {
+func rowOpsOf(n *kit.Node) *rowOps {
+	if n.Class.Has(kit.CapTree) {
 		return &gTreeOps
 	}
 	return &gListOps
 }
 
-func rvPad() int { return IRound(0.15 * float32(Unit())) }
+func rvPad() int { return kit.IRound(0.15 * float32(kit.Unit())) }
 
 // rvRowH is rv_row_h: one widget unit unless the view says otherwise.
-func rvRowH(n *Node) int {
+func rvRowH(n *kit.Node) int {
 	ops := rowOpsOf(n)
 	h := 0
 	if ops.rowH != nil {
@@ -51,27 +52,27 @@ func rvRowH(n *Node) int {
 	if h > 0 {
 		return h
 	}
-	return Unit()
+	return kit.Unit()
 }
 
-func rvHeaderH(n *Node) int {
+func rvHeaderH(n *kit.Node) int {
 	if len(n.Shortcuts.V) > 0 {
-		return Unit()
+		return kit.Unit()
 	}
 	return 0
 }
 
-func rvTop(n *Node) int { return rvPad() + rvHeaderH(n) }
+func rvTop(n *kit.Node) int { return rvPad() + rvHeaderH(n) }
 
-func rvVisible(n *Node) int {
+func rvVisible(n *kit.Node) int {
 	return max(1, (n.H-rvPad()-rvTop(n))/rvRowH(n))
 }
 
-func rvMaxScroll(n *Node) int {
+func rvMaxScroll(n *kit.Node) int {
 	return max(0, rowOpsOf(n).count(n)-rvVisible(n))
 }
 
-func rvRowAt(n *Node, y int) int {
+func rvRowAt(n *kit.Node, y int) int {
 	if y < n.Y+rvTop(n) {
 		return -1
 	}
@@ -82,34 +83,34 @@ func rvRowAt(n *Node, y int) int {
 	return -1
 }
 
-func rvRowY(n *Node, row int) int {
+func rvRowY(n *kit.Node, row int) int {
 	return n.Y + rvTop(n) + (row-n.Scroll)*rvRowH(n)
 }
 
-func rvBarW(n *Node) int {
-	if n.Flags&NFNoScrollbar != 0 {
+func rvBarW(n *kit.Node) int {
+	if n.Flags&kit.NFNoScrollbar != 0 {
 		return 0
 	}
 	if rowOpsOf(n).count(n) > rvVisible(n) {
-		return IRound(0.3 * float32(Unit()))
+		return kit.IRound(0.3 * float32(kit.Unit()))
 	}
 	return 0
 }
 
-func rvView(n *Node, axis int) (first, vis, total int) {
+func rvView(n *kit.Node, axis int) (first, vis, total int) {
 	if axis == 0 {
 		return n.Scroll, rvVisible(n), rowOpsOf(n).count(n)
 	}
 	return 0, 1, 1
 }
 
-func rvSetView(n *Node, axis, first int) {
+func rvSetView(n *kit.Node, axis, first int) {
 	if axis == 0 {
 		n.Scroll = first
 	}
 }
 
-func rvScrollIntoView(n *Node) {
+func rvScrollIntoView(n *kit.Node) {
 	i, vis := rowOpsOf(n).selected(n), rvVisible(n)
 	if i < 0 {
 		return
@@ -119,15 +120,15 @@ func rvScrollIntoView(n *Node) {
 	} else if i >= n.Scroll+vis {
 		n.Scroll = i - vis + 1
 	}
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
-func (rd *Renderer) rvMeasure(n *Node) (int, int) {
+func rvMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	total := int64(n.Rows)*int64(rvRowH(n)) + int64(2*rvPad()+rvHeaderH(n))
 	if total > math.MaxInt32 {
 		total = math.MaxInt32
 	}
-	return 8 * Unit(), int(total)
+	return 8 * kit.Unit(), int(total)
 }
 
 // rvColumns is rv_columns: column 0 gets the larger share.
@@ -150,7 +151,7 @@ func rvColumns(n int, x0, w int, xs *[17]int) {
 	}
 }
 
-func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
+func rvDrawHeaders(rd *kit.Renderer, n *kit.Node, x0, w int) {
 	hh := rvHeaderH(n)
 	if hh == 0 {
 		return
@@ -158,36 +159,36 @@ func (rd *Renderer) rvDrawHeaders(n *Node, x0, w int) {
 	var xs [17]int
 	ncols := min(16, len(n.Shortcuts.V))
 	rvColumns(ncols, x0, w, &xs)
-	line := RGBAAlpha(rd.Theme.Text, 0.12)
+	line := kit.RGBAAlpha(rd.Theme.Text, 0.12)
 	y := n.Y + rvPad()
 	rd.FillF(float32(x0), float32(y+hh-1), float32(w), 1, line)
 	tc := rd.Theme.Text
 	tc[3] = 170
 	for k := 0; k < ncols; k++ {
-		r := R(xs[k], y, xs[k+1]-xs[k], hh)
-		rd.TextIn(r, n.Shortcuts.V[k], tc, AlignLeft, false)
+		r := kit.R(xs[k], y, xs[k+1]-xs[k], hh)
+		rd.TextIn(r, n.Shortcuts.V[k], tc, kit.AlignLeft, false)
 		if k != 0 {
 			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)
 		}
 	}
 }
 
-func rvMove(n *Node, e *InputEvent) int {
+func rvMove(n *kit.Node, e *kit.InputEvent) int {
 	hot := rvRowAt(n, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		Invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
 }
 
-func rvLeave(n *Node) int {
+func rvLeave(n *kit.Node) int {
 	n.Hot = -1
 	return 1
 }
 
-func rvSelectedRow(n *Node, row, sel int) bool {
+func rvSelectedRow(n *kit.Node, row, sel int) bool {
 	if n.SelMode != 0 {
 		return rowOpsOf(n).marked(n, row)
 	}
@@ -195,7 +196,7 @@ func rvSelectedRow(n *Node, row, sel int) bool {
 }
 
 // rvClickSelect is rv_click_select: Tk's browse/multiple/extended modes.
-func rvClickSelect(n *Node, row int, e *InputEvent) {
+func rvClickSelect(n *kit.Node, row int, e *kit.InputEvent) {
 	ops := rowOpsOf(n)
 	if n.SelMode == 0 {
 		ops.selectRow(n, row)
@@ -206,9 +207,9 @@ func rvClickSelect(n *Node, row int, e *InputEvent) {
 	case n.SelMode == 3: // single, shown with marks (can be cleared)
 		ops.clearMarks(n)
 		ops.mark(n, row, true)
-	case n.SelMode == 1 || EvCtrl(e):
+	case n.SelMode == 1 || kit.EvCtrl(e):
 		ops.mark(n, row, !ops.marked(n, row))
-	case EvShift(e) && active >= 0:
+	case kit.EvShift(e) && active >= 0:
 		ops.clearMarks(n)
 		for r := min(active, row); r <= max(active, row); r++ {
 			ops.mark(n, r, true)
@@ -217,14 +218,14 @@ func rvClickSelect(n *Node, row int, e *InputEvent) {
 		ops.clearMarks(n)
 		ops.mark(n, row, true)
 	}
-	if !EvShift(e) {
+	if !kit.EvShift(e) {
 		ops.selectRow(n, row) // the active row (Shift keeps the anchor)
 	}
-	Invalidate(n)
-	Emit(n, EvChange, nil, float64(row), 0)
+	kit.Invalidate(n)
+	kit.Emit(n, kit.EvChange, nil, float64(row), 0)
 }
 
-func rvPress(n *Node, e *InputEvent) int {
+func rvPress(n *kit.Node, e *kit.InputEvent) int {
 	if n.Edit != nil {
 		return 1
 	}
@@ -234,7 +235,7 @@ func rvPress(n *Node, e *InputEvent) int {
 		rvColumns(ncols, n.X+rvPad(), n.W-2*rvPad()-rvBarW(n), &xs)
 		for k := 0; k < ncols; k++ {
 			if e.X >= xs[k] && e.X < xs[k+1] {
-				Emit(n, EvClick, nil, float64(k), 0)
+				kit.Emit(n, kit.EvClick, nil, float64(k), 0)
 				break
 			}
 		}
@@ -248,16 +249,16 @@ func rvPress(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func rvBeginRename(n *Node, row int) {
+func rvBeginRename(n *kit.Node, row int) {
 	ops := rowOpsOf(n)
 	n.RenameRow = row
 	if ops.renameBegin != nil {
 		ops.renameBegin(n, row)
 	}
-	BeginEdit(n, ops.text(n, row), true)
+	kit.BeginEdit(n, ops.text(n, row), true)
 }
 
-func rvDbl(n *Node, e *InputEvent) int {
+func rvDbl(n *kit.Node, e *kit.InputEvent) int {
 	ops := rowOpsOf(n)
 	i := rvRowAt(n, e.Y)
 	if i < 0 || (ops.pressRow != nil && ops.pressRow(n, i, e)) {
@@ -268,7 +269,7 @@ func rvDbl(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func rvStep(n *Node, dir int) {
+func rvStep(n *kit.Node, dir int) {
 	ops := rowOpsOf(n)
 	count := ops.count(n)
 	if count == 0 {
@@ -279,17 +280,17 @@ func rvStep(n *Node, dir int) {
 	if i >= 0 {
 		start = i
 	}
-	ops.selectRow(n, ClampI(start-dir, 0, count-1))
+	ops.selectRow(n, kit.ClampI(start-dir, 0, count-1))
 	if n.SelMode >= 2 { // extended / single: the keyboard moves the selection
 		ops.clearMarks(n)
 		ops.mark(n, ops.selected(n), true)
-		Emit(n, EvChange, nil, float64(ops.selected(n)), 0)
+		kit.Emit(n, kit.EvChange, nil, float64(ops.selected(n)), 0)
 	}
 	rvScrollIntoView(n)
 }
 
-func rvWheel(n *Node, e *InputEvent) int {
-	if EvCtrl(e) {
+func rvWheel(n *kit.Node, e *kit.InputEvent) int {
+	if kit.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
@@ -297,48 +298,48 @@ func rvWheel(n *Node, e *InputEvent) int {
 		rvStep(n, dir)
 		return 1
 	}
-	ns := ClampI(n.Scroll-e.Delta, 0, rvMaxScroll(n))
+	ns := kit.ClampI(n.Scroll-e.Delta, 0, rvMaxScroll(n))
 	if ns != n.Scroll {
 		n.Scroll = ns
-		Invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
 }
 
-func rvKey(n *Node, e *InputEvent) int {
+func rvKey(n *kit.Node, e *kit.InputEvent) int {
 	if n.Edit != nil {
-		return EditKey(n, e)
+		return kit.EditKey(n, e)
 	}
 	ops := rowOpsOf(n)
-	if KeysymIs(e.Keysym, "Up") || KeysymIs(e.Keysym, "Down") {
+	if kit.KeysymIs(e.Keysym, "Up") || kit.KeysymIs(e.Keysym, "Down") {
 		dir := -1
-		if KeysymIs(e.Keysym, "Up") {
+		if kit.KeysymIs(e.Keysym, "Up") {
 			dir = 1
 		}
 		rvStep(n, dir)
 		return 1
 	}
-	if (KeysymIs(e.Keysym, "Home") || KeysymIs(e.Keysym, "End")) && ops.count(n) != 0 {
+	if (kit.KeysymIs(e.Keysym, "Home") || kit.KeysymIs(e.Keysym, "End")) && ops.count(n) != 0 {
 		row := ops.count(n) - 1
-		if KeysymIs(e.Keysym, "Home") {
+		if kit.KeysymIs(e.Keysym, "Home") {
 			row = 0
 		}
 		ops.selectRow(n, row)
 		rvScrollIntoView(n)
 		return 1
 	}
-	if KeysymIs(e.Keysym, "F2") && ops.selected(n) >= 0 {
+	if kit.KeysymIs(e.Keysym, "F2") && ops.selected(n) >= 0 {
 		rvBeginRename(n, ops.selected(n))
 		return 1
 	}
-	if ValueKey(n, e) {
+	if kit.ValueKey(n, e) {
 		return 1
 	}
 	return 0
 }
 
-func rvFinish(n *Node, confirm bool) {
+func rvFinish(n *kit.Node, confirm bool) {
 	ops := rowOpsOf(n)
 	renamed := false
 	if confirm && n.Edit != nil && n.Edit.Text != "" {
@@ -348,13 +349,13 @@ func rvFinish(n *Node, confirm bool) {
 		ops.renameEnd(n) // release the retained target before the event
 	}
 	if renamed {
-		Emit(n, EvRename, nil, float64(n.RenameRow), 0)
+		kit.Emit(n, kit.EvRename, nil, float64(n.RenameRow), 0)
 	}
 }
 
-func (rd *Renderer) rvDraw(n *Node) {
+func rvDraw(rd *kit.Renderer, n *kit.Node) {
 	ops := rowOpsOf(n)
-	r := NodeRect(n)
+	r := kit.NodeRect(n)
 	box := rd.Theme.Box
 	if !n.Enabled() {
 		box.Inner[3] /= 2
@@ -362,31 +363,31 @@ func (rd *Renderer) rvDraw(n *Node) {
 	br := r
 	rd.WidgetBox(&box, br, n.Corners, nil)
 	p, rh, sb, count := rvPad(), rvRowH(n), rvBarW(n), ops.count(n)
-	n.Scroll = ClampI(n.Scroll, 0, rvMaxScroll(n))
+	n.Scroll = kit.ClampI(n.Scroll, 0, rvMaxScroll(n))
 	sel := ops.selected(n)
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
-	rd.rvDrawHeaders(n, n.X+p, n.W-2*p-sb)
+	rvDrawHeaders(rd, n, n.X+p, n.W-2*p-sb)
 	for i := n.Scroll; i < count; i++ {
 		y := rvRowY(n, i)
 		if y >= n.Y+n.H {
 			break
 		}
-		row := R(n.X+p, y, n.W-2*p-sb, rh)
+		row := kit.R(n.X+p, y, n.W-2*p-sb, rh)
 		st := 0
 		if rvSelectedRow(n, i, sel) {
-			st |= STSelect
+			st |= kit.STSelect
 		}
 		if i == n.Hot && n.Hovered() {
-			st |= STHover
+			st |= kit.STHover
 		}
-		var w WCol
-		WidgetState(&w, &rd.Theme.ListItem, st&STSelect)
+		var w kit.WCol
+		kit.WidgetState(&w, &rd.Theme.ListItem, st&kit.STSelect)
 		rd.WidgetListItemBut(&w, row, st)
 		if n.Edit != nil && i == n.RenameRow {
 			rd.TeDraw(n.Edit, &row, rd.Theme.ListItem.Text)
 		} else {
 			tc := rd.Theme.ListItem.Text
-			if st&STSelect != 0 {
+			if st&kit.STSelect != 0 {
 				tc = rd.Theme.ListItem.TextSel
 			}
 			if !n.Enabled() {
@@ -400,41 +401,41 @@ func (rd *Renderer) rvDraw(n *Node) {
 		top := rvTop(n)
 		trackH := n.H - p - top
 		vis := rvVisible(n)
-		th := max(float32(Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
+		th := max(float32(kit.Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
 		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(max(1, count-vis))
-		c := RGBA(rd.Theme.Scroll.Item)
-		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, CnrAll, c)
+		c := kit.RGBA(rd.Theme.Scroll.Item)
+		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, kit.CnrAll, c)
 	}
 }
 
-func rvCursor(n *Node, x, y int) int {
+func rvCursor(n *kit.Node, x, y int) int {
 	if n.Edit != nil {
-		return CursorText
+		return kit.CursorText
 	}
-	return CursorDefault
+	return kit.CursorDefault
 }
 
 // -- ListView ---------------------------------------------------------
 
-func listCount(n *Node) int { return len(n.Items.V) }
+func listCount(n *kit.Node) int { return len(n.Items.V) }
 
-func listText(n *Node, row int) string {
+func listText(n *kit.Node, row int) string {
 	if row >= 0 && row < len(n.Items.V) {
 		return n.Items.V[row]
 	}
 	return ""
 }
 
-func listSelected(n *Node) int {
+func listSelected(n *kit.Node) int {
 	if len(n.Items.V) != 0 {
 		return int(n.Value)
 	}
 	return -1
 }
 
-func listSelect(n *Node, row int) { n.SetValue(float64(row)) }
+func listSelect(n *kit.Node, row int) { n.SetValue(float64(row)) }
 
-func listRename(n *Node, row int, text string) bool {
+func listRename(n *kit.Node, row int, text string) bool {
 	if row < 0 || row >= len(n.Items.V) {
 		return false
 	}
@@ -442,22 +443,22 @@ func listRename(n *Node, row int, text string) bool {
 	return true
 }
 
-func (rd *Renderer) listDrawRow(n *Node, row int, r Rect, color [4]uint8) {
+func listDrawRow(rd *kit.Renderer, n *kit.Node, row int, r kit.Rect, color [4]uint8) {
 	icon := 0
 	if row < len(n.ItemIcons) {
 		icon = n.ItemIcons[row]
 	}
-	rd.TextIcon(r, n.Items.V[row], icon, color, AlignLeft, n.Enabled())
+	rd.TextIcon(r, n.Items.V[row], icon, color, kit.AlignLeft, n.Enabled())
 }
 
-func listMarked(n *Node, row int) bool {
+func listMarked(n *kit.Node, row int) bool {
 	return row >= 0 && row < len(n.Marks) && n.Marks[row] != 0
 }
 
 // listMarkMax bounds a mark row: C grows the slice to any index.
 const listMarkMax = 1 << 20
 
-func listMark(n *Node, row int, on bool) {
+func listMark(n *kit.Node, row int, on bool) {
 	if row < 0 || row >= listMarkMax {
 		return
 	}
@@ -472,14 +473,14 @@ func listMark(n *Node, row int, on bool) {
 	} else {
 		n.Marks[row] = 0
 	}
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
-func listClearMarks(n *Node) {
+func listClearMarks(n *kit.Node) {
 	for i := range n.Marks {
 		n.Marks[i] = 0
 	}
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 // markIndex is the C's "mark12" key test plus atoi.
@@ -495,7 +496,7 @@ func markIndex(key string) (int, bool) {
 	return v, err == nil
 }
 
-func listGetNum(n *Node, key string) (float64, bool) {
+func listGetNum(n *kit.Node, key string) (float64, bool) {
 	if row, ok := markIndex(key); ok {
 		v := 0.0
 		if listMarked(n, row) {
@@ -506,7 +507,7 @@ func listGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func listSetNum(n *Node, key string, v float64) bool {
+func listSetNum(n *kit.Node, key string, v float64) bool {
 	if row, ok := markIndex(key); ok {
 		listMark(n, row, v != 0)
 		return true
@@ -518,10 +519,10 @@ func listSetNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-func listToText(n *Node) (string, bool) { return listText(n, int(n.Value)), true }
+func listToText(n *kit.Node) (string, bool) { return listText(n, int(n.Value)), true }
 
-func listInit(n *Node) {
-	n.Flags |= NFHasMin | NFInteger
+func listInit(n *kit.Node) {
+	n.Flags |= kit.NFHasMin | kit.NFInteger
 	n.Vmin = 0
 }
 
@@ -531,7 +532,7 @@ var gListOps = rowOps{
 	selected:   listSelected,
 	selectRow:  listSelect,
 	rename:     listRename,
-	drawRow:    (*Renderer).listDrawRow,
+	drawRow:    listDrawRow,
 	marked:     listMarked,
 	mark:       listMark,
 	clearMarks: listClearMarks,
@@ -541,7 +542,7 @@ var gListOps = rowOps{
 
 // TreeItem is BKTreeItem: one tree row and its children.
 type TreeItem struct {
-	Values   Strs // extra columns
+	Values   kit.Strs // extra columns
 	label    string
 	Icon     int
 	Expanded bool
@@ -551,7 +552,7 @@ type TreeItem struct {
 	parent *TreeItem
 	kids   []*TreeItem
 	ref    any
-	tree   *Node
+	tree   *kit.Node
 
 	promoting bool // a root being detached in this pass
 	compacted bool // this parent's kids were already compacted
@@ -576,10 +577,10 @@ type treeData struct {
 	toggleValue int
 }
 
-func treeOf(n *Node) *treeData { return n.Ext.(*treeData) }
+func treeOf(n *kit.Node) *treeData { return n.Ext.(*treeData) }
 
 // TreeRoots is the tree's root items (the facade's roots getter).
-func TreeRoots(n *Node) []*TreeItem {
+func TreeRoots(n *kit.Node) []*TreeItem {
 	if n == nil {
 		return nil
 	}
@@ -590,7 +591,7 @@ func TreeRoots(n *Node) []*TreeItem {
 	return append([]*TreeItem(nil), t.roots...)
 }
 
-func treeOwner(it *TreeItem) *Node {
+func treeOwner(it *TreeItem) *kit.Node {
 	for it.parent != nil {
 		it = it.parent
 	}
@@ -598,7 +599,7 @@ func treeOwner(it *TreeItem) *Node {
 }
 
 // treeClearItems is tree_clear_items: drop a subtree's cached tree pointer.
-func treeClearItems(it *TreeItem, tree *Node) {
+func treeClearItems(it *TreeItem, tree *kit.Node) {
 	if it.tree == tree {
 		it.tree = nil
 	}
@@ -751,7 +752,7 @@ func atoiPrefix(s string) int {
 	return v
 }
 
-func treeAddRows(tree *Node, t *treeData, it *TreeItem, depth int) {
+func treeAddRows(tree *kit.Node, t *treeData, it *TreeItem, depth int) {
 	it.tree = tree
 	t.rows = append(t.rows, it)
 	t.depth = append(t.depth, depth)
@@ -762,7 +763,7 @@ func treeAddRows(tree *Node, t *treeData, it *TreeItem, depth int) {
 	}
 }
 
-func treeFlatten(n *Node) {
+func treeFlatten(n *kit.Node) {
 	t := treeOf(n)
 	t.rows = t.rows[:0]
 	t.depth = t.depth[:0]
@@ -773,13 +774,13 @@ func treeFlatten(n *Node) {
 	}
 }
 
-func treeInit(n *Node) {
+func treeInit(n *kit.Node) {
 	n.Ext = &treeData{guides: true}
 	n.Rows = 8
 }
 
 // treeSetSelected is tree_set_selected: the selection retains the item's ref.
-func treeSetSelected(n *Node, it *TreeItem) {
+func treeSetSelected(n *kit.Node, it *TreeItem) {
 	t := treeOf(n)
 	if t.selected == it {
 		return
@@ -791,7 +792,7 @@ func treeSetSelected(n *Node, it *TreeItem) {
 	t.selected = it
 }
 
-func treeFree(n *Node) {
+func treeFree(n *kit.Node) {
 	t := treeOf(n)
 	if t.selected != nil {
 		t.selected = nil
@@ -813,12 +814,12 @@ func treeFree(n *Node) {
 }
 
 // TreeSetRoots is BK_tree_set_roots.
-func TreeSetRoots(n *Node, roots []*TreeItem) {
+func TreeSetRoots(n *kit.Node, roots []*TreeItem) {
 	t := treeOf(n)
 	for _, root := range roots {
 		if root.parent != nil {
 			if source := treeOwner(root); source != nil && source != n {
-				Invalidate(source) // the source tree lost rows
+				kit.Invalidate(source) // the source tree lost rows
 			}
 		}
 		root.promoting = true
@@ -852,15 +853,15 @@ func TreeSetRoots(n *Node, roots []*TreeItem) {
 		root.promoting = false
 	}
 	treeFlatten(n)
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
-func treeCount(n *Node) int {
+func treeCount(n *kit.Node) int {
 	treeFlatten(n)
 	return len(treeOf(n).rows)
 }
 
-func treeText(n *Node, row int) string {
+func treeText(n *kit.Node, row int) string {
 	treeFlatten(n)
 	if row >= 0 && row < len(treeOf(n).rows) {
 		return treeOf(n).rows[row].Label()
@@ -868,7 +869,7 @@ func treeText(n *Node, row int) string {
 	return ""
 }
 
-func treeSelected(n *Node) int {
+func treeSelected(n *kit.Node) int {
 	t := treeOf(n)
 	treeFlatten(n)
 	for i, it := range t.rows {
@@ -879,20 +880,20 @@ func treeSelected(n *Node) int {
 	return -1
 }
 
-func treeSelect(n *Node, row int) {
+func treeSelect(n *kit.Node, row int) {
 	t := treeOf(n)
 	treeFlatten(n)
 	if row >= 0 && row < len(t.rows) {
 		it := t.rows[row]
 		if it != t.selected {
 			treeSetSelected(n, it)
-			Invalidate(n)
-			Emit(n, EvChange, it.ref, float64(row), 0)
+			kit.Invalidate(n)
+			kit.Emit(n, kit.EvChange, it.ref, float64(row), 0)
 		}
 	}
 }
 
-func treeRenameBegin(n *Node, row int) {
+func treeRenameBegin(n *kit.Node, row int) {
 	t := treeOf(n)
 	treeFlatten(n)
 	var it *TreeItem
@@ -906,14 +907,14 @@ func treeRenameBegin(n *Node, row int) {
 	t.renameItem = it
 }
 
-func treeRenameEnd(n *Node) {
+func treeRenameEnd(n *kit.Node) {
 	t := treeOf(n)
 	if t.renameItem != nil {
 		t.renameItem = nil
 	}
 }
 
-func treeRename(n *Node, row int, text string) bool {
+func treeRename(n *kit.Node, row int, text string) bool {
 	t := treeOf(n)
 	it := t.renameItem
 	if it == nil {
@@ -936,20 +937,20 @@ func treeRename(n *Node, row int, text string) bool {
 	return false // the item left this tree during the edit
 }
 
-func treeRowH(n *Node) int { return treeOf(n).rowH }
+func treeRowH(n *kit.Node) int { return treeOf(n).rowH }
 
-func treeIndent(n *Node) int {
+func treeIndent(n *kit.Node) int {
 	ind := treeOf(n).indent
 	if ind > 0 {
 		return ind
 	}
-	return IRound(0.7 * float32(Unit())) // tree_view.cc: indent 0.7 units
+	return kit.IRound(0.7 * float32(kit.Unit())) // tree_view.cc: indent 0.7 units
 }
 
-func treeColX(n *Node, k int) int {
+func treeColX(n *kit.Node, k int) int {
 	t := treeOf(n)
 	right := n.X + n.W - rvPad() - rvBarW(n)
-	return right - (t.ncolumns-k)*Unit()
+	return right - (t.ncolumns-k)*kit.Unit()
 }
 
 func treeSetExpanded(it *TreeItem, expanded, recursive bool) {
@@ -961,7 +962,7 @@ func treeSetExpanded(it *TreeItem, expanded, recursive bool) {
 	}
 }
 
-func treeSetToggle(n *Node, it *TreeItem, col, value int) {
+func treeSetToggle(n *kit.Node, it *TreeItem, col, value int) {
 	bit := uint(1) << uint(col)
 	on := it.Toggles&bit != 0
 	if on != (value != 0) {
@@ -970,13 +971,13 @@ func treeSetToggle(n *Node, it *TreeItem, col, value int) {
 		} else {
 			it.Toggles &^= bit
 		}
-		Invalidate(n)
-		Emit(n, EvToggle, it.ref, float64(col), float64(value))
+		kit.Invalidate(n)
+		kit.Emit(n, kit.EvToggle, it.ref, float64(col), float64(value))
 	}
 }
 
 // treeOpen is tree_open: user expand/collapse, Tk's TreeviewOpen/Close.
-func treeOpen(n *Node, it *TreeItem, expanded, recursive bool) {
+func treeOpen(n *kit.Node, it *TreeItem, expanded, recursive bool) {
 	was := it.Expanded
 	treeSetExpanded(it, expanded, recursive)
 	if was != expanded {
@@ -984,27 +985,27 @@ func treeOpen(n *Node, it *TreeItem, expanded, recursive bool) {
 		if expanded {
 			b = 1
 		}
-		Emit(n, EvToggle, it.ref, -1, b)
+		kit.Emit(n, kit.EvToggle, it.ref, -1, b)
 	}
 }
 
-func treePressRow(n *Node, row int, e *InputEvent) bool {
+func treePressRow(n *kit.Node, row int, e *kit.InputEvent) bool {
 	t := treeOf(n)
 	it := t.rows[row]
 	ind := treeIndent(n)
 	ax := n.X + rvPad() + t.depth[row]*ind
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
-		treeOpen(n, it, !it.Expanded, EvShift(e)) // Shift: recursively
-		Invalidate(n)
+		treeOpen(n, it, !it.Expanded, kit.EvShift(e)) // Shift: recursively
+		kit.Invalidate(n)
 		return true
 	}
 	for k := 0; k < t.ncolumns; k++ {
 		cx := treeColX(n, k)
-		if e.X >= cx && e.X < cx+Unit() {
+		if e.X >= cx && e.X < cx+kit.Unit() {
 			value := !((it.Toggles>>uint(k))&1 != 0)
-			treeSetToggle(n, it, k, Btoi(value))
+			treeSetToggle(n, it, k, kit.Btoi(value))
 			t.toggleCol = k + 1
-			t.toggleValue = Btoi(value)
+			t.toggleValue = kit.Btoi(value)
 			return true
 		}
 	}
@@ -1033,7 +1034,7 @@ type RowIcon struct {
 type RowIconFn func(user any, mark *RowIcon)
 
 // treeRowMark is tree_row_mark: through the host's pen or the kit's icons.
-func (rd *Renderer) treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy float32, color [4]uint8, alpha float32) {
+func treeRowMark(rd *kit.Renderer, n *kit.Node, it *TreeItem, part, icon int, cx, cy float32, color [4]uint8, alpha float32) {
 	t := treeOf(n)
 	if icon == 0 {
 		return
@@ -1045,7 +1046,7 @@ func (rd *Renderer) treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy fl
 	}
 	mark := RowIcon{
 		Item: it, Raster: rd.R, Part: part, Icon: icon,
-		CX: cx, CY: cy, Size: float32(IconSize()), Color: color,
+		CX: cx, CY: cy, Size: float32(kit.IconSize()), Color: color,
 	}
 	mark.Color[3] = uint8(math.Round(float64(mark.Color[3]) * float64(alpha)))
 	if n.SelMode != 0 {
@@ -1058,23 +1059,23 @@ func (rd *Renderer) treeRowMark(n *Node, it *TreeItem, part, icon int, cx, cy fl
 	t.rowIcon(t.rowIconUsr, &mark)
 }
 
-func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
+func treeDrawRow(rd *kit.Renderer, n *kit.Node, row int, r kit.Rect, color [4]uint8) {
 	t := treeOf(n)
 	it := t.rows[row]
 	depth, ind := t.depth[row], treeIndent(n)
 	if t.guides {
-		line := RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
+		line := kit.RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
 		for d := 0; d < depth; d++ {
 			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
 		}
 	}
 	ax := r.Xmin + depth*ind
 	if len(it.kids) != 0 {
-		icon := IconsLookup("DISCLOSURE_TRI_RIGHT")
+		icon := kit.IconsLookup("DISCLOSURE_TRI_RIGHT")
 		if it.Expanded {
-			icon = IconsLookup("DISCLOSURE_TRI_DOWN")
+			icon = kit.IconsLookup("DISCLOSURE_TRI_DOWN")
 		}
-		rd.treeRowMark(n, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
+		treeRowMark(rd, n, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, color, 0.8)
 	}
 	right := r.Xmax
@@ -1084,26 +1085,26 @@ func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 	var xs [17]int
 	ncols := min(16, max(len(n.Shortcuts.V), len(it.Values.V)+1))
 	rvColumns(ncols, r.Xmin, right-r.Xmin, &xs)
-	lrX := ax + ind - Pad()/2
+	lrX := ax + ind - kit.Pad()/2
 	if t.flat {
 		lrX = r.Xmin
 	}
-	lr := Rect{lrX, r.Ymin, xs[1], r.Ymax}
+	lr := kit.Rect{Xmin: lrX, Ymin: r.Ymin, Xmax: xs[1], Ymax: r.Ymax}
 	if t.rowIcon != nil {
 		// The kit's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if it.Icon != 0 {
-			rd.treeRowMark(n, it, RowIconItem, it.Icon, TextIconCX(lr, it.Label()),
+			treeRowMark(rd, n, it, RowIconItem, it.Icon, kit.TextIconCX(lr, it.Label()),
 				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
-			tr.Xmin = TextLabelX(lr)
+			tr.Xmin = kit.TextLabelX(lr)
 		}
-		rd.TextIn(tr, it.Label(), color, AlignLeft, false)
+		rd.TextIn(tr, it.Label(), color, kit.AlignLeft, false)
 	} else {
-		rd.TextIcon(lr, it.Label(), it.Icon, color, AlignLeft, n.Enabled())
+		rd.TextIcon(lr, it.Label(), it.Icon, color, kit.AlignLeft, n.Enabled())
 	}
 	for k := 1; k < ncols && k-1 < len(it.Values.V); k++ {
-		cr := R(xs[k], r.Ymin, xs[k+1]-xs[k], r.H())
-		rd.TextIn(cr, it.Values.V[k-1], color, AlignLeft, false)
+		cr := kit.R(xs[k], r.Ymin, xs[k+1]-xs[k], r.H())
+		rd.TextIn(cr, it.Values.V[k-1], color, kit.AlignLeft, false)
 	}
 	for k := 0; k < t.ncolumns; k++ {
 		on := int((it.Toggles >> uint(k)) & 1)
@@ -1114,21 +1115,21 @@ func (rd *Renderer) treeDrawRow(n *Node, row int, r Rect, color [4]uint8) {
 		} else {
 			ic[3] = 217
 		}
-		rd.Icon(icon, float32(treeColX(n, k))+float32(Unit())*0.5,
+		rd.Icon(icon, float32(treeColX(n, k))+float32(kit.Unit())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1, 0)
 	}
 }
 
-func treeMarked(n *Node, row int) bool {
+func treeMarked(n *kit.Node, row int) bool {
 	treeFlatten(n)
 	return row >= 0 && row < len(treeOf(n).rows) && treeOf(n).rows[row].Marked
 }
 
-func treeMark(n *Node, row int, on bool) {
+func treeMark(n *kit.Node, row int, on bool) {
 	treeFlatten(n)
 	if row >= 0 && row < len(treeOf(n).rows) {
 		treeOf(n).rows[row].Marked = on
-		Invalidate(n)
+		kit.Invalidate(n)
 	}
 }
 
@@ -1139,16 +1140,16 @@ func treeUnmark(it *TreeItem) {
 	}
 }
 
-func treeClearMarks(n *Node) {
+func treeClearMarks(n *kit.Node) {
 	for _, root := range treeOf(n).roots {
 		treeUnmark(root)
 	}
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 var gTreeOps rowOps
 
-func treeDrag(n *Node, e *InputEvent) int {
+func treeDrag(n *kit.Node, e *kit.InputEvent) int {
 	t := treeOf(n)
 	if t.toggleCol != 0 { // drag down a toggle column (outliner)
 		row := rvRowAt(n, e.Y)
@@ -1160,62 +1161,62 @@ func treeDrag(n *Node, e *InputEvent) int {
 	return 0
 }
 
-func treeRelease(n *Node, e *InputEvent) int {
+func treeRelease(n *kit.Node, e *kit.InputEvent) int {
 	treeOf(n).toggleCol = 0
 	return 1
 }
 
-func treeKey(n *Node, e *InputEvent) int {
+func treeKey(n *kit.Node, e *kit.InputEvent) int {
 	t := treeOf(n)
 	if n.Edit == nil && t.selected != nil &&
-		(KeysymIs(e.Keysym, "Left") || KeysymIs(e.Keysym, "Right")) {
+		(kit.KeysymIs(e.Keysym, "Left") || kit.KeysymIs(e.Keysym, "Right")) {
 		it := t.selected
-		if KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
-			treeOpen(n, it, true, EvShift(e))
-		} else if KeysymIs(e.Keysym, "Left") {
+		if kit.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
+			treeOpen(n, it, true, kit.EvShift(e))
+		} else if kit.KeysymIs(e.Keysym, "Left") {
 			if it.Expanded && len(it.kids) != 0 {
-				treeOpen(n, it, false, EvShift(e))
+				treeOpen(n, it, false, kit.EvShift(e))
 			} else if it.parent != nil {
 				parent := it.parent
 				treeSetSelected(n, parent)
-				Emit(n, EvChange, parent.ref, float64(treeSelected(n)), 0)
+				kit.Emit(n, kit.EvChange, parent.ref, float64(treeSelected(n)), 0)
 				rvScrollIntoView(n)
 			}
 		}
-		Invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return rvKey(n, e)
 }
 
 func treeExpandAll(data any) {
-	n := data.(*Node)
+	n := data.(*kit.Node)
 	if t := treeOf(n); t.selected != nil {
 		treeOpen(n, t.selected, true, true)
-		Invalidate(n)
+		kit.Invalidate(n)
 	}
 }
 
 func treeCollapseAll(data any) {
-	n := data.(*Node)
+	n := data.(*kit.Node)
 	if t := treeOf(n); t.selected != nil {
 		treeOpen(n, t.selected, false, true)
-		Invalidate(n)
+		kit.Invalidate(n)
 	}
 }
 
 func treeRenameSelected(data any) {
-	n := data.(*Node)
+	n := data.(*kit.Node)
 	if row := treeSelected(n); row >= 0 {
 		rvBeginRename(n, row)
 	}
 }
 
-func treeContext(n *Node) []MenuItem {
+func treeContext(n *kit.Node) []kit.MenuItem {
 	if treeOf(n).selected == nil {
 		return nil
 	}
-	return []MenuItem{
+	return []kit.MenuItem{
 		{Text: "Expand All", Checked: -1, Enabled: 1, Data: n, Fn: treeExpandAll},
 		{Text: "Collapse All", Checked: -1, Enabled: 1, Data: n, Fn: treeCollapseAll},
 		{Text: "-", Checked: -1, Enabled: 1, Data: n},
@@ -1236,36 +1237,36 @@ func treeMetric(v float64) int {
 	return int(v)
 }
 
-func treeSetNum(n *Node, key string, v float64) bool {
+func treeSetNum(n *kit.Node, key string, v float64) bool {
 	t := treeOf(n)
 	switch key {
 	case "row_h":
 		h := treeMetric(v)
 		if h != t.rowH {
 			t.rowH = h
-			Relayout(n)
-			Invalidate(n)
+			kit.Relayout(n)
+			kit.Invalidate(n)
 		}
 		return true
 	case "indent":
 		ind := treeMetric(v)
 		if ind != t.indent {
 			t.indent = ind
-			Invalidate(n)
+			kit.Invalidate(n)
 		}
 		return true
 	case "guides":
 		on := v != 0
 		if on != t.guides {
 			t.guides = on
-			Invalidate(n)
+			kit.Invalidate(n)
 		}
 		return true
 	}
 	return false
 }
 
-func treeGetNum(n *Node, key string) (float64, bool) {
+func treeGetNum(n *kit.Node, key string) (float64, bool) {
 	t := treeOf(n)
 	switch key {
 	case "row_h":
@@ -1281,29 +1282,29 @@ func treeGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func treeToText(n *Node) (string, bool) {
+func treeToText(n *kit.Node) (string, bool) {
 	if t := treeOf(n); t.selected != nil {
 		return t.selected.Label(), true
 	}
 	return "", true
 }
 
-func treeReset(n *Node) {} // the C's reset is empty
+func treeReset(n *kit.Node) {} // the C's reset is empty
 
 // TreeSelected is BK_tree_selected.
-func TreeSelected(n *Node) *TreeItem { return treeOf(n).selected }
+func TreeSelected(n *kit.Node) *TreeItem { return treeOf(n).selected }
 
 // TreeSelect is BK_tree_select.
-func TreeSelect(n *Node, it *TreeItem) {
+func TreeSelect(n *kit.Node, it *TreeItem) {
 	treeSetSelected(n, it)
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 // TreeRowCount is BK_tree_row_count.
-func TreeRowCount(n *Node) int { return treeCount(n) }
+func TreeRowCount(n *kit.Node) int { return treeCount(n) }
 
 // TreeRow is BK_tree_row.
-func TreeRow(n *Node, row int) *TreeItem {
+func TreeRow(n *kit.Node, row int) *TreeItem {
 	treeFlatten(n)
 	t := treeOf(n)
 	if row >= 0 && row < len(t.rows) {
@@ -1313,7 +1314,7 @@ func TreeRow(n *Node, row int) *TreeItem {
 }
 
 func init() {
-	TreeRowText = func(n *Node, row int) string {
+	kit.TreeRowText = func(n *kit.Node, row int) string {
 		if it := TreeRow(n, row); it != nil {
 			return it.Label()
 		}
@@ -1322,24 +1323,24 @@ func init() {
 }
 
 // TreeRowRect is BK_tree_row_rect.
-func TreeRowRect(n *Node, row int) Rect {
-	return R(n.X+rvPad(), rvRowY(n, row), n.W-2*rvPad()-rvBarW(n), rvRowH(n))
+func TreeRowRect(n *kit.Node, row int) kit.Rect {
+	return kit.R(n.X+rvPad(), rvRowY(n, row), n.W-2*rvPad()-rvBarW(n), rvRowH(n))
 }
 
 // TreeSetRowIcon is BK_tree_set_row_icon.
-func TreeSetRowIcon(n *Node, draw RowIconFn, user any) {
+func TreeSetRowIcon(n *kit.Node, draw RowIconFn, user any) {
 	t := treeOf(n)
 	t.rowIcon = draw
 	t.rowIconUsr = user
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 // NodeClearMarks is BK_node_clear_marks.
-func NodeClearMarks(n *Node) {
+func NodeClearMarks(n *kit.Node) {
 	if n == nil {
 		return
 	}
-	if n.Class.Has(CapTree) {
+	if n.Class.Has(kit.CapTree) {
 		t := treeOf(n)
 		t.rowIcon = nil
 		t.rowIconUsr = nil
@@ -1350,7 +1351,7 @@ func NodeClearMarks(n *Node) {
 }
 
 // treeColumnsFromIcons is bk_tree_columns_from_icons.
-func treeColumnsFromIcons(n *Node) int {
+func treeColumnsFromIcons(n *kit.Node) int {
 	t := treeOf(n)
 	t.ncolumns = min(4, len(n.ItemIconsS.V)/2)
 	for i := 0; i < t.ncolumns*2 && i < len(n.ItemIcons); i++ {
@@ -1366,28 +1367,28 @@ type gridData struct {
 	ncolors int
 }
 
-func gridOf(n *Node) *gridData { return n.Ext.(*gridData) }
+func gridOf(n *kit.Node) *gridData { return n.Ext.(*gridData) }
 
-func tilePx(n *Node) int {
+func tilePx(n *kit.Node) int {
 	tile := 4.0
 	if n.Tile > 0 {
 		tile = float64(n.Tile)
 	}
-	return IRound(float32(tile * float64(Unit())))
+	return kit.IRound(float32(tile * float64(kit.Unit())))
 }
 
-func gridCols(n *Node) int {
-	return max(1, (n.W-Pad())/(tilePx(n)+Pad()))
+func gridCols(n *kit.Node) int {
+	return max(1, (n.W-kit.Pad())/(tilePx(n)+kit.Pad()))
 }
 
-func gridTile(n *Node, i int) Rect {
-	t, p, cols := tilePx(n), Pad(), gridCols(n)
+func gridTile(n *kit.Node, i int) kit.Rect {
+	t, p, cols := tilePx(n), kit.Pad(), gridCols(n)
 	gap := float32(n.W-cols*t) / float32(cols+1)
 	r, c := i/cols, i%cols
-	return R(IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)), n.Y+p+(r-n.Scroll)*(t+p), t, t)
+	return kit.R(kit.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)), n.Y+p+(r-n.Scroll)*(t+p), t, t)
 }
 
-func gridIndexAt(n *Node, x, y int) int {
+func gridIndexAt(n *kit.Node, x, y int) int {
 	for i := 0; i < len(n.Items.V); i++ {
 		r := gridTile(n, i)
 		if x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax {
@@ -1397,28 +1398,28 @@ func gridIndexAt(n *Node, x, y int) int {
 	return -1
 }
 
-func gridVisibleRows(n *Node) int {
-	return max(1, n.H/(tilePx(n)+Pad()))
+func gridVisibleRows(n *kit.Node) int {
+	return max(1, n.H/(tilePx(n)+kit.Pad()))
 }
 
-func gridRowCount(n *Node) int {
+func gridRowCount(n *kit.Node) int {
 	return (len(n.Items.V) + gridCols(n) - 1) / gridCols(n)
 }
 
-func gridviewInit(n *Node) {
+func gridviewInit(n *kit.Node) {
 	n.Ext = &gridData{}
 	n.Tile = 4
 	n.HeightUnits = 2 // rows
-	n.Flags |= NFHasMin | NFInteger
+	n.Flags |= kit.NFHasMin | kit.NFInteger
 }
 
-func gridviewFree(n *Node) {
+func gridviewFree(n *kit.Node) {
 	gridOf(n).colors = nil
 	n.Ext = nil
 }
 
 // GridviewColors returns the tile colors (the facade's preview round trip).
-func GridviewColors(n *Node) [][4]float32 {
+func GridviewColors(n *kit.Node) [][4]float32 {
 	if n == nil {
 		return nil
 	}
@@ -1429,43 +1430,43 @@ func GridviewColors(n *Node) [][4]float32 {
 }
 
 // GridviewSetColors is BK_gridview_set_colors.
-func GridviewSetColors(n *Node, colors [][4]float32) {
+func GridviewSetColors(n *kit.Node, colors [][4]float32) {
 	g := gridOf(n)
 	g.colors = make([][4]float32, max(1, len(colors)))
 	copy(g.colors, colors)
 	g.ncolors = len(colors)
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
-func (rd *Renderer) gridviewMeasure(n *Node) (int, int) {
-	t, p := tilePx(n), Pad()
+func gridviewMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	t, p := tilePx(n), kit.Pad()
 	w := t*2 + 3*p
 	h := int(float32(n.HeightUnits)*float32(t+p) + float32(p))
 	return w, h
 }
 
-func gridviewMove(n *Node, e *InputEvent) int {
+func gridviewMove(n *kit.Node, e *kit.InputEvent) int {
 	hot := gridIndexAt(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		Invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
 }
 
-func gridviewPress(n *Node, e *InputEvent) int {
+func gridviewPress(n *kit.Node, e *kit.InputEvent) int {
 	if i := gridIndexAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
 	return 1
 }
 
-func gridviewActivate(n *Node) {
-	Emit(n, EvActivate, nil, n.Value, 0)
+func gridviewActivate(n *kit.Node) {
+	kit.Emit(n, kit.EvActivate, nil, n.Value, 0)
 }
 
-func gridviewDbl(n *Node, e *InputEvent) int {
+func gridviewDbl(n *kit.Node, e *kit.InputEvent) int {
 	if i := gridIndexAt(n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 		gridviewActivate(n)
@@ -1473,56 +1474,56 @@ func gridviewDbl(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func gridviewWheel(n *Node, e *InputEvent) int {
-	if EvCtrl(e) {
+func gridviewWheel(n *kit.Node, e *kit.InputEvent) int {
+	if kit.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
 		}
-		n.SetValue(float64(ClampI(int(n.Value)-dir, 0, len(n.Items.V)-1)))
+		n.SetValue(float64(kit.ClampI(int(n.Value)-dir, 0, len(n.Items.V)-1)))
 		return 1
 	}
-	ns := ClampI(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
+	ns := kit.ClampI(n.Scroll-e.Delta, 0, max(0, gridRowCount(n)-gridVisibleRows(n)))
 	if ns != n.Scroll {
 		n.Scroll = ns
-		Invalidate(n)
+		kit.Invalidate(n)
 		return 1
 	}
 	return 0
 }
 
-func gridviewKey(n *Node, e *InputEvent) int {
+func gridviewKey(n *kit.Node, e *kit.InputEvent) int {
 	move := 0
 	switch {
-	case KeysymIs(e.Keysym, "Left"):
+	case kit.KeysymIs(e.Keysym, "Left"):
 		move = -1
-	case KeysymIs(e.Keysym, "Right"):
+	case kit.KeysymIs(e.Keysym, "Right"):
 		move = 1
-	case KeysymIs(e.Keysym, "Up"):
+	case kit.KeysymIs(e.Keysym, "Up"):
 		move = -gridCols(n)
-	case KeysymIs(e.Keysym, "Down"):
+	case kit.KeysymIs(e.Keysym, "Down"):
 		move = gridCols(n)
 	}
 	if move != 0 && len(n.Items.V) != 0 {
-		n.SetValue(float64(ClampI(int(n.Value)+move, 0, len(n.Items.V)-1)))
+		n.SetValue(float64(kit.ClampI(int(n.Value)+move, 0, len(n.Items.V)-1)))
 		r := int(n.Value) / gridCols(n)
 		vis := gridVisibleRows(n)
 		n.Scroll = min(max(n.Scroll, r-vis+1), r)
 		return 1
 	}
-	if ValueKey(n, e) {
+	if kit.ValueKey(n, e) {
 		return 1
 	}
 	return 0
 }
 
-func (rd *Renderer) gridviewDraw(n *Node) {
+func gridviewDraw(rd *kit.Renderer, n *kit.Node) {
 	g := gridOf(n)
-	r := NodeRect(n)
+	r := kit.NodeRect(n)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, n.Corners, nil)
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
-	uu := float32(Unit())
+	uu := float32(kit.Unit())
 	for i := 0; i < len(n.Items.V); i++ {
 		t := gridTile(n, i)
 		if t.Ymax < n.Y || t.Ymin > n.Y+n.H {
@@ -1530,12 +1531,12 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 		}
 		sel := i == int(n.Value)
 		hot := i == n.Hot && n.Hovered()
-		var w WCol
+		var w kit.WCol
 		st := 0
 		if sel {
-			st = STSelect
+			st = kit.STSelect
 		}
-		WidgetState(&w, &rd.Theme.ListItem, st)
+		kit.WidgetState(&w, &rd.Theme.ListItem, st)
 		if !sel {
 			// preview tiles keep a subtle background (BUT_ICON_PREVIEW)
 			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
@@ -1549,7 +1550,7 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 		pad := 0.35 * uu
 		pw, ph := float32(t.W())-2*pad, float32(t.H())-2*pad-uu
 		if i < g.ncolors && g.colors[i][3] > 0 {
-			rd.RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, CnrAll, g.colors[i])
+			rd.RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, kit.CnrAll, g.colors[i])
 		} else {
 			icon := 0
 			if i < len(n.ItemIcons) {
@@ -1558,25 +1559,25 @@ func (rd *Renderer) gridviewDraw(n *Node) {
 			rd.Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
 				float32(t.Ymin)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
 		}
-		lr := R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
+		lr := kit.R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
 		col := rd.Theme.ListItem.Text
 		if sel {
 			col = rd.Theme.ListItem.TextSel
 		}
-		rd.TextIn(lr, n.Items.V[i], col, AlignCenter, false)
+		rd.TextIn(lr, n.Items.V[i], col, kit.AlignCenter, false)
 	}
 	rd.ClipPop()
 }
 
-func gridviewToText(n *Node) (string, bool) {
+func gridviewToText(n *kit.Node) (string, bool) {
 	if i := int(n.Value); i >= 0 && i < len(n.Items.V) {
 		return n.Items.V[i], true
 	}
 	return "", true
 }
 
-func gridviewStep(n *Node, dir int) {
-	n.SetValue(float64(ClampI(int(n.Value)-dir, 0, max(0, len(n.Items.V)-1))))
+func gridviewStep(n *kit.Node, dir int) {
+	n.SetValue(float64(kit.ClampI(int(n.Value)-dir, 0, max(0, len(n.Items.V)-1))))
 }
 
 // -- class registration ------------------------------------------------
@@ -1585,27 +1586,27 @@ func gridviewStep(n *Node, dir int) {
 // classes (grid view has its own hooks).
 type rowViewBehaviour struct{}
 
-func (rowViewBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool {
+func (rowViewBehaviour) A11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	return a11yRowItem(n, i, r)
 }
-func (rowViewBehaviour) A11yDo(n *Node, item, action int) int {
+func (rowViewBehaviour) A11yDo(n *kit.Node, item, action int) int {
 	return a11yRowDo(n, item, action)
 }
-func (rowViewBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.rvMeasure(n) }
-func (rowViewBehaviour) Draw(rd *Renderer, n *Node)               { rd.rvDraw(n) }
-func (rowViewBehaviour) Press(n *Node, e *InputEvent) int         { return rvPress(n, e) }
-func (rowViewBehaviour) Dbl(n *Node, e *InputEvent) int           { return rvDbl(n, e) }
-func (rowViewBehaviour) Move(n *Node, e *InputEvent) int          { return rvMove(n, e) }
-func (rowViewBehaviour) Leave(n *Node) int                        { return rvLeave(n) }
-func (rowViewBehaviour) Key(n *Node, e *InputEvent) int           { return rvKey(n, e) }
-func (rowViewBehaviour) Wheel(n *Node, e *InputEvent) int         { return rvWheel(n, e) }
-func (rowViewBehaviour) FinishEdit(n *Node, confirm bool)         { rvFinish(n, confirm) }
-func (rowViewBehaviour) CursorAt(n *Node, x, y int) int           { return rvCursor(n, x, y) }
-func (rowViewBehaviour) Step(n *Node, dir int)                    { rvStep(n, dir) }
-func (rowViewBehaviour) View(n *Node, axis int) (first, visible, total int) {
+func (rowViewBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return rvMeasure(rd, n) }
+func (rowViewBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { rvDraw(rd, n) }
+func (rowViewBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return rvPress(n, e) }
+func (rowViewBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int           { return rvDbl(n, e) }
+func (rowViewBehaviour) Move(n *kit.Node, e *kit.InputEvent) int          { return rvMove(n, e) }
+func (rowViewBehaviour) Leave(n *kit.Node) int                            { return rvLeave(n) }
+func (rowViewBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return rvKey(n, e) }
+func (rowViewBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int         { return rvWheel(n, e) }
+func (rowViewBehaviour) FinishEdit(n *kit.Node, confirm bool)             { rvFinish(n, confirm) }
+func (rowViewBehaviour) CursorAt(n *kit.Node, x, y int) int               { return rvCursor(n, x, y) }
+func (rowViewBehaviour) Step(n *kit.Node, dir int)                        { rvStep(n, dir) }
+func (rowViewBehaviour) View(n *kit.Node, axis int) (first, visible, total int) {
 	return rvView(n, axis)
 }
-func (rowViewBehaviour) SetView(n *Node, axis, first int) {
+func (rowViewBehaviour) SetView(n *kit.Node, axis, first int) {
 	rvSetView(n, axis, first)
 }
 
@@ -1613,32 +1614,32 @@ func (rowViewBehaviour) SetView(n *Node, axis, first int) {
 type listBehaviour struct{ rowViewBehaviour }
 
 func (listBehaviour) ClassName() string { return "list" }
-func (listBehaviour) Init(n *Node)      { listInit(n) }
-func (listBehaviour) ToText(n *Node) (string, bool) {
+func (listBehaviour) Init(n *kit.Node)  { listInit(n) }
+func (listBehaviour) ToText(n *kit.Node) (string, bool) {
 	return listToText(n)
 }
-func (listBehaviour) SetNum(n *Node, key string, v float64) bool {
+func (listBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
 	return listSetNum(n, key, v)
 }
-func (listBehaviour) GetNum(n *Node, key string) (float64, bool) {
+func (listBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
 	return listGetNum(n, key)
 }
 
 // treeBehaviour is the tree view class.
 type treeBehaviour struct{ rowViewBehaviour }
 
-func (treeBehaviour) ClassName() string                          { return "tree" }
-func (treeBehaviour) Init(n *Node)                               { treeInit(n) }
-func (treeBehaviour) Free(n *Node)                               { treeFree(n) }
-func (treeBehaviour) Drag(n *Node, e *InputEvent) int            { return treeDrag(n, e) }
-func (treeBehaviour) Release(n *Node, e *InputEvent) int         { return treeRelease(n, e) }
-func (treeBehaviour) Key(n *Node, e *InputEvent) int             { return treeKey(n, e) }
-func (treeBehaviour) ContextItems(n *Node) []MenuItem            { return treeContext(n) }
-func (treeBehaviour) ToText(n *Node) (string, bool)              { return treeToText(n) }
-func (treeBehaviour) Reset(n *Node)                              { treeReset(n) }
-func (treeBehaviour) IconsChanged(n *Node)                       { treeColumnsFromIcons(n) }
-func (treeBehaviour) SetNum(n *Node, key string, v float64) bool { return treeSetNum(n, key, v) }
-func (treeBehaviour) GetNum(n *Node, key string) (float64, bool) {
+func (treeBehaviour) ClassName() string                              { return "tree" }
+func (treeBehaviour) Init(n *kit.Node)                               { treeInit(n) }
+func (treeBehaviour) Free(n *kit.Node)                               { treeFree(n) }
+func (treeBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int        { return treeDrag(n, e) }
+func (treeBehaviour) Release(n *kit.Node, e *kit.InputEvent) int     { return treeRelease(n, e) }
+func (treeBehaviour) Key(n *kit.Node, e *kit.InputEvent) int         { return treeKey(n, e) }
+func (treeBehaviour) ContextItems(n *kit.Node) []kit.MenuItem        { return treeContext(n) }
+func (treeBehaviour) ToText(n *kit.Node) (string, bool)              { return treeToText(n) }
+func (treeBehaviour) Reset(n *kit.Node)                              { treeReset(n) }
+func (treeBehaviour) IconsChanged(n *kit.Node)                       { treeColumnsFromIcons(n) }
+func (treeBehaviour) SetNum(n *kit.Node, key string, v float64) bool { return treeSetNum(n, key, v) }
+func (treeBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
 	return treeGetNum(n, key)
 }
 
@@ -1646,31 +1647,31 @@ func (treeBehaviour) GetNum(n *Node, key string) (float64, bool) {
 type gridviewBehaviour struct{}
 
 func (gridviewBehaviour) ClassName() string { return "gridview" }
-func (gridviewBehaviour) Init(n *Node)      { gridviewInit(n) }
-func (gridviewBehaviour) Free(n *Node)      { gridviewFree(n) }
-func (gridviewBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.gridviewMeasure(n)
+func (gridviewBehaviour) Init(n *kit.Node)  { gridviewInit(n) }
+func (gridviewBehaviour) Free(n *kit.Node)  { gridviewFree(n) }
+func (gridviewBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return gridviewMeasure(rd, n)
 }
-func (gridviewBehaviour) Draw(rd *Renderer, n *Node)       { rd.gridviewDraw(n) }
-func (gridviewBehaviour) Press(n *Node, e *InputEvent) int { return gridviewPress(n, e) }
-func (gridviewBehaviour) Dbl(n *Node, e *InputEvent) int   { return gridviewDbl(n, e) }
-func (gridviewBehaviour) Move(n *Node, e *InputEvent) int  { return gridviewMove(n, e) }
-func (gridviewBehaviour) Leave(n *Node) int                { return rvLeave(n) }
-func (gridviewBehaviour) Key(n *Node, e *InputEvent) int   { return gridviewKey(n, e) }
-func (gridviewBehaviour) Wheel(n *Node, e *InputEvent) int { return gridviewWheel(n, e) }
-func (gridviewBehaviour) ToText(n *Node) (string, bool)    { return gridviewToText(n) }
-func (gridviewBehaviour) Step(n *Node, dir int)            { gridviewStep(n, dir) }
-func (gridviewBehaviour) Activate(n *Node)                 { gridviewActivate(n) }
+func (gridviewBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { gridviewDraw(rd, n) }
+func (gridviewBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return gridviewPress(n, e) }
+func (gridviewBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int   { return gridviewDbl(n, e) }
+func (gridviewBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return gridviewMove(n, e) }
+func (gridviewBehaviour) Leave(n *kit.Node) int                    { return rvLeave(n) }
+func (gridviewBehaviour) Key(n *kit.Node, e *kit.InputEvent) int   { return gridviewKey(n, e) }
+func (gridviewBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return gridviewWheel(n, e) }
+func (gridviewBehaviour) ToText(n *kit.Node) (string, bool)        { return gridviewToText(n) }
+func (gridviewBehaviour) Step(n *kit.Node, dir int)                { gridviewStep(n, dir) }
+func (gridviewBehaviour) Activate(n *kit.Node)                     { gridviewActivate(n) }
 
 var (
-	listClass = NewClass(listBehaviour{}, ClassMeta{
-		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
+	listClass = kit.NewClass(listBehaviour{}, kit.ClassMeta{
+		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
 	})
-	treeClass = NewClass(treeBehaviour{}, ClassMeta{
-		Flags: ClsInteractive | ClsValue, A11yRole: RoleTree, Caps: CapTree,
+	treeClass = kit.NewClass(treeBehaviour{}, kit.ClassMeta{
+		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleTree, Caps: kit.CapTree,
 	})
-	gridviewClass = NewClass(gridviewBehaviour{}, ClassMeta{
-		Flags: ClsInteractive | ClsValue, A11yRole: RoleListBox,
+	gridviewClass = kit.NewClass(gridviewBehaviour{}, kit.ClassMeta{
+		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
 	})
 )
 
@@ -1685,33 +1686,33 @@ func init() {
 		renameEnd:   treeRenameEnd,
 		pressRow:    treePressRow,
 		rowH:        treeRowH,
-		drawRow:     (*Renderer).treeDrawRow,
+		drawRow:     treeDrawRow,
 		marked:      treeMarked,
 		mark:        treeMark,
 		clearMarks:  treeClearMarks,
 	}
 
-	RegisterClass(listClass)
-	RegisterClass(treeClass)
-	RegisterClass(gridviewClass)
+	kit.RegisterClass(listClass)
+	kit.RegisterClass(treeClass)
+	kit.RegisterClass(gridviewClass)
 }
 
 // Row views: the rows in view, as options of a list box or items of a tree.
-func a11yRowItem(n *Node, i int, r *A11yNode) bool {
+func a11yRowItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	ops := rowOpsOf(n)
 	row := n.Scroll + i
 	if i >= rvVisible(n) || row >= ops.count(n) {
 		return false
 	}
-	if n.Class.Has(CapTree) {
-		r.Role = RoleTreeItem
+	if n.Class.Has(kit.CapTree) {
+		r.Role = kit.RoleTreeItem
 	} else {
-		r.Role = RoleListBoxOption
+		r.Role = kit.RoleListBoxOption
 	}
 	r.Name = ops.text(n, row)
-	r.Flags = A11ySelectable | A11yClickable
+	r.Flags = kit.A11ySelectable | kit.A11yClickable
 	if rvSelectedRow(n, row, ops.selected(n)) {
-		r.Flags |= A11ySelected
+		r.Flags |= kit.A11ySelected
 	}
 	r.X = float32(n.X)
 	r.Y = float32(rvRowY(n, row))
@@ -1720,10 +1721,10 @@ func a11yRowItem(n *Node, i int, r *A11yNode) bool {
 	return true
 }
 
-func a11yRowDo(n *Node, item, action int) int {
-	if item < 0 || action != A11yClick {
+func a11yRowDo(n *kit.Node, item, action int) int {
+	if item < 0 || action != kit.A11yClick {
 		return 0
 	}
-	rvClickSelect(n, n.Scroll+item, &InputEvent{})
+	rvClickSelect(n, n.Scroll+item, &kit.InputEvent{})
 	return 1
 }

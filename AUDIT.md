@@ -840,3 +840,9 @@ Step 0 of the feature split: the kernel no longer names menus, lists, file brows
 | `color.go`, `popover_panel.go` -> `PopupPlacement` | now kernel (`popup_place.go`) |
 
 Kernel names features use, now exported: `Invalidate`, `Relayout` (package funcs; `Node.Invalidate/Relayout` call them), `Context.AnimBegin`, `Renderer.OutlineRect`, `NaturalW`, `HeaderH`, `Btoi`, `Btof`, `FAbs`, `CAtoi`; `settingsNow().scale` uses the existing `Scale()`. `notify`, `touch`, `stale`, `request` are not used by any feature file, so they stay unexported.
+
+Moved to plugins (no new kernel names needed; every kernel symbol they use was already exported):
+- `kit/color_editors.go` (887 LOC) -> `kit/widgets/coloreditors` (+ `props.go`: ramp/curve typed setters from `typed_class_props.go`).
+- `kit/lists.go` (1729 LOC) -> `kit/widgets/lists`; tree/list a11y and icons-changed tests moved with it.
+- `kit/nodeedit.go` (1638 LOC) -> `kit/widgets/nodeedit` (+ `props.go`: graph node/editor typed setters); `builtin` blank-imports all three, `ui/editors`, `ui/views`, `ui/nodes` import them directly.
+- TODO: `kit/color.go` (picker popup) stays in kit: `kit/widgets/picker`'s swatch calls `NewColorPicker`, and `ParseHex`/`CAtoi`/`OutlineRect` are shared. Moving it needs a picker-open hook seam in the kernel.

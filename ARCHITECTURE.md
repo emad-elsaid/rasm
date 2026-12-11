@@ -54,7 +54,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/widgets/picker/picker_widgets.go` | **done** (plugin; internal `popover_panel` stays in `kit/popover_panel.go`) |
 | `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/color.go` | **done** |
-| `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/color_editors.go` | **done** |
+| `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
@@ -67,8 +67,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/menus.go` | **done** (Blender menus) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` | **done** (host adapters deferred) |
-| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/nodeedit.go` | **done** |
-| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/lists.go` | **done** (Blender paths) |
+| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go` | **done** |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done** (Blender paths) |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/filebrowser.go` | **done** (Windows deferred; delete is a Go addition) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/filelist.go` | **done** |
 | `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/fs.go` | **done** (POSIX only; Windows deferred) |

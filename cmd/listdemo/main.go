@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -59,12 +60,12 @@ func main() {
 	root.Add(views)
 	root.Add(demoutil.Label("Grid view: preview tiles (one selected, one colored)"))
 
-	scene := kit.NewTreeItem("Scene", kit.IconsLookup("SCENE_DATA"))
-	camera := kit.NewTreeItem("Camera", kit.IconsLookup("CAMERA_DATA"))
-	cube := kit.NewTreeItem("Cube", kit.IconsLookup("MESH_CUBE"))
-	mesh := kit.NewTreeItem("Mesh", kit.IconsLookup("MESH_DATA"))
-	material := kit.NewTreeItem("Material", kit.IconsLookup("MATERIAL"))
-	light := kit.NewTreeItem("Light", kit.IconsLookup("LIGHT"))
+	scene := lists.NewTreeItem("Scene", kit.IconsLookup("SCENE_DATA"))
+	camera := lists.NewTreeItem("Camera", kit.IconsLookup("CAMERA_DATA"))
+	cube := lists.NewTreeItem("Cube", kit.IconsLookup("MESH_CUBE"))
+	mesh := lists.NewTreeItem("Mesh", kit.IconsLookup("MESH_DATA"))
+	material := lists.NewTreeItem("Material", kit.IconsLookup("MATERIAL"))
+	light := lists.NewTreeItem("Light", kit.IconsLookup("LIGHT"))
 	scene.Add(camera)
 	scene.Add(cube)
 	cube.Add(mesh)
@@ -76,8 +77,8 @@ func main() {
 	camera.SetValues([]string{"Object"})
 	light.SetValues([]string{"Object"})
 	cube.Set("toggle0", 1)
-	kit.TreeSetRoots(tree, []*kit.TreeItem{scene})
-	kit.TreeSelect(tree, cube)
+	lists.TreeSetRoots(tree, []*lists.TreeItem{scene})
+	lists.TreeSelect(tree, cube)
 	tree.SetHeaders([]string{"Name", "Kind"})
 	tree.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
 
@@ -97,7 +98,7 @@ func main() {
 	colors := make([][4]float32, len(grid.Items.V))
 	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
 	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
-	kit.GridviewSetColors(grid, colors)
+	lists.GridviewSetColors(grid, colors)
 	root.Add(grid)
 
 	if !kit.Supported() {
@@ -129,7 +130,7 @@ func main() {
 		tree.X, tree.Y, tree.W, tree.H, list.X, list.Y, list.W, list.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		kit.TreeRowCount(tree), tree.Hot, len(list.Items.V), int(list.Value),
+		lists.TreeRowCount(tree), tree.Hot, len(list.Items.V), int(list.Value),
 		list.Hot, gridCols(grid), int(grid.Value))
 
 	// 1. the selected list row (index 2) fills with the selection color

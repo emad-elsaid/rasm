@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -55,8 +56,8 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	band := colorRampBand(ramp)
 	require.NotNil(t, band)
 	require.Equal(t, "ramp", band.Type())
-	require.Equal(t, 3, kit.RampCount(band))
-	require.Equal(t, 0, kit.RampActive(band))
+	require.Equal(t, 3, coloreditors.RampCount(band))
+	require.Equal(t, 0, coloreditors.RampActive(band))
 	require.Equal(t, "Ease", ColorRampInterpolation(ramp))
 	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, ColorRampStops(ramp))
 	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, ColorRampSortedStops(ramp))
@@ -96,12 +97,12 @@ func TestColorRampMappingAndStops(t *testing.T) {
 
 	// add halfway to the next stop; remove makes the first stop active
 	ColorRampAddStop(ramp)
-	require.Equal(t, 4, kit.RampCount(band))
+	require.Equal(t, 4, coloreditors.RampCount(band))
 	require.InDelta(t, 0.25, ColorRampStops(ramp)[3].Pos, 1e-6)
 	require.InDelta(t, 0.25, ColorRampActive(ramp).Pos, 1e-6)
 	require.Len(t, got, 4)
 	ColorRampRemoveStop(ramp)
-	require.Equal(t, 3, kit.RampCount(band))
+	require.Equal(t, 3, coloreditors.RampCount(band))
 	require.InDelta(t, 0.1, ColorRampActive(ramp).Pos, 1e-6)
 	require.Len(t, got, 3)
 
@@ -114,8 +115,8 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	// the band's own change reports and re-syncs the controls
 	root := Column(StackOpts{}, ramp)
 	coretest.Bind(root)
-	kit.RampAddStopAt(band, 0.75)
-	require.Equal(t, 3, kit.RampCount(band))
+	coloreditors.RampAddStopAt(band, 0.75)
+	require.Equal(t, 3, coloreditors.RampCount(band))
 	require.InDelta(t, 0.75, colorRampPosField(ramp).Value, 1e-6)
 	require.Len(t, got, 3)
 	require.InDelta(t, 0.75, got[1].Pos, 1e-6)

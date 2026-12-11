@@ -5,12 +5,13 @@
 // histogram" sections.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package coloreditors
 
 import (
 	"math"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- color ramp ---------------------------------------------------------
@@ -33,7 +34,7 @@ type rampData struct {
 	drag   int
 }
 
-func rampOf(n *Node) *rampData {
+func rampOf(n *kit.Node) *rampData {
 	d, _ := n.Ext.(*rampData)
 	return d
 }
@@ -85,14 +86,14 @@ func rampEval(d *rampData, t float32) [4]float32 {
 }
 
 // RampEvaluate is BK_ramp_evaluate.
-func RampEvaluate(n *Node, t float32, out *[4]float32) {
+func RampEvaluate(n *kit.Node, t float32, out *[4]float32) {
 	c := rampEval(rampOf(n), t)
 	if out != nil {
 		*out = c
 	}
 }
 
-func rampInit(n *Node) {
+func rampInit(n *kit.Node) {
 	d := &rampData{n: 2, drag: -1}
 	d.pos[1] = 1
 	d.col[0][3] = 1
@@ -100,15 +101,15 @@ func rampInit(n *Node) {
 	n.Ext = d
 }
 
-func rampChanged(n *Node) {
-	Invalidate(n)
-	Emit(n, EvChange, nil, float64(rampOf(n).active), 0)
+func rampChanged(n *kit.Node) {
+	kit.Invalidate(n)
+	kit.Emit(n, kit.EvChange, nil, float64(rampOf(n).active), 0)
 }
 
 // rampAdd adds a stop at pos, interpolating its color; drag makes it
 // the one the pointer drags. Nothing reads the ramp after the change
 // event: its handler may free it.
-func rampAdd(n *Node, pos float32, drag bool) {
+func rampAdd(n *kit.Node, pos float32, drag bool) {
 	d := rampOf(n)
 	full := d.n == rampMax
 	if !full {
@@ -126,7 +127,7 @@ func rampAdd(n *Node, pos float32, drag bool) {
 	}
 }
 
-func rampRemove(n *Node) {
+func rampRemove(n *kit.Node) {
 	d := rampOf(n)
 	if d.n <= 1 {
 		return
@@ -141,22 +142,22 @@ func rampRemove(n *Node) {
 	rampChanged(n)
 }
 
-func bandH() int { return IRound(1.1 * float32(Unit())) }
+func bandH() int { return kit.IRound(1.1 * float32(kit.Unit())) }
 
-func rampPosAt(n *Node, x int) float32 {
-	return ClampF(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
+func rampPosAt(n *kit.Node, x int) float32 {
+	return kit.ClampF(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
 }
 
-func rampPress(n *Node, e *InputEvent) int {
+func rampPress(n *kit.Node, e *kit.InputEvent) int {
 	d := rampOf(n)
 	pos := rampPosAt(n, e.X)
-	if EvCtrl(e) || d.n == 0 { // Ctrl+click: add a stop
+	if kit.EvCtrl(e) || d.n == 0 { // kit.Ctrl+click: add a stop
 		rampAdd(n, pos, true)
 		return 1
 	}
 	best := 0
 	for i := 1; i < d.n; i++ {
-		if FAbs(d.pos[i]-pos) < FAbs(d.pos[best]-pos) {
+		if kit.FAbs(d.pos[i]-pos) < kit.FAbs(d.pos[best]-pos) {
 			best = i
 		}
 	}
@@ -166,38 +167,38 @@ func rampPress(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func rampDrag(n *Node, e *InputEvent) int {
+func rampDrag(n *kit.Node, e *kit.InputEvent) int {
 	d := rampOf(n)
 	if d.drag < 0 {
 		return 0
 	}
 	pos := rampPosAt(n, e.X)
-	if EvCtrl(e) {
-		pos = FloorF(pos*10+0.5) / 10
+	if kit.EvCtrl(e) {
+		pos = kit.FloorF(pos*10+0.5) / 10
 	}
 	d.pos[d.drag] = pos
 	rampChanged(n)
 	return 1
 }
 
-func rampRelease(n *Node, e *InputEvent) int {
+func rampRelease(n *kit.Node, e *kit.InputEvent) int {
 	rampOf(n).drag = -1
 	return 1
 }
 
-func rampKey(n *Node, e *InputEvent) int {
-	if (KeysymIs(e.Keysym, "Delete") || KeysymIs(e.Keysym, "x")) && !EvCtrl(e) {
+func rampKey(n *kit.Node, e *kit.InputEvent) int {
+	if (kit.KeysymIs(e.Keysym, "Delete") || kit.KeysymIs(e.Keysym, "x")) && !kit.EvCtrl(e) {
 		rampRemove(n)
 		return 1
 	}
 	return 0
 }
 
-func (rd *Renderer) rampMeasure(n *Node) (int, int) {
-	return 6 * Unit(), IRound(1.6 * float32(Unit()))
+func rampMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 6 * kit.Unit(), kit.IRound(1.6 * float32(kit.Unit()))
 }
 
-func (rd *Renderer) rampDraw(n *Node) {
+func rampDraw(rd *kit.Renderer, n *kit.Node) {
 	d := rampOf(n)
 	bh := bandH()
 	rd.Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
@@ -213,14 +214,14 @@ func (rd *Renderer) rampDraw(n *Node) {
 		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(min(slice, n.W-x)),
 			float32(bh), c0, c1, c1, c0)
 	}
-	band := &Node{X: n.X, Y: n.Y, W: n.W, H: bh}
+	band := &kit.Node{X: n.X, Y: n.Y, W: n.W, H: bh}
 	rd.OutlineRect(band)
-	uu := float32(Unit())
+	uu := float32(kit.Unit())
 	var order [rampMax]int
 	rampSorted(d, &order)
 	for k := 0; k < d.n; k++ {
 		i := order[k]
-		sx := FloorF(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
+		sx := kit.FloorF(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
 		active := i == d.active
 		dark := [4]float32{0, 0, 0, 0.6}
 		white := [4]float32{1, 1, 1, 1}
@@ -247,21 +248,21 @@ func (rd *Renderer) rampDraw(n *Node) {
 	}
 }
 
-func rampSetNum(n *Node, key string, v float64) bool {
+func rampSetNum(n *kit.Node, key string, v float64) bool {
 	d := rampOf(n)
 	switch key {
 	case "interpolation":
 		d.interp = max(0, min(int(v), 3))
-		Invalidate(n)
+		kit.Invalidate(n)
 		return true
 	case "active":
 		d.active = max(0, min(int(v), max(0, d.n-1)))
-		Invalidate(n)
+		kit.Invalidate(n)
 		return true
 	case "active_pos":
 		if d.n != 0 {
-			d.pos[d.active] = ClampF(float32(v), 0, 1)
-			Invalidate(n)
+			d.pos[d.active] = kit.ClampF(float32(v), 0, 1)
+			kit.Invalidate(n)
 			return true
 		}
 	case "add":
@@ -274,7 +275,7 @@ func rampSetNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-func rampGetNum(n *Node, key string) (float64, bool) {
+func rampGetNum(n *kit.Node, key string) (float64, bool) {
 	d := rampOf(n)
 	switch key {
 	case "interpolation":
@@ -287,21 +288,21 @@ func rampGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func rampColorSet(n *Node, c [4]float32) bool {
+func rampColorSet(n *kit.Node, c [4]float32) bool {
 	d := rampOf(n)
 	if d.n == 0 {
 		return false
 	}
 	d.col[d.active] = c
-	Invalidate(n)
+	kit.Invalidate(n)
 	return true
 }
 
 // RampCount is BK_ramp_count.
-func RampCount(n *Node) int { return rampOf(n).n }
+func RampCount(n *kit.Node) int { return rampOf(n).n }
 
 // RampGet is BK_ramp_get.
-func RampGet(n *Node, i int, pos *float32, rgba *[4]float32) {
+func RampGet(n *kit.Node, i int, pos *float32, rgba *[4]float32) {
 	d := rampOf(n)
 	if i >= 0 && i < d.n {
 		if pos != nil {
@@ -314,24 +315,24 @@ func RampGet(n *Node, i int, pos *float32, rgba *[4]float32) {
 }
 
 // RampSet is BK_ramp_set.
-func RampSet(n *Node, pos []float32, rgba [][4]float32, count int) {
+func RampSet(n *kit.Node, pos []float32, rgba [][4]float32, count int) {
 	d := rampOf(n)
 	count = min(count, len(pos))
 	count = min(count, len(rgba))
 	d.n = max(0, min(count, rampMax))
 	for i := 0; i < d.n; i++ {
-		d.pos[i] = ClampF(pos[i], 0, 1)
+		d.pos[i] = kit.ClampF(pos[i], 0, 1)
 		d.col[i] = rgba[i]
 	}
 	d.active = 0
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 // RampActive is BK_ramp_active.
-func RampActive(n *Node) int { return rampOf(n).active }
+func RampActive(n *kit.Node) int { return rampOf(n).active }
 
 // RampSetActiveColor is BK_ramp_set_active_color.
-func RampSetActiveColor(n *Node, rgba [4]float32) { rampColorSet(n, rgba) }
+func RampSetActiveColor(n *kit.Node, rgba [4]float32) { rampColorSet(n, rgba) }
 
 // -- curve mapping ------------------------------------------------------
 
@@ -346,7 +347,7 @@ type curveData struct {
 	drag      int
 }
 
-func curveOf(n *Node) *curveData {
+func curveOf(n *kit.Node) *curveData {
 	d, _ := n.Ext.(*curveData)
 	return d
 }
@@ -422,7 +423,7 @@ func curveEval(d *curveData, ch int, x float32) float32 {
 	return p[n-1][1]
 }
 
-func curveInit(n *Node) {
+func curveInit(n *kit.Node) {
 	d := &curveData{nchannels: 1, selected: -1, drag: -1}
 	for c := 0; c < 4; c++ {
 		d.npts[c] = 2
@@ -432,20 +433,20 @@ func curveInit(n *Node) {
 	n.HeightUnits = 8
 }
 
-func curveToPx(n *Node, x, y float32) (sx, sy float32) {
+func curveToPx(n *kit.Node, x, y float32) (sx, sy float32) {
 	return float32(n.X) + x*float32(n.W), float32(n.Y) + (1-y)*float32(n.H)
 }
 
-func curveChanged(n *Node) {
-	Invalidate(n)
-	Emit(n, EvChange, nil, float64(curveOf(n).channel), 0)
+func curveChanged(n *kit.Node) {
+	kit.Invalidate(n)
+	kit.Emit(n, kit.EvChange, nil, float64(curveOf(n).channel), 0)
 }
 
-func curvePress(n *Node, e *InputEvent) int {
+func curvePress(n *kit.Node, e *kit.InputEvent) int {
 	d := curveOf(n)
 	ch := d.channel
 	near := -1
-	best := 0.45 * float32(Unit())
+	best := 0.45 * float32(kit.Unit())
 	for i := 0; i < d.npts[ch]; i++ {
 		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		dist := float32(math.Hypot(float64(sx-float32(e.X)), float64(sy-float32(e.Y))))
@@ -455,12 +456,12 @@ func curvePress(n *Node, e *InputEvent) int {
 		}
 	}
 	if near < 0 {
-		fx := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-		fy := ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+		fx := kit.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := kit.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		_, cy := curveToPx(n, fx, curveEval(d, ch, fx))
-		onCurve := FAbs(cy-float32(e.Y)) < 0.5*float32(Unit())
-		if (onCurve || EvCtrl(e)) && d.npts[ch] < curveMaxPts {
-			// click the curve (or Ctrl+click anywhere) adds a point
+		onCurve := kit.FAbs(cy-float32(e.Y)) < 0.5*float32(kit.Unit())
+		if (onCurve || kit.EvCtrl(e)) && d.npts[ch] < curveMaxPts {
+			// click the curve (or kit.Ctrl+click anywhere) adds a point
 			near = d.npts[ch]
 			d.npts[ch]++
 			d.pts[ch][near][0] = fx
@@ -474,20 +475,20 @@ func curvePress(n *Node, e *InputEvent) int {
 	}
 	d.selected = near
 	d.drag = near
-	Invalidate(n)
+	kit.Invalidate(n)
 	return 1
 }
 
-func curveDrag(n *Node, e *InputEvent) int {
+func curveDrag(n *kit.Node, e *kit.InputEvent) int {
 	d := curveOf(n)
 	if d.drag < 0 {
 		return 0
 	}
-	fx := ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-	fy := ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
-	if EvCtrl(e) { // snap to the grid
-		fx = FloorF(fx*8+0.5) / 8
-		fy = FloorF(fy*8+0.5) / 8
+	fx := kit.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := kit.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+	if kit.EvCtrl(e) { // snap to the grid
+		fx = kit.FloorF(fx*8+0.5) / 8
+		fy = kit.FloorF(fy*8+0.5) / 8
 	}
 	d.pts[d.channel][d.drag][0] = fx
 	d.pts[d.channel][d.drag][1] = fy
@@ -495,12 +496,12 @@ func curveDrag(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func curveRelease(n *Node, e *InputEvent) int {
+func curveRelease(n *kit.Node, e *kit.InputEvent) int {
 	curveOf(n).drag = -1
 	return 1
 }
 
-func curveRemoveSelected(n *Node) {
+func curveRemoveSelected(n *kit.Node) {
 	d := curveOf(n)
 	ch, s := d.channel, d.selected
 	if s >= 0 && d.npts[ch] > 2 {
@@ -511,37 +512,37 @@ func curveRemoveSelected(n *Node) {
 	}
 }
 
-func curveKey(n *Node, e *InputEvent) int {
-	if (KeysymIs(e.Keysym, "Delete") || KeysymIs(e.Keysym, "x")) && !EvCtrl(e) {
+func curveKey(n *kit.Node, e *kit.InputEvent) int {
+	if (kit.KeysymIs(e.Keysym, "Delete") || kit.KeysymIs(e.Keysym, "x")) && !kit.EvCtrl(e) {
 		curveRemoveSelected(n)
 		return 1
 	}
 	return 0
 }
 
-func (rd *Renderer) curveMeasure(n *Node) (int, int) {
-	return 6 * Unit(), int(n.HeightUnits * float32(Unit()))
+func curveMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 6 * kit.Unit(), int(n.HeightUnits * float32(kit.Unit()))
 }
 
-func (rd *Renderer) curveDraw(n *Node) {
+func curveDraw(rd *kit.Renderer, n *kit.Node) {
 	// draw_but_CURVE: backdrop in inner, grid every 0.25 in
 	// outline_sel, the curve filled in item and stroked in inner_sel.
 	d := curveOf(n)
 	wc := &rd.Theme.Curve
-	back := RGBA(wc.Inner)
+	back := kit.RGBA(wc.Inner)
 	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 0; k <= 4; k++ {
-		g := RGBA(wc.OutlineSel)
+		g := kit.RGBA(wc.OutlineSel)
 		if k%4 == 0 {
 			g[3] = 92.0 / 255
 		} else {
 			g[3] = 64.0 / 255
 		}
-		rd.FillF(FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+		rd.FillF(kit.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			kit.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 	const steps = 96
@@ -552,7 +553,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 	}
 	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
-	rd.R.Polygon(poly[:], RGBA(wc.Item))
+	rd.R.Polygon(poly[:], kit.RGBA(wc.Item))
 	for pass := 0; pass < 2; pass++ {
 		for ch := 0; ch < d.nchannels; ch++ {
 			current := ch == d.channel
@@ -567,7 +568,7 @@ func (rd *Renderer) curveDraw(n *Node) {
 			if !current {
 				col[3] = 0.25
 			} else {
-				col = RGBA(wc.InnerSel)
+				col = kit.RGBA(wc.InnerSel)
 			}
 			px, py := curveToPx(n, 0, curveEval(d, ch, 0))
 			const lineSteps = 96
@@ -581,9 +582,9 @@ func (rd *Renderer) curveDraw(n *Node) {
 	}
 	ch := d.channel
 	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
-	pointSize := max(2*Px(), min(6*Scale(), 20))
-	pt := RGBA(wc.Text)
-	ptSel := RGBA(wc.TextSel)
+	pointSize := max(2*kit.Px(), min(6*kit.Scale(), 20))
+	pt := kit.RGBA(wc.Text)
+	ptSel := kit.RGBA(wc.TextSel)
 	pt[3] = 1
 	ptSel[3] = 1
 	for i := 0; i < d.npts[ch]; i++ {
@@ -597,20 +598,20 @@ func (rd *Renderer) curveDraw(n *Node) {
 		rd.R.Circle(sx, sy, size*0.5, 0, col)
 	}
 	rd.ClipPop()
-	rd.outlineRectTheme(n, wc.Outline)
+	outlineRectTheme(rd, n, wc.Outline)
 }
 
-func curveSetNum(n *Node, key string, v float64) bool {
+func curveSetNum(n *kit.Node, key string, v float64) bool {
 	d := curveOf(n)
 	switch key {
 	case "channels":
 		d.nchannels = max(1, min(int(v), 4))
-		Invalidate(n)
+		kit.Invalidate(n)
 		return true
 	case "channel":
 		d.channel = max(0, min(int(v), d.nchannels-1))
 		d.selected = -1
-		Invalidate(n)
+		kit.Invalidate(n)
 		return true
 	case "remove_selected":
 		curveRemoveSelected(n)
@@ -619,7 +620,7 @@ func curveSetNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-func curveGetNum(n *Node, key string) (float64, bool) {
+func curveGetNum(n *kit.Node, key string) (float64, bool) {
 	d := curveOf(n)
 	switch key {
 	case "channel":
@@ -631,12 +632,12 @@ func curveGetNum(n *Node, key string) (float64, bool) {
 }
 
 // CurveCount is BK_curve_count.
-func CurveCount(n *Node, ch int) int {
+func CurveCount(n *kit.Node, ch int) int {
 	return curveOf(n).npts[max(0, min(ch, 3))]
 }
 
 // CurveGet is BK_curve_get.
-func CurveGet(n *Node, ch, i int, xy *[2]float32) {
+func CurveGet(n *kit.Node, ch, i int, xy *[2]float32) {
 	d := curveOf(n)
 	ch = max(0, min(ch, 3))
 	if i >= 0 && i < d.npts[ch] && xy != nil {
@@ -645,42 +646,42 @@ func CurveGet(n *Node, ch, i int, xy *[2]float32) {
 }
 
 // CurveSet is BK_curve_set.
-func CurveSet(n *Node, ch int, xy [][2]float32, count int) {
+func CurveSet(n *kit.Node, ch int, xy [][2]float32, count int) {
 	d := curveOf(n)
 	ch = max(0, min(ch, 3))
 	d.npts[ch] = max(0, min(count, curveMaxPts))
 	copy(d.pts[ch][:d.npts[ch]], xy)
 	d.selected = -1
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
 // CurveEvaluate is BK_curve_evaluate.
-func CurveEvaluate(n *Node, ch int, x float32) float32 {
+func CurveEvaluate(n *kit.Node, ch int, x float32) float32 {
 	return curveEval(curveOf(n), max(0, min(ch, 3)), x)
 }
 
 // -- normal ball --------------------------------------------------------
 
-func normalInit(n *Node) {
+func normalInit(n *kit.Node) {
 	n.Color[0] = 0
 	n.Color[1] = 0
 	n.Color[2] = 1
 	n.HeightUnits = 4
 }
 
-func (rd *Renderer) normalMeasure(n *Node) (int, int) {
-	s := int(n.HeightUnits * float32(Unit()))
+func normalMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	s := int(n.HeightUnits * float32(kit.Unit()))
 	return s, s
 }
 
-func normalGeom(n *Node) (cx, cy, r float32) {
+func normalGeom(n *kit.Node) (cx, cy, r float32) {
 	r = float32(min(n.W, n.H))*0.5 - 2
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
 	return
 }
 
-func normalAim(n *Node, e *InputEvent) int {
+func normalAim(n *kit.Node, e *kit.InputEvent) int {
 	cx, cy, r := normalGeom(n)
 	nx := (float32(e.X) - cx) / r
 	ny := -(float32(e.Y) - cy) / r
@@ -690,12 +691,12 @@ func normalAim(n *Node, e *InputEvent) int {
 		ny /= d
 	}
 	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
-	Invalidate(n)
-	Emit(n, EvChange, nil, 0, 0)
+	kit.Invalidate(n)
+	kit.Emit(n, kit.EvChange, nil, 0, 0)
 	return 1
 }
 
-func (rd *Renderer) normalDraw(n *Node) {
+func normalDraw(rd *kit.Renderer, n *kit.Node) {
 	cx, cy, r := normalGeom(n)
 	rim := [4]float32{0.1, 0.1, 0.1, 1}
 	rd.R.Circle(cx, cy, r+1.5, 0, rim)
@@ -708,7 +709,7 @@ func (rd *Renderer) normalDraw(n *Node) {
 	}
 	rd.R.Sphere(cx, cy, r, light, shade)
 	if n.Hovered() {
-		c := RGBAAlpha(rd.Theme.Text, 0.4)
+		c := kit.RGBAAlpha(rd.Theme.Text, 0.4)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
 }
@@ -721,7 +722,7 @@ type histData struct {
 	channels int
 }
 
-func histOf(n *Node) *histData {
+func histOf(n *kit.Node) *histData {
 	if h, ok := n.Ext.(*histData); ok {
 		return h
 	}
@@ -730,17 +731,17 @@ func histOf(n *Node) *histData {
 	return h
 }
 
-func histInit(n *Node) {
+func histInit(n *kit.Node) {
 	n.Ext = &histData{}
 	n.HeightUnits = 5
 }
 
-func histFree(n *Node) {
+func histFree(n *kit.Node) {
 	n.Ext = nil
 }
 
 // HistogramSet is BK_histogram_set.
-func HistogramSet(n *Node, bins []float32, count, channels int) {
+func HistogramSet(n *kit.Node, bins []float32, count, channels int) {
 	h := histOf(n)
 	channels = max(1, min(channels, 3))
 	size := max(1, count*channels)
@@ -748,25 +749,25 @@ func HistogramSet(n *Node, bins []float32, count, channels int) {
 	copy(h.bins, bins)
 	h.n = count
 	h.channels = channels
-	Invalidate(n)
+	kit.Invalidate(n)
 }
 
-func (rd *Renderer) histMeasure(n *Node) (int, int) {
-	return 6 * Unit(), int(n.HeightUnits * float32(Unit()))
+func histMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return 6 * kit.Unit(), int(n.HeightUnits * float32(kit.Unit()))
 }
 
-func (rd *Renderer) histDraw(n *Node) {
+func histDraw(rd *kit.Renderer, n *kit.Node) {
 	h := histOf(n)
 	back := [4]float32{0.12, 0.12, 0.12, 1}
 	rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
-		WidgetRadius(&rd.Theme.Regular), CnrAll, back)
+		kit.WidgetRadius(&rd.Theme.Regular), kit.CnrAll, back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}
-		rd.FillF(FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
+		rd.FillF(kit.FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
+			kit.FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 	if h.n >= 2 {
@@ -780,7 +781,7 @@ func (rd *Renderer) histDraw(n *Node) {
 			}
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := 0; i < h.n; i++ {
-				v := ClampF(h.bins[i*h.channels+ch], 0, 1)
+				v := kit.ClampF(h.bins[i*h.channels+ch], 0, 1)
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
 			}
@@ -798,11 +799,11 @@ func (rd *Renderer) histDraw(n *Node) {
 }
 
 // outlineRectTheme is outline_rect with an explicit outline color.
-func (rd *Renderer) outlineRectTheme(n *Node, c [4]uint8) {
+func outlineRectTheme(rd *kit.Renderer, n *kit.Node, c [4]uint8) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
-		Corners:   CnrAll,
-		Outline:   RGBA(c),
+		Corners:   kit.CnrAll,
+		Outline:   kit.RGBA(c),
 		Pixelsize: 1,
 	}
 	rd.R.WidgetBase(&wb)
@@ -811,77 +812,79 @@ func (rd *Renderer) outlineRectTheme(n *Node, c [4]uint8) {
 // -- classes ------------------------------------------------------------
 
 var (
-	rampClass      *Class
-	curveClass     *Class
-	normalClass    *Class
-	histogramClass *Class
+	rampClass      *kit.Class
+	curveClass     *kit.Class
+	normalClass    *kit.Class
+	histogramClass *kit.Class
 )
 
 // rampBehaviour is the color ramp band class.
 type rampBehaviour struct{}
 
-func (rampBehaviour) ClassName() string                          { return "ramp" }
-func (rampBehaviour) Init(n *Node)                               { rampInit(n) }
-func (rampBehaviour) Free(n *Node)                               { n.Ext = nil }
-func (rampBehaviour) Measure(rd *Renderer, n *Node) (int, int)   { return rd.rampMeasure(n) }
-func (rampBehaviour) Draw(rd *Renderer, n *Node)                 { rd.rampDraw(n) }
-func (rampBehaviour) Press(n *Node, e *InputEvent) int           { return rampPress(n, e) }
-func (rampBehaviour) Drag(n *Node, e *InputEvent) int            { return rampDrag(n, e) }
-func (rampBehaviour) Release(n *Node, e *InputEvent) int         { return rampRelease(n, e) }
-func (rampBehaviour) Key(n *Node, e *InputEvent) int             { return rampKey(n, e) }
-func (rampBehaviour) SetNum(n *Node, key string, v float64) bool { return rampSetNum(n, key, v) }
-func (rampBehaviour) GetNum(n *Node, key string) (float64, bool) { return rampGetNum(n, key) }
+func (rampBehaviour) ClassName() string                                { return "ramp" }
+func (rampBehaviour) Init(n *kit.Node)                                 { rampInit(n) }
+func (rampBehaviour) Free(n *kit.Node)                                 { n.Ext = nil }
+func (rampBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return rampMeasure(rd, n) }
+func (rampBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { rampDraw(rd, n) }
+func (rampBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return rampPress(n, e) }
+func (rampBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return rampDrag(n, e) }
+func (rampBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return rampRelease(n, e) }
+func (rampBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return rampKey(n, e) }
+func (rampBehaviour) SetNum(n *kit.Node, key string, v float64) bool   { return rampSetNum(n, key, v) }
+func (rampBehaviour) GetNum(n *kit.Node, key string) (float64, bool)   { return rampGetNum(n, key) }
 
 // curveBehaviour is the curve mapping class.
 type curveBehaviour struct{}
 
-func (curveBehaviour) ClassName() string                          { return "curve" }
-func (curveBehaviour) Init(n *Node)                               { curveInit(n) }
-func (curveBehaviour) Free(n *Node)                               { n.Ext = nil }
-func (curveBehaviour) Measure(rd *Renderer, n *Node) (int, int)   { return rd.curveMeasure(n) }
-func (curveBehaviour) Draw(rd *Renderer, n *Node)                 { rd.curveDraw(n) }
-func (curveBehaviour) Press(n *Node, e *InputEvent) int           { return curvePress(n, e) }
-func (curveBehaviour) Drag(n *Node, e *InputEvent) int            { return curveDrag(n, e) }
-func (curveBehaviour) Release(n *Node, e *InputEvent) int         { return curveRelease(n, e) }
-func (curveBehaviour) Key(n *Node, e *InputEvent) int             { return curveKey(n, e) }
-func (curveBehaviour) SetNum(n *Node, key string, v float64) bool { return curveSetNum(n, key, v) }
-func (curveBehaviour) GetNum(n *Node, key string) (float64, bool) { return curveGetNum(n, key) }
+func (curveBehaviour) ClassName() string                                { return "curve" }
+func (curveBehaviour) Init(n *kit.Node)                                 { curveInit(n) }
+func (curveBehaviour) Free(n *kit.Node)                                 { n.Ext = nil }
+func (curveBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return curveMeasure(rd, n) }
+func (curveBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { curveDraw(rd, n) }
+func (curveBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return curvePress(n, e) }
+func (curveBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return curveDrag(n, e) }
+func (curveBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return curveRelease(n, e) }
+func (curveBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return curveKey(n, e) }
+func (curveBehaviour) SetNum(n *kit.Node, key string, v float64) bool   { return curveSetNum(n, key, v) }
+func (curveBehaviour) GetNum(n *kit.Node, key string) (float64, bool)   { return curveGetNum(n, key) }
 
 // normalBehaviour is the normal ball class.
 type normalBehaviour struct{}
 
-func (normalBehaviour) ClassName() string                        { return "normal" }
-func (normalBehaviour) Init(n *Node)                             { normalInit(n) }
-func (normalBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.normalMeasure(n) }
-func (normalBehaviour) Draw(rd *Renderer, n *Node)               { rd.normalDraw(n) }
-func (normalBehaviour) Press(n *Node, e *InputEvent) int         { return normalAim(n, e) }
-func (normalBehaviour) Drag(n *Node, e *InputEvent) int          { return normalAim(n, e) }
+func (normalBehaviour) ClassName() string                                { return "normal" }
+func (normalBehaviour) Init(n *kit.Node)                                 { normalInit(n) }
+func (normalBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return normalMeasure(rd, n) }
+func (normalBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { normalDraw(rd, n) }
+func (normalBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return normalAim(n, e) }
+func (normalBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return normalAim(n, e) }
 
 // histogramBehaviour is the histogram class.
 type histogramBehaviour struct{}
 
-func (histogramBehaviour) ClassName() string                        { return "histogram" }
-func (histogramBehaviour) Init(n *Node)                             { histInit(n) }
-func (histogramBehaviour) Free(n *Node)                             { histFree(n) }
-func (histogramBehaviour) Measure(rd *Renderer, n *Node) (int, int) { return rd.histMeasure(n) }
-func (histogramBehaviour) Draw(rd *Renderer, n *Node)               { rd.histDraw(n) }
+func (histogramBehaviour) ClassName() string { return "histogram" }
+func (histogramBehaviour) Init(n *kit.Node)  { histInit(n) }
+func (histogramBehaviour) Free(n *kit.Node)  { histFree(n) }
+func (histogramBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return histMeasure(rd, n)
+}
+func (histogramBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { histDraw(rd, n) }
 
 func init() {
-	rampClass = NewClass(rampBehaviour{}, ClassMeta{
-		A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
+	rampClass = kit.NewClass(rampBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
 		// half a stop marker: it overhangs the band at both ends
 		Overhang: 0.28,
 	})
-	RegisterClass(rampClass)
-	curveClass = NewClass(curveBehaviour{}, ClassMeta{
-		A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags,
+	kit.RegisterClass(rampClass)
+	curveClass = kit.NewClass(curveBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
 	})
-	RegisterClass(curveClass)
-	normalClass = NewClass(normalBehaviour{}, ClassMeta{
-		A11yRole: RoleGroup, Flags: ClsInteractive | ClsDrags, Cursor: CursorCrosshair,
-		Caps: CapSignedColor,
+	kit.RegisterClass(curveClass)
+	normalClass = kit.NewClass(normalBehaviour{}, kit.ClassMeta{
+		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags, Cursor: kit.CursorCrosshair,
+		Caps: kit.CapSignedColor,
 	})
-	RegisterClass(normalClass)
-	histogramClass = NewClass(histogramBehaviour{}, ClassMeta{A11yRole: RoleImage})
-	RegisterClass(histogramClass)
+	kit.RegisterClass(normalClass)
+	histogramClass = kit.NewClass(histogramBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage})
+	kit.RegisterClass(histogramClass)
 }

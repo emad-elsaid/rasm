@@ -1,57 +1,58 @@
 // Tests for the node editor: nodes, sockets, controls, links, picking,
 // selection, transforms, the bezier and the drawn pixels.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package nodeedit
 
 import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
 type nodeEmit struct {
-	node *Node
+	node *kit.Node
 	kind int
 	a, b float64
 }
 
-func nodeRig(t *testing.T, w, h int) (*Context, *Node) {
+func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	SetTheme("dark")
-	SetScale(1)
-	MeasureReset()
-	editor := NewNode("nodeeditor")
+	kit.SetTheme("dark")
+	kit.SetScale(1)
+	kit.MeasureReset()
+	editor := kit.NewNode("nodeeditor")
 	require.NotNil(t, editor)
-	ctx := NewContext(editor)
+	ctx := kit.NewContext(editor)
 	ctx.WinW, ctx.WinH = w, h
-	ctx.Host = HostFuncs{RequestFunc: func() {}}
+	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
 	return ctx, editor
 }
 
-func nodeAdd(t *testing.T, editor *Node, label string, x, y float32, items []string) *Node {
+func nodeAdd(t *testing.T, editor *kit.Node, label string, x, y float32, items []string) *kit.Node {
 	t.Helper()
-	n := NewNode("graphnode")
+	n := kit.NewNode("graphnode")
 	require.NotNil(t, n)
 	n.Label = label
 	n.Items.V = append([]string(nil), items...)
-	require.True(t, SetPropNum(n, "nx", float64(x)))
-	require.True(t, SetPropNum(n, "ny", float64(y)))
-	require.True(t, SetPropNum(n, "nwidth", 140))
+	require.True(t, kit.SetPropNum(n, "nx", float64(x)))
+	require.True(t, kit.SetPropNum(n, "ny", float64(y)))
+	require.True(t, kit.SetPropNum(n, "nwidth", 140))
 	require.True(t, editor.Add(n))
 	return n
 }
 
 // nodeLayout lays the editor out with a fixed view (no view_all).
-func nodeLayout(t *testing.T, ctx *Context, editor *Node, panx, pany, zoom float32) {
+func nodeLayout(t *testing.T, ctx *kit.Context, editor *kit.Node, panx, pany, zoom float32) {
 	t.Helper()
-	require.True(t, SetPropNum(editor, "panx", float64(panx)))
-	require.True(t, SetPropNum(editor, "pany", float64(pany)))
-	require.True(t, SetPropNum(editor, "zoom", float64(zoom)))
+	require.True(t, kit.SetPropNum(editor, "panx", float64(panx)))
+	require.True(t, kit.SetPropNum(editor, "pany", float64(pany)))
+	require.True(t, kit.SetPropNum(editor, "zoom", float64(zoom)))
 	ctx.Layout()
 }
 
-func nodeCenter(editor, n *Node) (int, int) {
+func nodeCenter(editor, n *kit.Node) (int, int) {
 	x, y, w, _ := GraphNodeScreenRect(editor, n)
 	return int(x + w/2), int(y + 45)
 }
@@ -123,14 +124,14 @@ func TestNodeEditorNodesSocketsAndControls(t *testing.T) {
 	_, ok = ctlOption(&c, 2)
 	require.False(t, ok)
 
-	require.Equal(t, float64(140), GetPropNum(mid, "nwidth"))
-	require.Equal(t, float64(300), GetPropNum(mid, "nx"))
-	require.Equal(t, float64(20), GetPropNum(mid, "ny"))
-	require.Equal(t, float64(0), GetPropNum(mid, "selected"))
+	require.Equal(t, float64(140), kit.GetPropNum(mid, "nwidth"))
+	require.Equal(t, float64(300), kit.GetPropNum(mid, "nx"))
+	require.Equal(t, float64(20), kit.GetPropNum(mid, "ny"))
+	require.Equal(t, float64(0), kit.GetPropNum(mid, "selected"))
 
 	// nwidth is clamped the way the C does.
-	require.True(t, SetPropNum(mid, "nwidth", 10))
-	require.Equal(t, float64(40), GetPropNum(mid, "nwidth"))
+	require.True(t, kit.SetPropNum(mid, "nwidth", 10))
+	require.Equal(t, float64(40), kit.GetPropNum(mid, "nwidth"))
 
 	// removing a node takes it out of the editor's children.
 	editor.Remove(a)
@@ -147,8 +148,8 @@ func TestNodeEditorLinkStorageAndNotify(t *testing.T) {
 	_ = c
 
 	var events []nodeEmit
-	ctx.Tap = func(e Event) {
-		if c, ok := e.(ChangeEvent); ok {
+	ctx.Tap = func(e kit.Event) {
+		if c, ok := e.(kit.ChangeEvent); ok {
 			events = append(events, nodeEmit{c.N, int(c.A), c.A, c.B})
 		}
 	}
@@ -229,19 +230,19 @@ func TestNodeEditorLinkCut(t *testing.T) {
 	require.True(t, ok)
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
-	// Ctrl+RMB drag: WM_gesture_lines through the noodle.
-	ctx.ContextMenu(midX, midY-30, Ctrl)
-	ctx.Motion(midX, midY-10, Ctrl)
-	ctx.Motion(midX, midY+20, Ctrl)
-	ctx.Button(midX, midY+20, 3, true, Ctrl)
+	// kit.Ctrl+RMB drag: WM_gesture_lines through the noodle.
+	ctx.ContextMenu(midX, midY-30, kit.Ctrl)
+	ctx.Motion(midX, midY-10, kit.Ctrl)
+	ctx.Motion(midX, midY+20, kit.Ctrl)
+	ctx.Button(midX, midY+20, 3, true, kit.Ctrl)
 	require.Empty(t, NodeEditorLinks(editor))
 
 	// a stroke that misses leaves the link.
 	NodeEditorSetLinks(editor, []Link{{0, 0, 1, 0}})
-	ctx.ContextMenu(midX, midY-70, Ctrl)
-	ctx.Motion(midX, midY-60, Ctrl)
-	ctx.Motion(midX, midY-50, Ctrl)
-	ctx.Button(midX, midY-50, 3, true, Ctrl)
+	ctx.ContextMenu(midX, midY-70, kit.Ctrl)
+	ctx.Motion(midX, midY-60, kit.Ctrl)
+	ctx.Motion(midX, midY-50, kit.Ctrl)
+	ctx.Button(midX, midY-50, 3, true, kit.Ctrl)
 	require.Len(t, NodeEditorLinks(editor), 1)
 }
 
@@ -255,33 +256,33 @@ func TestNodeEditorTransformsAndZoomPins(t *testing.T) {
 	gy := gyOf(editor, 210)
 	require.InDelta(t, 210, sy(editor, gy), 1e-4)
 	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
-	require.Equal(t, float64(0.5), GetPropNum(editor, "zoom"))
+	require.Equal(t, float64(0.5), kit.GetPropNum(editor, "zoom"))
 
 	// zoom_at keeps the graph point under the cursor pinned.
 	beforeX, beforeY := gxOf(editor, 200), gyOf(editor, 150)
 	zoomAt(editor, 1.5, 200, 150)
-	require.InDelta(t, 0.75, GetPropNum(editor, "zoom"), 1e-4)
+	require.InDelta(t, 0.75, kit.GetPropNum(editor, "zoom"), 1e-4)
 	require.InDelta(t, beforeX, gxOf(editor, 200), 1e-4)
 	require.InDelta(t, beforeY, gyOf(editor, 150), 1e-4)
 
 	// the wheel zooms about the pointer through the input path.
 	beforeX, beforeY = gxOf(editor, 260), gyOf(editor, 180)
 	ctx.Wheel(260, 180, 1, 0)
-	require.InDelta(t, 0.9375, GetPropNum(editor, "zoom"), 1e-4)
+	require.InDelta(t, 0.9375, kit.GetPropNum(editor, "zoom"), 1e-4)
 	require.InDelta(t, beforeX, gxOf(editor, 260), 1e-4)
 	require.InDelta(t, beforeY, gyOf(editor, 180), 1e-4)
 
 	// zoom clamps to the SpaceNode range.
-	require.True(t, SetPropNum(editor, "zoom", 100))
-	require.InDelta(t, 2.31, GetPropNum(editor, "zoom"), 1e-4)
-	require.True(t, SetPropNum(editor, "zoom", -1))
-	require.InDelta(t, 0.09, GetPropNum(editor, "zoom"), 1e-4)
+	require.True(t, kit.SetPropNum(editor, "zoom", 100))
+	require.InDelta(t, 2.31, kit.GetPropNum(editor, "zoom"), 1e-4)
+	require.True(t, kit.SetPropNum(editor, "zoom", -1))
+	require.InDelta(t, 0.09, kit.GetPropNum(editor, "zoom"), 1e-4)
 
 	// a pinch magnifies, a rotate is ignored.
-	require.True(t, SetPropNum(editor, "zoom", 1))
-	require.Equal(t, 1, editorGesture(editor, &InputEvent{X: 200, Y: 150}, gestureMagnify, 0.25))
-	require.InDelta(t, 1.25, GetPropNum(editor, "zoom"), 1e-4)
-	require.Equal(t, 0, editorGesture(editor, &InputEvent{X: 200, Y: 150}, 2, -15))
+	require.True(t, kit.SetPropNum(editor, "zoom", 1))
+	require.Equal(t, 1, editorGesture(editor, &kit.InputEvent{X: 200, Y: 150}, gestureMagnify, 0.25))
+	require.InDelta(t, 1.25, kit.GetPropNum(editor, "zoom"), 1e-4)
+	require.Equal(t, 0, editorGesture(editor, &kit.InputEvent{X: 200, Y: 150}, 2, -15))
 }
 
 func TestNodeEditorViewAll(t *testing.T) {
@@ -291,7 +292,7 @@ func TestNodeEditorViewAll(t *testing.T) {
 	nodeLayout(t, ctx, editor, 0, 0, 1)
 
 	NodeEditorViewAll(editor)
-	z := GetPropNum(editor, "zoom")
+	z := kit.GetPropNum(editor, "zoom")
 	require.GreaterOrEqual(t, z, 0.09)
 	require.LessOrEqual(t, z, 1.0)
 	for _, kid := range editor.Kids {
@@ -306,9 +307,9 @@ func TestNodeEditorViewAll(t *testing.T) {
 	ctx2, editor2 := nodeRig(t, 400, 300)
 	nodeLayout(t, ctx2, editor2, 0, 0, 1)
 	NodeEditorViewAll(editor2)
-	require.Equal(t, float64(1), GetPropNum(editor2, "zoom"))
-	require.Equal(t, float64(200), GetPropNum(editor2, "panx"))
-	require.Equal(t, float64(150), GetPropNum(editor2, "pany"))
+	require.Equal(t, float64(1), kit.GetPropNum(editor2, "zoom"))
+	require.Equal(t, float64(200), kit.GetPropNum(editor2, "panx"))
+	require.Equal(t, float64(150), kit.GetPropNum(editor2, "pany"))
 }
 
 func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
@@ -370,34 +371,34 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	cx, cy := nodeCenter(editor, n1)
 	ctx.Press(cx, cy, 0)
 	ctx.Release(cx, cy, 0)
-	require.Equal(t, float64(0), GetPropNum(n0, "selected"))
-	require.Equal(t, float64(1), GetPropNum(n1, "selected"))
-	require.Equal(t, float64(0), GetPropNum(n2, "selected"))
-	require.Equal(t, float64(1), GetPropNum(n1, "active"))
-	require.Equal(t, float64(0), GetPropNum(n0, "active"))
-	require.Equal(t, float64(0), GetPropNum(n2, "active"))
+	require.Equal(t, float64(0), kit.GetPropNum(n0, "selected"))
+	require.Equal(t, float64(1), kit.GetPropNum(n1, "selected"))
+	require.Equal(t, float64(0), kit.GetPropNum(n2, "selected"))
+	require.Equal(t, float64(1), kit.GetPropNum(n1, "active"))
+	require.Equal(t, float64(0), kit.GetPropNum(n0, "active"))
+	require.Equal(t, float64(0), kit.GetPropNum(n2, "active"))
 	require.Same(t, n1, editor.Kids[2])
 	require.Same(t, n0, editor.Kids[0])
 	require.Same(t, n2, editor.Kids[1])
 	require.Equal(t, []Link{{0, 0, 1, 0}}, NodeEditorLinks(editor)) // remapped
 
-	// Shift adds to the selection; the new node becomes active.
+	// kit.Shift adds to the selection; the new node becomes active.
 	c2x, c2y := nodeCenter(editor, n2)
-	ctx.Press(c2x, c2y, Shift)
-	ctx.Release(c2x, c2y, Shift)
-	require.Equal(t, float64(1), GetPropNum(n1, "selected"))
-	require.Equal(t, float64(1), GetPropNum(n2, "selected"))
-	require.Equal(t, float64(1), GetPropNum(n2, "active"))
-	require.Equal(t, float64(0), GetPropNum(n1, "active"))
+	ctx.Press(c2x, c2y, kit.Shift)
+	ctx.Release(c2x, c2y, kit.Shift)
+	require.Equal(t, float64(1), kit.GetPropNum(n1, "selected"))
+	require.Equal(t, float64(1), kit.GetPropNum(n2, "selected"))
+	require.Equal(t, float64(1), kit.GetPropNum(n2, "active"))
+	require.Equal(t, float64(0), kit.GetPropNum(n1, "active"))
 
-	// A selects all, Alt+A deselects all.
+	// A selects all, kit.Alt+A deselects all.
 	ctx.Key("", "a", 0)
 	for _, kid := range editor.Kids {
-		require.Equal(t, float64(1), GetPropNum(kid, "selected"))
+		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
 	}
-	ctx.Key("", "a", Alt)
+	ctx.Key("", "a", kit.Alt)
 	for _, kid := range editor.Kids {
-		require.Equal(t, float64(0), GetPropNum(kid, "selected"))
+		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
 	}
 
 	// a box over everything selects all; a click on empty space clears.
@@ -407,13 +408,13 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	ctx.Motion(int(x1), int(y1), 0)
 	ctx.Release(int(x1), int(y1), 0)
 	for _, kid := range editor.Kids {
-		require.Equal(t, float64(1), GetPropNum(kid, "selected"))
+		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
 	}
 	ex, ey := sx(editor, 620), sy(editor, 470)
 	ctx.Press(int(ex), int(ey), 0)
 	ctx.Release(int(ex), int(ey), 0)
 	for _, kid := range editor.Kids {
-		require.Equal(t, float64(0), GetPropNum(kid, "selected"))
+		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
 	}
 }
 
@@ -426,14 +427,10 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 
 	var events []nodeEmit
-	ctx.Tap = func(e Event) {
-		nd, kind, ref, a, b := rawOf(e)
-		_ = nd
-		_ = kind
-		_ = ref
-		_ = a
-		_ = b
-		events = append(events, nodeEmit{nd, kind, a, b})
+	ctx.Tap = func(e kit.Event) {
+		if ev, ok := e.(kit.ChangeEvent); ok {
+			events = append(events, nodeEmit{ev.N, kit.EvChange, ev.A, ev.B})
+		}
 	}
 	ctlPoint := func(k int) (int, int) {
 		return int(sx(editor, gn(n).x+gn(n).width/2)), int(sy(editor, ctlY(n, k)))
@@ -464,8 +461,10 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	ctx.Release(dx, dy, 0)
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
-	require.Equal(t, 2, MenuRowCount(menu))
-	menuPick(menu, 1)
+	require.Equal(t, 2, kit.MenuRowCount(menu))
+	mr := kit.MenuRowRect(menu, 1)
+	ctx.Press((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
+	ctx.Release((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
 	require.Equal(t, 0, ctx.PopupCount())
 	c, ok = ctlGet(n, 2)
 	require.True(t, ok)
@@ -480,10 +479,10 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	so, _ := sockGet(n, true, 0)
 	require.Equal(t, "0.600", so.Value)
 
-	// Ctrl quantizes the float to 0.1.
+	// kit.Ctrl quantizes the float to 0.1.
 	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+17, ay, Ctrl)
-	ctx.Release(ax+17, ay, Ctrl)
+	ctx.Motion(ax+17, ay, kit.Ctrl)
+	ctx.Release(ax+17, ay, kit.Ctrl)
 	so, _ = sockGet(n, true, 0)
 	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
 
@@ -497,7 +496,7 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	require.Equal(t, "i|Count|int|4", n.Items.V[so.Item])
 }
 
-func mustCtl(t *testing.T, n *Node, k int) Ctl {
+func mustCtl(t *testing.T, n *kit.Node, k int) Ctl {
 	t.Helper()
 	c, ok := ctlGet(n, k)
 	require.True(t, ok)
@@ -534,14 +533,14 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 	act := nodeAdd(t, editor, "Active", 300, 220, []string{"o|Out|float"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 	NodeEditorSetLinks(editor, []Link{{0, 0, 1, 0}})
-	require.True(t, SetPropNum(sel, "selected", 1))
-	require.True(t, SetPropNum(act, "selected", 1))
-	require.True(t, SetPropNum(act, "active", 1))
+	require.True(t, kit.SetPropNum(sel, "selected", 1))
+	require.True(t, kit.SetPropNum(act, "selected", 1))
+	require.True(t, kit.SetPropNum(act, "active", 1))
 
 	r := gpu.NewRaster(700, 500)
 	ctx.Render(r, 700, 500, true)
 
-	theme := ActiveTheme()
+	theme := kit.ActiveTheme()
 	// node body: a blank spot below A's socket row.
 	ax, ay, aw, ah := GraphNodeScreenRect(editor, a)
 	body := nodePx(r, int(ax+aw/2), int(ay+ah-5))
@@ -608,4 +607,15 @@ func TestNodeEditorViewAllInvalidates(t *testing.T) {
 	ctx.Dirty = ctx.Dirty[:0]
 	NodeEditorViewAll(editor)
 	require.NotEmpty(t, ctx.Dirty, "view_all repaints the editor")
+}
+
+func pxAt(r *gpu.Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+
+func TestNodeEditorMagnifyZooms(t *testing.T) {
+	ctx, editor := nodeRig(t, 400, 300)
+	ctx.LayoutDirty = true
+	ctx.Layout()
+	before := ed(editor).zoom
+	require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
+	require.NotEqual(t, before, ed(editor).zoom, "the editor gesture zooms")
 }

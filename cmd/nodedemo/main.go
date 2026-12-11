@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 )
 
 func near(p uint32, c [4]uint8, d int) bool {
@@ -58,8 +59,8 @@ func graphNode(title string, color string, x, y float32, items []string) *kit.No
 	n.Label = title
 	n.Color = hexColor(color)
 	n.Items.V = append([]string(nil), items...)
-	kit.GraphNodeSetPos(n, float64(x), float64(y))
-	kit.GraphNodeSetWidth(n, 150)
+	nodeedit.GraphNodeSetPos(n, float64(x), float64(y))
+	nodeedit.GraphNodeSetWidth(n, 150)
 	return n
 }
 
@@ -110,17 +111,17 @@ func main() {
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
 		editor.Add(n)
 	}
-	kit.NodeEditorSetLinks(editor, []kit.Link{
+	nodeedit.NodeEditorSetLinks(editor, []nodeedit.Link{
 		{From: 0, Out: 0, To: 1, In: 0},
 		{From: 1, Out: 0, To: 3, In: 1},
 		{From: 2, Out: 0, To: 3, In: 0},
 	})
 
 	// one selected, one active and selected, panned and zoomed in.
-	kit.GraphNodeSetSelected(math, true)
+	nodeedit.GraphNodeSetSelected(math, true)
 	kit.NodeEditorSetActive(math, true)
-	kit.GraphNodeSetSelected(rgb, true)
-	kit.NodeEditorSetZoom(editor, 1.08)
+	nodeedit.GraphNodeSetSelected(rgb, true)
+	nodeedit.NodeEditorSetZoom(editor, 1.08)
 	kit.NodeEditorSetPan(editor, 30, 20)
 
 	if !kit.Supported() {
@@ -147,7 +148,7 @@ func main() {
 	panx, pany := kit.NodeEditorPan(editor)
 	demoutil.Check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
 		closeTo(int(panx), 30, 1) && closeTo(int(pany), 20, 1))
-	demoutil.Check("three links are stored", len(kit.NodeEditorLinks(editor)) == 3)
+	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
 	for _, n := range editor.Kids {
@@ -163,7 +164,7 @@ func main() {
 	// every node header carries its class color.
 	headers := true
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
-		hx, hy, hw, _ := kit.GraphNodeScreenRect(editor, n)
+		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
 		if !near(got, colorBytes(n.Color), 3) {
 			headers = false
@@ -172,14 +173,14 @@ func main() {
 	demoutil.Check("node headers use their class colors", headers)
 
 	// node body: a blank point inside Value, below its socket row.
-	vx, vy, vw, vh := kit.GraphNodeScreenRect(editor, value)
+	vx, vy, vw, vh := nodeedit.GraphNodeScreenRect(editor, value)
 	body := demoutil.Px(r, int(vx+vw/2), int(vy+vh-5))
 	demoutil.Check("node body is the node-body color", near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
-	rx, ry, rw, rh := kit.GraphNodeScreenRect(editor, rgb)
+	rx, ry, rw, rh := nodeedit.GraphNodeScreenRect(editor, rgb)
 	orange := edgeHas(r, rx, ry, rw, rh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 		return rr > 180 && gg > 45 && gg < 120 && bb < 55
@@ -187,7 +188,7 @@ func main() {
 	demoutil.Check("selected node has the select outline", orange)
 
 	// active node: the white active outline.
-	mx, my, mw, mh := kit.GraphNodeScreenRect(editor, math)
+	mx, my, mw, mh := nodeedit.GraphNodeScreenRect(editor, math)
 	white := edgeHas(r, mx, my, mw, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 		return rr > 160 && gg > 160 && bb > 160 && closeTo(rr, gg, 6) && closeTo(rr, bb, 6)
@@ -196,9 +197,9 @@ func main() {
 
 	// the Value -> Math link, sampled at its midpoint. Math is selected,
 	// so the link is brightened (edge_select).
-	lx0, ly0, ok := kit.GraphNodeSocketPos(editor, value, false, 0)
+	lx0, ly0, ok := nodeedit.GraphNodeSocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
-	lx1, ly1, ok := kit.GraphNodeSocketPos(editor, math, true, 0)
+	lx1, ly1, ok := nodeedit.GraphNodeSocketPos(editor, math, true, 0)
 	demoutil.Check("math input socket exists", ok)
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
 	linkOK := false
@@ -248,7 +249,7 @@ func main() {
 	win.RenderNow()
 	after := kit.NodeEditorZoom(editor)
 	demoutil.Check("wheel zooms the live canvas", after > before)
-	kit.NodeEditorSetZoom(editor, zoom) // back to the captured view
+	nodeedit.NodeEditorSetZoom(editor, zoom) // back to the captured view
 	win.RenderNow()
 
 	if *timeout > 0 {
@@ -257,5 +258,5 @@ func main() {
 		win.Run()
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(kit.NodeEditorLinks(editor)), kit.NodeEditorZoom(editor))
+		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), kit.NodeEditorZoom(editor))
 }

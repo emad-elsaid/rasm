@@ -16,6 +16,7 @@ import (
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 	"github.com/stretchr/testify/require"
 )
 
@@ -90,7 +91,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	root.Add(tv)
 	require.Equal(t, "tree", tv.Type())
 	require.Equal(t, 6, tv.Rows)
-	require.Equal(t, 3, kit.TreeRowCount(tv))
+	require.Equal(t, 3, lists.TreeRowCount(tv))
 	require.Nil(t, SelectedTreeItem(tv))
 	require.Equal(t,
 		[]string{"HIDE_OFF", "HIDE_ON", "RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
@@ -110,7 +111,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "Child", renamedName)
 	require.Same(t, child, TreeRowAt(tv, 1))
 
-	kit.TreeSelect(tv, child.TreeItem)
+	lists.TreeSelect(tv, child.TreeItem)
 	ctx.Deliver(tv, kit.NewEvent(tv, kit.EvChange, child, 1, 0))
 	require.Same(t, child, changed)
 
@@ -250,9 +251,9 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 	tree := TreeView([]*TreeItem{row}, TreeViewOpts{})
 	coretest.Bind(Column(StackOpts{}, tree))
 	require.Equal(t, 0, SelectTreeItem(tree, row))
-	require.Same(t, row.TreeItem, kit.TreeSelected(tree))
+	require.Same(t, row.TreeItem, lists.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
-	require.Nil(t, kit.TreeSelected(tree))
+	require.Nil(t, lists.TreeSelected(tree))
 }
 
 func TestViewSetters(t *testing.T) {

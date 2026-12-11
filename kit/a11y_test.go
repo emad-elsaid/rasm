@@ -246,65 +246,6 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	require.Equal(t, 1, tabs.Current)
 }
 
-func TestA11yListAndTreeItems(t *testing.T) {
-	ctx, root := a11yRig()
-
-	list := NewNode("list")
-	list.X, list.Y, list.W = 20, 30, 120
-	list.H = 2*rvPad() + 2*rvRowH(list) // exactly two rows in view
-	list.Items.V = []string{"Alpha", "Beta", "Gamma"}
-	list.Value = 1
-	root.Add(list)
-
-	nodes, _ := A11yTree(ctx, "")
-	require.Equal(t, uint16(RoleListBox), a11yByID(t, nodes, a11yKitID(list)).Role)
-
-	// only the rows in view, with their row geometry
-	var rows []A11yNode
-	for _, n := range nodes {
-		if n.Role == RoleListBoxOption {
-			rows = append(rows, n)
-		}
-	}
-	require.Len(t, rows, 2)
-	for i, name := range []string{"Alpha", "Beta"} {
-		item := a11yByName(t, nodes, name)
-		require.Equal(t, uint16(RoleListBoxOption), item.Role)
-		require.Equal(t, float32(list.X), item.X)
-		require.Equal(t, float32(rvRowY(list, i)), item.Y)
-		require.Equal(t, float32(list.W-rvBarW(list)), item.W)
-		require.Equal(t, float32(rvRowH(list)), item.H)
-		require.NotZero(t, item.Flags&A11ySelectable)
-		if i == 1 {
-			require.NotZero(t, item.Flags&A11ySelected)
-		}
-	}
-	require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
-
-	alpha := a11yByName(t, nodes, "Alpha")
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: alpha.ID, Action: A11yClick}))
-	require.Equal(t, 0.0, list.Value)
-
-	// the tree's rows are tree items
-	tree := NewNode("tree")
-	tree.X, tree.Y, tree.W = 20, 140, 150
-	tree.H = 4*rvPad() + 4*rvRowH(tree)
-	r := NewTreeItem("Scene", 0)
-	cam := NewTreeItem("Camera", 0)
-	mesh := NewTreeItem("Mesh", 0)
-	r.Add(cam)
-	r.Add(mesh)
-	TreeSetRoots(tree, []*TreeItem{r})
-	root.Add(tree)
-
-	nodes, _ = A11yTree(ctx, "")
-	require.Equal(t, uint16(RoleTree), a11yByID(t, nodes, a11yKitID(tree)).Role)
-	camItem := a11yByName(t, nodes, "Camera")
-	require.Equal(t, uint16(RoleTreeItem), camItem.Role)
-	require.True(t, A11yAction(ctx, &A11yRequest{ID: camItem.ID, Action: A11yClick}))
-	require.Equal(t, cam, TreeSelected(tree))
-}
-
 func TestA11yMenuItemsAndPick(t *testing.T) {
 	ctx, root := a11yRig()
 	picked := 0
@@ -645,15 +586,6 @@ func TestA11yBoundsAndVisibility(t *testing.T) {
 	hidden.Flags &^= NFVisible
 	root.Add(hidden)
 
-	// a scrolled list clips its items to the rows in view and the bar's width
-	list := NewNode("list")
-	list.X, list.Y, list.W = 0, 0, 100
-	list.H = 2*rvPad() + 2*rvRowH(list)
-	list.Scroll = 1
-	list.Items.V = []string{"R0", "R1", "R2", "R3"}
-	list.Value = 1
-	root.Add(list)
-
 	nodes, _ := A11yTree(ctx, "")
 	o := a11yByID(t, nodes, a11yKitID(out))
 	require.Equal(t, float32(-20), o.X)
@@ -661,16 +593,6 @@ func TestA11yBoundsAndVisibility(t *testing.T) {
 	require.Equal(t, float32(50), o.W)
 	require.Equal(t, float32(30), o.H)
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Hidden"))
-
-	row1 := a11yByName(t, nodes, "R1")
-	row2 := a11yByName(t, nodes, "R2")
-	require.Equal(t, float32(rvRowY(list, 1)), row1.Y)
-	require.Equal(t, float32(rvRowY(list, 2)), row2.Y)
-	require.GreaterOrEqual(t, row1.Y, float32(list.Y))
-	require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
-	require.Equal(t, float32(list.W-rvBarW(list)), row1.W)
-	require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
-	require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
 }
 
 func TestA11yNumericActions(t *testing.T) {

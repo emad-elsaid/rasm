@@ -105,23 +105,6 @@ func TestInputCapsDriveFocusAndIME(t *testing.T) {
 	require.NotNil(t, imeComp(ta)) // the textarea's own composition
 }
 
-func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
-	SetScale(1)
-	MeasureReset()
-	tr := NewNode("tree")
-	require.True(t, tr.Class.CanIconsChanged())
-
-	require.True(t, SetPropStrs(tr, "icons", []string{"A", "A", "B", "B"}))
-	require.Equal(t, 2, treeOf(tr).ncolumns)
-	require.Equal(t, IconsLookup("A"), treeOf(tr).columns[0])
-	require.Equal(t, IconsLookup("B"), treeOf(tr).columns[2])
-
-	// a class without the hook keeps the plain item icons
-	label := NewNode("label")
-	require.True(t, SetPropStrs(label, "icons", []string{"A", "A"}))
-	require.Len(t, label.ItemIcons, 2)
-}
-
 func TestKernelRectAndDamageAPI(t *testing.T) {
 	ctx, root := a11yRig()
 	n := NewNode("label")
