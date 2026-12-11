@@ -555,7 +555,9 @@ func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
 				cpu0, start := cpuTime(), time.Now()
 				var render time.Duration
 				done := 0
+				deadline := time.Now().Add(20 * liveWait)
 				for done < frames {
+					require.True(t, time.Now().Before(deadline), "frames stalled at %d/%d", done, frames)
 					s.change()
 					before := s.win.Frames()
 					t0 := time.Now()
