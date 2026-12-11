@@ -205,11 +205,24 @@ The contracts are `kit.HostWindow` (toplevel, loop and query methods),
 switches a raster from pixels to stream emission, and `DetachSink` switches it
 back.
 
+Two Go-only extensions widen the stream without changing the raster API.
+`Sink.Mesh` carries indexed triangles with per-vertex UVs and colors plus a
+texture id, so a texture-capable backend draws the mesh rather than an
+untextured triangle list. `TextRun.Glyphs()` exposes one coverage mask per
+glyph at its actual pen phase; GL and Vulkan pack those masks with
+`webgl.GlyphAtlas` and draw one quad per glyph, falling back to the whole-run
+mask when a run cannot be split. Backends that do not consume an extension
+degrade to the older primitive: an untextured triangle list, or a single
+text-mask quad.
+
 The host owns the presenter decision. On X11, `kit/host/x11` attaches
 `gpu/backends/gl` or `gpu/backends/vulkan` to the window raster when
 `BUI_GPU=gl|vulkan` or `SetGPU(true)` asks for it; any attach or present error
-returns the window to software. The browser host stays on Canvas2D and WebGL is
-a separate backend. See [Renderers](/guide/renderers).
+returns the window to software. On Wayland, `kit/host/wayland` attaches the
+headless Vulkan target for `BUI_GPU=vulkan|vk` and copies `ReadFrame` into the
+`wl_shm` buffer it already presents, a CPU readback rather than a Vulkan
+surface. The browser host stays on Canvas2D and WebGL is a separate backend.
+See [Renderers](/guide/renderers).
 
 ## Adding a widget plugin
 

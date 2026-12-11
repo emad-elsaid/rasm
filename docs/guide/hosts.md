@@ -7,7 +7,7 @@ the window factory; `kit` itself imports no platform package.
 | Host | Package | Build | Presentation |
 |---|---|---|---|
 | X11 / XWayland | `kit/host/x11` | Linux | `XPutImage`, or opt-in EGL/Vulkan |
-| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers |
+| Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers, or opt-in Vulkan readback |
 | Browser | `kit/host/wasm` | `js && wasm` | canvas `ImageData` |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
 
@@ -51,14 +51,15 @@ registered.
 | Variable | Values | Effect |
 |---|---|---|
 | `BUI_HOST` | `wayland`, `x11`, `xlib` | Force the Linux host; `xlib` is an alias for `x11` |
-| `BUI_GPU` | `gl`, `vulkan`, `vk` | Opt into a native presenter on X11 |
+| `BUI_GPU` | `gl`, `vulkan`, `vk` | Opt into a native presenter: `gl` on X11, `vulkan`/`vk` on X11 and Wayland |
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
 
 `BUI_HOST` is matched exactly. `BUI_GPU` is trimmed and lowercased, so `GL` and
-`Vulkan` work too; `vk` means Vulkan. With neither set, the platform default is
-Wayland-if-available, X11 otherwise, and software rendering.
+`Vulkan` work too; `vk` means Vulkan. `gl` is ignored by the Wayland host, which
+has no EGL path and stays on software. With no variable set, the platform
+default is Wayland-if-available, X11 otherwise, and software rendering.
 
 ## X11
 
@@ -124,16 +125,57 @@ It is pure Go and needs no cgo or X server.
   commit and delete-surrounding arrive in protocol order as
   `Context.ImeEvent`/`Context.ImeDeleteSurrounding`; the focused widget reports
   its caret rect. Middle click pastes the primary selection; a copy sets it.
+  The host registers its own text-input proxy: events route by surface id, so a
+  stale focus enter for an already destroyed surface is ignored instead of
+  panicking the reader.
+- **W4** — opt-in Vulkan presentation, layer-shell and drag-and-drop. The frame
+  renders into the headless Vulkan target and `ReadFrame` copies it into the
+  same `wl_shm` buffer the software path presents. `zwlr_layer_shell_v1` v4 maps
+  a window onto a background/bottom/top/overlay layer, and `wl_data_device`
+  carries drag sources and destinations.
+
+### Vulkan readback
+
+```bash
+BUI_GPU=vulkan go run ./cmd/uidemo
+BUI_GPU=vk BUI_WAYLAND_DEBUG=1 go run ./cmd/uidemo
+```
+
+With `BUI_GPU=vulkan` (or `vk`) the window attaches the same headless
+`gpu/backends/vulkan` presenter X11 uses and presents through the software
+buffer path. It is a CPU readback, not zero-copy: `vkCreateWaylandSurfaceKHR`
+needs the connection's `wl_display*` and the surface's `wl_surface*`, and the
+pinned pure-Go client keeps object ids only, so `VK_KHR_wayland_surface` stays
+unbound. The target is cleared and redrawn each frame while the sink is
+attached, so the host presents full frames; transparent windows stay on
+software. Any attach or present failure drops the sink and continues on the
+software raster (`GPUErr` reports it). `win.SetGPU(true)` asks for the
+environment's presenter, and `win.GPU()` reports whether one is attached.
+
+### Layer-shell
+
+`WM("layer", layer, keyboard)` recreates the surface role. The layer is `0`
+background, `1` bottom, `2` top or `3` overlay; `-1` returns to a regular
+toplevel. `keyboard` is the layer surface's keyboard interactivity (`0` none,
+`1` exclusive, `2` on demand). `WM("anchor", edges, exclusive)` sets the anchor
+bitfield (`kit.AnchorN|AnchorS|AnchorW|AnchorE`) and exclusive zone; anchoring
+both ends of an axis asks the compositor for that axis' size. Without the
+protocol the window stays an xdg toplevel; `WMGet("layer")` reports whether
+the compositor has it (`0`/`1`) and the window's current layer.
+
+### Drag and drop
+
+`Window.DragStart(text, uris)` starts a drag from the window over
+`wl_data_device`, offering `text/plain` and/or `text/uri-list`. The serial is
+the last input event's, as the protocol requires (pointer button, touch or
+keyboard); a synthetic test has none, so a drag cannot start unattended. `Window.SetDragHandler(fn)` receives `DragEvent`s
+(`DragEnter`, `DragMotion`, `DragLeave`, `DragDrop`) with window-local
+coordinates, the chosen MIME type, and the text or parsed URI list at drop.
 
 Deliberate limitations:
 
-- Vulkan presentation is blocked. `vkCreateWaylandSurfaceKHR` needs the
-  connection's `wl_display*` and the surface's `wl_surface*`, and the pinned
-  pure-Go client keeps object ids only. Wayland stays on the software raster.
 - `xdg_popup` is not bound: every kit popup (menus, pie menus, tooltips,
   popovers) draws in-window, so no popup surface is needed.
-- `wlr-layer-shell` and drag-and-drop are not implemented; `WM("layer")` is
-  the same no-op the X11 host has.
 - The compositor-drawn cursor uses `wp_cursor_shape_manager_v1` when present,
   with the fixed xcursor client cursor as fallback.
 
@@ -145,8 +187,14 @@ BUI_UI_SCALE=1.5 go run ./cmd/uidemo
 Live tests: `TestWaylandWindowLive`, `TestWaylandPresentDamageLive`,
 `TestWaylandPointerLive`, `TestWaylandKeyboardLive`,
 `TestWaylandTouchHandlersLive`, `TestWaylandTextInputLive`,
-`TestWaylandCursorShapeLive`, `TestWaylandResizeViewportLive` and the bundle's
-`TestBundlePrefersWaylandLive`.
+`TestWaylandCursorShapeLive`, `TestWaylandResizeViewportLive`,
+`TestWaylandLayerShellLive`, `TestWaylandVulkanLive` and the bundle's
+`TestBundlePrefersWaylandLive`. Each skips when its compositor feature or
+driver is missing. `TestWaylandDragLive` also skips: `start_drag` needs an
+input serial from a real input event (pointer button, touch or keyboard), so
+the live drag cannot run unattended. The
+synthetic routing tests (`TestDragEnterMotionDropURIList`, `TestDragLeave`,
+`TestDragMimePriority`, `TestDragStartGuards`) pass headless.
 
 ## WASM
 

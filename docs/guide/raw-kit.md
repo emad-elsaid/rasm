@@ -228,8 +228,9 @@ frame := make([]uint32, 320*200)
 err = back.ReadFrame(frame) // top-down 0x00RRGGBB
 ```
 
-`vulkan.New()` has the same shape and requires Vulkan 1.3. For the X11 window
-path, let the host own the presenter instead of attaching manually:
+`vulkan.New()` has the same shape and requires Vulkan 1.3. For the window
+path (X11, or the Wayland readback), let the host own the presenter instead of
+attaching manually:
 
 ```bash
 BUI_GPU=gl go run ./cmd/uidemo

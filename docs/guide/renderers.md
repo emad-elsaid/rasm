@@ -32,11 +32,12 @@ sink := gpu.NewSoftwareSink(dst)
 src.AttachSink(sink.Sink())
 ctx.Render(src, 480, 360, true)
 
-stats := sink.Stats() // frames, triangles, lines, points, texts, scissors
+stats := sink.Stats() // frames, triangles, lines, points, meshes, texts, scissors
 ```
 
-`SoftwareSink.NoText` skips text and reports `Capabilities.Text` false. The
-parity tests are `TestStreamParity`, `TestStreamParityAlpha`,
+`SoftwareSink` also consumes `Mesh`, matching the CPU mesh to within two
+channel steps. `SoftwareSink.NoText` skips text and reports `Capabilities.Text`
+false. The parity tests are `TestStreamParity`, `TestStreamParityAlpha`,
 `TestStreamParityApprox` and the callback-order and geometry inventory tests in
 `gpu/stream_test.go`.
 
@@ -55,13 +56,18 @@ type Sink struct {
 	Font       func(family string, flags int)
 	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text       func(x, y float32, text string, size float32, rgba [4]float32)
+	Mesh       func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
 	EndFrame   func()
 }
 ```
 
 Positions are pixels with y down; colors are straight RGBA in 0..1. `Font` is a
 Go extension carrying the raster's current face; `Image` carries the pixmap so
-a texture-capable backend does not fall back to an average color.
+a texture-capable backend does not fall back to an average color. `Mesh` is the
+other Go extension: indexed triangles with per-vertex UVs (`MeshVertex`) and a
+texture id, where `tex == 0` draws vertex colors only and `flags` carries
+`gpu.MeshNearest`. The scissor is already set and `ox, oy` translate the
+vertices.
 
 Attach and detach on the raster:
 
@@ -74,7 +80,10 @@ src.SinkAttached() // false after detach
 
 `gpu.Backend` is `Sink() *gpu.Sink` plus `Capabilities()`. `Capabilities`
 reports `Text`, `Images`, `Lines`, `Points` and `Triangles`: a backend that
-cannot consume a primitive leaves its callback nil and says so.
+cannot consume a primitive leaves its callback nil and says so. `Mesh` has no
+capability bit: a backend either installs the callback or leaves it nil, and
+without it a textured mesh degrades to its plain triangle list (vertex colors,
+no texture).
 
 `gpu.Presenter` is a `Backend` that also has `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
@@ -84,14 +93,14 @@ cannot consume a primitive leaves its callback nil and says so.
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_GPU` | `gl`, `vulkan`, `vk` | X11 windows attach that native presenter |
+| `BUI_GPU` | `gl`, `vulkan`, `vk` | Attach that native presenter: `gl` on X11, `vulkan`/`vk` on X11 and Wayland |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 
-`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan. It is read by
-`kit/host/x11` only. A window can also request a presenter with
-`SetGPU(true)`: the environment picks the API, and with no `BUI_GPU` that means
-GL. The Wayland host stays on software, and the browser host presents through
-Canvas2D.
+`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan. `kit/host/x11` reads it for
+both presenters; `kit/host/wayland` reads it for Vulkan only and ignores `gl`.
+A window can also request a presenter with `SetGPU(true)`: the environment
+picks the API, and with no `BUI_GPU` that means GL on X11 and no presenter on
+Wayland. The browser host presents through Canvas2D.
 
 ## Recording
 
@@ -111,7 +120,8 @@ Each `Op` has a `Kind` (`BeginFrame`, `Scissor`, `ClearRect`, `Triangles`,
 `Lines`, `Points`, `Font`, `Image`, `Text`, `EndFrame`) and only the fields
 that kind documents. Coordinates, colors, source rects and pixmap pixels are
 copied at callback time, so later mutations do not rewrite the trace.
-`Recorder` implements `gpu.Backend` and reports all five primitives.
+`Recorder` implements `gpu.Backend` and reports all five primitives. It leaves
+`Mesh` nil, so a textured mesh appears in the trace as its plain triangle list.
 
 ## WebGL
 
@@ -140,14 +150,18 @@ so nothing else may resize that canvas.
 
 Implemented callbacks: triangles in one interleaved buffer with premultiplied
 source-over blending, 1px line quads, 12..64-gon point fans, scissored clears,
-pixmap textures keyed by `Pixmap.Key` and text through a Canvas2D fallback.
+pixmap textures keyed by `Pixmap.Key`, textured meshes through `Sink.Mesh`, and
+text through a Canvas2D fallback.
 
-Text is the browser's stack: each distinct string is rasterized with
-`fillText` into an offscreen canvas and uploaded as a texture. Glyph shapes and
-advances therefore do not match the software raster pixel for pixel;
-`Capabilities.Text` is false when that path is unavailable or `NoText` is set.
-Images are uploaded per `Pixmap.Key`; a zero key re-uploads. NV12 frames are
-converted on the CPU. Context loss must be handled by recreating the backend.
+Text is the browser's stack: each distinct string is rasterized with `fillText`
+into an offscreen canvas and uploaded as a texture. Glyph shapes and advances
+therefore do not match the software raster pixel for pixel; `Capabilities.Text`
+is false when that path is unavailable or `NoText` is set. The per-glyph atlas
+(`webgl.GlyphAtlas`) is shared with the native backends, but WebGL keeps the
+whole-string Canvas2D path. Images are uploaded per `Pixmap.Key`; a zero key
+re-uploads. Meshes sample the same texture cache, with nearest or bilinear
+filtering chosen per draw. NV12 frames are converted on the CPU. Context loss
+must be handled by recreating the backend.
 
 ## Native GL
 
@@ -178,7 +192,7 @@ err = b.ReadFrame(frame) // top-down 0x00RRGGBB
 
 `gl.Info` reports the platform, EGL and GL versions, renderer and maximum
 texture size. `Config` has `Width`, `Height`, `NoText`, `MaxTextures`,
-`Display` and `Visual`.
+`AtlasSize`, `Display` and `Visual`.
 
 ### H2: EGL on X11
 
@@ -190,11 +204,16 @@ and calls `eglSwapBuffers`. `Detach()` returns to offscreen rendering, and
 `ReadSurfacePixels` reads the window's back buffer.
 
 `kit/host/x11` drives this path when `BUI_GPU=gl` or the window calls
-`SetGPU(true)`. Software remains the default. Text reuses the software glyph
-atlas, so its coverage mask matches the CPU raster. GL's fill rule is binary
-while the raster integrates exact coverage, so shape edges can differ by one
-pixel of antialiasing. One backend is current on one goroutine; the window's
-render loop is that goroutine. Transparent 32-bit windows stay on software.
+`SetGPU(true)`. Software remains the default. Text comes from the per-glyph
+atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
+`webgl.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
+one nearest-sampled quad with the software pen snap. `Config.AtlasSize` bounds
+a page. Runs that cannot be split faithfully (an underline, an oversized glyph,
+full pages) fall back to a whole-run mask texture, so coverage still matches
+the CPU raster. GL's fill rule is binary while the raster integrates exact
+coverage, so shape edges can differ by one pixel of antialiasing. One backend
+is current on one goroutine; the window's render loop is that goroutine.
+Transparent 32-bit windows stay on software.
 
 Presentation is full-surface: damage only gates whether a frame is rendered,
 not which area is shown. `Present` draws the whole offscreen target into the
@@ -229,8 +248,8 @@ err = b.ReadFrame(frame)
 
 The backend requires Vulkan 1.3: on Mesa/ANV the Vulkan 1.0 copy commands are
 unusable, so only the `*2` variants are recorded. `Config` has `Width`,
-`Height`, `NoText`, `MaxTextures`, `VertexBytes`, `Validation`, `Display` and
-`Window`.
+`Height`, `NoText`, `MaxTextures`, `AtlasSize`, `VertexBytes`, `Validation`,
+`Display` and `Window`.
 
 With `Config.Display` and `Config.Window` set, the instance enables
 `VK_KHR_surface` and `VK_KHR_xlib_surface`, the device enables
@@ -250,18 +269,30 @@ mapped vertex buffer. `Config.Validation` enables
 `VK_LAYER_KHRONOS_validation` with `VK_EXT_debug_utils` when the layer is
 installed, and is ignored otherwise.
 
-Text uses the GL software atlas: `gpu.PrepareText` lays out the run, the
-coverage mask uploads as a premultiplied nearest-sampled texture and draws as a
-pen-snapped quad, so `Capabilities.Text` is true. `Info` reports the device,
-API and driver versions, queue family, `HeadlessSurface`, `Surface` and
-`Validation`.
+Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
+`TextRun.Glyphs()` crops each glyph's coverage at its pen phase,
+`webgl.GlyphAtlas` packs the masks into pages (sub-rect uploads through
+`vkCmdCopyBufferToImage2`), and each glyph draws as a nearest-sampled quad with
+the software pen snap. Runs that cannot be split (underline, oversized glyph,
+full pages) fall back to the whole-run mask texture, and `Capabilities.Text` is
+true. `Info` reports the device, API and driver versions, queue family,
+`HeadlessSurface`, `Surface` and `Validation`.
 
-Wayland Vulkan presentation is blocked, not skipped:
-`vkCreateWaylandSurfaceKHR` needs `wl_display*` and `wl_surface*`, and the
-pinned pure-Go Wayland client keeps object ids only.
+Vulkan on Wayland is a readback presenter, not a surface swapchain:
+`kit/host/wayland` creates the same headless target, renders the stream into
+it, calls `ReadFrame`, and copies the pixels into the `wl_shm` buffer the
+software path presents. It is a CPU readback, not zero-copy:
+`vkCreateWaylandSurfaceKHR` needs the connection's `wl_display*` and the
+surface's `wl_surface*`, and the pinned pure-Go client keeps object ids only,
+so `VK_KHR_wayland_surface` stays unbound. Enable it with `BUI_GPU=vulkan` or
+`BUI_GPU=vk`. The host draws full frames while the sink is attached (the
+target is cleared per frame) and stays on software for transparent windows or
+after any attach/present failure. The test `TestWaylandVulkanLive` checks that
+the presented `wl_shm` buffer holds the readback.
 
-Parity: `TestHeadlessParity`, `TestNoTextCapability`, `TestFramesResize` and
-`TestTextureCacheChurn` run headless; `TestLiveX11VulkanPresent` covers the X11
+Parity: `TestHeadlessParity`, `TestNoTextCapability`, `TestFramesResize`,
+`TestTextureCacheChurn`, `TestMeshTextureParity`, `TestGlyphAtlasParity` and
+`TestGlyphAtlasFallback` run headless; `TestLiveX11VulkanPresent` covers the X11
 swapchain and the software fallback.
 
 ## Choosing a renderer
@@ -271,8 +302,8 @@ swapchain and the software fallback.
 | software | default, tests, reference pixels | none |
 | recording | inspect the stream, prove a sink | none |
 | WebGL | browser canvas | `GOOS=js GOARCH=wasm` |
-| native GL | X11 with EGL/GLES2 | `BUI_GPU=gl` or `SetGPU(true)` |
-| Vulkan | X11 with Vulkan 1.3 | `BUI_GPU=vulkan` |
+| native GL | X11 with EGL/GLES2 | `BUI_GPU=gl` on X11 or `SetGPU(true)` |
+| Vulkan | X11 swapchain or Wayland readback, Vulkan 1.3 | `BUI_GPU=vulkan` |
 
 Software remains the authority: a GPU presenter is accepted by parity tests
 against the software raster, not by matching a driver's output.
