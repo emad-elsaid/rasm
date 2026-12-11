@@ -171,8 +171,8 @@ func (ctx *Context) Layout() {
 
 // -- the container classes (kit_widgets.c) ----------------------------
 
-// stackGap is stack_gap.
-func stackGap(n *Node, row bool) int {
+// StackGap is stack_gap.
+func StackGap(n *Node, row bool) int {
 	if n.Flags&NFAlign != 0 {
 		return 0
 	}
@@ -204,7 +204,7 @@ func joinCorners(n *Node, i, count, first, last int) int {
 }
 
 func (rd *Renderer) columnMeasure(n *Node) (int, int) {
-	gap, p := stackGap(n, false), n.Padding
+	gap, p := StackGap(n, false), n.Padding
 	w, h, count := 0, 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -222,7 +222,7 @@ func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 }
 
 func (rd *Renderer) columnArrange(n *Node) {
-	gap, p := stackGap(n, false), n.Padding
+	gap, p := StackGap(n, false), n.Padding
 	// spare height goes to the children marked `fill`
 	count, used, fills := 0, 0, 0
 	for _, c := range n.Kids {
@@ -260,7 +260,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 }
 
 func (rd *Renderer) rowMeasure(n *Node) (int, int) {
-	gap, p := stackGap(n, true), n.Padding
+	gap, p := StackGap(n, true), n.Padding
 	w, h, count := 0, 0, 0
 	for _, c := range n.Kids {
 		if !c.Visible() {
@@ -278,7 +278,7 @@ func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 }
 
 func (rd *Renderer) rowArrange(n *Node) {
-	gap, p := stackGap(n, true), n.Padding
+	gap, p := StackGap(n, true), n.Padding
 	count, fixed := 0, 0
 	total := float32(0)
 	for _, c := range n.Kids {

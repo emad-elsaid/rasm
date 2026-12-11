@@ -1,5 +1,5 @@
 // Leaf widget plugin: registers progress, button, checkbox, toggle and
-// decorator with the kit registry at init.
+// decorator and radio with the kit registry at init.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package leaf
@@ -12,4 +12,5 @@ func init() {
 	kit.RegisterClass(checkboxClass)
 	kit.RegisterClass(toggleClass)
 	kit.RegisterClass(decoratorClass)
+	kit.RegisterClass(radioClass)
 }

@@ -23,7 +23,6 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 		{"enum", CapPopupOwner},
 		{"menubutton", CapPopupOwner},
 		{"popover", CapPopupOwner},
-		{"popover_panel", CapBorrowedBody},
 		{"canvas", CapCanvas},
 		{"split", CapSplit},
 		{"column", CapColumn},
@@ -31,9 +30,6 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cls := ClassFind(c.name)
-			if cls == nil && c.name == "popover_panel" { // internal: pointer only
-				cls = pickerPopoverPanelClass
-			}
 			require.NotNil(t, cls)
 			require.True(t, cls.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, cls.Caps)
 		})

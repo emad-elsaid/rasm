@@ -13,6 +13,7 @@ import (
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
+	_ "github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"

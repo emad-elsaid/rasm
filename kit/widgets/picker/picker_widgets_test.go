@@ -235,6 +235,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	pop := ctx.Popup(0)
 	require.Equal(t, "popover_panel", pop.Class.Name)
+	require.True(t, pop.Class.Has(kit.CapBorrowedBody))
 	require.Same(t, p, ctx.PopupOwner(0))
 	require.Same(t, pop, body.Parent, "the body moves into the panel")
 	require.Zero(t, pop.Class.Flags&kit.ClsPopup^kit.ClsPopup)

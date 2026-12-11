@@ -426,7 +426,7 @@ func pickerPopoverPress(n *kit.Node, e *kit.InputEvent) int {
 	if pickerOwnsPopup(n) {
 		ctx.ClosePopups()
 	} else if len(n.Kids) > 0 {
-		ctx.OpenPopup(kit.NewPopoverPanel(n, n.Kids[0]), n, nil)
+		ctx.OpenPopup(pickerPopoverPanelNew(n, n.Kids[0]), n, nil)
 	}
 	return 1
 }

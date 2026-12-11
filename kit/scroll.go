@@ -264,54 +264,6 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-// tabLeaveBehaviour is the leave hook shared by tabs and sidetabs.
-type tabLeaveBehaviour struct{}
-
-func (tabLeaveBehaviour) Leave(n *Node) int { return tabsLeave(n) }
-
-// tabsBehaviour is the horizontal tab strip.
-type tabsBehaviour struct{ tabLeaveBehaviour }
-
-func (tabsBehaviour) ClassName() string { return "tabs" }
-func (tabsBehaviour) A11yItem(n *Node, i int, r *A11yNode) bool {
-	return a11yTabsItem(n, i, r)
-}
-func (tabsBehaviour) A11yDo(n *Node, item, action int) int {
-	return a11yTabsDo(n, item, action)
-}
-func (tabsBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.tabsMeasure(n)
-}
-func (tabsBehaviour) Arrange(rd *Renderer, n *Node) { rd.tabsArrange(n) }
-func (tabsBehaviour) Draw(rd *Renderer, n *Node)    { rd.tabsDraw(n) }
-func (tabsBehaviour) DrawTree(rd *Renderer, n *Node) {
-	rd.tabsDrawTree(n)
-}
-func (tabsBehaviour) Hit(n *Node, x, y int) *Node      { return tabsHit(n, x, y) }
-func (tabsBehaviour) Press(n *Node, e *InputEvent) int { return tabsPress(n, e) }
-func (tabsBehaviour) Move(n *Node, e *InputEvent) int  { return tabsMove(n, e) }
-func (tabsBehaviour) Wheel(n *Node, e *InputEvent) int { return tabsWheel(n, e) }
-
-// sidetabsBehaviour is the vertical tab strip.
-type sidetabsBehaviour struct{ tabLeaveBehaviour }
-
-func (sidetabsBehaviour) ClassName() string { return "sidetabs" }
-func (sidetabsBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.sidetabsMeasure(n)
-}
-func (sidetabsBehaviour) Arrange(rd *Renderer, n *Node) { rd.sidetabsArrange(n) }
-func (sidetabsBehaviour) Draw(rd *Renderer, n *Node)    { rd.sidetabsDraw(n) }
-func (sidetabsBehaviour) Hit(n *Node, x, y int) *Node   { return sidetabsHit(n, x, y) }
-func (sidetabsBehaviour) Press(n *Node, e *InputEvent) int {
-	return sidetabsPress(n, e)
-}
-func (sidetabsBehaviour) Move(n *Node, e *InputEvent) int {
-	return sidetabsMove(n, e)
-}
-func (sidetabsBehaviour) Wheel(n *Node, e *InputEvent) int {
-	return sidetabsWheel(n, e)
-}
-
 // scrollBehaviour is the scroll view.
 type scrollBehaviour struct{}
 
@@ -352,41 +304,8 @@ func (scrollbarBehaviour) GetNum(n *Node, key string) (float64, bool) {
 }
 
 func init() {
-	tabsClass = NewClass(tabsBehaviour{}, ClassMeta{
-		Name: "tabs", A11yRole: RoleTabList, Flags: ClsInteractive,
-	})
-	RegisterClass(tabsClass)
-	RegisterClass(NewClass(sidetabsBehaviour{}, ClassMeta{
-		Name: "sidetabs", A11yRole: RoleTabList, Flags: ClsInteractive,
-	}))
 	RegisterClass(NewClass(scrollBehaviour{}, ClassMeta{Name: "scroll", Flags: ClsInteractive}))
 	RegisterClass(NewClass(scrollbarBehaviour{}, ClassMeta{
 		Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags,
 	}))
-}
-
-var tabsClass *Class
-
-// Tabs: the tabs as items, and a reader picking one.
-func a11yTabsItem(n *Node, i int, r *A11yNode) bool {
-	if i >= len(n.Items.V) {
-		return false
-	}
-	tx, tw := RendererOf(n).tabGeom(n, i)
-	r.Role = RoleTab
-	r.Name = n.Items.V[i]
-	r.Flags = A11ySelectable | A11yClickable
-	if i == n.Current {
-		r.Flags |= A11ySelected
-	}
-	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH())
-	return true
-}
-
-func a11yTabsDo(n *Node, item, action int) int {
-	if item < 0 || action != A11yClick {
-		return 0
-	}
-	tabsSelect(n, item)
-	return 1
 }

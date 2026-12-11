@@ -1,4 +1,4 @@
-// Tests for tabs, the scroll view and the stand-alone scrollbar.
+// Tests for the scroll view and the stand-alone scrollbar.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
@@ -7,50 +7,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 )
-
-func TestTabsSelectAndPages(t *testing.T) {
-	tabs := NewNode("tabs")
-	require.NotNil(t, tabs)
-	tabs.Items.V = []string{"One", "Two"}
-	p1, p2 := labelNode("page one"), labelNode("page two")
-	tabs.Add(p1)
-	tabs.Add(p2)
-	tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
-	tabs.Current = 0
-	Natural(tabs, testRD)
-	testRD.tabsArrange(tabs)
-	require.NotZero(t, p1.Flags&NFVisible)
-	require.Zero(t, p2.Flags&NFVisible)
-
-	// the second tab starts after the first's text width + 2 units + 2 px
-	tx, tw := testRD.tabGeom(tabs, 1)
-	require.Greater(t, tx, 0)
-	tabsPress(tabs, &InputEvent{X: tx + tw/2, Y: 5})
-	require.Equal(t, 1, tabs.Current)
-	testRD.tabsArrange(tabs)
-	require.NotZero(t, p2.Flags&NFVisible)
-	require.Zero(t, p1.Flags&NFVisible)
-
-	// Ctrl+wheel cycles (delta > 0 goes back)
-	tabsWheel(tabs, &InputEvent{Mods: Ctrl, Delta: 1})
-	require.Equal(t, 0, tabs.Current)
-}
-
-func TestTabsMeasure(t *testing.T) {
-	tabs := NewNode("tabs")
-	tabs.Items.V = []string{"A", "BB"}
-	page := labelNode("wide page")
-	tabs.Add(page)
-	w, h := Natural(tabs, testRD)
-	pw, ph := Natural(page, testRD)
-	require.Equal(t, tabH()+ph, h)
-	require.GreaterOrEqual(t, w, pw)
-	tabsW := 0
-	for _, s := range tabs.Items.V {
-		tabsW += int(testRD.TextWidth(s, false)) + 2*Unit() + 2
-	}
-	require.GreaterOrEqual(t, w, tabsW)
-}
 
 func TestScrollView(t *testing.T) {
 	sc := NewNode("scroll")

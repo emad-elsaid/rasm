@@ -906,3 +906,25 @@ Stays in kit, why: media/image cache (decode shared by image and video), `theme_
 | `CapButtonText` | leaf compares `buttonClass` |
 | `typed_class_props.go` | deleted: screen/area/region -> `widgets/screen/props.go`, meter -> `widgets/meter/props.go`, node editor/graph node -> `widgets/nodeedit/props.go`, ramp/curve -> `widgets/coloreditors/props.go`, `CanvasSetHitItems` -> `frame_canvas.go` (canvas is a kernel class) |
 - Left: `kit.RegionSetNum/GetNum/SetStr/GetStr` and `SidebarTabsVisible` hooks (Wave 3 cuts), `props.go`/`value.go` generic setters.
+
+## Wave 6 status
+
+Decision table for the classes the kernel still registered:
+
+| Class | Decision | Why |
+|---|---|---|
+| `custom` | kernel | the plugin extension point |
+| `column`, `row`, `split`, `grid`, `frame`, `canvas` | kernel | layout primitives (`Cap*` mechanisms, hit-testing, drawing) |
+| `scroll`, `scrollbar` | kernel | viewport mechanism |
+| `label`, `separator`, `box` | kernel | content primitives |
+| `radio` | moved to `kit/widgets/leaf/radio.go` | a leaf widget like checkbox; no kernel reference |
+| `panel`, `tabs`, `sidetabs` | moved to `kit/widgets/panel` (`panel.go`, `tabs.go`, tests) | container widgets |
+| `popover_panel` | moved to `kit/widgets/picker/popover_panel.go` | only the popover class uses it; `Placed` is already exported |
+
+- Kernel names exported: `StackGap` (was `stackGap`, used by the panel body column). Nothing else: the plugin only needed names that were already exported.
+- Kernel names removed: `PanelClass`, `PanelBody`, `NewPopoverPanel`, `a11yPanelDo`, `a11yTabsItem/Do`, `tabsClass`, `panelClass`.
+- Plugin exports: `panel.Class()`, `panel.Body(n)` (used by `filebrowser` and `ui/core`).
+- Edges cut: the a11y hooks moved into the class behaviours (`A11yDo`, `A11yItem`); the pin still reads the kernel `kit.SidebarTabsVisible` hook (set by `screen`, nil-safe), so `panel` and `screen` do not import each other. `ClsCollapsible` stays the kernel flag (a11y, collapsed-skip). `core_props.go` still matches the strings `tabs/sidetabs/sidebar` for `value` (a name check, not a class reference).
+- Importers: `ui/core` imports `panel` (it builds the nodes), `filebrowser` imports it for the places panels, `builtin` blank-imports it. Tests that build `panel` by name (`screen` regions) blank-import it. `ui/importonly_test.go` now builds panel, tabs and sidetabs.
+- Tests moved with the code: panel and tabs tests and their a11y tests (the a11y ones look nodes up by role and name, since `a11yKitID` is kernel-private), the radio test, and the popover-panel cap assertion (now in the picker test). Kernel `scroll_test.go` keeps the scroll and scrollbar tests.
+- Blockers: none.

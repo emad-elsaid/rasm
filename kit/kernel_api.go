@@ -63,9 +63,6 @@ func NodeRect(n *Node) Rect { return R(n.X, n.Y, n.W, n.H) }
 // ColumnClass is the aligned column container class.
 func ColumnClass() *Class { return columnClass }
 
-// PanelClass is the collapsible panel class.
-func PanelClass() *Class { return panelClass }
-
 // SeparatorClass is the separator widget class.
 func SeparatorClass() *Class { return separatorClass }
 

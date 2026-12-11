@@ -165,3 +165,22 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 	}
 	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")
 }
+
+func TestRadioSelection(t *testing.T) {
+	kit.SetScale(1)
+	r := kit.NewNode("radio")
+	r.Label = "Pick"
+	w, h := kit.Natural(r, testRD)
+	require.Equal(t, kit.Unit()+int(testRD.TextWidth(r.Label, false))+kit.Pad(), w)
+	require.Equal(t, kit.Unit(), h)
+	require.Zero(t, r.Value)
+
+	require.Equal(t, 1, radioPress(r, &kit.InputEvent{}))
+	require.InDelta(t, 1.0, r.Value, 0)
+	text, ok := radioToText(r)
+	require.True(t, ok)
+	require.Equal(t, "1", text)
+	// a radio only ever turns itself on
+	radioPress(r, &kit.InputEvent{})
+	require.InDelta(t, 1.0, r.Value, 0)
+}

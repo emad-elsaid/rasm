@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/leaf"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/picker"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"io/fs"
@@ -326,10 +327,10 @@ func fbBuildSide(f *fileBrowser) {
 	f.side.Padding = int(fbMargin * float32(kit.Unit()))
 	f.side.Spacing = int(0.2 * float32(kit.Unit()))
 	for c := 0; c < FBCatNum; c++ {
-		panel := fbPart(f.side, kit.PanelClass())
-		panel.Text = fbCategoryTitles[c]
-		f.panels[c] = panel
-		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), kit.PanelBody(panel))
+		pn := fbPart(f.side, panel.Class())
+		pn.Text = fbCategoryTitles[c]
+		f.panels[c] = pn
+		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), panel.Body(pn))
 	}
 }
 

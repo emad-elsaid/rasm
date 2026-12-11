@@ -1,4 +1,4 @@
-// Tests for the frame geometry managers, radio and canvas item math.
+// Tests for the frame geometry managers and canvas item math.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
@@ -106,25 +106,6 @@ func TestFramePlace(t *testing.T) {
 	testRD.frameArrange(f)
 	cw, ch := Natural(c, testRD)
 	require.Equal(t, R(100, 50, cw, ch), R(c.X, c.Y, c.W, c.H))
-}
-
-func TestRadioSelection(t *testing.T) {
-	regionSetup(t)
-	r := NewNode("radio")
-	r.Label = "Pick"
-	w, h := Natural(r, testRD)
-	require.Equal(t, Unit()+int(testRD.TextWidth(r.Label, false))+Pad(), w)
-	require.Equal(t, Unit(), h)
-	require.Zero(t, r.Value)
-
-	require.Equal(t, 1, radioPress(r, &InputEvent{}))
-	require.InDelta(t, 1.0, r.Value, 0)
-	text, ok := radioToText(r)
-	require.True(t, ok)
-	require.Equal(t, "1", text)
-	// a radio only ever turns itself on
-	radioPress(r, &InputEvent{})
-	require.InDelta(t, 1.0, r.Value, 0)
 }
 
 func TestCanvasItemLineBBox(t *testing.T) {

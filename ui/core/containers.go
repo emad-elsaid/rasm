@@ -7,6 +7,7 @@ package core
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	_ "github.com/emad-elsaid/bui-go/kit/widgets/screen"
 )
 
@@ -91,7 +92,7 @@ func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	for _, h := range o.Header {
 		n.Add(h)
 	}
-	body := PanelBody(n)
+	body := panel.Body(n)
 	for _, c := range children {
 		body.Add(c)
 	}
@@ -102,12 +103,11 @@ func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 }
 
 // PanelBody is the node that holds a panel's children.
-func PanelBody(panel *kit.Node) *kit.Node {
-	if panel == nil || panel.Type() != "panel" {
+func PanelBody(p *kit.Node) *kit.Node {
+	if p == nil || p.Type() != "panel" {
 		return nil
 	}
-	body, _ := panel.Ext.(*kit.Node)
-	return body
+	return panel.Body(p)
 }
 
 // PanelTitle is Python's Panel.title.

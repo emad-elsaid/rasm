@@ -50,12 +50,17 @@ func TestOnlyUIImportBuildsEveryFamily(t *testing.T) {
 		"filebrowser": func() *kit.Node { return ui.FileBrowser("/tmp", ui.FileBrowserOpts{}) },
 		"colorpicker": func() *kit.Node { return ui.ColorPicker("c", ui.Color{}, ui.ColorPickerOpts{}) },
 		"popover":     func() *kit.Node { return ui.Popover("p", ui.PopoverOpts{}, body()) },
-		"image":       func() *kit.Node { return ui.Image("", ui.ImageOpts{}) },
-		"video":       func() *kit.Node { return ui.Video("", ui.VideoOpts{}) },
-		"nodeeditor":  func() *kit.Node { return ui.NodeEditor(nil, ui.NodeEditorOpts{}) },
-		"colorramp":   func() *kit.Node { return ui.ColorRamp(nil, ui.ColorRampOpts{}) },
-		"histogram":   func() *kit.Node { return ui.Histogram([]float64{1, 2}, ui.HistogramOpts{}) },
-		"normalball":  func() *kit.Node { return ui.NormalBall("n", [3]float64{0, 0, 1}, ui.NormalBallOpts{}) },
+		"panel":       func() *kit.Node { return ui.Panel("p", ui.PanelOpts{}, body()) },
+		"tabs":        func() *kit.Node { return ui.Tabs([]ui.Tab{{Title: "a", Page: body()}}, ui.TabsOpts{}) },
+		"sidetabs": func() *kit.Node {
+			return ui.SideTabs([]ui.SideTab{{Icon: "FILE", Title: "a", Page: body()}}, ui.TabsOpts{})
+		},
+		"image":      func() *kit.Node { return ui.Image("", ui.ImageOpts{}) },
+		"video":      func() *kit.Node { return ui.Video("", ui.VideoOpts{}) },
+		"nodeeditor": func() *kit.Node { return ui.NodeEditor(nil, ui.NodeEditorOpts{}) },
+		"colorramp":  func() *kit.Node { return ui.ColorRamp(nil, ui.ColorRampOpts{}) },
+		"histogram":  func() *kit.Node { return ui.Histogram([]float64{1, 2}, ui.HistogramOpts{}) },
+		"normalball": func() *kit.Node { return ui.NormalBall("n", [3]float64{0, 0, 1}, ui.NormalBallOpts{}) },
 		"screen": func() *kit.Node {
 			return ui.Screen(ui.ScreenOpts{}, ui.Area("Viewport", body(), ui.AreaOpts{}))
 		},

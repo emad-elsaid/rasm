@@ -48,11 +48,13 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_theme.c`, `kit_theme_keys.inc`, `kit_theme_aliases.inc` (key table, aliases, files, registry, mode/env) | `kit/theme_custom.go` | **done** (`ThemeAt` returns the materialized theme, plus `ThemeNameAt`) |
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** |
 | `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** |
-| `kit/intern/kit_widgets.c` (panels, tabs, side tabs, scroll view, scrollbar) | `kit/panel.go`, `kit/tabs.go`, `kit/scroll.go` | **done** |
+| `kit/intern/kit_widgets.c` (scroll view, scrollbar) | `kit/scroll.go` | **done** |
+| `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/panel/panel.go`, `kit/widgets/panel/tabs.go` | **done** (plugin; the pin reads `kit.SidebarTabsVisible`) |
+| `kit/intern/kit_frame.c` (radio button) | `kit/widgets/leaf/radio.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (progress, button, checkbox, toggle, decorator) | `kit/widgets/leaf/leaf_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/widgets/picker/picker_widgets.go` | **done** (plugin; internal `popover_panel` stays in `kit/popover_panel.go`) |
+| `kit/intern/kit_widgets.c` (dropdown, enum, swatch, popover, menubutton, menubar) | `kit/widgets/picker/picker_widgets.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/picker/popover_panel.go`) |
 | `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`; opened via `kit.ColorPickerOpener`)  |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |

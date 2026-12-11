@@ -867,18 +867,3 @@ func a11yForget(ctx *Context, subtree *Node) {
 		a.focus = nil
 	}
 }
-
-// -- class hooks ------------------------------------------------------
-
-// Panel: a reader opens or closes it (clicking its header toggles).
-func a11yPanelDo(n *Node, item, action int) int {
-	switch action {
-	case A11yExpand, A11yCollapse:
-		panelSetOpen(n, action == A11yExpand)
-		return 1
-	case A11yClick:
-		panelSetOpen(n, n.Flags&NFCollapsed != 0)
-		return 1
-	}
-	return 0
-}
