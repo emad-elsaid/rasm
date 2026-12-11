@@ -56,7 +56,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | Upstream | Size | Disposition |
 | --- | --- | --- |
 | `kit/intern` | ~1.9 MB / 107 files | port: the heart (nodes, layout, input, widgets, hosts) |
-| `gpu/intern` | 629 KB / 15 files | port `gpu_raster.c` only; D3D/GL files wait for the GPU phase |
+| `gpu/intern` | 629 KB / 15 files | port `gpu_raster.c` only; the GPU side is `gpu/backends/{gl,vulkan,webgl}` |
 | `core/` | 2.6 MB / 314 files | port the *used* blenlib subset only |
 | `types/dna` | 1.2 MB / 96 files | port theme structs only; most DNA types are irrelevant |
 | `kit|gpu/extern` | ~20 MB | replaced per the substitution policy in AGENTS.md |
@@ -70,7 +70,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` (ellipse, polygon, triangles, points, gradient, hsv_circle, sphere, shadow, box_shadow, erf/shadow_gauss/hsv helpers) | `gpu/raster.go` | **done** |
 | `gpu/intern/gpu_raster.c` (pixmap/image, NV12, end_frame_region) | `gpu/image.go` | **done** |
 | `gpu/intern/gpu_raster.c` (texture registry, textured mesh) | `gpu/mesh.go` | **done** |
-| `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | deferred to the GPU phase | todo |
+| `gpu/intern/gpu_raster.c` (pixmap_key, forget-log, gpu_image_big, targets, effects, texture view/changes seams) | replaced by the presenters in `gpu/backends/*` (texture caches live there); effects/targets not ported | partial |
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf/imbuf*.go`, `gpu/imbuf/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/media/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
@@ -79,7 +79,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
-| `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (real GL/Vulkan presenter host-side) |
+| `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareSink`) | **done** (consumed by the presenters in `gpu/backends/{gl,vulkan,webgl}`) |
 | `core/intern/rct.c` (kit-used subset + minmax/union growth) | `core/rct.go` | **done** |
 | `core/intern/string.c` (strcasecmp, strcasecmp_natural, str_format_byte_unit) | `core/str.go` | **done** |
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
@@ -226,7 +226,7 @@ One line per difference: what changed, why.
 
 **C. Substituted implementation** — different engine, same contract.
 
-- **36** GPU instance streams → `gpu/stream.go` + `SoftwareSink`; real presenter is host-side.
+- **36** GPU instance streams → `gpu/stream.go` + `SoftwareSink`; the presenters are `gpu/backends/{gl,vulkan,webgl}`, chosen by the host (see 99, 101).
 - **37** Text stack is x/image; same API.
 - **38** x/image rasterizer; index/fallback/gamma/OS2 metrics ported; no variable axes or color glyphs; GPOS-only fonts kern 0, as C.
 - **39** Icons: oksvg/rasterx on demand, 1024 cache; `IconImage` returns the cached pixmap.
