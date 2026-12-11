@@ -89,17 +89,6 @@ func (w *Window) syncVulkanPlan(candidates []selection.RendererOption, makePrese
 	if r == nil {
 		return
 	}
-	if r.Alpha() {
-		if attached != nil {
-			w.teardownVulkan()
-			w.mu.Lock()
-			w.gpuErr = fmt.Errorf("%w: transparent window stays on software", ErrNoVulkanPresenter)
-			w.full = true
-			w.renderPending = true
-			w.mu.Unlock()
-		}
-		return // alpha frames need the software format; keep the request armed
-	}
 	if !forced {
 		mode, err := requestedRenderer()
 		if err != nil {

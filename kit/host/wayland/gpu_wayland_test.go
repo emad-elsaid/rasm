@@ -103,46 +103,6 @@ func TestDetachVulkanRestoresSoftware(t *testing.T) {
 	require.Equal(t, [][4]int{{0, 0, 4, 3}}, r.Damage(), "the next software frame is full")
 }
 
-// TestSyncVulkanAlphaDropsPresenter checks a window that becomes transparent
-// after Vulkan attached: the sink must detach, GPUErr must explain it, and a
-// later opaque frame must re-arm the automatic plan.
-func TestSyncVulkanAlphaDropsPresenter(t *testing.T) {
-	t.Setenv(selection.RendererEnv, "")
-	r := gpu.NewRaster(4, 3)
-	first := &fakeSource{fw: 4, fh: 3}
-	r.AttachSink(first.Sink())
-	w := &Window{host: &hostState{}, raster: r, vkBack: first, gpu: true, gpuAPI: selection.Auto, open: true}
-
-	r.SetAlpha(true)
-	w.syncVulkan()
-	require.True(t, first.closed, "the attached presenter is closed")
-	require.False(t, r.SinkAttached(), "the raster returns to software")
-	require.Nil(t, w.vulkan())
-	require.False(t, w.GPU())
-	require.ErrorIs(t, w.GPUErr(), ErrNoVulkanPresenter)
-	require.ErrorContains(t, w.GPUErr(), "transparent")
-	require.True(t, w.gpu, "the automatic request stays armed")
-
-	r.SetAlpha(false)
-	second := &fakeSource{fw: 4, fh: 3}
-	made := 0
-	w.syncVulkanPlan([]selection.RendererOption{
-		{Name: selection.Vulkan, Available: true},
-		{Name: selection.Software, Available: true},
-	}, func(ww, hh int) (gpuFrameSource, error) {
-		made++
-		require.Equal(t, 4, ww)
-		require.Equal(t, 3, hh)
-		return second, nil
-	})
-	require.Equal(t, 1, made)
-	require.True(t, w.GPU(), "an opaque frame re-arms auto")
-	require.True(t, r.SinkAttached())
-	require.Same(t, second, w.vulkan())
-	require.NoError(t, w.GPUErr())
-	require.Equal(t, selection.Vulkan, w.RendererName())
-}
-
 func TestGPUFailedFallsBackToSoftware(t *testing.T) {
 	win := &Window{host: &hostState{}, gpu: true, gpuAPI: "vulkan"}
 	win.gpuFailed(errors.New("present"))

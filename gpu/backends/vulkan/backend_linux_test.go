@@ -736,3 +736,63 @@ func TestCompactTexturesSkipsNegativeAtlasSlot(t *testing.T) {
 	require.Equal(t, -1, b.atlasPages[0].slot, "a page without a texture keeps -1")
 	require.Equal(t, 0, b.atlasPages[1].slot, "a live page follows its texture remap")
 }
+
+func alphaScene(s *gpu.Sink) {
+	s.BeginFrame(parityW, parityH)
+	s.ClearRect(0, 0, parityW, parityH, [4]float32{})
+	half := [4]float32{0.5, 0, 0, 0.5}
+	s.Triangles([][2]float32{{6, 6}, {40, 6}, {6, 40}}, [][4]float32{half, half, half})
+	blue := [4]float32{0, 0, 0.25, 0.25}
+	s.Triangles([][2]float32{{20, 20}, {58, 20}, {20, 58}}, [][4]float32{blue, blue, blue})
+	img := &gpu.Pixmap{W: 2, H: 2, PX: []uint32{
+		0xFFFF0000, 0x80008000, 0xFF0000FF, 0xFFFFFFFF,
+	}}
+	s.Image(36, 36, 8, 8, img, nil, 0.5, gpu.ImageNearest)
+	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
+	s.EndFrame()
+}
+
+// TestHeadlessAlphaParity compares premultiplied alpha frames, alpha included.
+func TestHeadlessAlphaParity(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	alphaScene(back.Sink())
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	ref.SetAlpha(true)
+	alphaScene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	worst, bad, clear := 0, 0, 0
+	for i := range got {
+		w := 0
+		for s := 0; s < 32; s += 8 {
+			if d := abs(int(got[i]>>s&0xFF) - int(want[i]>>s&0xFF)); d > w {
+				w = d
+			}
+		}
+		if w > 24 {
+			bad++
+		}
+		if w > worst {
+			worst = w
+		}
+		if got[i] == 0 && want[i] == 0 {
+			clear++
+		}
+	}
+	t.Logf("alpha parity: worst channel diff %d, %d/%d over 24, %d transparent px", worst, bad, len(got), clear)
+	require.Less(t, float64(bad)/float64(len(got)), 0.05)
+	require.Greater(t, clear, len(got)/10, "transparent background keeps alpha 0")
+	for _, p := range [][2]int{{12, 12}, {40, 40}, {2, 62}} {
+		g, w := got[p[1]*parityW+p[0]], want[p[1]*parityW+p[0]]
+		for s := 0; s < 32; s += 8 {
+			require.InDelta(t, int(w>>s&0xFF), int(g>>s&0xFF), 4, "probe %v shift %d", p, s)
+		}
+	}
+}

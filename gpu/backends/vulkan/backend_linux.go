@@ -2289,7 +2289,8 @@ func clampu(v, lo, hi uint32) uint32 {
 	return v
 }
 
-// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,// matching Raster.Pixels in its default opaque mode.
+// ReadFrame copies the last frame into dst as top-down premultiplied 0xAARRGGBB words,
+// matching Raster.Pixels with alpha on.
 func (b *Backend) ReadFrame(dst []uint32) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
@@ -2303,14 +2304,12 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
 	if b.targetFmt == vkFormatBGRA8UNorm {
 		// BGRA8 bytes pack as 0xAARRGGBB, the frame's own layout.
-		for i, v := range raw {
-			dst[i] = v & 0xFFFFFF
-		}
+		copy(dst, raw)
 		return nil
 	}
 	for i, v := range raw {
 		// RGBA8 bytes pack as 0xAABBGGRR; frames are 0xAARRGGBB.
-		dst[i] = v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
+		dst[i] = v&0xFF000000 | v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
 	}
 	return nil
 }
