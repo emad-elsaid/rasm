@@ -52,6 +52,8 @@ type imageSource struct {
 	animFrame   *imbuf.ImBuf
 	animDue     float64 // when the next frame is due
 	animChecked bool
+	animLoading chan struct{} // closed when the one loader is done
+	animStep    bool          // a tick is decoding its next frame
 
 	waiters map[*Context]imageWaiter // who drew it and where
 }
@@ -127,21 +129,26 @@ func imageSourceGetLocked(src string) *imageSource {
 	return s
 }
 
+// imageSourceInfo probes the header once; the file is read outside imageMu.
 func imageSourceInfo(s *imageSource, info *imbuf.ImageInfo) bool {
 	imageMu.Lock()
-	defer imageMu.Unlock()
-	return imageSourceInfoLocked(s, info)
-}
-
-func imageSourceInfoLocked(s *imageSource, info *imbuf.ImageInfo) bool {
-	if s.state == 0 {
-		if i, ok := imbuf.ProbeFile(s.path); ok {
-			s.info = i
-			s.state = 1
-		} else {
-			s.state = -1
+	state := s.state
+	imageMu.Unlock()
+	if state == 0 {
+		i, ok := imbuf.ProbeFile(s.path)
+		imageMu.Lock()
+		if s.state == 0 {
+			if ok {
+				s.info = i
+				s.state = 1
+			} else {
+				s.state = -1
+			}
 		}
+		imageMu.Unlock()
 	}
+	imageMu.Lock()
+	defer imageMu.Unlock()
 	*info = s.info
 	return s.state > 0
 }
@@ -187,18 +194,18 @@ func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imbuf.ProbeFil
 
 // ImageInfo is BK_image_info: the source's header, probed once.
 func ImageInfo(src string) (imbuf.ImageInfo, bool) {
-	imageMu.Lock()
-	defer imageMu.Unlock()
-	s := imageSourceGetLocked(src)
+	s := imageSourceGet(src)
 	if s == nil {
 		return imbuf.ImageInfo{}, false
 	}
 	var info imbuf.ImageInfo
-	ok := imageSourceInfoLocked(s, &info)
+	ok := imageSourceInfo(s, &info)
 	return info, ok
 }
 
 // -- the cache ---------------------------------------------------------
+
+// Lock order: imageMu is a leaf, held only for bookkeeping, never over IO or decode.
 
 func imageKeyOf(source string, target imbuf.ImageFit) imageKey {
 	return imageKey{source: source, target: target}
@@ -281,31 +288,45 @@ func imageReadFile(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// imageStartRequest queues a request. Unlike the C's worker, the decode
-// happens here; ImagePoll still hands the result to the cache.
-func imageStartRequest(e *imageEntry, priority int) {
-	start := time.Now()
-	data, err := imageReadFile(e.source)
-	var ib *imbuf.ImBuf
-	target := e.target
-	if err == nil {
-		if target.Fit >= imbuf.FitWhole {
-			want := target
-			want.Fit -= imbuf.FitWhole
-			if info, ok := imbuf.Probe(data); ok {
-				if whole, ok := imbuf.WholeFit(info, want); ok {
-					target = whole
-					ib, _ = imbuf.DecodeFit(data, target)
-				}
-			}
-		} else {
-			ib, _ = imbuf.DecodeFit(data, target)
-		}
+// imageDecode is the read+decode step; tests replace it.
+var imageDecode = imageDecodeFile
+
+func imageDecodeFile(source string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+	data, err := imageReadFile(source)
+	if err != nil {
+		return nil, target
 	}
-	imageCache.stats.DecodeMS += float64(time.Since(start).Microseconds()) / 1000
-	req := &imageRequest{entry: e, target: target, ib: ib}
-	e.req = req
-	imageCache.pending++
+	if target.Fit < imbuf.FitWhole {
+		ib, _ := imbuf.DecodeFit(data, target)
+		return ib, target
+	}
+	want := target
+	want.Fit -= imbuf.FitWhole
+	info, ok := imbuf.Probe(data)
+	if !ok {
+		return nil, target
+	}
+	whole, ok := imbuf.WholeFit(info, want)
+	if !ok {
+		return nil, target
+	}
+	ib, _ := imbuf.DecodeFit(data, whole)
+	return ib, whole
+}
+
+// imageRun decodes for a request imageLookupLocked handed out, without
+// imageMu, then queues the result unless the entry was dropped meanwhile.
+func imageRun(e *imageEntry, req *imageRequest) {
+	start := time.Now()
+	ib, target := imageDecode(e.source, req.target)
+	dur := float64(time.Since(start).Microseconds()) / 1000
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	if imageCache.entries[imageKeyOf(e.source, e.target)] != e || e.req != req {
+		return // freed or cleared in flight: drop the result
+	}
+	imageCache.stats.DecodeMS += dur
+	req.target, req.ib = target, ib
 	imageCache.done = append(imageCache.done, req)
 	imageCache.notifyPending = true
 }
@@ -322,9 +343,11 @@ func imageFireNotify() {
 	}
 }
 
-func imageLookupLocked(src string, target imbuf.ImageFit, priority int) *imageEntry {
+// imageLookupLocked returns the entry and, for a new one, the request the
+// caller must run with imageRun after unlocking (single flight per key).
+func imageLookupLocked(src string, target imbuf.ImageFit) (*imageEntry, *imageRequest) {
 	if src == "" {
-		return nil
+		return nil, nil
 	}
 	if imageCache.entries == nil {
 		imageCache.entries = map[imageKey]*imageEntry{}
@@ -333,14 +356,16 @@ func imageLookupLocked(src string, target imbuf.ImageFit, priority int) *imageEn
 	if e, ok := imageCache.entries[key]; ok {
 		e.used = imageCache.gen
 		imageLRUTouch(e)
-		return e
+		return e, nil
 	}
 	e := &imageEntry{source: src, target: target, used: imageCache.gen}
 	imageCache.entries[key] = e
 	imageLRUFront(e)
 	imageCache.count++
-	imageStartRequest(e, priority)
-	return e
+	req := &imageRequest{entry: e, target: target}
+	e.req = req
+	imageCache.pending++
+	return e, req
 }
 
 // ImagePoll is BK_image_poll: hand finished decodes to the cache.
@@ -437,12 +462,15 @@ func imageCacheWholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, boo
 // returns nil; ImagePoll hands it to the cache and the next call returns it.
 func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	imageMu.Lock()
-	e := imageLookupLocked(src, target, imagePriorityVis)
+	e, req := imageLookupLocked(src, target)
 	var ib *imbuf.ImBuf
 	if e != nil {
 		ib = e.ib
 	}
 	imageMu.Unlock()
+	if req != nil {
+		imageRun(e, req)
+	}
 	imageFireNotify()
 	return ib
 }
@@ -455,12 +483,15 @@ func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 		imageMu.Unlock()
 		return nil, false
 	}
-	e := imageLookupLocked(src, whole, imagePriorityVis)
+	e, req := imageLookupLocked(src, whole)
 	var ib *imbuf.ImBuf
 	if e != nil {
 		ib = e.ib
 	}
 	imageMu.Unlock()
+	if req != nil {
+		imageRun(e, req)
+	}
 	imageFireNotify()
 	return ib, true
 }
@@ -472,8 +503,11 @@ func ImageCachePrefetch(src string, target imbuf.ImageFit) {
 	if !ok {
 		whole = target
 	}
-	imageLookupLocked(src, whole, imagePriorityPref)
+	e, req := imageLookupLocked(src, whole)
 	imageMu.Unlock()
+	if req != nil {
+		imageRun(e, req)
+	}
 	imageFireNotify()
 }
 
@@ -519,44 +553,53 @@ func ImageExit() {
 // driven by the caller (OpenAnim/Next); cached stills have nothing to step.
 func imageSourceAnim(s *imageSource) *imbuf.Anim {
 	imageMu.Lock()
-	defer imageMu.Unlock()
-	return imageSourceAnimLocked(s)
-}
-
-func imageSourceAnimLocked(s *imageSource) *imbuf.Anim {
+	for !s.animChecked && s.animLoading != nil {
+		ch := s.animLoading
+		imageMu.Unlock()
+		<-ch // same source only: wait for its single loader
+		imageMu.Lock()
+	}
 	if s.animChecked {
-		return s.anim
+		a := s.anim
+		imageMu.Unlock()
+		return a
 	}
-	s.animChecked = true
-	data, err := imageReadFile(s.path)
-	if err != nil {
-		return nil
-	}
+	s.animLoading = make(chan struct{})
 	w, h := max(1, s.info.Width), max(1, s.info.Height)
-	a, err := imbuf.OpenAnim(data, w, h)
-	if err != nil {
-		return nil
+	imageMu.Unlock()
+
+	var a *imbuf.Anim
+	var first *imbuf.ImBuf
+	var delay int
+	if data, err := imageReadFile(s.path); err == nil {
+		if an, err := imbuf.OpenAnim(data, w, h); err == nil {
+			a = an
+			first, delay = a.Next()
+		}
 	}
+
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	s.animChecked = true
 	s.anim = a
-	if ib, delay := a.Next(); ib != nil {
-		s.animFrame = ib
+	if first != nil {
+		s.animFrame = first
 		s.animDue = NowSeconds() + animDelay(delay)
 	}
+	close(s.animLoading)
+	s.animLoading = nil
 	return a
 }
 
 // imageAnimFrame is the animated source's current frame, if it is an
 // animation. It takes the cache lock because ImageTick writes animFrame.
 func imageAnimFrame(src string) *imbuf.ImBuf {
+	s := imageSourceGet(src)
+	if s == nil || imageSourceAnim(s) == nil {
+		return nil
+	}
 	imageMu.Lock()
 	defer imageMu.Unlock()
-	s := imageSourceGetLocked(src)
-	if s == nil {
-		return nil
-	}
-	if imageSourceAnimLocked(s) == nil || s.animFrame == nil {
-		return nil
-	}
 	return s.animFrame
 }
 
@@ -616,16 +659,15 @@ func imageDamageWaiters(s *imageSource, gen uint64) {
 // ImageTick is bk_image_tick: shown animated sources advance and only their
 // rects are damaged; true when a frame changed.
 func ImageTick() bool {
-	imageMu.Lock()
-	defer imageMu.Unlock()
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
 	now := NowSeconds()
+	imageMu.Lock()
 	gen := imageCache.gen
-	changed := false
+	var due []*imageSource
 	for _, s := range imageCache.sources {
-		if s.anim == nil || s.animFrame == nil {
+		if s.anim == nil || s.animFrame == nil || s.animStep {
 			continue
 		}
 		if !imageShown(s, gen) {
@@ -634,7 +676,17 @@ func ImageTick() bool {
 		if s.animDue > 0 && now < s.animDue {
 			continue
 		}
-		if ib, delay := s.anim.Next(); ib != nil {
+		s.animStep = true
+		due = append(due, s)
+	}
+	imageMu.Unlock()
+
+	changed := false
+	for _, s := range due {
+		ib, delay := s.anim.Next() // the animStep flag makes this the only stepper
+		imageMu.Lock()
+		s.animStep = false
+		if ib != nil {
 			s.animFrame = ib
 			s.animDue = now + animDelay(delay)
 			imageDamageWaiters(s, gen)
@@ -642,6 +694,7 @@ func ImageTick() bool {
 		} else {
 			s.animDue = now + 0.1
 		}
+		imageMu.Unlock()
 	}
 	return changed
 }

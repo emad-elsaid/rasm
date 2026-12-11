@@ -115,6 +115,8 @@ type fileBrowser struct {
 	dir       string
 	execLabel string
 	err       string
+	confirm   string // path armed for delete
+	armedName string // filename field text when armed
 
 	// listing (FileList)
 	all         []FBEntry
@@ -162,6 +164,7 @@ func fbActCancel(f *fileBrowser, mods int)    { fbFinish(f, FBStateCancelled) }
 func fbActParent(f *fileBrowser, mods int)    { fbGoParent(f) }
 func fbActBack(f *fileBrowser, mods int)      { fbGoBack(f) }
 func fbActForward(f *fileBrowser, mods int)   { fbGoForward(f) }
+func fbActDelete(f *fileBrowser, mods int)    { fbDelete(f, f.active) }
 func fbActRefresh(f *fileBrowser, mods int)   { fbRefresh(f) }
 func fbActNewFolder(f *fileBrowser, mods int) { fbNewFolder(f) }
 func fbActRename(f *fileBrowser, mods int)    { fbRenameBegin(f, f.active) }
@@ -244,6 +247,7 @@ var fbKeymapTable = []struct {
 	{"b", kit.Ctrl, fbActBookmark},
 	{"r", 0, fbActRefresh},
 	{"i", 0, fbActNewFolder},
+	{"Delete", 0, fbActDelete},
 	{"F2", 0, fbActRename},
 	{"Return", kit.Ctrl, fbActRename},
 	{"Return", 0, fbActActivate},
@@ -261,6 +265,12 @@ var fbKeymapTable = []struct {
 // fbKeymap is fb_keymap: 1 when handled.
 func fbKeymap(f *fileBrowser, e *kit.InputEvent) int {
 	mods := e.Mods & (kit.Ctrl | kit.Alt)
+	if f.confirm != "" && (!kit.KeysymIs(e.Keysym, "Delete") || fbFieldText(f) != f.armedName) {
+		fbConfirmCancel(f)
+		if kit.KeysymIs(e.Keysym, "Escape") {
+			return 1
+		}
+	}
 	for _, k := range fbKeymapTable {
 		if mods == k.mods && kit.KeysymIs(e.Keysym, k.keysym) {
 			k.fn(f, e.Mods)
@@ -366,6 +376,7 @@ func fbInit(n *kit.Node) {
 
 func fbFree(n *kit.Node) {
 	f := fileBrowserOf(n)
+	f.confirm = ""
 	fbEntriesFree(f)
 	fbPlacesFree(f)
 	fbFiltersFree(f)
@@ -723,6 +734,7 @@ func fbNavigate(f *fileBrowser, dirIn string, history bool) {
 		dir = "."
 	}
 	dir = fbPathNormalize(dir)
+	f.confirm = ""
 	dir = fbPathSlashEnsure(dir)
 	if !fbPathIsDir(dir) { // keep the current folder
 		if f.path != nil {
@@ -799,7 +811,7 @@ func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	from := fbPathJoin(f.dir, e.Name)
 	to := fbPathJoin(f.dir, name)
 	if name == "" || name == "." || name == ".." || strings.IndexByte(name, fbOSSep()) >= 0 ||
-		(fbPathExists(to) && !fbSameFile(from, to)) || os.Rename(from, to) != nil {
+		fbRenameTo(from, to) != nil {
 		f.err = fmt.Sprintf("Could not rename \"%s\"", e.Name)
 		fbInvalidate(f.list)
 		return false
@@ -807,6 +819,14 @@ func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	fbRefresh(f)
 	fbSelectByName(f, name)
 	return true
+}
+
+// fbRenameTo renames without replacing; a case-only rename is the same file.
+func fbRenameTo(from, to string) error {
+	if fbSameFile(from, to) {
+		return os.Rename(from, to)
+	}
+	return fbRenameNoReplace(from, to)
 }
 
 // fbSameFile is whether two paths are one file (a case-only rename).
@@ -825,19 +845,52 @@ func fbErrReason(err error) string {
 	return err.Error()
 }
 
-// fbDelete is a Go addition: upstream's file ops have no delete.
+// fbDelete is a Go addition: the first call arms a confirmation, a second
+// call on the same entry removes it (the link itself for symlinks).
 func fbDelete(f *fileBrowser, i int) bool {
 	e := fbVisEntry(f, i)
 	if e == nil || e.Kind == FBKindParent {
 		return false
 	}
-	if err := os.Remove(fbPathJoin(f.dir, e.Name)); err != nil {
+	p := fbPathJoin(f.dir, e.Name)
+	if f.confirm != p {
+		f.confirm = p
+		f.armedName = fbFieldText(f)
+		f.err = ""
+		fbInvalidate(f.list)
+		return false
+	}
+	f.confirm = ""
+	if err := os.Remove(p); err != nil {
 		f.err = fmt.Sprintf("Could not delete \"%s\": %s", e.Name, fbErrReason(err))
 		fbInvalidate(f.list)
 		return false
 	}
 	fbRefresh(f)
 	return true
+}
+
+func fbFieldText(f *fileBrowser) string {
+	if f.fname == nil {
+		return ""
+	}
+	return f.fname.Text
+}
+
+// fbConfirmCancel drops an armed delete.
+func fbConfirmCancel(f *fileBrowser) {
+	if f.confirm != "" {
+		f.confirm = ""
+		fbInvalidate(f.list)
+	}
+}
+
+// fbConfirmText is the status line of an armed delete.
+func fbConfirmText(f *fileBrowser) string {
+	if f.confirm == "" {
+		return ""
+	}
+	return fmt.Sprintf("Press Delete again to permanently delete \"%s\" (Esc cancels)", fbPathBasename(f.confirm))
 }
 
 // -- execute and cancel ------------------------------------------------

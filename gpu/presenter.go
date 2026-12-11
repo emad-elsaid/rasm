@@ -13,7 +13,7 @@ package gpu
 //
 // The interface imports nothing, so it is valid in both js and native
 // builds. gpu/backends/webgl, gpu/backends/gl and gpu/backends/vulkan
-// implement it; the native backends reuse webgl's pure-Go frame Builder.
+// implement it; they share gpu/backends/internal/frame.
 type Presenter interface {
 	Backend
 	Close()

@@ -30,7 +30,7 @@ func init() {
 		}
 		return nil, kit.ErrNoHost
 	})
-	kit.SetWindowSupported(Available)
+	kit.SetWindowSupported(func() bool { return HostName() != selection.Headless })
 }
 
 // hostCandidates is the Linux priority: Wayland, X11, headless.

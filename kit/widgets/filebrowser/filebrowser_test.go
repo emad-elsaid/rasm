@@ -542,6 +542,8 @@ func TestFBOps(t *testing.T) {
 		require.False(t, fbDelete(f, 0)) // ".."
 		i := visIndex(f, "kill.txt")
 		require.True(t, i >= 0)
+		require.False(t, fbDelete(f, i)) // arms
+		require.True(t, fbPathExists(filepath.Join(dir, "kill.txt")))
 		require.True(t, fbDelete(f, i))
 		require.False(t, fbPathExists(filepath.Join(dir, "kill.txt")))
 		require.Equal(t, -1, visIndex(f, "kill.txt"))

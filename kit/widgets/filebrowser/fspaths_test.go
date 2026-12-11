@@ -87,7 +87,9 @@ func TestFBDeleteReportsReason(t *testing.T) {
 	require.NoError(t, os.Mkdir(sub, 0o755))
 	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
 	_, f := newTestBrowser(t, dir)
-	require.False(t, fbDelete(f, visIndex(f, "full")))
+	i := visIndex(f, "full")
+	require.False(t, fbDelete(f, i))
+	require.False(t, fbDelete(f, i))
 	require.Contains(t, f.err, "Could not delete")
 	require.Contains(t, f.err, "not empty")
 }

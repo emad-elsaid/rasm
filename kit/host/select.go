@@ -30,15 +30,6 @@ func HostName() string {
 	return info.Name
 }
 
-// HostCandidates lists the hosts in priority order with availability.
-func HostCandidates() []selection.HostOption { return hostCandidates() }
-
-// Available reports whether a real window host was selected.
-func Available() bool {
-	name := HostName()
-	return name != selection.Headless
-}
-
 // SetRenderer forces a renderer; auto clears the override.
 func SetRenderer(name string) error {
 	n, err := selection.NormalizeRenderer(name)

@@ -30,7 +30,7 @@ func TestHostCandidatesOrder(t *testing.T) {
 	t.Setenv("BUI_HOST", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
-	cands := HostCandidates()
+	cands := hostCandidates()
 	require.Len(t, cands, 3)
 	require.Equal(t, selection.Wayland, cands[0].Name)
 	require.False(t, cands[0].Available)
@@ -47,7 +47,7 @@ func TestHostAutoFallsBackToHeadless(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
 	require.Equal(t, selection.Headless, HostName())
-	require.False(t, Available())
+	require.Equal(t, selection.Headless, HostName())
 
 	sel, err := Selected()
 	require.NoError(t, err)
@@ -60,7 +60,7 @@ func TestSetHostForcesHeadless(t *testing.T) {
 	clearOverrides(t)
 	require.NoError(t, SetHost("headless"))
 	require.Equal(t, selection.Headless, HostName())
-	require.False(t, Available())
+	require.Equal(t, selection.Headless, HostName())
 }
 
 func TestSetHostUnknownFails(t *testing.T) {

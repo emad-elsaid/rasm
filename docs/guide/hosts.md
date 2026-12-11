@@ -62,10 +62,8 @@ registered.
 import "github.com/emad-elsaid/bui-go/kit/host"
 
 host.HostName()         // wayland, x11, wasm or headless
-host.HostCandidates()   // priority order, each with Available and Detail
 host.RendererName()     // vulkan, gl, webgl or software
 host.RendererCandidates()
-host.Available()        // false for headless
 sel, err := host.Selected() // both selections plus the candidate lists
 ```
 

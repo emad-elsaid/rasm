@@ -719,6 +719,12 @@ func fbDrawRow(rd *kit.Renderer, n *kit.Node, l *fbLayout, i int) {
 // fbDrawHint is draw_hint: "No items" / filter / error, in the first free tile.
 func fbDrawHint(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 	f := fileBrowserOf(n)
+	if msg := fbConfirmText(f); msg != "" {
+		h := l.tileH
+		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), kit.ColorShade(rd.Theme.FileBack, 11))
+		rd.TextOut(float32(n.X+kit.Unit()), float32(n.Y+n.H-h)+0.7*float32(kit.Unit()), msg, rd.Theme.FileText, false)
+		return
+	}
 	onlyParent := f.nvis == 1 && fbVisEntry(f, 0).Kind == FBKindParent
 	if f.nvis > 0 && !(onlyParent && f.err != "") {
 		return
@@ -825,6 +831,7 @@ func fbSyncFilename(f *fileBrowser) {
 // fbClickSelect is fb_click_select: click selects, Ctrl toggles (extend),
 // Shift fills from the anchor.
 func fbClickSelect(f *fileBrowser, i, mods int) {
+	f.confirm = ""
 	e := fbVisEntry(f, i)
 	if e == nil {
 		return

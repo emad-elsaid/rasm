@@ -224,8 +224,7 @@ debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
   the chosen name, request mode and ordered candidate list.
 
-The `kit/host` bundle exposes the reads as `HostName`, `HostCandidates`,
-`Available`, `RendererName`, `RendererCandidates` and `Selected`, and the
+The `kit/host` bundle exposes the reads as `HostName`, `RendererName`, `RendererCandidates` and `Selected`, and the
 writes as `SetHost` and `SetRenderer`. Platform hosts import `selection` for
 their `RendererCandidates` and plans; `kit` does not.
 
