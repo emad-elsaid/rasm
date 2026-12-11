@@ -20,8 +20,6 @@ func IconImage(name string, size int, color [4]float32) *gpu.Pixmap {
 }
 func IconTint(icon int) *[4]float32 { return icons.Tint(icon) }
 func IconsLookup(name string) int   { return icons.Lookup(name) }
-func IconID(name string) int        { return icons.ID(name) }
-func IconCount() int                { return icons.Count() }
 func IconListCount() int            { return icons.ListCount() }
 func IconListName(i int) string     { return icons.ListName(i) }
 func IconName(id int) string        { return icons.Name(id) }
