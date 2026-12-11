@@ -178,6 +178,9 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 		t.h.post(func() { d.enter(win) })
 	case 1: // leave(surface)
 		s := t.h.surfaceByID(wl.Uint32(data[0:]))
+		if s == nil {
+			return // a stale leave for a surface already gone
+		}
 		t.h.post(func() { d.leave(t.h.findWindow(s)) })
 	case 2: // preedit_string(text, cursor_begin, cursor_end)
 		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))

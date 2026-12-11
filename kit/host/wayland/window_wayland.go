@@ -202,6 +202,7 @@ type hostState struct {
 	cursorShapeDev     *cursorShapeDevice
 
 	serial        uint32
+	serialMu      sync.Mutex
 	pointerSerial uint32
 	pointerWin    *Window
 	keyboardWin   *Window
@@ -861,14 +862,12 @@ func (h *hostState) closeWindow(win *Window) {
 	if h.drag != nil && h.drag.win == win {
 		h.finishDragOffer(h.drag.offer)
 		h.drag = nil
-		h.dragWin = nil
 	}
-	if h.dragSource != nil && h.dragWin == win {
-		if h.dragSource.Context() != nil {
-			_ = h.dragSource.Destroy()
+	if src, dw := h.dragOrigin(); src != nil && dw == win {
+		h.clearDragSource(src)
+		if src.Context() != nil {
+			_ = src.Destroy()
 		}
-		h.dragSource = nil
-		h.dragWin = nil
 	}
 	if h.pointerWin == win {
 		h.pointerWin = nil
@@ -1564,7 +1563,7 @@ func (w *Window) WM(key string, a, b float64) {
 	if key == "move" {
 		buttons := w.host.buttons
 		if tl != nil && w.host.seat != nil {
-			_ = tl.Move(w.host.seat, w.host.serial)
+			_ = tl.Move(w.host.seat, w.host.lastSerial())
 			if buttons&kit.Button1 != 0 { // the compositor has the pointer
 				w.host.buttons &^= kit.Button1
 				kit.CancelPress(w.ctx, 0)

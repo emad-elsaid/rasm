@@ -1134,8 +1134,9 @@ func (e *TextRun) Origin() (ox, oy int) {
 // Glyphs returns the run's per-glyph coverage masks for a glyph atlas.
 // Each mask is cropped to the glyph's ink at its actual pen phase, so an
 // atlas can cache and draw glyphs individually. nil means the run has no
-// ink or cannot be split faithfully (underline is a run-level stroke); the
-// caller then falls back to Mask.
+// ink or cannot be split faithfully (underline is a run-level stroke, and
+// overlapping ink composites additively under the run mask but not as
+// source-over quads); the caller then falls back to Mask.
 func (e *TextRun) Glyphs() []TextGlyph {
 	if e == nil || e.font == nil {
 		return nil
@@ -1179,7 +1180,47 @@ func (e *TextRun) Glyphs() []TextGlyph {
 			Phase: int(g.pen) & 63, Mask: mask,
 		})
 	}
+	if glyphsOverlap(e.glyphs) {
+		e.glyphs = nil // additive run coverage, not source-over quads
+	}
 	return e.glyphs
+}
+
+// glyphsOverlap reports whether two glyph ink boxes intersect and both
+// masks have ink in the shared region, so the run must keep its whole mask.
+// Boxes that only touch or whose ink is disjoint stay splittable.
+func glyphsOverlap(g []TextGlyph) bool {
+	for i := 1; i < len(g); i++ {
+		a := g[i]
+		for j := 0; j < i; j++ {
+			b := g[j]
+			x0 := max(a.X, b.X)
+			y0 := max(a.Y, b.Y)
+			x1 := min(a.X+a.W, b.X+b.W)
+			y1 := min(a.Y+a.H, b.Y+b.H)
+			if x0 >= x1 || y0 >= y1 {
+				continue
+			}
+			if masksShareInk(a, b, x0, y0, x1, y1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// masksShareInk reports one pixel with nonzero coverage in both glyph masks.
+func masksShareInk(a, b TextGlyph, x0, y0, x1, y1 int) bool {
+	for y := y0; y < y1; y++ {
+		ar := a.Mask[(y-a.Y)*a.W+(x0-a.X) : (y-a.Y)*a.W+(x1-a.X)]
+		br := b.Mask[(y-b.Y)*b.W+(x0-b.X) : (y-b.Y)*b.W+(x1-b.X)]
+		for k, av := range ar {
+			if av != 0 && br[k] != 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // inkBounds returns the tight bounds of non-zero coverage, if any.

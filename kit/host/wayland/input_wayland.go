@@ -130,7 +130,7 @@ func (h *hostState) pointerMotion(e wl.PointerMotionEvent) {
 
 func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 	win := h.pointerWin
-	h.serial = e.Serial
+	h.setSerial(e.Serial)
 	if win == nil {
 		return
 	}
@@ -241,7 +241,7 @@ func (h *hostState) contactsCancel(only *Window) {
 }
 
 func (h *hostState) touchDown(e wl.TouchDownEvent) {
-	h.serial = e.Serial
+	h.setSerial(e.Serial)
 	win := h.findWindow(e.Surface)
 	if win == nil {
 		return
@@ -266,7 +266,7 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 }
 
 func (h *hostState) touchUp(e wl.TouchUpEvent) {
-	h.serial = e.Serial
+	h.setSerial(e.Serial)
 	if c := h.contactFind(e.Id); c != nil {
 		h.contactEnd(c, kit.TouchUp, e.Time)
 	}
@@ -321,7 +321,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 
 func (h *hostState) keyboardEnter(e wl.KeyboardEnterEvent) {
 	h.keyboardWin = h.findWindow(e.Surface)
-	h.serial = e.Serial
+	h.setSerial(e.Serial)
 	if h.keyboardWin != nil {
 		h.focus(h.keyboardWin, true)
 		h.imeKeyboardFocus(h.keyboardWin, true)
@@ -341,7 +341,7 @@ func (h *hostState) keyboardLeave(e wl.KeyboardLeaveEvent) {
 }
 
 func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
-	h.serial = e.Serial
+	h.setSerial(e.Serial)
 	win := h.keyboardWin
 	if win == nil {
 		return
@@ -461,6 +461,20 @@ func (h *hostState) setupSeat() {
 	})
 }
 
+// setSerial records the last input event's serial under serialMu.
+func (h *hostState) setSerial(serial uint32) {
+	h.serialMu.Lock()
+	h.serial = serial
+	h.serialMu.Unlock()
+}
+
+// lastSerial is the last input event's serial for requests off the loop.
+func (h *hostState) lastSerial() uint32 {
+	h.serialMu.Lock()
+	defer h.serialMu.Unlock()
+	return h.serial
+}
+
 // -- clipboard --
 
 func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
@@ -557,20 +571,28 @@ func (d *dataDevice) SetSelection(source *wl.DataSource, serial uint32) error {
 // attachOffer is device_data_offer.
 func (h *hostState) attachOffer(offer *wl.DataOffer) {
 	if h.pendingOffer != nil && h.pendingOffer != h.offer {
-		_ = h.pendingOffer.Destroy()
+		h.forgetOffer(h.pendingOffer)
 	}
 	h.pendingOffer = offer
 	h.offerMime = ""
 }
 
+// forgetOffer drops an offer and its mime types from the maps, then destroys it.
+func (h *hostState) forgetOffer(offer *wl.DataOffer) {
+	if offer == nil {
+		return
+	}
+	delete(h.offers, offer.ID())
+	delete(h.offerMimes, offer.ID())
+	if offer.Context() != nil {
+		_ = offer.Destroy()
+	}
+}
+
 // selectOffer is device_selection.
 func (h *hostState) selectOffer(offer *wl.DataOffer) {
 	if h.offer != nil && h.offer != offer {
-		if h.offer.Context() != nil {
-			_ = h.offer.Destroy()
-		}
-		delete(h.offers, h.offer.ID())
-		delete(h.offerMimes, h.offer.ID())
+		h.forgetOffer(h.offer)
 	}
 	h.offer = offer
 	if offer == nil {
@@ -669,7 +691,7 @@ func (h *hostState) clipboardSet(text string) {
 	_ = writeString(src, 0, "text/plain;charset=utf-8", -1) // offer
 	_ = writeString(src, 0, "UTF8_STRING", -1)
 	_ = writeString(src, 0, "text/plain", -1)
-	_ = h.dataDevice.SetSelection(src, h.serial)
+	_ = h.dataDevice.SetSelection(src, h.lastSerial())
 	if h.source != nil {
 		_ = h.source.Destroy()
 	}

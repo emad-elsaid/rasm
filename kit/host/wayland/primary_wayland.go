@@ -168,7 +168,7 @@ func (h *hostState) primarySet(text string) {
 	_ = src.Offer("text/plain;charset=utf-8")
 	_ = src.Offer("UTF8_STRING")
 	_ = src.Offer("text/plain")
-	_ = h.primaryDevice.SetSelection(src, h.serial)
+	_ = h.primaryDevice.SetSelection(src, h.lastSerial())
 	if h.primarySource != nil {
 		_ = h.primarySource.Destroy()
 	}

@@ -297,6 +297,10 @@ func TestTextInputDispatch(t *testing.T) {
 	tp.Dispatch(5, -1, nil)
 	require.Empty(t, d.proto.preedit, "done clears the double buffer")
 
+	tp.Dispatch(1, -1, u32(999))
+	require.True(t, d.active, "a stale leave for a gone surface is ignored")
+	require.Same(t, win, d.win)
+
 	tp.Dispatch(1, -1, u32(5))
 	require.False(t, d.active)
 	require.Nil(t, d.win)

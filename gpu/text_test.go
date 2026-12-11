@@ -353,6 +353,25 @@ func TestTextGlyphsReconstructMask(t *testing.T) {
 	}
 }
 
+// TestTextGlyphsOverlapFallback keeps runs whose glyph ink overlaps on the
+// whole-run mask: the atlas draws source-over quads, but the software run
+// mask adds coverage, so overlapping ink cannot be split.
+func TestTextGlyphsOverlapFallback(t *testing.T) {
+	run, _ := PrepareText("", FontBold, 13, "ffi")
+	require.NotNil(t, run)
+	require.Nil(t, run.Glyphs(), "overlapping ink falls back")
+	require.Nil(t, run.Glyphs(), "the fallback is cached")
+
+	run, _ = PrepareText("", 0, 13, "Agy")
+	require.NotNil(t, run)
+	require.NotEmpty(t, run.Glyphs(), "separated ink keeps the atlas")
+
+	// bold "T." has intersecting ink boxes with no shared ink pixel
+	run, _ = PrepareText("", FontBold, 13, "T.")
+	require.NotNil(t, run)
+	require.NotEmpty(t, run.Glyphs(), "box intersection without shared ink keeps the atlas")
+}
+
 // TestTextGlyphsFallback marks the runs the atlas cannot split.
 func TestTextGlyphsFallback(t *testing.T) {
 	run, _ := PrepareText("", 0, 14, "   ")

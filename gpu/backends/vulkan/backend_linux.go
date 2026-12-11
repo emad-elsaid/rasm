@@ -941,8 +941,10 @@ func (b *Backend) endFrame() {
 	if b.err != nil {
 		return
 	}
-	for _, p := range b.atlas.Pages {
-		p.ClearDirty()
+	if b.atlas != nil { // NoText leaves no atlas to clear
+		for _, p := range b.atlas.Pages {
+			p.ClearDirty()
+		}
 	}
 
 	clear := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
@@ -1781,8 +1783,8 @@ func (b *Backend) compactTextures() {
 		}
 	}
 	for i := range b.atlasPages {
-		if remap[b.atlasPages[i].slot] >= 0 {
-			b.atlasPages[i].slot = remap[b.atlasPages[i].slot]
+		if s := b.atlasPages[i].slot; s >= 0 && s < len(remap) && remap[s] >= 0 {
+			b.atlasPages[i].slot = remap[s]
 		}
 	}
 	b.textures = next

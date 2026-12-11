@@ -131,8 +131,8 @@ func TestHeadlessParity(t *testing.T) {
 	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
 }
 
-// TestNoTextCapability checks the honest text flag without pixels; a device
-// failure still skips like the parity test.
+// TestNoTextCapability checks the honest text flag and that a frame without
+// an atlas still presents; a device failure skips like the parity test.
 func TestNoTextCapability(t *testing.T) {
 	back, err := NewWithConfig(Config{NoText: true})
 	if err != nil {
@@ -141,6 +141,14 @@ func TestNoTextCapability(t *testing.T) {
 	defer back.Close()
 	require.False(t, back.Capabilities().Text)
 	require.Nil(t, back.Sink().Text, "no text callback when text is off")
+
+	s := back.Sink()
+	s.BeginFrame(16, 16)
+	s.ClearRect(0, 0, 16, 16, [4]float32{1, 0, 0, 1})
+	s.EndFrame() // no atlas pages to clear
+	px := make([]uint32, 16*16)
+	require.NoError(t, back.ReadFrame(px))
+	require.Equal(t, uint32(0xFF0000), px[8*16+8]&0xFFFFFF)
 }
 
 // TestValidationOptIn enables the optional validation layer: with the layer
@@ -550,7 +558,94 @@ func textAtlasScene(s *gpu.Sink) {
 	s.EndFrame()
 }
 
+// TestGlyphAtlasOverlapFallback draws a run whose glyph ink boxes overlap
+// (bold "ffi"): the atlas must decline it and the whole-run mask must match
+// the software raster, whose run mask adds overlapping coverage.
+func TestGlyphAtlasOverlapFallback(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	scene := func(s *gpu.Sink) {
+		s.BeginFrame(parityW, parityH)
+		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+		s.Font("", gpu.FontBold)
+		s.Text(3.4, 30.3, "ffi", 13, [4]float32{1, 1, 1, 1})
+		s.Font("", 0)
+		s.EndFrame()
+	}
+	scene(back.Sink())
+	require.Zero(t, back.atlas.Len(), "overlapping ink takes the whole-run fallback")
+	require.Empty(t, back.atlasPages)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	scene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	maxDiff, diff := 0, 0
+	for i := range got {
+		for _, sh := range []uint{0, 8, 16} {
+			d := int(got[i]>>sh&0xFF) - int(want[i]>>sh&0xFF)
+			if d < 0 {
+				d = -d
+			}
+			if d > maxDiff {
+				maxDiff = d
+			}
+			if d > 0 {
+				diff++
+			}
+		}
+	}
+	t.Logf("overlap run: max channel diff %d, differing channels %d", maxDiff, diff)
+	// The fallback draws the raster's own mask; only the usual one-step
+	// blend rounding at ink edges separates it from the software blit (the
+	// atlas path differed by up to 24 on these overlapping glyphs).
+	require.LessOrEqual(t, maxDiff, 1, "the whole-run mask matches the raster")
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("overlap run: strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
+	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40, "text drew")
+}
+
+// TestGlyphAtlasDisjointInkKeepsAtlas draws bold "T.", whose glyph boxes
+// intersect but whose ink is disjoint: the atlas must still draw it.
+func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	scene := func(s *gpu.Sink) {
+		s.BeginFrame(parityW, parityH)
+		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+		s.Font("", gpu.FontBold)
+		s.Text(3.4, 30.3, "T.", 13, [4]float32{1, 1, 1, 1})
+		s.Font("", 0)
+		s.EndFrame()
+	}
+	scene(back.Sink())
+	require.Positive(t, back.atlas.Len(), "box overlap without shared ink keeps the atlas")
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	scene(gpu.NewSoftwareSink(ref).Sink())
+	want := ref.Pixels()
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("disjoint ink: strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
+	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40, "text drew")
+}
+
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
+
 // raster and requires glyph interiors to line up.
 func TestGlyphAtlasParity(t *testing.T) {
 	back, err := New()

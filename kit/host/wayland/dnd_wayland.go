@@ -87,6 +87,29 @@ func (h *hostState) dragPayload(mime string) string {
 	return h.dragText
 }
 
+// setDragSource records the source and its window under dragMu.
+func (h *hostState) setDragSource(src *wl.DataSource, win *Window) {
+	h.dragMu.Lock()
+	h.dragSource, h.dragWin = src, win
+	h.dragMu.Unlock()
+}
+
+// dragOrigin returns the source and its window under dragMu.
+func (h *hostState) dragOrigin() (*wl.DataSource, *Window) {
+	h.dragMu.Lock()
+	defer h.dragMu.Unlock()
+	return h.dragSource, h.dragWin
+}
+
+// clearDragSource forgets src if it is still the current drag source.
+func (h *hostState) clearDragSource(src *wl.DataSource) {
+	h.dragMu.Lock()
+	if h.dragSource == src {
+		h.dragSource, h.dragWin = nil, nil
+	}
+	h.dragMu.Unlock()
+}
+
 // DragStart is wl_data_device.start_drag for the window's surface: offers
 // text and/or text/uri-list. The serial is the last input event's, as the
 // protocol requires; without one the compositor refuses the drag.
@@ -101,7 +124,8 @@ func (w *Window) DragStart(text string, uris []string) bool {
 	w.mu.Lock()
 	open, surface := w.open, w.surface
 	w.mu.Unlock()
-	if !open || surface == nil || h.serial == 0 {
+	serial := h.lastSerial()
+	if !open || surface == nil || serial == 0 {
 		return false
 	}
 	src, err := h.dataManager.CreateDataSource()
@@ -119,19 +143,13 @@ func (w *Window) DragStart(text string, uris []string) bool {
 	_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
 		h.post(func() {
-			if h.dragSource == src {
-				h.dragSource = nil
-				h.dragWin = nil
-			}
+			h.clearDragSource(src)
 			_ = src.Destroy()
 		})
 	})
 	src.SetDndFinishedHandler(func(wl.DataSourceDndFinishedEvent) {
 		h.post(func() {
-			if h.dragSource == src {
-				h.dragSource = nil
-				h.dragWin = nil
-			}
+			h.clearDragSource(src)
 			_ = src.Destroy()
 		})
 	})
@@ -143,12 +161,11 @@ func (w *Window) DragStart(text string, uris []string) bool {
 		_ = writeString(src, 0, "UTF8_STRING", -1)
 		_ = writeString(src, 0, "text/plain", -1)
 	}
-	if err := h.dataDevice.StartDrag(src, surface, nil, h.serial); err != nil {
+	if err := h.dataDevice.StartDrag(src, surface, nil, serial); err != nil {
 		_ = src.Destroy()
 		return false
 	}
-	h.dragSource = src
-	h.dragWin = w
+	h.setDragSource(src, w)
 	return true
 }
 
@@ -174,15 +191,16 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 	if win == nil || offer == nil {
 		return
 	}
+	if old := h.drag; old != nil && old.offer != offer {
+		h.drag = nil
+		h.finishDragOffer(old.offer) // a missed leave: drop the stale offer
+	}
 	mime := dragMime(h.offerMimes[offer.ID()])
 	if mime == "" {
 		return // nothing we can take
 	}
 	if offer.Context() != nil {
 		_ = offer.Accept(serial, mime)
-	}
-	if old := h.drag; old != nil && old.offer != offer {
-		h.finishDragOffer(old.offer) // a missed leave: drop the stale offer
 	}
 	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
 	if h.pendingOffer == offer {
@@ -209,7 +227,7 @@ func (h *hostState) dragDrop() {
 	}
 	h.drag = nil
 	text := ""
-	if h.dragSource != nil {
+	if src, _ := h.dragOrigin(); src != nil {
 		text = h.dragPayload(d.mime) // a drag from this process: no pipe
 	} else {
 		text, _ = readOfferText(d.offer, 1, d.mime) // data_offer.receive
@@ -234,13 +252,4 @@ func (h *hostState) dragLeave() {
 }
 
 // finishDragOffer destroys a drag offer and forgets its mime types.
-func (h *hostState) finishDragOffer(offer *wl.DataOffer) {
-	if offer == nil {
-		return
-	}
-	delete(h.offers, offer.ID())
-	delete(h.offerMimes, offer.ID())
-	if offer.Context() != nil {
-		_ = offer.Destroy()
-	}
-}
+func (h *hostState) finishDragOffer(offer *wl.DataOffer) { h.forgetOffer(offer) }

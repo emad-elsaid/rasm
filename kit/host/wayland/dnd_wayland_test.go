@@ -5,6 +5,7 @@
 package wayland
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -109,6 +110,29 @@ func TestDragEnterUnknownSurfaceIsIgnored(t *testing.T) {
 	require.Nil(t, h.drag)
 }
 
+// TestDragEnterUnacceptableOfferDropsStaleDrag covers a missed leave: a new
+// enter the destination cannot take must not leave the old drag alive, or a
+// later drop would deliver the old payload.
+func TestDragEnterUnacceptableOfferDropsStaleDrag(t *testing.T) {
+	h, d, _, _, events := dndFixture(t)
+	h.offerMimes[9] = []string{"text/plain"}
+	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
+	require.NotNil(t, h.drag)
+
+	other := &wl.DataOffer{}
+	other.SetID(10)
+	h.offers[10] = other
+	h.offerMimes[10] = []string{"image/png"}
+	d.Dispatch(1, -1, enterBytes(2, 5, 0, 0, 10))
+	require.Nil(t, h.drag, "the stale drag is gone")
+	require.Len(t, *events, 1, "only the first enter reached the handler")
+	_, kept := h.offers[9]
+	require.False(t, kept, "the stale offer is forgotten")
+
+	d.Dispatch(4, -1, nil)
+	require.Len(t, *events, 1, "a drop after the ignored enter delivers nothing")
+}
+
 func TestDragDropWithoutEnterDoesNothing(t *testing.T) {
 	_, d, _, _, events := dndFixture(t)
 	d.Dispatch(4, -1, nil)
@@ -154,6 +178,33 @@ func TestDragPayload(t *testing.T) {
 	require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
 }
 
+// TestDragStateConcurrency drives the drag source and input serial from two
+// goroutines: the race detector must see every access under dragMu/serialMu.
+func TestDragStateConcurrency(t *testing.T) {
+	h := &hostState{dragText: "x"}
+	src := &wl.DataSource{}
+	win := &Window{}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 500; i++ {
+			h.setSerial(uint32(i + 1))
+			h.setDragSource(src, win)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 500; i++ {
+			_, _ = h.dragOrigin()
+			_ = h.lastSerial()
+			_ = h.dragPayload("text/plain")
+			h.clearDragSource(src)
+		}
+	}()
+	wg.Wait()
+}
+
 // TestWaylandDragLive can only start a real drag after a real press: the
 // compositor needs the serial of an input event, which no test can fake.
 func TestWaylandDragLive(t *testing.T) {
@@ -165,7 +216,7 @@ func TestWaylandDragLive(t *testing.T) {
 	win, err := NewWindow("drag test", ctx, 32, 32)
 	require.NoError(t, err)
 	defer win.Free()
-	if g.serial == 0 {
+	if g.lastSerial() == 0 {
 		t.Skip("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
 	}
 	require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))

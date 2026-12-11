@@ -172,6 +172,27 @@ func TestContactsCancelOnlyOneWindow(t *testing.T) {
 	require.Same(t, b, h.contacts[1].win)
 }
 
+// TestAttachOfferForgetsSuperseded drops the previous pending offer from the
+// maps when a new one supersedes it, so nothing reads a stale mime list.
+func TestAttachOfferForgetsSuperseded(t *testing.T) {
+	h := &hostState{offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
+	old := &wl.DataOffer{}
+	old.SetID(8)
+	h.offers[8] = old
+	h.offerMimes[8] = []string{"text/plain"}
+	h.pendingOffer = old
+
+	cur := &wl.DataOffer{}
+	cur.SetID(9)
+	h.offers[9] = cur
+	h.attachOffer(cur)
+
+	require.Same(t, cur, h.pendingOffer)
+	require.NotContains(t, h.offers, uint32(8))
+	require.NotContains(t, h.offerMimes, uint32(8))
+	require.Contains(t, h.offers, uint32(9))
+}
+
 func TestAcceptMimePrefersText(t *testing.T) {
 	h := &hostState{}
 	offer := &wl.DataOffer{}
