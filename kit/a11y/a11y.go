@@ -10,6 +10,9 @@ import (
 )
 
 func peek(ctx *kit.Context) *a11yCtx {
+	if ctx == nil {
+		return nil
+	}
 	a, _ := ctx.A11yState.(*a11yCtx)
 	return a
 }

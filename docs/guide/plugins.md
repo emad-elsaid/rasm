@@ -139,7 +139,7 @@ platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
 it. `kit.Picker` is the process default for
 file dialogs; `Context.Picker` and `AppOpts.Picker` override it per app.
 `Context.A11y`/`AppOpts.A11y` is the accessibility bridge published by
-`Context.PublishA11y` after each rendered frame. `kit.NewEventKind` allocates a
+`a11y.Publish` (kit/a11y, imported by `ui/core`) after each rendered frame. `kit.NewEventKind` allocates a
 kind for a plugin event.
 
 ## Current limits
