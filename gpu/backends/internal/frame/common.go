@@ -1,5 +1,4 @@
-// Helpers and shader sources shared by every presenter: texture uploads,
-// pixmap identity, C strings and the GLSL ES program.
+// Helpers and shader sources shared by every presenter.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package frame

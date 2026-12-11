@@ -191,7 +191,7 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 		return // nothing we can take
 	}
 	if offer.Context() != nil {
-		_ = offer.Accept(serial, mime)
+		_ = writeArgs(offer, 0, serial, mime) // accept
 	}
 	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
 	if h.pendingOffer == offer {

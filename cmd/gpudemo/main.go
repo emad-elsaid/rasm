@@ -1,7 +1,7 @@
 // GPU stream demo: a kit scene rendered twice, once by the CPU raster and
 // once through the instance-stream seam into SoftwareSink, compared
 // numerically and shown in an X11 window (or dumped). The scene is the
-// kitdemo tree, which exercises every primitive the kit emits.
+// kit demo tree, which exercises every primitive the kit emits.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
@@ -27,7 +27,7 @@ const (
 	W, H = 480, 360
 )
 
-// buildScene is the kitdemo tree: panels, tabs, scroll, leaf widgets,
+// buildScene is the kit demo tree: panels, tabs, scroll, leaf widgets,
 // number/slider/text/dropdown/swatch and a scrollbar.
 func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit.Node) {
 	root = kit.NewNode("column")

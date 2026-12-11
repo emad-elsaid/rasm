@@ -46,6 +46,11 @@ func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
 	return obj.Context().WriteMsg(encodeString(obj.ID(), opcode, s), oob)
 }
 
+// writeArgs sends a request with mixed number and string arguments; the vendored string encoders length-prefix the padded size, which compositors reject.
+func writeArgs(obj wl.Proxy, opcode uint32, args ...any) error {
+	return obj.Context().WriteMsg(encode(obj.ID(), opcode, args...), nil)
+}
+
 // writeIDs sends a request whose arguments are object ids or numbers.
 func writeIDs(obj wl.Proxy, opcode uint32, ids ...uint32) error {
 	args := make([]any, len(ids))

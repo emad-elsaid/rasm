@@ -516,11 +516,11 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	})
 }
 
+const maxQueryRunes = 256
+
 // Query filters and sorts all added items; the best matches come
 // first, ties keep insertion order unless refined by length, weight
 // and recent-ness.
-const maxQueryRunes = 256
-
 func (s *StringSearch[T]) Query(query string) []T {
 	if r := []rune(query); len(r) > maxQueryRunes {
 		query = string(r[:maxQueryRunes])
@@ -688,11 +688,11 @@ func RecentSearchesLoad(path string) error {
 		data = data[len(data)-maxRecentBytes:]
 	}
 	lines := strings.Split(string(data), "\n")
-	if len(lines) > maxRecentLines {
-		lines = lines[len(lines)-maxRecentLines:]
-	}
 	if n := len(lines); n > 0 && lines[n-1] == "" {
 		lines = lines[:n-1]
+	}
+	if len(lines) > maxRecentLines {
+		lines = lines[len(lines)-maxRecentLines:]
 	}
 	for _, line := range lines {
 		recentSearches.LogicalTimeByStr[line] = recentSearchesClock

@@ -5,6 +5,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -231,9 +232,22 @@ func TestRecentSearchesLoadLimits(t *testing.T) {
 	RecentSearchesClear()
 	t.Cleanup(RecentSearchesClear)
 	require.NoError(t, RecentSearchesLoad(t.TempDir()+"/missing"))
+
+	path := filepath.Join(t.TempDir(), "recent")
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("x\n", 5)+numberedLines(maxRecentLines+50)), 0o600))
+	require.NoError(t, RecentSearchesLoad(path))
+	require.Len(t, RecentSearchesCache().LogicalTimeByStr, maxRecentLines)
 }
 
 func TestExprMaxStackRejectedAtParse(t *testing.T) {
 	_, err := ParseExpr(strings.Repeat("1+(", 1100)+"1"+strings.Repeat(")", 1100), nil)
 	require.Error(t, err)
+}
+
+func numberedLines(n int) string {
+	var b strings.Builder
+	for i := range n {
+		b.WriteString(strconv.Itoa(i) + "\n")
+	}
+	return b.String()
 }

@@ -49,7 +49,7 @@ Headless demos write to `/tmp/opencode/` by default.
 The demos check pixels as well as drawing. They are useful as integration tests:
 
 ```bash
-go run ./cmd/demo -mode ui -timeout 2s -dump /tmp/uidemo.png
+go run ./cmd/demo -mode ui -timeout 2s -dump /tmp/ui.png
 ```
 
 Open the PNG and compare it with the widget checks printed on stdout. The

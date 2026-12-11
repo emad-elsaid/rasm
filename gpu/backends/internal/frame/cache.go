@@ -34,18 +34,27 @@ func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
 	for len(c.order) > c.max {
 		old := c.order[0]
 		c.order = c.order[1:]
-		if v, live := c.items[old]; live {
-			delete(c.items, old)
-			return v, true
-		}
+		v := c.items[old]
+		delete(c.items, old)
+		return v, true
 	}
 	return evicted, false
 }
 
-// Delete removes k; its place in the eviction order is skipped later.
+// Delete removes k and its place in the eviction order.
 func (c *Cache[K, E]) Delete(k K) {
-	if c != nil {
-		delete(c.items, k)
+	if c == nil {
+		return
+	}
+	if _, ok := c.items[k]; !ok {
+		return
+	}
+	delete(c.items, k)
+	for i, o := range c.order {
+		if o == k {
+			c.order = append(c.order[:i], c.order[i+1:]...)
+			break
+		}
 	}
 }
 

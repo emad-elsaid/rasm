@@ -21,7 +21,8 @@ type primaryDevice struct {
 // primaryOffer is one server-created wp_primary_selection_offer.
 type primaryOffer struct {
 	wl.BaseProxy
-	h *hostState
+	h    *hostState
+	dead bool
 }
 
 func (o *primaryOffer) Dispatch(opcode uint32, fd int, data []byte) {
@@ -40,7 +41,8 @@ func (o *primaryOffer) Destroy() error {
 
 // destroy drops the proxy; a zero id is a test stand-in, not a wire object.
 func (o *primaryOffer) destroy() {
-	if o != nil && o.ID() != 0 {
+	if o != nil && o.ID() != 0 && !o.dead {
+		o.dead = true
 		_ = o.Destroy()
 	}
 }
@@ -165,9 +167,9 @@ func (h *hostState) primarySet(text string) {
 			_ = src.Destroy()
 		})
 	})
-	_ = src.Offer("text/plain;charset=utf-8")
-	_ = src.Offer("UTF8_STRING")
-	_ = src.Offer("text/plain")
+	_ = writeArgs(src, 0, "text/plain;charset=utf-8") // offer
+	_ = writeArgs(src, 0, "UTF8_STRING")              // offer
+	_ = writeArgs(src, 0, "text/plain")               // offer
 	_ = h.primaryDevice.SetSelection(src, h.lastSerial())
 	if h.primarySource != nil {
 		_ = h.primarySource.Destroy()

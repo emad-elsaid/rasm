@@ -51,3 +51,16 @@ func TestPixmapPtrIdentity(t *testing.T) {
 	require.NotEqual(t, PixmapPtr(a), PixmapPtr(b))
 	require.Zero(t, PixmapPtr(&gpu.Pixmap{}))
 }
+
+func TestCacheReputAfterDelete(t *testing.T) {
+	c := NewCache[int, int](2)
+	c.Put(1, 1)
+	c.Delete(1)
+	c.Put(1, 1)
+	c.Put(2, 2)
+	require.Equal(t, 2, c.Len())
+	_, ok := c.Put(3, 3)
+	require.True(t, ok)
+	_, live := c.Get(2)
+	require.True(t, live)
+}

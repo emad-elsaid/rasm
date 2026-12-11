@@ -6,6 +6,7 @@ package wayland
 
 import (
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"golang.org/x/sys/unix"
 )
 
 type pointerProxy struct {
@@ -90,11 +91,17 @@ func (p *pointerProxy) Release() error {
 func (k *keyboardProxy) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {
 	case 0: // keymap(format, fd, size)
-		format, size := wl.Uint32(data[0:]), wl.Uint32(data[4:])
 		if fd < 0 {
 			fd = k.h.pendingFD
 		}
 		k.h.pendingFD = -1
+		if len(data) < 8 {
+			if fd >= 0 {
+				_ = unix.Close(fd)
+			}
+			return
+		}
+		format, size := wl.Uint32(data[0:]), wl.Uint32(data[4:])
 		if fd < 0 {
 			return
 		}

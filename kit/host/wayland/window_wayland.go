@@ -983,11 +983,11 @@ func (h *hostState) dispatchOne() error {
 func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 	ctx := h.display.Context()
 	p := ctx.GetProxy(sender)
-	if fd >= 0 && !ownsFD(p) {
-		h.setPendingFD(fd)
-	}
 	if p != nil {
 		if d, ok := p.(wl.Dispatcher); ok {
+			if fd >= 0 && !ownsFD(p) {
+				h.setPendingFD(fd)
+			}
 			safeDispatch(d, opcode, fd, data)
 			return
 		}

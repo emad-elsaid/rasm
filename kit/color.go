@@ -400,8 +400,7 @@ func partPicker(n *Node) *Node {
 }
 
 func (rd *Renderer) hsvCursor(x, y float32, part *Node) {
-	/* interface_widgets.cc hsv_cursor(): a disc of the current color, 12 px
-	 * (20 px while pressed), outlines whose alpha follows the value. */
+	// interface_widgets.cc hsv_cursor(): a disc of the current color, outlines follow the value
 	p := colorPickerOf(partPicker(part))
 	rgba := pickerRGBA(p)
 	radius := ((12.0 * settingsNow().scale) + Px()) * 0.5
@@ -487,7 +486,7 @@ func (rd *Renderer) hsvCircleDraw(n *Node) {
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, p.hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, RGBA(rd.Theme.Regular.Outline))
-	/* hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang)) */
+	// hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang))
 	ang := 2*float32(math.Pi)*p.hsv[0] + float32(math.Pi/2)
 	rad := ClampF(p.hsv[1], 0, 1) * r
 	rd.hsvCursor(cx+float32(math.Cos(float64(-ang)))*rad,
