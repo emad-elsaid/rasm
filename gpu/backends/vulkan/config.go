@@ -109,3 +109,12 @@ func (i Info) String() string {
 		i.APIVersion>>22, i.APIVersion>>12&0x3FF, i.APIVersion&0xFFF,
 		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
 }
+
+// ErrDmabufSize reports a frame whose size differs from the selected dmabuf image.
+var ErrDmabufSize = errors.New("vulkan: frame size differs from the dmabuf image")
+
+// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
+var ErrDmabufFrame = errors.New("vulkan: frame is in a dmabuf image")
+
+// ErrNoDmabuf reports a device or driver without dmabuf export support.
+var ErrNoDmabuf = errors.New("vulkan: dmabuf export unsupported")

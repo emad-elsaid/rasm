@@ -19,6 +19,15 @@ func (b *Backend) beginFrame(w, h int) {
 		return
 	}
 	b.batch.Begin(w, h)
+	if d := b.dmaTarget(); d != nil {
+		if d.w != w || d.h != h {
+			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", ErrDmabufSize, w, h, d.w, d.h)
+			return
+		}
+		b.destroyTarget()
+		b.fw, b.fh = w, h
+		return
+	}
 	if err := b.resize(w, h); err != nil {
 		b.err = err
 		return
@@ -58,11 +67,15 @@ func (b *Backend) endFrame() {
 		}
 	}
 
+	pass, fbuf, dma := b.renderPass, b.fb, b.dmaTarget()
+	if dma != nil {
+		pass, fbuf = b.dma.pass, dma.fb
+	}
 	clear := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
 	rp := renderPassBeginInfo{
 		SType:           stRenderPassBeginInfo,
-		RenderPass:      b.renderPass,
-		Framebuffer:     b.fb,
+		RenderPass:      pass,
+		Framebuffer:     fbuf,
 		RenderArea:      rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}},
 		ClearValueCount: 1,
 		PClearValues:    &clear,
@@ -127,20 +140,9 @@ func (b *Backend) endFrame() {
 	flush()
 	b.api.cmdEndRenderPass(b.cmd)
 
-	region := bufferImageCopy{
-		SType:            stBufferImageCopy2,
-		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageExtent:      extent3D{uint32(b.fw), uint32(b.fh), 1},
+	if dma == nil {
+		b.recordReadback()
 	}
-	copyInfo := copyImageToBufferInfo2{
-		SType:          stCopyImageToBufferInfo2,
-		SrcImage:       b.image,
-		SrcImageLayout: vkImageLayoutTransferSrc,
-		DstBuffer:      b.readBuf,
-		RegionCount:    1,
-		PRegions:       &region,
-	}
-	b.api.cmdCopyImageToBuffer2(b.cmd, &copyInfo)
 	if res := b.api.endCommandBuffer(b.cmd); res != 0 {
 		b.err = fmt.Errorf("vulkan: end command buffer: %d", res)
 		return
@@ -167,6 +169,24 @@ func (b *Backend) endFrame() {
 		b.destroyTexture(r.tex)
 	}
 	b.pending = b.pending[:0]
+}
+
+// recordReadback copies the target into the host-visible readback buffer.
+func (b *Backend) recordReadback() {
+	region := bufferImageCopy{
+		SType:            stBufferImageCopy2,
+		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
+		ImageExtent:      extent3D{uint32(b.fw), uint32(b.fh), 1},
+	}
+	copyInfo := copyImageToBufferInfo2{
+		SType:          stCopyImageToBufferInfo2,
+		SrcImage:       b.image,
+		SrcImageLayout: vkImageLayoutTransferSrc,
+		DstBuffer:      b.readBuf,
+		RegionCount:    1,
+		PRegions:       &region,
+	}
+	b.api.cmdCopyImageToBuffer2(b.cmd, &copyInfo)
 }
 
 // setScissor applies a draw's clip; w/h <= 0 is the whole target.
@@ -369,6 +389,9 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	}
 	if b.err != nil {
 		return b.err
+	}
+	if b.readPtr == nil {
+		return ErrDmabufFrame
 	}
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
 	if b.targetFmt == vkFormatBGRA8UNorm {

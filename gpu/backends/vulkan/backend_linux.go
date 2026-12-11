@@ -124,6 +124,9 @@ type Backend struct {
 	debugCb  uintptr
 
 	cleanup []func()
+
+	dmabufExts bool
+	dma        dmabufState
 }
 
 // onClose registers a destroyer; dispose runs them in reverse order.
@@ -147,7 +150,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		meshes:    frame.NewCache[meshKey, *entry](cfg.MaxTextures),
 		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
 		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize,
-		targetFmt: vkFormatRGBA8UNorm, vboMin: cfg.VertexBytes}
+		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes}
 	b.onClose(func() { purego.Dlclose(lib) })
 	ok := false
 	defer func() {

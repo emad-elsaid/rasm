@@ -78,6 +78,7 @@ const (
 	vkImageUsageColorAttachment = 0x0010
 
 	vkImageLayoutUndefined       = 0
+	vkImageLayoutGeneral         = 1
 	vkImageLayoutColorAttachment = 2
 	vkImageLayoutShaderReadOnly  = 5
 	vkImageLayoutTransferSrc     = 6

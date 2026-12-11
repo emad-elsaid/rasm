@@ -17,9 +17,11 @@ import (
 // init builds the render pass, pipeline, descriptor layout and resources.
 func (b *Backend) init() error {
 	a := b.api
-	if err := b.createRenderPass(); err != nil {
+	rp, err := b.createRenderPass(vkImageLayoutTransferSrc, vkPipelineStageTransfer, vkAccessTransferRead)
+	if err != nil {
 		return err
 	}
+	b.renderPass = rp
 	if err := b.createPipeline(); err != nil {
 		return err
 	}
@@ -103,16 +105,16 @@ func (b *Backend) init() error {
 	return b.createVertexBuffer(size)
 }
 
-// createRenderPass builds the single-attachment pass: clear on load, copy
-// source on store.
-func (b *Backend) createRenderPass() error {
+// createRenderPass builds the single-attachment pass: clear on load, store
+// into the final layout.
+func (b *Backend) createRenderPass(final, dstStage, dstAccess uint32) (uint64, error) {
 	att := attachmentDescription{
 		Format:        b.targetFmt,
 		Samples:       vkSampleCount1,
 		LoadOp:        vkAttachmentLoadClear,
 		StoreOp:       vkAttachmentStoreStore,
 		InitialLayout: vkImageLayoutUndefined,
-		FinalLayout:   vkImageLayoutTransferSrc,
+		FinalLayout:   final,
 	}
 	ref := attachmentReference{Attachment: 0, Layout: vkImageLayoutColorAttachment}
 	sub := subpassDescription{
@@ -133,9 +135,9 @@ func (b *Backend) createRenderPass() error {
 			SrcSubpass:    0,
 			DstSubpass:    vkSubpassExternal,
 			SrcStageMask:  vkPipelineStageColorOutput,
-			DstStageMask:  vkPipelineStageTransfer,
+			DstStageMask:  dstStage,
 			SrcAccessMask: vkAccessColorAttachmentWrite,
-			DstAccessMask: vkAccessTransferRead,
+			DstAccessMask: dstAccess,
 		},
 	}
 	ci := renderPassCreateInfo{
@@ -147,11 +149,12 @@ func (b *Backend) createRenderPass() error {
 		DependencyCount: 2,
 		PDependencies:   &deps[0],
 	}
-	if res := b.api.createRenderPass(b.dev, &ci, nil, &b.renderPass); res != 0 {
-		return fmt.Errorf("vulkan: render pass: %d", res)
+	var pass uint64
+	if res := b.api.createRenderPass(b.dev, &ci, nil, &pass); res != 0 {
+		return 0, fmt.Errorf("vulkan: render pass: %d", res)
 	}
-	b.onClose(func() { b.api.destroyRenderPass(b.dev, b.renderPass, nil) })
-	return nil
+	b.onClose(func() { b.api.destroyRenderPass(b.dev, pass, nil) })
+	return pass, nil
 }
 
 // createPipeline builds the vertex-colour pipeline with dynamic viewport and

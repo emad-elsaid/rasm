@@ -310,12 +310,13 @@ func (b *Backend) createDevice() error {
 	}
 	var extPtr []*byte
 	var extNames []unsafe.Pointer
-	if b.surface != 0 {
-		for _, name := range []string{"VK_KHR_swapchain"} {
-			cs, _ := syscall.BytePtrFromString(name)
-			extPtr = append(extPtr, cs)
-			extNames = append(extNames, unsafe.Pointer(cs))
-		}
+	names := b.deviceExtensions()
+	for _, name := range names {
+		cs, _ := syscall.BytePtrFromString(name)
+		extPtr = append(extPtr, cs)
+		extNames = append(extNames, unsafe.Pointer(cs))
+	}
+	if len(extNames) > 0 {
 		ci.EnabledExtensionCount = uint32(len(extNames))
 		ci.PPEnabledExtensionNames = &extNames[0]
 	}
@@ -331,6 +332,8 @@ func (b *Backend) createDevice() error {
 	if b.surface != 0 && b.api.createSwapchain == nil {
 		return fmt.Errorf("%w: VK_KHR_swapchain", ErrNoPresent)
 	}
+	b.dmabufExts = slices.Contains(names, dmabufExtensions[0]) && b.api.getMemoryFd != nil &&
+		b.api.getImageModifierProps != nil
 	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
 	b.api.memoryProperties(b.phys, &b.memProp)
 	return nil

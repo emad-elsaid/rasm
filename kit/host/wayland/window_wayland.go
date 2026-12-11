@@ -133,6 +133,7 @@ type hostState struct {
 	shm               *wl.Shm
 	wmBase            *xdg.WmBase
 	layerShell        *layerShell
+	dmabuf            *dmabufGlobal
 	decorationManager *decoration.DecorationManager
 	viewporter        *viewporter.Viewporter
 	fractionalManager *fractionalscale.FractionalScaleManager
@@ -1559,6 +1560,8 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		h.display.Context().Register(obj)
 		bind(obj, iface, min(version, 4))
 		h.layerShell = obj
+	case "zwp_linux_dmabuf_v1":
+		h.setupDmabuf(bind, version)
 	case "zxdg_decoration_manager_v1":
 		obj := decoration.NewDecorationManager(h.display.Context())
 		bind(obj, iface, 1)
@@ -1591,7 +1594,7 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		h.setupSeat()
 	case "wl_data_device_manager":
 		obj := wl.NewDataDeviceManager(h.display.Context())
-		bind(obj, iface, 1)
+		bind(obj, iface, min(version, 3)) // set_actions needs v3
 		h.dataManager = obj
 	case "zwp_text_input_manager_v3":
 		obj := textinput.NewTextInputManager(h.display.Context())

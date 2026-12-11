@@ -43,6 +43,9 @@ type api struct {
 	surfacePresentModes      func(uint64, uint64, *uint32, *uint32) int32
 	createDebugMessenger     func(uint64, *debugUtilsMessengerCreateInfoEXT, unsafe.Pointer, *uint64) int32
 	destroyDebugMessenger    func(uint64, uint64, unsafe.Pointer)
+	enumDeviceExt            func(uint64, *byte, *uint32, *extensionProperties) int32
+	formatProps2             func(uint64, uint32, *formatProperties2)
+	imageFormatProps2        func(uint64, *physicalDeviceImageFormatInfo2, *imageFormatProperties2) int32
 
 	// device
 	destroyDevice          func(uint64, unsafe.Pointer)
@@ -123,6 +126,10 @@ type api struct {
 	cmdBlitImage2        func(uint64, *blitImageInfo2)
 	createSemaphore      func(uint64, *semaphoreCreateInfo, unsafe.Pointer, *uint64) int32
 	destroySemaphore     func(uint64, uint64, unsafe.Pointer)
+
+	getMemoryFd               func(uint64, *memoryGetFdInfoKHR, *int32) int32
+	getImageModifierProps     func(uint64, uint64, *imageDrmFormatModifierPropertiesEXT) int32
+	getImageSubresourceLayout func(uint64, uint64, *imageSubresource, *subresourceLayout)
 }
 
 // loadVulkan opens the loader and binds the entry points it exports.
@@ -191,6 +198,9 @@ func (a *api) bindInstance(inst uint64) error {
 		{"vkGetPhysicalDeviceSurfacePresentModesKHR", &a.surfacePresentModes, false},
 		{"vkCreateDebugUtilsMessengerEXT", &a.createDebugMessenger, false},
 		{"vkDestroyDebugUtilsMessengerEXT", &a.destroyDebugMessenger, false},
+		{"vkEnumerateDeviceExtensionProperties", &a.enumDeviceExt, false},
+		{"vkGetPhysicalDeviceFormatProperties2", &a.formatProps2, false},
+		{"vkGetPhysicalDeviceImageFormatProperties2", &a.imageFormatProps2, false},
 	} {
 		p := resolve(f.name)
 		if p == 0 {
@@ -300,6 +310,18 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkGetSwapchainImagesKHR", &a.getSwapchainImages},
 		{"vkAcquireNextImageKHR", &a.acquireNextImage},
 		{"vkQueuePresentKHR", &a.queuePresent},
+	} {
+		if p := resolve(f.name); p != 0 {
+			purego.RegisterFunc(f.dst, p)
+		}
+	}
+	for _, f := range []struct {
+		name string
+		dst  any
+	}{
+		{"vkGetMemoryFdKHR", &a.getMemoryFd},
+		{"vkGetImageDrmFormatModifierPropertiesEXT", &a.getImageModifierProps},
+		{"vkGetImageSubresourceLayout", &a.getImageSubresourceLayout},
 	} {
 		if p := resolve(f.name); p != 0 {
 			purego.RegisterFunc(f.dst, p)
