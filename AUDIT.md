@@ -64,17 +64,15 @@ BK-G1 no EGL context-loss mapping or `glGetError` checks, BK-G3 `mediump` in the
 
 ## Resolution status (2026-12-11)
 
-Fixed in four commits on the working branch: all P0 bugs, the P1 bugs except the items below, P2 backend shared package, `kit/anim`, `kit/theme` (data only), `kit/icons`, core to kit moves, P3 file splits (except `raster.go`, `stream.go`, `window_wasm.go`), P4 dead code, duplication, test and docs cleanup.
+Done: all P0 and P1 bugs (KB-B4 image decode outside the lock, KB-B6 no-replace rename and KB-B7 delete confirmation included), the shared backend package, the kernel/feature split (`kit/anim`, `kit/theme`, `kit/icons`, `kit/shell`, `kit/a11y`, `gpu/imbuf` and 13 `kit/widgets/*` plugins), feature-named capabilities removed from the kernel, accurate `doc.go` for every package, and `boundaries_test.go` enforcing the layering. Live Wayland and X11 test flakes were root-caused and fixed.
 
-Deliberately not done, for a follow-up agent:
-- KB-B4 image decode outside the cache lock (risky restructure; 256 MiB read cap is in).
-- KH-B5 drain queued Wayland closures and close their fds on shutdown (needs an fd-carrying message type).
-- KH-X2 inline `HostCandidates`/`Available` (exported API).
-- KB-B7 delete confirmation, KB-B6 no-replace rename.
-- CG-X2 `gpu.Presenter`/`Backend` single implementer (exported API).
-- UT-D3 collapsing `docs/examples/tour-*` (docs reference them by name).
-- `docs/public/examples/file-browser.png` regenerates differently from the committed one (nondeterministic render or stale asset).
-- Package split remainder: `kit/screen`, media/image cache, widget set move, rest of theme. See the Wave 2 status below for blockers and the plan.
+Accepted, not planned:
+- KH-B5 drain queued Wayland closures and close their fds on shutdown (Low severity; needs an fd-carrying message type; leak only at teardown).
+- CG-X2 `gpu.Presenter`/`Backend` stay: `gl`, `vulkan`, `webgl` implement the contract, `recording` implements `Backend`.
+- UT-D3 `docs/examples/tour-*` are already minimal; nothing left to collapse.
+- Exported `kit/host` selection API (`SetHost`, `HostName`, `SetRenderer`, `RendererName`, `RendererCandidates`, `Selected`) stays as the application-facing choice of host and renderer.
+
+Open for a follow-up (blockers in Wave 8 status): move the image/media cache out of the kernel (needs `Rect` and the animation clock in `core`, then a waiter seam) and move the custom-theme runtime `theme_custom.go`/`theme_json.go` into `kit/theme` (7 unexported theme symbols).
 
 ## Not covered or only lightly covered
 
