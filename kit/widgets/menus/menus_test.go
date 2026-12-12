@@ -19,7 +19,7 @@ func menuRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -219,7 +219,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := kit.NewNode("column")
+	owner := kit.NewColumn()
 	owner.Text = "Menu"
 	owner.Weight = 0
 	root.Add(owner)
@@ -241,7 +241,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 
 func TestDropdownOpensRealMenu(t *testing.T) {
 	ctx, root := menuRig(t)
-	dd := kit.NewNode("dropdown")
+	dd := NewDropdown()
 	dd.Items.V = []string{"One", "Two"}
 	dd.Value = 1
 	root.Add(dd)

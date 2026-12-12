@@ -25,7 +25,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestMeterRangeDefaults(t *testing.T) {
-	m := kit.NewNode("meter")
+	m := NewMeter()
 	require.NotNil(t, m)
 	lo, _ := MeterGetNum(m, "low")
 	hi, _ := MeterGetNum(m, "high")
@@ -38,7 +38,7 @@ func TestMeterRangeDefaults(t *testing.T) {
 }
 
 func TestMeterClampsAndRegions(t *testing.T) {
-	m := kit.NewNode("meter")
+	m := NewMeter()
 	require.True(t, MeterSetNum(m, "low", 0.2))
 	require.True(t, MeterSetNum(m, "high", 0.8))
 	require.True(t, MeterSetNum(m, "optimum", 1.5)) // clamped to vmax=1
@@ -73,7 +73,7 @@ func TestMeterClampsAndRegions(t *testing.T) {
 
 func TestMeterDrawsProgress(t *testing.T) {
 	r := drawRig(120, 20)
-	m := kit.NewNode("meter")
+	m := NewMeter()
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
 	m.Class.Draw(testRD, m)

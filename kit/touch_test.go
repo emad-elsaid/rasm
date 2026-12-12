@@ -4,8 +4,6 @@
 package kit
 
 import (
-	"strconv"
-
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -28,13 +26,13 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
-	cls := NewClassFromFuncs(&Funcs{
-		Name:  "touchbot-" + strconv.Itoa(defaultRegistry.Len()),
+	cls := &Class{
+		Name:  "touchbot-" + t.Name(),
 		Flags: flags,
 		Press: func(n *Node, e *InputEvent) int { log.press++; return 1 },
 		Dbl:   func(n *Node, e *InputEvent) int { log.dbl++; return 1 },
@@ -53,8 +51,8 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 			}{kind, amount})
 			return 1
 		},
-	})
-	n := NewNodeOfClass(cls)
+	}
+	n := NewNode(cls)
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)
 	t.Cleanup(n.Free)

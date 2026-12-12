@@ -10,9 +10,9 @@ import (
 )
 
 func TestForgetClearsMultiDrag(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
-	n := NewNode("number")
+	n := NewBox()
 	root.Add(n)
 	ctx.Multi = []*Node{n}
 	ctx.MultiStart = []float64{1}

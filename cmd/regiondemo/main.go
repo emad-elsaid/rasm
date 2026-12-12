@@ -8,6 +8,9 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"image/png"
 	"log"
 	"os"
@@ -15,7 +18,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -31,7 +33,7 @@ type scene struct {
 }
 
 func panel(name, category string, pinned bool) *kit.Node {
-	p := kit.NewNode("panel")
+	p := panelw.NewPanel()
 	p.Text = name
 	p.Category = category
 	if pinned {
@@ -42,15 +44,15 @@ func panel(name, category string, pinned bool) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.root = kit.NewNode("column")
+	s.root = kit.NewColumn()
 
-	s.header = kit.NewNode("areaheader")
-	view := kit.NewNode("button")
+	s.header = screen.NewAreaheader()
+	view := controls.NewButton()
 	view.Text = "View"
 	view.Weight = 0
-	sep := kit.NewNode("separator")
+	sep := kit.NewSeparator()
 	sep.Weight = 1 // a header spacer shares the spare width
-	opts := kit.NewNode("button")
+	opts := controls.NewButton()
 	opts.Text = "Options"
 	opts.Weight = 0
 	s.header.Add(view)
@@ -58,11 +60,11 @@ func buildScene() *scene {
 	s.header.Add(opts)
 	s.root.Add(s.header)
 
-	body := kit.NewNode("row")
+	body := kit.NewRow()
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
-	s.sidebar = kit.NewNode("sidebar")
+	s.sidebar = screen.NewSidebar()
 	s.sidebar.Weight = 0
 	kit.GeomSet(s.sidebar, "reqwidth", 210)
 	s.sidebar.Current = 0
@@ -81,15 +83,15 @@ func buildScene() *scene {
 	s.sidebar.Add(pinned)
 	body.Add(s.sidebar)
 
-	s.frame = kit.NewNode("frame")
+	s.frame = kit.NewFrame()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
 	s.frame.Weight = 1
 	body.Add(s.frame)
 
-	radioRow := kit.NewNode("row")
+	radioRow := kit.NewRow()
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := kit.NewNode("radio")
+		r := controls.NewRadio()
 		r.Label = name
 		r.Weight = 0
 		if i == 0 {
@@ -104,7 +106,7 @@ func buildScene() *scene {
 	kit.GeomSet(radioRow, "pady1", 4)
 	s.frame.Add(radioRow)
 
-	s.canvas = kit.NewNode("canvas")
+	s.canvas = kit.NewCanvas()
 	kit.SetGeomManager(s.canvas, kit.GeomPack)
 	kit.GeomSet(s.canvas, "side", 0)
 	kit.GeomSet(s.canvas, "expand", 1)

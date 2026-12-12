@@ -549,7 +549,7 @@ var menuClass *kit.Class
 
 // NewMenu is bk_menu_new: the items are copied (refs retained).
 func NewMenu(items []kit.MenuItem, title, current string) *kit.Node {
-	n := kit.NewNodeOfClass(menuClass)
+	n := kit.NewNode(menuClass)
 	m := &MenuData{all: kit.MenuSpecCopy(items), title: title, current: current, fromRow: -1}
 	m.place.Reset()
 	n.Ext = m
@@ -1081,7 +1081,7 @@ func OpenPie(ctx *kit.Context, items []kit.MenuItem, title string, atX, atY int)
 		}
 		items = level
 	}
-	pie := kit.NewNodeOfClass(pieClass)
+	pie := kit.NewNode(pieClass)
 	pd := &PieData{}
 	pd.menu.place.Reset()
 	pd.menu.all = kit.MenuSpecCopy(items)
@@ -1105,50 +1105,36 @@ func OpenPie(ctx *kit.Context, items []kit.MenuItem, title string, atX, atY int)
 	return pie
 }
 
-// menuBehaviour is the menu class.
-type menuBehaviour struct{}
-
-func (menuBehaviour) ClassName() string                                { return "menu" }
-func (menuBehaviour) Free(n *kit.Node)                                 { menuFree(n) }
-func (menuBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return menuMeasure(rd, n) }
-func (menuBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { menuDraw(rd, n) }
-func (menuBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return menuPress(n, e) }
-func (menuBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return menuRelease(n, e) }
-func (menuBehaviour) Move(n *kit.Node, e *kit.InputEvent) int          { return menuMove(n, e) }
-func (menuBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return menuKey(n, e) }
-func (menuBehaviour) A11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
-	return a11yMenuItem(n, i, r)
-}
-func (menuBehaviour) A11yDo(n *kit.Node, item, action int) int {
-	return a11yMenuDo(n, item, action)
-}
-
-// pieBehaviour is the pie menu class.
-type pieBehaviour struct{}
-
-func (pieBehaviour) ClassName() string                        { return "pie" }
-func (pieBehaviour) Free(n *kit.Node)                         { pieFree(n) }
-func (pieBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)    { pieArrange(rd, n) }
-func (pieBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { pieDraw(rd, n) }
-func (pieBehaviour) Hit(n *kit.Node, x, y int) *kit.Node      { return pieHit(n, x, y) }
-func (pieBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return piePress(n, e) }
-func (pieBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return pieMove(n, e) }
-func (pieBehaviour) Key(n *kit.Node, e *kit.InputEvent) int   { return pieKey(n, e) }
-func (pieBehaviour) KeyUp(n *kit.Node, e *kit.InputEvent) int { return pieKeyUp(n, e) }
-
 func init() {
-	menuClass = kit.NewClass(menuBehaviour{}, kit.ClassMeta{
+	menuClass = &kit.Class{
+		Name:     "menu",
 		A11yRole: kit.RoleMenu,
 		Flags:    kit.ClsInteractive | kit.ClsPopup,
-	})
-	kit.RegisterClass(menuClass)
+		Free:     menuFree,
+		Measure:  menuMeasure,
+		Draw:     menuDraw,
+		Press:    menuPress,
+		Release:  menuRelease,
+		Move:     menuMove,
+		Key:      menuKey,
+		A11yItem: a11yMenuItem,
+		A11yDo:   a11yMenuDo,
+	}
 
-	pieClass = kit.NewClass(pieBehaviour{}, kit.ClassMeta{
+	pieClass = &kit.Class{
+		Name:     "pie",
 		A11yRole: kit.RoleMenu,
 		Flags:    kit.ClsInteractive | kit.ClsPopup,
 		AnimTime: pieAnimationTimeS,
-	})
-	kit.RegisterClass(pieClass)
+		Free:     pieFree,
+		Arrange:  pieArrange,
+		Draw:     pieDraw,
+		Hit:      pieHit,
+		Press:    piePress,
+		Move:     pieMove,
+		Key:      pieKey,
+		KeyUp:    pieKeyUp,
+	}
 }
 
 // Menu: the rows as menu items, and a reader picking or focusing one.

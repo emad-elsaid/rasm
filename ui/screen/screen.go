@@ -48,7 +48,7 @@ type ScreenOpts struct {
 // Screen builds a screen from area templates in visual order (left/right
 // for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
-	s := newNode(o.Opts, "screen")
+	s := screen.NewScreen()
 	o.Opts.Apply(s)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		s.SetFill(true)
@@ -107,7 +107,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		On(s, Handlers{
 			Area: func(n *kit.Node, index, kind int) {
 				area := n
-				if n != nil && n.Type() == "screen" {
+				if n != nil && kit.SameClass(n, screen.ScreenClass()) {
 					area = nil
 					if index >= 0 && index < len(n.Kids) {
 						area = n.Kids[index]
@@ -285,14 +285,14 @@ type AreaOpts struct {
 // Area builds an area showing editor: an optional header, the main
 // window body, then the named regions.
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
-	n := newNode(o.Opts, "area")
+	n := screen.NewArea(editor)
 	n.Text = editor
 	o.Opts.Apply(n)
 	if !o.Fixed { // Python's setdefault("fill", True)
 		n.SetFill(true)
 	}
 	if o.Header != nil {
-		n.Add(AreaHeader(StackOpts{Opts: Opts{Registry: o.Registry}}, o.Header...))
+		n.Add(AreaHeader(StackOpts{Opts: Opts{}}, o.Header...))
 	}
 	if body != nil {
 		n.Add(body)
@@ -334,7 +334,7 @@ func moveArea(tpl, dst *kit.Node) {
 // AreaHeader is an editor header region; non-spacer children keep their
 // natural width, as Python's AreaHeader does.
 func AreaHeader(o StackOpts, children ...*kit.Node) *kit.Node {
-	n := newStack("areaheader", o, children)
+	n := NewStack(screen.NewAreaheader, o, children)
 	for _, c := range children {
 		if c != nil && !isHeaderSpacer(c) {
 			c.SetWeight(float32(0))
@@ -344,7 +344,7 @@ func AreaHeader(o StackOpts, children ...*kit.Node) *kit.Node {
 }
 
 func isHeaderSpacer(c *kit.Node) bool {
-	return c.Type() == "separator" && c.Factor == 1
+	return kit.SameClass(c, kit.SeparatorClass()) && c.Factor == 1
 }
 
 // AreaEditor is the name the area shows.

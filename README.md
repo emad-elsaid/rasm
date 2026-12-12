@@ -42,10 +42,10 @@ The ten port phases are done (raster, blenlib subset, text, node tree, input,
 widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
 top of the faithful port, the Go native rework replaced the C runtime shape:
 per-context renderers instead of global draw state, typed events, typed
-properties, a `Behaviour` interface instead of the class vtable, GC-owned host
+properties, a single `Class` callback table (optional function fields) instead of the class vtable, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). The physical architecture is split: `ui/core` plus widget packages,
-kernel widget plugins (each `ui` package imports the ones it needs; `builtin` bundles all for direct kit use), X11/Wayland/WASM hosts behind one
+kernel widget plugins (typed constructors; each `ui` package imports the ones it builds), X11/Wayland/WASM hosts behind one
 factory, and software/WebGL/native GL/Vulkan presenters over `gpu.Sink` (software
 remains the pixel reference; Vulkan on Wayland is blocked by the pure-Go client).
 Known deviations live in [ARCHITECTURE.md](ARCHITECTURE.md).

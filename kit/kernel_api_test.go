@@ -8,92 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
-	cases := []struct {
-		name string
-		want Capability
-	}{
-		{"text", CapTextInput},
-		{"search", CapTextInput},
-		{"textarea", CapMultilineInput},
-		{"number", CapTextInput | CapNoIme},
-		{"slider", CapTabStop | CapNoIme},
-		{"hotkey", CapNoIme},
-		{"dropdown", CapPopupOwner},
-		{"enum", CapPopupOwner},
-		{"menubutton", CapPopupOwner},
-		{"popover", CapPopupOwner},
-		{"canvas", CapCanvas},
-		{"split", CapSplit},
-		{"column", CapColumn},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			cls := ClassFind(c.name)
-			require.NotNil(t, cls)
-			require.True(t, cls.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, cls.Caps)
-		})
-	}
-}
-
 func TestCapabilityQueriesAreNilSafe(t *testing.T) {
 	var n *Node
 	var c *Class
 	require.False(t, n.Has(CapTextInput))
 	require.False(t, c.Has(CapTextInput))
 	require.False(t, n.Has(CapPopupOwner))
-	require.False(t, NewNode("label").Has(CapPopupOwner))
+	require.False(t, NewLabel().Has(CapPopupOwner))
 }
 
 func TestFuncsCarryCapabilities(t *testing.T) {
-	c := NewClassFromFuncs(&Funcs{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas})
+	c := &Class{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas}
 	require.True(t, c.Has(CapPopupOwner))
 	require.True(t, c.Has(CapCanvas))
 	require.False(t, c.Has(CapTextInput))
 }
 
-func TestInputCapsDriveFocusAndIME(t *testing.T) {
-	ctx, root := rig()
-
-	text := NewNode("text")
-	text.Text = "abc"
-	root.Add(text)
-	ctx.FocusNode(text)
-	require.Same(t, text, ctx.Focus) // a single-line field opens its edit
-	ctx.EndEdit(true)
-
-	num := NewNode("number")
-	root.Add(num)
-	ctx.FocusNode(num)
-	require.Same(t, num, ctx.Focus) // a number field opens its edit
-	ctx.EndEdit(true)
-
-	sl := NewNode("slider")
-	root.Add(sl)
-	ctx.FocusNode(sl)
-	require.Nil(t, ctx.Focus) // a slider does not activate on focus
-
-	ta := NewNode("textarea")
-	root.Add(ta)
-	ctx.FocusNode(ta)
-	require.Same(t, ta, ctx.Focus) // a text area takes the focus
-	ctx.EndEdit(true)
-
-	text.Edit = NewTextEdit(text.Text, false)
-	require.NotNil(t, imeComp(text))
-	num.Edit = NewTextEdit("1", false)
-	require.Nil(t, imeComp(num))
-	sl.Edit = NewTextEdit("0", false)
-	require.Nil(t, imeComp(sl))
-	hot := NewNode("hotkey")
-	hot.Edit = NewTextEdit("A", false)
-	require.Nil(t, imeComp(hot))
-	require.NotNil(t, imeComp(ta)) // the textarea's own composition
-}
-
 func TestKernelRectAndDamageAPI(t *testing.T) {
 	ctx, root := rig()
-	n := NewNode("label")
+	n := NewLabel()
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
 	root.Add(n)
 
@@ -107,28 +40,6 @@ func TestKernelRectAndDamageAPI(t *testing.T) {
 	ctx.DirtyRect(R(1, 2, 3, 4))
 	require.Len(t, ctx.Dirty, 1)
 	require.Equal(t, R(1, 2, 3, 4), ctx.Dirty[0])
-}
-
-func TestBeginEditAndEditKey(t *testing.T) {
-	ctx, root := rig()
-	a := NewNode("text")
-	a.Text = "one"
-	root.Add(a)
-	b := NewNode("text")
-	b.Text = "two"
-	root.Add(b)
-
-	BeginEdit(a, a.Text, true)
-	require.Same(t, a, ctx.Focus)
-	require.NotNil(t, a.Edit)
-
-	EditNext(a, 1) // Tab: the next editable field activates
-	require.Same(t, b, ctx.Focus)
-	require.NotNil(t, b.Edit)
-
-	require.Equal(t, 1, EditKey(b, &InputEvent{Keysym: "Return"}))
-	require.Nil(t, ctx.Focus)
-	require.Nil(t, b.Edit)
 }
 
 func TestMenuSpecCopyAndNewMenu(t *testing.T) {
@@ -147,7 +58,7 @@ func TestMenuSpecCopyAndNewMenu(t *testing.T) {
 func rig() (*Context, *Node) {
 	SetScale(1)
 	MeasureReset()
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}

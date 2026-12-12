@@ -169,7 +169,7 @@ func panelBodyMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return panelBo
 func panelBodyArrange(rd *kit.Renderer, n *kit.Node)            { panelBodyLayout(rd, n, true) }
 
 func panelInit(n *kit.Node) {
-	body := kit.NewNodeOfClass(panelBodyClass)
+	body := kit.NewNode(panelBodyClass)
 	body.Padding = kit.IRound(0.4 * float32(kit.Unit())) // style->panelspace: 8 px
 	n.Body = body
 	n.Add(body)
@@ -589,55 +589,26 @@ func panelDrawTree(rd *kit.Renderer, n *kit.Node) {
 	rd.ClipPop()
 }
 
-// panelBodyBehaviour is the panel body: a column with the panel spacing.
-type panelBodyBehaviour struct{}
-
-func (panelBodyBehaviour) ClassName() string { return "column" }
-func (panelBodyBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return panelBodyMeasure(rd, n)
-}
-func (panelBodyBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { panelBodyArrange(rd, n) }
-
-// panelBehaviour is the panel class.
-type panelBehaviour struct{}
-
-func (panelBehaviour) ClassName() string { return "panel" }
-func (panelBehaviour) A11yDo(n *kit.Node, item, action int) int {
-	return a11yPanelDo(n, item, action)
-}
-func (panelBehaviour) Init(n *kit.Node) { panelInit(n) }
-func (panelBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return panelMeasure(rd, n)
-}
-func (panelBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { panelArrange(rd, n) }
-func (panelBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { panelDraw(rd, n) }
-func (panelBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) {
-	panelDrawTree(rd, n)
-}
-func (panelBehaviour) Hit(n *kit.Node, x, y int) *kit.Node { return panelHit(n, x, y) }
-func (panelBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return panelPress(n, e)
-}
-func (panelBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
-	return panelDrag(n, e)
-}
-func (panelBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
-	return panelRelease(n, e)
-}
-func (panelBehaviour) Cancel(n *kit.Node)                     { panelCancel(n) }
-func (panelBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return panelKey(n, e) }
-func (panelBehaviour) CursorAt(n *kit.Node, x, y int) int {
-	return panelCursorAt(n, x, y)
-}
-
 func init() {
 	// the panel body is built by pointer only; C keeps it out of g_classes
-	panelBodyClass = kit.NewClass(panelBodyBehaviour{}, kit.ClassMeta{Name: "column"}) // a column by design
-	panelClass = kit.NewClass(panelBehaviour{}, kit.ClassMeta{
+	panelBodyClass = &kit.Class{Name: "column", Measure: panelBodyMeasure, Arrange: panelBodyArrange} // a column by design
+	panelClass = &kit.Class{
 		Name: "panel", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsCollapsible,
 		DragGroup: kit.DragGroupPanel, DragCursor: kit.CursorMove,
-	})
-	kit.RegisterClass(panelClass)
+		A11yDo:   a11yPanelDo,
+		Init:     panelInit,
+		Measure:  panelMeasure,
+		Arrange:  panelArrange,
+		Draw:     panelDraw,
+		DrawTree: panelDrawTree,
+		Hit:      panelHit,
+		Press:    panelPress,
+		Drag:     panelDrag,
+		Release:  panelRelease,
+		Cancel:   panelCancel,
+		Key:      panelKey,
+		CursorAt: panelCursorAt,
+	}
 }
 
 var panelClass *kit.Class

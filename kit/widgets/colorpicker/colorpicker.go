@@ -12,6 +12,10 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 // -- color conversions (math_color.c) ----------------------------------
@@ -265,14 +269,14 @@ func pickerFree(n *kit.Node) {
 // -- picker construction and part lookup -------------------------------
 
 func pickerChild(picker *kit.Node, cls *kit.Class) *kit.Node {
-	c := kit.NewNodeOfClass(cls)
+	c := kit.NewNode(cls)
 	picker.Add(c)
 	return c
 }
 
 // newColorPicker is bk_picker_new.
 func newColorPicker(swatch *kit.Node) *kit.Node {
-	n := kit.NewNodeOfClass(colorPickerClass)
+	n := kit.NewNode(colorPickerClass)
 	p := &colorPickerData{}
 	p.place.Reset()
 	p.swatch = swatch
@@ -289,23 +293,23 @@ func newColorPicker(swatch *kit.Node) *kit.Node {
 	}
 	p.area.Ext = n
 	p.strip.Ext = n
-	p.tabs = pickerChild(n, kit.ClassFind("enum"))
+	p.tabs = pickerChild(n, menus.EnumClass())
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
 	p.tabs.OnChange = func(tabs *kit.Node) { pickerTabsChanged(tabs, n) }
 	for i := 0; i < 3; i++ {
-		p.sl[i] = pickerChild(n, kit.ClassFind("slider"))
+		p.sl[i] = pickerChild(n, number.SliderClass())
 		p.sl[i].Step = 0.01
 		p.sl[i].OnChange = func(sl *kit.Node) { pickerSliderChanged(sl, n) }
 	}
-	p.alphaSl = pickerChild(n, kit.ClassFind("slider"))
+	p.alphaSl = pickerChild(n, number.SliderClass())
 	p.alphaSl.Label = "A"
 	p.alphaSl.Step = 0.01
 	p.alphaSl.OnChange = func(sl *kit.Node) { pickerAlphaChanged(sl, n) }
-	p.hex = pickerChild(n, kit.ClassFind("text"))
+	p.hex = pickerChild(n, text.TextClass())
 	p.hex.Label = "Hex"
 	p.hex.OnChange = func(hex *kit.Node) { pickerHexChanged(hex, n) }
-	p.dropper = pickerChild(n, kit.ClassFind("button"))
+	p.dropper = pickerChild(n, controls.ButtonClass())
 	p.dropper.Icon = kit.IconsLookup("EYEDROPPER")
 	p.dropper.Desc = "Sample a color from the window"
 	p.dropper.OnClick = func(button *kit.Node) { pickerDropperClicked(button, n) }
@@ -519,71 +523,33 @@ func eyedropperPress(n *kit.Node, e *kit.InputEvent) int {
 }
 
 func eyedropperStart(ctx *kit.Context, pick func(data *kit.Node, rgb [3]float32), data *kit.Node) {
-	n := kit.NewNodeOfClass(eyedropperClass)
+	n := kit.NewNode(eyedropperClass)
 	n.Ext = &eyedropperData{pick: pick, data: data}
 	ctx.BeginModal(n)
 }
 
 // -- classes ------------------------------------------------------------
 
-var (
-	colorPickerClass *kit.Class
-	hsvCircleClass   *kit.Class
-	hsvSquareClass   *kit.Class
-	hueStripClass    *kit.Class
-	valueStripClass  *kit.Class
-	eyedropperClass  *kit.Class
-)
-
-// colorPartBehaviour is the shared behaviour of the picker's interactive
-// parts: they differ only in name and draw.
-type colorPartBehaviour struct {
-	name string
-	draw func(*kit.Renderer, *kit.Node)
-}
-
-func (b colorPartBehaviour) ClassName() string                      { return b.name }
-func (b colorPartBehaviour) Draw(rd *kit.Renderer, n *kit.Node)     { b.draw(rd, n) }
-func (colorPartBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return partPress(n, e) }
-func (colorPartBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int  { return partDrag(n, e) }
-func (colorPartBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return partWheel(n, e) }
-
 func partClass(name string, draw func(*kit.Renderer, *kit.Node)) *kit.Class {
-	return kit.NewClass(colorPartBehaviour{name: name, draw: draw},
-		kit.ClassMeta{Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair})
+	return &kit.Class{
+		Name: name, Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair,
+		Draw:  func(rd *kit.Renderer, n *kit.Node) { draw(rd, n) },
+		Press: partPress, Drag: partDrag, Wheel: partWheel,
+	}
 }
 
-// colorPickerBehaviour is the picker popup class.
-type colorPickerBehaviour struct{}
-
-func (colorPickerBehaviour) ClassName() string { return "picker" }
-func (colorPickerBehaviour) Free(n *kit.Node)  { pickerFree(n) }
-func (colorPickerBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerMeasure(rd, n)
+var colorPickerClass = &kit.Class{
+	Name: "picker", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags,
+	Free: pickerFree, Measure: pickerMeasure, Arrange: pickerArrange, Draw: pickerDraw,
 }
-func (colorPickerBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { pickerArrange(rd, n) }
-func (colorPickerBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { pickerDraw(rd, n) }
+var eyedropperClass = &kit.Class{Name: "eyedropper", Cursor: kit.CursorCrosshair, Press: eyedropperPress}
 
-// eyedropperBehaviour is the modal eyedropper class.
-type eyedropperBehaviour struct{}
-
-func (eyedropperBehaviour) ClassName() string                        { return "eyedropper" }
-func (eyedropperBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return eyedropperPress(n, e) }
+var hsvCircleClass, hsvSquareClass, hueStripClass, valueStripClass *kit.Class
 
 func init() {
 	kit.ColorPickerOpener = NewColorPicker
-	colorPickerClass = kit.NewClass(colorPickerBehaviour{}, kit.ClassMeta{
-		A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags,
-	})
-	kit.RegisterClass(colorPickerClass)
 	hsvCircleClass = partClass("hsv_circle", hsvCircleDraw)
-	kit.RegisterClass(hsvCircleClass)
 	hsvSquareClass = partClass("hsv_square", hsvSquareDraw)
-	kit.RegisterClass(hsvSquareClass)
 	hueStripClass = partClass("hue_strip", hueStripDraw)
-	kit.RegisterClass(hueStripClass)
 	valueStripClass = partClass("value_strip", valueStripDraw)
-	kit.RegisterClass(valueStripClass)
-	eyedropperClass = kit.NewClass(eyedropperBehaviour{}, kit.ClassMeta{Cursor: kit.CursorCrosshair})
-	kit.RegisterClass(eyedropperClass)
 }

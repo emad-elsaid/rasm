@@ -3,12 +3,8 @@
 Every context can render without a display. That is how the project tests
 widgets, input and pixels.
 
-Production `kit` and `ui` packages never import widget plugins. Test packages
-wire the standard set with a blank import:
-
-```go
-import _ "github.com/emad-elsaid/bui-go/builtin"
-```
+Production `kit` imports no widget plugin. Tests import the widget packages
+they construct, like any other code.
 
 ## Render a frame
 
@@ -87,7 +83,7 @@ kit.SetScale(1)
 kit.MeasureReset()
 ```
 
-Global state (the theme default, scale, fonts, the class registry) is
+Global state (the theme default, scale, fonts) is
 process-wide. Tests that change it should restore it, or run in separate
 processes with `go test -count=1`. A context's own theme is per context.
 

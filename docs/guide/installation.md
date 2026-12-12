@@ -14,17 +14,16 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the facade, the standard widget set and the host bundle:
+Then import the facade and the host bundle:
 
 ```go
 import (
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 ```
 
-`builtin` registers the widget plugins; `kit/host` installs the platform window
+`kit/host` installs the platform window
 factory. Applications that only render headlessly can omit `kit/host` and use
 `kit.NewHeadlessSurface` when they need a surface.
 

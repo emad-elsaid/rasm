@@ -6,8 +6,6 @@ package media
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-func init() { kit.RegisterClass(imageClass) }
-
 // imageMeasure is image_measure: the source's size, else one unit.
 func imageMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if w, h, ok := kit.NodeImageSize(n); ok {
@@ -22,13 +20,6 @@ func imageDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.DrawNodeImageFit(n, n.ImageFit, n.ImageFrame, box, kit.AlphaOr(n, 1, 0.5))
 }
 
-// imageBehaviour is the image class.
-type imageBehaviour struct{}
-
-func (imageBehaviour) ClassName() string { return "image" }
-func (imageBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return imageMeasure(rd, n)
+var imageClass = &kit.Class{
+	Name: "image", A11yRole: kit.RoleImage, Measure: imageMeasure, Draw: imageDraw,
 }
-func (imageBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { imageDraw(rd, n) }
-
-var imageClass = kit.NewClass(imageBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage})

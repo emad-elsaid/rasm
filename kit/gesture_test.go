@@ -10,20 +10,19 @@ import (
 
 func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	r := drawRig(200, 150)
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
 	got := float32(0)
-	cls := NewClassFromFuncs(&Funcs{Name: "gesture-node", Flags: ClsInteractive,
+	cls := &Class{Name: "gesture-node", Flags: ClsInteractive,
 		Gesture: func(n *Node, e *InputEvent, kind int, amount float32) int {
 			if kind == GestureMagnify {
 				got = amount
 			}
 			return 1
-		}})
-	RegisterClass(cls)
-	n := NewNode("gesture-node")
+		}}
+	n := NewNode(cls)
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)
 	_ = r
@@ -38,7 +37,7 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 }
 
 func TestGestureRawEvent(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150

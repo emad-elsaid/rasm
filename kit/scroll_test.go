@@ -9,27 +9,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// wrapProbe is test content taller than it looks once squeezed under fullW.
-type wrapProbe struct {
-	fullW       int
-	fitH, wrapH int
-}
-
-func (wrapProbe) ClassName() string { return "scroll-wrap-probe" }
-
-func (w wrapProbe) Measure(rd *Renderer, n *Node) (int, int) {
-	h := w.fitH
-	if n.W < w.fullW {
-		h = w.wrapH
-	}
-	return max(n.W, w.fullW), h
-}
-
+// newWrapProbe builds content taller than it looks once squeezed under fullW.
 func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Node, *Node) {
 	t.Helper()
-	sc := NewNode("scroll")
+	sc := NewScroll()
 	sc.HeightUnits = float32(h) / float32(Unit())
-	kid := NewNodeOfClass(NewClass(wrapProbe{fullW, fitH, wrapH}, ClassMeta{Name: "scroll-wrap-probe"}))
+	kid := NewNode(&Class{Name: "scroll-wrap-probe", Measure: func(rd *Renderer, n *Node) (int, int) {
+		h := fitH
+		if n.W < fullW {
+			h = wrapH
+		}
+		return max(n.W, fullW), h
+	}})
 	kid.Flags |= NFEvents // makes Hit return the child itself
 	sc.Add(kid)
 	return sc, kid
@@ -186,9 +177,9 @@ func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 }
 
 func TestScrollView(t *testing.T) {
-	sc := NewNode("scroll")
+	sc := NewScroll()
 	require.NotNil(t, sc)
-	content := NewNode("scroll") // a tall page: a nested scroll measures 15 units
+	content := NewScroll() // a tall page: a nested scroll measures 15 units
 	content.Rows = 15
 	sc.Add(content)
 	sc.Rows = 5
@@ -213,7 +204,7 @@ func TestScrollView(t *testing.T) {
 }
 
 func TestScrollbarFractions(t *testing.T) {
-	sb := NewNode("scrollbar")
+	sb := NewScrollbar()
 	require.NotNil(t, sb)
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
 	sb.Value, sb.Factor = 0.25, 0.5
@@ -252,7 +243,7 @@ func TestScrollbarFractions(t *testing.T) {
 }
 
 func TestScrollbarMovetoClampsSpan(t *testing.T) {
-	sb := NewNode("scrollbar")
+	sb := NewScrollbar()
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0
 	var got float64

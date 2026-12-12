@@ -12,15 +12,13 @@ kit         node tree, layout, input, drawing, window factory
 ui/core     shared options, events, motion, App, containers
   ↑
 ui/*        widgets, views, editors, nodes, menus, screens, media
-  ↑
-builtin     the standard widget bundle
 ```
 
 Application composition adds two independent bundles:
 
 ```
 application
-  ├─ builtin ───────────> kit/widgets/*
+  ├─ kit/widgets/* (the ones it constructs)
   ├─ kit/host ──────────> kit/host/selection
   │           └─────────> x11 | wayland | wasm
   └─ ui ──> ui/core ──> kit ──> gpu ──> core
@@ -28,8 +26,8 @@ application
 ```
 
 `ui` is a compatibility bundle over `ui/core` and the `ui/*` packages.
-`builtin` and `kit/host` are wiring points, not layers. Production `kit` and
-`ui` packages import zero widget plugins; `ui/core` imports `kit/host` for
+`kit/host` is a wiring point, not a layer. Production `kit` imports no widget
+plugin; `ui` packages import the plugins they build; `ui/core` imports `kit/host` for
 `App`, while `kit` itself imports no platform host. The platform-free
 `kit/host/selection` package holds the host and renderer policy shared by the
 bundles and the platform hosts.
@@ -49,7 +47,7 @@ bundles and the platform hosts.
   `Tabs`, `SideTabs`, `Sidebar`, `ScrollView`.
 
 Every constructor builds a `*kit.Node` through `core.NewNode`, which applies
-`Opts` and resolves the class from the selected registry.
+`Opts`.
 
 ### The root `ui` bundle
 
@@ -81,38 +79,31 @@ Leaf widgets are separate packages under `kit/widgets/*`:
 | `kit/widgets/colorpicker` | colour picker popup, eyedropper, `swatch` |
 | `kit/widgets/media` | `image`, `video` |
 
-Plugins import only the kernel, never each other. A plugin that builds children by class name (`filebrowser`, `colorpicker`) finds them in the registry, so the binary must import `builtin` or the providing plugins.
+Leaf plugins import only the kernel. Composite widgets import the lower-level plugins they build: `filebrowser` imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports `controls`, `text`, `number` and `menus`. The graph is acyclic; Go rejects cycles.
 
-`builtin` imports all of them for its registration side effects:
+An application imports exactly the widget packages it constructs:
 
 ```go
 import (
-	_ "github.com/emad-elsaid/bui-go/builtin"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 ```
 
-Containers, panels, menus, screens, lists, trees, grids, the file browser and
-the editors stay in the kernel by design. They are structural: the kernel and
-each other build them directly, so moving them out would turn the kernel inside
-out without making it more extensible.
+Containers, lists, trees, grids and the node editor remain in the kernel or
+in `kit/widgets/*` packages that composites import directly.
 
 ### The production boundary
 
-The rule is one-way and absolute:
+The rule is one-way:
 
-- No package under `kit` imports `kit/widgets/*`.
-- Production `kit`, `ui` and `ui/core` import zero widget plugins.
-- `builtin` is the only package that imports the standard set.
-- Applications, demos and `_test` packages are the wiring point: import
-  `builtin` once, or import selected plugin packages directly.
-- Inside `kit`, a widget behavior is found by capability or class name, never
-  by a pointer to a leaf class. `kit/widgets/*` may import `kit`; nothing under
-  `kit` may import them.
-
-Tests rely on the same rule. `kit/testwidgets_test.go` blank-imports `builtin`
-for the whole `kit` test binary, so a package that is clean in production can
-still render every widget in tests.
+- The `kit` kernel package imports no `kit/widgets/*` package.
+- `ui` and `ui/core` import the plugins they build.
+- Applications, demos and `_test` packages import the plugin packages they
+  construct.
+- Inside `kit`, a widget behavior is found by capability, never by a pointer
+  to a leaf class. `kit/widgets/*` may import `kit` and each other (acyclic); the
+  kernel may not import them.
 
 ## Kernel API
 
@@ -125,57 +116,35 @@ names a leaf class.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
 - **Containers** — `ColumnClass`, `PanelClass`, `SeparatorClass`.
-- **Hooks** — the capability interfaces in `kit/behaviour.go` (`Measurer`,
-  `Arranger`, `Drawer`, `DrawTreer`, `Presser`, `Dragger`, `Releaser`, `Keyer`,
-  `Wheeler`, `ImeOwner`, `SelectionDeleter`, and so on). A class implements only
-  the hooks it needs.
+- **Callbacks** — optional function fields on `kit.Class` (`Measure`, `Arrange`,
+  `Draw`, `DrawTree`, `Press`, `Drag`, `Release`, `Key`, `Wheel`, `Ime`,
+  `DeleteSelection`, and so on). A class sets only the ones it needs; a nil
+  field means the class does not implement it.
 
-`kit.NewClass(behavior, kit.ClassMeta{...})` caches those interface assertions
-once. Missing hooks stay cheap `Class.CanX()` checks. `kit.Funcs` and
-`kit.NewClassFromFuncs` are the dynamic adapter for tests and bindings.
+`kit.Class` is one struct: metadata (`Name`, `Overhang`, `Flags`, `Caps`,
+`A11yRole`, `Cursor`, `DragCursor`, `AnimTime`, `DragGroup`) plus those callback
+fields. `kit.Node` is the instance (state and children); `kit.NewNode(cls)`
+builds it and calls `cls.Init` when set.
 
 ### Capabilities
 
-`ClassMeta.Caps` is a `kit.Capability` bit set that tells the kernel what role a
+`Class.Caps` is a `kit.Capability` bit set that tells the kernel what role a
 class plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
 `CapCanvas`, `CapSplit` and `CapColumn`. Everything else is an optional
-behaviour interface (`PopupPicker`, `RowTexter`, `EventForwarder`, ...) or a
-class flag (`ClsCollapsible`, `ClsUnclamped`).
+callback (`PopupPick`, `RowText`, `ForwardEvent`, ...) or a class flag (`ClsCollapsible`, `ClsUnclamped`).
 
-Class hooks and capability bits answer different questions: `Caps` is what the
-kernel must know before a node exists; the hooks are what the class does. A
+Callbacks and capability bits answer different questions: `Caps` is what the
+kernel must know before a node exists; the callbacks are what the class does. A
 class with `CapTextInput`, for example, opens an edit on focus; one with
 `CapPopupOwner` opens a popup.
 
-### Registries
+### Typed constructors
 
-The class table is a thread-safe `kit.Registry`:
-
-```go
-reg := kit.NewRegistry()
-reg.Register(kit.NewClass(dot{}, kit.ClassMeta{Name: "plugin-dot"}))
-n := reg.NewNode("plugin-dot")
-```
-
-- `Register` replaces a class with the same name.
-- `Class` looks one up; `NewNode` constructs it.
-- `Len` reports the count, `Clone` copies the table.
-- `Use` runs a `kit.Plugin` (`Register(*Registry)`).
-- `kit.DefaultRegistry()` is the process default behind `kit.RegisterClass`,
-  `kit.ClassFind` and `kit.NewNode`.
-
-Per-app tables thread through the facade:
-
-- `kit.NewContextWithRegistry(root, reg)` and `Context.Registry`.
-- `ui.AppOpts.Registry` and `App.Registry`.
-- `ui.Opts.Registry` on every constructor and composite child.
-
-A nil registry means `kit.DefaultRegistry()`. Replacing a class affects only
-nodes built afterwards. A registry missing a class makes `core.NewNode` panic
-with `ui: class "..." missing from registry: import
-github.com/emad-elsaid/bui-go/builtin or register the plugin`; clone the default
-registry for partial replacements.
+There is no runtime class table. Each class is a package-level value with an
+exported `*kit.Class` and a typed constructor (`kit.NewColumn()`,
+`controls.NewButton()`, ...) that calls `kit.NewNode`. `Class.Name` and
+`Node.Type()` are metadata only, never used for lookup.
 
 ## Host factory
 
@@ -263,20 +232,19 @@ walks the attach plan; a forced renderer is tried alone. See
 
 ## Adding a widget plugin
 
-1. Create `kit/widgets/<name>` with a stateless type implementing
-   `kit.Behaviour` plus the hooks it needs.
-2. Build a `kit.Class` with `kit.NewClass` and set `ClassMeta.Caps` for any
-   kernel role, plus `A11yRole` when the widget is not decoration.
-3. Register it from `init` with `kit.RegisterClass`, using a name that does not
-   collide with the kernel's classes.
-4. If it belongs to the standard set, add the blank import to `builtin`.
-   Otherwise have the application import the plugin directly.
-5. Keep `kit` and `ui` free of the import. Add the same blank import to the
-   test package that renders it.
+1. Create `kit/widgets/<name>` with a package-level `&kit.Class{...}` literal
+   whose callback fields (`Measure`, `Draw`, ...) are the hooks it needs.
+2. Set `Caps` for any kernel role, plus `A11yRole` when the widget is not
+   decoration.
+3. Export the `Class` value and `New<Name>()`, which returns
+   `kit.NewNode(<Name>)`. There is no `init` and no registration.
+4. Have the application import the package it constructs; if `ui` should expose
+   it, import the package from the `ui` constructor.
+5. Keep `kit` free of the import.
 6. Add a headless test (pixels, input) and, if it draws, a golden frame.
 
-`ui/widgets/badge` is a worked example: it imports `ui/core` and `kit`, registers
-the `badge` class, and exports `badge.Register(reg)` for custom registries. See
+`ui/widgets/badge` is a worked example: it imports `ui/core` and `kit` and
+defines the `badge` class and its constructor. See
 [Widget Plugins](/guide/plugins).
 
 ## Adding a host

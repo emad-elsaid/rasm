@@ -14,7 +14,7 @@ import (
 
 func textareaRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	ta := kit.NewNode("textarea")
+	ta := NewTextarea()
 	require.NotNil(t, ta)
 	ctx := kit.NewContext(ta)
 	ctx.WinW, ctx.WinH = w, h
@@ -193,7 +193,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	TextareaSee(ta, TextareaCaret(ta))
 	require.Equal(t, taData(ta).nlines-vis, taData(ta).scroll)
 
-	first, visible, total := textareaBehaviour{}.View(ta, 0)
+	first, visible, total := textareaView(ta, 0)
 	require.Equal(t, taData(ta).nlines-vis, first)
 	require.Equal(t, vis, visible)
 	require.Equal(t, taData(ta).nlines, total)
@@ -217,7 +217,7 @@ func TestTextareaWrapping(t *testing.T) {
 	for i := 1; i < len(tf.lines); i++ {
 		require.Greater(t, tf.lines[i], tf.lines[i-1])
 	}
-	_, _, total := textareaBehaviour{}.View(ta, 0)
+	_, _, total := textareaView(ta, 0)
 	require.Equal(t, tf.nlines, total)
 }
 

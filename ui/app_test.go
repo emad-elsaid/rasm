@@ -155,14 +155,6 @@ func TestAppWindowThroughHostWindow(t *testing.T) {
 	require.True(t, host == app.Window, "App.Window is the open window")
 }
 
-func TestAppRegistry(t *testing.T) {
-	reg := kit.DefaultRegistry().Clone()
-	app := NewApp("Registry", [2]int{320, 240}, AppOpts{Registry: reg})
-	defer app.Close()
-	require.Same(t, reg, app.Registry)
-	require.Same(t, reg, app.Ctx.Registry)
-}
-
 func TestAppPickerAndA11y(t *testing.T) {
 	picked := ""
 	picker := kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {

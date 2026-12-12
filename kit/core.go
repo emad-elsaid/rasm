@@ -270,8 +270,8 @@ const (
 	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
-// NewNodeOfClass is bk_node_new_cls.
-func NewNodeOfClass(cls *Class) *Node {
+// NewNode is bk_node_new_cls.
+func NewNode(cls *Class) *Node {
 	n := &Node{
 		Class:     cls,
 		A11yID:    NewA11yID(),
@@ -289,14 +289,11 @@ func NewNodeOfClass(cls *Class) *Node {
 		Split:     0.4,
 	}
 	n.Color[3] = 1
-	if cls.CanInit() {
+	if cls.Init != nil {
 		cls.Init(n)
 	}
 	return n
 }
-
-// NewNode is BK_node_new: by type name, nil when unknown.
-func NewNode(typ string) *Node { return defaultRegistry.NewNode(typ) }
 
 // Type is BK_node_type.
 func (n *Node) Type() string { return n.Class.Name }

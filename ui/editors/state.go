@@ -43,5 +43,3 @@ func (s *leafState) merge(o *leafState) {
 		s.curveChannels = o.curveChannels
 	}
 }
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }

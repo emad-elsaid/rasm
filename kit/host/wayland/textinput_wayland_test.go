@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -107,7 +107,7 @@ func TestImeProtocolCancel(t *testing.T) {
 }
 
 func TestImeCursorRect(t *testing.T) {
-	win := &Window{rscale: 1, ctx: kit.NewContext(kit.NewNode("column"))}
+	win := &Window{rscale: 1, ctx: kit.NewContext(kit.NewColumn())}
 	d := &textInputDriver{}
 	st := kit.ImeState{CaretX: 10, CaretY: 8, CaretW: 2, CaretH: 16}
 	require.Equal(t, [4]int32{10, 8, 2, 16}, d.cursorRect(win, st))
@@ -137,13 +137,13 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	return nil
 }
 
-func imeTestWindow(t *testing.T, text string) (*Window, *kit.Node) {
+func imeTestWindow(t *testing.T, content string) (*Window, *kit.Node) {
 	t.Helper()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-	n := kit.NewNode("text")
-	n.Text = text
+	n := text.NewText()
+	n.Text = content
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
 	ctx.Configure(200, 100)
@@ -165,7 +165,7 @@ func TestTextInputDriverEnableDisable(t *testing.T) {
 	d.sync(win)
 	require.Len(t, req.kind, 4, "an unchanged field sends nothing")
 
-	other := kit.NewNode("text")
+	other := text.NewText()
 	other.Text = "x"
 	win.ctx.Root.Add(other)
 	win.ctx.Configure(200, 100)
@@ -201,7 +201,7 @@ func TestTextInputDriverKeyboardLeaveEndsComposition(t *testing.T) {
 func TestWaylandTextInputLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewNode("column"))
+	ctx := kit.NewContext(kit.NewColumn())
 	win, err := NewWindow("bui-go ime test", ctx, 64, 64)
 	require.NoError(t, err)
 	defer win.Free()
@@ -268,7 +268,7 @@ func tiDelete(before, after uint32) []byte {
 // type-asserted it and panicked).
 func TestTextInputDispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
-	win := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true, surface: &wl.Surface{}}
+	win := &Window{ctx: kit.NewContext(kit.NewColumn()), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
 	h.windows = []*Window{win}
 	d := &textInputDriver{ti: &textInputProxy{h: h}}

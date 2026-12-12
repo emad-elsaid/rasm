@@ -5,7 +5,8 @@ package screen
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 )
 
 import (
@@ -22,14 +23,14 @@ func regionSetup(t *testing.T) {
 
 func TestSidebarCategoriesAndActive(t *testing.T) {
 	regionSetup(t)
-	s := kit.NewNode("sidebar")
+	s := NewSidebar()
 	for _, spec := range []struct {
 		cat    string
 		pinned bool
 	}{
 		{"Item", false}, {"Tool", false}, {"Item", false}, {"View", true},
 	} {
-		p := kit.NewNode("panel")
+		p := panel.NewPanel()
 		p.Category = spec.cat
 		if spec.pinned {
 			p.Flags |= kit.NFPinned
@@ -54,9 +55,9 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 
 func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 	regionSetup(t)
-	s := kit.NewNode("sidebar")
-	s.Add(kit.NewNode("panel"))
-	s.Add(kit.NewNode("panel"))
+	s := NewSidebar()
+	s.Add(panel.NewPanel())
+	s.Add(panel.NewPanel())
 	s.Kids[1].Category = ""
 	require.Len(t, sidebarCategories(s), 1)
 	require.Zero(t, sidebarTabsW(s))
@@ -72,9 +73,9 @@ func mustTabRects(n *kit.Node) []kit.Rect {
 
 func TestSidebarTabRects(t *testing.T) {
 	regionSetup(t)
-	s := kit.NewNode("sidebar")
+	s := NewSidebar()
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := kit.NewNode("panel")
+		p := panel.NewPanel()
 		p.Category = c
 		s.Add(p)
 	}
@@ -105,13 +106,13 @@ func TestSidebarTabRects(t *testing.T) {
 
 func TestSidebarPressAndWheel(t *testing.T) {
 	regionSetup(t)
-	s := kit.NewNode("sidebar")
+	s := NewSidebar()
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := kit.NewNode("panel")
+		p := panel.NewPanel()
 		p.Category = c
 		s.Add(p)
 	}
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Add(s)
 	ctx := kit.NewContext(root)
 	s.X, s.Y, s.W, s.H = 0, 0, 200, 300
@@ -143,12 +144,12 @@ func TestSidebarPressAndWheel(t *testing.T) {
 
 func TestAreaHeaderLayout(t *testing.T) {
 	regionSetup(t)
-	h := kit.NewNode("areaheader")
-	b1 := kit.NewNode("button")
+	h := NewAreaheader()
+	b1 := controls.NewButton()
 	b1.Text = "View"
-	b2 := kit.NewNode("button")
+	b2 := controls.NewButton()
 	b2.Text = "Options"
-	sp := kit.NewNode("separator")
+	sp := kit.NewSeparator()
 	sp.Weight = 1
 	h.Add(b1)
 	h.Add(sp)

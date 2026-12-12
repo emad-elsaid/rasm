@@ -27,7 +27,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func leafRig(t *testing.T) (*kit.Context, *kit.Node, *gpu.Raster) {
 	t.Helper()
 	r := drawRig(240, 120)
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 240, 120
 	root.X, root.Y, root.W, root.H = 0, 0, 240, 120
@@ -36,7 +36,7 @@ func leafRig(t *testing.T) (*kit.Context, *kit.Node, *gpu.Raster) {
 
 func TestButtonClick(t *testing.T) {
 	ctx, root, _ := leafRig(t)
-	b := kit.NewNode("button")
+	b := NewButton()
 	b.Text = "Run"
 	root.Add(b)
 	ctx.Layout()
@@ -62,13 +62,13 @@ func TestButtonClick(t *testing.T) {
 }
 
 func TestButtonMeasure(t *testing.T) {
-	b := kit.NewNode("button")
+	b := NewButton()
 	b.Text = "Hi"
 	w, h := kit.Natural(b, testRD)
 	require.Equal(t, kit.Unit(), h)
 	require.GreaterOrEqual(t, w, 3*kit.Unit())
 
-	empty := kit.NewNode("button")
+	empty := NewButton()
 	w, _ = kit.Natural(empty, testRD)
 	require.Equal(t, kit.Unit(), w)
 }
@@ -77,7 +77,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
 	ctx, root, _ := leafRig(t)
-	cb := kit.NewNode("checkbox")
+	cb := NewCheckbox()
 	cb.Label = "Option"
 	root.Add(cb)
 	ctx.Layout()
@@ -117,7 +117,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 
 func TestToggleDrawsSelection(t *testing.T) {
 	ctx, root, _ := leafRig(t)
-	tg := kit.NewNode("toggle")
+	tg := NewToggle()
 	tg.Label = "Bold"
 	tg.Value = 1
 	root.Add(tg)
@@ -132,7 +132,7 @@ func TestToggleDrawsSelection(t *testing.T) {
 }
 
 func TestDecoratorMeasure(t *testing.T) {
-	d := kit.NewNode("decorator")
+	d := NewDecorator()
 	w, h := kit.Natural(d, testRD)
 	require.Equal(t, kit.Unit(), w)
 	require.Equal(t, kit.Unit(), h)
@@ -141,7 +141,7 @@ func TestDecoratorMeasure(t *testing.T) {
 func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(text string) []uint32 {
-		n := kit.NewNode("button")
+		n := NewButton()
 		n.Text = text
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		kit.SetNodeImageSource(n, "/nonexistent/button.png", kit.FitContain)
@@ -154,7 +154,7 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 
 func TestRadioSelection(t *testing.T) {
 	kit.SetScale(1)
-	r := kit.NewNode("radio")
+	r := NewRadio()
 	r.Label = "Pick"
 	w, h := kit.Natural(r, testRD)
 	require.Equal(t, kit.Unit()+int(testRD.TextWidth(r.Label, false))+kit.Pad(), w)

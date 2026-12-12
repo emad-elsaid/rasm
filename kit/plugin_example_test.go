@@ -1,4 +1,4 @@
-// An external package adds a widget through the registry alone.
+// An external package adds a widget with typed constructors alone.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit_test
@@ -12,28 +12,22 @@ import (
 )
 
 // dot fills its rect red; it lives outside kit and uses only exported APIs.
-type dot struct{}
-
-func (dot) ClassName() string { return "plugin-dot" }
-
-func (dot) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return 40, 24 }
-
-func (dot) Draw(rd *kit.Renderer, n *kit.Node) {
-	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
+var dotClass = &kit.Class{
+	Name:    "plugin-dot",
+	Measure: func(rd *kit.Renderer, n *kit.Node) (int, int) { return 40, 24 },
+	Draw: func(rd *kit.Renderer, n *kit.Node) {
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
+	},
 }
 
+func newDot() *kit.Node { return kit.NewNode(dotClass) }
+
 func TestExternalPluginWidget(t *testing.T) {
-	reg := kit.NewRegistry()
-	reg.Register(kit.NewClass(dot{}, kit.ClassMeta{Name: "plugin-dot"}))
-
-	require.Nil(t, kit.ClassFind("plugin-dot"), "local registry stays isolated")
-	require.Nil(t, kit.NewNode("plugin-dot"))
-
-	n := reg.NewNode("plugin-dot")
+	n := newDot()
 	require.NotNil(t, n)
 	require.Equal(t, "plugin-dot", n.Type())
 
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Add(n)
 	ctx := kit.NewContext(root)
 	defer ctx.Free()

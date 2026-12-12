@@ -127,7 +127,7 @@ func (s *bounceState) step(w, h float32) {
 
 func (d *demo) customPage() *kit.Node {
 	state := newBounceState()
-	bounce := kit.NewNode("custom")
+	bounce := kit.NewCustom()
 	ok := kit.CustomSet(bounce, &kit.CustomClass{
 		NaturalW: 600, NaturalH: 150,
 		Frame: func(data any, n *kit.Node) {

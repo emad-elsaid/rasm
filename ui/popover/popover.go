@@ -8,10 +8,7 @@ package popover
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
 )
@@ -25,7 +22,7 @@ type PopoverOpts struct {
 // Popover is a button that opens a panel of components: Blender's
 // popover. Children go into its body, as Python's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
-	n := newNode(o.Opts, "popover")
+	n := menus.NewPopover()
 	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
@@ -42,7 +39,7 @@ func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 
 // PopoverBody is the node that holds a popover's children.
 func PopoverBody(popover *kit.Node) *kit.Node {
-	if popover == nil || popover.Type() != "popover" || len(popover.Kids) == 0 {
+	if popover == nil || !kit.SameClass(popover, menus.PopoverClass()) || len(popover.Kids) == 0 {
 		return nil
 	}
 	return popover.Kids[0]

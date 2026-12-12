@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
 	"github.com/stretchr/testify/require"
@@ -65,10 +65,10 @@ func TestPrimarySetWithoutManager(t *testing.T) {
 }
 
 func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-	n := kit.NewNode("text")
+	n := text.NewText()
 	n.Text = "ab"
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20

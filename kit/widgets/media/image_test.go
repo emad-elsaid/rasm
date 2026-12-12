@@ -47,7 +47,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestImageClassMeasure(t *testing.T) {
-	n := kit.NewNode("image")
+	n := NewImage()
 	kit.SetNodeImBuf(n, imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 	w, h := n.Class.Measure(testRD, n)
 	require.Equal(t, 4, w)
@@ -59,7 +59,7 @@ func TestImageNodeDrawsSource(t *testing.T) {
 	defer kit.ImageExit()
 	kit.SetImageBudget(1 << 20)
 	path := writeCachePNG(t, 2, 2)
-	n := kit.NewNode("image")
+	n := NewImage()
 	require.NotNil(t, n)
 	kit.SetNodeImageSource(n, path, kit.FitFill)
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2

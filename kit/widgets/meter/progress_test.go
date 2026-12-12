@@ -11,7 +11,7 @@ import (
 
 func TestProgressDrawsBar(t *testing.T) {
 	r := drawRig(120, 20)
-	p := kit.NewNode("progress")
+	p := NewProgress()
 	p.Factor = 0.5
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
 	p.Class.Draw(testRD, p)

@@ -12,7 +12,7 @@ import (
 
 func TestNewWindowWithoutFactory(t *testing.T) {
 	require.False(t, Supported())
-	win, err := NewWindow("test", NewContext(NewNode("column")), 32, 32)
+	win, err := NewWindow("test", NewContext(NewColumn()), 32, 32)
 	require.ErrorIs(t, err, ErrNoHost)
 	require.Nil(t, win)
 }
@@ -30,7 +30,7 @@ func TestSetWindowFactory(t *testing.T) {
 		return nil, ErrNoHost
 	})
 	require.True(t, Supported())
-	win, err := NewWindow("title", NewContext(NewNode("column")), 20, 10)
+	win, err := NewWindow("title", NewContext(NewColumn()), 20, 10)
 	require.ErrorIs(t, err, ErrNoHost)
 	require.Nil(t, win)
 
@@ -40,6 +40,6 @@ func TestSetWindowFactory(t *testing.T) {
 	SetWindowFactory(func(string, *Context, int, int) (HostWindow, error) {
 		return nil, errors.New("boom")
 	})
-	_, err = NewWindow("title", NewContext(NewNode("column")), 20, 10)
+	_, err = NewWindow("title", NewContext(NewColumn()), 20, 10)
 	require.ErrorContains(t, err, "boom")
 }

@@ -961,7 +961,10 @@ func collectContextItems(n *Node) []MenuItem {
 		}
 		return nil
 	}
-	items := n.Class.ContextItems(n)
+	var items []MenuItem
+	if n.Class.ContextItems != nil {
+		items = n.Class.ContextItems(n)
+	}
 	if len(items) > maxContextItems {
 		items = items[:maxContextItems]
 	}

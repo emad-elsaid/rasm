@@ -53,10 +53,8 @@ func pickerPopoverPanelFree(n *kit.Node) {
 	n.Ext = nil
 }
 
-var pickerPopoverPanelClass *kit.Class
-
 func pickerPopoverPanelNew(owner, body *kit.Node) *kit.Node {
-	p := kit.NewNodeOfClass(pickerPopoverPanelClass)
+	p := kit.NewNode(pickerPopoverPanelClass)
 	d := &pickerPopoverPanelData{owner: owner, body: body}
 	d.place.Reset()
 	p.Ext = d
@@ -65,26 +63,12 @@ func pickerPopoverPanelNew(owner, body *kit.Node) *kit.Node {
 	return p
 }
 
-// pickerPopoverPanelBehaviour is the popover panel class.
-type pickerPopoverPanelBehaviour struct{}
-
-func (pickerPopoverPanelBehaviour) ClassName() string { return "popover_panel" }
-func (pickerPopoverPanelBehaviour) Free(n *kit.Node)  { pickerPopoverPanelFree(n) }
-func (pickerPopoverPanelBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerPopoverPanelMeasure(rd, n)
-}
-func (pickerPopoverPanelBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) {
-	pickerPopoverPanelArrange(rd, n)
-}
-func (pickerPopoverPanelBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { pickerPopoverPanelDraw(rd, n) }
-func (pickerPopoverPanelBehaviour) Hit(n *kit.Node, x, y int) *kit.Node {
-	return pickerPopoverPanelHit(n, x, y)
-}
-
-func init() {
-	pickerPopoverPanelClass = kit.NewClass(pickerPopoverPanelBehaviour{}, kit.ClassMeta{
-		Name: "popover_panel", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup,
-		Caps: kit.CapBorrowedBody,
-	})
-	kit.RegisterClass(pickerPopoverPanelClass)
+var pickerPopoverPanelClass = &kit.Class{
+	Name: "popover_panel", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup,
+	Caps:    kit.CapBorrowedBody,
+	Free:    pickerPopoverPanelFree,
+	Measure: pickerPopoverPanelMeasure,
+	Arrange: pickerPopoverPanelArrange,
+	Draw:    pickerPopoverPanelDraw,
+	Hit:     pickerPopoverPanelHit,
 }

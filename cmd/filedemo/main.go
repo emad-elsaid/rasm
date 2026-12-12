@@ -17,11 +17,11 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -38,12 +38,12 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func findType(n *kit.Node, typ string) *kit.Node {
-	if n.Type() == typ {
+func findType(n *kit.Node, cls *kit.Class) *kit.Node {
+	if kit.SameClass(n, cls) {
 		return n
 	}
 	for _, k := range n.Kids {
-		if found := findType(k, typ); found != nil {
+		if found := findType(k, cls); found != nil {
 			return found
 		}
 	}
@@ -124,7 +124,7 @@ func main() {
 		}
 	}
 
-	fb := kit.NewNode("filebrowser")
+	fb := filebrowser.NewFilebrowser()
 	if fb == nil {
 		log.Fatal("filebrowser class not registered")
 	}
@@ -143,7 +143,7 @@ func main() {
 	win.Show()
 	win.RenderNow()
 
-	list := findType(fb, "filelist")
+	list := findType(fb, filebrowser.FilelistClass())
 	if list == nil {
 		log.Fatal("filelist part not found")
 	}
@@ -219,7 +219,7 @@ func main() {
 	// text ink: path field, size column, date column and the side panels
 	pathNode := (*kit.Node)(nil)
 	for _, k := range fb.Kids {
-		if k.Type() == "text" && k.Desc == "Directory path" {
+		if kit.SameClass(k, text.TextClass()) && k.Desc == "Directory path" {
 			pathNode = k
 		}
 	}

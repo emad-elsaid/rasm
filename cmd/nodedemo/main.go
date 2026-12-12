@@ -11,7 +11,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -55,7 +54,7 @@ func colorBytes(c [4]float32) [4]uint8 {
 }
 
 func graphNode(title string, color string, x, y float32, items []string) *kit.Node {
-	n := kit.NewNode("graphnode")
+	n := nodeedit.NewGraphNode()
 	n.Label = title
 	n.Color = hexColor(color)
 	n.Items.V = append([]string(nil), items...)
@@ -83,7 +82,7 @@ func main() {
 	flag.Parse()
 
 	const winW, winH = 900, 620
-	editor := kit.NewNode("nodeeditor")
+	editor := nodeedit.NewNodeEditor()
 	ctx := kit.NewContext(editor)
 	kit.SetAnimations(false)
 

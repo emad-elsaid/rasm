@@ -16,7 +16,7 @@ func mustMeasureW(t *testing.T, n *kit.Node) int {
 }
 
 func TestVideoNode(t *testing.T) {
-	n := kit.NewNode("video")
+	n := NewVideo()
 	require.NotNil(t, n)
 	require.Equal(t, kit.RoleVideo, n.Class.A11yRole)
 
@@ -34,7 +34,7 @@ func TestVideoNode(t *testing.T) {
 
 func TestVideoNodeControls(t *testing.T) {
 	r := drawRig(220, 120)
-	n := kit.NewNode("video")
+	n := NewVideo()
 	n.X, n.Y, n.W, n.H = 0, 0, 220, 120
 	v := kit.NewVideo("movie.mp4")
 	kit.VideoSetControls(v, true)
@@ -62,7 +62,7 @@ func TestVideoPosterFallback(t *testing.T) {
 	path := writeCachePNG(t, 8, 6)
 	v := kit.NewVideo("movie.mp4")
 	kit.VideoSetPoster(v, path)
-	n := kit.NewNode("video")
+	n := NewVideo()
 	kit.SetNodeVideo(n, v, kit.FitFill)
 
 	w, h, ok := kit.NodeImageSize(n)

@@ -834,18 +834,11 @@ func modalFree(tool *kit.Node) {
 
 var screenModalClass *kit.Class
 
-// screenModalBehaviour is the modal operator tool class.
-type screenModalBehaviour struct{}
-
-func (screenModalBehaviour) ClassName() string                       { return "screen_modal" }
-func (screenModalBehaviour) Free(n *kit.Node)                        { modalFree(n) }
-func (screenModalBehaviour) Move(n *kit.Node, e *kit.InputEvent) int { return modalMove(n, e) }
-func (screenModalBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return modalPress(n, e)
-}
-
 func init() {
-	screenModalClass = kit.NewClass(screenModalBehaviour{}, kit.ClassMeta{Cursor: kit.CursorCrosshair})
+	screenModalClass = &kit.Class{
+		Name: "screen_modal", Cursor: kit.CursorCrosshair,
+		Free: modalFree, Move: modalMove, Press: modalPress,
+	}
 }
 
 func screenModalBegin(screenNode *kit.Node, op int) {
@@ -853,7 +846,7 @@ func screenModalBegin(screenNode *kit.Node, op int) {
 	if ctx == nil {
 		return
 	}
-	tool := kit.NewNodeOfClass(screenModalClass)
+	tool := kit.NewNode(screenModalClass)
 	tool.Ext = screenNode
 	screenDataOf(screenNode).op = op
 	screenDataOf(screenNode).jd.modal = true

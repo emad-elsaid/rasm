@@ -9,9 +9,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/a11y"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +22,7 @@ func drawRig(w, h int) *gpu.Raster {
 
 func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
@@ -34,7 +32,7 @@ func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 func popoverPad() int { return 2 * kit.IRound(0.2*float32(kit.Unit())) }
 
 func TestDropdownMeasureAndDraw(t *testing.T) {
-	dd := kit.NewNode("dropdown")
+	dd := NewDropdown()
 	dd.Items.V = []string{"Alpha", "Beta"}
 	dd.ItemIcons = []int{0, kit.IconsLookup("CHECKMARK")}
 	dd.Label = "Mode"
@@ -44,7 +42,7 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	require.InDelta(t, expected, w, 1)
 	require.Equal(t, kit.Unit(), h)
 
-	iconOnly := kit.NewNode("dropdown")
+	iconOnly := NewDropdown()
 	iconOnly.Flags |= kit.NFIconOnly
 	iconOnly.Items.V = []string{"A"}
 	w, h = kit.Natural(iconOnly, testRD)
@@ -77,7 +75,7 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 
 func TestDropdownPressOpensMenu(t *testing.T) {
 	ctx, root := pickerRig(t)
-	dd := kit.NewNode("dropdown")
+	dd := NewDropdown()
 	dd.Items.V = []string{"One", "Two"}
 	dd.ItemIcons = []int{0, 7}
 	dd.Label = "Mode"
@@ -112,7 +110,7 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 
 func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	ctx, root := pickerRig(t)
-	e := kit.NewNode("enum")
+	e := NewEnum()
 	e.Items.V = []string{"Low", "Mid", "High"}
 	root.Add(e)
 	ctx.Layout()
@@ -148,7 +146,7 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	require.Equal(t, -1, e.Hot)
 
 	// vertical layout stacks under the label
-	ev := kit.NewNode("enum")
+	ev := NewEnum()
 	ev.Flags |= kit.NFVertical
 	ev.Label = "Mode"
 	ev.Items.V = []string{"A", "B"}
@@ -159,7 +157,7 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 
 func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	ctx, root := pickerRig(t)
-	p := kit.NewNode("popover")
+	p := NewPopover()
 	p.Text = "Options"
 	require.Len(t, p.Kids, 1, "init adds the body column")
 	body := p.Kids[0]
@@ -209,7 +207,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 
 func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := kit.NewNode("menubutton")
+	mb := NewMenubutton()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
@@ -261,9 +259,9 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 
 func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx, root := pickerRig(t)
-	bar := kit.NewNode("menubar")
+	bar := NewMenubar()
 	root.Add(bar)
-	a, b := kit.NewNode("menubutton"), kit.NewNode("menubutton")
+	a, b := NewMenubutton(), NewMenubutton()
 	a.Text, b.Text = "File", "Edit"
 	bar.Add(a)
 	bar.Add(b)
@@ -272,7 +270,7 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx.Layout()
 
 	// an open menu owned by the first button
-	pop := kit.NewNodeOfClass(kit.NewClassFromFuncs(&kit.Funcs{Flags: kit.ClsPopup}))
+	pop := kit.NewNode(&kit.Class{Flags: kit.ClsPopup})
 	ctx.OpenPopup(pop, a, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
@@ -288,11 +286,11 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 
 func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	ctx, root := pickerRig(t)
-	bar := kit.NewNode("menubar")
+	bar := NewMenubar()
 	root.Add(bar)
-	file, edit := kit.NewNode("menubutton"), kit.NewNode("menubutton")
+	file, edit := NewMenubutton(), NewMenubutton()
 	file.Text, edit.Text = "File", "Edit"
-	right := kit.NewNode("button")
+	right := controls.NewButton()
 	right.Text = "Go"
 	bar.Add(file)
 	bar.Add(edit)
@@ -320,7 +318,7 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
-	en := kit.NewNode("enum")
+	en := NewEnum()
 	en.Items.V = []string{"One", "Two", "Three"}
 	en.Flags |= kit.NFVertical
 	en.Value = 2
@@ -334,7 +332,7 @@ func TestEnumVerticalMeasureAndPress(t *testing.T) {
 
 func TestMenubuttonKeyOpens(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := kit.NewNode("menubutton")
+	mb := NewMenubutton()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
@@ -350,10 +348,10 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 	ctx, root := pickerRig(t)
 	ctx.WinW, ctx.WinH = 200, 120
 	_ = root
-	pop := kit.NewNode("popover")
+	pop := NewPopover()
 	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
-	body := kit.NewNode("column")
-	body.Add(kit.NewNode("label"))
+	body := kit.NewColumn()
+	body.Add(kit.NewLabel())
 	pop.Add(body)
 	root.Add(pop)
 	ctx.Layout()
@@ -371,7 +369,7 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -380,7 +378,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 
 func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	ctx, root := a11yRig()
-	enum := kit.NewNode("enum")
+	enum := NewEnum()
 	enum.Items.V = []string{"Low", "Mid", "High"}
 	enum.Value = 1
 	enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
@@ -415,4 +413,24 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	high := a11yByName(t, nodes, "High")
 	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: high.ID, Action: kit.A11yClick}))
 	require.Equal(t, 2.0, enum.Value)
+}
+
+func TestPopoverBodySurvivesClose(t *testing.T) {
+	ctx, root := pickerRig(t)
+	pop := NewPopover()
+	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+	body := kit.NewColumn()
+	keep := kit.NewLabel()
+	keep.Text = "survives"
+	body.Add(keep)
+	pop.Add(body)
+	root.Add(pop)
+	ctx.Layout()
+	require.Equal(t, 1, pop.Class.Press(pop, &kit.InputEvent{Inside: true}))
+	require.Equal(t, 1, ctx.PopupCount())
+
+	ctx.ClosePopups()
+	require.Zero(t, ctx.PopupCount())
+	require.Same(t, pop, body.Parent)
+	require.Contains(t, body.Kids, keep)
 }

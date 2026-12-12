@@ -8,6 +8,7 @@ package wayland
 import (
 	"errors"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"os"
 	"strings"
 	"syscall"
@@ -219,10 +220,10 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	s := &zcScene{root: root}
 	for range 3 {
-		b := kit.NewNode("button")
+		b := controls.NewButton()
 		root.Add(b)
 		s.btns = append(s.btns, b)
 	}
@@ -418,7 +419,7 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 	t.Run("software unaffected", func(t *testing.T) {
 		liveHost(t)
 		t.Setenv(gpuEnv, "software")
-		win, err := NewWindow("sw", kit.NewContext(kit.NewNode("column")), 64, 64)
+		win, err := NewWindow("sw", kit.NewContext(kit.NewColumn()), 64, 64)
 		require.NoError(t, err)
 		defer win.Free()
 		win.Show()

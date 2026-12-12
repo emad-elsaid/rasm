@@ -10,6 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	text "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"io/fs"
 	"os"
 	"strings"
@@ -283,13 +287,13 @@ func fbKeymap(f *fileBrowser, e *kit.InputEvent) int {
 // -- building the parts ------------------------------------------------
 
 func fbPart(parent *kit.Node, cls *kit.Class) *kit.Node {
-	c := kit.NewNodeOfClass(cls)
+	c := kit.NewNode(cls)
 	parent.Add(c)
 	return c
 }
 
 func fbButton(f *fileBrowser, icon, text, tip string, cb func(*kit.Node)) *kit.Node {
-	b := fbPart(f.self, kit.ClassFind("button"))
+	b := fbPart(f.self, controls.ButtonClass())
 	if icon != "" {
 		b.Icon = kit.IconsLookup(icon)
 	}
@@ -312,15 +316,15 @@ func fbBuildHeader(f *fileBrowser) {
 	f.bParent = fbButton(f, "FILE_PARENT", "", "Move to parent directory", func(*kit.Node) { fbGoParent(f) })
 	f.bRefresh = fbButton(f, "FILE_REFRESH", "", "Refresh the file list", func(*kit.Node) { fbRefresh(f) })
 	f.bNewDir = fbButton(f, "NEWFOLDER", "", "Create a new folder", func(*kit.Node) { fbNewFolder(f) })
-	f.path = fbField(f, kit.ClassFind("text"), "Directory path", func(n *kit.Node) {
+	f.path = fbField(f, text.TextClass(), "Directory path", func(n *kit.Node) {
 		fbNavigate(f, n.Text, true) // file_directory_enter_handle
 	})
-	f.searchF = fbField(f, kit.ClassFind("search"), "", func(n *kit.Node) {
+	f.searchF = fbField(f, text.SearchClass(), "", func(n *kit.Node) {
 		fbSearchSet(f, n.Text)
 	})
 	f.searchF.Placeholder = "Filter"
 	f.searchF.Flags |= kit.NFLive
-	f.bHidden = fbField(f, kit.ClassFind("toggle"), "Show hidden dot files (Ctrl+H)", func(*kit.Node) {
+	f.bHidden = fbField(f, controls.ToggleClass(), "Show hidden dot files (Ctrl+H)", func(*kit.Node) {
 		fbFilterSort(f)
 	})
 	f.bHidden.Icon = kit.IconsLookup("HIDE_ON")
@@ -334,7 +338,7 @@ func fbBuildSide(f *fileBrowser) {
 	f.side.Padding = int(fbMargin * float32(kit.Unit()))
 	f.side.Spacing = int(0.2 * float32(kit.Unit()))
 	for c := 0; c < FBCatNum; c++ {
-		pn := fbPart(f.side, kit.ClassFind("panel"))
+		pn := fbPart(f.side, panel.PanelClass())
 		pn.Text = fbCategoryTitles[c]
 		f.panels[c] = pn
 		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), pn.Body)
@@ -342,7 +346,7 @@ func fbBuildSide(f *fileBrowser) {
 }
 
 func fbBuildExec(f *fileBrowser) {
-	f.fname = fbField(f, kit.ClassFind("text"), "File name", func(n *kit.Node) {
+	f.fname = fbField(f, text.TextClass(), "File name", func(n *kit.Node) {
 		// file_filename_enter_handle: a folder name (or path) goes there
 		if n.Text != "" {
 			p := fbPathResolve(f.dir, n.Text)
@@ -354,7 +358,7 @@ func fbBuildExec(f *fileBrowser) {
 		}
 		fbUpdateExec(f)
 	})
-	f.filterDD = fbField(f, kit.ClassFind("dropdown"), "", func(*kit.Node) { fbFilterSort(f) })
+	f.filterDD = fbField(f, menus.DropdownClass(), "", func(*kit.Node) { fbFilterSort(f) })
 	f.bCancel = fbButton(f, "", "Cancel", "", func(*kit.Node) { fbFinish(f, FBStateCancelled) })
 	f.bExec = fbButton(f, "", "", "", func(*kit.Node) { fbExecute(f) })
 	f.bExec.Flags |= kit.NFActiveDefault // row.active_default_set(true)
@@ -1027,43 +1031,10 @@ func fbActivate(f *fileBrowser) {
 
 func fbKey(n *kit.Node, e *kit.InputEvent) int { return fbKeymap(fileBrowserOf(n), e) }
 
-// fbFileBrowserBehaviour is the file browser class.
-type fbFileBrowserBehaviour struct{}
-
-func (fbFileBrowserBehaviour) ClassName() string { return "filebrowser" }
-func (fbFileBrowserBehaviour) Init(n *kit.Node)  { fbInit(n) }
-func (fbFileBrowserBehaviour) Free(n *kit.Node)  { fbFree(n) }
-func (fbFileBrowserBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return fbMeasure(rd, n)
-}
-func (fbFileBrowserBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)  { fbArrange(rd, n) }
-func (fbFileBrowserBehaviour) Draw(rd *kit.Renderer, n *kit.Node)     { fbDraw(rd, n) }
-func (fbFileBrowserBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return fbKey(n, e) }
-func (fbFileBrowserBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return fbSetNum(n, key, v)
-}
-func (fbFileBrowserBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return fbGetNum(n, key)
-}
-func (fbFileBrowserBehaviour) SetStr(n *kit.Node, key, v string) bool { return fbSetStr(n, key, v) }
-func (fbFileBrowserBehaviour) GetStr(n *kit.Node, key string) (string, bool) {
-	return fbGetStr(n, key)
-}
-func (fbFileBrowserBehaviour) SetStrs(n *kit.Node, key string, v []string) bool {
-	return fbSetStrs(n, key, v)
-}
-func (fbFileBrowserBehaviour) GetStrs(n *kit.Node, key string) ([]string, bool) {
-	return fbGetStrs(n, key)
-}
-
-var fbFileBrowserClass = kit.NewClass(fbFileBrowserBehaviour{}, kit.ClassMeta{
+var fbFileBrowserClass = &kit.Class{
 	Name: "filebrowser", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive,
-})
-
-func init() {
-	kit.RegisterClass(fbFileBrowserClass)
-	kit.RegisterClass(fbListClass)
-	kit.RegisterClass(fbPlacesClass)
+	Init: fbInit, Free: fbFree, Measure: fbMeasure, Arrange: fbArrange, Draw: fbDraw, Key: fbKey,
+	SetNum: fbSetNum, GetNum: fbGetNum, SetStr: fbSetStr, GetStr: fbGetStr, SetStrs: fbSetStrs, GetStrs: fbGetStrs,
 }
 
 // -- the blocking dialog (WM_event_add_fileselect as a temp window) ----
@@ -1079,7 +1050,7 @@ func FileDialog(title string, mode kit.FBMode, dir, file string, filters []strin
 	if !kit.Supported() {
 		return nil, -1, kit.ErrNoHost
 	}
-	fb := kit.NewNode("filebrowser")
+	fb := NewFilebrowser()
 	if fb == nil {
 		return nil, -1, kit.ErrNoHost
 	}

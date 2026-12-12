@@ -8,6 +8,7 @@ package wayland
 import (
 	"encoding/binary"
 	"errors"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"testing"
 	"time"
 
@@ -145,8 +146,8 @@ func TestWaylandVulkanLive(t *testing.T) {
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
 
-	root := kit.NewNode("column")
-	child := kit.NewNode("button")
+	root := kit.NewColumn()
+	child := controls.NewButton()
 	child.Text = "VK"
 	root.Add(child)
 	ctx := kit.NewContext(root)

@@ -59,7 +59,7 @@ func SetPropNum(n *Node, key string, v float64) bool {
 }
 
 func setNum(n *Node, key string, v float64) bool {
-	if n.Class.SetNum(n, key, v) {
+	if n.Class.SetNum != nil && n.Class.SetNum(n, key, v) {
 		return true
 	}
 	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
@@ -96,8 +96,7 @@ func setNum(n *Node, key string, v float64) bool {
 	}
 	switch key {
 	case "value":
-		switch n.Type() { // BK_set_num: "value" is the active index for these
-		case "tabs", "sidetabs", "sidebar":
+		if n.Has(CapCurrent) { // BK_set_num: "value" is the active index for these
 			n.Current = int(v)
 			Relayout(n)
 			Invalidate(n)
@@ -235,8 +234,10 @@ func GetPropNum(n *Node, key string) float64 {
 	if key == "" {
 		return 0
 	}
-	if v, ok := n.Class.GetNum(n, key); ok {
-		return v
+	if n.Class.GetNum != nil {
+		if v, ok := n.Class.GetNum(n, key); ok {
+			return v
+		}
 	}
 	if v, ok := regionGetNum(n, key); ok {
 		return v
@@ -256,8 +257,7 @@ func GetPropNum(n *Node, key string) float64 {
 	}
 	switch key {
 	case "value":
-		switch n.Type() { // BK_get_num: tabs/sidetabs/sidebar keep it in current
-		case "tabs", "sidetabs", "sidebar":
+		if n.Has(CapCurrent) { // BK_get_num: tabs/sidetabs/sidebar keep it in current
 			return float64(n.Current)
 		}
 		return n.Value
@@ -314,7 +314,7 @@ func SetPropStr(n *Node, key, v string) bool {
 }
 
 func setStr(n *Node, key, v string) bool {
-	if n.Class.SetStr(n, key, v) {
+	if n.Class.SetStr != nil && n.Class.SetStr(n, key, v) {
 		return true
 	}
 	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
@@ -327,7 +327,7 @@ func setStr(n *Node, key, v string) bool {
 		Invalidate(n)
 		return true
 	case "value":
-		if n.Class.Has(CapMultilineInput) {
+		if n.Class.Has(CapMultilineInput) && n.Class.SetStr != nil {
 			return n.Class.SetStr(n, "value", v)
 		}
 		// string-valued nodes
@@ -392,8 +392,10 @@ func setStr(n *Node, key, v string) bool {
 
 // GetPropStr is BK_get_str.
 func GetPropStr(n *Node, key string) (string, bool) {
-	if v, ok := n.Class.GetStr(n, key); ok {
-		return v, true
+	if n.Class.GetStr != nil {
+		if v, ok := n.Class.GetStr(n, key); ok {
+			return v, true
+		}
 	}
 	if v, ok := regionGetStr(n, key); ok {
 		return v, true
@@ -402,7 +404,7 @@ func GetPropStr(n *Node, key string) (string, bool) {
 	case "text", "title":
 		return n.Text, true
 	case "value":
-		if n.Class.Has(CapMultilineInput) {
+		if n.Class.Has(CapMultilineInput) && n.Class.GetStr != nil {
 			return n.Class.GetStr(n, "value")
 		}
 		return n.Text, true
@@ -482,7 +484,7 @@ func GetPropColor(n *Node, key string) ([4]float32, bool) {
 // C does before set_strs.
 func SetPropStrs(n *Node, key string, v []string) bool {
 	stale(n)
-	if n.Class.SetStrs(n, key, v) {
+	if n.Class.SetStrs != nil && n.Class.SetStrs(n, key, v) {
 		return true
 	}
 	switch key {
@@ -514,7 +516,9 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 		for i, name := range v {
 			n.ItemIcons[i] = IconsLookup(name)
 		}
-		n.Class.IconsChanged(n) // a tree derives (off, on) pairs per toggle column
+		if n.Class.IconsChanged != nil {
+			n.Class.IconsChanged(n)
+		} // a tree derives (off, on) pairs per toggle column
 		Relayout(n)
 		Invalidate(n)
 		return true

@@ -224,68 +224,41 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// boolBehaviour is the shared boolean value hooks.
-type boolBehaviour struct{}
+func decoratorContextItems(n *kit.Node) []kit.MenuItem { return nil }
 
-func (boolBehaviour) Press(n *kit.Node, e *kit.InputEvent) int   { return boolPress(n, e) }
-func (boolBehaviour) Release(n *kit.Node, e *kit.InputEvent) int { return boolRelease(n, e) }
-func (boolBehaviour) ToText(n *kit.Node) (string, bool)          { return boolToText(n) }
-func (boolBehaviour) FromText(n *kit.Node, s string) bool        { return boolFromText(n, s) }
-func (boolBehaviour) Step(n *kit.Node, dir int)                  { boolStep(n, dir) }
-func (boolBehaviour) Reset(n *kit.Node)                          { boolReset(n) }
-func (boolBehaviour) Activate(n *kit.Node)                       { boolToggle(n) }
+var buttonClass *kit.Class
 
-// buttonBehaviour is the button class.
-type buttonBehaviour struct{}
-
-func (buttonBehaviour) ClassName() string { return "button" }
-func (buttonBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return buttonMeasure(rd, n)
-}
-func (buttonBehaviour) Draw(rd *kit.Renderer, n *kit.Node)         { buttonDraw(rd, n) }
-func (buttonBehaviour) Press(n *kit.Node, e *kit.InputEvent) int   { return buttonPress(n, e) }
-func (buttonBehaviour) Release(n *kit.Node, e *kit.InputEvent) int { return buttonRelease(n, e) }
-func (buttonBehaviour) Key(n *kit.Node, e *kit.InputEvent) int     { return buttonKey(n, e) }
-
-// checkboxBehaviour is the checkbox class.
-type checkboxBehaviour struct{ boolBehaviour }
-
-func (checkboxBehaviour) ClassName() string { return "checkbox" }
-func (checkboxBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return checkboxMeasure(rd, n)
-}
-func (checkboxBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { checkboxDraw(rd, n) }
-
-// toggleBehaviour is the toggle class.
-type toggleBehaviour struct{ boolBehaviour }
-
-func (toggleBehaviour) ClassName() string { return "toggle" }
-func (toggleBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return buttonMeasure(rd, n)
-}
-func (toggleBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { toggleDraw(rd, n) }
-
-// decoratorBehaviour is the decorator class.
-type decoratorBehaviour struct{ boolBehaviour }
-
-func (decoratorBehaviour) ClassName() string { return "decorator" }
-func (decoratorBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return decoratorMeasure(rd, n)
-}
-func (decoratorBehaviour) Draw(rd *kit.Renderer, n *kit.Node)      { decoratorDraw(rd, n) }
-func (decoratorBehaviour) ContextItems(n *kit.Node) []kit.MenuItem { return nil }
-
-var (
-	buttonClass = kit.NewClass(buttonBehaviour{}, kit.ClassMeta{
+func init() {
+	buttonClass = &kit.Class{
 		Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-	})
-	checkboxClass = kit.NewClass(checkboxBehaviour{}, kit.ClassMeta{
-		Name: "checkbox", A11yRole: kit.RoleCheckbox, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,
-	})
-	toggleClass = kit.NewClass(toggleBehaviour{}, kit.ClassMeta{
-		Name: "toggle", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,
-	})
-	decoratorClass = kit.NewClass(decoratorBehaviour{}, kit.ClassMeta{
-		Name: "decorator", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,
-	})
-)
+		Measure: buttonMeasure, Draw: buttonDraw,
+		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
+	}
+}
+
+var boolClass = kit.Class{
+	Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,
+	Press: boolPress, Release: boolRelease, ToText: boolToText, FromText: boolFromText,
+	Step: boolStep, Reset: boolReset, Activate: boolToggle,
+}
+
+var checkboxClass = func() *kit.Class {
+	c := boolClass
+	c.Name, c.A11yRole = "checkbox", kit.RoleCheckbox
+	c.Measure, c.Draw = checkboxMeasure, checkboxDraw
+	return &c
+}()
+
+var toggleClass = func() *kit.Class {
+	c := boolClass
+	c.Name, c.A11yRole = "toggle", kit.RoleButton
+	c.Measure, c.Draw = buttonMeasure, toggleDraw
+	return &c
+}()
+
+var decoratorClass = func() *kit.Class {
+	c := boolClass
+	c.Name, c.A11yRole = "decorator", kit.RoleButton
+	c.Measure, c.Draw, c.ContextItems = decoratorMeasure, decoratorDraw, decoratorContextItems
+	return &c
+}()

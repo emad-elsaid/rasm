@@ -64,6 +64,8 @@ BK-G1 no EGL context-loss mapping or `glGetError` checks, BK-G3 `mediump` in the
 
 ## Resolution status (2026-12-11)
 
+Note: `Behaviour`/`Funcs` mentions below are also superseded by the single `kit.Class` callback table. The class registry, `kit.ClassFind`/`NewNode(name)` and the `builtin` bundle described below were later removed in the typed-binding refactor; widgets are built with typed constructors (`kit.NewColumn()`, `controls.NewButton()`, ...) and composites import the plugins they build.
+
 Done: all P0 and P1 bugs (KB-B4 image decode outside the lock, KB-B6 no-replace rename and KB-B7 delete confirmation included), the shared backend package, the kernel/feature split (`kit/anim`, `kit/theme`, `kit/icons`, `kit/shell`, `kit/a11y`, `gpu/imbuf` and 13 `kit/widgets/*` plugins), feature-named capabilities removed from the kernel, accurate `doc.go` for every package, and `boundaries_test.go` enforcing the layering. Live Wayland and X11 test flakes were root-caused and fixed.
 
 Accepted, not planned:
@@ -825,6 +827,8 @@ None found. The `-wasm` default-true flag in `cmd/docsexamples/main.go:23-40` is
 - Follow-up plan: kernel surface is small (~8 exports: `Invalidate`, `Relayout`, `SettingsNow`, `AnimStart`, `PopupPlace`, `Notify`, `Touch`, `Btoi/Btof`, `FAbs`); order: color_editors, lists, menus, nodeedit, then filelist+filebrowser together (shared `fb*` helpers; move `fspaths.go`/`fsplaces.go` first). Each needs forwarders for 57-128 exported names used by `ui/` and `kit/widgets`, which is the real cost.
 
 ## Wave 3 status
+
+> Superseded: the registry, `builtin`, `kit.ClassFind` and "no plugin imports another" statements in the Wave 3 to Wave 7 notes are historical. The typed-binding refactor removed the registry and `builtin`; composites such as `filebrowser` and `colorpicker` now import the plugins they build.
 
 Step 0 of the feature split: the kernel no longer names menus, lists, file browser, node editor or colour editors, and the exported kernel surface features need is in place. No feature moved yet.
 

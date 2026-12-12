@@ -116,24 +116,14 @@ func fbPlacesKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// fbPlacesBehaviour is the tools-region place list class.
-type fbPlacesBehaviour struct{}
-
-func (fbPlacesBehaviour) ClassName() string { return "fsmenu" }
-func (fbPlacesBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return fbPlacesMeasure(rd, n)
+var fbPlacesClass = &kit.Class{
+	Name: "fsmenu", Flags: kit.ClsInteractive,
+	Measure: fbPlacesMeasure, Draw: fbPlacesDraw, Press: fbPlacesPress, Move: fbPlacesMove, Leave: fbPlacesLeave, Key: fbPlacesKey,
 }
-func (fbPlacesBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { fbPlacesDraw(rd, n) }
-func (fbPlacesBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return fbPlacesPress(n, e) }
-func (fbPlacesBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return fbPlacesMove(n, e) }
-func (fbPlacesBehaviour) Leave(n *kit.Node) int                    { return fbPlacesLeave(n) }
-func (fbPlacesBehaviour) Key(n *kit.Node, e *kit.InputEvent) int   { return fbPlacesKey(n, e) }
-
-var fbPlacesClass = kit.NewClass(fbPlacesBehaviour{}, kit.ClassMeta{Name: "fsmenu", Flags: kit.ClsInteractive})
 
 // fbPlacesViewNew creates one list per category, in the panels' bodies.
 func fbPlacesViewNew(f *fileBrowser, cat FBCategory, parent *kit.Node) *kit.Node {
-	n := kit.NewNodeOfClass(fbPlacesClass)
+	n := kit.NewNode(fbPlacesClass)
 	n.Ext = &fbPlacesView{f: f, cat: cat}
 	n.Hot = -1
 	parent.Add(n)

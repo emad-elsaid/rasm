@@ -76,14 +76,14 @@ state machine for hosts that add a decoder later.
 
 ## Tests are order-dependent
 
-Scale, fonts, the global theme default, animations and the class registry are
+Scale, fonts, the global theme default, and animations are
 process-wide. Either restore them in the test or run with a fresh process:
 
 ```bash
 go test -count=1 ./kit
 ```
 
-`go test -count=2` is a useful check for registry or global-state leaks.
+`go test -count=2` is a useful check for global-state leaks.
 
 ## Docs fail to build
 

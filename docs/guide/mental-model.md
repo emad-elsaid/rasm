@@ -11,14 +11,14 @@ ui constructors          kit.Context              kit.HostWindow
 
 ## The node tree
 
-A UI is a tree of `*kit.Node`. Each node has a class name and properties:
+A UI is a tree of `*kit.Node`. Each node has a class and properties:
 
 ```go
-button := kit.NewNode("button")
+button := controls.NewButton()
 button.Text = "Save"
 ```
 
-The `ui` package hides the class names behind constructors:
+The `ui` package hides the typed constructors behind option structs:
 
 ```go
 button := ui.Button("Save", ui.ButtonOpts{OnClick: save})

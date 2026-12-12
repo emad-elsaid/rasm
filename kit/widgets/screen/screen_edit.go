@@ -72,7 +72,7 @@ func screenAreaAttach(screenNode *kit.Node, areaNode *kit.Node, v1, v2, v3, v4 *
 // screenAddarea is screen_addarea + ED_area_data_copy: a new area showing
 // the same editor, which the host fills.
 func screenAddarea(screenNode *kit.Node, src *kit.Node, v1, v2, v3, v4 *scrVert) *kit.Node {
-	newa := kit.NewNodeOfClass(areaClass)
+	newa := kit.NewNode(areaClass)
 	newa.Text = src.Text
 	screenAreaAttach(screenNode, newa, v1, v2, v3, v4)
 	return newa

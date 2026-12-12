@@ -22,15 +22,6 @@ func progressDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-// progressBehaviour is the progress class.
-type progressBehaviour struct{}
-
-func (progressBehaviour) ClassName() string { return "progress" }
-func (progressBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return progressMeasure(rd, n)
-}
-func (progressBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { progressDraw(rd, n) }
-
-func init() {
-	kit.RegisterClass(kit.NewClass(progressBehaviour{}, kit.ClassMeta{Name: "progress", A11yRole: kit.RoleProgress}))
+var progressClass = &kit.Class{
+	Name: "progress", A11yRole: kit.RoleProgress, Measure: progressMeasure, Draw: progressDraw,
 }

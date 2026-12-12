@@ -16,7 +16,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -57,7 +56,7 @@ func main() {
 	kit.SetAnimations(false)
 	kit.SetTheme("dark")
 
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Padding = 14
 	ctx := kit.NewContext(root)
 
@@ -71,7 +70,7 @@ func main() {
         println(msg, i)
     }
 }`
-	ta1 := kit.NewNode("textarea")
+	ta1 := text.NewTextarea()
 	ta1.SetTextValue(code)
 	ta1.SetRows(10)
 	root.Add(ta1)
@@ -83,7 +82,7 @@ func main() {
 	root.Add(demoutil.Label("Focused area: four leading spaces selected"))
 
 	second := "first line\n    selected text\nlast line"
-	ta2 := kit.NewNode("textarea")
+	ta2 := text.NewTextarea()
 	text.TextareaSetText(ta2, second)
 	ta2.SetRows(4)
 	root.Add(ta2)

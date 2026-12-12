@@ -12,8 +12,8 @@ import (
 
 func eventRig() (*Context, *Node) {
 	SetScale(1)
-	root := NewNode("column")
-	n := NewNode("label")
+	root := NewColumn()
+	n := NewLabel()
 	root.Add(n)
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100

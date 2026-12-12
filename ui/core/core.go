@@ -8,8 +8,6 @@
 package core
 
 import (
-	"fmt"
-
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -50,9 +48,6 @@ type Opts struct {
 	Initial    map[string]any
 	Animate    map[string]any
 	Transition map[string]any
-
-	// Registry builds this component's class; nil uses kit.DefaultRegistry.
-	Registry *kit.Registry
 }
 
 // Motion is the metadata Opts stores for a component's motion props.
@@ -102,23 +97,9 @@ type StackOpts struct {
 	Padding int  // inside padding in px
 }
 
-// NewNode constructs a class from o's registry, or the default one.
-func NewNode(o Opts, typ string) *kit.Node {
-	var n *kit.Node
-	if o.Registry != nil {
-		n = o.Registry.NewNode(typ)
-	} else {
-		n = kit.NewNode(typ)
-	}
-	if n == nil {
-		panic(fmt.Sprintf("ui: class %q missing from registry: register the plugin that provides it (kit/widgets/...)", typ))
-	}
-	return n
-}
-
 // NewStack builds one of the stack classes: column, row, split, box, grid.
-func NewStack(typ string, o StackOpts, children []*kit.Node) *kit.Node {
-	n := NewNode(o.Opts, typ)
+func NewStack(make func() *kit.Node, o StackOpts, children []*kit.Node) *kit.Node {
+	n := make()
 	o.Apply(n)
 	if o.Align {
 		n.SetAlign(true)

@@ -32,7 +32,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestNodeImageSetters(t *testing.T) {
-	n := NewNode("label")
+	n := NewLabel()
 	require.NotNil(t, n)
 
 	rgba := []byte{
@@ -161,7 +161,7 @@ func TestImageCacheNotify(t *testing.T) {
 }
 
 func TestContextFreeForgetsImageWaiters(t *testing.T) {
-	ctx := NewContext(NewNode("column"))
+	ctx := NewContext(NewColumn())
 	src := imageSourceGet("nowhere.png")
 	require.NotNil(t, src)
 	src.waiters = map[*Context]imageWaiter{ctx: {rect: Rect{0, 0, 4, 4}}}

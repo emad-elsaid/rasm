@@ -20,7 +20,7 @@ func lum(r *gpu.Raster, x, y int) int {
 
 func TestRampDefaultsAndEvaluate(t *testing.T) {
 	kit.SetScale(1)
-	ramp := kit.NewNode("ramp")
+	ramp := NewRamp()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
 	require.Equal(t, 2, RampCount(ramp))
@@ -66,7 +66,7 @@ func TestRampDefaultsAndEvaluate(t *testing.T) {
 
 func TestRampStopsAndProperties(t *testing.T) {
 	kit.SetScale(1)
-	ramp := kit.NewNode("ramp")
+	ramp := NewRamp()
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
@@ -129,7 +129,7 @@ func TestRampStopsAndProperties(t *testing.T) {
 
 func TestRampInteraction(t *testing.T) {
 	kit.SetScale(1)
-	ramp := kit.NewNode("ramp")
+	ramp := NewRamp()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
 
 	// kit.Ctrl+click adds a stop at the pointer and starts dragging it
@@ -164,7 +164,7 @@ func TestRampInteraction(t *testing.T) {
 
 func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	kit.SetScale(1)
-	curve := kit.NewNode("curve")
+	curve := NewCurve()
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
 	require.InDelta(t, 8, curve.HeightUnits, 0)
@@ -214,7 +214,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 
 func TestCurveInteractionAndHitTests(t *testing.T) {
 	kit.SetScale(1)
-	curve := kit.NewNode("curve")
+	curve := NewCurve()
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 	// a click on the identity curve adds a point there
@@ -253,7 +253,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 
 func TestNormalMappingRoundTrip(t *testing.T) {
 	kit.SetScale(1)
-	n := kit.NewNode("normal")
+	n := NewNormal()
 	require.NotNil(t, n)
 	require.Equal(t, "normal", n.Type())
 	require.InDelta(t, 4, n.HeightUnits, 0)
@@ -297,7 +297,7 @@ func TestNormalMappingRoundTrip(t *testing.T) {
 
 func TestHistogramSet(t *testing.T) {
 	kit.SetScale(1)
-	h := kit.NewNode("histogram")
+	h := NewHistogram()
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 5, h.HeightUnits, 0)
@@ -323,7 +323,7 @@ func TestHistogramSet(t *testing.T) {
 func TestRampDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 120)
-	ramp := kit.NewNode("ramp")
+	ramp := NewRamp()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
 	ramp.Class.Draw(testRD, ramp)
 
@@ -352,7 +352,7 @@ func TestRampDraw(t *testing.T) {
 func TestCurveDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 220)
-	curve := kit.NewNode("curve")
+	curve := NewCurve()
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Class.Draw(testRD, curve)
 
@@ -373,7 +373,7 @@ func TestCurveDraw(t *testing.T) {
 func TestNormalDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(160, 160)
-	n := kit.NewNode("normal")
+	n := NewNormal()
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 	n.Class.Draw(testRD, n)
 
@@ -388,7 +388,7 @@ func TestNormalDraw(t *testing.T) {
 func TestHistogramDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(240, 140)
-	h := kit.NewNode("histogram")
+	h := NewHistogram()
 	h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 	HistogramSet(h, []float32{0, 1, 0.5}, 3, 1)
 	h.Class.Draw(testRD, h)
@@ -403,7 +403,7 @@ func TestHistogramDraw(t *testing.T) {
 
 	// three channels tint the left/middle/right peaks
 	r3 := drawRig(240, 140)
-	h3 := kit.NewNode("histogram")
+	h3 := NewHistogram()
 	h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
 	HistogramSet(h3, []float32{
 		1, 0, 0,
@@ -420,25 +420,25 @@ func TestHistogramDraw(t *testing.T) {
 func TestColorEditorMeasures(t *testing.T) {
 	kit.SetScale(1)
 	u := kit.Unit()
-	ramp := kit.NewNode("ramp")
+	ramp := NewRamp()
 	require.Equal(t, kit.RoleGroup, ramp.Class.A11yRole)
 	w, h := kit.Natural(ramp, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, int(math.Round(1.6*float64(u))), h)
 
-	curve := kit.NewNode("curve")
+	curve := NewCurve()
 	require.Equal(t, kit.RoleGroup, curve.Class.A11yRole)
 	w, h = kit.Natural(curve, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 8*u, h)
 
-	normal := kit.NewNode("normal")
+	normal := NewNormal()
 	require.Equal(t, kit.RoleGroup, normal.Class.A11yRole)
 	w, h = kit.Natural(normal, testRD)
 	require.Equal(t, 4*u, w)
 	require.Equal(t, 4*u, h)
 
-	hist := kit.NewNode("histogram")
+	hist := NewHistogram()
 	require.Equal(t, kit.RoleImage, hist.Class.A11yRole)
 	w, h = kit.Natural(hist, testRD)
 	require.Equal(t, 6*u, w)

@@ -10,8 +10,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-func init() { kit.RegisterClass(videoClass) }
-
 // videoMeasure is video_measure: the source's size, else 300x150.
 func videoMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if w, h, ok := kit.NodeImageSize(n); ok {
@@ -174,26 +172,7 @@ func videoKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// videoBehaviour is the video class.
-type videoBehaviour struct{}
-
-func (videoBehaviour) ClassName() string { return "video" }
-func (videoBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return videoMeasure(rd, n)
+var videoClass = &kit.Class{
+	Name: "video", A11yRole: kit.RoleVideo, Flags: kit.ClsInteractive,
+	Measure: videoMeasure, Draw: videoDraw, Press: videoPress, Drag: videoDrag, Release: videoRelease, Key: videoKey,
 }
-func (videoBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { videoDraw(rd, n) }
-func (videoBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return videoPress(n, e)
-}
-func (videoBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
-	return videoDrag(n, e)
-}
-func (videoBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
-	return videoRelease(n, e)
-}
-func (videoBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return videoKey(n, e) }
-
-var videoClass = kit.NewClass(videoBehaviour{}, kit.ClassMeta{
-	A11yRole: kit.RoleVideo,
-	Flags:    kit.ClsInteractive,
-})

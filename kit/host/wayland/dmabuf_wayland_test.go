@@ -259,7 +259,7 @@ func TestWaylandDmabufDiscoveryLive(t *testing.T) {
 func liveDmabufWindow(t *testing.T) *Window {
 	t.Helper()
 	t.Setenv("BUI_UI_SCALE", "1")
-	win, err := NewWindow("dmabuf test", kit.NewContext(kit.NewNode("column")), 64, 64)
+	win, err := NewWindow("dmabuf test", kit.NewContext(kit.NewColumn()), 64, 64)
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
 	win.Show()

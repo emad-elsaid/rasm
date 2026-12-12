@@ -90,7 +90,7 @@ func taDrawCaretLine(rd *kit.Renderer, n *kit.Node, a, b int, x float32, line *k
 }
 
 // taDraw is ta_draw.
-func (textareaBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
+func textareaDraw(rd *kit.Renderer, n *kit.Node) {
 	t := taSync(rd, n)
 	ctx := n.Ctx()
 	focused := ctx != nil && ctx.Focus == n

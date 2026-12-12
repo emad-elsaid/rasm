@@ -21,18 +21,3 @@ func OnOff(v bool) float64 {
 	}
 	return 0
 }
-
-func FindDescendant(n *kit.Node, typ string) *kit.Node {
-	if n == nil {
-		return nil
-	}
-	for _, c := range n.Kids {
-		if c.Type() == typ {
-			return c
-		}
-		if d := FindDescendant(c, typ); d != nil {
-			return d
-		}
-	}
-	return nil
-}

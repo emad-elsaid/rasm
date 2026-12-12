@@ -38,7 +38,9 @@ func SetMenuItems(n *Node, items []MenuItem) {
 	if n == nil {
 		return
 	}
-	n.Class.SetMenuItems(n, items)
+	if n.Class.SetMenuItems != nil {
+		n.Class.SetMenuItems(n, items)
+	}
 }
 
 // MenuSpecFreeItem frees one item's submenu.

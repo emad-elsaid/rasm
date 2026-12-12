@@ -35,5 +35,3 @@ func (s *leafState) merge(o *leafState) {
 		s.video = o.video
 	}
 }
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }

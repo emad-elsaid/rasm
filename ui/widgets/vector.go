@@ -6,6 +6,7 @@
 package widgets
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"math"
 	"strconv"
 
@@ -89,27 +90,26 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		if i < len(axes) {
 			name = string(axes[i])
 		}
-		fields[i] = numberNode("number", name, v, NumberOpts{
+		fields[i] = numberNode(number.NewNumber, name, v, NumberOpts{
 			Opts: o.Opts, Min: o.Min, Max: o.Max, Step: o.Step,
 			Precision: o.Precision, Integer: o.Integer, Default: o.Default,
 			Suffix: o.Suffix,
 		})
 	}
-	reg := Opts{Registry: o.Registry}
-	block := Column(StackOpts{Opts: reg, Align: true}, fields...)
+	block := Column(StackOpts{Align: true}, fields...)
 	if len(fields) > 0 {
 		linkFields(fields)
 	}
 	children := make([]*kit.Node, 0, 2)
 	if label != "" {
-		children = append(children, Label(label, LabelOpts{Opts: reg}))
+		children = append(children, Label(label, LabelOpts{}))
 	}
 	children = append(children, block)
 	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1))
 	if spacing < 1 {
 		spacing = 1
 	}
-	out := Column(StackOpts{Opts: reg, Spacing: &spacing}, children...)
+	out := Column(StackOpts{Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		read := func(*kit.Node) {

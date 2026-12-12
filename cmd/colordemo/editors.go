@@ -12,7 +12,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
@@ -28,30 +27,30 @@ func gauss(x, mu, sigma float64) float32 {
 }
 
 func editors(timeout time.Duration, dump string) {
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
 	root.Add(demoutil.Label("Color editors: ramp, curve, normal ball, histogram"))
 
-	row := kit.NewNode("row")
-	ramp := kit.NewNode("ramp")
+	row := kit.NewRow()
+	ramp := coloreditors.NewRamp()
 	ramp.Weight = 2
 	coloreditors.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	coloreditors.RampSetInterpolation(ramp, 1) // ease
-	curve := kit.NewNode("curve")
+	curve := coloreditors.NewCurve()
 	curve.Weight = 2
 	coloreditors.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 	row.Add(ramp)
 	row.Add(curve)
 	root.Add(row)
 
-	row2 := kit.NewNode("row")
-	normal := kit.NewNode("normal")
+	row2 := kit.NewRow()
+	normal := coloreditors.NewNormal()
 	normal.Weight = 1
-	hist := kit.NewNode("histogram")
+	hist := coloreditors.NewHistogram()
 	hist.Weight = 2
 	const nb = 48
 	bins := make([]float32, nb*3)

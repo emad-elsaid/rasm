@@ -1,16 +1,12 @@
 // Data views: Blender's UI list, tree view and grid view, and the File
-// Browser. The node classes live in kit (lists.go, filebrowser.go); this
-// file maps the Python binding's constructor arguments and callbacks.
+// Browser. This file maps the Python binding's constructor arguments and
+// callbacks onto the typed constructors in kit/widgets.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package views
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"math"
 	"strconv"
 
@@ -38,7 +34,7 @@ type ListViewOpts struct {
 // ListView is Blender's UI list: wheel scrolls, arrows select,
 // double-click or F2 renames. Value is the selected index.
 func ListView(items []string, value int, o ListViewOpts) *kit.Node {
-	n := newNode(o.Opts, "list")
+	n := lists.NewList()
 	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -268,7 +264,7 @@ type TreeViewOpts struct {
 // TreeView is Blender's outliner. Arrows expand, double-click or F2
 // renames, the toggle columns are clicked or dragged.
 func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
-	n := newNode(o.Opts, "tree")
+	n := lists.NewTree()
 	o.Opts.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -446,7 +442,7 @@ type GridViewOpts struct {
 // GridView is Blender's preview-tile grid; double-click or Return
 // activates a tile.
 func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
-	n := newNode(o.Opts, "gridview")
+	n := lists.NewGridview()
 	o.Opts.Apply(n)
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
@@ -533,7 +529,7 @@ type FileBrowserOpts struct {
 // gets; browsing reads the real file system. OnSubmit gets the chosen
 // paths, or an empty slice when cancelled.
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
-	n := newNode(o.Opts, "filebrowser")
+	n := filebrowser.NewFilebrowser()
 	o.Opts.Apply(n)
 	filebrowser.FBSetMode(n, int(o.Mode))
 	if o.Multiple {

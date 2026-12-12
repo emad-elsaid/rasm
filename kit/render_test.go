@@ -14,7 +14,7 @@ func renderRig(t *testing.T) (*Context, *gpu.Raster, *Node) {
 	r := gpu.NewRaster(200, 100)
 	testFrame(r)
 	testRD.ClipReset(200, 100)
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	root.Add(labelNode("Hello render"))
 	return ctx, r, root
@@ -72,14 +72,14 @@ func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 }
 
 func TestSetHeaderOwnsTheNode(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
-	header := NewNode("column")
+	header := NewColumn()
 	ctx.SetHeader(header)
 	require.Equal(t, ctx, header.CtxRoot)
 	require.True(t, ctx.LayoutDirty)
 
-	other := NewNode("column")
+	other := NewColumn()
 	ctx.SetHeader(other)
 	require.Nil(t, header.CtxRoot)
 	require.Equal(t, ctx, other.CtxRoot)
@@ -114,7 +114,7 @@ func TestScrollerRects(t *testing.T) {
 }
 
 func TestRegionScrollbarFades(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	// content taller than the view: the scrollbar exists
@@ -134,9 +134,9 @@ func TestRegionScrollbarFades(t *testing.T) {
 }
 
 func TestAnimationTargetAndStep(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
-	n := NewNode("column")
+	n := NewColumn()
 	root.Add(n)
 	defer SetAnimations(true)
 
@@ -178,8 +178,8 @@ func TestAnimationTargetAndStep(t *testing.T) {
 }
 
 func TestPopupDamageMarginIncludesShadow(t *testing.T) {
-	n := NewNode("column")
-	n.Class = NewClassFromFuncs(&Funcs{Name: "popup-test", Flags: ClsPopup})
+	n := NewColumn()
+	n.Class = &Class{Name: "popup-test", Flags: ClsPopup}
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
 }

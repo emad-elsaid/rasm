@@ -31,10 +31,10 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func fieldRig(t *testing.T, typ string) (*kit.Context, *kit.Node, *kit.Node) {
 	t.Helper()
 	drawRig(240, 120)
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 240, 120
-	n := kit.NewNode(typ)
+	n := newByName(typ)
 	root.Add(n)
 	ctx.Layout()
 	return ctx, root, n
@@ -60,9 +60,6 @@ func drawFresh(root *kit.Node) *gpu.Raster {
 }
 
 func TestTextClassesRegistered(t *testing.T) {
-	require.Same(t, textClass, kit.ClassFind("text"))
-	require.Same(t, searchClass, kit.ClassFind("search"))
-	require.Same(t, hotkeyClass, kit.ClassFind("hotkey"))
 
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, textClass.Flags)
 	require.Equal(t, kit.CursorText, textClass.Cursor)
@@ -74,19 +71,19 @@ func TestTextClassesRegistered(t *testing.T) {
 }
 
 func TestTextMeasure(t *testing.T) {
-	n := kit.NewNode("text")
+	n := NewText()
 	w, h := textClass.Measure(testRD, n)
 	require.Equal(t, 7*kit.Unit(), w)
 	require.Equal(t, kit.Unit(), h)
 
-	hk := kit.NewNode("hotkey")
+	hk := NewHotkey()
 	w, h = hotkeyClass.Measure(testRD, hk)
 	require.Equal(t, 6*kit.Unit(), w)
 	require.Equal(t, kit.Unit(), h)
 }
 
 func TestTextToFromText(t *testing.T) {
-	n := kit.NewNode("text")
+	n := NewText()
 	n.Text = "old"
 	s, ok := textClass.ToText(n)
 	require.True(t, ok)
@@ -138,13 +135,13 @@ func TestTextDoubleAndDragSelect(t *testing.T) {
 	n.Edit = kit.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, textBehaviour{}.Dbl(n, &kit.InputEvent{Lx: kit.Pad() + 2}))
+	require.Equal(t, 1, textDbl(n, &kit.InputEvent{Lx: kit.Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
 	px := int(testRD.TextWidth("one t", false))
-	require.Equal(t, 1, textBehaviour{}.Drag(n, &kit.InputEvent{Lx: kit.Pad() + px}))
+	require.Equal(t, 1, textDrag(n, &kit.InputEvent{Lx: kit.Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
@@ -186,7 +183,7 @@ func TestTextCtrlACV(t *testing.T) {
 func TestTextTabWalksFields(t *testing.T) {
 	ctx, root, a := fieldRig(t, "text")
 	a.Text = "one"
-	b := kit.NewNode("text")
+	b := NewText()
 	b.Text = "two"
 	root.Add(b)
 	ctx.LayoutDirty = true
@@ -203,7 +200,7 @@ func TestTextTabWalksFields(t *testing.T) {
 }
 
 func TestSearchInitAndLiveEdit(t *testing.T) {
-	s := kit.NewNode("search")
+	s := NewSearch()
 	require.Equal(t, "Search", s.Placeholder)
 	require.NotZero(t, s.Flags&kit.NFLive)
 	require.Equal(t, "SEARCH", kit.IconName(s.Icon))
@@ -341,9 +338,9 @@ func TestHotkeyDrawStates(t *testing.T) {
 }
 
 func TestTextFieldWalkWraps(t *testing.T) {
-	a := kit.NewNode("text")
-	b := kit.NewNode("text")
-	root := kit.NewNode("column")
+	a := NewText()
+	b := NewText()
+	root := kit.NewColumn()
 	root.Add(a)
 	root.Add(b)
 	ctx := kit.NewContext(root)
@@ -363,7 +360,7 @@ func TestTextFieldWalkWraps(t *testing.T) {
 
 func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	r := drawRig(120, 24)
-	n := kit.NewNode("text")
+	n := NewText()
 	n.Placeholder = "Search"
 	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
 	n.Class.Draw(testRD, n)
@@ -377,7 +374,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	}
 	require.Greater(t, ph, 0, "the placeholder draws")
 
-	m := kit.NewNode("text")
+	m := NewText()
 	m.Edit = kit.NewTextEdit("secret", false)
 	m.Mask = '*'
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
@@ -394,7 +391,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 
 func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	r := drawRig(120, 40)
-	h := kit.NewNode("hotkey")
+	h := NewHotkey()
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 	h.Class.Draw(testRD, h)
 	off := 0
@@ -414,4 +411,16 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 		}
 	}
 	require.NotEqual(t, off, on, "the bound state draws differently")
+}
+
+func newByName(typ string) *kit.Node {
+	switch typ {
+	case "search":
+		return NewSearch()
+	case "hotkey":
+		return NewHotkey()
+	case "text":
+		return NewText()
+	}
+	panic("newByName: unknown " + typ)
 }

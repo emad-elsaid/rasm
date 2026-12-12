@@ -35,9 +35,6 @@ func (s *leafState) merge(o *leafState) {
 		s.treeColumns = o.treeColumns
 	}
 }
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }
-
 func onOff(v bool) float64 {
 	if v {
 		return 1

@@ -43,7 +43,8 @@ func moduleImports(t *testing.T) map[string][]string {
 	return graph
 }
 
-var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons"}
+// intra-widget imports are intentional; the compiler prevents cycles
+var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "kit/widgets/"}
 
 func allows(allowed []string, imp string) bool {
 	for _, a := range allowed {
@@ -73,8 +74,7 @@ func TestBoundaries(t *testing.T) {
 		{"kit/widgets", func(p string) bool { return strings.HasPrefix(p, "kit/widgets/") }, widgetAllowed, nil},
 		{"kit/host", func(p string) bool { return p == "kit/host" || strings.HasPrefix(p, "kit/host/") }, []string{"kit", "core", "gpu", "gpu/backends/", "kit/host/"}, nil},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
-		{"ui", func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") }, nil, []string{"cmd", "docs", "builtin", "kit/host/x11", "kit/host/wayland"}},
-		{"builtin", func(p string) bool { return p == "builtin" }, nil, []string{"ui", "cmd", "docs"}},
+		{"ui", func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") }, nil, []string{"cmd", "docs", "kit/host/x11", "kit/host/wayland"}},
 	}
 	for _, r := range rules {
 		t.Run(r.name, func(t *testing.T) {

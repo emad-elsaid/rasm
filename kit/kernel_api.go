@@ -21,9 +21,9 @@ func CancelPress(ctx *Context, mods int) {
 	}
 }
 
-// SameClass compares class names so a registry replacement keeps behavior.
+// SameClass reports whether n is an instance of cls.
 func SameClass(n *Node, cls *Class) bool {
-	return n != nil && n.Class != nil && cls != nil && n.Class.Name == cls.Name
+	return n != nil && cls != nil && n.Class == cls
 }
 
 // Emit is bk_emit: the context's host hears the event.
@@ -200,3 +200,39 @@ func EditNext(from *Node, dir int) {
 		next.Class.Activate(next)
 	}
 }
+
+// NewColumn creates a column node.
+func NewColumn() *Node { return NewNode(columnClass) }
+
+// NewRow creates a row node.
+func NewRow() *Node { return NewNode(rowClass) }
+
+// NewSplit creates a split node.
+func NewSplit() *Node { return NewNode(splitClass) }
+
+// NewGrid creates a grid node.
+func NewGrid() *Node { return NewNode(gridClass) }
+
+// NewBox creates a box node.
+func NewBox() *Node { return NewNode(boxClass) }
+
+// NewLabel creates a label node.
+func NewLabel() *Node { return NewNode(labelClass) }
+
+// NewSeparator creates a separator node.
+func NewSeparator() *Node { return NewNode(separatorClass) }
+
+// NewScroll creates a scroll node.
+func NewScroll() *Node { return NewNode(scrollClass) }
+
+// NewScrollbar creates a scrollbar node.
+func NewScrollbar() *Node { return NewNode(scrollbarClass) }
+
+// NewFrame creates a frame node.
+func NewFrame() *Node { return NewNode(frameClass) }
+
+// NewCanvas creates a canvas node.
+func NewCanvas() *Node { return NewNode(canvasClass) }
+
+// NewCustom creates a custom node.
+func NewCustom() *Node { return NewNode(customClass) }

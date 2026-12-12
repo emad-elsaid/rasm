@@ -26,7 +26,9 @@ func valuePaste(n *Node) {
 		return
 	}
 	s := strings.Trim(ctx.clipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
-	n.Class.FromText(n, s)
+	if n.Class.FromText != nil {
+		n.Class.FromText(n, s)
+	}
 }
 
 func valueReset(n *Node) {
@@ -99,7 +101,9 @@ func ValueWheel(n *Node, e *InputEvent) int {
 		if e.Delta > 0 {
 			dir = 1
 		}
-		n.Class.Step(n, dir)
+		if n.Class.Step != nil {
+			n.Class.Step(n, dir)
+		}
 		return 1
 	}
 	return 0

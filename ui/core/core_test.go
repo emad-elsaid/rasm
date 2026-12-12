@@ -5,7 +5,7 @@
 package core_test
 
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -20,7 +20,7 @@ func bind(root *kit.Node) *kit.Context {
 }
 
 func TestStackMapping(t *testing.T) {
-	a, b := kit.NewNode("label"), kit.NewNode("label")
+	a, b := kit.NewLabel(), kit.NewLabel()
 	col := core.Column(core.StackOpts{
 		Opts:    core.Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
 		Align:   true,
@@ -58,7 +58,7 @@ func TestStackMapping(t *testing.T) {
 }
 
 func TestPanelMapping(t *testing.T) {
-	child := kit.NewNode("label")
+	child := kit.NewLabel()
 	panel := core.Panel("Body", core.PanelOpts{
 		Icon: "MESH_DATA", Collapsed: true, Category: "Object", Pinned: true,
 	}, child)
@@ -77,11 +77,11 @@ func TestPanelMapping(t *testing.T) {
 	require.False(t, core.PanelPinned(panel))
 
 	require.Nil(t, core.PanelBody(nil))
-	require.Empty(t, core.PanelTitle(kit.NewNode("label")))
+	require.Empty(t, core.PanelTitle(kit.NewLabel()))
 }
 
 func TestTabsMapping(t *testing.T) {
-	pageA, pageB := kit.NewNode("column"), kit.NewNode("column")
+	pageA, pageB := kit.NewColumn(), kit.NewColumn()
 	var changed int
 	tabs := core.Tabs([]core.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
 		core.TabsOpts{Current: 1, OnChange: func(i int) { changed = i }})
@@ -99,7 +99,7 @@ func TestTabsMapping(t *testing.T) {
 }
 
 func TestSideTabsAndSidebar(t *testing.T) {
-	page := kit.NewNode("column")
+	page := kit.NewColumn()
 	tabs := core.SideTabs([]core.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}},
 		core.TabsOpts{})
 	require.Equal(t, "sidetabs", tabs.Type())
@@ -112,7 +112,7 @@ func TestSideTabsAndSidebar(t *testing.T) {
 }
 
 func TestScrollViewMapping(t *testing.T) {
-	child := kit.NewNode("column")
+	child := kit.NewColumn()
 	view := core.ScrollView(child, core.ScrollOpts{Rows: core.Ptr(3.0)})
 	require.Equal(t, "scroll", view.Type())
 	require.Equal(t, 3, view.Rows)
@@ -125,7 +125,7 @@ func TestScrollViewMapping(t *testing.T) {
 func TestDispatchAndBind(t *testing.T) {
 	root := core.Column(core.StackOpts{})
 	ctx := bind(root)
-	n := kit.NewNode("button")
+	n := controls.NewButton()
 	root.Add(n)
 
 	var clicks, changes int
@@ -152,7 +152,7 @@ func TestDispatchAndBind(t *testing.T) {
 }
 
 func TestClickDisabledDoesNothing(t *testing.T) {
-	n := kit.NewNode("button")
+	n := controls.NewButton()
 	n.SetEnabled(false)
 	clicks := 0
 	core.On(n, core.Handlers{Click: func() { clicks++ }})
@@ -163,17 +163,17 @@ func TestClickDisabledDoesNothing(t *testing.T) {
 
 func TestReplace(t *testing.T) {
 	root := core.Column(core.StackOpts{})
-	a, b, c := kit.NewNode("label"), kit.NewNode("label"), kit.NewNode("label")
+	a, b, c := kit.NewLabel(), kit.NewLabel(), kit.NewLabel()
 	root.Add(a)
 	root.Add(b)
 	require.Same(t, c, core.Replace(root, a, c))
 	require.Same(t, c, root.Kids[0])
-	require.Nil(t, core.Replace(root, kit.NewNode("label"), c), "absent old node")
+	require.Nil(t, core.Replace(root, kit.NewLabel(), c), "absent old node")
 	require.Nil(t, core.Replace(nil, a, b))
 }
 
 func TestMotionOf(t *testing.T) {
-	n := kit.NewNode("button")
+	n := controls.NewButton()
 	core.Opts{
 		Initial:    map[string]any{"value": 0.0},
 		Animate:    map[string]any{"value": 1.0},
@@ -182,11 +182,11 @@ func TestMotionOf(t *testing.T) {
 	m := core.MotionOf(n)
 	require.NotNil(t, m)
 	require.Equal(t, 1.0, m.Animate["value"])
-	require.Nil(t, core.MotionOf(kit.NewNode("label")))
+	require.Nil(t, core.MotionOf(kit.NewLabel()))
 }
 
 func TestExtRoundTrip(t *testing.T) {
-	n := kit.NewNode("button")
+	n := controls.NewButton()
 	require.Nil(t, core.Ext(n))
 	core.SetExt(n, "leaf")
 	require.Equal(t, "leaf", core.Ext(n))
@@ -200,7 +200,7 @@ func TestAppHeadless(t *testing.T) {
 	require.Equal(t, "column", app.Root.Type())
 	require.NotNil(t, app.Ctx)
 
-	n := kit.NewNode("label")
+	n := kit.NewLabel()
 	require.Same(t, app.Root, app.Add(), "add() with no children returns self")
 	require.Same(t, n, app.Add(n))
 	require.NotZero(t, app.Render(200, 120, true))

@@ -83,8 +83,7 @@ func main() {
 }
 ```
 
-The `example` helper already blank-imports `builtin`; do not import it again in
-the example.
+Import the widget packages the example constructs, as in any program.
 
 2. Build the player (`npm run build` does this for every example):
 

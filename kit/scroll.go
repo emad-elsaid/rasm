@@ -300,48 +300,23 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-// scrollBehaviour is the scroll view.
-type scrollBehaviour struct{}
-
-func (scrollBehaviour) ClassName() string { return "scroll" }
-func (scrollBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.scrollMeasure(n)
-}
-func (scrollBehaviour) Arrange(rd *Renderer, n *Node) { rd.scrollArrange(n) }
-func (scrollBehaviour) DrawTree(rd *Renderer, n *Node) {
-	rd.scrollDrawTree(n)
-}
-func (scrollBehaviour) Hit(n *Node, x, y int) *Node      { return scrollHit(n, x, y) }
-func (scrollBehaviour) Press(n *Node, e *InputEvent) int { return scrollPress(n, e) }
-func (scrollBehaviour) Drag(n *Node, e *InputEvent) int  { return scrollDrag(n, e) }
-func (scrollBehaviour) Wheel(n *Node, e *InputEvent) int { return scrollWheel(n, e) }
-
-// scrollbarBehaviour is the stand-alone scrollbar.
-type scrollbarBehaviour struct{}
-
-func (scrollbarBehaviour) ClassName() string { return "scrollbar" }
-func (scrollbarBehaviour) Init(n *Node) {
+func scrollbarInit(n *Node) {
 	n.Flags |= NFVertical // Tk's default orient
 	n.Value = 0
 	n.Factor = 1
 }
-func (scrollbarBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.sbMeasure(n)
-}
-func (scrollbarBehaviour) Draw(rd *Renderer, n *Node)       { rd.sbDraw(n) }
-func (scrollbarBehaviour) Press(n *Node, e *InputEvent) int { return sbPress(n, e) }
-func (scrollbarBehaviour) Drag(n *Node, e *InputEvent) int  { return sbDrag(n, e) }
-func (scrollbarBehaviour) Wheel(n *Node, e *InputEvent) int { return sbWheel(n, e) }
-func (scrollbarBehaviour) SetNum(n *Node, key string, v float64) bool {
-	return ScrollbarSetNum(n, key, v)
-}
-func (scrollbarBehaviour) GetNum(n *Node, key string) (float64, bool) {
-	return ScrollbarGetNum(n, key)
-}
 
-func init() {
-	RegisterClass(NewClass(scrollBehaviour{}, ClassMeta{Name: "scroll", Flags: ClsInteractive}))
-	RegisterClass(NewClass(scrollbarBehaviour{}, ClassMeta{
+var (
+	scrollClass = &Class{
+		Name: "scroll", Flags: ClsInteractive,
+		Measure: (*Renderer).scrollMeasure, Arrange: (*Renderer).scrollArrange,
+		DrawTree: (*Renderer).scrollDrawTree, Hit: scrollHit,
+		Press: scrollPress, Drag: scrollDrag, Wheel: scrollWheel,
+	}
+	scrollbarClass = &Class{
 		Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags,
-	}))
-}
+		Init: scrollbarInit, Measure: (*Renderer).sbMeasure, Draw: (*Renderer).sbDraw,
+		Press: sbPress, Drag: sbDrag, Wheel: sbWheel,
+		SetNum: ScrollbarSetNum, GetNum: ScrollbarGetNum,
+	}
+)

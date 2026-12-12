@@ -35,9 +35,6 @@ func (s *leafState) merge(o *leafState) {
 		s.vectorNotify = o.vectorNotify
 	}
 }
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }
-
 func emitClick(n *kit.Node, cb func()) {
 	if cb != nil {
 		On(n, Handlers{Click: cb})

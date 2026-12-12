@@ -52,7 +52,7 @@ func taData(n *kit.Node) *textareaData {
 }
 
 // taInit is ta_init.
-func (textareaBehaviour) Init(n *kit.Node) {
+func textareaInit(n *kit.Node) {
 	t := &textareaData{anchor: -1}
 	n.Ext = t
 	taReindex(kit.RendererOf(n), n)
@@ -60,51 +60,41 @@ func (textareaBehaviour) Init(n *kit.Node) {
 }
 
 // taFree is ta_free.
-func (textareaBehaviour) Free(n *kit.Node) { n.Ext = nil }
+func textareaFree(n *kit.Node) { n.Ext = nil }
 
-// The textarea class (bk_cls_textarea).
-type textareaBehaviour struct{}
-
-func (textareaBehaviour) ClassName() string { return "textarea" }
-
-func (textareaBehaviour) GetStr(n *kit.Node, key string) (string, bool) {
+func textareaGetStr(n *kit.Node, key string) (string, bool) {
 	if key != "value" {
 		return "", false
 	}
 	return TextareaText(n), true
 }
 
-func (textareaBehaviour) SetStr(n *kit.Node, key, v string) bool {
+func textareaSetStr(n *kit.Node, key, v string) bool {
 	if key != "value" {
 		return false
 	}
 	return TextareaSetText(n, v)
 }
 
-func (textareaBehaviour) Ime(n *kit.Node) *kit.ImeComp {
+func textareaIme(n *kit.Node) *kit.ImeComp {
 	if t := taData(n); t != nil {
 		return &t.ime
 	}
 	return nil
 }
 
-func (textareaBehaviour) DeleteSelection(n *kit.Node) bool { return TextareaDeleteSelection(n) }
-
-func (textareaBehaviour) DeleteSurrounding(n *kit.Node, before, after int) bool {
-	return TextareaDeleteSurrounding(n, before, after)
-}
-
-var textareaClass = kit.NewClass(textareaBehaviour{}, kit.ClassMeta{
-	A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags,
+var textareaClass = &kit.Class{
+	Name: "textarea", A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags,
 	Caps: kit.CapMultilineInput, Cursor: kit.CursorText,
-})
-
-func init() {
-	kit.RegisterClass(textareaClass)
+	Init: textareaInit, Free: textareaFree, Measure: textareaMeasure, Draw: textareaDraw,
+	Press: textareaPress, Dbl: textareaDbl, Drag: textareaDrag, Wheel: textareaWheel, Key: textareaKey,
+	CursorAt: textareaCursorAt, FinishEdit: textareaFinishEdit, View: textareaView, SetView: textareaSetView,
+	GetStr: textareaGetStr, SetStr: textareaSetStr, SetNum: textareaSetNum, Ime: textareaIme,
+	DeleteSelection: TextareaDeleteSelection, DeleteSurrounding: TextareaDeleteSurrounding,
 }
 
 // taSetNum is ta_set_num.
-func (textareaBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
+func textareaSetNum(n *kit.Node, key string, v float64) bool {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	switch {

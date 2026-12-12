@@ -5,15 +5,14 @@ package a11y
 import (
 	"testing"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
 func TestA11yBridgePublishesOnRender(t *testing.T) {
-	root := kit.NewNode("column")
-	label := kit.NewNode("label")
+	root := kit.NewColumn()
+	label := kit.NewLabel()
 	label.SetText("live")
 	root.Add(label)
 	ctx := kit.NewContext(root)
@@ -37,8 +36,8 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 }
 
 func TestA11yBridgeSeam(t *testing.T) {
-	root := kit.NewNode("column")
-	label := kit.NewNode("label")
+	root := kit.NewColumn()
+	label := kit.NewLabel()
 	label.SetText("hello")
 	root.Add(label)
 	ctx := kit.NewContext(root)

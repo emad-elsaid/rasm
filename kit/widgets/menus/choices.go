@@ -40,15 +40,6 @@ func pickerChoiceInit(n *kit.Node) {
 	n.Vmin = 0
 }
 
-// pickerChoiceBehaviour is the choice hooks shared by dropdown and enum.
-type pickerChoiceBehaviour struct{}
-
-func (pickerChoiceBehaviour) Init(n *kit.Node)                    { pickerChoiceInit(n) }
-func (pickerChoiceBehaviour) ToText(n *kit.Node) (string, bool)   { return pickerChoiceToText(n) }
-func (pickerChoiceBehaviour) FromText(n *kit.Node, s string) bool { return pickerChoiceFromText(n, s) }
-func (pickerChoiceBehaviour) Step(n *kit.Node, dir int)           { pickerChoiceStep(n, dir) }
-func (pickerChoiceBehaviour) Reset(n *kit.Node)                   { pickerChoiceReset(n) }
-
 // pickerOwnsPopup is picker_owns_popup.
 func pickerOwnsPopup(n *kit.Node) bool {
 	ctx := n.Ctx()
@@ -147,22 +138,6 @@ func pickerDropdownKey(n *kit.Node, e *kit.InputEvent) int {
 	}
 	return 0
 }
-
-// pickerDropdownBehaviour is the dropdown class.
-type pickerDropdownBehaviour struct{ pickerChoiceBehaviour }
-
-func (pickerDropdownBehaviour) ClassName() string { return "dropdown" }
-func (pickerDropdownBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerDropdownMeasure(rd, n)
-}
-func (pickerDropdownBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { pickerDropdownDraw(rd, n) }
-func (pickerDropdownBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return pickerDropdownPress(n, e)
-}
-func (pickerDropdownBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
-	return pickerDropdownKey(n, e)
-}
-func (pickerDropdownBehaviour) Activate(n *kit.Node) { pickerDropdownActivate(n) }
 
 // -- enum --------------------------------------------------------------
 
@@ -307,25 +282,6 @@ func pickerEnumDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-// pickerEnumBehaviour is the enum class.
-type pickerEnumBehaviour struct{ pickerChoiceBehaviour }
-
-func (pickerEnumBehaviour) ClassName() string { return "enum" }
-func (pickerEnumBehaviour) A11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
-	return a11yEnumItem(n, i, r)
-}
-func (pickerEnumBehaviour) A11yDo(n *kit.Node, item, action int) int {
-	return a11yEnumDo(n, item, action)
-}
-func (pickerEnumBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerEnumMeasure(rd, n)
-}
-func (pickerEnumBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { pickerEnumDraw(rd, n) }
-func (pickerEnumBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return pickerEnumPress(n, e) }
-func (pickerEnumBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return pickerEnumMove(n, e) }
-func (pickerEnumBehaviour) Leave(n *kit.Node) int                    { return pickerEnumLeave(n) }
-func (pickerEnumBehaviour) Activate(n *kit.Node)                     { pickerEnumActivate(n) }
-
 // -- popover -----------------------------------------------------------
 
 func pickerPopoverMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
@@ -363,23 +319,9 @@ func pickerPopoverDrawTree(rd *kit.Renderer, n *kit.Node) {
 }
 
 func pickerPopoverInit(n *kit.Node) {
-	body := kit.NewNodeOfClass(kit.ColumnClass())
+	body := kit.NewNode(kit.ColumnClass())
 	body.Spacing = kit.IRound(0.2 * float32(kit.Unit()))
 	n.Add(body)
-}
-
-// pickerPopoverBehaviour is the popover class.
-type pickerPopoverBehaviour struct{}
-
-func (pickerPopoverBehaviour) ClassName() string { return "popover" }
-func (pickerPopoverBehaviour) Init(n *kit.Node)  { pickerPopoverInit(n) }
-func (pickerPopoverBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerPopoverMeasure(rd, n)
-}
-func (pickerPopoverBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) { pickerPopoverDrawTree(rd, n) }
-func (pickerPopoverBehaviour) Hit(n *kit.Node, x, y int) *kit.Node    { return pickerPopoverHit(n, x, y) }
-func (pickerPopoverBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return pickerPopoverPress(n, e)
 }
 
 // -- menu button -------------------------------------------------------
@@ -476,28 +418,6 @@ func pickerMenubuttonDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.TextIcon(r, n.Text, n.Icon, color, kit.AlignCenter, n.Enabled())
 }
 
-// pickerMenubuttonBehaviour is the menu button class.
-type pickerMenubuttonBehaviour struct{}
-
-func (pickerMenubuttonBehaviour) ClassName() string { return "menubutton" }
-func (pickerMenubuttonBehaviour) Free(n *kit.Node)  { pickerMenubuttonFree(n) }
-func (pickerMenubuttonBehaviour) SetMenuItems(n *kit.Node, items []kit.MenuItem) {
-	pickerMenubuttonSetItems(n, items)
-}
-func (pickerMenubuttonBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerMenubuttonMeasure(rd, n)
-}
-func (pickerMenubuttonBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { pickerMenubuttonDraw(rd, n) }
-func (pickerMenubuttonBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return pickerMenubuttonPress(n, e)
-}
-func (pickerMenubuttonBehaviour) Move(n *kit.Node, e *kit.InputEvent) int {
-	return pickerMenubuttonMove(n, e)
-}
-func (pickerMenubuttonBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
-	return pickerMenubuttonKey(n, e)
-}
-
 // -- menu bar ----------------------------------------------------------
 
 func pickerMenubarMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
@@ -538,50 +458,58 @@ func pickerMenubarDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.HeaderBg)
 }
 
-// pickerMenubarBehaviour is the menu bar class.
-type pickerMenubarBehaviour struct{}
-
-func (pickerMenubarBehaviour) ClassName() string { return "menubar" }
-func (pickerMenubarBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return pickerMenubarMeasure(rd, n)
-}
-func (pickerMenubarBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { pickerMenubarArrange(rd, n) }
-func (pickerMenubarBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { pickerMenubarDraw(rd, n) }
-
 // -- registration ------------------------------------------------------
 
-var (
-	pickerDropdownClass   *kit.Class
-	pickerEnumClass       *kit.Class
-	pickerPopoverClass    *kit.Class
-	pickerMenubuttonClass *kit.Class
-	pickerMenubarClass    *kit.Class
-)
+var pickerDropdownClass = &kit.Class{
+	Name: "dropdown", A11yRole: kit.RoleComboBox, Flags: kit.ClsInteractive | kit.ClsValue,
+	Caps:      kit.CapPopupOwner,
+	Init:      pickerChoiceInit,
+	ToText:    pickerChoiceToText,
+	FromText:  pickerChoiceFromText,
+	Step:      pickerChoiceStep,
+	Reset:     pickerChoiceReset,
+	Measure:   pickerDropdownMeasure,
+	Draw:      pickerDropdownDraw,
+	Press:     pickerDropdownPress,
+	Key:       pickerDropdownKey,
+	Activate:  pickerDropdownActivate,
+	PopupPick: popupPickIndex,
+}
 
-func newPickerClasses() {
-	pickerDropdownClass = kit.NewClass(pickerDropdownBehaviour{}, kit.ClassMeta{
-		Name: "dropdown", A11yRole: kit.RoleComboBox, Flags: kit.ClsInteractive | kit.ClsValue,
-		Caps: kit.CapPopupOwner,
-	})
+var pickerEnumClass = &kit.Class{
+	Name: "enum", A11yRole: kit.RoleRadioGroup, Flags: kit.ClsInteractive | kit.ClsValue,
+	Caps:      kit.CapPopupOwner,
+	Init:      pickerChoiceInit,
+	ToText:    pickerChoiceToText,
+	FromText:  pickerChoiceFromText,
+	Step:      pickerChoiceStep,
+	Reset:     pickerChoiceReset,
+	A11yItem:  a11yEnumItem,
+	A11yDo:    a11yEnumDo,
+	Measure:   pickerEnumMeasure,
+	Draw:      pickerEnumDraw,
+	Press:     pickerEnumPress,
+	Move:      pickerEnumMove,
+	Leave:     pickerEnumLeave,
+	Activate:  pickerEnumActivate,
+	PopupPick: popupPickIndex,
+}
 
-	pickerEnumClass = kit.NewClass(pickerEnumBehaviour{}, kit.ClassMeta{
-		Name: "enum", A11yRole: kit.RoleRadioGroup, Flags: kit.ClsInteractive | kit.ClsValue,
-		Caps: kit.CapPopupOwner,
-	})
+var pickerPopoverClass = &kit.Class{
+	Name: "popover", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
+	Caps:     kit.CapPopupOwner,
+	Init:     pickerPopoverInit,
+	Measure:  pickerPopoverMeasure,
+	DrawTree: pickerPopoverDrawTree,
+	Hit:      pickerPopoverHit,
+	Press:    pickerPopoverPress,
+}
 
-	pickerPopoverClass = kit.NewClass(pickerPopoverBehaviour{}, kit.ClassMeta{
-		Name: "popover", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-		Caps: kit.CapPopupOwner,
-	})
-
-	pickerMenubuttonClass = kit.NewClass(pickerMenubuttonBehaviour{}, kit.ClassMeta{
-		Name: "menubutton", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-		Caps: kit.CapPopupOwner,
-	})
-
-	pickerMenubarClass = kit.NewClass(pickerMenubarBehaviour{}, kit.ClassMeta{
-		Name: "menubar", A11yRole: kit.RoleMenuBar,
-	})
+var pickerMenubarClass = &kit.Class{
+	Name: "menubar", A11yRole: kit.RoleMenuBar,
+	Measure: pickerMenubarMeasure,
+	Arrange: pickerMenubarArrange,
+	Draw:    pickerMenubarDraw,
 }
 
 // Enum: the segments as radio buttons, and a reader picking one.
@@ -614,14 +542,18 @@ func popupPickIndex(n *kit.Node, data any) {
 	}
 }
 
-func (pickerDropdownBehaviour) PopupPick(n *kit.Node, data any) { popupPickIndex(n, data) }
-func (pickerEnumBehaviour) PopupPick(n *kit.Node, data any)     { popupPickIndex(n, data) }
+var pickerMenubuttonClass *kit.Class
 
 func init() {
-	newPickerClasses()
-	kit.RegisterClass(pickerDropdownClass)
-	kit.RegisterClass(pickerEnumClass)
-	kit.RegisterClass(pickerPopoverClass)
-	kit.RegisterClass(pickerMenubuttonClass)
-	kit.RegisterClass(pickerMenubarClass)
+	pickerMenubuttonClass = &kit.Class{
+		Name: "menubutton", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
+		Caps:         kit.CapPopupOwner,
+		Free:         pickerMenubuttonFree,
+		SetMenuItems: pickerMenubuttonSetItems,
+		Measure:      pickerMenubuttonMeasure,
+		Draw:         pickerMenubuttonDraw,
+		Press:        pickerMenubuttonPress,
+		Move:         pickerMenubuttonMove,
+		Key:          pickerMenubuttonKey,
+	}
 }

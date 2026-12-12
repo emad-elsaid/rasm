@@ -14,13 +14,13 @@ import (
 
 func TestWindowTouchForwards(t *testing.T) {
 	pressed := 0
-	cls := kit.NewClassFromFuncs(&kit.Funcs{
+	cls := &kit.Class{
 		Name:  "touchbot",
 		Flags: kit.ClsInteractive,
 		Press: func(*kit.Node, *kit.InputEvent) int { pressed++; return 1 },
-	})
-	root := kit.NewNode("column")
-	n := kit.NewNodeOfClass(cls)
+	}
+	root := kit.NewColumn()
+	n := kit.NewNode(cls)
 	root.Add(n)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200

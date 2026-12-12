@@ -18,16 +18,15 @@ const MaxMulti = 32
 
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
-	Root     *Node
-	Header   *Node
-	Host     Host
-	Registry *Registry   // classes for dynamic construction; default when nil
-	A11y     A11yBridge  // host accessibility publisher; nil disables it
-	Picker   FilePicker  // per-context file picker; nil uses the process default
-	On       func(Event) // context-level events: menu items, hotkeys
-	Tap      func(Event) // sees every event before dispatch (tests, tracing)
-	Events   bool        // false after Unbind: no delivery
-	User     any         // the binding's own pointer (BK_context_set_user)
+	Root   *Node
+	Header *Node
+	Host   Host
+	A11y   A11yBridge  // host accessibility publisher; nil disables it
+	Picker FilePicker  // per-context file picker; nil uses the process default
+	On     func(Event) // context-level events: menu items, hotkeys
+	Tap    func(Event) // sees every event before dispatch (tests, tracing)
+	Events bool        // false after Unbind: no delivery
+	User   any         // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
 	DragLift                  *Node // drawn last: a panel floating under the pointer
@@ -132,17 +131,8 @@ var animWakeSet bool
 
 // NewContext is BK_context_new: the tree's root claims this context.
 func NewContext(root *Node) *Context {
-	return NewContextWithRegistry(root, nil)
-}
-
-// NewContextWithRegistry is NewContext with a specific class registry.
-func NewContextWithRegistry(root *Node, reg *Registry) *Context {
-	if reg == nil {
-		reg = DefaultRegistry()
-	}
 	ctx := &Context{
 		Root:        root,
-		Registry:    reg,
 		Cursor:      CursorDefault,
 		LayoutDirty: true,
 		FullDirty:   true,
@@ -173,14 +163,6 @@ func NewContextWithRegistry(root *Node, reg *Registry) *Context {
 	contexts = append(contexts, ctx)
 	contextsMu.Unlock()
 	return ctx
-}
-
-// NewNode constructs a class from this context's registry.
-func (ctx *Context) NewNode(name string) *Node {
-	if ctx == nil || ctx.Registry == nil {
-		return nil
-	}
-	return ctx.Registry.NewNode(name)
 }
 
 // SetHost is BK_context_set_host. A nil host means headless.
@@ -337,8 +319,8 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 	}
 	// an area notice reaches its screen's handler first, as the old
 	// dispatcher did, then the area's own handler
-	if e.EventKind() == EvArea && n.Class.hooks.forward != nil {
-		if s := n.Class.hooks.forward.ForwardEvent(n); s != nil && s.On != nil {
+	if e.EventKind() == EvArea && n.Class.ForwardEvent != nil {
+		if s := n.Class.ForwardEvent(n); s != nil && s.On != nil {
 			s.On(e)
 		}
 	}

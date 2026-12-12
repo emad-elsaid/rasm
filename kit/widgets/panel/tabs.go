@@ -304,54 +304,6 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-// tabLeaveBehaviour is the leave hook shared by tabs and sidetabs.
-type tabLeaveBehaviour struct{}
-
-func (tabLeaveBehaviour) Leave(n *kit.Node) int { return tabsLeave(n) }
-
-// tabsBehaviour is the horizontal tab strip.
-type tabsBehaviour struct{ tabLeaveBehaviour }
-
-func (tabsBehaviour) ClassName() string { return "tabs" }
-func (tabsBehaviour) A11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
-	return a11yTabsItem(n, i, r)
-}
-func (tabsBehaviour) A11yDo(n *kit.Node, item, action int) int {
-	return a11yTabsDo(n, item, action)
-}
-func (tabsBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return tabsMeasure(rd, n)
-}
-func (tabsBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { tabsArrange(rd, n) }
-func (tabsBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { tabsDraw(rd, n) }
-func (tabsBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) {
-	tabsDrawTree(rd, n)
-}
-func (tabsBehaviour) Hit(n *kit.Node, x, y int) *kit.Node      { return tabsHit(n, x, y) }
-func (tabsBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return tabsPress(n, e) }
-func (tabsBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return tabsMove(n, e) }
-func (tabsBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return tabsWheel(n, e) }
-
-// sidetabsBehaviour is the vertical tab strip.
-type sidetabsBehaviour struct{ tabLeaveBehaviour }
-
-func (sidetabsBehaviour) ClassName() string { return "sidetabs" }
-func (sidetabsBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return sidetabsMeasure(rd, n)
-}
-func (sidetabsBehaviour) Arrange(rd *kit.Renderer, n *kit.Node) { sidetabsArrange(rd, n) }
-func (sidetabsBehaviour) Draw(rd *kit.Renderer, n *kit.Node)    { sidetabsDraw(rd, n) }
-func (sidetabsBehaviour) Hit(n *kit.Node, x, y int) *kit.Node   { return sidetabsHit(n, x, y) }
-func (sidetabsBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return sidetabsPress(n, e)
-}
-func (sidetabsBehaviour) Move(n *kit.Node, e *kit.InputEvent) int {
-	return sidetabsMove(n, e)
-}
-func (sidetabsBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int {
-	return sidetabsWheel(n, e)
-}
-
 // Tabs: the tabs as items, and a reader picking one.
 func a11yTabsItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	if i >= len(n.Items.V) {
@@ -376,11 +328,30 @@ func a11yTabsDo(n *kit.Node, item, action int) int {
 	return 1
 }
 
-func init() {
-	kit.RegisterClass(kit.NewClass(tabsBehaviour{}, kit.ClassMeta{
-		Name: "tabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive,
-	}))
-	kit.RegisterClass(kit.NewClass(sidetabsBehaviour{}, kit.ClassMeta{
-		Name: "sidetabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive,
-	}))
-}
+var (
+	tabsClass = &kit.Class{
+		Name: "tabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent,
+		Leave:    tabsLeave,
+		A11yItem: a11yTabsItem,
+		A11yDo:   a11yTabsDo,
+		Measure:  tabsMeasure,
+		Arrange:  tabsArrange,
+		Draw:     tabsDraw,
+		DrawTree: tabsDrawTree,
+		Hit:      tabsHit,
+		Press:    tabsPress,
+		Move:     tabsMove,
+		Wheel:    tabsWheel,
+	}
+	sidetabsClass = &kit.Class{
+		Name: "sidetabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent,
+		Leave:   tabsLeave,
+		Measure: sidetabsMeasure,
+		Arrange: sidetabsArrange,
+		Draw:    sidetabsDraw,
+		Hit:     sidetabsHit,
+		Press:   sidetabsPress,
+		Move:    sidetabsMove,
+		Wheel:   sidetabsWheel,
+	}
+)

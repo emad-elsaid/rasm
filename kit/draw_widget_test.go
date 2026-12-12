@@ -287,7 +287,7 @@ func TestDrawWidgetRestoresActive(t *testing.T) {
 
 func TestLabelDrawsItsIcon(t *testing.T) {
 	r := drawRig(80, 24)
-	n := NewNode("label")
+	n := NewLabel()
 	n.Icon = IconsLookup("CHECKMARK")
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Class.Draw(testRD, n)
@@ -311,7 +311,7 @@ func TestBoxDrawUsesWidgetBox(t *testing.T) {
 			Roundness: 0.5, BorderExtra: 1, NoEmboss: 1,
 		}
 	})
-	n := NewNode("box")
+	n := NewBox()
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 30
 	n.Corners = CnrAll
 

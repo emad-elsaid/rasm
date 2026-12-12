@@ -1565,77 +1565,17 @@ func cAtof(s string) float64 {
 	return v
 }
 
-// gnodeBehaviour is the graph node class.
-type gnodeBehaviour struct{}
-
-func (gnodeBehaviour) ClassName() string { return "graphnode" }
-func (gnodeBehaviour) Init(n *kit.Node)  { gnodeInit(n) }
-func (gnodeBehaviour) Free(n *kit.Node)  { gnodeFree(n) }
-func (gnodeBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return gnodeMeasure(rd, n)
-}
-func (gnodeBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return gnodeSetNum(n, key, v)
-}
-func (gnodeBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return gnodeGetNum(n, key)
+var graphNodeClass = &kit.Class{
+	Name: "graphnode", A11yRole: kit.RoleGroup,
+	Init: gnodeInit, Free: gnodeFree, Measure: gnodeMeasure, SetNum: gnodeSetNum, GetNum: gnodeGetNum,
 }
 
-// The graph node class.
-var graphNodeClass = kit.NewClass(gnodeBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleGroup})
-
-// editorBehaviour is the node editor class.
-type editorBehaviour struct{}
-
-func (editorBehaviour) ClassName() string { return "nodeeditor" }
-func (editorBehaviour) Init(n *kit.Node)  { editorInit(n) }
-func (editorBehaviour) Free(n *kit.Node)  { editorFree(n) }
-func (editorBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return editorMeasure(rd, n)
-}
-func (editorBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)  { editorArrange(rd, n) }
-func (editorBehaviour) Draw(rd *kit.Renderer, n *kit.Node)     { editorDraw(rd, n) }
-func (editorBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) { editorDraw(rd, n) }
-func (editorBehaviour) Hit(n *kit.Node, x, y int) *kit.Node    { return editorHit(n, x, y) }
-func (editorBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return editorPress(n, e)
-}
-func (editorBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
-	return editorDrag(n, e)
-}
-func (editorBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
-	return editorRelease(n, e)
-}
-func (editorBehaviour) Cancel(n *kit.Node) { editorCancel(n) }
-func (editorBehaviour) PopupPick(n *kit.Node, data any) {
-	editorPopupPick(n, data)
-}
-func (editorBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int {
-	return editorWheel(n, e)
-}
-func (editorBehaviour) Gesture(n *kit.Node, e *kit.InputEvent, kind int, amount float32) int {
-	return editorGesture(n, e, kind, amount)
-}
-func (editorBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
-	return editorKey(n, e)
-}
-func (editorBehaviour) CursorAt(n *kit.Node, x, y int) int {
-	return editorCursorAt(n, x, y)
-}
-func (editorBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return editorSetNum(n, key, v)
-}
-func (editorBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return editorGetNum(n, key)
-}
-
-// The node editor class.
-var nodeEditorClass = kit.NewClass(editorBehaviour{}, kit.ClassMeta{
-	A11yRole: kit.RoleGroup,
-	Flags:    kit.ClsInteractive | kit.ClsButtons | kit.ClsDrags,
-})
-
-func init() {
-	kit.RegisterClass(graphNodeClass)
-	kit.RegisterClass(nodeEditorClass)
+var nodeEditorClass = &kit.Class{
+	Name: "nodeeditor", A11yRole: kit.RoleGroup,
+	Flags: kit.ClsInteractive | kit.ClsButtons | kit.ClsDrags,
+	Init:  editorInit, Free: editorFree, Measure: editorMeasure, Arrange: editorArrange,
+	Draw: editorDraw, DrawTree: editorDraw, Hit: editorHit,
+	Press: editorPress, Drag: editorDrag, Release: editorRelease, Cancel: editorCancel,
+	PopupPick: editorPopupPick, Wheel: editorWheel, Gesture: editorGesture, Key: editorKey,
+	CursorAt: editorCursorAt, SetNum: editorSetNum, GetNum: editorGetNum,
 }

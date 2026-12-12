@@ -1314,7 +1314,7 @@ func TreeRow(n *kit.Node, row int) *TreeItem {
 	return nil
 }
 
-func (treeBehaviour) RowText(n *kit.Node, row int) string {
+func treeRowText(n *kit.Node, row int) string {
 	if it := TreeRow(n, row); it != nil {
 		return it.Label()
 	}
@@ -1581,100 +1581,68 @@ func gridviewStep(n *kit.Node, dir int) {
 
 // -- class registration ------------------------------------------------
 
-// rowViewBehaviour is the row view core shared by the list and tree
-// classes (grid view has its own hooks).
-type rowViewBehaviour struct{}
+// rowViewClass is the row view core shared by the list and tree classes (grid view has its own).
+var rowViewClass *kit.Class
 
-func (rowViewBehaviour) A11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
-	return a11yRowItem(n, i, r)
-}
-func (rowViewBehaviour) A11yDo(n *kit.Node, item, action int) int {
-	return a11yRowDo(n, item, action)
-}
-func (rowViewBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return rvMeasure(rd, n) }
-func (rowViewBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { rvDraw(rd, n) }
-func (rowViewBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return rvPress(n, e) }
-func (rowViewBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int           { return rvDbl(n, e) }
-func (rowViewBehaviour) Move(n *kit.Node, e *kit.InputEvent) int          { return rvMove(n, e) }
-func (rowViewBehaviour) Leave(n *kit.Node) int                            { return rvLeave(n) }
-func (rowViewBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return rvKey(n, e) }
-func (rowViewBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int         { return rvWheel(n, e) }
-func (rowViewBehaviour) FinishEdit(n *kit.Node, confirm bool)             { rvFinish(n, confirm) }
-func (rowViewBehaviour) CursorAt(n *kit.Node, x, y int) int               { return rvCursor(n, x, y) }
-func (rowViewBehaviour) Step(n *kit.Node, dir int)                        { rvStep(n, dir) }
-func (rowViewBehaviour) View(n *kit.Node, axis int) (first, visible, total int) {
-	return rvView(n, axis)
-}
-func (rowViewBehaviour) SetView(n *kit.Node, axis, first int) {
-	rvSetView(n, axis, first)
+func newRowViewClass() *kit.Class {
+	return &kit.Class{
+		A11yItem:   a11yRowItem,
+		A11yDo:     a11yRowDo,
+		Measure:    rvMeasure,
+		Draw:       rvDraw,
+		Press:      rvPress,
+		Dbl:        rvDbl,
+		Move:       rvMove,
+		Leave:      rvLeave,
+		Key:        rvKey,
+		Wheel:      rvWheel,
+		FinishEdit: rvFinish,
+		CursorAt:   rvCursor,
+		Step:       rvStep,
+		View:       rvView,
+		SetView:    rvSetView,
+	}
 }
 
-// listBehaviour is the list view class.
-type listBehaviour struct{ rowViewBehaviour }
+var listClass, treeClass *kit.Class
 
-func (listBehaviour) ClassName() string { return "list" }
-func (listBehaviour) Init(n *kit.Node)  { listInit(n) }
-func (listBehaviour) ToText(n *kit.Node) (string, bool) {
-	return listToText(n)
-}
-func (listBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return listSetNum(n, key, v)
-}
-func (listBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return listGetNum(n, key)
-}
-
-// treeBehaviour is the tree view class.
-type treeBehaviour struct{ rowViewBehaviour }
-
-func (treeBehaviour) ClassName() string                              { return "tree" }
-func (treeBehaviour) Init(n *kit.Node)                               { treeInit(n) }
-func (treeBehaviour) Free(n *kit.Node)                               { treeFree(n) }
-func (treeBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int        { return treeDrag(n, e) }
-func (treeBehaviour) Release(n *kit.Node, e *kit.InputEvent) int     { return treeRelease(n, e) }
-func (treeBehaviour) Key(n *kit.Node, e *kit.InputEvent) int         { return treeKey(n, e) }
-func (treeBehaviour) ContextItems(n *kit.Node) []kit.MenuItem        { return treeContext(n) }
-func (treeBehaviour) ToText(n *kit.Node) (string, bool)              { return treeToText(n) }
-func (treeBehaviour) Reset(n *kit.Node)                              { treeReset(n) }
-func (treeBehaviour) IconsChanged(n *kit.Node)                       { treeColumnsFromIcons(n) }
-func (treeBehaviour) SetNum(n *kit.Node, key string, v float64) bool { return treeSetNum(n, key, v) }
-func (treeBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return treeGetNum(n, key)
+var gridviewClass = &kit.Class{
+	Name: "gridview", Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
+	Init:     gridviewInit,
+	Free:     gridviewFree,
+	Measure:  gridviewMeasure,
+	Draw:     gridviewDraw,
+	Press:    gridviewPress,
+	Dbl:      gridviewDbl,
+	Move:     gridviewMove,
+	Leave:    rvLeave,
+	Key:      gridviewKey,
+	Wheel:    gridviewWheel,
+	ToText:   gridviewToText,
+	Step:     gridviewStep,
+	Activate: gridviewActivate,
 }
 
-// gridviewBehaviour is the preview tile grid class.
-type gridviewBehaviour struct{}
-
-func (gridviewBehaviour) ClassName() string { return "gridview" }
-func (gridviewBehaviour) Init(n *kit.Node)  { gridviewInit(n) }
-func (gridviewBehaviour) Free(n *kit.Node)  { gridviewFree(n) }
-func (gridviewBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return gridviewMeasure(rd, n)
+func newRowClasses() {
+	rowViewClass = newRowViewClass()
+	listClass = func() *kit.Class {
+		c := *rowViewClass
+		c.Name, c.Flags, c.A11yRole = "list", kit.ClsInteractive|kit.ClsValue, kit.RoleListBox
+		c.Init, c.ToText, c.SetNum, c.GetNum = listInit, listToText, listSetNum, listGetNum
+		return &c
+	}()
+	treeClass = func() *kit.Class {
+		c := *rowViewClass
+		c.Name, c.Flags, c.A11yRole = "tree", kit.ClsInteractive|kit.ClsValue, kit.RoleTree
+		c.Init, c.Free, c.Drag, c.Release, c.Key = treeInit, treeFree, treeDrag, treeRelease, treeKey
+		c.ContextItems, c.ToText, c.Reset, c.IconsChanged = treeContext, treeToText, treeReset, func(n *kit.Node) { treeColumnsFromIcons(n) }
+		c.SetNum, c.GetNum, c.RowText = treeSetNum, treeGetNum, treeRowText
+		return &c
+	}()
 }
-func (gridviewBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { gridviewDraw(rd, n) }
-func (gridviewBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return gridviewPress(n, e) }
-func (gridviewBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int   { return gridviewDbl(n, e) }
-func (gridviewBehaviour) Move(n *kit.Node, e *kit.InputEvent) int  { return gridviewMove(n, e) }
-func (gridviewBehaviour) Leave(n *kit.Node) int                    { return rvLeave(n) }
-func (gridviewBehaviour) Key(n *kit.Node, e *kit.InputEvent) int   { return gridviewKey(n, e) }
-func (gridviewBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int { return gridviewWheel(n, e) }
-func (gridviewBehaviour) ToText(n *kit.Node) (string, bool)        { return gridviewToText(n) }
-func (gridviewBehaviour) Step(n *kit.Node, dir int)                { gridviewStep(n, dir) }
-func (gridviewBehaviour) Activate(n *kit.Node)                     { gridviewActivate(n) }
-
-var (
-	listClass = kit.NewClass(listBehaviour{}, kit.ClassMeta{
-		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
-	})
-	treeClass = kit.NewClass(treeBehaviour{}, kit.ClassMeta{
-		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleTree,
-	})
-	gridviewClass = kit.NewClass(gridviewBehaviour{}, kit.ClassMeta{
-		Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox,
-	})
-)
 
 func init() {
+	newRowClasses()
 	gTreeOps = rowOps{
 		count:       treeCount,
 		text:        treeText,
@@ -1691,9 +1659,6 @@ func init() {
 		clearMarks:  treeClearMarks,
 	}
 
-	kit.RegisterClass(listClass)
-	kit.RegisterClass(treeClass)
-	kit.RegisterClass(gridviewClass)
 }
 
 // Row views: the rows in view, as options of a list box or items of a tree.

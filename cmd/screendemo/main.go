@@ -9,6 +9,8 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"image/png"
 	"log"
@@ -17,7 +19,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -37,13 +38,13 @@ type scene struct {
 }
 
 func header(name string) *kit.Node {
-	h := kit.NewNode("areaheader")
-	b := kit.NewNode("button")
+	h := screen.NewAreaheader()
+	b := controls.NewButton()
 	b.Text = name
 	b.Weight = 0
-	sep := kit.NewNode("separator")
+	sep := kit.NewSeparator()
 	sep.Weight = 1 // a header spacer shares the spare width
-	o := kit.NewNode("button")
+	o := controls.NewButton()
 	o.Text = "Options"
 	o.Weight = 0
 	h.Add(b)
@@ -53,7 +54,7 @@ func header(name string) *kit.Node {
 }
 
 func panel(name, category string) *kit.Node {
-	p := kit.NewNode("panel")
+	p := panelw.NewPanel()
 	p.Text = name
 	p.Category = category
 	return p
@@ -94,7 +95,7 @@ func buildScene() *scene {
 	}
 
 	// the right area's sidebar with two categories
-	s.sidebar = kit.NewNode("sidebar")
+	s.sidebar = screen.NewSidebar()
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}

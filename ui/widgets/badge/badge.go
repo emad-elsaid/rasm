@@ -1,5 +1,5 @@
 // The badge package: adds a status badge widget to an ordinary ui tree without
-// changing kit or ui. Importing the package registers the "badge" class.
+// changing kit or ui.
 //
 // App composition (ui re-exports core, so either package works):
 //
@@ -35,7 +35,7 @@ type Opts struct {
 
 // Badge is a compact status pill. Its text is the visible label.
 func Badge(text string, o Opts) *kit.Node {
-	n := kit.NewNodeOfClass(badgeClass)
+	n := kit.NewNode(badgeClass)
 	o.Opts.Apply(n)
 	n.SetText(text)
 	if o.Color != nil {
@@ -47,18 +47,14 @@ func Badge(text string, o Opts) *kit.Node {
 	return n
 }
 
-type badgeBehaviour struct{}
-
-func (badgeBehaviour) ClassName() string { return "badge" }
-
-func (badgeBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func badgeMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	h := max(kit.Unit(), int(rd.LineHeight()+0.5))
 	pad := kit.Pad()
 	w := int(rd.TextWidth(n.Text, false)+0.5) + 2*pad
 	return max(w, h), h
 }
 
-func (badgeBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
+func badgeDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.W <= 0 || n.H <= 0 {
 		return
 	}
@@ -86,15 +82,6 @@ func (badgeBehaviour) Draw(rd *kit.Renderer, n *kit.Node) {
 	rd.TextIn(r, n.Text, tc, kit.AlignCenter, false)
 }
 
-var badgeClass = kit.NewClass(badgeBehaviour{}, kit.ClassMeta{Name: "badge", A11yRole: kit.RoleStatus})
-
-// Register adds the badge class to reg.
-func Register(reg *kit.Registry) {
-	if reg != nil {
-		reg.Register(badgeClass)
-	}
-}
-
-func init() {
-	kit.RegisterClass(badgeClass)
+var badgeClass = &kit.Class{
+	Name: "badge", A11yRole: kit.RoleStatus, Measure: badgeMeasure, Draw: badgeDraw,
 }

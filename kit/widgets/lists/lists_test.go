@@ -17,7 +17,7 @@ func listRig(t *testing.T, class string, items []string, w, h int) (*kit.Context
 	kit.SetTheme("dark")
 	kit.SetScale(1)
 	kit.MeasureReset()
-	n := kit.NewNode(class)
+	n := newByName(class)
 	require.NotNil(t, n)
 	n.Items.V = append([]string(nil), items...)
 	ctx := kit.NewContext(n)
@@ -29,7 +29,7 @@ func listRig(t *testing.T, class string, items []string, w, h int) (*kit.Context
 func TestListMeasureRowsAndHeaders(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	l := kit.NewNode("list")
+	l := NewList()
 	require.NotNil(t, l)
 	w, h := kit.Natural(l, testRD)
 	require.Equal(t, 8*kit.Unit(), w)
@@ -48,7 +48,7 @@ func TestListMeasureRowsAndHeaders(t *testing.T) {
 func TestTreeMeasureAndMetrics(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	tr := kit.NewNode("tree")
+	tr := NewTree()
 	require.NotNil(t, tr)
 	require.Equal(t, 8, tr.Rows)
 	require.True(t, treeOf(tr).guides)
@@ -416,7 +416,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 160)
-	tr := kit.NewNode("tree")
+	tr := NewTree()
 	itemIcon := kit.IconsLookup("OBJECT_DATA")
 	root := NewTreeItem("Root", itemIcon)
 	kid := NewTreeItem("Kid", 0)
@@ -453,7 +453,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 160)
-	tr := kit.NewNode("tree")
+	tr := NewTree()
 	root := NewTreeItem("", 0)
 	kid := NewTreeItem("", 0)
 	root.Add(kid)
@@ -497,7 +497,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 120)
-	tr := kit.NewNode("tree")
+	tr := NewTree()
 	root := NewTreeItem("", 0)
 	kid := NewTreeItem("", 0)
 	root.Add(kid)
@@ -546,7 +546,7 @@ func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 func TestGridMeasureColumnsAndTiles(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	g := kit.NewNode("gridview")
+	g := NewGridview()
 	require.NotNil(t, g)
 	require.Equal(t, float32(4), g.Tile)
 	require.Equal(t, float32(2), g.HeightUnits)
@@ -641,7 +641,7 @@ func TestListDrawSelectedAndHoverPixels(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 140)
-	l := kit.NewNode("list")
+	l := NewList()
 	l.Items.V = []string{"Alpha", "Beta", "Gamma"}
 	ctx := kit.NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 140
@@ -671,7 +671,7 @@ func TestListDrawTextInk(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 120)
-	l := kit.NewNode("list")
+	l := NewList()
 	l.Items.V = []string{"MMMM"}
 	ctx := kit.NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 120
@@ -694,7 +694,7 @@ func TestGridDrawSelectedAndColorPixels(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 200)
-	g := kit.NewNode("gridview")
+	g := NewGridview()
 	g.Items.V = []string{"one", "two", "three", "four"}
 	ctx := kit.NewContext(g)
 	ctx.WinW, ctx.WinH = 220, 200
@@ -731,7 +731,7 @@ func drawRig(w, h int) *gpu.Raster {
 func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	tr := kit.NewNode("tree")
+	tr := NewTree()
 	require.True(t, tr.Class.CanIconsChanged())
 
 	require.True(t, kit.SetPropStrs(tr, "icons", []string{"A", "A", "B", "B"}))
@@ -740,7 +740,19 @@ func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
 	require.Equal(t, kit.IconsLookup("B"), treeOf(tr).columns[2])
 
 	// a class without the hook keeps the plain item icons
-	label := kit.NewNode("label")
+	label := kit.NewLabel()
 	require.True(t, kit.SetPropStrs(label, "icons", []string{"A", "A"}))
 	require.Len(t, label.ItemIcons, 2)
+}
+
+func newByName(class string) *kit.Node {
+	switch class {
+	case "tree":
+		return NewTree()
+	case "gridview":
+		return NewGridview()
+	case "list":
+		return NewList()
+	}
+	panic("newByName: unknown " + class)
 }

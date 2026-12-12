@@ -3,24 +3,26 @@
 // Renderer refactor.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package kit_test
 
 import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 )
 
-func benchTree() *Node {
-	root := NewNode("column")
+func benchTree() *kit.Node {
+	root := kit.NewColumn()
 	for i := 0; i < 8; i++ {
-		row := NewNode("row")
+		row := kit.NewRow()
 		for j := 0; j < 4; j++ {
-			l := NewNode("label")
-			SetPropStr(l, "text", "Label text")
+			l := kit.NewLabel()
+			kit.SetPropStr(l, "text", "Label text")
 			row.Add(l)
-			btn := NewNode("button")
-			SetPropStr(btn, "text", "Button")
+			btn := controls.NewButton()
+			kit.SetPropStr(btn, "text", "Button")
 			row.Add(btn)
 		}
 		root.Add(row)
@@ -30,13 +32,13 @@ func benchTree() *Node {
 
 func BenchmarkLayout(b *testing.B) {
 	root := benchTree()
-	ctx := NewContext(root)
+	ctx := kit.NewContext(root)
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true) // warm the measure cache
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		MeasureReset()
+		kit.MeasureReset()
 		ctx.LayoutDirty = true
 		ctx.Render(r, 800, 600, true)
 	}
@@ -44,7 +46,7 @@ func BenchmarkLayout(b *testing.B) {
 
 func BenchmarkDrawFull(b *testing.B) {
 	root := benchTree()
-	ctx := NewContext(root)
+	ctx := kit.NewContext(root)
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true)
 	b.ReportAllocs()
@@ -55,7 +57,7 @@ func BenchmarkDrawFull(b *testing.B) {
 }
 
 func BenchmarkTextWidth(b *testing.B) {
-	rd := NewRenderer()
+	rd := kit.NewRenderer()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -68,12 +70,12 @@ func BenchmarkTextWidth(b *testing.B) {
 func BenchmarkParallelDraw(b *testing.B) {
 	const workers = 4
 	type rig struct {
-		ctx *Context
+		ctx *kit.Context
 		r   *gpu.Raster
 	}
 	pool := make(chan rig, workers)
 	for i := 0; i < workers; i++ {
-		ctx := NewContext(benchTree())
+		ctx := kit.NewContext(benchTree())
 		r := gpu.NewRaster(800, 600)
 		ctx.Render(r, 800, 600, true)
 		pool <- rig{ctx, r}

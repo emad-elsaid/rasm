@@ -28,7 +28,9 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 			if n.FontScale > 0 {
 				rd.TextScale = n.FontScale
 			}
-			w, h = n.Class.Measure(rd, n)
+			if n.Class.Measure != nil {
+				w, h = n.Class.Measure(rd, n)
+			}
 			rd.TextScale = ts
 			if n.FontScale > 1 { // taller text needs a taller widget
 				h = max(h, int(float32(h)*n.FontScale+0.5))
@@ -196,7 +198,7 @@ func StackGap(n *Node, row bool) int {
 // IsHorizontalStack reports whether n lays its children left to right: a
 // row, or a split (which arranges like a row).
 func IsHorizontalStack(n *Node) bool {
-	return n != nil && (n.Type() == "row" || n.Has(CapSplit))
+	return n != nil && (n.Has(CapRow) || n.Has(CapSplit))
 }
 
 // joinCorners is join_corners: aligned stacks round only their ends.
@@ -389,57 +391,24 @@ func (rd *Renderer) gridArrange(n *Node) {
 
 func gridInit(n *Node) { n.Columns = 2 }
 
-// columnBehaviour is the column class.
-type columnBehaviour struct{}
-
-func (columnBehaviour) ClassName() string { return "column" }
-func (columnBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.columnMeasure(n)
-}
-func (columnBehaviour) Arrange(rd *Renderer, n *Node)  { rd.columnArrange(n) }
-func (columnBehaviour) Key(n *Node, e *InputEvent) int { return vectorKey(n, e) }
-
-// rowBehaviour is the row class.
-type rowBehaviour struct{}
-
-func (rowBehaviour) ClassName() string { return "row" }
-func (rowBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.rowMeasure(n)
-}
-func (rowBehaviour) Arrange(rd *Renderer, n *Node) { rd.rowArrange(n) }
-
-// splitBehaviour is the split class.
-type splitBehaviour struct{}
-
-func (splitBehaviour) ClassName() string { return "split" }
-func (splitBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.rowMeasure(n)
-}
-func (splitBehaviour) Arrange(rd *Renderer, n *Node) { rd.rowArrange(n) }
-
-// gridBehaviour is the grid class.
-type gridBehaviour struct{}
-
-func (gridBehaviour) ClassName() string { return "grid" }
-func (gridBehaviour) Init(n *Node)      { gridInit(n) }
-func (gridBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.gridMeasure(n)
-}
-func (gridBehaviour) Arrange(rd *Renderer, n *Node) { rd.gridArrange(n) }
-
 var (
-	columnClass = NewClass(columnBehaviour{}, ClassMeta{Name: "column", Caps: CapColumn})
-	rowClass    = NewClass(rowBehaviour{}, ClassMeta{Name: "row"})
-	splitClass  = NewClass(splitBehaviour{}, ClassMeta{Name: "split", Caps: CapSplit})
-	gridClass   = NewClass(gridBehaviour{}, ClassMeta{Name: "grid"})
+	columnClass = &Class{
+		Name: "column", Caps: CapColumn,
+		Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Key: vectorKey,
+	}
+	rowClass = &Class{
+		Name: "row", Caps: CapRow,
+		Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange,
+	}
+	splitClass = &Class{
+		Name: "split", Caps: CapSplit,
+		Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange,
+	}
+	gridClass = &Class{
+		Name: "grid", Init: gridInit,
+		Measure: (*Renderer).gridMeasure, Arrange: (*Renderer).gridArrange,
+	}
 )
-
-func init() {
-	RegisterClass(columnClass)
-	RegisterClass(rowClass)
-	RegisterClass(splitClass)
-	RegisterClass(gridClass)
-}
 
 // vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
 // pastes all components as "[a, b, c]".

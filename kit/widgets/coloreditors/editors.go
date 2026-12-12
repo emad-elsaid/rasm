@@ -812,79 +812,27 @@ func outlineRectTheme(rd *kit.Renderer, n *kit.Node, c [4]uint8) {
 
 // -- classes ------------------------------------------------------------
 
-var (
-	rampClass      *kit.Class
-	curveClass     *kit.Class
-	normalClass    *kit.Class
-	histogramClass *kit.Class
-)
+func freeExt(n *kit.Node) { n.Ext = nil }
 
-// rampBehaviour is the color ramp band class.
-type rampBehaviour struct{}
-
-func (rampBehaviour) ClassName() string                                { return "ramp" }
-func (rampBehaviour) Init(n *kit.Node)                                 { rampInit(n) }
-func (rampBehaviour) Free(n *kit.Node)                                 { n.Ext = nil }
-func (rampBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return rampMeasure(rd, n) }
-func (rampBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { rampDraw(rd, n) }
-func (rampBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return rampPress(n, e) }
-func (rampBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return rampDrag(n, e) }
-func (rampBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return rampRelease(n, e) }
-func (rampBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return rampKey(n, e) }
-func (rampBehaviour) SetNum(n *kit.Node, key string, v float64) bool   { return rampSetNum(n, key, v) }
-func (rampBehaviour) GetNum(n *kit.Node, key string) (float64, bool)   { return rampGetNum(n, key) }
-
-// curveBehaviour is the curve mapping class.
-type curveBehaviour struct{}
-
-func (curveBehaviour) ClassName() string                                { return "curve" }
-func (curveBehaviour) Init(n *kit.Node)                                 { curveInit(n) }
-func (curveBehaviour) Free(n *kit.Node)                                 { n.Ext = nil }
-func (curveBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return curveMeasure(rd, n) }
-func (curveBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { curveDraw(rd, n) }
-func (curveBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return curvePress(n, e) }
-func (curveBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return curveDrag(n, e) }
-func (curveBehaviour) Release(n *kit.Node, e *kit.InputEvent) int       { return curveRelease(n, e) }
-func (curveBehaviour) Key(n *kit.Node, e *kit.InputEvent) int           { return curveKey(n, e) }
-func (curveBehaviour) SetNum(n *kit.Node, key string, v float64) bool   { return curveSetNum(n, key, v) }
-func (curveBehaviour) GetNum(n *kit.Node, key string) (float64, bool)   { return curveGetNum(n, key) }
-
-// normalBehaviour is the normal ball class.
-type normalBehaviour struct{}
-
-func (normalBehaviour) ClassName() string                                { return "normal" }
-func (normalBehaviour) Init(n *kit.Node)                                 { normalInit(n) }
-func (normalBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) { return normalMeasure(rd, n) }
-func (normalBehaviour) Draw(rd *kit.Renderer, n *kit.Node)               { normalDraw(rd, n) }
-func (normalBehaviour) Press(n *kit.Node, e *kit.InputEvent) int         { return normalAim(n, e) }
-func (normalBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int          { return normalAim(n, e) }
-
-// histogramBehaviour is the histogram class.
-type histogramBehaviour struct{}
-
-func (histogramBehaviour) ClassName() string { return "histogram" }
-func (histogramBehaviour) Init(n *kit.Node)  { histInit(n) }
-func (histogramBehaviour) Free(n *kit.Node)  { histFree(n) }
-func (histogramBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return histMeasure(rd, n)
+var rampClass = &kit.Class{
+	Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
+	// half a stop marker: it overhangs the band at both ends
+	Overhang: 0.28,
+	Init:     rampInit, Free: freeExt, Measure: rampMeasure, Draw: rampDraw,
+	Press: rampPress, Drag: rampDrag, Release: rampRelease, Key: rampKey,
+	SetNum: rampSetNum, GetNum: rampGetNum,
 }
-func (histogramBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { histDraw(rd, n) }
-
-func init() {
-	rampClass = kit.NewClass(rampBehaviour{}, kit.ClassMeta{
-		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
-		// half a stop marker: it overhangs the band at both ends
-		Overhang: 0.28,
-	})
-	kit.RegisterClass(rampClass)
-	curveClass = kit.NewClass(curveBehaviour{}, kit.ClassMeta{
-		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
-	})
-	kit.RegisterClass(curveClass)
-	normalClass = kit.NewClass(normalBehaviour{}, kit.ClassMeta{
-		A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped, Cursor: kit.CursorCrosshair,
-	})
-	kit.RegisterClass(normalClass)
-	histogramClass = kit.NewClass(histogramBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleImage})
-	kit.RegisterClass(histogramClass)
+var curveClass = &kit.Class{
+	Name: "curve", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags,
+	Init: curveInit, Free: freeExt, Measure: curveMeasure, Draw: curveDraw,
+	Press: curvePress, Drag: curveDrag, Release: curveRelease, Key: curveKey,
+	SetNum: curveSetNum, GetNum: curveGetNum,
+}
+var normalClass = &kit.Class{
+	Name: "normal", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped, Cursor: kit.CursorCrosshair,
+	Init: normalInit, Measure: normalMeasure, Draw: normalDraw, Press: normalAim, Drag: normalAim,
+}
+var histogramClass = &kit.Class{
+	Name: "histogram", A11yRole: kit.RoleImage,
+	Init: histInit, Free: histFree, Measure: histMeasure, Draw: histDraw,
 }

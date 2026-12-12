@@ -51,9 +51,6 @@ func (s *leafState) merge(o *leafState) {
 		s.pathBrowse = o.pathBrowse
 	}
 }
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }
-
 func onOff(v bool) float64 {
 	if v {
 		return 1
@@ -61,16 +58,16 @@ func onOff(v bool) float64 {
 	return 0
 }
 
-// findDescendant is a depth-first type lookup in a component's children.
-func findDescendant(n *kit.Node, typ string) *kit.Node {
+// findClass is a depth-first class lookup in a component's children.
+func findClass(n *kit.Node, cls *kit.Class) *kit.Node {
 	if n == nil {
 		return nil
 	}
 	for _, c := range n.Kids {
-		if c.Type() == typ {
+		if kit.SameClass(c, cls) {
 			return c
 		}
-		if d := findDescendant(c, typ); d != nil {
+		if d := findClass(c, cls); d != nil {
 			return d
 		}
 	}

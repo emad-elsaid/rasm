@@ -11,8 +11,8 @@ import (
 )
 
 func valueNode() *Node {
-	n := NewNode("column")
-	c := NewClassFromFuncs(&Funcs{
+	n := NewColumn()
+	c := &Class{
 		Name:  "test-value",
 		Flags: ClsValue,
 		ToText: func(n *Node) (string, bool) {
@@ -28,14 +28,13 @@ func valueNode() *Node {
 			n.SetValue(n.Value + float64(dir))
 		},
 		Activate: func(n *Node) { n.SetValue(n.Value + 100) },
-	})
-	RegisterClass(c)
+	}
 	n.Class = c
 	return n
 }
 
 func TestValueKeyShortcuts(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	n := valueNode()
 	root.Add(n)
@@ -85,10 +84,10 @@ func TestValueContextItems(t *testing.T) {
 // pasteInto runs the value paste path and returns the parsed text.
 func pasteInto(n *Node) string {
 	var got string
-	n.Class = NewClassFromFuncs(&Funcs{Name: "paste-test", FromText: func(_ *Node, s string) bool {
+	n.Class = &Class{Name: "paste-test", FromText: func(_ *Node, s string) bool {
 		got = s
 		return true
-	}})
+	}}
 	valuePaste(n)
 	return got
 }

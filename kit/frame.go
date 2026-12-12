@@ -605,7 +605,9 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 	if !rd.ClipVisible(r) {
 		return
 	}
-	n.Class.Draw(rd, n)
+	if n.Class.Draw != nil {
+		n.Class.Draw(rd, n)
+	}
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
 	drawKids(n, rd, geomShown)
 	rd.ClipPop()
@@ -633,27 +635,8 @@ func frameHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-// frameTreeBehaviour is the DrawTree shared by frames and canvases.
-type frameTreeBehaviour struct{}
-
-func (frameTreeBehaviour) DrawTree(rd *Renderer, n *Node) { rd.frameDrawTree(n) }
-
-// frameBehaviour is the frame class.
-type frameBehaviour struct{ frameTreeBehaviour }
-
-func (frameBehaviour) ClassName() string { return "frame" }
-func (frameBehaviour) Init(n *Node)      { frameInit(n) }
-func (frameBehaviour) Free(n *Node)      { frameFree(n) }
-func (frameBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.frameMeasure(n)
-}
-func (frameBehaviour) Arrange(rd *Renderer, n *Node) { rd.frameArrange(n) }
-func (frameBehaviour) Draw(rd *Renderer, n *Node)    { rd.frameDraw(n) }
-func (frameBehaviour) Hit(n *Node, x, y int) *Node   { return frameHit(n, x, y) }
-
-var frameClass = NewClass(frameBehaviour{}, ClassMeta{})
-
-func init() {
-	RegisterClass(frameClass)
-	RegisterClass(canvasClass)
+var frameClass = &Class{
+	Name: "frame", Init: frameInit, Free: frameFree,
+	Measure: (*Renderer).frameMeasure, Arrange: (*Renderer).frameArrange,
+	Draw: (*Renderer).frameDraw, DrawTree: (*Renderer).frameDrawTree, Hit: frameHit,
 }

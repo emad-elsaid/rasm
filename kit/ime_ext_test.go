@@ -1,24 +1,27 @@
 // Tests for the IME: composition start/update/end, commit, swallow and
 // state, for text fields and text areas.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package kit_test
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
-func imeRig(t *testing.T, typ, text string) (*Context, *Node, *gpu.Raster) {
+func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
-	testFrame(r)
-	testRD.ClipReset(300, 200)
-	root := NewNode("column")
-	ctx := NewContext(root)
+	kit.SharedFrame(r)
+	kit.SharedRD().ClipReset(300, 200)
+	root := kit.NewColumn()
+	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := NewNode(typ)
+	n := mk()
 	n.Text = text
 	root.Add(n)
 	ctx.Configure(300, 200)
@@ -27,7 +30,7 @@ func imeRig(t *testing.T, typ, text string) (*Context, *Node, *gpu.Raster) {
 }
 
 func TestImeTextFieldComposition(t *testing.T) {
-	ctx, n, r := imeRig(t, "text", "abc")
+	ctx, n, r := imeRig(t, text.NewText, "abc")
 	ctx.FocusNode(n)
 	require.Equal(t, n, ctx.Focus)
 	te := n.Edit
@@ -35,7 +38,7 @@ func TestImeTextFieldComposition(t *testing.T) {
 	te.Anchor = -1 // no selection: the composition inserts at the caret
 	te.Caret = te.Len
 
-	var st ImeState
+	var st kit.ImeState
 	require.Equal(t, 1, ctx.ImeState(&st))
 	require.Equal(t, 1, st.Enabled)
 	require.Equal(t, 1, st.Restart)
@@ -44,12 +47,12 @@ func TestImeTextFieldComposition(t *testing.T) {
 	require.Equal(t, 0, ctx.ImeState(&st), "nothing changed")
 	require.Equal(t, 0, st.Restart)
 
-	require.Equal(t, 1, ctx.ImeEvent(ImeCompositionStart, nil))
+	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	require.True(t, ctx.ImeComposing())
 	require.Empty(t, te.Ime.Text)
 
-	comp := &ImeEvent{Composite: "にほ", CursorPos: 6, SelStart: 0, SelEnd: 6}
-	require.Equal(t, 1, ctx.ImeEvent(ImeComposition, comp))
+	comp := &kit.ImeEvent{Composite: "にほ", CursorPos: 6, SelStart: 0, SelEnd: 6}
+	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, comp))
 	require.Equal(t, "にほ", te.Ime.Text)
 	require.Equal(t, 6, te.Ime.Cursor)
 	require.Equal(t, 0, te.Ime.SelStart)
@@ -72,32 +75,32 @@ func TestImeTextFieldComposition(t *testing.T) {
 	require.NotNil(t, ctx.Focus)
 
 	// a committed result goes in through the node's key path
-	require.Equal(t, 1, ctx.ImeEvent(ImeComposition, &ImeEvent{
+	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
 		Result: "日本", CursorPos: -1, SelStart: -1, SelEnd: -1,
 	}))
 	require.Equal(t, "abc日本", te.Text)
 	require.True(t, ctx.ImeComposing(), "the composition resumes for the rest")
 
-	require.Equal(t, 1, ctx.ImeEvent(ImeCompositionEnd, nil))
+	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionEnd, nil))
 	require.False(t, ctx.ImeComposing())
 	require.Empty(t, te.Ime.Text)
 }
 
 func TestImeStartReplacesSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, "text", "abc")
+	ctx, n, _ := imeRig(t, text.NewText, "abc")
 	ctx.FocusNode(n)
 	n.Edit.Anchor, n.Edit.Caret = 0, 3
-	require.Equal(t, 1, ctx.ImeEvent(ImeCompositionStart, nil))
+	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	require.Equal(t, "", n.Edit.Text)
 }
 
 func TestImeCommitOnEndEdit(t *testing.T) {
-	ctx, n, _ := imeRig(t, "text", "abc")
+	ctx, n, _ := imeRig(t, text.NewText, "abc")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 3
-	ctx.ImeEvent(ImeCompositionStart, nil)
-	ctx.ImeEvent(ImeComposition, &ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
+	ctx.ImeEvent(kit.ImeCompositionStart, nil)
+	ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 	ctx.FocusNode(nil) // end edit: the composite is inserted
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, n.Edit)
@@ -105,23 +108,23 @@ func TestImeCommitOnEndEdit(t *testing.T) {
 }
 
 func TestImeRejectsNumberAndMasked(t *testing.T) {
-	ctx, n, _ := imeRig(t, "number", "1")
-	BeginEdit(n, "1", true)
-	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))
-	var st ImeState
+	ctx, n, _ := imeRig(t, number.NewNumber, "1")
+	kit.BeginEdit(n, "1", true)
+	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
+	var st kit.ImeState
 	require.Equal(t, 0, ctx.ImeState(&st))
 	require.Equal(t, 0, st.Enabled)
 
-	ctx, n, _ = imeRig(t, "text", "secret")
-	SetPropStr(n, "mask", "*")
+	ctx, n, _ = imeRig(t, text.NewText, "secret")
+	kit.SetPropStr(n, "mask", "*")
 	ctx.FocusNode(n)
 	require.NotNil(t, n.Edit)
-	require.Equal(t, 0, ctx.ImeEvent(ImeCompositionStart, nil))
+	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	require.False(t, ctx.ImeComposing())
 }
 
 func TestImeDeleteSurroundingTextField(t *testing.T) {
-	ctx, n, _ := imeRig(t, "text", "abcdef")
+	ctx, n, _ := imeRig(t, text.NewText, "abcdef")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 4
@@ -131,7 +134,7 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 	require.Equal(t, 2, n.Edit.Caret)
 
 	// the window is clamped to rune starts: no half rune is deleted
-	ctx, n, _ = imeRig(t, "text", "aあい")
+	ctx, n, _ = imeRig(t, text.NewText, "aあい")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = len(n.Edit.Text)
@@ -142,20 +145,20 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 }
 
 func TestImeTextFocusExcludesNumbersAndMasks(t *testing.T) {
-	ctx, n, _ := imeRig(t, "number", "1")
-	BeginEdit(n, "1", true)
+	ctx, n, _ := imeRig(t, number.NewNumber, "1")
+	kit.BeginEdit(n, "1", true)
 	require.False(t, ctx.ImeTextFocus())
 }
 
 func TestImeRestartOnAnotherField(t *testing.T) {
-	ctx, a, _ := imeRig(t, "text", "a")
-	b := NewNode("text")
+	ctx, a, _ := imeRig(t, text.NewText, "a")
+	b := text.NewText()
 	b.Text = "b"
 	ctx.Root.Add(b)
 	ctx.Configure(300, 200)
 
 	ctx.FocusNode(a)
-	var st ImeState
+	var st kit.ImeState
 	require.Equal(t, 1, ctx.ImeState(&st))
 	require.Equal(t, 1, st.Restart)
 	ctx.FocusNode(b)

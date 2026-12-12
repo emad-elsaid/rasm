@@ -68,16 +68,10 @@ func (rd *Renderer) labelDraw(n *Node) {
 	}
 }
 
-// labelBehaviour is the label class.
-type labelBehaviour struct{}
-
-func (labelBehaviour) ClassName() string { return "label" }
-func (labelBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.labelMeasure(n)
+var labelClass = &Class{
+	Name: "label", A11yRole: RoleLabel,
+	Measure: (*Renderer).labelMeasure, Draw: (*Renderer).labelDraw,
 }
-func (labelBehaviour) Draw(rd *Renderer, n *Node) { rd.labelDraw(n) }
-
-var labelClass = NewClass(labelBehaviour{}, ClassMeta{Name: "label", A11yRole: RoleLabel})
 
 // separatorInit is separator_init.
 func separatorInit(n *Node) { n.Factor = 0.5 }
@@ -106,17 +100,10 @@ func (rd *Renderer) separatorDraw(n *Node) {
 	}
 }
 
-// separatorBehaviour is the separator class.
-type separatorBehaviour struct{}
-
-func (separatorBehaviour) ClassName() string { return "separator" }
-func (separatorBehaviour) Init(n *Node)      { separatorInit(n) }
-func (separatorBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.separatorMeasure(n)
+var separatorClass = &Class{
+	Name: "separator", Init: separatorInit,
+	Measure: (*Renderer).separatorMeasure, Draw: (*Renderer).separatorDraw,
 }
-func (separatorBehaviour) Draw(rd *Renderer, n *Node) { rd.separatorDraw(n) }
-
-var separatorClass = NewClass(separatorBehaviour{}, ClassMeta{Name: "separator"})
 
 // boxInit is box_init.
 func boxInit(n *Node) { n.Padding = IRound(0.3 * float32(Unit())) }
@@ -128,23 +115,9 @@ func (rd *Renderer) boxDraw(n *Node) {
 	rd.WidgetBox(&w, NodeRect(n), n.Corners, nil)
 }
 
-// boxBehaviour is the box class: a column that draws a frame.
-type boxBehaviour struct{}
-
-func (boxBehaviour) ClassName() string { return "box" }
-func (boxBehaviour) Init(n *Node)      { boxInit(n) }
-func (boxBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.columnMeasure(n)
-}
-func (boxBehaviour) Arrange(rd *Renderer, n *Node) { rd.columnArrange(n) }
-func (boxBehaviour) Draw(rd *Renderer, n *Node)    { rd.boxDraw(n) }
-
-var boxClass = NewClass(boxBehaviour{}, ClassMeta{Name: "box"})
-
-func init() {
-	RegisterClass(labelClass)
-	RegisterClass(separatorClass)
-	RegisterClass(boxClass)
+var boxClass = &Class{
+	Name: "box", Init: boxInit,
+	Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Draw: (*Renderer).boxDraw,
 }
 
 // DrawTree is bk_draw_tree: the frame's draw pass over a node subtree.
@@ -215,7 +188,9 @@ func drawTreeIn(n *Node, rd *Renderer) {
 		if n.FontScale > 0 {
 			rd.TextScale = n.FontScale
 		}
-		n.Class.Draw(rd, n)
+		if n.Class.Draw != nil {
+			n.Class.Draw(rd, n)
+		}
 		rd.TextScale = ts
 	}
 	DrawKids(n, rd)

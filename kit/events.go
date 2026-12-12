@@ -273,8 +273,8 @@ func eventText(n *Node, index int) string {
 	if n == nil {
 		return ""
 	}
-	if n != nil && n.Class.hooks.rowText != nil {
-		return n.Class.hooks.rowText.RowText(n, index)
+	if n != nil && n.Class.RowText != nil {
+		return n.Class.RowText(n, index)
 	}
 	if index >= 0 && index < len(n.Items.V) {
 		return n.Items.V[index]

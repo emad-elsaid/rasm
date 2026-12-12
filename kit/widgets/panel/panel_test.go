@@ -13,7 +13,7 @@ import (
 )
 
 func TestPanelInitAndMeasure(t *testing.T) {
-	p := kit.NewNode("panel")
+	p := NewPanel()
 	require.NotNil(t, p)
 	body := Body(p)
 	require.NotNil(t, body)
@@ -32,10 +32,10 @@ func TestPanelInitAndMeasure(t *testing.T) {
 func TestPanelToggle(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
-	p := kit.NewNode("panel")
+	p := NewPanel()
 	p.Text = "P"
 	Body(p).Add(labelNode("content"))
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Add(p)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 200
@@ -59,10 +59,10 @@ func TestPanelToggle(t *testing.T) {
 
 func TestPanelDrawsBackdrop(t *testing.T) {
 	r := drawRig(200, 120)
-	p := kit.NewNode("panel")
+	p := NewPanel()
 	p.Text = "Panel"
 	Body(p).Add(labelNode("body content"))
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Add(p)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 120
@@ -83,8 +83,8 @@ func TestPanelDrawsBackdrop(t *testing.T) {
 }
 
 func TestPanelDragReorders(t *testing.T) {
-	root := kit.NewNode("column")
-	a, b := kit.NewNode("panel"), kit.NewNode("panel")
+	root := kit.NewColumn()
+	a, b := NewPanel(), NewPanel()
 	a.Text, b.Text = "A", "kit.B"
 	root.Add(a)
 	root.Add(b)
@@ -113,7 +113,7 @@ func TestPanelDragReorders(t *testing.T) {
 
 func TestPanelIconCentersStayInTheHeader(t *testing.T) {
 	// a panel far down the column must not draw its icons in the panel above
-	p := kit.NewNode("panel")
+	p := NewPanel()
 	p.Y = 260
 	y := panelIconY(p)
 	require.Greater(t, y, float32(p.Y))
@@ -123,7 +123,7 @@ func TestPanelIconCentersStayInTheHeader(t *testing.T) {
 var testRD = kit.NewRenderer()
 
 func labelNode(text string) *kit.Node {
-	n := kit.NewNode("label")
+	n := kit.NewLabel()
 	n.Text = text
 	return n
 }

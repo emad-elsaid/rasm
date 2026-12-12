@@ -75,9 +75,9 @@ func (r *screenRig) area(i int) *areaData { return areaOf(r.scr.Kids[i]) }
 // headerOf adds an area header and a main label to an area.
 func headerOf(t *testing.T, area *kit.Node) (*kit.Node, *kit.Node) {
 	t.Helper()
-	hdr := kit.NewNode("areaheader")
+	hdr := NewAreaheader()
 	require.True(t, area.Add(hdr))
-	main := kit.NewNode("label")
+	main := kit.NewLabel()
 	main.Text = "main"
 	require.True(t, area.Add(main))
 	return hdr, main
@@ -298,7 +298,7 @@ func TestRegionPropsRoundTrip(t *testing.T) {
 	require.False(t, kit.SetPropNum(hdr, "size", 20000))
 
 	// a non-fixed side region takes its size
-	sb := kit.NewNode("sidebar")
+	sb := NewSidebar()
 	require.True(t, a.Add(sb))
 	r.layout()
 	require.True(t, kit.SetPropNum(sb, "size", 210))
@@ -343,7 +343,7 @@ func TestRegionPropsRoundTrip(t *testing.T) {
 	require.Equal(t, "", getStr(t, hdr, "hotkey"))
 
 	// one region of each type: no second header in the same area
-	other := kit.NewNode("label")
+	other := kit.NewLabel()
 	require.True(t, kit.SetPropStr(other, "region", "toolbar"))
 	require.True(t, a.Add(other))
 	require.False(t, kit.SetPropStr(other, "region", "header"))
@@ -355,7 +355,7 @@ func TestRegionLayoutHeaderSidebar(t *testing.T) {
 	r := newScreenRig(t, 600, 400, 1)
 	a := r.scr.Kids[0]
 	hdr, main := headerOf(t, a)
-	sb := kit.NewNode("sidebar")
+	sb := NewSidebar()
 	require.True(t, a.Add(sb))
 	r.layout()
 
@@ -383,7 +383,7 @@ func TestRegionLayoutHeaderSidebar(t *testing.T) {
 	require.Equal(t, 0, sb.W)
 
 	// a non-overlapping side region takes its share of the width
-	ch := kit.NewNode("label")
+	ch := kit.NewLabel()
 	require.True(t, kit.SetPropStr(ch, "region", "channels"))
 	require.True(t, a.Add(ch))
 	require.True(t, kit.SetPropStr(ch, "side", "left"))
@@ -396,7 +396,7 @@ func TestRegionOverlapToolbar(t *testing.T) {
 	r := newScreenRig(t, 600, 400, 1)
 	a := r.scr.Kids[0]
 	_, main := headerOf(t, a)
-	tb := kit.NewNode("label")
+	tb := kit.NewLabel()
 	tb.Text = "tools"
 	require.True(t, kit.SetPropStr(tb, "region", "toolbar"))
 	require.True(t, a.Add(tb))
@@ -490,7 +490,7 @@ func TestScreenLayoutSaveRestore(t *testing.T) {
 	a := r.scr.Kids[0]
 	hdr, _ := headerOf(t, a)
 	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
-	sb := kit.NewNode("sidebar")
+	sb := NewSidebar()
 	require.True(t, r.scr.Kids[1].Add(sb))
 	r.layout()
 	require.True(t, kit.SetPropNum(sb, "size", 210))
@@ -506,7 +506,7 @@ func TestScreenLayoutSaveRestore(t *testing.T) {
 	fresh := NewScreen()
 	fa := NewArea("other")
 	require.True(t, fresh.Add(fa))
-	fh := kit.NewNode("areaheader")
+	fh := NewAreaheader()
 	require.True(t, fa.Add(fh))
 	ctx := kit.NewContext(fresh)
 	ctx.Configure(600, 400)
@@ -523,7 +523,7 @@ func TestScreenLayoutSaveRestore(t *testing.T) {
 	require.Equal(t, RgnUI, areaOf(fresh.Kids[1]).pendingRegions[0].typ)
 	require.Equal(t, 210, areaOf(fresh.Kids[1]).pendingRegions[0].size)
 	// when the host creates that region, the record applies at the next layout
-	sb2 := kit.NewNode("sidebar")
+	sb2 := NewSidebar()
 	require.True(t, fresh.Kids[1].Add(sb2))
 	ctx.Layout()
 	ctx.Layout()
@@ -564,7 +564,7 @@ func TestScreenEventsPayloads(t *testing.T) {
 	require.Equal(t, float64(AreaClosed), e.b)
 
 	// a region resize drag emits BK_EV_RESIZE on the region: a = size, b = hidden
-	sb := kit.NewNode("sidebar")
+	sb := NewSidebar()
 	require.True(t, a.Add(sb))
 	r.layout()
 	require.Equal(t, 280, sb.W)
@@ -624,9 +624,9 @@ func TestLoneArea(t *testing.T) {
 	a := NewArea("editor")
 	ctx := kit.NewContext(a)
 	_ = ctx
-	hdr := kit.NewNode("areaheader")
+	hdr := NewAreaheader()
 	require.True(t, a.Add(hdr))
-	main := kit.NewNode("label")
+	main := kit.NewLabel()
 	require.True(t, a.Add(main))
 	kit.Arrange(a, 10, 20, 300, 200, testRD)
 	require.Equal(t, kit.NewRect(10, 20, 310, 220), kit.NodeRect(a))
@@ -665,7 +665,7 @@ func TestRegionSizeClampsToArea(t *testing.T) {
 	r := newScreenRig(t, 600, 400, 1)
 	a := r.scr.Kids[0]
 	_, _ = headerOf(t, a)
-	ch := kit.NewNode("label")
+	ch := kit.NewLabel()
 	require.True(t, kit.SetPropStr(ch, "region", "channels"))
 	require.True(t, a.Add(ch))
 	require.True(t, kit.SetPropNum(ch, "size", 5000)) // wider than the area
@@ -700,14 +700,12 @@ func TestAreaHostRemoveCloses(t *testing.T) {
 }
 
 func TestScreenAreaClassesRegistered(t *testing.T) {
-	scr := kit.NewNode("screen")
+	scr := kit.NewNode(screenClass)
 	require.NotNil(t, scr)
 	require.Equal(t, "screen", scr.Type())
-	a := kit.NewNode("area")
+	a := kit.NewNode(areaClass)
 	require.NotNil(t, a)
 	require.Equal(t, "area", a.Type())
-	require.NotNil(t, kit.ClassFind("screen"))
-	require.NotNil(t, kit.ClassFind("area"))
 	// "editor" is the area's text property
 	require.True(t, kit.SetPropStr(a, "editor", "Node Editor"))
 	require.Equal(t, "Node Editor", getStr(t, a, "editor"))

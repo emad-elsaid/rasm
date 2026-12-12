@@ -39,7 +39,7 @@ func motionBytes(x, y float32) []byte {
 func dndFixture(t *testing.T) (*hostState, *dataDevice, *Window, *wl.DataOffer, *[]DragEvent) {
 	t.Helper()
 	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
-	win := &Window{host: h, ctx: kit.NewContext(kit.NewNode("column")), open: true, surface: &wl.Surface{}}
+	win := &Window{host: h, ctx: kit.NewContext(kit.NewColumn()), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
 	h.windows = []*Window{win}
 	offer := &wl.DataOffer{}
@@ -211,7 +211,7 @@ func TestWaylandDragLive(t *testing.T) {
 	if g.dataDevice == nil {
 		t.Skip("no wl_data_device")
 	}
-	ctx := kit.NewContext(kit.NewNode("column"))
+	ctx := kit.NewContext(kit.NewColumn())
 	win, err := NewWindow("drag test", ctx, 32, 32)
 	require.NoError(t, err)
 	defer win.Free()

@@ -356,7 +356,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 		if i < len(screenNode.Kids) {
 			node = screenNode.Kids[i]
 		} else {
-			node = kit.NewNodeOfClass(areaClass)
+			node = kit.NewNode(areaClass)
 			made = true
 		}
 		if editor := a.Get("editor"); editor != nil && editor.Kind == kit.JSONString {

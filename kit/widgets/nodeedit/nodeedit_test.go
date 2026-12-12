@@ -23,7 +23,7 @@ func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	kit.SetTheme("dark")
 	kit.SetScale(1)
 	kit.MeasureReset()
-	editor := kit.NewNode("nodeeditor")
+	editor := NewNodeEditor()
 	require.NotNil(t, editor)
 	ctx := kit.NewContext(editor)
 	ctx.WinW, ctx.WinH = w, h
@@ -33,7 +33,7 @@ func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 
 func nodeAdd(t *testing.T, editor *kit.Node, label string, x, y float32, items []string) *kit.Node {
 	t.Helper()
-	n := kit.NewNode("graphnode")
+	n := NewGraphNode()
 	require.NotNil(t, n)
 	n.Label = label
 	n.Items.V = append([]string(nil), items...)

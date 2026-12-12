@@ -170,7 +170,7 @@ func visibleLines(n *kit.Node) int {
 }
 
 // taView is ta_view.
-func (textareaBehaviour) View(n *kit.Node, axis int) (first, visible, total int) {
+func textareaView(n *kit.Node, axis int) (first, visible, total int) {
 	if axis == 0 {
 		t := taSync(kit.RendererOf(n), n)
 		return t.scroll, visibleLines(n), t.nlines
@@ -179,7 +179,7 @@ func (textareaBehaviour) View(n *kit.Node, axis int) (first, visible, total int)
 }
 
 // taSetView is ta_set_view.
-func (textareaBehaviour) SetView(n *kit.Node, axis, first int) {
+func textareaSetView(n *kit.Node, axis, first int) {
 	if axis == 0 {
 		taSync(kit.RendererOf(n), n).scroll = first
 	}
@@ -220,6 +220,6 @@ func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 }
 
 // taMeasure is ta_measure.
-func (textareaBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func textareaMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	return 12 * kit.Unit(), n.Rows*taLineH() + kit.Pad()
 }

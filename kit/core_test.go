@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// the real classes registered by the package carry the tests
+// the real classes provided by the package carry the tests
 
 func TestNewNodeDefaults(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	require.NotNil(t, n)
 	require.Equal(t, "column", n.Type())
 	require.True(t, n.Visible())
@@ -26,12 +26,11 @@ func TestNewNodeDefaults(t *testing.T) {
 	require.Equal(t, -1, n.Hot)
 	require.Equal(t, -1, n.RenameRow)
 	require.Equal(t, -1, n.Spacing)
-	require.Nil(t, NewNode("no-such-class"))
 }
 
 func TestTreeAddMoveRemove(t *testing.T) {
-	root := NewNode("column")
-	a, b, c := NewNode("column"), NewNode("row"), NewNode("column")
+	root := NewColumn()
+	a, b, c := NewColumn(), NewRow(), NewColumn()
 
 	require.True(t, root.Add(a))
 	require.True(t, root.AddAt(b, 0)) // front
@@ -61,26 +60,24 @@ func TestTreeAddMoveRemove(t *testing.T) {
 }
 
 func TestAcceptHook(t *testing.T) {
-	picky := NewClassFromFuncs(&Funcs{
+	picky := &Class{
 		Name:   "picky",
 		Accept: func(n, child *Node) bool { return child.Type() == "row" },
-	})
-	RegisterClass(picky)
-	root := NewNode("picky")
-	require.False(t, root.Add(NewNode("column")))
-	require.True(t, root.Add(NewNode("row")))
+	}
+	root := NewNode(picky)
+	require.False(t, root.Add(NewColumn()))
+	require.True(t, root.Add(NewRow()))
 }
 
 func TestDetachHooks(t *testing.T) {
 	var detached *Node
-	hooked := NewClassFromFuncs(&Funcs{
+	hooked := &Class{
 		Name:     "hooked",
 		Detach:   func(p, c *Node) { require.Equal(t, p, c.Parent) },
 		Detached: func(p, c *Node) { detached = c },
-	})
-	RegisterClass(hooked)
-	root := NewNode("hooked")
-	child := NewNode("column")
+	}
+	root := NewNode(hooked)
+	child := NewColumn()
 	root.Add(child)
 	root.Remove(child)
 	require.Equal(t, child, detached)
@@ -88,10 +85,10 @@ func TestDetachHooks(t *testing.T) {
 }
 
 func TestContext(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	require.Equal(t, ctx, root.Ctx())
-	child := NewNode("column")
+	child := NewColumn()
 	root.Add(child)
 	require.Equal(t, ctx, child.Ctx())
 
@@ -102,12 +99,11 @@ func TestContext(t *testing.T) {
 }
 
 func TestHitTest(t *testing.T) {
-	interactive := NewClassFromFuncs(&Funcs{Name: "hot", Flags: ClsInteractive})
-	RegisterClass(interactive)
+	interactive := &Class{Name: "hot", Flags: ClsInteractive}
 
-	root := NewNode("column")
+	root := NewColumn()
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
-	btn := NewNode("hot")
+	btn := NewNode(interactive)
 	btn.X, btn.Y, btn.W, btn.H = 10, 10, 20, 10
 	root.Add(btn)
 
@@ -121,7 +117,7 @@ func TestHitTest(t *testing.T) {
 }
 
 func TestProperties(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 
 	// the first value is the default
 	require.True(t, SetPropNum(n, "value", 0.5))
@@ -178,8 +174,8 @@ func TestProperties(t *testing.T) {
 }
 
 func TestSetStrsStalesEvenUnhandled(t *testing.T) {
-	root := NewNode("column")
-	n := NewNode("column")
+	root := NewColumn()
+	n := NewColumn()
 	root.Add(n)
 	n.NatGen, root.NatGen = 7, 7
 	n.Flags &^= NFArrange
@@ -193,7 +189,7 @@ func TestSetStrsStalesEvenUnhandled(t *testing.T) {
 }
 
 func TestStrsAt(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	require.True(t, SetPropStrs(n, "items", []string{"a", "b"}))
 	require.True(t, SetPropStrs(n, "icons", []string{"CHECKMARK", "HIDE_OFF"}))
 	require.True(t, SetPropStrs(n, "shortcuts", []string{"ctrl+s"}))
@@ -227,13 +223,13 @@ func TestStrsAt(t *testing.T) {
 	}
 
 	// a class's own list wins
-	hooked := NewNode("column")
-	hooked.Class = NewClassFromFuncs(&Funcs{
+	hooked := NewColumn()
+	hooked.Class = &Class{
 		Name: "strs-hooks",
 		GetStrs: func(*Node, string) ([]string, bool) {
 			return []string{"x", "y"}, true
 		},
-	})
+	}
 	got, ok := PropStrsAt(hooked, "result", 1)
 	require.True(t, ok)
 	require.Equal(t, "y", got)
@@ -242,7 +238,7 @@ func TestStrsAt(t *testing.T) {
 }
 
 func TestClassPropertyHooks(t *testing.T) {
-	custom := NewClassFromFuncs(&Funcs{
+	custom := &Class{
 		Name: "custom-props",
 		SetNum: func(n *Node, key string, v float64) bool {
 			if key == "special" {
@@ -257,9 +253,8 @@ func TestClassPropertyHooks(t *testing.T) {
 			}
 			return 0, false
 		},
-	})
-	RegisterClass(custom)
-	n := NewNode("custom-props")
+	}
+	n := NewNode(custom)
 	require.True(t, SetPropNum(n, "special", 7))
 	require.InDelta(t, 7.0, GetPropNum(n, "special"), 0)
 	// the generic keys still work
@@ -267,7 +262,7 @@ func TestClassPropertyHooks(t *testing.T) {
 }
 
 func TestMeasureEpoch(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	require.Zero(t, n.NatGen) // starts stale
 	MeasureReset()
 	stale(n)
@@ -286,7 +281,7 @@ func TestScrollTake(t *testing.T) {
 }
 
 func TestNoChangeSetValueIsSilent(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	n.OnChange = func(*Node) { t.Error("no-change set must not notify") }
 	SetPropNum(n, "value", 1)
 	SetPropNum(n, "set_value", 1) // same value: no event
@@ -294,7 +289,7 @@ func TestNoChangeSetValueIsSilent(t *testing.T) {
 }
 
 func TestIntegerValueRounds(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	SetPropNum(n, "integer", 1)
 	SetPropNum(n, "value", 1.6)
 	require.InDelta(t, 2.0, GetPropNum(n, "value"), 0)
@@ -303,7 +298,7 @@ func TestIntegerValueRounds(t *testing.T) {
 }
 
 func TestSetNumDispatchQuirks(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	// fill is a bool in the C: 0.5 stores 1
 	SetPropNum(n, "fill", 0.5)
 	require.Equal(t, 1.0, GetPropNum(n, "fill"))
@@ -320,7 +315,7 @@ func TestSetNumDispatchQuirks(t *testing.T) {
 }
 
 func TestSetStrQuirks(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	// same text still relayouts (the C does not guard)
 	ctx := NewContext(n)
 	SetPropStr(n, "text", "x")
@@ -333,7 +328,7 @@ func TestSetStrQuirks(t *testing.T) {
 }
 
 func TestGetStrKeySet(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	SetPropStr(n, "placeholder", "hint")
 	_, ok := GetPropStr(n, "placeholder") // settable, not gettable, as the C
 	require.False(t, ok)
@@ -343,9 +338,9 @@ func TestGetStrKeySet(t *testing.T) {
 }
 
 func TestFlagForgetOnHide(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
-	child := NewNode("column")
+	child := NewColumn()
 	root.Add(child)
 	ctx.Hover = child
 	ctx.Grab = child
@@ -355,18 +350,17 @@ func TestFlagForgetOnHide(t *testing.T) {
 }
 
 func TestNodeInPopupWalksClassFlags(t *testing.T) {
-	popupClass := NewClassFromFuncs(&Funcs{Name: "test_popup", Flags: ClsPopup})
-	RegisterClass(popupClass)
-	menu := NewNodeOfClass(popupClass)
-	item := NewNode("column")
+	popupClass := &Class{Name: "test_popup", Flags: ClsPopup}
+	menu := NewNode(popupClass)
+	item := NewColumn()
 	menu.Add(item)
 	require.True(t, nodeInPopup(item)) // an item inside the popup
 	require.True(t, nodeInPopup(menu)) // the popup itself
-	require.False(t, nodeInPopup(NewNode("column")))
+	require.False(t, nodeInPopup(NewColumn()))
 }
 
 func TestChangedPayloadCarriesValue(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	var got float64
 	ctx.Tap = func(e Event) {
@@ -380,7 +374,7 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 			got = a
 		}
 	}
-	n := NewNode("column")
+	n := NewColumn()
 	root.Add(n)
 	SetPropNum(n, "set_value", 3.5)
 	require.InDelta(t, 3.5, got, 0)
@@ -388,18 +382,17 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 
 func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 	freed := 0
-	cls := NewClassFromFuncs(&Funcs{Name: "free-child", Free: func(n *Node) { freed++ }})
-	RegisterClass(cls)
-	parent := NewNode("column")
-	child := NewNode("free-child")
+	cls := &Class{Name: "free-child", Free: func(n *Node) { freed++ }}
+	parent := NewColumn()
+	child := NewNode(cls)
 	parent.Add(child)
 	parent.Free()
 	require.Equal(t, 1, freed)
 
 	// host-owned children are detached, not freed
 	freed = 0
-	parent2 := NewNode("column")
-	child2 := NewNode("free-child")
+	parent2 := NewColumn()
+	child2 := NewNode(cls)
 	child2.Ref = "host"
 	parent2.Add(child2)
 	parent2.Free()
@@ -408,18 +401,17 @@ func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 }
 
 func TestHitAtAndLinkFields(t *testing.T) {
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-	b := NewNode("button")
-	b.Text = "B"
+	b := NewNode(&Class{Name: "hit-probe", Flags: ClsInteractive, Press: func(*Node, *InputEvent) int { return 1 }})
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
 
-	a, c := NewNode("number"), NewNode("number")
-	row := NewNode("column")
+	a, c := NewBox(), NewBox()
+	row := NewColumn()
 	row.Add(a)
 	row.Add(c)
 	LinkFields([]*Node{a, c})
@@ -429,10 +421,10 @@ func TestHitAtAndLinkFields(t *testing.T) {
 }
 
 func TestPopupChildFreeRuns(t *testing.T) {
-	ctx := NewContext(NewNode("column"))
+	ctx := NewContext(NewColumn())
 	freed := 0
-	pop := NewNode("column")
-	custom := NewNode("custom")
+	pop := NewColumn()
+	custom := NewCustom()
 	require.True(t, CustomSet(custom, &CustomClass{Free: func(any, *Node) { freed++ }}, nil))
 	pop.Add(custom)
 	ctx.OpenPopup(pop, ctx.Root, nil)
@@ -444,12 +436,11 @@ func TestPopupChildFreeRuns(t *testing.T) {
 
 func TestFreeChildSkipsDetachHooks(t *testing.T) {
 	detached, detachedAfter := 0, 0
-	parentCls := NewClassFromFuncs(&Funcs{Name: "free-parent",
+	parentCls := &Class{Name: "free-parent",
 		Detach:   func(*Node, *Node) { detached++ },
-		Detached: func(*Node, *Node) { detachedAfter++ }})
-	RegisterClass(parentCls)
-	parent := NewNode("free-parent")
-	child := NewNode("column")
+		Detached: func(*Node, *Node) { detachedAfter++ }}
+	parent := NewNode(parentCls)
+	child := NewColumn()
 	parent.Add(child)
 	parent.Free()
 	require.Zero(t, detached, "C clears the child's parent before freeing")
@@ -463,7 +454,7 @@ func TestVersionIntAndAtLeast(t *testing.T) {
 }
 
 func TestGetColorValueAndBg(t *testing.T) {
-	n := NewNode("column")
+	n := NewColumn()
 	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
 	for _, key := range []string{"color", "value", "bg"} {
 		c, ok := GetPropColor(n, key)

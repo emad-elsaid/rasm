@@ -512,44 +512,6 @@ func screenGetStr(n *kit.Node, key string) (string, bool) {
 
 var screenClass *kit.Class
 
-// screenBehaviour is the screen class.
-type screenBehaviour struct{}
-
-func (screenBehaviour) ClassName() string { return "screen" }
-func (screenBehaviour) Init(n *kit.Node)  { screenInit(n) }
-func (screenBehaviour) Free(n *kit.Node)  { screenFree(n) }
-func (screenBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return screenMeasure(rd, n)
-}
-func (screenBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)  { screenArrange(rd, n) }
-func (screenBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) { screenDrawTree(rd, n) }
-func (screenBehaviour) Hit(n *kit.Node, x, y int) *kit.Node    { return screenHit(n, x, y) }
-func (screenBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return screenOpPress(n, e)
-}
-func (screenBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
-	return screenOpDrag(n, e)
-}
-func (screenBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
-	return screenOpRelease(n, e)
-}
-func (screenBehaviour) Cancel(n *kit.Node)                      { screenOpCancel(n) }
-func (screenBehaviour) Move(n *kit.Node, e *kit.InputEvent) int { return screenMove(n, e) }
-func (screenBehaviour) CursorAt(n *kit.Node, x, y int) int      { return screenCursorAt(n, x, y) }
-func (screenBehaviour) ContextItems(n *kit.Node) []kit.MenuItem {
-	return screenContextItems(n)
-}
-func (screenBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return screenSetNum(n, key, v)
-}
-func (screenBehaviour) GetNum(n *kit.Node, key string) (float64, bool) { return screenGetNum(n, key) }
-func (screenBehaviour) SetStr(n *kit.Node, key, v string) bool         { return screenSetStr(n, key, v) }
-func (screenBehaviour) GetStr(n *kit.Node, key string) (string, bool)  { return screenGetStr(n, key) }
-func (screenBehaviour) AnimTarget(n *kit.Node) float32                 { return screenAnimTarget(n) }
-func (screenBehaviour) Accept(n *kit.Node, child *kit.Node) bool       { return screenAccept(n, child) }
-func (screenBehaviour) Detach(n *kit.Node, child *kit.Node)            { screenDetach(n, child) }
-func (screenBehaviour) Detached(n *kit.Node, child *kit.Node)          { screenDetached(n, child) }
-
 // -- area -------------------------------------------------------------
 
 func areaInit(n *kit.Node) {
@@ -756,38 +718,6 @@ func areaAccept(n *kit.Node, child *kit.Node) bool {
 }
 
 var areaClass *kit.Class
-
-// areaBehaviour is the area class.
-type areaBehaviour struct{}
-
-func (areaBehaviour) ClassName() string { return "area" }
-func (areaBehaviour) Init(n *kit.Node)  { areaInit(n) }
-func (areaBehaviour) Free(n *kit.Node)  { areaFree(n) }
-func (areaBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return areaMeasure(rd, n)
-}
-func (areaBehaviour) Arrange(rd *kit.Renderer, n *kit.Node)  { areaArrange(rd, n) }
-func (areaBehaviour) DrawTree(rd *kit.Renderer, n *kit.Node) { areaDrawTree(rd, n) }
-func (areaBehaviour) Hit(n *kit.Node, x, y int) *kit.Node    { return areaHit(n, x, y) }
-func (areaBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
-	return areaOpPress(n, e)
-}
-func (areaBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
-	return areaOpDrag(n, e)
-}
-func (areaBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
-	return areaOpRelease(n, e)
-}
-func (areaBehaviour) ForwardEvent(n *kit.Node) *kit.Node     { return areaScreen(n) }
-func (areaBehaviour) Cancel(n *kit.Node)                     { areaOpCancel(n) }
-func (areaBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return areaKey(n, e) }
-func (areaBehaviour) CursorAt(n *kit.Node, x, y int) int     { return areaCursorAt(n, x, y) }
-func (areaBehaviour) SetStr(n *kit.Node, key, v string) bool {
-	return areaSetStr(n, key, v)
-}
-func (areaBehaviour) GetStr(n *kit.Node, key string) (string, bool) { return areaGetStr(n, key) }
-func (areaBehaviour) Accept(n *kit.Node, child *kit.Node) bool      { return areaAccept(n, child) }
-func (areaBehaviour) ContextItems(n *kit.Node) []kit.MenuItem       { return areaContextItems(n) }
 
 // -- region properties -------------------------------------------------
 
@@ -1099,11 +1029,11 @@ func AreaClose(area *kit.Node) bool {
 }
 
 // NewScreen is a new "screen" node (empty; add an area and lay it out).
-func NewScreen() *kit.Node { return kit.NewNodeOfClass(screenClass) }
+func NewScreen() *kit.Node { return kit.NewNode(screenClass) }
 
 // NewArea is a new "area" node showing editor.
 func NewArea(editor string) *kit.Node {
-	n := kit.NewNodeOfClass(areaClass)
+	n := kit.NewNode(areaClass)
 	n.Text = editor
 	return n
 }
@@ -1122,12 +1052,21 @@ func AreaRegion(area *kit.Node, region string) *kit.Node {
 }
 
 func init() {
-	screenClass = kit.NewClass(screenBehaviour{},
-		kit.ClassMeta{Flags: kit.ClsInteractive, AnimTime: 0.1}) // AREA_MOVE_LINE_FADEIN
-	areaClass = kit.NewClass(areaBehaviour{},
-		kit.ClassMeta{A11yRole: kit.RolePane, Flags: kit.ClsInteractive})
-	kit.RegisterClass(screenClass)
-	kit.RegisterClass(areaClass)
+	screenClass = &kit.Class{
+		Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1, // AREA_MOVE_LINE_FADEIN
+		Init: screenInit, Free: screenFree, Measure: screenMeasure, Arrange: screenArrange, DrawTree: screenDrawTree,
+		Hit: screenHit, Press: screenOpPress, Drag: screenOpDrag, Release: screenOpRelease, Cancel: screenOpCancel,
+		Move: screenMove, CursorAt: screenCursorAt, ContextItems: screenContextItems,
+		SetNum: screenSetNum, GetNum: screenGetNum, SetStr: screenSetStr, GetStr: screenGetStr,
+		AnimTarget: screenAnimTarget, Accept: screenAccept, Detach: screenDetach, Detached: screenDetached,
+	}
+	areaClass = &kit.Class{
+		Name: "area", A11yRole: kit.RolePane, Flags: kit.ClsInteractive,
+		Init: areaInit, Free: areaFree, Measure: areaMeasure, Arrange: areaArrange, DrawTree: areaDrawTree,
+		Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag, Release: areaOpRelease, ForwardEvent: areaScreen,
+		Cancel: areaOpCancel, Key: areaKey, CursorAt: areaCursorAt, SetStr: areaSetStr, GetStr: areaGetStr,
+		Accept: areaAccept, ContextItems: areaContextItems,
+	}
 }
 
 func init() {

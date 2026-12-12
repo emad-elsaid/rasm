@@ -19,7 +19,7 @@ func drawRig(w, h int) *gpu.Raster {
 
 func swatchRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
@@ -27,7 +27,7 @@ func swatchRig(t *testing.T) (*kit.Context, *kit.Node) {
 }
 
 func TestSwatchMeasureHexAndDraw(t *testing.T) {
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
 	require.NotZero(t, sw.Flags&kit.NFAlpha)
 
@@ -82,7 +82,7 @@ func TestSwatchMeasureHexAndDraw(t *testing.T) {
 
 func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	ctx, root := swatchRig(t)
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	root.Add(sw)
 	ctx.Layout()
 	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
@@ -97,7 +97,7 @@ func TestSwatchPressWithoutColorPicker(t *testing.T) {
 	old := kit.ColorPickerOpener
 	kit.ColorPickerOpener = nil
 	t.Cleanup(func() { kit.ColorPickerOpener = old })
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	root.Add(sw)
 	ctx.Layout()
 	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))

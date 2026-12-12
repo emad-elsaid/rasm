@@ -100,7 +100,7 @@ func TestWaylandLayerShellLive(t *testing.T) {
 		t.Skip("compositor has no zwlr_layer_shell_v1")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewNode("column"))
+	ctx := kit.NewContext(kit.NewColumn())
 	win, err := NewWindow("layer test", ctx, 120, 40)
 	require.NoError(t, err)
 	defer win.Free()

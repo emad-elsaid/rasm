@@ -16,10 +16,10 @@ func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 	r := gpu.NewRaster(300, 200)
 	testRD.BeginFrame(r, 300, 200)
 	testRD.ClipReset(300, 200)
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := kit.NewNode("textarea")
+	n := NewTextarea()
 	TextareaSetText(n, text)
 	root.Add(n)
 	ctx.Configure(300, 200)

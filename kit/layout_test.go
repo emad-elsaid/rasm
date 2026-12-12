@@ -11,32 +11,33 @@ import (
 )
 
 func labelNode(text string) *Node {
-	n := NewNode("label")
+	n := NewLabel()
 	n.Text = text
 	return n
 }
 
 func TestIsHorizontalStack(t *testing.T) {
 	cases := []struct {
-		class string
-		want  bool
+		name string
+		mk   func() *Node
+		want bool
 	}{
-		{"row", true},
-		{"split", true},
-		{"column", false},
-		{"grid", false},
-		{"frame", false},
+		{"row", NewRow, true},
+		{"split", NewSplit, true},
+		{"column", NewColumn, false},
+		{"grid", NewGrid, false},
+		{"frame", NewFrame, false},
 	}
 	for _, tc := range cases {
-		t.Run(tc.class, func(t *testing.T) {
-			require.Equal(t, tc.want, IsHorizontalStack(NewNode(tc.class)))
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, IsHorizontalStack(tc.mk()))
 		})
 	}
 	require.False(t, IsHorizontalStack(nil))
 }
 
 func TestColumnLayout(t *testing.T) {
-	col := NewNode("column")
+	col := NewColumn()
 	a, b := labelNode("AAAA"), labelNode("BB")
 	col.Add(a)
 	col.Add(b)
@@ -67,7 +68,7 @@ func TestColumnLayout(t *testing.T) {
 }
 
 func TestRowLayoutWeights(t *testing.T) {
-	row := NewNode("row")
+	row := NewRow()
 	a, b := labelNode("A"), labelNode("B")
 	SetPropNum(a, "weight", 3)
 	SetPropNum(b, "weight", 1)
@@ -84,8 +85,8 @@ func TestRowLayoutWeights(t *testing.T) {
 }
 
 func TestFillSharesSpareHeight(t *testing.T) {
-	col := NewNode("column")
-	filler := NewNode("column")
+	col := NewColumn()
+	filler := NewColumn()
 	SetPropNum(filler, "fill", 1)
 	plain := labelNode("plain")
 	col.Add(filler)
@@ -102,7 +103,7 @@ func TestFillSharesSpareHeight(t *testing.T) {
 }
 
 func TestGridArrange(t *testing.T) {
-	g := NewNode("grid") // init sets columns 2
+	g := NewGrid() // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 	a, b, c := labelNode("a"), labelNode("b"), labelNode("c")
 	g.Add(a)
@@ -129,7 +130,7 @@ func TestEpochRemeasure(t *testing.T) {
 
 func TestDamageMovedTracksShown(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	testFrame(r)
 	testRD.ClipReset(400, 300)
@@ -176,7 +177,7 @@ func TestThemeEnvInit(t *testing.T) {
 		setThemeName("dark")
 		themeLight.Store(false)
 		activeDef = nil
-		ctx := NewContext(NewNode("column"))
+		ctx := NewContext(NewColumn())
 		t.Cleanup(ctx.Free)
 		return ctx
 	}
@@ -206,7 +207,7 @@ func TestThemeEnvInit(t *testing.T) {
 	themeLight.Store(false)
 	activeDef = nil
 	require.NoError(t, SetTheme("dark"))
-	ctx := NewContext(NewNode("column"))
+	ctx := NewContext(NewColumn())
 	t.Cleanup(ctx.Free)
 	require.False(t, ThemeIsLight())
 }
@@ -217,7 +218,7 @@ func TestKitRenderSmoke(t *testing.T) {
 	testFrame(r)
 	testRD.ClipReset(300, 200)
 
-	root := NewNode("column")
+	root := NewColumn()
 	SetPropNum(root, "padding", 8)
 	t1 := labelNode("Hello kit")
 	t2 := labelNode("from pure Go")
@@ -242,7 +243,7 @@ func TestBoxDraws(t *testing.T) {
 	r := gpu.NewRaster(100, 60)
 	testFrame(r)
 	testRD.ClipReset(100, 60)
-	box := NewNode("box")
+	box := NewBox()
 	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 	DrawTree(box, testRD)
 	lit := 0
@@ -312,7 +313,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
 	testFrame(r)
 	testRD.ClipReset(40, 20)
-	sep := NewNode("separator")
+	sep := NewSeparator()
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	DrawTree(sep, testRD)
 	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
@@ -323,7 +324,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 
 func TestThemeSwitchArrangesEverything(t *testing.T) {
 	r := gpu.NewRaster(200, 100)
-	root := NewNode("column")
+	root := NewColumn()
 	SetPropNum(root, "padding", 4)
 	lbl := labelNode("hi")
 	root.Add(lbl)

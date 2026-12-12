@@ -8,7 +8,7 @@ import (
 )
 
 // taPress is ta_press.
-func (textareaBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
+func textareaPress(n *kit.Node, e *kit.InputEvent) int {
 	rd := kit.RendererOf(n)
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
@@ -35,7 +35,7 @@ func (textareaBehaviour) Press(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taDbl is ta_dbl.
-func (textareaBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int {
+func textareaDbl(n *kit.Node, e *kit.InputEvent) int {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	a, b := core.StrCursorStepBoundsUTF8(t.text, taOffsetAt(rd, n, e.X, e.Y))
@@ -46,7 +46,7 @@ func (textareaBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taDrag is ta_drag.
-func (textareaBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
+func textareaDrag(n *kit.Node, e *kit.InputEvent) int {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	if t.barDrag {
@@ -62,7 +62,7 @@ func (textareaBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taWheel is ta_wheel.
-func (textareaBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int {
+func textareaWheel(n *kit.Node, e *kit.InputEvent) int {
 	t := taSync(kit.RendererOf(n), n)
 	ns := kit.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(n)))
 	if ns != t.scroll {
@@ -87,7 +87,7 @@ func taStep(t *textareaData, pos int, next, word bool) int {
 }
 
 // taKey is ta_key.
-func (textareaBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
+func textareaKey(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil || ctx.Focus != n || !n.Enabled() {
 		return 0
@@ -216,10 +216,10 @@ func (textareaBehaviour) Key(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taCursorAt is ta_cursor.
-func (textareaBehaviour) CursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
+func textareaCursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
 
 // taFinish is ta_finish.
-func (textareaBehaviour) FinishEdit(n *kit.Node, confirm bool) {
+func textareaFinishEdit(n *kit.Node, confirm bool) {
 	taSync(kit.RendererOf(n), n).anchor = -1
 	kit.Invalidate(n)
 }

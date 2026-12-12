@@ -11,7 +11,7 @@ import (
 )
 
 func TestAnimNodeClass(t *testing.T) {
-	num := NewNode("number")
+	num := NewLabel()
 	num.Value = 3
 	var val [4]float32
 	unit := 0
@@ -23,7 +23,7 @@ func TestAnimNodeClass(t *testing.T) {
 	require.True(t, AnimNodeHas(num, anim.PropValue, 1))
 	require.False(t, AnimNodeHas(num, anim.PropX, 1))
 
-	n := NewNode("column")
+	n := NewColumn()
 	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
 	require.True(t, AnimNodeHas(n, anim.PropColor, 4))
 	require.True(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))
@@ -44,7 +44,7 @@ func TestContextAnimatingIncludesMotions(t *testing.T) {
 	anim.AnimSetLagSmoothing(0, 0)
 	anim.AnimSetHostClock(false)
 	defer anim.AnimSetHostClock(false)
-	ctx := NewContext(NewNode("column"))
+	ctx := NewContext(NewColumn())
 	var v [4]float32
 	cls := &anim.AnimClass{
 		Get: func(any, int, *[4]float32, *int) int { return 1 },
@@ -71,28 +71,9 @@ func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
 
 func pickerRig(t *testing.T) (*Context, *Node) {
 	t.Helper()
-	root := NewNode("column")
+	root := NewColumn()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
 	return ctx, root
-}
-
-func TestPopoverBodySurvivesClose(t *testing.T) {
-	ctx, root := pickerRig(t)
-	pop := NewNode("popover")
-	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
-	body := NewNode("column")
-	keep := labelNode("survives")
-	body.Add(keep)
-	pop.Add(body)
-	root.Add(pop)
-	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &InputEvent{Inside: true}))
-	require.Equal(t, 1, ctx.PopupCount())
-
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
-	require.Same(t, pop, body.Parent)
-	require.Contains(t, body.Kids, keep)
 }

@@ -12,7 +12,7 @@ import (
 )
 
 func TestTabsSelectAndPages(t *testing.T) {
-	tabs := kit.NewNode("tabs")
+	tabs := NewTabs()
 	require.NotNil(t, tabs)
 	tabs.Items.V = []string{"One", "Two"}
 	p1, p2 := labelNode("page one"), labelNode("page two")
@@ -40,7 +40,7 @@ func TestTabsSelectAndPages(t *testing.T) {
 }
 
 func TestTabsMeasure(t *testing.T) {
-	tabs := kit.NewNode("tabs")
+	tabs := NewTabs()
 	tabs.Items.V = []string{"A", "BB"}
 	page := labelNode("wide page")
 	tabs.Add(page)
@@ -58,7 +58,7 @@ func TestTabsMeasure(t *testing.T) {
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -89,10 +89,10 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 
 func TestA11yTabItemsAndSelection(t *testing.T) {
 	ctx, root := a11yRig()
-	tabs := kit.NewNode("tabs")
+	tabs := NewTabs()
 	tabs.Items.V = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
-	page1, page2 := kit.NewNode("column"), kit.NewNode("column")
+	page1, page2 := kit.NewColumn(), kit.NewColumn()
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)
 	page2.Add(l2)
@@ -133,7 +133,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 
 func TestA11yPanelExpandCollapse(t *testing.T) {
 	ctx, root := a11yRig()
-	p := kit.NewNode("panel")
+	p := NewPanel()
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")

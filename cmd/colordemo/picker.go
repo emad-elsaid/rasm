@@ -11,7 +11,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -31,13 +30,13 @@ func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 }
 
 func picker(timeout time.Duration, dump string) {
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
 	root.Add(demoutil.Label("Color picker: click the swatch to open the HSV wheel popup"))
-	row := kit.NewNode("row")
-	sw := kit.NewNode("swatch")
+	row := kit.NewRow()
+	sw := colorpicker.NewSwatch()
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)

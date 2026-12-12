@@ -126,22 +126,11 @@ func fmaxFloat(a, b float64) float64 {
 	return b
 }
 
-// meterBehaviour is the meter class.
-type meterBehaviour struct{}
-
-func (meterBehaviour) ClassName() string { return "meter" }
-func (meterBehaviour) Init(n *kit.Node)  { meterInit(n) }
-func (meterBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func meterMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	return 6 * kit.Unit(), kit.Unit() // the progress bar's natural size
 }
-func (meterBehaviour) Draw(rd *kit.Renderer, n *kit.Node) { meterDraw(rd, n) }
-func (meterBehaviour) SetNum(n *kit.Node, key string, v float64) bool {
-	return MeterSetNum(n, key, v)
-}
-func (meterBehaviour) GetNum(n *kit.Node, key string) (float64, bool) {
-	return MeterGetNum(n, key)
-}
 
-func init() {
-	kit.RegisterClass(kit.NewClass(meterBehaviour{}, kit.ClassMeta{Name: "meter", A11yRole: kit.RoleMeter}))
+var meterClass = &kit.Class{
+	Name: "meter", A11yRole: kit.RoleMeter,
+	Init: meterInit, Measure: meterMeasure, Draw: meterDraw, SetNum: MeterSetNum, GetNum: MeterGetNum,
 }

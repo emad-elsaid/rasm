@@ -11,10 +11,9 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -23,10 +22,10 @@ import (
 // newBareBrowser builds just enough state for the pure listing/model tests.
 func newBareBrowser(dir string) *fileBrowser {
 	f := &fileBrowser{dir: dir, active: -1, anchor: -1}
-	f.fname = kit.NewNode("text")
-	f.bExec = kit.NewNode("button")
+	f.fname = text.NewText()
+	f.bExec = controls.NewButton()
 	f.bExec.Text = "Open"
-	f.list = kit.NewNodeOfClass(fbListClass)
+	f.list = kit.NewNode(fbListClass)
 	f.list.Ext = f
 	fbReadDir(f)
 	fbFilterSort(f)
@@ -36,7 +35,7 @@ func newBareBrowser(dir string) *fileBrowser {
 // newTestBrowser uses the real class, so the parts and properties are wired.
 func newTestBrowser(t *testing.T, dir string) (*kit.Node, *fileBrowser) {
 	t.Helper()
-	n := kit.NewNode("filebrowser")
+	n := NewFilebrowser()
 	require.NotNil(t, n)
 	f := fileBrowserOf(n)
 	f.bookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
@@ -183,7 +182,7 @@ func TestFBListingSort(t *testing.T) {
 	require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 	t.Run("hidden", func(t *testing.T) {
-		f.bHidden = kit.NewNode("toggle")
+		f.bHidden = controls.NewToggle()
 		f.bHidden.Value = 1
 		fbFilterSort(f)
 		require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
@@ -308,7 +307,7 @@ func TestFBGlobAndFilters(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "b.py"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "c.bin"), 1, time.Now())
 		f := newBareBrowser(dir)
-		f.filterDD = kit.NewNode("dropdown")
+		f.filterDD = menus.NewDropdown()
 		fbFiltersSet(f, []string{"Scripts\t.py", "Text\t.txt .md"})
 		require.Equal(t, []string{"Scripts", "Text"}, f.filterDD.Items.V)
 

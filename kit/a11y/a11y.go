@@ -192,7 +192,7 @@ const (
 )
 
 func a11yKitID(n *kit.Node) uint64 {
-	if n.A11yID == 0 { // a node built without NewNodeOfClass still gets an id
+	if n.A11yID == 0 { // a node built without NewNode still gets an id
 		n.A11yID = kit.NewA11yID()
 	}
 	return n.A11yID << 16
@@ -291,7 +291,9 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 		case n.Edit != nil:
 			t = n.Edit.Text
 		case n.Class.Has(kit.CapMultilineInput):
-			t, _ = n.Class.GetStr(n, "value")
+			if n.Class.GetStr != nil {
+				t, _ = n.Class.GetStr(n, "value")
+			}
 		default:
 			t = n.Text
 		}
@@ -302,8 +304,10 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 		}
 		r.Flags |= kit.A11yEditable
 	} else if role == kit.RoleSpinButton || role == kit.RoleSlider {
-		if s, ok := n.Class.GetStr(n, "display"); ok {
-			r.Value = s
+		if n.Class.GetStr != nil {
+			if s, ok := n.Class.GetStr(n, "display"); ok {
+				r.Value = s
+			}
 		}
 	} else if n.Class.CanToText() && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
 		if s, ok := n.Class.ToText(n); ok {
@@ -565,7 +569,7 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 			ctx.EndEdit(false) // the value is the reader's, not what was being typed
 		}
 		if q.Text != nil {
-			if n.Class.Has(kit.CapMultilineInput) {
+			if n.Class.Has(kit.CapMultilineInput) && n.Class.SetStr != nil {
 				return n.Class.SetStr(n, "value", *q.Text)
 			}
 			if n.Class.CanFromText() {
@@ -584,7 +588,9 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 			if q.Action == kit.A11yDecrement {
 				dir = -1
 			}
-			n.Class.Step(n, dir)
+			if n.Class.Step != nil {
+				n.Class.Step(n, dir)
+			}
 			return true
 		}
 		return false

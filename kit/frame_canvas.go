@@ -718,23 +718,11 @@ func canvasSetNum(n *Node, key string, v float64) bool {
 	return false
 }
 
-// canvasBehaviour is the canvas class.
-type canvasBehaviour struct{ frameTreeBehaviour }
-
-func (canvasBehaviour) ClassName() string { return "canvas" }
-func (canvasBehaviour) Init(n *Node)      { canvasInit(n) }
-func (canvasBehaviour) Free(n *Node)      { canvasFree(n) }
-func (canvasBehaviour) SetNum(n *Node, key string, v float64) bool {
-	return canvasSetNum(n, key, v)
+var canvasClass = &Class{
+	Name: "canvas", Caps: CapCanvas, Init: canvasInit, Free: canvasFree, SetNum: canvasSetNum,
+	Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
+	Draw: (*Renderer).canvasDraw, DrawTree: (*Renderer).frameDrawTree, Hit: canvasHit,
 }
-func (canvasBehaviour) Measure(rd *Renderer, n *Node) (int, int) {
-	return rd.canvasMeasure(n)
-}
-func (canvasBehaviour) Arrange(rd *Renderer, n *Node) { rd.canvasArrange(n) }
-func (canvasBehaviour) Draw(rd *Renderer, n *Node)    { rd.canvasDraw(n) }
-func (canvasBehaviour) Hit(n *Node, x, y int) *Node   { return canvasHit(n, x, y) }
-
-var canvasClass = NewClass(canvasBehaviour{}, ClassMeta{Caps: CapCanvas})
 
 // CanvasSetHitItems makes each canvas item pickable.
 func CanvasSetHitItems(n *Node, on bool) { SetPropNum(n, "hititems", Btof(on)) }

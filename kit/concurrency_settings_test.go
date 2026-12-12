@@ -35,7 +35,7 @@ func TestConcurrentSettingsChanges(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ctx := NewContext(benchTree())
+			ctx := NewContext(concurrentTree("Label text"))
 			r := gpu.NewRaster(400, 300)
 			for {
 				select {

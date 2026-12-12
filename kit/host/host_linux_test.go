@@ -95,7 +95,7 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("BUI_HOST", "")
 	require.True(t, kit.Supported())
-	win, err := kit.NewWindow("bundle test", kit.NewContext(kit.NewNode("column")), 32, 32)
+	win, err := kit.NewWindow("bundle test", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -107,7 +107,7 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 		t.Skip("no X11 display for the override")
 	}
 	require.True(t, kit.Supported())
-	win2, err := kit.NewWindow("bundle x11", kit.NewContext(kit.NewNode("column")), 32, 32)
+	win2, err := kit.NewWindow("bundle x11", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
 	defer win2.Free()
 	_, ok = win2.(*x11.Window)

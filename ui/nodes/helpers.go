@@ -4,14 +4,6 @@
 
 package nodes
 
-import (
-	. "github.com/emad-elsaid/bui-go/ui/core"
-
-	"github.com/emad-elsaid/bui-go/kit"
-)
-
-func newNode(o Opts, typ string) *kit.Node { return NewNode(o, typ) }
-
 func onOff(v bool) float64 {
 	if v {
 		return 1

@@ -29,7 +29,6 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	})
 	require.NotNil(t, b)
 	require.Equal(t, "badge", b.Type())
-	require.NotNil(t, kit.ClassFind("badge"), "the plugin registered its class")
 	require.Equal(t, "last build", b.Desc)
 	require.True(t, b.HasColorText)
 
@@ -57,14 +56,6 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 		}
 	}
 	require.True(t, found, "the badge is in the accessibility tree")
-}
-
-func TestBadgeRegister(t *testing.T) {
-	reg := kit.NewRegistry()
-	badge.Register(reg)
-	badge.Register(nil)
-	require.NotNil(t, reg.Class("badge"))
-	require.NotNil(t, reg.NewNode("badge"))
 }
 
 func TestBadgeSharedOptions(t *testing.T) {

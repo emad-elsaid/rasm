@@ -9,18 +9,18 @@ package core
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 )
 
 // Column stacks its children vertically.
 func Column(o StackOpts, children ...*kit.Node) *kit.Node {
-	return NewStack("column", o, children)
+	return NewStack(kit.NewColumn, o, children)
 }
 
 // Row lays its children out horizontally; they share the width by
 // Weight unless Fixed.
 func Row(o StackOpts, children ...*kit.Node) *kit.Node {
-	return NewStack("row", o, children)
+	return NewStack(kit.NewRow, o, children)
 }
 
 // Split is a Row where left takes factor of the width; nil uses 0.4,
@@ -36,12 +36,12 @@ func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
 	if right != nil {
 		right.SetWeight(float32(1 - f))
 	}
-	return NewStack("split", o, []*kit.Node{left, right})
+	return NewStack(kit.NewSplit, o, []*kit.Node{left, right})
 }
 
 // Box is a padded column on the theme's box background.
 func Box(o StackOpts, children ...*kit.Node) *kit.Node {
-	return NewStack("box", o, children)
+	return NewStack(kit.NewBox, o, children)
 }
 
 // GridOpts is Grid.
@@ -52,7 +52,7 @@ type GridOpts struct {
 
 // Grid flows its children through Columns equal-width columns.
 func Grid(o GridOpts, children ...*kit.Node) *kit.Node {
-	n := NewStack("grid", o.StackOpts, children)
+	n := NewStack(kit.NewGrid, o.StackOpts, children)
 	if o.Columns != nil {
 		n.SetColumns(*o.Columns)
 	}
@@ -75,7 +75,7 @@ type PanelOpts struct {
 // Panel is a collapsible panel. Children go into the panel body, as the
 // Python Panel does.
 func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
-	n := NewNode(o.Opts, "panel")
+	n := panel.NewPanel()
 	o.Opts.Apply(n)
 	n.SetText(title)
 	if o.Category != "" {
@@ -105,18 +105,18 @@ func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 
 // PanelBody is the node that holds a panel's children.
 func PanelBody(p *kit.Node) *kit.Node {
-	if p == nil || p.Type() != "panel" {
+	if p == nil || p.Class != panel.PanelClass() {
 		return nil
 	}
 	return panel.Body(p)
 }
 
 // PanelTitle is Python's Panel.title.
-func PanelTitle(panel *kit.Node) string {
-	if panel == nil || panel.Type() != "panel" {
+func PanelTitle(pn *kit.Node) string {
+	if pn == nil || pn.Class != panel.PanelClass() {
 		return ""
 	}
-	return panel.Text
+	return pn.Text
 }
 
 // PanelCollapsed is Python's Panel.collapsed.
@@ -163,7 +163,7 @@ type TabsOpts struct {
 
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, o TabsOpts) *kit.Node {
-	n := NewNode(o.Opts, "tabs")
+	n := panel.NewTabs()
 	o.Opts.Apply(n)
 	titles := make([]string, len(pages))
 	for i, p := range pages {
@@ -174,7 +174,7 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{Opts: Opts{Registry: o.Registry}})) // keep title/page indices aligned
+			n.Add(Column(StackOpts{})) // keep title/page indices aligned
 		}
 	}
 	if o.Current != 0 {
@@ -234,7 +234,7 @@ type SideTab struct {
 
 // SideTabs is the properties editor's icon tab strip on the left.
 func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
-	n := NewNode(o.Opts, "sidetabs")
+	n := panel.NewSidetabs()
 	o.Opts.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
@@ -255,7 +255,7 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{Opts: Opts{Registry: o.Registry}}))
+			n.Add(Column(StackOpts{}))
 		}
 	}
 	if o.Current != 0 {
@@ -278,7 +278,7 @@ type SidebarOpts struct {
 // Sidebar is an editor's N-panel: panels with a Category show under a
 // tab per category.
 func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node {
-	n := NewNode(o.Opts, "sidebar")
+	n := screen.NewSidebar()
 	o.Opts.Apply(n)
 	for _, p := range panels {
 		n.Add(p)
@@ -304,7 +304,7 @@ type ScrollOpts struct {
 
 // ScrollView is a fixed-height viewport over a taller child.
 func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node {
-	n := NewNode(o.Opts, "scroll")
+	n := kit.NewScroll()
 	o.Opts.Apply(n)
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(kit.Unit()))

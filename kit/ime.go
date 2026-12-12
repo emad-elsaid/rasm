@@ -122,7 +122,7 @@ func imeComp(n *Node) *ImeComp {
 		}
 		return &n.Edit.Ime
 	}
-	if n.Class.Has(CapMultilineInput) {
+	if n.Class.Has(CapMultilineInput) && n.Class.Ime != nil {
 		return n.Class.Ime(n)
 	}
 	return nil
@@ -142,7 +142,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 		// the composition replaces the selection
 		if f.Edit != nil {
 			f.Edit.DeleteSelection()
-		} else {
+		} else if f.Class.DeleteSelection != nil {
 			f.Class.DeleteSelection(f)
 		}
 	case ImeComposition:
@@ -205,7 +205,7 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 		return false
 	}
 	if f.Edit == nil {
-		return f.Class.DeleteSurrounding(f, before, after)
+		return f.Class.DeleteSurrounding != nil && f.Class.DeleteSurrounding(f, before, after)
 	}
 	te := f.Edit
 	a, b := imeRuneRange(te.Text, te.Caret, before, after)

@@ -23,10 +23,10 @@ func newCustomRig(t *testing.T, cls CustomClass, data any) (*Context, *Node, *cu
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewNodeOfClass(NewClassFromFuncs(&Funcs{Name: "roottest"}))
+	root := NewNode(&Class{Name: "roottest"})
 	ctx := NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := NewNode("custom")
+	n := NewCustom()
 	root.Add(n)
 	log := &customLog{}
 	base := cls

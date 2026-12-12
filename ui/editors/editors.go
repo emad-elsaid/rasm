@@ -16,6 +16,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 )
 
 // rampInterpolations is the Python binding's INTERPOLATIONS order.
@@ -50,32 +53,31 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	if stops == nil {
 		stops = fallbackColorStops()
 	}
-	reg := Opts{Registry: o.Registry}
-	root := newNode(o.StackOpts.Opts, "column")
+	root := kit.NewColumn()
 	o.StackOpts.Apply(root)
 
-	band := newNode(o.StackOpts.Opts, "ramp")
+	band := coloreditors.NewRamp()
 	setRampStops(band, stops)
 	interp := colorRampInterpIndex(o.Interpolation)
 
 	posField := NumberField("Pos", 0, NumberOpts{
-		Opts: reg, Min: Ptr(0.0), Max: Ptr(1.0), Step: Ptr(0.01),
+		Min: Ptr(0.0), Max: Ptr(1.0), Step: Ptr(0.01),
 	})
-	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{Opts: reg})
+	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{})
 	interpNode := Dropdown("", rampInterpolations, rampInterpolations[interp], DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Opts: Opts{Registry: o.Registry, Weight: 3}},
+		ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 3}},
 	})
 	add := IconButton("ADD", IconButtonOpts{
-		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
+		Opts: Opts{Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
 	})
 	remove := IconButton("REMOVE", IconButtonOpts{
-		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
+		Opts: Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
 	})
-	tools := Row(StackOpts{Opts: reg}, add, remove, Spacer(Opts{Registry: o.Registry, Weight: 3}), interpNode)
+	tools := Row(StackOpts{}, add, remove, Spacer(Opts{Weight: 3}), interpNode)
 
 	root.Add(tools)
 	root.Add(band)
-	root.Add(Row(StackOpts{Opts: reg}, posField, swatch))
+	root.Add(Row(StackOpts{}, posField, swatch))
 
 	notify := func() {
 		colorRampSync(root)
@@ -139,32 +141,32 @@ func colorRampBand(n *kit.Node) *kit.Node {
 	if n == nil {
 		return nil
 	}
-	if n.Type() == "ramp" {
+	if kit.SameClass(n, coloreditors.RampClass()) {
 		return n
 	}
-	return findDescendant(n, "ramp")
+	return findClass(n, coloreditors.RampClass())
 }
 
 // colorRampPosField finds the position number field.
 func colorRampPosField(n *kit.Node) *kit.Node {
-	return findDescendant(n, "number")
+	return findClass(n, number.NumberClass())
 }
 
 // colorRampSwatch finds the active stop's color swatch.
 func colorRampSwatch(n *kit.Node) *kit.Node {
-	return findDescendant(n, "swatch")
+	return findClass(n, colorpicker.SwatchClass())
 }
 
-// findDescendant is a depth-first type lookup in a component's children.
-func findDescendant(n *kit.Node, typ string) *kit.Node {
+// findClass is a depth-first class lookup in a component's children.
+func findClass(n *kit.Node, cls *kit.Class) *kit.Node {
 	if n == nil {
 		return nil
 	}
 	for _, c := range n.Kids {
-		if c.Type() == typ {
+		if kit.SameClass(c, cls) {
 			return c
 		}
-		if d := findDescendant(c, typ); d != nil {
+		if d := findClass(c, cls); d != nil {
 			return d
 		}
 	}
@@ -290,7 +292,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
-	if d := findDescendant(n, "dropdown"); d != nil {
+	if d := findClass(n, menus.DropdownClass()); d != nil {
 		d.SetValueInitial(float64(i))
 	}
 	colorRampNotify(n)
@@ -401,11 +403,10 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	if len(channels) == 0 {
 		channels = []string{"C"}
 	}
-	reg := Opts{Registry: o.Registry}
-	root := newNode(o.StackOpts.Opts, "column")
+	root := kit.NewColumn()
 	o.StackOpts.Apply(root)
 
-	graph := newNode(o.StackOpts.Opts, "curve")
+	graph := coloreditors.NewCurve()
 	if o.Height != nil {
 		graph.SetHeight(float32(*o.Height))
 	}
@@ -417,15 +418,15 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	var first *kit.Node
 	if len(channels) > 1 {
 		first = EnumRow("", channels, channels[0], EnumOpts{
-			ChoiceOpts: ChoiceOpts{Opts: Opts{Registry: o.Registry, Weight: 4}},
+			ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 4}},
 		})
 	} else {
-		first = Spacer(Opts{Registry: o.Registry, Weight: 4})
+		first = Spacer(Opts{Weight: 4})
 	}
 	reset := IconButton("LOOP_BACK", IconButtonOpts{
-		Opts: Opts{Registry: o.Registry, Fixed: true, Desc: "Reset the curve"}, Emboss: true,
+		Opts: Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
 	})
-	tools := Row(StackOpts{Opts: reg}, first, reset)
+	tools := Row(StackOpts{}, first, reset)
 	root.Add(tools)
 	root.Add(graph)
 
@@ -453,10 +454,10 @@ func curveGraph(n *kit.Node) *kit.Node {
 	if n == nil {
 		return nil
 	}
-	if n.Type() == "curve" {
+	if kit.SameClass(n, coloreditors.CurveClass()) {
 		return n
 	}
-	return findDescendant(n, "curve")
+	return findClass(n, coloreditors.CurveClass())
 }
 
 // CurveChannels is Python's CurveMapping.channels.
@@ -499,7 +500,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 			if g := curveGraph(n); g != nil {
 				coloreditors.CurveSetChannel(g, i)
 			}
-			if e := findDescendant(n, "enum"); e != nil {
+			if e := findClass(n, menus.EnumClass()); e != nil {
 				e.SetValueInitial(float64(i))
 			}
 			return
@@ -636,7 +637,7 @@ type NormalBallOpts struct {
 // NormalBall is a direction picker drawn as a lit sphere; drag to aim.
 // The label is stored for accessibility; Python accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
-	n := newNode(o.Opts, "normal")
+	n := coloreditors.NewNormal()
 	o.Opts.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
@@ -709,7 +710,7 @@ type HistogramOpts struct {
 // with Channels 3 they are interleaved r, g, b triples (Python's tuple
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
-	n := newNode(o.Opts, "histogram")
+	n := coloreditors.NewHistogram()
 	o.Opts.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))

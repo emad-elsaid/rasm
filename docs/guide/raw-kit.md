@@ -5,14 +5,17 @@ does not wrap, or exact control over a context.
 
 ## Build a tree
 
+Import `kit/widgets/controls` for `controls.NewButton()`; layout nodes such as
+`kit.NewColumn()` live in `kit`.
+
 ```go
-root := kit.NewNode("column")
+root := kit.NewColumn()
 root.Padding = 12
 
-label := kit.NewNode("label")
+label := kit.NewLabel()
 label.Text = "hello"
 
-button := kit.NewNode("button")
+button := controls.NewButton()
 button.Text = "Save"
 button.Weight = 0
 
@@ -137,7 +140,7 @@ implements `kit.Surface` when you need presentation without a window. See
 A custom node receives its rect and a raster whose clip is already set:
 
 ```go
-node := kit.NewNode("custom")
+node := kit.NewCustom()
 
 cls := &kit.CustomClass{NaturalW: 80, NaturalH: 40}
 cls.Draw = func(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {

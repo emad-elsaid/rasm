@@ -8,6 +8,13 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"image/png"
 	"log"
 	"os"
@@ -17,7 +24,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -30,46 +36,46 @@ const (
 // buildScene is the kit demo tree: panels, tabs, scroll, leaf widgets,
 // number/slider/text/dropdown/swatch and a scrollbar.
 func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit.Node) {
-	root = kit.NewNode("column")
+	root = kit.NewColumn()
 	kit.SetAnimations(false)
 
-	p1 = kit.NewNode("panel")
+	p1 = panel.NewPanel()
 	p1.Text = "First Panel"
 	body := p1.Body
 	body.Add(demoutil.Label("A label in the first panel"))
 
-	tabs = kit.NewNode("tabs")
+	tabs = panel.NewTabs()
 	tabs.Items.V = []string{"Tab A", "Tab B"}
-	pageA := kit.NewNode("column")
+	pageA := kit.NewColumn()
 	pageA.Add(demoutil.Label("page A content"))
-	pageB := kit.NewNode("column")
+	pageB := kit.NewColumn()
 	pageB.Add(demoutil.Label("page B content"))
 	tabs.Add(pageA)
 	tabs.Add(pageB)
 	body.Add(tabs)
 
-	sc = kit.NewNode("scroll")
+	sc = kit.NewScroll()
 	sc.Rows = 3
-	tall := kit.NewNode("column")
+	tall := kit.NewColumn()
 	for i := 0; i < 6; i++ {
 		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
 	}
 	sc.Add(tall)
 	body.Add(sc)
 
-	leafRow := kit.NewNode("row")
-	btn = kit.NewNode("button")
+	leafRow := kit.NewRow()
+	btn = controls.NewButton()
 	btn.Text = "Button"
 	btn.Weight = 0
-	cb = kit.NewNode("checkbox")
+	cb = controls.NewCheckbox()
 	cb.Label = "Check"
 	cb.Value = 1
 	cb.Weight = 0
-	tg = kit.NewNode("toggle")
+	tg = controls.NewToggle()
 	tg.Label = "Toggle"
 	tg.Value = 1
 	tg.Weight = 0
-	dec := kit.NewNode("decorator")
+	dec := controls.NewDecorator()
 	dec.Value = 1
 	dec.Weight = 0
 	leafRow.Add(btn)
@@ -78,29 +84,29 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	leafRow.Add(dec)
 	body.Add(leafRow)
 
-	pr = kit.NewNode("progress")
+	pr = meter.NewProgress()
 	pr.Factor = 0.6
 	pr.Text = "60%"
 	body.Add(pr)
 
-	valueRow := kit.NewNode("row")
-	num = kit.NewNode("number")
+	valueRow := kit.NewRow()
+	num = number.NewNumber()
 	num.SetMin(0)
 	num.SetMax(100)
 	num.Value = 42
 	num.Weight = 0
-	sl = kit.NewNode("slider")
+	sl = number.NewSlider()
 	sl.SetMin(0)
 	sl.SetMax(1)
 	sl.Value = 0.4
 	sl.Weight = 0
-	tx = kit.NewNode("text")
+	tx = text.NewText()
 	tx.Text = "Type here"
 	tx.Weight = 0
-	dd = kit.NewNode("dropdown")
+	dd = menus.NewDropdown()
 	dd.Items.V = []string{"Choice"}
 	dd.Weight = 0
-	sw = kit.NewNode("swatch")
+	sw = colorpicker.NewSwatch()
 	sw.Label = "Color"
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 	sw.Weight = 0
@@ -109,22 +115,22 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	valueRow.Add(tx)
 	valueRow.Add(dd)
 	body.Add(valueRow)
-	swRow := kit.NewNode("row")
+	swRow := kit.NewRow()
 	swRow.Add(sw)
 	body.Add(swRow)
 	root.Add(p1)
 
-	p2 := kit.NewNode("panel")
+	p2 := panel.NewPanel()
 	p2.Text = "Collapsed"
 	p2.Flags |= kit.NFCollapsed
 	p2.Body.Add(demoutil.Label("hidden body"))
 	root.Add(p2)
 
-	sb := kit.NewNode("scrollbar")
+	sb := kit.NewScrollbar()
 	sb.HeightUnits = 6
 	sb.Weight = 0
 	sb.Value, sb.Factor = 0.25, 0.5
-	row := kit.NewNode("row")
+	row := kit.NewRow()
 	row.Add(sb)
 	root.Add(row)
 	return
@@ -300,7 +306,7 @@ func main() {
 	}
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
-	empty := kit.NewNode("column")
+	empty := kit.NewColumn()
 	empty.Flags |= kit.NFOpaque
 	win, err := kit.NewWindow("BUI GPU stream demo", kit.NewContext(empty), W, H)
 	if err != nil {

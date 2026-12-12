@@ -13,11 +13,10 @@ the window factory; `kit` itself imports no platform package.
 
 ## Choosing a host
 
-Import the host bundle once, next to `builtin`:
+Import the host bundle once:
 
 ```go
 import (
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit"
 )

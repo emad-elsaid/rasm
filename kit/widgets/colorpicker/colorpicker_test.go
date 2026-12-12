@@ -11,11 +11,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/number"
-	_ "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/stretchr/testify/require"
 )
 
@@ -23,12 +21,12 @@ func colorRig(t *testing.T) (*kit.Context, *kit.Node, *kit.Node) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 460
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
-	row := kit.NewNode("row")
-	sw := kit.NewNode("swatch")
+	row := kit.NewRow()
+	sw := NewSwatch()
 	sw.Weight = 0
 	sw.Color = [4]float32{1, 0, 0, 1}
 	row.Add(sw)
@@ -60,7 +58,7 @@ func enumSegmentOf(t *testing.T, n *kit.Node, i int) kit.Rect {
 }
 
 func TestPickerConstructionAndParts(t *testing.T) {
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
 	picker := newColorPicker(sw)
 	require.Equal(t, "picker", picker.Type())
@@ -71,14 +69,14 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.False(t, p.square)
 	require.Equal(t, hsvCircleClass, p.area.Class)
 	require.Equal(t, valueStripClass, p.strip.Class)
-	require.Equal(t, kit.ClassFind("enum"), p.tabs.Class)
+	require.Equal(t, menus.EnumClass(), p.tabs.Class)
 	require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.tabs.Items.V)
 	require.InDelta(t, 1, p.tabs.Value, 0) // HSV
 	require.Equal(t, "Hex", p.hex.Label)
 	require.NotZero(t, p.dropper.Icon)
 	require.Equal(t, "Sample a color from the window", p.dropper.Desc)
 	for i := 0; i < 3; i++ {
-		require.Equal(t, kit.ClassFind("slider"), p.sl[i].Class)
+		require.Equal(t, number.SliderClass(), p.sl[i].Class)
 		require.InDelta(t, 0.01, p.sl[i].Step, 0)
 	}
 	require.Equal(t, "A", p.alphaSl.Label)
@@ -106,7 +104,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	alphaH := h
 
 	// without NF_ALPHA the picker loses one row and hides the slider
-	noAlpha := kit.NewNode("swatch")
+	noAlpha := NewSwatch()
 	noAlpha.Flags &^= kit.NFAlpha
 	plain := newColorPicker(noAlpha)
 	w2, h2 := kit.Natural(plain, testRD)
@@ -115,7 +113,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.Equal(t, kit.Unit(), alphaH-h2)
 
 	// NF_SQUARE picks the square and hue strip
-	square := kit.NewNode("swatch")
+	square := NewSwatch()
 	square.Flags |= kit.NFSquare
 	sq := newColorPicker(square)
 	sp := colorPickerOf(sq)
@@ -152,7 +150,7 @@ func TestColorConversions(t *testing.T) {
 }
 
 func TestPickerSetColorMapping(t *testing.T) {
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	sw.Color = [4]float32{1, 0, 0, 1}
 	picker := newColorPicker(sw)
 	p := colorPickerOf(picker)
@@ -193,7 +191,7 @@ func TestPickerSetColorMapping(t *testing.T) {
 }
 
 func TestPickerPartMapping(t *testing.T) {
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	sw.Color = [4]float32{1, 0, 0, 1}
 	picker := newColorPicker(sw)
 	p := colorPickerOf(picker)
@@ -228,7 +226,7 @@ func TestPickerPartMapping(t *testing.T) {
 	require.InDelta(t, 0.6, p.hsv[2], 1e-5)
 
 	// square: x is saturation, y (from the top) is 1 - value
-	sqSw := kit.NewNode("swatch")
+	sqSw := NewSwatch()
 	sqSw.Flags |= kit.NFSquare
 	sqSw.Color = [4]float32{1, 0, 0, 1}
 	sq := newColorPicker(sqSw)
@@ -252,7 +250,7 @@ func TestPickerPartMapping(t *testing.T) {
 }
 
 func TestPickerHexField(t *testing.T) {
-	sw := kit.NewNode("swatch")
+	sw := NewSwatch()
 	sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
 	picker := newColorPicker(sw)
 	p := colorPickerOf(picker)
@@ -485,7 +483,7 @@ func TestPickerSquareAndHueStripPixels(t *testing.T) {
 }
 
 func TestNormalColorKeepsSigns(t *testing.T) {
-	n := kit.NewNode("normal")
+	n := coloreditors.NewNormal()
 	require.NotNil(t, n)
 	kit.SetPropColor(n, "color", [4]float32{-0.5, 1.5, 0.25, 1})
 	require.InDelta(t, -0.5, n.Color[0], 1e-6)

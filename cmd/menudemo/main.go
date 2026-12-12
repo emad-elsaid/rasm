@@ -7,13 +7,13 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	"log"
 	"strings"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -40,12 +40,12 @@ func main() {
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
 
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
-	bar := kit.NewNode("menubar")
-	file := kit.NewNode("menubutton")
+	bar := menus.NewMenubar()
+	file := menus.NewMenubutton()
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
@@ -53,7 +53,7 @@ func main() {
 		{Text: "New", Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 	})
-	edit := kit.NewNode("menubutton")
+	edit := menus.NewMenubutton()
 	edit.Text = "Edit"
 	edit.Weight = 0
 	kit.SetMenuItems(edit, []kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
@@ -62,11 +62,11 @@ func main() {
 	root.Add(bar)
 
 	// blank space so the tooltip sits above the panel title
-	spacer := kit.NewNode("separator")
+	spacer := kit.NewSeparator()
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := kit.NewNode("panel")
+	panel := panel.NewPanel()
 	panel.Text = "Menus and tooltips"
 	body := panel.Body
 	body.Add(demoutil.Label("The File menu is opened programmatically; Auto Save is the current item,"))

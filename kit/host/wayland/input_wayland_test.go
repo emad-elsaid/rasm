@@ -34,7 +34,7 @@ type inputRecorder struct {
 func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	t.Helper()
 	rec := &inputRecorder{}
-	cls := kit.NewClassFromFuncs(&kit.Funcs{
+	cls := &kit.Class{
 		Name:  "wl-input-recorder",
 		Flags: kit.ClsInteractive,
 		Press: func(*kit.Node, *kit.InputEvent) int { rec.press++; return 1 },
@@ -52,9 +52,9 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 			rec.text, rec.keysym = e.Text, e.Keysym
 			return 1
 		},
-	})
-	root := kit.NewNode("column")
-	n := kit.NewNodeOfClass(cls)
+	}
+	root := kit.NewColumn()
+	n := kit.NewNode(cls)
 	root.Add(n)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 64, 64
@@ -163,8 +163,8 @@ func TestWaylandTouchHandlersLive(t *testing.T) {
 
 func TestContactsCancelOnlyOneWindow(t *testing.T) {
 	h := &hostState{}
-	a := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true}
-	b := &Window{ctx: kit.NewContext(kit.NewNode("column")), open: true}
+	a := &Window{ctx: kit.NewContext(kit.NewColumn()), open: true}
+	b := &Window{ctx: kit.NewContext(kit.NewColumn()), open: true}
 	h.contacts[0] = Contact{win: a, id: 1}
 	h.contacts[1] = Contact{win: b, id: 2}
 	h.contactsCancel(a)

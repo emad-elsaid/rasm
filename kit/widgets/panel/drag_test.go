@@ -35,8 +35,8 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	root := kit.NewNode(parent)
-	a, b := kit.NewNode("panel"), kit.NewNode("panel")
+	root := newParent(parent)
+	a, b := NewPanel(), NewPanel()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -210,8 +210,8 @@ func TestPanelDragDetachDropsFloat(t *testing.T) {
 func TestPanelDragAncestorDetachDropsLift(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	outer, inner := kit.NewNode("column"), kit.NewNode("column")
-	a := kit.NewNode("panel")
+	outer, inner := kit.NewColumn(), kit.NewColumn()
+	a := NewPanel()
 	a.Text = "A"
 	Body(a).Add(labelNode("content"))
 	inner.Add(a)
@@ -309,9 +309,9 @@ func TestPanelDragDamageMatchesFullFrame(t *testing.T) {
 func TestPanelDragDamageOutsideParent(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	root := kit.NewNode("column")
-	inner := kit.NewNode("column")
-	a, b := kit.NewNode("panel"), kit.NewNode("panel")
+	root := kit.NewColumn()
+	inner := kit.NewColumn()
+	a, b := NewPanel(), NewPanel()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -479,9 +479,9 @@ func TestPanelDragDropDamagesDrawnRect(t *testing.T) {
 func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	outer := kit.NewNode("column")
-	inner := kit.NewNode("column")
-	a, b := kit.NewNode("panel"), kit.NewNode("panel")
+	outer := kit.NewColumn()
+	inner := kit.NewColumn()
+	a, b := NewPanel(), NewPanel()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -517,12 +517,12 @@ func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 func TestPanelDragRaisesAboveFrameSiblings(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	frame := kit.NewNode("frame")
-	top := kit.NewNode("column")
-	cover := kit.NewNode("frame")
+	frame := kit.NewFrame()
+	top := kit.NewColumn()
+	cover := kit.NewFrame()
 	cover.Flags |= kit.NFHasBG
 	cover.Color = [4]float32{0, 0.7, 0, 1}
-	a := kit.NewNode("panel")
+	a := NewPanel()
 	a.Text = "A"
 	Body(a).Add(labelNode("A body content"))
 	top.Add(a)
@@ -708,10 +708,10 @@ func TestPanelDragSecondTouchCancels(t *testing.T) {
 func TestPanelSubGripAndBodyDoNotDrag(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	root := kit.NewNode("column")
-	parent := kit.NewNode("panel")
+	root := kit.NewColumn()
+	parent := NewPanel()
 	parent.Text = "Parent"
-	sub := kit.NewNode("panel")
+	sub := NewPanel()
 	sub.Text = "Sub"
 	Body(sub).Add(labelNode("sub body"))
 	Body(parent).Add(sub)
@@ -757,9 +757,9 @@ func TestPanelDragCursorReverts(t *testing.T) {
 }
 
 func TestPanelRenderGoldenNonDrag(t *testing.T) {
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	for _, s := range []string{"Alpha", "Beta", "Gamma"} {
-		p := kit.NewNode("panel")
+		p := NewPanel()
 		p.Text = s
 		Body(p).Add(labelNode(s + " body"))
 		root.Add(p)
@@ -779,4 +779,16 @@ func TestPanelRenderGoldenNonDrag(t *testing.T) {
 	got := fmt.Sprintf("%x", h.Sum(nil))
 	require.Equal(t, "c35f87a9624713f56ad0df67e296a5c5bd7a66896c34c359bbbd301bdb736a61", got,
 		"a non-drag panel frame keeps its pre-change pixels")
+}
+
+func newParent(name string) *kit.Node {
+	switch name {
+	case "row":
+		return kit.NewRow()
+	case "split":
+		return kit.NewSplit()
+	case "column":
+		return kit.NewColumn()
+	}
+	panic("newParent: unknown " + name)
 }

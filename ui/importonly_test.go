@@ -1,4 +1,4 @@
-// Imports only ui, no builtin: every widget family must find its classes.
+// Imports only ui: every widget family must have its classes without any registration.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui_test

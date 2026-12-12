@@ -1108,25 +1108,9 @@ func fbListSetView(n *kit.Node, axis, first int) {
 	}
 }
 
-// fbListBehaviour is the file list class.
-type fbListBehaviour struct{}
-
-func (fbListBehaviour) ClassName() string { return "filelist" }
-func (fbListBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return fbListMeasure(rd, n)
+var fbListClass = &kit.Class{
+	Name: "filelist", Flags: kit.ClsInteractive,
+	Measure: fbListMeasure, Draw: fbListDraw, Press: fbListPress, Dbl: fbListDbl, Drag: fbListDrag,
+	Release: fbListRelease, Move: fbListMove, Leave: fbListLeave, Key: fbListKey, Wheel: fbListWheel,
+	CursorAt: fbListCursorAt, FinishEdit: fbListFinishEdit, View: fbListView, SetView: fbListSetView,
 }
-func (fbListBehaviour) Draw(rd *kit.Renderer, n *kit.Node)         { fbListDraw(rd, n) }
-func (fbListBehaviour) Press(n *kit.Node, e *kit.InputEvent) int   { return fbListPress(n, e) }
-func (fbListBehaviour) Dbl(n *kit.Node, e *kit.InputEvent) int     { return fbListDbl(n, e) }
-func (fbListBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int    { return fbListDrag(n, e) }
-func (fbListBehaviour) Release(n *kit.Node, e *kit.InputEvent) int { return fbListRelease(n, e) }
-func (fbListBehaviour) Move(n *kit.Node, e *kit.InputEvent) int    { return fbListMove(n, e) }
-func (fbListBehaviour) Leave(n *kit.Node) int                      { return fbListLeave(n) }
-func (fbListBehaviour) Key(n *kit.Node, e *kit.InputEvent) int     { return fbListKey(n, e) }
-func (fbListBehaviour) Wheel(n *kit.Node, e *kit.InputEvent) int   { return fbListWheel(n, e) }
-func (fbListBehaviour) CursorAt(n *kit.Node, x, y int) int         { return fbListCursorAt(n, x, y) }
-func (fbListBehaviour) FinishEdit(n *kit.Node, confirm bool)       { fbListFinishEdit(n, confirm) }
-func (fbListBehaviour) View(n *kit.Node, axis int) (int, int, int) { return fbListView(n, axis) }
-func (fbListBehaviour) SetView(n *kit.Node, axis, first int)       { fbListSetView(n, axis, first) }
-
-var fbListClass = kit.NewClass(fbListBehaviour{}, kit.ClassMeta{Name: "filelist", Flags: kit.ClsInteractive})

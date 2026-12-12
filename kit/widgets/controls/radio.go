@@ -57,15 +57,7 @@ func radioToText(n *kit.Node) (string, bool) {
 	return "0", true
 }
 
-// radioBehaviour is the radio class.
-type radioBehaviour struct{}
-
-func (radioBehaviour) ClassName() string { return "radio" }
-func (radioBehaviour) Measure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return radioMeasure(rd, n)
+var radioClass = &kit.Class{
+	Name: "radio", A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive,
+	Measure: radioMeasure, Draw: radioDraw, Press: radioPress, ToText: radioToText,
 }
-func (radioBehaviour) Draw(rd *kit.Renderer, n *kit.Node)       { radioDraw(rd, n) }
-func (radioBehaviour) Press(n *kit.Node, e *kit.InputEvent) int { return radioPress(n, e) }
-func (radioBehaviour) ToText(n *kit.Node) (string, bool)        { return radioToText(n) }
-
-var radioClass = kit.NewClass(radioBehaviour{}, kit.ClassMeta{A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive})

@@ -16,7 +16,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	_ "github.com/emad-elsaid/bui-go/kit/host"
@@ -45,15 +44,15 @@ func main() {
 	kit.SetAnimations(false)
 	kit.SetTheme("dark")
 
-	root := kit.NewNode("column")
+	root := kit.NewColumn()
 	root.Padding = 12
 	ctx := kit.NewContext(root)
 	root.Add(demoutil.Label("Data views: tree, list, grid view"))
 
-	views := kit.NewNode("row")
-	tree := kit.NewNode("tree")
+	views := kit.NewRow()
+	tree := lists.NewTree()
 	tree.Weight = 1
-	list := kit.NewNode("list")
+	list := lists.NewList()
 	list.Weight = 1
 	views.Add(tree)
 	views.Add(list)
@@ -89,7 +88,7 @@ func main() {
 		"DRIVER", "CHECKMARK", "DOWNARROW_HLT", "COLOR", "CURVE_DATA"})
 	list.Value = 2
 
-	grid := kit.NewNode("gridview")
+	grid := lists.NewGridview()
 	grid.Items.V = []string{"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere"}
 	grid.SetIconNames([]string{"MESH_CUBE", "MESH_UVSPHERE", "MESH_CONE",
