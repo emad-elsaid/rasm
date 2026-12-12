@@ -161,17 +161,53 @@ func DrawTree(n *Node, rd *Renderer) {
 	drawTreeIn(n, rd)
 }
 
+// drawLift is the node a drag draws outside its layout place, if any.
+func drawLift(rd *Renderer) *Node {
+	if rd.Ctx == nil {
+		return nil
+	}
+	return rd.Ctx.DragLift
+}
+
+// DrawKids is DrawTree over every child; a lifted node draws last so a
+// dragged panel floats above its siblings.
+func DrawKids(n *Node, rd *Renderer) { drawKids(n, rd, nil) }
+
+// drawKids draws the children shown accepts, deferring the one a drag
+// lifts so it stays above the siblings it passes.
+func drawKids(n *Node, rd *Renderer, shown func(*Node) bool) {
+	lift := drawLift(rd)
+	var deferred *Node
+	for _, k := range n.Kids {
+		if shown != nil && !shown(k) {
+			continue
+		}
+		if lift != nil && lift.IsWithin(k) {
+			deferred = k
+			continue
+		}
+		DrawTree(k, rd)
+	}
+	if deferred != nil {
+		DrawTree(deferred, rd)
+	}
+}
+
 func drawTreeIn(n *Node, rd *Renderer) {
 	if n.Class.CanDrawTree() {
 		n.Class.DrawTree(rd, n)
 		return
 	}
-	// skip whole subtrees outside the redrawn region: all the node and
-	// its kids draw lies within its reach
-	m := max(classMargin(n), n.Reach)
-	r := R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
-	if !rd.ClipVisible(r) {
-		return
+	// a lifted node draws outside its layout reach: draw the ancestors
+	lift := drawLift(rd)
+	if lift == nil || !lift.IsWithin(n) {
+		// skip whole subtrees outside the redrawn region: all the node and
+		// its kids draw lies within its reach
+		m := max(classMargin(n), n.Reach)
+		r := R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
+		if !rd.ClipVisible(r) {
+			return
+		}
 	}
 	if n.Class.CanDraw() {
 		ts := rd.TextScale
@@ -182,7 +218,5 @@ func drawTreeIn(n *Node, rd *Renderer) {
 		n.Class.Draw(rd, n)
 		rd.TextScale = ts
 	}
-	for _, k := range n.Kids {
-		DrawTree(k, rd)
-	}
+	DrawKids(n, rd)
 }

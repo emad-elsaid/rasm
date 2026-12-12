@@ -40,6 +40,11 @@ type HostWindow interface {
 	Handle() uint32
 	Frames() int
 
+	// RendererName is the attached renderer, or software after a fallback.
+	RendererName() string
+	// GPUErr is the last attach or present failure that dropped the presenter.
+	GPUErr() error
+
 	WM(key string, a, b float64)
 	WMGet(key string) (a, b float64, ok bool)
 	SetProgress(state int, value float32) bool

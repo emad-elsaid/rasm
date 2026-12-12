@@ -16,6 +16,25 @@ func labelNode(text string) *Node {
 	return n
 }
 
+func TestIsHorizontalStack(t *testing.T) {
+	cases := []struct {
+		class string
+		want  bool
+	}{
+		{"row", true},
+		{"split", true},
+		{"column", false},
+		{"grid", false},
+		{"frame", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.class, func(t *testing.T) {
+			require.Equal(t, tc.want, IsHorizontalStack(NewNode(tc.class)))
+		})
+	}
+	require.False(t, IsHorizontalStack(nil))
+}
+
 func TestColumnLayout(t *testing.T) {
 	col := NewNode("column")
 	a, b := labelNode("AAAA"), labelNode("BB")

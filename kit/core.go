@@ -433,6 +433,7 @@ func nodeDetach(child *Node) {
 		p.Class.Detach(p, child)
 	}
 	if ctx := child.Ctx(); ctx != nil {
+		ctx.dropLift(child) // the dragging panel itself left
 		ctx.forget(child)
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
 		Relayout(p)
@@ -485,6 +486,7 @@ func (n *Node) Free() {
 			ctx.Header = nil
 			dirty = true
 		}
+		ctx.dropLift(n) // a root freed without a detach still drops its float
 		if dirty {
 			ctx.LayoutDirty = true // its band no longer exists
 			ctx.Request()

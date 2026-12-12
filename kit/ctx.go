@@ -30,6 +30,8 @@ type Context struct {
 	User     any         // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
+	DragLift                  *Node // drawn last: a panel floating under the pointer
+	LiftRect                  Rect  // where DragLift drew last, margins included
 
 	// multi-drag over number fields (BKContext's multi/multi_start/nmulti/multi_x0)
 	Multi      []*Node
@@ -412,6 +414,24 @@ func (ctx *Context) damageGrown(r Rect, m int) {
 		return
 	}
 	ctx.DirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
+}
+
+// damageLift damages where the floating node drew last, once: a lift
+// reaches past its layout slot, which damageForget would miss.
+func (ctx *Context) damageLift() {
+	r := ctx.LiftRect
+	if r.Xmax > r.Xmin && r.Ymax > r.Ymin {
+		ctx.DirtyRect(r)
+		ctx.LiftRect = Rect{}
+	}
+}
+
+// dropLift forgets the drag when its floating node leaves with subtree.
+func (ctx *Context) dropLift(subtree *Node) {
+	if lift := ctx.DragLift; lift != nil && lift.IsWithin(subtree) {
+		ctx.damageLift()
+		ctx.DragLift = nil
+	}
 }
 
 // damageForget is damage_moved with shown=false: a leaving subtree's

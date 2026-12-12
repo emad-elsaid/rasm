@@ -607,11 +607,7 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 	}
 	n.Class.Draw(rd, n)
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
-	for _, c := range n.Kids {
-		if geomShown(c) {
-			DrawTree(c, rd)
-		}
-	}
+	drawKids(n, rd, geomShown)
 	rd.ClipPop()
 }
 

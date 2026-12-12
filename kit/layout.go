@@ -84,6 +84,10 @@ func ConfigurePending() bool {
 // and its kids draw.
 func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 	shown = shown && n.Visible()
+	if ctx.DragLift == n && !shown {
+		ctx.damageLift()   // a hidden float still covers where it drew
+		ctx.DragLift = nil // and its drag is over: no float comes back
+	}
 	popup := n.Class.Flags&(ClsPopup) != 0
 	inPopup = inPopup || popup
 	now := Rect{}
@@ -187,6 +191,12 @@ func StackGap(n *Node, row bool) int {
 		return spaceX()
 	}
 	return spaceY()
+}
+
+// IsHorizontalStack reports whether n lays its children left to right: a
+// row, or a split (which arranges like a row).
+func IsHorizontalStack(n *Node) bool {
+	return n != nil && (n.Type() == "row" || n.Has(CapSplit))
 }
 
 // joinCorners is join_corners: aligned stacks round only their ends.

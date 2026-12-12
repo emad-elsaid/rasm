@@ -628,12 +628,24 @@ func areaDrawTree(rd *kit.Renderer, n *kit.Node) {
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	areaDrawRegionsBack(rd, n)
 	// the main region first, regions over it (overlapping ones float above)
+	var lifted *kit.Node
+	if rd.Ctx != nil {
+		lifted = rd.Ctx.DragLift
+	}
+	var deferred *kit.Node
 	for pass := 0; pass < 2; pass++ {
 		for _, c := range n.Kids {
 			if (regionOf(c) != nil) == (pass == 1) {
+				if lifted != nil && lifted.IsWithin(c) {
+					deferred = c // a dragged panel goes above every region
+					continue
+				}
 				kit.DrawTree(c, rd)
 			}
 		}
+	}
+	if deferred != nil {
+		kit.DrawTree(deferred, rd)
 	}
 	areaDrawAzones(rd, space, area)
 	if area.rmd.active {

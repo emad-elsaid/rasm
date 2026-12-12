@@ -21,6 +21,16 @@ func (rd *Renderer) scrollContentH(n *Node) int {
 
 func (rd *Renderer) scrollMax(n *Node) int { return max(0, rd.scrollContentH(n)-n.H) }
 
+// scrollLaneW is the reserved scrollbar lane: only while the content scrolls.
+// scrollArrange decides it at the full width, so the lane cannot feed back
+// into its own measurement; scrollMax uses the post-squeeze height.
+func (rd *Renderer) scrollLaneW(n *Node) int {
+	if rd.scrollMax(n) > 0 {
+		return scrollBarW()
+	}
+	return 0
+}
+
 func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 	cw, ch := 0, 0
 	if len(n.Kids) > 0 {
@@ -30,19 +40,44 @@ func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
 	if n.HeightUnits > 0 {
 		h = int(n.HeightUnits * float32(Unit()))
 	}
-	_ = ch
-	return cw + scrollBarW(), h
+	lane := 0
+	if ch > h {
+		lane = scrollBarW()
+	}
+	return cw + lane, h
 }
 
 func (rd *Renderer) scrollArrange(n *Node) {
-	n.Scroll = ClampI(n.Scroll, 0, rd.scrollMax(n))
-	if len(n.Kids) > 0 {
-		Arrange(n.Kids[0], n.X, n.Y-n.Scroll, n.W-scrollBarW(), max(n.H, rd.scrollContentH(n)), rd)
+	if len(n.Kids) == 0 {
+		n.Scroll = 0
+		return
 	}
+	kid := n.Kids[0]
+	if kid.W != n.W {
+		// The lane can squeeze text into wrapping: measure at the full width,
+		// the widest the child gets, so the choice cannot flip with the lane.
+		Arrange(kid, n.X, n.Y-n.Scroll, n.W, max(n.H, rd.scrollContentH(n)), rd)
+		kid.NatGen = 0
+	}
+	ch := rd.scrollContentH(n)
+	lane := 0
+	if ch > n.H {
+		lane = scrollBarW()
+	}
+	if lane > 0 {
+		// Squeeze first, then measure again at that width: wrapping content is
+		// taller there, and the range must match the width the child is given.
+		Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
+		kid.NatGen = 0
+		ch = rd.scrollContentH(n)
+	}
+	n.Scroll = ClampI(n.Scroll, 0, max(0, ch-n.H))
+	Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
 }
 
 func scrollHit(n *Node, x, y int) *Node {
-	if x >= n.X+n.W-scrollBarW() {
+	rd := RendererOf(n)
+	if rd.scrollLaneW(n) > 0 && x >= n.X+n.W-scrollBarW() {
 		return n
 	}
 	if len(n.Kids) > 0 {
@@ -118,7 +153,7 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 		DrawTree(n.Kids[0], rd)
 	}
 	rd.ClipPop()
-	if rd.scrollMax(n) > 0 {
+	if rd.scrollLaneW(n) > 0 {
 		ty, th := rd.scrollThumb(n)
 		bw := scrollBarW()
 		w := rd.Theme.Scroll

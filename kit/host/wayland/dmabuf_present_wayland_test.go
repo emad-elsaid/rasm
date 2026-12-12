@@ -537,6 +537,9 @@ func cpuTime() time.Duration {
 }
 
 func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
+	if os.Getenv("BUI_PERF") == "" {
+		t.Skip("set BUI_PERF=1 to run the live performance loop")
+	}
 	const frames = 200
 	for _, size := range [][2]int{{1920, 1080}, {3840, 2160}} {
 		for _, mode := range []string{"zero-copy", "readback"} {

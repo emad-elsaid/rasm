@@ -41,7 +41,7 @@ A column of rows: label + text field, number + dropdown, and two buttons.
 ## 5. Wrap it in a panel
 
 A panel adds a header, a collapse control and a body. The progress bar is just
-another child.
+another child. Drag the header grip to float the panel and reorder it.
 
 ::: example tour-panel
 :::

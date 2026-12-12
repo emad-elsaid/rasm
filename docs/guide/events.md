@@ -28,7 +28,7 @@ dispatched. Mutating the tree there is safe.
 | TextField, TextArea, SearchField | `OnChange(string)` |
 | Dropdown, EnumRow | `OnChange(string)` |
 | ColorSwatch, ColorPicker | `OnChange(Color)` |
-| Panel | `OnToggle(bool)`, `OnPin(bool)` |
+| Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
 | Tabs, SideTabs | `OnChange(int)` |
 | ListView | `OnChange(int)`, `OnRename(int, string)` |
 | TreeView | `OnChange(*TreeItem)`, `OnToggle`, `OnRename` |

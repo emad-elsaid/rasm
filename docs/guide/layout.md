@@ -41,7 +41,10 @@ ui.Row(ui.StackOpts{},
 :::
 
 `Panel` has a header, a collapsible body and an optional pin. `Tabs` shows one
-page at a time. `ScrollView` gives a fixed viewport to a taller child.
+page at a time. `ScrollView` gives a fixed viewport to a taller child, and reserves its scrollbar lane only while the content scrolls. Drag a
+panel by its header grip to reorder it: the panel floats under the pointer
+along its stack (down a column, sideways in a row or split) and drops into the
+new slot on release.
 
 ## Splits and grids
 

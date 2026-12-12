@@ -11,6 +11,102 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
+// dragPoint is a place during a drag: the grip inside the panel, the
+// panel's place at press, or where it draws while dragged.
+type dragPoint struct{ X, Y int }
+
+// dragState is a panel's floating drag.
+type dragState struct {
+	grab   dragPoint // the pointer's offset inside the panel
+	origin dragPoint // the panel's place at press
+	drawn  dragPoint // where the panel draws while dragged
+}
+
+func panelDragState(n *kit.Node) *dragState {
+	st, _ := n.Ext.(*dragState)
+	return st
+}
+
+// panelDragOffset is the draw-time offset from the panel's layout slot.
+func panelDragOffset(n *kit.Node) (dx, dy int) {
+	st := panelDragState(n)
+	ctx := n.Ctx()
+	if n.DragMode != 1 || st == nil || ctx == nil || ctx.Grab != n {
+		return 0, 0 // a detached panel keeps no float
+	}
+	return st.drawn.X - n.X, st.drawn.Y - n.Y
+}
+
+// panelShift moves a subtree for a draw-time drag offset.
+func panelShift(n *kit.Node, dx, dy int) {
+	n.X += dx
+	n.Y += dy
+	for _, c := range n.Kids {
+		panelShift(c, dx, dy)
+	}
+}
+
+// panelReorder moves the kid at self to target, shifting the between.
+func panelReorder(p *kit.Node, self, target int) {
+	if p == nil || self == target || self < 0 || target < 0 ||
+		self >= len(p.Kids) || target >= len(p.Kids) {
+		return
+	}
+	n := p.Kids[self]
+	if self > target {
+		copy(p.Kids[target+1:self+1], p.Kids[target:self])
+	} else {
+		copy(p.Kids[self:target], p.Kids[self+1:target+1])
+	}
+	p.Kids[target] = n
+}
+
+// panelDragDamage redraws the panel's old and new drawn places.
+func panelDragDamage(n *kit.Node, places ...dragPoint) {
+	ctx := n.Ctx()
+	if ctx == nil {
+		return
+	}
+	const m = 6 // the panel outline and its text shadow
+	for _, p := range places {
+		ctx.DirtyRect(kit.R(p.X-m, p.Y-m, n.W+2*m, n.H+2*m))
+	}
+}
+
+// panelLiftRect is where the panel draws while floating, margins included
+// so kit can damage it after the panel leaves its layout slot.
+func panelLiftRect(n *kit.Node) kit.Rect {
+	p := dragPoint{n.X, n.Y}
+	if st := panelDragState(n); st != nil {
+		p = st.drawn
+	}
+	const m = 6 // the panel outline and its text shadow
+	return kit.R(p.X-m, p.Y-m, n.W+2*m, n.H+2*m)
+}
+
+// panelLift records the drawn rect the kit damages when the float drops.
+func panelLift(n *kit.Node) {
+	if ctx := n.Ctx(); ctx != nil && ctx.DragLift == n {
+		ctx.LiftRect = panelLiftRect(n)
+	}
+}
+
+// panelEndDrag drops the drag state and asks for the committed place.
+func panelEndDrag(n *kit.Node) {
+	st := panelDragState(n)
+	if ctx := n.Ctx(); ctx != nil && ctx.DragLift == n {
+		ctx.DragLift = nil
+		ctx.LiftRect = kit.Rect{}
+	}
+	if st != nil { // leave a foreign Ext alone
+		n.Ext = nil
+	}
+	n.DragMode = 0
+	if st != nil {
+		panelDragDamage(n, st.drawn, dragPoint{n.X, n.Y})
+	}
+}
+
 func panelIsSub(n *kit.Node) bool {
 	p := n.Parent
 	return p != nil && p.Parent != nil && p.Parent.Class == panelClass &&
@@ -262,6 +358,12 @@ func panelPress(n *kit.Node, e *kit.InputEvent) int {
 	}
 	if n.DragMode != 0 {
 		n.DragOrig = float64(panelIndex(n)) // where it was, for EvMove
+		at := dragPoint{n.X, n.Y}
+		n.Ext = &dragState{grab: dragPoint{e.X - at.X, e.Y - at.Y}, origin: at, drawn: at}
+		if ctx != nil {
+			ctx.DragLift = n // drawn above the siblings while it floats
+		}
+		panelLift(n)
 		return 1
 	}
 	if e.Mods&kit.Ctrl != 0 && n.Parent != nil { // Ctrl+click: collapse all others
@@ -284,7 +386,19 @@ func panelDrag(n *kit.Node, e *kit.InputEvent) int {
 	if n.DragMode != 1 || p == nil {
 		return 0
 	}
-	// reorder among sibling panels by pointer position
+	// reorder among sibling panels by the axis the parent stacks on;
+	// the float follows the pointer on that same axis only
+	horizontal := kit.IsHorizontalStack(p)
+	if st := panelDragState(n); st != nil {
+		prev := st.drawn
+		if horizontal {
+			st.drawn.X = st.origin.X + e.Dx
+		} else {
+			st.drawn.Y = st.origin.Y + e.Dy
+		}
+		panelLift(n)
+		panelDragDamage(n, prev, st.drawn)
+	}
 	self, lastPanel, before := -1, -1, -1
 	for i, s := range p.Kids {
 		if s == n {
@@ -295,12 +409,16 @@ func panelDrag(n *kit.Node, e *kit.InputEvent) int {
 			continue // only the panels shown take part
 		}
 		lastPanel = i
-		if before < 0 && e.Y < s.Y+s.H/2 {
+		pos, mid := e.Y, s.Y+s.H/2
+		if horizontal {
+			pos, mid = e.X, s.X+s.W/2
+		}
+		if before < 0 && pos < mid {
 			before = i
 		}
 	}
 	if self < 0 || lastPanel < 0 {
-		return 0
+		return 1
 	}
 	target := lastPanel + 1
 	if before >= 0 {
@@ -310,26 +428,40 @@ func panelDrag(n *kit.Node, e *kit.InputEvent) int {
 		target--
 	}
 	if target == self {
-		return 0
+		return 1
 	}
-	n2 := p.Kids[self]
-	copy(p.Kids[self:], p.Kids[self+1:])
-	copy(p.Kids[target+1:], p.Kids[target:])
-	p.Kids[target] = n2
+	panelReorder(p, self, target)
 	kit.Relayout(n)
 	return 1
 }
 
 func panelRelease(n *kit.Node, e *kit.InputEvent) int {
 	moved := n.DragMode == 1
-	n.DragMode = 0 // first: the move's handler may free the panel
+	to := panelIndex(n)
+	panelEndDrag(n) // first: the move's handler may free the panel
 	if moved {
-		from, to := int(n.DragOrig), panelIndex(n)
+		from := int(n.DragOrig)
 		if from >= 0 && to >= 0 && from != to {
 			kit.Emit(n, kit.EvMove, nil, float64(from), float64(to)) // instanced panels reorder their data
 		}
 	}
 	return 1
+}
+
+// panelCancel puts the panel back where it was pressed (Escape, host cancel).
+func panelCancel(n *kit.Node) {
+	if n.DragMode != 1 {
+		return
+	}
+	p := n.Parent
+	from := int(n.DragOrig)
+	if p != nil && from >= 0 {
+		if self := panelIndex(n); self != from {
+			panelReorder(p, self, from)
+			kit.Relayout(n)
+		}
+	}
+	panelEndDrag(n)
 }
 
 func panelKey(n *kit.Node, e *kit.InputEvent) int {
@@ -442,15 +574,18 @@ func panelDrawTree(rd *kit.Renderer, n *kit.Node) {
 	if !n.Visible() {
 		return
 	}
+	if dx, dy := panelDragOffset(n); dx != 0 || dy != 0 { // the drag floats; layout stays put
+		panelShift(n, dx, dy)
+		defer panelShift(n, -dx, -dy)
+	}
+	panelLift(n) // kit damages this rect when the float drops mid-frame
 	r := kit.R(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
 	panelDraw(rd, n)
 	rd.ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
-	for _, c := range n.Kids {
-		kit.DrawTree(c, rd)
-	}
+	kit.DrawKids(n, rd)
 	rd.ClipPop()
 }
 
@@ -489,6 +624,7 @@ func (panelBehaviour) Drag(n *kit.Node, e *kit.InputEvent) int {
 func (panelBehaviour) Release(n *kit.Node, e *kit.InputEvent) int {
 	return panelRelease(n, e)
 }
+func (panelBehaviour) Cancel(n *kit.Node)                     { panelCancel(n) }
 func (panelBehaviour) Key(n *kit.Node, e *kit.InputEvent) int { return panelKey(n, e) }
 func (panelBehaviour) CursorAt(n *kit.Node, x, y int) int {
 	return panelCursorAt(n, x, y)
@@ -499,7 +635,7 @@ func init() {
 	panelBodyClass = kit.NewClass(panelBodyBehaviour{}, kit.ClassMeta{Name: "column"}) // a column by design
 	panelClass = kit.NewClass(panelBehaviour{}, kit.ClassMeta{
 		Name: "panel", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsCollapsible,
-		DragGroup: kit.DragGroupPanel,
+		DragGroup: kit.DragGroupPanel, DragCursor: kit.CursorMove,
 	})
 	kit.RegisterClass(panelClass)
 }

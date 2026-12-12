@@ -17,16 +17,95 @@ import (
 
 	_ "github.com/emad-elsaid/bui-go/builtin"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
 type demo struct {
-	app    *ui.App
-	tabs   *kit.Node
-	status *kit.Node
-	pages  []string
-	assets mediaAssets
+	app        *ui.App
+	tabs       *kit.Node
+	status     *kit.Node
+	render     *kit.Node
+	shownText  string
+	shownTitle string
+	pages      []string
+	assets     mediaAssets
+}
+
+// refreshRender writes the attached backend into the footer.
+func (d *demo) refreshRender() {
+	if d.render == nil || d.app == nil {
+		return
+	}
+	plan := planRenderer()
+	actual, detail := plan, ""
+	if w := d.app.Window; w != nil {
+		actual = w.RendererName()
+		if err := w.GPUErr(); err != nil {
+			detail = err.Error()
+		}
+	}
+	if detail == "" {
+		var missing []string
+		for _, c := range host.RendererCandidates() {
+			if !c.Available && c.Detail != "" {
+				missing = append(missing, c.Name+": "+c.Detail)
+			}
+		}
+		detail = strings.Join(missing, "; ")
+	}
+	text := rendererText(plan, actual, host.HostName())
+	if text == d.shownText && detail == d.shownTitle {
+		return
+	}
+	d.shownText, d.shownTitle = text, detail
+	d.render.SetText(text)
+	d.render.SetDescription(detail)
+}
+
+// watchRender refreshes the footer when a presenter is attached, so a
+// mid-run fallback stops claiming the GPU; it stops once on software.
+func (d *demo) watchRender(w kit.HostWindow) {
+	var tick func()
+	tick = func() {
+		d.refreshRender()
+		if w.IsOpen() && w.RendererName() != selection.Software {
+			w.After(1000, tick)
+		}
+	}
+	if w.RendererName() != selection.Software {
+		w.After(1000, tick)
+	}
+}
+
+// planRenderer is the forced renderer, else the auto preference.
+func planRenderer() string {
+	if mode, err := selection.RendererRequest(); err == nil && mode != selection.Auto {
+		return mode
+	}
+	return host.RendererName()
+}
+
+// rendererText is the attached renderer and host, naming the plan on a fallback.
+func rendererText(plan, actual, hostName string) string {
+	name := rendererName(actual)
+	if actual != plan {
+		name = fmt.Sprintf("%s (fallback from %s)", name, rendererName(plan))
+	}
+	return fmt.Sprintf("renderer: %s · %s", name, hostName)
+}
+
+func rendererName(n string) string {
+	switch n {
+	case "vulkan":
+		return "Vulkan"
+	case "gl":
+		return "GL"
+	case "webgl":
+		return "WebGL"
+	}
+	return "CPU"
 }
 
 func (d *demo) flash(format string, args ...any) {
@@ -78,7 +157,8 @@ func (d *demo) buildFooter() *kit.Node {
 		ui.LabelOpts{Opts: ui.Opts{Weight: 1}, Color: dim()})
 	keys := ui.Label("drag splits · wheel scrolls · drag curves and ramp stops",
 		ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
-	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, keys)
+	d.render = ui.Label("", ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
+	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, d.render, keys)
 }
 
 func main() {
@@ -117,6 +197,11 @@ func main() {
 		d.app.Bind(combo, func() { d.goTab(index) })
 	}
 
+	if *dumpTabs != "" || *dump != "" {
+		// the dump rasterizes on the CPU, whatever the host would pick
+		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
+		d.render.SetDescription("headless raster dump")
+	}
 	if *dumpTabs != "" {
 		if err := dumpAll(d, *dumpTabs); err != nil {
 			log.Fatal(err)
@@ -133,7 +218,13 @@ func main() {
 	if !kit.Supported() {
 		log.Fatal("no X11 display (set DISPLAY) or use -dump-tabs DIR")
 	}
-	var err error
+	w, err := d.app.Open()
+	if err != nil {
+		log.Fatal(err)
+	}
+	w.RenderNow() // the first frame attaches the presenter
+	d.refreshRender()
+	d.watchRender(w)
 	if *timeout > 0 {
 		err = d.app.RunFor(*timeout)
 	} else {
