@@ -14,6 +14,18 @@ import (
 // Ptr returns a pointer to v, for the optional option fields.
 func Ptr[T any](v T) *T { return new(v) }
 
+// oneOption accepts zero or one options value.
+func oneOption[T any](opts []T) T {
+	if len(opts) > 1 {
+		panic("bui: at most one options value")
+	}
+	if len(opts) == 1 {
+		return opts[0]
+	}
+	var zero T
+	return zero
+}
+
 // Align is a label's text alignment.
 type Align string
 

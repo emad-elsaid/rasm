@@ -13,7 +13,7 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
 )
 
@@ -65,10 +65,10 @@ func editors(timeout time.Duration, dump string) {
 	row2.Add(hist)
 	root.Add(row2)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go color editors demo", ctx, 720, 620)
+	win, err := host.NewWindow("BUI Go color editors demo", ctx, 720, 620)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

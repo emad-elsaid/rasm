@@ -50,6 +50,8 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 
 func strPtr(s string) *string { return &s }
 
+func init() { Install() }
+
 func TestA11ySupportedAndWanted(t *testing.T) {
 	ctx, root := a11yRig()
 	require.True(t, Supported())

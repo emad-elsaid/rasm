@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region buttons
-	row := ui.Row(ui.StackOpts{},
-		ui.Button("Default", ui.ButtonOpts{OnClick: func() {}}),
+	row := ui.Row(ui.Button("Default", ui.ButtonOpts{OnClick: func() {}}),
 		ui.Button("Icon", ui.ButtonOpts{Icon: "PLAY", OnClick: func() {}}),
 		ui.Button("Flat", ui.ButtonOpts{Flat: true, OnClick: func() {}}),
 		ui.IconButton("TRASH", ui.IconButtonOpts{OnClick: func() {}}),

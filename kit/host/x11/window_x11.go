@@ -108,14 +108,6 @@ type Window struct {
 	lastPressKey     xproto.Keycode
 }
 
-// init registers the X11 host with the kit factory and its display probe.
-func init() {
-	kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-		return NewWindow(title, ctx, w, h)
-	})
-	kit.SetWindowSupported(Supported)
-}
-
 // Supported is BK_window_supported: an X11 display can be opened.
 func Supported() bool {
 	if os.Getenv("DISPLAY") == "" {

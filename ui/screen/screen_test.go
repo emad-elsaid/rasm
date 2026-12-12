@@ -19,13 +19,13 @@ import (
 )
 
 func areaBody(name string) *kit.Node {
-	return Column(StackOpts{}, Label(name, LabelOpts{}))
+	return Column(Label(name, LabelOpts{}))
 }
 
 func TestAreaRegionsMapping(t *testing.T) {
 	header := Label("header", LabelOpts{})
 	body := areaBody("body")
-	sideContent := Sidebar([]*kit.Node{Panel("Tools", PanelOpts{})}, SidebarOpts{})
+	sideContent := Sidebar([]*kit.Node{Panel("Tools")})
 	resized := [2]int{}
 	area := Area("3D Viewport", body, AreaOpts{
 		Opts:   Opts{Fill: true},
@@ -71,7 +71,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 	require.Equal(t, "bottom", RegionSide(footer))
 	require.Empty(t, RegionName(AreaRegionOf(area, RegionWindow)))
 
-	ctx := coretest.Bind(Column(StackOpts{}, area))
+	ctx := coretest.Bind(Column(area))
 	ctx.Configure(800, 500)
 	ctx.Deliver(sideContent, kit.NewEvent(sideContent, kit.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
@@ -138,7 +138,7 @@ func TestScreenBuildAndAreaOperations(t *testing.T) {
 	require.Same(t, s, AreaScreen(areas[0]))
 
 	// headless layout and render
-	root := Column(StackOpts{}, s)
+	root := Column(s)
 	ctx := coretest.Bind(root)
 	raster := gpu.NewRaster(900, 600)
 	ctx.Render(raster, 900, 600, true)

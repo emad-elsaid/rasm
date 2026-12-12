@@ -79,9 +79,7 @@ func pickerDropdownActivate(n *kit.Node) {
 	if n.Flags&kit.NFHTML != 0 {
 		current = ""
 	}
-	if kit.ContextMenuOpener != nil {
-		kit.ContextMenuOpener(ctx, n, items, title, current, 0, 0) // no at position: placement is the menu's
-	}
+	openMenu(ctx, n, items, title, current, 0, 0)
 }
 
 func pickerDropdownPress(n *kit.Node, e *kit.InputEvent) int {
@@ -360,9 +358,7 @@ func pickerMenubuttonFree(n *kit.Node) {
 func pickerMenubuttonOpen(n *kit.Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-			if kit.ContextMenuOpener != nil {
-				kit.ContextMenuOpener(ctx, n, d.items, "", "", 0, 0) // no at position: placement is the menu's
-			}
+			openMenu(ctx, n, d.items, "", "", 0, 0)
 		}
 	}
 }

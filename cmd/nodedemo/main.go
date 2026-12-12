@@ -13,7 +13,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 )
 
@@ -123,10 +123,10 @@ func main() {
 	nodeedit.NodeEditorSetZoom(editor, 1.08)
 	nodeedit.NodeEditorSetPan(editor, 30, 20)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go node editor", ctx, winW, winH)
+	win, err := host.NewWindow("BUI Go node editor", ctx, winW, winH)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

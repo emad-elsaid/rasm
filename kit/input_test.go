@@ -284,12 +284,10 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	var opened *Node
-	oldMenu := ContextMenuOpener
-	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) *Node {
+	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) *Node {
 		opened = owner
 		return nil
 	}
-	defer func() { ContextMenuOpener = oldMenu }()
 
 	cls := &Class{Name: "menu-items", Flags: ClsInteractive,
 		ContextItems: func(n *Node) []MenuItem {
@@ -301,6 +299,32 @@ func TestContextMenuCollectsItems(t *testing.T) {
 
 	ctx.ContextMenu(20, 20, 0)
 	require.Equal(t, w, opened)
+}
+
+func TestContextMenuOpenersAreIndependent(t *testing.T) {
+	first := NewContext(NewColumn())
+	second := NewContext(NewColumn())
+	defer first.Free()
+	defer second.Free()
+	calls := [2]int{}
+	first.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
+		calls[0]++
+		return nil
+	}
+	second.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
+		calls[1]++
+		return nil
+	}
+	for _, ctx := range []*Context{first, second} {
+		ctx.WinW, ctx.WinH = 100, 100
+		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+		node := NewNode(&Class{Name: "menu-items", Flags: ClsInteractive,
+			ContextItems: func(*Node) []MenuItem { return []MenuItem{{Text: "Item"}} }})
+		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
+		ctx.Root.Add(node)
+		ctx.ContextMenu(10, 10, 0)
+	}
+	require.Equal(t, [2]int{1, 1}, calls)
 }
 
 func TestTooltipTimer(t *testing.T) {

@@ -12,7 +12,10 @@
 
 package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+)
 
 import (
 	"math"
@@ -1052,8 +1055,12 @@ func areaMenuItems(areaNode *kit.Node, items []kit.MenuItem, touch bool) []kit.M
 func areaTouchMenu(screenNode *kit.Node, areaNode *kit.Node, wx, wy int) {
 	items := areaMenuItems(areaNode, nil, true)
 	ctx := screenNode.Ctx()
-	if ctx != nil && kit.ContextMenuOpener != nil && len(items) > 0 {
-		kit.ContextMenuOpener(ctx, areaNode, items, "Area Options", "", wx, wy)
+	if ctx != nil && len(items) > 0 {
+		open := ctx.ContextMenuOpener
+		if open == nil {
+			open = menus.OpenMenu
+		}
+		open(ctx, areaNode, items, "Area Options", "", wx, wy)
 	}
 }
 

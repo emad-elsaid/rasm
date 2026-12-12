@@ -12,9 +12,7 @@ import (
 func main() {
 	// #region screen
 	left := ui.Area("3D Viewport",
-		ui.Column(ui.StackOpts{},
-			ui.Label("Viewport body", ui.LabelOpts{}),
-		),
+		ui.Column(ui.Label("Viewport body", ui.LabelOpts{})),
 		ui.AreaOpts{Header: []*kit.Node{
 			ui.Label("View", ui.LabelOpts{}),
 			ui.Separator(ui.SeparatorOpts{}),
@@ -22,14 +20,12 @@ func main() {
 		}},
 	)
 
-	sidebar := ui.Column(ui.StackOpts{},
-		ui.Label("Object", ui.LabelOpts{Bold: true}),
+	sidebar := ui.Column(ui.Label("Object", ui.LabelOpts{Bold: true}),
 		ui.Separator(ui.SeparatorOpts{Line: true}),
 		ui.Label("Cube", ui.LabelOpts{}),
 	)
 	right := ui.Area("Outliner",
-		ui.Column(ui.StackOpts{},
-			ui.Label("Scene", ui.LabelOpts{}),
+		ui.Column(ui.Label("Scene", ui.LabelOpts{}),
 			ui.Label("Camera", ui.LabelOpts{}),
 			ui.Label("Light", ui.LabelOpts{}),
 		),
@@ -52,7 +48,7 @@ func main() {
 		Factor: 0.62,
 	}, left, right)
 
-	app := ui.NewApp("Screen", [2]int{820, 420}, ui.AppOpts{
+	app := ui.NewWith("Screen", [2]int{820, 420}, ui.AppOpts{
 		Padding: ui.Ptr(10),
 		Spacing: ui.Ptr(6),
 	}, screen)

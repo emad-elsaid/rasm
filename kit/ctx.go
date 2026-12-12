@@ -18,15 +18,17 @@ const MaxMulti = 32
 
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
-	Root   *Node
-	Header *Node
-	Host   Host
-	A11y   A11yBridge  // host accessibility publisher; nil disables it
-	Picker FilePicker  // per-context file picker; nil uses the process default
-	On     func(Event) // context-level events: menu items, hotkeys
-	Tap    func(Event) // sees every event before dispatch (tests, tracing)
-	Events bool        // false after Unbind: no delivery
-	User   any         // the binding's own pointer (BK_context_set_user)
+	Root              *Node
+	Header            *Node
+	Host              Host
+	A11y              A11yBridge // host accessibility publisher; nil disables it
+	Picker            FilePicker
+	ContextMenuOpener func(*Context, *Node, []MenuItem, string, string, int, int) *Node
+	ColorPickerOpener func(*Node) *Node // nil uses the built-in picker; returning nil disables it
+	On                func(Event)       // context-level events: menu items, hotkeys
+	Tap               func(Event)       // sees every event before dispatch (tests, tracing)
+	Events            bool              // false after Unbind: no delivery
+	User              any               // the binding's own pointer (BK_context_set_user)
 
 	Hover, Grab, Focus, Modal *Node
 	DragLift                  *Node // drawn last: a panel floating under the pointer
@@ -181,8 +183,8 @@ func (ctx *Context) HostData() any { return ctx.Host.Data() }
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
 	imageForgetContext(ctx)
-	if A11yHooks.CtxFree != nil {
-		A11yHooks.CtxFree(ctx)
+	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
+		hooks.CtxFree(ctx)
 	}
 	ctx.Keys = nil
 	contextsMu.Lock()
@@ -241,8 +243,8 @@ func (ctx *Context) SetHeader(header *Node) {
 
 // forget is bk_forget: a subtree leaves the context's interaction state.
 func (ctx *Context) forget(subtree *Node) {
-	if A11yHooks.Forget != nil {
-		A11yHooks.Forget(ctx, subtree)
+	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
+		hooks.Forget(ctx, subtree)
 	}
 	if ctx.Hover != nil && ctx.Hover.IsWithin(subtree) {
 		ctx.Hover = nil

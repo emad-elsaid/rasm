@@ -36,8 +36,14 @@ func pickerSwatchReset(n *kit.Node) {
 }
 
 func pickerSwatchActivate(n *kit.Node) {
-	if ctx := n.Ctx(); ctx != nil && kit.ColorPickerOpener != nil {
-		ctx.OpenPopup(kit.ColorPickerOpener(n), n, nil)
+	if ctx := n.Ctx(); ctx != nil {
+		open := ctx.ColorPickerOpener
+		if open == nil {
+			open = NewColorPicker
+		}
+		if picker := open(n); picker != nil {
+			ctx.OpenPopup(picker, n, nil)
+		}
 	}
 }
 

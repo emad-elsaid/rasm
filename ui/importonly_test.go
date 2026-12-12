@@ -13,7 +13,7 @@ import (
 )
 
 func TestOnlyUIImportOpensColorPicker(t *testing.T) {
-	root := ui.Column(ui.StackOpts{})
+	root := ui.Column()
 	ctx := coretest.Bind(root)
 	cp := ui.ColorPicker("c", ui.Color{0.2, 0.4, 0.6, 1}, ui.ColorPickerOpts{})
 	root.Add(cp)
@@ -56,10 +56,10 @@ func TestOnlyUIImportBuildsEveryFamily(t *testing.T) {
 		"filebrowser": func() *kit.Node { return ui.FileBrowser("/tmp", ui.FileBrowserOpts{}) },
 		"colorpicker": func() *kit.Node { return ui.ColorPicker("c", ui.Color{}, ui.ColorPickerOpts{}) },
 		"popover":     func() *kit.Node { return ui.Popover("p", ui.PopoverOpts{}, body()) },
-		"panel":       func() *kit.Node { return ui.Panel("p", ui.PanelOpts{}, body()) },
-		"tabs":        func() *kit.Node { return ui.Tabs([]ui.Tab{{Title: "a", Page: body()}}, ui.TabsOpts{}) },
+		"panel":       func() *kit.Node { return ui.Panel("p", body()) },
+		"tabs":        func() *kit.Node { return ui.Tabs([]ui.Tab{{Title: "a", Page: body()}}) },
 		"sidetabs": func() *kit.Node {
-			return ui.SideTabs([]ui.SideTab{{Icon: "FILE", Title: "a", Page: body()}}, ui.TabsOpts{})
+			return ui.SideTabs([]ui.SideTab{{Icon: "FILE", Title: "a", Page: body()}})
 		},
 		"image":      func() *kit.Node { return ui.Image("", ui.ImageOpts{}) },
 		"video":      func() *kit.Node { return ui.Video("", ui.VideoOpts{}) },
@@ -73,7 +73,7 @@ func TestOnlyUIImportBuildsEveryFamily(t *testing.T) {
 	}
 	for name, build := range builders {
 		t.Run(name, func(t *testing.T) {
-			app := ui.NewApp(name, [2]int{480, 320}, ui.AppOpts{})
+			app := ui.NewWith(name, [2]int{480, 320}, ui.AppOpts{})
 			defer app.Close()
 			require.NotPanics(t, func() {
 				app.Add(build())

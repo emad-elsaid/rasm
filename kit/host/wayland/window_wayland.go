@@ -263,11 +263,6 @@ func debugLog(format string, args ...any) {
 	}
 }
 
-// init installs the Wayland host's display probe.
-func init() {
-	kit.SetWindowSupported(Supported)
-}
-
 // Supported is BK_window_supported: the display connects and has a toplevel.
 func Supported() bool {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {

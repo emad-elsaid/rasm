@@ -10,7 +10,7 @@ body, a header and named regions such as a sidebar or footer.
 
 ```go
 viewport := ui.Area("3D Viewport",
-	ui.Column(ui.StackOpts{}, ui.Label("viewport body", ui.LabelOpts{})),
+	ui.Column(ui.Label("viewport body", ui.LabelOpts{})),
 	ui.AreaOpts{
 		Header: []*kit.Node{
 			ui.Label("View", ui.LabelOpts{}),
@@ -20,7 +20,7 @@ viewport := ui.Area("3D Viewport",
 )
 
 outliner := ui.Area("Outliner",
-	ui.Column(ui.StackOpts{}, ui.Label("scene tree", ui.LabelOpts{})),
+	ui.Column(ui.Label("scene tree", ui.LabelOpts{})),
 	ui.AreaOpts{},
 )
 
@@ -36,12 +36,10 @@ area's share of the space.
 ## Regions
 
 ```go
-sidebar := ui.Column(ui.StackOpts{},
-	ui.Label("Properties", ui.LabelOpts{}),
-)
+sidebar := ui.Column(ui.Label("Properties"))
 
 area := ui.Area("3D Viewport",
-	ui.Column(ui.StackOpts{}, ui.Label("body", ui.LabelOpts{})),
+	ui.Column(ui.Label("body", ui.LabelOpts{})),
 	ui.AreaOpts{},
 	ui.RegionSpec{
 		Node: sidebar,

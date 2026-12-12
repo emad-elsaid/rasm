@@ -14,23 +14,20 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/host/x11"
 )
 
-// init registers the automatic factory; BUI_HOST or SetHost forces one.
-func init() {
-	kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-		info, err := selection.ResolveHost(hostCandidates())
-		if err != nil {
-			return nil, fmt.Errorf("bui: %w", err)
-		}
-		debugSelection(info)
-		switch info.Name {
-		case selection.Wayland:
-			return wayland.NewWindow(title, ctx, w, h)
-		case selection.X11:
-			return x11.NewWindow(title, ctx, w, h)
-		}
-		return nil, kit.ErrNoHost
-	})
-	kit.SetWindowSupported(func() bool { return HostName() != selection.Headless })
+// NewWindow opens a window using the selected platform host.
+func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+	info, err := selection.ResolveHost(hostCandidates())
+	if err != nil {
+		return nil, fmt.Errorf("bui: %w", err)
+	}
+	debugSelection(info)
+	switch info.Name {
+	case selection.Wayland:
+		return wayland.NewWindow(title, ctx, w, h)
+	case selection.X11:
+		return x11.NewWindow(title, ctx, w, h)
+	}
+	return nil, kit.ErrNoHost
 }
 
 // hostCandidates is the Linux priority: Wayland, X11, headless.

@@ -14,7 +14,7 @@ import (
 )
 
 func TestGraphNodeAndNodeEditor(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	a := GraphNode("Value", GraphNodeOpts{
 		Outputs:  []Socket{{Name: "Value", Type: "float"}},
@@ -110,7 +110,7 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 }
 
 func TestViewSettersAndNodeEditorEdit(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 
 	a := GraphNode("N", GraphNodeOpts{})

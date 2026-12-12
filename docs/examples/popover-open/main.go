@@ -14,7 +14,7 @@ func main() {
 		ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
 		ui.Label("Popover body", ui.LabelOpts{}),
 	)
-	app := ui.NewApp("Popover", [2]int{520, 260}, ui.AppOpts{
+	app := ui.NewWith("Popover", [2]int{520, 260}, ui.AppOpts{
 		Padding: ui.Ptr(16),
 		Spacing: ui.Ptr(10),
 	}, pop)

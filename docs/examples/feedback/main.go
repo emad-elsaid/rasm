@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region feedback
-	column := ui.Column(ui.StackOpts{},
-		ui.Progress(0.6, ui.ProgressOpts{Text: "60%"}),
+	column := ui.Column(ui.Progress(0.6, ui.ProgressOpts{Text: "60%"}),
 		ui.Meter(0.7, ui.MeterOpts{
 			Low: ui.Ptr(0.2), High: ui.Ptr(0.8), Optimum: ui.Ptr(1.0),
 		}),

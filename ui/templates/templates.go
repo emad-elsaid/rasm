@@ -66,7 +66,7 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 
 	stack := o.StackOpts
 	stack.Align = true
-	root := Row(stack, browse, name, fake, dup, unlink)
+	root := RowWith(stack, browse, name, fake, dup, unlink)
 
 	On(root, Handlers{Change: func(n *kit.Node) {
 		if o.OnChange != nil {
@@ -257,7 +257,7 @@ func PathField(label, value string, o PathFieldOpts) *kit.Node {
 	})
 	stack := o.StackOpts
 	stack.Align = true
-	root := Row(stack, field, button)
+	root := RowWith(stack, field, button)
 	setLeaf(root, &leafState{
 		pathDir:    o.Directory,
 		pathBrowse: o.OnBrowse,
@@ -304,14 +304,11 @@ func PathFieldBrowse(n *kit.Node) {
 		if s != nil && s.pathDir {
 			mode = kit.FBModeDirectory
 		}
-		picker := kit.Picker
-		if ctx := n.Ctx(); ctx != nil && ctx.Picker != nil {
-			picker = ctx.Picker
-		}
-		if picker == nil {
+		ctx := n.Ctx()
+		if ctx == nil || ctx.Picker == nil {
 			return
 		}
-		paths, count, err := picker.Pick("", mode, "", "", nil, false)
+		paths, count, err := ctx.Picker.Pick("", mode, "", "", nil, false)
 		if err == nil && count > 0 && len(paths) > 0 {
 			path = paths[0]
 		}

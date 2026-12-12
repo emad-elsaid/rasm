@@ -7,9 +7,24 @@
 package host
 
 import (
+	"fmt"
+
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/emad-elsaid/bui-go/kit/host/wasm"
 )
+
+// NewWindow opens a browser canvas window.
+func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+	info, err := selection.ResolveHost(hostCandidates())
+	if err != nil {
+		return nil, fmt.Errorf("bui: %w", err)
+	}
+	if info.Name != selection.Browser {
+		return nil, kit.ErrNoHost
+	}
+	return wasm.NewWindow(title, ctx, w, h)
+}
 
 func hostCandidates() []selection.HostOption {
 	ok := wasm.Supported()

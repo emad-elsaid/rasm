@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func init() { a11y.Install() }
+
 func TestA11yMenuItemsAndPick(t *testing.T) {
 	ctx, root := menuRig(t)
 	picked := 0

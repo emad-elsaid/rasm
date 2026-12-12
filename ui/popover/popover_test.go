@@ -26,7 +26,7 @@ func TestPopoverAndColorPicker(t *testing.T) {
 	require.Same(t, label, body.Kids[0])
 	require.Nil(t, PopoverBody(nil))
 
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	cp := ColorPicker("Color", Color{0.2, 0.4, 0.6, 1}, ColorPickerOpts{})
 	root.Add(cp)

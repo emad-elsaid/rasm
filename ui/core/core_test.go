@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui/app"
 	"github.com/emad-elsaid/bui-go/ui/core"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,7 @@ func bind(root *kit.Node) *kit.Context {
 
 func TestStackMapping(t *testing.T) {
 	a, b := kit.NewLabel(), kit.NewLabel()
-	col := core.Column(core.StackOpts{
+	col := core.ColumnWith(core.StackOpts{
 		Opts:    core.Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
 		Align:   true,
 		Spacing: core.Ptr(6),
@@ -39,19 +40,19 @@ func TestStackMapping(t *testing.T) {
 	require.Equal(t, 4, col.Padding)
 
 	fixed := core.Opts{Fixed: true}
-	row := core.Row(core.StackOpts{Opts: fixed})
+	row := core.RowWith(core.StackOpts{Opts: fixed})
 	require.Zero(t, row.Weight)
 
-	split := core.Split(a, b, nil, core.StackOpts{})
+	split := core.Split(a, b)
 	require.Equal(t, float32(0.4), a.Weight)
 	require.InDelta(t, 0.6, b.Weight, 1e-6)
 	require.Equal(t, "split", split.Type())
 
-	grid := core.Grid(core.GridOpts{Columns: core.Ptr(3)})
+	grid := core.GridWith(core.GridOpts{Columns: core.Ptr(3)})
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
 
-	box := core.Box(core.StackOpts{Opts: core.Opts{Events: true, ViewEvents: true}})
+	box := core.BoxWith(core.StackOpts{Opts: core.Opts{Events: true, ViewEvents: true}})
 	require.Equal(t, "box", box.Type())
 	require.NotZero(t, box.Flags&kit.NFEvents)
 	require.NotZero(t, box.Flags&kit.NFViewEvents)
@@ -59,7 +60,7 @@ func TestStackMapping(t *testing.T) {
 
 func TestPanelMapping(t *testing.T) {
 	child := kit.NewLabel()
-	panel := core.Panel("Body", core.PanelOpts{
+	panel := core.PanelWith("Body", core.PanelOpts{
 		Icon: "MESH_DATA", Collapsed: true, Category: "Object", Pinned: true,
 	}, child)
 	require.Equal(t, "panel", panel.Type())
@@ -98,15 +99,34 @@ func TestTabsMapping(t *testing.T) {
 	require.Equal(t, 0, changed, "out-of-range selects do nothing")
 }
 
+// defaults and the zero-or-one rule
+func TestContainerDefaultsAndMultipleOptions(t *testing.T) {
+	for name, node := range map[string]*kit.Node{
+		"column":     core.Column(),
+		"row":        core.Row(),
+		"box":        core.Box(),
+		"grid":       core.Grid(),
+		"panel":      core.Panel("P"),
+		"tabs":       core.Tabs(nil),
+		"sidetabs":   core.SideTabs(nil),
+		"sidebar":    core.Sidebar(nil),
+		"scrollview": core.ScrollView(nil),
+		"split":      core.Split(nil, nil),
+	} {
+		require.NotNil(t, node, name)
+	}
+	require.Panics(t, func() { core.Tabs(nil, core.TabsOpts{}, core.TabsOpts{}) })
+	require.Panics(t, func() { core.Split(nil, nil, core.SplitOpts{}, core.SplitOpts{}) })
+}
+
 func TestSideTabsAndSidebar(t *testing.T) {
 	page := kit.NewColumn()
-	tabs := core.SideTabs([]core.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}},
-		core.TabsOpts{})
+	tabs := core.SideTabs([]core.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}})
 	require.Equal(t, "sidetabs", tabs.Type())
 	require.Same(t, page, tabs.Kids[0])
 
-	panel := core.Panel("Tool", core.PanelOpts{Category: "Tool"})
-	sidebar := core.Sidebar([]*kit.Node{panel}, core.SidebarOpts{})
+	panel := core.PanelWith("Tool", core.PanelOpts{Category: "Tool"})
+	sidebar := core.Sidebar([]*kit.Node{panel})
 	require.Equal(t, "sidebar", sidebar.Type())
 	require.Same(t, panel, sidebar.Kids[0])
 }
@@ -123,7 +143,7 @@ func TestScrollViewMapping(t *testing.T) {
 }
 
 func TestDispatchAndBind(t *testing.T) {
-	root := core.Column(core.StackOpts{})
+	root := core.Column()
 	ctx := bind(root)
 	n := controls.NewButton()
 	root.Add(n)
@@ -162,7 +182,7 @@ func TestClickDisabledDoesNothing(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
-	root := core.Column(core.StackOpts{})
+	root := core.Column()
 	a, b, c := kit.NewLabel(), kit.NewLabel(), kit.NewLabel()
 	root.Add(a)
 	root.Add(b)
@@ -194,20 +214,44 @@ func TestExtRoundTrip(t *testing.T) {
 	require.Equal(t, "leaf", core.Ext(n), "a later On keeps the package data")
 }
 
+func TestBindConfiguresContextMenu(t *testing.T) {
+	ctx := kit.NewContext(kit.NewColumn())
+	defer ctx.Free()
+	core.Bind(ctx)
+	require.NotNil(t, ctx.ContextMenuOpener)
+	ctx.WinW, ctx.WinH = 100, 100
+	ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+	node := kit.NewNode(&kit.Class{Name: "menu-test", Flags: kit.ClsInteractive,
+		ContextItems: func(*kit.Node) []kit.MenuItem { return []kit.MenuItem{{Text: "Item", Enabled: 1}} }})
+	node.X, node.Y, node.W, node.H = 0, 0, 100, 100
+	ctx.Root.Add(node)
+	ctx.ContextMenu(10, 10, 0)
+	require.Equal(t, 1, ctx.PopupCount())
+	ctx.ClosePopups()
+	called := false
+	ctx.ContextMenuOpener = func(*kit.Context, *kit.Node, []kit.MenuItem, string, string, int, int) *kit.Node {
+		called = true
+		return nil
+	}
+	core.Bind(ctx)
+	ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
+	require.True(t, called)
+}
+
 func TestAppHeadless(t *testing.T) {
-	app := core.NewApp("Test", [2]int{200, 120}, core.AppOpts{})
-	require.NotNil(t, app)
-	require.Equal(t, "column", app.Root.Type())
-	require.NotNil(t, app.Ctx)
+	a := app.NewWith("Test", [2]int{200, 120}, app.AppOpts{})
+	require.NotNil(t, a)
+	require.Equal(t, "column", a.Root.Type())
+	require.NotNil(t, a.Ctx)
 
 	n := kit.NewLabel()
-	require.Same(t, app.Root, app.Add(), "add() with no children returns self")
-	require.Same(t, n, app.Add(n))
-	require.NotZero(t, app.Render(200, 120, true))
-	require.NotNil(t, app.RenderRaster(200, 120, true))
-	app.Close()
-	require.Equal(t, core.ErrAppClosed, func() error {
-		_, err := app.Open()
+	require.Same(t, a.Root, a.Add(), "add() with no children returns self")
+	require.Same(t, n, a.Add(n))
+	require.NotZero(t, a.Render(200, 120, true))
+	require.NotNil(t, a.RenderRaster(200, 120, true))
+	a.Close()
+	require.Equal(t, app.ErrAppClosed, func() error {
+		_, err := a.Open()
 		return err
 	}())
 }

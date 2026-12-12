@@ -9,19 +9,17 @@ import (
 
 func main() {
 	// #region panels
-	panel := ui.Panel("Panel", ui.PanelOpts{},
-		ui.Label("Panel body", ui.LabelOpts{}),
-	)
+	panel := ui.Panel("Panel", ui.Label("Panel body", ui.LabelOpts{}))
 	tabs := ui.Tabs([]ui.Tab{
-		{Title: "One", Page: ui.Column(ui.StackOpts{}, ui.Label("Page one", ui.LabelOpts{}))},
-		{Title: "Two", Page: ui.Column(ui.StackOpts{}, ui.Label("Page two", ui.LabelOpts{}))},
-	}, ui.TabsOpts{})
-	rows := ui.Column(ui.StackOpts{})
+		{Title: "One", Page: ui.Column(ui.Label("Page one", ui.LabelOpts{}))},
+		{Title: "Two", Page: ui.Column(ui.Label("Page two", ui.LabelOpts{}))},
+	})
+	rows := ui.Column()
 	for _, text := range []string{"Row 1", "Row 2", "Row 3", "Row 4", "Row 5", "Row 6"} {
 		rows.Add(ui.Label(text, ui.LabelOpts{}))
 	}
 	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: ui.Ptr(2.0)})
-	column := ui.Column(ui.StackOpts{}, panel, tabs, scroll)
+	column := ui.Column(panel, tabs, scroll)
 	// #endregion panels
 	example.Show("panels", 460, 360, column)
 }

@@ -19,8 +19,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
@@ -134,8 +135,9 @@ func main() {
 	filebrowser.FBSetDir(fb, dir)
 
 	ctx := kit.NewContext(fb)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	const W, H = 1000, 620
-	win, err := kit.NewWindow("BUI Go file browser", ctx, W, H)
+	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

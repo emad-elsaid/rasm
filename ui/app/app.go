@@ -6,7 +6,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package core
+package app
 
 import (
 	"errors"
@@ -15,18 +15,22 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/a11y"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
+	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // AppOpts is App's optional arguments; nil pointers keep the Python
 // defaults.
 type AppOpts struct {
-	Padding *int           // root padding in px; nil uses 0.4 units
-	Spacing *int           // root spacing in px; nil uses 0.3 units
-	Header  *kit.Node      // a header column above the root (ctx.set_header)
-	Picker  kit.FilePicker // file dialog; nil uses kit.Picker
-	A11y    kit.A11yBridge // accessibility publisher; nil disables publishing
+	Padding   *int                                                         // root padding in px; nil uses 0.4 units
+	Spacing   *int                                                         // root spacing in px; nil uses 0.3 units
+	Header    *kit.Node                                                    // a header column above the root (ctx.set_header)
+	Picker    kit.FilePicker                                               // file dialog; nil uses the built-in file browser
+	A11y      kit.A11yBridge                                               // accessibility publisher; nil disables publishing
+	NewWindow func(string, *kit.Context, int, int) (kit.HostWindow, error) // success requires a non-nil window
 }
 
 // App is a window hosting a component tree.
@@ -45,9 +49,14 @@ type App struct {
 	pendingClose bool
 }
 
-// NewApp builds the root column and its bound context. size is the
-// Python size tuple; a zero or negative side keeps the 420x640 default.
-func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
+// New builds an app with the default size and options.
+func New(title string, children ...*kit.Node) *App {
+	return NewWith(title, [2]int{420, 640}, AppOpts{}, children...)
+}
+
+// NewWith builds the root column and its bound context. A zero or
+// negative size side keeps the 420x640 default.
+func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	if title == "" {
 		title = "BUI"
 	}
@@ -67,13 +76,20 @@ func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 		gap = *o.Spacing
 	}
 	app := &App{Title: title, Size: size, Opts: o}
-	app.Root = Column(StackOpts{
+	a11y.Install()
+	app.Root = core.ColumnWith(core.StackOpts{
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = kit.NewContext(app.Root)
+	app.Ctx.ContextMenuOpener = menus.OpenMenu
 	app.Ctx.Picker = o.Picker
+	if app.Ctx.Picker == nil {
+		app.Ctx.Picker = kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+			return filebrowser.FileDialog(app.newWindow, title, mode, dir, file, filters, multiple)
+		})
+	}
 	app.Ctx.A11y = o.A11y
-	Bind(app.Ctx)
+	core.Bind(app.Ctx)
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)
 	}
@@ -241,6 +257,18 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 // ErrAppClosed is returned by Open once the app is closed or has no context.
 var ErrAppClosed = errors.New("app is closed")
 
+func (a *App) newWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+	newWindow := a.Opts.NewWindow
+	if newWindow == nil {
+		newWindow = host.NewWindow
+	}
+	window, err := newWindow(title, ctx, w, h)
+	if err == nil && window == nil {
+		return nil, kit.ErrNoHost
+	}
+	return window, err
+}
+
 func (a *App) Open() (kit.HostWindow, error) {
 	if a == nil || a.Ctx == nil || a.closed {
 		return nil, ErrAppClosed
@@ -252,7 +280,7 @@ func (a *App) Open() (kit.HostWindow, error) {
 		a.Window.Free()
 		a.Window = nil
 	}
-	w, err := kit.NewWindow(a.Title, a.Ctx, a.Size[0], a.Size[1])
+	w, err := a.newWindow(a.Title, a.Ctx, a.Size[0], a.Size[1])
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +338,7 @@ func (a *App) finalizeClose() {
 		a.Window = nil
 	}
 	if a.Ctx != nil {
-		Unbind(a.Ctx)
+		core.Unbind(a.Ctx)
 		a.Ctx.Free()
 		a.Ctx = nil
 	}

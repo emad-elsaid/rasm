@@ -26,6 +26,7 @@ func kitDemo() {
 	r := gpu.NewRaster(W, H)
 	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	kit.SetAnimations(false)
 
 	p1 := panel.NewPanel()

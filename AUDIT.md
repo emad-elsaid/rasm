@@ -6,6 +6,10 @@ Verified by hand by the lead: CG-B1, KB-B1, KA-B1, KH-B1. Everything else is as 
 
 ## How to use this document
 
+The verdict, action plan and detailed reports are the original audit snapshot.
+Consult **Resolution status** and the later wave results before treating a
+finding as open; historical paths and APIs may have moved or been removed.
+
 1. Work the Action Plan in order. Each item points to a finding ID in the detailed reports below.
 2. Fix bugs with a failing test first. Per AGENTS.md: after a change set, run a review subagent, then a validation subagent.
 3. Refactors (package split, shared backend package) are mechanical but large. Do them one cluster at a time, each ending with `go build ./... && go test -race ./...`.
@@ -63,6 +67,8 @@ CG-S1 (`imbuf.go`, `text.go`, `raster.go`, `stream.go`), BK-S1/S2 (`vulkan/backe
 BK-G1 no EGL context-loss mapping or `glGetError` checks, BK-G3 `mediump` in the fragment shader, BK-G4 GL thread-lock contract, KB-G1 Windows path semantics compile silently on POSIX (needs build tag), KB-G3, KH-G2 no X11 PRIMARY selection (parity gap), KH-X1 silent `Warp`/`SetProgress` no-ops. Deferred per ARCHITECTURE.md and not re-audited: Win32/Cocoa/Android hosts, EXR/AVIF/JXL decoding, video/audio decode.
 
 ## Resolution status (2026-12-11)
+
+Current accessibility setup is explicit: raw kit users call `a11y.Install()` before using its APIs; importing the package alone no longer installs hooks.
 
 Note: `Behaviour`/`Funcs` mentions below are also superseded by the single `kit.Class` callback table. The class registry, `kit.ClassFind`/`NewNode(name)` and the `builtin` bundle described below were later removed in the typed-binding refactor; widgets are built with typed constructors (`kit.NewColumn()`, `controls.NewButton()`, ...) and composites import the plugins they build.
 

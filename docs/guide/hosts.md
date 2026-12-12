@@ -13,20 +13,20 @@ the window factory; `kit` itself imports no platform package.
 
 ## Choosing a host
 
-Import the host bundle once:
+Import the host bundle:
 
 ```go
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host"
 )
 ```
 
 `kit/host` is a build-tagged bundle:
 
-- `host_linux.go` installs the Wayland/X11 factory on Linux.
-- `host_js.go` installs the browser factory for `GOOS=js GOARCH=wasm`.
-- `host_stub.go` registers nothing elsewhere, so `kit.NewWindow` returns
+- `host_linux.go` selects Wayland or X11 on Linux.
+- `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.
+- `host_stub.go` has no window host elsewhere, so `host.NewWindow` returns
   `kit.ErrNoHost`.
 
 On Linux the bundle resolves a host in this order:
@@ -34,7 +34,7 @@ On Linux the bundle resolves a host in this order:
 1. **Wayland**, when `WAYLAND_DISPLAY` is set and `wayland.Supported()` can
    connect.
 2. **X11/XWayland**, when `DISPLAY` works, including XWayland sessions.
-3. **Headless**, when neither connects; `kit.NewWindow` returns
+3. **Headless**, when neither connects; `host.NewWindow` returns
    `kit.ErrNoHost`.
 
 `BUI_HOST` or `host.SetHost` replaces the automatic plan:
@@ -51,9 +51,8 @@ not fall back. `host.SetHost` validates the forced host up front and returns
 not know) instead of silently choosing another. The automatic path checks
 `wayland.Supported()` first, so it falls back to X11, then headless.
 
-`kit.Supported()` reports whether the registered factory can open a window.
-`kit.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when no factory is
-registered.
+`host.Supported()` reports whether the selected host can open a window.
+`host.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when none is available.
 
 ### Inspecting the choice
 
@@ -418,22 +417,16 @@ type WindowCallbacks struct {
 }
 ```
 
-### Registering a host
+### Using a custom host
 
-A bundle installs a constructor and a probe from `init`:
+Pass a constructor to the app:
 
 ```go
-func init() {
-	kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-		return myWindow(title, ctx, w, h)
-	})
-	kit.SetWindowSupported(func() bool { return myWindowSupported() })
-}
+opts := ui.AppOpts{NewWindow: myWindow}
 ```
 
-With no factory, `kit.NewWindow` returns `kit.ErrNoHost` and
-`kit.Supported()` is false. A custom host only has to implement
-`kit.HostWindow`; the kernel imports nothing platform-specific.
+A custom window implements `kit.HostWindow`; the kernel imports nothing
+platform-specific.
 
 ## Live tests
 

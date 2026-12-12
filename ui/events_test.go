@@ -12,8 +12,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBindConfiguresContextMenu(t *testing.T) {
+	ctx := kit.NewContext(kit.NewColumn())
+	defer ctx.Free()
+	Bind(ctx)
+	require.NotNil(t, ctx.ContextMenuOpener)
+	called := false
+	ctx.ContextMenuOpener = func(*kit.Context, *kit.Node, []kit.MenuItem, string, string, int, int) *kit.Node {
+		called = true
+		return nil
+	}
+	Bind(ctx)
+	ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
+	require.True(t, called)
+}
+
 func TestDispatchEveryKind(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	n := ListView([]string{"one", "two"}, 0, ListViewOpts{})
 	root.Add(n)
@@ -176,7 +191,7 @@ func TestDispatchEveryKind(t *testing.T) {
 }
 
 func TestDispatchChangeTogglePanelShape(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	n := Label("x", LabelOpts{})
 	root.Add(n)
@@ -189,7 +204,7 @@ func TestDispatchChangeTogglePanelShape(t *testing.T) {
 }
 
 func TestDispatchCallRunsBoundFunction(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	n := Label("x", LabelOpts{})
 	root.Add(n)
@@ -206,7 +221,7 @@ func TestDispatchCallRunsBoundFunction(t *testing.T) {
 }
 
 func TestEventsEnableRawDelivery(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	n := Label("raw", LabelOpts{Opts: Opts{Events: true, ViewEvents: true}})
 	plain := Label("plain", LabelOpts{})
@@ -249,7 +264,7 @@ func TestEventsEnableRawDelivery(t *testing.T) {
 }
 
 func TestUnbindStopsDelivery(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	calls := 0
 	On(root, Handlers{Click: func() { calls++ }})

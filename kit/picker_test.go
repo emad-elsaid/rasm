@@ -8,14 +8,12 @@ import (
 )
 
 func TestFilePickerSeam(t *testing.T) {
-	old := Picker
-	defer func() { Picker = old }()
-	Picker = FilePickerFunc(func(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+	picker := FilePickerFunc(func(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 		require.Equal(t, "pick", title)
 		require.Equal(t, FBModeOpen, mode)
 		return []string{"/tmp/a", "/tmp/b"}, 2, nil
 	})
-	paths, count, err := Picker.Pick("pick", FBModeOpen, "", "", nil, true)
+	paths, count, err := picker.Pick("pick", FBModeOpen, "", "", nil, true)
 	require.NoError(t, err)
 	require.Equal(t, 2, count)
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, paths)

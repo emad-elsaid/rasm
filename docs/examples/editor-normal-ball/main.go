@@ -12,7 +12,7 @@ func main() {
 	ball := ui.NormalBall("", [3]float64{-0.35, 0.45, 0.82}, ui.NormalBallOpts{
 		Size: ui.Ptr(5.0),
 	})
-	panel := ui.Panel("Normal Ball", ui.PanelOpts{}, ball)
+	panel := ui.Panel("Normal Ball", ball)
 	// #endregion editor-normal-ball
 	example.Show("editor-normal-ball", 300, 300, panel)
 }

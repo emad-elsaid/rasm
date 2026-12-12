@@ -92,14 +92,31 @@ func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	require.NotNil(t, PickerPart(ctx.Popup(0), "area"))
 }
 
-func TestSwatchPressWithoutColorPicker(t *testing.T) {
+func TestSwatchPressWithoutContext(t *testing.T) {
+	sw := NewSwatch()
+	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
+}
+
+func TestSwatchUsesContextPickerOpener(t *testing.T) {
 	ctx, root := swatchRig(t)
-	old := kit.ColorPickerOpener
-	kit.ColorPickerOpener = nil
-	t.Cleanup(func() { kit.ColorPickerOpener = old })
 	sw := NewSwatch()
 	root.Add(sw)
-	ctx.Layout()
+	called := false
+	ctx.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
+		require.Same(t, sw, owner)
+		called = true
+		return nil
+	}
 	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
+	require.True(t, called)
 	require.Zero(t, ctx.PopupCount())
+	var custom *kit.Node
+	ctx.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
+		custom = NewColorPicker(owner)
+		return custom
+	}
+	require.Equal(t, 1, sw.Class.Press(sw, &kit.InputEvent{}))
+	require.Equal(t, 1, ctx.PopupCount())
+	require.Same(t, custom, ctx.Popup(0))
+	require.Same(t, sw, ctx.PopupOwner(0))
 }

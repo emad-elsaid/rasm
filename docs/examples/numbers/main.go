@@ -9,10 +9,9 @@ import (
 
 func main() {
 	// #region numbers
-	column := ui.Column(ui.StackOpts{},
-		ui.NumberField("Count", 42.5, ui.NumberOpts{
-			Min: ui.Ptr(0.0), Max: ui.Ptr(100.0), Precision: ui.Ptr(1),
-		}),
+	column := ui.Column(ui.NumberField("Count", 42.5, ui.NumberOpts{
+		Min: ui.Ptr(0.0), Max: ui.Ptr(100.0), Precision: ui.Ptr(1),
+	}),
 		ui.NumberSlider("Mix", 0.4, ui.NumberOpts{
 			Min: ui.Ptr(0.0), Max: ui.Ptr(1.0),
 		}),

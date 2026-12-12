@@ -15,7 +15,7 @@ import (
 )
 
 func section(title string, child *kit.Node) *kit.Node {
-	return ui.Column(ui.StackOpts{Spacing: ui.Ptr(4)},
+	return ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(4)},
 		ui.Label(title, ui.LabelOpts{}), child)
 }
 
@@ -29,7 +29,7 @@ func main() {
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
 
-	root := ui.Column(ui.StackOpts{Padding: 8, Spacing: ui.Ptr(8)},
+	root := ui.ColumnWith(ui.StackOpts{Padding: 8, Spacing: ui.Ptr(8)},
 		section("Color Ramp", ui.ColorRamp(nil, ui.ColorRampOpts{
 			OnChange: func(stops []ui.ColorStop) { fmt.Println("ramp stops", len(stops)) },
 		})),
@@ -39,7 +39,7 @@ func main() {
 				fmt.Println("curve", channel, len(points))
 			},
 		})),
-		ui.Row(ui.StackOpts{Spacing: ui.Ptr(12)},
+		ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(12)},
 			section("Normal Ball", ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
 			section("Histogram", ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
 		),

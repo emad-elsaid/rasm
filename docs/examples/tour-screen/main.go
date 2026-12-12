@@ -12,17 +12,14 @@ import (
 func main() {
 	// #region tour-screen
 	viewport := ui.Area("3D Viewport",
-		ui.Column(ui.StackOpts{},
-			ui.Label("Viewport body", ui.LabelOpts{}),
-		),
+		ui.Column(ui.Label("Viewport body", ui.LabelOpts{})),
 		ui.AreaOpts{Header: []*kit.Node{
 			ui.Label("View", ui.LabelOpts{}),
 			ui.Label("Object Mode", ui.LabelOpts{}),
 		}},
 	)
 	outliner := ui.Area("Outliner",
-		ui.Column(ui.StackOpts{},
-			ui.Label("Scene", ui.LabelOpts{}),
+		ui.Column(ui.Label("Scene", ui.LabelOpts{}),
 			ui.Label("Camera", ui.LabelOpts{}),
 			ui.Label("Light", ui.LabelOpts{}),
 		),

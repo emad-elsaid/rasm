@@ -9,17 +9,13 @@ import (
 
 func main() {
 	// #region tour-form
-	form := ui.Column(ui.StackOpts{},
-		ui.Row(ui.StackOpts{},
-			ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-			ui.TextField("", "Cube", ui.TextOpts{}),
-		),
-		ui.Row(ui.StackOpts{},
-			ui.NumberField("Count", 42, ui.NumberOpts{Integer: true}),
+	form := ui.Column(ui.Row(ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+		ui.TextField("", "Cube", ui.TextOpts{}),
+	),
+		ui.Row(ui.NumberField("Count", 42, ui.NumberOpts{Integer: true}),
 			ui.Dropdown("Mode", []string{"Add", "Multiply"}, "Add", ui.DropdownOpts{}),
 		),
-		ui.Row(ui.StackOpts{},
-			ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Row(ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
 			ui.Button("Cancel", ui.ButtonOpts{OnClick: func() {}}),
 		),
 	)

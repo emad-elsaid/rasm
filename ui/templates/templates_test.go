@@ -52,7 +52,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Zero(t, dup.Weight)
 	require.Zero(t, unlink.Weight)
 
-	root := Column(StackOpts{}, sel)
+	root := Column(sel)
 	coretest.Bind(root)
 
 	// picking from the menu selects the name
@@ -122,7 +122,7 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 	require.True(t, PathFieldDirectory(field))
 	require.Equal(t, "/tmp/start", PathFieldValue(field))
 
-	root := Column(StackOpts{}, field)
+	root := Column(field)
 	coretest.Bind(root)
 	Click(button)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
@@ -155,7 +155,7 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 
 func TestPathFieldUsesContextPicker(t *testing.T) {
 	field := PathField("Path", "/old", PathFieldOpts{})
-	ctx := kit.NewContext(Column(StackOpts{}, field))
+	ctx := kit.NewContext(Column(field))
 	defer ctx.Free()
 	ctx.Picker = kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 		return []string{"/tmp/picked"}, 1, nil
@@ -164,10 +164,18 @@ func TestPathFieldUsesContextPicker(t *testing.T) {
 	require.Equal(t, "/tmp/picked", PathFieldValue(field))
 }
 
+func TestPathFieldWithoutContextPicker(t *testing.T) {
+	field := PathField("Path", "/old", PathFieldOpts{})
+	ctx := kit.NewContext(Column(field))
+	defer ctx.Free()
+	PathFieldBrowse(field)
+	require.Equal(t, "/old", PathFieldValue(field))
+}
+
 func TestTemplatesHeadlessRender(t *testing.T) {
 	id := IDSelector([]string{"Metal", "Glass"}, "Metal", IDSelectorOpts{})
 	path := PathField("Path", "/tmp/file", PathFieldOpts{})
-	root := Column(StackOpts{Padding: 4}, id, path)
+	root := ColumnWith(StackOpts{Padding: 4}, id, path)
 	ctx := coretest.Bind(root)
 	ctx.Configure(420, 120)
 	raster := gpu.NewRaster(420, 120)

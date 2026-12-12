@@ -1041,13 +1041,9 @@ var fbFileBrowserClass = &kit.Class{
 
 var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 
-func init() { kit.Picker = kit.FilePickerFunc(FileDialog) }
-
-// FileDialog is BK_file_dialog: run a browser in its own window until it is
-// answered. count is -1 when no window host exists, 0 cancelled, or the
-// number of chosen paths.
-func FileDialog(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-	if !kit.Supported() {
+// FileDialog requires the factory to return a non-nil window on success.
+func FileDialog(newWindow func(string, *kit.Context, int, int) (kit.HostWindow, error), title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+	if newWindow == nil {
 		return nil, -1, kit.ErrNoHost
 	}
 	fb := NewFilebrowser()
@@ -1067,13 +1063,17 @@ func FileDialog(title string, mode kit.FBMode, dir, file string, filters []strin
 	}
 	f := fileBrowserOf(fb)
 	ctx := kit.NewContext(fb)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	t := title
 	if t == "" {
 		t = fbDialogTitles[f.mode] // the clamped mode, as the C reads FB(fb)->mode
 	}
 	w := int(kit.GetPropNum(fb, "dialog_width"))
 	h := int(kit.GetPropNum(fb, "dialog_height"))
-	win, err := kit.NewWindow(t, ctx, w, h)
+	win, err := newWindow(t, ctx, w, h)
+	if err == nil && win == nil {
+		err = kit.ErrNoHost
+	}
 	if err != nil {
 		ctx.Free()
 		fb.Free()

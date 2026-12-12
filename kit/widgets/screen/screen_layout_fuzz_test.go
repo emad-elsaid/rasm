@@ -6,7 +6,7 @@ package screen
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/internal/orderedjson"
 )
 
 func FuzzParseThemeJSON(f *testing.F) {
@@ -18,7 +18,7 @@ func FuzzParseThemeJSON(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		root, err := kit.ParseThemeJSON([]byte(s))
+		root, err := orderedjson.Parse([]byte(s))
 		if err != nil {
 			return
 		}

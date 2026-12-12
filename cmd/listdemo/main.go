@@ -18,8 +18,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
 func rgb(px uint32) (int, int, int) {
@@ -47,6 +48,7 @@ func main() {
 	root := kit.NewColumn()
 	root.Padding = 12
 	ctx := kit.NewContext(root)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	root.Add(demoutil.Label("Data views: tree, list, grid view"))
 
 	views := kit.NewRow()
@@ -100,11 +102,11 @@ func main() {
 	lists.GridviewSetColors(grid, colors)
 	root.Add(grid)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 760, 560
-	win, err := kit.NewWindow("BUI Go lists demo", ctx, W, H)
+	win, err := host.NewWindow("BUI Go lists demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

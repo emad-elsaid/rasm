@@ -29,7 +29,7 @@ Every component has `Opts` embedded, so these fields are available everywhere:
 A typical form row gives the label its natural width and lets the field grow:
 
 ```go
-ui.Row(ui.StackOpts{},
+ui.Row(
 	ui.Label("File", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
 	ui.TextField("", "scene.blend", ui.TextOpts{}),
 )

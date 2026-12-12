@@ -15,34 +15,25 @@ func main() {
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
 
-	left := ui.Column(ui.StackOpts{},
-		ui.Panel("Color Ramp", ui.PanelOpts{},
-			ui.ColorRamp(nil, ui.ColorRampOpts{})),
-		ui.Panel("Curve Mapping", ui.PanelOpts{},
-			ui.CurveMapping(nil, ui.CurveMappingOpts{
-				Channels: []string{"C", "R", "G", "B"},
-				Height:   ui.Ptr(7.0),
-			})),
+	left := ui.Column(ui.Panel("Color Ramp", ui.ColorRamp(nil, ui.ColorRampOpts{})),
+		ui.Panel("Curve Mapping", ui.CurveMapping(nil, ui.CurveMappingOpts{
+			Channels: []string{"C", "R", "G", "B"},
+			Height:   ui.Ptr(7.0),
+		})),
 	)
-	right := ui.Column(ui.StackOpts{},
-		ui.Row(ui.StackOpts{},
-			ui.Panel("Normal Ball", ui.PanelOpts{},
-				ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
-			ui.Panel("Histogram", ui.PanelOpts{},
-				ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
-		),
-		ui.Panel("ID Selector", ui.PanelOpts{},
-			ui.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
-				ui.IDSelectorOpts{Icon: "MESH_DATA"})),
-		ui.Panel("Path Field", ui.PanelOpts{},
-			ui.PathField("File", "/home/me/scene.blend", ui.PathFieldOpts{})),
+	right := ui.Column(ui.Row(ui.Panel("Normal Ball", ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
+		ui.Panel("Histogram", ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
+	),
+		ui.Panel("ID Selector", ui.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
+			ui.IDSelectorOpts{Icon: "MESH_DATA"})),
+		ui.Panel("Path Field", ui.PathField("File", "/home/me/scene.blend", ui.PathFieldOpts{})),
 	)
 
-	app := ui.NewApp("Editors", [2]int{900, 430}, ui.AppOpts{
+	app := ui.NewWith("Editors", [2]int{900, 430}, ui.AppOpts{
 		Padding: ui.Ptr(12),
 		Spacing: ui.Ptr(8),
 	},
-		ui.Row(ui.StackOpts{}, left, right),
+		ui.Row(left, right),
 	)
 	// #endregion editors
 	example.Run(app)

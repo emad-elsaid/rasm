@@ -90,12 +90,10 @@ func TestTouchLongPressContextMenu(t *testing.T) {
 	ctx, _, log := newTouchRig(t, ClsInteractive)
 	log.items = []MenuItem{{Text: "Item"}}
 	var opened *Node
-	old := ContextMenuOpener
-	ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node {
+	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node {
 		opened = owner
 		return nil
 	}
-	t.Cleanup(func() { ContextMenuOpener = old })
 
 	ctx.Touch(1, TouchDown, 30, 30, 1000, 0)
 	ctx.touch.LongPressAt = NowSeconds() - 0.01

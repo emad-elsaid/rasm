@@ -547,7 +547,6 @@ var eyedropperClass = &kit.Class{Name: "eyedropper", Cursor: kit.CursorCrosshair
 var hsvCircleClass, hsvSquareClass, hueStripClass, valueStripClass *kit.Class
 
 func init() {
-	kit.ColorPickerOpener = NewColorPicker
 	hsvCircleClass = partClass("hsv_circle", hsvCircleDraw)
 	hsvSquareClass = partClass("hsv_square", hsvSquareDraw)
 	hueStripClass = partClass("hue_strip", hueStripDraw)

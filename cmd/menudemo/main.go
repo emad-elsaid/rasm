@@ -16,7 +16,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
@@ -74,10 +74,10 @@ func main() {
 	body.Add(demoutil.Label("A pie menu replaces the view for the second capture."))
 	root.Add(panel)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go menu demo", ctx, 560, 420)
+	win, err := host.NewWindow("BUI Go menu demo", ctx, 560, 420)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

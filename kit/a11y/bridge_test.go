@@ -51,3 +51,14 @@ func TestA11yBridgeSeam(t *testing.T) {
 	Publish(ctx, "Window")
 	require.NotEmpty(t, got)
 }
+
+func TestInstallIsIdempotent(t *testing.T) {
+	Install()
+	Install()
+	ctx := kit.NewContext(kit.NewColumn())
+	defer ctx.Free()
+	calls := 0
+	ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) { calls++ })
+	ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+	require.Equal(t, 1, calls)
+}

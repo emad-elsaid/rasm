@@ -60,7 +60,7 @@ ctx := kit.NewContext(root)
 loop:
 
 ```go
-win, err := kit.NewWindow("Title", ctx, 800, 600)
+win, err := host.NewWindow("Title", ctx, 800, 600)
 if err != nil {
 	panic(err) // e.g. no DISPLAY
 }
@@ -97,7 +97,7 @@ ctx := kit.NewContext(root)
 ui.Bind(ctx)
 ```
 
-Call it once, after `NewContext` and before `NewWindow`. `ui.NewApp` does this
+Call it once, after `NewContext` and before `NewWindow`. `ui.New` does this
 for you.
 
 ## Threading

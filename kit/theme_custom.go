@@ -503,33 +503,6 @@ var themeKeys = []themeKey{
 	tkey("editor.outline.active", "user_interface.editor_outline_active", tkColor, thEditorOutlineActive),
 }
 
-type themeAlias struct {
-	name    string
-	targets []string
-}
-
-var themeAliases = []themeAlias{
-	{name: "background", targets: []string{"region.background"}},
-	{name: "foreground", targets: []string{"text", "button.text", "tool_button.text", "toggle_button.text", "radio_button.text", "checkbox.text", "number_field.text", "slider.text", "text_field.text", "menu.text", "dropdown.text", "menu_item.text", "list_item.text", "box.text", "progress_bar.text", "tab.text"}},
-	{name: "border", targets: []string{"box.border", "button.border", "checkbox.border", "dropdown.border", "list_item.border", "menu.border", "menu_item.border", "number_field.border", "pie_menu.border", "popup.border", "progress_bar.border", "radio_button.border", "scrollbar.border", "slider.border", "tab.border", "text_field.border", "toggle_button.border", "tool_button.border", "tooltip.border", "panel.border"}},
-	{name: "primary.background", targets: []string{"box.background.selected", "button.background.selected", "checkbox.background.selected", "dropdown.background.selected", "list_item.background.selected", "menu.background.selected", "menu_item.background.selected", "number_field.background.selected", "pie_menu.background.selected", "popup.background.selected", "progress_bar.background.selected", "radio_button.background.selected", "scrollbar.background.selected", "slider.background.selected", "tab.background.selected", "text_field.background.selected", "toggle_button.background.selected", "tool_button.background.selected", "tooltip.background.selected", "number_field.fill", "slider.fill", "progress_bar.fill"}},
-	{name: "primary.foreground", targets: []string{"box.text.selected", "button.text.selected", "checkbox.text.selected", "dropdown.text.selected", "list_item.text.selected", "menu.text.selected", "menu_item.text.selected", "number_field.text.selected", "pie_menu.text.selected", "popup.text.selected", "progress_bar.text.selected", "radio_button.text.selected", "scrollbar.text.selected", "slider.text.selected", "tab.text.selected", "text_field.text.selected", "toggle_button.text.selected", "tool_button.text.selected", "tooltip.text.selected"}},
-	{name: "secondary.background", targets: []string{"button.background", "tool_button.background", "toggle_button.background", "radio_button.background", "checkbox.background", "number_field.background", "slider.background"}},
-	{name: "secondary.foreground", targets: []string{"button.text", "tool_button.text", "toggle_button.text", "radio_button.text", "checkbox.text", "number_field.text", "slider.text"}},
-	{name: "accent.background", targets: []string{"menu_item.background.selected", "dropdown.background.selected", "list_item.background.selected"}},
-	{name: "accent.foreground", targets: []string{"menu_item.text.selected", "dropdown.text.selected", "list_item.text.selected"}},
-	{name: "popover.background", targets: []string{"popup.background", "tooltip.background"}},
-	{name: "popover.foreground", targets: []string{"popup.text", "tooltip.text"}},
-	{name: "input.border", targets: []string{"text_field.border"}},
-	{name: "muted.background", targets: []string{"panel.sub_background"}},
-	{name: "tab.background", targets: []string{"tab.background"}},
-	{name: "tab.foreground", targets: []string{"tab.text"}},
-	{name: "tab.active.background", targets: []string{"tab.background.selected"}},
-	{name: "tab.active.foreground", targets: []string{"tab.text.selected"}},
-	{name: "scrollbar.background", targets: []string{"scrollbar.background"}},
-	{name: "scrollbar.thumb.background", targets: []string{"scrollbar.fill"}},
-}
-
 func findThemeKey(key string) *themeKey {
 	if key == "" {
 		return nil
@@ -538,15 +511,6 @@ func findThemeKey(key string) *themeKey {
 		k := &themeKeys[i]
 		if key == k.name || (k.blender != "" && key == k.blender) {
 			return k
-		}
-	}
-	return nil
-}
-
-func findThemeAlias(key string) []string {
-	for i := range themeAliases {
-		if key == themeAliases[i].name {
-			return themeAliases[i].targets
 		}
 	}
 	return nil
@@ -1205,53 +1169,4 @@ func themeCustomFind(d *themeDef, key string) *themeEntry {
 		}
 	}
 	return nil
-}
-
-// parseThemeColor is parse_color: #rgb, #rgba, #rrggbb or #rrggbbaa.
-func parseThemeColor(s string) ([4]uint8, bool) {
-	var out [4]uint8
-	if len(s) < 2 || s[0] != '#' {
-		return out, false
-	}
-	body := s[1:]
-	n := len(body)
-	if n != 3 && n != 4 && n != 6 && n != 8 {
-		return out, false
-	}
-	var v [8]uint8
-	for i := 0; i < n; i++ {
-		d, ok := hexDigit(body[i])
-		if !ok {
-			return out, false
-		}
-		v[i] = d
-	}
-	if n <= 4 {
-		for i := 0; i < n; i++ {
-			out[i] = v[i] * 17
-		}
-		if n != 4 {
-			out[3] = 255
-		}
-	} else {
-		for i := 0; i < n/2; i++ {
-			out[i] = v[2*i]*16 + v[2*i+1]
-		}
-		if n != 8 {
-			out[3] = 255
-		}
-	}
-	return out, true
-}
-
-func hexDigit(c byte) (uint8, bool) {
-	switch {
-	case c >= '0' && c <= '9':
-		return c - '0', true
-	case c >= 'a' && c <= 'f':
-		return c - 'a' + 10, true
-	case c >= 'A' && c <= 'F':
-		return c - 'A' + 10, true
-	}
-	return 0, false
 }

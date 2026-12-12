@@ -3,9 +3,12 @@
 package bui_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -19,12 +22,17 @@ type pkg struct {
 	Imports    []string
 }
 
-func moduleImports(t *testing.T) map[string][]string {
+func moduleImports(t *testing.T, env ...string) map[string][]string {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not available")
 	}
-	out, err := exec.Command("go", "list", "-e", "-json", "./...").Output()
-	require.NoError(t, err)
+	cmd := exec.Command("go", "list", "-json", "./...")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.Env = append(os.Environ(), "GOFLAGS=")
+	cmd.Env = append(cmd.Env, env...)
+	out, err := cmd.Output()
+	require.NoError(t, err, "%s", stderr.String())
 	dec := json.NewDecoder(strings.NewReader(string(out)))
 	graph := map[string][]string{}
 	for dec.More() {
@@ -44,7 +52,7 @@ func moduleImports(t *testing.T) map[string][]string {
 }
 
 // intra-widget imports are intentional; the compiler prevents cycles
-var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "kit/widgets/"}
+var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "kit/widgets/", "internal/orderedjson"}
 
 func allows(allowed []string, imp string) bool {
 	for _, a := range allowed {
@@ -70,7 +78,7 @@ func TestBoundaries(t *testing.T) {
 		{"kit/anim", func(p string) bool { return p == "kit/anim" }, []string{"core"}, nil},
 		{"kit/theme", func(p string) bool { return p == "kit/theme" }, []string{}, nil},
 		{"kit/icons", func(p string) bool { return p == "kit/icons" }, []string{"gpu"}, nil},
-		{"kit", func(p string) bool { return p == "kit" }, []string{"core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons"}, nil},
+		{"kit", func(p string) bool { return p == "kit" }, []string{"core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "internal/orderedjson"}, nil},
 		{"kit/widgets", func(p string) bool { return strings.HasPrefix(p, "kit/widgets/") }, widgetAllowed, nil},
 		{"kit/host", func(p string) bool { return p == "kit/host" || strings.HasPrefix(p, "kit/host/") }, []string{"kit", "core", "gpu", "gpu/backends/", "kit/host/"}, nil},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
@@ -94,6 +102,49 @@ func TestBoundaries(t *testing.T) {
 				}
 			}
 			require.NotZero(t, checked)
+		})
+	}
+}
+
+func TestComponentsDoNotImportRuntime(t *testing.T) {
+	for _, target := range []struct {
+		name string
+		env  []string
+	}{
+		{"native", []string{"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH}},
+		{"wasm", []string{"GOOS=js", "GOARCH=wasm"}},
+	} {
+		t.Run(target.name, func(t *testing.T) {
+			testComponentsDoNotImportRuntime(t, moduleImports(t, target.env...))
+		})
+	}
+}
+
+func testComponentsDoNotImportRuntime(t *testing.T, graph map[string][]string) {
+	require.Contains(t, graph, "ui/core")
+	require.Contains(t, graph, "ui/widgets/badge")
+	for root := range graph {
+		if !strings.HasPrefix(root, "ui/") || root == "ui/app" || strings.HasPrefix(root, "ui/app/") {
+			continue
+		}
+		t.Run(root, func(t *testing.T) {
+			seen := map[string]bool{}
+			var visit func(string, []string)
+			visit = func(p string, chain []string) {
+				if seen[p] {
+					return
+				}
+				seen[p] = true
+				chain = append(chain, p)
+				require.Contains(t, graph, p, "missing dependency: %s", strings.Join(chain, " -> "))
+				require.False(t, p == "ui/app" || strings.HasPrefix(p, "ui/app/") || p == "kit/host" ||
+					strings.HasPrefix(p, "kit/host/") || strings.HasPrefix(p, "gpu/backends/"),
+					"runtime dependency: %s", strings.Join(chain, " -> "))
+				for _, dep := range graph[p] {
+					visit(dep, chain)
+				}
+			}
+			visit(root, nil)
 		})
 	}
 }

@@ -19,8 +19,11 @@ import (
 
 func menuSpecIsSep(s *kit.MenuItem) bool { return s.Text == "" || s.Text == "-" }
 
-func init() {
-	kit.ContextMenuOpener = OpenMenu
+func openMenu(ctx *kit.Context, owner *kit.Node, items []kit.MenuItem, title, current string, x, y int) *kit.Node {
+	if ctx.ContextMenuOpener != nil {
+		return ctx.ContextMenuOpener(ctx, owner, items, title, current, x, y)
+	}
+	return OpenMenu(ctx, owner, items, title, current, x, y)
 }
 
 // -- menu data --------------------------------------------------------

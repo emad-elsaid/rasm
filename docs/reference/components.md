@@ -7,7 +7,8 @@ signature and option fields.
 
 | API | Purpose |
 |---|---|
-| `NewApp(title, size, opts, children...)` | Root column, context, `Bind`, window runner |
+| `New(title, children...)` | App with the default size and options |
+| `NewWith(title, size, opts, children...)` | Root column, context, `Bind`, window runner |
 | `App.Run`, `App.RunFor` | Open and run the window loop |
 | `App.Open`, `App.Close` | Window lifecycle |
 | `App.Render`, `App.RenderRaster` | Draw with or without a window |

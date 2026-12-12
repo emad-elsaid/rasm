@@ -68,6 +68,29 @@ func TestSetHostUnknownFails(t *testing.T) {
 	require.ErrorIs(t, SetHost("qnx"), selection.ErrUnknownHost)
 }
 
+func TestNewWindowSelectionErrors(t *testing.T) {
+	clearOverrides(t)
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	ctx := kit.NewContext(kit.NewColumn())
+	defer ctx.Free()
+	for _, tc := range []struct {
+		name string
+		want error
+	}{
+		{"headless", kit.ErrNoHost},
+		{"invalid", selection.ErrUnknownHost},
+		{"wayland", selection.ErrHostUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("BUI_HOST", tc.name)
+			window, err := NewWindow("test", ctx, 10, 10)
+			require.Nil(t, window)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
 func TestRendererCandidatesHeadless(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("BUI_HOST", "")
@@ -94,8 +117,8 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 	}
 	clearOverrides(t)
 	t.Setenv("BUI_HOST", "")
-	require.True(t, kit.Supported())
-	win, err := kit.NewWindow("bundle test", kit.NewContext(kit.NewColumn()), 32, 32)
+	require.True(t, Supported())
+	win, err := NewWindow("bundle test", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -106,8 +129,8 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" || !x11.Supported() {
 		t.Skip("no X11 display for the override")
 	}
-	require.True(t, kit.Supported())
-	win2, err := kit.NewWindow("bundle x11", kit.NewContext(kit.NewColumn()), 32, 32)
+	require.True(t, Supported())
+	win2, err := NewWindow("bundle x11", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
 	defer win2.Free()
 	_, ok = win2.(*x11.Window)

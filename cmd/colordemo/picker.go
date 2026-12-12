@@ -13,8 +13,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
 func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
@@ -32,6 +33,7 @@ func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 func picker(timeout time.Duration, dump string) {
 	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	kit.SetAnimations(false)
 
 	root.Add(demoutil.Label("Color picker: click the swatch to open the HSV wheel popup"))
@@ -43,10 +45,10 @@ func picker(timeout time.Duration, dump string) {
 	row.Add(demoutil.Label("swatch with alpha 0.65"))
 	root.Add(row)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go color picker demo", ctx, 640, 520)
+	win, err := host.NewWindow("BUI Go color picker demo", ctx, 640, 520)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

@@ -9,7 +9,7 @@ import (
 
 func main() {
 	// #region tour-scroll
-	rows := ui.Column(ui.StackOpts{})
+	rows := ui.Column()
 	for _, text := range []string{
 		"Row 1", "Row 2", "Row 3", "Row 4", "Row 5",
 		"Row 6", "Row 7", "Row 8", "Row 9", "Row 10",

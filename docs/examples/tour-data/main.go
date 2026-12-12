@@ -29,10 +29,9 @@ func main() {
 		{Label: "Red", Color: &ui.Color{0.9, 0.2, 0.2, 1}},
 		{Label: "Green", Color: &ui.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, ui.GridViewOpts{Tile: 3, Rows: 2})
-	row := ui.Row(ui.StackOpts{},
-		ui.Panel("List", ui.PanelOpts{}, list),
-		ui.Panel("Outliner", ui.PanelOpts{}, tree),
-		ui.Panel("Tiles", ui.PanelOpts{}, grid),
+	row := ui.Row(ui.Panel("List", list),
+		ui.Panel("Outliner", tree),
+		ui.Panel("Tiles", grid),
 	)
 	// #endregion tour-data
 	example.Show("tour-data", 900, 340, row)

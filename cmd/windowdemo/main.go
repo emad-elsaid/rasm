@@ -20,7 +20,7 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 )
 
 func main() {
@@ -31,6 +31,7 @@ func main() {
 	const W, H = 480, 360
 	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
+	ctx.ContextMenuOpener = menus.OpenMenu
 	kit.SetAnimations(false)
 
 	p1 := panel.NewPanel()
@@ -128,10 +129,10 @@ func main() {
 	row.Add(sb)
 	root.Add(row)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go window demo", ctx, W, H)
+	win, err := host.NewWindow("BUI Go window demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
@@ -36,14 +36,14 @@ func uiDemo(timeout time.Duration, dump string) {
 	fixed := ui.Opts{Fixed: true}
 	zero, hundred := 0.0, 100.0
 
-	pageA := ui.Column(ui.StackOpts{}, ui.Label("page A content", ui.LabelOpts{}))
-	pageB := ui.Column(ui.StackOpts{}, ui.Label("page B content", ui.LabelOpts{}))
+	pageA := ui.Column(ui.Label("page A content", ui.LabelOpts{}))
+	pageB := ui.Column(ui.Label("page B content", ui.LabelOpts{}))
 	tabs := ui.Tabs([]ui.Tab{
 		{Title: "Tab A", Page: pageA},
 		{Title: "Tab B", Page: pageB},
-	}, ui.TabsOpts{})
+	})
 
-	rows := ui.Column(ui.StackOpts{})
+	rows := ui.Column()
 	for i := 0; i < 6; i++ {
 		rows.Add(ui.Label(fmt.Sprintf("scroll row %d", i+1), ui.LabelOpts{}))
 	}
@@ -53,7 +53,7 @@ func uiDemo(timeout time.Duration, dump string) {
 	cb := ui.Checkbox("Check", true, ui.CheckOpts{Opts: fixed})
 	tg := ui.Toggle("Toggle", true, ui.CheckOpts{Opts: fixed})
 	dec := ui.Decorator(true, ui.CheckOpts{Opts: fixed})
-	leafRow := ui.Row(ui.StackOpts{}, btn, cb, tg, dec)
+	leafRow := ui.Row(btn, cb, tg, dec)
 
 	progress := ui.Progress(0.6, ui.ProgressOpts{Text: "60%"})
 
@@ -63,13 +63,12 @@ func uiDemo(timeout time.Duration, dump string) {
 	dropdown := ui.Dropdown("", []string{"Choice"}, "", ui.DropdownOpts{
 		ChoiceOpts: ui.ChoiceOpts{Opts: fixed},
 	})
-	valueRow := ui.Row(ui.StackOpts{}, num, slider, text, dropdown)
+	valueRow := ui.Row(num, slider, text, dropdown)
 
 	swatch := ui.ColorSwatch("Color", ui.Color{0.2, 0.5, 0.9, 0.6}, ui.SwatchOpts{Opts: fixed})
-	swatchRow := ui.Row(ui.StackOpts{}, swatch)
+	swatchRow := ui.Row(swatch)
 
-	panel := ui.Panel("First Panel", ui.PanelOpts{},
-		ui.Label("A label in the first panel", ui.LabelOpts{}),
+	panel := ui.Panel("First Panel", ui.Label("A label in the first panel", ui.LabelOpts{}),
 		tabs,
 		scroll,
 		leafRow,
@@ -78,21 +77,21 @@ func uiDemo(timeout time.Duration, dump string) {
 		swatchRow,
 	)
 
-	collapsed := ui.Panel("Collapsed", ui.PanelOpts{Collapsed: true},
+	collapsed := ui.PanelWith("Collapsed", ui.PanelOpts{Collapsed: true},
 		ui.Label("hidden body", ui.LabelOpts{}))
 
 	sb := ui.Scrollbar(ui.ScrollbarOpts{Opts: fixed, First: 0.25, Last: 0.5})
-	sbRow := ui.Row(ui.StackOpts{}, sb)
+	sbRow := ui.Row(sb)
 
-	root := ui.Column(ui.StackOpts{}, panel, collapsed, sbRow)
+	root := ui.Column(panel, collapsed, sbRow)
 	ctx := kit.NewContext(root)
 	ui.Bind(ctx)
 	defer ui.Unbind(ctx)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := kit.NewWindow("BUI Go ui demo", ctx, W, H)
+	win, err := host.NewWindow("BUI Go ui demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

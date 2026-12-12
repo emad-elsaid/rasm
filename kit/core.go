@@ -464,9 +464,9 @@ func (n *Node) Free() {
 		return
 	}
 	ctx := n.Ctx()
-	anim.AnimKillTarget(n, -1)     // its motions go with it (bk_anim_kill_target)
-	if A11yHooks.NodeFree != nil { // no accessibility subtree shows it, nor does it hold one
-		A11yHooks.NodeFree(n)
+	anim.AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
+	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
+		hooks.NodeFree(n)
 	}
 	if n.Parent != nil {
 		nodeDetach(n)

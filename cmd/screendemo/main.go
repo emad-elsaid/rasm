@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"image/png"
@@ -21,7 +22,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 )
 
 type scene struct {
@@ -140,12 +141,13 @@ func main() {
 	kit.SetScale(1)
 	s := buildScene()
 	ctx := kit.NewContext(s.screen)
+	ctx.ContextMenuOpener = menus.OpenMenu
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 900, 560
-	win, err := kit.NewWindow("BUI Go screen demo", ctx, W, H)
+	win, err := host.NewWindow("BUI Go screen demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

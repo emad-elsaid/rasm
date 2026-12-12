@@ -19,6 +19,8 @@ func rgb(c core.Color) uint32 {
 	return r<<16 | g<<8 | b
 }
 
+func init() { a11y.Install() }
+
 func TestBadgeRendersThroughUI(t *testing.T) {
 	accent := core.Color{0.18, 0.55, 0.32, 1}
 	textColor := core.Color{0.9, 0.9, 0.85, 1}
@@ -32,7 +34,7 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	require.Equal(t, "last build", b.Desc)
 	require.True(t, b.HasColorText)
 
-	root := core.Column(core.StackOpts{}, b)
+	root := core.Column(b)
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 
@@ -85,7 +87,7 @@ func TestBadgeDisabledDimsPill(t *testing.T) {
 	accent := core.Color{0.18, 0.55, 0.32, 1}
 	render := func(o core.Opts) (uint32, uint32) {
 		b := badge.Badge("ready", badge.Opts{Opts: o, Color: &accent})
-		ctx := kit.NewContext(core.Column(core.StackOpts{}, b))
+		ctx := kit.NewContext(core.Column(b))
 		defer ctx.Free()
 		r := gpu.NewRaster(160, 60)
 		ctx.Render(r, 160, 60, true)

@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region booleans
-	column := ui.Column(ui.StackOpts{},
-		ui.Checkbox("Checked", true, ui.CheckOpts{}),
+	column := ui.Column(ui.Checkbox("Checked", true, ui.CheckOpts{}),
 		ui.Checkbox("Unchecked", false, ui.CheckOpts{}),
 		ui.Toggle("Enabled", true, ui.CheckOpts{}),
 		ui.Toggle("Disabled", false, ui.CheckOpts{Opts: ui.Opts{Disabled: true}}),

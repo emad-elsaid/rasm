@@ -14,9 +14,10 @@ ctx := kit.NewContext(root)
 ctx.Render(r, 480, 360, true)
 ```
 
-`Raster` records damage while drawing. `ctx.Render(..., full)` redraws
-everything on the first call and only damaged regions afterwards. Damage is
-readable with `r.Damage()`; `r.Invalidate()` forces a full frame. `r.Pixels()`
+`Raster` records damage while drawing. `ctx.Render(..., true)` forces a full
+redraw; use `false` for subsequent damage-only frames. Damage is
+readable with `r.Damage()`; `r.Invalidate()` makes the next `EndFrame` report
+full-frame damage, but does not itself redraw a context. `r.Pixels()`
 is the ARGB word buffer, `r.Image()` exports NRGBA, and `r.BeginFrame`,
 `r.EndFrame`, `r.SetClip` and `r.Clear` are the frame primitives.
 
@@ -217,7 +218,7 @@ Text is the browser's stack: each distinct string is rasterized with `fillText`
 into an offscreen canvas and uploaded as a texture. Glyph shapes and advances
 therefore do not match the software raster pixel for pixel; `Capabilities.Text`
 is false when that path is unavailable or `NoText` is set. The per-glyph atlas
-(`webgl.GlyphAtlas`) is shared with the native backends, but WebGL keeps the
+(`frame.GlyphAtlas` in `gpu/backends/internal/frame`) serves the native backends; WebGL keeps the
 whole-string Canvas2D path. Images are uploaded per `Pixmap.Key`; a zero key
 re-uploads. Meshes sample the same texture cache, with nearest or bilinear
 filtering chosen per draw. NV12 frames are converted on the CPU. Context loss
@@ -264,10 +265,10 @@ and calls `eglSwapBuffers`. `Detach()` returns to offscreen rendering, and
 `ReadSurfacePixels` reads the window's back buffer.
 
 `kit/host/x11` drives this path when the renderer plan reaches GL (default
-after Vulkan) or the window forces it with `SetGPU(true)`/`SetRenderer("gl")`.
+after Vulkan) or the window forces it with `SetRenderer("gl")`.
 Software stays the fallback. Text comes from the per-glyph
 atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
-`webgl.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
+`frame.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
 one nearest-sampled quad with the software pen snap. `Config.AtlasSize` bounds
 a page. Runs that cannot be split faithfully (an underline, an oversized glyph,
 full pages, overlapping ink) fall back to a whole-run mask texture, so coverage still matches
@@ -333,7 +334,7 @@ mapped vertex buffer.
 
 Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
 `TextRun.Glyphs()` crops each glyph's coverage at its pen phase,
-`webgl.GlyphAtlas` packs the masks into pages (sub-rect uploads through
+`frame.GlyphAtlas` packs the masks into pages (sub-rect uploads through
 `vkCmdCopyBufferToImage2`), and each glyph draws as a nearest-sampled quad with
 the software pen snap. Runs that cannot be split (underline, oversized glyph,
 full pages, overlapping ink) fall back to the whole-run mask texture, and `Capabilities.Text` is

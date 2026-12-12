@@ -40,7 +40,7 @@ func main() {
 			{From: math, Out: 0, To: out, In: 0},
 		},
 	})
-	app := ui.NewApp("Node editor", [2]int{760, 340}, ui.AppOpts{
+	app := ui.NewWith("Node editor", [2]int{760, 340}, ui.AppOpts{
 		Padding: ui.Ptr(12),
 		Spacing: ui.Ptr(8),
 	}, editor)

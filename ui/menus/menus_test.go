@@ -28,7 +28,7 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 	require.Equal(t, []string{"X", "Y", "Z"}, dd.ItemIconsS.V)
 	require.Equal(t, 1, int(dd.Defval))
 
-	root := Column(StackOpts{}, dd)
+	root := Column(dd)
 	ctx := coretest.Bind(root)
 	dd.SetValue(2)
 	require.Equal(t, "Sculpt", picked)
@@ -91,7 +91,7 @@ func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
 	it := MenuItem{Text: "New", Description: "Create a file"}
 	require.Equal(t, "Create a file", it.Description)
 
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	ctx.Configure(200, 200)
 	// menuSpecPick assigns Fn only to plain items without their own callback
@@ -106,7 +106,7 @@ func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
 }
 
 func TestMenuShowAndPieMenuShow(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	ctx.Configure(320, 240)
 	var picked string

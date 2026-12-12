@@ -9,11 +9,10 @@ import (
 
 func main() {
 	// #region layout-basics
-	row := ui.Row(ui.StackOpts{},
-		ui.Label("Left", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+	row := ui.Row(ui.Label("Left", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
 		ui.Label("Right", ui.LabelOpts{}),
 	)
-	grid := ui.Grid(ui.GridOpts{Columns: ui.Ptr(3)},
+	grid := ui.GridWith(ui.GridOpts{Columns: ui.Ptr(3)},
 		ui.Label("a", ui.LabelOpts{}),
 		ui.Label("b", ui.LabelOpts{}),
 		ui.Label("c", ui.LabelOpts{}),
@@ -21,7 +20,7 @@ func main() {
 		ui.Label("e", ui.LabelOpts{}),
 		ui.Label("f", ui.LabelOpts{}),
 	)
-	column := ui.Column(ui.StackOpts{}, row, grid)
+	column := ui.Column(row, grid)
 	// #endregion layout-basics
 	example.Show("layout-basics", 480, 300, column)
 }

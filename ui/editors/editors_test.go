@@ -113,7 +113,7 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	require.Len(t, got, 2)
 
 	// the band's own change reports and re-syncs the controls
-	root := Column(StackOpts{}, ramp)
+	root := Column(ramp)
 	coretest.Bind(root)
 	coloreditors.RampAddStopAt(band, 0.75)
 	require.Equal(t, 3, coloreditors.RampCount(band))
@@ -163,7 +163,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 	enum := curve.Kids[0].Kids[0]
 	require.Equal(t, "enum", enum.Type())
 	require.Equal(t, []string{"C", "R", "G"}, enum.Items.V)
-	root := Column(StackOpts{}, curve)
+	root := Column(curve)
 	ctx := coretest.Bind(root)
 	enum.SetValue(1)
 	require.Equal(t, "R", CurveChannel(curve))
@@ -214,7 +214,7 @@ func TestNormalBallMappingAndCallback(t *testing.T) {
 	require.InDelta(t, 0, v[2], 1e-6)
 	require.InDelta(t, -1, ball.Color[1], 1e-6, "the normal class keeps signed components")
 
-	root := Column(StackOpts{}, ball)
+	root := Column(ball)
 	ctx := coretest.Bind(root)
 	SetNormalBallValue(ball, [3]float64{1, 2, 2})
 	require.InDelta(t, 1.0/3, got[0], 1e-6)
@@ -234,7 +234,7 @@ func TestHistogramMappingAndDraw(t *testing.T) {
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 4, h.HeightUnits, 1e-6)
 
-	root := Column(StackOpts{Padding: 4}, h)
+	root := ColumnWith(StackOpts{Padding: 4}, h)
 	ctx := coretest.Bind(root)
 	ctx.Configure(200, 120)
 	raster := gpu.NewRaster(200, 120)
@@ -252,7 +252,7 @@ func TestHistogramMappingAndDraw(t *testing.T) {
 		0, 1, 0,
 		0, 0, 1,
 	}, HistogramOpts{Height: Ptr(4.0), Channels: 3})
-	root2 := Column(StackOpts{Padding: 4}, rgb)
+	root2 := ColumnWith(StackOpts{Padding: 4}, rgb)
 	ctx2 := coretest.Bind(root2)
 	ctx2.Configure(200, 120)
 	raster2 := gpu.NewRaster(200, 120)
@@ -281,7 +281,7 @@ func TestEditorsHeadlessRender(t *testing.T) {
 	})
 	ball := NormalBall("Normal", [3]float64{0, 0, 1}, NormalBallOpts{})
 	hist := Histogram([]float64{0, 0.5, 1, 0.5, 0}, HistogramOpts{})
-	root := Column(StackOpts{Padding: 4}, ramp, curve, ball, hist)
+	root := ColumnWith(StackOpts{Padding: 4}, ramp, curve, ball, hist)
 	ctx := coretest.Bind(root)
 	ctx.Configure(420, 760)
 	raster := gpu.NewRaster(420, 760)

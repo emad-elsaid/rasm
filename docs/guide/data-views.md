@@ -56,7 +56,8 @@ tile := ui.GridTileRect(grid, 1)
 
 Modes are `kit.FBModeOpen`, `kit.FBModeSave` and `kit.FBModeDirectory`.
 Filters are `"Label\tpattern ..."` entries. The component browses in place; for
-a modal dialog use `kit.FileDialog`, which opens its own window and pumps it.
+a modal dialog use `filebrowser.FileDialog` from `kit/widgets/filebrowser`,
+which opens its own window and pumps it.
 
 Read and drive it with:
 

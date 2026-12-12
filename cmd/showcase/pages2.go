@@ -161,7 +161,7 @@ func (d *demo) dataPage() *kit.Node {
 		browser,
 	)
 
-	views := ui.Grid(ui.GridOpts{
+	views := ui.GridWith(ui.GridOpts{
 		StackOpts: ui.StackOpts{Spacing: ui.Ptr(10)},
 		Columns:   ui.Ptr(2),
 	}, listPanel, treePanel, gridPanel, browserPanel)
@@ -273,7 +273,7 @@ func (d *demo) editorsPage() *kit.Node {
 		}),
 	)
 
-	grid := ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(10)}, Columns: ui.Ptr(2)},
+	grid := ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(10)}, Columns: ui.Ptr(2)},
 		rampPanel, curvePanel, ballPanel, histPanel)
 	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
 }
@@ -282,7 +282,7 @@ func (d *demo) motionPage() *kit.Node {
 	eases := []string{"linear", "easeIn", "easeOut", "easeInOut", "backOut", "elasticOut"}
 	bars := make([]*kit.Node, 0, len(eases))
 	for _, name := range eases {
-		bars = append(bars, ui.Column(ui.StackOpts{Spacing: ui.Ptr(4)},
+		bars = append(bars, ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(4)},
 			ui.Label(name, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
 			ui.Progress(0, ui.ProgressOpts{
 				Opts: tweenValue(0, 1, map[string]any{
@@ -292,7 +292,7 @@ func (d *demo) motionPage() *kit.Node {
 		))
 	}
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, bars...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, bars...),
 	)
 
 	colors := make([]*kit.Node, 0, 4)
@@ -384,32 +384,32 @@ func (d *demo) motionPage() *kit.Node {
 func (d *demo) layoutPage() *kit.Node {
 	cells := make([]*kit.Node, 0, 6)
 	for i := 0; i < 6; i++ {
-		cells = append(cells, ui.Box(ui.StackOpts{Padding: 8},
+		cells = append(cells, ui.BoxWith(ui.StackOpts{Padding: 8},
 			ui.Label(fmt.Sprintf("cell %d", i+1), ui.LabelOpts{Color: dim()})))
 	}
 	grid := section("Grid", "Columns fixes the count; tiles take equal width.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(3)}, cells...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(3)}, cells...),
 	)
 
-	left := ui.Box(ui.StackOpts{Padding: 8}, ui.Label("left · weight 1", ui.LabelOpts{}))
-	mid := ui.Box(ui.StackOpts{Padding: 8}, ui.Label("middle · weight 2", ui.LabelOpts{}))
-	right := ui.Box(ui.StackOpts{Padding: 8}, ui.Label("right · weight 3", ui.LabelOpts{}))
+	left := ui.BoxWith(ui.StackOpts{Padding: 8}, ui.Label("left · weight 1", ui.LabelOpts{}))
+	mid := ui.BoxWith(ui.StackOpts{Padding: 8}, ui.Label("middle · weight 2", ui.LabelOpts{}))
+	right := ui.BoxWith(ui.StackOpts{Padding: 8}, ui.Label("right · weight 3", ui.LabelOpts{}))
 	left.SetWeight(1)
 	mid.SetWeight(2)
 	right.SetWeight(3)
 	weights := section("Weights", "Weight shares the spare width in a row or height in a column.",
-		ui.Row(ui.StackOpts{Spacing: ui.Ptr(6)}, left, mid, right),
+		ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(6)}, left, mid, right),
 	)
 
-	splitLeft := ui.Box(ui.StackOpts{Padding: 8}, ui.Label("left pane · 30%", ui.LabelOpts{Color: dim()}))
-	splitRight := ui.Box(ui.StackOpts{Padding: 8}, ui.Label("right pane · 70%", ui.LabelOpts{Color: dim()}))
-	split := ui.Split(splitLeft, splitRight, ui.Ptr(0.3), ui.StackOpts{Spacing: ui.Ptr(0)})
+	splitLeft := ui.BoxWith(ui.StackOpts{Padding: 8}, ui.Label("left pane · 30%", ui.LabelOpts{Color: dim()}))
+	splitRight := ui.BoxWith(ui.StackOpts{Padding: 8}, ui.Label("right pane · 70%", ui.LabelOpts{Color: dim()}))
+	split := ui.Split(splitLeft, splitRight, ui.SplitOpts{Factor: ui.Ptr(0.3), StackOpts: ui.StackOpts{Spacing: ui.Ptr(0)}})
 	split.SetHeight(4)
 	splitPanel := section("Split", "Drag the divider; the factor is the left pane's share.",
 		split,
 	)
 
-	rows := ui.Column(ui.StackOpts{Spacing: ui.Ptr(2)})
+	rows := ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(2)})
 	for i := 0; i < 24; i++ {
 		rows.Add(ui.Label(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
 			ui.LabelOpts{Color: dim()}))
@@ -419,27 +419,26 @@ func (d *demo) layoutPage() *kit.Node {
 		scroll,
 	)
 
-	pageA := ui.Column(ui.StackOpts{}, ui.Label("Geometry page", ui.LabelOpts{Bold: true}),
+	pageA := ui.Column(ui.Label("Geometry page", ui.LabelOpts{Bold: true}),
 		ui.Button("A button in a nested tab", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}}))
-	pageB := ui.Column(ui.StackOpts{}, ui.Label("Material page", ui.LabelOpts{Bold: true}),
+	pageB := ui.Column(ui.Label("Material page", ui.LabelOpts{Bold: true}),
 		ui.ColorSwatch("Base color", ui.Color3(0.9, 0.4, 0.2), ui.SwatchOpts{Opts: ui.Opts{Fixed: true}}))
-	pageC := ui.Column(ui.StackOpts{}, ui.Label("Physics page", ui.LabelOpts{Bold: true}),
+	pageC := ui.Column(ui.Label("Physics page", ui.LabelOpts{Bold: true}),
 		ui.Checkbox("Enabled", true, ui.CheckOpts{Opts: ui.Opts{Fixed: true}}))
 	nested := ui.Tabs([]ui.Tab{
 		{Title: "Geometry", Page: pageA},
 		{Title: "Material", Page: pageB},
 		{Title: "Physics", Page: pageC},
-	}, ui.TabsOpts{})
+	})
 	nested.SetHeight(6)
 	tabsPanel := section("Nested tabs", "Tabs work anywhere, including inside a page of the outer tabs.",
 		nested,
 	)
 
-	open := ui.Panel("Open panel", ui.PanelOpts{},
-		ui.Label("This body can be folded from the header arrow.", ui.LabelOpts{Color: dim()}))
-	closed := ui.Panel("Collapsed panel", ui.PanelOpts{Collapsed: true},
+	open := ui.Panel("Open panel", ui.Label("This body can be folded from the header arrow.", ui.LabelOpts{Color: dim()}))
+	closed := ui.PanelWith("Collapsed panel", ui.PanelOpts{Collapsed: true},
 		ui.Label("You should not see this until you expand it.", ui.LabelOpts{}))
-	pinned := ui.Panel("Pinned panel", ui.PanelOpts{Pinned: true},
+	pinned := ui.PanelWith("Pinned panel", ui.PanelOpts{Pinned: true},
 		ui.Label("Pinned panels stay visible in a sidebar.", ui.LabelOpts{Color: dim()}))
 	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
 		open, closed, pinned,
@@ -518,7 +517,7 @@ func (d *demo) menusPage() *kit.Node {
 		}})),
 	)
 
-	ctxBox := ui.Box(ui.StackOpts{Spacing: ui.Ptr(4), Padding: 10, Opts: ui.Opts{Events: true}},
+	ctxBox := ui.BoxWith(ui.StackOpts{Spacing: ui.Ptr(4), Padding: 10, Opts: ui.Opts{Events: true}},
 		ui.Label("Right-click me", ui.LabelOpts{Bold: true}),
 		ui.Label("A context menu from a raw press event.", ui.LabelOpts{Color: dim()}),
 	)
@@ -540,21 +539,21 @@ func (d *demo) menusPage() *kit.Node {
 }
 
 func (d *demo) screenPage() *kit.Node {
-	viewport := ui.Column(ui.StackOpts{Spacing: ui.Ptr(6)},
+	viewport := ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(6)},
 		ui.Label("3D viewport content", ui.LabelOpts{Bold: true}),
 		ui.Label("(custom area body)", ui.LabelOpts{Color: dim()}),
 		ui.Progress(0.4, ui.ProgressOpts{Text: "a widget in an area"}),
 	)
 	sidebar := ui.Sidebar([]*kit.Node{
-		ui.Panel("Transform", ui.PanelOpts{Category: "Item"},
+		ui.PanelWith("Transform", ui.PanelOpts{Category: "Item"},
 			ui.VectorField("Location", []float64{0, 0, 0}, ui.VectorOpts{Axes: "XYZ"}),
 			ui.VectorField("Rotation", []float64{0, 0, 0}, ui.VectorOpts{Axes: "XYZ"}),
 		),
-		ui.Panel("Snap", ui.PanelOpts{Category: "Tool"},
+		ui.PanelWith("Snap", ui.PanelOpts{Category: "Tool"},
 			ui.Checkbox("Absolute Grid", false, ui.CheckOpts{}),
 			ui.NumberField("Increment", 1, ui.NumberOpts{}),
 		),
-	}, ui.SidebarOpts{})
+	})
 	left := ui.Area("3D Viewport", viewport, ui.AreaOpts{
 		Header: []*kit.Node{
 			ui.Label("View", ui.LabelOpts{}),

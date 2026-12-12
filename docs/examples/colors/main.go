@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region colors
-	row := ui.Row(ui.StackOpts{},
-		ui.ColorSwatch("Base", ui.Color{0.2, 0.5, 0.9, 1}, ui.SwatchOpts{}),
+	row := ui.Row(ui.ColorSwatch("Base", ui.Color{0.2, 0.5, 0.9, 1}, ui.SwatchOpts{}),
 		ui.ColorSwatch("Alpha", ui.Color{0.9, 0.4, 0.2, 0.5}, ui.SwatchOpts{}),
 		ui.ColorPicker("Picker", ui.Color{0.2, 0.9, 0.4, 1}, ui.ColorPickerOpts{}),
 	)

@@ -21,7 +21,7 @@ func accent() *ui.Color {
 }
 
 func page(intro string, content ...*kit.Node) *kit.Node {
-	col := ui.Column(ui.StackOpts{Spacing: ui.Ptr(10)},
+	col := ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(10)},
 		ui.Label(intro, ui.LabelOpts{Color: dim()}))
 	for _, c := range content {
 		col.Add(c)
@@ -38,7 +38,7 @@ func section(title, blurb string, content ...*kit.Node) *kit.Node {
 		body = append(body, ui.Label(blurb, ui.LabelOpts{Color: dim()}))
 	}
 	body = append(body, content...)
-	return ui.Panel(title, ui.PanelOpts{}, body...)
+	return ui.Panel(title, body...)
 }
 
 func row(children ...*kit.Node) *kit.Node {
@@ -47,11 +47,11 @@ func row(children ...*kit.Node) *kit.Node {
 			c.SetWeight(0)
 		}
 	}
-	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
+	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
 }
 
 func drow(children ...*kit.Node) *kit.Node {
-	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
+	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
 }
 
 func (d *demo) buildPages() ([]string, *kit.Node) {
@@ -83,11 +83,11 @@ func (d *demo) buildPages() ([]string, *kit.Node) {
 }
 
 func (d *demo) overviewPage() *kit.Node {
-	hero := ui.Box(ui.StackOpts{Spacing: ui.Ptr(6), Padding: 12},
+	hero := ui.BoxWith(ui.StackOpts{Spacing: ui.Ptr(6), Padding: 12},
 		ui.Label("A working tour of bui-go", ui.LabelOpts{Bold: true}),
 		ui.Label("Blender's UI engine, ported to Go. Everything here is built with the same public ui constructors "+
 			"you would use in an addon or tool: no demo-only widgets.", ui.LabelOpts{Color: dim()}),
-		ui.Row(ui.StackOpts{Spacing: ui.Ptr(8), Align: true},
+		ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8), Align: true},
 			ui.Label("kit "+kit.Version, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: accent()}),
 			ui.Label(fmt.Sprintf("theme %s", kit.ThemeName()), ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
 			ui.Label(fmt.Sprintf("animations %v", kit.AnimAvailable()), ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
@@ -103,7 +103,7 @@ func (d *demo) overviewPage() *kit.Node {
 		}))
 	}
 	quick := section("Jump in", "Each tab is a family: variants side by side, every callback wired to the footer status.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, nav...))
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, nav...))
 
 	live := section("Live at a glance", "These are real widgets, not screenshots. Drag the slider, toggle the box, press the button.",
 		drow(
@@ -132,7 +132,7 @@ func (d *demo) overviewPage() *kit.Node {
 		}))
 	}
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(4)}, Columns: ui.Ptr(4)}, cells...))
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(4)}, Columns: ui.Ptr(4)}, cells...))
 
 	return page("Start anywhere. The tab strip stays put; the footer echoes what just happened.", hero, quick, live, chips)
 }
@@ -258,7 +258,7 @@ func (d *demo) inputsPage() *kit.Node {
 			Precision: ui.Ptr(2)}),
 	)
 
-	events := ui.Box(ui.StackOpts{Spacing: ui.Ptr(4), Padding: 10, Opts: ui.Opts{Events: true}},
+	events := ui.BoxWith(ui.StackOpts{Spacing: ui.Ptr(4), Padding: 10, Opts: ui.Opts{Events: true}},
 		ui.Label("Raw event inspector", ui.LabelOpts{Bold: true}),
 		ui.Label("Click, drag, wheel or press a key while this box has focus.", ui.LabelOpts{Color: dim()}),
 	)

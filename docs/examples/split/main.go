@@ -9,15 +9,13 @@ import (
 
 func main() {
 	// #region split
-	left := ui.Column(ui.StackOpts{},
-		ui.Label("Left pane", ui.LabelOpts{Bold: true}),
+	left := ui.Column(ui.Label("Left pane", ui.LabelOpts{Bold: true}),
 		ui.Label("Drag the divider", ui.LabelOpts{}),
 	)
-	right := ui.Column(ui.StackOpts{},
-		ui.Label("Right pane", ui.LabelOpts{Bold: true}),
+	right := ui.Column(ui.Label("Right pane", ui.LabelOpts{Bold: true}),
 		ui.Label("The split factor is 0.35", ui.LabelOpts{}),
 	)
-	split := ui.Split(left, right, ui.Ptr(0.35), ui.StackOpts{})
+	split := ui.Split(left, right, ui.SplitOpts{Factor: ui.Ptr(0.35)})
 	// #endregion split
 	example.Show("split", 560, 240, split)
 }

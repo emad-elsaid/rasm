@@ -21,7 +21,7 @@ import (
 )
 
 func TestListViewMappingAndCallbacks(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	changed, renamed := -1, -1
 	name := ""
@@ -60,7 +60,7 @@ func TestListAndGridKeepPythonValue(t *testing.T) {
 
 func treeFixture(t *testing.T) (*kit.Context, *kit.Node, *TreeItem, *TreeItem) {
 	t.Helper()
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	child := NewTreeItem("Child", TreeItemOpts{Icon: "MESH_DATA"})
 	top := NewTreeItem("Top", TreeItemOpts{Data: "payload"},
@@ -127,7 +127,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 }
 
 func TestGridViewMappingAndCallbacks(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	changed, activated := -1, -1
 	gv := GridView([]GridItem{
@@ -159,7 +159,7 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 
 func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	dir := t.TempDir()
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	changedDir := ""
 	var submitted []string
@@ -219,7 +219,7 @@ func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 			col = c
 		},
 	})
-	ctx := coretest.Bind(Column(StackOpts{}, tree))
+	ctx := coretest.Bind(Column(tree))
 	ctx.Configure(300, 200)
 	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
 
@@ -249,7 +249,7 @@ func TestExpandUserLooksUpPasswd(t *testing.T) {
 func TestSelectTreeItemNilClears(t *testing.T) {
 	row := NewTreeItem("x", TreeItemOpts{})
 	tree := TreeView([]*TreeItem{row}, TreeViewOpts{})
-	coretest.Bind(Column(StackOpts{}, tree))
+	coretest.Bind(Column(tree))
 	require.Equal(t, 0, SelectTreeItem(tree, row))
 	require.Same(t, row.TreeItem, lists.TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
@@ -257,7 +257,7 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 }
 
 func TestViewSetters(t *testing.T) {
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 
 	tree := TreeView([]*TreeItem{NewTreeItem("a", TreeItemOpts{})}, TreeViewOpts{Columns: []string{"hide"}})

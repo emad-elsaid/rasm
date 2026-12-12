@@ -180,10 +180,20 @@ var a11ySeq uint64
 // NewA11yID allocates a node creation id for the a11y tree.
 func NewA11yID() uint64 { return atomic.AddUint64(&a11ySeq, 1) }
 
-// A11yHooks are installed by kit/a11y; nil entries disable the tree.
-var A11yHooks struct {
+// A11yHooks define the accessibility lifecycle callbacks.
+type A11yHooks struct {
 	NodeFree func(n *Node)
 	CtxFree  func(ctx *Context)
 	Forget   func(ctx *Context, subtree *Node)
 	Publish  func(ctx *Context, title string)
+}
+
+var a11yHooks atomic.Pointer[A11yHooks]
+
+// SetA11yHooks installs a complete callback set once, before accessibility is used.
+func SetA11yHooks(hooks A11yHooks) bool {
+	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
+		return false
+	}
+	return a11yHooks.CompareAndSwap(nil, &hooks)
 }

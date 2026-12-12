@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Go 1.27 or newer (the version in `go.mod`).
+- Go 1.27.4 or newer (the minimum in `go.mod`).
 - Linux for a native window: X11/XWayland, or a Wayland compositor.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.
@@ -14,18 +14,16 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the facade and the host bundle:
+Then import the facade:
 
 ```go
-import (
-	_ "github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/ui"
-)
+import "github.com/emad-elsaid/bui-go/ui"
 ```
 
-`kit/host` installs the platform window
-factory. Applications that only render headlessly can omit `kit/host` and use
-`kit.NewHeadlessSurface` when they need a surface.
+`ui/app` uses `kit/host` for the default window factory. Raw `kit`
+applications must import `kit/host` themselves to open
+windows. Headless rendering needs no display; `kit.NewHeadlessSurface` provides
+a surface when needed.
 
 ## Run the demos
 
@@ -66,6 +64,7 @@ for the docs, not for the library.
 ```bash
 cd docs
 npm install
+npm run examples
 npm run dev
 ```
 
@@ -76,10 +75,13 @@ Then open the local URL VitePress prints. `npm run build` produces
 
 ```bash
 go build ./...
-go test ./...
-go test -race ./core ./gpu ./kit ./ui
+go test ./... -skip Live
+go test -race ./... -skip Live
 go vet ./...
 ```
+
+Omit `-skip Live` to include live display tests, which skip when their required
+display or driver is unavailable.
 
 ## Next
 

@@ -21,7 +21,7 @@ func main() {
 		Right: []*kit.Node{ui.Label("ready", ui.LabelOpts{})},
 	}, file)
 
-	app := ui.NewApp("Menu", [2]int{620, 260}, ui.AppOpts{
+	app := ui.NewWith("Menu", [2]int{620, 260}, ui.AppOpts{
 		Padding: ui.Ptr(16),
 		Spacing: ui.Ptr(10),
 	}, bar)

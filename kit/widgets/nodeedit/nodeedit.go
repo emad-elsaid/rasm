@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
 // node_intern.hh metrics, in units of U.widget_unit = 20 at scale 1.
@@ -1118,8 +1119,10 @@ func ctlOpenMenu(editor, node *kit.Node, k int) {
 	ed(editor).ctlK = k
 	cur, _ := ctlOption(&c, c.Value)
 	cur = clipText(cur, 63) // ctl_option's char[64]
-	if kit.ContextMenuOpener != nil {
-		kit.ContextMenuOpener(ctx, editor, items, "", cur, 0, 0) // the menu copies its items
+	if ctx.ContextMenuOpener != nil {
+		ctx.ContextMenuOpener(ctx, editor, items, "", cur, 0, 0) // the menu copies its items
+	} else {
+		menus.OpenMenu(ctx, editor, items, "", cur, 0, 0)
 	}
 }
 

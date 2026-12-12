@@ -18,7 +18,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
@@ -90,11 +90,11 @@ func main() {
 	text.TextareaSetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
 	const W, H = 720, 480
-	win, err := kit.NewWindow("BUI Go textarea demo", ctx, W, H)
+	win, err := host.NewWindow("BUI Go textarea demo", ctx, W, H)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}

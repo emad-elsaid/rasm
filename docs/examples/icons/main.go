@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region icons
-	row := ui.Row(ui.StackOpts{},
-		ui.Label("Mesh", ui.LabelOpts{Icon: "MESH_DATA"}),
+	row := ui.Row(ui.Label("Mesh", ui.LabelOpts{Icon: "MESH_DATA"}),
 		ui.Label("Camera", ui.LabelOpts{Icon: "CAMERA_DATA"}),
 		ui.Button("Delete", ui.ButtonOpts{Icon: "TRASH", OnClick: func() {}}),
 	)

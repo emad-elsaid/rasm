@@ -39,7 +39,7 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 func TestImageMappingAndPixel(t *testing.T) {
 	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
 
-	root := Column(StackOpts{})
+	root := Column()
 	ctx := coretest.Bind(root)
 	img := Image(path, ImageOpts{Fit: "fill", Frame: Ptr(1)})
 	root.Add(img)

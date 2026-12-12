@@ -31,7 +31,7 @@ The port replaces vendored C with Go modules and stdlib:
 
 | Upstream | Here |
 |---|---|
-| FreeType | `x/image/font/sfnt` + `go-text/typesetting` |
+| FreeType | `x/image/font/sfnt` and the Go text engine |
 | stb_truetype | `x/image/font` |
 | nanosvg | `oksvg`/`rasterx`, cached icon bitmaps |
 | image codecs | stdlib `image/*` + `x/image` |
@@ -42,7 +42,8 @@ Missing codecs and features are listed in `ARCHITECTURE.md`, not hidden.
 
 ## Tests
 
-- Headless only: render into a frame buffer, no display.
+- Widget and raster tests are headless; host integration tests named `Live`
+  use a display. Use `go test ./... -skip Live` for the display-free suite.
 - Golden pixel tests: hash the frame buffer, keep the hash inline.
 - Interaction tests: synthetic input on a context.
 - Table-driven subtests with `testify/require`.

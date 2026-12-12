@@ -9,8 +9,8 @@ they construct, like any other code.
 ## Render a frame
 
 ```go
-app := ui.NewApp("test", [2]int{320, 200}, ui.AppOpts{},
-	ui.Label("hello", ui.LabelOpts{}),
+app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{},
+	ui.Label("hello"),
 )
 defer app.Close()
 
@@ -23,7 +23,7 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := ui.Column(ui.StackOpts{}, ui.Label("hello", ui.LabelOpts{}))
+root := ui.Column(ui.Label("hello", ui.LabelOpts{}))
 ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
@@ -42,7 +42,7 @@ clicked := false
 button := ui.Button("Go", ui.ButtonOpts{
 	OnClick: func() { clicked = true },
 })
-app := ui.NewApp("test", [2]int{320, 200}, ui.AppOpts{}, button)
+app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{}, button)
 defer app.Close()
 
 app.RenderRaster(320, 200, true)
@@ -84,8 +84,10 @@ kit.MeasureReset()
 ```
 
 Global state (the theme default, scale, fonts) is
-process-wide. Tests that change it should restore it, or run in separate
-processes with `go test -count=1`. A context's own theme is per context.
+process-wide. Tests that change it should restore it with `t.Cleanup` and avoid
+running concurrently with tests that depend on those settings. `-count=1`
+disables the test cache; it does not isolate tests within a package.
+A context's own theme is per context.
 
 ## Golden frames
 
@@ -110,15 +112,23 @@ synchronized internally.
 
 ## Fuzzing
 
-`go test -fuzz=FuzzParseExpr` exercises the expression evaluator;
-`FuzzParseThemeJSON` the screen-layout reader; and `FuzzDecode` the image
-decoders. Their seed corpora run with the normal test suite.
+Run each target in its owning package:
+
+```bash
+go test ./core -run '^$' -fuzz '^FuzzParseExpr$' -fuzztime 10s
+go test ./kit/widgets/screen -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
+go test ./gpu/imbuf -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10s
+```
+
+These exercise expressions, screen-layout JSON and image decoders respectively.
+Their seed corpora run with the normal test suite.
 
 ## Test the callback, not the window
 
 A headless test does not need the X11 loop. Render, press, release, then assert
 on your own state or on typed getters such as `n.TextValue()` or
-`kit.FBResultAt`. This keeps tests fast and works in CI without a display.
+`filebrowser.FBResultAt` (from `kit/widgets/filebrowser`). This keeps tests fast
+and works in CI without a display.
 
 ## Next
 

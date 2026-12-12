@@ -943,8 +943,8 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			if inPopup {
 				ctx.ClosePopups()
 			}
-			if ContextMenuOpener != nil {
-				ContextMenuOpener(ctx, n, items, n.Label, "", x, y)
+			if ctx.ContextMenuOpener != nil {
+				ctx.ContextMenuOpener(ctx, n, items, n.Label, "", x, y)
 			}
 			return 1
 		}
@@ -970,9 +970,6 @@ func collectContextItems(n *Node) []MenuItem {
 	}
 	return items
 }
-
-// ContextMenuOpener is BK_open_menu: opens a menu and returns it; the menus feature installs it.
-var ContextMenuOpener func(ctx *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {

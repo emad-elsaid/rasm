@@ -4,7 +4,7 @@
 // Build a tree, make a context, then Bind the context so component
 // callbacks receive the kit's events:
 //
-//	root := ui.Column(ui.StackOpts{},
+//	root := ui.Column(
 //	    ui.Label("Name", ui.LabelOpts{Bold: true}),
 //	    ui.TextField("", "Cube", ui.TextOpts{OnChange: func(s string) {
 //	        log.Println(s)
@@ -15,13 +15,15 @@
 //
 // # Options
 //
-// Every component takes an option struct with a zero value that means
-// "the kit's defaults". Opts carries the common properties (tooltip,
-// weight, fill). A component starts enabled and visible; Disabled and
-// Hidden turn those off. A zero Weight means the kit's default of 1, so
-// a child shares its row's width; Fixed asks for its natural width
-// instead (the kit's weight 0). Optional numeric properties take a
-// pointer (Ptr) so the zero value itself stays reachable.
+// Basic control constructors take zero or one trailing option struct; omitting it
+// means the kit's defaults (ui.Label("Name"), ui.Button("Save")). A
+// container takes its children and offers a With form for options
+// (ui.Column(children...), ui.ColumnWith(opts, children...)). Opts carries
+// the common properties (tooltip, weight, fill). A component starts enabled
+// and visible; Disabled and Hidden turn those off. A zero Weight means the
+// kit's default of 1, so a child shares its row's width; Fixed asks for its
+// natural width instead (the kit's weight 0). Optional numeric properties
+// take a pointer (Ptr) so the zero value itself stays reachable.
 //
 // # Callbacks
 //
@@ -63,6 +65,7 @@ package ui
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui/app"
 	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
@@ -120,31 +123,49 @@ func Click(n *kit.Node) { core.Click(n) }
 // -- containers --------------------------------------------------------
 
 // Column stacks its children vertically.
-func Column(o StackOpts, children ...*kit.Node) *kit.Node { return core.Column(o, children...) }
+func Column(children ...*kit.Node) *kit.Node { return core.Column(children...) }
+
+// ColumnWith stacks children with options.
+func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.ColumnWith(o, children...) }
 
 // Row lays its children out horizontally.
-func Row(o StackOpts, children ...*kit.Node) *kit.Node { return core.Row(o, children...) }
+func Row(children ...*kit.Node) *kit.Node { return core.Row(children...) }
 
-// Split is a Row where left takes factor of the width; nil uses 0.4.
-func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
-	return core.Split(left, right, factor, o)
+// RowWith lays out children with options.
+func RowWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.RowWith(o, children...) }
+
+// SplitOpts is Split.
+type SplitOpts = core.SplitOpts
+
+// Split is a Row where left takes Factor of the width.
+func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
+	return core.Split(left, right, opts...)
 }
 
 // Box is a padded column on the theme's box background.
-func Box(o StackOpts, children ...*kit.Node) *kit.Node { return core.Box(o, children...) }
+func Box(children ...*kit.Node) *kit.Node { return core.Box(children...) }
+
+// BoxWith creates a box with options.
+func BoxWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.BoxWith(o, children...) }
 
 // GridOpts is Grid.
 type GridOpts = core.GridOpts
 
 // Grid flows its children through Columns equal-width columns.
-func Grid(o GridOpts, children ...*kit.Node) *kit.Node { return core.Grid(o, children...) }
+func Grid(children ...*kit.Node) *kit.Node { return core.Grid(children...) }
+
+// GridWith creates a grid with options.
+func GridWith(o GridOpts, children ...*kit.Node) *kit.Node { return core.GridWith(o, children...) }
 
 // PanelOpts is Panel.
 type PanelOpts = core.PanelOpts
 
 // Panel is a collapsible panel.
-func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
-	return core.Panel(title, o, children...)
+func Panel(title string, children ...*kit.Node) *kit.Node { return core.Panel(title, children...) }
+
+// PanelWith creates a panel with options.
+func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
+	return core.PanelWith(title, o, children...)
 }
 
 // PanelBody is the node that holds a panel's children.
@@ -175,7 +196,7 @@ type Tab = core.Tab
 type TabsOpts = core.TabsOpts
 
 // Tabs is a tab strip over pages; the current page shows below it.
-func Tabs(pages []Tab, o TabsOpts) *kit.Node { return core.Tabs(pages, o) }
+func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node { return core.Tabs(pages, opts...) }
 
 // TabsCurrent is Python's Tabs.current.
 func TabsCurrent(tabs *kit.Node) int { return core.TabsCurrent(tabs) }
@@ -193,19 +214,21 @@ func TabsSelect(tabs *kit.Node, i int) { core.TabsSelect(tabs, i) }
 type SideTab = core.SideTab
 
 // SideTabs is the properties editor's icon tab strip on the left.
-func SideTabs(pages []SideTab, o TabsOpts) *kit.Node { return core.SideTabs(pages, o) }
+func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node { return core.SideTabs(pages, opts...) }
 
 // SidebarOpts is Sidebar.
 type SidebarOpts = core.SidebarOpts
 
 // Sidebar is an editor's N-panel.
-func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node { return core.Sidebar(panels, o) }
+func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node { return core.Sidebar(panels, opts...) }
 
 // ScrollOpts is ScrollView.
 type ScrollOpts = core.ScrollOpts
 
 // ScrollView is a fixed-height viewport over a taller child.
-func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node { return core.ScrollView(child, o) }
+func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
+	return core.ScrollView(child, opts...)
+}
 
 // ScrollViewScroll is Python's ScrollView.scroll (pixels).
 func ScrollViewScroll(n *kit.Node) int { return core.ScrollViewScroll(n) }
@@ -217,16 +240,21 @@ func SetScrollViewScroll(n *kit.Node, px int) { core.SetScrollViewScroll(n, px) 
 
 // AppOpts is App's optional arguments; nil pointers keep the Python
 // defaults.
-type AppOpts = core.AppOpts
+type AppOpts = app.AppOpts
 
 // App is a window hosting a component tree.
-type App = core.App
+type App = app.App
 
 // ErrAppClosed is returned by Open once the app is closed or has no
 // context.
-var ErrAppClosed = core.ErrAppClosed
+var ErrAppClosed = app.ErrAppClosed
 
-// NewApp builds the root column and its bound context.
-func NewApp(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
-	return core.NewApp(title, size, o, children...)
+// New builds an app with the default size and options.
+func New(title string, children ...*kit.Node) *App {
+	return app.New(title, children...)
+}
+
+// NewWith builds the root column and its bound context.
+func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
+	return app.NewWith(title, size, o, children...)
 }

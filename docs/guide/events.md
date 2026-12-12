@@ -135,7 +135,7 @@ C tuple when a port needs it.
 `ui.Bind(ctx)` installs the context-level dispatcher for menu items and
 hotkeys, and enables delivery. Component callbacks ride their node, so they
 work without it. Call it once, after `kit.NewContext` and before
-`kit.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.NewApp` binds for you.
+`host.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.New` binds for you.
 
 ## Disabled and hidden
 

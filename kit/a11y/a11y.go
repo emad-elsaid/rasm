@@ -721,9 +721,14 @@ func a11yForget(ctx *kit.Context, subtree *kit.Node) {
 	}
 }
 
-func init() {
-	kit.A11yHooks.NodeFree = a11yNodeFree
-	kit.A11yHooks.CtxFree = a11yCtxFree
-	kit.A11yHooks.Forget = a11yForget
-	kit.A11yHooks.Publish = Publish
+func hooks() kit.A11yHooks {
+	return kit.A11yHooks{
+		NodeFree: a11yNodeFree,
+		CtxFree:  a11yCtxFree,
+		Forget:   a11yForget,
+		Publish:  Publish,
+	}
 }
+
+// Install configures the standard hooks if no hooks are already installed.
+func Install() { kit.SetA11yHooks(hooks()) }

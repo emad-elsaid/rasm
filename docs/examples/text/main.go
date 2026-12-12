@@ -9,11 +9,10 @@ import (
 
 func main() {
 	// #region text
-	column := ui.Column(ui.StackOpts{},
-		ui.TextField("Name", "Cube", ui.TextOpts{
-			Placeholder: "Object name",
-			Live:        true,
-		}),
+	column := ui.Column(ui.TextField("Name", "Cube", ui.TextOpts{
+		Placeholder: "Object name",
+		Live:        true,
+	}),
 		ui.SearchField("wire", ui.TextOpts{}),
 		ui.HotkeyField("Shortcut", "Ctrl S", ui.TextOpts{}),
 		ui.TextArea("line one\nline two", ui.TextAreaOpts{Rows: 3}),

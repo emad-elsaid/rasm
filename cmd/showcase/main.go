@@ -157,7 +157,7 @@ func (d *demo) buildFooter() *kit.Node {
 	keys := ui.Label("drag splits · wheel scrolls · drag curves and ramp stops",
 		ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
 	d.render = ui.Label("", ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
-	return ui.Row(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, d.render, keys)
+	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, d.render, keys)
 }
 
 func main() {
@@ -169,7 +169,7 @@ func main() {
 
 	d := &demo{}
 	d.assets, _ = makeAssets(filepath.Join(os.TempDir(), "bui-showcase-assets"))
-	d.app = ui.NewApp("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
+	d.app = ui.NewWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
 	defer d.app.Close()
 
 	pages, tabs := d.buildPages()
@@ -214,7 +214,7 @@ func main() {
 		}
 		fmt.Println("wrote", *dump)
 	}
-	if !kit.Supported() {
+	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY) or use -dump-tabs DIR")
 	}
 	w, err := d.app.Open()

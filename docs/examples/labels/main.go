@@ -9,8 +9,7 @@ import (
 
 func main() {
 	// #region labels
-	column := ui.Column(ui.StackOpts{},
-		ui.Label("Default label", ui.LabelOpts{}),
+	column := ui.Column(ui.Label("Default label", ui.LabelOpts{}),
 		ui.Label("Bold label", ui.LabelOpts{Bold: true}),
 		ui.Label("Colored label", ui.LabelOpts{Color: &ui.Color{1, 0.45, 0.2, 1}}),
 		ui.Label("Icon label", ui.LabelOpts{Icon: "CHECKMARK"}),

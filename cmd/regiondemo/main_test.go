@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	_ "github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,13 +16,13 @@ func TestRegionDemoLive(t *testing.T) {
 		t.Skip("set BUI_LIVE_X11=1 for the live X11 test")
 	}
 	t.Setenv("BUI_GPU", "software") // the test samples raster pixels
-	if !kit.Supported() {
+	if !host.Supported() {
 		t.Skip("no X11 display")
 	}
 	kit.SetAnimations(false)
 	s := buildScene()
 	ctx := kit.NewContext(s.root)
-	win, err := kit.NewWindow("bui-go regions test", ctx, 760, 520)
+	win, err := host.NewWindow("bui-go regions test", ctx, 760, 520)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()

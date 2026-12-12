@@ -8,15 +8,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit/theme"
 	"github.com/stretchr/testify/require"
 )
 
 // saveThemeState restores the active theme and registry around a test.
 func saveThemeState(t *testing.T) {
 	t.Helper()
-	theme, name, light := ActiveTheme(), ThemeName(), ThemeIsLight()
+	name := ThemeName()
+	theme, light := ActiveTheme(), ThemeIsLight()
 	marked, def := themeMarked.Load(), activeDef
 	themes := append([]*themeDef(nil), registeredThemes...)
+	added, ignored, text, settings := themeAdded, themeIgnored, appliedText, settingsNow()
 	t.Cleanup(func() {
 		setActiveTheme(*theme)
 		setThemeName(name)
@@ -24,6 +27,9 @@ func saveThemeState(t *testing.T) {
 		themeMarked.Store(marked)
 		activeDef = def
 		registeredThemes = themes
+		themeAdded, themeIgnored, appliedText = added, ignored, text
+		currentSettings.Store(settings)
+		themeChanged()
 	})
 }
 
@@ -31,7 +37,6 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 	require.Len(t, themeKeys, 370)
-	require.Len(t, themeAliases, 19)
 
 	seen := make(map[string]bool, len(themeKeys))
 	for i := range themeKeys {
@@ -54,9 +59,11 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 			require.True(t, ok, k.blender)
 		}
 	}
-	for _, a := range themeAliases {
-		require.NotEmpty(t, a.targets, a.name)
-		for _, target := range a.targets {
+	aliases := []string{"background", "foreground", "border", "primary.background", "primary.foreground", "secondary.background", "secondary.foreground", "accent.background", "accent.foreground", "popover.background", "popover.foreground", "input.border", "muted.background", "tab.background", "tab.foreground", "tab.active.background", "tab.active.foreground", "scrollbar.background", "scrollbar.thumb.background"}
+	for _, name := range aliases {
+		targets := theme.FindAlias(name)
+		require.NotEmpty(t, targets, name)
+		for _, target := range targets {
 			require.NotNil(t, findThemeKey(target), target)
 		}
 	}
@@ -252,6 +259,20 @@ func TestThemeAliasesAndCustomKeys(t *testing.T) {
 	require.True(t, ok)
 }
 
+func TestThemeAliasExactKeyPrecedence(t *testing.T) {
+	saveThemeState(t)
+	for _, colors := range []string{
+		`"foreground":"#010203","button.text":"#040506"`,
+		`"button.text":"#040506","foreground":"#010203"`,
+	} {
+		require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
+		require.NoError(t, SetTheme("AliasOrder"))
+		got, ok := ThemeColor("button.text")
+		require.True(t, ok)
+		require.Equal(t, RGBA([4]uint8{4, 5, 6, 255}), got)
+	}
+}
+
 func TestThemeSetColorAndNum(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
@@ -413,4 +434,18 @@ func TestThemeRegistry(t *testing.T) {
 	c, ok = ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{230, 230, 230, 255}), c)
+}
+
+func TestThemeReloadReappliesActiveReplacements(t *testing.T) {
+	saveThemeState(t)
+	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
+	require.NoError(t, SetTheme("Reload"))
+	gen := ThemeGen()
+	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`)))
+	require.Equal(t, 2, ThemeAdded())
+	require.Equal(t, gen+2, ThemeGen())
+	require.Equal(t, "Reload", ThemeName())
+	color, ok := ThemeColor("text")
+	require.True(t, ok)
+	require.Equal(t, RGBA([4]uint8{7, 8, 9, 255}), color)
 }

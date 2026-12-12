@@ -73,11 +73,11 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	remove := IconButton("REMOVE", IconButtonOpts{
 		Opts: Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
 	})
-	tools := Row(StackOpts{}, add, remove, Spacer(Opts{Weight: 3}), interpNode)
+	tools := Row(add, remove, Spacer(Opts{Weight: 3}), interpNode)
 
 	root.Add(tools)
 	root.Add(band)
-	root.Add(Row(StackOpts{}, posField, swatch))
+	root.Add(Row(posField, swatch))
 
 	notify := func() {
 		colorRampSync(root)
@@ -426,7 +426,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	reset := IconButton("LOOP_BACK", IconButtonOpts{
 		Opts: Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
 	})
-	tools := Row(StackOpts{}, first, reset)
+	tools := Row(first, reset)
 	root.Add(tools)
 	root.Add(graph)
 

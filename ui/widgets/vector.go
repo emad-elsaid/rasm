@@ -96,7 +96,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 			Suffix: o.Suffix,
 		})
 	}
-	block := Column(StackOpts{Align: true}, fields...)
+	block := ColumnWith(StackOpts{Align: true}, fields...)
 	if len(fields) > 0 {
 		linkFields(fields)
 	}
@@ -109,7 +109,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 	if spacing < 1 {
 		spacing = 1
 	}
-	out := Column(StackOpts{Spacing: &spacing}, children...)
+	out := ColumnWith(StackOpts{Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		read := func(*kit.Node) {

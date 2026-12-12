@@ -51,7 +51,7 @@ func TestEvalNumber(t *testing.T) {
 }
 
 func TestPanelAccessors(t *testing.T) {
-	p := Panel("Title", PanelOpts{Collapsed: true, Pinned: true},
+	p := PanelWith("Title", PanelOpts{Collapsed: true, Pinned: true},
 		Label("body", LabelOpts{}))
 	require.Equal(t, "Title", PanelTitle(p))
 	require.True(t, PanelCollapsed(p))
@@ -71,7 +71,7 @@ func TestPanelAccessors(t *testing.T) {
 
 func TestTabsAccessors(t *testing.T) {
 	current := -1
-	a, b := Column(StackOpts{}), Column(StackOpts{})
+	a, b := Column(), Column()
 	tabs := Tabs([]Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
 		TabsOpts{Current: 0, OnChange: func(i int) { current = i }})
 	require.Equal(t, 0, TabsCurrent(tabs))
@@ -89,7 +89,7 @@ func TestTabsAccessors(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
-	parent := Column(StackOpts{})
+	parent := Column()
 	a, b, c := Label("a", LabelOpts{}), Label("b", LabelOpts{}), Label("c", LabelOpts{})
 	d := Label("d", LabelOpts{})
 	parent.Add(a)

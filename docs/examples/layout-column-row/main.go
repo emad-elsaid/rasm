@@ -9,13 +9,11 @@ import (
 
 func main() {
 	// #region layout-column-row
-	column := ui.Column(ui.StackOpts{Padding: 12, Spacing: ui.Ptr(8)},
-		ui.Row(ui.StackOpts{},
-			ui.Label("Left", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+	column := ui.ColumnWith(ui.StackOpts{Padding: 12, Spacing: ui.Ptr(8)},
+		ui.Row(ui.Label("Left", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
 			ui.Label("Right", ui.LabelOpts{}),
 		),
-		ui.Row(ui.StackOpts{},
-			ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Row(ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
 			ui.Button("Cancel", ui.ButtonOpts{OnClick: func() {}}),
 		),
 	)

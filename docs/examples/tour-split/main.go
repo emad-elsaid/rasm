@@ -9,13 +9,9 @@ import (
 
 func main() {
 	// #region tour-split
-	left := ui.Panel("Left", ui.PanelOpts{},
-		ui.Label("Left pane", ui.LabelOpts{}),
-	)
-	right := ui.Panel("Right", ui.PanelOpts{},
-		ui.Label("Right pane", ui.LabelOpts{}),
-	)
-	split := ui.Split(left, right, ui.Ptr(0.4), ui.StackOpts{})
+	left := ui.Panel("Left", ui.Label("Left pane", ui.LabelOpts{}))
+	right := ui.Panel("Right", ui.Label("Right pane", ui.LabelOpts{}))
+	split := ui.Split(left, right, ui.SplitOpts{Factor: ui.Ptr(0.4)})
 	// #endregion tour-split
 	example.Show("tour-split", 700, 260, split)
 }

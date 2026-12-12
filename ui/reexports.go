@@ -52,8 +52,8 @@ var Decorator = uiwidgets.Decorator
 var NumberField = uiwidgets.NumberField
 var Int = uiwidgets.Int
 
-func Num[T int | float64](label string, value T, o NumberOpts) *kit.Node {
-	return uiwidgets.Num(label, value, o)
+func Num[T int | float64](label string, value T, o ...NumberOpts) *kit.Node {
+	return uiwidgets.Num(label, value, o...)
 }
 
 var NumberSlider = uiwidgets.NumberSlider

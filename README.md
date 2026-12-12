@@ -7,17 +7,44 @@ widget tree, lays it out, handles input by Blender's rules and draws it. This
 project re-implements it in Go with **no cgo**, keeping pixel- and
 behavior-fidelity with upstream where feasible.
 
+## Quick start
+
+Add `github.com/emad-elsaid/bui-go` to your Go module and run:
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/emad-elsaid/bui-go/ui"
+)
+
+func main() {
+	app := ui.New("Hello",
+		ui.Label("Hello, BUI"),
+		ui.Button("Click me", ui.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+	)
+	defer app.Close()
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
 ## Documentation
 
 The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
 events, data views, node editor, screens, theming and testing.
 
 New to the library? Start with the **Visual Tour**: one label, then one new
-concept per step, every step with its source and rendered image.
+concept per step, every step with its source and interactive canvas.
 
 ```bash
 cd docs
 npm install
+npm run examples
 npm run dev
 ```
 
@@ -32,7 +59,7 @@ does only that step. Every started example keeps its own Go runtime and heap for
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works
 - GC replaces the kit's retain/release tables and the cgo handle registries
-- Long horizon: a GPU backend drawing the same instance stream as the raster
+- Software, WebGL, native GL and Vulkan backends consume the same drawing stream
 - It follows the same pattern as my other pure-Go rewrites (`alpm`, `stow`,
   `diffutils` in [fest](https://github.com/emad-elsaid/fest))
 
@@ -44,10 +71,14 @@ top of the faithful port, the Go native rework replaced the C runtime shape:
 per-context renderers instead of global draw state, typed events, typed
 properties, a single `Class` callback table (optional function fields) instead of the class vtable, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
-goroutine). The physical architecture is split: `ui/core` plus widget packages,
-kernel widget plugins (typed constructors; each `ui` package imports the ones it builds), X11/Wayland/WASM hosts behind one
-factory, and software/WebGL/native GL/Vulkan presenters over `gpu.Sink` (software
-remains the pixel reference; Vulkan on Wayland is blocked by the pure-Go client).
+goroutine). The physical architecture is split: `ui/core` components, `ui/app`
+lifecycle and default host wiring, kernel widget plugins (typed constructors;
+each `ui` package imports the ones it builds), X11/Wayland/WASM hosts selected
+explicitly through `kit/host`, and software/WebGL/native GL/Vulkan presenters
+over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
+dmabuf zero-copy with a readback fallback). Window factories, file pickers and
+menu openers are configured per app or context. Accessibility hooks are
+published process-wide without import side effects.
 Known deviations live in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## License

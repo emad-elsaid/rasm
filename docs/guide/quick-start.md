@@ -12,14 +12,21 @@ go run .
 ```
 
 The docs program calls `example.Run` after building the app: it opens the
-window normally. In your own program call `app.Run()` and drop the `docs/examples/example` import.
+window normally. In your own program drop the `docs/examples/example` import
+and handle the error from `app.Run()`:
+
+```go
+if err := app.Run(); err != nil {
+	log.Fatal(err)
+}
+```
 
 You should see a 380x170 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.
 
-## What `NewApp` did
+## What `NewWith` did
 
-`ui.NewApp` is a shortcut for the common case:
+`ui.NewWith` is a shortcut for the common case:
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `kit.Context` for that root.
@@ -31,8 +38,8 @@ Clicking the button prints `clicked`.
 No display is needed to render a frame:
 
 ```go
-app := ui.NewApp("Hello", [2]int{420, 320}, ui.AppOpts{},
-	ui.Label("Hello, BUI", ui.LabelOpts{}),
+app := ui.NewWith("Hello", [2]int{420, 320}, ui.AppOpts{},
+	ui.Label("Hello, BUI"),
 )
 defer app.Close()
 
@@ -41,28 +48,26 @@ _ = raster // inspect raster.Pixels() or encode raster.Image()
 ```
 
 `RenderRaster` keeps the frame buffer on the app, so later calls redraw only
-what changed. This is the basis of [headless testing](/guide/testing).
+what changed when `full` is `false`; `true` forces a full redraw. This is the
+basis of [headless testing](/guide/testing).
 
 ## Manual version
 
-If you do not want `App`, build the same thing yourself. Import the host bundle
-once so `kit.NewWindow` has a factory:
+If you do not want `App`, build the same thing yourself with the host bundle:
 
 ```go
 import (
-	_ "github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
-root := ui.Column(ui.StackOpts{},
-	ui.Label("Hello", ui.LabelOpts{}),
-)
+root := ui.Column(ui.Label("Hello"))
 ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-win, err := kit.NewWindow("Hello", ctx, 420, 320)
+win, err := host.NewWindow("Hello", ctx, 420, 320)
 if err != nil {
 	panic(err) // e.g. no DISPLAY and no WAYLAND_DISPLAY
 }

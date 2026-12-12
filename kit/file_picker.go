@@ -23,6 +23,3 @@ type FilePickerFunc func(title string, mode FBMode, dir, file string, filters []
 func (f FilePickerFunc) Pick(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 	return f(title, mode, dir, file, filters, multiple)
 }
-
-// Picker is the process-wide file dialog; the filebrowser feature installs it.
-var Picker FilePicker

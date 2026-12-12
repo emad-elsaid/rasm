@@ -3,7 +3,7 @@
 //
 // App composition (ui re-exports core, so either package works):
 //
-//	app := ui.NewApp("status", [2]int{480, 120}, ui.AppOpts{},
+//	app := ui.NewWith("status", [2]int{480, 120}, ui.AppOpts{},
 //		ui.Row(ui.StackOpts{},
 //			ui.Label("build", ui.LabelOpts{}),
 //			badge.Badge("ready", badge.Opts{

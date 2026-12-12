@@ -9,11 +9,11 @@ import (
 
 func main() {
 	// #region layout-align
-	column := ui.Column(ui.StackOpts{Align: true},
+	column := ui.ColumnWith(ui.StackOpts{Align: true},
 		ui.Button("One", ui.ButtonOpts{OnClick: func() {}}),
 		ui.Button("Two", ui.ButtonOpts{OnClick: func() {}}),
 	)
-	box := ui.Box(ui.StackOpts{}, column)
+	box := ui.Box(column)
 	// #endregion layout-align
 	example.Show("layout-align", 320, 180, box)
 }

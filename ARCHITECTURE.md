@@ -9,26 +9,28 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 
 | Package | Domain | Imports allowed |
 | --- | --- | --- |
+| `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
 | `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
 | `gpu` | Pure-Go software raster, text engine, damage tiles and the Sink primitive stream. | none |
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |
-| `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme and kit/icons; never widgets, hosts or ui |
+| `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and internal/orderedjson; never widgets, hosts or ui |
 | `kit/anim` | Easing, springs and motion clocks driving animated values. | core only |
-| `kit/theme` | Theme data and the built-in theme presets. | no module package |
+| `kit/theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
 | `kit/shell` | Desktop shell integration API: tray, notifications, progress and recent files. | kit only |
 | `kit/a11y` | Accessibility tree built from a kit node tree. | kit only |
 | `kit/host` | Window host selection: picks the X11, Wayland or wasm host for the platform. | kit and the kit/host sub-packages; never ui |
 | `kit/host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | kit only |
-| `kit/host/selection` | Selection (clipboard) ownership and transfer bookkeeping shared by the hosts. | no module package |
+| `kit/host/selection` | Host and renderer names, overrides, availability and selection plans. | no module package |
 | `kit/host/wasm` | Browser window host over syscall/js and a canvas. | kit and kit/host/hostutil |
 | `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit and kit/host helpers; never ui |
 | `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never ui |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `ui` | Declarative facade over kit: constructors and options; its constructors import the widget packages they build. | kit and the ui sub-packages; never cmd |
-| `ui/core` | Shared foundation of the ui facade: options, app runner, containers and events. | kit, kit/host and widget packages it wraps; never cmd |
+| `ui/core` | Shared foundation of the ui facade: options, containers, events and the context dispatcher. | kit, kit/widgets/panel, kit/widgets/screen and kit/widgets/menus; never hosts or cmd |
+| `ui/app` | Application lifecycle and default host and service wiring. | ui/core, kit, host, file browser and menus |
 | `ui/core/coretest` | Test helpers shared by the ui package tests. | kit and ui/core |
 | `ui/editors` | ui constructors for the color editor widgets. | kit, kit/widgets and ui/core, ui/widgets |
 | `ui/media` | ui constructors for image and video widgets. | kit, kit/widgets and ui/core |
@@ -42,11 +44,11 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `ui/widgets/badge` | Example third-party widget: a status badge added to a ui tree without touching kit. | kit and ui/core |
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and kit |
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | kit, kit/widgets/*, kit/host and ui |
-| `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | one widget plugin each | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons only |
+| `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | widget classes and typed constructors | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and lower-level widget packages |
 
-**Plugin contract.** Every `kit/widgets` plugin is a package-level `*kit.Class` literal (metadata plus optional callback fields) and a `New<Name>()` constructor that calls `kit.NewNode`; no `init`, no registration. It imports kit, core, gpu, kit/anim, kit/theme and kit/icons plus the lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through hooks (`ContextMenuOpener`, `ColorPickerOpener`, `FilePicker`, `RegionSetNum...`, the a11y hooks). Apps import exactly the widget packages they construct; `import ui` brings the full facade. Class names are metadata, never used for lookup.
+**Plugin contract.** Each `kit/widgets` package owns `*kit.Class` callback tables and typed `New<Name>()` constructors that call `kit.NewNode`; no class registration. Some packages use `init` to finish callbacks or install kernel hooks. A plugin imports the kernel and lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through callbacks and context-owned services. Apps import the widget packages they construct; `import ui` brings the full facade. Class names are metadata, never used for lookup.
 
-**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see AUDIT Wave 8 blockers).
+**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see AUDIT Wave 8 blockers). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
 
 ## Measured port target
 
@@ -101,8 +103,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/menus/choices.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/menus/popover_panel.go`) |
-| `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/colorpicker/swatch.go` | **done** (plugin; opens the picker through `kit.ColorPickerOpener`) |
-| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`; opened via `kit.ColorPickerOpener`)  |
+| `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/colorpicker/swatch.go` | **done** (plugin; opens the picker directly) |
+| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`)  |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/screen/regions.go` | **done** |
@@ -118,7 +120,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` (roles, flags, `A11yNode`, bridge, `A11yHooks`), `kit/a11y/a11y.go` (tree builder, actions, host subtrees) | **done** (host adapters deferred; builder installs itself through `kit.A11yHooks`) |
 | `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go` | **done** |
 | `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done** (Blender paths) |
-| `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; installs `kit.Picker`) |
+| `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; picker configured per context) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/widgets/filebrowser/filelist.go` | **done** |
 | `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/widgets/filebrowser/fspaths.go`, `fsplaces.go`, `fbplaces_view.go` | **done** (POSIX only; Windows deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** |
@@ -142,7 +144,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `gpu/backends/gl` | **done** (native EGL/GLES2 presenter, H1+H2: headless FBO readback, EGL-on-X11 window surface with `Present`/`Detach`) |
 | n/a (Go addition) | `gpu/backends/vulkan` | **done** (Phase H3: Vulkan 1.3 presenter through a purego loader; offscreen readback parity plus X11 surface/swapchain presentation; triangles, lines, points, images, textured meshes and per-glyph atlas text) |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
-| n/a (Go addition) | `ui/core` | **done** (shared options, events, motion, App, structural containers; root `ui` re-exports) |
+| n/a (Go addition) | `ui/core`, `ui/app` | **done** (shared options, events, motion, structural containers and app runtime; root `ui` re-exports) |
 | n/a (Go addition) | `ui/widgets` | **done** (leaf widgets, vector fields, per-package state) |
 | n/a (Go addition) | `ui/views` | **done** (lists, trees, grids, file browser) |
 | n/a (Go addition) | `ui/editors` | **done** (color ramp, curves, normal ball, histogram) |
@@ -157,6 +159,7 @@ From the upstream tree (2026-12-06, shallow clone):
 ## Deviations from upstream
 
 One line per difference: what changed, why.
+Historical entries 93 and 96 refer to removed `kit.NewWindow`, `kit.FileDialog` and `kit.Picker`; use `host.NewWindow`, `filebrowser.FileDialog` and `Context.Picker`.
 
 **A. Go/C runtime** — representation only, behavior preserved.
 
@@ -216,11 +219,12 @@ One line per difference: what changed, why.
 - **93** Failures are errors. `kit.NewWindow` returns `(*Window, error)` (`x11: ...` wrapping), `ui.App.Open`/`Run`/`RunFor` return errors, `kit.FileDialog` returns one too (`ErrNoHost` when no display), `imbuf.Decode`/`DecodeFrame`/`DecodeFit`/`LoadFile`/`OpenAnim` return `(*T, error)` with `ErrUnsupportedFormat`/`ErrDecode`/`ErrBadDimensions`/`ErrNoFrame`/`ErrNotAnimation`, `core.ParseExpr` returns `(*Expr, error)` (`ErrInvalidExpression` + offset), `AddFont` returns `ErrBadFont`, `SetTheme` returns `ErrUnknownTheme`, `ThemeLoad*` wraps with `%w` (`ErrBadTheme`, `os` errors preserved), and `RecentSearchesSave/Load` return errors. The `themeError` global side channel and `ThemeError()` are gone. `Probe`/`EvalNumber`/`ParseHex` stay `(T, bool)`: invalid user input is a normal state, not a failure.
 - **92** Cleanup pass. Removed: the C global sink API (`SinkSet`/`SinkGet`/`ViewportSizeSet`) because it wrote process globals no code read, so it silently did nothing; the `ImBuf*` free-function mirrors (`ImBufSize` etc.) because each is a second spelling of a method, which remains; `RGBAOf` and `Unpremultiply`, covered by `ImBuf.RGBA`; `core.Rcti` and the unused `Rctf` methods, because nothing used them and a second integer-rect type conflicts with `kit.Rect`'s max-exclusive vocabulary (`core.Rctf` stays as the screen-draw rect). Kept `imbuf.LoadFile`: it had no one-call equivalent, so removing it would have been a capability loss. Duplicate helpers collapsed (`clampd`, `clampi`, `rectUnion`, `rgbaFloats`, `touchPx`, `intBool`, `pixmapFromRGBA`); stdlib used where exact (`slices.Equal`, `slices.Index`, `slices.Contains`, `min`/`max`, `strconv.Itoa`, `math.MaxInt32`, `math.Round`).
 - **91** The image cache's notify callback runs after the cache lock is released, so a host callback may call `ImagePoll` as before. `themeEnvInit` is mutex-guarded; `MeasureReset` uses an atomic epoch.
-- **90** Fuzz targets: `FuzzParseExpr` (core), `FuzzParseThemeJSON` (kit), `FuzzDecode` (gpu). The seed corpora run with `go test`; 8-second campaigns found no panics.
-- **85b** Supersedes 85 (Behaviour vs Funcs): `Behaviour`, `ClassMeta`, `NewClass`, `Funcs`/`NewClassFromFuncs` and `NewNodeOfClass` are gone. `kit.Class` is a single struct of metadata plus optional callback fields (nil means not implemented); `kit.Node` is the instance and `kit.NewNode(cls)` calls `cls.Init`. Widget packages export a `Class` value and a constructor.
+- **90** Fuzz targets: `FuzzParseExpr` (`core`), `FuzzParseThemeJSON` (`kit/widgets/screen`, screen-layout JSON), `FuzzDecode` (`gpu/imbuf`). The seed corpora run with `go test`; 8-second campaigns found no panics.
+- **85b** Supersedes 85 (Behaviour vs Funcs): `Behaviour`, `ClassMeta`, `NewClass`, `Funcs`/`NewClassFromFuncs` and `NewNodeOfClass` are gone. `kit.Class` is a single struct of metadata plus optional callback fields (nil means not implemented); `kit.Node` is the instance and `kit.NewNode(cls)` calls `cls.Init`. Widget packages export typed constructors and class accessors such as `controls.ButtonClass()`.
 - **85** (superseded by 85b) `Class` is a `Behaviour` plus cached capability interfaces instead of a 42-field function-pointer struct. Each class is a stateless value type; `NewClass` caches its `Measurer`/`Drawer`/`Presser`/… assertions once, so "this class does not implement the hook" stays a `CanX()` test. `Funcs`/`NewClassFromFuncs` remains as the dynamic adapter for tests and bindings. `Behaviour.ClassName()` (not `Name()`) avoids colliding with the class name field.
 - **84** Properties are typed: `kit/props.go` and each plugin's `props.go` expose `SetText`, `SetWeight`, `SetValueInitial`, `RampSetActive`, `RegionSetSize`, `FBSetDir`, `MeterSetBounds` and typed getters (`TextValue`, `GraphNodePos`, `FBResultAt`, …). The exported string-keyed `SetNum`/`GetNum`/`SetStr`/`GetStr`/`SetColor`/`GetColor`/`SetStrs`/`StrsCount`/`StrsAt` are deleted. The dispatcher stays internal (`setPropNum`) and the class `Set*/Get*` hooks stay for genuinely per-class keys; only kit's own tests call them.
 - **79** Events are typed: `Node.On` and `Context.On` receive a `kit.Event` (`ChangeEvent`, `ToggleEvent`, `KeyEvent`, `PointerEvent`, …). The `Host.Emit(node, kind, ref any, a, b)` bus and its overloaded payload are gone; `Context.Deliver(n, e)` hands one over, `Context.Tap` sees all, and `kit.NewEvent(n, kind, ref, a, b)` keeps the C tuple available to ports. `ui.Bind` now only installs the context-level dispatcher for menu items and hotkeys; component callbacks ride their node. The raw input struct `Event` is renamed `InputEvent`.
+- **104** Explicit runtime composition, breaking API. `kit/host` exposes `NewWindow`/`Supported` directly; the global window factory and blank-import registration are gone. `kit/ctx.go` owns `Context.Picker`, `Context.ContextMenuOpener` and `Context.ColorPickerOpener`; `ui.Bind` and `ui/app` install the defaults, and raw contexts set them explicitly. `ui/app` owns the app lifecycle (`New`, `NewWith`), while `ui/core` holds components only. The ordered JSON parser moved to `internal/orderedjson`; theme color and alias parsing moved to `kit/theme`. Basic controls take zero or one trailing options value; structural containers take children with a `With` variant. Some advanced constructors still require options. `filebrowser.FileDialog` takes the window constructor instead of reading one from `kit`. `a11y.Install()` atomically publishes kernel hooks; `ui/app` calls it for apps.
 
 
 
@@ -318,7 +322,7 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
-| 11 | widget plugin split | registry + `builtin` bundle (both later removed in the typed-binding refactor), controls/text/number/meter/menus/colorpicker/media plugins, explicit app wiring, recording backend, badge example, renderer/surface seams, `Opts.Apply` | data views/containers stay in the kernel by design (native GL/Vulkan and Wayland W3 are delivered; see rows 7/10) |
+| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply`; registry and `builtin` removed | image/media cache and custom-theme runtime remain in the kernel (see AUDIT Wave 8) |
 
 ## Upstream drift
 

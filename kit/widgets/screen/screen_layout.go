@@ -15,12 +15,13 @@
 
 package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
-
 import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/emad-elsaid/bui-go/internal/orderedjson"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- writing -----------------------------------------------------------
@@ -155,17 +156,17 @@ func screenLayoutGet(screenNode *kit.Node) string {
 
 // -- reading -----------------------------------------------------------
 
-func jsonInt(v *kit.JSONValue, fallback int) int {
+func jsonInt(v *orderedjson.Value, fallback int) int {
 	// in int range, or the fallback (the cast of anything else is undefined)
-	if v != nil && v.Kind == kit.JSONNumber && v.Num >= math.MinInt32 && v.Num <= math.MaxInt32 {
+	if v != nil && v.Kind == orderedjson.Number && v.Num >= math.MinInt32 && v.Num <= math.MaxInt32 {
 		return int(v.Num)
 	}
 	return fallback
 }
 
 // jsonFlag is a flag: the numbers screen_layout_get writes, or a JSON boolean.
-func jsonFlag(v *kit.JSONValue, fallback int) int {
-	if v != nil && v.Kind == kit.JSONBool {
+func jsonFlag(v *orderedjson.Value, fallback int) int {
+	if v != nil && v.Kind == orderedjson.Bool {
 		if v.B {
 			return 1
 		}
@@ -175,13 +176,13 @@ func jsonFlag(v *kit.JSONValue, fallback int) int {
 }
 
 // jsonCoordOK is a vertex coordinate: a whole number a scrVert holds.
-func jsonCoordOK(v *kit.JSONValue) bool {
-	return v != nil && v.Kind == kit.JSONNumber && v.Num >= math.MinInt16 && v.Num <= math.MaxInt16 &&
+func jsonCoordOK(v *orderedjson.Value) bool {
+	return v != nil && v.Kind == orderedjson.Number && v.Num >= math.MinInt16 && v.Num <= math.MaxInt16 &&
 		v.Num == math.Floor(v.Num)
 }
 
-func jsonAt(arr *kit.JSONValue, i int) *kit.JSONValue {
-	if arr == nil || arr.Kind != kit.JSONArray {
+func jsonAt(arr *orderedjson.Value, i int) *orderedjson.Value {
+	if arr == nil || arr.Kind != orderedjson.Array {
 		return nil
 	}
 	if i < 0 || i >= len(arr.Arr) {
@@ -190,8 +191,8 @@ func jsonAt(arr *kit.JSONValue, i int) *kit.JSONValue {
 	return &arr.Arr[i]
 }
 
-func jsonLen(arr *kit.JSONValue) int {
-	if arr == nil || arr.Kind != kit.JSONArray {
+func jsonLen(arr *orderedjson.Value) int {
+	if arr == nil || arr.Kind != orderedjson.Array {
 		return 0
 	}
 	return len(arr.Arr)
@@ -199,7 +200,7 @@ func jsonLen(arr *kit.JSONValue) int {
 
 // layoutValid is layout_valid: every area's corners name saved vertices and
 // make a rectangle; validated before anything changes.
-func layoutValid(verts, areas *kit.JSONValue) bool {
+func layoutValid(verts, areas *orderedjson.Value) bool {
 	nverts, nareas := jsonLen(verts), jsonLen(areas)
 	if nverts < 4 || nareas < 1 {
 		return false
@@ -276,9 +277,9 @@ func areaRestoreRegions(areaNode *kit.Node) {
 	area.pendingRegions = kept
 }
 
-func regionFromJSON(areaNode *kit.Node, r *kit.JSONValue) {
+func regionFromJSON(areaNode *kit.Node, r *orderedjson.Value) {
 	typ := r.Get("region")
-	if typ == nil || typ.Kind != kit.JSONString {
+	if typ == nil || typ.Kind != orderedjson.String {
 		return
 	}
 	t := regionTypeFromName(typ.Str)
@@ -290,7 +291,7 @@ func regionFromJSON(areaNode *kit.Node, r *kit.JSONValue) {
 		size:   jsonInt(r.Get("size"), 0),
 		hidden: jsonFlag(r.Get("hidden"), 0),
 	}
-	if side := r.Get("side"); side != nil && side.Kind == kit.JSONString {
+	if side := r.Get("side"); side != nil && side.Kind == orderedjson.String {
 		rec.side = side.Str
 	}
 	node := areaRegionFind(areaNode, t)
@@ -315,7 +316,7 @@ func regionFromJSON(areaNode *kit.Node, r *kit.JSONValue) {
 
 // screenLayoutSet is screen_layout_set: true when the text is a layout.
 func screenLayoutSet(screenNode *kit.Node, text string) bool {
-	root, err := kit.ParseThemeJSON([]byte(text))
+	root, err := orderedjson.Parse([]byte(text))
 	if err != nil {
 		return false
 	}
@@ -359,7 +360,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 			node = kit.NewNode(areaClass)
 			made = true
 		}
-		if editor := a.Get("editor"); editor != nil && editor.Kind == kit.JSONString {
+		if editor := a.Get("editor"); editor != nil && editor.Kind == orderedjson.String {
 			node.Text = editor.Str
 		}
 		area := areaOf(node)

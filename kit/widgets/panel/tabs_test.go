@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func init() { a11y.Install() }
+
 func TestTabsSelectAndPages(t *testing.T) {
 	tabs := NewTabs()
 	require.NotNil(t, tabs)

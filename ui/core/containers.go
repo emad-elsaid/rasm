@@ -13,22 +13,34 @@ import (
 )
 
 // Column stacks its children vertically.
-func Column(o StackOpts, children ...*kit.Node) *kit.Node {
+func Column(children ...*kit.Node) *kit.Node { return ColumnWith(StackOpts{}, children...) }
+
+// ColumnWith stacks children with options.
+func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node {
 	return NewStack(kit.NewColumn, o, children)
 }
 
 // Row lays its children out horizontally; they share the width by
 // Weight unless Fixed.
-func Row(o StackOpts, children ...*kit.Node) *kit.Node {
+func Row(children ...*kit.Node) *kit.Node { return RowWith(StackOpts{}, children...) }
+
+// RowWith lays out children with options.
+func RowWith(o StackOpts, children ...*kit.Node) *kit.Node {
 	return NewStack(kit.NewRow, o, children)
 }
 
-// Split is a Row where left takes factor of the width; nil uses 0.4,
-// as Blender's layout.split.
-func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
+// SplitOpts is Split.
+type SplitOpts struct {
+	StackOpts
+	Factor *float64 // nil uses 0.4, as Blender's layout.split
+}
+
+// Split is a Row where left takes Factor of the width.
+func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
+	o := oneOption(opts)
 	f := 0.4
-	if factor != nil {
-		f = *factor
+	if o.Factor != nil {
+		f = *o.Factor
 	}
 	if left != nil {
 		left.SetWeight(float32(f))
@@ -36,11 +48,14 @@ func Split(left, right *kit.Node, factor *float64, o StackOpts) *kit.Node {
 	if right != nil {
 		right.SetWeight(float32(1 - f))
 	}
-	return NewStack(kit.NewSplit, o, []*kit.Node{left, right})
+	return NewStack(kit.NewSplit, o.StackOpts, []*kit.Node{left, right})
 }
 
 // Box is a padded column on the theme's box background.
-func Box(o StackOpts, children ...*kit.Node) *kit.Node {
+func Box(children ...*kit.Node) *kit.Node { return BoxWith(StackOpts{}, children...) }
+
+// BoxWith creates a box with options.
+func BoxWith(o StackOpts, children ...*kit.Node) *kit.Node {
 	return NewStack(kit.NewBox, o, children)
 }
 
@@ -51,7 +66,10 @@ type GridOpts struct {
 }
 
 // Grid flows its children through Columns equal-width columns.
-func Grid(o GridOpts, children ...*kit.Node) *kit.Node {
+func Grid(children ...*kit.Node) *kit.Node { return GridWith(GridOpts{}, children...) }
+
+// GridWith creates a grid with options.
+func GridWith(o GridOpts, children ...*kit.Node) *kit.Node {
 	n := NewStack(kit.NewGrid, o.StackOpts, children)
 	if o.Columns != nil {
 		n.SetColumns(*o.Columns)
@@ -74,7 +92,12 @@ type PanelOpts struct {
 
 // Panel is a collapsible panel. Children go into the panel body, as the
 // Python Panel does.
-func Panel(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
+func Panel(title string, children ...*kit.Node) *kit.Node {
+	return PanelWith(title, PanelOpts{}, children...)
+}
+
+// PanelWith creates a panel with options.
+func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	n := panel.NewPanel()
 	o.Opts.Apply(n)
 	n.SetText(title)
@@ -162,7 +185,8 @@ type TabsOpts struct {
 }
 
 // Tabs is a tab strip over pages; the current page shows below it.
-func Tabs(pages []Tab, o TabsOpts) *kit.Node {
+func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
+	o := oneOption(opts)
 	n := panel.NewTabs()
 	o.Opts.Apply(n)
 	titles := make([]string, len(pages))
@@ -174,7 +198,7 @@ func Tabs(pages []Tab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{})) // keep title/page indices aligned
+			n.Add(Column()) // keep title/page indices aligned
 		}
 	}
 	if o.Current != 0 {
@@ -233,7 +257,8 @@ type SideTab struct {
 }
 
 // SideTabs is the properties editor's icon tab strip on the left.
-func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
+func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
+	o := oneOption(opts)
 	n := panel.NewSidetabs()
 	o.Opts.Apply(n)
 	items := make([]string, len(pages))
@@ -255,7 +280,7 @@ func SideTabs(pages []SideTab, o TabsOpts) *kit.Node {
 		if p.Page != nil {
 			n.Add(p.Page)
 		} else {
-			n.Add(Column(StackOpts{}))
+			n.Add(Column())
 		}
 	}
 	if o.Current != 0 {
@@ -277,7 +302,8 @@ type SidebarOpts struct {
 
 // Sidebar is an editor's N-panel: panels with a Category show under a
 // tab per category.
-func Sidebar(panels []*kit.Node, o SidebarOpts) *kit.Node {
+func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
+	o := oneOption(opts)
 	n := screen.NewSidebar()
 	o.Opts.Apply(n)
 	for _, p := range panels {
@@ -303,7 +329,8 @@ type ScrollOpts struct {
 }
 
 // ScrollView is a fixed-height viewport over a taller child.
-func ScrollView(child *kit.Node, o ScrollOpts) *kit.Node {
+func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
+	o := oneOption(opts)
 	n := kit.NewScroll()
 	o.Opts.Apply(n)
 	if o.Height > 0 {

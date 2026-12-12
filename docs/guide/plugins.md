@@ -52,8 +52,9 @@ A widget plugin is a plain Go package:
 - a package-level `*kit.Class` literal,
 - an exported `New<Name>()` constructor that calls `kit.NewNode`.
 
-There is no `init`, no registration and no `Plugin` interface. Importing the
-package is the wiring. Nothing is looked up by name: `Class.Name` and
+There is no class registration or `Plugin` interface. Some built-in packages
+use `init` to finish callback tables or install kernel hooks; construction uses
+typed constructors. Nothing is looked up by name: `Class.Name` and
 `Node.Type()` are metadata for debugging, props and accessibility only.
 
 ## Wiring
@@ -86,18 +87,18 @@ existing ones. Overriding a class globally is retired.
 | Type | Contract | Wiring |
 |---|---|---|
 | Widget | a `*kit.Class` literal with optional callbacks | a package with `New<Name>()` |
-| Host | `kit.HostWindow` (or `kit.Surface`) | `kit.SetWindowFactory` and `kit.SetWindowSupported` from a host bundle |
+| Host | `kit.HostWindow` (or `kit.Surface`) | `ui.AppOpts.NewWindow` or direct construction |
 | Renderer/backend | `gpu.Backend`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
 
 Widgets live under `kit/widgets/*`; hosts under `kit/host/*`; renderers under
-`gpu/backends/*`. A host registers a constructor for the process, and a
+`gpu/backends/*`. An app selects its host constructor, and a
 renderer is attached to a raster by the host or application.
 
 ## Boundaries
 
 A widget plugin package may import `kit` (and `gpu` through `kit.Renderer`) and
-the lower-level widget packages it composes. No package under `kit` imports
-`kit/widgets/*`.
+the lower-level widget packages it composes. The `kit` kernel package imports
+no `kit/widgets/*` package.
 
 `kit/plugin_example_test.go` is the reference for a private widget: it lives in
 `package kit_test`, builds a widget from its own class, renders it and checks a
@@ -122,17 +123,21 @@ backend advertises them in `Capabilities`.
 
 `kit.Surface` is the presentation contract; `kit.NewHeadlessSurface` and the
 platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
-it. `kit.Picker` is the process default for
-file dialogs; `Context.Picker` and `AppOpts.Picker` override it per app.
-`Context.A11y`/`AppOpts.A11y` is the accessibility bridge published by
-`a11y.Publish` (kit/a11y, imported by `ui/core`) after each rendered frame. `kit.NewEventKind` allocates a
+it. `Context.Picker` and `AppOpts.Picker` select file dialogs per app.
+`Context.A11y`/`AppOpts.A11y` is the accessibility bridge published after each
+rendered frame. `ui/app` installs the default hooks if none are configured; a raw
+kit app calls `a11y.Install()` before using the accessibility APIs. The first
+hook installation remains in effect for the process lifetime. `kit.NewEventKind` allocates a
 kind for a plugin event.
+
+Custom accessibility hooks replace the standard lifecycle implementation and
+must provide all four callbacks before any accessibility API is used.
 
 ## Current limits
 
 - Plugin event kinds, theme tokens and icons do not have per-app tables.
-- Behavior checks compare class names, so a class that reuses a built-in name
-  participates in panel/area/a11y rules.
+- `kit.SameClass` compares class pointers. Reusing a built-in name does not
+  replace that class; kernel integration uses capability bits and callbacks.
 
 ## Next
 

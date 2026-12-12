@@ -21,13 +21,13 @@ func (d *demo) mediaPage() *kit.Node {
 	for _, fit := range fits {
 		img := ui.Image(d.assets.gradient, ui.ImageOpts{Fit: fit})
 		img.SetHeight(5)
-		cells = append(cells, ui.Column(ui.StackOpts{Spacing: ui.Ptr(4)},
+		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(4)},
 			ui.Label(fit, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
 			img,
 		))
 	}
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, cells...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, cells...),
 	)
 
 	still := ui.Image(d.assets.checker, ui.ImageOpts{Fit: "contain"})
@@ -212,7 +212,7 @@ func (d *demo) customPage() *kit.Node {
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
-		ui.Grid(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, chips...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, chips...),
 	)
 
 	green := ui.Color3(0.18, 0.55, 0.32)

@@ -56,14 +56,6 @@ func SetCanvasID(id string) {
 	CanvasID = id
 }
 
-// init registers the canvas host with the kit window factory.
-func init() {
-	kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-		return NewWindow(title, ctx, w, h)
-	})
-	kit.SetWindowSupported(Supported)
-}
-
 // Supported reports whether there is a document to draw into.
 func Supported() bool {
 	doc := js.Global().Get("document")

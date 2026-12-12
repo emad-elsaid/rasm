@@ -65,6 +65,3 @@ func (rd *Renderer) OutlineRect(n *Node) {
 	}
 	rd.R.WidgetBase(&wb)
 }
-
-// ColorPickerOpener builds the picker popup for a swatch; the colorpicker feature installs it.
-var ColorPickerOpener func(swatch *Node) *Node

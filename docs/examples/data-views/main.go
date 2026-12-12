@@ -36,12 +36,11 @@ func main() {
 		{Label: "Blue", Color: &ui.Color{0.2, 0.3, 0.9, 1}},
 	}, 0, ui.GridViewOpts{Tile: 3, Rows: 2})
 
-	row := ui.Row(ui.StackOpts{},
-		ui.Panel("List", ui.PanelOpts{}, list),
-		ui.Panel("Outliner", ui.PanelOpts{}, tree),
-		ui.Panel("Tiles", ui.PanelOpts{}, grid),
+	row := ui.Row(ui.Panel("List", list),
+		ui.Panel("Outliner", tree),
+		ui.Panel("Tiles", grid),
 	)
-	app := ui.NewApp("Data views", [2]int{920, 340}, ui.AppOpts{
+	app := ui.NewWith("Data views", [2]int{920, 340}, ui.AppOpts{
 		Padding: ui.Ptr(16),
 		Spacing: ui.Ptr(10),
 	}, row)

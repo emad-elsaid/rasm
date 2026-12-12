@@ -50,19 +50,20 @@ ctx.Render(r, 480, 360, true)
 ```
 
 Each context owns its frame state (`ctx.RD`, a `*kit.Renderer`): the raster,
-the clip stack and the text scale. Nothing is process-global. `ctx.RD` is the
+the clip stack and the text scale. Frame state is per context; default settings
+and shared caches remain process-wide. `ctx.RD` is the
 renderer a frame draws with; between frames it carries no raster, so for
 one-off drawing make your own with `kit.NewRenderer()` and `BeginFrame`.
 
 `ctx.Render` returns the number of regions drawn. The first call with `full`
-true draws everything; later calls draw only damaged rects.
+true draws everything; pass `false` on later calls to draw only damaged rects.
 
 ## Open a window
 
-Import the host bundle once; it installs the window factory:
+Import the host bundle:
 
 ```go
-import _ "github.com/emad-elsaid/bui-go/kit/host"
+import "github.com/emad-elsaid/bui-go/kit/host"
 ```
 
 Then open a window with the context:
@@ -72,10 +73,10 @@ ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
-if !kit.Supported() {
+if !host.Supported() {
 	panic("no window host") // e.g. no DISPLAY and no WAYLAND_DISPLAY
 }
-win, err := kit.NewWindow("kit demo", ctx, 480, 360)
+win, err := host.NewWindow("kit demo", ctx, 480, 360)
 if err != nil {
 	panic(err)
 }
@@ -84,9 +85,14 @@ win.Show()
 win.Run()
 ```
 
-`kit.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when no host bundle is
-registered. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
+`host.NewWindow(title, ctx, w, h)` returns `kit.ErrNoHost` when no host is
+available. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
 duration; `Window.RenderNow` renders once without entering the loop.
+
+For path fields in a manually created context, set `ctx.Picker` explicitly.
+For example, wrap `filebrowser.FileDialog` in a `kit.FilePickerFunc` and pass
+`host.NewWindow` as its window factory. `ui.New` configures this by default.
+For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menus.OpenMenu`.
 
 ## The host seam
 
@@ -121,17 +127,13 @@ ctx.SetHost(kit.HostFuncs{
 `After` replaces the old timer ids: the host calls `f` later and `Timer.Stop`
 cancels it. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 
-A custom host registers itself with the factory instead of importing a
-platform package into `kit`:
+A custom host can be supplied directly to an app:
 
 ```go
-kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-    return myWindow(title, ctx, w, h)
-})
-kit.SetWindowSupported(func() bool { return myDisplayAvailable() })
+opts := ui.AppOpts{NewWindow: myWindow}
 ```
 
-`kit.Supported()` reflects the factory and its probe. `kit.NewHeadlessSurface`
+`host.Supported()` reports whether a default host is available. `kit.NewHeadlessSurface`
 implements `kit.Surface` when you need presentation without a window. See
 [Hosts](/guide/hosts) for the platform hosts and the `BUI_HOST` choice.
 

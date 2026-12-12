@@ -7,6 +7,7 @@ package core
 
 import (
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
 // handler is the callbacks a node carries in its Ref slot. Every field
@@ -265,6 +266,9 @@ func handlerOf(n *kit.Node) *handler {
 func Bind(ctx *kit.Context) {
 	if ctx == nil {
 		return
+	}
+	if ctx.ContextMenuOpener == nil {
+		ctx.ContextMenuOpener = menus.OpenMenu
 	}
 	ctx.On = dispatchContext
 	ctx.Events = true

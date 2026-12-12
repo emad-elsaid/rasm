@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region hello
-	app := ui.NewApp("Hello", [2]int{380, 170}, ui.AppOpts{
+	app := ui.NewWith("Hello", [2]int{380, 170}, ui.AppOpts{
 		Padding: ui.Ptr(18),
 		Spacing: ui.Ptr(12),
 	},

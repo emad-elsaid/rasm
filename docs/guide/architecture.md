@@ -3,13 +3,12 @@
 The tree is layered bottom-up. Each layer is usable without the one above it.
 
 ```
-core        rects, strings, UTF-8 cursor, width, expressions, search, undo
-  ↑
+core        rects, strings, UTF-8 cursor, width, expressions, search
 gpu         software raster, text, images, the Sink stream
+  ↑ (kit also imports core)
+kit         node tree, layout, input, drawing, host contracts
   ↑
-kit         node tree, layout, input, drawing, window factory
-  ↑
-ui/core     shared options, events, motion, App, containers
+ui/core     shared options, events, motion, containers
   ↑
 ui/*        widgets, views, editors, nodes, menus, screens, media
 ```
@@ -21,14 +20,15 @@ application
   ├─ kit/widgets/* (the ones it constructs)
   ├─ kit/host ──────────> kit/host/selection
   │           └─────────> x11 | wayland | wasm
-  └─ ui ──> ui/core ──> kit ──> gpu ──> core
-                └──────> kit/host
+   └─ ui ──> ui/core ──> kit ──> gpu
+                 │       └────> core
+   └─ ui/app ───────────> kit/host
 ```
 
-`ui` is a compatibility bundle over `ui/core` and the `ui/*` packages.
+`ui` is the application facade over `ui/core`, `ui/app` and the `ui/*` packages.
 `kit/host` is a wiring point, not a layer. Production `kit` imports no widget
-plugin; `ui` packages import the plugins they build; `ui/core` imports `kit/host` for
-`App`, while `kit` itself imports no platform host. The platform-free
+plugin; `ui` packages import the plugins they build; `ui/app` imports `kit/host`,
+while `ui/core` and `kit` import no platform host. The platform-free
 `kit/host/selection` package holds the host and renderer policy shared by the
 bundles and the platform hosts.
 
@@ -42,12 +42,35 @@ bundles and the platform hosts.
 - Shared values: `Ptr`, `Align` (`AlignLeft`, `AlignCenter`, `AlignRight`),
   `Color` (an alias of `kit.Color`), `Color3`.
 - Motion metadata and mounting: `Motion`, `MotionOf`.
-- The application host: `App`, `AppOpts`.
 - The structural containers: `Column`, `Row`, `Box`, `Grid`, `Split`, `Panel`,
   `Tabs`, `SideTabs`, `Sidebar`, `ScrollView`.
 
-Every constructor builds a `*kit.Node` through `core.NewNode`, which applies
-`Opts`.
+Constructors build a `*kit.Node` with typed kit/widget constructors and apply
+shared options with `Opts.Apply`.
+
+### Calling the API
+
+Basic control constructors take zero or one trailing option struct:
+
+```go
+ui.Label("Name")
+ui.Label("Name", ui.LabelOpts{Bold: true})
+ui.Button("Save", ui.ButtonOpts{OnClick: save})
+```
+
+Containers take their children directly and offer a `With` form for options:
+
+```go
+ui.Column(ui.Label("Name"), ui.TextField("", "Cube"))
+ui.ColumnWith(ui.StackOpts{Padding: 12}, children...)
+ui.Panel("Settings", children...)
+ui.PanelWith("Settings", ui.PanelOpts{OnToggle: toggled}, children...)
+```
+
+`Tabs`, `SideTabs`, `Sidebar`, `ScrollView` and `Split` take an optional
+trailing options value the same way. `New(title, children...)` builds an app
+with the default size; `NewWith(title, size, opts, children...)` sets it.
+Passing more than one options value panics.
 
 ### The root `ui` bundle
 
@@ -78,6 +101,12 @@ Leaf widgets are separate packages under `kit/widgets/*`:
 | `kit/widgets/menus` | `dropdown`, `enum`, `popover`, `menubutton`, `menubar`, menus, pie menus |
 | `kit/widgets/colorpicker` | colour picker popup, eyedropper, `swatch` |
 | `kit/widgets/media` | `image`, `video` |
+| `kit/widgets/panel` | panels, tabs, side tabs |
+| `kit/widgets/lists` | list, tree, grid view |
+| `kit/widgets/filebrowser` | file browser |
+| `kit/widgets/nodeedit` | node editor, graph nodes |
+| `kit/widgets/coloreditors` | color ramp, curves, normal ball, histogram |
+| `kit/widgets/screen` | screens, areas, regions |
 
 Leaf plugins import only the kernel. Composite widgets import the lower-level plugins they build: `filebrowser` imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports `controls`, `text`, `number` and `menus`. The graph is acyclic; Go rejects cycles.
 
@@ -90,8 +119,8 @@ import (
 )
 ```
 
-Containers, lists, trees, grids and the node editor remain in the kernel or
-in `kit/widgets/*` packages that composites import directly.
+Structural layout containers remain in `kit`; panels, data views and editors
+live in the widget packages above.
 
 ### The production boundary
 
@@ -115,7 +144,8 @@ names a leaf class.
   `FormatNumber`, `Snap`.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
-- **Containers** — `ColumnClass`, `PanelClass`, `SeparatorClass`.
+- **Containers** — `ColumnClass`, `SeparatorClass`; panels use
+  `panel.PanelClass` from `kit/widgets/panel`.
 - **Callbacks** — optional function fields on `kit.Class` (`Measure`, `Arrange`,
   `Draw`, `DrawTree`, `Press`, `Drag`, `Release`, `Key`, `Wheel`, `Ime`,
   `DeleteSelection`, and so on). A class sets only the ones it needs; a nil
@@ -141,33 +171,23 @@ class with `CapTextInput`, for example, opens an edit on focus; one with
 
 ### Typed constructors
 
-There is no runtime class table. Each class is a package-level value with an
-exported `*kit.Class` and a typed constructor (`kit.NewColumn()`,
+There is no runtime class table. Each class is a package-level value with a
+class accessor and a typed constructor (`kit.NewColumn()`,
 `controls.NewButton()`, ...) that calls `kit.NewNode`. `Class.Name` and
 `Node.Type()` are metadata only, never used for lookup.
 
 ## Host factory
 
-`kit` opens windows without importing a platform package. A host bundle
-registers two functions from `init`:
-
-```go
-kit.SetWindowFactory(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-	return newPlatformWindow(title, ctx, w, h)
-})
-kit.SetWindowSupported(func() bool { return platformDisplayAvailable() })
-```
-
-`kit.NewWindow(title, ctx, w, h)` calls the factory and returns `kit.ErrNoHost`
-when none is registered. `kit.Supported()` combines the factory with its probe.
+`host.NewWindow` opens a window using the selected platform host. Apps can
+provide their own constructor through `ui.AppOpts.NewWindow`.
 
 The contracts are `kit.HostWindow` (toplevel, loop and query methods),
 `kit.Host` (input, clipboard, cursor, timers) and `kit.Surface`
 (`Size`/`Resize`/`Present`/`Close`). `kit.NewHeadlessSurface` implements
 `Surface`; `kit.NoHost` and `kit.HostFuncs` cover headless and test hosts.
 
-`kit/host` is the build-tagged bundle: Linux installs the Wayland/X11 factory,
-`js/wasm` installs the canvas factory, other platforms install nothing. Before
+`kit/host` is the build-tagged bundle: Linux selects Wayland/X11,
+`js/wasm` selects the canvas host, other platforms have no window host. Before
 opening a window, the bundle asks `kit/host/selection` for the host plan and
 calls the selected platform constructor. `BUI_HOST_DEBUG` (or either platform
 debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
@@ -209,7 +229,7 @@ Two Go-only extensions widen the stream without changing the raster API.
 texture id, so a texture-capable backend draws the mesh rather than an
 untextured triangle list. `TextRun.Glyphs()` exposes one coverage mask per
 glyph at its actual pen phase; GL and Vulkan pack those masks with
-`webgl.GlyphAtlas` and draw one quad per glyph, falling back to the whole-run
+`frame.GlyphAtlas` in `gpu/backends/internal/frame` and draw one quad per glyph, falling back to the whole-run
 mask when a run cannot be split. Backends that do not consume an extension
 degrade to the older primitive: an untextured triangle list, or a single
 text-mask quad.
@@ -236,8 +256,8 @@ walks the attach plan; a forced renderer is tried alone. See
    whose callback fields (`Measure`, `Draw`, ...) are the hooks it needs.
 2. Set `Caps` for any kernel role, plus `A11yRole` when the widget is not
    decoration.
-3. Export the `Class` value and `New<Name>()`, which returns
-   `kit.NewNode(<Name>)`. There is no `init` and no registration.
+3. Export `New<Name>()`, which returns `kit.NewNode(cls)`, and optionally a
+   class accessor such as `ButtonClass()`. No class registration is needed.
 4. Have the application import the package it constructs; if `ui` should expose
    it, import the package from the `ui` constructor.
 5. Keep `kit` free of the import.
@@ -255,8 +275,8 @@ defines the `badge` class and its constructor. See
    an `Available` probe and a `Detail` for a miss.
 3. Report renderers with `selection.RendererOption` values from the package,
    and add each supported name to `selection.SupportedRenderers` for that host.
-4. Register `kit.SetWindowFactory` and `kit.SetWindowSupported` from `init`.
-5. Put the platform behind a build tag and add the blank import to the matching
+4. Add its constructor to the host bundle's explicit selection.
+5. Put the platform behind a build tag and import it from the matching
    `kit/host` bundle (`host_linux.go`, `host_js.go`, `host_stub.go`).
 6. Keep `kit` free of the platform package. The host imports `kit`, not the
    reverse.
