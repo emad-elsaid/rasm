@@ -405,6 +405,22 @@ func MeasureText(family string, flags int, size float32, text string) (width flo
 	return runGet(s, text).advance, true
 }
 
+// Raster.MeasureText uses the attached backend's metrics when it provides them.
+func (r *Raster) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
+	if measure := r.MeasureTextFunc(); measure != nil {
+		return measure(family, flags, size, text)
+	}
+	return MeasureText(family, flags, size, text)
+}
+
+// MeasureTextFunc returns the backend metric callback, if one is attached.
+func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, bool) {
+	if r == nil || r.sink == nil {
+		return nil
+	}
+	return r.sink.MeasureText
+}
+
 // TextVMetrics is BUI_text_vmetrics: the vertical metrics, in em, of
 // the face a family draws with (the OS/2 windows metrics where present).
 func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {

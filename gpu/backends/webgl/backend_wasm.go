@@ -311,6 +311,7 @@ func (b *Backend) initSink() {
 	s.Image = b.drawImage
 	s.Mesh = b.drawMesh
 	if b.textCtx.Truthy() {
+		s.MeasureText = b.measureText
 		s.Text = b.drawText
 	}
 	b.sink = s
@@ -621,6 +622,18 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	b.batch.TexturedQuad(
 		[4]float32{x - textPad, y - e.baseline, e.w, e.h},
 		[4]float32{0, 0, 1, 1}, rgba, e.slot)
+}
+
+func (b *Backend) measureText(family string, flags int, size float32, text string) (float32, bool) {
+	if !b.textCtx.Truthy() {
+		return 0, false
+	}
+	b.textCtx.Set("font", cssFont(family, flags, size))
+	width := b.textCtx.Call("measureText", text).Get("width")
+	if width.Type() != js.TypeNumber {
+		return 0, false
+	}
+	return float32(width.Float()), true
 }
 
 // makeText rasterizes one string into a texture. measureText needs a font

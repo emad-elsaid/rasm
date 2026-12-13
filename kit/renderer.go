@@ -24,6 +24,8 @@ type Renderer struct {
 	Shadow    int     // bk_text_shadow: 0 none, 1 drop, 3 blurred
 	Underline int     // g_text_ul: the byte to underline, -1 none
 
+	measureText func(string, int, float32, string) (float32, bool)
+
 	stack [][4]int
 }
 
@@ -45,6 +47,7 @@ func RendererOf(n *Node) *Renderer {
 // BeginFrame is bk_clip_reset plus the frame's raster.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
+	rd.measureText = r.MeasureTextFunc()
 	rd.stack = rd.stack[:0]
 	rd.Clip = [4]int{0, 0, w, h}
 	rd.clipApply()
@@ -143,7 +146,16 @@ func (rd *Renderer) TextBaseline(r Rect) float32 {
 // TextWidth is bk_text_width; a failed measure falls back to an
 // estimate, as the C does.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
-	w, ok := gpu.MeasureText(settingsNow().fontFamily, textFlags(bold), rd.FontSize(), s)
+	family, flags, size := settingsNow().fontFamily, textFlags(bold), rd.FontSize()
+	var w float32
+	var ok bool
+	if rd.measureText != nil {
+		w, ok = rd.measureText(family, flags, size, s)
+	} else if rd.R != nil {
+		w, ok = rd.R.MeasureText(family, flags, size, s)
+	} else {
+		w, ok = gpu.MeasureText(family, flags, size, s)
+	}
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
 	}

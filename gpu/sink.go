@@ -29,8 +29,10 @@ type Sink struct {
 	Lines      func(coords [][2]float32, colors [][4]float32) // count endpoints
 	Points     func(coords [][2]float32, colors [][4]float32, size float32)
 	Font       func(family string, flags int)
-	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
-	Text       func(x, y float32, text string, size float32, rgba [4]float32)
+	// MeasureText keeps host layout aligned with its text renderer.
+	MeasureText func(family string, flags int, size float32, text string) (float32, bool)
+	Image       func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	Text        func(x, y float32, text string, size float32, rgba [4]float32)
 	// Mesh draws indexed triangles with per-vertex UVs and colors, sampling
 	// the gpu texture tex (0 draws vertex colors only); flags carry
 	// MeshNearest. Positions are translated by ox, oy; the scissor is

@@ -44,6 +44,23 @@ func TestMeasureText(t *testing.T) {
 	require.InDelta(t, w24, w12*2, 2.0)
 }
 
+func TestRasterMeasureTextUsesSink(t *testing.T) {
+	r := NewRaster(1, 1)
+	calls := 0
+	r.AttachSink(&Sink{MeasureText: func(family string, flags int, size float32, text string) (float32, bool) {
+		calls++
+		require.Equal(t, "browser-font", family)
+		require.Equal(t, FontBold, flags)
+		require.Equal(t, float32(18), size)
+		return float32(len(text)) * 7, true
+	}})
+
+	width, ok := r.MeasureText("browser-font", FontBold, 18, "long text")
+	require.True(t, ok)
+	require.Equal(t, float32(63), width)
+	require.Equal(t, 1, calls)
+}
+
 func TestRunMaskShape(t *testing.T) {
 	run := mustPrepare(t, "Ag", 16)
 	require.Greater(t, run.mw, 0)

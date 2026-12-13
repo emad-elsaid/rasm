@@ -39,3 +39,18 @@ func TestRendererFrameBoundary(t *testing.T) {
 	// measuring still works without a raster
 	require.Positive(t, rd.FontSize())
 }
+
+func TestTextWidthUsesBackendMetrics(t *testing.T) {
+	rd := NewRenderer()
+	calls := 0
+	r := gpu.NewRaster(1, 1)
+	r.AttachSink(&gpu.Sink{MeasureText: func(_ string, _ int, _ float32, _ string) (float32, bool) {
+		calls++
+		return 321, true
+	}})
+	rd.BeginFrame(r, 1, 1)
+	rd.EndFrame()
+
+	require.Equal(t, float32(321), rd.TextWidth("long text", false))
+	require.Equal(t, 1, calls)
+}
