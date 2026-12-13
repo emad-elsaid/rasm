@@ -393,6 +393,9 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	if b.readPtr == nil {
 		return ErrDmabufFrame
 	}
+	if b.targetFmt != vkFormatBGRA8UNorm && b.targetFmt != vkFormatRGBA8UNorm {
+		return fmt.Errorf("%w: format %d", ErrNoFormat, b.targetFmt)
+	}
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
 	if b.targetFmt == vkFormatBGRA8UNorm {
 		// BGRA8 bytes pack as 0xAARRGGBB, the frame's own layout.

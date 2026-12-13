@@ -351,7 +351,17 @@ func (h *hostState) doRender(win *Window) {
 		return // every buffer is with the compositor
 	}
 	if s != nil {
-		if err := win.vulkan().(dmabufSource).UseDmabufImage(zi); err != nil {
+		win.renderMu.Lock()
+		src, _ := win.vulkan().(dmabufSource)
+		var err error
+		if src != nil {
+			err = src.UseDmabufImage(zi)
+		}
+		win.renderMu.Unlock()
+		if src == nil {
+			return // the presenter was torn down by a close
+		}
+		if err != nil {
 			h.dmaDemote(win, err)
 			return
 		}
@@ -846,6 +856,7 @@ func (h *hostState) setHidden(win *Window, hidden bool) {
 // waitConfigure dispatches until the role's first configure, as GHOST does.
 func (h *hostState) waitConfigure(win *Window) {
 	if !h.readerStarted {
+		deadline := time.Now().Add(configureTimeout)
 		for {
 			win.mu.Lock()
 			configured := win.configured
@@ -853,13 +864,13 @@ func (h *hostState) waitConfigure(win *Window) {
 			if configured {
 				return
 			}
-			if err := h.dispatchOne(); err != nil {
+			if err := h.dispatchOneBefore(deadline); err != nil {
 				h.setErr(fmt.Errorf("wayland: %w", err))
 				return
 			}
 		}
 	}
-	deadline := time.NewTimer(5 * time.Second)
+	deadline := time.NewTimer(configureTimeout)
 	defer deadline.Stop()
 	for {
 		win.mu.Lock()
@@ -984,6 +995,43 @@ func (h *hostState) readLoop(done chan struct{}) {
 			return
 		}
 		h.post(func() { h.dispatchMsg(sender, opcode, fd, data) })
+	}
+}
+
+// configureTimeout bounds the wait for a role's first configure.
+var configureTimeout = 5 * time.Second
+
+var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
+
+// dispatchOneBefore is dispatchOne with a deadline; a timeout closes the
+// connection so the pending read returns instead of leaking.
+func (h *hostState) dispatchOneBefore(deadline time.Time) error {
+	type msg struct {
+		sender, opcode uint32
+		fd             int
+		data           []byte
+		err            error
+	}
+	ctx := h.display.Context()
+	ch := make(chan msg, 1)
+	go func() {
+		var m msg
+		m.sender, m.opcode, m.fd, m.data, m.err = ctx.ReadMsg()
+		ch <- m
+	}()
+	t := time.NewTimer(time.Until(deadline))
+	defer t.Stop()
+	select {
+	case m := <-ch:
+		if m.err != nil {
+			return m.err
+		}
+		h.dispatchMsg(m.sender, m.opcode, m.fd, m.data)
+		return nil
+	case <-t.C:
+		_ = ctx.Close()
+		<-ch
+		return errConfigureTimeout
 	}
 }
 

@@ -64,10 +64,10 @@ func texGet(id int) *texture {
 }
 
 // texCopy copies a w x h block into the texture at x, y, clipped, moving
-// the source along.
-func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
+// the source along. It reports whether any pixels were copied.
+func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
 	if t == nil || t.rgba == nil || pitch <= 0 || w <= 0 || h <= 0 {
-		return
+		return false
 	}
 	sx, sy := 0, 0
 	if x < 0 {
@@ -77,7 +77,7 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
 		sy, h, y = -y, h+y, 0
 	}
 	if sx < 0 || sy < 0 { // negating the minimum int wraps
-		return
+		return false
 	}
 	if w > t.w-x {
 		w = t.w - x
@@ -86,28 +86,28 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
 		h = t.h - y
 	}
 	if w <= 0 || h <= 0 {
-		return
+		return false
 	}
 	// Bound each product by the remaining source before multiplying: the
 	// factors come from caller geometry and can overflow int64.
 	avail := len(src)
 	if sx > avail/4 {
-		return
+		return false
 	}
 	avail -= sx * 4
 	if w > avail/4 {
-		return
+		return false
 	}
 	avail -= w * 4
 	if sy > 0 {
 		if pitch > avail || sy > avail/pitch {
-			return
+			return false
 		}
 		avail -= sy * pitch
 	}
 	if h > 1 {
 		if pitch > avail || h-1 > avail/pitch {
-			return
+			return false
 		}
 	}
 	for row := 0; row < h; row++ {
@@ -115,25 +115,49 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) {
 		dst := t.rgba[((y+row)*t.w+x)*4 : ((y+row)*t.w+x+w)*4]
 		copy(dst, src[off:off+w*4])
 	}
+	return true
 }
 
-// texRegister gives t (w, h, rgba and target set) a slot and an id.
-func texRegister(t *texture) int {
+// texMaxSlots is the slot count an id's low 16 bits (slot+1) can name.
+const texMaxSlots = 0xFFFF
+
+const maxInt = int(^uint(0) >> 1)
+const minInt = -maxInt - 1
+
+// addSat is a+b clamped to the int range, so clip math cannot wrap.
+func addSat(a, b int) int {
+	s := a + b
+	if b > 0 && s < a {
+		return maxInt
+	}
+	if b < 0 && s > a {
+		return minInt
+	}
+	return s
+}
+
+// texReserve finds a free slot, growing the table up to texMaxSlots; -1
+// when every representable slot is taken. It runs before any pixel
+// allocation so a full registry costs nothing.
+func texReserve() int {
 	slot := 0
 	for slot < len(texSlots) && texSlots[slot] != nil {
 		slot++
 	}
 	if slot == len(texSlots) {
-		if slot >= 0xFFFF {
-			return 0
+		if slot >= texMaxSlots {
+			return -1
 		}
-		slots := len(texSlots) * 2
-		if slots == 0 {
-			slots = 16
-		}
+		slots := max(len(texSlots)*2, 16)
+		slots = min(slots, texMaxSlots)
 		texSlots = append(texSlots, make([]*texture, slots-len(texSlots))...)
 		texSerial = append(texSerial, make([]uint16, slots-len(texSerial))...)
 	}
+	return slot
+}
+
+// texRegisterAt gives t the reserved slot and an id.
+func texRegisterAt(slot int, t *texture) int {
 	texSerial[slot] = texSerial[slot]%0x7FFF + 1
 	t.id = int(texSerial[slot])<<16 | (slot + 1)
 	texSlots[slot] = t
@@ -146,6 +170,10 @@ func TextureCreate(w, h int, rgba []byte, pitch int) int {
 	if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
 		return 0
 	}
+	slot := texReserve()
+	if slot < 0 {
+		return 0
+	}
 	t := &texture{w: w, h: h, gen: 1, rgba: make([]byte, w*h*4)}
 	if rgba != nil {
 		if pitch <= 0 {
@@ -153,7 +181,7 @@ func TextureCreate(w, h int, rgba []byte, pitch int) int {
 		}
 		texCopy(t, 0, 0, w, h, rgba, pitch)
 	}
-	return texRegister(t)
+	return texRegisterAt(slot, t)
 }
 
 // TextureUpdate copies a w x h block into texture tex at x, y (clipped).
@@ -163,15 +191,21 @@ func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
 	if t == nil || t.rgba == nil || rgba == nil {
 		return false // a render target has no CPU copy
 	}
-	if w <= 0 || h <= 0 || x >= t.w || y >= t.h || x+w <= 0 || y+h <= 0 {
+	x1, y1 := addSat(x, w), addSat(y, h)
+	if w <= 0 || h <= 0 || x >= t.w || y >= t.h || x1 <= 0 || y1 <= 0 {
 		return true
 	}
 	if pitch <= 0 {
+		if w > maxInt/4 {
+			return true // no buffer can hold that row
+		}
 		pitch = w * 4
 	}
-	texCopy(t, x, y, w, h, rgba, pitch)
+	if !texCopy(t, x, y, w, h, rgba, pitch) {
+		return true // nothing was copied: no new generation
+	}
 	x0, y0 := max(x, 0), max(y, 0)
-	x1, y1 := min(x+w, t.w), min(y+h, t.h)
+	x1, y1 = min(x1, t.w), min(y1, t.h)
 	t.gen++
 	k := t.nlog % texLog
 	t.nlog++
@@ -417,13 +451,17 @@ func meshIndexed[I uint16 | uint32](r *Raster, vtx []MeshVertex, idx []I, tex in
 	t := meshTex(tex)
 	nearest := flags&MeshNearest != 0
 	for i := 0; i+2 < len(idx); i += 3 {
-		a, b, c := int(idx[i]), int(idx[i+1]), int(idx[i+2])
+		a, b, c := clampIndex(uint64(idx[i])), clampIndex(uint64(idx[i+1])), clampIndex(uint64(idx[i+2]))
 		if a >= len(vtx) || b >= len(vtx) || c >= len(vtx) {
 			continue
 		}
 		r.meshTriangle(&vtx[a], &vtx[b], &vtx[c], ox, oy, t, nearest, cx0, cy0, cx1, cy1, r.alpha != 0)
 	}
 }
+
+// clampIndex converts a vertex index without wrapping negative on 32-bit
+// targets: an index past MaxInt stays out of range of every slice.
+func clampIndex(v uint64) int { return int(min(v, uint64(^uint(0)>>1))) }
 
 func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1

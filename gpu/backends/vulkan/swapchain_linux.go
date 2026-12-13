@@ -23,9 +23,9 @@ func (b *Backend) ensureSwapchain(w, h int) error {
 	return b.createSwapchain(w, h)
 }
 
-// chooseFormat picks the surface format the render target uses too. BGRA8 is
-// the first choice because surface implementations must support it, so the
-// present copy stays a byte copy; RGBA8 is the fallback.
+// chooseFormat picks the surface format the render target uses too. Only the
+// two UNORM layouts ReadFrame knows how to unpack are accepted, so a driver
+// without them fails clearly instead of presenting a misread frame.
 func (b *Backend) chooseFormat() (surfaceFormat, error) {
 	a := b.api
 	count := uint32(0)
@@ -36,8 +36,16 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 	if res := a.surfaceFormats(b.phys, b.surface, &count, &formats[0]); res != 0 {
 		return surfaceFormat{}, fmt.Errorf("%w: surface formats %d", ErrNoPresent, res)
 	}
+	return pickSurfaceFormat(formats[:count])
+}
+
+// pickSurfaceFormat chooses the first supported layout: BGRA8 is preferred
+// because surface implementations must support it and the present copy then
+// stays a byte copy, RGBA8 is the second choice. sRGB and non-8-bit formats
+// are rejected: ReadFrame cannot unpack them.
+func pickSurfaceFormat(formats []surfaceFormat) (surfaceFormat, error) {
 	var rgba, bgra *surfaceFormat
-	for i := range formats[:count] {
+	for i := range formats {
 		f := &formats[i]
 		if f.ColorSpace != vkColorSpaceSRGBNonlinear {
 			continue
@@ -59,7 +67,7 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 	if rgba != nil {
 		return *rgba, nil
 	}
-	return formats[0], nil
+	return surfaceFormat{}, fmt.Errorf("%w: no RGBA8/BGRA8 UNORM surface format", ErrNoPresent)
 }
 
 // createSwapchain builds a FIFO swapchain for the surface, sized to the
@@ -364,7 +372,8 @@ func (b *Backend) copyToSwapchain(idx int) error {
 	return nil
 }
 
-// presentImage queues image idx with its render-finished semaphore.
+// presentImage queues image idx with its render-finished semaphore on the
+// present family's queue.
 func (b *Backend) presentImage(idx int) int32 {
 	swap := b.swap
 	sem := b.renderSems[idx]
@@ -377,7 +386,7 @@ func (b *Backend) presentImage(idx int) int32 {
 		PSwapchains:        &swap,
 		PImageIndices:      &index,
 	}
-	return b.api.queuePresent(b.queue, &pi)
+	return b.api.queuePresent(b.presentQueue(), &pi)
 }
 
 // clampu clamps v into [lo, hi].

@@ -342,13 +342,48 @@ func animMaxFrames(w, h int) int { return max(1, (1<<25)/(w*h)) }
 // animMaxFrameCount bounds per-frame bookkeeping when the canvas is tiny.
 const animMaxFrameCount = 1 << 14
 
+// animMaxDecodedBytes bounds everything one animation decode may hold: the
+// composited canvas of every frame plus the decoder's own frame images, at
+// 4 bytes per pixel each.
+const animMaxDecodedBytes = 256 << 20
+
 // animBudgetOK bounds a decoder before it allocates frame pixels. pixels is
-// the sum of the frames' declared areas.
+// the sum of the frames' declared areas; the canvas and the frames together
+// must stay inside animMaxDecodedBytes. Dimensions arrive from untrusted
+// headers, so every product is computed in int64.
 func animBudgetOK(frames int, pixels int64, w, h int) bool {
-	if frames <= 0 || frames > animMaxFrames(w, h) || frames > animMaxFrameCount {
+	if frames <= 0 || w <= 0 || h <= 0 || w > ImBufMaxSide || h > ImBufMaxSide {
 		return false
 	}
-	return pixels <= ImBufMaxPixels
+	canvas := int64(w) * int64(h)
+	if canvas <= 0 || pixels <= 0 || pixels > ImBufMaxPixels {
+		return false
+	}
+	if frames > animMaxFrames(w, h) {
+		return false
+	}
+	return canvas*int64(frames)+pixels <= animMaxDecodedBytes/4
+}
+
+// animPreflight applies animBudgetOK to an animation's declared frames
+// before a decoder allocates them.
+func animPreflight(data []byte, format int) bool {
+	switch format {
+	case ImageGIF:
+		w, h, frames, _, pixels, ok := gifInfo(data)
+		return ok && animBudgetOK(frames, pixels, w, h)
+	case ImageWebP:
+		w, h, frames, _, _, ok := webpInfo(data)
+		if !ok {
+			return false
+		}
+		var pixels int64
+		for _, fr := range webpFrames(data) {
+			pixels += int64(fr.w) * int64(fr.h)
+		}
+		return animBudgetOK(frames, pixels, w, h)
+	}
+	return true
 }
 
 func newAnimBuf(w, h, frames, loops int) (*ImBuf, []uint32) {

@@ -70,6 +70,9 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 	}
 }
 
+// sendAsync hands the fd to a goroutine so a slow reader never blocks dispatch.
+func sendAsync(fd int, data string) { go writeAll(fd, data) }
+
 // writeAll is a data source's send: the whole buffer within a deadline, then close.
 func writeAll(fd int, data string) {
 	defer unix.Close(fd)
@@ -123,7 +126,7 @@ func (h *hostState) clipboardSet(text string) {
 		h.clipMu.Lock()
 		data := h.clipText
 		h.clipMu.Unlock()
-		go writeAll(e.Fd, data)
+		sendAsync(e.Fd, data)
 	})
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
 		h.post(func() {

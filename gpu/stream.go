@@ -984,6 +984,9 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 		r.sink.Image(x, y, w, h, img, src, alpha, flags)
 		return
 	}
+	if !pixmapStorageOK(img) {
+		return // the CPU draws nothing from short storage
+	}
 	sx, sy, sw, sh := 0, 0, img.W, img.H
 	if src != nil {
 		sx = min(max(int(src[0]), 0), img.W)
@@ -1035,7 +1038,7 @@ func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, tex, flags int, clip
 }
 
 func (r *Raster) streamMesh32(vtx []MeshVertex, idx []uint32, tex, flags int, clip *[4]float32, ox, oy float32) {
-	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, tex, flags, clip, ox, oy)
+	r.streamMeshIdx(vtx, len(idx), func(i int) int { return clampIndex(uint64(idx[i])) }, tex, flags, clip, ox, oy)
 }
 
 // streamMeshIdx emits a mesh through the sink: the textured path uses the

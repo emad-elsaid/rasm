@@ -55,11 +55,16 @@ func ActiveTheme() *Theme {
 // setActiveTheme installs a new immutable theme snapshot.
 func setActiveTheme(t Theme) { activeTheme.Store(&t) }
 
-// updateActiveTheme clones the live theme, applies fn and publishes it.
+// updateActiveTheme clones the live theme, applies fn and publishes it; fn reruns on a lost race.
 func updateActiveTheme(fn func(*Theme)) {
-	t := *activeTheme.Load()
-	fn(&t)
-	activeTheme.Store(&t)
+	for {
+		old := activeTheme.Load()
+		t := *old
+		fn(&t)
+		if activeTheme.CompareAndSwap(old, &t) {
+			return
+		}
+	}
 }
 
 func setThemeName(name string) { themeName.Store(&name) }
@@ -143,7 +148,7 @@ func themeFrom(light int) {
 		setActiveTheme(theme.DarkTheme)
 		setThemeName("dark")
 	}
-	activeDef = nil
+	setActiveThemeDef(nil)
 	resetAppliedText() // leaving a custom theme that set the text
 	themeChanged()
 }
@@ -204,9 +209,14 @@ func settingsNow() *runtimeSettings {
 }
 
 func updateSettings(fn func(*runtimeSettings)) {
-	s := *settingsNow()
-	fn(&s)
-	currentSettings.Store(&s)
+	for {
+		old := settingsNow()
+		s := *old
+		fn(&s)
+		if currentSettings.CompareAndSwap(old, &s) {
+			return
+		}
+	}
 }
 
 func ClampF(v, lo, hi float32) float32 {

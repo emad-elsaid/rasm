@@ -37,3 +37,29 @@ func TestTextUndoStack(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "hello", text)
 }
+
+func TestTextUndoPushClearsDiscardedTail(t *testing.T) {
+	u := NewTextUndo()
+	u.Push("a", 0)
+	u.Push("ab", 0)
+	u.Push("abc", 0)
+	backing := u.states[:3:3]
+	u.Undo(-1)
+	u.Undo(-1)
+	u.Push("x", 1)
+	require.Equal(t, "", backing[2].text, "the discarded state keeps no string")
+	text, _, ok := u.Undo(-1)
+	require.True(t, ok)
+	require.Equal(t, "a", text)
+}
+
+func TestTextUndoZeroValue(t *testing.T) {
+	var u TextUndo
+	_, _, ok := u.Undo(-1)
+	require.False(t, ok)
+	require.NotPanics(t, func() { u.Push("a", 0) })
+	u.Push("ab", 1)
+	text, _, ok := u.Undo(-1)
+	require.True(t, ok)
+	require.Equal(t, "a", text)
+}

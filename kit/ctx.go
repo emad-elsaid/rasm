@@ -207,6 +207,8 @@ func (ctx *Context) Free() {
 	ctx.Root = nil
 	ctx.Header = nil
 	ctx.Popups = nil
+	ctx.Anim, ctx.AnimStart, ctx.AnimFrom = nil, nil, nil
+	ctx.Multi, ctx.MultiStart = nil, nil
 }
 
 // SetUser is BK_context_set_user.
@@ -272,6 +274,7 @@ func (ctx *Context) forget(subtree *Node) {
 	ctx.touch.forget(subtree)
 	for i := 0; i < len(ctx.Multi); i++ {
 		if ctx.Multi[i].IsWithin(subtree) {
+			clear(ctx.Multi)
 			ctx.Multi = ctx.Multi[:0]
 			ctx.MultiStart = ctx.MultiStart[:0]
 			break
@@ -283,6 +286,7 @@ func (ctx *Context) forget(subtree *Node) {
 			ctx.Anim[i] = ctx.Anim[last]
 			ctx.AnimStart[i] = ctx.AnimStart[last]
 			ctx.AnimFrom[i] = ctx.AnimFrom[last]
+			ctx.Anim[last] = nil
 			ctx.Anim = ctx.Anim[:last]
 			ctx.AnimStart = ctx.AnimStart[:last]
 			ctx.AnimFrom = ctx.AnimFrom[:last]

@@ -7,6 +7,7 @@ package lists
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -650,12 +651,49 @@ func (it *TreeItem) Ref() any { return it.ref }
 func (it *TreeItem) Parent() *TreeItem { return it.parent }
 
 // Add is BK_tree_item_add.
+// A nil child, the item itself and its ancestors are rejected; a child that
+// lives elsewhere (another parent or a tree root) is moved here.
 func (it *TreeItem) Add(child *TreeItem) {
+	if child == nil {
+		return
+	}
+	for a := it; a != nil; a = a.parent {
+		if a == child {
+			return
+		}
+	}
+	treeItemUnlink(child)
 	if it.kids == nil {
 		it.kids = make([]*TreeItem, 0, 4)
 	}
 	it.kids = append(it.kids, child)
 	child.parent = it
+}
+
+// treeItemUnlink takes an item out of its parent's kids or its tree's roots.
+func treeItemUnlink(it *TreeItem) {
+	if p := it.parent; p != nil {
+		owner := treeOwner(it)
+		if i := slices.Index(p.kids, it); i >= 0 {
+			p.kids = slices.Delete(p.kids, i, i+1)
+		}
+		treeItemDetach(it)
+		if owner != nil {
+			kit.Invalidate(owner)
+		}
+		return
+	}
+	if tree := it.tree; tree != nil {
+		if t := treeOf(tree); t != nil {
+			t.roots = slices.DeleteFunc(t.roots, func(r *TreeItem) bool { return r == it })
+			if t.selected == it {
+				treeSetSelected(tree, nil)
+			}
+			treeFlatten(tree)
+		}
+		it.tree = nil
+		kit.Invalidate(tree)
+	}
 }
 
 func treeItemDetach(kid *TreeItem) {

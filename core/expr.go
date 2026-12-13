@@ -1029,9 +1029,11 @@ func (s *exprParseState) parseExpr() bool {
 	return true
 }
 
-// ParseExpr compiles an expression (BLI_expr_pylike_parse). The result
-// is always non-nil, even on failure, so failure can be cached; use
-// IsValid to check. Parameters may repeat: the last one wins.
+// ParseExpr compiles an expression (BLI_expr_pylike_parse). On failure
+// it returns a nil *Expr and a *ParseError; upstream instead returns an
+// invalid parsed object, so check the error and treat nil as invalid.
+// A nil *Expr is safe to call: IsValid is false and Eval returns
+// EvalInvalid. Parameters may repeat: the last one wins.
 func ParseExpr(expression string, paramNames []string) (*Expr, error) {
 	s := &exprParseState{
 		expr:       expression,

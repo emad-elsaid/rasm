@@ -93,6 +93,8 @@ tabs := ui.Tabs(pages, ui.TabsOpts{
 })
 ```
 
+When the labels are wider than the node, the strip scrolls: plain wheel over it, or the chevron buttons at its ends; selecting a tab scrolls it into view. Ctrl+wheel still cycles tabs.
+
 Change them from code with `ui.SetPanelCollapsed`, `ui.TogglePanel`,
 `ui.TabsSelect`, `ui.TabsCurrent` and `ui.TabsPage`.
 

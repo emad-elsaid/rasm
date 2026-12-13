@@ -16,6 +16,7 @@ import (
 	text "github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -143,6 +144,7 @@ type fileBrowser struct {
 	// fsmenu
 	places        [FBCatNum][]FBPlace
 	bookmarksPath string
+	bookmarksBad  bool
 
 	result []string
 
@@ -771,8 +773,9 @@ func fbGoParent(f *fileBrowser) {
 }
 
 func fbRefresh(f *fileBrowser) {
+	active, anchor := fbRowName(f, f.active), fbRowName(f, f.anchor)
 	fbReadDir(f)
-	fbFilterSort(f)
+	fbFilterSortKeep(f, active, anchor)
 }
 
 // -- new folder, rename, delete ----------------------------------------
@@ -825,19 +828,36 @@ func fbRename(f *fileBrowser, i int, nameIn string) bool {
 	return true
 }
 
-// fbRenameTo renames without replacing; a case-only rename is the same file.
+// fbRenameTo renames without replacing; only a case-only rename of one entry may target an existing name.
 func fbRenameTo(from, to string) error {
-	if fbSameFile(from, to) {
+	if fbCaseOnlyRename(from, to) {
 		return os.Rename(from, to)
 	}
 	return fbRenameNoReplace(from, to)
 }
 
-// fbSameFile is whether two paths are one file (a case-only rename).
-func fbSameFile(a, b string) bool {
-	sa, errA := os.Stat(a)
-	sb, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(sa, sb)
+// fbCaseOnlyRename is whether to names the same directory entry as from, differing only in case.
+func fbCaseOnlyRename(from, to string) bool {
+	if from == to || filepath.Dir(from) != filepath.Dir(to) ||
+		!strings.EqualFold(filepath.Base(from), filepath.Base(to)) {
+		return false
+	}
+	sa, errA := os.Lstat(from)
+	sb, errB := os.Lstat(to)
+	if errA != nil || errB != nil || !os.SameFile(sa, sb) {
+		return false
+	}
+	// two listed names are hard links, not one case-insensitive entry
+	ents, err := os.ReadDir(filepath.Dir(from))
+	if err != nil {
+		return false
+	}
+	var hasFrom, hasTo bool
+	for _, e := range ents {
+		hasFrom = hasFrom || e.Name() == filepath.Base(from)
+		hasTo = hasTo || e.Name() == filepath.Base(to)
+	}
+	return !(hasFrom && hasTo)
 }
 
 // fbErrReason is the OS reason of an error, without the operation and path.

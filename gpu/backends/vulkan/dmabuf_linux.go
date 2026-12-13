@@ -71,9 +71,14 @@ const (
 	vkHandleTypeDmabuf         = 0x200
 	vkExternalFeatureExport    = 0x2
 	vkFormatFeatureColorAttach = 0x80
+	vkFormatFeatureTransferSrc = 0x1
 	vkMemoryPlane0Aspect       = 0x80
 	vkPipelineStageBottom      = 0x2000
 )
+
+// dmabufImageUsage is the image usage of an exported target: rendered into
+// by the frame, and read back by ReadDmabufImage (a transfer source).
+const dmabufImageUsage = vkImageUsageColorAttachment | vkImageUsageTransferSrc
 
 type formatProperties2 struct {
 	SType                                                       uint32
@@ -286,7 +291,10 @@ func (b *Backend) probeDmabuf() {
 	b.dma.planes = map[uint64]uint32{}
 	var mods []uint64
 	for _, p := range props[:list.Count] {
-		if p.TilingFeatures&vkFormatFeatureColorAttach == 0 || !b.modifierExportable(p.Modifier) {
+		// export and readback both need their format features on this tiling
+		if p.TilingFeatures&vkFormatFeatureColorAttach == 0 ||
+			p.TilingFeatures&vkFormatFeatureTransferSrc == 0 ||
+			!b.modifierExportable(p.Modifier) {
 			continue
 		}
 		mods = append(mods, p.Modifier)
@@ -310,7 +318,7 @@ func (b *Backend) modifierExportable(mod uint64) bool {
 	info := physicalDeviceImageFormatInfo2{
 		SType: stPhysicalDeviceImageFormatInfo2, PNext: unsafe.Pointer(&drm),
 		Format: vkFormatBGRA8UNorm, Type: vkImageType2D, Tiling: vkImageTilingDrmModifier,
-		Usage: vkImageUsageColorAttachment,
+		Usage: dmabufImageUsage,
 	}
 	eprops := externalImageFormatProperties{SType: stExternalImageFormatProperties}
 	out := imageFormatProperties2{SType: stImageFormatProperties2, PNext: unsafe.Pointer(&eprops)}
@@ -435,6 +443,18 @@ func closePlanes(p []DmabufPlane) {
 	}
 }
 
+// dmabufImageInfo builds the exported target's image create info. Usage
+// includes TRANSFER_SRC because ReadDmabufImage copies the image out; the
+// driver validates that against the modifier's format features.
+func dmabufImageInfo(w, h int, ext *externalMemoryImageCreateInfo) imageCreateInfo {
+	return imageCreateInfo{
+		SType: stImageCreateInfo, PNext: unsafe.Pointer(ext), ImageType: vkImageType2D,
+		Format: vkFormatBGRA8UNorm, Extent: extent3D{uint32(w), uint32(h), 1}, MipLevels: 1,
+		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
+		Usage: dmabufImageUsage, SharingMode: vkSharingModeExclusive,
+	}
+}
+
 func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dmabufTarget, out DmabufImage, err error) {
 	a := b.api
 	t = &dmabufTarget{w: w, h: h}
@@ -449,12 +469,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	ext := externalMemoryImageCreateInfo{
 		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&list), HandleTypes: vkHandleTypeDmabuf,
 	}
-	ci := imageCreateInfo{
-		SType: stImageCreateInfo, PNext: unsafe.Pointer(&ext), ImageType: vkImageType2D,
-		Format: vkFormatBGRA8UNorm, Extent: extent3D{uint32(w), uint32(h), 1}, MipLevels: 1,
-		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
-		Usage: vkImageUsageColorAttachment, SharingMode: vkSharingModeExclusive,
-	}
+	ci := dmabufImageInfo(w, h, &ext)
 	if res := a.createImage(b.dev, &ci, nil, &t.image); res != 0 {
 		return t, out, fmt.Errorf("vulkan: dmabuf image: %d", res)
 	}

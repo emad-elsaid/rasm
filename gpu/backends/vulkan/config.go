@@ -42,6 +42,9 @@ var (
 	ErrNoPresent = errors.New("vulkan: no present support")
 	// ErrPresent means vkQueuePresentKHR failed.
 	ErrPresent = errors.New("vulkan: cannot present")
+	// ErrNoFormat means the swapchain offered no 8-bit UNORM surface format
+	// the readback path can unpack.
+	ErrNoFormat = errors.New("vulkan: no supported surface format")
 )
 
 // Config presizes the offscreen target and bounds the texture caches.

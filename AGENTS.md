@@ -59,6 +59,14 @@ cmd/    demos and tools
    Expand them into explicit Go steps, then re-read the C line before
    moving on.
 
+## Audits
+
+- One audit file per session: `audits/YYYY-MM-DD.md`. Merge every finding,
+  reproduction, and file ledger into it; never create multiple audit files.
+- Subagents return findings to the main session, or append to that one file;
+  they do not create separate audit reports.
+- Historical audits live in `audit/`; do not rewrite them.
+
 ## Substitution policy
 
 Ported code stays faithful. Vendored C is replaced, not ported:

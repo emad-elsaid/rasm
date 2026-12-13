@@ -161,6 +161,26 @@ func TestExprParseFailures(t *testing.T) {
 	}
 }
 
+// The nil-on-error contract: parse failures return no Expr, never an
+// invalid one, and a nil Expr stays safe to use.
+func TestExprNilOnErrorContract(t *testing.T) {
+	expr, err := ParseExpr("2+", nil)
+	require.Nil(t, expr)
+	require.ErrorIs(t, err, ErrInvalidExpression)
+	var perr *ParseError
+	require.ErrorAs(t, err, &perr)
+	require.Equal(t, "2+", perr.Input)
+	require.GreaterOrEqual(t, perr.Offset, 0)
+	require.LessOrEqual(t, perr.Offset, len("2+"))
+
+	require.False(t, expr.IsValid())
+	require.False(t, expr.IsConstant())
+	require.False(t, expr.IsUsingParam(0))
+	v, status := expr.Eval(nil)
+	require.Equal(t, EvalInvalid, status)
+	require.Zero(t, v)
+}
+
 func TestExprMinMaxNaNFollowsC(t *testing.T) {
 	// CLAMP_MAX keeps the first operand: 1 > NaN is false
 	expr, err := ParseExpr("min(1, a)", []string{"a"})

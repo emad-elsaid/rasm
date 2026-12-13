@@ -287,3 +287,21 @@ func TestOnKeepsTreeState(t *testing.T) {
 	SetTreeViewRoots(tree, []*TreeItem{row})
 	require.Equal(t, 1.0, row.Get("toggle0"), "columns survive On")
 }
+
+func TestTreeToggleOwnsColumns(t *testing.T) {
+	row := NewTreeItem("x", TreeItemOpts{})
+	columns := []string{"hide", "lock"}
+	var col string
+	tree := TreeView([]*TreeItem{row}, TreeViewOpts{
+		Columns:  columns,
+		OnToggle: func(_ *TreeItem, c string, _ bool) { col = c },
+	})
+	ctx := coretest.Bind(Column(tree))
+	ctx.Configure(300, 200)
+	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+
+	columns[0] = "lock"
+	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
+	require.Equal(t, "hide", col)
+	require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
+}

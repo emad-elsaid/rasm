@@ -375,6 +375,9 @@ func fallbackCurvePoints() []CurvePoint {
 	return []CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}
 }
 
+// MaxCurveChannels is the kit curve's channel capacity; extra names are dropped.
+const MaxCurveChannels = 4
+
 // CurveMapping is Blender's curve widget: click the curve to add a point,
 // Ctrl+click adds anywhere, drag points, X/Delete removes the selected
 // one. Channels adds the channel tabs.
@@ -385,6 +388,9 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	channels := o.Channels
 	if len(channels) == 0 {
 		channels = []string{"C"}
+	}
+	if len(channels) > MaxCurveChannels {
+		channels = channels[:MaxCurveChannels]
 	}
 	root := kit.NewColumn()
 	o.StackOpts.Apply(root)

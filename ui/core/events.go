@@ -6,12 +6,18 @@
 package core
 
 import (
+	"reflect"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"weak"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
-// handler is the callbacks a node carries in its User slot, beside Ref and
-// Ext. Every field follows one event kind of upstream's Component._on_event.
+// handler is the callbacks a node carries in its Facade slot. User, Ref and
+// the kit Ext stay the caller's. Every field follows one event kind of upstream's Component._on_event.
 type handler struct {
 	click      func()
 	change     func(*kit.Node)
@@ -123,7 +129,7 @@ func SetExt(n *kit.Node, v any) {
 	if n == nil {
 		return
 	}
-	if h, ok := n.User.(*handler); ok && h != nil {
+	if h := handlerOf(n); h != nil {
 		h.ext = v
 		return
 	}
@@ -137,12 +143,12 @@ func attach(n *kit.Node, h *handler) {
 	if n == nil {
 		return
 	}
-	if old, ok := n.User.(*handler); ok && old != nil && old != h {
+	if old := handlerOf(n); old != nil && old != h {
 		mergeHandler(old, h)
 		return
 	}
 	prev := n.On
-	n.User = h
+	n.Facade = h
 	n.On = func(e kit.Event) {
 		dispatch(h, e)
 		if prev != nil {
@@ -252,7 +258,7 @@ func setMotion(n *kit.Node, m *Motion) {
 	if n == nil {
 		return
 	}
-	if h, ok := n.User.(*handler); ok && h != nil {
+	if h := handlerOf(n); h != nil {
 		h.motionMeta = m
 		return
 	}
@@ -263,13 +269,35 @@ func handlerOf(n *kit.Node) *handler {
 	if n == nil {
 		return nil
 	}
-	h, _ := n.User.(*handler)
+	h, _ := n.Facade.(*handler)
 	return h
 }
 
+// binding is what Bind installed on a context and what it displaced.
+type binding struct {
+	prev   func(kit.Event)
+	active atomic.Bool
+	on     func(kit.Event)
+}
+
+// bindingProbe asks a ctx.On whether it is the dispatcher of binding b.
+type bindingProbe struct {
+	b   *binding
+	hit *bool
+}
+
+func (bindingProbe) EventKind() kit.EventKind { return kit.EvCall }
+
+var (
+	bindingsMu sync.Mutex
+	bindings   = map[weak.Pointer[kit.Context]]*binding{}
+)
+
 // Bind installs the context-level dispatcher (menu callables and
-// hotkeys). Component callbacks ride their node's On handler, so Bind is
-// only needed for those.
+// hotkeys) and enables event delivery. A ctx.On already set stays: it runs
+// after the dispatcher. Bind on a bound context only re-enables delivery.
+// Component callbacks ride their node's On handler, so Bind is only needed
+// for the context-level events.
 func Bind(ctx *kit.Context) {
 	if ctx == nil {
 		return
@@ -277,17 +305,60 @@ func Bind(ctx *kit.Context) {
 	if ctx.ContextMenuOpener == nil {
 		ctx.ContextMenuOpener = menus.OpenMenu
 	}
-	ctx.On = dispatchContext
 	ctx.Events = true
+	key := weak.Make(ctx)
+	bindingsMu.Lock()
+	defer bindingsMu.Unlock()
+	if bindings[key] != nil {
+		return
+	}
+	b := &binding{prev: ctx.On}
+	b.active.Store(true)
+	b.on = func(e kit.Event) {
+		if p, ok := e.(bindingProbe); ok {
+			*p.hit = p.b == b
+			return
+		}
+		if b.active.Load() {
+			dispatchContext(e)
+		}
+		if b.prev != nil {
+			b.prev(e)
+		}
+	}
+	bindings[key] = b
+	ctx.On = b.on
+	runtime.AddCleanup(ctx, func(k weak.Pointer[kit.Context]) {
+		bindingsMu.Lock()
+		delete(bindings, k)
+		bindingsMu.Unlock()
+	}, key)
 }
 
-// Unbind stops context-level event delivery for ctx.
+// Unbind stops context-level event delivery for ctx and restores the
+// ctx.On that Bind displaced. A ctx.On the caller set after Bind is kept.
 func Unbind(ctx *kit.Context) {
 	if ctx == nil {
 		return
 	}
-	ctx.On = nil
 	ctx.Events = false
+	key := weak.Make(ctx)
+	bindingsMu.Lock()
+	defer bindingsMu.Unlock()
+	b := bindings[key]
+	if b == nil {
+		return
+	}
+	delete(bindings, key)
+	b.active.Store(false)
+	if ctx.On == nil || reflect.ValueOf(ctx.On).Pointer() != reflect.ValueOf(b.on).Pointer() {
+		return
+	}
+	hit := false
+	ctx.On(bindingProbe{b: b, hit: &hit})
+	if hit {
+		ctx.On = b.prev
+	}
 }
 
 // dispatchContext handles the events that carry no node: a menu item or

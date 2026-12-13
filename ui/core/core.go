@@ -58,6 +58,9 @@ type Opts struct {
 }
 
 // Motion is the metadata Opts stores for a component's motion props.
+// Strings keep their relative op ("+=2"); units are not converted, because
+// kit nodes store plain numbers. A track's units must agree (unitless
+// matches any), else the property is not animated.
 type Motion struct {
 	Initial    map[string]any
 	Animate    map[string]any

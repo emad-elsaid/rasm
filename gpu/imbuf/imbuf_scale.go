@@ -24,15 +24,17 @@ func newBoxTaps(src, dst int) *boxTaps {
 		if i1 > src {
 			i1 = src
 		}
-		sum := uint32(0)
+		prev := uint32(0)
 		n := 0
+		cum := 0.0
 		for k := i0; k < i1; k, n = k+1, n+1 {
-			cover := math.Min(b, float64(k)+1) - math.Max(a, float64(k))
-			w[n] = uint32(cover/scale*65536 + 0.5)
-			sum += w[n]
-		}
-		if n > 0 {
-			w[n-1] += 65536 - sum
+			cum += math.Min(b, float64(k)+1) - math.Max(a, float64(k))
+			target := uint32(math.Min(cum/scale, 1)*65536 + 0.5)
+			if k == i1-1 {
+				target = 65536 // the taps always total exactly 1.0
+			}
+			w[n] = target - prev // cumulative rounding keeps every tap non-negative
+			prev = target
 		}
 		t.first[i] = i0
 		t.count[i] = n

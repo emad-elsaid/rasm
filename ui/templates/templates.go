@@ -132,7 +132,7 @@ func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 func IDSelectorDuplicate(n *kit.Node) {
 	base := IDSelectorValue(n)
 	if base == "" {
-		return
+		base = "Data" // templates.py:78: `self.value or "Data"`
 	}
 	items := IDSelectorItems(n)
 	name := ""

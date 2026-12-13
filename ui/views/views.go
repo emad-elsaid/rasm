@@ -282,17 +282,17 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	if len(icons) > 0 {
 		n.SetIconNames(icons)
 	}
+	cols := append([]string(nil), o.Columns...)
 	items := make([]*lists.TreeItem, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
 			continue
 		}
-		treePushToggles(r, o.Columns)
+		treePushToggles(r, cols)
 		r.SetRef(r)
 		items = append(items, r.TreeItem)
 	}
 	lists.TreeSetRoots(n, items)
-	cols := o.Columns
 	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
 	On(n, Handlers{ // always: the handler carries the columns and mirror
 		Change: func(n *kit.Node) {
@@ -319,7 +319,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 			}
 		},
 	})
-	setLeaf(n, &leafState{treeColumns: append([]string(nil), cols...)})
+	setLeaf(n, &leafState{treeColumns: cols})
 	return n
 }
 

@@ -357,8 +357,10 @@ func setStr(n *Node, key, v string) bool {
 		Invalidate(n)
 		return true
 	case "mask": // one UTF-8 character, "" = plain
-		r, _ := utf8.DecodeRuneInString(v)
-		n.Mask = r
+		n.Mask = 0
+		if v != "" {
+			n.Mask, _ = utf8.DecodeRuneInString(v)
+		}
 		if n.Edit != nil {
 			n.Edit.Mask = n.Mask
 		}
@@ -540,7 +542,9 @@ func PropStrsCount(n *Node, key string) int {
 	switch key {
 	case "items":
 		return len(n.Items.V)
-	case "shortcuts":
+	case "icons":
+		return len(n.ItemIconsS.V)
+	case "shortcuts", "headers", "groups":
 		return len(n.Shortcuts.V)
 	}
 	return 0

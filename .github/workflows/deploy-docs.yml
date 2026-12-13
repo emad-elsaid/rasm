@@ -6,6 +6,12 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'cmd/docsexamples/**'
+      - 'ui/**'
+      - 'kit/**'
+      - 'gpu/**'
+      - 'core/**'
+      - 'go.mod'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
@@ -26,6 +32,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
 
       - name: Setup Node
         uses: actions/setup-node@v4

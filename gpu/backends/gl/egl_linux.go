@@ -257,6 +257,12 @@ func (e *eglState) platformDisplay(platform uint32, native uintptr) (uintptr, bo
 	return 0, false
 }
 
+// gbmDisplay asks EGL for the GBM platform display bound to dev. Passing the
+// device (not 0) keeps the display on the same DRM node the caller opened.
+func (e *eglState) gbmDisplay(dev uintptr) (uintptr, bool) {
+	return e.platformDisplay(eglPlatformGBMKHR, dev)
+}
+
 // gbmPlatformDisplay opens a render node and asks EGL for the GBM platform.
 func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 	if e.api.getPlatformDisplayEXT == nil && e.api.getPlatformDisplay == nil {
@@ -292,7 +298,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 			continue
 		}
 		e.gbmLib, e.gbmDevice, e.gbmFile, e.gbmClose = lib, dev, f, destroy
-		d, _ := e.platformDisplay(eglPlatformGBMKHR, 0)
+		d, _ := e.gbmDisplay(dev)
 		if d == 0 {
 			return 0, "eglGetPlatformDisplay(GBM) returned no display"
 		}

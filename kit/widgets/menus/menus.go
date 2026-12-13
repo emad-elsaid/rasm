@@ -232,6 +232,11 @@ func clipMenuPath(s string) string {
 }
 
 func menuFilterWalk(items []kit.MenuItem, path string, out *[]kit.MenuItem) {
+	menuFilterWalkEnabled(items, path, true, out)
+}
+
+// menuFilterWalkEnabled carries the enabled state of the submenus above into each leaf.
+func menuFilterWalkEnabled(items []kit.MenuItem, path string, parentEnabled bool, out *[]kit.MenuItem) {
 	for i := range items {
 		it := &items[i]
 		if menuSpecIsSep(it) {
@@ -242,13 +247,16 @@ func menuFilterWalk(items []kit.MenuItem, path string, out *[]kit.MenuItem) {
 			full = clipMenuPath(path + " \u25b8 " + it.Text)
 		}
 		if len(it.Sub) > 0 {
-			menuFilterWalk(it.Sub, full, out)
+			menuFilterWalkEnabled(it.Sub, full, parentEnabled && it.Enabled != 0, out)
 			continue
 		}
 		// every leaf is a candidate; the string search filters and ranks them
 		s := *it
 		s.Text = full
 		s.Sub = nil
+		if !parentEnabled {
+			s.Enabled = 0 // a leaf under a disabled submenu stays disabled
+		}
 		*out = append(*out, s)
 	}
 }

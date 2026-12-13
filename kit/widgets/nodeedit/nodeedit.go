@@ -9,6 +9,7 @@ package nodeedit
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -1459,6 +1460,30 @@ func editorInit(n *kit.Node) {
 
 func editorFree(n *kit.Node) { n.Ext = nil }
 
+// editorDetach keeps links, which are child indices, valid when a node leaves: its links drop, later nodes shift down.
+func editorDetach(editor, child *kit.Node) {
+	idx := slices.Index(editor.Kids, child)
+	links := linksGet(editor)
+	if idx < 0 || len(links) == 0 {
+		return
+	}
+	keep := links[:0]
+	for _, l := range links {
+		if l.From == idx || l.To == idx {
+			continue
+		}
+		if l.From > idx {
+			l.From--
+		}
+		if l.To > idx {
+			l.To--
+		}
+		keep = append(keep, l)
+	}
+	dropped := len(links) - len(keep)
+	linksSetEx(editor, keep, dropped > 0)
+}
+
 func editorMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	u := kit.Unit()
 	h := n.HeightUnits
@@ -1576,7 +1601,7 @@ var graphNodeClass = &kit.Class{
 var nodeEditorClass = &kit.Class{
 	Name: "nodeeditor", A11yRole: kit.RoleGroup,
 	Flags: kit.ClsInteractive | kit.ClsButtons | kit.ClsDrags,
-	Init:  editorInit, Free: editorFree, Measure: editorMeasure, Arrange: editorArrange,
+	Init:  editorInit, Free: editorFree, Detach: editorDetach, Measure: editorMeasure, Arrange: editorArrange,
 	Draw: editorDraw, DrawTree: editorDraw, Hit: editorHit,
 	Press: editorPress, Drag: editorDrag, Release: editorRelease, Cancel: editorCancel,
 	PopupPick: editorPopupPick, Wheel: editorWheel, Gesture: editorGesture, Key: editorKey,

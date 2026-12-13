@@ -3,7 +3,10 @@
 package demoutil
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -34,4 +37,23 @@ func TestPxAndInk(t *testing.T) {
 	require.Zero(t, Px(r, 3, 0))
 	require.Equal(t, 2, Ink(r, 0, 0, 3, 2, bg))
 	require.Equal(t, 1, Ink(r, 0, 0, 1, 1, bg))
+}
+
+func TestCheckTimeout(t *testing.T) {
+	require.NoError(t, CheckTimeout(0))
+	require.NoError(t, CheckTimeout(time.Second))
+	require.Error(t, CheckTimeout(-time.Second))
+}
+
+func TestDumpRasterCreatesDirsAndReportsErrors(t *testing.T) {
+	r := gpu.NewRaster(4, 4)
+	path := filepath.Join(t.TempDir(), "nested", "out.png")
+	require.NoError(t, DumpRaster(r, path))
+	st, err := os.Stat(path)
+	require.NoError(t, err)
+	require.NotZero(t, st.Size())
+
+	blocker := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+	require.Error(t, DumpRaster(r, filepath.Join(blocker, "out.png")), "a failure is returned, not fatal")
 }

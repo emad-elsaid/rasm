@@ -534,3 +534,30 @@ func TestA11yTextActions(t *testing.T) {
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(txt), Action: kit.A11ySetValue, Text: new("after")}))
 	require.Equal(t, "after", txt.Text)
 }
+
+func TestA11yActionRespectsDisabledAndOff(t *testing.T) {
+	ctx, root := a11yRig()
+	holder := kit.NewBox()
+	root.Add(holder)
+	require.True(t, SetSubtree(holder, []kit.A11yNode{
+		{ID: 7, Parent: -1, Role: kit.RoleButton, Name: "Off", Flags: kit.A11yDisabled},
+		{ID: 8, Parent: -1, Role: kit.RoleButton, Name: "On"},
+	}))
+	nodes, _ := Tree(ctx, "")
+	off := a11yByName(t, nodes, "Off")
+	on := a11yByName(t, nodes, "On")
+
+	heard := 0
+	ctx.Tap = func(e kit.Event) {
+		if r, ok := e.(kit.RawEvent); ok && r.Kind == kit.EvA11yAction {
+			heard++
+		}
+	}
+	require.False(t, Action(ctx, &kit.A11yRequest{ID: off.ID, Action: kit.A11yClick}))
+	require.Zero(t, heard, "a disabled host node hears no action")
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: off.ID, Action: kit.A11yFocus}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: on.ID, Action: kit.A11yClick}))
+
+	SetWanted(ctx, false)
+	require.False(t, Action(ctx, &kit.A11yRequest{ID: on.ID, Action: kit.A11yClick}), "reader off: nothing to act on")
+}

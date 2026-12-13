@@ -2,7 +2,8 @@
 //
 // It compiles docs/examples/<name> to
 // docs/public/examples/<name>.wasm with GOOS=js GOARCH=wasm and copies the
-// toolchain's wasm_exec.js beside it.
+// toolchain's wasm_exec.js beside it. The cmd/showcase tour is built the
+// same way as showcase.wasm, so the guide can embed the full widget tour.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
@@ -26,15 +27,47 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	names, err := exampleNames(root, *only)
+	progs, err := programs(root, *only)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if err := buildWasm(root, names); err != nil {
+	if err := buildWasm(root, progs); err != nil {
 		fmt.Fprintln(os.Stderr, "docsexamples:", err)
 		os.Exit(1)
 	}
+}
+
+// program is one wasm build: the output name and the package to compile.
+type program struct {
+	name string
+	pkg  string
+}
+
+// extraPrograms are commands built beside the examples.
+var extraPrograms = []program{{name: "showcase", pkg: "./cmd/showcase"}}
+
+// programs lists every wasm build, filtered by only (empty: all). A name that
+// matches neither an example nor an extra program is an error.
+func programs(root, only string) ([]program, error) {
+	names, err := exampleNames(root, "")
+	if err != nil {
+		return nil, err
+	}
+	var out []program
+	for _, name := range names {
+		out = append(out, program{name: name, pkg: "./docs/examples/" + name})
+	}
+	out = append(out, extraPrograms...)
+	if only == "" {
+		return out, nil
+	}
+	for _, p := range out {
+		if p.name == only {
+			return []program{p}, nil
+		}
+	}
+	return nil, fmt.Errorf("no example or program named %q", only)
 }
 
 // exampleNames lists docs/examples/<name> dirs, minus the shared helper.
@@ -62,8 +95,8 @@ func exampleNames(root, only string) ([]string, error) {
 	return names, nil
 }
 
-// buildWasm compiles every example and stages wasm_exec.js beside the wasm.
-func buildWasm(root string, names []string) error {
+// buildWasm compiles every program and stages wasm_exec.js beside the wasm.
+func buildWasm(root string, progs []program) error {
 	outDir := filepath.Join(root, "docs", "public", "examples")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
@@ -77,9 +110,10 @@ func buildWasm(root string, names []string) error {
 	}
 	fmt.Println("staged docs/public/examples/wasm_exec.js")
 
-	for _, name := range names {
+	for _, p := range progs {
+		name := p.name
 		target := filepath.Join(outDir, name+".wasm")
-		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", target, "./docs/examples/"+name)
+		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", target, p.pkg)
 		cmd.Dir = root
 		cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 		cmd.Stdout = os.Stdout

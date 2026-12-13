@@ -29,6 +29,11 @@ func (w *Window) applyCursor(cursor int) {
 			return
 		}
 		w.mu.Lock()
+		if w.cursors == nil {
+			w.mu.Unlock()
+			xproto.FreeCursor(w.conn, cur)
+			return
+		}
 		w.cursors[cursor] = cur
 		w.mu.Unlock()
 	}
@@ -95,6 +100,11 @@ func (w *Window) cursorFontID() (xproto.Font, error) {
 	}
 	xproto.OpenFont(w.conn, fid, uint16(len("cursor")), "cursor")
 	w.mu.Lock()
+	if w.cursors == nil {
+		w.mu.Unlock()
+		xproto.CloseFont(w.conn, fid)
+		return 0, errors.New("x11: cursor font on a freed window")
+	}
 	w.cursorFont = fid
 	w.mu.Unlock()
 	return fid, nil

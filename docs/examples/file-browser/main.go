@@ -3,6 +3,7 @@
 package main
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,9 +15,48 @@ import (
 )
 
 func main() {
-	dir := filepath.Join(os.TempDir(), "opencode", "bui-docs-files")
-	_ = os.RemoveAll(dir)
-	_ = os.MkdirAll(filepath.Join(dir, "Projects"), 0o755)
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	dir, cleanup, err := makeSample()
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	// #region file-browser
+	browser := uiviews.FileBrowser(dir, uiviews.FileBrowserOpts{
+		Mode:     kit.FBModeOpen,
+		Multiple: true,
+		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
+	})
+	// #endregion file-browser
+	example.Show("file-browser", 760, 420, browser)
+	return nil
+}
+
+// makeSample writes the demo files under a stable subdirectory name of a
+// fresh temporary root. The returned cleanup removes only that root.
+func makeSample() (dir string, cleanup func(), err error) {
+	root, err := os.MkdirTemp("", "bui-docs-")
+	if err != nil {
+		return "", func() {}, err
+	}
+	dir = filepath.Join(root, "bui-docs-files")
+	if err := writeSample(dir); err != nil {
+		os.RemoveAll(root)
+		return "", func() {}, err
+	}
+	return dir, func() { os.RemoveAll(root) }, nil
+}
+
+func writeSample(dir string) error {
+	if err := os.MkdirAll(filepath.Join(dir, "Projects"), 0o755); err != nil {
+		return err
+	}
 	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local) // fixed mtime keeps the docs image stable
 	for _, f := range []struct {
 		name string
@@ -26,16 +66,13 @@ func main() {
 		{"notes.txt", 1_240},
 		{"render.png", 480_000},
 	} {
-		_ = os.WriteFile(filepath.Join(dir, f.name), make([]byte, f.size), 0o644)
-		_ = os.Chtimes(filepath.Join(dir, f.name), now, now)
+		p := filepath.Join(dir, f.name)
+		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
+			return err
+		}
+		if err := os.Chtimes(p, now, now); err != nil {
+			return err
+		}
 	}
-
-	// #region file-browser
-	browser := uiviews.FileBrowser("/tmp/opencode/bui-docs-files", uiviews.FileBrowserOpts{
-		Mode:     kit.FBModeOpen,
-		Multiple: true,
-		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
-	})
-	// #endregion file-browser
-	example.Show("file-browser", 760, 420, browser)
+	return nil
 }

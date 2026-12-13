@@ -88,6 +88,42 @@ var (
 	customs   []*customData
 )
 
+// ownCustoms is the snapshot of the custom nodes in ctx's own trees, in
+// registry order. It walks only nodes ctx owns, so contexts on different
+// goroutines never read each other's nodes; with no custom nodes it costs
+// one lock and no walk.
+func (ctx *Context) ownCustoms() []*customData {
+	all := customsSnapshot()
+	if len(all) == 0 {
+		return nil
+	}
+	mine := map[*customData]bool{}
+	var walk func(n *Node)
+	walk = func(n *Node) {
+		if n == nil {
+			return
+		}
+		if c := customOf(n); c != nil {
+			mine[c] = true
+		}
+		for _, k := range n.Kids {
+			walk(k)
+		}
+	}
+	walk(ctx.Root)
+	walk(ctx.Header)
+	for _, p := range ctx.Popups {
+		walk(p)
+	}
+	own := all[:0]
+	for _, c := range all {
+		if mine[c] {
+			own = append(own, c)
+		}
+	}
+	return own
+}
+
 func customsSnapshot() []*customData {
 	customsMu.Lock()
 	defer customsMu.Unlock()
@@ -122,7 +158,9 @@ func customFree(n *Node) {
 	customsMu.Lock()
 	for i, p := range customs {
 		if p == c {
-			customs = append(customs[:i], customs[i+1:]...)
+			copy(customs[i:], customs[i+1:])
+			customs[len(customs)-1] = nil // drop the freed node's pointer
+			customs = customs[:len(customs)-1]
 			break
 		}
 	}
@@ -327,7 +365,7 @@ func (ctx *Context) armTimer() {
 			due = t // the caret's next blink
 		}
 	}
-	for _, c := range customsSnapshot() {
+	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.node.Ctx() == ctx && (due == 0 || c.wakeAt < due) {
 			due = c.wakeAt
 		}
@@ -356,7 +394,7 @@ func (ctx *Context) customTimer() {
 	ctx.touchTick()    // a long press that is due
 	any := ImageTick() // animated images whose frame is due
 	now := NowSeconds() + 0.002
-	for _, c := range customsSnapshot() {
+	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
 			c.wantFrame = true
@@ -377,8 +415,7 @@ func (ctx *Context) customTimer() {
 func (ctx *Context) customFrames() {
 	now := NowSeconds() + 0.002
 	ctx.inCustomFrame++
-	snapshot := append([]*customData(nil), customs...)
-	for _, c := range snapshot {
+	for _, c := range ctx.ownCustoms() {
 		if !customRegistered(c) {
 			continue // freed by an earlier Frame callback
 		}
@@ -417,7 +454,7 @@ func customRegistered(c *customData) bool {
 
 // customAnimating is bk_custom_animating.
 func customAnimating(ctx *Context) bool {
-	for _, c := range customsSnapshot() {
+	for _, c := range ctx.ownCustoms() {
 		if c.wantFrame && customLive(c.node, ctx) {
 			return true
 		}

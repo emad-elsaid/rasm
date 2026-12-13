@@ -434,8 +434,31 @@ func fbSearchSet(f *fileBrowser, v string) {
 	fbFilterSort(f)
 }
 
+// fbRowName is the name of the entry at visible row i, "" without one.
+func fbRowName(f *fileBrowser, i int) string {
+	if i < 0 || i >= len(f.vis) || f.vis[i] >= len(f.all) {
+		return ""
+	}
+	return f.all[f.vis[i]].Name
+}
+
+// fbRowOf is the visible row of the named entry, -1 when it is not shown.
+func fbRowOf(f *fileBrowser, name string) int {
+	for k := 0; k < f.nvis; k++ {
+		if name != "" && fbVisEntry(f, k).Name == name {
+			return k
+		}
+	}
+	return -1
+}
+
 // fbFilterSort is fb_filter_sort.
 func fbFilterSort(f *fileBrowser) {
+	fbFilterSortKeep(f, fbRowName(f, f.active), fbRowName(f, f.anchor))
+}
+
+// fbFilterSortKeep is fb_filter_sort; active and anchor follow their entries by name, else clear.
+func fbFilterSortKeep(f *fileBrowser, active, anchor string) {
 	pat := ""
 	if f.search != "" {
 		pat = fbSearchPattern(f.search)
@@ -451,8 +474,8 @@ func fbFilterSort(f *fileBrowser) {
 	}
 	f.nvis = len(f.vis)
 	fbSortVisible(f)
-	f.active = min(f.active, f.nvis-1)
-	f.anchor = min(f.anchor, f.nvis-1) // the C can leave a stale anchor; never index past the list
+	f.active = fbRowOf(f, active)
+	f.anchor = fbRowOf(f, anchor)
 	fbInvalidate(f.list)
 }
 
@@ -1108,8 +1131,15 @@ func fbListSetView(n *kit.Node, axis, first int) {
 	}
 }
 
+// fbListInit gives a standalone list its own state; the browser replaces it.
+func fbListInit(n *kit.Node) {
+	n.Ext = &fileBrowser{list: n, active: -1, anchor: -1}
+	n.Hot = -1
+	n.RenameRow = -1
+}
+
 var fbListClass = &kit.Class{
-	Name: "filelist", Flags: kit.ClsInteractive,
+	Name: "filelist", Flags: kit.ClsInteractive, Init: fbListInit,
 	Measure: fbListMeasure, Draw: fbListDraw, Press: fbListPress, Dbl: fbListDbl, Drag: fbListDrag,
 	Release: fbListRelease, Move: fbListMove, Leave: fbListLeave, Key: fbListKey, Wheel: fbListWheel,
 	CursorAt: fbListCursorAt, FinishEdit: fbListFinishEdit, View: fbListView, SetView: fbListSetView,

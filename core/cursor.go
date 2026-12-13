@@ -62,9 +62,27 @@ func cursorDelimType(uch rune) delimType {
 	}
 }
 
+// Cursor positions are byte offsets into str, valid in [0, len(str)].
+// Every exported helper clamps an out-of-range position into that range
+// and never returns a position outside it. Upstream asserts the range
+// in debug builds and is undefined outside it, so clamping is Go's
+// defined behavior for malformed public input. ok is false only when no
+// step is possible: next at the end, prev at the start.
+
+// cursorClampPos maps any position into [0, len(str)].
+func cursorClampPos(str string, pos int) int {
+	if pos < 0 {
+		return 0
+	}
+	if pos > len(str) {
+		return len(str)
+	}
+	return pos
+}
+
 // cursorDelimAt decodes the character at byte pos and categorizes it.
 func cursorDelimAt(str string, pos int) delimType {
-	if pos >= len(str) {
+	if pos < 0 || pos >= len(str) {
 		return delimNone
 	}
 	r, _ := utf8.DecodeRuneInString(str[pos:])
@@ -72,8 +90,10 @@ func cursorDelimAt(str string, pos int) delimType {
 }
 
 // StrCursorStepNextUTF8 is BLI_str_cursor_step_next_utf8: pos advances
-// past one character, then past any zero-width characters.
+// past one character, then past any zero-width characters. A negative
+// pos is clamped to the start, so the step still advances one character.
 func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
+	pos = cursorClampPos(str, pos)
 	if pos >= len(str) {
 		return pos, false
 	}
@@ -95,8 +115,10 @@ func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 // StrCursorStepPrevUTF8 is BLI_str_cursor_step_prev_utf8: pos steps back
 // one character, then past any zero-width characters. A NUL is
 // zero-width and stepped over, as upstream (no NUL check backwards).
+// A pos past the end is clamped to the end and steps back from there.
 func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
-	if pos <= 0 || pos > len(str) {
+	pos = cursorClampPos(str, pos)
+	if pos <= 0 {
 		return pos, false
 	}
 	prev := pos
@@ -115,8 +137,10 @@ func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 }
 
 // StrCursorStepUTF8 is BLI_str_cursor_step_utf8: moves the cursor one
-// character, or one delimiter run (a word).
+// character, or one delimiter run (a word). pos is clamped into
+// [0, len(str)] first, and the result is always inside that range.
 func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump CursorJump, useInitStep bool) int {
+	pos = cursorClampPos(str, pos)
 	posOrig := pos
 
 	if direction == CursorDirNext {
@@ -174,8 +198,10 @@ func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump 
 
 // StrCursorStepBoundsUTF8 is BLI_str_cursor_step_bounds_utf8: the word
 // bounds around a position; each side expands only when it is the
-// smaller category, so white-space never wins over a word.
+// smaller category, so white-space never wins over a word. pos is
+// clamped into [0, len(str)] first.
 func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
+	pos = cursorClampPos(str, pos)
 	prev, next := delimNone, delimNone
 	if pos > 0 {
 		prev = cursorDelimAt(str, pos-1)

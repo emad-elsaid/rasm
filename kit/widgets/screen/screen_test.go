@@ -752,3 +752,46 @@ func TestScreenTolerancesStayFractional(t *testing.T) {
 	require.InDelta(t, areaMinX*1.25, areaJointolenceX(), 1e-6)
 	require.InDelta(t, headerYUnscaled*1.25, areaJointolenceY(), 1e-6)
 }
+
+type areaShape struct{ x1, y1, x3, y3 int }
+
+func screenShapes(r *screenRig) ([]areaShape, int, int) {
+	var out []areaShape
+	for _, k := range r.scr.Kids {
+		a := areaOf(k)
+		out = append(out, areaShape{a.v1.x, a.v1.y, a.v3.x, a.v3.y})
+	}
+	sd := screenDataOf(r.scr)
+	return out, len(sd.verts), len(sd.edges)
+}
+
+func TestAreaJoinUnalignableLeavesTopology(t *testing.T) {
+	r := newScreenRig(t, 600, 400, 1)
+	bottom := r.scr.Kids[0]
+	top := AreaSplit(bottom, AxisH, 0.5)
+	require.NotNil(t, top)
+	left := AreaSplit(top, AxisV, 0.5)
+	require.NotNil(t, left)
+	mid := AreaSplit(top, AxisV, 0.5)
+	require.NotNil(t, mid)
+	// top row: left | mid | top; squeeze the right-hand area under the join tolerance
+	m, tp := areaOf(mid), areaOf(top)
+	narrow := tp.v3.x - 10
+	m.v3.x, m.v4.x = narrow, narrow
+	require.Less(t, tp.v3.x-tp.v1.x, int(areaJointolenceX()))
+	require.Greater(t, m.v1.x-areaOf(left).v1.x, int(areaJointolenceX())) // the bottom area overhangs the middle one
+
+	before, nverts, nedges := screenShapes(r)
+
+	require.False(t, screenAreaJoinEx(r.scr, bottom, mid, false))
+	after, v, e := screenShapes(r)
+	require.Equal(t, before, after)
+	require.Equal(t, nverts, v)
+	require.Equal(t, nedges, e)
+
+	require.False(t, AreaJoin(bottom, mid))
+	after, v, e = screenShapes(r)
+	require.Equal(t, before, after)
+	require.Equal(t, nverts, v)
+	require.Equal(t, nedges, e)
+}

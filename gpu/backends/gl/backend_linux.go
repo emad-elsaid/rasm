@@ -35,6 +35,9 @@ type Backend struct {
 	fw    int
 	fh    int
 	err   error
+	// uploadErr keeps the last volatile re-upload failure so a skipped
+	// draw is diagnosable instead of silently showing stale pixels.
+	uploadErr error
 
 	textures  []uint32
 	freeSlots []int

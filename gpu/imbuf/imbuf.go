@@ -16,6 +16,7 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"sync/atomic"
@@ -127,20 +128,23 @@ func newImBufKeys(frames int) uint64 {
 	return imbKey.Add(uint64(frames)) - uint64(frames) + 1
 }
 
-// NewImBuf is imb_alloc: one buffer with uninitialized pixels.
+// NewImBuf is imb_alloc: one buffer with uninitialized pixels. A request
+// outside the side or pixel budget returns nil; the budget is checked by
+// division so a large frame count cannot overflow it.
 func NewImBuf(x, y, frames int) *ImBuf {
 	if x <= 0 || y <= 0 || frames <= 0 || x > ImBufMaxSide || y > ImBufMaxSide {
 		return nil
 	}
-	if int64(x)*int64(y)*int64(frames) > ImBufMaxPixels {
+	if frames > ImBufMaxPixels/(x*y) {
 		return nil
 	}
+	pixels := x * y * frames
 	ib := &ImBuf{
 		X: x, Y: y, Frames: frames,
 		SrcX: x, SrcY: y,
 		Key:          newImBufKeys(frames),
 		PixmapFormat: gpu.PixmapARGB,
-		Rect:         make([]uint32, x*y*frames),
+		Rect:         make([]uint32, pixels),
 	}
 	ib.Size = imbAllocationSize(frames, x, y)
 	ib.Crop[2] = float32(x)
@@ -184,7 +188,9 @@ func (ib *ImBuf) Rekey() {
 	}
 }
 
-// Frame is BK_imbuf_pixels' frame form: one frame's premultiplied words.
+// Frame is a forwarding alias for Pixels, kept for the C API's shape.
+//
+// Deprecated: call Pixels.
 func (ib *ImBuf) Frame(frame int) []uint32 { return ib.Pixels(frame) }
 
 // SizeOf is BK_imbuf_size: size and frame count.
@@ -235,22 +241,6 @@ func (ib *ImBuf) LoopsCount() int {
 	return ib.Loops
 }
 
-// ImBufSize is BK_imbuf_size.
-
-// ImBufFormat is BK_imbuf_format.
-
-// ImBufPixels is BK_imbuf_pixels.
-
-// ImBufDelay is BK_imbuf_delay.
-
-// ImBufLoops is BK_imbuf_loops.
-
-// ImBufRGBA is BK_imbuf_rgba.
-
-// ImBufTexture is BK_imbuf_texture.
-
-// ImBufTextureUpdate is BK_imbuf_texture_update.
-
 // RGBA is BK_imbuf_rgba: straight RGBA into dst (w*h*4 bytes).
 func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 	px := ib.Pixels(frame)
@@ -294,7 +284,6 @@ func Premultiply(dst []uint32, rgba []byte, n int) {
 }
 
 // Unpremultiply is imb_unpremultiply.
-
 func unpremultiply(rgba []byte, src []uint32, n int) {
 	for i := 0; i < n; i++ {
 		c := src[i]
@@ -339,7 +328,7 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 
 // FromARGB is BK_imbuf_from_argb: premultiplied 0xAARRGGBB words.
 func FromARGB(argb []uint32, w, h int) *ImBuf {
-	if argb == nil || w <= 0 || h <= 0 || len(argb) < w*h {
+	if argb == nil || w <= 0 || h <= 0 || int64(len(argb)) < int64(w)*int64(h) {
 		return nil
 	}
 	ib := NewImBuf(w, h, 1)
@@ -517,6 +506,9 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	_, _, _, _, webpAnim, _ := webpInfo(data)
 	animated := info.Format == ImageGIF || (info.Format == ImageWebP && webpAnim)
 	if animated {
+		if !animPreflight(data, info.Format) {
+			return nil, fmt.Errorf("%w: %s", ErrDecodeBudget, ImageFormatName(info.Format))
+		}
 		var ib *ImBuf
 		if info.Format == ImageGIF {
 			ib = decodeGIF(data)
@@ -722,13 +714,56 @@ var (
 	ErrNoFrame = errors.New("frame out of range")
 	// ErrNotAnimation is a still image passed to OpenAnim.
 	ErrNotAnimation = errors.New("not an animation")
+	// ErrDecodeBudget is an animation whose declared frames exceed the
+	// cumulative decoder budget (see animBudgetOK).
+	ErrDecodeBudget = fmt.Errorf("%w: image decode budget exceeded", ErrDecode)
 )
 
-// LoadFile is BK_imbuf_load: read and decode a file.
+// ImBufMaxFileBytes is the default ceiling for LoadFile and ProbeFile
+// (256 MiB). Larger files are rejected with ErrFileTooLarge without
+// reading them; use LoadFileLimit for another ceiling.
+const ImBufMaxFileBytes = 256 << 20
+
+// ImBufMaxProbeBytes bounds ProbeFile's fallback read when the first
+// 64 KiB is not enough for the header (a JPEG's EXIF can sit farther in).
+const ImBufMaxProbeBytes = 8 << 20
+
+// ErrFileTooLarge is a file past the loader's byte ceiling.
+var ErrFileTooLarge = errors.New("image file too large")
+
+// LoadFile is BK_imbuf_load: read and decode a file, refusing more than
+// ImBufMaxFileBytes.
 func LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
-	data, err := os.ReadFile(path)
+	return LoadFileLimit(path, maxW, maxH, ImBufMaxFileBytes)
+}
+
+// LoadFileLimit is LoadFile with an explicit byte ceiling: maxBytes <= 0
+// means ImBufMaxFileBytes.
+func LoadFileLimit(path string, maxW, maxH, maxBytes int) (*ImBuf, error) {
+	data, err := readFileBounded(path, maxBytes)
 	if err != nil {
 		return nil, fmt.Errorf("load %q: %w", path, err)
 	}
 	return Decode(data, maxW, maxH)
+}
+
+// readFileBounded reads at most maxBytes, probing one byte past the limit
+// so an oversized file is reported instead of silently truncated.
+func readFileBounded(path string, maxBytes int) ([]byte, error) {
+	if maxBytes <= 0 {
+		maxBytes = ImBufMaxFileBytes
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, int64(maxBytes)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBytes {
+		return nil, ErrFileTooLarge
+	}
+	return data, nil
 }

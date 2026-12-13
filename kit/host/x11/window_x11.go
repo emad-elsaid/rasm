@@ -558,15 +558,17 @@ func (w *Window) Free() {
 	hostMu.Unlock()
 	w.readerStopOnce.Do(func() { close(w.readerStop) })
 	if w.conn != nil {
-		for _, c := range w.cursors {
+		w.mu.Lock()
+		cursors, font := w.cursors, w.cursorFont
+		w.cursors, w.cursorFont = nil, 0
+		w.mu.Unlock()
+		for _, c := range cursors {
 			if c != 0 {
 				xproto.FreeCursor(w.conn, c)
 			}
 		}
-		w.cursors = nil
-		if w.cursorFont != 0 {
-			xproto.CloseFont(w.conn, w.cursorFont)
-			w.cursorFont = 0
+		if font != 0 {
+			xproto.CloseFont(w.conn, font)
 		}
 		w.conn.Close()
 	}

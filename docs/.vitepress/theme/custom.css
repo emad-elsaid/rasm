@@ -45,3 +45,14 @@
   color: var(--vp-c-text-2);
   font-size: 0.85rem;
 }
+
+/* The showcase needs the room of a real window: let its page use the width. */
+.showcase-page .VPDoc .container,
+.showcase-page .VPDoc .content-container,
+.showcase-page .VPDoc .content {
+  max-width: 1240px !important;
+}
+
+.showcase-page .example-player canvas {
+  max-width: 1180px;
+}

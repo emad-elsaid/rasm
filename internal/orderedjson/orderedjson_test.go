@@ -3,6 +3,7 @@
 package orderedjson
 
 import (
+	"bytes"
 	"math"
 	"strings"
 	"testing"
@@ -38,9 +39,129 @@ func TestParseLimitsAndErrors(t *testing.T) {
 			require.Error(t, err)
 		})
 	}
-	for _, text := range []string{"1e999", "-1e999"} {
-		v, err := Parse([]byte(text))
-		require.NoError(t, err)
-		require.True(t, math.IsInf(v.Num, 1))
+}
+
+// kit_json.c rejects non-finite numbers, both overflow signs; underflow
+// to zero is finite and accepted.
+func TestParseNumberRange(t *testing.T) {
+	for _, text := range []string{"1e999", "-1e999", "1e400", "-1e400"} {
+		t.Run(text, func(t *testing.T) {
+			v, err := Parse([]byte(text))
+			require.Nil(t, v)
+			require.ErrorContains(t, err, "bad number")
+		})
 	}
+
+	for _, tc := range []struct {
+		text string
+		want float64
+	}{
+		{"1.7976931348623157e308", math.MaxFloat64},
+		{"-1.7976931348623157e308", -math.MaxFloat64},
+		{"1e-999", 0},
+		{"-1e-999", 0}, // a negative underflow keeps its sign as -0
+		{"5e-324", math.SmallestNonzeroFloat64},
+		{"0", 0},
+		{"-0", 0},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			v, err := Parse([]byte(tc.text))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, v.Num)
+			if strings.HasPrefix(tc.text, "-") {
+				require.True(t, math.Signbit(v.Num), "sign of %s", tc.text)
+			}
+		})
+	}
+}
+
+// The value budget mirrors kit_json.c MAX_NODES: every array element and
+// every object member value counts, the root container counts once.
+func TestParseValueLimit(t *testing.T) {
+	zeros := func(n int) []byte {
+		return []byte("[" + strings.Repeat("0,", n-1) + "0]")
+	}
+	_, err := Parse(zeros(maxValues - 1)) // 199,999 zeros plus the array
+	require.NoError(t, err)
+	_, err = Parse(zeros(maxValues)) // 200,000 zeros plus the array
+	require.ErrorContains(t, err, "too many values")
+	_, err = Parse(zeros(maxValues + 1))
+	require.ErrorContains(t, err, "too many values")
+
+	// object member values count the same way
+	obj := func(n int) []byte {
+		var b strings.Builder
+		b.WriteString("{")
+		for i := 0; i < n; i++ {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			b.WriteString(`"k":0`)
+		}
+		b.WriteString("}")
+		return []byte(b.String())
+	}
+	_, err = Parse(obj(maxValues - 1))
+	require.NoError(t, err)
+	_, err = Parse(obj(maxValues))
+	require.ErrorContains(t, err, "too many values")
+}
+
+// The input budget mirrors kit_json.c MAX_INPUT.
+func TestParseInputLimit(t *testing.T) {
+	_, err := Parse(make([]byte, maxInput+1))
+	require.ErrorContains(t, err, "larger than")
+	// exactly at the limit is not rejected by the size check
+	padded := append([]byte("1"), bytes.Repeat([]byte(" "), maxInput-1)...)
+	v, err := Parse(padded)
+	require.NoError(t, err)
+	require.Equal(t, float64(1), v.Num)
+}
+
+func FuzzParse(f *testing.F) {
+	for _, s := range []string{
+		`{}`, `[]`, `null`, `{"a":1}`, `{"a":1,"a":2}`, `[1,2,3]`,
+		`"x"`, `1e999`, `-1e999`, `1e-999`, `{"a":`, `[1,]`, `1 2`,
+		strings.Repeat("[", 33) + "0" + strings.Repeat("]", 33),
+		`{"k":[{"n":1e308}]}`,
+	} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		v, err := Parse([]byte(s))
+		if err != nil {
+			require.Nil(t, v)
+			return
+		}
+		depth, count := 0, 0
+		var walk func(v *Value, d int)
+		walk = func(v *Value, d int) {
+			count++
+			if d > depth {
+				depth = d
+			}
+			switch v.Kind {
+			case Number:
+				require.False(t, math.IsInf(v.Num, 0) || math.IsNaN(v.Num))
+			case Array:
+				for i := range v.Arr {
+					walk(&v.Arr[i], d+1)
+				}
+			case Object:
+				for i := range v.Obj {
+					walk(&v.Obj[i].Val, d+1)
+				}
+			}
+		}
+		walk(v, 1)
+		require.LessOrEqual(t, depth, maxDepth)
+		require.LessOrEqual(t, count, maxValues)
+	})
+}
+
+func TestNumberBoundaryString(t *testing.T) {
+	// a boundary value written with more digits is still finite
+	v, err := Parse([]byte("3.4028234663852886e38"))
+	require.NoError(t, err)
+	require.Equal(t, float64(math.MaxFloat32), v.Num)
 }

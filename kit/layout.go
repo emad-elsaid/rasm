@@ -487,7 +487,6 @@ func floatPrefix(s string) (float64, int, bool) {
 		v, _ := strconv.ParseFloat(s[:i]+"nan", 64)
 		return v, i + len("nan"), true
 	}
-	start := i
 	digits := 0
 	if i+1 < len(s) && s[i] == '0' && (s[i+1] == 'x' || s[i+1] == 'X') {
 		i += 2
@@ -506,24 +505,26 @@ func floatPrefix(s string) (float64, int, bool) {
 		if hexDigits == 0 {
 			return 0, 0, false
 		}
-		end := i
+		mantissa := s[:i]
+		exp := ""
 		if i < len(s) && (s[i] == 'p' || s[i] == 'P') {
-			i++
-			if i < len(s) && (s[i] == '+' || s[i] == '-') {
-				i++
+			j := i + 1
+			if j < len(s) && (s[j] == '+' || s[j] == '-') {
+				j++
 			}
-			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-				i++
+			d := j
+			for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+				j++
 			}
-		} else {
-			i = end // no exponent: Go needs one
-			v, err := strconv.ParseUint(s[start+2:end], 16, 64)
-			if err != nil {
-				return 0, 0, false
+			if j > d {
+				i = j
+				exp = s[len(mantissa):i]
 			}
-			return float64(v), end, true
 		}
-		v, err := strconv.ParseFloat(s[start:i], 64)
+		if exp == "" {
+			exp = "p0" // Go needs an exponent; strtod does not
+		}
+		v, err := strconv.ParseFloat(mantissa+exp, 64)
 		if err != nil {
 			return 0, 0, false
 		}

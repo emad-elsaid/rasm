@@ -107,13 +107,14 @@ type Window struct {
 	clipHave bool
 
 	drag  bool // this window owns the pointer drag
-	queue []inputEvent
+	queue *eventQueue
 	posts []func()
 
 	wake  chan struct{}
 	frame chan struct{}
 
 	timers    map[int]*windowTimer
+	wtimers   map[*wasmTimer]struct{}
 	nextTimer int
 
 	funcs     []js.Func
@@ -171,11 +172,20 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		}
 	}
 	mode, modeErr := requestedRenderer()
-	gpuBack, gpuErr := chooseRenderer(canvas, mode, modeErr)
+	gpuBack, gpuErr, fatal := chooseRenderer(canvas, mode, modeErr)
+	if fatal != nil {
+		if created {
+			canvas.Call("remove")
+		}
+		return nil, fatal
+	}
 	g2d := js.Value{}
 	if gpuBack == nil {
 		g2d = canvas.Call("getContext", "2d")
 		if !g2d.Truthy() {
+			if err := canvasReplaceErr(created); err != nil {
+				return nil, err
+			}
 			canvas, g2d = replaceCanvas(canvas)
 		}
 		if !g2d.Truthy() {
@@ -259,6 +269,12 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 		return nil
 	})
 	t.id = js.Global().Call("setTimeout", t.cb, max(0, ms))
+	w.mu.Lock()
+	if w.wtimers == nil {
+		w.wtimers = map[*wasmTimer]struct{}{}
+	}
+	w.wtimers[t] = struct{}{}
+	w.mu.Unlock()
 	return t
 }
 
@@ -287,6 +303,7 @@ func (t *wasmTimer) fire() {
 		return
 	}
 	t.cb.Release()
+	t.forget()
 	t.w.post(t.f)
 }
 
@@ -296,6 +313,13 @@ func (t *wasmTimer) Stop() {
 	}
 	js.Global().Call("clearTimeout", t.id)
 	t.cb.Release()
+	t.forget()
+}
+
+func (t *wasmTimer) forget() {
+	t.w.mu.Lock()
+	delete(t.w.wtimers, t)
+	t.w.mu.Unlock()
 }
 
 // -- kit.Surface --
@@ -337,9 +361,14 @@ func (w *Window) Close() {
 	w.closed = true
 	w.queue = nil
 	created := w.created
+	timers := w.wtimers
+	w.wtimers = nil
 	id, timer := w.rafID, w.rafTimer
 	w.rafID, w.frameScheduled = js.Value{}, false
 	w.mu.Unlock()
+	for t := range timers {
+		t.Stop()
+	}
 	if activeWindow == w {
 		activeWindow = nil
 	}
@@ -788,6 +817,9 @@ func (w *Window) render(full bool) {
 	regions := w.ctx.Render(w.raster, ww, hh, full)
 	if regions != 0 || full {
 		w.Present(nil, w.raster)
+		if w.contextLost() {
+			w.fallbackSoftware()
+		}
 	}
 	w.mu.Lock()
 	if regions != 0 || full {

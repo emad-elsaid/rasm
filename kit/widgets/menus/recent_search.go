@@ -5,8 +5,10 @@
 package menus
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -17,6 +19,7 @@ import (
 var (
 	recentSearchesDisabled bool
 	recentSearchesClock    int
+	clearedSinceLoad       bool // guarded by recentSearches.Mu
 	recentSearches         = &core.RecentCache{LogicalTimeByStr: map[string]int{}}
 )
 
@@ -33,6 +36,7 @@ func RecentSearchesClear() {
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
 	clearRecent()
+	clearedSinceLoad = true
 }
 
 func clearRecent() {
@@ -69,11 +73,21 @@ func RecentSearchesCache() *core.RecentCache {
 }
 
 // RecentSearchesSave is BK_recent_searches_save: one item per line,
-// oldest first; no file when the cache is empty.
+// oldest first; an empty cache removes the file only after an explicit clear.
 func RecentSearchesSave(path string) error {
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
-	if recentSearchesDisabled || path == "" || len(recentSearches.LogicalTimeByStr) == 0 {
+	if recentSearchesDisabled || path == "" {
+		return nil
+	}
+	if len(recentSearches.LogicalTimeByStr) == 0 {
+		if !clearedSinceLoad {
+			return nil
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		clearedSinceLoad = false
 		return nil
 	}
 	type entry struct {
@@ -92,7 +106,11 @@ func RecentSearchesSave(path string) error {
 		b.WriteString(e.str)
 		b.WriteByte('\n')
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		return err
+	}
+	clearedSinceLoad = false
+	return nil
 }
 
 // RecentSearchesLoad is BK_recent_searches_load.
@@ -106,15 +124,13 @@ func RecentSearchesLoad(path string) error {
 	// std::getline: no phantom entry for the trailing newline
 	recentSearchesClock = 0
 	clearRecent()
-	data, err := os.ReadFile(path)
+	clearedSinceLoad = false
+	data, err := readRecentTail(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
-	}
-	if len(data) > maxRecentBytes {
-		data = data[len(data)-maxRecentBytes:]
 	}
 	lines := strings.Split(string(data), "\n")
 	if n := len(lines); n > 0 && lines[n-1] == "" {
@@ -128,6 +144,43 @@ func RecentSearchesLoad(path string) error {
 		recentSearchesClock++
 	}
 	return nil
+}
+
+// readRecentTail reads at most the last maxRecentBytes, whole lines only: a
+// cut-off first line is dropped, and a single oversized line yields nothing.
+func readRecentTail(path string) ([]byte, error) {
+	fp, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fp.Close()
+	st, err := fp.Stat()
+	if err != nil {
+		return nil, err
+	}
+	cut := st.Size() > maxRecentBytes
+	if cut { // one extra byte tells whether the tail starts on a line boundary
+		if _, err := fp.Seek(st.Size()-maxRecentBytes-1, io.SeekStart); err != nil {
+			return nil, err
+		}
+	}
+	data, err := io.ReadAll(io.LimitReader(fp, maxRecentBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if !cut {
+		return data, nil
+	}
+	if len(data) > maxRecentBytes {
+		if data[0] == '\n' {
+			return data[1:], nil
+		}
+		data = data[1:]
+	}
+	if i := bytes.IndexByte(data, '\n'); i >= 0 {
+		return data[i+1:], nil
+	}
+	return nil, nil
 }
 
 const (

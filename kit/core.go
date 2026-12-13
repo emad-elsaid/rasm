@@ -169,6 +169,7 @@ type Node struct {
 	CtxRoot *Context // set on a context's root
 	Ref     any      // host object
 	User    any      // caller data; kit never reads it
+	Facade  any      // caller-owned by ui/core; kit never reads it
 
 	X, Y, W, H int
 	Shown      Rect // where the last layout put it (empty: not shown)
@@ -352,8 +353,6 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 	if child.Parent != nil {
 		// keep alive across the move
 		child.Parent.Remove(child)
-		parent.AddAt(child, index)
-		return true
 	}
 	if index < 0 || index > len(parent.Kids) {
 		index = len(parent.Kids)
@@ -438,7 +437,9 @@ func nodeDetach(child *Node) {
 	}
 	for i, k := range p.Kids {
 		if k == child {
-			p.Kids = append(p.Kids[:i], p.Kids[i+1:]...)
+			n := copy(p.Kids[i:], p.Kids[i+1:])
+			p.Kids[i+n] = nil
+			p.Kids = p.Kids[:i+n]
 			break
 		}
 	}

@@ -31,6 +31,7 @@ type demo struct {
 	shownTitle string
 	pages      []string
 	assets     mediaAssets
+	assetErr   error
 }
 
 // refreshRender writes the attached backend into the footer.
@@ -169,7 +170,10 @@ func main() {
 	flag.Parse()
 
 	d := &demo{}
-	d.assets, _ = makeAssets(filepath.Join(os.TempDir(), "bui-showcase-assets"))
+	d.assets, d.assetErr = loadAssets()
+	if d.assetErr != nil {
+		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
+	}
 	d.app = ui.NewWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
 	defer d.app.Close()
 

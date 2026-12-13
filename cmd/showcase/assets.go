@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/color/palette"
 	"image/gif"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -19,23 +20,42 @@ type mediaAssets struct {
 	anim     string
 }
 
+// ready reports whether every asset was generated.
+func (a mediaAssets) ready() bool {
+	return a.gradient != "" && a.checker != "" && a.anim != ""
+}
+
+var gifWriter = writeGIF
+
+// makeAssets writes the demo media into a private subdirectory of dir. On
+// failure it removes only that subdirectory and returns the zero value, so a
+// partial set is never handed out.
 func makeAssets(dir string) (mediaAssets, error) {
-	var a mediaAssets
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return a, err
+		return mediaAssets{}, err
 	}
-	a.gradient = filepath.Join(dir, "gradient.png")
-	a.checker = filepath.Join(dir, "checker.png")
-	a.anim = filepath.Join(dir, "pulse.gif")
+	own, err := os.MkdirTemp(dir, "assets-")
+	if err != nil {
+		return mediaAssets{}, err
+	}
+	a := mediaAssets{
+		gradient: filepath.Join(own, "gradient.png"),
+		checker:  filepath.Join(own, "checker.png"),
+		anim:     filepath.Join(own, "pulse.gif"),
+	}
+	fail := func(err error) (mediaAssets, error) {
+		os.RemoveAll(own)
+		return mediaAssets{}, err
+	}
 
 	if err := writePNG(a.gradient, gradientImage(480, 120)); err != nil {
-		return a, err
+		return fail(err)
 	}
 	if err := writePNG(a.checker, checkerImage(180, 100)); err != nil {
-		return a, err
+		return fail(err)
 	}
-	if err := writeGIF(a.anim); err != nil {
-		return a, err
+	if err := gifWriter(a.anim); err != nil {
+		return fail(err)
 	}
 	return a, nil
 }
@@ -75,6 +95,18 @@ func checkerImage(w, h int) *image.RGBA {
 }
 
 func writeGIF(path string) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := encodeGIF(f); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+func encodeGIF(wr io.Writer) error {
 	const w, h, frames = 320, 120, 18
 	delays := make([]int, frames)
 	out := make([]*image.Paletted, frames)
@@ -97,12 +129,7 @@ func writeGIF(path string) error {
 		}
 		out[f] = frame
 	}
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return gif.EncodeAll(f, &gif.GIF{Image: out, Delay: delays, LoopCount: 0})
+	return gif.EncodeAll(wr, &gif.GIF{Image: out, Delay: delays, LoopCount: 0})
 }
 
 func clamp01(v float64) float64 {

@@ -116,8 +116,14 @@ func fbPlacesKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
+// fbPlacesInit gives a standalone menu its own state; the browser replaces it.
+func fbPlacesInit(n *kit.Node) {
+	n.Ext = &fbPlacesView{f: &fileBrowser{active: -1, anchor: -1}, cat: FBCatBookmarks}
+	n.Hot = -1
+}
+
 var fbPlacesClass = &kit.Class{
-	Name: "fsmenu", Flags: kit.ClsInteractive,
+	Name: "fsmenu", Flags: kit.ClsInteractive, Init: fbPlacesInit,
 	Measure: fbPlacesMeasure, Draw: fbPlacesDraw, Press: fbPlacesPress, Move: fbPlacesMove, Leave: fbPlacesLeave, Key: fbPlacesKey,
 }
 

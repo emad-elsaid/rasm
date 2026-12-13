@@ -111,6 +111,12 @@ func (h *hostState) runDueTimers() {
 		cb := win.cb
 		win.mu.Unlock()
 		for _, t := range due {
+			win.mu.Lock()
+			open := win.open
+			win.mu.Unlock()
+			if !open {
+				break
+			}
 			if t.fn != nil {
 				t.fn()
 				continue

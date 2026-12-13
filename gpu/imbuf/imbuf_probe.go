@@ -212,7 +212,7 @@ func ProbeFile(path string) (ImageInfo, bool) {
 			return ImageInfo{}, false
 		}
 	}
-	data, err = os.ReadFile(path)
+	data, err = readFileMax(path, ImBufMaxProbeBytes) // EXIF past 64 KiB, but never the whole file
 	if err != nil {
 		return ImageInfo{}, false
 	}
@@ -251,10 +251,11 @@ func TIFFOrientation(tiff []byte) int {
 		return 1
 	}
 	le := tiff[0] == 'I'
-	ifd := int(rd32(tiff[4:], le))
-	if ifd > len(tiff)-2 {
+	off := rd32(tiff[4:], le)
+	if uint64(off) > uint64(len(tiff)-2) { // compare unsigned: int(off) wraps on 32-bit
 		return 1
 	}
+	ifd := int(off)
 	count := rd16(tiff[ifd:], le)
 	for i := 0; i < count; i++ {
 		e := ifd + 2 + i*12

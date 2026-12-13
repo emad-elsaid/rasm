@@ -109,3 +109,75 @@ func numberedLines(n int) string {
 	}
 	return b.String()
 }
+
+func TestRecentSearchesClearPersists(t *testing.T) {
+	RecentSearchesEnable(true)
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	path := filepath.Join(t.TempDir(), "recent")
+	AddRecentSearch("a")
+	require.NoError(t, RecentSearchesSave(path))
+	require.FileExists(t, path)
+
+	RecentSearchesClear()
+	require.NoError(t, RecentSearchesSave(path))
+	require.NoFileExists(t, path)
+	require.NoError(t, RecentSearchesSave(path)) // already gone
+	require.NoError(t, RecentSearchesLoad(path))
+	require.Empty(t, RecentSearchesCache().LogicalTimeByStr)
+}
+
+func TestRecentSearchesLoadOversized(t *testing.T) {
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	load := func(t *testing.T, content string) map[string]int {
+		path := filepath.Join(t.TempDir(), "recent")
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+		require.NoError(t, RecentSearchesLoad(path))
+		return RecentSearchesCache().LogicalTimeByStr
+	}
+	t.Run("partial first line is dropped", func(t *testing.T) {
+		got := load(t, strings.Repeat("x", maxRecentBytes)+"\nkeep1\nkeep2\n")
+		require.Equal(t, map[string]int{"keep1": 0, "keep2": 1}, got)
+	})
+	t.Run("multibyte cut", func(t *testing.T) {
+		got := load(t, strings.Repeat("é", maxRecentBytes/2)+"é\nkeep\n")
+		require.Equal(t, map[string]int{"keep": 0}, got)
+	})
+	t.Run("boundary on a line start", func(t *testing.T) {
+		tail := "keep\n"
+		got := load(t, "gone\n"+strings.Repeat("y", maxRecentBytes-len(tail)-1)+"\n"+tail)
+		for k := range got {
+			require.NotContains(t, k, "gone")
+		}
+		require.Contains(t, got, "keep")
+	})
+	t.Run("single oversized line", func(t *testing.T) {
+		require.Empty(t, load(t, strings.Repeat("z", 2*maxRecentBytes)))
+	})
+	t.Run("single oversized line then newline", func(t *testing.T) {
+		require.Empty(t, load(t, strings.Repeat("z", 2*maxRecentBytes)+"\n"))
+	})
+}
+
+func TestRecentSearchesSaveAfterFailedLoadKeepsFile(t *testing.T) {
+	RecentSearchesEnable(true)
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	dir := filepath.Join(t.TempDir(), "recent")
+	require.NoError(t, os.Mkdir(dir, 0o755))
+	require.Error(t, RecentSearchesLoad(dir))
+	require.NoError(t, RecentSearchesSave(dir))
+	require.DirExists(t, dir)
+}
+
+func TestRecentSearchesSaveWithoutClearKeepsFile(t *testing.T) {
+	RecentSearchesEnable(true)
+	RecentSearchesClear()
+	t.Cleanup(RecentSearchesClear)
+	path := filepath.Join(t.TempDir(), "recent")
+	require.NoError(t, os.WriteFile(path, []byte("keep\n"), 0o600))
+	require.NoError(t, RecentSearchesLoad(filepath.Join(t.TempDir(), "missing")))
+	require.NoError(t, RecentSearchesSave(path))
+	require.FileExists(t, path)
+}

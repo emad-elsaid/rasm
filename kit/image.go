@@ -135,7 +135,7 @@ func imageSourceInfo(s *imageSource, info *imbuf.ImageInfo) bool {
 	state := s.state
 	imageMu.Unlock()
 	if state == 0 {
-		i, ok := imbuf.ProbeFile(s.path)
+		i, ok := imageProbe(s.path)
 		imageMu.Lock()
 		if s.state == 0 {
 			if ok {
@@ -190,7 +190,7 @@ func ImageStats() ImageCacheStats {
 }
 
 // ImageProbeFile is BK_image_probe_file.
-func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imbuf.ProbeFile(path) }
+func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imageProbe(path) }
 
 // ImageInfo is BK_image_info: the source's header, probed once.
 func ImageInfo(src string) (imbuf.ImageInfo, bool) {
@@ -276,8 +276,30 @@ func imageEntryRekey(e *imageEntry, target imbuf.ImageFit) {
 
 const imageMaxFileBytes = 256 << 20
 
-// imageReadFile reads an image file, refusing one over imageMaxFileBytes.
-func imageReadFile(path string) ([]byte, error) {
+// imageReadFile is the source reader; SetImageReader swaps it for hosts without a filesystem.
+var imageReadFile = imageReadOS
+
+// imageProbe reads a source's header; SetImageReader swaps it with the reader.
+var imageProbe = imbuf.ProbeFile
+
+// SetImageReader replaces how image and video sources are read; nil restores the filesystem.
+func SetImageReader(fn func(path string) ([]byte, error)) {
+	if fn == nil {
+		imageReadFile, imageProbe = imageReadOS, imbuf.ProbeFile
+		return
+	}
+	imageReadFile = fn
+	imageProbe = func(path string) (imbuf.ImageInfo, bool) {
+		data, err := fn(path)
+		if err != nil {
+			return imbuf.ImageInfo{}, false
+		}
+		return imbuf.Probe(data)
+	}
+}
+
+// imageReadOS reads an image file, refusing one over imageMaxFileBytes.
+func imageReadOS(path string) ([]byte, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -647,13 +669,19 @@ func imageShown(s *imageSource, gen uint64) bool {
 	return false
 }
 
-// imageDamageWaiters damages the rects that drew the source.
-func imageDamageWaiters(s *imageSource, gen uint64) {
+type imageDamage struct {
+	ctx  *Context
+	rect Rect
+}
+
+// imageDamageWaiters collects the rects that drew the source; the caller delivers them unlocked.
+func imageDamageWaiters(s *imageSource, gen uint64, out []imageDamage) []imageDamage {
 	for ctx, w := range s.waiters {
 		if w.gen+1 >= gen {
-			ctx.DirtyRect(w.rect)
+			out = append(out, imageDamage{ctx, w.rect})
 		}
 	}
+	return out
 }
 
 // ImageTick is bk_image_tick: shown animated sources advance and only their
@@ -682,6 +710,7 @@ func ImageTick() bool {
 	imageMu.Unlock()
 
 	changed := false
+	var damage []imageDamage
 	for _, s := range due {
 		ib, delay := s.anim.Next() // the animStep flag makes this the only stepper
 		imageMu.Lock()
@@ -689,12 +718,15 @@ func ImageTick() bool {
 		if ib != nil {
 			s.animFrame = ib
 			s.animDue = now + animDelay(delay)
-			imageDamageWaiters(s, gen)
+			damage = imageDamageWaiters(s, gen, damage)
 			changed = true
 		} else {
 			s.animDue = now + 0.1
 		}
 		imageMu.Unlock()
+	}
+	for _, d := range damage { // the host may call back into the cache
+		d.ctx.DirtyRect(d.rect)
 	}
 	return changed
 }

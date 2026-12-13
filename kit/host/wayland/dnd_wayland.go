@@ -128,9 +128,7 @@ func (w *Window) DragStart(text string, uris []string) bool {
 	h.dragText = text
 	h.dragURIs = append([]string(nil), uris...)
 	h.dragMu.Unlock()
-	src.SetSendHandler(func(e wl.DataSourceSendEvent) {
-		writeAll(e.Fd, h.dragPayload(e.MimeType))
-	})
+	src.SetSendHandler(h.dragSendHandler)
 	// data_source.set_actions: required for drag-and-drop, copy only
 	_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
@@ -159,6 +157,11 @@ func (w *Window) DragStart(text string, uris []string) bool {
 	}
 	h.setDragSource(src, w)
 	return true
+}
+
+// dragSendHandler answers a data_source.send without blocking dispatch.
+func (h *hostState) dragSendHandler(e wl.DataSourceSendEvent) {
+	sendAsync(e.Fd, h.dragPayload(e.MimeType))
 }
 
 // SetDragHandler installs the destination callback; nil clears it.

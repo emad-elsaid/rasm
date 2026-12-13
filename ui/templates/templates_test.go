@@ -83,10 +83,15 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, 1, unlinked)
 	require.Len(t, IDSelectorItems(sel), 4)
 
-	// an empty selection has no base name to duplicate
-	before := append([]string(nil), IDSelectorItems(sel)...)
+	// an empty selection duplicates the upstream "Data" base name
 	Click(dup)
-	require.Equal(t, before, IDSelectorItems(sel))
+	require.Equal(t, "Data.001", IDSelectorValue(sel))
+	require.Contains(t, IDSelectorItems(sel), "Data.001")
+	require.Equal(t, "Data.001", created)
+	SetIDSelectorValueSilent(sel, "")
+	Click(dup)
+	require.Equal(t, "Data.002", IDSelectorValue(sel))
+	require.Equal(t, "Data.002", created)
 
 	// the value setter selects an item and reports, silent does not
 	SetIDSelectorValue(sel, "Metal")

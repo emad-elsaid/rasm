@@ -1,4 +1,4 @@
-// File browser: check-then-rename fallback.
+// File browser: no-replace rename fallback.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -9,10 +9,28 @@ import (
 	"syscall"
 )
 
-// fbRenameCheck refuses an existing target unless it is the same file (case-only rename).
+// fbRenameCheck is the fallback without renameat2: link is atomic and never replaces, directories are refused.
 func fbRenameCheck(from, to string) error {
-	if fbPathExists(to) && !fbSameFile(from, to) {
-		return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.EEXIST}
+	st, err := os.Lstat(from)
+	if err != nil {
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
 	}
-	return os.Rename(from, to)
+	if st.IsDir() {
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.ENOTSUP}
+	}
+	if err := os.Link(from, to); err != nil {
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: unwrapErr(err)}
+	}
+	if err := os.Remove(from); err != nil {
+		os.Remove(to)
+		return err
+	}
+	return nil
+}
+
+func unwrapErr(err error) error {
+	if le, ok := err.(*os.LinkError); ok {
+		return le.Err
+	}
+	return err
 }

@@ -3,16 +3,26 @@
 package example
 
 import (
+	"fmt"
+	"log"
+	"os"
+
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
-// Run opens app.
+// Run opens app. Startup failures are fatal so an example cannot look
+// successful when its window never opened.
 func Run(app *ui.App) {
+	if err := run(app); err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", app.Title, err)
+		log.Fatal(err)
+	}
+}
+
+func run(app *ui.App) error {
 	defer app.Close()
-	_ = host.SetRenderer("software") // docs keep the deterministic ImageData path
-	_ = app.Run()                    // the example has no error UI
+	return app.Run()
 }
 
 // Show wraps children in a padded app, then runs it.

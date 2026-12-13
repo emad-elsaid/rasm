@@ -149,3 +149,17 @@ func TestCanvasCursor(t *testing.T) {
 	require.Equal(t, "default", canvasCursor(-1))
 	require.Equal(t, "default", canvasCursor(kit.CursorProgress+1))
 }
+
+func TestWheelDevicePixels(t *testing.T) {
+	require.Equal(t, float32(20), wheelDevicePixels(10, 0, 500, 2))
+	require.Equal(t, float32(32), wheelDevicePixels(1, 1, 500, 2))
+	require.Equal(t, float32(500), wheelDevicePixels(1, 2, 500, 2), "page deltas are already device pixels")
+}
+
+func TestIsPasteChord(t *testing.T) {
+	require.True(t, isPasteChord("v", kit.Ctrl, false))
+	require.True(t, isPasteChord("V", modsFor(false, false, false, true), false), "Command-V")
+	require.False(t, isPasteChord("v", 0, false))
+	require.False(t, isPasteChord("v", kit.Ctrl, true))
+	require.False(t, isPasteChord("c", kit.Ctrl, false))
+}

@@ -26,6 +26,9 @@ func NewWithConfig(cfg Config) (*Backend, error) { return nil, ErrUnsupported }
 // NewFromElement always returns ErrUnsupported on a non-JS build.
 func NewFromElement(el any) (*Backend, error) { return nil, ErrUnsupported }
 
+// NewFromElementWithConfig always returns ErrUnsupported on a non-JS build.
+func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) { return nil, ErrUnsupported }
+
 // Sink returns the empty callback set of a backend that cannot draw.
 func (b *Backend) Sink() *gpu.Sink { return &b.sink }
 

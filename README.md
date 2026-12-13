@@ -69,6 +69,13 @@ does only that step. Every started example keeps its own Go runtime and heap for
 
 ## Status
 
+**Not yet at feature parity.** Windows and macOS hosts, video and audio
+decoders, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
+shell transports (tray, notifications, taskbar progress), color glyphs and
+variable font axes are deferred; see the full list in
+[ARCHITECTURE.md](ARCHITECTURE.md). "Done" below means the port phase is
+delivered, not that every upstream capability is available.
+
 The ten port phases are done (raster, blenlib subset, text, node tree, input,
 widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
 top of the faithful port, the Go native rework replaced the C runtime shape:

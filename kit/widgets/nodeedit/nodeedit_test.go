@@ -620,3 +620,44 @@ func TestNodeEditorMagnifyZooms(t *testing.T) {
 	require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
 	require.NotEqual(t, before, ed(editor).zoom, "the editor gesture zooms")
 }
+
+func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
+	build := func(t *testing.T) (*kit.Node, []*kit.Node) {
+		_, editor := nodeRig(t, 700, 500)
+		var nodes []*kit.Node
+		for i, l := range []string{"A", "B", "C", "D"} {
+			nodes = append(nodes, nodeAdd(t, editor, l, float32(20+i*10), 20, []string{"o|Out|float", "i|In|float"}))
+		}
+		// B->C, C->D, A->D
+		NodeEditorSetLinks(editor, []Link{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
+		return editor, nodes
+	}
+	tests := []struct {
+		name   string
+		remove int
+		want   []Link
+	}{
+		{"before link endpoints", 0, []Link{{0, 0, 1, 1}, {1, 0, 2, 1}}},
+		{"at an endpoint", 2, []Link{{0, 0, 2, 1}}},
+		{"after link endpoints", 3, []Link{{1, 0, 2, 1}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			editor, nodes := build(t)
+			RemoveGraphNode(editor, nodes[tt.remove])
+			require.Len(t, editor.Kids, 3)
+			require.Equal(t, tt.want, NodeEditorLinks(editor))
+			for _, l := range NodeEditorLinks(editor) {
+				require.Less(t, l.From, len(editor.Kids))
+				require.Less(t, l.To, len(editor.Kids))
+			}
+		})
+	}
+	t.Run("surviving links keep their nodes", func(t *testing.T) {
+		editor, nodes := build(t)
+		RemoveGraphNode(editor, nodes[0])
+		l := NodeEditorLinks(editor)[0]
+		require.Same(t, nodes[1], editor.Kids[l.From])
+		require.Same(t, nodes[2], editor.Kids[l.To])
+	})
+}

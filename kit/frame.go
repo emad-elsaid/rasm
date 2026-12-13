@@ -440,7 +440,7 @@ func (rd *Renderer) gridRequest(n *Node) (int, int) {
 
 func distribute(sizes []int, weights []float32, extra int) {
 	total := float32(0)
-	for _, w := range weights {
+	for _, w := range weights[:len(sizes)] { // only the used columns weigh
 		total += w
 	}
 	if extra <= 0 || total <= 0 {

@@ -6,7 +6,13 @@
 
 package anim
 
-import "sync"
+import (
+	"bytes"
+	"runtime"
+	"strconv"
+	"sync"
+	"sync/atomic"
+)
 
 // The clock.
 
@@ -14,10 +20,26 @@ import "sync"
 // the timeline must advance once per instant.
 var animTickMu sync.Mutex
 
+// animTickOwner is the goroutine inside a tick, so a callback's tick returns instead of deadlocking.
+var animTickOwner atomic.Int64
+
+func goid() int64 {
+	var buf [32]byte
+	b := bytes.TrimPrefix(buf[:runtime.Stack(buf[:], false)], []byte("goroutine "))
+	id, _ := strconv.ParseInt(string(b[:bytes.IndexByte(b, ' ')]), 10, 64)
+	return id
+}
+
 // AnimTick is BK_anim_tick: advance every motion to now; true while something animates.
 func AnimTick(now float64) bool {
+	g := goid()
+	if animTickOwner.Load() == g {
+		return AnimActive() // a callback of this very tick: the lock is ours already
+	}
 	animTickMu.Lock()
+	animTickOwner.Store(g)
 	defer animTickMu.Unlock()
+	defer animTickOwner.Store(0)
 	if (animState.ticked && now == animState.lastNow) || !isFinite64(now) || animState.inTick {
 		return AnimActive() // the same time, no time, or a callback of this very tick
 	}

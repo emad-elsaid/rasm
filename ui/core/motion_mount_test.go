@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/stretchr/testify/require"
 )
 
@@ -81,4 +82,51 @@ func TestMotionFloat32Keyframes(t *testing.T) {
 	require.True(t, ok, "[]float32 is keyframes")
 	require.Equal(t, 3, tr.NKeys)
 	require.Equal(t, 1, tr.N)
+}
+
+func tickedValue(t *testing.T, start float64, m *Motion, at float64) float64 {
+	t.Helper()
+	n := kit.NewColumn()
+	n.Value = start
+	mountMotion(n, m)
+	kit.AnimTick(0)
+	kit.AnimTick(at)
+	return n.Value
+}
+
+func TestMotionScalarTracks(t *testing.T) {
+	if !kit.AnimAvailable() {
+		t.Skip("the noanim build has no engine")
+	}
+	lin := map[string]any{"duration": 1.0, "ease": "linear"}
+	tests := []struct {
+		name  string
+		start float64
+		m     *Motion
+		want  float64
+	}{
+		{"absolute", 5, &Motion{Animate: map[string]any{"value": 10.0}, Transition: lin}, 7.5},
+		{"relative add", 5, &Motion{Animate: map[string]any{"value": "+=10"}, Transition: lin}, 10},
+		{"relative sub", 5, &Motion{Animate: map[string]any{"value": "-=10"}, Transition: lin}, 0},
+		{"px", 0, &Motion{Initial: map[string]any{"value": "0px"}, Animate: map[string]any{"value": "10px"}, Transition: lin}, 5},
+		{"percent", 0, &Motion{Initial: map[string]any{"value": "0%"}, Animate: map[string]any{"value": "50%"}, Transition: lin}, 25},
+		{"em", 0, &Motion{Initial: map[string]any{"value": "0em"}, Animate: map[string]any{"value": "2em"}, Transition: lin}, 1},
+		{"unitless start with unit", 0, &Motion{Initial: map[string]any{"value": 0.0}, Animate: map[string]any{"value": "8px"}, Transition: lin}, 4},
+		{"mixed units rejected", 3, &Motion{Initial: map[string]any{"value": "0px"}, Animate: map[string]any{"value": "50%"}, Transition: lin}, 3},
+		{"mixed keyframes rejected", 3, &Motion{Animate: map[string]any{"value": []any{"0px", "1em", "2px"}}, Transition: lin}, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.InDelta(t, tt.want, tickedValue(t, tt.start, tt.m, 0.5), 1e-4)
+		})
+	}
+}
+
+func TestMotionTrackKeepsUnitAndRel(t *testing.T) {
+	tr, ok := motionTrack("value", nil, "+=2em")
+	require.True(t, ok)
+	require.Equal(t, anim.UnitEm, tr.Unit)
+	require.Equal(t, []int8{1}, tr.Rel)
+	_, ok = motionTrack("value", "1px", "2%")
+	require.False(t, ok)
 }

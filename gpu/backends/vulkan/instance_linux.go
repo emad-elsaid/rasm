@@ -334,9 +334,29 @@ func (b *Backend) createDevice() error {
 	}
 	b.dmabufExts = slices.Contains(names, dmabufExtensions[0]) && b.api.getMemoryFd != nil &&
 		b.api.getImageModifierProps != nil
-	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
+	b.fetchQueues()
 	b.api.memoryProperties(b.phys, &b.memProp)
 	return nil
+}
+
+// fetchQueues binds the graphics queue and, when the surface needs another
+// family, a present queue from that family. Presentation from a graphics
+// queue of a different family is invalid in Vulkan.
+func (b *Backend) fetchQueues() {
+	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
+	if b.pfam == b.qfam {
+		b.pqueue = b.queue
+		return
+	}
+	b.api.getDeviceQueue(b.dev, b.pfam, 0, &b.pqueue)
+}
+
+// presentQueue returns the queue vkQueuePresentKHR must use.
+func (b *Backend) presentQueue() uint64 {
+	if b.pqueue != 0 {
+		return b.pqueue
+	}
+	return b.queue
 }
 
 // memoryType picks a memory type with all required property flags.

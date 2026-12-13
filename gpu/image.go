@@ -155,15 +155,24 @@ func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	r.imageKeep(x, y, w, h, img, src, alpha, flags, r.alpha != 0)
 }
 
-func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int, keep bool) {
-	if img == nil || img.W <= 0 || img.H <= 0 || !(alpha > 0) {
-		return
+// pixmapStorageOK reports whether the pixel storage covers W x H: ARGB needs
+// W*H words, NV12 needs an even size and W*H*3/2 bytes.
+func pixmapStorageOK(img *Pixmap) bool {
+	if img == nil || img.W <= 0 || img.H <= 0 {
+		return false
+	}
+	n := int64(img.W) * int64(img.H)
+	if n/int64(img.H) != int64(img.W) {
+		return false // the product wrapped
 	}
 	if img.Format == PixmapARGB {
-		if img.PX == nil {
-			return
-		}
-	} else if img.NV12 == nil {
+		return int64(len(img.PX)) >= n
+	}
+	return (img.W|img.H)&1 == 0 && int64(len(img.NV12)) >= n*3/2
+}
+
+func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int, keep bool) {
+	if !pixmapStorageOK(img) || !(alpha > 0) {
 		return
 	}
 	x0, y0, x1, y1, ok := r.clipBox(x, y, x+w, y+h)

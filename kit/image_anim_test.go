@@ -8,7 +8,9 @@ import (
 	"image/gif"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
@@ -66,4 +68,31 @@ func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	src.animDue = NowSeconds() - 1
 	require.False(t, ImageTick(), "reduced motion holds the frame")
 	require.Zero(t, imageNextDue(ctx))
+}
+
+func TestImageTickDamagesWithoutHoldingCacheLock(t *testing.T) {
+	path := writeGIF(t)
+	src := imageSourceGet(path)
+	var info imbuf.ImageInfo
+	require.True(t, imageSourceInfo(src, &info))
+	require.NotNil(t, imageSourceAnim(src))
+
+	ctx := NewContext(nil)
+	defer ctx.Free()
+	ctx.FullDirty = false
+	done := make(chan struct{})
+	var once sync.Once
+	ctx.Host = HostFuncs{RequestFunc: func() {
+		ImageStats()
+		ImagePoll()
+		once.Do(func() { close(done) })
+	}}
+	src.animDue = NowSeconds() - 1
+	src.waiters = map[*Context]imageWaiter{ctx: {gen: imageCache.gen, rect: Rect{0, 0, 4, 4}}}
+	go ImageTick()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("host callback deadlocked on the image cache lock")
+	}
 }

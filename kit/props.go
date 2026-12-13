@@ -21,7 +21,10 @@ func (n *Node) SetTextAlign(a string)   { SetPropStr(n, "text_align", a) }
 func (n *Node) SetIconName(name string)   { SetPropStr(n, "icon", name) }
 func (n *Node) SetIconOnName(name string) { SetPropStr(n, "icon_on", name) }
 func (n *Node) SetIcon(id int)            { SetPropNum(n, "icon", float64(id)) }
-func (n *Node) SetIconOn(id int)          { SetPropNum(n, "icon_on", float64(id)) }
+func (n *Node) SetIconOn(id int) {
+	n.IconOn = id
+	Invalidate(n)
+}
 
 // Numbers and factors.
 func (n *Node) SetWeight(w float32)    { SetPropNum(n, "weight", float64(w)) }

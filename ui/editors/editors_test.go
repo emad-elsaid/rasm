@@ -6,6 +6,7 @@
 package editors
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/ui/core/coretest"
@@ -353,4 +354,32 @@ func TestColorRampUnknownInterpolationNoOp(t *testing.T) {
 	r := ColorRamp(nil, ColorRampOpts{Interpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")
 	require.Equal(t, "Ease", ColorRampInterpolation(r))
+}
+
+const maxKitChannels = 4 // the kit curve capacity
+
+func TestCurveMappingChannelCap(t *testing.T) {
+	for _, n := range []int{1, 4, 5, 7} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			names := []string{"A", "B", "C", "D", "E", "F", "G"}[:n]
+			want := names[:min(n, maxKitChannels)]
+			curve := CurveMapping(nil, CurveMappingOpts{Channels: names})
+			require.Equal(t, want, CurveChannels(curve))
+			if n > 1 {
+				require.Equal(t, want, curve.Kids[0].Kids[0].Items.V)
+			}
+			for i, ch := range want {
+				pts := []CurvePoint{{X: 0, Y: float64(i) / 10}, {X: 1, Y: 1}}
+				SetCurvePointsFor(curve, ch, pts)
+				SetCurveChannel(curve, ch)
+				require.Equal(t, ch, CurveChannel(curve))
+				requirePoints(t, pts, CurvePoints(curve))
+			}
+			if n > maxKitChannels {
+				SetCurveChannel(curve, names[n-1])
+				require.Equal(t, want[len(want)-1], CurveChannel(curve))
+				require.Nil(t, CurvePointsFor(curve, names[n-1]))
+			}
+		})
+	}
 }

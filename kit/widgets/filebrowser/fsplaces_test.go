@@ -5,6 +5,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -92,4 +94,51 @@ func TestFBPlacesHotGoesStale(t *testing.T) {
 	require.Equal(t, 1, fbPlacesHot(n))
 	fbPlaceRemove(g, FBCatBookmarks, 0)
 	require.Equal(t, -1, fbPlacesHot(n))
+}
+
+func TestBookmarksConcurrentSaves(t *testing.T) {
+	dir := t.TempDir()
+	alpha := filepath.Join(dir, "alpha")
+	require.NoError(t, os.Mkdir(alpha, 0o755))
+	path := filepath.Join(dir, "cfg", "bookmarks.txt")
+	var wg sync.WaitGroup
+	errs := make(chan error, 64)
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			g := &fileBrowser{bookmarksPath: path}
+			fbPlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+			for j := 0; j < 20; j++ {
+				if err := fbWriteBookmarks(g); err != nil {
+					errs <- err
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	ents, err := os.ReadDir(filepath.Dir(path))
+	require.NoError(t, err)
+	require.Len(t, ents, 1)
+	h := &fileBrowser{bookmarksPath: path}
+	require.NoError(t, fbReadBookmarks(h))
+	require.Len(t, h.places[FBCatBookmarks], 1)
+}
+
+func TestBookmarksOversizedLine(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "b.txt")
+	orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
+	require.NoError(t, os.WriteFile(path, []byte(orig), 0o644))
+	g := &fileBrowser{bookmarksPath: path}
+	require.Error(t, fbReadBookmarks(g))
+	require.Equal(t, "Could not read bookmarks", g.err)
+	require.Error(t, fbWriteBookmarks(g))
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, orig, string(got))
 }

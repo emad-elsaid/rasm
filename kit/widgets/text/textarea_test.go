@@ -307,3 +307,48 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 	o[3] = 255
 	return o
 }
+
+func TestTextareaEditCaretNormalized(t *testing.T) {
+	del := []struct {
+		name        string
+		caret, a, b int
+		text        string
+		wantCaret   int
+	}{
+		{"negative start", 6, -5, 2, "cdef", 4},
+		{"reversed range", 5, 4, 1, "abcdef", 5},
+		{"oversized end", 5, 3, 100, "abc", 3},
+		{"both outside", 3, 50, 100, "abcdef", 3},
+		{"caret before range", 1, 2, 4, "abef", 1},
+	}
+	for _, c := range del {
+		t.Run("delete "+c.name, func(t *testing.T) {
+			_, ta := textareaRig(t, 200, 100)
+			TextareaSetText(ta, "abcdef")
+			TextareaSetCaret(ta, c.caret)
+			TextareaDelete(ta, c.a, c.b)
+			require.Equal(t, c.text, TextareaText(ta))
+			require.Equal(t, c.wantCaret, TextareaCaret(ta))
+		})
+	}
+	ins := []struct {
+		name       string
+		caret, off int
+		text       string
+		wantCaret  int
+	}{
+		{"past the end", 6, 100, "abcdefXY", 8},
+		{"negative offset", 2, -3, "XYabcdef", 4},
+		{"after the caret", 2, 4, "abcdXYef", 2},
+	}
+	for _, c := range ins {
+		t.Run("insert "+c.name, func(t *testing.T) {
+			_, ta := textareaRig(t, 200, 100)
+			TextareaSetText(ta, "abcdef")
+			TextareaSetCaret(ta, c.caret)
+			TextareaInsert(ta, c.off, "XY")
+			require.Equal(t, c.text, TextareaText(ta))
+			require.Equal(t, c.wantCaret, TextareaCaret(ta))
+		})
+	}
+}

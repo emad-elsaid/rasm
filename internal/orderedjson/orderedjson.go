@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
@@ -36,6 +37,13 @@ type Value struct {
 	Obj  []Member
 }
 
+// Limits mirror kit_json.c MAX_INPUT, MAX_NODES and MAX_DEPTH.
+const (
+	maxInput  = 16 << 20
+	maxValues = 200000
+	maxDepth  = 32
+)
+
 func (v *Value) Get(key string) *Value {
 	if v == nil || v.Kind != Object {
 		return nil
@@ -48,14 +56,22 @@ func (v *Value) Get(key string) *Value {
 	return nil
 }
 
+type parser struct {
+	dec   *json.Decoder
+	nodes int
+}
+
 func Parse(data []byte) (*Value, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	v, err := parseValue(dec, 0)
+	if len(data) > maxInput {
+		return nil, fmt.Errorf("input larger than %d bytes", maxInput)
+	}
+	p := &parser{dec: json.NewDecoder(bytes.NewReader(data))}
+	p.dec.UseNumber()
+	v, err := p.parseValue(0)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := dec.Token(); err != io.EOF {
+	if _, err := p.dec.Token(); err != io.EOF {
 		if err == nil {
 			err = errors.New("unexpected text after the value")
 		}
@@ -64,8 +80,12 @@ func Parse(data []byte) (*Value, error) {
 	return v, nil
 }
 
-func parseValue(dec *json.Decoder, depth int) (*Value, error) {
-	tok, err := dec.Token()
+func (p *parser) parseValue(depth int) (*Value, error) {
+	p.nodes++
+	if p.nodes > maxValues {
+		return nil, errors.New("too many values")
+	}
+	tok, err := p.dec.Token()
 	if err != nil {
 		return nil, err
 	}
@@ -73,39 +93,39 @@ func parseValue(dec *json.Decoder, depth int) (*Value, error) {
 	case json.Delim:
 		switch t {
 		case '{':
-			if depth >= 32 {
+			if depth >= maxDepth {
 				return nil, errors.New("nested too deeply")
 			}
 			v := &Value{Kind: Object}
-			for dec.More() {
-				kt, err := dec.Token()
+			for p.dec.More() {
+				kt, err := p.dec.Token()
 				if err != nil {
 					return nil, err
 				}
 				key, _ := kt.(string)
-				val, err := parseValue(dec, depth+1)
+				val, err := p.parseValue(depth + 1)
 				if err != nil {
 					return nil, err
 				}
 				v.Obj = append(v.Obj, Member{Key: key, Val: *val})
 			}
-			if _, err := dec.Token(); err != nil {
+			if _, err := p.dec.Token(); err != nil {
 				return nil, err
 			}
 			return v, nil
 		case '[':
-			if depth >= 32 {
+			if depth >= maxDepth {
 				return nil, errors.New("nested too deeply")
 			}
 			v := &Value{Kind: Array}
-			for dec.More() {
-				val, err := parseValue(dec, depth+1)
+			for p.dec.More() {
+				val, err := p.parseValue(depth + 1)
 				if err != nil {
 					return nil, err
 				}
 				v.Arr = append(v.Arr, *val)
 			}
-			if _, err := dec.Token(); err != nil {
+			if _, err := p.dec.Token(); err != nil {
 				return nil, err
 			}
 			return v, nil
@@ -115,8 +135,12 @@ func parseValue(dec *json.Decoder, depth int) (*Value, error) {
 		return &Value{Kind: String, Str: t}, nil
 	case json.Number:
 		f, err := strconv.ParseFloat(string(t), 64)
-		if err != nil {
-			f = math.Inf(1) // a number can overflow to infinity, as in the C
+		if err != nil && !errors.Is(err, strconv.ErrRange) {
+			return nil, err
+		}
+		// kit_json.c rejects non-finite numbers; underflow to zero is finite.
+		if math.IsInf(f, 0) || math.IsNaN(f) {
+			return nil, fmt.Errorf("bad number: %s", t)
 		}
 		return &Value{Kind: Number, Num: f}, nil
 	case bool:

@@ -256,6 +256,12 @@ func screenVertsAlign(screen *screenData, horizontal bool, from, to int) {
 
 // screenAreasCanAlign is screen_areas_can_align.
 func screenAreasCanAlign(screenNode *kit.Node, sa1, sa2 *areaData, dir int) bool {
+	return screenAreasCanAlignGeom(screenNode, sa1, sa2, sa1, sa2, dir)
+}
+
+// screenAreasCanAlignGeom measures g1/g2 (maybe trimmed copies) against every area but skip1/skip2.
+func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaData, dir int) bool {
+	sa1, sa2 := g1, g2
 	if dir == dirNone {
 		return false
 	}
@@ -275,7 +281,7 @@ func screenAreasCanAlign(screenNode *kit.Node, sa1, sa2 *areaData, dir int) bool
 	}
 	for _, otherNode := range screenNode.Kids {
 		area := areaOf(otherNode)
-		if area == sa1 || area == sa2 {
+		if area == skip1 || area == skip2 {
 			continue
 		}
 		a1, a3 := area.v1.y, area.v3.y
@@ -388,14 +394,78 @@ func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, re
 	return newsa
 }
 
+// screenAreaTrimmedCopy is the geometry screenAreaTrim would leave the area with, without touching the screen.
+func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, reverse bool) *areaData {
+	c := *a
+	v := [4]scrVert{*a.v1, *a.v2, *a.v3, *a.v4}
+	c.v1, c.v2, c.v3, c.v4 = &v[0], &v[1], &v[2], &v[3]
+	vertical := dirIsVertical(dir)
+	tolerance := areaJointolenceX()
+	if !vertical {
+		tolerance = areaJointolenceY()
+	}
+	if float32(kit.AbsInt(size)) < tolerance {
+		return &c
+	}
+	span := a.v3.y - a.v1.y
+	if vertical {
+		span = a.v3.x - a.v1.x
+	}
+	fac := float32(kit.AbsInt(size)) / float32(span)
+	if reverse == vertical {
+		fac = 1 - fac
+	}
+	axis := AxisH
+	if vertical {
+		axis = AxisV
+	}
+	windowRect := screenWindowRect(screenNode)
+	split := screenGeomFindAreaSplitPoint(a, &windowRect, axis, fac)
+	if split == 0 {
+		return &c
+	}
+	keepLower := (fac > 0.5) != (((fac > 0.5) == vertical) != reverse)
+	switch {
+	case vertical && keepLower:
+		c.v3.x, c.v4.x = split, split
+	case vertical:
+		c.v1.x, c.v2.x = split, split
+	case keepLower:
+		c.v2.y, c.v3.y = split, split
+	default:
+		c.v1.y, c.v4.y = split, split
+	}
+	return &c
+}
+
+// screenAreaJoinCanAlign is whether the trimmed areas will align, checked before anything is split.
+func screenAreaJoinCanAlign(screenNode *kit.Node, sa1, sa2 *kit.Node, dir, offset1, offset2 int) bool {
+	g1, g2 := areaOf(sa1), areaOf(sa2)
+	if offset1 > 0 {
+		g2 = screenAreaTrimmedCopy(screenNode, g2, offset1, dir, false)
+	} else {
+		g1 = screenAreaTrimmedCopy(screenNode, g1, offset1, dir, false)
+	}
+	if offset2 > 0 {
+		g1 = screenAreaTrimmedCopy(screenNode, g1, offset2, dir, true)
+	} else {
+		g2 = screenAreaTrimmedCopy(screenNode, g2, offset2, dir, true)
+	}
+	return screenAreasCanAlignGeom(screenNode, g1, g2, areaOf(sa1), areaOf(sa2), areaGetorientation(g1, g2))
+}
+
 // screenAreaJoinEx is screen_area_join_ex: join any two neighboring
 // areas, keeping the remainders that are over the minimum.
+// Go addition: false without splitting anything when the trimmed areas cannot align.
 func screenAreaJoinEx(screenNode *kit.Node, sa1, sa2 *kit.Node, closeAllRemainders bool) bool {
 	dir := areaGetorientation(areaOf(sa1), areaOf(sa2))
 	if dir == dirNone {
 		return false
 	}
 	offset1, offset2 := areaGetoffsets(areaOf(sa1), areaOf(sa2), dir)
+	if !screenAreaJoinCanAlign(screenNode, sa1, sa2, dir, offset1, offset2) {
+		return false
+	}
 
 	// Split Left/Top into a new area if overhanging.
 	var side1, side2 *kit.Node
@@ -412,7 +482,9 @@ func screenAreaJoinEx(screenNode *kit.Node, sa1, sa2 *kit.Node, closeAllRemainde
 	}
 
 	// The two areas now line up, so join them.
-	screenAreaJoinAligned(screenNode, sa1, sa2)
+	if !screenAreaJoinAligned(screenNode, sa1, sa2) {
+		return false
+	}
 
 	if closeAllRemainders || offset1 < 0 || offset2 > 0 {
 		if side1 != nil {

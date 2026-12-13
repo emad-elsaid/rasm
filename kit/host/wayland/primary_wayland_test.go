@@ -5,6 +5,10 @@
 package wayland
 
 import (
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -85,4 +89,38 @@ func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
 	h.primaryText = ""
 	h.primaryPaste(win, 5, 5)
 	require.Equal(t, "ab日本", n.Edit.Text, "an empty primary selection inserts nothing")
+}
+
+// stalledPipe returns a write end whose reader never drains it.
+func stalledPipe(t *testing.T) int {
+	t.Helper()
+	var fds [2]int
+	require.NoError(t, unix.Pipe(fds[:]))
+	t.Cleanup(func() { unix.Close(fds[0]) })
+	return fds[1]
+}
+
+func returnsPromptly(t *testing.T, fn func()) {
+	t.Helper()
+	done := make(chan struct{})
+	go func() { fn(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("send handler blocked on a reader that never drains")
+	}
+}
+
+func TestSendHandlersNeverBlockOnStalledReader(t *testing.T) {
+	big := strings.Repeat("x", 1<<20)
+	t.Run("primary", func(t *testing.T) {
+		h := &hostState{primaryText: big}
+		fd := stalledPipe(t)
+		returnsPromptly(t, func() { h.primarySendHandler(primary.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
+	})
+	t.Run("drag", func(t *testing.T) {
+		h := &hostState{dragText: big}
+		fd := stalledPipe(t)
+		returnsPromptly(t, func() { h.dragSendHandler(wl.DataSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
+	})
 }

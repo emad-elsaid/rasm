@@ -52,6 +52,16 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 	return rotKey{s, size, uint32(h&0xffffffff) ^ uint32(h>>32)}
 }
 
+// rotCachePut stores an entry, dropping the whole cache first when it is full.
+func rotCachePut(key rotKey, e *rotEntry) {
+	rotCacheMu.Lock()
+	defer rotCacheMu.Unlock()
+	if len(rotCache) >= 64 {
+		rotCache = map[rotKey]*rotEntry{}
+	}
+	rotCache[key] = e
+}
+
 // textRotated draws a string rotated a quarter turn clockwise (text_rotated).
 func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
@@ -76,13 +86,8 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
 			}
 		}
-		if len(rotCache) >= 64 {
-			rotCache = map[rotKey]*rotEntry{}
-		}
 		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
-		rotCacheMu.Lock()
-		rotCache[key] = e
-		rotCacheMu.Unlock()
+		rotCachePut(key, e)
 	}
 	w, h := float32(e.img.W), float32(e.img.H)
 	x0 := kit.FloorF(bx+0.5) + float32(e.ascent) - w

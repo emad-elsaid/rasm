@@ -7,6 +7,8 @@
 package livelock
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -14,13 +16,21 @@ import (
 )
 
 // Acquire blocks until no other live-window test binary runs; call the result to release.
+// When the lock cannot be taken it warns on stderr and runs unserialized.
 func Acquire() func() {
-	f, err := os.OpenFile(filepath.Join(os.TempDir(), "bui-live-windows.lock"), os.O_CREATE|os.O_RDWR, 0o666)
+	name := fmt.Sprintf("bui-live-windows-%d.lock", os.Getuid())
+	return acquireIn(os.TempDir(), name, os.Stderr)
+}
+
+func acquireIn(dir, name string, warn io.Writer) func() {
+	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0o600)
 	if err != nil {
+		fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
 		return func() {}
 	}
-	if unix.Flock(int(f.Fd()), unix.LOCK_EX) != nil {
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
 		_ = f.Close()
+		fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
 		return func() {}
 	}
 	return func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN); _ = f.Close() }

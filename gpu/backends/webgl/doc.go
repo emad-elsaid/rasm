@@ -73,11 +73,23 @@
 // upload. Config.MaxTextures bounds each cache; evicted textures are
 // deleted after the frame is flushed.
 //
+// # Frame-stability contract
+//
+// Uploads happen when a draw call arrives, but the draws are issued at
+// EndFrame and sample the slot's texture then. A volatile pixmap
+// (Key == 0) or a gpu texture updated between two draws of the same frame
+// therefore shows its later contents in both draws. Callers must keep those
+// contents unchanged until EndFrame, or give each version its own Key or
+// texture id. Fonts the browser cannot underline are drawn without it:
+// Canvas2D text has no underline here.
+//
 // # What is not implemented
 //
-//   - damage-preserving presentation: the stream is expected to redraw the
-//     full frame each BeginFrame. Config.PreserveDrawingBuffer opts into
-//     keeping the previous buffer for hosts that stream partial updates.
+//   - damage-preserving presentation by default: the browser clears the
+//     drawing buffer after each composite, so the stream must redraw the
+//     full frame. Hosts that stream partial updates (the wasm window) set
+//     Config.PreserveDrawingBuffer; the backend never clears outside the
+//     stream's own scissored ClearRect, so damaged-only frames are exact.
 //   - MSAA control beyond the context attribute, sRGB, mipmaps, texture
 //     atlasing, HiDPI scaling (the host sets the frame size in device pixels).
 //   - GPU-instanced draws: every frame is uploaded once and drawn with

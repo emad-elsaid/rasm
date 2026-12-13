@@ -15,3 +15,6 @@ func GraphNodeClass() *kit.Class { return graphNodeClass }
 
 // NewGraphNode creates a GraphNode node.
 func NewGraphNode() *kit.Node { return kit.NewNode(graphNodeClass) }
+
+// RemoveGraphNode removes a node from the editor and renumbers or drops its links.
+func RemoveGraphNode(editor, node *kit.Node) { editor.Remove(node) }

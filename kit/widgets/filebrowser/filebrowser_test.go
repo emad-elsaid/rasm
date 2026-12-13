@@ -480,11 +480,11 @@ func TestFBSelection(t *testing.T) {
 
 		fbSearchSet(g, "b") // ".." and the three b files remain
 		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
-		require.Equal(t, 3, g.anchor) // clamped from the stale 4
+		require.Equal(t, -1, g.anchor) // its entry is gone; a clamped row would be another entry
 
-		fbClickSelect(g, 1, kit.Shift) // extends from the clamped anchor
+		fbClickSelect(g, 1, kit.Shift) // no anchor: a plain select
 		require.Equal(t, 1, g.active)
-		require.Equal(t, 3, fbCountSelected(g, false, nil))
+		require.Equal(t, 1, fbCountSelected(g, false, nil))
 	})
 }
 
@@ -660,5 +660,39 @@ func TestFBProperties(t *testing.T) {
 		require.Equal(t, FBStateCancelled, f.state)
 		kit.SetPropNum(n, "state", 0)
 		require.Equal(t, FBStateBrowsing, f.state)
+	})
+}
+
+func TestFBActiveFollowsEntryAcrossSort(t *testing.T) {
+	setup := func(t *testing.T) (string, *fileBrowser) {
+		dir := t.TempDir()
+		for _, n := range []string{"a", "b", "c"} {
+			writeFile(t, filepath.Join(dir, n), 1, time.Now())
+		}
+		_, f := newTestBrowser(t, dir)
+		fbClickSelect(f, visIndex(f, "a"), 0)
+		f.invert = true
+		fbFilterSort(f)
+		require.Equal(t, "a", fbVisEntry(f, f.active).Name)
+		return dir, f
+	}
+	t.Run("delete", func(t *testing.T) {
+		dir, f := setup(t)
+		fbActDelete(f, 0)
+		fbActDelete(f, 0)
+		require.NoFileExists(t, filepath.Join(dir, "a"))
+		require.FileExists(t, filepath.Join(dir, "b"))
+		require.FileExists(t, filepath.Join(dir, "c"))
+	})
+	t.Run("rename", func(t *testing.T) {
+		dir, f := setup(t)
+		require.True(t, fbRename(f, f.active, "z"))
+		require.FileExists(t, filepath.Join(dir, "z"))
+		require.NoFileExists(t, filepath.Join(dir, "a"))
+	})
+	t.Run("filtered out clears", func(t *testing.T) {
+		_, f := setup(t)
+		fbSearchSet(f, "b")
+		require.Equal(t, -1, f.active)
 	})
 }

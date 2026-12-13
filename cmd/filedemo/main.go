@@ -8,8 +8,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image/png"
-	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -32,6 +30,14 @@ func findType(n *kit.Node, cls *kit.Class) *kit.Node {
 	return core.FindClass(n, cls)
 }
 
+// inkCheck counts bright pixels in a rect; more than need passes.
+type inkCheck struct {
+	name string
+	rect kit.Rect
+	min  int
+	need int
+}
+
 func brightCount(r *gpu.Raster, rect kit.Rect, min int) int {
 	count := 0
 	for y := rect.Ymin; y < rect.Ymax; y++ {
@@ -45,14 +51,24 @@ func brightCount(r *gpu.Raster, rect kit.Rect, min int) int {
 	return count
 }
 
-// makeSample writes a deterministic listing under /tmp/opencode.
-func makeSample() (string, error) {
-	root := "/tmp/opencode/files-demo"
-	if err := os.RemoveAll(root); err != nil {
-		return "", err
+// makeSample writes a deterministic listing to a fresh temporary directory.
+// The returned cleanup removes only that directory.
+func makeSample() (dir string, cleanup func(), err error) {
+	root, err := os.MkdirTemp("", "bui-filedemo-")
+	if err != nil {
+		return "", func() {}, err
 	}
+	if err := writeSample(root); err != nil {
+		os.RemoveAll(root)
+		return "", func() {}, err
+	}
+	return root, func() { os.RemoveAll(root) }, nil
+}
+
+// writeSample fills root with the sample files the row checks expect.
+func writeSample(root string) error {
 	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o755); err != nil {
-		return "", err
+		return err
 	}
 	now := time.Now()
 	files := []struct {
@@ -73,42 +89,54 @@ func makeSample() (string, error) {
 	for _, f := range files {
 		p := filepath.Join(root, f.name)
 		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
-			return "", err
+			return err
 		}
 		mt := now.Add(-f.ago)
 		if err := os.Chtimes(p, mt, mt); err != nil {
-			return "", err
+			return err
 		}
 	}
-	return root, nil
-}
-
-// rowRect is the list view's tile rect, from the kit itself.
-func rowRect(list *kit.Node, i int) kit.Rect {
-	return filebrowser.FileListRowRect(list, i)
+	return nil
 }
 
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
-	dirFlag := flag.String("dir", "", "folder to browse (default: a sample under /tmp/opencode)")
+	dirFlag := flag.String("dir", "", "folder to browse (default: a per-run temporary sample)")
 	flag.Parse()
+
+	if code := run(*timeout, *dump, *dirFlag); code != 0 {
+		os.Exit(code)
+	}
+}
+
+// run returns 0 on success, 1 on a fatal error, 2 when a check fails.
+func run(timeout time.Duration, dump, dirFlag string) int {
+	if err := demoutil.CheckTimeout(timeout); err != nil {
+		fmt.Fprintln(os.Stderr, "filedemo:", err)
+		return 1
+	}
 
 	kit.SetAnimations(false)
 	kit.SetTheme("dark")
 
-	dir := *dirFlag
-	if dir == "" {
+	dir := dirFlag
+	sample := dir == ""
+	if sample {
+		var cleanup func()
 		var err error
-		dir, err = makeSample()
+		dir, cleanup, err = makeSample()
 		if err != nil {
-			log.Fatal(err)
+			fmt.Fprintln(os.Stderr, "filedemo:", err)
+			return 1
 		}
+		defer cleanup()
 	}
 
 	fb := filebrowser.NewFilebrowser()
 	if fb == nil {
-		log.Fatal("filebrowser class not registered")
+		fmt.Fprintln(os.Stderr, "filedemo: filebrowser class not registered")
+		return 1
 	}
 	filebrowser.FBSetMode(fb, int(kit.FBModeOpen))
 	filebrowser.FBSetMultiple(fb, true)
@@ -120,7 +148,8 @@ func main() {
 	const W, H = 1000, 620
 	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
-		log.Fatal("cannot open an X11 window")
+		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
+		return 1
 	}
 	defer win.Free()
 	win.Show()
@@ -128,21 +157,25 @@ func main() {
 
 	list := findType(fb, filebrowser.FilelistClass())
 	if list == nil {
-		log.Fatal("filelist part not found")
+		fmt.Fprintln(os.Stderr, "filedemo: filelist part not found")
+		return 1
 	}
 	// The sample sorts as "..", Projects, then the files alphabetically;
-	// rows 2 and 4 are alpha.txt and gamma.py.
-	for _, row := range []int{2, 4} {
-		r := rowRect(list, row)
-		mods := 0
-		if row == 4 {
-			mods = kit.Ctrl
+	// rows 2 and 4 are alpha.txt and gamma.py. A custom -dir has unknown
+	// contents, so its rows are left to the user.
+	if sample {
+		for _, row := range []int{2, 4} {
+			r := filebrowser.FileListRowRect(list, row)
+			mods := 0
+			if row == 4 {
+				mods = kit.Ctrl
+			}
+			x, y := list.X+100, r.Ymin+r.H()/2
+			ctx.Press(x, y, mods)
+			ctx.Release(x, y, mods)
 		}
-		x, y := list.X+100, r.Ymin+r.H()/2
-		ctx.Press(x, y, mods)
-		ctx.Release(x, y, mods)
+		win.RenderNow()
 	}
-	win.RenderNow()
 
 	r := win.Raster()
 	theme := kit.ActiveTheme()
@@ -163,8 +196,8 @@ func main() {
 	dateX := list.X + nameW
 	sizeX := list.X + nameW + dateW
 
-	sel := rowRect(list, 2)
-	plain := rowRect(list, 3)
+	sel := filebrowser.FileListRowRect(list, 2)
+	plain := filebrowser.FileListRowRect(list, 3)
 	selX, bgY := sel.Xmax-20, sel.Ymin+3
 	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
@@ -187,8 +220,14 @@ func main() {
 		{"header bar", W - 3, margin + bh/2, headerWant, 1},
 		{"execute bar", W - 3, H - barH + margin + bh/2, headerWant, 1},
 		{"side region", 2, H - 2, theme.RegionBg, 0},
-		{"selected row", selX, bgY, theme.ListItem.InnerSel, 1},
-		{"alternate row", selX, plain.Ymin + 3, altWant, 1},
+	}
+	if sample {
+		checks = append(checks,
+			check{"selected row", selX, bgY, theme.ListItem.InnerSel, 1},
+			check{"alternate row", selX, plain.Ymin + 3, altWant, 1},
+		)
+	} else {
+		fmt.Println("custom folder: skipping the fixed sample row and ink checks")
 	}
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
@@ -207,19 +246,19 @@ func main() {
 		}
 	}
 	if pathNode == nil {
-		log.Fatal("path field not found")
+		fmt.Fprintln(os.Stderr, "filedemo: path field not found")
+		return 1
 	}
-	inkChecks := []struct {
-		name string
-		rect kit.Rect
-		min  int
-		need int
-	}{
+	inkChecks := []inkCheck{
 		{"path ink", kit.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), 150, 20},
-		{"date ink", kit.R(dateX+colPad, sel.Ymin, dateW-2*colPad, tileH), 150, 20},
-		{"size ink", kit.R(sizeX+colPad, rowRect(list, 2).Ymin, sizeW-2*colPad, tileH), 150, 8},
-		{"selected name ink", kit.R(list.X+30, sel.Ymin, nameW-40, tileH), 200, 20},
 		{"side ink", kit.R(fb.X, fb.Y, int(10*float32(u)), fb.H), 150, 40},
+	}
+	if sample {
+		inkChecks = append(inkChecks,
+			inkCheck{"date ink", kit.R(dateX+colPad, sel.Ymin, dateW-2*colPad, tileH), 150, 20},
+			inkCheck{"size ink", kit.R(sizeX+colPad, sel.Ymin, sizeW-2*colPad, tileH), 150, 8},
+			inkCheck{"selected name ink", kit.R(list.X+30, sel.Ymin, nameW-40, tileH), 200, 20},
+		)
 	}
 	for _, c := range inkChecks {
 		got := brightCount(r, c.rect, c.min)
@@ -228,29 +267,23 @@ func main() {
 		fmt.Printf("check %-18s count=%d need>=%d pass=%v\n", c.name, got, c.need, pass)
 	}
 
-	selectedPass := selected == 2
-	ok = ok && selectedPass
-	fmt.Printf("check %-18s got=%d want=2 pass=%v\n", "selected count", selected, selectedPass)
-	requireMkdir := filepath.Dir(*dump)
-	if *dump != "" && requireMkdir != "." {
-		_ = os.MkdirAll(requireMkdir, 0o755)
+	if sample {
+		selectedPass := selected == 2
+		ok = ok && selectedPass
+		fmt.Printf("check %-18s got=%d want=2 pass=%v\n", "selected index", selected, selectedPass)
 	}
-	if *dump != "" {
-		f, err := os.Create(*dump)
-		if err != nil {
-			log.Fatal(err)
+
+	if dump != "" {
+		if err := demoutil.DumpRaster(r, dump); err != nil {
+			fmt.Fprintln(os.Stderr, "filedemo:", err)
+			return 1
 		}
-		if err := png.Encode(f, r.Image()); err != nil {
-			log.Fatal(err)
-		}
-		f.Close()
-		fmt.Println("wrote", *dump)
+		fmt.Println("wrote", dump)
 	}
 	if !ok {
-		os.Exit(2)
+		fmt.Println("pixel checks failed")
+		return 2
 	}
-	if *timeout > 0 {
-		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
-		win.RunFor(*timeout)
-	}
+	demoutil.RunWindow(win, timeout)
+	return 0
 }

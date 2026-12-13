@@ -336,11 +336,18 @@ func (h *hostState) dmaDemote(win *Window, err error) {
 func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()
-	if err := win.vulkan().(dmabufSource).Err(); err != nil {
+	src, _ := win.vulkan().(dmabufSource)
+	win.mu.Lock()
+	surface := win.surface
+	win.mu.Unlock()
+	if src == nil || surface == nil {
+		return // closeWindow tore the presenter or surface down
+	}
+	if err := src.Err(); err != nil {
 		h.dmaDemote(win, err)
 		return
 	}
-	_ = win.surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
+	_ = surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
 	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
 		win.bufs[i].missFull, win.bufs[i].missN = true, 0
 	}

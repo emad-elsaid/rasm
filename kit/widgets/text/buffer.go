@@ -57,6 +57,7 @@ func taDeleteRaw(t *textareaData, a, b int) {
 func TextareaInsert(n *kit.Node, off int, text string) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
+	off = kit.ClampI(off, 0, t.len)
 	taInsertRaw(t, off, text)
 	if t.caret >= off {
 		t.caret += len(text)
@@ -70,6 +71,8 @@ func TextareaInsert(n *kit.Node, off int, text string) {
 func TextareaDelete(n *kit.Node, a, b int) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
+	a = kit.ClampI(a, 0, t.len)
+	b = kit.ClampI(b, a, t.len) // a reversed range deletes nothing
 	taDeleteRaw(t, a, b)
 	if t.caret > a {
 		t.caret = max(a, t.caret-(b-a))

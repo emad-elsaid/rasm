@@ -756,3 +756,44 @@ func newByName(class string) *kit.Node {
 	}
 	panic("newByName: unknown " + class)
 }
+
+func TestTreeItemAddReparents(t *testing.T) {
+	t.Run("nil is rejected", func(t *testing.T) {
+		a := NewTreeItem("A", 0)
+		require.NotPanics(t, func() { a.Add(nil) })
+		require.Equal(t, 0, a.ChildCount())
+	})
+	t.Run("moves from the old parent", func(t *testing.T) {
+		a, b, kid := NewTreeItem("A", 0), NewTreeItem("B", 0), NewTreeItem("Kid", 0)
+		a.Add(kid)
+		b.Add(kid)
+		require.Equal(t, 0, a.ChildCount())
+		require.Equal(t, 1, b.ChildCount())
+		require.Same(t, b, kid.Parent())
+	})
+	t.Run("same parent twice keeps one entry", func(t *testing.T) {
+		a, kid := NewTreeItem("A", 0), NewTreeItem("Kid", 0)
+		a.Add(kid)
+		a.Add(kid)
+		require.Equal(t, 1, a.ChildCount())
+	})
+	t.Run("cycles are rejected", func(t *testing.T) {
+		a, b := NewTreeItem("A", 0), NewTreeItem("B", 0)
+		a.Add(b)
+		b.Add(a)
+		a.Add(a)
+		require.Equal(t, 1, a.ChildCount())
+		require.Equal(t, 0, b.ChildCount())
+		require.Nil(t, a.Parent())
+	})
+	t.Run("a tree root becomes a child", func(t *testing.T) {
+		ctx, tr := listRig(t, "tree", nil, 220, 180)
+		a, b := NewTreeItem("A", 0), NewTreeItem("B", 0)
+		TreeSetRoots(tr, []*TreeItem{a, b})
+		a.Add(b)
+		require.Equal(t, []*TreeItem{a}, TreeRoots(tr))
+		require.Same(t, a, b.Parent())
+		ctx.Layout()
+		require.Equal(t, 2, TreeRowCount(tr))
+	})
+}

@@ -38,25 +38,27 @@ func requestedRenderer() (string, error) {
 }
 
 // chooseRenderer attaches WebGL when the plan selects it; software is nil.
-func chooseRenderer(canvas js.Value, mode string, modeErr error) (*webgl.Backend, error) {
+// The first error is the cause of an auto fallback; fatal ends window creation.
+func chooseRenderer(canvas js.Value, mode string, modeErr error) (back *webgl.Backend, cause, fatal error) {
 	if modeErr != nil {
-		return nil, modeErr
+		return nil, nil, modeErr
 	}
 	if mode == "" {
 		mode = selection.Auto
 	}
-	plan, _, err := selection.PlanRenderers(mode, selection.Browser, RendererCandidates())
+	plan, explicit, err := selection.PlanRenderers(mode, selection.Browser, RendererCandidates())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(plan) == 0 || plan[0].Name != selection.WebGL {
-		return nil, nil
+		return nil, nil, nil
 	}
-	back, err := webgl.NewFromElement(canvas)
+	back, err = webgl.NewFromElementWithConfig(canvas, webgl.Config{PreserveDrawingBuffer: true}) // the host streams damaged regions only
 	if err != nil {
-		return nil, fmt.Errorf("webgl: %w", err)
+		cause, fatal = attachOutcome(explicit, fmt.Errorf("webgl: %w", err))
+		return nil, cause, fatal
 	}
-	return back, nil
+	return back, nil, nil
 }
 
 // replaceCanvas makes a fresh 2D canvas when a failed WebGL attempt locked
@@ -128,4 +130,35 @@ func (w *Window) RendererName() string {
 		return selection.WebGL
 	}
 	return selection.Software
+}
+
+// contextLost reports whether the attached WebGL context was evicted.
+func (w *Window) contextLost() bool {
+	back := w.gpuBack
+	if back == nil {
+		return false
+	}
+	lost := back.GL().Call("isContextLost")
+	return lost.Type() == js.TypeBoolean && lost.Bool()
+}
+
+// fallbackSoftware swaps a lost WebGL canvas for a fresh 2D one and redraws.
+func (w *Window) fallbackSoftware() {
+	if w.isClosed() || w.gpuBack == nil {
+		return
+	}
+	w.dropGPU()
+	old := w.canvas
+	canvas, g2d := replaceCanvas(old)
+	w.mu.Lock()
+	w.gpuErr = lostCause(w.gpuErr)
+	w.mu.Unlock()
+	if !g2d.Truthy() || canvas.Equal(old) {
+		return
+	}
+	w.unbindCanvas()
+	w.canvas, w.g2d = canvas, g2d
+	w.dropImage()
+	w.bindCanvas()
+	w.requestFull()
 }

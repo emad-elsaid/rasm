@@ -463,14 +463,13 @@ func curvePress(n *kit.Node, e *kit.InputEvent) int {
 		onCurve := kit.FAbs(cy-float32(e.Y)) < 0.5*float32(kit.Unit())
 		if (onCurve || kit.EvCtrl(e)) && d.npts[ch] < curveMaxPts {
 			// click the curve (or kit.Ctrl+click anywhere) adds a point
+			y := fy
+			if onCurve {
+				y = curveEval(d, ch, fx) // before the new point joins the curve
+			}
 			near = d.npts[ch]
 			d.npts[ch]++
-			d.pts[ch][near][0] = fx
-			if onCurve {
-				d.pts[ch][near][1] = curveEval(d, ch, fx)
-			} else {
-				d.pts[ch][near][1] = fy
-			}
+			d.pts[ch][near] = [2]float32{fx, y}
 			curveChanged(n)
 		}
 	}
@@ -650,7 +649,7 @@ func CurveGet(n *kit.Node, ch, i int, xy *[2]float32) {
 func CurveSet(n *kit.Node, ch int, xy [][2]float32, count int) {
 	d := curveOf(n)
 	ch = max(0, min(ch, 3))
-	d.npts[ch] = max(0, min(count, curveMaxPts))
+	d.npts[ch] = max(0, min(count, curveMaxPts, len(xy)))
 	copy(d.pts[ch][:d.npts[ch]], xy)
 	d.selected = -1
 	kit.Invalidate(n)

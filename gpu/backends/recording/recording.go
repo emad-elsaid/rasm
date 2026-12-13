@@ -25,6 +25,7 @@ const (
 	Font
 	Image
 	Text
+	Mesh
 )
 
 // String returns the operation name.
@@ -50,6 +51,8 @@ func (k Kind) String() string {
 		return "image"
 	case Text:
 		return "text"
+	case Mesh:
+		return "mesh"
 	}
 	return "unknown"
 }
@@ -71,11 +74,17 @@ type Op struct {
 
 	Size   float32     // Points radius size, Text font size
 	Family string      // Font: CSS family list
-	Flags  int         // Font flags, Image flags
+	Flags  int         // Font flags, Image flags, Mesh flags
 	Alpha  float32     // Image: opacity
 	Src    *[4]float32 // Image: source rect, copied
 	Pixmap gpu.Pixmap  // Image: pixmap snapshot, copied
 	Text   string      // Text: the string
+
+	// Mesh: vertices, indices, texture id and offset are all copied.
+	MeshVerts   []gpu.MeshVertex
+	MeshIndices []uint32
+	MeshTexture int
+	MeshOffset  [2]float32
 }
 
 // Recorder accumulates the primitive stream of an attached gpu.Sink.
@@ -126,6 +135,11 @@ func New() *Recorder {
 			r.ops = append(r.ops, Op{Kind: Text,
 				Pos: [2]float32{x, y}, Text: text, Size: size, Color: rgba})
 		},
+		Mesh: func(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+			r.ops = append(r.ops, Op{Kind: Mesh,
+				MeshVerts: slices.Clone(vtx), MeshIndices: slices.Clone(idx),
+				MeshTexture: tex, Flags: flags, MeshOffset: [2]float32{ox, oy}})
+		},
 		EndFrame: func() {
 			r.ops = append(r.ops, Op{Kind: EndFrame})
 		},
@@ -152,6 +166,8 @@ func (r *Recorder) Ops() []Op {
 		ops[i].Colors = slices.Clone(ops[i].Colors)
 		ops[i].Pixmap.PX = slices.Clone(ops[i].Pixmap.PX)
 		ops[i].Pixmap.NV12 = slices.Clone(ops[i].Pixmap.NV12)
+		ops[i].MeshVerts = slices.Clone(ops[i].MeshVerts)
+		ops[i].MeshIndices = slices.Clone(ops[i].MeshIndices)
 		if ops[i].Src != nil {
 			src := *ops[i].Src
 			ops[i].Src = &src

@@ -45,6 +45,7 @@ type Backend struct {
 	phys    uint64
 	dev     uint64
 	queue   uint64
+	pqueue  uint64 // present queue; equal to queue when one family does both
 	qfam    uint32
 	pfam    uint32
 	memProp physicalDeviceMemoryProperties

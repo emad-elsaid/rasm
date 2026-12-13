@@ -16,17 +16,150 @@ func currentPage(n *kit.Node) *kit.Node {
 }
 
 func tabsSelect(n *kit.Node, i int) {
-	if i >= 0 && i < len(n.Kids) && i != n.Current {
+	if i < 0 || i >= len(n.Kids) {
+		return
+	}
+	changed := i != n.Current
+	if changed {
 		n.Current = i
 		kit.Relayout(n)
+	}
+	revealTab(n, i)
+	if changed {
 		kit.Emit(n, kit.EvChange, nil, float64(i), 0)
 	}
 }
 
+// -- overflow scrolling (Go extension, ARCHITECTURE deviation 104) ------
+
+const (
+	hotChevronPrev = -2
+	hotChevronNext = -3
+)
+
+type stripState struct {
+	seen int
+	ok   bool
+}
+
+func stripOff(off, total, view int) int { return min(max(off, 0), max(0, total-view)) }
+
+func stripPeek() int { return kit.Unit() / 2 }
+
+func stripPage(view, cw int) int { return max(cw, view-2*cw-2*stripPeek()) }
+
+// stripReveal scrolls minimally so [p, p+w) is fully visible between the chevrons.
+func stripReveal(off, total, view, p, w, cw int) int {
+	mx := max(0, total-view)
+	l, r := 0, 0
+	if off > 0 {
+		l = cw
+	}
+	if off < mx {
+		r = cw
+	}
+	if p-off < l {
+		off = p - cw - stripPeek()
+	} else if p+w-off > view-r {
+		off = p + w - view + cw + stripPeek()
+	}
+	return min(max(off, 0), mx)
+}
+
+func stripWheelStep(n *kit.Node, e *kit.InputEvent) int {
+	if e.WheelY != 0 {
+		return kit.ScrollTake(&n.WheelRem, e.WheelY)
+	}
+	return e.Delta * 2 * kit.Unit()
+}
+
+func stateOf(n *kit.Node) *stripState {
+	st, _ := n.Ext.(*stripState)
+	if st == nil {
+		st = &stripState{}
+		n.Ext = st
+	}
+	return st
+}
+
+// revealTab keeps the selected tab fully visible after a change.
+func revealTab(n *kit.Node, i int) {
+	st := stateOf(n)
+	st.seen, st.ok = i, true
+	if n.Class.Name == "sidetabs" {
+		sideReveal(n, i)
+	} else {
+		tabsReveal(kit.RendererOf(n), n, i)
+	}
+}
+
+func syncReveal(n *kit.Node) {
+	if st := stateOf(n); !st.ok || st.seen != n.Current {
+		revealTab(n, n.Current)
+	}
+}
+
+func setStrip(n *kit.Node, field *int, v int) bool {
+	if *field == v {
+		return false
+	}
+	*field = v
+	kit.Invalidate(n)
+	return true
+}
+
 func tabH() int { return kit.IRound(1.25 * float32(kit.Unit())) }
 
+func tabChevronW() int { return tabH() }
+
+func tabsTotal(rd *kit.Renderer, n *kit.Node) int {
+	total := 0
+	for k, s := range n.Items.V {
+		if k > 0 {
+			total += 2
+		}
+		total += int(rd.TextWidth(s, false)) + 2*kit.Unit()
+	}
+	return total
+}
+
+func tabsOff(rd *kit.Renderer, n *kit.Node) int {
+	return stripOff(n.ScrollX, tabsTotal(rd, n), n.W)
+}
+
+func tabsOverflow(rd *kit.Renderer, n *kit.Node) bool { return tabsTotal(rd, n) > n.W }
+
+func tabsReveal(rd *kit.Renderer, n *kit.Node, i int) {
+	if n.W <= 0 || i < 0 || i >= len(n.Items.V) {
+		return
+	}
+	total := tabsTotal(rd, n)
+	x, w := tabGeom(rd, n, i)
+	p := x + tabsOff(rd, n) - n.X
+	setStrip(n, &n.ScrollX, stripReveal(tabsOff(rd, n), total, n.W, p, w, tabChevronW()))
+}
+
+func tabsScrollBy(rd *kit.Renderer, n *kit.Node, d int) bool {
+	return setStrip(n, &n.ScrollX, stripOff(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
+}
+
+// tabsChevron is hotChevronPrev/Next when (x, y) is on a visible chevron, else 0.
+func tabsChevron(rd *kit.Renderer, n *kit.Node, x, y int) int {
+	if y < n.Y || y >= n.Y+tabH() || !tabsOverflow(rd, n) {
+		return 0
+	}
+	off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW()
+	if off > 0 && x >= n.X && x < n.X+cw {
+		return hotChevronPrev
+	}
+	if off < mx && x >= n.X+n.W-cw && x < n.X+n.W {
+		return hotChevronNext
+	}
+	return 0
+}
+
 func tabGeom(rd *kit.Renderer, n *kit.Node, i int) (x, w int) {
-	xx := n.X
+	xx := n.X - tabsOff(rd, n)
 	for k := 0; k < len(n.Items.V); k++ {
 		tw := int(rd.TextWidth(n.Items.V[k], false)) + 2*kit.Unit()
 		if k == i {
@@ -47,11 +180,13 @@ func tabsMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	for _, s := range n.Items.V {
 		tabsW += int(rd.TextWidth(s, false)) + 2*kit.Unit() + 2
 	}
-	return max(tabsW, pw), tabH() + ph
+	return max(min(tabsW, 12*kit.Unit()), pw), tabH() + ph // the strip scrolls, it does not force the width
 }
 
 func tabsArrange(rd *kit.Renderer, n *kit.Node) {
 	th := tabH()
+	setStrip(n, &n.ScrollX, tabsOff(rd, n))
+	syncReveal(n)
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= kit.NFVisible
@@ -63,7 +198,7 @@ func tabsArrange(rd *kit.Renderer, n *kit.Node) {
 }
 
 func tabsTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
-	if y >= n.Y+tabH() {
+	if y >= n.Y+tabH() || x < n.X || x >= n.X+n.W || tabsChevron(rd, n, x, y) != 0 {
 		return -1
 	}
 	for i := 0; i < len(n.Items.V); i++ {
@@ -85,13 +220,28 @@ func tabsHit(n *kit.Node, x, y int) *kit.Node {
 	return nil
 }
 
+func tabsHot(rd *kit.Renderer, n *kit.Node, x, y int) int {
+	if c := tabsChevron(rd, n, x, y); c != 0 {
+		return c
+	}
+	return tabsTabAt(rd, n, x, y)
+}
+
 func tabsPress(n *kit.Node, e *kit.InputEvent) int {
-	tabsSelect(n, tabsTabAt(kit.RendererOf(n), n, e.X, e.Y))
+	rd := kit.RendererOf(n)
+	switch hot := tabsHot(rd, n, e.X, e.Y); hot {
+	case hotChevronPrev:
+		tabsScrollBy(rd, n, -stripPage(n.W, tabChevronW()))
+	case hotChevronNext:
+		tabsScrollBy(rd, n, stripPage(n.W, tabChevronW()))
+	default:
+		tabsSelect(n, hot)
+	}
 	return 1
 }
 
 func tabsMove(n *kit.Node, e *kit.InputEvent) int {
-	hot := tabsTabAt(kit.RendererOf(n), n, e.X, e.Y)
+	hot := tabsHot(kit.RendererOf(n), n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		kit.Invalidate(n)
@@ -114,12 +264,30 @@ func tabsWheel(n *kit.Node, e *kit.InputEvent) int {
 		tabsSelect(n, n.Current-d)
 		return 1
 	}
+	rd := kit.RendererOf(n)
+	if e.Y < n.Y+tabH() && tabsOverflow(rd, n) {
+		tabsScrollBy(rd, n, -stripWheelStep(n, e))
+		return 1
+	}
 	return 0
+}
+
+func chevronDraw(rd *kit.Renderer, x, y, w, h int, dir byte, hot bool) {
+	wc := rd.Theme.Tab
+	if hot {
+		kit.WidgetActiveColor(&wc)
+	}
+	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, kit.RGBA(wc.Inner))
+	rd.Tria(float32(x)+float32(w)*0.5, float32(y)+float32(h)*0.5, dir, kit.RGBA(wc.Text), 0)
 }
 
 func tabsDraw(rd *kit.Renderer, n *kit.Node) {
 	th := tabH()
 	rad := kit.WidgetRadius(&rd.Theme.Tab)
+	ov := tabsOverflow(rd, n)
+	if ov {
+		rd.ClipPush(n.X, n.Y, n.W, th)
+	}
 	for i, s := range n.Items.V {
 		tx, tw := tabGeom(rd, n, i)
 		active := i == n.Current
@@ -144,6 +312,16 @@ func tabsDraw(rd *kit.Renderer, n *kit.Node) {
 			col = rd.Theme.Tab.TextSel
 		}
 		rd.TextIn(tr, s, col, kit.AlignCenter, false)
+	}
+	if ov {
+		off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW()
+		if off > 0 {
+			chevronDraw(rd, n.X, n.Y+2, cw, th-2, 'l', n.Hot == hotChevronPrev)
+		}
+		if off < mx {
+			chevronDraw(rd, n.X+n.W-cw, n.Y+2, cw, th-2, 'h', n.Hot == hotChevronNext)
+		}
+		rd.ClipPop()
 	}
 	c := kit.RGBA(rd.Theme.PanelBack)
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, kit.CnrAll&^kit.CnrTL, c)
@@ -187,6 +365,47 @@ func sideTabY(n *kit.Node, i int) int {
 	return y
 }
 
+func sideTotal(n *kit.Node) int {
+	if len(n.Kids) == 0 {
+		return 0
+	}
+	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH() + sideGap()
+}
+
+func sideOff(n *kit.Node) int { return stripOff(n.Scroll, sideTotal(n), n.H) }
+
+func sideOverflow(n *kit.Node) bool { return sideTotal(n) > n.H }
+
+func sideChevronH() int { return sideBarW() }
+
+func sideTabYS(n *kit.Node, i int) int { return sideTabY(n, i) - sideOff(n) }
+
+func sideReveal(n *kit.Node, i int) {
+	if n.H <= 0 || i < 0 || i >= len(n.Kids) {
+		return
+	}
+	p := sideTabY(n, i) - n.Y
+	setStrip(n, &n.Scroll, stripReveal(sideOff(n), sideTotal(n), n.H, p, sideTabH(), sideChevronH()))
+}
+
+func sideScrollBy(n *kit.Node, d int) bool {
+	return setStrip(n, &n.Scroll, stripOff(sideOff(n)+d, sideTotal(n), n.H))
+}
+
+func sideChevron(n *kit.Node, x, y int) int {
+	if x < n.X || x >= n.X+sideBarW() || y < n.Y || y >= n.Y+n.H || !sideOverflow(n) {
+		return 0
+	}
+	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH()
+	if off > 0 && y < n.Y+ch {
+		return hotChevronPrev
+	}
+	if off < mx && y >= n.Y+n.H-ch {
+		return hotChevronNext
+	}
+	return 0
+}
+
 func sidetabsMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	pw, ph := 0, 0
 	if page := currentPage(n); page != nil {
@@ -201,6 +420,8 @@ func sidetabsMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 
 func sidetabsArrange(rd *kit.Renderer, n *kit.Node) {
 	bw := sideBarW()
+	setStrip(n, &n.Scroll, sideOff(n))
+	syncReveal(n)
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= kit.NFVisible
@@ -212,11 +433,11 @@ func sidetabsArrange(rd *kit.Renderer, n *kit.Node) {
 }
 
 func sidetabsTabAt(n *kit.Node, x, y int) int {
-	if x >= n.X+sideBarW() {
+	if x >= n.X+sideBarW() || y < n.Y || y >= n.Y+n.H || sideChevron(n, x, y) != 0 {
 		return -1
 	}
 	for i := range n.Kids {
-		ty := sideTabY(n, i)
+		ty := sideTabYS(n, i)
 		if y >= ty && y < ty+sideTabH() {
 			return i
 		}
@@ -234,13 +455,27 @@ func sidetabsHit(n *kit.Node, x, y int) *kit.Node {
 	return nil
 }
 
+func sidetabsHot(n *kit.Node, x, y int) int {
+	if c := sideChevron(n, x, y); c != 0 {
+		return c
+	}
+	return sidetabsTabAt(n, x, y)
+}
+
 func sidetabsPress(n *kit.Node, e *kit.InputEvent) int {
-	tabsSelect(n, sidetabsTabAt(n, e.X, e.Y))
+	switch hot := sidetabsHot(n, e.X, e.Y); hot {
+	case hotChevronPrev:
+		sideScrollBy(n, -stripPage(n.H, sideChevronH()))
+	case hotChevronNext:
+		sideScrollBy(n, stripPage(n.H, sideChevronH()))
+	default:
+		tabsSelect(n, hot)
+	}
 	return 1
 }
 
 func sidetabsMove(n *kit.Node, e *kit.InputEvent) int {
-	hot := sidetabsTabAt(n, e.X, e.Y)
+	hot := sidetabsHot(n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
 		// the tooltip shows the hovered tab's name
@@ -256,6 +491,10 @@ func sidetabsMove(n *kit.Node, e *kit.InputEvent) int {
 }
 
 func sidetabsWheel(n *kit.Node, e *kit.InputEvent) int {
+	if e.Mods&kit.Ctrl == 0 && e.X < n.X+sideBarW() && sideOverflow(n) {
+		sideScrollBy(n, -stripWheelStep(n, e))
+		return 1
+	}
 	if e.Mods&kit.Ctrl != 0 || e.X < n.X+sideBarW() {
 		d := -1
 		if e.Delta > 0 {
@@ -272,8 +511,12 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 	rad := kit.WidgetRadius(&rd.Theme.Tab)
 	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), rd.Theme.TabsBg)
 	tx, tw := n.X+1, bw-1
+	ov := sideOverflow(n)
+	if ov {
+		rd.ClipPush(n.X, n.Y, bw, n.H)
+	}
 	for i := range n.Kids {
-		ty := sideTabY(n, i)
+		ty := sideTabYS(n, i)
 		first := i == 0 || sideGroupStart(n, i)
 		last := i == len(n.Kids)-1 || sideGroupStart(n, i+1)
 		corners := 0
@@ -301,6 +544,16 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, kit.CnrAll, c)
 		}
 		rd.Icon(n.ItemIcon(i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
+	}
+	if ov {
+		off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH()
+		if off > 0 {
+			chevronDraw(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == hotChevronPrev)
+		}
+		if off < mx {
+			chevronDraw(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == hotChevronNext)
+		}
+		rd.ClipPop()
 	}
 }
 

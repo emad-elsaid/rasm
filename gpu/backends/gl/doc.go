@@ -72,10 +72,20 @@
 //	Triangles   one interleaved VBO, premultiplied vertex colors
 //	Lines       each 1px segment expanded to a quad, as WebGL does
 //	Points      12..64-gon fans, radius max(size/2, 0.5), like Raster.Points
-//	Font        kept for the text path (family, flags)
+//	Font        family and the full semantic flag set (bold, italic,
+//	            underline, Han JA/KO); underlined runs take the whole-run
+//	            mask because Glyphs declines a run-level stroke
 //	Image       *gpu.Pixmap uploaded as a premultiplied RGBA texture, quad
+//	            (skipped when the source rect draws nothing)
 //	Text        software glyph-atlas mask uploaded as a texture, quad
 //	EndFrame    one buffer upload, then the batched draw ranges
+//
+// Volatile pixmaps (Pixmap.Key == 0) and updated mesh textures are uploaded
+// when the draw call arrives, but the presents happen at EndFrame: a caller
+// must keep their contents unchanged until the frame ends (see the
+// frame-stability contract in gpu/backends/webgl's documentation). A failed
+// re-upload skips the quad and is kept for diagnosis instead of drawing the
+// previous contents.
 //
 // Capabilities reports all five primitives. Text is the software text
 // engine's coverage mask, so its shape, advance and placement match the CPU

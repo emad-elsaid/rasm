@@ -90,10 +90,16 @@ func (b *Builder) FontFamily() string { return b.family }
 // FontFlags returns the last flags set through the Font callback.
 func (b *Builder) FontFlags() int { return b.flags }
 
+// FontFlagMask is every semantic font flag gpu defines. The builder keeps
+// all of them: a presenter that cannot draw one (WebGL has no underline
+// glyphs) must document the gap, not lose it in shared state.
+const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline |
+	gpu.FontHanJA | gpu.FontHanKO
+
 // SetFont records the sink's Font state. Text drawing reads it.
 func (b *Builder) SetFont(family string, flags int) {
 	b.family = family
-	b.flags = flags & (gpu.FontBold | gpu.FontItalic)
+	b.flags = flags & FontFlagMask
 }
 
 // Scissor sets the clip; w/h <= 0 removes it.
@@ -139,7 +145,7 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 // Mesh appends an indexed triangle list with per-vertex UVs and colors.
 // tex is a texture slot (BlankTexture for vertex colors only); positions
 // are translated by ox, oy. The caller applies nearest sampling when it
-// creates the texture.
+// creates the texture. Triangles with an out-of-range index are skipped.
 func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float32) {
 	n := len(idx) - len(idx)%3
 	if len(vtx) == 0 || n < 3 {
@@ -148,8 +154,10 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	d := b.draw(DrawTriangles, tex)
 	added := 0
 	for i := 0; i+2 < n; i += 3 {
-		a, c, e := int(idx[i]), int(idx[i+1]), int(idx[i+2])
-		if a >= len(vtx) || c >= len(vtx) || e >= len(vtx) {
+		a, aok := meshIndex(idx[i], len(vtx))
+		c, cok := meshIndex(idx[i+1], len(vtx))
+		e, eok := meshIndex(idx[i+2], len(vtx))
+		if !aok || !cok || !eok {
 			continue
 		}
 		for _, k := range [3]int{a, c, e} {
@@ -158,7 +166,21 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 			added++
 		}
 	}
+	if added == 0 && d.Count == 0 {
+		// the range only exists for this call: drop it again
+		b.draws = b.draws[:len(b.draws)-1]
+		return
+	}
 	d.Count += added
+}
+
+// meshIndex range-checks an unsigned index before narrowing it, so a high
+// bit (0x80000000 and up) can never become a negative int on 32-bit.
+func meshIndex(v uint32, n int) (int, bool) {
+	if uint64(v) >= uint64(n) {
+		return 0, false
+	}
+	return int(v), true
 }
 
 // colUnpack unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
@@ -326,24 +348,37 @@ func intersect(a, c [4]int) [4]int {
 	return [4]int{x0, y0, max(0, x1-x0), max(0, y1-y0)}
 }
 
-// ImageUV maps a source pixel rect of a w x h pixmap to normalized texture
-// coordinates; a nil or empty rect is the whole image.
-func ImageUV(w, h int, src *[4]float32) [4]float32 {
+// ImageSourceUV maps a source pixel rect of a w x h pixmap to normalized
+// texture coordinates. A nil src is the whole image and reports ok. ok is
+// false when src is empty, has a non-positive extent, or lies entirely
+// outside the pixmap: the CPU image path draws nothing then, so presenters
+// must skip the quad instead of showing the whole image.
+func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
 	whole := [4]float32{0, 0, 1, 1}
-	if w <= 0 || h <= 0 || src == nil {
-		return whole
+	if src == nil || w <= 0 || h <= 0 {
+		return whole, true
 	}
 	sx := min(max(src[0], 0), float32(w))
 	sy := min(max(src[1], 0), float32(h))
 	sw := min(max(src[2], 0), float32(w)-sx)
 	sh := min(max(src[3], 0), float32(h)-sy)
-	if sw <= 0 || sh <= 0 {
-		return whole
+	if !(sw > 0) || !(sh > 0) {
+		return [4]float32{}, false
 	}
 	return [4]float32{
 		sx / float32(w), sy / float32(h),
 		(sx + sw) / float32(w), (sy + sh) / float32(h),
+	}, true
+}
+
+// ImageUV maps a source pixel rect to normalized texture coordinates and
+// falls back to the whole image when the rect draws nothing. It remains for
+// callers that cannot skip a quad; presenters use ImageSourceUV.
+func ImageUV(w, h int, src *[4]float32) [4]float32 {
+	if uv, ok := ImageSourceUV(w, h, src); ok {
+		return uv
 	}
+	return [4]float32{0, 0, 1, 1}
 }
 
 // PixmapRGBA converts a pixmap to premultiplied RGBA8 rows for upload,

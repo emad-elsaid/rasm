@@ -177,29 +177,6 @@ func (w *Window) setClip(text string) {
 	w.execCopy(text)
 }
 
-// readClipboard refreshes the cache; the read itself is async.
-func (w *Window) readClipboard() {
-	clip := js.Global().Get("navigator").Get("clipboard")
-	if !clip.Truthy() || !clip.Get("readText").Truthy() {
-		return
-	}
-	p := clip.Call("readText")
-	if !p.Truthy() {
-		return
-	}
-	var settle js.Func
-	settle = js.FuncOf(func(_ js.Value, args []js.Value) any {
-		settle.Release() // resolve or reject, the cache stays as it was
-		if len(args) > 0 && args[0].Type() == js.TypeString {
-			w.mu.Lock()
-			w.clipText, w.clipHave = clipIn(args[0].String()), true
-			w.mu.Unlock()
-		}
-		return nil
-	})
-	p.Call("then", settle, settle)
-}
-
 // execCopy is the fallback when navigator.clipboard is unavailable.
 func (w *Window) execCopy(text string) {
 	doc := w.doc
@@ -207,6 +184,7 @@ func (w *Window) execCopy(text string) {
 	if !body.Truthy() {
 		return
 	}
+	prev := doc.Get("activeElement")
 	ta := doc.Call("createElement", "textarea")
 	ta.Set("value", text)
 	style := ta.Get("style")
@@ -216,4 +194,7 @@ func (w *Window) execCopy(text string) {
 	ta.Call("select")
 	doc.Call("execCommand", "copy")
 	ta.Call("remove")
+	if prev.Truthy() && prev.Get("focus").Truthy() {
+		prev.Call("focus") // the copy must not move keyboard focus off the canvas
+	}
 }

@@ -368,3 +368,37 @@ var testRD = kit.NewRenderer()
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
+
+func TestMenuSearchLeafUnderDisabledSubmenuNotPickable(t *testing.T) {
+	ctx, root := menuRig(t)
+	var picked []string
+	pick := func(s string) func(any) { return func(any) { picked = append(picked, s) } }
+	items := []kit.MenuItem{
+		{Text: "Off", Enabled: 0, Sub: []kit.MenuItem{
+			{Text: "Gear", Enabled: 1, Fn: pick("Gear")},
+			{Text: "Inner", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gadget", Enabled: 1, Fn: pick("Gadget")}}},
+		}},
+		{Text: "On", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gizmo", Enabled: 1, Fn: pick("Gizmo")}}},
+	}
+	for _, q := range []string{"gear", "gadget"} {
+		menu := OpenMenu(ctx, root, items, "", "", 20, 20)
+		ctx.Layout()
+		for _, c := range q {
+			ctx.Key(string(c), string(c), 0)
+		}
+		require.Equal(t, 1, MenuRowCount(menu), q)
+		ctx.Key("", "Return", 0)
+		require.Empty(t, picked, q)
+		require.Equal(t, 1, ctx.PopupCount(), q)
+		ctx.ClosePopups()
+	}
+
+	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
+	ctx.Layout()
+	for _, c := range "gizmo" {
+		ctx.Key(string(c), string(c), 0)
+	}
+	ctx.Key("", "Return", 0)
+	require.Equal(t, []string{"Gizmo"}, picked)
+	_ = menu
+}

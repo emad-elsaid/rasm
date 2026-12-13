@@ -327,12 +327,16 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		!(alpha > 0) || w == 0 || h == 0 {
 		return
 	}
+	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
+	if !ok {
+		return // empty or fully clipped source: the CPU path draws nothing
+	}
 	slot := b.imageSlot(img, flags)
 	if slot < 0 {
 		return
 	}
 	c := [4]float32{1, 1, 1, alpha}
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, frame.ImageUV(img.W, img.H, src), c, slot)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, c, slot)
 }
 
 // drawMesh draws an indexed mesh, uploading its gpu texture on first use

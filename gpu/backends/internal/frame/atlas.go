@@ -15,6 +15,9 @@ import (
 const (
 	// DefaultAtlasSize is the page side in pixels for UI text.
 	DefaultAtlasSize = 512
+	// MaxAtlasSize bounds a page side so page allocation arithmetic stays
+	// inside int; larger requests clamp to it.
+	MaxAtlasSize = 16384
 	// DefaultAtlasPages bounds resident pages; past it the run falls back
 	// to the whole-run mask.
 	DefaultAtlasPages = 8
@@ -81,10 +84,14 @@ type GlyphAtlas struct {
 	gen      uint
 }
 
-// NewGlyphAtlas returns an empty atlas; size <= 0 uses DefaultAtlasSize.
+// NewGlyphAtlas returns an empty atlas; size <= 0 uses DefaultAtlasSize and
+// a size past MaxAtlasSize clamps to it.
 func NewGlyphAtlas(size int) *GlyphAtlas {
 	if size <= 0 {
 		size = DefaultAtlasSize
+	}
+	if size > MaxAtlasSize {
+		size = MaxAtlasSize
 	}
 	return &GlyphAtlas{
 		Size: size, MaxPages: DefaultAtlasPages,
@@ -109,7 +116,12 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 	if e, ok := a.entries[k]; ok {
 		return e, true
 	}
-	if w <= 0 || h <= 0 || w > a.Size || h > a.Size || len(mask) < w*h {
+	size := a.Size
+	if size <= 0 || size > MaxAtlasSize || w <= 0 || h <= 0 || w > size || h > size {
+		return AtlasEntry{}, false
+	}
+	need, ok := mulOK(w, h)
+	if !ok || len(mask) < need {
 		return AtlasEntry{}, false
 	}
 	for {
@@ -122,8 +134,33 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 		if len(a.Pages) >= a.MaxPages {
 			return AtlasEntry{}, false
 		}
-		a.Pages = append(a.Pages, &AtlasPage{W: a.Size, H: a.Size, Pix: make([]byte, a.Size*a.Size*4)})
+		p, ok := newAtlasPage(size)
+		if !ok {
+			return AtlasEntry{}, false
+		}
+		a.Pages = append(a.Pages, p)
 	}
+}
+
+// newAtlasPage allocates one RGBA8 page with checked side arithmetic, so a
+// huge side cannot wrap Size*Size*4 into a small buffer.
+func newAtlasPage(size int) (*AtlasPage, bool) {
+	n, ok := mulOK(size, size)
+	if !ok {
+		return nil, false
+	}
+	if n, ok = mulOK(n, 4); !ok {
+		return nil, false
+	}
+	return &AtlasPage{W: size, H: size, Pix: make([]byte, n)}, true
+}
+
+// mulOK multiplies two non-negative ints and reports whether it overflowed.
+func mulOK(a, c int) (int, bool) {
+	if a < 0 || c < 0 || (a != 0 && c > int(^uint(0)>>1)/a) {
+		return 0, false
+	}
+	return a * c, true
 }
 
 // placeGlyph tries the page's current shelf and starts a new shelf when the

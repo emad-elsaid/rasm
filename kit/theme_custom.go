@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/theme"
 	"math"
 	"strings"
+	"sync"
 )
 
 // -- the key table ----------------------------------------------------
@@ -792,7 +793,7 @@ func ThemeColor(key string) ([4]float32, bool) {
 	if k := findThemeKey(key); k != nil && k.kind == tkColor {
 		return RGBA(*themeKeyColor(activeTheme.Load(), k)), true
 	}
-	if e := themeCustomFind(activeDef, key); e != nil && e.isColor {
+	if e := themeCustomFind(activeThemeDef(), key); e != nil && e.isColor {
 		return RGBA(e.color), true
 	}
 	return zero, false
@@ -924,7 +925,7 @@ func ThemeNum(key string) (float64, bool) {
 	if k := findThemeKey(key); k != nil {
 		return themeKeyGetNum(activeTheme.Load(), k)
 	}
-	if e := themeCustomFind(activeDef, key); e != nil && !e.isColor {
+	if e := themeCustomFind(activeThemeDef(), key); e != nil && !e.isColor {
 		return e.num, true
 	}
 	return 0, false
@@ -1001,6 +1002,27 @@ type themeDef struct {
 	theme      Theme
 }
 
+// themeMu guards the registry, the active definition, the load counters and appliedText.
+var themeMu sync.Mutex
+
+func themeIgnoredBump() {
+	themeMu.Lock()
+	themeIgnored++
+	themeMu.Unlock()
+}
+
+func activeThemeDef() *themeDef {
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	return activeDef
+}
+
+func setActiveThemeDef(d *themeDef) {
+	themeMu.Lock()
+	activeDef = d
+	themeMu.Unlock()
+}
+
 var (
 	registeredThemes []*themeDef
 	activeDef        *themeDef
@@ -1012,16 +1034,30 @@ var (
 )
 
 // ThemeIgnored is BK_theme_ignored: keys of the last load BUI has no use for.
-func ThemeIgnored() int { return themeIgnored }
+func ThemeIgnored() int {
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	return themeIgnored
+}
 
 // ThemeAdded is BK_theme_load_json's count of added themes.
-func ThemeAdded() int { return themeAdded }
+func ThemeAdded() int {
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	return themeAdded
+}
 
 // ThemeCount is BK_theme_count.
-func ThemeCount() int { return len(registeredThemes) }
+func ThemeCount() int {
+	themeMu.Lock()
+	defer themeMu.Unlock()
+	return len(registeredThemes)
+}
 
 // ThemeAt is a registered theme materialized over its preset, nil past the end.
 func ThemeAt(i int) *Theme {
+	themeMu.Lock()
+	defer themeMu.Unlock()
 	if i < 0 || i >= len(registeredThemes) {
 		return nil
 	}
@@ -1030,6 +1066,8 @@ func ThemeAt(i int) *Theme {
 
 // ThemeNameAt is a registered theme's name, "" past the end.
 func ThemeNameAt(i int) string {
+	themeMu.Lock()
+	defer themeMu.Unlock()
 	if i < 0 || i >= len(registeredThemes) {
 		return ""
 	}
@@ -1046,13 +1084,20 @@ func ThemeMode() string {
 }
 
 func setRegisteredTheme(name string) bool {
+	themeMu.Lock()
+	var found *themeDef
 	for _, d := range registeredThemes {
 		if strings.EqualFold(d.name, name) {
-			applyThemeDef(d)
-			return true
+			found = d
+			break
 		}
 	}
-	return false
+	themeMu.Unlock()
+	if found == nil {
+		return false
+	}
+	applyThemeDef(found)
+	return true
 }
 
 func themeLoadPreset(light bool) {
@@ -1065,16 +1110,19 @@ func themeLoadPreset(light bool) {
 }
 
 func resetAppliedText() {
-	if appliedText.font {
+	themeMu.Lock()
+	applied := appliedText
+	appliedText = struct{ font, size, shadow bool }{}
+	themeMu.Unlock()
+	if applied.font {
 		SetFont("")
 	}
-	if appliedText.size {
+	if applied.size {
 		SetFontSize(11)
 	}
-	if appliedText.shadow {
+	if applied.shadow {
 		SetTextShadow(true)
 	}
-	appliedText = struct{ font, size, shadow bool }{}
 }
 
 func themeChanged() {
@@ -1130,9 +1178,11 @@ func applyThemeValues(t *Theme, d *themeDef) {
 func applyThemeDef(d *themeDef) {
 	themeLoadPreset(d.light)
 	resetAppliedText()
+	themeMu.Lock()
 	appliedText.font = d.fontSet
 	appliedText.size = d.fontSize > 0
 	appliedText.shadow = d.shadow >= 0
+	themeMu.Unlock()
 	if d.fontSet {
 		SetFont(d.fontFamily)
 	}
@@ -1143,7 +1193,7 @@ func applyThemeDef(d *themeDef) {
 		SetTextShadow(d.shadow != 0)
 	}
 	updateActiveTheme(func(t *Theme) { applyThemeValues(t, d) })
-	activeDef = d
+	setActiveThemeDef(d)
 	setThemeName(d.name)
 	themeChanged()
 }

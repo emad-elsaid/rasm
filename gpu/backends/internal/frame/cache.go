@@ -34,6 +34,8 @@ func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
 	c.items[k] = e
 	for len(c.order) > c.max {
 		old := c.order[0]
+		var zero K
+		c.order[0] = zero // drop the key so eviction does not retain it
 		c.order = c.order[1:]
 		v := c.items[old]
 		delete(c.items, old)
@@ -53,7 +55,10 @@ func (c *Cache[K, E]) Delete(k K) {
 	delete(c.items, k)
 	for i, o := range c.order {
 		if o == k {
-			c.order = append(c.order[:i], c.order[i+1:]...)
+			var zero K
+			copy(c.order[i:], c.order[i+1:])
+			c.order[len(c.order)-1] = zero
+			c.order = c.order[:len(c.order)-1]
 			break
 		}
 	}

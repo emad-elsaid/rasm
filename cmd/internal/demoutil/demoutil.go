@@ -9,6 +9,8 @@ import (
 	"image/png"
 	"log"
 	"os"
+	"path/filepath"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -65,13 +67,45 @@ func Check(name string, ok bool) {
 }
 
 func DumpPNG(win kit.HostWindow, path string) {
-	f, err := os.Create(path)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer f.Close()
-	if err := png.Encode(f, win.Raster().Image()); err != nil {
+	if err := DumpRaster(win.Raster(), path); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Printf("wrote %s (%dx%d)\n", path, win.Raster().Width(), win.Raster().Height())
+}
+
+// DumpRaster writes r as a PNG, creating the parent directory.
+func DumpRaster(r *gpu.Raster, path string) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(f, r.Image()); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// CheckTimeout rejects a negative run time; zero means "until closed".
+func CheckTimeout(d time.Duration) error {
+	if d < 0 {
+		return fmt.Errorf("timeout must be >= 0 (got %s); 0 waits until the window closes", d)
+	}
+	return nil
+}
+
+// RunWindow runs win for timeout, or until the window closes when it is zero.
+func RunWindow(win kit.HostWindow, timeout time.Duration) {
+	if timeout > 0 {
+		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+		win.RunFor(timeout)
+		return
+	}
+	fmt.Println("window open: capture with 'import -window', close the window to exit")
+	win.Run()
 }

@@ -403,6 +403,7 @@ func CanvasDelete(n *Node, id int) {
 	d := canvasOf(n)
 	rd := RendererOf(n)
 	if id < 0 {
+		clear(d.items) // release the dropped refs
 		d.items = d.items[:0]
 		d.idxValid = false
 		Invalidate(n)

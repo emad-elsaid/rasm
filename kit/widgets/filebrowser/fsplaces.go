@@ -7,6 +7,7 @@ package filebrowser
 
 import (
 	"bufio"
+	"errors"
 	"github.com/emad-elsaid/bui-go/kit"
 	"io"
 	"os"
@@ -264,15 +265,16 @@ var fbSections = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
 var fbSectionIcons = [FBCatNum]string{"", "", "BOOKMARKS", "FILE_FOLDER"}
 
 // fbReadBookmarks is fsmenu_read_bookmarks.
-func fbReadBookmarks(f *fileBrowser) {
+func fbReadBookmarks(f *fileBrowser) error {
+	f.bookmarksBad = false
 	f.places[FBCatBookmarks] = nil
 	f.places[FBCatRecent] = nil
 	if f.bookmarksPath == "" {
-		return
+		return nil
 	}
 	fp, err := os.Open(f.bookmarksPath)
 	if err != nil {
-		return
+		return nil
 	}
 	defer fp.Close()
 	sc := bufio.NewScanner(fp)
@@ -295,12 +297,21 @@ func fbReadBookmarks(f *fileBrowser) {
 			label = ""
 		}
 	}
+	if err := sc.Err(); err != nil {
+		f.bookmarksBad = true // a save would drop the unread rest
+		f.err = "Could not read bookmarks"
+		return err
+	}
+	return nil
 }
 
 // fbWriteBookmarks is fsmenu_write_file: a temp file renamed over the real one.
 func fbWriteBookmarks(f *fileBrowser) error {
 	if f.bookmarksPath == "" {
 		return nil
+	}
+	if f.bookmarksBad {
+		return errors.New("bookmarks file was not fully read")
 	}
 	if err := os.MkdirAll(filepath.Dir(f.bookmarksPath), 0o755); err != nil {
 		return err
@@ -318,15 +329,25 @@ func fbWriteBookmarks(f *fileBrowser) error {
 			b.WriteString(p.Path + "\n")
 		}
 	}
-	tmp := f.bookmarksPath + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
+	fp, err := os.CreateTemp(filepath.Dir(f.bookmarksPath), filepath.Base(f.bookmarksPath)+".tmp*")
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, f.bookmarksPath); err != nil {
+	tmp := fp.Name()
+	_, err = fp.WriteString(b.String())
+	if err == nil {
+		err = fp.Chmod(0o644)
+	}
+	if cerr := fp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, f.bookmarksPath)
+	}
+	if err != nil {
 		os.Remove(tmp)
-		return err
 	}
-	return nil
+	return err
 }
 
 // fbSaveBookmarks writes the file and reports a failure on the browser.

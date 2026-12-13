@@ -52,7 +52,8 @@ type a11yCtx struct {
 	dirty   bool      // changed since the tree last went out
 }
 
-// Supported is BK_a11y_supported: the port always has the feature.
+// Supported is BK_a11y_supported: the tree builder is always available.
+// It says nothing about an OS accessibility integration; that is a host's bridge.
 func Supported() bool { return true }
 
 // Wanted is BK_a11y_wanted: a reader reads the context `node` is in.
@@ -160,9 +161,15 @@ func Action(ctx *kit.Context, req *kit.A11yRequest) bool {
 		return false
 	}
 	a := a11yState(ctx)
+	if a.off {
+		return false // the reader is turned off: Tree offers nothing to act on
+	}
 	a11yBuild(a, ctx, "") // this frame's nodes: the last tree's may be gone
 	i := a11yFind(a, req.ID)
 	if i < 0 {
+		return false
+	}
+	if a.nodes[i].Flags&kit.A11yDisabled != 0 && req.Action != kit.A11yFocus {
 		return false
 	}
 	src := a.src[i]

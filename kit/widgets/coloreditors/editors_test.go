@@ -457,3 +457,39 @@ func drawRig(w, h int) *gpu.Raster {
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
+
+func TestCurveAddPointKeepsCurveShape(t *testing.T) {
+	kit.SetScale(1)
+	addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
+		curve := NewCurve()
+		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
+		CurveSet(curve, 0, pts, len(pts))
+		want := CurveEvaluate(curve, 0, fx)
+		y := 20 + int((1-want)*200+0.5)
+		require.Equal(t, 1, curve.Class.Press(curve, &kit.InputEvent{X: 20 + int(fx*200), Y: y}))
+		require.Equal(t, len(pts)+1, CurveCount(curve, 0))
+		var xy [2]float32
+		CurveGet(curve, 0, len(pts), &xy)
+		require.InDelta(t, fx, xy[0], 1e-6)
+		return xy[1], want
+	}
+	t.Run("identity", func(t *testing.T) {
+		got, _ := addAt(t, [][2]float32{{0, 0}, {1, 1}}, 0.5)
+		require.InDelta(t, 0.5, got, 1e-6)
+	})
+	t.Run("nonlinear", func(t *testing.T) {
+		got, want := addAt(t, [][2]float32{{0, 0}, {0.5, 0.9}, {1, 1}}, 0.25)
+		require.InDelta(t, want, got, 1e-6)
+		require.Greater(t, got, float32(0.2))
+	})
+}
+
+func TestCurveSetClampsCountToPoints(t *testing.T) {
+	curve := NewCurve()
+	CurveSet(curve, 0, [][2]float32{{0, 0.25}}, 5)
+	require.Equal(t, 1, CurveCount(curve, 0))
+	CurveSet(curve, 0, nil, 3)
+	require.Equal(t, 0, CurveCount(curve, 0))
+	CurveSet(curve, 0, [][2]float32{{0, 0}, {1, 1}}, 2)
+	require.Equal(t, 2, CurveCount(curve, 0))
+}

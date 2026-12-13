@@ -15,8 +15,12 @@ import (
 )
 
 func (d *demo) mediaPage() *kit.Node {
-	if d.assets.gradient == "" {
-		return page("Media assets could not be generated in this environment.")
+	if !d.assets.ready() {
+		reason := "unknown error"
+		if d.assetErr != nil {
+			reason = d.assetErr.Error()
+		}
+		return page("Media assets could not be generated: " + reason)
 	}
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 	cells := make([]*kit.Node, 0, len(fits))

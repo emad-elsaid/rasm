@@ -984,7 +984,9 @@ func AreaJoin(keep, gone *kit.Node) bool {
 		areaGetorientation(areaOf(keep), areaOf(gone)) == dirNone {
 		return false
 	}
-	screenAreaJoin(screenNode, keep, gone)
+	if !screenAreaJoin(screenNode, keep, gone) {
+		return false
+	}
 	apiDone(screenNode)
 	return true
 }

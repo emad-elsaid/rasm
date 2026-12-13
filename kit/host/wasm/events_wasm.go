@@ -12,40 +12,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-type inputKind int
-
-const (
-	evMotion inputKind = iota
-	evPress
-	evRelease
-	evButton
-	evContext
-	evWheel
-	evKey
-	evKeyUp
-	evTouch
-	evLeave
-	evFocus
-	evPaste
-)
-
-const maxQueuedEvents = 256
-
-type inputEvent struct {
-	kind    inputKind
-	x, y    int
-	mods    int
-	button  int
-	release bool
-	dx, dy  float32
-	text    string
-	keysym  string
-	id      int
-	phase   int
-	timeMs  float64
-	active  bool
-}
-
 // attach installs the listeners and the frame callback.
 func (w *Window) attach() {
 	w.onFrameFn = js.FuncOf(func(js.Value, []js.Value) any {
@@ -53,15 +19,7 @@ func (w *Window) attach() {
 		return nil
 	})
 
-	w.listen(w.canvas, "mousedown", w.onMouseDown)
-	w.listen(w.canvas, "focus", w.onCanvasFocus)
-	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
-	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
-	w.listen(w.canvas, "contextmenu", w.onContextMenu)
-	w.listen(w.canvas, "touchstart", w.onTouch, map[string]any{"passive": false})
-	w.listen(w.canvas, "touchmove", w.onTouch, map[string]any{"passive": false})
-	w.listen(w.canvas, "touchend", w.onTouch)
-	w.listen(w.canvas, "touchcancel", w.onTouch)
+	w.bindCanvas()
 	w.listen(w.win, "mousemove", w.onMouseMove)
 	w.listen(w.win, "mouseup", w.onMouseUp)
 	w.listen(w.win, "keydown", w.onKey)
@@ -70,7 +28,48 @@ func (w *Window) attach() {
 	w.listen(w.win, "focus", w.onFocus)
 	w.listen(w.win, "resize", w.onResize)
 	w.listen(w.doc, "paste", w.onPaste)
+}
+
+// bindCanvas installs the listeners and resize observer owned by the current canvas.
+func (w *Window) bindCanvas() {
+	w.listen(w.canvas, "mousedown", w.onMouseDown)
+	w.listen(w.canvas, "focus", w.onCanvasFocus)
+	w.listen(w.canvas, "blur", w.onCanvasBlur)
+	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
+	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
+	w.listen(w.canvas, "contextmenu", w.onContextMenu)
+	w.listen(w.canvas, "touchstart", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchmove", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchend", w.onTouch)
+	w.listen(w.canvas, "touchcancel", w.onTouch)
+	if w.gpuBack != nil {
+		w.listen(w.canvas, "webglcontextlost", w.onContextLost)
+	}
 	w.observeResize()
+}
+
+// unbindCanvas removes what bindCanvas installed, leaving window and document listeners.
+func (w *Window) unbindCanvas() {
+	keep := w.listeners[:0]
+	for _, l := range w.listeners {
+		if !l.target.Equal(w.canvas) {
+			keep = append(keep, l)
+			continue
+		}
+		l.target.Call("removeEventListener", l.name, l.fn)
+		l.fn.Release()
+	}
+	w.listeners = keep
+	if w.resizeObs.Truthy() {
+		w.resizeObs.Call("disconnect")
+		w.resizeObs = js.Value{}
+	}
+}
+
+// onContextLost leaves the loop to swap in a software canvas; the handler returns first.
+func (w *Window) onContextLost(js.Value, []js.Value) any {
+	go w.post(w.fallbackSoftware)
+	return nil
 }
 
 // listen adds one DOM listener and keeps it for detach.
@@ -127,7 +126,11 @@ func (w *Window) onFrame() {
 	defer func() {
 		w.mu.Lock()
 		w.inFrame = false
+		freed := w.freed
 		w.mu.Unlock()
+		if freed {
+			w.onFrameFn.Release() // Free ran inside the frame and left this Func to us
+		}
 	}()
 	if !running {
 		w.tick(true)
@@ -161,52 +164,37 @@ func (w *Window) takeInput() {
 	activeWindow = w
 }
 
-// criticalEvent is one whose loss would leave kit state stuck.
-func criticalEvent(ev inputEvent) bool {
-	switch ev.kind {
-	case evRelease, evKeyUp, evFocus, evLeave:
-		return true
-	case evButton:
-		return ev.release
-	case evTouch:
-		return ev.phase == kit.TouchUp || ev.phase == kit.TouchCancel
-	}
-	return false
-}
-
-// postEvent queues one input event in order. A full queue drops the oldest
-// coalescible event rather than a state-ending one.
+// postEvent queues one input event in order and makes sure a loop or a
+// frame will drain it; without Run the next rAF tick does.
 func (w *Window) postEvent(ev inputEvent) {
 	w.mu.Lock()
-	if len(w.queue) >= maxQueuedEvents {
-		if !criticalEvent(ev) {
-			w.mu.Unlock()
-			w.wakeLoop()
-			return
-		}
-		for i, old := range w.queue {
-			if !criticalEvent(old) {
-				w.queue = append(w.queue[:i], w.queue[i+1:]...)
-				break
-			}
-		}
-	}
-	w.queue = append(w.queue, ev)
+	var posted bool
+	w.queue, posted = w.queue.post(w.closed, ev)
+	running := w.running
 	w.mu.Unlock()
-	w.wakeLoop()
+	if !posted {
+		return
+	}
+	if running {
+		w.wakeLoop()
+		return
+	}
+	w.request()
 }
 
 // dispatchEvents drains the queued input in arrival order.
 func (w *Window) dispatchEvents() {
 	for {
 		w.mu.Lock()
-		if len(w.queue) == 0 {
-			w.mu.Unlock()
+		var ev inputEvent
+		ok := false
+		if w.queue != nil {
+			ev, ok = w.queue.Pop()
+		}
+		w.mu.Unlock()
+		if !ok {
 			return
 		}
-		ev := w.queue[0]
-		w.queue = w.queue[1:]
-		w.mu.Unlock()
 		w.dispatch(ev)
 	}
 }
@@ -240,6 +228,9 @@ func (w *Window) dispatch(ev inputEvent) {
 	case evFocus:
 		w.focus(ev.active)
 	case evPaste:
+		w.mu.Lock()
+		w.clipText, w.clipHave = ev.text, true
+		w.mu.Unlock()
 		w.ctx.Key("", "v", kit.Ctrl)
 	}
 }
@@ -266,6 +257,15 @@ func (w *Window) focus(active bool) {
 
 func (w *Window) onCanvasFocus(js.Value, []js.Value) any {
 	w.takeInput()
+	return nil
+}
+
+// onCanvasBlur gives the keyboard back to the page.
+func (w *Window) onCanvasBlur(js.Value, []js.Value) any {
+	if w.ownsInput() {
+		w.releaseInput()
+		activeWindow = nil
+	}
 	return nil
 }
 
@@ -364,8 +364,8 @@ func (w *Window) onWheel(_ js.Value, args []js.Value) any {
 	x, y := w.point(e)
 	page := w.canvas.Get("height").Int()
 	mode := e.Get("deltaMode").Int()
-	dx := wheelPixels(e.Get("deltaX").Float(), mode, page)
-	dy := wheelPixels(e.Get("deltaY").Float(), mode, page)
+	dx := wheelDevicePixels(e.Get("deltaX").Float(), mode, page, dpr())
+	dy := wheelDevicePixels(e.Get("deltaY").Float(), mode, page, dpr())
 	if dx == 0 && dy == 0 {
 		return nil
 	}
@@ -432,9 +432,8 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 	code := e.Get("code").String()
 	shift := e.Get("shiftKey").Truthy()
 	mods := keyMods(e)
-	if down && mods&kit.Ctrl != 0 && !shift && (key == "v" || key == "V") {
-		w.readClipboard() // the paste event carries the text
-		return nil
+	if down && isPasteChord(key, mods, shift) {
+		return nil // the paste event is the only paste path
 	}
 	if down && mods&kit.Ctrl != 0 {
 		switch key {
@@ -492,10 +491,7 @@ func (w *Window) onPaste(_ js.Value, args []js.Value) any {
 	if text == "" {
 		return nil
 	}
-	w.mu.Lock()
-	w.clipText, w.clipHave = clipIn(text), true
-	w.mu.Unlock()
-	w.postEvent(inputEvent{kind: evPaste})
+	w.postEvent(inputEvent{kind: evPaste, text: clipIn(text)})
 	return nil
 }
 

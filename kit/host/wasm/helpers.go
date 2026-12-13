@@ -168,6 +168,20 @@ func wheelPixels(delta float64, deltaMode, page int) float32 {
 	return float32(delta)
 }
 
+// wheelDevicePixels is wheelPixels in canvas device pixels; page deltas already are.
+func wheelDevicePixels(delta float64, deltaMode, page int, scale float32) float32 {
+	px := wheelPixels(delta, deltaMode, page)
+	if deltaMode == 2 {
+		return px
+	}
+	return px * scale
+}
+
+// isPasteChord is Ctrl/Command-V, which the DOM paste event serves.
+func isPasteChord(key string, mods int, shift bool) bool {
+	return mods&kit.Ctrl != 0 && !shift && (key == "v" || key == "V")
+}
+
 // canvasXY is a client coordinate in canvas device pixels.
 func canvasXY(clientX, clientY, left, top, rectW, rectH float64, bw, bh int) (int, int) {
 	sx, sy := 1.0, 1.0

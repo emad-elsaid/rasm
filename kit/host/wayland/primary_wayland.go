@@ -154,12 +154,7 @@ func (h *hostState) primarySet(text string) {
 	if err != nil {
 		return
 	}
-	src.SetSendHandler(func(e primary.PrimarySelectionSourceSendEvent) {
-		h.clipMu.Lock()
-		data := h.primaryText
-		h.clipMu.Unlock()
-		writeAll(e.Fd, data)
-	})
+	src.SetSendHandler(h.primarySendHandler)
 	src.SetCancelledHandler(func(primary.PrimarySelectionSourceCancelledEvent) {
 		h.post(func() {
 			if h.primarySource == src {
@@ -176,6 +171,14 @@ func (h *hostState) primarySet(text string) {
 		_ = h.primarySource.Destroy()
 	}
 	h.primarySource = src
+}
+
+// primarySendHandler answers a primary-selection send without blocking dispatch.
+func (h *hostState) primarySendHandler(e primary.PrimarySelectionSourceSendEvent) {
+	h.clipMu.Lock()
+	data := h.primaryText
+	h.clipMu.Unlock()
+	sendAsync(e.Fd, data)
 }
 
 // primaryPaste inserts the primary selection at the text focus on a middle

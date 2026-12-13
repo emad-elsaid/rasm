@@ -607,3 +607,40 @@ func TestTwoBackendsRebindContext(t *testing.T) {
 	require.NoError(t, b.ReadFrame(bPix))
 	require.Equal(t, uint32(0x0000FF00), bPix[0], "b survives a's teardown")
 }
+
+func TestUnderlineReachesTheFrame(t *testing.T) {
+	b, err := New()
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer b.Close()
+	const w, h = 64, 32
+	white := [4]float32{1, 1, 1, 1}
+	r := gpu.NewRaster(w, h)
+	r.AttachSink(b.Sink())
+	r.BeginFrame(w, h)
+	r.Clear(0, 0, w, h)
+	r.SetFont("", gpu.FontUnderline)
+	r.DrawText(2, 20, "   ", 16, white)
+	r.EndFrame()
+	got := make([]uint32, w*h)
+	require.NoError(t, b.ReadFrame(got))
+
+	cpu := gpu.NewRaster(w, h)
+	cpu.SetFont("", gpu.FontUnderline)
+	cpu.DrawText(2, 20, "   ", 16, white)
+	want := 0
+	for _, v := range cpu.Pixels() {
+		if v != 0 {
+			want++
+		}
+	}
+	require.NotZero(t, want, "the software raster underlines spaces")
+	have := 0
+	for _, v := range got {
+		if v != 0 {
+			have++
+		}
+	}
+	require.NotZero(t, have, "GL must keep the underline flag, as software does")
+}

@@ -103,3 +103,8 @@ go run ./cmd/docsexamples -only name   # docs/public/examples/name.wasm
 `example.Show` wraps the children in a padded app. `example.Run` runs an app
 you built yourself. The `.wasm` files and `wasm_exec.js` are generated and
 git-ignored.
+
+The [Showcase](/guide/showcase) is built the same way from `cmd/showcase`
+(`go run ./cmd/docsexamples -only showcase`), so every `npm run build` ships it
+with the other examples. A command can be added to the same page by listing it
+in `extraPrograms` in `cmd/docsexamples/main.go`.
