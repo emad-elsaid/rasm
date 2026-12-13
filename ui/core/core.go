@@ -50,7 +50,7 @@ type Opts struct {
 	// ViewEvents reports scroll position changes (Tk's yscrollcommand).
 	ViewEvents bool
 
-	// Python's motion props, mounted on the kit engine at construction
+	// upstream's motion props, mounted on the kit engine at construction
 	// (see mountMotion); MotionOf still returns the metadata.
 	Initial    map[string]any
 	Animate    map[string]any

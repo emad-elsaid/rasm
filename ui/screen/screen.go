@@ -23,7 +23,7 @@ const (
 	DockCenter = screen.DockCenter
 )
 
-// Region names as the Python binding sets them.
+// Region names as upstream sets them.
 const (
 	RegionHeader  = "header"
 	RegionToolbar = "toolbar"
@@ -38,10 +38,10 @@ type ScreenOpts struct {
 	Axis        int     // screen.AxisV (left/right) or screen.AxisH (top/bottom)
 	Factor      float32 // 0.5 when zero
 	Saved       string  // a ScreenLayout arrangement; the host refills editors
-	ResizeOnly  bool    // only the edges drag (Python ops="resize")
+	ResizeOnly  bool    // only the edges drag (upstream ops="resize")
 	Transparent bool    // the host draws the regions' contents
 	OnArea      func(area *kit.Node, index, kind int)
-	OnWindow    func(area *kit.Node) // Python's on_window: dragged out of the window
+	OnWindow    func(area *kit.Node) // upstream's on_window: dragged out of the window
 	OnChange    func(layout string)
 }
 
@@ -50,7 +50,7 @@ type ScreenOpts struct {
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	s := screen.NewScreen()
 	o.Opts.Apply(s)
-	if !o.Fixed { // Python's setdefault("fill", True)
+	if !o.Fixed { // upstream defaults fill to true
 		s.SetFill(true)
 	}
 	if o.ResizeOnly {
@@ -136,7 +136,7 @@ func TwoAreaScreen(o ScreenOpts, first, second *kit.Node) *kit.Node {
 	return Screen(o, first, second)
 }
 
-// ScreenAreas is Python's Screen.areas.
+// ScreenAreas is upstream's Screen.areas.
 func ScreenAreas(s *kit.Node) []*kit.Node {
 	if s == nil {
 		return nil
@@ -181,7 +181,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 	}
 	if len(s.Kids) == 0 {
 		a := screen.NewArea(editor)
-		a.SetFill(true) // Python's self-made areas fill
+		a.SetFill(true) // areas created by the upstream fill
 		s.Add(a)
 		return a
 	}
@@ -288,7 +288,7 @@ func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit
 	n := screen.NewArea(editor)
 	n.Text = editor
 	o.Opts.Apply(n)
-	if !o.Fixed { // Python's setdefault("fill", True)
+	if !o.Fixed { // upstream defaults fill to true
 		n.SetFill(true)
 	}
 	if o.Header != nil {
@@ -332,7 +332,7 @@ func moveArea(tpl, dst *kit.Node) {
 }
 
 // AreaHeader is an editor header region; non-spacer children keep their
-// natural width, as Python's AreaHeader does.
+// natural width, as upstream's AreaHeader does.
 func AreaHeader(o StackOpts, children ...*kit.Node) *kit.Node {
 	n := NewStack(screen.NewAreaheader, o, children)
 	for _, c := range children {

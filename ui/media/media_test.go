@@ -59,7 +59,7 @@ func TestImageMappingAndPixel(t *testing.T) {
 	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
 
 	contain := Image(path, ImageOpts{})
-	require.Equal(t, kit.FitContain, contain.ImageFit, "the Python default fit")
+	require.Equal(t, kit.FitContain, contain.ImageFit, "the upstream default fit")
 	require.Nil(t, ImageFrame(contain))
 	require.Equal(t, kit.FitCover, Image(path, ImageOpts{Fit: "cover"}).ImageFit)
 	require.Equal(t, kit.FitNone, Image(path, ImageOpts{Fit: "none"}).ImageFit)

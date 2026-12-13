@@ -338,7 +338,7 @@ func TestColorRampAddStopAt(t *testing.T) {
 			found = true
 		}
 	}
-	require.True(t, found, "Python's add_stop(pos)")
+	require.True(t, found, "upstream's add_stop(pos)")
 }
 
 func TestOnKeepsEditorState(t *testing.T) {

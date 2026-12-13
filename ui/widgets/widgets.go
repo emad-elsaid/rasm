@@ -21,7 +21,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// EvalNumber is the Python binding's eval_number: Blender-style number
+// EvalNumber is the upstream eval_number: Blender-style number
 // input such as "2*pi", "1/3 + 2^2" or "sqrt(2)". It reports false when
 // the text is not an expression or its result is not finite.
 func EvalNumber(text string) (float64, bool) {
@@ -143,7 +143,7 @@ func Button(text string, options ...ButtonOpts) *kit.Node {
 // IconButtonOpts is IconButton.
 type IconButtonOpts struct {
 	Opts
-	Emboss  bool // the Python default is flat
+	Emboss  bool // the upstream default is flat
 	OnClick func()
 }
 
@@ -237,7 +237,7 @@ func NumberField(label string, value float64, options ...NumberOpts) *kit.Node {
 }
 
 // Int is NumberField for a Go int: the field starts integer (step 1,
-// precision 0), the Python binding's inference from isinstance(value, int).
+// precision 0), following the upstream integer inference.
 func Int(label string, value int, options ...NumberOpts) *kit.Node {
 	o := OneOption(options)
 	o.Integer = true
@@ -245,7 +245,7 @@ func Int(label string, value int, options ...NumberOpts) *kit.Node {
 }
 
 // Num is NumberField for an int or a float64: an int value starts an
-// integer field, as Python's isinstance(value, int) inference does.
+// integer field, as the integer-input inference does.
 func Num[T int | float64](label string, value T, options ...NumberOpts) *kit.Node {
 	o := OneOption(options)
 	if _, ok := any(value).(int); ok {
@@ -339,7 +339,7 @@ func SearchField(value string, options ...TextOpts) *kit.Node {
 	return textNode(text.NewSearch, "", value, o)
 }
 
-// HotkeyCapturing is Python's HotkeyField.capturing.
+// HotkeyCapturing is upstream's HotkeyField.capturing.
 func HotkeyCapturing(n *kit.Node) bool { return n != nil && n.DragMode == 99 }
 
 // HotkeyField is a key binding captured by a click then a combination.
@@ -487,7 +487,7 @@ type SwatchOpts struct {
 // ColorSwatch is an RGBA color field; a click opens the color picker.
 func ColorSwatch(label string, value Color, options ...SwatchOpts) *kit.Node {
 	o := OneOption(options)
-	// Python's default is white when the argument is omitted; Go always
+	// upstream's default is white when the argument is omitted; Go always
 	// takes the value, so a transparent black stays transparent.
 	n := colorpicker.NewSwatch()
 	o.Opts.Apply(n)

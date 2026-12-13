@@ -3,7 +3,7 @@
 Feature examples use `github.com/emad-elsaid/bui-go/ui/editors`, `github.com/emad-elsaid/bui-go/ui/templates`.
 
 These are Blender's data editors and the composite property layouts from the
-Python binding.
+upstream component API.
 
 ::: example editors
 :::

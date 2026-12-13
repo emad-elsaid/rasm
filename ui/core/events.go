@@ -11,7 +11,7 @@ import (
 )
 
 // handler is the callbacks a node carries in its Ref slot. Every field
-// follows one event kind of the Python binding's _on_event.
+// follows one event kind of the upstream event dispatcher.
 type handler struct {
 	click      func()
 	change     func(*kit.Node)
@@ -43,8 +43,8 @@ type handler struct {
 	ext        any // package data, see Ext and SetExt
 }
 
-// Handlers is the typed event set On installs on a node; the shape of
-// the Python binding's Component._on_event and its subclasses.
+// Handlers is the typed event set On installs on a node; the shape of the
+// upstream component event dispatcher and its subclasses.
 type Handlers struct {
 	Click      func()                               // EvClick
 	Change     func(*kit.Node)                      // EvChange
@@ -74,8 +74,8 @@ type Handlers struct {
 	KeyRelease func(*kit.Node, string, int)         // EvKeyRelease: keysym, mods
 }
 
-// On adds h to the node's callbacks, as the Python binding's
-// Component._on_event does. A later call merges: the callbacks and the
+// On adds h to the node's callbacks, as the upstream dispatcher does. A
+// later call merges: the callbacks and the
 // component's internal handler state stay. A nil node is ignored.
 func On(n *kit.Node, h Handlers) {
 	if n == nil {
@@ -422,7 +422,7 @@ func dispatch(h *handler, e kit.Event) {
 
 // Replace puts new where old is among parent's children and returns new,
 // or nil when old is not a child. A new node already in the tree moves
-// here, so the index is counted without it first: Python's
+// here, so the index is counted without it first: upstream's
 // Component.replace.
 func Replace(parent, old, new *kit.Node) *kit.Node {
 	if parent == nil || old == nil || new == nil || old == new || new == parent {
@@ -454,7 +454,7 @@ func Replace(parent, old, new *kit.Node) *kit.Node {
 	return new
 }
 
-// Click invokes n's OnClick as the Python Button.click does, when n is
+// Click invokes n's OnClick as the upstream Button.click does, when n is
 // enabled.
 func Click(n *kit.Node) {
 	if n == nil || !n.Enabled() {

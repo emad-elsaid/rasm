@@ -51,7 +51,7 @@ func TestListViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, 5, def.Rows)
 }
 
-func TestListAndGridKeepPythonValue(t *testing.T) {
+func TestListAndGridKeepupstreamValue(t *testing.T) {
 	// the kit clamps below its minimum (list/grid min is 0), as C does
 	require.Equal(t, 0, int(ListView([]string{"a", "b"}, -1, ListViewOpts{}).Value))
 	require.Equal(t, 7, int(ListView([]string{"a"}, 7, ListViewOpts{}).Value),

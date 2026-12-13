@@ -1,5 +1,5 @@
 // Data views: Blender's UI list, tree view and grid view, and the File
-// Browser. This file maps the Python binding's constructor arguments and
+// Browser. This file maps the upstream constructor arguments and
 // callbacks onto the typed constructors in kit/widgets.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -25,7 +25,7 @@ import (
 // ListViewOpts is ListView.
 type ListViewOpts struct {
 	Opts
-	Rows     int      // visible rows; 0 keeps Python's 5
+	Rows     int      // visible rows; 0 keeps upstream's 5
 	Icons    []string // parallel to the items
 	OnChange func(index int)
 	OnRename func(index int, name string)
@@ -64,7 +64,7 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	return n
 }
 
-// ListViewItems is Python's ListView.items.
+// ListViewItems is upstream's ListView.items.
 func ListViewItems(n *kit.Node) []string {
 	if n == nil {
 		return nil
@@ -72,7 +72,7 @@ func ListViewItems(n *kit.Node) []string {
 	return append([]string(nil), n.Items.V...)
 }
 
-// SetListViewItems is Python's items setter; the selected index clamps.
+// SetListViewItems is upstream's items setter; the selected index clamps.
 func SetListViewItems(n *kit.Node, items []string) {
 	if n != nil {
 		n.SetItems(items)
@@ -90,7 +90,7 @@ func treeColumnsOf(n *kit.Node) []string {
 	return nil
 }
 
-// SetTreeViewRoots is Python's TreeView.roots setter: push the toggle
+// SetTreeViewRoots is upstream's TreeView.roots setter: push the toggle
 // states and replace the roots.
 func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 	if n == nil {
@@ -109,7 +109,7 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 	lists.TreeSetRoots(n, items)
 }
 
-// TreeViewRoots is Python's TreeView.roots.
+// TreeViewRoots is upstream's TreeView.roots.
 func TreeViewRoots(n *kit.Node) []*TreeItem {
 	if n == nil {
 		return nil
@@ -123,7 +123,7 @@ func TreeViewRoots(n *kit.Node) []*TreeItem {
 	return out
 }
 
-// GridViewItems is Python's GridView.items: label, preview icon or color.
+// GridViewItems is upstream's GridView.items: label, preview icon or color.
 func GridViewItems(n *kit.Node) []GridItem {
 	if n == nil {
 		return nil
@@ -145,7 +145,7 @@ func GridViewItems(n *kit.Node) []GridItem {
 	return out
 }
 
-// SetGridViewItems is Python's items setter: labels, icons and colors.
+// SetGridViewItems is upstream's items setter: labels, icons and colors.
 func SetGridViewItems(n *kit.Node, items []GridItem) {
 	if n == nil {
 		return
@@ -165,7 +165,7 @@ func SetGridViewItems(n *kit.Node, items []GridItem) {
 	lists.GridviewSetColors(n, colors)
 }
 
-// ListScroll is Python's ListView.scroll.
+// ListScroll is upstream's ListView.scroll.
 func ListScroll(n *kit.Node) int {
 	if n == nil {
 		return 0
@@ -173,12 +173,12 @@ func ListScroll(n *kit.Node) int {
 	return n.Scroll
 }
 
-// ListEditing is Python's ListView.editing.
+// ListEditing is upstream's ListView.editing.
 func ListEditing(n *kit.Node) bool {
 	return n != nil && n.Edit != nil
 }
 
-// TreeItem is one tree row: Python's TreeItem. Data is the caller's
+// TreeItem is one tree row: upstream's TreeItem. Data is the caller's
 // payload; Toggles mirrors the per-column states the view pushes down.
 type TreeItem struct {
 	*lists.TreeItem
@@ -189,7 +189,7 @@ type TreeItem struct {
 // TreeItemOpts is NewTreeItem.
 type TreeItemOpts struct {
 	Icon     string
-	Expanded *bool // nil keeps Python's default open
+	Expanded *bool // nil keeps upstream's default open
 	Data     any
 	Toggles  map[string]bool
 }
@@ -212,7 +212,7 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	return it
 }
 
-// Add appends children; one child is returned, as Python's TreeItem.add.
+// Add appends children; one child is returned, as upstream's TreeItem.add.
 func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 	if t == nil {
 		return nil
@@ -238,12 +238,12 @@ func (t *TreeItem) SetExpanded(v bool) {
 	}
 }
 
-// IsExpanded is Python's TreeItem.expanded.
+// IsExpanded is upstream's TreeItem.expanded.
 func (t *TreeItem) IsExpanded() bool {
 	return t != nil && t.Expanded
 }
 
-// Outliner toggle columns and their (off, on) icons, as views.py.
+// Outliner toggle columns and their (off, on) icons, as the upstream tree view.
 var treeToggleIcons = map[string][2]string{
 	"hide":   {"HIDE_OFF", "HIDE_ON"},
 	"select": {"RESTRICT_SELECT_OFF", "RESTRICT_SELECT_ON"},
@@ -254,7 +254,7 @@ var treeToggleIcons = map[string][2]string{
 // TreeViewOpts is TreeView.
 type TreeViewOpts struct {
 	Opts
-	Rows     int      // visible rows; 0 keeps Python's 8
+	Rows     int      // visible rows; 0 keeps upstream's 8
 	Columns  []string // outliner toggle columns: hide, select, render, lock
 	OnChange func(item *TreeItem)
 	OnToggle func(item *TreeItem, column string, value bool)
@@ -385,7 +385,7 @@ func SelectTreeItem(n *kit.Node, item *TreeItem) int {
 	if n == nil {
 		return -1
 	}
-	if item == nil { // Python's value = None clears the selection
+	if item == nil { // a nil item clears the selection
 		lists.TreeSelect(n, nil)
 		return -1
 	}
@@ -398,7 +398,7 @@ func SelectTreeItem(n *kit.Node, item *TreeItem) int {
 	return -1
 }
 
-// TreeRowCount is Python's TreeView.row_count.
+// TreeRowCount is upstream's TreeView.row_count.
 func TreeRowCount(n *kit.Node) int {
 	if n == nil {
 		return 0
@@ -423,7 +423,7 @@ func TreeRowAt(n *kit.Node, row int) *TreeItem {
 }
 
 // GridItem is one grid tile: a label with an icon or an RGBA preview.
-// A non-nil Color wins over Icon, as a tuple preview does in Python.
+// A non-nil Color wins over Icon, as a tuple preview does in upstream.
 type GridItem struct {
 	Label string
 	Icon  string
@@ -433,8 +433,8 @@ type GridItem struct {
 // GridViewOpts is GridView.
 type GridViewOpts struct {
 	Opts
-	Tile       float64 // widget units per tile; 0 keeps Python's 4
-	Rows       float64 // tile rows of height; 0 keeps Python's 2
+	Tile       float64 // widget units per tile; 0 keeps upstream's 4
+	Rows       float64 // tile rows of height; 0 keeps upstream's 2
 	OnChange   func(index int)
 	OnActivate func(index int)
 }
@@ -487,7 +487,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	return n
 }
 
-// GridTileRect mirrors the kit's tile layout, as Python's tile_rect.
+// GridTileRect mirrors the kit's tile layout, as upstream's tile_rect.
 func GridTileRect(n *kit.Node, i int) kit.Rect {
 	if n == nil {
 		return kit.Rect{}
@@ -505,7 +505,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	return kit.R(x, n.Y+pad+(r-n.Scroll)*(t+pad), t, t)
 }
 
-// GridRowCount is Python's GridView rows of height.
+// GridRowCount is upstream's GridView rows of height.
 func GridRowCount(n *kit.Node) int {
 	if n == nil {
 		return 0
@@ -517,7 +517,7 @@ func GridRowCount(n *kit.Node) int {
 type FileBrowserOpts struct {
 	Opts
 	File     string
-	Mode     kit.FBMode // Python's "open", "save" or "directory"
+	Mode     kit.FBMode // upstream's "open", "save" or "directory"
 	Multiple bool
 	Filters  []string // "Label\tpattern ..." entries
 	Button   string
@@ -602,7 +602,7 @@ func expandUser(path string) string {
 	return path
 }
 
-// FileBrowserDirectory is Python's FileBrowser.directory.
+// FileBrowserDirectory is upstream's FileBrowser.directory.
 func FileBrowserDirectory(n *kit.Node) string {
 	if n == nil {
 		return ""
@@ -612,7 +612,7 @@ func FileBrowserDirectory(n *kit.Node) string {
 }
 
 // SetFileBrowserDirectory navigates to path; a different folder reports
-// a change, as Python's setter does.
+// a change, as upstream's setter does.
 func SetFileBrowserDirectory(n *kit.Node, path string) {
 	if n == nil {
 		return
@@ -623,7 +623,7 @@ func SetFileBrowserDirectory(n *kit.Node, path string) {
 	}
 }
 
-// FileBrowserFile is Python's FileBrowser.file.
+// FileBrowserFile is upstream's FileBrowser.file.
 func FileBrowserFile(n *kit.Node) string {
 	if n == nil {
 		return ""
@@ -632,7 +632,7 @@ func FileBrowserFile(n *kit.Node) string {
 	return s
 }
 
-// SetFileBrowserFile is Python's FileBrowser.file setter.
+// SetFileBrowserFile is upstream's FileBrowser.file setter.
 func SetFileBrowserFile(n *kit.Node, name string) {
 	if n != nil {
 		filebrowser.FBSetFile(n, name)
@@ -675,7 +675,7 @@ func FileBrowserResult(n *kit.Node) []string {
 }
 
 // FileBrowserExecute presses the execute button (Open / Save / Select
-// Folder), as Python's execute does.
+// Folder), as upstream's execute does.
 func FileBrowserExecute(n *kit.Node) {
 	if n != nil {
 		filebrowser.FBExecute(n)

@@ -1,6 +1,6 @@
-// Templates: Blender's composite property layouts, the Python binding's
-// components/templates.py. IDSelector is template_ID; PathField is a path
-// with a folder button.
+// Templates: Blender's composite property layouts from the upstream
+// components. IDSelector is template_ID; PathField is a path with a folder
+// button.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -23,9 +23,9 @@ import (
 // IDSelectorOpts is IDSelector.
 type IDSelectorOpts struct {
 	StackOpts
-	Icon       string // data-block icon; "" keeps Python's "MESH_DATA"
+	Icon       string // data-block icon; "" keeps upstream's "MESH_DATA"
 	FakeUser   bool
-	StartEmpty bool // Python's value="": no data-block selected
+	StartEmpty bool // upstream's value="": no data-block selected
 	OnChange   func(name string)
 	OnNew      func(name string)
 	OnUnlink   func()
@@ -40,7 +40,7 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 		icon = "MESH_DATA"
 	}
 	if value == "" && !o.StartEmpty && len(items) > 0 {
-		value = items[0] // Python's value=None
+		value = items[0] // the upstream default selects the first item
 	}
 	icons := make([]string, len(items))
 	for i := range icons {
@@ -89,7 +89,7 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	return root
 }
 
-// IDSelectorItems is Python's items.
+// IDSelectorItems is upstream's items.
 func IDSelectorItems(n *kit.Node) []string {
 	b := idBrowse(n)
 	if b == nil {
@@ -103,7 +103,7 @@ func SetIDSelectorItems(n *kit.Node, items []string) {
 	setIDItems(n, append([]string(nil), items...))
 }
 
-// IDSelectorValue is Python's value: the name field's text.
+// IDSelectorValue is upstream's value: the name field's text.
 func IDSelectorValue(n *kit.Node) string {
 	t := idName(n)
 	if t == nil {
@@ -135,7 +135,7 @@ func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 	}
 }
 
-// IDSelectorDuplicate adds "base.%03d" and selects it, as Python does.
+// IDSelectorDuplicate adds "base.%03d" and selects it, as upstream does.
 func IDSelectorDuplicate(n *kit.Node) {
 	base := IDSelectorValue(n)
 	if base == "" {
@@ -221,8 +221,7 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 	}
 }
 
-// idSelectorRenamed is Python's _renamed: an edited name renames the
-// selected item in place when the new name is unused.
+// idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *kit.Node, name string) {
 	items := IDSelectorItems(n)
 	old := idBrowseValue(idBrowse(n))
@@ -266,7 +265,7 @@ func PathField(label, value string, o PathFieldOpts) *kit.Node {
 	return root
 }
 
-// PathFieldValue is Python's value.
+// PathFieldValue is upstream's value.
 func PathFieldValue(n *kit.Node) string {
 	if f := pathFieldText(n); f != nil {
 		return f.Text
@@ -290,7 +289,7 @@ func PathFieldDirectory(n *kit.Node) bool {
 	return s != nil && s.pathDir
 }
 
-// PathFieldBrowse runs the folder button, Python's PathField.browse.
+// PathFieldBrowse runs the folder button, upstream's PathField.browse.
 func PathFieldBrowse(n *kit.Node) {
 	if n == nil {
 		return

@@ -25,6 +25,12 @@ changing behavior, read the C source first.
 8. After a set of changes, review the port against the C source and fix what it
    finds.
 
+## Reference API
+
+The `ui` facade follows the component API of upstream BUI's Python binding
+(`../BUI/bindings/python`). Comments mentioning "upstream" are provenance for
+porting fidelity; the Go docs describe the Go behavior.
+
 ## Substitutions
 
 The port replaces vendored C with Go modules and stdlib:

@@ -1,5 +1,5 @@
 // Containers: the declarative half of kit's layout, panel, tabs and
-// scroll widgets. Each maps the Python binding's component arguments to
+// scroll widgets. Each maps the upstream component arguments to
 // node properties.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -91,7 +91,7 @@ type PanelOpts struct {
 }
 
 // Panel is a collapsible panel. Children go into the panel body, as the
-// Python Panel does.
+// upstream Panel does.
 func Panel(title string, children ...*kit.Node) *kit.Node {
 	return PanelWith(title, PanelOpts{}, children...)
 }
@@ -134,7 +134,7 @@ func PanelBody(p *kit.Node) *kit.Node {
 	return panel.Body(p)
 }
 
-// PanelTitle is Python's Panel.title.
+// PanelTitle is upstream's Panel.title.
 func PanelTitle(pn *kit.Node) string {
 	if pn == nil || pn.Class != panel.PanelClass() {
 		return ""
@@ -142,29 +142,29 @@ func PanelTitle(pn *kit.Node) string {
 	return pn.Text
 }
 
-// PanelCollapsed is Python's Panel.collapsed.
+// PanelCollapsed is upstream's Panel.collapsed.
 func PanelCollapsed(panel *kit.Node) bool {
 	return panel != nil && panel.Flags&kit.NFCollapsed != 0
 }
 
-// SetPanelCollapsed is Python's Panel.collapsed setter.
+// SetPanelCollapsed is upstream's Panel.collapsed setter.
 func SetPanelCollapsed(panel *kit.Node, collapsed bool) {
 	if panel != nil {
 		panel.SetCollapsed(collapsed)
 	}
 }
 
-// TogglePanel flips the panel's open state: Python's Panel.toggle.
+// TogglePanel flips the panel's open state: upstream's Panel.toggle.
 func TogglePanel(panel *kit.Node) {
 	SetPanelCollapsed(panel, !PanelCollapsed(panel))
 }
 
-// PanelPinned is Python's Panel.pinned.
+// PanelPinned is upstream's Panel.pinned.
 func PanelPinned(panel *kit.Node) bool {
 	return panel != nil && panel.Flags&kit.NFPinned != 0
 }
 
-// SetPanelPinned is Python's Panel.pinned setter.
+// SetPanelPinned is upstream's Panel.pinned setter.
 func SetPanelPinned(panel *kit.Node, pinned bool) {
 	if panel != nil {
 		panel.SetPinned(pinned)
@@ -211,7 +211,7 @@ func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
 	return n
 }
 
-// TabsCurrent is Python's Tabs.current.
+// TabsCurrent is upstream's Tabs.current.
 func TabsCurrent(tabs *kit.Node) int {
 	if tabs == nil {
 		return 0
@@ -219,7 +219,7 @@ func TabsCurrent(tabs *kit.Node) int {
 	return tabs.Current
 }
 
-// TabsTitles is Python's Tabs.titles.
+// TabsTitles is upstream's Tabs.titles.
 func TabsTitles(tabs *kit.Node) []string {
 	if tabs == nil {
 		return nil
@@ -227,7 +227,7 @@ func TabsTitles(tabs *kit.Node) []string {
 	return append([]string(nil), tabs.Items.V...)
 }
 
-// TabsPage is Python's Tabs.page(): the current page node.
+// TabsPage is upstream's Tabs.page(): the current page node.
 func TabsPage(tabs *kit.Node) *kit.Node {
 	if tabs == nil || tabs.Current < 0 || int(tabs.Current) >= len(tabs.Kids) {
 		return nil
@@ -235,7 +235,7 @@ func TabsPage(tabs *kit.Node) *kit.Node {
 	return tabs.Kids[tabs.Current]
 }
 
-// TabsSelect shows page i and calls its OnChange, as Python's
+// TabsSelect shows page i and calls its OnChange, as upstream's
 // Tabs.select does; out-of-range and unchanged indexes do nothing.
 func TabsSelect(tabs *kit.Node, i int) {
 	if tabs == nil || i == tabs.Current || i < 0 || i >= len(tabs.Kids) {
@@ -247,8 +247,7 @@ func TabsSelect(tabs *kit.Node, i int) {
 	}
 }
 
-// SideTab is one SideTabs page; Group starts a new tab group, as None
-// does between the Python binding's pages.
+// SideTab is one SideTabs page; an empty Group starts a new tab group.
 type SideTab struct {
 	Icon  string
 	Title string
@@ -310,7 +309,7 @@ func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
 		n.Add(p)
 	}
 	if o.Current != 0 {
-		// Python's Sidebar writes "value"; the kit aliases it to
+		// upstream's Sidebar writes "value"; the kit aliases it to
 		// current for tabs/sidetabs/sidebar, so "current" also works.
 		n.SetCurrent(o.Current)
 	}
@@ -348,7 +347,7 @@ func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 	return n
 }
 
-// ScrollViewScroll is Python's ScrollView.scroll (pixels).
+// ScrollViewScroll is upstream's ScrollView.scroll (pixels).
 func ScrollViewScroll(n *kit.Node) int {
 	if n == nil {
 		return 0
@@ -356,7 +355,7 @@ func ScrollViewScroll(n *kit.Node) int {
 	return n.ScrollPos()
 }
 
-// SetScrollViewScroll is Python's scroll setter.
+// SetScrollViewScroll is upstream's scroll setter.
 func SetScrollViewScroll(n *kit.Node, px int) {
 	if n != nil {
 		n.SetScroll(px)

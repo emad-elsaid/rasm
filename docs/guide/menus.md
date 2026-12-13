@@ -76,7 +76,7 @@ nodes. `popover.PopoverBody(settings)` returns the body node.
 ## Context menus
 
 `kit.ContextItems` is the class hook for right-click menus. The facade's
-components install their own where the Python binding has one. For your own
+components install their own where upstream has one. For your own
 node, use `ui.On` with a `Press` handler or `kit`'s context hook and call
 `menus.MenuShow`.
 

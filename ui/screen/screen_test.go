@@ -312,7 +312,7 @@ func TestScreenOnWindow(t *testing.T) {
 		}
 	}
 	ctx.Deliver(s, kit.NewEvent(s, kit.EvArea, nil, float64(index), float64(screen.AreaWindow)))
-	require.Same(t, a, got, "Python's on_window")
+	require.Same(t, a, got, "upstream's on_window")
 }
 
 func TestAreaAndScreenFillByDefault(t *testing.T) {

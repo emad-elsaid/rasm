@@ -1,5 +1,5 @@
 // The node editor: Blender's node canvas (space_node). GraphNode and
-// NodeEditor map the Python components/nodes.py; the canvas lives in
+// NodeEditor map the upstream node-editor components; the canvas lives in
 // kit/nodeedit.go.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -31,8 +31,8 @@ const (
 	NodeEventOrder    = 12
 )
 
-// Node class header colors (userdef_default_theme.c: space_node), as
-// nodes.py NODE_CLASS_COLORS.
+// Node class header colors (userdef_default_theme.c: space_node), as the
+// upstream NODE_CLASS_COLORS.
 var nodeClassColors = map[string]string{
 	"input": "#83314a", "output": "#3e232a", "shader": "#2b652b", "texture": "#79461d",
 	"color": "#6e6e23", "vector": "#3c3c83", "converter": "#246283", "geometry": "#1d725e",
@@ -69,7 +69,7 @@ type GraphNodeOpts struct {
 	Inputs    []Socket
 	Outputs   []Socket
 	Location  [2]float64
-	Width     float64 // 0 keeps Python's 140
+	Width     float64 // 0 keeps upstream's 140
 	Kind      string  // header color key, default "converter"
 	Color     *Color  // overrides Kind's header color
 	Collapsed bool
@@ -139,8 +139,7 @@ func graphNodeColor(o GraphNodeOpts) [4]float32 {
 	return c
 }
 
-// graphNodeItems is Python's Node._push_sockets: outputs, controls,
-// then inputs.
+// graphNodeItems builds the socket list: outputs, controls, then inputs.
 func graphNodeItems(o GraphNodeOpts) []string {
 	items := make([]string, 0, len(o.Outputs)+len(o.Controls)+len(o.Inputs))
 	for _, s := range o.Outputs {
@@ -188,7 +187,7 @@ func sockType(t string) string {
 	return t
 }
 
-// GraphNodeLocation is Python's Node.location.
+// GraphNodeLocation is upstream's Node.location.
 func GraphNodeLocation(n *kit.Node) [2]float64 {
 	if n == nil {
 		return [2]float64{}
@@ -205,7 +204,7 @@ func SetGraphNodeLocation(n *kit.Node, x, y float64) {
 	nodeedit.GraphNodeSetPos(n, x, y)
 }
 
-// GraphNodeSelected is Python's Node.selected.
+// GraphNodeSelected is upstream's Node.selected.
 func GraphNodeSelected(n *kit.Node) bool {
 	return n != nil && n.Flags&kit.NFSelected != 0
 }
@@ -217,7 +216,7 @@ func SetGraphNodeSelected(n *kit.Node, v bool) {
 	}
 }
 
-// GraphNodeCollapsed is Python's Node.collapsed.
+// GraphNodeCollapsed is upstream's Node.collapsed.
 func GraphNodeCollapsed(n *kit.Node) bool {
 	return n != nil && nodeedit.GraphNodeCollapsed(n)
 }
@@ -251,7 +250,7 @@ func sockCount(n *kit.Node, input bool) int {
 	return count
 }
 
-// GraphNodeInputValue is Python's Node.input_value: an int, a float or
+// GraphNodeInputValue is upstream's Node.input_value: an int, a float or
 // nil when the input has no field.
 func GraphNodeInputValue(n *kit.Node, index int) any {
 	if n == nil {
@@ -279,7 +278,7 @@ func GraphNodeInputValue(n *kit.Node, index int) any {
 	return nil
 }
 
-// GraphNodeControlValue is Python's Node.control_value: nil (a button),
+// GraphNodeControlValue is upstream's Node.control_value: nil (a button),
 // a bool (a checkbox) or the chosen option's index (a dropdown).
 func GraphNodeControlValue(n *kit.Node, index int) any {
 	if n == nil {
@@ -333,7 +332,7 @@ type NodeEditorOpts struct {
 
 // NodeEditor is Blender's node canvas. OnLinks runs after the user
 // links, relinks or cuts; OnDelete asks to delete the selection, and a
-// nil OnDelete removes the nodes, as Python does.
+// nil OnDelete removes the nodes, as upstream does.
 func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	n := nodeedit.NewNodeEditor()
 	o.Opts.Apply(n)
@@ -369,7 +368,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	return n
 }
 
-// NodeEditorLinks is Python's NodeEditor.links.
+// NodeEditorLinks is upstream's NodeEditor.links.
 func NodeEditorLinks(n *kit.Node) []NodeLink {
 	if n == nil {
 		return nil
@@ -385,7 +384,7 @@ func NodeEditorLinks(n *kit.Node) []NodeLink {
 	return out
 }
 
-// SetNodeEditorLinks replaces the links without notifying, as Python's
+// SetNodeEditorLinks replaces the links without notifying, as upstream's
 // links setter does.
 func SetNodeEditorLinks(n *kit.Node, links []NodeLink) {
 	setNodeEditorLinks(n, links)
@@ -426,7 +425,7 @@ func kitNodeIndex(n *kit.Node, node *kit.Node) int {
 	return slices.Index(n.Kids, node)
 }
 
-// NodeEditorNodes is Python's NodeEditor.nodes, a copy of the children.
+// NodeEditorNodes is upstream's NodeEditor.nodes, a copy of the children.
 func NodeEditorNodes(n *kit.Node) []*kit.Node {
 	if n == nil {
 		return nil
@@ -434,7 +433,7 @@ func NodeEditorNodes(n *kit.Node) []*kit.Node {
 	return append([]*kit.Node(nil), n.Kids...)
 }
 
-// NodeEditorAddNode adds a node and keeps the existing links, as Python's
+// NodeEditorAddNode adds a node and keeps the existing links, as upstream's
 // add_node does.
 func NodeEditorAddNode(n, node *kit.Node) *kit.Node {
 	if n == nil || node == nil {
@@ -446,7 +445,7 @@ func NodeEditorAddNode(n, node *kit.Node) *kit.Node {
 	return node
 }
 
-// NodeEditorInsert adds a node at index and keeps the links, as Python's
+// NodeEditorInsert adds a node at index and keeps the links, as upstream's
 // insert does.
 func NodeEditorInsert(n *kit.Node, index int, node *kit.Node) *kit.Node {
 	if n == nil || node == nil {
@@ -459,7 +458,7 @@ func NodeEditorInsert(n *kit.Node, index int, node *kit.Node) *kit.Node {
 }
 
 // NodeEditorReplace puts new in old's place, keeping the links, as
-// Python's replace does.
+// upstream's replace does.
 func NodeEditorReplace(n, old, new *kit.Node) bool {
 	if n == nil || old == nil || new == nil || old.Parent != n {
 		return false
@@ -485,7 +484,7 @@ func NodeEditorReplace(n, old, new *kit.Node) bool {
 	return true
 }
 
-// NodeEditorClear removes every node and link, as Python's clear does.
+// NodeEditorClear removes every node and link, as upstream's clear does.
 func NodeEditorClear(n *kit.Node) {
 	if n == nil {
 		return
@@ -506,7 +505,7 @@ func NodeEditorRemoveNode(n, node *kit.Node) {
 	setNodeEditorLinks(n, links)
 }
 
-// NodeEditorSelected is Python's NodeEditor.selected.
+// NodeEditorSelected is upstream's NodeEditor.selected.
 func NodeEditorSelected(n *kit.Node) []*kit.Node {
 	if n == nil {
 		return nil
@@ -520,7 +519,7 @@ func NodeEditorSelected(n *kit.Node) []*kit.Node {
 	return out
 }
 
-// NodeEditorZoom is Python's NodeEditor.zoom.
+// NodeEditorZoom is upstream's NodeEditor.zoom.
 func NodeEditorZoom(n *kit.Node) float64 {
 	if n == nil {
 		return 0

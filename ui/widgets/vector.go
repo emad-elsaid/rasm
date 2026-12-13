@@ -18,7 +18,7 @@ import (
 // VectorOpts is VectorField.
 type VectorOpts struct {
 	Opts
-	Axes      string // per-field labels; "" uses Python's "XYZW"
+	Axes      string // per-field labels; "" uses upstream's "XYZW"
 	Min, Max  *float64
 	Step      *float64
 	Precision *int
@@ -28,7 +28,7 @@ type VectorOpts struct {
 	OnChange  func(value []float64)
 }
 
-// VectorValue is Python's VectorField.value.
+// VectorValue is upstream's VectorField.value.
 func VectorValue(n *kit.Node) []float64 {
 	fields := vectorFields(n)
 	out := make([]float64, len(fields))
@@ -38,7 +38,7 @@ func VectorValue(n *kit.Node) []float64 {
 	return out
 }
 
-// SetVectorValue is Python's value setter (notify=True): one number field
+// SetVectorValue is upstream's value setter (notifying): one number field
 // per axis, then the VectorField's OnChange.
 func SetVectorValue(n *kit.Node, value []float64) {
 	SetVectorValueSilent(n, value)
@@ -78,11 +78,11 @@ func ResetValue(n *kit.Node) {
 
 // VectorField is a label over aligned number fields (X/Y/Z). Alt-drag
 // edits every field together, as the kit's linked fields. The common
-// options apply to every axis field, as Python passes number_kw to each.
+// options apply to every axis field, as each axis gets the same number options.
 func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 	axes := []rune(o.Axes)
 	if len(axes) == 0 {
-		axes = []rune("XYZW") // Python's default; Go cannot tell "" from omitted
+		axes = []rune("XYZW") // upstream's default; Go cannot tell "" from omitted
 	}
 	fields := make([]*kit.Node, len(value))
 	for i, v := range value {

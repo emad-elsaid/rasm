@@ -40,7 +40,7 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	btn := widgets.Button("Go", widgets.ButtonOpts{OnClick: func() { clicks++ }})
 	require.Same(t, btn, app.Add(btn))
 	require.Same(t, btn, app.Root.Kids[0])
-	require.Same(t, app.Root, app.Add(nil), "add() with no children returns self")
+	require.Same(t, app.Root, app.Add(nil), "Add with no children returns the root")
 	require.Same(t, app.Root, app.Add(widgets.Label("a", widgets.LabelOpts{}), widgets.Label("b", widgets.LabelOpts{})))
 
 	require.NotZero(t, app.Render(320, 240, true))
@@ -110,7 +110,7 @@ func TestAppOptionsAndHeader(t *testing.T) {
 	pad, gap := 7, 3
 	header := Row(widgets.Label("header", widgets.LabelOpts{}))
 	app := NewWith("", [2]int{0, 0}, AppOpts{Padding: &pad, Spacing: &gap, Header: header})
-	require.Equal(t, "BUI", app.Title)
+	require.Empty(t, app.Title)
 	require.Equal(t, [2]int{420, 640}, app.Size)
 	require.Equal(t, 7, app.Root.Padding)
 	require.Equal(t, 3, app.Root.Spacing)

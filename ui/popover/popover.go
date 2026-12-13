@@ -1,4 +1,4 @@
-// Popover and ColorPicker: the Python binding's popover button and
+// Popover and ColorPicker: the upstream popover button and
 // Blender's color field (kit/widgets/menus, kit/widgets/colorpicker).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -20,7 +20,7 @@ type PopoverOpts struct {
 }
 
 // Popover is a button that opens a panel of components: Blender's
-// popover. Children go into its body, as Python's Popover does.
+// popover. Children go into its body, as upstream's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 	n := menus.NewPopover()
 	o.Opts.Apply(n)

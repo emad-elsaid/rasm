@@ -1002,7 +1002,7 @@ func (s *exprParseState) parseExpr() bool {
 	}
 
 	if s.token == tokenIF {
-		// python's ternary requires the body after the condition, so
+		// a ternary requires the body after the condition, so
 		// stash the body opcodes while the condition parses
 		body := append([]exprOp(nil), s.ops[start:]...)
 		s.ops = s.ops[:start]

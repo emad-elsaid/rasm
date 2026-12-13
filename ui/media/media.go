@@ -1,4 +1,4 @@
-// Image and Video: the Python binding's image and video components over
+// Image and Video: the upstream image and video components over
 // kit's image cache (image.go) and API-only video player (media.go).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,7 +11,7 @@ import (
 	. "github.com/emad-elsaid/bui-go/ui/core"
 )
 
-// fitNames is the Python binding's object-fit strings to kit's BK_FIT_*.
+// fitNames is the upstream object-fit strings to kit's BK_FIT_*.
 var fitNames = map[string]int{
 	"fill":       kit.FitFill,
 	"contain":    kit.FitContain,
@@ -69,7 +69,7 @@ func ImageFrame(n *kit.Node) *int {
 	return &f
 }
 
-// SetImageFrame holds frame (nil plays), as Python's Image.frame setter.
+// SetImageFrame holds frame (nil plays), as upstream's Image.frame setter.
 func SetImageFrame(n *kit.Node, frame *int) {
 	if n == nil {
 		return
@@ -106,7 +106,7 @@ type videoMeta struct {
 // VideoOpts is Video.
 type VideoOpts struct {
 	Opts
-	Autoplay     *bool // nil plays, Python's default
+	Autoplay     *bool // nil plays, upstream's default
 	Loop         bool
 	Muted        bool
 	Volume       *float64 // nil is 1

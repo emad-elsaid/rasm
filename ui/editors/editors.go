@@ -1,5 +1,5 @@
 // Data editors: Blender's color ramp, curve mapping, normal ball and
-// histogram (the Python binding's components/editors.py). The node
+// histogram (the upstream data editors). The node
 // classes live in kit/color_editors.go; this file maps the constructor
 // arguments, the child controls and the typed callbacks.
 //
@@ -21,7 +21,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 )
 
-// rampInterpolations is the Python binding's INTERPOLATIONS order.
+// rampInterpolations is the upstream INTERPOLATIONS order.
 var rampInterpolations = []string{"Linear", "Ease", "B-Spline", "Constant"}
 
 // ColorStop is one color ramp stop.
@@ -37,7 +37,7 @@ type ColorRampOpts struct {
 	OnChange      func(stops []ColorStop)
 }
 
-// fallbackColorStops is Python's default black to white ramp.
+// fallbackColorStops is upstream's default black to white ramp.
 func fallbackColorStops() []ColorStop {
 	return []ColorStop{
 		{Pos: 0, Color: Color{0, 0, 0, 1}},
@@ -48,7 +48,7 @@ func fallbackColorStops() []ColorStop {
 // ColorRamp is Blender's color ramp: add and remove stops, interpolation,
 // the band (click a stop, drag it, Ctrl+click adds, X/Delete removes) and
 // the active stop's position and color. OnChange receives the stops sorted
-// by position, as Python's sorted_stops does.
+// by position, as upstream's sorted_stops does.
 func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	if stops == nil {
 		stops = fallbackColorStops()
@@ -190,7 +190,7 @@ func colorRampNotify(n *kit.Node) {
 	}
 }
 
-// ColorRampStops is Python's ColorRamp.stops: the stops in storage order.
+// ColorRampStops is upstream's ColorRamp.stops: the stops in storage order.
 func ColorRampStops(n *kit.Node) []ColorStop {
 	band := colorRampBand(n)
 	if band == nil {
@@ -207,14 +207,14 @@ func ColorRampStops(n *kit.Node) []ColorStop {
 	return out
 }
 
-// ColorRampSortedStops is Python's sorted_stops.
+// ColorRampSortedStops is upstream's sorted_stops.
 func ColorRampSortedStops(n *kit.Node) []ColorStop {
 	out := ColorRampStops(n)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pos < out[j].Pos })
 	return out
 }
 
-// ColorRampActive is Python's ColorRamp.active.
+// ColorRampActive is upstream's ColorRamp.active.
 func ColorRampActive(n *kit.Node) ColorStop {
 	band := colorRampBand(n)
 	if band == nil || coloreditors.RampCount(band) == 0 {
@@ -226,7 +226,7 @@ func ColorRampActive(n *kit.Node) ColorStop {
 	return ColorStop{Pos: float64(pos), Color: Color(c)}
 }
 
-// ColorRampInterpolation is Python's ColorRamp.interpolation.
+// ColorRampInterpolation is upstream's ColorRamp.interpolation.
 func ColorRampInterpolation(n *kit.Node) string {
 	band := colorRampBand(n)
 	if band == nil {
@@ -239,7 +239,7 @@ func ColorRampInterpolation(n *kit.Node) string {
 	return rampInterpolations[i]
 }
 
-// ColorRampEvaluate is Python's ColorRamp.evaluate.
+// ColorRampEvaluate is upstream's ColorRamp.evaluate.
 func ColorRampEvaluate(n *kit.Node, t float64) Color {
 	var c [4]float32
 	if band := colorRampBand(n); band != nil {
@@ -256,8 +256,8 @@ func SetColorRampStops(n *kit.Node, stops []ColorStop) {
 }
 
 // SetColorRampInterpolation selects an interpolation and reports it. An
-// unknown name is ignored (Python's Dropdown.set_value); the constructor
-// is the one that raises ValueError.
+// unknown name is ignored, matching the upstream setter; the constructor
+// is the one that returns an error.
 func SetColorRampInterpolation(n *kit.Node, name string) {
 	band := colorRampBand(n)
 	if band == nil {
@@ -272,7 +272,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 	if i < 0 {
 		return
 	}
-	if coloreditors.RampInterpolation(band) == i { // Python's set_value: no change
+	if coloreditors.RampInterpolation(band) == i { // upstream's set_value: no change
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
@@ -309,7 +309,7 @@ func SetColorRampActiveColor(n *kit.Node, c Color) {
 }
 
 // ColorRampAddStop adds a stop after the active one, halfway to the next
-// stop as Python's add_stop does. It reports once (Python's band event and
+// stop as upstream's add_stop does. It reports once (upstream's band event and
 // explicit call fire twice).
 func ColorRampAddStop(n *kit.Node, at ...float64) {
 	band := colorRampBand(n)
@@ -320,7 +320,7 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 	active := coloreditors.RampActive(band)
 	pos := 0.0
 	if len(at) > 0 {
-		pos = at[0] // Python's add_stop(pos): ramp_add stores it unclamped
+		pos = at[0] // upstream's add_stop(pos): ramp_add stores it unclamped
 	} else if stops := ColorRampStops(band); len(stops) > 0 {
 		a := stops[active].Pos
 		next, found := 0.0, false
@@ -366,12 +366,12 @@ type CurvePoint struct {
 // CurveMappingOpts is CurveMapping.
 type CurveMappingOpts struct {
 	StackOpts
-	Channels []string // nil is Python's ("C",)
-	Height   *float64 // widget units; nil keeps Python's 8
+	Channels []string // nil is upstream's ("C",)
+	Height   *float64 // widget units; nil keeps upstream's 8
 	OnChange func(channel string, points []CurvePoint)
 }
 
-// fallbackCurvePoints is Python's default identity curve.
+// fallbackCurvePoints is upstream's default identity curve.
 func fallbackCurvePoints() []CurvePoint {
 	return []CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}
 }
@@ -444,7 +444,7 @@ func curveGraph(n *kit.Node) *kit.Node {
 	return FindClass(n, coloreditors.CurveClass())
 }
 
-// CurveChannels is Python's CurveMapping.channels.
+// CurveChannels is upstream's CurveMapping.channels.
 func CurveChannels(n *kit.Node) []string {
 	if s := leafOf(n); s != nil && len(s.curveChannels) > 0 {
 		return append([]string(nil), s.curveChannels...)
@@ -452,7 +452,7 @@ func CurveChannels(n *kit.Node) []string {
 	return []string{"C"}
 }
 
-// CurveChannel is Python's CurveMapping.channel.
+// CurveChannel is upstream's CurveMapping.channel.
 func CurveChannel(n *kit.Node) string {
 	channels := CurveChannels(n)
 	return channels[curveChannelIndex(n, channels)]
@@ -477,7 +477,7 @@ func curveChannelIndex(n *kit.Node, channels []string) int {
 }
 
 // SetCurveChannel shows a channel by name; an unknown name is a no-op
-// (Python raises ValueError).
+// (the upstream API returns an error).
 func SetCurveChannel(n *kit.Node, name string) {
 	for i, ch := range CurveChannels(n) {
 		if ch == name {
@@ -492,7 +492,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 	}
 }
 
-// CurvePoints is Python's CurveMapping.points: the current channel's
+// CurvePoints is upstream's CurveMapping.points: the current channel's
 // points in storage order.
 func CurvePoints(n *kit.Node) []CurvePoint {
 	g := curveGraph(n)
@@ -502,8 +502,8 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	return curvePointsAt(g, coloreditors.CurveChannel(g))
 }
 
-// CurvePointsFor is Python's curve(channel); nil for an unknown channel
-// (Python raises ValueError).
+// CurvePointsFor is upstream's curve(channel); nil for an unknown channel
+// (the upstream API returns an error).
 func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 	g := curveGraph(n)
 	if g == nil {
@@ -561,7 +561,7 @@ func SetCurvePointsFor(n *kit.Node, channel string, points []CurvePoint) {
 	}
 }
 
-// CurveEvaluate is Python's CurveMapping.evaluate for the current channel.
+// CurveEvaluate is upstream's CurveMapping.evaluate for the current channel.
 func CurveEvaluate(n *kit.Node, x float64) float64 {
 	g := curveGraph(n)
 	if g == nil {
@@ -570,7 +570,7 @@ func CurveEvaluate(n *kit.Node, x float64) float64 {
 	return float64(coloreditors.CurveEvaluate(g, coloreditors.CurveChannel(g), float32(x)))
 }
 
-// CurveEvaluateChannel is Python's evaluate(x, channel).
+// CurveEvaluateChannel is upstream's evaluate(x, channel).
 func CurveEvaluateChannel(n *kit.Node, channel string, x float64) float64 {
 	g := curveGraph(n)
 	if g == nil {
@@ -592,7 +592,7 @@ func curveNotify(n *kit.Node) {
 	}
 }
 
-// CurveReset is Python's reset: the current channel becomes (0,0)-(1,1).
+// CurveReset is upstream's reset: the current channel becomes (0,0)-(1,1).
 func CurveReset(n *kit.Node) {
 	g := curveGraph(n)
 	if g == nil {
@@ -602,7 +602,7 @@ func CurveReset(n *kit.Node) {
 	curveNotify(n)
 }
 
-// CurveRemoveSelected is Python's remove_selected.
+// CurveRemoveSelected is upstream's remove_selected.
 func CurveRemoveSelected(n *kit.Node) {
 	if g := curveGraph(n); g != nil {
 		coloreditors.CurveRemoveSelected(g)
@@ -614,12 +614,12 @@ func CurveRemoveSelected(n *kit.Node) {
 // NormalBallOpts is NormalBall.
 type NormalBallOpts struct {
 	Opts
-	Size     *float64 // widget units; nil keeps Python's 4
+	Size     *float64 // widget units; nil keeps upstream's 4
 	OnChange func(value [3]float64)
 }
 
 // NormalBall is a direction picker drawn as a lit sphere; drag to aim.
-// The label is stored for accessibility; Python accepts but ignores it.
+// The label is stored for accessibility; upstream accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	n := coloreditors.NewNormal()
 	o.Opts.Apply(n)
@@ -653,7 +653,7 @@ func normalBallStore(n *kit.Node, value [3]float64) {
 	})
 }
 
-// NormalBallValue is Python's NormalBall.value.
+// NormalBallValue is upstream's NormalBall.value.
 func NormalBallValue(n *kit.Node) [3]float64 {
 	if n == nil {
 		return [3]float64{}
@@ -673,7 +673,7 @@ func SetNormalBallValue(n *kit.Node, value [3]float64) {
 	}
 }
 
-// NormalBallSize is Python's size, in widget units.
+// NormalBallSize is upstream's size, in widget units.
 func NormalBallSize(n *kit.Node) float64 {
 	if n == nil {
 		return 0
@@ -686,12 +686,12 @@ func NormalBallSize(n *kit.Node) float64 {
 // HistogramOpts is Histogram.
 type HistogramOpts struct {
 	Opts
-	Height   *float64 // widget units; nil keeps Python's 5
+	Height   *float64 // widget units; nil keeps upstream's 5
 	Channels int      // 1 (default) luma, 3 interleaved RGB
 }
 
 // Histogram is an image histogram (display only). Bins are 0..1 values;
-// with Channels 3 they are interleaved r, g, b triples (Python's tuple
+// with Channels 3 they are interleaved r, g, b triples (upstream's tuple
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 	n := coloreditors.NewHistogram()

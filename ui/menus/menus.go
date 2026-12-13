@@ -11,7 +11,7 @@ import (
 )
 
 // MenuItem is one menu entry; Text "-" is a separator. Description is
-// the Python MenuItem's tooltip; the kit has no per-item tooltip slot
+// the upstream MenuItem's tooltip; the kit has no per-item tooltip slot
 // yet, so it is kept on the Go side only.
 type MenuItem struct {
 	Text        string
@@ -108,7 +108,7 @@ type MenuOpts struct {
 	OnPick func(text string) // items without OnClick, Ref or Data
 }
 
-// MenuShow opens a popup menu from code, Python's Menu.show. A nil
+// MenuShow opens a popup menu from code, upstream's Menu.show. A nil
 // context opens nothing and returns nil.
 func MenuShow(ctx *kit.Context, owner *kit.Node, items []MenuItem, o MenuOpts) *kit.Node {
 	if ctx == nil {
@@ -123,7 +123,7 @@ func MenuShow(ctx *kit.Context, owner *kit.Node, items []MenuItem, o MenuOpts) *
 }
 
 // PieMenuShow opens a radial menu around the pointer or at (atX, atY),
-// Python's PieMenu.show; kit.PlaceNone puts it at the pointer.
+// upstream's PieMenu.show; kit.PlaceNone puts it at the pointer.
 func PieMenuShow(ctx *kit.Context, items []MenuItem, title string, atX, atY int) *kit.Node {
 	if ctx == nil {
 		return nil

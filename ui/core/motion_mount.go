@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// mountMotion starts the node's Initial/Animate tween. Python mounts at
+// mountMotion starts the node's Initial/Animate tween. upstream mounts at
 // construction (bui.motion.mount); the kit clock then drives it.
 func mountMotion(n *kit.Node, m *Motion) {
 	if n == nil || m == nil || !kit.AnimAvailable() {
@@ -20,7 +20,7 @@ func mountMotion(n *kit.Node, m *Motion) {
 	}
 	vars := kit.MotionVarsDefault()
 	var tracks []kit.Track
-	// initial-only props hold their value: Python folds them into the
+	// initial-only props hold their value: upstream folds them into the
 	// tween, so the first tick (not the constructor) writes them
 	for name, v := range m.Initial {
 		if _, animating := m.Animate[name]; !animating {

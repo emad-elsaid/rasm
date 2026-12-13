@@ -1,8 +1,7 @@
-// App: the Python binding's App, a window hosting a component tree.
+// App is a window hosting a component tree.
 //
-// Like bui.components.app.App it owns a column root in a kit context and
-// opens it in a native window for Run. The input methods drive the same
-// context headlessly (tests, tools), as the Python methods do.
+// It owns a column root in a kit context and opens it in a native window for
+// Run. The input methods drive the same context headlessly (tests, tools).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -22,7 +21,7 @@ import (
 	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
-// AppOpts is App's optional arguments; nil pointers keep the Python
+// AppOpts is App's optional arguments; nil pointers keep the upstream
 // defaults.
 type AppOpts struct {
 	Padding   *int                                                         // root padding in px; nil uses 0.4 units
@@ -36,7 +35,7 @@ type AppOpts struct {
 // App is a window hosting a component tree.
 type App struct {
 	Title  string
-	Size   [2]int // logical pixels, as the Python size tuple
+	Size   [2]int // logical pixels, as the upstream size tuple
 	Opts   AppOpts
 	Root   *kit.Node
 	Ctx    *kit.Context
@@ -57,9 +56,6 @@ func New(title string, children ...*kit.Node) *App {
 // NewWith builds the root column and its bound context. A zero or
 // negative size side keeps the 420x640 default.
 func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
-	if title == "" {
-		title = "BUI"
-	}
 	if size[0] <= 0 {
 		size[0] = 420
 	}
@@ -114,7 +110,7 @@ func (a *App) Add(children ...*kit.Node) *kit.Node {
 		a.Root.Add(c)
 	}
 	if added == 0 {
-		return a.Root // Python's add() with no children returns self
+		return a.Root // Add with no children returns the root
 	}
 	if added == 1 {
 		return first
@@ -122,7 +118,7 @@ func (a *App) Add(children ...*kit.Node) *kit.Node {
 	return a.Root
 }
 
-// Bind adds a window hotkey: Bind("ctrl+s", save), Python's app.bind.
+// Bind adds a window hotkey: Bind("ctrl+s", save), upstream's app.bind.
 func (a *App) Bind(combo string, fn func()) {
 	if a == nil || a.Ctx == nil || fn == nil {
 		return
@@ -155,7 +151,7 @@ func (a *App) Render(w, h int, full bool) int {
 }
 
 // RenderRaster renders one frame headlessly and keeps the raster, so
-// later calls redraw only what changed: Python's render_raster.
+// later calls redraw only what changed: upstream's render_raster.
 func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	if a == nil || a.Ctx == nil {
 		return nil
@@ -210,7 +206,7 @@ func (a *App) ContextMenu(x, y, mods int) int {
 	return a.Ctx.ContextMenu(x, y, mods)
 }
 
-// Key is the context's BK_key. keycode is accepted for the Python
+// Key is the context's BK_key. keycode is accepted for the upstream
 // signature; the kit derives the keysym itself, as the binding does.
 func (a *App) Key(char, keysym string, keycode, mods int) int {
 	_ = keycode
@@ -252,7 +248,7 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 	return a.Ctx.Rotate(x, y, degrees, mods)
 }
 
-// Open creates and shows the window without running the loop: Python's
+// Open creates and shows the window without running the loop: upstream's
 // App.open. It returns the window, or nil when no display is available.
 // ErrAppClosed is returned by Open once the app is closed or has no context.
 var ErrAppClosed = errors.New("app is closed")

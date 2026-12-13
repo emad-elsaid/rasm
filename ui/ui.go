@@ -52,7 +52,7 @@ func Unbind(ctx *kit.Context) { core.Unbind(ctx) }
 // or nil when old is not a child.
 func Replace(parent, old, new *kit.Node) *kit.Node { return core.Replace(parent, old, new) }
 
-// Click invokes n's OnClick as the Python Button.click does, when n is
+// Click invokes n's OnClick as the upstream Button.click does, when n is
 // enabled.
 func Click(n *kit.Node) { core.Click(n) }
 
@@ -107,22 +107,22 @@ func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 // PanelBody is the node that holds a panel's children.
 func PanelBody(panel *kit.Node) *kit.Node { return core.PanelBody(panel) }
 
-// PanelTitle is Python's Panel.title.
+// PanelTitle is upstream's Panel.title.
 func PanelTitle(panel *kit.Node) string { return core.PanelTitle(panel) }
 
-// PanelCollapsed is Python's Panel.collapsed.
+// PanelCollapsed is upstream's Panel.collapsed.
 func PanelCollapsed(panel *kit.Node) bool { return core.PanelCollapsed(panel) }
 
-// SetPanelCollapsed is Python's Panel.collapsed setter.
+// SetPanelCollapsed is upstream's Panel.collapsed setter.
 func SetPanelCollapsed(panel *kit.Node, collapsed bool) { core.SetPanelCollapsed(panel, collapsed) }
 
 // TogglePanel flips the panel's open state.
 func TogglePanel(panel *kit.Node) { core.TogglePanel(panel) }
 
-// PanelPinned is Python's Panel.pinned.
+// PanelPinned is upstream's Panel.pinned.
 func PanelPinned(panel *kit.Node) bool { return core.PanelPinned(panel) }
 
-// SetPanelPinned is Python's Panel.pinned setter.
+// SetPanelPinned is upstream's Panel.pinned setter.
 func SetPanelPinned(panel *kit.Node, pinned bool) { core.SetPanelPinned(panel, pinned) }
 
 // Tab is one Tabs page.
@@ -134,13 +134,13 @@ type TabsOpts = core.TabsOpts
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node { return core.Tabs(pages, opts...) }
 
-// TabsCurrent is Python's Tabs.current.
+// TabsCurrent is upstream's Tabs.current.
 func TabsCurrent(tabs *kit.Node) int { return core.TabsCurrent(tabs) }
 
-// TabsTitles is Python's Tabs.titles.
+// TabsTitles is upstream's Tabs.titles.
 func TabsTitles(tabs *kit.Node) []string { return core.TabsTitles(tabs) }
 
-// TabsPage is Python's Tabs.page(): the current page node.
+// TabsPage is upstream's Tabs.page(): the current page node.
 func TabsPage(tabs *kit.Node) *kit.Node { return core.TabsPage(tabs) }
 
 // TabsSelect shows page i and calls its OnChange.
@@ -166,15 +166,15 @@ func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 	return core.ScrollView(child, opts...)
 }
 
-// ScrollViewScroll is Python's ScrollView.scroll (pixels).
+// ScrollViewScroll is upstream's ScrollView.scroll (pixels).
 func ScrollViewScroll(n *kit.Node) int { return core.ScrollViewScroll(n) }
 
-// SetScrollViewScroll is Python's scroll setter.
+// SetScrollViewScroll is upstream's scroll setter.
 func SetScrollViewScroll(n *kit.Node, px int) { core.SetScrollViewScroll(n, px) }
 
 // -- app ---------------------------------------------------------------
 
-// AppOpts is App's optional arguments; nil pointers keep the Python
+// AppOpts is App's optional arguments; nil pointers keep the upstream
 // defaults.
 type AppOpts = app.AppOpts
 
