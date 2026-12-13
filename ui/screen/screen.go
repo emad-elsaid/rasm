@@ -181,7 +181,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 	}
 	if len(s.Kids) == 0 {
 		a := screen.NewArea(editor)
-		a.SetFill(true) // areas created by the upstream fill
+		a.SetFill(true) // areas this helper makes fill, as upstream does
 		s.Add(a)
 		return a
 	}

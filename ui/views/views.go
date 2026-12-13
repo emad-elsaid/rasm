@@ -178,7 +178,7 @@ func ListEditing(n *kit.Node) bool {
 	return n != nil && n.Edit != nil
 }
 
-// TreeItem is one tree row: upstream's TreeItem. Data is the caller's
+// TreeItem is one tree row. Data is the caller's
 // payload; Toggles mirrors the per-column states the view pushes down.
 type TreeItem struct {
 	*lists.TreeItem
@@ -423,7 +423,7 @@ func TreeRowAt(n *kit.Node, row int) *TreeItem {
 }
 
 // GridItem is one grid tile: a label with an icon or an RGBA preview.
-// A non-nil Color wins over Icon, as a tuple preview does in upstream.
+// A non-nil Color wins over Icon, as upstream's tuple previews do.
 type GridItem struct {
 	Label string
 	Icon  string

@@ -1,4 +1,4 @@
-// App is a window hosting a component tree.
+// Package app provides the application facade for a component tree.
 //
 // It owns a column root in a kit context and opens it in a native window for
 // Run. The input methods drive the same context headlessly (tests, tools).
@@ -53,8 +53,8 @@ func New(title string, children ...*kit.Node) *App {
 	return NewWith(title, [2]int{420, 640}, AppOpts{}, children...)
 }
 
-// NewWith builds the root column and its bound context. A zero or
-// negative size side keeps the 420x640 default.
+// NewWith builds the root column and its bound context. An empty title stays
+// empty; a zero or negative size side keeps the 420x640 default.
 func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	if size[0] <= 0 {
 		size[0] = 420

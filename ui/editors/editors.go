@@ -255,9 +255,8 @@ func SetColorRampStops(n *kit.Node, stops []ColorStop) {
 	colorRampNotify(n)
 }
 
-// SetColorRampInterpolation selects an interpolation and reports it. An
-// unknown name is ignored, matching the upstream setter; the constructor
-// is the one that returns an error.
+// SetColorRampInterpolation selects an interpolation. An unknown name is
+// ignored; the constructor falls back to Linear (upstream rejects it).
 func SetColorRampInterpolation(n *kit.Node, name string) {
 	band := colorRampBand(n)
 	if band == nil {
@@ -476,8 +475,7 @@ func curveChannelIndex(n *kit.Node, channels []string) int {
 	return i
 }
 
-// SetCurveChannel shows a channel by name; an unknown name is a no-op
-// (the upstream API returns an error).
+// SetCurveChannel shows a channel by name; an unknown name is a no-op.
 func SetCurveChannel(n *kit.Node, name string) {
 	for i, ch := range CurveChannels(n) {
 		if ch == name {
@@ -502,8 +500,7 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	return curvePointsAt(g, coloreditors.CurveChannel(g))
 }
 
-// CurvePointsFor is upstream's curve(channel); nil for an unknown channel
-// (the upstream API returns an error).
+// CurvePointsFor returns channel's points, or nil for an unknown channel.
 func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 	g := curveGraph(n)
 	if g == nil {

@@ -1,4 +1,4 @@
-// Motion props (bui.motion.mount): Initial/Animate/Transition on the kit
+// Motion props: Initial/Animate/Transition on the kit
 // animation engine, from the node's first frame.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -9,8 +9,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// mountMotion starts the node's Initial/Animate tween. upstream mounts at
-// construction (bui.motion.mount); the kit clock then drives it.
+// mountMotion starts the node's Initial/Animate tween. Upstream mounts at
+// construction; the kit clock then drives it.
 func mountMotion(n *kit.Node, m *Motion) {
 	if n == nil || m == nil || !kit.AnimAvailable() {
 		return

@@ -58,7 +58,7 @@ ui.On(node, ui.Handlers{
 
 `Handlers` includes press, release, double click, motion, enter/leave, key
 release, wheel, gesture, resize, configure, area and submit callbacks. This is
-the Go shape of the upstream event dispatcher.
+the Go shape of upstream's `Component._on_event`.
 
 A handler lives on the node's `Ref` slot, and the node's typed `On` closure
 dispatches to it. A later `On` call merges fields instead of replacing the

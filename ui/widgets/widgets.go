@@ -237,7 +237,7 @@ func NumberField(label string, value float64, options ...NumberOpts) *kit.Node {
 }
 
 // Int is NumberField for a Go int: the field starts integer (step 1,
-// precision 0), following the upstream integer inference.
+// precision 0), as upstream infers from an int value.
 func Int(label string, value int, options ...NumberOpts) *kit.Node {
 	o := OneOption(options)
 	o.Integer = true
@@ -245,7 +245,7 @@ func Int(label string, value int, options ...NumberOpts) *kit.Node {
 }
 
 // Num is NumberField for an int or a float64: an int value starts an
-// integer field, as the integer-input inference does.
+// integer field, as upstream infers from an int value.
 func Num[T int | float64](label string, value T, options ...NumberOpts) *kit.Node {
 	o := OneOption(options)
 	if _, ok := any(value).(int); ok {
@@ -487,7 +487,7 @@ type SwatchOpts struct {
 // ColorSwatch is an RGBA color field; a click opens the color picker.
 func ColorSwatch(label string, value Color, options ...SwatchOpts) *kit.Node {
 	o := OneOption(options)
-	// upstream's default is white when the argument is omitted; Go always
+	// Upstream's default is white when the argument is omitted; Go always
 	// takes the value, so a transparent black stays transparent.
 	n := colorpicker.NewSwatch()
 	o.Opts.Apply(n)

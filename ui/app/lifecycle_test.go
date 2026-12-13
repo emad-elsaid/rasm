@@ -40,6 +40,19 @@ func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 	require.ErrorIs(t, err, errSecond)
 }
 
+func TestEmptyTitleReachesWindowFactory(t *testing.T) {
+	got := "sentinel"
+	a := app.NewWith("", [2]int{100, 100}, app.AppOpts{
+		NewWindow: func(title string, _ *kit.Context, _, _ int) (kit.HostWindow, error) {
+			got = title
+			return nil, errors.New("stop")
+		},
+	})
+	defer a.Close()
+	_, _ = a.Open()
+	require.Empty(t, got)
+}
+
 func TestDefaultPickerUsesAppWindowFactory(t *testing.T) {
 	errHost := errors.New("picker host")
 	calls := 0

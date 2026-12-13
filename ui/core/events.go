@@ -11,7 +11,7 @@ import (
 )
 
 // handler is the callbacks a node carries in its Ref slot. Every field
-// follows one event kind of the upstream event dispatcher.
+// follows one event kind of upstream's Component._on_event.
 type handler struct {
 	click      func()
 	change     func(*kit.Node)
@@ -44,7 +44,7 @@ type handler struct {
 }
 
 // Handlers is the typed event set On installs on a node; the shape of the
-// upstream component event dispatcher and its subclasses.
+// upstream's Component._on_event and its subclasses.
 type Handlers struct {
 	Click      func()                               // EvClick
 	Change     func(*kit.Node)                      // EvChange
@@ -74,9 +74,9 @@ type Handlers struct {
 	KeyRelease func(*kit.Node, string, int)         // EvKeyRelease: keysym, mods
 }
 
-// On adds h to the node's callbacks, as the upstream dispatcher does. A
-// later call merges: the callbacks and the
-// component's internal handler state stay. A nil node is ignored.
+// On adds h to the node's callbacks, as upstream's Component._on_event does.
+// A later call merges: the callbacks and the component's internal handler
+// state stay. A nil node is ignored.
 func On(n *kit.Node, h Handlers) {
 	if n == nil {
 		return

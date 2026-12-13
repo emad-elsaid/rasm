@@ -31,8 +31,8 @@ const (
 	NodeEventOrder    = 12
 )
 
-// Node class header colors (userdef_default_theme.c: space_node), as the
-// upstream NODE_CLASS_COLORS.
+// Node class header colors (userdef_default_theme.c: space_node), as upstream's
+// NODE_CLASS_COLORS.
 var nodeClassColors = map[string]string{
 	"input": "#83314a", "output": "#3e232a", "shader": "#2b652b", "texture": "#79461d",
 	"color": "#6e6e23", "vector": "#3c3c83", "converter": "#246283", "geometry": "#1d725e",
