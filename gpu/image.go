@@ -70,6 +70,9 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 	if img.Format == PixmapNV12BT709 {
 		k = &kYuv[1]
 	}
+	if (img.W|img.H)&1 != 0 { // NV12 chroma is subsampled 2x2
+		return
+	}
 	if len(img.NV12) < img.W*img.H*3/2 {
 		return
 	}

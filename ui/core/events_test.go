@@ -217,3 +217,30 @@ func TestUnbindStopsDelivery(t *testing.T) {
 	ctx.Deliver(root, kit.ClickEvent{N: root})
 	require.Equal(t, 2, calls)
 }
+
+func TestOnKeepsRefAndChainsRawHandler(t *testing.T) {
+	root := kit.NewColumn()
+	ctx := coretest.Bind(root)
+	n := kit.NewLabel()
+	root.Add(n)
+
+	host := &struct{ name string }{"host"}
+	n.SetRef(host)
+	var raw, clicks int
+	n.On = func(e kit.Event) {
+		if e.EventKind() == kit.EvClick {
+			raw++
+		}
+	}
+	core.On(n, core.Handlers{Click: func() { clicks++ }})
+
+	ctx.Deliver(n, kit.ClickEvent{N: n})
+	require.Same(t, host, n.RefOf(), "the facade no longer takes the host slot")
+	require.Equal(t, 1, clicks)
+	require.Equal(t, 1, raw, "a raw-kit handler still runs")
+
+	core.On(n, core.Handlers{Toggle: func(bool) {}}) // merge, do not chain twice
+	ctx.Deliver(n, kit.ClickEvent{N: n})
+	require.Equal(t, 2, clicks)
+	require.Equal(t, 2, raw)
+}

@@ -80,6 +80,14 @@ func TestPixmapReadNV12(t *testing.T) {
 	require.Equal(t, uint32(0xFF4C36BD), dst[1])
 }
 
+func TestPixmapReadNV12RejectsOddDimensions(t *testing.T) {
+	for _, c := range []struct{ w, h int }{{1, 2}, {3, 2}, {2, 3}, {1, 1}} {
+		img := &Pixmap{W: c.w, H: c.h, Format: PixmapNV12BT601, NV12: make([]byte, c.w*c.h*3/2)}
+		dst := make([]uint32, c.w*c.h)
+		require.NotPanics(t, func() { PixmapRead(img, 0, c.h, dst) }, "%dx%d", c.w, c.h)
+	}
+}
+
 func TestDrawImageNV12(t *testing.T) {
 	img := &Pixmap{W: 4, H: 2, Format: PixmapNV12BT601, NV12: make([]byte, 12)}
 	for i := 0; i < 8; i++ {

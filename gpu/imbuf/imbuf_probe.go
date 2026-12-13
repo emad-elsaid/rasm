@@ -131,7 +131,7 @@ func Probe(data []byte) (ImageInfo, bool) {
 			info.Width, info.Height = info.Height, info.Width
 		}
 	case ImageGIF:
-		w, h, frames, _, ok := gifInfo(data)
+		w, h, frames, _, _, ok := gifInfo(data)
 		if !ok {
 			return ImageInfo{}, false
 		}

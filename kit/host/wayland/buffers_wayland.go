@@ -20,6 +20,25 @@ type Buf struct {
 	w, h   int
 	busy   bool
 	valid  bool
+	// damage missed while another buffer was presented
+	missN    int
+	miss     [maxRects][4]int
+	missFull bool
+}
+
+// addMiss accumulates damage for a buffer that was not presented.
+func (b *Buf) addMiss(rects [][4]int) {
+	if b.missFull {
+		return
+	}
+	for _, r := range rects {
+		if b.missN >= maxRects {
+			b.missFull, b.missN = true, 0
+			return
+		}
+		b.miss[b.missN] = r
+		b.missN++
+	}
 }
 
 func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
@@ -138,16 +157,29 @@ func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
 	}
 }
 
-// blitDamage copies all or the two frames' damage into b; true means a full copy.
-func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, all, valid bool,
-	lastRects [][4]int, lastN int, lastFull bool) bool {
-	damagedAll := all || len(rects) > maxRects
-	if !damagedAll && len(rects) == 1 {
-		// one rect over the whole frame is a full copy (the sink path)
-		r := rects[0]
-		damagedAll = r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
+// damageIsFull is whether this frame's damage covers the whole surface.
+func damageIsFull(rects [][4]int, all bool, w, hgt int) bool {
+	if all || len(rects) > maxRects {
+		return true
 	}
-	if damagedAll || !valid || lastFull {
+	if len(rects) == 1 { // one rect over the whole frame (the sink path)
+		r := rects[0]
+		return r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
+	}
+	return false
+}
+
+// needsFullCopy is true when this frame or the buffer's missed damage makes
+// a full copy necessary.
+func needsFullCopy(b *Buf, frameAll bool) bool {
+	return frameAll || !b.valid || b.missFull
+}
+
+// blitDamage copies the whole frame when copyAll, else the buffer's missed
+// and current damage into b; true means a full copy.
+func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
+	lastRects [][4]int, lastN int) bool {
+	if copyAll {
 		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
 			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
 			copy(b.data, src)
@@ -186,27 +218,30 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	if !all {
 		rects = win.raster.Damage()
 	}
-	damagedAll := blitDamage(b, px, w, hgt, rects, all, b.valid, win.lastRects[:], win.lastN, win.lastFull)
+	frameAll := damageIsFull(rects, all, w, hgt)
+	full := blitDamage(b, px, w, hgt, rects, needsFullCopy(b, frameAll), b.miss[:], b.missN)
 	n := len(rects)
-	// the surface changed only where this frame's raster did
-	if damagedAll {
+	if full {
 		_ = win.surface.DamageBuffer(0, 0, int32(w), int32(hgt))
 	}
-	for i := 0; !damagedAll && i < n; i++ {
+	for i := 0; !full && i < n; i++ {
 		r := rects[i]
 		_ = win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3]))
 	}
-	// the frame's own damage, not the copy
-	win.lastFull = damagedAll
-	win.lastN = 0
-	if !damagedAll {
-		win.lastN = min(n, maxRects)
-		for i := 0; i < win.lastN; i++ {
-			win.lastRects[i] = rects[i]
-		}
-	}
+	b.missN, b.missFull = 0, false
 	b.valid = true
 	b.busy = true
+	for i := range win.bufs {
+		o := &win.bufs[i]
+		if o == b {
+			continue
+		}
+		if frameAll {
+			o.missFull, o.missN = true, 0
+		} else {
+			o.addMiss(rects)
+		}
+	}
 	win.mu.Lock()
 	win.lastBuf = 0
 	if &win.bufs[1] == b {

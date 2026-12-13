@@ -731,4 +731,5 @@ func hooks() kit.A11yHooks {
 }
 
 // Install configures the standard hooks if no hooks are already installed.
-func Install() { kit.SetA11yHooks(hooks()) }
+// It reports whether this call installed them.
+func Install() bool { return kit.SetA11yHooks(hooks()) }

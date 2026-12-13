@@ -51,7 +51,8 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 	return graph
 }
 
-// intra-widget imports are intentional; the compiler prevents cycles
+// Intra-widget imports are intentional and the compiler prevents cycles;
+// these rules enforce the important seams, not an exhaustive allowlist.
 var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "kit/widgets/", "internal/orderedjson"}
 
 func allows(allowed []string, imp string) bool {

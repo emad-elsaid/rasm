@@ -10,8 +10,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
-// handler is the callbacks a node carries in its Ref slot. Every field
-// follows one event kind of upstream's Component._on_event.
+// handler is the callbacks a node carries in its User slot, beside Ref and
+// Ext. Every field follows one event kind of upstream's Component._on_event.
 type handler struct {
 	click      func()
 	change     func(*kit.Node)
@@ -76,7 +76,8 @@ type Handlers struct {
 
 // On adds h to the node's callbacks, as upstream's Component._on_event does.
 // A later call merges: the callbacks and the component's internal handler
-// state stay. A nil node is ignored.
+// state stay. Set any raw On before the first On, which chains it once.
+// A nil node is ignored.
 func On(n *kit.Node, h Handlers) {
 	if n == nil {
 		return
@@ -122,7 +123,7 @@ func SetExt(n *kit.Node, v any) {
 	if n == nil {
 		return
 	}
-	if h, ok := n.RefOf().(*handler); ok && h != nil {
+	if h, ok := n.User.(*handler); ok && h != nil {
 		h.ext = v
 		return
 	}
@@ -130,18 +131,24 @@ func SetExt(n *kit.Node, v any) {
 }
 
 // attach stores the component's handler and binds the node's typed
-// events to it. A later On() merges into the same handler.
+// events to it. A later On() merges into the same handler. A raw-kit On
+// already on the node is chained after the component's dispatcher.
 func attach(n *kit.Node, h *handler) {
 	if n == nil {
 		return
 	}
-	if old, ok := n.RefOf().(*handler); ok && old != nil && old != h {
+	if old, ok := n.User.(*handler); ok && old != nil && old != h {
 		mergeHandler(old, h)
-		n.On = func(e kit.Event) { dispatch(old, e) }
 		return
 	}
-	n.SetRef(h)
-	n.On = func(e kit.Event) { dispatch(h, e) }
+	prev := n.On
+	n.User = h
+	n.On = func(e kit.Event) {
+		dispatch(h, e)
+		if prev != nil {
+			prev(e)
+		}
+	}
 }
 
 // mergeHandler copies the fields src set over dst.
@@ -245,7 +252,7 @@ func setMotion(n *kit.Node, m *Motion) {
 	if n == nil {
 		return
 	}
-	if h, ok := n.RefOf().(*handler); ok && h != nil {
+	if h, ok := n.User.(*handler); ok && h != nil {
 		h.motionMeta = m
 		return
 	}
@@ -256,7 +263,7 @@ func handlerOf(n *kit.Node) *handler {
 	if n == nil {
 		return nil
 	}
-	h, _ := n.RefOf().(*handler)
+	h, _ := n.User.(*handler)
 	return h
 }
 

@@ -213,6 +213,10 @@ func (b *Backend) Detach() {
 	if b.egl == nil {
 		return
 	}
+	if err := b.egl.bindCurrent(); err != nil {
+		b.err = err
+		return
+	}
 	b.egl.detachWindow()
 	if b.gl != nil && b.fb != 0 {
 		b.gl.bindFramebuffer(glFramebuffer, b.fb)
@@ -235,6 +239,10 @@ func (b *Backend) Present() error {
 	}
 	if b.err != nil {
 		return b.err
+	}
+	if err := b.egl.bindCurrent(); err != nil {
+		b.err = err
+		return err
 	}
 	b.blitSurface()
 	err := b.egl.swapPresents()
@@ -298,6 +306,9 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	if len(dst) < sw*sh {
 		return ErrShortBuffer
 	}
+	if err := b.egl.bindCurrent(); err != nil {
+		return err
+	}
 	b.blitSurface()
 	n := sw * sh * 4
 	if len(b.surfaceBuf) < n {
@@ -331,6 +342,10 @@ func (b *Backend) beginFrame(w, h int) {
 	if b.closed || w <= 0 || h <= 0 {
 		return
 	}
+	if err := b.egl.bindCurrent(); err != nil {
+		b.err = err
+		return
+	}
 	b.batch.Begin(w, h)
 	b.resize(w, h)
 	if b.err != nil {
@@ -348,6 +363,10 @@ func (b *Backend) beginFrame(w, h int) {
 // endFrame uploads the vertex buffer once and replays the draw ranges.
 func (b *Backend) endFrame() {
 	if b.closed || b.err != nil {
+		return
+	}
+	if err := b.egl.bindCurrent(); err != nil {
+		b.err = err
 		return
 	}
 	data := b.batch.Data()
@@ -467,6 +486,9 @@ func (b *Backend) ReadPixels(dst []byte) error {
 
 // readRGBA reads the FBO bottom-up into the scratch buffer.
 func (b *Backend) readRGBA() ([]byte, error) {
+	if err := b.egl.bindCurrent(); err != nil {
+		return nil, err
+	}
 	n := b.fw * b.fh * 4
 	if len(b.readBuf) < n {
 		b.readBuf = make([]byte, n)
@@ -534,6 +556,9 @@ func (b *Backend) dispose() {
 		return
 	}
 	b.closed = true
+	if b.egl != nil {
+		_ = b.egl.bindCurrent() // delete this backend's names, not another's
+	}
 	if b.gl != nil {
 		for _, t := range b.textures {
 			b.gl.deleteTextures(1, &t)

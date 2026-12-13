@@ -179,7 +179,8 @@ func (ctx *Context) SetHost(host Host) {
 func (ctx *Context) HostData() any { return ctx.Host.Data() }
 
 // Free is BK_context_free's observable contract: the context leaves the
-// global list. Go's GC owns the nodes.
+// global list. Go's GC owns the nodes. Raw-kit users must call Free (or
+// defer it) to stop wake requests and drop the tree; it is idempotent.
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
 	imageForgetContext(ctx)
@@ -190,7 +191,9 @@ func (ctx *Context) Free() {
 	contextsMu.Lock()
 	for i, c := range contexts {
 		if c == ctx {
-			contexts = append(contexts[:i], contexts[i+1:]...)
+			copy(contexts[i:], contexts[i+1:])
+			contexts[len(contexts)-1] = nil // drop the freed context
+			contexts = contexts[:len(contexts)-1]
 			break
 		}
 	}

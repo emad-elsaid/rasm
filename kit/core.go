@@ -168,6 +168,7 @@ type Node struct {
 
 	CtxRoot *Context // set on a context's root
 	Ref     any      // host object
+	User    any      // caller data; kit never reads it
 
 	X, Y, W, H int
 	Shown      Rect // where the last layout put it (empty: not shown)

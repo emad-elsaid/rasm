@@ -3,6 +3,7 @@
 package kit
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -90,6 +91,32 @@ func TestTextEditWordStepAndHomeEnd(t *testing.T) {
 func TestMaskedText(t *testing.T) {
 	require.Equal(t, "•••", MaskText("abc", 3, "•"))
 	require.Equal(t, "••", MaskText("aé", 3, "•")) // one mask per rune, not byte
+}
+
+func TestClipboardFallbackConcurrent(t *testing.T) {
+	globalClipboardMu.Lock()
+	prev := globalClipboard
+	globalClipboardMu.Unlock()
+	defer func() {
+		globalClipboardMu.Lock()
+		globalClipboard = prev
+		globalClipboardMu.Unlock()
+	}()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx := NewContext(NewColumn())
+			defer ctx.Free()
+			for j := 0; j < 100; j++ {
+				ctx.ClipboardSet("shared")
+				_ = ctx.ClipboardGet()
+			}
+		}()
+	}
+	wg.Wait()
 }
 
 func TestTeDrawCaret(t *testing.T) {

@@ -106,8 +106,9 @@ type Window struct {
 	clipText string
 	clipHave bool
 
-	events chan inputEvent
-	posts  []func()
+	drag  bool // this window owns the pointer drag
+	queue []inputEvent
+	posts []func()
 
 	wake  chan struct{}
 	frame chan struct{}
@@ -194,7 +195,6 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		title:     title,
 		created:   created,
 		injected:  page.Truthy(),
-		events:    make(chan inputEvent, 256),
 		wake:      make(chan struct{}, 1),
 		frame:     make(chan struct{}, 1),
 		timers:    make(map[int]*windowTimer),
@@ -207,6 +207,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	}
 	w.installHost()
 	w.attach()
+	if activeWindow == nil {
+		activeWindow = w
+	}
 	w.SetTitle(title)
 	w.SetCursor(kit.CursorDefault)
 	w.request()
@@ -332,10 +335,14 @@ func (w *Window) Close() {
 		return
 	}
 	w.closed = true
+	w.queue = nil
 	created := w.created
 	id, timer := w.rafID, w.rafTimer
 	w.rafID, w.frameScheduled = js.Value{}, false
 	w.mu.Unlock()
+	if activeWindow == w {
+		activeWindow = nil
+	}
 	if id.Truthy() {
 		if timer {
 			js.Global().Call("clearTimeout", id)

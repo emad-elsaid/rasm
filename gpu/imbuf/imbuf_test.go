@@ -379,3 +379,127 @@ func TestDecodeErrors(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "no/such/file.png")
 }
+
+func gifFirstImage(d []byte) int {
+	p := 13
+	if d[10]&0x80 != 0 {
+		p += 3 * (1 << ((d[10] & 7) + 1))
+	}
+	for p < len(d) {
+		switch d[p] {
+		case 0x2C:
+			return p
+		case 0x21: // skip an extension's sub-blocks
+			p += 2
+			for p < len(d) {
+				n := int(d[p])
+				p++
+				if n == 0 {
+					break
+				}
+				p += n
+			}
+		default:
+			return -1
+		}
+	}
+	return -1
+}
+
+func TestGIFRejectsOverBudgetFrames(t *testing.T) {
+	data := testGIF(t)
+	binary.LittleEndian.PutUint16(data[6:8], 8192)
+	binary.LittleEndian.PutUint16(data[8:10], 4097) // maxFrames is 1
+	_, _, frames, _, pixels, ok := gifInfo(data)
+	require.True(t, ok)
+	require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
+	_, err := Decode(data, 0, 0)
+	require.ErrorIs(t, err, ErrDecode)
+}
+
+func TestGIFPixelBudgetPreflight(t *testing.T) {
+	data := testGIF(t)
+	p := gifFirstImage(data)
+	require.Equal(t, byte(0x2C), data[p])
+	binary.LittleEndian.PutUint16(data[p+5:p+7], 16384)
+	binary.LittleEndian.PutUint16(data[p+7:p+9], 16384)
+
+	_, _, frames, _, pixels, ok := gifInfo(data)
+	require.True(t, ok)
+	require.Equal(t, 2, frames)
+	require.Greater(t, pixels, int64(ImBufMaxPixels))
+	require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
+
+	_, err := Decode(data, 0, 0) // rejected before gif.DecodeAll
+	require.ErrorIs(t, err, ErrDecode)
+}
+
+func webpTestChunk(id string, payload []byte) []byte {
+	var sz [4]byte
+	binary.LittleEndian.PutUint32(sz[:], uint32(len(payload)))
+	out := append([]byte(id), sz[:]...)
+	return append(out, payload...)
+}
+
+func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
+	put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
+	vp8x := make([]byte, 10)
+	vp8x[0] = 0x02 // animated
+	put24(vp8x[4:7], canvasW-1)
+	put24(vp8x[7:10], canvasH-1)
+
+	body := append([]byte(nil), "WEBP"...)
+	body = append(body, webpTestChunk("VP8X", vp8x)...)
+	body = append(body, webpTestChunk("ANIM", make([]byte, 6))...)
+	for i := 0; i < frames; i++ {
+		anmf := make([]byte, 16)
+		put24(anmf[6:9], frameW-1)
+		put24(anmf[9:12], frameH-1)
+		body = append(body, webpTestChunk("ANMF", anmf)...)
+	}
+	out := make([]byte, 0, 8+len(body))
+	out = append(out, "RIFF"...)
+	var sz [4]byte
+	binary.LittleEndian.PutUint32(sz[:], uint32(len(body)))
+	out = append(out, sz[:]...)
+	return append(out, body...)
+}
+
+func webpPixels(d []byte) int64 {
+	var pixels int64
+	for _, fr := range webpFrames(d) {
+		pixels += int64(fr.w) * int64(fr.h)
+	}
+	return pixels
+}
+
+func TestWebPRejectsOverBudgetFrames(t *testing.T) {
+	d := testWebPAnimBytes(8192, 4097, 2, 2, 2)
+	require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 8192, 4097))
+	_, err := OpenAnim(d, 0, 0)
+	require.ErrorIs(t, err, ErrDecode)
+}
+
+func TestWebPRejectsOverBudgetPixels(t *testing.T) {
+	d := testWebPAnimBytes(100, 100, 16000, 17000, 1)
+	require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 100, 100))
+	_, err := OpenAnim(d, 0, 0)
+	require.ErrorIs(t, err, ErrDecode)
+}
+
+func TestImBufFramesHaveDistinctKeys(t *testing.T) {
+	ib := NewImBuf(2, 2, 3)
+	require.NotNil(t, ib)
+	require.Equal(t, ib.Key, ib.Pixmap(0).Key)
+	require.Equal(t, ib.Key+1, ib.Pixmap(1).Key)
+	require.Equal(t, ib.Key+2, ib.Pixmap(2).Key)
+
+	other := NewImBuf(2, 2, 2)
+	require.Equal(t, ib.Key+3, other.Key, "buffer key ranges do not overlap")
+	require.NotEqual(t, ib.Pixmap(2).Key, other.Pixmap(0).Key)
+
+	old := ib.Key
+	ib.Rekey()
+	require.NotEqual(t, old, ib.Key, "a rekey starts a fresh range")
+	require.NotEqual(t, ib.Pixmap(0).Key, ib.Pixmap(1).Key)
+}

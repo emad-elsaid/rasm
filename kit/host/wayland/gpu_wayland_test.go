@@ -135,7 +135,7 @@ func TestBlitDamageFullFrameRectIsOneCopy(t *testing.T) {
 	}
 	b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 	full := [][4]int{{0, 0, w, h}}
-	require.True(t, blitDamage(b, px, w, h, full, false, false, nil, 0, false))
+	require.True(t, blitDamage(b, px, w, h, full, damageIsFull(full, false, w, h), nil, 0))
 	require.Equal(t, px, pixels(b.data))
 }
 
@@ -193,7 +193,7 @@ func TestVulkanFrameMatchesSoftwareShape(t *testing.T) {
 	const w, h = 2, 2
 	frame := []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC}
 	b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
-	require.True(t, blitDamage(b, frame, w, h, [][4]int{{0, 0, w, h}}, false, false, nil, 0, false))
+	require.True(t, blitDamage(b, frame, w, h, [][4]int{{0, 0, w, h}}, true, nil, 0))
 	require.Equal(t, uint32(0x00112233), binary.LittleEndian.Uint32(b.data[0:]))
 	require.Equal(t, uint32(0x00AABBCC), binary.LittleEndian.Uint32(b.data[12:]))
 }

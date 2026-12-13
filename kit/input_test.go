@@ -465,6 +465,32 @@ func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 	require.NotNil(t, ref)
 }
 
+func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
+	ctx, n, _, _ := newCustomRig(t, CustomClass{NaturalW: 40, NaturalH: 20}, nil)
+	viewer := NewNode(scrollTestClass) // a view the handler can move
+	n.Parent.Add(viewer)
+	customOf(n).cls.Event = func(d any, node *Node, e *CustomEvent) int {
+		if e.Type == CustomWheel {
+			viewer.Scroll += 5
+			return 1
+		}
+		return 0
+	}
+	var views int
+	ctx.Tap = func(e Event) {
+		if _, kind, _, _, _ := rawOf(e); kind == EvView {
+			views++
+		}
+	}
+	SetPropNum(viewer, "viewevents", 1)
+	f0, l0 := ViewFractions(viewer, 0)
+	f1, l1 := ViewFractions(viewer, 1)
+	viewer.ViewSeen = [4]float32{f0, l0, f1, l1}
+
+	require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
+	require.Greater(t, views, 0, "a view change inside the handler reaches the host")
+}
+
 func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	// the widget is interactive; a sibling area is a plain container

@@ -9,6 +9,7 @@ package kit
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/emad-elsaid/bui-go/core"
 )
@@ -331,7 +332,10 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 
 // -- clipboard ---------------------------------------------------------
 
-var globalClipboard string
+var (
+	globalClipboardMu sync.Mutex
+	globalClipboard   string
+)
 
 func (ctx *Context) clipboardGet() string {
 	if ctx != nil {
@@ -339,11 +343,15 @@ func (ctx *Context) clipboardGet() string {
 			return s
 		}
 	}
+	globalClipboardMu.Lock()
+	defer globalClipboardMu.Unlock()
 	return globalClipboard
 }
 
 func (ctx *Context) clipboardSet(s string) {
+	globalClipboardMu.Lock()
 	globalClipboard = s
+	globalClipboardMu.Unlock()
 	if ctx != nil {
 		ctx.Host.ClipSet(s)
 	}

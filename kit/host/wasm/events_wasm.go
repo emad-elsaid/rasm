@@ -29,6 +29,8 @@ const (
 	evPaste
 )
 
+const maxQueuedEvents = 256
+
 type inputEvent struct {
 	kind    inputKind
 	x, y    int
@@ -52,6 +54,7 @@ func (w *Window) attach() {
 	})
 
 	w.listen(w.canvas, "mousedown", w.onMouseDown)
+	w.listen(w.canvas, "focus", w.onCanvasFocus)
 	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
 	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
 	w.listen(w.canvas, "contextmenu", w.onContextMenu)
@@ -137,24 +140,74 @@ func (w *Window) onFrame() {
 	w.wakeLoop()
 }
 
-// postEvent queues one input event for the loop.
-func (w *Window) postEvent(ev inputEvent) {
-	select {
-	case w.events <- ev:
-	default: // a full queue drops it, like a lost host event
+// activeWindow is the canvas that owns keyboard, paste and pointer input.
+var activeWindow *Window
+
+func (w *Window) ownsInput() bool { return activeWindow == w }
+
+// releaseInput drops state that belonged to the previous owner.
+func (w *Window) releaseInput() {
+	w.setDragging(false)
+	if w.ctx != nil {
+		w.ctx.KeyHeld = ""
+		w.ctx.CancelTouches()
 	}
+}
+
+func (w *Window) takeInput() {
+	if activeWindow != nil && activeWindow != w {
+		activeWindow.releaseInput()
+	}
+	activeWindow = w
+}
+
+// criticalEvent is one whose loss would leave kit state stuck.
+func criticalEvent(ev inputEvent) bool {
+	switch ev.kind {
+	case evRelease, evKeyUp, evFocus, evLeave:
+		return true
+	case evButton:
+		return ev.release
+	case evTouch:
+		return ev.phase == kit.TouchUp || ev.phase == kit.TouchCancel
+	}
+	return false
+}
+
+// postEvent queues one input event in order. A full queue drops the oldest
+// coalescible event rather than a state-ending one.
+func (w *Window) postEvent(ev inputEvent) {
+	w.mu.Lock()
+	if len(w.queue) >= maxQueuedEvents {
+		if !criticalEvent(ev) {
+			w.mu.Unlock()
+			w.wakeLoop()
+			return
+		}
+		for i, old := range w.queue {
+			if !criticalEvent(old) {
+				w.queue = append(w.queue[:i], w.queue[i+1:]...)
+				break
+			}
+		}
+	}
+	w.queue = append(w.queue, ev)
+	w.mu.Unlock()
 	w.wakeLoop()
 }
 
-// dispatchEvents drains the queued input.
+// dispatchEvents drains the queued input in arrival order.
 func (w *Window) dispatchEvents() {
 	for {
-		select {
-		case ev := <-w.events:
-			w.dispatch(ev)
-		default:
+		w.mu.Lock()
+		if len(w.queue) == 0 {
+			w.mu.Unlock()
 			return
 		}
+		ev := w.queue[0]
+		w.queue = w.queue[1:]
+		w.mu.Unlock()
+		w.dispatch(ev)
 	}
 }
 
@@ -194,6 +247,7 @@ func (w *Window) dispatch(ev inputEvent) {
 // focus is bk_window_focus: a page that loses focus drops the keys.
 func (w *Window) focus(active bool) {
 	if !active {
+		w.setDragging(false)
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches()
 		if n := len(w.ctx.Popups); n > 0 && kit.IsFullWindowPopup(w.ctx.Popups[n-1]) {
@@ -210,20 +264,44 @@ func (w *Window) focus(active bool) {
 
 // -- mouse --
 
+func (w *Window) onCanvasFocus(js.Value, []js.Value) any {
+	w.takeInput()
+	return nil
+}
+
+func (w *Window) dragging() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.drag
+}
+
+func (w *Window) setDragging(v bool) {
+	w.mu.Lock()
+	w.drag = v
+	w.mu.Unlock()
+}
+
+func (w *Window) inside(x, y int) bool {
+	return x >= 0 && y >= 0 && x < w.canvas.Get("width").Int() && y < w.canvas.Get("height").Int()
+}
+
 func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
 	if len(args) == 0 || w.isClosed() {
 		return nil
 	}
 	e := args[0]
+	w.takeInput()
 	x, y := w.point(e)
 	mods := mouseMods(e)
 	switch e.Get("button").Int() {
 	case 0:
 		e.Call("preventDefault") // no text selection drag
 		w.canvas.Call("focus")
+		w.setDragging(true)
 		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | kit.Button1})
 	case 1:
 		e.Call("preventDefault") // no autoscroll
+		w.setDragging(true)
 		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2})
 	}
 	return nil
@@ -235,6 +313,9 @@ func (w *Window) onMouseMove(_ js.Value, args []js.Value) any {
 	}
 	e := args[0]
 	x, y := w.point(e)
+	if !w.dragging() && !w.inside(x, y) {
+		return nil // the pointer is outside this canvas
+	}
 	w.postEvent(inputEvent{kind: evMotion, x: x, y: y, mods: mouseMods(e)})
 	return nil
 }
@@ -245,6 +326,10 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 	}
 	e := args[0]
 	x, y := w.point(e)
+	if !w.dragging() && (!w.ownsInput() || !w.inside(x, y)) {
+		return nil
+	}
+	w.setDragging(false)
 	mods := mouseMods(e)
 	switch e.Get("button").Int() {
 	case 0:
@@ -258,7 +343,7 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 }
 
 func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
-	if len(args) == 0 || w.isClosed() {
+	if len(args) == 0 || w.isClosed() || !w.ownsInput() {
 		return nil
 	}
 	if args[0].Get("buttons").Int() != 0 {
@@ -274,6 +359,7 @@ func (w *Window) onWheel(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	e := args[0]
+	w.takeInput()
 	e.Call("preventDefault")
 	x, y := w.point(e)
 	page := w.canvas.Get("height").Int()
@@ -292,6 +378,7 @@ func (w *Window) onContextMenu(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	e := args[0]
+	w.takeInput()
 	e.Call("preventDefault")
 	x, y := w.point(e)
 	w.postEvent(inputEvent{kind: evContext, x: x, y: y, mods: keyMods(e)})
@@ -309,6 +396,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 	phase := kit.TouchMove
 	switch e.Get("type").String() {
 	case "touchstart":
+		w.takeInput()
 		phase = kit.TouchDown
 	case "touchend":
 		phase = kit.TouchUp
@@ -336,8 +424,8 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	e := args[0]
-	if ignoreKeyTarget(e.Get("target")) {
-		return nil // a page control owns the keyboard
+	if ignoreKeyTarget(e.Get("target")) || !w.ownsInput() {
+		return nil // a page control or another canvas owns the keyboard
 	}
 	down := e.Get("type").String() == "keydown"
 	key := e.Get("key").String()
@@ -392,6 +480,10 @@ func (w *Window) onPaste(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	e := args[0]
+	target := e.Get("target")
+	if ignoreKeyTarget(target) || !w.ownsInput() || !target.Equal(w.canvas) {
+		return nil // leave page controls, other targets and inactive canvases alone
+	}
 	e.Call("preventDefault")
 	text := ""
 	if cd := e.Get("clipboardData"); cd.Truthy() {

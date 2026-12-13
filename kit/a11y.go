@@ -190,7 +190,9 @@ type A11yHooks struct {
 
 var a11yHooks atomic.Pointer[A11yHooks]
 
-// SetA11yHooks installs a complete callback set once, before accessibility is used.
+// SetA11yHooks installs a complete callback set once, before accessibility
+// is used. The first complete set wins; later calls return false. ui/app
+// installs the standard hooks only when none are present.
 func SetA11yHooks(hooks A11yHooks) bool {
 	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
 		return false

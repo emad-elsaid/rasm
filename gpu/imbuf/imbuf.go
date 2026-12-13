@@ -121,7 +121,11 @@ type ImBuf struct {
 
 var imbKey atomic.Uint64
 
-func newImBufKey() uint64 { return imbKey.Add(1) }
+// newImBufKeys reserves frames consecutive identities and returns the first,
+// so Key+frame names one frame without overlap between buffers.
+func newImBufKeys(frames int) uint64 {
+	return imbKey.Add(uint64(frames)) - uint64(frames) + 1
+}
 
 // NewImBuf is imb_alloc: one buffer with uninitialized pixels.
 func NewImBuf(x, y, frames int) *ImBuf {
@@ -134,7 +138,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	ib := &ImBuf{
 		X: x, Y: y, Frames: frames,
 		SrcX: x, SrcY: y,
-		Key:          newImBufKey(),
+		Key:          newImBufKeys(frames),
 		PixmapFormat: gpu.PixmapARGB,
 		Rect:         make([]uint32, x*y*frames),
 	}
@@ -176,7 +180,7 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 // Rekey is imb_rekey: the pixels changed in place.
 func (ib *ImBuf) Rekey() {
 	if ib != nil {
-		ib.Key = newImBufKey()
+		ib.Key = newImBufKeys(ib.Frames)
 	}
 }
 
@@ -263,7 +267,11 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	if px == nil {
 		return nil
 	}
-	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: ib.Key, Format: ib.PixmapFormat, Stream: ib.Stream}
+	key := uint64(0) // keep the volatile contract for a zero key
+	if ib.Key != 0 {
+		key = ib.Key + uint64(frame)
+	}
+	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: key, Format: ib.PixmapFormat, Stream: ib.Stream}
 }
 
 // Premultiply is imb_premultiply_rgba.

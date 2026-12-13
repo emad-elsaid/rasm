@@ -112,10 +112,6 @@ type Window struct {
 	dmaInfo       string
 	vkInfo        string
 
-	lastN     int
-	lastRects [maxRects][4]int
-	lastFull  bool
-
 	timers        [maxTimers]windowTimer
 	nextTimer     int
 	nextHostTimer int

@@ -67,6 +67,18 @@ func TestImeTextareaDeleteSurrounding(t *testing.T) {
 	require.Equal(t, 2, TextareaCaret(n))
 }
 
+func TestImeTextareaDeleteSurroundingIgnoresSelection(t *testing.T) {
+	ctx, n, _ := imeRig(t, "abcdef")
+	ctx.FocusNode(n)
+	TextareaSetCaret(n, 3)
+	tData := taData(n)
+	tData.anchor = 1 // selects "bc"
+	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+	require.Equal(t, "aef", TextareaText(n))
+	require.Equal(t, 1, TextareaCaret(n))
+	require.Equal(t, -1, tData.anchor)
+}
+
 func TestImeTextareaCommitOnEndEdit(t *testing.T) {
 	ctx, n, _ := imeRig(t, "hi")
 	ctx.FocusNode(n)

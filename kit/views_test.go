@@ -227,6 +227,20 @@ func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
 	require.NotContains(t, contexts, ctx)
 }
 
+func TestContextFreeClearsVacatedSlot(t *testing.T) {
+	contextsMu.Lock()
+	before := len(contexts)
+	contextsMu.Unlock()
+
+	ctx := NewContext(NewColumn())
+	ctx.Free()
+
+	contextsMu.Lock()
+	defer contextsMu.Unlock()
+	require.Equal(t, before, len(contexts))
+	require.Nil(t, contexts[:cap(contexts)][before], "the freed context must not stay reachable")
+}
+
 func TestViewEventPayloadIsZero(t *testing.T) {
 	root := NewColumn()
 	ctx := NewContext(root)

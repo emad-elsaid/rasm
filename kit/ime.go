@@ -211,6 +211,7 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	a, b := imeRuneRange(te.Text, te.Caret, before, after)
 	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
 	na := utf8.RuneCountInString(te.Text[te.Caret:b])
+	te.Anchor = -1 // surrounding deletion ignores the selection
 	for i := 0; i < nb; i++ {
 		ctx.Key("", "BackSpace", 0)
 	}
@@ -258,7 +259,9 @@ func (ctx *Context) ImeState(state *ImeState) int {
 			s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
 		}
 	}
-	changed := s.Enabled != ctx.ime.enabled || s.Restart != 0 || s.X != ctx.ime.x || s.Y != ctx.ime.y
+	changed := s.Enabled != ctx.ime.enabled || s.Restart != 0 || s.X != ctx.ime.x || s.Y != ctx.ime.y ||
+		s.CaretX != ctx.ime.caretX || s.CaretY != ctx.ime.caretY ||
+		s.CaretW != ctx.ime.caretW || s.CaretH != ctx.ime.caretH
 	if c != nil {
 		ctx.ime.node = f
 	} else {
@@ -266,13 +269,17 @@ func (ctx *Context) ImeState(state *ImeState) int {
 	}
 	ctx.ime.enabled = s.Enabled
 	ctx.ime.x, ctx.ime.y = s.X, s.Y
+	ctx.ime.caretX, ctx.ime.caretY = s.CaretX, s.CaretY
+	ctx.ime.caretW, ctx.ime.caretH = s.CaretW, s.CaretH
 	*state = s
 	return Btoi(changed)
 }
 
 // imeCtxState is the C Context's ime struct: what ImeState last reported.
 type imeCtxState struct {
-	node    *Node
-	enabled int
-	x, y    int
+	node           *Node
+	enabled        int
+	x, y           int
+	caretX, caretY int
+	caretW, caretH int
 }

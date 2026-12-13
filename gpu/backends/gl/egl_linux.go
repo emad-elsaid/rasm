@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -115,6 +116,7 @@ func newEGLState(nativeDisplay uintptr, visual uint32) (*eglState, error) {
 		e.destroy()
 		return nil, err
 	}
+	retainDisplay(e.display)
 	if err := e.makeCurrent(); err != nil {
 		e.destroy()
 		return nil, err
@@ -312,6 +314,54 @@ func (e *eglState) initializeDisplay(d uintptr) error {
 	return nil
 }
 
+// EGL displays are shared by handle; terminate only the last user.
+var (
+	eglDisplaysMu sync.Mutex
+	eglDisplays   = map[uintptr]int{}
+)
+
+func retainDisplay(d uintptr) {
+	if d == 0 {
+		return
+	}
+	eglDisplaysMu.Lock()
+	eglDisplays[d]++
+	eglDisplaysMu.Unlock()
+}
+
+func releaseDisplay(d uintptr) bool {
+	eglDisplaysMu.Lock()
+	defer eglDisplaysMu.Unlock()
+	if eglDisplays[d] > 1 {
+		eglDisplays[d]--
+		return false
+	}
+	delete(eglDisplays, d)
+	return true
+}
+
+// bindCurrent makes this state's context and surface current again after
+// another backend on the same thread took them.
+func (e *eglState) bindCurrent() error {
+	if e.api.makeCurrent == nil || e.display == 0 || e.context == 0 {
+		return ErrContextLost
+	}
+	surf := e.surface
+	if e.winSurface != 0 {
+		surf = e.winSurface
+	}
+	if surf == 0 { // surfaceless context: no draw surface to rebind
+		if e.api.makeCurrent(e.display, 0, 0, e.context) != 0 {
+			return nil
+		}
+		return fmt.Errorf("%w: eglMakeCurrent", ErrContextLost)
+	}
+	if e.api.makeCurrent(e.display, surf, surf, e.context) == 0 {
+		return fmt.Errorf("%w: eglMakeCurrent", ErrContextLost)
+	}
+	return nil
+}
+
 // makeCurrent binds a GLES2 context, with a 1x1 pbuffer fallback.
 func (e *eglState) makeCurrent() error {
 	if e.api.bindAPI(eglOpenGLESAPI) == 0 {
@@ -482,7 +532,7 @@ func (e *eglState) destroy() {
 	if e.context != 0 && e.api.destroyContext != nil {
 		e.api.destroyContext(e.display, e.context)
 	}
-	if e.display != 0 && e.api.terminate != nil {
+	if e.display != 0 && releaseDisplay(e.display) && e.api.terminate != nil {
 		e.api.terminate(e.display)
 	}
 	if e.api.releaseThread != nil {

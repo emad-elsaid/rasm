@@ -27,14 +27,16 @@ func clearRect(canvas []uint32, w int, x, y, rw, rh int) {
 	}
 }
 
-func gifInfo(d []byte) (w, h, frames, loops int, ok bool) {
+// gifInfo scans the header and frame descriptors without decoding pixels.
+// pixels is the sum of every frame's declared area.
+func gifInfo(d []byte) (w, h, frames, loops int, pixels int64, ok bool) {
 	if len(d) < 13 || !isGIF(d) {
-		return 0, 0, 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	w = int(binary.LittleEndian.Uint16(d[6:8]))
 	h = int(binary.LittleEndian.Uint16(d[8:10]))
 	if w <= 0 || h <= 0 {
-		return 0, 0, 0, 0, false
+		return 0, 0, 0, 0, 0, false
 	}
 	p := 13
 	if d[10]&0x80 != 0 {
@@ -43,11 +45,11 @@ func gifInfo(d []byte) (w, h, frames, loops int, ok bool) {
 	for p < len(d) {
 		switch d[p] {
 		case 0x3B:
-			return w, h, frames, loops, frames > 0
+			return w, h, frames, loops, pixels, frames > 0
 		case 0x21:
 			p++
 			if p >= len(d) {
-				return 0, 0, 0, 0, false
+				return 0, 0, 0, 0, 0, false
 			}
 			label := d[p]
 			p++
@@ -59,7 +61,7 @@ func gifInfo(d []byte) (w, h, frames, loops int, ok bool) {
 					break
 				}
 				if p+n > len(d) {
-					return 0, 0, 0, 0, false
+					return 0, 0, 0, 0, 0, false
 				}
 				block := d[p : p+n]
 				if first == nil && label == 0xFF {
@@ -71,16 +73,22 @@ func gifInfo(d []byte) (w, h, frames, loops int, ok bool) {
 			}
 		case 0x2C:
 			if p+10 > len(d) {
-				return 0, 0, 0, 0, false
+				return 0, 0, 0, 0, 0, false
+			}
+			fw := int(binary.LittleEndian.Uint16(d[p+5 : p+7]))
+			fh := int(binary.LittleEndian.Uint16(d[p+7 : p+9]))
+			if fw <= 0 || fh <= 0 {
+				return 0, 0, 0, 0, 0, false
 			}
 			frames++
+			pixels += int64(fw) * int64(fh)
 			packed := d[p+9]
 			p += 10
 			if packed&0x80 != 0 {
 				p += 3 * (1 << ((packed & 7) + 1))
 			}
 			if p >= len(d) {
-				return 0, 0, 0, 0, false
+				return 0, 0, 0, 0, 0, false
 			}
 			p++ // LZW minimum code size
 			for p < len(d) {
@@ -91,14 +99,14 @@ func gifInfo(d []byte) (w, h, frames, loops int, ok bool) {
 				}
 				p += n
 				if p > len(d) {
-					return 0, 0, 0, 0, false
+					return 0, 0, 0, 0, 0, false
 				}
 			}
 		default:
-			return 0, 0, 0, 0, false
+			return 0, 0, 0, 0, 0, false
 		}
 	}
-	return w, h, frames, loops, frames > 0
+	return w, h, frames, loops, pixels, frames > 0
 }
 
 func animDelay(ms int) int {
@@ -109,12 +117,12 @@ func animDelay(ms int) int {
 }
 
 func decodeGIF(data []byte) *ImBuf {
-	w, h, _, _, ok := gifInfo(data)
-	if !ok {
+	w, h, frames, _, pixels, ok := gifInfo(data)
+	if !ok || !animBudgetOK(frames, pixels, w, h) {
 		return nil
 	}
 	g, err := gif.DecodeAll(bytes.NewReader(data))
-	if err != nil || len(g.Image) == 0 {
+	if err != nil || len(g.Image) == 0 || len(g.Image) > animMaxFrames(w, h) {
 		return nil
 	}
 	loops := g.LoopCount
@@ -128,16 +136,6 @@ func decodeGIF(data []byte) *ImBuf {
 		}
 	default: // Wuffs reports the Netscape count N (0 < N <= 65535) as N+1
 		loops++
-	}
-	maxFrames := animMaxFrames(w, h)
-	if len(g.Image) > maxFrames {
-		g.Image = g.Image[:maxFrames]
-		if len(g.Delay) > maxFrames {
-			g.Delay = g.Delay[:maxFrames]
-		}
-		if len(g.Disposal) > maxFrames {
-			g.Disposal = g.Disposal[:maxFrames]
-		}
 	}
 	ib, canvas := newAnimBuf(w, h, len(g.Image), loops)
 	if ib == nil {
@@ -341,6 +339,18 @@ func webpFrameStill(fr webpFrame) []byte {
 
 func animMaxFrames(w, h int) int { return max(1, (1<<25)/(w*h)) }
 
+// animMaxFrameCount bounds per-frame bookkeeping when the canvas is tiny.
+const animMaxFrameCount = 1 << 14
+
+// animBudgetOK bounds a decoder before it allocates frame pixels. pixels is
+// the sum of the frames' declared areas.
+func animBudgetOK(frames int, pixels int64, w, h int) bool {
+	if frames <= 0 || frames > animMaxFrames(w, h) || frames > animMaxFrameCount {
+		return false
+	}
+	return pixels <= ImBufMaxPixels
+}
+
 func newAnimBuf(w, h, frames, loops int) (*ImBuf, []uint32) {
 	ib := NewImBuf(w, h, frames)
 	if ib == nil {
@@ -359,9 +369,12 @@ func decodeWebPAnim(data []byte) *ImBuf {
 	if len(frames) == 0 {
 		return nil
 	}
-	maxFrames := animMaxFrames(w, h)
-	if len(frames) > maxFrames {
-		frames = frames[:maxFrames]
+	var pixels int64
+	for _, fr := range frames {
+		pixels += int64(fr.w) * int64(fr.h)
+	}
+	if !animBudgetOK(len(frames), pixels, w, h) {
+		return nil
 	}
 	ib, canvas := newAnimBuf(w, h, len(frames), loops)
 	if ib == nil {

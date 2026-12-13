@@ -46,6 +46,8 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | kit, kit/widgets/*, kit/host and ui |
 | `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | widget classes and typed constructors | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and lower-level widget packages |
 
+**Boundary enforcement.** `boundaries_test.go` enforces the important seams above: `core`/`gpu` independence, `kit` never importing widgets, hosts or ui, `ui` never importing cmd, and components never importing the runtime. Intra-widget imports and host-to-host helper imports are intentionally permissive (the compiler prevents cycles); the table documents intended layering, not an exhaustive allowlist.
+
 **Plugin contract.** Each `kit/widgets` package owns `*kit.Class` callback tables and typed `New<Name>()` constructors that call `kit.NewNode`; no class registration. Some packages use `init` to finish callbacks or install kernel hooks. A plugin imports the kernel and lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through callbacks and context-owned services. Apps import the UI feature packages they use. Class names are metadata, never used for lookup.
 
 **Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audit/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
@@ -163,7 +165,7 @@ Historical entries 93 and 96 refer to removed `kit.NewWindow`, `kit.FileDialog` 
 
 **A. Go/C runtime** — representation only, behavior preserved.
 
-- **1** No `Free`; GC owns memory.
+- **1** No `Free` for nodes; GC owns them. A `kit.Context` must be released with `defer ctx.Free()`: it leaves the wake list and drops its tree (idempotent).
 - **2** Opaque/alpha shapes use one runtime `keep` flag, not two instantiations.
 - **3** Coverage math is float32; libm helpers round-trip via float64.
 - **4** `Pixels()` is exactly `w*h` (C exposes allocation slack).

@@ -317,14 +317,19 @@ func moveArea(tpl, dst *kit.Node) {
 	dst.Fill = tpl.Fill
 	const keep = kit.NFVisible | kit.NFEnabled | kit.NFEvents | kit.NFViewEvents
 	dst.Flags = dst.Flags&^keep | tpl.Flags&keep
-	if tpl.Ref != nil { // callbacks attached to the template follow it
+	if tpl.Ref != nil || tpl.User != nil { // template data follows the node
 		dst.SetRef(tpl.Ref)
-		dst.On = tpl.On // the typed handler lives beside Ref
+		dst.User = tpl.User
+		dst.On = tpl.On
 		tpl.SetRef(nil)
+		tpl.User = nil
 		tpl.On = nil
 	} else if tpl.On != nil { // a handler set directly, without a Ref
+		dst.User = nil
 		dst.On = tpl.On
 		tpl.On = nil
+	} else {
+		dst.User = nil // no stale facade data from an earlier template
 	}
 	for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
 		dst.Add(c)

@@ -80,12 +80,18 @@ func TestTextureExtremeGeometryNoPanic(t *testing.T) {
 func TestTextureUpdateLogsGen(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
-	id := TextureCreate(2, 2, nil, 0)
+	id := TextureCreate(4, 4, nil, 0)
 	tex := texGet(id)
 	gen := tex.gen
 	require.True(t, TextureUpdate(id, 0, 0, 1, 1, []byte{9, 9, 9, 9}, 4))
 	require.Equal(t, gen+1, tex.gen)
 	require.Equal(t, [4]int{0, 0, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
+	// x and y differ: the vertical bound must use y, not x
+	require.True(t, TextureUpdate(id, 1, 2, 1, 1, []byte{9, 9, 9, 9}, 4))
+	require.Equal(t, [4]int{1, 2, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
+	// clipped at the bottom edge
+	require.True(t, TextureUpdate(id, 3, 3, 4, 4, make([]byte, 4*4*4), 16))
+	require.Equal(t, [4]int{3, 3, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
 	TextureFree(id)
 }
 

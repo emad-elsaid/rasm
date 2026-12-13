@@ -91,6 +91,7 @@ func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
 	a, b := taRuneWindow(t.text, t.caret, before, after)
 	nb := utf8.RuneCountInString(t.text[a:t.caret])
 	na := utf8.RuneCountInString(t.text[t.caret:b])
+	t.anchor = -1 // surrounding deletion ignores the selection
 	for i := 0; i < nb; i++ {
 		ctx.Key("", "BackSpace", 0)
 	}

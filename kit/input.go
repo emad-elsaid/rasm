@@ -412,12 +412,12 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 		} else if dy < 0 {
 			e.Delta = -1
 		}
-		ctx.InInput++
-		if t.Class.CanWheel() {
-			t.Class.Wheel(t, &e)
-		}
-		ctx.InInput--
-		return 1
+		return ctx.inputEntry(func() int {
+			if t.Class.CanWheel() {
+				t.Class.Wheel(t, &e)
+			}
+			return 1
+		})
 	}
 	r := 0
 	if dy != 0 {

@@ -44,6 +44,7 @@ type texUpdate struct {
 
 const texLog = 32
 
+// texture registry: process-wide, confined to the render/present goroutine
 var (
 	texSlots   []*texture
 	texSerial  []uint16
@@ -170,7 +171,7 @@ func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
 	}
 	texCopy(t, x, y, w, h, rgba, pitch)
 	x0, y0 := max(x, 0), max(y, 0)
-	x1, y1 := min(x+w, t.w), min(x+h, t.h)
+	x1, y1 := min(x+w, t.w), min(y+h, t.h)
 	t.gen++
 	k := t.nlog % texLog
 	t.nlog++

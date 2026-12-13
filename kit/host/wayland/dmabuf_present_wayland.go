@@ -341,7 +341,9 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 		return
 	}
 	_ = win.surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
-	win.lastFull, win.lastN = true, 0
+	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
+		win.bufs[i].missFull, win.bufs[i].missN = true, 0
+	}
 	s.busy[i], s.last = true, i
 	win.mu.Lock()
 	win.lastBuf = i

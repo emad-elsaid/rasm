@@ -567,3 +567,43 @@ func TestOversizedImageIsSkipped(t *testing.T) {
 	require.Equal(t, -1, back.imageSlot(img, 0))
 	require.NoError(t, back.err)
 }
+
+func TestTwoBackendsRebindContext(t *testing.T) {
+	const w, h = 8, 8
+	a, err := NewWithConfig(Config{Width: w, Height: h})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer a.Close()
+	b, err := NewWithConfig(Config{Width: w, Height: h})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer b.Close()
+
+	clearTo := func(s *gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
+	red, green := [4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1}
+
+	// b is current when a's frame ends: a must rebind before replaying.
+	a.Sink().BeginFrame(w, h)
+	clearTo(a.Sink(), red)
+	a.Sink().EndFrame()
+	aPix := make([]uint32, w*h)
+	require.NoError(t, a.ReadFrame(aPix))
+	require.Equal(t, uint32(0x00FF0000), aPix[0], "a keeps its own red frame")
+
+	b.Sink().BeginFrame(w, h)
+	clearTo(b.Sink(), green)
+	b.Sink().EndFrame()
+	bPix := make([]uint32, w*h)
+	require.NoError(t, b.ReadFrame(bPix))
+	require.Equal(t, uint32(0x0000FF00), bPix[0], "b keeps its own green frame")
+
+	// closing a while b is current must not delete b's equally-named objects.
+	a.Close()
+	b.Sink().BeginFrame(w, h)
+	clearTo(b.Sink(), green)
+	b.Sink().EndFrame()
+	require.NoError(t, b.ReadFrame(bPix))
+	require.Equal(t, uint32(0x0000FF00), bPix[0], "b survives a's teardown")
+}
