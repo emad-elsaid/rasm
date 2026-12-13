@@ -27,10 +27,11 @@ export default defineConfig({
           items: [
             { text: 'What is bui-go?', link: '/guide/introduction' },
             { text: 'Installation', link: '/guide/installation' },
+            { text: 'First App: To-do', link: '/guide/first-app' },
             { text: 'Quick Start', link: '/guide/quick-start' },
-            { text: 'Showcase', link: '/guide/showcase' },
+            { text: 'How the Pieces Fit', link: '/guide/how-it-fits' },
             { text: 'Visual Tour', link: '/guide/tour' },
-            { text: 'Mental Model', link: '/guide/mental-model' },
+            { text: 'Showcase', link: '/guide/showcase' },
           ],
         },
         {
@@ -60,7 +61,7 @@ export default defineConfig({
             { text: 'Raw kit and gpu', link: '/guide/raw-kit' },
             { text: 'Hosts', link: '/guide/hosts' },
             { text: 'Renderers', link: '/guide/renderers' },
-            { text: 'Architecture', link: '/guide/architecture' },
+            { text: 'Architecture (Contributors)', link: '/guide/architecture' },
             { text: 'Widget Plugins', link: '/guide/plugins' },
             { text: 'Examples Tour', link: '/guide/examples' },
             { text: 'Porting Notes', link: '/guide/porting' },

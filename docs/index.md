@@ -7,14 +7,14 @@ hero:
   tagline: A faithful, no-cgo port of BUI — Blender's widget tree, layout rules, input handling and drawing, decoupled from Blender.
   actions:
     - theme: brand
-      text: Get Started
-      link: /guide/introduction
+      text: Build Your First App
+      link: /guide/first-app
     - theme: alt
       text: Live Showcase
       link: /guide/showcase
     - theme: alt
-      text: Visual Tour
-      link: /guide/tour
+      text: Get Started
+      link: /guide/introduction
     - theme: alt
       text: See Examples
       link: /guide/examples

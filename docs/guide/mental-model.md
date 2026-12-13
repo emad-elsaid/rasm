@@ -120,6 +120,8 @@ go func() { ctxB.Render(rB, w, h, true) }()
 
 ## Next
 
+- [Build a to-do app](/guide/first-app)
+- [How the pieces fit](/guide/how-it-fits)
 - [Layout](/guide/layout)
 - [Events and State](/guide/events)
 - [Raw kit and gpu](/guide/raw-kit)

@@ -42,8 +42,9 @@ feature packages such as `ui/widgets` explicitly for their constructors.
 The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
 events, data views, node editor, screens, theming and testing.
 
-New to the library? Start with the **Visual Tour**: one label, then one new
-concept per step, every step with its source and interactive canvas.
+New to the library? Follow the [step-by-step to-do app tutorial](docs/guide/first-app.md).
+It builds a complete app and explains the tree, callbacks, state and rendering.
+Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
 
 ```bash
 cd docs

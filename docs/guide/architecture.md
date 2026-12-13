@@ -1,5 +1,9 @@
 # Architecture
 
+> **Contributor reference.** This page documents implementation boundaries and
+> extension points. To learn the library as an app developer, start with
+> [Build a to-do app](/guide/first-app) and [How the pieces fit](/guide/how-it-fits).
+
 Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
 
 The tree is layered bottom-up. Each layer is usable without the one above it.

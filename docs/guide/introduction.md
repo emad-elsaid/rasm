@@ -59,7 +59,9 @@ GPL-3.0-or-later. This is a derivative of GPL code from Blender and BUI.
 ## Next
 
 - [Installation](/guide/installation)
-- [Quick Start](/guide/quick-start)
+- [Build a to-do app](/guide/first-app): a step-by-step first application
+- [Quick Start](/guide/quick-start): the shortest working example
+- [How the pieces fit](/guide/how-it-fits)
 - [Showcase](/guide/showcase): every component family, live in your browser
 - [Visual Tour](/guide/tour)
 - [Mental Model](/guide/mental-model)

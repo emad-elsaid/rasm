@@ -90,6 +90,8 @@ for the lower-level version.
 
 ## Next
 
+- [Build a to-do app](/guide/first-app) — the step-by-step learning path
+- [How the pieces fit](/guide/how-it-fits)
 - [Mental Model](/guide/mental-model)
 - [Layout](/guide/layout)
 - [Widgets](/guide/widgets)
