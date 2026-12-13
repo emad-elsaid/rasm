@@ -190,20 +190,6 @@ func (h *hostState) dmabufMainDevice() (uint64, bool) {
 	return h.dmabuf.feedback.mainDevice()
 }
 
-// getSurfaceFeedback is zwp_linux_dmabuf_v1.get_surface_feedback (v4).
-func (d *dmabufGlobal) getSurfaceFeedback(surface *wl.Surface) (*dmabufFeedback, error) {
-	if d.version < 4 {
-		return nil, errors.New("wayland: linux-dmabuf feedback needs version 4")
-	}
-	fb := newDmabufFeedback(d.h)
-	d.Context().Register(fb)
-	if err := writeIDs(d, 3, fb.ID(), surface.ID()); err != nil {
-		d.Context().Unregister(fb)
-		return nil, err
-	}
-	return fb, nil
-}
-
 func encodeDmabufCreateParams(dmabufID, paramsID uint32) []byte {
 	return encode(dmabufID, 1, paramsID)
 }

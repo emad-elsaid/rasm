@@ -195,7 +195,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	bind("glReadPixels", &g.readPixels)
 	bind("glFlush", &g.flush)
 	if len(missing) > 0 {
-		purego.Dlclose(lib)
+		_ = purego.Dlclose(lib)
 		return nil, fmt.Errorf("%w: missing %v", ErrNoGL, missing)
 	}
 	g.pixelStorei(glUnpackAlignment, 1)
@@ -205,7 +205,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 
 func (g *glAPI) close() {
 	if g.lib != 0 {
-		purego.Dlclose(g.lib)
+		_ = purego.Dlclose(g.lib)
 		g.lib = 0
 	}
 }

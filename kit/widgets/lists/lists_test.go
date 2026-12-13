@@ -14,7 +14,7 @@ import (
 
 func listRig(t *testing.T, class string, items []string, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	n := newByName(class)
@@ -412,7 +412,7 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 }
 
 func TestTreeRowIconCallback(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 160)
@@ -449,7 +449,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 }
 
 func TestTreeDrawTriangleAndGuides(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 160)
@@ -493,7 +493,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 }
 
 func TestTreeCollapseHidesGuides(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 120)
@@ -637,7 +637,7 @@ func TestGridScrollWheelAndStep(t *testing.T) {
 }
 
 func TestListDrawSelectedAndHoverPixels(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 140)
@@ -667,7 +667,7 @@ func TestListDrawSelectedAndHoverPixels(t *testing.T) {
 }
 
 func TestListDrawTextInk(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 120)
@@ -690,7 +690,7 @@ func TestListDrawTextInk(t *testing.T) {
 }
 
 func TestGridDrawSelectedAndColorPixels(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 200)

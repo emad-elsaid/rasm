@@ -496,17 +496,13 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
 		rw, rh := rd.childReq(c)
 		st := g.Sticky
-		ww := rw
+		ww := min(rw, cw)
 		if st&AnchorW != 0 && st&AnchorE != 0 {
 			ww = cw
-		} else {
-			ww = min(rw, cw)
 		}
-		hh := rh
+		hh := min(rh, ch)
 		if st&AnchorN != 0 && st&AnchorS != 0 {
 			hh = ch
-		} else {
-			hh = min(rh, ch)
 		}
 		Arrange(c, cx+anchorOff(st, cw-ww, AnchorW, AnchorE),
 			cy+anchorOff(st, ch-hh, AnchorN, AnchorS), ww, hh, rd)

@@ -164,13 +164,13 @@ func (d *demo) buttonsPage() *kit.Node {
 		drow(
 			uiwidgets.Button("+1", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
 				cur := 0
-				fmt.Sscanf(counter.Text, "%d", &cur)
+				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+1))
 				add(1)()
 			}}),
 			uiwidgets.Button("+10", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
 				cur := 0
-				fmt.Sscanf(counter.Text, "%d", &cur)
+				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+10))
 				add(10)()
 			}}),

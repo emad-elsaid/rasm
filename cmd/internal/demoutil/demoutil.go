@@ -85,7 +85,7 @@ func DumpRaster(r *gpu.Raster, path string) error {
 		return err
 	}
 	if err := png.Encode(f, r.Image()); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

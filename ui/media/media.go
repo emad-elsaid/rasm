@@ -8,7 +8,7 @@ package media
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/media"
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // fitNames is the upstream object-fit strings to kit's BK_FIT_*.
@@ -38,7 +38,7 @@ func fitName(index int) string {
 
 // ImageOpts is Image.
 type ImageOpts struct {
-	Opts
+	core.Opts
 	Fit   string // fill, contain (default), cover, none, scale-down
 	Frame *int   // nil plays animations; n holds frame n
 }
@@ -47,7 +47,7 @@ type ImageOpts struct {
 // drawn size and keeps animated files moving.
 func Image(src string, o ImageOpts) *kit.Node {
 	n := media.NewImage()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	kit.SetNodeImageSource(n, src, fitIndex(o.Fit))
 	SetImageFrame(n, o.Frame)
 	return n
@@ -105,7 +105,7 @@ type videoMeta struct {
 
 // VideoOpts is Video.
 type VideoOpts struct {
-	Opts
+	core.Opts
 	Autoplay     *bool // nil plays, upstream's default
 	Loop         bool
 	Muted        bool
@@ -122,7 +122,7 @@ type VideoOpts struct {
 // so the player reports kit.VideoError and draws no frames.
 func Video(src string, o VideoOpts) *kit.Node {
 	n := media.NewVideo()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	volume := 1.0
 	if o.Volume != nil {
 		volume = *o.Volume

@@ -631,14 +631,11 @@ func (s *exprParseState) nextToken() bool {
 	// number fields ("05" is 5)
 	if asciiDigit(c) || (c == '.' && asciiDigit(s.peek(1))) {
 		s.tokenbuf.Reset()
-		isFloat := false
-		_ = isFloat
 		for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
 			s.tokenbuf.WriteByte(s.expr[s.cur])
 			s.cur++
 		}
 		if s.cur < len(s.expr) && s.expr[s.cur] == '.' {
-			isFloat = true
 			s.tokenbuf.WriteByte('.')
 			s.cur++
 			for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
@@ -647,14 +644,13 @@ func (s *exprParseState) nextToken() bool {
 			}
 		}
 		if s.cur < len(s.expr) && (s.expr[s.cur] == 'e' || s.expr[s.cur] == 'E') {
-			isFloat = true
 			s.tokenbuf.WriteByte(s.expr[s.cur])
 			s.cur++
 			if s.cur < len(s.expr) && (s.expr[s.cur] == '+' || s.expr[s.cur] == '-') {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
-			if !(s.cur < len(s.expr) && asciiDigit(s.expr[s.cur])) {
+			if s.cur >= len(s.expr) || !asciiDigit(s.expr[s.cur]) {
 				return false
 			}
 			for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
@@ -756,7 +752,7 @@ func (s *exprParseState) atom() bool {
 	case '+':
 		return s.nextToken() && s.unary()
 	case '-':
-		if !(s.nextToken() && s.unary()) {
+		if !s.nextToken() || !s.unary() {
 			return false
 		}
 		return s.addFunc(&negateDef)
@@ -831,7 +827,7 @@ func (s *exprParseState) unary() bool {
 		return false
 	}
 	if s.token == tokenPow || s.token == '^' {
-		if !(s.nextToken() && s.unary()) {
+		if !s.nextToken() || !s.unary() {
 			return false
 		}
 		return s.addFunc(&powDef)
@@ -846,28 +842,28 @@ func (s *exprParseState) mul() bool {
 	for {
 		switch s.token {
 		case '*':
-			if !(s.nextToken() && s.unary()) {
+			if !s.nextToken() || !s.unary() {
 				return false
 			}
 			if !s.addFunc(&mulDef) {
 				return false
 			}
 		case '/':
-			if !(s.nextToken() && s.unary()) {
+			if !s.nextToken() || !s.unary() {
 				return false
 			}
 			if !s.addFunc(&divDef) {
 				return false
 			}
 		case tokenFloorDiv:
-			if !(s.nextToken() && s.unary()) {
+			if !s.nextToken() || !s.unary() {
 				return false
 			}
 			if !s.addFunc(&floorDivDef) {
 				return false
 			}
 		case '%':
-			if !(s.nextToken() && s.unary()) {
+			if !s.nextToken() || !s.unary() {
 				return false
 			}
 			if !s.addFunc(&modDef) {
@@ -886,14 +882,14 @@ func (s *exprParseState) add() bool {
 	for {
 		switch s.token {
 		case '+':
-			if !(s.nextToken() && s.mul()) {
+			if !s.nextToken() || !s.mul() {
 				return false
 			}
 			if !s.addFunc(&addDef) {
 				return false
 			}
 		case '-':
-			if !(s.nextToken() && s.mul()) {
+			if !s.nextToken() || !s.mul() {
 				return false
 			}
 			if !s.addFunc(&subDef) {
@@ -916,7 +912,7 @@ func (s *exprParseState) cmpChain(curFunc exprFunc) bool {
 		s.addOp(opCmpChain, -1).fn = curFunc
 		s.lastJmp = len(s.ops)
 		jump := s.lastJmp
-		if !(s.nextToken() && s.add()) {
+		if !s.nextToken() || !s.add() {
 			return false
 		}
 		if !s.cmpChain(nextFunc) {
@@ -935,7 +931,7 @@ func (s *exprParseState) cmp() bool {
 	}
 	f := cmpFunc(s.token)
 	if f != nil {
-		if !(s.nextToken() && s.add()) {
+		if !s.nextToken() || !s.add() {
 			return false
 		}
 		return s.cmpChain(f)
@@ -950,7 +946,7 @@ func (s *exprParseState) not() bool {
 	}
 	defer func() { s.depth-- }()
 	if s.token == tokenNOT {
-		if !(s.nextToken() && s.not()) {
+		if !s.nextToken() || !s.not() {
 			return false
 		}
 		return s.addFunc(&notDef)
@@ -964,7 +960,7 @@ func (s *exprParseState) and() bool {
 	}
 	if s.token == tokenAND {
 		jump := s.addJump(opJmpAnd)
-		if !(s.nextToken() && s.and()) {
+		if !s.nextToken() || !s.and() {
 			return false
 		}
 		s.setJump(jump)
@@ -978,7 +974,7 @@ func (s *exprParseState) or() bool {
 	}
 	if s.token == tokenOR {
 		jump := s.addJump(opJmpOr)
-		if !(s.nextToken() && s.or()) {
+		if !s.nextToken() || !s.or() {
 			return false
 		}
 		s.setJump(jump)

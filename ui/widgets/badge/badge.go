@@ -36,7 +36,7 @@ type Opts struct {
 // Badge is a compact status pill. Its text is the visible label.
 func Badge(text string, o Opts) *kit.Node {
 	n := kit.NewNode(badgeClass)
-	o.Opts.Apply(n)
+	o.Apply(n)
 	n.SetText(text)
 	if o.Color != nil {
 		n.SetBG([4]float32(*o.Color))

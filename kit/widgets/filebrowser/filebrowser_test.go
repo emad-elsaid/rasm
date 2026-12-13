@@ -361,7 +361,7 @@ func TestFBPlacesBookmarks(t *testing.T) {
 		g := &fileBrowser{bookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
 		fbPlaceAdd(g, FBCatBookmarks, alpha, "", "BOOKMARKS", false)
 		fbAddRecent(g, beta)
-		fbWriteBookmarks(g)
+		require.NoError(t, fbWriteBookmarks(g))
 
 		data, err := os.ReadFile(g.bookmarksPath)
 		require.NoError(t, err)
@@ -371,7 +371,7 @@ func TestFBPlacesBookmarks(t *testing.T) {
 		require.Contains(t, text, beta)
 
 		h := &fileBrowser{bookmarksPath: g.bookmarksPath}
-		fbReadBookmarks(h)
+		require.NoError(t, fbReadBookmarks(h))
 		require.Equal(t, alpha+"/", h.places[FBCatBookmarks][0].Path)
 		require.Equal(t, beta+"/", h.places[FBCatRecent][0].Path)
 	})
@@ -381,7 +381,7 @@ func TestFBPlacesBookmarks(t *testing.T) {
 		content := "[Bookmarks]\n!#!My label\n" + filepath.Join(dir, "gone") + "\n" + alpha + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
 		g := &fileBrowser{bookmarksPath: path}
-		fbReadBookmarks(g)
+		require.NoError(t, fbReadBookmarks(g))
 		require.Len(t, g.places[FBCatBookmarks], 1)
 		require.Equal(t, alpha+"/", g.places[FBCatBookmarks][0].Path)
 	})

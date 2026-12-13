@@ -162,28 +162,6 @@ func motionFloats(v any) ([]float32, bool) {
 	return out, true
 }
 
-// motionStrings reads a []string or []any of strings.
-func motionStrings(v any) ([]string, bool) {
-	var list []any
-	switch x := v.(type) {
-	case []string:
-		return append([]string(nil), x...), true
-	case []any:
-		list = x
-	default:
-		return nil, false
-	}
-	out := make([]string, len(list))
-	for i := range list {
-		s, ok := list[i].(string)
-		if !ok {
-			return nil, false
-		}
-		out[i] = s
-	}
-	return out, true
-}
-
 // motionScalar reads a number or a numeric CSS string with its unit and relative op.
 func motionScalar(v any) (scalar, bool) {
 	if x, ok := v.(string); ok {

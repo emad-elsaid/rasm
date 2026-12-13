@@ -369,25 +369,6 @@ func screenGeomEdgeAlignedMerge(screenNode *kit.Node, edge *scrEdge) {
 	vertsFlagClear(screen)
 }
 
-// screenRemoveDoubleScrverts is screen_remove_double_scrverts.
-func screenRemoveDoubleScrverts(screenNode *kit.Node) {
-	screen := screenDataOf(screenNode)
-	for _, verg := range screen.verts {
-		if verg.newv != nil {
-			continue
-		}
-		for _, v1 := range screen.verts {
-			if v1.id <= verg.id {
-				continue
-			}
-			if v1.newv == nil && v1.x == verg.x && v1.y == verg.y {
-				v1.newv = verg
-			}
-		}
-	}
-	vertsReplaceNewv(screenNode)
-}
-
 // screenRemoveDoubleScredges is screen_remove_double_scredges.
 func screenRemoveDoubleScredges(screen *screenData) {
 	seen := make(map[[2]int]bool, len(screen.edges))

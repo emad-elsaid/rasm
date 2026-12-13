@@ -339,9 +339,6 @@ func webpFrameStill(fr webpFrame) []byte {
 
 func animMaxFrames(w, h int) int { return max(1, (1<<25)/(w*h)) }
 
-// animMaxFrameCount bounds per-frame bookkeeping when the canvas is tiny.
-const animMaxFrameCount = 1 << 14
-
 // animMaxDecodedBytes bounds everything one animation decode may hold: the
 // composited canvas of every frame plus the decoder's own frame images, at
 // 4 bytes per pixel each.

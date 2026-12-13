@@ -9,8 +9,8 @@ package templates
 import (
 	"slices"
 
-	. "github.com/emad-elsaid/bui-go/ui/core"
-	. "github.com/emad-elsaid/bui-go/ui/widgets"
+	core "github.com/emad-elsaid/bui-go/ui/core"
+	widgets "github.com/emad-elsaid/bui-go/ui/widgets"
 
 	"fmt"
 
@@ -22,7 +22,7 @@ import (
 
 // IDSelectorOpts is IDSelector.
 type IDSelectorOpts struct {
-	StackOpts
+	core.StackOpts
 	Icon     string // data-block icon; empty keeps no icon
 	FakeUser bool
 	OnChange func(name string)
@@ -40,28 +40,28 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 		icons[i] = icon
 	}
 
-	browse := Dropdown("", items, value, DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Opts: Opts{Fixed: true, Desc: "Browse data-blocks"}, Icons: icons},
+	browse := widgets.Dropdown("", items, value, widgets.DropdownOpts{
+		ChoiceOpts: widgets.ChoiceOpts{Opts: core.Opts{Fixed: true, Desc: "Browse data-blocks"}, Icons: icons},
 		IconOnly:   true,
 	})
-	name := TextField("", value, TextOpts{Opts: Opts{Weight: 6, Desc: "Data-block name"}})
-	fake := Toggle("", o.FakeUser, CheckOpts{
-		Opts:   Opts{Fixed: true, Desc: "Save this data-block even if it has no users"},
+	name := widgets.TextField("", value, widgets.TextOpts{Opts: core.Opts{Weight: 6, Desc: "Data-block name"}})
+	fake := widgets.Toggle("", o.FakeUser, widgets.CheckOpts{
+		Opts:   core.Opts{Fixed: true, Desc: "Save this data-block even if it has no users"},
 		Icon:   "FAKE_USER_OFF",
 		IconOn: "FAKE_USER_ON",
 	})
-	dup := IconButton("DUPLICATE", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Duplicate the data-block"}, Emboss: true,
+	dup := widgets.IconButton("DUPLICATE", widgets.IconButtonOpts{
+		Opts: core.Opts{Fixed: true, Desc: "Duplicate the data-block"}, Emboss: true,
 	})
-	unlink := IconButton("X", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Unlink the data-block"}, Emboss: true,
+	unlink := widgets.IconButton("X", widgets.IconButtonOpts{
+		Opts: core.Opts{Fixed: true, Desc: "Unlink the data-block"}, Emboss: true,
 	})
 
 	stack := o.StackOpts
 	stack.Align = true
-	root := RowWith(stack, browse, name, fake, dup, unlink)
+	root := core.RowWith(stack, browse, name, fake, dup, unlink)
 
-	On(root, Handlers{Change: func(n *kit.Node) {
+	core.On(root, core.Handlers{Change: func(n *kit.Node) {
 		if o.OnChange != nil {
 			o.OnChange(IDSelectorValue(n))
 		}
@@ -71,14 +71,14 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 		idUnlink: o.OnUnlink,
 		idIcon:   icon,
 	})
-	On(browse, Handlers{Change: func(n *kit.Node) {
+	core.On(browse, core.Handlers{Change: func(n *kit.Node) {
 		setIDSelectorValue(root, idBrowseValue(n), true)
 	}})
-	On(name, Handlers{Change: func(n *kit.Node) {
+	core.On(name, core.Handlers{Change: func(n *kit.Node) {
 		idSelectorRenamed(root, n.Text)
 	}})
-	On(dup, Handlers{Click: func() { IDSelectorDuplicate(root) }})
-	On(unlink, Handlers{Click: func() { IDSelectorUnlink(root) }})
+	core.On(dup, core.Handlers{Click: func() { IDSelectorDuplicate(root) }})
+	core.On(unlink, core.Handlers{Click: func() { IDSelectorUnlink(root) }})
 	return root
 }
 
@@ -124,7 +124,7 @@ func IDSelectorFakeUser(n *kit.Node) bool {
 // SetIDSelectorFakeUser presses or releases the fake-user toggle.
 func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 	if t := idFake(n); t != nil {
-		t.SetValueInitial(OnOff(v))
+		t.SetValueInitial(core.OnOff(v))
 	}
 }
 
@@ -160,9 +160,9 @@ func IDSelectorUnlink(n *kit.Node) {
 }
 
 // idBrowse, idName and idFake find the row's controls.
-func idBrowse(n *kit.Node) *kit.Node { return FindClass(n, menus.DropdownClass()) }
-func idName(n *kit.Node) *kit.Node   { return FindClass(n, text.TextClass()) }
-func idFake(n *kit.Node) *kit.Node   { return FindClass(n, controls.ToggleClass()) }
+func idBrowse(n *kit.Node) *kit.Node { return core.FindClass(n, menus.DropdownClass()) }
+func idName(n *kit.Node) *kit.Node   { return core.FindClass(n, text.TextClass()) }
+func idFake(n *kit.Node) *kit.Node   { return core.FindClass(n, controls.ToggleClass()) }
 
 // idBrowseValue is the selected item's text, or "".
 func idBrowseValue(b *kit.Node) string {
@@ -208,7 +208,7 @@ func setIDSelectorValue(n *kit.Node, name string, notify bool) {
 		}
 	}
 	if notify {
-		if h := Callbacks(n); h.Change != nil {
+		if h := core.Callbacks(n); h.Change != nil {
 			h.Change(n)
 		}
 	}
@@ -224,14 +224,14 @@ func idSelectorRenamed(n *kit.Node, name string) {
 		setIDItems(n, items)
 		setIDSelectorValue(n, name, false)
 	}
-	if h := Callbacks(n); h.Change != nil {
+	if h := core.Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}
 }
 
 // PathFieldOpts is PathField.
 type PathFieldOpts struct {
-	StackOpts
+	core.StackOpts
 	Directory bool
 	OnBrowse  func() string // "" means the user picked nothing
 	OnChange  func(path string)
@@ -241,20 +241,20 @@ type PathFieldOpts struct {
 // picker; without it the kit's FileDialog runs (folder mode when
 // Directory), and a headless build with no window does nothing.
 func PathField(label, value string, o PathFieldOpts) *kit.Node {
-	field := TextField(label, value, TextOpts{
-		Opts: Opts{Weight: 8}, OnChange: o.OnChange,
+	field := widgets.TextField(label, value, widgets.TextOpts{
+		Opts: core.Opts{Weight: 8}, OnChange: o.OnChange,
 	})
-	button := IconButton("FILE_FOLDER", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Open the file browser"}, Emboss: true,
+	button := widgets.IconButton("FILE_FOLDER", widgets.IconButtonOpts{
+		Opts: core.Opts{Fixed: true, Desc: "Open the file browser"}, Emboss: true,
 	})
 	stack := o.StackOpts
 	stack.Align = true
-	root := RowWith(stack, field, button)
+	root := core.RowWith(stack, field, button)
 	setLeaf(root, &leafState{
 		pathDir:    o.Directory,
 		pathBrowse: o.OnBrowse,
 	})
-	On(button, Handlers{Click: func() { PathFieldBrowse(root) }})
+	core.On(button, core.Handlers{Click: func() { PathFieldBrowse(root) }})
 	return root
 }
 
@@ -311,7 +311,7 @@ func PathFieldBrowse(n *kit.Node) {
 }
 
 // pathFieldText finds the path text field.
-func pathFieldText(n *kit.Node) *kit.Node { return FindClass(n, text.TextClass()) }
+func pathFieldText(n *kit.Node) *kit.Node { return core.FindClass(n, text.TextClass()) }
 
 func setPathFieldValue(n *kit.Node, path string, notify bool) {
 	f := pathFieldText(n)

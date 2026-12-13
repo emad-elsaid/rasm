@@ -109,7 +109,7 @@ func newEGLState(nativeDisplay uintptr, visual uint32) (*eglState, error) {
 	}
 	e := &eglState{lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
 	if err := e.bind(); err != nil {
-		purego.Dlclose(lib)
+		_ = purego.Dlclose(lib)
 		return nil, err
 	}
 	if err := e.openDisplay(); err != nil {
@@ -280,7 +280,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 	var destroy func(uintptr)
 	p, err := purego.Dlsym(lib, "gbm_create_device")
 	if err != nil || p == 0 {
-		purego.Dlclose(lib)
+		_ = purego.Dlclose(lib)
 		return 0, "missing gbm_create_device"
 	}
 	purego.RegisterFunc(&create, p)
@@ -294,7 +294,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 		}
 		dev := create(int32(f.Fd()))
 		if dev == 0 {
-			f.Close()
+			_ = f.Close()
 			continue
 		}
 		e.gbmLib, e.gbmDevice, e.gbmFile, e.gbmClose = lib, dev, f, destroy
@@ -304,7 +304,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 		}
 		return d, ""
 	}
-	purego.Dlclose(lib)
+	_ = purego.Dlclose(lib)
 	return 0, "cannot open a render node"
 }
 
@@ -548,13 +548,13 @@ func (e *eglState) destroy() {
 		e.gbmClose(e.gbmDevice)
 	}
 	if e.gbmFile != nil {
-		e.gbmFile.Close()
+		_ = e.gbmFile.Close()
 	}
 	if e.gbmLib != 0 {
-		purego.Dlclose(e.gbmLib)
+		_ = purego.Dlclose(e.gbmLib)
 	}
 	if e.lib != 0 {
-		purego.Dlclose(e.lib)
+		_ = purego.Dlclose(e.lib)
 	}
 }
 

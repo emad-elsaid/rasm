@@ -749,7 +749,7 @@ func fbDrawHint(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 		return
 	}
 	onlyParent := f.nvis == 1 && fbVisEntry(f, 0).Kind == FBKindParent
-	if f.nvis > 0 && !(onlyParent && f.err != "") {
+	if f.nvis > 0 && (!onlyParent || f.err == "") {
 		return
 	}
 	t := fbTileRect(n, l, f.nvis)

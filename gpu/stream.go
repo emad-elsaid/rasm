@@ -596,18 +596,6 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	}
 }
 
-// insideRounded reports whether a cell's corners all lie inside a rounded
-// box, for the checker cells that cannot be shape-clipped by the sink.
-func insideRounded(x, y, w, h, rad float32, corners int, pts ...vec2) bool {
-	cx, cy := x+w*0.5, y+h*0.5
-	for _, p := range pts {
-		if sdWidgetBox(p[0], p[1], cx, cy, w*0.5, h*0.5, rad, corners) > 0 {
-			return false
-		}
-	}
-	return true
-}
-
 // -- polygon / gradient / color helpers -----------------------------------
 
 type polyEdge struct{ a, c vec2 }

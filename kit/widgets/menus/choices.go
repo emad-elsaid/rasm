@@ -224,7 +224,7 @@ func pickerEnumLeave(n *kit.Node) int {
 
 func pickerEnumDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.Label != "" {
-		lr := kit.R(n.X, n.Y, n.W, n.H)
+		var lr kit.Rect
 		if n.Flags&kit.NFVertical != 0 {
 			lr = kit.R(n.X, n.Y, n.W, kit.Unit())
 		} else {

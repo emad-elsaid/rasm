@@ -146,15 +146,15 @@ func (w *Window) serveSelection(rq *xproto.SelectionRequestEvent) {
 		xproto.SendEvent(w.conn, false, rq.Requestor, 0, string(notify.Bytes()))
 		return
 	}
-	switch {
-	case rq.Target == w.atoms.targets:
+	switch rq.Target {
+	case w.atoms.targets:
 		data := make([]byte, 12)
 		binary.LittleEndian.PutUint32(data[0:], uint32(w.atoms.targets))
 		binary.LittleEndian.PutUint32(data[4:], uint32(w.atoms.utf8))
 		binary.LittleEndian.PutUint32(data[8:], uint32(xproto.AtomString))
 		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, rq.Requestor, rq.Property,
 			xproto.AtomAtom, 32, 3, data)
-	case rq.Target == w.atoms.utf8 || rq.Target == xproto.AtomString:
+	case w.atoms.utf8, xproto.AtomString:
 		w.mu.Lock()
 		text, owns := w.clipText, w.ownsClip
 		w.mu.Unlock()

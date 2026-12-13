@@ -557,7 +557,7 @@ func fbSetStr(n *kit.Node, key, v string) bool {
 		}
 	case "bookmarks_file":
 		f.bookmarksPath = v
-		fbReadBookmarks(f)
+		_ = fbReadBookmarks(f)
 	default:
 		return false
 	}
@@ -857,7 +857,7 @@ func fbCaseOnlyRename(from, to string) bool {
 		hasFrom = hasFrom || e.Name() == filepath.Base(from)
 		hasTo = hasTo || e.Name() == filepath.Base(to)
 	}
-	return !(hasFrom && hasTo)
+	return !hasFrom || !hasTo
 }
 
 // fbErrReason is the OS reason of an error, without the operation and path.
@@ -1099,7 +1099,7 @@ func FileDialog(newWindow func(string, *kit.Context, int, int) (kit.HostWindow, 
 		fb.Free()
 		return nil, -1, err
 	}
-	var hostWin kit.HostWindow = win
+	hostWin := win
 	hostWin.Show()
 	for hostWin.IsOpen() && f.state == FBStateBrowsing && hostWin.Pump() != 0 {
 		if !ctx.NeedsRender() {

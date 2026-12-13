@@ -81,7 +81,7 @@ func TestWMGetLayer(t *testing.T) {
 	require.Equal(t, float64(2), layer)
 
 	// a zero-value window is still a toplevel
-	has, layer, ok = (&Window{}).WMGet("layer")
+	_, layer, ok = (&Window{}).WMGet("layer")
 	require.True(t, ok)
 	require.Equal(t, float64(-1), layer)
 }

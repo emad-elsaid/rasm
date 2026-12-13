@@ -96,7 +96,7 @@ func stalledPipe(t *testing.T) int {
 	t.Helper()
 	var fds [2]int
 	require.NoError(t, unix.Pipe(fds[:]))
-	t.Cleanup(func() { unix.Close(fds[0]) })
+	t.Cleanup(func() { _ = unix.Close(fds[0]) })
 	return fds[1]
 }
 

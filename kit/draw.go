@@ -230,18 +230,6 @@ type widgetBase struct {
 var (
 	gNumberArrowVert = [3][2]float32{
 		{-0.352077, 0.532607}, {-0.352077, -0.549313}, {0.330000, -0.008353}}
-	gScrollCircleVert = [16][2]float32{
-		{0.382684, 0.923879}, {0.000001, 1.000000}, {-0.382683, 0.923880},
-		{-0.707107, 0.707107}, {-0.923879, 0.382684}, {-1.000000, 0.000000},
-		{-0.923880, -0.382684}, {-0.707107, -0.707107}, {-0.382683, -0.923880},
-		{0.000000, -1.000000}, {0.382684, -0.923880}, {0.707107, -0.707107},
-		{0.923880, -0.382684}, {1.000000, -0.000000}, {0.923880, 0.382683},
-		{0.707107, 0.707107}}
-	gMenuArrowVert = [6][2]float32{
-		{-0.33, 0.16}, {0.33, 0.16}, {0, 0.82}, {0, -0.82}, {-0.33, -0.16}, {0.33, -0.16}}
-	gCheckmarkVert = [6][2]float32{
-		{-0.578579, 0.253369}, {-0.392773, 0.412794}, {-0.004241, -0.328551},
-		{-0.003001, 0.034320}, {1.055313, 0.864744}, {0.866408, 1.026895}}
 )
 
 func widgetInit(w *widgetBase) {
@@ -312,11 +300,6 @@ func shapePresetInitTriasEx(t *widgetTrias, rect Rect, triasize float32, where b
 func shapePresetInitNumberArrows(t *widgetTrias, rect Rect, triasize float32, where byte) {
 	t.typ = triaArrows
 	shapePresetInitTriasEx(t, rect, triasize, where, gNumberArrowVert[:])
-}
-
-func shapePresetInitScrollCircle(t *widgetTrias, rect Rect, triasize float32, where byte) {
-	t.typ = triaScroll
-	shapePresetInitTriasEx(t, rect, triasize, where, gScrollCircleVert[:])
 }
 
 func shapePresetTriasFromRectMenu(t *widgetTrias, rect Rect) {

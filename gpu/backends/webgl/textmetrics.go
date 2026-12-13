@@ -12,10 +12,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// textPad is the blank border around a string texture, in pixels, so
-// antialiasing is not clipped at the texture edge.
-const textPad = 1
-
 // defaultFamily is the CSS family when the toolkit sets none.
 const defaultFamily = "sans-serif"
 

@@ -94,7 +94,6 @@ type api struct {
 	cmdSetViewport        func(uint64, uint32, uint32, *viewport)
 	cmdSetScissor         func(uint64, uint32, uint32, *rect2D)
 	cmdClearAttachments   func(uint64, uint32, *clearAttachment, uint32, *clearRect)
-	cmdClearColorImage    func(uint64, uint64, uint32, *clearColorValue, uint32, *imageSubresourceRange)
 	cmdCopyImageToBuffer2 func(uint64, *copyImageToBufferInfo2)
 	cmdCopyBufferToImage2 func(uint64, *copyBufferToImageInfo2)
 	cmdPipelineBarrier    func(uint64, uint32, uint32, uint32, uint32, unsafe.Pointer,
@@ -161,7 +160,7 @@ func loadVulkan() (*api, uintptr, error) {
 		{"vkGetInstanceProcAddr", &a.getInstProc},
 	} {
 		if err := bind(f.name, f.dst, true); err != nil {
-			purego.Dlclose(lib)
+			_ = purego.Dlclose(lib)
 			return nil, 0, err
 		}
 	}

@@ -497,9 +497,10 @@ func numberDraw(rd *kit.Renderer, n *kit.Node) {
 	r := kit.NodeRect(n)
 	st := kit.StateOf(n)
 	if st&kit.STHover != 0 {
-		if n.Hot == 1 {
+		switch n.Hot {
+		case 1:
 			st |= kit.STHoverLeft
-		} else if n.Hot == 2 {
+		case 2:
 			st |= kit.STHoverRight
 		}
 	}

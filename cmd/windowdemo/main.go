@@ -151,9 +151,12 @@ func main() {
 			log.Fatal(err)
 		}
 		if err := png.Encode(f, win.Raster().Image()); err != nil {
+			_ = f.Close()
 			log.Fatal(err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
 	}
 	px := win.Raster().Pixels()
 	fmt.Printf("raster=%dx%d bg=%08x progress=%08x\n", win.Raster().Width(), win.Raster().Height(),

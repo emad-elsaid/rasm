@@ -13,8 +13,8 @@ import (
 )
 
 func TestContextTheme(t *testing.T) {
-	defer SetTheme("dark")
-	SetTheme("dark")
+	defer func() { _ = SetTheme("dark") }()
+	_ = SetTheme("dark")
 	a := NewContext(NewColumn())
 	b := NewContext(NewColumn())
 	require.Equal(t, theme.DarkTheme, *a.Theme)
@@ -26,7 +26,7 @@ func TestContextTheme(t *testing.T) {
 	require.Equal(t, theme.LightTheme, *a.Theme)
 
 	// a later process-wide change reaches b but not the pinned a
-	SetTheme("dark")
+	_ = SetTheme("dark")
 	require.Equal(t, theme.DarkTheme, *b.Theme)
 	require.Equal(t, theme.LightTheme, *a.Theme, "a pinned context keeps its theme")
 

@@ -27,11 +27,10 @@ type MeshVertex struct {
 // texture is one registered RGBA8 texture (bytes R, G, B, A, straight
 // alpha), shared by every raster; gen and the update log track changes.
 type texture struct {
-	id     int
-	w, h   int
-	rgba   []byte // nil for a render target
-	target int    // 0: a CPU texture; else 1 + target format
-	gen    uint32
+	id   int
+	w, h int
+	rgba []byte // nil for a render target
+	gen  uint32
 
 	log  [texLog]texUpdate
 	nlog uint32 // updates logged so far (ring index = nlog % texLog)
@@ -46,9 +45,8 @@ const texLog = 32
 
 // texture registry: process-wide, confined to the render/present goroutine
 var (
-	texSlots   []*texture
-	texSerial  []uint16
-	texFreeGen uint32
+	texSlots  []*texture
+	texSerial []uint16
 )
 
 func texGet(id int) *texture {
@@ -221,7 +219,6 @@ func TextureFree(tex int) {
 		return
 	}
 	texSlots[(tex&0xFFFF)-1] = nil
-	texFreeGen++
 }
 
 // TextureSize reports a live texture's size; ok is false for a bad id.

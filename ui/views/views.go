@@ -10,7 +10,7 @@ import (
 	"math"
 	"strconv"
 
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core"
 
 	"os"
 	"path/filepath"
@@ -24,7 +24,7 @@ import (
 
 // ListViewOpts is ListView.
 type ListViewOpts struct {
-	Opts
+	core.Opts
 	Rows     int      // visible rows; 0 keeps upstream's 5
 	Icons    []string // parallel to the items
 	OnChange func(index int)
@@ -35,7 +35,7 @@ type ListViewOpts struct {
 // double-click or F2 renames. Value is the selected index.
 func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	n := lists.NewList()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
 		rows = 5
@@ -48,7 +48,7 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 	n.SetValueInitial(float64(value))
 	if o.OnChange != nil || o.OnRename != nil {
 		cb, ren := o.OnChange, o.OnRename
-		On(n, Handlers{
+		core.On(n, core.Handlers{
 			Change: func(n *kit.Node) {
 				if cb != nil {
 					cb(int(n.Value))
@@ -138,7 +138,7 @@ func GridViewItems(n *kit.Node) []GridItem {
 			out[i].Icon = icons[i]
 		}
 		if i < len(colors) && colors[i] != [4]float32{} {
-			c := Color(colors[i])
+			c := core.Color(colors[i])
 			out[i].Color = &c
 		}
 	}
@@ -203,7 +203,7 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	}
 	it.SetRef(it)
 	if o.Expanded != nil {
-		it.Set("expanded", OnOff(*o.Expanded))
+		it.Set("expanded", core.OnOff(*o.Expanded))
 	}
 	for k, v := range o.Toggles {
 		it.Toggles[k] = v
@@ -234,7 +234,7 @@ func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 // SetExpanded folds or opens the row.
 func (t *TreeItem) SetExpanded(v bool) {
 	if t != nil {
-		t.Set("expanded", OnOff(v))
+		t.Set("expanded", core.OnOff(v))
 	}
 }
 
@@ -253,7 +253,7 @@ var treeToggleIcons = map[string][2]string{
 
 // TreeViewOpts is TreeView.
 type TreeViewOpts struct {
-	Opts
+	core.Opts
 	Rows     int      // visible rows; 0 keeps upstream's 8
 	Columns  []string // outliner toggle columns: hide, select, render, lock
 	OnChange func(item *TreeItem)
@@ -265,7 +265,7 @@ type TreeViewOpts struct {
 // renames, the toggle columns are clicked or dragged.
 func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	n := lists.NewTree()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
 		rows = 8
@@ -294,7 +294,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 	}
 	lists.TreeSetRoots(n, items)
 	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
-	On(n, Handlers{ // always: the handler carries the columns and mirror
+	core.On(n, core.Handlers{ // always: the handler carries the columns and mirror
 		Change: func(n *kit.Node) {
 			if cb != nil {
 				cb(itemOf(n, lists.TreeSelected(n)))
@@ -330,7 +330,7 @@ func treePushToggles(t *TreeItem, columns []string) {
 	}
 	t.SetRef(t)
 	for k, name := range columns {
-		t.Set("toggle"+strconv.Itoa(k), OnOff(t.Toggles[name]))
+		t.Set("toggle"+strconv.Itoa(k), core.OnOff(t.Toggles[name]))
 	}
 	for i := 0; i < t.ChildCount(); i++ {
 		treePushToggles(wrapperOf(t.Child(i)), columns)
@@ -427,12 +427,12 @@ func TreeRowAt(n *kit.Node, row int) *TreeItem {
 type GridItem struct {
 	Label string
 	Icon  string
-	Color *Color
+	Color *core.Color
 }
 
 // GridViewOpts is GridView.
 type GridViewOpts struct {
-	Opts
+	core.Opts
 	Tile       float64 // widget units per tile; 0 keeps upstream's 4
 	Rows       float64 // tile rows of height; 0 keeps upstream's 2
 	OnChange   func(index int)
@@ -443,7 +443,7 @@ type GridViewOpts struct {
 // activates a tile.
 func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	n := lists.NewGridview()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
 		tile = 4
@@ -471,7 +471,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	n.SetValueInitial(float64(value))
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate
-		On(n, Handlers{
+		core.On(n, core.Handlers{
 			Change: func(n *kit.Node) {
 				if cb != nil {
 					cb(int(n.Value))
@@ -515,7 +515,7 @@ func GridRowCount(n *kit.Node) int {
 
 // FileBrowserOpts is FileBrowser.
 type FileBrowserOpts struct {
-	Opts
+	core.Opts
 	File     string
 	Mode     kit.FBMode // upstream's "open", "save" or "directory"
 	Multiple bool
@@ -530,7 +530,7 @@ type FileBrowserOpts struct {
 // paths, or an empty slice when cancelled.
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 	n := filebrowser.NewFilebrowser()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	filebrowser.FBSetMode(n, int(o.Mode))
 	if o.Multiple {
 		filebrowser.FBSetMultiple(n, true)
@@ -549,7 +549,7 @@ func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 	}
 	if o.OnChange != nil || o.OnSubmit != nil {
 		ch, sub := o.OnChange, o.OnSubmit
-		On(n, Handlers{
+		core.On(n, core.Handlers{
 			Change: func(n *kit.Node) {
 				if ch != nil {
 					dir := filebrowser.FBDir(n)

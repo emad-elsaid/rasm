@@ -38,7 +38,7 @@ func TestShortPayloadsAreDropped(t *testing.T) {
 func TestMalformedMessageClosesFD(t *testing.T) {
 	var fds [2]int
 	require.NoError(t, unix.Pipe2(fds[:], unix.O_CLOEXEC))
-	defer unix.Close(fds[0])
+	defer func() { _ = unix.Close(fds[0]) }()
 	h := &hostState{syncMode: true}
 	safeDispatch(&keyboardProxy{h: h}, 0, fds[1], nil)
 	_, err := unix.FcntlInt(uintptr(fds[1]), unix.F_GETFD, 0)

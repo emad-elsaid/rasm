@@ -43,6 +43,3 @@ type Config struct {
 	// defaultMaxTextures.
 	MaxTextures int
 }
-
-// defaultMaxTextures caps the cached image and text textures.
-const defaultMaxTextures = 256

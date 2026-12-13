@@ -105,7 +105,7 @@ func fbPlacesKey(n *kit.Node, e *kit.InputEvent) int {
 	removable := pv.cat == FBCatBookmarks || pv.cat == FBCatRecent
 	hot := fbPlacesHot(n)
 	if !removable || hot < 0 ||
-		!(kit.KeysymIs(e.Keysym, "Delete") || kit.KeysymIs(e.Keysym, "x")) {
+		!kit.KeysymIs(e.Keysym, "Delete") && !kit.KeysymIs(e.Keysym, "x") {
 		return 0 // bubbles up to the browser's keymap
 	}
 	fbPlaceRemove(pv.f, pv.cat, hot)

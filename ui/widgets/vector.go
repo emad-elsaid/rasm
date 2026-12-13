@@ -10,14 +10,14 @@ import (
 	"math"
 	"strconv"
 
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	core "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // VectorOpts is VectorField.
 type VectorOpts struct {
-	Opts
+	core.Opts
 	Axes      string // per-field labels; "" uses upstream's "XYZW"
 	Min, Max  *float64
 	Step      *float64
@@ -96,7 +96,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 			Suffix: o.Suffix,
 		})
 	}
-	block := ColumnWith(StackOpts{Align: true}, fields...)
+	block := core.ColumnWith(core.StackOpts{Align: true}, fields...)
 	if len(fields) > 0 {
 		linkFields(fields)
 	}
@@ -109,7 +109,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 	if spacing < 1 {
 		spacing = 1
 	}
-	out := ColumnWith(StackOpts{Spacing: &spacing}, children...)
+	out := core.ColumnWith(core.StackOpts{Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange
 		read := func(*kit.Node) {
@@ -120,7 +120,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 			cb(vals)
 		}
 		for _, f := range fields {
-			On(f, Handlers{Change: read})
+			core.On(f, core.Handlers{Change: read})
 		}
 		setLeaf(out, &leafState{vectorNotify: func() { read(out) }})
 	}

@@ -52,7 +52,6 @@ type Video struct {
 	resume    bool
 
 	pts      float64
-	dur      float64
 	duration float64
 	seekT    float64
 	rate     float64

@@ -222,7 +222,7 @@ func TestTextareaWrapping(t *testing.T) {
 }
 
 func TestTextareaCaretDrawPixels(t *testing.T) {
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	drawRig(240, 140)
 	_, ta := textareaRig(t, 240, 140)

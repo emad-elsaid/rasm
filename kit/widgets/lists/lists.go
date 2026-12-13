@@ -245,7 +245,7 @@ func rvPress(n *kit.Node, e *kit.InputEvent) int {
 	}
 	ops := rowOpsOf(n)
 	i := rvRowAt(n, e.Y)
-	if i >= 0 && !(ops.pressRow != nil && ops.pressRow(n, i, e)) {
+	if i >= 0 && (ops.pressRow == nil || !ops.pressRow(n, i, e)) {
 		rvClickSelect(n, i, e)
 	}
 	return 1
@@ -824,10 +824,6 @@ func treeSetSelected(n *kit.Node, it *TreeItem) {
 	if t.selected == it {
 		return
 	}
-	if it != nil {
-	}
-	if t.selected != nil {
-	}
 	t.selected = it
 }
 
@@ -841,8 +837,7 @@ func treeFree(n *kit.Node) {
 	}
 	for _, root := range t.roots {
 		treeClearItems(root, n)
-		if root.ref != nil {
-		} else {
+		if root.ref == nil {
 			TreeItemFree(root)
 		}
 	}
@@ -879,9 +874,6 @@ func TreeSetRoots(n *kit.Node, roots []*TreeItem) {
 		// A root that stays in this tree keeps its hidden descendants' cache.
 		if !root.promoting {
 			treeClearItems(root, n)
-		}
-		if root.ref != nil {
-			// the tree's hold; the caller owns the item
 		}
 	}
 	treeSetSelected(n, nil)
@@ -938,10 +930,6 @@ func treeRenameBegin(n *kit.Node, row int) {
 	var it *TreeItem
 	if row >= 0 && row < len(t.rows) {
 		it = t.rows[row]
-	}
-	if it != nil {
-	}
-	if t.renameItem != nil {
 	}
 	t.renameItem = it
 }
@@ -1041,7 +1029,7 @@ func treePressRow(n *kit.Node, row int, e *kit.InputEvent) bool {
 	for k := 0; k < t.ncolumns; k++ {
 		cx := treeColX(n, k)
 		if e.X >= cx && e.X < cx+kit.Unit() {
-			value := !((it.Toggles>>uint(k))&1 != 0)
+			value := (it.Toggles>>uint(k))&1 == 0
 			treeSetToggle(n, it, k, kit.Btoi(value))
 			t.toggleCol = k + 1
 			t.toggleValue = kit.Btoi(value)

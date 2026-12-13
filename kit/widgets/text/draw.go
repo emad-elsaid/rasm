@@ -18,10 +18,11 @@ func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	if kit.TextShadow() {
 		shadow = rd.Shadow
 	}
-	if shadow == 1 {
+	switch shadow {
+	case 1:
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
-	} else if shadow == 3 {
+	case 3:
 		k := [3]float32{1, 2, 1}
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {

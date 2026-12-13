@@ -5,7 +5,7 @@
 package templates
 
 import (
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -18,9 +18,9 @@ type leafState struct {
 	pathBrowse func() string
 }
 
-func leafOf(n *kit.Node) *leafState { return ExtOf[leafState](n) }
+func leafOf(n *kit.Node) *leafState { return core.ExtOf[leafState](n) }
 
-func setLeaf(n *kit.Node, s *leafState) { SetExtMerged(n, s, (*leafState).merge) }
+func setLeaf(n *kit.Node, s *leafState) { core.SetExtMerged(n, s, (*leafState).merge) }
 
 func (s *leafState) merge(o *leafState) {
 	if o.idIcon != "" {

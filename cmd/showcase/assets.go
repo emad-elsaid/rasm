@@ -44,7 +44,7 @@ func makeAssets(dir string) (mediaAssets, error) {
 		anim:     filepath.Join(own, "pulse.gif"),
 	}
 	fail := func(err error) (mediaAssets, error) {
-		os.RemoveAll(own)
+		_ = os.RemoveAll(own)
 		return mediaAssets{}, err
 	}
 
@@ -100,7 +100,7 @@ func writeGIF(path string) error {
 		return err
 	}
 	if err := encodeGIF(f); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

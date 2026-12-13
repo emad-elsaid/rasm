@@ -27,7 +27,7 @@ const dmabufBuffers = 3
 
 var (
 	errNoCompDmabuf   = errors.New("compositor offers no ARGB8888 dmabuf")
-	errNoVkDmabuf     = errors.New("Vulkan exports no ARGB8888 dmabuf")
+	errNoVkDmabuf     = errors.New("vulkan exports no ARGB8888 dmabuf")
 	errNoCommonMod    = errors.New("no ARGB8888 modifier shared by compositor and Vulkan")
 	errDeviceMismatch = errors.New("compositor and Vulkan devices differ and no tranche targets Vulkan")
 	errDmabufDisabled = errors.New(dmabufEnv + "=0")

@@ -32,7 +32,7 @@ func TestMakeSampleNeverTouchesHistoricFixedPath(t *testing.T) {
 	f, err := os.CreateTemp(fixed, "sentinel-*.txt")
 	require.NoError(t, err)
 	require.NoError(t, f.Close())
-	t.Cleanup(func() { os.Remove(f.Name()) })
+	t.Cleanup(func() { _ = os.Remove(f.Name()) })
 
 	dir, cleanup, err := makeSample()
 	require.NoError(t, err)

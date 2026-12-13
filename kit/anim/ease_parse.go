@@ -81,9 +81,10 @@ func EasePath(path string, rEase *Ease) bool {
 			xy = append(xy, [2]float32{v[0], v[1]})
 			cx = v[0]
 			cy = v[1]
-			if cmd == 'M' {
+			switch cmd {
+			case 'M':
 				cmd = 'L'
-			} else if cmd == 'm' {
+			case 'm':
 				cmd = 'l'
 			}
 		}

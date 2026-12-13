@@ -25,12 +25,12 @@ func Acquire() func() {
 func acquireIn(dir, name string, warn io.Writer) func() {
 	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0o600)
 	if err != nil {
-		fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
+		_, _ = fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
 		return func() {}
 	}
 	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
 		_ = f.Close()
-		fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
+		_, _ = fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
 		return func() {}
 	}
 	return func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN); _ = f.Close() }

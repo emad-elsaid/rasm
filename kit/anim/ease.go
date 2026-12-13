@@ -262,9 +262,10 @@ func stepsEase(p [4]float32, t float32) float32 {
 		step++
 	}
 	jumps := n
-	if pos == StepsNone {
+	switch pos {
+	case StepsNone:
 		jumps = n - 1
-	} else if pos == StepsBoth {
+	case StepsBoth:
 		jumps = n + 1
 	}
 	if jumps > 0 {
@@ -442,11 +443,12 @@ func bezierLut(p [4]float32) uint16 {
 	y := make([]float32, easeLutN+1)
 	for i := 0; i <= easeLutN; i++ {
 		x := float32(i) / easeLutN
-		if i == 0 {
+		switch i {
+		case 0:
 			y[i] = 0.0
-		} else if i == easeLutN {
+		case easeLutN:
 			y[i] = 1.0
-		} else {
+		default:
 			y[i] = bezier(p, x)
 		}
 	}

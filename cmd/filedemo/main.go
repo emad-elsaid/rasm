@@ -59,10 +59,10 @@ func makeSample() (dir string, cleanup func(), err error) {
 		return "", func() {}, err
 	}
 	if err := writeSample(root); err != nil {
-		os.RemoveAll(root)
+		_ = os.RemoveAll(root)
 		return "", func() {}, err
 	}
-	return root, func() { os.RemoveAll(root) }, nil
+	return root, func() { _ = os.RemoveAll(root) }, nil
 }
 
 // writeSample fills root with the sample files the row checks expect.
@@ -118,7 +118,10 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	}
 
 	kit.SetAnimations(false)
-	kit.SetTheme("dark")
+	if err := kit.SetTheme("dark"); err != nil {
+		fmt.Fprintln(os.Stderr, "filedemo:", err)
+		return 1
+	}
 
 	dir := dirFlag
 	sample := dir == ""

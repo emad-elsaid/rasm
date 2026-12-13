@@ -252,7 +252,7 @@ func fontIndexFile(idx *fontIndex, path string) {
 	if err != nil {
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	// sfnt validates the file and counts its faces; the tables read below are
 	// parsed directly, as the C reads them (sfnt.Name is one small read per
 	// record, too slow for every installed font).

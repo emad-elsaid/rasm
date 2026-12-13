@@ -22,7 +22,7 @@ func fbRenameCheck(from, to string) error {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: unwrapErr(err)}
 	}
 	if err := os.Remove(from); err != nil {
-		os.Remove(to)
+		_ = os.Remove(to)
 		return err
 	}
 	return nil

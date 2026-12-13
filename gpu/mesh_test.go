@@ -10,7 +10,7 @@ import (
 )
 
 func resetRegistry() {
-	texSlots, texSerial, texFreeGen = nil, nil, 0
+	texSlots, texSerial = nil, nil
 }
 
 func TestTextureLifecycle(t *testing.T) {

@@ -538,9 +538,10 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 		return ib, nil
 	}
 	orient := 1
-	if info.Format == ImageJPEG {
+	switch info.Format {
+	case ImageJPEG:
 		orient = JPEGOrientation(data)
-	} else if info.Format == ImageTIFF {
+	case ImageTIFF:
 		orient = TIFFOrientation(data)
 	}
 	vector := info.Flags&ImageInfoVector != 0 && target.Fit == FitFill
@@ -658,7 +659,7 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	cp := append([]byte(nil), data...)
 	info, ok := Probe(cp)
 	_, _, _, _, webpAnim, _ := webpInfo(cp)
-	if !ok || (info.Format != ImageGIF && !(info.Format == ImageWebP && webpAnim)) {
+	if !ok || (info.Format != ImageGIF && (info.Format != ImageWebP || !webpAnim)) {
 		return nil, ErrNotAnimation
 	}
 	f := FitWithin(maxW, maxH)
@@ -757,7 +758,7 @@ func readFileBounded(path string, maxBytes int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, int64(maxBytes)+1))
 	if err != nil {
 		return nil, err

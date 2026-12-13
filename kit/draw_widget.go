@@ -180,9 +180,10 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	tr := wdRect(w.TextRect)
 	tw := rd.TextWidth(s, false)
 	x := w.TextRect[0]
-	if align == AlignCenter {
+	switch align {
+	case AlignCenter:
 		x += (w.TextRect[2] - tw) * 0.5
-	} else if align == AlignRight {
+	case AlignRight:
 		x += w.TextRect[2] - tw
 	}
 	rd.TextOut(x, rd.TextBaseline(tr), s, color, false)

@@ -363,7 +363,7 @@ func menuSearchKey(n *kit.Node, e *kit.InputEvent) int {
 		l := len(m.query)
 		for {
 			l--
-			if !(l > 0 && m.query[l]&0xC0 == 0x80) {
+			if l <= 0 || m.query[l]&0xC0 != 0x80 {
 				break
 			}
 		}

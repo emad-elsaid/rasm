@@ -167,11 +167,3 @@ func (f *dmabufFeedback) trancheList() []dmabufTranche {
 	defer f.mu.Unlock()
 	return append([]dmabufTranche(nil), f.tranches...)
 }
-
-// destroy is zwp_linux_dmabuf_feedback_v1.destroy.
-func (f *dmabufFeedback) destroy() {
-	if f.Context() != nil {
-		_ = writeIDs(f, 0)
-		f.Context().Unregister(f)
-	}
-}

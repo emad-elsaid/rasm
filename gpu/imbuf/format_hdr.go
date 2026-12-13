@@ -36,7 +36,7 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 		line := d[p : p+nl]
 		// the C's len >= 19 gate plus a 15-byte compare needs 22 line bytes
 		if len(line) >= 7 && bytes.Equal(line[:7], []byte("FORMAT=")) &&
-			!(len(line) >= 22 && bytes.Equal(line[7:22], []byte("32-bit_rle_rgbe"))) {
+			(len(line) < 22 || !bytes.Equal(line[7:22], []byte("32-bit_rle_rgbe"))) {
 			return 0, 0, 0, false // XYZE: not supported
 		}
 		p += nl + 1

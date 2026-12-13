@@ -173,7 +173,6 @@ func (w *Window) WM(key string, a, b float64) {
 	}
 	w.mu.Lock()
 	xid := w.xid
-	frameless := w.frameless
 	w.mu.Unlock()
 	if xid == 0 {
 		return
@@ -183,7 +182,7 @@ func (w *Window) WM(key string, a, b float64) {
 		xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowX|xproto.ConfigWindowY,
 			[]uint32{uint32(int32(a)), uint32(int32(b))})
 	case "override":
-		frameless = a != 0 // no frame (not override_redirect: that gets no keys)
+		frameless := a != 0 // no frame (not override_redirect: that gets no keys)
 		w.mu.Lock()
 		w.frameless = frameless
 		w.mu.Unlock()

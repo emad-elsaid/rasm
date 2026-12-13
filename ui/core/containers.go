@@ -99,7 +99,7 @@ func Panel(title string, children ...*kit.Node) *kit.Node {
 // PanelWith creates a panel with options.
 func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	n := panel.NewPanel()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	n.SetText(title)
 	if o.Category != "" {
 		n.SetCategory(o.Category)
@@ -188,7 +188,7 @@ type TabsOpts struct {
 func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
 	o := OneOption(opts)
 	n := panel.NewTabs()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	titles := make([]string, len(pages))
 	for i, p := range pages {
 		titles[i] = p.Title
@@ -259,7 +259,7 @@ type SideTab struct {
 func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
 	o := OneOption(opts)
 	n := panel.NewSidetabs()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
 	groups := make([]string, len(pages))
@@ -304,7 +304,7 @@ type SidebarOpts struct {
 func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
 	o := OneOption(opts)
 	n := screen.NewSidebar()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	for _, p := range panels {
 		n.Add(p)
 	}
@@ -331,7 +331,7 @@ type ScrollOpts struct {
 func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 	o := OneOption(opts)
 	n := kit.NewScroll()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(kit.Unit()))
 	} else {

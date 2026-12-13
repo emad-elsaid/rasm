@@ -183,8 +183,11 @@ func writePNG(path string, r *gpu.Raster) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer f.Close()
 	if err := png.Encode(f, r.Image()); err != nil {
+		_ = f.Close()
+		log.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
 		log.Fatal(err)
 	}
 }

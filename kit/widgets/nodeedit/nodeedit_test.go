@@ -20,7 +20,7 @@ type nodeEmit struct {
 
 func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	kit.SetTheme("dark")
+	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	editor := NewNodeEditor()

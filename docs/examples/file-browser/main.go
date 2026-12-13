@@ -47,10 +47,10 @@ func makeSample() (dir string, cleanup func(), err error) {
 	}
 	dir = filepath.Join(root, "bui-docs-files")
 	if err := writeSample(dir); err != nil {
-		os.RemoveAll(root)
+		_ = os.RemoveAll(root)
 		return "", func() {}, err
 	}
-	return dir, func() { os.RemoveAll(root) }, nil
+	return dir, func() { _ = os.RemoveAll(root) }, nil
 }
 
 func writeSample(dir string) error {

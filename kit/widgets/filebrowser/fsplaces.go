@@ -26,7 +26,7 @@ func fbOSReadDir(f *fileBrowser) bool {
 	if err != nil {
 		return false
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	names, err := d.Readdirnames(-1)
 	if err != nil && err != io.EOF {
 		f.err = "Error reading directory" // the listing keeps what was read
@@ -101,7 +101,7 @@ func xdgUserDirs(home string) map[string]string {
 	if err != nil {
 		return nil
 	}
-	defer fp.Close()
+	defer func() { _ = fp.Close() }()
 	dirs := map[string]string{}
 	sc := bufio.NewScanner(fp)
 	for sc.Scan() {
@@ -185,7 +185,7 @@ func readVolumes(f *fileBrowser) bool {
 	case "darwin":
 		d, err := os.Open("/Volumes")
 		if err == nil {
-			defer d.Close()
+			defer func() { _ = d.Close() }()
 			names, _ := d.Readdirnames(-1)
 			for _, name := range names {
 				if name == "" || name[0] == '.' {
@@ -276,7 +276,7 @@ func fbReadBookmarks(f *fileBrowser) error {
 	if err != nil {
 		return nil
 	}
-	defer fp.Close()
+	defer func() { _ = fp.Close() }()
 	sc := bufio.NewScanner(fp)
 	sc.Buffer(make([]byte, 4096), 1<<20)
 	cat := -1
@@ -345,7 +345,7 @@ func fbWriteBookmarks(f *fileBrowser) error {
 		err = os.Rename(tmp, f.bookmarksPath)
 	}
 	if err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 	}
 	return err
 }
@@ -398,7 +398,7 @@ func fbPlacesFree(f *fileBrowser) {
 func fbPlacesRead(f *fileBrowser) {
 	fbOSReadSystem(f)
 	f.bookmarksPath = fbDefaultBookmarksPath()
-	fbReadBookmarks(f)
+	_ = fbReadBookmarks(f)
 }
 
 func fbInvalidate(n *kit.Node) {

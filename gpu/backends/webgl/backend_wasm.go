@@ -17,6 +17,11 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
+const (
+	defaultMaxTextures = 256
+	textPad            = 1
+)
+
 // GL constants, from the WebGL1/2 IDL.
 const (
 	glArrayBuffer       = 0x8892

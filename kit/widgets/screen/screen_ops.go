@@ -203,10 +203,10 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 		minSnap := int(float32(screenSize) / float32(interiorSnapDivisor) / 4)
 		for i := 0; i <= interiorSnapDivisor; i++ {
 			var mCursorTest int
-			switch {
-			case i == 0:
+			switch i {
+			case 0:
 				mCursorTest = mMin
-			case i == interiorSnapDivisor:
+			case interiorSnapDivisor:
 				mCursorTest = mMin + mSpan
 			default:
 				mCursorTest = screenMin + int(math.Floor(float64(float32(screenSize)*float32(i)/
@@ -522,7 +522,7 @@ func areaJoinUpdateData(screenNode *kit.Node, e *kit.InputEvent) {
 	if screen.jd.sa1 == area {
 		dragThreshold := int(20 * kit.Scale())
 		screen.jd.sa2 = area
-		if !(kit.AbsInt(screen.jd.startX-x) > dragThreshold || kit.AbsInt(screen.jd.startY-y) > dragThreshold) {
+		if kit.AbsInt(screen.jd.startX-x) <= dragThreshold && kit.AbsInt(screen.jd.startY-y) <= dragThreshold {
 			// We haven't moved enough to start a split.
 			screen.jd.splitFac = 0
 			return
@@ -790,7 +790,8 @@ func modalMove(tool *kit.Node, e *kit.InputEvent) int {
 	screenNode := tool.Ext.(*kit.Node)
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
-	if screen.op == opSplit {
+	switch screen.op {
+	case opSplit:
 		// area_split modal: the split line follows the pointer
 		area := screenFindAreaXY(screenNode, x, y)
 		screen.jd.sa1 = area
@@ -798,7 +799,7 @@ func modalMove(tool *kit.Node, e *kit.InputEvent) int {
 		if area != nil {
 			screen.jd.splitFac = areaSplitFactor(screenNode, e, x, y)
 		}
-	} else if screen.op == opJoin {
+	case opJoin:
 		areaJoinUpdateData(screenNode, e)
 	}
 	screenRedraw(screenNode)
@@ -1082,8 +1083,8 @@ func areaContextItems(areaNode *kit.Node) []kit.MenuItem {
 	if area.menuRegion != nil {
 		region = rgnOf(area.menuRegion)
 	}
-	if region == nil || !(region.Type == RgnHeader || region.Type == RgnToolHeader ||
-		region.Type == RgnFooter || region.Type == RgnNavBar) {
+	if region == nil || (region.Type != RgnHeader && region.Type != RgnToolHeader &&
+		region.Type != RgnFooter && region.Type != RgnNavBar) {
 		return nil
 	}
 	var label string

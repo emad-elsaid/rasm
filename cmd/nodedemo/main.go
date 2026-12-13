@@ -34,7 +34,7 @@ func hexColor(s string) [4]float32 {
 	c[3] = 1
 	for i := 0; i < 3; i++ {
 		var v int
-		fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
+		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
 		c[i] = float32(v) / 255
 	}
 	return c

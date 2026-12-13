@@ -99,13 +99,13 @@ func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 	}
 	next := pos
 	for {
-		r, size := utf8.DecodeRuneInString(str[next:])
+		_, size := utf8.DecodeRuneInString(str[next:])
 		next += size
 		if next >= len(str) {
 			break
 		}
-		r, _ = utf8.DecodeRuneInString(str[next:])
-		if r == 0 || wcwidthOrError(r) != 0 {
+		nextRune, _ := utf8.DecodeRuneInString(str[next:])
+		if nextRune == 0 || wcwidthOrError(nextRune) != 0 {
 			break
 		}
 	}

@@ -530,7 +530,7 @@ func TestA11yTextActions(t *testing.T) {
 	txt := text.NewText()
 	txt.Text = "before"
 	root.Add(txt)
-	nodes, _ = Tree(ctx, "")
+	Tree(ctx, "")
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(txt), Action: kit.A11ySetValue, Text: new("after")}))
 	require.Equal(t, "after", txt.Text)
 }

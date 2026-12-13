@@ -145,6 +145,6 @@ func TestLiveApp(t *testing.T) {
 	require.Equal(t, 1, clicks)
 	require.NotZero(t, app.Render(0, 0, false))
 
-	app.RunFor(40 * time.Millisecond)
+	require.NoError(t, app.RunFor(40*time.Millisecond))
 	require.NotZero(t, win.Frames())
 }

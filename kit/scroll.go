@@ -181,11 +181,11 @@ func (rd *Renderer) sbMeasure(n *Node) (int, int) {
 // sbRects returns the track, the thumb and the track length along the axis.
 func sbRects(n *Node) (track, thumb Rect, length int) {
 	v := sbVertical(n)
-	thick, inset := n.H, max(1, n.H/5)
+	thick := n.H
 	if v {
 		thick = n.W
 	}
-	inset = max(1, thick/5)
+	inset := max(1, thick/5)
 	if v {
 		track = R(n.X+inset, n.Y+1, n.W-2*inset, n.H-2)
 	} else {

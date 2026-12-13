@@ -28,7 +28,7 @@ func TestBookmarksRoundTripKeepsLabels(t *testing.T) {
 	require.True(t, os.IsNotExist(err))
 
 	h := &fileBrowser{bookmarksPath: g.bookmarksPath}
-	fbReadBookmarks(h)
+	require.NoError(t, fbReadBookmarks(h))
 	require.Equal(t, g.places[FBCatBookmarks], h.places[FBCatBookmarks])
 	require.Equal(t, "Mine", h.places[FBCatBookmarks][0].Label)
 	require.Equal(t, "beta", h.places[FBCatBookmarks][1].Label)

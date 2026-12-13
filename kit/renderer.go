@@ -207,11 +207,12 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	}
 	tw := rd.TextWidth(drawn, bold)
 	var x float32
-	if align == AlignLeft {
+	switch align {
+	case AlignLeft:
 		x = float32(r.Xmin + pad)
-	} else if align == AlignRight {
+	case AlignRight:
 		x = float32(r.Xmax-pad) - tw
-	} else {
+	default:
 		x = float32(r.Xmin) + (float32(r.W())-tw)*0.5
 	}
 	base := rd.TextBaseline(r)
@@ -239,11 +240,12 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	if TextShadow() {
 		shadow = rd.Shadow
 	}
-	if shadow == 1 {
+	switch shadow {
+	case 1:
 		// black at half the text's alpha, 1 px down (shady = -1)
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
-	} else if shadow == 3 {
+	case 3:
 		// BLF's 3x3 blur kernel (1 2 1 / 2 4 2 / 1 2 1) / 16 as weighted copies
 		k := [3]float32{1, 2, 1}
 		for dy := -1; dy <= 1; dy++ {

@@ -218,17 +218,13 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 
 // -- seat: keyboard --
 
-func (h *hostState) keyboardKeymap(e wl.KeyboardKeymapEvent) {
-	h.post(func() { h.installKeymap(e.Fd, int(e.Size), e.Format) })
-}
-
 // installKeymap is keyboard_keymap.
 func (h *hostState) installKeymap(fd, size int, format uint32) {
 	if fd < 0 {
 		debugLog("keymap without fd")
 		return
 	}
-	defer unix.Close(fd)
+	defer func() { _ = unix.Close(fd) }()
 	if format != uint32(wl.KeyboardKeymapFormatXkbV1) || size <= 0 {
 		debugLog("keymap format %d size %d", format, size)
 		return

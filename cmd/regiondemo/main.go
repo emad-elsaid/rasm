@@ -228,9 +228,12 @@ func main() {
 			log.Fatal(err)
 		}
 		if err := png.Encode(f, r.Image()); err != nil {
+			_ = f.Close()
 			log.Fatal(err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
 		fmt.Println("wrote", *dump)
 	}
 	if !ok {

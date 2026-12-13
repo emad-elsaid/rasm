@@ -152,7 +152,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
 		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize,
 		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes}
-	b.onClose(func() { purego.Dlclose(lib) })
+	b.onClose(func() { _ = purego.Dlclose(lib) })
 	ok := false
 	defer func() {
 		if !ok {

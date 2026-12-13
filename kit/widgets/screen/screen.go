@@ -126,7 +126,6 @@ type screenMoveData struct {
 // screenJoinData is sActionzoneData + sAreaJoinData.
 type screenJoinData struct {
 	sa1, sa2           *kit.Node
-	x, y               int
 	modifier           int
 	dir                int
 	splitDir           int
@@ -155,7 +154,6 @@ type areaData struct {
 	totrct         kit.Rect
 	WinX, WinY     int
 	azones         []aZone
-	quadviewRatio  [2]float32
 	full           int
 
 	rmd        regionMoveData

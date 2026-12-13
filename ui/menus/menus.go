@@ -7,7 +7,7 @@ package menus
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // MenuItem is one menu entry; Text "-" is a separator. Description is
@@ -62,14 +62,14 @@ func menuSpec(items []MenuItem) []kit.MenuItem {
 
 // MenuButtonOpts is MenuButton.
 type MenuButtonOpts struct {
-	Opts
+	core.Opts
 	Icon string
 }
 
 // MenuButton is a header pulldown (File, Edit, ...).
 func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 	n := menus.NewMenubutton()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
@@ -80,7 +80,7 @@ func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 
 // MenuBarOpts is MenuBar.
 type MenuBarOpts struct {
-	Opts
+	core.Opts
 	Right []*kit.Node // components at the right edge
 }
 
@@ -88,7 +88,7 @@ type MenuBarOpts struct {
 // right.
 func MenuBar(o MenuBarOpts, items ...*kit.Node) *kit.Node {
 	n := menus.NewMenubar()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	for _, m := range items {
 		n.Add(m)
 	}

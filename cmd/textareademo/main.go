@@ -39,7 +39,9 @@ func main() {
 	flag.Parse()
 
 	kit.SetAnimations(false)
-	kit.SetTheme("dark")
+	if err := kit.SetTheme("dark"); err != nil {
+		log.Fatal(err)
+	}
 
 	root := kit.NewColumn()
 	root.Padding = 14
@@ -159,9 +161,12 @@ func main() {
 			log.Fatal(err)
 		}
 		if err := png.Encode(f, r.Image()); err != nil {
+			_ = f.Close()
 			log.Fatal(err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			log.Fatal(err)
+		}
 		fmt.Println("wrote", *dump)
 	}
 	if !ok {

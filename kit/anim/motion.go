@@ -528,11 +528,10 @@ func resolve(m *Motion) {
 		}
 		cur := [4]float32{0, 0, 0, 1}
 		curUnit := t.unit
-		have := false
 		for k := 0; k < t.nkeys; k++ {
 			if (t.current != nil && t.current[k] != 0) || (t.rel != nil && t.rel[k] != 0) {
-				if !have && m.cls != nil && m.cls.Get != nil {
-					have = m.cls.Get(m.obj, t.prop, &cur, &curUnit) > 0
+				if m.cls != nil && m.cls.Get != nil {
+					m.cls.Get(m.obj, t.prop, &cur, &curUnit)
 				}
 				break
 			}
@@ -1045,7 +1044,7 @@ func labelNameOK(s string) bool {
 		return false
 	}
 	c := s[0]
-	if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_') {
+	if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && c != '_' {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
@@ -1086,7 +1085,7 @@ func position(tl *Motion, pos string) float64 {
 		rdur = span / r.ts
 	}
 	base := end
-	off := pos
+	off := ""
 	name := ""
 	fresh := false // a label to make at the end
 	if pos[0] == '<' || pos[0] == '>' {
@@ -1099,7 +1098,7 @@ func position(tl *Motion, pos string) float64 {
 		off = pos
 	} else { // a label, maybe with "+=1" / "-=1" after it
 		op := 0
-		for op < len(pos) && !((pos[op] == '+' || pos[op] == '-') && op+1 < len(pos) && pos[op+1] == '=') {
+		for op < len(pos) && ((pos[op] != '+' && pos[op] != '-') || op+1 >= len(pos) || pos[op+1] != '=') {
 			op++
 		}
 		if op == 0 || op >= 64 {

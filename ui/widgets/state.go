@@ -5,7 +5,7 @@
 package widgets
 
 import (
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	core "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -14,9 +14,9 @@ type leafState struct {
 	vectorNotify func()
 }
 
-func leafOf(n *kit.Node) *leafState { return ExtOf[leafState](n) }
+func leafOf(n *kit.Node) *leafState { return core.ExtOf[leafState](n) }
 
-func setLeaf(n *kit.Node, s *leafState) { SetExtMerged(n, s, (*leafState).merge) }
+func setLeaf(n *kit.Node, s *leafState) { core.SetExtMerged(n, s, (*leafState).merge) }
 
 func (s *leafState) merge(o *leafState) {
 	if o.vectorNotify != nil {
@@ -25,6 +25,6 @@ func (s *leafState) merge(o *leafState) {
 }
 func emitClick(n *kit.Node, cb func()) {
 	if cb != nil {
-		On(n, Handlers{Click: cb})
+		core.On(n, core.Handlers{Click: cb})
 	}
 }

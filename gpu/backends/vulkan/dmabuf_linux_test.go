@@ -89,7 +89,7 @@ func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, PNext: unsafe.Pointer(&ded), AllocationSize: req.Size, MemoryTypeIndex: idx}
 	var mem uint64
 	if res := a.allocateMemory(b.dev, &alloc, nil, &mem); res != 0 {
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 		t.Fatalf("import memory: %d", res)
 	}
 	defer a.freeMemory(b.dev, mem, nil)
@@ -147,7 +147,7 @@ func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 	if err != nil {
 		t.Skipf("dmabuf mmap: %v", err)
 	}
-	defer syscall.Munmap(data)
+	defer func() { _ = syscall.Munmap(data) }()
 	out := make([]uint32, img.Width*img.Height)
 	for y := range img.Height {
 		row := data[int(p.Offset)+y*int(p.Stride):]

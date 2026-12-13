@@ -94,7 +94,7 @@ func TestDrawTextPixels(t *testing.T) {
 
 	// the generation is stable until fonts change
 	gen := TextGeneration()
-	AddFont("test-face", FontBold, mustFontBytes(t))
+	require.NoError(t, AddFont("test-face", FontBold, mustFontBytes(t)))
 	require.NotEqual(t, gen, TextGeneration())
 }
 
@@ -237,7 +237,7 @@ func TestTextClipAndAlpha(t *testing.T) {
 func TestMissingGlyphAdvancesAndDrawsTofu(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
-	AddFont("tofu-test", 0, data)
+	require.NoError(t, AddFont("tofu-test", 0, data))
 	w, ok := MeasureText("tofu-test", 0, 16, "中")
 	require.True(t, ok)
 	require.Greater(t, w, float32(0), "the .notdef advance is used")
@@ -264,7 +264,7 @@ func TestAddFontFlushesSlots(t *testing.T) {
 	// resolve the fallback first
 	_, _ = MeasureText("", 0, 19, "x")
 	require.NotEmpty(t, slotCount())
-	AddFont("late-face", 0, inter)
+	require.NoError(t, AddFont("late-face", 0, inter))
 	require.Zero(t, slotCount(), "a new face invalidates resolved slots")
 	require.Empty(t, gRuns, "a new face invalidates runs")
 }

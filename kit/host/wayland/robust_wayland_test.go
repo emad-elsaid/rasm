@@ -38,7 +38,7 @@ func TestRunDueTimersStopsAfterClose(t *testing.T) {
 func TestSendAsyncDoesNotBlockOnStalledReader(t *testing.T) {
 	var p [2]int
 	require.NoError(t, unix.Pipe(p[:]))
-	defer unix.Close(p[0])
+	defer func() { _ = unix.Close(p[0]) }()
 	data := string(make([]byte, 1<<20))
 	start := time.Now()
 	sendAsync(p[1], data)
@@ -54,11 +54,11 @@ func TestWaitConfigureTimesOutBeforeReader(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	ln, err := net.Listen("unix", filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	go func() {
 		c, err := ln.Accept()
 		if err == nil {
-			defer c.Close()
+			defer func() { _ = c.Close() }()
 			_, _ = io.Copy(io.Discard, c)
 		}
 	}()

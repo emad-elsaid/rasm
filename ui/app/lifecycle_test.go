@@ -122,7 +122,7 @@ func TestAppWindowThroughHostWindow(t *testing.T) {
 	}
 	win, err := a.Open()
 	require.NoError(t, err)
-	var host kit.HostWindow = win
+	host := win
 	require.True(t, host.IsOpen())
 	host.RenderNow()
 	require.NotZero(t, host.Frames())

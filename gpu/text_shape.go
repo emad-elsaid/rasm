@@ -289,12 +289,6 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 
 func flt26(v fixed.Int26_6) float32 { return float32(v) / 64 }
 
-// glyphAdvance is glyph_walk's advance: a rune the face lacks uses the
-// .notdef glyph's advance (index 0), not zero.
-func (s *fontSlot) glyphAdvance(r rune) fixed.Int26_6 {
-	return s.advanceFor(s.faceFor(r), r)
-}
-
 func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
 	if a, ok := f.face.GlyphAdvance(r); ok {
 		return a

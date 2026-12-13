@@ -154,7 +154,7 @@ func fbPathCollapse(p string) string {
 			} else {
 				out = out[:root]
 			}
-		} else if n > 0 && !(n == 1 && p[i] == '.') {
+		} else if n > 0 && (n != 1 || p[i] != '.') {
 			out += string(fbOSSep()) + p[i:j]
 		}
 		i = j
@@ -173,7 +173,7 @@ func fbPathNormalize(p string) string {
 // fbPathResolve is fb_path_resolve: a typed name or path.
 func fbPathResolve(dir, typed string) string {
 	out := typed
-	if !fbOSPathIsAbsolute(typed) && !(len(typed) > 0 && typed[0] == '~') {
+	if !fbOSPathIsAbsolute(typed) && (len(typed) == 0 || typed[0] != '~') {
 		out = fbPathJoin(dir, typed)
 	}
 	return fbPathNormalize(out)

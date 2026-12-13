@@ -439,7 +439,7 @@ func (b *Backend) hookDmabuf() error {
 
 func closePlanes(p []DmabufPlane) {
 	for _, pl := range p {
-		syscall.Close(pl.FD)
+		_ = syscall.Close(pl.FD)
 	}
 }
 
@@ -508,7 +508,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	if res := a.getMemoryFd(b.dev, &gfd, &fd); res != 0 {
 		return t, out, fmt.Errorf("vulkan: export dmabuf: %d", res)
 	}
-	defer syscall.Close(int(fd))
+	defer func() { _ = syscall.Close(int(fd)) }()
 	out = DmabufImage{Width: w, Height: h, Fourcc: fourcc, Modifier: mp.Modifier}
 	for i := range nplanes {
 		var sl subresourceLayout

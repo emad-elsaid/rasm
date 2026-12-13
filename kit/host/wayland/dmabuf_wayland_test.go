@@ -144,7 +144,7 @@ func TestDmabufFormatsFiltered(t *testing.T) {
 func TestDmabufTableBad(t *testing.T) {
 	ent := []dmabufTableEntry{{1, 1}, {2, 2}}
 	fd, _ := dmaTableFD(t, ent, -1)
-	defer unix.Close(fd)
+	defer func() { _ = unix.Close(fd) }()
 	require.Nil(t, readDmabufTable(fd, 0))
 	require.Nil(t, readDmabufTable(fd, 17))
 	require.Nil(t, readDmabufTable(fd, 48), "size past the file would fault")
@@ -220,10 +220,10 @@ func udmabuf(t *testing.T, size int) int {
 	if err != nil {
 		t.Skipf("udmabuf unusable: %v", err)
 	}
-	defer unix.Close(dfd)
+	defer func() { _ = unix.Close(dfd) }()
 	mfd, err := unix.MemfdCreate("udma", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
 	require.NoError(t, err)
-	defer unix.Close(mfd)
+	defer func() { _ = unix.Close(mfd) }()
 	require.NoError(t, unix.Ftruncate(mfd, int64(size)))
 	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
 	require.NoError(t, err)
@@ -279,7 +279,7 @@ func TestWaylandDmabufBufferLive(t *testing.T) {
 	var released [2]bool
 	for i := range bufs {
 		fd := udmabuf(t, w*hgt*4)
-		defer unix.Close(fd)
+		defer func() { _ = unix.Close(fd) }()
 		b, err := h.dmabufCreate(w, hgt, drmFormatXRGB8888, drmModLinear, []dmabufPlane{{FD: fd, Stride: w * 4}})
 		require.NoError(t, err)
 		bufs[i] = b

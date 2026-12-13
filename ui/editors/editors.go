@@ -11,8 +11,8 @@ import (
 	"math"
 	"sort"
 
-	. "github.com/emad-elsaid/bui-go/ui/core"
-	. "github.com/emad-elsaid/bui-go/ui/widgets"
+	uicore "github.com/emad-elsaid/bui-go/ui/core"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
@@ -27,12 +27,12 @@ var rampInterpolations = []string{"Linear", "Ease", "B-Spline", "Constant"}
 // ColorStop is one color ramp stop.
 type ColorStop struct {
 	Pos   float64
-	Color Color
+	Color uicore.Color
 }
 
 // ColorRampOpts is ColorRamp.
 type ColorRampOpts struct {
-	StackOpts
+	uicore.StackOpts
 	Interpolation string // "Linear" (default), "Ease", "B-Spline", "Constant"
 	OnChange      func(stops []ColorStop)
 }
@@ -40,8 +40,8 @@ type ColorRampOpts struct {
 // fallbackColorStops is upstream's default black to white ramp.
 func fallbackColorStops() []ColorStop {
 	return []ColorStop{
-		{Pos: 0, Color: Color{0, 0, 0, 1}},
-		{Pos: 1, Color: Color{1, 1, 1, 1}},
+		{Pos: 0, Color: uicore.Color{0, 0, 0, 1}},
+		{Pos: 1, Color: uicore.Color{1, 1, 1, 1}},
 	}
 }
 
@@ -54,30 +54,30 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 		stops = fallbackColorStops()
 	}
 	root := kit.NewColumn()
-	o.StackOpts.Apply(root)
+	o.Apply(root)
 
 	band := coloreditors.NewRamp()
 	setRampStops(band, stops)
 	interp := colorRampInterpIndex(o.Interpolation)
 
-	posField := NumberField("Pos", 0, NumberOpts{
+	posField := uiwidgets.NumberField("Pos", 0, uiwidgets.NumberOpts{
 		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
-	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{})
-	interpNode := Dropdown("", rampInterpolations, rampInterpolations[interp], DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 3}},
+	swatch := uiwidgets.ColorSwatch("", uicore.Color{0, 0, 0, 1}, uiwidgets.SwatchOpts{})
+	interpNode := uiwidgets.Dropdown("", rampInterpolations, rampInterpolations[interp], uiwidgets.DropdownOpts{
+		ChoiceOpts: uiwidgets.ChoiceOpts{Opts: uicore.Opts{Weight: 3}},
 	})
-	add := IconButton("ADD", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
+	add := uiwidgets.IconButton("ADD", uiwidgets.IconButtonOpts{
+		Opts: uicore.Opts{Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
 	})
-	remove := IconButton("REMOVE", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
+	remove := uiwidgets.IconButton("REMOVE", uiwidgets.IconButtonOpts{
+		Opts: uicore.Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
 	})
-	tools := Row(add, remove, Spacer(Opts{Weight: 3}), interpNode)
+	tools := uicore.Row(add, remove, uiwidgets.Spacer(uicore.Opts{Weight: 3}), interpNode)
 
 	root.Add(tools)
 	root.Add(band)
-	root.Add(Row(posField, swatch))
+	root.Add(uicore.Row(posField, swatch))
 
 	notify := func() {
 		colorRampSync(root)
@@ -87,22 +87,22 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	}
 	setLeaf(root, &leafState{rampNotify: notify})
 
-	On(band, Handlers{Change: func(*kit.Node) { notify() }})
-	On(posField, Handlers{Change: func(n *kit.Node) {
+	uicore.On(band, uicore.Handlers{Change: func(*kit.Node) { notify() }})
+	uicore.On(posField, uicore.Handlers{Change: func(n *kit.Node) {
 		coloreditors.RampSetActivePos(band, n.Value)
 		notify()
 	}})
-	On(swatch, Handlers{Change: func(n *kit.Node) {
+	uicore.On(swatch, uicore.Handlers{Change: func(n *kit.Node) {
 		c := n.ColorValue()
 		coloreditors.RampSetActiveColor(band, c)
 		notify()
 	}})
-	On(interpNode, Handlers{Change: func(n *kit.Node) {
+	uicore.On(interpNode, uicore.Handlers{Change: func(n *kit.Node) {
 		coloreditors.RampSetInterpolation(band, int(n.Value))
 		notify()
 	}})
-	On(add, Handlers{Click: func() { ColorRampAddStop(root) }})
-	On(remove, Handlers{Click: func() { ColorRampRemoveStop(root) }})
+	uicore.On(add, uicore.Handlers{Click: func() { ColorRampAddStop(root) }})
+	uicore.On(remove, uicore.Handlers{Click: func() { ColorRampRemoveStop(root) }})
 
 	coloreditors.RampSetInterpolation(band, interp)
 	colorRampSync(root)
@@ -144,17 +144,17 @@ func colorRampBand(n *kit.Node) *kit.Node {
 	if kit.SameClass(n, coloreditors.RampClass()) {
 		return n
 	}
-	return FindClass(n, coloreditors.RampClass())
+	return uicore.FindClass(n, coloreditors.RampClass())
 }
 
 // colorRampPosField finds the position number field.
 func colorRampPosField(n *kit.Node) *kit.Node {
-	return FindClass(n, number.NumberClass())
+	return uicore.FindClass(n, number.NumberClass())
 }
 
 // colorRampSwatch finds the active stop's color swatch.
 func colorRampSwatch(n *kit.Node) *kit.Node {
-	return FindClass(n, colorpicker.SwatchClass())
+	return uicore.FindClass(n, colorpicker.SwatchClass())
 }
 
 // colorRampSync writes the active stop into the controls without notifying.
@@ -202,7 +202,7 @@ func ColorRampStops(n *kit.Node) []ColorStop {
 		var pos float32
 		var c [4]float32
 		coloreditors.RampGet(band, i, &pos, &c)
-		out[i] = ColorStop{Pos: float64(pos), Color: Color(c)}
+		out[i] = ColorStop{Pos: float64(pos), Color: uicore.Color(c)}
 	}
 	return out
 }
@@ -223,7 +223,7 @@ func ColorRampActive(n *kit.Node) ColorStop {
 	var pos float32
 	var c [4]float32
 	coloreditors.RampGet(band, coloreditors.RampActive(band), &pos, &c)
-	return ColorStop{Pos: float64(pos), Color: Color(c)}
+	return ColorStop{Pos: float64(pos), Color: uicore.Color(c)}
 }
 
 // ColorRampInterpolation is upstream's ColorRamp.interpolation.
@@ -240,12 +240,12 @@ func ColorRampInterpolation(n *kit.Node) string {
 }
 
 // ColorRampEvaluate is upstream's ColorRamp.evaluate.
-func ColorRampEvaluate(n *kit.Node, t float64) Color {
+func ColorRampEvaluate(n *kit.Node, t float64) uicore.Color {
 	var c [4]float32
 	if band := colorRampBand(n); band != nil {
 		coloreditors.RampEvaluate(band, float32(t), &c)
 	}
-	return Color(c)
+	return uicore.Color(c)
 }
 
 // SetColorRampStops replaces the stops and reports the sorted stops.
@@ -275,7 +275,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
-	if d := FindClass(n, menus.DropdownClass()); d != nil {
+	if d := uicore.FindClass(n, menus.DropdownClass()); d != nil {
 		d.SetValueInitial(float64(i))
 	}
 	colorRampNotify(n)
@@ -299,7 +299,7 @@ func SetColorRampActivePos(n *kit.Node, pos float64) {
 }
 
 // SetColorRampActiveColor sets the active stop's color.
-func SetColorRampActiveColor(n *kit.Node, c Color) {
+func SetColorRampActiveColor(n *kit.Node, c uicore.Color) {
 	if band := colorRampBand(n); band != nil {
 		coloreditors.RampSetActiveColor(band, [4]float32(c))
 	}
@@ -364,7 +364,7 @@ type CurvePoint struct {
 
 // CurveMappingOpts is CurveMapping.
 type CurveMappingOpts struct {
-	StackOpts
+	uicore.StackOpts
 	Channels []string // nil is upstream's ("C",)
 	Height   *float64 // widget units; nil keeps upstream's 8
 	OnChange func(channel string, points []CurvePoint)
@@ -393,7 +393,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 		channels = channels[:MaxCurveChannels]
 	}
 	root := kit.NewColumn()
-	o.StackOpts.Apply(root)
+	o.Apply(root)
 
 	graph := coloreditors.NewCurve()
 	if o.Height != nil {
@@ -406,16 +406,16 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 
 	var first *kit.Node
 	if len(channels) > 1 {
-		first = EnumRow("", channels, channels[0], EnumOpts{
-			ChoiceOpts: ChoiceOpts{Opts: Opts{Weight: 4}},
+		first = uiwidgets.EnumRow("", channels, channels[0], uiwidgets.EnumOpts{
+			ChoiceOpts: uiwidgets.ChoiceOpts{Opts: uicore.Opts{Weight: 4}},
 		})
 	} else {
-		first = Spacer(Opts{Weight: 4})
+		first = uiwidgets.Spacer(uicore.Opts{Weight: 4})
 	}
-	reset := IconButton("LOOP_BACK", IconButtonOpts{
-		Opts: Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
+	reset := uiwidgets.IconButton("LOOP_BACK", uiwidgets.IconButtonOpts{
+		Opts: uicore.Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
 	})
-	tools := Row(first, reset)
+	tools := uicore.Row(first, reset)
 	root.Add(tools)
 	root.Add(graph)
 
@@ -429,12 +429,12 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 		curveChannels: append([]string(nil), channels...),
 	})
 	if len(channels) > 1 {
-		On(first, Handlers{Change: func(n *kit.Node) {
+		uicore.On(first, uicore.Handlers{Change: func(n *kit.Node) {
 			coloreditors.CurveSetChannel(graph, int(n.Value))
 		}})
 	}
-	On(reset, Handlers{Click: func() { CurveReset(root) }})
-	On(graph, Handlers{Change: func(*kit.Node) { notify() }})
+	uicore.On(reset, uicore.Handlers{Click: func() { CurveReset(root) }})
+	uicore.On(graph, uicore.Handlers{Change: func(*kit.Node) { notify() }})
 	return root
 }
 
@@ -446,7 +446,7 @@ func curveGraph(n *kit.Node) *kit.Node {
 	if kit.SameClass(n, coloreditors.CurveClass()) {
 		return n
 	}
-	return FindClass(n, coloreditors.CurveClass())
+	return uicore.FindClass(n, coloreditors.CurveClass())
 }
 
 // CurveChannels is upstream's CurveMapping.channels.
@@ -488,7 +488,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 			if g := curveGraph(n); g != nil {
 				coloreditors.CurveSetChannel(g, i)
 			}
-			if e := FindClass(n, menus.EnumClass()); e != nil {
+			if e := uicore.FindClass(n, menus.EnumClass()); e != nil {
 				e.SetValueInitial(float64(i))
 			}
 			return
@@ -616,7 +616,7 @@ func CurveRemoveSelected(n *kit.Node) {
 
 // NormalBallOpts is NormalBall.
 type NormalBallOpts struct {
-	Opts
+	uicore.Opts
 	Size     *float64 // widget units; nil keeps upstream's 4
 	OnChange func(value [3]float64)
 }
@@ -625,7 +625,7 @@ type NormalBallOpts struct {
 // The label is stored for accessibility; upstream accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	n := coloreditors.NewNormal()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -635,7 +635,7 @@ func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 	normalBallStore(n, value)
 	if o.OnChange != nil {
 		cb := o.OnChange
-		On(n, Handlers{Change: func(n *kit.Node) { cb(NormalBallValue(n)) }})
+		uicore.On(n, uicore.Handlers{Change: func(n *kit.Node) { cb(NormalBallValue(n)) }})
 	}
 	return n
 }
@@ -671,7 +671,7 @@ func NormalBallValue(n *kit.Node) [3]float64 {
 // SetNormalBallValue aims the ball and reports the normalized value.
 func SetNormalBallValue(n *kit.Node, value [3]float64) {
 	normalBallStore(n, value)
-	if h := Callbacks(n); h.Change != nil {
+	if h := uicore.Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}
 }
@@ -688,7 +688,7 @@ func NormalBallSize(n *kit.Node) float64 {
 
 // HistogramOpts is Histogram.
 type HistogramOpts struct {
-	Opts
+	uicore.Opts
 	Height   *float64 // widget units; nil keeps upstream's 5
 	Channels int      // 1 (default) luma, 3 interleaved RGB
 }
@@ -698,7 +698,7 @@ type HistogramOpts struct {
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 	n := coloreditors.NewHistogram()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}

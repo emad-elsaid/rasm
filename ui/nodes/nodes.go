@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
@@ -69,9 +69,9 @@ type GraphNodeOpts struct {
 	Inputs    []Socket
 	Outputs   []Socket
 	Location  [2]float64
-	Width     float64 // 0 keeps upstream's 140
-	Kind      string  // header color key; empty uses the fallback color
-	Color     *Color  // overrides Kind's header color
+	Width     float64     // 0 keeps upstream's 140
+	Kind      string      // header color key; empty uses the fallback color
+	Color     *core.Color // overrides Kind's header color
 	Collapsed bool
 	Controls  []Control
 	OnChange  func(node *kit.Node, what string, value any)
@@ -96,7 +96,7 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	n.SetItems(graphNodeItems(o))
 	if o.OnChange != nil {
 		cb := o.OnChange
-		On(n, Handlers{ChangeArgs: func(node *kit.Node, a, b float64) {
+		core.On(n, core.Handlers{ChangeArgs: func(node *kit.Node, a, b float64) {
 			switch int(a) {
 			case NodeEventMove:
 				x, y := nodeedit.GraphNodePos(node)
@@ -309,7 +309,7 @@ type NodeLink struct {
 
 // NodeEditorOpts is NodeEditor.
 type NodeEditorOpts struct {
-	Opts
+	core.Opts
 	Links    []NodeLink
 	Height   *float64 // natural height in units; nil keeps the kit's 14
 	OnLinks  func(links []NodeLink)
@@ -321,7 +321,7 @@ type NodeEditorOpts struct {
 // nil OnDelete removes the nodes, as upstream does.
 func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	n := nodeedit.NewNodeEditor()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}
@@ -332,7 +332,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	}
 	setNodeEditorLinks(n, o.Links)
 	OnLinks, OnDelete := o.OnLinks, o.OnDelete
-	On(n, Handlers{
+	core.On(n, core.Handlers{
 		ChangeArgs: func(n *kit.Node, a, b float64) {
 			switch int(a) {
 			case NodeEventLinks:

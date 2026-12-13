@@ -224,7 +224,7 @@ func readFileMax(path string, max int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if max <= 0 {
 		return io.ReadAll(f)
 	}
@@ -247,7 +247,7 @@ func rd32(d []byte, le bool) uint32 {
 
 // TIFFOrientation is imb_tiff_orientation: the IFD0 Orientation tag (1..8).
 func TIFFOrientation(tiff []byte) int {
-	if len(tiff) < 8 || !((tiff[0] == 'I' && tiff[1] == 'I') || (tiff[0] == 'M' && tiff[1] == 'M')) {
+	if len(tiff) < 8 || (tiff[0] != 'I' || tiff[1] != 'I') && (tiff[0] != 'M' || tiff[1] != 'M') {
 		return 1
 	}
 	le := tiff[0] == 'I'

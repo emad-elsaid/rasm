@@ -8,6 +8,23 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+      - name: WebAssembly unused check
+        run: golangci-lint run --no-config --enable-only unused ./kit/host/wasm ./gpu/backends/webgl
+        env:
+          GOOS: js
+          GOARCH: wasm
+
   test:
     runs-on: ubuntu-latest
     steps:

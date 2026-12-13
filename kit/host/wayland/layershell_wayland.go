@@ -112,14 +112,6 @@ func (ls *layerSurface) ackConfigure(serial uint32) error {
 	return writeIDs(ls, 6, serial)
 }
 
-// setLayer is set_layer (since version 2).
-func (ls *layerSurface) setLayer(l uint32) error {
-	if ls.Context() == nil {
-		return nil
-	}
-	return writeIDs(ls, 8, l)
-}
-
 // destroy is zwlr_layer_surface_v1.destroy.
 func (ls *layerSurface) destroy() {
 	if ls.Context() == nil {

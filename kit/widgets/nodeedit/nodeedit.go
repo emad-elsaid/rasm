@@ -1036,7 +1036,7 @@ func addLink(editor *kit.Node, from, out, to, in int) {
 	links := linksGet(editor)
 	w := 0
 	for _, l := range links {
-		if !(l.To == to && l.In == in) {
+		if l.To != to || l.In != in {
 			links[w] = l
 			w++
 		}
@@ -1052,7 +1052,7 @@ func removeInputLink(editor *kit.Node, to, in int) {
 	links := linksGet(editor)
 	w := 0
 	for _, l := range links {
-		if !(l.To == to && l.In == in) {
+		if l.To != to || l.In != in {
 			links[w] = l
 			w++
 		}

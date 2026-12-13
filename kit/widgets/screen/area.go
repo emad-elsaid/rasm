@@ -317,13 +317,14 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 	}
 	if iter >= 0 {
 		ri := rgnOf(regions[iter])
-		if align1 == RgnAlignLeft {
+		switch align1 {
+		case RgnAlignLeft:
 			if region.WinRct.Xmax+ri.WinX > area.WinX-kit.Unit() {
 				region.Flag |= RgnFlagTooSmall
 				return
 			}
 			region.WinRct.Translate(ri.WinX, 0)
-		} else if align1 == RgnAlignRight {
+		case RgnAlignRight:
 			if region.WinRct.Xmin-ri.WinX < kit.Unit() {
 				region.Flag |= RgnFlagTooSmall
 				return

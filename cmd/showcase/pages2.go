@@ -257,7 +257,8 @@ func (d *demo) editorsPage() *kit.Node {
 	bins := make([]float64, 64)
 	for i := range bins {
 		x := float64(i) / float64(len(bins)-1)
-		bins[i] = math.Exp(-math.Pow((x-0.45)/0.18, 2)) + 0.15*math.Exp(-math.Pow((x-0.82)/0.09, 2))
+		bins[i] = math.Exp(-((x-0.45)/0.18)*((x-0.45)/0.18)) +
+			0.15*math.Exp(-((x-0.82)/0.09)*((x-0.82)/0.09))
 	}
 	hist := uieditors.Histogram(bins, uieditors.HistogramOpts{Height: new(4.0)})
 	ballPanel := section("Normal ball", "Drag the sphere to aim a direction.", ball)

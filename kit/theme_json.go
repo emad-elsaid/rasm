@@ -207,7 +207,7 @@ func ThemeLoadFile(path string) error {
 	if err != nil {
 		return fmt.Errorf("theme file %q: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > maxJSON {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}

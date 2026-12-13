@@ -25,10 +25,9 @@ func TestEncodeSetCursorHotspotInt32(t *testing.T) {
 }
 
 type inputRecorder struct {
-	move, press, release, wheel, key, keyUp int
-	text                                    string
-	keysym                                  string
-	touch                                   int
+	move, press, release, wheel, key int
+	text                             string
+	keysym                           string
 }
 
 func newInputWindow(t *testing.T) (*Window, *inputRecorder) {

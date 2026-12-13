@@ -9,13 +9,13 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	. "github.com/emad-elsaid/bui-go/ui/core"
-	. "github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 // PopoverOpts is Popover.
 type PopoverOpts struct {
-	Opts
+	core.Opts
 	Icon string
 }
 
@@ -23,7 +23,7 @@ type PopoverOpts struct {
 // popover. Children go into its body, as upstream's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 	n := menus.NewPopover()
-	o.Opts.Apply(n)
+	o.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
@@ -46,13 +46,13 @@ func PopoverBody(popover *kit.Node) *kit.Node {
 }
 
 // ColorPickerOpts is ColorPicker and ColorSwatch.
-type ColorPickerOpts = SwatchOpts
+type ColorPickerOpts = widgets.SwatchOpts
 
 // ColorPicker is Blender's color field: a swatch whose click opens the
 // kit's color picker popup (HSV wheel or square, sliders, hex, alpha and
 // eyedropper). It builds the same node as ColorSwatch.
-func ColorPicker(label string, value Color, o ColorPickerOpts) *kit.Node {
-	return ColorSwatch(label, value, o)
+func ColorPicker(label string, value core.Color, o ColorPickerOpts) *kit.Node {
+	return widgets.ColorSwatch(label, value, o)
 }
 
 // ColorPickerPart is one named part of an open picker popup: "area",

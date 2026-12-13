@@ -14,13 +14,10 @@ import (
 // a widget class for the input tests: interactive, records what it got
 type eventLog struct {
 	press, release, motion, key int
-	dragged                     bool
 	cancelled                   bool
-	enter, leave                int
-	cursor                      int
+	leave                       int
 	clicks                      int
 	dbl                         int
-	ctxItems                    int
 }
 
 var hotSerial int
@@ -219,7 +216,7 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	var set int = -1
+	set := -1
 	ctx.SetHost(HostFuncs{CursorFunc: func(c int) { set = c }})
 
 	log := &eventLog{}
@@ -384,7 +381,7 @@ func TestPopupsCloseOnOutsideClick(t *testing.T) {
 
 func TestKeyEventsNodeSeesKeysFirst(t *testing.T) {
 	ctx, _, w, _ := inputRig(t)
-	w.Node.Flags |= NFEvents
+	w.Flags |= NFEvents
 	ctx.Focus = w.Node
 	var sawKey int
 	ctx.Tap = func(e Event) {

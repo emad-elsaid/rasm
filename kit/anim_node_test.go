@@ -68,12 +68,3 @@ func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
 	require.True(t, anim.AnimReducedMotion())
 	require.False(t, ImageTick())
 }
-
-func pickerRig(t *testing.T) (*Context, *Node) {
-	t.Helper()
-	root := NewColumn()
-	ctx := NewContext(root)
-	ctx.WinW, ctx.WinH = 320, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
-	return ctx, root
-}

@@ -153,7 +153,7 @@ func readRecentTail(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer fp.Close()
+	defer func() { _ = fp.Close() }()
 	st, err := fp.Stat()
 	if err != nil {
 		return nil, err

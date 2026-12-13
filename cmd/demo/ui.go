@@ -96,10 +96,10 @@ func uiDemo(timeout time.Duration, dump string) {
 		if err != nil {
 			log.Fatal(err)
 		}
+		defer func() { _ = f.Close() }()
 		if err := png.Encode(f, win.Raster().Image()); err != nil {
 			log.Fatal(err)
 		}
-		f.Close()
 	}
 
 	fmt.Printf("panel=%d,%d,%d,%d collapsed=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d\n",

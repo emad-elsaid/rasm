@@ -8,7 +8,7 @@ package screen
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	. "github.com/emad-elsaid/bui-go/ui/core"
+	core "github.com/emad-elsaid/bui-go/ui/core"
 )
 
 // Screen axes and dock targets, as kit's BK_AXIS_* / BK_DOCK_*.
@@ -34,7 +34,7 @@ const (
 
 // ScreenOpts is Screen.
 type ScreenOpts struct {
-	Opts
+	core.Opts
 	Axis        int     // screen.AxisV (left/right) or screen.AxisH (top/bottom)
 	Factor      float32 // 0.5 when zero
 	Saved       string  // a ScreenLayout arrangement; the host refills editors
@@ -49,7 +49,7 @@ type ScreenOpts struct {
 // for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	s := screen.NewScreen()
-	o.Opts.Apply(s)
+	o.Apply(s)
 	if !o.Fixed { // upstream defaults fill to true
 		s.SetFill(true)
 	}
@@ -104,7 +104,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	}
 	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
 		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
-		On(s, Handlers{
+		core.On(s, core.Handlers{
 			Area: func(n *kit.Node, index, kind int) {
 				area := n
 				if n != nil && kit.SameClass(n, screen.ScreenClass()) {
@@ -278,7 +278,7 @@ type RegionSpec struct {
 
 // AreaOpts is Area.
 type AreaOpts struct {
-	Opts
+	core.Opts
 	Header []*kit.Node // nil: no header region
 }
 
@@ -287,12 +287,12 @@ type AreaOpts struct {
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
 	n := screen.NewArea(editor)
 	n.Text = editor
-	o.Opts.Apply(n)
+	o.Apply(n)
 	if !o.Fixed { // upstream defaults fill to true
 		n.SetFill(true)
 	}
 	if o.Header != nil {
-		n.Add(AreaHeader(StackOpts{Opts: Opts{}}, o.Header...))
+		n.Add(AreaHeader(core.StackOpts{Opts: core.Opts{}}, o.Header...))
 	}
 	if body != nil {
 		n.Add(body)
@@ -338,8 +338,8 @@ func moveArea(tpl, dst *kit.Node) {
 
 // AreaHeader is an editor header region; non-spacer children keep their
 // natural width, as upstream's AreaHeader does.
-func AreaHeader(o StackOpts, children ...*kit.Node) *kit.Node {
-	n := NewStack(screen.NewAreaheader, o, children)
+func AreaHeader(o core.StackOpts, children ...*kit.Node) *kit.Node {
+	n := core.NewStack(screen.NewAreaheader, o, children)
 	for _, c := range children {
 		if c != nil && !isHeaderSpacer(c) {
 			c.SetWeight(float32(0))
@@ -438,5 +438,5 @@ func setResize(n *kit.Node, cb func(size int, hidden bool)) {
 		return
 	}
 	fn := func(_ *kit.Node, size int, hidden bool) { cb(size, hidden) }
-	On(n, Handlers{Resize: fn})
+	core.On(n, core.Handlers{Resize: fn})
 }
