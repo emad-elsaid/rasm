@@ -528,18 +528,20 @@ func (s *StringSearch[T]) Query(query string) []T {
 	queryWords, _ := extractNormalizedWords(query)
 
 	// score every item
-	allScores := make([]*float32, len(s.items))
+	allScores := make([]float32, len(s.items))
+	matched := make([]bool, len(s.items))
 	for i, item := range s.items {
 		if score, ok := scoreQueryAgainstWords(queryWords, item); ok {
-			allScores[i] = &score
+			allScores[i] = score
+			matched[i] = true
 		}
 	}
 
 	// group matching items by score
-	resultIndicesByScore := map[float32][]int{}
+	resultIndicesByScore := make(map[float32][]int)
 	for i, score := range allScores {
-		if score != nil {
-			resultIndicesByScore[*score] = append(resultIndicesByScore[*score], i)
+		if matched[i] {
+			resultIndicesByScore[score] = append(resultIndicesByScore[score], i)
 		}
 	}
 	foundScores := make([]float32, 0, len(resultIndicesByScore))

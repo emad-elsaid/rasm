@@ -38,7 +38,9 @@ type Raster struct {
 
 	cx0, cy0, cx1, cy1 int // clip, exclusive max, always inside the buffer
 
-	damage [][4]int
+	damage  [][4]int
+	polyCov []float32
+	polyXs  []float32
 
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
@@ -1246,8 +1248,17 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 		return
 	}
 	span := x1 - x0
-	cov := make([]float32, span+1)
-	xs := make([]float32, n)
+	if cap(r.polyCov) < span+1 {
+		r.polyCov = make([]float32, span+1)
+	} else {
+		r.polyCov = r.polyCov[:span+1]
+	}
+	if cap(r.polyXs) < n {
+		r.polyXs = make([]float32, n)
+	} else {
+		r.polyXs = r.polyXs[:n]
+	}
+	cov, xs := r.polyCov, r.polyXs
 	subW := float32(1) / polySubsamples
 	for py := y0; py < y1; py++ {
 		clear(cov)
