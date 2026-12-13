@@ -1,5 +1,7 @@
 # Headless Testing
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Every context can render without a display. That is how the project tests
 widgets, input and pixels.
 
@@ -10,7 +12,7 @@ they construct, like any other code.
 
 ```go
 app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{},
-	ui.Label("hello"),
+	widgets.Label("hello"),
 )
 defer app.Close()
 
@@ -23,7 +25,7 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := ui.Column(ui.Label("hello", ui.LabelOpts{}))
+root := ui.Column(widgets.Label("hello", widgets.LabelOpts{}))
 ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
@@ -39,7 +41,7 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 
 ```go
 clicked := false
-button := ui.Button("Go", ui.ButtonOpts{
+button := widgets.Button("Go", widgets.ButtonOpts{
 	OnClick: func() { clicked = true },
 })
 app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{}, button)

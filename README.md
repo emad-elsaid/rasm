@@ -19,12 +19,13 @@ import (
 	"log"
 
 	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	app := ui.New("Hello",
-		ui.Label("Hello, BUI"),
-		ui.Button("Click me", ui.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		widgets.Label("Hello, BUI"),
+		widgets.Button("Click me", widgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -32,6 +33,9 @@ func main() {
 	}
 }
 ```
+
+The root `ui` package provides app lifecycle and shared core helpers. Import
+feature packages such as `ui/widgets` explicitly for their constructors.
 
 ## Documentation
 

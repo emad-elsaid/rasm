@@ -6,6 +6,8 @@ package ui
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
@@ -14,7 +16,7 @@ func TestMotionPropsMount(t *testing.T) {
 	if !kit.AnimAvailable() {
 		t.Skip("the noanim build has no engine")
 	}
-	n := NumberSlider("V", 0.8, NumberOpts{Opts: Opts{
+	n := widgets.NumberSlider("V", 0.8, widgets.NumberOpts{Opts: Opts{
 		Initial:    map[string]any{"value": 0.0},
 		Animate:    map[string]any{"value": 1.0},
 		Transition: map[string]any{"duration": 1.0},
@@ -35,7 +37,7 @@ func TestMotionHeldInitial(t *testing.T) {
 	if !kit.AnimAvailable() {
 		t.Skip("the noanim build has no engine")
 	}
-	n := NumberSlider("V", 0.8, NumberOpts{Opts: Opts{
+	n := widgets.NumberSlider("V", 0.8, widgets.NumberOpts{Opts: Opts{
 		Initial: map[string]any{"value": 0.0},
 		Animate: map[string]any{"factor": 0.0},
 	}})

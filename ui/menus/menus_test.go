@@ -4,8 +4,9 @@
 package menus
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	. "github.com/emad-elsaid/bui-go/ui/core"
@@ -45,7 +46,7 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 	data1 := map[string]int{"id": 1}
 	subClicks, topClicks := 0, 0
 	items := []MenuItem{
-		{Text: "New", Icon: "FILE", Shortcut: "Ctrl N", Checked: Checked(false),
+		{Text: "New", Icon: "FILE", Shortcut: "Ctrl N", Checked: new(false),
 			Data: data1, Ref: ref1, OnClick: func() { topClicks++ }},
 		{Text: "More", Sub: []MenuItem{
 			{Text: "Child", Data: "child", Ref: ref2, OnClick: func() { subClicks++ }},

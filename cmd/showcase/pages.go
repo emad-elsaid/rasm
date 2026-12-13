@@ -8,6 +8,8 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	uipopover "github.com/emad-elsaid/bui-go/ui/popover"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func dim() *ui.Color {
@@ -21,21 +23,21 @@ func accent() *ui.Color {
 }
 
 func page(intro string, content ...*kit.Node) *kit.Node {
-	col := ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(10)},
-		ui.Label(intro, ui.LabelOpts{Color: dim()}))
+	col := ui.ColumnWith(ui.StackOpts{Spacing: new(10)},
+		uiwidgets.Label(intro, uiwidgets.LabelOpts{Color: dim()}))
 	for _, c := range content {
 		col.Add(c)
 	}
 	return ui.ScrollView(col, ui.ScrollOpts{
 		Opts: ui.Opts{Fill: true},
-		Rows: ui.Ptr(30.0),
+		Rows: new(30.0),
 	})
 }
 
 func section(title, blurb string, content ...*kit.Node) *kit.Node {
 	body := make([]*kit.Node, 0, len(content)+1)
 	if blurb != "" {
-		body = append(body, ui.Label(blurb, ui.LabelOpts{Color: dim()}))
+		body = append(body, uiwidgets.Label(blurb, uiwidgets.LabelOpts{Color: dim()}))
 	}
 	body = append(body, content...)
 	return ui.Panel(title, body...)
@@ -47,11 +49,11 @@ func row(children ...*kit.Node) *kit.Node {
 			c.SetWeight(0)
 		}
 	}
-	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
+	return ui.RowWith(ui.StackOpts{Spacing: new(8)}, children...)
 }
 
 func drow(children ...*kit.Node) *kit.Node {
-	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8)}, children...)
+	return ui.RowWith(ui.StackOpts{Spacing: new(8)}, children...)
 }
 
 func (d *demo) buildPages() ([]string, *kit.Node) {
@@ -83,37 +85,37 @@ func (d *demo) buildPages() ([]string, *kit.Node) {
 }
 
 func (d *demo) overviewPage() *kit.Node {
-	hero := ui.BoxWith(ui.StackOpts{Spacing: ui.Ptr(6), Padding: 12},
-		ui.Label("A working tour of bui-go", ui.LabelOpts{Bold: true}),
-		ui.Label("Blender's UI engine, ported to Go. Everything here is built with the same public ui constructors "+
-			"you would use in an addon or tool: no demo-only widgets.", ui.LabelOpts{Color: dim()}),
-		ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(8), Align: true},
-			ui.Label("kit "+kit.Version, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: accent()}),
-			ui.Label(fmt.Sprintf("theme %s", kit.ThemeName()), ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
-			ui.Label(fmt.Sprintf("animations %v", kit.AnimAvailable()), ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+	hero := ui.BoxWith(ui.StackOpts{Spacing: new(6), Padding: 12},
+		uiwidgets.Label("A working tour of bui-go", uiwidgets.LabelOpts{Bold: true}),
+		uiwidgets.Label("Blender's UI engine, ported to Go. Everything here is built with the same public ui constructors "+
+			"you would use in an addon or tool: no demo-only widgets.", uiwidgets.LabelOpts{Color: dim()}),
+		ui.RowWith(ui.StackOpts{Spacing: new(8), Align: true},
+			uiwidgets.Label("kit "+kit.Version, uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: accent()}),
+			uiwidgets.Label(fmt.Sprintf("theme %s", kit.ThemeName()), uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			uiwidgets.Label(fmt.Sprintf("animations %v", kit.AnimAvailable()), uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
 		),
 	)
 
 	nav := make([]*kit.Node, 0, len(d.pages)-1)
 	for i := 1; i < len(d.pages); i++ {
 		index := i
-		nav = append(nav, ui.Button(d.pages[i], ui.ButtonOpts{
+		nav = append(nav, uiwidgets.Button(d.pages[i], uiwidgets.ButtonOpts{
 			Opts:    ui.Opts{Desc: "Open the " + d.pages[i] + " tab"},
 			OnClick: func() { d.goTab(index) },
 		}))
 	}
 	quick := section("Jump in", "Each tab is a family: variants side by side, every callback wired to the footer status.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, nav...))
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(6)}, Columns: new(4)}, nav...))
 
 	live := section("Live at a glance", "These are real widgets, not screenshots. Drag the slider, toggle the box, press the button.",
 		drow(
-			ui.Checkbox("Enabled", true, ui.CheckOpts{Opts: ui.Opts{Fixed: true}}),
-			ui.NumberSlider("Amount", 0.65, ui.NumberOpts{Opts: ui.Opts{Weight: 2}, OnChange: func(v float64) {
+			uiwidgets.Checkbox("Enabled", true, uiwidgets.CheckOpts{Opts: ui.Opts{Fixed: true}}),
+			uiwidgets.NumberSlider("Amount", 0.65, uiwidgets.NumberOpts{Opts: ui.Opts{Weight: 2}, OnChange: func(v float64) {
 				d.flash("slider → %.2f", v)
 			}}),
-			ui.Button("Say hello", ui.ButtonOpts{OnClick: func() { d.flash("hello from the overview") }}),
+			uiwidgets.Button("Say hello", uiwidgets.ButtonOpts{OnClick: func() { d.flash("hello from the overview") }}),
 		),
-		ui.Progress(0.65, ui.ProgressOpts{Text: "65% · plain progress"}),
+		uiwidgets.Progress(0.65, uiwidgets.ProgressOpts{Text: "65% · plain progress"}),
 	)
 
 	traits := []string{
@@ -125,14 +127,14 @@ func (d *demo) overviewPage() *kit.Node {
 	}
 	cells := make([]*kit.Node, 0, len(traits))
 	for _, t := range traits {
-		cells = append(cells, ui.Label(t, ui.LabelOpts{
+		cells = append(cells, uiwidgets.Label(t, uiwidgets.LabelOpts{
 			Opts:  ui.Opts{Fixed: true},
 			Icon:  "CHECKMARK",
 			Color: dim(),
 		}))
 	}
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(4)}, Columns: ui.Ptr(4)}, cells...))
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(4)}, Columns: new(4)}, cells...))
 
 	return page("Start anywhere. The tab strip stays put; the footer echoes what just happened.", hero, quick, live, chips)
 }
@@ -140,39 +142,39 @@ func (d *demo) overviewPage() *kit.Node {
 func (d *demo) buttonsPage() *kit.Node {
 	variants := section("Variants", "Same constructor, different options: flat, icon, both, disabled and fixed width.",
 		row(
-			ui.Button("Default", ui.ButtonOpts{}),
-			ui.Button("Flat", ui.ButtonOpts{Flat: true}),
-			ui.Button("Save", ui.ButtonOpts{Icon: "FILE_TICK"}),
-			ui.Button("Play", ui.ButtonOpts{Icon: "PLAY", Flat: true}),
-			ui.Button("Disabled", ui.ButtonOpts{Opts: ui.Opts{Disabled: true}}),
-			ui.Button("Fixed", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}}),
+			uiwidgets.Button("Default", uiwidgets.ButtonOpts{}),
+			uiwidgets.Button("Flat", uiwidgets.ButtonOpts{Flat: true}),
+			uiwidgets.Button("Save", uiwidgets.ButtonOpts{Icon: "FILE_TICK"}),
+			uiwidgets.Button("Play", uiwidgets.ButtonOpts{Icon: "PLAY", Flat: true}),
+			uiwidgets.Button("Disabled", uiwidgets.ButtonOpts{Opts: ui.Opts{Disabled: true}}),
+			uiwidgets.Button("Fixed", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}}),
 		),
 		drow(
-			ui.IconButton("TRIA_RIGHT", ui.IconButtonOpts{Opts: ui.Opts{Desc: "Flat icon button"}}),
-			ui.IconButton("TRIA_LEFT", ui.IconButtonOpts{Emboss: true, Opts: ui.Opts{Desc: "Embossed icon button"}}),
-			ui.IconButton("QUESTION", ui.IconButtonOpts{Opts: ui.Opts{Desc: "Another icon only"}}),
+			uiwidgets.IconButton("TRIA_RIGHT", uiwidgets.IconButtonOpts{Opts: ui.Opts{Desc: "Flat icon button"}}),
+			uiwidgets.IconButton("TRIA_LEFT", uiwidgets.IconButtonOpts{Emboss: true, Opts: ui.Opts{Desc: "Embossed icon button"}}),
+			uiwidgets.IconButton("QUESTION", uiwidgets.IconButtonOpts{Opts: ui.Opts{Desc: "Another icon only"}}),
 		),
 	)
 
-	counter := ui.Label("0 clicks", ui.LabelOpts{Bold: true})
+	counter := uiwidgets.Label("0 clicks", uiwidgets.LabelOpts{Bold: true})
 	add := func(n int) func() {
 		return func() { d.flash("counter +%d", n) }
 	}
 	clicks := section("Click feedback", "OnClick runs on release over the button. This row keeps a count.",
 		drow(
-			ui.Button("+1", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
+			uiwidgets.Button("+1", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
 				cur := 0
 				fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+1))
 				add(1)()
 			}}),
-			ui.Button("+10", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
+			uiwidgets.Button("+10", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}, OnClick: func() {
 				cur := 0
 				fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+10))
 				add(10)()
 			}}),
-			ui.Button("Reset", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}, Flat: true, OnClick: func() {
+			uiwidgets.Button("Reset", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}, Flat: true, OnClick: func() {
 				counter.SetText("0 clicks")
 				d.flash("counter reset")
 			}}),
@@ -182,18 +184,18 @@ func (d *demo) buttonsPage() *kit.Node {
 
 	tips := section("Tooltips", "Hover and wait; Desc becomes the kit's tooltip.",
 		row(
-			ui.Button("Hover me", ui.ButtonOpts{Opts: ui.Opts{Desc: "A tooltip from ButtonOpts.Opts.Desc"}}),
-			ui.Button("And me", ui.ButtonOpts{Icon: "INFO", Opts: ui.Opts{Desc: "Icons and text can be combined"}}),
-			ui.Checkbox("Toggle me", false, ui.CheckOpts{Opts: ui.Opts{Desc: "Booleans take tooltips too"}}),
+			uiwidgets.Button("Hover me", uiwidgets.ButtonOpts{Opts: ui.Opts{Desc: "A tooltip from ButtonOpts.Opts.Desc"}}),
+			uiwidgets.Button("And me", uiwidgets.ButtonOpts{Icon: "INFO", Opts: ui.Opts{Desc: "Icons and text can be combined"}}),
+			uiwidgets.Checkbox("Toggle me", false, uiwidgets.CheckOpts{Opts: ui.Opts{Desc: "Booleans take tooltips too"}}),
 		),
 	)
 
 	weights := section("Weights in a row", "Weight shares the spare width; Fixed asks for the natural size.",
 		drow(
-			ui.Button("weight 1", ui.ButtonOpts{Opts: ui.Opts{Weight: 1}}),
-			ui.Button("weight 2", ui.ButtonOpts{Opts: ui.Opts{Weight: 2}}),
-			ui.Button("weight 3", ui.ButtonOpts{Opts: ui.Opts{Weight: 3}}),
-			ui.Button("fixed", ui.ButtonOpts{Opts: ui.Opts{Fixed: true}}),
+			uiwidgets.Button("weight 1", uiwidgets.ButtonOpts{Opts: ui.Opts{Weight: 1}}),
+			uiwidgets.Button("weight 2", uiwidgets.ButtonOpts{Opts: ui.Opts{Weight: 2}}),
+			uiwidgets.Button("weight 3", uiwidgets.ButtonOpts{Opts: ui.Opts{Weight: 3}}),
+			uiwidgets.Button("fixed", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}}),
 		),
 	)
 
@@ -203,64 +205,64 @@ func (d *demo) buttonsPage() *kit.Node {
 func (d *demo) inputsPage() *kit.Node {
 	booleans := section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
 		row(
-			ui.Checkbox("Checkbox", true, ui.CheckOpts{}),
-			ui.Checkbox("Off", false, ui.CheckOpts{}),
-			ui.Checkbox("Disabled", true, ui.CheckOpts{Opts: ui.Opts{Disabled: true}}),
+			uiwidgets.Checkbox("Checkbox", true, uiwidgets.CheckOpts{}),
+			uiwidgets.Checkbox("Off", false, uiwidgets.CheckOpts{}),
+			uiwidgets.Checkbox("Disabled", true, uiwidgets.CheckOpts{Opts: ui.Opts{Disabled: true}}),
 		),
 		row(
-			ui.Toggle("Toggle", true, ui.CheckOpts{}),
-			ui.Toggle("Icon", false, ui.CheckOpts{Icon: "LOCKED", IconOn: "UNLOCKED"}),
-			ui.Toggle("Flat", true, ui.CheckOpts{Flat: true}),
-			ui.Decorator(true, ui.CheckOpts{}),
-			ui.Decorator(false, ui.CheckOpts{}),
+			uiwidgets.Toggle("Toggle", true, uiwidgets.CheckOpts{}),
+			uiwidgets.Toggle("Icon", false, uiwidgets.CheckOpts{Icon: "LOCKED", IconOn: "UNLOCKED"}),
+			uiwidgets.Toggle("Flat", true, uiwidgets.CheckOpts{Flat: true}),
+			uiwidgets.Decorator(true, uiwidgets.CheckOpts{}),
+			uiwidgets.Decorator(false, uiwidgets.CheckOpts{}),
 		),
 	)
 
-	echo := ui.Label("the live field echoes here", ui.LabelOpts{Color: dim()})
+	echo := uiwidgets.Label("the live field echoes here", uiwidgets.LabelOpts{Color: dim()})
 	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
 		drow(
-			ui.TextField("Name", "Cube", ui.TextOpts{OnChange: func(v string) {
+			uiwidgets.TextField("Name", "Cube", uiwidgets.TextOpts{OnChange: func(v string) {
 				echo.SetText("name → " + v)
 				d.flash("text name → %q", v)
 			}}),
-			ui.TextField("Live", "", ui.TextOpts{Opts: ui.Opts{Weight: 2}, Placeholder: "type…", Live: true,
+			uiwidgets.TextField("Live", "", uiwidgets.TextOpts{Opts: ui.Opts{Weight: 2}, Placeholder: "type…", Live: true,
 				OnChange: func(v string) { echo.SetText("live → " + v) }}),
 		),
 		drow(
-			ui.SearchField("", ui.TextOpts{Opts: ui.Opts{Weight: 2}, OnChange: func(v string) {
+			uiwidgets.SearchField("", uiwidgets.TextOpts{Opts: ui.Opts{Weight: 2}, OnChange: func(v string) {
 				d.flash("search → %q", v)
 			}}),
-			ui.HotkeyField("Shortcut", "Ctrl+S", ui.TextOpts{}),
+			uiwidgets.HotkeyField("Shortcut", "Ctrl+S", uiwidgets.TextOpts{}),
 		),
 		echo,
-		ui.TextArea("Multi-line text\nsecond line\nthird line", ui.TextAreaOpts{Rows: 4,
+		uiwidgets.TextArea("Multi-line text\nsecond line\nthird line", uiwidgets.TextAreaOpts{Rows: 4,
 			OnChange: func(v string) { d.flash("textarea → %d bytes", len(v)) }}),
 	)
 
 	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
 		drow(
-			ui.Int("Count", 5, ui.NumberOpts{OnChange: func(v float64) { d.flash("int → %.0f", v) }}),
-			ui.NumberField("Size", 1.25, ui.NumberOpts{Suffix: " m", Precision: ui.Ptr(2),
+			uiwidgets.Int("Count", 5, uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("int → %.0f", v) }}),
+			uiwidgets.NumberField("Size", 1.25, uiwidgets.NumberOpts{Suffix: " m", Precision: new(2),
 				OnChange: func(v float64) { d.flash("size → %.2f m", v) }}),
-			ui.NumberField("Angle", 45, ui.NumberOpts{Suffix: "°", Min: ui.Ptr(0.0), Max: ui.Ptr(360.0),
-				Step: ui.Ptr(5.0)}),
+			uiwidgets.NumberField("Angle", 45, uiwidgets.NumberOpts{Suffix: "°", Min: new(0.0), Max: new(360.0),
+				Step: new(5.0)}),
 		),
 		drow(
-			ui.NumberSlider("Factor", 0.35, ui.NumberOpts{OnChange: func(v float64) { d.flash("factor → %.2f", v) }}),
-			ui.NumberSlider("Range", 0, ui.NumberOpts{Min: ui.Ptr(-1.0), Max: ui.Ptr(1.0), Step: ui.Ptr(0.05)}),
+			uiwidgets.NumberSlider("Factor", 0.35, uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("factor → %.2f", v) }}),
+			uiwidgets.NumberSlider("Range", 0, uiwidgets.NumberOpts{Min: new(-1.0), Max: new(1.0), Step: new(0.05)}),
 		),
 	)
 
 	vectors := section("Vectors and composite fields", "VectorField groups N scrubbable numbers; the label/axis options are all optional.",
-		ui.VectorField("Location", []float64{0, 0, 0}, ui.VectorOpts{Axes: "XYZ",
+		uiwidgets.VectorField("Location", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ",
 			OnChange: func(v []float64) { d.flash("location → %.2f %.2f %.2f", v[0], v[1], v[2]) }}),
-		ui.VectorField("Color", []float64{0.8, 0.4, 0.1}, ui.VectorOpts{Axes: "RGB", Min: ui.Ptr(0.0), Max: ui.Ptr(1.0),
-			Precision: ui.Ptr(2)}),
+		uiwidgets.VectorField("Color", []float64{0.8, 0.4, 0.1}, uiwidgets.VectorOpts{Axes: "RGB", Min: new(0.0), Max: new(1.0),
+			Precision: new(2)}),
 	)
 
-	events := ui.BoxWith(ui.StackOpts{Spacing: ui.Ptr(4), Padding: 10, Opts: ui.Opts{Events: true}},
-		ui.Label("Raw event inspector", ui.LabelOpts{Bold: true}),
-		ui.Label("Click, drag, wheel or press a key while this box has focus.", ui.LabelOpts{Color: dim()}),
+	events := ui.BoxWith(ui.StackOpts{Spacing: new(4), Padding: 10, Opts: ui.Opts{Events: true}},
+		uiwidgets.Label("Raw event inspector", uiwidgets.LabelOpts{Bold: true}),
+		uiwidgets.Label("Click, drag, wheel or press a key while this box has focus.", uiwidgets.LabelOpts{Color: dim()}),
 	)
 	ui.On(events, ui.Handlers{
 		Press: func(n *kit.Node, mods, button, x, y int) {
@@ -286,43 +288,43 @@ func (d *demo) choicesPage() *kit.Node {
 	icons := []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA"}
 	dropdowns := section("Dropdowns and enums", "Dropdown is a menu button; EnumRow is an inline radio group. Icons are parallel to items.",
 		row(
-			ui.Dropdown("Object", items, "Cube", ui.DropdownOpts{
-				ChoiceOpts: ui.ChoiceOpts{OnChange: func(v string) { d.flash("object → %s", v) }},
+			uiwidgets.Dropdown("Object", items, "Cube", uiwidgets.DropdownOpts{
+				ChoiceOpts: uiwidgets.ChoiceOpts{OnChange: func(v string) { d.flash("object → %s", v) }},
 			}),
-			ui.Dropdown("With icons", items, "Camera", ui.DropdownOpts{
-				ChoiceOpts: ui.ChoiceOpts{Icons: icons, OnChange: func(v string) { d.flash("icon object → %s", v) }},
+			uiwidgets.Dropdown("With icons", items, "Camera", uiwidgets.DropdownOpts{
+				ChoiceOpts: uiwidgets.ChoiceOpts{Icons: icons, OnChange: func(v string) { d.flash("icon object → %s", v) }},
 			}),
-			ui.Dropdown("Icon only", items, "Light", ui.DropdownOpts{
+			uiwidgets.Dropdown("Icon only", items, "Light", uiwidgets.DropdownOpts{
 				IconOnly:   true,
-				ChoiceOpts: ui.ChoiceOpts{Icons: icons, Opts: ui.Opts{Desc: "Icon-only dropdown"}},
+				ChoiceOpts: uiwidgets.ChoiceOpts{Icons: icons, Opts: ui.Opts{Desc: "Icon-only dropdown"}},
 			}),
 		),
 		drow(
-			ui.EnumRow("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", ui.EnumOpts{
-				ChoiceOpts: ui.ChoiceOpts{OnChange: func(v string) { d.flash("mode → %s", v) }},
+			uiwidgets.EnumRow("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", uiwidgets.EnumOpts{
+				ChoiceOpts: uiwidgets.ChoiceOpts{OnChange: func(v string) { d.flash("mode → %s", v) }},
 			}),
 		),
 		drow(
-			ui.EnumRow("Axis", []string{"X", "Y", "Z"}, "Y", ui.EnumOpts{Vertical: true}),
-			ui.EnumRow("Snap", []string{"GRID", "VERTEX", "FACE"}, "VERTEX", ui.EnumOpts{
+			uiwidgets.EnumRow("Axis", []string{"X", "Y", "Z"}, "Y", uiwidgets.EnumOpts{Vertical: true}),
+			uiwidgets.EnumRow("Snap", []string{"GRID", "VERTEX", "FACE"}, "VERTEX", uiwidgets.EnumOpts{
 				IconOnly:   true,
-				ChoiceOpts: ui.ChoiceOpts{Opts: ui.Opts{Fixed: true}, Icons: []string{"SNAP_GRID", "SNAP_VERTEX", "SNAP_FACE"}},
+				ChoiceOpts: uiwidgets.ChoiceOpts{Opts: ui.Opts{Fixed: true}, Icons: []string{"SNAP_GRID", "SNAP_VERTEX", "SNAP_FACE"}},
 			}),
 		),
 	)
 
-	preview := ui.ColorSwatch("Preview", ui.Color3(0.25, 0.55, 0.95), ui.SwatchOpts{})
+	preview := uiwidgets.ColorSwatch("Preview", ui.Color3(0.25, 0.55, 0.95), uiwidgets.SwatchOpts{})
 	colors := section("Color", "Swatches open the full picker on click; circle, square and no-alpha are options.",
 		row(
-			ui.ColorSwatch("Circle", ui.Color3(0.9, 0.35, 0.2), ui.SwatchOpts{OnChange: func(c ui.Color) {
+			uiwidgets.ColorSwatch("Circle", ui.Color3(0.9, 0.35, 0.2), uiwidgets.SwatchOpts{OnChange: func(c ui.Color) {
 				preview.SetColor([4]float32(c))
 				d.flash("color → rgba(%.2f %.2f %.2f %.2f)", c[0], c[1], c[2], c[3])
 			}}),
-			ui.ColorSwatch("Square", ui.Color3(0.2, 0.8, 0.4), ui.SwatchOpts{Picker: "square"}),
-			ui.ColorSwatch("No alpha", ui.Color3(0.9, 0.75, 0.2), ui.SwatchOpts{NoAlpha: true}),
-			ui.ColorPicker("Picker", ui.Color{0.4, 0.4, 0.95, 1}, ui.ColorPickerOpts{}),
+			uiwidgets.ColorSwatch("Square", ui.Color3(0.2, 0.8, 0.4), uiwidgets.SwatchOpts{Picker: "square"}),
+			uiwidgets.ColorSwatch("No alpha", ui.Color3(0.9, 0.75, 0.2), uiwidgets.SwatchOpts{NoAlpha: true}),
+			uipopover.ColorPicker("Picker", ui.Color{0.4, 0.4, 0.95, 1}, uipopover.ColorPickerOpts{}),
 		),
-		drow(ui.Label("preview →", ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}), preview),
+		drow(uiwidgets.Label("preview →", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}), preview),
 	)
 
 	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, colors)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/stretchr/testify/require"
@@ -36,9 +37,9 @@ func TestRegionDemoLive(t *testing.T) {
 	require.Greater(t, s.canvas.H, 0)
 
 	theme := kit.ActiveTheme()
-	require.True(t, near(pixel(win.Raster(), 5, 5), theme.AreaHeader, 2))
-	require.True(t, near(pixel(win.Raster(), s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+2),
+	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), 5, 5), theme.AreaHeader, 2))
+	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+2),
 		theme.TabsBg, 2))
-	require.True(t, near(pixel(win.Raster(), s.frame.X+s.frame.W/2, s.frame.Y+4),
+	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), s.frame.X+s.frame.W/2, s.frame.Y+4),
 		theme.PanelHeader, 2))
 }

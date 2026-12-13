@@ -5,21 +5,22 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
+	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region menus
-	file := ui.MenuButton("File", []ui.MenuItem{
+	file := uimenus.MenuButton("File", []uimenus.MenuItem{
 		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: func() {}},
 		{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O", OnClick: func() {}},
-		ui.MenuSeparator(),
+		uimenus.MenuSeparator(),
 		{Text: "Quit", Icon: "X", OnClick: func() {}},
-	}, ui.MenuButtonOpts{})
+	}, uimenus.MenuButtonOpts{})
 
-	bar := ui.MenuBar(ui.MenuBarOpts{
+	bar := uimenus.MenuBar(uimenus.MenuBarOpts{
 		Right: []*kit.Node{
-			ui.Label("ready", ui.LabelOpts{}),
+			uiwidgets.Label("ready", uiwidgets.LabelOpts{}),
 		},
 	}, file)
 	// #endregion menus

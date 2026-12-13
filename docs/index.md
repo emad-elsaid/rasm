@@ -22,7 +22,7 @@ features:
   - title: Blender Widgets
     details: Panels, tabs, lists, trees, color pickers, menus, node editors and Blender's screen/area layout.
   - title: Declarative Facade
-    details: Build a tree with ui.Column, ui.Button, ui.TreeView and typed callbacks, or drop to kit for exact control.
+    details: Build a tree with ui.Column, widgets.Button, views.TreeView and typed callbacks, or drop to kit for exact control.
   - title: Headless Rendering
     details: Render any context into a gpu.Raster, assert pixels in tests, and present through the native Wayland/X11 hosts or the WebGL, GL and Vulkan presenters.
   - title: Pixel Fidelity

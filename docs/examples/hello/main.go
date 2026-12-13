@@ -5,6 +5,8 @@ package main
 import (
 	"fmt"
 
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
 )
@@ -12,11 +14,11 @@ import (
 func main() {
 	// #region hello
 	app := ui.NewWith("Hello", [2]int{380, 170}, ui.AppOpts{
-		Padding: ui.Ptr(18),
-		Spacing: ui.Ptr(12),
+		Padding: new(18),
+		Spacing: new(12),
 	},
-		ui.Label("Hello, BUI", ui.LabelOpts{Bold: true}),
-		ui.Button("Click me", ui.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		uiwidgets.Label("Hello, BUI", uiwidgets.LabelOpts{Bold: true}),
+		uiwidgets.Button("Click me", uiwidgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello
 	example.Run(app)

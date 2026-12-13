@@ -5,13 +5,14 @@
 package media
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -41,12 +42,12 @@ func TestImageMappingAndPixel(t *testing.T) {
 
 	root := Column()
 	ctx := coretest.Bind(root)
-	img := Image(path, ImageOpts{Fit: "fill", Frame: Ptr(1)})
+	img := Image(path, ImageOpts{Fit: "fill", Frame: new(1)})
 	root.Add(img)
 	require.Equal(t, "image", img.Type())
 	require.Equal(t, kit.FitFill, img.ImageFit)
 	require.Equal(t, 2, img.ImageFrame)
-	require.Equal(t, Ptr(1), ImageFrame(img))
+	require.Equal(t, new(1), ImageFrame(img))
 	w, h, ok := ImageSize(img)
 	require.True(t, ok)
 	require.Equal(t, 2, w)
@@ -67,9 +68,9 @@ func TestImageMappingAndPixel(t *testing.T) {
 
 	SetImageFrame(img, nil)
 	require.Zero(t, img.ImageFrame)
-	SetImageFrame(img, Ptr(3))
+	SetImageFrame(img, new(3))
 	require.Equal(t, 4, img.ImageFrame)
-	SetImageFrame(img, Ptr(-1))
+	SetImageFrame(img, new(-1))
 	require.Zero(t, img.ImageFrame)
 	SetImageSource(img, "")
 	require.Equal(t, kit.FitFill, img.ImageFit, "a cleared source keeps the fit")
@@ -82,11 +83,11 @@ func TestVideoMappingAndUnsupportedState(t *testing.T) {
 		Controls:     true,
 		Loop:         true,
 		Muted:        true,
-		Volume:       Ptr(0.5),
+		Volume:       new(0.5),
 		AudioEffects: true,
 		Poster:       "poster.png",
 		Fit:          "cover",
-		Autoplay:     Ptr(false),
+		Autoplay:     new(false),
 		OnState:      func(s int) { states = append(states, s) },
 		OnEnded:      func() { ended++ },
 	})

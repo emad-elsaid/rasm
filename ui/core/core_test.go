@@ -1,31 +1,25 @@
 // Tests for the shared foundation: options, containers, dispatch, motion
-// metadata, node replacement and the App host.
+// metadata and node replacement.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core_test
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"github.com/stretchr/testify/require"
 )
-
-func bind(root *kit.Node) *kit.Context {
-	ctx := kit.NewContext(root)
-	core.Bind(ctx)
-	return ctx
-}
 
 func TestStackMapping(t *testing.T) {
 	a, b := kit.NewLabel(), kit.NewLabel()
 	col := core.ColumnWith(core.StackOpts{
 		Opts:    core.Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
 		Align:   true,
-		Spacing: core.Ptr(6),
+		Spacing: new(6),
 		Padding: 4,
 	}, a, b)
 	require.Equal(t, "column", col.Type())
@@ -48,7 +42,7 @@ func TestStackMapping(t *testing.T) {
 	require.InDelta(t, 0.6, b.Weight, 1e-6)
 	require.Equal(t, "split", split.Type())
 
-	grid := core.GridWith(core.GridOpts{Columns: core.Ptr(3)})
+	grid := core.GridWith(core.GridOpts{Columns: new(3)})
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
 
@@ -133,7 +127,7 @@ func TestSideTabsAndSidebar(t *testing.T) {
 
 func TestScrollViewMapping(t *testing.T) {
 	child := kit.NewColumn()
-	view := core.ScrollView(child, core.ScrollOpts{Rows: core.Ptr(3.0)})
+	view := core.ScrollView(child, core.ScrollOpts{Rows: new(3.0)})
 	require.Equal(t, "scroll", view.Type())
 	require.Equal(t, 3, view.Rows)
 	require.Same(t, child, view.Kids[0])
@@ -144,7 +138,7 @@ func TestScrollViewMapping(t *testing.T) {
 
 func TestDispatchAndBind(t *testing.T) {
 	root := core.Column()
-	ctx := bind(root)
+	ctx := coretest.Bind(root)
 	n := controls.NewButton()
 	root.Add(n)
 
@@ -236,22 +230,4 @@ func TestBindConfiguresContextMenu(t *testing.T) {
 	core.Bind(ctx)
 	ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
 	require.True(t, called)
-}
-
-func TestAppHeadless(t *testing.T) {
-	a := app.NewWith("Test", [2]int{200, 120}, app.AppOpts{})
-	require.NotNil(t, a)
-	require.Equal(t, "column", a.Root.Type())
-	require.NotNil(t, a.Ctx)
-
-	n := kit.NewLabel()
-	require.Same(t, a.Root, a.Add(), "add() with no children returns self")
-	require.Same(t, n, a.Add(n))
-	require.NotZero(t, a.Render(200, 120, true))
-	require.NotNil(t, a.RenderRaster(200, 120, true))
-	a.Close()
-	require.Equal(t, app.ErrAppClosed, func() error {
-		_, err := a.Open()
-		return err
-	}())
 }

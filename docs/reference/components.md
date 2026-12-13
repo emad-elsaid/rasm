@@ -1,7 +1,7 @@
 # Component Index
 
-Every constructor returns a `*kit.Node`. Run `go doc ./ui <Name>` for the full
-signature and option fields.
+Every constructor returns a `*kit.Node`. Run `go doc` on the owning package
+(`ui/widgets`, `ui/views`, `ui/editors`, ...) for the full signature and options.
 
 ## App and plumbing
 
@@ -15,7 +15,7 @@ signature and option fields.
 | `Bind(ctx)`, `Unbind(ctx)` | Install or remove the facade dispatcher |
 | `On(node, Handlers)` | Raw kit event handlers |
 | `Click(node)` | Invoke a node's click callback |
-| `Ptr(v)` | Pointer for an optional option field |
+| `new(value)` | Builtin pointer for an optional option field |
 
 ## Layout
 

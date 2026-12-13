@@ -1,5 +1,7 @@
 # Node Editor
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/nodes`.
+
 The node editor is Blender's `space_node`: a pan/zoom canvas with draggable
 nodes, sockets and links.
 
@@ -11,21 +13,21 @@ nodes, sockets and links.
 ```go
 in := 0.5
 
-value := ui.GraphNode("Value", ui.GraphNodeOpts{
-	Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
+value := nodes.GraphNode("Value", nodes.GraphNodeOpts{
+	Outputs:  []nodes.Socket{{Name: "Value", Type: "float"}},
 	Location: [2]float64{-220, 40},
 	Kind:     "input",
 })
 
-math := ui.GraphNode("Math", ui.GraphNodeOpts{
-	Inputs: []ui.Socket{
+math := nodes.GraphNode("Math", nodes.GraphNodeOpts{
+	Inputs: []nodes.Socket{
 		{Name: "A", Type: "float", Value: &in},
 		{Name: "B", Type: "float", Value: &in},
 	},
-	Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
+	Outputs:  []nodes.Socket{{Name: "Value", Type: "float"}},
 	Location: [2]float64{0, 0},
 	Kind:     "converter",
-	Controls: []ui.Control{
+	Controls: []nodes.Control{
 		{Kind: "button", Label: "Run"},
 		{Kind: "dropdown", Label: "Mode", Options: []string{"Add", "Multiply"}, Index: 0},
 	},
@@ -34,8 +36,8 @@ math := ui.GraphNode("Math", ui.GraphNodeOpts{
 	},
 })
 
-out := ui.GraphNode("Output", ui.GraphNodeOpts{
-	Inputs:   []ui.Socket{{Name: "Value", Type: "float"}},
+out := nodes.GraphNode("Output", nodes.GraphNodeOpts{
+	Inputs:   []nodes.Socket{{Name: "Value", Type: "float"}},
 	Location: [2]float64{220, 40},
 	Kind:     "output",
 })
@@ -51,13 +53,13 @@ node, the control name and its value.
 ## Editor
 
 ```go
-editor := ui.NodeEditor([]*kit.Node{value, math, out}, ui.NodeEditorOpts{
-	Height: ui.Ptr(10.0),
-	Links: []ui.NodeLink{
+editor := nodes.NodeEditor([]*kit.Node{value, math, out}, nodes.NodeEditorOpts{
+	Height: new(10.0),
+	Links: []nodes.NodeLink{
 		{From: value, Out: 0, To: math, In: 0},
 		{From: math, Out: 0, To: out, In: 0},
 	},
-	OnLinks: func(links []ui.NodeLink) {
+	OnLinks: func(links []nodes.NodeLink) {
 		fmt.Println("links", len(links))
 	},
 	OnDelete: func(nodes []*kit.Node) {
@@ -73,26 +75,26 @@ button and zooms with the wheel.
 ## Programmatic API
 
 ```go
-nodes := ui.NodeEditorNodes(editor)
-links := ui.NodeEditorLinks(editor)
-selected := ui.NodeEditorSelected(editor)
+graphNodes := nodes.NodeEditorNodes(editor)
+links := nodes.NodeEditorLinks(editor)
+selected := nodes.NodeEditorSelected(editor)
 
-ui.NodeEditorAddNode(editor, node)
-ui.NodeEditorInsert(editor, 0, node)
-ui.NodeEditorRemoveNode(editor, node)
-ui.NodeEditorReplace(editor, old, node)
-ui.SetNodeEditorLinks(editor, links)
-ui.NodeEditorViewAll(editor)
-ui.SetNodeEditorZoom(editor, 1.5)
-zoom := ui.NodeEditorZoom(editor)
+nodes.NodeEditorAddNode(editor, node)
+nodes.NodeEditorInsert(editor, 0, node)
+nodes.NodeEditorRemoveNode(editor, node)
+nodes.NodeEditorReplace(editor, old, node)
+nodes.SetNodeEditorLinks(editor, links)
+nodes.NodeEditorViewAll(editor)
+nodes.SetNodeEditorZoom(editor, 1.5)
+zoom := nodes.NodeEditorZoom(editor)
 ```
 
 Node data:
 
 ```go
-values := ui.GraphNodeInputValue(node, 0)
-control := ui.GraphNodeControlValue(node, 0)
-x, y := ui.GraphNodeLocation(node)
+values := nodes.GraphNodeInputValue(node, 0)
+control := nodes.GraphNodeControlValue(node, 0)
+x, y := nodes.GraphNodeLocation(node)
 ```
 
 ## Next

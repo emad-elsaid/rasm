@@ -6,8 +6,9 @@
 package editors
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -139,7 +140,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 	calls := 0
 	curve := CurveMapping(peak, CurveMappingOpts{
 		Channels: []string{"C", "R", "G"},
-		Height:   Ptr(10.0),
+		Height:   new(10.0),
 		OnChange: func(ch string, points []CurvePoint) {
 			gotChannel, gotPoints = ch, points
 			calls++
@@ -201,7 +202,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 func TestNormalBallMappingAndCallback(t *testing.T) {
 	var got [3]float64
 	ball := NormalBall("Direction", [3]float64{0, -2, 0}, NormalBallOpts{
-		Size:     Ptr(5.0),
+		Size:     new(5.0),
 		OnChange: func(v [3]float64) { got = v },
 	})
 	require.Equal(t, "normal", ball.Type())
@@ -230,7 +231,7 @@ func TestNormalBallMappingAndCallback(t *testing.T) {
 }
 
 func TestHistogramMappingAndDraw(t *testing.T) {
-	h := Histogram([]float64{0, 1, 0}, HistogramOpts{Height: Ptr(4.0)})
+	h := Histogram([]float64{0, 1, 0}, HistogramOpts{Height: new(4.0)})
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 4, h.HeightUnits, 1e-6)
 
@@ -251,7 +252,7 @@ func TestHistogramMappingAndDraw(t *testing.T) {
 		1, 0, 0,
 		0, 1, 0,
 		0, 0, 1,
-	}, HistogramOpts{Height: Ptr(4.0), Channels: 3})
+	}, HistogramOpts{Height: new(4.0), Channels: 3})
 	root2 := ColumnWith(StackOpts{Padding: 4}, rgb)
 	ctx2 := coretest.Bind(root2)
 	ctx2.Configure(200, 120)

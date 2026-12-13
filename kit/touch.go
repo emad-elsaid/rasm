@@ -253,12 +253,12 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 	if target == nil {
 		target = ctx.gestureTarget(x, y)
 	}
-	if absFloat(magnify) > touchMinMagnify {
+	if FAbs(magnify) > touchMinMagnify {
 		r |= ctx.inputEntry(func() int { // bk_gesture runs in the input entry
 			return ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
 		})
 	}
-	if absFloat(degrees) > touchMinDegrees {
+	if FAbs(degrees) > touchMinDegrees {
 		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureRotate, degrees, mods|FromTouch)
 		})
@@ -309,11 +309,11 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 		t.State = TouchScroll
 		t.LongPressAt = 0
 		t.LastX = t.DownX
-		if absFloat(dx) > slop {
+		if FAbs(dx) > slop {
 			t.LastX += copysignf(slop, dx)
 		}
 		t.LastY = t.DownY
-		if absFloat(dy) > slop {
+		if FAbs(dy) > slop {
 			t.LastY += copysignf(slop, dy)
 		}
 	case TouchScroll:

@@ -16,26 +16,11 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
-
-func rgb(px uint32) (int, int, int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
-}
-
-func near(px uint32, want [4]uint8, tol int) bool {
-	r, g, b := rgb(px)
-	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
-		demoutil.Abs(b-int(want[2])) <= tol
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
 
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
@@ -137,16 +122,16 @@ func main() {
 	// 1. the selected list row (index 2) fills with the selection color
 	selY := list.Y + top + 2*20 + 10
 	selX := list.X + list.W - 40
-	selPx := pixel(r, selX, selY)
-	selPass := near(selPx, theme.ListItem.InnerSel, 1)
+	selPx := demoutil.Px(r, selX, selY)
+	selPass := demoutil.Near(selPx, theme.ListItem.InnerSel, 1)
 	ok = ok && selPass
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 		"list selected", selX, selY, selPx&0xFFFFFF,
 		theme.ListItem.InnerSel[0], theme.ListItem.InnerSel[1], theme.ListItem.InnerSel[2], selPass)
 
 	// 2. the hovered list row (4) differs from the plain row below it
-	hotPx := pixel(r, selX, list.Y+top+4*20+10)
-	coldPx := pixel(r, selX, list.Y+top+5*20+10)
+	hotPx := demoutil.Px(r, selX, list.Y+top+4*20+10)
+	coldPx := demoutil.Px(r, selX, list.Y+top+5*20+10)
 	hotPass := hotPx != coldPx
 	ok = ok && hotPass
 	fmt.Printf("check %-18s hot=#%06x cold=#%06x pass=%v\n",
@@ -159,8 +144,8 @@ func main() {
 	triY := tree.Y + top + 2*20 + 10
 	leafX := triX
 	leafY := tree.Y + top + 1*20 + 10
-	triPx := pixel(r, triX, triY)
-	leafPx := pixel(r, leafX, leafY)
+	triPx := demoutil.Px(r, triX, triY)
+	leafPx := demoutil.Px(r, leafX, leafY)
 	triPass := (triPx&0xFF) > 120 && (leafPx&0xFF) < 80
 	ok = ok && triPass
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
@@ -169,8 +154,8 @@ func main() {
 	// 4. the selected grid tile's top band fills with the selection color
 	tile := gridTile(grid, 3)
 	gx, gy := tile.Xmin+tile.W()/2, tile.Ymin+3
-	gridPx := pixel(r, gx, gy)
-	gridPass := near(gridPx, theme.ListItem.InnerSel, 1)
+	gridPx := demoutil.Px(r, gx, gy)
+	gridPass := demoutil.Near(gridPx, theme.ListItem.InnerSel, 1)
 	ok = ok && gridPass
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 		"grid selected", gx, gy, gridPx&0xFFFFFF,
@@ -178,8 +163,8 @@ func main() {
 
 	// 5. the first grid tile keeps its preview color
 	red := gridTile(grid, 0)
-	redPx := pixel(r, red.Xmin+red.W()/2, red.Ymin+30)
-	redPass := near(redPx, [4]uint8{217, 64, 51}, 2)
+	redPx := demoutil.Px(r, red.Xmin+red.W()/2, red.Ymin+30)
+	redPass := demoutil.Near(redPx, [4]uint8{217, 64, 51}, 2)
 	ok = ok && redPass
 	fmt.Printf("check %-18s got=#%06x want=#d94033 pass=%v\n",
 		"grid preview", redPx&0xFFFFFF, redPass)
@@ -188,7 +173,7 @@ func main() {
 	bright := 0
 	for y := triY - 6; y < triY+6; y++ {
 		for x := tree.X + 3 + 2*ind; x < tree.X+tree.W-20; x++ {
-			pr, pg, pb := rgb(pixel(r, x, y))
+			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr > 200 && pg > 200 && pb > 200 {
 				bright++
 			}

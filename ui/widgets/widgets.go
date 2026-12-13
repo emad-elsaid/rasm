@@ -6,13 +6,14 @@
 package widgets
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"math"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -46,7 +47,7 @@ type LabelOpts struct {
 
 // Label is static text, optionally with an icon.
 func Label(text string, options ...LabelOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := kit.NewLabel()
 	o.Opts.Apply(n)
 	n.SetText(text)
@@ -75,7 +76,7 @@ type SeparatorOpts struct {
 
 // Separator is vertical space, optionally with a line.
 func Separator(options ...SeparatorOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := kit.NewSeparator()
 	o.Opts.Apply(n)
 	if o.Factor != nil {
@@ -89,7 +90,7 @@ func Separator(options ...SeparatorOpts) *kit.Node {
 
 // Spacer is empty space that takes its weight share of a row.
 func Spacer(options ...Opts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := kit.NewSeparator()
 	o.Apply(n)
 	n.SetFactor(1)
@@ -105,7 +106,7 @@ type ProgressOpts struct {
 // Progress is a progress bar; value is clamped to 0..1 by the kit's
 // drawing, as upstream.
 func Progress(value float64, options ...ProgressOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := meter.NewProgress()
 	o.Opts.Apply(n)
 	n.SetFactor(value)
@@ -125,7 +126,7 @@ type ButtonOpts struct {
 
 // Button is an operator button; OnClick runs when it is released over.
 func Button(text string, options ...ButtonOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := controls.NewButton()
 	o.Opts.Apply(n)
 	n.SetText(text)
@@ -148,7 +149,7 @@ type IconButtonOpts struct {
 
 // IconButton is an icon-only button, flat unless Emboss.
 func IconButton(icon string, options ...IconButtonOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := controls.NewButton()
 	o.Opts.Apply(n)
 	if icon != "" {
@@ -173,19 +174,19 @@ type CheckOpts struct {
 
 // Checkbox is an option box.
 func Checkbox(label string, value bool, options ...CheckOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return boolNode(controls.NewCheckbox, label, value, o)
 }
 
 // Toggle is a button that stays pressed.
 func Toggle(label string, value bool, options ...CheckOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return boolNode(controls.NewToggle, label, value, o)
 }
 
 // Decorator is Blender's keyframe dot.
 func Decorator(value bool, options ...CheckOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return boolNode(controls.NewDecorator, "", value, o)
 }
 
@@ -204,12 +205,12 @@ func boolNode(typ func() *kit.Node, label string, value bool, o CheckOpts) *kit.
 	if o.Flat {
 		n.SetEmboss(false)
 	}
-	n.SetValueInitial(onOff(value))
+	n.SetValueInitial(OnOff(value))
 	def := value
 	if o.Default != nil {
 		def = *o.Default
 	}
-	n.SetDefault(onOff(def))
+	n.SetDefault(OnOff(def))
 	if o.OnChange != nil {
 		cb := o.OnChange
 		On(n, Handlers{Change: func(n *kit.Node) { cb(n.Value != 0) }})
@@ -231,14 +232,14 @@ type NumberOpts struct {
 
 // NumberField is Blender's scrubbable number field.
 func NumberField(label string, value float64, options ...NumberOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return numberNode(number.NewNumber, label, value, o)
 }
 
 // Int is NumberField for a Go int: the field starts integer (step 1,
 // precision 0), the Python binding's inference from isinstance(value, int).
 func Int(label string, value int, options ...NumberOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	o.Integer = true
 	return NumberField(label, float64(value), o)
 }
@@ -246,7 +247,7 @@ func Int(label string, value int, options ...NumberOpts) *kit.Node {
 // Num is NumberField for an int or a float64: an int value starts an
 // integer field, as Python's isinstance(value, int) inference does.
 func Num[T int | float64](label string, value T, options ...NumberOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	if _, ok := any(value).(int); ok {
 		o.Integer = true
 	}
@@ -255,7 +256,7 @@ func Num[T int | float64](label string, value T, options ...NumberOpts) *kit.Nod
 
 // NumberSlider is a number field that fills with its value.
 func NumberSlider(label string, value float64, options ...NumberOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	lo, hi := 0.0, 1.0
 	if o.Min != nil {
 		lo = *o.Min
@@ -325,13 +326,13 @@ type TextOpts struct {
 
 // TextField is a single-line text field.
 func TextField(label, value string, options ...TextOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return textNode(text.NewText, label, value, o)
 }
 
 // SearchField is Blender's search box.
 func SearchField(value string, options ...TextOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	if o.Placeholder == "" {
 		o.Placeholder = "Search"
 	}
@@ -343,7 +344,7 @@ func HotkeyCapturing(n *kit.Node) bool { return n != nil && n.DragMode == 99 }
 
 // HotkeyField is a key binding captured by a click then a combination.
 func HotkeyField(label, value string, options ...TextOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	return textNode(text.NewHotkey, label, value, o)
 }
 
@@ -382,7 +383,7 @@ type TextAreaOpts struct {
 
 // TextArea is multi-line text.
 func TextArea(value string, options ...TextAreaOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := text.NewTextarea()
 	o.Opts.Apply(n)
 	if o.Rows > 0 {
@@ -414,7 +415,7 @@ type DropdownOpts struct {
 
 // Dropdown is an enum menu button; value is the selected item text.
 func Dropdown(label string, items []string, value string, options ...DropdownOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := choiceNode(menus.NewDropdown, label, items, value, o.ChoiceOpts)
 	if o.IconOnly {
 		n.SetIconOnly(true)
@@ -431,7 +432,7 @@ type EnumOpts struct {
 
 // EnumRow is an expanded enum: joined radio buttons.
 func EnumRow(label string, items []string, value string, options ...EnumOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := choiceNode(menus.NewEnum, label, items, value, o.ChoiceOpts)
 	if o.Vertical {
 		n.SetVertical(true)
@@ -485,7 +486,7 @@ type SwatchOpts struct {
 
 // ColorSwatch is an RGBA color field; a click opens the color picker.
 func ColorSwatch(label string, value Color, options ...SwatchOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	// Python's default is white when the argument is omitted; Go always
 	// takes the value, so a transparent black stays transparent.
 	n := colorpicker.NewSwatch()
@@ -519,7 +520,7 @@ type MeterOpts struct {
 
 // Meter is a progress bar with HTML's low/high/optimum gauge.
 func Meter(value float64, options ...MeterOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := meter.NewMeter()
 	o.Opts.Apply(n)
 	if o.Min != nil {
@@ -550,7 +551,7 @@ type ScrollbarOpts struct {
 
 // Scrollbar is the stand-alone Tk-style scrollbar.
 func Scrollbar(options ...ScrollbarOpts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := kit.NewScrollbar()
 	o.Opts.Apply(n)
 	if o.Horizontal {
@@ -568,19 +569,8 @@ func Scrollbar(options ...ScrollbarOpts) *kit.Node {
 // Canvas is the kit's display-list canvas; use kit.CanvasAddItem to fill
 // it.
 func Canvas(options ...Opts) *kit.Node {
-	o := oneOption(options)
+	o := OneOption(options)
 	n := kit.NewCanvas()
 	o.Apply(n)
 	return n
-}
-
-func oneOption[T any](options []T) T {
-	if len(options) > 1 {
-		panic("widgets: expected at most one options value")
-	}
-	if len(options) == 1 {
-		return options[0]
-	}
-	var zero T
-	return zero
 }

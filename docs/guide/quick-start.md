@@ -1,5 +1,7 @@
 # Quick Start
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 This is the smallest useful application: a window, a label and a button.
 
 ::: example hello
@@ -39,7 +41,7 @@ No display is needed to render a frame:
 
 ```go
 app := ui.NewWith("Hello", [2]int{420, 320}, ui.AppOpts{},
-	ui.Label("Hello, BUI"),
+	widgets.Label("Hello, BUI"),
 )
 defer app.Close()
 
@@ -60,9 +62,10 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
-root := ui.Column(ui.Label("Hello"))
+root := ui.Column(widgets.Label("Hello"))
 ctx := kit.NewContext(root)
 ui.Bind(ctx)
 defer ui.Unbind(ctx)

@@ -26,9 +26,6 @@ type MenuItem struct {
 	Ref         any // EV_CALL payload when OnClick is nil
 }
 
-// Checked returns a pointer for MenuItem.Checked.
-func Checked(v bool) *bool { return &v }
-
 // MenuSeparator is a separator entry.
 func MenuSeparator() MenuItem { return MenuItem{Text: "-"} }
 

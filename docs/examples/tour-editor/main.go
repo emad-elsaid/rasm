@@ -5,31 +5,31 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
+	uinodes "github.com/emad-elsaid/bui-go/ui/nodes"
 )
 
 func main() {
 	// #region tour-editor
-	value := ui.GraphNode("Value", ui.GraphNodeOpts{
-		Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
+	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
+		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-180, 30},
 		Kind:     "input",
 	})
-	node := ui.GraphNode("Math", ui.GraphNodeOpts{
-		Inputs: []ui.Socket{
+	node := uinodes.GraphNode("Math", uinodes.GraphNodeOpts{
+		Inputs: []uinodes.Socket{
 			{Name: "A", Type: "float"},
 			{Name: "B", Type: "float"},
 		},
-		Outputs:  []ui.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Controls: []ui.Control{
+		Controls: []uinodes.Control{
 			{Kind: "dropdown", Label: "Mode", Options: []string{"Add", "Multiply"}, Index: 0},
 		},
 	})
-	editor := ui.NodeEditor([]*kit.Node{value, node}, ui.NodeEditorOpts{
-		Height: ui.Ptr(10.0),
-		Links: []ui.NodeLink{
+	editor := uinodes.NodeEditor([]*kit.Node{value, node}, uinodes.NodeEditorOpts{
+		Height: new(10.0),
+		Links: []uinodes.NodeLink{
 			{From: value, Out: 0, To: node, In: 0},
 		},
 	})

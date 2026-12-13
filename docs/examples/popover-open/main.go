@@ -5,18 +5,20 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uipopover "github.com/emad-elsaid/bui-go/ui/popover"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region popover-open
-	pop := ui.Popover("Settings", ui.PopoverOpts{Icon: "PREFERENCES"},
-		ui.Checkbox("Wireframe", true, ui.CheckOpts{}),
-		ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
-		ui.Label("Popover body", ui.LabelOpts{}),
+	pop := uipopover.Popover("Settings", uipopover.PopoverOpts{Icon: "PREFERENCES"},
+		uiwidgets.Checkbox("Wireframe", true, uiwidgets.CheckOpts{}),
+		uiwidgets.NumberSlider("Size", 0.5, uiwidgets.NumberOpts{}),
+		uiwidgets.Label("Popover body", uiwidgets.LabelOpts{}),
 	)
 	app := ui.NewWith("Popover", [2]int{520, 260}, ui.AppOpts{
-		Padding: ui.Ptr(16),
-		Spacing: ui.Ptr(10),
+		Padding: new(16),
+		Spacing: new(10),
 	}, pop)
 	app.RenderRaster(520, 260, true)
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2

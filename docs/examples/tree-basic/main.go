@@ -4,22 +4,22 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	uiviews "github.com/emad-elsaid/bui-go/ui/views"
 )
 
 func main() {
 	// #region tree-basic
-	root := ui.NewTreeItem("Scene", ui.TreeItemOpts{Icon: "SCENE_DATA"},
-		ui.NewTreeItem("Cube", ui.TreeItemOpts{
+	root := uiviews.NewTreeItem("Scene", uiviews.TreeItemOpts{Icon: "SCENE_DATA"},
+		uiviews.NewTreeItem("Cube", uiviews.TreeItemOpts{
 			Icon:    "MESH_CUBE",
 			Toggles: map[string]bool{"hide": true},
 		}),
-		ui.NewTreeItem("Camera", ui.TreeItemOpts{Icon: "CAMERA_DATA"}),
-		ui.NewTreeItem("Collection", ui.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-			ui.NewTreeItem("Light", ui.TreeItemOpts{Icon: "LIGHT"}),
+		uiviews.NewTreeItem("Camera", uiviews.TreeItemOpts{Icon: "CAMERA_DATA"}),
+		uiviews.NewTreeItem("Collection", uiviews.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
+			uiviews.NewTreeItem("Light", uiviews.TreeItemOpts{Icon: "LIGHT"}),
 		),
 	)
-	tree := ui.TreeView([]*ui.TreeItem{root}, ui.TreeViewOpts{
+	tree := uiviews.TreeView([]*uiviews.TreeItem{root}, uiviews.TreeViewOpts{
 		Rows:    6,
 		Columns: []string{"hide", "render"},
 	})

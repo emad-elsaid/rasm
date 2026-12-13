@@ -1,14 +1,14 @@
 // The badge package: adds a status badge widget to an ordinary ui tree without
 // changing kit or ui.
 //
-// App composition (ui re-exports core, so either package works):
+// App composition:
 //
 //	app := ui.NewWith("status", [2]int{480, 120}, ui.AppOpts{},
-//		ui.Row(ui.StackOpts{},
-//			ui.Label("build", ui.LabelOpts{}),
+//		ui.Row(
+//			widgets.Label("build", widgets.LabelOpts{}),
 //			badge.Badge("ready", badge.Opts{
 //				Opts:  ui.Opts{Desc: "last build"},
-//				Color: &ui.Color{0.18, 0.55, 0.32, 1},
+//				Color: new(ui.Color{0.18, 0.55, 0.32, 1}),
 //			}),
 //		),
 //	)

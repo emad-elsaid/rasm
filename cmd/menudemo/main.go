@@ -7,14 +7,14 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	"log"
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
@@ -22,18 +22,6 @@ import (
 
 // closeRGB: each color channel within d.
 func blueish(p uint32) bool { return int((p>>16)&0xff)+50 < int(p&0xff) }
-
-func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
-	n := 0
-	for y := max(0, y0); y < min(y1, r.Height()); y++ {
-		for x := max(0, x0); x < min(x1, r.Width()); x++ {
-			if demoutil.Px(r, x, y) != bg {
-				n++
-			}
-		}
-	}
-	return n
-}
 
 func main() {
 	timeout := flag.Duration("timeout", 4*time.Second, "run time (0: until closed)")
@@ -127,7 +115,7 @@ func main() {
 		menu.X >= 0 && menu.Y >= 0 && menu.X+menu.W <= W && menu.Y+menu.H <= H)
 	demoutil.Check("menu back is the menu color", demoutil.CloseRGB(gotBg, menuBg, 4))
 	demoutil.Check("menu back differs from the region", gotBg != regionBg)
-	demoutil.Check("menu rows and text draw", ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200)
+	demoutil.Check("menu rows and text draw", demoutil.Ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200)
 
 	cur := menus.MenuRowRect(menu, 3)
 	curPx := demoutil.Px(r, cur.Xmin+6, cur.Ymin+cur.H()/2)
@@ -143,7 +131,7 @@ func main() {
 	afterTip := demoutil.Px(r, tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
 	demoutil.Check("tooltip is drawn over the frame", afterTip != beforeTip)
 	demoutil.Check("tooltip text draws",
-		ink(r, tip.Xmin, tip.Ymin, tip.Xmax, tip.Ymax, demoutil.ARGB(theme.Tooltip.Inner)) > 10)
+		demoutil.Ink(r, tip.Xmin, tip.Ymin, tip.Xmax, tip.Ymax, demoutil.ARGB(theme.Tooltip.Inner)) > 10)
 	fmt.Printf("  tip=%d,%d,%d,%d before=%08x after=%08x\n",
 		tip.Xmin, tip.Ymin, tip.W(), tip.H(), beforeTip, afterTip)
 
@@ -178,7 +166,7 @@ func main() {
 			menus.MenuRowRect(pie, 3).Ymin < menus.MenuRowRect(pie, 2).Ymin)
 	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
-	demoutil.Check("pie draws its ring and items", ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
+	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
 		cx, cy, east, west, pie.Hot, menus.MenuRowCount(pie))
 	if *dump != "" {

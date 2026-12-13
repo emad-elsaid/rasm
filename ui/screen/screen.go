@@ -428,13 +428,6 @@ func RegionResizable(n *kit.Node) bool { return screen.RegionResizable(n) }
 // RegionMaxSize is the region's user-resize limit, 0 for none.
 func RegionMaxSize(n *kit.Node) int { return screen.RegionMaxSize(n) }
 
-func regionNum(n *kit.Node) float64 {
-	if n == nil {
-		return 0
-	}
-	return 0
-}
-
 func setResize(n *kit.Node, cb func(size int, hidden bool)) {
 	if n == nil || cb == nil {
 		return

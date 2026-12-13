@@ -4,12 +4,13 @@
 package a11y
 
 import (
+	"math"
+	"testing"
+
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"math"
-	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -47,8 +48,6 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Fatalf("no accessibility node named %q", name)
 	return kit.A11yNode{}
 }
-
-func strPtr(s string) *string { return &s }
 
 func init() { Install() }
 
@@ -525,13 +524,13 @@ func TestA11yTextActions(t *testing.T) {
 	require.NotZero(t, a11yIndex(nodes, id))
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yFocus}))
 	require.Equal(t, ta, ctx.Focus)
-	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Text: strPtr("next")}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Text: new("next")}))
 	require.Equal(t, "next", ta.TextValue())
 
 	txt := text.NewText()
 	txt.Text = "before"
 	root.Add(txt)
 	nodes, _ = Tree(ctx, "")
-	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(txt), Action: kit.A11ySetValue, Text: strPtr("after")}))
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(txt), Action: kit.A11ySetValue, Text: new("after")}))
 	require.Equal(t, "after", txt.Text)
 }

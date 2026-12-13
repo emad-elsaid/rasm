@@ -5,10 +5,11 @@
 package screen
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"strings"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 	. "github.com/emad-elsaid/bui-go/ui/widgets"
@@ -36,12 +37,12 @@ func TestAreaRegionsMapping(t *testing.T) {
 	}}, RegionSpec{Node: sideContent, RegionOpts: RegionOpts{
 		Region:    RegionSidebar,
 		Side:      "right",
-		Size:      Ptr(220),
-		Overlap:   Ptr(false),
+		Size:      new(220),
+		Overlap:   new(false),
 		Hotkey:    "n",
-		Resizable: Ptr(false),
-		MaxSize:   Ptr(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, int(coretest.OnOff(hidden))} },
+		Resizable: new(false),
+		MaxSize:   new(320),
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, kit.Btoi(hidden)} },
 	}})
 	require.Equal(t, "area", area.Type())
 	require.Equal(t, "3D Viewport", AreaEditor(area))

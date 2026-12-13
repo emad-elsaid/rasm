@@ -18,21 +18,9 @@ type leafState struct {
 	pathBrowse func() string
 }
 
-func leafOf(n *kit.Node) *leafState {
-	s, _ := Ext(n).(*leafState)
-	return s
-}
+func leafOf(n *kit.Node) *leafState { return ExtOf[leafState](n) }
 
-func setLeaf(n *kit.Node, s *leafState) {
-	if n == nil || s == nil {
-		return
-	}
-	if old := leafOf(n); old != nil {
-		old.merge(s)
-		return
-	}
-	SetExt(n, s)
-}
+func setLeaf(n *kit.Node, s *leafState) { SetExtMerged(n, s, (*leafState).merge) }
 
 func (s *leafState) merge(o *leafState) {
 	if o.idIcon != "" {
@@ -50,26 +38,4 @@ func (s *leafState) merge(o *leafState) {
 	if o.pathBrowse != nil {
 		s.pathBrowse = o.pathBrowse
 	}
-}
-func onOff(v bool) float64 {
-	if v {
-		return 1
-	}
-	return 0
-}
-
-// findClass is a depth-first class lookup in a component's children.
-func findClass(n *kit.Node, cls *kit.Class) *kit.Node {
-	if n == nil {
-		return nil
-	}
-	for _, c := range n.Kids {
-		if kit.SameClass(c, cls) {
-			return c
-		}
-		if d := findClass(c, cls); d != nil {
-			return d
-		}
-	}
-	return nil
 }

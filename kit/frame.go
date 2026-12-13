@@ -7,8 +7,6 @@ package kit
 
 import (
 	"math"
-
-	"github.com/emad-elsaid/bui-go/gpu"
 )
 
 // -- geometry managers (Tk pack/grid/place, Qt layouts) ---------------
@@ -576,23 +574,15 @@ func (rd *Renderer) frameDraw(n *Node) {
 	hh := frameHeaderH(n)
 	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
 		rad := rd.Theme.PanelRoundness * 0.5 * float32(Unit())
-		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
+		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
 			RGBA(rd.Theme.PanelBack))
-		rd.frameRoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
+		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
 			RGBA(rd.Theme.PanelHeader))
 		tr := R(n.X+int(0.4*float32(Unit())), n.Y, n.W, hh)
 		rd.TextIn(tr, n.Text, rd.Theme.Text, AlignLeft, false)
 	} else if n.Flags&NFHasBG != 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
-}
-
-// frameRoundBox is bk_roundbox: fill and outline in one, corners honored.
-func (rd *Renderer) frameRoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
-	rd.R.WidgetBase(&gpu.WidgetBase{
-		Rect: [4]float32{x, y, w, h}, Rad: rad, Radi: rad, Corners: corners,
-		Inner1: c, Inner2: c, Outline: c, Pixelsize: 1,
-	})
 }
 
 // frameDrawTree is shared by frames and canvases: own drawing, then managed

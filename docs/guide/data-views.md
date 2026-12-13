@@ -1,5 +1,7 @@
 # Lists, Trees, Grids and File Browsers
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/views`.
+
 These components wrap Blender's indexed data views. The `kit` classes hold the
 rows; the `ui` constructors map slices and callbacks onto them.
 
@@ -14,8 +16,8 @@ rows; the `ui` constructors map slices and callbacks onto them.
 `Icons` is parallel to the items. `Rows` is the visible row count. Double click
 or `F2` starts a rename.
 
-Read and replace the rows with `ui.ListViewItems` and
-`ui.SetListViewItems`. `ui.ListScroll` and `ui.ListEditing` report view state.
+Read and replace the rows with `views.ListViewItems` and
+`views.SetListViewItems`. `views.ListScroll` and `views.ListEditing` report view state.
 
 ## Tree view
 
@@ -28,11 +30,11 @@ or collapsing a row reports an empty column name; it is not a toggle column.
 Programmatic API:
 
 ```go
-roots := ui.TreeViewRoots(tree)
-ui.SetTreeViewRoots(tree, roots)
-selected := ui.SelectedTreeItem(tree)
-ui.SelectTreeItem(tree, root)
-row := ui.TreeRowAt(tree, 2)
+roots := views.TreeViewRoots(tree)
+views.SetTreeViewRoots(tree, roots)
+selected := views.SelectedTreeItem(tree)
+views.SelectTreeItem(tree, root)
+row := views.TreeRowAt(tree, 2)
 ```
 
 ## Grid view
@@ -44,9 +46,9 @@ A non-nil `Color` wins over `Icon` and draws a color tile. `Tile` is the tile
 size in widget units; `Rows` is the number of tile rows of height.
 
 ```go
-items := ui.GridViewItems(grid)
-ui.SetGridViewItems(grid, items)
-tile := ui.GridTileRect(grid, 1)
+items := views.GridViewItems(grid)
+views.SetGridViewItems(grid, items)
+tile := views.GridTileRect(grid, 1)
 ```
 
 ## File browser
@@ -62,14 +64,14 @@ which opens its own window and pumps it.
 Read and drive it with:
 
 ```go
-ui.FileBrowserDirectory(browser)
-ui.SetFileBrowserDirectory(browser, home)
-ui.SetFileBrowserFile(browser, "scene.blend")
-ui.FileBrowserExecute(browser)
-ui.FileBrowserCancel(browser)
-ui.FileBrowserRefresh(browser)
-ui.FileBrowserResult(browser)
-ui.FileBrowserState(browser)
+views.FileBrowserDirectory(browser)
+views.SetFileBrowserDirectory(browser, home)
+views.SetFileBrowserFile(browser, "scene.blend")
+views.FileBrowserExecute(browser)
+views.FileBrowserCancel(browser)
+views.FileBrowserRefresh(browser)
+views.FileBrowserResult(browser)
+views.FileBrowserState(browser)
 ```
 
 ## Next

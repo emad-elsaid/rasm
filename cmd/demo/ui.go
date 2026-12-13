@@ -13,31 +13,20 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
-
-func rgb(px uint32) (int, int, int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
-}
-
-func near(px uint32, want [4]uint8, tol int) bool {
-	r, g, b := rgb(px)
-	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
-		demoutil.Abs(b-int(want[2])) <= tol
-}
 
 func uiDemo(timeout time.Duration, dump string) {
 	const W, H = 480, 360
 	kit.SetAnimations(false)
 
 	fixed := ui.Opts{Fixed: true}
-	zero, hundred := 0.0, 100.0
 
-	pageA := ui.Column(ui.Label("page A content", ui.LabelOpts{}))
-	pageB := ui.Column(ui.Label("page B content", ui.LabelOpts{}))
+	pageA := ui.Column(uiwidgets.Label("page A content", uiwidgets.LabelOpts{}))
+	pageB := ui.Column(uiwidgets.Label("page B content", uiwidgets.LabelOpts{}))
 	tabs := ui.Tabs([]ui.Tab{
 		{Title: "Tab A", Page: pageA},
 		{Title: "Tab B", Page: pageB},
@@ -45,30 +34,30 @@ func uiDemo(timeout time.Duration, dump string) {
 
 	rows := ui.Column()
 	for i := 0; i < 6; i++ {
-		rows.Add(ui.Label(fmt.Sprintf("scroll row %d", i+1), ui.LabelOpts{}))
+		rows.Add(uiwidgets.Label(fmt.Sprintf("scroll row %d", i+1), uiwidgets.LabelOpts{}))
 	}
-	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: ui.Ptr(3.0)})
+	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: new(3.0)})
 
-	btn := ui.Button("Button", ui.ButtonOpts{Opts: fixed})
-	cb := ui.Checkbox("Check", true, ui.CheckOpts{Opts: fixed})
-	tg := ui.Toggle("Toggle", true, ui.CheckOpts{Opts: fixed})
-	dec := ui.Decorator(true, ui.CheckOpts{Opts: fixed})
+	btn := uiwidgets.Button("Button", uiwidgets.ButtonOpts{Opts: fixed})
+	cb := uiwidgets.Checkbox("Check", true, uiwidgets.CheckOpts{Opts: fixed})
+	tg := uiwidgets.Toggle("Toggle", true, uiwidgets.CheckOpts{Opts: fixed})
+	dec := uiwidgets.Decorator(true, uiwidgets.CheckOpts{Opts: fixed})
 	leafRow := ui.Row(btn, cb, tg, dec)
 
-	progress := ui.Progress(0.6, ui.ProgressOpts{Text: "60%"})
+	progress := uiwidgets.Progress(0.6, uiwidgets.ProgressOpts{Text: "60%"})
 
-	num := ui.NumberField("", 42, ui.NumberOpts{Opts: fixed, Min: &zero, Max: &hundred})
-	slider := ui.NumberSlider("", 0.4, ui.NumberOpts{Opts: fixed})
-	text := ui.TextField("", "Type here", ui.TextOpts{Opts: fixed})
-	dropdown := ui.Dropdown("", []string{"Choice"}, "", ui.DropdownOpts{
-		ChoiceOpts: ui.ChoiceOpts{Opts: fixed},
+	num := uiwidgets.NumberField("", 42, uiwidgets.NumberOpts{Opts: fixed, Min: new(0.0), Max: new(100.0)})
+	slider := uiwidgets.NumberSlider("", 0.4, uiwidgets.NumberOpts{Opts: fixed})
+	text := uiwidgets.TextField("", "Type here", uiwidgets.TextOpts{Opts: fixed})
+	dropdown := uiwidgets.Dropdown("", []string{"Choice"}, "", uiwidgets.DropdownOpts{
+		ChoiceOpts: uiwidgets.ChoiceOpts{Opts: fixed},
 	})
 	valueRow := ui.Row(num, slider, text, dropdown)
 
-	swatch := ui.ColorSwatch("Color", ui.Color{0.2, 0.5, 0.9, 0.6}, ui.SwatchOpts{Opts: fixed})
+	swatch := uiwidgets.ColorSwatch("Color", ui.Color{0.2, 0.5, 0.9, 0.6}, uiwidgets.SwatchOpts{Opts: fixed})
 	swatchRow := ui.Row(swatch)
 
-	panel := ui.Panel("First Panel", ui.Label("A label in the first panel", ui.LabelOpts{}),
+	panel := ui.Panel("First Panel", uiwidgets.Label("A label in the first panel", uiwidgets.LabelOpts{}),
 		tabs,
 		scroll,
 		leafRow,
@@ -78,9 +67,9 @@ func uiDemo(timeout time.Duration, dump string) {
 	)
 
 	collapsed := ui.PanelWith("Collapsed", ui.PanelOpts{Collapsed: true},
-		ui.Label("hidden body", ui.LabelOpts{}))
+		uiwidgets.Label("hidden body", uiwidgets.LabelOpts{}))
 
-	sb := ui.Scrollbar(ui.ScrollbarOpts{Opts: fixed, First: 0.25, Last: 0.5})
+	sb := uiwidgets.Scrollbar(uiwidgets.ScrollbarOpts{Opts: fixed, First: 0.25, Last: 0.5})
 	sbRow := ui.Row(sb)
 
 	root := ui.Column(panel, collapsed, sbRow)
@@ -126,14 +115,12 @@ func uiDemo(timeout time.Duration, dump string) {
 		swatch.X, swatch.Y, swatch.W, swatch.H, sb.X, sb.Y, sb.W, sb.H)
 
 	th := kit.ActiveTheme()
-	px := win.Raster().Pixels()
-	width := win.Raster().Width()
-	pixel := func(x, y int) uint32 { return px[y*width+x] }
+	r := win.Raster()
 	failed := 0
 	check := func(name string, x, y int, want [4]uint8) {
-		got := pixel(x, y)
-		ok := near(got, want, 2)
-		gr, gg, gb := rgb(got)
+		got := demoutil.Px(r, x, y)
+		ok := demoutil.Near(got, want, 2)
+		gr, gg, gb := demoutil.RGB(got)
 		fmt.Printf("check %-18s at %d,%d: %d,%d,%d want %d,%d,%d %v\n",
 			name, x, y, gr, gg, gb, want[0], want[1], want[2], ok)
 		if !ok {

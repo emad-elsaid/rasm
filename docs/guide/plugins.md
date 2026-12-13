@@ -71,8 +71,8 @@ root := kit.NewColumn()
 root.Add(controls.NewButton())
 ```
 
-Importing `ui` brings the full facade; its constructors import the widget
-packages they build.
+The root `ui` package provides app and shared core helpers. Import feature
+packages such as `ui/widgets` explicitly for their constructors.
 
 Composite widgets import the lower-level plugins they build: `filebrowser`
 imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports

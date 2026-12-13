@@ -17,18 +17,14 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
 )
 
-func near(p uint32, c [4]uint8, d int) bool {
-	for i, sh := range []uint{16, 8, 0} {
-		a := int((p >> sh) & 0xff)
-		b := int(c[i])
-		if a-b > d || b-a > d {
-			return false
-		}
+func colorBytes(c [4]float32) [4]uint8 {
+	var o [4]uint8
+	for i := 0; i < 3; i++ {
+		o[i] = uint8(c[i]*255 + 0.5)
 	}
-	return true
+	o[3] = 255
+	return o
 }
-
-func closeTo(v, want, d int) bool { return v-want <= d && want-v <= d }
 
 func hexColor(s string) [4]float32 {
 	if len(s) > 0 && s[0] == '#' {
@@ -42,15 +38,6 @@ func hexColor(s string) [4]float32 {
 		c[i] = float32(v) / 255
 	}
 	return c
-}
-
-func colorBytes(c [4]float32) [4]uint8 {
-	var o [4]uint8
-	for i := 0; i < 3; i++ {
-		o[i] = uint8(c[i]*255 + 0.5)
-	}
-	o[3] = 255
-	return o
 }
 
 func graphNode(title string, color string, x, y float32, items []string) *kit.Node {
@@ -145,8 +132,8 @@ func main() {
 	r := win.Raster()
 	zoom := nodeedit.NodeEditorZoom(editor)
 	panx, pany := nodeedit.NodeEditorPan(editor)
-	demoutil.Check("view is panned and zoomed", closeTo(int(zoom*1000), 1080, 2) &&
-		closeTo(int(panx), 30, 1) && closeTo(int(pany), 20, 1))
+	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1080) <= 2 &&
+		kit.AbsInt(int(panx)-30) <= 1 && kit.AbsInt(int(pany)-20) <= 1)
 	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
@@ -165,7 +152,7 @@ func main() {
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
 		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
-		if !near(got, colorBytes(n.Color), 3) {
+		if !demoutil.Near(got, colorBytes(n.Color), 3) {
 			headers = false
 		}
 	}
@@ -174,7 +161,7 @@ func main() {
 	// node body: a blank point inside Value, below its socket row.
 	vx, vy, vw, vh := nodeedit.GraphNodeScreenRect(editor, value)
 	body := demoutil.Px(r, int(vx+vw/2), int(vy+vh-5))
-	demoutil.Check("node body is the node-body color", near(body, theme.NodeBody, 2))
+	demoutil.Check("node body is the node-body color", demoutil.Near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
@@ -190,7 +177,7 @@ func main() {
 	mx, my, mw, mh := nodeedit.GraphNodeScreenRect(editor, math)
 	white := edgeHas(r, mx, my, mw, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
-		return rr > 160 && gg > 160 && bb > 160 && closeTo(rr, gg, 6) && closeTo(rr, bb, 6)
+		return rr > 160 && gg > 160 && bb > 160 && kit.AbsInt(rr-gg) <= 6 && kit.AbsInt(rr-bb) <= 6
 	})
 	demoutil.Check("active node has the active outline", white)
 
@@ -206,7 +193,7 @@ func main() {
 		for x := linkX - 3; x <= linkX+3; x++ {
 			p := demoutil.Px(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
-			if rr > 175 && rr < 235 && closeTo(rr, gg, 4) && closeTo(rr, bb, 4) {
+			if rr > 175 && rr < 235 && kit.AbsInt(rr-gg) <= 4 && kit.AbsInt(rr-bb) <= 4 {
 				linkOK = true
 				break
 			}
@@ -219,7 +206,7 @@ func main() {
 	bgOK := 0
 	for y := H - 8; y < H-2; y++ {
 		for x := W - 8; x < W-2; x++ {
-			if near(demoutil.Px(r, x, y), theme.NodeBack, 30) {
+			if demoutil.Near(demoutil.Px(r, x, y), theme.NodeBack, 30) {
 				bgOK++
 			}
 		}
@@ -230,7 +217,7 @@ func main() {
 	ink := 0
 	for y := int(vy) + 2; y < int(vy+20); y++ {
 		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
-			if !near(demoutil.Px(r, x, y), [4]uint8{byte(value.Color[0] * 255),
+			if !demoutil.Near(demoutil.Px(r, x, y), [4]uint8{byte(value.Color[0] * 255),
 				byte(value.Color[1] * 255), byte(value.Color[2] * 255)}, 6) {
 				ink++
 			}

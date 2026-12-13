@@ -18,7 +18,7 @@ func Run(app *ui.App) {
 // Show wraps children in a padded app, then runs it.
 func Show(name string, w, h int, children ...*kit.Node) {
 	Run(ui.NewWith(name, [2]int{w, h}, ui.AppOpts{
-		Padding: ui.Ptr(16),
-		Spacing: ui.Ptr(10),
+		Padding: new(16),
+		Spacing: new(10),
 	}, children...))
 }

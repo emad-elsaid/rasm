@@ -5,13 +5,14 @@ package main
 import (
 	"fmt"
 
+	uitemplates "github.com/emad-elsaid/bui-go/ui/templates"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
 )
 
 func main() {
 	// #region editor-id-selector
-	ids := ui.IDSelector([]string{"Metal", "Glass", "Plastic"}, "Metal", ui.IDSelectorOpts{
+	ids := uitemplates.IDSelector([]string{"Metal", "Glass", "Plastic"}, "Metal", uitemplates.IDSelectorOpts{
 		Icon:     "MATERIAL",
 		FakeUser: true,
 		OnChange: func(name string) {

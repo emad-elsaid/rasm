@@ -16,21 +16,10 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
-
-func rgb(px uint32) (int, int, int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
-}
-
-func near(got uint32, want [4]uint8, tol int) bool {
-	r, g, b := rgb(got)
-	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
-		demoutil.Abs(b-int(want[2])) <= tol
-}
 
 // blend is the raster's src-over blend at the source's alpha.
 func blend(d, s [4]uint8) [4]uint8 {
@@ -42,10 +31,6 @@ func blend(d, s [4]uint8) [4]uint8 {
 	}
 	o[3] = 255
 	return o
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }
 
 func main() {
@@ -131,8 +116,8 @@ func main() {
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
 		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
 	for _, c := range checks {
-		px := pixel(r, c.x, c.y)
-		pass := near(px, c.want, c.tol)
+		px := demoutil.Px(r, c.x, c.y)
+		pass := demoutil.Near(px, c.want, c.tol)
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
@@ -143,7 +128,7 @@ func main() {
 	tx0 := x0 + int(win.Renderer().TextWidth("    ", false))
 	for y := y1; y < y1+lh; y++ {
 		for x := tx0; x < ta2.X+ta2.W-pad; x++ {
-			pr, pg, pb := rgb(pixel(r, x, y))
+			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr >= 200 && pg >= 200 && pb >= 200 {
 				bright++
 			}
@@ -158,7 +143,7 @@ func main() {
 	sy := ta1.Y + pad/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
 		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
-			pr, pg, pb := rgb(pixel(r, x, y))
+			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr > 170 && pg > 70 && pg < 210 && pb < 120 {
 				span++
 			}

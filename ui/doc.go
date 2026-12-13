@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package ui: declarative facade over kit: constructors and options; importing it
-// provides every widget. Imports kit and the ui sub-packages; never cmd.
+// Package ui provides application and common UI helpers.
 package ui

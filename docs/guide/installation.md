@@ -14,10 +14,13 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the facade:
+Then import the app helpers and the feature packages you use:
 
 ```go
-import "github.com/emad-elsaid/bui-go/ui"
+import (
+	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
+)
 ```
 
 `ui/app` uses `kit/host` for the default window factory. Raw `kit`

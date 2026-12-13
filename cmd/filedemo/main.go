@@ -16,46 +16,27 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/ui/core"
 )
-
-func rgb(px uint32) (int, int, int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
-}
-
-func near(px uint32, want [4]uint8, tol int) bool {
-	r, g, b := rgb(px)
-	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
-		demoutil.Abs(b-int(want[2])) <= tol
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
-}
 
 func findType(n *kit.Node, cls *kit.Class) *kit.Node {
 	if kit.SameClass(n, cls) {
 		return n
 	}
-	for _, k := range n.Kids {
-		if found := findType(k, cls); found != nil {
-			return found
-		}
-	}
-	return nil
+	return core.FindClass(n, cls)
 }
 
 func brightCount(r *gpu.Raster, rect kit.Rect, min int) int {
 	count := 0
 	for y := rect.Ymin; y < rect.Ymax; y++ {
 		for x := rect.Xmin; x < rect.Xmax; x++ {
-			pr, pg, pb := rgb(pixel(r, x, y))
+			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr >= min && pg >= min && pb >= min {
 				count++
 			}
@@ -210,8 +191,8 @@ func main() {
 		{"alternate row", selX, plain.Ymin + 3, altWant, 1},
 	}
 	for _, c := range checks {
-		px := pixel(r, c.x, c.y)
-		pass := near(px, c.want, c.tol)
+		px := demoutil.Px(r, c.x, c.y)
+		pass := demoutil.Near(px, c.want, c.tol)
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF,

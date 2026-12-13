@@ -1,5 +1,7 @@
 # Layout
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Layout is a tree of containers. The kit decides each child's width and height
 from its natural size and its weight, then arranges the children in order.
 
@@ -30,8 +32,8 @@ A typical form row gives the label its natural width and lets the field grow:
 
 ```go
 ui.Row(
-	ui.Label("File", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-	ui.TextField("", "scene.blend", ui.TextOpts{}),
+	widgets.Label("File", widgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+	widgets.TextField("", "scene.blend", widgets.TextOpts{}),
 )
 ```
 

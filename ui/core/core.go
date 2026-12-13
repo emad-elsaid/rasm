@@ -1,7 +1,5 @@
-// The core package: is the shared foundation of the ui facade: the option
-// structs, the event handlers and dispatcher, motion props, the App host
-// and the structural containers. Widget implementations live in ui/widgets
-// and its sibling packages and build on these types.
+// The core package: the shared foundation of the ui packages: options,
+// event handlers and dispatcher, motion props and structural containers.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -11,11 +9,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Ptr returns a pointer to v, for the optional option fields.
-func Ptr[T any](v T) *T { return new(v) }
-
-// oneOption accepts zero or one options value.
-func oneOption[T any](opts []T) T {
+// OneOption returns the zero value for none, the value for one, and panics for more.
+func OneOption[T any](opts []T) T {
 	if len(opts) > 1 {
 		panic("bui: at most one options value")
 	}

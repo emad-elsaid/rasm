@@ -4,13 +4,13 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-button
-	label := ui.Label("Hello, BUI", ui.LabelOpts{Bold: true})
-	button := ui.Button("Save", ui.ButtonOpts{
+	label := uiwidgets.Label("Hello, BUI", uiwidgets.LabelOpts{Bold: true})
+	button := uiwidgets.Button("Save", uiwidgets.ButtonOpts{
 		Icon:    "FILE_TICK",
 		OnClick: func() {},
 	})

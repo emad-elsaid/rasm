@@ -5,19 +5,33 @@
 package ui
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
+func TestSwatchFacadeCallback(t *testing.T) {
+	var got Color
+	sw := widgets.ColorSwatch("Color", Color{}, widgets.SwatchOpts{OnChange: func(c Color) { got = c }})
+	ctx := coretest.Bind(Column(sw))
+	defer ctx.Free()
+	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
+	require.InDelta(t, 0.1, got[0], 1e-6)
+	require.InDelta(t, 0.2, got[1], 1e-6)
+	require.InDelta(t, 0.3, got[2], 1e-6)
+	require.InDelta(t, 1, got[3], 1e-6)
+}
+
 func TestStackMapping(t *testing.T) {
-	a, b := Label("a", LabelOpts{}), Label("b", LabelOpts{})
+	a, b := widgets.Label("a", widgets.LabelOpts{}), widgets.Label("b", widgets.LabelOpts{})
 	col := ColumnWith(StackOpts{
 		Opts:    Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
 		Align:   true,
-		Spacing: Ptr(6),
+		Spacing: new(6),
 		Padding: 4,
 	}, a, b)
 	require.Equal(t, "column", col.Type())
@@ -43,17 +57,17 @@ func TestStackMapping(t *testing.T) {
 	require.Equal(t, "row", row.Type())
 	box := Box()
 	require.Equal(t, "box", box.Type())
-	grid := GridWith(GridOpts{Columns: Ptr(3)})
+	grid := GridWith(GridOpts{Columns: new(3)})
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
 	require.Equal(t, 2, Grid().Columns)
 }
 
 func TestRowWeightsAlignAndPadding(t *testing.T) {
-	a := Label("fixed", LabelOpts{Opts: Opts{Fixed: true}})
-	b := Label("wide", LabelOpts{Opts: Opts{Weight: 2}})
-	c := Label("narrow", LabelOpts{Opts: Opts{Weight: 1}})
-	row := RowWith(StackOpts{Spacing: Ptr(5), Padding: 2}, a, b, c)
+	a := widgets.Label("fixed", widgets.LabelOpts{Opts: Opts{Fixed: true}})
+	b := widgets.Label("wide", widgets.LabelOpts{Opts: Opts{Weight: 2}})
+	c := widgets.Label("narrow", widgets.LabelOpts{Opts: Opts{Weight: 1}})
+	row := RowWith(StackOpts{Spacing: new(5), Padding: 2}, a, b, c)
 	require.Zero(t, a.Weight)
 	require.InDelta(t, 2, b.Weight, 1e-6)
 	require.InDelta(t, 1, c.Weight, 1e-6)
@@ -63,88 +77,39 @@ func TestRowWeightsAlignAndPadding(t *testing.T) {
 	require.Equal(t, 2, a.X)
 	require.Equal(t, a.X+a.W+5, b.X)
 	require.Equal(t, b.X+b.W+5, c.X)
-	require.LessOrEqual(t, absInt(b.W-2*c.W), 1)
+	require.LessOrEqual(t, kit.AbsInt(b.W-2*c.W), 1)
 	require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 
-	left, right := Label("l", LabelOpts{}), Label("r", LabelOpts{})
-	sp := Split(left, right, SplitOpts{Factor: Ptr(0.3)})
+	left, right := widgets.Label("l", widgets.LabelOpts{}), widgets.Label("r", widgets.LabelOpts{})
+	sp := Split(left, right, SplitOpts{Factor: new(0.3)})
 	require.Equal(t, "split", sp.Type())
 	require.InDelta(t, 0.3, left.Weight, 1e-6)
 	require.InDelta(t, 0.7, right.Weight, 1e-6)
-	left2, right2 := Label("l", LabelOpts{}), Label("r", LabelOpts{})
+	left2, right2 := widgets.Label("l", widgets.LabelOpts{}), widgets.Label("r", widgets.LabelOpts{})
 	Split(left2, right2)
 	require.InDelta(t, 0.4, left2.Weight, 1e-6)
 }
 
 func TestZeroValueConfigs(t *testing.T) {
-	require.Equal(t, 0, ColumnWith(StackOpts{Spacing: Ptr(0)}).Spacing)
-	require.Equal(t, 0, GridWith(GridOpts{Columns: Ptr(0)}).Columns)
+	require.Equal(t, 0, ColumnWith(StackOpts{Spacing: new(0)}).Spacing)
+	require.Equal(t, 0, GridWith(GridOpts{Columns: new(0)}).Columns)
 
-	left, right := Label("l", LabelOpts{}), Label("r", LabelOpts{})
-	Split(left, right, SplitOpts{Factor: Ptr(0.0)})
+	left, right := widgets.Label("l", widgets.LabelOpts{}), widgets.Label("r", widgets.LabelOpts{})
+	Split(left, right, SplitOpts{Factor: new(0.0)})
 	require.Zero(t, left.Weight)
 	require.InDelta(t, 1, right.Weight, 1e-6)
 
-	sep := Separator(SeparatorOpts{Factor: Ptr(0.0)})
+	sep := widgets.Separator(widgets.SeparatorOpts{Factor: new(0.0)})
 	require.Zero(t, sep.Factor)
-	require.InDelta(t, 0.5, Separator(SeparatorOpts{}).Factor, 1e-9)
+	require.InDelta(t, 0.5, widgets.Separator(widgets.SeparatorOpts{}).Factor, 1e-9)
 
-	sc := ScrollView(nil, ScrollOpts{Rows: Ptr(0.0)})
+	sc := ScrollView(nil, ScrollOpts{Rows: new(0.0)})
 	require.Equal(t, 0, sc.Rows)
 	require.Equal(t, 8, ScrollView(nil).Rows)
 }
 
-func absInt(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
-
-func TestLabelAndTextMapping(t *testing.T) {
-	col := Color{1, 0.5, 0.25, 1}
-	n := Label("Hi", LabelOpts{
-		Opts:  Opts{Desc: "d"},
-		Icon:  "CHECKMARK",
-		Align: AlignCenter,
-		Color: &col,
-		Bold:  true,
-	})
-	require.Equal(t, "label", n.Type())
-	require.Equal(t, "Hi", n.Text)
-	require.Equal(t, kit.IconsLookup("CHECKMARK"), n.Icon)
-	require.Equal(t, kit.AlignCenter, n.Align)
-	require.True(t, n.HasColorText)
-	require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
-	require.NotZero(t, n.Flags&kit.NFBold)
-	require.Equal(t, "d", n.Desc)
-	require.Zero(t, Label("x", LabelOpts{}).Align)
-
+func TestColor3(t *testing.T) {
 	require.Equal(t, Color{0.1, 0.2, 0.3, 1}, Color3(0.1, 0.2, 0.3))
-
-	tf := TextField("Name", "Cube", TextOpts{
-		Placeholder: "type", Icon: "FILE", Live: true,
-	})
-	require.Equal(t, "text", tf.Type())
-	require.Equal(t, "Name", tf.Label)
-	require.Equal(t, "Cube", tf.Text)
-	require.Equal(t, "type", tf.Placeholder)
-	require.Equal(t, kit.IconsLookup("FILE"), tf.Icon)
-	require.NotZero(t, tf.Flags&kit.NFLive)
-
-	sf := SearchField("", TextOpts{})
-	require.Equal(t, "search", sf.Type())
-	require.Equal(t, "Search", sf.Placeholder)
-
-	ta := TextArea("one\ntwo", TextAreaOpts{Rows: 4})
-	require.Equal(t, "textarea", ta.Type())
-	require.Equal(t, 4, ta.Rows)
-	text := ta.TextValue()
-	require.Equal(t, "one\ntwo", text)
-
-	hk := HotkeyField("Key", "Ctrl K", TextOpts{})
-	require.Equal(t, "hotkey", hk.Type())
-	require.Equal(t, "Ctrl K", hk.Text)
 }
 
 func TestTextCallbacksThroughBind(t *testing.T) {
@@ -152,13 +117,13 @@ func TestTextCallbacksThroughBind(t *testing.T) {
 	ctx := coretest.Bind(root)
 
 	var gotText string
-	tf := TextField("", "", TextOpts{OnChange: func(s string) { gotText = s }})
+	tf := widgets.TextField("", "", widgets.TextOpts{OnChange: func(s string) { gotText = s }})
 	root.Add(tf)
 	tf.SetValueString("abc")
 	require.Equal(t, "abc", gotText)
 
 	var gotArea string
-	ta := TextArea("", TextAreaOpts{OnChange: func(s string) { gotArea = s }})
+	ta := widgets.TextArea("", widgets.TextAreaOpts{OnChange: func(s string) { gotArea = s }})
 	root.Add(ta)
 	ctx.Configure(300, 240)
 	ctx.FocusNode(ta)
@@ -171,8 +136,8 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	ctx := coretest.Bind(root)
 
 	numberEvents, lastNumber := 0, -1.0
-	num := NumberField("Count", 5, NumberOpts{
-		Min: Ptr(0.0), Max: Ptr(100.0), Integer: true,
+	num := widgets.NumberField("Count", 5, widgets.NumberOpts{
+		Min: new(0.0), Max: new(100.0), Integer: true,
 		OnChange: func(v float64) { numberEvents++; lastNumber = v },
 	})
 	root.Add(num)
@@ -205,8 +170,8 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.InDelta(t, 10, lastNumber, 1e-9)
 
 	var sliderValue float64
-	sl := NumberSlider("Amount", 2, NumberOpts{
-		Min: Ptr(-5.0), Max: Ptr(5.0),
+	sl := widgets.NumberSlider("Amount", 2, widgets.NumberOpts{
+		Min: new(-5.0), Max: new(5.0),
 		OnChange: func(v float64) { sliderValue = v },
 	})
 	root.Add(sl)
@@ -217,8 +182,8 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.InDelta(t, 3, sliderValue, 1e-9)
 
 	var checked bool
-	cb := Checkbox("Check", true, CheckOpts{
-		Default:  Ptr(false),
+	cb := widgets.Checkbox("Check", true, widgets.CheckOpts{
+		Default:  new(false),
 		OnChange: func(v bool) { checked = v },
 	})
 	root.Add(cb)
@@ -229,13 +194,13 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.False(t, checked)
 
 	var toggled bool
-	tg := Toggle("Toggle", false, CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }})
+	tg := widgets.Toggle("Toggle", false, widgets.CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }})
 	root.Add(tg)
 	tg.SetValue(1)
 	require.True(t, toggled)
 	require.Equal(t, kit.IconsLookup("CHECKMARK"), tg.Icon)
 
-	dec := Decorator(true, CheckOpts{})
+	dec := widgets.Decorator(true, widgets.CheckOpts{})
 	root.Add(dec)
 	require.Equal(t, "decorator", dec.Type())
 	require.InDelta(t, 1, dec.Value, 1e-9)
@@ -247,7 +212,7 @@ func TestButtonClick(t *testing.T) {
 	root := Column()
 	ctx := coretest.Bind(root)
 	clicks := 0
-	btn := Button("Run", ButtonOpts{Icon: "PLAY", OnClick: func() { clicks++ }})
+	btn := widgets.Button("Run", widgets.ButtonOpts{Icon: "PLAY", OnClick: func() { clicks++ }})
 	root.Add(btn)
 	require.Equal(t, "button", btn.Type())
 	require.Equal(t, "Run", btn.Text)
@@ -259,13 +224,13 @@ func TestButtonClick(t *testing.T) {
 	kit.NodeKey(btn, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
-	off := Button("Off", ButtonOpts{Opts: Opts{Disabled: true}, OnClick: func() { clicks++ }})
+	off := widgets.Button("Off", widgets.ButtonOpts{Opts: Opts{Disabled: true}, OnClick: func() { clicks++ }})
 	root.Add(off)
 	Click(off)
 	kit.NodeKey(off, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
-	ib := IconButton("ADD", IconButtonOpts{OnClick: func() { clicks++ }})
+	ib := widgets.IconButton("ADD", widgets.IconButtonOpts{OnClick: func() { clicks++ }})
 	require.Zero(t, ib.Flags&kit.NFEmboss)
 	Click(ib)
 	require.Equal(t, 3, clicks)
@@ -278,8 +243,8 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	t.Cleanup(func() { kit.SetAnimations(true) })
 
 	pageA, pageB := Column(), Column()
-	pageA.Add(Label("A", LabelOpts{}))
-	pageB.Add(Label("B", LabelOpts{}))
+	pageA.Add(widgets.Label("A", widgets.LabelOpts{}))
+	pageB.Add(widgets.Label("B", widgets.LabelOpts{}))
 	changed := -1
 	tabs := Tabs([]Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
 		TabsOpts{Current: 0, OnChange: func(i int) { changed = i }})
@@ -302,9 +267,9 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 0, tabs.Current)
 
 	opened := true
-	hdr := Button("H", ButtonOpts{})
+	hdr := widgets.Button("H", widgets.ButtonOpts{})
 	p := PanelWith("First", PanelOpts{Header: []*kit.Node{hdr}, OnToggle: func(open bool) { opened = open }},
-		Label("inside", LabelOpts{}))
+		widgets.Label("inside", widgets.LabelOpts{}))
 	require.Equal(t, "panel", p.Type())
 	require.Equal(t, "First", p.Text)
 	body := PanelBody(p)
@@ -324,8 +289,8 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 
 	movedFrom, movedTo := -1, -1
 	p1 := PanelWith("One", PanelOpts{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
-		Label("a", LabelOpts{}))
-	p2 := Panel("Two", Label("b", LabelOpts{}))
+		widgets.Label("a", widgets.LabelOpts{}))
+	p2 := Panel("Two", widgets.Label("b", widgets.LabelOpts{}))
 	orderRoot := Column(p1, p2)
 	ctxOrder := coretest.Bind(orderRoot)
 	ctxOrder.Configure(300, 300)
@@ -347,8 +312,8 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 
 	pinned := false
 	pinPanel := PanelWith("Pin", PanelOpts{Category: "One", OnPin: func(v bool) { pinned = v }},
-		Label("pin", LabelOpts{}))
-	other := PanelWith("Other", PanelOpts{Category: "Two"}, Label("other", LabelOpts{}))
+		widgets.Label("pin", widgets.LabelOpts{}))
+	other := PanelWith("Other", PanelOpts{Category: "Two"}, widgets.Label("other", widgets.LabelOpts{}))
 	pinSide := Sidebar([]*kit.Node{pinPanel, other})
 	ctxPin := coretest.Bind(pinSide)
 	ctxPin.Configure(240, 300)
@@ -359,8 +324,8 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 
 	sideChanged := -1
 	sb := Sidebar([]*kit.Node{
-		PanelWith("A", PanelOpts{Category: "One"}, Label("a", LabelOpts{})),
-		PanelWith("B", PanelOpts{Category: "Two"}, Label("b", LabelOpts{})),
+		PanelWith("A", PanelOpts{Category: "One"}, widgets.Label("a", widgets.LabelOpts{})),
+		PanelWith("B", PanelOpts{Category: "Two"}, widgets.Label("b", widgets.LabelOpts{})),
 		PanelWith("C", PanelOpts{Category: "Two", Pinned: true}),
 	}, SidebarOpts{Current: 1, OnChange: func(i int) { sideChanged = i }})
 	require.Equal(t, "sidebar", sb.Type())
@@ -393,60 +358,22 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 1, st.Current)
 }
 
-func TestSwatchAndMeter(t *testing.T) {
-	var got Color
-	sw := ColorSwatch("Color", Color{2, -1, 0.5, 2}, SwatchOpts{
-		Picker: "square", NoAlpha: true,
-		OnChange: func(c Color) { got = c },
-	})
-	require.Equal(t, "swatch", sw.Type())
-	require.Equal(t, "Color", sw.Label)
-	require.InDelta(t, 1, sw.Color[0], 1e-6)
-	require.InDelta(t, 0, sw.Color[1], 1e-6)
-	require.InDelta(t, 0.5, sw.Color[2], 1e-6)
-	require.InDelta(t, 1, sw.Color[3], 1e-6)
-	require.NotZero(t, sw.Flags&kit.NFSquare)
-	require.Zero(t, sw.Flags&kit.NFAlpha)
-
-	root := Column(sw)
-	_ = coretest.Bind(root)
-	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
-	require.InDelta(t, 0.1, got[0], 1e-6)
-	require.InDelta(t, 0.2, got[1], 1e-6)
-	require.InDelta(t, 0.3, got[2], 1e-6)
-	require.InDelta(t, 1, got[3], 1e-6)
-
-	m := Meter(3, MeterOpts{
-		Min: Ptr(-10.0), Max: Ptr(10.0),
-		Low: Ptr(-2.0), High: Ptr(4.0), Optimum: Ptr(0.0),
-	})
-	require.Equal(t, "meter", m.Type())
-	require.InDelta(t, -10, m.Vmin, 1e-9)
-	require.InDelta(t, 10, m.Vmax, 1e-9)
-	require.InDelta(t, 3, m.Value, 1e-9)
-	for key, want := range map[string]float64{"low": -2, "high": 4, "optimum": 0} {
-		gotV, ok := m.Class.GetNum(m, key)
-		require.True(t, ok)
-		require.InDelta(t, want, gotV, 1e-9)
-	}
-}
-
 func TestProgressSeparatorScrollAndVector(t *testing.T) {
-	pr := Progress(0.6, ProgressOpts{Text: "60%"})
+	pr := widgets.Progress(0.6, widgets.ProgressOpts{Text: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
 	require.Equal(t, "60%", pr.Text)
 
-	sep := Separator(SeparatorOpts{Factor: Ptr(2.0), Line: true})
+	sep := widgets.Separator(widgets.SeparatorOpts{Factor: new(2.0), Line: true})
 	require.Equal(t, "separator", sep.Type())
 	require.InDelta(t, 2, sep.Factor, 1e-9)
 	require.NotZero(t, sep.Flags&kit.NFLine)
-	sp := Spacer(Opts{})
+	sp := widgets.Spacer(Opts{})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 	require.InDelta(t, 1, sp.Weight, 1e-6)
 
-	tall := Column(Label("row", LabelOpts{}))
-	sc := ScrollView(tall, ScrollOpts{Rows: Ptr(4.0)})
+	tall := Column(widgets.Label("row", widgets.LabelOpts{}))
+	sc := ScrollView(tall, ScrollOpts{Rows: new(4.0)})
 	require.Equal(t, "scroll", sc.Type())
 	require.Equal(t, 4, sc.Rows)
 	require.Same(t, tall, sc.Kids[0])
@@ -455,10 +382,10 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 
 	vec := []float64{1, 2, 3}
 	var gotVec []float64
-	vf := VectorField("Location", vec, VectorOpts{
+	vf := widgets.VectorField("Location", vec, widgets.VectorOpts{
 		Opts:     Opts{Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true},
 		Axes:     "XY",
-		Default:  Ptr(9.0),
+		Default:  new(9.0),
 		OnChange: func(v []float64) { gotVec = v },
 	})
 	require.Equal(t, "column", vf.Type())
@@ -489,19 +416,19 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	block.Kids[0].SetValue(4)
 	require.Equal(t, []float64{4, 2, 3}, gotVec)
 
-	def := VectorField("", []float64{0, 0, 0, 0, 0}, VectorOpts{Axes: ""})
+	def := widgets.VectorField("", []float64{0, 0, 0, 0, 0}, widgets.VectorOpts{Axes: ""})
 	require.Equal(t, "X", def.Kids[0].Kids[0].Label)
 	require.Equal(t, "W", def.Kids[0].Kids[3].Label)
 	require.Equal(t, "4", def.Kids[0].Kids[4].Label)
 
-	sbar := Scrollbar(ScrollbarOpts{Opts: Opts{Fixed: true}, First: 0.25, Last: 0.5})
+	sbar := widgets.Scrollbar(widgets.ScrollbarOpts{Opts: Opts{Fixed: true}, First: 0.25, Last: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())
 	require.InDelta(t, 0.25, sbar.Value, 1e-9)
 	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
 	require.Zero(t, sbar.Weight)
-	hbar := Scrollbar(ScrollbarOpts{Horizontal: true})
+	hbar := widgets.Scrollbar(widgets.ScrollbarOpts{Horizontal: true})
 	require.Zero(t, hbar.Flags&kit.NFVertical)
 
-	cv := Canvas(Opts{})
+	cv := widgets.Canvas(Opts{})
 	require.Equal(t, "canvas", cv.Type())
 }

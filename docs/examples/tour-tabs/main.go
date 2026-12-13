@@ -5,17 +5,18 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-tabs
-	form := ui.Column(ui.Row(ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-		ui.TextField("", "Cube", ui.TextOpts{}),
+	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
 	),
-		ui.Row(ui.Button("Apply", ui.ButtonOpts{OnClick: func() {}})),
+		ui.Row(uiwidgets.Button("Apply", uiwidgets.ButtonOpts{OnClick: func() {}})),
 	)
-	preview := ui.Column(ui.Label("Preview", ui.LabelOpts{Bold: true}),
-		ui.Progress(0.65, ui.ProgressOpts{Text: "65%"}),
+	preview := ui.Column(uiwidgets.Label("Preview", uiwidgets.LabelOpts{Bold: true}),
+		uiwidgets.Progress(0.65, uiwidgets.ProgressOpts{Text: "65%"}),
 	)
 	tabs := ui.Tabs([]ui.Tab{
 		{Title: "Object", Page: form},

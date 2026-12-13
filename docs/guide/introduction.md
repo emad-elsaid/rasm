@@ -18,21 +18,23 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
   that present the raster and deliver events.
 - GPU presenters (`gpu/backends/gl`, `gpu/backends/vulkan`,
   `gpu/backends/webgl`); software remains the pixel reference.
-- A declarative facade (`ui`) with constructors and typed callbacks.
+- Declarative feature packages with constructors and typed callbacks, plus
+  app and shared core helpers in `ui`.
 - Headless rendering: no display is needed to render, test or export a frame.
 
 ## Layers
 
 | Package | Use it for |
 |---|---|
-| `ui` | Building an application: widgets, callbacks, higher-level components. Start here. |
+| `ui` | App lifecycle, shared containers, options and event helpers. |
+| `ui/*` | Feature constructors and callbacks; import the packages you use. |
 | `kit` | The widget tree, context, layout, input, window loop and themes. |
 | `gpu` | The software raster, text, images, meshes and the GPU stream seam. |
 | `core` | The blenlib subset: rects, colors, strings, expression evaluation. |
 
-Most applications live entirely in `ui`. Drop to `kit` when you need a class
-the facade does not wrap, or exact control over a context. Drop to `gpu` only
-for custom drawing.
+Most applications use `ui` alongside feature packages such as `ui/widgets`.
+Drop to `kit` when you need a class not wrapped by a feature package, or exact
+control over a context. Drop to `gpu` for custom drawing.
 
 ## What it is not
 

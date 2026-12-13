@@ -7,9 +7,10 @@ import (
 	"path/filepath"
 	"time"
 
+	uiviews "github.com/emad-elsaid/bui-go/ui/views"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
 )
 
 func main() {
@@ -30,7 +31,7 @@ func main() {
 	}
 
 	// #region file-browser
-	browser := ui.FileBrowser("/tmp/opencode/bui-docs-files", ui.FileBrowserOpts{
+	browser := uiviews.FileBrowser("/tmp/opencode/bui-docs-files", uiviews.FileBrowserOpts{
 		Mode:     kit.FBModeOpen,
 		Multiple: true,
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},

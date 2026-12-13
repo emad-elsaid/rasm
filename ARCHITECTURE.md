@@ -28,7 +28,7 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit and kit/host helpers; never ui |
 | `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never ui |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
-| `ui` | Declarative facade over kit: constructors and options; its constructors import the widget packages they build. | kit and the ui sub-packages; never cmd |
+| `ui` | Application and shared UI helpers; feature constructors live in their own packages. | kit, ui/app and ui/core; never cmd |
 | `ui/core` | Shared foundation of the ui facade: options, containers, events and the context dispatcher. | kit, kit/widgets/panel, kit/widgets/screen and kit/widgets/menus; never hosts or cmd |
 | `ui/app` | Application lifecycle and default host and service wiring. | ui/core, kit, host, file browser and menus |
 | `ui/core/coretest` | Test helpers shared by the ui package tests. | kit and ui/core |
@@ -46,9 +46,9 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | kit, kit/widgets/*, kit/host and ui |
 | `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | widget classes and typed constructors | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and lower-level widget packages |
 
-**Plugin contract.** Each `kit/widgets` package owns `*kit.Class` callback tables and typed `New<Name>()` constructors that call `kit.NewNode`; no class registration. Some packages use `init` to finish callbacks or install kernel hooks. A plugin imports the kernel and lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through callbacks and context-owned services. Apps import the widget packages they construct; `import ui` brings the full facade. Class names are metadata, never used for lookup.
+**Plugin contract.** Each `kit/widgets` package owns `*kit.Class` callback tables and typed `New<Name>()` constructors that call `kit.NewNode`; no class registration. Some packages use `init` to finish callbacks or install kernel hooks. A plugin imports the kernel and lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through callbacks and context-owned services. Apps import the UI feature packages they use. Class names are metadata, never used for lookup.
 
-**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see AUDIT Wave 8 blockers). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
+**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audit/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
 
 ## Measured port target
 
@@ -144,7 +144,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `gpu/backends/gl` | **done** (native EGL/GLES2 presenter, H1+H2: headless FBO readback, EGL-on-X11 window surface with `Present`/`Detach`) |
 | n/a (Go addition) | `gpu/backends/vulkan` | **done** (Phase H3: Vulkan 1.3 presenter through a purego loader; offscreen readback parity plus X11 surface/swapchain presentation; triangles, lines, points, images, textured meshes and per-glyph atlas text) |
 | n/a (Go addition) | `ui/widgets/badge` | **done** (widget plugin proof) |
-| n/a (Go addition) | `ui/core`, `ui/app` | **done** (shared options, events, motion, structural containers and app runtime; root `ui` re-exports) |
+| n/a (Go addition) | `ui/core`, `ui/app` | **done** (shared options, events, motion, structural containers and app runtime; root `ui` exposes shared helpers) |
 | n/a (Go addition) | `ui/widgets` | **done** (leaf widgets, vector fields, per-package state) |
 | n/a (Go addition) | `ui/views` | **done** (lists, trees, grids, file browser) |
 | n/a (Go addition) | `ui/editors` | **done** (color ramp, curves, normal ball, histogram) |
@@ -322,7 +322,7 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
-| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply`; registry and `builtin` removed | image/media cache and custom-theme runtime remain in the kernel (see AUDIT Wave 8) |
+| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply`; registry and `builtin` removed | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audit/2026-12-11.md`) |
 
 ## Upstream drift
 

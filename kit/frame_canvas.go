@@ -172,8 +172,8 @@ func citemImageBox(ci *cItem, b *[4]float32) bool {
 	if len(p) >= 4 {
 		b[0] = min(p[0], p[2])
 		b[1] = min(p[1], p[3])
-		b[2] = fabsf(p[2] - p[0])
-		b[3] = fabsf(p[3] - p[1])
+		b[2] = FAbs(p[2] - p[0])
+		b[3] = FAbs(p[3] - p[1])
 		return b[2] > 0 && b[3] > 0
 	}
 	if len(p) < 2 || ci.img == nil || ci.img.W <= 0 || ci.img.H <= 0 {
@@ -185,13 +185,6 @@ func citemImageBox(ci *cItem, b *[4]float32) bool {
 	b[2] = float32(w)
 	b[3] = float32(h)
 	return true
-}
-
-func fabsf(v float32) float32 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // citemBBoxEx is citem_bbox_ex; tight is where the item is (hits), not
@@ -512,8 +505,8 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		}
 		x0 := min(p[0], p[2])
 		y0 := min(p[1], p[3])
-		w := fabsf(p[2] - p[0])
-		h := fabsf(p[3] - p[1])
+		w := FAbs(p[2] - p[0])
+		h := FAbs(p[3] - p[1])
 		if (it.Type == ItemRoundrect || it.Radius > 0) && fill && !outline {
 			r.RoundRect(ox+x0, oy+y0, w, h, it.Radius, it.Fill)
 		} else if it.Type == ItemRoundrect || it.Radius > 0 {
@@ -544,9 +537,9 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 			return
 		}
 		shape := [4]float32{ox + min(p[0], p[2]), oy + min(p[1], p[3]),
-			fabsf(p[2] - p[0]), fabsf(p[3] - p[1])}
+			FAbs(p[2] - p[0]), FAbs(p[3] - p[1])}
 		box := [4]float32{ox + min(p[4], p[6]), oy + min(p[5], p[7]),
-			fabsf(p[6] - p[4]), fabsf(p[7] - p[5])}
+			FAbs(p[6] - p[4]), FAbs(p[7] - p[5])}
 		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
 	case ItemOval:
 		if len(p) < 4 {
@@ -554,8 +547,8 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		}
 		cx := ox + (p[0]+p[2])*0.5
 		cy := oy + (p[1]+p[3])*0.5
-		rx := fabsf(p[2]-p[0]) * 0.5
-		ry := fabsf(p[3]-p[1]) * 0.5
+		rx := FAbs(p[2]-p[0]) * 0.5
+		ry := FAbs(p[3]-p[1]) * 0.5
 		if fill {
 			r.Ellipse(cx, cy, rx, ry, 0, it.Fill)
 		}
@@ -586,8 +579,8 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		}
 		cx := ox + (p[0]+p[2])*0.5
 		cy := oy + (p[1]+p[3])*0.5
-		rx := fabsf(p[2]-p[0]) * 0.5
-		ry := fabsf(p[3]-p[1]) * 0.5
+		rx := FAbs(p[2]-p[0]) * 0.5
+		ry := FAbs(p[3]-p[1]) * 0.5
 		const seg = 48
 		var pts [seg + 2][2]float32
 		pts[0] = [2]float32{cx, cy}

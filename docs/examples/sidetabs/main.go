@@ -6,22 +6,23 @@ import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region sidetabs
 	tabs := ui.SideTabs([]ui.SideTab{
-		{Icon: "OBJECT_DATAMODE", Title: "Object", Page: ui.Column(ui.Label("Object page", ui.LabelOpts{}))},
-		{Icon: "MODIFIER", Title: "Modifiers", Page: ui.Column(ui.Label("Modifiers page", ui.LabelOpts{}))},
-		{Icon: "MATERIAL", Title: "Material", Group: true, Page: ui.Column(ui.Label("Material page", ui.LabelOpts{}))},
+		{Icon: "OBJECT_DATAMODE", Title: "Object", Page: ui.Column(uiwidgets.Label("Object page", uiwidgets.LabelOpts{}))},
+		{Icon: "MODIFIER", Title: "Modifiers", Page: ui.Column(uiwidgets.Label("Modifiers page", uiwidgets.LabelOpts{}))},
+		{Icon: "MATERIAL", Title: "Material", Group: true, Page: ui.Column(uiwidgets.Label("Material page", uiwidgets.LabelOpts{}))},
 	})
 
 	sidebar := ui.Sidebar([]*kit.Node{
 		ui.PanelWith("Object", ui.PanelOpts{Category: "Object"},
-			ui.Label("Name: Cube", ui.LabelOpts{}),
+			uiwidgets.Label("Name: Cube", uiwidgets.LabelOpts{}),
 		),
 		ui.PanelWith("Modifiers", ui.PanelOpts{Category: "Modifiers"},
-			ui.Label("No modifiers", ui.LabelOpts{}),
+			uiwidgets.Label("No modifiers", uiwidgets.LabelOpts{}),
 		),
 	})
 	row := ui.Row(tabs, sidebar)

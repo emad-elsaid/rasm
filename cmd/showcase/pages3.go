@@ -9,6 +9,8 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	uimedia "github.com/emad-elsaid/bui-go/ui/media"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
 )
 
@@ -19,27 +21,27 @@ func (d *demo) mediaPage() *kit.Node {
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 	cells := make([]*kit.Node, 0, len(fits))
 	for _, fit := range fits {
-		img := ui.Image(d.assets.gradient, ui.ImageOpts{Fit: fit})
+		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{Fit: fit})
 		img.SetHeight(5)
-		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(4)},
-			ui.Label(fit, ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
+			uiwidgets.Label(fit, uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
 			img,
 		))
 	}
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(8)}, Columns: ui.Ptr(2)}, cells...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(8)}, Columns: new(2)}, cells...),
 	)
 
-	still := ui.Image(d.assets.checker, ui.ImageOpts{Fit: "contain"})
+	still := uimedia.Image(d.assets.checker, uimedia.ImageOpts{Fit: "contain"})
 	still.SetHeight(5)
-	anim := ui.Image(d.assets.anim, ui.ImageOpts{Fit: "contain"})
+	anim := uimedia.Image(d.assets.anim, uimedia.ImageOpts{Fit: "contain"})
 	anim.SetHeight(7)
 	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
 	)
 
-	video := ui.Video("showcase.mp4", ui.VideoOpts{
-		Autoplay: ui.Ptr(false),
+	video := uimedia.Video("showcase.mp4", uimedia.VideoOpts{
+		Autoplay: new(false),
 		Loop:     true,
 		Muted:    true,
 		Controls: true,
@@ -50,16 +52,16 @@ func (d *demo) mediaPage() *kit.Node {
 	videoPanel := section("Video", "The player API is complete, but this build has no decoder: it draws the poster and reports an error state.",
 		video,
 		row(
-			ui.Button("Play", ui.ButtonOpts{Icon: "PLAY", OnClick: func() {
-				ui.VideoPlay(video)
-				d.flash("video state → %d", ui.VideoState(video))
+			uiwidgets.Button("Play", uiwidgets.ButtonOpts{Icon: "PLAY", OnClick: func() {
+				uimedia.VideoPlay(video)
+				d.flash("video state → %d", uimedia.VideoState(video))
 			}}),
-			ui.Button("Pause", ui.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
-				ui.VideoPause(video)
-				d.flash("video state → %d", ui.VideoState(video))
+			uiwidgets.Button("Pause", uiwidgets.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
+				uimedia.VideoPause(video)
+				d.flash("video state → %d", uimedia.VideoState(video))
 			}}),
-			ui.Button("Seek 2 s", ui.ButtonOpts{Flat: true, OnClick: func() {
-				ui.VideoSeek(video, 2)
+			uiwidgets.Button("Seek 2 s", uiwidgets.ButtonOpts{Flat: true, OnClick: func() {
+				uimedia.VideoSeek(video, 2)
 				d.flash("video seek 2 s")
 			}}),
 		),
@@ -168,14 +170,14 @@ func (d *demo) customPage() *kit.Node {
 		},
 	}, state)
 	if !ok {
-		bounce = ui.Label("custom nodes are unavailable in this build", ui.LabelOpts{})
+		bounce = uiwidgets.Label("custom nodes are unavailable in this build", uiwidgets.LabelOpts{})
 	}
 	bounce.SetHeight(8)
 	custom := section("Custom node", "A raw kit.CustomSet node: Frame asks for the next 16 ms, Draw paints into the raster, Event handles input.",
 		bounce,
 	)
 
-	canvas := ui.Canvas(ui.Opts{})
+	canvas := uiwidgets.Canvas(ui.Opts{})
 	canvas.SetHeight(10)
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
@@ -205,14 +207,14 @@ func (d *demo) customPage() *kit.Node {
 	}
 	chips := make([]*kit.Node, 0, len(icons))
 	for _, name := range icons {
-		chips = append(chips, ui.Label(name, ui.LabelOpts{
+		chips = append(chips, uiwidgets.Label(name, uiwidgets.LabelOpts{
 			Opts:  ui.Opts{Fixed: true},
 			Icon:  name,
 			Color: dim(),
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: ui.Ptr(6)}, Columns: ui.Ptr(4)}, chips...),
+		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(6)}, Columns: new(4)}, chips...),
 	)
 
 	green := ui.Color3(0.18, 0.55, 0.32)

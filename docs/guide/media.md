@@ -1,9 +1,11 @@
 # Images and Video
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/media`.
+
 ## Images
 
 ```go
-img := ui.Image("/path/to/scene.png", ui.ImageOpts{
+img := media.Image("/path/to/scene.png", media.ImageOpts{
 	Fit: "contain",
 })
 ```
@@ -16,17 +18,17 @@ Hold one frame instead of playing:
 
 ```go
 frame := 3
-still := ui.Image("anim.gif", ui.ImageOpts{Frame: &frame})
-playing := ui.Image("anim.gif", ui.ImageOpts{}) // nil Frame plays
+still := media.Image("anim.gif", media.ImageOpts{Frame: &frame})
+playing := media.Image("anim.gif", media.ImageOpts{}) // nil Frame plays
 ```
 
 Programmatic API:
 
 ```go
-ui.SetImageSource(img, "/path/to/other.png")
-ui.SetImageFrame(img, nil) // play
-frame := ui.ImageFrame(img)
-w, h, ok := ui.ImageSize(img)
+media.SetImageSource(img, "/path/to/other.png")
+media.SetImageFrame(img, nil) // play
+frame := media.ImageFrame(img)
+w, h, ok := media.ImageSize(img)
 ```
 
 `ImageSize` is available once the source's header has been read. The first frame
@@ -42,8 +44,8 @@ kit.SetNodeImBuf(node, imbuf)
 ## Video
 
 ```go
-video := ui.Video("movie.mp4", ui.VideoOpts{
-	Autoplay: ui.Ptr(false),
+video := media.Video("movie.mp4", media.VideoOpts{
+	Autoplay: new(false),
 	Loop:     true,
 	Muted:    true,
 	Controls: true,
@@ -63,24 +65,24 @@ This build has no video decoder. The player is a state machine that reports
 as the C version.
 
 ```go
-ui.VideoPlay(video)
-ui.VideoPause(video)
-ui.VideoSeek(video, 12.5)
-state := ui.VideoState(video) // kit.VideoLoading, Playing, Paused, Ended, Error
-player := ui.VideoPlayer(video)
+media.VideoPlay(video)
+media.VideoPause(video)
+media.VideoSeek(video, 12.5)
+state := media.VideoState(video) // kit.VideoLoading, Playing, Paused, Ended, Error
+player := media.VideoPlayer(video)
 ```
 
 Options and accessors:
 
 ```go
-ui.VideoMuted(video)
-ui.VideoLoop(video)
-ui.VideoVolume(video)
-ui.VideoControls(video)
-ui.VideoAutoplay(video)
-ui.VideoPoster(video)
-ui.VideoFit(video)
-ui.VideoAudioEffects(video)
+media.VideoMuted(video)
+media.VideoLoop(video)
+media.VideoVolume(video)
+media.VideoControls(video)
+media.VideoAutoplay(video)
+media.VideoPoster(video)
+media.VideoFit(video)
+media.VideoAudioEffects(video)
 ```
 
 For a player attached to an existing node, use `kit.SetNodeVideo(node, player,

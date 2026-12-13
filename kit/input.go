@@ -680,6 +680,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	return changed
 }
 
+// AbsInt returns the absolute value of v.
 func AbsInt(v int) int {
 	if v < 0 {
 		return -v

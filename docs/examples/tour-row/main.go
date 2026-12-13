@@ -5,16 +5,17 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-row
-	row := ui.Row(ui.Button("Save", ui.ButtonOpts{
+	row := ui.Row(uiwidgets.Button("Save", uiwidgets.ButtonOpts{
 		Opts:    ui.Opts{Fixed: true},
 		OnClick: func() {},
 	}),
-		ui.Checkbox("Visible", true, ui.CheckOpts{}),
-		ui.Toggle("Enabled", true, ui.CheckOpts{}),
+		uiwidgets.Checkbox("Visible", true, uiwidgets.CheckOpts{}),
+		uiwidgets.Toggle("Enabled", true, uiwidgets.CheckOpts{}),
 	)
 	// #endregion tour-row
 	example.Show("tour-row", 500, 100, row)

@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 type demo struct {
@@ -122,16 +123,16 @@ func (d *demo) goTab(i int) {
 }
 
 func (d *demo) buildHeader() *kit.Node {
-	title := ui.Label("BUI Go · Kitchen Sink", ui.LabelOpts{
+	title := uiwidgets.Label("BUI Go · Kitchen Sink", uiwidgets.LabelOpts{
 		Opts: ui.Opts{Fixed: true},
 		Bold: true,
 	})
-	version := ui.Label("kit "+kit.Version, ui.LabelOpts{
+	version := uiwidgets.Label("kit "+kit.Version, uiwidgets.LabelOpts{
 		Opts:  ui.Opts{Fixed: true},
 		Color: dim(),
 	})
-	theme := ui.EnumRow("", []string{"Dark", "Light"}, "Dark", ui.EnumOpts{
-		ChoiceOpts: ui.ChoiceOpts{
+	theme := uiwidgets.EnumRow("", []string{"Dark", "Light"}, "Dark", uiwidgets.EnumOpts{
+		ChoiceOpts: uiwidgets.ChoiceOpts{
 			Opts: ui.Opts{Weight: 1, Desc: "Switch this context's theme"},
 			OnChange: func(v string) {
 				name := strings.ToLower(strings.TrimSpace(v))
@@ -141,23 +142,23 @@ func (d *demo) buildHeader() *kit.Node {
 			},
 		},
 	})
-	motion := ui.Checkbox("Motion", true, ui.CheckOpts{
+	motion := uiwidgets.Checkbox("Motion", true, uiwidgets.CheckOpts{
 		Opts: ui.Opts{Weight: 1, Desc: "Toggle the kit animation engine"},
 		OnChange: func(on bool) {
 			kit.SetAnimations(on)
 			d.flash("animations → %v", on)
 		},
 	})
-	return drow(title, version, ui.Spacer(ui.Opts{Weight: 8}), theme, motion)
+	return drow(title, version, uiwidgets.Spacer(ui.Opts{Weight: 8}), theme, motion)
 }
 
 func (d *demo) buildFooter() *kit.Node {
-	d.status = ui.Label("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		ui.LabelOpts{Opts: ui.Opts{Weight: 1}, Color: dim()})
-	keys := ui.Label("drag splits · wheel scrolls · drag curves and ramp stops",
-		ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
-	d.render = ui.Label("", ui.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
-	return ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(10)}, d.status, d.render, keys)
+	d.status = uiwidgets.Label("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		uiwidgets.LabelOpts{Opts: ui.Opts{Weight: 1}, Color: dim()})
+	keys := uiwidgets.Label("drag splits · wheel scrolls · drag curves and ramp stops",
+		uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
+	d.render = uiwidgets.Label("", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
+	return ui.RowWith(ui.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
 }
 
 func main() {

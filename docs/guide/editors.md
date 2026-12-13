@@ -1,5 +1,7 @@
 # Editors and Templates
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/editors`, `github.com/emad-elsaid/bui-go/ui/templates`.
+
 These are Blender's data editors and the composite property layouts from the
 Python binding.
 
@@ -23,13 +25,13 @@ The fields above are closed; clicking one opens the full picker popup.
 Interpolations: `"Linear"`, `"Ease"`, `"B-Spline"`, `"Constant"`.
 
 ```go
-ui.ColorRampStops(ramp)
-ui.SetColorRampStops(ramp, stops)
-ui.ColorRampActive(ramp)
-ui.SetColorRampActive(ramp, 0)
-ui.ColorRampAddStop(ramp, 0.5)
-ui.ColorRampRemoveStop(ramp)
-ui.ColorRampEvaluate(ramp, 0.5)
+editors.ColorRampStops(ramp)
+editors.SetColorRampStops(ramp, stops)
+editors.ColorRampActive(ramp)
+editors.SetColorRampActive(ramp, 0)
+editors.ColorRampAddStop(ramp, 0.5)
+editors.ColorRampRemoveStop(ramp)
+editors.ColorRampEvaluate(ramp, 0.5)
 ```
 
 ## Curve mapping
@@ -38,14 +40,14 @@ ui.ColorRampEvaluate(ramp, 0.5)
 :::
 
 ```go
-ui.CurvePoints(curve)
-ui.CurvePointsFor(curve, "R")
-ui.SetCurvePoints(curve, points)
-ui.SetCurvePointsFor(curve, "R", points)
-ui.CurveChannels(curve)
-ui.SetCurveChannel(curve, "R")
-ui.CurveEvaluate(curve, 0.5)
-ui.CurveReset(curve)
+editors.CurvePoints(curve)
+editors.CurvePointsFor(curve, "R")
+editors.SetCurvePoints(curve, points)
+editors.SetCurvePointsFor(curve, "R", points)
+editors.CurveChannels(curve)
+editors.SetCurveChannel(curve, "R")
+editors.CurveEvaluate(curve, 0.5)
+editors.CurveReset(curve)
 ```
 
 ## Normal ball
@@ -54,9 +56,9 @@ ui.CurveReset(curve)
 :::
 
 ```go
-ui.NormalBallValue(ball)
-ui.SetNormalBallValue(ball, [3]float64{1, 0, 0})
-ui.NormalBallSize(ball)
+editors.NormalBallValue(ball)
+editors.SetNormalBallValue(ball, [3]float64{1, 0, 0})
+editors.NormalBallSize(ball)
 ```
 
 ## Histogram
@@ -65,7 +67,7 @@ ui.NormalBallSize(ball)
 :::
 
 `Channels` is 1 for luma or 3 for interleaved RGB. Replace the data with
-`ui.SetHistogramBins`.
+`editors.SetHistogramBins`.
 
 ## ID selector
 
@@ -76,12 +78,12 @@ ui.NormalBallSize(ball)
 dropdown, the editable name, the fake-user toggle and duplicate/unlink buttons.
 
 ```go
-ui.IDSelectorValue(ids)
-ui.SetIDSelectorValue(ids, "Glass")
-ui.IDSelectorItems(ids)
-ui.SetIDSelectorItems(ids, items)
-ui.IDSelectorDuplicate(ids)
-ui.IDSelectorUnlink(ids)
+templates.IDSelectorValue(ids)
+templates.SetIDSelectorValue(ids, "Glass")
+templates.IDSelectorItems(ids)
+templates.SetIDSelectorItems(ids, items)
+templates.IDSelectorDuplicate(ids)
+templates.IDSelectorUnlink(ids)
 ```
 
 ## Path field
@@ -93,10 +95,10 @@ Without `OnBrowse`, the field opens the native chooser. `Directory` selects
 folders instead of files.
 
 ```go
-ui.PathFieldValue(path)
-ui.SetPathFieldValue(path, "/tmp")
-ui.PathFieldDirectory(path)
-ui.PathFieldBrowse(path)
+templates.PathFieldValue(path)
+templates.SetPathFieldValue(path, "/tmp")
+templates.PathFieldDirectory(path)
+templates.PathFieldBrowse(path)
 ```
 
 ## Next

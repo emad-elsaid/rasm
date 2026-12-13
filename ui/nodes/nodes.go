@@ -8,6 +8,7 @@ package nodes
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -151,7 +152,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 		case "button":
 			items = append(items, "b|"+label)
 		case "checkbox":
-			items = append(items, fmt.Sprintf("c|%s|%d", label, int(onOff(c.Checked))))
+			items = append(items, fmt.Sprintf("c|%s|%d", label, kit.Btoi(c.Checked)))
 		case "dropdown":
 			idx := c.Index
 			if idx < 0 {
@@ -419,14 +420,10 @@ func kitNodeAt(n *kit.Node, i int) *kit.Node {
 }
 
 func kitNodeIndex(n *kit.Node, node *kit.Node) int {
-	if n != nil {
-		for i, k := range n.Kids {
-			if k == node {
-				return i
-			}
-		}
+	if n == nil {
+		return -1
 	}
-	return -1
+	return slices.Index(n.Kids, node)
 }
 
 // NodeEditorNodes is Python's NodeEditor.nodes, a copy of the children.

@@ -6,26 +6,28 @@ import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region menu-open
-	items := []ui.MenuItem{
+	items := []uimenus.MenuItem{
 		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: func() {}},
 		{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O", OnClick: func() {}},
-		ui.MenuSeparator(),
+		uimenus.MenuSeparator(),
 		{Text: "Quit", Icon: "X", OnClick: func() {}},
 	}
-	file := ui.MenuButton("File", items, ui.MenuButtonOpts{})
-	bar := ui.MenuBar(ui.MenuBarOpts{
-		Right: []*kit.Node{ui.Label("ready", ui.LabelOpts{})},
+	file := uimenus.MenuButton("File", items, uimenus.MenuButtonOpts{})
+	bar := uimenus.MenuBar(uimenus.MenuBarOpts{
+		Right: []*kit.Node{uiwidgets.Label("ready", uiwidgets.LabelOpts{})},
 	}, file)
 
 	app := ui.NewWith("Menu", [2]int{620, 260}, ui.AppOpts{
-		Padding: ui.Ptr(16),
-		Spacing: ui.Ptr(10),
+		Padding: new(16),
+		Spacing: new(10),
 	}, bar)
-	ui.MenuShow(app.Ctx, nil, items, ui.MenuOpts{
+	uimenus.MenuShow(app.Ctx, nil, items, uimenus.MenuOpts{
 		Title: "File",
 		At:    &[2]int{16, 42},
 	})

@@ -37,7 +37,7 @@ type SplitOpts struct {
 
 // Split is a Row where left takes Factor of the width.
 func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
-	o := oneOption(opts)
+	o := OneOption(opts)
 	f := 0.4
 	if o.Factor != nil {
 		f = *o.Factor
@@ -186,7 +186,7 @@ type TabsOpts struct {
 
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
-	o := oneOption(opts)
+	o := OneOption(opts)
 	n := panel.NewTabs()
 	o.Opts.Apply(n)
 	titles := make([]string, len(pages))
@@ -258,7 +258,7 @@ type SideTab struct {
 
 // SideTabs is the properties editor's icon tab strip on the left.
 func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
-	o := oneOption(opts)
+	o := OneOption(opts)
 	n := panel.NewSidetabs()
 	o.Opts.Apply(n)
 	items := make([]string, len(pages))
@@ -303,7 +303,7 @@ type SidebarOpts struct {
 // Sidebar is an editor's N-panel: panels with a Category show under a
 // tab per category.
 func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
-	o := oneOption(opts)
+	o := OneOption(opts)
 	n := screen.NewSidebar()
 	o.Opts.Apply(n)
 	for _, p := range panels {
@@ -330,7 +330,7 @@ type ScrollOpts struct {
 
 // ScrollView is a fixed-height viewport over a taller child.
 func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
-	o := oneOption(opts)
+	o := OneOption(opts)
 	n := kit.NewScroll()
 	o.Opts.Apply(n)
 	if o.Height > 0 {

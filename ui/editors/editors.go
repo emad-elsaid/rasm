@@ -61,7 +61,7 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	interp := colorRampInterpIndex(o.Interpolation)
 
 	posField := NumberField("Pos", 0, NumberOpts{
-		Min: Ptr(0.0), Max: Ptr(1.0), Step: Ptr(0.01),
+		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
 	swatch := ColorSwatch("", Color{0, 0, 0, 1}, SwatchOpts{})
 	interpNode := Dropdown("", rampInterpolations, rampInterpolations[interp], DropdownOpts{
@@ -144,33 +144,17 @@ func colorRampBand(n *kit.Node) *kit.Node {
 	if kit.SameClass(n, coloreditors.RampClass()) {
 		return n
 	}
-	return findClass(n, coloreditors.RampClass())
+	return FindClass(n, coloreditors.RampClass())
 }
 
 // colorRampPosField finds the position number field.
 func colorRampPosField(n *kit.Node) *kit.Node {
-	return findClass(n, number.NumberClass())
+	return FindClass(n, number.NumberClass())
 }
 
 // colorRampSwatch finds the active stop's color swatch.
 func colorRampSwatch(n *kit.Node) *kit.Node {
-	return findClass(n, colorpicker.SwatchClass())
-}
-
-// findClass is a depth-first class lookup in a component's children.
-func findClass(n *kit.Node, cls *kit.Class) *kit.Node {
-	if n == nil {
-		return nil
-	}
-	for _, c := range n.Kids {
-		if kit.SameClass(c, cls) {
-			return c
-		}
-		if d := findClass(c, cls); d != nil {
-			return d
-		}
-	}
-	return nil
+	return FindClass(n, colorpicker.SwatchClass())
 }
 
 // colorRampSync writes the active stop into the controls without notifying.
@@ -292,7 +276,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
-	if d := findClass(n, menus.DropdownClass()); d != nil {
+	if d := FindClass(n, menus.DropdownClass()); d != nil {
 		d.SetValueInitial(float64(i))
 	}
 	colorRampNotify(n)
@@ -457,7 +441,7 @@ func curveGraph(n *kit.Node) *kit.Node {
 	if kit.SameClass(n, coloreditors.CurveClass()) {
 		return n
 	}
-	return findClass(n, coloreditors.CurveClass())
+	return FindClass(n, coloreditors.CurveClass())
 }
 
 // CurveChannels is Python's CurveMapping.channels.
@@ -500,7 +484,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 			if g := curveGraph(n); g != nil {
 				coloreditors.CurveSetChannel(g, i)
 			}
-			if e := findClass(n, menus.EnumClass()); e != nil {
+			if e := FindClass(n, menus.EnumClass()); e != nil {
 				e.SetValueInitial(float64(i))
 			}
 			return

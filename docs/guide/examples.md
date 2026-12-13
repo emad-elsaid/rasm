@@ -1,5 +1,7 @@
 # Examples Tour
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Every demo under `cmd/` is a small, runnable lesson. Start with the top rows and
 work down.
 
@@ -72,12 +74,12 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region name
-	label := ui.Label("Hello", ui.LabelOpts{})
+	label := widgets.Label("Hello", widgets.LabelOpts{})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

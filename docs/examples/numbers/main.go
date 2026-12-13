@@ -5,17 +5,18 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region numbers
-	column := ui.Column(ui.NumberField("Count", 42.5, ui.NumberOpts{
-		Min: ui.Ptr(0.0), Max: ui.Ptr(100.0), Precision: ui.Ptr(1),
+	column := ui.Column(uiwidgets.NumberField("Count", 42.5, uiwidgets.NumberOpts{
+		Min: new(0.0), Max: new(100.0), Precision: new(1),
 	}),
-		ui.NumberSlider("Mix", 0.4, ui.NumberOpts{
-			Min: ui.Ptr(0.0), Max: ui.Ptr(1.0),
+		uiwidgets.NumberSlider("Mix", 0.4, uiwidgets.NumberOpts{
+			Min: new(0.0), Max: new(1.0),
 		}),
-		ui.Int("Steps", 5, ui.NumberOpts{}),
+		uiwidgets.Int("Steps", 5, uiwidgets.NumberOpts{}),
 	)
 	// #endregion numbers
 	example.Show("numbers", 380, 220, column)

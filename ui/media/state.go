@@ -14,21 +14,9 @@ type leafState struct {
 	video *videoMeta
 }
 
-func leafOf(n *kit.Node) *leafState {
-	s, _ := Ext(n).(*leafState)
-	return s
-}
+func leafOf(n *kit.Node) *leafState { return ExtOf[leafState](n) }
 
-func setLeaf(n *kit.Node, s *leafState) {
-	if n == nil || s == nil {
-		return
-	}
-	if old := leafOf(n); old != nil {
-		old.merge(s)
-		return
-	}
-	SetExt(n, s)
-}
+func setLeaf(n *kit.Node, s *leafState) { SetExtMerged(n, s, (*leafState).merge) }
 
 func (s *leafState) merge(o *leafState) {
 	if o.video != nil {

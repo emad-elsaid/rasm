@@ -4,12 +4,12 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	uitemplates "github.com/emad-elsaid/bui-go/ui/templates"
 )
 
 func main() {
 	// #region editor-path-field
-	path := ui.PathField("File", "/home/me/scene.blend", ui.PathFieldOpts{
+	path := uitemplates.PathField("File", "/home/me/scene.blend", uitemplates.PathFieldOpts{
 		Directory: false,
 	})
 	// #endregion editor-path-field

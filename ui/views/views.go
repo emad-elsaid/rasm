@@ -203,7 +203,7 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	}
 	it.SetRef(it)
 	if o.Expanded != nil {
-		it.Set("expanded", onOff(*o.Expanded))
+		it.Set("expanded", OnOff(*o.Expanded))
 	}
 	for k, v := range o.Toggles {
 		it.Toggles[k] = v
@@ -234,7 +234,7 @@ func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 // SetExpanded folds or opens the row.
 func (t *TreeItem) SetExpanded(v bool) {
 	if t != nil {
-		t.Set("expanded", onOff(v))
+		t.Set("expanded", OnOff(v))
 	}
 }
 
@@ -330,7 +330,7 @@ func treePushToggles(t *TreeItem, columns []string) {
 	}
 	t.SetRef(t)
 	for k, name := range columns {
-		t.Set("toggle"+strconv.Itoa(k), onOff(t.Toggles[name]))
+		t.Set("toggle"+strconv.Itoa(k), OnOff(t.Toggles[name]))
 	}
 	for i := 0; i < t.ChildCount(); i++ {
 		treePushToggles(wrapperOf(t.Child(i)), columns)

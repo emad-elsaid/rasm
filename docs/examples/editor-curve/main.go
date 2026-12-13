@@ -4,18 +4,18 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	uieditors "github.com/emad-elsaid/bui-go/ui/editors"
 )
 
 func main() {
 	// #region editor-curve
-	curve := ui.CurveMapping([]ui.CurvePoint{
+	curve := uieditors.CurveMapping([]uieditors.CurvePoint{
 		{X: 0, Y: 0},
 		{X: 0.35, Y: 0.6},
 		{X: 1, Y: 1},
-	}, ui.CurveMappingOpts{
+	}, uieditors.CurveMappingOpts{
 		Channels: []string{"C", "R", "G", "B"},
-		Height:   ui.Ptr(8.0),
+		Height:   new(8.0),
 	})
 	// #endregion editor-curve
 	example.Show("editor-curve", 440, 340, curve)

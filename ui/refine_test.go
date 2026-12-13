@@ -1,5 +1,4 @@
-// Tests for the audit refinements: integer fields, eval_number, panel and
-// tabs accessors, Replace, motion metadata and menu descriptions.
+// Tests for the facade accessors: panels, tabs, Replace and motion metadata.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package ui
@@ -7,52 +6,15 @@ package ui
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
 
-func TestIntInfersInteger(t *testing.T) {
-	n := Int("Count", 5, NumberOpts{})
-	require.Equal(t, "number", n.Type())
-	require.InDelta(t, 5, n.Value, 1e-9)
-	require.NotZero(t, n.Flags&kit.NFInteger)
-	require.InDelta(t, 1, n.Step, 1e-9)
-	require.Equal(t, 0, n.Precision)
-
-	// explicit options still win
-	n = Int("Count", 2, NumberOpts{Precision: Ptr(2), Step: Ptr(0.5)})
-	require.InDelta(t, 0.5, n.Step, 1e-9)
-	require.Equal(t, 2, n.Precision)
-	require.NotZero(t, n.Flags&kit.NFInteger)
-
-	// Num infers the flag from an int value, and not from a float
-	n = Num("Count", 4, NumberOpts{})
-	require.NotZero(t, n.Flags&kit.NFInteger)
-	require.InDelta(t, 4, n.Value, 1e-9)
-	n = Num("Amount", 0.4, NumberOpts{})
-	require.Zero(t, n.Flags&kit.NFInteger)
-	require.InDelta(t, 0.1, n.Step, 1e-9)
-	require.Equal(t, 3, n.Precision)
-}
-
-func TestEvalNumber(t *testing.T) {
-	v, ok := EvalNumber("2*pi")
-	require.True(t, ok)
-	require.InDelta(t, 6.283185, v, 1e-5)
-	v, ok = EvalNumber("1/3 + 2^2")
-	require.True(t, ok)
-	require.InDelta(t, 1.0/3+4, v, 1e-9)
-	_, ok = EvalNumber("not a number")
-	require.False(t, ok)
-	_, ok = EvalNumber("1/0")
-	require.False(t, ok)
-	_, ok = EvalNumber("sqrt(-1)")
-	require.False(t, ok)
-}
-
 func TestPanelAccessors(t *testing.T) {
 	p := PanelWith("Title", PanelOpts{Collapsed: true, Pinned: true},
-		Label("body", LabelOpts{}))
+		widgets.Label("body", widgets.LabelOpts{}))
 	require.Equal(t, "Title", PanelTitle(p))
 	require.True(t, PanelCollapsed(p))
 	require.True(t, PanelPinned(p))
@@ -64,7 +26,7 @@ func TestPanelAccessors(t *testing.T) {
 	SetPanelPinned(p, false)
 	require.False(t, PanelPinned(p))
 
-	require.Empty(t, PanelTitle(Label("x", LabelOpts{})))
+	require.Empty(t, PanelTitle(widgets.Label("x", widgets.LabelOpts{})))
 	require.False(t, PanelCollapsed(nil))
 	require.False(t, PanelPinned(nil))
 }
@@ -90,13 +52,13 @@ func TestTabsAccessors(t *testing.T) {
 
 func TestReplace(t *testing.T) {
 	parent := Column()
-	a, b, c := Label("a", LabelOpts{}), Label("b", LabelOpts{}), Label("c", LabelOpts{})
-	d := Label("d", LabelOpts{})
+	a, b, c := widgets.Label("a", widgets.LabelOpts{}), widgets.Label("b", widgets.LabelOpts{}), widgets.Label("c", widgets.LabelOpts{})
+	d := widgets.Label("d", widgets.LabelOpts{})
 	parent.Add(a)
 	parent.Add(b)
 	parent.Add(c)
 
-	require.Nil(t, Replace(parent, d, Label("x", LabelOpts{})), "old is not a child")
+	require.Nil(t, Replace(parent, d, widgets.Label("x", widgets.LabelOpts{})), "old is not a child")
 	require.Nil(t, Replace(nil, a, d))
 
 	require.Same(t, d, Replace(parent, b, d))
@@ -112,7 +74,7 @@ func TestMotionMetadata(t *testing.T) {
 	initial := map[string]any{"value": 0.0}
 	animate := map[string]any{"value": 0.8}
 	transition := map[string]any{"duration": "0.3s"}
-	n := NumberSlider("Volume", 0.4, NumberOpts{Opts: Opts{
+	n := widgets.NumberSlider("Volume", 0.4, widgets.NumberOpts{Opts: Opts{
 		Initial: initial, Animate: animate, Transition: transition,
 	}})
 	m := MotionOf(n)
@@ -123,7 +85,7 @@ func TestMotionMetadata(t *testing.T) {
 
 	// a component with callbacks keeps its motion metadata
 	clicks := 0
-	btn := Button("Go", ButtonOpts{
+	btn := widgets.Button("Go", widgets.ButtonOpts{
 		Opts:    Opts{Initial: map[string]any{"weight": 0}},
 		OnClick: func() { clicks++ },
 	})
@@ -132,5 +94,5 @@ func TestMotionMetadata(t *testing.T) {
 	require.Equal(t, 1, clicks)
 	require.NotNil(t, MotionOf(btn))
 
-	require.Nil(t, MotionOf(Label("plain", LabelOpts{})))
+	require.Nil(t, MotionOf(widgets.Label("plain", widgets.LabelOpts{})))
 }

@@ -82,6 +82,7 @@ func TestBoundaries(t *testing.T) {
 		{"kit/widgets", func(p string) bool { return strings.HasPrefix(p, "kit/widgets/") }, widgetAllowed, nil},
 		{"kit/host", func(p string) bool { return p == "kit/host" || strings.HasPrefix(p, "kit/host/") }, []string{"kit", "core", "gpu", "gpu/backends/", "kit/host/"}, nil},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
+		{"ui root", func(p string) bool { return p == "ui" }, []string{"kit", "ui/app", "ui/core"}, nil},
 		{"ui", func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") }, nil, []string{"cmd", "docs", "kit/host/x11", "kit/host/wayland"}},
 	}
 	for _, r := range rules {

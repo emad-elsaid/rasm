@@ -27,26 +27,34 @@ func Px(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func RGB(px uint32) (int, int, int) {
+	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
+}
+
+func Near(px uint32, want [4]uint8, tol int) bool {
+	r, g, b := RGB(px)
+	return kit.AbsInt(r-int(want[0])) <= tol && kit.AbsInt(g-int(want[1])) <= tol &&
+		kit.AbsInt(b-int(want[2])) <= tol
+}
+
+func Ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
+	n := 0
+	for y := max(0, y0); y < min(y1, r.Height()); y++ {
+		for x := max(0, x0); x < min(x1, r.Width()); x++ {
+			if Px(r, x, y) != bg {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 func ARGB(c [4]uint8) uint32 {
 	return uint32(c[3])<<24 | uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 }
 
 func CloseRGB(a, b uint32, d int) bool {
-	for s := uint(0); s < 24; s += 8 {
-		x := int((a >> s) & 0xff)
-		y := int((b >> s) & 0xff)
-		if x-y > d || y-x > d {
-			return false
-		}
-	}
-	return true
-}
-
-func Abs(v int) int {
-	if v < 0 {
-		return -v
-	}
-	return v
+	return Near(a, [4]uint8{uint8(b >> 16), uint8(b >> 8), uint8(b), 255}, d)
 }
 
 func Check(name string, ok bool) {

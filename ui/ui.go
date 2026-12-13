@@ -1,64 +1,3 @@
-// The ui package: is the declarative facade over kit: constructor functions
-// return kit.Node trees the kit lays out, draws and handles input.
-//
-// Build a tree, make a context, then Bind the context so component
-// callbacks receive the kit's events:
-//
-//	root := ui.Column(
-//	    ui.Label("Name", ui.LabelOpts{Bold: true}),
-//	    ui.TextField("", "Cube", ui.TextOpts{OnChange: func(s string) {
-//	        log.Println(s)
-//	    }}),
-//	)
-//	ctx := kit.NewContext(root)
-//	ui.Bind(ctx)
-//
-// # Options
-//
-// Basic control constructors take zero or one trailing option struct; omitting it
-// means the kit's defaults (ui.Label("Name"), ui.Button("Save")). A
-// container takes its children and offers a With form for options
-// (ui.Column(children...), ui.ColumnWith(opts, children...)). Opts carries
-// the common properties (tooltip, weight, fill). A component starts enabled
-// and visible; Disabled and Hidden turn those off. A zero Weight means the
-// kit's default of 1, so a child shares its row's width; Fixed asks for its
-// natural width instead (the kit's weight 0). Optional numeric properties
-// take a pointer (Ptr) so the zero value itself stays reachable.
-//
-// # Callbacks
-//
-// OnClick, OnChange and OnToggle map the Python binding's EV_CLICK,
-// EV_CHANGE and EV_TOGGLE subscriptions. Value components pass their
-// typed value to OnChange; a panel's OnToggle gets its open state and
-// OnPin gets the pinned state. Each component installs a typed handler
-// on its node, so its lifetime follows the tree. Bind enables delivery
-// and installs the context-level dispatcher for menu items and hotkeys;
-// call it once after NewContext and before NewWindow. Unbind turns
-// delivery off again.
-//
-// # Components
-//
-// Beyond the widgets and containers, the facade carries the Python
-// binding's data views (ListView, TreeView, GridView, FileBrowser), the
-// node editor (GraphNode, NodeEditor), the data editors (ColorRamp,
-// CurveMapping, NormalBall, Histogram), the templates (IDSelector,
-// PathField), Image, Video, Popover, ColorPicker and App. Handlers
-// carries every event kind a node can receive, and wrappers install the
-// typed callbacks their Python component defines.
-//
-// # Screens
-//
-// Screen and Area lay out Blender's areas on kit's screen subsystem:
-// splits, joins, docks, the editor name, headers and named regions with
-// their size, side, hotkey, overlap, resizability and resize callbacks.
-// Screen's OnArea reports the area notices, and OnChange returns the
-// layout text to store and restore.
-//
-// The shared foundation lives in ui/core and the widget implementations in
-// the ui/widgets, ui/views, ui/editors, ui/nodes, ui/menus, ui/screen,
-// ui/media, ui/templates and ui/popover packages; this package re-exports
-// them for the declarative facade.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package ui
@@ -68,9 +7,6 @@ import (
 	"github.com/emad-elsaid/bui-go/ui/app"
 	"github.com/emad-elsaid/bui-go/ui/core"
 )
-
-// Ptr returns a pointer to v, for the optional option fields.
-func Ptr[T any](v T) *T { return core.Ptr(v) }
 
 // Align is a label's text alignment.
 type Align = core.Align

@@ -14,10 +14,3 @@ func Bind(root *kit.Node) *kit.Context {
 	core.Bind(ctx)
 	return ctx
 }
-
-func OnOff(v bool) float64 {
-	if v {
-		return 1
-	}
-	return 0
-}

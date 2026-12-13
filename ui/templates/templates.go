@@ -131,7 +131,7 @@ func IDSelectorFakeUser(n *kit.Node) bool {
 // SetIDSelectorFakeUser presses or releases the fake-user toggle.
 func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 	if t := idFake(n); t != nil {
-		t.SetValueInitial(onOff(v))
+		t.SetValueInitial(OnOff(v))
 	}
 }
 
@@ -167,9 +167,9 @@ func IDSelectorUnlink(n *kit.Node) {
 }
 
 // idBrowse, idName and idFake find the row's controls.
-func idBrowse(n *kit.Node) *kit.Node { return findClass(n, menus.DropdownClass()) }
-func idName(n *kit.Node) *kit.Node   { return findClass(n, text.TextClass()) }
-func idFake(n *kit.Node) *kit.Node   { return findClass(n, controls.ToggleClass()) }
+func idBrowse(n *kit.Node) *kit.Node { return FindClass(n, menus.DropdownClass()) }
+func idName(n *kit.Node) *kit.Node   { return FindClass(n, text.TextClass()) }
+func idFake(n *kit.Node) *kit.Node   { return FindClass(n, controls.ToggleClass()) }
 
 // idBrowseValue is the selected item's text, or "".
 func idBrowseValue(b *kit.Node) string {
@@ -319,7 +319,7 @@ func PathFieldBrowse(n *kit.Node) {
 }
 
 // pathFieldText finds the path text field.
-func pathFieldText(n *kit.Node) *kit.Node { return findClass(n, text.TextClass()) }
+func pathFieldText(n *kit.Node) *kit.Node { return FindClass(n, text.TextClass()) }
 
 func setPathFieldValue(n *kit.Node, path string, notify bool) {
 	f := pathFieldText(n)

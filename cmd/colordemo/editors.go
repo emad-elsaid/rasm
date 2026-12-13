@@ -99,14 +99,14 @@ func editors(timeout time.Duration, dump string) {
 	rr := lum(demoutil.Px(r, ramp.X+ramp.W-3, ramp.Y+2))
 	demoutil.Check("ramp band runs dark to light", rr > rl+300)
 	demoutil.Check("ramp draws its stop markers",
-		ink(r, ramp.X, ramp.Y+ramp.H/2, ramp.X+ramp.W, ramp.Y+ramp.H, regionBg) > 100)
+		demoutil.Ink(r, ramp.X, ramp.Y+ramp.H/2, ramp.X+ramp.W, ramp.Y+ramp.H, regionBg) > 100)
 
 	// curve: backdrop above the curve, filled below it
 	cu := demoutil.Px(r, curve.X+4, curve.Y+4)
 	cl := demoutil.Px(r, curve.X+curve.W-6, curve.Y+curve.H-6)
 	demoutil.Check("curve draws backdrop and fill", cu != cl)
 	demoutil.Check("curve draws grid, curve and points",
-		ink(r, curve.X, curve.Y, curve.X+curve.W, curve.Y+curve.H, cu) > 500)
+		demoutil.Ink(r, curve.X, curve.Y, curve.X+curve.W, curve.Y+curve.H, cu) > 500)
 
 	// normal ball: light center, dark rim
 	ncx, ncy := normal.X+normal.W/2, normal.Y+normal.H/2
@@ -119,7 +119,7 @@ func editors(timeout time.Duration, dump string) {
 	hbg := demoutil.Px(r, hist.X+2, hist.Y+2)
 	demoutil.Check("histogram peak is bright over its backdrop", lum(hp) > lum(hbg)+40)
 	demoutil.Check("histogram draws all three channels",
-		ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
+		demoutil.Ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
 
 	// numeric data round-trips
 	var c [4]float32

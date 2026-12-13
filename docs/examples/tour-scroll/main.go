@@ -5,6 +5,7 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -14,9 +15,9 @@ func main() {
 		"Row 1", "Row 2", "Row 3", "Row 4", "Row 5",
 		"Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
 	} {
-		rows.Add(ui.Label(text, ui.LabelOpts{}))
+		rows.Add(uiwidgets.Label(text, uiwidgets.LabelOpts{}))
 	}
-	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: ui.Ptr(4.0)})
+	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: new(4.0)})
 	// #endregion tour-scroll
 	example.Show("tour-scroll", 420, 240, scroll)
 }

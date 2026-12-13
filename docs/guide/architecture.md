@@ -1,5 +1,7 @@
 # Architecture
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 The tree is layered bottom-up. Each layer is usable without the one above it.
 
 ```
@@ -25,7 +27,8 @@ application
    └─ ui/app ───────────> kit/host
 ```
 
-`ui` is the application facade over `ui/core`, `ui/app` and the `ui/*` packages.
+`ui` exposes application lifecycle and shared `ui/core` helpers. Applications
+import feature packages under `ui/*` separately.
 `kit/host` is a wiring point, not a layer. Production `kit` imports no widget
 plugin; `ui` packages import the plugins they build; `ui/app` imports `kit/host`,
 while `ui/core` and `kit` import no platform host. The platform-free
@@ -39,7 +42,7 @@ bundles and the platform hosts.
 - Option structs: `Opts`, `StackOpts`, `GridOpts`, `PanelOpts`, `TabsOpts`,
   `SidebarOpts`, `ScrollOpts`.
 - Event helpers: `Handlers`, `On`, `Callbacks`, `Bind`, `Unbind`.
-- Shared values: `Ptr`, `Align` (`AlignLeft`, `AlignCenter`, `AlignRight`),
+- Shared values: `Align` (`AlignLeft`, `AlignCenter`, `AlignRight`),
   `Color` (an alias of `kit.Color`), `Color3`.
 - Motion metadata and mounting: `Motion`, `MotionOf`.
 - The structural containers: `Column`, `Row`, `Box`, `Grid`, `Split`, `Panel`,
@@ -53,15 +56,15 @@ shared options with `Opts.Apply`.
 Basic control constructors take zero or one trailing option struct:
 
 ```go
-ui.Label("Name")
-ui.Label("Name", ui.LabelOpts{Bold: true})
-ui.Button("Save", ui.ButtonOpts{OnClick: save})
+widgets.Label("Name")
+widgets.Label("Name", widgets.LabelOpts{Bold: true})
+widgets.Button("Save", widgets.ButtonOpts{OnClick: save})
 ```
 
 Containers take their children directly and offer a `With` form for options:
 
 ```go
-ui.Column(ui.Label("Name"), ui.TextField("", "Cube"))
+ui.Column(widgets.Label("Name"), widgets.TextField("", "Cube"))
 ui.ColumnWith(ui.StackOpts{Padding: 12}, children...)
 ui.Panel("Settings", children...)
 ui.PanelWith("Settings", ui.PanelOpts{OnToggle: toggled}, children...)
@@ -72,17 +75,15 @@ trailing options value the same way. `New(title, children...)` builds an app
 with the default size; `NewWith(title, size, opts, children...)` sets it.
 Passing more than one options value panics.
 
-### The root `ui` bundle
+### Feature packages
 
 Widget implementations live in `ui/widgets`, `ui/views`, `ui/editors`,
 `ui/nodes`, `ui/menus`, `ui/screen`, `ui/media`, `ui/templates` and
-`ui/popover`. The root `ui` package re-exports their constructors and option
-types as aliases, so existing applications keep the same API while the
-implementations depend on `ui/core`, `kit`, and (for shared leaf options)
-`ui/widgets`, never on the root `ui`.
+`ui/popover`. Import the packages whose constructors and option types you use;
+the root `ui` package does not re-export them. Implementations depend on
+`ui/core`, `kit`, and sometimes `ui/widgets`, never on the root `ui`.
 
-A plugin package should import `ui/core`, never the root `ui`: importing the
-root bundle would pull every widget package back in.
+A plugin package should import `ui/core`, not the application-facing root `ui`.
 
 `ui/editors`, `ui/popover` and `ui/templates` also import `ui/widgets` for the
 shared leaf option types (numbers, text fields, pickers). That is the accepted
@@ -258,8 +259,8 @@ walks the attach plan; a forced renderer is tried alone. See
    decoration.
 3. Export `New<Name>()`, which returns `kit.NewNode(cls)`, and optionally a
    class accessor such as `ButtonClass()`. No class registration is needed.
-4. Have the application import the package it constructs; if `ui` should expose
-   it, import the package from the `ui` constructor.
+4. Have the application import the package it constructs; expose higher-level
+   constructors from a feature package when needed.
 5. Keep `kit` free of the import.
 6. Add a headless test (pixels, input) and, if it draws, a golden frame.
 

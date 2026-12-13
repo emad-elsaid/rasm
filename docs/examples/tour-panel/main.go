@@ -5,19 +5,20 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-panel
-	form := ui.Column(ui.Row(ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-		ui.TextField("", "Cube", ui.TextOpts{}),
+	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
 	),
-		ui.Row(ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
-			ui.Button("Cancel", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Row(uiwidgets.Button("OK", uiwidgets.ButtonOpts{OnClick: func() {}}),
+			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
 		),
 	)
 	panel := ui.Panel("Object", form,
-		ui.Progress(0.6, ui.ProgressOpts{Text: "60%"}),
+		uiwidgets.Progress(0.6, uiwidgets.ProgressOpts{Text: "60%"}),
 	)
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, panel)

@@ -132,7 +132,7 @@ func splineInit() {
 			x = xMin + (xMax-xMin)/2
 			coef = 3 * x * (1 - x)
 			tx := coef*((1-x)*flingP1+x*flingP2) + x*x*x
-			if absFloat(tx-alpha) < 1e-5 {
+			if FAbs(tx-alpha) < 1e-5 {
 				break
 			}
 			if tx > alpha {
@@ -146,17 +146,10 @@ func splineInit() {
 	splinePosition[flingSamples] = 1
 }
 
-func absFloat(v float32) float32 {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
-
 // flingStart is bk_fling_start: false when the velocity is no fling.
 func flingStart(f *fling, velocity, density float32) bool {
 	minv, maxv := minimumFlingDP*density, maximumFlingDP*density
-	v := absFloat(velocity)
+	v := FAbs(velocity)
 	if v < minv {
 		return false
 	}

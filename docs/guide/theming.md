@@ -1,5 +1,7 @@
 # Theming
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 A context owns its theme; the kit also keeps a process-wide default for new
 contexts. Theme and scale setters invalidate measurements and redraw the live
 contexts.
@@ -96,7 +98,7 @@ for i := 0; i < kit.IconListCount(); i++ {
 ```
 
 Widget constructors take icon names as strings, for example
-`ui.Button("Run", ui.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
+`widgets.Button("Run", widgets.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
 icon rather than failing.
 
 ## Animations

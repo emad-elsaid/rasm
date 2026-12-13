@@ -1,5 +1,7 @@
 # Screens and Areas
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/screen`, `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Blender's editor is a screen split into areas. Each area has an editor type, a
 body, a header and named regions such as a sidebar or footer.
 
@@ -9,23 +11,23 @@ body, a header and named regions such as a sidebar or footer.
 ## A split screen
 
 ```go
-viewport := ui.Area("3D Viewport",
-	ui.Column(ui.Label("viewport body", ui.LabelOpts{})),
-	ui.AreaOpts{
+viewport := screen.Area("3D Viewport",
+	ui.Column(widgets.Label("viewport body", widgets.LabelOpts{})),
+	screen.AreaOpts{
 		Header: []*kit.Node{
-			ui.Label("View", ui.LabelOpts{}),
-			ui.Separator(ui.SeparatorOpts{}),
+			widgets.Label("View", widgets.LabelOpts{}),
+			widgets.Separator(widgets.SeparatorOpts{}),
 		},
 	},
 )
 
-outliner := ui.Area("Outliner",
-	ui.Column(ui.Label("scene tree", ui.LabelOpts{})),
-	ui.AreaOpts{},
+outliner := screen.Area("Outliner",
+	ui.Column(widgets.Label("scene tree", widgets.LabelOpts{})),
+	screen.AreaOpts{},
 )
 
-screen := ui.Screen(ui.ScreenOpts{
-	Axis:   kit.AxisV, // left/right
+workspace := screen.Screen(screen.ScreenOpts{
+	Axis:   screen.AxisV, // left/right
 	Factor: 0.3,       // the first area's share
 }, viewport, outliner)
 ```
@@ -36,23 +38,23 @@ area's share of the space.
 ## Regions
 
 ```go
-sidebar := ui.Column(ui.Label("Properties"))
+sidebar := ui.Column(widgets.Label("Properties"))
 
-area := ui.Area("3D Viewport",
-	ui.Column(ui.Label("body", ui.LabelOpts{})),
-	ui.AreaOpts{},
-	ui.RegionSpec{
+area := screen.Area("3D Viewport",
+	ui.Column(widgets.Label("body", widgets.LabelOpts{})),
+	screen.AreaOpts{},
+	screen.RegionSpec{
 		Node: sidebar,
-		RegionOpts: ui.RegionOpts{
+		RegionOpts: screen.RegionOpts{
 			Region: "sidebar",
 			Side:   "right",
-			Size:   ui.Ptr(220),
+			Size:   new(220),
 		},
 	},
 )
 ```
 
-`ui.Region(node, opts)` applies the region properties to any node and returns
+`screen.Region(node, opts)` applies the region properties to any node and returns
 it. One region of each type is allowed per area; `"window"` is the main region.
 Common region names are `header`, `toolbar`, `sidebar`, `footer` and `window`.
 Sides are `top`, `bottom`, `left`, `right` and `float`.
@@ -61,14 +63,14 @@ Other region options: `Hidden`, `Overlap`, `Hotkey`, `Resizable`, `MaxSize`
 and `OnResize(size int, hidden bool)`.
 
 ```go
-ui.RegionName(node)
-ui.RegionSide(node)
-ui.RegionSize(node)
-ui.RegionHidden(node)
-ui.RegionHotkey(node)
-ui.RegionResizable(node)
-ui.RegionOverlap(node)
-ui.RegionMaxSize(node)
+screen.RegionName(node)
+screen.RegionSide(node)
+screen.RegionSize(node)
+screen.RegionHidden(node)
+screen.RegionHotkey(node)
+screen.RegionResizable(node)
+screen.RegionOverlap(node)
+screen.RegionMaxSize(node)
 ```
 
 ## Side tabs and sidebar
@@ -82,25 +84,25 @@ draws rotated category labels.
 ## Area operations
 
 ```go
-ui.SplitArea(area, kit.AxisV, 0.5)
-ui.JoinArea(keep, gone)
-ui.CloseArea(area)
-ui.DockArea(area, target, kit.DockRight, 0.5)
-ui.SwapArea(a, b)
-ui.MaximizeArea(area)
-ui.RestoreArea(area)
-ui.FocusArea(area)
+screen.SplitArea(area, screen.AxisV, 0.5)
+screen.JoinArea(keep, gone)
+screen.CloseArea(area)
+screen.DockArea(area, target, screen.DockRight, 0.5)
+screen.SwapArea(a, b)
+screen.MaximizeArea(area)
+screen.RestoreArea(area)
+screen.FocusArea(area)
 ```
 
 Not every operation is meaningful in every host. Check the return value:
 `SplitArea` returns a new area or nil; `JoinArea`, `CloseArea`, `DockArea`,
-`SwapArea`, `FocusArea` and `RestoreArea` return bool.
+and `SwapArea` return bool. `FocusArea` and `RestoreArea` return nothing.
 
 ## Layout persistence
 
 ```go
-layout := ui.ScreenLayout(screen)
-ui.SetScreenLayout(screen, layout)
+layout := screen.ScreenLayout(workspace)
+screen.SetScreenLayout(workspace, layout)
 ```
 
 `ScreenOpts.Saved` restores an arrangement on construction. `ScreenOpts.OnChange`
@@ -111,13 +113,13 @@ area is dragged out of the window.
 ## Lookup
 
 ```go
-ui.ScreenAreas(screen)
-ui.AreaByEditor(screen, "Outliner")
-ui.AreasByEditor(screen, "3D Viewport")
-ui.AreaScreen(area)
-ui.AreaRegionOf(area, "sidebar")
-ui.AreaFull(area)
-ui.SetAreaEditor(area, "Outliner")
+screen.ScreenAreas(workspace)
+screen.AreaByEditor(workspace, "Outliner")
+screen.AreasByEditor(workspace, "3D Viewport")
+screen.AreaScreen(area)
+screen.AreaRegionOf(area, "sidebar")
+screen.AreaFull(area)
+screen.SetAreaEditor(area, "Outliner")
 ```
 
 ## Next

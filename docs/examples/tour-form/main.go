@@ -5,18 +5,19 @@ package main
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-form
-	form := ui.Column(ui.Row(ui.Label("Name", ui.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-		ui.TextField("", "Cube", ui.TextOpts{}),
+	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
 	),
-		ui.Row(ui.NumberField("Count", 42, ui.NumberOpts{Integer: true}),
-			ui.Dropdown("Mode", []string{"Add", "Multiply"}, "Add", ui.DropdownOpts{}),
+		ui.Row(uiwidgets.NumberField("Count", 42, uiwidgets.NumberOpts{Integer: true}),
+			uiwidgets.Dropdown("Mode", []string{"Add", "Multiply"}, "Add", uiwidgets.DropdownOpts{}),
 		),
-		ui.Row(ui.Button("OK", ui.ButtonOpts{OnClick: func() {}}),
-			ui.Button("Cancel", ui.ButtonOpts{OnClick: func() {}}),
+		ui.Row(uiwidgets.Button("OK", uiwidgets.ButtonOpts{OnClick: func() {}}),
+			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
 		),
 	)
 	// #endregion tour-form

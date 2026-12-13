@@ -1,5 +1,7 @@
 # Mental Model
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Four objects explain almost everything:
 
 ```
@@ -18,10 +20,10 @@ button := controls.NewButton()
 button.Text = "Save"
 ```
 
-The `ui` package hides the typed constructors behind option structs:
+The `ui/widgets` package provides declarative constructors with option structs:
 
 ```go
-button := ui.Button("Save", ui.ButtonOpts{OnClick: save})
+button := widgets.Button("Save", widgets.ButtonOpts{OnClick: save})
 ```
 
 Containers are nodes too. `ui.Column`, `ui.Row`, `ui.Panel` and `ui.Split`

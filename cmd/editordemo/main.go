@@ -12,11 +12,14 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
+	uieditors "github.com/emad-elsaid/bui-go/ui/editors"
+	uitemplates "github.com/emad-elsaid/bui-go/ui/templates"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func section(title string, child *kit.Node) *kit.Node {
-	return ui.ColumnWith(ui.StackOpts{Spacing: ui.Ptr(4)},
-		ui.Label(title, ui.LabelOpts{}), child)
+	return ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
+		uiwidgets.Label(title, uiwidgets.LabelOpts{}), child)
 }
 
 func main() {
@@ -29,23 +32,23 @@ func main() {
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
 
-	root := ui.ColumnWith(ui.StackOpts{Padding: 8, Spacing: ui.Ptr(8)},
-		section("Color Ramp", ui.ColorRamp(nil, ui.ColorRampOpts{
-			OnChange: func(stops []ui.ColorStop) { fmt.Println("ramp stops", len(stops)) },
+	root := ui.ColumnWith(ui.StackOpts{Padding: 8, Spacing: new(8)},
+		section("Color Ramp", uieditors.ColorRamp(nil, uieditors.ColorRampOpts{
+			OnChange: func(stops []uieditors.ColorStop) { fmt.Println("ramp stops", len(stops)) },
 		})),
-		section("Curve Mapping", ui.CurveMapping(nil, ui.CurveMappingOpts{
+		section("Curve Mapping", uieditors.CurveMapping(nil, uieditors.CurveMappingOpts{
 			Channels: []string{"C", "R", "G", "B"},
-			OnChange: func(channel string, points []ui.CurvePoint) {
+			OnChange: func(channel string, points []uieditors.CurvePoint) {
 				fmt.Println("curve", channel, len(points))
 			},
 		})),
-		ui.RowWith(ui.StackOpts{Spacing: ui.Ptr(12)},
-			section("Normal Ball", ui.NormalBall("", [3]float64{0, 0, 1}, ui.NormalBallOpts{})),
-			section("Histogram", ui.Histogram(bins, ui.HistogramOpts{Channels: 3})),
+		ui.RowWith(ui.StackOpts{Spacing: new(12)},
+			section("Normal Ball", uieditors.NormalBall("", [3]float64{0, 0, 1}, uieditors.NormalBallOpts{})),
+			section("Histogram", uieditors.Histogram(bins, uieditors.HistogramOpts{Channels: 3})),
 		),
-		section("ID Selector", ui.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
-			ui.IDSelectorOpts{OnChange: func(name string) { fmt.Println("id", name) }})),
-		section("Path Field", ui.PathField("File", "/home/emad/scene.blend", ui.PathFieldOpts{})),
+		section("ID Selector", uitemplates.IDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
+			uitemplates.IDSelectorOpts{OnChange: func(name string) { fmt.Println("id", name) }})),
+		section("Path Field", uitemplates.PathField("File", "/home/emad/scene.blend", uitemplates.PathFieldOpts{})),
 	)
 
 	ctx := kit.NewContext(root)

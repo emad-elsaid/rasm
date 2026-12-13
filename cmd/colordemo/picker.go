@@ -11,24 +11,11 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
-
-func ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
-	n := 0
-	for y := max(0, y0); y < min(y1, r.Height()); y++ {
-		for x := max(0, x0); x < min(x1, r.Width()); x++ {
-			if demoutil.Px(r, x, y) != bg {
-				n++
-			}
-		}
-	}
-	return n
-}
 
 func picker(timeout time.Duration, dump string) {
 	root := kit.NewColumn()
@@ -91,7 +78,7 @@ func picker(timeout time.Duration, dump string) {
 	demoutil.Check("picker paints its menu back",
 		demoutil.CloseRGB(demoutil.Px(r, picker.X+picker.W/2, picker.Y+picker.H-4), menuBg, 4))
 	demoutil.Check("picker draws its contents",
-		ink(r, picker.X+2, picker.Y+2, picker.X+picker.W-2, picker.Y+picker.H-2, menuBg) > 2000)
+		demoutil.Ink(r, picker.X+2, picker.Y+2, picker.X+picker.W-2, picker.Y+picker.H-2, menuBg) > 2000)
 
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1
@@ -102,7 +89,7 @@ func picker(timeout time.Duration, dump string) {
 	cg := int(center >> 8 & 0xff)
 	cb := int(center & 0xff)
 	demoutil.Check("wheel center is gray at the swatch value",
-		demoutil.Abs(cr-cg) <= 3 && demoutil.Abs(cg-cb) <= 3 && demoutil.Abs(cr-v) <= 5)
+		kit.AbsInt(cr-cg) <= 3 && kit.AbsInt(cg-cb) <= 3 && kit.AbsInt(cr-v) <= 5)
 	rightPx := demoutil.Px(r, cx+rad-8, cy)
 	demoutil.Check("wheel right side is the blue-violet hue",
 		rightPx>>16&0xff < rightPx&0xff && rightPx>>8&0xff < 80)
@@ -130,9 +117,9 @@ func picker(timeout time.Duration, dump string) {
 	swc := sw.ColorValue()
 	demoutil.Check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&
-			demoutil.Abs(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
-			demoutil.Abs(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
-			demoutil.Abs(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
+			kit.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
+			kit.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
+			kit.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
 	fmt.Printf("  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
 		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hexText)
 	fmt.Printf("  wheel center=%08x right=%08x strip top=%08x bottom=%08x alpha=%08x/%08x\n",

@@ -1,7 +1,9 @@
 # Menus and Popovers
 
-Menus are ordinary kit popups owned by a context. The `ui` layer builds the
-item list and wires the callbacks.
+Feature examples use `github.com/emad-elsaid/bui-go/ui/menus`, `github.com/emad-elsaid/bui-go/ui/popover`, `github.com/emad-elsaid/bui-go/ui/widgets`.
+
+Menus are ordinary kit popups owned by a context. The `ui/menus` package builds
+the item list and wires the callbacks.
 
 ## Menu bar and pulldowns
 
@@ -14,14 +16,14 @@ right edge. A `MenuButton` opens its popup when clicked.
 ## Item fields
 
 ```go
-ui.MenuItem{
+menus.MenuItem{
 	Text:        "Wireframe",
 	Icon:        "MESH_DATA",
 	Shortcut:    "Z",
 	Description: "Toggle wireframe",
-	Checked:     ui.Checked(true),
+	Checked:     new(true),
 	Disabled:    false,
-	Sub:         []ui.MenuItem{{Text: "Inner"}},
+	Sub:         []menus.MenuItem{{Text: "Inner"}},
 	OnClick:     func() {},
 	Data:        "payload",
 	Ref:         someCallable,
@@ -29,8 +31,8 @@ ui.MenuItem{
 ```
 
 `Checked` is a `*bool`: nil means no checkbox, a value means a checkbox.
-`Data` is delivered to `OnPick`; `Ref` is delivered as an `EV_CALL` payload
-when `OnClick` is nil. `Text: "-"` is also a separator; `ui.MenuSeparator()` is
+`Data` is passed to the owner class's `PopupPick` fallback; `Ref` is delivered as
+an `EV_CALL` payload when `OnClick` is nil. `Text: "-"` is also a separator; `menus.MenuSeparator()` is
 the named helper.
 
 ## Menus from code
@@ -44,7 +46,7 @@ pointer position. `ctx.ClosePopups()` closes any open menu or popup.
 ## Pie menus
 
 ```go
-ui.PieMenuShow(app.Ctx, []ui.MenuItem{
+menus.PieMenuShow(app.Ctx, []menus.MenuItem{
 	{Text: "Model", OnClick: modelMode},
 	{Text: "Edit", OnClick: editMode},
 	{Text: "Object", OnClick: objectMode},
@@ -58,15 +60,15 @@ The pie opens at the given point and picks the item under the pointer.
 A popover is a button that opens a panel with arbitrary children:
 
 ```go
-settings := ui.Popover("Settings", ui.PopoverOpts{Icon: "PREFERENCES"},
-	ui.Checkbox("Wireframe", true, ui.CheckOpts{}),
-	ui.NumberSlider("Size", 0.5, ui.NumberOpts{}),
-	ui.Label("popover body", ui.LabelOpts{}),
+settings := popover.Popover("Settings", popover.PopoverOpts{Icon: "PREFERENCES"},
+	widgets.Checkbox("Wireframe", true, widgets.CheckOpts{}),
+	widgets.NumberSlider("Size", 0.5, widgets.NumberOpts{}),
+	widgets.Label("popover body", widgets.LabelOpts{}),
 )
 ```
 
 The body is a normal component tree, so it can contain lists, pickers or custom
-nodes. `ui.PopoverBody(popover)` returns the body node.
+nodes. `popover.PopoverBody(settings)` returns the body node.
 
 ::: example popover-open
 :::
@@ -76,7 +78,7 @@ nodes. `ui.PopoverBody(popover)` returns the body node.
 `kit.ContextItems` is the class hook for right-click menus. The facade's
 components install their own where the Python binding has one. For your own
 node, use `ui.On` with a `Press` handler or `kit`'s context hook and call
-`ui.MenuShow`.
+`menus.MenuShow`.
 
 ## Next
 

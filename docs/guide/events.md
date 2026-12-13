@@ -1,5 +1,7 @@
 # Events and State
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
+
 Components expose typed callbacks in their option structs. For anything not
 covered, `ui.On` installs a raw `kit` handler.
 
@@ -7,9 +9,9 @@ covered, `ui.On` installs a raw `kit` handler.
 
 ```go
 count := 0
-label := ui.Label("0", ui.LabelOpts{})
+label := widgets.Label("0", widgets.LabelOpts{})
 
-button := ui.Button("+1", ui.ButtonOpts{
+button := widgets.Button("+1", widgets.ButtonOpts{
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))
@@ -48,7 +50,7 @@ ui.On(node, ui.Handlers{
 	Wheel: func(n *kit.Node, delta float64, mods int) {
 		fmt.Println(delta)
 	},
-	Motion: func(n *kit.Node, x, y, mods int) {
+	Motion: func(n *kit.Node, mods, x, y int) {
 		fmt.Println(x, y)
 	},
 })
@@ -79,7 +81,7 @@ Use `SetValue` when you want the component's `OnChange` to run; use `SetText` or
 ## Panels and tabs
 
 ```go
-panel := ui.Panel("Settings", ui.PanelOpts{
+panel := ui.PanelWith("Settings", ui.PanelOpts{
 	Collapsed: false,
 	OnToggle:  func(open bool) { fmt.Println("open", open) },
 	OnPin:     func(pinned bool) { fmt.Println("pinned", pinned) },

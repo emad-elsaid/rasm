@@ -4,7 +4,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
+	uieditors "github.com/emad-elsaid/bui-go/ui/editors"
 )
 
 func main() {
@@ -14,8 +14,8 @@ func main() {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
-	hist := ui.Histogram(bins, ui.HistogramOpts{
-		Height:   ui.Ptr(5.0),
+	hist := uieditors.Histogram(bins, uieditors.HistogramOpts{
+		Height:   new(5.0),
 		Channels: 3,
 	})
 	// #endregion editor-histogram

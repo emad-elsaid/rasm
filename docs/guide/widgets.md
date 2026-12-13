@@ -1,8 +1,8 @@
 # Widgets
 
 Every constructor takes an option struct. The zero value means "the kit's
-defaults", so you only set what you need. Optional numbers use pointers via
-`ui.Ptr`.
+defaults", so you only set what you need. Optional numbers use a pointer:
+`new(12)` for an int or `new(0.0)` for a float. Nil keeps the kit default; a pointer also makes `0` a valid value.
 
 ::: example widgets
 :::

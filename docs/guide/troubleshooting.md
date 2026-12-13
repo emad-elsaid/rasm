@@ -1,5 +1,7 @@
 # Troubleshooting
 
+Feature examples use `github.com/emad-elsaid/bui-go/ui/media`.
+
 ## `NewWindow` returns an error
 
 There is no usable display or host. The error wraps the cause:
@@ -70,7 +72,7 @@ explicit `Padding` and `Spacing`.
 
 ## Video is black
 
-Expected: this build has no video decoder. `ui.VideoState` is
+Expected: this build has no video decoder. `media.VideoState` is
 `kit.VideoError`, and the poster or an empty rect is drawn. The player API is a
 state machine for hosts that add a decoder later.
 

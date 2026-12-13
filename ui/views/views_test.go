@@ -5,11 +5,12 @@
 package views
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"math"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -65,7 +66,7 @@ func treeFixture(t *testing.T) (*kit.Context, *kit.Node, *TreeItem, *TreeItem) {
 	child := NewTreeItem("Child", TreeItemOpts{Icon: "MESH_DATA"})
 	top := NewTreeItem("Top", TreeItemOpts{Data: "payload"},
 		child,
-		NewTreeItem("Leaf", TreeItemOpts{Expanded: Ptr(false)}))
+		NewTreeItem("Leaf", TreeItemOpts{Expanded: new(false)}))
 	return ctx, root, top, child
 }
 
@@ -177,7 +178,7 @@ func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, dir, strings.TrimSuffix(FileBrowserDirectory(fb), "/"))
 	require.Equal(t, "out.png", FileBrowserFile(fb))
 	require.Equal(t, kit.FBModeSave, kit.FBMode(filebrowser.FBGetMode(fb)))
-	require.Equal(t, 1, int(coretest.OnOff(filebrowser.FBIsMultiple(fb))))
+	require.Equal(t, 1, kit.Btoi(filebrowser.FBIsMultiple(fb)))
 	require.Equal(t, filebrowser.FBStateBrowsing, FileBrowserState(fb))
 	require.False(t, FileBrowserHidden(fb))
 

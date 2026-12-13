@@ -8,17 +8,17 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"image/png"
 	"log"
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 )
@@ -169,16 +169,6 @@ func buildScene() *scene {
 	return s
 }
 
-func rgb(px uint32) (int, int, int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
-}
-
-func near(got uint32, want [4]uint8, tol int) bool {
-	r, g, b := rgb(got)
-	return demoutil.Abs(r-int(want[0])) <= tol && demoutil.Abs(g-int(want[1])) <= tol &&
-		demoutil.Abs(b-int(want[2])) <= tol
-}
-
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
@@ -225,8 +215,8 @@ func main() {
 		s.frame.X, s.frame.Y, s.frame.W, s.frame.H,
 		s.canvas.X, s.canvas.Y, s.canvas.W, s.canvas.H)
 	for _, c := range checks {
-		px := pixel(r, c.x, c.y)
-		pass := near(px, c.want, c.tol)
+		px := demoutil.Px(r, c.x, c.y)
+		pass := demoutil.Near(px, c.want, c.tol)
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
@@ -251,8 +241,4 @@ func main() {
 		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
 		win.RunFor(*timeout)
 	}
-}
-
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }
