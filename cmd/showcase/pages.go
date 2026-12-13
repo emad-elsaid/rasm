@@ -229,7 +229,7 @@ func (d *demo) inputsPage() *kit.Node {
 				OnChange: func(v string) { echo.SetText("live → " + v) }}),
 		),
 		drow(
-			uiwidgets.SearchField("", uiwidgets.TextOpts{Opts: ui.Opts{Weight: 2}, OnChange: func(v string) {
+			uiwidgets.SearchField("", uiwidgets.TextOpts{Opts: ui.Opts{Weight: 2}, Placeholder: "Search", OnChange: func(v string) {
 				d.flash("search → %q", v)
 			}}),
 			uiwidgets.HotkeyField("Shortcut", "Ctrl+S", uiwidgets.TextOpts{}),

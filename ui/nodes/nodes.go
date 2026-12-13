@@ -44,7 +44,7 @@ var nodeClassColors = map[string]string{
 // use Value (a field on an unlinked socket).
 type Socket struct {
 	Name  string
-	Type  string // float, int, bool, vector, color, ...; "" is float
+	Type  string // float, int, bool, vector, color, ...; empty uses the fallback color
 	Value *float64
 }
 
@@ -70,7 +70,7 @@ type GraphNodeOpts struct {
 	Outputs   []Socket
 	Location  [2]float64
 	Width     float64 // 0 keeps upstream's 140
-	Kind      string  // header color key, default "converter"
+	Kind      string  // header color key; empty uses the fallback color
 	Color     *Color  // overrides Kind's header color
 	Collapsed bool
 	Controls  []Control
@@ -81,9 +81,6 @@ type GraphNodeOpts struct {
 // the controls sit in the body between outputs and inputs.
 func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	n := nodeedit.NewGraphNode()
-	if title == "" {
-		title = "Node"
-	}
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 	loc := o.Location
@@ -124,11 +121,7 @@ func graphNodeColor(o GraphNodeOpts) [4]float32 {
 	if o.Color != nil {
 		return [4]float32(*o.Color)
 	}
-	kind := o.Kind
-	if kind == "" {
-		kind = "converter"
-	}
-	hex, ok := nodeClassColors[kind]
+	hex, ok := nodeClassColors[o.Kind]
 	if !ok {
 		hex = "#4f4f4f"
 	}
@@ -143,7 +136,7 @@ func graphNodeColor(o GraphNodeOpts) [4]float32 {
 func graphNodeItems(o GraphNodeOpts) []string {
 	items := make([]string, 0, len(o.Outputs)+len(o.Controls)+len(o.Inputs))
 	for _, s := range o.Outputs {
-		items = append(items, "o|"+s.Name+"|"+sockType(s.Type))
+		items = append(items, "o|"+s.Name+"|"+s.Type)
 	}
 	for _, c := range o.Controls {
 		label := c.Label
@@ -175,16 +168,9 @@ func graphNodeItems(o GraphNodeOpts) []string {
 				value = fmt.Sprintf("%.3f", *s.Value)
 			}
 		}
-		items = append(items, "i|"+s.Name+"|"+sockType(s.Type)+"|"+value)
+		items = append(items, "i|"+s.Name+"|"+s.Type+"|"+value)
 	}
 	return items
-}
-
-func sockType(t string) string {
-	if t == "" {
-		return "float"
-	}
-	return t
 }
 
 // GraphNodeLocation is upstream's Node.location.

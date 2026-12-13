@@ -49,7 +49,7 @@ func uiDemo(timeout time.Duration, dump string) {
 	num := uiwidgets.NumberField("", 42, uiwidgets.NumberOpts{Opts: fixed, Min: new(0.0), Max: new(100.0)})
 	slider := uiwidgets.NumberSlider("", 0.4, uiwidgets.NumberOpts{Opts: fixed})
 	text := uiwidgets.TextField("", "Type here", uiwidgets.TextOpts{Opts: fixed})
-	dropdown := uiwidgets.Dropdown("", []string{"Choice"}, "", uiwidgets.DropdownOpts{
+	dropdown := uiwidgets.Dropdown("", []string{"Choice"}, "Choice", uiwidgets.DropdownOpts{
 		ChoiceOpts: uiwidgets.ChoiceOpts{Opts: fixed},
 	})
 	valueRow := ui.Row(num, slider, text, dropdown)

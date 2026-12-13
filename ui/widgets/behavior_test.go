@@ -43,7 +43,7 @@ func TestLabelAndTextMapping(t *testing.T) {
 
 	sf := SearchField("", TextOpts{})
 	require.Equal(t, "search", sf.Type())
-	require.Equal(t, "Search", sf.Placeholder)
+	require.Empty(t, sf.Placeholder)
 
 	ta := TextArea("one\ntwo", TextAreaOpts{Rows: 4})
 	require.Equal(t, "textarea", ta.Type())

@@ -74,7 +74,7 @@ editors.NormalBallSize(ball)
 ::: example editor-id-selector
 :::
 
-`StartEmpty` means no data-block is selected. The row contains the browse
+An empty value means no data-block is selected. The row contains the browse
 dropdown, the editable name, the fake-user toggle and duplicate/unlink buttons.
 
 ```go

@@ -333,10 +333,11 @@ func TextField(label, value string, options ...TextOpts) *kit.Node {
 // SearchField is Blender's search box.
 func SearchField(value string, options ...TextOpts) *kit.Node {
 	o := OneOption(options)
-	if o.Placeholder == "" {
-		o.Placeholder = "Search"
+	n := textNode(text.NewSearch, "", value, o)
+	if o.Placeholder == "" { // the kit search box defaults to "Search"
+		n.SetPlaceholder("")
 	}
-	return textNode(text.NewSearch, "", value, o)
+	return n
 }
 
 // HotkeyCapturing is upstream's HotkeyField.capturing.
@@ -453,7 +454,9 @@ func choiceNode(typ func() *kit.Node, label string, items []string, value string
 	if len(o.Icons) > 0 {
 		n.SetIconNames(o.Icons)
 	}
-	if value != "" {
+	if value == "" {
+		n.SetValueInitial(-1)
+	} else {
 		for i, it := range items {
 			if it == value {
 				n.SetValueInitial(float64(i))

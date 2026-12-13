@@ -23,12 +23,11 @@ import (
 // IDSelectorOpts is IDSelector.
 type IDSelectorOpts struct {
 	StackOpts
-	Icon       string // data-block icon; "" keeps upstream's "MESH_DATA"
-	FakeUser   bool
-	StartEmpty bool // upstream's value="": no data-block selected
-	OnChange   func(name string)
-	OnNew      func(name string)
-	OnUnlink   func()
+	Icon     string // data-block icon; empty keeps no icon
+	FakeUser bool
+	OnChange func(name string)
+	OnNew    func(name string)
+	OnUnlink func()
 }
 
 // IDSelector is a data-block selector: a browse dropdown, an editable
@@ -36,12 +35,6 @@ type IDSelectorOpts struct {
 func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	items = append([]string(nil), items...)
 	icon := o.Icon
-	if icon == "" {
-		icon = "MESH_DATA"
-	}
-	if value == "" && !o.StartEmpty && len(items) > 0 {
-		value = items[0] // the upstream default selects the first item
-	}
 	icons := make([]string, len(items))
 	for i := range icons {
 		icons[i] = icon
@@ -139,7 +132,7 @@ func SetIDSelectorFakeUser(n *kit.Node, v bool) {
 func IDSelectorDuplicate(n *kit.Node) {
 	base := IDSelectorValue(n)
 	if base == "" {
-		base = "Data"
+		return
 	}
 	items := IDSelectorItems(n)
 	name := ""
@@ -189,8 +182,8 @@ func setIDItems(n *kit.Node, items []string) {
 	if b == nil {
 		return
 	}
-	icon := "MESH_DATA"
-	if s := leafOf(n); s != nil && s.idIcon != "" {
+	icon := ""
+	if s := leafOf(n); s != nil {
 		icon = s.idIcon
 	}
 	icons := make([]string, len(items))
