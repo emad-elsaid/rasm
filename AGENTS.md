@@ -65,7 +65,7 @@ cmd/    demos and tools
   reproduction, and file ledger into it; never create multiple audit files.
 - Subagents return findings to the main session, or append to that one file;
   they do not create separate audit reports.
-- Historical audits live in `audit/`; do not rewrite them.
+- Keep historical audits in `audits/` unchanged. If a date is taken, append a session suffix to the new filename.
 
 ## Substitution policy
 

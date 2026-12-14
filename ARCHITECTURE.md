@@ -50,7 +50,7 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 
 **Plugin contract.** Each `kit/widgets` package owns `*kit.Class` callback tables and typed `New<Name>()` constructors that call `kit.NewNode`; no class registration. Some packages use `init` to finish callbacks or install kernel hooks. A plugin imports the kernel and lower-level widget packages it composes (`filebrowser` imports `controls`, `text`, `panel`, `menus`; `colorpicker` imports `controls`, `text`, `number`, `menus`; the graph is acyclic), and reaches the kernel through callbacks and context-owned services. Apps import the UI feature packages they use. Class names are metadata, never used for lookup.
 
-**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audit/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
+**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audits/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
 
 ## Measured port target
 
@@ -325,7 +325,7 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | `ui` facade | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareSink`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
-| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply`; registry and `builtin` removed | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audit/2026-12-11.md`) |
+| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply`; registry and `builtin` removed | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audits/2026-12-11.md`) |
 
 ## Upstream drift
 
