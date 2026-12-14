@@ -11,6 +11,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"math"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/emad-elsaid/bui-go/core"
 )
@@ -663,7 +665,7 @@ type PieData struct {
 	clickStyle bool              // pick on click, not on the key release
 	dragStyle  bool              // moved, so a quick release still picks
 	key        string            // the key that opened the pie
-	accel      [pieMaxItems]byte // Button.menu_key: 'a'..'z', or 0
+	accel      [pieMaxItems]rune // Button.menu_key: a letter, or 0
 	opened     float64           // seconds at open
 }
 
@@ -895,18 +897,18 @@ func pieKey(n *kit.Node, e *kit.InputEvent) int {
 		return 1
 	}
 	// EVT_AKEY..ZKEY with no modifier but Alt: the item with that menu key
-	if len(e.Text) == 1 && isAlphaByte(e.Text[0]) && e.Mods&(kit.Shift|kit.Ctrl) == 0 {
-		ch := e.Text[0]
-		if ch >= 'A' && ch <= 'Z' {
-			ch += 'a' - 'A'
-		}
-		for i := range pd.menu.all {
-			if pd.accel[i] == ch {
-				piePick(n, i)
-				return 1
+	if e.Mods&(kit.Shift|kit.Ctrl) == 0 {
+		ch, size := utf8.DecodeRuneInString(e.Text)
+		if size > 0 && size == len(e.Text) && unicode.IsLetter(ch) {
+			ch = unicode.ToLower(ch)
+			for i := range pd.menu.all {
+				if pd.accel[i] == ch {
+					piePick(n, i)
+					return 1
+				}
 			}
+			return 1
 		}
-		return 1
 	}
 	if kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter") {
 		piePick(n, n.Hot)
@@ -933,7 +935,7 @@ func pieKeyUp(n *kit.Node, e *kit.InputEvent) int {
 // pieSetKeyaccels is menu_block_set_keyaccels: the first free first
 // letter of a word, then in a second pass any free letter.
 func pieSetKeyaccels(pd *PieData) {
-	var mask uint32
+	used := make(map[rune]struct{}, pieMaxItems)
 	for pass := 0; pass < 2; pass++ {
 		for i := range pd.menu.all {
 			s := pd.menu.all[i].Text
@@ -941,45 +943,47 @@ func pieSetKeyaccels(pd *PieData) {
 				continue
 			}
 			for k := 0; k < len(s); {
-				c := lowerByte(s[k])
-				if c >= 'a' && c <= 'z' && mask&(1<<uint(c-'a')) == 0 {
-					mask |= 1 << uint(c-'a')
-					pd.accel[i] = c
-					break
+				c, size := utf8.DecodeRuneInString(s[k:])
+				if unicode.IsLetter(c) {
+					c = unicode.ToLower(c)
+					if _, exists := used[c]; !exists {
+						used[c] = struct{}{}
+						pd.accel[i] = c
+						break
+					}
 				}
 				if pass == 0 { // skip to the next word
-					for k < len(s) && isAlphaByte(s[k]) {
-						k++
+					for k < len(s) {
+						r, n := utf8.DecodeRuneInString(s[k:])
+						if !unicode.IsLetter(r) {
+							break
+						}
+						k += n
 					}
 					if k < len(s) {
-						k++
+						_, n := utf8.DecodeRuneInString(s[k:])
+						k += n
 					}
 				} else {
-					k++
+					k += size
 				}
 			}
 		}
 	}
 }
 
-func isAlphaByte(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
-
-func lowerByte(c byte) byte {
-	if c >= 'A' && c <= 'Z' {
-		return c + 'a' - 'A'
-	}
-	return c
-}
-
-// pieAccelIndex is widget_draw_text's accelerator position, upper case first.
-func pieAccelIndex(text string, accel byte) int {
+// pieAccelRange returns the byte range of the accelerator rune.
+func pieAccelRange(text string, accel rune) (int, int) {
 	if accel == 0 {
-		return -1
+		return -1, -1
 	}
-	if i := strings.IndexByte(text, accel-32); i >= 0 {
-		return i
+	accel = unicode.ToLower(accel)
+	for i, r := range text {
+		if unicode.ToLower(r) == accel {
+			return i, i + utf8.RuneLen(r)
+		}
 	}
-	return strings.IndexByte(text, accel)
+	return -1, -1
 }
 
 func pieDraw(rd *kit.Renderer, n *kit.Node) {
@@ -1047,7 +1051,8 @@ func pieDraw(rd *kit.Renderer, n *kit.Node) {
 		}
 		wr := r
 		rd.WidgetBut(&w, wr, 0, kit.CnrAll)
-		rd.TextUnderline(pieAccelIndex(it.Text, pd.accel[i]))
+		start, end := pieAccelRange(it.Text, pd.accel[i])
+		rd.TextUnderlineRange(start, end)
 		if it.Icon != 0 && it.Text != "" {
 			// BUT_ICON_LEFT pie item (widget_draw_text_icon)
 			is := float32(kit.IconSize())

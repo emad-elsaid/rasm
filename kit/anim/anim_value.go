@@ -74,14 +74,9 @@ var valueState struct {
 
 // normalize is lowercase, without '-' and '_'.
 func normalizeProp(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] != '-' && s[i] != '_' {
-			b.WriteByte(asciiLower(s[i]))
-		}
-	}
-	return b.String()
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, "-", "")
+	return strings.ReplaceAll(s, "_", "")
 }
 
 // camelProp is "scale-x" / "scale_x" as camelCase: the name properties are known by.
@@ -200,7 +195,9 @@ func hexval(c byte) int {
 	if c >= '0' && c <= '9' {
 		return int(c - '0')
 	}
-	c = asciiLower(c)
+	if c >= 'A' && c <= 'Z' {
+		c += 'a' - 'A'
+	}
 	if c >= 'a' && c <= 'f' {
 		return int(c-'a') + 10
 	}

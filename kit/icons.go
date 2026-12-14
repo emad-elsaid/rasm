@@ -253,4 +253,12 @@ func (rd *Renderer) TextWidthN(s string, n int) float32 {
 }
 
 // TextUnderline is bk_text_underline: the menu key's underline.
-func (rd *Renderer) TextUnderline(index int) { rd.Underline = index }
+func (rd *Renderer) TextUnderline(index int) {
+	rd.Underline = index
+	rd.UnderlineEnd = index + 1
+}
+
+func (rd *Renderer) TextUnderlineRange(start, end int) {
+	rd.Underline = start
+	rd.UnderlineEnd = end
+}

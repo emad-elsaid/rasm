@@ -24,13 +24,6 @@ func finiteOr32(x, fallback float32) float32 {
 	return fallback
 }
 
-func asciiLower(c byte) byte {
-	if c >= 'A' && c <= 'Z' {
-		return c + ('a' - 'A')
-	}
-	return c
-}
-
 // scanFloatPrefix reads a strtof-style number prefix: value, the rest after it.
 func scanFloatPrefix(s string) (float64, string, bool) {
 	i := 0

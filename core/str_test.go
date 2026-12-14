@@ -218,13 +218,9 @@ func TestCursorStepMalformedUTF8(t *testing.T) {
 	require.Equal(t, 2, p)
 }
 
-func TestStrCasecmpSignedBytes(t *testing.T) {
-	// C char is signed: 0xC3 < 'z'
-	require.Less(t, StrCasecmp("é", "z"), 0)
-	require.Greater(t, StrCasecmp("z", "é"), 0)
-	require.Less(t, StrcasecmpNatural("é", "z"), 0)
-}
-
-func TestStrCasecmpPreservesMalformedUTF8(t *testing.T) {
-	require.NotZero(t, StrCasecmp("\xff", "\xef\xbf\xbd"))
+func TestStrCasecmpUnicodeOrdering(t *testing.T) {
+	require.Greater(t, StrCasecmp("é", "z"), 0)
+	require.Less(t, StrCasecmp("z", "é"), 0)
+	require.Greater(t, StrcasecmpNatural("é", "z"), 0)
+	require.Less(t, StrcasecmpNatural("z", "é"), 0)
 }

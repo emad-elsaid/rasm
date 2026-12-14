@@ -13,6 +13,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // EvalStatus is eExprPyLike_EvalStatus.
@@ -535,6 +537,13 @@ func (s *exprParseState) peek(off int) byte {
 	return 0
 }
 
+func (s *exprParseState) peekRune() (rune, int) {
+	if s.cur >= len(s.expr) {
+		return 0, 0
+	}
+	return utf8.DecodeRuneInString(s.expr[s.cur:])
+}
+
 // addOp appends an instruction and tracks stack usage.
 func (s *exprParseState) addOp(code opCode, stackDelta int) *exprOp {
 	s.stackPtr += stackDelta
@@ -608,16 +617,26 @@ func (s *exprParseState) addFunc(f *builtinOp) bool {
 	return true
 }
 
-func asciiSpace(c byte) bool { return c == ' ' || (c >= '\t' && c <= '\r') }
-func asciiDigit(c byte) bool { return c >= '0' && c <= '9' }
-func asciiAlpha(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
-func asciiAlnum(c byte) bool { return asciiAlpha(c) || asciiDigit(c) }
+func isExprIdentStart(r rune) bool { return r == '_' || unicode.IsLetter(r) }
+
+func isExprIdentContinue(r rune) bool {
+	return isExprIdentStart(r) || unicode.IsDigit(r) || unicode.IsMark(r)
+}
+
+func isExprDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 // nextToken extracts the next token from the raw characters.
 func (s *exprParseState) nextToken() bool {
 	// skip white-space
-	for s.cur < len(s.expr) && asciiSpace(s.expr[s.cur]) {
-		s.cur++
+	for s.cur < len(s.expr) {
+		r, size := s.peekRune()
+		if size == 1 && r == utf8.RuneError {
+			break
+		}
+		if !unicode.IsSpace(r) {
+			break
+		}
+		s.cur += size
 	}
 
 	// end of string
@@ -629,16 +648,16 @@ func (s *exprParseState) nextToken() bool {
 
 	// floating point numbers; leading zeros are allowed, as typed into
 	// number fields ("05" is 5)
-	if asciiDigit(c) || (c == '.' && asciiDigit(s.peek(1))) {
+	if isExprDigit(c) || (c == '.' && isExprDigit(s.peek(1))) {
 		s.tokenbuf.Reset()
-		for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
+		for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
 			s.tokenbuf.WriteByte(s.expr[s.cur])
 			s.cur++
 		}
 		if s.cur < len(s.expr) && s.expr[s.cur] == '.' {
 			s.tokenbuf.WriteByte('.')
 			s.cur++
-			for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
+			for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
@@ -650,10 +669,10 @@ func (s *exprParseState) nextToken() bool {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
-			if s.cur >= len(s.expr) || !asciiDigit(s.expr[s.cur]) {
+			if s.cur >= len(s.expr) || !isExprDigit(s.expr[s.cur]) {
 				return false
 			}
-			for s.cur < len(s.expr) && asciiDigit(s.expr[s.cur]) {
+			for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
@@ -693,13 +712,19 @@ func (s *exprParseState) nextToken() bool {
 	}
 
 	// identifiers
-	if asciiAlpha(c) || c == '_' {
-		s.tokenbuf.Reset()
-		for s.cur < len(s.expr) && (asciiAlnum(s.expr[s.cur]) || s.expr[s.cur] == '_') {
-			s.tokenbuf.WriteByte(s.expr[s.cur])
-			s.cur++
+	if r, size := s.peekRune(); size > 0 && (size != 1 || r != utf8.RuneError) && isExprIdentStart(r) {
+		start := s.cur
+		s.cur += size
+		for s.cur < len(s.expr) {
+			r, size = s.peekRune()
+			if size == 1 && r == utf8.RuneError || !isExprIdentContinue(r) {
+				break
+			}
+			s.cur += size
 		}
-		name := s.tokenbuf.String()
+		name := s.expr[start:s.cur]
+		s.tokenbuf.Reset()
+		s.tokenbuf.WriteString(name)
 		for _, kw := range exprKeywords {
 			if name == kw.name {
 				s.token = kw.token

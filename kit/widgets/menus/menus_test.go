@@ -312,7 +312,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	pie = OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
-	require.Equal(t, byte('i'), PieDataOf(pie).accel[0])
+	require.Equal(t, rune('i'), PieDataOf(pie).accel[0])
 	ctx.Key("i", "i", 0)
 	require.Zero(t, ctx.PopupCount())
 
@@ -328,6 +328,15 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	require.True(t, pd.clickStyle)
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()
+}
+
+func TestPieUnicodeAcceleratorRange(t *testing.T) {
+	start, end := pieAccelRange("界面", '界')
+	require.Equal(t, 0, start)
+	require.Equal(t, len("界"), end)
+	start, end = pieAccelRange("éclair", 'É')
+	require.Equal(t, 0, start)
+	require.Equal(t, len("é"), end)
 }
 
 func TestMenuSearchPathClips(t *testing.T) {

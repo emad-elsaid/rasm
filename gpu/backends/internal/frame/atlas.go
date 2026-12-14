@@ -157,7 +157,7 @@ func newAtlasPage(size int) (*AtlasPage, bool) {
 
 // mulOK multiplies two non-negative ints and reports whether it overflowed.
 func mulOK(a, c int) (int, bool) {
-	if a < 0 || c < 0 || (a != 0 && c > int(^uint(0)>>1)/a) {
+	if a < 0 || c < 0 || (a != 0 && c > math.MaxInt/a) {
 		return 0, false
 	}
 	return a * c, true

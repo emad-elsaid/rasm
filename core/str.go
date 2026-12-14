@@ -9,65 +9,11 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 )
-
-func isDigit(c byte) bool { return c >= '0' && c <= '9' }
-
-func lowerUnicode(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); {
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if r == utf8.RuneError && size == 1 {
-			b.WriteByte(s[i])
-		} else {
-			b.WriteRune(unicode.ToLower(r))
-		}
-		i += size
-	}
-	return b.String()
-}
-
-func compareBytes(a, b string) int {
-	for i := 0; i < len(a) && i < len(b); i++ {
-		if a[i] != b[i] {
-			if int8(a[i]) < int8(b[i]) {
-				return -1
-			}
-			return 1
-		}
-	}
-	switch {
-	case len(a) < len(b):
-		return -1
-	case len(a) > len(b):
-		return 1
-	}
-	return 0
-}
 
 // StrCasecmp is BLI_strcasecmp: a case-insensitive compare.
 func StrCasecmp(s1, s2 string) int {
-	s1 = lowerUnicode(s1)
-	s2 = lowerUnicode(s2)
-	for i := 0; i < len(s1) || i < len(s2); i++ {
-		var c1, c2 byte
-		if i < len(s1) {
-			c1 = s1[i]
-		}
-		if i < len(s2) {
-			c2 = s2[i]
-		}
-		if int8(c1) < int8(c2) { // C char is signed on the target
-			return -1
-		}
-		if int8(c1) > int8(c2) {
-			return 1
-		}
-	}
-	return 0
+	return strings.Compare(strings.ToLower(s1), strings.ToLower(s2))
 }
 
 // leftNumberStrcmp compares the digit runs at the heads of s1 and s2
@@ -90,8 +36,8 @@ func leftNumberStrcmp(s1, s2 string, tiebreaker *int) int {
 	// find the number of consecutive digits
 	numdigit := 0
 	for {
-		d1 := p1+numdigit < len(s1) && isDigit(s1[p1+numdigit])
-		d2 := p2+numdigit < len(s2) && isDigit(s2[p2+numdigit])
+		d1 := p1+numdigit < len(s1) && s1[p1+numdigit] >= '0' && s1[p1+numdigit] <= '9'
+		d2 := p2+numdigit < len(s2) && s2[p2+numdigit] >= '0' && s2[p2+numdigit] <= '9'
 		if d1 && d2 {
 			numdigit++
 			continue
@@ -124,27 +70,27 @@ func leftNumberStrcmp(s1, s2 string, tiebreaker *int) int {
 	return 0
 }
 
-func digitAt(s string, i int) bool { return i < len(s) && isDigit(s[i]) }
-
 // StrcasecmpNatural is BLI_strcasecmp_natural: digit runs compare
 // numerically, and "foo.bar" sorts before "foo 1.bar".
 func StrcasecmpNatural(s1, s2 string) int {
-	lower1, lower2 := lowerUnicode(s1), lowerUnicode(s2)
+	lower1, lower2 := strings.ToLower(s1), strings.ToLower(s2)
 	d1, d2 := 0, 0
 	tiebreaker := 0
 
 	for {
-		if digitAt(lower1, d1) && digitAt(lower2, d2) {
+		if d1 < len(lower1) && d2 < len(lower2) &&
+			lower1[d1] >= '0' && lower1[d1] <= '9' &&
+			lower2[d2] >= '0' && lower2[d2] <= '9' {
 			if c := leftNumberStrcmp(lower1[d1:], lower2[d2:], &tiebreaker); c != 0 {
 				return c
 			}
 			// some wasted work here, as upstream: skip the digit run
 			d1++
-			for digitAt(lower1, d1) {
+			for d1 < len(lower1) && lower1[d1] >= '0' && lower1[d1] <= '9' {
 				d1++
 			}
 			d2++
-			for digitAt(lower2, d2) {
+			for d2 < len(lower2) && lower2[d2] >= '0' && lower2[d2] <= '9' {
 				d2++
 			}
 		}
@@ -162,7 +108,7 @@ func StrcasecmpNatural(s1, s2 string) int {
 			return -1
 		case c2 == '.':
 			return 1
-		case int8(c1) < int8(c2):
+		case c1 < c2:
 			return -1
 		default:
 			return 1
@@ -175,8 +121,8 @@ func StrcasecmpNatural(s1, s2 string) int {
 	if tiebreaker != 0 {
 		return tiebreaker
 	}
-	// still unequal only by case: C's strcmp compares signed chars
-	return compareBytes(s1, s2)
+	// still unequal only by case
+	return strings.Compare(s1, s2)
 }
 
 // StrFormatByteUnit is BLI_str_format_byte_unit: "1.5 KiB" (base-2) or

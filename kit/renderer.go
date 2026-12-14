@@ -20,9 +20,10 @@ type Renderer struct {
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
 
-	TextScale float32 // bk_text_scale: the node's font scale
-	Shadow    int     // bk_text_shadow: 0 none, 1 drop, 3 blurred
-	Underline int     // g_text_ul: the byte to underline, -1 none
+	TextScale    float32 // bk_text_scale: the node's font scale
+	Shadow       int     // bk_text_shadow: 0 none, 1 drop, 3 blurred
+	Underline    int     // byte start to underline, -1 none
+	UnderlineEnd int     // byte end to underline
 
 	measureText func(string, int, float32, string) (float32, bool)
 
@@ -32,7 +33,7 @@ type Renderer struct {
 // NewRenderer is a renderer with no raster: measuring needs the text
 // state but no pixels.
 func NewRenderer() *Renderer {
-	return &Renderer{TextScale: 1, Shadow: TextShadowStyle(), Underline: -1, Theme: ActiveTheme()}
+	return &Renderer{TextScale: 1, Shadow: TextShadowStyle(), Underline: -1, UnderlineEnd: -1, Theme: ActiveTheme()}
 }
 
 // RendererOf is the renderer a node draws and measures with: its context's,
@@ -230,10 +231,10 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	base := rd.TextBaseline(r)
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	rd.TextOut(x, base, drawn, color, bold)
-	if rd.Underline >= 0 && rd.Underline < n && rd.Underline < len(drawn) {
+	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(drawn) {
 		// widget_draw_text: a "_" glyph centered under its character
 		gx := rd.TextWidth(prefix[:rd.Underline], bold)
-		gw := rd.TextWidth(prefix[:rd.Underline+1], bold) - gx
+		gw := rd.TextWidth(prefix[:rd.UnderlineEnd], bold) - gx
 		uw := rd.TextWidth("_", bold)
 		rd.TextOut(x+gx+(gw-uw)*0.5, base+Px(), "_", color, bold)
 	}

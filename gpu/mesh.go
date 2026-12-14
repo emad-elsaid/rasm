@@ -8,6 +8,8 @@
 
 package gpu
 
+import "math"
+
 // Mesh flags. The index width is the choice of Mesh vs Mesh32, so
 // MeshIndex32 exists only for source compatibility and does nothing.
 const (
@@ -119,8 +121,8 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
 // texMaxSlots is the slot count an id's low 16 bits (slot+1) can name.
 const texMaxSlots = 0xFFFF
 
-const maxInt = int(^uint(0) >> 1)
-const minInt = -maxInt - 1
+const maxInt = math.MaxInt
+const minInt = math.MinInt
 
 // addSat is a+b clamped to the int range, so clip math cannot wrap.
 func addSat(a, b int) int {
@@ -458,7 +460,7 @@ func meshIndexed[I uint16 | uint32](r *Raster, vtx []MeshVertex, idx []I, tex in
 
 // clampIndex converts a vertex index without wrapping negative on 32-bit
 // targets: an index past MaxInt stays out of range of every slice.
-func clampIndex(v uint64) int { return int(min(v, uint64(^uint(0)>>1))) }
+func clampIndex(v uint64) int { return int(min(v, uint64(math.MaxInt))) }
 
 func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1

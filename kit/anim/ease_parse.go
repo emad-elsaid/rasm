@@ -156,15 +156,12 @@ func readArgs(s string, v []float32, rWord *string) int {
 			i = len(s) - len(rest)
 			continue
 		}
-		var wb strings.Builder
+		wordStart := i
 		for i < len(s) && s[i] != ',' && s[i] != ')' && s[i] != ' ' && s[i] != '}' {
-			if rWord != nil && wb.Len()+1 < 32 {
-				wb.WriteByte(asciiLower(s[i]))
-			}
 			i++
 		}
 		if rWord != nil {
-			*rWord = wb.String()
+			*rWord = strings.ToLower(s[wordStart:i])
 		}
 	}
 	return n
@@ -283,21 +280,18 @@ func EaseParse(name string, rEase *Ease) bool {
 		*rEase = e
 		return true
 	}
-	var lowB strings.Builder
-	lowB.Grow(64)
 	args := ""
 	hasArgs := false
-	for i := 0; i < len(name) && lowB.Len()+1 < 64; i++ {
+	nameEnd := len(name)
+	for i := 0; i < len(name); i++ {
 		if name[i] == '(' {
 			args = name[i+1:]
 			hasArgs = true
+			nameEnd = i
 			break
 		}
-		if name[i] != ' ' {
-			lowB.WriteByte(asciiLower(name[i]))
-		}
 	}
-	low := lowB.String()
+	low := strings.ToLower(strings.ReplaceAll(name[:nameEnd], " ", ""))
 	var v [8]float32
 	word := ""
 	nargs := 0

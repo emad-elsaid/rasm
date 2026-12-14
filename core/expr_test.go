@@ -44,6 +44,14 @@ func TestExprArith(t *testing.T) {
 	require.InDelta(t, 2, mustEval(t, "log(100, 10)"), 1e-12)
 }
 
+func TestExprUnicodeIdentifiersAndWhitespace(t *testing.T) {
+	expr, err := ParseExpr("π\u2003*\u20032", []string{"π"})
+	require.NoError(t, err)
+	result, status := expr.Eval([]float64{3})
+	require.Equal(t, EvalSuccess, status)
+	require.InDelta(t, 6, result, 1e-12)
+}
+
 func TestExprConstantFolding(t *testing.T) {
 	// everything folds into a single CONST
 	expr, err := ParseExpr("2*3+1", nil)

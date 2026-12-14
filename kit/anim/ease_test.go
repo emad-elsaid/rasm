@@ -175,6 +175,14 @@ func TestEaseRegister(t *testing.T) {
 	require.Equal(t, other.P, got.P)
 }
 
+func TestEaseRegisterUnicodeName(t *testing.T) {
+	custom := EaseBezier(0.3, 0.4, 0.6, 0.7)
+	require.True(t, EaseRegister("Éase", &custom))
+	var got Ease
+	require.True(t, EaseParse("éASE", &got))
+	require.Equal(t, custom.P, got.P)
+}
+
 func TestEaseUnknown(t *testing.T) {
 	var e Ease
 	require.False(t, EaseParse("not-an-ease", &e))

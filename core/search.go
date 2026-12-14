@@ -9,6 +9,7 @@ package core
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -208,7 +209,7 @@ func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 		return u == ' ' || u == '-' || u == '_' || u == '/' || u == menuArrowSepUnicode
 	}
 
-	lower := lowerUnicode(str)
+	lower := strings.ToLower(str)
 
 	groupID := 0
 	inWord := false
@@ -336,7 +337,7 @@ func getBestWordIndexThatStartsWith[T any](query string, item *searchItem[T], wo
 		}
 	}
 
-	bestWordSize := int(^uint32(0) >> 1) // INT32_MAX
+	bestWordSize := math.MaxInt
 	bestWordIndex := -1
 	bestWordInMainGroup := false
 	for i, word := range item.words {
