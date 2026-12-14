@@ -10,6 +10,8 @@ import (
 
 func TestStrCasecmp(t *testing.T) {
 	require.Zero(t, StrCasecmp("hello", "HELLO"))
+	require.Zero(t, StrCasecmp("Éclair", "éCLAIR"))
+	require.Positive(t, StrCasecmp("foo\x00z", "foo\x00a"))
 	require.Negative(t, StrCasecmp("abc", "abd"))
 	require.Positive(t, StrCasecmp("B", "a")) // case-insensitive: 'b' > 'a'
 	require.Negative(t, StrCasecmp("ab", "abc"))
@@ -31,6 +33,7 @@ func TestStrcasecmpNatural(t *testing.T) {
 	require.Negative(t, StrcasecmpNatural("ABC", "abc"))
 	// a shorter prefix sorts in front
 	require.Negative(t, StrcasecmpNatural("foo", "foo 1.bar"))
+	require.Positive(t, StrcasecmpNatural("foo\x00z", "foo\x00a"))
 }
 
 func TestStrFormatByteUnit(t *testing.T) {
@@ -220,4 +223,8 @@ func TestStrCasecmpSignedBytes(t *testing.T) {
 	require.Less(t, StrCasecmp("é", "z"), 0)
 	require.Greater(t, StrCasecmp("z", "é"), 0)
 	require.Less(t, StrcasecmpNatural("é", "z"), 0)
+}
+
+func TestStrCasecmpPreservesMalformedUTF8(t *testing.T) {
+	require.NotZero(t, StrCasecmp("\xff", "\xef\xbf\xbd"))
 }

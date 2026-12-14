@@ -208,20 +208,12 @@ func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 		return u == ' ' || u == '-' || u == '_' || u == '/' || u == menuArrowSepUnicode
 	}
 
-	// the words are substrings of one lowercased copy, as the C copies
-	// into its arena; lowering is ASCII and byte-length preserving
-	lower := []byte(str)
-	for i, c := range lower {
-		if c >= 'A' && c <= 'Z' {
-			lower[i] = c + 32
-		}
-	}
+	lower := lowerUnicode(str)
 
 	groupID := 0
 	inWord := false
 	wordStart := 0
-	for offset, u := range string(lower) {
-		size := len(string(u))
+	for offset, u := range lower {
 		if isSeparator(u) {
 			if inWord {
 				words = append(words, string(lower[wordStart:offset]))
@@ -235,7 +227,6 @@ func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 		if u == menuArrowSepUnicode {
 			groupID++
 		}
-		_ = size
 	}
 	// the last word may not be followed by a separator
 	if inWord {

@@ -22,6 +22,10 @@ func TestExtractNormalizedWords(t *testing.T) {
 	words, groups = ExtractNormalizedWords("a-b_c/d")
 	require.Equal(t, []string{"a", "b", "c", "d"}, words)
 	require.Equal(t, []int{0, 0, 0, 0}, groups)
+
+	words, groups = ExtractNormalizedWords("ÄPFEL Straße")
+	require.Equal(t, []string{"äpfel", "straße"}, words)
+	require.Equal(t, []int{0, 0}, groups)
 }
 
 func TestDamerauLevenshtein(t *testing.T) {

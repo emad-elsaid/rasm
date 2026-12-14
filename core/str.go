@@ -1,6 +1,5 @@
 // String utilities: the subset of upstream core/intern/string.c the kit
-// uses. C's tolower is ASCII in the default locale, so non-ASCII bytes
-// compare as themselves, exactly as upstream does for UTF-8.
+// uses.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -10,16 +9,26 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
-func lowerASCII(c byte) byte {
-	if c >= 'A' && c <= 'Z' {
-		return c + 32
-	}
-	return c
-}
-
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func lowerUnicode(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			b.WriteByte(s[i])
+		} else {
+			b.WriteRune(unicode.ToLower(r))
+		}
+		i += size
+	}
+	return b.String()
+}
 
 func compareBytes(a, b string) int {
 	for i := 0; i < len(a) && i < len(b); i++ {
@@ -39,15 +48,17 @@ func compareBytes(a, b string) int {
 	return 0
 }
 
-// StrCasecmp is BLI_strcasecmp: an ASCII case-insensitive compare.
+// StrCasecmp is BLI_strcasecmp: a case-insensitive compare.
 func StrCasecmp(s1, s2 string) int {
-	for i := 0; ; i++ {
+	s1 = lowerUnicode(s1)
+	s2 = lowerUnicode(s2)
+	for i := 0; i < len(s1) || i < len(s2); i++ {
 		var c1, c2 byte
 		if i < len(s1) {
-			c1 = lowerASCII(s1[i])
+			c1 = s1[i]
 		}
 		if i < len(s2) {
-			c2 = lowerASCII(s2[i])
+			c2 = s2[i]
 		}
 		if int8(c1) < int8(c2) { // C char is signed on the target
 			return -1
@@ -55,10 +66,8 @@ func StrCasecmp(s1, s2 string) int {
 		if int8(c1) > int8(c2) {
 			return 1
 		}
-		if c1 == 0 {
-			return 0
-		}
 	}
+	return 0
 }
 
 // leftNumberStrcmp compares the digit runs at the heads of s1 and s2
@@ -120,31 +129,32 @@ func digitAt(s string, i int) bool { return i < len(s) && isDigit(s[i]) }
 // StrcasecmpNatural is BLI_strcasecmp_natural: digit runs compare
 // numerically, and "foo.bar" sorts before "foo 1.bar".
 func StrcasecmpNatural(s1, s2 string) int {
+	lower1, lower2 := lowerUnicode(s1), lowerUnicode(s2)
 	d1, d2 := 0, 0
 	tiebreaker := 0
 
 	for {
-		if digitAt(s1, d1) && digitAt(s2, d2) {
-			if c := leftNumberStrcmp(s1[d1:], s2[d2:], &tiebreaker); c != 0 {
+		if digitAt(lower1, d1) && digitAt(lower2, d2) {
+			if c := leftNumberStrcmp(lower1[d1:], lower2[d2:], &tiebreaker); c != 0 {
 				return c
 			}
 			// some wasted work here, as upstream: skip the digit run
 			d1++
-			for digitAt(s1, d1) {
+			for digitAt(lower1, d1) {
 				d1++
 			}
 			d2++
-			for digitAt(s2, d2) {
+			for digitAt(lower2, d2) {
 				d2++
 			}
 		}
 
 		// end of either string first, so shorter strings sort in front
-		if d1 >= len(s1) || d2 >= len(s2) {
+		if d1 >= len(lower1) || d2 >= len(lower2) {
 			break
 		}
 
-		c1, c2 := lowerASCII(s1[d1]), lowerASCII(s2[d2])
+		c1, c2 := lower1[d1], lower2[d2]
 		switch {
 		case c1 == c2:
 			// continue
