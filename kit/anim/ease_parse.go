@@ -9,8 +9,6 @@ package anim
 import (
 	"math"
 	"strings"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 // EasePath is BK_ease_path: GSAP's CustomEase, an SVG path normalized to 0..1.
@@ -118,7 +116,7 @@ func EaseRegister(name string, e *Ease) bool {
 	easeMu.Lock()
 	defer easeMu.Unlock()
 	for i := range easePool.names {
-		if core.StrCasecmp(easePool.names[i].name, name) == 0 {
+		if strings.EqualFold(easePool.names[i].name, name) {
 			easePool.names[i].ease = *e
 			return true
 		}
@@ -261,7 +259,7 @@ func easeNamed(name string) (Ease, bool) {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
 	for i := range easePool.names {
-		if core.StrCasecmp(easePool.names[i].name, name) == 0 {
+		if strings.EqualFold(easePool.names[i].name, name) {
 			return easePool.names[i].ease, true
 		}
 	}

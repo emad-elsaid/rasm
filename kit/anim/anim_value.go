@@ -9,8 +9,6 @@ package anim
 import (
 	"math"
 	"strings"
-
-	"github.com/emad-elsaid/bui-go/core"
 )
 
 // Units (BK_UNIT_*).
@@ -391,7 +389,7 @@ func AnimParseValue(text string, rValue *[4]float32, rUnit, rRel *int) int {
 	rest = strings.TrimLeft(rest, " ")
 	unit := UnitNone
 	for i := range valueUnits {
-		if core.StrCasecmp(rest, valueUnits[i].suffix) == 0 {
+		if strings.EqualFold(rest, valueUnits[i].suffix) {
 			unit = valueUnits[i].unit
 			break
 		}

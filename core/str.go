@@ -11,11 +11,6 @@ import (
 	"strings"
 )
 
-// StrCasecmp is BLI_strcasecmp: a case-insensitive compare.
-func StrCasecmp(s1, s2 string) int {
-	return strings.Compare(strings.ToLower(s1), strings.ToLower(s2))
-}
-
 // leftNumberStrcmp compares the digit runs at the heads of s1 and s2
 // numerically; the leading-zero count breaks ties (string.c).
 func leftNumberStrcmp(s1, s2 string, tiebreaker *int) int {

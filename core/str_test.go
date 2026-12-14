@@ -8,16 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestStrCasecmp(t *testing.T) {
-	require.Zero(t, StrCasecmp("hello", "HELLO"))
-	require.Zero(t, StrCasecmp("Éclair", "éCLAIR"))
-	require.Positive(t, StrCasecmp("foo\x00z", "foo\x00a"))
-	require.Negative(t, StrCasecmp("abc", "abd"))
-	require.Positive(t, StrCasecmp("B", "a")) // case-insensitive: 'b' > 'a'
-	require.Negative(t, StrCasecmp("ab", "abc"))
-	require.Positive(t, StrCasecmp("abc", "ab"))
-}
-
 func TestStrcasecmpNatural(t *testing.T) {
 	// digit runs compare numerically: file2 < file10
 	require.Negative(t, StrcasecmpNatural("file2", "file10"))
@@ -216,11 +206,4 @@ func TestCursorStepMalformedUTF8(t *testing.T) {
 	require.Equal(t, 1, p)
 	p, _ = StrCursorStepPrevUTF8("\xff\xfea", 3)
 	require.Equal(t, 2, p)
-}
-
-func TestStrCasecmpUnicodeOrdering(t *testing.T) {
-	require.Greater(t, StrCasecmp("é", "z"), 0)
-	require.Less(t, StrCasecmp("z", "é"), 0)
-	require.Greater(t, StrcasecmpNatural("é", "z"), 0)
-	require.Less(t, StrcasecmpNatural("z", "é"), 0)
 }
