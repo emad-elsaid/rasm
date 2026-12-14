@@ -38,34 +38,18 @@ func tri() ([][2]float32, [][4]float32) {
 	return co, col
 }
 
-func TestCapabilitiesMatchCallbacks(t *testing.T) {
-	all := Capabilities(true)
-	require.True(t, all.Text)
-	require.True(t, all.Images)
-	require.True(t, all.Lines)
-	require.True(t, all.Points)
-	require.True(t, all.Triangles)
-
-	noText := Capabilities(false)
-	require.False(t, noText.Text, "text must not be claimed without the fallback")
-	require.True(t, noText.Images)
-	require.True(t, noText.Lines)
-	require.True(t, noText.Points)
-	require.True(t, noText.Triangles)
-}
-
 func TestBuilderSinkOmitsTextureCallbacks(t *testing.T) {
 	b := &Builder{}
-	s := b.Sink()
-	require.NotNil(t, s.BeginFrame)
-	require.NotNil(t, s.Scissor)
-	require.NotNil(t, s.ClearRect)
-	require.NotNil(t, s.Triangles)
-	require.NotNil(t, s.Lines)
-	require.NotNil(t, s.Points)
-	require.NotNil(t, s.Font)
-	require.Nil(t, s.Image, "the presenter owns Image")
-	require.Nil(t, s.Text, "the presenter owns Text")
+	s := b.Sink().(*gpu.FuncSink)
+	require.NotNil(t, s.BeginFrameFunc)
+	require.NotNil(t, s.ScissorFunc)
+	require.NotNil(t, s.ClearRectFunc)
+	require.NotNil(t, s.TrianglesFunc)
+	require.NotNil(t, s.LinesFunc)
+	require.NotNil(t, s.PointsFunc)
+	require.NotNil(t, s.FontFunc)
+	require.Nil(t, s.ImageFunc, "the presenter owns Image")
+	require.Nil(t, s.TextFunc, "the presenter owns Text")
 	require.Same(t, s, b.Sink())
 }
 

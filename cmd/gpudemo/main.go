@@ -1,5 +1,5 @@
 // GPU stream demo: a kit scene rendered twice, once by the CPU raster and
-// once through the instance-stream seam into SoftwareSink, compared
+// once through the instance-stream seam into SoftwareBackend, compared
 // numerically and shown in an X11 window (or dumped). The scene is the
 // kit demo tree, which exercises every primitive the kit emits.
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -25,6 +25,7 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/software"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 )
@@ -141,8 +142,8 @@ func renderCPU(r *gpu.Raster, root *kit.Node) {
 	ctx.Render(r, W, H, true)
 }
 
-func renderStream(root *kit.Node, src, dst *gpu.Raster) *gpu.SoftwareSink {
-	ss := gpu.NewSoftwareSink(dst)
+func renderStream(root *kit.Node, src, dst *gpu.Raster) *software.Backend {
+	ss := software.New(dst)
 	dst.SetFont(kit.FontFamily(), 0)
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())

@@ -62,7 +62,7 @@ func TestDrawImageIgnoresShortStorage(t *testing.T) {
 	} {
 		require.False(t, pixmapStorageOK(p))
 		require.NotPanics(t, func() { r.DrawImage(0, 0, 2, 2, p, nil, 1, 0) })
-		r.AttachSink(&Sink{Triangles: func([][2]float32, [][4]float32) {}})
+		r.AttachSink(&FuncSink{TrianglesFunc: func([][2]float32, [][4]float32) {}})
 		require.NotPanics(t, func() { r.DrawImage(0, 0, 2, 2, p, nil, 1, 0) })
 		r.DetachSink()
 	}

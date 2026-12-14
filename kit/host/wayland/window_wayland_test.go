@@ -187,7 +187,6 @@ func TestCursorShapeFor(t *testing.T) {
 		kit.CursorCrosshair:  shapeCrosshair,
 		kit.CursorHand:       shapePointer,
 		kit.CursorMove:       shapeMove,
-		kit.CursorNone:       shapeHidden,
 		kit.CursorNESW:       shapeNESWResize,
 		kit.CursorNWSE:       shapeNWSEResize,
 		kit.CursorNotAllowed: shapeNotAllowed,
@@ -197,6 +196,8 @@ func TestCursorShapeFor(t *testing.T) {
 	for c, want := range cases {
 		require.Equal(t, uint32(want), cursorShapeFor(c), "cursor %d", c)
 	}
+	_, ok := cursorShapes[kit.CursorNone]
+	require.False(t, ok, "CursorNone must use wl_pointer.set_cursor(nil)")
 }
 
 func TestApplyScale(t *testing.T) {
@@ -295,6 +296,9 @@ func TestWMGetValues(t *testing.T) {
 
 func TestCursorShapesCoverKit(t *testing.T) {
 	for i := kit.CursorDefault; i <= kit.CursorProgress; i++ {
+		if i == kit.CursorNone {
+			continue
+		}
 		_, ok := cursorShapes[i]
 		require.True(t, ok, "cursor %d", i)
 	}

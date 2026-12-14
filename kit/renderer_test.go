@@ -44,7 +44,7 @@ func TestTextWidthUsesBackendMetrics(t *testing.T) {
 	rd := NewRenderer()
 	calls := 0
 	r := gpu.NewRaster(1, 1)
-	r.AttachSink(&gpu.Sink{MeasureText: func(_ string, _ int, _ float32, _ string) (float32, bool) {
+	r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(_ string, _ int, _ float32, _ string) (float32, bool) {
 		calls++
 		return 321, true
 	}})

@@ -37,28 +37,29 @@ stats := sink.Stats() // frames, triangles, lines, points, meshes, texts, scisso
 ```
 
 `SoftwareSink` also consumes `Mesh`, matching the CPU mesh to within two
-channel steps. `SoftwareSink.NoText` skips text and reports `Capabilities.Text`
-false. The parity tests are `TestStreamParity`, `TestStreamParityAlpha`,
+channel steps. `SoftwareSink.NoText` skips text. The parity tests are
+`TestStreamParity`, `TestStreamParityAlpha`,
 `TestStreamParityApprox` and the callback-order and geometry inventory tests in
 `gpu/stream_test.go`.
 
 ## The Sink seam
 
-`gpu.Sink` is the entire backend contract. Nil callbacks are skipped.
+`gpu.Sink` is the entire backend contract. `gpu.FuncSink` adapts optional
+callbacks to the interface and skips callbacks that are nil.
 
 ```go
-type Sink struct {
-	BeginFrame func(viewportW, viewportH int)
-	Scissor    func(x, y, w, h int)
-	ClearRect  func(x, y, w, h int, rgba [4]float32)
-	Triangles  func(coords [][2]float32, colors [][4]float32)
-	Lines      func(coords [][2]float32, colors [][4]float32)
-	Points     func(coords [][2]float32, colors [][4]float32, size float32)
-	Font       func(family string, flags int)
-	Image      func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
-	Text       func(x, y float32, text string, size float32, rgba [4]float32)
-	Mesh       func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrame   func()
+type Sink interface {
+	BeginFrame(viewportW, viewportH int)
+	Scissor(x, y, w, h int)
+	ClearRect(x, y, w, h int, rgba [4]float32)
+	Triangles(coords [][2]float32, colors [][4]float32)
+	Lines(coords [][2]float32, colors [][4]float32)
+	Points(coords [][2]float32, colors [][4]float32, size float32)
+	Font(family string, flags int)
+	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	Text(x, y float32, text string, size float32, rgba [4]float32)
+	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	EndFrame()
 }
 ```
 
@@ -79,14 +80,12 @@ src.DetachSink()
 src.SinkAttached() // false after detach
 ```
 
-`gpu.Backend` is `Sink() *gpu.Sink` plus `Capabilities()`. `Capabilities`
-reports `Text`, `Images`, `Lines`, `Points` and `Triangles`: a backend that
-cannot consume a primitive leaves its callback nil and says so. `Mesh` has no
-capability bit: a backend either installs the callback or leaves it nil, and
-without it a textured mesh degrades to its plain triangle list (vertex colors,
+Backends expose `Sink() gpu.Sink`. Optional operations are represented by
+`gpu.FuncSink` callbacks; an unavailable callback is a no-op, and textured
+meshes without `MeshFunc` degrade to their plain triangle list (vertex colors,
 no texture).
 
-`gpu.Presenter` is a `Backend` that also has `Close()`. Frame boundaries are
+`gpu.Presenter` is a sink provider that also has `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
 `SoftwareSink`: attach its sink and render.
 
@@ -176,8 +175,8 @@ Each `Op` has a `Kind` (`BeginFrame`, `Scissor`, `ClearRect`, `Triangles`,
 `Lines`, `Points`, `Font`, `Image`, `Text`, `EndFrame`) and only the fields
 that kind documents. Coordinates, colors, source rects and pixmap pixels are
 copied at callback time, so later mutations do not rewrite the trace.
-`Recorder` implements `gpu.Backend` and reports all five primitives. It leaves
-`Mesh` nil, so a textured mesh appears in the trace as its plain triangle list.
+`Recorder` provides a sink for all primitives except `Mesh`, so a textured mesh
+appears in the trace as its plain triangle list.
 
 ## WebGL
 
@@ -216,8 +215,8 @@ text through a Canvas2D fallback.
 
 Text is the browser's stack: each distinct string is rasterized with `fillText`
 into an offscreen canvas and uploaded as a texture. Glyph shapes and advances
-therefore do not match the software raster pixel for pixel; `Capabilities.Text`
-is false when that path is unavailable or `NoText` is set. The per-glyph atlas
+therefore do not match the software raster pixel for pixel; the text callback
+is unavailable when that path cannot be created or `NoText` is set. The per-glyph atlas
 (`frame.GlyphAtlas` in `gpu/backends/internal/frame`) serves the native backends; WebGL keeps the
 whole-string Canvas2D path. Images are uploaded per `Pixmap.Key`; a zero key
 re-uploads. Meshes sample the same texture cache, with nearest or bilinear
@@ -337,7 +336,8 @@ Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
 `frame.GlyphAtlas` packs the masks into pages (sub-rect uploads through
 `vkCmdCopyBufferToImage2`), and each glyph draws as a nearest-sampled quad with
 the software pen snap. Runs that cannot be split (underline, oversized glyph,
-full pages, overlapping ink) fall back to the whole-run mask texture, and `Capabilities.Text` is
+full pages, overlapping ink) fall back to the whole-run mask texture, and the
+text callback remains available.
 true. `Info` reports the device, API and driver versions, queue family,
 `HeadlessSurface`, `Surface` and `Validation`.
 

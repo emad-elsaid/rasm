@@ -21,10 +21,7 @@ func New() (*Backend, error) { return nil, ErrUnsupported }
 func NewWithConfig(Config) (*Backend, error) { return nil, ErrUnsupported }
 
 // Sink returns nil: there is no backend.
-func (b *Backend) Sink() *gpu.Sink { return nil }
-
-// Capabilities reports nothing.
-func (b *Backend) Capabilities() gpu.Capabilities { return gpu.Capabilities{} }
+func (b *Backend) Sink() gpu.Sink { return nil }
 
 // Info reports the empty device.
 func (b *Backend) Info() Info { return Info{} }
@@ -38,5 +35,4 @@ func (b *Backend) ReadFrame([]uint32) error { return ErrUnsupported }
 // Close is a no-op.
 func (b *Backend) Close() {}
 
-var _ gpu.Backend = (*Backend)(nil)
 var _ gpu.Presenter = (*Backend)(nil)

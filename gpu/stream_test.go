@@ -92,7 +92,7 @@ func streamScene(r *Raster) {
 		{80, 30, 0, 0, 0xFF3070C0}, {20, 30, 0, 0, 0xFF3070C0}}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	r.Mesh(mv, mi, 0, 0, nil, 110, 365)
-	// image (the SoftwareSink Image extension draws the pixels)
+	// image (the SoftwareBackend Image extension draws the pixels)
 	img := make([]uint32, 16*12)
 	for i := range img {
 		if (i%16+i/16)&1 != 0 {
@@ -167,7 +167,7 @@ func TestStreamParity(t *testing.T) {
 
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	streamScene(src)
 	src.DetachSink()
@@ -200,7 +200,7 @@ func TestStreamParityAlpha(t *testing.T) {
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	dst.SetAlpha(true)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
@@ -244,7 +244,7 @@ func TestStreamParityApprox(t *testing.T) {
 	approxScene(cpu)
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	approxScene(src)
 	src.DetachSink()
@@ -275,24 +275,24 @@ func TestStreamParityApprox(t *testing.T) {
 func TestStreamCallbackOrder(t *testing.T) {
 	var events []string
 	r := NewRaster(64, 64)
-	r.AttachSink(&Sink{
-		BeginFrame: func(w, h int) { events = append(events, fmt.Sprintf("begin:%dx%d", w, h)) },
-		Scissor: func(x, y, w, h int) {
+	r.AttachSink(&FuncSink{
+		BeginFrameFunc: func(w, h int) { events = append(events, fmt.Sprintf("begin:%dx%d", w, h)) },
+		ScissorFunc: func(x, y, w, h int) {
 			events = append(events, fmt.Sprintf("scissor:%d,%d,%d,%d", x, y, w, h))
 		},
-		Triangles: func(co [][2]float32, col [][4]float32) {
+		TrianglesFunc: func(co [][2]float32, col [][4]float32) {
 			events = append(events, fmt.Sprintf("tris:%d", len(co)/3))
 		},
-		Lines: func(co [][2]float32, col [][4]float32) {
+		LinesFunc: func(co [][2]float32, col [][4]float32) {
 			events = append(events, fmt.Sprintf("lines:%d", len(co)))
 		},
-		Points: func(co [][2]float32, col [][4]float32, size float32) {
+		PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
 			events = append(events, fmt.Sprintf("points:%d", len(co)))
 		},
-		Text: func(x, y float32, text string, size float32, rgba [4]float32) {
+		TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
 			events = append(events, "text:"+text)
 		},
-		EndFrame: func() { events = append(events, "end") },
+		EndFrameFunc: func() { events = append(events, "end") },
 	})
 	require.True(t, r.SinkAttached())
 	r.BeginFrame(64, 64)
@@ -325,16 +325,16 @@ func TestStreamCallbackOrder(t *testing.T) {
 func TestStreamGeometryInventory(t *testing.T) {
 	var tris, lines, points, texts, scissor int
 	r := NewRaster(128, 128)
-	r.AttachSink(&Sink{
-		Scissor: func(x, y, w, h int) { scissor++ },
-		Triangles: func(co [][2]float32, col [][4]float32) {
+	r.AttachSink(&FuncSink{
+		ScissorFunc: func(x, y, w, h int) { scissor++ },
+		TrianglesFunc: func(co [][2]float32, col [][4]float32) {
 			tris += len(co) / 3
 		},
-		Lines: func(co [][2]float32, col [][4]float32) { lines += len(co) / 2 },
-		Points: func(co [][2]float32, col [][4]float32, size float32) {
+		LinesFunc: func(co [][2]float32, col [][4]float32) { lines += len(co) / 2 },
+		PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
 			points += len(co)
 		},
-		Text: func(x, y float32, s string, size float32, c [4]float32) { texts++ },
+		TextFunc: func(x, y float32, s string, size float32, c [4]float32) { texts++ },
 	})
 	r.BeginFrame(128, 128)
 	r.FillRect(1, 1, 20, 20, [4]float32{1, 1, 1, 1})
@@ -369,7 +369,7 @@ func TestStreamTextNoGlyphs(t *testing.T) {
 	const W, H = 80, 40
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	ss.NoText = true
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(W, H)
@@ -394,9 +394,9 @@ func TestStreamFontAndImageExtensions(t *testing.T) {
 	var gotAlpha float32
 	var gotFlagsImg int
 	r := NewRaster(64, 64)
-	r.AttachSink(&Sink{
-		Font: func(family string, flags int) { gotFont, gotFlags = family, flags },
-		Image: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	r.AttachSink(&FuncSink{
+		FontFunc: func(family string, flags int) { gotFont, gotFlags = family, flags },
+		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 			gotImage, gotAlpha, gotFlagsImg = img, alpha, flags
 		},
 	})
@@ -412,7 +412,7 @@ func TestStreamFontAndImageExtensions(t *testing.T) {
 	require.Equal(t, ImageNearest, gotFlagsImg)
 }
 
-func TestSoftwareSinkImageExact(t *testing.T) {
+func TestSoftwareBackendImageExact(t *testing.T) {
 	pm := &Pixmap{W: 4, H: 4, Format: PixmapARGB, PX: make([]uint32, 16)}
 	for i := range pm.PX {
 		pm.PX[i] = 0xFFFFFFFF
@@ -428,7 +428,7 @@ func TestSoftwareSinkImageExact(t *testing.T) {
 	draw(cpu)
 	src := NewRaster(80, 80)
 	dst := NewRaster(80, 80)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
@@ -456,7 +456,7 @@ func TestStreamWidgetBaseChecker(t *testing.T) {
 	draw(cpu)
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
@@ -472,13 +472,13 @@ func TestStreamWidgetBaseChecker(t *testing.T) {
 func TestStreamEmptyClipBlocksEmission(t *testing.T) {
 	var tris, lines, points, texts, images, scissor int
 	r := NewRaster(64, 64)
-	r.AttachSink(&Sink{
-		Scissor:   func(x, y, w, h int) { scissor++ },
-		Triangles: func(co [][2]float32, col [][4]float32) { tris++ },
-		Lines:     func(co [][2]float32, col [][4]float32) { lines++ },
-		Points:    func(co [][2]float32, col [][4]float32, size float32) { points++ },
-		Text:      func(x, y float32, s string, size float32, c [4]float32) { texts++ },
-		Image: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	r.AttachSink(&FuncSink{
+		ScissorFunc:   func(x, y, w, h int) { scissor++ },
+		TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ },
+		LinesFunc:     func(co [][2]float32, col [][4]float32) { lines++ },
+		PointsFunc:    func(co [][2]float32, col [][4]float32, size float32) { points++ },
+		TextFunc:      func(x, y float32, s string, size float32, c [4]float32) { texts++ },
+		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 			images++
 		},
 	})
@@ -510,12 +510,12 @@ func TestStreamMeshScissorSticks(t *testing.T) {
 	var events []string
 	cur := [4]int{}
 	r := NewRaster(64, 64)
-	r.AttachSink(&Sink{
-		Scissor: func(x, y, w, h int) {
+	r.AttachSink(&FuncSink{
+		ScissorFunc: func(x, y, w, h int) {
 			cur = [4]int{x, y, w, h}
 			events = append(events, fmt.Sprintf("scissor:%d,%d,%d,%d", x, y, w, h))
 		},
-		Triangles: func(co [][2]float32, col [][4]float32) {
+		TrianglesFunc: func(co [][2]float32, col [][4]float32) {
 			events = append(events, "tris")
 			if cur != [4]int{10, 10, 20, 20} {
 				events = append(events, fmt.Sprintf("WRONG:%v", cur))
@@ -542,7 +542,7 @@ func TestStreamMeshScissorSticks(t *testing.T) {
 func TestStreamImageTransparentFallback(t *testing.T) {
 	var tris int
 	r := NewRaster(32, 32)
-	r.AttachSink(&Sink{Triangles: func(co [][2]float32, col [][4]float32) { tris++ }})
+	r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ }})
 	r.BeginFrame(32, 32)
 	r.DrawImage(4, 4, 16, 16, &Pixmap{W: 2, H: 2, Format: PixmapARGB, PX: nil}, nil, 1, 0)
 	r.DrawImage(4, 4, 16, 16, &Pixmap{W: 2, H: 2, Format: PixmapARGB,
@@ -565,7 +565,7 @@ func TestStreamBoxShadowOpacityOnce(t *testing.T) {
 	shadow(cpu)
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	shadow(src)
 	src.DetachSink()
@@ -578,10 +578,10 @@ func TestStreamBoxShadowOpacityOnce(t *testing.T) {
 	require.Zero(t, gross)
 }
 
-func TestSoftwareSinkEndFrame(t *testing.T) {
+func TestSoftwareBackendEndFrame(t *testing.T) {
 	src := NewRaster(32, 24)
 	dst := NewRaster(32, 24)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(32, 24)
 	src.FillRect(2, 2, 10, 10, [4]float32{1, 0, 0, 1})
@@ -593,7 +593,7 @@ func TestSoftwareSinkEndFrame(t *testing.T) {
 func TestStreamDetachKeepsCPU(t *testing.T) {
 	r := NewRaster(20, 20)
 	r.BeginFrame(20, 20)
-	r.AttachSink(&Sink{})
+	r.AttachSink(&FuncSink{})
 	r.FillRect(0, 0, 10, 10, [4]float32{1, 0, 0, 1})
 	r.DetachSink()
 	r.FillRect(0, 0, 20, 20, [4]float32{0, 1, 0, 1}) // back on the CPU path
@@ -603,8 +603,8 @@ func TestStreamDetachKeepsCPU(t *testing.T) {
 func TestSinkDamageHonorsFullFrame(t *testing.T) {
 	dst := NewRaster(40, 30)
 	var regions int
-	ss := NewSoftwareSink(dst)
-	ss.Sink().EndFrame = func() { regions++ }
+	ss := NewSoftwareBackend(dst)
+	ss.Sink().(*FuncSink).EndFrameFunc = func() { regions++ }
 	src := NewRaster(40, 30)
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(40, 30)
@@ -620,7 +620,7 @@ func TestSinkDamageHonorsFullFrame(t *testing.T) {
 
 func TestSinkEmptyRegionReportsFullFrame(t *testing.T) {
 	dst := NewRaster(20, 10)
-	ss := NewSoftwareSink(dst)
+	ss := NewSoftwareBackend(dst)
 	src := NewRaster(20, 10)
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(20, 10)

@@ -6,7 +6,7 @@ package gpu
 
 // Presenter is a GPU consumer of the Sink stream. Frame boundaries are
 // Sink.BeginFrame and Sink.EndFrame, so a Presenter drives exactly like
-// SoftwareSink: attach Sink() to a Raster and render the frame.
+// SoftwareBackend: attach Sink() to a Raster and render the frame.
 //
 // Close releases the rendering context and turns every callback into a
 // no-op; the presenter must not be reused afterwards.
@@ -15,6 +15,6 @@ package gpu
 // builds. gpu/backends/webgl, gpu/backends/gl and gpu/backends/vulkan
 // implement it; they share gpu/backends/internal/frame.
 type Presenter interface {
-	Backend
+	Sink() Sink
 	Close()
 }

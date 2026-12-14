@@ -22,14 +22,14 @@ func (h *hostState) applyCursor(win *Window) {
 	win.mu.Lock()
 	c := kit.ClampI(win.cursor, 0, 12)
 	win.mu.Unlock()
+	if c == kit.CursorNone {
+		_ = h.pointer.SetCursor(h.pointerSerial, nil, 0, 0)
+		return
+	}
 	if h.ensureCursorShape() {
 		if err := h.cursorShapeDev.SetShape(h.pointerSerial, cursorShapeFor(c)); err != nil {
 			debugLog("cursor shape: %v", err)
 		}
-		return
-	}
-	if c == kit.CursorNone {
-		_ = h.pointer.SetCursor(h.pointerSerial, nil, 0, 0)
 		return
 	}
 	if !h.cursorThemeEnsure() {

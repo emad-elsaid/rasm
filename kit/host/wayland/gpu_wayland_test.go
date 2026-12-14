@@ -24,11 +24,16 @@ type fakeSource struct {
 	px     []uint32
 	err    error
 	closed bool
-	sink   gpu.Sink
+	sink   *gpu.FuncSink
 	reads  int
 }
 
-func (f *fakeSource) Sink() *gpu.Sink       { return &f.sink }
+func (f *fakeSource) Sink() gpu.Sink {
+	if f.sink == nil {
+		return nil
+	}
+	return f.sink
+}
 func (f *fakeSource) FrameSize() (int, int) { return f.fw, f.fh }
 func (f *fakeSource) Close()                { f.closed = true }
 func (f *fakeSource) ReadFrame(dst []uint32) error {

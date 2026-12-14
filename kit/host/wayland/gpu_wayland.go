@@ -51,7 +51,7 @@ func requestedRenderer() (string, error) {
 // gpuFrameSource is the readback surface of a presenter, so tests can stand
 // in for a live driver.
 type gpuFrameSource interface {
-	Sink() *gpu.Sink
+	Sink() gpu.Sink
 	FrameSize() (int, int)
 	ReadFrame(dst []uint32) error
 	Close()

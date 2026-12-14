@@ -23,7 +23,7 @@ const (
 // parityScene is the shared input: flat and gradient triangles, a point, a
 // line, a nearest-scaled pixmap and one fractional-position text run (the
 // software path rounds the pen, the GL path snaps to match).
-func parityScene(s *gpu.Sink) {
+func parityScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 
@@ -60,8 +60,6 @@ func TestHeadlessParity(t *testing.T) {
 	defer back.Close()
 	info := back.Info()
 	t.Logf("headless GL: %s", info)
-	require.True(t, back.Capabilities().Triangles)
-	require.True(t, back.Capabilities().Text, "the software glyph path is built in")
 
 	parityScene(back.Sink())
 	got := make([]uint32, parityW*parityH)
@@ -71,7 +69,7 @@ func TestHeadlessParity(t *testing.T) {
 	require.Equal(t, parityH, fh)
 
 	ref := gpu.NewRaster(parityW, parityH)
-	parityScene(gpu.NewSoftwareSink(ref).Sink())
+	parityScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	// Edges differ by design (coverage vs binary fill), so match interiors.
@@ -184,15 +182,14 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 
 // TestCapabilitiesHonoursNoText checks the honest text flag without needing
 // pixels; a context failure still skips like the parity test.
-func TestCapabilitiesHonoursNoText(t *testing.T) {
+func TestNoTextLeavesCallbackUnset(t *testing.T) {
 	back, err := NewWithConfig(Config{NoText: true})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
-	require.False(t, back.Capabilities().Text)
-	require.Nil(t, back.Sink().Text, "no text callback when text is off")
-	require.NotNil(t, back.Sink().BeginFrame)
+	require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
+	require.NotNil(t, back.Sink().(*gpu.FuncSink).BeginFrameFunc)
 }
 
 // frameDiff returns mean RGB diff and the count over 24 per channel.
@@ -248,7 +245,7 @@ func abs(v int) int {
 
 // meshTextureScene draws one nearest, one linear and one untextured mesh,
 // plus a clipped mesh, through the shared sink contract.
-func meshTextureScene(s *gpu.Sink, tex int) {
+func meshTextureScene(s gpu.Sink, tex int) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
 	v := []gpu.MeshVertex{
@@ -292,7 +289,7 @@ func TestMeshTextureParity(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	meshTextureScene(gpu.NewSoftwareSink(ref).Sink(), tex)
+	meshTextureScene(gpu.NewSoftwareBackend(ref).Sink(), tex)
 	want := ref.Pixels()
 
 	mean, bad := frameDiff(got, want)
@@ -310,7 +307,7 @@ func TestMeshTextureParity(t *testing.T) {
 
 // textAtlasScene draws several fractional-pen runs in the three styles so
 // the per-glyph atlas sees phases, synthetic bold and synthetic italic.
-func textAtlasScene(s *gpu.Sink) {
+func textAtlasScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 	white := [4]float32{1, 1, 1, 1}
@@ -333,7 +330,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
-	scene := func(s *gpu.Sink) {
+	scene := func(s gpu.Sink) {
 		s.BeginFrame(parityW, parityH)
 		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 		s.Font("", gpu.FontBold)
@@ -348,7 +345,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareSink(ref).Sink())
+	scene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	maxDiff, diff := 0, 0
@@ -386,7 +383,7 @@ func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
-	scene := func(s *gpu.Sink) {
+	scene := func(s gpu.Sink) {
 		s.BeginFrame(parityW, parityH)
 		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 		s.Font("", gpu.FontBold)
@@ -400,7 +397,7 @@ func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareSink(ref).Sink())
+	scene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	strict, strictMax := compareNonEdge(got, want)
@@ -427,7 +424,7 @@ func TestGlyphAtlasParity(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	textAtlasScene(gpu.NewSoftwareSink(ref).Sink())
+	textAtlasScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	mean, bad := frameDiff(got, want)
@@ -581,7 +578,7 @@ func TestTwoBackendsRebindContext(t *testing.T) {
 	}
 	defer b.Close()
 
-	clearTo := func(s *gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
+	clearTo := func(s gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
 	red, green := [4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1}
 
 	// b is current when a's frame ends: a must rebind before replaying.

@@ -87,8 +87,7 @@ type Backend struct {
 	canvasW     int
 	canvasH     int
 	maxTextures int
-	sink        *gpu.Sink
-	caps        gpu.Capabilities
+	sink        gpu.Sink
 	closed      bool
 }
 
@@ -305,33 +304,24 @@ func (b *Backend) initText() {
 // initSink wires the Sink callbacks. Image and Text are the presenter's
 // own; the builder owns the rest, including Font.
 func (b *Backend) initSink() {
-	s := b.batch.Sink()
-	s.BeginFrame = b.beginFrame
-	s.EndFrame = b.endFrame
-	s.Image = b.drawImage
-	s.Mesh = b.drawMesh
+	s := b.batch.Sink().(*gpu.FuncSink)
+	s.BeginFrameFunc = b.beginFrame
+	s.EndFrameFunc = b.endFrame
+	s.ImageFunc = b.drawImage
+	s.MeshFunc = b.drawMesh
 	if b.textCtx.Truthy() {
-		s.MeasureText = b.measureText
-		s.Text = b.drawText
+		s.MeasureTextFunc = b.measureText
+		s.TextFunc = b.drawText
 	}
 	b.sink = s
-	b.caps = frame.Capabilities(b.textCtx.Truthy())
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() *gpu.Sink {
+func (b *Backend) Sink() gpu.Sink {
 	if b.sink == nil {
 		b.initSink()
 	}
 	return b.sink
-}
-
-// Capabilities reports the callbacks this backend consumes.
-func (b *Backend) Capabilities() gpu.Capabilities {
-	if b.sink == nil {
-		b.initSink()
-	}
-	return b.caps
 }
 
 // Canvas returns the canvas element, as a js.Value.
@@ -342,8 +332,6 @@ func (b *Backend) GL() js.Value { return b.gl }
 
 // WebGL2 reports whether the context is WebGL2 (else WebGL1).
 func (b *Backend) WebGL2() bool { return b.webgl2 }
-
-var _ gpu.Backend = (*Backend)(nil)
 
 func buildProgram(gl js.Value) (js.Value, error) {
 	vs, err := compileShader(gl, glVertexShader, frame.VertexShaderES)
@@ -711,7 +699,7 @@ func (b *Backend) Close() {
 	b.images = nil
 	b.meshes = nil
 	b.texts = nil
-	b.sink = &gpu.Sink{}
+	b.sink = &gpu.FuncSink{}
 }
 
 var _ gpu.Presenter = (*Backend)(nil)

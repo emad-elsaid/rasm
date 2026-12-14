@@ -11,33 +11,98 @@
 
 package gpu
 
-// Sink receives the toolkit's immediate-mode primitives. It is the
-// single integration point that makes BUI renderable with any
-// technology: a QPainter backend, an SVG recorder, a terminal grid.
-// Nil fields are optional and skipped, as C's NULL callbacks.
-// The user pointer became closure captures.
-// Font is a Go extension: the raster's SetFont state, so a host that
-// renders text can use the same face and style. Upstream's sink carries
-// no font because its hosts own text rendering outright. Image is the
-// same kind of extension: a full pixmap draw for hosts that upload
-// textures; without it the stream emits the quad's average color.
-type Sink struct {
-	BeginFrame func(viewportW, viewportH int)
-	Scissor    func(x, y, w, h int)                  // w/h <= 0 removes the clip
-	ClearRect  func(x, y, w, h int, rgba [4]float32) // the C's GPU_clear
-	Triangles  func(coords [][2]float32, colors [][4]float32)
-	Lines      func(coords [][2]float32, colors [][4]float32) // count endpoints
-	Points     func(coords [][2]float32, colors [][4]float32, size float32)
-	Font       func(family string, flags int)
-	// MeasureText keeps host layout aligned with its text renderer.
-	MeasureText func(family string, flags int, size float32, text string) (float32, bool)
-	Image       func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
-	Text        func(x, y float32, text string, size float32, rgba [4]float32)
-	// Mesh draws indexed triangles with per-vertex UVs and colors, sampling
-	// the gpu texture tex (0 draws vertex colors only); flags carry
-	// MeshNearest. Positions are translated by ox, oy; the scissor is
-	// already set. This is a Go extension like Image: upstream's sink has
-	// no mesh because its hosts own geometry.
-	Mesh     func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrame func()
+// Sink receives the toolkit's immediate-mode primitives.
+type Sink interface {
+	BeginFrame(viewportW, viewportH int)
+	Scissor(x, y, w, h int)
+	ClearRect(x, y, w, h int, rgba [4]float32)
+	Triangles(coords [][2]float32, colors [][4]float32)
+	Lines(coords [][2]float32, colors [][4]float32)
+	Points(coords [][2]float32, colors [][4]float32, size float32)
+	Font(family string, flags int)
+	MeasureText(family string, flags int, size float32, text string) (float32, bool)
+	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	Text(x, y float32, text string, size float32, rgba [4]float32)
+	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	EndFrame()
 }
+
+// FuncSink adapts callbacks to Sink, using no-ops for unsupported operations.
+type FuncSink struct {
+	BeginFrameFunc  func(viewportW, viewportH int)
+	ScissorFunc     func(x, y, w, h int)
+	ClearRectFunc   func(x, y, w, h int, rgba [4]float32)
+	TrianglesFunc   func(coords [][2]float32, colors [][4]float32)
+	LinesFunc       func(coords [][2]float32, colors [][4]float32)
+	PointsFunc      func(coords [][2]float32, colors [][4]float32, size float32)
+	FontFunc        func(family string, flags int)
+	MeasureTextFunc func(family string, flags int, size float32, text string) (float32, bool)
+	ImageFunc       func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	TextFunc        func(x, y float32, text string, size float32, rgba [4]float32)
+	MeshFunc        func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	EndFrameFunc    func()
+}
+
+func (s *FuncSink) BeginFrame(w, h int) {
+	if s != nil && s.BeginFrameFunc != nil {
+		s.BeginFrameFunc(w, h)
+	}
+}
+func (s *FuncSink) Scissor(x, y, w, h int) {
+	if s != nil && s.ScissorFunc != nil {
+		s.ScissorFunc(x, y, w, h)
+	}
+}
+func (s *FuncSink) ClearRect(x, y, w, h int, c [4]float32) {
+	if s != nil && s.ClearRectFunc != nil {
+		s.ClearRectFunc(x, y, w, h, c)
+	}
+}
+func (s *FuncSink) Triangles(v [][2]float32, c [][4]float32) {
+	if s != nil && s.TrianglesFunc != nil {
+		s.TrianglesFunc(v, c)
+	}
+}
+func (s *FuncSink) Lines(v [][2]float32, c [][4]float32) {
+	if s != nil && s.LinesFunc != nil {
+		s.LinesFunc(v, c)
+	}
+}
+func (s *FuncSink) Points(v [][2]float32, c [][4]float32, size float32) {
+	if s != nil && s.PointsFunc != nil {
+		s.PointsFunc(v, c, size)
+	}
+}
+func (s *FuncSink) Font(f string, flags int) {
+	if s != nil && s.FontFunc != nil {
+		s.FontFunc(f, flags)
+	}
+}
+func (s *FuncSink) MeasureText(f string, flags int, size float32, text string) (float32, bool) {
+	if s == nil || s.MeasureTextFunc == nil {
+		return 0, false
+	}
+	return s.MeasureTextFunc(f, flags, size, text)
+}
+func (s *FuncSink) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	if s != nil && s.ImageFunc != nil {
+		s.ImageFunc(x, y, w, h, img, src, alpha, flags)
+	}
+}
+func (s *FuncSink) Text(x, y float32, text string, size float32, c [4]float32) {
+	if s != nil && s.TextFunc != nil {
+		s.TextFunc(x, y, text, size, c)
+	}
+}
+func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex, flags int, ox, oy float32) {
+	if s != nil && s.MeshFunc != nil {
+		s.MeshFunc(v, i, tex, flags, ox, oy)
+	}
+}
+func (s *FuncSink) EndFrame() {
+	if s != nil && s.EndFrameFunc != nil {
+		s.EndFrameFunc()
+	}
+}
+
+var _ Sink = (*FuncSink)(nil)

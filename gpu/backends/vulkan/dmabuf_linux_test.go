@@ -42,7 +42,7 @@ func hasMod(f DmabufFormat, m uint64) bool {
 	return false
 }
 
-func readbackScene(t *testing.T, b *Backend, scene func(*gpu.Sink)) []uint32 {
+func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
 	t.Helper()
 	require.NoError(t, b.UseDmabufImage(-1))
 	scene(b.Sink())
@@ -246,7 +246,7 @@ func TestDmabufLifetime(t *testing.T) {
 	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on free")
 }
 
-func bigScene(s *gpu.Sink) {
+func bigScene(s gpu.Sink) {
 	s.BeginFrame(1920, 1080)
 	s.ClearRect(0, 0, 1920, 1080, [4]float32{0.1, 0.1, 0.1, 1})
 	c := [4]float32{0.2, 0.5, 0.9, 1}

@@ -88,7 +88,7 @@ existing ones. Overriding a class globally is retired.
 |---|---|---|
 | Widget | a `*kit.Class` literal with optional callbacks | a package with `New<Name>()` |
 | Host | `kit.HostWindow` (or `kit.Surface`) | `ui.AppOpts.NewWindow` or direct construction |
-| Renderer/backend | `gpu.Backend`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
+| Renderer/backend | `gpu.Sink`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
 
 Widgets live under `kit/widgets/*`; hosts under `kit/host/*`; renderers under
 `gpu/backends/*`. An app selects its host constructor, and a
@@ -116,10 +116,9 @@ instead of duplicating the field mapping.
 
 ## Render and surface seams
 
-`gpu.Backend` is the renderer contract: `Sink() *gpu.Sink` plus
-`Capabilities()`. `gpu.SoftwareSink` and `gpu/backends/recording.Recorder`
-implement it. Text and images travel through the same Sink callbacks, so a
-backend advertises them in `Capabilities`.
+`gpu.Sink` is the renderer contract. `gpu.SoftwareSink` and
+`gpu/backends/recording.Recorder` provide sinks; optional operations are
+implemented through `gpu.FuncSink` callbacks.
 
 `kit.Surface` is the presentation contract; `kit.NewHeadlessSurface` and the
 platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement

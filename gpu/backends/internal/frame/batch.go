@@ -60,7 +60,7 @@ type Builder struct {
 	clipped bool
 	family  string
 	flags   int
-	sink    gpu.Sink
+	sink    *gpu.FuncSink
 }
 
 // Begin starts a frame of w x h pixels and resets the clip.
@@ -300,19 +300,19 @@ func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
 // Sink returns the callbacks to install with gpu.Raster.AttachSink. Image
 // and Text stay nil: a presenter that can draw them owns those two
 // callbacks, and the stream keeps its documented fallbacks otherwise.
-func (b *Builder) Sink() *gpu.Sink {
-	if b.sink.BeginFrame == nil {
-		b.sink = gpu.Sink{
-			BeginFrame: b.Begin,
-			Scissor:    b.Scissor,
-			ClearRect:  b.Clear,
-			Triangles:  b.Triangles,
-			Lines:      b.Lines,
-			Points:     b.Points,
-			Font:       b.SetFont,
+func (b *Builder) Sink() gpu.Sink {
+	if b.sink == nil || b.sink.BeginFrameFunc == nil {
+		b.sink = &gpu.FuncSink{
+			BeginFrameFunc: b.Begin,
+			ScissorFunc:    b.Scissor,
+			ClearRectFunc:  b.Clear,
+			TrianglesFunc:  b.Triangles,
+			LinesFunc:      b.Lines,
+			PointsFunc:     b.Points,
+			FontFunc:       b.SetFont,
 		}
 	}
-	return &b.sink
+	return b.sink
 }
 
 // premul converts straight RGBA to premultiplied and clamps to 0..1.
@@ -406,10 +406,4 @@ func PixmapRGBA(img *gpu.Pixmap) []byte {
 		out[4*i+3] = byte(v >> 24)
 	}
 	return out
-}
-
-// Capabilities is what the presenter consumes; text depends on the host
-// text path, everything else is unconditional.
-func Capabilities(text bool) gpu.Capabilities {
-	return gpu.Capabilities{Text: text, Images: true, Lines: true, Points: true, Triangles: true}
 }

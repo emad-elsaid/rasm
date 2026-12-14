@@ -330,7 +330,7 @@ func inkBounds(img *image.Gray) (x0, y0, x1, y1 int, ok bool) {
 func (r *Raster) SetFont(family string, flags int) {
 	r.fontFamily = family
 	r.fontFlags = flags
-	if r.sink != nil && r.sink.Font != nil {
+	if r.sink != nil {
 		r.sink.Font(family, flags)
 	}
 }
@@ -416,6 +416,9 @@ func (r *Raster) MeasureText(family string, flags int, size float32, text string
 // MeasureTextFunc returns the backend metric callback, if one is attached.
 func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, bool) {
 	if r == nil || r.sink == nil {
+		return nil
+	}
+	if s := sinkFunc(r.sink); s != nil && s.MeasureTextFunc == nil {
 		return nil
 	}
 	return r.sink.MeasureText

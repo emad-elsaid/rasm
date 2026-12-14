@@ -12,7 +12,7 @@ import "github.com/emad-elsaid/bui-go/gpu"
 
 // Backend is the native GL presenter; unavailable on this platform.
 type Backend struct {
-	sink gpu.Sink
+	sink *gpu.FuncSink
 }
 
 // Available is always false outside Linux.
@@ -25,10 +25,12 @@ func New() (*Backend, error) { return nil, ErrUnsupported }
 func NewWithConfig(cfg Config) (*Backend, error) { return nil, ErrUnsupported }
 
 // Sink returns the empty callback set of a backend that cannot draw.
-func (b *Backend) Sink() *gpu.Sink { return &b.sink }
-
-// Capabilities reports no support outside Linux.
-func (b *Backend) Capabilities() gpu.Capabilities { return gpu.Capabilities{} }
+func (b *Backend) Sink() gpu.Sink {
+	if b.sink == nil {
+		return nil
+	}
+	return b.sink
+}
 
 // Info returns an empty context description.
 func (b *Backend) Info() Info { return Info{} }
@@ -62,5 +64,4 @@ func (b *Backend) FrameSize() (int, int) { return 0, 0 }
 // Close is a no-op.
 func (b *Backend) Close() {}
 
-var _ gpu.Backend = (*Backend)(nil)
 var _ gpu.Presenter = (*Backend)(nil)

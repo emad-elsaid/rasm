@@ -47,7 +47,7 @@ func TestMeasureText(t *testing.T) {
 func TestRasterMeasureTextUsesSink(t *testing.T) {
 	r := NewRaster(1, 1)
 	calls := 0
-	r.AttachSink(&Sink{MeasureText: func(family string, flags int, size float32, text string) (float32, bool) {
+	r.AttachSink(&FuncSink{MeasureTextFunc: func(family string, flags int, size float32, text string) (float32, bool) {
 		calls++
 		require.Equal(t, "browser-font", family)
 		require.Equal(t, FontBold, flags)

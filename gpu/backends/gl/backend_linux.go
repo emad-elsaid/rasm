@@ -54,8 +54,7 @@ type Backend struct {
 	atlasSize  int
 
 	maxTextures int
-	sink        gpu.Sink
-	caps        gpu.Capabilities
+	sink        *gpu.FuncSink
 	closed      bool
 	locked      bool
 
@@ -164,36 +163,30 @@ func (b *Backend) init() error {
 // initSink wires the Sink callbacks. The frame builder owns the untextured
 // primitives; Image and Text are the presenter's.
 func (b *Backend) initSink() {
-	b.sink = gpu.Sink{
-		BeginFrame: b.beginFrame,
-		Scissor:    b.batch.Scissor,
-		ClearRect:  b.batch.Clear,
-		Triangles:  b.batch.Triangles,
-		Lines:      b.batch.Lines,
-		Points:     b.batch.Points,
-		Font:       b.batch.SetFont,
-		Image:      b.drawImage,
-		Mesh:       b.drawMesh,
-		EndFrame:   b.endFrame,
+	b.sink = &gpu.FuncSink{
+		BeginFrameFunc: b.beginFrame,
+		ScissorFunc:    b.batch.Scissor,
+		ClearRectFunc:  b.batch.Clear,
+		TrianglesFunc:  b.batch.Triangles,
+		LinesFunc:      b.batch.Lines,
+		PointsFunc:     b.batch.Points,
+		FontFunc:       b.batch.SetFont,
+		ImageFunc:      b.drawImage,
+		MeshFunc:       b.drawMesh,
+		EndFrameFunc:   b.endFrame,
 	}
 	if b.textAvail {
-		b.sink.Text = b.drawText
+		b.sink.TextFunc = b.drawText
 		size := b.atlasSize
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
 		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
 	}
-	b.caps = gpu.Capabilities{
-		Text: b.textAvail, Images: true, Lines: true, Points: true, Triangles: true,
-	}
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() *gpu.Sink { return &b.sink }
-
-// Capabilities reports the callbacks this backend consumes.
-func (b *Backend) Capabilities() gpu.Capabilities { return b.caps }
+func (b *Backend) Sink() gpu.Sink { return b.sink }
 
 // FrameSize returns the offscreen target size of the last frame.
 func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
@@ -337,7 +330,6 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	return nil
 }
 
-var _ gpu.Backend = (*Backend)(nil)
 var _ gpu.Presenter = (*Backend)(nil)
 
 // beginFrame sizes the target, binds it and starts a frame builder.
@@ -591,5 +583,5 @@ func (b *Backend) dispose() {
 	b.images = nil
 	b.meshes = nil
 	b.texts = nil
-	b.sink = gpu.Sink{}
+	b.sink = &gpu.FuncSink{}
 }

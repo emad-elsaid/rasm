@@ -28,7 +28,7 @@ const (
 
 // parityScene is the shared input: flat and gradient triangles, a point, a
 // line and two nearest-scaled pixmaps.
-func parityScene(s *gpu.Sink) {
+func parityScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 
@@ -65,10 +65,6 @@ func TestHeadlessParity(t *testing.T) {
 	}
 	defer back.Close()
 	t.Logf("headless Vulkan: %s", back.Info())
-	require.True(t, back.Capabilities().Triangles)
-	require.True(t, back.Capabilities().Lines)
-	require.True(t, back.Capabilities().Points)
-	require.True(t, back.Capabilities().Text, "the software glyph atlas is built in")
 	require.NotNil(t, back.Sink().Text)
 
 	parityScene(back.Sink())
@@ -79,7 +75,7 @@ func TestHeadlessParity(t *testing.T) {
 	require.Equal(t, parityH, fh)
 
 	ref := gpu.NewRaster(parityW, parityH)
-	parityScene(gpu.NewSoftwareSink(ref).Sink())
+	parityScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	// Vulkan renders without MSAA, so edges are hard; compare interiors.
@@ -134,16 +130,14 @@ func TestHeadlessParity(t *testing.T) {
 	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
 }
 
-// TestNoTextCapability checks the honest text flag and that a frame without
-// an atlas still presents; a device failure skips like the parity test.
-func TestNoTextCapability(t *testing.T) {
+// TestNoTextLeavesCallbackUnset checks that a frame without an atlas presents.
+func TestNoTextLeavesCallbackUnset(t *testing.T) {
 	back, err := NewWithConfig(Config{NoText: true})
 	if err != nil {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
-	require.False(t, back.Capabilities().Text)
-	require.Nil(t, back.Sink().Text, "no text callback when text is off")
+	require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
 
 	s := back.Sink()
 	s.BeginFrame(16, 16)
@@ -468,7 +462,7 @@ func abs(v int) int {
 
 // meshTextureScene draws one nearest, one linear, one untextured and one
 // scissored mesh through the shared sink contract.
-func meshTextureScene(s *gpu.Sink, tex int) {
+func meshTextureScene(s gpu.Sink, tex int) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
 	v := []gpu.MeshVertex{
@@ -511,7 +505,7 @@ func TestMeshTextureParity(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	meshTextureScene(gpu.NewSoftwareSink(ref).Sink(), tex)
+	meshTextureScene(gpu.NewSoftwareBackend(ref).Sink(), tex)
 	want := ref.Pixels()
 
 	mean, bad := frameDiff(got, want)
@@ -564,7 +558,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 
 // textAtlasScene draws fractional-pen runs in three styles so the
 // per-glyph atlas sees phases, synthetic bold and synthetic italic.
-func textAtlasScene(s *gpu.Sink) {
+func textAtlasScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 	white := [4]float32{1, 1, 1, 1}
@@ -587,7 +581,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
-	scene := func(s *gpu.Sink) {
+	scene := func(s gpu.Sink) {
 		s.BeginFrame(parityW, parityH)
 		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 		s.Font("", gpu.FontBold)
@@ -602,7 +596,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareSink(ref).Sink())
+	scene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	maxDiff, diff := 0, 0
@@ -640,7 +634,7 @@ func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
-	scene := func(s *gpu.Sink) {
+	scene := func(s gpu.Sink) {
 		s.BeginFrame(parityW, parityH)
 		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 		s.Font("", gpu.FontBold)
@@ -654,7 +648,7 @@ func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareSink(ref).Sink())
+	scene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	strict, strictMax := compareNonEdge(got, want)
@@ -681,7 +675,7 @@ func TestGlyphAtlasParity(t *testing.T) {
 	require.NoError(t, back.ReadFrame(got))
 
 	ref := gpu.NewRaster(parityW, parityH)
-	textAtlasScene(gpu.NewSoftwareSink(ref).Sink())
+	textAtlasScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	mean, bad := frameDiff(got, want)
@@ -756,7 +750,7 @@ func TestCompactTexturesSkipsNegativeAtlasSlot(t *testing.T) {
 	require.Equal(t, 0, b.atlasPages[1].slot, "a live page follows its texture remap")
 }
 
-func alphaScene(s *gpu.Sink) {
+func alphaScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{})
 	half := [4]float32{0.5, 0, 0, 0.5}
@@ -784,7 +778,7 @@ func TestHeadlessAlphaParity(t *testing.T) {
 
 	ref := gpu.NewRaster(parityW, parityH)
 	ref.SetAlpha(true)
-	alphaScene(gpu.NewSoftwareSink(ref).Sink())
+	alphaScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
 	worst, bad, clear := 0, 0, 0

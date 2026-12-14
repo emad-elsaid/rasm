@@ -114,8 +114,7 @@ type Backend struct {
 	atlasSize  int
 
 	batch frame.Builder
-	sink  gpu.Sink
-	caps  gpu.Capabilities
+	sink  *gpu.FuncSink
 
 	fw, fh int
 	closed bool
@@ -238,36 +237,30 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 // initSink wires the Sink callbacks. Text is the software glyph atlas
 // uploaded as a texture, exactly as the GL backend does it.
 func (b *Backend) initSink() {
-	b.sink = gpu.Sink{
-		BeginFrame: b.beginFrame,
-		Scissor:    b.batch.Scissor,
-		ClearRect:  b.batch.Clear,
-		Triangles:  b.batch.Triangles,
-		Lines:      b.batch.Lines,
-		Points:     b.batch.Points,
-		Font:       b.batch.SetFont,
-		Image:      b.drawImage,
-		Mesh:       b.drawMesh,
-		EndFrame:   b.endFrame,
+	b.sink = &gpu.FuncSink{
+		BeginFrameFunc: b.beginFrame,
+		ScissorFunc:    b.batch.Scissor,
+		ClearRectFunc:  b.batch.Clear,
+		TrianglesFunc:  b.batch.Triangles,
+		LinesFunc:      b.batch.Lines,
+		PointsFunc:     b.batch.Points,
+		FontFunc:       b.batch.SetFont,
+		ImageFunc:      b.drawImage,
+		MeshFunc:       b.drawMesh,
+		EndFrameFunc:   b.endFrame,
 	}
 	if b.textAvail {
-		b.sink.Text = b.drawText
+		b.sink.TextFunc = b.drawText
 		size := b.atlasSize
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
 		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
 	}
-	b.caps = gpu.Capabilities{
-		Text: b.textAvail, Images: true, Lines: true, Points: true, Triangles: true,
-	}
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() *gpu.Sink { return &b.sink }
-
-// Capabilities reports the callbacks this backend consumes.
-func (b *Backend) Capabilities() gpu.Capabilities { return b.caps }
+func (b *Backend) Sink() gpu.Sink { return b.sink }
 
 // Info returns the device identity of the live instance.
 func (b *Backend) Info() Info { return b.info }
@@ -275,7 +268,6 @@ func (b *Backend) Info() Info { return b.info }
 // FrameSize returns the offscreen target size of the last frame.
 func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
 
-var _ gpu.Backend = (*Backend)(nil)
 var _ gpu.Presenter = (*Backend)(nil)
 
 // Close releases every Vulkan object and turns the Sink into a no-op.
@@ -302,7 +294,7 @@ func (b *Backend) dispose() {
 	b.images = nil
 	b.meshes = nil
 	b.texts = nil
-	b.sink = gpu.Sink{}
+	b.sink = &gpu.FuncSink{}
 }
 
 // bytesToString trims a fixed C string buffer.

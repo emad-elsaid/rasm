@@ -1,13 +1,13 @@
 // Package webgl is a GPU presenter: it consumes the gpu.Sink primitive
 // stream and draws it with WebGL in the browser. It is the Phase F backend
-// behind gpu.Backend, the real replacement for the recording seam.
+// behind the presenter interface, the real replacement for the recording seam.
 //
 // Build it for the browser:
 //
 //	GOOS=js GOARCH=wasm go build ./gpu/backends/webgl
 //
 // On every other platform the package still compiles, but New and
-// NewWithConfig return ErrUnsupported and Capabilities is empty.
+// NewWithConfig return ErrUnsupported.
 //
 // # Usage
 //
@@ -48,10 +48,9 @@
 //	Text        per-string Canvas2D texture, see the limitation below
 //	EndFrame    one buffer upload, then the batched draw ranges
 //
-// Capabilities reports Text only when the text fallback could be created
+// TextFunc is installed only when the text fallback can be created
 // (document/OffscreenCanvas plus a 2D context, and not Config.NoText). If
-// it is unavailable the Text callback stays nil, so the stream skips text
-// instead of silently drawing nothing.
+// it is unavailable, text calls are no-ops.
 //
 // # Text limitation
 //

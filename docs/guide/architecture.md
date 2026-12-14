@@ -224,8 +224,8 @@ their `RendererCandidates` and plans; `kit` does not.
 
 ## Renderer seam
 
-`gpu.Sink` is the primitive stream. `gpu.Backend` is `Sink()` plus
-`Capabilities()`; `gpu.Presenter` adds `Close()`. `gpu.Raster.AttachSink`
+`gpu.Sink` is the primitive stream. `gpu.Presenter` provides `Sink()` and
+`Close()`. `gpu.Raster.AttachSink`
 switches a raster from pixels to stream emission, and `DetachSink` switches it
 back.
 
@@ -294,10 +294,8 @@ See [Hosts](/guide/hosts).
 
 1. Consume `gpu.Sink` in a new package under `gpu/backends/<name>`. Do not
    change `gpu.Raster`.
-2. Implement `gpu.Backend` (`Sink`, `Capabilities`) and, if it owns a context,
-   `gpu.Presenter` (`Close`).
-3. Report only the primitives you actually consume; leave unsupported
-   callbacks nil and set the corresponding `Capabilities` field false.
+2. Implement `gpu.Presenter` (`Sink`, `Close`) if it owns a context.
+3. Use `gpu.FuncSink` and leave unsupported callbacks nil.
 4. Compare against `gpu.SoftwareSink` and the software raster in a headless
    parity test. Software remains the pixel reference.
 5. If it presents into a window, add a `selection.RendererOption` from its

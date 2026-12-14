@@ -51,7 +51,7 @@ type Raster struct {
 
 	// stream mode: when non-nil, drawing operations emit geometry to the
 	// sink instead of pixels, the GPU backend seam (gpu/stream.go).
-	sink          *Sink
+	sink          Sink
 	sinkClip      [4]int
 	sinkClipValid bool
 }
@@ -213,9 +213,7 @@ func (r *Raster) BeginFrame(width, height int) {
 	r.resetClip()
 	if r.sink != nil {
 		r.sinkClipValid = false
-		if r.sink.BeginFrame != nil {
-			r.sink.BeginFrame(r.w, r.h)
-		}
+		r.sink.BeginFrame(r.w, r.h)
 	}
 }
 
@@ -287,11 +285,9 @@ func (r *Raster) Alpha() bool { return r.alpha != 0 }
 // forwards it through the sink's optional ClearRect extension.
 func (r *Raster) Clear(x, y, w, h int) {
 	if r.sink != nil {
-		if r.sink.ClearRect != nil {
-			x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
-			if ok {
-				r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
-			}
+		x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
+		if ok {
+			r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
 		}
 		return
 	}

@@ -35,7 +35,7 @@ type Config struct {
 	// a full-frame stream needs; set it only for partial-update streams.
 	PreserveDrawingBuffer bool
 
-	// NoText disables the Canvas2D text fallback, so Capabilities.Text is
+	// NoText disables the Canvas2D text fallback, so the text path is
 	// false and the Text callback stays nil.
 	NoText bool
 

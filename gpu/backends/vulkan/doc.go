@@ -16,8 +16,7 @@
 // presizes the mapped vertex buffer (1 MiB default). Text uses the same
 // software glyph atlas as the GL backend: gpu.PrepareText lays out the run,
 // its coverage mask is uploaded as a premultiplied texture and drawn as a
-// snapped textured quad. Capabilities.Text reports whether that path is
-// available (Config.NoText disables it).
+// snapped textured quad. Config.NoText disables the text path.
 //
 // Config.Validation enables VK_LAYER_KHRONOS_validation when the loader has
 // it and prints warnings/errors through VK_EXT_debug_utils; without the layer

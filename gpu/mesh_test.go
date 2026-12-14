@@ -228,7 +228,7 @@ func TestTextureData(t *testing.T) {
 }
 
 // meshSinkScene renders the same textured and untextured meshes directly
-// and through a SoftwareSink.
+// and through a SoftwareBackend.
 func meshSinkScene(r *Raster, tex int) {
 	r.BeginFrame(64, 64)
 	r.FillRect(0, 0, 64, 64, [4]float32{0.05, 0.1, 0.15, 1})
@@ -262,7 +262,7 @@ func TestMeshSinkTextureParity(t *testing.T) {
 	meshSinkScene(direct, tex)
 
 	viaSink := NewRaster(64, 64)
-	ss := NewSoftwareSink(viaSink)
+	ss := NewSoftwareBackend(viaSink)
 	src := NewRaster(64, 64)
 	src.AttachSink(ss.Sink())
 	meshSinkScene(src, tex)
@@ -305,7 +305,7 @@ func TestMeshSinkScissor(t *testing.T) {
 	}
 	draw(direct)
 	src := NewRaster(40, 40)
-	src.AttachSink(NewSoftwareSink(viaSink).Sink())
+	src.AttachSink(NewSoftwareBackend(viaSink).Sink())
 	draw(src)
 	src.DetachSink()
 	require.Equal(t, direct.Pixels(), viaSink.Pixels())

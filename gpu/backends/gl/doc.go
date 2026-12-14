@@ -87,10 +87,9 @@
 // re-upload skips the quad and is kept for diagnosis instead of drawing the
 // previous contents.
 //
-// Capabilities reports all five primitives. Text is the software text
+// The backend supports all five primitives. Text is the software text
 // engine's coverage mask, so its shape, advance and placement match the CPU
-// raster; Config.NoText turns that path off and reports Text=false rather
-// than claiming support it does not have.
+// raster; Config.NoText turns that path off and leaves TextFunc nil.
 //
 // # Differences from the software raster
 //

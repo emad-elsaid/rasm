@@ -27,7 +27,6 @@ const (
 	shapeNESWResize cursorShape = 28
 	shapeNWSEResize cursorShape = 29
 	shapeAllScroll  cursorShape = 32
-	shapeHidden     cursorShape = 35
 )
 
 // cursorShapes is cursor_shape_from_kit.
@@ -39,7 +38,6 @@ var cursorShapes = map[int]cursorShape{
 	kit.CursorCrosshair:  shapeCrosshair,
 	kit.CursorHand:       shapePointer,
 	kit.CursorMove:       shapeMove,
-	kit.CursorNone:       shapeHidden,
 	kit.CursorNESW:       shapeNESWResize,
 	kit.CursorNWSE:       shapeNWSEResize,
 	kit.CursorNotAllowed: shapeNotAllowed,

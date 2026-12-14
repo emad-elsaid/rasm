@@ -1,7 +1,7 @@
 // The GPU stream seam: a Sink attached to a Raster turns drawing
 // operations into primitive lists instead of pixels. Ports the r->gpu
 // branches of upstream gpu_raster.c to the gpu_null.c sink lists; a real
-// GL/Vulkan presenter stays host-side. SoftwareSink consumes the stream
+// GL/Vulkan presenter stays host-side. SoftwareBackend consumes the stream
 // into a Raster for pixel parity.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -17,10 +17,15 @@ import (
 // vec2 is a screen-space position.
 type vec2 = [2]float32
 
-func (r *Raster) AttachSink(s *Sink) {
+func sinkFunc(s Sink) *FuncSink {
+	f, _ := s.(*FuncSink)
+	return f
+}
+
+func (r *Raster) AttachSink(s Sink) {
 	r.sink = s
 	r.sinkClipValid = false
-	if s != nil && s.Font != nil {
+	if s != nil {
 		s.Font(r.fontFamily, r.fontFlags)
 	}
 }
@@ -35,7 +40,7 @@ func (r *Raster) clipEmpty() bool { return r.cx0 >= r.cx1 || r.cy0 >= r.cy1 }
 
 // endSinkFrame closes the frame the sink saw begun in BeginFrame.
 func (r *Raster) endSinkFrame() {
-	if r.sink != nil && r.sink.EndFrame != nil {
+	if r.sink != nil {
 		r.sink.EndFrame()
 	}
 }
@@ -54,9 +59,7 @@ func (r *Raster) emitClip() {
 		return
 	}
 	r.sinkClip, r.sinkClipValid = c, true
-	if r.sink.Scissor != nil {
-		r.sink.Scissor(c[0], c[1], c[2], c[3])
-	}
+	r.sink.Scissor(c[0], c[1], c[2], c[3])
 }
 
 func (r *Raster) setSinkScissor(x0, y0, x1, y1 int) {
@@ -65,13 +68,11 @@ func (r *Raster) setSinkScissor(x0, y0, x1, y1 int) {
 	}
 	c := [4]int{x0, y0, x1 - x0, y1 - y0}
 	r.sinkClip, r.sinkClipValid = c, true
-	if r.sink.Scissor != nil {
-		r.sink.Scissor(c[0], c[1], c[2], c[3])
-	}
+	r.sink.Scissor(c[0], c[1], c[2], c[3])
 }
 
 func (r *Raster) sinkTris(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || r.sink.Triangles == nil || len(co) < 3 || r.clipEmpty() {
+	if r.sink == nil || len(co) < 3 || r.clipEmpty() {
 		return
 	}
 	r.emitClip()
@@ -81,7 +82,7 @@ func (r *Raster) sinkTris(co [][2]float32, col [][4]float32) {
 // sinkTrisRaw emits without touching the scissor: callers set it themselves
 // (the per-mesh box, which must not be replaced by the raster clip).
 func (r *Raster) sinkTrisRaw(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || r.sink.Triangles == nil || len(co) < 3 {
+	if r.sink == nil || len(co) < 3 {
 		return
 	}
 	r.sink.Triangles(co, col)
@@ -367,10 +368,8 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	}
 	if width <= 1 {
 		r.emitClip()
-		if r.sink.Lines != nil {
-			r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
-				[][4]float32{rgba, rgba})
-		}
+		r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
+			[][4]float32{rgba, rgba})
 		return
 	}
 	segs := clampi(int(math.Ceil(float64(hw)*24)), 16, 256)
@@ -703,7 +702,7 @@ func (r *Raster) streamPolygon(pts [][2]float32, rgba [4]float32) {
 }
 
 func (r *Raster) streamTriangles(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || r.sink.Triangles == nil || r.clipEmpty() {
+	if r.sink == nil || r.clipEmpty() {
 		return
 	}
 	n := min(len(co), len(col))
@@ -715,7 +714,7 @@ func (r *Raster) streamTriangles(co [][2]float32, col [][4]float32) {
 }
 
 func (r *Raster) streamPoints(co [][2]float32, col [][4]float32, size float32) {
-	if r.sink == nil || r.sink.Points == nil || len(co) == 0 || len(col) < len(co) ||
+	if r.sink == nil || len(co) == 0 || len(col) < len(co) ||
 		r.clipEmpty() {
 		return
 	}
@@ -967,8 +966,8 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
 		return
 	}
-	if r.sink.Image != nil {
-		r.emitClip()
+	r.emitClip()
+	if f := sinkFunc(r.sink); f == nil || f.ImageFunc != nil {
 		r.sink.Image(x, y, w, h, img, src, alpha, flags)
 		return
 	}
@@ -1038,10 +1037,8 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 		return
 	}
 	t := meshTex(tex)
-	textured := t != nil && r.sink.Mesh != nil
-	if !textured && r.sink.Triangles == nil {
-		return
-	}
+	f := sinkFunc(r.sink)
+	textured := t != nil && (f == nil || f.MeshFunc != nil)
 	cx0, cy0, cx1, cy1 := r.meshClip(clip, ox, oy)
 	if cx0 >= cx1 || cy0 >= cy1 {
 		return
@@ -1085,7 +1082,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 }
 
 func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]float32) {
-	if r.sink == nil || r.sink.Text == nil || !(rgba[3] > 0) || r.clipEmpty() {
+	if r.sink == nil || !(rgba[3] > 0) || r.clipEmpty() {
 		return
 	}
 	r.emitClip()
@@ -1094,42 +1091,42 @@ func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]flo
 
 // -- software sink --------------------------------------------------------
 
-// SinkStats counts what a SoftwareSink consumed.
-type SinkStats struct {
+// SoftwareStats counts what a SoftwareBackend consumed.
+type SoftwareStats struct {
 	Frames, Triangles, Lines, Points, Texts, Scissors, Meshes int
 }
 
-// SoftwareSink consumes the stream into a Raster, so the stream output can
+// SoftwareBackend consumes the stream into a Raster, so the stream output can
 // be compared pixel by pixel with the CPU raster. Triangles are rasterized
 // with exact per-pixel area coverage and composited once per sink call
 // (shared edges never double-blend); that is the documented equivalent of
 // the GPU's analytic shaders. Lines use the raster's 1px line path, points
 // its discs. Text draws with the target's current font unless NoText.
 // Target must be a raster with no sink of its own.
-type SoftwareSink struct {
+type SoftwareBackend struct {
 	Target *Raster
 	NoText bool
 
-	stats SinkStats
-	sink  Sink
+	stats SoftwareStats
+	sink  *FuncSink
 	acc   softAcc
 }
 
-// NewSoftwareSink wraps target in a Sink implementation.
-func NewSoftwareSink(target *Raster) *SoftwareSink {
-	return &SoftwareSink{Target: target}
+// NewSoftwareBackend wraps target in a Sink implementation.
+func NewSoftwareBackend(target *Raster) *SoftwareBackend {
+	return &SoftwareBackend{Target: target}
 }
 
 // Stats returns the consumed primitive counts.
-func (s *SoftwareSink) Stats() SinkStats { return s.stats }
+func (s *SoftwareBackend) Stats() SoftwareStats { return s.stats }
 
 // Sink returns the callbacks to install with Raster.AttachSink.
-func (s *SoftwareSink) Sink() *Sink {
-	if s.sink.Triangles != nil {
-		return &s.sink
+func (s *SoftwareBackend) Sink() Sink {
+	if s.sink != nil && s.sink.TrianglesFunc != nil {
+		return s.sink
 	}
-	s.sink = Sink{
-		ClearRect: func(x, y, w, h int, rgba [4]float32) {
+	s.sink = &FuncSink{
+		ClearRectFunc: func(x, y, w, h int, rgba [4]float32) {
 			if s.Target == nil || w <= 0 || h <= 0 {
 				return
 			}
@@ -1146,7 +1143,7 @@ func (s *SoftwareSink) Sink() *Sink {
 				}
 			}
 		},
-		BeginFrame: func(w, h int) {
+		BeginFrameFunc: func(w, h int) {
 			if s.Target == nil {
 				return
 			}
@@ -1154,21 +1151,21 @@ func (s *SoftwareSink) Sink() *Sink {
 			s.Target.SetClip(0, 0, 0, 0)
 			s.stats.Frames++
 		},
-		Scissor: func(x, y, w, h int) {
+		ScissorFunc: func(x, y, w, h int) {
 			if s.Target == nil {
 				return
 			}
 			s.stats.Scissors++
 			s.Target.SetClip(x, y, w, h)
 		},
-		Triangles: func(co [][2]float32, colors [][4]float32) {
+		TrianglesFunc: func(co [][2]float32, colors [][4]float32) {
 			if s.Target == nil || len(co) < 3 || len(colors) < len(co) {
 				return
 			}
 			s.stats.Triangles += len(co) / 3
 			s.triangles(co, colors)
 		},
-		Lines: func(co [][2]float32, colors [][4]float32) {
+		LinesFunc: func(co [][2]float32, colors [][4]float32) {
 			if s.Target == nil || len(colors) < len(co) {
 				return
 			}
@@ -1178,44 +1175,44 @@ func (s *SoftwareSink) Sink() *Sink {
 					co[i+1][0]-0.5, co[i+1][1]-0.5, 1, colors[i], s.Target.alpha != 0)
 			}
 		},
-		Points: func(co [][2]float32, colors [][4]float32, size float32) {
+		PointsFunc: func(co [][2]float32, colors [][4]float32, size float32) {
 			if s.Target == nil || len(colors) < len(co) {
 				return
 			}
 			s.stats.Points += len(co)
 			s.Target.Points(co, colors, size)
 		},
-		Font: func(family string, flags int) {
+		FontFunc: func(family string, flags int) {
 			if s.Target != nil {
 				s.Target.SetFont(family, flags)
 			}
 		},
-		Image: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 			if s.Target != nil {
 				s.Target.imageKeep(x, y, w, h, img, src, alpha, flags, s.Target.alpha != 0)
 			}
 		},
-		Text: func(x, y float32, text string, size float32, rgba [4]float32) {
+		TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
 			s.stats.Texts++
 			if s.Target == nil || s.NoText {
 				return
 			}
 			s.Target.DrawText(x, y, text, size, rgba)
 		},
-		Mesh: func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+		MeshFunc: func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
 			if s.Target == nil {
 				return
 			}
 			s.stats.Meshes++
 			s.Target.Mesh32(vtx, idx, tex, flags, nil, ox, oy)
 		},
-		EndFrame: func() {
+		EndFrameFunc: func() {
 			if s.Target != nil {
 				s.Target.EndFrame()
 			}
 		},
 	}
-	return &s.sink
+	return s.sink
 }
 
 // softAcc is the per-call coverage/color accumulator, sparse by stamp.
@@ -1228,7 +1225,7 @@ type softAcc struct {
 	cur     uint32
 }
 
-func (s *SoftwareSink) beginBatch(t *Raster) {
+func (s *SoftwareBackend) beginBatch(t *Raster) {
 	n := t.w * t.h
 	a := &s.acc
 	if a.w != t.w || a.h != t.h || cap(a.stamp) < n {
@@ -1246,7 +1243,7 @@ func (s *SoftwareSink) beginBatch(t *Raster) {
 	a.touched = a.touched[:0]
 }
 
-func (s *SoftwareSink) touch(i int) {
+func (s *SoftwareBackend) touch(i int) {
 	a := &s.acc
 	if a.stamp[i] == a.cur {
 		return
@@ -1257,7 +1254,7 @@ func (s *SoftwareSink) touch(i int) {
 	a.touched = append(a.touched, int32(i))
 }
 
-func (s *SoftwareSink) triangles(co [][2]float32, colors [][4]float32) {
+func (s *SoftwareBackend) triangles(co [][2]float32, colors [][4]float32) {
 	t := s.Target
 	s.beginBatch(t)
 	n := len(co)
@@ -1267,7 +1264,7 @@ func (s *SoftwareSink) triangles(co [][2]float32, colors [][4]float32) {
 	s.composite()
 }
 
-func (s *SoftwareSink) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
+func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 	t := s.Target
 	area := edgeFn(a[0], a[1], b[0], b[1], c[0], c[1])
 	if area == 0 || area != area {
@@ -1345,7 +1342,7 @@ func (s *SoftwareSink) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 	}
 }
 
-func (s *SoftwareSink) composite() {
+func (s *SoftwareBackend) composite() {
 	t := s.Target
 	a := &s.acc
 	keep := t.alpha != 0

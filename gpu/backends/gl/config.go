@@ -50,9 +50,7 @@ type Config struct {
 	// for hosts that want a target before rendering.
 	Width, Height int
 
-	// NoText disables the software-glyph text path. Capabilities.Text is
-	// then false and the Text callback stays nil, so the stream skips text
-	// instead of silently dropping it.
+	// NoText disables the software-glyph text path, leaving TextFunc nil.
 	NoText bool
 
 	// MaxTextures bounds each texture cache (images, text). Zero uses
