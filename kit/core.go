@@ -5,8 +5,10 @@ package kit
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"reflect"
+	"slices"
 	"sync/atomic"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
@@ -247,6 +249,17 @@ func (n *Node) Visible() bool { return n.Flags&NFVisible != 0 }
 // Enabled is NODE_ENABLED.
 func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
 
+// Lineage yields the node and its parents up to the root.
+func (n *Node) Lineage() iter.Seq[*Node] {
+	return func(yield func(*Node) bool) {
+		for p := n; p != nil; p = p.Parent {
+			if !yield(p) {
+				return
+			}
+		}
+	}
+}
+
 // Widget flags (CLS_*).
 const (
 	ClsInteractive = 1 << 0
@@ -351,10 +364,8 @@ func (parent *Node) AddAt(w Widget, index int) bool {
 	if child == nil || child == parent {
 		return false
 	}
-	for p := parent.Parent; p != nil; p = p.Parent {
-		if p == child {
-			return false // under itself: the tree would be a cycle
-		}
+	if parent.Parent.IsWithin(child) {
+		return false // under itself: the tree would be a cycle
 	}
 	if c, ok := parent.Widget.(ChildAcceptor); ok && child.Parent != parent && !c.Accept(child) {
 		return false
@@ -457,13 +468,8 @@ func nodeDetach(child *Node) {
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
 		Relayout(p)
 	}
-	for i, k := range p.Kids {
-		if k == child {
-			n := copy(p.Kids[i:], p.Kids[i+1:])
-			p.Kids[i+n] = nil
-			p.Kids = p.Kids[:i+n]
-			break
-		}
+	if i := slices.Index(p.Kids, child); i >= 0 {
+		p.Kids = slices.Delete(p.Kids, i, i+1)
 	}
 	child.Parent = nil
 	if c, ok := p.Widget.(DetachObserver); ok {
@@ -488,7 +494,7 @@ func (n *Node) Free() {
 		return
 	}
 	ctx := n.Ctx()
-	anim.AnimKillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
+	anim.KillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
 		hooks.NodeFree(n)
 	}
@@ -632,11 +638,7 @@ func editFollowText(n *Node) {
 	}
 	fresh := NewTextEdit(n.Text, false)
 	fresh.Mask = n.Edit.Mask
-	if n.Edit.Caret < fresh.Len {
-		fresh.Caret = n.Edit.Caret
-	} else {
-		fresh.Caret = fresh.Len
-	}
+	fresh.Caret = min(n.Edit.Caret, fresh.Len)
 	fresh.Anchor = -1
 	n.Edit = fresh
 }

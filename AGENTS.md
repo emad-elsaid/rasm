@@ -42,8 +42,9 @@ cmd/    demos and tools
    never piecemeal from memory.
 2. One C file → one Go file, same stem: `gpu/intern/gpu_raster.c` →
    `gpu/raster.go`; `kit/intern/kit_widgets.c` → `kit/widgets.go`.
-3. Translate names mechanically: `GPU_raster_new` → `NewRaster`,
-   snake_case → CamelCase. Keep structure and math recognizable.
+3. Port behavior, algorithms, and math faithfully. Use idiomatic Go for
+   APIs and implementation: methods, multiple returns, closures, and
+   standard collections. Preserve observable cleanup and callback order.
 4. Mark every deliberate substitution with a one-line comment referencing
    the C original. No multiline comments, ever; one short line or none.
 5. After each ported file: `gofmt`, `go vet`, tests green.
@@ -66,6 +67,10 @@ cmd/    demos and tools
 - Subagents return findings to the main session, or append to that one file;
   they do not create separate audit reports.
 - Keep historical audits in `audits/` unchanged. If a date is taken, append a session suffix to the new filename.
+
+## Documentation
+
+- Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 
 ## Substitution policy
 

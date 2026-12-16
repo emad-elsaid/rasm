@@ -74,7 +74,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	wrap := max(h, min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-padX))
 	var value [4]uint8
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
 			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
 	}

@@ -56,18 +56,18 @@ func handlersWith(t *testing.T, field string, calls *int) Handlers {
 }
 
 func TestHandlersFieldsAreCovered(t *testing.T) {
-	ht := reflect.TypeOf(Handlers{})
-	for i := 0; i < ht.NumField(); i++ {
-		_, ok := handlerEvents[ht.Field(i).Name]
-		require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", ht.Field(i).Name)
+	ht := reflect.TypeFor[Handlers]()
+	for field := range ht.Fields() {
+		_, ok := handlerEvents[field.Name]
+		require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
 	}
 	require.Len(t, handlerEvents, ht.NumField())
 	// internal state: one field per Handlers field, plus motionMeta and ext
-	require.Equal(t, ht.NumField()+2, reflect.TypeOf(handler{}).NumField(), "handler and Handlers drifted")
+	require.Equal(t, ht.NumField()+2, reflect.TypeFor[handler]().NumField(), "handler and Handlers drifted")
 }
 
 func TestHandlersEveryFieldIsWired(t *testing.T) {
-	ht := reflect.TypeOf(Handlers{})
+	ht := reflect.TypeFor[Handlers]()
 	for i := 0; i < ht.NumField(); i++ {
 		field := ht.Field(i).Name
 		other := ht.Field((i + 1) % ht.NumField()).Name

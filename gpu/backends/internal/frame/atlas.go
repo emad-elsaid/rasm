@@ -173,7 +173,7 @@ func placeGlyph(p *AtlasPage, index int, mask []byte, w, h int) (AtlasEntry, boo
 		return AtlasEntry{}, false
 	}
 	e := AtlasEntry{Page: index, X: p.x, Y: p.y, W: w, H: h}
-	for y := 0; y < h; y++ {
+	for y := range h {
 		src := mask[y*w : y*w+w]
 		dst := p.Pix[((p.y+y)*p.W+p.x)*4 : ((p.y+y)*p.W+p.x+w)*4]
 		for x, cov := range src {

@@ -239,9 +239,9 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
 	d := b.draw(DrawTriangles, BlankTexture)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		cx, cy := co[i][0], co[i][1]
-		for s := 0; s < segs; s++ {
+		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)
 			e := 2 * math.Pi * float64(s+1) / float64(segs)
 			b.vertex(cx, cy, 0, 0, colors[i])

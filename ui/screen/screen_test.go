@@ -29,12 +29,11 @@ func TestAreaRegionsMapping(t *testing.T) {
 	sideContent := Sidebar([]*kit.Node{Panel("Tools")})
 	resized := [2]int{}
 	area := Area("3D Viewport", body, AreaOpts{
-		Opts:   Opts{Fill: true},
+		Fill:   true,
 		Header: []*kit.Node{header},
-	}, RegionSpec{Node: Label("footer", LabelOpts{}), RegionOpts: RegionOpts{
+	}, RegionSpec{Node: Label("footer", LabelOpts{}),
 		Region: RegionFooter,
-		Hidden: true,
-	}}, RegionSpec{Node: sideContent, RegionOpts: RegionOpts{
+		Hidden: true}, RegionSpec{Node: sideContent,
 		Region:    RegionSidebar,
 		Side:      "right",
 		Size:      new(220),
@@ -42,8 +41,7 @@ func TestAreaRegionsMapping(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: new(false),
 		MaxSize:   new(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, kit.Btoi(hidden)} },
-	}})
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, kit.Btoi(hidden)} }})
 	require.Equal(t, "area", area.Type())
 	require.Equal(t, "3D Viewport", AreaEditor(area))
 	require.Equal(t, 1, area.Fill)
@@ -321,6 +319,6 @@ func TestAreaAndScreenFillByDefault(t *testing.T) {
 	s := TwoAreaScreen(ScreenOpts{Axis: AxisV}, a, Area("Properties", areaBody("props"), AreaOpts{}))
 	require.InDelta(t, 1, float64(s.Fill), 1e-6)
 	// Fixed keeps the natural size, as an explicit opt-out
-	f := Area("Viewport", areaBody("view"), AreaOpts{Opts: Opts{Fixed: true}})
+	f := Area("Viewport", areaBody("view"), AreaOpts{Fixed: true})
 	require.Zero(t, float64(f.Fill))
 }

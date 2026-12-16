@@ -41,20 +41,20 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	}
 
 	browse := widgets.Dropdown("", items, value, widgets.DropdownOpts{
-		ChoiceOpts: widgets.ChoiceOpts{Opts: core.Opts{Fixed: true, Desc: "Browse data-blocks"}, Icons: icons},
-		IconOnly:   true,
+		Fixed: true, Desc: "Browse data-blocks", Icons: icons,
+		IconOnly: true,
 	})
-	name := widgets.TextField("", value, widgets.TextOpts{Opts: core.Opts{Weight: 6, Desc: "Data-block name"}})
+	name := widgets.TextField("", value, widgets.TextOpts{Weight: 6, Desc: "Data-block name"})
 	fake := widgets.Toggle("", o.FakeUser, widgets.CheckOpts{
-		Opts:   core.Opts{Fixed: true, Desc: "Save this data-block even if it has no users"},
+		Fixed: true, Desc: "Save this data-block even if it has no users",
 		Icon:   "FAKE_USER_OFF",
 		IconOn: "FAKE_USER_ON",
 	})
 	dup := widgets.IconButton("DUPLICATE", widgets.IconButtonOpts{
-		Opts: core.Opts{Fixed: true, Desc: "Duplicate the data-block"}, Emboss: true,
+		Fixed: true, Desc: "Duplicate the data-block", Emboss: true,
 	})
 	unlink := widgets.IconButton("X", widgets.IconButtonOpts{
-		Opts: core.Opts{Fixed: true, Desc: "Unlink the data-block"}, Emboss: true,
+		Fixed: true, Desc: "Unlink the data-block", Emboss: true,
 	})
 
 	stack := o.StackOpts
@@ -248,10 +248,10 @@ type PathFieldOpts struct {
 // Directory), and a headless build with no window does nothing.
 func PathField(label, value string, o PathFieldOpts) *kit.Node {
 	field := widgets.TextField(label, value, widgets.TextOpts{
-		Opts: core.Opts{Weight: 8}, OnChange: o.OnChange,
+		Weight: 8, OnChange: o.OnChange,
 	})
 	button := widgets.IconButton("FILE_FOLDER", widgets.IconButtonOpts{
-		Opts: core.Opts{Fixed: true, Desc: "Open the file browser"}, Emboss: true,
+		Fixed: true, Desc: "Open the file browser", Emboss: true,
 	})
 	stack := o.StackOpts
 	stack.Align = true

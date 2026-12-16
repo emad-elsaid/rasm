@@ -148,8 +148,8 @@ func buildScene() *scene {
 
 	iw, ih := 32, 24
 	rgba := make([]byte, iw*ih*4)
-	for y := 0; y < ih; y++ {
-		for x := 0; x < iw; x++ {
+	for y := range ih {
+		for x := range iw {
 			i := (y*iw + x) * 4
 			rgba[i] = byte(x * 255 / (iw - 1))
 			rgba[i+1] = byte(y * 255 / (ih - 1))

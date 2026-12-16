@@ -14,7 +14,7 @@ func main() {
 	}
 	// #region editor-histogram
 	bins := make([]float64, 0, 64)
-	for i := 0; i < 64; i++ {
+	for i := range 64 {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
 		bins = append(bins, v)
 	}
@@ -26,7 +26,7 @@ func main() {
 func alternate() {
 	// #region editor-histogram-alternate
 	bins := make([]float64, 0, 3*64)
-	for i := 0; i < 64; i++ {
+	for i := range 64 {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
 		bins = append(bins, v*0.4, v*0.7, v)
 	}

@@ -195,7 +195,7 @@ func genericSource(name string, style int) *fontSource {
 
 // firstFile is face_from_files: the first listed name a font folder has.
 func firstFile(list string) string {
-	for _, name := range strings.Split(list, "|") {
+	for name := range strings.SplitSeq(list, "|") {
 		if name == "" {
 			continue
 		}
@@ -259,7 +259,7 @@ func groupFind(g, style, cp, px int) *fontFace {
 		bold = 1
 	}
 	for w := bold; w >= 0; w-- {
-		for _, name := range strings.Split(fallbackFilesFor(g, w), "|") {
+		for name := range strings.SplitSeq(fallbackFilesFor(g, w), "|") {
 			path := findFontFile(name)
 			if path == "" {
 				continue

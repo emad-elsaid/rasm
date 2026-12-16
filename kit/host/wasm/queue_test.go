@@ -35,7 +35,7 @@ func TestQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			q := newEventQueue(8)
-			for i := 0; i < 1000; i++ {
+			for range 1000 {
 				q.Push(ev)
 				require.LessOrEqual(t, q.Len(), 8)
 			}
@@ -45,7 +45,7 @@ func TestQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
 
 func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 	q := newEventQueue(8)
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		q.Push(keyDown(string(rune('a' + i%26))))
 		require.LessOrEqual(t, q.Len(), 8)
 	}
@@ -59,7 +59,7 @@ func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 func TestQueueMotionNeverEvictsPresses(t *testing.T) {
 	q := newEventQueue(4)
 	q.Push(press())
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		q.Push(inputEvent{kind: evWheel, dy: 1})
 	}
 	q.Push(release())
@@ -96,7 +96,7 @@ func TestQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
 
 func TestQueueNeverStrandsAKey(t *testing.T) {
 	keys := []string{"a", "b", "c"}
-	for seed := int64(0); seed < 300; seed++ {
+	for seed := range int64(300) {
 		rng := rand.New(rand.NewSource(seed))
 		q := newEventQueue(6)
 		want := map[holdKey]bool{}
@@ -110,7 +110,7 @@ func TestQueueNeverStrandsAKey(t *testing.T) {
 				}
 			}
 		}
-		for i := 0; i < 400; i++ {
+		for range 400 {
 			var ev inputEvent
 			switch rng.Intn(6) {
 			case 0:
@@ -158,10 +158,10 @@ func TestQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
 
 func TestQueueHeldReleasesAlwaysDelivered(t *testing.T) {
 	for size := 3; size <= 8; size++ {
-		for seed := int64(0); seed < 200; seed++ {
+		for seed := range int64(200) {
 			rng := rand.New(rand.NewSource(seed))
 			q := newEventQueue(size)
-			for i := 0; i < 600; i++ {
+			for range 600 {
 				name := string(rune('a' + rng.Intn(42)))
 				var ev inputEvent
 				switch rng.Intn(7) {

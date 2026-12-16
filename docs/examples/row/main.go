@@ -28,7 +28,7 @@ func alternate() {
 		ui.StackOpts{Spacing: new(16), Padding: 8},
 		uiwidgets.Label(
 			"Name",
-			uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}},
+			uiwidgets.LabelOpts{Fixed: true},
 		),
 		uiwidgets.Label("Value fills the remaining width",
 			uiwidgets.LabelOpts{}),

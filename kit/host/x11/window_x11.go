@@ -170,7 +170,7 @@ func resourceManagerString(conn *xgb.Conn, root xproto.Window) (string, bool) {
 
 // parseXftDPI is XrmGetResource("Xft.dpi", "Xft.Dpi") over the resource string.
 func parseXftDPI(rms string) (float64, bool) {
-	for _, line := range strings.Split(rms, "\n") {
+	for line := range strings.SplitSeq(rms, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || line[0] == '!' || line[0] == '#' {
 			continue
@@ -912,10 +912,7 @@ func (w *Window) frameWait() time.Duration {
 	if w.frameDue.IsZero() {
 		return 0
 	}
-	d := time.Until(w.frameDue)
-	if d < 0 {
-		d = 0
-	}
+	d := max(time.Until(w.frameDue), 0)
 	return d
 }
 
@@ -1224,18 +1221,15 @@ func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xpr
 	}
 	ww, hh := rx1-rx, ry1-ry
 	const maxRequest = 240000
-	rows := maxRequest / (ww * 4)
-	if rows < 1 {
-		rows = 1
-	}
+	rows := max(maxRequest/(ww*4), 1)
 	alpha := depth == 32
 	for y := 0; y < hh; y += rows {
 		n := min(rows, hh-y)
 		buf := w.presentScratch(n * ww * 4)
-		for r := 0; r < n; r++ {
+		for r := range n {
 			src := pixels[(ry+y+r)*rw+rx:]
 			dst := buf[r*ww*4:]
-			for x := 0; x < ww; x++ {
+			for x := range ww {
 				v := src[x]
 				dst[4*x+0] = byte(v)
 				dst[4*x+1] = byte(v >> 8)

@@ -7,6 +7,7 @@ package wayland
 
 import (
 	stdcontext "context"
+	"slices"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -416,13 +417,7 @@ func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
 	if h.offerMimes == nil {
 		h.offerMimes = map[uint32][]string{}
 	}
-	seen := false
-	for _, m := range h.offerMimes[offer.ID()] {
-		if m == mime {
-			seen = true
-			break
-		}
-	}
+	seen := slices.Contains(h.offerMimes[offer.ID()], mime)
 	if !seen {
 		h.offerMimes[offer.ID()] = append(h.offerMimes[offer.ID()], mime)
 	}

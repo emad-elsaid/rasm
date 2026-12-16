@@ -173,7 +173,7 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 		// Slight snap to vertical minimum and maximum.
 		snapThreshold := int(float32(screenHeadersize(kit.RendererOf(screenNode))) * 0.6)
 		snaps := [2]int{mMin, origval + bigger}
-		for i := 0; i < 2; i++ {
+		for i := range 2 {
 			if kit.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
 				mCursorFinal = snaps[i]
 				break

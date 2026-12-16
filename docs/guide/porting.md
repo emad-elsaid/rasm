@@ -15,9 +15,11 @@ changing behavior, read the C source first.
    No cgo, no CMake, no vendored C.
 2. One C file becomes one Go file with the same stem:
    `gpu/intern/gpu_raster.c` → `gpu/raster.go`.
-3. Translate names mechanically: `GPU_raster_new` → `NewRaster`.
-4. Keep the math and structure recognizable. Expand chained C expressions into
-   explicit Go steps.
+3. Use Go methods, multiple returns, closures and standard collections.
+   For example, `pos, vel := spring.Eval(from, to, seconds)` returns both
+   results of `BK_spring_eval`. Use `_` for an unwanted result.
+4. Preserve arithmetic, callback order and resource lifetimes. Expand chained
+   C expressions into explicit steps so reads and writes happen in order.
 5. Every deliberate substitution gets a one-line comment referencing the C
    original. No multiline comments.
 6. After a ported file: `gofmt`, `go vet`, tests green.
@@ -54,6 +56,9 @@ Missing codecs and features are listed in `ARCHITECTURE.md`, not hidden.
 - Interaction tests: synthetic input on a context.
 - Table-driven subtests with `testify/require`.
 - Rendered artifacts need numeric pixel checks and a vision review.
+
+For changes to animation, test both `go test ./...` and `go test -tags noanim ./...`.
+The disabled engine exposes the same API, including cleanup callbacks.
 
 ## License
 

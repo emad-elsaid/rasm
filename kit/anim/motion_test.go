@@ -14,41 +14,54 @@ type testTarget struct {
 	V [4]float32
 }
 
-func testTargetClass() *AnimClass {
-	return &AnimClass{
-		Get: func(obj any, prop int, value *[4]float32, unit *int) int {
-			o := obj.(*testTarget)
-			*value = o.V
-			*unit = UnitNone
-			if prop == PropColor || prop == PropBackgroundColor {
-				return 4
-			}
-			return 1
-		},
-		Set: func(obj any, prop int, value []float32, n, unit int) {
-			o := obj.(*testTarget)
-			for i := 0; i < n; i++ {
-				o.V[i] = value[i]
-			}
-		},
-	}
+func (o *testTarget) AnimationValue(int) ([4]float32, int, bool) {
+	return o.V, UnitNone, true
+}
+
+func (o *testTarget) SetAnimationValue(_ int, value []float32, _ int) {
+	copy(o.V[:], value)
+}
+
+type managedTarget struct {
+	testTarget
+	events []string
+}
+
+func (o *managedTarget) RetainAnimation()  { o.events = append(o.events, "retain") }
+func (o *managedTarget) ReleaseAnimation() { o.events = append(o.events, "release") }
+
+func TestTimelineOwnsReleasedTween(t *testing.T) {
+	resetAnimEngine()
+	t.Cleanup(resetAnimEngine)
+	o := &managedTarget{}
+	v := linearVars(1)
+	v.Cleanup = func() { o.events = append(o.events, "cleanup") }
+	Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v).Release()
+	Tick(0)
+	Tick(0.5)
+	require.Equal(t, []string{"retain"}, o.events)
+	require.Equal(t, float32(5), o.V[0])
+	Tick(1)
+	KillTarget(o, -1)
+	require.Equal(t, float32(10), o.V[0])
+	require.Equal(t, []string{"retain", "release", "cleanup"}, o.events)
 }
 
 func resetAnimEngine() {
-	AnimExit()
-	AnimSetTimeScale(1)
-	AnimSetLagSmoothing(0, 0) // off: tests tick explicitly
-	AnimSetReducedMotion(false)
-	AnimSetHostClock(false)
-	AnimSetClock(nil)
-	AnimSetWake(nil, nil)
+	Exit()
+	SetTimeScale(1)
+	SetLagSmoothing(0, 0) // off: tests tick explicitly
+	SetReducedMotion(false)
+	SetHostClock(false)
+	SetClock(nil)
+	SetWake(nil)
 }
 
 func linearVars(duration float64) MotionVars {
-	v := MotionVarsDefault()
+	v := DefaultMotionVars()
 	v.Duration = duration
 	v.Overwrite = OverwriteNone
-	EaseParse("linear", &v.Ease)
+	v.Ease, _ = ParseEase("linear")
 	return v
 }
 
@@ -60,36 +73,36 @@ func TestMotionProgression(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
 
-	require.True(t, AnimTick(0), "the first tick only sets the clock")
+	require.True(t, Tick(0), "the first tick only sets the clock")
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	require.True(t, AnimTick(0.25))
+	require.True(t, Tick(0.25))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	require.InDelta(t, 0.25, MotionProgress(m), 1e-6)
-	require.True(t, AnimTick(0.5))
+	require.InDelta(t, 0.25, m.Progress(), 1e-6)
+	require.True(t, Tick(0.5))
 	require.InDelta(t, 5, o.V[0], 1e-6)
-	require.False(t, AnimTick(1))
+	require.False(t, Tick(1))
 	require.InDelta(t, 10, o.V[0], 1e-6)
-	require.False(t, AnimActive())
-	require.False(t, MotionIsActive(m))
+	require.False(t, Active())
+	require.False(t, m.Active())
 }
 
 func TestMotionReverse(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
 
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	MotionReverse(m)
-	require.True(t, MotionReversed(m))
-	require.False(t, AnimTick(1.0))
+	m.Reverse()
+	require.True(t, m.Reversed())
+	require.False(t, Tick(1.0))
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
@@ -97,37 +110,37 @@ func TestMotionSeekClamps(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
+	Tick(0)
 
-	require.True(t, MotionSeek(m, 0.25))
+	require.True(t, m.Seek(0.25))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	require.True(t, MotionSeek(m, -5))
+	require.True(t, m.Seek(-5))
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	require.True(t, MotionSeek(m, 5))
+	require.True(t, m.Seek(5))
 	require.InDelta(t, 10, o.V[0], 1e-6)
-	require.False(t, MotionSeek(m, math.NaN()))
+	require.False(t, m.Seek(math.NaN()))
 	require.InDelta(t, 10, o.V[0], 1e-6)
-	require.Equal(t, 1.0, MotionTotalTime(m))
+	require.Equal(t, 1.0, m.TotalTime())
 }
 
 func TestMotionPauseResume(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	AnimTick(0)
-	AnimTick(0.25)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	Tick(0)
+	Tick(0.25)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
 
-	MotionPause(m)
-	require.True(t, MotionPaused(m))
-	AnimTick(0.5)
+	m.Pause()
+	require.True(t, m.Paused())
+	Tick(0.5)
 	require.InDelta(t, 2.5, o.V[0], 1e-6, "paused motions do not advance")
-	MotionResume(m)
-	require.False(t, MotionPaused(m))
-	AnimTick(0.75)
+	m.Resume()
+	require.False(t, m.Paused())
+	Tick(0.75)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
@@ -135,14 +148,14 @@ func TestMotionRestart(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	AnimTick(0)
-	AnimTick(0.5)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	MotionRestart(m)
+	m.Restart()
 	require.InDelta(t, 0, o.V[0], 1e-6)
-	AnimTick(0.75)
+	Tick(0.75)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
 }
 
@@ -152,9 +165,9 @@ func TestMotionRepeatAndYoyo(t *testing.T) {
 	v := linearVars(0.5)
 	v.Repeat = 1
 	v.RepeatDelay = 0.25
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
-	require.InDelta(t, 1.25, MotionTotalDuration(m), 1e-9)
+	require.InDelta(t, 1.25, m.TotalDuration(), 1e-9)
 
 	steps := []struct {
 		now  float64
@@ -163,7 +176,7 @@ func TestMotionRepeatAndYoyo(t *testing.T) {
 		{0, 0}, {0.25, 5}, {0.5, 10}, {0.75, 0}, {1.0, 5}, {1.25, 10},
 	}
 	for _, s := range steps {
-		AnimTick(s.now)
+		Tick(s.now)
 		require.InDelta(t, s.want, o.V[0], 1e-6, "t=%v", s.now)
 	}
 
@@ -173,14 +186,14 @@ func TestMotionRepeatAndYoyo(t *testing.T) {
 	v = linearVars(0.5)
 	v.Repeat = 1
 	v.Yoyo = true
-	m = Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m = Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.75)
+	Tick(0)
+	Tick(0.75)
 	require.InDelta(t, 5, o.V[0], 1e-6)
-	AnimTick(0.875)
+	Tick(0.875)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	AnimTick(1.0)
+	Tick(1.0)
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
@@ -188,80 +201,79 @@ func TestMotionProgressAndTimeScale(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	AnimTick(0)
-	AnimTick(0.5)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	require.True(t, MotionSetProgress(m, 0.25))
+	require.True(t, m.SetProgress(0.25))
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	require.InDelta(t, 0.25, MotionProgress(m), 1e-6)
-	require.True(t, MotionSetTotalProgress(m, 0.75))
+	require.InDelta(t, 0.25, m.Progress(), 1e-6)
+	require.True(t, m.SetTotalProgress(0.75))
 	require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 	resetAnimEngine()
 	o = &testTarget{}
 	v = linearVars(1)
-	m = Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	require.True(t, MotionSetTimeScale(m, 2))
-	require.Equal(t, 2.0, MotionTimeScale(m))
-	AnimTick(0)
-	AnimTick(0.25)
+	m = Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	require.True(t, m.SetTimeScale(2))
+	require.Equal(t, 2.0, m.TimeScale())
+	Tick(0)
+	Tick(0.25)
 	require.InDelta(t, 5, o.V[0], 1e-6)
-	require.False(t, MotionSetTimeScale(m, math.NaN()))
-	require.Equal(t, 2.0, MotionTimeScale(m))
+	require.False(t, m.SetTimeScale(math.NaN()))
+	require.Equal(t, 2.0, m.TimeScale())
 }
 
 func TestMotionVelocity(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	AnimTick(0)
-	AnimTick(0.5)
-	require.InDelta(t, 10, MotionVelocity(m, PropX), 0.1)
-	require.Zero(t, MotionVelocity(m, PropY))
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	Tick(0)
+	Tick(0.5)
+	require.InDelta(t, 10, m.Velocity(PropX), 0.1)
+	require.Zero(t, m.Velocity(PropY))
 }
 
 func TestMotionCompleteAndKill(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	MotionComplete(m)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m.Complete()
 	require.InDelta(t, 10, o.V[0], 1e-6)
-	require.True(t, MotionPaused(m))
-	require.False(t, AnimActive())
+	require.True(t, m.Paused())
+	require.False(t, Active())
 
-	require.True(t, MotionSeek(m, 0.5))
+	require.True(t, m.Seek(0.5))
 	require.InDelta(t, 5, o.V[0], 1e-6)
-	MotionKill(m)
-	require.True(t, MotionSeek(m, 0.75))
+	m.Kill()
+	require.True(t, m.Seek(0.75))
 	require.InDelta(t, 5, o.V[0], 1e-6, "a killed motion stays killed")
-	require.False(t, AnimActive())
+	require.False(t, Active())
 }
 
 func TestAnimKillTarget(t *testing.T) {
 	resetAnimEngine()
 	ox := &testTarget{}
 	oy := &testTarget{}
-	cls := testTargetClass()
 	v1 := linearVars(1)
-	m1 := Tween(cls, ox, []Track{scalarTrack(PropX, 0, 10)}, &v1)
+	m1 := Tween(ox, []Track{scalarTrack(PropX, 0, 10)}, &v1)
 	v2 := linearVars(1)
-	m2 := Tween(cls, oy, []Track{scalarTrack(PropX, 0, 10)}, &v2)
+	m2 := Tween(oy, []Track{scalarTrack(PropX, 0, 10)}, &v2)
 	require.NotNil(t, m1)
 	require.NotNil(t, m2)
 
-	AnimKillTarget(ox, PropX)
-	AnimTick(0)
-	AnimTick(0.5)
+	KillTarget(ox, PropX)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 0, ox.V[0], 1e-6)
 	require.InDelta(t, 5, oy.V[0], 1e-6)
-	require.True(t, AnimActive())
+	require.True(t, Active())
 
-	AnimKillTarget(oy, -1)
-	require.False(t, AnimActive())
+	KillTarget(oy, -1)
+	require.False(t, Active())
 }
 
 func TestMotionInvalidTrack(t *testing.T) {
@@ -269,14 +281,13 @@ func TestMotionInvalidTrack(t *testing.T) {
 	o := &testTarget{}
 	v := linearVars(1)
 	freed := false
-	v.Data = &struct{}{}
-	v.FreeData = func(any) { freed = true }
-	m := Tween(testTargetClass(), o, []Track{{Prop: PropX, N: 5, NKeys: 1, Values: []float32{1, 2, 3, 4, 5}}}, &v)
+	v.Cleanup = func() { freed = true }
+	m := Tween(o, []Track{{Prop: PropX, N: 5, NKeys: 1, Values: []float32{1, 2, 3, 4, 5}}}, &v)
 	require.Nil(t, m)
 	require.True(t, freed)
 
 	v = linearVars(1)
-	m = Tween(testTargetClass(), o, []Track{{Prop: PropX, N: 1, NKeys: 1, Values: []float32{float32(math.NaN())}}}, &v)
+	m = Tween(o, []Track{{Prop: PropX, N: 1, NKeys: 1, Values: []float32{float32(math.NaN())}}}, &v)
 	require.Nil(t, m)
 }
 
@@ -285,25 +296,24 @@ func TestTrackInterpolation(t *testing.T) {
 	o := &testTarget{}
 	v := linearVars(1)
 	tr := Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Times: []float32{0, 0.25, 1}}
-	m := Tween(testTargetClass(), o, []Track{tr}, &v)
+	m := Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 20.0/3.0, o.V[0], 1e-5)
 
 	// per-segment eases
 	resetAnimEngine()
 	o = &testTarget{}
 	v = linearVars(1)
-	var lin Ease
-	EaseParse("linear", &lin)
+	lin, _ := ParseEase("linear")
 	tr = Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Eases: []Ease{lin, lin}}
-	m = Tween(testTargetClass(), o, []Track{tr}, &v)
+	m = Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 10, o.V[0], 1e-6)
-	AnimTick(0.75)
+	Tick(0.75)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
@@ -313,10 +323,10 @@ func TestTrackCurrentRelativeAndFrom(t *testing.T) {
 	o := &testTarget{V: [4]float32{5}}
 	v := linearVars(1)
 	tr := Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{10}}
-	m := Tween(testTargetClass(), o, []Track{tr}, &v)
+	m := Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 	// relative +=5
@@ -324,10 +334,10 @@ func TestTrackCurrentRelativeAndFrom(t *testing.T) {
 	o = &testTarget{V: [4]float32{5}}
 	v = linearVars(1)
 	tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{5}, Rel: []int8{1}}
-	m = Tween(testTargetClass(), o, []Track{tr}, &v)
+	m = Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 	// gsap.from: start at the given value, end at the current one
@@ -335,10 +345,10 @@ func TestTrackCurrentRelativeAndFrom(t *testing.T) {
 	o = &testTarget{V: [4]float32{10}}
 	v = linearVars(1)
 	tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{0}, From: true}
-	m = Tween(testTargetClass(), o, []Track{tr}, &v)
+	m = Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
@@ -350,10 +360,10 @@ func TestTrackColor(t *testing.T) {
 		Prop: PropColor, N: 4, NKeys: 2,
 		Values: []float32{1, 0, 0, 1, 0, 0, 1, 1},
 	}
-	m := Tween(testTargetClass(), o, []Track{tr}, &v)
+	m := Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.InDelta(t, 0.5, o.V[0], 1e-6)
 	require.InDelta(t, 0, o.V[1], 1e-6)
 	require.InDelta(t, 0.5, o.V[2], 1e-6)
@@ -362,156 +372,153 @@ func TestTrackColor(t *testing.T) {
 
 func TestReducedMotionJump(t *testing.T) {
 	resetAnimEngine()
-	AnimSetReducedMotion(true)
-	require.True(t, AnimReducedMotion())
+	SetReducedMotion(true)
+	require.True(t, ReducedMotion())
 	ol := &testTarget{}
 	of := &testTarget{}
-	cls := testTargetClass()
 	v := linearVars(1)
-	layout := Tween(cls, ol, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	layout := Tween(ol, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, layout)
 	v2 := linearVars(1)
-	fade := Tween(cls, of, []Track{scalarTrack(PropOpacity, 0, 1)}, &v2)
+	fade := Tween(of, []Track{scalarTrack(PropOpacity, 0, 1)}, &v2)
 	require.NotNil(t, fade)
 
-	AnimTick(0)
+	Tick(0)
 	require.InDelta(t, 0, ol.V[0], 1e-6, "the first tick only sets the clock")
-	AnimTick(0.01)
+	Tick(0.01)
 	require.InDelta(t, 10, ol.V[0], 1e-6, "layout jumps to its end")
 	require.InDelta(t, 0.01, of.V[0], 1e-6, "opacity still animates")
-	AnimTick(0.5)
+	Tick(0.5)
 	require.InDelta(t, 0.5, of.V[0], 1e-6)
 }
 
 func TestGlobalTimeScaleAndLag(t *testing.T) {
 	resetAnimEngine()
-	AnimSetTimeScale(0.5)
+	SetTimeScale(0.5)
 	o := &testTarget{}
 	v := linearVars(1)
-	require.NotNil(t, Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v))
-	AnimTick(0)
-	AnimTick(1.0)
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	Tick(0)
+	Tick(1.0)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
 	resetAnimEngine()
-	AnimSetLagSmoothing(0.1, 0.05)
+	SetLagSmoothing(0.1, 0.05)
 	o = &testTarget{}
 	v = linearVars(1)
-	require.NotNil(t, Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v))
-	AnimTick(0)
-	AnimTick(1.0)
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	Tick(0)
+	Tick(1.0)
 	require.InDelta(t, 0.5, o.V[0], 1e-6, "a stall counts as the adjusted step")
 }
 
 func TestHostClockAndWake(t *testing.T) {
 	resetAnimEngine()
 	calls := 0
-	AnimSetClock(func() float64 { calls++; return 10 })
-	AnimSetHostClock(true)
-	require.True(t, AnimHostClock())
+	SetClock(func() float64 { calls++; return 10 })
+	SetHostClock(true)
+	require.True(t, HostClock())
 	o := &testTarget{}
 	v := linearVars(1)
 	v.Paused = true
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
 	require.Zero(t, calls, "a host clock means the engine does not read the kit's")
 
 	resetAnimEngine()
 	calls = 0
-	AnimSetClock(func() float64 { calls++; return 10 })
+	SetClock(func() float64 { calls++; return 10 })
 	woke := 0
-	AnimSetWake(func(any) { woke++ }, nil)
+	SetWake(func() { woke++ })
 	o = &testTarget{}
 	v = linearVars(1)
 	v.Paused = true
-	m = Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m = Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.Equal(t, 1, calls, "a motion started while frames stopped catches up")
 	require.Zero(t, woke, "a paused motion does not wake the host")
-	MotionPlay(m)
+	m.Play()
 	require.Equal(t, 1, woke)
 }
 
 func TestTimelinePlacement(t *testing.T) {
 	resetAnimEngine()
-	tv := MotionVarsDefault()
+	tv := DefaultMotionVars()
 	tv.Paused = true
 	tl := Timeline(&tv)
 	require.NotNil(t, tl)
 
-	cls := testTargetClass()
 	mk := func(d float64) *Motion {
 		v := linearVars(d)
 		v.Paused = true
-		return Tween(cls, &testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
+		return Tween(&testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
 	}
 	c1 := mk(1)
-	require.Equal(t, 0.0, TimelineAdd(tl, c1, ""))
-	require.InDelta(t, 1.0, MotionDuration(tl), 1e-9)
+	require.Equal(t, 0.0, tl.Add(c1, ""))
+	require.InDelta(t, 1.0, tl.Duration(), 1e-9)
 
 	c2 := mk(2)
-	require.Equal(t, 1.5, TimelineAdd(tl, c2, "1.5"))
-	require.InDelta(t, 3.5, MotionDuration(tl), 1e-9)
+	require.Equal(t, 1.5, tl.Add(c2, "1.5"))
+	require.InDelta(t, 3.5, tl.Duration(), 1e-9)
 
 	c3 := mk(0.5)
-	require.Equal(t, 1.5, TimelineAdd(tl, c3, "<"))
+	require.Equal(t, 1.5, tl.Add(c3, "<"))
 
 	c4 := mk(0.5)
-	require.Equal(t, 2.0, TimelineAdd(tl, c4, ">"))
+	require.Equal(t, 2.0, tl.Add(c4, ">"))
 
 	c5 := mk(0.5)
-	require.Equal(t, 3.5+0.5, TimelineAdd(tl, c5, "+=0.5"))
+	require.Equal(t, 3.5+0.5, tl.Add(c5, "+=0.5"))
 	c6 := mk(0.5)
-	require.Equal(t, 4.5-0.5, TimelineAdd(tl, c6, "-=0.5"))
+	require.Equal(t, 4.5-0.5, tl.Add(c6, "-=0.5"))
 	c7 := mk(0.5)
-	require.InDelta(t, 4.5*0.5, TimelineAdd(tl, c7, "50%"), 1e-9)
+	require.InDelta(t, 4.5*0.5, tl.Add(c7, "50%"), 1e-9)
 
-	require.Equal(t, -1.0, TimelineAdd(tl, mk(0.5), "bad label"))
+	require.Equal(t, -1.0, tl.Add(mk(0.5), "bad label"))
 }
 
 func TestTimelineLabelsAndCall(t *testing.T) {
 	resetAnimEngine()
-	tv := MotionVarsDefault()
+	tv := DefaultMotionVars()
 	tv.Paused = true
 	tl := Timeline(&tv)
-	require.Equal(t, 1.0, TimelineLabel(tl, "mid", "1"))
-	require.Equal(t, 1.0, TimelineLabelTime(tl, "mid"))
-	require.Equal(t, -1.0, TimelineLabelTime(tl, "none"))
+	require.Equal(t, 1.0, tl.Label("mid", "1"))
+	require.Equal(t, 1.0, tl.LabelTime("mid"))
+	require.Equal(t, -1.0, tl.LabelTime("none"))
 
-	cls := testTargetClass()
 	v := linearVars(0.5)
 	v.Paused = true
-	c := Tween(cls, &testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
-	require.Equal(t, 1.0, TimelineAdd(tl, c, "mid"))
+	c := Tween(&testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
+	require.Equal(t, 1.0, tl.Add(c, "mid"))
 	v = linearVars(0.5)
 	v.Paused = true
-	c = Tween(cls, &testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
-	require.Equal(t, 1.5, TimelineAdd(tl, c, "mid+=0.5"))
+	c = Tween(&testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
+	require.Equal(t, 1.5, tl.Add(c, "mid+=0.5"))
 
 	// a fresh label is made at the end when the whole position is valid
-	before := MotionDuration(tl)
+	before := tl.Duration()
 	v = linearVars(0.5)
 	v.Paused = true
-	c = Tween(cls, &testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
-	require.Equal(t, before, TimelineAdd(tl, c, "later"))
-	require.Equal(t, before, TimelineLabelTime(tl, "later"))
+	c = Tween(&testTarget{}, []Track{scalarTrack(PropX, 0, 1)}, &v)
+	require.Equal(t, before, tl.Add(c, "later"))
+	require.Equal(t, before, tl.LabelTime("later"))
 
 	// timelines tick their children and fire calls when the playhead crosses them
 	resetAnimEngine()
-	tv = MotionVarsDefault()
+	tv = DefaultMotionVars()
 	tl = Timeline(&tv)
 	v = linearVars(1)
 	v.Paused = true
-	c = Tween(cls, &testTarget{V: [4]float32{0}}, []Track{scalarTrack(PropX, 0, 10)}, &v)
-	require.Equal(t, 0.0, TimelineAdd(tl, c, "0"))
+	c = Tween(&testTarget{V: [4]float32{0}}, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	require.Equal(t, 0.0, tl.Add(c, "0"))
 	fired := 0
-	TimelineCall(tl, func(m *Motion, event int, data any) { fired++ }, nil, nil, "0.5")
+	tl.Call(func(m *Motion, event int) { fired++ }, nil, "0.5")
 
-	AnimTick(0)
-	AnimTick(0.4)
+	Tick(0)
+	Tick(0.4)
 	require.Zero(t, fired)
-	AnimTick(0.6)
+	Tick(0.6)
 	require.Equal(t, 1, fired)
-	AnimTick(0.7)
+	Tick(0.7)
 	require.Equal(t, 1, fired)
 }
 
@@ -558,45 +565,44 @@ func TestMotionSpring(t *testing.T) {
 	o := &testTarget{}
 	v := linearVars(0)
 	v.Kind = MotionSpringKind
-	v.Spring = SpringDefault()
+	v.Spring = DefaultSpring()
 	v.Overwrite = OverwriteNone
 	tr := Track{Prop: PropX, N: 1, NKeys: 2, Values: []float32{0, 10}}
-	m := Tween(testTargetClass(), o, []Track{tr}, &v)
+	m := Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	require.InDelta(t, SpringSettle(&v.Spring, 0, 10), MotionDuration(m), 1e-9)
+	require.InDelta(t, v.Spring.Settle(0, 10), m.Duration(), 1e-9)
 
-	at := MotionDuration(m)
-	AnimTick(0)
-	AnimTick(at * 0.5)
+	at := m.Duration()
+	Tick(0)
+	Tick(at * 0.5)
 	require.Greater(t, o.V[0], float32(0))
-	AnimTick(at)
+	Tick(at)
 	require.InDelta(t, 10, o.V[0], 0.5)
-	require.False(t, AnimActive())
+	require.False(t, Active())
 }
 
 func TestMotionOverwrite(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
-	cls := testTargetClass()
 	interrupted := false
 	v1 := linearVars(1)
 	v1.Overwrite = OverwriteAuto
 	v1.Events = EvMotionInterrupt
-	v1.On = func(m *Motion, event int, data any) {
+	v1.On = func(m *Motion, event int) {
 		if event == EvMotionInterrupt {
 			interrupted = true
 		}
 	}
-	m1 := Tween(cls, o, []Track{scalarTrack(PropX, 0, 10)}, &v1)
+	m1 := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v1)
 	require.NotNil(t, m1)
 
 	v2 := linearVars(1)
 	v2.Overwrite = OverwriteAuto
-	m2 := Tween(cls, o, []Track{scalarTrack(PropX, 0, 20)}, &v2)
+	m2 := Tween(o, []Track{scalarTrack(PropX, 0, 20)}, &v2)
 	require.NotNil(t, m2)
 
-	AnimTick(0)
-	AnimTick(0.5)
+	Tick(0)
+	Tick(0.5)
 	require.True(t, interrupted, "the new motion interrupts the old one")
 	require.InDelta(t, 10, o.V[0], 1e-6, "the newer motion drives the property")
 }
@@ -605,11 +611,11 @@ func TestAnimExit(t *testing.T) {
 	resetAnimEngine()
 	o := &testTarget{}
 	v := linearVars(1)
-	m := Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v)
+	m := Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v)
 	require.NotNil(t, m)
-	require.True(t, AnimActive())
-	AnimExit()
-	require.False(t, AnimActive())
-	require.False(t, AnimTick(1))
-	require.Equal(t, 0.0, MotionTotalTime(m))
+	require.True(t, Active())
+	Exit()
+	require.False(t, Active())
+	require.False(t, Tick(1))
+	require.Equal(t, 0.0, m.TotalTime())
 }

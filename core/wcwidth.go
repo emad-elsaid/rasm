@@ -87,7 +87,6 @@ func mkWcwidth(ucs rune) int {
 	if bisearch(ucs, combining) {
 		return 0
 	}
-	wide := 0
 	if ucs >= 0x1100 &&
 		(ucs <= 0x115f || // Hangul Jamo initial consonants
 			ucs == 0x2329 || ucs == 0x232a ||
@@ -100,9 +99,9 @@ func mkWcwidth(ucs rune) int {
 			(ucs >= 0xffe0 && ucs <= 0xffe6) ||
 			(ucs >= 0x20000 && ucs <= 0x2fffd) ||
 			(ucs >= 0x30000 && ucs <= 0x3fffd)) {
-		wide = 1
+		return 2
 	}
-	return 1 + wide
+	return 1
 }
 
 // wcwidthOrError is BLI_wcwidth_or_error: private-use areas (icon

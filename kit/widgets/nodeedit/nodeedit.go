@@ -577,14 +577,14 @@ func drawNoodle(rd *kit.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi b
 	wire := kit.RGBA(rd.Theme.NodeWire)
 	inner := color
 	if hi { // edge_select: links of selected nodes brighten
-		for k := 0; k < 3; k++ {
+		for k := range 3 {
 			inner[k] = inner[k] + (1-inner[k])*0.5
 		}
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], outlineW, wire)
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], th, inner)
 	}
 }
@@ -716,7 +716,7 @@ func drawNode(rd *kit.Renderer, editor, node *kit.Node, index int) {
 	if !g.collapsed && s > 0.3 {
 		m := float32(nodeDYS) * s
 		count := ctlCount(node)
-		for k := 0; k < count; k++ {
+		for k := range count {
 			c, _ := ctlGet(node, k)
 			cy := sy(editor, ctlY(node, k))
 			row := kit.R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
@@ -725,10 +725,10 @@ func drawNode(rd *kit.Renderer, editor, node *kit.Node, index int) {
 		}
 	}
 	// sockets and their rows
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		input := pass == 1
 		count := sockCount(node, input)
-		for k := 0; k < count; k++ {
+		for k := range count {
 			so, _ := sockGet(node, input, k)
 			cy := sy(editor, socketY(node, input, k))
 			if !g.collapsed && s > 0.3 {
@@ -827,9 +827,9 @@ func editorDraw(rd *kit.Renderer, editor *kit.Node) {
 func nodeAt(editor *kit.Node, x, y int) int {
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
-	for i := len(editor.Kids) - 1; i >= 0; i-- {
-		g := gn(editor.Kids[i])
-		if gx >= g.x && gx <= g.x+g.width && gy >= g.y && gy <= g.y+nodeHeight(editor.Kids[i]) {
+	for i, v := range slices.Backward(editor.Kids) {
+		g := gn(v)
+		if gx >= g.x && gx <= g.x+g.width && gy >= g.y && gy <= g.y+nodeHeight(v) {
 			return i
 		}
 	}
@@ -841,12 +841,12 @@ func socketAt(editor *kit.Node, x, y int) (node int, input bool, k int, ok bool)
 	s := scaleOf(editor)
 	reach := max(6, (nodeSockSize+4)*s)
 	best := reach * reach
-	for i := len(editor.Kids) - 1; i >= 0; i-- {
-		nd := editor.Kids[i]
-		for pass := 0; pass < 2; pass++ {
+	for i, nd := range slices.Backward(editor.Kids) {
+
+		for pass := range 2 {
 			in := pass == 1
 			count := sockCount(nd, in)
-			for kk := 0; kk < count; kk++ {
+			for kk := range count {
 				dx := sx(editor, socketX(nd, in)) - float32(x)
 				dy := sy(editor, socketY(nd, in, kk)) - float32(y)
 				d2 := dx*dx + dy*dy
@@ -874,7 +874,7 @@ func fieldAt(editor *kit.Node, x, y int) (node, k int, ok bool) {
 		return 0, 0, false
 	}
 	count := sockCount(nd, true)
-	for kk := 0; kk < count; kk++ {
+	for kk := range count {
 		so, _ := sockGet(nd, true, kk)
 		cy := sy(editor, socketY(nd, true, kk))
 		_, linked := inputLinked(editor, i, kk)
@@ -899,7 +899,7 @@ func ctlAt(editor *kit.Node, x, y int) (node, k int, ok bool) {
 		return 0, 0, false
 	}
 	count := ctlCount(nd)
-	for kk := 0; kk < count; kk++ {
+	for kk := range count {
 		if kit.FAbs(float32(y)-sy(editor, ctlY(nd, kk))) <= float32(nodeDY)*s*0.5 {
 			return i, kk, true
 		}
@@ -1131,11 +1131,8 @@ func ctlOpenMenu(editor, node *kit.Node, k int) {
 func (widget *NodeEditor) PopupPick(data any) {
 	editor := widget.BaseWidget()
 	d := ed(editor)
-	for _, kid := range editor.Kids { // the node may have gone while the menu was open
-		if kid == d.ctlNode {
-			ctlSetValue(d.ctlNode, d.ctlK, data.(int))
-			break
-		}
+	if slices.Contains(editor.Kids, d.ctlNode) {
+		ctlSetValue(d.ctlNode, d.ctlK, data.(int))
 	}
 }
 

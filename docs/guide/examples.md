@@ -2,26 +2,26 @@
 
 Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
 
-Every demo under `cmd/` is a small, runnable lesson. Start with the top rows and
-work down.
+Run these commands from the repository root. Windowed demos use the
+[selected host](/guide/hosts): Wayland or X11 on Linux.
 
 | Demo | Shows | Display |
 |---|---|---|
-| `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | X11 |
-| `go run ./cmd/demo -mode ui` | The facade: panels, tabs, scroll, inputs, numbers, colors | X11 |
+| `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | window |
+| `go run ./cmd/demo -mode ui` | The facade: panels, tabs, scroll, inputs, numbers, colors | window |
 | `go run ./cmd/demo -mode kit` | A raw node tree through `Context.Render` | headless |
 | `go run ./cmd/demo -mode raster` | Pure `gpu` drawing: shapes, text, images, meshes | headless |
-| `go run ./cmd/listdemo` | List, tree and grid views with selection and hover | X11 |
-| `go run ./cmd/textareademo` | Multi-line text, spans, selection and caret | X11 |
-| `go run ./cmd/nodedemo` | Node editor with sockets, controls and links | X11 |
-| `go run ./cmd/menudemo` | Menus, submenus, checkboxes, tooltip and pie menu | X11 |
-| `go run ./cmd/filedemo` | File browser with a sample folder and filters | X11 |
-| `go run ./cmd/colordemo -mode picker\|editors` | Picker popup; ramp, curve, normal ball and histogram | X11 |
+| `go run ./cmd/listdemo` | List, tree and grid views with selection and hover | window |
+| `go run ./cmd/textareademo` | Multi-line text, spans, selection and caret | window |
+| `go run ./cmd/nodedemo` | Node editor with sockets, controls and links | window |
+| `go run ./cmd/menudemo` | Menus, submenus, checkboxes, tooltip and pie menu | window |
+| `go run ./cmd/filedemo` | File browser with a sample folder and filters | window |
+| `go run ./cmd/colordemo -mode picker` | Picker popup; use `-mode editors` for the ramp, curve, normal ball and histogram | window |
 | `go run ./cmd/editordemo` | Editors and templates, headless | headless |
-| `go run ./cmd/screendemo` | Screen, areas, headers, sidebar, footer | X11 |
-| `go run ./cmd/regiondemo` | Regions, sidebar tabs, canvas display list | X11 |
-| `go run ./cmd/windowdemo` | The kit demo in a real window | X11 |
-| `go run ./cmd/gpudemo` | CPU raster versus the instance-stream seam | X11/headless |
+| `go run ./cmd/screendemo` | Screen, areas, headers, sidebar, footer | window |
+| `go run ./cmd/regiondemo` | Regions, sidebar tabs, canvas display list | window |
+| `go run ./cmd/windowdemo` | The kit demo in a real window | window |
+| `go run ./cmd/gpudemo` | CPU raster versus the instance-stream seam | window or headless |
 
 ## Flags
 
@@ -79,7 +79,7 @@ import (
 
 func main() {
 	// #region name
-	label := widgets.Label("Hello", widgets.LabelOpts{})
+	label := widgets.Label("Hello")
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

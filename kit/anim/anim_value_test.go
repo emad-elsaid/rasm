@@ -10,20 +10,20 @@ import (
 )
 
 func TestAnimPropIds(t *testing.T) {
-	require.Equal(t, PropScaleX, AnimProp("scaleX"))
-	require.Equal(t, PropScaleX, AnimProp("scale-x"))
-	require.Equal(t, PropScaleX, AnimProp("scale_x"))
-	require.Equal(t, PropRotate, AnimProp("rotation"))
-	require.Equal(t, PropBackgroundColor, AnimProp("bg"))
-	require.Equal(t, PropOpacity, AnimProp("autoAlpha"))
-	require.Zero(t, AnimProp(""))
-	require.Zero(t, AnimPropName(0))
+	require.Equal(t, PropScaleX, Prop("scaleX"))
+	require.Equal(t, PropScaleX, Prop("scale-x"))
+	require.Equal(t, PropScaleX, Prop("scale_x"))
+	require.Equal(t, PropRotate, Prop("rotation"))
+	require.Equal(t, PropBackgroundColor, Prop("bg"))
+	require.Equal(t, PropOpacity, Prop("autoAlpha"))
+	require.Zero(t, Prop(""))
+	require.Zero(t, PropName(0))
 
-	interned := AnimProp("myProp")
+	interned := Prop("myProp")
 	require.GreaterOrEqual(t, interned, PropFixed)
-	require.Equal(t, interned, AnimProp("my-prop"))
-	require.Equal(t, interned, AnimProp("MY_PROP"))
-	require.Equal(t, "myProp", AnimPropName(interned))
+	require.Equal(t, interned, Prop("my-prop"))
+	require.Equal(t, interned, Prop("MY_PROP"))
+	require.Equal(t, "myProp", PropName(interned))
 }
 
 func TestAnimParseValueNumbers(t *testing.T) {
@@ -32,24 +32,22 @@ func TestAnimParseValueNumbers(t *testing.T) {
 		val  float32
 		unit int
 		rel  int
-		n    int
 	}{
-		{"100", 100, UnitNone, 0, 1},
-		{"100px", 100, UnitPx, 0, 1},
-		{"50%", 50, UnitPercent, 0, 1},
-		{"2rem", 2, UnitRem, 0, 1},
-		{"45deg", 45, UnitDeg, 0, 1},
-		{".5turn", 0.5, UnitTurn, 0, 1},
-		{"+=50", 50, UnitNone, 1, 1},
-		{"-=50", 50, UnitNone, -1, 1},
-		{"+50px", 50, UnitPx, 0, 1},
-		{"  7em", 7, UnitEm, 0, 1},
+		{"100", 100, UnitNone, 0},
+		{"100px", 100, UnitPx, 0},
+		{"50%", 50, UnitPercent, 0},
+		{"2rem", 2, UnitRem, 0},
+		{"45deg", 45, UnitDeg, 0},
+		{".5turn", 0.5, UnitTurn, 0},
+		{"+=50", 50, UnitNone, 1},
+		{"-=50", 50, UnitNone, -1},
+		{"+50px", 50, UnitPx, 0},
+		{"  7em", 7, UnitEm, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.text, func(t *testing.T) {
-			var v [4]float32
-			unit, rel := -1, -1
-			require.Equal(t, c.n, AnimParseValue(c.text, &v, &unit, &rel))
+			v, unit, rel, ok := ParseValue(c.text)
+			require.True(t, ok)
 			require.InDelta(t, c.val, v[0], 1e-6)
 			require.Equal(t, c.unit, unit)
 			require.Equal(t, c.rel, rel)
@@ -72,9 +70,8 @@ func TestAnimParseValueColors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.text, func(t *testing.T) {
-			var v [4]float32
-			unit, rel := -1, -1
-			require.Equal(t, 4, AnimParseValue(c.text, &v, &unit, &rel))
+			v, unit, rel, ok := ParseValue(c.text)
+			require.True(t, ok)
 			require.Equal(t, UnitColor, unit)
 			require.Equal(t, 0, rel)
 			for i := range c.want {
@@ -87,9 +84,8 @@ func TestAnimParseValueColors(t *testing.T) {
 func TestAnimParseValueInvalid(t *testing.T) {
 	for _, text := range []string{"", "12abc", "nan", "inf", "not-a-value", "rgb(1 2)"} {
 		t.Run(text, func(t *testing.T) {
-			var v [4]float32
-			unit, rel := -1, -1
-			require.Zero(t, AnimParseValue(text, &v, &unit, &rel))
+			_, unit, rel, ok := ParseValue(text)
+			require.False(t, ok)
 			require.Equal(t, UnitNone, unit)
 			require.Equal(t, 0, rel)
 		})
@@ -97,9 +93,9 @@ func TestAnimParseValueInvalid(t *testing.T) {
 }
 
 func TestValueExitForgetsInternedNames(t *testing.T) {
-	id := AnimProp("ephemeralProp")
-	require.Equal(t, "ephemeralProp", AnimPropName(id))
-	AnimExit()
-	require.Empty(t, AnimPropName(id))
-	require.Equal(t, PropScaleX, AnimProp("scaleX"), "fixed ids survive")
+	id := Prop("ephemeralProp")
+	require.Equal(t, "ephemeralProp", PropName(id))
+	Exit()
+	require.Empty(t, PropName(id))
+	require.Equal(t, PropScaleX, Prop("scaleX"), "fixed ids survive")
 }

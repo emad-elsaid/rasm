@@ -39,7 +39,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
 	root.Add(a)
@@ -180,7 +180,7 @@ func TestPanelDragFloatsAboveSiblingBeforeReorder(t *testing.T) {
 
 	diff := 0
 	for y := st.drawn.Y; y < st.drawn.Y+panelHeaderH(r.a); y++ {
-		for x := 0; x < 240; x++ {
+		for x := range 240 {
 			if pixel(lifted, x, y) != pixel(plain, x, y) {
 				diff++
 			}
@@ -314,7 +314,7 @@ func TestPanelDragDamageOutsideParent(t *testing.T) {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
 	inner.Add(a)
@@ -484,7 +484,7 @@ func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
 	inner.Add(a)

@@ -9,7 +9,8 @@ behavior-fidelity with upstream where feasible.
 
 ## Quick start
 
-Add `github.com/emad-elsaid/bui-go` to your Go module and run:
+Use Go 1.27.4 or newer. In a Go module, run
+`go get github.com/emad-elsaid/bui-go`, save this as `main.go`, then run `go run .`:
 
 ```go
 package main
@@ -29,13 +30,19 @@ func main() {
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
-		log.Fatal(err)
+		log.Print(err)
 	}
 }
 ```
 
 The root `ui` package provides app lifecycle and shared core helpers. Import
 feature packages such as `ui/widgets` explicitly for their constructors.
+Native windows run on Linux with Wayland or X11. You can also
+[render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
+
+For animation, import [`kit/anim`](kit/anim) directly. Nodes implement
+`anim.Target`, so you can pass them to `anim.Tween` without an adapter.
+See [Animations](docs/guide/theming.md#animations) for a working example.
 
 ## Documentation
 
@@ -48,7 +55,7 @@ Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
 
 ```bash
 cd docs
-npm install
+npm ci
 npm run examples
 npm run dev
 ```
@@ -63,7 +70,7 @@ does only that step. Every started example keeps its own Go runtime and heap for
 ## Why
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works
-- GC replaces the kit's retain/release tables and the cgo handle registries
+- Go owns widget memory. Close apps and release motion handles when done.
 - Software, WebGL, native GL and Vulkan backends consume the same drawing stream
 - It follows the same pattern as my other pure-Go rewrites (`alpm`, `stow`,
   `diffutils` in [fest](https://github.com/emad-elsaid/fest))
@@ -78,9 +85,8 @@ variable font axes are deferred; see the full list in
 delivered, not that every upstream capability is available.
 
 The ten port phases are done (raster, blenlib subset, text, node tree, input,
-widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
-top of the faithful port, the Go native rework replaced the C runtime shape:
-per-context renderers instead of global draw state, typed events, typed
+widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam).
+The Go implementation uses per-context renderers, typed events, typed
 properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). The physical architecture is split: `ui/core` components, `ui/app`

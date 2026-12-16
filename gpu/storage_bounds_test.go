@@ -13,7 +13,7 @@ func TestTextureRegistryStopsAtRepresentableSlots(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
 	var last int
-	for i := 0; i < texMaxSlots; i++ {
+	for i := range texMaxSlots {
 		last = TextureCreate(1, 1, nil, 0)
 		require.NotZero(t, last, "slot %d", i)
 	}

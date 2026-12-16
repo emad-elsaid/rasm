@@ -8,8 +8,8 @@ package anim
 
 // Controls.
 
-// MotionPlay is BK_motion_play.
-func MotionPlay(m *Motion) {
+// Play is BK_motion_play.
+func (m *Motion) Play() {
 	if m == nil || m.killed {
 		return
 	}
@@ -20,16 +20,16 @@ func MotionPlay(m *Motion) {
 	wake(m)
 }
 
-// MotionPause is BK_motion_pause.
-func MotionPause(m *Motion) {
+// Pause is BK_motion_pause.
+func (m *Motion) Pause() {
 	if m != nil && !m.paused {
 		reanchor(m)
 		m.paused = true
 	}
 }
 
-// MotionResume is BK_motion_resume.
-func MotionResume(m *Motion) {
+// Resume is BK_motion_resume.
+func (m *Motion) Resume() {
 	if m != nil && m.paused && !m.killed {
 		ensurePlaced(m)
 		m.anchorParent = parentTime(m)
@@ -38,8 +38,8 @@ func MotionResume(m *Motion) {
 	}
 }
 
-// MotionReverse is BK_motion_reverse.
-func MotionReverse(m *Motion) {
+// Reverse is BK_motion_reverse.
+func (m *Motion) Reverse() {
 	if m == nil || m.killed {
 		return
 	}
@@ -50,8 +50,8 @@ func MotionReverse(m *Motion) {
 	wake(m)
 }
 
-// MotionSeek is BK_motion_seek.
-func MotionSeek(m *Motion, time float64) bool {
+// Seek is BK_motion_seek.
+func (m *Motion) Seek(time float64) bool {
 	if !isFinite64(time) {
 		return false
 	}
@@ -60,25 +60,25 @@ func MotionSeek(m *Motion, time float64) bool {
 	}
 	ensurePlaced(m)
 	m.anchorParent = parentTime(m)
-	m.anchorLocal = clampD(time, 0.0, MotionTotalDuration(m))
+	m.anchorLocal = clampD(time, 0.0, m.TotalDuration())
 	renderMotion(m, m.anchorLocal, true)
 	return true
 }
 
-// MotionRestart is BK_motion_restart.
-func MotionRestart(m *Motion) {
+// Restart is BK_motion_restart.
+func (m *Motion) Restart() {
 	if m == nil || m.killed {
 		return
 	}
 	m.started = false
 	m.reversed = false
 	m.paused = false
-	MotionSeek(m, 0.0)
+	m.Seek(0.0)
 	wake(m)
 }
 
-// MotionSetProgress is BK_motion_set_progress: progress of one iteration.
-func MotionSetProgress(m *Motion, progress float64) bool {
+// SetProgress is BK_motion_set_progress: progress of one iteration.
+func (m *Motion) SetProgress(progress float64) bool {
 	if !isFinite64(progress) {
 		return false
 	}
@@ -88,29 +88,29 @@ func MotionSetProgress(m *Motion, progress float64) bool {
 		if m.yoyo && iter&1 != 0 {
 			it = m.dur - it
 		}
-		MotionSeek(m, float64(iter)*(m.dur+m.rdelay)+it)
+		m.Seek(float64(iter)*(m.dur+m.rdelay) + it)
 	}
 	return true
 }
 
-// MotionSetTotalProgress is BK_motion_set_total_progress.
-func MotionSetTotalProgress(m *Motion, progress float64) bool {
+// SetTotalProgress is BK_motion_set_total_progress.
+func (m *Motion) SetTotalProgress(progress float64) bool {
 	if !isFinite64(progress) {
 		return false
 	}
 	if m != nil {
-		total := MotionTotalDuration(m)
+		total := m.TotalDuration()
 		span := total
 		if total >= never {
 			span = m.dur
 		}
-		MotionSeek(m, clampD(progress, 0.0, 1.0)*span)
+		m.Seek(clampD(progress, 0.0, 1.0) * span)
 	}
 	return true
 }
 
-// MotionSetTimeScale is BK_motion_set_time_scale.
-func MotionSetTimeScale(m *Motion, scale float64) bool {
+// SetTimeScale is BK_motion_set_time_scale.
+func (m *Motion) SetTimeScale(scale float64) bool {
 	if !isFinite64(scale) {
 		return false
 	}
@@ -124,21 +124,21 @@ func MotionSetTimeScale(m *Motion, scale float64) bool {
 	return true
 }
 
-// MotionComplete is BK_motion_complete: to its end now.
-func MotionComplete(m *Motion) {
+// Complete is BK_motion_complete: to its end now.
+func (m *Motion) Complete() {
 	if m != nil && !m.killed {
-		total := MotionTotalDuration(m)
+		total := m.TotalDuration()
 		if total >= never {
-			MotionSeek(m, m.dur)
+			m.Seek(m.dur)
 		} else {
-			MotionSeek(m, total)
+			m.Seek(total)
 		}
 		m.paused = true
 	}
 }
 
-// MotionKill is BK_motion_kill: stopped where it is, out of its timeline.
-func MotionKill(m *Motion) {
+// Kill is BK_motion_kill: stopped where it is, out of its timeline.
+func (m *Motion) Kill() {
 	if m == nil || m.killed {
 		return
 	}
@@ -152,7 +152,7 @@ func MotionKill(m *Motion) {
 	// next first: killing a child detaches it
 	for c := m.first; c != nil; {
 		next := c.next
-		MotionKill(c)
+		c.Kill()
 		c = next
 	}
 	if m.timeline {
@@ -161,56 +161,56 @@ func MotionKill(m *Motion) {
 	detach(m)
 }
 
-// MotionIsActive is BK_motion_is_active.
-func MotionIsActive(m *Motion) bool {
+// Active is BK_motion_is_active.
+func (m *Motion) Active() bool {
 	if m == nil || m.parent == nil || m.paused || m.killed {
 		return false
 	}
 	t := localAt(m, parentTime(m))
-	return t >= 0.0 && t < MotionTotalDuration(m)
+	return t >= 0.0 && t < m.TotalDuration()
 }
 
-// MotionPaused is BK_motion_paused.
-func MotionPaused(m *Motion) bool { return m != nil && m.paused }
+// Paused is BK_motion_paused.
+func (m *Motion) Paused() bool { return m != nil && m.paused }
 
-// MotionReversed is BK_motion_reversed.
-func MotionReversed(m *Motion) bool { return m != nil && m.reversed }
+// Reversed is BK_motion_reversed.
+func (m *Motion) Reversed() bool { return m != nil && m.reversed }
 
-// MotionTotalTime is BK_motion_total_time.
-func MotionTotalTime(m *Motion) float64 {
+// TotalTime is BK_motion_total_time.
+func (m *Motion) TotalTime() float64 {
 	if m == nil {
 		return 0.0
 	}
 	return m.t
 }
 
-// MotionTime is BK_motion_time: the motion's own time, without repeats.
-func MotionTime(m *Motion) float64 {
+// Time is BK_motion_time: the motion's own time, without repeats.
+func (m *Motion) Time() float64 {
 	if m == nil {
 		return 0.0
 	}
-	var iter int
-	return iterationTime(m, m.t, &iter)
+	it, _ := m.iterationTime(m.t)
+	return it
 }
 
-// MotionProgress is BK_motion_progress.
-func MotionProgress(m *Motion) float64 {
+// Progress is BK_motion_progress.
+func (m *Motion) Progress() float64 {
 	if m != nil && m.dur > 0.0 {
-		return MotionTime(m) / m.dur
+		return m.Time() / m.dur
 	}
 	return 1.0
 }
 
-// MotionTimeScale is BK_motion_time_scale.
-func MotionTimeScale(m *Motion) float64 {
+// TimeScale is BK_motion_time_scale.
+func (m *Motion) TimeScale() float64 {
 	if m == nil {
 		return 1.0
 	}
 	return m.ts
 }
 
-// MotionVelocity is BK_motion_velocity: a property's velocity now (units per second).
-func MotionVelocity(m *Motion, prop int) float32 {
+// Velocity is BK_motion_velocity: a property's velocity now (units per second).
+func (m *Motion) Velocity(prop int) float32 {
 	if m == nil || m.timeline {
 		return 0.0
 	}
@@ -219,11 +219,9 @@ func MotionVelocity(m *Motion, prop int) float32 {
 		if t.prop != prop || t.killed || !m.resolved {
 			continue
 		}
-		var iter int
-		it := iterationTime(m, m.t, &iter)
+		it, _ := m.iterationTime(m.t)
 		if m.kind != MotionTweenKind && t.n == 1 {
-			var pos, vel float32
-			physicsEval(t.ph, it, &pos, &vel)
+			_, vel := t.ph.eval(it)
 			return vel
 		}
 		// a keyframed value: its slope at this time
@@ -233,9 +231,8 @@ func MotionVelocity(m *Motion, prop int) float32 {
 		if b <= a || m.dur <= 0.0 {
 			return 0.0
 		}
-		var va, vb [4]float32
-		trackEval(m, t, a, a/m.dur, &va)
-		trackEval(m, t, b, b/m.dur, &vb)
+		va := t.eval(m, a, a/m.dur)
+		vb := t.eval(m, b, b/m.dur)
 		return float32((float64(vb[0]) - float64(va[0])) / (b - a) * m.ts)
 	}
 	return 0.0

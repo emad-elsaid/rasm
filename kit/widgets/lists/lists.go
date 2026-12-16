@@ -123,10 +123,7 @@ func rvScrollIntoView(n *kit.Node) {
 
 func (w *rowView) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
-	total := int64(n.Rows)*int64(rvRowH(n)) + int64(2*rvPad(n)+rvHeaderH(n))
-	if total > math.MaxInt32 {
-		total = math.MaxInt32
-	}
+	total := min(int64(n.Rows)*int64(rvRowH(n))+int64(2*rvPad(n)+rvHeaderH(n)), math.MaxInt32)
 	return 8 * rd.Unit(), int(total)
 }
 
@@ -163,7 +160,7 @@ func rvDrawHeaders(rd *kit.Renderer, n *kit.Node, x0, w int) {
 	rd.FillF(float32(x0), float32(y+hh-1), float32(w), 1, line)
 	tc := rd.Theme.Text
 	tc[3] = 170
-	for k := 0; k < ncols; k++ {
+	for k := range ncols {
 		r := kit.R(xs[k], y, xs[k+1]-xs[k], hh)
 		rd.TextIn(r, n.Shortcuts.V[k], tc, kit.AlignLeft, false)
 		if k != 0 {
@@ -239,7 +236,7 @@ func (w *rowView) Press(e *kit.InputEvent) int {
 		var xs [17]int
 		ncols := min(16, len(n.Shortcuts.V))
 		rvColumns(ncols, n.X+rvPad(n), n.W-2*rvPad(n)-rvBarW(n), &xs)
-		for k := 0; k < ncols; k++ {
+		for k := range ncols {
 			if e.X >= xs[k] && e.X < xs[k+1] {
 				kit.Emit(n, kit.EvClick, nil, float64(k), 0)
 				break
@@ -281,10 +278,7 @@ func rvStep(n *kit.Node, dir int) {
 		return
 	}
 	i := ops.selected()
-	start := 0
-	if i >= 0 {
-		start = i
-	}
+	start := max(i, 0)
 	ops.selectRow(kit.ClampI(start-dir, 0, count-1))
 	if rowStateOf(n).SelMode >= 2 { // extended / single: the keyboard moves the selection
 		ops.clearMarks()
@@ -1110,7 +1104,7 @@ func (w *Tree) drawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
 	depth, ind := t.depth[row], treeIndent(n)
 	if t.guides {
 		line := kit.RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
-		for d := 0; d < depth; d++ {
+		for d := range depth {
 			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
 		}
 	}

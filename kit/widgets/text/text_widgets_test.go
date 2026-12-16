@@ -364,8 +364,8 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
 	n.Widget.(kit.Drawer).Draw(testRD)
 	ph := 0
-	for y := 0; y < 20; y++ {
-		for x := 0; x < 100; x++ {
+	for y := range 20 {
+		for x := range 100 {
 			if pixel(r, x, y)&0xFF > 40 {
 				ph++
 			}
@@ -380,7 +380,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	rm := drawRig(120, 24)
 	m.Widget.(kit.Drawer).Draw(testRD)
 	stars := 0
-	for x := 0; x < 100; x++ {
+	for x := range 100 {
 		if pixel(rm, x, 10)&0xFF > 40 {
 			stars++
 		}
@@ -394,7 +394,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 	h.Widget.(kit.Drawer).Draw(testRD)
 	off := 0
-	for x := 0; x < 100; x++ {
+	for x := range 100 {
 		if pixel(r, x, 10)&0xFF > 60 {
 			off++
 		}
@@ -404,7 +404,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	h.Text = "Ctrl S"
 	h.Widget.(kit.Drawer).Draw(testRD)
 	on := 0
-	for x := 0; x < 100; x++ {
+	for x := range 100 {
 		if pixel(r2, x, 10)&0xFF > 60 {
 			on++
 		}

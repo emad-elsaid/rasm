@@ -11,7 +11,7 @@ import (
 func main() {
 	// #region tour-row
 	row := ui.Row(uiwidgets.Button("Save", uiwidgets.ButtonOpts{
-		Opts:    ui.Opts{Fixed: true},
+		Fixed:   true,
 		OnClick: func() {},
 	}),
 		uiwidgets.Checkbox("Visible", true, uiwidgets.CheckOpts{}),

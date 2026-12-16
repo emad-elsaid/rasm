@@ -47,7 +47,7 @@ func kitDemo() {
 	sc := kit.NewScroll().BaseWidget()
 	sc.Rows = 3
 	tall := kit.NewColumn().BaseWidget()
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
 	}
 	sc.Add(tall)

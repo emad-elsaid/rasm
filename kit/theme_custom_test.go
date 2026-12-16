@@ -366,7 +366,7 @@ func TestThemeLoadErrors(t *testing.T) {
 
 	var many strings.Builder
 	many.WriteString(`{"themes":[`)
-	for i := 0; i < 65; i++ {
+	for i := range 65 {
 		if i > 0 {
 			many.WriteString(",")
 		}

@@ -6,7 +6,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 
 // NewList creates a List widget.
 func NewList() *List {
-	w := &List{rowView: rowView{RenameRow: -1}}
+	w := &List{RenameRow: -1}
 	kit.InitBase(w)
 	w.Flags |= kit.NFHasMin | kit.NFInteger
 	w.Vmin = 0
@@ -16,8 +16,8 @@ func NewList() *List {
 // NewTree creates a Tree widget.
 func NewTree() *Tree {
 	w := &Tree{
-		rowView: rowView{RenameRow: -1},
-		data:    treeData{guides: true},
+		RenameRow: -1,
+		data:      treeData{guides: true},
 	}
 	n := kit.InitBase(w)
 	n.Rows = 8

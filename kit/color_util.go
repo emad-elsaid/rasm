@@ -27,7 +27,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 		v[i] = uint32(u)
 	}
 	var out [4]float32
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		out[k] = float32(v[k]) / 255
 	}
 	return out, true

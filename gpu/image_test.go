@@ -31,8 +31,8 @@ func TestDrawImage1To1IsCopy(t *testing.T) {
 	}
 	r := NewRaster(10, 10)
 	r.DrawImage(2, 2, 4, 4, img, nil, 1, 0)
-	for y := 0; y < 4; y++ {
-		for x := 0; x < 4; x++ {
+	for y := range 4 {
+		for x := range 4 {
 			require.Equal(t, img.PX[y*4+x]&0xFFFFFF, px(r, 2+x, 2+y))
 		}
 	}
@@ -62,7 +62,7 @@ func TestDrawImageScaledBilinear(t *testing.T) {
 func TestPixmapReadNV12(t *testing.T) {
 	// 4x2, uniform luma 81, neutral chroma -> gray 0x4C
 	img := &Pixmap{W: 4, H: 2, Format: PixmapNV12BT601, NV12: make([]byte, 12)}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		img.NV12[i] = 81
 	}
 	for i := 8; i < 12; i++ {
@@ -90,7 +90,7 @@ func TestPixmapReadNV12RejectsOddDimensions(t *testing.T) {
 
 func TestDrawImageNV12(t *testing.T) {
 	img := &Pixmap{W: 4, H: 2, Format: PixmapNV12BT601, NV12: make([]byte, 12)}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		img.NV12[i] = 81
 	}
 	for i := 8; i < 12; i++ {

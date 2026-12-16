@@ -30,7 +30,7 @@ func main() {
 		}},
 	)
 	screen := uiscreen.Screen(uiscreen.ScreenOpts{
-		Opts:   ui.Opts{Fill: true},
+		Fill:   true,
 		Axis:   screen.AxisV,
 		Factor: 0.6,
 	}, viewport, outliner)

@@ -266,7 +266,7 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 
 // Premultiply is imb_premultiply_rgba.
 func Premultiply(dst []uint32, rgba []byte, n int) {
-	for i := 0; i < n; i++ {
+	for i := range n {
 		p := rgba[i*4:]
 		a := uint32(p[3])
 		if a == 255 {
@@ -285,7 +285,7 @@ func Premultiply(dst []uint32, rgba []byte, n int) {
 
 // Unpremultiply is imb_unpremultiply.
 func unpremultiply(rgba []byte, src []uint32, n int) {
-	for i := 0; i < n; i++ {
+	for i := range n {
 		c := src[i]
 		a := c >> 24
 		r := (c >> 16) & 0xFF
@@ -320,7 +320,7 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	if ib == nil {
 		return nil
 	}
-	for y := 0; y < h; y++ {
+	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], rgba[y*stride:], w)
 	}
 	return ib
@@ -386,7 +386,7 @@ func imageToImBuf(img image.Image) *ImBuf {
 	}
 	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
-	for y := 0; y < h; y++ {
+	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], nrgba.Pix[y*nrgba.Stride:], w)
 	}
 	return ib
@@ -415,9 +415,9 @@ func imageToImBufWuffs(img image.Image) *ImBuf {
 	}
 	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
-	for y := 0; y < h; y++ {
+	for y := range h {
 		row := nrgba.Pix[y*nrgba.Stride:]
-		for x := 0; x < w; x++ {
+		for x := range w {
 			ib.Rect[y*w+x] = wuffsPremulPixel(row[x*4], row[x*4+1], row[x*4+2], row[x*4+3])
 		}
 	}
@@ -437,8 +437,8 @@ func imageToImBufPremul(img image.Image) *ImBuf {
 	if ib == nil {
 		return nil
 	}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
 			r, g, bl, a := rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2], rgba.Pix[i+3]
 			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
@@ -656,7 +656,7 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	if len(data) == 0 {
 		return nil, ErrDecode
 	}
-	cp := append([]byte(nil), data...)
+	cp := bytes.Clone(data)
 	info, ok := Probe(cp)
 	_, _, _, _, webpAnim, _ := webpInfo(cp)
 	if !ok || (info.Format != ImageGIF && (info.Format != ImageWebP || !webpAnim)) {

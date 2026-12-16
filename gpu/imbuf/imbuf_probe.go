@@ -257,7 +257,7 @@ func TIFFOrientation(tiff []byte) int {
 	}
 	ifd := int(off)
 	count := rd16(tiff[ifd:], le)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		e := ifd + 2 + i*12
 		if e+12 > len(tiff) {
 			break

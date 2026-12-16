@@ -107,10 +107,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		children = append(children, Label(label, LabelOpts{}))
 	}
 	children = append(children, block)
-	spacing := int(math.RoundToEven(float64(kit.Unit()) * 0.1))
-	if spacing < 1 {
-		spacing = 1
-	}
+	spacing := max(int(math.RoundToEven(float64(kit.Unit())*0.1)), 1)
 	out := core.ColumnWith(core.StackOpts{Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange

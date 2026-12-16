@@ -124,8 +124,8 @@ func sanitizeSVG(s string) string {
 		}
 		out.WriteString(tag)
 	}
-	for k := len(stack) - 1; k >= 0; k-- {
-		out.WriteString("</" + stack[k] + ">")
+	for _, s := range slices.Backward(stack) {
+		out.WriteString("</" + s + ">")
 	}
 	return out.String()
 }
@@ -201,10 +201,7 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 			sb = min(255, (int(b)*255+int(a)/2)/int(a))
 		}
 		gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
-		aa := uint32(gray*float32(a)/255 + 0.5)
-		if aa > 255 {
-			aa = 255
-		}
+		aa := min(uint32(gray*float32(a)/255+0.5), 255)
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
 	p := &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB}

@@ -55,7 +55,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
 	cls := &touchTestClass{
-		Base: Base{Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags}},
+		Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags},
 		log:  log,
 	}
 	n := InitBase(cls)
@@ -224,7 +224,7 @@ func TestTouchRawFlagClearsOnLift(t *testing.T) {
 	ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
 	require.Equal(t, TouchTap, ctx.touch.State)
 	ctx.Touch(1, TouchUp, 10, 10, 1010, 0)
-	for i := 0; i < maxTouch; i++ {
+	for i := range maxTouch {
 		require.NotEqual(t, contactRaw, ctx.touch.C[i].role)
 	}
 }

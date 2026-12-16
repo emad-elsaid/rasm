@@ -124,7 +124,7 @@ var (
 // splineInit is the C's static initializer: SPLINE_POSITION by bisection.
 func splineInit() {
 	xMin := float32(0)
-	for i := 0; i < flingSamples; i++ {
+	for i := range flingSamples {
 		alpha := float32(i) / flingSamples
 		xMax := float32(1)
 		var x, coef float32

@@ -51,7 +51,7 @@ func TestUnbindKeepsCallerReplacedOn(t *testing.T) {
 }
 
 func TestDispatchRacesUnbindSafely(t *testing.T) {
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		ctx := kit.NewContext(kit.NewColumn())
 		Bind(ctx)
 		on := ctx.On
@@ -59,7 +59,7 @@ func TestDispatchRacesUnbindSafely(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				on(kit.CallEvent{Fn: func() {}})
 			}
 		}()

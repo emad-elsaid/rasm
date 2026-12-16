@@ -21,7 +21,7 @@ func NewCurve() *Curve {
 	w := &Curve{}
 	kit.InitBase(w)
 	d := &curveData{nchannels: 1, selected: -1, drag: -1}
-	for c := 0; c < 4; c++ {
+	for c := range 4 {
 		d.npts[c] = 2
 		d.pts[c][1] = [2]float32{1, 1}
 	}

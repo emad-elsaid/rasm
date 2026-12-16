@@ -10,7 +10,7 @@ import (
 
 func main() {
 	// #region tour-tabs
-	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Fixed: true}),
 		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
 	),
 		ui.Row(uiwidgets.Button("Apply", uiwidgets.ButtonOpts{OnClick: func() {}})),

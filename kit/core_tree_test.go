@@ -29,7 +29,7 @@ func TestDetachClearsVacatedSlot(t *testing.T) {
 func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 	calls := 0
 	stateful := &acceptingClass{
-		Base: Base{Meta: Metadata{Name: "stateful"}},
+		Meta: Metadata{Name: "stateful"},
 		accept: func(child *Node) bool {
 			calls++
 			return calls == 1

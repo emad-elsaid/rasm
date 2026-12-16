@@ -19,7 +19,7 @@ func main() {
 				Placeholder: "Write a task",
 			}),
 			widgets.Button("Add", widgets.ButtonOpts{
-				Opts: ui.Opts{Fixed: true},
+				Fixed: true,
 				OnClick: func() {
 					tasks.Add(ui.Box(widgets.Label("New task")))
 				},

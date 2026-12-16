@@ -125,26 +125,24 @@ func (d *demo) goTab(i int) {
 
 func (d *demo) buildHeader() *kit.Node {
 	title := uiwidgets.Label("BUI Go · Kitchen Sink", uiwidgets.LabelOpts{
-		Opts: ui.Opts{Fixed: true},
-		Bold: true,
+		Fixed: true,
+		Bold:  true,
 	})
 	version := uiwidgets.Label("kit "+kit.Version, uiwidgets.LabelOpts{
-		Opts:  ui.Opts{Fixed: true},
+		Fixed: true,
 		Color: dim(),
 	})
 	theme := uiwidgets.EnumRow("", []string{"Dark", "Light"}, "Dark", uiwidgets.EnumOpts{
-		ChoiceOpts: uiwidgets.ChoiceOpts{
-			Opts: ui.Opts{Weight: 1, Desc: "Switch this context's theme"},
-			OnChange: func(v string) {
-				name := strings.ToLower(strings.TrimSpace(v))
-				if d.app.Ctx.SetTheme(name) {
-					d.flash("theme → %s (F12 flips it)", name)
-				}
-			},
+		Weight: 1, Desc: "Switch this context's theme",
+		OnChange: func(v string) {
+			name := strings.ToLower(strings.TrimSpace(v))
+			if d.app.Ctx.SetTheme(name) {
+				d.flash("theme → %s (F12 flips it)", name)
+			}
 		},
 	})
 	motion := uiwidgets.Checkbox("Motion", true, uiwidgets.CheckOpts{
-		Opts: ui.Opts{Weight: 1, Desc: "Toggle the kit animation engine"},
+		Weight: 1, Desc: "Toggle the kit animation engine",
 		OnChange: func(on bool) {
 			kit.SetAnimations(on)
 			d.flash("animations → %v", on)
@@ -155,10 +153,10 @@ func (d *demo) buildHeader() *kit.Node {
 
 func (d *demo) buildFooter() *kit.Node {
 	d.status = uiwidgets.Label("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		uiwidgets.LabelOpts{Opts: ui.Opts{Weight: 1}, Color: dim()})
+		uiwidgets.LabelOpts{Weight: 1, Color: dim()})
 	keys := uiwidgets.Label("drag splits · wheel scrolls · drag curves and ramp stops",
-		uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
-	d.render = uiwidgets.Label("", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()})
+		uiwidgets.LabelOpts{Fixed: true, Color: dim()})
+	d.render = uiwidgets.Label("", uiwidgets.LabelOpts{Fixed: true, Color: dim()})
 	return ui.RowWith(ui.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
 }
 

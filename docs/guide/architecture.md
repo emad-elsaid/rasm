@@ -13,6 +13,7 @@ core        rects, strings, UTF-8 cursor, width, expressions, search
 gpu         software raster, text, images, the Sink stream
   ↑ (kit also imports core)
 kit         node tree, layout, input, drawing, host contracts
+kit/anim    easing, springs, timelines and tween targets
   ↑
 ui/core     shared options, events, motion, containers
   ↑
@@ -54,6 +55,19 @@ bundles and the platform hosts.
 
 Constructors build a `*kit.Node` with typed kit/widget constructors and apply
 shared options with `Opts.Apply`.
+
+### Motion targets
+
+`ui/core` turns `Initial`, `Animate` and `Transition` into tracks for
+`kit/anim`. A `*kit.Node` satisfies `anim.Target` through `AnimationValue`
+and `SetAnimationValue`. Custom targets should use a comparable type, usually
+a pointer, because the engine indexes active tracks by target and property.
+
+The timeline and caller each hold a running motion. `ui/core` releases its
+handle immediately. An application that needs playback controls can keep
+the handle and release it later. The last release calls `ReleaseAnimation`
+on targets implementing `anim.TargetLifecycle`, then runs the motion's
+`Cleanup` callback. See [Animations](/guide/theming#animations).
 
 ### Calling the API
 
@@ -291,7 +305,7 @@ See [Hosts](/guide/hosts).
    change `gpu.Raster`.
 2. Implement `gpu.Presenter` (`Sink`, `Close`) if it owns a context.
 3. Use `gpu.FuncSink` and leave unsupported callbacks nil.
-4. Compare against `gpu.SoftwareSink` and the software raster in a headless
+4. Compare against `gpu.SoftwareBackend` and the software raster in a headless
    parity test. Software remains the pixel reference.
 5. If it presents into a window, add a `selection.RendererOption` from its
    availability probe to the host's `RendererCandidates`, and add its name to

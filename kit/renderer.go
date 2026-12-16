@@ -239,10 +239,9 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	if ell {
 		prefix = fit[:len(fit)-len("…")]
 	}
-	n := len(prefix)
-	if n > 508 { // BK_MIN(n, sizeof(buf) - 4)
-		n = 508
-	}
+	n := min(len(prefix),
+		// BK_MIN(n, sizeof(buf) - 4)
+		508)
 	drawn := prefix[:n]
 	if ell {
 		drawn += "…"

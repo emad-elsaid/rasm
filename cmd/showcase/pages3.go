@@ -28,12 +28,12 @@ func (d *demo) mediaPage() *kit.Node {
 		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
-			uiwidgets.Label(fit, uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			uiwidgets.Label(fit, uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
 			img,
 		))
 	}
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(8)}, Columns: new(2)}, cells...),
+		ui.GridWith(ui.GridOpts{Spacing: new(8), Columns: new(2)}, cells...),
 	)
 
 	still := uimedia.Image(d.assets.checker, uimedia.ImageOpts{FS: d.assets.fs, Fit: "contain"})
@@ -94,7 +94,7 @@ func newBounceState() *bounceState {
 		{0.60, 0.55, 0.95, 1},
 		{0.95, 0.75, 0.30, 1},
 	}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		s.balls = append(s.balls, ball{
 			x: 40 + float32(i)*90, y: 50 + float32(i%2)*40,
 			vx: float32(90 + i*23), vy: float32(70 + i*17),
@@ -218,13 +218,13 @@ func (d *demo) customPage() *kit.Node {
 	chips := make([]*kit.Node, 0, len(icons))
 	for _, name := range icons {
 		chips = append(chips, uiwidgets.Label(name, uiwidgets.LabelOpts{
-			Opts:  ui.Opts{Fixed: true},
+			Fixed: true,
 			Icon:  name,
 			Color: dim(),
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(6)}, Columns: new(4)}, chips...),
+		ui.GridWith(ui.GridOpts{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
 	green := ui.Color3(0.18, 0.55, 0.32)

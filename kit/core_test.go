@@ -98,7 +98,7 @@ func TestTreeAddMoveRemove(t *testing.T) {
 
 func TestAcceptHook(t *testing.T) {
 	picky := &acceptFixture{
-		Base:   Base{Meta: Metadata{Name: "picky"}},
+		Meta:   Metadata{Name: "picky"},
 		accept: func(child *Node) bool { return child.Type() == "row" },
 	}
 	root := InitBase(picky)
@@ -110,7 +110,7 @@ func TestDetachHooks(t *testing.T) {
 	var detached *Node
 	var hooked *detachFixture
 	hooked = &detachFixture{
-		Base:     Base{Meta: Metadata{Name: "hooked"}},
+		Meta:     Metadata{Name: "hooked"},
 		detach:   func(c *Node) { require.Equal(t, hooked.BaseWidget(), c.Parent) },
 		detached: func(c *Node) { detached = c },
 	}
@@ -138,7 +138,7 @@ func TestContext(t *testing.T) {
 
 func TestHitTest(t *testing.T) {
 	type hotWidget struct{ Base }
-	interactive := &hotWidget{Base: Base{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}}
+	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
 	root := NewColumn().BaseWidget()
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
@@ -261,7 +261,7 @@ func TestStrsAt(t *testing.T) {
 
 	// a class's own list wins
 	hooked := InitBase(&propFixture{
-		Base: Base{Meta: Metadata{Name: "strs-hooks"}},
+		Meta: Metadata{Name: "strs-hooks"},
 		getStrs: func(string) ([]string, bool) {
 			return []string{"x", "y"}, true
 		},
@@ -276,7 +276,7 @@ func TestStrsAt(t *testing.T) {
 func TestClassPropertyHooks(t *testing.T) {
 	var special float64
 	custom := &propFixture{
-		Base: Base{Meta: Metadata{Name: "custom-props"}},
+		Meta: Metadata{Name: "custom-props"},
 		setNum: func(key string, v float64) bool {
 			if key == "special" {
 				special = v
@@ -388,7 +388,7 @@ func TestFlagForgetOnHide(t *testing.T) {
 
 func TestNodeInPopupWalksClassFlags(t *testing.T) {
 	type popupWidget struct{ Base }
-	menu := InitBase(&popupWidget{Base: Base{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}}})
+	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
 	item := NewColumn().BaseWidget()
 	menu.Add(item)
 	require.True(t, nodeInPopup(item)) // an item inside the popup
@@ -420,7 +420,7 @@ func TestChangedPayloadCarriesValue(t *testing.T) {
 func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 	freed := 0
 	newFreeFixture := func() *freeFixture {
-		return &freeFixture{Base: Base{Meta: Metadata{Name: "free-child"}}, free: func() { freed++ }}
+		return &freeFixture{Meta: Metadata{Name: "free-child"}, free: func() { freed++ }}
 	}
 	parent := NewColumn().BaseWidget()
 	child := InitBase(newFreeFixture())
@@ -444,7 +444,7 @@ func TestHitAtAndLinkFields(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-	b := InitBase(&pressFixture{Base: Base{Meta: Metadata{Name: "hit-probe", Flags: ClsInteractive}}})
+	b := InitBase(&pressFixture{Meta: Metadata{Name: "hit-probe", Flags: ClsInteractive}})
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
@@ -476,7 +476,7 @@ func TestPopupChildFreeRuns(t *testing.T) {
 func TestFreeChildSkipsDetachHooks(t *testing.T) {
 	detached, detachedAfter := 0, 0
 	parentCls := &detachFixture{
-		Base:     Base{Meta: Metadata{Name: "free-parent"}},
+		Meta:     Metadata{Name: "free-parent"},
 		detach:   func(*Node) { detached++ },
 		detached: func(*Node) { detachedAfter++ },
 	}

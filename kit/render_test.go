@@ -111,7 +111,7 @@ func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
 
 	ctx.Dirty = nil
-	for i := 0; i < maxDirty; i++ {
+	for i := range maxDirty {
 		ctx.DirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
 	}
 	require.Len(t, ctx.Dirty, maxDirty)
@@ -228,7 +228,7 @@ func TestAnimationTargetAndStep(t *testing.T) {
 
 func TestPopupDamageMarginIncludesShadow(t *testing.T) {
 	type popupWidget struct{ Base }
-	n := InitBase(&popupWidget{Base: Base{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}}})
+	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}})
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
 }

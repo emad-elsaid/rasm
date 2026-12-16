@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -47,10 +48,8 @@ func (fe *exprFE) test(f int) int { return fe.flags & f }
 // note flags the result of one operation over its arguments.
 func (fe *exprFE) note(result float64, args ...float64) {
 	if math.IsNaN(result) {
-		for _, a := range args {
-			if math.IsNaN(a) {
-				return
-			}
+		if slices.ContainsFunc(args, math.IsNaN) {
+			return
 		}
 		fe.flags |= feInvalid
 	} else if math.IsInf(result, 0) {
@@ -146,12 +145,7 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-func opNot(_ *exprFE, a float64) float64 {
-	if a != 0 {
-		return 0
-	}
-	return 1
-}
+func opNot(_ *exprFE, a float64) float64 { return b2f(a == 0) }
 
 func b2f(b bool) float64 {
 	if b {
@@ -623,8 +617,6 @@ func isExprIdentContinue(r rune) bool {
 	return isExprIdentStart(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-func isExprDigit(c byte) bool { return c >= '0' && c <= '9' }
-
 // nextToken extracts the next token from the raw characters.
 func (s *exprParseState) nextToken() bool {
 	// skip white-space
@@ -648,16 +640,16 @@ func (s *exprParseState) nextToken() bool {
 
 	// floating point numbers; leading zeros are allowed, as typed into
 	// number fields ("05" is 5)
-	if isExprDigit(c) || (c == '.' && isExprDigit(s.peek(1))) {
+	if isASCIIDigit(c) || (c == '.' && isASCIIDigit(s.peek(1))) {
 		s.tokenbuf.Reset()
-		for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
+		for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 			s.tokenbuf.WriteByte(s.expr[s.cur])
 			s.cur++
 		}
 		if s.cur < len(s.expr) && s.expr[s.cur] == '.' {
 			s.tokenbuf.WriteByte('.')
 			s.cur++
-			for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
+			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
@@ -669,10 +661,10 @@ func (s *exprParseState) nextToken() bool {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
-			if s.cur >= len(s.expr) || !isExprDigit(s.expr[s.cur]) {
+			if s.cur >= len(s.expr) || !isASCIIDigit(s.expr[s.cur]) {
 				return false
 			}
-			for s.cur < len(s.expr) && isExprDigit(s.expr[s.cur]) {
+			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
 			}
@@ -789,8 +781,8 @@ func (s *exprParseState) atom() bool {
 	case tokenID:
 		name := s.tokenbuf.String()
 		// parameters: reverse order so the last duplicate name wins
-		for i := len(s.paramNames) - 1; i >= 0; i-- {
-			if name == s.paramNames[i] {
+		for i, v := range slices.Backward(s.paramNames) {
+			if name == v {
 				s.addOp(opParameter, 1).ival = i
 				return s.nextToken()
 			}

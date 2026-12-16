@@ -298,9 +298,9 @@ func TestUtf8Next(t *testing.T) {
 		{"surrogate decodes as its scalar", "\xed\xa0\x80", 0xD800, 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			i := 0
-			require.Equal(t, tt.want, utf8Next(tt.in, &i))
-			require.Equal(t, tt.next, i)
+			r, n := utf8Next(tt.in)
+			require.Equal(t, tt.want, r)
+			require.Equal(t, tt.next, n)
 		})
 	}
 

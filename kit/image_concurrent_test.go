@@ -63,8 +63,7 @@ func TestImageSingleFlight(t *testing.T) {
 	})
 	var wg sync.WaitGroup
 	for range 16 {
-		wg.Add(1)
-		go func() { defer wg.Done(); ImageCacheGet("a", imgFit()) }()
+		wg.Go(func() { ImageCacheGet("a", imgFit()) })
 	}
 	require.Eventually(t, func() bool { return calls.Load() == 1 }, 5*time.Second, time.Millisecond)
 	require.Equal(t, 1, ImageStats().Pending)
@@ -146,9 +145,7 @@ func TestImageStress(t *testing.T) {
 	keys := []string{"a", "b", "c", "d", "e"}
 	var wg sync.WaitGroup
 	for g := range 12 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			ctx := &Context{}
 			for i := range 300 {
 				k := keys[(g+i)%len(keys)]
@@ -168,7 +165,7 @@ func TestImageStress(t *testing.T) {
 					ImageCacheGet(k, imgFit())
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	for range 3 {

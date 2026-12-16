@@ -7,6 +7,7 @@
 package vulkan
 
 import (
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -34,12 +35,7 @@ func dmabufBackend(t testing.TB) *Backend {
 }
 
 func hasMod(f DmabufFormat, m uint64) bool {
-	for _, x := range f.Modifiers {
-		if x == m {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.Modifiers, m)
 }
 
 func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {

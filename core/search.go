@@ -9,14 +9,14 @@ package core
 
 import (
 	"cmp"
-	"math"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
-// menuArrowSep is the menu path separator (UI_MENU_ARROW_SEP), ▸.
-const menuArrowSepUnicode = 0x25B8
+const menuArrowSep = "▸"
 
 // SearchItem is one registered search candidate (SearchItem).
 type searchItem[T any] struct {
@@ -90,53 +90,33 @@ func damerauLevenshtein(ra, rb []rune) int {
 	const deletionCost, insertionCost = 1, 1
 	const substitutionCost, transpositionCost = 1, 1
 
-	sizeA, sizeB := len(ra), len(rb)
-
 	// only three rows of the table are ever needed
-	rowLen := sizeB + 1
+	rowLen := len(rb) + 1
 	rows := make([]int, rowLen*3)
-	v0 := rows[0 : rowLen*1]
-	v1 := rows[rowLen*1 : rowLen*2]
-	v2 := rows[rowLen*2 : rowLen*3]
+	v0 := rows[:rowLen]
+	v1 := rows[rowLen : rowLen*2]
+	v2 := rows[rowLen*2:]
 
 	for i := range v1 {
 		v1[i] = i * insertionCost
 	}
 
-	prevUnicodeA := rune(0)
-	for i := 0; i < sizeA; i++ {
+	for i, a := range ra {
 		v2[0] = (i + 1) * deletionCost
-		unicodeA := ra[i]
-
-		prevUnicodeB := rune(0)
-		for j := 0; j < sizeB; j++ {
-			unicodeB := rb[j]
-
-			// pick the cheapest operation
-			newCost := v1[j+1] + deletionCost
-			if c := v2[j] + insertionCost; c < newCost {
-				newCost = c
-			}
+		for j, b := range rb {
 			sub := v1[j]
-			if unicodeA != unicodeB {
+			if a != b {
 				sub += substitutionCost
 			}
-			if sub < newCost {
-				newCost = sub
+			newCost := min(v1[j+1]+deletionCost, v2[j]+insertionCost, sub)
+			if i > 0 && j > 0 && a == rb[j-1] && ra[i-1] == b {
+				newCost = min(newCost, v0[j-1]+transpositionCost)
 			}
-			if i > 0 && j > 0 && unicodeA == prevUnicodeB && prevUnicodeA == unicodeB {
-				if c := v0[j-1] + transpositionCost; c < newCost {
-					newCost = c
-				}
-			}
-
 			v2[j+1] = newCost
-			prevUnicodeB = unicodeB
 		}
 
 		// rotate the three rows: (v0, v1, v2) <- (v1, v2, v0)
 		v0, v1, v2 = v1, v2, v0
-		prevUnicodeA = unicodeA
 	}
 	return v1[len(v1)-1]
 }
@@ -193,53 +173,29 @@ func GetFuzzyMatchErrors(query, full string) int {
 
 		// a distance way too large lets us skip code points: it cannot
 		// possibly shrink fast enough
-		windowOffset := max(distance/2, 1)
-		for i := 0; i < windowOffset && windowEnd < fullSize; i++ {
-			windowBegin++
-			windowEnd++
-		}
+		windowOffset := min(max(distance/2, 1), fullSize-windowEnd)
+		windowBegin += windowOffset
+		windowEnd += windowOffset
 	}
 }
 
-// extractNormalizedWords splits a string into words and lowercases them
+// ExtractNormalizedWords splits a string into words and lowercases them
 // (extract_normalized_words). Separators are space, dash, underscore,
 // slash and the menu arrow; each arrow starts a new word group.
-func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
+func ExtractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 	isSeparator := func(u rune) bool {
-		return u == ' ' || u == '-' || u == '_' || u == '/' || u == menuArrowSepUnicode
+		return u == ' ' || u == '-' || u == '_' || u == '/'
 	}
-
-	lower := strings.ToLower(str)
 
 	groupID := 0
-	inWord := false
-	wordStart := 0
-	for offset, u := range lower {
-		if isSeparator(u) {
-			if inWord {
-				words = append(words, string(lower[wordStart:offset]))
-				wordGroupIDs = append(wordGroupIDs, groupID)
-				inWord = false
-			}
-		} else if !inWord {
-			wordStart = offset
-			inWord = true
+	for group := range strings.SplitSeq(strings.ToLower(str), menuArrowSep) {
+		for word := range strings.FieldsFuncSeq(group, isSeparator) {
+			words = append(words, word)
+			wordGroupIDs = append(wordGroupIDs, groupID)
 		}
-		if u == menuArrowSepUnicode {
-			groupID++
-		}
-	}
-	// the last word may not be followed by a separator
-	if inWord {
-		words = append(words, string(lower[wordStart:]))
-		wordGroupIDs = append(wordGroupIDs, groupID)
+		groupID++
 	}
 	return words, wordGroupIDs
-}
-
-// ExtractNormalizedWords is the public form of extract_normalized_words.
-func ExtractNormalizedWords(str string) ([]string, []int) {
-	return extractNormalizedWords(str)
 }
 
 // initialsMatch is the result of matching a query against word initials.
@@ -270,15 +226,11 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 	}
 
 	match := &initialsMatch{}
-	queryRunes := []rune(query)
-	queryIndex := 0
 	wordIndex := start
-	charIndex := 0
+	byteOffset := 0
 	firstFoundWordIndex := -1
 
-	for queryIndex < len(queryRunes) {
-		queryUnicode := queryRunes[queryIndex]
-		queryIndex++
+	for _, queryUnicode := range query {
 		for {
 			// at the end of words without a complete match
 			if wordIndex >= len(item.words) {
@@ -295,23 +247,19 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 				continue
 			}
 
-			word := []rune(item.words[wordIndex])
-			// try to match the current character with the current word
-			if charIndex < len(word) {
-				charUnicode := word[charIndex]
-				charIndex++
-				if queryUnicode == charUnicode {
-					match.matchedWordIndices = append(match.matchedWordIndices, wordIndex)
-					if firstFoundWordIndex == -1 {
-						firstFoundWordIndex = wordIndex
-					}
-					break
+			charUnicode, size := utf8.DecodeRuneInString(item.words[wordIndex][byteOffset:])
+			if size != 0 && queryUnicode == charUnicode {
+				byteOffset += size
+				match.matchedWordIndices = append(match.matchedWordIndices, wordIndex)
+				if firstFoundWordIndex == -1 {
+					firstFoundWordIndex = wordIndex
 				}
+				break
 			}
 
 			// no match in this word: go to the beginning of the next
 			wordIndex++
-			charIndex = 0
+			byteOffset = 0
 		}
 	}
 	// prefer a better match that starts at a later word
@@ -329,37 +277,25 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 func getBestWordIndexThatStartsWith[T any](query string, item *searchItem[T], wordMatchMap []int, remainingQueryWords []string) int {
 	// picking a longer word can starve a remaining query word that
 	// contains this one, so the shortest match wins then
-	useShortestMatch := false
-	for _, other := range remainingQueryWords {
-		if strings.HasPrefix(other, query) {
-			useShortestMatch = true
-			break
-		}
-	}
+	useShortestMatch := slices.ContainsFunc(remainingQueryWords, func(other string) bool {
+		return strings.HasPrefix(other, query)
+	})
 
-	bestWordSize := math.MaxInt
 	bestWordIndex := -1
-	bestWordInMainGroup := false
 	for i, word := range item.words {
-		if wordMatchMap[i] != unusedWord {
+		if wordMatchMap[i] != unusedWord || !strings.HasPrefix(word, query) {
 			continue
 		}
-		wordInMainGroup := item.wordGroupIDs[i] == item.mainGroupID
-		if strings.HasPrefix(word, query) {
-			foundNewBest := false
-			if useShortestMatch {
-				if len(word) < bestWordSize {
-					foundNewBest = true
-				}
-			} else if !bestWordInMainGroup {
-				foundNewBest = true
-			}
-			if foundNewBest {
+		if useShortestMatch {
+			if bestWordIndex < 0 || len(word) < len(item.words[bestWordIndex]) {
 				bestWordIndex = i
-				bestWordSize = len(word)
-				bestWordInMainGroup = wordInMainGroup
 			}
+			continue
 		}
+		if item.wordGroupIDs[i] == item.mainGroupID {
+			return i
+		}
+		bestWordIndex = i
 	}
 	return bestWordIndex
 }
@@ -431,16 +367,15 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 	}
 
 	// penalty when the query words are not in the item's word order
-	var matchIndices []int
+	prev := unusedWord
 	for _, index := range wordMatchMap {
-		if index != unusedWord {
-			matchIndices = append(matchIndices, index)
+		if index == unusedWord {
+			continue
 		}
-	}
-	for i := 0; i+1 < len(matchIndices); i++ {
-		if matchIndices[i] > matchIndices[i+1] {
-			total -= 1
+		if prev > index {
+			total--
 		}
+		prev = index
 	}
 	return total, true
 }
@@ -461,7 +396,7 @@ func NewStringSearch[T any](recentCache *RecentCache, heuristic MainWordsHeurist
 
 // Add registers a candidate; weight orders items with equal match score.
 func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
-	words, wordGroupIDs := extractNormalizedWords(str)
+	words, wordGroupIDs := ExtractNormalizedWords(str)
 	recentTime := -1
 	if s.recentCache != nil {
 		s.recentCache.Mu.Lock()
@@ -473,15 +408,10 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	mainGroupID := 0
 	if len(wordGroupIDs) > 0 {
 		switch s.mainWordsHeuristic {
-		case HeuristicFirstGroup:
-			mainGroupID = 0
 		case HeuristicLastGroup:
 			mainGroupID = wordGroupIDs[len(wordGroupIDs)-1]
 		case HeuristicAll:
-			mainGroupID = 0
-			for i := range wordGroupIDs {
-				wordGroupIDs[i] = 0
-			}
+			clear(wordGroupIDs)
 		}
 	}
 
@@ -517,32 +447,21 @@ func (s *StringSearch[T]) Query(query string) []T {
 	if r := []rune(query); len(r) > maxQueryRunes {
 		query = string(r[:maxQueryRunes])
 	}
-	queryWords, _ := extractNormalizedWords(query)
+	queryWords, _ := ExtractNormalizedWords(query)
 
-	// score every item
-	allScores := make([]float32, len(s.items))
-	matched := make([]bool, len(s.items))
+	resultIndicesByScore := make(map[float32][]int)
+	matches := 0
 	for i, item := range s.items {
 		if score, ok := scoreQueryAgainstWords(queryWords, item); ok {
-			allScores[i] = score
-			matched[i] = true
-		}
-	}
-
-	// group matching items by score
-	resultIndicesByScore := make(map[float32][]int)
-	for i, score := range allScores {
-		if matched[i] {
 			resultIndicesByScore[score] = append(resultIndicesByScore[score], i)
+			matches++
 		}
 	}
-	foundScores := make([]float32, 0, len(resultIndicesByScore))
-	for score := range resultIndicesByScore {
-		foundScores = append(foundScores, score)
-	}
-	slices.SortFunc(foundScores, func(a, b float32) int { return cmp.Compare(b, a) })
+	foundScores := slices.SortedFunc(maps.Keys(resultIndicesByScore), func(a, b float32) int {
+		return cmp.Compare(b, a)
+	})
 
-	var sortedIndices []int
+	results := make([]T, 0, matches)
 	for scoreIndex, score := range foundScores {
 		indices := resultIndicesByScore[score]
 		if scoreIndex == 0 {
@@ -566,12 +485,9 @@ func (s *StringSearch[T]) Query(query string) []T {
 				})
 			}
 		}
-		sortedIndices = append(sortedIndices, indices...)
-	}
-
-	results := make([]T, 0, len(sortedIndices))
-	for _, index := range sortedIndices {
-		results = append(results, s.items[index].userData)
+		for _, index := range indices {
+			results = append(results, s.items[index].userData)
+		}
 	}
 	return results
 }

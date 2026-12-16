@@ -389,10 +389,7 @@ func (r *Raster) EndFrame() {
 			if dirty && runX < 0 {
 				runX = tx
 			} else if !dirty && runX >= 0 {
-				end := tx
-				if tx >= r.w {
-					end = r.w
-				}
+				end := min(tx, r.w)
 				r.damagePush(runX, ty, end-runX, th)
 				for y := ty; y < ty+th; y++ {
 					o := y*r.w + runX
@@ -459,10 +456,7 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 			if dirty && runX < 0 {
 				runX = tx
 			} else if !dirty && runX >= 0 {
-				end := tx
-				if tx >= r.w {
-					end = r.w
-				}
+				end := min(tx, r.w)
 				r.damagePush(runX, ty, end-runX, th)
 				for y := ty; y < ty+th; y++ {
 					o := y*r.w + runX
@@ -525,10 +519,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 		}
 		// trailing partial column(s); when the rect sits inside one pixel
 		// the leading loop already covered it (ix1 < ix0)
-		from := ix1
-		if ix1 <= ix0 {
-			from = ix0
-		}
+		from := max(ix1, ix0)
 		for px := from; px < x1; px++ {
 			cx := fminf(fx1, float32(px)+1) - fmaxf(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
@@ -825,7 +816,7 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 		if gradient {
 			t := clampf((sy-y)/h, 0, 1)
 			var c [4]float32
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				c[k] = (*top)[k] + ((*bot)[k]-(*top)[k])*t
 			}
 			pInner = paintFrom(keepAlpha(keep), c)
@@ -947,7 +938,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 		if gradient && !p.ShadeHorizontal {
 			t := clampf((sy-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
 			var c [4]float32
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				c[k] = p.Inner1[k] + (p.Inner2[k]-p.Inner1[k])*t
 			}
 			pIn = paintFrom(keepAlpha(keep), c)
@@ -1043,7 +1034,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 				if gradient && p.ShadeHorizontal {
 					t := clampf((sx-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
 					var c [4]float32
-					for k := 0; k < 4; k++ {
+					for k := range 4 {
 						c[k] = p.Inner1[k] + (p.Inner2[k]-p.Inner1[k])*t
 					}
 					pi = paintFrom(keepAlpha(keep), c)
@@ -1262,7 +1253,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 	for py := y0; py < y1; py++ {
 		clear(cov)
 		hit := false
-		for s := 0; s < polySubsamples; s++ {
+		for s := range polySubsamples {
 			sy := float32(py) + (float32(s)+0.5)*subW
 			nx := 0
 			for i, j := 0, n-1; i < n; i, j = i+1, i {
@@ -1302,7 +1293,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 			continue
 		}
 		row := r.pix[py*r.w : py*r.w+r.w]
-		for x := 0; x < span; x++ {
+		for x := range span {
 			putCov(&row[x0+x], p, fminf(cov[x], 1), keep)
 		}
 	}
@@ -1330,10 +1321,7 @@ func (r *Raster) Triangles(co [][2]float32, col [][4]float32) {
 }
 
 func (r *Raster) trianglesKeep(co [][2]float32, col [][4]float32, keep bool) {
-	count := len(co)
-	if len(col) < count {
-		count = len(col)
-	}
+	count := min(len(col), len(co))
 	for i := 0; i+2 < count; i += 3 {
 		v := [3][2]float32{co[i], co[i+1], co[i+2]}
 		c := [3][4]float32{col[i], col[i+1], col[i+2]}
@@ -1376,7 +1364,7 @@ func (r *Raster) trianglesKeep(co [][2]float32, col [][4]float32, keep bool) {
 				} else {
 					var rgba [4]float32
 					b0, b1, b2 := w0*invArea, w1*invArea, w2*invArea
-					for k := 0; k < 4; k++ {
+					for k := range 4 {
 						rgba[k] = c[0][k]*b0 + c[1][k]*b1 + c[2][k]*b2
 					}
 					putCov(&row[px], paintFrom(keepAlpha(keep), rgba), 1, keep)
@@ -1467,14 +1455,14 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 		row := r.pix[py*r.w : py*r.w+r.w]
 		v := clampf((float32(py)+0.5-y)/h, 0, 1)
 		var left, right [4]float32
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			left[k] = tl[k] + (bl[k]-tl[k])*v
 			right[k] = tr[k] + (br[k]-tr[k])*v
 		}
 		for px := x0; px < x1; px++ {
 			u := clampf((float32(px)+0.5-x)/w, 0, 1)
 			var c [4]float32
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				c[k] = left[k] + (right[k]-left[k])*u
 			}
 			putCov(&row[px], paintFrom(keepAlpha(keep), c), 1, keep)
@@ -1535,7 +1523,7 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 			spec *= spec
 			spec = spec * spec * spec * spec // ^16
 			var c [4]float32
-			for k := 0; k < 3; k++ {
+			for k := range 3 {
 				c[k] = rgba[k]*(0.12+0.88*diff) + 0.6*spec
 			}
 			c[3] = rgba[3]

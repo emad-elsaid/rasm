@@ -21,8 +21,8 @@ import (
 func testPNG(t *testing.T, w, h int) []byte {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			img.SetNRGBA(x, y, color.NRGBA{R: uint8(20 * x), G: uint8(20 * y), B: 40, A: 255})
 		}
 	}
@@ -35,8 +35,8 @@ func testPNG(t *testing.T, w, h int) []byte {
 func testJPEG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
-	for y := 0; y < 8; y++ {
-		for x := 0; x < 8; x++ {
+	for y := range 8 {
+		for x := range 8 {
 			img.Set(x, y, color.RGBA{R: 240, G: 20, B: 20, A: 255})
 		}
 	}
@@ -451,7 +451,7 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 	body := append([]byte(nil), "WEBP"...)
 	body = append(body, webpTestChunk("VP8X", vp8x)...)
 	body = append(body, webpTestChunk("ANIM", make([]byte, 6))...)
-	for i := 0; i < frames; i++ {
+	for range frames {
 		anmf := make([]byte, 16)
 		put24(anmf[6:9], frameW-1)
 		put24(anmf[9:12], frameH-1)

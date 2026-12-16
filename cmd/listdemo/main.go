@@ -216,10 +216,7 @@ func viewTop() int {
 
 func gridCols(n *kit.Node) int {
 	p := kit.Pad()
-	cols := (n.W - p) / (4*kit.Unit() + p)
-	if cols < 1 {
-		cols = 1
-	}
+	cols := max((n.W-p)/(4*kit.Unit()+p), 1)
 	return cols
 }
 

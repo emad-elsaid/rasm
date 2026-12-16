@@ -48,8 +48,8 @@ class (`screen.RegionSetSize`, `filebrowser.FBSetDir`, `coloreditors.RampSetActi
 ```go
 r := gpu.NewRaster(480, 360)
 ctx := kit.NewContext(root)
+defer ctx.Free()
 
-kit.SetAnimations(false)
 ctx.Render(r, 480, 360, true)
 ```
 
@@ -77,6 +77,7 @@ Then open a window with the context:
 
 ```go
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
@@ -124,15 +125,15 @@ The platform windows implement it through `kit.HostWindow`
 `kit.HostFuncs` adapts functions:
 
 ```go
-ctx.SetHost(kit.HostFuncs{
-    RequestFunc:  func() { redraw = true },
-    CanSchedule_: true,
-    AfterFunc:    func(ms int, f func()) kit.Timer { … return nil },
-})
+redraw := false
+ctx.SetHost(kit.HostFuncs{RequestFunc: func() { redraw = true }})
+ctx.Request()
+fmt.Println(redraw)
 ```
 
-`After` replaces the old timer ids: the host calls `f` later and `Timer.Stop`
-cancels it. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
+For timers, set `CanSchedule_: true` and supply an `AfterFunc` that schedules
+`f` on the host loop and returns a `kit.Timer`. Its `Stop` method cancels
+the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 
 A custom host can be supplied directly to an app:
 
@@ -160,7 +161,7 @@ func (tile) Draw(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
 }
 
 func newTile() *kit.Node {
-	node := kit.NewCustom()
+	node := kit.NewCustom().BaseWidget()
 	kit.CustomSet(node, tile{}, nil)
 	return node
 }
@@ -218,8 +219,8 @@ Software, as the reference, consumes the stream back into pixels:
 src := gpu.NewRaster(320, 200)
 dst := gpu.NewRaster(320, 200)
 
-ss := gpu.NewSoftwareSink(dst)
-src.AttachSink(ss.Sink())
+backend := gpu.NewSoftwareBackend(dst)
+src.AttachSink(backend.Sink())
 ctx.Render(src, 320, 200, true)
 src.DetachSink()
 ```
@@ -258,9 +259,9 @@ BUI_GPU=vulkan go run ./cmd/demo -mode ui
 BUI_GPU=software go run ./cmd/demo -mode ui
 ```
 
-`win.SetGPU(true)` asks the same from code (automatic unless a renderer is
-forced); `win.SetRenderer` forces one and `win.RendererName()` reports the
-attached renderer. A window that already presents through a host must not have
+Use `host.SetRenderer` before opening a window to force a renderer.
+`win.RendererName()` reports the attached renderer. The concrete X11 and
+Wayland windows also expose `SetGPU` and `SetRenderer`. A window that already presents through a host must not have
 a second sink attached. `webgl.New(canvasID)` is the browser equivalent and needs
 `GOOS=js GOARCH=wasm`. See [Renderers](/guide/renderers) for capabilities,
 configs and the parity rules.

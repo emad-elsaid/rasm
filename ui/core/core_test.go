@@ -27,7 +27,7 @@ func (*contextMenuTestWidget) ContextItems() []kit.MenuItem {
 func TestStackMapping(t *testing.T) {
 	a, b := kit.NewLabel().BaseWidget(), kit.NewLabel().BaseWidget()
 	col := core.ColumnWith(core.StackOpts{
-		Opts:    core.Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
+		Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Align:   true,
 		Spacing: new(6),
 		Padding: 4,
@@ -56,7 +56,7 @@ func TestStackMapping(t *testing.T) {
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
 
-	box := core.BoxWith(core.StackOpts{Opts: core.Opts{Events: true, ViewEvents: true}})
+	box := core.BoxWith(core.StackOpts{Events: true, ViewEvents: true})
 	require.Equal(t, "box", box.Type())
 	require.NotZero(t, box.Flags&kit.NFEvents)
 	require.NotZero(t, box.Flags&kit.NFViewEvents)

@@ -108,7 +108,7 @@ func pickerSync(picker *kit.Node) {
 		}
 		vals = [3]float32{h, s, l}
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		p.sl[i].Label = names[mode][i]
 		p.sl[i].Value = float64(vals[i])
 		kit.Invalidate(p.sl[i])
@@ -299,7 +299,7 @@ func newColorPicker(swatch *kit.Node) *ColorPicker {
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
 	p.tabs.OnChange = func(tabs *kit.Node) { pickerTabsChanged(tabs, n) }
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		p.sl[i] = number.NewSlider().BaseWidget()
 		n.Add(p.sl[i])
 		p.sl[i].Step = 0.01
@@ -477,7 +477,7 @@ func hueStripDraw(rd *kit.Renderer, n *kit.Node) {
 		return
 	}
 	seg := float32(n.W) / 6
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		a := hsvRGBA(float32(i)/6, 1, 1)
 		b := hsvRGBA(float32(i+1)/6, 1, 1)
 		x0 := kit.IRound(float32(n.X) + float32(i)*seg)

@@ -26,10 +26,7 @@ func IconListName(i int) string     { return icons.ListName(i) }
 func IconName(id int) string        { return icons.Name(id) }
 
 func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
-	size := int(s + 0.5)
-	if size < 1 {
-		size = 1
-	}
+	size := max(int(s+0.5), 1)
 	ib := icons.SVGBitmap(idx, size, c)
 	if ib == nil {
 		return
@@ -112,7 +109,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 
 // ColorOver is bk_color_over: c over back.
 func ColorOver(c, back [4]uint8) (out [4]uint8) {
-	for k := 0; k < 3; k++ {
+	for k := range 3 {
 		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
 	}
 	out[3] = 255
@@ -121,7 +118,7 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 
 // ColorShade is bk_color_shade.
 func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
-	for k := 0; k < 3; k++ {
+	for k := range 3 {
 		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
 	}
 	out[3] = c[3]
@@ -159,10 +156,7 @@ func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 		case icons.Line:
 			rd.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
 		case icons.Poly:
-			n := op.NPts
-			if n > 32 {
-				n = 32
-			}
+			n := min(op.NPts, 32)
 			pts := make([][2]float32, n)
 			for k := 0; k < n; k++ {
 				p := icons.Point(op, k)

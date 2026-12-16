@@ -5,7 +5,10 @@
 
 package core
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 // uiPrecisionFloatMax is UI_PRECISION_FLOAT_MAX.
 const uiPrecisionFloatMax = 6
@@ -28,9 +31,8 @@ func CalcFloatPrecision(prec int, value float64) int {
 		valueI := int(math.Round(value * maxPow))
 		if valueI != 0 {
 			const precSpan = 3 // show: 0.01001, 5 would allow 0.0100001
-			testPrec := 0
 			precMin := -1
-			decFlag := 0
+			var decFlag uint
 			i := uiPrecisionFloatMax
 			for i != 0 && valueI != 0 {
 				if valueI%10 != 0 {
@@ -42,14 +44,8 @@ func CalcFloatPrecision(prec int, value float64) int {
 			}
 
 			// a small value whose second-to-last digit is nonzero uses it
-			testPrec = precMin
 			decFlag = (decFlag >> (precMin + 1)) & ((1 << precSpan) - 1)
-			for decFlag != 0 {
-				testPrec++
-				decFlag >>= 1
-			}
-
-			prec = max(testPrec, prec)
+			prec = max(precMin+bits.Len(decFlag), prec)
 		}
 	}
 

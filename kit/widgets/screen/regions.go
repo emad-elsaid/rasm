@@ -6,6 +6,8 @@
 
 package screen
 
+import "slices"
+
 import "github.com/emad-elsaid/bui-go/kit"
 
 import (
@@ -79,8 +81,8 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 		img := &gpu.Pixmap{W: mh, H: mw, Format: gpu.PixmapARGB,
 			PX: make([]uint32, mh*mw)}
 		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
-		for my := 0; my < mh; my++ {
-			for mx := 0; mx < mw; mx++ {
+		for my := range mh {
+			for mx := range mw {
 				m := uint32(mask[my*mw+mx])
 				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
 					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
@@ -102,13 +104,7 @@ func sidebarCategories(n *kit.Node) []string {
 	out := make([]string, 0, maxCategories)
 	for _, c := range n.Kids {
 		cat := c.Category
-		seen := false
-		for _, k := range out {
-			if k == cat {
-				seen = true
-				break
-			}
-		}
+		seen := slices.Contains(out, cat)
 		if !seen && len(out) < maxCategories {
 			out = append(out, cat)
 		}
@@ -219,8 +215,8 @@ func (s *Sidebar) Hit(x, y int) *kit.Node {
 	if x >= n.X+n.W-sidebarTabsW(kit.RendererOf(n), n) {
 		return n
 	}
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		if f := kit.Hit(n.Kids[i], x, y); f != nil {
+	for _, v := range slices.Backward(n.Kids) {
+		if f := kit.Hit(v, x, y); f != nil {
 			return f
 		}
 	}

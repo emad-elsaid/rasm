@@ -21,15 +21,13 @@ func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 	var wg sync.WaitGroup
 	frames := make([]frameCounter, 2)
 	for g := range frames {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			r := gpu.NewRaster(120, 80)
 			root := NewColumn().BaseWidget()
 			ctx := NewContext(root)
 			root.X, root.Y, root.W, root.H = 0, 0, 120, 80
 			defer ctx.Free()
-			for i := 0; i < 40; i++ {
+			for range 40 {
 				n := NewCustom().BaseWidget()
 				CustomSet(n, &frames[g], nil)
 				root.Add(n)
@@ -38,7 +36,7 @@ func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 				ctx.Render(r, 120, 80, true)
 				n.Free()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	require.Positive(t, frames[0])

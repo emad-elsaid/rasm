@@ -7,11 +7,13 @@
 package filebrowser
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
+	"cmp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/core"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- file types (ED_path_extension_type, ED_file_extension_icon) --------
@@ -56,15 +58,8 @@ func asciiIEq(a, b string) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	for i := 0; i < len(a); i++ {
-		ca, cb := a[i], b[i]
-		if ca >= 'A' && ca <= 'Z' {
-			ca += 'a' - 'A'
-		}
-		if cb >= 'A' && cb <= 'Z' {
-			cb += 'a' - 'A'
-		}
-		if ca != cb {
+	for i := range len(a) {
+		if fbFold(a[i]) != fbFold(b[i]) {
 			return false
 		}
 	}
@@ -197,18 +192,17 @@ func fbFilterIndex(f *fileBrowser) int {
 }
 
 // fbCountSelected is fb_count_selected: files only, or any but "..".
-func fbCountSelected(f *fileBrowser, filesOnly bool, rLast *int) int {
-	count := 0
-	for i := 0; i < f.nvis; i++ {
+func fbCountSelected(f *fileBrowser, filesOnly bool) (count, last int) {
+	last = -1
+	for i := range f.nvis {
 		e := fbVisEntry(f, i)
-		if e.Sel && (!filesOnly || e.Kind == FBKindFile) && (filesOnly || e.Kind != FBKindParent) {
-			count++
-			if rLast != nil {
-				*rLast = i
-			}
+		if !e.Sel || e.Kind == FBKindParent || (filesOnly && e.Kind != FBKindFile) {
+			continue
 		}
+		count++
+		last = i
 	}
-	return count
+	return count, last
 }
 
 // fbSelectNone is fb_select_none.
@@ -224,25 +218,14 @@ func fbSelectNone(f *fileBrowser) {
 func fbCmpEntries(f *fileBrowser, ia, ib int) int {
 	a, b := &f.all[ia], &f.all[ib]
 	if a.Kind != b.Kind { // "..", then folders, then files
-		if a.Kind > b.Kind {
-			return -1
-		}
-		return 1
+		return cmp.Compare(b.Kind, a.Kind)
 	}
 	var r int
 	switch {
 	case f.sort == FBSortTime && !a.Mtime.Equal(b.Mtime):
-		if a.Mtime.Before(b.Mtime) { // compare_date: newest first
-			r = 1
-		} else {
-			r = -1
-		}
+		r = b.Mtime.Compare(a.Mtime)
 	case f.sort == FBSortSize && a.Size != b.Size:
-		if a.Size < b.Size { // compare_size: largest first
-			r = 1
-		} else {
-			r = -1
-		}
+		r = cmp.Compare(b.Size, a.Size)
 	default:
 		r = core.StrcasecmpNatural(a.Name, b.Name) // compare_tiebreaker
 	}
@@ -252,31 +235,11 @@ func fbCmpEntries(f *fileBrowser, ia, ib int) int {
 	return r
 }
 
-// fbSortVisible is sort_visible: a stable bottom-up merge sort.
+// fbSortVisible uses Go's stable sort in place of sort_visible's merge sort.
 func fbSortVisible(f *fileBrowser) {
-	if f.nvis > 1 {
-		tmp := make([]int, f.nvis)
-		for width := 1; width < f.nvis; width *= 2 {
-			for lo := 0; lo < f.nvis; lo += 2 * width {
-				mid := min(lo+width, f.nvis)
-				hi := min(lo+2*width, f.nvis)
-				a, b, o := lo, mid, lo
-				for a < mid || b < hi {
-					takeA := b >= hi || (a < mid && fbCmpEntries(f, f.vis[a], f.vis[b]) <= 0)
-					if takeA {
-						tmp[o] = f.vis[a]
-						o++
-						a++
-					} else {
-						tmp[o] = f.vis[b]
-						o++
-						b++
-					}
-				}
-			}
-			copy(f.vis, tmp)
-		}
-	}
+	slices.SortStableFunc(f.vis[:f.nvis], func(a, b int) int {
+		return fbCmpEntries(f, a, b)
+	})
 }
 
 // -- filtering (filelist_filter.cc) ------------------------------------
@@ -483,9 +446,9 @@ func fbFilterSortKeep(f *fileBrowser, active, anchor string) {
 // starting with "." gets a "*".
 func fbParseFilter(s string) FBFilter {
 	label, rest := s, s
-	if tab := strings.IndexByte(s, '\t'); tab >= 0 {
-		label = s[:tab]
-		rest = s[tab+1:]
+	if before, after, ok := strings.Cut(s, "\t"); ok {
+		label = before
+		rest = after
 	}
 	flt := FBFilter{Label: label}
 	for rest != "" {
@@ -570,14 +533,14 @@ func fbListLayout(rd *kit.Renderer, n *kit.Node) fbLayout {
 
 func fbColumnX(n *kit.Node, l *fbLayout, c int) int {
 	x := n.X
-	for k := 0; k < c; k++ {
+	for k := range c {
 		x += l.colW[k]
 	}
 	return x
 }
 
 func fbColumnAt(n *kit.Node, l *fbLayout, x int) int {
-	for c := 0; c < fbColNum; c++ {
+	for c := range fbColNum {
 		if x >= fbColumnX(n, l, c) && x < fbColumnX(n, l, c+1) {
 			return c
 		}
@@ -775,7 +738,7 @@ func fbDrawColumnHeader(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 	divc, tc := kit.RGBA(div), kit.RGBA(rd.Theme.FileText)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 	dividerPad := 0.2 * float32(l.headerH)
-	for c := 0; c < fbColNum; c++ {
+	for c := range fbColNum {
 		sx := fbColumnX(n, l, c)
 		if f.sort == fbColumns[c].sort { // the active sort triangle, 't' when inverted
 			dir := byte('v')

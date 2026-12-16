@@ -7,6 +7,8 @@
 package panel
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -281,11 +283,11 @@ func (widget *Panel) Arrange(rd *kit.Renderer) {
 func (widget *Panel) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	if y < n.Y+panelHeaderH(n) {
-		for i := len(n.Kids) - 1; i >= 0; i-- {
-			if n.Kids[i] == Body(n) {
+		for _, v := range slices.Backward(n.Kids) {
+			if v == Body(n) {
 				continue
 			}
-			if f := kit.Hit(n.Kids[i], x, y); f != nil {
+			if f := kit.Hit(v, x, y); f != nil {
 				return f
 			}
 		}

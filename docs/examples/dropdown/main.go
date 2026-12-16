@@ -25,12 +25,10 @@ func alternate() {
 	node := uiwidgets.Dropdown(
 		"Mode", []string{"Object", "Edit", "Sculpt"}, "Sculpt",
 		uiwidgets.DropdownOpts{
-			ChoiceOpts: uiwidgets.ChoiceOpts{
-				Icons: []string{
-					"OBJECT_DATA",
-					"EDITMODE_HLT",
-					"SCULPTMODE_HLT",
-				},
+			Icons: []string{
+				"OBJECT_DATA",
+				"EDITMODE_HLT",
+				"SCULPTMODE_HLT",
 			},
 		},
 	)

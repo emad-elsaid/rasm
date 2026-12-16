@@ -517,7 +517,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 	case WidgetKindLabel:
 		tc := rd.Theme.Text
 		if w.Color[3] >= 0 {
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				tc[k] = uint8(ClampF(w.Color[k]*255+0.5, 0, 255))
 			}
 		} else if !enabled {

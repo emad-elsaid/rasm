@@ -69,7 +69,7 @@ func decodeQOI(d []byte) *ImBuf {
 	p := 14
 	n := h.w * h.h
 	run := 0
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if run > 0 {
 			run--
 		} else {

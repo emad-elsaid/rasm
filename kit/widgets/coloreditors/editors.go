@@ -76,7 +76,7 @@ func rampEval(d *rampData, t float32) [4]float32 {
 				f = f * f * (3 - 2*f)
 			}
 			var out [4]float32
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
 			}
 			return out
@@ -552,7 +552,7 @@ func (widget *Curve) Draw(rd *kit.Renderer) {
 	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 	rd.R.Polygon(poly[:], kit.RGBA(wc.Item))
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		for ch := 0; ch < d.nchannels; ch++ {
 			current := ch == d.channel
 			if (pass == 0) == current {

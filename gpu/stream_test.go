@@ -83,7 +83,7 @@ func streamScene(r *Raster) {
 	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
 	tc := [4]float32{0.2, 0.7, 0.3, 1}
 	triCo = append(triCo, tl, tr, br, tl, br, bl)
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		triCol = append(triCol, tc)
 	}
 	r.Triangles(triCo, triCol)

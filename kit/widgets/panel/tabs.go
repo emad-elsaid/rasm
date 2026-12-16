@@ -542,7 +542,7 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 			if active {
 				c = kit.RGBA(rd.Theme.Tab.InnerSel)
 			} else {
-				for k := 0; k < 3; k++ {
+				for k := range 3 {
 					c[k] = min(1, c[k]+15.0/255.0) // widget_active_color: inner + 15
 				}
 			}

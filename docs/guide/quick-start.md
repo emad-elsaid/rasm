@@ -7,19 +7,33 @@ This is the smallest useful application: a window, a label and a button.
 ::: example hello
 :::
 
-Run it from a directory with a `go.mod` that requires the library:
-
-```bash
-go run .
-```
-
-The docs program calls `example.Run` after building the app: it opens the
-window normally. In your own program drop the `docs/examples/example` import
-and handle the error from `app.Run()`:
+The live example uses `example.Run` to connect to the page. For a native
+window, [install the module](/guide/installation), save this as `main.go`
+and run `go run .`:
 
 ```go
-if err := app.Run(); err != nil {
-	log.Fatal(err)
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
+)
+
+func main() {
+	app := ui.NewWith("Hello", [2]int{380, 170}, ui.AppOpts{
+		Padding: new(18),
+		Spacing: new(12),
+	},
+		widgets.Label("Hello, BUI", widgets.LabelOpts{Bold: true}),
+		widgets.Button("Click me", widgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+	)
+	defer app.Close()
+	if err := app.Run(); err != nil {
+		log.Print(err)
+	}
 }
 ```
 
@@ -67,6 +81,7 @@ import (
 
 root := ui.Column(widgets.Label("Hello"))
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 

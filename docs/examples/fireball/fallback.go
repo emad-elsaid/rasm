@@ -27,12 +27,12 @@ func (f *fireball) shade(dst []byte, width, height int) {
 	flowTime := seconds * 0.68
 	fineTime := seconds * 1.35
 
-	for y := 0; y < height; y++ {
+	for y := range height {
 		py := float64(y) + 0.5
 		if py < cy {
 			py = cy + (py-cy)/f.heightScale
 		}
-		for x := 0; x < width; x++ {
+		for x := range width {
 			px := float64(x) + 0.5
 			dx := (px - cx) / radius
 			dy := (py - cy) / radius

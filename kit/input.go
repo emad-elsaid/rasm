@@ -12,6 +12,7 @@
 package kit
 
 import (
+	"slices"
 	"strconv"
 
 	"strings"
@@ -127,8 +128,8 @@ func (ctx *Context) SetPointer(x, y int) {
 // hitAll is hit_all: popups first (topmost), then the header, then
 // the root below the header.
 func (ctx *Context) hitAll(x, y int) *Node {
-	for i := len(ctx.Popups) - 1; i >= 0; i-- {
-		p := ctx.Popups[i]
+	for _, p := range slices.Backward(ctx.Popups) {
+
 		if p.Contains(x, y) {
 			return Hit(p, x, y)
 		}
@@ -150,8 +151,8 @@ func deepest(n *Node, x, y int) *Node {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		if f := deepest(n.Kids[i], x, y); f != nil {
+	for _, v := range slices.Backward(n.Kids) {
+		if f := deepest(v, x, y); f != nil {
 			return f
 		}
 	}
@@ -814,8 +815,8 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	}
 	if ctx.Dragging && !cancelled && ctx.PopupIndex(grab) < 0 {
 		// press a menu button, drag onto an item, release to pick
-		for i := len(ctx.Popups) - 1; i >= 0; i-- {
-			p := ctx.Popups[i]
+		for _, p := range slices.Backward(ctx.Popups) {
+
 			if p.Contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
 				if c, ok := p.Widget.(Releaser); ok {
@@ -946,7 +947,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if !inPopup {
 		ctx.ClosePopups()
 	}
-	for n := target; n != nil; n = n.Parent {
+	for n := range target.Lineage() {
 		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
 			continue
 		}
@@ -1026,7 +1027,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	if first == nil {
 		first = start
 	}
-	for n := first; n != nil; n = n.Parent {
+	for n := range first.Lineage() {
 		if n.Flags&NFEvents != 0 { // Tk/Qt key bindings see it first
 			nodeEvent(n, EvKey, mods, &e)
 			break
@@ -1068,7 +1069,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		return 0
 	}
 	// bubble up to a handler
-	for n := start; n != nil; n = n.Parent {
+	for n := range start.Lineage() {
 		if !n.Enabled() {
 			continue
 		}
@@ -1118,7 +1119,7 @@ func (ctx *Context) pointerTarget(x, y int) *Node {
 func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bool) int {
 	ctx.hideTooltip()
 	target := ctx.wheelTarget(x, y)
-	for n := target; n != nil; n = n.Parent {
+	for n := range target.Lineage() {
 		if !n.Enabled() {
 			continue
 		}

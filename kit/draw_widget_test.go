@@ -292,8 +292,8 @@ func TestLabelDrawsItsIcon(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Widget.(Drawer).Draw(testRD)
 	ink := 0
-	for y := 0; y < 20; y++ {
-		for x := 0; x < 40; x++ {
+	for y := range 20 {
+		for x := range 40 {
 			if pixel(r, x, y)&0x00FFFFFF != 0 {
 				ink++
 			}

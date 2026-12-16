@@ -62,10 +62,7 @@ func (ctx *Context) dragToggleSegment(x, y int) int {
 		x = ctx.DtInitX
 	}
 	dx, dy := float64(x-x0), float64(y-y0)
-	steps := int(math.Hypot(dx, dy) / 2)
-	if steps < 1 {
-		steps = 1
-	}
+	steps := max(int(math.Hypot(dx, dy)/2), 1)
 	changed := 0
 	for i := 0; i <= steps; i++ {
 		sx := x0 + int(math.Round(float64(x-x0)*float64(i)/float64(steps)))

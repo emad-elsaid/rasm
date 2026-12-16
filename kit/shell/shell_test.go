@@ -106,7 +106,7 @@ func TestRecentFilesBookkeeping(t *testing.T) {
 	}
 	require.Equal(t, 1, count)
 
-	for i := 0; i < MaxRecentFiles+3; i++ {
+	for i := range MaxRecentFiles + 3 {
 		ShellAddRecent(fmt.Sprintf("/tmp/%d", i))
 	}
 	got := RecentFiles()

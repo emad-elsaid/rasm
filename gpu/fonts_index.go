@@ -278,10 +278,7 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 	if hdr == nil || string(hdr[:4]) != "ttcf" {
 		return []uint32{0}
 	}
-	n := int(be32(hdr[8:]))
-	if n > fontFaceLimit {
-		n = fontFaceLimit
-	}
+	n := min(int(be32(hdr[8:])), fontFaceLimit)
 	buf := readAt(r, 12, n*4)
 	offsets := make([]uint32, 0, n)
 	for i := 0; i+4 <= len(buf); i += 4 {
@@ -344,15 +341,12 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 	if dir == nil {
 		return 0
 	}
-	for k := 0; k < nt; k++ {
+	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) != "OS/2" {
 			continue
 		}
-		n := int(be32(t[12:]))
-		if n > 64 {
-			n = 64
-		}
+		n := min(int(be32(t[12:])), 64)
 		if n < 6 {
 			return 0
 		}
@@ -388,7 +382,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		return
 	}
 	var nameOff, nameLen uint32
-	for k := 0; k < nt; k++ {
+	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) == "name" {
 			nameOff, nameLen = be32(t[8:]), be32(t[12:])

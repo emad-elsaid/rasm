@@ -111,7 +111,7 @@ name := kit.IconName(id)
 Enumerate the icon set:
 
 ```go
-for i := 0; i < kit.IconListCount(); i++ {
+for i := range kit.IconListCount() {
 	fmt.Println(kit.IconListName(i))
 }
 ```
@@ -127,12 +127,51 @@ kit.SetAnimations(false)
 kit.SetAnimations(true)
 ```
 
-Turning animations off makes frames deterministic for screenshots and tests.
+`kit.SetAnimations(false)` disables built-in node animations and enables
+reduced motion for tweens. To sample a tween at a specific time, drive its
+clock explicitly.
+
 Node animations use a context-local clock, defaulting to kit time. Override it
 with `ctx.SetAnimationClock(func() float64 { return seconds })`; passing `nil`
 restores kit time. Switching clocks rebases running node animations, preserving
 their progress. This does not affect the `kit/anim` package's motion clock:
-`anim.AnimSetClock(now)` changes that package's process-wide clock.
+`anim.SetClock(now)` changes that package's process-wide clock.
+
+For lower-level control, import `github.com/emad-elsaid/bui-go/kit/anim`.
+Nodes implement `anim.Target`, so a tween takes the node directly. This
+example animates a slider from zero to one. Add `node` to your app's tree:
+
+```go
+node := widgets.NumberSlider("Level", 0)
+vars := anim.DefaultMotionVars()
+vars.Duration = 0.4
+vars.Ease, _ = anim.ParseEase("easeOut")
+vars.Events = anim.EvMotionComplete
+vars.On = func(*anim.Motion, int) { node.SetText("Ready") }
+motion := anim.Tween(node, []anim.Track{{
+	Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 1},
+}}, &vars)
+motion.Release()
+```
+
+`Release` gives up the caller's handle. The timeline keeps the tween alive
+until it finishes. To control playback, keep the handle and call `Pause`,
+`Resume`, or `Kill` before releasing it. `Events` selects which events reach
+`On`. The callback captures `node` directly. Use `Cleanup` for releasing
+resources, not for reporting successful playback: it also runs when a tween
+is rejected or the engine is disabled.
+
+### Evaluating motion
+
+Use `ease.Eval(t)` to sample an easing curve at normalized time `t`.
+For a spring, `pos, vel := spring.Eval(from, to, seconds)` returns the
+position and velocity at the given elapsed time.
+
+`anim.ParseValue(text)` returns `value, unit, relative, ok`. Check `ok`
+first. `anim.UnitColor` means all four RGBA components are present;
+otherwise the scalar is `value[0]`. The relative sign is `1` for `+=`,
+`-1` for `-=`, and `0` for an absolute value.
+
 The `noanim` build tag removes the animation engine at compile time:
 
 ```bash

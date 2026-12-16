@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/emad-elsaid/bui-go/ui"
 	uieditors "github.com/emad-elsaid/bui-go/ui/editors"
 	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
@@ -52,21 +53,21 @@ func (d *demo) feedbackPage() *kit.Node {
 
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
 		drow(
-			uiwidgets.Label("low", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			uiwidgets.Label("low", uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
 			uiwidgets.Meter(0.22, uiwidgets.MeterOpts{Low: new(0.33), High: new(0.66), Optimum: new(1.0)}),
 		),
 		drow(
-			uiwidgets.Label("high", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			uiwidgets.Label("high", uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
 			uiwidgets.Meter(0.88, uiwidgets.MeterOpts{Low: new(0.33), High: new(0.66), Optimum: new(0.0)}),
 		),
 	)
 
-	vs := uiwidgets.Scrollbar(uiwidgets.ScrollbarOpts{First: 0.15, Last: 0.55, Opts: ui.Opts{Fixed: true}})
+	vs := uiwidgets.Scrollbar(uiwidgets.ScrollbarOpts{First: 0.15, Last: 0.55, Fixed: true})
 	hs := uiwidgets.Scrollbar(uiwidgets.ScrollbarOpts{Horizontal: true, First: 0.25, Last: 0.75})
-	tall := uiwidgets.Separator(uiwidgets.SeparatorOpts{Factor: new(5.0), Opts: ui.Opts{Fixed: true}})
+	tall := uiwidgets.Separator(uiwidgets.SeparatorOpts{Factor: new(5.0), Fixed: true})
 	bars := section("Scrollbars and separators", "The stand-alone Tk-style scrollbar reads First/Last fractions.",
-		drow(uiwidgets.Label("vertical", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}), vs, tall),
-		drow(uiwidgets.Label("horizontal", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}), hs),
+		drow(uiwidgets.Label("vertical", uiwidgets.LabelOpts{Fixed: true, Color: dim()}), vs, tall),
+		drow(uiwidgets.Label("horizontal", uiwidgets.LabelOpts{Fixed: true, Color: dim()}), hs),
 		uiwidgets.Separator(uiwidgets.SeparatorOpts{Line: true}),
 		uiwidgets.Label("a line separator above", uiwidgets.LabelOpts{Color: dim()}),
 	)
@@ -134,10 +135,10 @@ func (d *demo) dataPage() *kit.Node {
 
 	grid := uiviews.GridView([]uiviews.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
-		{Label: "Red", Color: ptrColor(ui.Color3(0.9, 0.2, 0.2))},
-		{Label: "Green", Color: ptrColor(ui.Color3(0.2, 0.9, 0.3))},
-		{Label: "Blue", Color: ptrColor(ui.Color3(0.2, 0.35, 0.95))},
-		{Label: "Orange", Color: ptrColor(ui.Color3(0.95, 0.55, 0.1))},
+		{Label: "Red", Color: new(ui.Color3(0.9, 0.2, 0.2))},
+		{Label: "Green", Color: new(ui.Color3(0.2, 0.9, 0.3))},
+		{Label: "Blue", Color: new(ui.Color3(0.2, 0.35, 0.95))},
+		{Label: "Orange", Color: new(ui.Color3(0.95, 0.55, 0.1))},
 		{Label: "Image", Icon: "IMAGE_DATA"},
 	}, 0, uiviews.GridViewOpts{
 		Tile: 3,
@@ -170,15 +171,14 @@ func (d *demo) dataPage() *kit.Node {
 	)
 
 	views := ui.GridWith(ui.GridOpts{
-		StackOpts: ui.StackOpts{Spacing: new(10)},
-		Columns:   new(2),
+		Spacing: new(10),
+		Columns: new(2),
 	}, listPanel, treePanel, gridPanel, browserPanel)
 
 	return page("Indexed views over your own slices and the file system.", views)
 }
 
-func ptrColor(c ui.Color) *ui.Color { return &c }
-
+//go:fix inline
 func (d *demo) editorsPage() *kit.Node {
 	in := 0.5
 	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
@@ -282,7 +282,7 @@ func (d *demo) editorsPage() *kit.Node {
 		}),
 	)
 
-	grid := ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(10)}, Columns: new(2)},
+	grid := ui.GridWith(ui.GridOpts{Spacing: new(10), Columns: new(2)},
 		rampPanel, curvePanel, ballPanel, histPanel)
 	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
 }
@@ -292,7 +292,7 @@ func (d *demo) motionPage() *kit.Node {
 	bars := make([]*kit.Node, 0, len(eases))
 	for _, name := range eases {
 		bars = append(bars, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
-			uiwidgets.Label(name, uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+			uiwidgets.Label(name, uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
 			uiwidgets.Progress(0, uiwidgets.ProgressOpts{
 				Opts: tweenValue(0, 1, map[string]any{
 					"duration": 1.8, "repeat": -1, "yoyo": true, "ease": name,
@@ -301,7 +301,7 @@ func (d *demo) motionPage() *kit.Node {
 		))
 	}
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(8)}, Columns: new(2)}, bars...),
+		ui.GridWith(ui.GridOpts{Spacing: new(8), Columns: new(2)}, bars...),
 	)
 
 	colors := make([]*kit.Node, 0, 4)
@@ -323,7 +323,7 @@ func (d *demo) motionPage() *kit.Node {
 	)
 
 	wave := make([]*kit.Node, 0, 12)
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		wave = append(wave, uiwidgets.ColorSwatch("", ui.Color3(0.2, 0.2, 0.25), uiwidgets.SwatchOpts{
 			Opts: tweenColor("#313244", "#f5c2e7", map[string]any{
 				"duration": 0.6,
@@ -340,17 +340,17 @@ func (d *demo) motionPage() *kit.Node {
 
 	pulse := uiwidgets.Progress(0, uiwidgets.ProgressOpts{Text: "press replay"})
 	replay := func(ease string, spring bool) {
-		vars := kit.MotionVarsDefault()
+		vars := anim.DefaultMotionVars()
 		vars.Duration = 0.9
-		kit.EaseParse(ease, &vars.Ease)
+		vars.Ease, _ = anim.ParseEase(ease)
 		if spring {
-			vars.Kind = kit.MotionSpringKind
-			vars.Spring = kit.SpringDefault()
+			vars.Kind = anim.MotionSpringKind
+			vars.Spring = anim.DefaultSpring()
 			vars.Duration = 0.8
 		}
-		kit.Tween(&kit.AnimNode, pulse, []kit.Track{{
-			Prop: kit.AnimProp("factor"), N: 1, NKeys: 2, Values: []float32{0, 1},
-		}}, &vars)
+		anim.Tween(pulse, []anim.Track{{
+			Prop: anim.Prop("factor"), N: 1, NKeys: 2, Values: []float32{0, 1},
+		}}, &vars).Release()
 	}
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
 		row(
@@ -369,19 +369,17 @@ func (d *demo) motionPage() *kit.Node {
 		),
 		pulse,
 		uiwidgets.EnumRow("Time scale", []string{"0.5×", "1×", "2×"}, "1×", uiwidgets.EnumOpts{
-			ChoiceOpts: uiwidgets.ChoiceOpts{
-				Opts: ui.Opts{Fixed: true},
-				OnChange: func(v string) {
-					scale := 1.0
-					switch v {
-					case "0.5×":
-						scale = 0.5
-					case "2×":
-						scale = 2
-					}
-					kit.AnimSetTimeScale(scale)
-					d.flash("animation time scale → %s", v)
-				},
+			Fixed: true,
+			OnChange: func(v string) {
+				scale := 1.0
+				switch v {
+				case "0.5×":
+					scale = 0.5
+				case "2×":
+					scale = 2
+				}
+				anim.SetTimeScale(scale)
+				d.flash("animation time scale → %s", v)
 			},
 		}),
 	)
@@ -392,12 +390,12 @@ func (d *demo) motionPage() *kit.Node {
 
 func (d *demo) layoutPage() *kit.Node {
 	cells := make([]*kit.Node, 0, 6)
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		cells = append(cells, ui.BoxWith(ui.StackOpts{Padding: 8},
 			uiwidgets.Label(fmt.Sprintf("cell %d", i+1), uiwidgets.LabelOpts{Color: dim()})))
 	}
 	grid := section("Grid", "Columns fixes the count; tiles take equal width.",
-		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(6)}, Columns: new(3)}, cells...),
+		ui.GridWith(ui.GridOpts{Spacing: new(6), Columns: new(3)}, cells...),
 	)
 
 	left := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("left · weight 1", uiwidgets.LabelOpts{}))
@@ -412,14 +410,14 @@ func (d *demo) layoutPage() *kit.Node {
 
 	splitLeft := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("left pane · 30%", uiwidgets.LabelOpts{Color: dim()}))
 	splitRight := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("right pane · 70%", uiwidgets.LabelOpts{Color: dim()}))
-	split := ui.Split(splitLeft, splitRight, ui.SplitOpts{Factor: new(0.3), StackOpts: ui.StackOpts{Spacing: new(0)}})
+	split := ui.Split(splitLeft, splitRight, ui.SplitOpts{Factor: new(0.3), Spacing: new(0)})
 	split.SetHeight(4)
 	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
 		split,
 	)
 
 	rows := ui.ColumnWith(ui.StackOpts{Spacing: new(2)})
-	for i := 0; i < 24; i++ {
+	for i := range 24 {
 		rows.Add(uiwidgets.Label(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
 			uiwidgets.LabelOpts{Color: dim()}))
 	}
@@ -429,11 +427,11 @@ func (d *demo) layoutPage() *kit.Node {
 	)
 
 	pageA := ui.Column(uiwidgets.Label("Geometry page", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Button("A button in a nested tab", uiwidgets.ButtonOpts{Opts: ui.Opts{Fixed: true}}))
+		uiwidgets.Button("A button in a nested tab", uiwidgets.ButtonOpts{Fixed: true}))
 	pageB := ui.Column(uiwidgets.Label("Material page", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.ColorSwatch("Base color", ui.Color3(0.9, 0.4, 0.2), uiwidgets.SwatchOpts{Opts: ui.Opts{Fixed: true}}))
+		uiwidgets.ColorSwatch("Base color", ui.Color3(0.9, 0.4, 0.2), uiwidgets.SwatchOpts{Fixed: true}))
 	pageC := ui.Column(uiwidgets.Label("Physics page", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Checkbox("Enabled", true, uiwidgets.CheckOpts{Opts: ui.Opts{Fixed: true}}))
+		uiwidgets.Checkbox("Enabled", true, uiwidgets.CheckOpts{Fixed: true}))
 	nested := ui.Tabs([]ui.Tab{
 		{Title: "Geometry", Page: pageA},
 		{Title: "Material", Page: pageB},
@@ -484,7 +482,7 @@ func (d *demo) menusPage() *kit.Node {
 	}, uimenus.MenuButtonOpts{})
 
 	bar := uimenus.MenuBar(uimenus.MenuBarOpts{Right: []*kit.Node{
-		uiwidgets.Label("right side of the bar", uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
+		uiwidgets.Label("right side of the bar", uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
 	}}, fileMenu, editMenu)
 	menus := section("Menu bar", "MenuBar pulls down File and Edit; items carry icons, shortcuts, checks and submenus.", bar)
 
@@ -526,7 +524,7 @@ func (d *demo) menusPage() *kit.Node {
 		}})),
 	)
 
-	ctxBox := ui.BoxWith(ui.StackOpts{Spacing: new(4), Padding: 10, Opts: ui.Opts{Events: true}},
+	ctxBox := ui.BoxWith(ui.StackOpts{Spacing: new(4), Padding: 10, Events: true},
 		uiwidgets.Label("Right-click me", uiwidgets.LabelOpts{Bold: true}),
 		uiwidgets.Label("A context menu from a raw press event.", uiwidgets.LabelOpts{Color: dim()}),
 	)

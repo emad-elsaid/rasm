@@ -186,10 +186,10 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
 		}
 		return true
 	}
-	for i := 0; i < lastN; i++ {
+	for i := range lastN {
 		memcpyRect(b.data, w, hgt, px, w, lastRects[i])
 	}
-	for i := 0; i < len(rects); i++ {
+	for i := range rects {
 		memcpyRect(b.data, w, hgt, px, w, rects[i])
 	}
 	return false

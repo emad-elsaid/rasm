@@ -228,18 +228,12 @@ func fbPageRows(f *fileBrowser) int {
 }
 
 func fbActPageUp(f *fileBrowser, mods int) {
-	to := 0
-	if f.active >= 0 {
-		to = f.active
-	}
+	to := max(f.active, 0)
 	fbWalk(f, to-fbPageRows(f), mods)
 }
 
 func fbActPageDown(f *fileBrowser, mods int) {
-	to := 0
-	if f.active >= 0 {
-		to = f.active
-	}
+	to := max(f.active, 0)
 	fbWalk(f, to+fbPageRows(f), mods)
 }
 
@@ -359,7 +353,7 @@ func fbBuildSide(f *fileBrowser) {
 	rd := kit.RendererOf(f.side)
 	f.side.Padding = int(fbMargin * float32(rd.Unit()))
 	f.side.Spacing = int(0.2 * float32(rd.Unit()))
-	for c := 0; c < FBCatNum; c++ {
+	for c := range FBCatNum {
 		pn := fbPart(f.side, panel.NewPanel().BaseWidget())
 		pn.Text = fbCategoryTitles[c]
 		f.panels[c] = pn
@@ -697,7 +691,8 @@ func (w *Filebrowser) GetNum(key string) (float64, bool) {
 	case "count":
 		return float64(f.nvis), true // listed entries, ".." included
 	case "selected":
-		return float64(fbCountSelected(f, false, nil)), true
+		count, _ := fbCountSelected(f, false)
+		return float64(count), true
 	case "dialog_width":
 		return float64(fbDialogW * kit.RendererOf(n).Unit()), true
 	case "dialog_height":
@@ -876,8 +871,7 @@ func fbCaseOnlyRename(from, to string) bool {
 
 // fbErrReason is the OS reason of an error, without the operation and path.
 func fbErrReason(err error) string {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err.Error()
 	}
 	return err.Error()
@@ -973,9 +967,8 @@ func fbChoose(f *fileBrowser, paths []string) {
 // fbExecuteDirectory: a single selected folder is the answer, else the
 // current one.
 func fbExecuteDirectory(f *fileBrowser) {
-	last := -1
 	p := f.dir
-	if fbCountSelected(f, false, &last) == 1 {
+	if count, last := fbCountSelected(f, false); count == 1 {
 		p = fbPathJoin(f.dir, fbVisEntry(f, last).Name)
 	}
 	fbChoose(f, []string{fbPathStripSlash(p)})
@@ -983,7 +976,7 @@ func fbExecuteDirectory(f *fileBrowser) {
 
 // fbExecuteSelection is several selected files ("multiple").
 func fbExecuteSelection(f *fileBrowser) bool {
-	n := fbCountSelected(f, true, nil)
+	n, _ := fbCountSelected(f, true)
 	if f.mode != kit.FBModeOpen || !f.multiple || n < 2 {
 		return false
 	}

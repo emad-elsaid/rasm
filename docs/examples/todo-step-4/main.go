@@ -24,7 +24,7 @@ func main() {
 		ui.Row(
 			entry,
 			widgets.Button("Add", widgets.ButtonOpts{
-				Opts: ui.Opts{Fixed: true},
+				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draft)
 					if title == "" {

@@ -168,7 +168,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
 	require.InDelta(t, 8, curve.HeightUnits, 0)
-	for ch := 0; ch < 4; ch++ {
+	for ch := range 4 {
 		require.Equal(t, 2, CurveCount(curve, ch))
 	}
 	var xy [2]float32

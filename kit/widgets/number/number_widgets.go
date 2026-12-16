@@ -23,10 +23,7 @@ func numberText(n *kit.Node) string {
 	buf := kit.FormatNumber(n, n.Value)
 	if n.Suffix != "" && n.Flags&kit.NFInteger == 0 {
 		// BKE_unit_value_as_string: up to five decimals, zeros stripped
-		prec := n.Precision
-		if prec < 5 {
-			prec = 5
-		}
+		prec := max(n.Precision, 5)
 		buf = strconv.FormatFloat(n.Value, 'f', prec, 64)
 		if strings.IndexByte(buf, '.') >= 0 {
 			buf = strings.TrimRight(buf, "0")

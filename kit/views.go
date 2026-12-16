@@ -48,7 +48,7 @@ func recordUndoImpl(n *Node, kind int) {
 	if ctx == nil || ctx.InInput == 0 || ctx.InUndo {
 		return
 	}
-	for p := n; p != nil; p = p.Parent {
+	for p := range n.Lineage() {
 		if p.Meta.Flags&(ClsPopup) != 0 {
 			return // popup internals: the owner records
 		}
@@ -272,8 +272,7 @@ func (ctx *Context) viewsCheck() {
 		return
 	}
 	ctx.configurePending = false
-	var changed []notify
-	notifyCollect(ctx.Root, &changed)
+	changed := appendNotifications(nil, ctx.Root)
 	for _, c := range changed { // after the walk: callbacks may edit
 		if c.kind == EvConfigure {
 			Emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
@@ -292,26 +291,27 @@ func (ctx *Context) viewWatchers() bool { return viewWatchers > 0 }
 
 const maxNotify = 128 // Notify changed[128]
 
-func notifyCollect(n *Node, out *[]notify) {
-	if len(*out) >= maxNotify {
-		return
+func appendNotifications(out []notify, n *Node) []notify {
+	if len(out) >= maxNotify {
+		return out
 	}
 	if n.Flags&NFConfigured != 0 {
 		n.Flags &^= NFConfigured
-		*out = append(*out, notify{n, EvConfigure})
+		out = append(out, notify{n, EvConfigure})
 	}
-	if n.Flags&NFViewEvents != 0 && len(*out) < maxNotify {
+	if n.Flags&NFViewEvents != 0 && len(out) < maxNotify {
 		f0, l0 := ViewFractions(n, 0)
 		f1, l1 := ViewFractions(n, 1)
 		seen := [4]float32{f0, l0, f1, l1}
 		if seen != n.ViewSeen {
 			n.ViewSeen = seen
-			*out = append(*out, notify{n, EvView})
+			out = append(out, notify{n, EvView})
 		}
 	}
 	for _, k := range n.Kids {
-		notifyCollect(k, out)
+		out = appendNotifications(out, k)
 	}
+	return out
 }
 
 // -- popups ----------------------------------------------------------

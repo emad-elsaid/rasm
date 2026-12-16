@@ -205,7 +205,7 @@ func TestMenuSearchFiltersAndPicks(t *testing.T) {
 func TestPopupPlacementClamps(t *testing.T) {
 	ctx, root := menuRig(t)
 	var items []kit.MenuItem
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		items = append(items, kit.MenuItem{Text: "Item", Enabled: 1})
 	}
 	menu := OpenMenu(ctx, root, items, "", "", 395, 295)
@@ -341,13 +341,11 @@ func TestPieUnicodeAcceleratorRange(t *testing.T) {
 
 func TestMenuSearchPathClips(t *testing.T) {
 	long := strings.Repeat("x", 400)
-	var out []kit.MenuItem
-	menuFilterWalk([]kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", &out)
+	out := menuFilterWalk(nil, []kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", true)
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Text, 511) // snprintf full[512]
 
-	out = nil
-	menuFilterWalk([]kit.MenuItem{{Text: strings.Repeat("y", 600)}}, "", &out)
+	out = menuFilterWalk(nil, []kit.MenuItem{{Text: strings.Repeat("y", 600)}}, "", true)
 	require.Len(t, out, 1)
 	require.Len(t, out[0].Text, 511)
 }

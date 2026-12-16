@@ -77,7 +77,7 @@ func (c *pressCountTestClass) Press(*InputEvent) int {
 
 func newEventClass(log *eventLog, cursor int) *eventClass {
 	hotSerial++
-	return &eventClass{Base: Base{Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor}}, log: log}
+	return &eventClass{Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor}, log: log}
 }
 
 type hotWidget struct {
@@ -256,7 +256,7 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 
 	log := &eventLog{}
 	cls := &cursorTestClass{
-		Base: Base{Meta: Metadata{Name: "cursor-test", Flags: ClsInteractive, Cursor: CursorText, DragCursor: CursorEW}},
+		Meta: Metadata{Name: "cursor-test", Flags: ClsInteractive, Cursor: CursorText, DragCursor: CursorEW},
 	}
 	w := InitBase(cls)
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -275,14 +275,14 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	testFrame(r)
 	testRD.ClipReset(300, 200)
 	parentWheel := 0
-	root := InitBase(&wheelTestClass{Base: Base{Meta: Metadata{Name: "wheel-parent"}}, handle: func(*InputEvent) int { parentWheel++; return 0 }})
+	root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int { parentWheel++; return 0 }})
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	childWheel := 0
 	childHandled := false
-	cls := &wheelTestClass{Base: Base{Meta: Metadata{Name: "wheel-child", Flags: ClsInteractive}}, handle: func(*InputEvent) int {
+	cls := &wheelTestClass{Meta: Metadata{Name: "wheel-child", Flags: ClsInteractive}, handle: func(*InputEvent) int {
 		childWheel++
 		if childHandled {
 			return 1
@@ -318,7 +318,7 @@ func TestContextMenuCollectsItems(t *testing.T) {
 		return nil
 	}
 
-	cls := &menuItemsTestClass{Base: Base{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}}
+	cls := &menuItemsTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}
 	w := InitBase(cls)
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 	root.Add(w)
@@ -344,7 +344,7 @@ func TestContextMenuOpenersAreIndependent(t *testing.T) {
 	for _, ctx := range []*Context{first, second} {
 		ctx.WinW, ctx.WinH = 100, 100
 		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
-		node := InitBase(&menuItemTestClass{Base: Base{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}})
+		node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}})
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
@@ -369,7 +369,7 @@ func TestTooltipTimer(t *testing.T) {
 	}})
 
 	type tooltipWidget struct{ Base }
-	cls := &tooltipWidget{Base: Base{Meta: Metadata{Name: "tip", Flags: ClsInteractive}}}
+	cls := &tooltipWidget{Meta: Metadata{Name: "tip", Flags: ClsInteractive}}
 	w := InitBase(cls)
 	w.Desc = "a tooltip"
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -440,7 +440,7 @@ func TestComboMatches(t *testing.T) {
 func TestButtonsNodeTakesRightPress(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	presses := 0
-	cls := &pressCountTestClass{Base: Base{Meta: Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons}}, count: &presses}
+	cls := &pressCountTestClass{Meta: Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons}, count: &presses}
 	editor := InitBase(cls)
 	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
 	root.Add(editor)
@@ -455,7 +455,7 @@ func TestButtonsNodeTakesRightPress(t *testing.T) {
 func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	var gotMods, gotDelta int
-	cls := &wheelTestClass{Base: Base{Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive}},
+	cls := &wheelTestClass{Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive},
 		handle: func(e *InputEvent) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 			return 1
@@ -527,7 +527,7 @@ func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	// the widget is interactive; a sibling area is a plain container
 	scrolled := 0
-	view := InitBase(&wheelTestClass{Base: Base{Meta: Metadata{Name: "view-scroller"}}, handle: func(*InputEvent) int { scrolled++; return 1 }})
+	view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*InputEvent) int { scrolled++; return 1 }})
 	view.X, view.Y, view.W, view.H = 100, 50, 100, 100
 	root.Add(view)
 

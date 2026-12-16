@@ -13,12 +13,11 @@ import (
 func TestAnimNodeClass(t *testing.T) {
 	num := NewLabel().BaseWidget()
 	num.Value = 3
-	var val [4]float32
-	unit := 0
-	require.Equal(t, 1, AnimNode.Get(num, anim.PropValue, &val, &unit))
+	val, unit, ok := num.AnimationValue(anim.PropValue)
+	require.True(t, ok)
 	require.Equal(t, anim.UnitNone, unit)
 	require.InDelta(t, 3, val[0], 1e-6)
-	AnimNode.Set(num, anim.PropValue, []float32{7}, 1, anim.UnitNone)
+	num.SetAnimationValue(anim.PropValue, []float32{7}, anim.UnitNone)
 	require.InDelta(t, 7, num.Value, 1e-6)
 	require.True(t, AnimNodeHas(num, anim.PropValue, 1))
 	require.False(t, AnimNodeHas(num, anim.PropX, 1))
@@ -28,43 +27,38 @@ func TestAnimNodeClass(t *testing.T) {
 	require.True(t, AnimNodeHas(n, anim.PropColor, 4))
 	require.True(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))
 	require.False(t, AnimNodeHas(n, anim.PropX, 4))
-	var c [4]float32
-	unit = 0
-	require.Equal(t, 4, AnimNode.Get(n, anim.PropBackgroundColor, &c, &unit))
+	c, unit, ok := n.AnimationValue(anim.PropBackgroundColor)
+	require.True(t, ok)
 	require.Equal(t, anim.UnitColor, unit)
 	require.Equal(t, n.Color, c)
-	AnimNode.Set(n, anim.PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, 4, anim.UnitColor)
+	n.SetAnimationValue(anim.PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, anim.UnitColor)
 	gb, ok := GetPropColor(n, "bg")
 	require.True(t, ok)
 	require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, gb)
 }
 
 func TestContextAnimatingIncludesMotions(t *testing.T) {
-	anim.AnimExit()
-	anim.AnimSetLagSmoothing(0, 0)
-	anim.AnimSetHostClock(false)
-	defer anim.AnimSetHostClock(false)
+	anim.Exit()
+	anim.SetLagSmoothing(0, 0)
+	anim.SetHostClock(false)
+	defer anim.SetHostClock(false)
 	ctx := NewContext(NewColumn())
-	var v [4]float32
-	cls := &anim.AnimClass{
-		Get: func(any, int, *[4]float32, *int) int { return 1 },
-		Set: func(_ any, _ int, value []float32, _, _ int) { v[0] = value[0] },
-	}
-	mv := anim.MotionVarsDefault()
+	n := NewLabel().BaseWidget()
+	mv := anim.DefaultMotionVars()
 	mv.Duration = 1
-	anim.EaseParse("linear", &mv.Ease)
-	anim.Tween(cls, &v, []anim.Track{{Prop: anim.PropX, N: 1, NKeys: 2, Values: []float32{0, 10}}}, &mv)
+	mv.Ease, _ = anim.ParseEase("linear")
+	anim.Tween(n, []anim.Track{{Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 10}}}, &mv).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
-	anim.AnimTick(0)
-	anim.AnimTick(1)
-	anim.AnimTick(1.01)
+	anim.Tick(0)
+	anim.Tick(1)
+	anim.Tick(1.01)
 	require.False(t, ctx.Animating())
 }
 
 func TestAnimationsOffEnablesReducedMotion(t *testing.T) {
 	defer SetAnimations(true)
-	anim.AnimSetReducedMotion(false)
+	anim.SetReducedMotion(false)
 	SetAnimations(false)
-	require.True(t, anim.AnimReducedMotion())
+	require.True(t, anim.ReducedMotion())
 	require.False(t, ImageTick())
 }

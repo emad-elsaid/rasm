@@ -25,8 +25,9 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := ui.Column(widgets.Label("hello", widgets.LabelOpts{}))
+root := ui.Column(widgets.Label("hello"))
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ui.Bind(ctx)
 defer ui.Unbind(ctx)
 
@@ -79,10 +80,11 @@ tolerance for antialiased edges.
 ## Keep tests deterministic
 
 ```go
+enabled := kit.AnimationsEnabled()
+t.Cleanup(func() { kit.SetAnimations(enabled) })
 kit.SetAnimations(false)
-kit.SetTheme("dark")
-kit.SetScale(1)
-kit.MeasureReset()
+require.True(t, app.Ctx.SetTheme("dark"))
+app.Ctx.SetScale(1)
 ```
 
 Global state (the theme default, scale, fonts) is
@@ -101,11 +103,14 @@ whole-frame hash.
 
 ## Parallel contexts
 
-Contexts are independent; give each its own raster and goroutine:
+Give each context its own raster and goroutine. Use `sync.WaitGroup` to
+finish both frames before reading pixels or freeing the contexts:
 
 ```go
-go func() { ctxA.Render(ra, 800, 600, true) }()
-go func() { ctxB.Render(rb, 800, 600, true) }()
+var wg sync.WaitGroup
+wg.Go(func() { ctxA.Render(ra, 800, 600, true) })
+wg.Go(func() { ctxB.Render(rb, 800, 600, true) })
+wg.Wait()
 ```
 
 Run those tests under `go test -race`. A single context must stay on one

@@ -7,6 +7,7 @@ package kit
 
 import (
 	"math"
+	"slices"
 )
 
 // -- geometry managers (Tk pack/grid/place, Qt layouts) ---------------
@@ -196,10 +197,11 @@ func anchorOff(anchor, extra, loBit, hiBit int) int {
 }
 
 // textItemOrigin is text_item_origin: a text item's baseline from its anchor.
-func textItemOrigin(it *CanvasItem, p []float32, ox, oy, size, tw float32, rX, rY *float32) {
+func textItemOrigin(it *CanvasItem, p []float32, ox, oy, size, tw float32) (x, y float32) {
 	asc := size * 0.72
-	*rX = ox + p[0] - float32(anchorOff(it.Anchor, int(tw), AnchorW, AnchorE))
-	*rY = oy + p[1] + asc - float32(anchorOff(it.Anchor, int(asc), AnchorN, AnchorS))
+	x = ox + p[0] - float32(anchorOff(it.Anchor, int(tw), AnchorW, AnchorE))
+	y = oy + p[1] + asc - float32(anchorOff(it.Anchor, int(asc), AnchorN, AnchorS))
+	return x, y
 }
 
 // -- frame -------------------------------------------------------------
@@ -383,7 +385,7 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
 	d := &n.Widget.(*Frame).data
 	// single-span children first, then spanning ones grow the last cell
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		for _, c := range n.Kids {
 			if !geomManaged(c, GeomGrid) {
 				continue
@@ -435,10 +437,10 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 func (rd *Renderer) gridRequest(n *Node) (int, int) {
 	colw, rowh, nc, nr := rd.gridSizes(n)
 	rw, rh := 0, 0
-	for k := 0; k < nc; k++ {
+	for k := range nc {
 		rw += colw[k]
 	}
-	for k := 0; k < nr; k++ {
+	for k := range nr {
 		rh += rowh[k]
 	}
 	return rw, rh
@@ -473,21 +475,21 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 		return
 	}
 	sw, sh := 0, 0
-	for k := 0; k < nc; k++ {
+	for k := range nc {
 		sw += colw[k]
 	}
-	for k := 0; k < nr; k++ {
+	for k := range nr {
 		sh += rowh[k]
 	}
 	distribute(colw[:nc], d.colWeight[:], w-sw)
 	distribute(rowh[:nr], d.rowWeight[:], h-sh)
 	var colx, rowy [gridMax + 1]int
 	colx[0] = x0
-	for k := 0; k < nc; k++ {
+	for k := range nc {
 		colx[k+1] = colx[k] + colw[k]
 	}
 	rowy[0] = y0
-	for k := 0; k < nr; k++ {
+	for k := range nr {
 		rowy[k+1] = rowy[k] + rowh[k]
 	}
 	for _, c := range n.Kids {
@@ -608,8 +610,8 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 }
 
 func kidsHit(n *Node, x, y int) *Node {
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		c := n.Kids[i]
+	for _, c := range slices.Backward(n.Kids) {
+
 		if geomShown(c) {
 			if f := Hit(c, x, y); f != nil {
 				return f

@@ -65,13 +65,13 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	})
 	swatch := uiwidgets.ColorSwatch("", uicore.Color{0, 0, 0, 1}, uiwidgets.SwatchOpts{})
 	interpNode := uiwidgets.Dropdown("", rampInterpolations, rampInterpolations[interp], uiwidgets.DropdownOpts{
-		ChoiceOpts: uiwidgets.ChoiceOpts{Opts: uicore.Opts{Weight: 3}},
+		Weight: 3,
 	})
 	add := uiwidgets.IconButton("ADD", uiwidgets.IconButtonOpts{
-		Opts: uicore.Opts{Fixed: true, Desc: "Add a stop after the active one"}, Emboss: true,
+		Fixed: true, Desc: "Add a stop after the active one", Emboss: true,
 	})
 	remove := uiwidgets.IconButton("REMOVE", uiwidgets.IconButtonOpts{
-		Opts: uicore.Opts{Fixed: true, Desc: "Delete the active stop"}, Emboss: true,
+		Fixed: true, Desc: "Delete the active stop", Emboss: true,
 	})
 	tools := uicore.Row(add, remove, uiwidgets.Spacer(uicore.Opts{Weight: 3}), interpNode)
 
@@ -407,13 +407,13 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	var first *kit.Node
 	if len(channels) > 1 {
 		first = uiwidgets.EnumRow("", channels, channels[0], uiwidgets.EnumOpts{
-			ChoiceOpts: uiwidgets.ChoiceOpts{Opts: uicore.Opts{Weight: 4}},
+			Weight: 4,
 		})
 	} else {
 		first = uiwidgets.Spacer(uicore.Opts{Weight: 4})
 	}
 	reset := uiwidgets.IconButton("LOOP_BACK", uiwidgets.IconButtonOpts{
-		Opts: uicore.Opts{Fixed: true, Desc: "Reset the curve"}, Emboss: true,
+		Fixed: true, Desc: "Reset the curve", Emboss: true,
 	})
 	tools := uicore.Row(first, reset)
 	root.Add(tools)

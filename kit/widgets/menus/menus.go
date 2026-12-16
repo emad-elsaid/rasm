@@ -239,34 +239,27 @@ func clipMenuPath(s string) string {
 	return s
 }
 
-func menuFilterWalk(items []kit.MenuItem, path string, out *[]kit.MenuItem) {
-	menuFilterWalkEnabled(items, path, true, out)
-}
-
-// menuFilterWalkEnabled carries the enabled state of the submenus above into each leaf.
-func menuFilterWalkEnabled(items []kit.MenuItem, path string, parentEnabled bool, out *[]kit.MenuItem) {
-	for i := range items {
-		it := &items[i]
-		if menuSpecIsSep(it) {
+// menuFilterWalk appends leaves with their full path and inherited enabled state.
+func menuFilterWalk(dst, items []kit.MenuItem, path string, parentEnabled bool) []kit.MenuItem {
+	for _, it := range items {
+		if menuSpecIsSep(&it) {
 			continue
 		}
-		full := clipMenuPath(it.Text) // snprintf full[512]
 		if path != "" {
-			full = clipMenuPath(path + " \u25b8 " + it.Text)
+			it.Text = path + " \u25b8 " + it.Text
+		}
+		it.Text = clipMenuPath(it.Text) // snprintf full[512]
+		if !parentEnabled {
+			it.Enabled = 0
 		}
 		if len(it.Sub) > 0 {
-			menuFilterWalkEnabled(it.Sub, full, parentEnabled && it.Enabled != 0, out)
+			dst = menuFilterWalk(dst, it.Sub, it.Text, it.Enabled != 0)
 			continue
 		}
-		// every leaf is a candidate; the string search filters and ranks them
-		s := *it
-		s.Text = full
-		s.Sub = nil
-		if !parentEnabled {
-			s.Enabled = 0 // a leaf under a disabled submenu stays disabled
-		}
-		*out = append(*out, s)
+		it.Sub = nil
+		dst = append(dst, it)
 	}
+	return dst
 }
 
 func menuFilter(n *kit.Node) {
@@ -278,8 +271,7 @@ func menuFilter(n *kit.Node) {
 	m.filtered = nil
 	if m.query != "" {
 		// Blender's menu search: every leaf as "Menu > Sub > Item".
-		var all []kit.MenuItem
-		menuFilterWalk(m.all, "", &all)
+		all := menuFilterWalk(nil, m.all, "", true)
 		search := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
@@ -287,8 +279,8 @@ func menuFilter(n *kit.Node) {
 		found := search.Query(m.query)
 		used := make([]bool, len(all))
 		m.filtered = make([]kit.MenuItem, 0, len(found))
-		for k := 0; k < len(found) && k < len(all); k++ {
-			i := found[k] - 1
+		for _, id := range found[:min(len(found), len(all))] {
+			i := id - 1
 			m.filtered = append(m.filtered, all[i])
 			used[i] = true
 		}
@@ -341,7 +333,7 @@ func menuStep(n *kit.Node, d int) {
 	items := menuItems(n)
 	count := len(items)
 	i := n.Hot
-	for k := 0; k < count; k++ {
+	for range count {
 		if i >= 0 {
 			i = (i + d + count) % count
 		} else if d > 0 {
@@ -804,10 +796,10 @@ func pieDirHot(n *kit.Node, x, y int) int {
 		pd.dir[1] = dy / length
 	}
 	mask := 0
-	for i := 0; i < count; i++ {
+	for i := range count {
 		mask |= 1 << uint(gPieRdir[i])
 	}
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if pieIsectSeg(pd, i, mask) {
 			return i
 		}
@@ -962,7 +954,7 @@ func pieKeyUp(n *kit.Node, e *kit.InputEvent) int {
 // letter of a word, then in a second pass any free letter.
 func pieSetKeyaccels(pd *PieData) {
 	used := make(map[rune]struct{}, pieMaxItems)
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		for i := range pd.menu.all {
 			s := pd.menu.all[i].Text
 			if pd.accel[i] != 0 || s == "" || s == "-" {

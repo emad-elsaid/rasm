@@ -9,8 +9,9 @@ There is no usable display or host. The error wraps the cause:
 ```go
 win, err := host.NewWindow("Title", ctx, 800, 600)
 if err != nil {
-	log.Fatal(err) // e.g. x11: connect: ... or kit.ErrNoHost
+	return err
 }
+defer win.Free()
 ```
 
 Set `DISPLAY`, start a Wayland session, import the `kit/host` bundle, or use
@@ -27,7 +28,8 @@ still the cheap pre-check.
 
 ## Clicks do nothing
 
-- `OnClick` needs the window loop. Rendering alone does not deliver input.
+- Rendering alone does not deliver input. Run the window loop or
+  [simulate a click](/guide/testing#click-a-widget) in a headless test.
 - Check `Opts.Disabled` / `Opts.Hidden`.
 - Check the coordinates are inside the node's rect after layout.
 - A widget may be covered by a popup or another node; use `ctx.HitAt(x, y)` to
@@ -78,20 +80,21 @@ non-fragmented H.264 MP4 and that the path exists in the widget’s `FS`.
 
 ## Tests are order-dependent
 
-Scale, fonts, the global theme default, and animations are
-process-wide. Either restore them in the test or run with a fresh process:
+Prefer `ctx.SetTheme` and `ctx.SetScale` for local changes. Restore process-wide
+settings with `t.Cleanup`. To check for leaked state, run each test twice
+in the same process:
 
 ```bash
-go test -count=1 ./kit
+go test -count=2 ./kit
 ```
 
-`go test -count=2` is a useful check for global-state leaks.
+`-count=1` bypasses the test cache but does not isolate tests in a package.
 
 ## Docs fail to build
 
 ```bash
 cd docs
-npm install
+npm ci
 npm run build
 ```
 

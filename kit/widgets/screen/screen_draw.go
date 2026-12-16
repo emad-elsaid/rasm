@@ -72,7 +72,7 @@ func screenFill(rd *kit.Renderer, space *kit.Node, xmin, xmax, ymin, ymax float3
 func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4]float32, corners int) {
 	rad := editorRadius(rd)
 	vec := [4][2]float32{{0.195, 0.02}, {0.55, 0.169}, {0.831, 0.45}, {0.98, 0.805}}
-	for a := 0; a < 4; a++ {
+	for a := range 4 {
 		vec[a][0] *= rad
 		vec[a][1] *= rad
 	}
@@ -89,7 +89,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrTL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymax)
 		pt(1, rect.Xmin, rect.Ymax-rad)
-		for a := 0; a < 4; a++ {
+		for a := range 4 {
 			pt(2+a, rect.Xmin+vec[a][1], rect.Ymax-rad+vec[a][0])
 		}
 		pt(6, rect.Xmin+rad, rect.Ymax)
@@ -98,7 +98,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrTR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymax)
 		pt(1, rect.Xmax-rad, rect.Ymax)
-		for a := 0; a < 4; a++ {
+		for a := range 4 {
 			pt(2+a, rect.Xmax-rad+vec[a][0], rect.Ymax-vec[a][1])
 		}
 		pt(6, rect.Xmax, rect.Ymax-rad)
@@ -107,7 +107,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrBR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymin)
 		pt(1, rect.Xmax, rect.Ymin+rad)
-		for a := 0; a < 4; a++ {
+		for a := range 4 {
 			pt(2+a, rect.Xmax-vec[a][1], rect.Ymin+rad-vec[a][0])
 		}
 		pt(6, rect.Xmax-rad, rect.Ymin)
@@ -116,7 +116,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrBL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymin)
 		pt(1, rect.Xmin+rad, rect.Ymin)
-		for a := 0; a < 4; a++ {
+		for a := range 4 {
 			pt(2+a, rect.Xmin+rad-vec[a][0], rect.Ymin+vec[a][1])
 		}
 		pt(6, rect.Xmin, rect.Ymin+rad)
@@ -303,7 +303,7 @@ func screenDrawJoinHighlight(rd *kit.Renderer, screenNode *kit.Node, sa1, sa2 *a
 	if offset1 < 0 || offset2 > 0 {
 		// Show partial areas that will be closed.
 		rs := [2]*core.Rctf{&r1, &r2}
-		for i := 0; i < 2; i++ {
+		for i := range 2 {
 			r := rs[i]
 			if vertical {
 				if r.Xmin < combined.Xmin {
@@ -461,7 +461,7 @@ func drawAzoneArrow(rd *kit.Renderer, space *kit.Node, r *kit.Rect, edge int) {
 		axis, sign = 1, -1
 	}
 	var pts [6][2]float32
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		var px, py float32
 		if axis == 0 {
 			px = center[0] + points[i][0]*size

@@ -41,7 +41,7 @@ func writeFont(t *testing.T, dir, name string, data []byte) string {
 func fontTableOffset(t *testing.T, data []byte, tag string) int {
 	t.Helper()
 	nt := int(be16(data[4:]))
-	for k := 0; k < nt; k++ {
+	for k := range nt {
 		rec := data[12+k*16:]
 		if string(rec[:4]) == tag {
 			return int(be32(rec[8:]))
@@ -72,7 +72,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 	count := int(be16(name[2:]))
 	strings := int(be16(name[4:]))
 	patched := 0
-	for r := 0; r < count; r++ {
+	for r := range count {
 		rec := name[6+r*12:]
 		plat := be16(rec)
 		id := be16(rec[6:])

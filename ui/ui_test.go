@@ -37,7 +37,7 @@ func TestSwatchFacadeCallback(t *testing.T) {
 func TestStackMapping(t *testing.T) {
 	a, b := widgets.Label("a", widgets.LabelOpts{}), widgets.Label("b", widgets.LabelOpts{})
 	col := ColumnWith(StackOpts{
-		Opts:    Opts{Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true},
+		Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Align:   true,
 		Spacing: new(6),
 		Padding: 4,
@@ -72,9 +72,9 @@ func TestStackMapping(t *testing.T) {
 }
 
 func TestRowWeightsAlignAndPadding(t *testing.T) {
-	a := widgets.Label("fixed", widgets.LabelOpts{Opts: Opts{Fixed: true}})
-	b := widgets.Label("wide", widgets.LabelOpts{Opts: Opts{Weight: 2}})
-	c := widgets.Label("narrow", widgets.LabelOpts{Opts: Opts{Weight: 1}})
+	a := widgets.Label("fixed", widgets.LabelOpts{Fixed: true})
+	b := widgets.Label("wide", widgets.LabelOpts{Weight: 2})
+	c := widgets.Label("narrow", widgets.LabelOpts{Weight: 1})
 	row := RowWith(StackOpts{Spacing: new(5), Padding: 2}, a, b, c)
 	require.Zero(t, a.Weight)
 	require.InDelta(t, 2, b.Weight, 1e-6)
@@ -232,7 +232,7 @@ func TestButtonClick(t *testing.T) {
 	kit.NodeKey(btn, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
-	off := widgets.Button("Off", widgets.ButtonOpts{Opts: Opts{Disabled: true}, OnClick: func() { clicks++ }})
+	off := widgets.Button("Off", widgets.ButtonOpts{Disabled: true, OnClick: func() { clicks++ }})
 	root.Add(off)
 	Click(off)
 	kit.NodeKey(off, &kit.InputEvent{Keysym: "Return"})
@@ -391,7 +391,7 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	vec := []float64{1, 2, 3}
 	var gotVec []float64
 	vf := widgets.VectorField("Location", vec, widgets.VectorOpts{
-		Opts:     Opts{Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true},
+		Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Axes:     "XY",
 		Default:  new(9.0),
 		OnChange: func(v []float64) { gotVec = v },
@@ -429,7 +429,7 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	require.Equal(t, "W", def.Kids[0].Kids[3].Label)
 	require.Equal(t, "4", def.Kids[0].Kids[4].Label)
 
-	sbar := widgets.Scrollbar(widgets.ScrollbarOpts{Opts: Opts{Fixed: true}, First: 0.25, Last: 0.5})
+	sbar := widgets.Scrollbar(widgets.ScrollbarOpts{Fixed: true, First: 0.25, Last: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())
 	require.InDelta(t, 0.25, sbar.Value, 1e-9)
 	require.InDelta(t, 0.5, sbar.Factor, 1e-9)

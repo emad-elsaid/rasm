@@ -25,7 +25,7 @@ func TestShortPayloadsAreDropped(t *testing.T) {
 		"primaryoff": &primaryOffer{h: h},
 	}
 	for name, p := range proxies {
-		for opcode := uint32(0); opcode < 12; opcode++ {
+		for opcode := range uint32(12) {
 			for _, n := range []int{0, 1, 3, 7} {
 				t.Run(name, func(t *testing.T) {
 					require.NotPanics(t, func() { safeDispatch(p, opcode, -1, make([]byte, n)) })

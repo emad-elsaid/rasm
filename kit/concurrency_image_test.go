@@ -39,10 +39,8 @@ func writeTestGIF(t *testing.T) string {
 func TestConcurrentImageFrames(t *testing.T) {
 	path := writeTestGIF(t)
 	var wg sync.WaitGroup
-	for i := 0; i < 4; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 4 {
+		wg.Go(func() {
 			root := kit.NewColumn().BaseWidget()
 			img := media.NewImage().BaseWidget()
 			img.SetImageSource(path, 0)
@@ -51,14 +49,14 @@ func TestConcurrentImageFrames(t *testing.T) {
 			ctx := kit.NewContext(root)
 			defer ctx.Free()
 			r := gpu.NewRaster(64, 64)
-			for f := 0; f < 10; f++ {
+			for f := range 10 {
 				ctx.Render(r, 64, 64, f == 0)
 				kit.ImageTick()
 			}
 			if r.Pixels()[32*64+32] == 0 {
 				t.Error("the image drew nothing")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

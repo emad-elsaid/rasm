@@ -74,10 +74,10 @@ func main() {
 		title := widgets.Label(item.title, widgets.LabelOpts{Color: titleColor, Bold: true})
 		padding, spacing := 8, 6
 		return ui.BoxWith(ui.StackOpts{
-			Opts: ui.Opts{Fixed: true}, Padding: padding, Spacing: &spacing,
+			Fixed: true, Padding: padding, Spacing: &spacing,
 		}, ui.Row(
 			widgets.Checkbox(" ", item.done, widgets.CheckOpts{
-				Opts: ui.Opts{Fixed: true, Desc: "Mark task complete"},
+				Fixed: true, Desc: "Mark task complete",
 				OnChange: func(value bool) {
 					item.done = value
 					if value {
@@ -93,15 +93,15 @@ func main() {
 				widgets.Label(item.description, widgets.LabelOpts{Color: &muted}),
 			),
 			widgets.IconButton("TRIA_UP", widgets.IconButtonOpts{
-				Opts:    ui.Opts{Fixed: true, Desc: "Move task up"},
+				Fixed: true, Desc: "Move task up",
 				OnClick: func() { moveTask(item, -1) },
 			}),
 			widgets.IconButton("TRIA_DOWN", widgets.IconButtonOpts{
-				Opts:    ui.Opts{Fixed: true, Desc: "Move task down"},
+				Fixed: true, Desc: "Move task down",
 				OnClick: func() { moveTask(item, 1) },
 			}),
 			widgets.IconButton("X", widgets.IconButtonOpts{
-				Opts:    ui.Opts{Fixed: true, Desc: "Delete task"},
+				Fixed: true, Desc: "Delete task",
 				OnClick: func() { removeTask(item) },
 			}),
 		))
@@ -130,19 +130,19 @@ func main() {
 		Padding: &padding,
 		Spacing: &spacing,
 	},
-		ui.RowWith(ui.StackOpts{Opts: ui.Opts{Fixed: true}},
-			ui.ColumnWith(ui.StackOpts{Opts: ui.Opts{Weight: 3}},
+		ui.RowWith(ui.StackOpts{Fixed: true},
+			ui.ColumnWith(ui.StackOpts{Weight: 3},
 				widgets.Label("Daybook", widgets.LabelOpts{Bold: true}),
 				widgets.Label("A calmer place for your next steps.", widgets.LabelOpts{Color: &muted}),
 			),
 			status,
 		),
-		ui.PanelWith("Add a task", ui.PanelOpts{Opts: ui.Opts{Fixed: true}},
+		ui.PanelWith("Add a task", ui.PanelOpts{Fixed: true},
 			titleInput,
 			widgets.Label("Description (optional)", widgets.LabelOpts{Color: &muted}),
 			descriptionInput,
 			widgets.Button("Add task", widgets.ButtonOpts{
-				Opts: ui.Opts{Fixed: true},
+				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
 					if title == "" {
@@ -155,7 +155,7 @@ func main() {
 				},
 			}),
 		),
-		widgets.Label("My tasks", widgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
+		widgets.Label("My tasks", widgets.LabelOpts{Fixed: true}),
 		ui.ScrollView(tasks, ui.ScrollOpts{Height: 200}),
 	)
 	// #endregion todo

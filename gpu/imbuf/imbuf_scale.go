@@ -16,14 +16,11 @@ func newBoxTaps(src, dst int) *boxTaps {
 	maxTaps := int(math.Ceil(scale)) + 1
 	t := &boxTaps{first: make([]int, dst), count: make([]int, dst), w: make([]uint32, dst*maxTaps)}
 	w := t.w
-	for i := 0; i < dst; i++ {
+	for i := range dst {
 		a := float64(i) * scale
 		b := float64(i+1) * scale
 		i0 := int(a)
-		i1 := int(math.Ceil(b))
-		if i1 > src {
-			i1 = src
-		}
+		i1 := min(int(math.Ceil(b)), src)
 		prev := uint32(0)
 		n := 0
 		cum := 0.0
@@ -45,7 +42,7 @@ func newBoxTaps(src, dst int) *boxTaps {
 
 func boxSum(p []uint32, step int, w []uint32, n int) uint32 {
 	a, r, g, b := uint32(32768), uint32(32768), uint32(32768), uint32(32768)
-	for k := 0; k < n; k++ {
+	for k := range n {
 		c := p[k*step]
 		wk := w[k]
 		a += (c >> 24) * wk
@@ -59,11 +56,11 @@ func boxSum(p []uint32, step int, w []uint32, n int) uint32 {
 func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, tx, ty *boxTaps) {
 	rows := src
 	if tx != nil {
-		for y := 0; y < sh; y++ {
+		for y := range sh {
 			s := src[y*sw:]
 			d := tmp[y*dw:]
 			wi := 0
-			for x := 0; x < dw; x++ {
+			for x := range dw {
 				n := tx.count[x]
 				d[x] = boxSum(s[tx.first[x]:], 1, tx.w[wi:wi+n], n)
 				wi += n
@@ -73,12 +70,12 @@ func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, 
 	}
 	if ty != nil {
 		wi := 0
-		for y := 0; y < dh; y++ {
+		for y := range dh {
 			s := rows[ty.first[y]*dw:]
 			d := dst[y*dw:]
 			n := ty.count[y]
 			w := ty.w[wi : wi+n]
-			for x := 0; x < dw; x++ {
+			for x := range dw {
 				d[x] = boxSum(s[x:], dw, w, n)
 			}
 			wi += n
@@ -160,8 +157,8 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 	for f := 0; f < ib.Frames; f++ {
 		s := ib.frameSlice(f)
 		d := out.frameSlice(f)
-		for dy := 0; dy < oh; dy++ {
-			for dx := 0; dx < ow; dx++ {
+		for dy := range oh {
+			for dx := range ow {
 				var sx, sy int
 				switch o {
 				case 2:

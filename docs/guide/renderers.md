@@ -11,6 +11,7 @@ consumes. Software stays the pixel reference for every other renderer.
 ```go
 r := gpu.NewRaster(480, 360)
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ctx.Render(r, 480, 360, true)
 ```
 
@@ -21,7 +22,7 @@ full-frame damage, but does not itself redraw a context. `r.Pixels()`
 is the ARGB word buffer, `r.Image()` exports NRGBA, and `r.BeginFrame`,
 `r.EndFrame`, `r.SetClip` and `r.Clear` are the frame primitives.
 
-`gpu.SoftwareSink` is the reference consumer: it turns the stream back into
+`gpu.SoftwareBackend` is the reference consumer: it turns the stream back into
 pixels in a target raster, with exact area coverage per triangle. It is how
 backend parity is measured.
 
@@ -29,15 +30,16 @@ backend parity is measured.
 src := gpu.NewRaster(480, 360)
 dst := gpu.NewRaster(480, 360)
 
-sink := gpu.NewSoftwareSink(dst)
-src.AttachSink(sink.Sink())
+backend := gpu.NewSoftwareBackend(dst)
+src.AttachSink(backend.Sink())
 ctx.Render(src, 480, 360, true)
+src.DetachSink()
 
-stats := sink.Stats() // frames, triangles, lines, points, meshes, texts, scissors
+stats := backend.Stats() // frames, triangles, lines, points, meshes, texts, scissors
 ```
 
-`SoftwareSink` also consumes `Mesh`, matching the CPU mesh to within two
-channel steps. `SoftwareSink.NoText` skips text. The parity tests are
+`SoftwareBackend` also consumes `Mesh`, matching the CPU mesh to within two
+channel steps. `SoftwareBackend.NoText` skips text. The parity tests are
 `TestStreamParity`, `TestStreamParityAlpha`,
 `TestStreamParityApprox` and the callback-order and geometry inventory tests in
 `gpu/stream_test.go`.
@@ -100,6 +102,7 @@ type Sink interface {
 	Lines(coords [][2]float32, colors [][4]float32)
 	Points(coords [][2]float32, colors [][4]float32, size float32)
 	Font(family string, flags int)
+	MeasureText(family string, flags int, size float32, text string) (float32, bool)
 	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
 	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
@@ -131,7 +134,7 @@ no texture).
 
 `gpu.Presenter` is a sink provider that also has `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
-`SoftwareSink`: attach its sink and render.
+`SoftwareBackend`: attach its sink and render.
 
 ## Typed command capture and replay
 
@@ -187,15 +190,12 @@ validates against the current host up front and returns
 ### Detecting the choice
 
 ```go
-import "github.com/emad-elsaid/bui-go/kit/host"
-
 sel, err := host.Selected()
-sel.Host.Name          // wayland, x11, wasm or headless
-sel.Host.Mode          // auto or the forced host
-sel.Host.Candidates    // []selection.HostOption{Name, Available, Detail}
-sel.Renderer.Name      // vulkan, gl, webgl or software
-sel.Renderer.Mode      // auto or the forced renderer
-sel.Renderer.Candidates
+if err != nil {
+	return err
+}
+fmt.Println(sel.Host.Name, sel.Host.Mode, sel.Host.Candidates)
+fmt.Println(sel.Renderer.Name, sel.Renderer.Mode, sel.Renderer.Candidates)
 ```
 
 `Available` is an optimistic load or probe, not proof of a usable device or
@@ -208,8 +208,8 @@ selection before any window exists, and attaching can still walk to the next
 candidate or fall back to software.
 
 `host.RendererName()` and `host.RendererCandidates()` are shortcuts for the
-resolved host. A live window reports what actually attached with
-`win.RendererName()`, `win.GPU()` and `win.GPUErr()`; `GPUErr` is the last
+resolved host. A `kit.HostWindow` reports what actually attached with
+`win.RendererName()` and `win.GPUErr()`; `GPUErr` is the last
 attach or present failure before the fallback. On Linux, `BUI_HOST_DEBUG=1`
 prints the host and mode when the window factory resolves the host, while
 `BUI_X11_DEBUG`/`BUI_WAYLAND_DEBUG` include presenter diagnostics.
@@ -237,11 +237,11 @@ rec.Reset()
 ```
 
 Each `Op` has a `Kind` (`BeginFrame`, `Scissor`, `ClearRect`, `Triangles`,
-`Lines`, `Points`, `Font`, `Image`, `Text`, `EndFrame`) and only the fields
+`Lines`, `Points`, `Font`, `Image`, `Text`, `Mesh`, `EndFrame`) and only the fields
 that kind documents. Coordinates, colors, source rects and pixmap pixels are
 copied at callback time, so later mutations do not rewrite the trace.
-`Recorder` provides a sink for all primitives except `Mesh`, so a textured mesh
-appears in the trace as its plain triangle list.
+`Mesh` records the vertices, indices, texture ID, flags and offset. The ID
+identifies the texture; the trace does not copy its pixels.
 
 ## WebGL
 
@@ -348,7 +348,7 @@ updated buffers.
 
 Parity: `TestHeadlessParity` checks the headless path, and
 `TestLiveX11GLPresent` renders through an X11 window when a display exists.
-`TestCapabilitiesHonoursNoText` covers the text switch.
+`TestNoTextLeavesCallbackUnset` covers the text switch.
 
 ## Vulkan
 
@@ -422,7 +422,7 @@ Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
 stay software. `TestWaylandVulkanLive` checks the readback path,
 `TestWaylandZeroCopyLive` the dmabuf path.
 
-Parity: `TestHeadlessParity`, `TestNoTextCapability`, `TestFramesResize`,
+Parity: `TestHeadlessParity`, `TestNoTextLeavesCallbackUnset`, `TestFramesResize`,
 `TestTextureCacheChurn`, `TestMeshTextureParity`, `TestGlyphAtlasParity` and
 `TestGlyphAtlasFallback` run headless; `TestLiveX11VulkanPresent` covers the X11
 swapchain and the software fallback.

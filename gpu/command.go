@@ -2,7 +2,10 @@
 
 package gpu
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // CommandKind identifies one operation in a recorded drawing stream.
 type CommandKind uint8
@@ -50,18 +53,18 @@ type DrawingCommand struct {
 
 // Clone returns a command detached from all caller-owned slices and pixmaps.
 func (c DrawingCommand) Clone() DrawingCommand {
-	c.Coords = append([][2]float32(nil), c.Coords...)
-	c.Colors = append([][4]float32(nil), c.Colors...)
-	c.Vertices = append([]MeshVertex(nil), c.Vertices...)
-	c.Indices = append([]uint32(nil), c.Indices...)
+	c.Coords = slices.Clone(c.Coords)
+	c.Colors = slices.Clone(c.Colors)
+	c.Vertices = slices.Clone(c.Vertices)
+	c.Indices = slices.Clone(c.Indices)
 	if c.Source != nil {
 		source := *c.Source
 		c.Source = &source
 	}
 	if c.Pixmap != nil {
 		pixmap := *c.Pixmap
-		pixmap.PX = append([]uint32(nil), c.Pixmap.PX...)
-		pixmap.NV12 = append([]byte(nil), c.Pixmap.NV12...)
+		pixmap.PX = slices.Clone(c.Pixmap.PX)
+		pixmap.NV12 = slices.Clone(c.Pixmap.NV12)
 		c.Pixmap = &pixmap
 	}
 	return c

@@ -28,7 +28,7 @@ func iconNames(n *kit.Node) []string {
 func TestChoiceAndMenuMapping(t *testing.T) {
 	var picked string
 	dd := Dropdown("Mode", []string{"Object", "Edit", "Sculpt"}, "Edit", DropdownOpts{
-		ChoiceOpts: ChoiceOpts{Icons: []string{"X", "Y", "Z"}, OnChange: func(v string) { picked = v }},
+		Icons: []string{"X", "Y", "Z"}, OnChange: func(v string) { picked = v },
 	})
 	require.Equal(t, "dropdown", dd.Type())
 	require.Equal(t, "Mode", dd.Label)

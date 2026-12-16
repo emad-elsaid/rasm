@@ -87,7 +87,7 @@ func touchInit(t *touch) {
 
 // touchForget is bk_touch_forget: the nodes of subtree are going.
 func (t *touch) forget(subtree *Node) {
-	for i := 0; i < maxTouch; i++ {
+	for i := range maxTouch {
 		c := &t.C[i]
 		if c.role == contactRaw && c.raw.IsWithin(subtree) {
 			c.role = contactIdle // its node is gone: the rest of the contact is nobody's
@@ -102,7 +102,7 @@ func (t *touch) forget(subtree *Node) {
 // touchPx is px: FloorF(v + 0.5f).
 // touchFind is find: the contact's slot, -1 when not followed.
 func (t *touch) find(id int) int {
-	for i := 0; i < maxTouch; i++ {
+	for i := range maxTouch {
 		if t.C[i].role != contactFree && t.C[i].id == id {
 			return i
 		}
@@ -463,7 +463,7 @@ func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int 
 func (t *touch) contactFree(i int) {
 	t.C[i].role = contactFree
 	t.C[i].raw = nil
-	for k := 0; k < maxTouch; k++ {
+	for k := range maxTouch {
 		role := t.C[k].role
 		if role != contactFree && role != contactRaw {
 			return
@@ -513,7 +513,7 @@ func (ctx *Context) CancelTouches() { ctx.touchCancelAll() }
 func (ctx *Context) touchCancelAll() {
 	t := &ctx.touch
 	down := false
-	for i := 0; i < maxTouch; i++ {
+	for i := range maxTouch {
 		c := &t.C[i]
 		if c.role == contactRaw {
 			ctx.touchRaw(c, TouchCancel, 0)

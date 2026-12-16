@@ -14,7 +14,7 @@ func ParseColor(s string) ([4]uint8, bool) {
 		return out, false
 	}
 	var v [8]uint8
-	for i := 0; i < n; i++ {
+	for i := range n {
 		d, ok := hexDigit(body[i])
 		if !ok {
 			return out, false
@@ -22,7 +22,7 @@ func ParseColor(s string) ([4]uint8, bool) {
 		v[i] = d
 	}
 	if n <= 4 {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			out[i] = v[i] * 17
 		}
 		if n != 4 {

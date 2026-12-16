@@ -32,7 +32,7 @@ func TestBindConfiguresContextMenu(t *testing.T) {
 func TestEventsEnableRawDelivery(t *testing.T) {
 	root := Column()
 	ctx := coretest.Bind(root)
-	n := widgets.Label("raw", widgets.LabelOpts{Opts: Opts{Events: true, ViewEvents: true}})
+	n := widgets.Label("raw", widgets.LabelOpts{Events: true, ViewEvents: true})
 	plain := widgets.Label("plain", widgets.LabelOpts{})
 	root.Add(n)
 	root.Add(plain)

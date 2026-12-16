@@ -68,7 +68,7 @@ func (l *Lamp) Draw(rd *kit.Renderer) {
 		wire = lampColor(l.Hue, .06, .60)
 		halo := lampColor(l.Hue, .1, 1)
 		halo[3] = .045 * l.Glow
-		for i := 0; i < 12; i++ {
+		for i := range 12 {
 			radius := (2.7 - .12*float32(i)) * u
 			r.Circle(x, y, radius, 0, halo)
 		}
@@ -84,7 +84,7 @@ func (l *Lamp) Draw(rd *kit.Renderer) {
 	line(-.53, .02, 0, .38)
 	line(0, .38, .53, .02)
 	line(.53, .02, .22, base)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		top := y + (base+.05+.23*float32(i))*u
 		r.FillRect(x-.55*u, top, 1.1*u, .16*u, metal)
 	}

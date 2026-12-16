@@ -314,7 +314,7 @@ func (b *Backend) uploadSubRGBA(tex uint32, x, y, w, h int, pix []byte, pitch in
 		return fmt.Errorf("gl: bad sub-texture rect %dx%d", w, h)
 	}
 	rect := make([]byte, w*h*4)
-	for row := 0; row < h; row++ {
+	for row := range h {
 		copy(rect[row*w*4:(row+1)*w*4], pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4])
 	}
 	return b.uploadError("texSubImage2D", func() {

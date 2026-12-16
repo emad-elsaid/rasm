@@ -270,7 +270,7 @@ func webpFrames(d []byte) []webpFrame {
 				w: 1 + u24(d[p+6:p+9]), h: 1 + u24(d[p+9:p+12]),
 				duration: u24(d[p+12 : p+15]), flags: d[p+15],
 			}
-			fr.data = append([]byte(nil), d[p+16:p+n]...)
+			fr.data = bytes.Clone(d[p+16 : p+n])
 			out = append(out, fr)
 		}
 		p += n

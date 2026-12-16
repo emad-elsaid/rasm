@@ -8,6 +8,8 @@
 package menus
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -414,8 +416,8 @@ func menubarArrange(rd *kit.Renderer, n *kit.Node) {
 		kit.Arrange(c, xl, n.Y+p, cw, kit.RendererOf(n).Unit(), rd)
 		xl += cw
 	}
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		c := n.Kids[i]
+	for _, c := range slices.Backward(n.Kids) {
+
 		if kit.Is[*Menubutton](c) {
 			continue
 		}

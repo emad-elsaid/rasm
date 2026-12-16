@@ -246,15 +246,15 @@ func TextureData(tex int) (w, h int, rgba []byte, gen uint32, ok bool) {
 
 // texSample samples the texture at (u, v), clamped to the edge, texel
 // centers at +0.5 like the GPU samplers; out is 0..1 RGBA.
-func texSample(t *texture, u, v float32, nearest bool, out *[4]float32) {
+func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
 	if nearest {
 		x := clampi(int(floorf(u*float32(t.w))), 0, t.w-1)
 		y := clampi(int(floorf(v*float32(t.h))), 0, t.h-1)
 		p := t.rgba[(y*t.w+x)*4 : (y*t.w+x)*4+4]
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			out[k] = float32(p[k]) * (1.0 / 255.0) // C multiplies by the float32 reciprocal
 		}
-		return
+		return out
 	}
 	fx, fy := u*float32(t.w)-0.5, v*float32(t.h)-0.5
 	flx, fly := floorf(fx), floorf(fy)
@@ -267,10 +267,11 @@ func texSample(t *texture, u, v float32, nearest bool, out *[4]float32) {
 	p01, p11 := r1[x0*4:], r1[x1*4:]
 	w00, w10 := (1-ax)*(1-ay), ax*(1-ay)
 	w01, w11 := (1-ax)*ay, ax*ay
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		out[k] = (float32(p00[k])*w00 + float32(p10[k])*w10 +
 			float32(p01[k])*w01 + float32(p11[k])*w11) * (1.0 / 255.0)
 	}
+	return out
 }
 
 // putStraight writes a straight-alpha color (0..1) into a frame pixel.
@@ -341,7 +342,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	var A, B, E0 [3]int64
 	var bias [3]int64
 	px0, py0 := int64(x0)*256+128, int64(y0)*256+128
-	for k := 0; k < 3; k++ {
+	for k := range 3 {
 		a, b := (k+1)%3, (k+2)%3
 		dx, dy := X[b]-X[a], Y[b]-Y[a]
 		A[k] = -dy * 256 // per pixel step in x
@@ -355,7 +356,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 		}
 	}
 	var col [3][4]float32
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		col[i] = colUnpack(v[i].Col)
 	}
 	flatCol := v[0].Col == v[1].Col && v[0].Col == v[2].Col
@@ -364,10 +365,10 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	inv := 1 / float64(area)
 	tflat := [4]float32{1, 1, 1, 1} // the texel when uv is constant
 	if flatUV && t != nil {
-		texSample(t, v[0].U, v[0].V, nearest, &tflat)
+		tflat = texSample(t, v[0].U, v[0].V, nearest)
 	}
 	var flat [4]float32
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		flat[k] = col[0][k] * tflat[k]
 	}
 	flatAll := flatCol && flatUV
@@ -395,19 +396,18 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 			if flatCol {
 				c = col[0]
 			} else {
-				for k := 0; k < 4; k++ {
+				for k := range 4 {
 					c[k] = col[0][k]*l0 + col[1][k]*l1 + col[2][k]*l2
 				}
 			}
 			if flatUV {
-				for k := 0; k < 4; k++ {
+				for k := range 4 {
 					c[k] *= tflat[k]
 				}
 			} else {
-				var tx [4]float32
-				texSample(t, v[0].U*l0+v[1].U*l1+v[2].U*l2,
-					v[0].V*l0+v[1].V*l1+v[2].V*l2, nearest, &tx)
-				for k := 0; k < 4; k++ {
+				tx := texSample(t, v[0].U*l0+v[1].U*l1+v[2].U*l2,
+					v[0].V*l0+v[1].V*l1+v[2].V*l2, nearest)
+				for k := range 4 {
 					c[k] *= tx[k]
 				}
 			}

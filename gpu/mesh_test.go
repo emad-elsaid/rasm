@@ -106,12 +106,11 @@ func TestTexSample(t *testing.T) {
 	id := TextureCreate(2, 2, rgba, 0)
 	tex := texGet(id)
 
-	var out [4]float32
-	texSample(tex, 0.5, 0.5, false, &out) // the exact middle averages all four
+	out := texSample(tex, 0.5, 0.5, false) // the exact middle averages all four
 	require.InDeltaSlice(t, []float32{0.5, 0.5, 0.5, 1}, out[:], 1e-6)
-	texSample(tex, 0.5, 0.5, true, &out) // nearest at the middle: texel (1,1)
+	out = texSample(tex, 0.5, 0.5, true) // nearest at the middle: texel (1,1)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
-	texSample(tex, 0.1, 0.1, true, &out) // texel (0,0): red
+	out = texSample(tex, 0.1, 0.1, true) // texel (0,0): red
 	require.Equal(t, [4]float32{1, 0, 0, 1}, out)
 	TextureFree(id)
 }

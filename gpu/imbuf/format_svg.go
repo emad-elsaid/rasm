@@ -207,7 +207,7 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 	}
 	s := string(d[at : at+n])
 	var v [4]float32
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		for len(s) > 0 && (s[0] == ' ' || s[0] == ',' || s[0] == '\t' ||
 			s[0] == '\n' || s[0] == '\r') {
 			s = s[1:]
@@ -289,7 +289,7 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 		return
 	}
 	text := strings.TrimSpace(string(d[at : at+n]))
-	for _, tok := range strings.Fields(text) {
+	for tok := range strings.FieldsSeq(text) {
 		switch tok {
 		case "none":
 			return -1, -1, true

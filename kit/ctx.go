@@ -7,6 +7,7 @@
 package kit
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -240,15 +241,15 @@ func NewContext(w Widget) *Context {
 	themeEnvInit()
 	contextsMu.Lock()
 	if !animClockSet { // BK_context_new installs the kit clock once
-		anim.AnimSetClock(NowSeconds)
+		anim.SetClock(NowSeconds)
 		animClockSet = true
 	}
 	if !animWakeSet { // one global wake requests every live context
-		anim.AnimSetWake(func(any) {
+		anim.SetWake(func() {
 			for _, c := range snapshotContexts() {
 				c.Request()
 			}
-		}, nil)
+		})
 		animWakeSet = true
 	}
 	contexts = append(contexts, ctx)
@@ -545,8 +546,8 @@ func Hit(n *Node, x, y int) *Node {
 	if c, ok := n.Widget.(HitTester); ok {
 		return c.Hit(x, y)
 	}
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		if f := Hit(n.Kids[i], x, y); f != nil {
+	for _, v := range slices.Backward(n.Kids) {
+		if f := Hit(v, x, y); f != nil {
 			return f
 		}
 	}

@@ -123,19 +123,22 @@ func TestCanvasImageBoxAnchor(t *testing.T) {
 	pm := &gpu.Pixmap{W: 20, H: 10, Format: gpu.PixmapARGB, PX: make([]uint32, 200)}
 	var ci cItem
 	citemAssign(&ci, &CanvasItem{ID: 2, Type: ItemImage, Coords: []float32{100, 100}, Pixmap: pm})
-	var b [4]float32
-	require.True(t, citemImageBox(&ci, &b))
+	b, ok := ci.imageBox()
+	require.True(t, ok)
 	require.Equal(t, [4]float32{90, 95, 20, 10}, b) // centered on the point
 	ci.it.Anchor = AnchorN | AnchorW
-	require.True(t, citemImageBox(&ci, &b))
+	b, ok = ci.imageBox()
+	require.True(t, ok)
 	require.Equal(t, [4]float32{100, 100, 20, 10}, b)
 
 	// four coords: fitted into the box
 	ci.it.Coords = []float32{10, 20, 50, 40}
-	require.True(t, citemImageBox(&ci, &b))
+	b, ok = ci.imageBox()
+	require.True(t, ok)
 	require.Equal(t, [4]float32{10, 20, 40, 20}, b)
 	ci.it.Coords = []float32{50, 40, 10, 20}
-	require.True(t, citemImageBox(&ci, &b))
+	b, ok = ci.imageBox()
+	require.True(t, ok)
 	require.Equal(t, [4]float32{10, 20, 40, 20}, b)
 }
 

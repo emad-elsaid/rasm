@@ -139,8 +139,7 @@ imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports
 `controls`, `text`, `number` and `menus`. The import graph is acyclic, and Go
 rejects cycles.
 
-Replacing a built-in widget means writing your own constructor or composing the
-existing ones. Overriding a class globally is retired.
+To customize a built-in widget, write a constructor or compose existing widgets.
 
 ## Plugin types
 
@@ -176,7 +175,7 @@ instead of duplicating the field mapping.
 
 ## Render and surface seams
 
-`gpu.Sink` is the renderer contract. `gpu.SoftwareSink` and
+`gpu.Sink` is the renderer contract. `gpu.SoftwareBackend` and
 `gpu/backends/recording.Recorder` provide sinks; optional operations are
 implemented through `gpu.FuncSink` callbacks.
 

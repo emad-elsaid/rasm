@@ -10,6 +10,8 @@
 
 package screen
 
+import "slices"
+
 import "github.com/emad-elsaid/bui-go/kit"
 
 // Screen states (bScreen.state).
@@ -290,7 +292,7 @@ func (widget *Screen) Arrange(rd *kit.Renderer) {
 		sig := uint64(1469598103934665603)
 		for _, a := range n.Kids {
 			rects := 1 + len(a.Kids)
-			for k := 0; k < rects; k++ {
+			for k := range rects {
 				c := a
 				if k > 0 {
 					c = a.Kids[k-1]
@@ -376,8 +378,8 @@ func (widget *Screen) Hit(x, y int) *kit.Node {
 			return n
 		}
 	}
-	for i := len(n.Kids) - 1; i >= 0; i-- {
-		if f := kit.Hit(n.Kids[i], x, y); f != nil {
+	for _, v := range slices.Backward(n.Kids) {
+		if f := kit.Hit(v, x, y); f != nil {
 			return f
 		}
 	}
@@ -612,7 +614,7 @@ func (widget *Area) DrawTree(rd *kit.Renderer) {
 		lifted = rd.Ctx.DragLift
 	}
 	var deferred *kit.Node
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		for _, c := range n.Kids {
 			if (regionOf(c) != nil) == (pass == 1) {
 				if lifted != nil && lifted.IsWithin(c) {
@@ -642,8 +644,8 @@ func (widget *Area) Hit(x, y int) *kit.Node {
 	}
 	// regions over the main region first
 	for pass := 1; pass >= 0; pass-- {
-		for i := len(n.Kids) - 1; i >= 0; i-- {
-			c := n.Kids[i]
+		for _, c := range slices.Backward(n.Kids) {
+
 			if (regionOf(c) != nil) != (pass == 1) {
 				continue
 			}

@@ -91,7 +91,7 @@ func rasterDemo() {
 	r.Line(36, 232, 404, 232, 1, [4]float32{0x39 / 255.0, 0x39 / 255.0, 0x3b / 255.0, 1})
 
 	// pie-menu ring sketch
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		a := float64(i) * math.Pi / 3
 		r.Circle(355+22*float32(math.Cos(a)), 204+22*float32(math.Sin(a)), 5, 0, themeAccent)
 	}
@@ -126,8 +126,8 @@ func rasterDemo() {
 
 	// an image (procedural pixmap) and a mesh-drawn gradient quad
 	pm := &gpu.Pixmap{W: 24, H: 24, Format: gpu.PixmapARGB, PX: make([]uint32, 24*24)}
-	for y := 0; y < 24; y++ {
-		for x := 0; x < 24; x++ {
+	for y := range 24 {
+		for x := range 24 {
 			rr := int(float32(x) / 23 * 255)
 			bb := int(float32(y) / 23 * 255)
 			pm.PX[y*24+x] = 0xFF000000 | uint32(rr)<<16 | 0x3000 | uint32(bb)

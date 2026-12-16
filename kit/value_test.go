@@ -37,7 +37,7 @@ func (c *pasteTestClass) FromText(s string) bool {
 }
 
 func valueNode() *Node {
-	return InitBase(&valueTestWidget{Base: Base{Meta: Metadata{Name: "test-value", Flags: ClsValue}}})
+	return InitBase(&valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}})
 }
 
 func TestValueKeyShortcuts(t *testing.T) {
@@ -93,7 +93,7 @@ func pasteInto(n *Node) string {
 	var got string
 	ctx := n.Ctx()
 	clipboard := ctx.ClipboardGet()
-	pasteNode := InitBase(&pasteTestClass{Base: Base{Meta: Metadata{Name: "paste-test"}}, got: &got})
+	pasteNode := InitBase(&pasteTestClass{Meta: Metadata{Name: "paste-test"}, got: &got})
 	pasteCtx := NewContext(pasteNode)
 	defer pasteCtx.Free()
 	pasteCtx.ClipboardSet(clipboard)

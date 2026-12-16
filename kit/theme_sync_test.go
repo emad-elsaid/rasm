@@ -55,11 +55,11 @@ func TestThemeRegistryConcurrent(t *testing.T) {
 		contextsMu.Unlock()
 	})
 	var wg sync.WaitGroup
-	for w := 0; w < 4; w++ {
+	for w := range 4 {
 		wg.Add(1)
 		go func(w int) {
 			defer wg.Done()
-			for i := 0; i < 50; i++ {
+			for range 50 {
 				name := fmt.Sprintf("Race%d", w)
 				_ = ThemeLoadJSON([]byte(`{"themes":[{"name":"` + name + `","colors":{"button.background":"#102030","bogus.key":1}}]}`))
 				_ = SetTheme(name)

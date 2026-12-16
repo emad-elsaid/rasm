@@ -6,10 +6,11 @@
 
 package kit
 
-import "github.com/emad-elsaid/bui-go/kit/anim"
+func (*Node) AnimationValue(int) ([4]float32, int, bool) {
+	return [4]float32{}, 0, false
+}
 
-// AnimNode is BK_anim_node.
-var AnimNode = anim.AnimClass{}
+func (*Node) SetAnimationValue(int, []float32, int) {}
 
 // AnimNodeHas is BK_anim_node_has.
 func AnimNodeHas(node *Node, prop, n int) bool { return false }

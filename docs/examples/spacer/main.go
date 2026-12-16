@@ -16,11 +16,11 @@ func main() {
 	// #region spacer
 	root := ui.Row(
 		uiwidgets.Label("Start", uiwidgets.LabelOpts{
-			Opts: ui.Opts{Fixed: true},
+			Fixed: true,
 		}),
 		uiwidgets.Spacer(),
 		uiwidgets.Label("End", uiwidgets.LabelOpts{
-			Opts: ui.Opts{Fixed: true},
+			Fixed: true,
 		}),
 	)
 	// #endregion spacer
@@ -31,11 +31,11 @@ func alternate() {
 	// #region spacer-alternate
 	root := ui.Row(
 		uiwidgets.Label("Start", uiwidgets.LabelOpts{
-			Opts: ui.Opts{Fixed: true},
+			Fixed: true,
 		}),
 		uiwidgets.Spacer(ui.Opts{Weight: 3}),
 		uiwidgets.Label("End", uiwidgets.LabelOpts{
-			Opts: ui.Opts{Fixed: true},
+			Fixed: true,
 		}),
 	)
 	// #endregion spacer-alternate

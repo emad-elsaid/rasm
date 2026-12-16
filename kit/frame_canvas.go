@@ -171,8 +171,8 @@ func citemAssign(c *cItem, item *CanvasItem) {
 	}
 }
 
-// citemImageBox is citem_image_box: an image item's box in canvas space.
-func citemImageBox(ci *cItem, b *[4]float32) bool {
+// imageBox is citem_image_box: an image item's box in canvas space.
+func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 	it := &ci.it
 	p := it.Coords
 	if len(p) >= 4 {
@@ -180,17 +180,17 @@ func citemImageBox(ci *cItem, b *[4]float32) bool {
 		b[1] = min(p[1], p[3])
 		b[2] = FAbs(p[2] - p[0])
 		b[3] = FAbs(p[3] - p[1])
-		return b[2] > 0 && b[3] > 0
+		return b, b[2] > 0 && b[3] > 0
 	}
 	if len(p) < 2 || ci.img == nil || ci.img.W <= 0 || ci.img.H <= 0 {
-		return false
+		return b, false
 	}
 	w, h := ci.img.W, ci.img.H
 	b[0] = p[0] - float32(anchorOff(it.Anchor, w, AnchorW, AnchorE))
 	b[1] = p[1] - float32(anchorOff(it.Anchor, h, AnchorN, AnchorS))
 	b[2] = float32(w)
 	b[3] = float32(h)
-	return true
+	return b, true
 }
 
 // citemBBoxEx is citem_bbox_ex; tight is where the item is (hits), not
@@ -230,8 +230,7 @@ func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 			size = rd.FontSize()
 		}
 		tw := rd.canvasTextWidth(it, it.Text, size)
-		var x, base float32
-		textItemOrigin(it, p, 0, 0, size, tw, &x, &base)
+		x, base := textItemOrigin(it, p, 0, 0, size, tw)
 		if tight {
 			x0, x1 = x, x+tw
 			y0, y1 = base-size*0.85, base+size*0.25
@@ -242,8 +241,8 @@ func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 			m = 2
 		}
 	} else if itemIsImage(it) {
-		var ib [4]float32
-		if !citemImageBox(ci, &ib) {
+		ib, ok := ci.imageBox()
+		if !ok {
 			return false
 		}
 		x0, y0 = ib[0], ib[1]
@@ -474,23 +473,22 @@ func citemImageAlpha(it *CanvasItem) float32 {
 	return 1 - ClampF(it.Fade, 0, 1)
 }
 
-func (rd *Renderer) citemImageResolve(ci *cItem, ox, oy float32, out *[4]float32) bool {
+func (rd *Renderer) citemImageResolve(ci *cItem, ox, oy float32) ([4]float32, bool) {
 	if !(citemImageAlpha(&ci.it) > 0) || ci.img == nil {
-		return false
+		return [4]float32{}, false
 	}
-	var b [4]float32
-	if !citemImageBox(ci, &b) {
-		return false
+	b, ok := ci.imageBox()
+	if !ok {
+		return b, false
 	}
 	b[0] += ox
 	b[1] += oy
 	c := rd.Clip
 	if b[0]+b[2] <= float32(c[0]) || b[0] >= float32(c[2]) ||
 		b[1]+b[3] <= float32(c[1]) || b[1] >= float32(c[3]) {
-		return false
+		return b, false
 	}
-	*out = b
-	return true
+	return b, true
 }
 
 // canvasItemDraw is canvas_item_draw: draw one item into the raster.
@@ -574,7 +572,7 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		np := len(p) / 2
 		if np >= 3 && fill {
 			pts := make([][2]float32, np)
-			for k := 0; k < np; k++ {
+			for k := range np {
 				pts[k] = [2]float32{ox + p[2*k], oy + p[2*k+1]}
 			}
 			r.Polygon(pts, it.Fill)
@@ -622,13 +620,11 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		if it.Anchor&AnchorW == 0 { // the width only moves centred / right text
 			tw = rd.canvasTextWidth(it, it.Text, size)
 		}
-		var x, y float32
-		textItemOrigin(it, p, ox, oy, size, tw, &x, &y)
+		x, y := textItemOrigin(it, p, ox, oy, size, tw)
 		r.SetFont(it.Family, it.TextFlags)
 		r.DrawText(FloorF(x+0.5), FloorF(y+0.5), it.Text, size, c)
 	case ItemEffect, ItemImage:
-		var b [4]float32
-		if rd.citemImageResolve(ci, ox, oy, &b) {
+		if b, ok := rd.citemImageResolve(ci, ox, oy); ok {
 			r.DrawImage(b[0], b[1], b[2], b[3], ci.img, nil, citemImageAlpha(it), 0)
 		}
 	}

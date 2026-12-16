@@ -234,7 +234,7 @@ func (b *Backend) Present() error {
 
 // acquireImage gets the next swapchain image, recreating on out-of-date.
 func (b *Backend) acquireImage() (int, error) {
-	for attempt := 0; attempt < 2; attempt++ {
+	for range 2 {
 		var idx uint32
 		res := b.api.acquireNextImage(b.dev, b.swap, fenceTimeout, b.acquireSem, 0, &idx)
 		if res == vkErrorOutOfDate {

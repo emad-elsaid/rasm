@@ -5,6 +5,8 @@
 
 package screen
 
+import "slices"
+
 import "github.com/emad-elsaid/bui-go/kit"
 
 // UI constants of the screen module (screen_intern.h / DNA_screen_types.h).
@@ -102,7 +104,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 	snapUnits := [3]float32{column + margin, 2*column + margin, 2.7*column + margin}
 	bestDiff, bestSize := 1<<30, size
 	if float32(size) <= snapUnits[2] {
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			testSize := int(snapUnits[i])
 			testDiff := kit.AbsInt(testSize - size)
 			if testDiff < bestDiff {
@@ -156,7 +158,7 @@ func regionTypeInfo(typ int) *regionTypeDef {
 }
 
 func regionTypeFromName(name string) int {
-	for i := 0; i < RgnNum; i++ {
+	for i := range RgnNum {
 		if gRegionTypes[i].Name == name {
 			return i
 		}
@@ -607,7 +609,7 @@ func areaAzoneInit(screenNode *kit.Node, area *areaData) {
 		{float32(t.Xmin - px), float32(t.Ymax - hs), float32(t.Xmin) + spotLeft, float32(t.Ymax + px)},
 		{float32(t.Xmax) - spotRight, float32(t.Ymax) - spotH, float32(t.Xmax + px), float32(t.Ymax + px)},
 	}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		az := azoneAdd(area, azoneArea)
 		if az != nil {
 			az.Rect = kit.NewRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
@@ -772,13 +774,7 @@ func areaUpdateRegionSizes(rd *kit.Renderer, areaNode *kit.Node, screenNode *kit
 		space = areaNode
 	}
 	for _, c := range areaNode.Kids {
-		placed := false
-		for k := range regions {
-			if regions[k] == c {
-				placed = true
-				break
-			}
-		}
+		placed := slices.Contains(regions, c)
 		region := regionOf(c)
 		if !placed {
 			kit.Arrange(c, areaNode.X, areaNode.Y, 0, 0, rd)

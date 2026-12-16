@@ -43,7 +43,7 @@ func ClampI(v, lo, hi int) int { return min(max(v, lo), hi) }
 
 func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 	if fac != 0 {
-		for k := 0; k < 3; k++ {
+		for k := range 3 {
 			cp[k] = uint8((1-fac)*float32(cp[k]) + fac*float32(cpstate[k]))
 		}
 	}
@@ -52,7 +52,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 func colorBlendV4V4V4(r *[4]uint8, c1, c2 [4]uint8, fac float32) {
 	faci := int(ClampF(fac*255+0.5, 0, 255))
 	facm := 255 - faci
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		r[k] = uint8((faci*int(c1[k]) + facm*int(c2[k])) / 256)
 	}
 }
@@ -113,7 +113,7 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 }
 
 func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8) {
-	for k := 0; k < 3; k++ {
+	for k := range 3 {
 		top[k] = uint8(ClampI(int(color[k])+int(shadetop), 0, 255))
 		down[k] = uint8(ClampI(int(color[k])+int(shadedown), 0, 255))
 	}
@@ -262,9 +262,8 @@ func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, ra
 	w.p.Corners = roundboxalign
 }
 
-func triaVert(out *[2]float32, cx, cy, sx, sy float32, v [2]float32, i1, i2 int) {
-	out[0] = sx*v[i1] + cx
-	out[1] = cy - sy*v[i2]
+func triaVert(cx, cy, sx, sy float32, v [2]float32, i1, i2 int) [2]float32 {
+	return [2]float32{sx*v[i1] + cx, cy - sy*v[i2]}
 }
 
 func shapePresetInitTriasEx(t *widgetTrias, rect Rect, triasize float32, where byte, verts [][2]float32) {
@@ -293,7 +292,7 @@ func shapePresetInitTriasEx(t *widgetTrias, rect Rect, triasize float32, where b
 	t.npoly = 1
 	t.nv[0] = len(verts)
 	for a := range verts {
-		triaVert(&t.v[0][a], centx, centy, sizex, sizey, verts[a], i1, i2)
+		t.v[0][a] = triaVert(centx, centy, sizex, sizey, verts[a], i1, i2)
 	}
 }
 
@@ -334,12 +333,12 @@ func shapePresetTriasFromRectCheckmark(t *widgetTrias, rect Rect) {
 	centy := float32(rect.Ymax) - 0.5*h
 	size := 0.5 * h * 1.7
 	shiftX := [2]float32{0.08, 0.4}
-	for k := 0; k < 2; k++ {
+	for k := range 2 {
 		uvcX, uvcY := -shiftX[k], float32(-0.65)
 		cut := uvcX - uvcY
 		uv := [4][2]float32{{0, 0}, {cut, 0}, {cut + 0.14, 0.14}, {0, 0.14}}
 		t.nv[k] = 4
-		for a := 0; a < 4; a++ {
+		for a := range 4 {
 			du := uv[a][0] - uvcX
 			dv := uv[a][1] - uvcY
 			px := -0.6 + 0.70588*(du+dv)
@@ -751,7 +750,7 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 		w.Shadedown += 20
 	}
 	if pressed {
-		for k := 0; k < 3; k++ {
+		for k := range 3 {
 			if w.Inner[k] >= 250 {
 				w.Inner[k] = 255
 			} else {

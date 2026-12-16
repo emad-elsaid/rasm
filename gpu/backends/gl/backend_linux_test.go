@@ -141,8 +141,8 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 		}
 		return false
 	}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			if edge(a, x, y) || edge(b, x, y) {
 				continue
 			}
@@ -196,7 +196,7 @@ func TestNoTextLeavesCallbackUnset(t *testing.T) {
 func frameDiff(a, b []uint32) (mean float64, bad int) {
 	n := min(len(a), len(b))
 	var sum int64
-	for i := 0; i < n; i++ {
+	for i := range n {
 		ar, ag, ab := int(a[i]>>16&0xFF), int(a[i]>>8&0xFF), int(a[i]&0xFF)
 		br, bg, bb := int(b[i]>>16&0xFF), int(b[i]>>8&0xFF), int(b[i]&0xFF)
 		dr, dg, db := abs(ar-br), abs(ag-bg), abs(ab-bb)
@@ -485,11 +485,11 @@ func TestGlyphAtlasChurn(t *testing.T) {
 	}
 	defer back.Close()
 	white := [4]float32{1, 1, 1, 1}
-	for frame := 0; frame < 8; frame++ {
+	for frame := range 8 {
 		s := back.Sink()
 		s.BeginFrame(96, 64)
 		s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
-		for i := 0; i < 8; i++ {
+		for i := range 8 {
 			txt := string(rune('A'+i)) + string(rune('a'+frame))
 			s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
 		}
@@ -523,7 +523,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 			{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
 			{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
 		}
-		for i := 0; i < 5; i++ {
+		for range 5 {
 			other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
 			s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
 			gpu.TextureFree(other)

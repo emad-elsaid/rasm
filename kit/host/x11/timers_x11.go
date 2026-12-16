@@ -78,18 +78,12 @@ func (w *Window) waitDuration() time.Duration {
 	if w.renderPending {
 		wait = 0
 		if !w.frameDue.IsZero() {
-			wait = time.Until(w.frameDue)
-			if wait < 0 {
-				wait = 0
-			}
+			wait = max(time.Until(w.frameDue), 0)
 		}
 	}
 	now := time.Now()
 	for _, t := range w.timers {
-		d := t.due.Sub(now)
-		if d < 0 {
-			d = 0
-		}
+		d := max(t.due.Sub(now), 0)
 		if wait < 0 || d < wait {
 			wait = d
 		}

@@ -55,7 +55,7 @@ func dragMime(mimes []string) string {
 // parseURIList splits text/uri-list: CRLF lines, '#' comments skipped.
 func parseURIList(s string) []string {
 	var out []string
-	for _, line := range strings.Split(s, "\n") {
+	for line := range strings.SplitSeq(s, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

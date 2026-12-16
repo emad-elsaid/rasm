@@ -4,6 +4,8 @@
 
 package frame
 
+import "slices"
+
 // Cache maps keys (a nil Cache reads as empty) to entries and evicts the oldest insertion past Max.
 type Cache[K comparable, E any] struct {
 	items map[K]E
@@ -32,7 +34,7 @@ func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
 		c.order = append(c.order, k)
 	}
 	c.items[k] = e
-	for len(c.order) > c.max {
+	if len(c.order) > c.max {
 		old := c.order[0]
 		var zero K
 		c.order[0] = zero // drop the key so eviction does not retain it
@@ -53,14 +55,8 @@ func (c *Cache[K, E]) Delete(k K) {
 		return
 	}
 	delete(c.items, k)
-	for i, o := range c.order {
-		if o == k {
-			var zero K
-			copy(c.order[i:], c.order[i+1:])
-			c.order[len(c.order)-1] = zero
-			c.order = c.order[:len(c.order)-1]
-			break
-		}
+	if i := slices.Index(c.order, k); i >= 0 {
+		c.order = slices.Delete(c.order, i, i+1)
 	}
 }
 

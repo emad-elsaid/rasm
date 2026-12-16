@@ -15,7 +15,7 @@ import (
 func TestLabelAndTextMapping(t *testing.T) {
 	col := core.Color{1, 0.5, 0.25, 1}
 	n := Label("Hi", LabelOpts{
-		Opts:  core.Opts{Desc: "d"},
+		Desc:  "d",
 		Icon:  "CHECKMARK",
 		Align: core.AlignCenter,
 		Color: &col,

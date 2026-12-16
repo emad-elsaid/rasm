@@ -155,7 +155,7 @@ func TestX11KeysymFor(t *testing.T) {
 
 func TestX11TimerCap(t *testing.T) {
 	w := &Window{timers: make(map[int64]*windowTimer), nextTimer: 1}
-	for i := 0; i < maxTimers; i++ {
+	for range maxTimers {
 		require.NotEqual(t, -1, w.Timer(0))
 	}
 	require.Equal(t, -1, w.Timer(0))

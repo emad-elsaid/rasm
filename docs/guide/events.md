@@ -9,7 +9,7 @@ covered, `ui.On` installs a raw `kit` handler.
 
 ```go
 count := 0
-label := widgets.Label("0", widgets.LabelOpts{})
+label := widgets.Label("0")
 
 button := widgets.Button("+1", widgets.ButtonOpts{
 	OnClick: func() {
@@ -134,8 +134,7 @@ n.On = func(e kit.Event) {
 
 `ctx.Deliver(n, kit.ChangeEvent{N: n, A: 1})` feeds one by hand (tests,
 custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
-`kit.NewEvent(n, kind, ref, a, b)` builds the typed event from the old
-C tuple when a port needs it.
+`kit.NewEvent(n, kind, ref, a, b)` constructs a typed event from its kind and payload.
 
 ## Binding
 

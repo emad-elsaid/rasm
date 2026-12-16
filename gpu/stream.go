@@ -111,7 +111,7 @@ func (r *Raster) emitBatch(b *streamBatch) { r.sinkTris(b.co, b.col) }
 
 func lerp4(a, b [4]float32, t float32) [4]float32 {
 	var c [4]float32
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		c[k] = a[k] + (b[k]-a[k])*t
 	}
 	return c
@@ -153,7 +153,7 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 	starts := [4]float32{float32(math.Pi), 1.5 * float32(math.Pi), 0, 0.5 * float32(math.Pi)}
 	p := make([]vec2, 0, 4*(segs+1))
 	step := (float32(math.Pi) * 0.5) / float32(segs)
-	for c := 0; c < 4; c++ {
+	for c := range 4 {
 		cx, cy, rr2 := centers[c][0], centers[c][1], rr[c]
 		if rr2 <= 0 {
 			for i := 0; i <= segs; i++ {
@@ -179,7 +179,7 @@ func circleSegs(rx, ry float32) int {
 // ellipsePath samples an ellipse, n points, no duplicate end.
 func ellipsePath(cx, cy, rx, ry float32, n int) []vec2 {
 	p := make([]vec2, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		a := 2 * float32(math.Pi) * float32(i) / float32(n)
 		p[i] = vec2{cx + rx*float32(math.Cos(float64(a))),
 			cy + ry*float32(math.Sin(float64(a)))}
@@ -193,7 +193,7 @@ func (b *streamBatch) fan(path []vec2, center vec2, cc [4]float32, cols [][4]flo
 	if n < 3 {
 		return
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		c1, c2 := cc, cc
 		if cols != nil {
 			c1, c2 = cols[i], cols[(i+1)%n]
@@ -208,7 +208,7 @@ func (b *streamBatch) ribbon(outer, inner []vec2, col [4]float32) {
 	if n != len(inner) || n < 2 {
 		return
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		j := (i + 1) % n
 		b.tri(outer[i], inner[i], inner[j], col, col, col)
 		b.tri(outer[i], inner[j], outer[j], col, col, col)
@@ -222,7 +222,7 @@ func (b *streamBatch) fringe(path []vec2, cy, dy float32, col [4]float32) {
 	if n < 2 {
 		return
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		j := (i + 1) % n
 		a, c := path[i], path[j]
 		if a[1] < cy && c[1] < cy {
@@ -326,7 +326,7 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 func ellipseRing(cx, cy, rx, ry, half float32, n int) (outer, inner []vec2) {
 	outer = make([]vec2, n)
 	inner = make([]vec2, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		a := 2 * float32(math.Pi) * float32(i) / float32(n)
 		ca, sa := float32(math.Cos(float64(a))), float32(math.Sin(float64(a)))
 		px, py := cx+rx*ca, cy+ry*sa
@@ -378,14 +378,14 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	segs := clampi(int(math.Ceil(float64(hw)*24)), 16, 256)
 	nx, ny := lineNormal(ax, ay, bx, by)
 	var b streamBatch
-	for i := 0; i < segs; i++ {
+	for i := range segs {
 		a := 2 * float32(math.Pi) * float32(i) / float32(segs)
 		n := 2 * float32(math.Pi) * float32(i+1) / float32(segs)
 		p := vec2{ax + hw*float32(math.Cos(float64(a))), ay + hw*float32(math.Sin(float64(a)))}
 		q := vec2{ax + hw*float32(math.Cos(float64(n))), ay + hw*float32(math.Sin(float64(n)))}
 		b.tri(vec2{ax, ay}, p, q, rgba, rgba, rgba)
 	}
-	for i := 0; i < segs; i++ {
+	for i := range segs {
 		a := 2 * float32(math.Pi) * float32(i) / float32(segs)
 		n := 2 * float32(math.Pi) * float32(i+1) / float32(segs)
 		p := vec2{bx + hw*float32(math.Cos(float64(a))), by + hw*float32(math.Sin(float64(a)))}
@@ -618,7 +618,7 @@ func evenOddTris(pts []vec2, emit func(a, b, c vec2)) {
 	for _, p := range pts {
 		ys = append(ys, p[1])
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		for j := i + 1; j < n; j++ {
 			if j == i || (i+1)%n == j || (j+1)%n == i {
 				continue
@@ -746,8 +746,8 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 		p := at(i, j)
 		return gradColor(x, y, w, h, tl, tr, br, bl, p[0], p[1])
 	}
-	for j := 0; j < grid; j++ {
-		for i := 0; i < grid; i++ {
+	for j := range grid {
+		for i := range grid {
 			p00, p10 := at(i, j), at(i+1, j)
 			p11, p01 := at(i+1, j+1), at(i, j+1)
 			c00, c10, c11, c01 := col(i, j), col(i+1, j), col(i+1, j+1), col(i, j+1)
@@ -782,7 +782,7 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 	for k := 1; k <= rings; k++ {
 		f := float32(k) / rings
 		path := ellipsePath(cx, cy, radius*f, radius*f, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			j := (i + 1) % n
 			c00, c10 := at(prev[i][0], prev[i][1]), at(prev[j][0], prev[j][1])
 			c11, c01 := at(path[j][0], path[j][1]), at(path[i][0], path[i][1])
@@ -833,7 +833,7 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 		spec *= spec
 		spec = spec * spec * spec * spec
 		var c [4]float32
-		for k := 0; k < 3; k++ {
+		for k := range 3 {
 			c[k] = rgba[k]*(0.12+0.88*diff) + 0.6*spec
 		}
 		c[3] = rgba[3]
@@ -1334,7 +1334,7 @@ func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 			w1 := edgeFn(c[0], c[1], a[0], a[1], cx, cy) * inv
 			w2 := 1 - w0 - w1
 			var col [4]float32
-			for k := 0; k < 4; k++ {
+			for k := range 4 {
 				col[k] = ca[k]*w0 + cb[k]*w1 + cc[k]*w2
 			}
 			i := py*t.w + px
@@ -1393,7 +1393,7 @@ func pixelCoverage(px, py int, a, b, c vec2) float32 {
 func clipHalfPlane(in, out []vec2, a, b vec2) []vec2 {
 	n := len(in)
 	j := n - 1
-	for i := 0; i < n; i++ {
+	for i := range n {
 		pi, pj := in[i], in[j]
 		fi := edgeFn(a[0], a[1], b[0], b[1], pi[0], pi[1])
 		fj := edgeFn(a[0], a[1], b[0], b[1], pj[0], pj[1])

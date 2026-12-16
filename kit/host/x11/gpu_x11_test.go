@@ -179,7 +179,7 @@ func liveScene() *kit.Node {
 	panel := panel.NewPanel().BaseWidget()
 	panel.Text = "GL live"
 	body := panel.Body
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		row := kit.NewRow().BaseWidget()
 		m := meter.NewProgress().BaseWidget()
 		m.Factor = 0.7
@@ -213,8 +213,8 @@ func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 		}
 		return false
 	}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			if edge(got, x, y) || edge(want, x, y) {
 				continue
 			}
@@ -241,7 +241,7 @@ func frameDiff(got, want []uint32) (mean float64, bad int) {
 		return 0, 0
 	}
 	var sum int64
-	for i := 0; i < n; i++ {
+	for i := range n {
 		worst := 0
 		for s := 0; s < 24; s += 8 {
 			d := channel(got[i], s) - channel(want[i], s)

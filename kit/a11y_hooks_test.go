@@ -93,9 +93,7 @@ func TestCompetingA11yHookInstallers(t *testing.T) {
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for i := range won {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			won[i] = SetA11yHooks(A11yHooks{
 				NodeFree: func(*Node) { called[i][0].Add(1) },
@@ -103,7 +101,7 @@ func TestCompetingA11yHookInstallers(t *testing.T) {
 				Forget:   func(*Context, *Node) { called[i][2].Add(1) },
 				Publish:  func(*Context, string) { called[i][3].Add(1) },
 			})
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()

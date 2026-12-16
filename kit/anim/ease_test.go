@@ -34,9 +34,9 @@ func TestEaseCurves(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			var e Ease
-			require.True(t, EaseParse(c.name, &e))
-			require.InDelta(t, c.want, EaseEval(&e, c.t), float64(c.tol))
+			e, ok := ParseEase(c.name)
+			require.True(t, ok)
+			require.InDelta(t, c.want, e.Eval(c.t), float64(c.tol))
 		})
 	}
 }
@@ -47,28 +47,28 @@ func TestEaseEndpoints(t *testing.T) {
 		"back.in", "back.out", "elastic.in", "elastic.out", "bounce.out", "bounce.in",
 	} {
 		t.Run(name, func(t *testing.T) {
-			var e Ease
-			require.True(t, EaseParse(name, &e))
-			require.Equal(t, float32(0), EaseEval(&e, 0))
-			require.Equal(t, float32(1), EaseEval(&e, 1))
+			e, ok := ParseEase(name)
+			require.True(t, ok)
+			require.Equal(t, float32(0), e.Eval(0))
+			require.Equal(t, float32(1), e.Eval(1))
 		})
 	}
 }
 
 func TestEaseCubicBezierEquivalence(t *testing.T) {
-	var parsed Ease
-	require.True(t, EaseParse("cubic-bezier(0.25, 0.1, 0.35, 1)", &parsed))
+	parsed, ok := ParseEase("cubic-bezier(0.25, 0.1, 0.35, 1)")
+	require.True(t, ok)
 	direct := EaseBezier(0.25, 0.1, 0.35, 1)
 	require.Equal(t, uint8(EaseKindBezier), parsed.Kind)
 	for _, x := range []float32{0.1, 0.25, 0.5, 0.75, 0.9} {
-		require.InDelta(t, EaseEval(&direct, x), EaseEval(&parsed, x), 1e-6, "t=%v", x)
+		require.InDelta(t, direct.Eval(x), parsed.Eval(x), 1e-6, "t=%v", x)
 	}
 
-	var css Ease
-	require.True(t, EaseParse("ease", &css))
+	css, ok := ParseEase("ease")
+	require.True(t, ok)
 	want := EaseBezier(0.25, 0.1, 0.25, 1)
 	for _, x := range []float32{0.1, 0.5, 0.9} {
-		require.InDelta(t, EaseEval(&want, x), EaseEval(&css, x), 1e-6, "t=%v", x)
+		require.InDelta(t, want.Eval(x), css.Eval(x), 1e-6, "t=%v", x)
 	}
 }
 
@@ -94,9 +94,9 @@ func TestEaseSteps(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			var e Ease
-			require.True(t, EaseParse(c.name, &e))
-			require.InDelta(t, c.want, EaseEval(&e, c.t), 1e-6)
+			e, ok := ParseEase(c.name)
+			require.True(t, ok)
+			require.InDelta(t, c.want, e.Eval(c.t), 1e-6)
 		})
 	}
 }
@@ -110,11 +110,12 @@ func TestEaseAliases(t *testing.T) {
 	}
 	for _, p := range pairs {
 		t.Run(p[0], func(t *testing.T) {
-			var a, b Ease
-			require.True(t, EaseParse(p[0], &a))
-			require.True(t, EaseParse(p[1], &b))
+			a, ok := ParseEase(p[0])
+			require.True(t, ok)
+			b, ok := ParseEase(p[1])
+			require.True(t, ok)
 			for _, x := range []float32{0.2, 0.5, 0.8} {
-				require.InDelta(t, EaseEval(&b, x), EaseEval(&a, x), 1e-5, "t=%v", x)
+				require.InDelta(t, b.Eval(x), a.Eval(x), 1e-5, "t=%v", x)
 			}
 		})
 	}
@@ -122,104 +123,105 @@ func TestEaseAliases(t *testing.T) {
 
 func TestEasePointsTable(t *testing.T) {
 	pts := [][2]float32{{0, 0}, {0.5, 0.25}, {1, 1}}
-	var e Ease
-	require.True(t, EasePoints(pts, &e))
+	e, ok := EasePoints(pts)
+	require.True(t, ok)
 	require.Equal(t, uint8(EaseKindTable), e.Kind)
-	require.InDelta(t, 0.125, EaseEval(&e, 0.25), 1e-6)
-	require.InDelta(t, 0.625, EaseEval(&e, 0.75), 1e-6)
+	require.InDelta(t, 0.125, e.Eval(0.25), 1e-6)
+	require.InDelta(t, 0.625, e.Eval(0.75), 1e-6)
 
 	// x never goes back: the points are clamped ascending
 	rev := [][2]float32{{0, 0}, {0.8, 0.9}, {0.4, 0.2}}
-	var e2 Ease
-	require.True(t, EasePoints(rev, &e2))
-	require.InDelta(t, 0.2, EaseEval(&e2, 0.8), 1e-6)
+	e2, ok := EasePoints(rev)
+	require.True(t, ok)
+	require.InDelta(t, 0.2, e2.Eval(0.8), 1e-6)
 
-	var bad Ease
-	require.False(t, EasePoints(nil, &bad))
-	require.False(t, EasePoints([][2]float32{{0, 0}}, &bad))
-	require.False(t, EasePoints([][2]float32{{0, 0}, {float32(math.NaN()), 1}}, &bad))
+	_, ok = EasePoints(nil)
+	require.False(t, ok)
+	_, ok = EasePoints([][2]float32{{0, 0}})
+	require.False(t, ok)
+	_, ok = EasePoints([][2]float32{{0, 0}, {float32(math.NaN()), 1}})
+	require.False(t, ok)
 }
 
 func TestEasePath(t *testing.T) {
-	var e Ease
-	require.True(t, EasePath("M0,0 C0.2,0.8 0.4,1 1,1", &e))
+	e, ok := EasePath("M0,0 C0.2,0.8 0.4,1 1,1")
+	require.True(t, ok)
 	require.Equal(t, uint8(EaseKindTable), e.Kind)
-	require.Equal(t, float32(0), EaseEval(&e, 0))
-	require.Equal(t, float32(1), EaseEval(&e, 1))
-	mid := EaseEval(&e, 0.5)
+	require.Equal(t, float32(0), e.Eval(0))
+	require.Equal(t, float32(1), e.Eval(1))
+	mid := e.Eval(0.5)
 	require.Greater(t, mid, float32(0))
 	require.Less(t, mid, float32(1))
 
-	var again Ease
-	require.True(t, EasePath("M0,0 C0.2,0.8 0.4,1 1,1", &again))
+	again, ok := EasePath("M0,0 C0.2,0.8 0.4,1 1,1")
+	require.True(t, ok)
 	require.Equal(t, e.Table, again.Table, "the same points share one table")
 }
 
 func TestEaseLinearPoints(t *testing.T) {
-	var e Ease
-	require.True(t, EaseParse("linear(0, 0.25 75%, 1)", &e))
-	require.InDelta(t, 0.25, EaseEval(&e, 0.75), 1e-6)
-	require.InDelta(t, 0.125, EaseEval(&e, 0.375), 1e-6)
+	e, ok := ParseEase("linear(0, 0.25 75%, 1)")
+	require.True(t, ok)
+	require.InDelta(t, 0.25, e.Eval(0.75), 1e-6)
+	require.InDelta(t, 0.125, e.Eval(0.375), 1e-6)
 }
 
 func TestEaseRegister(t *testing.T) {
 	custom := EaseBezier(0.1, 0.7, 0.9, 0.3)
 	require.True(t, EaseRegister("MyCurve", &custom))
-	var got Ease
-	require.True(t, EaseParse("mycurve", &got))
+	got, ok := ParseEase("mycurve")
+	require.True(t, ok)
 	require.Equal(t, custom.P, got.P)
 
 	other := EaseBezier(0.2, 0.2, 0.8, 0.8)
 	require.True(t, EaseRegister("mycurve", &other))
-	require.True(t, EaseParse("MYCURVE", &got))
+	got, ok = ParseEase("MYCURVE")
+	require.True(t, ok)
 	require.Equal(t, other.P, got.P)
 }
 
 func TestEaseRegisterUnicodeName(t *testing.T) {
 	custom := EaseBezier(0.3, 0.4, 0.6, 0.7)
 	require.True(t, EaseRegister("Éase", &custom))
-	var got Ease
-	require.True(t, EaseParse("éASE", &got))
+	got, ok := ParseEase("éASE")
+	require.True(t, ok)
 	require.Equal(t, custom.P, got.P)
 }
 
 func TestEaseUnknown(t *testing.T) {
-	var e Ease
-	require.False(t, EaseParse("not-an-ease", &e))
+	e, ok := ParseEase("not-an-ease")
+	require.False(t, ok)
 	require.Equal(t, uint8(EaseKindLinear), e.Kind)
-	require.False(t, EaseParse("", &e))
-	require.False(t, EaseParse("power2.sideways", &e))
+	e, ok = ParseEase("")
+	require.False(t, ok)
+	e, ok = ParseEase("power2.sideways")
+	require.False(t, ok)
 }
 
 func TestEaseExitInvalidatesTables(t *testing.T) {
-	var e Ease
-	require.True(t, EasePoints([][2]float32{{0, 0}, {1, 1}}, &e))
-	require.InDelta(t, 0.5, EaseEval(&e, 0.5), 1e-6)
-	AnimExit()
-	require.Equal(t, float32(0.5), EaseEval(&e, 0.5), "a table from before AnimExit reads as none")
+	e, ok := EasePoints([][2]float32{{0, 0}, {1, 1}})
+	require.True(t, ok)
+	require.InDelta(t, 0.5, e.Eval(0.5), 1e-6)
+	Exit()
+	require.Equal(t, float32(0.5), e.Eval(0.5), "a table from before Exit reads as none")
 }
 
 func TestEaseConcurrentRegisterAndEval(t *testing.T) {
 	var wg sync.WaitGroup
-	for g := 0; g < 4; g++ {
-		wg.Add(2)
-		go func(g int) {
-			defer wg.Done()
-			for i := 0; i < 200; i++ {
+	for g := range 4 {
+		wg.Go(func() {
+			for i := range 200 {
 				e := EaseBezier(float32(i%10)/10, 0.2, 0.7, float32(g))
-				var p Ease
-				EasePoints([][2]float32{{0, 0}, {float32(i%7+1) / 8, 0.5}, {1, 1}}, &p)
+				EasePoints([][2]float32{{0, 0}, {float32(i%7+1) / 8, 0.5}, {1, 1}})
 				EaseRegister("race"+strconv.Itoa(g), &e)
-				EaseParse("race"+strconv.Itoa(g), &p)
+				ParseEase("race" + strconv.Itoa(g))
 			}
-		}(g)
-		go func() {
-			defer wg.Done()
+		})
+		wg.Go(func() {
 			e := EaseBezier(0.25, 0.1, 0.25, 1)
-			for i := 0; i < 2000; i++ {
-				EaseEval(&e, float32(i%100)/100)
+			for i := range 2000 {
+				e.Eval(float32(i%100) / 100)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

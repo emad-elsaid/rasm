@@ -25,7 +25,7 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 	accent := core.Color{0.18, 0.55, 0.32, 1}
 	textColor := core.Color{0.9, 0.9, 0.85, 1}
 	b := badge.Badge("ready", badge.Opts{
-		Opts:      core.Opts{Desc: "last build"},
+		Desc:      "last build",
 		Color:     &accent,
 		TextColor: &textColor,
 	})
@@ -61,17 +61,16 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 }
 
 func TestBadgeSharedOptions(t *testing.T) {
-	fixed := badge.Badge("fixed", badge.Opts{Opts: core.Opts{Fixed: true}})
-	weighted := badge.Badge("weighted", badge.Opts{Opts: core.Opts{Weight: 2}})
-	filled := badge.Badge("filled", badge.Opts{Opts: core.Opts{Fill: true}})
-	disabled := badge.Badge("disabled", badge.Opts{Opts: core.Opts{Disabled: true}})
-	hidden := badge.Badge("hidden", badge.Opts{Opts: core.Opts{Hidden: true}})
-	events := badge.Badge("events", badge.Opts{Opts: core.Opts{Events: true, ViewEvents: true}})
-	animated := badge.Badge("animated", badge.Opts{Opts: core.Opts{
+	fixed := badge.Badge("fixed", badge.Opts{Fixed: true})
+	weighted := badge.Badge("weighted", badge.Opts{Weight: 2})
+	filled := badge.Badge("filled", badge.Opts{Fill: true})
+	disabled := badge.Badge("disabled", badge.Opts{Disabled: true})
+	hidden := badge.Badge("hidden", badge.Opts{Hidden: true})
+	events := badge.Badge("events", badge.Opts{Events: true, ViewEvents: true})
+	animated := badge.Badge("animated", badge.Opts{
 		Initial:    map[string]any{"factor": 0.0},
 		Animate:    map[string]any{"factor": 1.0},
-		Transition: map[string]any{"duration": 1.0},
-	}})
+		Transition: map[string]any{"duration": 1.0}})
 
 	require.Zero(t, fixed.Weight)
 	require.Equal(t, float32(2), weighted.Weight)

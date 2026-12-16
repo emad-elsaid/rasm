@@ -4,6 +4,7 @@
 package kit
 
 import (
+	"slices"
 	"sync"
 
 	"math"
@@ -342,7 +343,7 @@ func customLive(n *Node, ctx *Context) bool {
 	if n.W <= 0 || n.H <= 0 || n.Ctx() != ctx {
 		return false
 	}
-	for p := n; p != nil; p = p.Parent {
+	for p := range n.Lineage() {
 		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && p.Flags&NFCollapsed != 0) {
 			return false
 		}
@@ -374,10 +375,7 @@ func (ctx *Context) armTimer() {
 		return // an earlier timer is pending: it re-arms for this one
 	}
 	ctx.customTimerDue = due
-	ms := int(math.Ceil((due - NowSeconds()) * 1000))
-	if ms < 0 {
-		ms = 0
-	}
+	ms := max(int(math.Ceil((due-NowSeconds())*1000)), 0)
 	ctx.Host.After(ms, ctx.customTimer)
 }
 
@@ -437,12 +435,7 @@ func (ctx *Context) customFrames() {
 
 // customRegistered reports whether c is still in the registry.
 func customRegistered(c *customData) bool {
-	for _, x := range customsSnapshot() {
-		if x == c {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(customsSnapshot(), c)
 }
 
 // customAnimating is bk_custom_animating.

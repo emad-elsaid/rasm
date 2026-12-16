@@ -104,17 +104,15 @@ func TestClipboardFallbackConcurrent(t *testing.T) {
 	}()
 
 	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 8 {
+		wg.Go(func() {
 			ctx := NewContext(NewColumn())
 			defer ctx.Free()
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				ctx.ClipboardSet("shared")
 				_ = ctx.ClipboardGet()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

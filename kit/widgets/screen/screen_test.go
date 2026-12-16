@@ -33,7 +33,7 @@ func newScreenRig(t *testing.T, w, h int, areas int) *screenRig {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	scr := NewScreen().BaseWidget()
-	for i := 0; i < areas; i++ {
+	for range areas {
 		require.True(t, scr.Add(NewArea("editor")))
 	}
 	rig := &screenRig{scr: scr, r: gpu.NewRaster(w, h)}

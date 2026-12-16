@@ -8,15 +8,16 @@ package filebrowser
 import (
 	"bufio"
 	"errors"
-	"github.com/emad-elsaid/bui-go/kit"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/core"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // fbOSReadDir is fb_os_read_dir: stat follows links, lstat tells them
@@ -85,7 +86,7 @@ func fbUserDirsForOS() []fbUserDir {
 	if runtime.GOOS != "darwin" {
 		return gUserDirs
 	}
-	dirs := append([]fbUserDir(nil), gUserDirs...)
+	dirs := slices.Clone(gUserDirs)
 	dirs[3] = fbUserDir{"", "Movies", "FILE_MOVIE"}
 	return dirs
 }
@@ -169,7 +170,7 @@ func readVolumes(f *fileBrowser) bool {
 		if err != nil {
 			return false
 		}
-		for _, line := range strings.Split(string(data), "\n") {
+		for line := range strings.SplitSeq(string(data), "\n") {
 			fields := strings.Fields(line)
 			if len(fields) < 2 {
 				continue
@@ -212,12 +213,7 @@ func fbOSReadSystem(f *fileBrowser) {
 // -- places (fsmenu_insert_entry / fsmenu_remove_entry) ----------------
 
 func fbPlaceFind(f *fileBrowser, cat FBCategory, path string) int {
-	for i, p := range f.places[cat] {
-		if p.Path == path {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(f.places[cat], func(p FBPlace) bool { return p.Path == path })
 }
 
 func fbPlaceDefaultLabel(path string) string {
@@ -232,17 +228,14 @@ func fbPlaceInsert(f *fileBrowser, cat FBCategory, at int, path, label, icon str
 	if label == "" {
 		pl.Label = fbPlaceDefaultLabel(path)
 	}
-	f.places[cat] = append(f.places[cat], FBPlace{})
-	copy(f.places[cat][at+1:], f.places[cat][at:])
-	f.places[cat][at] = pl
+	f.places[cat] = slices.Insert(f.places[cat], at, pl)
 }
 
 func fbPlaceRemove(f *fileBrowser, cat FBCategory, i int) {
 	if i < 0 || i >= len(f.places[cat]) {
 		return
 	}
-	copy(f.places[cat][i:], f.places[cat][i+1:])
-	f.places[cat] = f.places[cat][:len(f.places[cat])-1]
+	f.places[cat] = slices.Delete(f.places[cat], i, i+1)
 }
 
 // fbPlaceAdd is fb_place_add: FS_INSERT_LAST or FS_INSERT_SORTED; a path

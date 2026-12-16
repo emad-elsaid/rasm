@@ -7,6 +7,7 @@
 package views
 
 import (
+	"maps"
 	"math"
 	"strconv"
 
@@ -208,9 +209,7 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	if o.Expanded != nil {
 		it.Set("expanded", core.OnOff(*o.Expanded))
 	}
-	for k, v := range o.Toggles {
-		it.Toggles[k] = v
-	}
+	maps.Copy(it.Toggles, o.Toggles)
 	it.Add(children...)
 	return it
 }
@@ -499,10 +498,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	tile := kit.GetPropNum(n, "tile")
 	t := int(math.RoundToEven(tile * float64(u)))
 	pad := kit.Pad()
-	cols := (n.W - pad) / (t + pad)
-	if cols < 1 {
-		cols = 1
-	}
+	cols := max((n.W-pad)/(t+pad), 1)
 	gap := float64(n.W-cols*t) / float64(cols+1)
 	r, c := i/cols, i%cols
 	x := int(math.RoundToEven(float64(n.X) + gap + float64(c)*(float64(t)+gap)))
@@ -596,7 +592,7 @@ func expandUser(path string) string {
 	}
 	// "~user": /etc/passwd, as os.path.expanduser does (no cgo lookup)
 	if data, err := os.ReadFile("/etc/passwd"); err == nil {
-		for _, line := range strings.Split(string(data), "\n") {
+		for line := range strings.SplitSeq(string(data), "\n") {
 			f := strings.Split(line, ":")
 			if len(f) >= 6 && f[0] == name {
 				return filepath.Join(f[5], path[end:])
@@ -670,7 +666,7 @@ func FileBrowserResult(n *kit.Node) []string {
 	}
 	count := filebrowser.FBResultCount(n)
 	out := make([]string, 0, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if s, ok := filebrowser.FBResultAt(n, i); ok {
 			out = append(out, s)
 		}

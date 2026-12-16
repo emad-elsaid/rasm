@@ -287,8 +287,8 @@ func eventText(n *Node, index int) string {
 // splitRaw is the "text\tkeysym" raw-key ref.
 func splitRaw(ref any) (string, string) {
 	s, _ := ref.(string)
-	if i := strings.IndexByte(s, '\t'); i >= 0 {
-		return s[:i], s[i+1:]
+	if before, after, ok := strings.Cut(s, "\t"); ok {
+		return before, after
 	}
 	return "", s
 }

@@ -175,7 +175,7 @@ func TestDmabufV3Modifiers(t *testing.T) {
 func TestDmabufDispatchFuzz(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	objs := []wl.Dispatcher{&dmabufGlobal{version: 3}, &dmabufGlobal{version: 4}, newDmabufFeedback(nil), &dmabufParams{h: &hostState{}}}
-	for n := 0; n < 2000; n++ {
+	for range 2000 {
 		data := make([]byte, rng.Intn(40))
 		rng.Read(data)
 		if len(data) >= 4 && rng.Intn(2) == 0 {

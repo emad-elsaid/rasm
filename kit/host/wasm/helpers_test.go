@@ -119,7 +119,7 @@ func TestImageRowOffsets(t *testing.T) {
 	}
 	dst := append([]byte(nil), full...)
 	src := make([]byte, w*h*4)
-	for row := 0; row < h; row++ {
+	for row := range h {
 		copy(src[row*w*4:], full[((y+row)*stride+x)*4:((y+row)*stride+x+w)*4])
 	}
 	for row, off := range imageRowOffsets(x, y, w, h, stride) {

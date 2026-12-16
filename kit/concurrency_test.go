@@ -13,7 +13,7 @@ import (
 
 func concurrentTree(text string) *Node {
 	root := NewColumn().BaseWidget()
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		l := NewLabel().BaseWidget()
 		SetPropStr(l, "text", text)
 		root.Add(l)
@@ -25,14 +25,14 @@ func TestConcurrentContexts(t *testing.T) {
 	const workers = 4
 	var wg sync.WaitGroup
 	errs := make(chan string, workers)
-	for i := 0; i < workers; i++ {
+	for i := range workers {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
 			root := concurrentTree("context " + string(rune('A'+i)))
 			ctx := NewContext(root)
 			r := gpu.NewRaster(320, 200)
-			for frame := 0; frame < 8; frame++ {
+			for frame := range 8 {
 				ctx.Render(r, 320, 200, frame == 0)
 				if n := r.Pixels(); len(n) != 320*200 {
 					errs <- "wrong frame size"

@@ -419,33 +419,33 @@ func TestFBSelection(t *testing.T) {
 	require.Equal(t, 2, f.active)
 
 	fbClickSelect(f, 3, kit.Shift)
-	require.Equal(t, 2, fbCountSelected(f, false, nil)) // Shift without Ctrl clears, then 2..3
+	requireSelection(t, f, 2, 3) // Shift without Ctrl clears, then 2..3
 	require.False(t, fbVisEntry(f, 1).Sel)
 
 	// a plain click clears the multi selection
 	fbClickSelect(f, 3, 0)
-	require.Equal(t, 1, fbCountSelected(f, false, nil))
+	requireSelection(t, f, 1, 3)
 	require.True(t, fbVisEntry(f, 3).Sel)
 
 	// Shift from the anchor fills a range and the parent never selects
 	f.anchor = 1
 	fbSelectNone(f)
 	fbClickSelect(f, 3, kit.Shift)
-	require.Equal(t, 3, fbCountSelected(f, false, nil)) // 1..3
+	requireSelection(t, f, 3, 3) // 1..3
 	require.False(t, fbVisEntry(f, 0).Sel)
 
 	// select all / none only touches files
 	fbSelectAll(f, true)
-	require.Equal(t, 4, fbCountSelected(f, false, nil))
+	requireSelection(t, f, 4, 4)
 	require.False(t, fbVisEntry(f, 0).Sel)
 	fbSelectAll(f, false)
-	require.Equal(t, 0, fbCountSelected(f, false, nil))
+	requireSelection(t, f, 0, -1)
 
 	// a non-multiple click never toggles
 	f.multiple = false
 	fbClickSelect(f, 1, kit.Ctrl)
 	require.True(t, fbVisEntry(f, 1).Sel)
-	require.Equal(t, 1, fbCountSelected(f, false, nil))
+	requireSelection(t, f, 1, 1)
 
 	t.Run("walk", func(t *testing.T) {
 		f.multiple = true
@@ -453,9 +453,9 @@ func TestFBSelection(t *testing.T) {
 		fbSelectNone(f)
 		fbWalk(f, 2, kit.Shift)
 		require.Equal(t, 2, f.active)
-		require.Equal(t, 2, fbCountSelected(f, false, nil)) // 1..2
+		requireSelection(t, f, 2, 2) // 1..2
 		fbWalk(f, 2, 0)
-		require.Equal(t, 1, fbCountSelected(f, false, nil))
+		requireSelection(t, f, 1, f.active)
 	})
 
 	t.Run("stale anchor after filtering", func(t *testing.T) {
@@ -484,8 +484,15 @@ func TestFBSelection(t *testing.T) {
 
 		fbClickSelect(g, 1, kit.Shift) // no anchor: a plain select
 		require.Equal(t, 1, g.active)
-		require.Equal(t, 1, fbCountSelected(g, false, nil))
+		requireSelection(t, g, 1, 1)
 	})
+}
+
+func requireSelection(t *testing.T, f *fileBrowser, count, last int) {
+	t.Helper()
+	gotCount, gotLast := fbCountSelected(f, false)
+	require.Equal(t, count, gotCount)
+	require.Equal(t, last, gotLast)
 }
 
 // -- file operations ---------------------------------------------------

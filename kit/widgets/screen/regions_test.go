@@ -199,18 +199,16 @@ func TestSidebarDrawRotatedLabel(t *testing.T) {
 func TestRotatedLabelCacheConcurrent(t *testing.T) {
 	regionSetup(t)
 	var wg sync.WaitGroup
-	for g := 0; g < 8; g++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for g := range 8 {
+		wg.Go(func() {
 			r := gpu.NewRaster(120, 200)
 			rd := kit.NewRenderer()
 			rd.BeginFrame(r, r.Width(), r.Height())
 			rd.ClipReset(120, 200)
-			for i := 0; i < 150; i++ {
+			for i := range 150 {
 				textRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	rotCacheMu.Lock()

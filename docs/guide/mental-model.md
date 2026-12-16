@@ -17,7 +17,7 @@ A UI is a tree of `*kit.Node`. Each node has a class and properties:
 
 ```go
 button := controls.NewButton()
-button.Text = "Save"
+button.SetText("Save")
 ```
 
 The `ui/widgets` package provides declarative constructors with option structs:
@@ -37,8 +37,15 @@ button.SetText("Saved")
 button.SetEnabled(false)
 ```
 
-Direct field access is available, but setters are the safe default: they
-relayout, invalidate and record undo as the C did.
+Use `BaseWidget()` to get the `*kit.Node` from a concrete widget.
+`Lineage` walks from that node to the root, in the same order used for
+keyboard and wheel event propagation:
+
+```go
+for n := range button.BaseWidget().Lineage() {
+	fmt.Println(n.Type())
+}
+```
 
 ## The context
 
@@ -49,10 +56,11 @@ A `kit.Context` owns one tree. It is responsible for:
 - Scroll offsets, animations and damage rectangles.
 - Dispatching events to the node under the pointer.
 
-Create one context per window or per headless frame:
+Create one context per window or headless tree and reuse it across frames:
 
 ```go
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ```
 
 ## The window
@@ -71,7 +79,7 @@ win.Show()
 win.Run()
 ```
 
-`Run` processes X events, renders when needed and presents damaged rectangles.
+`Run` processes host events, renders when needed and presents damaged rectangles.
 `RunFor(d)` does the same for a bounded time, which is useful in demos and
 tests.
 
@@ -96,7 +104,9 @@ dispatcher for menu items and hotkeys; component callbacks need no binding.
 
 ```go
 ctx := kit.NewContext(root)
+defer ctx.Free()
 ui.Bind(ctx)
+defer ui.Unbind(ctx)
 ```
 
 Call it once, after `NewContext` and before `NewWindow`. `ui.New` does this
@@ -113,9 +123,10 @@ mutating one context's tree from another goroutine safe; use the loop, a
 timer, or a command queue.
 
 ```go
-// four headless contexts, four goroutines, no global draw state
-go func() { ctxA.Render(rA, w, h, true) }()
-go func() { ctxB.Render(rB, w, h, true) }()
+var wg sync.WaitGroup
+wg.Go(func() { ctxA.Render(rA, w, h, true) })
+wg.Go(func() { ctxB.Render(rB, w, h, true) })
+wg.Wait()
 ```
 
 ## Next

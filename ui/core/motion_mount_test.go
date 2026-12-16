@@ -12,7 +12,7 @@ import (
 )
 
 func TestMotionColorTrack(t *testing.T) {
-	if !kit.AnimAvailable() {
+	if !anim.Available() {
 		t.Skip("the noanim build has no engine")
 	}
 	m := &Motion{
@@ -22,33 +22,33 @@ func TestMotionColorTrack(t *testing.T) {
 	tr, ok := motionTrack("color", m.Initial["color"], m.Animate["color"])
 	require.True(t, ok)
 	require.Equal(t, 4, tr.N)
-	require.Equal(t, kit.UnitColor, tr.Unit)
+	require.Equal(t, anim.UnitColor, tr.Unit)
 	require.Equal(t, 2, tr.NKeys)
 }
 
-func motionTracks(nkeys int) []kit.Track {
+func motionTracks(nkeys int) []anim.Track {
 	vals := make([]float32, nkeys)
-	return []kit.Track{{Prop: kit.PropX, N: 1, NKeys: nkeys, Values: vals}}
+	return []anim.Track{{Prop: anim.PropX, N: 1, NKeys: nkeys, Values: vals}}
 }
 
 func TestMotionSpringForms(t *testing.T) {
-	vars := kit.MotionVarsDefault()
+	vars := anim.DefaultMotionVars()
 	applyTransition(&vars, map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 0.6}, motionTracks(1), 1)
-	require.Equal(t, kit.MotionSpringKind, vars.Kind)
-	require.Equal(t, kit.SpringBounce(0.5, 0.6), vars.Spring, "bounce + visual_duration")
+	require.Equal(t, anim.MotionSpringKind, vars.Kind)
+	require.Equal(t, anim.SpringBounce(0.5, 0.6), vars.Spring, "bounce + visual_duration")
 
-	vars = kit.MotionVarsDefault()
+	vars = anim.DefaultMotionVars()
 	applyTransition(&vars, map[string]any{"type": "spring", "duration": 0.4, "bounce": 0.5, "velocity": 1.0, "mass": 2.0}, motionTracks(1), 1)
-	require.Equal(t, kit.SpringDuration(0.4, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
+	require.Equal(t, anim.SpringDuration(0.4, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
 
-	vars = kit.MotionVarsDefault()
+	vars = anim.DefaultMotionVars()
 	applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, motionTracks(1), 1)
 	require.InDelta(t, 300, vars.Spring.Stiffness, 1e-6, "explicit stiffness wins")
 	require.InDelta(t, 20, vars.Spring.Damping, 1e-6)
 }
 
 func TestMotionKeyframeDefaults(t *testing.T) {
-	vars := kit.MotionVarsDefault()
+	vars := anim.DefaultMotionVars()
 	applyTransition(&vars, nil, motionTracks(3), 3)
 	require.InDelta(t, 0.8, vars.Duration, 1e-6, "Motion's keyframe duration")
 	applyTransition(&vars, map[string]any{"duration": 0.2}, motionTracks(3), 3)
@@ -56,9 +56,9 @@ func TestMotionKeyframeDefaults(t *testing.T) {
 }
 
 func TestMotionBounceWithoutSpringTypeIsTween(t *testing.T) {
-	vars := kit.MotionVarsDefault()
+	vars := anim.DefaultMotionVars()
 	applyTransition(&vars, map[string]any{"bounce": 0.5, "visual_duration": 0.6}, motionTracks(1), 1)
-	require.Equal(t, kit.MotionTweenKind, vars.Kind, "ui props are not physical")
+	require.Equal(t, anim.MotionTweenKind, vars.Kind, "ui props are not physical")
 }
 
 func TestMotionNumericKeyframesNotColor(t *testing.T) {
@@ -72,7 +72,7 @@ func TestMotionNumericKeyframesNotColor(t *testing.T) {
 func TestMotionEaseForms(t *testing.T) {
 	e, ok := motionEase([]float64{0.25, 0.1, 0.35, 1})
 	require.True(t, ok)
-	require.Equal(t, kit.EaseBezier(0.25, 0.1, 0.35, 1), e)
+	require.Equal(t, anim.EaseBezier(0.25, 0.1, 0.35, 1), e)
 	_, ok = motionEase("power1.out")
 	require.True(t, ok)
 }
@@ -89,13 +89,13 @@ func tickedValue(t *testing.T, start float64, m *Motion, at float64) float64 {
 	n := kit.NewColumn().BaseWidget()
 	n.Value = start
 	mountMotion(n, m)
-	kit.AnimTick(0)
-	kit.AnimTick(at)
+	anim.Tick(0)
+	anim.Tick(at)
 	return n.Value
 }
 
 func TestMotionScalarTracks(t *testing.T) {
-	if !kit.AnimAvailable() {
+	if !anim.Available() {
 		t.Skip("the noanim build has no engine")
 	}
 	lin := map[string]any{"duration": 1.0, "ease": "linear"}

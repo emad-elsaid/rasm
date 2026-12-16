@@ -31,10 +31,8 @@ func TestConcurrentSettingsChanges(t *testing.T) {
 	const workers = 3
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			ctx := NewContext(concurrentTree("Label text"))
 			r := gpu.NewRaster(400, 300)
 			for {
@@ -45,10 +43,10 @@ func TestConcurrentSettingsChanges(t *testing.T) {
 					ctx.Render(r, 400, 300, true)
 				}
 			}
-		}()
+		})
 	}
 
-	for i := 0; i < 200; i++ {
+	for i := range 200 {
 		name := "dark"
 		if i%2 == 0 {
 			name = "light"

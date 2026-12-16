@@ -90,13 +90,13 @@ func TestDmabufPresentCloseStress(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			win.host.presentDmabuf(win, &dmabufSet{}, 0)
 		}
 	}()
 	go func() {
 		defer wg.Done()
-		for i := 0; i < 1000; i++ {
+		for range 1000 {
 			win.mu.Lock()
 			win.vkBack = nil
 			win.mu.Unlock()

@@ -199,10 +199,10 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 	if w <= 0 || h <= 0 || len(dst) < w*h*4 {
 		return
 	}
-	for row := 0; row < h; row++ {
+	for row := range h {
 		src := pix[(y+row)*stride+x:]
 		d := dst[row*w*4:]
-		for i := 0; i < w; i++ {
+		for i := range w {
 			v := src[i]
 			if !alpha {
 				d[4*i+0] = byte(v >> 16)

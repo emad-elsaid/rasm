@@ -498,7 +498,7 @@ func TestWaylandZeroCopyScaleChangeLive(t *testing.T) {
 	s.waitZeroCopy(t)
 	win := s.win
 	warm := 0
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		win.applyScale(1 + i%2)
 		s.pumpUntil(t, "scaled zero-copy ready", func() bool {
 			win.RenderNow()

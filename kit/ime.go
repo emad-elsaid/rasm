@@ -215,10 +215,10 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
 	na := utf8.RuneCountInString(te.Text[te.Caret:b])
 	te.Anchor = -1 // surrounding deletion ignores the selection
-	for i := 0; i < nb; i++ {
+	for range nb {
 		ctx.Key("", "BackSpace", 0)
 	}
-	for i := 0; i < na; i++ {
+	for range na {
 		ctx.Key("", "Delete", 0)
 	}
 	return nb+na > 0

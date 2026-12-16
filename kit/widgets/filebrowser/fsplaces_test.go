@@ -103,18 +103,16 @@ func TestBookmarksConcurrentSaves(t *testing.T) {
 	path := filepath.Join(dir, "cfg", "bookmarks.txt")
 	var wg sync.WaitGroup
 	errs := make(chan error, 64)
-	for i := 0; i < 16; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 16 {
+		wg.Go(func() {
 			g := &fileBrowser{bookmarksPath: path}
 			fbPlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
-			for j := 0; j < 20; j++ {
+			for range 20 {
 				if err := fbWriteBookmarks(g); err != nil {
 					errs <- err
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)

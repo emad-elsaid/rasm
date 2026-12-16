@@ -75,7 +75,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.Equal(t, "Hex", p.hex.Label)
 	require.NotZero(t, p.dropper.Icon)
 	require.Equal(t, "Sample a color from the window", p.dropper.Desc)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		require.True(t, kit.Is[*number.Slider](p.sl[i]))
 		require.InDelta(t, 0.01, p.sl[i].Step, 0)
 	}

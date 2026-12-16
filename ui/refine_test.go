@@ -74,9 +74,8 @@ func TestMotionMetadata(t *testing.T) {
 	initial := map[string]any{"value": 0.0}
 	animate := map[string]any{"value": 0.8}
 	transition := map[string]any{"duration": "0.3s"}
-	n := widgets.NumberSlider("Volume", 0.4, widgets.NumberOpts{Opts: Opts{
-		Initial: initial, Animate: animate, Transition: transition,
-	}})
+	n := widgets.NumberSlider("Volume", 0.4, widgets.NumberOpts{
+		Initial: initial, Animate: animate, Transition: transition})
 	m := MotionOf(n)
 	require.NotNil(t, m)
 	require.Equal(t, 0.0, m.Initial["value"])
@@ -86,7 +85,7 @@ func TestMotionMetadata(t *testing.T) {
 	// a component with callbacks keeps its motion metadata
 	clicks := 0
 	btn := widgets.Button("Go", widgets.ButtonOpts{
-		Opts:    Opts{Initial: map[string]any{"weight": 0}},
+		Initial: map[string]any{"weight": 0},
 		OnClick: func() { clicks++ },
 	})
 	require.NotNil(t, MotionOf(btn))

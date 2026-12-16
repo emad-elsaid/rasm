@@ -26,7 +26,7 @@ func blend(d, s [4]uint8) [4]uint8 {
 	f := int(float32(s[3])/255*256 + 0.5)
 	nf := 256 - f
 	var o [4]uint8
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
 	}
 	o[3] = 255

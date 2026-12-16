@@ -48,7 +48,7 @@ func TestPropStrsCountAgreesWithAt(t *testing.T) {
 			require.True(t, SetPropStrs(n, key, []string{"a", "b", "c"}))
 			c := PropStrsCount(n, key)
 			require.Equal(t, 3, c)
-			for i := 0; i < c; i++ {
+			for i := range c {
 				_, ok := PropStrsAt(n, key, i)
 				require.True(t, ok)
 			}

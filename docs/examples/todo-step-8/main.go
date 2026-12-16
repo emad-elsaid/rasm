@@ -80,7 +80,7 @@ func main() {
 		ui.Row(
 			titleInput,
 			widgets.Button("Add", widgets.ButtonOpts{
-				Opts: ui.Opts{Fixed: true},
+				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
 					if title == "" {

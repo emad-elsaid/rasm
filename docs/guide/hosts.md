@@ -114,9 +114,10 @@ every candidate fails, it stays on software and records the error in
 selects Vulkan, and an unavailable forced renderer returns a clear error
 (`selection.ErrRendererUnavailable` or `selection.ErrRendererUnsupported`).
 
-`win.SetGPU(true)` asks for the automatic priority unless a renderer was forced
-with `BUI_GPU` or `win.SetRenderer`; `win.SetGPU(false)` returns to software.
-`win.RendererName()` reports what is attached.
+`kit.HostWindow` reports the attached renderer through `win.RendererName()`.
+The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
+`SetGPU(true)` requests automatic selection unless a renderer was forced;
+`SetGPU(false)` returns to software.
 
 ## X11
 
@@ -383,6 +384,8 @@ type HostWindow interface {
 	SetCallbacks(cb WindowCallbacks)
 	Handle() uint32
 	Frames() int
+	RendererName() string
+	GPUErr() error
 
 	WM(key string, a, b float64)
 	WMGet(key string) (a, b float64, ok bool)

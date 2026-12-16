@@ -9,12 +9,11 @@
 package gpu
 
 import (
-	"errors"
-
-	"fmt"
-
 	"embed"
+	"errors"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -98,7 +97,7 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 // family with style flags. Needed where the platform has no font
 // folders; elsewhere it adds to them.
 func AddFont(family string, flags int, data []byte) error {
-	r := newRegistered(family, flags, append([]byte(nil), data...)) // the C copies too
+	r := newRegistered(family, flags, slices.Clone(data)) // the C copies too
 	if r == nil {
 		return fmt.Errorf("%w: %q", ErrBadFont, family)
 	}
@@ -202,7 +201,7 @@ func resolveFonts(family string, flags int) []*fontSource {
 	if needsSystemIndex(family) {
 		warmFontIndex() // read the folders meanwhile, off this thread
 	}
-	for _, name := range strings.Split(family, ",") {
+	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
 		if name == "" { // list_entry("") is -1
 			continue
@@ -261,7 +260,7 @@ func resolveFonts(family string, flags int) []*fontSource {
 // needsSystemIndex reports whether any entry of the list may come from an
 // installed font (neither generic nor registered).
 func needsSystemIndex(family string) bool {
-	for _, name := range strings.Split(family, ",") {
+	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
 		if name == "" || isGenericFamily(name) {
 			continue
@@ -284,14 +283,14 @@ func needsSystemIndex(family string) bool {
 func registeredSnapshot() []*registeredFont {
 	cacheMu.RLock()
 	defer cacheMu.RUnlock()
-	return append([]*registeredFont(nil), gRegistered...)
+	return slices.Clone(gRegistered)
 }
 
 // registeredNamed is face_lookup's registered pass: the exact style, then
 // any style of the family.
 func registeredNamed(name string, style int) *registeredFont {
 	regs := registeredSnapshot()
-	for pass := 0; pass < 2; pass++ {
+	for pass := range 2 {
 		for _, r := range regs {
 			if !strings.EqualFold(r.family, name) {
 				continue
@@ -345,10 +344,7 @@ func isFam0Family(name string) bool {
 }
 
 func openSlot(family string, flags int, size float32) *fontSlot {
-	px := int(size + 0.5)
-	if px < 1 {
-		px = 1
-	}
+	px := max(int(size+0.5), 1)
 	if px > 512 {
 		px = 512
 	}

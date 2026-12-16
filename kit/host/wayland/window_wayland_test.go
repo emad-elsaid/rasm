@@ -63,8 +63,8 @@ func TestMemcpyRect(t *testing.T) {
 	}
 	dst := make([]byte, w*h*4)
 	memcpyRect(dst, w, h, src, w, [4]int{0, 0, 3, 2})
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			got := binary.LittleEndian.Uint32(dst[(y*w+x)*4:])
 			want := uint32(0)
 			if x < 3 && y < 2 {
@@ -112,7 +112,7 @@ func pixels(data []byte) []uint32 {
 func TestTimerCapAndAfter(t *testing.T) {
 	win := &Window{host: &hostState{wake: make(chan struct{}, 1)}, nextTimer: 1}
 	var ids []int
-	for i := 0; i < maxTimers; i++ {
+	for range maxTimers {
 		id := win.Timer(1)
 		require.Greater(t, id, 0)
 		ids = append(ids, id)
@@ -493,7 +493,7 @@ func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	defer win.Free()
 	win.Show()
 	waitFrames(t, win, 1)
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		win.Pump()
 		time.Sleep(5 * time.Millisecond)
 	}

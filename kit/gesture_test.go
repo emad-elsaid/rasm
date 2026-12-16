@@ -28,7 +28,7 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
 	got := float32(0)
 	cls := &gestureTestClass{
-		Base:   Base{Meta: Metadata{Name: "gesture-node", Flags: ClsInteractive}},
+		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
 		amount: &got,
 	}
 	n := InitBase(cls)

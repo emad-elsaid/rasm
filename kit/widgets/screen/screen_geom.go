@@ -394,7 +394,7 @@ func screenRemoveUnusedScredges(screenNode *kit.Node) {
 			continue
 		}
 		loop := [5]*scrVert{area.v1, area.v2, area.v3, area.v4, area.v1}
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			if se := screenFindEdge(screen, loop[i], loop[i+1]); se != nil {
 				se.flag = true
 			}

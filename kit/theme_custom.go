@@ -783,9 +783,9 @@ func ThemeColor(key string) ([4]float32, bool) {
 	if slot, ok := shortThemeColorSlot(key); ok {
 		return RGBA(*themeColorPtr(activeTheme.Load(), slot)), true
 	}
-	if dot := strings.IndexByte(key, '.'); dot >= 0 {
-		if set, ok := shortThemeSet(key[:dot]); ok {
-			if field, ok := shortWColColor(key[dot+1:]); ok {
+	if before, after, ok := strings.Cut(key, "."); ok {
+		if set, ok := shortThemeSet(before); ok {
+			if field, ok := shortWColColor(after); ok {
 				return RGBA(*wcolColor(themeWCol(activeTheme.Load(), set), field)), true
 			}
 		}

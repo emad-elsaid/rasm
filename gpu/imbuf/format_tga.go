@@ -208,7 +208,7 @@ func decodeTGA(d []byte) *ImBuf {
 	n := t.w * t.h
 	rle := t.typ == 9 || t.typ == 10 || t.typ == 11
 	if !rle {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			px, adv, ok := tgaPixel(d, t, pal, p)
 			if !ok {
 				return nil
@@ -238,13 +238,13 @@ func decodeTGA(d []byte) *ImBuf {
 				return nil
 			}
 			p += adv
-			for k := 0; k < cnt; k++ {
+			for range cnt {
 				put(i, px)
 				i++
 			}
 			continue
 		}
-		for k := 0; k < cnt; k++ {
+		for range cnt {
 			px, adv, ok := tgaPixel(d, t, pal, p)
 			if !ok {
 				return nil

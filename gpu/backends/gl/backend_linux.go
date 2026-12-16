@@ -320,7 +320,7 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 		return fmt.Errorf("gl: read window pixels: 0x%04X", code)
 	}
 	row := sw * 4
-	for y := 0; y < sh; y++ {
+	for y := range sh {
 		src := raw[(sh-1-y)*row : (sh-y)*row]
 		out := dst[y*sw : (y+1)*sw]
 		for x := range out {

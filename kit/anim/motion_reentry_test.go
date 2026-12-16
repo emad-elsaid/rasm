@@ -17,7 +17,7 @@ func runWithTimeout(t *testing.T, f func()) {
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
-		t.Fatal("AnimTick deadlocked on reentry")
+		t.Fatal("Tick deadlocked on reentry")
 	}
 }
 
@@ -27,33 +27,34 @@ func TestAnimTickReentrantUpdateCallback(t *testing.T) {
 	v := linearVars(1)
 	calls := 0
 	v.Events = EvMotionUpdate
-	v.On = func(m *Motion, ev int, data any) {
+	v.On = func(m *Motion, ev int) {
 		calls++
-		AnimTick(0.5)
+		Tick(0.5)
 	}
-	require.NotNil(t, Tween(testTargetClass(), o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
 	runWithTimeout(t, func() {
-		AnimTick(0)
-		AnimTick(0.5)
+		Tick(0)
+		Tick(0.5)
 	})
 	require.Positive(t, calls)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
-func TestAnimTickReentrantClassSet(t *testing.T) {
+type reentrantTarget struct{ testTarget }
+
+func (o *reentrantTarget) SetAnimationValue(prop int, value []float32, unit int) {
+	o.testTarget.SetAnimationValue(prop, value, unit)
+	Tick(0.5)
+}
+
+func TestAnimTickReentrantTargetSet(t *testing.T) {
 	resetAnimEngine()
-	o := &testTarget{}
-	cls := testTargetClass()
-	set := cls.Set
-	cls.Set = func(obj any, prop int, value []float32, n, unit int) {
-		set(obj, prop, value, n, unit)
-		AnimTick(0.5)
-	}
+	o := &reentrantTarget{}
 	v := linearVars(1)
-	require.NotNil(t, Tween(cls, o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
 	runWithTimeout(t, func() {
-		AnimTick(0)
-		AnimTick(0.5)
+		Tick(0)
+		Tick(0.5)
 	})
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }

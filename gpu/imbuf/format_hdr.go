@@ -77,7 +77,7 @@ func hdrReadScanline(d []byte, scan []byte, w int) int {
 	}
 	p := 4
 	// new RLE: the four components one after the other
-	for c := 0; c < 4; c++ {
+	for c := range 4 {
 		x := 0
 		for x < w {
 			if p >= len(d) {
@@ -154,7 +154,7 @@ func decodeHDR(d []byte) *ImBuf {
 	}
 	scan := make([]byte, w*4)
 	lut := imbSRGBTable()
-	for y := 0; y < h; y++ {
+	for y := range h {
 		n := hdrReadScanline(d[p:], scan, w)
 		if n == 0 {
 			// truncated: the rest transparent (NewImBuf's words are zero)
@@ -162,7 +162,7 @@ func decodeHDR(d []byte) *ImBuf {
 		}
 		p += n
 		dst := ib.Rect[y*w:]
-		for x := 0; x < w; x++ {
+		for x := range w {
 			c := scan[4*x:]
 			if c[3] == 0 {
 				dst[x] = 0xFF000000

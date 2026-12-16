@@ -11,6 +11,7 @@ package vulkan
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -285,8 +286,8 @@ func (b *Backend) dispose() {
 	if b.dev != 0 && b.api.deviceReady {
 		b.api.deviceWaitIdle(b.dev)
 	}
-	for i := len(b.cleanup) - 1; i >= 0; i-- {
-		b.cleanup[i]()
+	for _, v := range slices.Backward(b.cleanup) {
+		v()
 	}
 	b.cleanup = nil
 	b.dev, b.inst, b.surface, b.lib = 0, 0, 0, 0

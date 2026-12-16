@@ -16,56 +16,32 @@ func animNodeKey(prop int) string {
 	if prop == anim.PropBackgroundColor {
 		return "bg"
 	}
-	return anim.AnimPropName(prop)
+	return anim.PropName(prop)
 }
 
-func animNodeGet(obj any, prop int, rValue *[4]float32, rUnit *int) int {
-	n, ok := obj.(*Node)
-	if !ok {
-		return 0
-	}
+func (n *Node) AnimationValue(prop int) ([4]float32, int, bool) {
 	k := animNodeKey(prop)
-	if k == "" {
-		return 0
+	if n == nil || k == "" {
+		return [4]float32{}, anim.UnitNone, false
 	}
 	if animNodeIsColor(prop) {
-		*rUnit = anim.UnitColor
 		c, ok := GetPropColor(n, k)
-		if !ok {
-			return 0
-		}
-		*rValue = c
-		return 4
+		return c, anim.UnitColor, ok
 	}
-	*rUnit = anim.UnitNone
-	rValue[0] = float32(GetPropNum(n, k))
-	return 1
+	return [4]float32{float32(GetPropNum(n, k))}, anim.UnitNone, true
 }
 
-func animNodeSet(obj any, prop int, value []float32, n, unit int) {
-	_ = unit // kit values are plain numbers
-	node, ok := obj.(*Node)
-	if !ok {
-		return
-	}
+func (n *Node) SetAnimationValue(prop int, value []float32, _ int) {
 	k := animNodeKey(prop)
-	if k == "" {
+	if n == nil || k == "" || len(value) == 0 {
 		return
 	}
-	if n == 4 {
-		if len(value) < 4 {
-			return
-		}
-		var c [4]float32
-		copy(c[:], value[:4])
-		SetPropColor(node, k, c)
+	if len(value) == 4 {
+		SetPropColor(n, k, [4]float32(value))
 	} else {
-		SetPropNum(node, k, float64(value[0]))
+		SetPropNum(n, k, float64(value[0]))
 	}
 }
-
-// AnimNode is BK_anim_node: kit nodes as animation targets.
-var AnimNode = anim.AnimClass{Get: animNodeGet, Set: animNodeSet}
 
 // AnimNodeHas is BK_anim_node_has: whether node has property prop as n numbers.
 func AnimNodeHas(node *Node, prop, n int) bool {

@@ -8,6 +8,8 @@
 package kit
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"math"
 	"sync/atomic"
@@ -27,7 +29,7 @@ func init() { animationsOn.Store(true) }
 // SetAnimations is BK_set_animations.
 func SetAnimations(on bool) {
 	animationsOn.Store(on)
-	anim.AnimSetReducedMotion(!on) // BK_set_animations pairs the two
+	anim.SetReducedMotion(!on) // BK_set_animations pairs the two
 }
 
 // AnimationsEnabled is bk_animations_enabled.
@@ -140,17 +142,12 @@ func pickTime(t float64) float64 {
 // touch fling keep frames coming.
 func (ctx *Context) Animating() bool {
 	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
-		(!anim.AnimHostClock() && anim.AnimActive())
+		(!anim.HostClock() && anim.Active())
 }
 
 // AnimRunning is bk_anim_running: n is in the animation list.
 func (ctx *Context) AnimRunning(n *Node) bool {
-	for _, a := range ctx.Anim {
-		if a == n {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ctx.Anim, n)
 }
 
 // EvalNumber is BK_eval_number: a failed parse, a math error or a

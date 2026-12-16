@@ -349,7 +349,7 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 	require.True(t, func() bool { _, _, ok := fieldAt(editor, int(ix), int(iy)); return !ok }())
 
 	// controls on B, one row each.
-	for kk := 0; kk < 3; kk++ {
+	for kk := range 3 {
 		ccx := sx(editor, gn(b).x+gn(b).width/2)
 		ccy := sy(editor, ctlY(b, kk))
 		ni, k, found = ctlAt(editor, int(ccx), int(ccy))

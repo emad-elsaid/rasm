@@ -146,10 +146,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 		case "checkbox":
 			items = append(items, fmt.Sprintf("c|%s|%d", label, kit.Btoi(c.Checked)))
 		case "dropdown":
-			idx := c.Index
-			if idx < 0 {
-				idx = 0
-			}
+			idx := max(c.Index, 0)
 			if n := len(c.Options); idx > n-1 {
 				idx = n - 1
 			}

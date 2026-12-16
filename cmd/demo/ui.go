@@ -33,7 +33,7 @@ func uiDemo(timeout time.Duration, dump string) {
 	})
 
 	rows := ui.Column()
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		rows.Add(uiwidgets.Label(fmt.Sprintf("scroll row %d", i+1), uiwidgets.LabelOpts{}))
 	}
 	scroll := ui.ScrollView(rows, ui.ScrollOpts{Rows: new(3.0)})
@@ -50,7 +50,7 @@ func uiDemo(timeout time.Duration, dump string) {
 	slider := uiwidgets.NumberSlider("", 0.4, uiwidgets.NumberOpts{Opts: fixed})
 	text := uiwidgets.TextField("", "Type here", uiwidgets.TextOpts{Opts: fixed})
 	dropdown := uiwidgets.Dropdown("", []string{"Choice"}, "Choice", uiwidgets.DropdownOpts{
-		ChoiceOpts: uiwidgets.ChoiceOpts{Opts: fixed},
+		Opts: fixed,
 	})
 	valueRow := ui.Row(num, slider, text, dropdown)
 

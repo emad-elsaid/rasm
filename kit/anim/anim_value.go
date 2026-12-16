@@ -97,8 +97,8 @@ func camelProp(s string) string {
 	return b.String()
 }
 
-// AnimProp is BK_anim_prop: a property's id by name.
-func AnimProp(name string) int {
+// Prop is BK_anim_prop: a property's id by name.
+func Prop(name string) int {
 	if name == "" {
 		return 0
 	}
@@ -123,8 +123,8 @@ func AnimProp(name string) int {
 	return PropFixed + len(valueState.names) - 1
 }
 
-// AnimPropName is BK_anim_prop_name.
-func AnimPropName(prop int) string {
+// PropName is BK_anim_prop_name.
+func PropName(prop int) string {
 	if prop > 0 && prop < PropFixed {
 		return fixedProps[prop]
 	}
@@ -208,14 +208,14 @@ func parseHex(s string, rgba *[4]float32) bool {
 		return false
 	}
 	var d [8]int
-	for i := 0; i < n; i++ {
+	for i := range n {
 		d[i] = hexval(s[i])
 		if d[i] < 0 {
 			return false
 		}
 	}
 	short := n <= 4
-	for c := 0; c < 4; c++ {
+	for c := range 4 {
 		idx := 2 * c
 		if short {
 			idx = c
@@ -311,7 +311,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 		rgba[1] = hueRGB(pp, q, h)
 		rgba[2] = hueRGB(pp, q, h-1.0/3)
 	} else {
-		for c := 0; c < 3; c++ {
+		for c := range 3 {
 			if pct[c] {
 				rgba[c] = float32(v[c] / 100.0)
 			} else {
@@ -319,7 +319,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 			}
 		}
 	}
-	for c := 0; c < 4; c++ {
+	for c := range 4 {
 		rgba[c] = clampF(rgba[c], 0.0, 1.0)
 	}
 	return true
@@ -362,32 +362,30 @@ var valueUnits = []struct {
 	{"turn", UnitTurn},
 }
 
-// AnimParseValue is BK_anim_parse_value: 1 number, 4 for a color, or 0 when it isn't a value.
-func AnimParseValue(text string, rValue *[4]float32, rUnit, rRel *int) int {
-	*rUnit = UnitNone
-	*rRel = 0
+// ParseValue returns a scalar in value[0] or RGBA for UnitColor, plus the relative sign.
+func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
+	unit = UnitNone
 	text = strings.TrimLeft(text, " ")
 	if len(text) >= 2 && (text[0] == '+' || text[0] == '-') && text[1] == '=' {
 		if text[0] == '+' {
-			*rRel = 1
+			relative = 1
 		} else {
-			*rRel = -1
+			relative = -1
 		}
 		text = text[2:]
 	}
 	f, rest, ok := scanFloatPrefix(text)
 	if ok && !isFinite64(f) {
-		return 0 // "nan", "inf", "1e999": not a value
+		return value, unit, relative, false // "nan", "inf", "1e999": not a value
 	}
 	if !ok {
-		if *rRel == 0 && parseColor(text, rValue) {
-			*rUnit = UnitColor
-			return 4
+		if relative == 0 && parseColor(text, &value) {
+			unit = UnitColor
+			return value, unit, relative, true
 		}
-		return 0
+		return value, unit, relative, false
 	}
 	rest = strings.TrimLeft(rest, " ")
-	unit := UnitNone
 	for i := range valueUnits {
 		if strings.EqualFold(rest, valueUnits[i].suffix) {
 			unit = valueUnits[i].unit
@@ -395,9 +393,8 @@ func AnimParseValue(text string, rValue *[4]float32, rUnit, rRel *int) int {
 		}
 	}
 	if rest != "" && unit == UnitNone {
-		return 0 // "12abc"
+		return value, unit, relative, false // "12abc"
 	}
-	rValue[0] = float32(f)
-	*rUnit = unit
-	return 1
+	value[0] = float32(f)
+	return value, unit, relative, true
 }

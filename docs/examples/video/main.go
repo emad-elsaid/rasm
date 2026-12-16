@@ -12,7 +12,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/internal/videoclip"
-	"github.com/emad-elsaid/bui-go/ui"
 	"github.com/emad-elsaid/bui-go/ui/media"
 	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
@@ -30,7 +29,7 @@ func main() {
 		"sample.mp4",
 		media.VideoOpts{
 			FS:       videoclip.Files,
-			Opts:     ui.Opts{Fill: true},
+			Fill:     true,
 			Loop:     true,
 			Controls: true,
 			Muted:    true,
@@ -79,7 +78,7 @@ func alternate() {
 		"sample.mp4",
 		media.VideoOpts{
 			FS:       files,
-			Opts:     ui.Opts{Fill: true},
+			Fill:     true,
 			Autoplay: new(false),
 			Controls: true,
 			Muted:    true,

@@ -13,14 +13,14 @@ import (
 // mountMotion starts the node's Initial/Animate tween. Upstream mounts at
 // construction; the kit clock then drives it.
 func mountMotion(n *kit.Node, m *Motion) {
-	if n == nil || m == nil || !kit.AnimAvailable() {
+	if n == nil || m == nil || !anim.Available() {
 		return
 	}
 	if len(m.Initial) == 0 && len(m.Animate) == 0 {
 		return
 	}
-	vars := kit.MotionVarsDefault()
-	var tracks []kit.Track
+	vars := anim.DefaultMotionVars()
+	var tracks []anim.Track
 	// initial-only props hold their value: upstream folds them into the
 	// tween, so the first tick (not the constructor) writes them
 	for name, v := range m.Initial {
@@ -38,19 +38,19 @@ func mountMotion(n *kit.Node, m *Motion) {
 	applyTimes(tracks, m.Transition)
 	applyTransition(&vars, m.Transition, tracks, givenKeys(m.Animate))
 	if len(tracks) > 0 {
-		kit.Tween(&kit.AnimNode, n, tracks, &vars)
+		anim.Tween(n, tracks, &vars).Release()
 	}
 }
 
 // motionTrack is one property: values[0] is where it starts when Initial
 // has the property, values[1] is where it goes.
-func motionTrack(name string, from, to any) (kit.Track, bool) {
-	tr := kit.Track{Prop: kit.AnimProp(name), N: 1}
+func motionTrack(name string, from, to any) (anim.Track, bool) {
+	tr := anim.Track{Prop: anim.Prop(name), N: 1}
 	if tr.Prop == 0 {
 		return tr, false
 	}
 	if color, ok := motionColor(to); ok {
-		tr.N, tr.Unit = 4, kit.UnitColor
+		tr.N, tr.Unit = 4, anim.UnitColor
 		start, haveFrom := motionColor(from)
 		if haveFrom {
 			tr.NKeys = 2
@@ -81,7 +81,7 @@ type scalar struct {
 // fillScalarTrack copies keys into tr, keeping relative ops. Units must
 // agree (unitless matches any); the node target stores plain numbers and
 // does not convert them, so mixed units reject the track.
-func fillScalarTrack(tr *kit.Track, keys []scalar) bool {
+func fillScalarTrack(tr *anim.Track, keys []scalar) bool {
 	if len(keys) == 0 {
 		return false
 	}
@@ -108,7 +108,7 @@ func fillScalarTrack(tr *kit.Track, keys []scalar) bool {
 
 // applyTimes maps Motion's `times` (keyframe positions 0..1) and a
 // per-segment `ease` list onto the tracks.
-func applyTimes(tracks []kit.Track, t map[string]any) {
+func applyTimes(tracks []anim.Track, t map[string]any) {
 	if t == nil {
 		return
 	}
@@ -165,9 +165,7 @@ func motionFloats(v any) ([]float32, bool) {
 // motionScalar reads a number or a numeric CSS string with its unit and relative op.
 func motionScalar(v any) (scalar, bool) {
 	if x, ok := v.(string); ok {
-		var value [4]float32
-		var unit, rel int
-		if kit.AnimParseValue(x, &value, &unit, &rel) == 1 {
+		if value, unit, rel, ok := anim.ParseValue(x); ok && unit != anim.UnitColor {
 			return scalar{value[0], unit, rel}, true
 		}
 		return scalar{}, false
@@ -231,9 +229,7 @@ func motionNumber(v any) (float32, bool) {
 	case int64:
 		return float32(x), true
 	case string:
-		var value [4]float32
-		var unit, rel int
-		if kit.AnimParseValue(x, &value, &unit, &rel) == 1 {
+		if value, unit, _, ok := anim.ParseValue(x); ok && unit != anim.UnitColor {
 			return value[0], true
 		}
 	}
@@ -244,9 +240,7 @@ func motionNumber(v any) (float32, bool) {
 func motionColor(v any) ([4]float32, bool) {
 	switch x := v.(type) {
 	case string:
-		var value [4]float32
-		var unit, rel int
-		if kit.AnimParseValue(x, &value, &unit, &rel) == 4 {
+		if value, unit, _, ok := anim.ParseValue(x); ok && unit == anim.UnitColor {
 			return value, true
 		}
 	case [4]float32:
@@ -258,7 +252,7 @@ func motionColor(v any) ([4]float32, bool) {
 }
 
 // applyTransition maps Motion's options onto the kit's tween vars.
-func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nkeys int) {
+func applyTransition(v *anim.MotionVars, t map[string]any, tracks []anim.Track, nkeys int) {
 	hasDur := false
 	dur := 0.0
 	if f, ok := motionNumber(t["duration"]); ok {
@@ -267,7 +261,7 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nk
 	_, hasType := t["type"].(string)
 	// Motion's getDefaultTransition: 0.8 s + easeInOut for keyframes,
 	// Motion's bezier otherwise (0.3 s when type/duration is given)
-	kit.MotionVarsMotionDefaults(nkeys, hasType || hasDur, &v.Duration, &v.Ease)
+	v.Duration, v.Ease = anim.MotionDefaults(nkeys, hasType || hasDur)
 	if hasDur {
 		v.Duration = dur
 	}
@@ -278,7 +272,7 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nk
 		v.RepeatDelay = float64(f)
 	}
 	if f, ok := motionNumber(t["repeat"]); ok {
-		v.Repeat = kit.MotionClampRepeat(float64(f))
+		v.Repeat = anim.ClampRepeat(float64(f))
 	}
 	if b, ok := t["yoyo"].(bool); ok {
 		v.Yoyo = b
@@ -292,7 +286,7 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nk
 	}
 	switch kind {
 	case "inertia", "decay":
-		v.Kind = kit.MotionInertiaKind
+		v.Kind = anim.MotionInertiaKind
 	}
 	stiffness, hasStiffness := motionNumber(t["stiffness"])
 	damping, hasDamping := motionNumber(t["damping"])
@@ -306,22 +300,22 @@ func applyTransition(v *kit.MotionVars, t map[string]any, tracks []kit.Track, nk
 	if kind == "spring" {
 		switch {
 		case hasVD:
-			v.Spring = kit.SpringBounce(bounce, vd)
+			v.Spring = anim.SpringBounce(bounce, vd)
 		case hasDur && !hasStiffness:
 			m := float32(1)
 			if hasMass {
 				m = mass
 			}
-			v.Spring = kit.SpringDuration(float32(dur), bounce, velocity, m)
+			v.Spring = anim.SpringDuration(float32(dur), bounce, velocity, m)
 		default:
-			v.Spring = kit.SpringDefault()
+			v.Spring = anim.DefaultSpring()
 			if !hasStiffness && !hasDamping { // Motion's default spring
 				v.Spring.Stiffness = 500
 				v.Spring.Damping = 25
 				v.Spring.RestSpeed = 10
 			}
 		}
-		v.Kind = kit.MotionSpringKind
+		v.Kind = anim.MotionSpringKind
 	}
 	if hasStiffness {
 		v.Spring.Stiffness = stiffness
@@ -384,7 +378,7 @@ func givenKeys(animate map[string]any) int {
 }
 
 // motionEaseList reads a per-segment ease list of names/Eases/beziers.
-func motionEaseList(v any) ([]kit.Ease, bool) {
+func motionEaseList(v any) ([]anim.Ease, bool) {
 	var raw []any
 	switch x := v.(type) {
 	case []string:
@@ -399,7 +393,7 @@ func motionEaseList(v any) ([]kit.Ease, bool) {
 	if len(raw) == 0 {
 		return nil, false
 	}
-	out := make([]kit.Ease, len(raw))
+	out := make([]anim.Ease, len(raw))
 	for i := range raw {
 		e, ok := motionEase(raw[i])
 		if !ok {
@@ -410,19 +404,18 @@ func motionEaseList(v any) ([]kit.Ease, bool) {
 	return out, true
 }
 
-// motionEase reads Motion's ease forms: a name, a kit.Ease or [x1,y1,x2,y2].
-func motionEase(v any) (kit.Ease, bool) {
+// motionEase reads Motion's ease forms: a name, an anim.Ease or [x1,y1,x2,y2].
+func motionEase(v any) (anim.Ease, bool) {
 	switch x := v.(type) {
-	case kit.Ease:
+	case anim.Ease:
 		return x, true
 	case string:
-		var e kit.Ease
-		if kit.EaseParse(x, &e) {
+		if e, ok := anim.ParseEase(x); ok {
 			return e, true
 		}
 	}
 	if f, ok := motionFloats(v); ok && len(f) == 4 {
-		return kit.EaseBezier(f[0], f[1], f[2], f[3]), true
+		return anim.EaseBezier(f[0], f[1], f[2], f[3]), true
 	}
-	return kit.Ease{}, false
+	return anim.Ease{}, false
 }

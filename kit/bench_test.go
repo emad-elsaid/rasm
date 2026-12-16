@@ -15,9 +15,9 @@ import (
 
 func benchTree() *kit.Node {
 	root := kit.NewColumn().BaseWidget()
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		row := kit.NewRow().BaseWidget()
-		for j := 0; j < 4; j++ {
+		for range 4 {
 			l := kit.NewLabel().BaseWidget()
 			kit.SetPropStr(l, "text", "Label text")
 			row.Add(l)
@@ -33,11 +33,11 @@ func benchTree() *kit.Node {
 func BenchmarkLayout(b *testing.B) {
 	root := benchTree()
 	ctx := kit.NewContext(root)
+	b.Cleanup(ctx.Free)
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true) // warm the measure cache
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		kit.MeasureReset()
 		ctx.LayoutDirty = true
 		ctx.Render(r, 800, 600, true)
@@ -47,11 +47,11 @@ func BenchmarkLayout(b *testing.B) {
 func BenchmarkDrawFull(b *testing.B) {
 	root := benchTree()
 	ctx := kit.NewContext(root)
+	b.Cleanup(ctx.Free)
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true)
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		ctx.Render(r, 800, 600, true)
 	}
 }
@@ -59,8 +59,7 @@ func BenchmarkDrawFull(b *testing.B) {
 func BenchmarkTextWidth(b *testing.B) {
 	rd := kit.NewRenderer()
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		rd.TextWidth("Hello, Blender UI", false)
 	}
 }
@@ -74,8 +73,9 @@ func BenchmarkParallelDraw(b *testing.B) {
 		r   *gpu.Raster
 	}
 	pool := make(chan rig, workers)
-	for i := 0; i < workers; i++ {
+	for range workers {
 		ctx := kit.NewContext(benchTree())
+		b.Cleanup(ctx.Free)
 		r := gpu.NewRaster(800, 600)
 		ctx.Render(r, 800, 600, true)
 		pool <- rig{ctx, r}

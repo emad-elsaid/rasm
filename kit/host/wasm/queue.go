@@ -3,6 +3,8 @@
 
 package wasm
 
+import "slices"
+
 import "github.com/emad-elsaid/bui-go/kit"
 
 type inputKind int
@@ -154,8 +156,8 @@ func (q *eventQueue) Push(ev inputEvent) bool {
 		return false
 	}
 	// a release cancels the queued presses of its key
-	for i := len(q.evs) - 1; i >= 0; i-- {
-		if qk, qdown, qok := holdOf(q.evs[i]); qok && qdown && qk == k {
+	for i, v := range slices.Backward(q.evs) {
+		if qk, qdown, qok := holdOf(v); qok && qdown && qk == k {
 			q.removeAt(i)
 		}
 	}

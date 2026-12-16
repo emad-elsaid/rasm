@@ -33,7 +33,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 	}
 	ctx.hideTooltip()
 	r := 0
-	for n := target; n != nil; n = n.Parent {
+	for n := range target.Lineage() {
 		if !n.Enabled() {
 			continue
 		}

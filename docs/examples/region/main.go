@@ -28,13 +28,11 @@ func main() {
 		)),
 		uiscreen.AreaOpts{},
 		uiscreen.RegionSpec{
-			Node: sidebar,
-			RegionOpts: uiscreen.RegionOpts{
-				Region:    "sidebar",
-				Side:      "right",
-				Size:      new(180),
-				Resizable: new(true),
-			},
+			Node:      sidebar,
+			Region:    "sidebar",
+			Side:      "right",
+			Size:      new(180),
+			Resizable: new(true),
 		},
 	)
 	// #endregion region
@@ -56,13 +54,11 @@ func alternate() {
 		)),
 		uiscreen.AreaOpts{},
 		uiscreen.RegionSpec{
-			Node: sidebar,
-			RegionOpts: uiscreen.RegionOpts{
-				Region:    "sidebar",
-				Side:      "left",
-				Size:      new(240),
-				Resizable: new(true),
-			},
+			Node:      sidebar,
+			Region:    "sidebar",
+			Side:      "left",
+			Size:      new(240),
+			Resizable: new(true),
 		},
 	)
 	// #endregion region-alternate

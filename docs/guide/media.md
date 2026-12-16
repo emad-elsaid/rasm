@@ -8,7 +8,6 @@ Component references and runnable examples:
 Set `FS` on `media.ImageOpts` or `media.VideoOpts` to read from an `fs.FS`
 such as `embed.FS` or `os.DirFS`. Use paths relative to its root.
 Omit `FS` to use ordinary OS paths. Video posters use the video’s filesystem.
-This replaces the global `kit.SetImageReader` hook.
 
 `kit.IconImage` rasterizes an icon for drawing; ordinary widgets accept icon names directly.
 

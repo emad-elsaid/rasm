@@ -80,7 +80,7 @@ func TestUndoTypingBurstIsOneStep(t *testing.T) {
 	n := NewColumn().BaseWidget()
 	root.Add(n)
 
-	for i := 0; i < 30; i++ {
+	for i := range 30 {
 		inputBegin(ctx)
 		SetPropStr(n, "set_value", string(rune('a'+i%26))+"x")
 		inputEnd(ctx)
@@ -134,7 +134,7 @@ func (w *scrollTestWidget) View(axis int) (int, int, int) {
 func (w *scrollTestWidget) SetView(axis, first int) { w.Scroll = first }
 
 func newScrollTestWidget() *scrollTestWidget {
-	return &scrollTestWidget{Base: Base{Meta: Metadata{Name: "scroll-test"}}}
+	return &scrollTestWidget{Meta: Metadata{Name: "scroll-test"}}
 }
 
 func TestViewFractionsAndScrollKeys(t *testing.T) {
@@ -281,7 +281,7 @@ func TestPopupCapFreesNewcomer(t *testing.T) {
 	// nesting keeps them; an unnested open closes the rest (the C's
 	// BK_close_popups branch), so chain each under the last
 	var prev *Node
-	for i := 0; i < maxPopups; i++ {
+	for range maxPopups {
 		p := NewColumn().BaseWidget()
 		ctx.OpenPopup(p, owner, prev)
 		prev = p

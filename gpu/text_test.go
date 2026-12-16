@@ -357,10 +357,7 @@ func TestTextGlyphsReconstructMask(t *testing.T) {
 					for x := 0; x < g.W; x++ {
 						i := (g.Y+y)*w + g.X + x
 						require.GreaterOrEqual(t, i, 0)
-						v := int(got[i]) + int(g.Mask[y*g.W+x])
-						if v > 255 {
-							v = 255
-						}
+						v := min(int(got[i])+int(g.Mask[y*g.W+x]), 255)
 						got[i] = byte(v)
 					}
 				}

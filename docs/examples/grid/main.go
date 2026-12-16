@@ -28,8 +28,8 @@ func alternate() {
 	// #region grid-alternate
 	root := ui.GridWith(
 		ui.GridOpts{
-			Columns:   new(3),
-			StackOpts: ui.StackOpts{Spacing: new(12), Padding: 8},
+			Columns: new(3),
+			Spacing: new(12), Padding: 8,
 		},
 		uiwidgets.Label("One", uiwidgets.LabelOpts{}),
 		uiwidgets.Label("Two", uiwidgets.LabelOpts{}),

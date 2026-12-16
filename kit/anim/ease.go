@@ -126,7 +126,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	return len(easePool.tables), gen
 }
 
-// poolGet is pool_get: the table an ease points to, or nil (none or from before AnimExit).
+// poolGet is pool_get: the table an ease points to, or nil (none or from before Exit).
 func poolGet(e *Ease) *easeTable {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
@@ -220,7 +220,7 @@ func bezier(p [4]float32, x float32) float32 {
 	by := 3.0*(p[3]-p[1]) - cy
 	ay := 1.0 - cy - by
 	s := x
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		fx := ((ax*s+bx)*s+cx)*s - x
 		d := (3.0*ax*s+2.0*bx)*s + cx
 		if float32(math.Abs(float64(fx))) < 1e-6 {
@@ -359,8 +359,8 @@ func baseIn(e *Ease, t float32) float32 {
 	}
 }
 
-// EaseEval is BK_ease_eval: the eased value of t (0 .. 1; outside it, curves go on).
-func EaseEval(e *Ease, t float32) float32 {
+// Eval is BK_ease_eval: the eased value of t (0 .. 1; outside it, curves go on).
+func (e *Ease) Eval(t float32) float32 {
 	switch e.Kind {
 	case EaseKindLinear:
 		return t
@@ -390,7 +390,7 @@ func EaseEval(e *Ease, t float32) float32 {
 		tb := poolGet(e)
 		inner := t
 		if tb != nil {
-			inner = EaseEval(&tb.inner, t)
+			inner = tb.inner.Eval(t)
 		}
 		return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
 	case EaseKindAnticipate:
@@ -481,10 +481,10 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 // Tables: points, paths and generated curves.
 
 // EasePoints is BK_ease_points: a curve through (x, y) points, x ascending.
-func EasePoints(xy [][2]float32, rEase *Ease) bool {
-	*rEase = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
+func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
+	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if len(xy) < 2 {
-		return false
+		return ease, false
 	}
 	flat := make([]float32, 2*len(xy))
 	for i := range xy {
@@ -493,7 +493,7 @@ func EasePoints(xy [][2]float32, rEase *Ease) bool {
 	}
 	for _, v := range flat {
 		if !isFinite32(v) {
-			return false
+			return ease, false
 		}
 	}
 	for i := 1; i < len(xy); i++ {
@@ -503,21 +503,21 @@ func EasePoints(xy [][2]float32, rEase *Ease) bool {
 	}
 	id, gen := poolAdd(flat, nil)
 	if id == 0 {
-		return false
+		return ease, false
 	}
-	*rEase = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{0, 0, 0, gen}}
-	return true
+	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{0, 0, 0, gen}}
+	return ease, true
 }
 
 // sampled is a curve sampled from a function at n x's (generated eases).
-func sampled(fn func(p []float32, t float32) float32, p []float32, n int, rEase *Ease) bool {
+func sampled(fn func(p []float32, t float32) float32, p []float32, n int) (ease Ease, ok bool) {
 	xy := make([][2]float32, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		x := float32(i) / float32(n-1)
 		xy[i][0] = x
 		xy[i][1] = fn(p, x)
 	}
-	return EasePoints(xy, rEase)
+	return EasePoints(xy)
 }
 
 // hash01 is a deterministic random (rough, wiggle "random"): the same curve every run.
@@ -585,7 +585,7 @@ func customBounceFn(p []float32, t float32) float32 {
 }
 
 // roughEase is GSAP's RoughEase: a template ease with seeded noise.
-func roughEase(p [4]float32, tmpl *Ease, rEase *Ease) bool {
+func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
 	n := clampedInt(p[1], 2, 200) + 2
 	xy := make([][2]float32, n)
 	xy[0][0] = 0.0
@@ -600,7 +600,7 @@ func roughEase(p [4]float32, tmpl *Ease, rEase *Ease) bool {
 		if tp == 2 || tp == 3 {
 			taper *= 1.0 - x
 		}
-		y := EaseEval(tmpl, x) + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
+		y := tmpl.Eval(x) + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
 			y = clampF(y, 0.0, 1.0)
 		}
@@ -609,5 +609,5 @@ func roughEase(p [4]float32, tmpl *Ease, rEase *Ease) bool {
 	}
 	xy[n-1][0] = 1.0
 	xy[n-1][1] = 1.0
-	return EasePoints(xy, rEase)
+	return EasePoints(xy)
 }

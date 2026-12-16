@@ -29,12 +29,12 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	var created string
 	unlinked := 0
 	sel := IDSelector([]string{"Metal", "Glass"}, "Metal", IDSelectorOpts{
-		Icon:      "MATERIAL",
-		FakeUser:  true,
-		OnChange:  func(name string) { changed = name },
-		OnNew:     func(name string) { created = name },
-		OnUnlink:  func() { unlinked++ },
-		StackOpts: StackOpts{Padding: 2},
+		Icon:     "MATERIAL",
+		FakeUser: true,
+		OnChange: func(name string) { changed = name },
+		OnNew:    func(name string) { created = name },
+		OnUnlink: func() { unlinked++ },
+		Padding:  2,
 	})
 	require.Equal(t, "row", sel.Type())
 	require.Len(t, sel.Kids, 5)

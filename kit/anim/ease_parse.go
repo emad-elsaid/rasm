@@ -12,7 +12,7 @@ import (
 )
 
 // EasePath is BK_ease_path: GSAP's CustomEase, an SVG path normalized to 0..1.
-func EasePath(path string, rEase *Ease) bool {
+func EasePath(path string) (ease Ease, ok bool) {
 	const (
 		seg = 32
 		max = 4096
@@ -88,7 +88,7 @@ func EasePath(path string, rEase *Ease) bool {
 		}
 	}
 	if len(xy) < 2 { // normalized: x from the first to the last point, y likewise
-		return false
+		return ease, false
 	}
 	x0, x1 := xy[0][0], xy[len(xy)-1][0]
 	y0, y1 := xy[0][1], xy[len(xy)-1][1]
@@ -103,12 +103,12 @@ func EasePath(path string, rEase *Ease) bool {
 		xy[i][0] = (xy[i][0] - x0) * sx
 		xy[i][1] = (xy[i][1] - y0) * sy
 	}
-	return EasePoints(xy, rEase)
+	return EasePoints(xy)
 }
 
 // Names.
 
-// EaseRegister is BK_ease_register: a name EaseParse finds.
+// EaseRegister is BK_ease_register: a name ParseEase finds.
 func EaseRegister(name string, e *Ease) bool {
 	if name == "" || e == nil {
 		return false
@@ -126,11 +126,7 @@ func EaseRegister(name string, e *Ease) bool {
 }
 
 // readArgs reads the arguments in parentheses ("75%" is 0.75), and a word in rWord.
-func readArgs(s string, v []float32, rWord *string) int {
-	n := 0
-	if rWord != nil {
-		*rWord = ""
-	}
+func readArgs(s string, v []float32) (n int, word string) {
 	i := 0
 	for i < len(s) && s[i] != ')' {
 		for i < len(s) && (s[i] == ' ' || s[i] == ',' || s[i] == '(' || s[i] == '{' || s[i] == '}') {
@@ -158,11 +154,9 @@ func readArgs(s string, v []float32, rWord *string) int {
 		for i < len(s) && s[i] != ',' && s[i] != ')' && s[i] != ' ' && s[i] != '}' {
 			i++
 		}
-		if rWord != nil {
-			*rWord = strings.ToLower(s[wordStart:i])
-		}
+		word = strings.ToLower(s[wordStart:i])
 	}
-	return n
+	return n, word
 }
 
 // modeOf is the mode after a GSAP name: ".in", ".out", ".inout", the old ".easein" ...
@@ -266,35 +260,24 @@ func easeNamed(name string) (Ease, bool) {
 	return Ease{}, false
 }
 
-// EaseParse is BK_ease_parse: every ease by name, parsed once.
-func EaseParse(name string, rEase *Ease) bool {
-	*rEase = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
+// ParseEase is BK_ease_parse: every ease by name, parsed once.
+func ParseEase(name string) (ease Ease, ok bool) {
+	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if name == "" {
-		return false
+		return ease, false
 	}
 	name = strings.TrimLeft(name, " ")
 	// registered names first (exact, before the lowercasing)
 	if e, ok := easeNamed(name); ok {
-		*rEase = e
-		return true
+		return e, true
 	}
-	args := ""
-	hasArgs := false
-	nameEnd := len(name)
-	for i := 0; i < len(name); i++ {
-		if name[i] == '(' {
-			args = name[i+1:]
-			hasArgs = true
-			nameEnd = i
-			break
-		}
-	}
-	low := strings.ToLower(strings.ReplaceAll(name[:nameEnd], " ", ""))
+	name, args, hasArgs := strings.Cut(name, "(")
+	low := strings.ToLower(strings.ReplaceAll(name, " ", ""))
 	var v [8]float32
 	word := ""
 	nargs := 0
 	if hasArgs {
-		nargs = readArgs(args, v[:], &word)
+		nargs, word = readArgs(args, v[:])
 	}
 	// ".config(...)" (GSAP 2): the arguments are the config's
 	if idx := strings.Index(low, ".config"); idx >= 0 {
@@ -303,8 +286,8 @@ func EaseParse(name string, rEase *Ease) bool {
 
 	// curves given whole
 	if low == "cubic-bezier" && nargs == 4 {
-		*rEase = EaseBezier(v[0], v[1], v[2], v[3])
-		return true
+		ease = EaseBezier(v[0], v[1], v[2], v[3])
+		return ease, true
 	}
 	if low == "steps" {
 		pos := StepsEnd
@@ -320,8 +303,8 @@ func EaseParse(name string, rEase *Ease) bool {
 		if nargs > 0 {
 			n = v[0]
 		}
-		*rEase = Ease{Kind: EaseKindSteps, Mode: EaseAsIs, P: [4]float32{n, float32(pos)}}
-		return true
+		ease = Ease{Kind: EaseKindSteps, Mode: EaseAsIs, P: [4]float32{n, float32(pos)}}
+		return ease, true
 	}
 	if low == "linear" && hasArgs { // linear(0, 0.25 75%, 1)
 		pts := make([]float32, 0, 128)
@@ -349,7 +332,7 @@ func EaseParse(name string, rEase *Ease) bool {
 			n++
 		}
 		if n < 2 {
-			return false
+			return ease, false
 		}
 		if pts[0] < 0.0 {
 			pts[0] = 0.0
@@ -370,16 +353,16 @@ func EaseParse(name string, rEase *Ease) bool {
 				pts[2*m] = a + (b-a)*float32(m-k+1)/float32(j-k+1)
 			}
 		}
-		return EasePoints(flatPairs(pts), rEase)
+		return EasePoints(flatPairs(pts))
 	}
-	if wholeEase(low, rEase) {
-		return true
+	if wholeEase(low, &ease) {
+		return ease, true
 	}
 	if low == "backin" || low == "backinout" { // Motion's: reverse / mirror of backOut
 		rev := [4]float32{1.0 - motionBackOut[2], 1.0 - motionBackOut[3], 1.0 - motionBackOut[0], 1.0 - motionBackOut[1]}
 		if low == "backin" {
-			*rEase = EaseBezier(rev[0], rev[1], rev[2], rev[3])
-			return true
+			ease = EaseBezier(rev[0], rev[1], rev[2], rev[3])
+			return ease, true
 		}
 		in := EaseBezier(rev[0], rev[1], rev[2], rev[3])
 		xy := make([][2]float32, 65)
@@ -387,12 +370,12 @@ func EaseParse(name string, rEase *Ease) bool {
 			t := float32(i) / 64.0
 			xy[i][0] = t
 			if t < 0.5 {
-				xy[i][1] = 0.5 * EaseEval(&in, 2.0*t)
+				xy[i][1] = 0.5 * in.Eval(2.0*t)
 			} else {
-				xy[i][1] = 1.0 - 0.5*EaseEval(&in, 2.0-2.0*t)
+				xy[i][1] = 1.0 - 0.5*in.Eval(2.0-2.0*t)
 			}
 		}
-		return EasePoints(xy, rEase)
+		return EasePoints(xy)
 	}
 	// EasePack and the ease plugins
 	if low == "slow" {
@@ -406,17 +389,17 @@ func EaseParse(name string, rEase *Ease) bool {
 		if nargs > 2 {
 			c = v[2]
 		}
-		*rEase = Ease{Kind: EaseKindSlow, Mode: EaseAsIs, P: [4]float32{a, b, c, 0}}
-		return true
+		ease = Ease{Kind: EaseKindSlow, Mode: EaseAsIs, P: [4]float32{a, b, c, 0}}
+		return ease, true
 	}
 	if low == "exposcale" {
 		inner := Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 		if word != "" {
-			EaseParse(word, &inner)
+			inner, _ = ParseEase(word)
 		}
 		id, gen := poolAdd(nil, &inner)
 		if id == 0 {
-			return false
+			return ease, false
 		}
 		a, b := float32(1.0), float32(2.0)
 		if nargs > 0 {
@@ -425,8 +408,8 @@ func EaseParse(name string, rEase *Ease) bool {
 		if nargs > 1 {
 			b = v[1]
 		}
-		*rEase = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{a, b, 0, gen}}
-		return true
+		ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{a, b, 0, gen}}
+		return ease, true
 	}
 	if low == "wiggle" {
 		typ := float32(0)
@@ -444,14 +427,14 @@ func EaseParse(name string, rEase *Ease) bool {
 		if nargs > 0 {
 			n = v[0]
 		}
-		return sampled(wiggleFn, []float32{n, typ}, 256, rEase)
+		return sampled(wiggleFn, []float32{n, typ}, 256)
 	}
 	if low == "custombounce" {
 		n := float32(0.7)
 		if nargs > 0 {
 			n = v[0]
 		}
-		return sampled(customBounceFn, []float32{n}, 256, rEase)
+		return sampled(customBounceFn, []float32{n}, 256)
 	}
 	if low == "rough" {
 		// rough({strength: 1, points: 20, taper: none, clamp: false})
@@ -476,7 +459,7 @@ func EaseParse(name string, rEase *Ease) bool {
 			clamp = 1
 		}
 		none := Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
-		return roughEase([4]float32{strength, points, taper, clamp}, &none, rEase)
+		return roughEase([4]float32{strength, points, taper, clamp}, &none)
 	}
 
 	// the Penner families: "power2.out", "back.inOut(2)", "Power2.easeOut", "quad"
@@ -487,7 +470,7 @@ func EaseParse(name string, rEase *Ease) bool {
 		tail = low[dot+1:]
 	}
 	if len(base) >= 32 {
-		return false
+		return ease, false
 	}
 	// Motion's and Blender's run-together names: "quadin", "sineinout"
 	modes := []string{"inout", "in", "out"}
@@ -504,38 +487,38 @@ func EaseParse(name string, rEase *Ease) bool {
 			}
 		}
 	}
-	if !familyEase(base, rEase) {
-		*rEase = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
-		return false
+	if !familyEase(base, &ease) {
+		ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
+		return ease, false
 	}
 	mode := modeOf(tail, EaseOut)
 	if mode < 0 {
-		*rEase = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
-		return false
+		ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
+		return ease, false
 	}
-	if rEase.Kind == EaseKindLinear {
-		rEase.Mode = EaseAsIs
+	if ease.Kind == EaseKindLinear {
+		ease.Mode = EaseAsIs
 	} else {
-		rEase.Mode = uint8(mode)
+		ease.Mode = uint8(mode)
 	}
-	if rEase.Kind == EaseKindBack && nargs > 0 {
-		rEase.P[0] = v[0]
+	if ease.Kind == EaseKindBack && nargs > 0 {
+		ease.P[0] = v[0]
 	}
-	if rEase.Kind == EaseKindElastic {
+	if ease.Kind == EaseKindElastic {
 		if nargs > 0 {
-			rEase.P[0] = v[0]
+			ease.P[0] = v[0]
 		} else {
-			rEase.P[0] = 1.0
+			ease.P[0] = 1.0
 		}
 		if nargs > 1 {
-			rEase.P[1] = v[1]
+			ease.P[1] = v[1]
 		} else if mode == EaseInOut {
-			rEase.P[1] = 0.45
+			ease.P[1] = 0.45
 		} else {
-			rEase.P[1] = 0.3
+			ease.P[1] = 0.3
 		}
 	}
-	return true
+	return ease, true
 }
 
 func flatPairs(flat []float32) [][2]float32 {

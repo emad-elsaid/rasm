@@ -92,7 +92,7 @@ func screenLayoutGet(screenNode *kit.Node) string {
 		area := areaOf(areaNode)
 		vs := [4]*scrVert{area.v1, area.v2, area.v3, area.v4}
 		var idx [4]int
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			idx[k] = -1
 			for i, v := range screen.verts {
 				if v == vs[k] {
@@ -205,20 +205,20 @@ func layoutValid(verts, areas *orderedjson.Value) bool {
 	if nverts < 4 || nareas < 1 {
 		return false
 	}
-	for i := 0; i < nverts; i++ {
+	for i := range nverts {
 		v := jsonAt(verts, i)
 		if jsonLen(v) != 2 || !jsonCoordOK(jsonAt(v, 0)) || !jsonCoordOK(jsonAt(v, 1)) {
 			return false
 		}
 	}
-	for i := 0; i < nareas; i++ {
+	for i := range nareas {
 		a := jsonAt(areas, i)
 		vs := a.Get("v")
 		if jsonLen(vs) != 4 {
 			return false
 		}
 		var x, y [4]int
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			idx := jsonInt(jsonAt(vs, k), -1)
 			if idx < 0 || idx >= nverts {
 				return false
@@ -345,11 +345,11 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 	}
 	screenGeomFree(screen)
 	vs := make([]*scrVert, nverts)
-	for i := 0; i < nverts; i++ {
+	for i := range nverts {
 		v := jsonAt(verts, i)
 		vs[i] = screenGeomVertexAdd(screen, jsonInt(jsonAt(v, 0), 0), jsonInt(jsonAt(v, 1), 0))
 	}
-	for i := 0; i < nareas; i++ {
+	for i := range nareas {
 		a := jsonAt(areas, i)
 		av := a.Get("v")
 		var node *kit.Node
@@ -365,14 +365,14 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 		}
 		area := areaOf(node)
 		var c [4]*scrVert
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			c[k] = vs[jsonInt(jsonAt(av, k), 0)]
 		}
 		area.full = 0
 		areaFreePendingRegions(area) // an older layout's records no longer apply
 		screenAreaAttach(screenNode, node, c[0], c[1], c[2], c[3])
 		loop := [5]*scrVert{c[0], c[1], c[2], c[3], c[0]}
-		for k := 0; k < 4; k++ {
+		for k := range 4 {
 			screenGeomEdgeAdd(screen, loop[k], loop[k+1])
 		}
 		if made {

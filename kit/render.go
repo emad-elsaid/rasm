@@ -51,8 +51,8 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	ctx.adoptTheme()
 	frame.renderer.Theme = ctx.ThemeSnapshot()
 	imageTick(ctx)
-	if !anim.AnimHostClock() {
-		anim.AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
+	if !anim.HostClock() {
+		anim.Tick(NowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)

@@ -240,7 +240,7 @@ func TestTabsDrawClipsToNodeRect(t *testing.T) {
 	tabsDraw(testRD, n)
 	th := tabH(n)
 	for y := n.Y + 2; y < n.Y+th; y++ {
-		for x := 0; x < 500; x++ {
+		for x := range 500 {
 			if x < n.X || x >= n.X+n.W {
 				require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
 			}

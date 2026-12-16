@@ -18,7 +18,7 @@ from its natural size and its weight, then arranges the children in order.
 
 ## Sizing rules
 
-Every component has `Opts` embedded, so these fields are available everywhere:
+Components that embed `core.Opts` accept these shared fields directly:
 
 | Field | Meaning |
 |---|---|
@@ -32,8 +32,8 @@ A typical form row gives the label its natural width and lets the field grow:
 
 ```go
 ui.Row(
-	widgets.Label("File", widgets.LabelOpts{Opts: ui.Opts{Fixed: true}}),
-	widgets.TextField("", "scene.blend", widgets.TextOpts{}),
+	widgets.Label("File", widgets.LabelOpts{Fixed: true}),
+	widgets.TextField("", "scene.blend"),
 )
 ```
 

@@ -19,7 +19,7 @@ import (
 
 func colorBytes(c [4]float32) [4]uint8 {
 	var o [4]uint8
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		o[i] = uint8(c[i]*255 + 0.5)
 	}
 	o[3] = 255
@@ -32,7 +32,7 @@ func hexColor(s string) [4]float32 {
 	}
 	var c [4]float32
 	c[3] = 1
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		var v int
 		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
 		c[i] = float32(v) / 255

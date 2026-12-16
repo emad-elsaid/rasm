@@ -175,7 +175,7 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	_, ta := textareaRig(t, 200, 100)
 	ctx := ta.Ctx()
 	var b strings.Builder
-	for i := 0; i < 40; i++ {
+	for i := range 40 {
 		fmt.Fprintf(&b, "line %d\n", i)
 	}
 	b.WriteString("last")
@@ -301,7 +301,7 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 	f := int(float32(s[3])/255*256 + 0.5)
 	nf := 256 - f
 	var o [4]uint8
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
 	}
 	o[3] = 255

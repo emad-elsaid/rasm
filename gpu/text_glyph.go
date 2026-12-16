@@ -97,10 +97,7 @@ func (e *TextRun) build() {
 
 	mask := dst.Pix
 	if s.flags&FontUnderline != 0 {
-		t := s.px / 14
-		if t < 1 {
-			t = 1
-		}
+		t := max(s.px/14, 1)
 		y0 := above + (s.height-s.ascent)/2
 		for y := y0; y < y0+t && y < mh; y++ {
 			for x := pad; x < pad+int(e.advance) && x < mw; x++ {
@@ -131,7 +128,7 @@ func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Re
 	if face.synth&FontItalic != 0 {
 		shear = 0.2
 	}
-	for y := 0; y < gh; y++ {
+	for y := range gh {
 		my := dr.Min.Y + y
 		if my < 0 || my >= mh {
 			continue
@@ -497,15 +494,12 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 	if dir == nil {
 		return 0, 0, 0, 0, 0, false
 	}
-	for k := 0; k < nt; k++ {
+	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) != "OS/2" {
 			continue
 		}
-		n := int(be32(t[12:]))
-		if n > 78 {
-			n = 78
-		}
+		n := min(int(be32(t[12:])), 78)
 		if n < 74 {
 			return 0, 0, 0, 0, 0, false
 		}

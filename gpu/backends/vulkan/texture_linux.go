@@ -184,7 +184,7 @@ func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch in
 		return
 	}
 	t.dirty = t.dirty[:0]
-	for row := 0; row < h; row++ {
+	for row := range h {
 		t.dirty = append(t.dirty, pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4]...)
 	}
 	t.dirtyRect = [4]int{x, y, w, h}

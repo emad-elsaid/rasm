@@ -137,7 +137,7 @@ func hasKernTable(data []byte, index int) bool {
 	if dir == nil {
 		return false
 	}
-	for k := 0; k < nt; k++ {
+	for k := range nt {
 		if string(dir[k*16:k*16+4]) == "kern" {
 			return true
 		}
@@ -203,8 +203,8 @@ func asksEmoji(runes []rune, i int) bool {
 // utf8Next is utf8_next: a malformed lead byte or a truncated / broken
 // sequence is one U+FFFD per incomplete sequence, and overlong encodings
 // decode as their scalar (where Go's decoder rejects them).
-func utf8Next(s string, i *int) rune {
-	c := s[*i]
+func utf8Next(s string) (rune, int) {
+	c := s[0]
 	var cp rune
 	var n int
 	switch {
@@ -217,30 +217,28 @@ func utf8Next(s string, i *int) rune {
 	case c&0xF8 == 0xF0:
 		cp, n = rune(c&0x07), 4
 	default:
-		*i++
-		return 0xFFFD
+		return 0xFFFD, 1
 	}
-	if *i+n > len(s) {
-		*i = len(s)
-		return 0xFFFD
+	if n > len(s) {
+		return 0xFFFD, len(s)
 	}
 	for k := 1; k < n; k++ {
-		cc := s[*i+k]
+		cc := s[k]
 		if cc&0xC0 != 0x80 {
-			*i += k
-			return 0xFFFD
+			return 0xFFFD, k
 		}
 		cp = cp<<6 | rune(cc&0x3F)
 	}
-	*i += n
-	return cp
+	return cp, n
 }
 
 // runRunes decodes text with utf8Next.
 func runRunes(text string) []rune {
 	runes := make([]rune, 0, len(text))
-	for i := 0; i < len(text); {
-		runes = append(runes, utf8Next(text, &i))
+	for len(text) > 0 {
+		r, n := utf8Next(text)
+		runes = append(runes, r)
+		text = text[n:]
 	}
 	return runes
 }
