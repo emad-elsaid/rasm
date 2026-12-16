@@ -70,8 +70,9 @@ export function mountExample(canvas, name, base, onError) {
     return WebAssembly.instantiate(module, go.importObject).then((instance) => {
       return serialize(async () => {
         globalThis.__bui_canvas = canvas
-        go.run(instance).catch(onError)
         try {
+          if (name === 'file-browser') await runFileBrowser(go, instance, onError)
+          else go.run(instance).catch(onError)
           await claimed(canvas)
         } finally {
           if (globalThis.__bui_canvas === canvas) delete globalThis.__bui_canvas
@@ -79,6 +80,25 @@ export function mountExample(canvas, name, base, onError) {
       })
     })
   })
+}
+
+// Go captures globalThis.fs during startup; give each browser its own sample files.
+async function runFileBrowser(go, instance, onError) {
+  globalThis.Buffer ??= (await import('buffer/')).Buffer
+  const { Volume, createFsFromVolume } = await import('memfs-browser')
+  const fs = createFsFromVolume(new Volume())
+  fs.mkdirSync('/tmp')
+  const host = globalThis.fs
+  for (const method of ['write', 'writeSync']) {
+    const write = fs[method]
+    fs[method] = (fd, ...args) => fd <= 2 ? host[method](fd, ...args) : write(fd, ...args)
+  }
+  globalThis.fs = fs
+  try {
+    go.run(instance).catch(onError)
+  } finally {
+    globalThis.fs = host
+  }
 }
 
 // claimed waits for the host to resize the canvas: startup read the global.

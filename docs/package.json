@@ -12,6 +12,8 @@
     "examples": "go run ../cmd/docsexamples"
   },
   "devDependencies": {
+    "buffer": "^6.0.3",
+    "memfs-browser": "^3.5.10302",
     "vitepress": "^1.6.4"
   },
   "allowScripts": {
