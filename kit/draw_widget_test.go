@@ -287,10 +287,10 @@ func TestDrawWidgetRestoresActive(t *testing.T) {
 
 func TestLabelDrawsItsIcon(t *testing.T) {
 	r := drawRig(80, 24)
-	n := NewLabel()
+	n := NewLabel().BaseWidget()
 	n.Icon = IconsLookup("CHECKMARK")
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
-	n.Class.Draw(testRD, n)
+	n.Widget.(Drawer).Draw(testRD)
 	ink := 0
 	for y := 0; y < 20; y++ {
 		for x := 0; x < 40; x++ {
@@ -311,19 +311,19 @@ func TestBoxDrawUsesWidgetBox(t *testing.T) {
 			Roundness: 0.5, BorderExtra: 1, NoEmboss: 1,
 		}
 	})
-	n := NewBox()
+	n := NewBox().BaseWidget()
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 30
 	n.Corners = CnrAll
 
 	// BorderExtra 1 widens the outline to two pixels
 	r := drawRig(40, 30)
-	n.Class.Draw(testRD, n)
+	n.Widget.(Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
 
 	// BorderExtra <= -1 suppresses the outline entirely
 	updateActiveTheme(func(t *Theme) { t.Box.BorderExtra = -1 })
 	r = drawRig(40, 30)
-	n.Class.Draw(testRD, n)
+	n.Widget.(Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
 }
 

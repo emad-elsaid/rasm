@@ -11,7 +11,7 @@ import (
 
 func geomNode(t *testing.T, manager, side, reqw, reqh int) *Node {
 	t.Helper()
-	n := NewLabel()
+	n := NewLabel().BaseWidget()
 	SetGeomManager(n, manager)
 	if side >= 0 {
 		GeomSet(n, "side", float64(side))
@@ -27,7 +27,7 @@ func geomNode(t *testing.T, manager, side, reqw, reqh int) *Node {
 
 func TestFramePackMeasureAndArrange(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame()
+	f := NewFrame().BaseWidget()
 	a := geomNode(t, GeomPack, 0, 40, 10)
 	b := geomNode(t, GeomPack, 0, 100, 30)
 	GeomSet(a, "anchor", float64(AnchorW))
@@ -47,10 +47,10 @@ func TestFramePackMeasureAndArrange(t *testing.T) {
 
 func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame()
+	f := NewFrame().BaseWidget()
 	f.Text = "F"
 	f.Padding = 5
-	c := NewLabel()
+	c := NewLabel().BaseWidget()
 	SetGeomManager(c, GeomGrid)
 	GeomSet(c, "row", 0)
 	GeomSet(c, "column", 0)
@@ -74,7 +74,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 
 func TestFrameGridWeights(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame()
+	f := NewFrame().BaseWidget()
 	a := geomNode(t, GeomGrid, -1, 10, 10)
 	b := geomNode(t, GeomGrid, -1, 10, 10)
 	GeomSet(a, "column", 0)
@@ -95,8 +95,8 @@ func TestFrameGridWeights(t *testing.T) {
 
 func TestFramePlace(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame()
-	c := NewLabel()
+	f := NewFrame().BaseWidget()
+	c := NewLabel().BaseWidget()
 	SetGeomManager(c, GeomPlace)
 	GeomSet(c, "relx", 0.5)
 	GeomSet(c, "rely", 0.5)
@@ -176,7 +176,7 @@ func TestCanvasCItemSameImages(t *testing.T) {
 
 func TestCanvasDisplayList(t *testing.T) {
 	regionSetup(t)
-	c := NewCanvas()
+	c := NewCanvas().BaseWidget()
 	require.Equal(t, 10*Unit(), func() int { w, _ := Natural(c, testRD); return w }())
 
 	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
@@ -209,7 +209,7 @@ func TestCanvasDisplayList(t *testing.T) {
 
 func TestCanvasHitItems(t *testing.T) {
 	regionSetup(t)
-	c := NewCanvas()
+	c := NewCanvas().BaseWidget()
 	c.Flags |= NFEvents
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
 	SetPropNum(c, "hititems", 1)

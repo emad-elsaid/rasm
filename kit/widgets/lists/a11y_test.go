@@ -15,7 +15,7 @@ func init() { a11y.Install() }
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -55,7 +55,7 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
 
 func TestA11yScrolledListBounds(t *testing.T) {
 	ctx, root := a11yRig()
-	list := NewList()
+	list := NewList().BaseWidget()
 	list.X, list.Y, list.W = 0, 0, 100
 	list.H = 2*rvPad() + 2*rvRowH(list)
 	list.Scroll = 1
@@ -78,7 +78,7 @@ func TestA11yScrolledListBounds(t *testing.T) {
 func TestA11yListAndTreeItems(t *testing.T) {
 	ctx, root := a11yRig()
 
-	list := NewList()
+	list := NewList().BaseWidget()
 	list.X, list.Y, list.W = 20, 30, 120
 	list.H = 2*rvPad() + 2*rvRowH(list) // exactly two rows in view
 	list.Items.V = []string{"Alpha", "Beta", "Gamma"}
@@ -115,7 +115,7 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	require.Equal(t, 0.0, list.Value)
 
 	// the tree's rows are tree items
-	tree := NewTree()
+	tree := NewTree().BaseWidget()
 	tree.X, tree.Y, tree.W = 20, 140, 150
 	tree.H = 4*rvPad() + 4*rvRowH(tree)
 	r := NewTreeItem("Scene", 0)

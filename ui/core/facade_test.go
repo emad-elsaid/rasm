@@ -18,13 +18,13 @@ func TestFacadeLeavesUserAlone(t *testing.T) {
 	}
 	for name, step := range steps {
 		t.Run(name+" before", func(t *testing.T) {
-			n := kit.NewLabel()
+			n := kit.NewLabel().BaseWidget()
 			n.User = "mine"
 			step(n)
 			require.Equal(t, "mine", n.User)
 		})
 		t.Run(name+" after", func(t *testing.T) {
-			n := kit.NewLabel()
+			n := kit.NewLabel().BaseWidget()
 			step(n)
 			n.User = "mine"
 			require.Equal(t, "mine", n.User)
@@ -36,7 +36,7 @@ func TestFacadeLeavesUserAlone(t *testing.T) {
 		})
 	}
 	t.Run("ext and callbacks survive User", func(t *testing.T) {
-		n := kit.NewLabel()
+		n := kit.NewLabel().BaseWidget()
 		core.SetExt(n, "ext")
 		clicks := 0
 		core.On(n, core.Handlers{Click: func() { clicks++ }})
@@ -49,7 +49,7 @@ func TestFacadeLeavesUserAlone(t *testing.T) {
 }
 
 func TestRepeatedAttachDoesNotStackDispatchers(t *testing.T) {
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	raw, clicks, changes := 0, 0, 0
 	n.On = func(e kit.Event) { raw++ }
 	core.On(n, core.Handlers{Click: func() { clicks++ }})

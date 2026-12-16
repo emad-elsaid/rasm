@@ -160,9 +160,15 @@ func IDSelectorUnlink(n *kit.Node) {
 }
 
 // idBrowse, idName and idFake find the row's controls.
-func idBrowse(n *kit.Node) *kit.Node { return core.FindClass(n, menus.DropdownClass()) }
-func idName(n *kit.Node) *kit.Node   { return core.FindClass(n, text.TextClass()) }
-func idFake(n *kit.Node) *kit.Node   { return core.FindClass(n, controls.ToggleClass()) }
+func idBrowse(n *kit.Node) *kit.Node {
+	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*menus.Dropdown](n) })
+}
+func idName(n *kit.Node) *kit.Node {
+	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*text.Text](n) })
+}
+func idFake(n *kit.Node) *kit.Node {
+	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*controls.Toggle](n) })
+}
 
 // idBrowseValue is the selected item's text, or "".
 func idBrowseValue(b *kit.Node) string {
@@ -311,7 +317,9 @@ func PathFieldBrowse(n *kit.Node) {
 }
 
 // pathFieldText finds the path text field.
-func pathFieldText(n *kit.Node) *kit.Node { return core.FindClass(n, text.TextClass()) }
+func pathFieldText(n *kit.Node) *kit.Node {
+	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*text.Text](n) })
+}
 
 func setPathFieldValue(n *kit.Node, path string, notify bool) {
 	f := pathFieldText(n)

@@ -9,18 +9,33 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type wrapProbe struct {
+	Base
+	fullW, fitH, wrapH int
+}
+
+func (c *wrapProbe) Measure(_ *Renderer) (int, int) {
+	h := c.fitH
+	if c.W < c.fullW {
+		h = c.wrapH
+	}
+	return max(c.W, c.fullW), h
+}
+
+func (w *wrapProbe) WidgetInfo() Metadata {
+	return Metadata{Name: "scroll-wrap-probe"}
+}
+
 // newWrapProbe builds content taller than it looks once squeezed under fullW.
 func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Node, *Node) {
 	t.Helper()
-	sc := NewScroll()
+	sc := NewScroll().BaseWidget()
 	sc.HeightUnits = float32(h) / float32(Unit())
-	kid := NewNode(&Class{Name: "scroll-wrap-probe", Measure: func(rd *Renderer, n *Node) (int, int) {
-		h := fitH
-		if n.W < fullW {
-			h = wrapH
-		}
-		return max(n.W, fullW), h
-	}})
+	kid := InitBase(&wrapProbe{
+		fullW: fullW,
+		fitH:  fitH,
+		wrapH: wrapH,
+	})
 	kid.Flags |= NFEvents // makes Hit return the child itself
 	sc.Add(kid)
 	return sc, kid
@@ -44,7 +59,7 @@ func drawnPixels(r *gpu.Raster) int {
 
 func TestScrollViewLane(t *testing.T) {
 	const w, h = 300, 200
-	bar := scrollBarW()
+	bar := scrollBarWFor(testRD)
 	tests := []struct {
 		name           string
 		fitH, wrapH    int
@@ -93,7 +108,7 @@ func TestScrollViewLane(t *testing.T) {
 
 func TestScrollViewLaneStableWhenSqueezed(t *testing.T) {
 	const w, h = 300, 200
-	bar := scrollBarW()
+	bar := scrollBarWFor(testRD)
 	sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 	// previously squeezed under the lane: text wrapped and overflowed
@@ -117,7 +132,7 @@ func TestScrollViewLaneStableWhenSqueezed(t *testing.T) {
 
 func TestScrollViewLaneShrinksIntoScroll(t *testing.T) {
 	const w, h = 400, 200
-	bar := scrollBarW()
+	bar := scrollBarWFor(testRD)
 	sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
 	settleScroll(sc, w, h)
@@ -143,7 +158,7 @@ func TestScrollViewLaneShrinksIntoScroll(t *testing.T) {
 // the height measured after the lane squeezes it.
 func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 	const row = 10
-	bar := scrollBarW()
+	bar := scrollBarWFor(testRD)
 	tests := []struct {
 		name        string
 		w, h        int
@@ -177,9 +192,9 @@ func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 }
 
 func TestScrollView(t *testing.T) {
-	sc := NewScroll()
+	sc := NewScroll().BaseWidget()
 	require.NotNil(t, sc)
-	content := NewScroll() // a tall page: a nested scroll measures 15 units
+	content := NewScroll().BaseWidget() // a tall page: a nested scroll measures 15 units
 	content.Rows = 15
 	sc.Add(content)
 	sc.Rows = 5
@@ -197,14 +212,14 @@ func TestScrollView(t *testing.T) {
 	scrollWheel(sc, &InputEvent{Delta: -1})
 	require.Equal(t, 50+2*Unit(), sc.Scroll)
 	sc.Scroll = testRD.scrollMax(sc)
-	sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
+	sc.Widget.(*Scroll).WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
 	scrollWheel(sc, &InputEvent{Delta: -1, WheelY: -1})
 	require.Equal(t, testRD.scrollMax(sc), sc.Scroll)
-	require.Zero(t, sc.WheelRem)
+	require.Zero(t, sc.Widget.(*Scroll).WheelRem)
 }
 
 func TestScrollbarFractions(t *testing.T) {
-	sb := NewScrollbar()
+	sb := NewScrollbar().BaseWidget()
 	require.NotNil(t, sb)
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
 	sb.Value, sb.Factor = 0.25, 0.5
@@ -243,7 +258,7 @@ func TestScrollbarFractions(t *testing.T) {
 }
 
 func TestScrollbarMovetoClampsSpan(t *testing.T) {
-	sb := NewScrollbar()
+	sb := NewScrollbar().BaseWidget()
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0
 	var got float64

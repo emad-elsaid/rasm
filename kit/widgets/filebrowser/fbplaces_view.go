@@ -11,20 +11,31 @@ type fbPlacesView struct {
 	cat FBCategory
 }
 
-func fbPlacesOf(n *kit.Node) *fbPlacesView { return n.Ext.(*fbPlacesView) }
+type Fsmenu struct {
+	kit.Base
+	view fbPlacesView
+}
 
-func fbPlacesPadPx() int { return int(fbPlacesPad * float32(kit.Unit())) }
+func (w *Fsmenu) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "fsmenu", Flags: kit.ClsInteractive}
+}
 
-func fbPlacesMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func fbPlacesOf(n *kit.Node) *fbPlacesView { return &n.Widget.(*Fsmenu).view }
+
+func fbPlacesPadPx(rd *kit.Renderer) int { return int(fbPlacesPad * float32(rd.Unit())) }
+
+func (w *Fsmenu) Measure(rd *kit.Renderer) (int, int) {
+	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
 	rows := max(1, len(pv.f.places[pv.cat]))
-	return 6 * kit.Unit(), rows*kit.Unit() + 2*fbPlacesPadPx()
+	return 6 * rd.Unit(), rows*rd.Unit() + 2*fbPlacesPadPx(rd)
 }
 
 func fbPlacesRowAt(n *kit.Node, y int) int {
 	pv := fbPlacesOf(n)
-	pad := fbPlacesPadPx()
-	i := (y - n.Y - pad) / kit.Unit()
+	rd := kit.RendererOf(n)
+	pad := fbPlacesPadPx(rd)
+	i := (y - n.Y - pad) / rd.Unit()
 	if y >= n.Y+pad && i < len(pv.f.places[pv.cat]) {
 		return i
 	}
@@ -41,14 +52,17 @@ func fbPlacesHot(n *kit.Node) int {
 	return n.Hot
 }
 
-func fbPlacesDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Fsmenu) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
 	places := pv.f.places[pv.cat]
+	u := rd.Unit()
+	pad := fbPlacesPadPx(rd)
 	r := kit.NodeRect(n)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, kit.CnrAll, nil)
 	for i, pl := range places {
-		row := kit.R(n.X+fbPlacesPadPx(), n.Y+fbPlacesPadPx()+i*kit.Unit(), n.W-2*fbPlacesPadPx(), kit.Unit())
+		row := kit.R(n.X+pad, n.Y+pad+i*u, n.W-2*pad, u)
 		active := pl.Path == pv.f.dir // the current folder
 		st := 0
 		if active {
@@ -68,7 +82,8 @@ func fbPlacesDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-func fbPlacesMove(n *kit.Node, e *kit.InputEvent) int {
+func (w *Fsmenu) PointerMove(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	i := fbPlacesRowAt(n, e.Y)
 	if i != n.Hot || fbPlacesHot(n) != i {
 		n.Hot = i
@@ -82,13 +97,15 @@ func fbPlacesMove(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-func fbPlacesLeave(n *kit.Node) int {
+func (w *Fsmenu) Leave() int {
+	n := w.BaseWidget()
 	n.Hot = -1
 	kit.Invalidate(n)
 	return 0
 }
 
-func fbPlacesPress(n *kit.Node, e *kit.InputEvent) int {
+func (w *Fsmenu) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
 	i := fbPlacesRowAt(n, e.Y)
 	if i < 0 {
@@ -98,9 +115,10 @@ func fbPlacesPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// fbPlacesKey is file.bookmark_delete / file.reset_recent on the hovered
+// Key is file.bookmark_delete / file.reset_recent on the hovered
 // row: Delete or X.
-func fbPlacesKey(n *kit.Node, e *kit.InputEvent) int {
+func (w *Fsmenu) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
 	removable := pv.cat == FBCatBookmarks || pv.cat == FBCatRecent
 	hot := fbPlacesHot(n)
@@ -116,21 +134,10 @@ func fbPlacesKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// fbPlacesInit gives a standalone menu its own state; the browser replaces it.
-func fbPlacesInit(n *kit.Node) {
-	n.Ext = &fbPlacesView{f: &fileBrowser{active: -1, anchor: -1}, cat: FBCatBookmarks}
-	n.Hot = -1
-}
-
-var fbPlacesClass = &kit.Class{
-	Name: "fsmenu", Flags: kit.ClsInteractive, Init: fbPlacesInit,
-	Measure: fbPlacesMeasure, Draw: fbPlacesDraw, Press: fbPlacesPress, Move: fbPlacesMove, Leave: fbPlacesLeave, Key: fbPlacesKey,
-}
-
 // fbPlacesViewNew creates one list per category, in the panels' bodies.
 func fbPlacesViewNew(f *fileBrowser, cat FBCategory, parent *kit.Node) *kit.Node {
-	n := kit.NewNode(fbPlacesClass)
-	n.Ext = &fbPlacesView{f: f, cat: cat}
+	w := &Fsmenu{view: fbPlacesView{f: f, cat: cat}}
+	n := kit.InitBase(w)
 	n.Hot = -1
 	parent.Add(n)
 	return n

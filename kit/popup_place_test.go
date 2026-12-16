@@ -7,15 +7,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type placedExt struct{ pl PopupPlacement }
+type placedPopupWidget struct {
+	Column
+	pl PopupPlacement
+}
 
-func (p *placedExt) Placement() *PopupPlacement { return &p.pl }
+func (p *placedPopupWidget) Placement() *PopupPlacement { return &p.pl }
 
 func placedPopup(pl PopupPlacement) (*Node, int, int) {
-	owner := NewColumn()
-	p := NewColumn()
+	owner := NewColumn().BaseWidget()
+	p := InitBase(&placedPopupWidget{Column: Column{Base: Base{Meta: Metadata{Name: "column"}}}, pl: pl})
 	p.Add(labelNode("some popup text"))
-	p.Ext = &placedExt{pl: pl}
 	owner.Add(p)
 	w, h := Natural(p, testRD)
 	return p, w, h

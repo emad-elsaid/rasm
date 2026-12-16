@@ -8,13 +8,16 @@ import (
 )
 
 // taPress is ta_press.
-func textareaPress(n *kit.Node, e *kit.InputEvent) int {
+func (w *Textarea) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != n {
 		ctx.ImeCommit() // the composition stays in the field being left
-		if ctx.Focus != nil && ctx.Focus.Class.CanFinishEdit() {
-			ctx.Focus.Class.FinishEdit(ctx.Focus, true)
+		if ctx.Focus != nil {
+			if editor, ok := ctx.Focus.Widget.(kit.Editor); ok {
+				editor.FinishEdit(true)
+			}
 		}
 		ctx.Focus = n
 	}
@@ -22,7 +25,7 @@ func textareaPress(n *kit.Node, e *kit.InputEvent) int {
 	t.barDrag = false
 	if taBarShown(n, t) { // on the scroller: scroll to the mouse
 		track, _ := taBarRects(n, t)
-		if e.X >= track.Xmin-taBarPad() {
+		if e.X >= track.Xmin-taBarPad(n) {
 			t.barDrag = true
 			taBarTo(n, t, e.Y)
 			return 1
@@ -35,7 +38,8 @@ func textareaPress(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taDbl is ta_dbl.
-func textareaDbl(n *kit.Node, e *kit.InputEvent) int {
+func (w *Textarea) Dbl(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	a, b := core.StrCursorStepBoundsUTF8(t.text, taOffsetAt(rd, n, e.X, e.Y))
@@ -46,7 +50,8 @@ func textareaDbl(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taDrag is ta_drag.
-func textareaDrag(n *kit.Node, e *kit.InputEvent) int {
+func (w *Textarea) Drag(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	if t.barDrag {
@@ -62,7 +67,8 @@ func textareaDrag(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taWheel is ta_wheel.
-func textareaWheel(n *kit.Node, e *kit.InputEvent) int {
+func (w *Textarea) Wheel(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	t := taSync(kit.RendererOf(n), n)
 	ns := kit.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(n)))
 	if ns != t.scroll {
@@ -87,7 +93,8 @@ func taStep(t *textareaData, pos int, next, word bool) int {
 }
 
 // taKey is ta_key.
-func textareaKey(n *kit.Node, e *kit.InputEvent) int {
+func (w *Textarea) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	ctx := n.Ctx()
 	if ctx == nil || ctx.Focus != n || !n.Enabled() {
 		return 0
@@ -216,10 +223,13 @@ func textareaKey(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // taCursorAt is ta_cursor.
-func textareaCursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
+func (w *Textarea) CursorAt(x, y int) int {
+	return kit.CursorText
+}
 
 // taFinish is ta_finish.
-func textareaFinishEdit(n *kit.Node, confirm bool) {
+func (w *Textarea) FinishEdit(confirm bool) {
+	n := w.BaseWidget()
 	taSync(kit.RendererOf(n), n).anchor = -1
 	kit.Invalidate(n)
 }

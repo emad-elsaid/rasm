@@ -167,9 +167,22 @@ func (ctx *Context) SetTheme(name string) bool {
 	case strings.EqualFold(name, "light"):
 		t = theme.LightTheme
 	default:
-		return false
+		themeMu.Lock()
+		var found *themeDef
+		for _, d := range registeredThemes {
+			if strings.EqualFold(d.name, name) {
+				found = d
+				break
+			}
+		}
+		themeMu.Unlock()
+		if found == nil {
+			return false
+		}
+		t = materializeTheme(found)
 	}
 	ctx.Theme = &t
+	ctx.style.theme = &t
 	ctx.ThemePinned = true
 	ctx.themeSeen = int32(ThemeGen())
 	MeasureReset()
@@ -237,6 +250,27 @@ func SetScale(scale float32) {
 
 // Scale is BK_scale.
 func Scale() float32 { return settingsNow().scale }
+
+// SetScale sets the scale used by this context, clamped to [0.5, 4].
+func (ctx *Context) SetScale(scale float32) {
+	if ctx == nil {
+		return
+	}
+	ctx.style.scale = ClampF(scale, 0.5, 4)
+	ctx.style.scaleSet = true
+	MeasureReset()
+	ctx.LayoutDirty = true
+	ctx.FullDirty = true
+	ctx.Request()
+}
+
+// Scale returns this context's scale or the process default when unset.
+func (ctx *Context) Scale() float32 {
+	if ctx != nil && ctx.style.scaleSet {
+		return ctx.style.scale
+	}
+	return Scale()
+}
 
 // SetTextShadow is BK_set_text_shadow.
 func SetTextShadow(on bool) {

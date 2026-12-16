@@ -151,8 +151,8 @@ func TestWaylandVulkanLive(t *testing.T) {
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
 
-	root := kit.NewColumn()
-	child := controls.NewButton()
+	root := kit.NewColumn().BaseWidget()
+	child := controls.NewButton().BaseWidget()
 	child.Text = "VK"
 	root.Add(child)
 	ctx := kit.NewContext(root)

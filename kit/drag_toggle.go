@@ -26,11 +26,11 @@ func (ctx *Context) StartDragToggle(group, value int) {
 
 // dragToggleApply is drag_toggle_apply.
 func (ctx *Context) dragToggleApply(under *Node) int {
-	if under == nil || under.Class.DragGroup != ctx.DtGroup || !under.Enabled() ||
+	if under == nil || under.Meta.DragGroup != ctx.DtGroup || !under.Enabled() ||
 		under == ctx.Grab || Btoi(under.Value != 0) == ctx.DtValue {
 		return 0
 	}
-	if under.Class.DragGroup == DragGroupPanel {
+	if under.Meta.DragGroup == DragGroupPanel {
 		if !ctx.AnimRunning(under) {
 			if under.Flags&NFCollapsed != 0 {
 				under.Anim = 0

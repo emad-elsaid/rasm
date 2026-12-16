@@ -11,7 +11,7 @@ import (
 )
 
 func TestAnimNodeClass(t *testing.T) {
-	num := NewLabel()
+	num := NewLabel().BaseWidget()
 	num.Value = 3
 	var val [4]float32
 	unit := 0
@@ -23,7 +23,7 @@ func TestAnimNodeClass(t *testing.T) {
 	require.True(t, AnimNodeHas(num, anim.PropValue, 1))
 	require.False(t, AnimNodeHas(num, anim.PropX, 1))
 
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
 	require.True(t, AnimNodeHas(n, anim.PropColor, 4))
 	require.True(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))

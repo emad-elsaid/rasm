@@ -8,10 +8,25 @@ import (
 )
 
 func main() {
+	if example.Alternate() {
+		alternate()
+		return
+	}
 	// #region editor-path-field
-	path := uitemplates.PathField("File", "/home/me/scene.blend", uitemplates.PathFieldOpts{
-		Directory: false,
-	})
+	path := uitemplates.PathField(
+		"File", "/home/me/scene.blend",
+		uitemplates.PathFieldOpts{Directory: false},
+	)
 	// #endregion editor-path-field
+	example.Show("editor-path-field", 460, 140, path)
+}
+
+func alternate() {
+	// #region editor-path-field-alternate
+	path := uitemplates.PathField(
+		"Directory", "/home/me/projects",
+		uitemplates.PathFieldOpts{Directory: true},
+	)
+	// #endregion editor-path-field-alternate
 	example.Show("editor-path-field", 460, 140, path)
 }

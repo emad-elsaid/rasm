@@ -48,7 +48,7 @@ type ScreenOpts struct {
 // Screen builds a screen from area templates in visual order (left/right
 // for AxisV, top/bottom for AxisH); Factor is the first area's share.
 func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
-	s := screen.NewScreen()
+	s := screen.NewScreen().BaseWidget()
 	o.Apply(s)
 	if !o.Fixed { // upstream defaults fill to true
 		s.SetFill(true)
@@ -107,7 +107,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		core.On(s, core.Handlers{
 			Area: func(n *kit.Node, index, kind int) {
 				area := n
-				if n != nil && kit.SameClass(n, screen.ScreenClass()) {
+				if n != nil && kit.Is[*screen.Screen](n) {
 					area = nil
 					if index >= 0 && index < len(n.Kids) {
 						area = n.Kids[index]
@@ -180,7 +180,7 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 		return nil
 	}
 	if len(s.Kids) == 0 {
-		a := screen.NewArea(editor)
+		a := screen.NewArea(editor).BaseWidget()
 		a.SetFill(true) // areas this helper makes fill, as upstream does
 		s.Add(a)
 		return a
@@ -285,7 +285,7 @@ type AreaOpts struct {
 // Area builds an area showing editor: an optional header, the main
 // window body, then the named regions.
 func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit.Node {
-	n := screen.NewArea(editor)
+	n := screen.NewArea(editor).BaseWidget()
 	n.Text = editor
 	o.Apply(n)
 	if !o.Fixed { // upstream defaults fill to true
@@ -339,7 +339,7 @@ func moveArea(tpl, dst *kit.Node) {
 // AreaHeader is an editor header region; non-spacer children keep their
 // natural width, as upstream's AreaHeader does.
 func AreaHeader(o core.StackOpts, children ...*kit.Node) *kit.Node {
-	n := core.NewStack(screen.NewAreaheader, o, children)
+	n := core.NewStack(func() *kit.Node { return screen.NewAreaheader().BaseWidget() }, o, children)
 	for _, c := range children {
 		if c != nil && !isHeaderSpacer(c) {
 			c.SetWeight(float32(0))
@@ -349,7 +349,7 @@ func AreaHeader(o core.StackOpts, children ...*kit.Node) *kit.Node {
 }
 
 func isHeaderSpacer(c *kit.Node) bool {
-	return kit.SameClass(c, kit.SeparatorClass()) && c.Factor == 1
+	return kit.Is[*kit.Separator](c) && c.Factor == 1
 }
 
 // AreaEditor is the name the area shows.

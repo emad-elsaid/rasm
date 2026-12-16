@@ -11,14 +11,14 @@ import (
 
 func mustMeasureW(t *testing.T, n *kit.Node) int {
 	t.Helper()
-	w, _ := n.Class.Measure(testRD, n)
+	w, _ := n.Widget.(kit.Measurer).Measure(testRD)
 	return w
 }
 
 func TestVideoNode(t *testing.T) {
-	n := NewVideo()
+	n := NewVideo().BaseWidget()
 	require.NotNil(t, n)
-	require.Equal(t, kit.RoleVideo, n.Class.A11yRole)
+	require.Equal(t, kit.RoleVideo, n.Meta.A11yRole)
 
 	v := kit.NewVideo("movie.mp4")
 	kit.SetNodeVideo(n, v, kit.FitContain)
@@ -27,19 +27,19 @@ func TestVideoNode(t *testing.T) {
 	_, _, ok := kit.NodeImageSize(n)
 	require.False(t, ok, "no frame or poster pixels exist")
 
-	require.Equal(t, kit.IRound(300*kit.Px()), mustMeasureW(t, n))
+	require.Equal(t, kit.IRound(300*testRD.Px()), mustMeasureW(t, n))
 	kit.SetNodeVideo(n, nil, 0)
 	require.Nil(t, n.Image)
 }
 
 func TestVideoNodeControls(t *testing.T) {
 	r := drawRig(220, 120)
-	n := NewVideo()
+	n := NewVideo().BaseWidget()
 	n.X, n.Y, n.W, n.H = 0, 0, 220, 120
 	v := kit.NewVideo("movie.mp4")
 	kit.VideoSetControls(v, true)
 	kit.SetNodeVideo(n, v, kit.FitContain)
-	n.Class.Draw(testRD, n)
+	n.Widget.(kit.Drawer).Draw(testRD)
 	ink := 0
 	for y := 0; y < 120; y++ {
 		for x := 0; x < 220; x++ {
@@ -62,7 +62,7 @@ func TestVideoPosterFallback(t *testing.T) {
 	path := writeCachePNG(t, 8, 6)
 	v := kit.NewVideo("movie.mp4")
 	kit.VideoSetPoster(v, path)
-	n := NewVideo()
+	n := NewVideo().BaseWidget()
 	kit.SetNodeVideo(n, v, kit.FitFill)
 
 	w, h, ok := kit.NodeImageSize(n)
@@ -72,6 +72,6 @@ func TestVideoPosterFallback(t *testing.T) {
 
 	r := drawRig(20, 16)
 	n.X, n.Y, n.W, n.H = 0, 0, 20, 16
-	n.Class.Draw(testRD, n)
+	n.Widget.(kit.Drawer).Draw(testRD)
 	require.NotZero(t, pixel(r, 10, 8)&0x00FFFFFF, "the poster draws where the frame would")
 }

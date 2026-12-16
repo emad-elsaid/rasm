@@ -22,39 +22,74 @@ type eventLog struct {
 
 var hotSerial int
 
-func newEventClass(log *eventLog, cursor int) *Class {
-	hotSerial++
-	return &Class{
-		Name:   "hot-" + strconv.Itoa(hotSerial),
-		Flags:  ClsInteractive,
-		Cursor: cursor,
-		Press:  func(n *Node, e *InputEvent) int { log.press++; return 1 },
-		Dbl:    func(n *Node, e *InputEvent) int { log.dbl++; return 1 },
-		Release: func(n *Node, e *InputEvent) int {
-			log.release++
-			if e.Inside { // a cancelled press is seen outside
-				log.clicks++
-			}
-			return 1
-		},
-		Drag:   func(n *Node, e *InputEvent) int { log.motion++; return 1 },
-		Key:    func(n *Node, e *InputEvent) int { log.key++; return 1 },
-		Cancel: func(n *Node) { log.cancelled = true },
-		Leave:  func(n *Node) int { log.leave++; return 1 },
+type eventClass struct {
+	Base
+	log *eventLog
+}
+
+func (c *eventClass) Press(*InputEvent) int { c.log.press++; return 1 }
+func (c *eventClass) Dbl(*InputEvent) int   { c.log.dbl++; return 1 }
+func (c *eventClass) Release(e *InputEvent) int {
+	c.log.release++
+	if e.Inside {
+		c.log.clicks++
 	}
+	return 1
+}
+func (c *eventClass) Drag(*InputEvent) int { c.log.motion++; return 1 }
+func (c *eventClass) Key(*InputEvent) int  { c.log.key++; return 1 }
+func (c *eventClass) Cancel()              { c.log.cancelled = true }
+func (c *eventClass) Leave() int           { c.log.leave++; return 1 }
+
+type cursorTestClass struct{ Base }
+
+func (*cursorTestClass) Press(*InputEvent) int { return 1 }
+func (*cursorTestClass) Drag(*InputEvent) int  { return 1 }
+
+type wheelTestClass struct {
+	Base
+	handle func(*InputEvent) int
+}
+
+func (c *wheelTestClass) Wheel(e *InputEvent) int { return c.handle(e) }
+
+type menuItemsTestClass struct{ Base }
+
+func (*menuItemsTestClass) ContextItems() []MenuItem {
+	return []MenuItem{{Text: "Copy"}, {Text: "Paste"}}
+}
+
+type menuItemTestClass struct{ Base }
+
+func (*menuItemTestClass) ContextItems() []MenuItem {
+	return []MenuItem{{Text: "Item"}}
+}
+
+type pressCountTestClass struct {
+	Base
+	count *int
+}
+
+func (c *pressCountTestClass) Press(*InputEvent) int {
+	*c.count++
+	return 1
+}
+
+func newEventClass(log *eventLog, cursor int) *eventClass {
+	hotSerial++
+	return &eventClass{Base: Base{Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor}}, log: log}
 }
 
 type hotWidget struct {
 	*Node
 	*eventLog
-	class *Class
 }
 
 func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 	cls := newEventClass(log, CursorDefault)
-	n := NewNode(cls)
+	n := InitBase(cls)
 	n.X, n.Y, n.W, n.H = x, y, w, h
-	return &hotWidget{n, log, cls}
+	return &hotWidget{n, log}
 }
 
 // enter is class-less: hover enter/leave fire through raw events, but
@@ -66,7 +101,7 @@ func inputRig(t *testing.T) (*Context, *Node, *hotWidget, *gpu.Raster) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -192,7 +227,7 @@ func TestKeyBindingEmitsCall(t *testing.T) {
 
 func TestUndoKeys(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 	inputBegin(ctx)
 	SetPropNum(n, "set_value", 5)
@@ -212,7 +247,7 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -220,15 +255,10 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	ctx.SetHost(HostFuncs{CursorFunc: func(c int) { set = c }})
 
 	log := &eventLog{}
-	cls := &Class{
-		Name:       "cursor-test",
-		Flags:      ClsInteractive,
-		Cursor:     CursorText,
-		DragCursor: CursorEW,
-		Press:      func(n *Node, e *InputEvent) int { return 1 },
-		Drag:       func(n *Node, e *InputEvent) int { return 1 },
+	cls := &cursorTestClass{
+		Base: Base{Meta: Metadata{Name: "cursor-test", Flags: ClsInteractive, Cursor: CursorText, DragCursor: CursorEW}},
 	}
-	w := NewNode(cls)
+	w := InitBase(cls)
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 	root.Add(w)
 	_ = log
@@ -244,18 +274,22 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	parentWheel := 0
+	root := InitBase(&wheelTestClass{Base: Base{Meta: Metadata{Name: "wheel-parent"}}, handle: func(*InputEvent) int { parentWheel++; return 0 }})
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
-	parentWheel := 0
-	root.Class = &Class{Name: "wheel-parent",
-		Wheel: func(n *Node, e *InputEvent) int { parentWheel++; return 0 }}
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	childWheel := 0
-	cls := &Class{Name: "wheel-child", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 0 }}
-	w := NewNode(cls)
+	childHandled := false
+	cls := &wheelTestClass{Base: Base{Meta: Metadata{Name: "wheel-child", Flags: ClsInteractive}}, handle: func(*InputEvent) int {
+		childWheel++
+		if childHandled {
+			return 1
+		}
+		return 0
+	}}
+	w := InitBase(cls)
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 	root.Add(w)
 
@@ -264,9 +298,7 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	require.Equal(t, 1, parentWheel) // bubbled: the child returned 0
 
 	// a child that handles stops the bubble
-	cls = &Class{Name: "wheel-child", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *InputEvent) int { childWheel++; return 1 }}
-	w.Class = cls
+	childHandled = true
 	ctx.Wheel(20, 20, 2, 0)
 	require.Equal(t, 2, childWheel)
 	require.Equal(t, 1, parentWheel)
@@ -276,7 +308,7 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -286,11 +318,8 @@ func TestContextMenuCollectsItems(t *testing.T) {
 		return nil
 	}
 
-	cls := &Class{Name: "menu-items", Flags: ClsInteractive,
-		ContextItems: func(n *Node) []MenuItem {
-			return []MenuItem{{Text: "Copy"}, {Text: "Paste"}}
-		}}
-	w := NewNode(cls)
+	cls := &menuItemsTestClass{Base: Base{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}}
+	w := InitBase(cls)
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 	root.Add(w)
 
@@ -315,8 +344,7 @@ func TestContextMenuOpenersAreIndependent(t *testing.T) {
 	for _, ctx := range []*Context{first, second} {
 		ctx.WinW, ctx.WinH = 100, 100
 		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
-		node := NewNode(&Class{Name: "menu-items", Flags: ClsInteractive,
-			ContextItems: func(*Node) []MenuItem { return []MenuItem{{Text: "Item"}} }})
+		node := InitBase(&menuItemTestClass{Base: Base{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}})
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
@@ -328,7 +356,7 @@ func TestTooltipTimer(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -340,8 +368,9 @@ func TestTooltipTimer(t *testing.T) {
 		return nil
 	}})
 
-	cls := &Class{Name: "tip", Flags: ClsInteractive}
-	w := NewNode(cls)
+	type tooltipWidget struct{ Base }
+	cls := &tooltipWidget{Base: Base{Meta: Metadata{Name: "tip", Flags: ClsInteractive}}}
+	w := InitBase(cls)
 	w.Desc = "a tooltip"
 	w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 	root.Add(w)
@@ -354,7 +383,7 @@ func TestTooltipTimer(t *testing.T) {
 
 func TestModalTakesPress(t *testing.T) {
 	ctx, root, w, _ := inputRig(t)
-	tool := NewColumn()
+	tool := NewColumn().BaseWidget()
 	ctx.BeginModal(tool)
 	ctx.Press(20, 20, 0)
 	require.Nil(t, ctx.Grab) // the widget never saw it
@@ -370,7 +399,7 @@ func TestModalTakesPress(t *testing.T) {
 
 func TestPopupsCloseOnOutsideClick(t *testing.T) {
 	ctx, _, w, _ := inputRig(t)
-	pop := NewColumn()
+	pop := NewColumn().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 	ctx.OpenPopup(pop, w.Node, nil)
 	require.Equal(t, 1, ctx.PopupCount())
@@ -411,9 +440,8 @@ func TestComboMatches(t *testing.T) {
 func TestButtonsNodeTakesRightPress(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	presses := 0
-	cls := &Class{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons,
-		Press: func(n *Node, e *InputEvent) int { presses++; return 1 }}
-	editor := NewNode(cls)
+	cls := &pressCountTestClass{Base: Base{Meta: Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons}}, count: &presses}
+	editor := InitBase(cls)
 	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
 	root.Add(editor)
 
@@ -427,12 +455,12 @@ func TestButtonsNodeTakesRightPress(t *testing.T) {
 func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	var gotMods, gotDelta int
-	cls := &Class{Name: "scroll-owner", Flags: ClsInteractive,
-		Wheel: func(n *Node, e *InputEvent) int {
+	cls := &wheelTestClass{Base: Base{Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive}},
+		handle: func(e *InputEvent) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 			return 1
 		}}
-	owner := NewNode(cls)
+	owner := InitBase(cls)
 	owner.X, owner.Y, owner.W, owner.H = 10, 10, 50, 30
 	root.Add(owner)
 
@@ -462,17 +490,24 @@ func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 	require.NotNil(t, ref)
 }
 
-func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
-	ctx, n, _, _ := newCustomRig(t, CustomClass{NaturalW: 40, NaturalH: 20}, nil)
-	viewer := NewNode(scrollTestClass) // a view the handler can move
-	n.Parent.Add(viewer)
-	customOf(n).cls.Event = func(d any, node *Node, e *CustomEvent) int {
-		if e.Type == CustomWheel {
-			viewer.Scroll += 5
-			return 1
-		}
+type wheelViewer struct {
+	*customTestClass
+	viewer *Node
+}
+
+func (v wheelViewer) Event(_ any, _ *Node, e *CustomEvent) int {
+	if e.Type != CustomWheel {
 		return 0
 	}
+	v.viewer.Scroll += 5
+	return 1
+}
+
+func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
+	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 40, h: 20}, nil)
+	viewer := InitBase(newScrollTestWidget()) // a view the handler can move
+	n.Parent.Add(viewer)
+	require.True(t, CustomSet(n, wheelViewer{&customTestClass{w: 40, h: 20}, viewer}, nil))
 	var views int
 	ctx.Tap = func(e Event) {
 		if _, kind, _, _, _ := rawOf(e); kind == EvView {
@@ -491,13 +526,10 @@ func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
 func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	// the widget is interactive; a sibling area is a plain container
-	view := NewColumn()
+	scrolled := 0
+	view := InitBase(&wheelTestClass{Base: Base{Meta: Metadata{Name: "view-scroller"}}, handle: func(*InputEvent) int { scrolled++; return 1 }})
 	view.X, view.Y, view.W, view.H = 100, 50, 100, 100
 	root.Add(view)
-	scrolled := 0
-	view.Class = &Class{Name: "view-scroller",
-		Wheel: func(n *Node, e *InputEvent) int { scrolled++; return 1 }}
-	view.Class.Name = "view-scroller"
 
 	ctx.Wheel(150, 100, 1, 0) // no interactive node: the container scrolls
 	require.Equal(t, 1, scrolled)
@@ -521,7 +553,7 @@ func TestEmptyClipboardPasteClearsSelection(t *testing.T) {
 }
 
 func TestValuePasteTrimsASCIIOnly(t *testing.T) {
-	n := NewBox()
+	n := NewBox().BaseWidget()
 	ctx := NewContext(n)
 	ctx.ClipboardSet(" \t42 \t")
 	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
@@ -531,10 +563,10 @@ func TestValuePasteTrimsASCIIOnly(t *testing.T) {
 }
 
 func TestVectorKeyCopyPaste(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	root.Flags |= NFVector
 	ctx := NewContext(root)
-	a, b := NewBox(), NewBox()
+	a, b := NewBox().BaseWidget(), NewBox().BaseWidget()
 	a.Value, b.Value = 1, 2
 	root.Add(a)
 	root.Add(b)

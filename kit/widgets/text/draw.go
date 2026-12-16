@@ -91,7 +91,8 @@ func taDrawCaretLine(rd *kit.Renderer, n *kit.Node, a, b int, x float32, line *k
 }
 
 // taDraw is ta_draw.
-func textareaDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Textarea) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	t := taSync(rd, n)
 	ctx := n.Ctx()
 	focused := ctx != nil && ctx.Focus == n
@@ -105,11 +106,11 @@ func textareaDraw(rd *kit.Renderer, n *kit.Node) {
 	if focused {
 		st = kit.STSelect
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&w, r, st, n.Corners)
-	p := kit.Pad()
-	lh := taLineH()
+	var colors kit.WCol
+	kit.WidgetState(&colors, &rd.Theme.Textfield, st)
+	rd.WidgetTextbut(&colors, r, st, n.Corners)
+	p := rd.Pad()
+	lh := taLineH(n)
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
 	t.scroll = kit.ClampI(t.scroll, 0, max(0, t.nlines-1))
 	a, b, sel := TextareaSelection(n)
@@ -132,18 +133,18 @@ func textareaDraw(rd *kit.Renderer, n *kit.Node) {
 		}
 		lr := kit.R(n.X, y, n.W, lh)
 		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
-			taDrawCaretLine(rd, n, la, lb, x0, &lr, w.Text)
+			taDrawCaretLine(rd, n, la, lb, x0, &lr, colors.Text)
 		} else {
-			taDrawLineSpans(rd, t, la, lb, x0, &lr, w.Text)
+			taDrawLineSpans(rd, t, la, lb, x0, &lr, colors.Text)
 		}
 		if focused && t.caret >= la && t.caret <= lb {
 			caret := kit.ClampI(t.caret, la, t.len)
 			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.ImeCaretOffset(&t.ime, false)
-			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(kit.Unit())+0.5)),
+			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(rd.Unit())+0.5)),
 				float32(lh)-2, rd.Theme.Cursor)
 			kit.ImeSetCandidate(&t.ime, n.X, y+lh+1) // the caret line's lower edge
 			kit.ImeSetCaret(&t.ime, int(kit.FloorF(cx)), y,
-				max(1, int(kit.FloorF(0.1*float32(kit.Unit())+0.5))), lh)
+				max(1, int(kit.FloorF(0.1*float32(rd.Unit())+0.5))), lh)
 		}
 	}
 	rd.ClipPop()

@@ -12,6 +12,16 @@ import (
 	"strings"
 )
 
+type Column struct{ Base }
+type Row struct{ Base }
+type Split struct{ Row }
+type Grid struct{ Base }
+
+func (*Column) WidgetInfo() Metadata { return Metadata{Name: "column", Caps: CapColumn} }
+func (*Row) WidgetInfo() Metadata    { return Metadata{Name: "row", Caps: CapRow} }
+func (*Split) WidgetInfo() Metadata  { return Metadata{Name: "split", Caps: CapSplit} }
+func (*Grid) WidgetInfo() Metadata   { return Metadata{Name: "grid"} }
+
 // NaturalW is the width of Natural.
 func NaturalW(n *Node, rd *Renderer) int {
 	w, _ := Natural(n, rd)
@@ -21,16 +31,14 @@ func NaturalW(n *Node, rd *Renderer) int {
 // Natural is bk_natural: the node's measured size, cached on the epoch.
 func Natural(n *Node, rd *Renderer) (w, h int) {
 	if n.NatGen != int(gEpoch.Load()) {
-		w, h = 4*Unit(), Unit()
-		if n.Class.CanMeasure() {
+		w, h = 4*rd.Unit(), rd.Unit()
+		if c, ok := n.Widget.(Measurer); ok {
 			ts := rd.TextScale
 			rd.TextScale = 1
 			if n.FontScale > 0 {
 				rd.TextScale = n.FontScale
 			}
-			if n.Class.Measure != nil {
-				w, h = n.Class.Measure(rd, n)
-			}
+			w, h = c.Measure(rd)
 			rd.TextScale = ts
 			if n.FontScale > 1 { // taller text needs a taller widget
 				h = max(h, int(float32(h)*n.FontScale+0.5))
@@ -65,8 +73,8 @@ func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
 		}
 	}
 	n.X, n.Y, n.W, n.H = x, y, w, h
-	if n.Class.CanArrange() {
-		n.Class.Arrange(rd, n)
+	if c, ok := n.Widget.(Arranger); ok {
+		c.Arrange(rd)
 	}
 }
 
@@ -90,7 +98,7 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 		ctx.damageLift()   // a hidden float still covers where it drew
 		ctx.DragLift = nil // and its drag is over: no float comes back
 	}
-	popup := n.Class.Flags&(ClsPopup) != 0
+	popup := n.Meta.Flags&ClsPopup != 0
 	inPopup = inPopup || popup
 	now := Rect{}
 	if shown {
@@ -103,9 +111,10 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 		n.Shown = now
 	}
 	reach := damageMargin(n, popup)
+	_, drawsTree := n.Widget.(TreeDrawer)
 	for _, k := range n.Kids {
 		r := ctx.damageMoved(k, shown, inPopup)
-		if shown && k.Visible() && !n.Class.CanDrawTree() {
+		if shown && k.Visible() && !drawsTree {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
 		}
@@ -130,6 +139,14 @@ func (ctx *Context) adoptTheme() {
 
 func (ctx *Context) Layout() {
 	ctx.adoptTheme()
+	rd := ctx.RD
+	if rd != nil {
+		if frame := rd.currentFrame(); frame != nil {
+			rd = frame
+		}
+		rd.Ctx = ctx
+		rd.Theme = ctx.ThemeSnapshot()
+	}
 	if !ctx.LayoutDirty {
 		return
 	}
@@ -138,12 +155,12 @@ func (ctx *Context) Layout() {
 	w, h := ctx.WinW, ctx.WinH
 	hh := 0
 	if ctx.Header != nil {
-		_, hh = Natural(ctx.Header, ctx.RD)
+		_, hh = Natural(ctx.Header, rd)
 	}
 	ctx.HeaderH = hh
 	ch := 0
 	if ctx.Root != nil {
-		_, ch = Natural(ctx.Root, ctx.RD)
+		_, ch = Natural(ctx.Root, rd)
 	}
 	ctx.ContentH = ch
 	viewH := h - hh
@@ -152,10 +169,10 @@ func (ctx *Context) Layout() {
 	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
 	ctx.ArrangeEpoch = int(gEpoch.Load())
 	if ctx.Root != nil {
-		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, max(ch, viewH), ctx.RD)
+		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, max(ch, viewH), rd)
 	}
 	if ctx.Header != nil {
-		Arrange(ctx.Header, 0, 0, w, hh, ctx.RD)
+		Arrange(ctx.Header, 0, 0, w, hh, rd)
 	}
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
@@ -186,13 +203,14 @@ func StackGap(n *Node, row bool) int {
 	if n.Spacing >= 0 {
 		return n.Spacing
 	}
-	if n.Class.Has(CapSplit) {
-		return IRound(0.4 * float32(Unit())) // Layout::split: columnspace
+	if n.Has(CapSplit) {
+		return IRound(0.4 * float32(RendererOf(n).Unit())) // Layout::split: columnspace
 	}
+	rd := RendererOf(n)
 	if row {
-		return spaceX()
+		return rd.SpaceX()
 	}
-	return spaceY()
+	return rd.SpaceY()
 }
 
 // IsHorizontalStack reports whether n lays its children left to right: a
@@ -334,7 +352,8 @@ func (rd *Renderer) rowArrange(n *Node) {
 	}
 }
 
-func (rd *Renderer) gridMeasure(n *Node) (int, int) {
+func (w *Grid) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
 	cols := max(1, n.Columns)
 	gap := spaceX()
 	if n.Flags&NFAlign != 0 {
@@ -389,26 +408,17 @@ func (rd *Renderer) gridArrange(n *Node) {
 	}
 }
 
-func gridInit(n *Node) { n.Columns = 2 }
+func (w *Column) Measure(rd *Renderer) (int, int) { return rd.columnMeasure(&w.Base) }
 
-var (
-	columnClass = &Class{
-		Name: "column", Caps: CapColumn,
-		Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Key: vectorKey,
-	}
-	rowClass = &Class{
-		Name: "row", Caps: CapRow,
-		Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange,
-	}
-	splitClass = &Class{
-		Name: "split", Caps: CapSplit,
-		Measure: (*Renderer).rowMeasure, Arrange: (*Renderer).rowArrange,
-	}
-	gridClass = &Class{
-		Name: "grid", Init: gridInit,
-		Measure: (*Renderer).gridMeasure, Arrange: (*Renderer).gridArrange,
-	}
-)
+func (w *Column) Arrange(rd *Renderer) { rd.columnArrange(&w.Base) }
+
+func (w *Column) Key(e *InputEvent) int { return vectorKey(w.BaseWidget(), e) }
+
+func (w *Row) Measure(rd *Renderer) (int, int) { return rd.rowMeasure(&w.Base) }
+
+func (w *Row) Arrange(rd *Renderer) { rd.rowArrange(w.BaseWidget()) }
+
+func (w *Grid) Arrange(rd *Renderer) { rd.gridArrange(&w.Base) }
 
 // vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
 // pastes all components as "[a, b, c]".

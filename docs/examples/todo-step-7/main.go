@@ -3,12 +3,11 @@
 package main
 
 import (
-	"strings"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
 	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"strings"
 )
 
 func main() {

@@ -22,7 +22,7 @@ type PopoverOpts struct {
 // Popover is a button that opens a panel of components: Blender's
 // popover. Children go into its body, as upstream's Popover does.
 func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
-	n := menus.NewPopover()
+	n := menus.NewPopover().BaseWidget()
 	o.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
@@ -39,7 +39,7 @@ func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 
 // PopoverBody is the node that holds a popover's children.
 func PopoverBody(popover *kit.Node) *kit.Node {
-	if popover == nil || !kit.SameClass(popover, menus.PopoverClass()) || len(popover.Kids) == 0 {
+	if popover == nil || !kit.Is[*menus.Popover](popover) || len(popover.Kids) == 0 {
 		return nil
 	}
 	return popover.Kids[0]

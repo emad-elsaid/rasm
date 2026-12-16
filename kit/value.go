@@ -10,10 +10,11 @@ package kit
 import "strings"
 
 func valueCopy(n *Node) {
-	if !n.Class.CanToText() {
-		return
-	}
-	if s, ok := n.Class.ToText(n); ok {
+	if provider, ok := n.Widget.(TextProvider); ok {
+		s, ok := provider.ToText()
+		if !ok {
+			return
+		}
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.clipboardSet(s)
 		}
@@ -22,18 +23,17 @@ func valueCopy(n *Node) {
 
 func valuePaste(n *Node) {
 	ctx := n.Ctx()
-	if ctx == nil || !n.Class.CanFromText() {
+	parser, ok := n.Widget.(TextParser)
+	if ctx == nil || !ok {
 		return
 	}
 	s := strings.Trim(ctx.clipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
-	if n.Class.FromText != nil {
-		n.Class.FromText(n, s)
-	}
+	parser.FromText(s)
 }
 
 func valueReset(n *Node) {
-	if n.Class.CanReset() {
-		n.Class.Reset(n)
+	if resetter, ok := n.Widget.(Resetter); ok {
+		resetter.Reset()
 	}
 }
 
@@ -52,7 +52,7 @@ func ValueContextItems(n *Node) []MenuItem {
 
 // ValueKey is bk_value_key.
 func ValueKey(n *Node, e *InputEvent) bool {
-	c := n.Class
+	c := n.Widget
 	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
 	}
@@ -65,21 +65,21 @@ func ValueKey(n *Node, e *InputEvent) bool {
 		return true
 	}
 	if KeysymIs(e.Keysym, "BackSpace") {
-		if c.CanReset() {
-			c.Reset(n)
+		if resetter, ok := c.(Resetter); ok {
+			resetter.Reset()
 		}
 		return true
 	}
 	if KeysymIs(e.Keysym, "minus") || KeysymIs(e.Keysym, "KP_Subtract") {
-		if c.CanNegate() {
-			c.Negate(n)
+		if negater, ok := c.(Negater); ok {
+			negater.Negate()
 			return true
 		}
 		return false
 	}
 	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
-		if c.CanActivate() {
-			c.Activate(n)
+		if activator, ok := c.(Activator); ok {
+			activator.Activate()
 		}
 		return true
 	}
@@ -88,22 +88,20 @@ func ValueKey(n *Node, e *InputEvent) bool {
 
 // NodeKey is bk_node_key.
 func NodeKey(n *Node, e *InputEvent) bool {
-	if n.Class.CanKey() {
-		return n.Class.Key(n, e) != 0
+	if handler, ok := n.Widget.(KeyHandler); ok {
+		return handler.Key(e) != 0
 	}
-	return n.Class.Flags&ClsValue != 0 && ValueKey(n, e)
+	return n.Meta.Flags&ClsValue != 0 && ValueKey(n, e)
 }
 
 // ValueWheel is bk_value_wheel.
 func ValueWheel(n *Node, e *InputEvent) int {
-	if e.Mods&Ctrl != 0 && n.Class.CanStep() {
+	if stepper, ok := n.Widget.(Stepper); e.Mods&Ctrl != 0 && ok {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
 		}
-		if n.Class.Step != nil {
-			n.Class.Step(n, dir)
-		}
+		stepper.StepBy(dir)
 		return 1
 	}
 	return 0

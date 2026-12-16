@@ -16,9 +16,9 @@ import (
 	"math"
 )
 
-func screenHeadersize() int {
+func screenHeadersize(rd *kit.Renderer) int {
 	// ED_area_headersize: accommodate widget and padding
-	return kit.Unit() + int(kit.Scale()*headerPaddingY)
+	return rd.Unit() + int(rd.Scale()*headerPaddingY)
 }
 
 // screenWindowRect is screen_window_rect.
@@ -72,7 +72,7 @@ func screenAreaAttach(screenNode *kit.Node, areaNode *kit.Node, v1, v2, v3, v4 *
 // screenAddarea is screen_addarea + ED_area_data_copy: a new area showing
 // the same editor, which the host fills.
 func screenAddarea(screenNode *kit.Node, src *kit.Node, v1, v2, v3, v4 *scrVert) *kit.Node {
-	newa := kit.NewNode(areaClass)
+	newa := NewArea("").BaseWidget()
 	newa.Text = src.Text
 	screenAreaAttach(screenNode, newa, v1, v2, v3, v4)
 	return newa
@@ -121,7 +121,7 @@ func areaSplit(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float3
 	area := areaOf(areaNode)
 	windowRect := screenWindowRect(screenNode)
 
-	split := screenGeomFindAreaSplitPoint(area, &windowRect, dirAxis, fac)
+	split := screenGeomFindAreaSplitPoint(screenNode, area, &windowRect, dirAxis, fac)
 	if split == 0 {
 		return nil
 	}
@@ -192,8 +192,8 @@ func areaGetorientation(saA, saB *areaData) int {
 	overlapY := min(topA, topB) - max(bottomA, bottomB)
 
 	// Minimum overlap required.
-	minX := min(min(int(areaJointolenceX()), rightA-leftA), rightB-leftB)
-	minY := min(min(int(areaJointolenceY()), topA-bottomA), topB-bottomB)
+	minX := min(min(int(areaJointolenceX(kit.RendererOf(saA.node))), rightA-leftA), rightB-leftB)
+	minY := min(min(int(areaJointolenceY(kit.RendererOf(saA.node))), topA-bottomA), topB-bottomB)
 
 	if topA == bottomB && overlapX >= minX {
 		return dirN // saA to bottom of saB
@@ -210,8 +210,8 @@ func areaGetorientation(saA, saB *areaData) int {
 	return dirNone
 }
 
-func areaJointolenceX() float32 { return areaMinX * kit.Scale() }
-func areaJointolenceY() float32 { return headerYUnscaled * kit.Scale() }
+func areaJointolenceX(rd *kit.Renderer) float32 { return areaMinX * rd.Scale() }
+func areaJointolenceY(rd *kit.Renderer) float32 { return headerYUnscaled * rd.Scale() }
 
 func dirIsVertical(dir int) bool   { return dir == dirN || dir == dirS }
 func dirIsHorizontal(dir int) bool { return dir == dirW || dir == dirE }
@@ -266,9 +266,9 @@ func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaDat
 		return false
 	}
 	offset1, offset2 := areaGetoffsets(sa1, sa2, dir)
-	tolerance := int(areaJointolenceX()) // the C casts the join tolerances
+	tolerance := int(areaJointolenceX(kit.RendererOf(screenNode))) // the C casts the join tolerances
 	if dirIsHorizontal(dir) {
-		tolerance = int(areaJointolenceY())
+		tolerance = int(areaJointolenceY(kit.RendererOf(screenNode)))
 	}
 	if kit.AbsInt(offset1) >= tolerance || kit.AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
@@ -361,9 +361,9 @@ func screenAreaJoinAligned(screenNode *kit.Node, n1, n2 *kit.Node) bool {
 // reverse gives right/bottom rather than left/top.
 func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, reverse bool) *kit.Node {
 	vertical := dirIsVertical(dir)
-	tolerance := areaJointolenceX()
+	tolerance := areaJointolenceX(kit.RendererOf(screenNode))
 	if !vertical {
-		tolerance = areaJointolenceY()
+		tolerance = areaJointolenceY(kit.RendererOf(screenNode))
 	}
 	if float32(kit.AbsInt(size)) < tolerance {
 		return nil
@@ -400,9 +400,9 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 	v := [4]scrVert{*a.v1, *a.v2, *a.v3, *a.v4}
 	c.v1, c.v2, c.v3, c.v4 = &v[0], &v[1], &v[2], &v[3]
 	vertical := dirIsVertical(dir)
-	tolerance := areaJointolenceX()
+	tolerance := areaJointolenceX(kit.RendererOf(screenNode))
 	if !vertical {
-		tolerance = areaJointolenceY()
+		tolerance = areaJointolenceY(kit.RendererOf(screenNode))
 	}
 	if float32(kit.AbsInt(size)) < tolerance {
 		return &c
@@ -420,7 +420,7 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 		axis = AxisV
 	}
 	windowRect := screenWindowRect(screenNode)
-	split := screenGeomFindAreaSplitPoint(a, &windowRect, axis, fac)
+	split := screenGeomFindAreaSplitPoint(screenNode, a, &windowRect, axis, fac)
 	if split == 0 {
 		return &c
 	}

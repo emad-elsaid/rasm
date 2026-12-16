@@ -4,20 +4,32 @@ package lists
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ListClass returns the List class.
-func ListClass() *kit.Class { return listClass }
+// NewList creates a List widget.
+func NewList() *List {
+	w := &List{rowView: rowView{RenameRow: -1}}
+	kit.InitBase(w)
+	w.Flags |= kit.NFHasMin | kit.NFInteger
+	w.Vmin = 0
+	return w
+}
 
-// NewList creates a List node.
-func NewList() *kit.Node { return kit.NewNode(listClass) }
+// NewTree creates a Tree widget.
+func NewTree() *Tree {
+	w := &Tree{
+		rowView: rowView{RenameRow: -1},
+		data:    treeData{guides: true},
+	}
+	n := kit.InitBase(w)
+	n.Rows = 8
+	return w
+}
 
-// TreeClass returns the Tree class.
-func TreeClass() *kit.Class { return treeClass }
-
-// NewTree creates a Tree node.
-func NewTree() *kit.Node { return kit.NewNode(treeClass) }
-
-// GridviewClass returns the Gridview class.
-func GridviewClass() *kit.Class { return gridviewClass }
-
-// NewGridview creates a Gridview node.
-func NewGridview() *kit.Node { return kit.NewNode(gridviewClass) }
+// NewGridview creates a Gridview widget.
+func NewGridview() *Gridview {
+	w := &Gridview{}
+	n := kit.InitBase(w)
+	w.Tile = 4
+	n.HeightUnits = 2
+	n.Flags |= kit.NFHasMin | kit.NFInteger
+	return w
+}

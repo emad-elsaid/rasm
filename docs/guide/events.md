@@ -69,14 +69,17 @@ whole handler.
 Not every property update fires a callback:
 
 ```go
-field.SetValueInitial(10)  // silent, no OnChange
-field.SetValue(10)         // notifying setter, fires OnChange
+field.SetValueInitial(10)  // float64: sets initial value and default
+field.SetValue(10)         // float64: notifying, fires OnChange on change
+field.SetValueSilent(10)   // float64: redraws without notification
 field.SetValueString(s)    // notifying string setter
 label.SetText("new")       // display update, no callback
 ```
 
-Use `SetValue` when you want the component's `OnChange` to run; use `SetText` or
-`text` when you are syncing the view from your own model.
+Numeric node values use `float64`, including fields configured for integer
+input. `SetValueInitial` also sets the default value; use `SetValue` for a
+clamped, notifying change, or `SetValueSilent` to update without notifying.
+Use `SetText` when syncing a label from your own model.
 
 ## Panels and tabs
 

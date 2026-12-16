@@ -1,130 +1,137 @@
 # Component Index
 
-Every constructor returns a `*kit.Node`. Run `go doc` on the owning package
-(`ui/widgets`, `ui/views`, `ui/editors`, ...) for the full signature and options.
+Use the [Components catalog](/components/label) for a browsable component reference. Every entry below links to its component page; constructor names match the current Go API.
+To build a custom widget, see the [Widget Plugins guide](/guide/plugins).
+For a runnable gallery, see [Custom Components](/guide/custom-components).
+
+## Inputs
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Label](/components/label) | `widgets.Label(text, options...)` | Static text and optional icon |
+| [Button](/components/button) | `widgets.Button(text, options...)` | Operator button |
+| [Icon Button](/components/icon-button) | `widgets.IconButton(icon, options...)` | Icon-only button |
+| [Checkbox](/components/checkbox) | `widgets.Checkbox(label, value, options...)` | Checkbox |
+| [Toggle](/components/toggle) | `widgets.Toggle(label, value, options...)` | Toggle switch |
+| [Decorator](/components/decorator) | `widgets.Decorator(value, options...)` | Checkmark without a box |
+| [Number Field](/components/number-field) | `widgets.NumberField(label, value, options...)` | Floating-point field |
+| [Number Slider](/components/number-slider) | `widgets.NumberSlider(label, value, options...)` | Numeric slider |
+| [Int](/components/int) | `widgets.Int(label, value, options...)` | Integer field |
+| [Num](/components/num) | `widgets.Num(label, value, options...)` | Generic integer or floating-point field |
+| [Text Field](/components/text-field) | `widgets.TextField(label, value, options...)` | Single-line text |
+| [Text Area](/components/text-area) | `widgets.TextArea(value, options...)` | Multi-line text |
+| [Search Field](/components/search-field) | `widgets.SearchField(value, options...)` | Search box |
+| [Hotkey Field](/components/hotkey-field) | `widgets.HotkeyField(label, value, options...)` | Shortcut capture field |
+| [Dropdown](/components/dropdown) | `widgets.Dropdown(label, items, value, options...)` | Dropdown menu |
+| [Enum Row](/components/enum-row) | `widgets.EnumRow(label, items, value, options...)` | Inline enum buttons |
+| [Color Swatch](/components/color-swatch) | `widgets.ColorSwatch(label, value, options...)` | Compact color field |
+| [Color Picker](/components/color-picker) | `popover.ColorPicker(label, value, options...)` | Full color picker popup |
+| [Progress](/components/progress) | `widgets.Progress(value, options...)` | Progress bar |
+| [Meter](/components/meter) | `widgets.Meter(value, options...)` | Threshold meter |
+| [Scrollbar](/components/scrollbar) | `widgets.Scrollbar(options...)` | Standalone scrollbar |
+
+## Layout
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Column](/components/column) | `ui.Column(children...)` | Vertical stack |
+| [Row](/components/row) | `ui.Row(children...)` | Horizontal stack |
+| [Box](/components/box) | `ui.Box(children...)` | Padded box background |
+| [Grid](/components/grid) | `ui.Grid(children...)` | Fixed-column grid |
+| [Split](/components/split) | `ui.Split(left, right, options...)` | Two panes with proportional widths |
+| [Panel](/components/panel) | `ui.Panel(title, children...)` | Collapsible panel with a header |
+| [Tabs](/components/tabs) | `ui.Tabs(pages, options...)` | Tabbed pages |
+| [Side Tabs](/components/side-tabs) | `ui.SideTabs(pages, options...)` | Icon tab strip for a sidebar |
+| [Sidebar](/components/sidebar) | `ui.Sidebar(panels, options...)` | Category tabs and panels |
+| [Scroll View](/components/scroll-view) | `ui.ScrollView(child, options...)` | Scrollable viewport |
+| [Separator](/components/separator) | `widgets.Separator(options...)` | Divider |
+| [Spacer](/components/spacer) | `widgets.Spacer(options...)` | Empty space |
+| [Canvas](/components/canvas) | `widgets.Canvas(options...)` | Empty custom-drawing node |
+
+## Data Views
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [List View](/components/list-view) | `views.ListView(items, value, options)` | Selectable list |
+| [Tree View](/components/tree-view) | `views.TreeView(roots, options)` | Outliner tree |
+| [Tree Item](/components/tree-item) | `views.NewTreeItem(label, options, children...)` | Tree row |
+| [Grid View](/components/grid-view) | `views.GridView(items, value, options)` | Preview tiles |
+| [File Browser](/components/file-browser) | `views.FileBrowser(directory, options)` | Embedded file browser |
+
+## Node Editor
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Graph Node](/components/graph-node) | `nodes.GraphNode(title, options)` | Node with sockets and controls |
+| [Node Editor](/components/node-editor) | `nodes.NodeEditor(nodes, options)` | Pan/zoom canvas with links |
+
+## Editors and Templates
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Color Ramp](/components/color-ramp) | `editors.ColorRamp(stops, options)` | Gradient ramp editor |
+| [Curve Mapping](/components/curve-mapping) | `editors.CurveMapping(points, options)` | Curve editor |
+| [Normal Ball](/components/normal-ball) | `editors.NormalBall(label, value, options)` | Normal direction ball |
+| [Histogram](/components/histogram) | `editors.Histogram(bins, options)` | Histogram display |
+| [ID Selector](/components/id-selector) | `templates.IDSelector(items, value, options)` | Data-block selector |
+| [Path Field](/components/path-field) | `templates.PathField(label, value, options)` | Path with a browse button |
+
+## Menus and Popovers
+
+| Component | Go constructor or API | Purpose |
+|---|---|---|
+| [Menu Bar](/components/menu-bar) | `menus.MenuBar(options, items...)` | Header menu bar |
+| [Menu Button](/components/menu-button) | `menus.MenuButton(text, items, options)` | Pulldown menu button |
+| [Menu Show](/components/menu-show) | `menus.MenuShow(ctx, owner, items, options)` | Open a menu from code |
+| [Pie Menu Show](/components/pie-menu-show) | `menus.PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
+| [Popover](/components/popover) | `popover.Popover(text, options, children...)` | Button with a floating body |
+| [Menu Separator](/components/menu-separator) | `menus.MenuSeparator()` | Separator menu item |
+| [Context Menu](/components/context-menu) | `ui.Bind(ctx)` / `app.New(...)` | Enable context-menu dispatch for a bound context |
+
+## Screens and Areas
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Screen](/components/screen) | `screen.Screen(options, areas...)` | Split-area layout |
+| [Area](/components/area) | `screen.Area(editor, body, options, regions...)` | One editor area |
+| [Region](/components/region) | `screen.Region(node, options)` | Named area region |
+| [Two Area Screen](/components/two-area-screen) | `screen.TwoAreaScreen(options, first, second)` | Common two-pane screen |
+
+## Media
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Image](/components/image) | `media.Image(src, options)` | Image or animated image |
+| [Video](/components/video) | `media.Video(src, options)` | Video player and controls |
 
 ## App and plumbing
 
 | API | Purpose |
 |---|---|
-| `New(title, children...)` | App with the default size and options |
-| `NewWith(title, size, opts, children...)` | Root column, context, `Bind`, window runner |
-| `App.Run`, `App.RunFor` | Open and run the window loop |
-| `App.Open`, `App.Close` | Window lifecycle |
-| `App.Render`, `App.RenderRaster` | Draw with or without a window |
-| `Bind(ctx)`, `Unbind(ctx)` | Install or remove the facade dispatcher |
-| `On(node, Handlers)` | Raw kit event handlers |
-| `Click(node)` | Invoke a node's click callback |
-| `new(value)` | Builtin pointer for an optional option field |
+| `app.New(title, children...)` | App with the default size and options |
+| `app.NewWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
+| `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
+| `(*app.App).Open`, `(*app.App).Close` | Window lifecycle |
+| `(*app.App).Render`, `(*app.App).RenderRaster` | Draw with or without a window |
+| `ui.Bind(ctx)`, `ui.Unbind(ctx)` | Install or remove the facade dispatcher |
+| `ui.On(node, handlers)` | Raw kit event handlers |
+| `ui.Click(node)` | Invoke a node's click callback |
 
-## Layout
-
-| API | Purpose |
-|---|---|
-| `Column(opts, children...)` | Vertical stack |
-| `Row(opts, children...)` | Horizontal stack |
-| `Box(opts, children...)` | Padded box background |
-| `Grid(opts, children...)` | Fixed-column grid |
-| `Split(left, right, factor, opts)` | Two panes with a draggable divider |
-| `Panel(title, opts, children...)` | Collapsible panel with a header |
-| `Tabs(pages, opts)` | Tabbed pages |
-| `SideTabs(pages, opts)` | Icon tab strip for a sidebar |
-| `Sidebar(panels, opts)` | Category tabs plus panels |
-| `ScrollView(child, opts)` | Fixed-height viewport |
-| `Separator(opts)`, `Spacer(opts)` | Dividers and empty space |
-| `Canvas(opts)` | Empty custom drawing node |
-
-## Leaves
+## Other component APIs
 
 | API | Purpose |
 |---|---|
-| `Label(text, opts)` | Static text and optional icon |
-| `Button(text, opts)` | Operator button |
-| `IconButton(icon, opts)` | Icon-only button |
-| `Checkbox(label, value, opts)` | Checkbox |
-| `Toggle(label, value, opts)` | Toggle switch |
-| `Decorator(value, opts)` | Checkmark without a box |
-| `NumberField(label, value, opts)` | Numeric field |
-| `NumberSlider(label, value, opts)` | Numeric slider |
-| `Int(label, value, opts)` | Integer field |
-| `Num(label, value, opts)` | Generic numeric field |
-| `TextField(label, value, opts)` | Single-line text |
-| `TextArea(value, opts)` | Multi-line text |
-| `SearchField(value, opts)` | Search box |
-| `HotkeyField(label, value, opts)` | Shortcut capture field |
-| `Dropdown(label, items, value, opts)` | Dropdown menu |
-| `EnumRow(label, items, value, opts)` | Inline enum buttons |
-| `ColorSwatch(label, value, opts)` | Compact color field |
-| `ColorPicker(label, value, opts)` | Full color picker popup |
-| `Progress(value, opts)` | Progress bar |
-| `Meter(value, opts)` | Threshold meter |
-| `Scrollbar(opts)` | Standalone scrollbar |
-
-## Data views
-
-| API | Purpose |
-|---|---|
-| `ListView(items, value, opts)` | Blender UI list |
-| `TreeView(roots, opts)` | Outliner tree |
-| `GridView(items, value, opts)` | Preview tiles |
-| `FileBrowser(directory, opts)` | Embedded file browser |
-| `NewTreeItem(label, opts, children...)` | Tree row |
-
-## Node editor
-
-| API | Purpose |
-|---|---|
-| `GraphNode(title, opts)` | Node with sockets and controls |
-| `NodeEditor(nodes, opts)` | Pan/zoom canvas with links |
-| `NodeEditorAddNode`, `RemoveNode`, `Replace` | Edit the node set |
-| `SetNodeEditorLinks`, `NodeEditorLinks` | Edit/read links |
-
-## Editors and templates
-
-| API | Purpose |
-|---|---|
-| `ColorRamp(stops, opts)` | Gradient ramp editor |
-| `CurveMapping(points, opts)` | Curve editor |
-| `NormalBall(label, value, opts)` | Normal direction ball |
-| `Histogram(bins, opts)` | Histogram display |
-| `IDSelector(items, value, opts)` | Data-block selector |
-| `PathField(label, value, opts)` | Path with a browse button |
-
-## Menus and popovers
-
-| API | Purpose |
-|---|---|
-| `MenuBar(opts, menus...)` | Header menu bar |
-| `MenuButton(text, items, opts)` | Pulldown menu button |
-| `MenuShow(ctx, owner, items, opts)` | Open a menu from code |
-| `PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
-| `Popover(text, opts, children...)` | Button with a floating body |
-| `MenuSeparator()` | Separator item |
-
-## Screens
-
-| API | Purpose |
-|---|---|
-| `Screen(opts, areas...)` | Split area layout |
-| `Area(editor, body, opts, regions...)` | One editor area |
-| `Region(node, opts)` | Named area region |
-| `TwoAreaScreen(opts, first, second)` | Common two-pane screen |
-| `SplitArea`, `JoinArea`, `CloseArea`, `DockArea` | Area operations |
-| `ScreenLayout`, `SetScreenLayout` | Persist the arrangement |
-
-## Media
-
-| API | Purpose |
-|---|---|
-| `Image(src, opts)` | Image or animated image |
-| `Video(src, opts)` | Video player and controls |
-| `SetImageSource`, `SetImageFrame` | Change image state |
-| `VideoPlay`, `VideoPause`, `VideoSeek` | Drive the player |
+| `nodes.NodeEditorAddNode`, `nodes.NodeEditorRemoveNode`, `nodes.NodeEditorReplace` | Edit the node set |
+| `nodes.SetNodeEditorLinks`, `nodes.NodeEditorLinks` | Edit or read node-editor links |
+| `screen.SplitArea`, `screen.JoinArea`, `screen.CloseArea`, `screen.DockArea` | Change the area arrangement |
+| `screen.ScreenLayout`, `screen.SetScreenLayout` | Read or persist the arrangement |
+| `media.SetImageSource`, `media.SetImageFrame` | Change image state |
+| `media.VideoPlay`, `media.VideoPause`, `media.VideoSeek` | Control video playback |
 
 ## Reading more
 
 ```bash
 go doc ./ui
-go doc ./ui ButtonOpts
-go doc ./kit
+go doc ./ui/widgets
+go doc ./ui/views
 ```

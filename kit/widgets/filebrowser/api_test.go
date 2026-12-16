@@ -11,21 +11,37 @@ import (
 
 func TestStandalonePartsAreSafe(t *testing.T) {
 	t.Run("filelist keys", func(t *testing.T) {
-		n := NewFilelist()
-		require.NotNil(t, n.Ext)
+		w := NewFilelist()
+		n := w.BaseWidget()
+		require.NotNil(t, w.state)
+		require.Same(t, n, w.state.list)
+		require.Equal(t, -1, int(kit.GetPropNum(w, "rename_row")))
+		w.RenameRow = 3
+		require.Equal(t, 3, int(kit.GetPropNum(w, "rename_row")))
 		for _, k := range fbKeymapTable {
 			require.NotPanics(t, func() {
-				FilelistClass().Key(n, &kit.InputEvent{Keysym: k.keysym, Mods: k.mods})
+				w.Key(&kit.InputEvent{Keysym: k.keysym, Mods: k.mods})
 			}, k.keysym)
 		}
 	})
 	t.Run("fsmenu keys", func(t *testing.T) {
-		n := NewFsmenu()
-		require.NotNil(t, n.Ext)
+		w := NewFsmenu()
+		require.NotNil(t, w.view.f)
 		for _, k := range []string{"Delete", "x", "Up"} {
 			require.NotPanics(t, func() {
-				FsmenuClass().Key(n, &kit.InputEvent{Keysym: k})
+				w.Key(&kit.InputEvent{Keysym: k})
 			}, k)
 		}
 	})
+}
+
+func TestFilebrowserSharesStateWithOwnedWidgets(t *testing.T) {
+	w := NewFilebrowser()
+	f := w.state
+	require.NotNil(t, f)
+	require.Same(t, w.BaseWidget(), f.self)
+	require.Same(t, f, f.list.Widget.(*Filelist).state)
+	for _, n := range f.lists {
+		require.Same(t, f, n.Widget.(*Fsmenu).view.f)
+	}
 }

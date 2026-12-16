@@ -17,7 +17,7 @@ import (
 )
 
 func Label(text string) *kit.Node {
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	n.Text = text
 	return n
 }

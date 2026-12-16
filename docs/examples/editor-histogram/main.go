@@ -8,7 +8,23 @@ import (
 )
 
 func main() {
+	if example.Alternate() {
+		alternate()
+		return
+	}
 	// #region editor-histogram
+	bins := make([]float64, 0, 64)
+	for i := 0; i < 64; i++ {
+		v := 0.15 + 0.75*float64((i*7)%23)/23
+		bins = append(bins, v)
+	}
+	hist := uieditors.Histogram(bins, uieditors.HistogramOpts{})
+	// #endregion editor-histogram
+	example.Show("editor-histogram", 440, 240, hist)
+}
+
+func alternate() {
+	// #region editor-histogram-alternate
 	bins := make([]float64, 0, 3*64)
 	for i := 0; i < 64; i++ {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
@@ -18,6 +34,6 @@ func main() {
 		Height:   new(5.0),
 		Channels: 3,
 	})
-	// #endregion editor-histogram
+	// #endregion editor-histogram-alternate
 	example.Show("editor-histogram", 440, 240, hist)
 }

@@ -36,7 +36,7 @@ func TestListViewMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "list", lv.Type())
 	require.Equal(t, []string{"One", "Two"}, lv.Items.V)
 	require.Equal(t, 3, lv.Rows)
-	require.Equal(t, []string{"FILE", "FOLDER"}, lv.ItemIconsS.V)
+	require.Equal(t, []string{"FILE", "FOLDER"}, iconNames(lv))
 	require.Equal(t, 1, int(lv.Value))
 	require.Zero(t, ListScroll(lv))
 	require.False(t, ListEditing(lv))
@@ -96,7 +96,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	require.Nil(t, SelectedTreeItem(tv))
 	require.Equal(t,
 		[]string{"HIDE_OFF", "HIDE_ON", "RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
-		tv.ItemIconsS.V)
+		iconNames(tv))
 	require.Equal(t, "payload", top.Data)
 	require.Equal(t, 2, top.ChildCount())
 	require.Equal(t, kit.IconsLookup("MESH_DATA"), top.Child(0).Icon)
@@ -122,7 +122,7 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 
 	ok := false
 	small := TreeView(nil, TreeViewOpts{Columns: []string{"custom"}, OnChange: func(*TreeItem) { ok = true }})
-	require.Equal(t, []string{"CHECKMARK", "X"}, small.ItemIconsS.V)
+	require.Equal(t, []string{"CHECKMARK", "X"}, iconNames(small))
 	ctx.Deliver(small, kit.NewEvent(small, kit.EvChange, nil, 0, 0))
 	require.True(t, ok)
 }
@@ -141,8 +141,9 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 	root.Add(gv)
 	require.Equal(t, "gridview", gv.Type())
 	require.Equal(t, []string{"mat", "red"}, gv.Items.V)
-	require.Equal(t, []string{"NODE_MATERIAL", ""}, gv.ItemIconsS.V)
-	require.InDelta(t, 3, gv.Tile, 1e-6)
+	require.Equal(t, []string{"NODE_MATERIAL", ""}, iconNames(gv))
+	tile := kit.GetPropNum(gv, "tile")
+	require.InDelta(t, 3, tile, 1e-6)
 	require.InDelta(t, 4, gv.HeightUnits, 1e-6)
 	require.Equal(t, 1, int(gv.Value))
 	require.Equal(t, 4, GridRowCount(gv))
@@ -156,6 +157,14 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 	r := GridTileRect(gv, 0)
 	require.Equal(t, int(math.RoundToEven(3*float64(kit.Unit()))), r.W())
 	require.Equal(t, r.W(), r.H())
+}
+
+func iconNames(n *kit.Node) []string {
+	names := make([]string, kit.PropStrsCount(n, "icons"))
+	for i := range names {
+		names[i], _ = kit.PropStrsAt(n, "icons", i)
+	}
+	return names
 }
 
 func TestFileBrowserMappingAndCallbacks(t *testing.T) {

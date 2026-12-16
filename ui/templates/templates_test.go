@@ -16,6 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func iconNames(n *kit.Node) []string {
+	names := make([]string, kit.PropStrsCount(n, "icons"))
+	for i := range names {
+		names[i], _ = kit.PropStrsAt(n, "icons", i)
+	}
+	return names
+}
+
 func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	var changed string
 	var created string
@@ -38,7 +46,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.NotZero(t, browse.Flags&kit.NFIconOnly)
 	require.Zero(t, browse.Weight)
 	require.Equal(t, []string{"Metal", "Glass"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, browse.ItemIconsS.V, "one icon per item")
+	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, iconNames(browse), "one icon per item")
 	require.Equal(t, "text", name.Type())
 	require.InDelta(t, 6, name.Weight, 1e-6)
 	require.Equal(t, "Metal", IDSelectorValue(sel))
@@ -66,7 +74,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	require.Equal(t, "Plastic", changed)
 	require.Equal(t, []string{"Metal", "Plastic"}, IDSelectorItems(sel))
 	require.Equal(t, 1, int(browse.Value))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, browse.ItemIconsS.V)
+	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, iconNames(browse))
 
 	// a duplicate gets the next free .NNN name and reports OnNew
 	Click(dup)
@@ -105,7 +113,7 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	// external item replacement keeps an icon per item
 	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
 	require.Equal(t, []string{"Wood", "Stone", "Air"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL", "MATERIAL"}, browse.ItemIconsS.V)
+	require.Equal(t, []string{"MATERIAL", "MATERIAL", "MATERIAL"}, iconNames(browse))
 
 	SetIDSelectorFakeUser(sel, false)
 	require.False(t, IDSelectorFakeUser(sel))

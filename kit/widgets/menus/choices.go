@@ -13,11 +13,11 @@ import (
 
 // -- shared choice helpers ---------------------------------------------
 
-func pickerChoiceToText(n *kit.Node) (string, bool) {
+func choiceToText(n *kit.Node) (string, bool) {
 	return n.ItemText(int(n.Value)), true
 }
 
-func pickerChoiceFromText(n *kit.Node, s string) bool {
+func choiceFromText(n *kit.Node, s string) bool {
 	for i := 0; i < len(n.Items.V); i++ {
 		if n.Items.V[i] == s {
 			n.SetValue(float64(i))
@@ -33,9 +33,9 @@ func pickerChoiceStep(n *kit.Node, dir int) {
 	}
 }
 
-func pickerChoiceReset(n *kit.Node) { n.SetValue(n.Defval) }
+func choiceReset(n *kit.Node) { n.SetValue(n.Defval) }
 
-func pickerChoiceInit(n *kit.Node) {
+func choiceInit(n *kit.Node) {
 	n.Flags |= kit.NFHasMin | kit.NFInteger
 	n.Vmin = 0
 }
@@ -82,7 +82,7 @@ func pickerDropdownActivate(n *kit.Node) {
 	openMenu(ctx, n, items, title, current, 0, 0)
 }
 
-func pickerDropdownPress(n *kit.Node, e *kit.InputEvent) int {
+func dropdownPress(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if pickerOwnsPopup(n) {
 		ctx.ClosePopups()
@@ -92,9 +92,9 @@ func pickerDropdownPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func pickerDropdownMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func dropdownMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if n.Flags&kit.NFIconOnly != 0 {
-		return int(1.6 * float32(kit.Unit())), kit.Unit()
+		return int(1.6 * float32(kit.RendererOf(n).Unit())), kit.RendererOf(n).Unit()
 	}
 	widest := float32(0)
 	for i := range n.Items.V {
@@ -104,10 +104,10 @@ func pickerDropdownMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if n.Label != "" {
 		lw = rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
-	return int(widest + lw + 2.5*float32(kit.Unit())), kit.Unit()
+	return int(widest + lw + 2.5*float32(kit.RendererOf(n).Unit())), kit.RendererOf(n).Unit()
 }
 
-func pickerDropdownDraw(rd *kit.Renderer, n *kit.Node) {
+func dropdownDraw(rd *kit.Renderer, n *kit.Node) {
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := kit.StateOf(n)
 	if pickerOwnsPopup(n) {
@@ -118,7 +118,7 @@ func pickerDropdownDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	i := int(n.Value)
 	if n.Flags&kit.NFIconOnly != 0 {
-		rd.Icon(n.ItemIcon(i), float32(n.X)+0.6*float32(kit.Unit()), float32(n.Y)+float32(n.H)*0.5,
+		rd.Icon(n.ItemIcon(i), float32(n.X)+0.6*float32(kit.RendererOf(n).Unit()), float32(n.Y)+float32(n.H)*0.5,
 			nil, kit.AlphaOr(n, 1, 0.5), 0)
 		return
 	}
@@ -129,7 +129,7 @@ func pickerDropdownDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.TextIcon(r, s, n.ItemIcon(i), w.Text, kit.AlignLeft, n.Enabled())
 }
 
-func pickerDropdownKey(n *kit.Node, e *kit.InputEvent) int {
+func dropdownKey(n *kit.Node, e *kit.InputEvent) int {
 	// NF_HTML: the browser select's arrow/Home/End keys deferred.
 	if kit.ValueKey(n, e) {
 		return 1
@@ -141,26 +141,26 @@ func pickerDropdownKey(n *kit.Node, e *kit.InputEvent) int {
 
 func pickerEnumLabelW(rd *kit.Renderer, n *kit.Node) int {
 	if n.Label != "" && n.Flags&kit.NFVertical == 0 {
-		return int(rd.TextWidth(n.Label, false)) + 2*kit.Pad()
+		return int(rd.TextWidth(n.Label, false)) + 2*kit.RendererOf(n).Pad()
 	}
 	return 0
 }
 
 func pickerEnumLabelH(n *kit.Node) int {
 	if n.Label != "" && n.Flags&kit.NFVertical != 0 {
-		return kit.Unit()
+		return kit.RendererOf(n).Unit()
 	}
 	return 0
 }
 
 func pickerEnumSegW(rd *kit.Renderer, n *kit.Node, i int) int {
 	if n.Flags&kit.NFIconOnly != 0 {
-		return kit.Unit()
+		return kit.RendererOf(n).Unit()
 	}
-	return int(rd.ContentWidth(n.Items.V[i], n.ItemIcon(i), false)) + 2*kit.Pad()
+	return int(rd.ContentWidth(n.Items.V[i], n.ItemIcon(i), false)) + 2*kit.RendererOf(n).Pad()
 }
 
-func pickerEnumMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func enumMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if n.Flags&kit.NFVertical != 0 {
 		widest := 0
 		if n.Label != "" {
@@ -169,18 +169,18 @@ func pickerEnumMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 		for i := range n.Items.V {
 			widest = max(widest, pickerEnumSegW(rd, n, i))
 		}
-		return widest, pickerEnumLabelH(n) + len(n.Items.V)*kit.Unit()
+		return widest, pickerEnumLabelH(n) + len(n.Items.V)*kit.RendererOf(n).Unit()
 	}
 	w := pickerEnumLabelW(rd, n)
 	for i := range n.Items.V {
 		w += pickerEnumSegW(rd, n, i)
 	}
-	return w, kit.Unit()
+	return w, kit.RendererOf(n).Unit()
 }
 
 func pickerEnumSegment(rd *kit.Renderer, n *kit.Node, i int) kit.Rect {
 	if n.Flags&kit.NFVertical != 0 {
-		return kit.R(n.X, n.Y+pickerEnumLabelH(n)+i*kit.Unit(), n.W, kit.Unit())
+		return kit.R(n.X, n.Y+pickerEnumLabelH(n)+i*kit.RendererOf(n).Unit(), n.W, kit.RendererOf(n).Unit())
 	}
 	x0 := n.X + pickerEnumLabelW(rd, n)
 	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items.V)))
@@ -198,7 +198,7 @@ func pickerEnumSegAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	return -1
 }
 
-func pickerEnumMove(n *kit.Node, e *kit.InputEvent) int {
+func pickerEnumPointerMove(n *kit.Node, e *kit.InputEvent) int {
 	hot := pickerEnumSegAt(kit.RendererOf(n), n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
@@ -208,7 +208,7 @@ func pickerEnumMove(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-func pickerEnumPress(n *kit.Node, e *kit.InputEvent) int {
+func enumPress(n *kit.Node, e *kit.InputEvent) int {
 	if i := pickerEnumSegAt(kit.RendererOf(n), n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
@@ -222,11 +222,11 @@ func pickerEnumLeave(n *kit.Node) int {
 	return 1
 }
 
-func pickerEnumDraw(rd *kit.Renderer, n *kit.Node) {
+func enumDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.Label != "" {
 		var lr kit.Rect
 		if n.Flags&kit.NFVertical != 0 {
-			lr = kit.R(n.X, n.Y, n.W, kit.Unit())
+			lr = kit.R(n.X, n.Y, n.W, kit.RendererOf(n).Unit())
 		} else {
 			lr = kit.R(n.X, n.Y, pickerEnumLabelW(rd, n), n.H)
 		}
@@ -282,11 +282,11 @@ func pickerEnumDraw(rd *kit.Renderer, n *kit.Node) {
 
 // -- popover -----------------------------------------------------------
 
-func pickerPopoverMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return max(int(rd.ContentWidth(n.Text, n.Icon, false))+2*kit.Unit(), 2*kit.Unit()), kit.Unit()
+func popoverMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	return max(int(rd.ContentWidth(n.Text, n.Icon, false))+2*kit.RendererOf(n).Unit(), 2*kit.RendererOf(n).Unit()), kit.RendererOf(n).Unit()
 }
 
-func pickerPopoverPress(n *kit.Node, e *kit.InputEvent) int {
+func popoverPress(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
@@ -299,9 +299,9 @@ func pickerPopoverPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func pickerPopoverHit(n *kit.Node, x, y int) *kit.Node { return n } // the body lives in the popup
+func popoverHit(n *kit.Node, x, y int) *kit.Node { return n } // the body lives in the popup
 
-func pickerPopoverDrawTree(rd *kit.Renderer, n *kit.Node) {
+func popoverDrawTree(rd *kit.Renderer, n *kit.Node) {
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return
@@ -316,9 +316,9 @@ func pickerPopoverDrawTree(rd *kit.Renderer, n *kit.Node) {
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, kit.AlignLeft, n.Enabled())
 }
 
-func pickerPopoverInit(n *kit.Node) {
-	body := kit.NewNode(kit.ColumnClass())
-	body.Spacing = kit.IRound(0.2 * float32(kit.Unit()))
+func popoverInit(n *kit.Node) {
+	body := kit.NewColumn().BaseWidget()
+	body.Spacing = kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
 	n.Add(body)
 }
 
@@ -329,12 +329,8 @@ type pickerMenuButtonData struct {
 }
 
 func pickerMenubuttonOf(n *kit.Node) *pickerMenuButtonData {
-	if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-		return d
-	}
-	d := &pickerMenuButtonData{}
-	n.Ext = d
-	return d
+	b, _ := n.Widget.(*Menubutton)
+	return &b.data
 }
 
 // SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
@@ -342,24 +338,9 @@ func SetMenubuttonItems(n *kit.Node, items []kit.MenuItem) {
 	kit.SetMenuItems(n, items)
 }
 
-func pickerMenubuttonSetItems(n *kit.Node, items []kit.MenuItem) {
-	d := pickerMenubuttonOf(n)
-	kit.MenuSpecFree(d.items)
-	d.items = kit.MenuSpecCopy(items)
-}
-
-func pickerMenubuttonFree(n *kit.Node) {
-	if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-		kit.MenuSpecFree(d.items)
-	}
-	n.Ext = nil
-}
-
 func pickerMenubuttonOpen(n *kit.Node) {
 	if ctx := n.Ctx(); ctx != nil {
-		if d, ok := n.Ext.(*pickerMenuButtonData); ok {
-			openMenu(ctx, n, d.items, "", "", 0, 0)
-		}
+		openMenu(ctx, n, pickerMenubuttonOf(n).items, "", "", 0, 0)
 	}
 }
 
@@ -373,13 +354,13 @@ func pickerMenubuttonPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func pickerMenubuttonMove(n *kit.Node, e *kit.InputEvent) int {
+func pickerMenubuttonPointerMove(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil || len(ctx.Popups) == 0 || pickerOwnsPopup(n) {
 		return 0
 	}
 	owner := ctx.Popups[0].Parent
-	if owner != nil && kit.SameClass(owner, pickerMenubuttonClass) && owner.Parent == n.Parent {
+	if owner != nil && kit.Is[*Menubutton](owner) && owner.Parent == n.Parent {
 		pickerMenubuttonOpen(n)
 		return 1
 	}
@@ -395,7 +376,7 @@ func pickerMenubuttonKey(n *kit.Node, e *kit.InputEvent) int {
 }
 
 func pickerMenubuttonMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return int(rd.ContentWidth(n.Text, n.Icon, false) + 2*float32(kit.Pad()) + 0.4*float32(kit.Unit())), kit.Unit()
+	return int(rd.ContentWidth(n.Text, n.Icon, false) + 2*float32(kit.RendererOf(n).Pad()) + 0.4*float32(kit.RendererOf(n).Unit())), kit.RendererOf(n).Unit()
 }
 
 func pickerMenubuttonDraw(rd *kit.Renderer, n *kit.Node) {
@@ -416,100 +397,153 @@ func pickerMenubuttonDraw(rd *kit.Renderer, n *kit.Node) {
 
 // -- menu bar ----------------------------------------------------------
 
-func pickerMenubarMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	p := kit.IRound(0.2 * float32(kit.Unit()))
+func menubarMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+	p := kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
 	w := 0
 	for _, c := range n.Kids {
 		cw, _ := kit.Natural(c, rd)
 		w += cw
 	}
-	return w + 2*p, kit.Unit() + 2*p
+	return w + 2*p, kit.RendererOf(n).Unit() + 2*p
 }
 
-func pickerMenubarArrange(rd *kit.Renderer, n *kit.Node) {
+func menubarArrange(rd *kit.Renderer, n *kit.Node) {
 	// menu buttons on the left, other components (weight 0) on the right
-	p := kit.IRound(0.2 * float32(kit.Unit()))
+	p := kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
 	xl, xr := n.X+p, n.X+n.W-p
 	for _, c := range n.Kids {
-		if !kit.SameClass(c, pickerMenubuttonClass) {
+		if !kit.Is[*Menubutton](c) {
 			continue
 		}
 		cw, _ := kit.Natural(c, rd)
-		kit.Arrange(c, xl, n.Y+p, cw, kit.Unit(), rd)
+		kit.Arrange(c, xl, n.Y+p, cw, kit.RendererOf(n).Unit(), rd)
 		xl += cw
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
 		c := n.Kids[i]
-		if kit.SameClass(c, pickerMenubuttonClass) {
+		if kit.Is[*Menubutton](c) {
 			continue
 		}
 		cw, _ := kit.Natural(c, rd)
 		xr -= cw
-		kit.Arrange(c, xr, n.Y+p, cw, kit.Unit(), rd)
-		xr -= kit.IRound(0.2 * float32(kit.Unit()))
+		kit.Arrange(c, xr, n.Y+p, cw, kit.RendererOf(n).Unit(), rd)
+		xr -= kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
 	}
 }
 
-func pickerMenubarDraw(rd *kit.Renderer, n *kit.Node) {
+func menubarDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.HeaderBg)
 }
 
 // -- registration ------------------------------------------------------
 
-var pickerDropdownClass = &kit.Class{
-	Name: "dropdown", A11yRole: kit.RoleComboBox, Flags: kit.ClsInteractive | kit.ClsValue,
-	Caps:      kit.CapPopupOwner,
-	Init:      pickerChoiceInit,
-	ToText:    pickerChoiceToText,
-	FromText:  pickerChoiceFromText,
-	Step:      pickerChoiceStep,
-	Reset:     pickerChoiceReset,
-	Measure:   pickerDropdownMeasure,
-	Draw:      pickerDropdownDraw,
-	Press:     pickerDropdownPress,
-	Key:       pickerDropdownKey,
-	Activate:  pickerDropdownActivate,
-	PopupPick: popupPickIndex,
+type Dropdown struct {
+	kit.Base
+	kit.IconItems
+}
+type Enum struct {
+	kit.Base
+	kit.IconItems
+}
+type Popover struct{ kit.Base }
+type Menubar struct{ kit.Base }
+type Menubutton struct {
+	kit.Base
+	data pickerMenuButtonData
 }
 
-var pickerEnumClass = &kit.Class{
-	Name: "enum", A11yRole: kit.RoleRadioGroup, Flags: kit.ClsInteractive | kit.ClsValue,
-	Caps:      kit.CapPopupOwner,
-	Init:      pickerChoiceInit,
-	ToText:    pickerChoiceToText,
-	FromText:  pickerChoiceFromText,
-	Step:      pickerChoiceStep,
-	Reset:     pickerChoiceReset,
-	A11yItem:  a11yEnumItem,
-	A11yDo:    a11yEnumDo,
-	Measure:   pickerEnumMeasure,
-	Draw:      pickerEnumDraw,
-	Press:     pickerEnumPress,
-	Move:      pickerEnumMove,
-	Leave:     pickerEnumLeave,
-	Activate:  pickerEnumActivate,
-	PopupPick: popupPickIndex,
+func (*Dropdown) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "dropdown", A11yRole: kit.RoleComboBox, Flags: kit.ClsInteractive | kit.ClsValue, Caps: kit.CapPopupOwner}
+}
+func (*Enum) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "enum", A11yRole: kit.RoleRadioGroup, Flags: kit.ClsInteractive | kit.ClsValue, Caps: kit.CapPopupOwner}
+}
+func (*Popover) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "popover", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive, Caps: kit.CapPopupOwner}
+}
+func (*Menubar) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "menubar", A11yRole: kit.RoleMenuBar}
+}
+func (*Menubutton) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "menubutton", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive, Caps: kit.CapPopupOwner}
 }
 
-var pickerPopoverClass = &kit.Class{
-	Name: "popover", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-	Caps:     kit.CapPopupOwner,
-	Init:     pickerPopoverInit,
-	Measure:  pickerPopoverMeasure,
-	DrawTree: pickerPopoverDrawTree,
-	Hit:      pickerPopoverHit,
-	Press:    pickerPopoverPress,
+func (w *Dropdown) Measure(rd *kit.Renderer) (int, int) {
+	return dropdownMeasure(rd, w.BaseWidget())
+}
+func (w *Dropdown) Draw(rd *kit.Renderer) { dropdownDraw(rd, w.BaseWidget()) }
+func (w *Dropdown) Press(e *kit.InputEvent) int {
+	return dropdownPress(w.BaseWidget(), e)
+}
+func (w *Dropdown) Key(e *kit.InputEvent) int {
+	return dropdownKey(w.BaseWidget(), e)
+}
+func (w *Dropdown) Activate()              { pickerDropdownActivate(w.BaseWidget()) }
+func (w *Dropdown) StepBy(dir int)         { pickerChoiceStep(w.BaseWidget(), dir) }
+func (w *Dropdown) Reset()                 { choiceReset(w.BaseWidget()) }
+func (w *Dropdown) ToText() (string, bool) { return choiceToText(w.BaseWidget()) }
+func (w *Dropdown) FromText(s string) bool { return choiceFromText(w.BaseWidget(), s) }
+func (w *Dropdown) PopupPick(data any)     { choicePopupPick(w.BaseWidget(), data) }
+
+func (w *Enum) Measure(rd *kit.Renderer) (int, int) {
+	return enumMeasure(rd, w.BaseWidget())
+}
+func (w *Enum) Draw(rd *kit.Renderer)       { enumDraw(rd, w.BaseWidget()) }
+func (w *Enum) Press(e *kit.InputEvent) int { return enumPress(w.BaseWidget(), e) }
+func (w *Enum) PointerMove(e *kit.InputEvent) int {
+	return pickerEnumPointerMove(w.BaseWidget(), e)
+}
+func (w *Enum) Leave() int                           { return pickerEnumLeave(w.BaseWidget()) }
+func (w *Enum) Activate()                            { pickerEnumActivate(w.BaseWidget()) }
+func (w *Enum) StepBy(dir int)                       { pickerChoiceStep(w.BaseWidget(), dir) }
+func (w *Enum) Reset()                               { choiceReset(w.BaseWidget()) }
+func (w *Enum) ToText() (string, bool)               { return choiceToText(w.BaseWidget()) }
+func (w *Enum) FromText(s string) bool               { return choiceFromText(w.BaseWidget(), s) }
+func (w *Enum) A11yItem(i int, r *kit.A11yNode) bool { return pickerEnumA11yItem(w.BaseWidget(), i, r) }
+func (w *Enum) A11yDo(item, action int) int          { return pickerEnumA11yDo(w.BaseWidget(), item, action) }
+func (w *Enum) PopupPick(data any)                   { choicePopupPick(w.BaseWidget(), data) }
+
+func (w *Popover) Measure(rd *kit.Renderer) (int, int) {
+	return popoverMeasure(rd, w.BaseWidget())
+}
+func (w *Popover) Press(e *kit.InputEvent) int {
+	return popoverPress(w.BaseWidget(), e)
+}
+func (w *Popover) Hit(x, y int) *kit.Node { return popoverHit(w.BaseWidget(), x, y) }
+func (w *Popover) DrawTree(rd *kit.Renderer) {
+	popoverDrawTree(rd, w.BaseWidget())
 }
 
-var pickerMenubarClass = &kit.Class{
-	Name: "menubar", A11yRole: kit.RoleMenuBar,
-	Measure: pickerMenubarMeasure,
-	Arrange: pickerMenubarArrange,
-	Draw:    pickerMenubarDraw,
+func (w *Menubutton) SetMenuItems(items []kit.MenuItem) {
+	kit.MenuSpecFree(w.data.items)
+	w.data.items = kit.MenuSpecCopy(items)
 }
+func (w *Menubutton) Destroy() {
+	kit.MenuSpecFree(w.data.items)
+	w.data.items = nil
+}
+func (w *Menubutton) Press(e *kit.InputEvent) int {
+	return pickerMenubuttonPress(w.BaseWidget(), e)
+}
+func (w *Menubutton) PointerMove(e *kit.InputEvent) int {
+	return pickerMenubuttonPointerMove(w.BaseWidget(), e)
+}
+func (w *Menubutton) Key(e *kit.InputEvent) int {
+	return pickerMenubuttonKey(w.BaseWidget(), e)
+}
+func (w *Menubutton) Measure(rd *kit.Renderer) (int, int) {
+	return pickerMenubuttonMeasure(rd, w.BaseWidget())
+}
+func (w *Menubutton) Draw(rd *kit.Renderer) { pickerMenubuttonDraw(rd, w.BaseWidget()) }
+
+func (w *Menubar) Measure(rd *kit.Renderer) (int, int) {
+	return menubarMeasure(rd, w.BaseWidget())
+}
+func (w *Menubar) Arrange(rd *kit.Renderer) { menubarArrange(rd, w.BaseWidget()) }
+func (w *Menubar) Draw(rd *kit.Renderer)    { menubarDraw(rd, w.BaseWidget()) }
 
 // Enum: the segments as radio buttons, and a reader picking one.
-func a11yEnumItem(n *kit.Node, i int, r *kit.A11yNode) bool {
+func pickerEnumA11yItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	if i >= len(n.Items.V) {
 		return false
 	}
@@ -524,7 +558,7 @@ func a11yEnumItem(n *kit.Node, i int, r *kit.A11yNode) bool {
 	return true
 }
 
-func a11yEnumDo(n *kit.Node, item, action int) int {
+func pickerEnumA11yDo(n *kit.Node, item, action int) int {
 	if item < 0 || action != kit.A11yClick {
 		return 0
 	}
@@ -532,24 +566,8 @@ func a11yEnumDo(n *kit.Node, item, action int) int {
 	return 1
 }
 
-func popupPickIndex(n *kit.Node, data any) {
+func choicePopupPick(n *kit.Node, data any) {
 	if idx, ok := data.(int); ok {
 		n.SetValue(float64(idx)) // enum menu: the item index
-	}
-}
-
-var pickerMenubuttonClass *kit.Class
-
-func init() {
-	pickerMenubuttonClass = &kit.Class{
-		Name: "menubutton", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-		Caps:         kit.CapPopupOwner,
-		Free:         pickerMenubuttonFree,
-		SetMenuItems: pickerMenubuttonSetItems,
-		Measure:      pickerMenubuttonMeasure,
-		Draw:         pickerMenubuttonDraw,
-		Press:        pickerMenubuttonPress,
-		Move:         pickerMenubuttonMove,
-		Key:          pickerMenubuttonKey,
 	}
 }

@@ -135,51 +135,48 @@ The rule is one-way:
 - `ui` and `ui/core` import the plugins they build.
 - Applications, demos and `_test` packages import the plugin packages they
   construct.
-- Inside `kit`, a widget behavior is found by capability, never by a pointer
-  to a leaf class. `kit/widgets/*` may import `kit` and each other (acyclic); the
+- Inside `kit`, a widget behavior is found by capability, never by naming a concrete leaf type. `kit/widgets/*` may import `kit` and each other (acyclic); the
   kernel may not import them.
 
 ## Kernel API
 
 `kit/kernel_api.go` is the generic surface a widget package uses. Nothing in it
-names a leaf class.
+names a leaf widget type.
 
-- **Node and frame helpers** — `CancelPress`, `SameClass`, `Emit`, `Changed`,
+- **Node and frame helpers** — `CancelPress`, `Is`, `Emit`, `Changed`,
   `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
   `FormatNumber`, `Snap`.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
-- **Containers** — `ColumnClass`, `SeparatorClass`; panels use
-  `panel.PanelClass` from `kit/widgets/panel`.
-- **Callbacks** — optional function fields on `kit.Class` (`Measure`, `Arrange`,
-  `Draw`, `DrawTree`, `Press`, `Drag`, `Release`, `Key`, `Wheel`, `Ime`,
-  `DeleteSelection`, and so on). A class sets only the ones it needs; a nil
-  field means the class does not implement it.
+- **Containers** — `kit.NewColumn`, `kit.NewSeparator` and `panel.NewPanel`.
+- **Behaviors** — the kernel checks optional interfaces such as `kit.Measurer`,
+  `kit.Drawer` and `kit.Presser` at the point of use.
 
-`kit.Class` is one struct: metadata (`Name`, `Overhang`, `Flags`, `Caps`,
-`A11yRole`, `Cursor`, `DragCursor`, `AnimTime`, `DragGroup`) plus those callback
-fields. `kit.Node` is the instance (state and children); `kit.NewNode(cls)`
-builds it and calls `cls.Init` when set.
+`kit.Widget` requires `BaseWidget() *kit.Base`, provided by embedding `kit.Base`.
+The tree holds pointers to that embedded state. `Node` is an alias for `Base`;
+its `Widget` field points back to the concrete instance for behavior dispatch.
+`WidgetInfo()` supplies optional metadata defaults.
 
 ### Capabilities
 
-`Class.Caps` is a `kit.Capability` bit set that tells the kernel what role a
-class plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
+`Metadata.Caps` is a `kit.Capability` bit set that tells the kernel what role a
+widget plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas`, `CapSplit` and `CapColumn`. Everything else is an optional
-callback (`PopupPick`, `RowText`, `ForwardEvent`, ...) or a class flag (`ClsCollapsible`, `ClsUnclamped`).
+`CapCanvas`, `CapSplit`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
+uses optional methods (`PopupPick`, `RowText`, `ForwardEvent`, ...) or widget flags (`ClsCollapsible`, `ClsUnclamped`).
 
-Callbacks and capability bits answer different questions: `Caps` is what the
-kernel must know before a node exists; the callbacks are what the class does. A
-class with `CapTextInput`, for example, opens an edit on focus; one with
-`CapPopupOwner` opens a popup.
+For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
+popup. Methods define how each instance responds.
 
 ### Typed constructors
 
-There is no runtime class table. Each class is a package-level value with a
-class accessor and a typed constructor (`kit.NewColumn()`,
-`controls.NewButton()`, ...) that calls `kit.NewNode`. `Class.Name` and
-`Node.Type()` are metadata only, never used for lookup.
+Widget constructors such as `controls.NewButton()` return concrete pointers.
+`kit.InitBase(w)` is reserved for custom constructors and initializes the
+embedded base; there is no initialization hook. APIs such as `Add`,
+`NewContext` and `SetHeader` accept constructed widgets without initializing
+them. Use `w.BaseWidget()` when an API requires `*kit.Node`.
+`kit.Is[*controls.Button](n)` checks the Go type of the widget. `Node.Type()`
+returns its descriptive metadata name.
 
 ## Host factory
 
@@ -257,19 +254,17 @@ walks the attach plan; a forced renderer is tried alone. See
 
 ## Adding a widget plugin
 
-1. Create `kit/widgets/<name>` with a package-level `&kit.Class{...}` literal
-   whose callback fields (`Measure`, `Draw`, ...) are the hooks it needs.
-2. Set `Caps` for any kernel role, plus `A11yRole` when the widget is not
-   decoration.
-3. Export `New<Name>()`, which returns `kit.NewNode(cls)`, and optionally a
-   class accessor such as `ButtonClass()`. No class registration is needed.
+1. Create `kit/widgets/<name>` with a type embedding `kit.Base` and implement
+   the needed methods (`Measure`, `Draw`, ...) on pointer receivers.
+2. Return `kit.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
+3. Return `*X` from `NewX()`; call `kit.InitBase(w)` inside custom constructors.
 4. Have the application import the package it constructs; expose higher-level
    constructors from a feature package when needed.
 5. Keep `kit` free of the import.
 6. Add a headless test (pixels, input) and, if it draws, a golden frame.
 
 `ui/widgets/badge` is a worked example: it imports `ui/core` and `kit` and
-defines the `badge` class and its constructor. See
+defines the `badge` widget and its constructor. See
 [Widget Plugins](/guide/plugins).
 
 ## Adding a host

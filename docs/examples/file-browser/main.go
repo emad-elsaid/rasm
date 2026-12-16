@@ -3,15 +3,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	uiviews "github.com/emad-elsaid/bui-go/ui/views"
+
 	"log"
 	"os"
 	"path/filepath"
 	"time"
-
-	uiviews "github.com/emad-elsaid/bui-go/ui/views"
-
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
 )
 
 func main() {
@@ -27,6 +26,10 @@ func run() error {
 	}
 	defer cleanup()
 
+	if example.Alternate() {
+		alternate(dir)
+		return nil
+	}
 	// #region file-browser
 	browser := uiviews.FileBrowser(dir, uiviews.FileBrowserOpts{
 		Mode:     kit.FBModeOpen,
@@ -38,8 +41,22 @@ func run() error {
 	return nil
 }
 
-// makeSample writes the demo files under a stable subdirectory name of a
-// fresh temporary root. The returned cleanup removes only that root.
+func alternate(dir string) {
+	// #region file-browser-alternate
+	browser := uiviews.FileBrowser(
+		dir, uiviews.FileBrowserOpts{
+			Mode:    kit.FBModeSave,
+			File:    "copy.blend",
+			Button:  "Save As",
+			Filters: []string{"Scenes\t*.blend"},
+		},
+	)
+	// #endregion file-browser-alternate
+	example.Show("file-browser-alternate", 760, 420, browser)
+}
+
+// makeSample writes demo files under a stable subdirectory name.
+// The returned cleanup removes only the fresh temporary root.
 func makeSample() (dir string, cleanup func(), err error) {
 	root, err := os.MkdirTemp("", "bui-docs-")
 	if err != nil {
@@ -54,10 +71,12 @@ func makeSample() (dir string, cleanup func(), err error) {
 }
 
 func writeSample(dir string) error {
-	if err := os.MkdirAll(filepath.Join(dir, "Projects"), 0o755); err != nil {
+	projects := filepath.Join(dir, "Projects")
+	if err := os.MkdirAll(projects, 0o755); err != nil {
 		return err
 	}
-	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local) // fixed mtime keeps the docs image stable
+	// A fixed mtime keeps the docs image stable.
+	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local)
 	for _, f := range []struct {
 		name string
 		size int

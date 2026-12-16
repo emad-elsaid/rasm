@@ -86,7 +86,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 
 func TestMenuOwnsItsCopy(t *testing.T) {
 	items := []kit.MenuItem{{Text: "A", Fn: func(any) {}, Sub: []kit.MenuItem{{Text: "B"}}}}
-	menu := NewMenu(items, "", "")
+	menu := NewMenu(items, "", "").BaseWidget()
 	require.Equal(t, 1, MenuRowCount(menu))
 	require.Equal(t, "A", MenuRowText(menu, 0))
 	items[0].Text = "changed"

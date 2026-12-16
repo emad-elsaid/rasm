@@ -4,20 +4,28 @@ package panel
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// TabsClass returns the Tabs class.
-func TabsClass() *kit.Class { return tabsClass }
-
 // NewTabs creates a Tabs node.
-func NewTabs() *kit.Node { return kit.NewNode(tabsClass) }
-
-// SidetabsClass returns the Sidetabs class.
-func SidetabsClass() *kit.Class { return sidetabsClass }
+func NewTabs() *Tabs {
+	w := &Tabs{}
+	kit.InitBase(w)
+	return w
+}
 
 // NewSidetabs creates a Sidetabs node.
-func NewSidetabs() *kit.Node { return kit.NewNode(sidetabsClass) }
+func NewSidetabs() *Sidetabs {
+	w := &Sidetabs{}
+	kit.InitBase(w)
+	return w
+}
 
 // NewPanel creates a Panel node.
-// PanelClass returns the panel class.
-func PanelClass() *kit.Class { return panelClass }
-
-func NewPanel() *kit.Node { return kit.NewNode(panelClass) }
+func NewPanel() *Panel {
+	w := &Panel{}
+	n := kit.InitBase(w)
+	body := kit.InitBase(&panelBodyWidget{})
+	body.Padding = kit.IRound(0.4 * float32(kit.Unit())) // Constructor default before a context renderer exists.
+	n.Body = body
+	n.Add(body)
+	n.Value = 1 // open
+	return w
+}

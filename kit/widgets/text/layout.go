@@ -8,16 +8,16 @@ import (
 )
 
 // taLineH is the C's line_h.
-func taLineH() int { return kit.IRound(0.8 * float32(kit.Unit())) }
+func taLineH(n *kit.Node) int { return kit.IRound(0.8 * float32(kit.RendererOf(n).Unit())) }
 
 // taLineHeight is ta_line_h. The HTML look's 15px lines are deferred.
-func taLineHeight(n *kit.Node) int { return taLineH() }
+func taLineHeight(n *kit.Node) int { return taLineH(n) }
 
 // taPadX is ta_pad_x. The HTML branch is deferred.
-func taPadX(n *kit.Node) int { return kit.Pad() }
+func taPadX(n *kit.Node) int { return kit.RendererOf(n).Pad() }
 
 // taPadY is ta_pad_y. The HTML branch is deferred.
-func taPadY(n *kit.Node) int { return kit.Pad() / 2 }
+func taPadY(n *kit.Node) int { return kit.RendererOf(n).Pad() / 2 }
 
 // taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
 func taIns(n *kit.Node, side int) int {
@@ -27,13 +27,13 @@ func taIns(n *kit.Node, side int) int {
 		base = taPadX(n)
 	}
 	if t.grow {
-		base += kit.IRound(hpx(t.pad[side]))
+		base += kit.IRound(hpx(kit.RendererOf(n), t.pad[side]))
 	}
 	return base
 }
 
 // hpx is bk_hpx: CSS px to device px.
-func hpx(css float32) float32 { return css * kit.Scale() }
+func hpx(rd *kit.Renderer, css float32) float32 { return css * rd.Scale() }
 
 // taSplit is ta_split: the text as visual lines. With store, the line
 // starts and whether each continues the line before are kept.
@@ -106,10 +106,10 @@ func taWrapPx(n *kit.Node, w int) int {
 }
 
 // taBarW is ta_bar_w.
-func taBarW() int { return max(2, kit.IRound(hpx(5))) }
+func taBarW(n *kit.Node) int { return max(2, kit.IRound(hpx(kit.RendererOf(n), 5))) }
 
 // taBarPad is ta_bar_pad.
-func taBarPad() int { return max(1, kit.IRound(hpx(2))) }
+func taBarPad(n *kit.Node) int { return max(1, kit.IRound(hpx(kit.RendererOf(n), 2))) }
 
 // taReindex is ta_reindex.
 func taReindex(rd *kit.Renderer, n *kit.Node) {
@@ -120,7 +120,7 @@ func taReindex(rd *kit.Renderer, n *kit.Node) {
 	t.nlines = taSplit(rd, n, t, wrap, true)
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
-		t.nlines = taSplit(rd, n, t, max(1, wrap-taBarW()-taBarPad()), true)
+		t.nlines = taSplit(rd, n, t, max(1, wrap-taBarW(n)-taBarPad(n)), true)
 	}
 }
 
@@ -179,7 +179,8 @@ func textareaView(n *kit.Node, axis int) (first, visible, total int) {
 }
 
 // taSetView is ta_set_view.
-func textareaSetView(n *kit.Node, axis, first int) {
+func (w *Textarea) SetView(axis, first int) {
+	n := w.BaseWidget()
 	if axis == 0 {
 		taSync(kit.RendererOf(n), n).scroll = first
 	}
@@ -220,6 +221,7 @@ func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 }
 
 // taMeasure is ta_measure.
-func textareaMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return 12 * kit.Unit(), n.Rows*taLineH() + kit.Pad()
+func (w *Textarea) Measure(rd *kit.Renderer) (int, int) {
+	n := w.BaseWidget()
+	return 12 * rd.Unit(), n.Rows*taLineH(n) + rd.Pad()
 }

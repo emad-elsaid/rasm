@@ -215,7 +215,7 @@ func TestX11WindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	win, err := NewWindow("bui-go test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -948,8 +948,8 @@ func TestX11PresentDamageLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
-	child := controls.NewButton()
+	root := kit.NewColumn().BaseWidget()
+	child := controls.NewButton().BaseWidget()
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
@@ -985,8 +985,8 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	mk := func(title string) *Window {
-		root := kit.NewColumn()
-		b := controls.NewButton()
+		root := kit.NewColumn().BaseWidget()
+		b := controls.NewButton().BaseWidget()
 		b.Text = title
 		root.Add(b)
 		w, err := NewWindow(title, kit.NewContext(root), 48, 48)

@@ -33,3 +33,8 @@ features:
   - title: GPL-3.0
     details: A derivative of Blender's and BUI's GPL code, so the port stays GPL-3.0-or-later.
 ---
+
+Browse the [component directory](/reference/components) or open a component
+directly: [List View](/components/list-view),
+[Number Slider](/components/number-slider), [Row](/components/row), and
+[Color Picker](/components/color-picker).

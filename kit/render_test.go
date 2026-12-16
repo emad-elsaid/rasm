@@ -14,7 +14,7 @@ func renderRig(t *testing.T) (*Context, *gpu.Raster, *Node) {
 	r := gpu.NewRaster(200, 100)
 	testFrame(r)
 	testRD.ClipReset(200, 100)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	root.Add(labelNode("Hello render"))
 	return ctx, r, root
@@ -33,6 +33,55 @@ func TestRenderFullAndClean(t *testing.T) {
 	require.Greater(t, lit, 0)
 	require.False(t, ctx.NeedsRender())
 	require.Equal(t, 0, ctx.Render(r, 200, 100, false))
+}
+
+func TestRenderFrameStateIsIndependent(t *testing.T) {
+	ctx := NewContext(nil)
+	outerRaster := gpu.NewRaster(32, 24)
+	innerRaster := gpu.NewRaster(8, 8)
+	contextRenderer := ctx.RD
+
+	outer := newRenderFrame(ctx, outerRaster, 32, 24)
+	defer outer.renderer.EndFrame()
+	outer.renderer.ClipPush(2, 3, 10, 11)
+	outerClip := outer.renderer.Clip
+
+	inner := newRenderFrame(ctx, innerRaster, 8, 8)
+	defer inner.renderer.EndFrame()
+	inner.renderer.ClipPush(1, 1, 3, 3)
+
+	require.Same(t, contextRenderer, ctx.RD)
+	require.Same(t, outerRaster, outer.renderer.R)
+	require.Same(t, innerRaster, inner.renderer.R)
+	require.Equal(t, outerClip, outer.renderer.Clip)
+	require.NotEqual(t, outer.renderer.Clip, inner.renderer.Clip)
+}
+
+func TestRenderCommandsReplayMatchesCPU(t *testing.T) {
+	const width, height = 160, 64
+	directRaster := gpu.NewRaster(width, height)
+	recordingRaster := gpu.NewRaster(width, height)
+	replayRaster := gpu.NewRaster(width, height)
+	testFrame(directRaster)
+	testFrame(recordingRaster)
+	testFrame(replayRaster)
+
+	directRoot := NewColumn().BaseWidget()
+	directRoot.Add(labelNode("Command replay"))
+	directContext := NewContext(directRoot)
+	directContext.Render(directRaster, width, height, true)
+
+	recordingRoot := NewColumn().BaseWidget()
+	recordingRoot.Add(labelNode("Command replay"))
+	recordingContext := NewContext(recordingRoot)
+	commands := gpu.NewCommandBuffer()
+	recordingRaster.AttachSink(commands)
+	recordingContext.Render(recordingRaster, width, height, true)
+	recordingRaster.DetachSink()
+
+	backend := gpu.NewSoftwareBackend(replayRaster)
+	require.NoError(t, commands.Replay(backend))
+	require.Equal(t, directRaster.Pixels(), replayRaster.Pixels())
 }
 
 func TestRenderDamageRegions(t *testing.T) {
@@ -72,14 +121,14 @@ func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 }
 
 func TestSetHeaderOwnsTheNode(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	header := NewColumn()
+	header := NewColumn().BaseWidget()
 	ctx.SetHeader(header)
 	require.Equal(t, ctx, header.CtxRoot)
 	require.True(t, ctx.LayoutDirty)
 
-	other := NewColumn()
+	other := NewColumn().BaseWidget()
 	ctx.SetHeader(other)
 	require.Nil(t, header.CtxRoot)
 	require.Equal(t, ctx, other.CtxRoot)
@@ -114,7 +163,7 @@ func TestScrollerRects(t *testing.T) {
 }
 
 func TestRegionScrollbarFades(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	// content taller than the view: the scrollbar exists
@@ -134,9 +183,9 @@ func TestRegionScrollbarFades(t *testing.T) {
 }
 
 func TestAnimationTargetAndStep(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 	defer SetAnimations(true)
 
@@ -168,9 +217,9 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	// a class time runs linearly: half the time is half the distance
 	n.Anim = 0
 	n.Flags &^= NFCollapsed
-	oldAnimTime := n.Class.AnimTime
-	n.Class.AnimTime = 1.0
-	defer func() { n.Class.AnimTime = oldAnimTime }()
+	oldAnimTime := n.Meta.AnimTime
+	n.Meta.AnimTime = 1.0
+	defer func() { n.Meta.AnimTime = oldAnimTime }()
 	ctx.AnimBegin(n)
 	ctx.AnimStart[0] = NowSeconds() - 0.5
 	ctx.animStep()
@@ -178,8 +227,8 @@ func TestAnimationTargetAndStep(t *testing.T) {
 }
 
 func TestPopupDamageMarginIncludesShadow(t *testing.T) {
-	n := NewColumn()
-	n.Class = &Class{Name: "popup-test", Flags: ClsPopup}
+	type popupWidget struct{ Base }
+	n := InitBase(&popupWidget{Base: Base{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}}})
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
 }

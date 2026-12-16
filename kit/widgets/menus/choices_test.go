@@ -13,6 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type popupFixture struct{ kit.Base }
+
+func (*popupFixture) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "test-popup", Flags: kit.ClsPopup}
+}
+
 func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
@@ -22,7 +28,7 @@ func drawRig(w, h int) *gpu.Raster {
 
 func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
@@ -32,17 +38,18 @@ func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 func popoverPad() int { return 2 * kit.IRound(0.2*float32(kit.Unit())) }
 
 func TestDropdownMeasureAndDraw(t *testing.T) {
-	dd := NewDropdown()
+	dd := NewDropdown().BaseWidget()
 	dd.Items.V = []string{"Alpha", "Beta"}
-	dd.ItemIcons = []int{0, kit.IconsLookup("CHECKMARK")}
+	dropdown := dd.Widget.(*Dropdown)
+	dropdown.SetItemIconNames([]string{"", "CHECKMARK"})
 	dd.Label = "Mode"
 	w, h := kit.Natural(dd, testRD)
-	widest := testRD.ContentWidth("Beta", dd.ItemIcons[1], false)
+	widest := testRD.ContentWidth("Beta", dropdown.ItemIconAt(1), false)
 	expected := int(widest + testRD.TextWidth("Mode", false) + testRD.TextWidth(": ", false) + 2.5*float32(kit.Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.Equal(t, kit.Unit(), h)
 
-	iconOnly := NewDropdown()
+	iconOnly := NewDropdown().BaseWidget()
 	iconOnly.Flags |= kit.NFIconOnly
 	iconOnly.Items.V = []string{"A"}
 	w, h = kit.Natural(iconOnly, testRD)
@@ -52,7 +59,7 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	r := drawRig(160, 40)
 	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, kit.Unit()
 	dd.Value = 1
-	dd.Class.Draw(testRD, dd)
+	dd.Widget.(kit.Drawer).Draw(testRD)
 	ink := 0
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X; x < dd.X+dd.W/2; x++ {
@@ -73,17 +80,32 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	require.Greater(t, chevron, 0, "menubut draws its chevron")
 }
 
+func TestChoiceWidgetsOwnDynamicIconItems(t *testing.T) {
+	for _, widget := range []kit.Widget{NewDropdown(), NewEnum()} {
+		require.True(t, kit.SetPropStrs(widget, "icons", []string{"CHECKMARK"}))
+		require.Equal(t, 1, kit.PropStrsCount(widget, "icons"))
+		require.Equal(t, "CHECKMARK", mustIconName(t, widget, 0))
+		require.Equal(t, kit.IconsLookup("CHECKMARK"), widget.BaseWidget().ItemIcon(0))
+	}
+}
+
+func mustIconName(t *testing.T, widget kit.Widget, index int) string {
+	t.Helper()
+	name, ok := kit.PropStrsAt(widget, "icons", index)
+	require.True(t, ok)
+	return name
+}
+
 func TestDropdownPressOpensMenu(t *testing.T) {
 	ctx, root := pickerRig(t)
-	dd := NewDropdown()
+	dd := NewDropdown().BaseWidget()
 	dd.Items.V = []string{"One", "Two"}
-	dd.ItemIcons = []int{0, 7}
 	dd.Label = "Mode"
 	dd.Value = 1
 	root.Add(dd)
 	ctx.Layout()
 
-	require.Equal(t, 1, dd.Class.Press(dd, &kit.InputEvent{}))
+	require.Equal(t, 1, dd.Widget.(kit.Presser).Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, dd, ctx.PopupOwner(0))
@@ -93,30 +115,30 @@ func TestDropdownPressOpensMenu(t *testing.T) {
 	require.Equal(t, 1, menu.Hot) // the selected row is highlighted by the menu
 
 	// value behavior: wheel step, text round trip, reset
-	dd.Class.Step(dd, 1)
+	dd.Widget.(kit.Stepper).StepBy(1)
 	require.InDelta(t, 0, dd.Value, 0)
-	dd.Class.Step(dd, -1)
+	dd.Widget.(kit.Stepper).StepBy(-1)
 	require.InDelta(t, 1, dd.Value, 0)
-	require.True(t, dd.Class.FromText(dd, "Two"))
+	require.True(t, dd.Widget.(kit.TextParser).FromText("Two"))
 	require.InDelta(t, 1, dd.Value, 0)
-	s, ok := dd.Class.ToText(dd)
+	s, ok := dd.Widget.(kit.TextProvider).ToText()
 	require.True(t, ok)
 	require.Equal(t, "Two", s)
 	dd.Defval = 1
 	dd.Value = 0
-	dd.Class.Reset(dd)
+	dd.Widget.(kit.Resetter).Reset()
 	require.InDelta(t, 1, dd.Value, 0)
 }
 
 func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	ctx, root := pickerRig(t)
-	e := NewEnum()
+	e := NewEnum().BaseWidget()
 	e.Items.V = []string{"Low", "Mid", "High"}
 	root.Add(e)
 	ctx.Layout()
 	e.X, e.Y, e.W, e.H = 10, 10, 90, kit.Unit()
 
-	w, h := e.Class.Measure(testRD, e)
+	w, h := e.Widget.(kit.Measurer).Measure(testRD)
 	expected := 0
 	for i := range e.Items.V {
 		expected += pickerEnumSegW(testRD, e, i)
@@ -132,21 +154,21 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	require.Equal(t, 100, s2.Xmax)
 
 	// press the third segment
-	require.Equal(t, 1, e.Class.Press(e, &kit.InputEvent{X: s2.Xmin + 2, Y: 12}))
+	require.Equal(t, 1, e.Widget.(kit.Presser).Press(&kit.InputEvent{X: s2.Xmin + 2, Y: 12}))
 	require.InDelta(t, 2, e.Value, 0)
 	// press outside: no change
-	e.Class.Press(e, &kit.InputEvent{X: 5, Y: 12})
+	e.Widget.(kit.Presser).Press(&kit.InputEvent{X: 5, Y: 12})
 	require.InDelta(t, 2, e.Value, 0)
 
 	// hover marks the segment hot and redraws
-	require.Equal(t, 1, e.Class.Move(e, &kit.InputEvent{X: s1.Xmin + 2, Y: 12}))
+	require.Equal(t, 1, e.Widget.(kit.Mover).PointerMove(&kit.InputEvent{X: s1.Xmin + 2, Y: 12}))
 	require.Equal(t, 1, e.Hot)
-	require.Zero(t, e.Class.Move(e, &kit.InputEvent{X: s1.Xmin + 2, Y: 12}))
-	require.Equal(t, 1, e.Class.Leave(e))
+	require.Zero(t, e.Widget.(kit.Mover).PointerMove(&kit.InputEvent{X: s1.Xmin + 2, Y: 12}))
+	require.Equal(t, 1, e.Widget.(kit.Leaver).Leave())
 	require.Equal(t, -1, e.Hot)
 
 	// vertical layout stacks under the label
-	ev := NewEnum()
+	ev := NewEnum().BaseWidget()
 	ev.Flags |= kit.NFVertical
 	ev.Label = "Mode"
 	ev.Items.V = []string{"A", "B"}
@@ -157,7 +179,7 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 
 func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	ctx, root := pickerRig(t)
-	p := NewPopover()
+	p := NewPopover().BaseWidget()
 	p.Text = "Options"
 	require.Len(t, p.Kids, 1, "init adds the body column")
 	body := p.Kids[0]
@@ -168,14 +190,14 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	require.Equal(t, kit.Unit(), h)
 	require.GreaterOrEqual(t, w, 2*kit.Unit())
 
-	require.Equal(t, 1, p.Class.Press(p, &kit.InputEvent{}))
+	require.Equal(t, 1, p.Widget.(kit.Presser).Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	pop := ctx.Popup(0)
-	require.Equal(t, "popover_panel", pop.Class.Name)
-	require.True(t, pop.Class.Has(kit.CapBorrowedBody))
+	require.Equal(t, "popover_panel", pop.Meta.Name)
+	require.True(t, pop.Meta.Has(kit.CapBorrowedBody))
 	require.Same(t, p, ctx.PopupOwner(0))
 	require.Same(t, pop, body.Parent, "the body moves into the panel")
-	require.Zero(t, pop.Class.Flags&kit.ClsPopup^kit.ClsPopup)
+	require.Zero(t, pop.Meta.Flags&kit.ClsPopup^kit.ClsPopup)
 
 	// the panel measures around the body with its padding
 	pw, _ := kit.Natural(pop, testRD)
@@ -183,17 +205,17 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 
 	// the panel's hit test finds the body, else itself
 	kit.Arrange(pop, 0, 0, pw, kit.Unit()+2*popoverPad(), testRD)
-	require.NotNil(t, pop.Class.Hit(pop, 2, 2))
+	require.NotNil(t, pop.Widget.(kit.HitTester).Hit(2, 2))
 
 	// a second press closes it and returns the body to its owner
-	require.Equal(t, 1, p.Class.Press(p, &kit.InputEvent{}))
+	require.Equal(t, 1, p.Widget.(kit.Presser).Press(&kit.InputEvent{}))
 	require.Zero(t, ctx.PopupCount())
 	require.Same(t, p, body.Parent)
 
 	// the popover draws its text over a menubut backdrop
 	r := drawRig(160, 40)
 	p.X, p.Y, p.W, p.H = 10, 5, 90, kit.Unit()
-	p.Class.DrawTree(testRD, p)
+	p.Widget.(kit.TreeDrawer).DrawTree(testRD)
 	ink := 0
 	for y := p.Y; y < p.Y+p.H; y++ {
 		for x := p.X; x < p.X+p.W/2; x++ {
@@ -207,7 +229,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 
 func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := NewMenubutton()
+	mb := NewMenubutton().BaseWidget()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
@@ -221,7 +243,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	d := pickerMenubuttonOf(mb)
 	require.Equal(t, "Open", d.items[0].Text, "items are copied")
 
-	require.Equal(t, 1, mb.Class.Press(mb, &kit.InputEvent{}))
+	require.Equal(t, 1, mb.Widget.(kit.Presser).Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
 	require.Same(t, mb, ctx.PopupOwner(0))
@@ -236,7 +258,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	// the plain draw shows the centered label
 	r := drawRig(120, 40)
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, kit.Unit()
-	mb.Class.Draw(testRD, mb)
+	mb.Widget.(kit.Drawer).Draw(testRD)
 	ink := 0
 	for y := mb.Y; y < mb.Y+mb.H; y++ {
 		for x := mb.X; x < mb.X+mb.W; x++ {
@@ -252,16 +274,16 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	// hover paints the pulldown's selected inner color
 	ctx.Hover = mb
 	r = drawRig(120, 40)
-	mb.Class.Draw(testRD, mb)
+	mb.Widget.(kit.Drawer).Draw(testRD)
 	hover := pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
 
 func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx, root := pickerRig(t)
-	bar := NewMenubar()
+	bar := NewMenubar().BaseWidget()
 	root.Add(bar)
-	a, b := NewMenubutton(), NewMenubutton()
+	a, b := NewMenubutton().BaseWidget(), NewMenubutton().BaseWidget()
 	a.Text, b.Text = "File", "Edit"
 	bar.Add(a)
 	bar.Add(b)
@@ -270,27 +292,27 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx.Layout()
 
 	// an open menu owned by the first button
-	pop := kit.NewNode(&kit.Class{Flags: kit.ClsPopup})
+	pop := kit.InitBase(&popupFixture{})
 	ctx.OpenPopup(pop, a, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
-	require.Equal(t, 1, b.Class.Move(b, &kit.InputEvent{}), "hovering switches the menu")
+	require.Equal(t, 1, b.Widget.(kit.Mover).PointerMove(&kit.InputEvent{}), "hovering switches the menu")
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, b, ctx.PopupOwner(0))
 	require.Equal(t, "B", MenuRowText(ctx.Popup(0), 0))
 
 	// with no menu open it does nothing
 	ctx.ClosePopups()
-	require.Zero(t, b.Class.Move(b, &kit.InputEvent{}))
+	require.Zero(t, b.Widget.(kit.Mover).PointerMove(&kit.InputEvent{}))
 }
 
 func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	ctx, root := pickerRig(t)
-	bar := NewMenubar()
+	bar := NewMenubar().BaseWidget()
 	root.Add(bar)
-	file, edit := NewMenubutton(), NewMenubutton()
+	file, edit := NewMenubutton().BaseWidget(), NewMenubutton().BaseWidget()
 	file.Text, edit.Text = "File", "Edit"
-	right := controls.NewButton()
+	right := controls.NewButton().BaseWidget()
 	right.Text = "Go"
 	bar.Add(file)
 	bar.Add(edit)
@@ -312,13 +334,13 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	require.Equal(t, p, file.Y)
 
 	r := drawRig(300, 30)
-	bar.Class.Draw(testRD, bar)
+	bar.Widget.(kit.Drawer).Draw(testRD)
 	px := pixel(r, bar.W/2, bar.H/2)
 	require.Equal(t, kit.RGBA(kit.ActiveTheme().HeaderBg), kit.RGBA([4]uint8{uint8(px >> 16), uint8(px >> 8), uint8(px), 255}))
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
-	en := NewEnum()
+	en := NewEnum().BaseWidget()
 	en.Items.V = []string{"One", "Two", "Three"}
 	en.Flags |= kit.NFVertical
 	en.Value = 2
@@ -326,18 +348,18 @@ func TestEnumVerticalMeasureAndPress(t *testing.T) {
 	require.Equal(t, 3*kit.Unit(), h)
 	// a vertical press picks by y
 	en.X, en.Y, en.W, en.H = 0, 0, w, h
-	require.Equal(t, 1, en.Class.Press(en, &kit.InputEvent{Y: kit.Unit() + 2}))
+	require.Equal(t, 1, en.Widget.(kit.Presser).Press(&kit.InputEvent{Y: kit.Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
 }
 
 func TestMenubuttonKeyOpens(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := NewMenubutton()
+	mb := NewMenubutton().BaseWidget()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
 	SetMenubuttonItems(mb, []kit.MenuItem{{Text: "Open"}, {Text: "Quit"}})
-	require.Equal(t, 1, mb.Class.Key(mb, &kit.InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, mb.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, mb, ctx.PopupOwner(0))
 	require.Equal(t, 2, MenuRowCount(ctx.Popup(0)))
@@ -348,19 +370,19 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 	ctx, root := pickerRig(t)
 	ctx.WinW, ctx.WinH = 200, 120
 	_ = root
-	pop := NewPopover()
+	pop := NewPopover().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
-	body := kit.NewColumn()
+	body := kit.NewColumn().BaseWidget()
 	body.Add(kit.NewLabel())
 	pop.Add(body)
 	root.Add(pop)
 	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &kit.InputEvent{Inside: true}))
+	require.Equal(t, 1, pop.Widget.(kit.Presser).Press(&kit.InputEvent{Inside: true}))
 	require.Equal(t, 1, ctx.PopupCount())
 	// the panel paints the menu background (its placement is the deferred part)
 	pp := ctx.Popups[0]
 	pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
-	pp.Class.Draw(testRD, pp)
+	pp.Widget.(kit.Drawer).Draw(testRD)
 	bg := kit.RGBA(kit.ActiveTheme().MenuBack.Inner)
 	px := pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 	require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
@@ -369,7 +391,7 @@ func TestPopoverPanelDrawsMenuBack(t *testing.T) {
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -378,7 +400,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 
 func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	ctx, root := a11yRig()
-	enum := NewEnum()
+	enum := NewEnum().BaseWidget()
 	enum.Items.V = []string{"Low", "Mid", "High"}
 	enum.Value = 1
 	enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
@@ -417,16 +439,16 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 
 func TestPopoverBodySurvivesClose(t *testing.T) {
 	ctx, root := pickerRig(t)
-	pop := NewPopover()
+	pop := NewPopover().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
-	body := kit.NewColumn()
-	keep := kit.NewLabel()
+	body := kit.NewColumn().BaseWidget()
+	keep := kit.NewLabel().BaseWidget()
 	keep.Text = "survives"
 	body.Add(keep)
 	pop.Add(body)
 	root.Add(pop)
 	ctx.Layout()
-	require.Equal(t, 1, pop.Class.Press(pop, &kit.InputEvent{Inside: true}))
+	require.Equal(t, 1, pop.Widget.(kit.Presser).Press(&kit.InputEvent{Inside: true}))
 	require.Equal(t, 1, ctx.PopupCount())
 
 	ctx.ClosePopups()

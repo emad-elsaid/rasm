@@ -1,85 +1,68 @@
 # Widgets
 
-Every constructor takes an option struct. The zero value means "the kit's
-defaults", so you only set what you need. Optional numbers use a pointer:
-`new(12)` for an int or `new(0.0)` for a float. Nil keeps the kit default; a pointer also makes `0` a valid value.
+Constructors take zero or one option struct. Zero values keep the kit defaults.
+Optional numeric settings use pointers (for example `new(12)` or `new(0.0)`),
+so nil means “use the default” and zero remains an explicit value.
 
-::: example widgets
-:::
+## Text and actions
 
-## Text and labels
+- [Label](/components/label)
+- [Button](/components/button)
+- [IconButton](/components/icon-button)
 
-::: example labels
-:::
+## Boolean controls
 
-`Align` can be `ui.AlignLeft`, `ui.AlignCenter` or `ui.AlignRight`.
+- [Checkbox](/components/checkbox)
+- [Toggle](/components/toggle)
+- [Decorator](/components/decorator)
 
-## Buttons
+## Numeric controls
 
-::: example buttons
-:::
+- [NumberField](/components/number-field)
+- [NumberSlider](/components/number-slider)
+- [Int](/components/int)
+- [Num](/components/num)
 
-`OnClick` runs when the pointer is released over the button. `Flat` removes the
-emboss. `IconButton` takes a Blender icon name.
-
-## Booleans
-
-::: example booleans
-:::
-
-`Toggle` is a checkbox drawn as a toggle; `Decorator` draws a checkmark without
-a box. All three share `CheckOpts`.
-
-## Numbers
-
-::: example numbers
-:::
-
-`Int` starts an integer field; `NumberField` and `NumberSlider` are floats.
-`Precision`, `Step`, `Suffix` and `Default` are available on all three.
+At the node level, numeric values use `float64`: `SetValue` clamps, relayouts,
+and notifies on change; `SetValueSilent` updates without notifying;
+`SetValueInitial` initializes the value and default.
 
 ## Text input
 
-::: example text
-:::
-
-`TextOpts.Live` reports every keystroke instead of only on submit, when the
-widget supports it.
+- [TextField](/components/text-field)
+- [TextArea](/components/text-area)
+- [SearchField](/components/search-field)
+- [HotkeyField](/components/hotkey-field)
 
 ## Choices
 
-::: example choices
-:::
-
-`Dropdown` opens a menu; `EnumRow` is an inline row of buttons. `Icons` is
-parallel to `Items`. `IconOnly` hides the text.
+- [Dropdown](/components/dropdown)
+- [EnumRow](/components/enum-row)
 
 ## Colors
 
-::: example colors
-:::
+- [ColorSwatch](/components/color-swatch)
+- [ColorPicker](/components/color-picker)
 
-`Color` is `[4]float32` in `0..1`. `Color3(r, g, b)` builds an opaque color.
-`NoAlpha` hides the alpha controls.
+`Color` is `[4]float32` in 0..1. `ui.Color3(r, g, b)` builds an opaque color.
 
-## Feedback and decoration
+## Feedback
 
-::: example feedback
-:::
+- [Progress](/components/progress)
+- [Meter](/components/meter)
+- [Scrollbar](/components/scrollbar)
 
-`Meter` colors a value against low/high/optimum thresholds. `Scrollbar` and
-`Separator` are the other feedback nodes shown. `Canvas` is an empty drawing
-node for custom rendering.
+`Separator` provides vertical space and can draw a line. `Canvas` is an empty
+drawing node for custom rendering.
 
 ## Icons
 
-Icons are Blender icon names:
+Icons use Blender icon names. Look up names with `kit.IconsLookup(name)` or
+enumerate them with `kit.IconListCount` / `kit.IconListName`. Unknown names
+render as a blank icon.
 
 ::: example icons
 :::
-
-Look up names with `kit.IconsLookup(name)` or enumerate them with
-`kit.IconListCount` / `kit.IconListName`. Unknown names render as a blank icon.
 
 ## Next
 

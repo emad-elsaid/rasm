@@ -143,12 +143,12 @@ func (ctx *Context) touchPresses(n *Node, x int) bool {
 	if n == nil || !n.Enabled() {
 		return false
 	}
-	if customOf(n) != nil || n.Class.Has(CapCanvas) {
+	if customOf(n) != nil || n.Has(CapCanvas) {
 		// a page or an embedded UI scrolls, unless it asked; the strip at
 		// its right edge is its scrollbar
 		return customTouchMode(n) == TouchModePointer || x >= n.X+n.W-Unit()
 	}
-	return n.Class.Flags&ClsDrags != 0
+	return n.Meta.Flags&ClsDrags != 0
 }
 
 // touchBeginLead is begin_lead: a first finger.

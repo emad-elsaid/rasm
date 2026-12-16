@@ -16,10 +16,10 @@ func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 	r := gpu.NewRaster(300, 200)
 	testRD.BeginFrame(r, 300, 200)
 	testRD.ClipReset(300, 200)
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := NewTextarea()
+	n := NewTextarea().BaseWidget()
 	TextareaSetText(n, text)
 	root.Add(n)
 	ctx.Configure(300, 200)
@@ -46,7 +46,7 @@ func TestImeTextareaComposition(t *testing.T) {
 	require.True(t, tData.ime.CandValid)
 	require.True(t, tData.ime.CaretValid)
 	require.GreaterOrEqual(t, tData.ime.CaretX, n.X)
-	require.Equal(t, taLineH(), tData.ime.CaretH)
+	require.Equal(t, taLineH(n), tData.ime.CaretH)
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
 		Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,

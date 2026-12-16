@@ -1,18 +1,15 @@
-// The kit package: is Blender's UI engine: the node tree, the class
-// vtables, the property model, and the context. Faithful port of the
-// node core of upstream kit/intern/kit_core.c and the structs of
-// kit_intern.h. Drawing, layout passes and input classes arrive with
-// their files; the foundation here carries the tree and the data.
-//
+// Widget tree and common properties from kit/intern/kit_core.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/anim"
+	"cmp"
+	"math"
+	"reflect"
 	"sync/atomic"
 
-	"math"
+	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
 // Version reports the library version (BUI_KIT_VERSION), matching the
@@ -158,11 +155,13 @@ type Strs struct {
 	V []string
 }
 
-// Node is one widget (BKNode). The C's dozens of fields carry in two
-// groups: the tree and value data every class reads, and the scratch
-// specific classes add. Ext is the class-specific data (the C's ext).
-type Node struct {
-	Class  *Class
+// Node is the tree's view of an embedded Base.
+type Node = Base
+
+// Base holds shared widget state. Do not copy it after initialization.
+type Base struct {
+	Widget Widget // owning instance, set by InitBase
+	Meta   Metadata
 	Parent *Node
 	Kids   []*Node
 
@@ -201,11 +200,8 @@ type Node struct {
 	Precision                               int
 	Color                                   [4]float32
 	Items                                   Strs
-	ItemIconsS                              Strs
 	Shortcuts                               Strs
-	ItemIcons                               []int
 	Spacing, Padding, Columns, Rows         int
-	Tile                                    float32
 	HeightUnits                             float32
 	Split                                   float32
 	Hot, Scroll, Current                    int
@@ -214,23 +210,14 @@ type Node struct {
 	FontScale                               float32
 	TextColor                               [4]uint8
 	FieldBg                                 [4]uint8
-	SelMode                                 int
-	Marks                                   []byte
 	Mask                                    rune
 	ViewSeen                                [4]float32
 
 	// interaction scratch
-	DragStart   float64
 	Linked      []*Node
 	LinkedStart []float64
 	Edit        *TextEdit
-	RenameRow   int
 	DragMode    int
-	DragX0      float64
-	DragOrig    float64
-	DragF0      float32
-	WheelRem    float32
-	DragMods    int
 
 	Geom       *Geom // geometry manager info
 	Anim       float32
@@ -238,7 +225,6 @@ type Node struct {
 	ImageFit   int
 	ImageFrame int
 
-	Ext  any   // type-specific data
 	Body *Node // child node that holds a composite widget's content
 	Rgn  any   // region state (screen plugin)
 
@@ -261,7 +247,7 @@ func (n *Node) Visible() bool { return n.Flags&NFVisible != 0 }
 // Enabled is NODE_ENABLED.
 func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
 
-// Class flags (CLS_*).
+// Widget flags (CLS_*).
 const (
 	ClsInteractive = 1 << 0
 	ClsValue       = 1 << 1
@@ -272,33 +258,57 @@ const (
 	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
-// NewNode is bk_node_new_cls.
-func NewNode(cls *Class) *Node {
-	n := &Node{
-		Class:     cls,
-		A11yID:    NewA11yID(),
-		Flags:     NFVisible | NFEnabled | NFEmboss | NFArrange,
-		Weight:    1,
-		Corners:   CnrAll,
-		Precision: 3,
-		Step:      0.1,
-		Vmin:      0,
-		Vmax:      1,
-		Hot:       -1,
-		RenameRow: -1,
-		Spacing:   -1,
-		Rows:      5,
-		Split:     0.4,
+func (b *Base) BaseWidget() *Base { return b }
+
+// InitBase sets common defaults and binds the owner inside a widget constructor.
+func InitBase(w Widget) *Base {
+	n := baseOf(w)
+	if n == nil || n.Widget != nil {
+		return n
 	}
-	n.Color[3] = 1
-	if cls.Init != nil {
-		cls.Init(n)
+	n.Widget = w
+	if info, ok := w.(WidgetInfoProvider); ok {
+		n.Meta = info.WidgetInfo()
+	}
+	n.A11yID = NewA11yID()
+	n.Flags |= NFVisible | NFEnabled | NFEmboss | NFArrange
+	n.Weight = cmp.Or(n.Weight, 1)
+	n.Corners = cmp.Or(n.Corners, CnrAll)
+	n.Precision = cmp.Or(n.Precision, 3)
+	n.Step = cmp.Or(n.Step, 0.1)
+	n.Vmax = cmp.Or(n.Vmax, 1)
+	n.Hot = cmp.Or(n.Hot, -1)
+	n.Spacing = cmp.Or(n.Spacing, -1)
+	n.Rows = cmp.Or(n.Rows, 5)
+	n.Split = cmp.Or(n.Split, 0.4)
+	if n.Color == [4]float32{} {
+		n.Color[3] = 1
+	}
+	return n
+}
+
+// baseOf returns a widget's embedded base, including for a typed nil widget.
+func baseOf(w Widget) *Base {
+	if w == nil {
+		return nil
+	}
+	v := reflect.ValueOf(w)
+	if v.Kind() == reflect.Pointer && v.IsNil() {
+		return nil
+	}
+	return w.BaseWidget()
+}
+
+func constructedBase(w Widget) *Base {
+	n := baseOf(w)
+	if n == nil || n.Widget == nil {
+		return nil
 	}
 	return n
 }
 
 // Type is BK_node_type.
-func (n *Node) Type() string { return n.Class.Name }
+func (n *Node) Type() string { return n.Meta.Name }
 
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
@@ -329,12 +339,16 @@ func (n *Node) Ctx() *Context {
 }
 
 // Add appends a child (bk_node_add).
-func (parent *Node) Add(child *Node) bool { return parent.AddAt(child, -1) }
+func (parent *Node) Add(child Widget) bool { return parent.AddAt(child, -1) }
 
 // AddAt is BK_node_add: child joins at index (-1: the end), moving
 // from its current parent when it has one.
-func (parent *Node) AddAt(child *Node, index int) bool {
-	if parent == nil || child == nil || child == parent {
+func (parent *Node) AddAt(w Widget, index int) bool {
+	if parent == nil || parent.Widget == nil {
+		return false
+	}
+	child := constructedBase(w)
+	if child == nil || child == parent {
 		return false
 	}
 	for p := parent.Parent; p != nil; p = p.Parent {
@@ -342,7 +356,7 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 			return false // under itself: the tree would be a cycle
 		}
 	}
-	if parent.Class.CanAccept() && child.Parent != parent && !parent.Class.Accept(parent, child) {
+	if c, ok := parent.Widget.(ChildAcceptor); ok && child.Parent != parent && !c.Accept(child) {
 		return false
 	}
 	if child.Parent == parent {
@@ -366,7 +380,11 @@ func (parent *Node) AddAt(child *Node, index int) bool {
 }
 
 // Remove is BK_node_remove.
-func (parent *Node) Remove(child *Node) {
+func (parent *Node) Remove(w Widget) {
+	if parent == nil || w == nil {
+		return
+	}
+	child := w.BaseWidget()
 	if child == nil || child.Parent != parent {
 		return
 	}
@@ -377,7 +395,11 @@ func (parent *Node) Remove(child *Node) {
 
 // Move is BK_node_move: reorder inside one parent; the child never
 // leaves, so it keeps focus, a text edit and its context.
-func (parent *Node) Move(child *Node, index int) bool {
+func (parent *Node) Move(w Widget, index int) bool {
+	if w == nil {
+		return false
+	}
+	child := w.BaseWidget()
 	if parent == nil || child == nil || child.Parent != parent {
 		return false
 	}
@@ -426,8 +448,8 @@ func nodeDetach(child *Node) {
 	if p == nil {
 		return
 	}
-	if p.Class.CanDetach() {
-		p.Class.Detach(p, child)
+	if c, ok := p.Widget.(ChildDetacher); ok {
+		c.Detach(child)
 	}
 	if ctx := child.Ctx(); ctx != nil {
 		ctx.dropLift(child) // the dragging panel itself left
@@ -444,8 +466,8 @@ func nodeDetach(child *Node) {
 		}
 	}
 	child.Parent = nil
-	if p.Class.CanDetached() {
-		p.Class.Detached(p, child)
+	if c, ok := p.Widget.(DetachObserver); ok {
+		c.Detached(child)
 	}
 }
 
@@ -501,8 +523,8 @@ func (n *Node) Free() {
 			continue
 		}
 	}
-	if n.Class.CanFree() {
-		n.Class.Free(n)
+	if c, ok := n.Widget.(Finalizer); ok {
+		c.Destroy()
 	}
 }
 

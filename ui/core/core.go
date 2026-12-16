@@ -108,8 +108,8 @@ type StackOpts struct {
 }
 
 // NewStack builds one of the stack classes: column, row, split, box, grid.
-func NewStack(make func() *kit.Node, o StackOpts, children []*kit.Node) *kit.Node {
-	n := make()
+func NewStack[T kit.Widget](make func() T, o StackOpts, children []*kit.Node) *kit.Node {
+	n := make().BaseWidget()
 	o.Apply(n)
 	if o.Align {
 		n.SetAlign(true)

@@ -44,7 +44,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	if icon >= SVGBase && icon < SVGBase+icons.SVGCount() {
 		s := size
 		if s <= 0 {
-			s = float32(IconSize())
+			s = float32(rd.IconSize())
 		}
 		var c [4]float32
 		tint := icons.Tint(icon)
@@ -66,7 +66,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	}
 	s := size
 	if s <= 0 {
-		s = float32(IconSize())
+		s = float32(rd.IconSize())
 	}
 	var c [4]float32
 	if color != nil {
@@ -85,7 +85,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	s := size
 	if s <= 0 {
-		s = 0.18 * float32(Unit())
+		s = 0.18 * float32(rd.Unit())
 	}
 	a, b := s*0.5, s*0.7
 	p := [3][2]float32{}
@@ -131,8 +131,8 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 // ChevronDown is bk_chevron_down.
 func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	c := RGBA(col)
-	s := 0.16 * float32(Unit())
-	lw := max(1.2, 0.08*float32(Unit()))
+	s := 0.16 * float32(rd.Unit())
+	lw := max(1.2, 0.08*float32(rd.Unit()))
 	rd.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
 	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
 }
@@ -193,8 +193,8 @@ func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
 
 // -- text with icons --------------------------------------------------
 
-func textIconLeftCX(r Rect) float32 {
-	return float32(r.Xmin) + 0.2*float32(Unit()) + float32(IconSize())*0.5
+func textIconLeftCX(rd *Renderer, r Rect) float32 {
+	return float32(r.Xmin) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
 }
 
 // TextIcon is bk_text_icon: an icon and its label, or the text alone.
@@ -203,8 +203,8 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align i
 		rd.TextIn(r, s, color, align, false)
 		return
 	}
-	u := float32(Unit())
-	is := float32(IconSize())
+	u := float32(rd.Unit())
+	is := float32(rd.IconSize())
 	alpha := float32(1)
 	if !enabled {
 		alpha = 0.5
@@ -214,26 +214,26 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align i
 		return
 	}
 	tw := rd.TextWidth(s, false)
-	if maxw := float32(r.W()) - is - 2*float32(Pad()); tw > maxw {
+	if maxw := float32(r.W()) - is - 2*float32(rd.Pad()); tw > maxw {
 		tw = maxw
 	}
 	var ix float32
 	if align == AlignCenter {
 		ix = float32(r.Xmin) + (float32(r.W())-(is+0.25*u+tw))*0.5
 	} else {
-		ix = textIconLeftCX(r) - is*0.5
+		ix = textIconLeftCX(rd, r) - is*0.5
 	}
 	rd.Icon(icon, ix+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
 	tr := r
 	// The label follows the icon it belongs to.
-	tr.Xmin = int(ix+is+0.25*u) - Pad()
+	tr.Xmin = int(ix+is+0.25*u) - rd.Pad()
 	rd.TextIn(tr, s, color, AlignLeft, false)
 }
 
 // TextIconCX is bk_text_icon_cx.
 func TextIconCX(r Rect, label string) float32 {
 	if label != "" {
-		return textIconLeftCX(r)
+		return float32(r.Xmin) + 0.2*float32(Unit()) + float32(IconSize())*0.5
 	}
 	return float32(r.Xmin) + float32(r.W())*0.5
 }
@@ -241,7 +241,7 @@ func TextIconCX(r Rect, label string) float32 {
 // TextLabelX is bk_text_label_x.
 func TextLabelX(r Rect) int {
 	u := float32(Unit())
-	return int(textIconLeftCX(r)+float32(IconSize())*0.5+0.25*u) - Pad()
+	return int((float32(r.Xmin)+0.2*u+float32(IconSize())*0.5)+float32(IconSize())*0.5+0.25*u) - Pad()
 }
 
 // TextWidthN is BK_text_width with an explicit length (bytes).

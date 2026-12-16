@@ -316,7 +316,7 @@ func liveHost(t *testing.T) {
 func TestWaylandWindowLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	win, err := NewWindow("bui-go wayland test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -421,8 +421,8 @@ func waitFrames(t *testing.T, win *Window, n int) {
 func TestWaylandPresentDamageLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
-	child := controls.NewButton()
+	root := kit.NewColumn().BaseWidget()
+	child := controls.NewButton().BaseWidget()
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
@@ -484,8 +484,8 @@ func rasterBytes(r *gpu.Raster) []byte {
 func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
-	child := controls.NewButton()
+	root := kit.NewColumn().BaseWidget()
+	child := controls.NewButton().BaseWidget()
 	child.Text = "A"
 	root.Add(child)
 	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)

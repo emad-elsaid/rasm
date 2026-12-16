@@ -11,7 +11,7 @@ import (
 )
 
 func labelNode(text string) *Node {
-	n := NewLabel()
+	n := NewLabel().BaseWidget()
 	n.Text = text
 	return n
 }
@@ -22,11 +22,11 @@ func TestIsHorizontalStack(t *testing.T) {
 		mk   func() *Node
 		want bool
 	}{
-		{"row", NewRow, true},
-		{"split", NewSplit, true},
-		{"column", NewColumn, false},
-		{"grid", NewGrid, false},
-		{"frame", NewFrame, false},
+		{"row", func() *Node { return NewRow().BaseWidget() }, true},
+		{"split", func() *Node { return NewSplit().BaseWidget() }, true},
+		{"column", func() *Node { return NewColumn().BaseWidget() }, false},
+		{"grid", func() *Node { return NewGrid().BaseWidget() }, false},
+		{"frame", func() *Node { return NewFrame().BaseWidget() }, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -37,7 +37,7 @@ func TestIsHorizontalStack(t *testing.T) {
 }
 
 func TestColumnLayout(t *testing.T) {
-	col := NewColumn()
+	col := NewColumn().BaseWidget()
 	a, b := labelNode("AAAA"), labelNode("BB")
 	col.Add(a)
 	col.Add(b)
@@ -68,7 +68,7 @@ func TestColumnLayout(t *testing.T) {
 }
 
 func TestRowLayoutWeights(t *testing.T) {
-	row := NewRow()
+	row := NewRow().BaseWidget()
 	a, b := labelNode("A"), labelNode("B")
 	SetPropNum(a, "weight", 3)
 	SetPropNum(b, "weight", 1)
@@ -85,8 +85,8 @@ func TestRowLayoutWeights(t *testing.T) {
 }
 
 func TestFillSharesSpareHeight(t *testing.T) {
-	col := NewColumn()
-	filler := NewColumn()
+	col := NewColumn().BaseWidget()
+	filler := NewColumn().BaseWidget()
 	SetPropNum(filler, "fill", 1)
 	plain := labelNode("plain")
 	col.Add(filler)
@@ -103,7 +103,7 @@ func TestFillSharesSpareHeight(t *testing.T) {
 }
 
 func TestGridArrange(t *testing.T) {
-	g := NewGrid() // init sets columns 2
+	g := NewGrid().BaseWidget() // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 	a, b, c := labelNode("a"), labelNode("b"), labelNode("c")
 	g.Add(a)
@@ -130,7 +130,7 @@ func TestEpochRemeasure(t *testing.T) {
 
 func TestDamageMovedTracksShown(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	testFrame(r)
 	testRD.ClipReset(400, 300)
@@ -218,7 +218,7 @@ func TestKitRenderSmoke(t *testing.T) {
 	testFrame(r)
 	testRD.ClipReset(300, 200)
 
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	SetPropNum(root, "padding", 8)
 	t1 := labelNode("Hello kit")
 	t2 := labelNode("from pure Go")
@@ -243,7 +243,7 @@ func TestBoxDraws(t *testing.T) {
 	r := gpu.NewRaster(100, 60)
 	testFrame(r)
 	testRD.ClipReset(100, 60)
-	box := NewBox()
+	box := NewBox().BaseWidget()
 	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 	DrawTree(box, testRD)
 	lit := 0
@@ -313,7 +313,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
 	testFrame(r)
 	testRD.ClipReset(40, 20)
-	sep := NewSeparator()
+	sep := NewSeparator().BaseWidget()
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	DrawTree(sep, testRD)
 	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
@@ -324,7 +324,7 @@ func TestSeparatorLineFlag(t *testing.T) {
 
 func TestThemeSwitchArrangesEverything(t *testing.T) {
 	r := gpu.NewRaster(200, 100)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	SetPropNum(root, "padding", 4)
 	lbl := labelNode("hi")
 	root.Add(lbl)
@@ -338,6 +338,46 @@ func TestThemeSwitchArrangesEverything(t *testing.T) {
 	ctx.Layout() // re-arranges at the new epoch even when rects match
 	require.Equal(t, placed, lbl.X)
 	require.NoError(t, SetTheme("dark"))
+}
+
+type layoutRendererProbe struct {
+	Base
+	measured, arranged *Renderer
+}
+
+func newLayoutRendererProbe() *layoutRendererProbe {
+	w := &layoutRendererProbe{}
+	InitBase(w)
+	return w
+}
+
+func (*layoutRendererProbe) WidgetInfo() Metadata { return Metadata{Name: "layout renderer probe"} }
+func (w *layoutRendererProbe) Measure(rd *Renderer) (int, int) {
+	w.measured = rd
+	return 20, 10
+}
+func (w *layoutRendererProbe) Arrange(rd *Renderer) { w.arranged = rd }
+
+func TestLayoutUsesActiveFrameRenderer(t *testing.T) {
+	for _, render := range []bool{false, true} {
+		t.Run(map[bool]string{false: "standalone", true: "render"}[render], func(t *testing.T) {
+			probe := newLayoutRendererProbe()
+			ctx := NewContext(probe)
+			t.Cleanup(ctx.Free)
+			ctx.WinW, ctx.WinH = 100, 50
+
+			if render {
+				r := gpu.NewRaster(100, 50)
+				ctx.Render(r, 100, 50, true)
+				require.NotSame(t, ctx.RD, probe.measured)
+				require.Same(t, probe.measured, probe.arranged)
+			} else {
+				ctx.Layout()
+				require.Same(t, ctx.RD, probe.measured)
+				require.Same(t, probe.measured, probe.arranged)
+			}
+		})
+	}
 }
 
 func pxAt(r *gpu.Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }

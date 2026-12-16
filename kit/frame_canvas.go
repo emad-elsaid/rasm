@@ -86,10 +86,16 @@ type canvasData struct {
 	hitItems   bool
 }
 
-func canvasInit(n *Node) { n.Ext = &canvasData{} }
-func canvasFree(n *Node) { n.Ext = nil }
+type Canvas struct {
+	Base
+	data canvasData
+}
 
-func canvasOf(n *Node) *canvasData { return n.Ext.(*canvasData) }
+func (*Canvas) WidgetInfo() Metadata { return Metadata{Name: "canvas", Caps: CapCanvas} }
+
+func (w *Canvas) Destroy() { w.data = canvasData{} }
+
+func canvasOf(n *Node) *canvasData { return &n.Widget.(*Canvas).data }
 
 // canvasFind is canvas_find: the item's position, -1 when absent.
 func canvasFind(d *canvasData, id int) int {
@@ -297,7 +303,7 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 }
 
 func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
-	if !SameClass(n, canvasClass) {
+	if !Is[*Canvas](n) {
 		return
 	}
 	d := canvasOf(n)
@@ -356,7 +362,7 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 // CanvasPutItem is BK_canvas_put_item: overwrite at index (index == count
 // appends), then truncate.
 func CanvasPutItem(n *Node, index int, item *CanvasItem) {
-	if !SameClass(n, canvasClass) {
+	if !Is[*Canvas](n) {
 		return
 	}
 	d := canvasOf(n)
@@ -378,7 +384,7 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 
 // CanvasTruncate is BK_canvas_truncate.
 func CanvasTruncate(n *Node, count int) {
-	if !SameClass(n, canvasClass) {
+	if !Is[*Canvas](n) {
 		return
 	}
 	d := canvasOf(n)
@@ -450,7 +456,9 @@ func CanvasRaise(n *Node, id int, toTop bool) {
 // CanvasCount is BK_canvas_count.
 func CanvasCount(n *Node) int { return len(canvasOf(n).items) }
 
-func (rd *Renderer) canvasMeasure(n *Node) (int, int) { return 10 * Unit(), 5 * Unit() }
+func (w *Canvas) Measure(rd *Renderer) (int, int) {
+	return 10 * rd.Unit(), 5 * rd.Unit()
+}
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
 	width float32, closed bool) {
@@ -626,7 +634,8 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 	}
 }
 
-func (rd *Renderer) canvasDraw(n *Node) {
+func (w *Canvas) Draw(rd *Renderer) {
+	n := w.BaseWidget()
 	if n.Flags&NFHasBG != 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
@@ -663,9 +672,10 @@ func (rd *Renderer) canvasDraw(n *Node) {
 	rd.ClipPop()
 }
 
-// canvasArrange places place-managed children at canvas coordinates,
+// Arrange places place-managed children at canvas coordinates,
 // scrolled with the items.
-func (rd *Renderer) canvasArrange(n *Node) {
+func (w *Canvas) Arrange(rd *Renderer) {
+	n := w.BaseWidget()
 	for _, c := range n.Kids {
 		if geomManaged(c, GeomPlace) {
 			rd.doPlace(c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
@@ -704,19 +714,17 @@ func canvasHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func canvasSetNum(n *Node, key string, v float64) bool {
+func (w *Canvas) SetNum(key string, v float64) bool {
 	if key == "hititems" {
-		canvasOf(n).hitItems = v != 0
+		canvasOf(w.BaseWidget()).hitItems = v != 0
 		return true
 	}
 	return false
 }
 
-var canvasClass = &Class{
-	Name: "canvas", Caps: CapCanvas, Init: canvasInit, Free: canvasFree, SetNum: canvasSetNum,
-	Measure: (*Renderer).canvasMeasure, Arrange: (*Renderer).canvasArrange,
-	Draw: (*Renderer).canvasDraw, DrawTree: (*Renderer).frameDrawTree, Hit: canvasHit,
-}
+func (w *Canvas) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.frameDrawTree(n) }
+
+func (w *Canvas) Hit(x, y int) *Node { n := w.BaseWidget(); return canvasHit(n, x, y) }
 
 // CanvasSetHitItems makes each canvas item pickable.
 func CanvasSetHitItems(n *Node, on bool) { SetPropNum(n, "hititems", Btof(on)) }

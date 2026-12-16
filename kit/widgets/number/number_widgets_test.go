@@ -26,10 +26,34 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func TestNumberSetters(t *testing.T) {
+	w := NewNumber()
+	w.SetRange(-4, 12)
+	w.SetStep(0.25)
+	w.SetPrecision(5)
+
+	require.Equal(t, -4.0, w.Vmin)
+	require.Equal(t, 12.0, w.Vmax)
+	require.Equal(t, 0.25, w.Step)
+	require.Equal(t, 5, w.Precision)
+	require.NotZero(t, w.Flags&kit.NFHasMin)
+	require.NotZero(t, w.Flags&kit.NFHasMax)
+
+	slider := NewSlider()
+	slider.SetRange(2, 8)
+	require.Equal(t, 2.0, slider.Vmin)
+	require.Equal(t, 8.0, slider.Vmax)
+
+	var nilNumber *Number
+	nilNumber.SetRange(0, 1)
+	nilNumber.SetStep(1)
+	nilNumber.SetPrecision(0)
+}
+
 func numberRig(t *testing.T, typ string) (*kit.Context, *kit.Node) {
 	t.Helper()
 	drawRig(160, 40)
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 160, 40
 	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
@@ -40,7 +64,7 @@ func numberRig(t *testing.T, typ string) (*kit.Context, *kit.Node) {
 }
 
 func TestNumberText(t *testing.T) {
-	num := NewNumber()
+	num := NewNumber().BaseWidget()
 	num.Value = 1.25
 	require.Equal(t, "1.250", numberText(num))
 
@@ -50,24 +74,24 @@ func TestNumberText(t *testing.T) {
 	num.Suffix = " px"
 	require.Equal(t, "3 px", numberText(num), "integers keep the suffix")
 
-	unit := NewNumber()
+	unit := NewNumber().BaseWidget()
 	unit.Value = 1.25
 	unit.Suffix = " m"
 	require.Equal(t, "1.25 m", numberText(unit), "trailing zeros stripped")
 
-	deg := NewNumber()
+	deg := NewNumber().BaseWidget()
 	deg.Value = 90
 	deg.Suffix = "°"
 	require.Equal(t, "90°", numberText(deg))
 
-	disp := NewNumber()
+	disp := NewNumber().BaseWidget()
 	disp.Value = 1.25
 	require.Equal(t, "1.250", NumberDisplay(disp), "number fields display their text")
-	require.Equal(t, "", NumberDisplay(kit.NewLabel()))
+	require.Equal(t, "", NumberDisplay(kit.NewLabel().BaseWidget()))
 }
 
 func TestNumberFromText(t *testing.T) {
-	n := NewNumber()
+	n := NewNumber().BaseWidget()
 	n.Suffix = " m"
 	require.True(t, numberFromText(n, "2.5 m"), "the suffix comes off")
 	require.InDelta(t, 2.5, n.Value, 1e-12)
@@ -82,36 +106,36 @@ func TestNumberFromText(t *testing.T) {
 	require.False(t, numberFromText(n, "1/0"), "a division by zero is no number")
 	require.Equal(t, before, n.Value)
 
-	i := NewNumber()
+	i := NewNumber().BaseWidget()
 	i.Flags |= kit.NFInteger
 	require.True(t, numberFromText(i, "7"))
 	require.InDelta(t, 7.0, i.Value, 0)
 }
 
 func TestNumberSnap(t *testing.T) {
-	integer := NewNumber()
+	integer := NewNumber().BaseWidget()
 	integer.Flags |= kit.NFInteger
 	integer.Vmin, integer.Vmax = -100, 100
 	require.InDelta(t, 20.0, Snap(integer, 27, kit.Ctrl), 1e-12)
 	require.InDelta(t, 0.0, Snap(integer, 27, kit.Ctrl|kit.Shift), 1e-12)
 
-	float := NewNumber()
+	float := NewNumber().BaseWidget()
 	float.Vmin, float.Vmax = 0, 1
 	require.InDelta(t, 0.4, Snap(float, 0.37, kit.Ctrl), 1e-12)
 	require.InDelta(t, 0.37, Snap(float, 0.37, kit.Ctrl|kit.Shift), 1e-12)
 	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
 	require.InDelta(t, 1.04, Snap(float, 1.04, kit.Ctrl), 1e-12, "a limit never snaps")
 
-	wide := NewNumber()
+	wide := NewNumber().BaseWidget()
 	wide.Vmin, wide.Vmax = 0, 100
 	require.InDelta(t, 37.0, Snap(wide, 37.4, kit.Ctrl), 1e-12, "unbounded floats snap as 20 wide")
 
-	deg := NewNumber()
+	deg := NewNumber().BaseWidget()
 	deg.Vmin, deg.Vmax = 0, 360
 	deg.Suffix = "°"
 	require.InDelta(t, 40.0, Snap(deg, 37.4, kit.Ctrl), 1e-12, "degrees keep their range")
 
-	slider := NewSlider()
+	slider := NewSlider().BaseWidget()
 	require.InDelta(t, 0.4, Snap(slider, 0.374, kit.Ctrl), 1e-12)
 	require.InDelta(t, 0.37, Snap(slider, 0.374, kit.Ctrl|kit.Shift), 1e-12)
 	slider.Vmin, slider.Vmax = 0, 100
@@ -122,27 +146,29 @@ func TestNumberSnap(t *testing.T) {
 }
 
 func TestNumberDragPastLimits(t *testing.T) {
-	intNode := NewNumber()
+	intNode := NewNumber().BaseWidget()
 	intNode.Flags |= kit.NFInteger
 	intNode.Vmin, intNode.Vmax = 0, 10
-	intNode.DragStart, intNode.DragX0 = 5, 100
+	intWidget := intNode.Widget.(*Number)
+	intWidget.DragStart, intWidget.DragX0 = 5, 100
 	require.InDelta(t, 10.0, numberDragValue(intNode, 200, 0), 1e-12)
-	require.InDelta(t, 116.0, intNode.DragX0, 1e-12, "the start point moved past the limit")
+	require.InDelta(t, 116.0, intWidget.DragX0, 1e-12, "the start point moved past the limit")
 	require.InDelta(t, 9.0, numberDragValue(intNode, 190, 0), 1e-12, "dragging back responds at once")
 
-	float := NewNumber()
+	float := NewNumber().BaseWidget()
 	float.Vmin, float.Vmax = 0, 1
 	float.Step = 0.01
-	float.DragStart, float.DragX0 = 0.9, 100
+	floatWidget := float.Widget.(*Number)
+	floatWidget.DragStart, floatWidget.DragX0 = 0.9, 100
 	require.InDelta(t, 1.0, numberDragValue(float, 120, 0), 1e-12)
-	require.InDelta(t, 110.0, float.DragX0, 1e-9)
+	require.InDelta(t, 110.0, floatWidget.DragX0, 1e-9)
 	require.InDelta(t, 0.99, numberDragValue(float, 119, 0), 1e-9)
 }
 
 func TestNumberCtrlClickBeginsEdit(t *testing.T) {
 	ctx, n := numberRig(t, "number")
 	n.SetValue(3.5)
-	require.Equal(t, 1, n.Class.Press(n, &kit.InputEvent{Mods: kit.Ctrl}))
+	require.Equal(t, 1, n.Widget.(kit.Presser).Press(&kit.InputEvent{Mods: kit.Ctrl}))
 	require.NotNil(t, n.Edit)
 	require.Equal(t, -1, n.DragMode)
 	require.Equal(t, n, ctx.Focus)
@@ -154,41 +180,41 @@ func TestNumberCtrlClickBeginsEdit(t *testing.T) {
 func TestNumberTypeAndReturnConfirms(t *testing.T) {
 	_, n := numberRig(t, "number")
 	n.SetValue(3.5)
-	n.Class.Press(n, &kit.InputEvent{Mods: kit.Ctrl})
+	n.Widget.(kit.Presser).Press(&kit.InputEvent{Mods: kit.Ctrl})
 	require.NotNil(t, n.Edit)
 
-	n.Class.Key(n, &kit.InputEvent{Text: "2.5", Keysym: "2"})
+	n.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Text: "2.5", Keysym: "2"})
 	require.Equal(t, "2.5", n.Edit.Text)
 	require.InDelta(t, 3.5, n.Value, 1e-12, "typing does not touch the value yet")
 
-	require.Equal(t, 1, n.Class.Key(n, &kit.InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, n.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Return"}))
 	require.Nil(t, n.Edit)
 	require.InDelta(t, 2.5, n.Value, 1e-12)
 }
 
 func TestNumberCancelRestoresDragOrig(t *testing.T) {
 	ctx, n := numberRig(t, "number")
-	linked := NewNumber()
+	linked := NewNumber().BaseWidget()
 	n.Linked = []*kit.Node{linked}
 	n.LinkedStart = []float64{2}
-	n.DragOrig = 3
+	n.Widget.(*Number).DragOrig = 3
 	n.DragMode = 1
 	n.SetValue(7)
 	linked.SetValue(9)
 
-	n.Class.Cancel(n)
+	n.Widget.(kit.Canceler).Cancel()
 	require.InDelta(t, 3.0, n.Value, 1e-12)
 	require.InDelta(t, 2.0, linked.Value, 1e-12)
 	require.Equal(t, -1, n.DragMode)
 
 	// a multi-drag restores every collected field and drops the selection
-	other := NewNumber()
+	other := NewNumber().BaseWidget()
 	other.Flags |= kit.NFSelected
 	other.SetValue(9)
 	ctx.Multi = []*kit.Node{other}
 	ctx.MultiStart = []float64{4}
 	n.DragMode = 2
-	n.Class.Cancel(n)
+	n.Widget.(kit.Canceler).Cancel()
 	require.InDelta(t, 4.0, other.Value, 1e-12)
 	require.Zero(t, other.Flags&kit.NFSelected)
 	require.Empty(t, ctx.Multi)
@@ -212,39 +238,39 @@ func TestNumberCancelRestoresDragOrig(t *testing.T) {
 func TestNumberAndSliderDraw(t *testing.T) {
 	r := drawRig(140, 40)
 
-	num := NewNumber()
+	num := NewNumber().BaseWidget()
 	num.Value = 3.5
 	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
-	num.Class.Draw(testRD, num)
+	num.Widget.(kit.Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
 		"the number field's inner color")
 
-	sl := NewSlider()
+	sl := NewSlider().BaseWidget()
 	sl.Value = 0.5
 	sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
-	sl.Class.Draw(testRD, sl)
+	sl.Widget.(kit.Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+10, sl.Y+3), "the filled half")
 	require.Equal(t, uint32(0x00545454), pixel(r, sl.X+90, sl.Y+3), "the empty half")
 
 	// the widget clamps the factor: past the range draws a full bar
 	sl.Value = 2
-	sl.Class.Draw(testRD, sl)
+	sl.Widget.(kit.Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+90, sl.Y+3))
 	sl.Value = -1
-	sl.Class.Draw(testRD, sl)
+	sl.Widget.(kit.Drawer).Draw(testRD)
 	require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
 }
 
 func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
-	a := NewNumber()
-	b := NewNumber()
+	a := NewNumber().BaseWidget()
+	b := NewNumber().BaseWidget()
 	for _, n := range []*kit.Node{a, b} {
 		n.Vmin, n.Vmax = 0, 100
 	}
 	a.Value, b.Value = 10, 20
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	a.Text = "A"
 	b.Text = "B"
 	root.Add(a)
@@ -283,9 +309,9 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 func newByName(typ string) *kit.Node {
 	switch typ {
 	case "slider":
-		return NewSlider()
+		return NewSlider().BaseWidget()
 	case "number":
-		return NewNumber()
+		return NewNumber().BaseWidget()
 	}
 	panic("newByName: unknown " + typ)
 }

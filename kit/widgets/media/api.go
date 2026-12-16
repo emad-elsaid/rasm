@@ -4,14 +4,18 @@ package media
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ImageClass returns the Image class.
-func ImageClass() *kit.Class { return imageClass }
-
 // NewImage creates a Image node.
-func NewImage() *kit.Node { return kit.NewNode(imageClass) }
+func NewImage() *Image {
+	w := &Image{}
+	kit.InitBase(w)
 
-// VideoClass returns the Video class.
-func VideoClass() *kit.Class { return videoClass }
+	return w
+}
 
 // NewVideo creates a Video node.
-func NewVideo() *kit.Node { return kit.NewNode(videoClass) }
+func NewVideo() *Video {
+	w := &Video{}
+	kit.InitBase(w)
+
+	return w
+}

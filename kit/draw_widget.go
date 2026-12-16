@@ -139,7 +139,7 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 		return
 	}
 	tw := rd.TextWidth(s, false)
-	pad := Pad()
+	pad := rd.Pad()
 	if tw+2*float32(pad) > float32(r.W()) {
 		pad = max(0, int(FloorF((float32(r.W())-tw)*0.5)))
 	}
@@ -152,7 +152,7 @@ func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
 	if label != "" && val != "" {
 		vw := rd.TextWidth(val, false)
 		lr := r
-		lr.Xmax = int(float32(r.Xmax) - vw - float32(Pad()))
+		lr.Xmax = int(float32(r.Xmax) - vw - float32(rd.Pad()))
 		rd.TextIn(lr, label, color, AlignLeft, false)
 		rd.TextIn(r, val, color, AlignRight, false)
 		return
@@ -246,13 +246,13 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		WidgetState(&wc, &rd.Theme.Option, st)
 		rt := r
 		rt.Xmax = rt.Xmin + rt.H()
-		delta := int((float32(rt.H()) - 2*Px()) / 6)
+		delta := int((float32(rt.H()) - 2*rd.Px()) / 6)
 		rt.Ymin += delta
 		rt.Ymax -= delta
 		rt.Xmax -= 2 * delta
 		var wtb widgetBase
-		widgetInit(&wtb)
-		roundBoxEdges(&wtb, CnrAll, rt, 0.5*float32(rt.H()))
+		widgetInit(rd, &wtb)
+		roundBoxEdges(rd, &wtb, CnrAll, rt, 0.5*float32(rt.H()))
 		rd.widgetbaseDraw(&wtb, &wc)
 		if st&STSelect != 0 {
 			rd.R.Circle(
@@ -330,7 +330,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		check := int(w.Value)
 		if check == 1 || check == 2 { // menu_check_icon
-			s := IRound(0.6 * float32(Unit()))
+			s := IRound(0.6 * float32(rd.Unit()))
 			cr := R(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
 			var oc WCol
 			cst := 0
@@ -346,7 +346,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			sc := wc.Text
 			sc[3] = uint8(float32(sc[3]) * 0.55)
 			sw := rd.TextWidth(w.Text2, false)
-			right := float32(r.Xmax - Pad())
+			right := float32(r.Xmax - rd.Pad())
 			if w.TextRect[2] > 0 {
 				right = w.TextRect[0] + w.TextRect[2]
 			}
@@ -356,8 +356,8 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		if check == 3 {
 			ac := wc.Text
 			ac[3] = uint8(float32(ac[3]) * 0.8)
-			rd.Icon(IconsLookup("RIGHTARROW"), float32(r.Xmax)-0.5*float32(Unit()),
-				float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(Unit()))
+			rd.Icon(IconsLookup("RIGHTARROW"), float32(r.Xmax)-0.5*float32(rd.Unit()),
+				float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
 		}
 		out = wdOwnTextRect(w, r)
 	case WidgetKindListItem: // list rows (kit_views.c)
@@ -425,7 +425,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			c = RGBA(tw.InnerSel)
 		}
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
-			WidgetRadius(&rd.Theme.Tab), corners, c)
+			rd.WidgetRadius(&rd.Theme.Tab), corners, c)
 		tc := tw.Text
 		if active {
 			tc = tw.TextSel
@@ -446,7 +446,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 	case WidgetKindPanelHeader: // panel_draw: the header of a top-level panel
 		hh := r.H()
-		uu := float32(Unit())
+		uu := float32(rd.Unit())
 		open := ws&WsOpen != 0
 		rad := rd.Theme.PanelRoundness * 0.5 * uu
 		hc := rd.Theme.Regular
@@ -456,7 +456,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 		}
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(hh), rad, corners,
 			RGBA(hc.Inner))
-		isz := float32(IconSize())
+		isz := float32(rd.IconSize())
 		icy := float32(r.Ymin) + float32(hh) - float32(hh)*float32(0.17) - isz*0.5
 		if open {
 			icy = float32(r.Ymin) + float32(hh) - float32(hh)*float32(0.14) - isz*0.5
@@ -473,7 +473,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 			rd.Icon(IconsLookup(name), float32(r.Xmin)+float32(hh)*0.2+isz*0.5, icy,
 				&rd.Theme.Text, alpha, 0)
 		}
-		tr := Rect{r.Xmin + int(1.1*uu) - Pad(), r.Ymin, r.Xmax, r.Ymax + 2}
+		tr := Rect{r.Xmin + int(1.1*uu) - rd.Pad(), r.Ymin, r.Xmax, r.Ymax + 2}
 		if w.TextRect[2] > 0 {
 			tr.Xmax = IRound(w.TextRect[0] + w.TextRect[2])
 		}

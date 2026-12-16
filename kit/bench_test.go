@@ -14,14 +14,14 @@ import (
 )
 
 func benchTree() *kit.Node {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	for i := 0; i < 8; i++ {
-		row := kit.NewRow()
+		row := kit.NewRow().BaseWidget()
 		for j := 0; j < 4; j++ {
-			l := kit.NewLabel()
+			l := kit.NewLabel().BaseWidget()
 			kit.SetPropStr(l, "text", "Label text")
 			row.Add(l)
-			btn := controls.NewButton()
+			btn := controls.NewButton().BaseWidget()
 			kit.SetPropStr(btn, "text", "Button")
 			row.Add(btn)
 		}

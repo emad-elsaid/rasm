@@ -211,15 +211,21 @@ type frameData struct {
 	colMin, rowMin       [gridMax]int
 }
 
-func frameInit(n *Node) { n.Ext = &frameData{} }
-func frameFree(n *Node) { n.Ext = nil }
+type Frame struct {
+	Base
+	data frameData
+}
+
+func (*Frame) WidgetInfo() Metadata { return Metadata{Name: "frame"} }
+
+func (w *Frame) Destroy() { w.data = frameData{} }
 
 // FrameGridWeight is BK_frame_grid_weight.
 func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int) {
-	if !SameClass(n, frameClass) || index < 0 || index >= gridMax {
+	if !Is[*Frame](n) || index < 0 || index >= gridMax {
 		return
 	}
-	d := n.Ext.(*frameData)
+	d := &n.Widget.(*Frame).data
 	if columnAxis != 0 {
 		d.colWeight[index] = float32(weight)
 		d.colMin[index] = minsize
@@ -232,7 +238,7 @@ func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int
 
 func frameHeaderH(n *Node) int {
 	if n.Text != "" {
-		return IRound(1.25 * float32(Unit()))
+		return IRound(1.25 * float32(RendererOf(n).Unit()))
 	}
 	return 0
 }
@@ -375,7 +381,7 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 }
 
 func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
-	d := n.Ext.(*frameData)
+	d := &n.Widget.(*Frame).data
 	// single-span children first, then spanning ones grow the last cell
 	for pass := 0; pass < 2; pass++ {
 		for _, c := range n.Kids {
@@ -461,7 +467,7 @@ func distribute(sizes []int, weights []float32, extra int) {
 }
 
 func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
-	d := n.Ext.(*frameData)
+	d := &n.Widget.(*Frame).data
 	colw, rowh, nc, nr := rd.gridSizes(n)
 	if nc == 0 {
 		return
@@ -532,18 +538,19 @@ func (rd *Renderer) doPlace(c *Node, x0, y0, pw, ph int) {
 	Arrange(c, x0+int(x), y0+int(y), int(ww), int(hh), rd)
 }
 
-func (rd *Renderer) frameMeasure(n *Node) (int, int) {
+func (f *Frame) Measure(rd *Renderer) (int, int) {
+	n := f.BaseWidget()
 	l, t, r, b := frameInsets(n)
 	pw, ph, gw, gh := 0, 0, 0, 0
 	if n.Flags&NFNopropagate == 0 {
 		pw, ph = rd.packRequest(n)
 		gw, gh = rd.gridRequest(n)
 	}
-	w, h := max(pw, gw), max(ph, gh)
+	width, height := max(pw, gw), max(ph, gh)
 	if frameHeaderH(n) != 0 {
-		w = max(w, int(rd.TextWidth(n.Text, false))+2*Unit())
+		width = max(width, int(rd.TextWidth(n.Text, false))+2*rd.Unit())
 	}
-	return w + l + r, h + t + b
+	return width + l + r, height + t + b
 }
 
 func (rd *Renderer) frameArrange(n *Node) {
@@ -566,15 +573,16 @@ func geomShown(c *Node) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager != GeomNone
 }
 
-func (rd *Renderer) frameDraw(n *Node) {
+func (w *Frame) Draw(rd *Renderer) {
+	n := w.BaseWidget()
 	hh := frameHeaderH(n)
 	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
-		rad := rd.Theme.PanelRoundness * 0.5 * float32(Unit())
+		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, CnrAll,
 			RGBA(rd.Theme.PanelBack))
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, CnrTL|CnrTR,
 			RGBA(rd.Theme.PanelHeader))
-		tr := R(n.X+int(0.4*float32(Unit())), n.Y, n.W, hh)
+		tr := R(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
 		rd.TextIn(tr, n.Text, rd.Theme.Text, AlignLeft, false)
 	} else if n.Flags&NFHasBG != 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
@@ -591,8 +599,8 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 	if !rd.ClipVisible(r) {
 		return
 	}
-	if n.Class.Draw != nil {
-		n.Class.Draw(rd, n)
+	if c, ok := n.Widget.(Drawer); ok {
+		c.Draw(rd)
 	}
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
 	drawKids(n, rd, geomShown)
@@ -611,9 +619,10 @@ func kidsHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-func frameHit(n *Node, x, y int) *Node {
-	if f := kidsHit(n, x, y); f != nil {
-		return f
+func (w *Frame) Hit(x, y int) *Node {
+	n := w.BaseWidget()
+	if child := kidsHit(n, x, y); child != nil {
+		return child
 	}
 	if n.Flags&NFEvents != 0 {
 		return n
@@ -621,8 +630,6 @@ func frameHit(n *Node, x, y int) *Node {
 	return nil
 }
 
-var frameClass = &Class{
-	Name: "frame", Init: frameInit, Free: frameFree,
-	Measure: (*Renderer).frameMeasure, Arrange: (*Renderer).frameArrange,
-	Draw: (*Renderer).frameDraw, DrawTree: (*Renderer).frameDrawTree, Hit: frameHit,
-}
+func (w *Frame) Arrange(rd *Renderer) { n := w.BaseWidget(); rd.frameArrange(n) }
+
+func (w *Frame) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.frameDrawTree(n) }

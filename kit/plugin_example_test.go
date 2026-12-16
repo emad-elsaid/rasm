@@ -11,24 +11,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// dot fills its rect red; it lives outside kit and uses only exported APIs.
-var dotClass = &kit.Class{
-	Name:    "plugin-dot",
-	Measure: func(rd *kit.Renderer, n *kit.Node) (int, int) { return 40, 24 },
-	Draw: func(rd *kit.Renderer, n *kit.Node) {
-		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
-	},
+type dot struct{ kit.Base }
+
+func (*dot) WidgetInfo() kit.Metadata         { return kit.Metadata{Name: "plugin-dot"} }
+func (*dot) Measure(*kit.Renderer) (int, int) { return 40, 24 }
+func (d *dot) Draw(rd *kit.Renderer) {
+	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
 }
 
-func newDot() *kit.Node { return kit.NewNode(dotClass) }
+func newDot() *dot {
+	d := &dot{}
+	d.Base = *kit.InitBase(d)
+	return d
+}
 
 func TestExternalPluginWidget(t *testing.T) {
 	n := newDot()
 	require.NotNil(t, n)
 	require.Equal(t, "plugin-dot", n.Type())
+	require.Same(t, n, n.Widget)
+	require.Nil(t, n.Parent)
+	require.Equal(t, float32(1), n.Weight)
 
 	root := kit.NewColumn()
-	root.Add(n)
+	require.True(t, root.Add(n))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 

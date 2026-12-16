@@ -80,7 +80,7 @@ type GraphNodeOpts struct {
 // GraphNode is one node. A value on an unlinked input draws a field;
 // the controls sit in the body between outputs and inputs.
 func GraphNode(title string, o GraphNodeOpts) *kit.Node {
-	n := nodeedit.NewGraphNode()
+	n := nodeedit.NewGraphNode().BaseWidget()
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
 	loc := o.Location
@@ -320,7 +320,7 @@ type NodeEditorOpts struct {
 // links, relinks or cuts; OnDelete asks to delete the selection, and a
 // nil OnDelete removes the nodes, as upstream does.
 func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
-	n := nodeedit.NewNodeEditor()
+	n := nodeedit.NewNodeEditor().BaseWidget()
 	o.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))

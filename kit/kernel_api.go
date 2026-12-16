@@ -1,7 +1,4 @@
-// Kernel API: the generic operations widget packages use. Nothing here
-// names a leaf widget class; capability bits and class hooks carry what
-// the kernel must know about a widget.
-//
+// Kernel operations shared by widget packages.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -21,13 +18,22 @@ func CancelPress(ctx *Context, mods int) {
 	}
 }
 
-// SameClass reports whether n is an instance of cls.
-func SameClass(n *Node, cls *Class) bool {
-	return n != nil && cls != nil && n.Class == cls
+// Is reports whether the widget at n implements T.
+func Is[T Widget](w Widget) bool {
+	n := baseOf(w)
+	if n == nil {
+		return false
+	}
+	_, ok := n.Widget.(T)
+	return ok
 }
 
 // Emit is bk_emit: the context's host hears the event.
-func Emit(n *Node, kind int, ref any, a, b float64) {
+func Emit(w Widget, kind int, ref any, a, b float64) {
+	n := baseOf(w)
+	if n == nil {
+		return
+	}
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.Emit(n, kind, ref, a, b)
 	}
@@ -35,7 +41,11 @@ func Emit(n *Node, kind int, ref any, a, b float64) {
 
 // Changed is bk_changed: invalidate, the kit hook, then the event with
 // the new value as its payload.
-func Changed(n *Node) {
+func Changed(w Widget) {
+	n := baseOf(w)
+	if n == nil {
+		return
+	}
 	Invalidate(n)
 	if n.OnChange != nil {
 		n.OnChange(n)
@@ -44,7 +54,10 @@ func Changed(n *Node) {
 }
 
 // NodeHasImage reports whether the node has an image source.
-func NodeHasImage(n *Node) bool { return nodeImageRef(n) != nil }
+func NodeHasImage(w Widget) bool {
+	n := baseOf(w)
+	return n != nil && nodeImageRef(n) != nil
+}
 
 // DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
 func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) { rd.nodeImageDraw(n, r, alpha) }
@@ -56,19 +69,27 @@ func (rd *Renderer) DrawNodeImageFit(n *Node, fit, frame int, box [4]float32, al
 }
 
 // RecordUndo is bk_undo_record: the "before" of an edit.
-func RecordUndo(n *Node, kind int) { recordUndo(n, kind) }
+func RecordUndo(w Widget, kind int) {
+	if n := baseOf(w); n != nil {
+		recordUndo(n, kind)
+	}
+}
 
 // NodeRect is bk_node_rect.
-func NodeRect(n *Node) Rect { return R(n.X, n.Y, n.W, n.H) }
-
-// ColumnClass is the aligned column container class.
-func ColumnClass() *Class { return columnClass }
-
-// SeparatorClass is the separator widget class.
-func SeparatorClass() *Class { return separatorClass }
+func NodeRect(w Widget) Rect {
+	n := baseOf(w)
+	if n == nil {
+		return Rect{}
+	}
+	return R(n.X, n.Y, n.W, n.H)
+}
 
 // AlphaOr is a widget's alpha while enabled.
-func AlphaOr(n *Node, on, off float32) float32 {
+func AlphaOr(w Widget, on, off float32) float32 {
+	n := baseOf(w)
+	if n == nil {
+		return off
+	}
 	if n.Enabled() {
 		return on
 	}
@@ -76,7 +97,11 @@ func AlphaOr(n *Node, on, off float32) float32 {
 }
 
 // StateOf is state_of: the theme state flags for a widget.
-func StateOf(n *Node) int {
+func StateOf(w Widget) int {
+	n := baseOf(w)
+	if n == nil {
+		return 0
+	}
 	st := 0
 	if !n.Enabled() {
 		st |= STDisabled
@@ -94,14 +119,18 @@ func StateOf(n *Node) int {
 	}
 	// aligned column: only the bottom button draws the emboss
 	if n.Parent != nil && n.Parent.Flags&NFAlign != 0 && n.Corners&(CnrBL|CnrBR) == 0 &&
-		n.Parent.Class.Has(CapColumn) {
+		n.Parent.Has(CapColumn) {
 		st |= STAlignDown
 	}
 	return st
 }
 
 // FormatNumber is format_number.
-func FormatNumber(n *Node, v float64) string {
+func FormatNumber(w Widget, v float64) string {
+	n := baseOf(w)
+	if n == nil {
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
 	if n.Flags&NFInteger != 0 {
 		return strconv.Itoa(int(math.Floor(v + 0.5)))
 	}
@@ -115,14 +144,18 @@ func FormatNumber(n *Node, v float64) string {
 
 // BeginEdit is bk_begin_edit: another field's edit confirms first, but
 // the C leaves that field's edit pointer in place.
-func BeginEdit(n *Node, text string, selectAll bool) {
+func BeginEdit(w Widget, text string, selectAll bool) {
+	n := baseOf(w)
+	if n == nil {
+		return
+	}
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
 		ctx.ImeCommit() // another field takes over: the composition stays in this one
 		f := ctx.Focus
 		ctx.Focus = nil
-		if f.Class.CanFinishEdit() {
-			f.Class.FinishEdit(f, true)
+		if editor, ok := f.Widget.(Editor); ok {
+			editor.FinishEdit(true)
 		}
 	}
 	n.Edit = NewTextEdit(text, selectAll)
@@ -135,7 +168,11 @@ func BeginEdit(n *Node, text string, selectAll bool) {
 }
 
 // EditKey is bk_edit_key.
-func EditKey(n *Node, e *InputEvent) int {
+func EditKey(w Widget, e *InputEvent) int {
+	n := baseOf(w)
+	if n == nil {
+		return 0
+	}
 	ctx := n.Ctx()
 	res := TeKey(n.Edit, ctx, e.Text, e.Keysym, e.Mods)
 	if (res == TEConfirm || res == TECancel) && ctx != nil {
@@ -154,7 +191,7 @@ func EditKey(n *Node, e *InputEvent) int {
 
 // isEditable is is_editable: a field the Tab walk visits.
 func isEditable(n *Node) bool {
-	return n.Class.Has(CapTextInput | CapTabStop)
+	return n.Has(CapTextInput | CapTabStop)
 }
 
 // collectEditable is collect_editable.
@@ -162,7 +199,7 @@ func collectEditable(n *Node, out []*Node) []*Node {
 	if !n.Visible() || len(out) >= 512 {
 		return out
 	}
-	if n.Class.Flags&ClsCollapsible != 0 && n.Flags&NFCollapsed != 0 {
+	if n.Meta.Flags&ClsCollapsible != 0 && n.Flags&NFCollapsed != 0 {
 		return out
 	}
 	if isEditable(n) && n.Enabled() {
@@ -195,44 +232,104 @@ func nextEditable(from *Node, dir int) *Node {
 
 // EditNext is bk_edit_next.
 func EditNext(from *Node, dir int) {
-	next := nextEditable(from, dir)
-	if next != nil && next.Class.CanActivate() {
-		next.Class.Activate(next)
+	if next := nextEditable(from, dir); next != nil {
+		if c, ok := next.Widget.(Activator); ok {
+			c.Activate()
+		}
 	}
 }
 
 // NewColumn creates a column node.
-func NewColumn() *Node { return NewNode(columnClass) }
+func NewColumn() *Column {
+	w := &Column{}
+	InitBase(w)
+	return w
+}
 
 // NewRow creates a row node.
-func NewRow() *Node { return NewNode(rowClass) }
+func NewRow() *Row {
+	w := &Row{}
+	InitBase(w)
+	return w
+}
 
 // NewSplit creates a split node.
-func NewSplit() *Node { return NewNode(splitClass) }
+func NewSplit() *Split {
+	w := &Split{}
+	InitBase(w)
+	return w
+}
 
 // NewGrid creates a grid node.
-func NewGrid() *Node { return NewNode(gridClass) }
+func NewGrid() *Grid {
+	w := &Grid{}
+	InitBase(w)
+	w.Columns = 2
+	return w
+}
 
 // NewBox creates a box node.
-func NewBox() *Node { return NewNode(boxClass) }
+func NewBox() *Box {
+	w := &Box{}
+	InitBase(w)
+	w.Padding = IRound(0.3 * float32(Unit()))
+	return w
+}
 
 // NewLabel creates a label node.
-func NewLabel() *Node { return NewNode(labelClass) }
+func NewLabel() *Label {
+	w := &Label{}
+	InitBase(w)
+	return w
+}
 
 // NewSeparator creates a separator node.
-func NewSeparator() *Node { return NewNode(separatorClass) }
+func NewSeparator() *Separator {
+	w := &Separator{}
+	InitBase(w)
+	w.Factor = 0.5
+	return w
+}
 
 // NewScroll creates a scroll node.
-func NewScroll() *Node { return NewNode(scrollClass) }
+func NewScroll() *Scroll {
+	w := &Scroll{}
+	InitBase(w)
+	return w
+}
 
 // NewScrollbar creates a scrollbar node.
-func NewScrollbar() *Node { return NewNode(scrollbarClass) }
+func NewScrollbar() *Scrollbar {
+	w := &Scrollbar{}
+	n := InitBase(w)
+	n.Flags |= NFVertical
+	n.Value = 0
+	n.Factor = 1
+	return w
+}
 
 // NewFrame creates a frame node.
-func NewFrame() *Node { return NewNode(frameClass) }
+func NewFrame() *Frame {
+	w := &Frame{}
+	InitBase(w)
+	return w
+}
 
 // NewCanvas creates a canvas node.
-func NewCanvas() *Node { return NewNode(canvasClass) }
+func NewCanvas() *Canvas {
+	w := &Canvas{}
+	InitBase(w)
+	return w
+}
 
 // NewCustom creates a custom node.
-func NewCustom() *Node { return NewNode(customClass) }
+func NewCustom() *Custom {
+	w := &Custom{}
+	n := InitBase(w)
+	c := &w.data
+	c.node = n
+	customsMu.Lock()
+	customs = append([]*customData{c}, customs...)
+	customsMu.Unlock()
+	return w
+}

@@ -189,8 +189,8 @@ func screenDataOf(n *kit.Node) *screenData {
 	if n == nil {
 		return nil
 	}
-	if s, ok := n.Ext.(*screenData); ok {
-		return s
+	if s, ok := n.Widget.(*Screen); ok {
+		return &s.data
 	}
 	return nil
 }
@@ -199,47 +199,45 @@ func areaOf(n *kit.Node) *areaData {
 	if n == nil {
 		return nil
 	}
-	if a, ok := n.Ext.(*areaData); ok {
-		return a
+	if a, ok := n.Widget.(*Area); ok {
+		return &a.data
 	}
 	return nil
 }
 
 // areaScreen is AREA_SCREEN.
 func areaScreen(n *kit.Node) *kit.Node {
-	if n != nil && n.Parent != nil && n.Parent.Class == screenClass {
+	if n != nil && n.Parent != nil && kit.Is[*Screen](n.Parent) {
 		return n.Parent
 	}
 	return nil
 }
 
 // uiHeaderOffset is UI_HEADER_OFFSET: 8 * scale (USER_AREA_CORNER_HANDLE off).
-func uiHeaderOffset() float32 { return 8 * kit.Scale() }
+func uiHeaderOffset(rd *kit.Renderer) float32 { return 8 * rd.Scale() }
 
 // editorRadius is EDITORRADIUS.
-func editorRadius() float32 { return 6 * kit.Scale() }
+func editorRadius(rd *kit.Renderer) float32 { return 6 * rd.Scale() }
 
 // borderPadding is BORDERPADDING.
-func borderPadding() float32 { return uBorderWidth*kit.Scale() + 3*kit.Scale() }
+func borderPadding(rd *kit.Renderer) float32 { return uBorderWidth*rd.Scale() + 3*rd.Scale() }
 
 // edgeAlignTolerance is EDGE_ALIGN_TOLERANCE.
-func edgeAlignTolerance() float32 { return 7 * kit.Scale() }
+func edgeAlignTolerance(rd *kit.Renderer) float32 { return 7 * rd.Scale() }
 
 // -- screen -----------------------------------------------------------
 
-func screenInit(n *kit.Node) { n.Ext = &screenData{} }
-
-func screenFree(n *kit.Node) {
+func (widget *Screen) Destroy() {
+	n := widget.BaseWidget()
 	if screen := screenDataOf(n); screen != nil {
 		screenGeomFree(screen)
-		n.Ext = nil
 	}
 }
 
 func screenHostContent(n *kit.Node) bool { return screenDataOf(n).hostContent }
 
-func screenMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return 30 * kit.Unit(), 20 * kit.Unit()
+func (widget *Screen) Measure(rd *kit.Renderer) (int, int) {
+	return 30 * rd.Unit(), 20 * rd.Unit()
 }
 
 // screenFirstArea is screen_add: the first area takes the whole screen.
@@ -269,7 +267,8 @@ func screenEnsureVerts(rd *kit.Renderer, n *kit.Node) {
 	screenFirstArea(n, &rect)
 }
 
-func screenArrange(rd *kit.Renderer, n *kit.Node) {
+func (widget *Screen) Arrange(rd *kit.Renderer) {
+	n := widget.BaseWidget()
 	if len(n.Kids) == 0 || n.W < 2 || n.H < 2 {
 		return
 	}
@@ -308,7 +307,8 @@ func screenArrange(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-func screenDrawTree(rd *kit.Renderer, n *kit.Node) {
+func (widget *Screen) DrawTree(rd *kit.Renderer) {
+	n := widget.BaseWidget()
 	if !n.Visible() {
 		return
 	}
@@ -353,7 +353,8 @@ func screenDrawTree(rd *kit.Renderer, n *kit.Node) {
 	rd.ClipPop()
 }
 
-func screenHit(n *kit.Node, x, y int) *kit.Node {
+func (widget *Screen) Hit(x, y int) *kit.Node {
+	n := widget.BaseWidget()
 	screen := screenDataOf(n)
 	sx, sy := spaceFromWindow(n, x, y)
 	for _, areaNode := range n.Kids {
@@ -371,7 +372,7 @@ func screenHit(n *kit.Node, x, y int) *kit.Node {
 	}
 	if screen.state == ScreenNormal {
 		rect := screenWindowRect(n)
-		if screenGeomFindActiveScredge(screen, &rect, sx, sy, int(borderPadding())) != nil {
+		if screenGeomFindActiveScredge(screen, &rect, sx, sy, int(borderPadding(kit.RendererOf(n)))) != nil {
 			return n
 		}
 	}
@@ -383,7 +384,8 @@ func screenHit(n *kit.Node, x, y int) *kit.Node {
 	return nil
 }
 
-func screenMove(n *kit.Node, e *kit.InputEvent) int {
+func (widget *Screen) PointerMove(e *kit.InputEvent) int {
+	n := widget.BaseWidget()
 	// the area under the pointer gets the brighter outline
 	screen := screenDataOf(n)
 	x, y := spaceFromWindow(n, e.X, e.Y)
@@ -396,16 +398,18 @@ func screenMove(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-func screenAnimTarget(n *kit.Node) float32 {
+func (widget *Screen) AnimTarget() float32 {
+	n := widget.BaseWidget()
 	if screenDataOf(n).op == opMove {
 		return 1
 	}
 	return 0
 }
 
-func screenAccept(n *kit.Node, child *kit.Node) bool {
+func (widget *Screen) Accept(child *kit.Node) bool {
+	n := widget.BaseWidget()
 	// only areas; past the first, only those the screen placed
-	if child.Class != areaClass {
+	if !kit.Is[*Area](child) {
 		return false
 	}
 	return len(n.Kids) == 0 || areaOf(child).v1 != nil
@@ -421,9 +425,10 @@ func screenClosing(screenNode *kit.Node) bool {
 	return false
 }
 
-func screenDetach(n *kit.Node, child *kit.Node) {
+func (widget *Screen) Detach(child *kit.Node) {
+	n := widget.BaseWidget()
 	screen := screenDataOf(n)
-	if child.Class != areaClass {
+	if !kit.Is[*Area](child) {
 		return
 	}
 	area := areaOf(child)
@@ -448,8 +453,9 @@ func screenDetach(n *kit.Node, child *kit.Node) {
 	area.closing = false // closed: its unlink comes next
 }
 
-func screenDetached(n *kit.Node, child *kit.Node) {
-	if child.Class != areaClass {
+func (widget *Screen) Detached(child *kit.Node) {
+	n := widget.BaseWidget()
+	if !kit.Is[*Area](child) {
 		return
 	}
 	area := areaOf(child)
@@ -462,7 +468,8 @@ func screenDetached(n *kit.Node, child *kit.Node) {
 	}
 }
 
-func screenSetNum(n *kit.Node, key string, v float64) bool {
+func (widget *Screen) SetNum(key string, v float64) bool {
+	n := widget.BaseWidget()
 	switch key {
 	case "transparent":
 		screenDataOf(n).hostContent = v != 0
@@ -472,7 +479,8 @@ func screenSetNum(n *kit.Node, key string, v float64) bool {
 	return false
 }
 
-func screenGetNum(n *kit.Node, key string) (float64, bool) {
+func (widget *Screen) GetNum(key string) (float64, bool) {
+	n := widget.BaseWidget()
 	switch key {
 	case "transparent":
 		return boolFloat(screenDataOf(n).hostContent), true
@@ -480,7 +488,8 @@ func screenGetNum(n *kit.Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func screenSetStr(n *kit.Node, key, v string) bool {
+func (widget *Screen) SetStr(key, v string) bool {
+	n := widget.BaseWidget()
 	switch key {
 	case "layout":
 		return screenLayoutSet(n, v)
@@ -495,7 +504,8 @@ func screenSetStr(n *kit.Node, key, v string) bool {
 	return false
 }
 
-func screenGetStr(n *kit.Node, key string) (string, bool) {
+func (widget *Screen) GetStr(key string) (string, bool) {
+	n := widget.BaseWidget()
 	switch key {
 	case "layout":
 		return screenLayoutGet(n), true
@@ -508,24 +518,31 @@ func screenGetStr(n *kit.Node, key string) (string, bool) {
 	return "", false
 }
 
-var screenClass *kit.Class
+type Screen struct {
+	kit.Base
+	data screenData
+}
+
+func (*Screen) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1}
+}
+
+func (widget *Screen) CursorAt(x, y int) int {
+	n := widget.BaseWidget()
+	return screenCursorAt(n, x, y)
+}
 
 // -- area -------------------------------------------------------------
 
-func areaInit(n *kit.Node) {
-	areaNextID++
-	area := &areaData{id: areaNextID, node: n}
-	n.Ext = area
-}
-
-func areaFree(n *kit.Node) {
+func (widget *Area) Destroy() {
+	n := widget.BaseWidget()
 	if area := areaOf(n); area != nil {
 		areaFreePendingRegions(area)
-		n.Ext = nil
 	}
 }
 
-func areaMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func (widget *Area) Measure(rd *kit.Renderer) (int, int) {
+	n := widget.BaseWidget()
 	// the main region's natural size plus the regions around it
 	w, h, sideW, sideH := 0, 0, 0, 0
 	for _, c := range n.Kids {
@@ -537,21 +554,22 @@ func areaMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 		} else if !regionIsHidden(r) && !r.Overlap && r.Alignment != RgnAlignFloat {
 			if r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight {
 				if r.SizeX > 1 {
-					sideW += int(float32(r.SizeX) * kit.Scale())
+					sideW += int(float32(r.SizeX) * rd.Scale())
 				} else {
-					sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * kit.Scale())
+					sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale())
 				}
 			} else if regionTypeInfo(r.Type).FixedHeight {
-				sideH += screenHeadersize()
+				sideH += screenHeadersize(rd)
 			} else {
 				sideH += ch
 			}
 		}
 	}
-	return max(w+sideW, 4*kit.Unit()), max(h+sideH, 2*screenHeadersize())
+	return max(w+sideW, 4*rd.Unit()), max(h+sideH, 2*screenHeadersize(rd))
 }
 
-func areaArrange(rd *kit.Renderer, n *kit.Node) {
+func (widget *Area) Arrange(rd *kit.Renderer) {
+	n := widget.BaseWidget()
 	area := areaOf(n)
 	if len(area.pendingRegions) > 0 {
 		areaRestoreRegions(n) // the host has had its chance to create them
@@ -575,7 +593,8 @@ func areaArrange(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-func areaDrawTree(rd *kit.Renderer, n *kit.Node) {
+func (widget *Area) DrawTree(rd *kit.Renderer) {
+	n := widget.BaseWidget()
 	if !n.Visible() || n.W <= 0 || n.H <= 0 {
 		return
 	}
@@ -614,7 +633,8 @@ func areaDrawTree(rd *kit.Renderer, n *kit.Node) {
 	rd.ClipPop()
 }
 
-func areaHit(n *kit.Node, x, y int) *kit.Node {
+func (widget *Area) Hit(x, y int) *kit.Node {
+	n := widget.BaseWidget()
 	area := areaOf(n)
 	sx, sy := spaceFromWindow(areaSpace(n), x, y)
 	if areaActionzoneFindXY(area, sx, sy) != nil {
@@ -649,7 +669,8 @@ func areaHit(n *kit.Node, x, y int) *kit.Node {
 	return nil
 }
 
-func areaSetStr(n *kit.Node, key, v string) bool {
+func (widget *Area) SetStr(key, v string) bool {
+	n := widget.BaseWidget()
 	switch key {
 	case "editor":
 		n.Text = v
@@ -686,7 +707,8 @@ func areaSetStr(n *kit.Node, key, v string) bool {
 	return false
 }
 
-func areaGetStr(n *kit.Node, key string) (string, bool) {
+func (widget *Area) GetStr(key string) (string, bool) {
+	n := widget.BaseWidget()
 	switch key {
 	case "editor":
 		return n.Text, true
@@ -702,7 +724,8 @@ func areaGetStr(n *kit.Node, key string) (string, bool) {
 	return "", false
 }
 
-func areaAccept(n *kit.Node, child *kit.Node) bool {
+func (widget *Area) Accept(child *kit.Node) bool {
+	n := widget.BaseWidget()
 	// one main region: other children say which region they are first
 	if regionWanted(child) {
 		return true
@@ -715,7 +738,17 @@ func areaAccept(n *kit.Node, child *kit.Node) bool {
 	return true
 }
 
-var areaClass *kit.Class
+type Area struct {
+	kit.Base
+	data areaData
+}
+
+func (*Area) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "area", A11yRole: kit.RolePane, Flags: kit.ClsInteractive}
+}
+
+func (widget *Area) ForwardEvent() *kit.Node   { return areaScreen(&widget.Base) }
+func (widget *Area) Key(e *kit.InputEvent) int { return areaKey(&widget.Base, e) }
 
 // -- region properties -------------------------------------------------
 
@@ -727,14 +760,14 @@ func regionProps(n *kit.Node) *Region {
 		}
 		return rgnOf(n)
 	}
-	if n.Class == areaheaderClass || n.Class == sidebarClass {
+	if kit.Is[*Areaheader](n) || kit.Is[*Sidebar](n) {
 		return regionEnsure(n)
 	}
 	return nil
 }
 
 func regionPropsChanged(n *kit.Node) {
-	if n.Parent != nil && n.Parent.Class == areaClass {
+	if n.Parent != nil && kit.Is[*Area](n.Parent) {
 		kit.Relayout(n.Parent)
 		kit.Invalidate(n.Parent)
 	}
@@ -853,7 +886,7 @@ func regionSetStr(n *kit.Node, key, v string) int {
 			return -1
 		}
 		var area *kit.Node
-		if n.Parent != nil && n.Parent.Class == areaClass {
+		if n.Parent != nil && kit.Is[*Area](n.Parent) {
 			area = n.Parent
 		}
 		if area != nil && typ != RgnWindow {
@@ -1029,13 +1062,20 @@ func AreaClose(area *kit.Node) bool {
 }
 
 // NewScreen is a new "screen" node (empty; add an area and lay it out).
-func NewScreen() *kit.Node { return kit.NewNode(screenClass) }
+func NewScreen() *Screen {
+	w := &Screen{}
+	kit.InitBase(w)
+	return w
+}
 
 // NewArea is a new "area" node showing editor.
-func NewArea(editor string) *kit.Node {
-	n := kit.NewNode(areaClass)
+func NewArea(editor string) *Area {
+	a := &Area{}
+	n := kit.InitBase(a)
+	areaNextID++
+	a.data = areaData{id: areaNextID, node: &a.Base}
 	n.Text = editor
-	return n
+	return a
 }
 
 // ScreenOf is AREA_SCREEN: the screen an area is on, or nil.
@@ -1052,21 +1092,6 @@ func AreaRegion(area *kit.Node, region string) *kit.Node {
 }
 
 func init() {
-	screenClass = &kit.Class{
-		Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1, // AREA_MOVE_LINE_FADEIN
-		Init: screenInit, Free: screenFree, Measure: screenMeasure, Arrange: screenArrange, DrawTree: screenDrawTree,
-		Hit: screenHit, Press: screenOpPress, Drag: screenOpDrag, Release: screenOpRelease, Cancel: screenOpCancel,
-		Move: screenMove, CursorAt: screenCursorAt, ContextItems: screenContextItems,
-		SetNum: screenSetNum, GetNum: screenGetNum, SetStr: screenSetStr, GetStr: screenGetStr,
-		AnimTarget: screenAnimTarget, Accept: screenAccept, Detach: screenDetach, Detached: screenDetached,
-	}
-	areaClass = &kit.Class{
-		Name: "area", A11yRole: kit.RolePane, Flags: kit.ClsInteractive,
-		Init: areaInit, Free: areaFree, Measure: areaMeasure, Arrange: areaArrange, DrawTree: areaDrawTree,
-		Hit: areaHit, Press: areaOpPress, Drag: areaOpDrag, Release: areaOpRelease, ForwardEvent: areaScreen,
-		Cancel: areaOpCancel, Key: areaKey, CursorAt: areaCursorAt, SetStr: areaSetStr, GetStr: areaGetStr,
-		Accept: areaAccept, ContextItems: areaContextItems,
-	}
 }
 
 func init() {

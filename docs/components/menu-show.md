@@ -1,0 +1,29 @@
+# MenuShow
+
+Opens a popup menu in a context. A non-nil owner anchors it below that node; `At` supplies an explicit screen position.
+
+## Attributes
+
+| Attribute | Type | Description |
+| --- | --- | --- |
+| `MenuShow(ctx, owner, items, opts)` | `*kit.Context, *kit.Node, []MenuItem, MenuOpts` | Opens a popup; a nil context returns nil. |
+| `Title` | `string` | Popup title. |
+| `At` | `*[2]int` | Optional screen position; nil uses placement below the owner. |
+| `OnPick` | `func(text string)` | Called for plain items. Items with callbacks or payloads keep their own dispatch. |
+| `MenuItem` | `MenuItem` | Items support `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`, `OnClick`, `Sub`, `Data`, and `Ref`. |
+
+## Examples
+
+### Positioned actions menu
+
+Opens a titled menu at a screen position and handles plain selections.
+
+::: example menu-show
+:::
+
+### Owner-anchored menu
+
+Anchors a command menu to its owner and includes a nested submenu.
+
+::: example menu-show alternate
+:::

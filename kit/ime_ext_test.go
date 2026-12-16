@@ -18,7 +18,7 @@ func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.
 	r := gpu.NewRaster(300, 200)
 	kit.SharedFrame(r)
 	kit.SharedRD().ClipReset(300, 200)
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	n := mk()
@@ -30,7 +30,7 @@ func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.
 }
 
 func TestImeTextFieldComposition(t *testing.T) {
-	ctx, n, r := imeRig(t, text.NewText, "abc")
+	ctx, n, r := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
 	ctx.FocusNode(n)
 	require.Equal(t, n, ctx.Focus)
 	te := n.Edit
@@ -87,7 +87,7 @@ func TestImeTextFieldComposition(t *testing.T) {
 }
 
 func TestImeStateReportsCaretRectChanges(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.NewText, "abc")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
 	ctx.FocusNode(n)
 	te := n.Edit
 	var st kit.ImeState
@@ -103,7 +103,7 @@ func TestImeStateReportsCaretRectChanges(t *testing.T) {
 }
 
 func TestImeStartReplacesSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.NewText, "abc")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
 	ctx.FocusNode(n)
 	n.Edit.Anchor, n.Edit.Caret = 0, 3
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
@@ -111,7 +111,7 @@ func TestImeStartReplacesSelection(t *testing.T) {
 }
 
 func TestImeCommitOnEndEdit(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.NewText, "abc")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 3
@@ -124,14 +124,14 @@ func TestImeCommitOnEndEdit(t *testing.T) {
 }
 
 func TestImeRejectsNumberAndMasked(t *testing.T) {
-	ctx, n, _ := imeRig(t, number.NewNumber, "1")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return number.NewNumber().BaseWidget() }, "1")
 	kit.BeginEdit(n, "1", true)
 	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	var st kit.ImeState
 	require.Equal(t, 0, ctx.ImeState(&st))
 	require.Equal(t, 0, st.Enabled)
 
-	ctx, n, _ = imeRig(t, text.NewText, "secret")
+	ctx, n, _ = imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "secret")
 	kit.SetPropStr(n, "mask", "*")
 	ctx.FocusNode(n)
 	require.NotNil(t, n.Edit)
@@ -140,7 +140,7 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 }
 
 func TestImeDeleteSurroundingTextField(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.NewText, "abcdef")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abcdef")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 4
@@ -150,7 +150,7 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 	require.Equal(t, 2, n.Edit.Caret)
 
 	// the window is clamped to rune starts: no half rune is deleted
-	ctx, n, _ = imeRig(t, text.NewText, "aあい")
+	ctx, n, _ = imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "aあい")
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = len(n.Edit.Text)
@@ -161,7 +161,7 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 }
 
 func TestImeDeleteSurroundingIgnoresSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, text.NewText, "abcdef")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abcdef")
 	ctx.FocusNode(n)
 	n.Edit.Caret = 3
 	n.Edit.Anchor = 1 // selects "bc"; the range must still be the two before/one after
@@ -172,14 +172,14 @@ func TestImeDeleteSurroundingIgnoresSelection(t *testing.T) {
 }
 
 func TestImeTextFocusExcludesNumbersAndMasks(t *testing.T) {
-	ctx, n, _ := imeRig(t, number.NewNumber, "1")
+	ctx, n, _ := imeRig(t, func() *kit.Node { return number.NewNumber().BaseWidget() }, "1")
 	kit.BeginEdit(n, "1", true)
 	require.False(t, ctx.ImeTextFocus())
 }
 
 func TestImeRestartOnAnotherField(t *testing.T) {
-	ctx, a, _ := imeRig(t, text.NewText, "a")
-	b := text.NewText()
+	ctx, a, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "a")
+	b := text.NewText().BaseWidget()
 	b.Text = "b"
 	ctx.Root.Add(b)
 	ctx.Configure(300, 200)

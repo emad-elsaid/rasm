@@ -29,15 +29,16 @@ export function examplesPlugin() {
         }
 
         if (!fenceChar) {
-          const open = line.match(/^::: example ([a-z0-9-]+)\s*$/)
+          const open = line.match(/^::: example ([a-z0-9-]+)(?: (alternate))?\s*$/)
           if (open && i + 1 < lines.length && /^:::\s*$/.test(lines[i + 1])) {
             const name = open[1]
+            const alternate = open[2] === 'alternate'
             out.push(
               '<div class="example">',
               '',
-              `<<< @/examples/${name}/main.go#${name}`,
+              `<<< @/examples/${name}/main.go#${name}${alternate ? '-alternate' : ''}`,
               '',
-              `<ExamplePlayer name="${name}" />`,
+              `<ExamplePlayer name="${name}"${alternate ? ' variant="alternate" caption="' + name + ' alternate example"' : ''} />`,
               '',
               '</div>',
             )

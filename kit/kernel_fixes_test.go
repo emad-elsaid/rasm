@@ -37,7 +37,7 @@ func TestDistributeUsesOnlyUsedWeights(t *testing.T) {
 
 func TestCanvasDeleteAllClearsBacking(t *testing.T) {
 	regionSetup(t)
-	c := NewCanvas()
+	c := NewCanvas().BaseWidget()
 	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	CanvasSetItem(c, &CanvasItem{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	d := canvasOf(c)

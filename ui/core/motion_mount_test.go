@@ -86,7 +86,7 @@ func TestMotionFloat32Keyframes(t *testing.T) {
 
 func tickedValue(t *testing.T, start float64, m *Motion, at float64) float64 {
 	t.Helper()
-	n := kit.NewColumn()
+	n := kit.NewColumn().BaseWidget()
 	n.Value = start
 	mountMotion(n, m)
 	kit.AnimTick(0)

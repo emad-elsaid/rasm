@@ -33,9 +33,31 @@ func SetAnimations(on bool) {
 // AnimationsEnabled is bk_animations_enabled.
 func AnimationsEnabled() bool { return animationsOn.Load() }
 
+func (ctx *Context) animationNow() float64 {
+	if ctx.clock != nil {
+		return ctx.clock()
+	}
+	return NowSeconds()
+}
+
+// SetAnimationClock sets this context's animation clock; nil restores kit time.
+func (ctx *Context) SetAnimationClock(now func() float64) {
+	if ctx == nil {
+		return
+	}
+	oldNow := ctx.animationNow()
+	ctx.clock = now
+	newNow := ctx.animationNow()
+	delta := newNow - oldNow
+	for i := range ctx.AnimStart {
+		ctx.AnimStart[i] += delta
+	}
+	ctx.AnimT += delta
+}
+
 func animTarget(n *Node) float32 {
-	if n.Class.CanAnimTarget() {
-		return n.Class.AnimTarget(n)
+	if c, ok := n.Widget.(Animator); ok {
+		return c.AnimTarget()
 	}
 	if n.Flags&NFCollapsed != 0 {
 		return 0
@@ -49,7 +71,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 		n.Anim = animTarget(n)
 		return
 	}
-	now := NowSeconds()
+	now := ctx.animationNow()
 	for i := range ctx.Anim {
 		if ctx.Anim[i] == n {
 			// already running: reverse from where it is
@@ -75,12 +97,12 @@ func (ctx *Context) animStep() {
 	if len(ctx.Anim) == 0 {
 		return
 	}
-	now := NowSeconds()
+	now := ctx.animationNow()
 	ctx.AnimT = now
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
 		n := ctx.Anim[i]
 		target := animTarget(n)
-		time := n.Class.AnimTime
+		time := n.Meta.AnimTime
 		fac := float32((now - ctx.AnimStart[i]) / pickTime(time))
 		if time > 0 {
 			fac = min(max(fac, 0), 1)

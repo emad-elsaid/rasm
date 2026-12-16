@@ -27,6 +27,10 @@ type Sink interface {
 	EndFrame()
 }
 
+type alphaSink interface {
+	SetAlpha(bool)
+}
+
 // FuncSink adapts callbacks to Sink, using no-ops for unsupported operations.
 type FuncSink struct {
 	BeginFrameFunc  func(viewportW, viewportH int)
@@ -41,6 +45,13 @@ type FuncSink struct {
 	TextFunc        func(x, y float32, text string, size float32, rgba [4]float32)
 	MeshFunc        func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
 	EndFrameFunc    func()
+	SetAlphaFunc    func(bool)
+}
+
+func (s *FuncSink) SetAlpha(on bool) {
+	if s != nil && s.SetAlphaFunc != nil {
+		s.SetAlphaFunc(on)
+	}
 }
 
 func (s *FuncSink) BeginFrame(w, h int) {

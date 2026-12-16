@@ -14,7 +14,7 @@ import (
 func init() { a11y.Install() }
 
 func TestTabsSelectAndPages(t *testing.T) {
-	tabs := NewTabs()
+	tabs := NewTabs().BaseWidget()
 	require.NotNil(t, tabs)
 	tabs.Items.V = []string{"One", "Two"}
 	p1, p2 := labelNode("page one"), labelNode("page two")
@@ -42,17 +42,17 @@ func TestTabsSelectAndPages(t *testing.T) {
 }
 
 func TestTabsMeasure(t *testing.T) {
-	tabs := NewTabs()
+	tabs := NewTabs().BaseWidget()
 	tabs.Items.V = []string{"A", "BB"}
 	page := labelNode("wide page")
 	tabs.Add(page)
 	w, h := kit.Natural(tabs, testRD)
 	pw, ph := kit.Natural(page, testRD)
-	require.Equal(t, tabH()+ph, h)
+	require.Equal(t, tabH(tabs)+ph, h)
 	require.GreaterOrEqual(t, w, pw)
 	tabsW := 0
 	for _, s := range tabs.Items.V {
-		tabsW += int(testRD.TextWidth(s, false)) + 2*kit.Unit() + 2
+		tabsW += int(testRD.TextWidth(s, false)) + 2*testRD.Unit() + 2
 	}
 	require.GreaterOrEqual(t, w, tabsW)
 }
@@ -60,7 +60,7 @@ func TestTabsMeasure(t *testing.T) {
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -91,10 +91,10 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 
 func TestA11yTabItemsAndSelection(t *testing.T) {
 	ctx, root := a11yRig()
-	tabs := NewTabs()
+	tabs := NewTabs().BaseWidget()
 	tabs.Items.V = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
-	page1, page2 := kit.NewColumn(), kit.NewColumn()
+	page1, page2 := kit.NewColumn().BaseWidget(), kit.NewColumn().BaseWidget()
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)
 	page2.Add(l2)
@@ -115,7 +115,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 		require.Equal(t, float32(tx), item.X)
 		require.Equal(t, float32(tabs.Y), item.Y)
 		require.Equal(t, float32(tw), item.W)
-		require.Equal(t, float32(tabH()), item.H)
+		require.Equal(t, float32(tabH(tabs)), item.H)
 		if i == tabs.Current {
 			require.NotZero(t, item.Flags&kit.A11ySelected)
 		} else {
@@ -135,7 +135,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 
 func TestA11yPanelExpandCollapse(t *testing.T) {
 	ctx, root := a11yRig()
-	p := NewPanel()
+	p := NewPanel().BaseWidget()
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")

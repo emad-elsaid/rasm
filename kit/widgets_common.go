@@ -11,8 +11,10 @@ func (n *Node) ItemText(i int) string {
 }
 
 func (n *Node) ItemIcon(i int) int {
-	if i >= 0 && i < len(n.ItemIcons) {
-		return n.ItemIcons[i]
+	if n != nil {
+		if w, ok := n.Widget.(ItemIconProvider); ok {
+			return w.ItemIconAt(i)
+		}
 	}
 	return 0
 }

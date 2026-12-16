@@ -6,9 +6,9 @@
 
 package kit
 
-func scrollBarW() int {
+func scrollBarWFor(rd *Renderer) int {
 	// V2D_SCROLL_WIDTH: 0.45 units + 2 px
-	return IRound(0.45*float32(Unit()) + 2*Px())
+	return IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
 }
 
 func (rd *Renderer) scrollContentH(n *Node) int {
@@ -26,23 +26,24 @@ func (rd *Renderer) scrollMax(n *Node) int { return max(0, rd.scrollContentH(n)-
 // into its own measurement; scrollMax uses the post-squeeze height.
 func (rd *Renderer) scrollLaneW(n *Node) int {
 	if rd.scrollMax(n) > 0 {
-		return scrollBarW()
+		return scrollBarWFor(rd)
 	}
 	return 0
 }
 
-func (rd *Renderer) scrollMeasure(n *Node) (int, int) {
+func (w *Scroll) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
 	cw, ch := 0, 0
 	if len(n.Kids) > 0 {
 		cw, ch = Natural(n.Kids[0], rd)
 	}
-	h := n.Rows * Unit()
+	h := n.Rows * rd.Unit()
 	if n.HeightUnits > 0 {
-		h = int(n.HeightUnits * float32(Unit()))
+		h = int(n.HeightUnits * float32(rd.Unit()))
 	}
 	lane := 0
 	if ch > h {
-		lane = scrollBarW()
+		lane = scrollBarWFor(rd)
 	}
 	return cw + lane, h
 }
@@ -62,7 +63,7 @@ func (rd *Renderer) scrollArrange(n *Node) {
 	ch := rd.scrollContentH(n)
 	lane := 0
 	if ch > n.H {
-		lane = scrollBarW()
+		lane = scrollBarWFor(rd)
 	}
 	if lane > 0 {
 		// Squeeze first, then measure again at that width: wrapping content is
@@ -77,7 +78,7 @@ func (rd *Renderer) scrollArrange(n *Node) {
 
 func scrollHit(n *Node, x, y int) *Node {
 	rd := RendererOf(n)
-	if rd.scrollLaneW(n) > 0 && x >= n.X+n.W-scrollBarW() {
+	if rd.scrollLaneW(n) > 0 && x >= n.X+n.W-scrollBarWFor(rd) {
 		return n
 	}
 	if len(n.Kids) > 0 {
@@ -89,7 +90,7 @@ func scrollHit(n *Node, x, y int) *Node {
 func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
 	ch := max(1, rd.scrollContentH(n))
 	ms := rd.scrollMax(n)
-	th = max(float32(Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
+	th = max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
 	frac := float32(0)
 	if ms != 0 {
 		frac = float32(n.Scroll) / float32(ms)
@@ -105,22 +106,24 @@ func (rd *Renderer) scrollSet(n *Node, v int) {
 	}
 }
 
-func scrollPress(n *Node, e *InputEvent) int {
+func (w *Scroll) Press(e *InputEvent) int {
+	n := w.BaseWidget()
 	rd := RendererOf(n)
 	ty, th := rd.scrollThumb(n)
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
 		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / max(1, float32(n.H)-th)
 		rd.scrollSet(n, int(ClampF(frac, 0, 1)*float32(rd.scrollMax(n))))
 	}
-	n.DragStart = float64(n.Scroll)
+	scrollOf(n).DragStart = float64(n.Scroll)
 	return 1
 }
 
-func scrollDrag(n *Node, e *InputEvent) int {
+func (w *Scroll) Drag(e *InputEvent) int {
+	n := w.BaseWidget()
 	rd := RendererOf(n)
 	_, th := rd.scrollThumb(n)
 	span := max(1, float32(n.H)-th)
-	rd.scrollSet(n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
+	rd.scrollSet(n, int(float64(float32(scrollOf(n).DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
 	return 1
 }
 
@@ -131,14 +134,14 @@ func scrollWheel(n *Node, e *InputEvent) int {
 	rd := RendererOf(n)
 	old := n.Scroll
 	px := e.WheelY // BK_scroll_px: the exact distance, else a step
-	step := e.Delta * Unit() * 2
+	step := e.Delta * rd.Unit() * 2
 	if px != 0 {
-		step = ScrollTake(&n.WheelRem, px)
+		step = ScrollTake(&scrollOf(n).WheelRem, px)
 	}
 	rd.scrollSet(n, n.Scroll-step)
 	atEnd := ScrollAtEnd(n.Scroll, rd.scrollMax(n), px)
 	if atEnd {
-		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
+		scrollOf(n).WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
 	return Btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
@@ -155,7 +158,7 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 	rd.ClipPop()
 	if rd.scrollLaneW(n) > 0 {
 		ty, th := rd.scrollThumb(n)
-		bw := scrollBarW()
+		bw := scrollBarWFor(rd)
 		w := rd.Theme.Scroll
 		track := R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
 		slider := R(track.Xmin, int(ty)+1, bw/2, int(th)-2)
@@ -170,12 +173,13 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 
 func sbVertical(n *Node) bool { return n.Flags&NFVertical != 0 }
 
-func (rd *Renderer) sbMeasure(n *Node) (int, int) {
-	thick := max(8, IRound(0.5*float32(Unit())))
+func (w *Scrollbar) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
+	thick := max(8, IRound(0.5*float32(rd.Unit())))
 	if sbVertical(n) {
-		return thick, 2 * Unit()
+		return thick, 2 * rd.Unit()
 	}
-	return 2 * Unit(), thick
+	return 2 * rd.Unit(), thick
 }
 
 // sbRects returns the track, the thumb and the track length along the axis.
@@ -195,7 +199,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	if v {
 		length = track.H()
 	}
-	minThumb := min(length, IRound(0.6*float32(Unit())))
+	minThumb := min(length, IRound(0.6*float32(RendererOf(n).Unit())))
 	a := int(n.Value * float64(length))
 	b := int(n.Factor * float64(length))
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
@@ -216,7 +220,8 @@ func sbMoveto(n *Node, first float64) {
 	Emit(n, EvScroll, nil, 0, ClampD(first, 0, 1-span))
 }
 
-func sbPress(n *Node, e *InputEvent) int {
+func (w *Scrollbar) Press(e *InputEvent) int {
+	n := w.BaseWidget()
 	_, thumb, _ := sbRects(n)
 	v := sbVertical(n)
 	pos := e.X
@@ -227,7 +232,7 @@ func sbPress(n *Node, e *InputEvent) int {
 	if v {
 		t0, t1 = thumb.Ymin, thumb.Ymax
 	}
-	n.DragStart = n.Value
+	scrollbarOf(n).DragStart = n.Value
 	if pos < t0 || pos >= t1 { // Blender: the thumb jumps under the pointer
 		track, _, ln := sbRects(n)
 		base := track.Xmin
@@ -235,19 +240,20 @@ func sbPress(n *Node, e *InputEvent) int {
 			base = track.Ymin
 		}
 		span := n.Factor - n.Value
-		n.DragStart = ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
-		sbMoveto(n, n.DragStart)
+		scrollbarOf(n).DragStart = ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
+		sbMoveto(n, scrollbarOf(n).DragStart)
 	}
 	return 1
 }
 
-func sbDrag(n *Node, e *InputEvent) int {
+func (w *Scrollbar) Drag(e *InputEvent) int {
+	n := w.BaseWidget()
 	_, _, length := sbRects(n)
 	d := e.Dx
 	if sbVertical(n) {
 		d = e.Dy
 	}
-	sbMoveto(n, n.DragStart+float64(d)/float64(length))
+	sbMoveto(n, scrollbarOf(n).DragStart+float64(d)/float64(length))
 	return 1
 }
 
@@ -256,18 +262,19 @@ func sbWheel(n *Node, e *InputEvent) int {
 	return 1
 }
 
-func (rd *Renderer) sbDraw(n *Node) {
+func (sb *Scrollbar) Draw(rd *Renderer) {
+	n := sb.BaseWidget()
 	track, thumb, _ := sbRects(n)
-	w := rd.Theme.Scroll
+	color := rd.Theme.Scroll
 	if n.Hovered() || n.Pressed() {
-		WidgetActiveColor(&w)
+		WidgetActiveColor(&color)
 	}
 	full := n.Value <= 0 && n.Factor >= 1
 	none := Rect{}
 	if full {
-		rd.WidgetScroll(&w, track, none, n.Pressed())
+		rd.WidgetScroll(&color, track, none, n.Pressed())
 	} else {
-		rd.WidgetScroll(&w, track, thumb, n.Pressed())
+		rd.WidgetScroll(&color, track, thumb, n.Pressed())
 	}
 }
 
@@ -300,23 +307,47 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 	return 0, false
 }
 
-func scrollbarInit(n *Node) {
-	n.Flags |= NFVertical // Tk's default orient
-	n.Value = 0
-	n.Factor = 1
+func (*Scroll) WidgetInfo() Metadata {
+	return Metadata{Name: "scroll", Flags: ClsInteractive}
 }
 
-var (
-	scrollClass = &Class{
-		Name: "scroll", Flags: ClsInteractive,
-		Measure: (*Renderer).scrollMeasure, Arrange: (*Renderer).scrollArrange,
-		DrawTree: (*Renderer).scrollDrawTree, Hit: scrollHit,
-		Press: scrollPress, Drag: scrollDrag, Wheel: scrollWheel,
-	}
-	scrollbarClass = &Class{
-		Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags,
-		Init: scrollbarInit, Measure: (*Renderer).sbMeasure, Draw: (*Renderer).sbDraw,
-		Press: sbPress, Drag: sbDrag, Wheel: sbWheel,
-		SetNum: ScrollbarSetNum, GetNum: ScrollbarGetNum,
-	}
-)
+func (*Scrollbar) WidgetInfo() Metadata {
+	return Metadata{Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags}
+}
+
+func (w *Scroll) Arrange(rd *Renderer) { n := w.BaseWidget(); rd.scrollArrange(n) }
+
+func (w *Scroll) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.scrollDrawTree(n) }
+
+func (w *Scroll) Hit(x, y int) *Node { n := w.BaseWidget(); return scrollHit(n, x, y) }
+
+func (w *Scroll) Wheel(e *InputEvent) int {
+	return scrollWheel(w.BaseWidget(), e)
+}
+
+type Scroll struct {
+	Base
+	DragStart float64
+	WheelRem  float32
+}
+
+type Scrollbar struct {
+	Base
+	DragStart float64
+}
+
+func (w *Scrollbar) Wheel(e *InputEvent) int { n := w.BaseWidget(); return sbWheel(n, e) }
+
+func (w *Scrollbar) SetNum(key string, v float64) bool {
+	n := w.BaseWidget()
+	return ScrollbarSetNum(n, key, v)
+}
+
+func (w *Scrollbar) GetNum(key string) (float64, bool) {
+	n := w.BaseWidget()
+	return ScrollbarGetNum(n, key)
+}
+
+func scrollOf(n *Node) *Scroll { return n.Widget.(*Scroll) }
+
+func scrollbarOf(n *Node) *Scrollbar { return n.Widget.(*Scrollbar) }

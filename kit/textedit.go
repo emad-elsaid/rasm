@@ -284,7 +284,7 @@ func (rd *Renderer) maskedWidth(s string, n int, mask string, bold bool) float32
 // TeDraw is bk_te_draw: selection, masked text, the IME composition at
 // the caret, scroll and the caret.
 func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
-	p := Pad()
+	p := rd.Pad()
 	inner := max(1, float32(rect.W()-2*p))
 	mask := te.maskString()
 	ime := &te.Ime
@@ -322,12 +322,12 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
 	m := 0.2 * h
-	rd.Fill(FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, FloorF(0.1*float32(Unit())+0.5)),
+	rd.Fill(FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, FloorF(0.1*float32(rd.Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
 	ImeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
 	ImeSetCaret(ime, int(FloorF(tx+caretPx)), rect.Ymin,
-		int(FloorF(0.1*float32(Unit())+0.5)), rect.H())
+		int(FloorF(0.1*float32(rd.Unit())+0.5)), rect.H())
 }
 
 // -- clipboard ---------------------------------------------------------

@@ -9,6 +9,10 @@ import (
 )
 
 func main() {
+	if example.Alternate() {
+		alternate()
+		return
+	}
 	// #region editor-color-ramp
 	ramp := uieditors.ColorRamp([]uieditors.ColorStop{
 		{Pos: 0, Color: ui.Color{0.05, 0.05, 0.05, 1}},
@@ -16,5 +20,18 @@ func main() {
 		{Pos: 1, Color: ui.Color{1, 0.9, 0.7, 1}},
 	}, uieditors.ColorRampOpts{})
 	// #endregion editor-color-ramp
+	example.Show("editor-color-ramp", 440, 200, ramp)
+}
+
+func alternate() {
+	// #region editor-color-ramp-alternate
+	ramp := uieditors.ColorRamp([]uieditors.ColorStop{
+		{Pos: 0, Color: ui.Color{0.9, 0.1, 0.1, 1}},
+		{Pos: 0.5, Color: ui.Color{0.1, 0.8, 0.2, 1}},
+		{Pos: 1, Color: ui.Color{0.1, 0.2, 0.9, 1}},
+	}, uieditors.ColorRampOpts{
+		Interpolation: "Constant",
+	})
+	// #endregion editor-color-ramp-alternate
 	example.Show("editor-color-ramp", 440, 200, ramp)
 }

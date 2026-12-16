@@ -10,18 +10,20 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// videoMeasure is video_measure: the source's size, else 300x150.
-func videoMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+// Measure is video_measure: the source's size, else 300x150.
+func (w *Video) Measure(rd *kit.Renderer) (int, int) {
+	n := w.BaseWidget()
 	if w, h, ok := kit.NodeImageSize(n); ok {
 		return w, h
 	}
-	return kit.IRound(300 * kit.Px()), kit.IRound(150 * kit.Px())
+	return kit.IRound(300 * rd.Px()), kit.IRound(150 * rd.Px())
 }
 
 // videoControlsRects is video_controls_rects.
 func videoControlsRects(n *kit.Node) (button, scrub, sound kit.Rect, ok bool) {
 	v := kit.NodeVideo(n)
-	uu, pad := kit.Unit(), max(2, kit.Unit()/5)
+	rd := kit.RendererOf(n)
+	uu, pad := rd.Unit(), max(2, rd.Unit()/5)
 	if v == nil || !kit.VideoControlsOn(v) || n.H < uu+2*pad || n.W < 3*uu {
 		return button, scrub, sound, false
 	}
@@ -49,8 +51,9 @@ func videoFormatTime(t float64) string {
 	return strconv.Itoa(s/60) + ":" + strconv.Itoa(sec)
 }
 
-// videoDraw is video_draw.
-func videoDraw(rd *kit.Renderer, n *kit.Node) {
+// Draw is video_draw.
+func (video *Video) Draw(rd *kit.Renderer) {
+	n := video.BaseWidget()
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
 	rd.DrawNodeImageFit(n, n.ImageFit, 0, box, kit.AlphaOr(n, 1, 0.5))
 	rb, rs, ra, ok := videoControlsRects(n)
@@ -63,9 +66,9 @@ func videoDraw(rd *kit.Renderer, n *kit.Node) {
 	if !n.Enabled() {
 		st = kit.STDisabled
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Regular, st)
-	rd.WidgetBut(&w, rb, 0, kit.CnrAll)
+	var col kit.WCol
+	kit.WidgetState(&col, &rd.Theme.Regular, st)
+	rd.WidgetBut(&col, rb, 0, kit.CnrAll)
 	scrubbing, resume := kit.VideoScrubbing(v)
 	playing := state == kit.VideoPlaying || (scrubbing && resume)
 	name := "PLAY"
@@ -73,28 +76,28 @@ func videoDraw(rd *kit.Renderer, n *kit.Node) {
 		name = "PAUSE"
 	}
 	rd.Icon(kit.IconsLookup(name), float32(rb.Xmin)+float32(rb.W())*0.5,
-		float32(rb.Ymin)+float32(rb.H())*0.5, &w.Text, 1, 0)
+		float32(rb.Ymin)+float32(rb.H())*0.5, &col.Text, 1, 0)
 	dur, t := kit.VideoDuration(v), kit.VideoTime(v)
 	sel := 0
 	if scrubbing {
 		sel = kit.STSelect
 	}
-	kit.WidgetState(&w, &rd.Theme.Numslider, sel)
+	kit.WidgetState(&col, &rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
 		factor = float32(kit.ClampD(t/dur, 0, 1))
 	}
-	rd.WidgetNumslider(&w, &rs, 0, kit.CnrAll, factor)
-	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), w.Text, kit.AlignCenter, false)
+	rd.WidgetNumslider(&col, &rs, 0, kit.CnrAll, factor)
+	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), col.Text, kit.AlignCenter, false)
 	if ra.W() > 0 {
-		kit.WidgetState(&w, &rd.Theme.Regular, st)
-		rd.WidgetBut(&w, ra, 0, kit.CnrAll)
+		kit.WidgetState(&col, &rd.Theme.Regular, st)
+		rd.WidgetBut(&col, ra, 0, kit.CnrAll)
 		icon := "PLAY_SOUND"
 		if kit.VideoMuted(v) {
 			icon = "MUTE_IPO_ON"
 		}
 		rd.Icon(kit.IconsLookup(icon), float32(ra.Xmin)+float32(ra.W())*0.5,
-			float32(ra.Ymin)+float32(ra.H())*0.5, &w.Text, 1, 0)
+			float32(ra.Ymin)+float32(ra.H())*0.5, &col.Text, 1, 0)
 	}
 }
 
@@ -137,8 +140,9 @@ func videoPress(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-// videoDrag is video_drag.
-func videoDrag(n *kit.Node, e *kit.InputEvent) int {
+// Drag is video_drag.
+func (w *Video) Drag(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	v := kit.NodeVideo(n)
 	if scrubbing, _ := kit.VideoScrubbing(v); v != nil && scrubbing {
 		videoScrubTo(n, e.X)
@@ -146,8 +150,9 @@ func videoDrag(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// videoRelease is video_release.
-func videoRelease(n *kit.Node, _ *kit.InputEvent) int {
+// Release is video_release.
+func (w *Video) Release(_ *kit.InputEvent) int {
+	n := w.BaseWidget()
 	v := kit.NodeVideo(n)
 	if scrubbing, resume := kit.VideoScrubbing(v); v != nil && scrubbing {
 		kit.VideoSetScrubbing(v, false, resume)
@@ -172,7 +177,17 @@ func videoKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-var videoClass = &kit.Class{
-	Name: "video", A11yRole: kit.RoleVideo, Flags: kit.ClsInteractive,
-	Measure: videoMeasure, Draw: videoDraw, Press: videoPress, Drag: videoDrag, Release: videoRelease, Key: videoKey,
+type Video struct{ kit.Base }
+
+func (w *Video) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return videoPress(n, e)
+}
+func (w *Video) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return videoKey(n, e)
+}
+
+func (*Video) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "video", A11yRole: kit.RoleVideo, Flags: kit.ClsInteractive}
 }

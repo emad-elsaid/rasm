@@ -33,13 +33,13 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 	return out
 }
 
-// SetMenuItems stores a menu button's items through the class's MenuItemOwner hook.
+// SetMenuItems updates widgets implementing MenuItemOwner.
 func SetMenuItems(n *Node, items []MenuItem) {
 	if n == nil {
 		return
 	}
-	if n.Class.SetMenuItems != nil {
-		n.Class.SetMenuItems(n, items)
+	if setter, ok := n.Widget.(MenuSetter); ok {
+		setter.SetMenuItems(items)
 	}
 }
 

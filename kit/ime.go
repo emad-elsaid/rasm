@@ -117,13 +117,15 @@ func imeComp(n *Node) *ImeComp {
 	}
 	if n.Edit != nil {
 		// number fields, passwords and hotkey fields take no IME
-		if n.Edit.Mask != 0 || n.Class.Has(CapNoIme) {
+		if n.Edit.Mask != 0 || n.Has(CapNoIme) {
 			return nil
 		}
 		return &n.Edit.Ime
 	}
-	if n.Class.Has(CapMultilineInput) && n.Class.Ime != nil {
-		return n.Class.Ime(n)
+	if n.Has(CapMultilineInput) {
+		if c, ok := n.Widget.(IMEProvider); ok {
+			return c.Ime()
+		}
 	}
 	return nil
 }
@@ -142,8 +144,8 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 		// the composition replaces the selection
 		if f.Edit != nil {
 			f.Edit.DeleteSelection()
-		} else if f.Class.DeleteSelection != nil {
-			f.Class.DeleteSelection(f)
+		} else if c, ok := f.Widget.(SelectionDeleter); ok {
+			c.DeleteSelection()
 		}
 	case ImeComposition:
 		imeCompSet(c, e)
@@ -173,10 +175,10 @@ func (ctx *Context) ImeCommit() {
 	if c == nil || !c.Composing || len(c.Text) == 0 {
 		return
 	}
-	s := c.Text
+	text := c.Text
 	c.Composing = false
 	imeCompSet(c, &imeNone)
-	ctx.Key(s, "", 0)
+	ctx.Key(text, "", 0)
 }
 
 // imeSwallowKey is bk_ime_swallow_key: while composing, typed text and
@@ -205,7 +207,8 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 		return false
 	}
 	if f.Edit == nil {
-		return f.Class.DeleteSurrounding != nil && f.Class.DeleteSurrounding(f, before, after)
+		c, ok := f.Widget.(SurroundingDeleter)
+		return ok && c.DeleteSurrounding(before, after)
 	}
 	te := f.Edit
 	a, b := imeRuneRange(te.Text, te.Caret, before, after)

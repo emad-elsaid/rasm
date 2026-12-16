@@ -33,7 +33,7 @@ type scene struct {
 }
 
 func panel(name, category string, pinned bool) *kit.Node {
-	p := panelw.NewPanel()
+	p := panelw.NewPanel().BaseWidget()
 	p.Text = name
 	p.Category = category
 	if pinned {
@@ -44,15 +44,15 @@ func panel(name, category string, pinned bool) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.root = kit.NewColumn()
+	s.root = kit.NewColumn().BaseWidget()
 
-	s.header = screen.NewAreaheader()
-	view := controls.NewButton()
+	s.header = screen.NewAreaheader().BaseWidget()
+	view := controls.NewButton().BaseWidget()
 	view.Text = "View"
 	view.Weight = 0
-	sep := kit.NewSeparator()
+	sep := kit.NewSeparator().BaseWidget()
 	sep.Weight = 1 // a header spacer shares the spare width
-	opts := controls.NewButton()
+	opts := controls.NewButton().BaseWidget()
 	opts.Text = "Options"
 	opts.Weight = 0
 	s.header.Add(view)
@@ -60,11 +60,11 @@ func buildScene() *scene {
 	s.header.Add(opts)
 	s.root.Add(s.header)
 
-	body := kit.NewRow()
+	body := kit.NewRow().BaseWidget()
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
-	s.sidebar = screen.NewSidebar()
+	s.sidebar = screen.NewSidebar().BaseWidget()
 	s.sidebar.Weight = 0
 	kit.GeomSet(s.sidebar, "reqwidth", 210)
 	s.sidebar.Current = 0
@@ -83,15 +83,15 @@ func buildScene() *scene {
 	s.sidebar.Add(pinned)
 	body.Add(s.sidebar)
 
-	s.frame = kit.NewFrame()
+	s.frame = kit.NewFrame().BaseWidget()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
 	s.frame.Weight = 1
 	body.Add(s.frame)
 
-	radioRow := kit.NewRow()
+	radioRow := kit.NewRow().BaseWidget()
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := controls.NewRadio()
+		r := controls.NewRadio().BaseWidget()
 		r.Label = name
 		r.Weight = 0
 		if i == 0 {
@@ -106,7 +106,7 @@ func buildScene() *scene {
 	kit.GeomSet(radioRow, "pady1", 4)
 	s.frame.Add(radioRow)
 
-	s.canvas = kit.NewCanvas()
+	s.canvas = kit.NewCanvas().BaseWidget()
 	kit.SetGeomManager(s.canvas, kit.GeomPack)
 	kit.GeomSet(s.canvas, "side", 0)
 	kit.GeomSet(s.canvas, "expand", 1)

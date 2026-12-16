@@ -35,6 +35,10 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
 Most applications use `ui` alongside feature packages such as `ui/widgets`.
 Drop to `kit` when you need a class not wrapped by a feature package, or exact
 control over a context. Drop to `gpu` for custom drawing.
+See the [component directory](/reference/components) for all constructors, or
+jump to [List View](/components/list-view),
+[Number Slider](/components/number-slider), or
+[Color Picker](/components/color-picker).
 
 ## What it is not
 

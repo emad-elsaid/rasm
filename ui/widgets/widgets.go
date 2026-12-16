@@ -48,7 +48,7 @@ type LabelOpts struct {
 // Label is static text, optionally with an icon.
 func Label(text string, options ...LabelOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	o.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
@@ -77,7 +77,7 @@ type SeparatorOpts struct {
 // Separator is vertical space, optionally with a line.
 func Separator(options ...SeparatorOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := kit.NewSeparator()
+	n := kit.NewSeparator().BaseWidget()
 	o.Apply(n)
 	if o.Factor != nil {
 		n.SetFactor(*o.Factor)
@@ -91,7 +91,7 @@ func Separator(options ...SeparatorOpts) *kit.Node {
 // Spacer is empty space that takes its weight share of a row.
 func Spacer(options ...core.Opts) *kit.Node {
 	o := core.OneOption(options)
-	n := kit.NewSeparator()
+	n := kit.NewSeparator().BaseWidget()
 	o.Apply(n)
 	n.SetFactor(1)
 	return n
@@ -107,7 +107,7 @@ type ProgressOpts struct {
 // drawing, as upstream.
 func Progress(value float64, options ...ProgressOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := meter.NewProgress()
+	n := meter.NewProgress().BaseWidget()
 	o.Apply(n)
 	n.SetFactor(value)
 	if o.Text != "" {
@@ -127,7 +127,7 @@ type ButtonOpts struct {
 // Button is an operator button; OnClick runs when it is released over.
 func Button(text string, options ...ButtonOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := controls.NewButton()
+	n := controls.NewButton().BaseWidget()
 	o.Apply(n)
 	n.SetText(text)
 	if o.Icon != "" {
@@ -150,7 +150,7 @@ type IconButtonOpts struct {
 // IconButton is an icon-only button, flat unless Emboss.
 func IconButton(icon string, options ...IconButtonOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := controls.NewButton()
+	n := controls.NewButton().BaseWidget()
 	o.Apply(n)
 	if icon != "" {
 		n.SetIconName(icon)
@@ -190,8 +190,8 @@ func Decorator(value bool, options ...CheckOpts) *kit.Node {
 	return boolNode(controls.NewDecorator, "", value, o)
 }
 
-func boolNode(typ func() *kit.Node, label string, value bool, o CheckOpts) *kit.Node {
-	n := typ()
+func boolNode[T kit.Widget](typ func() T, label string, value bool, o CheckOpts) *kit.Node {
+	n := typ().BaseWidget()
 	o.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
@@ -268,8 +268,8 @@ func NumberSlider(label string, value float64, options ...NumberOpts) *kit.Node 
 	return numberNode(number.NewSlider, label, value, o)
 }
 
-func numberNode(typ func() *kit.Node, label string, value float64, o NumberOpts) *kit.Node {
-	n := typ()
+func numberNode[T kit.Widget](typ func() T, label string, value float64, o NumberOpts) *kit.Node {
+	n := typ().BaseWidget()
 	o.Apply(n)
 	if o.Integer {
 		n.SetInteger(true)
@@ -327,13 +327,13 @@ type TextOpts struct {
 // TextField is a single-line text field.
 func TextField(label, value string, options ...TextOpts) *kit.Node {
 	o := core.OneOption(options)
-	return textNode(text.NewText, label, value, o)
+	return textNode(func() *kit.Node { return text.NewText().BaseWidget() }, label, value, o)
 }
 
 // SearchField is Blender's search box.
 func SearchField(value string, options ...TextOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := textNode(text.NewSearch, "", value, o)
+	n := textNode(func() *kit.Node { return text.NewSearch().BaseWidget() }, "", value, o)
 	if o.Placeholder == "" { // the kit search box defaults to "Search"
 		n.SetPlaceholder("")
 	}
@@ -346,7 +346,7 @@ func HotkeyCapturing(n *kit.Node) bool { return n != nil && n.DragMode == 99 }
 // HotkeyField is a key binding captured by a click then a combination.
 func HotkeyField(label, value string, options ...TextOpts) *kit.Node {
 	o := core.OneOption(options)
-	return textNode(text.NewHotkey, label, value, o)
+	return textNode(func() *kit.Node { return text.NewHotkey().BaseWidget() }, label, value, o)
 }
 
 func textNode(typ func() *kit.Node, label, value string, o TextOpts) *kit.Node {
@@ -385,7 +385,7 @@ type TextAreaOpts struct {
 // TextArea is multi-line text.
 func TextArea(value string, options ...TextAreaOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := text.NewTextarea()
+	n := text.NewTextarea().BaseWidget()
 	o.Apply(n)
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)
@@ -417,7 +417,7 @@ type DropdownOpts struct {
 // Dropdown is an enum menu button; value is the selected item text.
 func Dropdown(label string, items []string, value string, options ...DropdownOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := choiceNode(menus.NewDropdown, label, items, value, o.ChoiceOpts)
+	n := choiceNode(func() *kit.Node { return menus.NewDropdown().BaseWidget() }, label, items, value, o.ChoiceOpts)
 	if o.IconOnly {
 		n.SetIconOnly(true)
 	}
@@ -434,7 +434,7 @@ type EnumOpts struct {
 // EnumRow is an expanded enum: joined radio buttons.
 func EnumRow(label string, items []string, value string, options ...EnumOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := choiceNode(menus.NewEnum, label, items, value, o.ChoiceOpts)
+	n := choiceNode(func() *kit.Node { return menus.NewEnum().BaseWidget() }, label, items, value, o.ChoiceOpts)
 	if o.Vertical {
 		n.SetVertical(true)
 	}
@@ -492,7 +492,7 @@ func ColorSwatch(label string, value core.Color, options ...SwatchOpts) *kit.Nod
 	o := core.OneOption(options)
 	// Upstream's default is white when the argument is omitted; Go always
 	// takes the value, so a transparent black stays transparent.
-	n := colorpicker.NewSwatch()
+	n := colorpicker.NewSwatch().BaseWidget()
 	o.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
@@ -524,7 +524,7 @@ type MeterOpts struct {
 // Meter is a progress bar with HTML's low/high/optimum gauge.
 func Meter(value float64, options ...MeterOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := meter.NewMeter()
+	n := meter.NewMeter().BaseWidget()
 	o.Apply(n)
 	if o.Min != nil {
 		n.SetMin(*o.Min)
@@ -555,7 +555,7 @@ type ScrollbarOpts struct {
 // Scrollbar is the stand-alone Tk-style scrollbar.
 func Scrollbar(options ...ScrollbarOpts) *kit.Node {
 	o := core.OneOption(options)
-	n := kit.NewScrollbar()
+	n := kit.NewScrollbar().BaseWidget()
 	o.Apply(n)
 	if o.Horizontal {
 		n.SetVertical(false)
@@ -573,7 +573,7 @@ func Scrollbar(options ...ScrollbarOpts) *kit.Node {
 // it.
 func Canvas(options ...core.Opts) *kit.Node {
 	o := core.OneOption(options)
-	n := kit.NewCanvas()
+	n := kit.NewCanvas().BaseWidget()
 	o.Apply(n)
 	return n
 }

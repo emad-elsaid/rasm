@@ -37,20 +37,19 @@ func (ctx *Context) NeedsRender() bool {
 
 // Render is BK_render: draw into r, returning the regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
-	outer := ctx.RD
-	ctx.RD = NewRenderer()
-	ctx.RD.Ctx = ctx
-	ctx.RD.Theme = ctx.Theme
-	defer func() { ctx.RD = outer }() // a nested frame restores its caller's state
-	regions := ctx.renderFrame(r, w, h, full)
+	frame := newRenderFrame(ctx, r, w, h)
+	ctx.RD.pushFrame(frame.renderer)
+	defer ctx.RD.popFrame(frame.renderer)
+	defer frame.renderer.EndFrame()
+	regions := ctx.renderFrame(frame, full)
 	ctx.Raster = r
 	return regions
 }
 
-func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
+func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
+	r, w, h := frame.raster, frame.width, frame.height
 	ctx.adoptTheme()
-	ctx.RD.BeginFrame(r, w, h)
-	ctx.Raster = r
+	frame.renderer.Theme = ctx.ThemeSnapshot()
 	ImageTick() // the C polls/tick images before the frame; waiters are damaged
 	if !anim.AnimHostClock() {
 		anim.AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
@@ -83,7 +82,7 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 	r.BeginFrame(w, h)
 	var regions int
 	if ctx.FullDirty {
-		ctx.drawRegion(R(0, 0, w, h))
+		ctx.drawRegion(frame, R(0, 0, w, h))
 		r.EndFrame()
 		regions = 1
 	} else {
@@ -94,13 +93,13 @@ func (ctx *Context) renderFrame(r *gpu.Raster, w, h int, full bool) int {
 			d.Xmax = min(d.Xmax, w)
 			d.Ymax = min(d.Ymax, h)
 			if d.Xmax > d.Xmin && d.Ymax > d.Ymin {
-				ctx.drawRegion(d)
+				ctx.drawRegion(frame, d)
 			}
 			bbox = rectUnion(bbox, d)
 		}
 		r.EndFrameRegion(bbox.Xmin, bbox.Ymin, bbox.W(), bbox.H())
 		regions = len(ctx.Dirty)
-		ctx.checkDamage(r, w, h)
+		ctx.checkDamage(frame)
 	}
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
@@ -136,9 +135,9 @@ func rectUnion(a, b Rect) Rect {
 
 // drawRegion is draw_region: the background, the root under the header
 // clip, the header, the region scrollbar, the popups.
-func (ctx *Context) drawRegion(rect Rect) {
-	w, h := ctx.WinW, ctx.WinH
-	rd := ctx.RD
+func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
+	w, h := frame.width, frame.height
+	rd := frame.renderer
 	rd.ClipReset(w, h)
 	rd.ClipPush(rect.Xmin, rect.Ymin, rect.W(), rect.H())
 	if rd.R.Alpha() { // a transparent window: no region background
@@ -168,14 +167,15 @@ func (ctx *Context) drawRegion(rect Rect) {
 
 // checkDamage is check_damage: BUI_CHECK_DAMAGE=1 redraws a partial
 // frame in full and counts the pixels the damage missed.
-func (ctx *Context) checkDamage(r *gpu.Raster, w, h int) {
+func (ctx *Context) checkDamage(frame *renderFrame) {
 	on := os.Getenv("BUI_CHECK_DAMAGE")
 	if on != "1" {
 		return
 	}
+	r, w, h := frame.raster, frame.width, frame.height
 	partial := append([]uint32(nil), r.Pixels()...)
 	r.BeginFrame(w, h)
-	ctx.drawRegion(R(0, 0, w, h))
+	ctx.drawRegion(frame, R(0, 0, w, h))
 	r.EndFrame()
 	px := r.Pixels()
 	var missed int

@@ -414,7 +414,7 @@ func (d *demo) layoutPage() *kit.Node {
 	splitRight := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("right pane · 70%", uiwidgets.LabelOpts{Color: dim()}))
 	split := ui.Split(splitLeft, splitRight, ui.SplitOpts{Factor: new(0.3), StackOpts: ui.StackOpts{Spacing: new(0)}})
 	split.SetHeight(4)
-	splitPanel := section("Split", "Drag the divider; the factor is the left pane's share.",
+	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
 		split,
 	)
 

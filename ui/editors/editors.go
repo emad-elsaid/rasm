@@ -53,10 +53,10 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 	if stops == nil {
 		stops = fallbackColorStops()
 	}
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	o.Apply(root)
 
-	band := coloreditors.NewRamp()
+	band := coloreditors.NewRamp().BaseWidget()
 	setRampStops(band, stops)
 	interp := colorRampInterpIndex(o.Interpolation)
 
@@ -141,20 +141,20 @@ func colorRampBand(n *kit.Node) *kit.Node {
 	if n == nil {
 		return nil
 	}
-	if kit.SameClass(n, coloreditors.RampClass()) {
+	if kit.Is[*coloreditors.Ramp](n) {
 		return n
 	}
-	return uicore.FindClass(n, coloreditors.RampClass())
+	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*coloreditors.Ramp](n) })
 }
 
 // colorRampPosField finds the position number field.
 func colorRampPosField(n *kit.Node) *kit.Node {
-	return uicore.FindClass(n, number.NumberClass())
+	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*number.Number](n) })
 }
 
 // colorRampSwatch finds the active stop's color swatch.
 func colorRampSwatch(n *kit.Node) *kit.Node {
-	return uicore.FindClass(n, colorpicker.SwatchClass())
+	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*colorpicker.Swatch](n) })
 }
 
 // colorRampSync writes the active stop into the controls without notifying.
@@ -275,7 +275,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	coloreditors.RampSetInterpolation(band, i)
-	if d := uicore.FindClass(n, menus.DropdownClass()); d != nil {
+	if d := uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*menus.Dropdown](n) }); d != nil {
 		d.SetValueInitial(float64(i))
 	}
 	colorRampNotify(n)
@@ -392,10 +392,10 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	if len(channels) > MaxCurveChannels {
 		channels = channels[:MaxCurveChannels]
 	}
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	o.Apply(root)
 
-	graph := coloreditors.NewCurve()
+	graph := coloreditors.NewCurve().BaseWidget()
 	if o.Height != nil {
 		graph.SetHeight(float32(*o.Height))
 	}
@@ -443,10 +443,10 @@ func curveGraph(n *kit.Node) *kit.Node {
 	if n == nil {
 		return nil
 	}
-	if kit.SameClass(n, coloreditors.CurveClass()) {
+	if kit.Is[*coloreditors.Curve](n) {
 		return n
 	}
-	return uicore.FindClass(n, coloreditors.CurveClass())
+	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*coloreditors.Curve](n) })
 }
 
 // CurveChannels is upstream's CurveMapping.channels.
@@ -488,7 +488,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 			if g := curveGraph(n); g != nil {
 				coloreditors.CurveSetChannel(g, i)
 			}
-			if e := uicore.FindClass(n, menus.EnumClass()); e != nil {
+			if e := uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*menus.Enum](n) }); e != nil {
 				e.SetValueInitial(float64(i))
 			}
 			return
@@ -624,7 +624,7 @@ type NormalBallOpts struct {
 // NormalBall is a direction picker drawn as a lit sphere; drag to aim.
 // The label is stored for accessibility; upstream accepts but ignores it.
 func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
-	n := coloreditors.NewNormal()
+	n := coloreditors.NewNormal().BaseWidget()
 	o.Apply(n)
 	if label != "" {
 		n.SetLabel(label)
@@ -697,7 +697,7 @@ type HistogramOpts struct {
 // with Channels 3 they are interleaved r, g, b triples (upstream's tuple
 // bins auto-detection has no Go equivalent; flatten them).
 func Histogram(bins []float64, o HistogramOpts) *kit.Node {
-	n := coloreditors.NewHistogram()
+	n := coloreditors.NewHistogram().BaseWidget()
 	o.Apply(n)
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))

@@ -34,7 +34,7 @@ type ListViewOpts struct {
 // ListView is Blender's UI list: wheel scrolls, arrows select,
 // double-click or F2 renames. Value is the selected index.
 func ListView(items []string, value int, o ListViewOpts) *kit.Node {
-	n := lists.NewList()
+	n := lists.NewList().BaseWidget()
 	o.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -129,7 +129,10 @@ func GridViewItems(n *kit.Node) []GridItem {
 		return nil
 	}
 	labels := n.Items.V
-	icons := n.ItemIconsS.V
+	icons := make([]string, kit.PropStrsCount(n, "icons"))
+	for i := range icons {
+		icons[i], _ = kit.PropStrsAt(n, "icons", i)
+	}
 	colors := lists.GridviewColors(n)
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
@@ -264,7 +267,7 @@ type TreeViewOpts struct {
 // TreeView is Blender's outliner. Arrows expand, double-click or F2
 // renames, the toggle columns are clicked or dragged.
 func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
-	n := lists.NewTree()
+	n := lists.NewTree().BaseWidget()
 	o.Apply(n)
 	rows := o.Rows
 	if rows <= 0 {
@@ -442,7 +445,7 @@ type GridViewOpts struct {
 // GridView is Blender's preview-tile grid; double-click or Return
 // activates a tile.
 func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
-	n := lists.NewGridview()
+	n := lists.NewGridview().BaseWidget()
 	o.Apply(n)
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
@@ -493,7 +496,8 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 		return kit.Rect{}
 	}
 	u := kit.Unit()
-	t := int(math.RoundToEven(float64(n.Tile) * float64(u)))
+	tile := kit.GetPropNum(n, "tile")
+	t := int(math.RoundToEven(tile * float64(u)))
 	pad := kit.Pad()
 	cols := (n.W - pad) / (t + pad)
 	if cols < 1 {
@@ -529,7 +533,7 @@ type FileBrowserOpts struct {
 // gets; browsing reads the real file system. OnSubmit gets the chosen
 // paths, or an empty slice when cancelled.
 func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
-	n := filebrowser.NewFilebrowser()
+	n := filebrowser.NewFilebrowser().BaseWidget()
 	o.Apply(n)
 	filebrowser.FBSetMode(n, int(o.Mode))
 	if o.Multiple {

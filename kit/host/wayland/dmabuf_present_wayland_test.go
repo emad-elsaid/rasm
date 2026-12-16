@@ -220,10 +220,10 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	s := &zcScene{root: root}
 	for range 3 {
-		b := controls.NewButton()
+		b := controls.NewButton().BaseWidget()
 		root.Add(b)
 		s.btns = append(s.btns, b)
 	}

@@ -276,6 +276,9 @@ func (r *Raster) SetAlpha(on bool) {
 		r.alpha = 0
 	}
 	r.fullDamage = true
+	if s, ok := r.sink.(alphaSink); ok {
+		s.SetAlpha(on)
+	}
 }
 
 // Alpha reports whether the frame keeps its alpha byte.

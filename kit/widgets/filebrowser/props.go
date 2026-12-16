@@ -1,4 +1,4 @@
-// Typed setters and getters for the file browser class properties.
+// Typed setters and getters for file browser properties.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 

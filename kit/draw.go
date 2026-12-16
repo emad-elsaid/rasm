@@ -232,14 +232,14 @@ var (
 		{-0.352077, 0.532607}, {-0.352077, -0.549313}, {0.330000, -0.008353}}
 )
 
-func widgetInit(w *widgetBase) {
+func widgetInit(rd *Renderer, w *widgetBase) {
 	*w = widgetBase{}
 	w.drawInner, w.drawOutline, w.drawEmboss = true, true, true
-	w.p.Pixelsize = Px()
+	w.p.Pixelsize = rd.Px()
 }
 
-func roundBoxEdges(w *widgetBase, roundboxalign int, rect Rect, rad float32) {
-	px := Px()
+func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, rad float32) {
+	px := rd.Px()
 	radi := rad - px
 	hnum := 2
 	if roundboxalign&(CnrTL|CnrTR) == (CnrTL|CnrTR) || roundboxalign&(CnrBR|CnrBL) == (CnrBR|CnrBL) {
@@ -411,7 +411,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	if w.BorderExtra != 0 {
 		width := ClampF(1+w.BorderExtra, 0, 16)
 		if width > 0 {
-			p.Pixelsize = Px() * width
+			p.Pixelsize = rd.Px() * width
 		} else {
 			p.Pixelsize = 0.01
 		}
@@ -440,8 +440,8 @@ func swapShade(w *WCol) { w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop }
 // WidgetBut is bk_widget_but.
 func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 	wtb.drawEmboss = state&STAlignDown == 0
 	if state&STNoEmboss != 0 {
 		wtb.drawOutline, wtb.drawEmboss = false, false
@@ -454,15 +454,15 @@ func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 
 // WidgetNumbut is bk_widget_numbut; it trims rect for the text.
 func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
-	rad := WidgetRadius(w)
-	px := Px()
+	rad := rd.WidgetRadius(w)
+	px := rd.Px()
 	handleWidth := min(rect.W()/3, int(float32(rect.H())*0.7))
 	if state&STSelect != 0 {
 		swapShade(w)
 	}
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, *rect, rad)
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, *rect, rad)
 
 	if state&STHover != 0 && state&STTextInput == 0 {
 		var wcolZone WCol
@@ -470,7 +470,7 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 		var rz Rect
 
 		// left arrow zone
-		widgetInit(&wtbZone)
+		widgetInit(rd, &wtbZone)
 		wtbZone.drawOutline, wtbZone.drawEmboss = false, false
 		wcolZone = *w
 		copy(wcolZone.Item[:3], w.Text[:3])
@@ -479,12 +479,12 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 		}
 		rz = *rect
 		rz.Xmax = rect.Xmin + handleWidth + int(px)
-		roundBoxEdges(&wtbZone, corners&^(CnrTR|CnrBR), rz, rad)
+		roundBoxEdges(rd, &wtbZone, corners&^(CnrTR|CnrBR), rz, rad)
 		shapePresetInitNumberArrows(&wtbZone.tria1, rz, 0.6, 'l')
 		rd.widgetbaseDraw(&wtbZone, &wcolZone)
 
 		// right arrow zone
-		widgetInit(&wtbZone)
+		widgetInit(rd, &wtbZone)
 		wtbZone.drawOutline, wtbZone.drawEmboss = false, false
 		wcolZone = *w
 		copy(wcolZone.Item[:3], w.Text[:3])
@@ -493,12 +493,12 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 		}
 		rz = *rect
 		rz.Xmin = rect.Xmax - handleWidth - int(px)
-		roundBoxEdges(&wtbZone, corners&^(CnrTL|CnrBL), rz, rad)
+		roundBoxEdges(rd, &wtbZone, corners&^(CnrTL|CnrBL), rz, rad)
 		shapePresetInitNumberArrows(&wtbZone.tria1, rz, 0.6, 'r')
 		rd.widgetbaseDraw(&wtbZone, &wcolZone)
 
 		// middle highlight zone
-		widgetInit(&wtbZone)
+		widgetInit(rd, &wtbZone)
 		wtbZone.drawOutline, wtbZone.drawEmboss = false, false
 		wcolZone = *w
 		copy(wcolZone.Item[:3], w.Text[:3])
@@ -508,7 +508,7 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 		rz = *rect
 		rz.Xmin = rect.Xmin + handleWidth - int(px)
 		rz.Xmax = rect.Xmax - handleWidth + int(px)
-		roundBoxEdges(&wtbZone, 0, rz, 0)
+		roundBoxEdges(rd, &wtbZone, 0, rz, 0)
 		rd.widgetbaseDraw(&wtbZone, &wcolZone)
 
 		// outline
@@ -529,10 +529,10 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 // WidgetNumslider is bk_widget_numslider; it trims rect for the text.
 func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, factor float32) {
 	var wtb, wtb1 widgetBase
-	widgetInit(&wtb)
-	widgetInit(&wtb1)
-	rad := WidgetRadius(w)
-	roundBoxEdges(&wtb, corners, *rect, rad)
+	widgetInit(rd, &wtb)
+	widgetInit(rd, &wtb1)
+	rad := rd.WidgetRadius(w)
+	roundBoxEdges(rd, &wtb, corners, *rect, rad)
 	wtb.drawOutline = false
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
@@ -562,7 +562,7 @@ func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, fac
 			rect1.Xmax = rect1.Xmin + int(minWidth)
 			factorDiscard = factorUI / minWidth
 		}
-		roundBoxEdges(&wtb1, cornersSlider, rect1, rad)
+		roundBoxEdges(rd, &wtb1, cornersSlider, rect1, rad)
 		wtb1.drawOutline = false
 		wtb1.drawEmboss = false
 		// alpha_discard: keep the left factorDiscard of the slider shape
@@ -592,8 +592,8 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 		swapShade(w)
 	}
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
 }
@@ -601,8 +601,8 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 // WidgetMenubut is bk_widget_menubut; it trims rect for the text.
 func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, *rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, *rect, rd.WidgetRadius(w))
 	shapePresetTriasFromRectMenu(&wtb.tria1, *rect)
 	if state&STNoEmboss != 0 {
 		wtb.drawInner, wtb.drawOutline, wtb.drawEmboss = false, false, false
@@ -617,9 +617,9 @@ func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
 func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 	rt := *rect
 	var wtb widgetBase
-	widgetInit(&wtb)
+	widgetInit(rd, &wtb)
 	rt.Xmax = rt.Xmin + rt.H() // square
-	delta := int((float32(rt.H()) - 2*Px()) / 6)
+	delta := int((float32(rt.H()) - 2*rd.Px()) / 6)
 	rt.Xmin += delta
 	rt.Xmax -= delta
 	rt.Ymin += delta
@@ -632,7 +632,7 @@ func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 		w.Inner = c
 	}
 	rad := w.Roundness * float32(rt.H()) // widget_radius_from_rcti
-	roundBoxEdges(&wtb, CnrAll, rt, rad)
+	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
 	if state&STIndeterminate != 0 {
 		shapePresetTriasFromRectDash(&wtb.tria1, rt)
 	} else if state&STSelect != 0 {
@@ -648,8 +648,8 @@ func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 		var wtb widgetBase
 		w.Inner = w.InnerSel
 		copy(w.Text[:3], w.TextSel[:3])
-		widgetInit(&wtb)
-		roundBoxEdges(&wtb, corners, rect, WidgetRadius(w))
+		widgetInit(rd, &wtb)
+		roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 		rd.widgetbaseDraw(&wtb, w)
 	}
 }
@@ -657,19 +657,19 @@ func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 // WidgetMenuItemBut is bk_widget_menu_itembut; it pads rect.
 func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	padding := int(0.125 * float32(Unit()))
+	widgetInit(rd, &wtb)
+	padding := int(0.125 * float32(rd.Unit()))
 	rect.Xmin += padding
 	rect.Xmax -= padding
-	roundBoxEdges(&wtb, CnrAll, *rect, WidgetRadius(w))
+	roundBoxEdges(rd, &wtb, CnrAll, *rect, rd.WidgetRadius(w))
 	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetListItemBut is bk_widget_list_itembut.
 func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, CnrAll, rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, CnrAll, rect, rd.WidgetRadius(w))
 	if state&STHover != 0 {
 		colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
 		if state&STSelect != 0 {
@@ -684,12 +684,12 @@ func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 // WidgetBox is bk_widget_box.
 func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) {
 	var wtb widgetBase
-	widgetInit(&wtb)
+	widgetInit(rd, &wtb)
 	wc := *w
 	if color != nil && color[3] != 0 {
 		wc.Inner = *color
 	}
-	roundBoxEdges(&wtb, corners, rect, WidgetRadius(&wc))
+	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(&wc))
 	rd.widgetbaseDraw(&wtb, &wc)
 }
 
@@ -697,14 +697,14 @@ func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) 
 func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float32) {
 	rectBar := rect
 	var wtb, wtbBar widgetBase
-	widgetInit(&wtb)
-	widgetInit(&wtbBar)
-	ofs := WidgetRadius(w)
+	widgetInit(rd, &wtb)
+	widgetInit(rd, &wtbBar)
+	ofs := rd.WidgetRadius(w)
 	width := ClampF(factor, 0, 1) * float32(rect.W())
 	width = max(width, ofs) // ensure minimum size
 	rectBar.Xmax = rectBar.Xmin + int(width)
-	roundBoxEdges(&wtb, corners, rect, ofs)
-	roundBoxEdges(&wtbBar, corners, rectBar, ofs)
+	roundBoxEdges(rd, &wtb, corners, rect, ofs)
+	roundBoxEdges(rd, &wtbBar, corners, rectBar, ofs)
 	rd.widgetbaseDraw(&wtb, w)
 	bar := *w
 	copy(bar.Inner[:3], bar.Item[:3]) // "slider" bar color
@@ -714,8 +714,8 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 // WidgetSwatch is bk_widget_swatch.
 func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [4]float32) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 	col := colIn
 	showAlphaCheckers := col[3] < 1
 	if state&STDisabled != 0 {
@@ -728,7 +728,7 @@ func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [
 // WidgetScroll is bk_widget_scroll.
 func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	var wtb widgetBase
-	widgetInit(&wtb)
+	widgetInit(rd, &wtb)
 	horizontal := rect.W() > rect.H()
 	rad := w.Roundness * float32(rect.H())
 	if !horizontal {
@@ -738,7 +738,7 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	if horizontal {
 		swapShade(w)
 	}
-	roundBoxEdges(&wtb, CnrAll, rect, rad)
+	roundBoxEdges(rd, &wtb, CnrAll, rect, rad)
 	rd.widgetbaseDraw(&wtb, w)
 	if slider.W() < 2 || slider.H() < 2 {
 		return
@@ -760,24 +760,24 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 		}
 	}
 	wtb.drawEmboss = false
-	roundBoxEdges(&wtb, CnrAll, slider, rad)
+	roundBoxEdges(rd, &wtb, CnrAll, slider, rad)
 	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetTab is bk_widget_tab.
 func (rd *Renderer) WidgetTab(w *WCol, rect Rect, state, corners int) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	roundBoxEdges(&wtb, corners, rect, WidgetRadius(w))
+	widgetInit(rd, &wtb)
+	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
 	rd.widgetbaseDraw(&wtb, w)
 }
 
 func (rd *Renderer) widgetMenuBack(w *WCol, rect Rect, corners int) {
 	var wtb widgetBase
-	widgetInit(&wtb)
-	radius := WidgetRadius(w)
+	widgetInit(rd, &wtb)
+	radius := rd.WidgetRadius(w)
 	rd.ShadowRect(rect, radius) // widget_softshadow
-	roundBoxEdges(&wtb, corners, rect, radius)
+	roundBoxEdges(rd, &wtb, corners, rect, radius)
 	wtb.drawEmboss = false
 	rd.widgetbaseDraw(&wtb, w)
 }
@@ -820,17 +820,17 @@ func (rd *Renderer) HTMLPolyline(pts [][2]float32, c [4]float32, width float32) 
 
 // Shadow is bk_shadow: widget_softshadow().
 func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
-	px := Px()
+	px := rd.Px()
 	rd.R.Shadow(float32(rect.Xmin)+px, float32(rect.Ymin)+px,
 		float32(rect.W())-2*px, float32(rect.H())-2*px, rad,
-		float32(rd.Theme.MenuShadowWidth)*settingsNow().scale, rd.Theme.MenuShadowFac)
+		float32(rd.Theme.MenuShadowWidth)*rd.Scale(), rd.Theme.MenuShadowFac)
 }
 
 // Checker is bk_checker: UI_ALPHA_CHECKER_DARK / LIGHT, 8 px cells.
 func (rd *Renderer) Checker(x, y, w, h float32) {
 	dark := [4]float32{100.0 / 255, 100.0 / 255, 100.0 / 255, 1}
 	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}
-	cell := FloorF(8*settingsNow().scale + 0.5)
+	cell := FloorF(8*rd.Scale() + 0.5)
 	rd.R.FillRect(x, y, w, h, dark)
 	for yy := y; yy < y+h; yy += cell {
 		row := int((yy - y) / cell)

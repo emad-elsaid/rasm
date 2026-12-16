@@ -69,10 +69,10 @@ func TestPrimarySetWithoutManager(t *testing.T) {
 }
 
 func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
-	n := text.NewText()
+	n := text.NewText().BaseWidget()
 	n.Text = "ab"
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20

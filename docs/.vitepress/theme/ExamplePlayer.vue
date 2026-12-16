@@ -5,6 +5,7 @@ import { mountExample, supported } from './examples.js'
 
 const props = defineProps({
   name: { type: String, required: true },
+  variant: { type: String, default: '' },
   caption: { type: String, default: '' },
   aspect: { type: String, default: '16 / 10' },
 })
@@ -61,7 +62,8 @@ onBeforeUnmount(() => {
       ref="canvasEl"
       class="example-canvas"
       :style="frameStyle"
-      :aria-label="caption || `${name} example`"
+      :data-variant="variant || undefined"
+      :aria-label="caption || `${name}${variant ? ` ${variant}` : ''} example`"
     />
     <p v-if="state === 'error'" class="example-error">
       This example failed to start: {{ error }}

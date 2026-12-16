@@ -27,30 +27,30 @@ func gauss(x, mu, sigma float64) float32 {
 }
 
 func editors(timeout time.Duration, dump string) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
 	root.Add(demoutil.Label("Color editors: ramp, curve, normal ball, histogram"))
 
-	row := kit.NewRow()
-	ramp := coloreditors.NewRamp()
+	row := kit.NewRow().BaseWidget()
+	ramp := coloreditors.NewRamp().BaseWidget()
 	ramp.Weight = 2
 	coloreditors.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	coloreditors.RampSetInterpolation(ramp, 1) // ease
-	curve := coloreditors.NewCurve()
+	curve := coloreditors.NewCurve().BaseWidget()
 	curve.Weight = 2
 	coloreditors.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 	row.Add(ramp)
 	row.Add(curve)
 	root.Add(row)
 
-	row2 := kit.NewRow()
-	normal := coloreditors.NewNormal()
+	row2 := kit.NewRow().BaseWidget()
+	normal := coloreditors.NewNormal().BaseWidget()
 	normal.Weight = 1
-	hist := coloreditors.NewHistogram()
+	hist := coloreditors.NewHistogram().BaseWidget()
 	hist.Weight = 2
 	const nb = 48
 	bins := make([]float32, nb*3)
@@ -136,18 +136,18 @@ func editors(timeout time.Duration, dump string) {
 
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := coloreditors.RampCount(ramp)
-	ramp.Class.Press(ramp, &kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
+	ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
 	demoutil.Check("Ctrl+click adds a ramp stop", coloreditors.RampCount(ramp) == before+1)
-	ramp.Class.Release(ramp, &kit.InputEvent{})
+	ramp.Widget.(kit.Releaser).Release(&kit.InputEvent{})
 
 	beforePts := coloreditors.CurveCount(curve, 0)
-	curve.Class.Press(curve, &kit.InputEvent{
+	curve.Widget.(kit.Presser).Press(&kit.InputEvent{
 		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: kit.Ctrl,
 	})
 	demoutil.Check("Ctrl+click adds a curve point", coloreditors.CurveCount(curve, 0) == beforePts+1)
-	curve.Class.Release(curve, &kit.InputEvent{})
+	curve.Widget.(kit.Releaser).Release(&kit.InputEvent{})
 
-	normal.Class.Press(normal, &kit.InputEvent{X: normal.X + normal.W, Y: ncy})
+	normal.Widget.(kit.Presser).Press(&kit.InputEvent{X: normal.X + normal.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)

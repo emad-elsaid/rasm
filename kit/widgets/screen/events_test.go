@@ -10,8 +10,8 @@ import (
 
 func TestAreaEventReachesScreenThenArea(t *testing.T) {
 	kit.SetScale(1)
-	screen := NewScreen()
-	area := NewArea("Viewport")
+	screen := NewScreen().BaseWidget()
+	area := NewArea("Viewport").BaseWidget()
 	screen.Add(area)
 	ctx := kit.NewContext(screen)
 	var order []string

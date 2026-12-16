@@ -1,20 +1,19 @@
-// The first widget classes: label, separator, box, and the draw tree.
-// Faithful port of those classes in upstream kit/intern/kit_widgets.c
-// and draw_tree_in from kit_core.c.
-//
+// The first widgets: label, separator, box, and the draw tree.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
-// labelMeasure is label_measure: the widest line of a multi-line label.
-func (rd *Renderer) labelMeasure(n *Node) (int, int) {
+type Label struct{ Base }
+
+func (*Label) WidgetInfo() Metadata { return Metadata{Name: "label", A11yRole: RoleLabel} }
+
+func (w *Label) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
 	if iw, ih, ok := NodeImageSize(n); ok && n.Text == "" {
 		return iw, ih
 	}
-	s := n.Text
-	widest := 0
-	lines := 1
-	for line := s; ; lines++ {
+	widest, lines := 0, 1
+	for line := n.Text; ; lines++ {
 		end := -1
 		for i := 0; i < len(line); i++ {
 			if line[i] == '\n' {
@@ -26,98 +25,83 @@ func (rd *Renderer) labelMeasure(n *Node) (int, int) {
 		if end >= 0 {
 			part = line[:end]
 		}
-		if w := int(rd.ContentWidth(part, n.Icon, n.Flags&NFBold != 0)); w > widest {
-			widest = w
+		if width := int(rd.ContentWidth(part, n.Icon, n.Flags&NFBold != 0)); width > widest {
+			widest = width
 		}
 		if end < 0 {
 			break
 		}
 		line = line[end+1:]
 	}
-	w := widest + 2*Pad()
-	var h int
+	height := rd.Unit()
 	if lines > 1 {
-		h = max(Unit(), int(float32(lines)*rd.LineHeight())+Pad())
-	} else {
-		h = Unit()
+		height = max(rd.Unit(), int(float32(lines)*rd.LineHeight())+rd.Pad())
 	}
-	return w, h
+	return widest + 2*rd.Pad(), height
 }
 
-// labelDraw is label_draw.
-func (rd *Renderer) labelDraw(n *Node) {
-	c := ActiveTheme().Text
+func (w *Label) Draw(rd *Renderer) {
+	n := w.BaseWidget()
+	color := rd.ThemeSnapshot().Text
 	if n.HasColorText {
-		c = n.ColorText
+		color = n.ColorText
 	}
 	if !n.Enabled() {
-		c[3] /= 2
+		color[3] /= 2
 	}
-	r := NodeRect(n)
+	rect := NodeRect(n)
 	if nodeImageRef(n) != nil {
-		rd.nodeImageDraw(n, r, AlphaOr(n, 1, 0.5))
+		rd.nodeImageDraw(n, rect, AlphaOr(n, 1, 0.5))
 		if n.Text == "" {
 			return
 		}
 	}
 	if n.Icon != 0 {
-		rd.TextIcon(r, n.Text, n.Icon, c, n.Align, n.Enabled())
+		rd.TextIcon(rect, n.Text, n.Icon, color, n.Align, n.Enabled())
 	} else {
-		// BUT_NO_TEXT_PADDING: labels without icons sit one pixel in
-		rd.TextInPad(r, n.Text, c, n.Align, n.Flags&NFBold != 0, int(Px()))
+		rd.TextInPad(rect, n.Text, color, n.Align, n.Flags&NFBold != 0, int(rd.Px()))
 	}
 }
 
-var labelClass = &Class{
-	Name: "label", A11yRole: RoleLabel,
-	Measure: (*Renderer).labelMeasure, Draw: (*Renderer).labelDraw,
-}
+type Separator struct{ Base }
 
-// separatorInit is separator_init.
-func separatorInit(n *Node) { n.Factor = 0.5 }
+func (*Separator) WidgetInfo() Metadata { return Metadata{Name: "separator"} }
 
-// separatorMeasure is separator_measure.
-func (rd *Renderer) separatorMeasure(n *Node) (int, int) {
-	size := max(1, int(n.Factor*float64(Unit())))
+func (w *Separator) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
+	size := max(1, int(n.Factor*float64(rd.Unit())))
 	if n.Flags&NFVertical != 0 {
 		return size, 0
 	}
 	return 0, size
 }
 
-// separatorDraw is separator_draw: only when NF_LINE, the theme's
-// text color at 0.15 alpha (kit_widgets.c 1632-1644).
-func (rd *Renderer) separatorDraw(n *Node) {
+func (w *Separator) Draw(rd *Renderer) {
+	n := w.BaseWidget()
 	if n.Flags&NFLine == 0 {
 		return
 	}
-	r := NodeRect(n)
-	c := RGBAAlpha(ActiveTheme().Text, 0.15)
+	rect := NodeRect(n)
+	color := RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
 	if n.Flags&NFVertical != 0 {
-		rd.FillF(float32(r.Xmin)+float32(r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
+		rd.FillF(float32(rect.Xmin)+float32(rect.W()/2), float32(rect.Ymin), 1, float32(rect.H()), color)
 	} else {
-		rd.FillF(float32(r.Xmin), float32(r.Ymin)+float32(r.H()/2), float32(r.W()), 1, c)
+		rd.FillF(float32(rect.Xmin), float32(rect.Ymin)+float32(rect.H()/2), float32(rect.W()), 1, color)
 	}
 }
 
-var separatorClass = &Class{
-	Name: "separator", Init: separatorInit,
-	Measure: (*Renderer).separatorMeasure, Draw: (*Renderer).separatorDraw,
-}
+type Box struct{ Base }
 
-// boxInit is box_init.
-func boxInit(n *Node) { n.Padding = IRound(0.3 * float32(Unit())) }
+func (*Box) WidgetInfo() Metadata { return Metadata{Name: "box"} }
 
-// boxDraw is box_draw: bk_widget_box, which clamps the corners and applies
-// the theme's BorderExtra and emboss options.
-func (rd *Renderer) boxDraw(n *Node) {
-	w := ActiveTheme().Box
-	rd.WidgetBox(&w, NodeRect(n), n.Corners, nil)
-}
+func (w *Box) Measure(rd *Renderer) (int, int) { return rd.columnMeasure(w.BaseWidget()) }
 
-var boxClass = &Class{
-	Name: "box", Init: boxInit,
-	Measure: (*Renderer).columnMeasure, Arrange: (*Renderer).columnArrange, Draw: (*Renderer).boxDraw,
+func (w *Box) Arrange(rd *Renderer) { rd.columnArrange(w.BaseWidget()) }
+
+func (w *Box) Draw(rd *Renderer) {
+	n := w.BaseWidget()
+	box := rd.ThemeSnapshot().Box
+	rd.WidgetBox(&box, NodeRect(n), n.Corners, nil)
 }
 
 // DrawTree is bk_draw_tree: the frame's draw pass over a node subtree.
@@ -134,7 +118,6 @@ func DrawTree(n *Node, rd *Renderer) {
 	drawTreeIn(n, rd)
 }
 
-// drawLift is the node a drag draws outside its layout place, if any.
 func drawLift(rd *Renderer) *Node {
 	if rd.Ctx == nil {
 		return nil
@@ -142,12 +125,9 @@ func drawLift(rd *Renderer) *Node {
 	return rd.Ctx.DragLift
 }
 
-// DrawKids is DrawTree over every child; a lifted node draws last so a
-// dragged panel floats above its siblings.
+// DrawKids is DrawTree over every child; a lifted node draws last.
 func DrawKids(n *Node, rd *Renderer) { drawKids(n, rd, nil) }
 
-// drawKids draws the children shown accepts, deferring the one a drag
-// lifts so it stays above the siblings it passes.
 func drawKids(n *Node, rd *Renderer, shown func(*Node) bool) {
 	lift := drawLift(rd)
 	var deferred *Node
@@ -167,31 +147,26 @@ func drawKids(n *Node, rd *Renderer, shown func(*Node) bool) {
 }
 
 func drawTreeIn(n *Node, rd *Renderer) {
-	if n.Class.CanDrawTree() {
-		n.Class.DrawTree(rd, n)
+	if c, ok := n.Widget.(TreeDrawer); ok {
+		c.DrawTree(rd)
 		return
 	}
-	// a lifted node draws outside its layout reach: draw the ancestors
 	lift := drawLift(rd)
 	if lift == nil || !lift.IsWithin(n) {
-		// skip whole subtrees outside the redrawn region: all the node and
-		// its kids draw lies within its reach
-		m := max(classMargin(n), n.Reach)
-		r := R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
-		if !rd.ClipVisible(r) {
+		margin := max(classMargin(n), n.Reach)
+		rect := R(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
+		if !rd.ClipVisible(rect) {
 			return
 		}
 	}
-	if n.Class.CanDraw() {
-		ts := rd.TextScale
+	if c, ok := n.Widget.(Drawer); ok {
+		scale := rd.TextScale
 		rd.TextScale = 1
 		if n.FontScale > 0 {
 			rd.TextScale = n.FontScale
 		}
-		if n.Class.Draw != nil {
-			n.Class.Draw(rd, n)
-		}
-		rd.TextScale = ts
+		c.Draw(rd)
+		rd.TextScale = scale
 	}
 	DrawKids(n, rd)
 }

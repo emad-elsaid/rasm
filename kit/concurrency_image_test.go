@@ -43,8 +43,8 @@ func TestConcurrentImageFrames(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			root := kit.NewColumn()
-			img := media.NewImage()
+			root := kit.NewColumn().BaseWidget()
+			img := media.NewImage().BaseWidget()
 			kit.SetNodeImageSource(img, path, 0)
 			img.W, img.H = 32, 32
 			root.Add(img)

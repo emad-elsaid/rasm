@@ -25,7 +25,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestMeterRangeDefaults(t *testing.T) {
-	m := NewMeter()
+	m := NewMeter().BaseWidget()
 	require.NotNil(t, m)
 	lo, _ := MeterGetNum(m, "low")
 	hi, _ := MeterGetNum(m, "high")
@@ -38,8 +38,11 @@ func TestMeterRangeDefaults(t *testing.T) {
 }
 
 func TestMeterClampsAndRegions(t *testing.T) {
-	m := NewMeter()
+	m := NewMeter().BaseWidget()
+	other := NewMeter().BaseWidget()
 	require.True(t, MeterSetNum(m, "low", 0.2))
+	otherLow, _ := MeterGetNum(other, "low")
+	require.InDelta(t, 0.0, otherLow, 0)
 	require.True(t, MeterSetNum(m, "high", 0.8))
 	require.True(t, MeterSetNum(m, "optimum", 1.5)) // clamped to vmax=1
 	opt, _ := MeterGetNum(m, "optimum")
@@ -73,12 +76,12 @@ func TestMeterClampsAndRegions(t *testing.T) {
 
 func TestMeterDrawsProgress(t *testing.T) {
 	r := drawRig(120, 20)
-	m := NewMeter()
+	m := NewMeter().BaseWidget()
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
-	m.Class.Draw(testRD, m)
-	fill := kit.RGBA(kit.ActiveTheme().Progress.Item)
+	m.Widget.(kit.Drawer).Draw(testRD)
+	fill := kit.RGBA(testRD.ThemeSnapshot().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixel(r, 10, 10)&0xFF)/255, 0.02)
-	track := kit.RGBA(kit.ActiveTheme().Progress.Inner)
+	track := kit.RGBA(testRD.ThemeSnapshot().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixel(r, 90, 10)&0xFF)/255, 0.02)
 }

@@ -1,9 +1,4 @@
-// Accessibility trees (BUI_kit.h "accessibility"). A context's tree is
-// built on demand from its nodes: each class says what it is (Class.A11yRole)
-// and, for what it draws itself, describes the items (Class.A11yItem); the
-// rest comes from the generic node fields. Faithful port of upstream
-// kit/intern/a11y/a11y.c.
-//
+// Build accessibility trees from widget roles and items, as in kit/intern/a11y/a11y.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit

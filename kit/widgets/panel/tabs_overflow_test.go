@@ -13,7 +13,7 @@ import (
 var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
 
 func overflowTabs(w int) *kit.Node {
-	t := NewTabs()
+	t := NewTabs().BaseWidget()
 	t.Items.V = append([]string(nil), tabLabels...)
 	for range tabLabels {
 		t.Add(labelNode("page"))
@@ -76,7 +76,7 @@ func TestTabsWheelScrollsOnlyWhenOverflowing(t *testing.T) {
 	n.ScrollX = 0
 	tabsWheel(n, &kit.InputEvent{Y: in, WheelY: -30})
 	require.Equal(t, 30, n.ScrollX)
-	require.Zero(t, tabsWheel(n, &kit.InputEvent{Y: n.Y + tabH() + 5, Delta: -1}))
+	require.Zero(t, tabsWheel(n, &kit.InputEvent{Y: n.Y + tabH(n) + 5, Delta: -1}))
 
 	wide := overflowTabs(3000)
 	require.Zero(t, tabsWheel(wide, &kit.InputEvent{Y: in, Delta: -1}))
@@ -114,14 +114,14 @@ func TestTabsClickHalfClippedTabRevealsIt(t *testing.T) {
 	tabsPress(n, &kit.InputEvent{X: tx + tw - 3, Y: n.Y + 5})
 	require.Equal(t, 3, n.Current)
 	x, _ := tabGeom(testRD, n, 3)
-	require.GreaterOrEqual(t, x, n.X+tabH())
+	require.GreaterOrEqual(t, x, n.X+tabH(n))
 	requireTabVisible(t, n, 3)
 }
 
 func TestTabsChevrons(t *testing.T) {
 	n := overflowTabs(150)
 	total := tabsExtent(n)
-	cw := tabH()
+	cw := tabH(n)
 	n.Current = 2
 	tabsPress(n, &kit.InputEvent{X: n.X + 2, Y: n.Y + 5}) // no left chevron at the start
 	require.Equal(t, 0, n.Current)
@@ -154,7 +154,7 @@ func TestTabsResizeReclamps(t *testing.T) {
 }
 
 func overflowSide(h int) *kit.Node {
-	n := NewSidetabs()
+	n := NewSidetabs().BaseWidget()
 	n.Items.V = make([]string, 12)
 	for range 12 {
 		n.Add(labelNode("page"))
@@ -164,13 +164,22 @@ func overflowSide(h int) *kit.Node {
 	return n
 }
 
-func sideExtent(n *kit.Node) int { return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH() + sideGap() }
+func TestSidetabsOwnDynamicIconItems(t *testing.T) {
+	n := NewSidetabs()
+	require.True(t, kit.SetPropStrs(n, "icons", []string{"OBJECT_DATA"}))
+	require.Equal(t, 1, kit.PropStrsCount(n, "icons"))
+	require.Equal(t, kit.IconsLookup("OBJECT_DATA"), n.BaseWidget().ItemIcon(0))
+}
+
+func sideExtent(n *kit.Node) int {
+	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH(n) + sideGap(n)
+}
 
 func requireSideVisible(t *testing.T, n *kit.Node, i int) {
 	t.Helper()
 	y := sideTabY(n, i) - n.Scroll
 	require.GreaterOrEqual(t, y, n.Y)
-	require.LessOrEqual(t, y+sideTabH(), n.Y+n.H)
+	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
 }
 
 func TestSideTabsWheelScrollsOnlyWhenOverflowing(t *testing.T) {
@@ -200,7 +209,7 @@ func TestSideTabsRevealChevronsAndResize(t *testing.T) {
 	tabsSelect(n, 0)
 	require.Zero(t, n.Scroll)
 
-	bw := sideBarW()
+	bw := sideBarW(n)
 	sidetabsPress(n, &kit.InputEvent{X: n.X + bw/2, Y: n.Y + n.H - 2})
 	require.Greater(t, n.Scroll, 0)
 	require.Zero(t, n.Current)
@@ -229,7 +238,7 @@ func TestTabsDrawClipsToNodeRect(t *testing.T) {
 	n := overflowTabs(150)
 	n.X, n.Y = 100, 10
 	tabsDraw(testRD, n)
-	th := tabH()
+	th := tabH(n)
 	for y := n.Y + 2; y < n.Y+th; y++ {
 		for x := 0; x < 500; x++ {
 			if x < n.X || x >= n.X+n.W {
@@ -240,7 +249,8 @@ func TestTabsDrawClipsToNodeRect(t *testing.T) {
 }
 
 func TestTabsDrawChevronsOnlyWhenScrollable(t *testing.T) {
-	cw, y := tabH(), 10+tabH()/2
+	n := overflowTabs(150)
+	cw, y := tabH(n), 10+tabH(n)/2
 	draw := func(w, off int) (left, right uint32) {
 		r := drawRig(500, 100)
 		n := overflowTabs(w)
@@ -252,7 +262,7 @@ func TestTabsDrawChevronsOnlyWhenScrollable(t *testing.T) {
 	l0, r0 := draw(150, 0)
 	require.Equal(t, wideL, l0, "no left chevron at the start")
 	require.NotEqual(t, wideR, r0, "right chevron at the start")
-	n := overflowTabs(150)
+	n = overflowTabs(150)
 	total := tabsExtent(n)
 	lm, rm := draw(150, 40)
 	require.NotEqual(t, wideL, lm)
@@ -270,7 +280,7 @@ func TestSideTabsDrawClipsToNodeRect(t *testing.T) {
 	n.X, n.Y = 20, 20
 	sidetabsDraw(testRD, n)
 	for y := n.Y + n.H; y < 300; y++ {
-		for x := n.X; x < n.X+sideBarW(); x++ {
+		for x := n.X; x < n.X+sideBarW(n); x++ {
 			require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
 		}
 	}

@@ -21,12 +21,12 @@ func colorRig(t *testing.T) (*kit.Context, *kit.Node, *kit.Node) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 460
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
-	row := kit.NewRow()
-	sw := NewSwatch()
+	row := kit.NewRow().BaseWidget()
+	sw := NewSwatch().BaseWidget()
 	sw.Weight = 0
 	sw.Color = [4]float32{1, 0, 0, 1}
 	row.Add(sw)
@@ -37,7 +37,7 @@ func colorRig(t *testing.T) (*kit.Context, *kit.Node, *kit.Node) {
 
 func openPicker(t *testing.T, ctx *kit.Context, sw *kit.Node) *kit.Node {
 	t.Helper()
-	sw.Class.Press(sw, &kit.InputEvent{})
+	sw.Widget.(kit.Presser).Press(&kit.InputEvent{})
 	require.Equal(t, 1, ctx.PopupCount())
 	picker := ctx.Popup(0)
 	require.NotNil(t, picker)
@@ -53,30 +53,30 @@ func swatchRGB(n *kit.Node) [3]float32 {
 func enumSegmentOf(t *testing.T, n *kit.Node, i int) kit.Rect {
 	t.Helper()
 	var a kit.A11yNode
-	require.True(t, n.Class.A11yItem(n, i, &a))
+	require.True(t, n.Widget.(kit.AccessibleItems).A11yItem(i, &a))
 	return kit.R(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
 func TestPickerConstructionAndParts(t *testing.T) {
-	sw := NewSwatch()
+	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
-	picker := newColorPicker(sw)
+	picker := newColorPicker(sw).BaseWidget()
 	require.Equal(t, "picker", picker.Type())
 	require.Len(t, picker.Kids, 9)
 
 	p := colorPickerOf(picker)
 	require.Equal(t, sw, p.swatch)
 	require.False(t, p.square)
-	require.Equal(t, hsvCircleClass, p.area.Class)
-	require.Equal(t, valueStripClass, p.strip.Class)
-	require.Equal(t, menus.EnumClass(), p.tabs.Class)
+	require.True(t, kit.Is[*HSVCircle](p.area))
+	require.True(t, kit.Is[*ValueStrip](p.strip))
+	require.True(t, kit.Is[*menus.Enum](p.tabs))
 	require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.tabs.Items.V)
 	require.InDelta(t, 1, p.tabs.Value, 0) // HSV
 	require.Equal(t, "Hex", p.hex.Label)
 	require.NotZero(t, p.dropper.Icon)
 	require.Equal(t, "Sample a color from the window", p.dropper.Desc)
 	for i := 0; i < 3; i++ {
-		require.Equal(t, number.SliderClass(), p.sl[i].Class)
+		require.True(t, kit.Is[*number.Slider](p.sl[i]))
 		require.InDelta(t, 0.01, p.sl[i].Step, 0)
 	}
 	require.Equal(t, "A", p.alphaSl.Label)
@@ -104,22 +104,22 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	alphaH := h
 
 	// without NF_ALPHA the picker loses one row and hides the slider
-	noAlpha := NewSwatch()
+	noAlpha := NewSwatch().BaseWidget()
 	noAlpha.Flags &^= kit.NFAlpha
-	plain := newColorPicker(noAlpha)
+	plain := newColorPicker(noAlpha).BaseWidget()
 	w2, h2 := kit.Natural(plain, testRD)
 	kit.Arrange(plain, 0, 0, w2, h2, testRD)
 	require.Zero(t, colorPickerOf(plain).alphaSl.Flags&kit.NFVisible)
 	require.Equal(t, kit.Unit(), alphaH-h2)
 
 	// NF_SQUARE picks the square and hue strip
-	square := NewSwatch()
+	square := NewSwatch().BaseWidget()
 	square.Flags |= kit.NFSquare
-	sq := newColorPicker(square)
+	sq := newColorPicker(square).BaseWidget()
 	sp := colorPickerOf(sq)
 	require.True(t, sp.square)
-	require.Equal(t, hsvSquareClass, sp.area.Class)
-	require.Equal(t, hueStripClass, sp.strip.Class)
+	require.True(t, kit.Is[*HSVSquare](sp.area))
+	require.True(t, kit.Is[*HueStrip](sp.strip))
 }
 
 func TestColorConversions(t *testing.T) {
@@ -150,9 +150,9 @@ func TestColorConversions(t *testing.T) {
 }
 
 func TestPickerSetColorMapping(t *testing.T) {
-	sw := NewSwatch()
+	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{1, 0, 0, 1}
-	picker := newColorPicker(sw)
+	picker := newColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 
 	pickerSetHSV(picker, 1.0/3, 1, 1)
@@ -191,9 +191,9 @@ func TestPickerSetColorMapping(t *testing.T) {
 }
 
 func TestPickerPartMapping(t *testing.T) {
-	sw := NewSwatch()
+	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{1, 0, 0, 1}
-	picker := newColorPicker(sw)
+	picker := newColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 	w, h := kit.Natural(picker, testRD)
 	kit.Arrange(picker, 0, 0, w, h, testRD)
@@ -226,10 +226,10 @@ func TestPickerPartMapping(t *testing.T) {
 	require.InDelta(t, 0.6, p.hsv[2], 1e-5)
 
 	// square: x is saturation, y (from the top) is 1 - value
-	sqSw := NewSwatch()
+	sqSw := NewSwatch().BaseWidget()
 	sqSw.Flags |= kit.NFSquare
 	sqSw.Color = [4]float32{1, 0, 0, 1}
-	sq := newColorPicker(sqSw)
+	sq := newColorPicker(sqSw).BaseWidget()
 	sp := colorPickerOf(sq)
 	w, h = kit.Natural(sq, testRD)
 	kit.Arrange(sq, 0, 0, w, h, testRD)
@@ -250,9 +250,9 @@ func TestPickerPartMapping(t *testing.T) {
 }
 
 func TestPickerHexField(t *testing.T) {
-	sw := NewSwatch()
+	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
-	picker := newColorPicker(sw)
+	picker := newColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 
 	require.Equal(t, "#1A334D", p.hex.Text) // bk_iround(v*255)
@@ -286,7 +286,7 @@ func TestPickerHexEditByKeys(t *testing.T) {
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
 
-	p.hex.Class.Activate(p.hex) // select all, as a click would afterwards
+	p.hex.Widget.(kit.Activator).Activate() // select all, as a click would afterwards
 	require.Equal(t, p.hex, ctx.Focus)
 	for _, ch := range "#0000ff" {
 		ctx.Key(string(ch), string(ch), 0)
@@ -372,7 +372,7 @@ func TestPickerPopupOpenClose(t *testing.T) {
 	// the swatch's own press toggles (the owns-popup branch)
 	picker = openPicker(t, ctx, sw)
 	require.Equal(t, 1, len(ctx.Popups))
-	sw.Class.Press(sw, &kit.InputEvent{})
+	sw.Widget.(kit.Presser).Press(&kit.InputEvent{})
 	require.Zero(t, ctx.PopupCount())
 	_ = picker
 }
@@ -460,7 +460,7 @@ func TestPickerSquareAndHueStripPixels(t *testing.T) {
 	sw.Flags |= kit.NFSquare
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
-	require.Equal(t, hsvSquareClass, p.area.Class)
+	require.True(t, kit.Is[*HSVSquare](p.area))
 	pickerSetHSV(picker, 1.0/3, 0.5, 0.5)
 
 	r := gpu.NewRaster(ctx.WinW, ctx.WinH)
@@ -483,7 +483,7 @@ func TestPickerSquareAndHueStripPixels(t *testing.T) {
 }
 
 func TestNormalColorKeepsSigns(t *testing.T) {
-	n := coloreditors.NewNormal()
+	n := coloreditors.NewNormal().BaseWidget()
 	require.NotNil(t, n)
 	kit.SetPropColor(n, "color", [4]float32{-0.5, 1.5, 0.25, 1})
 	require.InDelta(t, -0.5, n.Color[0], 1e-6)

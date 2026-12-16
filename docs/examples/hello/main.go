@@ -5,10 +5,9 @@ package main
 import (
 	"fmt"
 
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/ui"
+	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {

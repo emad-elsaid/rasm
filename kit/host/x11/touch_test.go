@@ -12,15 +12,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type touchbot struct {
+	kit.Base
+	pressed *int
+}
+
+func (*touchbot) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "touchbot", Flags: kit.ClsInteractive}
+}
+
+func (c *touchbot) Press(*kit.InputEvent) int { *c.pressed++; return 1 }
+
 func TestWindowTouchForwards(t *testing.T) {
 	pressed := 0
-	cls := &kit.Class{
-		Name:  "touchbot",
-		Flags: kit.ClsInteractive,
-		Press: func(*kit.Node, *kit.InputEvent) int { pressed++; return 1 },
-	}
-	root := kit.NewColumn()
-	n := kit.NewNode(cls)
+	widget := &touchbot{pressed: &pressed}
+	root := kit.NewColumn().BaseWidget()
+	n := kit.InitBase(widget)
 	root.Add(n)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200

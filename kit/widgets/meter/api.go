@@ -4,14 +4,19 @@ package meter
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ProgressClass returns the Progress class.
-func ProgressClass() *kit.Class { return progressClass }
-
 // NewProgress creates a Progress node.
-func NewProgress() *kit.Node { return kit.NewNode(progressClass) }
+func NewProgress() *Progress {
+	w := &Progress{}
+	kit.InitBase(w)
 
-// MeterClass returns the Meter class.
-func MeterClass() *kit.Class { return meterClass }
+	return w
+}
 
 // NewMeter creates a Meter node.
-func NewMeter() *kit.Node { return kit.NewNode(meterClass) }
+func NewMeter() *Meter {
+	w := &Meter{}
+	kit.InitBase(w)
+	w.Vmin, w.Vmax = 0, 1
+	w.Flags |= kit.NFHasMin | kit.NFHasMax
+	return w
+}

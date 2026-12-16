@@ -32,7 +32,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestNodeImageSetters(t *testing.T) {
-	n := NewLabel()
+	n := NewLabel().BaseWidget()
 	require.NotNil(t, n)
 
 	rgba := []byte{

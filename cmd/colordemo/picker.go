@@ -18,14 +18,14 @@ import (
 )
 
 func picker(timeout time.Duration, dump string) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.ContextMenuOpener = menus.OpenMenu
 	kit.SetAnimations(false)
 
 	root.Add(demoutil.Label("Color picker: click the swatch to open the HSV wheel popup"))
-	row := kit.NewRow()
-	sw := colorpicker.NewSwatch()
+	row := kit.NewRow().BaseWidget()
+	sw := colorpicker.NewSwatch().BaseWidget()
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)

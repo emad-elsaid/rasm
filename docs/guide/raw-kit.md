@@ -23,6 +23,10 @@ root.Add(label)
 root.Add(button)
 ```
 
+`Add` attaches a constructed widget to the tree; it does not initialize it.
+Built-in constructors handle their own setup. For custom widgets, call
+`kit.InitBase(w)` in the constructor to initialize the embedded base.
+
 Class names match the kit's widgets: `column`, `row`, `panel`, `tabs`,
 `scroll`, `button`, `label`, `number`, `text`, `dropdown`, `list`, `tree`,
 `gridview`, and so on. Properties are set through typed methods:
@@ -49,11 +53,14 @@ kit.SetAnimations(false)
 ctx.Render(r, 480, 360, true)
 ```
 
-Each context owns its frame state (`ctx.RD`, a `*kit.Renderer`): the raster,
-the clip stack and the text scale. Frame state is per context; default settings
-and shared caches remain process-wide. `ctx.RD` is the
-renderer a frame draws with; between frames it carries no raster, so for
-one-off drawing make your own with `kit.NewRenderer()` and `BeginFrame`.
+`Context` owns the tree, input, popup, damage, animation, undo and frame
+bookkeeping through embedded internal subsystems. Its `RD` is a renderer used
+for measurement and dispatch; each `Context.Render` creates a frame-local
+renderer with that frame's raster and clip state, then clears the raster at
+`EndFrame`. Default settings and shared caches remain process-wide.
+Context-local style overrides are limited to theme and scale; fonts and other
+defaults remain shared. For one-off drawing, make a renderer with
+`kit.NewRenderer()` and call `BeginFrame`.
 
 `ctx.Render` returns the number of regions drawn. The first call with `full`
 true draws everything; pass `false` on later calls to draw only damaged rects.
@@ -142,20 +149,27 @@ implements `kit.Surface` when you need presentation without a window. See
 A custom node receives its rect and a raster whose clip is already set:
 
 ```go
-node := kit.NewCustom()
+type tile struct{}
 
-cls := &kit.CustomClass{NaturalW: 80, NaturalH: 40}
-cls.Draw = func(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
+func (tile) NaturalSize() (int, int) { return 80, 40 }
+
+func (tile) Draw(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
 	r.FillRect(float32(rect[0]), float32(rect[1]),
 		float32(rect[2]), float32(rect[3]),
 		[4]float32{0.2, 0.3, 0.4, 1})
 }
 
-kit.CustomSet(node, cls, nil)
+func newTile() *kit.Node {
+	node := kit.NewCustom()
+	kit.CustomSet(node, tile{}, nil)
+	return node
+}
 ```
 
-`CustomClass` also has `Event`, `Frame` and `Free`. `CustomSet` copies the
-callbacks; `CustomData` returns the payload. Request another frame with
+`CustomContent` requires `NaturalSize`; return zero for the default of eight
+widget units on either axis. `Draw`, `Event`, `Frame` and `Free` are optional
+methods. `CustomSet` stores the implementation and `CustomData` returns the
+payload. Request another frame with
 `kit.CustomRequestFrame(node, ms)`.
 
 `Frame` is the immediate-mode update: advance state there, call

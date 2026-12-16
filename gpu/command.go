@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gpu
+
+import "fmt"
+
+// CommandKind identifies one operation in a recorded drawing stream.
+type CommandKind uint8
+
+const (
+	CommandBeginFrame CommandKind = iota + 1
+	CommandScissor
+	CommandClearRect
+	CommandTriangles
+	CommandLines
+	CommandPoints
+	CommandFont
+	CommandImage
+	CommandText
+	CommandMesh
+	CommandEndFrame
+	CommandSetAlpha
+)
+
+// DrawingCommand is an owned, inspectable renderer operation.
+type DrawingCommand struct {
+	Kind       CommandKind
+	Width      int
+	Height     int
+	Rect       [4]int
+	Color      [4]float32
+	Coords     [][2]float32
+	Colors     [][4]float32
+	Size       float32
+	Family     string
+	FontFlags  int
+	X, Y, W, H float32
+	Alpha      float32
+	AlphaOn    bool
+	Flags      int
+	Source     *[4]float32
+	Pixmap     *Pixmap
+	Text       string
+	Vertices   []MeshVertex
+	Indices    []uint32
+	Texture    int
+	OffsetX    float32
+	OffsetY    float32
+}
+
+// Clone returns a command detached from all caller-owned slices and pixmaps.
+func (c DrawingCommand) Clone() DrawingCommand {
+	c.Coords = append([][2]float32(nil), c.Coords...)
+	c.Colors = append([][4]float32(nil), c.Colors...)
+	c.Vertices = append([]MeshVertex(nil), c.Vertices...)
+	c.Indices = append([]uint32(nil), c.Indices...)
+	if c.Source != nil {
+		source := *c.Source
+		c.Source = &source
+	}
+	if c.Pixmap != nil {
+		pixmap := *c.Pixmap
+		pixmap.PX = append([]uint32(nil), c.Pixmap.PX...)
+		pixmap.NV12 = append([]byte(nil), c.Pixmap.NV12...)
+		c.Pixmap = &pixmap
+	}
+	return c
+}
+
+// CommandExecutor applies one recorded operation.
+type CommandExecutor interface {
+	ExecuteCommand(DrawingCommand) error
+}
+
+// CommandBuffer records Sink calls in order, copying all transient input.
+type CommandBuffer struct {
+	commands []DrawingCommand
+}
+
+// NewCommandBuffer creates an empty drawing stream.
+func NewCommandBuffer() *CommandBuffer { return &CommandBuffer{} }
+
+// Commands returns a detached snapshot of the recorded operations.
+func (b *CommandBuffer) Commands() []DrawingCommand {
+	out := make([]DrawingCommand, len(b.commands))
+	for i, command := range b.commands {
+		out[i] = command.Clone()
+	}
+	return out
+}
+
+// Reset discards all recorded operations.
+func (b *CommandBuffer) Reset() { b.commands = b.commands[:0] }
+
+func (b *CommandBuffer) record(command DrawingCommand) {
+	b.commands = append(b.commands, command.Clone())
+}
+
+// Replay executes the stream in its original order.
+func (b *CommandBuffer) Replay(executor CommandExecutor) error {
+	if executor == nil {
+		return nil
+	}
+	for _, command := range b.commands {
+		if err := executor.ExecuteCommand(command.Clone()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *CommandBuffer) BeginFrame(w, h int) {
+	b.record(DrawingCommand{Kind: CommandBeginFrame, Width: w, Height: h})
+}
+
+func (b *CommandBuffer) Scissor(x, y, w, h int) {
+	b.record(DrawingCommand{Kind: CommandScissor, Rect: [4]int{x, y, w, h}})
+}
+
+func (b *CommandBuffer) ClearRect(x, y, w, h int, rgba [4]float32) {
+	b.record(DrawingCommand{Kind: CommandClearRect, Rect: [4]int{x, y, w, h}, Color: rgba})
+}
+
+func (b *CommandBuffer) Triangles(coords [][2]float32, colors [][4]float32) {
+	b.record(DrawingCommand{Kind: CommandTriangles, Coords: coords, Colors: colors})
+}
+
+func (b *CommandBuffer) Lines(coords [][2]float32, colors [][4]float32) {
+	b.record(DrawingCommand{Kind: CommandLines, Coords: coords, Colors: colors})
+}
+
+func (b *CommandBuffer) Points(coords [][2]float32, colors [][4]float32, size float32) {
+	b.record(DrawingCommand{Kind: CommandPoints, Coords: coords, Colors: colors, Size: size})
+}
+
+func (b *CommandBuffer) Font(family string, flags int) {
+	b.record(DrawingCommand{Kind: CommandFont, Family: family, FontFlags: flags})
+}
+
+func (b *CommandBuffer) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
+	return MeasureText(family, flags, size, text)
+}
+
+func (b *CommandBuffer) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	b.record(DrawingCommand{Kind: CommandImage, X: x, Y: y, W: w, H: h, Pixmap: img,
+		Source: src, Alpha: alpha, Flags: flags})
+}
+
+func (b *CommandBuffer) Text(x, y float32, text string, size float32, rgba [4]float32) {
+	b.record(DrawingCommand{Kind: CommandText, X: x, Y: y, Text: text, Size: size, Color: rgba})
+}
+
+func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex, flags int, ox, oy float32) {
+	b.record(DrawingCommand{Kind: CommandMesh, Vertices: vtx, Indices: idx, Texture: tex,
+		Flags: flags, OffsetX: ox, OffsetY: oy})
+}
+
+func (b *CommandBuffer) EndFrame() { b.record(DrawingCommand{Kind: CommandEndFrame}) }
+
+// SetAlpha records the frame's premultiplied-alpha mode.
+func (b *CommandBuffer) SetAlpha(on bool) {
+	b.record(DrawingCommand{Kind: CommandSetAlpha, AlphaOn: on})
+}
+
+// ExecuteCommand replays an operation into a Sink, including frame and state calls.
+func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
+	switch c.Kind {
+	case CommandBeginFrame:
+		s.BeginFrame(c.Width, c.Height)
+	case CommandScissor:
+		s.Scissor(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3])
+	case CommandClearRect:
+		s.ClearRect(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3], c.Color)
+	case CommandTriangles:
+		s.Triangles(c.Coords, c.Colors)
+	case CommandLines:
+		s.Lines(c.Coords, c.Colors)
+	case CommandPoints:
+		s.Points(c.Coords, c.Colors, c.Size)
+	case CommandFont:
+		s.Font(c.Family, c.FontFlags)
+	case CommandImage:
+		s.Image(c.X, c.Y, c.W, c.H, c.Pixmap, c.Source, c.Alpha, c.Flags)
+	case CommandText:
+		s.Text(c.X, c.Y, c.Text, c.Size, c.Color)
+	case CommandMesh:
+		s.Mesh(c.Vertices, c.Indices, c.Texture, c.Flags, c.OffsetX, c.OffsetY)
+	case CommandEndFrame:
+		s.EndFrame()
+	case CommandSetAlpha:
+		s.SetAlpha(c.AlphaOn)
+	default:
+		return fmt.Errorf("gpu: unknown drawing command kind %d", c.Kind)
+	}
+	return nil
+}
+
+// ExecuteCommand replays one command through the standard CPU raster sink.
+func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
+	if s == nil {
+		return nil
+	}
+	s.Sink()
+	return s.sink.ExecuteCommand(c)
+}
+
+var _ Sink = (*CommandBuffer)(nil)
+var _ CommandExecutor = (*FuncSink)(nil)
+var _ CommandExecutor = (*SoftwareBackend)(nil)

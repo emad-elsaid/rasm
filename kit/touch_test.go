@@ -21,38 +21,44 @@ type touchLog struct {
 	items []MenuItem
 }
 
+type touchTestClass struct {
+	Base
+	log *touchLog
+}
+
+func (c *touchTestClass) Press(*InputEvent) int   { c.log.press++; return 1 }
+func (c *touchTestClass) Dbl(*InputEvent) int     { c.log.dbl++; return 1 }
+func (c *touchTestClass) Release(*InputEvent) int { c.log.release++; return 1 }
+func (c *touchTestClass) Drag(*InputEvent) int    { c.log.drag++; return 1 }
+func (c *touchTestClass) Cancel()                 { c.log.cancelled = true }
+func (c *touchTestClass) Wheel(e *InputEvent) int {
+	c.log.wheels = append(c.log.wheels, *e)
+	return 1
+}
+func (c *touchTestClass) ContextItems() []MenuItem { return c.log.items }
+func (c *touchTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
+	c.log.gestures = append(c.log.gestures, struct {
+		kind   int
+		amount float32
+	}{kind, amount})
+	return 1
+}
+
 func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
-	cls := &Class{
-		Name:  "touchbot-" + t.Name(),
-		Flags: flags,
-		Press: func(n *Node, e *InputEvent) int { log.press++; return 1 },
-		Dbl:   func(n *Node, e *InputEvent) int { log.dbl++; return 1 },
-		Release: func(n *Node, e *InputEvent) int {
-			log.release++
-			return 1
-		},
-		Drag:         func(n *Node, e *InputEvent) int { log.drag++; return 1 },
-		Cancel:       func(n *Node) { log.cancelled = true },
-		Wheel:        func(n *Node, e *InputEvent) int { log.wheels = append(log.wheels, *e); return 1 },
-		ContextItems: func(n *Node) []MenuItem { return log.items },
-		Gesture: func(n *Node, e *InputEvent, kind int, amount float32) int {
-			log.gestures = append(log.gestures, struct {
-				kind   int
-				amount float32
-			}{kind, amount})
-			return 1
-		},
+	cls := &touchTestClass{
+		Base: Base{Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags}},
+		log:  log,
 	}
-	n := NewNode(cls)
+	n := InitBase(cls)
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)
 	t.Cleanup(n.Free)

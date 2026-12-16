@@ -14,7 +14,7 @@ import (
 
 func textareaRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	ta := NewTextarea()
+	ta := NewTextarea().BaseWidget()
 	require.NotNil(t, ta)
 	ctx := kit.NewContext(ta)
 	ctx.WinW, ctx.WinH = w, h
@@ -29,12 +29,12 @@ func keyTA(ctx *kit.Context, ta *kit.Node, text, keysym string, mods int) int {
 func TestTextareaMeasureRows(t *testing.T) {
 	_, ta := textareaRig(t, 240, 200)
 	w, h := kit.Natural(ta, testRD)
-	require.Equal(t, 12*kit.Unit(), w)
-	require.Equal(t, 8*taLineH()+kit.Pad(), h, "the default rows are 8")
+	require.Equal(t, 12*testRD.Unit(), w)
+	require.Equal(t, 8*taLineH(ta)+testRD.Pad(), h, "the default rows are 8")
 
 	require.True(t, kit.SetPropNum(ta, "rows", 3))
 	_, h = kit.Natural(ta, testRD)
-	require.Equal(t, 3*taLineH()+kit.Pad(), h)
+	require.Equal(t, 3*taLineH(ta)+testRD.Pad(), h)
 	require.Equal(t, 3, ta.Rows)
 }
 
@@ -45,7 +45,7 @@ func TestTextareaPressFocusAndTyping(t *testing.T) {
 
 	TextareaSetText(ta, "abc\ndef")
 	// a click on the second line starts editing there
-	ctx.Press(kit.Pad(), kit.Pad()/2+taLineH()+taLineH()/2, 0)
+	ctx.Press(testRD.Pad(), testRD.Pad()/2+taLineH(ta)+taLineH(ta)/2, 0)
 	require.Same(t, ta, ctx.Focus)
 	require.Equal(t, 4, TextareaCaret(ta), "the offset at the start of line 2")
 
@@ -235,8 +235,8 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	bg := pixel(testRD.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
-	cx := ta.X + kit.Pad()
-	cy := ta.Y + kit.Pad()/2 + 1
+	cx := ta.X + testRD.Pad()
+	cy := ta.Y + testRD.Pad()/2 + 1
 	caret := pixel(testRD.R, cx, cy)
 	require.Equal(t, uint32(0x71A8FF), caret, "the caret paints the cursor color")
 
@@ -245,10 +245,10 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	TextareaSetSelection(ta, 0, 4)
 	ctx.Layout()
 	kit.DrawTree(ta, testRD)
-	sx := ta.X + kit.Pad() + int(testRD.TextWidth("  ", false))
-	sy := ta.Y + kit.Pad()/2 + taLineH()/2
+	sx := ta.X + testRD.Pad() + int(testRD.TextWidth("  ", false))
+	sy := ta.Y + testRD.Pad()/2 + taLineH(ta)/2
 	sel := pixel(testRD.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, kit.ActiveTheme().Selection)
+	want := blendBytes([4]uint8{24, 24, 24}, testRD.ThemeSnapshot().Selection)
 	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
 	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
 	require.InDelta(t, int(want[2]), int(byte(sel)), 1)
@@ -259,8 +259,8 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	ctx.Layout()
 	kit.DrawTree(ta, testRD)
 	bright := 0
-	for y := ta.Y + kit.Pad()/2; y < ta.Y+kit.Pad()/2+taLineH(); y++ {
-		for x := ta.X + kit.Pad(); x < ta.X+kit.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
+	for y := ta.Y + testRD.Pad()/2; y < ta.Y+testRD.Pad()/2+taLineH(ta); y++ {
+		for x := ta.X + testRD.Pad(); x < ta.X+testRD.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
 			if pixel(testRD.R, x, y)&0xFF > 200 {
 				bright++
 			}
@@ -291,8 +291,8 @@ func TestTextareaSpans(t *testing.T) {
 	ctx.FocusNode(ta)
 	ctx.Layout()
 	kit.DrawTree(ta, testRD)
-	sx := ta.X + kit.Pad() + 2
-	sy := ta.Y + kit.Pad()/2 + taLineH()/2
+	sx := ta.X + testRD.Pad() + 2
+	sy := ta.Y + testRD.Pad()/2 + taLineH(ta)/2
 	require.Equal(t, uint32(0xFF0000), pixel(testRD.R, sx, sy)&0xFFFFFF)
 }
 

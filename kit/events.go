@@ -273,8 +273,10 @@ func eventText(n *Node, index int) string {
 	if n == nil {
 		return ""
 	}
-	if n != nil && n.Class.RowText != nil {
-		return n.Class.RowText(n, index)
+	if n != nil {
+		if c, ok := n.Widget.(RowTextProvider); ok {
+			return c.RowText(index)
+		}
 	}
 	if index >= 0 && index < len(n.Items.V) {
 		return n.Items.V[index]

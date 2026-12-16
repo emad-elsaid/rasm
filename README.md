@@ -81,7 +81,7 @@ The ten port phases are done (raster, blenlib subset, text, node tree, input,
 widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam). On
 top of the faithful port, the Go native rework replaced the C runtime shape:
 per-context renderers instead of global draw state, typed events, typed
-properties, a single `Class` callback table (optional function fields) instead of the class vtable, GC-owned host
+properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). The physical architecture is split: `ui/core` components, `ui/app`
 lifecycle and default host wiring, kernel widget plugins (typed constructors;

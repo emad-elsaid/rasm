@@ -36,7 +36,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
 	root := newParent(parent)
-	a, b := NewPanel(), NewPanel()
+	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -154,7 +154,7 @@ func TestPanelDragFollowsPointerAndShiftsSiblings(t *testing.T) {
 			// and the panel is drawn at the pointer, not at its slot
 			img := gpu.NewRaster(240, 400)
 			r.ctx.Render(img, 240, 400, true)
-			hc := kit.RGBA(kit.ActiveTheme().PanelHeader)
+			hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 			p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
 			require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
 		})
@@ -210,8 +210,8 @@ func TestPanelDragDetachDropsFloat(t *testing.T) {
 func TestPanelDragAncestorDetachDropsLift(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	outer, inner := kit.NewColumn(), kit.NewColumn()
-	a := NewPanel()
+	outer, inner := kit.NewColumn().BaseWidget(), kit.NewColumn().BaseWidget()
+	a := NewPanel().BaseWidget()
 	a.Text = "A"
 	Body(a).Add(labelNode("content"))
 	inner.Add(a)
@@ -247,7 +247,7 @@ func TestPanelDragMidFramePNG(t *testing.T) {
 	require.Less(t, st.drawn.Y, r.b.Y+r.b.H, "the floating panel overlaps the sibling")
 	require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
 	bp := pixel(img, r.a.X+20, st.drawn.Y+4)
-	hc := kit.RGBA(kit.ActiveTheme().PanelHeader)
+	hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 	require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
 
 	if dir := os.Getenv("BUI_PANEL_DRAG_PNG"); dir != "" {
@@ -309,9 +309,9 @@ func TestPanelDragDamageMatchesFullFrame(t *testing.T) {
 func TestPanelDragDamageOutsideParent(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	root := kit.NewColumn()
-	inner := kit.NewColumn()
-	a, b := NewPanel(), NewPanel()
+	root := kit.NewColumn().BaseWidget()
+	inner := kit.NewColumn().BaseWidget()
+	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -341,7 +341,7 @@ func TestPanelDragDamageOutsideParent(t *testing.T) {
 		ctx.Render(img, 240, 400, true)
 		require.Equal(t, partial, img.Pixels(), "damage missed pixels: motion %d", i)
 	}
-	hc := kit.RGBA(kit.ActiveTheme().PanelHeader)
+	hc := kit.RGBA(ctx.ThemeSnapshot().PanelHeader)
 	p := pixel(img, a.X+20, st.drawn.Y+4)
 	require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws outside the parent")
 }
@@ -479,9 +479,9 @@ func TestPanelDragDropDamagesDrawnRect(t *testing.T) {
 func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	outer := kit.NewColumn()
-	inner := kit.NewColumn()
-	a, b := NewPanel(), NewPanel()
+	outer := kit.NewColumn().BaseWidget()
+	inner := kit.NewColumn().BaseWidget()
+	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
 	for i := 0; i < 5; i++ {
@@ -517,12 +517,12 @@ func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 func TestPanelDragRaisesAboveFrameSiblings(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	frame := kit.NewFrame()
-	top := kit.NewColumn()
-	cover := kit.NewFrame()
+	frame := kit.NewFrame().BaseWidget()
+	top := kit.NewColumn().BaseWidget()
+	cover := kit.NewFrame().BaseWidget()
 	cover.Flags |= kit.NFHasBG
 	cover.Color = [4]float32{0, 0.7, 0, 1}
-	a := NewPanel()
+	a := NewPanel().BaseWidget()
 	a.Text = "A"
 	Body(a).Add(labelNode("A body content"))
 	top.Add(a)
@@ -549,7 +549,7 @@ func TestPanelDragRaisesAboveFrameSiblings(t *testing.T) {
 
 	img := gpu.NewRaster(240, 400)
 	ctx.Render(img, 240, 400, true)
-	hc := kit.RGBA(kit.ActiveTheme().PanelHeader)
+	hc := kit.RGBA(ctx.ThemeSnapshot().PanelHeader)
 	p := pixel(img, a.X+20, st.drawn.Y+4)
 	require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
 }
@@ -708,10 +708,10 @@ func TestPanelDragSecondTouchCancels(t *testing.T) {
 func TestPanelSubGripAndBodyDoNotDrag(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
-	root := kit.NewColumn()
-	parent := NewPanel()
+	root := kit.NewColumn().BaseWidget()
+	parent := NewPanel().BaseWidget()
 	parent.Text = "Parent"
-	sub := NewPanel()
+	sub := NewPanel().BaseWidget()
 	sub.Text = "Sub"
 	Body(sub).Add(labelNode("sub body"))
 	Body(parent).Add(sub)
@@ -757,9 +757,9 @@ func TestPanelDragCursorReverts(t *testing.T) {
 }
 
 func TestPanelRenderGoldenNonDrag(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	for _, s := range []string{"Alpha", "Beta", "Gamma"} {
-		p := NewPanel()
+		p := NewPanel().BaseWidget()
 		p.Text = s
 		Body(p).Add(labelNode(s + " body"))
 		root.Add(p)
@@ -784,11 +784,11 @@ func TestPanelRenderGoldenNonDrag(t *testing.T) {
 func newParent(name string) *kit.Node {
 	switch name {
 	case "row":
-		return kit.NewRow()
+		return kit.NewRow().BaseWidget()
 	case "split":
-		return kit.NewSplit()
+		return kit.NewSplit().BaseWidget()
 	case "column":
-		return kit.NewColumn()
+		return kit.NewColumn().BaseWidget()
 	}
 	panic("newParent: unknown " + name)
 }

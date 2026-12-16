@@ -126,12 +126,12 @@ func TestOpenReplacesDeadWindow(t *testing.T) {
 }
 
 func TestHeadlessRenderAndInput(t *testing.T) {
-	btn := kit.NewColumn()
+	btn := kit.NewColumn().BaseWidget()
 	a := app.New("headless", btn)
 	defer a.Close()
 	require.Same(t, btn, a.Add(btn, nil)) // already a child: still returned
 	require.Same(t, a.Root, a.Add())
-	require.Same(t, a.Root, a.Add(kit.NewColumn(), kit.NewColumn()))
+	require.Same(t, a.Root, a.Add(kit.NewColumn().BaseWidget(), kit.NewColumn().BaseWidget()))
 	pressed := 0
 	a.Bind("ctrl+s", func() { pressed++ })
 	a.Bind("ctrl+s", nil)
@@ -156,7 +156,7 @@ func TestHeadlessRenderAndInput(t *testing.T) {
 
 func TestNilAppIsInert(t *testing.T) {
 	var a *app.App
-	require.Nil(t, a.Add(kit.NewColumn()))
+	require.Nil(t, a.Add(kit.NewColumn().BaseWidget()))
 	require.Equal(t, kit.CursorDefault, a.Cursor())
 	require.Zero(t, a.Render(1, 1, true))
 	require.Nil(t, a.RenderRaster(1, 1, true))

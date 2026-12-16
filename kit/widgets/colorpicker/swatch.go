@@ -11,18 +11,22 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-var pickerSwatchClass = &kit.Class{
-	Name: "swatch", A11yRole: kit.RoleColorWell, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
-	Init: pickerSwatchInit, Measure: pickerSwatchMeasure, Draw: pickerSwatchDraw, Press: pickerSwatchPress,
-	ToText: pickerSwatchToText, FromText: pickerSwatchFromText, Reset: pickerSwatchReset, Activate: pickerSwatchActivate,
+type Swatch struct{ kit.Base }
+
+func (*Swatch) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "swatch", A11yRole: kit.RoleColorWell, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags}
 }
 
-func pickerSwatchToText(n *kit.Node) (string, bool) {
+func (w *Swatch) Activate() { pickerSwatchActivate(w.BaseWidget()) }
+
+func (w *Swatch) ToText() (string, bool) {
+	n := w.BaseWidget()
 	return fmt.Sprintf("#%02x%02x%02x%02x", kit.IRound(n.Color[0]*255), kit.IRound(n.Color[1]*255),
 		kit.IRound(n.Color[2]*255), kit.IRound(n.Color[3]*255)), true
 }
 
-func pickerSwatchFromText(n *kit.Node, s string) bool {
+func (w *Swatch) FromText(s string) bool {
+	n := w.BaseWidget()
 	c, ok := kit.ParseHex(s, n.Color[3])
 	if !ok {
 		return false
@@ -31,7 +35,8 @@ func pickerSwatchFromText(n *kit.Node, s string) bool {
 	return true
 }
 
-func pickerSwatchReset(n *kit.Node) {
+func (w *Swatch) Reset() {
+	n := w.BaseWidget()
 	n.SetValueColor([4]float32{0, 0, 0, 1})
 }
 
@@ -39,15 +44,18 @@ func pickerSwatchActivate(n *kit.Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		open := ctx.ColorPickerOpener
 		if open == nil {
-			open = NewColorPicker
+			open = func(swatch *kit.Node) *kit.Node {
+				return NewColorPicker(swatch).BaseWidget()
+			}
 		}
 		if picker := open(n); picker != nil {
-			ctx.OpenPopup(picker, n, nil)
+			ctx.OpenPopup(picker.BaseWidget(), n, nil)
 		}
 	}
 }
 
-func pickerSwatchPress(n *kit.Node, e *kit.InputEvent) int {
+func (w *Swatch) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	if pickerOwnsPopup(n) {
 		n.Ctx().ClosePopups()
 	} else {
@@ -56,35 +64,32 @@ func pickerSwatchPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func pickerSwatchInit(n *kit.Node) {
-	n.Color = [4]float32{1, 1, 1, 1}
-	n.Flags |= kit.NFAlpha
-}
-
-func pickerSwatchMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func (w *Swatch) Measure(rd *kit.Renderer) (int, int) {
+	n := w.BaseWidget()
 	lw := 0
 	if n.Label != "" {
-		lw = int(rd.TextWidth(n.Label, false)) + 2*kit.Pad()
+		lw = int(rd.TextWidth(n.Label, false)) + 2*rd.Pad()
 	}
-	return lw + 3*kit.Unit(), kit.Unit()
+	return lw + 3*rd.Unit(), rd.Unit()
 }
 
-func pickerSwatchDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Swatch) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	lw := 0
 	if n.Label != "" {
-		lw = int(rd.TextWidth(n.Label, false)) + 2*kit.Pad()
+		lw = int(rd.TextWidth(n.Label, false)) + 2*rd.Pad()
 		rd.TextIn(kit.R(n.X, n.Y, lw, n.H), n.Label, rd.Theme.Text, kit.AlignLeft, false)
 	}
 	r := kit.R(n.X+lw, n.Y, n.W-lw, n.H)
 	st := kit.StateOf(n)
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Regular, st)
+	var col kit.WCol
+	kit.WidgetState(&col, &rd.Theme.Regular, st)
 	// Blender: opaque color on the left half, color with alpha on the right
 	opaque := [4]float32{n.Color[0], n.Color[1], n.Color[2], 1}
-	rd.WidgetSwatch(&w, r, st, n.Corners, opaque)
+	rd.WidgetSwatch(&col, r, st, n.Corners, opaque)
 	if n.Color[3] < 1 {
 		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
-		rd.WidgetSwatch(&w, r, st, n.Corners, n.Color)
+		rd.WidgetSwatch(&col, r, st, n.Corners, n.Color)
 		rd.ClipPop()
 	}
 }

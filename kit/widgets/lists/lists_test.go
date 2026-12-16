@@ -29,7 +29,7 @@ func listRig(t *testing.T, class string, items []string, w, h int) (*kit.Context
 func TestListMeasureRowsAndHeaders(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	l := NewList()
+	l := NewList().BaseWidget()
 	require.NotNil(t, l)
 	w, h := kit.Natural(l, testRD)
 	require.Equal(t, 8*kit.Unit(), w)
@@ -48,7 +48,7 @@ func TestListMeasureRowsAndHeaders(t *testing.T) {
 func TestTreeMeasureAndMetrics(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	tr := NewTree()
+	tr := NewTree().BaseWidget()
 	require.NotNil(t, tr)
 	require.Equal(t, 8, tr.Rows)
 	require.True(t, treeOf(tr).guides)
@@ -93,7 +93,7 @@ func boolToFloat(v bool) float64 {
 func TestListSelectionKeyboardAndWheel(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
 		"Zeta", "Eta", "Theta", "Iota", "Kappa"}, 200, 140)
-	require.Equal(t, 10, listCount(l))
+	require.Equal(t, 10, l.Widget.(*List).count())
 
 	var changes []float64
 	l.On = func(e kit.Event) {
@@ -162,7 +162,7 @@ func TestListMultiSelectionAndMarks(t *testing.T) {
 	row1 := kit.R(l.X+rvPad(), rvRowY(l, 1), l.W-2*rvPad(), rvRowH(l))
 	row3 := kit.R(l.X+rvPad(), rvRowY(l, 3), l.W-2*rvPad(), rvRowH(l))
 	click := func(r kit.Rect) {
-		l.Class.Press(l, &kit.InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
+		l.Widget.(*List).Press(&kit.InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
 	}
 	click(row1)
 	require.InDelta(t, 1, kit.GetPropNum(l, "mark1"), 0)
@@ -202,7 +202,7 @@ func TestListRenameAndText(t *testing.T) {
 	s, ok := kit.GetPropStr(l, "value") // value is the row index, to_text reads the label
 	require.True(t, ok)
 	require.Equal(t, "", s)
-	text, ok := l.Class.ToText(l)
+	text, ok := l.Widget.(*List).ToText()
 	require.True(t, ok)
 	require.Equal(t, "Renamed", text)
 }
@@ -233,23 +233,23 @@ func TestTreeFlattenExpandCollapse(t *testing.T) {
 	ind := treeIndent(tr)
 	y := rvRowY(tr, 2) + rvRowH(tr)/2
 	x := tr.X + rvPad() + ind + ind/2 // the mesh row sits at depth 1
-	tr.Class.Press(tr, &kit.InputEvent{X: x, Y: y})
+	tr.Widget.(*Tree).Press(&kit.InputEvent{X: x, Y: y})
 	require.False(t, mesh.Expanded)
 	require.Equal(t, 3, TreeRowCount(tr))
 	require.Equal(t, mesh, TreeRow(tr, 2))
 
 	// a label click selects; Right expands, Left collapses, Left again
 	// walks to the parent
-	require.Equal(t, -1, treeSelected(tr))
+	require.Equal(t, -1, tr.Widget.(*Tree).selected())
 	lx := tr.X + rvPad() + 2*ind
-	tr.Class.Press(tr, &kit.InputEvent{X: lx, Y: y})
-	require.Equal(t, 2, treeSelected(tr))
+	tr.Widget.(*Tree).Press(&kit.InputEvent{X: lx, Y: y})
+	require.Equal(t, 2, tr.Widget.(*Tree).selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
 	require.True(t, mesh.Expanded)
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
 	require.False(t, mesh.Expanded)
 	require.Equal(t, 1, ctx.Key("", "Left", 0))
-	require.Equal(t, 0, treeSelected(tr))
+	require.Equal(t, 0, tr.Widget.(*Tree).selected())
 	require.Equal(t, root, TreeSelected(tr))
 }
 
@@ -274,14 +274,14 @@ func TestTreeSetRootsReplacedItemsStayReusable(t *testing.T) {
 func TestListMarkBeyondRowsGrowsBounded(t *testing.T) {
 	_, l := listRig(t, "list", []string{"one"}, 220, 180)
 	kit.SetPropNum(l, "mark5", 1) // C grows the mark slice to the row
-	require.True(t, listMarked(l, 5))
-	require.Equal(t, 6, len(l.Marks))
-	before := len(l.Marks)
+	require.True(t, l.Widget.(*List).marked(5))
+	require.Equal(t, 6, len(l.Widget.(*List).Marks))
+	before := len(l.Widget.(*List).Marks)
 	kit.SetPropNum(l, "mark1048576", 1) // the cap rejects the unbounded row
-	require.Equal(t, before, len(l.Marks))
-	require.False(t, listMarked(l, listMarkMax))
-	listClearMarks(l)
-	require.False(t, listMarked(l, 5))
+	require.Equal(t, before, len(l.Widget.(*List).Marks))
+	require.False(t, l.Widget.(*List).marked(listMarkMax))
+	l.Widget.(*List).clearMarks()
+	require.False(t, l.Widget.(*List).marked(5))
 }
 
 func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
@@ -300,20 +300,20 @@ func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
 	}
 	ind := treeIndent(tr)
 	openX, openY := tr.X+rvPad()+ind/2, rvRowY(tr, 0)+rvRowH(tr)/2
-	tr.Class.Press(tr, &kit.InputEvent{X: openX, Y: openY})
+	tr.Widget.(*Tree).Press(&kit.InputEvent{X: openX, Y: openY})
 	require.False(t, root.Expanded)
 	require.Equal(t, 1, len(toggles))
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
-	tr.Class.Press(tr, &kit.InputEvent{X: openX, Y: openY})
+	tr.Widget.(*Tree).Press(&kit.InputEvent{X: openX, Y: openY})
 	require.True(t, root.Expanded)
 	require.Equal(t, 2, len(toggles))
 	require.InDelta(t, 1, toggles[1].b, 0)
 
 	// the tree's context menu appears only with a selection
-	require.Nil(t, tr.Class.ContextItems(tr))
+	require.Nil(t, tr.Widget.(*Tree).ContextItems())
 	TreeSelect(tr, root)
-	items := tr.Class.ContextItems(tr)
+	items := tr.Widget.(*Tree).ContextItems()
 	require.Equal(t, 4, len(items))
 	require.Equal(t, "Expand All", items[0].Text)
 	require.Equal(t, "Collapse All", items[1].Text)
@@ -341,11 +341,11 @@ func TestTreeKeyboardNavigationAndRename(t *testing.T) {
 	ctx.Motion(100, 20, 0)
 
 	require.Equal(t, 1, ctx.Key("", "Down", 0))
-	require.Equal(t, 1, treeSelected(tr))
+	require.Equal(t, 1, tr.Widget.(*Tree).selected())
 	require.Equal(t, 1, ctx.Key("", "Down", 0))
-	require.Equal(t, 2, treeSelected(tr))
+	require.Equal(t, 2, tr.Widget.(*Tree).selected())
 	require.Equal(t, 1, ctx.Key("", "Up", 0))
-	require.Equal(t, 1, treeSelected(tr))
+	require.Equal(t, 1, tr.Widget.(*Tree).selected())
 
 	// F2 renames the selected item; the event names its row
 	var row float64 = -1
@@ -362,7 +362,7 @@ func TestTreeKeyboardNavigationAndRename(t *testing.T) {
 	require.Nil(t, tr.Edit)
 	require.Equal(t, "Renamed", a.Label())
 	require.InDelta(t, 1, row, 0)
-	require.Equal(t, "Renamed", treeText(tr, 1))
+	require.Equal(t, "Renamed", tr.Widget.(*Tree).text(1))
 }
 
 func TestTreeHeadersColumnsAndToggles(t *testing.T) {
@@ -396,7 +396,7 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 	}
 	cx := treeColX(tr, 0)
 	y := rvRowY(tr, 0) + rvRowH(tr)/2
-	tr.Class.Press(tr, &kit.InputEvent{X: cx + kit.Unit()/2, Y: y})
+	tr.Widget.(*Tree).Press(&kit.InputEvent{X: cx + kit.Unit()/2, Y: y})
 	require.InDelta(t, 1, root.Get("toggle0"), 0)
 	require.Equal(t, 1, len(toggles))
 	require.InDelta(t, 0, toggles[0].a, 0)
@@ -405,9 +405,9 @@ func TestTreeHeadersColumnsAndToggles(t *testing.T) {
 	// dragging down the column applies the same value to the row below
 	require.Equal(t, 1, treeOf(tr).toggleCol)
 	lower := rvRowY(tr, 1) + rvRowH(tr)/2
-	tr.Class.Drag(tr, &kit.InputEvent{X: cx + kit.Unit()/2, Y: lower})
+	tr.Widget.(*Tree).Drag(&kit.InputEvent{X: cx + kit.Unit()/2, Y: lower})
 	require.InDelta(t, 1, kid.Get("toggle0"), 0)
-	tr.Class.Release(tr, &kit.InputEvent{})
+	tr.Widget.(*Tree).Release(&kit.InputEvent{})
 	require.Equal(t, 0, treeOf(tr).toggleCol)
 }
 
@@ -416,7 +416,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 160)
-	tr := NewTree()
+	tr := NewTree().BaseWidget()
 	itemIcon := kit.IconsLookup("OBJECT_DATA")
 	root := NewTreeItem("Root", itemIcon)
 	kid := NewTreeItem("Kid", 0)
@@ -453,7 +453,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 160)
-	tr := NewTree()
+	tr := NewTree().BaseWidget()
 	root := NewTreeItem("", 0)
 	kid := NewTreeItem("", 0)
 	root.Add(kid)
@@ -497,7 +497,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 120)
-	tr := NewTree()
+	tr := NewTree().BaseWidget()
 	root := NewTreeItem("", 0)
 	kid := NewTreeItem("", 0)
 	root.Add(kid)
@@ -524,7 +524,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 
 func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 	ctx, l := listRig(t, "list", []string{"Alpha", "Beta"}, 220, 140)
-	l.ItemIcons = []int{kit.IconsLookup("OBJECT_DATA"), 0}
+	l.Widget.(*List).ItemIcons = []int{kit.IconsLookup("OBJECT_DATA"), 0}
 	require.True(t, kit.SetPropStrs(l, "headers", []string{"Name", "Size"}))
 	ctx.Layout()
 	var clicks []float64
@@ -546,9 +546,9 @@ func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 func TestGridMeasureColumnsAndTiles(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	g := NewGridview()
+	g := NewGridview().BaseWidget()
 	require.NotNil(t, g)
-	require.Equal(t, float32(4), g.Tile)
+	require.Equal(t, float32(4), g.Widget.(*Gridview).Tile)
 	require.Equal(t, float32(2), g.HeightUnits)
 	_, h := kit.Natural(g, testRD)
 	require.Equal(t, 2*(tilePx(g)+kit.Pad())+kit.Pad(), h)
@@ -595,7 +595,7 @@ func TestGridSelectionHitKeysWheel(t *testing.T) {
 	require.InDelta(t, 1+gridCols(g), g.Value, 0)
 	require.Equal(t, 1, ctx.Key("", "Up", 0))
 	require.InDelta(t, 1, g.Value, 0)
-	g.Class.Dbl(g, &kit.InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
+	g.Widget.(*Gridview).Dbl(&kit.InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
 	require.InDelta(t, 2, g.Value, 0)
 	require.Equal(t, []float64{2}, activates)
 
@@ -631,7 +631,7 @@ func TestGridScrollWheelAndStep(t *testing.T) {
 	require.InDelta(t, len(items)-1, g.Value, 0)
 	gridviewStep(g, 1)
 	require.InDelta(t, len(items)-2, g.Value, 0)
-	text, ok := g.Class.ToText(g)
+	text, ok := g.Widget.(*Gridview).ToText()
 	require.True(t, ok)
 	require.Equal(t, "tile", text)
 }
@@ -641,7 +641,7 @@ func TestListDrawSelectedAndHoverPixels(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 140)
-	l := NewList()
+	l := NewList().BaseWidget()
 	l.Items.V = []string{"Alpha", "Beta", "Gamma"}
 	ctx := kit.NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 140
@@ -671,7 +671,7 @@ func TestListDrawTextInk(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(240, 120)
-	l := NewList()
+	l := NewList().BaseWidget()
 	l.Items.V = []string{"MMMM"}
 	ctx := kit.NewContext(l)
 	ctx.WinW, ctx.WinH = 240, 120
@@ -694,7 +694,7 @@ func TestGridDrawSelectedAndColorPixels(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	drawRig(220, 200)
-	g := NewGridview()
+	g := NewGridview().BaseWidget()
 	g.Items.V = []string{"one", "two", "three", "four"}
 	ctx := kit.NewContext(g)
 	ctx.WinW, ctx.WinH = 220, 200
@@ -731,28 +731,52 @@ func drawRig(w, h int) *gpu.Raster {
 func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	tr := NewTree()
-	require.True(t, tr.Class.CanIconsChanged())
+	tr := NewTree().BaseWidget()
+	_, ok := tr.Widget.(*Tree)
+	require.True(t, ok)
 
 	require.True(t, kit.SetPropStrs(tr, "icons", []string{"A", "A", "B", "B"}))
 	require.Equal(t, 2, treeOf(tr).ncolumns)
 	require.Equal(t, kit.IconsLookup("A"), treeOf(tr).columns[0])
 	require.Equal(t, kit.IconsLookup("B"), treeOf(tr).columns[2])
 
-	// a class without the hook keeps the plain item icons
-	label := kit.NewLabel()
-	require.True(t, kit.SetPropStrs(label, "icons", []string{"A", "A"}))
-	require.Len(t, label.ItemIcons, 2)
+	// A list without a row-icon callback keeps its shared item icons.
+	list := NewList().BaseWidget()
+	require.True(t, kit.SetPropStrs(list, "icons", []string{"A", "A"}))
+	require.Equal(t, 2, kit.PropStrsCount(list, "icons"))
+	require.Equal(t, kit.IconsLookup("A"), list.ItemIcon(0))
+	require.False(t, kit.SetPropStrs(kit.NewLabel(), "icons", []string{"A"}))
+}
+
+func TestOwnedListProperties(t *testing.T) {
+	list := NewList()
+	require.Equal(t, -1, int(kit.GetPropNum(list, "rename_row")))
+	require.True(t, kit.SetPropNum(list, "selmode", 2))
+	require.Equal(t, 2, int(kit.GetPropNum(list, "selmode")))
+	require.False(t, kit.SetPropNum(list, "rename_row", 6))
+	list.RenameRow = 4
+	require.Equal(t, 4, int(kit.GetPropNum(list, "rename_row")))
+
+	tree := NewTree()
+	require.Equal(t, -1, int(kit.GetPropNum(tree, "rename_row")))
+	require.True(t, kit.SetPropNum(tree, "selmode", 3))
+	require.Equal(t, 3, int(kit.GetPropNum(tree, "selmode")))
+
+	grid := NewGridview()
+	require.Equal(t, float64(4), kit.GetPropNum(grid, "tile"))
+	require.True(t, kit.SetPropNum(grid, "tile", 2))
+	require.Equal(t, float64(2), kit.GetPropNum(grid, "tile"))
+	require.False(t, kit.SetPropNum(list, "tile", 2))
 }
 
 func newByName(class string) *kit.Node {
 	switch class {
 	case "tree":
-		return NewTree()
+		return NewTree().BaseWidget()
 	case "gridview":
-		return NewGridview()
+		return NewGridview().BaseWidget()
 	case "list":
-		return NewList()
+		return NewList().BaseWidget()
 	}
 	panic("newByName: unknown " + class)
 }

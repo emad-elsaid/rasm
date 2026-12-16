@@ -7,9 +7,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type acceptingClass struct {
+	Base
+	accept func(child *Node) bool
+}
+
+func (c *acceptingClass) Accept(child *Node) bool { return c.accept(child) }
+
 func TestDetachClearsVacatedSlot(t *testing.T) {
-	root := NewColumn()
-	a, b, c := NewColumn(), NewColumn(), NewColumn()
+	root := NewColumn().BaseWidget()
+	a, b, c := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
 	root.Add(a)
 	root.Add(b)
 	root.Add(c)
@@ -21,15 +28,15 @@ func TestDetachClearsVacatedSlot(t *testing.T) {
 
 func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 	calls := 0
-	stateful := &Class{
-		Name: "stateful",
-		Accept: func(n, child *Node) bool {
+	stateful := &acceptingClass{
+		Base: Base{Meta: Metadata{Name: "stateful"}},
+		accept: func(child *Node) bool {
 			calls++
 			return calls == 1
 		},
 	}
-	from, to := NewColumn(), NewNode(stateful)
-	child := NewColumn()
+	from, to := NewColumn().BaseWidget(), InitBase(stateful)
+	child := NewColumn().BaseWidget()
 	from.Add(child)
 	require.True(t, to.Add(child))
 	require.Equal(t, 1, calls)
@@ -39,9 +46,9 @@ func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 }
 
 func TestContextForgetAndFreeClearAnim(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	a, b, c := NewColumn(), NewColumn(), NewColumn()
+	a, b, c := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
 	root.Add(a)
 	root.Add(b)
 	root.Add(c)

@@ -111,7 +111,7 @@ type FBFilter struct {
 	Pats  []string
 }
 
-// fileBrowser is FBData: the browser and its list both keep it in Ext.
+// fileBrowser is FBData shared by a browser and its owned file list.
 type fileBrowser struct {
 	self      *kit.Node
 	mode      kit.FBMode
@@ -160,7 +160,27 @@ type fileBrowser struct {
 	rSide, rHeader, rExec kit.Rect
 }
 
-func fileBrowserOf(n *kit.Node) *fileBrowser { return n.Ext.(*fileBrowser) }
+type Filebrowser struct {
+	kit.Base
+	state *fileBrowser
+}
+
+func (w *Filebrowser) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "filebrowser", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive}
+}
+
+func fileBrowserOf(n *kit.Node) *fileBrowser {
+	switch w := n.Widget.(type) {
+	case *Filebrowser:
+		return w.state
+	case *Filelist:
+		return w.state
+	case *Fsmenu:
+		return w.view.f
+	default:
+		panic("filebrowser: state requested for unrelated widget")
+	}
+}
 
 // -- keymap ------------------------------------------------------------
 
@@ -288,14 +308,13 @@ func fbKeymap(f *fileBrowser, e *kit.InputEvent) int {
 
 // -- building the parts ------------------------------------------------
 
-func fbPart(parent *kit.Node, cls *kit.Class) *kit.Node {
-	c := kit.NewNode(cls)
-	parent.Add(c)
-	return c
+func fbPart(parent, child *kit.Node) *kit.Node {
+	parent.Add(child)
+	return child
 }
 
 func fbButton(f *fileBrowser, icon, text, tip string, cb func(*kit.Node)) *kit.Node {
-	b := fbPart(f.self, controls.ButtonClass())
+	b := fbPart(f.self, controls.NewButton().BaseWidget())
 	if icon != "" {
 		b.Icon = kit.IconsLookup(icon)
 	}
@@ -305,8 +324,8 @@ func fbButton(f *fileBrowser, icon, text, tip string, cb func(*kit.Node)) *kit.N
 	return b
 }
 
-func fbField(f *fileBrowser, cls *kit.Class, tip string, cb func(*kit.Node)) *kit.Node {
-	t := fbPart(f.self, cls)
+func fbField(f *fileBrowser, t *kit.Node, tip string, cb func(*kit.Node)) *kit.Node {
+	fbPart(f.self, t)
 	t.Desc = tip
 	t.OnChange = cb
 	return t
@@ -318,15 +337,15 @@ func fbBuildHeader(f *fileBrowser) {
 	f.bParent = fbButton(f, "FILE_PARENT", "", "Move to parent directory", func(*kit.Node) { fbGoParent(f) })
 	f.bRefresh = fbButton(f, "FILE_REFRESH", "", "Refresh the file list", func(*kit.Node) { fbRefresh(f) })
 	f.bNewDir = fbButton(f, "NEWFOLDER", "", "Create a new folder", func(*kit.Node) { fbNewFolder(f) })
-	f.path = fbField(f, text.TextClass(), "Directory path", func(n *kit.Node) {
+	f.path = fbField(f, text.NewText().BaseWidget(), "Directory path", func(n *kit.Node) {
 		fbNavigate(f, n.Text, true) // file_directory_enter_handle
 	})
-	f.searchF = fbField(f, text.SearchClass(), "", func(n *kit.Node) {
+	f.searchF = fbField(f, text.NewSearch().BaseWidget(), "", func(n *kit.Node) {
 		fbSearchSet(f, n.Text)
 	})
 	f.searchF.Placeholder = "Filter"
 	f.searchF.Flags |= kit.NFLive
-	f.bHidden = fbField(f, controls.ToggleClass(), "Show hidden dot files (Ctrl+H)", func(*kit.Node) {
+	f.bHidden = fbField(f, controls.NewToggle().BaseWidget(), "Show hidden dot files (Ctrl+H)", func(*kit.Node) {
 		fbFilterSort(f)
 	})
 	f.bHidden.Icon = kit.IconsLookup("HIDE_ON")
@@ -336,11 +355,12 @@ func fbBuildHeader(f *fileBrowser) {
 var fbCategoryTitles = [FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"}
 
 func fbBuildSide(f *fileBrowser) {
-	f.side = fbPart(f.self, kit.ColumnClass())
-	f.side.Padding = int(fbMargin * float32(kit.Unit()))
-	f.side.Spacing = int(0.2 * float32(kit.Unit()))
+	f.side = fbPart(f.self, kit.NewColumn().BaseWidget())
+	rd := kit.RendererOf(f.side)
+	f.side.Padding = int(fbMargin * float32(rd.Unit()))
+	f.side.Spacing = int(0.2 * float32(rd.Unit()))
 	for c := 0; c < FBCatNum; c++ {
-		pn := fbPart(f.side, panel.PanelClass())
+		pn := fbPart(f.side, panel.NewPanel().BaseWidget())
 		pn.Text = fbCategoryTitles[c]
 		f.panels[c] = pn
 		f.lists[c] = fbPlacesViewNew(f, FBCategory(c), pn.Body)
@@ -348,7 +368,7 @@ func fbBuildSide(f *fileBrowser) {
 }
 
 func fbBuildExec(f *fileBrowser) {
-	f.fname = fbField(f, text.TextClass(), "File name", func(n *kit.Node) {
+	f.fname = fbField(f, text.NewText().BaseWidget(), "File name", func(n *kit.Node) {
 		// file_filename_enter_handle: a folder name (or path) goes there
 		if n.Text != "" {
 			p := fbPathResolve(f.dir, n.Text)
@@ -360,27 +380,14 @@ func fbBuildExec(f *fileBrowser) {
 		}
 		fbUpdateExec(f)
 	})
-	f.filterDD = fbField(f, menus.DropdownClass(), "", func(*kit.Node) { fbFilterSort(f) })
+	f.filterDD = fbField(f, menus.NewDropdown().BaseWidget(), "", func(*kit.Node) { fbFilterSort(f) })
 	f.bCancel = fbButton(f, "", "Cancel", "", func(*kit.Node) { fbFinish(f, FBStateCancelled) })
 	f.bExec = fbButton(f, "", "", "", func(*kit.Node) { fbExecute(f) })
 	f.bExec.Flags |= kit.NFActiveDefault // row.active_default_set(true)
 }
 
-func fbInit(n *kit.Node) {
-	f := &fileBrowser{self: n, active: -1, anchor: -1}
-	n.Ext = f
-	fbBuildHeader(f)
-	fbBuildSide(f)
-	f.list = fbPart(n, fbListClass)
-	f.list.Ext = f
-	f.list.Hot = -1
-	f.list.RenameRow = -1
-	fbBuildExec(f)
-	fbPlacesRead(f)
-	fbNavigate(f, ".", false)
-}
-
-func fbFree(n *kit.Node) {
+func (w *Filebrowser) Destroy() {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	f.confirm = ""
 	fbEntriesFree(f)
@@ -389,7 +396,7 @@ func fbFree(n *kit.Node) {
 	f.historyFree()
 	f.result = nil
 	f.execLabel = ""
-	n.Ext = nil
+	w.state = nil
 }
 
 // -- layout and drawing ------------------------------------------------
@@ -432,13 +439,13 @@ func fbArrangeAligned(rd *kit.Renderer, row []*kit.Node, x, y, size int) int {
 	return x + len(row)*size
 }
 
-func fbBarH() int {
-	return kit.IRound(fbBarScale*float32(kit.Unit())) + 2*int(fbMargin*float32(kit.Unit()))
+func fbBarH(rd *kit.Renderer) int {
+	return kit.IRound(fbBarScale*float32(rd.Unit())) + 2*int(fbMargin*float32(rd.Unit()))
 }
 
 // fbArrangeHeader is FILEBROWSER_PT_directory_path.
 func fbArrangeHeader(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
-	u := float32(kit.Unit())
+	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
 	bh := kit.IRound(fbBarScale * u)
@@ -446,7 +453,7 @@ func fbArrangeHeader(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
 	searchW := min(int(fbSearchMaxW*u), max(int(fbSearchMinW*u), w/5))
 	left := x + margin
 	right := x + w - margin - bh
-	f.rHeader = kit.R(x, y, w, fbBarH())
+	f.rHeader = kit.R(x, y, w, fbBarH(rd))
 	left = fbArrangeAligned(rd, []*kit.Node{f.bPrev, f.bNext, f.bParent, f.bRefresh}, left, by, bh) + sp
 	left = fbArrangeAligned(rd, []*kit.Node{f.bNewDir}, left, by, bh) + sp
 	fbArrangeAligned(rd, []*kit.Node{f.bHidden}, right, by, bh)
@@ -458,7 +465,7 @@ func fbArrangeHeader(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
 // fbArrangeExec is file_panel_execution_buttons_draw: Cancel then execute
 // (Windows: swapped; Windows is deferred).
 func fbArrangeExec(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
-	u := float32(kit.Unit())
+	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
 	bh := kit.IRound(fbBarScale * u)
@@ -468,7 +475,7 @@ func fbArrangeExec(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
 	first, second := f.bExec, f.bCancel
 	firstW, secondW := execW, cancelW
 	right := x + w - margin - execW
-	f.rExec = kit.R(x, y, w, fbBarH())
+	f.rExec = kit.R(x, y, w, fbBarH(rd))
 	kit.Arrange(first, right, by, firstW, bh, rd)
 	right -= sp + secondW
 	kit.Arrange(second, right, by, secondW, bh, rd)
@@ -481,9 +488,10 @@ func fbArrangeExec(rd *kit.Renderer, f *fileBrowser, x, y, w int) {
 		max(int(2*u), right-sp-x-margin), bh)
 }
 
-func fbArrange(rd *kit.Renderer, n *kit.Node) {
+func (w *Filebrowser) Arrange(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
-	u := float32(kit.Unit())
+	u := float32(rd.Unit())
 	sideW := 0
 	switch {
 	case float32(n.W) >= fbSideAreaWide*u:
@@ -495,12 +503,13 @@ func fbArrange(rd *kit.Renderer, n *kit.Node) {
 	fbArrangeShown(rd, f.side, sideW > 0, n.X, n.Y, sideW, n.H)
 	mx, mw := n.X+sideW, n.W-sideW
 	fbArrangeHeader(rd, f, mx, n.Y, mw)
-	fbArrangeExec(rd, f, mx, n.Y+n.H-fbBarH(), mw)
-	kit.Arrange(f.list, mx, n.Y+fbBarH(), mw, max(0, n.H-2*fbBarH()), rd)
+	fbArrangeExec(rd, f, mx, n.Y+n.H-fbBarH(rd), mw)
+	kit.Arrange(f.list, mx, n.Y+fbBarH(rd), mw, max(0, n.H-2*fbBarH(rd)), rd)
 }
 
 // fbDraw: the region backgrounds; the main region draws itself.
-func fbDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Filebrowser) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	header := kit.ColorOver(rd.Theme.FileHeader, rd.Theme.FileBack)
 	rd.Fill(float32(f.rSide.Xmin), float32(f.rSide.Ymin), float32(f.rSide.W()), float32(f.rSide.H()),
@@ -511,8 +520,8 @@ func fbDraw(rd *kit.Renderer, n *kit.Node) {
 		float32(f.rExec.H()), header)
 }
 
-func fbMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return fbNaturalW * kit.Unit(), fbNaturalH * kit.Unit()
+func (w *Filebrowser) Measure(rd *kit.Renderer) (int, int) {
+	return fbNaturalW * rd.Unit(), fbNaturalH * rd.Unit()
 }
 
 // -- properties --------------------------------------------------------
@@ -539,7 +548,8 @@ func fbSetFile(f *fileBrowser, v string) {
 	fbUpdateExec(f)
 }
 
-func fbSetStr(n *kit.Node, key, v string) bool {
+func (w *Filebrowser) SetStr(key, v string) bool {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	switch key {
 	case "dir", "directory":
@@ -589,7 +599,8 @@ func fbGetStr(n *kit.Node, key string) (string, bool) {
 	return "", false
 }
 
-func fbSetStrs(n *kit.Node, key string, v []string) bool {
+func (w *Filebrowser) SetStrs(key string, v []string) bool {
+	n := w.BaseWidget()
 	if key != "filters" {
 		return false
 	}
@@ -600,7 +611,8 @@ func fbSetStrs(n *kit.Node, key string, v []string) bool {
 	return true
 }
 
-func fbGetStrs(n *kit.Node, key string) ([]string, bool) {
+func (w *Filebrowser) GetStrs(key string) ([]string, bool) {
+	n := w.BaseWidget()
 	if key == "result" {
 		return fileBrowserOf(n).result, true
 	}
@@ -635,7 +647,8 @@ func fbSetListingNum(f *fileBrowser, key string, v float64) bool {
 	return true
 }
 
-func fbSetNum(n *kit.Node, key string, v float64) bool {
+func (w *Filebrowser) SetNum(key string, v float64) bool {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	if fbSetListingNum(f, key, v) {
 		return true
@@ -663,7 +676,8 @@ func fbSetNum(n *kit.Node, key string, v float64) bool {
 	return true
 }
 
-func fbGetNum(n *kit.Node, key string) (float64, bool) {
+func (w *Filebrowser) GetNum(key string) (float64, bool) {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	switch key {
 	case "mode":
@@ -685,9 +699,9 @@ func fbGetNum(n *kit.Node, key string) (float64, bool) {
 	case "selected":
 		return float64(fbCountSelected(f, false, nil)), true
 	case "dialog_width":
-		return float64(fbDialogW * kit.Unit()), true
+		return float64(fbDialogW * kit.RendererOf(n).Unit()), true
 	case "dialog_height":
-		return float64(fbDialogH * kit.Unit()), true
+		return float64(fbDialogH * kit.RendererOf(n).Unit()), true
 	}
 	return 0, false
 }
@@ -1049,12 +1063,20 @@ func fbActivate(f *fileBrowser) {
 
 // -- the node ----------------------------------------------------------
 
-func fbKey(n *kit.Node, e *kit.InputEvent) int { return fbKeymap(fileBrowserOf(n), e) }
+func (w *Filebrowser) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return fbKeymap(fileBrowserOf(n), e)
+}
 
-var fbFileBrowserClass = &kit.Class{
-	Name: "filebrowser", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive,
-	Init: fbInit, Free: fbFree, Measure: fbMeasure, Arrange: fbArrange, Draw: fbDraw, Key: fbKey,
-	SetNum: fbSetNum, GetNum: fbGetNum, SetStr: fbSetStr, GetStr: fbGetStr, SetStrs: fbSetStrs, GetStrs: fbGetStrs,
+var (
+	_ kit.NumProperty     = (*Filebrowser)(nil)
+	_ kit.StrProperty     = (*Filebrowser)(nil)
+	_ kit.StringsProperty = (*Filebrowser)(nil)
+)
+
+func (w *Filebrowser) GetStr(k string) (string, bool) {
+	n := w.BaseWidget()
+	return fbGetStr(n, k)
 }
 
 // -- the blocking dialog (WM_event_add_fileselect as a temp window) ----
@@ -1066,7 +1088,7 @@ func FileDialog(newWindow func(string, *kit.Context, int, int) (kit.HostWindow, 
 	if newWindow == nil {
 		return nil, -1, kit.ErrNoHost
 	}
-	fb := NewFilebrowser()
+	fb := NewFilebrowser().BaseWidget()
 	if fb == nil {
 		return nil, -1, kit.ErrNoHost
 	}

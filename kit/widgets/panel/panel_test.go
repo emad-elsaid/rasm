@@ -13,12 +13,12 @@ import (
 )
 
 func TestPanelInitAndMeasure(t *testing.T) {
-	p := NewPanel()
+	p := NewPanel().BaseWidget()
 	require.NotNil(t, p)
 	body := Body(p)
 	require.NotNil(t, body)
 	require.Equal(t, p, body.Parent)
-	require.Equal(t, kit.IRound(0.4*float32(kit.Unit())), body.Padding)
+	require.Equal(t, kit.IRound(0.4*float32(testRD.Unit())), body.Padding)
 	require.InDelta(t, 1.0, p.Value, 0)
 
 	p.Text = "Header"
@@ -32,10 +32,10 @@ func TestPanelInitAndMeasure(t *testing.T) {
 func TestPanelToggle(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
-	p := NewPanel()
+	p := NewPanel().BaseWidget()
 	p.Text = "P"
 	Body(p).Add(labelNode("content"))
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	root.Add(p)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 200
@@ -59,10 +59,10 @@ func TestPanelToggle(t *testing.T) {
 
 func TestPanelDrawsBackdrop(t *testing.T) {
 	r := drawRig(200, 120)
-	p := NewPanel()
+	p := NewPanel().BaseWidget()
 	p.Text = "Panel"
 	Body(p).Add(labelNode("body content"))
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	root.Add(p)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 120
@@ -73,18 +73,18 @@ func TestPanelDrawsBackdrop(t *testing.T) {
 
 	// the header is the theme's panel header color
 	hp := pixel(r, p.X+p.W-20, p.Y+4)
-	hc := kit.RGBA(kit.ActiveTheme().PanelHeader)
+	hc := kit.RGBA(testRD.ThemeSnapshot().PanelHeader)
 	require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
 
 	// the open body is the panel back color
 	bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
-	bc := kit.RGBA(kit.ActiveTheme().PanelBack)
+	bc := kit.RGBA(testRD.ThemeSnapshot().PanelBack)
 	require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
 }
 
 func TestPanelDragReorders(t *testing.T) {
-	root := kit.NewColumn()
-	a, b := NewPanel(), NewPanel()
+	root := kit.NewColumn().BaseWidget()
+	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "kit.B"
 	root.Add(a)
 	root.Add(b)
@@ -94,7 +94,7 @@ func TestPanelDragReorders(t *testing.T) {
 	require.Equal(t, a, root.Kids[0])
 
 	a.DragMode = 1
-	a.DragOrig = 0
+	panelOf(a).dragOrig = 0
 	// drag A below B's middle
 	panelDrag(a, &kit.InputEvent{X: 10, Y: b.Y + b.H - 1})
 	require.Equal(t, b, root.Kids[0])
@@ -113,7 +113,7 @@ func TestPanelDragReorders(t *testing.T) {
 
 func TestPanelIconCentersStayInTheHeader(t *testing.T) {
 	// a panel far down the column must not draw its icons in the panel above
-	p := NewPanel()
+	p := NewPanel().BaseWidget()
 	p.Y = 260
 	y := panelIconY(p)
 	require.Greater(t, y, float32(p.Y))
@@ -123,7 +123,7 @@ func TestPanelIconCentersStayInTheHeader(t *testing.T) {
 var testRD = kit.NewRenderer()
 
 func labelNode(text string) *kit.Node {
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	n.Text = text
 	return n
 }

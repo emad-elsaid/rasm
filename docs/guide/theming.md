@@ -9,14 +9,23 @@ contexts.
 ## Theme presets
 
 ```go
-kit.SetTheme("dark")
-kit.SetTheme("light")
-kit.SetTheme("Blender Dark")
+if err := kit.SetTheme("dark"); err != nil {
+	log.Fatal(err)
+}
+if err := kit.SetTheme("light"); err != nil {
+	log.Fatal(err)
+}
+if err := kit.SetTheme("Blender Dark"); err != nil {
+	log.Fatal(err)
+}
 ```
 
-`SetTheme` returns `ErrUnknownTheme` for an unknown name and leaves the
-current theme in place. Names are case-insensitive; Blender's preset names
-work too.
+Global `kit.SetTheme` returns an error. Handle it (for example,
+`errors.Is(err, kit.ErrUnknownTheme)`) before assuming the theme changed; an
+unknown name leaves the current theme in place. Supported built-in names,
+case-insensitively, are `dark`, `default`, `light`, and Blender-prefixed
+versions such as `Blender Dark` and `blender_light`. Registered theme names
+are supported too.
 
 Inspect a theme when you need a color:
 
@@ -27,15 +36,25 @@ text := th.Text
 accent := th.PanelHeader
 ```
 
-## Per-window themes
+## Context-local theme and scale
 
 ```go
-ctx.SetTheme("light") // this window; unaffected by later global changes
+if !ctx.SetTheme("light") {
+	log.Fatal("unknown theme")
+}
+ctx.SetScale(1.25)    // this context; clamped to 0.5..4
 ```
 
-`ctx.SetTheme` pins `"dark"` or `"light"` to that context, so two windows may
-differ. Registered and custom themes stay process-wide: apply those with
-`kit.SetTheme`, which every unpinned context picks up.
+Context `SetTheme` returns `bool`, not `error`: true means the theme was found
+and applied, false means the context is nil or the name is unknown. It accepts
+`dark`, `light`, or a registered theme name; unlike global `kit.SetTheme`, it
+does not resolve `default` or Blender-prefixed aliases. A successful call pins
+the theme to that context, so later global changes do not affect it. Registered
+and custom themes stay process-wide; global `kit.SetTheme` applies them to
+unpinned contexts. Scale can also be overridden per context with
+`Context.SetScale`. Font family, font size, text shadow defaults and
+custom-theme registration are process-wide; there is no context-local font or
+custom-style registry.
 
 ## Colors
 
@@ -109,6 +128,11 @@ kit.SetAnimations(true)
 ```
 
 Turning animations off makes frames deterministic for screenshots and tests.
+Node animations use a context-local clock, defaulting to kit time. Override it
+with `ctx.SetAnimationClock(func() float64 { return seconds })`; passing `nil`
+restores kit time. Switching clocks rebases running node animations, preserving
+their progress. This does not affect the `kit/anim` package's motion clock:
+`anim.AnimSetClock(now)` changes that package's process-wide clock.
 The `noanim` build tag removes the animation engine at compile time:
 
 ```bash

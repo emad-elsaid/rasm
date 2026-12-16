@@ -4,26 +4,39 @@ package text
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// TextClass returns the Text class.
-func TextClass() *kit.Class { return textClass }
-
 // NewText creates a Text node.
-func NewText() *kit.Node { return kit.NewNode(textClass) }
+func NewText() *Text {
+	w := &Text{}
+	kit.InitBase(w)
 
-// SearchClass returns the Search class.
-func SearchClass() *kit.Class { return searchClass }
+	return w
+}
 
 // NewSearch creates a Search node.
-func NewSearch() *kit.Node { return kit.NewNode(searchClass) }
-
-// HotkeyClass returns the Hotkey class.
-func HotkeyClass() *kit.Class { return hotkeyClass }
+func NewSearch() *Search {
+	w := &Search{}
+	kit.InitBase(w)
+	w.Icon = kit.IconsLookup("SEARCH")
+	w.Flags |= kit.NFLive
+	w.Placeholder = "Search"
+	return w
+}
 
 // NewHotkey creates a Hotkey node.
-func NewHotkey() *kit.Node { return kit.NewNode(hotkeyClass) }
+func NewHotkey() *Hotkey {
+	w := &Hotkey{}
+	kit.InitBase(w)
 
-// TextareaClass returns the Textarea class.
-func TextareaClass() *kit.Class { return textareaClass }
+	return w
+}
 
 // NewTextarea creates a Textarea node.
-func NewTextarea() *kit.Node { return kit.NewNode(textareaClass) }
+func NewTextarea() *Textarea {
+	w := &Textarea{}
+	n := kit.InitBase(w)
+	t := &w.textareaData
+	t.anchor = -1
+	taReindex(kit.RendererOf(n), n)
+	w.Rows = 8
+	return w
+}

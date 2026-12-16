@@ -47,54 +47,54 @@ type textareaData struct {
 
 // taData is TAR(n).
 func taData(n *kit.Node) *textareaData {
-	t, _ := n.Ext.(*textareaData)
-	return t
-}
-
-// taInit is ta_init.
-func textareaInit(n *kit.Node) {
-	t := &textareaData{anchor: -1}
-	n.Ext = t
-	taReindex(kit.RendererOf(n), n)
-	n.Rows = 8
+	return &n.Widget.(*Textarea).textareaData
 }
 
 // taFree is ta_free.
-func textareaFree(n *kit.Node) { n.Ext = nil }
+func (w *Textarea) Destroy() { w.textareaData = textareaData{} }
 
-func textareaGetStr(n *kit.Node, key string) (string, bool) {
+func (w *Textarea) GetStr(key string) (string, bool) {
+	n := w.BaseWidget()
 	if key != "value" {
 		return "", false
 	}
 	return TextareaText(n), true
 }
 
-func textareaSetStr(n *kit.Node, key, v string) bool {
+func (w *Textarea) SetStr(key, v string) bool {
+	n := w.BaseWidget()
 	if key != "value" {
 		return false
 	}
 	return TextareaSetText(n, v)
 }
 
-func textareaIme(n *kit.Node) *kit.ImeComp {
-	if t := taData(n); t != nil {
-		return &t.ime
-	}
-	return nil
+func (w *Textarea) Ime() *kit.ImeComp { return &w.ime }
+
+type Textarea struct {
+	kit.Base
+	textareaData
 }
 
-var textareaClass = &kit.Class{
-	Name: "textarea", A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags,
-	Caps: kit.CapMultilineInput, Cursor: kit.CursorText,
-	Init: textareaInit, Free: textareaFree, Measure: textareaMeasure, Draw: textareaDraw,
-	Press: textareaPress, Dbl: textareaDbl, Drag: textareaDrag, Wheel: textareaWheel, Key: textareaKey,
-	CursorAt: textareaCursorAt, FinishEdit: textareaFinishEdit, View: textareaView, SetView: textareaSetView,
-	GetStr: textareaGetStr, SetStr: textareaSetStr, SetNum: textareaSetNum, Ime: textareaIme,
-	DeleteSelection: TextareaDeleteSelection, DeleteSurrounding: TextareaDeleteSurrounding,
+var (
+	_ kit.IMEHandler = (*Textarea)(nil)
+	_ kit.Scrollable = (*Textarea)(nil)
+)
+
+func (w *Textarea) View(a int) (int, int, int) { return textareaView(w.BaseWidget(), a) }
+func (w *Textarea) DeleteSelection() bool      { return TextareaDeleteSelection(w.BaseWidget()) }
+func (w *Textarea) DeleteSurrounding(b, a int) bool {
+	n := w.BaseWidget()
+	return TextareaDeleteSurrounding(n, b, a)
+}
+
+func (*Textarea) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "textarea", A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags, Caps: kit.CapMultilineInput, Cursor: kit.CursorText}
 }
 
 // taSetNum is ta_set_num.
-func textareaSetNum(n *kit.Node, key string, v float64) bool {
+func (w *Textarea) SetNum(key string, v float64) bool {
+	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	switch {

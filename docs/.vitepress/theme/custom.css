@@ -56,3 +56,40 @@
 .showcase-page .example-player canvas {
   max-width: 1180px;
 }
+
+/* Wrap block code while preserving its source indentation. */
+.vp-doc div[class*='language-'] pre,
+.vp-doc div[class*='language-'] code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.vp-doc div[class*='language-'] pre {
+  overflow-x: hidden;
+}
+
+/* Keep inline code readable without forcing prose to wrap at arbitrary points. */
+.vp-doc p code,
+.vp-doc li code,
+.vp-doc td code {
+  overflow-wrap: anywhere;
+}
+
+/* Component tables can use the available width and wrap long types naturally. */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.vp-doc th,
+.vp-doc td {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.vp-doc th code,
+.vp-doc td code {
+  white-space: normal;
+}

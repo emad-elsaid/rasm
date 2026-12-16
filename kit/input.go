@@ -185,8 +185,8 @@ func (ctx *Context) setHover(n *Node) {
 	old := ctx.Hover
 	ctx.Hover = n
 	if old != nil {
-		if old.Class.CanLeave() {
-			old.Class.Leave(old)
+		if handler, ok := old.Widget.(Leaver); ok {
+			handler.Leave()
 		}
 		Invalidate(old)
 		rawEvent(old, EvLeave, 0, nil, 1)
@@ -201,13 +201,13 @@ func (ctx *Context) setHover(n *Node) {
 func (ctx *Context) updateCursor() {
 	var name int
 	if ctx.Modal != nil {
-		if ctx.Modal.Class.Cursor != 0 {
-			name = ctx.Modal.Class.Cursor
+		if ctx.Modal.Meta.Cursor != 0 {
+			name = ctx.Modal.Meta.Cursor
 		} else {
 			name = CursorCrosshair
 		}
-	} else if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Class.DragCursor != 0 && ctx.Grab.Flags&NFHTML == 0 {
-		name = ctx.Grab.Class.DragCursor
+	} else if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Meta.DragCursor != 0 && ctx.Grab.Flags&NFHTML == 0 {
+		name = ctx.Grab.Meta.DragCursor
 	} else {
 		n := ctx.Grab
 		if n == nil {
@@ -217,10 +217,10 @@ func (ctx *Context) updateCursor() {
 		if n != nil && n.CursorOverride != 0 {
 			name = n.CursorOverride - 1
 		} else if n != nil && n.Enabled() {
-			if n.Class.CanCursorAt() {
-				name = n.Class.CursorAt(n, ctx.PointerX, ctx.PointerY)
+			if cursor, ok := n.Widget.(CursorProvider); ok {
+				name = cursor.CursorAt(ctx.PointerX, ctx.PointerY)
 			} else {
-				name = n.Class.Cursor
+				name = n.Meta.Cursor
 			}
 		}
 	}
@@ -237,7 +237,7 @@ func (ctx *Context) UpdateCursor() { ctx.updateCursor() }
 // wraps at the window edge. Not a finger's.
 func (ctx *Context) continuous(mods int) bool {
 	return mods&FromTouch == 0 && ctx.Grab != nil && ctx.Dragging &&
-		ctx.Grab.Flags&NFHTML == 0 && ctx.Grab.Class.DragCursor == CursorNone
+		ctx.Grab.Flags&NFHTML == 0 && ctx.Grab.Meta.DragCursor == CursorNone
 }
 
 // wrapPointer is wrap_pointer: the pointer wraps to press +/- the
@@ -325,7 +325,11 @@ func nodeEvent(n *Node, kind, mods int, e *InputEvent) {
 }
 
 // BeginModal is bk_begin_modal.
-func (ctx *Context) BeginModal(tool *Node) {
+func (ctx *Context) BeginModal(w Widget) {
+	tool := baseOf(w)
+	if ctx == nil || tool == nil {
+		return
+	}
 	if tool.Parent == nil {
 		tool.Parent = ctx.Root
 	}
@@ -413,8 +417,8 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 			e.Delta = -1
 		}
 		return ctx.inputEntry(func() int {
-			if t.Class.CanWheel() {
-				t.Class.Wheel(t, &e)
+			if handler, ok := t.Widget.(WheelHandler); ok {
+				handler.Wheel(&e)
 			}
 			return 1
 		})
@@ -509,7 +513,8 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 
 // FocusNode is BK_focus_node: give a text area the focus, or activate
 // a text field.
-func (ctx *Context) FocusNode(n *Node) {
+func (ctx *Context) FocusNode(w Widget) {
+	n := baseOf(w)
 	if n == nil {
 		if ctx.Focus != nil {
 			ctx.EndEdit(true)
@@ -520,15 +525,15 @@ func (ctx *Context) FocusNode(n *Node) {
 		return
 	}
 	switch {
-	case n.Class.Has(CapMultilineInput):
+	case n.Has(CapMultilineInput):
 		if ctx.Focus != nil {
 			ctx.EndEdit(true)
 		}
 		ctx.Focus = n
 		Invalidate(n)
-	case n.Class.Has(CapTextInput):
-		if n.Class.CanActivate() {
-			n.Class.Activate(n)
+	case n.Has(CapTextInput):
+		if activator, ok := n.Widget.(Activator); ok {
+			activator.Activate()
 		}
 	}
 }
@@ -566,7 +571,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	}
 	if len(ctx.Popups) > 0 {
 		top := ctx.Popups[len(ctx.Popups)-1]
-		if top.Class.CanKeyUp() && top.Class.KeyUp(top, &e) != 0 {
+		if handler, ok := top.Widget.(KeyUpHandler); ok && handler.KeyUp(&e) != 0 {
 			return 1
 		}
 	}
@@ -602,8 +607,8 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.CanMove() {
-			if ctx.Modal.Class.Move(ctx.Modal, &e) != 0 {
+		if mover, ok := ctx.Modal.Widget.(Mover); ok {
+			if mover.PointerMove(&e) != 0 {
 				changed = 1
 			}
 		}
@@ -616,8 +621,8 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 			return 0 // a host's "pointer left the window" while grabbed: keep the last position
 		}
 		e := ctx.makeEvent(g, x, y, mods)
-		if g.Class.CanMove() {
-			g.Class.Move(g, &e)
+		if mover, ok := g.Widget.(Mover); ok {
+			mover.PointerMove(&e)
 		}
 		if under := ctx.hitAll(x, y); under != ctx.Hover {
 			ctx.setHover(under)
@@ -634,8 +639,8 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		}
 		if ctx.Dragging {
 			e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
-			if ctx.Grab.Class.CanDrag() {
-				if ctx.Grab.Class.Drag(ctx.Grab, &e) != 0 {
+			if dragger, ok := ctx.Grab.Widget.(Dragger); ok {
+				if dragger.Drag(&e) != 0 {
 					changed = 1
 				}
 			}
@@ -668,8 +673,8 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if under != nil {
 		e := ctx.makeEvent(under, x, y, mods)
-		if under.Class.CanMove() {
-			if under.Class.Move(under, &e) != 0 {
+		if mover, ok := under.Widget.(Mover); ok {
+			if mover.PointerMove(&e) != 0 {
 				changed = 1
 			}
 		}
@@ -726,8 +731,8 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.OffX, ctx.OffY = 0, 0
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.CanPress() {
-			ctx.Modal.Class.Press(ctx.Modal, &e)
+		if presser, ok := ctx.Modal.Widget.(Presser); ok {
+			presser.Press(&e)
 		}
 		ctx.updateCursor()
 		return 1
@@ -766,18 +771,18 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		AbsInt(x-ctx.LastClickX) <= dblPx && AbsInt(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 		nodeEvent(target, EvDouble, mods, &e)
-		if target.Class.CanDbl() {
-			target.Class.Dbl(target, &e)
-		} else if target.Class.CanPress() {
-			target.Class.Press(target, &e)
+		if double, ok := target.Widget.(DoublePresser); ok {
+			double.Dbl(&e)
+		} else if presser, ok := target.Widget.(Presser); ok {
+			presser.Press(&e)
 		}
 	} else {
 		ctx.LastClickT = now
 		ctx.LastClickNode = target
 		ctx.LastClickX, ctx.LastClickY = x, y
 		nodeEvent(target, EvPress, mods, &e)
-		if target.Class.CanPress() {
-			target.Class.Press(target, &e)
+		if presser, ok := target.Widget.(Presser); ok {
+			presser.Press(&e)
 		}
 	}
 	ctx.updateCursor()
@@ -794,8 +799,8 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	if grab != nil && grab.Enabled() {
 		e := ctx.makeEvent(grab, vx, vy, mods)
 		e.Inside = e.Inside && !cancelled
-		if grab.Class.CanRelease() {
-			grab.Class.Release(grab, &e)
+		if c, ok := grab.Widget.(Releaser); ok {
+			c.Release(&e)
 		}
 		if ctx.Grab == grab && !cancelled {
 			nodeEvent(grab, EvRelease, mods, &e)
@@ -813,8 +818,8 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 			p := ctx.Popups[i]
 			if p.Contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
-				if p.Class.CanRelease() {
-					p.Class.Release(p, &e)
+				if c, ok := p.Widget.(Releaser); ok {
+					c.Release(&e)
 				}
 				break
 			}
@@ -851,8 +856,8 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if ctx.Modal.Class.CanRelease() {
-			ctx.Modal.Class.Release(ctx.Modal, &e)
+		if c, ok := ctx.Modal.Widget.(Releaser); ok {
+			c.Release(&e)
 		}
 		return 1
 	}
@@ -861,10 +866,14 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 
 // cancelDrag is cancel_drag: Escape cancels a drag, value back.
 func (ctx *Context) cancelDrag() bool {
-	if ctx.Grab == nil || !ctx.Dragging || !ctx.Grab.Class.CanCancel() {
+	if ctx.Grab == nil || !ctx.Dragging {
 		return false
 	}
-	ctx.Grab.Class.Cancel(ctx.Grab)
+	c, ok := ctx.Grab.Widget.(Canceler)
+	if !ok {
+		return false
+	}
+	c.Cancel()
 	ctx.HasUngrab = false
 	return true
 }
@@ -877,8 +886,8 @@ func (ctx *Context) cancelPress(mods int) {
 		ctx.EndModal()
 	} else if ctx.Grab != nil {
 		// unlike Escape, also a press that has not moved yet
-		if ctx.Grab.Class.CanCancel() {
-			ctx.Grab.Class.Cancel(ctx.Grab)
+		if c, ok := ctx.Grab.Widget.(Canceler); ok {
+			c.Cancel()
 			ctx.HasUngrab = false
 		}
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
@@ -892,7 +901,7 @@ func (ctx *Context) buttonsTarget(x, y int) *Node {
 		return nil
 	}
 	n := ctx.hitAll(x, y)
-	if n != nil && n.Class.Flags&ClsButtons != 0 && n.Enabled() {
+	if n != nil && n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
 		return n
 	}
 	return nil
@@ -903,10 +912,12 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.customExtraButton(x, y, 3, false, mods|Button3) {
 		return 1
 	}
-	if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Class.CanCancel() {
-		ctx.Grab.Class.Cancel(ctx.Grab) // the right button cancels a drag
-		ctx.HasUngrab = false
-		return 1
+	if ctx.Grab != nil && ctx.Dragging {
+		if c, ok := ctx.Grab.Widget.(Canceler); ok {
+			c.Cancel() // the right button cancels a drag
+			ctx.HasUngrab = false
+			return 1
+		}
 	}
 	if ctx.buttonsTarget(x, y) != nil && ctx.Grab == nil { // an editor takes the right button
 		ctx.NextButton = 3
@@ -956,15 +967,16 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 const maxContextItems = 16 // BKMenuSpec items[16]
 
 func collectContextItems(n *Node) []MenuItem {
-	if !n.Class.CanContextItems() {
-		if n.Class.Flags&ClsValue != 0 {
+	provider, ok := n.Widget.(ContextMenuProvider)
+	if !ok {
+		if n.Meta.Flags&ClsValue != 0 {
 			return ValueContextItems(n)
 		}
 		return nil
 	}
 	var items []MenuItem
-	if n.Class.ContextItems != nil {
-		items = n.Class.ContextItems(n)
+	if ok {
+		items = provider.ContextItems()
 	}
 	if len(items) > maxContextItems {
 		items = items[:maxContextItems]
@@ -1035,14 +1047,14 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 	if ctx.Focus != nil {
 		f := ctx.Focus
-		if f.Class.CanKey() && f.Class.Key(f, &e) != 0 {
+		if handler, ok := f.Widget.(KeyHandler); ok && handler.Key(&e) != 0 {
 			return 1
 		}
 		return ctx.undoKey(e.Keysym, mods)
 	}
 	if len(ctx.Popups) > 0 {
 		top := ctx.Popups[len(ctx.Popups)-1]
-		if top.Class.CanKey() && top.Class.Key(top, &e) != 0 {
+		if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(&e) != 0 {
 			return 1
 		}
 		if KeysymIs(e.Keysym, "Escape") {
@@ -1116,11 +1128,11 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 		if n == target {
 			nodeEvent(n, EvWheel, mods, &e)
 		}
-		if n.Class.CanWheel() {
-			if n.Class.Wheel(n, &e) != 0 {
+		if handler, ok := n.Widget.(WheelHandler); ok {
+			if handler.Wheel(&e) != 0 {
 				return 1
 			}
-		} else if n.Class.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0 {
+		} else if n.Meta.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0 {
 			return 1
 		}
 	}

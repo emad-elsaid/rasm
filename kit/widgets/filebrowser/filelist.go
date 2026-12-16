@@ -552,7 +552,7 @@ type fbLayout struct {
 
 func fbListLayout(rd *kit.Renderer, n *kit.Node) fbLayout {
 	var l fbLayout
-	u := kit.Unit()
+	u := rd.Unit()
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
@@ -669,7 +669,7 @@ func fbDrawTileBackground(rd *kit.Renderer, r kit.Rect, selected, highlighted bo
 	if highlighted { // hover: at least 10%
 		bgF[3] = min(bgF[3]+0.1, 1.0)
 	}
-	rad := w.Roundness * float32(kit.Unit())
+	rad := w.Roundness * float32(rd.Unit())
 	if outlineF[3] > 0 {
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, kit.CnrAll, outlineF)
 	}
@@ -698,8 +698,8 @@ func fbDrawRow(rd *kit.Renderer, n *kit.Node, l *fbLayout, i int) {
 	e := fbVisEntry(f, i)
 	t := fbTileRect(n, l, i)
 	fbEntryDetails(f, e)
-	editing := n.Edit != nil && i == n.RenameRow
-	padx := int(0.1 * float32(kit.Unit()))
+	editing := n.Edit != nil && i == n.Widget.(*Filelist).RenameRow
+	padx := int(0.1 * float32(rd.Unit()))
 	if !editing {
 		fbDrawTileBackground(rd, t, e.Sel, n.Hovered() && i == n.Hot)
 	}
@@ -745,7 +745,7 @@ func fbDrawHint(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 	if msg := fbConfirmText(f); msg != "" {
 		h := l.tileH
 		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), kit.ColorShade(rd.Theme.FileBack, 11))
-		rd.TextOut(float32(n.X+kit.Unit()), float32(n.Y+n.H-h)+0.7*float32(kit.Unit()), msg, rd.Theme.FileText, false)
+		rd.TextOut(float32(n.X+rd.Unit()), float32(n.Y+n.H-h)+0.7*float32(rd.Unit()), msg, rd.Theme.FileText, false)
 		return
 	}
 	onlyParent := f.nvis == 1 && fbVisEntry(f, 0).Kind == FBKindParent
@@ -763,7 +763,7 @@ func fbDrawHint(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 	} else if f.search != "" {
 		msg = "No results match the search filter"
 	}
-	rd.TextOut(float32(t.Xmin+kit.Unit()), float32(t.Ymin)+0.7*float32(kit.Unit()), msg, c, false)
+	rd.TextOut(float32(t.Xmin+rd.Unit()), float32(t.Ymin)+0.7*float32(rd.Unit()), msg, c, false)
 }
 
 // fbDrawColumnHeader is draw_fixed_header_background + the column header,
@@ -782,7 +782,7 @@ func fbDrawColumnHeader(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 			if f.invert {
 				dir = 't'
 			}
-			rd.Tria(float32(sx+l.colW[c])-0.3*float32(kit.Unit())-float32(l.colPad)/2.0,
+			rd.Tria(float32(sx+l.colW[c])-0.3*float32(rd.Unit())-float32(l.colPad)/2.0,
 				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
 		hr := kit.R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
@@ -797,7 +797,8 @@ func fbDrawColumnHeader(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-func fbListDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Filelist) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	l := fbListLayout(rd, n)
 	n.Scroll = kit.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	first := max(0, (n.Scroll-l.padTop)/l.itemH)
@@ -912,7 +913,7 @@ func fbRenameBegin(f *fileBrowser, i int) {
 	if e == nil || e.Kind == FBKindParent || f.list == nil {
 		return
 	}
-	f.list.RenameRow = i
+	f.list.Widget.(*Filelist).RenameRow = i
 	kit.BeginEdit(f.list, e.Name, true)
 	fbListSee(f.list, i)
 }
@@ -927,8 +928,9 @@ func fbEndRename(n *kit.Node) {
 	}
 }
 
-func fbPressScroller(n *kit.Node, l *fbLayout, e *kit.InputEvent) int {
-	f := fileBrowserOf(n)
+func (w *Filelist) pressScroller(l *fbLayout, e *kit.InputEvent) int {
+	n := &w.Base
+	f := w.state
 	f.scrollerHot = true
 	track, thumb := fbScrollerRects(n, l)
 	vh := max(1, fbViewH(n, l))
@@ -937,7 +939,7 @@ func fbPressScroller(n *kit.Node, l *fbLayout, e *kit.InputEvent) int {
 		n.Scroll = kit.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
 	}
 	n.DragMode = 1
-	n.DragOrig = float64(n.Scroll)
+	w.dragOrig = n.Scroll
 	kit.Invalidate(n)
 	return 1
 }
@@ -954,13 +956,14 @@ func fbPressHeader(n *kit.Node, l *fbLayout, e *kit.InputEvent) int {
 	return 1
 }
 
-func fbListPress(n *kit.Node, e *kit.InputEvent) int {
-	f := fileBrowserOf(n)
+func (w *Filelist) Press(e *kit.InputEvent) int {
+	n := &w.Base
+	f := w.state
 	l := fbListLayout(kit.RendererOf(n), n)
 	fbEndRename(n)
 	n.DragMode = 0
 	if f.scrollerHot && fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH {
-		return fbPressScroller(n, &l, e)
+		return w.pressScroller(&l, e)
 	}
 	if e.Y < n.Y+l.headerH {
 		return fbPressHeader(n, &l, e)
@@ -977,13 +980,14 @@ func fbListPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func fbListDbl(n *kit.Node, e *kit.InputEvent) int {
+func (w *Filelist) Dbl(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
 	l := fbListLayout(kit.RendererOf(n), n)
 	i := fbRowAt(n, &l, e.Y)
 	if e.Y < n.Y+l.headerH || n.DragMode == 1 || i < 0 {
 		if e.Y < n.Y+l.headerH { // a header click toggles again
-			return fbListPress(n, e)
+			return w.Press(e)
 		}
 		return 1
 	}
@@ -994,19 +998,21 @@ func fbListDbl(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func fbListDrag(n *kit.Node, e *kit.InputEvent) int {
+func (w *Filelist) Drag(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	vh := max(1, fbViewH(n, &l))
 	if n.DragMode != 1 {
 		return 0
 	}
-	n.Scroll = kit.ClampI(int(n.DragOrig+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
+	n.Scroll = kit.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
 		fbMaxScroll(n, &l))
 	kit.Invalidate(n)
 	return 1
 }
 
-func fbListRelease(n *kit.Node, e *kit.InputEvent) int {
+func (w *Filelist) Release(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	n.DragMode = 0
 	kit.Invalidate(n)
 	return 1
@@ -1014,7 +1020,8 @@ func fbListRelease(n *kit.Node, e *kit.InputEvent) int {
 
 // fbScrollerEdge is the left edge of the strip the scroller can cover.
 func fbScrollerEdge(n *kit.Node) int {
-	return n.X + n.W - int(0.45*float32(kit.Unit())+2*kit.Px()) - int(0.3*float32(kit.Unit()))
+	rd := kit.RendererOf(n)
+	return n.X + n.W - int(0.45*float32(rd.Unit())+2*rd.Px()) - int(0.3*float32(rd.Unit()))
 }
 
 func fbDirtyRow(n *kit.Node, l *fbLayout, i int) {
@@ -1059,13 +1066,15 @@ func fbListMove(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-func fbListLeave(n *kit.Node) int {
+func (w *Filelist) Leave() int {
+	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	fbSetHover(n, &l, -1, false)
 	return 0
 }
 
-func fbListWheel(n *kit.Node, e *kit.InputEvent) int {
+func (w *Filelist) Wheel(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	ns := kit.ClampI(n.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(n, &l))
 	if ns == n.Scroll {
@@ -1077,32 +1086,37 @@ func fbListWheel(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// fbListKey is list_key: keys go to the rename field while editing.
-func fbListKey(n *kit.Node, e *kit.InputEvent) int {
+// Key is list_key: keys go to the rename field while editing.
+func (w *Filelist) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	if n.Edit != nil {
 		return kit.EditKey(n, e)
 	}
 	return fbKeymap(fileBrowserOf(n), e)
 }
 
-func fbListFinishEdit(n *kit.Node, confirm bool) {
+func (w *Filelist) FinishEdit(confirm bool) {
+	n := w.BaseWidget()
 	f := fileBrowserOf(n)
-	i := n.RenameRow
-	n.RenameRow = -1
+	i := w.RenameRow
+	w.RenameRow = -1
 	if confirm && n.Edit != nil && n.Edit.Text != "" {
 		fbRename(f, i, n.Edit.Text)
 	}
 	kit.Invalidate(n)
 }
 
-func fbListCursorAt(n *kit.Node, x, y int) int {
+func (w *Filelist) CursorAt(x, y int) int {
+	n := w.BaseWidget()
 	if n.Edit != nil {
 		return kit.CursorText
 	}
 	return kit.CursorDefault
 }
 
-func fbListMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return 16 * kit.Unit(), 8 * kit.Unit() }
+func (w *Filelist) Measure(rd *kit.Renderer) (int, int) {
+	return 16 * rd.Unit(), 8 * rd.Unit()
+}
 
 // fbListPageRows is fb_list_page_rows.
 func fbListPageRows(n *kit.Node) int {
@@ -1113,8 +1127,9 @@ func fbListPageRows(n *kit.Node) int {
 	return fbViewH(n, &l) / max(1, l.itemH)
 }
 
-// fbListView is the Tk-style yview in rows.
-func fbListView(n *kit.Node, axis int) (first, visible, total int) {
+// View is the Tk-style yview in rows.
+func (w *Filelist) View(axis int) (first, visible, total int) {
+	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	if axis == 0 {
 		return n.Scroll / max(1, l.itemH), fbViewH(n, &l) / max(1, l.itemH),
@@ -1123,7 +1138,8 @@ func fbListView(n *kit.Node, axis int) (first, visible, total int) {
 	return 0, 1, 1
 }
 
-func fbListSetView(n *kit.Node, axis, first int) {
+func (w *Filelist) SetView(axis, first int) {
+	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	if axis == 0 {
 		n.Scroll = kit.ClampI(first*l.itemH, 0, fbMaxScroll(n, &l))
@@ -1131,16 +1147,25 @@ func fbListSetView(n *kit.Node, axis, first int) {
 	}
 }
 
-// fbListInit gives a standalone list its own state; the browser replaces it.
-func fbListInit(n *kit.Node) {
-	n.Ext = &fileBrowser{list: n, active: -1, anchor: -1}
-	n.Hot = -1
-	n.RenameRow = -1
+type Filelist struct {
+	kit.Base
+	state     *fileBrowser
+	dragOrig  int
+	RenameRow int
 }
 
-var fbListClass = &kit.Class{
-	Name: "filelist", Flags: kit.ClsInteractive, Init: fbListInit,
-	Measure: fbListMeasure, Draw: fbListDraw, Press: fbListPress, Dbl: fbListDbl, Drag: fbListDrag,
-	Release: fbListRelease, Move: fbListMove, Leave: fbListLeave, Key: fbListKey, Wheel: fbListWheel,
-	CursorAt: fbListCursorAt, FinishEdit: fbListFinishEdit, View: fbListView, SetView: fbListSetView,
+func (w *Filelist) GetNum(key string) (float64, bool) {
+	if key == "rename_row" {
+		return float64(w.RenameRow), true
+	}
+	return 0, false
+}
+
+func (w *Filelist) PointerMove(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return fbListMove(n, e)
+}
+
+func (w *Filelist) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "filelist", Flags: kit.ClsInteractive}
 }

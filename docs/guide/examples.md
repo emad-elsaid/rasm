@@ -90,7 +90,7 @@ Import the widget packages the example constructs, as in any program.
 2. Build the player (`npm run build` does this for every example):
 
 ```bash
-go run ./cmd/docsexamples -only name   # docs/public/examples/name.wasm
+go run ./cmd/docsexamples -only hello # docs/public/examples/hello.wasm
 ```
 
 3. Add the directive to a page:
@@ -99,6 +99,19 @@ go run ./cmd/docsexamples -only name   # docs/public/examples/name.wasm
 ::: example name
 :::
 ```
+
+An optional alternate variant shares the same `.wasm` file and can select a
+different `main.go` region. Use `example.Alternate()` at startup to choose the
+alternate UI:
+
+```md
+::: example name alternate
+:::
+```
+
+Put its code in `// #region name-alternate` in the same `main.go` file. The
+standard variant returns `false`; the alternate player sets the canvas
+`data-variant="alternate"` before starting Go.
 
 `example.Show` wraps the children in a padded app. `example.Run` runs an app
 you built yourself. The `.wasm` files and `wasm_exec.js` are generated and

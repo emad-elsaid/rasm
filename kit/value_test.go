@@ -10,31 +10,38 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type valueTestWidget struct{ Base }
+
+func (w *valueTestWidget) ToText() (string, bool) {
+	return "v=" + strconv.Itoa(int(w.Value)), true
+}
+func (w *valueTestWidget) FromText(_ string) bool {
+	w.SetValue(42)
+	return true
+}
+func (w *valueTestWidget) Reset()  { w.SetValue(7) }
+func (w *valueTestWidget) Negate() { w.SetValue(-w.Value) }
+func (w *valueTestWidget) StepBy(dir int) {
+	w.SetValue(w.Value + float64(dir))
+}
+func (w *valueTestWidget) Activate() { w.SetValue(w.Value + 100) }
+
+type pasteTestClass struct {
+	Base
+	got *string
+}
+
+func (c *pasteTestClass) FromText(s string) bool {
+	*c.got = s
+	return true
+}
+
 func valueNode() *Node {
-	n := NewColumn()
-	c := &Class{
-		Name:  "test-value",
-		Flags: ClsValue,
-		ToText: func(n *Node) (string, bool) {
-			return "v=" + strconv.Itoa(int(n.Value)), true
-		},
-		FromText: func(n *Node, s string) bool {
-			n.SetValue(42)
-			return true
-		},
-		Reset:  func(n *Node) { n.SetValue(7) },
-		Negate: func(n *Node) { n.SetValue(-n.Value) },
-		Step: func(n *Node, dir int) {
-			n.SetValue(n.Value + float64(dir))
-		},
-		Activate: func(n *Node) { n.SetValue(n.Value + 100) },
-	}
-	n.Class = c
-	return n
+	return InitBase(&valueTestWidget{Base: Base{Meta: Metadata{Name: "test-value", Flags: ClsValue}}})
 }
 
 func TestValueKeyShortcuts(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	n := valueNode()
 	root.Add(n)
@@ -84,10 +91,12 @@ func TestValueContextItems(t *testing.T) {
 // pasteInto runs the value paste path and returns the parsed text.
 func pasteInto(n *Node) string {
 	var got string
-	n.Class = &Class{Name: "paste-test", FromText: func(_ *Node, s string) bool {
-		got = s
-		return true
-	}}
-	valuePaste(n)
+	ctx := n.Ctx()
+	clipboard := ctx.ClipboardGet()
+	pasteNode := InitBase(&pasteTestClass{Base: Base{Meta: Metadata{Name: "paste-test"}}, got: &got})
+	pasteCtx := NewContext(pasteNode)
+	defer pasteCtx.Free()
+	pasteCtx.ClipboardSet(clipboard)
+	valuePaste(pasteNode)
 	return got
 }

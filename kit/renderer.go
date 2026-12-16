@@ -27,7 +27,9 @@ type Renderer struct {
 
 	measureText func(string, int, float32, string) (float32, bool)
 
-	stack [][4]int
+	stack      [][4]int
+	frameStack []*Renderer
+	shaders    *shaderState
 }
 
 // NewRenderer is a renderer with no raster: measuring needs the text
@@ -40,9 +42,35 @@ func NewRenderer() *Renderer {
 // or a bare one when the node is not in a context yet.
 func RendererOf(n *Node) *Renderer {
 	if ctx := n.Ctx(); ctx != nil && ctx.RD != nil {
+		ctx.RD.Ctx = ctx
+		ctx.RD.Theme = ctx.ThemeSnapshot()
+		if current := ctx.RD.currentFrame(); current != nil {
+			current.Ctx = ctx
+			current.Theme = ctx.ThemeSnapshot()
+			return current
+		}
 		return ctx.RD
 	}
 	return NewRenderer()
+}
+
+func (rd *Renderer) pushFrame(frame *Renderer) {
+	rd.frameStack = append(rd.frameStack, frame)
+}
+
+func (rd *Renderer) popFrame(frame *Renderer) {
+	n := len(rd.frameStack)
+	if n == 0 || rd.frameStack[n-1] != frame {
+		panic("kit: render frame stack corrupted")
+	}
+	rd.frameStack = rd.frameStack[:n-1]
+}
+
+func (rd *Renderer) currentFrame() *Renderer {
+	if n := len(rd.frameStack); n > 0 {
+		return rd.frameStack[n-1]
+	}
+	return nil
 }
 
 // BeginFrame is bk_clip_reset plus the frame's raster.
@@ -56,6 +84,7 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 
 // EndFrame drops the frame's raster: the renderer measures only.
 func (rd *Renderer) EndFrame() {
+	rd.closeShaders()
 	rd.R = nil
 	rd.stack = rd.stack[:0]
 }
@@ -132,7 +161,7 @@ func (rd *Renderer) FontSize() float32 {
 	if ts == 0 {
 		ts = 1
 	}
-	return FloorF(settingsNow().fontPoints*settingsNow().scale*ts + 0.5)
+	return FloorF(settingsNow().fontPoints*rd.Scale()*ts + 0.5)
 }
 
 // LineHeight is bk_line_height.
@@ -166,7 +195,7 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 // TextIn is bk_text_in: draw `s` inside rect with alignment, ellipsized
 // when it does not fit; returns the drawn width.
 func (rd *Renderer) TextIn(r Rect, s string, color [4]uint8, align int, bold bool) float32 {
-	return rd.TextInPad(r, s, color, align, bold, Pad())
+	return rd.TextInPad(r, s, color, align, bold, rd.Pad())
 }
 
 // TextInPad is bk_text_in_pad.
@@ -175,7 +204,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		return 0
 	}
 	if pad < 0 {
-		pad = Pad() // g_text_pad < 0 falls back to bk_pad()
+		pad = rd.Pad() // g_text_pad < 0 falls back to bk_pad()
 	}
 	if strings.Contains(s, "\n") { // multi-line: a centered block of lines
 		lines := 1 + strings.Count(s, "\n")
@@ -236,7 +265,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		gx := rd.TextWidth(prefix[:rd.Underline], bold)
 		gw := rd.TextWidth(prefix[:rd.UnderlineEnd], bold) - gx
 		uw := rd.TextWidth("_", bold)
-		rd.TextOut(x+gx+(gw-uw)*0.5, base+Px(), "_", color, bold)
+		rd.TextOut(x+gx+(gw-uw)*0.5, base+rd.Px(), "_", color, bold)
 	}
 	rd.ClipPop()
 	return tw
@@ -278,9 +307,9 @@ func (rd *Renderer) ContentWidth(s string, icon int, bold bool) float32 {
 		w = rd.TextWidth(s, bold)
 	}
 	if icon != 0 {
-		w += float32(IconSize())
+		w += float32(rd.IconSize())
 		if s != "" {
-			w += 0.25 * float32(Unit())
+			w += 0.25 * float32(rd.Unit())
 		}
 	}
 	return w

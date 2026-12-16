@@ -48,7 +48,11 @@ func Btoi(b bool) int {
 func Btof(b bool) float64 { return float64(Btoi(b)) }
 
 // SetPropNum is BK_set_num.
-func SetPropNum(n *Node, key string, v float64) bool {
+func SetPropNum(w Widget, key string, v float64) bool {
+	n := baseOf(w)
+	if n == nil {
+		return false
+	}
 	if key == "" {
 		return false
 	}
@@ -59,7 +63,7 @@ func SetPropNum(n *Node, key string, v float64) bool {
 }
 
 func setNum(n *Node, key string, v float64) bool {
-	if n.Class.SetNum != nil && n.Class.SetNum(n, key, v) {
+	if c, ok := n.Widget.(NumSetter); ok && c.SetNum(key, v) {
 		return true
 	}
 	if r := regionSetNum(n, key, v); r != 0 { // an area's region: size, hidden ...
@@ -168,11 +172,6 @@ func setNum(n *Node, key string, v float64) bool {
 		n.Rows = int(v)
 		Relayout(n)
 		return true
-	case "tile":
-		n.Tile = float32(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
 	case "height":
 		n.HeightUnits = float32(v)
 		Relayout(n)
@@ -189,10 +188,6 @@ func setNum(n *Node, key string, v float64) bool {
 	case "scroll_x":
 		n.ScrollX = int(v)
 		Relayout(n)
-		Invalidate(n)
-		return true
-	case "selmode":
-		n.SelMode = int(v)
 		Invalidate(n)
 		return true
 	case "font_scale":
@@ -230,12 +225,16 @@ func setNum(n *Node, key string, v float64) bool {
 }
 
 // GetPropNum is BK_get_num.
-func GetPropNum(n *Node, key string) float64 {
+func GetPropNum(w Widget, key string) float64 {
+	n := baseOf(w)
+	if n == nil {
+		return 0
+	}
 	if key == "" {
 		return 0
 	}
-	if n.Class.GetNum != nil {
-		if v, ok := n.Class.GetNum(n, key); ok {
+	if c, ok := n.Widget.(NumGetter); ok {
+		if v, ok := c.GetNum(key); ok {
 			return v
 		}
 	}
@@ -281,8 +280,6 @@ func GetPropNum(n *Node, key string) float64 {
 		return float64(n.ScrollX)
 	case "current":
 		return float64(n.Current)
-	case "tile":
-		return float64(n.Tile)
 	case "height":
 		return float64(n.HeightUnits)
 	case "hot":
@@ -299,14 +296,16 @@ func GetPropNum(n *Node, key string) float64 {
 			return float64(n.Radius)
 		}
 		return -1
-	case "rename_row":
-		return float64(n.RenameRow)
 	}
 	return 0
 }
 
 // SetPropStr is BK_set_str.
-func SetPropStr(n *Node, key, v string) bool {
+func SetPropStr(w Widget, key, v string) bool {
+	n := baseOf(w)
+	if n == nil {
+		return false
+	}
 	if !notifies(key) {
 		stale(n)
 	}
@@ -314,7 +313,7 @@ func SetPropStr(n *Node, key, v string) bool {
 }
 
 func setStr(n *Node, key, v string) bool {
-	if n.Class.SetStr != nil && n.Class.SetStr(n, key, v) {
+	if c, ok := n.Widget.(StrSetter); ok && c.SetStr(key, v) {
 		return true
 	}
 	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
@@ -327,8 +326,8 @@ func setStr(n *Node, key, v string) bool {
 		Invalidate(n)
 		return true
 	case "value":
-		if n.Class.Has(CapMultilineInput) && n.Class.SetStr != nil {
-			return n.Class.SetStr(n, "value", v)
+		if c, ok := n.Widget.(StrSetter); ok && n.Has(CapMultilineInput) {
+			return c.SetStr("value", v)
 		}
 		// string-valued nodes
 		n.Text = v
@@ -393,9 +392,13 @@ func setStr(n *Node, key, v string) bool {
 }
 
 // GetPropStr is BK_get_str.
-func GetPropStr(n *Node, key string) (string, bool) {
-	if n.Class.GetStr != nil {
-		if v, ok := n.Class.GetStr(n, key); ok {
+func GetPropStr(w Widget, key string) (string, bool) {
+	n := baseOf(w)
+	if n == nil {
+		return "", false
+	}
+	if c, ok := n.Widget.(StrGetter); ok {
+		if v, ok := c.GetStr(key); ok {
 			return v, true
 		}
 	}
@@ -406,8 +409,8 @@ func GetPropStr(n *Node, key string) (string, bool) {
 	case "text", "title":
 		return n.Text, true
 	case "value":
-		if n.Class.Has(CapMultilineInput) && n.Class.GetStr != nil {
-			return n.Class.GetStr(n, "value")
+		if c, ok := n.Widget.(StrGetter); ok && n.Has(CapMultilineInput) {
+			return c.GetStr("value")
 		}
 		return n.Text, true
 	case "label":
@@ -415,7 +418,7 @@ func GetPropStr(n *Node, key string) (string, bool) {
 	case "description":
 		return n.Desc, true
 	case "type":
-		return n.Class.Name, true
+		return n.Type(), true
 	case "edit":
 		if n.Edit != nil {
 			return n.Edit.Text, true
@@ -428,11 +431,15 @@ func GetPropStr(n *Node, key string) (string, bool) {
 }
 
 // SetPropColor is BK_set_color.
-func SetPropColor(n *Node, key string, c [4]float32) bool {
+func SetPropColor(w Widget, key string, c [4]float32) bool {
+	n := baseOf(w)
+	if n == nil {
+		return false
+	}
 	switch key {
 	case "color", "value":
 		v := c
-		if n.Class.Flags&ClsUnclamped == 0 { // the C keeps signed components for the normal ball
+		if n.Meta.Flags&ClsUnclamped == 0 { // the C keeps signed components for the normal ball
 			for k := range v {
 				v[k] = ClampF(c[k], 0, 1)
 			}
@@ -470,7 +477,11 @@ func SetPropColor(n *Node, key string, c [4]float32) bool {
 }
 
 // GetPropColor is BK_get_color.
-func GetPropColor(n *Node, key string) ([4]float32, bool) {
+func GetPropColor(w Widget, key string) ([4]float32, bool) {
+	n := baseOf(w)
+	if n == nil {
+		return [4]float32{}, false
+	}
 	switch key {
 	case "color", "value", "bg": // the C returns n->color for all three
 		return n.Color, true
@@ -484,9 +495,13 @@ func GetPropColor(n *Node, key string) ([4]float32, bool) {
 
 // SetPropStrs is BK_set_strs: stale the node even when no key matches, as the
 // C does before set_strs.
-func SetPropStrs(n *Node, key string, v []string) bool {
+func SetPropStrs(w Widget, key string, v []string) bool {
+	n := baseOf(w)
+	if n == nil {
+		return false
+	}
 	stale(n)
-	if n.Class.SetStrs != nil && n.Class.SetStrs(n, key, v) {
+	if c, ok := n.Widget.(StringsSetter); ok && c.SetStrs(key, v) {
 		return true
 	}
 	switch key {
@@ -513,13 +528,13 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 		Invalidate(n)
 		return true
 	case "icons":
-		n.ItemIconsS.V = append([]string(nil), v...)
-		n.ItemIcons = make([]int, max(1, len(v)))
-		for i, name := range v {
-			n.ItemIcons[i] = IconsLookup(name)
+		c, ok := n.Widget.(ItemIconProvider)
+		if !ok {
+			return false
 		}
-		if n.Class.IconsChanged != nil {
-			n.Class.IconsChanged(n)
+		c.SetItemIconNames(v)
+		if c, ok := n.Widget.(IconObserver); ok {
+			c.IconsChanged()
 		} // a tree derives (off, on) pairs per toggle column
 		Relayout(n)
 		Invalidate(n)
@@ -533,9 +548,13 @@ func SetPropStrs(n *Node, key string, v []string) bool {
 }
 
 // PropStrsCount is BK_strs_count.
-func PropStrsCount(n *Node, key string) int {
-	if n.Class.CanGetStrs() {
-		if v, ok := n.Class.GetStrs(n, key); ok {
+func PropStrsCount(w Widget, key string) int {
+	n := baseOf(w)
+	if n == nil {
+		return 0
+	}
+	if c, ok := n.Widget.(StringsGetter); ok {
+		if v, ok := c.GetStrs(key); ok {
 			return len(v)
 		}
 	}
@@ -543,7 +562,10 @@ func PropStrsCount(n *Node, key string) int {
 	case "items":
 		return len(n.Items.V)
 	case "icons":
-		return len(n.ItemIconsS.V)
+		if c, ok := n.Widget.(ItemIconProvider); ok {
+			return c.IconNameCount()
+		}
+		return 0
 	case "shortcuts", "headers", "groups":
 		return len(n.Shortcuts.V)
 	}
@@ -552,9 +574,13 @@ func PropStrsCount(n *Node, key string) int {
 
 // PropStrsAt is BK_strs_get: one string of a list property, false when out of
 // range. Headers and groups live in Shortcuts, as set_strs stores them.
-func PropStrsAt(n *Node, key string, index int) (string, bool) {
-	if n.Class.CanGetStrs() {
-		if v, ok := n.Class.GetStrs(n, key); ok {
+func PropStrsAt(w Widget, key string, index int) (string, bool) {
+	n := baseOf(w)
+	if n == nil {
+		return "", false
+	}
+	if c, ok := n.Widget.(StringsGetter); ok {
+		if v, ok := c.GetStrs(key); ok {
 			if index >= 0 && index < len(v) {
 				return v[index], true
 			}
@@ -566,7 +592,10 @@ func PropStrsAt(n *Node, key string, index int) (string, bool) {
 	case "items":
 		v = n.Items.V
 	case "icons":
-		v = n.ItemIconsS.V
+		if c, ok := n.Widget.(ItemIconProvider); ok {
+			return c.IconNameAt(index)
+		}
+		return "", false
 	case "shortcuts", "headers", "groups":
 		v = n.Shortcuts.V
 	}

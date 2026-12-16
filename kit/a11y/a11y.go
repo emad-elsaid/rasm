@@ -272,7 +272,7 @@ func a11yMaskString(m rune) string {
 
 // a11yDescribe is describe: a kit node as a reader sees it.
 func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
-	role := n.Class.A11yRole
+	role := n.Meta.A11yRole
 	*r = kit.A11yNode{}
 	r.ID = a11yKitID(n)
 	r.Role = uint16(role)
@@ -297,9 +297,9 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 		switch {
 		case n.Edit != nil:
 			t = n.Edit.Text
-		case n.Class.Has(kit.CapMultilineInput):
-			if n.Class.GetStr != nil {
-				t, _ = n.Class.GetStr(n, "value")
+		case n.Meta.Has(kit.CapMultilineInput):
+			if getter, ok := n.Widget.(kit.StrGetter); ok {
+				t, _ = getter.GetStr("value")
 			}
 		default:
 			t = n.Text
@@ -311,13 +311,13 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 		}
 		r.Flags |= kit.A11yEditable
 	} else if role == kit.RoleSpinButton || role == kit.RoleSlider {
-		if n.Class.GetStr != nil {
-			if s, ok := n.Class.GetStr(n, "display"); ok {
+		if getter, ok := n.Widget.(kit.StrGetter); ok {
+			if s, ok := getter.GetStr("display"); ok {
 				r.Value = s
 			}
 		}
-	} else if n.Class.CanToText() && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
-		if s, ok := n.Class.ToText(n); ok {
+	} else if provider, ok := n.Widget.(kit.TextProvider); ok && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
+		if s, ok := provider.ToText(); ok {
 			r.Value = s
 		}
 	}
@@ -343,15 +343,15 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 	if !n.Enabled() {
 		r.Flags |= kit.A11yDisabled
 	}
-	if n.Class.Flags&kit.ClsInteractive != 0 {
+	if n.Meta.Flags&kit.ClsInteractive != 0 {
 		r.Flags |= kit.A11yFocusable | kit.A11yClickable
 	}
-	if n.Class.Flags&kit.ClsValue != 0 {
+	if n.Meta.Flags&kit.ClsValue != 0 {
 		r.Flags |= kit.A11yContextMenu
 	}
 	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
 	if role == kit.RoleCheckbox || role == kit.RoleRadio || role == kit.RoleSwitch ||
-		(role == kit.RoleButton && n.Class.Flags&kit.ClsValue != 0) {
+		(role == kit.RoleButton && n.Meta.Flags&kit.ClsValue != 0) {
 		r.Flags |= kit.A11yCheckable
 		if n.Value != 0 {
 			r.Flags |= kit.A11yChecked
@@ -363,7 +363,7 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 			r.Flags |= kit.A11yExpanded
 		}
 	}
-	if n.Class.Flags&kit.ClsCollapsible != 0 {
+	if n.Meta.Flags&kit.ClsCollapsible != 0 {
 		r.Flags |= kit.A11yExpandable
 		if n.Flags&kit.NFCollapsed == 0 {
 			r.Flags |= kit.A11yExpanded
@@ -372,7 +372,7 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 	if n.Flags&kit.NFActiveDefault != 0 {
 		r.Flags |= kit.A11yDefault
 	}
-	if role == kit.RoleListBox && n.SelMode != 0 {
+	if role == kit.RoleListBox && kit.GetPropNum(n, "selmode") != 0 {
 		r.Flags |= kit.A11yMultiselectable
 	}
 	if ctx.Focus == n {
@@ -389,10 +389,11 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name stri
 	}
 	r.Parent = int32(parent)
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
-	for i := 0; n.Class.CanA11yItem() && i < a11yMaxItems; i++ {
+	items, hasItems := n.Widget.(kit.AccessibleItems)
+	for i := 0; hasItems && i < a11yMaxItems; i++ {
 		var it kit.A11yNode
 		it.Min, it.Max = math.NaN(), math.NaN()
-		if !n.Class.A11yItem(n, i, &it) {
+		if !items.A11yItem(i, &it) {
 			break
 		}
 		if it.Role == kit.RoleGeneric { // separators and the like
@@ -456,7 +457,7 @@ func a11yWalk(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int) {
 		a11yAddSubtree(a, ctx, n, parent)
 		return
 	}
-	if n.Class.A11yRole == kit.RoleGeneric {
+	if n.Meta.A11yRole == kit.RoleGeneric {
 		for _, k := range n.Kids {
 			a11yWalk(a, ctx, k, parent)
 		}
@@ -533,14 +534,14 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 	if !n.Enabled() && q.Action != kit.A11yFocus {
 		return false
 	}
-	if n.Class.CanA11yDo() && n.Class.A11yDo(n, item, q.Action) != 0 {
+	if actions, ok := n.Widget.(kit.AccessibleActions); ok && actions.A11yDo(item, q.Action) != 0 {
 		return true
 	}
 	if item >= 0 {
 		return false
 	}
 	cx, cy := n.X+n.W/2, n.Y+n.H/2
-	role := n.Class.A11yRole
+	role := n.Meta.A11yRole
 	switch q.Action {
 	case kit.A11yExpand:
 		if a11yOpensPopup(n) && a11yOwnsPopup(ctx, n) {
@@ -553,7 +554,7 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 		if kit.NodeKey(n, &e) {
 			return true
 		}
-		if n.Class.Flags&kit.ClsInteractive != 0 {
+		if n.Meta.Flags&kit.ClsInteractive != 0 {
 			ctx.Press(cx, cy, 0)
 			ctx.Release(cx, cy, 0)
 			return true
@@ -576,28 +577,26 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 			ctx.EndEdit(false) // the value is the reader's, not what was being typed
 		}
 		if q.Text != nil {
-			if n.Class.Has(kit.CapMultilineInput) && n.Class.SetStr != nil {
-				return n.Class.SetStr(n, "value", *q.Text)
+			if setter, ok := n.Widget.(kit.StrSetter); n.Meta.Has(kit.CapMultilineInput) && ok {
+				return setter.SetStr("value", *q.Text)
 			}
-			if n.Class.CanFromText() {
-				return n.Class.FromText(n, *q.Text)
+			if parser, ok := n.Widget.(kit.TextParser); ok {
+				return parser.FromText(*q.Text)
 			}
 			return false
 		}
-		if n.Class.Flags&kit.ClsValue != 0 && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
+		if n.Meta.Flags&kit.ClsValue != 0 && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
 			n.SetValue(q.Num)
 			return true
 		}
 		return false
 	case kit.A11yIncrement, kit.A11yDecrement:
-		if n.Class.CanStep() {
+		if stepper, ok := n.Widget.(kit.Stepper); ok {
 			dir := 1
 			if q.Action == kit.A11yDecrement {
 				dir = -1
 			}
-			if n.Class.Step != nil {
-				n.Class.Step(n, dir)
-			}
+			stepper.StepBy(dir)
 			return true
 		}
 		return false

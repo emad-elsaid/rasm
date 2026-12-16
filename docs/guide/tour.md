@@ -63,8 +63,8 @@ space.
 
 ## 8. Split the window
 
-`Split` gives two panes a draggable divider. The factor is the first pane's
-share.
+`Split` places two panes side by side. `Factor` sets the first pane's
+share of the available width.
 
 ::: example tour-split
 :::

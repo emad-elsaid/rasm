@@ -30,30 +30,34 @@ type inputRecorder struct {
 	keysym                           string
 }
 
+type inputRecorderWidget struct {
+	kit.Base
+	rec *inputRecorder
+}
+
+func (*inputRecorderWidget) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "wl-input-recorder", Flags: kit.ClsInteractive}
+}
+
+func (c *inputRecorderWidget) Press(*kit.InputEvent) int { c.rec.press++; return 1 }
+func (c *inputRecorderWidget) Release(*kit.InputEvent) int {
+	c.rec.release++
+	return 1
+}
+func (c *inputRecorderWidget) PointerMove(*kit.InputEvent) int { c.rec.move++; return 1 }
+func (c *inputRecorderWidget) Wheel(*kit.InputEvent) int       { c.rec.wheel++; return 1 }
+func (c *inputRecorderWidget) Key(e *kit.InputEvent) int {
+	c.rec.key++
+	c.rec.text, c.rec.keysym = e.Text, e.Keysym
+	return 1
+}
+
 func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	t.Helper()
 	rec := &inputRecorder{}
-	cls := &kit.Class{
-		Name:  "wl-input-recorder",
-		Flags: kit.ClsInteractive,
-		Press: func(*kit.Node, *kit.InputEvent) int { rec.press++; return 1 },
-		Release: func(*kit.Node, *kit.InputEvent) int {
-			rec.release++
-			return 1
-		},
-		Move: func(*kit.Node, *kit.InputEvent) int { rec.move++; return 1 },
-		Wheel: func(_ *kit.Node, e *kit.InputEvent) int {
-			rec.wheel++
-			return 1
-		},
-		Key: func(_ *kit.Node, e *kit.InputEvent) int {
-			rec.key++
-			rec.text, rec.keysym = e.Text, e.Keysym
-			return 1
-		},
-	}
-	root := kit.NewColumn()
-	n := kit.NewNode(cls)
+	widget := &inputRecorderWidget{rec: rec}
+	root := kit.NewColumn().BaseWidget()
+	n := kit.InitBase(widget)
 	root.Add(n)
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 64, 64

@@ -32,16 +32,16 @@ func main() {
 		log.Fatal(err)
 	}
 
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	root.Padding = 12
 	ctx := kit.NewContext(root)
 	ctx.ContextMenuOpener = menus.OpenMenu
 	root.Add(demoutil.Label("Data views: tree, list, grid view"))
 
-	views := kit.NewRow()
-	tree := lists.NewTree()
+	views := kit.NewRow().BaseWidget()
+	tree := lists.NewTree().BaseWidget()
 	tree.Weight = 1
-	list := lists.NewList()
+	list := lists.NewList().BaseWidget()
 	list.Weight = 1
 	views.Add(tree)
 	views.Add(list)
@@ -77,7 +77,7 @@ func main() {
 		"DRIVER", "CHECKMARK", "DOWNARROW_HLT", "COLOR", "CURVE_DATA"})
 	list.Value = 2
 
-	grid := lists.NewGridview()
+	grid := lists.NewGridview().BaseWidget()
 	grid.Items.V = []string{"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere"}
 	grid.SetIconNames([]string{"MESH_CUBE", "MESH_UVSPHERE", "MESH_CONE",

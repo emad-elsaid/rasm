@@ -1,7 +1,4 @@
-// Custom nodes ("custom"): drawing and input implemented by the host
-// through CustomClass callbacks. Used to embed other UI systems, e.g.
-// Dear ImGui. Faithful port of upstream kit/intern/kit_custom.c.
-//
+// Custom nodes implement host drawing and input (kit/intern/kit_custom.c).
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -55,23 +52,34 @@ type CustomEvent struct {
 	Rotate     float32 // Rotate: degrees since the last one, > 0 counter-clockwise
 }
 
-// CustomClass is BKCustomClass: every callback optional.
-type CustomClass struct {
-	// Event returns 1 when it used the event (keys it ignores reach the
-	// kit's shortcuts).
-	Event func(data any, n *Node, e *CustomEvent) int
-	Frame func(data any, n *Node)
-	// Draw's rect is node x, y, w, h in raster pixels; the raster's clip
-	// is already set.
-	Draw func(data any, n *Node, r *gpu.Raster, rect [4]int)
-	Free func(data any, n *Node) // the node is being freed
-	// natural size (0: 8 x 8 widget units)
-	NaturalW, NaturalH int
+// CustomEventHandler handles input; return 1 when the event was used.
+type CustomEventHandler interface {
+	Event(data any, n *Node, e *CustomEvent) int
+}
+
+// CustomFramer optionally updates custom content before drawing.
+type CustomFramer interface {
+	Frame(data any, n *Node)
+}
+
+// CustomDrawer optionally paints into the raster; its clip is already set.
+type CustomDrawer interface {
+	Draw(data any, n *Node, r *gpu.Raster, rect [4]int)
+}
+
+// CustomFreer optionally releases custom data when the node is freed.
+type CustomFreer interface {
+	Free(data any, n *Node)
+}
+
+// CustomContent supplies the natural size; nonpositive dimensions use eight widget units.
+type CustomContent interface {
+	NaturalSize() (width, height int)
 }
 
 // customData is BKCustom.
 type customData struct {
-	cls       CustomClass
+	content   CustomContent
 	data      any
 	node      *Node
 	wantFrame bool    // frame at the next render
@@ -80,6 +88,15 @@ type customData struct {
 	lastW     int
 	lastH     int
 	touchMode int // TouchMode*
+}
+
+type Custom struct {
+	Base
+	data customData
+}
+
+func (*Custom) WidgetInfo() Metadata {
+	return Metadata{Name: "custom", Flags: ClsInteractive | ClsButtons}
 }
 
 // customs is g_customs: every custom node, any context.
@@ -130,30 +147,25 @@ func customsSnapshot() []*customData {
 	return append([]*customData(nil), customs...)
 }
 
-// customOf is cust(): the class-specific data of a custom node.
+// customOf returns the live custom widget's data.
 func customOf(n *Node) *customData {
-	if n == nil || !SameClass(n, customClass) {
+	if n == nil {
 		return nil
 	}
-	c, _ := n.Ext.(*customData)
-	return c
+	c, _ := n.Widget.(*Custom)
+	if c == nil || c.data.node == nil {
+		return nil
+	}
+	return &c.data
 }
 
-func customInit(n *Node) {
-	c := &customData{node: n}
-	customsMu.Lock()
-	customs = append([]*customData{c}, customs...)
-	customsMu.Unlock()
-	n.Ext = c
-}
-
-func customFree(n *Node) {
-	c := customOf(n)
-	if c == nil {
+func (w *Custom) Destroy() {
+	c := &w.data
+	if c.node == nil {
 		return
 	}
-	if c.cls.Free != nil {
-		c.cls.Free(c.data, n)
+	if freer, ok := c.content.(CustomFreer); ok {
+		freer.Free(c.data, c.node)
 	}
 	customsMu.Lock()
 	for i, p := range customs {
@@ -165,34 +177,41 @@ func customFree(n *Node) {
 		}
 	}
 	customsMu.Unlock()
-	n.Ext = nil
+	*c = customData{}
 }
 
-// customMeasure is custom_measure.
-func (rd *Renderer) customMeasure(n *Node) (int, int) {
+// Measure is custom_measure.
+func (w *Custom) Measure(rd *Renderer) (int, int) {
+	n := w.BaseWidget()
 	c := customOf(n)
-	w, h := 8*Unit(), 8*Unit()
-	if c != nil {
-		if c.cls.NaturalW > 0 {
-			w = c.cls.NaturalW
+	width, height := 8*rd.Unit(), 8*rd.Unit()
+	if c != nil && c.content != nil {
+		naturalW, naturalH := c.content.NaturalSize()
+		if naturalW > 0 {
+			width = naturalW
 		}
-		if c.cls.NaturalH > 0 {
-			h = c.cls.NaturalH
+		if naturalH > 0 {
+			height = naturalH
 		}
 	}
-	return w, h
+	return width, height
 }
 
-// customDraw is custom_draw.
-func (rd *Renderer) customDraw(n *Node) {
+// Draw is custom_draw.
+func (w *Custom) Draw(rd *Renderer) {
+	n := w.BaseWidget()
 	c := customOf(n)
-	if c == nil || c.cls.Draw == nil || rd.R == nil {
+	if c == nil || rd.R == nil {
+		return
+	}
+	drawer, ok := c.content.(CustomDrawer)
+	if !ok {
 		return
 	}
 	rect := [4]int{n.X, n.Y, n.W, n.H}
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	if rd.Clip[2] > rd.Clip[0] && rd.Clip[3] > rd.Clip[1] {
-		c.cls.Draw(c.data, n, rd.R, rect)
+		drawer.Draw(c.data, n, rd.R, rect)
 	}
 	rd.ClipPop()
 }
@@ -200,12 +219,16 @@ func (rd *Renderer) customDraw(n *Node) {
 // customEvent is bk_custom_event: fills x, y relative to the node.
 func customEvent(n *Node, e *CustomEvent, wx, wy int) int {
 	c := customOf(n)
-	if c == nil || c.cls.Event == nil {
+	if c == nil {
+		return 0
+	}
+	handler, ok := c.content.(CustomEventHandler)
+	if !ok {
 		return 0
 	}
 	e.X = float32(wx - n.X)
 	e.Y = float32(wy - n.Y)
-	return c.cls.Event(c.data, n, e)
+	return handler.Event(c.data, n, e)
 }
 
 // customPointer is pointer().
@@ -234,29 +257,34 @@ func customPressButton(n *Node) int {
 	return 1
 }
 
-func customPress(n *Node, e *InputEvent) int {
+func (w *Custom) Press(e *InputEvent) int {
+	n := w.BaseWidget()
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 1)
 	return 1
 }
 
-func customDbl(n *Node, e *InputEvent) int {
+func (w *Custom) Dbl(e *InputEvent) int {
+	n := w.BaseWidget()
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 2)
 	return 1
 }
 
-func customRelease(n *Node, e *InputEvent) int {
+func (w *Custom) Release(e *InputEvent) int {
+	n := w.BaseWidget()
 	customPointer(n, CustomRelease, customPressButton(n), e, 0)
 	return 1
 }
 
-func customMove(n *Node, e *InputEvent) int {
+func (w *Custom) PointerMove(e *InputEvent) int {
+	n := w.BaseWidget()
 	customPointer(n, CustomMotion, 0, e, 0)
 	return 0
 }
 
-func customLeave(n *Node) int {
+func (w *Custom) Leave() int {
+	n := w.BaseWidget()
 	if ctx := n.Ctx(); ctx != nil && ctx.Grab == n {
 		return 0 // still grabbed: motion keeps coming
 	}
@@ -265,12 +293,14 @@ func customLeave(n *Node) int {
 	return 0
 }
 
-func customKey(n *Node, e *InputEvent) int {
+func (w *Custom) Key(e *InputEvent) int {
+	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomKey, Mods: e.Mods, Text: e.Text, Keysym: e.Keysym}
 	return customEvent(n, &ce, e.X, e.Y)
 }
 
-func customWheel(n *Node, e *InputEvent) int {
+func (w *Custom) Wheel(e *InputEvent) int {
+	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomWheel, Mods: e.Mods}
 	if e.WheelX != 0 || e.WheelY != 0 {
 		ce.WheelX = e.WheelX
@@ -282,7 +312,8 @@ func customWheel(n *Node, e *InputEvent) int {
 	return 1 // never scroll the region under an embedded UI
 }
 
-func customGesture(n *Node, e *InputEvent, kind int, amount float32) int {
+func (w *Custom) Gesture(e *InputEvent, kind int, amount float32) int {
+	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomRotate, Mods: e.Mods}
 	if kind == GestureMagnify {
 		ce.Type = CustomMagnify
@@ -294,28 +325,14 @@ func customGesture(n *Node, e *InputEvent, kind int, amount float32) int {
 	return 1 // as the wheel: nothing under an embedded UI zooms
 }
 
-func customFinishEdit(n *Node, confirm bool) {
+func (w *Custom) FinishEdit(confirm bool) {
+	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomBlur}
 	customEvent(n, &ce, n.X, n.Y)
 }
 
-func customCursorAt(n *Node, x, y int) int {
-	if n.CursorOverride > 0 {
-		return n.CursorOverride - 1
-	}
+func (w *Custom) CursorAt(x, y int) int {
 	return CursorDefault
-}
-
-var customClass *Class
-
-func init() {
-	customClass = &Class{
-		Name: "custom", Flags: ClsInteractive | ClsButtons,
-		Init: customInit, Free: customFree, Measure: (*Renderer).customMeasure, Draw: (*Renderer).customDraw,
-		Press: customPress, Dbl: customDbl, Release: customRelease, Move: customMove,
-		Leave: customLeave, Key: customKey, Wheel: customWheel, Gesture: customGesture,
-		CursorAt: customCursorAt, FinishEdit: customFinishEdit,
-	}
 }
 
 // -- frames ------------------------------------------------------------
@@ -326,7 +343,7 @@ func customLive(n *Node, ctx *Context) bool {
 		return false
 	}
 	for p := n; p != nil; p = p.Parent {
-		if !p.Visible() || (p.Class.Flags&ClsCollapsible != 0 && p != n && p.Flags&NFCollapsed != 0) {
+		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && p.Flags&NFCollapsed != 0) {
 			return false
 		}
 	}
@@ -433,8 +450,8 @@ func (ctx *Context) customFrames() {
 		c.wantFrame = false
 		c.framed = true
 		c.lastW, c.lastH = n.W, n.H
-		if c.cls.Frame != nil {
-			c.cls.Frame(c.data, n)
+		if framer, ok := c.content.(CustomFramer); ok {
+			framer.Frame(c.data, n)
 		} else {
 			Invalidate(n)
 		}
@@ -464,16 +481,13 @@ func customAnimating(ctx *Context) bool {
 
 // -- public API --------------------------------------------------------
 
-// CustomSet is BK_custom_set: attaches the callbacks (copied) and data.
-func CustomSet(n *Node, cls *CustomClass, data any) bool {
+// CustomSet is BK_custom_set: attaches the implementation and its payload.
+func CustomSet(n *Node, content CustomContent, data any) bool {
 	c := customOf(n)
 	if c == nil {
 		return false
 	}
-	c.cls = CustomClass{}
-	if cls != nil {
-		c.cls = *cls
-	}
+	c.content = content
 	c.data = data
 	c.framed = false // the first render calls frame
 	Relayout(n)
@@ -532,8 +546,12 @@ func CustomSetTouch(n *Node, mode int) {
 // customTouchMode is bk_custom_touch_mode.
 func customTouchMode(n *Node) int {
 	c := customOf(n)
+	if c == nil {
+		return TouchModeScroll
+	}
 	// raw contacts need someone to take them
-	if c != nil && (c.touchMode != TouchModeRaw || c.cls.Event != nil) {
+	_, handlesEvents := c.content.(CustomEventHandler)
+	if c.touchMode != TouchModeRaw || handlesEvents {
 		return c.touchMode
 	}
 	return TouchModeScroll

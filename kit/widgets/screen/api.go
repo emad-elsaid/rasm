@@ -4,20 +4,18 @@ package screen
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ScreenClass returns the Screen class.
-func ScreenClass() *kit.Class { return screenClass }
-
-// AreaClass returns the Area class.
-func AreaClass() *kit.Class { return areaClass }
-
-// SidebarClass returns the Sidebar class.
-func SidebarClass() *kit.Class { return sidebarClass }
-
 // NewSidebar creates a Sidebar node.
-func NewSidebar() *kit.Node { return kit.NewNode(sidebarClass) }
+func NewSidebar() *Sidebar {
+	w := &Sidebar{}
+	kit.InitBase(w)
 
-// AreaheaderClass returns the Areaheader class.
-func AreaheaderClass() *kit.Class { return areaheaderClass }
+	return w
+}
 
 // NewAreaheader creates a Areaheader node.
-func NewAreaheader() *kit.Node { return kit.NewNode(areaheaderClass) }
+func NewAreaheader() *Areaheader {
+	w := &Areaheader{}
+	kit.InitBase(w)
+
+	return w
+}

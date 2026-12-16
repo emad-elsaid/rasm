@@ -122,14 +122,14 @@ func verticesScalePass(screenNode *kit.Node, screenRect *kit.Rect) bool {
 			sv.y = screenRect.Ymin + kit.IRound((float32(sv.y)-lo[1])*facy)
 			sv.y = kit.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 		}
-		borderWidth := int(math.Ceil(float64(uBorderWidth * kit.Scale())))
+		borderWidth := int(math.Ceil(float64(uBorderWidth * kit.RendererOf(screenNode).Scale())))
 		for _, areaNode := range screenNode.Kids {
 			area := areaOf(areaNode)
-			amin := screenHeadersize() + borderWidth + borderWidth - int(kit.Px())
+			amin := screenHeadersize(kit.RendererOf(screenNode)) + borderWidth + borderWidth - int(kit.RendererOf(screenNode).Px())
 			if area.v3.y >= screenRect.Ymax-1 {
-				amin = screenHeadersize() + borderWidth
+				amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth
 			} else if area.v4.y <= screenRect.Ymin+1 {
-				amin = screenHeadersize() + borderWidth + 1
+				amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth + 1
 			}
 			if screenGeomAreaHeight(area) < amin {
 				se := screenFindEdge(screen, area.v4, area.v1)
@@ -162,11 +162,11 @@ func screenGeomVerticesScale(screenNode *kit.Node, screenRect *kit.Rect) {
 }
 
 // screenGeomFindAreaSplitPoint is screen_geom_find_area_split_point.
-func screenGeomFindAreaSplitPoint(area *areaData, windowRect *kit.Rect, dirAxis int, fac float32) int {
+func screenGeomFindAreaSplitPoint(screenNode *kit.Node, area *areaData, windowRect *kit.Rect, dirAxis int, fac float32) int {
 	curAreaWidth := screenGeomAreaWidth(area)
 	curAreaHeight := screenGeomAreaHeight(area)
-	areaMinXs := int(areaMinX * kit.Scale())
-	areaMinYs := screenHeadersize()
+	areaMinXs := int(areaMinX * kit.RendererOf(screenNode).Scale())
+	areaMinYs := screenHeadersize(kit.RendererOf(screenNode))
 
 	if dirAxis == AxisV {
 		if curAreaWidth <= 2*areaMinXs {
@@ -182,10 +182,10 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *kit.Rect, dirAxis 
 		y := area.v1.y + kit.IRound(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
 		if area.v1.y > windowRect.Ymin {
-			areaMin += int(kit.Px())
+			areaMin += int(kit.RendererOf(screenNode).Px())
 		}
 		if area.v2.y < windowRect.Ymax-1 {
-			areaMin += int(kit.Px())
+			areaMin += int(kit.RendererOf(screenNode).Px())
 		}
 		if y-area.v1.y < areaMin {
 			y = area.v1.y + areaMin
@@ -198,10 +198,10 @@ func screenGeomFindAreaSplitPoint(area *areaData, windowRect *kit.Rect, dirAxis 
 	x := area.v1.x + kit.IRound(fac*float32(curAreaWidth))
 	areaMin := areaMinXs
 	if area.v1.x > windowRect.Xmin {
-		areaMin += int(kit.Px())
+		areaMin += int(kit.RendererOf(screenNode).Px())
 	}
 	if area.v4.x < windowRect.Xmax-1 {
-		areaMin += int(kit.Px())
+		areaMin += int(kit.RendererOf(screenNode).Px())
 	}
 	if x-area.v1.x < areaMin {
 		x = area.v1.x + areaMin
@@ -251,7 +251,7 @@ func screenGeomSelectConnectedEdge(screen *screenData, edge *scrEdge) {
 }
 
 // screenGeomEdgeCanExtend is screen_geom_edge_can_extend.
-func screenGeomEdgeCanExtend(screen *screenData, edge *scrEdge) bool {
+func screenGeomEdgeCanExtend(rd *kit.Renderer, screen *screenData, edge *scrEdge) bool {
 	canExtend := false
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
@@ -274,10 +274,10 @@ func screenGeomEdgeCanExtend(screen *screenData, edge *scrEdge) bool {
 			var aligned bool
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
-					(float32(kit.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance() || float32(kit.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance())
+					(float32(kit.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(kit.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
 			} else {
 				aligned = v.y == se.v1.y &&
-					(float32(kit.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance() || float32(kit.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance())
+					(float32(kit.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(kit.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
 			}
 			if v.flag && aligned {
 				se.v1.flag = true
@@ -292,15 +292,15 @@ func screenGeomEdgeCanExtend(screen *screenData, edge *scrEdge) bool {
 }
 
 // screenGeomSelectExtendedEdge is screen_geom_select_extended_edge.
-func screenGeomSelectExtendedEdge(screen *screenData, edge *scrEdge) {
+func screenGeomSelectExtendedEdge(rd *kit.Renderer, screen *screenData, edge *scrEdge) {
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
 	}
 	vertsFlagClear(screen)
 	for _, v := range screen.verts {
-		if (dirAxis == AxisH && float32(kit.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance()) ||
-			(dirAxis == AxisV && float32(kit.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance()) {
+		if (dirAxis == AxisH && float32(kit.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance(rd)) ||
+			(dirAxis == AxisV && float32(kit.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance(rd)) {
 			v.flag = true
 		}
 	}
@@ -340,15 +340,16 @@ func vertsReplaceNewv(screenNode *kit.Node) {
 // screenGeomEdgeAlignedMerge is screen_geom_edge_aligned_merge.
 func screenGeomEdgeAlignedMerge(screenNode *kit.Node, edge *scrEdge) {
 	screen := screenDataOf(screenNode)
-	screenGeomSelectExtendedEdge(screen, edge)
+	rd := kit.RendererOf(screenNode)
+	screenGeomSelectExtendedEdge(rd, screen, edge)
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
 	}
 	for _, v := range screen.verts {
-		if dirAxis == AxisV && float32(kit.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance() {
+		if dirAxis == AxisV && float32(kit.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance(rd) {
 			v.x = edge.v2.x
-		} else if dirAxis == AxisH && float32(kit.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance() {
+		} else if dirAxis == AxisH && float32(kit.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance(rd) {
 			v.y = edge.v2.y
 		}
 	}
@@ -358,8 +359,8 @@ func screenGeomEdgeAlignedMerge(screenNode *kit.Node, edge *scrEdge) {
 				if v1.id <= v.id {
 					continue
 				}
-				if v1.newv == nil && float32(kit.AbsInt(v1.x-v.x)) < edgeAlignTolerance() &&
-					float32(kit.AbsInt(v1.y-v.y)) < edgeAlignTolerance() {
+				if v1.newv == nil && float32(kit.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
+					float32(kit.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
 					v1.newv = v
 				}
 			}

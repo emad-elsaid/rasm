@@ -27,14 +27,14 @@ func regionSetup(t *testing.T) {
 
 func TestSidebarCategoriesAndActive(t *testing.T) {
 	regionSetup(t)
-	s := NewSidebar()
+	s := NewSidebar().BaseWidget()
 	for _, spec := range []struct {
 		cat    string
 		pinned bool
 	}{
 		{"Item", false}, {"Tool", false}, {"Item", false}, {"View", true},
 	} {
-		p := panel.NewPanel()
+		p := panel.NewPanel().BaseWidget()
 		p.Category = spec.cat
 		if spec.pinned {
 			p.Flags |= kit.NFPinned
@@ -43,7 +43,7 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 	}
 	cats := sidebarCategories(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
-	require.Equal(t, kit.Unit(), sidebarTabsW(s))
+	require.Equal(t, kit.RendererOf(s).Unit(), sidebarTabsW(kit.RendererOf(s), s))
 	require.True(t, SidebarTabsVisible(s))
 
 	s.Current = 99
@@ -59,12 +59,12 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 
 func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 	regionSetup(t)
-	s := NewSidebar()
+	s := NewSidebar().BaseWidget()
 	s.Add(panel.NewPanel())
 	s.Add(panel.NewPanel())
 	s.Kids[1].Category = ""
 	require.Len(t, sidebarCategories(s), 1)
-	require.Zero(t, sidebarTabsW(s))
+	require.Zero(t, sidebarTabsW(kit.RendererOf(s), s))
 	require.False(t, SidebarTabsVisible(s))
 	require.Nil(t, mustTabRects(s))
 	require.False(t, SidebarTabsVisible(nil))
@@ -77,9 +77,9 @@ func mustTabRects(n *kit.Node) []kit.Rect {
 
 func TestSidebarTabRects(t *testing.T) {
 	regionSetup(t)
-	s := NewSidebar()
+	s := NewSidebar().BaseWidget()
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.NewPanel()
+		p := panel.NewPanel().BaseWidget()
 		p.Category = c
 		s.Add(p)
 	}
@@ -88,11 +88,11 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(kit.FloorF(4*kit.Scale() + 0.5))
-	padText := int(kit.FloorF(6*kit.Scale()+0.5)) + 2*max(1, int(kit.Scale()+0.5))
+	pad := int(kit.FloorF(4*testRD.Scale() + 0.5))
+	padText := int(kit.FloorF(6*testRD.Scale()+0.5)) + 2*max(1, int(testRD.Scale()+0.5))
 	xmax := s.X + s.W
 	for i, r := range rects {
-		require.Equal(t, xmax-sidebarTabsW(s), r.Xmin)
+		require.Equal(t, xmax-sidebarTabsW(kit.RendererOf(s), s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
 		tw := int(kit.FloorF(testRD.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
@@ -110,13 +110,13 @@ func TestSidebarTabRects(t *testing.T) {
 
 func TestSidebarPressAndWheel(t *testing.T) {
 	regionSetup(t)
-	s := NewSidebar()
+	s := NewSidebar().BaseWidget()
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.NewPanel()
+		p := panel.NewPanel().BaseWidget()
 		p.Category = c
 		s.Add(p)
 	}
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	root.Add(s)
 	ctx := kit.NewContext(root)
 	s.X, s.Y, s.W, s.H = 0, 0, 200, 300
@@ -148,12 +148,12 @@ func TestSidebarPressAndWheel(t *testing.T) {
 
 func TestAreaHeaderLayout(t *testing.T) {
 	regionSetup(t)
-	h := NewAreaheader()
-	b1 := controls.NewButton()
+	h := NewAreaheader().BaseWidget()
+	b1 := controls.NewButton().BaseWidget()
 	b1.Text = "View"
-	b2 := controls.NewButton()
+	b2 := controls.NewButton().BaseWidget()
 	b2.Text = "Options"
-	sp := kit.NewSeparator()
+	sp := kit.NewSeparator().BaseWidget()
 	sp.Weight = 1
 	h.Add(b1)
 	h.Add(sp)
@@ -162,24 +162,24 @@ func TestAreaHeaderLayout(t *testing.T) {
 	require.False(t, isHeaderSpacer(b1))
 
 	w, hh := kit.Natural(h, testRD)
-	gap := kit.IRound(0.2 * float32(kit.Unit()))
+	gap := kit.IRound(0.2 * float32(testRD.Unit()))
 	w1, _ := kit.Natural(b1, testRD)
 	w2, _ := kit.Natural(b2, testRD)
-	require.Equal(t, kit.IRound(8*kit.Scale())*2+w1+w2+2*gap, w)
-	require.Equal(t, HeaderH(), hh)
-	require.Equal(t, kit.IRound(26*kit.Scale()), HeaderH())
+	require.Equal(t, kit.IRound(8*testRD.Scale())*2+w1+w2+2*gap, w)
+	require.Equal(t, headerH(testRD), hh)
+	require.Equal(t, kit.IRound(26*testRD.Scale()), headerH(testRD))
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	areaheaderArrange(testRD, h)
-	ofs := kit.IRound(8 * kit.Scale())
-	y := h.Y + (h.H-kit.Unit())/2
+	ofs := kit.IRound(8 * testRD.Scale())
+	y := h.Y + (h.H-testRD.Unit())/2
 	require.Equal(t, h.X+ofs, b1.X)
 	require.Equal(t, y, b1.Y)
-	require.Equal(t, kit.Unit(), b1.H)
+	require.Equal(t, testRD.Unit(), b1.H)
 	require.Equal(t, b1.X+w1+gap, sp.X)
 	require.Greater(t, sp.W, 0) // the spacer takes the slack
 	require.Equal(t, sp.X+sp.W, b2.X)
-	require.Equal(t, kit.Unit(), sp.H)
+	require.Equal(t, testRD.Unit(), sp.H)
 }
 
 func TestSidebarDrawRotatedLabel(t *testing.T) {

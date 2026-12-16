@@ -28,12 +28,12 @@ func main() {
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
 
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
-	bar := menus.NewMenubar()
-	file := menus.NewMenubutton()
+	bar := menus.NewMenubar().BaseWidget()
+	file := menus.NewMenubutton().BaseWidget()
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
@@ -41,7 +41,7 @@ func main() {
 		{Text: "New", Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 	})
-	edit := menus.NewMenubutton()
+	edit := menus.NewMenubutton().BaseWidget()
 	edit.Text = "Edit"
 	edit.Weight = 0
 	kit.SetMenuItems(edit, []kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
@@ -50,11 +50,11 @@ func main() {
 	root.Add(bar)
 
 	// blank space so the tooltip sits above the panel title
-	spacer := kit.NewSeparator()
+	spacer := kit.NewSeparator().BaseWidget()
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := panel.NewPanel()
+	panel := panel.NewPanel().BaseWidget()
 	panel.Text = "Menus and tooltips"
 	body := panel.Body
 	body.Add(demoutil.Label("The File menu is opened programmatically; Auto Save is the current item,"))

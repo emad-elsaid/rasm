@@ -9,25 +9,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type frameCounter int
+
+func (*frameCounter) NaturalSize() (int, int) { return 20, 20 }
+func (f *frameCounter) Frame(any, *Node)      { (*f)++ }
+
 // Two independent contexts may create, render and free custom nodes on
 // their own goroutines: the shared registry is read through locked
 // snapshots and a frame walk never touches another context's nodes.
 func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 	var wg sync.WaitGroup
-	frames := make([]int, 2)
+	frames := make([]frameCounter, 2)
 	for g := range frames {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			r := gpu.NewRaster(120, 80)
-			root := NewNode(&Class{Name: "roottest"})
+			root := NewColumn().BaseWidget()
 			ctx := NewContext(root)
 			root.X, root.Y, root.W, root.H = 0, 0, 120, 80
 			defer ctx.Free()
 			for i := 0; i < 40; i++ {
-				n := NewCustom()
-				CustomSet(n, &CustomClass{NaturalW: 20, NaturalH: 20,
-					Frame: func(any, *Node) { frames[g]++ }}, nil)
+				n := NewCustom().BaseWidget()
+				CustomSet(n, &frames[g], nil)
 				root.Add(n)
 				n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 				ctx.Configure(120, 80)
@@ -42,14 +46,14 @@ func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 }
 
 func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
-	rootA := NewNode(&Class{Name: "a"})
+	rootA := NewColumn().BaseWidget()
 	ctxA := NewContext(rootA)
 	defer ctxA.Free()
-	rootB := NewNode(&Class{Name: "b"})
+	rootB := NewColumn().BaseWidget()
 	ctxB := NewContext(rootB)
 	defer ctxB.Free()
 	before := len(customsSnapshot())
-	na, nb := NewCustom(), NewCustom()
+	na, nb := NewCustom().BaseWidget(), NewCustom().BaseWidget()
 	require.Equal(t, before+2, len(customsSnapshot()), "both nodes are registered")
 	rootA.Add(na)
 	rootB.Add(nb)
@@ -64,7 +68,7 @@ func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
 }
 
 func TestCustomFreeClearsRegistrySlot(t *testing.T) {
-	a, b := NewCustom(), NewCustom()
+	a, b := NewCustom().BaseWidget(), NewCustom().BaseWidget()
 	before := len(customsSnapshot())
 	a.Free()
 	b.Free()

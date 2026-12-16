@@ -4,32 +4,42 @@ package controls
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ButtonClass returns the Button class.
-func ButtonClass() *kit.Class { return buttonClass }
-
 // NewButton creates a Button node.
-func NewButton() *kit.Node { return kit.NewNode(buttonClass) }
+func NewButton() *Button {
+	w := &Button{}
+	kit.InitBase(w)
 
-// CheckboxClass returns the Checkbox class.
-func CheckboxClass() *kit.Class { return checkboxClass }
+	return w
+}
 
 // NewCheckbox creates a Checkbox node.
-func NewCheckbox() *kit.Node { return kit.NewNode(checkboxClass) }
+func NewCheckbox() *Checkbox {
+	w := &Checkbox{}
+	kit.InitBase(w)
 
-// ToggleClass returns the Toggle class.
-func ToggleClass() *kit.Class { return toggleClass }
+	return w
+}
 
 // NewToggle creates a Toggle node.
-func NewToggle() *kit.Node { return kit.NewNode(toggleClass) }
+func NewToggle() *Toggle {
+	w := &Toggle{}
+	kit.InitBase(w)
 
-// DecoratorClass returns the Decorator class.
-func DecoratorClass() *kit.Class { return decoratorClass }
+	return w
+}
 
 // NewDecorator creates a Decorator node.
-func NewDecorator() *kit.Node { return kit.NewNode(decoratorClass) }
+func NewDecorator() *Decorator {
+	w := &Decorator{}
+	kit.InitBase(w)
 
-// RadioClass returns the Radio class.
-func RadioClass() *kit.Class { return radioClass }
+	return w
+}
 
 // NewRadio creates a Radio node.
-func NewRadio() *kit.Node { return kit.NewNode(radioClass) }
+func NewRadio() *Radio {
+	w := &Radio{}
+	kit.InitBase(w)
+
+	return w
+}

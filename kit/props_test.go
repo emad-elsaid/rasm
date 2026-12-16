@@ -7,8 +7,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type propIconsWidget struct {
+	Base
+	IconItems
+}
+
 func TestSetIconOnAssigns(t *testing.T) {
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	n.SetIconOn(7)
 	require.Equal(t, 7, n.IconOn)
 	n.SetIconOn(0)
@@ -25,7 +30,7 @@ func TestMaskEmptyClears(t *testing.T) {
 		{"empty clears", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			n := NewColumn()
+			n := NewColumn().BaseWidget()
 			n.SetMask("*")
 			n.SetMask(tc.v)
 			require.Equal(t, tc.want, n.Mask)
@@ -36,7 +41,10 @@ func TestMaskEmptyClears(t *testing.T) {
 func TestPropStrsCountAgreesWithAt(t *testing.T) {
 	for _, key := range []string{"items", "icons", "headers", "groups", "shortcuts"} {
 		t.Run(key, func(t *testing.T) {
-			n := NewColumn()
+			n := NewColumn().BaseWidget()
+			if key == "icons" {
+				n = InitBase(&propIconsWidget{})
+			}
 			require.True(t, SetPropStrs(n, key, []string{"a", "b", "c"}))
 			c := PropStrsCount(n, key)
 			require.Equal(t, 3, c)

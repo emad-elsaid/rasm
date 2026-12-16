@@ -16,9 +16,9 @@ func inputEnd(ctx *Context) {
 }
 
 func TestUndoRecordAndStep(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 
 	// outside an input, nothing records
@@ -43,9 +43,9 @@ func TestUndoRecordAndStep(t *testing.T) {
 }
 
 func TestUndoGroupsOneInteraction(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	a, b := NewColumn(), NewColumn()
+	a, b := NewColumn().BaseWidget(), NewColumn().BaseWidget()
 	root.Add(a)
 	root.Add(b)
 
@@ -75,9 +75,9 @@ func TestUndoGroupsOneInteraction(t *testing.T) {
 }
 
 func TestUndoTypingBurstIsOneStep(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 
 	for i := 0; i < 30; i++ {
@@ -92,9 +92,9 @@ func TestUndoTypingBurstIsOneStep(t *testing.T) {
 }
 
 func TestUndoDropsRedoTail(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 
 	inputBegin(ctx)
@@ -114,9 +114,9 @@ func TestUndoDropsRedoTail(t *testing.T) {
 }
 
 func TestUndoForgetsSubtree(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	child := NewColumn()
+	child := NewColumn().BaseWidget()
 	root.Add(child)
 	inputBegin(ctx)
 	SetPropNum(child, "set_value", 7)
@@ -126,14 +126,19 @@ func TestUndoForgetsSubtree(t *testing.T) {
 	require.Zero(t, undo)
 }
 
-var scrollTestClass = &Class{
-	Name:    "scroll-test",
-	View:    func(n *Node, axis int) (int, int, int) { return n.Scroll, 4, 20 },
-	SetView: func(n *Node, axis, first int) { n.Scroll = first },
+type scrollTestWidget struct{ Base }
+
+func (w *scrollTestWidget) View(axis int) (int, int, int) {
+	return w.Scroll, 4, 20
+}
+func (w *scrollTestWidget) SetView(axis, first int) { w.Scroll = first }
+
+func newScrollTestWidget() *scrollTestWidget {
+	return &scrollTestWidget{Base: Base{Meta: Metadata{Name: "scroll-test"}}}
 }
 
 func TestViewFractionsAndScrollKeys(t *testing.T) {
-	n := NewNode(scrollTestClass)
+	n := InitBase(newScrollTestWidget())
 
 	f, l := ViewFractions(n, 0)
 	require.InDelta(t, 0.0, f, 0)
@@ -156,9 +161,9 @@ func TestViewFractionsAndScrollKeys(t *testing.T) {
 }
 
 func TestViewEventsNotify(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewNode(scrollTestClass)
+	n := InitBase(newScrollTestWidget())
 	root.Add(n)
 
 	var configure int
@@ -188,12 +193,12 @@ func TestViewEventsNotify(t *testing.T) {
 }
 
 func TestPopupsStack(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn()
+	owner := NewColumn().BaseWidget()
 	root.Add(owner)
 
-	menu1, menu2, menu3 := NewColumn(), NewColumn(), NewColumn()
+	menu1, menu2, menu3 := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
 	ctx.OpenPopup(menu1, owner, nil)
 	ctx.OpenPopup(menu2, owner, menu1) // nested under the first
 	require.Equal(t, 2, ctx.PopupCount())
@@ -211,11 +216,11 @@ func TestPopupsStack(t *testing.T) {
 }
 
 func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ref := new(int)
 	ctx.Bind("ctrl+k", ref)
-	pop := NewColumn()
+	pop := NewColumn().BaseWidget()
 	ctx.OpenPopup(pop, root, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
@@ -242,9 +247,9 @@ func TestContextFreeClearsVacatedSlot(t *testing.T) {
 }
 
 func TestViewEventPayloadIsZero(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewNode(scrollTestClass)
+	n := InitBase(newScrollTestWidget())
 	root.Add(n)
 	var a, b float64
 	var kinds int
@@ -269,29 +274,29 @@ func TestViewEventPayloadIsZero(t *testing.T) {
 }
 
 func TestPopupCapFreesNewcomer(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn()
+	owner := NewColumn().BaseWidget()
 	root.Add(owner)
 	// nesting keeps them; an unnested open closes the rest (the C's
 	// BK_close_popups branch), so chain each under the last
 	var prev *Node
 	for i := 0; i < maxPopups; i++ {
-		p := NewColumn()
+		p := NewColumn().BaseWidget()
 		ctx.OpenPopup(p, owner, prev)
 		prev = p
 	}
 	require.Equal(t, maxPopups, ctx.PopupCount())
-	overflow := NewColumn()
+	overflow := NewColumn().BaseWidget()
 	ctx.OpenPopup(overflow, owner, prev)
 	require.Equal(t, maxPopups, ctx.PopupCount()) // the newcomer freed
 	require.Nil(t, overflow.Parent)
 }
 
 func TestUndoCapDropsTheOldest(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 
 	for i := 1; i <= maxUndo+3; i++ {
@@ -310,9 +315,9 @@ func TestUndoCapDropsTheOldest(t *testing.T) {
 }
 
 func TestSetValueComparesTheClampedValue(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 	SetPropNum(n, "min", 0)
 	SetPropNum(n, "max", 10)
@@ -351,9 +356,9 @@ func TestSetValueComparesTheClampedValue(t *testing.T) {
 }
 
 func TestSetValueColorClampsBeforeComparing(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 
 	inputBegin(ctx)
@@ -369,9 +374,9 @@ func TestSetValueColorClampsBeforeComparing(t *testing.T) {
 }
 
 func TestEndEditClearsTheTextEdit(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn()
+	n := NewColumn().BaseWidget()
 	root.Add(n)
 	ctx.Focus = n
 	n.Edit = &TextEdit{}
@@ -383,11 +388,11 @@ func TestEndEditClearsTheTextEdit(t *testing.T) {
 }
 
 func TestForgetClosesOwnedPopupsAndTooltip(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn()
+	owner := NewColumn().BaseWidget()
 	root.Add(owner)
-	pop := NewColumn()
+	pop := NewColumn().BaseWidget()
 	ctx.OpenPopup(pop, owner, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 

@@ -8,7 +8,22 @@ import (
 )
 
 func main() {
+	if example.Alternate() {
+		alternate()
+		return
+	}
 	// #region editor-curve
+	curve := uieditors.CurveMapping([]uieditors.CurvePoint{
+		{X: 0, Y: 0},
+		{X: 0.35, Y: 0.6},
+		{X: 1, Y: 1},
+	}, uieditors.CurveMappingOpts{})
+	// #endregion editor-curve
+	example.Show("editor-curve", 440, 340, curve)
+}
+
+func alternate() {
+	// #region editor-curve-alternate
 	curve := uieditors.CurveMapping([]uieditors.CurvePoint{
 		{X: 0, Y: 0},
 		{X: 0.35, Y: 0.6},
@@ -17,6 +32,6 @@ func main() {
 		Channels: []string{"C", "R", "G", "B"},
 		Height:   new(8.0),
 	})
-	// #endregion editor-curve
+	// #endregion editor-curve-alternate
 	example.Show("editor-curve", 440, 340, curve)
 }

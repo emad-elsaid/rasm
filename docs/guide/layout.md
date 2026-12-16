@@ -8,13 +8,13 @@ from its natural size and its weight, then arranges the children in order.
 ::: example layout
 :::
 
-## Columns and rows
+## Containers
 
-::: example layout-column-row
-:::
-
-A column stacks children vertically. A row places them horizontally. `Padding`
-is inside the container; `Spacing` is the gap between children in pixels.
+- [Column](/components/column) stacks children vertically.
+- [Row](/components/row) places children horizontally.
+- [Box](/components/box) adds a themed background and padding.
+- [Grid](/components/grid) flows children in order through equal-width columns.
+- [Split](/components/split) places two panes side by side in a proportion set by `Factor`.
 
 ## Sizing rules
 
@@ -37,32 +37,20 @@ ui.Row(
 )
 ```
 
-## Panels, tabs and scroll views
+## Panels and navigation
 
-::: example panels
-:::
+- [Panel](/components/panel) is collapsible and can be pinned or categorized.
+- [Tabs](/components/tabs) shows one page at a time.
+- [SideTabs](/components/side-tabs) provides an icon-oriented page selector.
+- [Sidebar](/components/sidebar) groups panels by category.
+- [ScrollView](/components/scroll-view) clips taller content to a viewport.
 
-`Panel` has a header, a collapsible body and an optional pin. `Tabs` shows one
-page at a time. `ScrollView` gives a fixed viewport to a taller child, and reserves its scrollbar lane only while the content scrolls. Drag a
-panel by its header grip to reorder it: the panel floats under the pointer
-along its stack (down a column, sideways in a row or split) and drops into the
-new slot on release.
+Panels can be reordered by dragging their header grip; they float along their
+stack and drop into the new slot on release.
 
-## Splits and grids
+## Alignment
 
-::: example split
-:::
-
-::: example layout-basics
-:::
-
-`Split` takes a factor in `0..1`; `0.35` gives the left side 35% of the space.
-`Grid` wraps children into a fixed number of columns.
-
-## Boxes and alignment
-
-`ui.Box` is a padded column with the theme's box background. `Align` joins the
-children into one block instead of spreading them:
+`StackOpts.Align` joins children into one block instead of spreading them in the available space:
 
 ::: example layout-align
 :::
@@ -82,3 +70,6 @@ pixels. `kit.SetScale` changes the unit and triggers a relayout.
 
 - [Widgets](/guide/widgets)
 - [Events and State](/guide/events)
+- [Separator](/components/separator)
+- [Spacer](/components/spacer)
+- [Canvas](/components/canvas)

@@ -72,7 +72,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	}
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
-	wrap := max(h, min(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-padX))
+	wrap := max(h, min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-padX))
 	var value [4]uint8
 	for i := 0; i < 3; i++ {
 		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
@@ -137,12 +137,12 @@ func TooltipRect(ctx *Context, r *Rect) {
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	br := NodeRect(ctx.TipNode)
 	initX := float32(ctx.TipX)
-	initY := float32(br.Ymax) + 6*settingsNow().scale
+	initY := float32(br.Ymax) + 6*ctx.Scale()
 	tw := int(fontw + padX + 0.5)
 	th := int(fonth + padY + 0.5)
 	tx := int(initX - 0.2*h - padX)
 	ty := int(initY + 0.2*h)
-	cx, cy := int(5*settingsNow().scale), int(7*settingsNow().scale)
+	cx, cy := int(5*ctx.Scale()), int(7*ctx.Scale())
 	tx = max(cx, min(tx, ctx.WinW-cx-tw))
 	ty = max(cy, min(ty, ctx.WinH-cy-th))
 	// near the bottom and overlapping the pointer: move up by 3 lines

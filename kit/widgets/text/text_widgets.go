@@ -18,7 +18,8 @@ import (
 // textInset is text_inset: the icon's room before the text.
 func textInset(n *kit.Node) int {
 	if n.Icon != 0 {
-		return kit.IconSize() + int(0.3*float32(kit.Unit()))
+		rd := kit.RendererOf(n)
+		return rd.IconSize() + int(0.3*float32(rd.Unit()))
 	}
 	return 0
 }
@@ -39,8 +40,8 @@ func textFromText(n *kit.Node, s string) bool {
 // textReset is text_reset.
 func textReset(n *kit.Node) { textFromText(n, "") }
 
-// textActivate is text_activate.
-func textActivate(n *kit.Node) { kit.BeginEdit(n, n.Text, true) }
+// Activate is text_activate.
+func (w *Text) Activate() { n := w.BaseWidget(); kit.BeginEdit(n, n.Text, true) }
 
 // textFinish is text_finish.
 func textFinish(n *kit.Node, confirm bool) {
@@ -52,7 +53,7 @@ func textFinish(n *kit.Node, confirm bool) {
 // textX is text_x. The HTML branch (e->lx - hp(4.0f)) is deferred with
 // the HTML look.
 func textX(n *kit.Node, e *kit.InputEvent) float32 {
-	return float32(e.Lx - kit.Pad() - textInset(n))
+	return float32(e.Lx - kit.RendererOf(n).Pad() - textInset(n))
 }
 
 // textPress is text_press.
@@ -84,8 +85,9 @@ func textDrag(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// textKey is text_key.
-func textKey(n *kit.Node, e *kit.InputEvent) int {
+// Key is text_key.
+func (w *Text) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	if n.Edit == nil {
 		if kit.ValueKey(n, e) {
 			return 1
@@ -131,12 +133,14 @@ func textKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// textCursorAt is text_cursor_at.
-func textCursorAt(n *kit.Node, x, y int) int { return kit.CursorText }
+// CursorAt is text_cursor_at.
+func (w *Text) CursorAt(x, y int) int {
+	return kit.CursorText
+}
 
-// textMeasure is text_measure.
-func textMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return 7 * kit.Unit(), kit.Unit()
+// Measure is text_measure.
+func (w *Text) Measure(rd *kit.Renderer) (int, int) {
+	return 7 * rd.Unit(), rd.Unit()
 }
 
 // nodeMaskString is the node mask as the C's NUL-terminated char array.
@@ -147,8 +151,9 @@ func nodeMaskString(m rune) string {
 	return string(m)
 }
 
-// textDraw is text_draw.
-func textDraw(rd *kit.Renderer, n *kit.Node) {
+// Draw is text_draw.
+func (w *Text) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	inset := textInset(n)
 	editing := n.Edit != nil
@@ -156,23 +161,23 @@ func textDraw(rd *kit.Renderer, n *kit.Node) {
 	if editing {
 		st = kit.STSelect | kit.STTextInput
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&w, r, st, n.Corners)
+	var colors kit.WCol
+	kit.WidgetState(&colors, &rd.Theme.Textfield, st)
+	rd.WidgetTextbut(&colors, r, st, n.Corners)
 	if n.Icon != 0 {
-		ic := w.Text
+		ic := colors.Text
 		ic[3] = uint8(float32(ic[3]) * 0.7)
-		rd.Icon(n.Icon, float32(r.Xmin)+0.2*float32(kit.Unit())+float32(kit.IconSize())*0.5,
+		rd.Icon(n.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1.0, 0)
 	}
 	tr := r
 	tr.Xmin += inset
 	if editing {
-		rd.TeDraw(n.Edit, &tr, w.Text)
+		rd.TeDraw(n.Edit, &tr, colors.Text)
 		return
 	}
 	shown := n.Text
-	tc := w.Text
+	tc := colors.Text
 	if shown == "" {
 		shown = n.Placeholder
 		tc[3] = uint8(float32(tc[3]) * 0.45)
@@ -184,13 +189,6 @@ func textDraw(rd *kit.Renderer, n *kit.Node) {
 		shown = n.Label + ": " + shown
 	}
 	rd.TextIn(tr, shown, tc, kit.AlignLeft, false)
-}
-
-// searchInit is search_init.
-func searchInit(n *kit.Node) {
-	n.Icon = kit.IconsLookup("SEARCH")
-	n.Flags |= kit.NFLive
-	n.Placeholder = "Search"
 }
 
 // The Blender key names of key_label's table.
@@ -256,16 +254,19 @@ func hotkeyActivate(n *kit.Node) {
 	ctx := n.Ctx()
 	n.DragMode = 99 // capturing
 	if ctx != nil {
-		if ctx.Focus != nil && ctx.Focus != n && ctx.Focus.Class.CanFinishEdit() {
-			ctx.Focus.Class.FinishEdit(ctx.Focus, true)
+		if ctx.Focus != nil && ctx.Focus != n {
+			if editor, ok := ctx.Focus.Widget.(kit.Editor); ok {
+				editor.FinishEdit(true)
+			}
 		}
 		ctx.Focus = n
 	}
 	kit.Invalidate(n)
 }
 
-// hotkeyPress is hotkey_press.
-func hotkeyPress(n *kit.Node, e *kit.InputEvent) int {
+// Press is hotkey_press.
+func (w *Hotkey) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	if n.DragMode != 99 {
 		hotkeyActivate(n)
 	}
@@ -278,8 +279,9 @@ func hotkeyFinish(n *kit.Node, confirm bool) {
 	kit.Invalidate(n)
 }
 
-// hotkeyKey is hotkey_key.
-func hotkeyKey(n *kit.Node, e *kit.InputEvent) int {
+// Key is hotkey_key.
+func (w *Hotkey) Key(e *kit.InputEvent) int {
+	n := w.BaseWidget()
 	if n.DragMode != 99 {
 		if kit.ValueKey(n, e) {
 			return 1
@@ -303,22 +305,23 @@ func hotkeyKey(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-// hotkeyMeasure is hotkey_measure.
-func hotkeyMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return 6 * kit.Unit(), kit.Unit()
+// Measure is hotkey_measure.
+func (w *Hotkey) Measure(rd *kit.Renderer) (int, int) {
+	return 6 * rd.Unit(), rd.Unit()
 }
 
-// hotkeyDraw is hotkey_draw.
-func hotkeyDraw(rd *kit.Renderer, n *kit.Node) {
+// Draw is hotkey_draw.
+func (w *Hotkey) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	cap := n.DragMode == 99
 	st := kit.StateOf(n)
 	if cap {
 		st |= kit.STSelect
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Regular, st)
-	rd.WidgetBut(&w, r, st, n.Corners)
+	var colors kit.WCol
+	kit.WidgetState(&colors, &rd.Theme.Regular, st)
+	rd.WidgetBut(&colors, r, st, n.Corners)
 	v := "None"
 	if cap {
 		v = "Press a key"
@@ -328,30 +331,75 @@ func hotkeyDraw(rd *kit.Renderer, n *kit.Node) {
 	if n.Label != "" {
 		v = n.Label + ": " + v
 	}
-	rd.TextIn(r, v, w.Text, kit.AlignCenter, false)
+	rd.TextIn(r, v, colors.Text, kit.AlignCenter, false)
 }
 
 // -- Tab / Shift+Tab field walk (kit_core.c) ----------------------------
 
-// -- classes ------------------------------------------------------------
+// -- widget types -------------------------------------------------------
 
-var textClass = &kit.Class{
-	Name: "text", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
-	Caps: kit.CapTextInput, Cursor: kit.CursorText,
-	Measure: textMeasure, Draw: textDraw,
-	Press: textPress, Dbl: textDbl, Drag: textDrag, Key: textKey, CursorAt: textCursorAt,
-	FinishEdit: textFinish, ToText: textToText, FromText: textFromText, Reset: textReset, Activate: textActivate,
+type Text struct{ kit.Base }
+
+func (w *Text) Press(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return textPress(n, e)
+}
+func (w *Text) Dbl(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return textDbl(n, e)
+}
+func (w *Text) Drag(e *kit.InputEvent) int {
+	n := w.BaseWidget()
+	return textDrag(n, e)
+}
+func (w *Text) FinishEdit(b bool) {
+	n := w.BaseWidget()
+	textFinish(n, b)
+}
+func (w *Text) ToText() (string, bool) {
+	n := w.BaseWidget()
+	return textToText(n)
+}
+func (w *Text) FromText(s string) bool {
+	n := w.BaseWidget()
+	return textFromText(n, s)
+}
+func (w *Text) Reset() {
+	n := w.BaseWidget()
+	textReset(n)
 }
 
-var searchClass = func() *kit.Class {
-	c := *textClass
-	c.Name, c.A11yRole, c.Init = "search", kit.RoleSearchInput, searchInit
-	return &c
-}()
+type Search struct{ Text }
 
-var hotkeyClass = &kit.Class{
-	Name: "hotkey", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue,
-	Caps:    kit.CapNoIme,
-	Measure: hotkeyMeasure, Draw: hotkeyDraw, Press: hotkeyPress, Key: hotkeyKey,
-	FinishEdit: hotkeyFinish, ToText: textToText, FromText: textFromText, Reset: textReset, Activate: hotkeyActivate,
+type Hotkey struct{ kit.Base }
+
+func (w *Hotkey) FinishEdit(b bool) {
+	n := w.BaseWidget()
+	hotkeyFinish(n, b)
+}
+func (w *Hotkey) ToText() (string, bool) {
+	n := w.BaseWidget()
+	return textToText(n)
+}
+func (w *Hotkey) FromText(s string) bool {
+	n := w.BaseWidget()
+	return textFromText(n, s)
+}
+func (w *Hotkey) Reset() {
+	n := w.BaseWidget()
+	textReset(n)
+}
+func (w *Hotkey) Activate() {
+	n := w.BaseWidget()
+	hotkeyActivate(n)
+}
+
+func (*Text) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "text", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
+}
+func (*Search) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "search", A11yRole: kit.RoleSearchInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
+}
+func (*Hotkey) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "hotkey", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue, Caps: kit.CapNoIme}
 }

@@ -20,12 +20,12 @@ type nodeEmit struct {
 
 func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	t.Helper()
-	require.NoError(t, kit.SetTheme("dark"))
-	kit.SetScale(1)
 	kit.MeasureReset()
-	editor := NewNodeEditor()
+	editor := NewNodeEditor().BaseWidget()
 	require.NotNil(t, editor)
 	ctx := kit.NewContext(editor)
+	require.True(t, ctx.SetTheme("dark"))
+	ctx.SetScale(1)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
 	return ctx, editor
@@ -33,7 +33,7 @@ func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 
 func nodeAdd(t *testing.T, editor *kit.Node, label string, x, y float32, items []string) *kit.Node {
 	t.Helper()
-	n := NewGraphNode()
+	n := NewGraphNode().BaseWidget()
 	require.NotNil(t, n)
 	n.Label = label
 	n.Items.V = append([]string(nil), items...)
@@ -360,6 +360,22 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 	require.False(t, func() bool { _, _, ok := ctlAt(editor, cx, cy); return ok }())
 }
 
+func TestNodeDragUsesPressOrigin(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	defer ctx.Free()
+	n := nodeAdd(t, editor, "A", 100, 100, []string{"o|Out|float"})
+	nodeLayout(t, ctx, editor, 0, 0, 1)
+	x, y := nodeCenter(editor, n)
+	ctx.Press(x, y, 0)
+	ctx.Motion(x+20, y+10, 0)
+	ctx.Motion(x+40, y+30, 0)
+	require.Equal(t, 140.0, kit.GetPropNum(n, "nx"))
+	require.Equal(t, 130.0, kit.GetPropNum(n, "ny"))
+	ctx.Cancel(0)
+	require.Equal(t, 100.0, kit.GetPropNum(n, "nx"))
+	require.Equal(t, 100.0, kit.GetPropNum(n, "ny"))
+}
+
 func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n0 := nodeAdd(t, editor, "A", 100, 100, []string{"o|Out|float"})
@@ -541,7 +557,7 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 	r := gpu.NewRaster(700, 500)
 	ctx.Render(r, 700, 500, true)
 
-	theme := kit.ActiveTheme()
+	theme := ctx.ThemeSnapshot()
 	// node body: a blank spot below A's socket row.
 	ax, ay, aw, ah := GraphNodeScreenRect(editor, a)
 	body := nodePx(r, int(ax+aw/2), int(ay+ah-5))

@@ -15,7 +15,7 @@ import (
 func rig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -28,24 +28,24 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 		new  func() *kit.Node
 		want kit.Capability
 	}{
-		{"text", text.NewText, kit.CapTextInput},
-		{"search", text.NewSearch, kit.CapTextInput},
-		{"textarea", text.NewTextarea, kit.CapMultilineInput},
-		{"number", number.NewNumber, kit.CapTextInput | kit.CapNoIme},
-		{"slider", number.NewSlider, kit.CapTabStop | kit.CapNoIme},
-		{"hotkey", text.NewHotkey, kit.CapNoIme},
-		{"dropdown", menus.NewDropdown, kit.CapPopupOwner},
-		{"enum", menus.NewEnum, kit.CapPopupOwner},
-		{"menubutton", menus.NewMenubutton, kit.CapPopupOwner},
-		{"popover", menus.NewPopover, kit.CapPopupOwner},
-		{"canvas", kit.NewCanvas, kit.CapCanvas},
-		{"split", kit.NewSplit, kit.CapSplit},
-		{"column", kit.NewColumn, kit.CapColumn},
+		{"text", func() *kit.Node { return text.NewText().BaseWidget() }, kit.CapTextInput},
+		{"search", func() *kit.Node { return text.NewSearch().BaseWidget() }, kit.CapTextInput},
+		{"textarea", func() *kit.Node { return text.NewTextarea().BaseWidget() }, kit.CapMultilineInput},
+		{"number", func() *kit.Node { return number.NewNumber().BaseWidget() }, kit.CapTextInput | kit.CapNoIme},
+		{"slider", func() *kit.Node { return number.NewSlider().BaseWidget() }, kit.CapTabStop | kit.CapNoIme},
+		{"hotkey", func() *kit.Node { return text.NewHotkey().BaseWidget() }, kit.CapNoIme},
+		{"dropdown", func() *kit.Node { return menus.NewDropdown().BaseWidget() }, kit.CapPopupOwner},
+		{"enum", func() *kit.Node { return menus.NewEnum().BaseWidget() }, kit.CapPopupOwner},
+		{"menubutton", func() *kit.Node { return menus.NewMenubutton().BaseWidget() }, kit.CapPopupOwner},
+		{"popover", func() *kit.Node { return menus.NewPopover().BaseWidget() }, kit.CapPopupOwner},
+		{"canvas", func() *kit.Node { return kit.NewCanvas().BaseWidget() }, kit.CapCanvas},
+		{"split", func() *kit.Node { return kit.NewSplit().BaseWidget() }, kit.CapSplit},
+		{"column", func() *kit.Node { return kit.NewColumn().BaseWidget() }, kit.CapColumn},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			cls := c.new().Class
-			require.True(t, cls.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, cls.Caps)
+			n := c.new()
+			require.True(t, n.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, n.Meta.Caps)
 		})
 	}
 }
@@ -53,25 +53,25 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 func TestInputCapsDriveFocusAndIME(t *testing.T) {
 	ctx, root := rig()
 
-	txt := text.NewText()
+	txt := text.NewText().BaseWidget()
 	txt.Text = "abc"
 	root.Add(txt)
 	ctx.FocusNode(txt)
 	require.Same(t, txt, ctx.Focus) // a single-line field opens its edit
 	ctx.EndEdit(true)
 
-	num := number.NewNumber()
+	num := number.NewNumber().BaseWidget()
 	root.Add(num)
 	ctx.FocusNode(num)
 	require.Same(t, num, ctx.Focus) // a number field opens its edit
 	ctx.EndEdit(true)
 
-	sl := number.NewSlider()
+	sl := number.NewSlider().BaseWidget()
 	root.Add(sl)
 	ctx.FocusNode(sl)
 	require.Nil(t, ctx.Focus) // a slider does not activate on focus
 
-	ta := text.NewTextarea()
+	ta := text.NewTextarea().BaseWidget()
 	root.Add(ta)
 	ctx.FocusNode(ta)
 	require.Same(t, ta, ctx.Focus) // a text area takes the focus
@@ -83,7 +83,7 @@ func TestInputCapsDriveFocusAndIME(t *testing.T) {
 	require.Nil(t, kit.ImeCompOf(num))
 	sl.Edit = kit.NewTextEdit("0", false)
 	require.Nil(t, kit.ImeCompOf(sl))
-	hot := text.NewHotkey()
+	hot := text.NewHotkey().BaseWidget()
 	hot.Edit = kit.NewTextEdit("A", false)
 	require.Nil(t, kit.ImeCompOf(hot))
 	require.NotNil(t, kit.ImeCompOf(ta)) // the textarea's own composition
@@ -91,10 +91,10 @@ func TestInputCapsDriveFocusAndIME(t *testing.T) {
 
 func TestBeginEditAndEditKey(t *testing.T) {
 	ctx, root := rig()
-	a := text.NewText()
+	a := text.NewText().BaseWidget()
 	a.Text = "one"
 	root.Add(a)
-	b := text.NewText()
+	b := text.NewText().BaseWidget()
 	b.Text = "two"
 	root.Add(b)
 

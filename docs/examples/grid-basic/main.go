@@ -9,6 +9,10 @@ import (
 )
 
 func main() {
+	if example.Alternate() {
+		alternate()
+		return
+	}
 	// #region grid-basic
 	grid := uiviews.GridView([]uiviews.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
@@ -18,4 +22,16 @@ func main() {
 	}, 0, uiviews.GridViewOpts{Tile: 3, Rows: 2})
 	// #endregion grid-basic
 	example.Show("grid-basic", 380, 280, grid)
+}
+
+func alternate() {
+	// #region grid-basic-alternate
+	grid := uiviews.GridView([]uiviews.GridItem{
+		{Label: "Wood", Icon: "MATERIAL"},
+		{Label: "Gold", Color: &ui.Color{0.9, 0.65, 0.1, 1}},
+		{Label: "Ocean", Color: &ui.Color{0.1, 0.35, 0.8, 1}},
+		{Label: "Leaf", Color: &ui.Color{0.2, 0.65, 0.25, 1}},
+	}, 2, uiviews.GridViewOpts{Tile: 3.5, Rows: 2.5})
+	// #endregion grid-basic-alternate
+	example.Show("grid-basic-alternate", 400, 300, grid)
 }

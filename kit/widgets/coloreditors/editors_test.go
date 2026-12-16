@@ -20,7 +20,7 @@ func lum(r *gpu.Raster, x, y int) int {
 
 func TestRampDefaultsAndEvaluate(t *testing.T) {
 	kit.SetScale(1)
-	ramp := NewRamp()
+	ramp := NewRamp().BaseWidget()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
 	require.Equal(t, 2, RampCount(ramp))
@@ -66,7 +66,7 @@ func TestRampDefaultsAndEvaluate(t *testing.T) {
 
 func TestRampStopsAndProperties(t *testing.T) {
 	kit.SetScale(1)
-	ramp := NewRamp()
+	ramp := NewRamp().BaseWidget()
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
@@ -129,11 +129,11 @@ func TestRampStopsAndProperties(t *testing.T) {
 
 func TestRampInteraction(t *testing.T) {
 	kit.SetScale(1)
-	ramp := NewRamp()
+	ramp := NewRamp().BaseWidget()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
 
 	// kit.Ctrl+click adds a stop at the pointer and starts dragging it
-	require.Equal(t, 1, ramp.Class.Press(ramp, &kit.InputEvent{X: 110, Mods: kit.Ctrl}))
+	require.Equal(t, 1, ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: 110, Mods: kit.Ctrl}))
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 2, RampActive(ramp))
 	var p float32
@@ -143,28 +143,28 @@ func TestRampInteraction(t *testing.T) {
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
 	// the pointer drags it; kit.Ctrl snaps to tenths
-	require.Equal(t, 1, ramp.Class.Drag(ramp, &kit.InputEvent{X: 160, Mods: kit.Ctrl}))
+	require.Equal(t, 1, ramp.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: 160, Mods: kit.Ctrl}))
 	RampGet(ramp, 2, &p, &c)
 	require.InDelta(t, 0.8, p, 1e-6)
-	require.Equal(t, 1, ramp.Class.Release(ramp, &kit.InputEvent{}))
+	require.Equal(t, 1, ramp.Widget.(kit.Releaser).Release(&kit.InputEvent{}))
 	require.Equal(t, -1, rampOf(ramp).drag)
 
 	// plain press selects the nearest stop and starts a drag
-	require.Equal(t, 1, ramp.Class.Press(ramp, &kit.InputEvent{X: 12}))
+	require.Equal(t, 1, ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: 12}))
 	require.Equal(t, 0, RampActive(ramp))
 	require.Equal(t, 0, rampOf(ramp).drag)
 
 	// Delete removes the active stop
-	require.Equal(t, 1, ramp.Class.Key(ramp, &kit.InputEvent{Keysym: "Delete"}))
+	require.Equal(t, 1, ramp.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Delete"}))
 	require.Equal(t, 2, RampCount(ramp))
 	// kit.Ctrl+Delete is not a removal
-	require.Zero(t, ramp.Class.Key(ramp, &kit.InputEvent{Keysym: "Delete", Mods: kit.Ctrl}))
+	require.Zero(t, ramp.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Delete", Mods: kit.Ctrl}))
 	require.Equal(t, 2, RampCount(ramp))
 }
 
 func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	kit.SetScale(1)
-	curve := NewCurve()
+	curve := NewCurve().BaseWidget()
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
 	require.InDelta(t, 8, curve.HeightUnits, 0)
@@ -214,29 +214,29 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 
 func TestCurveInteractionAndHitTests(t *testing.T) {
 	kit.SetScale(1)
-	curve := NewCurve()
+	curve := NewCurve().BaseWidget()
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 	// a click on the identity curve adds a point there
-	require.Equal(t, 1, curve.Class.Press(curve, &kit.InputEvent{X: 120, Y: 120}))
+	require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 120, Y: 120}))
 	require.Equal(t, 3, CurveCount(curve, 0))
 	require.Equal(t, 2.0, kit.GetPropNum(curve, "selected"))
 	require.Equal(t, 2, curveOf(curve).drag)
 
 	// dragging moves it; kit.Ctrl snaps to the 1/8 grid
-	require.Equal(t, 1, curve.Class.Drag(curve, &kit.InputEvent{X: 70, Y: 170, Mods: kit.Ctrl}))
+	require.Equal(t, 1, curve.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: 70, Y: 170, Mods: kit.Ctrl}))
 	var xy [2]float32
 	CurveGet(curve, 0, 2, &xy)
 	require.InDelta(t, 0.25, xy[0], 1e-6)
 	require.InDelta(t, 0.25, xy[1], 1e-6)
-	require.Equal(t, 1, curve.Class.Release(curve, &kit.InputEvent{}))
+	require.Equal(t, 1, curve.Widget.(kit.Releaser).Release(&kit.InputEvent{}))
 	require.Equal(t, 2.0, kit.GetPropNum(curve, "selected")) // selection survives the release
 	require.Equal(t, -1, curveOf(curve).drag)
 
 	// pressing an existing point selects it (hit test), Delete removes it
-	require.Equal(t, 1, curve.Class.Press(curve, &kit.InputEvent{X: 70, Y: 170}))
+	require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 70, Y: 170}))
 	require.Equal(t, 2.0, kit.GetPropNum(curve, "selected"))
-	require.Equal(t, 1, curve.Class.Key(curve, &kit.InputEvent{Keysym: "Delete"}))
+	require.Equal(t, 1, curve.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Delete"}))
 	require.Equal(t, 2, CurveCount(curve, 0))
 	// the two ends cannot be removed
 	require.Equal(t, 2, CurveCount(curve, 0))
@@ -244,7 +244,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	require.Equal(t, 2, CurveCount(curve, 0))
 
 	// kit.Ctrl+click off the curve adds at the pointer
-	require.Equal(t, 1, curve.Class.Press(curve, &kit.InputEvent{X: 170, Y: 40, Mods: kit.Ctrl}))
+	require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 170, Y: 40, Mods: kit.Ctrl}))
 	require.Equal(t, 3, CurveCount(curve, 0))
 	CurveGet(curve, 0, 2, &xy)
 	require.InDelta(t, 0.75, xy[0], 1e-6)
@@ -253,7 +253,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 
 func TestNormalMappingRoundTrip(t *testing.T) {
 	kit.SetScale(1)
-	n := NewNormal()
+	n := NewNormal().BaseWidget()
 	require.NotNil(t, n)
 	require.Equal(t, "normal", n.Type())
 	require.InDelta(t, 4, n.HeightUnits, 0)
@@ -261,35 +261,35 @@ func TestNormalMappingRoundTrip(t *testing.T) {
 	cx, cy, r := normalGeom(n)
 
 	// center points at the viewer
-	require.Equal(t, 1, n.Class.Press(n, &kit.InputEvent{X: int(cx), Y: int(cy)}))
+	require.Equal(t, 1, n.Widget.(kit.Presser).Press(&kit.InputEvent{X: int(cx), Y: int(cy)}))
 	require.InDelta(t, 0, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[1], 1e-6)
 	require.InDelta(t, 1, n.Color[2], 1e-6)
 	require.InDelta(t, 1, n.Color[3], 1e-6)
 
 	// right edge: +X, z = 0; top edge: +Y
-	require.Equal(t, 1, n.Class.Drag(n, &kit.InputEvent{X: int(cx + r), Y: int(cy)}))
+	require.Equal(t, 1, n.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: int(cx + r), Y: int(cy)}))
 	require.InDelta(t, 1, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[1], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
-	require.Equal(t, 1, n.Class.Drag(n, &kit.InputEvent{X: int(cx), Y: int(cy - r)}))
+	require.Equal(t, 1, n.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: int(cx), Y: int(cy - r)}))
 	require.InDelta(t, 0, n.Color[0], 1e-6)
 	require.InDelta(t, 1, n.Color[1], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
 
 	// outside the ball clamps to the rim
-	n.Class.Press(n, &kit.InputEvent{X: int(cx + 2*r), Y: int(cy)})
+	n.Widget.(kit.Presser).Press(&kit.InputEvent{X: int(cx + 2*r), Y: int(cy)})
 	require.InDelta(t, 1, n.Color[0], 1e-6)
 	require.InDelta(t, 0, n.Color[2], 1e-6)
 
 	// a direction round-trips through the draw-space mapping
 	const nx, ny = 0.25, 0.5
-	n.Class.Press(n, &kit.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
+	n.Widget.(kit.Presser).Press(&kit.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
 	first := n.Color
 	require.InDelta(t, nx, first[0], 1e-6)
 	require.InDelta(t, ny, first[1], 1e-6)
 	require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
-	n.Class.Press(n, &kit.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
+	n.Widget.(kit.Presser).Press(&kit.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
 	require.InDelta(t, first[0], n.Color[0], 1e-6)
 	require.InDelta(t, first[1], n.Color[1], 1e-6)
 	require.InDelta(t, first[2], n.Color[2], 1e-6)
@@ -297,7 +297,7 @@ func TestNormalMappingRoundTrip(t *testing.T) {
 
 func TestHistogramSet(t *testing.T) {
 	kit.SetScale(1)
-	h := NewHistogram()
+	h := NewHistogram().BaseWidget()
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 5, h.HeightUnits, 0)
@@ -323,11 +323,11 @@ func TestHistogramSet(t *testing.T) {
 func TestRampDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 120)
-	ramp := NewRamp()
+	ramp := NewRamp().BaseWidget()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
-	ramp.Class.Draw(testRD, ramp)
+	ramp.Widget.(kit.Drawer).Draw(testRD)
 
-	bh := bandH()
+	bh := bandH(ramp)
 	require.Greater(t, bh, 0)
 	// the band runs black at the left, white at the right
 	left := lum(r, 22, 12+bh/2)
@@ -352,11 +352,11 @@ func TestRampDraw(t *testing.T) {
 func TestCurveDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 220)
-	curve := NewCurve()
+	curve := NewCurve().BaseWidget()
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
-	curve.Class.Draw(testRD, curve)
+	curve.Widget.(kit.Drawer).Draw(testRD)
 
-	back := kit.RGBA(kit.ActiveTheme().Curve.Inner)
+	back := kit.RGBA(testRD.ThemeSnapshot().Curve.Inner)
 	// above the identity curve is the backdrop, below it the fill
 	above := pixel(r, 40, 40)
 	below := pixel(r, 190, 150)
@@ -373,9 +373,9 @@ func TestCurveDraw(t *testing.T) {
 func TestNormalDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(160, 160)
-	n := NewNormal()
+	n := NewNormal().BaseWidget()
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
-	n.Class.Draw(testRD, n)
+	n.Widget.(kit.Drawer).Draw(testRD)
 
 	cx, cy, rad := normalGeom(n)
 	center := lum(r, int(cx), int(cy))
@@ -388,10 +388,10 @@ func TestNormalDraw(t *testing.T) {
 func TestHistogramDraw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(240, 140)
-	h := NewHistogram()
+	h := NewHistogram().BaseWidget()
 	h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 	HistogramSet(h, []float32{0, 1, 0.5}, 3, 1)
-	h.Class.Draw(testRD, h)
+	h.Widget.(kit.Drawer).Draw(testRD)
 
 	// the middle bin is the peak: bright at the top, dark above the
 	// left segment
@@ -403,14 +403,14 @@ func TestHistogramDraw(t *testing.T) {
 
 	// three channels tint the left/middle/right peaks
 	r3 := drawRig(240, 140)
-	h3 := NewHistogram()
+	h3 := NewHistogram().BaseWidget()
 	h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
 	HistogramSet(h3, []float32{
 		1, 0, 0,
 		0, 1, 0,
 		0, 0, 1,
 	}, 3, 3)
-	h3.Class.Draw(testRD, h3)
+	h3.Widget.(kit.Drawer).Draw(testRD)
 	leftPeak := pixel(r3, 14, 16)
 	rightPeak := pixel(r3, 205, 20)
 	require.Greater(t, int((leftPeak>>16)&0xff), int(leftPeak&0xff)+20)
@@ -419,27 +419,27 @@ func TestHistogramDraw(t *testing.T) {
 
 func TestColorEditorMeasures(t *testing.T) {
 	kit.SetScale(1)
-	u := kit.Unit()
-	ramp := NewRamp()
-	require.Equal(t, kit.RoleGroup, ramp.Class.A11yRole)
+	u := testRD.Unit()
+	ramp := NewRamp().BaseWidget()
+	require.Equal(t, kit.RoleGroup, ramp.Meta.A11yRole)
 	w, h := kit.Natural(ramp, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, int(math.Round(1.6*float64(u))), h)
 
-	curve := NewCurve()
-	require.Equal(t, kit.RoleGroup, curve.Class.A11yRole)
+	curve := NewCurve().BaseWidget()
+	require.Equal(t, kit.RoleGroup, curve.Meta.A11yRole)
 	w, h = kit.Natural(curve, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 8*u, h)
 
-	normal := NewNormal()
-	require.Equal(t, kit.RoleGroup, normal.Class.A11yRole)
+	normal := NewNormal().BaseWidget()
+	require.Equal(t, kit.RoleGroup, normal.Meta.A11yRole)
 	w, h = kit.Natural(normal, testRD)
 	require.Equal(t, 4*u, w)
 	require.Equal(t, 4*u, h)
 
-	hist := NewHistogram()
-	require.Equal(t, kit.RoleImage, hist.Class.A11yRole)
+	hist := NewHistogram().BaseWidget()
+	require.Equal(t, kit.RoleImage, hist.Meta.A11yRole)
 	w, h = kit.Natural(hist, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 5*u, h)
@@ -461,12 +461,12 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func TestCurveAddPointKeepsCurveShape(t *testing.T) {
 	kit.SetScale(1)
 	addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
-		curve := NewCurve()
+		curve := NewCurve().BaseWidget()
 		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 		CurveSet(curve, 0, pts, len(pts))
 		want := CurveEvaluate(curve, 0, fx)
 		y := 20 + int((1-want)*200+0.5)
-		require.Equal(t, 1, curve.Class.Press(curve, &kit.InputEvent{X: 20 + int(fx*200), Y: y}))
+		require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 20 + int(fx*200), Y: y}))
 		require.Equal(t, len(pts)+1, CurveCount(curve, 0))
 		var xy [2]float32
 		CurveGet(curve, 0, len(pts), &xy)
@@ -485,7 +485,7 @@ func TestCurveAddPointKeepsCurveShape(t *testing.T) {
 }
 
 func TestCurveSetClampsCountToPoints(t *testing.T) {
-	curve := NewCurve()
+	curve := NewCurve().BaseWidget()
 	CurveSet(curve, 0, [][2]float32{{0, 0.25}}, 5)
 	require.Equal(t, 1, CurveCount(curve, 0))
 	CurveSet(curve, 0, nil, 3)

@@ -4,14 +4,21 @@ package number
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// NumberClass returns the Number class.
-func NumberClass() *kit.Class { return numberClass }
-
 // NewNumber creates a Number node.
-func NewNumber() *kit.Node { return kit.NewNode(numberClass) }
-
-// SliderClass returns the Slider class.
-func SliderClass() *kit.Class { return sliderClass }
+func NewNumber() *Number {
+	w := &Number{}
+	kit.InitBase(w)
+	w.Vmin = -1e30
+	w.Vmax = 1e30
+	return w
+}
 
 // NewSlider creates a Slider node.
-func NewSlider() *kit.Node { return kit.NewNode(sliderClass) }
+func NewSlider() *Slider {
+	w := &Slider{}
+	kit.InitBase(w)
+	w.Vmin = 0
+	w.Vmax = 1
+	w.Flags |= kit.NFHasMin | kit.NFHasMax
+	return w
+}

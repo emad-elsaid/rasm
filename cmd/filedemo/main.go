@@ -23,11 +23,11 @@ import (
 	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
-func findType(n *kit.Node, cls *kit.Class) *kit.Node {
-	if kit.SameClass(n, cls) {
+func findWidget(n *kit.Node, is func(*kit.Node) bool) *kit.Node {
+	if n != nil && is(n) {
 		return n
 	}
-	return core.FindClass(n, cls)
+	return core.FindWidget(n, is)
 }
 
 // inkCheck counts bright pixels in a rect; more than need passes.
@@ -136,7 +136,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		defer cleanup()
 	}
 
-	fb := filebrowser.NewFilebrowser()
+	fb := filebrowser.NewFilebrowser().BaseWidget()
 	if fb == nil {
 		fmt.Fprintln(os.Stderr, "filedemo: filebrowser class not registered")
 		return 1
@@ -158,7 +158,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	win.Show()
 	win.RenderNow()
 
-	list := findType(fb, filebrowser.FilelistClass())
+	list := findWidget(fb, func(n *kit.Node) bool { return kit.Is[*filebrowser.Filelist](n) })
 	if list == nil {
 		fmt.Fprintln(os.Stderr, "filedemo: filelist part not found")
 		return 1
@@ -244,7 +244,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	// text ink: path field, size column, date column and the side panels
 	pathNode := (*kit.Node)(nil)
 	for _, k := range fb.Kids {
-		if kit.SameClass(k, text.TextClass()) && k.Desc == "Directory path" {
+		if kit.Is[*text.Text](k) && k.Desc == "Directory path" {
 			pathNode = k
 		}
 	}

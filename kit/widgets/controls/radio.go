@@ -15,11 +15,13 @@ func radioPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func radioMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return kit.Unit() + int(rd.TextWidth(n.Label, false)) + kit.Pad(), kit.Unit()
+func (b *Radio) Measure(rd *kit.Renderer) (int, int) {
+	n := b.BaseWidget()
+	return rd.Unit() + int(rd.TextWidth(n.Label, false)) + rd.Pad(), rd.Unit()
 }
 
-func radioDraw(rd *kit.Renderer, n *kit.Node) {
+func (b *Radio) Draw(rd *kit.Renderer) {
+	n := b.BaseWidget()
 	r := kit.NodeRect(n)
 	st := 0
 	if !n.Enabled() {
@@ -37,7 +39,7 @@ func radioDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.WidgetOptionbut(&w, &box, st&^kit.STSelect) // no checkmark: a dot instead
 	if n.Value != 0 {
 		s := float32(r.H())
-		cx := float32(r.Xmin) + s*0.5 - (s-2*kit.Px())/6
+		cx := float32(r.Xmin) + s*0.5 - (s-2*rd.Px())/6
 		cy := float32(r.Ymin) + s*0.5
 		dot := kit.RGBA(w.Item)
 		rd.R.Circle(cx, cy, s*0.14, 0, dot)
@@ -46,7 +48,7 @@ func radioDraw(rd *kit.Renderer, n *kit.Node) {
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
-	box.Xmin -= kit.Pad() / 2
+	box.Xmin -= rd.Pad() / 2
 	rd.TextIn(box, n.Label, tc, kit.AlignLeft, false)
 }
 
@@ -57,7 +59,10 @@ func radioToText(n *kit.Node) (string, bool) {
 	return "0", true
 }
 
-var radioClass = &kit.Class{
-	Name: "radio", A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive,
-	Measure: radioMeasure, Draw: radioDraw, Press: radioPress, ToText: radioToText,
+type Radio struct{ kit.Base }
+
+func (*Radio) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "radio", A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive}
 }
+func (b *Radio) Press(e *kit.InputEvent) int { return radioPress(b.BaseWidget(), e) }
+func (b *Radio) ToText() (string, bool)      { return radioToText(b.BaseWidget()) }

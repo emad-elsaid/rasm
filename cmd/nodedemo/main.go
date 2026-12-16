@@ -41,7 +41,7 @@ func hexColor(s string) [4]float32 {
 }
 
 func graphNode(title string, color string, x, y float32, items []string) *kit.Node {
-	n := nodeedit.NewGraphNode()
+	n := nodeedit.NewGraphNode().BaseWidget()
 	n.Label = title
 	n.Color = hexColor(color)
 	n.Items.V = append([]string(nil), items...)
@@ -69,7 +69,7 @@ func main() {
 	flag.Parse()
 
 	const winW, winH = 900, 620
-	editor := nodeedit.NewNodeEditor()
+	editor := nodeedit.NewNodeEditor().BaseWidget()
 	ctx := kit.NewContext(editor)
 	kit.SetAnimations(false)
 

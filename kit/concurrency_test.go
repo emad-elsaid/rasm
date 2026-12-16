@@ -12,9 +12,9 @@ import (
 )
 
 func concurrentTree(text string) *Node {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	for i := 0; i < 4; i++ {
-		l := NewLabel()
+		l := NewLabel().BaseWidget()
 		SetPropStr(l, "text", text)
 		root.Add(l)
 	}

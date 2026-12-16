@@ -42,6 +42,50 @@ channel steps. `SoftwareSink.NoText` skips text. The parity tests are
 `TestStreamParityApprox` and the callback-order and geometry inventory tests in
 `gpu/stream_test.go`.
 
+## Fragment shaders
+
+Inside a widget's `Draw` method, call `rd.Shader` with a destination
+rectangle, GLSL ES 3.00 source, and scalar `float` uniforms. The renderer
+supplies `vec2 uResolution` in pixels. Keep the source constant and change
+the uniforms so each draw can reuse the same compiled program.
+
+```go
+const tint = `#version 300 es
+precision highp float;
+uniform float red;
+out vec4 color;
+void main() {
+    color = vec4(red, 0.0, 0.0, 1.0);
+}`
+
+func drawTint(rd *kit.Renderer, rect kit.Rect, red float64) error {
+    return rd.Shader(rect, tint, gpu.Uniforms{"red": red},
+        func(dst []byte, w, h int) {
+            for i := range w * h {
+                dst[4*i] = byte(255 * red)
+                dst[4*i+3] = 255
+            }
+        },
+    )
+}
+```
+
+Here `red` ranges from 0 to 1. Both paths produce straight-alpha color.
+The optional Go callback receives a cleared RGBA buffer, with the **top**
+row first. GLSL's `gl_FragCoord` starts at the **bottom**; the renderer
+flips the result before drawing it.
+
+Linux uses offscreen GLES3 and browsers use WebGL2. If neither is
+available, or the source is empty, the callback runs instead. Without a
+callback the call returns `gpu.ErrShaderUnavailable`. Invalid GLSL returns
+a compiler diagnostic rather than silently selecting the fallback.
+
+The UI context owns the cache and releases it on `Free`. A standalone
+renderer releases its cache on `EndFrame`. Both paths draw through the
+existing image operation, so recorded commands capture pixels and replay
+without a shader driver. See the [interactive Fireball](/guide/custom-components#fireball)
+for animation, color presets, and the complete source.
+
 ## The Sink seam
 
 `gpu.Sink` is the entire backend contract. `gpu.FuncSink` adapts optional
@@ -88,6 +132,27 @@ no texture).
 `gpu.Presenter` is a sink provider that also has `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
 `SoftwareSink`: attach its sink and render.
+
+## Typed command capture and replay
+
+`gpu.CommandBuffer` implements `gpu.Sink` and records owned
+`gpu.DrawingCommand` values in stream order. `Commands` returns a detached
+snapshot, `Reset` clears the capture, and `Replay` sends commands to a
+`gpu.CommandExecutor`, such as `gpu.SoftwareBackend` or a `gpu.FuncSink`:
+
+```go
+src := gpu.NewRaster(320, 200)
+capture := gpu.NewCommandBuffer()
+src.AttachSink(capture)
+ctx.Render(src, 320, 200, true)
+src.DetachSink()
+
+dst := gpu.NewRaster(320, 200)
+err := capture.Replay(gpu.NewSoftwareBackend(dst))
+```
+
+This captures the typed primitive stream; it does not capture widget trees,
+input, or guarantee device-specific replay parity.
 
 ### Environment
 

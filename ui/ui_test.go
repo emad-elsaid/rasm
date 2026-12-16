@@ -14,6 +14,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func iconNames(n *kit.Node) []string {
+	names := make([]string, kit.PropStrsCount(n, "icons"))
+	for i := range names {
+		names[i], _ = kit.PropStrsAt(n, "icons", i)
+	}
+	return names
+}
+
 func TestSwatchFacadeCallback(t *testing.T) {
 	var got Color
 	sw := widgets.ColorSwatch("Color", Color{}, widgets.SwatchOpts{OnChange: func(c Color) { got = c }})
@@ -350,7 +358,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 		{Icon: "OBJECT_DATA", Title: "Object", Page: Column()},
 		{Icon: "MODIFIER", Title: "Modifiers", Page: Column(), Group: true},
 	})
-	require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, st.ItemIconsS.V)
+	require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, iconNames(st))
 	require.Equal(t, []string{"Object", "Modifiers"}, st.Items.V)
 	require.Equal(t, []string{"0", "1"}, st.Shortcuts.V)
 	require.Equal(t, 0, st.Current)

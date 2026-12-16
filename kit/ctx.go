@@ -7,10 +7,10 @@
 package kit
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/anim"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
 // MaxMulti is BK_MAX_MULTI: the multi-drag collects at most this many.
@@ -30,16 +30,37 @@ type Context struct {
 	Events            bool              // false after Unbind: no delivery
 	User              any               // the binding's own pointer (BK_context_set_user)
 
-	Hover, Grab, Focus, Modal *Node
-	DragLift                  *Node // drawn last: a panel floating under the pointer
-	LiftRect                  Rect  // where DragLift drew last, margins included
+	contextInput
+	contextPopup
+	contextAnimation
+	contextDamage
+	contextFrame
+	contextUndo
 
-	// multi-drag over number fields (BKContext's multi/multi_start/nmulti/multi_x0)
+	Raster      *gpu.Raster
+	RD          *Renderer // this context's frame state (bk_draw)
+	Theme       *Theme    // this context's theme
+	ThemePinned bool      // SetTheme: global changes leave it alone
+	themeSeen   int32     // the ThemeGen this context adopted
+	style       contextStyle
+
+	A11yState any // the accessibility tree (kit/a11y)
+
+	// Constructor defaults stay direct for keyed Context literals.
+	LayoutDirty bool
+	FullDirty   bool
+	Cursor      int
+}
+
+type contextInput struct {
+	Hover, Grab, Focus, Modal *Node
+	DragLift                  *Node
+	LiftRect                  Rect
+
 	Multi      []*Node
 	MultiStart []float64
 	MultiX0    int
 
-	// input state (the C's BKContext pointer/press fields)
 	PointerX, PointerY      int
 	PressX, PressY          int
 	Dragging                bool
@@ -61,59 +82,137 @@ type Context struct {
 	ScrollRem               float32
 	ScrollPhase             int
 	ScrollAlpha             int
-	Raster                  *gpu.Raster
-	RD                      *Renderer // this context's frame state (bk_draw)
-	Theme                   *Theme    // this context's theme
-	ThemePinned             bool      // SetTheme: global changes leave it alone
-	themeSeen               int32     // the ThemeGen this context adopted
 
-	// the drag-toggle smear (bk_start_drag_toggle/drag_toggle_segment)
 	DtGroup, DtValue, DtActive int
 	DtInitX, DtInitY           int
 	DtLastX, DtLastY           int
+	touch                      touch
+	ime                        imeCtxState
+}
 
-	// custom nodes: inside their frame callbacks no host request; the
-	// armed BK_TIMER_CUSTOM (0 = none)
-	inCustomFrame  int
-	customTimerDue float64
-	touch          touch       // touch screen contacts (touch.go)
-	ime            imeCtxState // what ImeState last reported
+func (s *contextInput) forget(subtree *Node) {
+	if s.Hover != nil && s.Hover.IsWithin(subtree) {
+		s.Hover = nil
+	}
+	if s.Grab != nil && s.Grab.IsWithin(subtree) {
+		s.Grab = nil
+	}
+	if s.Focus != nil && s.Focus.IsWithin(subtree) {
+		s.Focus.Edit = nil
+		s.Focus = nil
+	}
+	if s.Modal != nil && s.Modal.IsWithin(subtree) {
+		s.Modal = nil
+	}
+	if s.LastClickNode != nil && s.LastClickNode.IsWithin(subtree) {
+		s.LastClickNode = nil
+	}
+	s.touch.forget(subtree)
+	for _, n := range s.Multi {
+		if n.IsWithin(subtree) {
+			clear(s.Multi)
+			s.Multi = s.Multi[:0]
+			s.MultiStart = s.MultiStart[:0]
+			break
+		}
+	}
+}
 
-	// the animation list (bk_anim_start/anim_step)
-	Anim      []*Node
-	AnimStart []float64
-	AnimFrom  []float32
-	AnimT     float64
-
-	Popups []*Node // BK_MAX_POPUPS is a C array bound; Go grows
-
-	A11yState any // the accessibility tree (kit/a11y)
-
-	// tooltip state
+type contextPopup struct {
+	Popups     []*Node
 	TipNode    *Node
 	TipX, TipY int
 	TipSerial  int
 	TipShown   int
 	TipRect    Rect
+}
 
-	arrangeAll       bool // arrange every node this pass
-	configurePending bool // a <Configure> is waiting
+func (s *contextPopup) forget(ctx *Context, subtree *Node) {
+	if s.TipNode != nil && s.TipNode.IsWithin(subtree) {
+		s.TipNode = nil
+		s.TipShown = 0
+	}
+	for i, popup := range s.Popups {
+		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
+			var after *Node
+			if i > 0 {
+				after = s.Popups[i-1]
+			}
+			ctx.ClosePopupsAfter(after)
+			break
+		}
+	}
+}
 
-	// damage bookkeeping
-	LayoutDirty  bool
-	ArrangeEpoch int // the measure epoch this context last arranged at
-	FullDirty    bool
-	Dirty        []Rect // BK_MAX_DIRTY was a C bound; Go grows
-	Cursor       int
+type contextAnimation struct {
+	Anim      []*Node
+	AnimStart []float64
+	AnimFrom  []float32
+	AnimT     float64
+	clock     func() float64
+}
 
-	InInput     int  // input scope marker (undo grouping)
-	InUndo      bool // undo application: records are not taken
-	Interaction uint // the undo group: one per input burst
+func (s *contextAnimation) forget(subtree *Node) {
+	for i := len(s.Anim) - 1; i >= 0; i-- {
+		if !s.Anim[i].IsWithin(subtree) {
+			continue
+		}
+		last := len(s.Anim) - 1
+		s.Anim[i] = s.Anim[last]
+		s.AnimStart[i] = s.AnimStart[last]
+		s.AnimFrom[i] = s.AnimFrom[last]
+		s.Anim[last] = nil
+		s.Anim = s.Anim[:last]
+		s.AnimStart = s.AnimStart[:last]
+		s.AnimFrom = s.AnimFrom[:last]
+	}
+}
+
+func (s *contextAnimation) clear() {
+	s.Anim, s.AnimStart, s.AnimFrom = nil, nil, nil
+	s.AnimT = 0
+}
+
+type contextDamage struct {
+	ArrangeEpoch int
+	Dirty        []Rect
+}
+
+func (s *contextDamage) add(ctx *Context, r Rect) {
+	if ctx.FullDirty {
+		return
+	}
+	for i := range s.Dirty {
+		if rectOverlap(s.Dirty[i], r) {
+			s.Dirty[i] = rectUnion(s.Dirty[i], r)
+			return
+		}
+	}
+	if len(s.Dirty) == maxDirty {
+		for i := 1; i < len(s.Dirty); i++ {
+			s.Dirty[0] = rectUnion(s.Dirty[0], s.Dirty[i])
+		}
+		s.Dirty[0] = rectUnion(s.Dirty[0], r)
+		s.Dirty = s.Dirty[:1]
+		return
+	}
+	s.Dirty = append(s.Dirty, r)
+}
+
+type contextFrame struct {
+	inCustomFrame    int
+	customTimerDue   float64
+	arrangeAll       bool
+	configurePending bool
+}
+
+type contextUndo struct {
+	InInput     int
+	InUndo      bool
+	Interaction uint
 	Undo        []undoEntry
 	UndoPos     int
 	NUndo       int
-	// the popups' stacking serial, the undo stack and the animation
-	// list arrive with their ports.
 }
 
 var (
@@ -132,7 +231,8 @@ var animClockSet bool
 var animWakeSet bool
 
 // NewContext is BK_context_new: the tree's root claims this context.
-func NewContext(root *Node) *Context {
+func NewContext(w Widget) *Context {
+	root := constructedBase(w)
 	ctx := &Context{
 		Root:        root,
 		Cursor:      CursorDefault,
@@ -183,6 +283,9 @@ func (ctx *Context) HostData() any { return ctx.Host.Data() }
 // defer it) to stop wake requests and drop the tree; it is idempotent.
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
+	if ctx.RD != nil {
+		ctx.RD.closeShaders()
+	}
 	imageForgetContext(ctx)
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
 		hooks.CtxFree(ctx)
@@ -207,7 +310,7 @@ func (ctx *Context) Free() {
 	ctx.Root = nil
 	ctx.Header = nil
 	ctx.Popups = nil
-	ctx.Anim, ctx.AnimStart, ctx.AnimFrom = nil, nil, nil
+	ctx.clear()
 	ctx.Multi, ctx.MultiStart = nil, nil
 }
 
@@ -235,7 +338,8 @@ func LinkFields(fields []*Node) {
 }
 
 // SetHeader is BK_context_set_header: a header column above the root.
-func (ctx *Context) SetHeader(header *Node) {
+func (ctx *Context) SetHeader(w Widget) {
+	header := constructedBase(w)
 	if ctx.Header != nil {
 		ctx.Header.CtxRoot = nil
 	}
@@ -251,57 +355,9 @@ func (ctx *Context) forget(subtree *Node) {
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
 		hooks.Forget(ctx, subtree)
 	}
-	if ctx.Hover != nil && ctx.Hover.IsWithin(subtree) {
-		ctx.Hover = nil
-	}
-	if ctx.Grab != nil && ctx.Grab.IsWithin(subtree) {
-		ctx.Grab = nil
-	}
-	if ctx.Focus != nil && ctx.Focus.IsWithin(subtree) {
-		ctx.Focus.Edit = nil // an edited node stops editing when it goes
-		ctx.Focus = nil
-	}
-	if ctx.Modal != nil && ctx.Modal.IsWithin(subtree) {
-		ctx.Modal = nil
-	}
-	if ctx.TipNode != nil && ctx.TipNode.IsWithin(subtree) {
-		ctx.TipNode = nil
-		ctx.TipShown = 0
-	}
-	if ctx.LastClickNode != nil && ctx.LastClickNode.IsWithin(subtree) {
-		ctx.LastClickNode = nil
-	}
-	ctx.touch.forget(subtree)
-	for i := 0; i < len(ctx.Multi); i++ {
-		if ctx.Multi[i].IsWithin(subtree) {
-			clear(ctx.Multi)
-			ctx.Multi = ctx.Multi[:0]
-			ctx.MultiStart = ctx.MultiStart[:0]
-			break
-		}
-	}
-	for i := len(ctx.Anim) - 1; i >= 0; i-- {
-		if ctx.Anim[i].IsWithin(subtree) {
-			last := len(ctx.Anim) - 1
-			ctx.Anim[i] = ctx.Anim[last]
-			ctx.AnimStart[i] = ctx.AnimStart[last]
-			ctx.AnimFrom[i] = ctx.AnimFrom[last]
-			ctx.Anim[last] = nil
-			ctx.Anim = ctx.Anim[:last]
-			ctx.AnimStart = ctx.AnimStart[:last]
-			ctx.AnimFrom = ctx.AnimFrom[:last]
-		}
-	}
-	for i := 0; i < len(ctx.Popups); i++ { // popups owned by the subtree
-		if p := ctx.Popups[i].Parent; p != nil && p.IsWithin(subtree) {
-			var after *Node
-			if i > 0 {
-				after = ctx.Popups[i-1]
-			}
-			ctx.ClosePopupsAfter(after)
-			break
-		}
-	}
+	ctx.contextInput.forget(subtree)
+	ctx.contextPopup.forget(ctx, subtree)
+	ctx.contextAnimation.forget(subtree)
 	ctx.undoForget(subtree)
 }
 
@@ -328,9 +384,11 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 	}
 	// an area notice reaches its screen's handler first, as the old
 	// dispatcher did, then the area's own handler
-	if e.EventKind() == EvArea && n.Class.ForwardEvent != nil {
-		if s := n.Class.ForwardEvent(n); s != nil && s.On != nil {
-			s.On(e)
+	if e.EventKind() == EvArea {
+		if c, ok := n.Widget.(EventForwarder); ok {
+			if s := c.ForwardEvent(); s != nil && s.On != nil {
+				s.On(e)
+			}
 		}
 	}
 	if n.On != nil {
@@ -352,8 +410,8 @@ func (ctx *Context) EndEdit(confirm bool) {
 	f := ctx.Focus
 	ctx.Focus = nil
 	if f != nil {
-		if f.Class.CanFinishEdit() {
-			f.Class.FinishEdit(f, confirm)
+		if c, ok := f.Widget.(Editor); ok {
+			c.FinishEdit(confirm)
 		}
 		f.Edit = nil // bk_te_free(f->edit); f->edit = NULL
 		Invalidate(f)
@@ -379,24 +437,7 @@ func (ctx *Context) DirtyRect(r Rect) {
 		return
 	}
 	ctx.Request()
-	if ctx.FullDirty {
-		return // everything is already dirty
-	}
-	for i := range ctx.Dirty {
-		if rectOverlap(ctx.Dirty[i], r) {
-			ctx.Dirty[i] = rectUnion(ctx.Dirty[i], r)
-			return
-		}
-	}
-	if len(ctx.Dirty) == maxDirty {
-		for i := 1; i < len(ctx.Dirty); i++ {
-			ctx.Dirty[0] = rectUnion(ctx.Dirty[0], ctx.Dirty[i])
-		}
-		ctx.Dirty[0] = rectUnion(ctx.Dirty[0], r)
-		ctx.Dirty = ctx.Dirty[:1]
-		return
-	}
-	ctx.Dirty = append(ctx.Dirty, r)
+	ctx.add(ctx, r)
 }
 
 // damageGrown is damage_grown: the rect plus a margin joins the damage.
@@ -433,13 +474,13 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 	}
 	n.Shown = Rect{}
 	for _, k := range n.Kids {
-		ctx.damageForget(k, inPopup || n.Class.Flags&(ClsPopup) != 0)
+		ctx.damageForget(k, inPopup || n.Meta.Flags&(ClsPopup) != 0)
 	}
 }
 
 // classMargin is class_margin: what a node draws outside its rect.
 func classMargin(n *Node) int {
-	return max(3, int(Ceil(n.Class.Overhang*float32(Unit())))+1)
+	return max(3, int(Ceil(n.Meta.Overhang*float32(Unit())))+1)
 }
 
 // damageMargin is damage_margin: the class margin, a popup's with its
@@ -457,7 +498,7 @@ func damageMargin(n *Node, inPopup bool) int {
 // node_in_popup: a class-flag walk, no context needed).
 func nodeInPopup(n *Node) bool {
 	for ; n != nil; n = n.Parent {
-		if n.Class.Flags&(ClsPopup) != 0 {
+		if n.Meta.Flags&(ClsPopup) != 0 {
 			return true
 		}
 	}
@@ -465,21 +506,27 @@ func nodeInPopup(n *Node) bool {
 }
 
 // Invalidate is bk_invalidate: what the node's rect shows goes.
-func Invalidate(n *Node) {
+func Invalidate(w Widget) {
+	n := baseOf(w)
+	if n == nil {
+		return
+	}
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
 }
 
 // invalidateReach is invalidate_reach: the node's whole reach goes.
-func invalidateReach(n *Node) {
+func invalidateReach(w Widget) {
+	n := baseOf(w)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.damageGrown(NodeRect(n), max(damageMargin(n, nodeInPopup(n)), n.Reach))
 	}
 }
 
 // Relayout is bk_relayout: measure again and schedule a layout.
-func Relayout(n *Node) {
+func Relayout(w Widget) {
+	n := baseOf(w)
 	stale(n)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.LayoutDirty = true
@@ -504,15 +551,15 @@ func Hit(n *Node, x, y int) *Node {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
-	if n.Class.CanHit() {
-		return n.Class.Hit(n, x, y)
+	if c, ok := n.Widget.(HitTester); ok {
+		return c.Hit(x, y)
 	}
 	for i := len(n.Kids) - 1; i >= 0; i-- {
 		if f := Hit(n.Kids[i], x, y); f != nil {
 			return f
 		}
 	}
-	if n.Class.Flags&(ClsInteractive) != 0 || n.Flags&NFEvents != 0 {
+	if n.Meta.Flags&(ClsInteractive) != 0 || n.Flags&NFEvents != 0 {
 		return n
 	}
 	return nil
@@ -520,12 +567,24 @@ func Hit(n *Node, x, y int) *Node {
 
 // Hovered is bk_hovered.
 func (n *Node) Hovered() bool {
-	ctx := n.Ctx()
-	return ctx != nil && ctx.Hover == n && n.Enabled()
+	return IsHovered(n.Widget)
 }
 
 // Pressed is bk_pressed.
 func (n *Node) Pressed() bool {
+	return IsPressed(n.Widget)
+}
+
+// IsHovered reports whether the widget is the enabled hover target.
+func IsHovered(w Widget) bool {
+	n := baseOf(w)
+	ctx := n.Ctx()
+	return ctx != nil && ctx.Hover == n && n.Enabled()
+}
+
+// IsPressed reports whether the widget is both grabbed and hovered.
+func IsPressed(w Widget) bool {
+	n := baseOf(w)
 	ctx := n.Ctx()
 	return ctx != nil && ctx.Grab == n && ctx.Hover == n
 }

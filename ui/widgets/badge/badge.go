@@ -35,7 +35,7 @@ type Opts struct {
 
 // Badge is a compact status pill. Its text is the visible label.
 func Badge(text string, o Opts) *kit.Node {
-	n := kit.NewNode(badgeClass)
+	n := kit.InitBase(&badgeWidget{})
 	o.Apply(n)
 	n.SetText(text)
 	if o.Color != nil {
@@ -82,6 +82,16 @@ func badgeDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.TextIn(r, n.Text, tc, kit.AlignCenter, false)
 }
 
-var badgeClass = &kit.Class{
-	Name: "badge", A11yRole: kit.RoleStatus, Measure: badgeMeasure, Draw: badgeDraw,
+type badgeWidget struct{ kit.Base }
+
+func (*badgeWidget) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "badge", A11yRole: kit.RoleStatus}
+}
+
+func (w *badgeWidget) Measure(rd *kit.Renderer) (int, int) {
+	return badgeMeasure(rd, w.BaseWidget())
+}
+
+func (w *badgeWidget) Draw(rd *kit.Renderer) {
+	badgeDraw(rd, w.BaseWidget())
 }

@@ -22,20 +22,20 @@ import (
 // newBareBrowser builds just enough state for the pure listing/model tests.
 func newBareBrowser(dir string) *fileBrowser {
 	f := &fileBrowser{dir: dir, active: -1, anchor: -1}
-	f.fname = text.NewText()
-	f.bExec = controls.NewButton()
+	f.fname = text.NewText().BaseWidget()
+	f.bExec = controls.NewButton().BaseWidget()
 	f.bExec.Text = "Open"
-	f.list = kit.NewNode(fbListClass)
-	f.list.Ext = f
+	f.list = kit.InitBase(&Filelist{state: f, RenameRow: -1})
+	f.list.Widget.(*Filelist).state = f
 	fbReadDir(f)
 	fbFilterSort(f)
 	return f
 }
 
-// newTestBrowser uses the real class, so the parts and properties are wired.
+// newTestBrowser uses the public constructor, so parts and properties are wired.
 func newTestBrowser(t *testing.T, dir string) (*kit.Node, *fileBrowser) {
 	t.Helper()
-	n := NewFilebrowser()
+	n := NewFilebrowser().BaseWidget()
 	require.NotNil(t, n)
 	f := fileBrowserOf(n)
 	f.bookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
@@ -182,7 +182,7 @@ func TestFBListingSort(t *testing.T) {
 	require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 	t.Run("hidden", func(t *testing.T) {
-		f.bHidden = controls.NewToggle()
+		f.bHidden = controls.NewToggle().BaseWidget()
 		f.bHidden.Value = 1
 		fbFilterSort(f)
 		require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
@@ -307,7 +307,7 @@ func TestFBGlobAndFilters(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "b.py"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "c.bin"), 1, time.Now())
 		f := newBareBrowser(dir)
-		f.filterDD = menus.NewDropdown()
+		f.filterDD = menus.NewDropdown().BaseWidget()
 		fbFiltersSet(f, []string{"Scripts\t.py", "Text\t.txt .md"})
 		require.Equal(t, []string{"Scripts", "Text"}, f.filterDD.Items.V)
 
@@ -502,7 +502,7 @@ func TestFBOps(t *testing.T) {
 		require.True(t, e.Sel)
 
 		f.list.Edit = nil
-		f.list.RenameRow = -1
+		f.list.Widget.(*Filelist).RenameRow = -1
 		require.True(t, fbRename(f, f.active, "renamed"))
 		require.False(t, fbPathExists(filepath.Join(dir, "untitled")))
 		require.True(t, fbPathIsDir(filepath.Join(dir, "renamed")))
@@ -612,7 +612,7 @@ func TestFBProperties(t *testing.T) {
 	require.True(t, f.invert)
 
 	require.Equal(t, float64(f.nvis), kit.GetPropNum(n, "count"))
-	require.Equal(t, float64(fbDialogW*kit.Unit()), kit.GetPropNum(n, "dialog_width"))
+	require.Equal(t, float64(fbDialogW*kit.RendererOf(n).Unit()), kit.GetPropNum(n, "dialog_width"))
 
 	t.Run("filters", func(t *testing.T) {
 		kit.SetPropStrs(n, "filters", []string{"Text\t.txt", "All\t*"})

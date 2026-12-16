@@ -19,7 +19,7 @@ func menuRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -32,7 +32,7 @@ func TestMenuMeasureAndRows(t *testing.T) {
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
-	}, "Title", "Beta")
+	}, "Title", "Beta").BaseWidget()
 	w, h := kit.Natural(menu, testRD)
 	u, pad := kit.Unit(), menuPad(menu)
 	require.Equal(t, u+3*u+kit.IRound(0.5*float32(u))+2*pad, h)
@@ -219,7 +219,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := kit.NewColumn()
+	owner := kit.NewColumn().BaseWidget()
 	owner.Text = "Menu"
 	owner.Weight = 0
 	root.Add(owner)
@@ -230,7 +230,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.Equal(t, owner.X, menu2.X)
 
 	// a submenu beside the row flips left when it does not fit
-	sub := NewMenu(items, "", "")
+	sub := NewMenu(items, "", "").BaseWidget()
 	pl := kit.PopupPlaceOf(sub)
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
@@ -241,16 +241,16 @@ func TestPopupPlacementClamps(t *testing.T) {
 
 func TestDropdownOpensRealMenu(t *testing.T) {
 	ctx, root := menuRig(t)
-	dd := NewDropdown()
+	dd := NewDropdown().BaseWidget()
 	dd.Items.V = []string{"One", "Two"}
 	dd.Value = 1
 	root.Add(dd)
 	ctx.Layout()
 
-	require.Equal(t, 1, dd.Class.Press(dd, &kit.InputEvent{}))
+	require.Equal(t, 1, dd.Widget.(kit.Presser).Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	menu := ctx.Popup(0)
-	require.Equal(t, menuClass, menu.Class)
+	require.True(t, kit.Is[*Menu](menu))
 	require.Equal(t, 1, menu.Hot) // the current item
 	require.Equal(t, dd, ctx.PopupOwner(0))
 }

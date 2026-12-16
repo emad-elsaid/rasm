@@ -8,21 +8,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type gestureTestClass struct {
+	Base
+	amount *float32
+}
+
+func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
+	if kind == GestureMagnify {
+		*c.amount = amount
+	}
+	return 1
+}
+
 func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	r := drawRig(200, 150)
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
 	got := float32(0)
-	cls := &Class{Name: "gesture-node", Flags: ClsInteractive,
-		Gesture: func(n *Node, e *InputEvent, kind int, amount float32) int {
-			if kind == GestureMagnify {
-				got = amount
-			}
-			return 1
-		}}
-	n := NewNode(cls)
+	cls := &gestureTestClass{
+		Base:   Base{Meta: Metadata{Name: "gesture-node", Flags: ClsInteractive}},
+		amount: &got,
+	}
+	n := InitBase(cls)
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)
 	_ = r
@@ -37,7 +46,7 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 }
 
 func TestGestureRawEvent(t *testing.T) {
-	root := NewColumn()
+	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150

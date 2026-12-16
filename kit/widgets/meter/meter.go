@@ -13,20 +13,7 @@ type meterData struct {
 	has                uint // 1 low, 2 high, 4 optimum
 }
 
-func meterOf(n *kit.Node) *meterData {
-	if m, ok := n.Ext.(*meterData); ok {
-		return m
-	}
-	m := &meterData{}
-	n.Ext = m
-	return m
-}
-
-func meterInit(n *kit.Node) {
-	n.Vmin, n.Vmax = 0, 1
-	n.Flags |= kit.NFHasMin | kit.NFHasMax
-	n.Ext = &meterData{}
-}
+func meterOf(n *kit.Node) *meterData { return &n.Widget.(*Meter).meterData }
 
 // MeterSetNum is meter_set_num.
 func MeterSetNum(n *kit.Node, key string, v float64) bool {
@@ -102,21 +89,22 @@ func meterRegion(n *kit.Node) int {
 	return 1
 }
 
-func meterDraw(rd *kit.Renderer, n *kit.Node) {
+func (w *Meter) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
 	// Blender look: a progress bar of the value
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := 0
 	if !n.Enabled() {
 		st = kit.STDisabled
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Progress, st)
+	var col kit.WCol
+	kit.WidgetState(&col, &rd.Theme.Progress, st)
 	span := n.Vmax - n.Vmin
 	f := float32(0)
 	if span > 0 {
 		f = float32(kit.ClampD((n.Value-n.Vmin)/span, 0, 1))
 	}
-	rd.WidgetProgress(&w, r, n.Corners, f)
+	rd.WidgetProgress(&col, r, n.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {
@@ -126,11 +114,20 @@ func fmaxFloat(a, b float64) float64 {
 	return b
 }
 
-func meterMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	return 6 * kit.Unit(), kit.Unit() // the progress bar's natural size
+func (*Meter) Measure(rd *kit.Renderer) (int, int) {
+	return 6 * rd.Unit(), rd.Unit() // the progress bar's natural size
 }
 
-var meterClass = &kit.Class{
-	Name: "meter", A11yRole: kit.RoleMeter,
-	Init: meterInit, Measure: meterMeasure, Draw: meterDraw, SetNum: MeterSetNum, GetNum: MeterGetNum,
+type Meter struct {
+	kit.Base
+	meterData
 }
+
+func (w *Meter) SetNum(key string, v float64) bool {
+	return MeterSetNum(w.BaseWidget(), key, v)
+}
+func (w *Meter) GetNum(key string) (float64, bool) {
+	return MeterGetNum(w.BaseWidget(), key)
+}
+
+func (*Meter) WidgetInfo() kit.Metadata { return kit.Metadata{Name: "meter", A11yRole: kit.RoleMeter} }

@@ -98,7 +98,7 @@ func Panel(title string, children ...*kit.Node) *kit.Node {
 
 // PanelWith creates a panel with options.
 func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
-	n := panel.NewPanel()
+	n := panel.NewPanel().BaseWidget()
 	o.Apply(n)
 	n.SetText(title)
 	if o.Category != "" {
@@ -128,7 +128,7 @@ func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 
 // PanelBody is the node that holds a panel's children.
 func PanelBody(p *kit.Node) *kit.Node {
-	if p == nil || p.Class != panel.PanelClass() {
+	if p == nil || !kit.Is[*panel.Panel](p) {
 		return nil
 	}
 	return panel.Body(p)
@@ -136,7 +136,7 @@ func PanelBody(p *kit.Node) *kit.Node {
 
 // PanelTitle is upstream's Panel.title.
 func PanelTitle(pn *kit.Node) string {
-	if pn == nil || pn.Class != panel.PanelClass() {
+	if pn == nil || !kit.Is[*panel.Panel](pn) {
 		return ""
 	}
 	return pn.Text
@@ -187,7 +187,7 @@ type TabsOpts struct {
 // Tabs is a tab strip over pages; the current page shows below it.
 func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
 	o := OneOption(opts)
-	n := panel.NewTabs()
+	n := panel.NewTabs().BaseWidget()
 	o.Apply(n)
 	titles := make([]string, len(pages))
 	for i, p := range pages {
@@ -258,7 +258,7 @@ type SideTab struct {
 // SideTabs is the properties editor's icon tab strip on the left.
 func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
 	o := OneOption(opts)
-	n := panel.NewSidetabs()
+	n := panel.NewSidetabs().BaseWidget()
 	o.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
@@ -303,7 +303,7 @@ type SidebarOpts struct {
 // tab per category.
 func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
 	o := OneOption(opts)
-	n := screen.NewSidebar()
+	n := screen.NewSidebar().BaseWidget()
 	o.Apply(n)
 	for _, p := range panels {
 		n.Add(p)
@@ -330,7 +330,7 @@ type ScrollOpts struct {
 // ScrollView is a fixed-height viewport over a taller child.
 func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 	o := OneOption(opts)
-	n := kit.NewScroll()
+	n := kit.NewScroll().BaseWidget()
 	o.Apply(n)
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(kit.Unit()))

@@ -31,9 +31,11 @@ type undoEntry struct {
 
 // nodeText is the C's node_text: the textarea's own text, else Text.
 func nodeText(n *Node) string {
-	if n.Class.Has(CapMultilineInput) && n.Class.GetStr != nil {
-		s, _ := n.Class.GetStr(n, "value")
-		return s
+	if n.Has(CapMultilineInput) {
+		if c, ok := n.Widget.(StrGetter); ok {
+			s, _ := c.GetStr("value")
+			return s
+		}
 	}
 	return n.Text
 }
@@ -47,7 +49,7 @@ func recordUndoImpl(n *Node, kind int) {
 		return
 	}
 	for p := n; p != nil; p = p.Parent {
-		if p.Class.Flags&(ClsPopup) != 0 {
+		if p.Meta.Flags&(ClsPopup) != 0 {
 			return // popup internals: the owner records
 		}
 	}
@@ -101,8 +103,10 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	case UndoNumber:
 		n.SetValue(u.v[slot])
 	case UndoText:
-		if n.Class.Has(CapMultilineInput) && n.Class.SetStr != nil {
-			n.Class.SetStr(n, "value", u.t[slot])
+		if n.Has(CapMultilineInput) {
+			if c, ok := n.Widget.(StrSetter); ok {
+				c.SetStr("value", u.t[slot])
+			}
 			Emit(n, EvChange, nil, 0, 0)
 		} else {
 			n.SetValueString(u.t[slot])
@@ -178,8 +182,8 @@ func (ctx *Context) undoForget(subtree *Node) {
 // units; clamped here.
 func viewOf(n *Node, axis int) (first, vis, total int) {
 	first, vis, total = 0, 1, 1
-	if n.Class.CanView() {
-		first, vis, total = n.Class.View(n, axis)
+	if c, ok := n.Widget.(ViewProvider); ok {
+		first, vis, total = c.View(axis)
 	}
 	total = max(1, total)
 	if vis < 1 {
@@ -207,8 +211,8 @@ func viewSetFirst(n *Node, axis, first int) {
 	if first > total-vis {
 		first = total - vis
 	}
-	if n.Class.CanSetView() && first != cur {
-		n.Class.SetView(n, axis, first)
+	if c, ok := n.Widget.(ViewSetter); ok && first != cur {
+		c.SetView(axis, first)
 		Invalidate(n)
 	}
 }
@@ -331,7 +335,7 @@ func (ctx *Context) OpenPopup(popup, owner, parentPopup *Node) {
 		ctx.ClosePopups()
 	}
 	if len(ctx.Popups) == maxPopups {
-		popup.Free() // the C frees the newcomer at the cap
+		popup.Free()
 		return
 	}
 	if owner != nil {
@@ -366,7 +370,7 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 			Invalidate(owner)
 		}
 		// free_popup: only the popover panel's body is borrowed
-		if p.Class.Has(CapBorrowedBody) && len(p.Kids) > 0 {
+		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
 			body := p.Kids[0]
 			p.Kids = nil
 			body.Parent = owner

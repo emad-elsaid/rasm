@@ -21,20 +21,29 @@ func TestOnOff(t *testing.T) {
 	require.Equal(t, 0.0, core.OnOff(false))
 }
 
-func TestFindClass(t *testing.T) {
-	label := kit.NewLabel()
-	deep := kit.NewLabel()
-	column := kit.NewColumn()
+type findWidget struct {
+	kit.Base
+	name string
+}
+
+func (w *findWidget) WidgetInfo() kit.Metadata { return kit.Metadata{Name: w.name} }
+
+func TestFindWidget(t *testing.T) {
+	label := kit.InitBase(&findWidget{name: "label"})
+	deep := kit.InitBase(&findWidget{name: "label"})
+	column := kit.InitBase(&findWidget{name: "column"})
 	column.Add(deep)
-	root := kit.NewColumn()
+	root := kit.InitBase(&findWidget{name: "column"})
 	root.Add(label)
 	root.Add(column)
 
-	require.Nil(t, core.FindClass(nil, label.Class))
-	require.Nil(t, core.FindClass(label, label.Class), "the root itself is excluded")
-	require.Same(t, label, core.FindClass(root, label.Class))
-	require.Same(t, deep, core.FindClass(column, label.Class))
-	require.Nil(t, core.FindClass(root, kit.SeparatorClass()))
+	isLabel := func(n *kit.Node) bool { return n.Meta.Name == "label" }
+	isMissing := func(n *kit.Node) bool { return n.Meta.Name == "missing" }
+	require.Nil(t, core.FindWidget(nil, isLabel))
+	require.Nil(t, core.FindWidget(label, isLabel), "the root itself is excluded")
+	require.Same(t, label, core.FindWidget(root, isLabel))
+	require.Same(t, deep, core.FindWidget(column, isLabel))
+	require.Nil(t, core.FindWidget(root, isMissing))
 }
 
 type extState struct {
@@ -46,7 +55,7 @@ type otherState struct {
 }
 
 func TestExtOf(t *testing.T) {
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	require.Nil(t, core.ExtOf[extState](n))
 	require.Nil(t, core.ExtOf[extState](nil))
 
@@ -55,7 +64,7 @@ func TestExtOf(t *testing.T) {
 }
 
 func TestSetExtMerged(t *testing.T) {
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	merge := func(old, next *extState) { old.n = next.n*10 + old.n }
 	core.SetExtMerged(n, &extState{1}, merge)
 	require.Equal(t, 1, core.ExtOf[extState](n).n)

@@ -38,13 +38,17 @@ from `ui/widgets`. Those helpers create nodes and a context for you.
 
 Feature packages are explicit imports. For example, import `ui/widgets` to use
 `widgets.Button`; importing `ui` alone does not import every widget family.
+Browse the [component directory](/reference/components), or jump to
+[Row](/components/row), [List View](/components/list-view), or
+[Color Picker](/components/color-picker).
 
 ## What happens when the user clicks?
 
 1. The host receives platform input and passes it to the context.
 2. The context finds the node under the pointer and dispatches its event.
 3. The widget callback runs on the app's event-loop goroutine.
-4. Your callback updates Go state and/or changes nodes through typed setters.
+4. Your callback updates Go state and/or changes nodes through typed property
+   setters. Numeric `Node` values are `float64`, even for integer-mode fields.
 5. The context lays out dirty nodes, draws damaged regions, and the host
    presents them.
 

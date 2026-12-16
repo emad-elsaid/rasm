@@ -26,6 +26,9 @@ func (r *Raster) AttachSink(s Sink) {
 	r.sink = s
 	r.sinkClipValid = false
 	if s != nil {
+		if state, ok := s.(alphaSink); ok {
+			state.SetAlpha(r.alpha != 0)
+		}
 		s.Font(r.fontFamily, r.fontFlags)
 	}
 }
@@ -1185,6 +1188,11 @@ func (s *SoftwareBackend) Sink() Sink {
 		FontFunc: func(family string, flags int) {
 			if s.Target != nil {
 				s.Target.SetFont(family, flags)
+			}
+		},
+		SetAlphaFunc: func(on bool) {
+			if s.Target != nil {
+				s.Target.SetAlpha(on)
 			}
 		},
 		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {

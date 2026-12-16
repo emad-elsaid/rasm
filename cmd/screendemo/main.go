@@ -39,13 +39,13 @@ type scene struct {
 }
 
 func header(name string) *kit.Node {
-	h := screen.NewAreaheader()
-	b := controls.NewButton()
+	h := screen.NewAreaheader().BaseWidget()
+	b := controls.NewButton().BaseWidget()
 	b.Text = name
 	b.Weight = 0
-	sep := kit.NewSeparator()
+	sep := kit.NewSeparator().BaseWidget()
 	sep.Weight = 1 // a header spacer shares the spare width
-	o := controls.NewButton()
+	o := controls.NewButton().BaseWidget()
 	o.Text = "Options"
 	o.Weight = 0
 	h.Add(b)
@@ -55,7 +55,7 @@ func header(name string) *kit.Node {
 }
 
 func panel(name, category string) *kit.Node {
-	p := panelw.NewPanel()
+	p := panelw.NewPanel().BaseWidget()
 	p.Text = name
 	p.Category = category
 	return p
@@ -63,8 +63,8 @@ func panel(name, category string) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.screen = screen.NewScreen()
-	s.editor = screen.NewArea("3D Viewport")
+	s.screen = screen.NewScreen().BaseWidget()
+	s.editor = screen.NewArea("3D Viewport").BaseWidget()
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
 	}
@@ -96,7 +96,7 @@ func buildScene() *scene {
 	}
 
 	// the right area's sidebar with two categories
-	s.sidebar = screen.NewSidebar()
+	s.sidebar = screen.NewSidebar().BaseWidget()
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}

@@ -11,9 +11,9 @@ import (
 )
 
 func TestDispatchEveryKind(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	root.Add(n)
 
 	type got struct {
@@ -174,9 +174,9 @@ func TestDispatchEveryKind(t *testing.T) {
 }
 
 func TestDispatchChangeTogglePanelShape(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	root.Add(n)
 	got := false
 	core.On(n, core.Handlers{Toggle: func(v bool) { got = v }})
@@ -187,9 +187,9 @@ func TestDispatchChangeTogglePanelShape(t *testing.T) {
 }
 
 func TestDispatchCallRunsBoundFunction(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	root.Add(n)
 	core.On(n, core.Handlers{Click: func() {}})
 	calls := 0
@@ -204,7 +204,7 @@ func TestDispatchCallRunsBoundFunction(t *testing.T) {
 }
 
 func TestUnbindStopsDelivery(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := coretest.Bind(root)
 	calls := 0
 	core.On(root, core.Handlers{Click: func() { calls++ }})
@@ -219,9 +219,9 @@ func TestUnbindStopsDelivery(t *testing.T) {
 }
 
 func TestOnKeepsRefAndChainsRawHandler(t *testing.T) {
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel()
+	n := kit.NewLabel().BaseWidget()
 	root.Add(n)
 
 	host := &struct{ name string }{"host"}

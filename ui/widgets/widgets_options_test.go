@@ -42,7 +42,7 @@ func TestLeafOptionsArity(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a, b := tt.omitted(), tt.zero()
-			require.Equal(t, a.Class, b.Class)
+			require.Equal(t, a.Meta, b.Meta)
 			require.Equal(t, []any{a.Text, a.Label, a.Placeholder, a.Value, a.Defval, a.Vmin, a.Vmax, a.Step, a.Factor, a.Precision, a.Flags, a.Color}, []any{b.Text, b.Label, b.Placeholder, b.Value, b.Defval, b.Vmin, b.Vmax, b.Step, b.Factor, b.Precision, b.Flags, b.Color})
 			require.Panics(t, func() { tt.multiple() })
 		})

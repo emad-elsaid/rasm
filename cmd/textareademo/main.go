@@ -43,7 +43,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	root := kit.NewColumn()
+	root := kit.NewColumn().BaseWidget()
 	root.Padding = 14
 	ctx := kit.NewContext(root)
 
@@ -57,7 +57,7 @@ func main() {
         println(msg, i)
     }
 }`
-	ta1 := text.NewTextarea()
+	ta1 := text.NewTextarea().BaseWidget()
 	ta1.SetTextValue(code)
 	ta1.SetRows(10)
 	root.Add(ta1)
@@ -69,7 +69,7 @@ func main() {
 	root.Add(demoutil.Label("Focused area: four leading spaces selected"))
 
 	second := "first line\n    selected text\nlast line"
-	ta2 := text.NewTextarea()
+	ta2 := text.NewTextarea().BaseWidget()
 	text.TextareaSetText(ta2, second)
 	ta2.SetRows(4)
 	root.Add(ta2)

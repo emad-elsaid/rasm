@@ -17,6 +17,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func iconNames(n *kit.Node) []string {
+	names := make([]string, kit.PropStrsCount(n, "icons"))
+	for i := range names {
+		names[i], _ = kit.PropStrsAt(n, "icons", i)
+	}
+	return names
+}
+
 func TestChoiceAndMenuMapping(t *testing.T) {
 	var picked string
 	dd := Dropdown("Mode", []string{"Object", "Edit", "Sculpt"}, "Edit", DropdownOpts{
@@ -26,7 +34,7 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 	require.Equal(t, "Mode", dd.Label)
 	require.Equal(t, []string{"Object", "Edit", "Sculpt"}, dd.Items.V)
 	require.Equal(t, 1, int(dd.Value))
-	require.Equal(t, []string{"X", "Y", "Z"}, dd.ItemIconsS.V)
+	require.Equal(t, []string{"X", "Y", "Z"}, iconNames(dd))
 	require.Equal(t, 1, int(dd.Defval))
 
 	root := Column(dd)

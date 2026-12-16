@@ -36,12 +36,26 @@ export function loadRuntime(base) {
 
 // loadModule fetches and compiles one example, cached by URL.
 export function loadModule(base, name) {
-  const url = `${base}examples/${name}.wasm`
+  const url = `${base}examples/${name}.wasm${import.meta.env.PROD ? '.gz' : ''}`
   const hit = modules.get(url)
   if (hit) return hit
   const mod = fetch(url).then((res) => {
     if (!res.ok) throw new Error(`cannot load ${name}.wasm: HTTP ${res.status}`)
     return res.arrayBuffer()
+  }).then(async (bytes) => {
+    const data = new Uint8Array(bytes)
+    if (import.meta.env.PROD && data[0] === 0x1f && data[1] === 0x8b) {
+      if (typeof DecompressionStream !== 'function') {
+        throw new Error('This browser cannot decompress the production WebAssembly example.')
+      }
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+      bytes = await new Response(stream).arrayBuffer()
+    }
+    const wasm = new Uint8Array(bytes)
+    if (wasm[0] !== 0x00 || wasm[1] !== 0x61 || wasm[2] !== 0x73 || wasm[3] !== 0x6d) {
+      throw new Error(`invalid WebAssembly payload for ${name}`)
+    }
+    return bytes
   }).then((bytes) => WebAssembly.compile(bytes))
   modules.set(url, mod)
   mod.catch(() => modules.delete(url))

@@ -9,47 +9,43 @@ package controls
 import "github.com/emad-elsaid/bui-go/kit"
 
 // buttonClick is button_click.
-func buttonClick(n *kit.Node) {
-	if n.Enabled() {
-		if n.OnClick != nil {
-			n.OnClick(n)
+func (b *Button) click() {
+	if b.Enabled() {
+		if b.OnClick != nil {
+			b.OnClick(&b.Base)
 		}
-		kit.Emit(n, kit.EvClick, nil, 0, 0)
+		kit.Emit(&b.Base, kit.EvClick, nil, 0, 0)
 	}
 }
 
 // -- button ------------------------------------------------------------
 
-func buttonMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
+func buttonMeasure(rd *kit.Renderer, n *kit.Node, s string) (int, int) {
 	if iw, ih, ok := kit.NodeImageSize(n); ok { // Tk Button(image=): the image replaces the text
-		return iw + kit.Pad(), max(kit.Unit(), ih+kit.Pad()/2)
+		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
 	}
-	s := n.Label
-	if n.Class == buttonClass {
-		s = n.Text
-	}
-	w := kit.Unit()
+	w := rd.Unit()
 	if s != "" {
-		w = max(int(rd.ContentWidth(s, n.Icon, false))+2*kit.Unit(), 3*kit.Unit())
+		w = max(int(rd.ContentWidth(s, n.Icon, false))+2*rd.Unit(), 3*rd.Unit())
 	}
-	return w, kit.Unit()
+	return w, rd.Unit()
 }
 
-func buttonPress(n *kit.Node, e *kit.InputEvent) int {
-	kit.Invalidate(n) // pressed look
+func (b *Button) Press(e *kit.InputEvent) int {
+	b.Invalidate()
 	return 1
 }
 
-func buttonRelease(n *kit.Node, e *kit.InputEvent) int {
+func (b *Button) Release(e *kit.InputEvent) int {
 	if e.Inside {
-		buttonClick(n)
+		b.click()
 	}
 	return 1
 }
 
-func buttonKey(n *kit.Node, e *kit.InputEvent) int {
+func (b *Button) Key(e *kit.InputEvent) int {
 	if kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter") {
-		buttonClick(n)
+		b.click()
 		return 1
 	}
 	return 0
@@ -62,7 +58,8 @@ func drawFlatOrEmbossed(rd *kit.Renderer, n *kit.Node, w *kit.WCol, r kit.Rect, 
 	}
 }
 
-func buttonDraw(rd *kit.Renderer, n *kit.Node) {
+func (b *Button) Draw(rd *kit.Renderer) {
+	n := b.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := kit.StateOf(n)
 	if n.Pressed() {
@@ -84,14 +81,16 @@ func buttonDraw(rd *kit.Renderer, n *kit.Node) {
 
 // -- booleans ----------------------------------------------------------
 
-func boolToText(n *kit.Node) (string, bool) {
+func (b *boolWidget) ToText() (string, bool) {
+	n := b.BaseWidget()
 	if n.Value != 0 {
 		return "True", true
 	}
 	return "False", true
 }
 
-func boolFromText(n *kit.Node, s string) bool {
+func (b *boolWidget) FromText(s string) bool {
+	n := b.BaseWidget()
 	if kit.KeysymIs(s, "1") || kit.KeysymIs(s, "true") || kit.KeysymIs(s, "yes") || kit.KeysymIs(s, "on") {
 		n.SetValue(1)
 		return true
@@ -111,10 +110,11 @@ func boolToggle(n *kit.Node) {
 	}
 }
 
-func boolStep(n *kit.Node, dir int) { boolToggle(n) }
-func boolReset(n *kit.Node)         { n.SetValue(n.Defval) }
+func (b *boolWidget) StepBy(dir int) { boolToggle(b.BaseWidget()) }
+func (b *boolWidget) Reset()         { n := b.BaseWidget(); n.SetValue(n.Defval) }
 
-func boolPress(n *kit.Node, e *kit.InputEvent) int {
+func (b *boolWidget) Press(e *kit.InputEvent) int {
+	n := b.BaseWidget()
 	if n.Flags&kit.NFHTML != 0 { // browsers toggle on click (release inside)
 		kit.Invalidate(n)
 		return 1
@@ -126,7 +126,8 @@ func boolPress(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func boolRelease(n *kit.Node, e *kit.InputEvent) int {
+func (b *boolWidget) Release(e *kit.InputEvent) int {
+	n := b.BaseWidget()
 	if n.Flags&kit.NFHTML != 0 && e.Inside && n.Enabled() {
 		boolToggle(n)
 	}
@@ -134,15 +135,17 @@ func boolRelease(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func checkboxMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
-	w := kit.IRound(0.7 * float32(kit.Unit())) // the box alone
+func (b *Checkbox) Measure(rd *kit.Renderer) (int, int) {
+	n := b.BaseWidget()
+	w := kit.IRound(0.7 * float32(rd.Unit())) // the box alone
 	if n.Label != "" {
-		w = kit.Unit() + int(rd.TextWidth(n.Label, false)) + kit.Pad()
+		w = rd.Unit() + int(rd.TextWidth(n.Label, false)) + rd.Pad()
 	}
-	return w, kit.Unit()
+	return w, rd.Unit()
 }
 
-func checkboxDraw(rd *kit.Renderer, n *kit.Node) {
+func (b *Checkbox) Draw(rd *kit.Renderer) {
+	n := b.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := kit.StateOf(n)
 	if n.Value != 0 {
@@ -159,7 +162,8 @@ func checkboxDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.TextInPad(r, n.Label, tc, kit.AlignLeft, false, 0)
 }
 
-func toggleDraw(rd *kit.Renderer, n *kit.Node) {
+func (b *Toggle) Draw(rd *kit.Renderer) {
+	n := b.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := kit.StateOf(n)
 	on := n.Value != 0
@@ -194,9 +198,12 @@ func toggleDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
-func decoratorMeasure(rd *kit.Renderer, n *kit.Node) (int, int) { return kit.Unit(), kit.Unit() }
+func (b *Decorator) Measure(rd *kit.Renderer) (int, int) {
+	return rd.Unit(), rd.Unit()
+}
 
-func decoratorDraw(rd *kit.Renderer, n *kit.Node) {
+func (b *Decorator) Draw(rd *kit.Renderer) {
+	n := b.BaseWidget()
 	name := "DECORATE"
 	if n.Value != 0 {
 		name = "DECORATE_KEYFRAME"
@@ -224,41 +231,26 @@ func boolInt(b bool) int {
 	return 0
 }
 
-func decoratorContextItems(n *kit.Node) []kit.MenuItem { return nil }
+func (*Decorator) ContextItems() []kit.MenuItem { return nil }
 
-var buttonClass *kit.Class
+type Button struct{ kit.Base }
+type boolWidget struct{ kit.Base }
+type Checkbox struct{ boolWidget }
+type Toggle struct{ boolWidget }
+type Decorator struct{ boolWidget }
 
-func init() {
-	buttonClass = &kit.Class{
-		Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive,
-		Measure: buttonMeasure, Draw: buttonDraw,
-		Press: buttonPress, Release: buttonRelease, Key: buttonKey,
-	}
+func (*Button) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive}
 }
-
-var boolClass = kit.Class{
-	Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle,
-	Press: boolPress, Release: boolRelease, ToText: boolToText, FromText: boolFromText,
-	Step: boolStep, Reset: boolReset, Activate: boolToggle,
+func (*Checkbox) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "checkbox", A11yRole: kit.RoleCheckbox, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
 }
-
-var checkboxClass = func() *kit.Class {
-	c := boolClass
-	c.Name, c.A11yRole = "checkbox", kit.RoleCheckbox
-	c.Measure, c.Draw = checkboxMeasure, checkboxDraw
-	return &c
-}()
-
-var toggleClass = func() *kit.Class {
-	c := boolClass
-	c.Name, c.A11yRole = "toggle", kit.RoleButton
-	c.Measure, c.Draw = buttonMeasure, toggleDraw
-	return &c
-}()
-
-var decoratorClass = func() *kit.Class {
-	c := boolClass
-	c.Name, c.A11yRole = "decorator", kit.RoleButton
-	c.Measure, c.Draw, c.ContextItems = decoratorMeasure, decoratorDraw, decoratorContextItems
-	return &c
-}()
+func (*Toggle) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "toggle", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
+}
+func (*Decorator) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "decorator", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
+}
+func (b *Button) Measure(rd *kit.Renderer) (int, int) { return buttonMeasure(rd, &b.Base, b.Text) }
+func (b *Toggle) Measure(rd *kit.Renderer) (int, int) { return buttonMeasure(rd, &b.Base, b.Label) }
+func (b *boolWidget) Activate()                       { boolToggle(b.BaseWidget()) }

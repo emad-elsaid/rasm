@@ -28,12 +28,12 @@ type FullWindowPopup interface{ FullWindow() }
 
 // IsFullWindowPopup reports whether n is a popup that fills the window.
 func IsFullWindowPopup(n *Node) bool {
-	_, ok := n.Ext.(FullWindowPopup)
+	_, ok := n.Widget.(FullWindowPopup)
 	return ok
 }
 
 func PopupPlaceOf(n *Node) *PopupPlacement {
-	if p, ok := n.Ext.(Placed); ok {
+	if p, ok := n.Widget.(Placed); ok {
 		return p.Placement()
 	}
 	return nil

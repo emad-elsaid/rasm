@@ -37,46 +37,46 @@ const (
 // buildScene is the kit demo tree: panels, tabs, scroll, leaf widgets,
 // number/slider/text/dropdown/swatch and a scrollbar.
 func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit.Node) {
-	root = kit.NewColumn()
+	root = kit.NewColumn().BaseWidget()
 	kit.SetAnimations(false)
 
-	p1 = panel.NewPanel()
+	p1 = panel.NewPanel().BaseWidget()
 	p1.Text = "First Panel"
 	body := p1.Body
 	body.Add(demoutil.Label("A label in the first panel"))
 
-	tabs = panel.NewTabs()
+	tabs = panel.NewTabs().BaseWidget()
 	tabs.Items.V = []string{"Tab A", "Tab B"}
-	pageA := kit.NewColumn()
+	pageA := kit.NewColumn().BaseWidget()
 	pageA.Add(demoutil.Label("page A content"))
-	pageB := kit.NewColumn()
+	pageB := kit.NewColumn().BaseWidget()
 	pageB.Add(demoutil.Label("page B content"))
 	tabs.Add(pageA)
 	tabs.Add(pageB)
 	body.Add(tabs)
 
-	sc = kit.NewScroll()
+	sc = kit.NewScroll().BaseWidget()
 	sc.Rows = 3
-	tall := kit.NewColumn()
+	tall := kit.NewColumn().BaseWidget()
 	for i := 0; i < 6; i++ {
 		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
 	}
 	sc.Add(tall)
 	body.Add(sc)
 
-	leafRow := kit.NewRow()
-	btn = controls.NewButton()
+	leafRow := kit.NewRow().BaseWidget()
+	btn = controls.NewButton().BaseWidget()
 	btn.Text = "Button"
 	btn.Weight = 0
-	cb = controls.NewCheckbox()
+	cb = controls.NewCheckbox().BaseWidget()
 	cb.Label = "Check"
 	cb.Value = 1
 	cb.Weight = 0
-	tg = controls.NewToggle()
+	tg = controls.NewToggle().BaseWidget()
 	tg.Label = "Toggle"
 	tg.Value = 1
 	tg.Weight = 0
-	dec := controls.NewDecorator()
+	dec := controls.NewDecorator().BaseWidget()
 	dec.Value = 1
 	dec.Weight = 0
 	leafRow.Add(btn)
@@ -85,29 +85,29 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	leafRow.Add(dec)
 	body.Add(leafRow)
 
-	pr = meter.NewProgress()
+	pr = meter.NewProgress().BaseWidget()
 	pr.Factor = 0.6
 	pr.Text = "60%"
 	body.Add(pr)
 
-	valueRow := kit.NewRow()
-	num = number.NewNumber()
+	valueRow := kit.NewRow().BaseWidget()
+	num = number.NewNumber().BaseWidget()
 	num.SetMin(0)
 	num.SetMax(100)
 	num.Value = 42
 	num.Weight = 0
-	sl = number.NewSlider()
+	sl = number.NewSlider().BaseWidget()
 	sl.SetMin(0)
 	sl.SetMax(1)
 	sl.Value = 0.4
 	sl.Weight = 0
-	tx = text.NewText()
+	tx = text.NewText().BaseWidget()
 	tx.Text = "Type here"
 	tx.Weight = 0
-	dd = menus.NewDropdown()
+	dd = menus.NewDropdown().BaseWidget()
 	dd.Items.V = []string{"Choice"}
 	dd.Weight = 0
-	sw = colorpicker.NewSwatch()
+	sw = colorpicker.NewSwatch().BaseWidget()
 	sw.Label = "Color"
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 	sw.Weight = 0
@@ -116,22 +116,22 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 	valueRow.Add(tx)
 	valueRow.Add(dd)
 	body.Add(valueRow)
-	swRow := kit.NewRow()
+	swRow := kit.NewRow().BaseWidget()
 	swRow.Add(sw)
 	body.Add(swRow)
 	root.Add(p1)
 
-	p2 := panel.NewPanel()
+	p2 := panel.NewPanel().BaseWidget()
 	p2.Text = "Collapsed"
 	p2.Flags |= kit.NFCollapsed
 	p2.Body.Add(demoutil.Label("hidden body"))
 	root.Add(p2)
 
-	sb := kit.NewScrollbar()
+	sb := kit.NewScrollbar().BaseWidget()
 	sb.HeightUnits = 6
 	sb.Weight = 0
 	sb.Value, sb.Factor = 0.25, 0.5
-	row := kit.NewRow()
+	row := kit.NewRow().BaseWidget()
 	row.Add(sb)
 	root.Add(row)
 	return
@@ -310,7 +310,7 @@ func main() {
 	}
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
-	empty := kit.NewColumn()
+	empty := kit.NewColumn().BaseWidget()
 	empty.Flags |= kit.NFOpaque
 	win, err := host.NewWindow("BUI GPU stream demo", kit.NewContext(empty), W, H)
 	if err != nil {
