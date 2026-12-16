@@ -24,8 +24,9 @@ nothing. Playback controls do not produce decoded frames.
 
 ### Poster and player state
 
-This native example demonstrates the failed-load state and poster;
-it does not claim video playback.
+Both examples embed `poster.png` with Go's `embed.FS` and call
+`kit.SetImageReader(assets.ReadFile)` before creating the widget.
+The poster stays visible when you press Play because this build has no decoder.
 
 ::: example video
 :::

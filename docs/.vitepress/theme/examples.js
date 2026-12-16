@@ -71,9 +71,10 @@ export function mountExample(canvas, name, base, onError) {
       return serialize(async () => {
         globalThis.__bui_canvas = canvas
         try {
+          const { width, height } = canvas
           if (name === 'file-browser') await runFileBrowser(go, instance, onError)
           else go.run(instance).catch(onError)
-          await claimed(canvas)
+          await claimed(canvas, width, height)
         } finally {
           if (globalThis.__bui_canvas === canvas) delete globalThis.__bui_canvas
         }
@@ -102,9 +103,7 @@ async function runFileBrowser(go, instance, onError) {
 }
 
 // claimed waits for the host to resize the canvas: startup read the global.
-function claimed(canvas) {
-  const w = canvas.width
-  const h = canvas.height
+function claimed(canvas, w, h) {
   return new Promise((resolve) => {
     let frames = 0
     const tick = () => {

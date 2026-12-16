@@ -3,26 +3,34 @@
 package main
 
 import (
+	"embed"
 	"fmt"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
 	uimmedia "github.com/emad-elsaid/bui-go/ui/media"
 	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
+//go:embed poster.png
+var assets embed.FS
+
 func main() {
+	kit.SetImageReader(assets.ReadFile)
 	if example.Alternate() {
 		alternate()
 		return
 	}
 	// #region video
 	video := uimmedia.Video(
-		"docs/examples/video/sample.mp4",
+		"sample.mp4",
 		uimmedia.VideoOpts{
+			Opts:     ui.Opts{Fill: true},
 			Autoplay: new(false),
 			Controls: true,
 			Muted:    true,
-			Poster:   "docs/examples/video/poster.png",
+			Poster:   "poster.png",
 			Fit:      "contain",
 			OnState: func(state int) {
 				fmt.Println("video state", state)
@@ -31,23 +39,23 @@ func main() {
 	)
 	uimmedia.VideoPlay(video)
 	status := uiwidgets.Label(
-		fmt.Sprintf("Player state: %d", uimmedia.VideoState(video)),
+		fmt.Sprintf("Player state: %d (no video decoder)", uimmedia.VideoState(video)),
 		uiwidgets.LabelOpts{},
 	)
-	view := ui.Column(video, status)
 	// #endregion video
-	example.Show("Video API (native)", 640, 400, view)
+	example.Show("Video poster", 640, 400, video, status)
 }
 
 func alternate() {
 	// #region video-alternate
 	video := uimmedia.Video(
-		"docs/examples/video/sample.mp4",
+		"sample.mp4",
 		uimmedia.VideoOpts{
+			Opts:     ui.Opts{Fill: true},
 			Autoplay: new(false),
 			Controls: false,
 			Muted:    true,
-			Poster:   "docs/examples/video/poster.png",
+			Poster:   "poster.png",
 			Fit:      "cover",
 			OnState: func(state int) {
 				fmt.Println("alternate video state", state)
@@ -55,10 +63,9 @@ func alternate() {
 		},
 	)
 	status := uiwidgets.Label(
-		fmt.Sprintf("Player state: %d", uimmedia.VideoState(video)),
+		fmt.Sprintf("Player state: %d (no video decoder)", uimmedia.VideoState(video)),
 		uiwidgets.LabelOpts{},
 	)
-	view := ui.Column(video, status)
 	// #endregion video-alternate
-	example.Show("Video alternate API (native)", 640, 400, view)
+	example.Show("Video alternate poster", 640, 400, video, status)
 }

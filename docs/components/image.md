@@ -13,6 +13,10 @@ Animated sources play unless `Frame` selects a still frame.
 
 ## Examples
 
+Both examples embed `sample.png` with Go's `embed.FS` and call
+`kit.SetImageReader(assets.ReadFile)` before creating the widget.
+This lets the browser read the image without a local filesystem.
+
 ### Contain
 
 The checked-in image is shown whole, preserving its aspect ratio.

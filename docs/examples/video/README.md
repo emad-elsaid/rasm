@@ -1,3 +1,3 @@
 # Native video example setup
 
-Run `go run ./docs/examples/video` from the repository root. Put a local MP4 at `docs/examples/video/sample.mp4` and a PNG poster at `docs/examples/video/poster.png` to point the API at local sources. This build has no decoder, including on native hosts, so playback enters `kit.VideoError`; the example demonstrates the API state and poster fallback rather than playback.
+Run `go run ./docs/examples/video` from the repository root. The example embeds `poster.png` and uses `sample.mp4` as a placeholder. No local MP4 is needed. Both browser and native builds lack a video decoder, so the player reports `kit.VideoError` and displays the poster.
