@@ -77,7 +77,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf/imbuf*.go`, `gpu/imbuf/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/media/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
-| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/widgets/media/video.go` | **done** (API/state machine; no decoder, reports unsupported; "video" class is a plugin) |
+| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/play.go`, `kit/widgets/media/video.go` | **done** (silent H.264 MP4 via govid; synchronous decode with one frame ahead, in-memory source; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
@@ -153,7 +153,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `ui/nodes` | **done** (graph nodes and node editor) |
 | n/a (Go addition) | `ui/menus` | **done** (menu items, bars, popups) |
 | n/a (Go addition) | `ui/screen` | **done** (screens, areas, regions) |
-| n/a (Go addition) | `ui/media` | **done** (image and video widgets) |
+| n/a (Go addition) | `ui/media` | **done** (per-widget `fs.FS` for images, videos and posters; custom image cache keys include a content digest) |
 | n/a (Go addition) | `ui/templates` | **done** (ID selector and path field) |
 | n/a (Go addition) | `ui/popover` | **done** (popover and color picker) |
 | n/a (Go addition) | `gpu/backend.go`, `kit/surface.go` | **done** (renderer/surface seams) |
@@ -230,7 +230,7 @@ Historical entries 93 and 96 refer to removed `kit.NewWindow`, `kit.FileDialog` 
 - **85** (superseded by 85b) `Class` is a `Behaviour` plus cached capability interfaces instead of a 42-field function-pointer struct. Each class is a stateless value type; `NewClass` caches its `Measurer`/`Drawer`/`Presser`/… assertions once, so "this class does not implement the hook" stays a `CanX()` test. `Funcs`/`NewClassFromFuncs` remains as the dynamic adapter for tests and bindings. `Behaviour.ClassName()` (not `Name()`) avoids colliding with the class name field.
 - **84** Properties are typed: `kit/props.go` and each plugin's `props.go` expose `SetText`, `SetWeight`, `SetValueInitial`, `RampSetActive`, `RegionSetSize`, `FBSetDir`, `MeterSetBounds` and typed getters (`TextValue`, `GraphNodePos`, `FBResultAt`, …). The exported string-keyed `SetNum`/`GetNum`/`SetStr`/`GetStr`/`SetColor`/`GetColor`/`SetStrs`/`StrsCount`/`StrsAt` are deleted. The dispatcher stays internal (`setPropNum`) and the class `Set*/Get*` hooks stay for genuinely per-class keys; only kit's own tests call them.
 - **79** Events are typed: `Node.On` and `Context.On` receive a `kit.Event` (`ChangeEvent`, `ToggleEvent`, `KeyEvent`, `PointerEvent`, …). The `Host.Emit(node, kind, ref any, a, b)` bus and its overloaded payload are gone; `Context.Deliver(n, e)` hands one over, `Context.Tap` sees all, and `kit.NewEvent(n, kind, ref, a, b)` keeps the C tuple available to ports. `ui.Bind` now only installs the context-level dispatcher for menu items and hotkeys; component callbacks ride their node. The raw input struct `Event` is renamed `InputEvent`.
-- **104** Explicit runtime composition, breaking API. `kit/host` exposes `NewWindow`/`Supported` directly; the global window factory and blank-import registration are gone. `kit/ctx.go` owns `Context.Picker`, `Context.ContextMenuOpener` and `Context.ColorPickerOpener`; `ui.Bind` and `ui/app` install the defaults, and raw contexts set them explicitly. `ui/app` owns the app lifecycle (`New`, `NewWith`), while `ui/core` holds components only. The ordered JSON parser moved to `internal/orderedjson`; theme color and alias parsing moved to `kit/theme`. Basic controls take zero or one trailing options value; structural containers take children with a `With` variant. Some advanced constructors still require options. `filebrowser.FileDialog` takes the window constructor instead of reading one from `kit`. `a11y.Install()` atomically publishes kernel hooks; `ui/app` calls it for apps.
+- **104** Explicit runtime composition, breaking API. `kit/host` exposes `NewWindow`/`Supported` directly; the global window factory and blank-import registration are gone. `Context.Picker` and `Context.ContextMenuOpener` are window services. `Swatch.ColorPickerOpener` overrides the built-in picker per swatch. `Number` owns multi-drag selection for numbers and sliders. `ui/app` owns the app lifecycle (`New`, `NewWith`), while `ui/core` holds components only. The ordered JSON parser moved to `internal/orderedjson`; theme color and alias parsing moved to `kit/theme`. Basic controls take zero or one trailing options value; structural containers take children with a `With` variant. Some advanced constructors still require options. `filebrowser.FileDialog` takes the window constructor instead of reading one from `kit`. `a11y.Install()` atomically publishes kernel hooks; `ui/app` calls it for apps.
 
 
 
@@ -257,7 +257,7 @@ Historical entries 93 and 96 refer to removed `kit.NewWindow`, `kit.FileDialog` 
 **D. Host/platform boundary** — the headless kit exposes a seam.
 
 - **53** GPU presenters are delivered (WebGL 98, native GL 100, Vulkan 101); mesh textures and the per-glyph text atlas are in. The remaining GPU-side pieces are effects/passes and the `gpu_null` recording API.
-- **54** No codecs/audio devices; media APIs are state machines.
+- **54** Video supports silent H.264 MP4; sound has no audio device.
 - **55** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
 - **56** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
 - **97** Browser host (`kit/host/wasm`): canvas `ImageData` present, rAF frames, DOM input; no pointer warp, IME overlay, taskbar progress or window id. Details: `docs/guide/presenter-notes.md`.
@@ -282,7 +282,7 @@ Historical entries 93 and 96 refer to removed `kit.NewWindow`, `kit.FileDialog` 
 **G. Unimplemented features** — real gaps; constraint in parentheses.
 
 - **60** XKB key types undecoded (xgb has no XKB decoder); levels inferred, names/UTF-8 approximated.
-- Also missing inside other entries: a11y adapter (20), Windows paths (18), EXR/AVIF/JXL/HEIC + video (44,51), color glyphs/variable axes (38), canvas effects/passes (40), canvas source images (40), GPU effects (53).
+- Also missing inside other entries: a11y adapter (20), Windows paths (18), EXR/AVIF/JXL/HEIC + video beyond H.264 MP4 (44,51), color glyphs/variable axes (38), canvas effects/passes (40), canvas source images (40), GPU effects (53).
 
 **H. Port notes** — no behavior difference.
 

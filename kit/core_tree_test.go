@@ -60,12 +60,6 @@ func TestContextForgetAndFreeClearAnim(t *testing.T) {
 	require.Equal(t, []*Node{c, b}, ctx.Anim)
 	require.Nil(t, backing[2], "vacated Anim slot must be cleared")
 
-	ctx.Multi = []*Node{b, c}
-	multi := ctx.Multi[:2:2]
-	ctx.forget(b)
-	require.Nil(t, multi[0])
-	require.Nil(t, multi[1])
-
 	ctx.Anim = []*Node{b, c}
 	ctx.AnimStart = []float64{1, 2}
 	ctx.AnimFrom = []float32{1, 2}

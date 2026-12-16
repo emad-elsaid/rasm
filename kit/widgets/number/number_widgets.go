@@ -272,16 +272,9 @@ func numberPress(n *kit.Node, e *kit.InputEvent) int {
 // Cancel is number_cancel.
 func (w *Number) Cancel() {
 	n := w.BaseWidget()
-	ctx := n.Ctx()
 	// html_range_cancel port deferred: NFHTML uses this path too
-	if n.DragMode >= 2 && ctx != nil {
-		for i, m := range ctx.Multi {
-			m.SetValue(ctx.MultiStart[i])
-			m.Flags &^= kit.NFSelected
-			kit.Invalidate(m)
-		}
-		ctx.Multi = ctx.Multi[:0]
-		ctx.MultiStart = ctx.MultiStart[:0]
+	if n.DragMode >= 2 {
+		w.endMulti(true)
 	} else if n.DragMode >= 0 {
 		n.SetValue(numberState(n).DragOrig)
 		for i := range n.Linked {
@@ -293,40 +286,74 @@ func (w *Number) Cancel() {
 	n.DragMode = -1 // ignore the rest of this drag
 }
 
+const maxMulti = 32
+
+type dragField struct {
+	node  *kit.Node
+	start float64
+}
+
+func (w *Number) endMulti(restore bool) {
+	if restore {
+		for i := 0; i < len(w.multi); i++ {
+			field := w.multi[i]
+			field.node.SetValue(field.start)
+		}
+	}
+	for _, field := range w.multi {
+		field.node.Flags &^= kit.NFSelected
+		field.node.Invalidate()
+	}
+	w.multi = nil
+}
+
+func (w *Number) ForgetDrag(subtree *kit.Node) {
+	for _, field := range w.multi {
+		if field.node.IsWithin(subtree) {
+			w.endMulti(false)
+			w.DragMode = -1
+			return
+		}
+	}
+}
+
 // multiDrag is multi_drag: collect number fields, then edit them all.
 func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
 	}
+	w := numberState(n)
 	// DRAG_MULTINUM_THRESHOLD_DRAG_X: UI_UNIT_Y / 4
 	threshold := max(3, int(0.25*float32(kit.RendererOf(n).Unit())))
 	if n.DragMode == 2 { // collecting
 		under := ctx.HitAt(n.X+n.W/2, e.Y)
 		if under != nil && under != n && isNumber(under) && under.Enabled() &&
-			under.Flags&kit.NFSelected == 0 && len(ctx.Multi) < kit.MaxMulti {
+			under.Flags&kit.NFSelected == 0 && len(w.multi) < maxMulti {
 			under.Flags |= kit.NFSelected
-			ctx.MultiStart = append(ctx.MultiStart, under.Value)
-			ctx.Multi = append(ctx.Multi, under)
+			w.multi = append(w.multi, dragField{under, under.Value})
 			kit.Invalidate(under)
 		}
-		if kit.AbsInt(e.X-ctx.MultiX0) > threshold && len(ctx.Multi) > 1 {
+		if kit.AbsInt(e.X-w.multiX0) > threshold && len(w.multi) > 1 {
 			n.DragMode = 3 // now edit them all
-			ctx.MultiX0 = e.X
+			w.multiX0 = e.X
 		}
 		return 1
 	}
-	// editing: each field moves by its own amount for the same motion
-	for i, m := range ctx.Multi {
-		numberState(m).DragStart = ctx.MultiStart[i]
-		numberState(m).DragX0 = float64(ctx.MultiX0)
+	// SetValue callbacks can detach a field and end the drag.
+	for i := 0; i < len(w.multi); i++ {
+		field := w.multi[i]
+		m := field.node
+		state := numberState(m)
+		state.DragStart = field.start
+		state.DragX0 = float64(w.multiX0)
 		span := m.Vmax - m.Vmin
 		if span != 0 {
-			numberState(m).DragF0 = float32((ctx.MultiStart[i] - m.Vmin) / span)
+			state.DragF0 = float32((field.start - m.Vmin) / span)
 		} else {
-			numberState(m).DragF0 = 0
+			state.DragF0 = 0
 		}
-		numberState(m).DragMods = e.Mods
+		state.DragMods = e.Mods
 		if isSlider(m) {
 			m.SetValue(sliderDragValue(m, float64(e.X), e.Mods))
 		} else {
@@ -373,9 +400,9 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 		if ctx != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
 			n.DragMode = 2
 			n.Flags |= kit.NFSelected
-			ctx.Multi = append(ctx.Multi[:0], n)
-			ctx.MultiStart = append(ctx.MultiStart[:0], numberState(n).DragStart)
-			ctx.MultiX0 = e.X
+			w := numberState(n)
+			w.multi = []dragField{{n, w.DragStart}}
+			w.multiX0 = e.X
 			kit.Invalidate(n)
 			return 1
 		}
@@ -403,13 +430,8 @@ func arrowW(n *kit.Node) int { return min(n.W/3, int(float32(n.H)*0.7)) }
 func numberRelease(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_release/html_range_release port deferred: NFHTML uses this path too
 	ctx := n.Ctx()
-	if ctx != nil && n.DragMode >= 2 {
-		for _, m := range ctx.Multi {
-			m.Flags &^= kit.NFSelected
-			kit.Invalidate(m)
-		}
-		ctx.Multi = ctx.Multi[:0]
-		ctx.MultiStart = ctx.MultiStart[:0]
+	if n.DragMode >= 2 {
+		numberState(n).endMulti(false)
 	}
 	mode := n.DragMode
 	n.DragMode = 0
@@ -575,6 +597,8 @@ func (w *Number) GetStr(key string) (string, bool) {
 
 type Number struct {
 	kit.Base
+	multi               []dragField
+	multiX0             int
 	DragX0              float64
 	DragF0              float32
 	DragStart, DragOrig float64

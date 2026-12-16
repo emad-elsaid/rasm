@@ -9,20 +9,25 @@ import (
 	"image/color/palette"
 	"image/gif"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
+
+	"github.com/emad-elsaid/bui-go/internal/videoclip"
 )
 
 type mediaAssets struct {
+	fs       fs.FS
 	gradient string
 	checker  string
 	anim     string
+	video    string
 }
 
 // ready reports whether every asset was generated.
 func (a mediaAssets) ready() bool {
-	return a.gradient != "" && a.checker != "" && a.anim != ""
+	return a.gradient != "" && a.checker != "" && a.anim != "" && a.video != ""
 }
 
 var gifWriter = writeGIF
@@ -42,6 +47,7 @@ func makeAssets(dir string) (mediaAssets, error) {
 		gradient: filepath.Join(own, "gradient.png"),
 		checker:  filepath.Join(own, "checker.png"),
 		anim:     filepath.Join(own, "pulse.gif"),
+		video:    filepath.Join(own, "sample.mp4"),
 	}
 	fail := func(err error) (mediaAssets, error) {
 		_ = os.RemoveAll(own)
@@ -55,6 +61,13 @@ func makeAssets(dir string) (mediaAssets, error) {
 		return fail(err)
 	}
 	if err := gifWriter(a.anim); err != nil {
+		return fail(err)
+	}
+	clip, err := videoclip.Files.ReadFile("sample.mp4")
+	if err != nil {
+		return fail(err)
+	}
+	if err := os.WriteFile(a.video, clip, 0o600); err != nil {
 		return fail(err)
 	}
 	return a, nil

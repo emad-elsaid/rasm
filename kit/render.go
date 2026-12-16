@@ -50,7 +50,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	r, w, h := frame.raster, frame.width, frame.height
 	ctx.adoptTheme()
 	frame.renderer.Theme = ctx.ThemeSnapshot()
-	ImageTick() // the C polls/tick images before the frame; waiters are damaged
+	imageTick(ctx)
 	if !anim.AnimHostClock() {
 		anim.AnimTick(NowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
@@ -136,6 +136,7 @@ func rectUnion(a, b Rect) Rect {
 // drawRegion is draw_region: the background, the root under the header
 // clip, the header, the region scrollbar, the popups.
 func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
+	imagePassBegin(ctx, rect)
 	w, h := frame.width, frame.height
 	rd := frame.renderer
 	rd.ClipReset(w, h)

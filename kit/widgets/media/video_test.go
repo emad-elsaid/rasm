@@ -1,77 +1,130 @@
-// Tests for the video node widget and its transport controls.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 package media
 
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/internal/videoclip"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
-func mustMeasureW(t *testing.T, n *kit.Node) int {
-	t.Helper()
-	w, _ := n.Widget.(kit.Measurer).Measure(testRD)
-	return w
-}
-
 func TestVideoNode(t *testing.T) {
-	n := NewVideo().BaseWidget()
-	require.NotNil(t, n)
-	require.Equal(t, kit.RoleVideo, n.Meta.A11yRole)
+	widget := NewVideo()
+	node := widget.BaseWidget()
+	player := kit.NewVideo("movie.mp4")
+	node.SetVideo(player, kit.FitContain)
 
-	v := kit.NewVideo("movie.mp4")
-	kit.SetNodeVideo(n, v, kit.FitContain)
-	require.Equal(t, kit.FitContain, n.ImageFit)
-	require.Same(t, v, kit.NodeVideo(n))
-	_, _, ok := kit.NodeImageSize(n)
-	require.False(t, ok, "no frame or poster pixels exist")
+	require.Equal(t, kit.RoleVideo, node.Meta.A11yRole)
+	require.Same(t, player, node.Video())
+	require.Equal(t, kit.FitContain, node.ImageFit)
 
-	require.Equal(t, kit.IRound(300*testRD.Px()), mustMeasureW(t, n))
-	kit.SetNodeVideo(n, nil, 0)
-	require.Nil(t, n.Image)
+	width, height := widget.Measure(testRD)
+	require.Equal(t, kit.IRound(300*testRD.Px()), width)
+	require.Equal(t, kit.IRound(150*testRD.Px()), height)
+
+	node.SetVideo(nil, 0)
+	require.Nil(t, node.Video())
 }
 
-func TestVideoNodeControls(t *testing.T) {
-	r := drawRig(220, 120)
-	n := NewVideo().BaseWidget()
-	n.X, n.Y, n.W, n.H = 0, 0, 220, 120
-	v := kit.NewVideo("movie.mp4")
-	kit.VideoSetControls(v, true)
-	kit.SetNodeVideo(n, v, kit.FitContain)
-	n.Widget.(kit.Drawer).Draw(testRD)
-	ink := 0
-	for y := 0; y < 120; y++ {
-		for x := 0; x < 220; x++ {
-			if pixel(r, x, y)&0x00FFFFFF != 0 {
-				ink++
-			}
-		}
-	}
-	require.Greater(t, ink, 0, "the controls draw over the empty frame")
+func TestVideoPosterOnLoadError(t *testing.T) {
+	player := kit.NewVideo("missing.mp4")
+	player.SetPoster(writeCachePNG(t, 8, 6))
+	widget := NewVideo()
+	widget.BaseWidget().SetVideo(player, kit.FitFill)
 
-	rb, _, _, ok := videoControlsRects(n)
-	require.True(t, ok)
-	require.Equal(t, 1, videoPress(n, &kit.InputEvent{X: rb.Xmin + rb.W()/2, Y: rb.Ymin + rb.H()/2}))
-	require.Equal(t, kit.VideoError, kit.VideoState(v))
-	require.Equal(t, 1, videoKey(n, &kit.InputEvent{Keysym: "space"}))
-	require.Zero(t, videoKey(n, &kit.InputEvent{Keysym: "return"}))
+	width, height := widget.Measure(testRD)
+	require.Equal(t, 8, width)
+	require.Equal(t, 6, height)
+
+	raster := drawRig(20, 16)
+	widget.W, widget.H = 20, 16
+	widget.Draw(testRD)
+	require.Equal(t, kit.VideoError, player.State())
+	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
 }
 
-func TestVideoPosterFallback(t *testing.T) {
-	path := writeCachePNG(t, 8, 6)
-	v := kit.NewVideo("movie.mp4")
-	kit.VideoSetPoster(v, path)
-	n := NewVideo().BaseWidget()
-	kit.SetNodeVideo(n, v, kit.FitFill)
+func TestVideoControlsWithoutAFrame(t *testing.T) {
+	player := kit.NewVideo("missing.mp4")
+	player.SetControls(true)
+	widget := NewVideo()
+	widget.BaseWidget().SetVideo(player, kit.FitContain)
 
-	w, h, ok := kit.NodeImageSize(n)
-	require.True(t, ok, "the poster is a still: the size comes from it")
-	require.Equal(t, 8, w)
-	require.Equal(t, 6, h)
+	raster := drawRig(220, 120)
+	widget.W, widget.H = 220, 120
+	widget.Draw(testRD)
 
-	r := drawRig(20, 16)
-	n.X, n.Y, n.W, n.H = 0, 0, 20, 16
-	n.Widget.(kit.Drawer).Draw(testRD)
-	require.NotZero(t, pixel(r, 10, 8)&0x00FFFFFF, "the poster draws where the frame would")
+	button, _, _, visible := videoControlsRects(widget.BaseWidget())
+	require.True(t, visible)
+	require.NotZero(t, pixel(raster, button.Xmin+button.W()/2, button.Ymin+button.H()/2)&0xffffff)
+}
+
+func playingVideo(t *testing.T) (*Video, *kit.Video) {
+	t.Helper()
+	player := kit.NewVideoFS(videoclip.Files, "sample.mp4")
+	player.SetControls(true)
+	require.NoError(t, player.Err())
+
+	widget := NewVideo()
+	widget.BaseWidget().SetVideo(player, kit.FitFill)
+	ctx := kit.NewContext(widget)
+	t.Cleanup(ctx.Free)
+	ctx.Render(gpu.NewRaster(240, 120), 240, 120, true)
+	return widget, player
+}
+
+func TestVideoPlayButton(t *testing.T) {
+	widget, player := playingVideo(t)
+	button, _, _, visible := videoControlsRects(widget.BaseWidget())
+	require.True(t, visible)
+
+	click := &kit.InputEvent{X: button.Xmin + button.W()/2, Y: button.Ymin + button.H()/2}
+	widget.Press(click)
+	require.Equal(t, kit.VideoPaused, player.State())
+	widget.Press(click)
+	require.Equal(t, kit.VideoPlaying, player.State())
+}
+
+func TestVideoSpaceTogglesPlayback(t *testing.T) {
+	widget, player := playingVideo(t)
+	space := &kit.InputEvent{Keysym: "space"}
+
+	require.Equal(t, 1, widget.Key(space))
+	require.Equal(t, kit.VideoPaused, player.State())
+	require.Equal(t, 1, widget.Key(space))
+	require.Equal(t, kit.VideoPlaying, player.State())
+	require.Zero(t, widget.Key(&kit.InputEvent{Keysym: "return"}))
+}
+
+func TestVideoScrubPausesUntilRelease(t *testing.T) {
+	widget, player := playingVideo(t)
+	_, timeline, _, visible := videoControlsRects(widget.BaseWidget())
+	require.True(t, visible)
+
+	cursor := &kit.InputEvent{X: timeline.Xmin, Y: timeline.Ymin + timeline.H()/2}
+	widget.Press(cursor)
+	require.Equal(t, kit.VideoPaused, player.State())
+
+	cursor.X += timeline.W() / 2
+	widget.Drag(cursor)
+	require.InDelta(t, player.Duration()/2, player.Time(), 0.1)
+
+	widget.Release(cursor)
+	require.Equal(t, kit.VideoPlaying, player.State())
+}
+
+func TestVideoSeekRedrawsPausedFrame(t *testing.T) {
+	widget, player := playingVideo(t)
+	ctx := widget.Ctx()
+	player.Pause()
+	ctx.Render(ctx.Raster, widget.W, widget.H, false)
+	firstFrame := pixel(ctx.Raster, 100, 30)
+
+	player.Seek(player.Duration() / 2)
+	require.True(t, ctx.NeedsRender())
+	ctx.Render(ctx.Raster, widget.W, widget.H, false)
+	require.NotEqual(t, firstFrame, pixel(ctx.Raster, 100, 30))
 }

@@ -100,14 +100,14 @@ func buildScene() *scene {
 		radioRow.Add(r)
 		s.radios = append(s.radios, r)
 	}
-	kit.SetGeomManager(radioRow, kit.GeomPack)
+	radioRow.SetGeomManager(kit.GeomPack)
 	kit.GeomSet(radioRow, "side", 0)
 	kit.GeomSet(radioRow, "anchor", float64(kit.AnchorW))
 	kit.GeomSet(radioRow, "pady1", 4)
 	s.frame.Add(radioRow)
 
 	s.canvas = kit.NewCanvas().BaseWidget()
-	kit.SetGeomManager(s.canvas, kit.GeomPack)
+	s.canvas.SetGeomManager(kit.GeomPack)
 	kit.GeomSet(s.canvas, "side", 0)
 	kit.GeomSet(s.canvas, "expand", 1)
 	kit.GeomSet(s.canvas, "fill", 3)

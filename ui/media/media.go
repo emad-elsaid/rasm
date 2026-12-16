@@ -1,11 +1,10 @@
-// Image and Video: the upstream image and video components over
-// kit's image cache (image.go) and API-only video player (media.go).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package media
 
 import (
+	"io/fs"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/media"
 	"github.com/emad-elsaid/bui-go/ui/core"
@@ -39,6 +38,7 @@ func fitName(index int) string {
 // ImageOpts is Image.
 type ImageOpts struct {
 	core.Opts
+	FS    fs.FS
 	Fit   string // fill, contain (default), cover, none, scale-down
 	Frame *int   // nil plays animations; n holds frame n
 }
@@ -48,15 +48,15 @@ type ImageOpts struct {
 func Image(src string, o ImageOpts) *kit.Node {
 	n := media.NewImage().BaseWidget()
 	o.Apply(n)
-	kit.SetNodeImageSource(n, src, fitIndex(o.Fit))
+	n.SetImageSourceFS(o.FS, src, fitIndex(o.Fit))
 	SetImageFrame(n, o.Frame)
 	return n
 }
 
-// SetImageSource changes the source, keeping the current fit.
+// SetImageSource changes the path, keeping the filesystem and fit.
 func SetImageSource(n *kit.Node, src string) {
 	if n != nil {
-		kit.SetNodeImageSource(n, src, n.ImageFit)
+		n.SetImageSourceFS(n.ImageFS(), src, n.ImageFit)
 	}
 }
 
@@ -75,10 +75,10 @@ func SetImageFrame(n *kit.Node, frame *int) {
 		return
 	}
 	if frame == nil || *frame < 0 {
-		kit.SetNodeImageFrame(n, 0)
+		n.SetImageFrame(0)
 		return
 	}
-	kit.SetNodeImageFrame(n, *frame+1)
+	n.SetImageFrame(*frame + 1)
 }
 
 // ImageSize is the source's intrinsic size once its header is read.
@@ -86,7 +86,7 @@ func ImageSize(n *kit.Node) (w, h int, ok bool) {
 	if n == nil {
 		return 0, 0, false
 	}
-	return kit.NodeImageSize(n)
+	return n.ImageSize()
 }
 
 // videoMeta is what the kit does not get back from a node's Image slot:
@@ -106,6 +106,7 @@ type videoMeta struct {
 // VideoOpts is Video.
 type VideoOpts struct {
 	core.Opts
+	FS           fs.FS
 	Autoplay     *bool // nil plays, upstream's default
 	Loop         bool
 	Muted        bool
@@ -118,8 +119,7 @@ type VideoOpts struct {
 	OnEnded      func()
 }
 
-// Video is a video player and its controls. This build has no decoder,
-// so the player reports kit.VideoError and draws no frames.
+// Video plays H.264 MP4 sources with optional transport controls.
 func Video(src string, o VideoOpts) *kit.Node {
 	n := media.NewVideo().BaseWidget()
 	o.Apply(n)
@@ -134,11 +134,11 @@ func Video(src string, o VideoOpts) *kit.Node {
 	meta := &videoMeta{
 		autoplay: autoplay, loop: o.Loop, muted: o.Muted, volume: volume,
 		audioEffects: o.AudioEffects, controls: o.Controls, poster: o.Poster,
-		fit: fitName(fitIndex(o.Fit)), player: kit.NewVideo(src),
+		fit: fitName(fitIndex(o.Fit)), player: kit.NewVideoFS(o.FS, src),
 	}
 	if meta.player != nil {
 		if o.OnState != nil || o.OnEnded != nil {
-			kit.VideoSetListener(meta.player, func(_ *kit.Video, state int, _ any) {
+			meta.player.SetListener(func(_ *kit.Video, state int, _ any) {
 				if o.OnState != nil {
 					o.OnState(state)
 				}
@@ -146,21 +146,21 @@ func Video(src string, o VideoOpts) *kit.Node {
 					o.OnEnded()
 				}
 			}, nil)
-		}
-		// the first control request is the failed load; report it
-		kit.VideoSetLoop(meta.player, meta.loop)
-		kit.VideoSetMuted(meta.player, meta.muted)
-		kit.VideoSetVolume(meta.player, meta.volume)
-		kit.VideoSetAudioEffects(meta.player, meta.audioEffects)
-		kit.VideoSetControls(meta.player, meta.controls)
-		if meta.poster != "" {
-			kit.VideoSetPoster(meta.player, meta.poster)
+
 		}
 		if !autoplay {
-			kit.VideoPause(meta.player)
+			meta.player.Pause()
+		}
+		meta.player.SetLoop(meta.loop)
+		meta.player.SetMuted(meta.muted)
+		meta.player.SetVolume(meta.volume)
+		meta.player.SetAudioEffects(meta.audioEffects)
+		meta.player.SetControls(meta.controls)
+		if meta.poster != "" {
+			meta.player.SetPoster(meta.poster)
 		}
 	}
-	kit.SetNodeVideo(n, meta.player, fitIndex(o.Fit))
+	n.SetVideo(meta.player, fitIndex(o.Fit))
 	setVideoMeta(n, meta)
 	return n
 }
@@ -189,7 +189,7 @@ func VideoPlayer(n *kit.Node) *kit.Video {
 
 // VideoState is the player's state (kit.VideoLoading/Playing/Paused/
 // Ended/Error); an absent player is VideoError.
-func VideoState(n *kit.Node) int { return kit.VideoState(VideoPlayer(n)) }
+func VideoState(n *kit.Node) int { return VideoPlayer(n).State() }
 
 // VideoControls reports whether the player draws its controls.
 func VideoControls(n *kit.Node) bool { return metaOf(n) != nil && metaOf(n).controls }
@@ -200,13 +200,13 @@ func VideoLoop(n *kit.Node) bool { return metaOf(n) != nil && metaOf(n).loop }
 // VideoMuted reports the player's mute state.
 func VideoMuted(n *kit.Node) bool {
 	if p := VideoPlayer(n); p != nil {
-		return kit.VideoMuted(p)
+		return p.Muted()
 	}
 	return false
 }
 
 // VideoVolume is the player's volume (0..1).
-func VideoVolume(n *kit.Node) float64 { return kit.VideoVolume(VideoPlayer(n)) }
+func VideoVolume(n *kit.Node) float64 { return VideoPlayer(n).Volume() }
 
 // VideoPoster is the poster path.
 func VideoPoster(n *kit.Node) string {
@@ -235,11 +235,11 @@ func VideoAudioEffects(n *kit.Node) bool {
 	return metaOf(n) != nil && metaOf(n).audioEffects
 }
 
-// VideoPlay asks the player to play; unsupported builds stay in Error.
-func VideoPlay(n *kit.Node) { kit.VideoPlay(VideoPlayer(n)) }
+// VideoPlay starts or resumes playback.
+func VideoPlay(n *kit.Node) { VideoPlayer(n).Play() }
 
 // VideoPause asks the player to pause.
-func VideoPause(n *kit.Node) { kit.VideoPause(VideoPlayer(n)) }
+func VideoPause(n *kit.Node) { VideoPlayer(n).Pause() }
 
 // VideoSeek asks the player to seek, clamped by its duration.
-func VideoSeek(n *kit.Node, seconds float64) { kit.VideoSeek(VideoPlayer(n), seconds) }
+func VideoSeek(n *kit.Node, seconds float64) { VideoPlayer(n).Seek(seconds) }

@@ -12,7 +12,7 @@ import (
 func geomNode(t *testing.T, manager, side, reqw, reqh int) *Node {
 	t.Helper()
 	n := NewLabel().BaseWidget()
-	SetGeomManager(n, manager)
+	n.SetGeomManager(manager)
 	if side >= 0 {
 		GeomSet(n, "side", float64(side))
 	}
@@ -51,7 +51,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	f.Text = "F"
 	f.Padding = 5
 	c := NewLabel().BaseWidget()
-	SetGeomManager(c, GeomGrid)
+	c.SetGeomManager(GeomGrid)
 	GeomSet(c, "row", 0)
 	GeomSet(c, "column", 0)
 	GeomSet(c, "reqwidth", 20)
@@ -97,7 +97,7 @@ func TestFramePlace(t *testing.T) {
 	regionSetup(t)
 	f := NewFrame().BaseWidget()
 	c := NewLabel().BaseWidget()
-	SetGeomManager(c, GeomPlace)
+	c.SetGeomManager(GeomPlace)
 	GeomSet(c, "relx", 0.5)
 	GeomSet(c, "rely", 0.5)
 	GeomSet(c, "anchor", float64(AnchorN|AnchorW)) // the point sits at the anchor

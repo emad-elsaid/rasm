@@ -9,7 +9,7 @@ func (*Label) WidgetInfo() Metadata { return Metadata{Name: "label", A11yRole: R
 
 func (w *Label) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
-	if iw, ih, ok := NodeImageSize(n); ok && n.Text == "" {
+	if iw, ih, ok := n.ImageSize(); ok && n.Text == "" {
 		return iw, ih
 	}
 	widest, lines := 0, 1

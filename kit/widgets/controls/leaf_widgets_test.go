@@ -144,7 +144,7 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 		n := NewButton().BaseWidget()
 		n.Text = text
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
-		kit.SetNodeImageSource(n, "/nonexistent/button.png", kit.FitContain)
+		n.SetImageSource("/nonexistent/button.png", kit.FitContain)
 		r := drawRig(80, 24)
 		n.Widget.(kit.Drawer).Draw(testRD)
 		return append([]uint32(nil), r.Pixels()...)

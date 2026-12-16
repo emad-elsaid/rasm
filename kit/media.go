@@ -1,12 +1,14 @@
-// Video and sound: API-only state machines; no decoder or audio device.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import (
 	"errors"
+	"io/fs"
 	"math"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
 // Video states, BK_VIDEO_*.
@@ -29,16 +31,20 @@ const (
 )
 
 var (
-	// ErrVideoUnsupported: no platform video decoder in this build.
-	ErrVideoUnsupported = errors.New("bui: no video decoder in this build")
+	ErrVideoUnsupported = errors.New("bui: unsupported video")
 	// ErrSoundUnsupported: no platform audio output in this build.
 	ErrSoundUnsupported = errors.New("bui: no audio output in this build")
 )
 
-// Video is BKVideo: one player, its clock and its controls.
+// Video is a player owned by one UI goroutine, like the nodes displaying it.
 type Video struct {
+	movie
+	texture   int
+	texKey    uint64
+	err       error
 	source    string
-	poster    string
+	fsys      fs.FS
+	poster    imageFile
 	loaded    bool
 	failed    bool
 	paused    bool
@@ -64,42 +70,46 @@ type Video struct {
 
 // NewVideo is BK_video_new: nil for an empty source, otherwise VideoLoading.
 func NewVideo(src string) *Video {
+	return NewVideoFS(nil, src)
+}
+
+// NewVideoFS reads the video and its poster from fsys, or disk if nil.
+func NewVideoFS(fsys fs.FS, src string) *Video {
 	if src == "" {
 		return nil
 	}
 	return &Video{
 		source: src,
+		fsys:   fsys,
 		rate:   1,
 		volume: 1,
 		state:  VideoLoading,
 	}
 }
 
-// VideoBackends is BK_video_backends: none are compiled in.
-func VideoBackends() string { return "" }
+func VideoBackends() string { return "govid (MP4/H.264)" }
 
 // VideoSupported reports whether a video decoder exists (BK_video_backends non-empty).
 func VideoSupported() bool { return VideoBackends() != "" }
 
-// Err is the unsupported error for a player in VideoError, else nil.
 func (v *Video) Err() error {
-	if v != nil && v.state == VideoError {
-		return ErrVideoUnsupported
+	if v != nil {
+		return v.err
 	}
 	return nil
 }
 
-// videoAttempt is the C's first load request: no decoder, so it fails.
-func videoAttempt(v *Video) {
-	if v == nil || v.loaded || v.failed {
+func (v *Video) changed() {
+	if v == nil || v.failed {
 		return
 	}
-	v.failed = true
-	v.setState(VideoError)
+	if !v.loaded || v.seeking {
+		v.step(true)
+	} else {
+		v.updateState()
+	}
+	v.damage()
 }
-
-// videoChanged is the C's Changed(): a control asked for a frame.
-func videoChanged(v *Video) { videoAttempt(v) }
 
 func (v *Video) setState(state int) {
 	if v == nil || v.state == state {
@@ -111,8 +121,8 @@ func (v *Video) setState(state int) {
 	}
 }
 
-// VideoPlay is BK_video_play: an ended video starts over.
-func VideoPlay(v *Video) {
+// Play is BK_video_play: an ended video starts over.
+func (v *Video) Play() {
 	if v == nil {
 		return
 	}
@@ -121,21 +131,24 @@ func VideoPlay(v *Video) {
 		v.seekT = 0
 		v.finished = false
 	}
+	if v.paused {
+		v.due = 0
+	}
 	v.paused = false
-	videoChanged(v)
+	v.changed()
 }
 
-// VideoPause is BK_video_pause.
-func VideoPause(v *Video) {
+// Pause is BK_video_pause.
+func (v *Video) Pause() {
 	if v == nil {
 		return
 	}
 	v.paused = true
-	videoChanged(v)
+	v.changed()
 }
 
-// VideoSeek is BK_video_seek: clamped to the duration when it is known.
-func VideoSeek(v *Video, seconds float64) {
+// Seek is BK_video_seek: clamped to the duration when it is known.
+func (v *Video) Seek(seconds float64) {
 	if v == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return
 	}
@@ -149,52 +162,57 @@ func VideoSeek(v *Video, seconds float64) {
 	v.seekT = t
 	v.seeking = true
 	v.finished = false
-	videoChanged(v)
+	v.changed()
 }
 
-// VideoSetRate is BK_video_set_rate: 1/16 .. 16.
-func VideoSetRate(v *Video, rate float64) {
+// SetRate is BK_video_set_rate: 1/16 .. 16.
+func (v *Video) SetRate(rate float64) {
 	if v == nil || !(rate > 0) || math.IsInf(rate, 0) {
 		return
 	}
 	v.rate = ClampD(rate, 1.0/16.0, 16.0)
 }
 
-// VideoSetLoop is BK_video_set_loop.
-func VideoSetLoop(v *Video, loop bool) {
+// SetLoop is BK_video_set_loop.
+func (v *Video) SetLoop(loop bool) {
 	if v == nil {
 		return
 	}
 	v.loop = loop
-	videoChanged(v)
+	if loop && v.finished {
+		v.Seek(0)
+		return
+	}
+	v.changed()
 }
 
-// VideoSetPoster is BK_video_set_poster: stored, never decoded here.
-func VideoSetPoster(v *Video, src string) {
+// SetPoster sets the fallback image path in the video's filesystem.
+func (v *Video) SetPoster(src string) {
 	if v != nil {
-		v.poster = src
+		v.poster = newImageFile(v.fsys, src)
+		v.damage()
 	}
 }
 
-// VideoSetControls is BK_video_set_controls.
-func VideoSetControls(v *Video, on bool) {
+// SetControls is BK_video_set_controls.
+func (v *Video) SetControls(on bool) {
 	if v == nil {
 		return
 	}
 	v.controls = on
-	videoChanged(v)
+	v.changed()
 }
 
-// VideoState is BK_video_state. nil is VideoError.
-func VideoState(v *Video) int {
+// State is BK_video_state. nil is VideoError.
+func (v *Video) State() int {
 	if v == nil {
 		return VideoError
 	}
 	return v.state
 }
 
-// VideoTime is BK_video_time: the shown frame, or the seek's time.
-func VideoTime(v *Video) float64 {
+// Time is BK_video_time: the shown frame, or the seek's time.
+func (v *Video) Time() float64 {
 	if v == nil {
 		return 0
 	}
@@ -204,92 +222,114 @@ func VideoTime(v *Video) float64 {
 	return v.pts
 }
 
-// VideoDuration is BK_video_duration: 0 until loaded or unknown.
-func VideoDuration(v *Video) float64 {
+// Duration is BK_video_duration: 0 until loaded or unknown.
+func (v *Video) Duration() float64 {
 	if v == nil {
 		return 0
 	}
 	return v.duration
 }
 
-// VideoSize is BK_video_size: intrinsic size, 0 until loaded.
-func VideoSize(v *Video) (w, h int, ok bool) {
-	return videoSize(v)
-}
-
-func videoSize(v *Video) (int, int, bool) {
+// Size returns the frame dimensions or the poster size before playback.
+func (v *Video) Size() (int, int, bool) {
 	if v == nil {
 		return 0, 0, false
 	}
-	// no decoder here: the intrinsic size comes from the poster still
-	if v.poster != "" {
-		if info, ok := ImageInfo(v.poster); ok {
+	if v.frame != nil {
+		return v.frame.X, v.frame.Y, true
+	}
+	if v.poster.path != "" {
+		if info, ok := imageInfo(v.poster.resolve()); ok {
 			return info.Width, info.Height, true
 		}
 	}
 	return 0, 0, false
 }
 
-// VideoSetMuted is BK_video_set_muted.
-func VideoSetMuted(v *Video, muted bool) {
+// SetMuted is BK_video_set_muted.
+func (v *Video) SetMuted(muted bool) {
 	if v == nil {
 		return
 	}
 	v.muted = muted
-	videoChanged(v)
+	v.changed()
 }
 
-// VideoMuted is BK_video_muted.
-func VideoMuted(v *Video) bool { return v != nil && v.muted }
+func (v *Video) Muted() bool { return v != nil && v.muted }
 
-// VideoSetAudioEffects is BK_video_set_audio_effects.
-func VideoSetAudioEffects(v *Video, on bool) {
+func (v *Video) SetAudioEffects(on bool) {
 	if v != nil {
 		v.effects = on
 	}
 }
 
-// VideoAudioEffects is BK_video_audio_effects.
-func VideoAudioEffects(v *Video) bool { return v != nil && v.effects }
+func (v *Video) AudioEffects() bool { return v != nil && v.effects }
 
-// VideoSetVolume is BK_video_set_volume: clamped to 0 .. 1.
-func VideoSetVolume(v *Video, volume float64) {
+// SetVolume is BK_video_set_volume: clamped to 0 .. 1.
+func (v *Video) SetVolume(volume float64) {
 	if v == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
 		return
 	}
 	v.volume = float64(ClampF(float32(volume), 0, 1))
 }
 
-// VideoVolume is BK_video_volume.
-func VideoVolume(v *Video) float64 {
+func (v *Video) Volume() float64 {
 	if v == nil {
 		return 0
 	}
 	return v.volume
 }
 
-// VideoHasAudio is BK_video_has_audio: no track is ever decoded here.
-func VideoHasAudio(v *Video) bool { return false }
+func (v *Video) HasAudio() bool { return false }
 
-// VideoSetListener is BK_video_set_listener, called on state changes.
-func VideoSetListener(v *Video, fn func(*Video, int, any), data any) {
+// SetListener is BK_video_set_listener, called on state changes.
+func (v *Video) SetListener(fn func(*Video, int, any), data any) {
 	if v != nil {
 		v.listener = fn
 		v.data = data
 	}
 }
 
-// VideoTexture is BK_video_texture: no frame exists, so tex comes back unchanged.
-func VideoTexture(v *Video, tex, maxW, maxH int) int {
+// Texture uploads the current frame, reusing a matching texture.
+func (v *Video) Texture(tex, maxW, maxH int) int {
 	if v == nil {
 		return 0
 	}
-	videoChanged(v)
+	v.advance(NowSeconds())
+	ib := v.draw()
+	if ib == nil {
+		return tex
+	}
+	w, h := ib.X, ib.Y
+	var plan imbuf.ImagePlan
+	if maxW > 0 && w > maxW || maxH > 0 && h > maxH {
+		var ok bool
+		plan, ok = imbuf.ImagePlanFor(imbuf.FitWithin(maxW, maxH), w, h, 1, false)
+		if !ok {
+			return tex
+		}
+		w, h = plan.FW, plan.FH
+	}
+	if tex != 0 && tex == v.texture && v.texKey == ib.Key {
+		if tw, th, ok := gpu.TextureSize(tex); ok && tw == w && th == h {
+			return tex
+		}
+	}
+	if w != ib.X || h != ib.Y {
+		ib = imbuf.Finish(ib, &plan)
+	}
+	if !ib.TextureUpdate(0, tex) {
+		if tex > 0 {
+			gpu.TextureFree(tex)
+		}
+		tex = ib.Texture(0)
+	}
+	v.texture, v.texKey = tex, v.frame.Key
 	return tex
 }
 
-// SetNodeVideo is BK_node_set_video: the node borrows the player.
-func SetNodeVideo(n *Node, v *Video, fit int) {
+// SetVideo is BK_node_set_video: the node borrows the player.
+func (n *Node) SetVideo(v *Video, fit int) {
 	if n == nil {
 		return
 	}
@@ -303,8 +343,8 @@ func SetNodeVideo(n *Node, v *Video, fit int) {
 	Invalidate(n)
 }
 
-// NodeVideo is the player a node borrows, if any.
-func NodeVideo(n *Node) *Video {
+// Video is the player a node borrows, if any.
+func (n *Node) Video() *Video {
 	r := nodeImageRef(n)
 	if r == nil || r.kind != imageRefVideo {
 		return nil
@@ -312,19 +352,16 @@ func NodeVideo(n *Node) *Video {
 	return r.video
 }
 
-// VideoControlsOn is the player's controls flag.
-func VideoControlsOn(v *Video) bool { return v != nil && v.controls }
+func (v *Video) ControlsOn() bool { return v != nil && v.controls }
 
-// VideoScrubbing is the scrub-drag state: dragging and whether it resumes.
-func VideoScrubbing(v *Video) (scrubbing, resume bool) {
+func (v *Video) Scrubbing() (scrubbing, resume bool) {
 	if v == nil {
 		return false, false
 	}
 	return v.scrubbing, v.resume
 }
 
-// VideoSetScrubbing starts (resume) or ends a scrub drag.
-func VideoSetScrubbing(v *Video, scrubbing, resume bool) {
+func (v *Video) SetScrubbing(scrubbing, resume bool) {
 	if v != nil {
 		v.scrubbing = scrubbing
 		v.resume = resume
@@ -361,8 +398,8 @@ func (s *Sound) Err() error {
 	return nil
 }
 
-// SoundPlay is BK_sound_play: an ended sound starts over.
-func SoundPlay(s *Sound) {
+// Play is BK_sound_play: an ended sound starts over.
+func (s *Sound) Play() {
 	if s == nil {
 		return
 	}
@@ -373,17 +410,15 @@ func SoundPlay(s *Sound) {
 	s.playing = true
 }
 
-// SoundPause is BK_sound_pause.
-func SoundPause(s *Sound) {
+func (s *Sound) Pause() {
 	if s == nil || !s.playing {
 		return
 	}
-	s.at = SoundTime(s)
+	s.at = s.Time()
 	s.playing = false
 }
 
-// SoundSeek is BK_sound_seek: clamped to the duration when it is known.
-func SoundSeek(s *Sound, seconds float64) {
+func (s *Sound) Seek(seconds float64) {
 	if s == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return
 	}
@@ -398,9 +433,9 @@ func SoundSeek(s *Sound, seconds float64) {
 	s.ended = false
 }
 
-// SoundSetVolume is BK_sound_set_volume: 0 .. 1, NaN is silence
+// SetVolume is BK_sound_set_volume: 0 .. 1, NaN is silence.
 // (bk_audio_clamp_gain).
-func SoundSetVolume(s *Sound, volume float64) {
+func (s *Sound) SetVolume(volume float64) {
 	if s == nil {
 		return
 	}
@@ -414,16 +449,15 @@ func SoundSetVolume(s *Sound, volume float64) {
 	s.volume = float64(g)
 }
 
-// SoundVolume is BK_sound_volume.
-func SoundVolume(s *Sound) float64 {
+func (s *Sound) Volume() float64 {
 	if s == nil {
 		return 0
 	}
 	return s.volume
 }
 
-// SoundState is BK_sound_state. nil is SoundError.
-func SoundState(s *Sound) int {
+// State is BK_sound_state. nil is SoundError.
+func (s *Sound) State() int {
 	if s == nil || s.failed {
 		return SoundError
 	}
@@ -436,8 +470,7 @@ func SoundState(s *Sound) int {
 	return SoundPlaying
 }
 
-// SoundTime is BK_sound_time.
-func SoundTime(s *Sound) float64 {
+func (s *Sound) Time() float64 {
 	if s == nil {
 		return 0
 	}
@@ -450,8 +483,7 @@ func SoundTime(s *Sound) float64 {
 	return s.at
 }
 
-// SoundDuration is BK_sound_duration: 0 until opened or when unknown.
-func SoundDuration(s *Sound) float64 {
+func (s *Sound) Duration() float64 {
 	if s == nil {
 		return 0
 	}

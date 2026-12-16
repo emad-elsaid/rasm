@@ -333,11 +333,6 @@ func pickerMenubuttonOf(n *kit.Node) *pickerMenuButtonData {
 	return &b.data
 }
 
-// SetMenubuttonItems is BK_menubutton_set_items: a copy for the button.
-func SetMenubuttonItems(n *kit.Node, items []kit.MenuItem) {
-	kit.SetMenuItems(n, items)
-}
-
 func pickerMenubuttonOpen(n *kit.Node) {
 	if ctx := n.Ctx(); ctx != nil {
 		openMenu(ctx, n, pickerMenubuttonOf(n).items, "", "", 0, 0)

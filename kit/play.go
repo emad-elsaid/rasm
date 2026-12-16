@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package kit
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/liqmix/govid"
+	"github.com/liqmix/govid/h264"
+	"github.com/liqmix/govid/mp4"
+
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
+)
+
+// govid replaces play.c's worker codec with synchronous one-frame lookahead.
+type movie struct {
+	demux      *mp4.Demuxer
+	codec      *h264.Codec
+	next       *govid.Frame
+	frame      *imbuf.ImBuf
+	rgba       []byte
+	origin     time.Duration
+	due, delay float64
+	drawn      bool
+}
+
+func (m *movie) read() (*govid.Frame, error) {
+	for {
+		packet, err := m.demux.NextPacket()
+		if err == io.EOF {
+			return m.codec.Drain(), nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		f, err := m.codec.Decode(packet)
+		if f != nil || err != nil {
+			return f, err
+		}
+	}
+}
+
+func (m *movie) seek(target time.Duration) error {
+	// Asking past EOF selects the last sync sample without rounding to N+1.
+	last, err := m.demux.Seek(m.demux.Duration() + time.Second)
+	if err != nil || last <= target {
+		return err
+	}
+	for {
+		actual, err := m.demux.Seek(target)
+		if err != nil || actual <= target {
+			return err
+		}
+		target = max(0, target-(actual-target)-1)
+	}
+}
+
+func (v *Video) decode(seek bool) (err error) {
+	// Malformed MP4 tables can panic inside the demuxer.
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("%w: %v", ErrVideoUnsupported, p)
+		}
+	}()
+	if !v.loaded {
+		data, err := imageReadFile(v.fsys, v.source)
+		if err != nil {
+			return err
+		}
+		d, err := mp4.NewDemuxer(bytes.NewReader(data))
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrVideoUnsupported, err)
+		}
+		info := d.VideoInfo()
+		if d.CodecType() != "h264" || d.Duration() <= 0 || info.Width <= 0 || info.Height <= 0 ||
+			int64(info.Width)*int64(info.Height) > 4096*4096 {
+			return ErrVideoUnsupported
+		}
+		v.demux, v.codec = d, h264.NewCodec()
+		v.duration = d.Duration().Seconds()
+		v.next, err = v.read()
+		if err != nil {
+			return err
+		}
+		if v.next == nil {
+			return io.ErrUnexpectedEOF
+		}
+		v.origin = v.next.Timestamp
+	}
+	if seek && (v.loaded || v.seekT > 0) {
+		v.seekT = min(v.seekT, v.duration)
+		if err := v.seek(time.Duration(v.seekT * float64(time.Second))); err != nil {
+			return err
+		}
+		v.codec.Flush()
+		v.next, err = v.read()
+		if err != nil {
+			return err
+		}
+	}
+	if v.next == nil {
+		return io.ErrUnexpectedEOF
+	}
+	var current *govid.Frame
+	for {
+		current = v.next
+		v.next, err = v.read()
+		if err != nil {
+			v.next = nil
+			v.finished = true
+			break
+		}
+		if !seek || v.next == nil || (v.next.Timestamp-v.origin).Seconds() > v.seekT {
+			break
+		}
+	}
+	v.pts = (current.Timestamp - v.origin).Seconds()
+	v.delay = v.duration - v.pts
+	if v.next != nil {
+		v.delay = (v.next.Timestamp - current.Timestamp).Seconds()
+	}
+	v.delay = max(0.001, v.delay)
+	v.rgba = current.ConvertRGBA(v.rgba[:0])
+	frame := imbuf.FromRGBA(v.rgba, current.Width, current.Height, 0)
+	if frame == nil {
+		return ErrVideoUnsupported
+	}
+	v.frame = frame
+	return nil
+}
+
+func (v *Video) step(seek bool) {
+	if !seek && v.next == nil {
+		if !v.loop {
+			v.finished = true
+			v.updateState()
+			return
+		}
+		seek, v.seekT = true, 0
+	} else if seek {
+		v.due = 0
+	}
+	if err := v.decode(seek); err != nil {
+		if v.frame != nil {
+			v.finished, v.seeking = true, false
+			v.updateState()
+			return
+		}
+		v.err, v.failed = err, true
+		v.movie = movie{}
+		v.setState(VideoError)
+		return
+	}
+	v.loaded, v.seeking, v.seekT = true, false, 0
+	v.updateState()
+}
+
+func (v *Video) updateState() {
+	switch {
+	case v.finished:
+		v.setState(VideoEnded)
+	case v.paused:
+		v.setState(VideoPaused)
+	default:
+		v.setState(VideoPlaying)
+	}
+}
+
+func (v *Video) draw() *imbuf.ImBuf {
+	if v.state == VideoLoading {
+		v.step(true)
+	}
+	v.drawn = true
+	if v.state == VideoPlaying && v.due == 0 {
+		v.due = NowSeconds() + v.delay/v.rate
+	}
+	return v.frame
+}
+
+func (v *Video) deadline() float64 {
+	if !v.drawn || v.state != VideoPlaying {
+		return 0
+	}
+	return v.due
+}
+
+func (v *Video) advance(now float64) {
+	if d := v.deadline(); d == 0 || now < d {
+		return
+	}
+	v.drawn = false
+	v.step(false)
+	if v.due > 0 {
+		if now-v.due > 0.25 {
+			v.due = now
+		}
+		v.due += v.delay / v.rate
+	}
+	v.damage()
+}

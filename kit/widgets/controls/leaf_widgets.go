@@ -21,7 +21,7 @@ func (b *Button) click() {
 // -- button ------------------------------------------------------------
 
 func buttonMeasure(rd *kit.Renderer, n *kit.Node, s string) (int, int) {
-	if iw, ih, ok := kit.NodeImageSize(n); ok { // Tk Button(image=): the image replaces the text
+	if iw, ih, ok := n.ImageSize(); ok { // Tk Button(image=): the image replaces the text
 		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
 	}
 	w := rd.Unit()

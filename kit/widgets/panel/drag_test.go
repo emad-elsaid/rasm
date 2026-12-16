@@ -529,7 +529,7 @@ func TestPanelDragRaisesAboveFrameSiblings(t *testing.T) {
 	frame.Add(top)
 	frame.Add(cover)
 	for _, c := range []*kit.Node{top, cover} {
-		kit.SetGeomManager(c, kit.GeomPlace)
+		c.SetGeomManager(kit.GeomPlace)
 		kit.GeomSet(c, "relwidth", 1)
 		kit.GeomSet(c, "relheight", 1)
 	}

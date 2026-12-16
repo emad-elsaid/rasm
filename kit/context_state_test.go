@@ -66,16 +66,14 @@ func TestContextInputForget(t *testing.T) {
 	node.Edit = &TextEdit{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.LastClickNode = node
-	ctx.Multi = []*Node{node}
-	ctx.MultiStart = []float64{1}
 
 	ctx.contextInput.forget(parent)
 
 	if ctx.Hover != nil || ctx.Grab != nil || ctx.Focus != nil || ctx.Modal != nil {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
 	}
-	if node.Edit != nil || ctx.LastClickNode != nil || len(ctx.Multi) != 0 || len(ctx.MultiStart) != 0 {
-		t.Fatal("edit, click, and multi-drag state should be cleared")
+	if node.Edit != nil || ctx.LastClickNode != nil {
+		t.Fatal("edit and click state should be cleared")
 	}
 }
 

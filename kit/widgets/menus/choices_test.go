@@ -229,16 +229,17 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 
 func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := NewMenubutton().BaseWidget()
+	button := NewMenubutton()
+	mb := button.BaseWidget()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
-	SetMenubuttonItems(mb, []kit.MenuItem{
+	button.SetMenuItems([]kit.MenuItem{
 		{Text: "Open", Checked: -1, Enabled: 1},
 		{Text: "Save", Checked: -1, Enabled: 1},
 	})
 	src := []kit.MenuItem{{Text: "Open"}, {Text: "Save"}}
-	SetMenubuttonItems(mb, src)
+	button.SetMenuItems(src)
 	src[0].Text = "Changed"
 	d := pickerMenubuttonOf(mb)
 	require.Equal(t, "Open", d.items[0].Text, "items are copied")
@@ -283,27 +284,27 @@ func TestMenubuttonHoverSwitchesOpenMenu(t *testing.T) {
 	ctx, root := pickerRig(t)
 	bar := NewMenubar().BaseWidget()
 	root.Add(bar)
-	a, b := NewMenubutton().BaseWidget(), NewMenubutton().BaseWidget()
+	a, b := NewMenubutton(), NewMenubutton()
 	a.Text, b.Text = "File", "Edit"
 	bar.Add(a)
 	bar.Add(b)
-	SetMenubuttonItems(a, []kit.MenuItem{{Text: "A"}})
-	SetMenubuttonItems(b, []kit.MenuItem{{Text: "B"}})
+	a.SetMenuItems([]kit.MenuItem{{Text: "A"}})
+	b.SetMenuItems([]kit.MenuItem{{Text: "B"}})
 	ctx.Layout()
 
 	// an open menu owned by the first button
 	pop := kit.InitBase(&popupFixture{})
-	ctx.OpenPopup(pop, a, nil)
+	ctx.OpenPopup(pop, a.BaseWidget(), nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
-	require.Equal(t, 1, b.Widget.(kit.Mover).PointerMove(&kit.InputEvent{}), "hovering switches the menu")
+	require.Equal(t, 1, b.PointerMove(&kit.InputEvent{}), "hovering switches the menu")
 	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, b, ctx.PopupOwner(0))
+	require.Same(t, b.BaseWidget(), ctx.PopupOwner(0))
 	require.Equal(t, "B", MenuRowText(ctx.Popup(0), 0))
 
 	// with no menu open it does nothing
 	ctx.ClosePopups()
-	require.Zero(t, b.Widget.(kit.Mover).PointerMove(&kit.InputEvent{}))
+	require.Zero(t, b.PointerMove(&kit.InputEvent{}))
 }
 
 func TestMenubarMeasureArrangeDraw(t *testing.T) {
@@ -354,14 +355,14 @@ func TestEnumVerticalMeasureAndPress(t *testing.T) {
 
 func TestMenubuttonKeyOpens(t *testing.T) {
 	ctx, root := pickerRig(t)
-	mb := NewMenubutton().BaseWidget()
+	mb := NewMenubutton()
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
-	SetMenubuttonItems(mb, []kit.MenuItem{{Text: "Open"}, {Text: "Quit"}})
-	require.Equal(t, 1, mb.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Return"}))
+	mb.SetMenuItems([]kit.MenuItem{{Text: "Open"}, {Text: "Quit"}})
+	require.Equal(t, 1, mb.Key(&kit.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, mb, ctx.PopupOwner(0))
+	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
 	require.Equal(t, 2, MenuRowCount(ctx.Popup(0)))
 }
 

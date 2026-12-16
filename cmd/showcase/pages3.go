@@ -25,7 +25,7 @@ func (d *demo) mediaPage() *kit.Node {
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 	cells := make([]*kit.Node, 0, len(fits))
 	for _, fit := range fits {
-		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{Fit: fit})
+		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
 			uiwidgets.Label(fit, uiwidgets.LabelOpts{Opts: ui.Opts{Fixed: true}, Color: dim()}),
@@ -36,15 +36,16 @@ func (d *demo) mediaPage() *kit.Node {
 		ui.GridWith(ui.GridOpts{StackOpts: ui.StackOpts{Spacing: new(8)}, Columns: new(2)}, cells...),
 	)
 
-	still := uimedia.Image(d.assets.checker, uimedia.ImageOpts{Fit: "contain"})
+	still := uimedia.Image(d.assets.checker, uimedia.ImageOpts{FS: d.assets.fs, Fit: "contain"})
 	still.SetHeight(5)
-	anim := uimedia.Image(d.assets.anim, uimedia.ImageOpts{Fit: "contain"})
+	anim := uimedia.Image(d.assets.anim, uimedia.ImageOpts{FS: d.assets.fs, Fit: "contain"})
 	anim.SetHeight(7)
 	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
 	)
 
-	video := uimedia.Video("showcase.mp4", uimedia.VideoOpts{
+	video := uimedia.Video(d.assets.video, uimedia.VideoOpts{
+		FS:       d.assets.fs,
 		Autoplay: new(false),
 		Loop:     true,
 		Muted:    true,
@@ -53,7 +54,7 @@ func (d *demo) mediaPage() *kit.Node {
 		Fit:      "cover",
 	})
 	video.SetHeight(7)
-	videoPanel := section("Video", "The player API is complete, but this build has no decoder: it draws the poster and reports an error state.",
+	videoPanel := section("Video", "Play the looping H.264 clip, press Space to pause, or drag the timeline to seek.",
 		video,
 		row(
 			uiwidgets.Button("Play", uiwidgets.ButtonOpts{Icon: "PLAY", OnClick: func() {
@@ -71,7 +72,7 @@ func (d *demo) mediaPage() *kit.Node {
 		),
 	)
 
-	return page("Image fitting, animated sources and the decoder-less video player.", fitPanel, images, videoPanel)
+	return page("Image fitting, animated sources and video playback.", fitPanel, images, videoPanel)
 }
 
 type ball struct {

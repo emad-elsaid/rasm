@@ -14,10 +14,14 @@
 package kit
 
 import (
+	"crypto/sha256"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
@@ -94,6 +98,7 @@ var imageMu sync.Mutex
 var imageCache = struct {
 	entries       map[imageKey]*imageEntry
 	sources       map[string]*imageSource
+	videos        map[*Video][]imageDamage
 	lruHead       *imageEntry
 	lruTail       *imageEntry
 	bytes         int64
@@ -130,12 +135,18 @@ func imageSourceGetLocked(src string) *imageSource {
 }
 
 // imageSourceInfo probes the header once; the file is read outside imageMu.
-func imageSourceInfo(s *imageSource, info *imbuf.ImageInfo) bool {
+func imageSourceInfo(s *imageSource, data []byte, info *imbuf.ImageInfo) bool {
 	imageMu.Lock()
 	state := s.state
 	imageMu.Unlock()
 	if state == 0 {
-		i, ok := imageProbe(s.path)
+		var i imbuf.ImageInfo
+		var ok bool
+		if data != nil {
+			i, ok = imbuf.Probe(data)
+		} else {
+			i, ok = imbuf.ProbeFile(s.path)
+		}
 		imageMu.Lock()
 		if s.state == 0 {
 			if ok {
@@ -190,16 +201,20 @@ func ImageStats() ImageCacheStats {
 }
 
 // ImageProbeFile is BK_image_probe_file.
-func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imageProbe(path) }
+func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imbuf.ProbeFile(path) }
 
 // ImageInfo is BK_image_info: the source's header, probed once.
 func ImageInfo(src string) (imbuf.ImageInfo, bool) {
+	return imageInfo(src, nil)
+}
+
+func imageInfo(src string, data []byte) (imbuf.ImageInfo, bool) {
 	s := imageSourceGet(src)
 	if s == nil {
 		return imbuf.ImageInfo{}, false
 	}
 	var info imbuf.ImageInfo
-	ok := imageSourceInfo(s, &info)
+	ok := imageSourceInfo(s, data, &info)
 	return info, ok
 }
 
@@ -276,36 +291,62 @@ func imageEntryRekey(e *imageEntry, target imbuf.ImageFit) {
 
 const imageMaxFileBytes = 256 << 20
 
-// imageReadFile is the source reader; SetImageReader swaps it for hosts without a filesystem.
-var imageReadFile = imageReadOS
+var imageEpoch atomic.Uint64
 
-// imageProbe reads a source's header; SetImageReader swaps it with the reader.
-var imageProbe = imbuf.ProbeFile
-
-// SetImageReader replaces how image and video sources are read; nil restores the filesystem.
-func SetImageReader(fn func(path string) ([]byte, error)) {
-	if fn == nil {
-		imageReadFile, imageProbe = imageReadOS, imbuf.ProbeFile
-		return
-	}
-	imageReadFile = fn
-	imageProbe = func(path string) (imbuf.ImageInfo, bool) {
-		data, err := fn(path)
-		if err != nil {
-			return imbuf.ImageInfo{}, false
-		}
-		return imbuf.Probe(data)
-	}
+type imageFile struct {
+	path string
+	fsys fs.FS
+	load func() (string, []byte)
 }
 
-// imageReadOS reads an image file, refusing one over imageMaxFileBytes.
-func imageReadOS(path string) ([]byte, error) {
-	st, err := os.Stat(path)
+func newImageFile(fsys fs.FS, path string) imageFile {
+	f := imageFile{path: path, fsys: fsys}
+	if fsys != nil && path != "" {
+		var mu sync.Mutex
+		var epoch uint64
+		var key string
+		var data []byte
+		f.load = func() (string, []byte) {
+			mu.Lock()
+			defer mu.Unlock()
+			if current := imageEpoch.Load(); epoch != current || key == "" {
+				b, err := imageReadFile(fsys, path)
+				if err != nil || len(b) == 0 {
+					return "", nil
+				}
+				// Key by content so the shared cache never holds the widget's filesystem.
+				key = fmt.Sprintf("\x00%x:%s", sha256.Sum256(b), path)
+				data, epoch = b, current
+			}
+			return key, data
+		}
+	}
+	return f
+}
+
+func (f imageFile) resolve() (string, []byte) {
+	if f.load != nil {
+		return f.load()
+	}
+	return f.path, nil
+}
+
+func imageReadFile(fsys fs.FS, path string) ([]byte, error) {
+	var st fs.FileInfo
+	var err error
+	if fsys == nil {
+		st, err = os.Stat(path)
+	} else {
+		st, err = fs.Stat(fsys, path)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if st.Size() > imageMaxFileBytes {
 		return nil, fmt.Errorf("image %s is too large", path)
+	}
+	if fsys != nil {
+		return fs.ReadFile(fsys, path)
 	}
 	return os.ReadFile(path)
 }
@@ -314,10 +355,14 @@ func imageReadOS(path string) ([]byte, error) {
 var imageDecode = imageDecodeFile
 
 func imageDecodeFile(source string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
-	data, err := imageReadFile(source)
+	data, err := imageReadFile(nil, source)
 	if err != nil {
 		return nil, target
 	}
+	return imageDecodeBytes(data, target)
+}
+
+func imageDecodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 	if target.Fit < imbuf.FitWhole {
 		ib, _ := imbuf.DecodeFit(data, target)
 		return ib, target
@@ -338,9 +383,15 @@ func imageDecodeFile(source string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.
 
 // imageRun decodes for a request imageLookupLocked handed out, without
 // imageMu, then queues the result unless the entry was dropped meanwhile.
-func imageRun(e *imageEntry, req *imageRequest) {
+func imageRun(e *imageEntry, req *imageRequest, data []byte) {
 	start := time.Now()
-	ib, target := imageDecode(e.source, req.target)
+	var ib *imbuf.ImBuf
+	var target imbuf.ImageFit
+	if data != nil {
+		ib, target = imageDecodeBytes(data, req.target)
+	} else {
+		ib, target = imageDecode(e.source, req.target)
+	}
 	dur := float64(time.Since(start).Microseconds()) / 1000
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -483,6 +534,10 @@ func imageCacheWholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, boo
 // ImageCacheGet is bk_image_cache_get. A first call queues the decode and
 // returns nil; ImagePoll hands it to the cache and the next call returns it.
 func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
+	return imageCacheGet(src, nil, target)
+}
+
+func imageCacheGet(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
 	imageMu.Lock()
 	e, req := imageLookupLocked(src, target)
 	var ib *imbuf.ImBuf
@@ -491,7 +546,7 @@ func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	}
 	imageMu.Unlock()
 	if req != nil {
-		imageRun(e, req)
+		imageRun(e, req, data)
 	}
 	imageFireNotify()
 	return ib
@@ -512,7 +567,7 @@ func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 	}
 	imageMu.Unlock()
 	if req != nil {
-		imageRun(e, req)
+		imageRun(e, req, nil)
 	}
 	imageFireNotify()
 	return ib, true
@@ -528,7 +583,7 @@ func ImageCachePrefetch(src string, target imbuf.ImageFit) {
 	e, req := imageLookupLocked(src, whole)
 	imageMu.Unlock()
 	if req != nil {
-		imageRun(e, req)
+		imageRun(e, req, nil)
 	}
 	imageFireNotify()
 }
@@ -543,6 +598,7 @@ func ImagePrefetch(src string, w, h, fit int) {
 func ClearImageCache() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
+	imageEpoch.Add(1)
 	for e := imageCache.lruTail; e != nil; {
 		prev := e.prev
 		if e.req == nil {
@@ -560,6 +616,7 @@ func ImageClearCache() { ClearImageCache() }
 func ImageExit() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
+	imageEpoch.Add(1)
 	imageCache.done = nil
 	imageCache.pending = 0
 	for imageCache.lruTail != nil {
@@ -569,11 +626,10 @@ func ImageExit() {
 	imageCache.stats = ImageCacheStats{}
 	imageCache.gen = 0
 	imageCache.sources = map[string]*imageSource{}
+	imageCache.videos = nil
 }
 
-// ImageTick is bk_image_tick's animation step. The synchronous player is
-// driven by the caller (OpenAnim/Next); cached stills have nothing to step.
-func imageSourceAnim(s *imageSource) *imbuf.Anim {
+func imageSourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	imageMu.Lock()
 	for !s.animChecked && s.animLoading != nil {
 		ch := s.animLoading
@@ -593,7 +649,10 @@ func imageSourceAnim(s *imageSource) *imbuf.Anim {
 	var a *imbuf.Anim
 	var first *imbuf.ImBuf
 	var delay int
-	if data, err := imageReadFile(s.path); err == nil {
+	if data == nil {
+		data, _ = imageReadFile(nil, s.path)
+	}
+	if data != nil {
 		if an, err := imbuf.OpenAnim(data, w, h); err == nil {
 			a = an
 			first, delay = a.Next()
@@ -615,9 +674,9 @@ func imageSourceAnim(s *imageSource) *imbuf.Anim {
 
 // imageAnimFrame is the animated source's current frame, if it is an
 // animation. It takes the cache lock because ImageTick writes animFrame.
-func imageAnimFrame(src string) *imbuf.ImBuf {
+func imageAnimFrame(src string, data []byte) *imbuf.ImBuf {
 	s := imageSourceGet(src)
-	if s == nil || imageSourceAnim(s) == nil {
+	if s == nil || imageSourceAnim(s, data) == nil {
 		return nil
 	}
 	imageMu.Lock()
@@ -637,9 +696,89 @@ func animDelay(ms int) float64 {
 func imageForgetContext(ctx *Context) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
+	imageDropViews(ctx, Rect{}, true)
 	for _, s := range imageCache.sources {
 		delete(s.waiters, ctx)
 	}
+}
+
+func imageNoteVideo(ctx *Context, v *Video, rect Rect) {
+	if ctx == nil {
+		return
+	}
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	if imageCache.videos == nil {
+		imageCache.videos = make(map[*Video][]imageDamage)
+	}
+	views := imageCache.videos[v]
+	view := imageDamage{ctx, rect}
+	if !slices.Contains(views, view) {
+		imageCache.videos[v] = append(views, view)
+	}
+}
+
+// bk_image_pass_begin: a redraw replaces the waiters it fully covers.
+func imagePassBegin(ctx *Context, rect Rect) {
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	imageDropViews(ctx, rect, ctx.FullDirty)
+}
+
+func imageDropViews(ctx *Context, rect Rect, all bool) {
+	for v, views := range imageCache.videos {
+		views = slices.DeleteFunc(views, func(view imageDamage) bool {
+			return view.ctx == ctx && (all || rectUnion(view.rect, rect) == rect)
+		})
+		if len(views) == 0 {
+			delete(imageCache.videos, v)
+		} else {
+			imageCache.videos[v] = views
+		}
+	}
+}
+
+func (v *Video) damage() {
+	imageMu.Lock()
+	damage := slices.Clone(imageCache.videos[v])
+	imageMu.Unlock()
+	for _, d := range damage {
+		d.ctx.DirtyRect(d.rect)
+	}
+}
+
+func imageVisibleIn(views []imageDamage, ctx *Context) bool {
+	return ctx == nil || slices.ContainsFunc(views, func(view imageDamage) bool { return view.ctx == ctx })
+}
+
+func imageNextDue(ctx *Context) float64 {
+	if !AnimationsEnabled() {
+		return 0
+	}
+	imageMu.Lock()
+	defer imageMu.Unlock()
+	due := 0.0
+	for v, views := range imageCache.videos {
+		if !imageVisibleIn(views, ctx) {
+			continue
+		}
+		if d := v.deadline(); d > 0 && (due == 0 || d < due) {
+			due = d
+		}
+	}
+	for _, s := range imageCache.sources {
+		if s.anim == nil || s.animFrame == nil || s.animDue <= 0 {
+			continue
+		}
+		w, ok := s.waiters[ctx]
+		if !ok || w.gen+1 < imageCache.gen {
+			continue
+		}
+		if due == 0 || s.animDue < due {
+			due = s.animDue
+		}
+	}
+	return due
 }
 
 // imageNoteWaiter records that the context drew this source.
@@ -687,12 +826,25 @@ func imageDamageWaiters(s *imageSource, gen uint64, out []imageDamage) []imageDa
 // ImageTick is bk_image_tick: shown animated sources advance and only their
 // rects are damaged; true when a frame changed.
 func ImageTick() bool {
+	return imageTick(nil)
+}
+
+func imageTick(ctx *Context) bool {
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
 	now := NowSeconds()
 	imageMu.Lock()
 	gen := imageCache.gen
+	var videos []*Video
+	for v, views := range imageCache.videos {
+		if !imageVisibleIn(views, ctx) {
+			continue
+		}
+		if d := v.deadline(); d > 0 && now >= d {
+			videos = append(videos, v)
+		}
+	}
 	var due []*imageSource
 	for _, s := range imageCache.sources {
 		if s.anim == nil || s.animFrame == nil || s.animStep {
@@ -709,7 +861,10 @@ func ImageTick() bool {
 	}
 	imageMu.Unlock()
 
-	changed := false
+	for _, v := range videos {
+		v.advance(now)
+	}
+	changed := len(videos) > 0
 	var damage []imageDamage
 	for _, s := range due {
 		ib, delay := s.anim.Next() // the animStep flag makes this the only stepper
@@ -745,7 +900,7 @@ type imageRef struct {
 	kind     int
 	owned    *imbuf.ImBuf
 	borrowed *imbuf.ImBuf
-	source   string
+	source   imageFile
 	video    *Video
 }
 
@@ -778,8 +933,8 @@ func samePixels(a, b []uint32) bool {
 	return true
 }
 
-// SetNodeImage is BK_node_set_image: straight RGBA, copied and premultiplied.
-func SetNodeImage(n *Node, rgba []byte, w, h int) {
+// SetImage is BK_node_set_image: straight RGBA, copied and premultiplied.
+func (n *Node) SetImage(rgba []byte, w, h int) {
 	if n == nil {
 		return
 	}
@@ -811,8 +966,8 @@ func SetNodeImage(n *Node, rgba []byte, w, h int) {
 	Invalidate(n)
 }
 
-// SetNodeImBuf is BK_node_set_imbuf: a borrowed buffer.
-func SetNodeImBuf(n *Node, ib *imbuf.ImBuf) {
+// SetImBuf is BK_node_set_imbuf: a borrowed buffer.
+func (n *Node) SetImBuf(ib *imbuf.ImBuf) {
 	if n == nil {
 		return
 	}
@@ -825,26 +980,36 @@ func SetNodeImBuf(n *Node, ib *imbuf.ImBuf) {
 	Invalidate(n)
 }
 
-// SetNodeImageSource is BK_node_set_image_source.
-func SetNodeImageSource(n *Node, src string, fit int) {
+// SetImageSource is BK_node_set_image_source.
+func (n *Node) SetImageSource(src string, fit int) {
+	n.SetImageSourceFS(nil, src, fit)
+}
+
+// SetImageSourceFS reads src from fsys, or from disk if fsys is nil.
+func (n *Node) SetImageSourceFS(fsys fs.FS, src string, fit int) {
 	if n == nil {
 		return
 	}
-	if src == "" {
+	if src == "" && fsys == nil {
 		imageRefClear(n)
 	} else {
-		r := nodeImageRef(n)
-		if r == nil || r.kind != imageRefSource || r.source != src {
-			n.Image = &imageRef{kind: imageRefSource, source: src}
-		}
+		n.Image = &imageRef{kind: imageRefSource, source: newImageFile(fsys, src)}
 	}
 	n.ImageFit = fit
 	Relayout(n)
 	Invalidate(n)
 }
 
-// SetNodeImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
-func SetNodeImageFrame(n *Node, frame int) {
+// ImageFS returns the filesystem used by the node's image source.
+func (n *Node) ImageFS() fs.FS {
+	if r := nodeImageRef(n); r != nil {
+		return r.source.fsys
+	}
+	return nil
+}
+
+// SetImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
+func (n *Node) SetImageFrame(frame int) {
 	if n == nil {
 		return
 	}
@@ -857,8 +1022,8 @@ func SetNodeImageFrame(n *Node, frame int) {
 	}
 }
 
-// NodeImageSize is bk_node_image_size.
-func NodeImageSize(n *Node) (w, h int, ok bool) {
+// ImageSize is bk_node_image_size.
+func (n *Node) ImageSize() (w, h int, ok bool) {
 	r := nodeImageRef(n)
 	if r == nil {
 		return 0, 0, false
@@ -873,11 +1038,11 @@ func NodeImageSize(n *Node) (w, h int, ok bool) {
 			return r.borrowed.X, r.borrowed.Y, true
 		}
 	case imageRefSource:
-		if info, ok := ImageInfo(r.source); ok {
+		if info, ok := imageInfo(r.source.resolve()); ok {
 			return info.Width, info.Height, true
 		}
 	case imageRefVideo:
-		if w, h, ok := videoSize(r.video); ok {
+		if w, h, ok := r.video.Size(); ok {
 			return w, h, true
 		}
 	}
@@ -894,6 +1059,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	}
 	var ib *imbuf.ImBuf
 	var dst, src [4]float32
+	var imgSource string
 	switch r.kind {
 	case imageRefOwned:
 		ib = r.owned
@@ -907,53 +1073,40 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 			return
 		}
 		imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
-	case imageRefVideo:
-		poster := ""
-		if r.video != nil {
-			poster = r.video.poster
-		}
-		if poster == "" {
-			return
-		}
-		whole, ok := ImageCacheWhole(poster, target)
-		if !ok {
-			return
-		}
-		ib = ImageCacheGet(poster, whole)
-		if ib == nil {
-			ImagePoll()
-			if w, ok := ImageCacheWhole(poster, target); ok {
-				ib = ImageCacheGet(poster, w)
+	case imageRefVideo, imageRefSource:
+		file := r.source
+		if r.kind == imageRefVideo {
+			if r.video == nil {
+				return
 			}
+			imageNoteVideo(ctx, r.video, R(int(box[0]), int(box[1]), target.BoxW, target.BoxH))
+			ib = r.video.draw()
+			if ib != nil {
+				imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
+				break
+			}
+			file = r.video.poster
 		}
-		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
-			return
-		}
-		imbuf.ImageFitApply(target, ib.SrcX, ib.SrcY, &dst, &src)
-		kx, ky := ib.Crop[2]/float32(ib.SrcX), ib.Crop[3]/float32(ib.SrcY)
-		src[0] = ib.Crop[0] + src[0]*kx
-		src[1] = ib.Crop[1] + src[1]*ky
-		src[2] *= kx
-		src[3] *= ky
-	case imageRefSource:
-		if frame == 0 {
-			if anim := imageAnimFrame(r.source); anim != nil {
+		var data []byte
+		imgSource, data = file.resolve()
+		if r.kind == imageRefSource && frame == 0 {
+			if anim := imageAnimFrame(imgSource, data); anim != nil {
 				ib = anim
 				imbuf.ImageFitApply(target, ib.X, ib.Y, &dst, &src)
 				break
 			}
 		}
-		whole, ok := ImageCacheWhole(r.source, target)
+		whole, ok := ImageCacheWhole(imgSource, target)
 		if !ok {
 			return
 		}
-		ib = ImageCacheGet(r.source, whole)
+		ib = imageCacheGet(imgSource, data, whole)
 		if ib == nil {
 			// No worker wakes the UI thread here: finish this source's
 			// request in the same draw (the C host would poll first).
 			ImagePoll()
-			if w, ok := ImageCacheWhole(r.source, target); ok {
-				ib = ImageCacheGet(r.source, w)
+			if w, ok := ImageCacheWhole(imgSource, target); ok {
+				ib = imageCacheGet(imgSource, data, w)
 			}
 		}
 		if ib == nil || ib.SrcX <= 0 || ib.SrcY <= 0 {
@@ -974,15 +1127,6 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	if dst[2] <= 0 || dst[3] <= 0 {
 		return
 	}
-	imgSource := ""
-	switch r.kind {
-	case imageRefSource:
-		imgSource = r.source
-	case imageRefVideo:
-		if r.video != nil {
-			imgSource = r.video.poster
-		}
-	}
 	imageNoteWaiter(ctx, imgSource, Rect{int(math.Floor(float64(dst[0]))), int(math.Floor(float64(dst[1]))),
 		int(math.Ceil(float64(dst[0] + dst[2]))), int(math.Ceil(float64(dst[1] + dst[3])))})
 	fi := 0
@@ -998,7 +1142,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 
 // nodeImageDraw is bk_node_image_draw: intrinsic size, centered.
 func (rd *Renderer) nodeImageDraw(n *Node, r Rect, alpha float32) {
-	w, h, ok := NodeImageSize(n)
+	w, h, ok := n.ImageSize()
 	if !ok {
 		return
 	}

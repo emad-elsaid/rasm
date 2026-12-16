@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
@@ -41,8 +42,8 @@ func TestNodeImageSetters(t *testing.T) {
 		0, 0, 255, 255,
 		255, 255, 255, 255,
 	}
-	SetNodeImage(n, rgba, 2, 2)
-	w, h, ok := NodeImageSize(n)
+	n.SetImage(rgba, 2, 2)
+	w, h, ok := n.ImageSize()
 	require.True(t, ok)
 	require.Equal(t, 2, w)
 	require.Equal(t, 2, h)
@@ -52,36 +53,53 @@ func TestNodeImageSetters(t *testing.T) {
 	key := r.owned.Key
 
 	// same pixels: no new key (immediate-mode setters)
-	SetNodeImage(n, rgba, 2, 2)
+	n.SetImage(rgba, 2, 2)
 	require.Equal(t, key, r.owned.Key)
 	// changed pixels: rekey in place
 	rgba[0] = 0
-	SetNodeImage(n, rgba, 2, 2)
+	n.SetImage(rgba, 2, 2)
 	require.NotEqual(t, key, r.owned.Key)
 
 	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
-	SetNodeImBuf(n, ib)
+	n.SetImBuf(ib)
 	r = nodeImageRef(n)
 	require.Equal(t, imageRefBorrowed, r.kind)
 	require.Same(t, ib, r.borrowed)
-	w, h, ok = NodeImageSize(n)
+	w, h, ok = n.ImageSize()
 	require.True(t, ok)
 	require.Equal(t, 1, w)
 	require.Equal(t, 1, h)
 
-	SetNodeImageSource(n, "/tmp/nope.png", FitCover)
+	n.SetImageSource("/tmp/nope.png", FitCover)
 	r = nodeImageRef(n)
 	require.Equal(t, imageRefSource, r.kind)
-	require.Equal(t, "/tmp/nope.png", r.source)
+	require.Equal(t, "/tmp/nope.png", r.source.path)
 	require.Equal(t, FitCover, n.ImageFit)
 
-	SetNodeImageFrame(n, -4)
+	n.SetImageFrame(-4)
 	require.Equal(t, 0, n.ImageFrame)
-	SetNodeImageFrame(n, 3)
+	n.SetImageFrame(3)
 	require.Equal(t, 3, n.ImageFrame)
 
-	SetNodeImage(n, nil, 0, 0)
+	n.SetImage(nil, 0, 0)
 	require.Nil(t, nodeImageRef(n))
+}
+
+func TestImageFSRefresh(t *testing.T) {
+	files := fstest.MapFS{}
+	n := NewColumn().BaseWidget()
+	n.SetImageSourceFS(files, "picture.png", FitContain)
+	_, _, ok := n.ImageSize()
+	require.False(t, ok)
+	for _, width := range []int{4, 8} {
+		var buf bytes.Buffer
+		require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, width, 2))))
+		files["picture.png"] = &fstest.MapFile{Data: buf.Bytes()}
+		w, _, ok := n.ImageSize()
+		require.True(t, ok)
+		require.Equal(t, width, w)
+		ClearImageCache()
+	}
 }
 
 func TestImageCachePollOrdering(t *testing.T) {
@@ -165,7 +183,10 @@ func TestContextFreeForgetsImageWaiters(t *testing.T) {
 	src := imageSourceGet("nowhere.png")
 	require.NotNil(t, src)
 	src.waiters = map[*Context]imageWaiter{ctx: {rect: Rect{0, 0, 4, 4}}}
+	player := NewVideo("movie.mp4")
+	imageNoteVideo(ctx, player, R(0, 0, 4, 4))
 	ctx.Free()
 	_, ok := src.waiters[ctx]
 	require.False(t, ok, "bk_image_forget_context drops the ctx")
+	require.NotContains(t, imageCache.videos, player)
 }

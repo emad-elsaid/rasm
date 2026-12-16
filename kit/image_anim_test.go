@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
 )
@@ -42,12 +43,67 @@ func writeGIF(t *testing.T) string {
 	return path
 }
 
+func TestAnimatedImageFS(t *testing.T) {
+	path := writeGIF(t)
+	n := NewColumn().BaseWidget()
+	n.SetImageSourceFS(os.DirFS(filepath.Dir(path)), "anim.gif", FitContain)
+	w, h, ok := n.ImageSize()
+	require.True(t, ok)
+	require.Equal(t, [2]int{4, 4}, [2]int{w, h})
+	key, data := nodeImageRef(n).source.resolve()
+	require.NotNil(t, imageAnimFrame(key, data))
+}
+
+func TestVideoFrameTimer(t *testing.T) {
+	v := NewVideo("../internal/videoclip/sample.mp4")
+	ctx := NewContext(nil)
+	defer ctx.Free()
+	ctx.Render(gpu.NewRaster(220, 120), 220, 120, true)
+	rect, other := R(10, 10, 192, 96), R(10, 110, 100, 10)
+	imageNoteVideo(ctx, v, rect)
+	imageNoteVideo(ctx, v, other)
+	require.NotNil(t, v.draw())
+	require.Positive(t, imageNextDue(ctx))
+	imagePassBegin(ctx, rect)
+	imageNoteVideo(ctx, v, rect)
+	v.due = 1
+	ctx.customTimer()
+	require.Contains(t, ctx.Dirty, rect)
+	require.Contains(t, ctx.Dirty, other)
+	require.InDelta(t, 1.0/12, v.Time(), 1e-6)
+	v.draw()
+	v.Pause()
+	require.Zero(t, imageNextDue(ctx))
+	ctx.Render(gpu.NewRaster(220, 120), 220, 120, true)
+	v.Play()
+	require.Empty(t, ctx.Dirty, "the player is no longer visible")
+}
+
+func TestImageTickRespectsReducedMotionForVideo(t *testing.T) {
+	ctx := NewContext(nil)
+	defer ctx.Free()
+	player := NewVideo("../internal/videoclip/sample.mp4")
+	imageNoteVideo(ctx, player, R(0, 0, 192, 96))
+	require.NotNil(t, player.draw())
+	player.due = 1
+
+	defer SetAnimations(AnimationsEnabled())
+	SetAnimations(false)
+	require.Zero(t, imageNextDue(ctx))
+	require.False(t, ImageTick())
+	require.Zero(t, player.Time())
+
+	SetAnimations(true)
+	require.True(t, ImageTick())
+	require.Positive(t, player.Time())
+}
+
 func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
 	var info imbuf.ImageInfo
-	require.True(t, imageSourceInfo(src, &info))
-	a := imageSourceAnim(src)
+	require.True(t, imageSourceInfo(src, nil, &info))
+	a := imageSourceAnim(src, nil)
 	require.NotNil(t, a, "the GIF opens as an animation")
 	require.NotNil(t, src.animFrame)
 
@@ -74,8 +130,8 @@ func TestImageTickDamagesWithoutHoldingCacheLock(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
 	var info imbuf.ImageInfo
-	require.True(t, imageSourceInfo(src, &info))
-	require.NotNil(t, imageSourceAnim(src))
+	require.True(t, imageSourceInfo(src, nil, &info))
+	require.NotNil(t, imageSourceAnim(src, nil))
 
 	ctx := NewContext(nil)
 	defer ctx.Free()

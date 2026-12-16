@@ -9,7 +9,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 // Measure is image_measure: the source's size, else one unit.
 func (w *Image) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
-	if w, h, ok := kit.NodeImageSize(n); ok {
+	if w, h, ok := n.ImageSize(); ok {
 		return w, h
 	}
 	return rd.Unit(), rd.Unit()

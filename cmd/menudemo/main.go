@@ -33,18 +33,19 @@ func main() {
 	kit.SetAnimations(false)
 
 	bar := menus.NewMenubar().BaseWidget()
-	file := menus.NewMenubutton().BaseWidget()
+	fileButton := menus.NewMenubutton()
+	file := fileButton.BaseWidget()
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	kit.SetMenuItems(file, []kit.MenuItem{
+	fileButton.SetMenuItems([]kit.MenuItem{
 		{Text: "New", Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 	})
-	edit := menus.NewMenubutton().BaseWidget()
+	edit := menus.NewMenubutton()
 	edit.Text = "Edit"
 	edit.Weight = 0
-	kit.SetMenuItems(edit, []kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
+	edit.SetMenuItems([]kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)

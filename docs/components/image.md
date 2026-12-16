@@ -8,14 +8,14 @@ Animated sources play unless `Frame` selects a still frame.
 | Attribute | Type | Description |
 |---|---|---|
 | `src` | `string` | Local image source path. |
+| `FS` | `fs.FS` | Filesystem for this image. Nil reads from disk. |
 | `Fit` | `string` | `fill`, `contain` (default), `cover`, `none`, `scale-down`. |
 | `Frame` | `*int` | Hold frame `n`; nil plays animated sources. |
 
 ## Examples
 
-Both examples embed `sample.png` with Go's `embed.FS` and call
-`kit.SetImageReader(assets.ReadFile)` before creating the widget.
-This lets the browser read the image without a local filesystem.
+Both examples embed `sample.png` in an `embed.FS` named `assets`.
+`media.SetImageSource` changes the path within the same filesystem.
 
 ### Contain
 

@@ -92,6 +92,11 @@ type Canceler interface {
 	Cancel()
 }
 
+// DragForgetter releases drag targets when a subtree leaves the window.
+type DragForgetter interface {
+	ForgetDrag(subtree *Node)
+}
+
 type Mover interface {
 	PointerMove(e *InputEvent) int
 }
@@ -130,10 +135,6 @@ type PopupPicker interface {
 
 type ContextMenuProvider interface {
 	ContextItems() []MenuItem
-}
-
-type MenuSetter interface {
-	SetMenuItems(items []MenuItem)
 }
 
 type GestureHandler interface {

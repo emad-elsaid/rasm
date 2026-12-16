@@ -13,9 +13,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
-// MaxMulti is BK_MAX_MULTI: the multi-drag collects at most this many.
-const MaxMulti = 32
-
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
 	Root              *Node
@@ -24,11 +21,10 @@ type Context struct {
 	A11y              A11yBridge // host accessibility publisher; nil disables it
 	Picker            FilePicker
 	ContextMenuOpener func(*Context, *Node, []MenuItem, string, string, int, int) *Node
-	ColorPickerOpener func(*Node) *Node // nil uses the built-in picker; returning nil disables it
-	On                func(Event)       // context-level events: menu items, hotkeys
-	Tap               func(Event)       // sees every event before dispatch (tests, tracing)
-	Events            bool              // false after Unbind: no delivery
-	User              any               // the binding's own pointer (BK_context_set_user)
+	On                func(Event) // context-level events: menu items, hotkeys
+	Tap               func(Event) // sees every event before dispatch (tests, tracing)
+	Events            bool        // false after Unbind: no delivery
+	User              any         // the binding's own pointer (BK_context_set_user)
 
 	contextInput
 	contextPopup
@@ -56,10 +52,6 @@ type contextInput struct {
 	Hover, Grab, Focus, Modal *Node
 	DragLift                  *Node
 	LiftRect                  Rect
-
-	Multi      []*Node
-	MultiStart []float64
-	MultiX0    int
 
 	PointerX, PointerY      int
 	PressX, PressY          int
@@ -94,8 +86,13 @@ func (s *contextInput) forget(subtree *Node) {
 	if s.Hover != nil && s.Hover.IsWithin(subtree) {
 		s.Hover = nil
 	}
-	if s.Grab != nil && s.Grab.IsWithin(subtree) {
-		s.Grab = nil
+	if s.Grab != nil {
+		if drag, ok := s.Grab.Widget.(DragForgetter); ok {
+			drag.ForgetDrag(subtree)
+		}
+		if s.Grab.IsWithin(subtree) {
+			s.Grab = nil
+		}
 	}
 	if s.Focus != nil && s.Focus.IsWithin(subtree) {
 		s.Focus.Edit = nil
@@ -108,14 +105,6 @@ func (s *contextInput) forget(subtree *Node) {
 		s.LastClickNode = nil
 	}
 	s.touch.forget(subtree)
-	for _, n := range s.Multi {
-		if n.IsWithin(subtree) {
-			clear(s.Multi)
-			s.Multi = s.Multi[:0]
-			s.MultiStart = s.MultiStart[:0]
-			break
-		}
-	}
 }
 
 type contextPopup struct {
@@ -283,6 +272,9 @@ func (ctx *Context) HostData() any { return ctx.Host.Data() }
 // defer it) to stop wake requests and drop the tree; it is idempotent.
 func (ctx *Context) Free() {
 	ctx.ClosePopups() // BK_context_free closes the popups first
+	if ctx.Grab != nil {
+		ctx.contextInput.forget(ctx.Grab)
+	}
 	if ctx.RD != nil {
 		ctx.RD.closeShaders()
 	}
@@ -311,7 +303,6 @@ func (ctx *Context) Free() {
 	ctx.Header = nil
 	ctx.Popups = nil
 	ctx.clear()
-	ctx.Multi, ctx.MultiStart = nil, nil
 }
 
 // SetUser is BK_context_set_user.

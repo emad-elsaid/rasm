@@ -13,7 +13,7 @@ import (
 // Measure is video_measure: the source's size, else 300x150.
 func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
-	if w, h, ok := kit.NodeImageSize(n); ok {
+	if w, h, ok := n.ImageSize(); ok {
 		return w, h
 	}
 	return kit.IRound(300 * rd.Px()), kit.IRound(150 * rd.Px())
@@ -21,15 +21,15 @@ func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 
 // videoControlsRects is video_controls_rects.
 func videoControlsRects(n *kit.Node) (button, scrub, sound kit.Rect, ok bool) {
-	v := kit.NodeVideo(n)
+	v := n.Video()
 	rd := kit.RendererOf(n)
 	uu, pad := rd.Unit(), max(2, rd.Unit()/5)
-	if v == nil || !kit.VideoControlsOn(v) || n.H < uu+2*pad || n.W < 3*uu {
+	if v == nil || !v.ControlsOn() || n.H < uu+2*pad || n.W < 3*uu {
 		return button, scrub, sound, false
 	}
 	y := n.Y + n.H - uu - pad
 	sw := 0
-	if kit.VideoHasAudio(v) && n.W >= 4*uu {
+	if v.HasAudio() && n.W >= 4*uu {
 		sw = uu + pad
 	}
 	button = kit.R(n.X+pad, y, uu, uu)
@@ -60,8 +60,8 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	if !ok {
 		return
 	}
-	v := kit.NodeVideo(n)
-	state := kit.VideoState(v)
+	v := n.Video()
+	state := v.State()
 	st := 0
 	if !n.Enabled() {
 		st = kit.STDisabled
@@ -69,7 +69,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	var col kit.WCol
 	kit.WidgetState(&col, &rd.Theme.Regular, st)
 	rd.WidgetBut(&col, rb, 0, kit.CnrAll)
-	scrubbing, resume := kit.VideoScrubbing(v)
+	scrubbing, resume := v.Scrubbing()
 	playing := state == kit.VideoPlaying || (scrubbing && resume)
 	name := "PLAY"
 	if playing {
@@ -77,7 +77,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	}
 	rd.Icon(kit.IconsLookup(name), float32(rb.Xmin)+float32(rb.W())*0.5,
 		float32(rb.Ymin)+float32(rb.H())*0.5, &col.Text, 1, 0)
-	dur, t := kit.VideoDuration(v), kit.VideoTime(v)
+	dur, t := v.Duration(), v.Time()
 	sel := 0
 	if scrubbing {
 		sel = kit.STSelect
@@ -93,7 +93,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 		kit.WidgetState(&col, &rd.Theme.Regular, st)
 		rd.WidgetBut(&col, ra, 0, kit.CnrAll)
 		icon := "PLAY_SOUND"
-		if kit.VideoMuted(v) {
+		if v.Muted() {
 			icon = "MUTE_IPO_ON"
 		}
 		rd.Icon(kit.IconsLookup(icon), float32(ra.Xmin)+float32(ra.W())*0.5,
@@ -104,36 +104,36 @@ func (video *Video) Draw(rd *kit.Renderer) {
 // videoScrubTo is video_scrub_to.
 func videoScrubTo(n *kit.Node, x int) {
 	_, rs, _, ok := videoControlsRects(n)
-	v := kit.NodeVideo(n)
-	dur := kit.VideoDuration(v)
+	v := n.Video()
+	dur := v.Duration()
 	if ok && dur > 0 {
 		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
-		kit.VideoSeek(v, kit.ClampD(f, 0, 1)*dur)
+		v.Seek(kit.ClampD(f, 0, 1) * dur)
 	}
 }
 
 // videoPress is video_press.
 func videoPress(n *kit.Node, e *kit.InputEvent) int {
-	v := kit.NodeVideo(n)
+	v := n.Video()
 	rb, rs, ra, ok := videoControlsRects(n)
 	if v == nil || !ok || !n.Enabled() {
 		return 0
 	}
 	if ra.W() > 0 && ra.Inside(e.X, e.Y) {
-		kit.VideoSetMuted(v, !kit.VideoMuted(v))
+		v.SetMuted(!v.Muted())
 		return 1
 	}
 	if rb.Inside(e.X, e.Y) {
-		if kit.VideoState(v) == kit.VideoPlaying {
-			kit.VideoPause(v)
+		if v.State() == kit.VideoPlaying {
+			v.Pause()
 		} else {
-			kit.VideoPlay(v)
+			v.Play()
 		}
 		return 1
 	}
 	if rs.Inside(e.X, e.Y) {
-		kit.VideoSetScrubbing(v, true, kit.VideoState(v) == kit.VideoPlaying)
-		kit.VideoPause(v)
+		v.SetScrubbing(true, v.State() == kit.VideoPlaying)
+		v.Pause()
 		videoScrubTo(n, e.X)
 		return 1
 	}
@@ -143,8 +143,8 @@ func videoPress(n *kit.Node, e *kit.InputEvent) int {
 // Drag is video_drag.
 func (w *Video) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
-	v := kit.NodeVideo(n)
-	if scrubbing, _ := kit.VideoScrubbing(v); v != nil && scrubbing {
+	v := n.Video()
+	if scrubbing, _ := v.Scrubbing(); v != nil && scrubbing {
 		videoScrubTo(n, e.X)
 	}
 	return 1
@@ -153,11 +153,11 @@ func (w *Video) Drag(e *kit.InputEvent) int {
 // Release is video_release.
 func (w *Video) Release(_ *kit.InputEvent) int {
 	n := w.BaseWidget()
-	v := kit.NodeVideo(n)
-	if scrubbing, resume := kit.VideoScrubbing(v); v != nil && scrubbing {
-		kit.VideoSetScrubbing(v, false, resume)
+	v := n.Video()
+	if scrubbing, resume := v.Scrubbing(); v != nil && scrubbing {
+		v.SetScrubbing(false, resume)
 		if resume {
-			kit.VideoPlay(v)
+			v.Play()
 		}
 	}
 	return 1
@@ -165,14 +165,14 @@ func (w *Video) Release(_ *kit.InputEvent) int {
 
 // videoKey is video_key: Space toggles playback.
 func videoKey(n *kit.Node, e *kit.InputEvent) int {
-	v := kit.NodeVideo(n)
-	if v == nil || !kit.VideoControlsOn(v) || !kit.KeysymIs(e.Keysym, "space") {
+	v := n.Video()
+	if v == nil || !v.ControlsOn() || !kit.KeysymIs(e.Keysym, "space") {
 		return 0
 	}
-	if kit.VideoState(v) == kit.VideoPlaying {
-		kit.VideoPause(v)
+	if v.State() == kit.VideoPlaying {
+		v.Pause()
 	} else {
-		kit.VideoPlay(v)
+		v.Play()
 	}
 	return 1
 }

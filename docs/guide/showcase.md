@@ -59,7 +59,7 @@ The browser build is the same Go code, with a few differences:
   the showcase picks Vulkan or GL when available; the footer shows which one
   is active.
 - **Media tab.** A browser tab has no filesystem, so the demo images are
-  generated in memory and served through `kit.SetImageReader`.
+  generated in memory and passed to each widget through its `FS` option.
 - **File browser.** The Data tab's file browser reads the real filesystem, so
   in a browser tab it lists nothing.
 - **Memory.** The canvas starts when it scrolls near the viewport and then

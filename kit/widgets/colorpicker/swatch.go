@@ -11,13 +11,14 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-type Swatch struct{ kit.Base }
+type Swatch struct {
+	kit.Base
+	ColorPickerOpener func(*kit.Node) *kit.Node
+}
 
 func (*Swatch) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "swatch", A11yRole: kit.RoleColorWell, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags}
 }
-
-func (w *Swatch) Activate() { pickerSwatchActivate(w.BaseWidget()) }
 
 func (w *Swatch) ToText() (string, bool) {
 	n := w.BaseWidget()
@@ -40,17 +41,20 @@ func (w *Swatch) Reset() {
 	n.SetValueColor([4]float32{0, 0, 0, 1})
 }
 
-func pickerSwatchActivate(n *kit.Node) {
-	if ctx := n.Ctx(); ctx != nil {
-		open := ctx.ColorPickerOpener
-		if open == nil {
-			open = func(swatch *kit.Node) *kit.Node {
-				return NewColorPicker(swatch).BaseWidget()
-			}
-		}
-		if picker := open(n); picker != nil {
-			ctx.OpenPopup(picker.BaseWidget(), n, nil)
-		}
+func (w *Swatch) Activate() {
+	ctx := w.Ctx()
+	if ctx == nil {
+		return
+	}
+	owner := w.BaseWidget()
+	var picker *kit.Node
+	if w.ColorPickerOpener == nil {
+		picker = NewColorPicker(owner).BaseWidget()
+	} else {
+		picker = w.ColorPickerOpener(owner)
+	}
+	if picker != nil {
+		ctx.OpenPopup(picker, owner, nil)
 	}
 }
 
@@ -59,7 +63,7 @@ func (w *Swatch) Press(e *kit.InputEvent) int {
 	if pickerOwnsPopup(n) {
 		n.Ctx().ClosePopups()
 	} else {
-		pickerSwatchActivate(n)
+		w.Activate()
 	}
 	return 1
 }

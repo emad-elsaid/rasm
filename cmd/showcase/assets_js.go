@@ -5,15 +5,15 @@ package main
 
 import (
 	"bytes"
-	"fmt"
 	"image/png"
+	"testing/fstest"
 
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/internal/videoclip"
 )
 
 // A browser tab has no filesystem: the demo media is served from memory.
 func loadAssets() (mediaAssets, error) {
-	files := map[string][]byte{}
+	files := fstest.MapFS{}
 	for name, enc := range map[string]func(*bytes.Buffer) error{
 		"gradient.png": func(b *bytes.Buffer) error { return png.Encode(b, gradientImage(480, 120)) },
 		"checker.png":  func(b *bytes.Buffer) error { return png.Encode(b, checkerImage(180, 100)) },
@@ -23,13 +23,12 @@ func loadAssets() (mediaAssets, error) {
 		if err := enc(&b); err != nil {
 			return mediaAssets{}, err
 		}
-		files["mem:"+name] = b.Bytes()
+		files[name] = &fstest.MapFile{Data: b.Bytes()}
 	}
-	kit.SetImageReader(func(path string) ([]byte, error) {
-		if data, ok := files[path]; ok {
-			return data, nil
-		}
-		return nil, fmt.Errorf("no such media %q", path)
-	})
-	return mediaAssets{gradient: "mem:gradient.png", checker: "mem:checker.png", anim: "mem:pulse.gif"}, nil
+	clip, err := videoclip.Files.ReadFile("sample.mp4")
+	if err != nil {
+		return mediaAssets{}, err
+	}
+	files["sample.mp4"] = &fstest.MapFile{Data: clip}
+	return mediaAssets{fs: files, gradient: "gradient.png", checker: "checker.png", anim: "pulse.gif", video: "sample.mp4"}, nil
 }

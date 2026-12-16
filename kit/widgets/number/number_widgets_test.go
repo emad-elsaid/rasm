@@ -193,7 +193,7 @@ func TestNumberTypeAndReturnConfirms(t *testing.T) {
 }
 
 func TestNumberCancelRestoresDragOrig(t *testing.T) {
-	ctx, n := numberRig(t, "number")
+	_, n := numberRig(t, "number")
 	linked := NewNumber().BaseWidget()
 	n.Linked = []*kit.Node{linked}
 	n.LinkedStart = []float64{2}
@@ -211,13 +211,12 @@ func TestNumberCancelRestoresDragOrig(t *testing.T) {
 	other := NewNumber().BaseWidget()
 	other.Flags |= kit.NFSelected
 	other.SetValue(9)
-	ctx.Multi = []*kit.Node{other}
-	ctx.MultiStart = []float64{4}
+	numberState(n).multi = []dragField{{other, 4}}
 	n.DragMode = 2
 	n.Widget.(kit.Canceler).Cancel()
 	require.InDelta(t, 4.0, other.Value, 1e-12)
 	require.Zero(t, other.Flags&kit.NFSelected)
-	require.Empty(t, ctx.Multi)
+	require.Empty(t, numberState(n).multi)
 
 	// Escape while dragged cancels through the class hook
 	t.Run("escape", func(t *testing.T) {
@@ -233,6 +232,53 @@ func TestNumberCancelRestoresDragOrig(t *testing.T) {
 		require.Equal(t, -1, n.DragMode)
 		ctx.Release(cx+40, cy, 0)
 	})
+}
+
+func TestRemovingCollectedFieldEndsMultiDrag(t *testing.T) {
+	root := kit.NewColumn()
+	owner, other := NewNumber(), NewSlider()
+	root.Add(owner)
+	root.Add(other)
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+	ctx.Grab = owner.BaseWidget()
+	owner.DragMode = 2
+	owner.Flags |= kit.NFSelected
+	other.Flags |= kit.NFSelected
+	owner.multi = []dragField{{ctx.Grab, 1}, {other.BaseWidget(), 2}}
+
+	root.Remove(other)
+
+	require.Empty(t, owner.multi)
+	require.Equal(t, -1, owner.DragMode)
+	require.Zero(t, owner.Flags&kit.NFSelected)
+	require.Zero(t, other.Flags&kit.NFSelected)
+}
+
+func TestMultiDragStopsWhenCallbackRemovesField(t *testing.T) {
+	for _, action := range []string{"drag", "cancel"} {
+		t.Run(action, func(t *testing.T) {
+			root := kit.NewColumn()
+			owner, other := NewNumber(), NewNumber()
+			root.Add(owner)
+			root.Add(other)
+			ctx := kit.NewContext(root)
+			defer ctx.Free()
+			ctx.Grab = owner.BaseWidget()
+			owner.DragMode = 3
+			owner.Value, other.Value = 5, 9
+			owner.multi = []dragField{{ctx.Grab, 1}, {other.BaseWidget(), 2}}
+			owner.OnChange = func(*kit.Node) { root.Remove(other) }
+
+			if action == "cancel" {
+				owner.Cancel()
+			} else {
+				owner.Drag(&kit.InputEvent{X: 10})
+			}
+			require.Nil(t, other.Parent)
+			require.Equal(t, 9.0, other.Value)
+		})
+	}
 }
 
 func TestNumberAndSliderDraw(t *testing.T) {
@@ -287,22 +333,21 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	numberDrag(a, ev) // the gesture decides: collects the start field
 	numberDrag(a, ev) // and the field under the pointer
 	require.Equal(t, 2, a.DragMode)
-	require.Len(t, ctx.Multi, 2)
-	require.Contains(t, ctx.Multi, a)
-	require.Contains(t, ctx.Multi, b)
+	require.Equal(t, []dragField{{a, 10}, {b, 20}}, numberState(a).multi)
 	require.NotZero(t, b.Flags&kit.NFSelected)
 
 	// moving past the x threshold edits them all by the same motion
-	ev2 := &kit.InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+	ev2 := &kit.InputEvent{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
 	numberDrag(a, ev2) // crosses the threshold: switch to editing
 	require.Equal(t, 3, a.DragMode)
-	numberDrag(a, &kit.InputEvent{X: ctx.MultiX0 + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y})
+	ev2.X += 10
+	numberDrag(a, ev2)
 	require.InDelta(t, 11.0, a.Value, 1e-9)
 	require.InDelta(t, 21.0, b.Value, 1e-9)
 
 	// release clears the collection and the selection flags
 	require.Equal(t, 1, numberRelease(a, &kit.InputEvent{Dragged: true}))
-	require.Empty(t, ctx.Multi)
+	require.Empty(t, numberState(a).multi)
 	require.Zero(t, b.Flags&kit.NFSelected)
 }
 

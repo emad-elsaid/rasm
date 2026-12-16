@@ -72,9 +72,9 @@ explicit `Padding` and `Spacing`.
 
 ## Video is black
 
-Expected: this build has no video decoder. `media.VideoState` is
-`kit.VideoError`, and the poster or an empty rect is drawn. The player API is a
-state machine for hosts that add a decoder later.
+If `media.VideoState(node)` is `kit.VideoError`, inspect
+`media.VideoPlayer(node).Err()`. Check that the source is a readable,
+non-fragmented H.264 MP4 and that the path exists in the widget’s `FS`.
 
 ## Tests are order-dependent
 

@@ -70,8 +70,8 @@ does only that step. Every started example keeps its own Go runtime and heap for
 
 ## Status
 
-**Not yet at feature parity.** Windows and macOS hosts, video and audio
-decoders, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
+**Not yet at feature parity.** Windows and macOS hosts, audio playback,
+video beyond H.264 MP4, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
 shell transports (tray, notifications, taskbar progress), color glyphs and
 variable font axes are deferred; see the full list in
 [ARCHITECTURE.md](ARCHITECTURE.md). "Done" below means the port phase is

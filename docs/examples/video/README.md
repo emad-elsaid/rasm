@@ -1,3 +1,5 @@
 # Native video example setup
 
-Run `go run ./docs/examples/video` from the repository root. The example embeds `poster.png` and uses `sample.mp4` as a placeholder. No local MP4 is needed. Both browser and native builds lack a video decoder, so the player reports `kit.VideoError` and displays the poster.
+Run `go run ./docs/examples/video` from the repository root. Press Space to toggle playback or drag the timeline to seek.
+
+Run `BUI_EXAMPLE_VARIANT=alternate go run ./docs/examples/video` for the remote MDN sample. If the download fails, the example uses the embedded clip.

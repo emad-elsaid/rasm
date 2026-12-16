@@ -1,6 +1,3 @@
-// Tests for Image and Video: option mapping, the unsupported player
-// state, and one decoded image pixel.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 package media
 
@@ -11,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/internal/videoclip"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/stretchr/testify/require"
 )
@@ -76,7 +75,32 @@ func TestImageMappingAndPixel(t *testing.T) {
 	require.Equal(t, kit.FitFill, img.ImageFit, "a cleared source keeps the fit")
 }
 
-func TestVideoMappingAndUnsupportedState(t *testing.T) {
+func TestWidgetFilesystems(t *testing.T) {
+	files := func(c color.RGBA) fstest.MapFS {
+		data, err := os.ReadFile(writeTestPNG(t, c))
+		require.NoError(t, err)
+		return fstest.MapFS{"pixel.png": {Data: data}}
+	}
+	red := Image("pixel.png", ImageOpts{FS: files(color.RGBA{R: 255, A: 255})})
+	blue := Image("pixel.png", ImageOpts{FS: files(color.RGBA{B: 255, A: 255})})
+	SetImageSource(blue, "")
+	SetImageSource(blue, "pixel.png")
+	video := Video("sample.mp4", VideoOpts{FS: videoclip.Files, Autoplay: new(false)})
+	require.Equal(t, kit.VideoPaused, VideoState(video))
+	root := Column()
+	ctx := coretest.Bind(root)
+	root.Add(red)
+	root.Add(blue)
+	raster := gpu.NewRaster(160, 80)
+	ctx.Render(raster, 160, 80, true)
+	pixel := func(n *kit.Node) uint32 {
+		return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
+	}
+	require.Equal(t, uint32(0xff0000), pixel(red))
+	require.Equal(t, uint32(0x0000ff), pixel(blue))
+}
+
+func TestVideoMappingAndMissingSource(t *testing.T) {
 	states := make([]int, 0, 2)
 	ended := 0
 	n := Video("clip.mp4", VideoOpts{
@@ -105,10 +129,10 @@ func TestVideoMappingAndUnsupportedState(t *testing.T) {
 	player := VideoPlayer(n)
 	require.NotNil(t, player)
 	require.Equal(t, kit.VideoError, VideoState(n))
-	require.Equal(t, kit.VideoError, kit.VideoState(player))
-	require.True(t, kit.VideoMuted(player))
-	require.InDelta(t, 0.5, kit.VideoVolume(player), 1e-9)
-	require.True(t, kit.VideoAudioEffects(player))
+	require.Equal(t, kit.VideoError, player.State())
+	require.True(t, player.Muted())
+	require.InDelta(t, 0.5, player.Volume(), 1e-9)
+	require.True(t, player.AudioEffects())
 	require.NotEmpty(t, states)
 	require.Equal(t, kit.VideoError, states[0], "the failed load is reported")
 	require.Zero(t, ended)

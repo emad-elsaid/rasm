@@ -97,12 +97,13 @@ func TestSwatchPressWithoutContext(t *testing.T) {
 	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
 }
 
-func TestSwatchUsesContextPickerOpener(t *testing.T) {
+func TestSwatchUsesOwnPickerOpener(t *testing.T) {
 	ctx, root := swatchRig(t)
-	sw := NewSwatch().BaseWidget()
+	widget := NewSwatch()
+	sw := widget.BaseWidget()
 	root.Add(sw)
 	called := false
-	ctx.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
+	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
 		require.Same(t, sw, owner)
 		called = true
 		return nil
@@ -111,7 +112,7 @@ func TestSwatchUsesContextPickerOpener(t *testing.T) {
 	require.True(t, called)
 	require.Zero(t, ctx.PopupCount())
 	var custom *kit.Node
-	ctx.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
+	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
 		custom = NewColorPicker(owner).BaseWidget()
 		return custom
 	}

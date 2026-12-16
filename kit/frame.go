@@ -42,13 +42,13 @@ func geomEnsure(n *Node) *Geom {
 }
 
 // SetGeomManager is BK_geom_set_manager.
-func SetGeomManager(n *Node, manager int) {
+func (n *Node) SetGeomManager(manager int) {
 	geomEnsure(n).Manager = manager
 	Relayout(n)
 }
 
 // GeomManager is BK_geom_manager.
-func GeomManager(n *Node) int {
+func (n *Node) GeomManager() int {
 	if n.Geom == nil {
 		return GeomNone
 	}

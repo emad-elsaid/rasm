@@ -33,16 +33,6 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 	return out
 }
 
-// SetMenuItems updates widgets implementing MenuItemOwner.
-func SetMenuItems(n *Node, items []MenuItem) {
-	if n == nil {
-		return
-	}
-	if setter, ok := n.Widget.(MenuSetter); ok {
-		setter.SetMenuItems(items)
-	}
-}
-
 // MenuSpecFreeItem frees one item's submenu.
 func MenuSpecFreeItem(it *MenuItem) {
 	MenuSpecFree(it.Sub)

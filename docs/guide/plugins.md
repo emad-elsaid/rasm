@@ -92,7 +92,7 @@ subtree traversal, so omit it to let the kernel draw children normally.
   `DeleteSurrounding`, `ToText`, `FromText`, `FinishEdit`.
 - Values: `SetNum`, `GetNum`, `SetStr`, `GetStr`, `SetStrs`, `GetStrs`, `StepBy`,
   `Reset`, `Negate`, `Activate`.
-- Popups and menus: `PopupPick`, `ContextItems`, `SetMenuItems`.
+- Popups and menus: `PopupPick`, `ContextItems`.
 - Accessibility: `A11yItem`, `A11yDo`. Set `A11yRole` when the widget is not
   just decoration, or the accessibility walker will skip it.
 
