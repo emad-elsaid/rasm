@@ -58,7 +58,7 @@ func valueNode() *valueTestWidget {
 	return w
 }
 
-func TestValueKeyShortcuts(t *testing.T) {
+func TestValueKey(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := valueNode()
@@ -85,7 +85,7 @@ func TestValueKeyShortcuts(t *testing.T) {
 	require.False(t, ValueKey(n, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
 }
 
-func TestValueWheelSteps(t *testing.T) {
+func TestValueWheel(t *testing.T) {
 	n := valueNode()
 	n.SetValue(10)
 	require.Equal(t, 1, ValueWheel(n, &InputEvent{Mods: Ctrl, Delta: 1}))
@@ -118,4 +118,14 @@ func pasteInto(n *Base) string {
 	valuePaste(pasteNode)
 
 	return got
+}
+
+func TestValuePaste(t *testing.T) {
+	n := newTestStack().BaseWidget()
+	ctx := NewContext(n)
+	ctx.ClipboardSet(" \t42 \t")
+	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
+
+	ctx.ClipboardSet("\u00a042\u00a0")
+	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
 }

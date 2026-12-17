@@ -11,6 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAvailableWithoutBrowser(t *testing.T) {
+func TestAvailable(t *testing.T) {
 	require.False(t, Available())
 }

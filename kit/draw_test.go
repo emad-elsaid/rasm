@@ -23,44 +23,46 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestWidgetStateHoverColors(t *testing.T) {
-	theme := WCol{
-		Inner:      [4]uint8{100, 100, 100, 255},
-		Text:       [4]uint8{255, 255, 255, 255},
-		Outline:    [4]uint8{0, 0, 0, 255},
-		OutlineSel: [4]uint8{200, 200, 200, 255},
-	}
-	w := WidgetState(&theme, STHover)
-	// inner l 100/255 * 1.2 -> 120, achromatic
-	require.Equal(t, [3]uint8{120, 120, 120}, [3]uint8{w.Inner[0], w.Inner[1], w.Inner[2]})
-	// outline blends outline -> outline_sel over 256ths: 127*200/256 = 99
-	require.Equal(t, uint8(99), w.Outline[0])
-	// outline_sel l 200/255 * 1.15 -> 230
-	require.Equal(t, uint8(230), w.OutlineSel[0])
-	// text stays white (light theme direction)
-	require.Equal(t, [3]uint8{255, 255, 255}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
-}
+func TestWidgetState(t *testing.T) {
+	t.Run("WidgetStateHoverColors", func(t *testing.T) {
+		theme := WCol{
+			Inner:      [4]uint8{100, 100, 100, 255},
+			Text:       [4]uint8{255, 255, 255, 255},
+			Outline:    [4]uint8{0, 0, 0, 255},
+			OutlineSel: [4]uint8{200, 200, 200, 255},
+		}
+		w := WidgetState(&theme, STHover)
+		// inner l 100/255 * 1.2 -> 120, achromatic
+		require.Equal(t, [3]uint8{120, 120, 120}, [3]uint8{w.Inner[0], w.Inner[1], w.Inner[2]})
+		// outline blends outline -> outline_sel over 256ths: 127*200/256 = 99
+		require.Equal(t, uint8(99), w.Outline[0])
+		// outline_sel l 200/255 * 1.15 -> 230
+		require.Equal(t, uint8(230), w.OutlineSel[0])
+		// text stays white (light theme direction)
+		require.Equal(t, [3]uint8{255, 255, 255}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
+	})
 
-func TestWidgetStateSelectAndDisabled(t *testing.T) {
-	theme := WCol{
-		Inner: [4]uint8{1, 2, 3, 255}, InnerSel: [4]uint8{4, 5, 6, 7},
-		Outline: [4]uint8{10, 11, 12, 255}, OutlineSel: [4]uint8{13, 14, 15, 16},
-		Text: [4]uint8{20, 21, 22, 255}, TextSel: [4]uint8{23, 24, 25, 26},
-		Shadetop: 10, Shadedown: -10,
-	}
-	w := WidgetState(&theme, STSelect)
-	require.Equal(t, theme.InnerSel, w.Inner)
-	require.Equal(t, theme.OutlineSel, w.Outline)
-	// select copies only the text RGB; its alpha stays the theme's
-	require.Equal(t, [4]uint8{23, 24, 25, 255}, w.Text)
-	require.Equal(t, int16(-10), w.Shadetop)
-	require.Equal(t, int16(10), w.Shadedown)
+	t.Run("WidgetStateSelectAndDisabled", func(t *testing.T) {
+		theme := WCol{
+			Inner: [4]uint8{1, 2, 3, 255}, InnerSel: [4]uint8{4, 5, 6, 7},
+			Outline: [4]uint8{10, 11, 12, 255}, OutlineSel: [4]uint8{13, 14, 15, 16},
+			Text: [4]uint8{20, 21, 22, 255}, TextSel: [4]uint8{23, 24, 25, 26},
+			Shadetop: 10, Shadedown: -10,
+		}
+		w := WidgetState(&theme, STSelect)
+		require.Equal(t, theme.InnerSel, w.Inner)
+		require.Equal(t, theme.OutlineSel, w.Outline)
+		// select copies only the text RGB; its alpha stays the theme's
+		require.Equal(t, [4]uint8{23, 24, 25, 255}, w.Text)
+		require.Equal(t, int16(-10), w.Shadetop)
+		require.Equal(t, int16(10), w.Shadedown)
 
-	// disabled halves the alpha channels (uchar truncation)
-	w = WidgetState(&theme, STDisabled)
-	require.Equal(t, uint8(127), w.Inner[3])
-	require.Equal(t, uint8(8), w.OutlineSel[3]) // 16 * 0.5
-	require.Equal(t, uint8(127), w.Text[3])
+		// disabled halves the alpha channels (uchar truncation)
+		w = WidgetState(&theme, STDisabled)
+		require.Equal(t, uint8(127), w.Inner[3])
+		require.Equal(t, uint8(8), w.OutlineSel[3]) // 16 * 0.5
+		require.Equal(t, uint8(127), w.Text[3])
+	})
 }
 
 func TestWidgetStateMenuItem(t *testing.T) {
@@ -94,7 +96,7 @@ func TestShadeColors4(t *testing.T) {
 	require.Equal(t, [4]uint8{230, 0, 108, 200}, down)
 }
 
-func TestWidgetButPaintsInner(t *testing.T) {
+func TestRenderer_WidgetBut(t *testing.T) {
 	r := drawRig(60, 40)
 	w := WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
 	testRD.WidgetBut(&w, Rect{10, 10, 50, 30}, 0, CnrAll)
@@ -104,7 +106,7 @@ func TestWidgetButPaintsInner(t *testing.T) {
 	require.Zero(t, pixel(r, 5, 5))
 }
 
-func TestWidgetProgressBarUsesItem(t *testing.T) {
+func TestRenderer_WidgetProgress(t *testing.T) {
 	r := drawRig(60, 20)
 	w := WCol{
 		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},

@@ -10,22 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/unxed/xkb-go"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
-
-func TestEncodeSetCursorHotspotInt32(t *testing.T) {
-	// wl_pointer.set_cursor hotspots are int32; wl_fixed would shift the cursor
-	// by 256x (arrow 3,1 became 768,256 and the text cursor left the screen).
-	buf := encodeSetCursor(7, 9, 11, 3, 1)
-	require.Equal(t, uint32(7), wl.Uint32(buf[0:]))
-	require.Equal(t, uint32(9), wl.Uint32(buf[8:]))
-	require.Equal(t, uint32(11), wl.Uint32(buf[12:]))
-	require.Equal(t, uint32(3), wl.Uint32(buf[16:]))
-	require.Equal(t, uint32(1), wl.Uint32(buf[20:]))
-}
 
 type inputRecorder struct {
 	move, press, release, wheel, key int
@@ -98,7 +89,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	return win, rec
 }
 
-func TestWaylandPointerLock(t *testing.T) {
+func TestHostState_PointerMotion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl")
 	listener, err := net.Listen("unix", path)
 	require.NoError(t, err)
@@ -143,7 +134,7 @@ func TestWaylandPointerLock(t *testing.T) {
 	require.Equal(t, 20.0, h.py)
 }
 
-func TestWaylandPointerLive(t *testing.T) {
+func TestHostState_PointerButton(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
 	win, rec := newInputWindow(t)
@@ -175,45 +166,64 @@ func TestWaylandPointerLive(t *testing.T) {
 	require.Nil(t, h.pointerWin)
 }
 
-func TestWaylandKeyboardLive(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	win, rec := newInputWindow(t)
-	h := win.host
+func TestHostState_KeyboardKey(t *testing.T) {
+	t.Run("WaylandKeyboardLive", func(t *testing.T) {
+		liveHost(t)
+		t.Setenv("BUI_UI_SCALE", "1")
+		win, rec := newInputWindow(t)
+		h := win.host
 
-	deadline := time.Now().Add(2 * time.Second)
-	for h.xkbState == nil && time.Now().Before(deadline) {
-		win.Pump()
-		time.Sleep(2 * time.Millisecond)
-	}
-	require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
+		deadline := time.Now().Add(2 * time.Second)
+		for h.xkbState == nil && time.Now().Before(deadline) {
+			win.Pump()
+			time.Sleep(2 * time.Millisecond)
+		}
+		require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
 
-	h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
-	require.Same(t, win, h.keyboardWin)
+		h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
+		require.Same(t, win, h.keyboardWin)
 
-	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
-	require.Equal(t, 1, rec.key)
-	require.Equal(t, "a", rec.text)
-	require.Equal(t, "a", rec.keysym)
-	if h.repeatRate > 0 {
-		require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
-	}
-	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
-	require.Zero(t, h.repeatKey, "the release stops repeat")
+		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
+		require.Equal(t, 1, rec.key)
+		require.Equal(t, "a", rec.text)
+		require.Equal(t, "a", rec.keysym)
+		if h.repeatRate > 0 {
+			require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
+		}
+		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+		require.Zero(t, h.repeatKey, "the release stops repeat")
 
-	h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
-	require.NotZero(t, h.modsNow()&kit.Shift)
-	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
-	require.Equal(t, "A", rec.text)
-	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
-	h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+		h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
+		require.NotZero(t, h.modsNow()&kit.Shift)
+		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
+		require.Equal(t, "A", rec.text)
+		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
 
-	h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
-	require.Nil(t, h.keyboardWin)
-	require.Zero(t, h.repeatKey)
+		h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
+		require.Nil(t, h.keyboardWin)
+		require.Zero(t, h.repeatKey)
+	})
+
+	t.Run("KeysymNamesMatchKit", func(t *testing.T) {
+		cases := map[xkb.Keysym]string{
+			xkb.KeySpace: "space",
+			0xff0d:       "Return",
+			0xff1b:       "Escape",
+			0xff51:       "Left",
+			0xff08:       "BackSpace",
+			0xffbe:       "F1",
+			'a':          "a",
+			'A':          "A",
+		}
+		for ks, want := range cases {
+			require.Equal(t, want, xkb.KeysymGetName(ks), "%#x", ks)
+		}
+		require.Equal(t, rune(0), xkb.KeysymToUTF32(0xff0d), "control keys are not text")
+	})
 }
 
-func TestWaylandTouchHandlersLive(t *testing.T) {
+func TestHostState_TouchDown(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
 	win, _ := newInputWindow(t)
@@ -235,7 +245,7 @@ func TestWaylandTouchHandlersLive(t *testing.T) {
 	require.Nil(t, h.contactFind(1))
 }
 
-func TestContactsCancelOnlyOneWindow(t *testing.T) {
+func TestHostState_ContactsCancel(t *testing.T) {
 	h := &hostState{}
 	a := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
 	b := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
@@ -246,9 +256,9 @@ func TestContactsCancelOnlyOneWindow(t *testing.T) {
 	require.Same(t, b, h.contacts[1].win)
 }
 
-// TestAttachOfferForgetsSuperseded drops the previous pending offer from the
+// TestHostState_AttachOffer drops the previous pending offer from the
 // maps when a new one supersedes it, so nothing reads a stale mime list.
-func TestAttachOfferForgetsSuperseded(t *testing.T) {
+func TestHostState_AttachOffer(t *testing.T) {
 	h := &hostState{offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
 	old := &wl.DataOffer{}
 	old.SetID(8)
@@ -267,7 +277,7 @@ func TestAttachOfferForgetsSuperseded(t *testing.T) {
 	require.Contains(t, h.offers, uint32(9))
 }
 
-func TestAcceptMimePrefersText(t *testing.T) {
+func TestHostState_AcceptMime(t *testing.T) {
 	h := &hostState{}
 	offer := &wl.DataOffer{}
 	h.pendingOffer = offer

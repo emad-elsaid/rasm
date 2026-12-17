@@ -42,24 +42,51 @@ func tri() ([][2]float32, [][4]float32) {
 	return co, col
 }
 
-func TestBuilderSinkOmitsTextureCallbacks(t *testing.T) {
-	b := &Builder{}
-	s := b.Sink().(*gpu.FuncSink)
+func TestBuilder_Sink(t *testing.T) {
+	t.Run("BuilderSinkOmitsTextureCallbacks", func(t *testing.T) {
+		b := &Builder{}
+		s := b.Sink().(*gpu.FuncSink)
 
-	require.NotNil(t, s.BeginFrameFunc)
-	require.NotNil(t, s.ScissorFunc)
-	require.NotNil(t, s.ClearRectFunc)
-	require.NotNil(t, s.TrianglesFunc)
-	require.NotNil(t, s.LinesFunc)
-	require.NotNil(t, s.PointsFunc)
-	require.NotNil(t, s.FontFunc)
+		require.NotNil(t, s.BeginFrameFunc)
+		require.NotNil(t, s.ScissorFunc)
+		require.NotNil(t, s.ClearRectFunc)
+		require.NotNil(t, s.TrianglesFunc)
+		require.NotNil(t, s.LinesFunc)
+		require.NotNil(t, s.PointsFunc)
+		require.NotNil(t, s.FontFunc)
 
-	require.Nil(t, s.ImageFunc, "the presenter owns Image")
-	require.Nil(t, s.TextFunc, "the presenter owns Text")
-	require.Same(t, s, b.Sink())
+		require.Nil(t, s.ImageFunc, "the presenter owns Image")
+		require.Nil(t, s.TextFunc, "the presenter owns Text")
+		require.Same(t, s, b.Sink())
+	})
+
+	t.Run("SinkDrivesFrameThroughRaster", func(t *testing.T) {
+		r := gpu.NewRaster(64, 32)
+		b := &Builder{}
+		r.AttachSink(b.Sink())
+
+		r.BeginFrame(64, 32)
+		r.FillRect(2, 3, 10, 4, [4]float32{1, 0, 0, 1})
+		r.EndFrame()
+
+		draws := b.Draws()
+		require.Len(t, draws, 1)
+		require.Equal(t, DrawTriangles, draws[0].Kind)
+		require.Equal(t, 6, draws[0].Count)
+		require.Equal(t, [4]int{}, draws[0].Scissor, "the full frame arrives as no clip")
+		require.Equal(t, 64, b.Width())
+		require.Equal(t, 32, b.Height())
+
+		v := decodeVertices(t, b.Data())
+		require.Len(t, v, 6)
+		require.Equal(t, testVertex{2, 3, 1, 0, 0, 1, 0, 0}, v[0])
+		require.Equal(t, testVertex{12, 3, 1, 0, 0, 1, 0, 0}, v[1])
+		require.Equal(t, testVertex{12, 7, 1, 0, 0, 1, 0, 0}, v[2])
+		require.Equal(t, testVertex{2, 7, 1, 0, 0, 1, 0, 0}, v[5])
+	})
 }
 
-func TestBeginResetsFrame(t *testing.T) {
+func TestBuilder_Begin(t *testing.T) {
 	b := &Builder{}
 	b.Begin(40, 20)
 	co, col := tri()
@@ -73,65 +100,109 @@ func TestBeginResetsFrame(t *testing.T) {
 	require.Equal(t, 20, b.Height())
 }
 
-func TestTrianglesBatchAndPremultiply(t *testing.T) {
-	b := &Builder{}
-	b.Begin(32, 32)
-	co, col := tri()
-	b.Triangles(co, col)
-	b.Triangles(co, col)
+func TestBuilder_Triangles(t *testing.T) {
+	t.Run("TrianglesBatchAndPremultiply", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(32, 32)
+		co, col := tri()
+		b.Triangles(co, col)
+		b.Triangles(co, col)
 
-	draws := b.Draws()
-	require.Len(t, draws, 1, "same state coalesces into one draw")
-	require.Equal(t, DrawTriangles, draws[0].Kind)
-	require.Equal(t, 0, draws[0].First)
-	require.Equal(t, 6, draws[0].Count)
-	require.Equal(t, BlankTexture, draws[0].Texture)
+		draws := b.Draws()
+		require.Len(t, draws, 1, "same state coalesces into one draw")
+		require.Equal(t, DrawTriangles, draws[0].Kind)
+		require.Equal(t, 0, draws[0].First)
+		require.Equal(t, 6, draws[0].Count)
+		require.Equal(t, BlankTexture, draws[0].Texture)
 
-	v := decodeVertices(t, b.Data())
-	require.Len(t, v, 6)
-	require.Equal(t, testVertex{0, 0, 1, 0, 0, 1, 0, 0}, v[0])
+		v := decodeVertices(t, b.Data())
+		require.Len(t, v, 6)
+		require.Equal(t, testVertex{0, 0, 1, 0, 0, 1, 0, 0}, v[0])
 
-	// straight RGBA 0.5 alpha becomes premultiplied.
-	c := [4]float32{0.4, 0.2, 1, 0.5}
-	b.Begin(32, 32)
-	b.Triangles(co, [][4]float32{c, c, c})
-	v = decodeVertices(t, b.Data())
-	require.InDelta(t, 0.2, v[0].r, 1e-6)
-	require.InDelta(t, 0.1, v[0].g, 1e-6)
-	require.InDelta(t, 0.5, v[0].b, 1e-6)
-	require.InDelta(t, 0.5, v[0].a, 1e-6)
+		// straight RGBA 0.5 alpha becomes premultiplied.
+		c := [4]float32{0.4, 0.2, 1, 0.5}
+		b.Begin(32, 32)
+		b.Triangles(co, [][4]float32{c, c, c})
+		v = decodeVertices(t, b.Data())
+		require.InDelta(t, 0.2, v[0].r, 1e-6)
+		require.InDelta(t, 0.1, v[0].g, 1e-6)
+		require.InDelta(t, 0.5, v[0].b, 1e-6)
+		require.InDelta(t, 0.5, v[0].a, 1e-6)
+	})
+
+	t.Run("TrianglesIgnoreIncompletePieces", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(8, 8)
+		b.Triangles([][2]float32{{0, 0}, {1, 0}}, [][4]float32{{1, 1, 1, 1}, {1, 1, 1, 1}})
+		require.Empty(t, b.Draws())
+
+		co, _ := tri()
+		b.Triangles(co, [][4]float32{{1, 1, 1, 1}})
+		require.Empty(t, b.Draws(), "colors must cover every position")
+	})
 }
 
-func TestTrianglesIgnoreIncompletePieces(t *testing.T) {
-	b := &Builder{}
-	b.Begin(8, 8)
-	b.Triangles([][2]float32{{0, 0}, {1, 0}}, [][4]float32{{1, 1, 1, 1}, {1, 1, 1, 1}})
-	require.Empty(t, b.Draws())
+func TestBuilder_Scissor(t *testing.T) {
+	t.Run("ScissorSplitsDraws", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(100, 100)
+		co, col := tri()
+		b.Triangles(co, col)
+		b.Scissor(5, 6, 20, 10)
+		b.Triangles(co, col)
+		b.Scissor(0, 0, 0, 0)
+		b.Triangles(co, col)
 
-	co, _ := tri()
-	b.Triangles(co, [][4]float32{{1, 1, 1, 1}})
-	require.Empty(t, b.Draws(), "colors must cover every position")
+		draws := b.Draws()
+		require.Len(t, draws, 3)
+		require.Equal(t, [4]int{}, draws[0].Scissor)
+		require.Equal(t, [4]int{5, 6, 20, 10}, draws[1].Scissor)
+		require.Equal(t, [4]int{}, draws[2].Scissor)
+		require.Equal(t, 3, draws[1].First)
+	})
+
+	t.Run("ClearIntersectsScissor", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(100, 100)
+		b.Scissor(10, 10, 20, 20)
+		b.Clear(0, 0, 100, 100, [4]float32{0.5, 0.5, 0.5, 0.5})
+
+		draws := b.Draws()
+		require.Len(t, draws, 1)
+		require.Equal(t, DrawClear, draws[0].Kind)
+		require.Equal(t, [4]int{10, 10, 20, 20}, draws[0].Scissor)
+		require.Equal(t, [4]float32{0.25, 0.25, 0.25, 0.5}, draws[0].Color)
+		require.Equal(t, 0, draws[0].Count)
+	})
+
+	t.Run("ClearOutsideScissorSkips", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(100, 100)
+		b.Scissor(50, 50, 10, 10)
+		b.Clear(0, 0, 20, 20, [4]float32{1, 1, 1, 1})
+		require.Empty(t, b.Draws())
+	})
+
+	t.Run("SinkClipBecomesScissor", func(t *testing.T) {
+		r := gpu.NewRaster(64, 32)
+		b := &Builder{}
+		r.AttachSink(b.Sink())
+
+		r.BeginFrame(64, 32)
+		r.SetClip(10, 5, 20, 10)
+		r.FillRect(0, 0, 64, 32, [4]float32{0, 1, 0, 1})
+		r.EndFrame()
+
+		draws := b.Draws()
+		require.NotEmpty(t, draws)
+
+		for _, d := range draws {
+			require.Equal(t, [4]int{10, 5, 20, 10}, d.Scissor)
+		}
+	})
 }
 
-func TestScissorSplitsDraws(t *testing.T) {
-	b := &Builder{}
-	b.Begin(100, 100)
-	co, col := tri()
-	b.Triangles(co, col)
-	b.Scissor(5, 6, 20, 10)
-	b.Triangles(co, col)
-	b.Scissor(0, 0, 0, 0)
-	b.Triangles(co, col)
-
-	draws := b.Draws()
-	require.Len(t, draws, 3)
-	require.Equal(t, [4]int{}, draws[0].Scissor)
-	require.Equal(t, [4]int{5, 6, 20, 10}, draws[1].Scissor)
-	require.Equal(t, [4]int{}, draws[2].Scissor)
-	require.Equal(t, 3, draws[1].First)
-}
-
-func TestLinesExpandToThinQuads(t *testing.T) {
+func TestBuilder_Lines(t *testing.T) {
 	b := &Builder{}
 	b.Begin(40, 40)
 	b.Lines([][2]float32{{10, 10}, {20, 10}}, [][4]float32{{1, 1, 1, 1}, {1, 1, 1, 1}})
@@ -152,63 +223,43 @@ func TestLinesExpandToThinQuads(t *testing.T) {
 	require.Empty(t, b.Draws(), "a zero-length segment draws nothing")
 }
 
-func TestPointsAreDiscs(t *testing.T) {
-	b := &Builder{}
-	b.Begin(100, 100)
-	b.Points([][2]float32{{50, 50}}, [][4]float32{{1, 1, 1, 1}}, 4)
+func TestBuilder_Points(t *testing.T) {
+	t.Run("PointsAreDiscs", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(100, 100)
+		b.Points([][2]float32{{50, 50}}, [][4]float32{{1, 1, 1, 1}}, 4)
 
-	draws := b.Draws()
-	require.Len(t, draws, 1)
-	segs := pointSegs(2) // radius max(size/2, 0.5)
-	require.Equal(t, 12, segs)
-	require.Equal(t, segs*3, draws[0].Count)
+		draws := b.Draws()
+		require.Len(t, draws, 1)
+		segs := pointSegs(2) // radius max(size/2, 0.5)
+		require.Equal(t, 12, segs)
+		require.Equal(t, segs*3, draws[0].Count)
 
-	v := decodeVertices(t, b.Data())
-	require.Equal(t, float32(50), v[0].x)
-	require.Equal(t, float32(50), v[0].y)
+		v := decodeVertices(t, b.Data())
+		require.Equal(t, float32(50), v[0].x)
+		require.Equal(t, float32(50), v[0].y)
 
-	for _, p := range v {
-		d := math.Hypot(float64(p.x-50), float64(p.y-50))
-		require.LessOrEqual(t, d, 2+1e-5)
-	}
+		for _, p := range v {
+			d := math.Hypot(float64(p.x-50), float64(p.y-50))
+			require.LessOrEqual(t, d, 2+1e-5)
+		}
+	})
+
+	t.Run("PointSizeFloorsAtHalfPixel", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(10, 10)
+		b.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 0)
+		v := decodeVertices(t, b.Data())
+
+		maxR := 0.0
+		for _, p := range v {
+			maxR = math.Max(maxR, math.Hypot(float64(p.x-5), float64(p.y-5)))
+		}
+		require.InDelta(t, 0.5, maxR, 1e-6)
+	})
 }
 
-func TestPointSizeFloorsAtHalfPixel(t *testing.T) {
-	b := &Builder{}
-	b.Begin(10, 10)
-	b.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 0)
-	v := decodeVertices(t, b.Data())
-
-	maxR := 0.0
-	for _, p := range v {
-		maxR = math.Max(maxR, math.Hypot(float64(p.x-5), float64(p.y-5)))
-	}
-	require.InDelta(t, 0.5, maxR, 1e-6)
-}
-
-func TestClearIntersectsScissor(t *testing.T) {
-	b := &Builder{}
-	b.Begin(100, 100)
-	b.Scissor(10, 10, 20, 20)
-	b.Clear(0, 0, 100, 100, [4]float32{0.5, 0.5, 0.5, 0.5})
-
-	draws := b.Draws()
-	require.Len(t, draws, 1)
-	require.Equal(t, DrawClear, draws[0].Kind)
-	require.Equal(t, [4]int{10, 10, 20, 20}, draws[0].Scissor)
-	require.Equal(t, [4]float32{0.25, 0.25, 0.25, 0.5}, draws[0].Color)
-	require.Equal(t, 0, draws[0].Count)
-}
-
-func TestClearOutsideScissorSkips(t *testing.T) {
-	b := &Builder{}
-	b.Begin(100, 100)
-	b.Scissor(50, 50, 10, 10)
-	b.Clear(0, 0, 20, 20, [4]float32{1, 1, 1, 1})
-	require.Empty(t, b.Draws())
-}
-
-func TestClearAlwaysStartsNewDraw(t *testing.T) {
+func TestBuilder_Clear(t *testing.T) {
 	b := &Builder{}
 	b.Begin(32, 32)
 	co, col := tri()
@@ -225,7 +276,7 @@ func TestClearAlwaysStartsNewDraw(t *testing.T) {
 	require.Equal(t, 3, draws[1].Count)
 }
 
-func TestTexturedQuadUV(t *testing.T) {
+func TestBuilder_TexturedQuad(t *testing.T) {
 	b := &Builder{}
 	b.Begin(64, 64)
 	b.TexturedQuad([4]float32{4, 8, 20, 10}, [4]float32{0.5, 0.25, 1, 0.75},
@@ -242,7 +293,7 @@ func TestTexturedQuadUV(t *testing.T) {
 	require.Equal(t, testVertex{4, 18, 1, 1, 1, 1, 0.5, 0.75}, v[5])
 }
 
-func TestTextureChangeSplitsDraw(t *testing.T) {
+func TestBuilder_Draw(t *testing.T) {
 	b := &Builder{}
 	b.Begin(16, 16)
 	q := [4]float32{0, 0, 1, 1}
@@ -257,7 +308,7 @@ func TestTextureChangeSplitsDraw(t *testing.T) {
 	require.Equal(t, 12, draws[1].Count)
 }
 
-func TestImageUVMapsSourceRect(t *testing.T) {
+func TestImageUV(t *testing.T) {
 	require.Equal(t, [4]float32{0, 0, 1, 1}, ImageUV(100, 50, nil))
 	src := [4]float32{10, 5, 20, 10}
 	require.Equal(t, [4]float32{0.1, 0.1, 0.3, 0.3}, ImageUV(100, 50, &src))
@@ -267,113 +318,133 @@ func TestImageUVMapsSourceRect(t *testing.T) {
 	require.Equal(t, [4]float32{0, 0, 1, 1}, ImageUV(100, 50, &empty))
 }
 
-func TestPixmapRGBASwizzlesAndKeepsAlpha(t *testing.T) {
-	img := &gpu.Pixmap{
-		W: 2, H: 1, Format: gpu.PixmapARGB,
-		PX: []uint32{0x80FF0000, 0xFF00FF00},
-	}
-	got := PixmapRGBA(img)
-	require.Equal(t, []byte{
-		0xFF, 0x00, 0x00, 0x80,
-		0x00, 0xFF, 0x00, 0xFF,
-	}, got)
-	require.Nil(t, PixmapRGBA(nil))
-	require.Nil(t, PixmapRGBA(&gpu.Pixmap{}))
+func TestPixmapRGBA(t *testing.T) {
+	t.Run("PixmapRGBASwizzlesAndKeepsAlpha", func(t *testing.T) {
+		img := &gpu.Pixmap{
+			W: 2, H: 1, Format: gpu.PixmapARGB,
+			PX: []uint32{0x80FF0000, 0xFF00FF00},
+		}
+		got := PixmapRGBA(img)
+		require.Equal(t, []byte{
+			0xFF, 0x00, 0x00, 0x80,
+			0x00, 0xFF, 0x00, 0xFF,
+		}, got)
+		require.Nil(t, PixmapRGBA(nil))
+		require.Nil(t, PixmapRGBA(&gpu.Pixmap{}))
+	})
+
+	t.Run("PixmapRGBARejectsMissingPixels", func(t *testing.T) {
+		require.Nil(t, PixmapRGBA(&gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapARGB}))
+		require.Nil(t, PixmapRGBA(&gpu.Pixmap{
+			W: 2, H: 2, Format: gpu.PixmapNV12BT709,
+			NV12: []byte{1, 2, 3},
+		}))
+	})
+
+	t.Run("PixmapRGBANV12IsOpaque", func(t *testing.T) {
+		img := &gpu.Pixmap{
+			W: 2, H: 2, Format: gpu.PixmapNV12BT601,
+			NV12: []byte{16, 235, 128, 16, 235, 128},
+		}
+		got := PixmapRGBA(img)
+		require.Len(t, got, 2*2*4)
+
+		for i := 3; i < len(got); i += 4 {
+			require.Equal(t, byte(0xFF), got[i], "NV12 must convert to opaque pixels")
+		}
+	})
 }
 
-func TestPixmapRGBARejectsMissingPixels(t *testing.T) {
-	require.Nil(t, PixmapRGBA(&gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapARGB}))
-	require.Nil(t, PixmapRGBA(&gpu.Pixmap{
-		W: 2, H: 2, Format: gpu.PixmapNV12BT709,
-		NV12: []byte{1, 2, 3},
-	}))
+func TestBuilder_Mesh(t *testing.T) {
+	// TestBuilderMesh expands an indexed mesh into triangles with UVs and
+	// premultiplied vertex colors, translated by the mesh offset.
+	t.Run("BuilderMesh", func(t *testing.T) {
+		b := &Builder{}
+		b.Begin(32, 32)
+		v := []gpu.MeshVertex{
+			{X: 1, Y: 2, U: 0, V: 0, Col: 0xFF0000FF}, // red, AABBGGRR
+			{X: 9, Y: 2, U: 1, V: 0, Col: 0x8000FF00}, // green, half alpha
+			{X: 9, Y: 10, U: 1, V: 1, Col: 0xFFFFFFFF},
+			{X: 1, Y: 10, U: 0, V: 1, Col: 0xFFFFFFFF},
+		}
+		b.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, 0, 3, 4)
+		draws := b.Draws()
+		require.Len(t, draws, 1)
+		require.Equal(t, DrawTriangles, draws[0].Kind)
+		require.Equal(t, 0, draws[0].Texture)
+		require.Equal(t, 6, draws[0].Count)
+
+		verts := decodeVertices(t, b.Data())
+		require.Len(t, verts, 6)
+		require.InDelta(t, 4, verts[0].x, 1e-6)
+		require.InDelta(t, 6, verts[0].y, 1e-6)
+		require.InDelta(t, 0, verts[0].u, 1e-6)
+		require.InDelta(t, 1, verts[0].r, 1e-6)
+		require.InDelta(t, 1, verts[0].a, 1e-6)
+
+		require.InDelta(t, 12, verts[1].x, 1e-6)
+		require.InDelta(t, 1, verts[1].u, 1e-6)
+		require.InDelta(t, 0, verts[1].r, 1e-6)
+		require.InDelta(t, 128.0/255.0, verts[1].g, 1e-6, "half alpha is premultiplied")
+		require.InDelta(t, 128.0/255.0, verts[1].a, 1e-6)
+	})
+
+	t.Run("MeshSkipsInvalidTriangles", func(t *testing.T) {
+		var b Builder
+		b.Begin(8, 8)
+		vtx := []gpu.MeshVertex{{X: 0, Y: 0}, {X: 4, Y: 0}, {X: 0, Y: 4}}
+		require.NotPanics(t, func() {
+			b.Mesh(vtx, []uint32{0, 1, math.MaxUint32, 0x80000000, 1, 2}, BlankTexture, 0, 0)
+		})
+		require.Empty(t, b.Draws(), "a mesh of only invalid triangles leaves no empty draw")
+		b.Mesh(vtx, []uint32{0, 1, 2}, BlankTexture, 0, 0)
+		require.Len(t, b.Draws(), 1)
+		require.Equal(t, 3, b.Draws()[0].Count)
+	})
 }
 
-func TestPixmapRGBANV12IsOpaque(t *testing.T) {
-	img := &gpu.Pixmap{
-		W: 2, H: 2, Format: gpu.PixmapNV12BT601,
-		NV12: []byte{16, 235, 128, 16, 235, 128},
-	}
-	got := PixmapRGBA(img)
-	require.Len(t, got, 2*2*4)
-
-	for i := 3; i < len(got); i += 4 {
-		require.Equal(t, byte(0xFF), got[i], "NV12 must convert to opaque pixels")
-	}
+// TestPremultiplyRGBA is the upload transform mesh textures use.
+func TestPremultiplyRGBA(t *testing.T) {
+	in := []byte{255, 128, 0, 255, 255, 128, 0, 0, 200, 100, 50, 128}
+	out := PremultiplyRGBA(in)
+	require.Equal(t, []byte{255, 128, 0, 255, 0, 0, 0, 0, 100, 50, 25, 128}, out)
 }
 
-func TestSinkDrivesFrameThroughRaster(t *testing.T) {
-	r := gpu.NewRaster(64, 32)
-	b := &Builder{}
-	r.AttachSink(b.Sink())
+func TestImageSourceUV(t *testing.T) {
+	uv, ok := ImageSourceUV(10, 10, nil)
+	require.True(t, ok)
+	require.Equal(t, [4]float32{0, 0, 1, 1}, uv)
 
-	r.BeginFrame(64, 32)
-	r.FillRect(2, 3, 10, 4, [4]float32{1, 0, 0, 1})
-	r.EndFrame()
-
-	draws := b.Draws()
-	require.Len(t, draws, 1)
-	require.Equal(t, DrawTriangles, draws[0].Kind)
-	require.Equal(t, 6, draws[0].Count)
-	require.Equal(t, [4]int{}, draws[0].Scissor, "the full frame arrives as no clip")
-	require.Equal(t, 64, b.Width())
-	require.Equal(t, 32, b.Height())
-
-	v := decodeVertices(t, b.Data())
-	require.Len(t, v, 6)
-	require.Equal(t, testVertex{2, 3, 1, 0, 0, 1, 0, 0}, v[0])
-	require.Equal(t, testVertex{12, 3, 1, 0, 0, 1, 0, 0}, v[1])
-	require.Equal(t, testVertex{12, 7, 1, 0, 0, 1, 0, 0}, v[2])
-	require.Equal(t, testVertex{2, 7, 1, 0, 0, 1, 0, 0}, v[5])
+	for _, src := range [][4]float32{
+		{0, 0, 0, 5}, {0, 0, 5, 0}, {20, 0, 5, 5}, {0, 20, 5, 5}, {10, 10, 5, 5},
+	} {
+		_, ok := ImageSourceUV(10, 10, &src)
+		require.False(t, ok, "%v draws nothing on the CPU", src)
+	}
+	// a negative origin clamps to the edge and keeps its size, as the CPU does
+	uv, ok = ImageSourceUV(10, 10, &[4]float32{-9, -9, 4, 4})
+	require.True(t, ok)
+	require.Equal(t, [4]float32{0, 0, 0.4, 0.4}, uv)
+	uv, ok = ImageSourceUV(10, 10, &[4]float32{5, 0, 5, 10})
+	require.True(t, ok)
+	require.Equal(t, [4]float32{0.5, 0, 1, 1}, uv)
 }
 
-func TestSinkClipBecomesScissor(t *testing.T) {
-	r := gpu.NewRaster(64, 32)
-	b := &Builder{}
-	r.AttachSink(b.Sink())
-
-	r.BeginFrame(64, 32)
-	r.SetClip(10, 5, 20, 10)
-	r.FillRect(0, 0, 64, 32, [4]float32{0, 1, 0, 1})
-	r.EndFrame()
-
-	draws := b.Draws()
-	require.NotEmpty(t, draws)
-
-	for _, d := range draws {
-		require.Equal(t, [4]int{10, 5, 20, 10}, d.Scissor)
+func TestMeshIndex(t *testing.T) {
+	for _, v := range []uint32{3, 0x80000000, math.MaxUint32} {
+		_, ok := meshIndex(v, 3)
+		require.False(t, ok, "%#x", v)
 	}
+	i, ok := meshIndex(2, 3)
+	require.True(t, ok)
+	require.Equal(t, 2, i)
 }
 
-// TestBuilderMesh expands an indexed mesh into triangles with UVs and
-// premultiplied vertex colors, translated by the mesh offset.
-func TestBuilderMesh(t *testing.T) {
-	b := &Builder{}
-	b.Begin(32, 32)
-	v := []gpu.MeshVertex{
-		{X: 1, Y: 2, U: 0, V: 0, Col: 0xFF0000FF}, // red, AABBGGRR
-		{X: 9, Y: 2, U: 1, V: 0, Col: 0x8000FF00}, // green, half alpha
-		{X: 9, Y: 10, U: 1, V: 1, Col: 0xFFFFFFFF},
-		{X: 1, Y: 10, U: 0, V: 1, Col: 0xFFFFFFFF},
-	}
-	b.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, 0, 3, 4)
-	draws := b.Draws()
-	require.Len(t, draws, 1)
-	require.Equal(t, DrawTriangles, draws[0].Kind)
-	require.Equal(t, 0, draws[0].Texture)
-	require.Equal(t, 6, draws[0].Count)
-
-	verts := decodeVertices(t, b.Data())
-	require.Len(t, verts, 6)
-	require.InDelta(t, 4, verts[0].x, 1e-6)
-	require.InDelta(t, 6, verts[0].y, 1e-6)
-	require.InDelta(t, 0, verts[0].u, 1e-6)
-	require.InDelta(t, 1, verts[0].r, 1e-6)
-	require.InDelta(t, 1, verts[0].a, 1e-6)
-
-	require.InDelta(t, 12, verts[1].x, 1e-6)
-	require.InDelta(t, 1, verts[1].u, 1e-6)
-	require.InDelta(t, 0, verts[1].r, 1e-6)
-	require.InDelta(t, 128.0/255.0, verts[1].g, 1e-6, "half alpha is premultiplied")
-	require.InDelta(t, 128.0/255.0, verts[1].a, 1e-6)
+func TestBuilder_SetFont(t *testing.T) {
+	var b Builder
+	all := gpu.FontBold | gpu.FontItalic | gpu.FontUnderline | gpu.FontHanJA
+	b.SetFont("Test", all)
+	require.Equal(t, all, b.FontFlags())
+	b.SetFont("Test", all|1<<30)
+	require.Equal(t, all, b.FontFlags(), "unknown bits are still dropped")
 }

@@ -21,7 +21,7 @@ func drawRig(w, h int) *gpu.Raster {
 	return r
 }
 
-func TestButtonClick(t *testing.T) {
+func TestButton_Click(t *testing.T) {
 	b := New("Run", Opt{})
 	ctx := kit.NewContext(b)
 	defer ctx.Free()
@@ -47,7 +47,7 @@ func TestButtonClick(t *testing.T) {
 	require.Equal(t, 2, clicks)
 }
 
-func TestButtonThemeState(t *testing.T) {
+func TestButton_SetActiveDefault(t *testing.T) {
 	b := New("Save", Opt{})
 	require.Zero(t, kit.StateOf(b)&(kit.STNoEmboss|kit.STActiveDefault))
 	b.SetActiveDefault(true)
@@ -62,7 +62,7 @@ func TestButtonThemeState(t *testing.T) {
 	require.Equal(t, w, h)
 }
 
-func TestButtonMeasure(t *testing.T) {
+func TestButton_Measure(t *testing.T) {
 	b := New("Hi", Opt{})
 	w, h := kit.Natural(b, testRD)
 	require.Equal(t, testRD.Unit(), h)
@@ -73,7 +73,7 @@ func TestButtonMeasure(t *testing.T) {
 	require.Equal(t, testRD.Unit(), w)
 }
 
-func TestButtonImageRefDrawsNoLabel(t *testing.T) {
+func TestButton_Draw(t *testing.T) {
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(text string) []uint32 {
 		n := New(text, Opt{})

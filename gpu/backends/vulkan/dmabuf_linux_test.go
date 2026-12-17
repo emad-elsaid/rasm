@@ -118,7 +118,7 @@ func freePlanes(imgs []DmabufImage) {
 	}
 }
 
-func TestDmabufFormats(t *testing.T) {
+func TestBackend_DmabufFormats(t *testing.T) {
 	b := dmabufBackend(t)
 
 	got := map[uint32]int{}
@@ -130,7 +130,7 @@ func TestDmabufFormats(t *testing.T) {
 	require.Positive(t, got[DRMFormatXRGB8888])
 }
 
-func TestDmabufRender(t *testing.T) {
+func TestBackend_ReadDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
 	f := b.DmabufFormats()[0]
 	lists := map[string][]uint64{"driver": f.Modifiers}
@@ -175,7 +175,7 @@ func TestDmabufRender(t *testing.T) {
 	}
 }
 
-func TestDmabufLifetime(t *testing.T) {
+func TestBackend_NewDmabufImages(t *testing.T) {
 	b := dmabufBackend(t)
 	f := b.DmabufFormats()[0]
 	imgs, err := b.NewDmabufImages(parityW, parityH, 1, DRMFormatXRGB8888, f.Modifiers)
@@ -251,7 +251,7 @@ func BenchmarkDmabufFrame(bn *testing.B) {
 	}
 }
 
-func TestDmabufFrameTime(t *testing.T) {
+func TestBackend_UseDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
 	imgs, err := b.NewDmabufImages(1920, 1080, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
 	require.NoError(t, err)
@@ -279,7 +279,7 @@ func TestDmabufFrameTime(t *testing.T) {
 	t.Logf("1080p per frame: dmabuf %v, readback %v", dma, rb)
 }
 
-func TestDrmDevices(t *testing.T) {
+func TestBackend_DrmDevices(t *testing.T) {
 	b := dmabufBackend(t)
 	primary, render, ok := b.DrmDevices()
 	if !ok {
@@ -380,4 +380,10 @@ func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uin
 	require.Zero(t, a.queueSubmit(b.queue, 1, &si, b.fence))
 	require.Zero(t, a.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout))
 	a.resetFences(b.dev, 1, &b.fence)
+}
+
+func TestDmabufImageInfo(t *testing.T) {
+	ci := dmabufImageInfo(4, 4, nil)
+	require.NotZero(t, ci.Usage&vkImageUsageTransferSrc, "ReadDmabufImage copies the image out")
+	require.NotZero(t, ci.Usage&vkImageUsageColorAttachment)
 }

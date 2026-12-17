@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPickEndsModalBeforeCallback(t *testing.T) {
+func TestEyedropper_Press(t *testing.T) {
 	ctx := kit.NewContext(column.New(column.Opt{}))
 	ctx.Raster = gpu.NewRaster(2, 2)
 	ctx.Raster.FillRect(1, 0, 1, 1, [4]float32{1, 0, 1, 1})

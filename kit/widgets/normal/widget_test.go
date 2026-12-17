@@ -13,51 +13,61 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNormalMappingRoundTrip(t *testing.T) {
-	kit.SetScale(1)
-	n := New("", [3]float64{0, 0, 1}, Opt{})
-	require.NotNil(t, n)
-	require.Equal(t, "normal", n.Type())
-	require.InDelta(t, 4, n.HeightUnits, 0)
-	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
-	cx, cy, r := normalGeom(n)
+func TestNormalGeom(t *testing.T) {
+	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
+		kit.SetScale(1)
+		n := New("", [3]float64{0, 0, 1}, Opt{})
+		require.NotNil(t, n)
+		require.Equal(t, "normal", n.Type())
+		require.InDelta(t, 4, n.HeightUnits, 0)
+		n.X, n.Y, n.W, n.H = 20, 20, 100, 100
+		cx, cy, r := normalGeom(n)
 
-	// center points at the viewer
-	require.Equal(t, 1, n.Press(&kit.InputEvent{X: int(cx), Y: int(cy)}))
-	require.InDelta(t, 0, n.Color[0], 1e-6)
-	require.InDelta(t, 0, n.Color[1], 1e-6)
-	require.InDelta(t, 1, n.Color[2], 1e-6)
-	require.InDelta(t, 1, n.Color[3], 1e-6)
+		// center points at the viewer
+		require.Equal(t, 1, n.Press(&kit.InputEvent{X: int(cx), Y: int(cy)}))
+		require.InDelta(t, 0, n.Color[0], 1e-6)
+		require.InDelta(t, 0, n.Color[1], 1e-6)
+		require.InDelta(t, 1, n.Color[2], 1e-6)
+		require.InDelta(t, 1, n.Color[3], 1e-6)
 
-	// right edge: +X, z = 0; top edge: +Y
-	require.Equal(t, 1, n.Drag(&kit.InputEvent{X: int(cx + r), Y: int(cy)}))
-	require.InDelta(t, 1, n.Color[0], 1e-6)
-	require.InDelta(t, 0, n.Color[1], 1e-6)
-	require.InDelta(t, 0, n.Color[2], 1e-6)
-	require.Equal(t, 1, n.Drag(&kit.InputEvent{X: int(cx), Y: int(cy - r)}))
-	require.InDelta(t, 0, n.Color[0], 1e-6)
-	require.InDelta(t, 1, n.Color[1], 1e-6)
-	require.InDelta(t, 0, n.Color[2], 1e-6)
+		// right edge: +X, z = 0; top edge: +Y
+		require.Equal(t, 1, n.Drag(&kit.InputEvent{X: int(cx + r), Y: int(cy)}))
+		require.InDelta(t, 1, n.Color[0], 1e-6)
+		require.InDelta(t, 0, n.Color[1], 1e-6)
+		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, 1, n.Drag(&kit.InputEvent{X: int(cx), Y: int(cy - r)}))
+		require.InDelta(t, 0, n.Color[0], 1e-6)
+		require.InDelta(t, 1, n.Color[1], 1e-6)
+		require.InDelta(t, 0, n.Color[2], 1e-6)
 
-	// outside the ball clamps to the rim
-	n.Press(&kit.InputEvent{X: int(cx + 2*r), Y: int(cy)})
-	require.InDelta(t, 1, n.Color[0], 1e-6)
-	require.InDelta(t, 0, n.Color[2], 1e-6)
+		// outside the ball clamps to the rim
+		n.Press(&kit.InputEvent{X: int(cx + 2*r), Y: int(cy)})
+		require.InDelta(t, 1, n.Color[0], 1e-6)
+		require.InDelta(t, 0, n.Color[2], 1e-6)
 
-	// a direction round-trips through the draw-space mapping
-	const nx, ny = 0.25, 0.5
-	n.Press(&kit.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
-	first := n.Color
-	require.InDelta(t, nx, first[0], 1e-6)
-	require.InDelta(t, ny, first[1], 1e-6)
-	require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
-	n.Press(&kit.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
-	require.InDelta(t, first[0], n.Color[0], 1e-6)
-	require.InDelta(t, first[1], n.Color[1], 1e-6)
-	require.InDelta(t, first[2], n.Color[2], 1e-6)
+		// a direction round-trips through the draw-space mapping
+		const nx, ny = 0.25, 0.5
+		n.Press(&kit.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
+		first := n.Color
+		require.InDelta(t, nx, first[0], 1e-6)
+		require.InDelta(t, ny, first[1], 1e-6)
+		require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
+		n.Press(&kit.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
+		require.InDelta(t, first[0], n.Color[0], 1e-6)
+		require.InDelta(t, first[1], n.Color[1], 1e-6)
+		require.InDelta(t, first[2], n.Color[2], 1e-6)
+	})
+
+	t.Run("NormalColorKeepsSigns", func(t *testing.T) {
+		n := New("", [3]float64{0, 0, 1}, Opt{})
+		require.NotNil(t, n)
+		n.SetColor([4]float32{-0.5, 1.5, 0.25, 1})
+		require.InDelta(t, -0.5, n.Color[0], 1e-6)
+		require.InDelta(t, 1.5, n.Color[1], 1e-6)
+	})
 }
 
-func TestNormalDraw(t *testing.T) {
+func TestNormal_Draw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(160, 160)
 	n := New("", [3]float64{0, 0, 1}, Opt{})
@@ -72,7 +82,7 @@ func TestNormalDraw(t *testing.T) {
 	require.Greater(t, center, rim)
 }
 
-func TestNormalBallMappingAndCallback(t *testing.T) {
+func TestNormalBallValue(t *testing.T) {
 	var got [3]float64
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
 		Size:     new(5.0),
@@ -103,15 +113,7 @@ func TestNormalBallMappingAndCallback(t *testing.T) {
 	require.InDelta(t, 1, got[2], 1e-6)
 }
 
-func TestNormalColorKeepsSigns(t *testing.T) {
-	n := New("", [3]float64{0, 0, 1}, Opt{})
-	require.NotNil(t, n)
-	n.SetColor([4]float32{-0.5, 1.5, 0.25, 1})
-	require.InDelta(t, -0.5, n.Color[0], 1e-6)
-	require.InDelta(t, 1.5, n.Color[1], 1e-6)
-}
-
-func TestNormalMeasures(t *testing.T) {
+func TestNormal_Measure(t *testing.T) {
 	kit.SetScale(1)
 	u := testRD.Unit()
 	normal := New("", [3]float64{0, 0, 1}, Opt{})

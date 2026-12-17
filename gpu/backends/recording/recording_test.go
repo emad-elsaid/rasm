@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/recording"
 )
 
-func TestRecordedSequence(t *testing.T) {
+func TestRecorder_Sink(t *testing.T) {
 	const W, H = 64, 48
 	col := [4]float32{1, 0.5, 0.25, 1}
 
@@ -81,95 +81,97 @@ func TestRecordedSequence(t *testing.T) {
 	require.Equal(t, [4]int{}, ops[10].Rect)
 }
 
-func TestTraceIsDetachedFromInputs(t *testing.T) {
-	rec := recording.New()
-	s := rec.Sink()
+func TestRecorder_Ops(t *testing.T) {
+	t.Run("TraceIsDetachedFromInputs", func(t *testing.T) {
+		rec := recording.New()
+		s := rec.Sink()
 
-	co := [][2]float32{{1, 2}, {3, 4}, {5, 6}}
-	colors := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
-	s.Triangles(co, colors)
-	co[0] = [2]float32{99, 99}
-	colors[0] = [4]float32{}
+		co := [][2]float32{{1, 2}, {3, 4}, {5, 6}}
+		colors := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
+		s.Triangles(co, colors)
+		co[0] = [2]float32{99, 99}
+		colors[0] = [4]float32{}
 
-	src := [4]float32{1, 2, 3, 4}
-	pm := &gpu.Pixmap{W: 1, H: 1, Format: gpu.PixmapARGB, PX: []uint32{0xFFFFFFFF}}
-	s.Image(0, 0, 8, 8, pm, &src, 1, 0)
-	src[0], src[1] = 90, 91
-	pm.W = 9
-	pm.PX[0] = 0
+		src := [4]float32{1, 2, 3, 4}
+		pm := &gpu.Pixmap{W: 1, H: 1, Format: gpu.PixmapARGB, PX: []uint32{0xFFFFFFFF}}
+		s.Image(0, 0, 8, 8, pm, &src, 1, 0)
+		src[0], src[1] = 90, 91
+		pm.W = 9
+		pm.PX[0] = 0
 
-	ops := rec.Ops()
-	require.Equal(t, [][2]float32{{1, 2}, {3, 4}, {5, 6}}, ops[0].Coords)
-	require.Equal(t, [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}, ops[0].Colors)
-	require.Equal(t, [4]float32{1, 2, 3, 4}, *ops[1].Src)
-	require.Equal(t, 1, ops[1].Pixmap.W)
-	require.Equal(t, []uint32{0xFFFFFFFF}, ops[1].Pixmap.PX)
+		ops := rec.Ops()
+		require.Equal(t, [][2]float32{{1, 2}, {3, 4}, {5, 6}}, ops[0].Coords)
+		require.Equal(t, [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}, ops[0].Colors)
+		require.Equal(t, [4]float32{1, 2, 3, 4}, *ops[1].Src)
+		require.Equal(t, 1, ops[1].Pixmap.W)
+		require.Equal(t, []uint32{0xFFFFFFFF}, ops[1].Pixmap.PX)
 
-	// Ops is a snapshot too: mutating it cannot rewrite the recorder.
-	ops[0].Coords[0] = [2]float32{99, 99}
-	require.Equal(t, [2]float32{1, 2}, rec.Ops()[0].Coords[0])
+		// Ops is a snapshot too: mutating it cannot rewrite the recorder.
+		ops[0].Coords[0] = [2]float32{99, 99}
+		require.Equal(t, [2]float32{1, 2}, rec.Ops()[0].Coords[0])
 
-	rec.Reset()
-	require.Empty(t, rec.Ops())
-	rec.Sink().EndFrame()
-	require.Equal(t, []recording.Op{{Kind: recording.EndFrame}}, rec.Ops())
-}
+		rec.Reset()
+		require.Empty(t, rec.Ops())
+		rec.Sink().EndFrame()
+		require.Equal(t, []recording.Op{{Kind: recording.EndFrame}}, rec.Ops())
+	})
 
-func TestAttachDetach(t *testing.T) {
-	const W, H = 32, 32
-	red := [4]float32{1, 0, 0, 1}
+	t.Run("AttachDetach", func(t *testing.T) {
+		const W, H = 32, 32
+		red := [4]float32{1, 0, 0, 1}
 
-	r := gpu.NewRaster(W, H)
-	rec := recording.New()
-	r.AttachSink(rec.Sink())
+		r := gpu.NewRaster(W, H)
+		rec := recording.New()
+		r.AttachSink(rec.Sink())
 
-	r.BeginFrame(W, H)
-	r.FillRect(4, 4, 8, 8, red)
-	r.EndFrame()
-	require.Equal(t, uint32(0), r.Pixels()[6*W+6], "a sink frame must not touch pixels")
-	attached := len(rec.Ops())
-	require.NotZero(t, attached)
+		r.BeginFrame(W, H)
+		r.FillRect(4, 4, 8, 8, red)
+		r.EndFrame()
+		require.Equal(t, uint32(0), r.Pixels()[6*W+6], "a sink frame must not touch pixels")
+		attached := len(rec.Ops())
+		require.NotZero(t, attached)
 
-	r.DetachSink()
-	require.False(t, r.SinkAttached())
-	r.Clear(0, 0, W, H)
-	r.FillRect(4, 4, 8, 8, red)
-	r.EndFrame()
-	require.Len(t, rec.Ops(), attached, "a detached raster must not reach the recorder")
-	require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "CPU rendering resumes")
+		r.DetachSink()
+		require.False(t, r.SinkAttached())
+		r.Clear(0, 0, W, H)
+		r.FillRect(4, 4, 8, 8, red)
+		r.EndFrame()
+		require.Len(t, rec.Ops(), attached, "a detached raster must not reach the recorder")
+		require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "CPU rendering resumes")
 
-	r.AttachSink(rec.Sink())
-	require.True(t, r.SinkAttached())
-	r.BeginFrame(W, H)
-	r.FillRect(4, 4, 8, 8, red)
-	r.EndFrame()
-	require.Greater(t, len(rec.Ops()), attached)
-	require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "re-attached sink draws no pixels")
-}
+		r.AttachSink(rec.Sink())
+		require.True(t, r.SinkAttached())
+		r.BeginFrame(W, H)
+		r.FillRect(4, 4, 8, 8, red)
+		r.EndFrame()
+		require.Greater(t, len(rec.Ops()), attached)
+		require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "re-attached sink draws no pixels")
+	})
 
-func TestMeshCapturesTextureIdentityAndUVs(t *testing.T) {
-	rec := recording.New()
-	vtx := []gpu.MeshVertex{{X: 0, Y: 0, U: 0, V: 0}, {X: 4, Y: 0, U: 1, V: 0}, {X: 0, Y: 4, U: 0, V: 1}}
-	rec.Sink().Mesh(vtx, []uint32{0, 1, 2}, 7, gpu.MeshNearest, 2, 3)
-	vtx[1].U = 0.5 // later mutation must not rewrite the trace
-	rec.Sink().Mesh([]gpu.MeshVertex{{U: 0.25}, {U: 0.5}, {U: 0.75}}, []uint32{0, 1, 2}, 8, 0, 0, 0)
+	t.Run("MeshCapturesTextureIdentityAndUVs", func(t *testing.T) {
+		rec := recording.New()
+		vtx := []gpu.MeshVertex{{X: 0, Y: 0, U: 0, V: 0}, {X: 4, Y: 0, U: 1, V: 0}, {X: 0, Y: 4, U: 0, V: 1}}
+		rec.Sink().Mesh(vtx, []uint32{0, 1, 2}, 7, gpu.MeshNearest, 2, 3)
+		vtx[1].U = 0.5 // later mutation must not rewrite the trace
+		rec.Sink().Mesh([]gpu.MeshVertex{{U: 0.25}, {U: 0.5}, {U: 0.75}}, []uint32{0, 1, 2}, 8, 0, 0, 0)
 
-	ops := rec.Ops()
-	require.Len(t, ops, 2)
+		ops := rec.Ops()
+		require.Len(t, ops, 2)
 
-	require.Equal(t, recording.Mesh, ops[0].Kind)
-	require.Equal(t, "mesh", ops[0].Kind.String())
-	require.Equal(t, 7, ops[0].MeshTexture)
-	require.Equal(t, gpu.MeshNearest, ops[0].Flags)
-	require.Equal(t, [2]float32{2, 3}, ops[0].MeshOffset)
-	require.Equal(t, float32(1), ops[0].MeshVerts[1].U)
-	require.Equal(t, []uint32{0, 1, 2}, ops[0].MeshIndices)
+		require.Equal(t, recording.Mesh, ops[0].Kind)
+		require.Equal(t, "mesh", ops[0].Kind.String())
+		require.Equal(t, 7, ops[0].MeshTexture)
+		require.Equal(t, gpu.MeshNearest, ops[0].Flags)
+		require.Equal(t, [2]float32{2, 3}, ops[0].MeshOffset)
+		require.Equal(t, float32(1), ops[0].MeshVerts[1].U)
+		require.Equal(t, []uint32{0, 1, 2}, ops[0].MeshIndices)
 
-	require.NotEqual(t, ops[0].MeshVerts[1].U, ops[1].MeshVerts[1].U, "two UV mappings are distinguishable")
-	require.Equal(t, 8, ops[1].MeshTexture)
+		require.NotEqual(t, ops[0].MeshVerts[1].U, ops[1].MeshVerts[1].U, "two UV mappings are distinguishable")
+		require.Equal(t, 8, ops[1].MeshTexture)
 
-	ops[0].MeshVerts[0].U = 99
-	require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")
+		ops[0].MeshVerts[0].U = 99
+		require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")
+	})
 }
 
 func checkPrimitives(t *testing.T, ops []recording.Op, col [4]float32) {

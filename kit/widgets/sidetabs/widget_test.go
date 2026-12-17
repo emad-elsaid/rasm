@@ -42,7 +42,7 @@ func overflowSide(h int) *Sidetabs {
 	return n
 }
 
-func TestSidetabsOwnDynamicIconItems(t *testing.T) {
+func TestNew(t *testing.T) {
 	n := New(nil, Opt{})
 	n.SetIconNames([]string{"OBJECT_DATA"})
 	require.Equal(t, 1, n.IconNameCount())
@@ -60,7 +60,7 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
 }
 
-func TestSideTabsWheelScrollsOnlyWhenOverflowing(t *testing.T) {
+func TestSidetabs_Wheel(t *testing.T) {
 	n := overflowSide(100)
 	require.Greater(t, sideExtent(n), n.H)
 	bar := &kit.InputEvent{X: n.X + 2, Y: n.Y + 30}
@@ -78,7 +78,7 @@ func TestSideTabsWheelScrollsOnlyWhenOverflowing(t *testing.T) {
 	require.Equal(t, 1, tall.Current) // today's behaviour: the bar cycles tabs
 }
 
-func TestSideTabsRevealChevronsAndResize(t *testing.T) {
+func TestSideBarW(t *testing.T) {
 	n := overflowSide(100)
 	total := sideExtent(n)
 	n.SelectTab(11)
@@ -110,7 +110,7 @@ func fillSentinel(r interface {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 
-func TestSideTabsDrawClipsToNodeRect(t *testing.T) {
+func TestSidetabs_Draw(t *testing.T) {
 	r := drawRig(300, 300)
 	fillSentinel(r, 300, 300)
 	sentinel := pixel(r, 0, 0)

@@ -44,11 +44,11 @@ func (w *customFixture) HandleCustomEvent(e *CustomEvent) int {
 	return 1
 }
 
-func TestNonCustomTouchMode(t *testing.T) {
+func TestCustomTouchMode(t *testing.T) {
 	require.Equal(t, TouchModeScroll, customTouchMode(newTestStack().BaseWidget()))
 }
 
-func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
+func TestContext_OwnCustoms(t *testing.T) {
 	rootA := newTestStack().BaseWidget()
 	ctxA := NewContext(rootA)
 	defer ctxA.Free()
@@ -68,18 +68,4 @@ func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
 	nb.Free()
 	require.Equal(t, before, len(customsSnapshot()), "freeing removes the registry entries")
 	require.Empty(t, ctxB.ownCustoms())
-}
-
-func TestCustomFreeClearsRegistrySlot(t *testing.T) {
-	a, b := newCustomFixture().BaseWidget(), newCustomFixture().BaseWidget()
-	before := len(customsSnapshot())
-	a.Free()
-	b.Free()
-	require.Equal(t, before-2, len(customsSnapshot()))
-	customsMu.Lock()
-	defer customsMu.Unlock()
-
-	for _, c := range customs[len(customs):cap(customs)] {
-		require.Nil(t, c, "vacated registry slots hold no pointer")
-	}
 }

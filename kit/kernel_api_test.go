@@ -8,23 +8,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCapabilityQueriesAreNilSafe(t *testing.T) {
-	var n *Base
-	var c *Metadata
-	require.False(t, n.Has(CapTextInput))
-	require.False(t, c.Has(CapTextInput))
-	require.False(t, n.Has(CapPopupOwner))
-	require.False(t, newTestCaption("").Has(CapPopupOwner))
+func TestMetadata_Has(t *testing.T) {
+	t.Run("CapabilityQueriesAreNilSafe", func(t *testing.T) {
+		var n *Base
+		var c *Metadata
+		require.False(t, n.Has(CapTextInput))
+		require.False(t, c.Has(CapTextInput))
+		require.False(t, n.Has(CapPopupOwner))
+		require.False(t, newTestCaption("").Has(CapPopupOwner))
+	})
+
+	t.Run("MetadataCarriesCapabilities", func(t *testing.T) {
+		c := &Metadata{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas}
+		require.True(t, c.Has(CapPopupOwner))
+		require.True(t, c.Has(CapCanvas))
+		require.False(t, c.Has(CapTextInput))
+	})
 }
 
-func TestMetadataCarriesCapabilities(t *testing.T) {
-	c := &Metadata{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas}
-	require.True(t, c.Has(CapPopupOwner))
-	require.True(t, c.Has(CapCanvas))
-	require.False(t, c.Has(CapTextInput))
-}
-
-func TestKernelRectAndDamageAPI(t *testing.T) {
+func TestNodeRect(t *testing.T) {
 	ctx, root := rig()
 	n := newTestCaption("").BaseWidget()
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
@@ -40,19 +42,6 @@ func TestKernelRectAndDamageAPI(t *testing.T) {
 	ctx.DirtyRect(R(1, 2, 3, 4))
 	require.Len(t, ctx.Dirty, 1)
 	require.Equal(t, R(1, 2, 3, 4), ctx.Dirty[0])
-}
-
-func TestMenuSpecCopyAndNewMenu(t *testing.T) {
-	items := []MenuItem{{
-		Text: "A",
-		Fn:   func(any) {},
-		Sub:  []MenuItem{{Text: "B"}},
-	}}
-	cp := MenuSpecCopy(items)
-	require.Equal(t, items[0].Text, cp[0].Text)
-	require.Len(t, cp[0].Sub, 1)
-	cp[0].Sub[0].Text = "changed"
-	require.Equal(t, "B", items[0].Sub[0].Text) // a deep copy
 }
 
 func rig() (*Context, *Base) {

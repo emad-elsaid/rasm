@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestColorConversions(t *testing.T) {
+func TestHSVRGBA(t *testing.T) {
 	cases := []struct {
 		h, s, v          float32
 		r, g, b          float32

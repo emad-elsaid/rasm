@@ -13,22 +13,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAcquireWarnsWhenLockCannotBeOpened(t *testing.T) {
-	var warn bytes.Buffer
-	release := acquireIn(filepath.Join(t.TempDir(), "missing"), "x.lock", &warn)
-	require.Contains(t, warn.String(), "not serialized")
-	release()
+func TestAcquireIn(t *testing.T) {
+	t.Run("AcquireWarnsWhenLockCannotBeOpened", func(t *testing.T) {
+		var warn bytes.Buffer
+		release := acquireIn(filepath.Join(t.TempDir(), "missing"), "x.lock", &warn)
+		require.Contains(t, warn.String(), "not serialized")
+		release()
+	})
+
+	t.Run("AcquireSerializesAndReleases", func(t *testing.T) {
+		var warn bytes.Buffer
+		dir := t.TempDir()
+		acquireIn(dir, "x.lock", &warn)()
+		acquireIn(dir, "x.lock", &warn)()
+		require.Empty(t, warn.String())
+	})
+
+	t.Run("AcquireRefusesASymlinkedLockFile", func(t *testing.T) {
+		dir := t.TempDir()
+		target := filepath.Join(dir, "victim")
+		require.NoError(t, os.WriteFile(target, []byte("keep"), 0o600))
+		require.NoError(t, os.Symlink(target, filepath.Join(dir, "x.lock")))
+		var warn bytes.Buffer
+		acquireIn(dir, "x.lock", &warn)()
+		require.Contains(t, warn.String(), "not serialized")
+	})
 }
 
-func TestAcquireSerializesAndReleases(t *testing.T) {
-	var warn bytes.Buffer
-	dir := t.TempDir()
-	acquireIn(dir, "x.lock", &warn)()
-	acquireIn(dir, "x.lock", &warn)()
-	require.Empty(t, warn.String())
-}
-
-func TestSecondAcquireBlocksUntilFirstReleases(t *testing.T) {
+func TestAcquire(t *testing.T) {
 	var warn bytes.Buffer
 	dir := t.TempDir()
 	releaseFirst := acquireIn(dir, "x.lock", &warn)
@@ -47,14 +59,4 @@ func TestSecondAcquireBlocksUntilFirstReleases(t *testing.T) {
 		t.Fatal("second Acquire never returned after release")
 	}
 	require.Empty(t, warn.String())
-}
-
-func TestAcquireRefusesASymlinkedLockFile(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "victim")
-	require.NoError(t, os.WriteFile(target, []byte("keep"), 0o600))
-	require.NoError(t, os.Symlink(target, filepath.Join(dir, "x.lock")))
-	var warn bytes.Buffer
-	acquireIn(dir, "x.lock", &warn)()
-	require.Contains(t, warn.String(), "not serialized")
 }

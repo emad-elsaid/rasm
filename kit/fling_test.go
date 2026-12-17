@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestVelocityTrackerSlope(t *testing.T) {
+func TestVtVelocity(t *testing.T) {
 	var vt velocityTracker
 	vtClear(&vt)
 	vtAdd(&vt, 0, 0, 0)
@@ -27,7 +27,7 @@ func TestVelocityTrackerSlope(t *testing.T) {
 	}())
 }
 
-func TestFlingSpline(t *testing.T) {
+func TestFlingStart(t *testing.T) {
 	_, ok := flingStart(10, 1)
 	require.False(t, ok, "below the minimum fling velocity")
 

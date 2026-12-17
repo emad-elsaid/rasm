@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSwitch(t *testing.T) {
+func TestLamp_Press(t *testing.T) {
 	a, b := New(), New()
 	a.Press(nil)
 	require.True(t, a.On)

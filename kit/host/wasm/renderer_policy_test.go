@@ -23,7 +23,7 @@ func TestAttachOutcome(t *testing.T) {
 	require.NoError(t, fatal)
 }
 
-func TestCanvasReplaceOnlyWhenHostCreated(t *testing.T) {
+func TestCanvasReplaceErr(t *testing.T) {
 	require.NoError(t, canvasReplaceErr(true))
 	require.Error(t, canvasReplaceErr(false))
 }

@@ -20,7 +20,7 @@ func regionSetup(t *testing.T) {
 	kit.MeasureReset()
 }
 
-func TestSidebarCategoriesAndActive(t *testing.T) {
+func TestSidebarCategories(t *testing.T) {
 	regionSetup(t)
 
 	s := New(Opt{})
@@ -52,7 +52,7 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 	require.True(t, inSidebarActive(s.Kids[3], active)) // pinned shows under any tab
 }
 
-func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
+func TestSidebarTabsW(t *testing.T) {
 	regionSetup(t)
 	s := New(Opt{})
 	s.Add(panel.New("", panel.Opt{}))
@@ -107,7 +107,7 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, -1, sidebarTabAt(testRD, s, s.X+10, s.Y+10))
 }
 
-func TestSidebarPressAndWheel(t *testing.T) {
+func TestSidebar_Wheel(t *testing.T) {
 	regionSetup(t)
 
 	s := New(Opt{})
@@ -141,7 +141,7 @@ func TestSidebarPressAndWheel(t *testing.T) {
 	require.Equal(t, 1, s.Current)
 }
 
-func TestSidebarDrawRotatedLabel(t *testing.T) {
+func TestSidebar_Draw(t *testing.T) {
 	regionSetup(t)
 	r := drawRig(120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
@@ -156,7 +156,7 @@ func TestSidebarDrawRotatedLabel(t *testing.T) {
 	require.Greater(t, lit, 0)
 }
 
-func TestRotatedLabelCacheConcurrent(t *testing.T) {
+func TestTextRotated(t *testing.T) {
 	regionSetup(t)
 
 	var wg sync.WaitGroup

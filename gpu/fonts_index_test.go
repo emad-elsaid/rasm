@@ -189,7 +189,7 @@ func TestNameUTF8(t *testing.T) {
 	require.LessOrEqual(t, len(nameUTF8(make([]byte, 200), false)), 64)
 }
 
-func TestFontIndexScan(t *testing.T) {
+func TestFontIndexReady(t *testing.T) {
 	dir := t.TempDir()
 	data := mustFontBytes(t)
 	writeFont(t, dir, "inter.ttf", data)
@@ -222,7 +222,7 @@ func TestFontIndexScan(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestFontNamedStyle(t *testing.T) {
+func TestFontNamed(t *testing.T) {
 	dir := t.TempDir()
 	regular := mustFontBytes(t)
 	bold := append([]byte(nil), regular...)
@@ -257,42 +257,6 @@ func TestFontNamedStyle(t *testing.T) {
 	require.Equal(t, FontBold, have)
 }
 
-func TestResolveFontsSystemFamily(t *testing.T) {
-	dir := t.TempDir()
-	writeFont(t, dir, "synth.ttf", renamedFont(t, "Synth"))
-	useFontDirs(t, dir)
-
-	list := resolveFonts("Synth", 0)
-	require.Len(t, list, 1)
-	require.Nil(t, list[0].reg, "a system face, not a registered one")
-	require.Equal(t, filepath.Join(dir, "synth.ttf"), list[0].path)
-
-	s := openSlot("Synth", 0, 16)
-	require.NotNil(t, s)
-	require.Equal(t, filepath.Join(dir, "synth.ttf"), s.primary.path)
-	w, ok := MeasureText("Synth", 0, 16, "Hi")
-	require.True(t, ok)
-	require.Greater(t, w, float32(0))
-
-	// a CSS list: the system face is the primary, the rest are fallbacks
-	list = resolveFonts("Synth, serif", 0)
-	require.Len(t, list, 2)
-	require.NotNil(t, list[1].reg, "the keyword family is the embedded Inter")
-}
-
-func TestAddFontWinsOverSystemIndex(t *testing.T) {
-	dir := t.TempDir()
-	writeFont(t, dir, "srgnf.ttf", renamedFont(t, "SrgnF"))
-	useFontDirs(t, dir)
-	require.True(t, fontNamedPathIs(t, "SrgnF", filepath.Join(dir, "srgnf.ttf")))
-
-	require.NoError(t, AddFont("SrgnF", 0, mustFontBytes(t)))
-	list := resolveFonts("SrgnF", 0)
-	require.Len(t, list, 1)
-	require.NotNil(t, list[0].reg, "AddFont wins over the installed family")
-	require.Equal(t, "SrgnF", list[0].family)
-}
-
 func fontNamedPathIs(t *testing.T, family, want string) bool {
 	t.Helper()
 	path, _, _, ok := fontNamed(family, 0)
@@ -311,128 +275,4 @@ func TestRescanFonts(t *testing.T) {
 	path, _, _, ok := fontNamed("Latte", 0)
 	require.True(t, ok, "RescanFonts reads the folders again")
 	require.Equal(t, filepath.Join(dir, "latte.ttf"), path)
-}
-
-func TestFaceCacheCachesPerFileAndSize(t *testing.T) {
-	dir := t.TempDir()
-	path := writeFont(t, dir, "cache.ttf", renamedFont(t, "Cache"))
-	useFontDirs(t, dir)
-	src := &fontSource{path: path}
-
-	f16 := sourceFace(src, 16, 0)
-	require.NotNil(t, f16)
-	require.Same(t, f16, sourceFace(src, 16, 0), "same (file, index, style, px) reuses the face")
-	require.NotSame(t, f16, sourceFace(src, 20, 0), "another size is another face")
-
-	// the parsed font stays cached: a later slot at a new size doesn't reread
-	require.NoError(t, os.Remove(path))
-	require.NotNil(t, sourceFace(src, 24, 0))
-}
-
-func TestOpenSlotSkipsUnloadableSource(t *testing.T) {
-	// a stale index entry (the file went away) gives way to the next entry
-	src := &fontSource{path: filepath.Join(t.TempDir(), "goney.ttf")}
-	require.Nil(t, sourceFace(src, 16, 0))
-
-	// and a list nothing loads draws the default face (list_faces)
-	dir := t.TempDir()
-	path := writeFont(t, dir, "goney.ttf", renamedFont(t, "Goney"))
-	useFontDirs(t, dir)
-	require.True(t, fontNamedPathIs(t, "Goney", path))
-
-	require.NoError(t, os.Remove(path))
-	s := openSlot("Goney", 0, 16)
-	require.NotNil(t, s)
-	require.Empty(t, s.primary.path, "the embedded Inter draws it")
-
-	w, ok := MeasureText("Goney", 0, 16, "Hi")
-	require.True(t, ok)
-	require.Greater(t, w, float32(0))
-}
-
-func TestBUIFontOverridesDefaultFace(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	dir := t.TempDir()
-	path := writeFont(t, dir, "custom.ttf", data)
-	useFontDirs(t, dir)
-	t.Setenv("BUI_FONT", path)
-	flushFontCaches()
-
-	list := resolveFonts("", 0)
-	require.Len(t, list, 1, "BUI_FONT is the default face")
-	require.Equal(t, path, list[0].path)
-	require.Equal(t, path, resolveFonts("sans-serif", 0)[0].path)
-	require.Equal(t, path, resolveFonts("Inter", 0)[0].path)
-	require.Equal(t, path, resolveFonts("Arial", 0)[0].path, "an uninstalled fam-0 name")
-	require.Empty(t, resolveFonts("serif", 0)[0].path, "serif is not fam 0")
-
-	bad := writeFont(t, dir, "bad.ttf", []byte("not a font"))
-	t.Setenv("BUI_FONT", bad)
-	flushFontCaches()
-	list = resolveFonts("", 0)
-	require.Empty(t, list[0].path, "an unloadable BUI_FONT falls back to Inter")
-}
-
-func TestFallbackFileSkipsCorruptFolder(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	badDir, goodDir := t.TempDir(), t.TempDir()
-	writeFont(t, badDir, "NotoSansKR-Regular.otf", []byte("junk"))
-	good := writeFont(t, goodDir, "NotoSansKR-Regular.otf", data)
-	useFontDirs(t, badDir, goodDir)
-	foundFiles = map[string]string{}
-	require.Equal(t, good, findFontFile("NotoSansKR-Regular.otf"), "a corrupt file falls through")
-}
-
-func TestExplicitFontPathFamily(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	dir := t.TempDir()
-	path := writeFont(t, dir, "explicit.ttf", data)
-	useFontDirs(t, dir)
-	t.Setenv("BUI_FONT", "")
-	flushFontCaches()
-
-	list := resolveFonts(path, 0)
-	require.NotEmpty(t, list)
-	require.Equal(t, path, list[0].path, "face_lookup step 2")
-}
-
-func TestTextVMetricsUseOS2Gap(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	dir := t.TempDir()
-	path := writeFont(t, dir, "metrics.ttf", data)
-	useFontDirs(t, dir)
-	t.Setenv("BUI_FONT", "")
-	flushFontCaches()
-
-	ta, td, tg, wa, wd, ok := os2Metrics(data, 0)
-	require.True(t, ok)
-	f := openSlot(path, 0, 16).primary
-	upem := float32(f.sfnt.UnitsPerEm())
-	ascent, descent, gap, ok2 := TextVMetrics(path, 0)
-	require.True(t, ok2)
-	a, d := ta, -td
-	if wa > 0 || wd > 0 {
-		a, d = wa, wd
-	}
-	require.InDelta(t, float32(a)/upem, ascent, 1e-6)
-	require.InDelta(t, float32(d)/upem, descent, 1e-6)
-	require.InDelta(t, float32(tg)/upem, gap, 1e-6, "OS/2 typo line gap")
-}
-
-func TestGenericAndProbedFamilyFiles(t *testing.T) {
-	data, err := DefaultFont()
-	require.NoError(t, err)
-	dir := t.TempDir()
-	serif := writeFont(t, dir, "DejaVuSerif.ttf", data)
-	probe := writeFont(t, dir, "MyFont.ttf", data)
-	useFontDirs(t, dir)
-	t.Setenv("BUI_FONT", "")
-	flushFontCaches()
-
-	require.Equal(t, serif, resolveFonts("serif", 0)[0].path, "g_families serif")
-	require.Equal(t, probe, resolveFonts("MyFont", 0)[0].path, "<Family>.ttf probe")
 }

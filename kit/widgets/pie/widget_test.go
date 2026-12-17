@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPieGeometryAndDirectionPick(t *testing.T) {
+func TestOpenPie(t *testing.T) {
 	ctx, _ := menutest.MenuRig(t)
 	ctx.PointerX, ctx.PointerY = 200, 150
 	var picked []string
@@ -57,7 +57,7 @@ func TestPieGeometryAndDirectionPick(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 }
 
-func TestPieKeyboardAccelsAndMore(t *testing.T) {
+func TestPie_Key(t *testing.T) {
 	ctx, _ := menutest.MenuRig(t)
 	ctx.PointerX, ctx.PointerY = 200, 150
 	var items []kit.MenuItem
@@ -101,7 +101,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx.ClosePopups()
 }
 
-func TestPieUnicodeAcceleratorRange(t *testing.T) {
+func TestPieAccelRange(t *testing.T) {
 	start, end := pieAccelRange("界面", '界')
 	require.Equal(t, 0, start)
 	require.Equal(t, len("界"), end)

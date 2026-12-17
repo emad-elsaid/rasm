@@ -30,7 +30,7 @@ func TestShellAppID(t *testing.T) {
 	require.Equal(t, "org.example.App", ShellAppID())
 }
 
-func TestShellCallbacks(t *testing.T) {
+func TestShellSetCallbacks(t *testing.T) {
 	t.Cleanup(func() { ShellSetCallbacks(nil) })
 	require.Nil(t, shellState.cb.Emit)
 
@@ -61,7 +61,7 @@ func TestShellCallbacks(t *testing.T) {
 	shellEmit(nil, kit.EvClick, nil, 1, 0) // nil listener: no panic
 }
 
-func TestTrayAndNotifyUnsupported(t *testing.T) {
+func TestTraySetIcon(t *testing.T) {
 	require.Nil(t, NewTray("icon.png", "tooltip"))
 
 	require.False(t, TraySetIcon(nil, "icon.png"))
@@ -82,7 +82,7 @@ func TestTrayAndNotifyUnsupported(t *testing.T) {
 	require.Zero(t, ShellNotify("", "", ""))
 }
 
-func TestRecentFilesBookkeeping(t *testing.T) {
+func TestRecentFiles(t *testing.T) {
 	ClearRecentFiles()
 	t.Cleanup(ClearRecentFiles)
 

@@ -164,9 +164,9 @@ Transparent (32-bit ARGB) windows stay on software.
 `kit/host/x11` also exposes `SetKeepAlive` and `SetStopCheck` for hosts that
 drive `Pump` themselves.
 
-Live tests open real toplevels: `TestX11WindowLive`, `TestX11PresentDamageLive`,
-`TestX11ClipboardExternalLive`, `TestX11WMLive`; the GPU paths are
-`TestLiveX11GLPresent` and `TestLiveX11VulkanPresent`.
+Live tests open real toplevels: `TestNewWindow/X11WindowLive`, `TestWindow_RenderNow`,
+`TestWindow_ClipGet/X11ClipboardExternalLive`, `TestWindow_WMGet/X11WMLive`; the GPU paths are
+`TestWindow_Present/LiveX11GLPresent` and `TestWindow_Present/LiveX11VulkanPresent`.
 
 ## Wayland
 
@@ -271,17 +271,17 @@ BUI_HOST=wayland BUI_WAYLAND_DEBUG=1 go run ./cmd/demo -mode ui
 BUI_UI_SCALE=1.5 go run ./cmd/demo -mode ui
 ```
 
-Live tests: `TestWaylandWindowLive`, `TestWaylandPresentDamageLive`,
-`TestWaylandPointerLive`, `TestWaylandKeyboardLive`,
-`TestWaylandTouchHandlersLive`, `TestWaylandTextInputLive`,
-`TestWaylandCursorShapeLive`, `TestWaylandResizeViewportLive`,
-`TestWaylandLayerShellLive`, `TestWaylandVulkanLive` and the bundle's
-`TestBundlePrefersWaylandLive`. Each skips when its compositor feature or
-driver is missing. `TestWaylandDragLive` also skips: `start_drag` needs an
+Live tests: `TestNewWindow/WaylandWindowLive`, `TestHostState_Present`,
+`TestHostState_PointerButton`, `TestHostState_KeyboardKey/WaylandKeyboardLive`,
+`TestHostState_TouchDown`, `TestHostState_SetupTextInput`,
+`TestHostState_EnsureCursorShape`, `TestWindow_ApplyViewport/WaylandResizeViewportLive`,
+`TestLayerShell_GetLayerSurface/WaylandLayerShellLive`, `TestWindow_Vulkan/WaylandVulkanLive` and the bundle's
+`TestSupported`. Each skips when its compositor feature or
+driver is missing. `TestWindow_DragStart/WaylandDragLive` also skips: `start_drag` needs an
 input serial from a real input event (pointer button, touch or keyboard), so
 the live drag cannot run unattended. The
-synthetic routing tests (`TestDragEnterMotionDropURIList`, `TestDragLeave`,
-`TestDragMimePriority`, `TestDragStartGuards`) pass headless.
+synthetic routing tests (`TestHostState_DragEnter/DragEnterMotionDropURIList`, `TestHostState_DragLeave`,
+`TestDragMime`, `TestWindow_DragStart/DragStartGuards`) pass headless.
 
 ## WASM
 

@@ -21,7 +21,7 @@ func areaBody(name string) *kit.Base {
 	return column.New(column.Opt{}, label.New(name, label.Opt{})).BaseWidget()
 }
 
-func TestAreaRegionsMapping(t *testing.T) {
+func TestArea_Editor(t *testing.T) {
 	header := label.New("header", label.Opt{})
 	body := areaBody("body")
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))

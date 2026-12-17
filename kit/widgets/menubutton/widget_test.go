@@ -13,7 +13,7 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
+func TestMenubutton_Draw(t *testing.T) {
 	ctx, root := menutest.PickerRig(t)
 	mb := New("", nil, Opt{})
 	mb.Text = "File"
@@ -61,7 +61,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
 
-func TestMenubuttonKeyOpens(t *testing.T) {
+func TestMenubutton_Key(t *testing.T) {
 	ctx, root := menutest.PickerRig(t)
 	mb := New("", nil, Opt{})
 	mb.Text = "File"
@@ -74,7 +74,7 @@ func TestMenubuttonKeyOpens(t *testing.T) {
 	require.Equal(t, 2, menu.MenuRowCount(ctx.Popup(0)))
 }
 
-func TestMenuButtonDescriptions(t *testing.T) {
+func TestMenubutton_SetMenuItems(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIconLookup(t *testing.T) {
+func TestIconsLookup(t *testing.T) {
 	// Blender's SVG icons come first, BUI's vector icons after
 	require.Equal(t, SVGBase, IconsLookup("NONE"))
 	require.Greater(t, IconsLookup("TRASH"), SVGBase)
@@ -32,7 +32,7 @@ func TestIconLookup(t *testing.T) {
 	require.Zero(t, IconListName(IconListCount()))
 }
 
-func TestIconTints(t *testing.T) {
+func TestIconTint(t *testing.T) {
 	// SCENE_DATA is kind 1: the scene tint
 	tint := IconTint(IconsLookup("SCENE_DATA"))
 	require.NotNil(t, tint)
@@ -42,7 +42,7 @@ func TestIconTints(t *testing.T) {
 	require.Nil(t, IconTint(IconsLookup("TRASH"))) // mono: the text color
 }
 
-func TestChevronScale(t *testing.T) {
+func TestIconImage(t *testing.T) {
 	white := [4]float32{1, 1, 1, 1}
 	right := IconImage("RIGHTARROW", 16, white)
 	require.NotNil(t, right)
@@ -61,7 +61,7 @@ func TestChevronScale(t *testing.T) {
 	require.NotZero(t, right17.PX[11*8+1]>>24, "scaling to rounded width reaches the bottom row")
 }
 
-func TestIconRasterAndDraw(t *testing.T) {
+func TestRenderer_Icon(t *testing.T) {
 	r := drawRig(24, 24)
 	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
 	painted := 0
@@ -103,7 +103,7 @@ func TestIconRasterAndDraw(t *testing.T) {
 	require.Greater(t, painted, 0, "the vector icon path paints")
 }
 
-func TestTextIconLayout(t *testing.T) {
+func TestRenderer_TextIcon(t *testing.T) {
 	r := drawRig(120, 20)
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
@@ -125,7 +125,7 @@ func TestTextIconLayout(t *testing.T) {
 	require.Positive(t, label)
 }
 
-func TestColorHelpers(t *testing.T) {
+func TestColorOver(t *testing.T) {
 	over := ColorOver([4]uint8{255, 0, 0, 128}, [4]uint8{0, 0, 255, 255})
 	// the C's float expression: back + (c-back) * a / 255 + 0.5
 	require.Equal(t, uint8(128), over[0])
@@ -149,46 +149,7 @@ func painted(r *gpu.Raster) int {
 	return n
 }
 
-func TestTextShadowStyles(t *testing.T) {
-	defer func() {
-		SetTextShadow(true)
-		SetTextShadowStyle(1)
-	}()
-	col := [4]uint8{255, 255, 255, 255}
-
-	// the window is opaque: the shadow blends over its background
-	white := [4]float32{1, 1, 1, 1}
-	SetTextShadow(false)
-	r0 := drawRig(80, 24)
-	testRD.FillF(0, 0, 80, 24, white)
-	testRD.TextOut(10, 18, "o", col, false)
-
-	SetTextShadow(true)
-	t.Cleanup(func() { testRD.Shadow = 1 })
-	testRD.Shadow = 1
-	r1 := drawRig(80, 24)
-	testRD.FillF(0, 0, 80, 24, white)
-	testRD.TextOut(10, 18, "o", col, false)
-	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
-	// the drop shadow sits 1 px down: some pixels are darker than without it
-	darker := 0
-
-	for i := range r0.Pixels() {
-		if r1.Pixels()[i]&0xFF < r0.Pixels()[i]&0xFF {
-			darker++
-		}
-	}
-	require.Greater(t, darker, 0, "the drop shadow darkens the row under the glyph")
-
-	testRD.Shadow = 3
-	r3 := drawRig(80, 24)
-	testRD.FillF(0, 0, 80, 24, white)
-	testRD.TextOut(10, 18, "o", col, false)
-	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
-	require.Equal(t, r1.Pixels(), r3.Pixels(), "Blender filters styles 1 and 3 identically")
-}
-
-func TestTextUnderline(t *testing.T) {
+func TestRenderer_TextUnderline(t *testing.T) {
 	defer testRD.TextUnderline(-1)
 	col := [4]uint8{255, 255, 255, 255}
 	r := drawRig(80, 24)

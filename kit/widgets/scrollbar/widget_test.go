@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestScrollbarAxis(t *testing.T) {
+func TestScrollbar_SetVertical(t *testing.T) {
 	rd := kit.NewRenderer()
 	sb := New(Opt{})
 	width, height := kit.Natural(sb, rd)
@@ -21,7 +21,7 @@ func TestScrollbarAxis(t *testing.T) {
 	require.Equal(t, width, h)
 }
 
-func TestScrollbarFractions(t *testing.T) {
+func TestScrollbar_Wheel(t *testing.T) {
 	sb := New(Opt{})
 	require.NotNil(t, sb)
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
@@ -51,7 +51,7 @@ func TestScrollbarFractions(t *testing.T) {
 	require.Equal(t, 3.0, got.Amount)
 }
 
-func TestScrollbarMovetoClampsSpan(t *testing.T) {
+func TestScrollbar_MoveTo(t *testing.T) {
 	sb := New(Opt{})
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0

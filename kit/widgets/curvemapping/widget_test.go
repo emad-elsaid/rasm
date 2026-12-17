@@ -23,7 +23,7 @@ func requirePoints(t *testing.T, want, got []CurvePoint) {
 	}
 }
 
-func TestCurveMappingMappingAndPoints(t *testing.T) {
+func TestFallbackCurvePoints(t *testing.T) {
 	peak := []CurvePoint{{X: 0, Y: 0}, {X: 0.5, Y: 1}, {X: 1, Y: 0}}
 	var gotChannel string
 	var gotPoints []CurvePoint
@@ -79,7 +79,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 
 const maxKitChannels = 4 // the kit curve capacity
 
-func TestCurveMappingChannelCap(t *testing.T) {
+func TestCurveChannel(t *testing.T) {
 	for _, n := range []int{1, 4, 5, 7} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			names := []string{"A", "B", "C", "D", "E", "F", "G"}[:n]

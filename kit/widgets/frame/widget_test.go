@@ -18,27 +18,43 @@ func geomNode(t *testing.T, manager, side, reqw, reqh int) *label.Label {
 	return n
 }
 
-func TestFramePackMeasureAndArrange(t *testing.T) {
-	rd := kit.NewRenderer()
-	kit.SetScale(1)
-	kit.MeasureReset()
-	a := geomNode(t, kit.GeomPack, 0, 40, 10)
-	b := geomNode(t, kit.GeomPack, 0, 100, 30)
-	a.Geom.Anchor = kit.AnchorW
-	b.Geom.Anchor = kit.AnchorW
-	f := New(a, b)
+func TestFrame_Arrange(t *testing.T) {
+	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		kit.SetScale(1)
+		kit.MeasureReset()
+		a := geomNode(t, kit.GeomPack, 0, 40, 10)
+		b := geomNode(t, kit.GeomPack, 0, 100, 30)
+		a.Geom.Anchor = kit.AnchorW
+		b.Geom.Anchor = kit.AnchorW
+		f := New(a, b)
 
-	w, h := kit.Natural(f, rd)
-	require.Equal(t, 100, w)
-	require.Equal(t, 40, h)
+		w, h := kit.Natural(f, rd)
+		require.Equal(t, 100, w)
+		require.Equal(t, 40, h)
 
-	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	f.Arrange(rd)
-	require.Equal(t, kit.R(0, 0, 40, 10), kit.R(a.X, a.Y, a.W, a.H))
-	require.Equal(t, kit.R(0, 10, 100, 30), kit.R(b.X, b.Y, b.W, b.H))
+		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
+		f.Arrange(rd)
+		require.Equal(t, kit.R(0, 0, 40, 10), kit.R(a.X, a.Y, a.W, a.H))
+		require.Equal(t, kit.R(0, 10, 100, 30), kit.R(b.X, b.Y, b.W, b.H))
+	})
+
+	t.Run("FramePlace", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		kit.SetScale(1)
+		kit.MeasureReset()
+		f := New()
+		c := label.New("", label.Opt{})
+		c.SetGeometry(kit.Geom{Manager: kit.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: kit.AnchorN | kit.AnchorW})
+		f.Add(c)
+		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
+		f.Arrange(rd)
+		cw, ch := kit.Natural(c, rd)
+		require.Equal(t, kit.R(100, 50, cw, ch), kit.R(c.X, c.Y, c.W, c.H))
+	})
 }
 
-func TestFrameHeaderInsetsAndGrid(t *testing.T) {
+func TestFrameHeaderH(t *testing.T) {
 	rd := kit.NewRenderer()
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -63,7 +79,7 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	require.Equal(t, kit.R(l, top, 20, 10), kit.R(c.X, c.Y, c.W, c.H))
 }
 
-func TestFrameGridWeights(t *testing.T) {
+func TestFrame_SetGridWeight(t *testing.T) {
 	rd := kit.NewRenderer()
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -90,21 +106,7 @@ func TestFrameGridWeights(t *testing.T) {
 	require.Equal(t, kit.R(100, 0, 100, 10), kit.R(b.X, b.Y, b.W, b.H))
 }
 
-func TestFramePlace(t *testing.T) {
-	rd := kit.NewRenderer()
-	kit.SetScale(1)
-	kit.MeasureReset()
-	f := New()
-	c := label.New("", label.Opt{})
-	c.SetGeometry(kit.Geom{Manager: kit.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: kit.AnchorN | kit.AnchorW})
-	f.Add(c)
-	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	f.Arrange(rd)
-	cw, ch := kit.Natural(c, rd)
-	require.Equal(t, kit.R(100, 50, cw, ch), kit.R(c.X, c.Y, c.W, c.H))
-}
-
-func TestHitPicksTopmostManagedChild(t *testing.T) {
+func TestFrame_Hit(t *testing.T) {
 	f := New()
 	f.W, f.H = 100, 100
 	back := geomNode(t, kit.GeomPlace, 0, 30, 30)
@@ -122,7 +124,7 @@ func TestHitPicksTopmostManagedChild(t *testing.T) {
 	require.Nil(t, f.Hit(5, 5))
 }
 
-func TestDistributeUsesOnlyUsedWeights(t *testing.T) {
+func TestDistribute(t *testing.T) {
 	var w [gridMax]float32
 	w[0], w[1], w[5] = 1, 1, 6 // column 5 doesn't exist
 	sizes := []int{0, 0}

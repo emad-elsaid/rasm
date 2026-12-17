@@ -52,63 +52,67 @@ func (r *imeRecorder) kinds() []string {
 	return out
 }
 
-func TestImeProtocolPreeditUpdates(t *testing.T) {
-	p := &imeProtocol{}
-	r := &imeRecorder{}
-	p.preeditString("にほ", 6, 6)
-	require.Empty(t, r.calls, "events wait for done")
-	p.apply(r)
-	require.Equal(t, []string{"start", "update"}, r.kinds())
-	require.Equal(t, kit.ImeEvent{Composite: "にほ", CursorPos: 6, SelStart: -1, SelEnd: -1}, r.calls[1].ev)
+func TestImeProtocol_PreeditString(t *testing.T) {
+	t.Run("ImeProtocolPreeditUpdates", func(t *testing.T) {
+		p := &imeProtocol{}
+		r := &imeRecorder{}
+		p.preeditString("にほ", 6, 6)
+		require.Empty(t, r.calls, "events wait for done")
+		p.apply(r)
+		require.Equal(t, []string{"start", "update"}, r.kinds())
+		require.Equal(t, kit.ImeEvent{Composite: "にほ", CursorPos: 6, SelStart: -1, SelEnd: -1}, r.calls[1].ev)
 
-	// a longer preedit replaces the old one in place
-	p.preeditString("にほん", 9, 9)
-	p.apply(r)
-	require.Equal(t, []string{"start", "update", "update"}, r.kinds())
+		// a longer preedit replaces the old one in place
+		p.preeditString("にほん", 9, 9)
+		p.apply(r)
+		require.Equal(t, []string{"start", "update", "update"}, r.kinds())
 
-	// an empty preedit ends the composition
-	p.preeditString("", 0, 0)
-	p.apply(r)
-	require.Equal(t, []string{"start", "update", "update", "end"}, r.kinds())
-	require.False(t, p.composing)
+		// an empty preedit ends the composition
+		p.preeditString("", 0, 0)
+		p.apply(r)
+		require.Equal(t, []string{"start", "update", "update", "end"}, r.kinds())
+		require.False(t, p.composing)
+	})
+
+	t.Run("ImeProtocolClauseIsTheHighlight", func(t *testing.T) {
+		p := &imeProtocol{}
+		r := &imeRecorder{}
+		p.preeditString("かな", 0, 6) // cursor_begin != cursor_end: the clause
+		p.apply(r)
+		require.Equal(t, kit.ImeEvent{Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6}, r.calls[1].ev)
+	})
 }
 
-func TestImeProtocolClauseIsTheHighlight(t *testing.T) {
-	p := &imeProtocol{}
-	r := &imeRecorder{}
-	p.preeditString("かな", 0, 6) // cursor_begin != cursor_end: the clause
-	p.apply(r)
-	require.Equal(t, kit.ImeEvent{Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6}, r.calls[1].ev)
+func TestImeProtocol_Apply(t *testing.T) {
+	t.Run("ImeProtocolCommitThenNewPreedit", func(t *testing.T) {
+		p := &imeProtocol{}
+		r := &imeRecorder{}
+		p.preeditString("a", 1, 1)
+		p.apply(r)
+
+		p.preeditString("b", 1, 1)
+		p.commitString("日本")
+		p.apply(r)
+		require.Equal(t, []string{"start", "update", "end", "update", "start", "update"}, r.kinds())
+		require.Equal(t, "日本", r.calls[3].ev.Result)
+		require.Equal(t, "b", r.calls[5].ev.Composite)
+		require.True(t, p.composing)
+	})
+
+	t.Run("ImeProtocolDeleteBeforeCommit", func(t *testing.T) {
+		p := &imeProtocol{}
+		r := &imeRecorder{}
+		p.deleteSurrounding(2, 1)
+		p.commitString("x")
+		p.apply(r)
+		require.Equal(t, []string{"before", "after", "update"}, r.kinds())
+		require.Equal(t, 2, r.calls[0].n)
+		require.Equal(t, 1, r.calls[1].n)
+		require.Equal(t, "x", r.calls[2].ev.Result)
+	})
 }
 
-func TestImeProtocolCommitThenNewPreedit(t *testing.T) {
-	p := &imeProtocol{}
-	r := &imeRecorder{}
-	p.preeditString("a", 1, 1)
-	p.apply(r)
-
-	p.preeditString("b", 1, 1)
-	p.commitString("日本")
-	p.apply(r)
-	require.Equal(t, []string{"start", "update", "end", "update", "start", "update"}, r.kinds())
-	require.Equal(t, "日本", r.calls[3].ev.Result)
-	require.Equal(t, "b", r.calls[5].ev.Composite)
-	require.True(t, p.composing)
-}
-
-func TestImeProtocolDeleteBeforeCommit(t *testing.T) {
-	p := &imeProtocol{}
-	r := &imeRecorder{}
-	p.deleteSurrounding(2, 1)
-	p.commitString("x")
-	p.apply(r)
-	require.Equal(t, []string{"before", "after", "update"}, r.kinds())
-	require.Equal(t, 2, r.calls[0].n)
-	require.Equal(t, 1, r.calls[1].n)
-	require.Equal(t, "x", r.calls[2].ev.Result)
-}
-
-func TestImeProtocolCancel(t *testing.T) {
+func TestImeProtocol_Cancel(t *testing.T) {
 	p := &imeProtocol{}
 	r := &imeRecorder{}
 	p.preeditString("a", 1, 1)
@@ -120,7 +124,7 @@ func TestImeProtocolCancel(t *testing.T) {
 	require.Empty(t, p.preedit)
 }
 
-func TestImeCursorRect(t *testing.T) {
+func TestTextInputDriver_CursorRect(t *testing.T) {
 	win := &Window{rscale: 1, ctx: kit.NewContext(column.New(column.Opt{}))}
 	d := &textInputDriver{}
 	st := kit.ImeState{CaretX: 10, CaretY: 8, CaretW: 2, CaretH: 16}
@@ -186,7 +190,7 @@ func imeTestWindow(t *testing.T, content string) (*Window, *text.Text) {
 	return &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}, n
 }
 
-func TestTextInputDriverEnableDisable(t *testing.T) {
+func TestTextInputDriver_Sync(t *testing.T) {
 	win, n := imeTestWindow(t, "hello")
 	req := &fakeImeRequests{}
 	d := &textInputDriver{ti: req, active: true, win: win}
@@ -216,7 +220,7 @@ func TestTextInputDriverEnableDisable(t *testing.T) {
 	require.False(t, d.enabled)
 }
 
-func TestTextInputDriverKeyboardLeaveEndsComposition(t *testing.T) {
+func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 	win, n := imeTestWindow(t, "hello")
 	req := &fakeImeRequests{}
 	d := &textInputDriver{ti: req, active: true, win: win, enabled: true}
@@ -231,9 +235,9 @@ func TestTextInputDriverKeyboardLeaveEndsComposition(t *testing.T) {
 	require.False(t, win.ctx.ImeComposing())
 }
 
-// TestWaylandTextInputLive binds the seat's text input on the running
+// TestHostState_SetupTextInput binds the seat's text input on the running
 // compositor; no input method has to be running for the object to exist.
-func TestWaylandTextInputLive(t *testing.T) {
+func TestHostState_SetupTextInput(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
 	ctx := kit.NewContext(column.New(column.Opt{}))
@@ -250,7 +254,7 @@ func TestWaylandTextInputLive(t *testing.T) {
 	}
 }
 
-func TestKitImeApplierComposes(t *testing.T) {
+func TestKitImeApplier_Update(t *testing.T) {
 	win, n := imeTestWindow(t, "ab")
 	win.ctx.FocusNode(n)
 	n.Edit.Anchor = -1
@@ -304,10 +308,10 @@ func tiDelete(before, after uint32) []byte {
 	return buf
 }
 
-// TestTextInputDispatch routes the hand-written protocol events, including
+// TestTextInputProxy_Dispatch routes the hand-written protocol events, including
 // a stale enter for a surface that is already gone (the generated client
 // type-asserted it and panicked).
-func TestTextInputDispatch(t *testing.T) {
+func TestTextInputProxy_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
 	win := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)

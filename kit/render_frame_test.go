@@ -39,7 +39,7 @@ func writeTestGIF(t *testing.T) string {
 	return path
 }
 
-func TestConcurrentImageFrames(t *testing.T) {
+func TestNewRenderFrame(t *testing.T) {
 	path := writeTestGIF(t)
 
 	var wg sync.WaitGroup

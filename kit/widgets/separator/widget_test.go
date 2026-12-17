@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSeparatorLineFlag(t *testing.T) {
+func TestSeparator_SetLine(t *testing.T) {
 	rd := kit.NewRenderer()
 	r := gpu.NewRaster(40, 20)
 	rd.BeginFrame(r, 40, 20)

@@ -29,62 +29,124 @@ func imeRig(t *testing.T, text string) (*kit.Context, *Textarea, *gpu.Raster) {
 	return ctx, n, r
 }
 
-func TestImeTextareaComposition(t *testing.T) {
-	ctx, n, r := imeRig(t, "hello")
-	ctx.FocusNode(n)
-	require.Same(t, &n.Base, ctx.Focus)
-	TextareaSetCaret(n, 5)
+func TestTextarea_Press(t *testing.T) {
+	ta := textareaRig(t, 240, 160)
+	ctx := ta.Ctx()
+	require.False(t, ctx.Focus == ta.BaseWidget())
 
-	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
-	require.True(t, ctx.ImeComposing())
-	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
-		Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6,
-	}))
-	require.Equal(t, "かな", n.ime.Text)
+	TextareaSetText(ta, "abc\ndef")
+	// a click on the second line starts editing there
+	lineH := taLineH(ta)
+	ctx.Press(fieldtest.Renderer.Pad(), fieldtest.Renderer.Pad()/2+lineH+lineH/2, 0)
+	require.Same(t, ta.BaseWidget(), ctx.Focus)
+	require.Equal(t, 4, TextareaCaret(ta), "the offset at the start of line 2")
 
-	ctx.Render(r, 300, 200, true)
-	require.True(t, n.ime.CandValid)
-	require.True(t, n.ime.CaretValid)
-	require.GreaterOrEqual(t, n.ime.CaretX, n.X)
-	require.Equal(t, taLineH(n), n.ime.CaretH)
-
-	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
-		Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
-	}))
-	require.Equal(t, "hello世界", TextareaText(n))
-
-	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionEnd, nil))
-	require.False(t, ctx.ImeComposing())
-	require.Empty(t, n.ime.Text)
+	ctx.Key("X", "X", 0)
+	require.Equal(t, "abc\nXdef", TextareaText(ta))
+	ctx.Key("", "Return", 0)
+	require.Equal(t, "abc\nX\ndef", TextareaText(ta), "Return inserts a newline")
+	require.Same(t, ta.BaseWidget(), ctx.Focus, "Return keeps the text area focused")
+	ctx.Key("\t", "Tab", 0)
+	require.Equal(t, "abc\nX\n    def", TextareaText(ta), "Tab inserts four spaces")
+	require.Equal(t, "abc\nX\n    def", TextareaText(ta))
 }
 
-func TestImeTextareaDeleteSurrounding(t *testing.T) {
-	ctx, n, _ := imeRig(t, "abcdef")
-	ctx.FocusNode(n)
-	TextareaSetCaret(n, 4)
-	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
-	require.Equal(t, "abf", TextareaText(n))
-	require.Equal(t, 2, TextareaCaret(n))
-}
+func TestTextarea_Key(t *testing.T) {
+	t.Run("TextareaColumnMemory", func(t *testing.T) {
+		ta := textareaRig(t, 240, 200)
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		TextareaSetText(ta, "abcdef\nxy\nabcdef")
+		TextareaSetCaret(ta, 6)
 
-func TestImeTextareaDeleteSurroundingIgnoresSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, "abcdef")
-	ctx.FocusNode(n)
-	TextareaSetCaret(n, 3)
-	n.anchor = 1 // selects "bc"
-	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
-	require.Equal(t, "aef", TextareaText(n))
-	require.Equal(t, 1, TextareaCaret(n))
-	require.Equal(t, -1, n.anchor)
-}
+		ctx.Key("", "End", 0)
+		require.Equal(t, 6, TextareaCaret(ta))
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 9, TextareaCaret(ta), "a short line clamps to its end")
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 16, TextareaCaret(ta), "the remembered column returns")
+		ctx.Key("", "Up", 0)
+		require.Equal(t, 9, TextareaCaret(ta))
+		ctx.Key("", "Up", 0)
+		require.Equal(t, 6, TextareaCaret(ta))
+	})
 
-func TestImeTextareaCommitOnEndEdit(t *testing.T) {
-	ctx, n, _ := imeRig(t, "hi")
-	ctx.FocusNode(n)
-	TextareaSetCaret(n, 2)
-	ctx.ImeEvent(kit.ImeCompositionStart, nil)
-	ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
-	ctx.FocusNode(nil)
-	require.Nil(t, ctx.Focus)
-	require.Equal(t, "hiあ", TextareaText(n))
+	t.Run("TextareaHomeEndAndPage", func(t *testing.T) {
+		ta := textareaRig(t, 240, 200)
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		TextareaSetText(ta, "abc\ndefgh\nij")
+
+		TextareaSetCaret(ta, 6)
+		ctx.Key("", "Home", 0)
+		require.Equal(t, 4, TextareaCaret(ta))
+		ctx.Key("", "End", 0)
+		require.Equal(t, 9, TextareaCaret(ta))
+		ctx.Key("", "Home", kit.Ctrl)
+		require.Equal(t, 0, TextareaCaret(ta))
+		ctx.Key("", "End", kit.Ctrl)
+		require.Equal(t, 12, TextareaCaret(ta))
+	})
+
+	t.Run("TextareaSelectionClipboard", func(t *testing.T) {
+		ta := textareaRig(t, 240, 100)
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		ctx.ClipboardSet("")
+		TextareaSetText(ta, "hello world")
+
+		TextareaSetSelection(ta, 0, 5)
+		a, b, ok := TextareaSelection(ta)
+		require.True(t, ok)
+		require.Equal(t, 0, a)
+		require.Equal(t, 5, b)
+
+		ctx.Key("", "c", kit.Ctrl)
+		require.Equal(t, "hello", ctx.ClipboardGet())
+
+		TextareaSetCaret(ta, 11)
+		ctx.Key("", "v", kit.Ctrl)
+		require.Equal(t, "hello worldhello", TextareaText(ta))
+
+		TextareaSetSelection(ta, 0, 5)
+		ctx.Key("", "x", kit.Ctrl)
+		require.Equal(t, " worldhello", TextareaText(ta))
+		require.Equal(t, "hello", ctx.ClipboardGet())
+
+		require.False(t, TextareaDeleteSelection(ta), "the cut cleared the selection")
+	})
+
+	t.Run("TextareaEmptyPasteClearsSelection", func(t *testing.T) {
+		ta := textareaRig(t, 240, 100)
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		TextareaSetText(ta, "abc")
+		ctx.ClipboardSet("")
+		TextareaSetSelection(ta, 0, 3)
+		require.Equal(t, 1, ctx.Key("", "v", kit.Ctrl))
+		require.Equal(t, "", TextareaText(ta), "an empty clipboard still deletes the selection")
+		u, _ := ctx.UndoDepth()
+		require.Equal(t, 1, u, "the paste recorded undo")
+		require.True(t, ctx.UndoOnce())
+		require.Equal(t, "abc", TextareaText(ta))
+	})
+
+	t.Run("TextareaUndoRedo", func(t *testing.T) {
+		ta := textareaRig(t, 240, 100)
+		ctx := ta.Ctx()
+		ctx.FocusNode(ta)
+		TextareaSetText(ta, "abc")
+		TextareaSetCaret(ta, 3)
+
+		ctx.Key("d", "d", 0)
+		require.Equal(t, "abcd", TextareaText(ta))
+		ctx.Key("", "z", kit.Ctrl)
+		require.Equal(t, "abc", TextareaText(ta))
+		ctx.Key("", "y", kit.Ctrl)
+		require.Equal(t, "abcd", TextareaText(ta))
+
+		undo, redo := ctx.UndoDepth()
+		require.Equal(t, 1, undo)
+		require.Equal(t, 0, redo)
+	})
 }

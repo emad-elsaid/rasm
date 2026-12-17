@@ -6,61 +6,123 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/internal/videoclip"
 
 	"github.com/stretchr/testify/require"
 )
 
-func TestNilVideo(t *testing.T) {
-	require.Nil(t, NewVideo(""))
-	var v *Video
-	require.Equal(t, VideoError, v.State())
-	require.Zero(t, v.Time())
-	require.Zero(t, v.Duration())
-	w, h, ok := v.Size()
-	require.False(t, ok)
-	require.Zero(t, w)
-	require.Zero(t, h)
-	require.Zero(t, v.Volume())
-	require.False(t, v.Muted())
-	require.False(t, v.AudioEffects())
-	require.False(t, v.HasAudio())
-	require.Zero(t, v.Texture(0, 10, 10))
-}
+func TestVideoData_Video(t *testing.T) {
+	t.Run("NilVideo", func(t *testing.T) {
+		require.Nil(t, NewVideo(""))
+		var v *Video
+		require.Equal(t, VideoError, v.State())
+		require.Zero(t, v.Time())
+		require.Zero(t, v.Duration())
+		w, h, ok := v.Size()
+		require.False(t, ok)
+		require.Zero(t, w)
+		require.Zero(t, h)
+		require.Zero(t, v.Volume())
+		require.False(t, v.Muted())
+		require.False(t, v.AudioEffects())
+		require.False(t, v.HasAudio())
+		require.Zero(t, v.Texture(0, 10, 10))
+	})
 
-func TestVideoMissingFile(t *testing.T) {
-	require.Contains(t, VideoBackends(), "H.264")
-	require.True(t, VideoSupported())
-	v := NewVideo("movie.mp4")
-	require.NotNil(t, v)
-	require.Equal(t, VideoLoading, v.State())
-	require.NoError(t, v.Err())
-	require.Equal(t, 1.0, v.Volume())
-	require.False(t, v.Muted())
-	require.False(t, v.AudioEffects())
-	require.False(t, v.HasAudio())
-	require.Zero(t, v.Time())
-	require.Zero(t, v.Duration())
-	_, _, ok := v.Size()
-	require.False(t, ok)
+	t.Run("VideoMissingFile", func(t *testing.T) {
+		require.Contains(t, VideoBackends(), "H.264")
+		require.True(t, VideoSupported())
+		v := NewVideo("movie.mp4")
+		require.NotNil(t, v)
+		require.Equal(t, VideoLoading, v.State())
+		require.NoError(t, v.Err())
+		require.Equal(t, 1.0, v.Volume())
+		require.False(t, v.Muted())
+		require.False(t, v.AudioEffects())
+		require.False(t, v.HasAudio())
+		require.Zero(t, v.Time())
+		require.Zero(t, v.Duration())
+		_, _, ok := v.Size()
+		require.False(t, ok)
 
-	var states []int
-	var gotData any
-	v.SetListener(func(_ *Video, state int, data any) {
-		states = append(states, state)
-		gotData = data
-	}, "tag")
+		var states []int
+		var gotData any
+		v.SetListener(func(_ *Video, state int, data any) {
+			states = append(states, state)
+			gotData = data
+		}, "tag")
 
-	require.Equal(t, 7, v.Texture(7, 100, 100))
-	require.Equal(t, VideoError, v.State())
-	require.ErrorIs(t, v.Err(), os.ErrNotExist)
-	require.Equal(t, []int{VideoError}, states)
-	require.Equal(t, "tag", gotData)
+		require.Equal(t, 7, v.Texture(7, 100, 100))
+		require.Equal(t, VideoError, v.State())
+		require.ErrorIs(t, v.Err(), os.ErrNotExist)
+		require.Equal(t, []int{VideoError}, states)
+		require.Equal(t, "tag", gotData)
 
-	// The texture passed in comes back unchanged; no first frame is invented.
-	require.Equal(t, 7, v.Texture(7, 100, 100))
-	require.Len(t, states, 1, "the state does not change twice")
+		// The texture passed in comes back unchanged; no first frame is invented.
+		require.Equal(t, 7, v.Texture(7, 100, 100))
+		require.Len(t, states, 1, "the state does not change twice")
 
-	checkVideoErrorControls(t, v)
+		checkVideoErrorControls(t, v)
+	})
+
+	t.Run("VideoPlayback", func(t *testing.T) {
+		v := NewVideoFS(videoclip.Files, "sample.mp4")
+		var states []int
+		v.SetListener(func(_ *Video, state int, _ any) {
+			states = append(states, state)
+		}, nil)
+
+		v.Pause()
+		require.NoError(t, v.Err())
+		require.Equal(t, 4.0, v.Duration())
+		w, h, ok := v.Size()
+		require.True(t, ok)
+		require.Equal(t, [2]int{192, 96}, [2]int{w, h})
+		tex := v.Texture(0, 48, 48)
+		require.Positive(t, tex)
+		defer gpu.TextureFree(tex)
+
+		w, h, rgba, gen, ok := gpu.TextureData(tex)
+		require.True(t, ok)
+		require.Equal(t, [2]int{48, 24}, [2]int{w, h})
+		first := string(rgba)
+		require.Equal(t, tex, v.Texture(tex, 48, 48))
+		_, _, _, nextGen, _ := gpu.TextureData(tex)
+		require.Equal(t, gen, nextGen, "paused frame is not uploaded twice")
+
+		v.Seek(1.52)
+		require.NoError(t, v.Err())
+		require.InDelta(t, 1.5, v.Time(), 1e-6)
+		require.Equal(t, tex, v.Texture(tex, 48, 48))
+		_, _, rgba, _, _ = gpu.TextureData(tex)
+		require.NotEqual(t, first, string(rgba))
+
+		v.Seek(10)
+		require.InDelta(t, 47.0/12, v.Time(), 1e-6)
+		v.Play()
+		advanceVideoTexture(v, tex)
+		require.Equal(t, VideoEnded, v.State())
+
+		v.Play()
+		require.Zero(t, v.Time())
+		v.SetLoop(true)
+		v.Seek(4)
+		advanceVideoTexture(v, tex)
+		require.Zero(t, v.Time())
+		require.Equal(t, []int{VideoPaused, VideoPlaying, VideoEnded, VideoPlaying}, states)
+	})
+
+	t.Run("VideoInvalidSource", func(t *testing.T) {
+		files := fstest.MapFS{"corrupt.mp4": {Data: []byte("not a movie")}}
+		v := NewVideoFS(files, "corrupt.mp4")
+		v.Play()
+		require.ErrorIs(t, v.Err(), ErrVideoUnsupported)
+		require.Equal(t, VideoError, v.State())
+		require.Zero(t, v.Texture(0, 0, 0))
+	})
 }
 
 func checkVideoErrorControls(t *testing.T, v *Video) {
@@ -106,7 +168,7 @@ func checkVideoErrorControls(t *testing.T, v *Video) {
 	require.Zero(t, v.Duration())
 }
 
-func TestVideoPosterFS(t *testing.T) {
+func TestNewVideoFS(t *testing.T) {
 	path := writeCachePNG(t, 4, 3)
 	v := NewVideoFS(os.DirFS(filepath.Dir(path)), "missing.mp4")
 	v.SetPoster(filepath.Base(path))
@@ -117,54 +179,56 @@ func TestVideoPosterFS(t *testing.T) {
 	require.Equal(t, [2]int{4, 3}, [2]int{w, h})
 }
 
-func TestNilSound(t *testing.T) {
-	require.Nil(t, NewSound(""))
-	var s *Sound
-	require.Equal(t, SoundError, s.State())
-	require.Zero(t, s.Volume())
-	require.Zero(t, s.Time())
-	require.Zero(t, s.Duration())
+func TestNewSound(t *testing.T) {
+	t.Run("NilSound", func(t *testing.T) {
+		require.Nil(t, NewSound(""))
+		var s *Sound
+		require.Equal(t, SoundError, s.State())
+		require.Zero(t, s.Volume())
+		require.Zero(t, s.Time())
+		require.Zero(t, s.Duration())
+	})
+
+	t.Run("SoundNoOutput", func(t *testing.T) {
+		require.False(t, SoundSupported())
+		s := NewSound("track.mp3")
+		require.NotNil(t, s)
+		require.Equal(t, SoundError, s.State())
+		require.ErrorIs(t, s.Err(), ErrSoundUnsupported)
+		require.Equal(t, 1.0, s.Volume())
+		require.Zero(t, s.Time())
+		require.Zero(t, s.Duration())
+
+		s.Seek(2.5)
+		require.Equal(t, 2.5, s.Time())
+		s.Seek(-1)
+		require.Zero(t, s.Time())
+		s.Seek(math.NaN())
+		require.Zero(t, s.Time())
+		s.SetVolume(4)
+		require.Equal(t, 1.0, s.Volume())
+		s.SetVolume(-2)
+		require.Zero(t, s.Volume())
+		s.SetVolume(0.5)
+		s.SetVolume(math.NaN())
+		require.Zero(t, s.Volume(), "NaN is silence")
+		s.SetVolume(math.Inf(1))
+		require.Equal(t, 1.0, s.Volume())
+		s.SetVolume(math.Inf(-1))
+		require.Zero(t, s.Volume())
+		s.SetVolume(math.Copysign(0, -1))
+		require.Zero(t, math.Signbit(s.Volume()), "-0 becomes +0")
+
+		// An ended or paused sound still reports the decoder failure first.
+		s.Pause()
+		require.Equal(t, SoundError, s.State())
+		s.Play()
+		require.Equal(t, SoundError, s.State())
+		require.Zero(t, s.Duration())
+	})
 }
 
-func TestSoundNoOutput(t *testing.T) {
-	require.False(t, SoundSupported())
-	s := NewSound("track.mp3")
-	require.NotNil(t, s)
-	require.Equal(t, SoundError, s.State())
-	require.ErrorIs(t, s.Err(), ErrSoundUnsupported)
-	require.Equal(t, 1.0, s.Volume())
-	require.Zero(t, s.Time())
-	require.Zero(t, s.Duration())
-
-	s.Seek(2.5)
-	require.Equal(t, 2.5, s.Time())
-	s.Seek(-1)
-	require.Zero(t, s.Time())
-	s.Seek(math.NaN())
-	require.Zero(t, s.Time())
-	s.SetVolume(4)
-	require.Equal(t, 1.0, s.Volume())
-	s.SetVolume(-2)
-	require.Zero(t, s.Volume())
-	s.SetVolume(0.5)
-	s.SetVolume(math.NaN())
-	require.Zero(t, s.Volume(), "NaN is silence")
-	s.SetVolume(math.Inf(1))
-	require.Equal(t, 1.0, s.Volume())
-	s.SetVolume(math.Inf(-1))
-	require.Zero(t, s.Volume())
-	s.SetVolume(math.Copysign(0, -1))
-	require.Zero(t, math.Signbit(s.Volume()), "-0 becomes +0")
-
-	// An ended or paused sound still reports the decoder failure first.
-	s.Pause()
-	require.Equal(t, SoundError, s.State())
-	s.Play()
-	require.Equal(t, SoundError, s.State())
-	require.Zero(t, s.Duration())
-}
-
-func TestSoundStateMapping(t *testing.T) {
+func TestSound_State(t *testing.T) {
 	cases := []struct {
 		name string
 		s    *Sound
@@ -186,4 +250,35 @@ func TestSoundStateMapping(t *testing.T) {
 	ended.duration = 0
 	ended.at = 2
 	require.Equal(t, 2.0, ended.Time())
+}
+
+func TestVideo_Time(t *testing.T) {
+	v := NewVideo("../internal/videoclip/sample.mp4")
+	v.SetRate(2)
+
+	for i := range 48 {
+		require.NotNil(t, v.draw())
+		require.NoError(t, v.Err())
+		require.InDelta(t, float64(i)/12, v.Time(), 1e-6)
+		v.advance(v.deadline())
+	}
+	require.Equal(t, VideoEnded, v.State())
+}
+
+func TestVideo_Seek(t *testing.T) {
+	v := NewVideo("../internal/videoclip/sample.mp4")
+	v.Seek(3.99)
+	require.NoError(t, v.Err())
+	require.InDelta(t, 47.0/12, v.Time(), 1e-6)
+	v.SetLoop(true)
+	v.SetRate(2)
+	v.draw()
+	due := v.due
+	v.advance(due - 0.001)
+	require.Greater(t, v.Time(), 3.9)
+	v.advance(due + 0.01)
+	require.Zero(t, v.Time())
+	require.InDelta(t, due+1.0/24, v.due, 1e-6)
+	v.advance(due + 1)
+	require.Zero(t, v.Time(), "wait for the new frame to be drawn")
 }

@@ -6,7 +6,6 @@ package x11
 
 import (
 	"os"
-	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -23,32 +22,4 @@ func newCursorWindow(t *testing.T) *Window {
 	require.NoError(t, err)
 
 	return win
-}
-
-func TestSetCursorAfterFreeDoesNotPanic(t *testing.T) {
-	win := newCursorWindow(t)
-	win.Free()
-	require.NotPanics(t, func() {
-		win.mu.Lock()
-		win.xid = 1 // a SetCursor that passed the open check before Free ran
-		win.mu.Unlock()
-		win.applyCursor(kit.CursorProgress)
-	})
-	require.Empty(t, win.cursors)
-	require.Zero(t, win.cursorFont)
-}
-
-func TestSetCursorConcurrentWithFree(t *testing.T) {
-	win := newCursorWindow(t)
-
-	var wg sync.WaitGroup
-	for range 4 {
-		wg.Go(func() {
-			for i := range 50 {
-				win.SetCursor(i % (kit.CursorProgress + 1))
-			}
-		})
-	}
-	win.Free()
-	wg.Wait()
 }

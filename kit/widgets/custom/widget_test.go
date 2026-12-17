@@ -79,7 +79,7 @@ func customEvents(log *customLog, typ int) []kit.CustomEvent {
 	return out
 }
 
-func TestCustomLifecycle(t *testing.T) {
+func TestCustom_Content(t *testing.T) {
 	cls := customTestClass{w: 40, h: 24}
 	ctx, n, log, r := newCustomRig(t, cls)
 	require.Equal(t, 40, n.W)
@@ -107,14 +107,14 @@ func TestCustomLifecycle(t *testing.T) {
 	require.Nil(t, n.Content())
 }
 
-func TestCustomDefaultSize(t *testing.T) {
+func TestCustom_Measure(t *testing.T) {
 	ctx, n, _, _ := newCustomRig(t, customTestClass{})
 	require.Equal(t, 8*kit.Unit(), n.W)
 	require.Equal(t, 8*kit.Unit(), n.H)
 	_ = ctx
 }
 
-func TestCustomMultiButtonAndFocus(t *testing.T) {
+func TestCustom_HasFocus(t *testing.T) {
 	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+10, n.Y+10
 
@@ -165,7 +165,7 @@ func TestCustomMultiButtonAndFocus(t *testing.T) {
 	require.Nil(t, ctx.Grab)
 }
 
-func TestCustomDoubleClickAndBlur(t *testing.T) {
+func TestCustom_Press(t *testing.T) {
 	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+10, n.Y+10
 	ctx.Press(x, y, 0)
@@ -181,7 +181,7 @@ func TestCustomDoubleClickAndBlur(t *testing.T) {
 	require.Nil(t, ctx.Focus)
 }
 
-func TestCustomKeyAndWheel(t *testing.T) {
+func TestCustom_Key(t *testing.T) {
 	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+5, n.Y+5
 	ctx.Press(x, y, 0)
@@ -216,7 +216,7 @@ func TestCustomKeyAndWheel(t *testing.T) {
 	ctx.Release(x, y, 0)
 }
 
-func TestCustomWheelFromDelta(t *testing.T) {
+func TestCustom_Wheel(t *testing.T) {
 	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 60, h: 40})
 	x, y := n.X+5, n.Y+5
 	require.Equal(t, 1, ctx.Wheel(x, y, -1, 0))
@@ -225,7 +225,7 @@ func TestCustomWheelFromDelta(t *testing.T) {
 	require.Equal(t, float32(-1), wh[0].WheelY)
 }
 
-func TestCustomCursor(t *testing.T) {
+func TestCustom_SetCursor(t *testing.T) {
 	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 60, h: 40})
 	ctx.Motion(n.X+5, n.Y+5, 0)
 	require.Same(t, &n.Base, ctx.Hover)
@@ -235,42 +235,44 @@ func TestCustomCursor(t *testing.T) {
 	require.Equal(t, kit.CursorDefault, ctx.Cursor)
 }
 
-func TestCustomTouchModes(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
-	x, y := float32(n.X+20), float32(n.Y+20)
+func TestCustom_TouchMode(t *testing.T) {
+	t.Run("CustomTouchModes", func(t *testing.T) {
+		ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
+		x, y := float32(n.X+20), float32(n.Y+20)
 
-	require.Equal(t, kit.TouchModeScroll, n.TouchMode())
-	n.SetTouch(kit.TouchModeRaw)
-	require.Equal(t, kit.TouchModeRaw, n.TouchMode())
+		require.Equal(t, kit.TouchModeScroll, n.TouchMode())
+		n.SetTouch(kit.TouchModeRaw)
+		require.Equal(t, kit.TouchModeRaw, n.TouchMode())
 
-	require.Equal(t, 1, ctx.Touch(7, kit.TouchDown, x, y, 1000, 0))
-	touch := customEvents(log, kit.CustomTouch)
-	require.Len(t, touch, 1)
-	require.Equal(t, 7, touch[0].TouchID)
-	require.Equal(t, kit.TouchDown, touch[0].TouchPhase)
-	require.Same(t, &n.Base, ctx.Focus, "the first raw contact takes the focus")
+		require.Equal(t, 1, ctx.Touch(7, kit.TouchDown, x, y, 1000, 0))
+		touch := customEvents(log, kit.CustomTouch)
+		require.Len(t, touch, 1)
+		require.Equal(t, 7, touch[0].TouchID)
+		require.Equal(t, kit.TouchDown, touch[0].TouchPhase)
+		require.Same(t, &n.Base, ctx.Focus, "the first raw contact takes the focus")
 
-	ctx.Touch(7, kit.TouchMove, x+4, y, 1010, 0)
-	ctx.Touch(7, kit.TouchUp, x+4, y, 1020, 0)
-	touch = customEvents(log, kit.CustomTouch)
-	require.Len(t, touch, 3)
-	require.Equal(t, kit.TouchMove, touch[1].TouchPhase)
-	require.Equal(t, kit.TouchUp, touch[2].TouchPhase)
+		ctx.Touch(7, kit.TouchMove, x+4, y, 1010, 0)
+		ctx.Touch(7, kit.TouchUp, x+4, y, 1020, 0)
+		touch = customEvents(log, kit.CustomTouch)
+		require.Len(t, touch, 3)
+		require.Equal(t, kit.TouchMove, touch[1].TouchPhase)
+		require.Equal(t, kit.TouchUp, touch[2].TouchPhase)
+	})
+
+	t.Run("CustomPointerTouchMode", func(t *testing.T) {
+		ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
+		n.SetTouch(kit.TouchModePointer)
+		x, y := float32(n.X+20), float32(n.Y+20)
+		require.Equal(t, 1, ctx.Touch(1, kit.TouchDown, x, y, 1000, 0))
+		require.Len(t, customEvents(log, kit.CustomPress), 1)
+		ctx.Touch(1, kit.TouchMove, x+10, y, 1010, 0)
+		require.NotEmpty(t, customEvents(log, kit.CustomMotion))
+		ctx.Touch(1, kit.TouchUp, x+10, y, 1020, 0)
+		require.NotEmpty(t, customEvents(log, kit.CustomRelease))
+	})
 }
 
-func TestCustomPointerTouchMode(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
-	n.SetTouch(kit.TouchModePointer)
-	x, y := float32(n.X+20), float32(n.Y+20)
-	require.Equal(t, 1, ctx.Touch(1, kit.TouchDown, x, y, 1000, 0))
-	require.Len(t, customEvents(log, kit.CustomPress), 1)
-	ctx.Touch(1, kit.TouchMove, x+10, y, 1010, 0)
-	require.NotEmpty(t, customEvents(log, kit.CustomMotion))
-	ctx.Touch(1, kit.TouchUp, x+10, y, 1020, 0)
-	require.NotEmpty(t, customEvents(log, kit.CustomRelease))
-}
-
-func TestCustomFrameTimer(t *testing.T) {
+func TestCustom_RunCustomFrame(t *testing.T) {
 	var fire []func()
 	var requested int
 	cls := customTestClass{w: 20, h: 20}
@@ -304,15 +306,63 @@ func TestCustomFrameTimer(t *testing.T) {
 	require.Equal(t, 1, requested)
 }
 
-func TestCustomFreeFromNodeFree(t *testing.T) {
-	cls := customTestClass{w: 20, h: 20}
-	n := New()
-	require.True(t, n.SetContent(&cls))
-	n.Free()
-	require.Equal(t, n, cls.freed)
+func TestCustom_SetContent(t *testing.T) {
+	t.Run("CustomFreeFromNodeFree", func(t *testing.T) {
+		cls := customTestClass{w: 20, h: 20}
+		n := New()
+		require.True(t, n.SetContent(&cls))
+		n.Free()
+		require.Equal(t, n, cls.freed)
+	})
+
+	// Two independent contexts may create, render and free custom nodes on
+	// their own goroutines: the shared registry is read through locked
+	// snapshots and a frame walk never touches another context's nodes.
+	t.Run("CustomNodesAcrossContextsAreRaceFree", func(t *testing.T) {
+		var wg sync.WaitGroup
+
+		frames := make([]frameCounter, 2)
+		for g := range frames {
+			wg.Go(func() {
+				r := gpu.NewRaster(120, 80)
+				root := column.New(column.Opt{}).BaseWidget()
+				ctx := kit.NewContext(root)
+				root.X, root.Y, root.W, root.H = 0, 0, 120, 80
+				defer ctx.Free()
+
+				for range 40 {
+					n := New()
+					n.SetContent(&frames[g])
+					root.Add(n)
+					n.X, n.Y, n.W, n.H = 0, 0, 20, 20
+					ctx.Configure(120, 80)
+					ctx.Render(r, 120, 80, true)
+					n.Free()
+				}
+			})
+		}
+		wg.Wait()
+		require.Positive(t, frames[0])
+		require.Positive(t, frames[1])
+	})
+
+	t.Run("PopupChildFreeRuns", func(t *testing.T) {
+		ctx := kit.NewContext(column.New(column.Opt{}))
+		t.Cleanup(ctx.Free)
+		cls := &customTestClass{}
+		pop := column.New(column.Opt{})
+		child := New()
+		require.True(t, child.SetContent(cls))
+		pop.Add(child)
+		ctx.OpenPopup(pop, ctx.Root, nil)
+		require.Equal(t, 1, ctx.PopupCount())
+		ctx.ClosePopups()
+		require.Zero(t, ctx.PopupCount())
+		require.Equal(t, 1, cls.frees, "a popup's children are freed, not detached")
+	})
 }
 
-func TestCustomTouchFallback(t *testing.T) {
+func TestCustom_SetTouch(t *testing.T) {
 	n := New()
 	defer n.Free()
 	require.True(t, n.SetContent(new(frameCounter)))
@@ -328,50 +378,4 @@ func (*frameCounter) NaturalSize() (int, int) {
 
 func (f *frameCounter) Frame(*Custom) {
 	(*f)++
-}
-
-// Two independent contexts may create, render and free custom nodes on
-// their own goroutines: the shared registry is read through locked
-// snapshots and a frame walk never touches another context's nodes.
-func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
-	var wg sync.WaitGroup
-
-	frames := make([]frameCounter, 2)
-	for g := range frames {
-		wg.Go(func() {
-			r := gpu.NewRaster(120, 80)
-			root := column.New(column.Opt{}).BaseWidget()
-			ctx := kit.NewContext(root)
-			root.X, root.Y, root.W, root.H = 0, 0, 120, 80
-			defer ctx.Free()
-
-			for range 40 {
-				n := New()
-				n.SetContent(&frames[g])
-				root.Add(n)
-				n.X, n.Y, n.W, n.H = 0, 0, 20, 20
-				ctx.Configure(120, 80)
-				ctx.Render(r, 120, 80, true)
-				n.Free()
-			}
-		})
-	}
-	wg.Wait()
-	require.Positive(t, frames[0])
-	require.Positive(t, frames[1])
-}
-
-func TestPopupChildFreeRuns(t *testing.T) {
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	t.Cleanup(ctx.Free)
-	cls := &customTestClass{}
-	pop := column.New(column.Opt{})
-	child := New()
-	require.True(t, child.SetContent(cls))
-	pop.Add(child)
-	ctx.OpenPopup(pop, ctx.Root, nil)
-	require.Equal(t, 1, ctx.PopupCount())
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
-	require.Equal(t, 1, cls.frees, "a popup's children are freed, not detached")
 }

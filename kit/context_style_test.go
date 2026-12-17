@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestContextScaleIsIsolated(t *testing.T) {
+func TestContext_Scale(t *testing.T) {
 	a := kit.NewContext(column.New(column.Opt{}))
 	b := kit.NewContext(column.New(column.Opt{}))
 	t.Cleanup(a.Free)
@@ -31,7 +31,7 @@ func TestContextScaleIsIsolated(t *testing.T) {
 	require.Equal(t, float32(2), a.Scale())
 }
 
-func TestContextThemeSnapshotIsIsolated(t *testing.T) {
+func TestContext_ThemeSnapshot(t *testing.T) {
 	a := kit.NewContext(column.New(column.Opt{}))
 	b := kit.NewContext(column.New(column.Opt{}))
 	t.Cleanup(a.Free)
@@ -43,7 +43,18 @@ func TestContextThemeSnapshotIsIsolated(t *testing.T) {
 	require.Equal(t, kit.ActiveTheme(), b.ThemeSnapshot())
 }
 
-func TestContextsRenderWithIndependentStyles(t *testing.T) {
+func TestContext_Render(t *testing.T) {
+	t.Run("ContextsRenderWithIndependentStyles", testContextsRenderWithIndependentStyles)
+	t.Run("ConcurrentContexts", testConcurrentContexts)
+
+	// Race test: asserts nothing, run with -race.
+	t.Run("ConcurrentSettingsChanges", testConcurrentSettingsChanges)
+	t.Run("RenderFullAndClean", testRenderFullAndClean)
+	t.Run("RenderCommandsReplayMatchesCPU", testRenderCommandsReplayMatchesCPU)
+	t.Run("RenderDamageRegions", testRenderDamageRegions)
+}
+
+func testContextsRenderWithIndependentStyles(t *testing.T) {
 	activeTheme, activeScale := kit.ActiveTheme(), kit.Scale()
 	aLabel, bLabel := label.New("Context style", label.Opt{}), label.New("Context style", label.Opt{})
 	a, b := kit.NewContext(aLabel), kit.NewContext(bLabel)
@@ -68,21 +79,17 @@ func TestContextsRenderWithIndependentStyles(t *testing.T) {
 	bRaster = gpu.NewRaster(180, 50)
 	b.Render(bRaster, 180, 50, true)
 	require.Equal(t, a.Scale(), b.Scale())
-	require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels(), "context themes still render independently at equal scale")
+	require.NotEqual(
+		t,
+		aRaster.Pixels(),
+		bRaster.Pixels(),
+		"context themes still render independently at equal scale",
+	)
 	require.Same(t, activeTheme, kit.ActiveTheme())
 	require.Equal(t, activeScale, kit.Scale())
 }
 
-func concurrentTree(text string) *kit.Base {
-	root := column.New(column.Opt{}).BaseWidget()
-	for range 4 {
-		root.Add(label.New(text, label.Opt{}))
-	}
-
-	return root
-}
-
-func TestConcurrentContexts(t *testing.T) {
+func testConcurrentContexts(t *testing.T) {
 	const workers = 4
 	var wg sync.WaitGroup
 
@@ -113,8 +120,7 @@ func TestConcurrentContexts(t *testing.T) {
 	}
 }
 
-// Race test: asserts nothing, run with -race.
-func TestConcurrentSettingsChanges(t *testing.T) {
+func testConcurrentSettingsChanges(t *testing.T) {
 	kit.SetScale(1)
 	kit.SetFont("")
 	kit.SetFontSize(11)
@@ -164,4 +170,71 @@ func TestConcurrentSettingsChanges(t *testing.T) {
 	}
 	close(stop)
 	wg.Wait()
+}
+
+func testRenderFullAndClean(t *testing.T) {
+	ctx, r, _ := renderRig(t)
+	require.True(t, ctx.NeedsRender() || ctx.LayoutDirty)
+	require.Equal(t, 1, ctx.Render(r, 200, 100, true))
+	lit := 0
+
+	for _, p := range r.Pixels() {
+		if p != 0 {
+			lit++
+		}
+	}
+	require.Greater(t, lit, 0)
+	require.False(t, ctx.NeedsRender())
+	require.Equal(t, 0, ctx.Render(r, 200, 100, false))
+}
+
+func testRenderCommandsReplayMatchesCPU(t *testing.T) {
+	const width, height = 160, 64
+	directRaster := gpu.NewRaster(width, height)
+	recordingRaster := gpu.NewRaster(width, height)
+	replayRaster := gpu.NewRaster(width, height)
+
+	directRoot := column.New(column.Opt{}).BaseWidget()
+	directRoot.Add(label.New("Command replay", label.Opt{}))
+	directContext := kit.NewContext(directRoot)
+	directContext.Render(directRaster, width, height, true)
+
+	recordingRoot := column.New(column.Opt{}).BaseWidget()
+	recordingRoot.Add(label.New("Command replay", label.Opt{}))
+	recordingContext := kit.NewContext(recordingRoot)
+	commands := gpu.NewCommandBuffer()
+	recordingRaster.AttachSink(commands)
+	recordingContext.Render(recordingRaster, width, height, true)
+	recordingRaster.DetachSink()
+
+	backend := gpu.NewSoftwareBackend(replayRaster)
+	require.NoError(t, commands.Replay(backend))
+	require.Equal(t, directRaster.Pixels(), replayRaster.Pixels())
+}
+
+func testRenderDamageRegions(t *testing.T) {
+	ctx, r, root := renderRig(t)
+	ctx.Render(r, 200, 100, true)
+	before := append([]uint32(nil), r.Pixels()...)
+	kit.As[*label.Label](root.Child(0)).SetText("changed") // the label property change damages it
+	regions := ctx.Render(r, 200, 100, false)
+	require.Equal(t, 1, regions)
+	require.False(t, ctx.NeedsRender())
+	changed := 0
+
+	for i := range before {
+		if before[i] != r.Pixels()[i] {
+			changed++
+		}
+	}
+	require.Greater(t, changed, 0, "the label's pixels were repainted")
+}
+
+func concurrentTree(text string) *kit.Base {
+	root := column.New(column.Opt{}).BaseWidget()
+	for range 4 {
+		root.Add(label.New(text, label.Opt{}))
+	}
+
+	return root
 }

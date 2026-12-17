@@ -18,7 +18,7 @@ func regionSetup(t *testing.T) {
 	kit.MeasureReset()
 }
 
-func TestAreaHeaderLayout(t *testing.T) {
+func TestScaledHeaderHeight(t *testing.T) {
 	regionSetup(t)
 	testRD := kit.NewRenderer()
 	h := New(Opt{})
@@ -55,7 +55,7 @@ func TestAreaHeaderLayout(t *testing.T) {
 	require.Equal(t, testRD.Unit(), sp.H)
 }
 
-func TestAreaSpacerAndHeader(t *testing.T) {
+func TestIsHeaderSpacer(t *testing.T) {
 	sp := separator.New(separator.Opt{})
 	hdr := New(
 		kit.Opt{},

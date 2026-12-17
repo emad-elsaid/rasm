@@ -38,7 +38,20 @@ func countInk(r *gpu.Raster) int {
 	return n
 }
 
-func TestDrawWidgetEveryKindPaints(t *testing.T) {
+func TestRenderer_DrawWidget(t *testing.T) {
+	t.Run("DrawWidgetEveryKindPaints", testDrawWidgetEveryKindPaints)
+	t.Run("DrawWidgetButtonStates", testDrawWidgetButtonStates)
+	t.Run("DrawWidgetCheckboxChecked", testDrawWidgetCheckboxChecked)
+	t.Run("DrawWidgetProgressFill", testDrawWidgetProgressFill)
+	t.Run("DrawWidgetTabCorners", testDrawWidgetTabCorners)
+	t.Run("DrawWidgetDisclosureTriangle", testDrawWidgetDisclosureTriangle)
+	t.Run("DrawWidgetSeparatorLine", testDrawWidgetSeparatorLine)
+	t.Run("DrawWidgetTextRect", testDrawWidgetTextRect)
+	t.Run("DrawWidgetClip", testDrawWidgetClip)
+	t.Run("DrawWidgetRestoresActive", testDrawWidgetRestoresActive)
+}
+
+func testDrawWidgetEveryKindPaints(t *testing.T) {
 	SetScale(1)
 
 	kinds := []WidgetKind{
@@ -62,59 +75,7 @@ func TestDrawWidgetEveryKindPaints(t *testing.T) {
 	}
 }
 
-func kindName(k WidgetKind) string {
-	names := map[WidgetKind]string{
-		WidgetKindButton: "button", WidgetKindToggle: "toggle",
-		WidgetKindCheckbox: "checkbox", WidgetKindRadio: "radio",
-		WidgetKindNumber: "number", WidgetKindSlider: "slider",
-		WidgetKindText: "text", WidgetKindMenu: "menu",
-		WidgetKindPulldown: "pulldown", WidgetKindMenuItem: "menu_item",
-		WidgetKindListItem: "list_item", WidgetKindSwatch: "swatch",
-		WidgetKindProgress: "progress", WidgetKindTab: "tab",
-		WidgetKindPanelHeader: "panel_header", WidgetKindDisclosure: "disclosure",
-		WidgetKindMenuBack: "menu_back", WidgetKindTooltipBack: "tooltip_back",
-		WidgetKindSeparator: "separator", WidgetKindLabel: "label",
-		WidgetKindArrow: "arrow", WidgetKindBox: "box",
-	}
-	if n, ok := names[k]; ok {
-		return n
-	}
-
-	return "unknown"
-}
-
-func buttonCenter(w *WidgetSpec) uint32 {
-	SetScale(1)
-	r := drawRig(120, 80)
-	w.Text = ""
-	testFrame(r).DrawWidget(w)
-
-	return pixel(r, 50, 40)
-}
-
-func TestWsStateMapping(t *testing.T) {
-	tests := []struct {
-		ws   int
-		want int
-	}{
-		{0, 0},
-		{WsHover, STHover},
-		{WsDisabled, STDisabled},
-		{WsDisabled | WsHover, STDisabled},
-		{WsPressed, STSelect},
-		{WsSelected | WsHover, STSelect},
-		{WsHoverLeft, STHoverLeft},
-		{WsHoverRight, STHoverRight},
-		{WsMixed, STIndeterminate},
-		{WsFlat, STNoEmboss},
-		{WsHover | WsHoverLeft | WsHoverRight, STHover | STHoverLeft | STHoverRight},
-	}
-	for _, tc := range tests {
-		require.Equal(t, tc.want, wsState(tc.ws), "ws %d", tc.ws)
-	}
-}
-
-func TestDrawWidgetButtonStates(t *testing.T) {
+func testDrawWidgetButtonStates(t *testing.T) {
 	base := widgetSpec(WidgetKindButton, 60)
 	plain := buttonCenter(base)
 	hover := buttonCenter(&WidgetSpec{
@@ -134,7 +95,7 @@ func TestDrawWidgetButtonStates(t *testing.T) {
 	require.Equal(t, packed(ActiveTheme().Regular.InnerSel), selected)
 }
 
-func TestDrawWidgetCheckboxChecked(t *testing.T) {
+func testDrawWidgetCheckboxChecked(t *testing.T) {
 	SetScale(1)
 	plain := drawRig(140, 80)
 	testFrame(plain).DrawWidget(widgetSpec(WidgetKindCheckbox, 100))
@@ -155,7 +116,7 @@ func TestDrawWidgetCheckboxChecked(t *testing.T) {
 	require.Positive(t, diff, "the checked option paints its checkmark")
 }
 
-func TestDrawWidgetProgressFill(t *testing.T) {
+func testDrawWidgetProgressFill(t *testing.T) {
 	SetScale(1)
 	r := drawRig(160, 80)
 	testFrame(r).DrawWidget(&WidgetSpec{
@@ -166,7 +127,7 @@ func TestDrawWidgetProgressFill(t *testing.T) {
 	require.Equal(t, packed(ActiveTheme().Progress.Inner), pixel(r, 100, 36))
 }
 
-func TestDrawWidgetTabCorners(t *testing.T) {
+func testDrawWidgetTabCorners(t *testing.T) {
 	SetScale(1)
 	inner := packed(ActiveTheme().Tab.Inner)
 	r := drawRig(160, 90)
@@ -179,7 +140,7 @@ func TestDrawWidgetTabCorners(t *testing.T) {
 	require.Equal(t, inner, pixel(r, 20, 59), "the square bottom-left corner paints")
 }
 
-func TestDrawWidgetDisclosureTriangle(t *testing.T) {
+func testDrawWidgetDisclosureTriangle(t *testing.T) {
 	SetScale(1)
 	rect := [4]float32{20, 20, 100, 32}
 	noTri := drawRig(140, 80)
@@ -215,7 +176,7 @@ func TestDrawWidgetDisclosureTriangle(t *testing.T) {
 	require.True(t, found, "the triangle paints at aux[0]")
 }
 
-func TestDrawWidgetSeparatorLine(t *testing.T) {
+func testDrawWidgetSeparatorLine(t *testing.T) {
 	SetScale(1)
 	h := drawRig(140, 80)
 	testFrame(h).DrawWidget(&WidgetSpec{
@@ -232,7 +193,7 @@ func TestDrawWidgetSeparatorLine(t *testing.T) {
 	require.Zero(t, pixel(v, 40, 50))
 }
 
-func TestDrawWidgetTextRect(t *testing.T) {
+func testDrawWidgetTextRect(t *testing.T) {
 	SetScale(1)
 	rect := [4]float32{20, 20, 100, 40}
 
@@ -266,7 +227,7 @@ func TestDrawWidgetTextRect(t *testing.T) {
 	}
 }
 
-func TestDrawWidgetClip(t *testing.T) {
+func testDrawWidgetClip(t *testing.T) {
 	SetScale(1)
 	spec := widgetSpec(WidgetKindButton, 60)
 
@@ -293,7 +254,7 @@ func TestDrawWidgetClip(t *testing.T) {
 	require.Positive(t, countInk(in))
 }
 
-func TestDrawWidgetRestoresActive(t *testing.T) {
+func testDrawWidgetRestoresActive(t *testing.T) {
 	SetScale(1)
 	cur := drawRig(40, 40)
 	other := gpu.NewRaster(120, 80)
@@ -306,10 +267,54 @@ func TestDrawWidgetRestoresActive(t *testing.T) {
 	require.Zero(t, countInk(cur))
 }
 
-func TestRoundBoxHonorsCorners(t *testing.T) {
-	r := drawRig(60, 30)
-	testRD.RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
-	// top-left is rounded away, bottom-left stays square
-	require.Zero(t, pixel(r, 10, 5)&0x00FFFFFF)
-	require.NotZero(t, pixel(r, 10, 24)&0x00FFFFFF)
+func kindName(k WidgetKind) string {
+	names := map[WidgetKind]string{
+		WidgetKindButton: "button", WidgetKindToggle: "toggle",
+		WidgetKindCheckbox: "checkbox", WidgetKindRadio: "radio",
+		WidgetKindNumber: "number", WidgetKindSlider: "slider",
+		WidgetKindText: "text", WidgetKindMenu: "menu",
+		WidgetKindPulldown: "pulldown", WidgetKindMenuItem: "menu_item",
+		WidgetKindListItem: "list_item", WidgetKindSwatch: "swatch",
+		WidgetKindProgress: "progress", WidgetKindTab: "tab",
+		WidgetKindPanelHeader: "panel_header", WidgetKindDisclosure: "disclosure",
+		WidgetKindMenuBack: "menu_back", WidgetKindTooltipBack: "tooltip_back",
+		WidgetKindSeparator: "separator", WidgetKindLabel: "label",
+		WidgetKindArrow: "arrow", WidgetKindBox: "box",
+	}
+	if n, ok := names[k]; ok {
+		return n
+	}
+
+	return "unknown"
+}
+
+func buttonCenter(w *WidgetSpec) uint32 {
+	SetScale(1)
+	r := drawRig(120, 80)
+	w.Text = ""
+	testFrame(r).DrawWidget(w)
+
+	return pixel(r, 50, 40)
+}
+
+func TestWsState(t *testing.T) {
+	tests := []struct {
+		ws   int
+		want int
+	}{
+		{0, 0},
+		{WsHover, STHover},
+		{WsDisabled, STDisabled},
+		{WsDisabled | WsHover, STDisabled},
+		{WsPressed, STSelect},
+		{WsSelected | WsHover, STSelect},
+		{WsHoverLeft, STHoverLeft},
+		{WsHoverRight, STHoverRight},
+		{WsMixed, STIndeterminate},
+		{WsFlat, STNoEmboss},
+		{WsHover | WsHoverLeft | WsHoverRight, STHover | STHoverLeft | STHoverRight},
+	}
+	for _, tc := range tests {
+		require.Equal(t, tc.want, wsState(tc.ws), "ws %d", tc.ws)
+	}
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestStandaloneKeys(t *testing.T) {
+func TestFilelist_Key(t *testing.T) {
 	t.Chdir(t.TempDir())
 	w := New()
 	require.NotNil(t, filemodel.Of(w))

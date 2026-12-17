@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGridArrange(t *testing.T) {
+func TestGrid_Arrange(t *testing.T) {
 	rd := kit.NewRenderer()
 	g := New(Opt{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)

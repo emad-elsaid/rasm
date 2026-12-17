@@ -15,10 +15,24 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/frame"
+	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -221,6 +235,100 @@ func TestMatchingSourceFiles(t *testing.T) {
 	})
 }
 
+func TestMatchingTestFunctions(t *testing.T) {
+	files := token.NewFileSet()
+	names := map[string]map[string]bool{}
+	seen := map[string]token.Position{}
+	var tests []*ast.FuncDecl
+
+	walkGoFiles(t, func(path string) {
+		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+		require.NoError(t, err)
+		dir := filepath.Dir(path)
+		if names[dir] == nil {
+			names[dir] = map[string]bool{}
+		}
+
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if !strings.HasSuffix(path, "_test.go") {
+				names[dir][testName(fn)] = true
+			} else if isTest(fn) {
+				tests = append(tests, fn)
+			}
+		}
+	})
+
+	for _, fn := range tests {
+		pos := files.PositionFor(fn.Name.Pos(), false)
+		name := fn.Name.Name
+		key := filepath.Join(filepath.Dir(pos.Filename), name)
+		if prev, ok := seen[key]; ok {
+			t.Errorf("%s: duplicate %s; add a t.Run case to %s", pos, name, prev)
+		}
+		seen[key] = pos
+
+		if pos.Filename == "doc_test.go" && repositoryCheck(name) {
+			continue
+		}
+		if !names[filepath.Dir(pos.Filename)][name] {
+			t.Errorf(
+				"%s: %s must match TestFunction or TestType_Method in this package; use t.Run for cases",
+				pos,
+				name,
+			)
+		}
+	}
+}
+
+func repositoryCheck(name string) bool {
+	switch name {
+	case "TestBoundaries", "TestComponentsDoNotImportRuntime", "TestWidgetStructure",
+		"TestFunctionLayout", "TestMatchingSourceFiles", "TestMatchingTestFunctions":
+		return true
+	}
+
+	return false
+}
+
+func isTest(fn *ast.FuncDecl) bool {
+	suffix, ok := strings.CutPrefix(fn.Name.Name, "Test")
+	if !ok || fn.Recv != nil {
+		return false
+	}
+	if suffix == "Main" && fn.Type.Params.NumFields() == 1 {
+		if ptr, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr); ok {
+			typ := types.ExprString(ptr.X)
+
+			return typ != "M" && !strings.HasSuffix(typ, ".M")
+		}
+	}
+	first, _ := utf8.DecodeRuneInString(suffix)
+
+	return !unicode.IsLower(first)
+}
+
+func testName(fn *ast.FuncDecl) string {
+	title := func(name string) string {
+		first, size := utf8.DecodeRuneInString(name)
+
+		return string(unicode.ToUpper(first)) + name[size:]
+	}
+	name := title(fn.Name.Name)
+	if fn.Recv != nil {
+		for node := range ast.Preorder(fn.Recv.List[0].Type) {
+			if id, ok := node.(*ast.Ident); ok {
+				return "Test" + title(id.Name) + "_" + name
+			}
+		}
+	}
+
+	return "Test" + name
+}
+
 func walkGoFiles(t *testing.T, visit func(string)) {
 	t.Helper()
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
@@ -338,6 +446,32 @@ func checkStatements(t *testing.T, files *token.FileSet, statements []ast.Stmt, 
 }
 
 func TestWidgetStructure(t *testing.T) {
+	t.Run("WidgetMethodBoundaries", func(t *testing.T) {
+		for _, tc := range []struct {
+			widget kit.Widget
+			absent []string
+		}{
+			{(*label.Label)(nil), []string{"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"}},
+			{(*button.Button)(nil), []string{"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"}},
+			{(*checkbox.Checkbox)(nil), []string{"SetIcon", "SetMin", "SetText"}},
+			{(*textarea.Textarea)(nil), []string{"SetMask", "SetPlaceholder", "SetLive", "SetIcon"}},
+			{(*hotkey.Hotkey)(nil), []string{"SetMask", "SetPlaceholder", "SetLive"}},
+			{(*list.List)(nil), []string{"SetPrecision", "SetStep", "SetMin", "SetScrollX"}},
+			{(*dropdown.Dropdown)(nil), []string{"SetInteger", "SetSuffix", "SetMax"}},
+			{(*panel.Panel)(nil), []string{"SetValue", "SetDefault", "SetRows"}},
+			{(*meter.Meter)(nil), []string{"SetPrecision", "SetSuffix", "SetInteger"}},
+			{(*frame.Frame)(nil), []string{"SetSpacing", "SetAlign", "SetIcon"}},
+		} {
+			typ := reflect.TypeOf(tc.widget)
+			t.Run(typ.Elem().Name(), func(t *testing.T) {
+				for _, name := range tc.absent {
+					_, found := typ.MethodByName(name)
+					require.False(t, found, "%v promotes %s", typ, name)
+				}
+			})
+		}
+	})
+
 	const root = "kit/widgets"
 	demos, err := filepath.Glob("docs/examples/*/*/widget.go")
 	require.NoError(t, err)

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCurveDefaultsAndEvaluate(t *testing.T) {
+func TestCurveEvaluate(t *testing.T) {
 	kit.SetScale(1)
 	curve := New()
 	require.NotNil(t, curve)
@@ -72,51 +72,79 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 	require.Equal(t, CurveCount(curve, 3), CurveCount(curve, 7))
 }
 
-func TestCurveInteractionAndHitTests(t *testing.T) {
-	kit.SetScale(1)
-	curve := New()
-	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
+func TestCurveCount(t *testing.T) {
+	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
+		kit.SetScale(1)
+		curve := New()
+		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
-	// a click on the identity curve adds a point there
-	require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 120, Y: 120}))
-	require.Equal(t, 3, CurveCount(curve, 0))
-	require.Equal(t, 2, curve.Selected())
-	require.Equal(t, 2, curve.data.drag)
+		// a click on the identity curve adds a point there
+		require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 120, Y: 120}))
+		require.Equal(t, 3, CurveCount(curve, 0))
+		require.Equal(t, 2, curve.Selected())
+		require.Equal(t, 2, curve.data.drag)
 
-	// dragging moves it; kit.Ctrl snaps to the 1/8 grid
-	require.Equal(t, 1, curve.Drag(&kit.InputEvent{X: 70, Y: 170, Mods: kit.Ctrl}))
-	xy, _ := CurveGet(curve, 0, 2)
-	require.InDelta(t, 0.25, xy[0], 1e-6)
-	require.InDelta(t, 0.25, xy[1], 1e-6)
-	require.Equal(t, 1, curve.Release(&kit.InputEvent{}))
-	require.Equal(t, 2, curve.Selected()) // selection survives the release
-	require.Equal(t, -1, curve.data.drag)
+		// dragging moves it; kit.Ctrl snaps to the 1/8 grid
+		require.Equal(t, 1, curve.Drag(&kit.InputEvent{X: 70, Y: 170, Mods: kit.Ctrl}))
+		xy, _ := CurveGet(curve, 0, 2)
+		require.InDelta(t, 0.25, xy[0], 1e-6)
+		require.InDelta(t, 0.25, xy[1], 1e-6)
+		require.Equal(t, 1, curve.Release(&kit.InputEvent{}))
+		require.Equal(t, 2, curve.Selected()) // selection survives the release
+		require.Equal(t, -1, curve.data.drag)
 
-	// pressing an existing point selects it (hit test), Delete removes it
-	require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 70, Y: 170}))
-	require.Equal(t, 2, curve.Selected())
-	require.Equal(t, 1, curve.Key(&kit.InputEvent{Keysym: "Delete"}))
-	require.Equal(t, 2, CurveCount(curve, 0))
-	require.Equal(t, -1, curve.Selected())
+		// pressing an existing point selects it (hit test), Delete removes it
+		require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 70, Y: 170}))
+		require.Equal(t, 2, curve.Selected())
+		require.Equal(t, 1, curve.Key(&kit.InputEvent{Keysym: "Delete"}))
+		require.Equal(t, 2, CurveCount(curve, 0))
+		require.Equal(t, -1, curve.Selected())
 
-	// the two ends cannot be removed
-	require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 20, Y: 220}))
-	require.Equal(t, 0, curve.Selected())
-	curve.RemoveSelected()
-	require.Equal(t, 2, CurveCount(curve, 0))
+		// the two ends cannot be removed
+		require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 20, Y: 220}))
+		require.Equal(t, 0, curve.Selected())
+		curve.RemoveSelected()
+		require.Equal(t, 2, CurveCount(curve, 0))
 
-	// kit.Ctrl+click off the curve adds at the pointer
-	require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 170, Y: 40, Mods: kit.Ctrl}))
-	require.Equal(t, 3, CurveCount(curve, 0))
-	xy, _ = CurveGet(curve, 0, 2)
-	require.InDelta(t, 0.75, xy[0], 1e-6)
-	require.InDelta(t, 0.9, xy[1], 1e-6)
-	curve.RemoveSelected()
-	require.Equal(t, 2, CurveCount(curve, 0))
-	require.Equal(t, -1, curve.Selected())
+		// kit.Ctrl+click off the curve adds at the pointer
+		require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 170, Y: 40, Mods: kit.Ctrl}))
+		require.Equal(t, 3, CurveCount(curve, 0))
+		xy, _ = CurveGet(curve, 0, 2)
+		require.InDelta(t, 0.75, xy[0], 1e-6)
+		require.InDelta(t, 0.9, xy[1], 1e-6)
+		curve.RemoveSelected()
+		require.Equal(t, 2, CurveCount(curve, 0))
+		require.Equal(t, -1, curve.Selected())
+	})
+
+	t.Run("CurveAddPointKeepsCurveShape", func(t *testing.T) {
+		kit.SetScale(1)
+		addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
+			curve := New()
+			curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
+			CurveSet(curve, 0, pts, len(pts))
+			want := CurveEvaluate(curve, 0, fx)
+			y := 20 + int((1-want)*200+0.5)
+			require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 20 + int(fx*200), Y: y}))
+			require.Equal(t, len(pts)+1, CurveCount(curve, 0))
+			xy, _ := CurveGet(curve, 0, len(pts))
+			require.InDelta(t, fx, xy[0], 1e-6)
+
+			return xy[1], want
+		}
+		t.Run("identity", func(t *testing.T) {
+			got, _ := addAt(t, [][2]float32{{0, 0}, {1, 1}}, 0.5)
+			require.InDelta(t, 0.5, got, 1e-6)
+		})
+		t.Run("nonlinear", func(t *testing.T) {
+			got, want := addAt(t, [][2]float32{{0, 0}, {0.5, 0.9}, {1, 1}}, 0.25)
+			require.InDelta(t, want, got, 1e-6)
+			require.Greater(t, got, float32(0.2))
+		})
+	})
 }
 
-func TestCurveDraw(t *testing.T) {
+func TestCurve_Draw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 220)
 	curve := New()
@@ -137,33 +165,7 @@ func TestCurveDraw(t *testing.T) {
 	require.NotEqual(t, lum(r, 40, 40), grid)
 }
 
-func TestCurveAddPointKeepsCurveShape(t *testing.T) {
-	kit.SetScale(1)
-	addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
-		curve := New()
-		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
-		CurveSet(curve, 0, pts, len(pts))
-		want := CurveEvaluate(curve, 0, fx)
-		y := 20 + int((1-want)*200+0.5)
-		require.Equal(t, 1, curve.Press(&kit.InputEvent{X: 20 + int(fx*200), Y: y}))
-		require.Equal(t, len(pts)+1, CurveCount(curve, 0))
-		xy, _ := CurveGet(curve, 0, len(pts))
-		require.InDelta(t, fx, xy[0], 1e-6)
-
-		return xy[1], want
-	}
-	t.Run("identity", func(t *testing.T) {
-		got, _ := addAt(t, [][2]float32{{0, 0}, {1, 1}}, 0.5)
-		require.InDelta(t, 0.5, got, 1e-6)
-	})
-	t.Run("nonlinear", func(t *testing.T) {
-		got, want := addAt(t, [][2]float32{{0, 0}, {0.5, 0.9}, {1, 1}}, 0.25)
-		require.InDelta(t, want, got, 1e-6)
-		require.Greater(t, got, float32(0.2))
-	})
-}
-
-func TestCurveSetClampsCountToPoints(t *testing.T) {
+func TestCurveSet(t *testing.T) {
 	curve := New()
 	CurveSet(curve, 0, [][2]float32{{0, 0.25}}, 5)
 	require.Equal(t, 1, CurveCount(curve, 0))
@@ -173,7 +175,7 @@ func TestCurveSetClampsCountToPoints(t *testing.T) {
 	require.Equal(t, 2, CurveCount(curve, 0))
 }
 
-func TestCurveMeasures(t *testing.T) {
+func TestCurve_Measure(t *testing.T) {
 	kit.SetScale(1)
 	u := testRD.Unit()
 	curve := New()

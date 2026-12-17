@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestEpochRemeasure(t *testing.T) {
+func TestLabel_Measure(t *testing.T) {
 	rd := kit.NewRenderer()
 	n := New("short", Opt{})
 	w1, _ := kit.Natural(n, rd)
@@ -25,7 +25,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestLabelDrawsItsIcon(t *testing.T) {
+func TestLabel_Draw(t *testing.T) {
 	rd := kit.NewRenderer()
 	r := gpu.NewRaster(80, 24)
 	rd.BeginFrame(r, 80, 24)

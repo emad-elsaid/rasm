@@ -40,8 +40,8 @@ stats := backend.Stats() // frames, triangles, lines, points, meshes, texts, sci
 
 `SoftwareBackend` also consumes `Mesh`, matching the CPU mesh to within two
 channel steps. `SoftwareBackend.NoText` skips text. The parity tests are
-`TestStreamParity`, `TestStreamParityAlpha`,
-`TestStreamParityApprox` and the callback-order and geometry inventory tests in
+`TestRaster_AttachSink/StreamParity`, `TestRaster_AttachSink/StreamParityAlpha`,
+`TestRaster_AttachSink/StreamParityApprox` and the callback-order and geometry inventory tests in
 `gpu/stream_test.go`.
 
 ## Fragment shaders
@@ -346,9 +346,9 @@ not which area is shown. `Present` draws the whole offscreen target into the
 window with a full-screen quad, so the GPU path does not preserve partially
 updated buffers.
 
-Parity: `TestHeadlessParity` checks the headless path, and
-`TestLiveX11GLPresent` renders through an X11 window when a display exists.
-`TestNoTextLeavesCallbackUnset` covers the text switch.
+Parity: `TestBackend_Sink/HeadlessParity` checks the headless path, and
+`TestWindow_Present/LiveX11GLPresent` renders through an X11 window when a display exists.
+`TestBackend_Sink/NoTextLeavesCallbackUnset` covers the text switch.
 
 ## Vulkan
 
@@ -419,12 +419,12 @@ modifier and device match. Negotiation and limits are in
 `BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames while the sink is
 attached and stays on software after any attach/present failure. Transparent
 Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
-stay software. `TestWaylandVulkanLive` checks the readback path,
-`TestWaylandZeroCopyLive` the dmabuf path.
+stay software. `TestWindow_Vulkan/WaylandVulkanLive` checks the readback path,
+`TestWindow_GPUZeroCopy/WaylandZeroCopyLive` the dmabuf path.
 
-Parity: `TestHeadlessParity`, `TestNoTextLeavesCallbackUnset`, `TestFramesResize`,
-`TestTextureCacheChurn`, `TestMeshTextureParity`, `TestGlyphAtlasParity` and
-`TestGlyphAtlasFallback` run headless; `TestLiveX11VulkanPresent` covers the X11
+Parity: `TestBackend_Sink/HeadlessParity`, `TestBackend_Sink/NoTextLeavesCallbackUnset`, `TestBackend_Resize`,
+`TestNewWithConfig/TextureCacheChurn`, `TestBackend_Sink/MeshTextureParity`, `TestBackend_Sink/GlyphAtlasParity` and
+`TestBackend_Sink/GlyphAtlasFallback` run headless; `TestWindow_Present/LiveX11VulkanPresent` covers the X11
 swapchain and the software fallback.
 
 ## Choosing a renderer

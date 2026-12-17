@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCanvasItemLineBBox(t *testing.T) {
+func TestCitemBBoxEx(t *testing.T) {
 	rd := kit.NewRenderer()
 	var ci cItem
 	citemAssign(&ci, &CanvasItem{
@@ -25,7 +25,7 @@ func TestCanvasItemLineBBox(t *testing.T) {
 	require.Equal(t, [4]float32{5, 5, 55, 15}, loose) // width + 3 margin
 }
 
-func TestCanvasImageBoxAnchor(t *testing.T) {
+func TestCItem_ImageBox(t *testing.T) {
 	pm := &gpu.Pixmap{W: 20, H: 10, Format: gpu.PixmapARGB, PX: make([]uint32, 200)}
 	var ci cItem
 	citemAssign(&ci, &CanvasItem{ID: 2, Type: ItemImage, Coords: []float32{100, 100}, Pixmap: pm})
@@ -48,7 +48,7 @@ func TestCanvasImageBoxAnchor(t *testing.T) {
 	require.Equal(t, [4]float32{10, 20, 40, 20}, b)
 }
 
-func TestCanvasCItemSameImages(t *testing.T) {
+func TestCitemSame(t *testing.T) {
 	pm := &gpu.Pixmap{W: 4, H: 4, Format: gpu.PixmapARGB, PX: make([]uint32, 16)}
 	it := &CanvasItem{
 		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
@@ -87,7 +87,7 @@ func TestCanvasCItemSameImages(t *testing.T) {
 	require.False(t, citemSame(&ci, eff))
 }
 
-func TestCanvasDisplayList(t *testing.T) {
+func TestCanvasFind(t *testing.T) {
 	rd := kit.NewRenderer()
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -126,7 +126,7 @@ func TestCanvasDisplayList(t *testing.T) {
 	require.Zero(t, c.Count())
 }
 
-func TestCanvasHitItems(t *testing.T) {
+func TestCanvas_Hit(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	c := New(Opt{})
@@ -152,7 +152,7 @@ func TestCanvasHitItems(t *testing.T) {
 	require.Same(t, c.BaseWidget(), c.Hit(60, 60))
 }
 
-func TestCanvasImagePremultiplyRounds(t *testing.T) {
+func TestPixmapFromRGBA(t *testing.T) {
 	// imb_premultiply_rgba: 128*1+128 = 256, +1 >> 8 = 1 (truncating would give 0)
 	pm := pixmapFromRGBA([]byte{128, 0, 0, 1}, 1, 1)
 	require.NotNil(t, pm)
@@ -162,7 +162,7 @@ func TestCanvasImagePremultiplyRounds(t *testing.T) {
 	require.Equal(t, uint32(0xFF0A141E), opaque.PX[0])
 }
 
-func TestCanvasDeleteAllClearsBacking(t *testing.T) {
+func TestCanvas_Delete(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	c := New(Opt{})

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRampDefaultsAndEvaluate(t *testing.T) {
+func TestRampEvaluate(t *testing.T) {
 	kit.SetScale(1)
 	ramp := New()
 	require.NotNil(t, ramp)
@@ -61,7 +61,7 @@ func TestRampDefaultsAndEvaluate(t *testing.T) {
 	require.Equal(t, interpConstant, ramp.Interpolation())
 }
 
-func TestRampStopEditing(t *testing.T) {
+func TestRampGet(t *testing.T) {
 	kit.SetScale(1)
 	ramp := New()
 	pos := []float32{0.8, 0, 0.4}
@@ -123,7 +123,7 @@ func checkRampRemoval(t *testing.T, ramp *Ramp) {
 	require.Equal(t, 0, RampActive(ramp))
 }
 
-func TestRampInteraction(t *testing.T) {
+func TestRampCount(t *testing.T) {
 	kit.SetScale(1)
 	ramp := New()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
@@ -156,7 +156,7 @@ func TestRampInteraction(t *testing.T) {
 	require.Equal(t, 2, RampCount(ramp))
 }
 
-func TestRampDraw(t *testing.T) {
+func TestRamp_Draw(t *testing.T) {
 	kit.SetScale(1)
 	r := drawRig(260, 120)
 	ramp := New()
@@ -186,7 +186,7 @@ func TestRampDraw(t *testing.T) {
 	require.Greater(t, marker, 5)
 }
 
-func TestRampMeasures(t *testing.T) {
+func TestRamp_Measure(t *testing.T) {
 	kit.SetScale(1)
 	u := testRD.Unit()
 	ramp := New()

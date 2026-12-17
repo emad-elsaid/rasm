@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAnimOffFallbacks(t *testing.T) {
+func TestAvailable(t *testing.T) {
 	require.False(t, Available())
 
 	e, ok := ParseEase("linear")
@@ -49,7 +49,7 @@ func TestAnimOffFallbacks(t *testing.T) {
 	require.Equal(t, Ease{}, ease)
 }
 
-func TestAnimOffCleanup(t *testing.T) {
+func TestMotion_Call(t *testing.T) {
 	freed := false
 	vars := &MotionVars{Cleanup: func() { freed = true }}
 	require.Nil(t, Tween(nil, nil, vars))
@@ -70,7 +70,7 @@ func TestAnimOffCleanup(t *testing.T) {
 	require.Nil(t, StaggerOffsets(&Stagger{}, 0))
 }
 
-func TestAnimOffControls(t *testing.T) {
+func TestMotion_Play(t *testing.T) {
 	var m Motion
 	m.Play()
 	m.Pause()
@@ -101,7 +101,7 @@ func TestAnimOffControls(t *testing.T) {
 	m.Release()
 }
 
-func TestAnimOffClock(t *testing.T) {
+func TestSetHostClock(t *testing.T) {
 	require.False(t, Tick(1))
 	require.False(t, Active())
 	require.False(t, ReducedMotion())

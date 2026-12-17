@@ -84,28 +84,40 @@ func TestCanvasXY(t *testing.T) {
 	require.Equal(t, -11, y)
 }
 
-func TestRGBARect(t *testing.T) {
-	pix := []uint32{
-		0x00123456, 0x00ffffff,
-		0x00000000, 0x00ff0000,
-	}
-	dst := make([]byte, 2*2*4)
-	rgbaRect(pix, 2, 0, 0, 2, 2, dst, false)
-	require.Equal(t, []byte{0x12, 0x34, 0x56, 0xff, 0xff, 0xff, 0xff, 0xff}, dst[:8])
-	require.Equal(t, []byte{0, 0, 0, 0xff, 0xff, 0, 0, 0xff}, dst[8:])
-}
+func TestRgbaRect(t *testing.T) {
+	t.Run("RGBARect", func(t *testing.T) {
+		pix := []uint32{
+			0x00123456, 0x00ffffff,
+			0x00000000, 0x00ff0000,
+		}
+		dst := make([]byte, 2*2*4)
+		rgbaRect(pix, 2, 0, 0, 2, 2, dst, false)
+		require.Equal(t, []byte{0x12, 0x34, 0x56, 0xff, 0xff, 0xff, 0xff, 0xff}, dst[:8])
+		require.Equal(t, []byte{0, 0, 0, 0xff, 0xff, 0, 0, 0xff}, dst[8:])
+	})
 
-func TestRGBARectAlpha(t *testing.T) {
-	pix := []uint32{
-		0x00000000, 0x80400000,
-		0xffffffff, 0xffffffff,
-	}
-	dst := make([]byte, 2*2*4)
-	rgbaRect(pix, 2, 0, 0, 2, 2, dst, true)
-	require.Equal(t, []byte{0, 0, 0, 0}, dst[:4], "transparent stays clear")
-	require.Equal(t, byte(128), dst[4+3])
-	require.Equal(t, byte(128), dst[4], "premultiplied red is unpremultiplied")
-	require.Equal(t, []byte{255, 255, 255, 255}, dst[8:12])
+	t.Run("RGBARectAlpha", func(t *testing.T) {
+		pix := []uint32{
+			0x00000000, 0x80400000,
+			0xffffffff, 0xffffffff,
+		}
+		dst := make([]byte, 2*2*4)
+		rgbaRect(pix, 2, 0, 0, 2, 2, dst, true)
+		require.Equal(t, []byte{0, 0, 0, 0}, dst[:4], "transparent stays clear")
+		require.Equal(t, byte(128), dst[4+3])
+		require.Equal(t, byte(128), dst[4], "premultiplied red is unpremultiplied")
+		require.Equal(t, []byte{255, 255, 255, 255}, dst[8:12])
+	})
+
+	t.Run("RGBARectOffsetAndStride", func(t *testing.T) {
+		pix := []uint32{
+			0x00ffffff, 0x00ffffff, 0x00ffffff,
+			0x00ffffff, 0x00010203, 0x00ffffff,
+		}
+		dst := make([]byte, 4)
+		rgbaRect(pix, 3, 1, 1, 1, 1, dst, false)
+		require.Equal(t, []byte{0x01, 0x02, 0x03, 0xff}, dst)
+	})
 }
 
 func TestImageRowOffsets(t *testing.T) {
@@ -129,16 +141,6 @@ func TestImageRowOffsets(t *testing.T) {
 		copy(dst[off:off+w*4], src[row*w*4:(row+1)*w*4])
 	}
 	require.Equal(t, full, dst, "the rect copies row by row at its stride offset")
-}
-
-func TestRGBARectOffsetAndStride(t *testing.T) {
-	pix := []uint32{
-		0x00ffffff, 0x00ffffff, 0x00ffffff,
-		0x00ffffff, 0x00010203, 0x00ffffff,
-	}
-	dst := make([]byte, 4)
-	rgbaRect(pix, 3, 1, 1, 1, 1, dst, false)
-	require.Equal(t, []byte{0x01, 0x02, 0x03, 0xff}, dst)
 }
 
 func TestCanvasCursor(t *testing.T) {

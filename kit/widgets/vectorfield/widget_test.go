@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestVectorFieldNotifications(t *testing.T) {
+func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
 	w := New("Position", []float64{1, 2}, Opt{
 		OnChange: func(v []float64) { changes = append(changes, v) },

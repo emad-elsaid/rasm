@@ -22,75 +22,7 @@ func eventRig() (*Context, *Base) {
 	return ctx, n
 }
 
-func TestNodeOnReceivesTypedChange(t *testing.T) {
-	ctx, n := eventRig()
-	var got ChangeEvent
-	n.On = func(e Event) {
-		if c, ok := e.(ChangeEvent); ok {
-			got = c
-		}
-	}
-	ctx.Emit(n, EvChange, nil, 3, 0.5)
-	require.Same(t, n, got.N)
-	require.Equal(t, float64(3), got.A)
-	require.Equal(t, 0.5, got.B)
-}
-
-func TestToggleCarriesColumnAndItem(t *testing.T) {
-	ctx, n := eventRig()
-	item := struct{ id int }{7}
-	var got ToggleEvent
-	n.On = func(e Event) {
-		if te, ok := e.(ToggleEvent); ok {
-			got = te
-		}
-	}
-	ctx.Emit(n, EvToggle, item, -1, 1)
-	require.Equal(t, -1, got.Column, "a pin or expand is column -1")
-	require.True(t, got.On)
-	require.Equal(t, item, got.Item)
-}
-
-func TestContextOnReceivesCallables(t *testing.T) {
-	ctx, n := eventRig()
-	called := 0
-	ctx.On = func(e Event) {
-		if c, ok := e.(CallEvent); ok {
-			if fn, ok := c.Fn.(func()); ok {
-				fn()
-			}
-		}
-	}
-	ctx.Emit(nil, EvCall, func() { called++ }, 0, 0)
-	require.Equal(t, 1, called)
-	// a callable emitted with a node is still context-level
-	ctx.Emit(n, EvCall, func() { called++ }, 0, 0)
-	require.Equal(t, 2, called)
-}
-
-func TestTapSeesEveryEvent(t *testing.T) {
-	ctx, n := eventRig()
-	var kinds []EventKind
-	ctx.Tap = func(e Event) { kinds = append(kinds, e.EventKind()) }
-	n.On = func(Event) {}
-	ctx.On = func(Event) {}
-	ctx.Emit(n, EvClick, nil, 0, 0)
-	ctx.Emit(nil, EvCall, func() {}, 0, 0)
-	require.Equal(t, []EventKind{EvClick, EvCall}, kinds)
-}
-
-func TestEventsOffStopsDelivery(t *testing.T) {
-	ctx, n := eventRig()
-	calls := 0
-	n.On = func(Event) { calls++ }
-	ctx.Emit(n, EvClick, nil, 0, 0)
-	require.Equal(t, 1, calls)
-	ctx.Events = false
-	ctx.Emit(n, EvClick, nil, 0, 0)
-	require.Equal(t, 1, calls)
-}
-
-func TestNewEventMatchesTypedFields(t *testing.T) {
+func TestNewEvent(t *testing.T) {
 	ctx, n := eventRig()
 	var got WheelEvent
 	n.On = func(e Event) {
@@ -179,4 +111,10 @@ func rawInputOf(e Event) (*Base, int, any, float64, float64) {
 	}
 
 	return nil, 0, nil, 0, 0
+}
+
+func TestNewEventKind(t *testing.T) {
+	a, b := NewEventKind(), NewEventKind()
+	require.NotEqual(t, a, b)
+	require.Greater(t, int(a), int(EvGesture))
 }

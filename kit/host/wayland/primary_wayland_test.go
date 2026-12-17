@@ -18,7 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func TestPrimaryOfferFirstTextMime(t *testing.T) {
+func TestHostState_PrimaryAcceptMime(t *testing.T) {
 	h := &hostState{}
 	a := &primaryOffer{h: h}
 	h.primaryAttachOffer(a)
@@ -39,7 +39,7 @@ func TestPrimaryOfferFirstTextMime(t *testing.T) {
 	require.Nil(t, h.primaryOffer)
 }
 
-func TestPrimaryAttachReplacesPending(t *testing.T) {
+func TestHostState_PrimaryAttachOffer(t *testing.T) {
 	h := &hostState{}
 	a := &primaryOffer{h: h}
 	b := &primaryOffer{h: h}
@@ -50,7 +50,7 @@ func TestPrimaryAttachReplacesPending(t *testing.T) {
 	require.Empty(t, h.primaryMime, "a new offer drops the old mime")
 }
 
-func TestPrimaryOfferDispatch(t *testing.T) {
+func TestPrimaryOffer_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
 	o := &primaryOffer{h: h}
 	h.primaryAttachOffer(o)
@@ -62,13 +62,13 @@ func TestPrimaryOfferDispatch(t *testing.T) {
 	require.Equal(t, mime, h.primaryMime)
 }
 
-func TestPrimarySetWithoutManager(t *testing.T) {
+func TestHostState_PrimarySet(t *testing.T) {
 	h := &hostState{}
 	h.primarySet("ignored")
 	require.Empty(t, h.primaryText)
 }
 
-func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
+func TestHostState_PrimaryPaste(t *testing.T) {
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
@@ -117,7 +117,7 @@ func returnsPromptly(t *testing.T, fn func()) {
 	}
 }
 
-func TestSendHandlersNeverBlockOnStalledReader(t *testing.T) {
+func TestHostState_PrimarySendHandler(t *testing.T) {
 	big := strings.Repeat("x", 1<<20)
 	t.Run("primary", func(t *testing.T) {
 		h := &hostState{primaryText: big}

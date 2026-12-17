@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -171,45 +172,7 @@ func TestDmabufNegotiate(t *testing.T) {
 	})
 }
 
-func TestDmabufParamsCreatedAndFailed(t *testing.T) {
-	h := &hostState{}
-	var got *wl.Buffer
-	var ok, called bool
-	p := &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
-
-	p.Dispatch(0, -1, dmaU32(0xff000001))
-	require.True(t, called)
-	require.True(t, ok)
-	require.Equal(t, uint32(0xff000001), got.ID())
-	require.Same(t, got, h.srvBufs[0xff000001])
-
-	h.dmabufBufDestroy(got)
-	require.Empty(t, h.srvBufs)
-
-	called = false
-	p = &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
-	p.Dispatch(1, -1, nil)
-	require.True(t, called)
-	require.False(t, ok)
-	require.Nil(t, got)
-	require.NoError(t, h.err(), "an async failed is not a display error")
-
-	p = &dmabufParams{h: h, done: func(*wl.Buffer, bool) { t.Fatal("short created must not complete") }}
-	p.Dispatch(0, -1, []byte{1})
-	imm := &dmabufParams{h: h}
-	imm.Dispatch(1, -1, nil)
-	require.Error(t, h.err(), "create_immed failed stays a display error")
-}
-
-func TestEncodeDmabufCreate(t *testing.T) {
-	require.Equal(
-		t,
-		[]uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0},
-		dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)),
-	)
-}
-
-func TestDmabufSetAcquireAndRelease(t *testing.T) {
+func TestDmabufSet_Acquire(t *testing.T) {
 	a, b, c := &wl.Buffer{}, &wl.Buffer{}, &wl.Buffer{}
 	s := &dmabufSet{bufs: []*wl.Buffer{a, b, c}, busy: make([]bool, 3), last: -1}
 	win := &Window{dma: s}
@@ -256,23 +219,25 @@ func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]vulkan.Dma
 	return nil, errors.New("no images")
 }
 
-func TestDmaEnsureWithoutGlobalReadsBack(t *testing.T) {
-	win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
-	require.Nil(t, win.host.dmaEnsure(win, 8, 8))
-	require.True(t, win.dmaOff)
-	require.False(t, win.GPUZeroCopy())
-	require.Contains(t, win.dmaInfo, errNoDmabufGlobal.Error())
-	require.Contains(t, win.GPUInfo(), "readback")
+func TestHostState_DmaEnsure(t *testing.T) {
+	t.Run("DmaEnsureWithoutGlobalReadsBack", func(t *testing.T) {
+		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
+		require.True(t, win.dmaOff)
+		require.False(t, win.GPUZeroCopy())
+		require.Contains(t, win.dmaInfo, errNoDmabufGlobal.Error())
+		require.Contains(t, win.GPUInfo(), "readback")
+	})
+
+	t.Run("DmaEnsureEnvDisables", func(t *testing.T) {
+		t.Setenv(dmabufEnv, "0")
+		win := &Window{host: &hostState{dmabuf: &dmabufGlobal{}}, vkBack: &dmaFake{}}
+		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
+		require.Contains(t, win.dmaInfo, errDmabufDisabled.Error())
+	})
 }
 
-func TestDmaEnsureEnvDisables(t *testing.T) {
-	t.Setenv(dmabufEnv, "0")
-	win := &Window{host: &hostState{dmabuf: &dmabufGlobal{}}, vkBack: &dmaFake{}}
-	require.Nil(t, win.host.dmaEnsure(win, 8, 8))
-	require.Contains(t, win.dmaInfo, errDmabufDisabled.Error())
-}
-
-func TestDmaDemoteRecordsError(t *testing.T) {
+func TestHostState_DmaDemote(t *testing.T) {
 	boom := errors.New("device lost")
 	win := &Window{host: &hostState{}, vkBack: &dmaFake{}, zeroCopy: true}
 	win.host.dmaDemote(win, boom)
@@ -452,12 +417,22 @@ func testZeroCopyLive(t *testing.T, linear bool) {
 	s.checkDmabufContent(t, false)
 }
 
-func TestWaylandZeroCopyLive(t *testing.T) {
+func TestWindow_GPUZeroCopy(t *testing.T) {
+	t.Run("WaylandZeroCopyLive", testWaylandZeroCopyLive)
+	t.Run("WaylandZeroCopyAlphaLive", testWaylandZeroCopyAlphaLive)
+	t.Run("WaylandZeroCopyFallbacksLive", testWaylandZeroCopyFallbacksLive)
+	t.Run("WaylandZeroCopyResizeLoopLive", testWaylandZeroCopyResizeLoopLive)
+	t.Run("WaylandZeroCopyScaleChangeLive", testWaylandZeroCopyScaleChangeLive)
+	t.Run("WaylandZeroCopyCloseCleansUpLive", testWaylandZeroCopyCloseCleansUpLive)
+	t.Run("WaylandZeroCopyPerformanceLive", testWaylandZeroCopyPerformanceLive)
+}
+
+func testWaylandZeroCopyLive(t *testing.T) {
 	t.Run("tiled", func(t *testing.T) { testZeroCopyLive(t, false) })
 	t.Run("linear", func(t *testing.T) { testZeroCopyLive(t, true) })
 }
 
-func TestWaylandZeroCopyAlphaLive(t *testing.T) {
+func testWaylandZeroCopyAlphaLive(t *testing.T) {
 	s := newZCScene(t, 120, 90)
 	s.win.WM("transparent", 1, 0)
 	s.waitZeroCopy(t)
@@ -467,7 +442,7 @@ func TestWaylandZeroCopyAlphaLive(t *testing.T) {
 	s.checkDmabufContent(t, true)
 }
 
-func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
+func testWaylandZeroCopyFallbacksLive(t *testing.T) {
 	readback := func(t *testing.T, s *zcScene) {
 		t.Helper()
 		s.pumpUntil(t, "readback decision", func() bool { return s.dmaOff() })
@@ -553,31 +528,7 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 	})
 }
 
-type failUse struct{ dmabufSource }
-
-func (failUse) UseDmabufImage(i int) error {
-	if i >= 0 {
-		return errors.New("simulated use failure")
-	}
-
-	return nil
-}
-
-type failErr struct{ dmabufSource }
-
-func (failErr) Err() error {
-	return errors.New("simulated frame failure")
-}
-
-func fdCount(t *testing.T) int {
-	t.Helper()
-	ents, err := os.ReadDir("/proc/self/fd")
-	require.NoError(t, err)
-
-	return len(ents)
-}
-
-func TestWaylandZeroCopyResizeLoopLive(t *testing.T) {
+func testWaylandZeroCopyResizeLoopLive(t *testing.T) {
 	s := newZCScene(t, 120, 90)
 	s.waitZeroCopy(t)
 	win := s.win
@@ -602,7 +553,7 @@ func TestWaylandZeroCopyResizeLoopLive(t *testing.T) {
 	s.checkDmabufContent(t, false)
 }
 
-func TestWaylandZeroCopyScaleChangeLive(t *testing.T) {
+func testWaylandZeroCopyScaleChangeLive(t *testing.T) {
 	s := newZCScene(t, 100, 80)
 	s.waitZeroCopy(t)
 	win := s.win
@@ -624,7 +575,7 @@ func TestWaylandZeroCopyScaleChangeLive(t *testing.T) {
 	require.Equal(t, warm, fdCount(t))
 }
 
-func TestWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
+func testWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
 	cycle := func() int {
 		s := newZCScene(t, 80, 60)
 		s.waitZeroCopy(t)
@@ -642,16 +593,7 @@ func TestWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
 	require.NoError(t, g.err())
 }
 
-// -- measurement --
-
-func cpuTime() time.Duration {
-	var ru syscall.Rusage
-	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
-
-	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
-}
-
-func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
+func testWaylandZeroCopyPerformanceLive(t *testing.T) {
 	if os.Getenv("BUI_PERF") == "" {
 		t.Skip("set BUI_PERF=1 to run the live performance loop")
 	}
@@ -696,4 +638,70 @@ func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
 			})
 		}
 	}
+}
+
+type failUse struct{ dmabufSource }
+
+func (failUse) UseDmabufImage(i int) error {
+	if i >= 0 {
+		return errors.New("simulated use failure")
+	}
+
+	return nil
+}
+
+type failErr struct{ dmabufSource }
+
+func (failErr) Err() error {
+	return errors.New("simulated frame failure")
+}
+
+func fdCount(t *testing.T) int {
+	t.Helper()
+	ents, err := os.ReadDir("/proc/self/fd")
+	require.NoError(t, err)
+
+	return len(ents)
+}
+
+// -- measurement --
+
+func cpuTime() time.Duration {
+	var ru syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
+
+	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
+}
+
+func TestHostState_PresentDmabuf(t *testing.T) {
+	t.Run("PresentDmabufAfterTeardownSkips", func(t *testing.T) {
+		win := &Window{host: &hostState{}}
+		require.NotPanics(t, func() { win.host.presentDmabuf(win, &dmabufSet{}, 0) })
+	})
+
+	t.Run("DmabufPresentCloseStress", func(t *testing.T) {
+		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+
+			for range 1000 {
+				win.host.presentDmabuf(win, &dmabufSet{}, 0)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+
+			for range 1000 {
+				win.mu.Lock()
+				win.vkBack = nil
+				win.mu.Unlock()
+				win.mu.Lock()
+				win.vkBack = &dmaFake{}
+				win.mu.Unlock()
+			}
+		}()
+		wg.Wait()
+	})
 }

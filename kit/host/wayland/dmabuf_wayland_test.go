@@ -29,7 +29,7 @@ func dmaWords(b []byte) []uint32 {
 	return out
 }
 
-func TestEncodeDmabuf(t *testing.T) {
+func TestEncodeDmabufCreateParams(t *testing.T) {
 	require.Equal(t, []uint32{5, 12<<16 | 1, 9}, dmaWords(encodeDmabufCreateParams(5, 9)))
 	mod := uint64(0x0123456789abcdef)
 	add := encodeDmabufAdd(9, 2, dmabufPlane{FD: 7, Offset: 64, Stride: 256}, mod)
@@ -93,107 +93,70 @@ func dmaDev(v uint64) []byte {
 	return dmaArr(binary.NativeEndian.AppendUint64(nil, v))
 }
 
-func TestDmabufFeedbackParse(t *testing.T) {
-	table := []dmabufTableEntry{
-		{drmFormatXRGB8888, 0}, {drmFormatARGB8888, 0}, {0x3231564e, 0}, {drmFormatARGB8888, 0x0100000000000001},
-	}
-	f := newDmabufFeedback(nil)
-	fd, size := dmaTableFD(t, table, -1)
-	f.Dispatch(1, fd, dmaU32(size))
-	require.True(t, dmaFdClosed(fd))
-	f.Dispatch(2, -1, dmaDev(0xe280))
-	_, ready := f.formats()
-	require.False(t, ready)
+func TestHostState_DmabufFormats(t *testing.T) {
+	t.Run("DmabufFormatsFiltered", func(t *testing.T) {
+		h := &hostState{dmabuf: &dmabufGlobal{version: 4, feedback: newDmabufFeedback(nil)}}
+		fb := h.dmabuf.feedback
+		fd, size := dmaTableFD(t, []dmabufTableEntry{{0x3231564e, 0}, {drmFormatXRGB8888, 2}}, -1)
 
-	f.Dispatch(4, -1, dmaDev(0xe280))
-	f.Dispatch(6, -1, dmaU32(1))
-	f.Dispatch(5, -1, dmaIdx(1, 3, 99, 1)) // 99 is a bad index, 1 repeats
-	f.Dispatch(3, -1, nil)
+		fb.Dispatch(1, fd, dmaU32(size))
+		fb.Dispatch(5, -1, dmaIdx(0, 1))
+		fb.Dispatch(3, -1, nil)
+		fb.Dispatch(0, -1, nil)
 
-	f.Dispatch(4, -1, dmaDev(0xe281))
-	f.Dispatch(5, -1, dmaIdx(0, 2, 1))
-	f.Dispatch(3, -1, nil)
-	f.Dispatch(0, -1, nil)
+		require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{2}}}, h.dmabufFormats())
+		_, ok := h.dmabufMainDevice()
+		require.True(t, ok)
+		require.Nil(t, (&hostState{}).dmabufFormats())
+	})
 
-	m, ok := f.mainDevice()
-	require.True(t, ok)
-	require.Equal(t, uint64(0xe280), m)
-	tr := f.trancheList()
-	require.Len(t, tr, 2)
-	require.Equal(t, dmabufTranche{Device: 0xe280, Flags: 1, Formats: []dmabufFormat{
-		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
-	}}, tr[0])
-	require.Equal(t, uint64(0xe281), tr[1].Device)
-	got, _ := f.formats()
-	require.Equal(t, []dmabufFormat{
-		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
-		{drmFormatXRGB8888, []uint64{0}},
-		{0x3231564e, []uint64{0}},
-	}, got)
+	t.Run("DmabufV3Modifiers", func(t *testing.T) {
+		d := &dmabufGlobal{version: 3}
+		ev := func(f uint32, hi, lo uint32) []byte { return append(append(dmaU32(f), dmaU32(hi)...), dmaU32(lo)...) }
+		d.Dispatch(0, -1, dmaU32(drmFormatARGB8888))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0x01000000, 1))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
+		d.Dispatch(1, -1, ev(drmFormatXRGB8888, 0x00ffffff, 0xffffffff))
+		h := &hostState{dmabuf: d}
+		require.Equal(t, []dmabufFormat{
+			{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
+			{drmFormatXRGB8888, []uint64{drmModInvalid}},
+		}, h.dmabufFormats())
 
-	// a re-sent feedback rebuilds the tranches and keeps the old table when none comes
-	f.Dispatch(2, -1, dmaDev(7))
-	f.Dispatch(5, -1, dmaIdx(0))
-	f.Dispatch(3, -1, nil)
-	f.Dispatch(0, -1, nil)
-	m, _ = f.mainDevice()
-	require.Equal(t, uint64(7), m)
-	got, _ = f.formats()
-	require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{0}}}, got)
+		d2 := &dmabufGlobal{version: 2}
+		d2.Dispatch(0, -1, dmaU32(drmFormatXRGB8888))
+		require.Equal(
+			t,
+			[]dmabufFormat{{drmFormatXRGB8888, []uint64{drmModInvalid}}},
+			(&hostState{dmabuf: d2}).dmabufFormats(),
+		)
+	})
+
+	t.Run("WaylandDmabufDiscoveryLive", func(t *testing.T) {
+		liveHost(t)
+		win := liveDmabufWindow(t)
+		h := win.host
+		if h.dmabuf == nil {
+			t.Skip("no zwp_linux_dmabuf_v1")
+		}
+		fm := h.dmabufFormats()
+		devn, ok := h.dmabufMainDevice()
+		t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, devn, ok, fm)
+		require.NotEmpty(t, fm)
+
+		for _, f := range fm {
+			require.NotEmpty(t, f.Modifiers)
+		}
+		if h.dmabuf.version >= 4 {
+			require.True(t, ok)
+			require.NotEmpty(t, h.dmabuf.feedback.trancheList())
+		}
+		require.NoError(t, h.err())
+	})
 }
 
-func TestDmabufFormatsFiltered(t *testing.T) {
-	h := &hostState{dmabuf: &dmabufGlobal{version: 4, feedback: newDmabufFeedback(nil)}}
-	fb := h.dmabuf.feedback
-	fd, size := dmaTableFD(t, []dmabufTableEntry{{0x3231564e, 0}, {drmFormatXRGB8888, 2}}, -1)
-
-	fb.Dispatch(1, fd, dmaU32(size))
-	fb.Dispatch(5, -1, dmaIdx(0, 1))
-	fb.Dispatch(3, -1, nil)
-	fb.Dispatch(0, -1, nil)
-
-	require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{2}}}, h.dmabufFormats())
-	_, ok := h.dmabufMainDevice()
-	require.True(t, ok)
-	require.Nil(t, (&hostState{}).dmabufFormats())
-}
-
-func TestDmabufTableBad(t *testing.T) {
-	ent := []dmabufTableEntry{{1, 1}, {2, 2}}
-	fd, _ := dmaTableFD(t, ent, -1)
-	defer func() { _ = unix.Close(fd) }()
-	require.Nil(t, readDmabufTable(fd, 0))
-	require.Nil(t, readDmabufTable(fd, 17))
-	require.Nil(t, readDmabufTable(fd, 48), "size past the file would fault")
-	require.Nil(t, readDmabufTable(fd, dmabufMaxTable+16))
-	require.Len(t, readDmabufTable(fd, 32), 2)
-	require.Nil(t, readDmabufTable(-1, 32))
-}
-
-func TestDmabufV3Modifiers(t *testing.T) {
-	d := &dmabufGlobal{version: 3}
-	ev := func(f uint32, hi, lo uint32) []byte { return append(append(dmaU32(f), dmaU32(hi)...), dmaU32(lo)...) }
-	d.Dispatch(0, -1, dmaU32(drmFormatARGB8888))
-	d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
-	d.Dispatch(1, -1, ev(drmFormatARGB8888, 0x01000000, 1))
-	d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
-	d.Dispatch(1, -1, ev(drmFormatXRGB8888, 0x00ffffff, 0xffffffff))
-	h := &hostState{dmabuf: d}
-	require.Equal(t, []dmabufFormat{
-		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
-		{drmFormatXRGB8888, []uint64{drmModInvalid}},
-	}, h.dmabufFormats())
-
-	d2 := &dmabufGlobal{version: 2}
-	d2.Dispatch(0, -1, dmaU32(drmFormatXRGB8888))
-	require.Equal(
-		t,
-		[]dmabufFormat{{drmFormatXRGB8888, []uint64{drmModInvalid}}},
-		(&hostState{dmabuf: d2}).dmabufFormats(),
-	)
-}
-
-func TestDmabufDispatchFuzz(t *testing.T) {
+func TestDmabufGlobal_Dispatch(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	objs := []wl.Dispatcher{
 		&dmabufGlobal{version: 3},
@@ -223,17 +186,66 @@ func TestDmabufDispatchFuzz(t *testing.T) {
 	}
 }
 
-func TestDmabufCreateNoGlobal(t *testing.T) {
-	for _, modifier := range []uint64{drmModLinear, drmModInvalid} {
-		_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, modifier, []dmabufPlane{{FD: 3}})
-		require.Error(t, err)
-	}
+func TestHostState_DmabufCreate(t *testing.T) {
+	t.Run("DmabufCreateNoGlobal", func(t *testing.T) {
+		for _, modifier := range []uint64{drmModLinear, drmModInvalid} {
+			_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, modifier, []dmabufPlane{{FD: 3}})
+			require.Error(t, err)
+		}
 
-	h := &hostState{dmabuf: &dmabufGlobal{}}
-	_, err := h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
-	require.Error(t, err)
-	_, err = h.dmabufCreate(8, 8, drmFormatARGB8888, 0, nil)
-	require.Error(t, err)
+		h := &hostState{dmabuf: &dmabufGlobal{}}
+		_, err := h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
+		require.Error(t, err)
+		_, err = h.dmabufCreate(8, 8, drmFormatARGB8888, 0, nil)
+		require.Error(t, err)
+	})
+
+	t.Run("WaylandDmabufBufferLive", func(t *testing.T) {
+		liveHost(t)
+		win := liveDmabufWindow(t)
+		h := win.host
+		if h.dmabuf == nil {
+			t.Skip("no zwp_linux_dmabuf_v1")
+		}
+		const w, hgt = 64, 64
+		var bufs [2]*wl.Buffer
+		var released [2]bool
+
+		for i := range bufs {
+			fd := udmabuf(t, w*hgt*4)
+			defer func() { _ = unix.Close(fd) }()
+			b, err := h.dmabufCreate(w, hgt, drmFormatXRGB8888, drmModLinear, []dmabufPlane{{FD: fd, Stride: w * 4}})
+			require.NoError(t, err)
+			bufs[i] = b
+			b.SetReleaseHandler(func(wl.BufferReleaseEvent) { released[i] = true })
+		}
+		pump := func(what string, cond func() bool) {
+			t.Helper()
+			deadline := time.Now().Add(liveWait)
+
+			for !cond() {
+				require.NoError(t, h.err(), what)
+				require.True(t, time.Now().Before(deadline), "timeout: "+what)
+				win.Pump()
+				time.Sleep(2 * time.Millisecond)
+			}
+		}
+
+		for i, b := range bufs {
+			framed := false
+			cb, err := win.surface.Frame()
+			require.NoError(t, err)
+			cb.SetDoneHandler(func(wl.CallbackDoneEvent) { framed = true })
+			require.NoError(t, win.surface.Attach(b, 0, 0))
+			require.NoError(t, win.surface.DamageBuffer(0, 0, w, hgt))
+			require.NoError(t, win.surface.Commit())
+			pump("frame callback", func() bool { return framed })
+			if i == 1 {
+				pump("release of the replaced buffer", func() bool { return released[0] })
+			}
+		}
+		require.NoError(t, h.err())
+	})
 }
 
 type udmabufCreate struct {
@@ -267,28 +279,6 @@ func udmabuf(t *testing.T, size int) int {
 	return int(r)
 }
 
-func TestWaylandDmabufDiscoveryLive(t *testing.T) {
-	liveHost(t)
-	win := liveDmabufWindow(t)
-	h := win.host
-	if h.dmabuf == nil {
-		t.Skip("no zwp_linux_dmabuf_v1")
-	}
-	fm := h.dmabufFormats()
-	devn, ok := h.dmabufMainDevice()
-	t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, devn, ok, fm)
-	require.NotEmpty(t, fm)
-
-	for _, f := range fm {
-		require.NotEmpty(t, f.Modifiers)
-	}
-	if h.dmabuf.version >= 4 {
-		require.True(t, ok)
-		require.NotEmpty(t, h.dmabuf.feedback.trancheList())
-	}
-	require.NoError(t, h.err())
-}
-
 func liveDmabufWindow(t *testing.T) *Window {
 	t.Helper()
 	t.Setenv("BUI_UI_SCALE", "1")
@@ -301,49 +291,40 @@ func liveDmabufWindow(t *testing.T) *Window {
 	return win
 }
 
-func TestWaylandDmabufBufferLive(t *testing.T) {
-	liveHost(t)
-	win := liveDmabufWindow(t)
-	h := win.host
-	if h.dmabuf == nil {
-		t.Skip("no zwp_linux_dmabuf_v1")
-	}
-	const w, hgt = 64, 64
-	var bufs [2]*wl.Buffer
-	var released [2]bool
+func TestDmabufParams_Dispatch(t *testing.T) {
+	h := &hostState{}
+	var got *wl.Buffer
+	var ok, called bool
+	p := &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
 
-	for i := range bufs {
-		fd := udmabuf(t, w*hgt*4)
-		defer func() { _ = unix.Close(fd) }()
-		b, err := h.dmabufCreate(w, hgt, drmFormatXRGB8888, drmModLinear, []dmabufPlane{{FD: fd, Stride: w * 4}})
-		require.NoError(t, err)
-		bufs[i] = b
-		b.SetReleaseHandler(func(wl.BufferReleaseEvent) { released[i] = true })
-	}
-	pump := func(what string, cond func() bool) {
-		t.Helper()
-		deadline := time.Now().Add(liveWait)
+	p.Dispatch(0, -1, dmaU32(0xff000001))
+	require.True(t, called)
+	require.True(t, ok)
+	require.Equal(t, uint32(0xff000001), got.ID())
+	require.Same(t, got, h.srvBufs[0xff000001])
 
-		for !cond() {
-			require.NoError(t, h.err(), what)
-			require.True(t, time.Now().Before(deadline), "timeout: "+what)
-			win.Pump()
-			time.Sleep(2 * time.Millisecond)
-		}
-	}
+	h.dmabufBufDestroy(got)
+	require.Empty(t, h.srvBufs)
 
-	for i, b := range bufs {
-		framed := false
-		cb, err := win.surface.Frame()
-		require.NoError(t, err)
-		cb.SetDoneHandler(func(wl.CallbackDoneEvent) { framed = true })
-		require.NoError(t, win.surface.Attach(b, 0, 0))
-		require.NoError(t, win.surface.DamageBuffer(0, 0, w, hgt))
-		require.NoError(t, win.surface.Commit())
-		pump("frame callback", func() bool { return framed })
-		if i == 1 {
-			pump("release of the replaced buffer", func() bool { return released[0] })
-		}
-	}
-	require.NoError(t, h.err())
+	called = false
+	p = &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+	p.Dispatch(1, -1, nil)
+	require.True(t, called)
+	require.False(t, ok)
+	require.Nil(t, got)
+	require.NoError(t, h.err(), "an async failed is not a display error")
+
+	p = &dmabufParams{h: h, done: func(*wl.Buffer, bool) { t.Fatal("short created must not complete") }}
+	p.Dispatch(0, -1, []byte{1})
+	imm := &dmabufParams{h: h}
+	imm.Dispatch(1, -1, nil)
+	require.Error(t, h.err(), "create_immed failed stays a display error")
+}
+
+func TestEncodeDmabufCreate(t *testing.T) {
+	require.Equal(
+		t,
+		[]uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0},
+		dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)),
+	)
 }

@@ -11,7 +11,7 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func TestDecoratorMeasure(t *testing.T) {
+func TestDecorator_Measure(t *testing.T) {
 	d := New(false, Opt{})
 	w, h := kit.Natural(d, testRD)
 	require.Equal(t, testRD.Unit(), w)

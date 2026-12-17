@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPathFieldMappingAndBrowse(t *testing.T) {
+func TestPathFieldBrowse(t *testing.T) {
 	var changed []string
 	picked := "/tmp/chosen"
 	field := New("Path", "/tmp/start", Opt{
@@ -66,23 +66,25 @@ func TestPathFieldMappingAndBrowse(t *testing.T) {
 	require.Equal(t, "/tmp/keep", PathFieldValue(plain))
 }
 
-func TestPathFieldUsesContextPicker(t *testing.T) {
-	field := New("Path", "/old", Opt{})
-	ctx := kit.NewContext(column.New(column.Opt{}, field))
-	defer ctx.Free()
-	ctx.Picker = kit.FilePickerFunc(
-		func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-			return []string{"/tmp/picked"}, 1, nil
-		},
-	)
-	PathFieldBrowse(field)
-	require.Equal(t, "/tmp/picked", PathFieldValue(field))
-}
+func TestPathFieldValue(t *testing.T) {
+	t.Run("PathFieldUsesContextPicker", func(t *testing.T) {
+		field := New("Path", "/old", Opt{})
+		ctx := kit.NewContext(column.New(column.Opt{}, field))
+		defer ctx.Free()
+		ctx.Picker = kit.FilePickerFunc(
+			func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+				return []string{"/tmp/picked"}, 1, nil
+			},
+		)
+		PathFieldBrowse(field)
+		require.Equal(t, "/tmp/picked", PathFieldValue(field))
+	})
 
-func TestPathFieldWithoutContextPicker(t *testing.T) {
-	field := New("Path", "/old", Opt{})
-	ctx := kit.NewContext(column.New(column.Opt{}, field))
-	defer ctx.Free()
-	PathFieldBrowse(field)
-	require.Equal(t, "/old", PathFieldValue(field))
+	t.Run("PathFieldWithoutContextPicker", func(t *testing.T) {
+		field := New("Path", "/old", Opt{})
+		ctx := kit.NewContext(column.New(column.Opt{}, field))
+		defer ctx.Free()
+		PathFieldBrowse(field)
+		require.Equal(t, "/old", PathFieldValue(field))
+	})
 }

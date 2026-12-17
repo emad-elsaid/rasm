@@ -10,46 +10,48 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestProgramsIncludeShowcaseAndEveryExample(t *testing.T) {
-	root, err := moduleRoot()
-	require.NoError(t, err)
-	all, err := programs(root, "")
-	require.NoError(t, err)
+func TestPrograms(t *testing.T) {
+	t.Run("ProgramsIncludeShowcaseAndEveryExample", func(t *testing.T) {
+		root, err := moduleRoot()
+		require.NoError(t, err)
+		all, err := programs(root, "")
+		require.NoError(t, err)
 
-	byName := map[string]string{}
-	for _, p := range all {
-		byName[p.name] = p.pkg
-	}
-	require.Equal(t, "./cmd/showcase", byName["showcase"])
-	require.Equal(t, "./docs/examples/hello", byName["hello"])
-	require.NotContains(t, byName, "example", "the shared harness is not a program")
-
-	entries, err := os.ReadDir(filepath.Join(root, "docs", "examples"))
-	require.NoError(t, err)
-
-	for _, e := range entries {
-		if e.IsDir() && e.Name() != "example" {
-			require.Contains(t, byName, e.Name())
+		byName := map[string]string{}
+		for _, p := range all {
+			byName[p.name] = p.pkg
 		}
-	}
+		require.Equal(t, "./cmd/showcase", byName["showcase"])
+		require.Equal(t, "./docs/examples/hello", byName["hello"])
+		require.NotContains(t, byName, "example", "the shared harness is not a program")
 
-	for name, pkg := range byName {
-		require.DirExists(t, filepath.Join(root, pkg), name)
-	}
-}
+		entries, err := os.ReadDir(filepath.Join(root, "docs", "examples"))
+		require.NoError(t, err)
 
-func TestProgramsOnlyFilters(t *testing.T) {
-	root, err := moduleRoot()
-	require.NoError(t, err)
+		for _, e := range entries {
+			if e.IsDir() && e.Name() != "example" {
+				require.Contains(t, byName, e.Name())
+			}
+		}
 
-	one, err := programs(root, "showcase")
-	require.NoError(t, err)
-	require.Equal(t, []program{{name: "showcase", pkg: "./cmd/showcase"}}, one)
+		for name, pkg := range byName {
+			require.DirExists(t, filepath.Join(root, pkg), name)
+		}
+	})
 
-	one, err = programs(root, "hello")
-	require.NoError(t, err)
-	require.Equal(t, []program{{name: "hello", pkg: "./docs/examples/hello"}}, one)
+	t.Run("ProgramsOnlyFilters", func(t *testing.T) {
+		root, err := moduleRoot()
+		require.NoError(t, err)
 
-	_, err = programs(root, "no-such-program")
-	require.ErrorContains(t, err, "no-such-program")
+		one, err := programs(root, "showcase")
+		require.NoError(t, err)
+		require.Equal(t, []program{{name: "showcase", pkg: "./cmd/showcase"}}, one)
+
+		one, err = programs(root, "hello")
+		require.NoError(t, err)
+		require.Equal(t, []program{{name: "hello", pkg: "./docs/examples/hello"}}, one)
+
+		_, err = programs(root, "no-such-program")
+		require.ErrorContains(t, err, "no-such-program")
+	})
 }

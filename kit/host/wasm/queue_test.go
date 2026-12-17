@@ -38,7 +38,18 @@ func drain(q *eventQueue) []inputEvent {
 	}
 }
 
-func TestQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
+func TestEventQueue_Push(t *testing.T) {
+	t.Run("QueueFloodOfCriticalEventsStaysBounded", testQueueFloodOfCriticalEventsStaysBounded)
+	t.Run("QueueFloodOfPressesStaysBoundedAndOrdered", testQueueFloodOfPressesStaysBoundedAndOrdered)
+	t.Run("QueueMotionNeverEvictsPresses", testQueueMotionNeverEvictsPresses)
+	t.Run("QueueFullReleaseCancelsItsQueuedPress", testQueueFullReleaseCancelsItsQueuedPress)
+	t.Run("QueueFullKeepsReleaseOfDeliveredPress", testQueueFullKeepsReleaseOfDeliveredPress)
+	t.Run("QueueNeverStrandsAKey", testQueueNeverStrandsAKey)
+	t.Run("QueueReleaseOfHeldKeyAlwaysFits", testQueueReleaseOfHeldKeyAlwaysFits)
+	t.Run("QueueHeldReleasesAlwaysDelivered", testQueueHeldReleasesAlwaysDelivered)
+}
+
+func testQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
 	for name, ev := range map[string]inputEvent{
 		"release": release(), "keyup": keyUp("a"), "leave": {kind: evLeave},
 		"blur": {kind: evFocus}, "touch up": {kind: evTouch, phase: kit.TouchUp},
@@ -53,7 +64,7 @@ func TestQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
 	}
 }
 
-func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
+func testQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 	q := newEventQueue(8)
 	for i := range 100 {
 		q.Push(keyDown(string(rune('a' + i%26))))
@@ -67,7 +78,7 @@ func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 	}
 }
 
-func TestQueueMotionNeverEvictsPresses(t *testing.T) {
+func testQueueMotionNeverEvictsPresses(t *testing.T) {
 	q := newEventQueue(4)
 	q.Push(press())
 
@@ -80,7 +91,7 @@ func TestQueueMotionNeverEvictsPresses(t *testing.T) {
 	require.Equal(t, evRelease, got[len(got)-1].kind)
 }
 
-func TestQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
+func testQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
 	q := newEventQueue(3)
 	q.Push(press())
 	q.Push(keyDown("a"))
@@ -94,7 +105,7 @@ func TestQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
 	}
 }
 
-func TestQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
+func testQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
 	q := newEventQueue(3)
 	q.Push(press())
 	_, _ = q.Pop() // the press reached the kit
@@ -108,7 +119,7 @@ func TestQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
 	require.Equal(t, evRelease, got[len(got)-1].kind)
 }
 
-func TestQueueNeverStrandsAKey(t *testing.T) {
+func testQueueNeverStrandsAKey(t *testing.T) {
 	keys := []string{"a", "b", "c"}
 
 	for seed := range int64(300) {
@@ -167,7 +178,7 @@ func TestQueueNeverStrandsAKey(t *testing.T) {
 	}
 }
 
-func TestQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
+func testQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
 	q := newEventQueue(3)
 	q.Push(keyDown("a"))
 	_, _ = q.Pop()
@@ -179,7 +190,7 @@ func TestQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
 	require.Equal(t, "a", got[len(got)-1].keysym)
 }
 
-func TestQueueHeldReleasesAlwaysDelivered(t *testing.T) {
+func testQueueHeldReleasesAlwaysDelivered(t *testing.T) {
 	for size := 3; size <= 8; size++ {
 		for seed := range int64(200) {
 			checkHeldReleases(t, size, seed)
@@ -244,7 +255,7 @@ func checkHeldReleases(t *testing.T, size int, seed int64) {
 	drain(q)
 }
 
-func TestQueuePostIgnoresClosedWindow(t *testing.T) {
+func TestEventQueue_Post(t *testing.T) {
 	var q *eventQueue
 	q, posted := q.post(true, keyDown("a"))
 	require.False(t, posted)

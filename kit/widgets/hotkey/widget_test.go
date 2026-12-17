@@ -25,7 +25,7 @@ func TestKeyLabel(t *testing.T) {
 	require.False(t, isModifier("a"))
 }
 
-func TestHotkeyCapture(t *testing.T) {
+func TestHotkeyCapturing(t *testing.T) {
 	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
 	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
 	require.True(t, HotkeyCapturing(hk))
@@ -51,7 +51,7 @@ func TestHotkeyCapture(t *testing.T) {
 	require.Equal(t, "Ctrl A", hk.Text)
 }
 
-func TestHotkeyValueActivate(t *testing.T) {
+func TestHotkey_Activate(t *testing.T) {
 	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
 	hk.Text = "Ctrl B"
 	require.Equal(t, 1, hk.Key(&kit.InputEvent{Keysym: "Return"}))
@@ -59,35 +59,37 @@ func TestHotkeyValueActivate(t *testing.T) {
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 }
 
-func TestHotkeyDrawStates(t *testing.T) {
-	ctx, root, hk := fieldtest.Layout(t, New("", "", Opt{}))
-	ctx.LayoutDirty = true
-	ctx.Layout()
+func TestHotkey_Draw(t *testing.T) {
+	t.Run("HotkeyDrawStates", func(t *testing.T) {
+		ctx, root, hk := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx.LayoutDirty = true
+		ctx.Layout()
 
-	none := fieldtest.Draw(root)
-	require.Greater(t, fieldtest.CountAbove(fieldtest.Renderer.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150), 0)
+		none := fieldtest.Draw(root)
+		require.Greater(t, fieldtest.CountAbove(fieldtest.Renderer.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150), 0)
 
-	hk.Text = "Ctrl A"
-	ctrl := fieldtest.Draw(root)
-	require.NotEqual(t, none.Pixels(), ctrl.Pixels())
+		hk.Text = "Ctrl A"
+		ctrl := fieldtest.Draw(root)
+		require.NotEqual(t, none.Pixels(), ctrl.Pixels())
 
-	hk.capturing = true
-	capture := fieldtest.Draw(root)
-	require.NotEqual(t, ctrl.Pixels(), capture.Pixels())
+		hk.capturing = true
+		capture := fieldtest.Draw(root)
+		require.NotEqual(t, ctrl.Pixels(), capture.Pixels())
+	})
+
+	t.Run("HotkeyDrawStatesDiffer", func(t *testing.T) {
+		r := fieldtest.Frame(120, 40)
+		h := New("", "", Opt{})
+		h.X, h.Y, h.W, h.H = 0, 0, 100, 20
+		h.Draw(fieldtest.Renderer)
+		r2 := fieldtest.Frame(120, 40)
+		h.Text = "Ctrl S"
+		h.Draw(fieldtest.Renderer)
+		require.NotEqual(t, r.Pixels(), r2.Pixels(), "the bound state draws differently")
+	})
 }
 
-func TestHotkeyDrawStatesDiffer(t *testing.T) {
-	r := fieldtest.Frame(120, 40)
-	h := New("", "", Opt{})
-	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
-	h.Draw(fieldtest.Renderer)
-	r2 := fieldtest.Frame(120, 40)
-	h.Text = "Ctrl S"
-	h.Draw(fieldtest.Renderer)
-	require.NotEqual(t, r.Pixels(), r2.Pixels(), "the bound state draws differently")
-}
-
-func TestHotkeyMeasure(t *testing.T) {
+func TestHotkey_Measure(t *testing.T) {
 	hk := New("", "", Opt{})
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue, hk.Meta.Flags)
 	w, h := hk.Measure(fieldtest.Renderer)

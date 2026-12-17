@@ -6,109 +6,118 @@ import (
 	"math"
 	"testing"
 
+	boxw "github.com/emad-elsaid/bui-go/kit/widgets/box"
+	gridw "github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
-func TestColumnLayout(t *testing.T) {
-	rd := kit.NewRenderer()
-	col := New(Opt{})
-	a, b := label.New("AAAA", label.Opt{}), label.New("BB", label.Opt{})
-	col.Add(a)
-	col.Add(b)
+func TestColumn_Arrange(t *testing.T) {
+	t.Run("ColumnLayout", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		col := New(Opt{})
+		a, b := label.New("AAAA", label.Opt{}), label.New("BB", label.Opt{})
+		col.Add(a)
+		col.Add(b)
 
-	w, h := kit.Natural(col, rd)
-	// the widest label plus padding, stacked with the button space
-	wa, ha := kit.Natural(a, rd)
-	_, hb := kit.Natural(b, rd)
-	require.GreaterOrEqual(t, w, wa)
-	require.GreaterOrEqual(t, h, ha+hb+2)
+		w, h := kit.Natural(col, rd)
+		// the widest label plus padding, stacked with the button space
+		wa, ha := kit.Natural(a, rd)
+		_, hb := kit.Natural(b, rd)
+		require.GreaterOrEqual(t, w, wa)
+		require.GreaterOrEqual(t, h, ha+hb+2)
 
-	// arrangement places children top to bottom at full width
-	col.X, col.Y = 0, 0
-	col.W, col.H = 200, h
-	col.Arrange(rd)
-	require.Equal(t, 0, a.X)
-	require.Equal(t, b.Y, a.Y+a.H+2)
-	require.Equal(t, 200, a.W)
-	require.Equal(t, 200, b.W)
+		// arrangement places children top to bottom at full width
+		col.X, col.Y = 0, 0
+		col.W, col.H = 200, h
+		col.Arrange(rd)
+		require.Equal(t, 0, a.X)
+		require.Equal(t, b.Y, a.Y+a.H+2)
+		require.Equal(t, 200, a.W)
+		require.Equal(t, 200, b.W)
 
-	// the aligned stack rounds only the ends
-	col.SetAlign(true)
-	col.Arrange(rd)
-	require.Equal(t, kit.CnrTL|kit.CnrTR, a.Corners)
-	require.Equal(t, kit.CnrBL|kit.CnrBR, b.Corners)
-	col.SetAlign(false)
-}
+		// the aligned stack rounds only the ends
+		col.SetAlign(true)
+		col.Arrange(rd)
+		require.Equal(t, kit.CnrTL|kit.CnrTR, a.Corners)
+		require.Equal(t, kit.CnrBL|kit.CnrBR, b.Corners)
+		col.SetAlign(false)
+	})
 
-func TestFillSharesSpareHeight(t *testing.T) {
-	rd := kit.NewRenderer()
-	col := New(Opt{})
-	filler := New(Opt{})
-	filler.SetFill(true)
-	plain := label.New("plain", label.Opt{})
-	col.Add(filler)
-	col.Add(plain)
+	t.Run("FillSharesSpareHeight", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		col := New(Opt{})
+		filler := New(Opt{})
+		filler.SetFill(true)
+		plain := label.New("plain", label.Opt{})
+		col.Add(filler)
+		col.Add(plain)
 
-	_, nh := kit.Natural(plain, rd)
-	_, fh := kit.Natural(filler, rd) // an empty column is one unit tall
-	col.X, col.Y = 0, 0
-	col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
-	col.Arrange(rd)
-	spare := 100 - 2                          // minus the one inter-child gap
-	require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
-	require.Equal(t, nh, plain.H)
-}
+		_, nh := kit.Natural(plain, rd)
+		_, fh := kit.Natural(filler, rd) // an empty column is one unit tall
+		col.X, col.Y = 0, 0
+		col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
+		col.Arrange(rd)
+		spare := 100 - 2                          // minus the one inter-child gap
+		require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
+		require.Equal(t, nh, plain.H)
+	})
 
-func TestKitRenderSmoke(t *testing.T) {
-	rd := kit.NewRenderer()
-	// a tree laid out and drawn through the kit into the raster
-	r := gpu.NewRaster(300, 200)
-	rd.BeginFrame(r, 300, 200)
+	t.Run("KitRenderSmoke", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		// a tree laid out and drawn through the kit into the raster
+		r := gpu.NewRaster(300, 200)
+		rd.BeginFrame(r, 300, 200)
 
-	root := New(Opt{})
-	root.SetPadding(8)
-	t1 := label.New("Hello kit", label.Opt{})
-	t2 := label.New("from pure Go", label.Opt{})
-	root.Add(t1)
-	root.Add(t2)
+		root := New(Opt{})
+		root.SetPadding(8)
+		t1 := label.New("Hello kit", label.Opt{})
+		t2 := label.New("from pure Go", label.Opt{})
+		root.Add(t1)
+		root.Add(t2)
 
-	w, h := kit.Natural(root, rd)
-	kit.Arrange(root, 0, 0, w, h, rd)
-	root.Shown = kit.R(0, 0, w, h)
-	kit.DrawTree(root, rd)
+		w, h := kit.Natural(root, rd)
+		kit.Arrange(root, 0, 0, w, h, rd)
+		root.Shown = kit.R(0, 0, w, h)
+		kit.DrawTree(root, rd)
 
-	lit := 0
+		lit := 0
 
-	for _, p := range r.Pixels() {
-		if p != 0 {
-			lit++
+		for _, p := range r.Pixels() {
+			if p != 0 {
+				lit++
+			}
 		}
-	}
-	require.Greater(t, lit, 30)
+		require.Greater(t, lit, 30)
+	})
+
+	t.Run("ThemeSwitchArrangesEverything", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		r := gpu.NewRaster(200, 100)
+		root := New(Opt{})
+		root.SetPadding(4)
+		lbl := label.New("hi", label.Opt{})
+		root.Add(lbl)
+		ctx := kit.NewContext(root)
+		ctx.WinW, ctx.WinH = 200, 100
+		rd.BeginFrame(r, 200, 100)
+		ctx.Layout()
+		placed := lbl.X
+		require.NoError(t, kit.SetTheme("light"))
+		ctx.Layout() // re-arranges at the new epoch even when rects match
+		require.Equal(t, placed, lbl.X)
+		require.NoError(t, kit.SetTheme("dark"))
+	})
 }
 
-func TestThemeSwitchArrangesEverything(t *testing.T) {
-	rd := kit.NewRenderer()
-	r := gpu.NewRaster(200, 100)
-	root := New(Opt{})
-	root.SetPadding(4)
-	lbl := label.New("hi", label.Opt{})
-	root.Add(lbl)
-	ctx := kit.NewContext(root)
-	ctx.WinW, ctx.WinH = 200, 100
-	rd.BeginFrame(r, 200, 100)
-	ctx.Layout()
-	placed := lbl.X
-	require.NoError(t, kit.SetTheme("light"))
-	ctx.Layout() // re-arranges at the new epoch even when rects match
-	require.Equal(t, placed, lbl.X)
-	require.NoError(t, kit.SetTheme("dark"))
-}
-
-func TestParseVectorSignsAndHexFractions(t *testing.T) {
+func TestParseVector(t *testing.T) {
 	for _, tc := range []struct {
 		name, in string
 		want     []float64
@@ -139,7 +148,7 @@ func newComponent() *component {
 	return c
 }
 
-func TestVectorKeyCopyPaste(t *testing.T) {
+func TestColumn_Key(t *testing.T) {
 	root := New(Opt{})
 	root.Vector = true
 	ctx := kit.NewContext(root)
@@ -158,4 +167,61 @@ func TestVectorKeyCopyPaste(t *testing.T) {
 
 	// without both modifiers it is not the vector's key
 	require.Zero(t, root.Key(&kit.InputEvent{Keysym: "c", Mods: kit.Ctrl}))
+}
+
+func TestNew(t *testing.T) {
+	t.Run("StackMapping", func(t *testing.T) {
+		a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
+		col := New(Opt{
+			Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
+			Align:   true,
+			Spacing: new(6),
+			Padding: 4,
+		}, a, b)
+		require.Equal(t, "column", col.Type())
+		require.Len(t, col.Kids, 2)
+		require.Same(t, a, col.Child(0))
+		require.Same(t, b, col.Child(1))
+		require.Equal(t, "tip", col.Desc)
+		require.InDelta(t, 2, col.Weight, 1e-6)
+		require.Equal(t, 1, col.Fill)
+		require.True(t, col.Align)
+		require.Zero(t, col.Enabled())
+		require.Zero(t, col.Visible())
+		require.Equal(t, 6, col.Spacing)
+		require.Equal(t, 4, col.Padding)
+
+		def := New(Opt{})
+		require.InDelta(t, 1, def.Weight, 1e-6)
+		require.Equal(t, -1, def.Spacing)
+		require.Equal(t, 0, def.Padding)
+		require.False(t, def.Align)
+
+		row := roww.New(roww.Opt{}, a)
+		require.Equal(t, "row", row.Type())
+		box := boxw.New(boxw.Opt{})
+		require.Equal(t, "box", box.Type())
+		grid := gridw.New(gridw.Opt{Columns: new(3)})
+		require.Equal(t, "grid", grid.Type())
+		require.Equal(t, 3, grid.Columns)
+		require.Equal(t, 2, gridw.New(gridw.Opt{}).Columns)
+	})
+
+	t.Run("ZeroValueConfigs", func(t *testing.T) {
+		require.Equal(t, 0, New(Opt{Spacing: new(0)}).Spacing)
+		require.Equal(t, 0, gridw.New(gridw.Opt{Columns: new(0)}).Columns)
+
+		left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+		split.New(left, right, split.Opt{Factor: new(0.0)})
+		require.Zero(t, left.Weight)
+		require.InDelta(t, 1, right.Weight, 1e-6)
+
+		sep := separator.New(separator.Opt{Factor: new(0.0)})
+		require.Zero(t, sep.Factor)
+		require.InDelta(t, 0.5, separator.New(separator.Opt{}).Factor, 1e-9)
+
+		sc := scroll.New(nil, scroll.Opt{Rows: new(0.0)})
+		require.Equal(t, 0, sc.Rows)
+		require.Equal(t, 8, scroll.New(nil, scroll.Opt{}).Rows)
+	})
 }

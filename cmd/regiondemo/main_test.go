@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRegionDemoLive(t *testing.T) {
+func TestBuildScene(t *testing.T) {
 	if os.Getenv("BUI_LIVE_X11") != "1" {
 		t.Skip("set BUI_LIVE_X11=1 for the live X11 test")
 	}

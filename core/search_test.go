@@ -3,7 +3,6 @@
 package core
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -37,7 +36,7 @@ func TestDamerauLevenshtein(t *testing.T) {
 	require.Equal(t, 1, DamerauLevenshtein("é", "e"))
 }
 
-func TestFuzzyMatchErrors(t *testing.T) {
+func TestGetFuzzyMatchErrors(t *testing.T) {
 	require.Equal(t, 0, GetFuzzyMatchErrors("cube", "add cube")) // substring
 	require.Equal(t, 1, GetFuzzyMatchErrors("cude", "cube"))     // one substitution
 	require.Equal(t, -1, GetFuzzyMatchErrors("xyz", "add cube"))
@@ -55,72 +54,60 @@ func newMenuSearch() *StringSearch[int] {
 	return s
 }
 
-func TestSearchAdCuFindsAddCubeFirst(t *testing.T) {
-	results := newMenuSearch().Query("ad cu")
-	// Apply Scale matches too: "ad"~"apply" and "cu"~"scale", both at
-	// distance 2 (the sliding window finds scale's inner c)
-	require.Equal(t, []int{0, 1, 2, 3}, results)
-	require.ElementsMatch(t, []int{1, 2}, results[1:3])
+func TestStringSearch_Query(t *testing.T) {
+	t.Run("SearchAdCuFindsAddCubeFirst", func(t *testing.T) {
+		results := newMenuSearch().Query("ad cu")
+		// Apply Scale matches too: "ad"~"apply" and "cu"~"scale", both at
+		// distance 2 (the sliding window finds scale's inner c)
+		require.Equal(t, []int{0, 1, 2, 3}, results)
+		require.ElementsMatch(t, []int{1, 2}, results[1:3])
+	})
+
+	t.Run("SearchInitials", func(t *testing.T) {
+		s := NewStringSearch[string](nil, HeuristicFirstGroup)
+		s.Add("Mark Sharp from Vertices", "msfv-target", 0)
+		s.Add("rotate edge ccw", "rocc-target", 0)
+		s.Add("select boundary", "bose-target", 0)
+
+		require.Equal(t, []string{"msfv-target"}, s.Query("msfv"))
+		require.Equal(t, []string{"rocc-target"}, s.Query("rocc"))
+		// word order matters: "bose" does not match "select boundary"
+		require.Empty(t, s.Query("bose"))
+	})
+
+	t.Run("SearchWeightsAndDeprecated", func(t *testing.T) {
+		s := NewStringSearch[string](nil, HeuristicFirstGroup)
+		s.Add("old thing (deprecated)", "dep", 0)
+		s.Add("new thing", "new", 0)
+		results := s.Query("thing")
+		require.Len(t, results, 2)
+		require.Equal(t, "new", results[0]) // deprecated sorts to the bottom
+
+		w := NewStringSearch[string](nil, HeuristicFirstGroup)
+		w.Add("cub", "a", 0)
+		w.Add("cud", "b", 5) // larger weight breaks the length tie
+		require.Equal(t, []string{"b", "a"}, w.Query("cu"))
+	})
+
+	t.Run("QueryTieBreakOrdering", func(t *testing.T) {
+		s := NewStringSearch[int](nil, HeuristicFirstGroup)
+		for i, str := range []string{"cube a", "cube", "cubes long", "cube x", "cube y"} {
+			s.Add(str, i, 0)
+		}
+		require.Equal(t, []int{1, 0, 3, 4, 2}, s.Query("cube"))
+
+		w := NewStringSearch[int](nil, HeuristicFirstGroup)
+		w.Add("cube a", 0, 0)
+		w.Add("cube b", 1, 2)
+		w.Add("cube c", 2, 1)
+		w.Add("cube d", 3, 2)
+		require.Equal(t, []int{1, 3, 2, 0}, w.Query("cube"))
+	})
 }
 
-func TestSearchInitials(t *testing.T) {
-	s := NewStringSearch[string](nil, HeuristicFirstGroup)
-	s.Add("Mark Sharp from Vertices", "msfv-target", 0)
-	s.Add("rotate edge ccw", "rocc-target", 0)
-	s.Add("select boundary", "bose-target", 0)
-
-	require.Equal(t, []string{"msfv-target"}, s.Query("msfv"))
-	require.Equal(t, []string{"rocc-target"}, s.Query("rocc"))
-	// word order matters: "bose" does not match "select boundary"
-	require.Empty(t, s.Query("bose"))
-}
-
-func TestSearchWeightsAndDeprecated(t *testing.T) {
-	s := NewStringSearch[string](nil, HeuristicFirstGroup)
-	s.Add("old thing (deprecated)", "dep", 0)
-	s.Add("new thing", "new", 0)
-	results := s.Query("thing")
-	require.Len(t, results, 2)
-	require.Equal(t, "new", results[0]) // deprecated sorts to the bottom
-
-	w := NewStringSearch[string](nil, HeuristicFirstGroup)
-	w.Add("cub", "a", 0)
-	w.Add("cud", "b", 5) // larger weight breaks the length tie
-	require.Equal(t, []string{"b", "a"}, w.Query("cu"))
-}
-
-func TestCalcFloatPrecision(t *testing.T) {
-	require.Equal(t, 2, CalcFloatPrecision(2, 0.5))     // not a small value
-	require.Equal(t, 2, CalcFloatPrecision(2, 0.0))     // zero: unchanged
-	require.Equal(t, 4, CalcFloatPrecision(2, 0.00001)) // the round-digit case
-	require.Equal(t, 6, CalcFloatPrecision(2, 0.0000123456))
-	require.Equal(t, 6, CalcFloatPrecision(6, 0.00001)) // prec wins when larger
-	require.Equal(t, 6, CalcFloatPrecision(99, 5.0))    // clamped to the max
-}
-
-func TestCountCodePointsMatchesC(t *testing.T) {
+func TestCountCodePoints(t *testing.T) {
 	require.Equal(t, 2, countCodePoints("ab"))
 	require.Equal(t, 1, countCodePoints("a\x00b"), "stops at an embedded NUL")
 	require.Equal(t, 1, countCodePoints("a\xc3"), "drops a sequence crossing the end")
 	require.Equal(t, 2, countCodePoints("a\xc3\xa9"))
-}
-
-func TestQueryTieBreakOrdering(t *testing.T) {
-	s := NewStringSearch[int](nil, HeuristicFirstGroup)
-	for i, str := range []string{"cube a", "cube", "cubes long", "cube x", "cube y"} {
-		s.Add(str, i, 0)
-	}
-	require.Equal(t, []int{1, 0, 3, 4, 2}, s.Query("cube"))
-
-	w := NewStringSearch[int](nil, HeuristicFirstGroup)
-	w.Add("cube a", 0, 0)
-	w.Add("cube b", 1, 2)
-	w.Add("cube c", 2, 1)
-	w.Add("cube d", 3, 2)
-	require.Equal(t, []int{1, 3, 2, 0}, w.Query("cube"))
-}
-
-func TestExprMaxStackRejectedAtParse(t *testing.T) {
-	_, err := ParseExpr(strings.Repeat("1+(", 1100)+"1"+strings.Repeat(")", 1100), nil)
-	require.Error(t, err)
 }

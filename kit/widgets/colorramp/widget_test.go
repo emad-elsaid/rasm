@@ -27,7 +27,7 @@ func requireStops(t *testing.T, want, got []ColorStop) {
 	}
 }
 
-func TestColorRampMappingAndStops(t *testing.T) {
+func TestColorRampStops(t *testing.T) {
 	red := kit.Color{1, 0, 0, 1}
 	black := kit.Color{0, 0, 0, 1}
 	white := kit.Color{1, 1, 1, 1}
@@ -78,30 +78,32 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	require.Len(t, got, 2)
 }
 
-func TestColorRampAddStopAt(t *testing.T) {
-	n := New(nil, Opt{})
-	ColorRampAddStop(n, 0.25)
-	stops := ColorRampStops(n)
-	require.Len(t, stops, 3)
-	found := false
+func TestColorRampAddStop(t *testing.T) {
+	t.Run("ColorRampAddStopAt", func(t *testing.T) {
+		n := New(nil, Opt{})
+		ColorRampAddStop(n, 0.25)
+		stops := ColorRampStops(n)
+		require.Len(t, stops, 3)
+		found := false
 
-	for _, st := range stops {
-		if st.Pos == 0.25 {
-			found = true
+		for _, st := range stops {
+			if st.Pos == 0.25 {
+				found = true
+			}
 		}
-	}
-	require.True(t, found, "upstream's add_stop(pos)")
+		require.True(t, found, "upstream's add_stop(pos)")
+	})
+
+	t.Run("OnKeepsEditorState", func(t *testing.T) {
+		var got []ColorStop
+		r := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
+		kit.On(r, kit.Handlers{Click: func() {}})
+		ColorRampAddStop(r)
+		require.Len(t, got, 3, "the ramp still reports after On")
+	})
 }
 
-func TestOnKeepsEditorState(t *testing.T) {
-	var got []ColorStop
-	r := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
-	kit.On(r, kit.Handlers{Click: func() {}})
-	ColorRampAddStop(r)
-	require.Len(t, got, 3, "the ramp still reports after On")
-}
-
-func TestColorRampUnknownInterpolationNoOp(t *testing.T) {
+func TestColorRampInterpolation(t *testing.T) {
 	r := New(nil, Opt{Interpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")
 	require.Equal(t, "Ease", ColorRampInterpolation(r))
@@ -146,7 +148,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white kit.Co
 	return band, pos, sw
 }
 
-func TestColorRampControlEvents(t *testing.T) {
+func TestColorRampActive(t *testing.T) {
 	var got []ColorStop
 	editor := New(nil, Opt{OnChange: func(stops []ColorStop) { got = stops }})
 	band, pos, sw := editor.band, editor.position, editor.swatch

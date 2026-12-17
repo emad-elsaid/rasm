@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGBMDisplayIsBoundToTheOpenedDevice(t *testing.T) {
+func TestEglState_GbmDisplay(t *testing.T) {
 	var gotPlatform uint32
 	var gotNative uintptr
 	e := &eglState{}

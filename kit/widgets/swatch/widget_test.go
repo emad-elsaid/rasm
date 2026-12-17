@@ -30,7 +30,7 @@ func swatchRig(t *testing.T) (*kit.Context, *column.Column) {
 	return ctx, root
 }
 
-func TestSwatchMeasureAndHex(t *testing.T) {
+func TestSwatch_Measure(t *testing.T) {
 	sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
 	require.True(t, sw.Alpha)
@@ -65,7 +65,7 @@ func TestSwatchMeasureAndHex(t *testing.T) {
 	require.InDelta(t, 1, sw.Color[3], 1e-6)
 }
 
-func TestSwatchAlphaPreview(t *testing.T) {
+func TestSwatch_Draw(t *testing.T) {
 	sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
 	r := drawRig(96, 20)
 	sw.Color = [4]float32{1, 0, 0, 1}
@@ -86,49 +86,51 @@ func TestSwatchAlphaPreview(t *testing.T) {
 	require.Greater(t, (light>>8)&0xFF, (dark>>8)&0xFF)
 }
 
-func TestSwatchPressOpensTheColorPicker(t *testing.T) {
-	ctx, root := swatchRig(t)
-	sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
-	root.Add(sw)
-	ctx.Layout()
-	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, "picker", ctx.Popup(0).Type())
-	require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
-	picker := kit.As[*colorpicker.ColorPicker](ctx.Popup(0))
-	require.NotNil(t, picker)
-	require.NotNil(t, picker.Circle)
-}
+func TestSwatch_Press(t *testing.T) {
+	t.Run("SwatchPressOpensTheColorPicker", func(t *testing.T) {
+		ctx, root := swatchRig(t)
+		sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
+		root.Add(sw)
+		ctx.Layout()
+		require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
+		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, "picker", ctx.Popup(0).Type())
+		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+		picker := kit.As[*colorpicker.ColorPicker](ctx.Popup(0))
+		require.NotNil(t, picker)
+		require.NotNil(t, picker.Circle)
+	})
 
-func TestSwatchPressWithoutContext(t *testing.T) {
-	sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
-	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
-}
+	t.Run("SwatchPressWithoutContext", func(t *testing.T) {
+		sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
+		require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
+	})
 
-func TestSwatchUsesOwnPickerOpener(t *testing.T) {
-	ctx, root := swatchRig(t)
-	sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
-	root.Add(sw)
-	called := false
-	sw.ColorPickerOpener = func(owner *kit.Base) *kit.Base {
-		require.Same(t, sw.BaseWidget(), owner)
-		called = true
+	t.Run("SwatchUsesOwnPickerOpener", func(t *testing.T) {
+		ctx, root := swatchRig(t)
+		sw := New("", kit.Color{1, 1, 1, 1}, Opt{})
+		root.Add(sw)
+		called := false
+		sw.ColorPickerOpener = func(owner *kit.Base) *kit.Base {
+			require.Same(t, sw.BaseWidget(), owner)
+			called = true
 
-		return nil
-	}
-	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
-	require.True(t, called)
-	require.Zero(t, ctx.PopupCount())
-	var custom *kit.Base
-	sw.ColorPickerOpener = func(*kit.Base) *kit.Base {
-		custom = colorpicker.New(sw).BaseWidget()
+			return nil
+		}
+		require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
+		require.True(t, called)
+		require.Zero(t, ctx.PopupCount())
+		var custom *kit.Base
+		sw.ColorPickerOpener = func(*kit.Base) *kit.Base {
+			custom = colorpicker.New(sw).BaseWidget()
 
-		return custom
-	}
-	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, custom, ctx.Popup(0))
-	require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+			return custom
+		}
+		require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
+		require.Equal(t, 1, ctx.PopupCount())
+		require.Same(t, custom, ctx.Popup(0))
+		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+	})
 }
 
 var testRD = kit.NewRenderer()

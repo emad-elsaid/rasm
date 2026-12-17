@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/a11y"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/menutest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/stretchr/testify/require"
@@ -17,7 +16,7 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func TestMenuMeasureAndRows(t *testing.T) {
+func TestMenu_Measure(t *testing.T) {
 	menu := New([]kit.MenuItem{
 		{Text: "Alpha", Icon: kit.IconsLookup("CHECKMARK"), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
@@ -42,81 +41,140 @@ func TestMenuMeasureAndRows(t *testing.T) {
 	require.Equal(t, "Gamma", MenuRowText(menu, 3))
 }
 
-func TestMenuNavigationAndReturn(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
-	var picked []string
-	items := []kit.MenuItem{
-		{Text: "-", Enabled: 1},
-		{Text: "Alpha", Enabled: 1, Fn: func(any) { picked = append(picked, "Alpha") }},
-		{Text: "Beta", Enabled: 0, Fn: func(any) { picked = append(picked, "Beta") }},
-		{Text: "Gamma", Enabled: 1, Fn: func(any) { picked = append(picked, "Gamma") }},
-		{Text: "Delta", Enabled: 1, Fn: func(any) { picked = append(picked, "Delta") }},
-	}
-	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
-	ctx.Layout()
-	require.Equal(t, 1, ctx.PopupCount())
-
-	ctx.Key("", "Down", 0)
-	require.Equal(t, 1, menu.Hot) // skipped the separator
-	ctx.Key("", "Down", 0)
-	require.Equal(t, 3, menu.Hot) // skipped the disabled row
-	ctx.Key("", "Up", 0)
-	require.Equal(t, 1, menu.Hot)
-	ctx.Key("", "Home", 0)
-	require.Equal(t, 1, menu.Hot)
-	ctx.Key("", "End", 0)
-	require.Equal(t, 4, menu.Hot)
-	ctx.Key("", "Home", 0)
-	ctx.Key("", "Return", 0)
-	require.Equal(t, []string{"Alpha"}, picked)
-	require.Zero(t, ctx.PopupCount())
-
-	// Escape closes the menu (the input handler's popup walk).
-	menu = OpenMenu(ctx, root, items, "", "", 20, 20)
-	ctx.Layout()
-	ctx.Key("", "Escape", 0)
-	require.Zero(t, ctx.PopupCount())
-	_ = menu
-}
-
-func TestMenuClickSelects(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
-	var picked []string
-	items := []kit.MenuItem{
-		{Text: "-"},
-		{Text: "Alpha", Enabled: 1},
-		{Text: "Beta", Enabled: 1, Fn: func(any) { picked = append(picked, "Beta") }},
-	}
-	menu := OpenMenu(ctx, root, items, "", "", 30, 30)
-	ctx.Layout()
-	row := MenuRowRect(menu, 2)
-	x, y := row.Xmin+5, row.Ymin+row.H()/2
-	ctx.Press(x, y, 0)
-	ctx.Release(x, y, 0)
-	require.Equal(t, []string{"Beta"}, picked)
-	require.Zero(t, ctx.PopupCount())
-}
-
-func TestMenuRefEmitsCall(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
-	ref := struct{ name string }{"target"}
-	var gotRef any
-	var gotNode *kit.Base
-	ctx.On = func(e kit.Event) {
-		if c, ok := e.(kit.CallEvent); ok {
-			gotNode, gotRef = c.N, c.Fn
+func TestOpenMenu(t *testing.T) {
+	t.Run("MenuNavigationAndReturn", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		var picked []string
+		items := []kit.MenuItem{
+			{Text: "-", Enabled: 1},
+			{Text: "Alpha", Enabled: 1, Fn: func(any) { picked = append(picked, "Alpha") }},
+			{Text: "Beta", Enabled: 0, Fn: func(any) { picked = append(picked, "Beta") }},
+			{Text: "Gamma", Enabled: 1, Fn: func(any) { picked = append(picked, "Gamma") }},
+			{Text: "Delta", Enabled: 1, Fn: func(any) { picked = append(picked, "Delta") }},
 		}
-	}
-	menu := OpenMenu(ctx, root, []kit.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
-	ctx.Layout()
-	ctx.Key("", "Down", 0)
-	ctx.Key("", "Return", 0)
-	require.Equal(t, ref, gotRef)
-	require.Equal(t, root, gotNode) // the owner is the root when none was given
-	_ = menu
+		menu := OpenMenu(ctx, root, items, "", "", 20, 20)
+		ctx.Layout()
+		require.Equal(t, 1, ctx.PopupCount())
+
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 1, menu.Hot) // skipped the separator
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 3, menu.Hot) // skipped the disabled row
+		ctx.Key("", "Up", 0)
+		require.Equal(t, 1, menu.Hot)
+		ctx.Key("", "Home", 0)
+		require.Equal(t, 1, menu.Hot)
+		ctx.Key("", "End", 0)
+		require.Equal(t, 4, menu.Hot)
+		ctx.Key("", "Home", 0)
+		ctx.Key("", "Return", 0)
+		require.Equal(t, []string{"Alpha"}, picked)
+		require.Zero(t, ctx.PopupCount())
+
+		// Escape closes the menu (the input handler's popup walk).
+		menu = OpenMenu(ctx, root, items, "", "", 20, 20)
+		ctx.Layout()
+		ctx.Key("", "Escape", 0)
+		require.Zero(t, ctx.PopupCount())
+		_ = menu
+	})
+
+	t.Run("MenuClickSelects", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		var picked []string
+		items := []kit.MenuItem{
+			{Text: "-"},
+			{Text: "Alpha", Enabled: 1},
+			{Text: "Beta", Enabled: 1, Fn: func(any) { picked = append(picked, "Beta") }},
+		}
+		menu := OpenMenu(ctx, root, items, "", "", 30, 30)
+		ctx.Layout()
+		row := MenuRowRect(menu, 2)
+		x, y := row.Xmin+5, row.Ymin+row.H()/2
+		ctx.Press(x, y, 0)
+		ctx.Release(x, y, 0)
+		require.Equal(t, []string{"Beta"}, picked)
+		require.Zero(t, ctx.PopupCount())
+	})
+
+	t.Run("MenuRefEmitsCall", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		ref := struct{ name string }{"target"}
+		var gotRef any
+		var gotNode *kit.Base
+		ctx.On = func(e kit.Event) {
+			if c, ok := e.(kit.CallEvent); ok {
+				gotNode, gotRef = c.N, c.Fn
+			}
+		}
+		menu := OpenMenu(ctx, root, []kit.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
+		ctx.Layout()
+		ctx.Key("", "Down", 0)
+		ctx.Key("", "Return", 0)
+		require.Equal(t, ref, gotRef)
+		require.Equal(t, root, gotNode) // the owner is the root when none was given
+		_ = menu
+	})
+
+	t.Run("MenuHoverChangesPixels", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		menu := OpenMenu(ctx, root, []kit.MenuItem{
+			{Text: "One", Enabled: 1},
+			{Text: "Two", Enabled: 1},
+		}, "", "", 40, 40)
+		ctx.Layout()
+		r := gpu.NewRaster(400, 300)
+		ctx.Render(r, 400, 300, true)
+
+		row := MenuRowRect(menu, 1)
+		x, y := row.Xmin+4, row.Ymin+row.H()/2
+		before := menutest.Pixel(r, x, y)
+		menu.Hot = 1
+		kit.Invalidate(menu)
+		ctx.FullDirty = true
+		ctx.Render(r, 400, 300, true)
+		require.NotEqual(t, before, menutest.Pixel(r, x, y), "the hovered row is filled")
+	})
+
+	t.Run("MenuSearchLeafUnderDisabledSubmenuNotPickable", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		var picked []string
+		pick := func(s string) func(any) { return func(any) { picked = append(picked, s) } }
+
+		items := []kit.MenuItem{
+			{Text: "Off", Enabled: 0, Sub: []kit.MenuItem{
+				{Text: "Gear", Enabled: 1, Fn: pick("Gear")},
+				{Text: "Inner", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gadget", Enabled: 1, Fn: pick("Gadget")}}},
+			}},
+			{Text: "On", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gizmo", Enabled: 1, Fn: pick("Gizmo")}}},
+		}
+		for _, q := range []string{"gear", "gadget"} {
+			menu := OpenMenu(ctx, root, items, "", "", 20, 20)
+			ctx.Layout()
+
+			for _, c := range q {
+				ctx.Key(string(c), string(c), 0)
+			}
+			require.Equal(t, 1, MenuRowCount(menu), q)
+			ctx.Key("", "Return", 0)
+			require.Empty(t, picked, q)
+			require.Equal(t, 1, ctx.PopupCount(), q)
+			ctx.ClosePopups()
+		}
+
+		menu := OpenMenu(ctx, root, items, "", "", 20, 20)
+		ctx.Layout()
+
+		for _, c := range "gizmo" {
+			ctx.Key(string(c), string(c), 0)
+		}
+		ctx.Key("", "Return", 0)
+		require.Equal(t, []string{"Gizmo"}, picked)
+		_ = menu
+	})
 }
 
-func TestMenuSubmenuOpensAndCloses(t *testing.T) {
+func TestMenuChildRow(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	var picked string
 	items := []kit.MenuItem{{
@@ -145,7 +203,7 @@ func TestMenuSubmenuOpensAndCloses(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 }
 
-func TestMenuSearchFiltersAndPicks(t *testing.T) {
+func TestMenuRowCount(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	var picked string
 	items := []kit.MenuItem{
@@ -193,7 +251,7 @@ func TestMenuSearchFiltersAndPicks(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 }
 
-func TestPopupPlacementClamps(t *testing.T) {
+func TestMenu_Placement(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 
 	var items []kit.MenuItem
@@ -230,7 +288,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
-func TestMenuSearchPathClips(t *testing.T) {
+func TestMenuFilterWalk(t *testing.T) {
 	long := strings.Repeat("x", 400)
 	out := menuFilterWalk(nil, []kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", true)
 	require.Len(t, out, 1)
@@ -241,68 +299,11 @@ func TestMenuSearchPathClips(t *testing.T) {
 	require.Len(t, out[0].Text, 511)
 }
 
-func TestMenuHoverChangesPixels(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
-	menu := OpenMenu(ctx, root, []kit.MenuItem{
-		{Text: "One", Enabled: 1},
-		{Text: "Two", Enabled: 1},
-	}, "", "", 40, 40)
-	ctx.Layout()
-	r := gpu.NewRaster(400, 300)
-	ctx.Render(r, 400, 300, true)
-
-	row := MenuRowRect(menu, 1)
-	x, y := row.Xmin+4, row.Ymin+row.H()/2
-	before := menutest.Pixel(r, x, y)
-	menu.Hot = 1
-	kit.Invalidate(menu)
-	ctx.FullDirty = true
-	ctx.Render(r, 400, 300, true)
-	require.NotEqual(t, before, menutest.Pixel(r, x, y), "the hovered row is filled")
-}
-
-func TestMenuSearchLeafUnderDisabledSubmenuNotPickable(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
-	var picked []string
-	pick := func(s string) func(any) { return func(any) { picked = append(picked, s) } }
-
-	items := []kit.MenuItem{
-		{Text: "Off", Enabled: 0, Sub: []kit.MenuItem{
-			{Text: "Gear", Enabled: 1, Fn: pick("Gear")},
-			{Text: "Inner", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gadget", Enabled: 1, Fn: pick("Gadget")}}},
-		}},
-		{Text: "On", Enabled: 1, Sub: []kit.MenuItem{{Text: "Gizmo", Enabled: 1, Fn: pick("Gizmo")}}},
-	}
-	for _, q := range []string{"gear", "gadget"} {
-		menu := OpenMenu(ctx, root, items, "", "", 20, 20)
-		ctx.Layout()
-
-		for _, c := range q {
-			ctx.Key(string(c), string(c), 0)
-		}
-		require.Equal(t, 1, MenuRowCount(menu), q)
-		ctx.Key("", "Return", 0)
-		require.Empty(t, picked, q)
-		require.Equal(t, 1, ctx.PopupCount(), q)
-		ctx.ClosePopups()
-	}
-
-	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
-	ctx.Layout()
-
-	for _, c := range "gizmo" {
-		ctx.Key(string(c), string(c), 0)
-	}
-	ctx.Key("", "Return", 0)
-	require.Equal(t, []string{"Gizmo"}, picked)
-	_ = menu
-}
-
 func init() {
 	a11y.Install()
 }
 
-func TestA11yMenuItemsAndPick(t *testing.T) {
+func TestMenuItems(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	picked := 0
 	items := []kit.MenuItem{
@@ -366,54 +367,11 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 	return -1
 }
 
-func TestMenuOwnsItsCopy(t *testing.T) {
+func TestMenuRowText(t *testing.T) {
 	items := []kit.MenuItem{{Text: "A", Fn: func(any) {}, Sub: []kit.MenuItem{{Text: "B"}}}}
 	menu := New(items, Opt{}).BaseWidget()
 	require.Equal(t, 1, MenuRowCount(menu))
 	require.Equal(t, "A", MenuRowText(menu, 0))
 	items[0].Text = "changed"
 	require.Equal(t, "A", MenuRowText(menu, 0))
-}
-
-func TestMenuPlainItems(t *testing.T) {
-	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	ctx.Configure(200, 200)
-	// menuSpecPick assigns Fn only to plain items without their own callback
-	spec := menuSpecPick([]MenuItem{
-		{Text: "Pick me"},
-		{Text: "Quit", OnClick: func() {}},
-		MenuSeparator(),
-	}, func(text string) { require.Equal(t, "Pick me", text) })
-	require.NotNil(t, spec[0].Fn)
-	require.NotNil(t, spec[1].Fn)
-	require.Nil(t, spec[2].Fn)
-}
-
-func TestMenuShow(t *testing.T) {
-	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
-	Bind(ctx)
-	ctx.Configure(320, 240)
-	var picked string
-	menu := MenuShow(ctx, root, []MenuItem{
-		{Text: "New"},
-		MenuSeparator(),
-		{Text: "Quit", OnClick: func() { picked = "quit" }},
-	}, MenuOpts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
-	require.NotNil(t, menu)
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, "menu", menu.Type())
-	require.Equal(t, "New", MenuRowText(menu, 0))
-	require.Equal(t, "-", MenuRowText(menu, 1))
-
-	// lay the popup out before clicking its first row
-	r := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
-	_ = r
-	row := MenuRowRect(menu, 0)
-	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
-	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)
-	require.Equal(t, "New", picked)
-	require.Equal(t, 0, ctx.PopupCount())
 }

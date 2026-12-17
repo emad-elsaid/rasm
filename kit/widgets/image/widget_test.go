@@ -21,7 +21,7 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func TestImageMeasure(t *testing.T) {
+func TestImage_Measure(t *testing.T) {
 	n := New("", Opt{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 	w, h := n.Measure(testRD)
@@ -29,7 +29,7 @@ func TestImageMeasure(t *testing.T) {
 	require.Equal(t, 3, h)
 }
 
-func TestImageNodeDrawsSource(t *testing.T) {
+func TestImage_Draw(t *testing.T) {
 	kit.ImageExit()
 	defer kit.ImageExit()
 	kit.SetImageBudget(1 << 20)
@@ -66,7 +66,7 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 	return path
 }
 
-func TestImageMappingAndPixel(t *testing.T) {
+func TestImage_SetHeldFrame(t *testing.T) {
 	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
 
 	root := column.New(column.Opt{})
@@ -105,33 +105,35 @@ func TestImageMappingAndPixel(t *testing.T) {
 	require.Equal(t, kit.FitFill, img.ImageFit, "a cleared source keeps the fit")
 }
 
-func TestWidgetFilesystems(t *testing.T) {
-	files := func(c color.RGBA) fstest.MapFS {
-		data, err := os.ReadFile(writeTestPNG(t, c))
-		require.NoError(t, err)
+func TestImage_SetSource(t *testing.T) {
+	t.Run("WidgetFilesystems", func(t *testing.T) {
+		files := func(c color.RGBA) fstest.MapFS {
+			data, err := os.ReadFile(writeTestPNG(t, c))
+			require.NoError(t, err)
 
-		return fstest.MapFS{"pixel.png": {Data: data}}
-	}
-	red := New("pixel.png", Opt{FS: files(color.RGBA{R: 255, A: 255})})
-	blue := New("pixel.png", Opt{FS: files(color.RGBA{B: 255, A: 255})})
-	blue.SetSource("")
-	blue.SetSource("pixel.png")
-	root := column.New(column.Opt{})
-	ctx := coretest.Bind(root)
-	root.Add(red)
-	root.Add(blue)
-	raster := gpu.NewRaster(160, 80)
-	ctx.Render(raster, 160, 80, true)
-	pixel := func(n *Image) uint32 {
-		return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
-	}
-	require.Equal(t, uint32(0xff0000), pixel(red))
-	require.Equal(t, uint32(0x0000ff), pixel(blue))
-}
+			return fstest.MapFS{"pixel.png": {Data: data}}
+		}
+		red := New("pixel.png", Opt{FS: files(color.RGBA{R: 255, A: 255})})
+		blue := New("pixel.png", Opt{FS: files(color.RGBA{B: 255, A: 255})})
+		blue.SetSource("")
+		blue.SetSource("pixel.png")
+		root := column.New(column.Opt{})
+		ctx := coretest.Bind(root)
+		root.Add(red)
+		root.Add(blue)
+		raster := gpu.NewRaster(160, 80)
+		ctx.Render(raster, 160, 80, true)
+		pixel := func(n *Image) uint32 {
+			return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
+		}
+		require.Equal(t, uint32(0xff0000), pixel(red))
+		require.Equal(t, uint32(0x0000ff), pixel(blue))
+	})
 
-func TestNilImage(t *testing.T) {
-	var img *Image
-	img.SetSource("missing.png")
-	img.SetHeldFrame(new(1))
-	require.Nil(t, img.HeldFrame())
+	t.Run("NilImage", func(t *testing.T) {
+		var img *Image
+		img.SetSource("missing.png")
+		img.SetHeldFrame(new(1))
+		require.Nil(t, img.HeldFrame())
+	})
 }

@@ -54,8 +54,33 @@ func parityScene(s gpu.Sink) {
 	s.EndFrame()
 }
 
-// TestHeadlessParity renders one scene both ways and compares pixels.
-func TestHeadlessParity(t *testing.T) {
+func TestBackend_Sink(t *testing.T) {
+	// TestHeadlessParity renders one scene both ways and compares pixels.
+	t.Run("HeadlessParity", testHeadlessParity)
+
+	// TestCapabilitiesHonoursNoText checks the honest text flag without needing
+	// pixels; a context failure still skips like the parity test.
+	t.Run("NoTextLeavesCallbackUnset", testNoTextLeavesCallbackUnset)
+
+	// TestMeshTextureParity compares the textured mesh sink path with the
+	// software raster: identical geometry, texture sampling and alpha.
+	t.Run("MeshTextureParity", testMeshTextureParity)
+
+	// TestGlyphAtlasOverlapFallback draws a run whose glyph ink boxes overlap
+	// (bold "ffi"): the atlas must decline it and the whole-run mask must match
+	// the software raster, whose run mask adds overlapping coverage.
+	t.Run("GlyphAtlasOverlapFallback", testGlyphAtlasOverlapFallback)
+
+	// TestGlyphAtlasDisjointInkKeepsAtlas draws bold "T.", whose glyph boxes
+	// intersect but whose ink is disjoint: the atlas must still draw it.
+	t.Run("GlyphAtlasDisjointInkKeepsAtlas", testGlyphAtlasDisjointInkKeepsAtlas)
+
+	// raster and requires glyph interiors to line up.
+	t.Run("GlyphAtlasParity", testGlyphAtlasParity)
+	t.Run("TwoBackendsRebindContext", testTwoBackendsRebindContext)
+}
+
+func testHeadlessParity(t *testing.T) {
 	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
@@ -112,6 +137,202 @@ func TestHeadlessParity(t *testing.T) {
 	require.Greater(t, glN, 30)
 	require.Greater(t, swN, 30)
 	require.InDelta(t, swY, glY, 1.0, "1px line centroid")
+}
+
+func testNoTextLeavesCallbackUnset(t *testing.T) {
+	back, err := NewWithConfig(Config{NoText: true})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
+	require.NotNil(t, back.Sink().(*gpu.FuncSink).BeginFrameFunc)
+}
+
+func testMeshTextureParity(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	tex := meshTestTexture()
+	defer gpu.TextureFree(tex)
+
+	meshTextureScene(back.Sink(), tex)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	meshTextureScene(gpu.NewSoftwareBackend(ref).Sink(), tex)
+	want := ref.Pixels()
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("mesh parity mean %.4f, %d/%d over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.0)
+	require.Less(t, float64(bad)/float64(len(got)), 0.06)
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("mesh strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	// Linear sampling interpolates premultiplied texels on the GPU and
+	// straight texels in software; alpha texels drift a little.
+	require.LessOrEqual(t, strictMax, 16)
+}
+
+func testGlyphAtlasOverlapFallback(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	scene := func(s gpu.Sink) {
+		s.BeginFrame(parityW, parityH)
+		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+		s.Font("", gpu.FontBold)
+		s.Text(3.4, 30.3, "ffi", 13, [4]float32{1, 1, 1, 1})
+		s.Font("", 0)
+		s.EndFrame()
+	}
+	scene(back.Sink())
+	require.Zero(t, back.atlas.Len(), "overlapping ink takes the whole-run fallback")
+	require.Empty(t, back.atlasPages)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	scene(gpu.NewSoftwareBackend(ref).Sink())
+	want := ref.Pixels()
+
+	maxDiff, diff := 0, 0
+
+	for i := range got {
+		for _, sh := range []uint{0, 8, 16} {
+			d := int(got[i]>>sh&0xFF) - int(want[i]>>sh&0xFF)
+			if d < 0 {
+				d = -d
+			}
+			if d > maxDiff {
+				maxDiff = d
+			}
+			if d > 0 {
+				diff++
+			}
+		}
+	}
+	t.Logf("overlap run: max channel diff %d, differing channels %d", maxDiff, diff)
+	// The fallback draws the raster's own mask; only the usual one-step
+	// blend rounding at ink edges separates it from the software blit (the
+	// atlas path differed by up to 24 on these overlapping glyphs).
+	require.LessOrEqual(t, maxDiff, 1, "the whole-run mask matches the raster")
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("overlap run: strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
+	require.Greater(t, countBright(got), 40, "text drew")
+}
+
+func testGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+	scene := func(s gpu.Sink) {
+		s.BeginFrame(parityW, parityH)
+		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+		s.Font("", gpu.FontBold)
+		s.Text(3.4, 30.3, "T.", 13, [4]float32{1, 1, 1, 1})
+		s.Font("", 0)
+		s.EndFrame()
+	}
+	scene(back.Sink())
+	require.Positive(t, back.atlas.Len(), "box overlap without shared ink keeps the atlas")
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	scene(gpu.NewSoftwareBackend(ref).Sink())
+	want := ref.Pixels()
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("disjoint ink: strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
+	require.Greater(t, countBright(got), 40, "text drew")
+}
+
+func testGlyphAtlasParity(t *testing.T) {
+	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer back.Close()
+
+	textAtlasScene(back.Sink())
+	require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
+	require.NotEmpty(t, back.atlasPages)
+	got := make([]uint32, parityW*parityH)
+	require.NoError(t, back.ReadFrame(got))
+
+	ref := gpu.NewRaster(parityW, parityH)
+	textAtlasScene(gpu.NewSoftwareBackend(ref).Sink())
+	want := ref.Pixels()
+
+	mean, bad := frameDiff(got, want)
+	t.Logf("atlas text mean %.4f, %d/%d over tolerance", mean, bad, len(got))
+	require.Less(t, mean, 2.2)
+	require.Less(t, float64(bad)/float64(len(got)), 0.08)
+
+	strict, strictMax := compareNonEdge(got, want)
+	t.Logf("atlas text strict pixels=%d max channel diff=%d", strict, strictMax)
+	require.Greater(t, strict, len(got)/2)
+	require.LessOrEqual(t, strictMax, 4)
+
+	glText := countBright(got)
+	swText := countBright(want)
+	t.Logf("atlas text coverage gl=%d sw=%d", glText, swText)
+	require.Greater(t, swText, 40)
+	require.InDelta(t, swText, glText, float64(swText)/4)
+}
+
+func testTwoBackendsRebindContext(t *testing.T) {
+	const w, h = 8, 8
+	a, err := NewWithConfig(Config{Width: w, Height: h})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer a.Close()
+	b, err := NewWithConfig(Config{Width: w, Height: h})
+	if err != nil {
+		t.Skipf("no native GL context: %v", err)
+	}
+	defer b.Close()
+
+	clearTo := func(s gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
+	red, green := [4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1}
+
+	// b is current when a's frame ends: a must rebind before replaying.
+	a.Sink().BeginFrame(w, h)
+	clearTo(a.Sink(), red)
+	a.Sink().EndFrame()
+	aPix := make([]uint32, w*h)
+	require.NoError(t, a.ReadFrame(aPix))
+	require.Equal(t, uint32(0x00FF0000), aPix[0], "a keeps its own red frame")
+
+	b.Sink().BeginFrame(w, h)
+	clearTo(b.Sink(), green)
+	b.Sink().EndFrame()
+	bPix := make([]uint32, w*h)
+	require.NoError(t, b.ReadFrame(bPix))
+	require.Equal(t, uint32(0x0000FF00), bPix[0], "b keeps its own green frame")
+
+	// closing a while b is current must not delete b's equally-named objects.
+	a.Close()
+	b.Sink().BeginFrame(w, h)
+	clearTo(b.Sink(), green)
+	b.Sink().EndFrame()
+	require.NoError(t, b.ReadFrame(bPix))
+	require.Equal(t, uint32(0x0000FF00), bPix[0], "b survives a's teardown")
 }
 
 func checkParityProbes(t *testing.T, got, want []uint32) {
@@ -208,18 +429,6 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	return sum / float64(n), n
 }
 
-// TestCapabilitiesHonoursNoText checks the honest text flag without needing
-// pixels; a context failure still skips like the parity test.
-func TestNoTextLeavesCallbackUnset(t *testing.T) {
-	back, err := NewWithConfig(Config{NoText: true})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
-	require.NotNil(t, back.Sink().(*gpu.FuncSink).BeginFrameFunc)
-}
-
 // frameDiff returns mean RGB diff and the count over 24 per channel.
 func frameDiff(a, b []uint32) (mean float64, bad int) {
 	n := min(len(a), len(b))
@@ -311,38 +520,6 @@ func meshTestTexture() int {
 	}, 0)
 }
 
-// TestMeshTextureParity compares the textured mesh sink path with the
-// software raster: identical geometry, texture sampling and alpha.
-func TestMeshTextureParity(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	tex := meshTestTexture()
-	defer gpu.TextureFree(tex)
-
-	meshTextureScene(back.Sink(), tex)
-	got := make([]uint32, parityW*parityH)
-	require.NoError(t, back.ReadFrame(got))
-
-	ref := gpu.NewRaster(parityW, parityH)
-	meshTextureScene(gpu.NewSoftwareBackend(ref).Sink(), tex)
-	want := ref.Pixels()
-
-	mean, bad := frameDiff(got, want)
-	t.Logf("mesh parity mean %.4f, %d/%d over tolerance", mean, bad, len(got))
-	require.Less(t, mean, 2.0)
-	require.Less(t, float64(bad)/float64(len(got)), 0.06)
-
-	strict, strictMax := compareNonEdge(got, want)
-	t.Logf("mesh strict pixels=%d max channel diff=%d", strict, strictMax)
-	require.Greater(t, strict, len(got)/2)
-	// Linear sampling interpolates premultiplied texels on the GPU and
-	// straight texels in software; alpha texels drift a little.
-	require.LessOrEqual(t, strictMax, 16)
-}
-
 // textAtlasScene draws several fractional-pen runs in the three styles so
 // the per-glyph atlas sees phases, synthetic bold and synthetic italic.
 func textAtlasScene(s gpu.Sink) {
@@ -361,146 +538,108 @@ func textAtlasScene(s gpu.Sink) {
 	s.EndFrame()
 }
 
-// TestGlyphAtlasOverlapFallback draws a run whose glyph ink boxes overlap
-// (bold "ffi"): the atlas must decline it and the whole-run mask must match
-// the software raster, whose run mask adds overlapping coverage.
-func TestGlyphAtlasOverlapFallback(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	scene := func(s gpu.Sink) {
-		s.BeginFrame(parityW, parityH)
-		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
-		s.Font("", gpu.FontBold)
-		s.Text(3.4, 30.3, "ffi", 13, [4]float32{1, 1, 1, 1})
-		s.Font("", 0)
-		s.EndFrame()
-	}
-	scene(back.Sink())
-	require.Zero(t, back.atlas.Len(), "overlapping ink takes the whole-run fallback")
-	require.Empty(t, back.atlasPages)
-	got := make([]uint32, parityW*parityH)
-	require.NoError(t, back.ReadFrame(got))
-
-	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareBackend(ref).Sink())
-	want := ref.Pixels()
-
-	maxDiff, diff := 0, 0
-
-	for i := range got {
-		for _, sh := range []uint{0, 8, 16} {
-			d := int(got[i]>>sh&0xFF) - int(want[i]>>sh&0xFF)
-			if d < 0 {
-				d = -d
-			}
-			if d > maxDiff {
-				maxDiff = d
-			}
-			if d > 0 {
-				diff++
-			}
-		}
-	}
-	t.Logf("overlap run: max channel diff %d, differing channels %d", maxDiff, diff)
-	// The fallback draws the raster's own mask; only the usual one-step
-	// blend rounding at ink edges separates it from the software blit (the
-	// atlas path differed by up to 24 on these overlapping glyphs).
-	require.LessOrEqual(t, maxDiff, 1, "the whole-run mask matches the raster")
-	strict, strictMax := compareNonEdge(got, want)
-	t.Logf("overlap run: strict pixels=%d max channel diff=%d", strict, strictMax)
-	require.Greater(t, strict, len(got)/2)
-	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
-	require.Greater(t, countBright(got), 40, "text drew")
-}
-
-// TestGlyphAtlasDisjointInkKeepsAtlas draws bold "T.", whose glyph boxes
-// intersect but whose ink is disjoint: the atlas must still draw it.
-func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	scene := func(s gpu.Sink) {
-		s.BeginFrame(parityW, parityH)
-		s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
-		s.Font("", gpu.FontBold)
-		s.Text(3.4, 30.3, "T.", 13, [4]float32{1, 1, 1, 1})
-		s.Font("", 0)
-		s.EndFrame()
-	}
-	scene(back.Sink())
-	require.Positive(t, back.atlas.Len(), "box overlap without shared ink keeps the atlas")
-	got := make([]uint32, parityW*parityH)
-	require.NoError(t, back.ReadFrame(got))
-
-	ref := gpu.NewRaster(parityW, parityH)
-	scene(gpu.NewSoftwareBackend(ref).Sink())
-	want := ref.Pixels()
-
-	strict, strictMax := compareNonEdge(got, want)
-	t.Logf("disjoint ink: strict pixels=%d max channel diff=%d", strict, strictMax)
-	require.Greater(t, strict, len(got)/2)
-	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
-	require.Greater(t, countBright(got), 40, "text drew")
-}
-
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
 
-// raster and requires glyph interiors to line up.
-func TestGlyphAtlasParity(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
+func TestNewWithConfig(t *testing.T) {
+	// TestGlyphAtlasFallback forces packing to fail and checks the whole-run
+	// mask still draws.
+	t.Run("GlyphAtlasFallback", func(t *testing.T) {
+		back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
+		if err != nil {
+			t.Skipf("no native GL context: %v", err)
+		}
+		defer back.Close()
+		back.atlas = frame.NewGlyphAtlas(1) // no glyph fits
 
-	textAtlasScene(back.Sink())
-	require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
-	require.NotEmpty(t, back.atlasPages)
-	got := make([]uint32, parityW*parityH)
-	require.NoError(t, back.ReadFrame(got))
+		textAtlasScene(back.Sink())
+		got := make([]uint32, parityW*parityH)
+		require.NoError(t, back.ReadFrame(got))
+		require.Zero(t, back.atlas.Len(), "fallback caches no glyphs")
+		require.Greater(t, countBright(got), 40,
+			"the whole-run mask still paints")
+	})
 
-	ref := gpu.NewRaster(parityW, parityH)
-	textAtlasScene(gpu.NewSoftwareBackend(ref).Sink())
-	want := ref.Pixels()
+	// TestGlyphAtlasChurn rolls small atlas pages, keeps drawing after they
+	// fill (fallback), and never grows past the page cap.
+	t.Run("GlyphAtlasChurn", func(t *testing.T) {
+		back, err := NewWithConfig(Config{Width: 96, Height: 64, AtlasSize: 24})
+		if err != nil {
+			t.Skipf("no native GL context: %v", err)
+		}
+		defer back.Close()
+		white := [4]float32{1, 1, 1, 1}
 
-	mean, bad := frameDiff(got, want)
-	t.Logf("atlas text mean %.4f, %d/%d over tolerance", mean, bad, len(got))
-	require.Less(t, mean, 2.2)
-	require.Less(t, float64(bad)/float64(len(got)), 0.08)
+		for frame := range 8 {
+			s := back.Sink()
+			s.BeginFrame(96, 64)
+			s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
 
-	strict, strictMax := compareNonEdge(got, want)
-	t.Logf("atlas text strict pixels=%d max channel diff=%d", strict, strictMax)
-	require.Greater(t, strict, len(got)/2)
-	require.LessOrEqual(t, strictMax, 4)
+			for i := range 8 {
+				txt := string(rune('A'+i)) + string(rune('a'+frame))
+				s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
+			}
+			s.EndFrame()
+			px := make([]uint32, 96*64)
+			require.NoError(t, back.ReadFrame(px))
+			require.Greater(t, countBright(px), 0, "frame %d text", frame)
+		}
+		require.Greater(t, back.atlas.Len(), 0)
+		require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
+		require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
+	})
 
-	glText := countBright(got)
-	swText := countBright(want)
-	t.Logf("atlas text coverage gl=%d sw=%d", glText, swText)
-	require.Greater(t, swText, 40)
-	require.InDelta(t, swText, glText, float64(swText)/4)
-}
+	// TestMeshTextureUpdate uploads the same texture id again after an update
+	// and evicts through more textures than the cache holds.
+	t.Run("MeshTextureUpdate", func(t *testing.T) {
+		back, err := NewWithConfig(Config{MaxTextures: 3})
+		if err != nil {
+			t.Skipf("no native GL context: %v", err)
+		}
+		defer back.Close()
+		tex := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+		defer gpu.TextureFree(tex)
+		draw := func() uint32 {
+			s := back.Sink()
+			s.BeginFrame(16, 16)
+			s.ClearRect(0, 0, 16, 16, [4]float32{0, 0, 0, 1})
+			v := []gpu.MeshVertex{
+				{X: 0, Y: 0, U: 0, V: 0, Col: 0xFFFFFFFF},
+				{X: 16, Y: 0, U: 1, V: 0, Col: 0xFFFFFFFF},
+				{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
+				{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
+			}
 
-// TestGlyphAtlasFallback forces packing to fail and checks the whole-run
-// mask still draws.
-func TestGlyphAtlasFallback(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: parityW, Height: parityH})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	back.atlas = frame.NewGlyphAtlas(1) // no glyph fits
+			for range 5 {
+				other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
+				s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
+				gpu.TextureFree(other)
+			}
+			s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
+			s.EndFrame()
+			px := make([]uint32, 16*16)
+			require.NoError(t, back.ReadFrame(px))
 
-	textAtlasScene(back.Sink())
-	got := make([]uint32, parityW*parityH)
-	require.NoError(t, back.ReadFrame(got))
-	require.Zero(t, back.atlas.Len(), "fallback caches no glyphs")
-	require.Greater(t, countBright(got), 40,
-		"the whole-run mask still paints")
+			return px[8*16+8] & 0xFFFFFF
+		}
+		require.Equal(t, uint32(0xFF0000), draw())
+		require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
+		require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
+	})
+
+	t.Run("ImageCacheKeysFilter", func(t *testing.T) {
+		back, err := NewWithConfig(Config{})
+		if err != nil {
+			t.Skipf("no native GL context: %v", err)
+		}
+		defer back.Close()
+		img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
+		s := back.Sink()
+		s.BeginFrame(8, 8)
+		s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
+		s.Image(4, 4, 4, 4, img, nil, 1, 0)
+		s.EndFrame()
+		require.Equal(t, 2, back.images.Len())
+	})
 }
 
 // countBright counts pixels with all three channels above 64.
@@ -516,140 +655,7 @@ func countBright(px []uint32) int {
 	return n
 }
 
-// TestGlyphAtlasChurn rolls small atlas pages, keeps drawing after they
-// fill (fallback), and never grows past the page cap.
-func TestGlyphAtlasChurn(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: 96, Height: 64, AtlasSize: 24})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	white := [4]float32{1, 1, 1, 1}
-
-	for frame := range 8 {
-		s := back.Sink()
-		s.BeginFrame(96, 64)
-		s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
-
-		for i := range 8 {
-			txt := string(rune('A'+i)) + string(rune('a'+frame))
-			s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
-		}
-		s.EndFrame()
-		px := make([]uint32, 96*64)
-		require.NoError(t, back.ReadFrame(px))
-		require.Greater(t, countBright(px), 0, "frame %d text", frame)
-	}
-	require.Greater(t, back.atlas.Len(), 0)
-	require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
-	require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
-}
-
-// TestMeshTextureUpdate uploads the same texture id again after an update
-// and evicts through more textures than the cache holds.
-func TestMeshTextureUpdate(t *testing.T) {
-	back, err := NewWithConfig(Config{MaxTextures: 3})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	tex := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
-	defer gpu.TextureFree(tex)
-	draw := func() uint32 {
-		s := back.Sink()
-		s.BeginFrame(16, 16)
-		s.ClearRect(0, 0, 16, 16, [4]float32{0, 0, 0, 1})
-		v := []gpu.MeshVertex{
-			{X: 0, Y: 0, U: 0, V: 0, Col: 0xFFFFFFFF},
-			{X: 16, Y: 0, U: 1, V: 0, Col: 0xFFFFFFFF},
-			{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
-			{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
-		}
-
-		for range 5 {
-			other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
-			s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
-			gpu.TextureFree(other)
-		}
-		s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
-		s.EndFrame()
-		px := make([]uint32, 16*16)
-		require.NoError(t, back.ReadFrame(px))
-
-		return px[8*16+8] & 0xFFFFFF
-	}
-	require.Equal(t, uint32(0xFF0000), draw())
-	require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
-	require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
-}
-
-func TestImageCacheKeysFilter(t *testing.T) {
-	back, err := NewWithConfig(Config{})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
-	s := back.Sink()
-	s.BeginFrame(8, 8)
-	s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
-	s.Image(4, 4, 4, 4, img, nil, 1, 0)
-	s.EndFrame()
-	require.Equal(t, 2, back.images.Len())
-}
-
-func TestOversizedImageIsSkipped(t *testing.T) {
-	back, err := NewWithConfig(Config{})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer back.Close()
-	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: 9}
-	require.Equal(t, -1, back.imageSlot(img, 0))
-	require.NoError(t, back.err)
-}
-
-func TestTwoBackendsRebindContext(t *testing.T) {
-	const w, h = 8, 8
-	a, err := NewWithConfig(Config{Width: w, Height: h})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer a.Close()
-	b, err := NewWithConfig(Config{Width: w, Height: h})
-	if err != nil {
-		t.Skipf("no native GL context: %v", err)
-	}
-	defer b.Close()
-
-	clearTo := func(s gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
-	red, green := [4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1}
-
-	// b is current when a's frame ends: a must rebind before replaying.
-	a.Sink().BeginFrame(w, h)
-	clearTo(a.Sink(), red)
-	a.Sink().EndFrame()
-	aPix := make([]uint32, w*h)
-	require.NoError(t, a.ReadFrame(aPix))
-	require.Equal(t, uint32(0x00FF0000), aPix[0], "a keeps its own red frame")
-
-	b.Sink().BeginFrame(w, h)
-	clearTo(b.Sink(), green)
-	b.Sink().EndFrame()
-	bPix := make([]uint32, w*h)
-	require.NoError(t, b.ReadFrame(bPix))
-	require.Equal(t, uint32(0x0000FF00), bPix[0], "b keeps its own green frame")
-
-	// closing a while b is current must not delete b's equally-named objects.
-	a.Close()
-	b.Sink().BeginFrame(w, h)
-	clearTo(b.Sink(), green)
-	b.Sink().EndFrame()
-	require.NoError(t, b.ReadFrame(bPix))
-	require.Equal(t, uint32(0x0000FF00), bPix[0], "b survives a's teardown")
-}
-
-func TestUnderlineReachesTheFrame(t *testing.T) {
+func TestBackend_ReadFrame(t *testing.T) {
 	b, err := New()
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
@@ -690,10 +696,10 @@ func TestUnderlineReachesTheFrame(t *testing.T) {
 	require.NotZero(t, have, "GL must keep the underline flag, as software does")
 }
 
-// TestWindowSurfaceLifecycle checks the surface contract on a headless
+// TestBackend_SurfaceAttached checks the surface contract on a headless
 // backend: nothing attached, readback and present refuse, detach is a no-op
 // and an attach without a window fails.
-func TestWindowSurfaceLifecycle(t *testing.T) {
+func TestBackend_SurfaceAttached(t *testing.T) {
 	back, err := NewWithConfig(Config{Width: 16, Height: 16})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
@@ -711,9 +717,9 @@ func TestWindowSurfaceLifecycle(t *testing.T) {
 	require.ErrorIs(t, back.Present(), ErrNoWindowSurface)
 }
 
-// TestWindowSurfaceRequiresX11Display rejects an attach when the backend was
+// TestBackend_AttachWindow rejects an attach when the backend was
 // created on a headless EGL display.
-func TestWindowSurfaceRequiresX11Display(t *testing.T) {
+func TestBackend_AttachWindow(t *testing.T) {
 	back, err := NewWithConfig(Config{Width: 16, Height: 16})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)

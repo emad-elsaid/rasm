@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRenderFrameStateIsIndependent(t *testing.T) {
+func TestContext_RenderFrame(t *testing.T) {
 	ctx := NewContext(nil)
 	outerRaster := gpu.NewRaster(32, 24)
 	innerRaster := gpu.NewRaster(8, 8)
@@ -31,40 +31,6 @@ func TestRenderFrameStateIsIndependent(t *testing.T) {
 	require.NotEqual(t, outer.renderer.Clip, inner.renderer.Clip)
 }
 
-func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
-	ctx := NewContext(nil)
-	ctx.FullDirty = false
-	ctx.Dirty = nil
-	ctx.DirtyRect(R(0, 0, 10, 10))
-	ctx.DirtyRect(R(8, 8, 20, 10)) // overlaps the first: merged
-	require.Len(t, ctx.Dirty, 1)
-	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
-
-	ctx.Dirty = nil
-	for i := range maxDirty {
-		ctx.DirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
-	}
-	require.Len(t, ctx.Dirty, maxDirty)
-	ctx.DirtyRect(R(1000, 1000, 10, 10)) // coalesces into one
-	require.Len(t, ctx.Dirty, 1)
-	require.Equal(t, R(0, 0, 1010, 1010), ctx.Dirty[0])
-}
-
-func TestSetHeaderOwnsTheNode(t *testing.T) {
-	root := newTestStack().BaseWidget()
-	ctx := NewContext(root)
-	header := newTestStack().BaseWidget()
-	ctx.SetHeader(header)
-	require.Equal(t, ctx, header.CtxRoot)
-	require.True(t, ctx.LayoutDirty)
-
-	other := newTestStack().BaseWidget()
-	ctx.SetHeader(other)
-	require.Nil(t, header.CtxRoot)
-	require.Equal(t, ctx, other.CtxRoot)
-	require.Equal(t, other, ctx.Header)
-}
-
 func TestScrollerRects(t *testing.T) {
 	area := R(0, 0, 200, 100)
 	track, thumb := ScrollerRects(area, 0, 400, 255)
@@ -80,7 +46,7 @@ func TestScrollerRects(t *testing.T) {
 	require.Equal(t, 7, track.W())
 }
 
-func TestRegionScrollbarFades(t *testing.T) {
+func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
@@ -100,7 +66,7 @@ func TestRegionScrollbarFades(t *testing.T) {
 	require.Equal(t, 255, ctx.ScrollAlpha)
 }
 
-func TestAnimationTargetAndStep(t *testing.T) {
+func TestContext_AnimBegin(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
@@ -142,11 +108,4 @@ func TestAnimationTargetAndStep(t *testing.T) {
 	ctx.AnimStart[0] = NowSeconds() - 0.5
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
-}
-
-func TestPopupDamageMarginIncludesShadow(t *testing.T) {
-	type popupWidget struct{ Base }
-	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}})
-	require.GreaterOrEqual(t, damageMargin(n, true),
-		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
 }

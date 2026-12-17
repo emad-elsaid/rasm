@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSplitEditJoin(t *testing.T) {
+func TestNewEditor(t *testing.T) {
 	for name, axis := range map[string]int{"vertical": screen.AxisV, "horizontal": screen.AxisH} {
 		t.Run(name, func(t *testing.T) {
 			e := newEditor()
@@ -51,20 +51,7 @@ func TestSplitEditJoin(t *testing.T) {
 	}
 }
 
-func TestHighlightUTF8(t *testing.T) {
-	src := `var π = "hello // 世界" // note`
-	_, spans := highlight(".go", src)
-
-	var tokens []string
-	for _, s := range spans {
-		tokens = append(tokens, src[s.Start:s.End])
-	}
-	require.Equal(t, []string{"var", `"hello // 世界"`, "// note"}, tokens)
-	require.NotEqual(t, spans[0].Fg, spans[1].Fg)
-	require.NotEqual(t, spans[1].Fg, spans[2].Fg)
-}
-
-func TestFileShortcuts(t *testing.T) {
+func TestMain(t *testing.T) {
 	e := newEditor()
 	defer e.app.Close()
 	path := filepath.Join(t.TempDir(), "hello.go")

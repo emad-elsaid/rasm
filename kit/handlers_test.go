@@ -59,41 +59,43 @@ func handlersWith(field string, calls *int) Handlers {
 	return h
 }
 
-func TestHandlersFieldsAreCovered(t *testing.T) {
-	ht := reflect.TypeFor[Handlers]()
-	for field := range ht.Fields() {
-		_, ok := handlerEvents[field.Name]
-		require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
-	}
-	require.Len(t, handlerEvents, ht.NumField())
-}
+func CheckHandlerFields(t *testing.T) {
+	t.Run("HandlersFieldsAreCovered", func(t *testing.T) {
+		ht := reflect.TypeFor[Handlers]()
+		for field := range ht.Fields() {
+			_, ok := handlerEvents[field.Name]
+			require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
+		}
+		require.Len(t, handlerEvents, ht.NumField())
+	})
 
-func TestHandlersEveryFieldIsWired(t *testing.T) {
-	ht := reflect.TypeFor[Handlers]()
-	for i := range ht.NumField() {
-		field := ht.Field(i).Name
-		other := ht.Field((i + 1) % ht.NumField()).Name
-		t.Run(field, func(t *testing.T) {
-			var calls, otherCalls int
-			n := newTestCaption("").BaseWidget()
-			On(n, handlersWith(field, &calls))
-			require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
+	t.Run("HandlersEveryFieldIsWired", func(t *testing.T) {
+		ht := reflect.TypeFor[Handlers]()
+		for i := range ht.NumField() {
+			field := ht.Field(i).Name
+			other := ht.Field((i + 1) % ht.NumField()).Name
+			t.Run(field, func(t *testing.T) {
+				var calls, otherCalls int
+				n := newTestCaption("").BaseWidget()
+				On(n, handlersWith(field, &calls))
+				require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
 
-			n.On(handlerEvents[field](n))
-			require.Equal(t, 1, calls, "dispatch")
+				n.On(handlerEvents[field](n))
+				require.Equal(t, 1, calls, "dispatch")
 
-			On(n, handlersWith(other, &otherCalls)) // merge keeps both
-			cb := reflect.ValueOf(Callbacks(n))
-			require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
-			require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
+				On(n, handlersWith(other, &otherCalls)) // merge keeps both
+				cb := reflect.ValueOf(Callbacks(n))
+				require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
+				require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
 
-			var replaced int
-			On(n, handlersWith(field, &replaced)) // same kind replaces
-			n.On(handlerEvents[field](n))
-			require.Equal(t, 1, calls)
-			require.Equal(t, 1, replaced)
-		})
-	}
+				var replaced int
+				On(n, handlersWith(field, &replaced)) // same kind replaces
+				n.On(handlerEvents[field](n))
+				require.Equal(t, 1, calls)
+				require.Equal(t, 1, replaced)
+			})
+		}
+	})
 }
 
 func bindingCount() int {
@@ -103,16 +105,50 @@ func bindingCount() int {
 	return len(bindings)
 }
 
-func TestUnbindLeavesNoMapEntry(t *testing.T) {
-	before := bindingCount()
-	ctx := NewContext(newTestStack())
-	Bind(ctx)
-	require.Equal(t, before+1, bindingCount())
-	Unbind(ctx)
-	require.Equal(t, before, bindingCount())
+func CheckBindingRemoval(t *testing.T) {
+	t.Run("UnbindLeavesNoMapEntry", func(t *testing.T) {
+		before := bindingCount()
+		ctx := NewContext(newTestStack())
+		Bind(ctx)
+		require.Equal(t, before+1, bindingCount())
+		Unbind(ctx)
+		require.Equal(t, before, bindingCount())
+	})
+
+	t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		Bind(ctx)
+		called := false
+		ctx.On = func(Event) { called = true }
+		Unbind(ctx)
+		ctx.On(CallEvent{})
+		require.True(t, called)
+	})
+
+	t.Run("DispatchRacesUnbindSafely", func(t *testing.T) {
+		for range 50 {
+			ctx := NewContext(newTestStack())
+			Bind(ctx)
+			on := ctx.On
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+
+				for range 100 {
+					on(CallEvent{Fn: func() {}})
+				}
+			}()
+			go func() {
+				defer wg.Done()
+				Unbind(ctx)
+			}()
+			wg.Wait()
+		}
+	})
 }
 
-func TestDroppedContextReleasesItsBinding(t *testing.T) {
+func CheckBindingCleanup(t *testing.T) {
 	before := bindingCount()
 	func() {
 		ctx := NewContext(newTestStack())
@@ -126,34 +162,13 @@ func TestDroppedContextReleasesItsBinding(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond)
 }
 
-func TestUnbindKeepsCallerReplacedOn(t *testing.T) {
-	ctx := NewContext(newTestStack())
-	Bind(ctx)
-	called := false
-	ctx.On = func(Event) { called = true }
-	Unbind(ctx)
-	ctx.On(CallEvent{})
-	require.True(t, called)
-}
-
-func TestDispatchRacesUnbindSafely(t *testing.T) {
-	for range 50 {
-		ctx := NewContext(newTestStack())
-		Bind(ctx)
-		on := ctx.On
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-
-			for range 100 {
-				on(CallEvent{Fn: func() {}})
-			}
-		}()
-		go func() {
-			defer wg.Done()
-			Unbind(ctx)
-		}()
-		wg.Wait()
-	}
+func CheckRejectedReplacement(t *testing.T) {
+	parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
+	InitBase(parent)
+	old, next := newTestRow(), newTestCaption("not a row")
+	other := newTestStack(next)
+	require.True(t, parent.Add(old))
+	require.Nil(t, Replace(parent, old, next))
+	require.Same(t, old, parent.Child(0))
+	require.Same(t, next, other.Child(0))
 }

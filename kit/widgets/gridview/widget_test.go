@@ -41,7 +41,7 @@ func drawRig(w, h int) {
 	testRD.ClipReset(w, h)
 }
 
-func TestGridMeasureColumnsAndTiles(t *testing.T) {
+func TestGridview_Measure(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	g := New(nil, 0, Opt{})
@@ -69,72 +69,74 @@ func TestGridMeasureColumnsAndTiles(t *testing.T) {
 	require.Equal(t, r0.Ymin+40+kit.Pad(), r4.Ymin)
 }
 
-func TestGridSelectionHitKeysWheel(t *testing.T) {
-	ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
-	require.Equal(t, 0, int(g.Value))
-	var activates []float64
-	ctx.Tap = func(e kit.Event) {
-		if a, ok := e.(kit.ActivateEvent); ok {
-			activates = append(activates, float64(a.Index))
+func TestGridview_Wheel(t *testing.T) {
+	t.Run("GridSelectionHitKeysWheel", func(t *testing.T) {
+		ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		require.Equal(t, 0, int(g.Value))
+		var activates []float64
+		ctx.Tap = func(e kit.Event) {
+			if a, ok := e.(kit.ActivateEvent); ok {
+				activates = append(activates, float64(a.Index))
+			}
 		}
-	}
-	// clicking a tile selects it
-	t2 := gridTile(g, 2)
-	ctx.Motion(t2.Xmin+5, t2.Ymin+5, 0)
-	require.Equal(t, 2, g.Hot)
-	ctx.Press(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
-	ctx.Release(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
-	require.InDelta(t, 2, g.Value, 0)
+		// clicking a tile selects it
+		t2 := gridTile(g, 2)
+		ctx.Motion(t2.Xmin+5, t2.Ymin+5, 0)
+		require.Equal(t, 2, g.Hot)
+		ctx.Press(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
+		ctx.Release(t2.Xmin+t2.W()/2, t2.Ymin+t2.H()/2, 0)
+		require.InDelta(t, 2, g.Value, 0)
 
-	// the keyboard walks the grid by columns
-	require.Equal(t, 1, ctx.Key("", "Left", 0))
-	require.InDelta(t, 1, g.Value, 0)
-	require.Equal(t, 1, ctx.Key("", "Down", 0))
-	require.InDelta(t, 1+gridCols(g), g.Value, 0)
-	require.Equal(t, 1, ctx.Key("", "Up", 0))
-	require.InDelta(t, 1, g.Value, 0)
-	g.Dbl(&kit.InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
-	require.InDelta(t, 2, g.Value, 0)
-	require.Equal(t, []float64{2}, activates)
+		// the keyboard walks the grid by columns
+		require.Equal(t, 1, ctx.Key("", "Left", 0))
+		require.InDelta(t, 1, g.Value, 0)
+		require.Equal(t, 1, ctx.Key("", "Down", 0))
+		require.InDelta(t, 1+gridCols(g), g.Value, 0)
+		require.Equal(t, 1, ctx.Key("", "Up", 0))
+		require.InDelta(t, 1, g.Value, 0)
+		g.Dbl(&kit.InputEvent{X: t2.Xmin + 5, Y: t2.Ymin + 5})
+		require.InDelta(t, 2, g.Value, 0)
+		require.Equal(t, []float64{2}, activates)
 
-	// wheel scrolls rows (6 items, 2 columns, 3 rows), kit.Ctrl+wheel steps
-	require.Equal(t, 3, gridContentRows(g))
-	require.Equal(t, 2, gridVisibleRows(g))
-	require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
-	require.Equal(t, 1, g.Scroll)
-	require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
-	require.Equal(t, 0, g.Scroll)
-	require.Equal(t, 1, ctx.Wheel(100, 100, 1, kit.Ctrl))
-	require.InDelta(t, 1, g.Value, 0)
+		// wheel scrolls rows (6 items, 2 columns, 3 rows), kit.Ctrl+wheel steps
+		require.Equal(t, 3, gridContentRows(g))
+		require.Equal(t, 2, gridVisibleRows(g))
+		require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
+		require.Equal(t, 1, g.Scroll)
+		require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
+		require.Equal(t, 0, g.Scroll)
+		require.Equal(t, 1, ctx.Wheel(100, 100, 1, kit.Ctrl))
+		require.InDelta(t, 1, g.Value, 0)
+	})
+
+	t.Run("GridScrollWheelAndStep", func(t *testing.T) {
+		items := make([]string, 40)
+		for i := range items {
+			items[i] = "tile"
+		}
+		ctx, g := listRig(t, New(nil, 0, Opt{}), items, 220, 200)
+		cols := gridCols(g)
+		require.Equal(t, 2, cols)
+		require.Equal(t, 20, gridContentRows(g))
+		require.Equal(t, 2, gridVisibleRows(g))
+		require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
+		require.Equal(t, 1, g.Scroll)
+		require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
+		require.Equal(t, 0, g.Scroll)
+
+		// the value step keeps the index inside the items
+		g.SetValue(float64(len(items) - 1))
+		g.StepBy(-1)
+		require.InDelta(t, len(items)-1, g.Value, 0)
+		g.StepBy(1)
+		require.InDelta(t, len(items)-2, g.Value, 0)
+		text, ok := g.ToText()
+		require.True(t, ok)
+		require.Equal(t, "tile", text)
+	})
 }
 
-func TestGridScrollWheelAndStep(t *testing.T) {
-	items := make([]string, 40)
-	for i := range items {
-		items[i] = "tile"
-	}
-	ctx, g := listRig(t, New(nil, 0, Opt{}), items, 220, 200)
-	cols := gridCols(g)
-	require.Equal(t, 2, cols)
-	require.Equal(t, 20, gridContentRows(g))
-	require.Equal(t, 2, gridVisibleRows(g))
-	require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
-	require.Equal(t, 1, g.Scroll)
-	require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
-	require.Equal(t, 0, g.Scroll)
-
-	// the value step keeps the index inside the items
-	g.SetValue(float64(len(items) - 1))
-	g.StepBy(-1)
-	require.InDelta(t, len(items)-1, g.Value, 0)
-	g.StepBy(1)
-	require.InDelta(t, len(items)-2, g.Value, 0)
-	text, ok := g.ToText()
-	require.True(t, ok)
-	require.Equal(t, "tile", text)
-}
-
-func TestGridDrawSelectedAndColorPixels(t *testing.T) {
+func TestGridview_Draw(t *testing.T) {
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -160,51 +162,53 @@ func TestGridDrawSelectedAndColorPixels(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000), preview)
 }
 
-func TestOwnedGridProperties(t *testing.T) {
+func TestGridview_SetTile(t *testing.T) {
 	grid := New(nil, 0, Opt{})
 	require.Equal(t, float32(4), grid.Tile)
 	grid.SetTile(2)
 	require.Equal(t, float32(2), grid.Tile)
 }
 
-func TestGridKeepsValue(t *testing.T) {
-	require.Equal(t, 0, int(New([]GridItem{{Label: "a"}}, -1, Opt{}).Value))
-}
-
-func TestGridViewMappingAndCallbacks(t *testing.T) {
-	root := column.New(column.Opt{})
-	ctx := coretest.Bind(root)
-	changed, activated := -1, -1
-	gv := New([]GridItem{
-		{Label: "mat", Icon: "NODE_MATERIAL"},
-		{Label: "red", Color: &kit.Color{1, 0, 0, 1}},
-	}, 1, Opt{
-		Tile: 3, Rows: 4,
-		OnChange:   func(i int) { changed = i },
-		OnActivate: func(i int) { activated = i },
+func TestNew(t *testing.T) {
+	t.Run("GridKeepsValue", func(t *testing.T) {
+		require.Equal(t, 0, int(New([]GridItem{{Label: "a"}}, -1, Opt{}).Value))
 	})
-	root.Add(gv)
-	require.Equal(t, "gridview", gv.Type())
-	require.Equal(t, []string{"mat", "red"}, gv.Items)
-	require.Equal(t, []string{"NODE_MATERIAL", ""}, gv.ItemIconsS)
-	tile := gv.Tile
-	require.InDelta(t, 3, tile, 1e-6)
-	require.InDelta(t, 4, gv.HeightUnits, 1e-6)
-	require.Equal(t, 1, int(gv.Value))
-	require.Equal(t, 4, GridRowCount(gv))
 
-	gv.SetValue(0)
-	require.Equal(t, 0, changed)
-	ctx.Deliver(gv, kit.NewEvent(gv, kit.EvActivate, nil, 1, 0))
-	require.Equal(t, 1, activated)
+	t.Run("GridViewMappingAndCallbacks", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		ctx := coretest.Bind(root)
+		changed, activated := -1, -1
+		gv := New([]GridItem{
+			{Label: "mat", Icon: "NODE_MATERIAL"},
+			{Label: "red", Color: &kit.Color{1, 0, 0, 1}},
+		}, 1, Opt{
+			Tile: 3, Rows: 4,
+			OnChange:   func(i int) { changed = i },
+			OnActivate: func(i int) { activated = i },
+		})
+		root.Add(gv)
+		require.Equal(t, "gridview", gv.Type())
+		require.Equal(t, []string{"mat", "red"}, gv.Items)
+		require.Equal(t, []string{"NODE_MATERIAL", ""}, gv.ItemIconsS)
+		tile := gv.Tile
+		require.InDelta(t, 3, tile, 1e-6)
+		require.InDelta(t, 4, gv.HeightUnits, 1e-6)
+		require.Equal(t, 1, int(gv.Value))
+		require.Equal(t, 4, GridRowCount(gv))
 
-	ctx.Configure(240, 200)
-	r := GridTileRect(gv, 0)
-	require.Equal(t, int(math.RoundToEven(3*float64(kit.Unit()))), r.W())
-	require.Equal(t, r.W(), r.H())
+		gv.SetValue(0)
+		require.Equal(t, 0, changed)
+		ctx.Deliver(gv, kit.NewEvent(gv, kit.EvActivate, nil, 1, 0))
+		require.Equal(t, 1, activated)
+
+		ctx.Configure(240, 200)
+		r := GridTileRect(gv, 0)
+		require.Equal(t, int(math.RoundToEven(3*float64(kit.Unit()))), r.W())
+		require.Equal(t, r.W(), r.H())
+	})
 }
 
-func TestGridTileRectUsesContextScale(t *testing.T) {
+func TestGridTileRect(t *testing.T) {
 	grid := New([]GridItem{{Label: "first"}, {Label: "second"}}, 0, Opt{Tile: 2})
 	ctx := kit.NewContext(grid)
 	t.Cleanup(ctx.Free)
@@ -218,7 +222,7 @@ func TestGridTileRectUsesContextScale(t *testing.T) {
 	require.Equal(t, 1, int(grid.Value))
 }
 
-func TestViewSetters(t *testing.T) {
+func TestGridViewItems(t *testing.T) {
 	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 

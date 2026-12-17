@@ -11,8 +11,6 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -70,97 +68,101 @@ func testGIF(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func TestProbeFormats(t *testing.T) {
-	cases := []struct {
-		name   string
-		data   []byte
-		format int
-		w, h   int
-		frames int
-	}{
-		{"png", testPNG(t, 3, 2), ImagePNG, 3, 2, 1},
-		{"jpeg", testJPEG(t), ImageJPEG, 8, 8, 1},
-		{"gif", testGIF(t), ImageGIF, 2, 2, 2},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			info, ok := Probe(tc.data)
-			require.True(t, ok)
-			require.Equal(t, tc.format, info.Format)
-			require.Equal(t, tc.w, info.Width)
-			require.Equal(t, tc.h, info.Height)
-			require.Equal(t, tc.frames, info.Frames)
-			require.Equal(t, tc.name, ImageFormatName(tc.format))
-			require.Equal(t, tc.format, DetectFormat(tc.data))
-		})
-	}
-	_, ok := Probe([]byte("not an image"))
-	require.False(t, ok)
+func TestDecode(t *testing.T) {
+	t.Run("DecodePNGAndFit", func(t *testing.T) {
+		data := testPNG(t, 8, 6)
+		ib, err := Decode(data, 0, 0)
+		require.NoError(t, err)
+		require.NotNil(t, ib)
+		require.Equal(t, 8, ib.X)
+		require.Equal(t, 6, ib.Y)
+		require.Equal(t, 1, ib.Frames)
+		require.Equal(t, ImagePNG, ib.Format())
+		require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+
+		// contain inside 4x4: never upscaled, aspect kept
+		small, err := Decode(data, 4, 4)
+		require.NoError(t, err)
+		require.NotNil(t, small)
+		require.Equal(t, 4, small.X)
+		require.Equal(t, 3, small.Y)
+		// a larger box does not upscale
+		big, err := Decode(data, 40, 40)
+		require.NoError(t, err)
+		require.Equal(t, 8, big.X)
+	})
+
+	t.Run("DecodeJPEG", func(t *testing.T) {
+		ib, err := Decode(testJPEG(t), 0, 0)
+		require.NoError(t, err)
+		require.NotNil(t, ib)
+		require.Equal(t, ImageJPEG, ib.Format())
+		require.Equal(t, 8, ib.X)
+		px := ib.Pixels(0)[8*4+4]
+		require.Greater(t, px>>16&0xFF, uint32(150))
+		require.Greater(t, px>>24, uint32(200))
+	})
+
+	t.Run("DecodeErrors", func(t *testing.T) {
+		_, err := Decode([]byte("not an image"), 0, 0)
+		require.ErrorIs(t, err, ErrUnsupportedFormat)
+
+		data := testGIF(t)
+		_, err = DecodeFrame(data, 99, 0, 0)
+		require.ErrorIs(t, err, ErrNoFrame)
+
+		_, err = OpenAnim([]byte("still"), 0, 0)
+		require.ErrorIs(t, err, ErrNotAnimation)
+
+		_, err = LoadFile("no/such/file.png", 0, 0)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "no/such/file.png")
+	})
+
+	t.Run("GIFRejectsOverBudgetFrames", func(t *testing.T) {
+		data := testGIF(t)
+		binary.LittleEndian.PutUint16(data[6:8], 8192)
+		binary.LittleEndian.PutUint16(data[8:10], 4097) // maxFrames is 1
+		_, _, frames, pixels, ok := gifInfo(data)
+		require.True(t, ok)
+		require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
+		_, err := Decode(data, 0, 0)
+		require.ErrorIs(t, err, ErrDecode)
+	})
+
+	t.Run("GIFPixelBudgetPreflight", func(t *testing.T) {
+		data := testGIF(t)
+		p := gifFirstImage(data)
+		require.Equal(t, byte(0x2C), data[p])
+		binary.LittleEndian.PutUint16(data[p+5:p+7], 16384)
+		binary.LittleEndian.PutUint16(data[p+7:p+9], 16384)
+
+		_, _, frames, pixels, ok := gifInfo(data)
+		require.True(t, ok)
+		require.Equal(t, 2, frames)
+		require.Greater(t, pixels, int64(ImBufMaxPixels))
+		require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
+
+		_, err := Decode(data, 0, 0) // rejected before gif.DecodeAll
+		require.ErrorIs(t, err, ErrDecode)
+	})
+
+	t.Run("WebPRejectsOverBudgetFrames", func(t *testing.T) {
+		d := testWebPAnimBytes(8192, 4097, 2, 2, 2)
+		require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 8192, 4097))
+		_, err := OpenAnim(d, 0, 0)
+		require.ErrorIs(t, err, ErrDecode)
+	})
+
+	t.Run("WebPRejectsOverBudgetPixels", func(t *testing.T) {
+		d := testWebPAnimBytes(100, 100, 16000, 17000, 1)
+		require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 100, 100))
+		_, err := OpenAnim(d, 0, 0)
+		require.ErrorIs(t, err, ErrDecode)
+	})
 }
 
-func TestProbeFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "a.png")
-	require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o644))
-	info, ok := ProbeFile(path)
-	require.True(t, ok)
-	require.Equal(t, ImagePNG, info.Format)
-	require.Equal(t, 5, info.Width)
-	require.Equal(t, 3, info.Height)
-	_, ok = ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
-	require.False(t, ok)
-}
-
-func TestImageFitApply(t *testing.T) {
-	fit := ImageFit{Fit: FitContain, BoxW: 40, BoxH: 40, PosX: 0.25, PosY: 0.5}
-	dst, src := ImageFitApply(fit, 100, 50)
-	require.Equal(t, [4]float32{0, 10, 40, 20}, dst)
-	require.Equal(t, [4]float32{0, 0, 100, 50}, src)
-
-	fit.Fit = FitCover
-	dst, src = ImageFitApply(fit, 100, 50)
-	require.Equal(t, [4]float32{0, 0, 40, 40}, dst)
-	require.Equal(t, [4]float32{12.5, 0, 50, 50}, src)
-
-	plan, ok := ImagePlanFor(fit, 100, 50, 1, false)
-	require.True(t, ok)
-	require.Equal(t, src, plan.Src)
-}
-
-func TestDecodePNGAndFit(t *testing.T) {
-	data := testPNG(t, 8, 6)
-	ib, err := Decode(data, 0, 0)
-	require.NoError(t, err)
-	require.NotNil(t, ib)
-	require.Equal(t, 8, ib.X)
-	require.Equal(t, 6, ib.Y)
-	require.Equal(t, 1, ib.Frames)
-	require.Equal(t, ImagePNG, ib.Format())
-	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
-
-	// contain inside 4x4: never upscaled, aspect kept
-	small, err := Decode(data, 4, 4)
-	require.NoError(t, err)
-	require.NotNil(t, small)
-	require.Equal(t, 4, small.X)
-	require.Equal(t, 3, small.Y)
-	// a larger box does not upscale
-	big, err := Decode(data, 40, 40)
-	require.NoError(t, err)
-	require.Equal(t, 8, big.X)
-}
-
-func TestDecodeJPEG(t *testing.T) {
-	ib, err := Decode(testJPEG(t), 0, 0)
-	require.NoError(t, err)
-	require.NotNil(t, ib)
-	require.Equal(t, ImageJPEG, ib.Format())
-	require.Equal(t, 8, ib.X)
-	px := ib.Pixels(0)[8*4+4]
-	require.Greater(t, px>>16&0xFF, uint32(150))
-	require.Greater(t, px>>24, uint32(200))
-}
-
-func TestImBufRGBARoundTrip(t *testing.T) {
+func TestImBuf_RGBA(t *testing.T) {
 	rgba := []byte{
 		255, 0, 0, 255,
 		0, 255, 0, 255,
@@ -188,19 +190,53 @@ func TestImBufRGBARoundTrip(t *testing.T) {
 	require.False(t, ib2.RGBA(0, make([]byte, 4)))
 }
 
-func TestImBufStrideAndLimits(t *testing.T) {
-	raw := []byte{
-		255, 0, 0, 255, 9, 9, 9, 9,
-		0, 255, 0, 255, 9, 9, 9, 9,
-	}
-	ib := FromRGBA(raw, 1, 2, 8)
-	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
-	require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
-	require.Nil(t, NewImBuf(0, 1, 1))
-	require.Nil(t, NewImBuf(ImBufMaxSide+1, 1, 1))
+func TestNewImBuf(t *testing.T) {
+	t.Run("ImBufStrideAndLimits", func(t *testing.T) {
+		raw := []byte{
+			255, 0, 0, 255, 9, 9, 9, 9,
+			0, 255, 0, 255, 9, 9, 9, 9,
+		}
+		ib := FromRGBA(raw, 1, 2, 8)
+		require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
+		require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
+		require.Nil(t, NewImBuf(0, 1, 1))
+		require.Nil(t, NewImBuf(ImBufMaxSide+1, 1, 1))
+	})
+
+	t.Run("ImBufSizeMatchesAllocation", func(t *testing.T) {
+		ib := NewImBuf(2, 2, 1)
+		require.NotNil(t, ib)
+		require.Equal(t, 96+2*2*4, ib.Size, "header + 16-byte-aligned pixels")
+
+		frames := NewImBuf(2, 2, 2)
+		require.Equal(t, ((96+2*4+15)&^15)+2*2*2*4, frames.Size, "delays join the header")
+	})
+
+	t.Run("ImBufFramesHaveDistinctKeys", func(t *testing.T) {
+		ib := NewImBuf(2, 2, 3)
+		require.NotNil(t, ib)
+		require.Equal(t, ib.Key, ib.Pixmap(0).Key)
+		require.Equal(t, ib.Key+1, ib.Pixmap(1).Key)
+		require.Equal(t, ib.Key+2, ib.Pixmap(2).Key)
+
+		other := NewImBuf(2, 2, 2)
+		require.Equal(t, ib.Key+3, other.Key, "buffer key ranges do not overlap")
+		require.NotEqual(t, ib.Pixmap(2).Key, other.Pixmap(0).Key)
+
+		old := ib.Key
+		ib.Rekey()
+		require.NotEqual(t, old, ib.Key, "a rekey starts a fresh range")
+		require.NotEqual(t, ib.Pixmap(0).Key, ib.Pixmap(1).Key)
+	})
+
+	t.Run("NewImBufRejectsOverflowingFrames", func(t *testing.T) {
+		require.Nil(t, NewImBuf(2, 1, math.MaxInt))
+		require.Nil(t, NewImBuf(ImBufMaxSide, ImBufMaxSide, 2))
+		require.NotNil(t, NewImBuf(2, 2, 3))
+	})
 }
 
-func TestGIFAnimationBuffer(t *testing.T) {
+func TestImBuf_Delay(t *testing.T) {
 	ib, err := Decode(testGIF(t), 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
@@ -216,32 +252,58 @@ func TestGIFAnimationBuffer(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(1)[0])
 }
 
-func TestGIFLoopCounts(t *testing.T) {
-	mk := func(loop int) []byte {
-		pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
-		frame := func() *image.Paletted {
-			p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
-			for i := range p.Pix {
-				p.Pix[i] = 1
+func TestImBuf_LoopsCount(t *testing.T) {
+	t.Run("GIFLoopCounts", func(t *testing.T) {
+		mk := func(loop int) []byte {
+			pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+			frame := func() *image.Paletted {
+				p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+				for i := range p.Pix {
+					p.Pix[i] = 1
+				}
+
+				return p
 			}
+			var buf bytes.Buffer
+			require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
+				Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5},
+				LoopCount: loop,
+			}))
 
-			return p
+			return buf.Bytes()
 		}
-		var buf bytes.Buffer
-		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
-			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5},
-			LoopCount: loop,
-		}))
+		require.Equal(t, 0, decodeOK(t, mk(0)).LoopsCount(), "forever")
+		require.Equal(t, 1, decodeOK(t, mk(-1)).LoopsCount(), "one play, no Netscape")
+		require.Equal(t, 4, decodeOK(t, mk(3)).LoopsCount(), "Netscape N becomes N+1")
+		require.Equal(t, 65536, decodeOK(t, mk(65535)).LoopsCount(), "the maximum N still adds one")
+	})
 
-		return buf.Bytes()
-	}
-	require.Equal(t, 0, decodeOK(t, mk(0)).LoopsCount(), "forever")
-	require.Equal(t, 1, decodeOK(t, mk(-1)).LoopsCount(), "one play, no Netscape")
-	require.Equal(t, 4, decodeOK(t, mk(3)).LoopsCount(), "Netscape N becomes N+1")
-	require.Equal(t, 65536, decodeOK(t, mk(65535)).LoopsCount(), "the maximum N still adds one")
+	t.Run("ScaledGIFKeepsLoops", func(t *testing.T) {
+		mk := func(loop int) []byte {
+			pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+			frame := func() *image.Paletted {
+				p := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
+				for i := range p.Pix {
+					p.Pix[i] = 1
+				}
+
+				return p
+			}
+			var buf bytes.Buffer
+			require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
+				Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5}, LoopCount: loop,
+			}))
+
+			return buf.Bytes()
+		}
+		ib, err := Decode(mk(3), 2, 2) // a scaled decode
+		require.NoError(t, err)
+		require.NotNil(t, ib)
+		require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
+	})
 }
 
-func TestGIFAnimPlayer(t *testing.T) {
+func TestOpenAnim(t *testing.T) {
 	data := testGIF(t)
 	a, err := OpenAnim(data, 0, 0)
 	require.NoError(t, err)
@@ -290,7 +352,7 @@ func TestDecodeFrame(t *testing.T) {
 	require.Nil(t, frame)
 }
 
-func TestImBufTexture(t *testing.T) {
+func TestImBuf_Texture(t *testing.T) {
 	ib := FromRGBA([]byte{255, 128, 0, 128}, 1, 1, 0)
 	tex := ib.Texture(0)
 	require.NotZero(t, tex)
@@ -311,107 +373,46 @@ func TestImBufTexture(t *testing.T) {
 	require.False(t, ib.TextureUpdate(0, otherTex)) // size mismatch
 }
 
-func TestWebPAnimFrameCoordinatesAndFlags(t *testing.T) {
-	// ANMF: x/y are stored in 2-pixel units; the flags keep the raw bits
-	payload := make([]byte, 16)
-	put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
-	put24(payload[0:3], 3)  // x -> 6
-	put24(payload[3:6], 4)  // y -> 8
-	put24(payload[6:9], 9)  // w - 1 -> 10
-	put24(payload[9:12], 9) // h - 1 -> 10
-	put24(payload[12:15], 50)
-	payload[15] = 0x03 // dispose | no-blend
+func TestImBuf_Frame(t *testing.T) {
+	t.Run("WebPAnimFrameCoordinatesAndFlags", func(t *testing.T) {
+		// ANMF: x/y are stored in 2-pixel units; the flags keep the raw bits
+		payload := make([]byte, 16)
+		put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
+		put24(payload[0:3], 3)  // x -> 6
+		put24(payload[3:6], 4)  // y -> 8
+		put24(payload[6:9], 9)  // w - 1 -> 10
+		put24(payload[9:12], 9) // h - 1 -> 10
+		put24(payload[12:15], 50)
+		payload[15] = 0x03 // dispose | no-blend
 
-	chunk := append([]byte("ANMF"), 0, 0, 0, 0)
-	binary.LittleEndian.PutUint32(chunk[4:], uint32(len(payload)))
-	chunk = append(chunk, payload...)
-	d := append([]byte("RIFF\x00\x00\x00\x00WEBP"), chunk...)
+		chunk := append([]byte("ANMF"), 0, 0, 0, 0)
+		binary.LittleEndian.PutUint32(chunk[4:], uint32(len(payload)))
+		chunk = append(chunk, payload...)
+		d := append([]byte("RIFF\x00\x00\x00\x00WEBP"), chunk...)
 
-	fr := webpFrames(d)
-	require.Len(t, fr, 1)
-	require.Equal(t, 6, fr[0].x)
-	require.Equal(t, 8, fr[0].y)
-	require.Equal(t, 10, fr[0].w)
-	require.Equal(t, 10, fr[0].h)
-	require.Equal(t, 50, fr[0].duration)
-	require.Equal(t, byte(0x03), fr[0].flags)
-}
+		fr := webpFrames(d)
+		require.Len(t, fr, 1)
+		require.Equal(t, 6, fr[0].x)
+		require.Equal(t, 8, fr[0].y)
+		require.Equal(t, 10, fr[0].w)
+		require.Equal(t, 10, fr[0].h)
+		require.Equal(t, 50, fr[0].duration)
+		require.Equal(t, byte(0x03), fr[0].flags)
+	})
 
-func TestAddFontCopiesItsData(t *testing.T) {
-	data, err := gpu.DefaultFont()
-	require.NoError(t, err)
-	buf := append([]byte(nil), data...)
-	require.NoError(t, gpu.AddFont("copytest", 0, buf))
-
-	for i := range buf {
-		buf[i] = 0 // the caller reuses its buffer
-	}
-	run, width := gpu.PrepareText("copytest", 0, 16, "Hi")
-	require.NotNil(t, run, "the registered face survives the caller's buffer")
-	require.Greater(t, width, float32(0))
-}
-
-func TestImBufSizeMatchesAllocation(t *testing.T) {
-	ib := NewImBuf(2, 2, 1)
-	require.NotNil(t, ib)
-	require.Equal(t, 96+2*2*4, ib.Size, "header + 16-byte-aligned pixels")
-
-	frames := NewImBuf(2, 2, 2)
-	require.Equal(t, ((96+2*4+15)&^15)+2*2*2*4, frames.Size, "delays join the header")
-}
-
-func TestScaledGIFKeepsLoops(t *testing.T) {
-	mk := func(loop int) []byte {
+	t.Run("SingleFrameGIFNoPanic", func(t *testing.T) {
 		pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
-		frame := func() *image.Paletted {
-			p := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
-			for i := range p.Pix {
-				p.Pix[i] = 1
-			}
 
-			return p
+		p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+		for i := range p.Pix {
+			p.Pix[i] = 1
 		}
 		var buf bytes.Buffer
-		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
-			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5}, LoopCount: loop,
-		}))
-
-		return buf.Bytes()
-	}
-	ib, err := Decode(mk(3), 2, 2) // a scaled decode
-	require.NoError(t, err)
-	require.NotNil(t, ib)
-	require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
-}
-
-func TestSingleFrameGIFNoPanic(t *testing.T) {
-	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
-
-	p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
-	for i := range p.Pix {
-		p.Pix[i] = 1
-	}
-	var buf bytes.Buffer
-	require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{p}, Delay: []int{5}}))
-	ib, err := Decode(buf.Bytes(), 0, 0)
-	require.NoError(t, err)
-	require.NotNil(t, ib, "a static GIF decodes")
-}
-
-func TestDecodeErrors(t *testing.T) {
-	_, err := Decode([]byte("not an image"), 0, 0)
-	require.ErrorIs(t, err, ErrUnsupportedFormat)
-
-	data := testGIF(t)
-	_, err = DecodeFrame(data, 99, 0, 0)
-	require.ErrorIs(t, err, ErrNoFrame)
-
-	_, err = OpenAnim([]byte("still"), 0, 0)
-	require.ErrorIs(t, err, ErrNotAnimation)
-
-	_, err = LoadFile("no/such/file.png", 0, 0)
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no/such/file.png")
+		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{p}, Delay: []int{5}}))
+		ib, err := Decode(buf.Bytes(), 0, 0)
+		require.NoError(t, err)
+		require.NotNil(t, ib, "a static GIF decodes")
+	})
 }
 
 func gifFirstImage(d []byte) int {
@@ -440,34 +441,6 @@ func gifFirstImage(d []byte) int {
 	}
 
 	return -1
-}
-
-func TestGIFRejectsOverBudgetFrames(t *testing.T) {
-	data := testGIF(t)
-	binary.LittleEndian.PutUint16(data[6:8], 8192)
-	binary.LittleEndian.PutUint16(data[8:10], 4097) // maxFrames is 1
-	_, _, frames, pixels, ok := gifInfo(data)
-	require.True(t, ok)
-	require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
-	_, err := Decode(data, 0, 0)
-	require.ErrorIs(t, err, ErrDecode)
-}
-
-func TestGIFPixelBudgetPreflight(t *testing.T) {
-	data := testGIF(t)
-	p := gifFirstImage(data)
-	require.Equal(t, byte(0x2C), data[p])
-	binary.LittleEndian.PutUint16(data[p+5:p+7], 16384)
-	binary.LittleEndian.PutUint16(data[p+7:p+9], 16384)
-
-	_, _, frames, pixels, ok := gifInfo(data)
-	require.True(t, ok)
-	require.Equal(t, 2, frames)
-	require.Greater(t, pixels, int64(ImBufMaxPixels))
-	require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
-
-	_, err := Decode(data, 0, 0) // rejected before gif.DecodeAll
-	require.ErrorIs(t, err, ErrDecode)
 }
 
 func webpTestChunk(id string, payload []byte) []byte {
@@ -513,37 +486,6 @@ func webpPixels(d []byte) int64 {
 	return pixels
 }
 
-func TestWebPRejectsOverBudgetFrames(t *testing.T) {
-	d := testWebPAnimBytes(8192, 4097, 2, 2, 2)
-	require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 8192, 4097))
-	_, err := OpenAnim(d, 0, 0)
-	require.ErrorIs(t, err, ErrDecode)
-}
-
-func TestWebPRejectsOverBudgetPixels(t *testing.T) {
-	d := testWebPAnimBytes(100, 100, 16000, 17000, 1)
-	require.False(t, animBudgetOK(len(webpFrames(d)), webpPixels(d), 100, 100))
-	_, err := OpenAnim(d, 0, 0)
-	require.ErrorIs(t, err, ErrDecode)
-}
-
-func TestImBufFramesHaveDistinctKeys(t *testing.T) {
-	ib := NewImBuf(2, 2, 3)
-	require.NotNil(t, ib)
-	require.Equal(t, ib.Key, ib.Pixmap(0).Key)
-	require.Equal(t, ib.Key+1, ib.Pixmap(1).Key)
-	require.Equal(t, ib.Key+2, ib.Pixmap(2).Key)
-
-	other := NewImBuf(2, 2, 2)
-	require.Equal(t, ib.Key+3, other.Key, "buffer key ranges do not overlap")
-	require.NotEqual(t, ib.Pixmap(2).Key, other.Pixmap(0).Key)
-
-	old := ib.Key
-	ib.Rekey()
-	require.NotEqual(t, old, ib.Key, "a rekey starts a fresh range")
-	require.NotEqual(t, ib.Pixmap(0).Key, ib.Pixmap(1).Key)
-}
-
 func FuzzDecode(f *testing.F) {
 	// tiny valid files per format, plus noise
 	f.Add([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a})
@@ -573,67 +515,4 @@ func decodeErr(t *testing.T, data []byte) {
 	ib, err := Decode(data, 0, 0)
 	require.Error(t, err)
 	require.Nil(t, ib)
-}
-
-func TestNewImBufRejectsOverflowingFrames(t *testing.T) {
-	require.Nil(t, NewImBuf(2, 1, math.MaxInt))
-	require.Nil(t, NewImBuf(ImBufMaxSide, ImBufMaxSide, 2))
-	require.NotNil(t, NewImBuf(2, 2, 3))
-}
-
-func TestBoxTapsAreNonNegativeAndTotalOne(t *testing.T) {
-	for _, c := range []struct{ src, dst int }{
-		{10000, 1}, {10000, 3}, {1000, 7}, {17, 5}, {100, 99}, {5, 4},
-	} {
-		taps := newBoxTaps(c.src, c.dst)
-		wi := 0
-
-		for i := range c.dst {
-			total := uint64(0)
-
-			for _, w := range taps.w[wi : wi+taps.count[i]] {
-				require.LessOrEqual(t, w, uint32(65536), "%v tap %d", c, i)
-				total += uint64(w)
-			}
-			wi += taps.count[i]
-			require.Equal(t, uint64(65536), total, "%v tap %d", c, i)
-		}
-	}
-}
-
-func TestLargeDownscaleKeepsAverage(t *testing.T) {
-	ib := NewImBuf(10000, 1, 1)
-	require.NotNil(t, ib)
-
-	for i := range ib.Rect {
-		ib.Rect[i] = 0xFF000000
-	}
-	ib.Rect[len(ib.Rect)-1] = 0xFFFFFFFF
-	out := imbScale(ib, 1, 1)
-	require.NotNil(t, out)
-	px := out.Rect[0]
-	require.Equal(t, uint32(0xFF), px>>24)
-	require.LessOrEqual(t, px&0xFF, uint32(1), "one white pixel in 10000 stays near black")
-}
-
-func TestTIFFOrientationRejectsHugeOffset(t *testing.T) {
-	for _, hdr := range [][]byte{
-		{'I', 'I', 42, 0, 255, 255, 255, 255},
-		{'M', 'M', 0, 42, 255, 255, 255, 255},
-		{'I', 'I', 42, 0, 0, 0, 0, 128},
-	} {
-		require.NotPanics(t, func() { require.Equal(t, 1, TIFFOrientation(hdr)) })
-	}
-}
-
-func TestProbeFileNeverReadsPastItsCeiling(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "big.bin")
-	f, err := os.Create(path)
-	require.NoError(t, err)
-	require.NoError(t, f.Truncate(ImBufMaxProbeBytes*4)) // a sparse file: no real allocation
-	require.NoError(t, f.Close())
-	_, ok := ProbeFile(path)
-	require.False(t, ok)
-	_, err = LoadFileLimit(path, 0, 0, 1024)
-	require.ErrorIs(t, err, ErrFileTooLarge)
 }

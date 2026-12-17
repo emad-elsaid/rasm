@@ -26,7 +26,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestNumberSetters(t *testing.T) {
+func TestNumber_SetStep(t *testing.T) {
 	w := New("", 0, Opt{})
 	w.SetRange(-4, 12)
 	w.SetStep(0.25)
@@ -59,7 +59,7 @@ func numberRig(t *testing.T) (*kit.Context, *Number) {
 	return ctx, n
 }
 
-func TestNumberText(t *testing.T) {
+func TestNumber_Display(t *testing.T) {
 	num := New("", 0, Opt{})
 	num.Value = 1.25
 	require.Equal(t, "1.250", num.Display())
@@ -81,7 +81,7 @@ func TestNumberText(t *testing.T) {
 	require.Equal(t, "90°", deg.Display())
 }
 
-func TestNumberFromText(t *testing.T) {
+func TestNumber_FromText(t *testing.T) {
 	n := New("", 0, Opt{})
 	n.Suffix = " m"
 	require.True(t, n.FromText("2.5 m"), "the suffix comes off")
@@ -103,7 +103,7 @@ func TestNumberFromText(t *testing.T) {
 	require.InDelta(t, 7.0, i.Value, 0)
 }
 
-func TestNumberSnap(t *testing.T) {
+func TestNumber_Snap(t *testing.T) {
 	integer := New("", 0, Opt{})
 	integer.Integer = true
 	integer.Vmin, integer.Vmax = -100, 100
@@ -129,43 +129,57 @@ func TestNumberSnap(t *testing.T) {
 	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no kit.Ctrl, no snap")
 }
 
-func TestNumberDragKeepsPressTarget(t *testing.T) {
-	ctx, n := numberRig(t)
-	other := New("", 0, Opt{})
-	ctx.Root.Add(other)
-	ctx.WinH, ctx.Root.H = 120, 120
-	ctx.Layout()
-	n.Vmin, n.Vmax = 0, 100
-	n.SetValue(50)
-	x, y := n.X+n.W/2, n.Y+n.H/2
-	oy := other.Y + other.H/2
-	var wx, wy int
-	ctx.SetHost(kit.HostFuncs{WarpFunc: func(x, y int) { wx, wy = x, y }})
+func TestNumber_Press(t *testing.T) {
+	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
+		ctx, n := numberRig(t)
+		other := New("", 0, Opt{})
+		ctx.Root.Add(other)
+		ctx.WinH, ctx.Root.H = 120, 120
+		ctx.Layout()
+		n.Vmin, n.Vmax = 0, 100
+		n.SetValue(50)
+		x, y := n.X+n.W/2, n.Y+n.H/2
+		oy := other.Y + other.H/2
+		var wx, wy int
+		ctx.SetHost(kit.HostFuncs{WarpFunc: func(x, y int) { wx, wy = x, y }})
 
-	ctx.Press(x, y, 0)
-	ctx.Motion(x+30, y, 0)
-	first := n.Value
-	ctx.Motion(x+40, oy, 0)
-	require.Greater(t, n.Value, first)
-	require.Same(t, n.BaseWidget(), ctx.Hover)
-	require.Equal(t, [2]int{x, y}, [2]int{ctx.PointerX, ctx.PointerY})
+		ctx.Press(x, y, 0)
+		ctx.Motion(x+30, y, 0)
+		first := n.Value
+		ctx.Motion(x+40, oy, 0)
+		require.Greater(t, n.Value, first)
+		require.Same(t, n.BaseWidget(), ctx.Hover)
+		require.Equal(t, [2]int{x, y}, [2]int{ctx.PointerX, ctx.PointerY})
 
-	ctx.Motion(ctx.WinW+10, oy, 0)
-	before := n.Value
-	ctx.Motion(ctx.WinW+12, oy, 0)
-	edge := n.Value
-	require.Less(t, edge-before, 1.0)
-	ctx.Motion(wx, wy, 0)
-	require.Equal(t, edge, n.Value)
-	ctx.Motion(wx-10, wy, 0)
-	require.Less(t, n.Value, edge)
-	ctx.Release(wx-10, wy, 0)
-	require.Equal(t, [2]int{x, y}, [2]int{wx, wy})
-	ctx.Motion(x, oy, 0)
-	require.Same(t, other.BaseWidget(), ctx.Hover)
+		ctx.Motion(ctx.WinW+10, oy, 0)
+		before := n.Value
+		ctx.Motion(ctx.WinW+12, oy, 0)
+		edge := n.Value
+		require.Less(t, edge-before, 1.0)
+		ctx.Motion(wx, wy, 0)
+		require.Equal(t, edge, n.Value)
+		ctx.Motion(wx-10, wy, 0)
+		require.Less(t, n.Value, edge)
+		ctx.Release(wx-10, wy, 0)
+		require.Equal(t, [2]int{x, y}, [2]int{wx, wy})
+		ctx.Motion(x, oy, 0)
+		require.Same(t, other.BaseWidget(), ctx.Hover)
+	})
+
+	t.Run("NumberCtrlClickBeginsEdit", func(t *testing.T) {
+		ctx, n := numberRig(t)
+		n.SetValue(3.5)
+		require.Equal(t, 1, n.Press(&kit.InputEvent{Mods: kit.Ctrl}))
+		require.NotNil(t, n.Edit)
+		require.Equal(t, -1, n.DragMode)
+		require.Same(t, n.BaseWidget(), ctx.Focus)
+		require.Equal(t, "3.500", n.Edit.Text)
+		require.Equal(t, 0, n.Edit.Anchor)
+		require.Equal(t, len(n.Edit.Text), n.Edit.Caret)
+	})
 }
 
-func TestNumberDragPastLimits(t *testing.T) {
+func TestNumber_DragValue(t *testing.T) {
 	intNode := New("", 0, Opt{})
 	intNode.Integer = true
 	intNode.Vmin, intNode.Vmax = 0, 10
@@ -183,19 +197,7 @@ func TestNumberDragPastLimits(t *testing.T) {
 	require.InDelta(t, 0.99, float.dragValue(119, 0), 1e-9)
 }
 
-func TestNumberCtrlClickBeginsEdit(t *testing.T) {
-	ctx, n := numberRig(t)
-	n.SetValue(3.5)
-	require.Equal(t, 1, n.Press(&kit.InputEvent{Mods: kit.Ctrl}))
-	require.NotNil(t, n.Edit)
-	require.Equal(t, -1, n.DragMode)
-	require.Same(t, n.BaseWidget(), ctx.Focus)
-	require.Equal(t, "3.500", n.Edit.Text)
-	require.Equal(t, 0, n.Edit.Anchor)
-	require.Equal(t, len(n.Edit.Text), n.Edit.Caret)
-}
-
-func TestNumberTypeAndReturnConfirms(t *testing.T) {
+func TestNumber_Key(t *testing.T) {
 	_, n := numberRig(t)
 	n.SetValue(3.5)
 	n.Press(&kit.InputEvent{Mods: kit.Ctrl})
@@ -210,22 +212,95 @@ func TestNumberTypeAndReturnConfirms(t *testing.T) {
 	require.InDelta(t, 2.5, n.Value, 1e-12)
 }
 
-func TestAltDragLinkedFields(t *testing.T) {
-	_, n := numberRig(t)
-	peer := New("", 0, Opt{})
-	LinkFields([]*Number{n, peer})
-	n.SetValue(3)
-	peer.SetValue(7)
-	n.Press(&kit.InputEvent{Mods: kit.Alt})
-	n.Drag(&kit.InputEvent{Mods: kit.Alt, X: 40, Dx: 40})
-	n.Drag(&kit.InputEvent{Mods: kit.Alt, X: 70, Dx: 70})
-	require.NotEqual(t, 3.0, n.Value)
-	require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
-	n.Cancel()
-	require.Equal(t, 7.0, peer.Value)
+func TestNumber_Drag(t *testing.T) {
+	t.Run("AltDragLinkedFields", func(t *testing.T) {
+		_, n := numberRig(t)
+		peer := New("", 0, Opt{})
+		LinkFields([]*Number{n, peer})
+		n.SetValue(3)
+		peer.SetValue(7)
+		n.Press(&kit.InputEvent{Mods: kit.Alt})
+		n.Drag(&kit.InputEvent{Mods: kit.Alt, X: 40, Dx: 40})
+		n.Drag(&kit.InputEvent{Mods: kit.Alt, X: 70, Dx: 70})
+		require.NotEqual(t, 3.0, n.Value)
+		require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
+		n.Cancel()
+		require.Equal(t, 7.0, peer.Value)
+	})
+
+	t.Run("MultiDragStopsWhenCallbackRemovesField", func(t *testing.T) {
+		for _, action := range []string{"drag", "cancel"} {
+			t.Run(action, func(t *testing.T) {
+				root := column.New(column.Opt{})
+				owner, other := New("", 0, Opt{}), New("", 0, Opt{})
+				root.Add(owner)
+				root.Add(other)
+				ctx := kit.NewContext(root)
+				defer ctx.Free()
+				ctx.Grab = owner.BaseWidget()
+				owner.DragMode = 3
+				owner.Value, other.Value = 5, 9
+				owner.multi = []dragField{{owner, 1}, {other, 2}}
+				owner.OnChange = func() { root.Remove(other) }
+
+				if action == "cancel" {
+					owner.Cancel()
+				} else {
+					owner.Drag(&kit.InputEvent{X: 10})
+				}
+				require.Nil(t, other.Parent)
+				require.Equal(t, 9.0, other.Value)
+			})
+		}
+	})
+
+	t.Run("NumberMultiDragCollectsAndEdits", func(t *testing.T) {
+		kit.SetAnimations(false)
+		defer kit.SetAnimations(true)
+		a := New("", 0, Opt{})
+
+		b := New("", 0, Opt{})
+		for _, n := range []*Number{a, b} {
+			n.Vmin, n.Vmax = 0, 100
+		}
+		a.Value, b.Value = 10, 20
+		root := column.New(column.Opt{}).BaseWidget()
+		a.Label = "A"
+		b.Label = "B"
+		root.Add(a)
+		root.Add(b)
+		ctx := kit.NewContext(root)
+		ctx.WinW, ctx.WinH = 200, 200
+		root.X, root.Y, root.W, root.H = 0, 0, 200, 200
+		ctx.Layout()
+
+		require.Equal(t, 1, a.Press(&kit.InputEvent{X: a.X + 10, Y: a.Y + 5}))
+		require.Zero(t, a.DragMode)
+		// a mostly vertical drag starts the gesture, collects B under the pointer
+		ev := &kit.InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
+		a.Drag(ev) // the gesture decides: collects the start field
+		a.Drag(ev) // and the field under the pointer
+		require.Equal(t, 2, a.DragMode)
+		require.Equal(t, []dragField{{a, 10}, {b, 20}}, a.multi)
+		require.NotZero(t, kit.StateOf(b)&kit.STSelect)
+
+		// moving past the x threshold edits them all by the same motion
+		ev2 := &kit.InputEvent{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+		a.Drag(ev2) // crosses the threshold: switch to editing
+		require.Equal(t, 3, a.DragMode)
+		ev2.X += 10
+		a.Drag(ev2)
+		require.InDelta(t, 11.0, a.Value, 1e-9)
+		require.InDelta(t, 21.0, b.Value, 1e-9)
+
+		// release clears the collection and the selection flags
+		require.Equal(t, 1, a.Release(&kit.InputEvent{Dragged: true}))
+		require.Empty(t, a.multi)
+		require.Zero(t, kit.StateOf(b)&kit.STSelect)
+	})
 }
 
-func TestNumberCancelRestoresDragOrig(t *testing.T) {
+func TestNumber_Cancel(t *testing.T) {
 	_, n := numberRig(t)
 	linked := New("", 0, Opt{})
 	n.linked = []dragField{{linked, 2}}
@@ -266,7 +341,7 @@ func TestNumberCancelRestoresDragOrig(t *testing.T) {
 	})
 }
 
-func TestRemovingCollectedFieldEndsMultiDrag(t *testing.T) {
+func TestNumber_MultiDrag(t *testing.T) {
 	root := column.New(column.Opt{})
 	owner, other := New("", 0, Opt{}), New("", 0, Opt{})
 	root.Add(owner)
@@ -287,33 +362,7 @@ func TestRemovingCollectedFieldEndsMultiDrag(t *testing.T) {
 	require.False(t, other.Selected)
 }
 
-func TestMultiDragStopsWhenCallbackRemovesField(t *testing.T) {
-	for _, action := range []string{"drag", "cancel"} {
-		t.Run(action, func(t *testing.T) {
-			root := column.New(column.Opt{})
-			owner, other := New("", 0, Opt{}), New("", 0, Opt{})
-			root.Add(owner)
-			root.Add(other)
-			ctx := kit.NewContext(root)
-			defer ctx.Free()
-			ctx.Grab = owner.BaseWidget()
-			owner.DragMode = 3
-			owner.Value, other.Value = 5, 9
-			owner.multi = []dragField{{owner, 1}, {other, 2}}
-			owner.OnChange = func() { root.Remove(other) }
-
-			if action == "cancel" {
-				owner.Cancel()
-			} else {
-				owner.Drag(&kit.InputEvent{X: 10})
-			}
-			require.Nil(t, other.Parent)
-			require.Equal(t, 9.0, other.Value)
-		})
-	}
-}
-
-func TestNumberDraw(t *testing.T) {
+func TestNumber_Draw(t *testing.T) {
 	r := drawRig(140, 40)
 
 	num := New("", 0, Opt{})
@@ -324,69 +373,36 @@ func TestNumberDraw(t *testing.T) {
 		"the number field's inner color")
 }
 
-func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
-	kit.SetAnimations(false)
-	defer kit.SetAnimations(true)
-	a := New("", 0, Opt{})
+func TestNew(t *testing.T) {
+	t.Run("IntegerOption", func(t *testing.T) {
+		n := New("Count", 5, Opt{Integer: true})
+		require.Equal(t, "number", n.Type())
+		require.InDelta(t, 5, n.Value, 1e-9)
+		require.True(t, n.Integer)
+		require.InDelta(t, 1, n.Step, 1e-9)
+		require.Equal(t, 0, n.Precision)
 
-	b := New("", 0, Opt{})
-	for _, n := range []*Number{a, b} {
-		n.Vmin, n.Vmax = 0, 100
-	}
-	a.Value, b.Value = 10, 20
-	root := column.New(column.Opt{}).BaseWidget()
-	a.Label = "A"
-	b.Label = "B"
-	root.Add(a)
-	root.Add(b)
-	ctx := kit.NewContext(root)
-	ctx.WinW, ctx.WinH = 200, 200
-	root.X, root.Y, root.W, root.H = 0, 0, 200, 200
-	ctx.Layout()
+		// explicit options still win
+		n = New("Count", 2, Opt{Integer: true, Precision: new(2), Step: new(0.5)})
+		require.InDelta(t, 0.5, n.Step, 1e-9)
+		require.Equal(t, 2, n.Precision)
+		require.True(t, n.Integer)
 
-	require.Equal(t, 1, a.Press(&kit.InputEvent{X: a.X + 10, Y: a.Y + 5}))
-	require.Zero(t, a.DragMode)
-	// a mostly vertical drag starts the gesture, collects B under the pointer
-	ev := &kit.InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
-	a.Drag(ev) // the gesture decides: collects the start field
-	a.Drag(ev) // and the field under the pointer
-	require.Equal(t, 2, a.DragMode)
-	require.Equal(t, []dragField{{a, 10}, {b, 20}}, a.multi)
-	require.NotZero(t, kit.StateOf(b)&kit.STSelect)
-
-	// moving past the x threshold edits them all by the same motion
-	ev2 := &kit.InputEvent{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
-	a.Drag(ev2) // crosses the threshold: switch to editing
-	require.Equal(t, 3, a.DragMode)
-	ev2.X += 10
-	a.Drag(ev2)
-	require.InDelta(t, 11.0, a.Value, 1e-9)
-	require.InDelta(t, 21.0, b.Value, 1e-9)
-
-	// release clears the collection and the selection flags
-	require.Equal(t, 1, a.Release(&kit.InputEvent{Dragged: true}))
-	require.Empty(t, a.multi)
-	require.Zero(t, kit.StateOf(b)&kit.STSelect)
-}
-
-func TestIntegerOption(t *testing.T) {
-	n := New("Count", 5, Opt{Integer: true})
-	require.Equal(t, "number", n.Type())
-	require.InDelta(t, 5, n.Value, 1e-9)
-	require.True(t, n.Integer)
-	require.InDelta(t, 1, n.Step, 1e-9)
-	require.Equal(t, 0, n.Precision)
-
-	// explicit options still win
-	n = New("Count", 2, Opt{Integer: true, Precision: new(2), Step: new(0.5)})
-	require.InDelta(t, 0.5, n.Step, 1e-9)
-	require.Equal(t, 2, n.Precision)
-	require.True(t, n.Integer)
-
-	n = New("Amount", 0.4, Opt{})
-	require.False(t, n.Integer)
-	require.InDelta(t, 0.1, n.Step, 1e-9)
-	require.Equal(t, 3, n.Precision)
+		n = New("Amount", 0.4, Opt{})
+		require.False(t, n.Integer)
+		require.InDelta(t, 0.1, n.Step, 1e-9)
+		require.Equal(t, 3, n.Precision)
+	})
+	t.Run("NumberModes", func(t *testing.T) {
+		integer := New("Count", 4, Opt{Integer: true})
+		require.True(t, integer.Integer)
+		require.Equal(t, 4.0, integer.Value)
+		require.Equal(t, 1.0, integer.Step)
+		decimal := New("Amount", 0.4, Opt{})
+		require.False(t, decimal.Integer)
+		require.Equal(t, 0.4, decimal.Value)
+		require.Equal(t, 0.1, decimal.Step)
+	})
 }
 
 func TestEvalNumber(t *testing.T) {

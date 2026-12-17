@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCSSFont(t *testing.T) {
+func TestCssFont(t *testing.T) {
 	require.Equal(t, "16px sans-serif", cssFont("", 0, 16))
 	require.Equal(t, "bold 16px Inter", cssFont("Inter", gpu.FontBold, 16))
 	require.Equal(t, "italic bold 12.5px Inter, sans-serif",
@@ -17,7 +17,7 @@ func TestCSSFont(t *testing.T) {
 	require.Equal(t, "16px Inter", cssFont("Inter", 8, 16), "unknown flags are ignored")
 }
 
-func TestFontBoxFallbacks(t *testing.T) {
+func TestFontBox(t *testing.T) {
 	up, down := fontBox(10, 3, 20)
 	require.Equal(t, float32(10), up)
 	require.Equal(t, float32(3), down)

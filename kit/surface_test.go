@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHeadlessSurface(t *testing.T) {
+func TestNewHeadlessSurface(t *testing.T) {
 	s := NewHeadlessSurface(10, 20)
 	w, h := s.Size()
 	require.Equal(t, 10, w)

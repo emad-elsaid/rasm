@@ -42,7 +42,7 @@ func drawRig(w, h int) {
 	testRD.ClipReset(w, h)
 }
 
-func TestTreeMeasureAndMetrics(t *testing.T) {
+func TestTreeIndent(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	tr := New(nil, Opt{})
@@ -89,7 +89,7 @@ func boolToFloat(v bool) float64 {
 	return 0
 }
 
-func TestTreeFlattenExpandCollapse(t *testing.T) {
+func TestTreeFlatten(t *testing.T) {
 	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
 	root := Item("Scene", TreeItemOpts{})
 	cam := Item("Camera", TreeItemOpts{})
@@ -135,25 +135,42 @@ func TestTreeFlattenExpandCollapse(t *testing.T) {
 	require.Equal(t, root, TreeSelected(tr))
 }
 
-func TestTreeSetRootsReplacedItemsStayReusable(t *testing.T) {
-	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
-	a := Item("A", TreeItemOpts{})
-	kid := Item("Kid", TreeItemOpts{})
-	a.Add(kid)
-	b := Item("B", TreeItemOpts{})
+func TestTreeSetRoots(t *testing.T) {
+	t.Run("TreeSetRootsReplacedItemsStayReusable", func(t *testing.T) {
+		ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+		a := Item("A", TreeItemOpts{})
+		kid := Item("Kid", TreeItemOpts{})
+		a.Add(kid)
+		b := Item("B", TreeItemOpts{})
 
-	TreeSetRoots(tr, []*TreeItem{a})
-	TreeSetRoots(tr, []*TreeItem{b})
-	TreeSetRoots(tr, []*TreeItem{a}) // the caller's item survives the swap
-	require.Equal(t, "A", a.Label())
-	require.Equal(t, 1, a.ChildCount())
-	require.Equal(t, a, kid.Parent())
-	ctx.Layout()
-	require.Equal(t, 2, TreeRowCount(tr))
-	require.Equal(t, a, TreeRow(tr, 0))
+		TreeSetRoots(tr, []*TreeItem{a})
+		TreeSetRoots(tr, []*TreeItem{b})
+		TreeSetRoots(tr, []*TreeItem{a}) // the caller's item survives the swap
+		require.Equal(t, "A", a.Label())
+		require.Equal(t, 1, a.ChildCount())
+		require.Equal(t, a, kid.Parent())
+		ctx.Layout()
+		require.Equal(t, 2, TreeRowCount(tr))
+		require.Equal(t, a, TreeRow(tr, 0))
+	})
+
+	t.Run("TreeStripes", func(t *testing.T) {
+		tr := New(nil, Opt{})
+		TreeSetRoots(tr, []*TreeItem{Item("Scene", TreeItemOpts{}), Item("Cube", TreeItemOpts{})})
+		ctx := kit.NewContext(tr)
+		t.Cleanup(ctx.Free)
+		require.True(t, ctx.SetTheme("dark"))
+		ctx.SetScale(1)
+		r := gpu.NewRaster(200, 120)
+		ctx.Render(r, 200, 120, true)
+
+		for i, want := range []uint32{40, 43, 40, 43} {
+			require.Equal(t, want, pixel(r, 150, tr.RowY(i)+10)&255)
+		}
+	})
 }
 
-func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
+func TestTree_ContextItems(t *testing.T) {
 	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
 	root := Item("Root", TreeItemOpts{})
 	kid := Item("Kid", TreeItemOpts{})
@@ -197,7 +214,7 @@ func TestTreeExpandCollapseEventsAndContext(t *testing.T) {
 	require.True(t, root.Expanded)
 }
 
-func TestTreeKeyboardNavigationAndRename(t *testing.T) {
+func TestTree_Key(t *testing.T) {
 	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
 	root := Item("Root", TreeItemOpts{})
 	a := Item("A", TreeItemOpts{})
@@ -234,53 +251,123 @@ func TestTreeKeyboardNavigationAndRename(t *testing.T) {
 	require.Equal(t, "Renamed", model{tr}.Text(1))
 }
 
-func TestTreeHeadersColumnsAndToggles(t *testing.T) {
-	ctx, tr := listRig(t, New(nil, Opt{}), nil, 240, 200)
-	root := Item("Object", TreeItemOpts{Icon: "OBJECT_DATA"})
-	kid := Item("Child", TreeItemOpts{})
-	root.Add(kid)
-	root.SetValues([]string{"Mesh", "Cube"})
-	TreeSetRoots(tr, []*TreeItem{root})
-	TreeSelect(tr, root)
-	tr.SetHeaders([]string{"Name", "Type", "Data"})
-	tr.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
-	require.Equal(t, 1, tr.data.ncolumns)
-	ctx.Layout()
+func TestTreeItem_Toggle(t *testing.T) {
+	t.Run("TreeHeadersColumnsAndToggles", func(t *testing.T) {
+		ctx, tr := listRig(t, New(nil, Opt{}), nil, 240, 200)
+		root := Item("Object", TreeItemOpts{Icon: "OBJECT_DATA"})
+		kid := Item("Child", TreeItemOpts{})
+		root.Add(kid)
+		root.SetValues([]string{"Mesh", "Cube"})
+		TreeSetRoots(tr, []*TreeItem{root})
+		TreeSelect(tr, root)
+		tr.SetHeaders([]string{"Name", "Type", "Data"})
+		tr.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
+		require.Equal(t, 1, tr.data.ncolumns)
+		ctx.Layout()
 
-	// the row label starts past the indent; a values column follows
-	rect := TreeRowRect(tr, 0)
-	require.Equal(t, tr.X+rowview.Pad(), rect.Xmin)
-	require.Equal(t, tr.RowY(0), rect.Ymin)
-	require.Equal(t, tr.RowHeight(), rect.H())
-	require.Equal(t, kit.Unit(), tr.HeaderHeight())
-	require.Equal(t, tr.RowY(0), tr.Y+tr.Top())
+		// the row label starts past the indent; a values column follows
+		rect := TreeRowRect(tr, 0)
+		require.Equal(t, tr.X+rowview.Pad(), rect.Xmin)
+		require.Equal(t, tr.RowY(0), rect.Ymin)
+		require.Equal(t, tr.RowHeight(), rect.H())
+		require.Equal(t, kit.Unit(), tr.HeaderHeight())
+		require.Equal(t, tr.RowY(0), tr.Y+tr.Top())
 
-	// the toggle column appears at the right edge and a click flips it
-	require.False(t, root.Toggle(0))
-	var toggles []struct{ a, b float64 }
-	tr.On = func(e kit.Event) {
-		if t, ok := e.(kit.ToggleEvent); ok {
-			toggles = append(toggles, struct{ a, b float64 }{float64(t.Column), boolToFloat(t.On)})
+		// the toggle column appears at the right edge and a click flips it
+		require.False(t, root.Toggle(0))
+		var toggles []struct{ a, b float64 }
+		tr.On = func(e kit.Event) {
+			if t, ok := e.(kit.ToggleEvent); ok {
+				toggles = append(toggles, struct{ a, b float64 }{float64(t.Column), boolToFloat(t.On)})
+			}
 		}
-	}
-	cx := treeColX(tr, 0)
-	y := tr.RowY(0) + tr.RowHeight()/2
-	tr.Press(&kit.InputEvent{X: cx + kit.Unit()/2, Y: y})
-	require.True(t, root.Toggle(0))
-	require.Equal(t, 1, len(toggles))
-	require.InDelta(t, 0, toggles[0].a, 0)
-	require.InDelta(t, 1, toggles[0].b, 0)
+		cx := treeColX(tr, 0)
+		y := tr.RowY(0) + tr.RowHeight()/2
+		tr.Press(&kit.InputEvent{X: cx + kit.Unit()/2, Y: y})
+		require.True(t, root.Toggle(0))
+		require.Equal(t, 1, len(toggles))
+		require.InDelta(t, 0, toggles[0].a, 0)
+		require.InDelta(t, 1, toggles[0].b, 0)
 
-	// dragging down the column applies the same value to the row below
-	require.Equal(t, 1, tr.data.toggleCol)
-	lower := tr.RowY(1) + tr.RowHeight()/2
-	tr.Drag(&kit.InputEvent{X: cx + kit.Unit()/2, Y: lower})
-	require.True(t, kid.Toggle(0))
-	tr.Release(&kit.InputEvent{})
-	require.Equal(t, 0, tr.data.toggleCol)
+		// dragging down the column applies the same value to the row below
+		require.Equal(t, 1, tr.data.toggleCol)
+		lower := tr.RowY(1) + tr.RowHeight()/2
+		tr.Drag(&kit.InputEvent{X: cx + kit.Unit()/2, Y: lower})
+		require.True(t, kid.Toggle(0))
+		tr.Release(&kit.InputEvent{})
+		require.Equal(t, 0, tr.data.toggleCol)
+	})
+
+	t.Run("TreeToggleSurvivesColumnBinding", func(t *testing.T) {
+		child := Item("child", TreeItemOpts{Toggles: map[string]bool{"lock": true}})
+		child.SetToggle(0, true)
+		child.SetToggle(1, false)
+		root := Item("root", TreeItemOpts{Expanded: new(false)}, child)
+		tree := New([]*TreeItem{root}, Opt{Columns: []string{"hide", "lock"}})
+		require.True(t, child.Toggle(0))
+		require.False(t, child.Toggle(1))
+		require.True(t, child.Toggles["hide"])
+		require.False(t, child.Toggles["lock"])
+
+		child.SetToggle(0, false)
+		child.Toggles["lock"] = true
+		require.False(t, child.Toggles["hide"])
+		require.True(t, child.Toggle(1))
+		SetTreeViewRoots(tree, []*TreeItem{root})
+		require.False(t, child.Toggle(0))
+		require.True(t, child.Toggle(1))
+
+		TreeSetRoots(tree, nil)
+		other := New(nil, Opt{Columns: []string{"lock", "hide"}})
+		TreeSetRoots(other, []*TreeItem{root})
+		require.True(t, child.Toggle(0))
+		require.False(t, child.Toggle(1))
+	})
+
+	t.Run("TreeToggleMirrorsWithoutCallbacks", func(t *testing.T) {
+		row := Item("x", TreeItemOpts{})
+		col := "unset"
+		tree := New([]*TreeItem{row}, Opt{
+			Columns: []string{"hide", "lock"},
+			OnToggle: func(_ *TreeItem, c string, _ bool) {
+				col = c
+			},
+		})
+		ctx := coretest.Bind(column.New(column.Opt{}, tree))
+		ctx.Configure(300, 200)
+		ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+
+		ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
+		require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
+		SetTreeViewRoots(tree, []*TreeItem{row})
+		require.True(t, row.Toggle(0), "the live toggle survives the setter")
+
+		// expand/collapse (a = -1) is not a toggle column
+		ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, -1, 1))
+		require.Equal(t, "", col, "expand reports an empty column")
+		require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
+	})
+
+	t.Run("TreeToggleOwnsColumns", func(t *testing.T) {
+		row := Item("x", TreeItemOpts{})
+		columns := []string{"hide", "lock"}
+		var col string
+		tree := New([]*TreeItem{row}, Opt{
+			Columns:  columns,
+			OnToggle: func(_ *TreeItem, c string, _ bool) { col = c },
+		})
+		ctx := coretest.Bind(column.New(column.Opt{}, tree))
+		ctx.Configure(300, 200)
+		ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+
+		columns[0] = "lock"
+		ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
+		require.Equal(t, "hide", col)
+		require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
+	})
 }
 
-func TestTreeRowIconCallback(t *testing.T) {
+func TestTreeSetRowIcon(t *testing.T) {
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -324,22 +411,12 @@ func TestTreeRowIconCallback(t *testing.T) {
 	require.Empty(t, marks)
 }
 
-func TestTreeStripes(t *testing.T) {
-	tr := New(nil, Opt{})
-	TreeSetRoots(tr, []*TreeItem{Item("Scene", TreeItemOpts{}), Item("Cube", TreeItemOpts{})})
-	ctx := kit.NewContext(tr)
-	t.Cleanup(ctx.Free)
-	require.True(t, ctx.SetTheme("dark"))
-	ctx.SetScale(1)
-	r := gpu.NewRaster(200, 120)
-	ctx.Render(r, 200, 120, true)
-
-	for i, want := range []uint32{40, 43, 40, 43} {
-		require.Equal(t, want, pixel(r, 150, tr.RowY(i)+10)&255)
-	}
+func TestTree_Guides(t *testing.T) {
+	t.Run("TreeDrawTriangleAndGuides", testTreeDrawTriangleAndGuides)
+	t.Run("TreeCollapseHidesGuides", testTreeCollapseHidesGuides)
 }
 
-func TestTreeDrawTriangleAndGuides(t *testing.T) {
+func testTreeDrawTriangleAndGuides(t *testing.T) {
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -386,7 +463,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	require.Greater(t, guide, 0, "the guide line draws in the child row")
 }
 
-func TestTreeCollapseHidesGuides(t *testing.T) {
+func testTreeCollapseHidesGuides(t *testing.T) {
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -417,7 +494,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	require.Greater(t, bright, 3)
 }
 
-func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
+func TestTree_IconsChanged(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	tr := New(nil, Opt{})
@@ -430,14 +507,39 @@ func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {
 	require.Equal(t, kit.IconsLookup("B"), tr.data.columns[2])
 }
 
-func TestOwnedTreeProperties(t *testing.T) {
-	tree := New(nil, Opt{})
-	require.Equal(t, -1, tree.RenameRow)
-	tree.SetSelMode(3)
-	require.Equal(t, 3, tree.SelectionMode())
+func TestSetTreeViewRoots(t *testing.T) {
+	t.Run("OwnedTreeProperties", func(t *testing.T) {
+		tree := New(nil, Opt{})
+		require.Equal(t, -1, tree.RenameRow)
+		tree.SetSelMode(3)
+		require.Equal(t, 3, tree.SelectionMode())
+	})
+
+	t.Run("ViewSetters", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		ctx := coretest.Bind(root)
+
+		tree := New([]*TreeItem{Item("a", TreeItemOpts{})}, Opt{Columns: []string{"hide"}})
+		root.Add(tree)
+		row := Item("b", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+		SetTreeViewRoots(tree, []*TreeItem{row})
+		require.Equal(t, 1, TreeRowCount(tree))
+		require.Equal(t, "b", TreeRowAt(tree, 0).Label())
+		require.True(t, row.Toggle(0), "columns survive without callbacks")
+
+		_ = ctx
+	})
+
+	t.Run("OnKeepsTreeState", func(t *testing.T) {
+		row := Item("x", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
+		tree := New([]*TreeItem{row}, Opt{Columns: []string{"hide"}})
+		kit.On(tree, kit.Handlers{Click: func() {}})
+		SetTreeViewRoots(tree, []*TreeItem{row})
+		require.True(t, row.Toggle(0), "columns survive On")
+	})
 }
 
-func TestTreeItemAddReparents(t *testing.T) {
+func TestTreeItem_Add(t *testing.T) {
 	t.Run("nil is rejected", func(t *testing.T) {
 		a := Item("A", TreeItemOpts{})
 		require.NotPanics(t, func() { a.Add(nil) })
@@ -490,7 +592,7 @@ func treeFixture(t *testing.T) (*kit.Context, *column.Column, *TreeItem, *TreeIt
 	return ctx, root, top, child
 }
 
-func TestTreeViewMappingAndCallbacks(t *testing.T) {
+func TestSelectedTreeItem(t *testing.T) {
 	ctx, root, top, child := treeFixture(t)
 	var changed *TreeItem
 	toggledName := ""
@@ -547,39 +649,13 @@ func TestTreeViewMappingAndCallbacks(t *testing.T) {
 	require.True(t, ok)
 }
 
-func TestTreeToggleSurvivesColumnBinding(t *testing.T) {
-	child := Item("child", TreeItemOpts{Toggles: map[string]bool{"lock": true}})
-	child.SetToggle(0, true)
-	child.SetToggle(1, false)
-	root := Item("root", TreeItemOpts{Expanded: new(false)}, child)
-	tree := New([]*TreeItem{root}, Opt{Columns: []string{"hide", "lock"}})
-	require.True(t, child.Toggle(0))
-	require.False(t, child.Toggle(1))
-	require.True(t, child.Toggles["hide"])
-	require.False(t, child.Toggles["lock"])
-
-	child.SetToggle(0, false)
-	child.Toggles["lock"] = true
-	require.False(t, child.Toggles["hide"])
-	require.True(t, child.Toggle(1))
-	SetTreeViewRoots(tree, []*TreeItem{root})
-	require.False(t, child.Toggle(0))
-	require.True(t, child.Toggle(1))
-
-	TreeSetRoots(tree, nil)
-	other := New(nil, Opt{Columns: []string{"lock", "hide"}})
-	TreeSetRoots(other, []*TreeItem{root})
-	require.True(t, child.Toggle(0))
-	require.False(t, child.Toggle(1))
-}
-
-func TestColNameNegative(t *testing.T) {
+func TestColName(t *testing.T) {
 	require.Equal(t, "", colName([]string{"hide"}, -1), "expand is not a toggle column")
 	require.Equal(t, "hide", colName([]string{"hide"}, 0))
 	require.Equal(t, "3", colName([]string{"hide"}, 3))
 }
 
-func TestTreeTogglePreservesExternalReference(t *testing.T) {
+func TestTreeItem_Ref(t *testing.T) {
 	item := Item("child", TreeItemOpts{})
 	payload := []string{"external"}
 	item.SetRef(payload)
@@ -602,31 +678,7 @@ func TestTreeTogglePreservesExternalReference(t *testing.T) {
 	require.Equal(t, payload, item.Ref())
 }
 
-func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
-	row := Item("x", TreeItemOpts{})
-	col := "unset"
-	tree := New([]*TreeItem{row}, Opt{
-		Columns: []string{"hide", "lock"},
-		OnToggle: func(_ *TreeItem, c string, _ bool) {
-			col = c
-		},
-	})
-	ctx := coretest.Bind(column.New(column.Opt{}, tree))
-	ctx.Configure(300, 200)
-	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
-
-	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
-	require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
-	SetTreeViewRoots(tree, []*TreeItem{row})
-	require.True(t, row.Toggle(0), "the live toggle survives the setter")
-
-	// expand/collapse (a = -1) is not a toggle column
-	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, -1, 1))
-	require.Equal(t, "", col, "expand reports an empty column")
-	require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
-}
-
-func TestSelectTreeItemNilClears(t *testing.T) {
+func TestSelectTreeItem(t *testing.T) {
 	row := Item("x", TreeItemOpts{})
 	tree := New([]*TreeItem{row}, Opt{})
 	coretest.Bind(column.New(column.Opt{}, tree))
@@ -634,47 +686,6 @@ func TestSelectTreeItemNilClears(t *testing.T) {
 	require.Same(t, row, TreeSelected(tree))
 	require.Equal(t, -1, SelectTreeItem(tree, nil))
 	require.Nil(t, TreeSelected(tree))
-}
-
-func TestViewSetters(t *testing.T) {
-	root := column.New(column.Opt{})
-	ctx := coretest.Bind(root)
-
-	tree := New([]*TreeItem{Item("a", TreeItemOpts{})}, Opt{Columns: []string{"hide"}})
-	root.Add(tree)
-	row := Item("b", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
-	SetTreeViewRoots(tree, []*TreeItem{row})
-	require.Equal(t, 1, TreeRowCount(tree))
-	require.Equal(t, "b", TreeRowAt(tree, 0).Label())
-	require.True(t, row.Toggle(0), "columns survive without callbacks")
-
-	_ = ctx
-}
-
-func TestOnKeepsTreeState(t *testing.T) {
-	row := Item("x", TreeItemOpts{Toggles: map[string]bool{"hide": true}})
-	tree := New([]*TreeItem{row}, Opt{Columns: []string{"hide"}})
-	kit.On(tree, kit.Handlers{Click: func() {}})
-	SetTreeViewRoots(tree, []*TreeItem{row})
-	require.True(t, row.Toggle(0), "columns survive On")
-}
-
-func TestTreeToggleOwnsColumns(t *testing.T) {
-	row := Item("x", TreeItemOpts{})
-	columns := []string{"hide", "lock"}
-	var col string
-	tree := New([]*TreeItem{row}, Opt{
-		Columns:  columns,
-		OnToggle: func(_ *TreeItem, c string, _ bool) { col = c },
-	})
-	ctx := coretest.Bind(column.New(column.Opt{}, tree))
-	ctx.Configure(300, 200)
-	ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
-
-	columns[0] = "lock"
-	ctx.Deliver(tree, kit.NewEvent(tree, kit.EvToggle, row, 0, 1))
-	require.Equal(t, "hide", col)
-	require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
 }
 
 func init() {
@@ -718,7 +729,7 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
 	return kit.A11yNode{}
 }
 
-func TestA11yTreeItems(t *testing.T) {
+func TestItem(t *testing.T) {
 	ctx, root := a11yRig()
 	tree := New(nil, Opt{})
 	tree.X, tree.Y, tree.W = 20, 140, 150

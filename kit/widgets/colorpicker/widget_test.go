@@ -58,38 +58,66 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) kit.Rect {
 	return kit.R(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
-func TestPickerConstructionAndParts(t *testing.T) {
-	sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
-	sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
-	p := colorpicker.New(sw)
-	require.Equal(t, "picker", p.Type())
-	require.Len(t, p.Kids, 9)
+func TestNew(t *testing.T) {
+	t.Run("PickerConstructionAndParts", func(t *testing.T) {
+		sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
+		p := colorpicker.New(sw)
+		require.Equal(t, "picker", p.Type())
+		require.Len(t, p.Kids, 9)
 
-	require.Same(t, sw, p.TestSource())
-	require.NotNil(t, p.Circle)
-	require.NotNil(t, p.ValueStrip)
-	require.Nil(t, p.Square)
-	require.Nil(t, p.HueStrip)
-	require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.Tabs.Items)
-	require.InDelta(t, 1, p.Tabs.Value, 0) // HSV
-	require.Equal(t, "Hex", p.Hex.Label)
-	require.NotZero(t, p.Dropper.Icon)
-	require.Equal(t, "Sample a color from the window", p.Dropper.Desc)
+		require.Same(t, sw, p.TestSource())
+		require.NotNil(t, p.Circle)
+		require.NotNil(t, p.ValueStrip)
+		require.Nil(t, p.Square)
+		require.Nil(t, p.HueStrip)
+		require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.Tabs.Items)
+		require.InDelta(t, 1, p.Tabs.Value, 0) // HSV
+		require.Equal(t, "Hex", p.Hex.Label)
+		require.NotZero(t, p.Dropper.Icon)
+		require.Equal(t, "Sample a color from the window", p.Dropper.Desc)
 
-	for i := range 3 {
-		require.InDelta(t, 0.01, p.Sliders[i].Step, 0)
-	}
-	require.Equal(t, "A", p.AlphaSlider.Label)
+		for i := range 3 {
+			require.InDelta(t, 0.01, p.Sliders[i].Step, 0)
+		}
+		require.Equal(t, "A", p.AlphaSlider.Label)
 
-	parts := []kit.Widget{
-		p.Circle, p.ValueStrip, p.Tabs, p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider, p.Hex, p.Dropper,
-	}
-	for i, part := range parts {
-		require.Same(t, part.BaseWidget(), p.Kids[i])
-	}
+		parts := []kit.Widget{
+			p.Circle, p.ValueStrip, p.Tabs, p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider, p.Hex, p.Dropper,
+		}
+		for i, part := range parts {
+			require.Same(t, part.BaseWidget(), p.Kids[i])
+		}
+	})
+
+	t.Run("PickerPopupOpenClose", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		picker := openPicker(t, ctx, sw)
+		require.Equal(t, "picker", picker.Type())
+		require.NotNil(t, picker.Circle)
+		require.NotNil(t, picker.AlphaSlider)
+
+		// an outside click closes it
+		ctx.Press(2, 2, 0)
+		ctx.Release(2, 2, 0)
+		require.Zero(t, ctx.PopupCount())
+
+		// Escape closes it too
+		picker = openPicker(t, ctx, sw)
+		ctx.Key("", "Escape", 0)
+		require.Zero(t, ctx.PopupCount())
+		_ = picker
+
+		// the swatch's own press toggles (the owns-popup branch)
+		picker = openPicker(t, ctx, sw)
+		require.Equal(t, 1, len(ctx.Popups))
+		sw.Press(&kit.InputEvent{})
+		require.Zero(t, ctx.PopupCount())
+		_ = picker
+	})
 }
 
-func TestPickerResetRestoresRGB(t *testing.T) {
+func TestColorPicker_SetRGB(t *testing.T) {
 	sw := swatch.New("", kit.Color{1, 0, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	p.Tabs.Reset()
@@ -97,7 +125,7 @@ func TestPickerResetRestoresRGB(t *testing.T) {
 	require.Equal(t, float64(1), p.Sliders[0].Value)
 }
 
-func TestPickerLayoutFlags(t *testing.T) {
+func TestColorPicker_Arrange(t *testing.T) {
 	sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	require.True(t, sw.Alpha)
@@ -126,173 +154,219 @@ func TestPickerLayoutFlags(t *testing.T) {
 	require.Nil(t, sp.ValueStrip)
 }
 
-func TestPickerSetColorMapping(t *testing.T) {
-	sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
-	sw.Color = [4]float32{1, 0, 0, 1}
-	p := colorpicker.New(sw)
+func TestColorPicker_SetHSV(t *testing.T) {
+	t.Run("PickerSetColorMapping", func(t *testing.T) {
+		sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw.Color = [4]float32{1, 0, 0, 1}
+		p := colorpicker.New(sw)
 
-	p.SetHSV(1.0/3, 1, 1)
-	require.InDelta(t, 1.0/3, p.HSV()[0], 1e-6)
-	require.InDelta(t, 0, sw.Color[0], 1e-5)
-	require.InDelta(t, 1, sw.Color[1], 1e-5)
-	require.InDelta(t, 0, sw.Color[2], 1e-5)
-	require.InDelta(t, 1, sw.Color[3], 1e-5)
+		p.SetHSV(1.0/3, 1, 1)
+		require.InDelta(t, 1.0/3, p.HSV()[0], 1e-6)
+		require.InDelta(t, 0, sw.Color[0], 1e-5)
+		require.InDelta(t, 1, sw.Color[1], 1e-5)
+		require.InDelta(t, 0, sw.Color[2], 1e-5)
+		require.InDelta(t, 1, sw.Color[3], 1e-5)
 
-	// s and v clamp, the hue wraps only when drawing
-	p.SetHSV(0.25, 5, -2)
-	require.InDelta(t, 0.25, p.HSV()[0], 1e-6)
-	require.InDelta(t, 1, p.HSV()[1], 1e-6)
-	require.InDelta(t, 0, p.HSV()[2], 1e-6)
+		// s and v clamp, the hue wraps only when drawing
+		p.SetHSV(0.25, 5, -2)
+		require.InDelta(t, 0.25, p.HSV()[0], 1e-6)
+		require.InDelta(t, 1, p.HSV()[1], 1e-6)
+		require.InDelta(t, 0, p.HSV()[2], 1e-6)
 
-	// a gray keeps the hue
-	p.SetHSV(0.42, 0.8, 1)
-	p.TestSetRGB([3]float32{0.5, 0.5, 0.5})
-	require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
-	require.InDelta(t, 0, p.HSV()[1], 1e-5)
+		// a gray keeps the hue
+		p.SetHSV(0.42, 0.8, 1)
+		p.TestSetRGB([3]float32{0.5, 0.5, 0.5})
+		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
+		require.InDelta(t, 0, p.HSV()[1], 1e-5)
 
-	// black keeps the saturation
-	p.SetHSV(0.42, 0.7, 1)
-	p.TestSetRGB([3]float32{0, 0, 0})
-	require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
-	require.InDelta(t, 0.7, p.HSV()[1], 1e-5)
-	require.InDelta(t, 0, p.HSV()[2], 1e-5)
+		// black keeps the saturation
+		p.SetHSV(0.42, 0.7, 1)
+		p.TestSetRGB([3]float32{0, 0, 0})
+		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
+		require.InDelta(t, 0.7, p.HSV()[1], 1e-5)
+		require.InDelta(t, 0, p.HSV()[2], 1e-5)
 
-	// alpha follows the alpha slider
-	p.TestSetRGB([3]float32{0.2, 0.4, 0.8})
-	rgb := swatchRGB(sw)
-	p.AlphaSlider.SetValue(0.25)
-	require.InDelta(t, 0.25, p.AlphaSlider.Value, 1e-6)
-	require.InDelta(t, 0.25, sw.Color[3], 1e-6)
-	require.Equal(t, rgb, swatchRGB(sw))
+		// alpha follows the alpha slider
+		p.TestSetRGB([3]float32{0.2, 0.4, 0.8})
+		rgb := swatchRGB(sw)
+		p.AlphaSlider.SetValue(0.25)
+		require.InDelta(t, 0.25, p.AlphaSlider.Value, 1e-6)
+		require.InDelta(t, 0.25, sw.Color[3], 1e-6)
+		require.Equal(t, rgb, swatchRGB(sw))
+	})
+
+	t.Run("PickerSquareAndHueStripPixels", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		sw.SetSquare(true)
+		p := openPicker(t, ctx, sw)
+		require.NotNil(t, p.Square)
+		p.SetHSV(1.0/3, 0.5, 0.5)
+
+		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
+		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+
+		a := p.Square
+		tl := pixel(r, a.X+2, a.Y+2)
+		require.True(t, pixNear(tl, [4]uint8{255, 255, 255}, 12), "SV top-left white, got %08x", tl)
+		tr := pixel(r, a.X+a.W-4, a.Y+3)
+		require.True(t, pixNear(tr, [4]uint8{0, 255, 0}, 10), "SV top-right hue, got %08x", tr)
+		br := pixel(r, a.X+a.W-4, a.Y+a.H-4)
+		require.True(t, pixNear(br, [4]uint8{0, 0, 0}, 8), "SV bottom-right black, got %08x", br)
+		bl := pixel(r, a.X+3, a.Y+a.H-4)
+		require.True(t, pixNear(bl, [4]uint8{0, 0, 0}, 8), "SV bottom-left black, got %08x", bl)
+
+		// hue strip at 5/6 is magenta; the cursor sits at 1/3 (green)
+		hs := p.HueStrip
+		magenta := pixel(r, hs.X+hs.W*5/6, hs.Y+hs.H/2)
+		require.True(t, pixNear(magenta, [4]uint8{255, 0, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
+	})
 }
 
-func TestPickerHexField(t *testing.T) {
-	sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
-	sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
-	p := colorpicker.New(sw)
+func TestColorPicker_HexChanged(t *testing.T) {
+	t.Run("PickerHexField", func(t *testing.T) {
+		sw := swatch.New("", kit.Color{1, 1, 1, 1}, swatch.Opt{})
+		sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
+		p := colorpicker.New(sw)
 
-	require.Equal(t, "#1A334D", p.Hex.Text) // bk_iround(v*255)
+		require.Equal(t, "#1A334D", p.Hex.Text) // bk_iround(v*255)
 
-	// a valid hex sets the color; the alpha stays the picker's
-	p.Hex.Text = "#00ff00"
-	p.Hex.OnChange()
-	require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
-	require.InDelta(t, 0.6, sw.Color[3], 1e-6)
-	require.InDelta(t, 1.0/3, p.HSV()[0], 1e-5)
+		// a valid hex sets the color; the alpha stays the picker's
+		p.Hex.Text = "#00ff00"
+		p.Hex.OnChange()
+		require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
+		require.InDelta(t, 0.6, sw.Color[3], 1e-6)
+		require.InDelta(t, 1.0/3, p.HSV()[0], 1e-5)
 
-	// an invalid one snaps the text back to the current color
-	p.Hex.Text = "#nope"
-	p.Hex.OnChange()
-	require.Equal(t, "#00FF00", p.Hex.Text)
-	require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
+		// an invalid one snaps the text back to the current color
+		p.Hex.Text = "#nope"
+		p.Hex.OnChange()
+		require.Equal(t, "#00FF00", p.Hex.Text)
+		require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
 
-	// ParseHex takes "#rrggbbaa" over its alpha argument
-	c, ok := kit.ParseHex("#11223344", 0.5)
-	require.True(t, ok)
-	require.InDelta(t, 0x11/255.0, c[0], 1e-6)
-	require.InDelta(t, 0x22/255.0, c[1], 1e-6)
-	require.InDelta(t, 0x33/255.0, c[2], 1e-6)
-	require.InDelta(t, 0x44/255.0, c[3], 1e-6)
-	_, ok = kit.ParseHex("#12345", 0)
-	require.False(t, ok)
+		// ParseHex takes "#rrggbbaa" over its alpha argument
+		c, ok := kit.ParseHex("#11223344", 0.5)
+		require.True(t, ok)
+		require.InDelta(t, 0x11/255.0, c[0], 1e-6)
+		require.InDelta(t, 0x22/255.0, c[1], 1e-6)
+		require.InDelta(t, 0x33/255.0, c[2], 1e-6)
+		require.InDelta(t, 0x44/255.0, c[3], 1e-6)
+		_, ok = kit.ParseHex("#12345", 0)
+		require.False(t, ok)
+	})
+
+	t.Run("PickerHexEditByKeys", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		p := openPicker(t, ctx, sw)
+
+		p.Hex.Activate() // select all, as a click would afterwards
+		require.Same(t, &p.Hex.Base, ctx.Focus)
+
+		for _, ch := range "#0000ff" {
+			ctx.Key(string(ch), string(ch), 0)
+		}
+		ctx.Key("", "Return", 0)
+		require.Nil(t, ctx.Focus)
+		require.InDelta(t, 0, sw.Color[0], 1e-6)
+		require.InDelta(t, 0, sw.Color[1], 1e-6)
+		require.InDelta(t, 1, sw.Color[2], 1e-6)
+		require.Equal(t, "#0000FF", p.Hex.Text)
+	})
 }
 
-func TestPickerHexEditByKeys(t *testing.T) {
-	ctx, sw := colorRig(t)
-	p := openPicker(t, ctx, sw)
+func TestColorPicker_HSV(t *testing.T) {
+	t.Run("PickerTabsAndSliderDrag", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		p := openPicker(t, ctx, sw)
 
-	p.Hex.Activate() // select all, as a click would afterwards
-	require.Same(t, &p.Hex.Base, ctx.Focus)
+		// default HSV tabs read H/S/V
+		require.Equal(t, []string{"H", "S", "V"},
+			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
 
-	for _, ch := range "#0000ff" {
-		ctx.Key(string(ch), string(ch), 0)
-	}
-	ctx.Key("", "Return", 0)
-	require.Nil(t, ctx.Focus)
-	require.InDelta(t, 0, sw.Color[0], 1e-6)
-	require.InDelta(t, 0, sw.Color[1], 1e-6)
-	require.InDelta(t, 1, sw.Color[2], 1e-6)
-	require.Equal(t, "#0000FF", p.Hex.Text)
+		// click the RGB tab (the first segment)
+		rgbSeg := enumSegmentOf(t, p.Tabs, 0)
+		ctx.Press(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
+		ctx.Release(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
+		require.InDelta(t, 0, p.Tabs.Value, 0)
+		require.Equal(t, []string{"R", "G", "B"},
+			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+		require.InDelta(t, 1, p.Sliders[0].Value, 1e-6) // red
+		require.InDelta(t, 0, p.Sliders[1].Value, 1e-6)
+
+		// drag G past the right edge: clamped to 1, the swatch turns yellow
+		g := p.Sliders[1]
+		y := g.Y + g.H/2
+		ctx.Press(g.X+5, y, 0)
+		ctx.Motion(g.X+g.W+30, y, 0)
+		ctx.Release(g.X+g.W+30, y, 0)
+		require.InDelta(t, 1, g.Value, 1e-6)
+		require.InDelta(t, 1, sw.Color[0], 1e-5)
+		require.InDelta(t, 1, sw.Color[1], 1e-5)
+		require.InDelta(t, 0, sw.Color[2], 1e-5)
+
+		// the HSV tab brings back the HSV labels and values
+		hsvSeg := enumSegmentOf(t, p.Tabs, 1)
+		ctx.Press(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
+		ctx.Release(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
+		require.InDelta(t, 1, p.Tabs.Value, 0)
+		require.Equal(t, []string{"H", "S", "V"},
+			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+		require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-6) // yellow hue 1/6
+		require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
+
+		// HSL tab: the labels switch too, and the values round trip
+		hslSeg := enumSegmentOf(t, p.Tabs, 2)
+		ctx.Press(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
+		ctx.Release(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
+		require.InDelta(t, 2, p.Tabs.Value, 0)
+		require.Equal(t, []string{"H", "S", "L"},
+			[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
+		require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-5) // yellow hue 1/6 in HSL
+		require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
+		require.InDelta(t, 0.5, p.Sliders[2].Value, 1e-6)
+	})
+
+	t.Run("PickerCircleStripAndSliderPixels", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		p := openPicker(t, ctx, sw)
+		// red at value 1/2, saturation 1: the wheel's center must stay white
+		p.SetHSV(0, 1, 0.5)
+
+		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
+		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+
+		area := p.Circle
+		cx, cy, rad := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
+		center := pixel(r, int(cx), int(cy))
+		require.True(t, pixNear(center, [4]uint8{128, 128, 128}, 5),
+			"wheel center is unsaturated at value 1/2, got %08x", center)
+
+		// right of the wheel: hue 3/4 (blue-violet)
+		right := pixel(r, int(cx+rad-8), int(cy))
+		require.True(t, right>>16&0xff < right&0xff, "right side is blue, got %08x", right)
+		require.True(t, right>>8&0xff < 80, "right side has little green, got %08x", right)
+
+		// value strip: top at full value, bottom black
+		strip := p.ValueStrip
+		top := pixel(r, strip.X+3, strip.Y+3)
+		require.True(t, pixNear(top, [4]uint8{255, 0, 0}, 8), "strip top is red, got %08x", top)
+		bot := pixel(r, strip.X+3, strip.Y+strip.H-4)
+		require.True(t, pixNear(bot, [4]uint8{0, 0, 0}, 8), "strip bottom is black, got %08x", bot)
+
+		// HSV sliders: H=0, S=1, V=1/2, so S's track fills and H's does not
+		hpx := pixel(r, p.Sliders[0].X+p.Sliders[0].W-4, p.Sliders[0].Y+p.Sliders[0].H/2)
+		spx := pixel(r, p.Sliders[1].X+p.Sliders[1].W-4, p.Sliders[1].Y+p.Sliders[1].H/2)
+		require.NotEqual(t, hpx, spx, "S at 1 fills the slider, H at 0 does not")
+		require.NotZero(t, hpx)
+		require.NotZero(t, spx)
+
+		// the alpha slider is visible and draws a track
+		require.True(t, p.AlphaSlider.Visible())
+		apx := pixel(r, p.AlphaSlider.X+4, p.AlphaSlider.Y+p.AlphaSlider.H/2)
+		require.NotZero(t, apx)
+	})
 }
 
-func TestPickerTabsAndSliderDrag(t *testing.T) {
-	ctx, sw := colorRig(t)
-	p := openPicker(t, ctx, sw)
-
-	// default HSV tabs read H/S/V
-	require.Equal(t, []string{"H", "S", "V"},
-		[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
-
-	// click the RGB tab (the first segment)
-	rgbSeg := enumSegmentOf(t, p.Tabs, 0)
-	ctx.Press(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
-	ctx.Release(rgbSeg.Xmin+2, rgbSeg.Ymin+2, 0)
-	require.InDelta(t, 0, p.Tabs.Value, 0)
-	require.Equal(t, []string{"R", "G", "B"},
-		[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
-	require.InDelta(t, 1, p.Sliders[0].Value, 1e-6) // red
-	require.InDelta(t, 0, p.Sliders[1].Value, 1e-6)
-
-	// drag G past the right edge: clamped to 1, the swatch turns yellow
-	g := p.Sliders[1]
-	y := g.Y + g.H/2
-	ctx.Press(g.X+5, y, 0)
-	ctx.Motion(g.X+g.W+30, y, 0)
-	ctx.Release(g.X+g.W+30, y, 0)
-	require.InDelta(t, 1, g.Value, 1e-6)
-	require.InDelta(t, 1, sw.Color[0], 1e-5)
-	require.InDelta(t, 1, sw.Color[1], 1e-5)
-	require.InDelta(t, 0, sw.Color[2], 1e-5)
-
-	// the HSV tab brings back the HSV labels and values
-	hsvSeg := enumSegmentOf(t, p.Tabs, 1)
-	ctx.Press(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
-	ctx.Release(hsvSeg.Xmin+2, hsvSeg.Ymin+2, 0)
-	require.InDelta(t, 1, p.Tabs.Value, 0)
-	require.Equal(t, []string{"H", "S", "V"},
-		[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
-	require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-6) // yellow hue 1/6
-	require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
-
-	// HSL tab: the labels switch too, and the values round trip
-	hslSeg := enumSegmentOf(t, p.Tabs, 2)
-	ctx.Press(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
-	ctx.Release(hslSeg.Xmin+2, hslSeg.Ymin+2, 0)
-	require.InDelta(t, 2, p.Tabs.Value, 0)
-	require.Equal(t, []string{"H", "S", "L"},
-		[]string{p.Sliders[0].Label, p.Sliders[1].Label, p.Sliders[2].Label})
-	require.InDelta(t, 1.0/6, p.Sliders[0].Value, 1e-5) // yellow hue 1/6 in HSL
-	require.InDelta(t, 1, p.Sliders[1].Value, 1e-6)
-	require.InDelta(t, 0.5, p.Sliders[2].Value, 1e-6)
-}
-
-func TestPickerPopupOpenClose(t *testing.T) {
-	ctx, sw := colorRig(t)
-	picker := openPicker(t, ctx, sw)
-	require.Equal(t, "picker", picker.Type())
-	require.NotNil(t, picker.Circle)
-	require.NotNil(t, picker.AlphaSlider)
-
-	// an outside click closes it
-	ctx.Press(2, 2, 0)
-	ctx.Release(2, 2, 0)
-	require.Zero(t, ctx.PopupCount())
-
-	// Escape closes it too
-	picker = openPicker(t, ctx, sw)
-	ctx.Key("", "Escape", 0)
-	require.Zero(t, ctx.PopupCount())
-	_ = picker
-
-	// the swatch's own press toggles (the owns-popup branch)
-	picker = openPicker(t, ctx, sw)
-	require.Equal(t, 1, len(ctx.Popups))
-	sw.Press(&kit.InputEvent{})
-	require.Zero(t, ctx.PopupCount())
-	_ = picker
-}
-
-func TestEyedropperSamplesRaster(t *testing.T) {
+func TestColorPicker_Sample(t *testing.T) {
 	ctx, sw := colorRig(t)
 	sw.Color = [4]float32{1, 0, 0, 1}
 	p := openPicker(t, ctx, sw)
@@ -327,72 +401,6 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	b := int(p & 0xff)
 
 	return kit.AbsInt(r-int(c[0])) <= d && kit.AbsInt(g-int(c[1])) <= d && kit.AbsInt(b-int(c[2])) <= d
-}
-
-func TestPickerCircleStripAndSliderPixels(t *testing.T) {
-	ctx, sw := colorRig(t)
-	p := openPicker(t, ctx, sw)
-	// red at value 1/2, saturation 1: the wheel's center must stay white
-	p.SetHSV(0, 1, 0.5)
-
-	r := gpu.NewRaster(ctx.WinW, ctx.WinH)
-	ctx.Render(r, ctx.WinW, ctx.WinH, true)
-
-	area := p.Circle
-	cx, cy, rad := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
-	center := pixel(r, int(cx), int(cy))
-	require.True(t, pixNear(center, [4]uint8{128, 128, 128}, 5),
-		"wheel center is unsaturated at value 1/2, got %08x", center)
-
-	// right of the wheel: hue 3/4 (blue-violet)
-	right := pixel(r, int(cx+rad-8), int(cy))
-	require.True(t, right>>16&0xff < right&0xff, "right side is blue, got %08x", right)
-	require.True(t, right>>8&0xff < 80, "right side has little green, got %08x", right)
-
-	// value strip: top at full value, bottom black
-	strip := p.ValueStrip
-	top := pixel(r, strip.X+3, strip.Y+3)
-	require.True(t, pixNear(top, [4]uint8{255, 0, 0}, 8), "strip top is red, got %08x", top)
-	bot := pixel(r, strip.X+3, strip.Y+strip.H-4)
-	require.True(t, pixNear(bot, [4]uint8{0, 0, 0}, 8), "strip bottom is black, got %08x", bot)
-
-	// HSV sliders: H=0, S=1, V=1/2, so S's track fills and H's does not
-	hpx := pixel(r, p.Sliders[0].X+p.Sliders[0].W-4, p.Sliders[0].Y+p.Sliders[0].H/2)
-	spx := pixel(r, p.Sliders[1].X+p.Sliders[1].W-4, p.Sliders[1].Y+p.Sliders[1].H/2)
-	require.NotEqual(t, hpx, spx, "S at 1 fills the slider, H at 0 does not")
-	require.NotZero(t, hpx)
-	require.NotZero(t, spx)
-
-	// the alpha slider is visible and draws a track
-	require.True(t, p.AlphaSlider.Visible())
-	apx := pixel(r, p.AlphaSlider.X+4, p.AlphaSlider.Y+p.AlphaSlider.H/2)
-	require.NotZero(t, apx)
-}
-
-func TestPickerSquareAndHueStripPixels(t *testing.T) {
-	ctx, sw := colorRig(t)
-	sw.SetSquare(true)
-	p := openPicker(t, ctx, sw)
-	require.NotNil(t, p.Square)
-	p.SetHSV(1.0/3, 0.5, 0.5)
-
-	r := gpu.NewRaster(ctx.WinW, ctx.WinH)
-	ctx.Render(r, ctx.WinW, ctx.WinH, true)
-
-	a := p.Square
-	tl := pixel(r, a.X+2, a.Y+2)
-	require.True(t, pixNear(tl, [4]uint8{255, 255, 255}, 12), "SV top-left white, got %08x", tl)
-	tr := pixel(r, a.X+a.W-4, a.Y+3)
-	require.True(t, pixNear(tr, [4]uint8{0, 255, 0}, 10), "SV top-right hue, got %08x", tr)
-	br := pixel(r, a.X+a.W-4, a.Y+a.H-4)
-	require.True(t, pixNear(br, [4]uint8{0, 0, 0}, 8), "SV bottom-right black, got %08x", br)
-	bl := pixel(r, a.X+3, a.Y+a.H-4)
-	require.True(t, pixNear(bl, [4]uint8{0, 0, 0}, 8), "SV bottom-left black, got %08x", bl)
-
-	// hue strip at 5/6 is magenta; the cursor sits at 1/3 (green)
-	hs := p.HueStrip
-	magenta := pixel(r, hs.X+hs.W*5/6, hs.Y+hs.H/2)
-	require.True(t, pixNear(magenta, [4]uint8{255, 0, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
 }
 
 var testRD = kit.NewRenderer()

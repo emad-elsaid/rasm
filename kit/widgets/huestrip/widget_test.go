@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPickerHueStripMapping(t *testing.T) {
+func TestHueStrip_Drag(t *testing.T) {
 	sqSw := swatch.New("", kit.Color{1, 0, 0, 1}, swatch.Opt{Picker: "square"})
 	sp := colorpicker.New(sqSw)
 	testRD := kit.NewRenderer()

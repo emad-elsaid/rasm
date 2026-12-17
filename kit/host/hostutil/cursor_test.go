@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCursorsCoverKit(t *testing.T) {
+func TestCursorFor(t *testing.T) {
 	for c := kit.CursorDefault; c <= kit.CursorProgress; c++ {
 		s := CursorFor(c)
 		require.NotEmpty(t, s.Wayland, "cursor %d", c)

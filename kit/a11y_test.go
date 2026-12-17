@@ -11,7 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestA11yHooksConcurrentPublication(t *testing.T) {
+func TestSetA11yHooks(t *testing.T) {
+	t.Run("A11yHooksConcurrentPublication", testA11yHooksConcurrentPublication)
+	t.Run("DefaultA11yHooksDoNotReplaceConfiguredHooks", testDefaultA11yHooksDoNotReplaceConfiguredHooks)
+	t.Run("CompetingA11yHookInstallers", testCompetingA11yHookInstallers)
+}
+
+func testA11yHooksConcurrentPublication(t *testing.T) {
 	old := a11yHooks.Swap(nil)
 	t.Cleanup(func() { a11yHooks.Store(old) })
 	var calls atomic.Int32
@@ -67,7 +73,7 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 	require.Greater(t, calls.Load(), before)
 }
 
-func TestDefaultA11yHooksDoNotReplaceConfiguredHooks(t *testing.T) {
+func testDefaultA11yHooksDoNotReplaceConfiguredHooks(t *testing.T) {
 	old := a11yHooks.Swap(nil)
 	t.Cleanup(func() { a11yHooks.Store(old) })
 	require.False(t, SetA11yHooks(A11yHooks{}))
@@ -92,7 +98,7 @@ func TestDefaultA11yHooksDoNotReplaceConfiguredHooks(t *testing.T) {
 	require.Same(t, configured, a11yHooks.Load())
 }
 
-func TestCompetingA11yHookInstallers(t *testing.T) {
+func testCompetingA11yHookInstallers(t *testing.T) {
 	old := a11yHooks.Swap(nil)
 	t.Cleanup(func() { a11yHooks.Store(old) })
 	var called [2][4]atomic.Int32

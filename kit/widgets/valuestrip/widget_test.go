@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPickerValueStripMapping(t *testing.T) {
+func TestValueStrip_Drag(t *testing.T) {
 	sw := swatch.New("", kit.Color{1, 0, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	testRD := kit.NewRenderer()

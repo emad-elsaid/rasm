@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,35 +36,76 @@ func init() {
 	a11y.Install()
 }
 
-func TestTabsSelectAndPages(t *testing.T) {
-	tabs := New(nil, Opt{})
-	require.NotNil(t, tabs)
-	tabs.Items = []string{"One", "Two"}
-	p1, p2 := labelNode("page one"), labelNode("page two")
-	tabs.Add(p1)
-	tabs.Add(p2)
-	tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
-	tabs.Current = 0
-	kit.Natural(tabs, testRD)
-	tabs.Arrange(testRD)
-	require.NotZero(t, p1.Visible())
-	require.Zero(t, p2.Visible())
+func TestTabs_Arrange(t *testing.T) {
+	t.Run("TabsSelectAndPages", func(t *testing.T) {
+		tabs := New(nil, Opt{})
+		require.NotNil(t, tabs)
+		tabs.Items = []string{"One", "Two"}
+		p1, p2 := labelNode("page one"), labelNode("page two")
+		tabs.Add(p1)
+		tabs.Add(p2)
+		tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
+		tabs.Current = 0
+		kit.Natural(tabs, testRD)
+		tabs.Arrange(testRD)
+		require.NotZero(t, p1.Visible())
+		require.Zero(t, p2.Visible())
 
-	// the second tab starts after the first's text width + 2 units + 2 px
-	tx, tw := tabGeom(testRD, tabs, 1)
-	require.Greater(t, tx, 0)
-	tabs.Press(&kit.InputEvent{X: tx + tw/2, Y: 5})
-	require.Equal(t, 1, tabs.Current)
-	tabs.Arrange(testRD)
-	require.NotZero(t, p2.Visible())
-	require.Zero(t, p1.Visible())
+		// the second tab starts after the first's text width + 2 units + 2 px
+		tx, tw := tabGeom(testRD, tabs, 1)
+		require.Greater(t, tx, 0)
+		tabs.Press(&kit.InputEvent{X: tx + tw/2, Y: 5})
+		require.Equal(t, 1, tabs.Current)
+		tabs.Arrange(testRD)
+		require.NotZero(t, p2.Visible())
+		require.Zero(t, p1.Visible())
 
-	// Ctrl+wheel cycles (delta > 0 goes back)
-	tabs.Wheel(&kit.InputEvent{Mods: kit.Ctrl, Delta: 1})
-	require.Equal(t, 0, tabs.Current)
+		// Ctrl+wheel cycles (delta > 0 goes back)
+		tabs.Wheel(&kit.InputEvent{Mods: kit.Ctrl, Delta: 1})
+		require.Equal(t, 0, tabs.Current)
+	})
+
+	t.Run("TabsNoOverflowIgnoresOffset", func(t *testing.T) {
+		n := overflowTabs(3000)
+		n.ScrollX = 50
+		n.Arrange(testRD)
+		require.Zero(t, n.ScrollX)
+		x, _ := tabGeom(testRD, n, 0)
+		require.Equal(t, n.X, x)
+		require.Zero(t, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Delta: -1}))
+		require.Zero(t, n.ScrollX)
+	})
+
+	t.Run("TabsSelectReveals", func(t *testing.T) {
+		n := overflowTabs(150)
+		total := tabsExtent(n)
+		n.SelectTab(len(tabLabels) - 1)
+		require.Equal(t, total-n.W, n.ScrollX)
+		requireTabVisible(t, n, len(tabLabels)-1)
+		n.SelectTab(0)
+		require.Zero(t, n.ScrollX)
+		n.SelectTab(4)
+		requireTabVisible(t, n, 4)
+		require.Greater(t, n.ScrollX, 0)
+		n.SetCurrent(1)
+		n.Arrange(testRD)
+		requireTabVisible(t, n, 1)
+	})
+
+	t.Run("TabsResizeReclamps", func(t *testing.T) {
+		n := overflowTabs(150)
+		total := tabsExtent(n)
+		n.ScrollX = total - n.W
+		n.W = 400
+		n.Arrange(testRD)
+		require.Equal(t, total-400, n.ScrollX)
+		n.W = 3000
+		n.Arrange(testRD)
+		require.Zero(t, n.ScrollX)
+	})
 }
 
-func TestTabsMeasure(t *testing.T) {
+func TestTabs_Measure(t *testing.T) {
 	tabs := New(nil, Opt{})
 	tabs.Items = []string{"A", "BB"}
 	page := labelNode("wide page")
@@ -117,7 +159,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	return kit.A11yNode{}
 }
 
-func TestA11yTabItemsAndSelection(t *testing.T) {
+func TestTabH(t *testing.T) {
 	ctx, root := a11yRig()
 	tabs := New(nil, Opt{})
 	tabs.Items = []string{"One", "Two"}
@@ -194,18 +236,7 @@ func requireTabVisible(t *testing.T, n *Tabs, i int) {
 	require.LessOrEqual(t, x+w, n.X+n.W)
 }
 
-func TestTabsNoOverflowIgnoresOffset(t *testing.T) {
-	n := overflowTabs(3000)
-	n.ScrollX = 50
-	n.Arrange(testRD)
-	require.Zero(t, n.ScrollX)
-	x, _ := tabGeom(testRD, n, 0)
-	require.Equal(t, n.X, x)
-	require.Zero(t, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Delta: -1}))
-	require.Zero(t, n.ScrollX)
-}
-
-func TestTabsGeometryWithOffset(t *testing.T) {
+func TestTabsTabAt(t *testing.T) {
 	n := overflowTabs(150)
 	total := tabsExtent(n)
 	require.Greater(t, total, n.W)
@@ -220,48 +251,34 @@ func TestTabsGeometryWithOffset(t *testing.T) {
 	require.Equal(t, -1, tabsTabAt(testRD, n, n.X-3, n.Y+5))
 }
 
-func TestTabsWheelScrollsOnlyWhenOverflowing(t *testing.T) {
-	n := overflowTabs(150)
-	in := n.Y + 2
-	require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: in, Delta: -1}))
-	require.Greater(t, n.ScrollX, 0)
-	up := n.ScrollX
-	require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: in, Delta: 1}))
-	require.Less(t, n.ScrollX, up)
-	n.ScrollX = 0
-	n.Wheel(&kit.InputEvent{Y: in, WheelY: -30})
-	require.Equal(t, 30, n.ScrollX)
-	require.Zero(t, n.Wheel(&kit.InputEvent{Y: n.Y + tabH(n) + 5, Delta: -1}))
+func TestTabs_Wheel(t *testing.T) {
+	t.Run("TabsWheelScrollsOnlyWhenOverflowing", func(t *testing.T) {
+		n := overflowTabs(150)
+		in := n.Y + 2
+		require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: in, Delta: -1}))
+		require.Greater(t, n.ScrollX, 0)
+		up := n.ScrollX
+		require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: in, Delta: 1}))
+		require.Less(t, n.ScrollX, up)
+		n.ScrollX = 0
+		n.Wheel(&kit.InputEvent{Y: in, WheelY: -30})
+		require.Equal(t, 30, n.ScrollX)
+		require.Zero(t, n.Wheel(&kit.InputEvent{Y: n.Y + tabH(n) + 5, Delta: -1}))
 
-	wide := overflowTabs(3000)
-	require.Zero(t, wide.Wheel(&kit.InputEvent{Y: in, Delta: -1}))
+		wide := overflowTabs(3000)
+		require.Zero(t, wide.Wheel(&kit.InputEvent{Y: in, Delta: -1}))
+	})
+
+	t.Run("TabsCtrlWheelStillCycles", func(t *testing.T) {
+		n := overflowTabs(150)
+		require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Mods: kit.Ctrl, Delta: -1}))
+		require.Equal(t, 1, n.Current)
+		require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Mods: kit.Ctrl, Delta: 1}))
+		require.Equal(t, 0, n.Current)
+	})
 }
 
-func TestTabsCtrlWheelStillCycles(t *testing.T) {
-	n := overflowTabs(150)
-	require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Mods: kit.Ctrl, Delta: -1}))
-	require.Equal(t, 1, n.Current)
-	require.Equal(t, 1, n.Wheel(&kit.InputEvent{Y: n.Y + 2, Mods: kit.Ctrl, Delta: 1}))
-	require.Equal(t, 0, n.Current)
-}
-
-func TestTabsSelectReveals(t *testing.T) {
-	n := overflowTabs(150)
-	total := tabsExtent(n)
-	n.SelectTab(len(tabLabels) - 1)
-	require.Equal(t, total-n.W, n.ScrollX)
-	requireTabVisible(t, n, len(tabLabels)-1)
-	n.SelectTab(0)
-	require.Zero(t, n.ScrollX)
-	n.SelectTab(4)
-	requireTabVisible(t, n, 4)
-	require.Greater(t, n.ScrollX, 0)
-	n.SetCurrent(1)
-	n.Arrange(testRD)
-	requireTabVisible(t, n, 1)
-}
-
-func TestTabsClickHalfClippedTabRevealsIt(t *testing.T) {
+func TestTabGeom(t *testing.T) {
 	n := overflowTabs(150)
 	tx, tw := tabGeom(testRD, n, 3)
 	n.ScrollX = tx - n.X - tw/2 // half off the left edge
@@ -273,7 +290,7 @@ func TestTabsClickHalfClippedTabRevealsIt(t *testing.T) {
 	requireTabVisible(t, n, 3)
 }
 
-func TestTabsChevrons(t *testing.T) {
+func TestTabs_Press(t *testing.T) {
 	n := overflowTabs(150)
 	total := tabsExtent(n)
 	cw := tabH(n)
@@ -297,18 +314,6 @@ func TestTabsChevrons(t *testing.T) {
 	require.Equal(t, len(tabLabels)-1, n.Current)
 }
 
-func TestTabsResizeReclamps(t *testing.T) {
-	n := overflowTabs(150)
-	total := tabsExtent(n)
-	n.ScrollX = total - n.W
-	n.W = 400
-	n.Arrange(testRD)
-	require.Equal(t, total-400, n.ScrollX)
-	n.W = 3000
-	n.Arrange(testRD)
-	require.Zero(t, n.ScrollX)
-}
-
 func fillSentinel(r interface {
 	FillRect(x, y, w, h float32, c [4]float32)
 }, w, h int,
@@ -316,45 +321,90 @@ func fillSentinel(r interface {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 
-func TestTabsDrawClipsToNodeRect(t *testing.T) {
-	r := drawRig(500, 100)
-	fillSentinel(r, 500, 100)
-	sentinel := pixel(r, 0, 0)
-	n := overflowTabs(150)
-	n.X, n.Y = 100, 10
-	n.Draw(testRD)
-
-	th := tabH(n)
-	for y := n.Y + 2; y < n.Y+th; y++ {
-		for x := range 500 {
-			if x < n.X || x >= n.X+n.W {
-				require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
-			}
-		}
-	}
-}
-
-func TestTabsDrawChevronsOnlyWhenScrollable(t *testing.T) {
-	n := overflowTabs(150)
-	cw, y := tabH(n), 10+tabH(n)/2
-	draw := func(w, off int) (left, right uint32) {
+func TestTabs_Draw(t *testing.T) {
+	t.Run("TabsDrawClipsToNodeRect", func(t *testing.T) {
 		r := drawRig(500, 100)
-		n := overflowTabs(w)
-		n.X, n.Y, n.ScrollX = 100, 10, off
+		fillSentinel(r, 500, 100)
+		sentinel := pixel(r, 0, 0)
+		n := overflowTabs(150)
+		n.X, n.Y = 100, 10
 		n.Draw(testRD)
 
-		return pixel(r, n.X+cw/2, y), pixel(r, n.X+n.W-cw/2, y)
-	}
-	wideL, wideR := draw(3000, 0)
-	l0, r0 := draw(150, 0)
-	require.Equal(t, wideL, l0, "no left chevron at the start")
-	require.NotEqual(t, wideR, r0, "right chevron at the start")
-	n = overflowTabs(150)
-	total := tabsExtent(n)
-	lm, rm := draw(150, 40)
-	require.NotEqual(t, wideL, lm)
-	require.NotEqual(t, wideR, rm)
-	le, rEnd := draw(150, total-150)
-	require.NotEqual(t, wideL, le, "left chevron at the end")
-	require.NotEqual(t, r0, rEnd, "right chevron hidden at the end")
+		th := tabH(n)
+		for y := n.Y + 2; y < n.Y+th; y++ {
+			for x := range 500 {
+				if x < n.X || x >= n.X+n.W {
+					require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
+				}
+			}
+		}
+	})
+
+	t.Run("TabsDrawChevronsOnlyWhenScrollable", func(t *testing.T) {
+		n := overflowTabs(150)
+		cw, y := tabH(n), 10+tabH(n)/2
+		draw := func(w, off int) (left, right uint32) {
+			r := drawRig(500, 100)
+			n := overflowTabs(w)
+			n.X, n.Y, n.ScrollX = 100, 10, off
+			n.Draw(testRD)
+
+			return pixel(r, n.X+cw/2, y), pixel(r, n.X+n.W-cw/2, y)
+		}
+		wideL, wideR := draw(3000, 0)
+		l0, r0 := draw(150, 0)
+		require.Equal(t, wideL, l0, "no left chevron at the start")
+		require.NotEqual(t, wideR, r0, "right chevron at the start")
+		n = overflowTabs(150)
+		total := tabsExtent(n)
+		lm, rm := draw(150, 40)
+		require.NotEqual(t, wideL, lm)
+		require.NotEqual(t, wideR, rm)
+		le, rEnd := draw(150, total-150)
+		require.NotEqual(t, wideL, le, "left chevron at the end")
+		require.NotEqual(t, r0, rEnd, "right chevron hidden at the end")
+	})
+}
+
+func TestNew(t *testing.T) {
+	t.Run("TabsAccessors", func(t *testing.T) {
+		current := -1
+		a, b := column.New(column.Opt{}), column.New(column.Opt{})
+		tabs := New([]Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
+			Opt{Current: 0, OnChange: func(i int) { current = i }})
+		require.Equal(t, 0, tabs.Current)
+		require.Equal(t, []string{"One", "Two"}, tabs.Titles())
+
+		tabs.Select(1)
+		require.Equal(t, 1, tabs.Current)
+		require.Equal(t, 1, current)
+		tabs.Select(1) // unchanged: no callback
+		require.Equal(t, 1, current)
+		tabs.Select(5) // out of range
+		require.Equal(t, 1, tabs.Current)
+		require.Equal(t, 1, current)
+	})
+
+	t.Run("TabPageIdentity", func(t *testing.T) {
+		var missing *label.Label
+
+		for _, side := range []bool{false, true} {
+			page := label.New("second", label.Opt{})
+			var tabs interface {
+				kit.Widget
+				Select(int)
+				Page() kit.Widget
+			}
+			if side {
+				tabs = sidetabs.New([]sidetabs.SideTab{{Page: missing}, {Page: page}}, sidetabs.Opt{})
+			} else {
+				tabs = New([]Tab{{Page: missing}, {Page: page}}, Opt{})
+			}
+			var source kit.Widget
+			kit.On(tabs, kit.Handlers{Change: func(w kit.Widget) { source = w }})
+			tabs.Select(1)
+			require.Same(t, tabs, source)
+			require.Same(t, page, tabs.Page())
+		}
+	})
 }

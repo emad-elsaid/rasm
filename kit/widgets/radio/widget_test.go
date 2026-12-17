@@ -11,7 +11,7 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func TestRadioSelection(t *testing.T) {
+func TestRadio_Press(t *testing.T) {
 	kit.SetScale(1)
 	r := New()
 	r.Label = "Pick"

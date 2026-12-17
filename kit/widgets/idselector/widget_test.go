@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIDSelectorMappingAndCallbacks(t *testing.T) {
+func TestIDSelectorValue(t *testing.T) {
 	var changed string
 	var created string
 	unlinked := 0
@@ -102,7 +102,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Zero(t, unlink.Weight)
 }
 
-func TestIDSelectorSetters(t *testing.T) {
+func TestIDSelectorItems(t *testing.T) {
 	var changed string
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
 		Icon: "MATERIAL", FakeUser: true, OnChange: func(name string) { changed = name },

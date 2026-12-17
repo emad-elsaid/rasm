@@ -21,7 +21,7 @@ func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int 
 	return 1
 }
 
-func TestMagnifyReachesTheNodeGesture(t *testing.T) {
+func TestContext_Magnify(t *testing.T) {
 	r := drawRig(200, 150)
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
@@ -44,28 +44,4 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	got = 0
 	require.Zero(t, ctx.Rotate(20, 20, 0, 0))
 	require.Zero(t, got)
-}
-
-func TestGestureRawEvent(t *testing.T) {
-	root := newTestStack().BaseWidget()
-	ctx := NewContext(root)
-	ctx.WinW, ctx.WinH = 200, 150
-	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
-	root.SetEvents(true)
-	var ref any
-	var amount float64
-	ctx.Tap = func(e Event) {
-		n, kind, r, a, b := rawOf(e)
-		_ = n
-		_ = kind
-		_ = r
-		_ = a
-		_ = b
-		if kind == EvGesture {
-			ref, amount = r, a
-		}
-	}
-	require.Equal(t, 1, ctx.Rotate(30, 40, 15, Alt))
-	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
-	require.InDelta(t, 15.0, amount, 1e-6)
 }

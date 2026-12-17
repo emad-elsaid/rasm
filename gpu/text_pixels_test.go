@@ -11,34 +11,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-func TestPreparedTextModes(t *testing.T) {
-	const mode = int(TextSnap | TextLCD)
-	run, width := PrepareText("", mode, 15, "library")
-	require.NotEmpty(t, run.LCDMask())
-	gray, grayWidth := PrepareText("", int(TextSnap), 15, "library")
-	require.Equal(t, width, grayWidth)
-	require.Empty(t, gray.LCDMask())
-	target := NewRaster(110, 28)
-	src := NewRaster(110, 28)
-	src.AttachSink(NewSoftwareBackend(target).Sink())
-	src.SetFont("", FontItalic)
-	ink := [4]float32{1, 1, 1, 1}
-	src.DrawTextRun(2, 20, run, ink)
-	ref := NewRaster(110, 28)
-	ref.DrawTextRun(2, 20, run, ink)
-	require.Equal(t, ref.Pixels(), target.Pixels())
-	require.Equal(t, FontItalic, target.fontFlags)
-
-	for _, r := range []*Raster{src, ref} {
-		r.SetAlpha(true)
-		r.Clear(0, 0, 110, 28)
-	}
-	src.DrawTextRun(2, 20, run, ink)
-	ref.DrawTextRun(2, 20, gray, ink)
-	require.Equal(t, ref.Pixels(), target.Pixels())
-}
-
-func TestParagraphCoverage(t *testing.T) {
+func TestPixelFont_Paragraph(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
 	inter, err := NewPixelFont(data)

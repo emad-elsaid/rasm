@@ -186,59 +186,277 @@ func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 	return bad, gross, maxd
 }
 
-func TestStreamParity(t *testing.T) {
-	const W, H = 480, 400
-	cpu := NewRaster(W, H)
-	streamScene(cpu)
+func TestRaster_AttachSink(t *testing.T) {
+	t.Run("StreamParity", func(t *testing.T) {
+		const W, H = 480, 400
+		cpu := NewRaster(W, H)
+		streamScene(cpu)
 
-	src := NewRaster(W, H)
-	dst := NewRaster(W, H)
-	ss := NewSoftwareBackend(dst)
-	src.AttachSink(ss.Sink())
-	streamScene(src)
-	src.DetachSink()
+		src := NewRaster(W, H)
+		dst := NewRaster(W, H)
+		ss := NewSoftwareBackend(dst)
+		src.AttachSink(ss.Sink())
+		streamScene(src)
+		src.DetachSink()
 
-	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
-	total := W * H
-	t.Logf("stream parity: %d of %d pixels differ by more than 3, %d by more than 64 (max %d)",
-		bad, total, gross, maxd)
-	require.LessOrEqual(t, bad, total/400, "geometric AA differs from the CPU's analytic SDF on curved edges")
-	require.LessOrEqual(t, gross, total/2000)
-	require.Equal(t, 1, ss.Stats().Frames)
-	require.Greater(t, ss.Stats().Triangles, 500)
-	require.Greater(t, ss.Stats().Lines, 0)
-	require.Greater(t, ss.Stats().Scissors, 2)
-}
+		bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
+		total := W * H
+		t.Logf("stream parity: %d of %d pixels differ by more than 3, %d by more than 64 (max %d)",
+			bad, total, gross, maxd)
+		require.LessOrEqual(t, bad, total/400, "geometric AA differs from the CPU's analytic SDF on curved edges")
+		require.LessOrEqual(t, gross, total/2000)
+		require.Equal(t, 1, ss.Stats().Frames)
+		require.Greater(t, ss.Stats().Triangles, 500)
+		require.Greater(t, ss.Stats().Lines, 0)
+		require.Greater(t, ss.Stats().Scissors, 2)
+	})
 
-func TestStreamParityAlpha(t *testing.T) {
-	const W, H = 200, 160
-	draw := func(r *Raster) {
-		r.SetAlpha(true)
-		r.BeginFrame(W, H)
-		r.Clear(0, 0, W, H)
-		r.FillRect(20, 20, 80, 60, [4]float32{0.9, 0.2, 0.2, 0.5})
-		r.Circle(100, 80, 40, 0, [4]float32{0.2, 0.6, 0.9, 0.7})
-		r.RoundRect(60, 50, 90, 70, 12, [4]float32{0.1, 0.9, 0.3, 0.4})
+	t.Run("StreamParityAlpha", func(t *testing.T) {
+		const W, H = 200, 160
+		draw := func(r *Raster) {
+			r.SetAlpha(true)
+			r.BeginFrame(W, H)
+			r.Clear(0, 0, W, H)
+			r.FillRect(20, 20, 80, 60, [4]float32{0.9, 0.2, 0.2, 0.5})
+			r.Circle(100, 80, 40, 0, [4]float32{0.2, 0.6, 0.9, 0.7})
+			r.RoundRect(60, 50, 90, 70, 12, [4]float32{0.1, 0.9, 0.3, 0.4})
+			r.EndFrame()
+		}
+
+		cpu := NewRaster(W, H)
+		draw(cpu)
+
+		src := NewRaster(W, H)
+		dst := NewRaster(W, H)
+		dst.SetAlpha(true)
+		ss := NewSoftwareBackend(dst)
+		src.AttachSink(ss.Sink())
+		draw(src)
+		src.DetachSink()
+
+		bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
+		t.Logf("alpha stream parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
+			bad, W*H, gross, maxd)
+		require.LessOrEqual(t, bad, W*H/500)
+		require.LessOrEqual(t, gross, W*H/2000)
+		require.Equal(t, cpu.Pixels()[0], dst.Pixels()[0]) // both cleared
+	})
+
+	t.Run("StreamParityApprox", func(t *testing.T) {
+		const W, H = 480, 440
+		cpu := NewRaster(W, H)
+		approxScene(cpu)
+
+		src := NewRaster(W, H)
+		dst := NewRaster(W, H)
+		ss := NewSoftwareBackend(dst)
+		src.AttachSink(ss.Sink())
+		approxScene(src)
+		src.DetachSink()
+
+		bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
+		total := W * H
+		t.Logf("approx parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
+			bad, total, gross, maxd)
+
+		for _, rg := range []struct {
+			name           string
+			x0, y0, x1, y1 int
+		}{
+			{"raw-triangle", 0, 0, 110, 110},
+			{"shadows", 110, 0, 480, 110},
+			{"sphere", 0, 150, 200, 300},
+		} {
+			b, g, m := diffRect(cpu.Pixels(), dst.Pixels(), W, rg.x0, rg.y0, rg.x1, rg.y1)
+			t.Logf("  %-12s bad=%d gross=%d max=%d", rg.name, b, g, m)
+		}
+		require.LessOrEqual(
+			t,
+			bad,
+			total/500,
+			"raw triangle AA and the sampled sphere are the remaining approximations",
+		)
+		require.LessOrEqual(t, gross, total/2000)
+		// the hard ring's interior is exact: opacity is applied once and the
+		// hole is real, matching the C's ring_box shape
+		require.Equal(t, cpu.Pixels()[23*W+420], dst.Pixels()[23*W+420])
+		require.Equal(t, cpu.Pixels()[45*W+420], dst.Pixels()[45*W+420])
+		require.Greater(t, ss.Stats().Triangles, 5000)
+	})
+
+	t.Run("StreamCallbackOrder", func(t *testing.T) {
+		var events []string
+		r := NewRaster(64, 64)
+		r.AttachSink(&FuncSink{
+			BeginFrameFunc: func(w, h int) { events = append(events, fmt.Sprintf("begin:%dx%d", w, h)) },
+			ScissorFunc: func(x, y, w, h int) {
+				events = append(events, fmt.Sprintf("scissor:%d,%d,%d,%d", x, y, w, h))
+			},
+			TrianglesFunc: func(co [][2]float32, col [][4]float32) {
+				events = append(events, fmt.Sprintf("tris:%d", len(co)/3))
+			},
+			LinesFunc: func(co [][2]float32, col [][4]float32) {
+				events = append(events, fmt.Sprintf("lines:%d", len(co)))
+			},
+			PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
+				events = append(events, fmt.Sprintf("points:%d", len(co)))
+			},
+			TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
+				events = append(events, "text:"+text)
+			},
+			EndFrameFunc: func() { events = append(events, "end") },
+		})
+		require.True(t, r.SinkAttached())
+
+		r.BeginFrame(64, 64)
+		r.FillRect(1, 2, 10, 20, [4]float32{1, 1, 1, 1})
+
+		r.SetClip(4, 5, 20, 20)
+		r.FillRect(2, 3, 10, 10, [4]float32{1, 1, 1, 1})
+		r.FillRect(6, 7, 10, 10, [4]float32{1, 1, 1, 1}) // same scissor: no third call
+		r.Line(3, 3, 40, 40, 1, [4]float32{1, 1, 1, 1})
+		r.Points([][2]float32{{8, 8}}, [][4]float32{{1, 1, 1, 1}}, 2)
+		r.DrawText(5, 30, "hi", 12, [4]float32{1, 1, 1, 1})
+
+		r.SetClip(0, 0, 0, 0)
 		r.EndFrame()
-	}
+		r.DetachSink()
 
-	cpu := NewRaster(W, H)
-	draw(cpu)
+		require.False(t, r.SinkAttached())
+		require.Equal(t, []string{
+			"begin:64x64",
+			"scissor:0,0,0,0",
+			"tris:2",
+			"scissor:4,5,20,20",
+			"tris:2",
+			"tris:2",
+			"lines:2",
+			"points:1",
+			"text:hi",
+			"scissor:0,0,0,0",
+			"end",
+		}, events)
+	})
 
-	src := NewRaster(W, H)
-	dst := NewRaster(W, H)
-	dst.SetAlpha(true)
-	ss := NewSoftwareBackend(dst)
-	src.AttachSink(ss.Sink())
-	draw(src)
-	src.DetachSink()
+	t.Run("StreamGeometryInventory", func(t *testing.T) {
+		var tris, lines, points, texts, scissor int
+		r := NewRaster(128, 128)
+		r.AttachSink(&FuncSink{
+			ScissorFunc: func(x, y, w, h int) { scissor++ },
+			TrianglesFunc: func(co [][2]float32, col [][4]float32) {
+				tris += len(co) / 3
+			},
+			LinesFunc: func(co [][2]float32, col [][4]float32) { lines += len(co) / 2 },
+			PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
+				points += len(co)
+			},
+			TextFunc: func(x, y float32, s string, size float32, c [4]float32) { texts++ },
+		})
 
-	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
-	t.Logf("alpha stream parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
-		bad, W*H, gross, maxd)
-	require.LessOrEqual(t, bad, W*H/500)
-	require.LessOrEqual(t, gross, W*H/2000)
-	require.Equal(t, cpu.Pixels()[0], dst.Pixels()[0]) // both cleared
+		r.BeginFrame(128, 128)
+		r.FillRect(1, 1, 20, 20, [4]float32{1, 1, 1, 1})
+		r.RoundRect(2, 2, 20, 20, 5, [4]float32{1, 1, 1, 1})
+		r.Circle(10, 10, 5, 0, [4]float32{1, 1, 1, 1})
+		r.Circle(10, 10, 5, 2, [4]float32{1, 1, 1, 1})
+		r.Ellipse(10, 10, 8, 4, 0, [4]float32{1, 1, 1, 1})
+
+		r.Line(1, 1, 100, 100, 1, [4]float32{1, 1, 1, 1})
+		r.Line(1, 1, 100, 100, 3, [4]float32{1, 1, 1, 1})
+		r.Polygon([][2]float32{{1, 1}, {20, 1}, {10, 20}}, [4]float32{1, 1, 1, 1})
+		r.FillRect(0, 0, 0, 0, [4]float32{1, 1, 1, 1})
+
+		r.Shadow(20, 20, 30, 20, 4, 8, 0.5)
+		r.BoxShadow([4]float32{10, 10, 40, 30}, 6, 6, [4]float32{0, 0, 0, 0.5}, [4]float32{10, 10, 40, 30}, 6)
+		r.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 2)
+		r.DrawText(1, 20, "x", 10, [4]float32{1, 1, 1, 1})
+
+		r.SetClip(2, 2, 20, 20)
+		var pm Pixmap
+		pm.W, pm.H, pm.PX = 2, 2, []uint32{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}
+		r.DrawImage(10, 10, 20, 20, &pm, nil, 1, 0)
+		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
+			[]uint16{0, 1, 2}, 0, 0, nil, 10, 10)
+		r.EndFrame()
+
+		require.Greater(t, tris, 100)
+		require.Equal(t, 1, lines)
+		require.Equal(t, 1, points)
+		require.Equal(t, 1, texts)
+		require.Greater(t, scissor, 1)
+	})
+
+	t.Run("StreamFontAndImageExtensions", func(t *testing.T) {
+		pm := &Pixmap{W: 4, H: 4, Format: PixmapARGB, PX: make([]uint32, 16)}
+		for i := range pm.PX {
+			pm.PX[i] = 0xFF000000 | uint32(i)*0x010101
+		}
+		var gotFont string
+		var gotFlags int
+		var gotImage *Pixmap
+		var gotAlpha float32
+		var gotFlagsImg int
+
+		r := NewRaster(64, 64)
+		r.AttachSink(&FuncSink{
+			FontFunc: func(family string, flags int) { gotFont, gotFlags = family, flags },
+			ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+				gotImage, gotAlpha, gotFlagsImg = img, alpha, flags
+			},
+		})
+
+		r.BeginFrame(64, 64)
+		r.SetFont("Test, Sans", FontBold)
+		r.DrawImage(4, 4, 32, 32, pm, nil, 0.75, ImageNearest)
+		r.EndFrame()
+		r.DetachSink()
+
+		require.Equal(t, "Test, Sans", gotFont)
+		require.Equal(t, FontBold, gotFlags)
+		require.Same(t, pm, gotImage)
+		require.Equal(t, float32(0.75), gotAlpha)
+		require.Equal(t, ImageNearest, gotFlagsImg)
+	})
+
+	t.Run("StreamEmptyClipBlocksEmission", func(t *testing.T) {
+		var tris, lines, points, texts, images, scissor int
+		r := NewRaster(64, 64)
+		r.AttachSink(&FuncSink{
+			ScissorFunc:   func(x, y, w, h int) { scissor++ },
+			TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ },
+			LinesFunc:     func(co [][2]float32, col [][4]float32) { lines++ },
+			PointsFunc:    func(co [][2]float32, col [][4]float32, size float32) { points++ },
+			TextFunc:      func(x, y float32, s string, size float32, c [4]float32) { texts++ },
+			ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+				images++
+			},
+		})
+
+		r.BeginFrame(64, 64)
+		r.SetClip(100, 10, 10, 10) // entirely right of the frame: empty clip
+		white := [4]float32{1, 1, 1, 1}
+
+		r.FillRect(0, 0, 10, 10, white)
+		r.RoundRect(0, 0, 10, 10, 3, white)
+		r.Circle(5, 5, 5, 0, white)
+		r.Line(1, 1, 40, 40, 1, white)
+		r.Polygon([][2]float32{{0, 0}, {10, 0}, {5, 10}}, white)
+		r.Triangles([][2]float32{{0, 0}, {10, 0}, {5, 10}}, [][4]float32{white, white, white})
+		r.Points([][2]float32{{5, 5}}, [][4]float32{white}, 2)
+
+		r.DrawText(2, 20, "x", 10, white)
+		r.DrawImage(0, 0, 10, 10, &Pixmap{W: 1, H: 1, PX: []uint32{0xFFFFFFFF}}, nil, 1, 0)
+		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
+			[]uint16{0, 1, 2}, 0, 0, nil, 0, 0)
+		r.EndFrame()
+		r.DetachSink()
+
+		require.Zero(t, tris, "no triangle batch may leak through an empty clip")
+		require.Zero(t, lines)
+		require.Zero(t, points)
+		require.Zero(t, texts)
+		require.Zero(t, images)
+		require.NotZero(t, scissor) // SetClip itself still reports the state
+	})
 }
 
 // approxScene covers the primitives whose stream form is sampled or
@@ -267,145 +485,7 @@ func approxScene(r *Raster) {
 	r.EndFrame()
 }
 
-func TestStreamParityApprox(t *testing.T) {
-	const W, H = 480, 440
-	cpu := NewRaster(W, H)
-	approxScene(cpu)
-
-	src := NewRaster(W, H)
-	dst := NewRaster(W, H)
-	ss := NewSoftwareBackend(dst)
-	src.AttachSink(ss.Sink())
-	approxScene(src)
-	src.DetachSink()
-
-	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
-	total := W * H
-	t.Logf("approx parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
-		bad, total, gross, maxd)
-
-	for _, rg := range []struct {
-		name           string
-		x0, y0, x1, y1 int
-	}{
-		{"raw-triangle", 0, 0, 110, 110},
-		{"shadows", 110, 0, 480, 110},
-		{"sphere", 0, 150, 200, 300},
-	} {
-		b, g, m := diffRect(cpu.Pixels(), dst.Pixels(), W, rg.x0, rg.y0, rg.x1, rg.y1)
-		t.Logf("  %-12s bad=%d gross=%d max=%d", rg.name, b, g, m)
-	}
-	require.LessOrEqual(t, bad, total/500, "raw triangle AA and the sampled sphere are the remaining approximations")
-	require.LessOrEqual(t, gross, total/2000)
-	// the hard ring's interior is exact: opacity is applied once and the
-	// hole is real, matching the C's ring_box shape
-	require.Equal(t, cpu.Pixels()[23*W+420], dst.Pixels()[23*W+420])
-	require.Equal(t, cpu.Pixels()[45*W+420], dst.Pixels()[45*W+420])
-	require.Greater(t, ss.Stats().Triangles, 5000)
-}
-
-func TestStreamCallbackOrder(t *testing.T) {
-	var events []string
-	r := NewRaster(64, 64)
-	r.AttachSink(&FuncSink{
-		BeginFrameFunc: func(w, h int) { events = append(events, fmt.Sprintf("begin:%dx%d", w, h)) },
-		ScissorFunc: func(x, y, w, h int) {
-			events = append(events, fmt.Sprintf("scissor:%d,%d,%d,%d", x, y, w, h))
-		},
-		TrianglesFunc: func(co [][2]float32, col [][4]float32) {
-			events = append(events, fmt.Sprintf("tris:%d", len(co)/3))
-		},
-		LinesFunc: func(co [][2]float32, col [][4]float32) {
-			events = append(events, fmt.Sprintf("lines:%d", len(co)))
-		},
-		PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
-			events = append(events, fmt.Sprintf("points:%d", len(co)))
-		},
-		TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
-			events = append(events, "text:"+text)
-		},
-		EndFrameFunc: func() { events = append(events, "end") },
-	})
-	require.True(t, r.SinkAttached())
-
-	r.BeginFrame(64, 64)
-	r.FillRect(1, 2, 10, 20, [4]float32{1, 1, 1, 1})
-
-	r.SetClip(4, 5, 20, 20)
-	r.FillRect(2, 3, 10, 10, [4]float32{1, 1, 1, 1})
-	r.FillRect(6, 7, 10, 10, [4]float32{1, 1, 1, 1}) // same scissor: no third call
-	r.Line(3, 3, 40, 40, 1, [4]float32{1, 1, 1, 1})
-	r.Points([][2]float32{{8, 8}}, [][4]float32{{1, 1, 1, 1}}, 2)
-	r.DrawText(5, 30, "hi", 12, [4]float32{1, 1, 1, 1})
-
-	r.SetClip(0, 0, 0, 0)
-	r.EndFrame()
-	r.DetachSink()
-
-	require.False(t, r.SinkAttached())
-	require.Equal(t, []string{
-		"begin:64x64",
-		"scissor:0,0,0,0",
-		"tris:2",
-		"scissor:4,5,20,20",
-		"tris:2",
-		"tris:2",
-		"lines:2",
-		"points:1",
-		"text:hi",
-		"scissor:0,0,0,0",
-		"end",
-	}, events)
-}
-
-func TestStreamGeometryInventory(t *testing.T) {
-	var tris, lines, points, texts, scissor int
-	r := NewRaster(128, 128)
-	r.AttachSink(&FuncSink{
-		ScissorFunc: func(x, y, w, h int) { scissor++ },
-		TrianglesFunc: func(co [][2]float32, col [][4]float32) {
-			tris += len(co) / 3
-		},
-		LinesFunc: func(co [][2]float32, col [][4]float32) { lines += len(co) / 2 },
-		PointsFunc: func(co [][2]float32, col [][4]float32, size float32) {
-			points += len(co)
-		},
-		TextFunc: func(x, y float32, s string, size float32, c [4]float32) { texts++ },
-	})
-
-	r.BeginFrame(128, 128)
-	r.FillRect(1, 1, 20, 20, [4]float32{1, 1, 1, 1})
-	r.RoundRect(2, 2, 20, 20, 5, [4]float32{1, 1, 1, 1})
-	r.Circle(10, 10, 5, 0, [4]float32{1, 1, 1, 1})
-	r.Circle(10, 10, 5, 2, [4]float32{1, 1, 1, 1})
-	r.Ellipse(10, 10, 8, 4, 0, [4]float32{1, 1, 1, 1})
-
-	r.Line(1, 1, 100, 100, 1, [4]float32{1, 1, 1, 1})
-	r.Line(1, 1, 100, 100, 3, [4]float32{1, 1, 1, 1})
-	r.Polygon([][2]float32{{1, 1}, {20, 1}, {10, 20}}, [4]float32{1, 1, 1, 1})
-	r.FillRect(0, 0, 0, 0, [4]float32{1, 1, 1, 1})
-
-	r.Shadow(20, 20, 30, 20, 4, 8, 0.5)
-	r.BoxShadow([4]float32{10, 10, 40, 30}, 6, 6, [4]float32{0, 0, 0, 0.5}, [4]float32{10, 10, 40, 30}, 6)
-	r.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 2)
-	r.DrawText(1, 20, "x", 10, [4]float32{1, 1, 1, 1})
-
-	r.SetClip(2, 2, 20, 20)
-	var pm Pixmap
-	pm.W, pm.H, pm.PX = 2, 2, []uint32{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}
-	r.DrawImage(10, 10, 20, 20, &pm, nil, 1, 0)
-	r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
-		[]uint16{0, 1, 2}, 0, 0, nil, 10, 10)
-	r.EndFrame()
-
-	require.Greater(t, tris, 100)
-	require.Equal(t, 1, lines)
-	require.Equal(t, 1, points)
-	require.Equal(t, 1, texts)
-	require.Greater(t, scissor, 1)
-}
-
-func TestStreamTextNoGlyphs(t *testing.T) {
+func TestRaster_StreamText(t *testing.T) {
 	const W, H = 80, 40
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
@@ -426,39 +506,7 @@ func TestStreamTextNoGlyphs(t *testing.T) {
 	}
 }
 
-func TestStreamFontAndImageExtensions(t *testing.T) {
-	pm := &Pixmap{W: 4, H: 4, Format: PixmapARGB, PX: make([]uint32, 16)}
-	for i := range pm.PX {
-		pm.PX[i] = 0xFF000000 | uint32(i)*0x010101
-	}
-	var gotFont string
-	var gotFlags int
-	var gotImage *Pixmap
-	var gotAlpha float32
-	var gotFlagsImg int
-
-	r := NewRaster(64, 64)
-	r.AttachSink(&FuncSink{
-		FontFunc: func(family string, flags int) { gotFont, gotFlags = family, flags },
-		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
-			gotImage, gotAlpha, gotFlagsImg = img, alpha, flags
-		},
-	})
-
-	r.BeginFrame(64, 64)
-	r.SetFont("Test, Sans", FontBold)
-	r.DrawImage(4, 4, 32, 32, pm, nil, 0.75, ImageNearest)
-	r.EndFrame()
-	r.DetachSink()
-
-	require.Equal(t, "Test, Sans", gotFont)
-	require.Equal(t, FontBold, gotFlags)
-	require.Same(t, pm, gotImage)
-	require.Equal(t, float32(0.75), gotAlpha)
-	require.Equal(t, ImageNearest, gotFlagsImg)
-}
-
-func TestSoftwareBackendImageExact(t *testing.T) {
+func TestNewSoftwareBackend(t *testing.T) {
 	pm := &Pixmap{W: 4, H: 4, Format: PixmapARGB, PX: make([]uint32, 16)}
 	for i := range pm.PX {
 		pm.PX[i] = 0xFFFFFFFF
@@ -484,87 +532,7 @@ func TestSoftwareBackendImageExact(t *testing.T) {
 	require.Equal(t, cpu.Pixels(), dst.Pixels())
 }
 
-func TestStreamWidgetBaseChecker(t *testing.T) {
-	const W, H = 200, 60
-	out := [4]float32{0.1, 0.1, 0.1, 1}
-	draw := func(r *Raster) {
-		r.BeginFrame(W, H)
-		r.FillRect(0, 0, W, H, [4]float32{0.16, 0.16, 0.17, 1})
-
-		var wb WidgetBase
-		wb.Rect = [4]float32{20, 10, 140, 20}
-		wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
-		wb.Inner1 = [4]float32{0.2, 0.4, 0.9, 0.5}
-		wb.Inner2 = wb.Inner1
-		wb.Outline = out
-		wb.Pixelsize = 1
-		wb.AlphaChecker = true
-
-		r.WidgetBase(&wb)
-		r.EndFrame()
-	}
-
-	cpu := NewRaster(W, H)
-	draw(cpu)
-
-	src := NewRaster(W, H)
-	dst := NewRaster(W, H)
-	ss := NewSoftwareBackend(dst)
-	src.AttachSink(ss.Sink())
-	draw(src)
-	src.DetachSink()
-
-	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
-	t.Logf("checker widget: %d bad, %d gross, max %d", bad, gross, maxd)
-	// cells that do not fit inside the rounded inner shape fall back to
-	// the mean shade: only the checker's boundary band can differ
-	require.LessOrEqual(t, bad, W*H/2)
-	require.Zero(t, gross)
-	require.LessOrEqual(t, maxd, 32)
-}
-
-func TestStreamEmptyClipBlocksEmission(t *testing.T) {
-	var tris, lines, points, texts, images, scissor int
-	r := NewRaster(64, 64)
-	r.AttachSink(&FuncSink{
-		ScissorFunc:   func(x, y, w, h int) { scissor++ },
-		TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ },
-		LinesFunc:     func(co [][2]float32, col [][4]float32) { lines++ },
-		PointsFunc:    func(co [][2]float32, col [][4]float32, size float32) { points++ },
-		TextFunc:      func(x, y float32, s string, size float32, c [4]float32) { texts++ },
-		ImageFunc: func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
-			images++
-		},
-	})
-
-	r.BeginFrame(64, 64)
-	r.SetClip(100, 10, 10, 10) // entirely right of the frame: empty clip
-	white := [4]float32{1, 1, 1, 1}
-
-	r.FillRect(0, 0, 10, 10, white)
-	r.RoundRect(0, 0, 10, 10, 3, white)
-	r.Circle(5, 5, 5, 0, white)
-	r.Line(1, 1, 40, 40, 1, white)
-	r.Polygon([][2]float32{{0, 0}, {10, 0}, {5, 10}}, white)
-	r.Triangles([][2]float32{{0, 0}, {10, 0}, {5, 10}}, [][4]float32{white, white, white})
-	r.Points([][2]float32{{5, 5}}, [][4]float32{white}, 2)
-
-	r.DrawText(2, 20, "x", 10, white)
-	r.DrawImage(0, 0, 10, 10, &Pixmap{W: 1, H: 1, PX: []uint32{0xFFFFFFFF}}, nil, 1, 0)
-	r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
-		[]uint16{0, 1, 2}, 0, 0, nil, 0, 0)
-	r.EndFrame()
-	r.DetachSink()
-
-	require.Zero(t, tris, "no triangle batch may leak through an empty clip")
-	require.Zero(t, lines)
-	require.Zero(t, points)
-	require.Zero(t, texts)
-	require.Zero(t, images)
-	require.NotZero(t, scissor) // SetClip itself still reports the state
-}
-
-func TestStreamMeshScissorSticks(t *testing.T) {
+func TestRaster_StreamMesh(t *testing.T) {
 	var events []string
 	cur := [4]int{}
 	r := NewRaster(64, 64)
@@ -604,7 +572,7 @@ func TestStreamMeshScissorSticks(t *testing.T) {
 	}, events)
 }
 
-func TestStreamImageTransparentFallback(t *testing.T) {
+func TestRaster_StreamImage(t *testing.T) {
 	var tris int
 	r := NewRaster(32, 32)
 	r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ }})
@@ -619,7 +587,7 @@ func TestStreamImageTransparentFallback(t *testing.T) {
 	require.Zero(t, tris, "a transparent or pixel-less image must emit nothing")
 }
 
-func TestStreamBoxShadowOpacityOnce(t *testing.T) {
+func TestRaster_StreamBoxShadow(t *testing.T) {
 	const W, H = 120, 100
 	shadow := func(r *Raster) {
 		r.BeginFrame(W, H)
@@ -648,19 +616,55 @@ func TestStreamBoxShadowOpacityOnce(t *testing.T) {
 	require.Zero(t, gross)
 }
 
-func TestSoftwareBackendEndFrame(t *testing.T) {
-	src := NewRaster(32, 24)
-	dst := NewRaster(32, 24)
-	ss := NewSoftwareBackend(dst)
-	src.AttachSink(ss.Sink())
-	src.BeginFrame(32, 24)
-	src.FillRect(2, 2, 10, 10, [4]float32{1, 0, 0, 1})
-	src.EndFrame()
-	src.DetachSink()
-	require.NotEmpty(t, dst.Damage())
+func TestSoftwareBackend_Sink(t *testing.T) {
+	t.Run("SoftwareBackendEndFrame", func(t *testing.T) {
+		src := NewRaster(32, 24)
+		dst := NewRaster(32, 24)
+		ss := NewSoftwareBackend(dst)
+		src.AttachSink(ss.Sink())
+		src.BeginFrame(32, 24)
+		src.FillRect(2, 2, 10, 10, [4]float32{1, 0, 0, 1})
+		src.EndFrame()
+		src.DetachSink()
+		require.NotEmpty(t, dst.Damage())
+	})
+
+	t.Run("SinkDamageHonorsFullFrame", func(t *testing.T) {
+		dst := NewRaster(40, 30)
+		var regions int
+		ss := NewSoftwareBackend(dst)
+		ss.Sink().(*FuncSink).EndFrameFunc = func() { regions++ }
+
+		src := NewRaster(40, 30)
+		src.AttachSink(ss.Sink())
+		src.BeginFrame(40, 30)
+		src.SetAlpha(true)
+		src.Clear(0, 0, 40, 30)
+		src.EndFrameRegion(5, 5, 10, 10) // fullDamage from SetAlpha: must report the full frame
+
+		d := src.Damage()
+		require.Len(t, d, 1)
+		require.Equal(t, [4]int{0, 0, 40, 30}, d[0])
+		require.Equal(t, 1, regions)
+		src.DetachSink()
+	})
+
+	t.Run("SinkEmptyRegionReportsFullFrame", func(t *testing.T) {
+		dst := NewRaster(20, 10)
+		ss := NewSoftwareBackend(dst)
+		src := NewRaster(20, 10)
+		src.AttachSink(ss.Sink())
+		src.BeginFrame(20, 10)
+		src.EndFrameRegion(3, 3, 0, 5) // an empty region: the C reports the whole frame
+
+		d := src.Damage()
+		require.Len(t, d, 1)
+		require.Equal(t, [4]int{0, 0, 20, 10}, d[0])
+		src.DetachSink()
+	})
 }
 
-func TestStreamDetachKeepsCPU(t *testing.T) {
+func TestRaster_DetachSink(t *testing.T) {
 	r := NewRaster(20, 20)
 	r.BeginFrame(20, 20)
 	r.AttachSink(&FuncSink{})
@@ -668,38 +672,4 @@ func TestStreamDetachKeepsCPU(t *testing.T) {
 	r.DetachSink()
 	r.FillRect(0, 0, 20, 20, [4]float32{0, 1, 0, 1}) // back on the CPU path
 	require.Equal(t, uint32(0x0000FF00), px(r, 5, 5))
-}
-
-func TestSinkDamageHonorsFullFrame(t *testing.T) {
-	dst := NewRaster(40, 30)
-	var regions int
-	ss := NewSoftwareBackend(dst)
-	ss.Sink().(*FuncSink).EndFrameFunc = func() { regions++ }
-
-	src := NewRaster(40, 30)
-	src.AttachSink(ss.Sink())
-	src.BeginFrame(40, 30)
-	src.SetAlpha(true)
-	src.Clear(0, 0, 40, 30)
-	src.EndFrameRegion(5, 5, 10, 10) // fullDamage from SetAlpha: must report the full frame
-
-	d := src.Damage()
-	require.Len(t, d, 1)
-	require.Equal(t, [4]int{0, 0, 40, 30}, d[0])
-	require.Equal(t, 1, regions)
-	src.DetachSink()
-}
-
-func TestSinkEmptyRegionReportsFullFrame(t *testing.T) {
-	dst := NewRaster(20, 10)
-	ss := NewSoftwareBackend(dst)
-	src := NewRaster(20, 10)
-	src.AttachSink(ss.Sink())
-	src.BeginFrame(20, 10)
-	src.EndFrameRegion(3, 3, 0, 5) // an empty region: the C reports the whole frame
-
-	d := src.Damage()
-	require.Len(t, d, 1)
-	require.Equal(t, [4]int{0, 0, 20, 10}, d[0])
-	src.DetachSink()
 }

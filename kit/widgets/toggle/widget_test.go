@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToggleDrawsSelection(t *testing.T) {
+func TestToggle_Draw(t *testing.T) {
 	tg := New("Bold", true, Opt{})
 	ctx := kit.NewContext(tg)
 	defer ctx.Free()
@@ -27,7 +27,7 @@ func TestToggleDrawsSelection(t *testing.T) {
 	require.NotEqual(t, sel, unsel)
 }
 
-func TestSetIconOnAssigns(t *testing.T) {
+func TestToggle_SetIconOn(t *testing.T) {
 	n := New("", false, Opt{})
 	n.SetIcon(3)
 	n.SetIconOn(7)

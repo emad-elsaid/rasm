@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPickerWheelMapping(t *testing.T) {
+func TestHSVCircle_Drag(t *testing.T) {
 	sw := swatch.New("", kit.Color{1, 0, 0, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	testRD := kit.NewRenderer()

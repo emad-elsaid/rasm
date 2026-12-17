@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestBorrowedBody(t *testing.T) {
+func TestPopoverPanel_Destroy(t *testing.T) {
 	owner := label.New("Open", label.Opt{})
 	body := label.New("Value", label.Opt{})
 	owner.Add(body)

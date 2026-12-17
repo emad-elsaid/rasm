@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRGBHelpers(t *testing.T) {
+func TestRGB(t *testing.T) {
 	c := [4]uint8{10, 20, 30, 255}
 	px := ARGB(c)
 	r, g, b := RGB(px)
@@ -23,7 +23,7 @@ func TestRGBHelpers(t *testing.T) {
 	require.True(t, Near(px, [4]uint8{10, 21, 30, 255}, 1))
 }
 
-func TestPxAndInk(t *testing.T) {
+func TestInk(t *testing.T) {
 	r := gpu.NewRaster(3, 2)
 
 	bg := ARGB([4]uint8{0, 0, 0, 255})
@@ -46,7 +46,7 @@ func TestCheckTimeout(t *testing.T) {
 	require.Error(t, CheckTimeout(-time.Second))
 }
 
-func TestDumpRasterCreatesDirsAndReportsErrors(t *testing.T) {
+func TestDumpRaster(t *testing.T) {
 	r := gpu.NewRaster(4, 4)
 	path := filepath.Join(t.TempDir(), "nested", "out.png")
 	require.NoError(t, DumpRaster(r, path))

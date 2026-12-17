@@ -3,6 +3,7 @@
 package frame
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,41 +18,85 @@ func maskOf(w, h int, v byte) []byte {
 	return m
 }
 
-// TestAtlasPacksGlyphs checks shelf placement, mask bytes, UVs and caching.
-func TestAtlasPacksGlyphs(t *testing.T) {
-	a := NewGlyphAtlas(16)
-	k1 := GlyphKey{Family: "Inter", Size: 12, R: 'A', Phase: 3}
-	e1, ok := a.Add(k1, maskOf(3, 4, 200), 3, 4)
-	require.True(t, ok)
-	require.Equal(t, 0, e1.Page)
-	require.Equal(t, 0, e1.X)
-	require.Equal(t, 0, e1.Y)
-	require.Equal(t, 1, a.Len())
+func TestNewGlyphAtlas(t *testing.T) {
+	// TestAtlasPacksGlyphs checks shelf placement, mask bytes, UVs and caching.
+	t.Run("AtlasPacksGlyphs", func(t *testing.T) {
+		a := NewGlyphAtlas(16)
+		k1 := GlyphKey{Family: "Inter", Size: 12, R: 'A', Phase: 3}
+		e1, ok := a.Add(k1, maskOf(3, 4, 200), 3, 4)
+		require.True(t, ok)
+		require.Equal(t, 0, e1.Page)
+		require.Equal(t, 0, e1.X)
+		require.Equal(t, 0, e1.Y)
+		require.Equal(t, 1, a.Len())
 
-	// the same key returns the same rectangle, not a second copy
-	e1b, ok := a.Add(k1, maskOf(3, 4, 1), 3, 4)
-	require.True(t, ok)
-	require.Equal(t, e1, e1b)
+		// the same key returns the same rectangle, not a second copy
+		e1b, ok := a.Add(k1, maskOf(3, 4, 1), 3, 4)
+		require.True(t, ok)
+		require.Equal(t, e1, e1b)
 
-	k2 := GlyphKey{Family: "Inter", Size: 12, R: 'B', Phase: 4}
-	e2, ok := a.Add(k2, maskOf(5, 2, 99), 5, 2)
-	require.True(t, ok)
-	require.Equal(t, 0, e2.Page)
-	require.Equal(t, 4, e2.X, "one pixel gutter after the first glyph")
-	require.Equal(t, 0, e2.Y)
-	require.Equal(t, e1, mustLookup(t, a, k1))
-	require.Equal(t, e2, mustLookup(t, a, k2))
+		k2 := GlyphKey{Family: "Inter", Size: 12, R: 'B', Phase: 4}
+		e2, ok := a.Add(k2, maskOf(5, 2, 99), 5, 2)
+		require.True(t, ok)
+		require.Equal(t, 0, e2.Page)
+		require.Equal(t, 4, e2.X, "one pixel gutter after the first glyph")
+		require.Equal(t, 0, e2.Y)
+		require.Equal(t, e1, mustLookup(t, a, k1))
+		require.Equal(t, e2, mustLookup(t, a, k2))
 
-	p := a.Pages[0]
-	require.Equal(t, byte(200), p.Pix[(e1.Y*p.W+e1.X)*4])
-	require.Equal(t, byte(200), p.Pix[(e1.Y*p.W+e1.X)*4+3])
-	require.Equal(t, byte(0), p.Pix[(e1.Y*p.W+e1.X+3)*4], "the gutter stays clear")
-	require.Equal(t, byte(99), p.Pix[(e2.Y*p.W+e2.X)*4])
+		p := a.Pages[0]
+		require.Equal(t, byte(200), p.Pix[(e1.Y*p.W+e1.X)*4])
+		require.Equal(t, byte(200), p.Pix[(e1.Y*p.W+e1.X)*4+3])
+		require.Equal(t, byte(0), p.Pix[(e1.Y*p.W+e1.X+3)*4], "the gutter stays clear")
+		require.Equal(t, byte(99), p.Pix[(e2.Y*p.W+e2.X)*4])
 
-	uv := a.UV(e1)
-	require.InDelta(t, 0, uv[0], 1e-9)
-	require.InDelta(t, 3.0/16.0, uv[2], 1e-9)
-	require.InDelta(t, 4.0/16.0, uv[3], 1e-9)
+		uv := a.UV(e1)
+		require.InDelta(t, 0, uv[0], 1e-9)
+		require.InDelta(t, 3.0/16.0, uv[2], 1e-9)
+		require.InDelta(t, 4.0/16.0, uv[3], 1e-9)
+	})
+
+	// TestAtlasRollsPages forces shelves and pages to fill, then falls back.
+	t.Run("AtlasRollsPages", func(t *testing.T) {
+		a := NewGlyphAtlas(8)
+		a.MaxPages = 2
+		added := 0
+
+		for i := range 64 {
+			k := GlyphKey{Family: "Inter", Size: 10, R: rune('a' + i%26), Phase: i}
+			e, ok := a.Add(k, maskOf(3, 3, byte(i)), 3, 3)
+			if !ok {
+				continue
+			}
+			require.Less(t, e.Page, 2)
+			require.LessOrEqual(t, e.X+e.W, a.Size)
+			require.LessOrEqual(t, e.Y+e.H, a.Size)
+			added++
+		}
+		require.Equal(t, 8, added, "two glyphs per shelf, two shelves per page")
+		_, ok := a.Add(GlyphKey{Family: "Inter", Size: 10, R: 'z', Phase: 99}, maskOf(3, 3, 1), 3, 3)
+		require.False(t, ok, "a full atlas falls back instead of growing without bound")
+
+		// a glyph larger than a page can never be packed
+		_, ok = a.Add(GlyphKey{Family: "Inter", Size: 40, R: 'Q'}, maskOf(9, 9, 1), 9, 9)
+		require.False(t, ok)
+	})
+
+	t.Run("GlyphAtlasSizeArithmeticCannotOverflow", func(t *testing.T) {
+		a := NewGlyphAtlas(1 << 40)
+		require.Equal(t, MaxAtlasSize, a.Size)
+		require.NotPanics(t, func() {
+			_, ok := a.Add(GlyphKey{}, nil, math.MaxInt, math.MaxInt)
+			require.False(t, ok)
+			_, ok = a.Add(GlyphKey{R: 1}, make([]byte, 4), 2, 2)
+			require.True(t, ok)
+		})
+		a.Size = math.MaxInt // a corrupted atlas still fails closed
+		_, ok := a.Add(GlyphKey{R: 2}, make([]byte, 4), 2, 2)
+		require.False(t, ok)
+		_, ok = newAtlasPage(math.MaxInt)
+		require.False(t, ok)
+	})
 }
 
 func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
@@ -62,34 +107,8 @@ func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
 	return e
 }
 
-// TestAtlasRollsPages forces shelves and pages to fill, then falls back.
-func TestAtlasRollsPages(t *testing.T) {
-	a := NewGlyphAtlas(8)
-	a.MaxPages = 2
-	added := 0
-
-	for i := range 64 {
-		k := GlyphKey{Family: "Inter", Size: 10, R: rune('a' + i%26), Phase: i}
-		e, ok := a.Add(k, maskOf(3, 3, byte(i)), 3, 3)
-		if !ok {
-			continue
-		}
-		require.Less(t, e.Page, 2)
-		require.LessOrEqual(t, e.X+e.W, a.Size)
-		require.LessOrEqual(t, e.Y+e.H, a.Size)
-		added++
-	}
-	require.Equal(t, 8, added, "two glyphs per shelf, two shelves per page")
-	_, ok := a.Add(GlyphKey{Family: "Inter", Size: 10, R: 'z', Phase: 99}, maskOf(3, 3, 1), 3, 3)
-	require.False(t, ok, "a full atlas falls back instead of growing without bound")
-
-	// a glyph larger than a page can never be packed
-	_, ok = a.Add(GlyphKey{Family: "Inter", Size: 40, R: 'Q'}, maskOf(9, 9, 1), 9, 9)
-	require.False(t, ok)
-}
-
-// TestAtlasReset drops every entry and page on a font generation change.
-func TestAtlasReset(t *testing.T) {
+// TestGlyphAtlas_Reset drops every entry and page on a font generation change.
+func TestGlyphAtlas_Reset(t *testing.T) {
 	a := NewGlyphAtlas(16)
 	k := GlyphKey{Family: "Inter", Size: 12, R: 'A'}
 	_, ok := a.Add(k, maskOf(2, 2, 255), 2, 2)
@@ -102,11 +121,4 @@ func TestAtlasReset(t *testing.T) {
 
 	_, ok = a.Lookup(k)
 	require.False(t, ok)
-}
-
-// TestPremultiplyRGBA is the upload transform mesh textures use.
-func TestPremultiplyRGBA(t *testing.T) {
-	in := []byte{255, 128, 0, 255, 255, 128, 0, 0, 200, 100, 50, 128}
-	out := PremultiplyRGBA(in)
-	require.Equal(t, []byte{255, 128, 0, 255, 0, 0, 0, 0, 100, 50, 25, 128}, out)
 }

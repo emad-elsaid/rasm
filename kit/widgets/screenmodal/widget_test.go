@@ -30,7 +30,7 @@ func (p *placement) Destroy() {
 	p.cleanups++
 }
 
-func TestModalPlacement(t *testing.T) {
+func TestScreenModal_Destroy(t *testing.T) {
 	p := &placement{}
 	w := New(p)
 	require.Equal(t, kit.CursorCrosshair, w.Meta.Cursor)

@@ -4,12 +4,13 @@ package fireball
 
 import "testing"
 
-func shadeFireball(dst []byte, w, h int, seconds float64) {
-	f := Fireball{seconds: seconds, heightScale: 1, brightness: 1, hue: 30}
-	f.shade(dst, w, h)
+func TestFireball_Shade(t *testing.T) {
+	t.Run("ShadeFireball", testShadeFireball)
+	t.Run("ShadeFireballShapeAndMotion", testShadeFireballShapeAndMotion)
+	t.Run("ShadeFireballIgnoresInvalidBuffers", testShadeFireballIgnoresInvalidBuffers)
 }
 
-func TestShadeFireball(t *testing.T) {
+func testShadeFireball(t *testing.T) {
 	const width, height = 16, 16
 	dst := make([]byte, width*height*4)
 
@@ -30,7 +31,7 @@ func TestShadeFireball(t *testing.T) {
 	}
 }
 
-func TestShadeFireballShapeAndMotion(t *testing.T) {
+func testShadeFireballShapeAndMotion(t *testing.T) {
 	const width, height = 160, 180
 	first := make([]byte, width*height*4)
 	second := make([]byte, width*height*4)
@@ -63,10 +64,15 @@ func TestShadeFireballShapeAndMotion(t *testing.T) {
 	}
 }
 
-func TestShadeFireballIgnoresInvalidBuffers(t *testing.T) {
+func testShadeFireballIgnoresInvalidBuffers(t *testing.T) {
 	dst := []byte{1, 2, 3, 4}
 	shadeFireball(dst, 2, 2, 0)
 	if dst[0] != 1 || dst[1] != 2 || dst[2] != 3 || dst[3] != 4 {
 		t.Fatalf("short buffer changed: %v", dst)
 	}
+}
+
+func shadeFireball(dst []byte, w, h int, seconds float64) {
+	f := Fireball{seconds: seconds, heightScale: 1, brightness: 1, hue: 30}
+	f.shade(dst, w, h)
 }

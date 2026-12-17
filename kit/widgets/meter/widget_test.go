@@ -25,7 +25,7 @@ func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 	return r.Pixels()[10*r.Width()+x]
 }
 
-func TestMeterRangeDefaults(t *testing.T) {
+func TestMeter_Low(t *testing.T) {
 	m := New(0, Opt{})
 	require.True(t, m.HasMin)
 	require.True(t, m.HasMax)
@@ -36,7 +36,7 @@ func TestMeterRangeDefaults(t *testing.T) {
 	require.InDelta(t, 1.0, m.Vmax, 0)
 }
 
-func TestMeterMarksFollowRange(t *testing.T) {
+func TestMeter_High(t *testing.T) {
 	m := New(0, Opt{})
 	m.SetBounds(2, 0.5, 3)
 	require.InDelta(t, 1, m.Low(), 0)
@@ -49,7 +49,7 @@ func TestMeterMarksFollowRange(t *testing.T) {
 	require.InDelta(t, 0.5, m.High(), 0)
 }
 
-func TestMeterClampsAndRegions(t *testing.T) {
+func TestMeterRegion(t *testing.T) {
 	m := New(0, Opt{})
 	other := New(0, Opt{})
 	m.SetLow(0.2)
@@ -84,7 +84,7 @@ func TestMeterClampsAndRegions(t *testing.T) {
 	require.Equal(t, 2, meterRegion(m))
 }
 
-func TestMeterDrawsProgress(t *testing.T) {
+func TestMeter_Draw(t *testing.T) {
 	r := drawRig(120, 20)
 	m := New(0, Opt{})
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20

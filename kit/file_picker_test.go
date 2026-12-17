@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestFilePickerSeam(t *testing.T) {
+func TestFilePickerFunc_Pick(t *testing.T) {
 	picker := FilePickerFunc(
 		func(title string, mode FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
 			require.Equal(t, "pick", title)
@@ -20,10 +20,4 @@ func TestFilePickerSeam(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, count)
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, paths)
-}
-
-func TestNewEventKindUnique(t *testing.T) {
-	a, b := NewEventKind(), NewEventKind()
-	require.NotEqual(t, a, b)
-	require.Greater(t, int(a), int(EvGesture))
 }

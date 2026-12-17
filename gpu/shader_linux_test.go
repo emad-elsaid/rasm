@@ -29,7 +29,7 @@ func newTestShaderDriver(t *testing.T) shaderDriver {
 	return driver
 }
 
-func TestShaderDriverUniformsAndResize(t *testing.T) {
+func TestShaderContext_Resize(t *testing.T) {
 	driver := newTestShaderDriver(t)
 	source := shaderTestHeader + `uniform float uValue;
 void main() { color = vec4(uValue, 0.0, 0.0, 1.0); }
@@ -60,35 +60,37 @@ void main() { color = vec4(uResolution.x / 8.0, uResolution.y / 8.0, 0.0, 1.0); 
 	}
 }
 
-func TestShaderDriverTopDownPixels(t *testing.T) {
-	driver := newTestShaderDriver(t)
-	source := shaderTestHeader + `uniform vec2 uResolution;
+func TestShaderDriverLinux_Draw(t *testing.T) {
+	t.Run("ShaderDriverTopDownPixels", func(t *testing.T) {
+		driver := newTestShaderDriver(t)
+		source := shaderTestHeader + `uniform vec2 uResolution;
 void main() { color = vec4(gl_FragCoord.y / uResolution.y, 0.0, 0.0, 1.0); }
 `
-	pixels := make([]byte, 2*3*4)
-	if err := driver.draw(pixels, 2, 3, source, nil); err != nil {
-		t.Fatal(err)
-	}
-	top := pixels[0]
-	bottom := pixels[(3-1)*2*4]
-	if top <= bottom {
-		t.Fatalf("expected top row red > bottom row red, got %d <= %d", top, bottom)
-	}
+		pixels := make([]byte, 2*3*4)
+		if err := driver.draw(pixels, 2, 3, source, nil); err != nil {
+			t.Fatal(err)
+		}
+		top := pixels[0]
+		bottom := pixels[(3-1)*2*4]
+		if top <= bottom {
+			t.Fatalf("expected top row red > bottom row red, got %d <= %d", top, bottom)
+		}
+	})
+
+	t.Run("ShaderDriverMalformedSource", func(t *testing.T) {
+		driver := newTestShaderDriver(t)
+		pixels := make([]byte, 4)
+		err := driver.draw(pixels, 1, 1, "#version 300 es\nthis is not GLSL", nil)
+		if err == nil || !strings.Contains(strings.ToLower(err.Error()), "shader") {
+			t.Fatalf("malformed shader error = %v", err)
+		}
+		if err := driver.draw(pixels, 1, 1, "#version 300 es\nthis is not GLSL", nil); err == nil {
+			t.Fatal("cached malformed shader unexpectedly succeeded")
+		}
+	})
 }
 
-func TestShaderDriverMalformedSource(t *testing.T) {
-	driver := newTestShaderDriver(t)
-	pixels := make([]byte, 4)
-	err := driver.draw(pixels, 1, 1, "#version 300 es\nthis is not GLSL", nil)
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "shader") {
-		t.Fatalf("malformed shader error = %v", err)
-	}
-	if err := driver.draw(pixels, 1, 1, "#version 300 es\nthis is not GLSL", nil); err == nil {
-		t.Fatal("cached malformed shader unexpectedly succeeded")
-	}
-}
-
-func TestShaderDriverIndependentLifetimes(t *testing.T) {
+func TestOpenShaderDriver(t *testing.T) {
 	first := newTestShaderDriver(t)
 	second, err := openShaderDriver()
 	if errors.Is(err, ErrShaderUnavailable) {

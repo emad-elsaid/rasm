@@ -6,6 +6,7 @@ package x11
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	"github.com/jezek/xgb/xproto"
@@ -47,11 +48,14 @@ func TestServable(t *testing.T) {
 	require.False(t, servable(strings.Repeat("x", maxServeBytes+1), true))
 }
 
-func TestSelectionClearDropsOwnership(t *testing.T) {
-	w := &Window{ownsClip: true}
-	w.atoms.clipboard = 7
-	w.dispatch(xproto.SelectionClearEvent{Selection: 8})
-	require.True(t, w.ownsClip)
-	w.dispatch(xproto.SelectionClearEvent{Selection: 7})
-	require.False(t, w.ownsClip)
+func TestWindow_ClipAwait(t *testing.T) {
+	old := clipTimeout
+	clipTimeout = 10 * time.Millisecond
+	t.Cleanup(func() { clipTimeout = old })
+
+	req := &clipRequest{done: make(chan struct{})}
+	w := &Window{clipReq: req}
+	w.clipAwait(req)
+	require.Nil(t, w.clipReq)
+	require.False(t, req.ok)
 }

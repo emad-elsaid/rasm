@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestStandaloneKeys(t *testing.T) {
+func TestFsmenu_Key(t *testing.T) {
 	w := New()
 	require.NotNil(t, filemodel.Of(w))
 
@@ -21,7 +21,7 @@ func TestStandaloneKeys(t *testing.T) {
 	}
 }
 
-func TestFBPlacesHotGoesStale(t *testing.T) {
+func TestFbPlacesHot(t *testing.T) {
 	g := &filemodel.Browser{}
 	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", "BOOKMARKS", false)
 	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", "BOOKMARKS", false)

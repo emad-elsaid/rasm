@@ -4,39 +4,13 @@
 package kit
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
 
-func TestWidgetTextModes(t *testing.T) {
-	original := TextMode()
-	t.Cleanup(func() { SetTextMode(original) })
-	require.Equal(t, gpu.TextSnap, original)
-	render := func(mode gpu.TextMode) []uint32 {
-		SetTextMode(mode)
-		r := gpu.NewRaster(200, 40)
-		rd := NewRenderer()
-		rd.BeginFrame(r, 200, 40)
-		rd.TextOut(4, 25, "library", [4]uint8{255, 255, 255, 255}, false)
-		rd.EndFrame()
-
-		return r.Pixels()
-	}
-	colored := func(px uint32) bool {
-		return px&255 != (px>>8)&255 || px&255 != (px>>16)&255
-	}
-	lcd := render(original | gpu.TextLCD)
-	gray := render(original)
-	require.True(t, slices.ContainsFunc(lcd, colored))
-	require.False(t, slices.ContainsFunc(gray, colored))
-	require.False(t, slices.Equal(gray, render(0)))
-	require.True(t, slices.Equal(gray, render(original)))
-}
-
-func TestNewRendererDefaults(t *testing.T) {
+func TestNewRenderer(t *testing.T) {
 	rd := NewRenderer()
 	require.Equal(t, float32(1), rd.TextScale)
 	require.Equal(t, TextShadowStyle(), rd.Shadow)
@@ -44,14 +18,7 @@ func TestNewRendererDefaults(t *testing.T) {
 	require.Nil(t, rd.R)
 }
 
-func TestSetTextShadowStyleIsTheNewRendererDefault(t *testing.T) {
-	old := TextShadowStyle()
-	defer SetTextShadowStyle(old)
-	SetTextShadowStyle(3)
-	require.Equal(t, 3, NewRenderer().Shadow)
-}
-
-func TestRendererFrameBoundary(t *testing.T) {
+func TestRenderer_BeginFrame(t *testing.T) {
 	rd := NewRenderer()
 	r := gpu.NewRaster(40, 20)
 	rd.BeginFrame(r, 40, 20)
@@ -66,7 +33,7 @@ func TestRendererFrameBoundary(t *testing.T) {
 	require.Positive(t, rd.FontSize())
 }
 
-func TestTextWidthUsesBackendMetrics(t *testing.T) {
+func TestRenderer_TextWidth(t *testing.T) {
 	rd := NewRenderer()
 	calls := 0
 	r := gpu.NewRaster(1, 1)
@@ -98,4 +65,51 @@ var SharedFrame = testFrame
 
 func SharedRD() *Renderer {
 	return testRD
+}
+
+func TestRenderer_RoundBox(t *testing.T) {
+	r := drawRig(60, 30)
+	testRD.RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
+	// top-left is rounded away, bottom-left stays square
+	require.Zero(t, pixel(r, 10, 5)&0x00FFFFFF)
+	require.NotZero(t, pixel(r, 10, 24)&0x00FFFFFF)
+}
+
+func TestRenderer_TextIn(t *testing.T) {
+	t.Run("TextInEllipsizes", func(t *testing.T) {
+		r := gpu.NewRaster(200, 24)
+		testFrame(r)
+		testRD.ClipReset(200, 24)
+		// wide text in a narrow rect: drawn, and narrower than the full text
+		full := "the quick brown fox jumps over the lazy dog"
+		rect := R(0, 0, 80, 24)
+		drawn := testRD.TextIn(rect, full, ActiveTheme().Text, AlignLeft, false)
+		require.Less(t, drawn, testRD.TextWidth(full, false))
+		require.Greater(t, drawn, float32(10))
+	})
+
+	t.Run("EllipsisAlwaysDraws", func(t *testing.T) {
+		r := gpu.NewRaster(40, 20)
+		testFrame(r)
+		testRD.ClipReset(40, 20)
+		w := testRD.TextIn(R(0, 0, 6, 20), "some long text", ActiveTheme().Text, AlignLeft, false)
+		require.Greater(t, w, float32(0)) // at least the ellipsis
+	})
+}
+
+func TestRenderer_ClipPush(t *testing.T) {
+	r := gpu.NewRaster(50, 20)
+	testFrame(r)
+	testRD.ClipReset(50, 20)
+	testRD.ClipPush(10, 10, 5, 5) // intersects [10..15]
+	testRD.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
+	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+
+	for _, p := range r.Pixels() {
+		require.Zero(t, p)
+	}
+	testRD.ClipPop() // back to [10..15]
+	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	require.NotZero(t, pxAt(r, 12, 12))
+	require.Zero(t, pxAt(r, 0, 0))
 }

@@ -46,28 +46,32 @@ func newDot() *dot {
 	return d
 }
 
-func TestExternalPluginWidget(t *testing.T) {
-	n := newDot()
-	require.NotNil(t, n)
-	require.Equal(t, "plugin-dot", n.Type())
-	require.Same(t, n, n.Widget)
-	require.Nil(t, n.Parent)
-	require.Equal(t, float32(1), n.Weight)
+func TestInitBase(t *testing.T) {
+	t.Run("BaseDefaults", kit.CheckBaseDefaults)
 
-	root := column.New(column.Opt{})
-	require.True(t, root.Add(n))
-	ctx := kit.NewContext(root)
-	defer ctx.Free()
+	t.Run("ExternalPluginWidget", func(t *testing.T) {
+		n := newDot()
+		require.NotNil(t, n)
+		require.Equal(t, "plugin-dot", n.Type())
+		require.Same(t, n, n.Widget)
+		require.Nil(t, n.Parent)
+		require.Equal(t, float32(1), n.Weight)
 
-	r := gpu.NewRaster(120, 80)
-	ctx.Render(r, 120, 80, true)
+		root := column.New(column.Opt{})
+		require.True(t, root.Add(n))
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
 
-	require.Positive(t, n.W)
-	require.Positive(t, n.H)
-	x, y := n.X+n.W/2, n.Y+n.H/2
-	require.Less(t, y*r.Width()+x, len(r.Pixels()))
-	pix := r.Pixels()[y*r.Width()+x]
-	require.Equal(t, uint32(0x00FF0000), pix, "the plugin's Draw reached the raster")
+		r := gpu.NewRaster(120, 80)
+		ctx.Render(r, 120, 80, true)
+
+		require.Positive(t, n.W)
+		require.Positive(t, n.H)
+		x, y := n.X+n.W/2, n.Y+n.H/2
+		require.Less(t, y*r.Width()+x, len(r.Pixels()))
+		pix := r.Pixels()[y*r.Width()+x]
+		require.Equal(t, uint32(0x00FF0000), pix, "the plugin's Draw reached the raster")
+	})
 }
 
 type counterButton struct {
@@ -93,81 +97,91 @@ func (b *counterButton) Press(*kit.InputEvent) int {
 	return 1
 }
 
-func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
-	root := column.New(column.Opt{})
-	first := newCounterButton()
-	second := newCounterButton()
-	require.Equal(t, "counter", first.Type())
-	require.Nil(t, first.Parent)
-	require.Same(t, first, first.Widget)
-	require.Equal(t, float32(1), first.Weight)
-	require.True(t, first.Visible() && first.Enabled())
-	require.Equal(t, 1, first.Press(nil))
-	require.Equal(t, 1, first.clicks)
+func TestBase_Add(t *testing.T) {
+	t.Run("TreeInsertion", kit.CheckTreeInsertion)
 
-	ctx := kit.NewContext(root)
-	defer ctx.Free()
-	first.Weight = 2
-	require.False(t, root.Add(&counterButton{}))
-	require.True(t, root.Add(first))
-	require.True(t, root.Add(second))
-	require.Same(t, &first.Base, root.Kids[0])
-	require.Same(t, first, root.Child(0))
-	require.Equal(t, float32(2), first.Weight)
-	ctx.Configure(200, 100)
-	ctx.Layout()
-	require.Equal(t, 1, ctx.Press(first.X+1, first.Y+1, 0))
-	ctx.Release(first.X+1, first.Y+1, 0)
-	require.Equal(t, 2, first.clicks)
-	require.Zero(t, second.clicks)
+	t.Run("Reparenting", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		first := newCounterButton()
+		second := newCounterButton()
+		require.Equal(t, "counter", first.Type())
+		require.Nil(t, first.Parent)
+		require.Same(t, first, first.Widget)
+		require.Equal(t, float32(1), first.Weight)
+		require.True(t, first.Visible() && first.Enabled())
+		require.Equal(t, 1, first.Press(nil))
+		require.Equal(t, 1, first.clicks)
 
-	row := row.New(row.Opt{})
-	require.True(t, root.Add(row))
-	require.True(t, row.Add(first))
-	require.Same(t, row.BaseWidget(), first.Parent)
-	require.Same(t, row, first.Parent.Widget)
-	require.Same(t, first, row.Child(0))
-	require.Equal(t, 2, first.clicks)
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
+		first.Weight = 2
+		require.False(t, root.Add(&counterButton{}))
+		require.True(t, root.Add(first))
+		require.True(t, root.Add(second))
+		require.Same(t, &first.Base, root.Kids[0])
+		require.Same(t, first, root.Child(0))
+		require.Equal(t, float32(2), first.Weight)
+		ctx.Configure(200, 100)
+		ctx.Layout()
+		require.Equal(t, 1, ctx.Press(first.X+1, first.Y+1, 0))
+		ctx.Release(first.X+1, first.Y+1, 0)
+		require.Equal(t, 2, first.clicks)
+		require.Zero(t, second.clicks)
+
+		row := row.New(row.Opt{})
+		require.True(t, root.Add(row))
+		require.True(t, row.Add(first))
+		require.Same(t, row.BaseWidget(), first.Parent)
+		require.Same(t, row, first.Parent.Widget)
+		require.Same(t, first, row.Child(0))
+		require.Equal(t, 2, first.clicks)
+	})
 }
 
-func TestTypedRootAndHeaderOwnTheirBase(t *testing.T) {
-	root := column.New(column.Opt{})
-	header := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
-	defer ctx.Free()
+func TestContext_SetHeader(t *testing.T) {
+	t.Run("HeaderReplacement", kit.CheckHeaderReplacement)
 
-	ctx.SetHeader(header)
-	require.Same(t, ctx, root.CtxRoot)
-	require.Same(t, ctx, header.BaseWidget().CtxRoot)
-	require.Same(t, root.BaseWidget(), ctx.Root)
-	require.Same(t, header.BaseWidget(), ctx.Header)
+	t.Run("RootAndHeaderOwnership", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		header := column.New(column.Opt{})
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+		require.Same(t, ctx, root.CtxRoot)
+		require.Same(t, ctx, header.BaseWidget().CtxRoot)
+		require.Same(t, root.BaseWidget(), ctx.Root)
+		require.Same(t, header.BaseWidget(), ctx.Header)
+	})
 }
 
-func TestWidgetOperationsAcceptConcreteWidgets(t *testing.T) {
-	root := column.New(column.Opt{})
-	button := newCounterButton()
-	require.True(t, root.Add(button))
-	ctx := kit.NewContext(root)
-	defer ctx.Free()
-	ctx.Configure(200, 100)
-	ctx.Layout()
+func TestBase_Invalidate(t *testing.T) {
+	t.Run("WidgetOperationsAcceptConcreteWidgets", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		button := newCounterButton()
+		require.True(t, root.Add(button))
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
+		ctx.Configure(200, 100)
+		ctx.Layout()
 
-	kit.Invalidate(button)
-	ctx.LayoutDirty = false
-	kit.Relayout(button)
-	require.True(t, ctx.LayoutDirty)
-
-	textarea := textarea.New("", textarea.Opt{})
-	require.True(t, root.Add(textarea))
-	ctx.FocusNode(textarea)
-	require.Same(t, textarea.BaseWidget(), ctx.Focus)
-}
-
-func TestInvalidateNilWidgetIsSafe(t *testing.T) {
-	require.NotPanics(t, func() {
-		kit.Invalidate(nil)
-		var button *counterButton
 		kit.Invalidate(button)
+		ctx.LayoutDirty = false
+		kit.Relayout(button)
+		require.True(t, ctx.LayoutDirty)
+
+		textarea := textarea.New("", textarea.Opt{})
+		require.True(t, root.Add(textarea))
+		ctx.FocusNode(textarea)
+		require.Same(t, textarea.BaseWidget(), ctx.Focus)
+	})
+
+	t.Run("InvalidateNilWidgetIsSafe", func(t *testing.T) {
+		require.NotPanics(t, func() {
+			kit.Invalidate(nil)
+			var button *counterButton
+			kit.Invalidate(button)
+		})
 	})
 }
 
@@ -182,7 +196,7 @@ func rig() (*kit.Context, *kit.Base) {
 	return ctx, root
 }
 
-func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
+func TestBase_Has(t *testing.T) {
 	cases := []struct {
 		name string
 		new  func() *kit.Base
@@ -226,7 +240,7 @@ func TestCapabilitiesOnBuiltInClasses(t *testing.T) {
 	}
 }
 
-func TestInputCapsDriveFocusAndIME(t *testing.T) {
+func TestContext_FocusNode(t *testing.T) {
 	ctx, root := rig()
 
 	txt := text.New("", "", text.Opt{})
@@ -264,7 +278,7 @@ func TestInputCapsDriveFocusAndIME(t *testing.T) {
 	require.NotNil(t, kit.ImeCompOf(ta)) // the textarea's own composition
 }
 
-func TestBeginEditAndEditKey(t *testing.T) {
+func TestBeginEdit(t *testing.T) {
 	ctx, root := rig()
 	a := text.New("", "", text.Opt{})
 	a.Text = "one"

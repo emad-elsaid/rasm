@@ -33,7 +33,7 @@ func saveThemeState(t *testing.T) {
 	})
 }
 
-func TestThemeKeyTableIntegrity(t *testing.T) {
+func TestFindThemeKey(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 	require.Len(t, themeKeys, 370)
@@ -91,99 +91,137 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 	}
 }
 
-func TestThemeKeyTableAgainstDarkPreset(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+func TestThemeColor(t *testing.T) {
+	t.Run("ThemeKeyTableAgainstDarkPreset", func(t *testing.T) {
+		saveThemeState(t)
+		require.NoError(t, SetTheme("dark"))
 
-	colors := []struct {
-		key  string
-		want [4]uint8
-	}{
-		{"region.background", [4]uint8{48, 48, 48, 255}},
-		{"button.background", [4]uint8{84, 84, 84, 255}},
-		{"checkbox.background", [4]uint8{84, 84, 84, 255}},
-		{"slider.background", [4]uint8{84, 84, 84, 255}},
-		{"panel.background", [4]uint8{61, 61, 61, 255}},
-		{"panel.sub_background", [4]uint8{0, 0, 0, 31}},
-		{"panel.border", [4]uint8{255, 255, 255, 17}},
-		{"text", [4]uint8{230, 230, 230, 255}},
-		{"text.highlight", [4]uint8{255, 255, 255, 255}},
-		{"widget.emboss", [4]uint8{0, 0, 0, 38}},
-		{"caret", [4]uint8{113, 168, 255, 255}},
-		{"selection.background", [4]uint8{71, 114, 179, 128}},
-		{"menu.background", [4]uint8{40, 40, 40, 255}},
-		{"text_field.fill", [4]uint8{255, 255, 255, 51}},
-		{"tooltip.text", [4]uint8{217, 217, 217, 255}},
-		{"popup.background", [4]uint8{24, 24, 24, 255}},
-		{"curve.fill", [4]uint8{0, 0, 0, 89}},
-		{"pie_menu.fill", [4]uint8{84, 84, 84, 255}},
-		{"file_browser.space.background", [4]uint8{40, 40, 40, 255}},
-		{"file_browser.row_alternate", [4]uint8{255, 255, 255, 4}},
-		{"node_editor.grid", [4]uint8{48, 48, 48, 255}},
-		{"node_editor.node.selected", [4]uint8{237, 87, 0, 255}},
-		{"area_header.background", [4]uint8{48, 48, 48, 255}},
-		{"editor.outline.active", [4]uint8{255, 255, 255, 42}},
-	}
-	for _, tc := range colors {
-		t.Run(tc.key, func(t *testing.T) {
+		colors := []struct {
+			key  string
+			want [4]uint8
+		}{
+			{"region.background", [4]uint8{48, 48, 48, 255}},
+			{"button.background", [4]uint8{84, 84, 84, 255}},
+			{"checkbox.background", [4]uint8{84, 84, 84, 255}},
+			{"slider.background", [4]uint8{84, 84, 84, 255}},
+			{"panel.background", [4]uint8{61, 61, 61, 255}},
+			{"panel.sub_background", [4]uint8{0, 0, 0, 31}},
+			{"panel.border", [4]uint8{255, 255, 255, 17}},
+			{"text", [4]uint8{230, 230, 230, 255}},
+			{"text.highlight", [4]uint8{255, 255, 255, 255}},
+			{"widget.emboss", [4]uint8{0, 0, 0, 38}},
+			{"caret", [4]uint8{113, 168, 255, 255}},
+			{"selection.background", [4]uint8{71, 114, 179, 128}},
+			{"menu.background", [4]uint8{40, 40, 40, 255}},
+			{"text_field.fill", [4]uint8{255, 255, 255, 51}},
+			{"tooltip.text", [4]uint8{217, 217, 217, 255}},
+			{"popup.background", [4]uint8{24, 24, 24, 255}},
+			{"curve.fill", [4]uint8{0, 0, 0, 89}},
+			{"pie_menu.fill", [4]uint8{84, 84, 84, 255}},
+			{"file_browser.space.background", [4]uint8{40, 40, 40, 255}},
+			{"file_browser.row_alternate", [4]uint8{255, 255, 255, 4}},
+			{"node_editor.grid", [4]uint8{48, 48, 48, 255}},
+			{"node_editor.node.selected", [4]uint8{237, 87, 0, 255}},
+			{"area_header.background", [4]uint8{48, 48, 48, 255}},
+			{"editor.outline.active", [4]uint8{255, 255, 255, 42}},
+		}
+		for _, tc := range colors {
+			t.Run(tc.key, func(t *testing.T) {
+				got, ok := ThemeColor(tc.key)
+				require.True(t, ok)
+				require.Equal(t, RGBA(tc.want), got)
+			})
+		}
+
+		nums := []struct {
+			key  string
+			want float64
+		}{
+			{"button.roundness", 0.2},
+			{"scrollbar.roundness", 0.5},
+			{"popup.roundness", 0.2},
+			{"menu.shadow.strength", 0.2},
+			{"menu.shadow.size", 6},
+			{"panel.roundness", 0.4},
+			{"button.border.width", 1},
+			{"button.emboss.enabled", 1},
+			{"button.gradient.enabled", 0},
+			{"button.gradient.top", 0},
+			{"number_field.gradient.bottom", 0},
+			{"button.corners.top_left", 1},
+		}
+		for _, tc := range nums {
+			t.Run(tc.key, func(t *testing.T) {
+				got, ok := ThemeNum(tc.key)
+				require.True(t, ok)
+				require.InDelta(t, tc.want, got, 1e-6)
+			})
+		}
+
+		// the C's short BK_theme_color names
+		shorts := []struct {
+			key  string
+			want [4]uint8
+		}{
+			{"regular.inner", [4]uint8{84, 84, 84, 255}},
+			{"pulldown.text", [4]uint8{217, 217, 217, 255}},
+			{"scroll.item", [4]uint8{84, 84, 84, 255}},
+			{"panel_back", [4]uint8{61, 61, 61, 255}},
+			{"region_bg", [4]uint8{48, 48, 48, 255}},
+		}
+		for _, tc := range shorts {
 			got, ok := ThemeColor(tc.key)
+			require.True(t, ok, tc.key)
+			require.Equal(t, RGBA(tc.want), got, tc.key)
+		}
+
+		_, ok := ThemeColor("nope")
+		require.False(t, ok)
+		_, ok = ThemeColor("regular.nope")
+		require.False(t, ok)
+		_, ok = ThemeNum("nope")
+		require.False(t, ok)
+		_, ok = ThemeNum("text")
+		require.False(t, ok) // a color, not a number
+		_, ok = ThemeColor("button.roundness")
+		require.False(t, ok) // a number, not a color
+	})
+
+	t.Run("ThemeAliasExactKeyPrecedence", func(t *testing.T) {
+		saveThemeState(t)
+
+		for _, colors := range []string{
+			`"foreground":"#010203","button.text":"#040506"`,
+			`"button.text":"#040506","foreground":"#010203"`,
+		} {
+			require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
+			require.NoError(t, SetTheme("AliasOrder"))
+			got, ok := ThemeColor("button.text")
 			require.True(t, ok)
-			require.Equal(t, RGBA(tc.want), got)
-		})
-	}
+			require.Equal(t, RGBA([4]uint8{4, 5, 6, 255}), got)
+		}
+	})
 
-	nums := []struct {
-		key  string
-		want float64
-	}{
-		{"button.roundness", 0.2},
-		{"scrollbar.roundness", 0.5},
-		{"popup.roundness", 0.2},
-		{"menu.shadow.strength", 0.2},
-		{"menu.shadow.size", 6},
-		{"panel.roundness", 0.4},
-		{"button.border.width", 1},
-		{"button.emboss.enabled", 1},
-		{"button.gradient.enabled", 0},
-		{"button.gradient.top", 0},
-		{"number_field.gradient.bottom", 0},
-		{"button.corners.top_left", 1},
-	}
-	for _, tc := range nums {
-		t.Run(tc.key, func(t *testing.T) {
-			got, ok := ThemeNum(tc.key)
-			require.True(t, ok)
-			require.InDelta(t, tc.want, got, 1e-6)
-		})
-	}
-
-	// the C's short BK_theme_color names
-	shorts := []struct {
-		key  string
-		want [4]uint8
-	}{
-		{"regular.inner", [4]uint8{84, 84, 84, 255}},
-		{"pulldown.text", [4]uint8{217, 217, 217, 255}},
-		{"scroll.item", [4]uint8{84, 84, 84, 255}},
-		{"panel_back", [4]uint8{61, 61, 61, 255}},
-		{"region_bg", [4]uint8{48, 48, 48, 255}},
-	}
-	for _, tc := range shorts {
-		got, ok := ThemeColor(tc.key)
-		require.True(t, ok, tc.key)
-		require.Equal(t, RGBA(tc.want), got, tc.key)
-	}
-
-	_, ok := ThemeColor("nope")
-	require.False(t, ok)
-	_, ok = ThemeColor("regular.nope")
-	require.False(t, ok)
-	_, ok = ThemeNum("nope")
-	require.False(t, ok)
-	_, ok = ThemeNum("text")
-	require.False(t, ok) // a color, not a number
-	_, ok = ThemeColor("button.roundness")
-	require.False(t, ok) // a number, not a color
+	t.Run("ThemeReloadReappliesActiveReplacements", func(t *testing.T) {
+		saveThemeState(t)
+		require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
+		require.NoError(t, SetTheme("Reload"))
+		gen := ThemeGen()
+		require.NoError(
+			t,
+			ThemeLoadJSON(
+				[]byte(
+					`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`,
+				),
+			),
+		)
+		require.Equal(t, 2, ThemeAdded())
+		require.Equal(t, gen+2, ThemeGen())
+		require.Equal(t, "Reload", ThemeName())
+		color, ok := ThemeColor("text")
+		require.True(t, ok)
+		require.Equal(t, RGBA([4]uint8{7, 8, 9, 255}), color)
+	})
 }
 
 const aliasThemeJSON = `{
@@ -207,7 +245,7 @@ const aliasThemeJSON = `{
   ]
 }`
 
-func TestThemeAliasesAndCustomKeys(t *testing.T) {
+func TestThemeNum(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 
@@ -286,22 +324,7 @@ func checkCustomThemeKeys(t *testing.T) {
 	require.True(t, ok)
 }
 
-func TestThemeAliasExactKeyPrecedence(t *testing.T) {
-	saveThemeState(t)
-
-	for _, colors := range []string{
-		`"foreground":"#010203","button.text":"#040506"`,
-		`"button.text":"#040506","foreground":"#010203"`,
-	} {
-		require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
-		require.NoError(t, SetTheme("AliasOrder"))
-		got, ok := ThemeColor("button.text")
-		require.True(t, ok)
-		require.Equal(t, RGBA([4]uint8{4, 5, 6, 255}), got)
-	}
-}
-
-func TestThemeSetColorAndNum(t *testing.T) {
+func TestThemeSetColor(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 	gen := ThemeGen()
@@ -383,7 +406,7 @@ func checkThemeShadow(t *testing.T) {
 	require.Equal(t, 200.0, num)
 }
 
-func TestThemeLoadErrors(t *testing.T) {
+func TestThemeCount(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 	before := ThemeCount()
@@ -432,7 +455,7 @@ func TestThemeLoadErrors(t *testing.T) {
 	require.Equal(t, RGBA([4]uint8{1, 2, 3, 255}), c)
 }
 
-func TestThemeRegistry(t *testing.T) {
+func TestThemeAt(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
 	before := ThemeCount()
@@ -477,25 +500,4 @@ func TestThemeRegistry(t *testing.T) {
 	c, ok = ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{230, 230, 230, 255}), c)
-}
-
-func TestThemeReloadReappliesActiveReplacements(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
-	require.NoError(t, SetTheme("Reload"))
-	gen := ThemeGen()
-	require.NoError(
-		t,
-		ThemeLoadJSON(
-			[]byte(
-				`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`,
-			),
-		),
-	)
-	require.Equal(t, 2, ThemeAdded())
-	require.Equal(t, gen+2, ThemeGen())
-	require.Equal(t, "Reload", ThemeName())
-	color, ok := ThemeColor("text")
-	require.True(t, ok)
-	require.Equal(t, RGBA([4]uint8{7, 8, 9, 255}), color)
 }

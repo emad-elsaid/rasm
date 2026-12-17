@@ -58,38 +58,79 @@ func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 	return h, d, &events
 }
 
-func TestDragEnterMotionDropURIList(t *testing.T) {
-	h, d, events := dndFixture(t)
-	h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
-	// a drag from this process: the payload is local, no pipe round-trip
-	h.dragSource = &wl.DataSource{}
-	h.dragText = "tip"
-	h.dragURIs = []string{"file:///tmp/a.txt", "file:///tmp/b%20c.txt"}
+func TestHostState_DragEnter(t *testing.T) {
+	t.Run("DragEnterMotionDropURIList", func(t *testing.T) {
+		h, d, events := dndFixture(t)
+		h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
+		// a drag from this process: the payload is local, no pipe round-trip
+		h.dragSource = &wl.DataSource{}
+		h.dragText = "tip"
+		h.dragURIs = []string{"file:///tmp/a.txt", "file:///tmp/b%20c.txt"}
 
-	d.Dispatch(1, -1, enterBytes(42, 5, 12.5, 7.25, 9))
-	require.Len(t, *events, 1)
-	enter := (*events)[0]
-	require.Equal(t, DragEnter, enter.Phase)
-	require.Equal(t, 12.5, enter.X)
-	require.Equal(t, 7.25, enter.Y)
-	require.Equal(t, "text/uri-list", enter.Mime, "URI lists win over text")
+		d.Dispatch(1, -1, enterBytes(42, 5, 12.5, 7.25, 9))
+		require.Len(t, *events, 1)
+		enter := (*events)[0]
+		require.Equal(t, DragEnter, enter.Phase)
+		require.Equal(t, 12.5, enter.X)
+		require.Equal(t, 7.25, enter.Y)
+		require.Equal(t, "text/uri-list", enter.Mime, "URI lists win over text")
 
-	d.Dispatch(3, -1, motionBytes(20, 30))
-	require.Len(t, *events, 2)
-	require.Equal(t, DragMotion, (*events)[1].Phase)
-	require.Equal(t, float64(20), (*events)[1].X)
+		d.Dispatch(3, -1, motionBytes(20, 30))
+		require.Len(t, *events, 2)
+		require.Equal(t, DragMotion, (*events)[1].Phase)
+		require.Equal(t, float64(20), (*events)[1].X)
 
-	d.Dispatch(4, -1, nil)
-	require.Len(t, *events, 3)
-	drop := (*events)[2]
-	require.Equal(t, DragDrop, drop.Phase)
-	require.Equal(t, "text/uri-list", drop.Mime)
-	require.Equal(t, "file:///tmp/a.txt\r\nfile:///tmp/b%20c.txt\r\n", drop.Text)
-	require.Equal(t, h.dragURIs, drop.URIs)
-	require.Nil(t, h.drag, "the drop ends the drag")
+		d.Dispatch(4, -1, nil)
+		require.Len(t, *events, 3)
+		drop := (*events)[2]
+		require.Equal(t, DragDrop, drop.Phase)
+		require.Equal(t, "text/uri-list", drop.Mime)
+		require.Equal(t, "file:///tmp/a.txt\r\nfile:///tmp/b%20c.txt\r\n", drop.Text)
+		require.Equal(t, h.dragURIs, drop.URIs)
+		require.Nil(t, h.drag, "the drop ends the drag")
+	})
+
+	t.Run("DragEnterWithoutATextMimeIsIgnored", func(t *testing.T) {
+		h, d, events := dndFixture(t)
+		h.offerMimes[9] = []string{"image/png"}
+		d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
+		require.Empty(t, *events)
+		require.Nil(t, h.drag)
+	})
+
+	t.Run("DragEnterUnknownSurfaceIsIgnored", func(t *testing.T) {
+		h, d, events := dndFixture(t)
+		h.offerMimes[9] = []string{"text/plain"}
+		d.Dispatch(1, -1, enterBytes(1, 77, 0, 0, 9))
+		require.Empty(t, *events)
+		require.Nil(t, h.drag)
+	})
+
+	// TestDragEnterUnacceptableOfferDropsStaleDrag covers a missed leave: a new
+	// enter the destination cannot take must not leave the old drag alive, or a
+	// later drop would deliver the old payload.
+	t.Run("DragEnterUnacceptableOfferDropsStaleDrag", func(t *testing.T) {
+		h, d, events := dndFixture(t)
+		h.offerMimes[9] = []string{"text/plain"}
+		d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
+		require.NotNil(t, h.drag)
+
+		other := &wl.DataOffer{}
+		other.SetID(10)
+		h.offers[10] = other
+		h.offerMimes[10] = []string{"image/png"}
+		d.Dispatch(1, -1, enterBytes(2, 5, 0, 0, 10))
+		require.Nil(t, h.drag, "the stale drag is gone")
+		require.Len(t, *events, 1, "only the first enter reached the handler")
+		_, kept := h.offers[9]
+		require.False(t, kept, "the stale offer is forgotten")
+
+		d.Dispatch(4, -1, nil)
+		require.Len(t, *events, 1, "a drop after the ignored enter delivers nothing")
+	})
 }
 
-func TestDragLeave(t *testing.T) {
+func TestHostState_DragLeave(t *testing.T) {
 	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"text/plain;charset=utf-8"}
 	d.Dispatch(1, -1, enterBytes(1, 5, 1, 2, 9))
@@ -100,46 +141,7 @@ func TestDragLeave(t *testing.T) {
 	require.Equal(t, DragLeave, (*events)[1].Phase)
 }
 
-func TestDragEnterWithoutATextMimeIsIgnored(t *testing.T) {
-	h, d, events := dndFixture(t)
-	h.offerMimes[9] = []string{"image/png"}
-	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
-	require.Empty(t, *events)
-	require.Nil(t, h.drag)
-}
-
-func TestDragEnterUnknownSurfaceIsIgnored(t *testing.T) {
-	h, d, events := dndFixture(t)
-	h.offerMimes[9] = []string{"text/plain"}
-	d.Dispatch(1, -1, enterBytes(1, 77, 0, 0, 9))
-	require.Empty(t, *events)
-	require.Nil(t, h.drag)
-}
-
-// TestDragEnterUnacceptableOfferDropsStaleDrag covers a missed leave: a new
-// enter the destination cannot take must not leave the old drag alive, or a
-// later drop would deliver the old payload.
-func TestDragEnterUnacceptableOfferDropsStaleDrag(t *testing.T) {
-	h, d, events := dndFixture(t)
-	h.offerMimes[9] = []string{"text/plain"}
-	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
-	require.NotNil(t, h.drag)
-
-	other := &wl.DataOffer{}
-	other.SetID(10)
-	h.offers[10] = other
-	h.offerMimes[10] = []string{"image/png"}
-	d.Dispatch(1, -1, enterBytes(2, 5, 0, 0, 10))
-	require.Nil(t, h.drag, "the stale drag is gone")
-	require.Len(t, *events, 1, "only the first enter reached the handler")
-	_, kept := h.offers[9]
-	require.False(t, kept, "the stale offer is forgotten")
-
-	d.Dispatch(4, -1, nil)
-	require.Len(t, *events, 1, "a drop after the ignored enter delivers nothing")
-}
-
-func TestDragDropWithoutEnterDoesNothing(t *testing.T) {
+func TestHostState_DragDrop(t *testing.T) {
 	_, d, events := dndFixture(t)
 	d.Dispatch(4, -1, nil)
 	d.Dispatch(3, -1, motionBytes(1, 1))
@@ -147,84 +149,88 @@ func TestDragDropWithoutEnterDoesNothing(t *testing.T) {
 	require.Empty(t, *events)
 }
 
-func TestDragMimePriority(t *testing.T) {
+func TestDragMime(t *testing.T) {
 	require.Equal(t, "text/uri-list", dragMime([]string{"text/plain", "text/uri-list"}))
 	require.Equal(t, "text/plain;charset=utf-8", dragMime([]string{"UTF8_STRING", "text/plain;charset=utf-8"}))
 	require.Equal(t, "UTF8_STRING", dragMime([]string{"image/png", "UTF8_STRING"}))
 	require.Empty(t, dragMime([]string{"image/png"}))
 }
 
-func TestParseURIListSkipsCommentsAndBlanks(t *testing.T) {
+func TestParseURIList(t *testing.T) {
 	text := "# comment\r\nfile:///a\r\n\r\nfile:///b%20c\r\n"
 	require.Equal(t, []string{"file:///a", "file:///b%20c"}, parseURIList(text))
 	require.Empty(t, parseURIList(""))
 	require.Equal(t, []string{"file:///a"}, parseURIList("file:///a")) // no trailing newline
 }
 
-func TestDragStartGuards(t *testing.T) {
-	require.False(t, (*Window)(nil).DragStart("x", nil))
-	require.False(t, (&Window{}).DragStart("x", nil), "no host")
+func TestWindow_DragStart(t *testing.T) {
+	t.Run("DragStartGuards", func(t *testing.T) {
+		require.False(t, (*Window)(nil).DragStart("x", nil))
+		require.False(t, (&Window{}).DragStart("x", nil), "no host")
 
-	h := &hostState{}
-	w := &Window{host: h, open: true}
-	require.False(t, w.DragStart("", nil), "nothing to offer")
-	require.False(t, w.DragStart("x", nil), "no data device manager")
+		h := &hostState{}
+		w := &Window{host: h, open: true}
+		require.False(t, w.DragStart("", nil), "nothing to offer")
+		require.False(t, w.DragStart("x", nil), "no data device manager")
 
-	h.dataManager = &wl.DataDeviceManager{}
-	h.dataDevice = &dataDevice{h: h}
-	w.surface = &wl.Surface{}
-	require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
-}
+		h.dataManager = &wl.DataDeviceManager{}
+		h.dataDevice = &dataDevice{h: h}
+		w.surface = &wl.Surface{}
+		require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
+	})
 
-func TestDragPayload(t *testing.T) {
-	h := &hostState{dragText: "hello", dragURIs: []string{"file:///a", "file:///b"}}
-	require.Equal(t, "hello", h.dragPayload("text/plain"))
-	require.Equal(t, "file:///a\r\nfile:///b\r\n", h.dragPayload("text/uri-list"))
-	h.dragURIs = nil
-	require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
-}
-
-// Race test: asserts nothing, run with -race.
-func TestDragStateConcurrency(t *testing.T) {
-	h := &hostState{dragText: "x"}
-	src := &wl.DataSource{}
-	win := &Window{}
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-
-		for i := range 500 {
-			h.setSerial(uint32(i + 1))
-			h.setDragSource(src, win)
+	// TestWaylandDragLive can only start a real drag after a real press: the
+	// compositor needs the serial of an input event, which no test can fake.
+	t.Run("WaylandDragLive", func(t *testing.T) {
+		liveHost(t)
+		if g.dataDevice == nil {
+			t.Skip("no wl_data_device")
 		}
-	}()
-	go func() {
-		defer wg.Done()
-
-		for range 500 {
-			_, _ = h.dragOrigin()
-			_ = h.lastSerial()
-			_ = h.dragPayload("text/plain")
-			h.clearDragSource(src)
+		ctx := kit.NewContext(column.New(column.Opt{}))
+		win, err := NewWindow("drag test", ctx, 32, 32)
+		require.NoError(t, err)
+		defer win.Free()
+		if g.lastSerial() == 0 {
+			t.Skip("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
 		}
-	}()
-	wg.Wait()
+		require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
+	})
 }
 
-// TestWaylandDragLive can only start a real drag after a real press: the
-// compositor needs the serial of an input event, which no test can fake.
-func TestWaylandDragLive(t *testing.T) {
-	liveHost(t)
-	if g.dataDevice == nil {
-		t.Skip("no wl_data_device")
-	}
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	win, err := NewWindow("drag test", ctx, 32, 32)
-	require.NoError(t, err)
-	defer win.Free()
-	if g.lastSerial() == 0 {
-		t.Skip("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
-	}
-	require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
+func TestHostState_DragPayload(t *testing.T) {
+	t.Run("DragPayload", func(t *testing.T) {
+		h := &hostState{dragText: "hello", dragURIs: []string{"file:///a", "file:///b"}}
+		require.Equal(t, "hello", h.dragPayload("text/plain"))
+		require.Equal(t, "file:///a\r\nfile:///b\r\n", h.dragPayload("text/uri-list"))
+		h.dragURIs = nil
+		require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
+	})
+
+	// Race test: asserts nothing, run with -race.
+	t.Run("DragStateConcurrency", func(t *testing.T) {
+		h := &hostState{dragText: "x"}
+		src := &wl.DataSource{}
+		win := &Window{}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+
+			for i := range 500 {
+				h.setSerial(uint32(i + 1))
+				h.setDragSource(src, win)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+
+			for range 500 {
+				_, _ = h.dragOrigin()
+				_ = h.lastSerial()
+				_ = h.dragPayload("text/plain")
+				h.clearDragSource(src)
+			}
+		}()
+		wg.Wait()
+	})
 }

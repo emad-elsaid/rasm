@@ -54,7 +54,7 @@ func TestLayerSize(t *testing.T) {
 	}
 }
 
-func TestLayerConfigure(t *testing.T) {
+func TestHostState_LayerConfigure(t *testing.T) {
 	win := &Window{host: &hostState{syncMode: true}, open: true, bscale: 1, rscale: 1, lw: 1, lh: 1, w: 1, h: 1}
 	ls := &layerSurface{h: win.host, win: win}
 	win.host.layerConfigure(ls, 7, 100, 50)
@@ -64,63 +64,41 @@ func TestLayerConfigure(t *testing.T) {
 	require.Equal(t, 50, win.lh)
 }
 
-func TestWMGetLayer(t *testing.T) {
-	saved := g.layerShell
-	t.Cleanup(func() { g.layerShell = saved })
+func TestLayerShell_GetLayerSurface(t *testing.T) {
+	t.Run("LayerAnchorsMatchKit", func(t *testing.T) {
+		require.Equal(t, kit.AnchorN, layerAnchorTop)
+		require.Equal(t, kit.AnchorS, layerAnchorBottom)
+		require.Equal(t, kit.AnchorW, layerAnchorLeft)
+		require.Equal(t, kit.AnchorE, layerAnchorRight)
+	})
 
-	g.layerShell = nil
-	win := &Window{}
-	has, layer, ok := win.WMGet("layer")
-	require.True(t, ok)
-	require.Zero(t, has)
-	require.Equal(t, float64(-1), layer)
+	// TestWaylandLayerShellLive maps a top panel through the layer shell.
+	t.Run("WaylandLayerShellLive", func(t *testing.T) {
+		liveHost(t)
+		if g.layerShell == nil {
+			t.Skip("compositor has no zwlr_layer_shell_v1")
+		}
+		t.Setenv("BUI_UI_SCALE", "1")
+		ctx := kit.NewContext(column.New(column.Opt{}))
+		win, err := NewWindow("layer test", ctx, 120, 40)
+		require.NoError(t, err)
+		defer win.Free()
 
-	g.layerShell = &layerShell{}
-	win = &Window{layer: 2, layerOn: true}
-	has, layer, ok = win.WMGet("layer")
-	require.True(t, ok)
-	require.Equal(t, float64(1), has)
-	require.Equal(t, float64(2), layer)
+		has, layer, ok := win.WMGet("layer")
+		require.True(t, ok)
+		require.Equal(t, float64(1), has)
+		require.Equal(t, float64(-1), layer)
 
-	// a zero-value window is still a toplevel
-	_, layer, ok = (&Window{}).WMGet("layer")
-	require.True(t, ok)
-	require.Equal(t, float64(-1), layer)
-}
+		win.WM("anchor", float64(kit.AnchorN|kit.AnchorW|kit.AnchorE), 0)
+		win.WM("layer", float64(layerTop), 0)
+		win.Show()
+		win.RenderNow()
+		require.Equal(t, 1, win.Frames())
 
-func TestLayerAnchorsMatchKit(t *testing.T) {
-	require.Equal(t, kit.AnchorN, layerAnchorTop)
-	require.Equal(t, kit.AnchorS, layerAnchorBottom)
-	require.Equal(t, kit.AnchorW, layerAnchorLeft)
-	require.Equal(t, kit.AnchorE, layerAnchorRight)
-}
-
-// TestWaylandLayerShellLive maps a top panel through the layer shell.
-func TestWaylandLayerShellLive(t *testing.T) {
-	liveHost(t)
-	if g.layerShell == nil {
-		t.Skip("compositor has no zwlr_layer_shell_v1")
-	}
-	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	win, err := NewWindow("layer test", ctx, 120, 40)
-	require.NoError(t, err)
-	defer win.Free()
-
-	has, layer, ok := win.WMGet("layer")
-	require.True(t, ok)
-	require.Equal(t, float64(1), has)
-	require.Equal(t, float64(-1), layer)
-
-	win.WM("anchor", float64(kit.AnchorN|kit.AnchorW|kit.AnchorE), 0)
-	win.WM("layer", float64(layerTop), 0)
-	win.Show()
-	win.RenderNow()
-	require.Equal(t, 1, win.Frames())
-
-	_, layer, _ = win.WMGet("layer")
-	require.Equal(t, float64(2), layer)
-	w, _ := win.GetSize()
-	require.Greater(t, w, 120, "a top panel spans the output")
-	win.Close()
+		_, layer, _ = win.WMGet("layer")
+		require.Equal(t, float64(2), layer)
+		w, _ := win.GetSize()
+		require.Greater(t, w, 120, "a top panel spans the output")
+		win.Close()
+	})
 }
