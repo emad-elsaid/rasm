@@ -29,27 +29,20 @@ type (
 // The active theme, its generation and its mode are read from render and
 // app goroutines alike; every write replaces an immutable snapshot.
 var (
-	activeTheme atomic.Pointer[Theme]
-	themeName   atomic.Pointer[string]
-	themeLight  atomic.Bool
-	themeGen    atomic.Int32
-	themeMarked atomic.Bool // a theme was chosen: BUI_THEME no longer applies
+	initialTheme = theme.DarkTheme
+	activeTheme  atomic.Pointer[Theme]
+	themeName    atomic.Pointer[string]
+	themeLight   atomic.Bool
+	themeGen     atomic.Int32
+	themeMarked  atomic.Bool // a theme was chosen: BUI_THEME no longer applies
 )
-
-func init() {
-	t := theme.DarkTheme
-	activeTheme.Store(&t)
-	n := "dark"
-	themeName.Store(&n)
-}
 
 // ActiveTheme returns the live theme (bk_theme). Treat it as read-only.
 func ActiveTheme() *Theme {
 	if t := activeTheme.Load(); t != nil {
 		return t
 	}
-	t := theme.DarkTheme
-	activeTheme.CompareAndSwap(nil, &t)
+	activeTheme.CompareAndSwap(nil, &initialTheme)
 
 	return activeTheme.Load()
 }
@@ -62,7 +55,7 @@ func setActiveTheme(t Theme) {
 // updateActiveTheme clones the live theme, applies fn and publishes it; fn reruns on a lost race.
 func updateActiveTheme(fn func(*Theme)) {
 	for {
-		old := activeTheme.Load()
+		old := ActiveTheme()
 		t := *old
 		fn(&t)
 		if activeTheme.CompareAndSwap(old, &t) {
@@ -87,7 +80,7 @@ func ThemeName() string {
 		return *p
 	}
 
-	return ""
+	return "dark"
 }
 
 // ErrUnknownTheme is returned for a theme name that resolves to nothing.
@@ -228,10 +221,6 @@ type runtimeSettings struct {
 const DefaultTextMode = gpu.TextSnap
 
 var currentSettings atomic.Pointer[runtimeSettings]
-
-func init() {
-	currentSettings.Store(&runtimeSettings{scale: 1, fontPoints: 11, shadow: true, textMode: DefaultTextMode})
-}
 
 func settingsNow() *runtimeSettings {
 	if s := currentSettings.Load(); s != nil {

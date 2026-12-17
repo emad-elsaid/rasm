@@ -65,7 +65,7 @@ func (s *Scalar) SetValue(v float64) {
 	if v == s.Value {
 		return
 	}
-	recordUndo(n, 0)
+	recordUndoImpl(n, 0)
 	s.Value = v
 	Relayout(n)
 	Changed(n)

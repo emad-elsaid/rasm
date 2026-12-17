@@ -838,17 +838,17 @@ func ThemeColor(key string) ([4]float32, bool) {
 		return zero, false
 	}
 	if slot, ok := shortThemeColorSlots[key]; ok {
-		return RGBA(*themeColorPtr(activeTheme.Load(), slot)), true
+		return RGBA(*themeColorPtr(ActiveTheme(), slot)), true
 	}
 	if before, after, ok := strings.Cut(key, "."); ok {
 		if set, ok := shortThemeSets[before]; ok {
 			if field, ok := shortWColColor(after); ok {
-				return RGBA(*wcolColor(themeWCol(activeTheme.Load(), set), field)), true
+				return RGBA(*wcolColor(themeWCol(ActiveTheme(), set), field)), true
 			}
 		}
 	}
 	if k := findThemeKey(key); k != nil && k.kind == tkColor {
-		return RGBA(*themeKeyColor(activeTheme.Load(), k)), true
+		return RGBA(*themeKeyColor(ActiveTheme(), k)), true
 	}
 	if e := themeCustomFind(activeThemeDef(), key); e != nil && e.isColor {
 		return RGBA(e.color), true
@@ -932,7 +932,7 @@ func shortWColColor(field string) (int, bool) {
 func ThemeNum(key string) (float64, bool) {
 	themeEnvInit()
 	if k := findThemeKey(key); k != nil {
-		return themeKeyGetNum(activeTheme.Load(), k)
+		return themeKeyGetNum(ActiveTheme(), k)
 	}
 	if e := themeCustomFind(activeThemeDef(), key); e != nil && !e.isColor {
 		return e.num, true

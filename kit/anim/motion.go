@@ -158,7 +158,7 @@ type objEntry struct {
 	head *Motion
 }
 
-var animState struct {
+type animationState struct {
 	root         *Motion
 	rootTime     float64
 	lastNow      float64
@@ -177,12 +177,12 @@ var animState struct {
 	inTick       bool
 }
 
-func init() {
-	animState.timeScale = 1.0
-	animState.lagThreshold = 0.5
-	animState.lagAdjusted = 0.033
-	animState.drivers = make(map[driverKey]*driver)
-	animState.objs = make(map[Target]*objEntry)
+var animState = animationState{
+	timeScale:    1,
+	lagThreshold: 0.5,
+	lagAdjusted:  0.033,
+	drivers:      make(map[driverKey]*driver),
+	objs:         make(map[Target]*objEntry),
 }
 
 // The drivers hash.

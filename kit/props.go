@@ -342,7 +342,7 @@ func (v *TextInput) SetValueString(s string) {
 	if v.Text == s {
 		return
 	}
-	recordUndo(n, 1)
+	recordUndoImpl(n, 1)
 	v.Text = s
 	v.followEdit()
 	n.Stale()
@@ -359,7 +359,7 @@ func (v *ColorField) SetValueColor(c Color) {
 	if v.Color == c {
 		return
 	}
-	recordUndo(n, 2)
+	recordUndoImpl(n, 2)
 	v.Color = c
 	Changed(n)
 }

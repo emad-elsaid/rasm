@@ -45,9 +45,7 @@ type undoTextField interface {
 	SetValueString(string)
 }
 
-// recordUndo is bk_undo_record: the "before" of an edit, grouped by
-// interaction; a typing burst within 24 interactions is one step.
-// The C stub in core.go is replaced by this implementation at init.
+// recordUndoImpl captures the pre-edit state, grouping typing within 24 interactions.
 func recordUndoImpl(n *Base, kind int) {
 	ctx := n.Ctx()
 	if ctx == nil || ctx.InInput == 0 || ctx.InUndo {
@@ -412,8 +410,4 @@ func (ctx *Context) PopupOwner(i int) *Base {
 	}
 
 	return nil
-}
-
-func init() {
-	recordUndo = recordUndoImpl
 }

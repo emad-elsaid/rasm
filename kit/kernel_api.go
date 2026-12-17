@@ -89,7 +89,7 @@ func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, al
 // RecordUndo is bk_undo_record: the "before" of an edit.
 func RecordUndo(w Widget, kind int) {
 	if n := BaseOf(w); n != nil {
-		recordUndo(n, kind)
+		recordUndoImpl(n, kind)
 	}
 }
 

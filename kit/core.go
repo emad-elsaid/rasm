@@ -593,10 +593,6 @@ func (v *TextInput) followEdit() {
 	editor.Edit = fresh
 }
 
-// recordUndo is bk_undo_record: the undo stack arrives with the undo
-// port. A nil default means no undo yet.
-var recordUndo = func(n *Base, kind int) {}
-
 // TextEdit, Geom, Region and Context are defined with their ports;
 // placeholders keep the foundation compiling until then.
 
