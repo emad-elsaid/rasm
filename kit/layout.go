@@ -50,9 +50,10 @@ func NaturalW(n *Node, rd *Renderer) int {
 	return w
 }
 
-// Natural is bk_natural: the node's measured size, cached on the epoch.
+// Natural caches the measured size for the current layout epoch and view scale.
 func Natural(n *Node, rd *Renderer) (w, h int) {
-	if n.NatGen == int(gEpoch.Load()) {
+	scale := rd.ViewScale
+	if n.NatGen == int(gEpoch.Load()) && n.natScale == scale {
 		return n.NatW, n.NatH
 	}
 	w, h = 4*rd.Unit(), rd.Unit()
@@ -77,6 +78,7 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 		}
 	}
 	n.NatW, n.NatH = w, h
+	n.natScale = scale
 	n.NatGen = int(gEpoch.Load())
 
 	return n.NatW, n.NatH
@@ -87,10 +89,11 @@ func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
 	changed := n.X != x || n.Y != y || n.W != w || n.H != h
-	if !all && n.Flags&NFArrange == 0 && !changed {
+	if !all && n.Flags&NFArrange == 0 && !changed && n.layoutScale == rd.ViewScale {
 		return // nothing it places from changed
 	}
 	n.Flags &^= NFArrange
+	n.layoutScale = rd.ViewScale
 
 	if n.Flags&NFEvents != 0 && changed {
 		n.Flags |= NFConfigured // reported after layout (Tk's <Configure>)

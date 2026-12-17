@@ -27,11 +27,7 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 		Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
 		Outputs: []Socket{{Name: "Value", Type: "float"}},
 		Kind:    "converter",
-		Controls: []Control{
-			{Kind: "button", Label: "Run"},
-			{Kind: "checkbox", Label: "On", Checked: true},
-			{Kind: "dropdown", Label: "Mode", Options: []string{"Fast", "Exact"}, Index: 1},
-		},
+		Body:    Column(),
 	})
 	checkGraphNodes(t, a, b)
 
@@ -134,12 +130,9 @@ func checkGraphNodes(t *testing.T, a, b *kit.Node) {
 	require.Equal(t, 1, GraphNodeInputs(b))
 	require.Equal(t, 1, GraphNodeOutputs(b))
 	require.Equal(t,
-		[]string{"o|Value|float", "b|Run", "c|On|1", "d|Mode|1|Fast;Exact", "i|Value|float|0.500"},
+		[]string{"o|Value|float", "i|Value|float|0.500"},
 		b.Items.V)
 	require.Equal(t, 0.5, GraphNodeInputValue(b, 0))
-	require.Nil(t, GraphNodeControlValue(b, 0))
-	require.Equal(t, true, GraphNodeControlValue(b, 1))
-	require.Equal(t, 1, GraphNodeControlValue(b, 2))
 	require.False(t, GraphNodeSelected(a))
 	SetGraphNodeSelected(a, true)
 	require.True(t, GraphNodeSelected(a))
@@ -152,17 +145,11 @@ func checkGraphEvents(t *testing.T, ctx *kit.Context, b *kit.Node) {
 	var what string
 	var value any
 	On(b, Handlers{ChangeArgs: func(_ *kit.Node, kind, payload float64) {
-		switch int(kind) {
-		case NodeEventValue:
+		if int(kind) == NodeEventValue {
 			what, value = "value", GraphNodeInputValue(b, int(payload))
-		case NodeEventControl:
-			what, value = "control", NodeValue{Index: int(payload), Value: GraphNodeControlValue(b, int(payload))}
 		}
 	}})
 	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventValue, 0))
 	require.Equal(t, "value", what)
 	require.Equal(t, 0.5, value)
-	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventControl, 2))
-	require.Equal(t, "control", what)
-	require.Equal(t, NodeValue{Index: 2, Value: 1}, value)
 }

@@ -139,6 +139,7 @@ const componentSidebar = [
 
 export default defineConfig({
   title: 'bui-go',
+  appearance: 'dark',
   description: "Blender's UI engine in pure Go",
   base: '/bui-go/',
   ignoreDeadLinks: false,
@@ -148,6 +149,7 @@ export default defineConfig({
   },
 
   themeConfig: {
+    logo: '/bui.svg',
     nav: [
       { text: 'Guide', link: '/guide/introduction' },
       { text: 'Components', link: '/reference/components', activeMatch: '^/(components|reference)/' },

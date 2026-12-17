@@ -21,6 +21,7 @@ type Renderer struct {
 	Clip [4]int // current clip (x0, y0, x1, y1)
 
 	TextScale    float32 // bk_text_scale: the node's font scale
+	ViewScale    float32 // local pixels per unit in a zoomable view; zero uses the context scale
 	Shadow       int     // bk_text_shadow: 0 none, 1 drop, 3 blurred
 	Underline    int     // byte start to underline, -1 none
 	UnderlineEnd int     // byte end to underline
@@ -49,6 +50,13 @@ func RendererOf(n *Node) *Renderer {
 			current.Theme = ctx.ThemeSnapshot()
 
 			return current
+		}
+		if n.layoutScale > 0 && ctx.RD.ViewScale == 0 {
+			// Pointer and keyboard handlers need the same metrics as the last layout.
+			local := *ctx.RD
+			local.ViewScale = n.layoutScale
+
+			return &local
 		}
 
 		return ctx.RD

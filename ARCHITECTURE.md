@@ -121,7 +121,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/menus/menus.go` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` (roles, flags, `A11yNode`, bridge, `A11yHooks`), `kit/a11y/a11y.go` (tree builder, actions, host subtrees) | **done** (host adapters deferred; builder installs itself through `kit.A11yHooks`) |
-| `kit/intern/kit_nodes.c` (graph node, sockets, controls, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go` | **done** |
+| `kit/intern/kit_nodes.c` (graph node, sockets, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go`, `ports.go` | **done**; a widget subtree replaces serialized controls; typed sockets propagate Go values |
 | `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done** (Blender paths) |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; picker configured per context) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/widgets/filebrowser/filelist.go` | **done** |

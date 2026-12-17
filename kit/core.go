@@ -184,17 +184,20 @@ type Base struct {
 	User    any      // caller data; kit never reads it
 	Facade  any      // caller-owned by ui/core; kit never reads it
 
-	X, Y, W, H int
-	Shown      Rect // where the last layout put it (empty: not shown)
-	Reach      int  // how far past its rect it and its kids draw
-	NatW, NatH int
-	NatGen     int
-	Weight     float32
-	Fill       int
-	Corners    int
-	Radius     float32 // HTML look, CSS px; used when HasRadius
-	HasRadius  bool
-	Flags      int
+	X, Y, W, H   int
+	Shown        Rect // where the last layout put it (empty: not shown)
+	Reach        int  // how far past its rect it and its kids draw
+	NatW, NatH   int
+	NatGen       int
+	natScale     float32
+	layoutScale  float32
+	layoutHidden bool
+	Weight       float32
+	Fill         int
+	Corners      int
+	Radius       float32 // HTML look, CSS px; used when HasRadius
+	HasRadius    bool
+	Flags        int
 
 	// common data
 	Text         string // label / title / string value
@@ -255,9 +258,24 @@ type Base struct {
 	OnClick  func(n *Node)
 }
 
-// Visible is NODE_VISIBLE.
+// Visible reports whether both the widget and its parent layout allow it to appear.
 func (n *Node) Visible() bool {
-	return n.Flags&NFVisible != 0
+	return n.Flags&NFVisible != 0 && !n.layoutHidden
+}
+
+// SetLayoutHidden lets a container suppress a child without changing its visibility setting.
+func (n *Node) SetLayoutHidden(hidden bool) {
+	if n.layoutHidden == hidden {
+		return
+	}
+	n.layoutHidden = hidden
+	if ctx := n.Ctx(); hidden && ctx != nil {
+		if ctx.Focus != nil && ctx.Focus.IsWithin(n) {
+			ctx.EndEdit(true)
+		}
+		ctx.contextInput.forget(n)
+		ctx.contextPopup.forget(ctx, n)
+	}
 }
 
 // Enabled is NODE_ENABLED.
@@ -512,6 +530,7 @@ func nodeDetach(child *Node) {
 		p.Kids = slices.Delete(p.Kids, i, i+1)
 	}
 	child.Parent = nil
+	child.layoutHidden = false
 	if c, ok := p.Widget.(DetachObserver); ok {
 		c.Detached(child)
 	}

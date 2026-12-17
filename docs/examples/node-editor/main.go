@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/ui"
 	uinodes "github.com/emad-elsaid/bui-go/ui/nodes"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -31,12 +32,7 @@ func main() {
 		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Controls: []uinodes.Control{
-			{
-				Kind: "dropdown", Label: "Mode",
-				Options: []string{"Add", "Multiply"}, Index: 0,
-			},
-		},
+		Body:     widgets.Dropdown("Mode", []string{"Add", "Multiply"}, "Add"),
 	})
 	out := uinodes.GraphNode("Output", uinodes.GraphNodeOpts{
 		Inputs:   []uinodes.Socket{{Name: "Value", Type: "float"}},

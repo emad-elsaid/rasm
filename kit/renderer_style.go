@@ -4,8 +4,11 @@
 
 package kit
 
-// Scale returns the renderer context's scale, or the process default without a context.
+// Scale returns the local view scale, falling back to the context or process scale.
 func (rd *Renderer) Scale() float32 {
+	if rd != nil && rd.ViewScale > 0 {
+		return rd.ViewScale
+	}
 	if rd != nil && rd.Ctx != nil {
 		return rd.Ctx.Scale()
 	}

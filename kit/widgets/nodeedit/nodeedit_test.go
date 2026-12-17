@@ -8,7 +8,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -80,14 +82,11 @@ func nodeNear(a uint32, c [4]uint8, d int) bool {
 	return true
 }
 
-func TestNodeEditorNodesSocketsAndControls(t *testing.T) {
+func TestNodeEditorNodesAndSockets(t *testing.T) {
 	_, editor := nodeRig(t, 700, 500)
 	a := nodeAdd(t, editor, "Value", 20, 20, []string{"o|Value|float"})
 	mid := nodeAdd(t, editor, "Math", 300, 20, []string{
 		"o|Result|float",
-		"b|Run",
-		"c|Flag|1",
-		"d|Mode|1|Fast;Exact",
 		"i|A|float|0.500",
 		"i|B|int|3",
 	})
@@ -103,7 +102,7 @@ func TestNodeEditorNodesSocketsAndControls(t *testing.T) {
 	require.Equal(t, "A", so.Name)
 	require.Equal(t, "float", so.Type)
 	require.Equal(t, "0.500", so.Value)
-	require.Equal(t, 4, so.Item) // outputs, then controls, then inputs
+	require.Equal(t, 1, so.Item) // outputs then inputs
 	so, ok = sockGet(mid, true, 1)
 	require.True(t, ok)
 	require.Equal(t, "B", so.Name)
@@ -111,7 +110,6 @@ func TestNodeEditorNodesSocketsAndControls(t *testing.T) {
 	_, ok = sockGet(mid, true, 2)
 	require.False(t, ok)
 
-	checkMathControls(t, mid)
 	require.Equal(t, float64(140), kit.GetPropNum(mid, "nwidth"))
 	require.Equal(t, float64(300), kit.GetPropNum(mid, "nx"))
 	require.Equal(t, float64(20), kit.GetPropNum(mid, "ny"))
@@ -301,10 +299,9 @@ func TestNodeEditorViewAll(t *testing.T) {
 	require.Equal(t, float64(150), kit.GetPropNum(editor2, "pany"))
 }
 
-func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
+func TestNodeEditorHitNodeAndSocket(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	a := nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float", "i|In|float|0.500"})
-	b := nodeAdd(t, editor, "B", 300, 20, []string{"b|Run", "c|Flag|0", "d|Mode|0|Fast;Exact"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 
 	cx, cy := nodeCenter(editor, a)
@@ -342,21 +339,6 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 		_, _, ok := fieldAt(editor, int(ix), int(iy))
 
 		return !ok
-	}())
-
-	// controls on B, one row each.
-	for kk := range 3 {
-		ccx := sx(editor, gn(b).x+gn(b).width/2)
-		ccy := sy(editor, ctlY(b, kk))
-		ni, k, found = ctlAt(editor, int(ccx), int(ccy))
-		require.True(t, found, "control %d", kk)
-		require.Equal(t, 1, ni)
-		require.Equal(t, kk, k)
-	}
-	require.False(t, func() bool {
-		_, _, ok := ctlAt(editor, cx, cy)
-
-		return ok
 	}())
 }
 
@@ -423,68 +405,161 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	checkBoxSelection(t, ctx, editor)
 }
 
-func TestNodeEditorControlValuesAndMenus(t *testing.T) {
+func TestGraphBodyPan(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
-	n := nodeAdd(t, editor, "Math", 20, 20, []string{
-		"b|Run", "c|Flag|1", "d|Mode|0|Fast;Exact",
-		"i|A|float|0.500", "i|Count|int|3",
-	})
+	n := nodeAdd(t, editor, "Math", 20, 20, nil)
+	check := controls.NewCheckbox()
+	require.True(t, n.Add(check))
 	nodeLayout(t, ctx, editor, 40, 30, 1)
+	r := gpu.NewRaster(700, 500)
+	ctx.Render(r, 700, 500, true)
 
-	var events []nodeEmit
-	ctx.Tap = func(e kit.Event) {
-		if ev, ok := e.(kit.ChangeEvent); ok {
-			events = append(events, nodeEmit{ev.N, kit.EvChange, ev.A, ev.B})
-		}
-	}
-	ctlPoint := func(k int) (int, int) {
-		return int(sx(editor, gn(n).x+gn(n).width/2)), int(sy(editor, ctlY(n, k)))
-	}
-
-	// a push button changes nothing but reports EV_CONTROL.
-	bx, by := ctlPoint(0)
-	ctx.Press(bx, by, 0)
-	ctx.Release(bx, by, 0)
-	require.Equal(t, "Run", mustCtl(t, n, 0).Label)
-	last := events[len(events)-1]
-	require.Equal(t, evControl, int(last.a))
-	require.Equal(t, float64(0), last.b)
-
-	// a checkbox toggles 1 -> 0.
-	cx, cy := ctlPoint(1)
-	ctx.Press(cx, cy, 0)
-	ctx.Release(cx, cy, 0)
-	c, ok := ctlGet(n, 1)
-	require.True(t, ok)
-	require.Equal(t, 0, c.Value)
-	require.Equal(t, "c|Flag|0", n.Items.V[c.Item])
-	require.Equal(t, evControl, int(events[len(events)-1].a))
-
-	// a dropdown opens its options; picking an entry sets the value.
-	dx, dy := ctlPoint(2)
-	ctx.Press(dx, dy, 0)
-	ctx.Release(dx, dy, 0)
-	require.Equal(t, 1, ctx.PopupCount())
-	menu := ctx.Popup(0)
-	require.Equal(t, 2, menus.MenuRowCount(menu))
-	mr := menus.MenuRowRect(menu, 1)
-	ctx.Press((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
-	ctx.Release((mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2, 0)
-	require.Equal(t, 0, ctx.PopupCount())
-	c, ok = ctlGet(n, 2)
-	require.True(t, ok)
-	require.Equal(t, 1, c.Value)
-	require.Equal(t, "d|Mode|1|Fast;Exact", n.Items.V[c.Item])
-
-	checkValueDrags(t, ctx, editor, n)
+	x, y := check.X+10, check.Y+10
+	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
+	ctx.Motion(x+40, y+25, kit.Button2)
+	ctx.Button(x+40, y+25, 2, true, 0)
+	ctx.Render(r, 700, 500, false)
+	require.Equal(t, x+40, check.X+10)
+	require.Equal(t, y+25, check.Y+10)
+	require.Zero(t, check.Value)
 }
 
-func mustCtl(t *testing.T, n *kit.Node, k int) Ctl {
-	t.Helper()
-	c, ok := ctlGet(n, k)
-	require.True(t, ok)
+func TestGraphBodyZoom(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Preview", 20, 20, nil)
+	body := kit.NewColumn()
+	body.Add(controls.NewButton())
+	body.Add(controls.NewCheckbox())
+	field := text.NewText()
+	body.Add(field)
+	n.Add(body)
+	nodeLayout(t, ctx, editor, 30, 30, .5)
+	ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
+	require.LessOrEqual(t, field.Y+field.H, body.Y+body.H)
+	require.Equal(t, float32(.5), kit.RendererOf(field.BaseWidget()).Scale())
+	require.Equal(t, float32(1), kit.RendererOf(editor).Scale())
+}
 
-	return c
+func TestGraphBodyHidesEditor(t *testing.T) {
+	for _, hide := range []string{"collapse", "zoom"} {
+		t.Run(hide, func(t *testing.T) {
+			ctx, editor := nodeRig(t, 700, 500)
+			n := nodeAdd(t, editor, "Name", 20, 20, nil)
+			field := text.NewText()
+			n.Add(field)
+			nodeLayout(t, ctx, editor, 30, 30, 1)
+			r := gpu.NewRaster(700, 500)
+			ctx.Render(r, 700, 500, true)
+			clickWidget(t, ctx, field)
+			require.Same(t, field.BaseWidget(), ctx.Focus)
+			ctx.Key("x", "x", 0)
+			if hide == "zoom" {
+				NodeEditorSetZoom(editor, .25)
+			} else {
+				n.SetCollapsed(true)
+			}
+			ctx.Render(r, 700, 500, false)
+			require.Nil(t, ctx.Focus)
+			require.Equal(t, "x", field.Text)
+			require.False(t, field.Visible())
+			n.SetCollapsed(false)
+			NodeEditorSetZoom(editor, 1)
+			ctx.Render(r, 700, 500, false)
+			clickWidget(t, ctx, field)
+		})
+	}
+}
+
+func TestGraphBodyContextMenu(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Math", 20, 20, nil)
+	check := controls.NewCheckbox()
+	check.SetEvents(true)
+	n.Add(check)
+	nodeLayout(t, ctx, editor, 40, 30, 1)
+	ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
+	ctx.ContextMenu(check.X+5, check.Y+5, 0)
+	require.Nil(t, ctx.Grab)
+	ctx.ContextMenu(check.X+5, check.Y+5, kit.Ctrl)
+	require.Same(t, editor, ctx.Grab)
+}
+
+func clickWidget(t *testing.T, ctx *kit.Context, w kit.Widget) {
+	t.Helper()
+	child := w.BaseWidget()
+	x, y := child.X+child.W/2, child.Y+child.H/2
+	require.Same(t, child, kit.Hit(ctx.Root, x, y))
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+}
+
+func TestGraphBodyGestures(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Math", 20, 20, []string{"o|Result|float", "i|A|float"})
+	body := kit.NewColumn()
+	button := controls.NewButton()
+	check := controls.NewCheckbox()
+	menu := menus.NewDropdown()
+	menu.SetItems([]string{"Fast", "Exact"})
+	body.Add(button)
+	body.Add(check)
+	body.Add(menu)
+	require.True(t, n.Add(body))
+	nodeLayout(t, ctx, editor, 40, 30, 1)
+	r := gpu.NewRaster(700, 500)
+	render := func() { ctx.Render(r, 700, 500, true) }
+	render()
+
+	_, out, _ := GraphNodeSocketPos(editor, n, false, 0)
+	_, in, _ := GraphNodeSocketPos(editor, n, true, 0)
+	require.Greater(t, float32(body.Y), out)
+	require.Less(t, float32(body.Y+body.H), in)
+	clickWidget(t, ctx, button)
+	clickWidget(t, ctx, check)
+	require.Equal(t, 1.0, check.Value)
+	clickWidget(t, ctx, menu)
+	require.Equal(t, 1, ctx.PopupCount())
+	mr := menus.MenuRowRect(ctx.Popup(0), 1)
+	x, y := (mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+	require.Equal(t, 1.0, menu.Value)
+}
+
+func TestGraphBodyTransforms(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Math", 20, 20, nil)
+	body := kit.NewColumn()
+	check := controls.NewCheckbox()
+	body.Add(check)
+	n.Add(body)
+	nodeLayout(t, ctx, editor, 40, 30, 1)
+	r := gpu.NewRaster(700, 500)
+	render := func() { ctx.Render(r, 700, 500, true) }
+	render()
+	old := kit.NodeRect(body)
+	ctx.Press(120, 60, 0)
+	ctx.Motion(190, 90, 0)
+	ctx.Release(190, 90, 0)
+	render()
+	require.Equal(t, old.Xmin+70, body.X)
+	require.Equal(t, old.Ymin+30, body.Y)
+	NodeEditorSetZoom(editor, 1.5)
+	render()
+	require.Greater(t, body.W, old.W())
+	require.Greater(t, body.H, old.H())
+	clickWidget(t, ctx, check)
+	require.Equal(t, 1.0, check.Value)
+	n.SetCollapsed(true)
+	render()
+	require.Same(t, editor, kit.Hit(editor, check.X+5, check.Y+5))
+}
+
+func TestGraphInputValueDrags(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Math", 20, 20, []string{"i|A|float|0.500", "i|Count|int|3"})
+	nodeLayout(t, ctx, editor, 40, 30, 1)
+	checkValueDrags(t, ctx, editor, n)
 }
 
 func TestNodeEditorBezierEndpoints(t *testing.T) {
@@ -633,29 +708,6 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 		require.Same(t, nodes[1], editor.Kids[l.From])
 		require.Same(t, nodes[2], editor.Kids[l.To])
 	})
-}
-
-func checkMathControls(t *testing.T, mid *kit.Node) {
-	t.Helper()
-	require.Equal(t, 3, ctlCount(mid))
-	c, ok := ctlGet(mid, 0)
-	require.True(t, ok)
-	require.Equal(t, ctlButton, c.Kind)
-	require.Equal(t, "Run", c.Label)
-	c, ok = ctlGet(mid, 1)
-	require.True(t, ok)
-	require.Equal(t, ctlCheck, c.Kind)
-	require.Equal(t, 1, c.Value)
-	c, ok = ctlGet(mid, 2)
-	require.True(t, ok)
-	require.Equal(t, ctlMenu, c.Kind)
-	require.Equal(t, "Mode", c.Label)
-	require.Equal(t, "Fast;Exact", c.Opts)
-	opt, ok := ctlOption(&c, 1)
-	require.True(t, ok)
-	require.Equal(t, "Exact", opt)
-	_, ok = ctlOption(&c, 2)
-	require.False(t, ok)
 }
 
 func checkBoxSelection(t *testing.T, ctx *kit.Context, editor *kit.Node) {

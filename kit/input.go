@@ -561,7 +561,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 	if ctx.customExtraButton(x, y, button, release, mods|bit) {
 		return true
 	}
-	if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y) != nil {
+	if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y, true) != nil {
 		ctx.InInput++
 		ctx.NextButton = button
 		ctx.inPress(x, y, mods|bit)
@@ -871,7 +871,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		return 1
 	}
 
-	target := ctx.hitAll(x, y)
+	target := ctx.pressTarget(x, y, button)
 	if ctx.Focus != nil && target != ctx.Focus {
 		ctx.EndEdit(true)
 	}
@@ -1035,15 +1035,27 @@ func (ctx *Context) cancelPress(mods int) {
 	}
 }
 
-// buttonsTarget is buttons_target: an editor's buttons node that
-// takes middle and right presses.
-func (ctx *Context) buttonsTarget(x, y int) *Node {
+func (ctx *Context) pressTarget(x, y, button int) *Node {
+	if button == 2 || button == 3 {
+		return ctx.buttonsTarget(x, y, true)
+	}
+
+	return ctx.hitAll(x, y)
+}
+
+// Extend buttons_target to editors with interactive descendants.
+func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Node {
 	if ctx.Modal != nil || len(ctx.Popups) > 0 {
 		return nil
 	}
-	n := ctx.hitAll(x, y)
-	if n != nil && n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
-		return n
+
+	for n := range ctx.hitAll(x, y).Lineage() {
+		if n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
+			return n
+		}
+		if !bubble {
+			break
+		}
 	}
 
 	return nil
@@ -1061,7 +1073,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			return 1
 		}
 	}
-	if ctx.buttonsTarget(x, y) != nil && ctx.Grab == nil { // an editor takes the right button
+	if ctx.buttonsTarget(x, y, mods&Ctrl != 0) != nil && ctx.Grab == nil {
 		ctx.NextButton = 3
 		r := ctx.inPress(x, y, mods|Button3)
 		ctx.PressButton = 3

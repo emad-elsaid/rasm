@@ -19,13 +19,12 @@ import (
 )
 
 // Graph node change kinds (the kit's EV_MOVED, EV_SELECT, EV_VALUE,
-// EV_COLLAPSE, EV_CONTROL, EV_LINKS, EV_DELETE and EV_ORDER).
+// EV_COLLAPSE, EV_LINKS, EV_DELETE and EV_ORDER).
 const (
 	NodeEventMove     = 1
 	NodeEventSelect   = 2
 	NodeEventValue    = 3
 	NodeEventCollapse = 4
-	NodeEventControl  = 5
 	NodeEventLinks    = 10
 	NodeEventDelete   = 11
 	NodeEventOrder    = 12
@@ -43,22 +42,13 @@ var nodeClassColors = map[string]string{
 // Socket is one node input or output: a name and a type; only inputs
 // use Value (a field on an unlinked socket).
 type Socket struct {
+	port  *nodeedit.Port
 	Name  string
 	Type  string // float, int, bool, vector, color, ...; empty uses the fallback color
 	Value *float64
 }
 
-// Control is a widget in a node's body: Kind "button", "checkbox" or
-// "dropdown"; Options and Index are the dropdown's.
-type Control struct {
-	Kind    string
-	Label   string
-	Options []string
-	Index   int
-	Checked bool
-}
-
-// NodeValue is a changed socket or control.
+// NodeValue is a changed socket.
 type NodeValue struct {
 	Index int
 	Value any
@@ -73,12 +63,12 @@ type GraphNodeOpts struct {
 	Kind      string      // header color key; empty uses the fallback color
 	Color     *core.Color // overrides Kind's header color
 	Collapsed bool
-	Controls  []Control
+	Body      *kit.Node // optional widget or layout between outputs and inputs
 	OnChange  func(node *kit.Node, what string, value any)
 }
 
 // GraphNode is one node. A value on an unlinked input draws a field;
-// the controls sit in the body between outputs and inputs.
+// the widget sits in the body between outputs and inputs.
 func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 	n := nodeedit.NewGraphNode().BaseWidget()
 	n.SetLabel(title)
@@ -94,6 +84,10 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 		n.SetCollapsed(true)
 	}
 	n.SetItems(graphNodeItems(o))
+	nodeedit.BindPorts(n, ports(o.Inputs), ports(o.Outputs))
+	if o.Body != nil {
+		n.Add(o.Body)
+	}
 	if o.OnChange != nil {
 		cb := o.OnChange
 		core.On(n, core.Handlers{ChangeArgs: func(node *kit.Node, a, b float64) {
@@ -108,9 +102,6 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 				cb(node, "value", NodeValue{Index: i, Value: GraphNodeInputValue(node, i)})
 			case NodeEventCollapse:
 				cb(node, "collapsed", b != 0)
-			case NodeEventControl:
-				i := int(b)
-				cb(node, "control", NodeValue{Index: i, Value: GraphNodeControlValue(node, i)})
 			}
 		}})
 	}
@@ -134,30 +125,11 @@ func graphNodeColor(o GraphNodeOpts) [4]float32 {
 	return c
 }
 
-// graphNodeItems builds the socket list: outputs, controls, then inputs.
+// graphNodeItems builds the socket list: outputs then inputs.
 func graphNodeItems(o GraphNodeOpts) []string {
-	items := make([]string, 0, len(o.Outputs)+len(o.Controls)+len(o.Inputs))
+	items := make([]string, 0, len(o.Outputs)+len(o.Inputs))
 	for _, s := range o.Outputs {
 		items = append(items, "o|"+s.Name+"|"+s.Type)
-	}
-
-	for _, c := range o.Controls {
-		label := c.Label
-		switch c.Kind {
-		case "button":
-			items = append(items, "b|"+label)
-		case "checkbox":
-			items = append(items, fmt.Sprintf("c|%s|%d", label, kit.Btoi(c.Checked)))
-		case "dropdown":
-			idx := max(c.Index, 0)
-			if n := len(c.Options); idx > n-1 {
-				idx = n - 1
-			}
-			if idx < 0 {
-				idx = 0
-			}
-			items = append(items, fmt.Sprintf("d|%s|%d|%s", label, idx, strings.Join(c.Options, ";")))
-		}
 	}
 
 	for _, s := range o.Inputs {
@@ -273,46 +245,6 @@ func GraphNodeInputValue(n *kit.Node, index int) any {
 			return v
 		}
 		k++
-	}
-
-	return nil
-}
-
-// GraphNodeControlValue is upstream's Node.control_value: nil (a button),
-// a bool (a checkbox) or the chosen option's index (a dropdown).
-func GraphNodeControlValue(n *kit.Node, index int) any {
-	if n == nil {
-		return nil
-	}
-	k := 0
-
-	for _, s := range n.Items.V {
-		p := strings.Split(s, "|")
-		if len(p) == 0 {
-			continue
-		}
-
-		switch p[0] {
-		case "b", "c", "d":
-			if p[0] != "b" && len(p) < 3 {
-				continue // malformed item: no value field
-			}
-			if k == index {
-				switch p[0] {
-				case "b":
-					return nil
-				case "c":
-					v, _ := strconv.Atoi(p[2])
-
-					return v != 0
-				default:
-					v, _ := strconv.Atoi(p[2])
-
-					return v
-				}
-			}
-			k++
-		}
 	}
 
 	return nil
@@ -519,9 +451,7 @@ func NodeEditorRemoveNode(n, node *kit.Node) {
 	if n == nil || node == nil || node.Parent != n {
 		return
 	}
-	links := NodeEditorLinks(n)
 	n.Remove(node)
-	applyNodeLinks(n, links)
 }
 
 // NodeEditorSelected is upstream's NodeEditor.selected.

@@ -261,10 +261,10 @@ func (d *demo) nodeGraph() *kit.Node {
 		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-20, 10},
 		Kind:     "converter",
-		Controls: []uinodes.Control{
-			{Kind: "dropdown", Label: "Mode", Options: []string{"Add", "Multiply", "Subtract"}, Index: 0},
-			{Kind: "button", Label: "Evaluate"},
-		},
+		Body: ui.Column(
+			uiwidgets.Dropdown("Mode", []string{"Add", "Multiply", "Subtract"}, "Add"),
+			uiwidgets.Button("Evaluate", uiwidgets.ButtonOpts{OnClick: func() { d.flash("Evaluate clicked") }}),
+		),
 		OnChange: func(n *kit.Node, what string, v any) {
 			d.flash("node %q %s → %v", n.Label, what, v)
 		},

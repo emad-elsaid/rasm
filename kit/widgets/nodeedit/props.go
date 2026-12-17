@@ -73,7 +73,7 @@ func GraphNodeCollapsed(n *kit.Node) bool {
 		return false
 	}
 
-	return kit.GetPropNum(n, "collapsed") != 0
+	return n.Flags&kit.NFCollapsed != 0
 }
 
 // NodeEditorZoom is the editor's zoom factor.
