@@ -16,9 +16,11 @@ func animNodeKey(prop int) string {
 	if prop == anim.PropBackgroundColor {
 		return "bg"
 	}
+
 	return anim.PropName(prop)
 }
 
+// AnimationValue returns RGBA or a scalar in the first component, its unit and read status.
 func (n *Node) AnimationValue(prop int) ([4]float32, int, bool) {
 	k := animNodeKey(prop)
 	if n == nil || k == "" {
@@ -26,11 +28,14 @@ func (n *Node) AnimationValue(prop int) ([4]float32, int, bool) {
 	}
 	if animNodeIsColor(prop) {
 		c, ok := GetPropColor(n, k)
+
 		return c, anim.UnitColor, ok
 	}
+
 	return [4]float32{float32(GetPropNum(n, k))}, anim.UnitNone, true
 }
 
+// SetAnimationValue treats four components as RGBA and any other nonempty input as a scalar.
 func (n *Node) SetAnimationValue(prop int, value []float32, _ int) {
 	k := animNodeKey(prop)
 	if n == nil || k == "" || len(value) == 0 {
@@ -51,6 +56,7 @@ func AnimNodeHas(node *Node, prop, n int) bool {
 	}
 	if n == 4 {
 		_, ok := GetPropColor(node, k)
+
 		return ok
 	}
 	// a number the node doesn't have can't be read apart from a 0: writing it back tells

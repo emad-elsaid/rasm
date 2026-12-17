@@ -17,6 +17,7 @@ func eventRig() (*Context, *Node) {
 	root.Add(n)
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
+
 	return ctx, n
 }
 

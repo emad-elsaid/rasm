@@ -131,6 +131,7 @@ func TestOpenReplacesDeadWindow(t *testing.T) {
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			w := windows[0]
 			windows = windows[1:]
+
 			return w, nil
 		},
 	})
@@ -180,7 +181,10 @@ func TestNilAppIsInert(t *testing.T) {
 	require.Zero(t, a.Render(1, 1, true))
 	require.Nil(t, a.RenderRaster(1, 1, true))
 	require.Zero(t, a.Press(0, 0, 0)+a.Release(0, 0, 0)+a.Motion(0, 0, 0)+a.ContextMenu(0, 0, 0))
-	require.Zero(t, a.Key("a", "a", 0, 0)+a.KeyRelease("a", 0)+a.Wheel(0, 0, 1, 0)+a.Magnify(0, 0, 1, 0)+a.Rotate(0, 0, 1, 0))
+	require.Zero(
+		t,
+		a.Key("a", "a", 0, 0)+a.KeyRelease("a", 0)+a.Wheel(0, 0, 1, 0)+a.Magnify(0, 0, 1, 0)+a.Rotate(0, 0, 1, 0),
+	)
 	a.Bind("x", func() {})
 	a.Close()
 	_, err := a.Open()

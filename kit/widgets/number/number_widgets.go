@@ -33,6 +33,7 @@ func numberText(n *kit.Node) string {
 			}
 		}
 	}
+
 	return buf + n.Suffix
 }
 
@@ -41,6 +42,7 @@ func NumberDisplay(n *kit.Node) string {
 	if !isNumber(n) {
 		return ""
 	}
+
 	return numberText(n)
 }
 
@@ -57,6 +59,7 @@ func numberState(n *kit.Node) *Number {
 	if w, ok := n.Widget.(*Number); ok {
 		return w
 	}
+
 	return &n.Widget.(*Slider).Number
 }
 
@@ -65,6 +68,7 @@ func numberState(n *kit.Node) *Number {
 // ToText is number_to_text.
 func (w *Number) ToText() (string, bool) {
 	n := w.BaseWidget()
+
 	return kit.FormatNumber(n, n.Value), true
 }
 
@@ -83,6 +87,7 @@ func numberFromText(n *kit.Node, s string) bool {
 		return false
 	}
 	n.SetValue(v)
+
 	return true
 }
 
@@ -116,7 +121,7 @@ func numberBeginText(n *kit.Node) {
 	kit.BeginEdit(n, kit.FormatNumber(n, n.Value), true)
 }
 
-// numberFinish is number_finish.
+// FinishEdit applies the active text only when confirmed.
 func (w *Number) FinishEdit(confirm bool) {
 	n := w.BaseWidget()
 	if confirm && n.Edit != nil {
@@ -131,24 +136,30 @@ func (w *Number) CursorAt(x, y int) int {
 	if n.Edit != nil {
 		return kit.CursorText
 	}
+
 	return kit.CursorEW
 }
 
 // -- the drag math -----------------------------------------------------
+
+func integerDragScale(span float64) float64 {
+	if span > 256 {
+		return 1
+	}
+	if span > 32 {
+		return 0.5
+	}
+
+	return 1.0 / 16.0
+}
 
 // numberDragValue is number_drag_value: the cursor-warp mapping; past a
 // limit the start point moves, so dragging back responds at once.
 func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 	state := numberState(n)
 	vmin, vmax := n.Vmin, n.Vmax
-	rng := vmax - vmin
 	if n.Flags&kit.NFInteger != 0 {
-		fac := 1.0 / 16.0
-		if rng > 256 {
-			fac = 1.0
-		} else if rng > 32 {
-			fac = 0.5
-		}
+		fac := integerDragScale(vmax - vmin)
 		t := float64(int64(state.DragStart + (mx-state.DragX0)*fac))
 		t = Snap(n, t, mods)
 		if t < vmin {
@@ -158,6 +169,7 @@ func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 			state.DragX0 += (t - vmax) / fac
 			t = vmax
 		}
+
 		return t
 	}
 	fac := 0.01
@@ -175,6 +187,7 @@ func numberDragValue(n *kit.Node, mx float64, mods int) float64 {
 		state.DragX0 -= (vmax - t) / fac
 		t = vmax
 	}
+
 	return t
 }
 
@@ -199,7 +212,17 @@ func sliderDragValue(n *kit.Node, mx float64, mods int) float64 {
 	if n.Flags&kit.NFInteger != 0 {
 		t = math.Round(t)
 	}
+
 	return Snap(n, t, mods)
+}
+
+func sliderFraction(n *kit.Node) float32 {
+	span := n.Vmax - n.Vmin
+	if span == 0 {
+		return 0
+	}
+
+	return float32((n.Value - n.Vmin) / span)
 }
 
 // scrubValue is scrub_value: a Shift press or release restarts from here.
@@ -208,12 +231,7 @@ func scrubValue(n *kit.Node, e *kit.InputEvent) float64 {
 	if e.Mods&kit.Shift != state.DragMods&kit.Shift {
 		state.DragMods = e.Mods
 		if isSlider(n) {
-			span := n.Vmax - n.Vmin
-			if span != 0 {
-				state.DragF0 = float32((n.Value - n.Vmin) / span)
-			} else {
-				state.DragF0 = 0
-			}
+			state.DragF0 = sliderFraction(n)
 		} else {
 			state.DragStart = n.Value
 		}
@@ -222,20 +240,16 @@ func scrubValue(n *kit.Node, e *kit.InputEvent) float64 {
 	if isSlider(n) {
 		return sliderDragValue(n, float64(e.X), e.Mods)
 	}
+
 	return numberDragValue(n, float64(e.X), e.Mods)
 }
 
 // dragOrigin is drag_origin: the motion within the drag threshold is ignored.
 func dragOrigin(n *kit.Node, e *kit.InputEvent) {
 	state := numberState(n)
-	span := n.Vmax - n.Vmin
 	th := max(3, int(0.15*float32(kit.RendererOf(n).Unit()))) // the core's drag threshold
 	state.DragX0 = float64((e.X - e.Dx) + kit.ClampI(e.Dx, -th, th))
-	if span != 0 {
-		state.DragF0 = float32((n.Value - n.Vmin) / span)
-	} else {
-		state.DragF0 = 0
-	}
+	state.DragF0 = sliderFraction(n)
 	state.DragStart = n.Value
 	state.DragMods = e.Mods
 }
@@ -250,11 +264,13 @@ func numberPress(n *kit.Node, e *kit.InputEvent) int {
 		rd := kit.RendererOf(n)
 		rd.TeClick(n.Edit, float32(e.Lx-rd.Pad()), kit.EvShift(e))
 		kit.Invalidate(n)
+
 		return 1
 	}
 	if kit.EvCtrl(e) { // Blender: Ctrl+click types a value
 		numberBeginText(n)
 		n.DragMode = -1
+
 		return 1
 	}
 	state.DragStart = n.Value
@@ -266,6 +282,7 @@ func numberPress(n *kit.Node, e *kit.InputEvent) int {
 			n.LinkedStart[i] = n.Linked[i].Value
 		}
 	}
+
 	return 1
 }
 
@@ -294,26 +311,13 @@ type dragField struct {
 	start float64
 }
 
-func (w *Number) endMulti(restore bool) {
-	if restore {
-		for i := 0; i < len(w.multi); i++ {
-			field := w.multi[i]
-			field.node.SetValue(field.start)
-		}
-	}
-
-	for _, field := range w.multi {
-		field.node.Flags &^= kit.NFSelected
-		field.node.Invalidate()
-	}
-	w.multi = nil
-}
-
+// ForgetDrag ends a multi-field drag if any field belongs to the removed subtree.
 func (w *Number) ForgetDrag(subtree *kit.Node) {
 	for _, field := range w.multi {
 		if field.node.IsWithin(subtree) {
 			w.endMulti(false)
 			w.DragMode = -1
+
 			return
 		}
 	}
@@ -330,8 +334,8 @@ func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 	threshold := max(3, int(0.25*float32(kit.RendererOf(n).Unit())))
 	if n.DragMode == 2 { // collecting
 		under := ctx.HitAt(n.X+n.W/2, e.Y)
-		if under != nil && under != n && isNumber(under) && under.Enabled() &&
-			under.Flags&kit.NFSelected == 0 && len(w.multi) < maxMulti {
+		otherNumber := under != nil && under != n && isNumber(under)
+		if otherNumber && under.Enabled() && under.Flags&kit.NFSelected == 0 && len(w.multi) < maxMulti {
 			under.Flags |= kit.NFSelected
 			w.multi = append(w.multi, dragField{under, under.Value})
 			kit.Invalidate(under)
@@ -340,11 +344,11 @@ func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 			n.DragMode = 3 // now edit them all
 			w.multiX0 = e.X
 		}
+
 		return 1
 	}
 	// SetValue callbacks can detach a field and end the drag.
-	for i := 0; i < len(w.multi); i++ {
-		field := w.multi[i]
+	for _, field := range w.multi {
 		m := field.node
 		state := numberState(m)
 		state.DragStart = field.start
@@ -361,8 +365,12 @@ func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 		} else {
 			m.SetValue(numberDragValue(m, float64(e.X), e.Mods))
 		}
+		if w.multi == nil {
+			break
+		}
 	}
 	ctx.HasUngrab = false
+
 	return 1
 }
 
@@ -374,8 +382,10 @@ func (w *Number) Dbl(e *kit.InputEvent) int {
 		rd := kit.RendererOf(n)
 		kit.TeSelectWord(n.Edit, rd.TeIndexAt(n.Edit, float32(e.Lx-rd.Pad())))
 		kit.Invalidate(n)
+
 		return 1
 	}
+
 	return numberPress(n, e)
 }
 
@@ -386,6 +396,7 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 		rd := kit.RendererOf(n)
 		rd.TeDrag(n.Edit, float32(e.Lx-rd.Pad()))
 		kit.Invalidate(n)
+
 		return 1
 	}
 	if n.DragMode < 0 {
@@ -406,6 +417,7 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 			w.multi = []dragField{{n, w.DragStart}}
 			w.multiX0 = e.X
 			kit.Invalidate(n)
+
 			return 1
 		}
 		n.DragMode = 1
@@ -422,6 +434,7 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 			}
 		}
 	}
+
 	return 1
 }
 
@@ -455,14 +468,17 @@ func numberRelease(n *kit.Node, e *kit.InputEvent) int {
 		aw := arrowW(n)
 		if e.Lx < aw {
 			numberStep(n, -1)
+
 			return 1
 		}
 		if e.Lx >= n.W-aw {
 			numberStep(n, 1)
+
 			return 1
 		}
 	}
 	numberBeginText(n)
+
 	return 1
 }
 
@@ -476,6 +492,7 @@ func (w *Number) Key(e *kit.InputEvent) int {
 	if kit.ValueKey(n, e) {
 		return 1
 	}
+
 	return 0
 }
 
@@ -486,7 +503,7 @@ func (w *Number) Wheel(e *kit.InputEvent) int {
 	return kit.ValueWheel(n, e)
 }
 
-// Move is number_move.
+// PointerMove updates the hovered arrow zone on a number field.
 func (w *Number) PointerMove(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	// html_number_move port deferred: NFHTML uses this path too
@@ -503,8 +520,10 @@ func (w *Number) PointerMove(e *kit.InputEvent) int {
 	if zone != n.Hot {
 		n.Hot = zone
 		kit.Invalidate(n)
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -512,15 +531,18 @@ func (w *Number) PointerMove(e *kit.InputEvent) int {
 func (w *Number) Leave() int {
 	n := w.BaseWidget()
 	n.Hot = -1
+
 	return 1
 }
 
+// Measure includes the label and formatted value in the preferred width.
 func (w *Number) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
 	tw := rd.TextWidth(numberText(n), false)
 	if n.Label != "" {
 		tw += rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
 	}
+
 	return max(int(tw)+2*rd.Unit(), 5*rd.Unit()), rd.Unit()
 }
 
@@ -540,16 +562,17 @@ func numberTexts(rd *kit.Renderer, n *kit.Node, r kit.Rect, color [4]uint8) {
 
 func drawEditing(rd *kit.Renderer, n *kit.Node) {
 	r := kit.NodeRect(n)
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Textfield, kit.STSelect|kit.STTextInput)
+	w := kit.WidgetState(&rd.Theme.Textfield, kit.STSelect|kit.STTextInput)
 	rd.WidgetTextbut(&w, r, kit.STSelect, n.Corners)
 	rd.TeDraw(n.Edit, &r, w.Text)
 }
 
+// Draw paints the numeric field and its editing or display text.
 func (w *Number) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	if n.Edit != nil {
 		drawEditing(rd, n)
+
 		return
 	}
 	r := kit.NodeRect(n)
@@ -562,22 +585,22 @@ func (w *Number) Draw(rd *kit.Renderer) {
 			st |= kit.STHoverRight
 		}
 	}
-	var colors kit.WCol
-	kit.WidgetState(&colors, &rd.Theme.Num, st)
+	colors := kit.WidgetState(&rd.Theme.Num, st)
 	rd.WidgetNumbut(&colors, &r, st, n.Corners)
 	numberTexts(rd, n, r, colors.Text)
 }
 
+// Draw paints the range fill beneath the numeric readout.
 func (w *Slider) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	if n.Edit != nil {
 		drawEditing(rd, n)
+
 		return
 	}
 	r := kit.NodeRect(n)
 	st := kit.StateOf(n)
-	var colors kit.WCol
-	kit.WidgetState(&colors, &rd.Theme.Numslider, st)
+	colors := kit.WidgetState(&rd.Theme.Numslider, st)
 	span := n.Vmax - n.Vmin
 	if span == 0 {
 		span = 1
@@ -592,6 +615,7 @@ func (w *Number) GetStr(key string) (string, bool) {
 	if key == "display" {
 		return NumberDisplay(n), true
 	}
+
 	return "", false
 }
 
@@ -599,6 +623,7 @@ func (w *Number) GetStr(key string) (string, bool) {
 
 // -- widget types ------------------------------------------------------
 
+// Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
 	kit.Base
 	multi               []dragField
@@ -621,9 +646,9 @@ func (w *Number) SetMax(v float64) {
 
 // SetRange sets both bounds using the same property semantics as SetMin and
 // SetMax.
-func (w *Number) SetRange(min, max float64) {
-	w.SetMin(min)
-	w.SetMax(max)
+func (w *Number) SetRange(lo, hi float64) {
+	w.SetMin(lo)
+	w.SetMax(hi)
 }
 
 // SetStep sets the value increment through the standard property path.
@@ -642,44 +667,88 @@ var (
 	_ kit.TextConverter = (*Number)(nil)
 )
 
+// Press positions the caret, starts Ctrl-click editing or prepares a drag.
 func (w *Number) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return numberPress(n, e)
 }
 
+// Drag scrubs the value or adjusts a group of fields.
 func (w *Number) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return numberDrag(n, e)
 }
 
+// Release ends scrubbing and handles clicks that did not change the value.
 func (w *Number) Release(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return numberRelease(n, e)
 }
 
+// FromText parses numeric input and reports whether it was accepted.
 func (w *Number) FromText(s string) bool {
 	n := w.BaseWidget()
+
 	return numberFromText(n, s)
 }
 
+// StepBy adds signed increments using a fixed step for sliders.
 func (w *Number) StepBy(dir int) {
 	n := w.BaseWidget()
 	numberStep(n, dir)
 }
 
+// Activate opens the inline numeric editor.
 func (w *Number) Activate() {
 	n := w.BaseWidget()
 	numberBeginText(n)
 }
 
+// Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct{ Number }
 
+// WidgetInfo identifies an interactive numeric value field.
 func (*Number) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "number", A11yRole: kit.RoleSpinButton, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone}
+	return kit.Metadata{
+		Name:       "number",
+		A11yRole:   kit.RoleSpinButton,
+		Flags:      kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps:       kit.CapTextInput | kit.CapNoIme,
+		Cursor:     kit.CursorEW,
+		DragCursor: kit.CursorNone,
+	}
 }
 
+func (w *Number) endMulti(restore bool) {
+	if restore {
+		for _, field := range w.multi {
+			field.node.SetValue(field.start)
+			if w.multi == nil {
+				return
+			}
+		}
+	}
+
+	for _, field := range w.multi {
+		field.node.Flags &^= kit.NFSelected
+		field.node.Invalidate()
+	}
+	w.multi = nil
+}
+
+// WidgetInfo exposes the numeric value as a slider.
 func (*Slider) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "slider", A11yRole: kit.RoleSlider, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTabStop | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone}
+	return kit.Metadata{
+		Name:       "slider",
+		A11yRole:   kit.RoleSlider,
+		Flags:      kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps:       kit.CapTabStop | kit.CapNoIme,
+		Cursor:     kit.CursorEW,
+		DragCursor: kit.CursorNone,
+	}
 }
 
 // isDegrees is is_degrees.
@@ -699,6 +768,7 @@ func snapFloat(v, rng float64, small bool) float64 {
 	if rng < 21.0 {
 		return math.Round(v/f) * f
 	}
+
 	return math.Round(v*0.1/f) * 10.0 * f
 }
 
@@ -714,25 +784,27 @@ func Snap(n *kit.Node, v float64, mods int) float64 {
 		if small {
 			m = 100
 		}
+
 		return float64(m * (t / m))
 	}
 	rng := n.Vmax - n.Vmin
-	if isSlider(n) {
-		// numedit_but_SLI: Shift makes the snap finer by ten
-		if small {
-			if rng < 2.10 {
-				return math.Round(v*100.0) * 0.01
-			}
-			if rng < 21.0 {
-				return math.Round(v*10.0) * 0.1
-			}
-			return math.Round(v)
+	if isSlider(n) && small {
+		if rng < 2.10 {
+			return math.Round(v*100.0) * 0.01
 		}
+		if rng < 21.0 {
+			return math.Round(v*10.0) * 0.1
+		}
+
+		return math.Round(v)
+	}
+	if isSlider(n) {
 		return snapFloat(v, rng, false)
 	}
 	// too coarse for unbounded floats, but allowed for degrees
 	if rng >= 21.0 && !isDegrees(n) {
 		rng = 20.0
 	}
+
 	return snapFloat(v, rng, small)
 }

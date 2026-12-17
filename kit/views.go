@@ -34,9 +34,11 @@ func nodeText(n *Node) string {
 	if n.Has(CapMultilineInput) {
 		if c, ok := n.Widget.(StrGetter); ok {
 			s, _ := c.GetStr("value")
+
 			return s
 		}
 	}
+
 	return n.Text
 }
 
@@ -50,7 +52,7 @@ func recordUndoImpl(n *Node, kind int) {
 	}
 
 	for p := range n.Lineage() {
-		if p.Meta.Flags&(ClsPopup) != 0 {
+		if p.Meta.Flags&ClsPopup != 0 {
 			return // popup internals: the owner records
 		}
 	}
@@ -134,6 +136,7 @@ func (ctx *Context) UndoOnce() bool {
 		undoCapture(u, 1)
 		undoApply(ctx, u, 0)
 	}
+
 	return true
 }
 
@@ -148,6 +151,7 @@ func (ctx *Context) RedoOnce() bool {
 		undoApply(ctx, &ctx.Undo[ctx.UndoPos], 1)
 		ctx.UndoPos++
 	}
+
 	return true
 }
 
@@ -162,7 +166,7 @@ func (ctx *Context) undoForget(subtree *Node) {
 	pos := ctx.UndoPos
 	newPos := pos
 
-	for i := 0; i < ctx.NUndo; i++ {
+	for i := range ctx.NUndo {
 		if ctx.Undo[i].node.IsWithin(subtree) {
 			var zero undoEntry
 			ctx.Undo[i] = zero
@@ -198,6 +202,7 @@ func viewOf(n *Node, axis int) (first, vis, total int) {
 	if vis > total {
 		vis = total
 	}
+
 	return first, vis, total
 }
 
@@ -206,6 +211,7 @@ func ViewFractions(n *Node, axis int) (first, last float32) {
 	f, vis, total := viewOf(n, axis)
 	first = ClampF(float32(f)/float32(total), 0, 1)
 	last = ClampF(float32(f+vis)/float32(total), 0, 1)
+
 	return first, last
 }
 
@@ -234,12 +240,15 @@ func viewSetNum(n *Node, key string, v float64) bool {
 	case "view": // moveto fraction
 		_, _, total := viewOf(n, axis)
 		viewSetFirst(n, axis, int(math.Floor(v*float64(total)+0.5)))
+
 		return true
 	case "scroll": // by units
 		first, _, _ := viewOf(n, axis)
 		viewSetFirst(n, axis, first+int(v))
+
 		return true
 	}
+
 	return false
 }
 
@@ -256,14 +265,17 @@ func viewGetNum(n *Node, key string) (float64, bool) {
 		if key[1] == 'l' && key[2] == 'a' {
 			return float64(b), true
 		}
+
 		return float64(a), true
 	case "total", "visible":
 		_, vis, total := viewOf(n, axis)
 		if key[1] == 'v' {
 			return float64(vis), true
 		}
+
 		return float64(total), true
 	}
+
 	return 0, false
 }
 
@@ -323,6 +335,7 @@ func appendNotifications(out []notify, n *Node) []notify {
 	for _, k := range n.Kids {
 		out = appendNotifications(out, k)
 	}
+
 	return out
 }
 
@@ -348,6 +361,7 @@ func (ctx *Context) OpenPopup(popup, owner, parentPopup *Node) {
 	}
 	if len(ctx.Popups) == maxPopups {
 		popup.Free()
+
 		return
 	}
 	if owner != nil {
@@ -406,6 +420,7 @@ func (ctx *Context) PopupIndex(popup *Node) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -419,6 +434,7 @@ func (ctx *Context) Popup(i int) *Node {
 	if i >= 0 && i < len(ctx.Popups) {
 		return ctx.Popups[i]
 	}
+
 	return nil
 }
 
@@ -427,6 +443,7 @@ func (ctx *Context) PopupOwner(i int) *Node {
 	if i >= 0 && i < len(ctx.Popups) {
 		return ctx.Popups[i].Parent
 	}
+
 	return nil
 }
 

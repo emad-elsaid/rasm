@@ -293,6 +293,7 @@ func TestMeshSinkScissor(t *testing.T) {
 	direct := NewRaster(40, 40)
 	viaSink := NewRaster(40, 40)
 	clip := &[4]float32{0, 0, 12, 40}
+
 	draw := func(r *Raster) {
 		r.BeginFrame(40, 40)
 		v := meshQuad(
@@ -303,11 +304,13 @@ func TestMeshSinkScissor(t *testing.T) {
 		)
 		r.Mesh(v, []uint16{0, 1, 2, 0, 2, 3}, tex, 0, clip, 4, 2)
 	}
+
 	draw(direct)
 	src := NewRaster(40, 40)
 	src.AttachSink(NewSoftwareBackend(viaSink).Sink())
 	draw(src)
 	src.DetachSink()
+
 	require.Equal(t, direct.Pixels(), viaSink.Pixels())
 	require.Equal(t, uint32(0x00FFFFFF), px(viaSink, 12, 10))
 	require.Equal(t, uint32(0), px(viaSink, 21, 10), "the mesh clip bounds the draw")

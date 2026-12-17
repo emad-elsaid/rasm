@@ -17,6 +17,7 @@ func TestGBMDisplayIsBoundToTheOpenedDevice(t *testing.T) {
 	e := &eglState{}
 	e.api.getPlatformDisplayEXT = func(platform uint32, native, _ uintptr) uintptr {
 		gotPlatform, gotNative = platform, native
+
 		return 0xD15
 	}
 	d, ok := e.gbmDisplay(0xDEF1CE)

@@ -19,7 +19,8 @@ func TestMotionPropsMount(t *testing.T) {
 	n := widgets.NumberSlider("V", 0.8, widgets.NumberOpts{
 		Initial:    map[string]any{"value": 0.0},
 		Animate:    map[string]any{"value": 1.0},
-		Transition: map[string]any{"duration": 1.0}})
+		Transition: map[string]any{"duration": 1.0},
+	})
 	require.NotNil(t, MotionOf(n), "the metadata is kept")
 	anim.Tick(0)
 	anim.Tick(0.25)
@@ -39,7 +40,8 @@ func TestMotionHeldInitial(t *testing.T) {
 	}
 	n := widgets.NumberSlider("V", 0.8, widgets.NumberOpts{
 		Initial: map[string]any{"value": 0.0},
-		Animate: map[string]any{"factor": 0.0}})
+		Animate: map[string]any{"factor": 0.0},
+	})
 	require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
 	anim.Tick(0)
 	anim.Tick(0.01)

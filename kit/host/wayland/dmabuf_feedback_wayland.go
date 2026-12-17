@@ -53,6 +53,7 @@ func eventArray(data []byte) []byte {
 	if n > len(data)-4 {
 		return nil
 	}
+
 	return data[4 : 4+n]
 }
 
@@ -64,6 +65,7 @@ func devT(b []byte) uint64 {
 	case 4:
 		return uint64(binary.NativeEndian.Uint32(b))
 	}
+
 	return 0
 }
 
@@ -89,19 +91,8 @@ func readDmabufTable(fd int, size uint32) []dmabufTableEntry {
 			Modifier: binary.NativeEndian.Uint64(m[i*16+8:]),
 		}
 	}
-	return t
-}
 
-// takeFD claims the table fd, which can ride on an earlier message of its flush.
-func (f *dmabufFeedback) takeFD(fd int) int {
-	if f.h == nil {
-		return fd
-	}
-	if fd < 0 {
-		fd = f.h.pendingFD
-	}
-	f.h.pendingFD = -1
-	return fd
+	return t
 }
 
 func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
@@ -146,6 +137,19 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 	}
 }
 
+// takeFD claims the table fd, which can ride on an earlier message of its flush.
+func (f *dmabufFeedback) takeFD(fd int) int {
+	if f.h == nil {
+		return fd
+	}
+	if fd < 0 {
+		fd = f.h.pendingFD
+	}
+	f.h.pendingFD = -1
+
+	return fd
+}
+
 // formats is the union of all tranches in tranche order; false before the first done.
 func (f *dmabufFeedback) formats() ([]dmabufFormat, bool) {
 	f.mu.Lock()
@@ -157,12 +161,14 @@ func (f *dmabufFeedback) formats() ([]dmabufFormat, bool) {
 			out = addDmabufFormat(out, fm.Fourcc, fm.Modifiers...)
 		}
 	}
+
 	return out, f.ready
 }
 
 func (f *dmabufFeedback) mainDevice() (uint64, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	return f.main, f.ready
 }
 
@@ -170,5 +176,6 @@ func (f *dmabufFeedback) mainDevice() (uint64, bool) {
 func (f *dmabufFeedback) trancheList() []dmabufTranche {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	return append([]dmabufTranche(nil), f.tranches...)
 }

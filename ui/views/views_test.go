@@ -67,6 +67,7 @@ func treeFixture(t *testing.T) (*kit.Context, *kit.Node, *TreeItem, *TreeItem) {
 	top := NewTreeItem("Top", TreeItemOpts{Data: "payload"},
 		child,
 		NewTreeItem("Leaf", TreeItemOpts{Expanded: new(false)}))
+
 	return ctx, root, top, child
 }
 
@@ -134,7 +135,8 @@ func TestGridViewMappingAndCallbacks(t *testing.T) {
 	gv := GridView([]GridItem{
 		{Label: "mat", Icon: "NODE_MATERIAL"},
 		{Label: "red", Color: &Color{1, 0, 0, 1}},
-	}, 1, GridViewOpts{Tile: 3, Rows: 4,
+	}, 1, GridViewOpts{
+		Tile: 3, Rows: 4,
 		OnChange:   func(i int) { changed = i },
 		OnActivate: func(i int) { activated = i },
 	})
@@ -164,6 +166,7 @@ func iconNames(n *kit.Node) []string {
 	for i := range names {
 		names[i], _ = kit.PropStrsAt(n, "icons", i)
 	}
+
 	return names
 }
 
@@ -222,7 +225,7 @@ func TestColNameNegative(t *testing.T) {
 
 func TestTreeToggleMirrorsWithoutCallbacks(t *testing.T) {
 	row := NewTreeItem("x", TreeItemOpts{})
-	var col = "unset"
+	col := "unset"
 	tree := TreeView([]*TreeItem{row}, TreeViewOpts{
 		Columns: []string{"hide", "lock"},
 		OnToggle: func(_ *TreeItem, c string, _ bool) {

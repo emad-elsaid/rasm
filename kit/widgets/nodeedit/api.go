@@ -9,6 +9,7 @@ func NewNodeEditor() *NodeEditor {
 	w := &NodeEditor{}
 	kit.InitBase(w)
 	w.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
+
 	return w
 }
 
@@ -18,6 +19,7 @@ func NewGraphNode() *GraphNode {
 	kit.InitBase(w)
 	w.data.width = 140 // the default node width
 	w.Color = [4]float32{0.18, 0.18, 0.18, 1}
+
 	return w
 }
 

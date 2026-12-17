@@ -69,6 +69,7 @@ func programs(root, only string) ([]program, error) {
 			return []program{p}, nil
 		}
 	}
+
 	return nil, fmt.Errorf("no example or program named %q", only)
 }
 
@@ -95,6 +96,7 @@ func exampleNames(root, only string) ([]string, error) {
 	if len(names) == 0 {
 		return nil, fmt.Errorf("no examples matched in %s", dir)
 	}
+
 	return names, nil
 }
 
@@ -126,6 +128,7 @@ func buildWasm(root string, progs []program) error {
 		}
 		fmt.Println("built docs/public/examples/" + name + ".wasm")
 	}
+
 	return nil
 }
 
@@ -146,6 +149,7 @@ func wasmExec() (string, error) {
 			return path, nil
 		}
 	}
+
 	return "", fmt.Errorf("wasm_exec.js not found in %s", goroot)
 }
 
@@ -154,6 +158,7 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
+
 	return os.WriteFile(dst, b, 0o644)
 }
 

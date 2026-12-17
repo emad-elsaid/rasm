@@ -16,7 +16,6 @@ import (
 
 // init builds the render pass, pipeline, descriptor layout and resources.
 func (b *Backend) init() error {
-	a := b.api
 	rp, err := b.createRenderPass(vkImageLayoutTransferSrc, vkPipelineStageTransfer, vkAccessTransferRead)
 	if err != nil {
 		return err
@@ -26,66 +25,13 @@ func (b *Backend) init() error {
 		return err
 	}
 	// each of the three caches can hold twice its cap in one frame, plus atlas pages.
-	poolSets := uint32(b.maxTextures*6 + frame.DefaultAtlasPages + 2)
-	poolSize := descriptorPoolSize{
-		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: poolSets,
-	}
-	pool := descriptorPoolCreateInfo{
-		SType:         stDescriptorPoolCreateInfo,
-		Flags:         vkDescriptorPoolFreeSet,
-		MaxSets:       poolSets,
-		PoolSizeCount: 1,
-		PPoolSizes:    &poolSize,
-	}
-	if res := a.createDescPool(b.dev, &pool, nil, &b.descPool); res != 0 {
-		return fmt.Errorf("vulkan: descriptor pool: %d", res)
-	}
-	b.onClose(func() { a.destroyDescPool(b.dev, b.descPool, nil) })
-
-	for i, nearest := range []bool{true, false} {
-		s := samplerCreateInfo{
-			SType:        stSamplerCreateInfo,
-			MagFilter:    vkFilterNearest,
-			MinFilter:    vkFilterNearest,
-			MipmapMode:   vkSamplerMipmapNearest,
-			AddressModeU: vkSamplerAddressClampToEdge,
-			AddressModeV: vkSamplerAddressClampToEdge,
-			AddressModeW: vkSamplerAddressClampToEdge,
-			MaxLod:       0,
-		}
-		if !nearest {
-			s.MagFilter, s.MinFilter = vkFilterLinear, vkFilterLinear
-		}
-		if res := a.createSampler(b.dev, &s, nil, &b.samplers[i]); res != 0 {
-			return fmt.Errorf("vulkan: sampler: %d", res)
-		}
-		sampler := b.samplers[i]
-		b.onClose(func() { a.destroySampler(b.dev, sampler, nil) })
+	if err := b.initSamplers(); err != nil {
+		return err
 	}
 
-	cp := commandPoolCreateInfo{SType: stCommandPoolCreateInfo, Flags: vkCommandPoolReset, QueueFamilyIndex: b.qfam}
-	if res := a.createCommandPool(b.dev, &cp, nil, &b.cmdPool); res != 0 {
-		return fmt.Errorf("vulkan: command pool: %d", res)
+	if err := b.initCommands(); err != nil {
+		return err
 	}
-	b.onClose(func() { a.destroyCommandPool(b.dev, b.cmdPool, nil) })
-	alloc := commandBufferAllocateInfo{
-		SType: stCommandBufferAllocateInfo, CommandPool: b.cmdPool,
-		Level: vkCommandBufferPrimary, CommandBufferCount: 2,
-	}
-	cmds := [2]uint64{}
-	if res := a.allocateCommandBufs(b.dev, &alloc, &cmds[0]); res != 0 {
-		return fmt.Errorf("vulkan: command buffer: %d", res)
-	}
-	b.cmd, b.pcmd = cmds[0], cmds[1]
-	fence := fenceCreateInfo{SType: stFenceCreateInfo}
-	if res := a.createFence(b.dev, &fence, nil, &b.fence); res != 0 {
-		return fmt.Errorf("vulkan: fence: %d", res)
-	}
-	b.onClose(func() { a.destroyFence(b.dev, b.fence, nil) })
-	if res := a.createFence(b.dev, &fence, nil, &b.pfence); res != 0 {
-		return fmt.Errorf("vulkan: present fence: %d", res)
-	}
-	b.onClose(func() { a.destroyFence(b.dev, b.pfence, nil) })
 	b.onClose(b.destroySwapchain)
 	b.onClose(b.destroyTarget)
 	b.onClose(b.destroyBuffers)
@@ -103,6 +49,7 @@ func (b *Backend) init() error {
 	if size <= 0 {
 		size = defaultVertexBytes
 	}
+
 	return b.createVertexBuffer(size)
 }
 
@@ -155,6 +102,7 @@ func (b *Backend) createRenderPass(final, dstStage, dstAccess uint32) (uint64, e
 		return 0, fmt.Errorf("vulkan: render pass: %d", res)
 	}
 	b.onClose(func() { b.api.destroyRenderPass(b.dev, pass, nil) })
+
 	return pass, nil
 }
 
@@ -178,6 +126,7 @@ func (b *Backend) createPipeline() error {
 	ia := pipelineInputAssemblyStateCreateInfo{
 		SType: stPipelineInputAssemblyState, Topology: vkPrimitiveTriangleList,
 	}
+
 	vp := pipelineViewportStateCreateInfo{
 		SType: stPipelineViewportState, ViewportCount: 1, ScissorCount: 1,
 	}
@@ -191,6 +140,7 @@ func (b *Backend) createPipeline() error {
 	ms := pipelineMultisampleStateCreateInfo{
 		SType: stPipelineMultisampleState, RasterizationSamples: vkSampleCount1,
 	}
+
 	blend := pipelineColorBlendAttachmentState{
 		BlendEnable:         1,
 		SrcColorBlendFactor: vkBlendFactorOne,
@@ -204,6 +154,7 @@ func (b *Backend) createPipeline() error {
 	cb := pipelineColorBlendStateCreateInfo{
 		SType: stPipelineColorBlendState, AttachmentCount: 1, PAttachments: &blend,
 	}
+
 	dyn := [2]uint32{vkDynamicViewport, vkDynamicScissor}
 	ds := pipelineDynamicStateCreateInfo{
 		SType: stPipelineDynamicState, DynamicStateCount: 2, PDynamicStates: &dyn[0],
@@ -265,6 +216,7 @@ func (b *Backend) createPipeline() error {
 		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
 	}
 	b.onClose(func() { a.destroyPipeline(b.dev, b.pipeline, nil) })
+
 	return nil
 }
 
@@ -279,5 +231,77 @@ func (b *Backend) shaderModule(code []byte) (uint64, error) {
 	if res := b.api.createShaderModule(b.dev, &ci, nil, &mod); res != 0 {
 		return 0, fmt.Errorf("vulkan: shader module: %d", res)
 	}
+
 	return mod, nil
+}
+
+func (b *Backend) initSamplers() error {
+	a := b.api
+	poolSets := uint32(b.maxTextures*6 + frame.DefaultAtlasPages + 2)
+	poolSize := descriptorPoolSize{
+		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: poolSets,
+	}
+	pool := descriptorPoolCreateInfo{
+		SType:         stDescriptorPoolCreateInfo,
+		Flags:         vkDescriptorPoolFreeSet,
+		MaxSets:       poolSets,
+		PoolSizeCount: 1,
+		PPoolSizes:    &poolSize,
+	}
+	if res := a.createDescPool(b.dev, &pool, nil, &b.descPool); res != 0 {
+		return fmt.Errorf("vulkan: descriptor pool: %d", res)
+	}
+	b.onClose(func() { a.destroyDescPool(b.dev, b.descPool, nil) })
+
+	for i, nearest := range []bool{true, false} {
+		s := samplerCreateInfo{
+			SType:        stSamplerCreateInfo,
+			MagFilter:    vkFilterNearest,
+			MinFilter:    vkFilterNearest,
+			MipmapMode:   vkSamplerMipmapNearest,
+			AddressModeU: vkSamplerAddressClampToEdge,
+			AddressModeV: vkSamplerAddressClampToEdge,
+			AddressModeW: vkSamplerAddressClampToEdge,
+			MaxLod:       0,
+		}
+		if !nearest {
+			s.MagFilter, s.MinFilter = vkFilterLinear, vkFilterLinear
+		}
+		if res := a.createSampler(b.dev, &s, nil, &b.samplers[i]); res != 0 {
+			return fmt.Errorf("vulkan: sampler: %d", res)
+		}
+		sampler := b.samplers[i]
+		b.onClose(func() { a.destroySampler(b.dev, sampler, nil) })
+	}
+
+	return nil
+}
+
+func (b *Backend) initCommands() error {
+	a := b.api
+	cp := commandPoolCreateInfo{SType: stCommandPoolCreateInfo, Flags: vkCommandPoolReset, QueueFamilyIndex: b.qfam}
+	if res := a.createCommandPool(b.dev, &cp, nil, &b.cmdPool); res != 0 {
+		return fmt.Errorf("vulkan: command pool: %d", res)
+	}
+	b.onClose(func() { a.destroyCommandPool(b.dev, b.cmdPool, nil) })
+	alloc := commandBufferAllocateInfo{
+		SType: stCommandBufferAllocateInfo, CommandPool: b.cmdPool,
+		Level: vkCommandBufferPrimary, CommandBufferCount: 2,
+	}
+	cmds := [2]uint64{}
+	if res := a.allocateCommandBufs(b.dev, &alloc, &cmds[0]); res != 0 {
+		return fmt.Errorf("vulkan: command buffer: %d", res)
+	}
+	b.cmd, b.pcmd = cmds[0], cmds[1]
+	fence := fenceCreateInfo{SType: stFenceCreateInfo}
+	if res := a.createFence(b.dev, &fence, nil, &b.fence); res != 0 {
+		return fmt.Errorf("vulkan: fence: %d", res)
+	}
+	b.onClose(func() { a.destroyFence(b.dev, b.fence, nil) })
+	if res := a.createFence(b.dev, &fence, nil, &b.pfence); res != 0 {
+		return fmt.Errorf("vulkan: present fence: %d", res)
+	}
+	b.onClose(func() { a.destroyFence(b.dev, b.pfence, nil) })
+
+	return nil
 }

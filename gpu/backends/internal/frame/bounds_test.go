@@ -83,14 +83,17 @@ func TestCacheEvictionAndDeleteDropKeys(t *testing.T) {
 	c := NewCache[string, int](2)
 	c.Put("a", 1)
 	c.Put("b", 2)
+
 	ev, ok := c.Put("c", 3)
 	require.True(t, ok)
 	require.Equal(t, 1, ev)
 	require.Equal(t, 2, c.Len())
+
 	c.Delete("b")
 	require.Equal(t, 1, c.Len())
 	_, ok = c.Get("b")
 	require.False(t, ok)
+
 	c.Put("d", 4)
 	c.Put("e", 5)
 	require.Equal(t, 2, c.Len())

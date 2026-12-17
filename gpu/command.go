@@ -10,6 +10,7 @@ import (
 // CommandKind identifies one operation in a recorded drawing stream.
 type CommandKind uint8
 
+// Recorded operations in the drawing stream.
 const (
 	CommandBeginFrame CommandKind = iota + 1
 	CommandScissor
@@ -67,6 +68,7 @@ func (c DrawingCommand) Clone() DrawingCommand {
 		pixmap.NV12 = slices.Clone(c.Pixmap.NV12)
 		c.Pixmap = &pixmap
 	}
+
 	return c
 }
 
@@ -91,16 +93,13 @@ func (b *CommandBuffer) Commands() []DrawingCommand {
 	for i, command := range b.commands {
 		out[i] = command.Clone()
 	}
+
 	return out
 }
 
 // Reset discards all recorded operations.
 func (b *CommandBuffer) Reset() {
 	b.commands = b.commands[:0]
-}
-
-func (b *CommandBuffer) record(command DrawingCommand) {
-	b.commands = append(b.commands, command.Clone())
 }
 
 // Replay executes the stream in its original order.
@@ -114,55 +113,72 @@ func (b *CommandBuffer) Replay(executor CommandExecutor) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
+// BeginFrame records the frame dimensions.
 func (b *CommandBuffer) BeginFrame(w, h int) {
 	b.record(DrawingCommand{Kind: CommandBeginFrame, Width: w, Height: h})
 }
 
+// Scissor records a clipping rectangle.
 func (b *CommandBuffer) Scissor(x, y, w, h int) {
 	b.record(DrawingCommand{Kind: CommandScissor, Rect: [4]int{x, y, w, h}})
 }
 
+// ClearRect records a rectangular clear.
 func (b *CommandBuffer) ClearRect(x, y, w, h int, rgba [4]float32) {
 	b.record(DrawingCommand{Kind: CommandClearRect, Rect: [4]int{x, y, w, h}, Color: rgba})
 }
 
+// Triangles records colored triangle vertices.
 func (b *CommandBuffer) Triangles(coords [][2]float32, colors [][4]float32) {
 	b.record(DrawingCommand{Kind: CommandTriangles, Coords: coords, Colors: colors})
 }
 
+// Lines records colored line segments.
 func (b *CommandBuffer) Lines(coords [][2]float32, colors [][4]float32) {
 	b.record(DrawingCommand{Kind: CommandLines, Coords: coords, Colors: colors})
 }
 
+// Points records sized point primitives.
 func (b *CommandBuffer) Points(coords [][2]float32, colors [][4]float32, size float32) {
 	b.record(DrawingCommand{Kind: CommandPoints, Coords: coords, Colors: colors, Size: size})
 }
 
+// Font records a font selection.
 func (b *CommandBuffer) Font(family string, flags int) {
 	b.record(DrawingCommand{Kind: CommandFont, Family: family, FontFlags: flags})
 }
 
+// MeasureText measures immediately without recording a command.
 func (b *CommandBuffer) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
 	return MeasureText(family, flags, size, text)
 }
 
+// Image records a scaled pixmap draw.
 func (b *CommandBuffer) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
-	b.record(DrawingCommand{Kind: CommandImage, X: x, Y: y, W: w, H: h, Pixmap: img,
-		Source: src, Alpha: alpha, Flags: flags})
+	b.record(DrawingCommand{
+		Kind: CommandImage, X: x, Y: y, W: w, H: h, Pixmap: img,
+		Source: src, Alpha: alpha, Flags: flags,
+	})
 }
 
+// Text records a positioned text run.
 func (b *CommandBuffer) Text(x, y float32, text string, size float32, rgba [4]float32) {
 	b.record(DrawingCommand{Kind: CommandText, X: x, Y: y, Text: text, Size: size, Color: rgba})
 }
 
+// Mesh records an indexed mesh draw.
 func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex, flags int, ox, oy float32) {
-	b.record(DrawingCommand{Kind: CommandMesh, Vertices: vtx, Indices: idx, Texture: tex,
-		Flags: flags, OffsetX: ox, OffsetY: oy})
+	b.record(DrawingCommand{
+		Kind: CommandMesh, Vertices: vtx, Indices: idx, Texture: tex,
+		Flags: flags, OffsetX: ox, OffsetY: oy,
+	})
 }
 
+// EndFrame records the frame boundary.
 func (b *CommandBuffer) EndFrame() {
 	b.record(DrawingCommand{Kind: CommandEndFrame})
 }
@@ -170,6 +186,10 @@ func (b *CommandBuffer) EndFrame() {
 // SetAlpha records the frame's premultiplied-alpha mode.
 func (b *CommandBuffer) SetAlpha(on bool) {
 	b.record(DrawingCommand{Kind: CommandSetAlpha, AlphaOn: on})
+}
+
+func (b *CommandBuffer) record(command DrawingCommand) {
+	b.commands = append(b.commands, command.Clone())
 }
 
 // ExecuteCommand replays an operation into a Sink, including frame and state calls.
@@ -202,6 +222,7 @@ func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
 	default:
 		return fmt.Errorf("gpu: unknown drawing command kind %d", c.Kind)
 	}
+
 	return nil
 }
 
@@ -211,9 +232,12 @@ func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
 		return nil
 	}
 	s.Sink()
+
 	return s.sink.ExecuteCommand(c)
 }
 
-var _ Sink = (*CommandBuffer)(nil)
-var _ CommandExecutor = (*FuncSink)(nil)
-var _ CommandExecutor = (*SoftwareBackend)(nil)
+var (
+	_ Sink            = (*CommandBuffer)(nil)
+	_ CommandExecutor = (*FuncSink)(nil)
+	_ CommandExecutor = (*SoftwareBackend)(nil)
+)

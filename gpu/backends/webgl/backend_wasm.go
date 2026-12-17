@@ -148,6 +148,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if !el.Truthy() {
 		return nil, ErrNoCanvas
 	}
+
 	return newBackend(el, cfg)
 }
 
@@ -164,12 +165,14 @@ func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) {
 	if !ok || !v.Truthy() {
 		return nil, ErrNoCanvas
 	}
+
 	return newBackend(v, cfg)
 }
 
 // Available reports whether a detached canvas can create a WebGL context.
 func Available() bool {
 	availableOnce.Do(func() { availableResult = probeWebGL() })
+
 	return availableResult
 }
 
@@ -191,6 +194,7 @@ func probeWebGL() bool {
 	if canvas.Call("getContext", "webgl2").Truthy() {
 		return true
 	}
+
 	return canvas.Call("getContext", "webgl").Truthy()
 }
 
@@ -232,7 +236,111 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 		b.initText()
 	}
 	b.initSink()
+
 	return b, nil
+}
+
+// Sink returns the callbacks to install with gpu.Raster.AttachSink.
+func (b *Backend) Sink() gpu.Sink {
+	if b.sink == nil {
+		b.initSink()
+	}
+
+	return b.sink
+}
+
+// Canvas returns the canvas element, as a js.Value.
+func (b *Backend) Canvas() js.Value {
+	return b.canvas
+}
+
+// GL returns the WebGL rendering context, as a js.Value.
+func (b *Backend) GL() js.Value {
+	return b.gl
+}
+
+// WebGL2 reports whether the context is WebGL2 (else WebGL1).
+func (b *Backend) WebGL2() bool {
+	return b.webgl2
+}
+
+func buildProgram(gl js.Value) (js.Value, error) {
+	vs, err := compileShader(gl, glVertexShader, frame.VertexShaderES)
+	if err != nil {
+		return js.Value{}, err
+	}
+	fs, err := compileShader(gl, glFragmentShader, frame.FragmentShaderES)
+	if err != nil {
+		gl.Call("deleteShader", vs)
+
+		return js.Value{}, err
+	}
+	prog := gl.Call("createProgram")
+	gl.Call("attachShader", prog, vs)
+	gl.Call("attachShader", prog, fs)
+	gl.Call("linkProgram", prog)
+	gl.Call("deleteShader", vs)
+	gl.Call("deleteShader", fs)
+	if !gl.Call("getProgramParameter", prog, glLinkStatus).Truthy() {
+		log := gl.Call("getProgramInfoLog", prog).String()
+		gl.Call("deleteProgram", prog)
+
+		return js.Value{}, fmt.Errorf("webgl: link program: %s", log)
+	}
+
+	return prog, nil
+}
+
+func compileShader(gl js.Value, kind int, src string) (js.Value, error) {
+	sh := gl.Call("createShader", kind)
+	gl.Call("shaderSource", sh, src)
+	gl.Call("compileShader", sh)
+	if !gl.Call("getShaderParameter", sh, glCompileStatus).Truthy() {
+		log := gl.Call("getShaderInfoLog", sh).String()
+		gl.Call("deleteShader", sh)
+
+		return js.Value{}, fmt.Errorf("webgl: compile shader: %s", log)
+	}
+
+	return sh, nil
+}
+
+// metric reads a TextMetrics field, 0 when the browser omits it.
+func metric(m js.Value, name string) float64 {
+	if v := m.Get(name); v.Type() == js.TypeNumber {
+		return v.Float()
+	}
+
+	return 0
+}
+
+// Close releases the GL objects. Callbacks become no-ops; the canvas stays.
+func (b *Backend) Close() {
+	if b.closed {
+		return
+	}
+
+	b.closed = true
+	for _, t := range b.textures {
+		if t.Truthy() {
+			b.gl.Call("deleteTexture", t)
+		}
+	}
+	if b.blank.Truthy() {
+		b.gl.Call("deleteTexture", b.blank)
+	}
+	if b.vbo.Truthy() {
+		b.gl.Call("deleteBuffer", b.vbo)
+	}
+	if b.prog.Truthy() {
+		b.gl.Call("deleteProgram", b.prog)
+	}
+	b.textures = nil
+	b.pending = nil
+	b.images = nil
+	b.meshes = nil
+	b.texts = nil
+	b.sink = &gpu.FuncSink{}
 }
 
 // initProgram builds the shader program, the vertex buffer and the blank
@@ -274,7 +382,8 @@ func (b *Backend) initProgram() error {
 	b.maxTexDim = gl.Call("getParameter", glMaxTextureSize).Int()
 
 	b.blank = b.newTexture(true)
-	b.uploadBytes(b.blank, []byte{255, 255, 255, 255}, 1, 1, false)
+	b.uploadBytes(b.blank, []byte{255, 255, 255, 255}, 1, 1)
+
 	return nil
 }
 
@@ -314,65 +423,6 @@ func (b *Backend) initSink() {
 		s.TextFunc = b.drawText
 	}
 	b.sink = s
-}
-
-// Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() gpu.Sink {
-	if b.sink == nil {
-		b.initSink()
-	}
-	return b.sink
-}
-
-// Canvas returns the canvas element, as a js.Value.
-func (b *Backend) Canvas() js.Value {
-	return b.canvas
-}
-
-// GL returns the WebGL rendering context, as a js.Value.
-func (b *Backend) GL() js.Value {
-	return b.gl
-}
-
-// WebGL2 reports whether the context is WebGL2 (else WebGL1).
-func (b *Backend) WebGL2() bool {
-	return b.webgl2
-}
-
-func buildProgram(gl js.Value) (js.Value, error) {
-	vs, err := compileShader(gl, glVertexShader, frame.VertexShaderES)
-	if err != nil {
-		return js.Value{}, err
-	}
-	fs, err := compileShader(gl, glFragmentShader, frame.FragmentShaderES)
-	if err != nil {
-		gl.Call("deleteShader", vs)
-		return js.Value{}, err
-	}
-	prog := gl.Call("createProgram")
-	gl.Call("attachShader", prog, vs)
-	gl.Call("attachShader", prog, fs)
-	gl.Call("linkProgram", prog)
-	gl.Call("deleteShader", vs)
-	gl.Call("deleteShader", fs)
-	if !gl.Call("getProgramParameter", prog, glLinkStatus).Truthy() {
-		log := gl.Call("getProgramInfoLog", prog).String()
-		gl.Call("deleteProgram", prog)
-		return js.Value{}, fmt.Errorf("webgl: link program: %s", log)
-	}
-	return prog, nil
-}
-
-func compileShader(gl js.Value, kind int, src string) (js.Value, error) {
-	sh := gl.Call("createShader", kind)
-	gl.Call("shaderSource", sh, src)
-	gl.Call("compileShader", sh)
-	if !gl.Call("getShaderParameter", sh, glCompileStatus).Truthy() {
-		log := gl.Call("getShaderInfoLog", sh).String()
-		gl.Call("deleteShader", sh)
-		return js.Value{}, fmt.Errorf("webgl: compile shader: %s", log)
-	}
-	return sh, nil
 }
 
 // beginFrame resizes the canvas when the frame size changed, resets the
@@ -435,6 +485,7 @@ func (b *Backend) setScissor(s [4]int) {
 			b.gl.Call("disable", glScissorTest)
 			b.scissorOn = false
 		}
+
 		return
 	}
 	if b.scissorOn && b.curScissor == s {
@@ -453,6 +504,7 @@ func (b *Backend) scratch(n int) js.Value {
 	if !b.u8.Truthy() || b.u8.Length() < n {
 		b.u8 = js.Global().Get("Uint8Array").New(n)
 	}
+
 	return b.u8.Call("subarray", 0, n)
 }
 
@@ -469,12 +521,12 @@ func (b *Backend) newTexture(nearest bool) js.Value {
 	gl.Call("texParameteri", glTexture2D, glTextureMagFilter, filter)
 	gl.Call("texParameteri", glTexture2D, glTextureWrapS, glClampToEdge)
 	gl.Call("texParameteri", glTexture2D, glTextureWrapT, glClampToEdge)
+
 	return t
 }
 
-// uploadBytes uploads RGBA8 rows; premultiply asks WebGL to premultiply
-// while uploading, for CSS/Canvas sources.
-func (b *Backend) uploadBytes(tex js.Value, data []byte, w, h int, premultiply bool) {
+// uploadBytes uploads RGBA8 rows without applying alpha a second time.
+func (b *Backend) uploadBytes(tex js.Value, data []byte, w, h int) {
 	if len(data) < w*h*4 {
 		return
 	}
@@ -482,9 +534,8 @@ func (b *Backend) uploadBytes(tex js.Value, data []byte, w, h int, premultiply b
 	view := b.scratch(len(data))
 	js.CopyBytesToJS(view, data)
 	b.gl.Call("pixelStorei", glUnpackFlipY, false)
-	b.gl.Call("pixelStorei", glUnpackPremultiply, premultiply)
-	b.gl.Call("texImage2D", glTexture2D, 0, glRGBA, w, h, 0, glRGBA, glUnsignedByte, view)
 	b.gl.Call("pixelStorei", glUnpackPremultiply, false)
+	b.gl.Call("texImage2D", glTexture2D, 0, glRGBA, w, h, 0, glRGBA, glUnsignedByte, view)
 }
 
 // addTexture records a texture and returns its draw slot.
@@ -493,9 +544,11 @@ func (b *Backend) addTexture(t js.Value) int {
 		s := b.freeSlots[n-1]
 		b.freeSlots = b.freeSlots[:n-1]
 		b.textures[s] = t
+
 		return s
 	}
 	b.textures = append(b.textures, t)
+
 	return len(b.textures) - 1
 }
 
@@ -515,9 +568,12 @@ func (b *Backend) deletePending() {
 
 // drawImage uploads a pixmap by content key and draws its quad.
 func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32,
-	alpha float32, flags int) {
-	if b.closed || img == nil || img.W <= 0 || img.H <= 0 || !(alpha > 0) ||
-		w == 0 || h == 0 {
+	alpha float32, flags int,
+) {
+	if b.closed {
+		return
+	}
+	if !frame.VisibleImage(img, w, h, alpha) {
 		return
 	}
 	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
@@ -545,9 +601,10 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	if e, _ := b.images.Get(k); e != nil {
 		if volatile {
 			if data := frame.PixmapRGBA(img); data != nil {
-				b.uploadBytes(e.tex, data, img.W, img.H, false)
+				b.uploadBytes(e.tex, data, img.W, img.H)
 			}
 		}
+
 		return e.slot
 	}
 	data := frame.PixmapRGBA(img)
@@ -555,11 +612,12 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 		return -1
 	}
 	tex := b.newTexture(nearest)
-	b.uploadBytes(tex, data, img.W, img.H, false)
+	b.uploadBytes(tex, data, img.W, img.H)
 	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
 	if old, ok := b.images.Put(k, e); ok {
 		b.release(old.tex, old.slot)
 	}
+
 	return e.slot
 }
 
@@ -580,31 +638,36 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 
 func (b *Backend) meshSlot(id, flags int) int {
 	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
 	if e, _ := b.meshes.Get(k); e != nil {
 		if e.gen != gen {
-			b.uploadBytes(e.tex, frame.PremultiplyRGBA(data), w, h, false)
+			b.uploadBytes(e.tex, frame.PremultiplyRGBA(data), w, h)
 			e.gen = gen
 		}
+
 		return e.slot
 	}
 	tex := b.newTexture(nearest)
-	b.uploadBytes(tex, frame.PremultiplyRGBA(data), w, h, false)
+	b.uploadBytes(tex, frame.PremultiplyRGBA(data), w, h)
 	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
 	if old, ok := b.meshes.Put(k, e); ok {
 		b.release(old.tex, old.slot)
 	}
+
 	return e.slot
 }
 
 // drawText draws through the Canvas2D fallback: one cached texture per
 // distinct (family, flags, size, text).
 func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
-	if b.closed || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textCtx.Truthy() {
+	if b.closed || text == "" {
+		return
+	}
+	if !(rgba[3] > 0) || !(size > 0) || !b.textCtx.Truthy() {
 		return
 	}
 	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
@@ -629,6 +692,7 @@ func (b *Backend) measureText(family string, flags int, size float32, text strin
 	if width.Type() != js.TypeNumber {
 		return 0, false
 	}
+
 	return float32(width.Float()), true
 }
 
@@ -641,6 +705,7 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	c.Set("width", 1)
 	c.Set("height", 1)
 	ctx.Set("font", font)
+
 	m := ctx.Call("measureText", k.text)
 	width := float32(m.Get("width").Float())
 	up, down := fontBox(metric(m, "fontBoundingBoxAscent"),
@@ -658,11 +723,13 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	ctx.Set("fillStyle", "#ffffff")
 	ctx.Call("clearRect", 0, 0, cw, ch)
 	ctx.Call("fillText", k.text, textPad, float64(textPad)+float64(up))
+
 	tex := b.newTexture(false)
 	b.gl.Call("pixelStorei", glUnpackFlipY, false)
 	b.gl.Call("pixelStorei", glUnpackPremultiply, true)
 	b.gl.Call("texImage2D", glTexture2D, 0, glRGBA, glRGBA, glUnsignedByte, c)
 	b.gl.Call("pixelStorei", glUnpackPremultiply, false)
+
 	e := &textEntry{
 		tex: tex, slot: b.addTexture(tex),
 		w: float32(cw), h: float32(ch),
@@ -671,44 +738,8 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	if old, ok := b.texts.Put(k, e); ok {
 		b.release(old.tex, old.slot)
 	}
+
 	return e
-}
-
-// metric reads a TextMetrics field, 0 when the browser omits it.
-func metric(m js.Value, name string) float64 {
-	if v := m.Get(name); v.Type() == js.TypeNumber {
-		return v.Float()
-	}
-	return 0
-}
-
-// Close releases the GL objects. Callbacks become no-ops; the canvas stays.
-func (b *Backend) Close() {
-	if b.closed {
-		return
-	}
-
-	b.closed = true
-	for _, t := range b.textures {
-		if t.Truthy() {
-			b.gl.Call("deleteTexture", t)
-		}
-	}
-	if b.blank.Truthy() {
-		b.gl.Call("deleteTexture", b.blank)
-	}
-	if b.vbo.Truthy() {
-		b.gl.Call("deleteBuffer", b.vbo)
-	}
-	if b.prog.Truthy() {
-		b.gl.Call("deleteProgram", b.prog)
-	}
-	b.textures = nil
-	b.pending = nil
-	b.images = nil
-	b.meshes = nil
-	b.texts = nil
-	b.sink = &gpu.FuncSink{}
 }
 
 var _ gpu.Presenter = (*Backend)(nil)

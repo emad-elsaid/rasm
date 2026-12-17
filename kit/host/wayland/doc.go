@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package wayland: pure-Go native Wayland window host. Imports gpu, gpu/backends,
-// kit and kit/host helpers; never ui.
+// Package wayland implements a native Wayland window host in pure Go.
 package wayland

@@ -196,5 +196,6 @@ func SetA11yHooks(hooks A11yHooks) bool {
 	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
 		return false
 	}
+
 	return a11yHooks.CompareAndSwap(nil, &hooks)
 }

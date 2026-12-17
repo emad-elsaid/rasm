@@ -2,12 +2,13 @@
 package filebrowser
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
 
 	"github.com/stretchr/testify/require"
 )

@@ -50,6 +50,7 @@ func cursorShapeFor(c int) uint32 {
 	if s, ok := cursorShapes[c]; ok {
 		return uint32(s)
 	}
+
 	return uint32(shapeDefault)
 }
 
@@ -85,8 +86,10 @@ func (h *hostState) ensureCursorShape() bool {
 	// get_pointer(new_id, pointer)
 	if err := writeIDs(h.cursorShapeManager, 1, dev.ID(), h.pointer.ID()); err != nil {
 		debugLog("cursor shape device: %v", err)
+
 		return false
 	}
 	h.cursorShapeDev = dev
+
 	return true
 }

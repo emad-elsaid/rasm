@@ -57,6 +57,7 @@ func (p *AtlasPage) DirtyRect() (x, y, w, h int, ok bool) {
 	if p.dirty[2] <= 0 || p.dirty[3] <= 0 {
 		return 0, 0, 0, 0, false
 	}
+
 	return p.dirty[0], p.dirty[1], p.dirty[2], p.dirty[3], true
 }
 
@@ -69,6 +70,7 @@ func (p *AtlasPage) ClearDirty() {
 func (p *AtlasPage) markDirty(x, y, w, h int) {
 	if p.dirty[2] <= 0 || p.dirty[3] <= 0 {
 		p.dirty = [4]int{x, y, w, h}
+
 		return
 	}
 	x0, y0 := min(p.dirty[0], x), min(p.dirty[1], y)
@@ -95,6 +97,7 @@ func NewGlyphAtlas(size int) *GlyphAtlas {
 	if size > MaxAtlasSize {
 		size = MaxAtlasSize
 	}
+
 	return &GlyphAtlas{
 		Size: size, MaxPages: DefaultAtlasPages,
 		entries: map[GlyphKey]AtlasEntry{}, gen: gpu.TextGeneration(),
@@ -109,6 +112,7 @@ func (a *GlyphAtlas) Len() int {
 // Lookup returns a cached glyph rectangle.
 func (a *GlyphAtlas) Lookup(k GlyphKey) (AtlasEntry, bool) {
 	e, ok := a.entries[k]
+
 	return e, ok
 }
 
@@ -121,7 +125,7 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 		return e, true
 	}
 	size := a.Size
-	if size <= 0 || size > MaxAtlasSize || w <= 0 || h <= 0 || w > size || h > size {
+	if size > MaxAtlasSize || !TextureFits(w, h, size) {
 		return AtlasEntry{}, false
 	}
 	need, ok := mulOK(w, h)
@@ -133,6 +137,7 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 		if len(a.Pages) > 0 {
 			if e, ok := placeGlyph(a.Pages[len(a.Pages)-1], len(a.Pages)-1, mask, w, h); ok {
 				a.entries[k] = e
+
 				return e, true
 			}
 		}
@@ -157,6 +162,7 @@ func newAtlasPage(size int) (*AtlasPage, bool) {
 	if n, ok = mulOK(n, 4); !ok {
 		return nil, false
 	}
+
 	return &AtlasPage{W: size, H: size, Pix: make([]byte, n)}, true
 }
 
@@ -165,6 +171,7 @@ func mulOK(a, c int) (int, bool) {
 	if a < 0 || c < 0 || (a != 0 && c > math.MaxInt/a) {
 		return 0, false
 	}
+
 	return a * c, true
 }
 
@@ -191,6 +198,7 @@ func placeGlyph(p *AtlasPage, index int, mask []byte, w, h int) (AtlasEntry, boo
 	p.shelf = max(p.shelf, h)
 	p.markDirty(e.X, e.Y, e.W, e.H)
 	p.Gen++
+
 	return e, true
 }
 
@@ -203,6 +211,7 @@ func (a *GlyphAtlas) UV(e AtlasEntry) [4]float32 {
 	if p.W <= 0 || p.H <= 0 {
 		return [4]float32{0, 0, 1, 1}
 	}
+
 	return [4]float32{
 		float32(e.X) / float32(p.W), float32(e.Y) / float32(p.H),
 		float32(e.X+e.W) / float32(p.W), float32(e.Y+e.H) / float32(p.H),
@@ -222,13 +231,15 @@ func (a *GlyphAtlas) Stale() bool {
 		return false
 	}
 	a.gen = gen
+
 	return true
 }
 
 // DrawGlyphs queues one quad per glyph of text; pageSlot uploads page i and
 // returns its draw slot (negative on failure). False means fall back.
 func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size float32,
-	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int) bool {
+	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
+) bool {
 	family, flags := b.FontFamily(), b.FontFlags()
 	run, _ := gpu.PrepareText(family, flags, size, text)
 	if run == nil {
@@ -266,5 +277,6 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 			[4]float32{qx + float32(g.X), qy + float32(g.Y), float32(g.W), float32(g.H)},
 			a.UV(entries[i]), rgba, slots[entries[i].Page])
 	}
+
 	return true
 }

@@ -31,8 +31,9 @@ const (
 )
 
 var (
+	// ErrVideoUnsupported indicates a video the decoder cannot handle.
 	ErrVideoUnsupported = errors.New("bui: unsupported video")
-	// ErrSoundUnsupported: no platform audio output in this build.
+	// ErrSoundUnsupported indicates that this build lacks audio output.
 	ErrSoundUnsupported = errors.New("bui: no audio output in this build")
 )
 
@@ -78,6 +79,7 @@ func NewVideoFS(fsys fs.FS, src string) *Video {
 	if src == "" {
 		return nil
 	}
+
 	return &Video{
 		source: src,
 		fsys:   fsys,
@@ -87,6 +89,7 @@ func NewVideoFS(fsys fs.FS, src string) *Video {
 	}
 }
 
+// VideoBackends lists the available video decoders and formats.
 func VideoBackends() string {
 	return "govid (MP4/H.264)"
 }
@@ -96,33 +99,13 @@ func VideoSupported() bool {
 	return VideoBackends() != ""
 }
 
+// Err returns the error that prevented playback, if any.
 func (v *Video) Err() error {
 	if v != nil {
 		return v.err
 	}
+
 	return nil
-}
-
-func (v *Video) changed() {
-	if v == nil || v.failed {
-		return
-	}
-	if !v.loaded || v.seeking {
-		v.step(true)
-	} else {
-		v.updateState()
-	}
-	v.damage()
-}
-
-func (v *Video) setState(state int) {
-	if v == nil || v.state == state {
-		return
-	}
-	v.state = state
-	if v.listener != nil {
-		v.listener(v, state, v.data)
-	}
 }
 
 // Play is BK_video_play: an ended video starts over.
@@ -185,6 +168,7 @@ func (v *Video) SetLoop(loop bool) {
 	v.loop = loop
 	if loop && v.finished {
 		v.Seek(0)
+
 		return
 	}
 	v.changed()
@@ -212,6 +196,7 @@ func (v *Video) State() int {
 	if v == nil {
 		return VideoError
 	}
+
 	return v.state
 }
 
@@ -223,6 +208,7 @@ func (v *Video) Time() float64 {
 	if v.seeking {
 		return v.seekT
 	}
+
 	return v.pts
 }
 
@@ -231,6 +217,7 @@ func (v *Video) Duration() float64 {
 	if v == nil {
 		return 0
 	}
+
 	return v.duration
 }
 
@@ -243,10 +230,11 @@ func (v *Video) Size() (int, int, bool) {
 		return v.frame.X, v.frame.Y, true
 	}
 	if v.poster.path != "" {
-		if info, ok := imageInfo(v.poster.resolve()); ok {
+		if info, ok := probeImageInfo(v.poster.resolve()); ok {
 			return info.Width, info.Height, true
 		}
 	}
+
 	return 0, 0, false
 }
 
@@ -259,16 +247,19 @@ func (v *Video) SetMuted(muted bool) {
 	v.changed()
 }
 
+// Muted reports whether the player is muted regardless of volume.
 func (v *Video) Muted() bool {
 	return v != nil && v.muted
 }
 
+// SetAudioEffects records whether playback should use audio effects.
 func (v *Video) SetAudioEffects(on bool) {
 	if v != nil {
 		v.effects = on
 	}
 }
 
+// AudioEffects reports whether audio effects were requested.
 func (v *Video) AudioEffects() bool {
 	return v != nil && v.effects
 }
@@ -281,13 +272,16 @@ func (v *Video) SetVolume(volume float64) {
 	v.volume = float64(ClampF(float32(volume), 0, 1))
 }
 
+// Volume returns the gain from 0 to 1 before muting.
 func (v *Video) Volume() float64 {
 	if v == nil {
 		return 0
 	}
+
 	return v.volume
 }
 
+// HasAudio reports whether playback includes audio; this decoder is video-only.
 func (v *Video) HasAudio() bool {
 	return false
 }
@@ -335,6 +329,7 @@ func (v *Video) Texture(tex, maxW, maxH int) int {
 		tex = ib.Texture(0)
 	}
 	v.texture, v.texKey = tex, v.frame.Key
+
 	return tex
 }
 
@@ -359,24 +354,51 @@ func (n *Node) Video() *Video {
 	if r == nil || r.kind != imageRefVideo {
 		return nil
 	}
+
 	return r.video
 }
 
+// ControlsOn reports whether playback controls are enabled.
 func (v *Video) ControlsOn() bool {
 	return v != nil && v.controls
 }
 
+// Scrubbing reports whether a seek drag is active and playback should resume afterward.
 func (v *Video) Scrubbing() (scrubbing, resume bool) {
 	if v == nil {
 		return false, false
 	}
+
 	return v.scrubbing, v.resume
 }
 
+// SetScrubbing records the seek drag state and whether to resume playback on release.
 func (v *Video) SetScrubbing(scrubbing, resume bool) {
 	if v != nil {
 		v.scrubbing = scrubbing
 		v.resume = resume
+	}
+}
+
+func (v *Video) changed() {
+	if v == nil || v.failed {
+		return
+	}
+	if !v.loaded || v.seeking {
+		v.step(true)
+	} else {
+		v.updateState()
+	}
+	v.damage()
+}
+
+func (v *Video) setState(state int) {
+	if v == nil || v.state == state {
+		return
+	}
+	v.state = state
+	if v.listener != nil {
+		v.listener(v, state, v.data)
 	}
 }
 
@@ -396,6 +418,7 @@ func NewSound(src string) *Sound {
 	if src == "" {
 		return nil
 	}
+
 	return &Sound{source: src, volume: 1, playing: true, failed: true}
 }
 
@@ -409,6 +432,7 @@ func (s *Sound) Err() error {
 	if s != nil && s.failed {
 		return ErrSoundUnsupported
 	}
+
 	return nil
 }
 
@@ -424,6 +448,7 @@ func (s *Sound) Play() {
 	s.playing = true
 }
 
+// Pause stops playback at the current position.
 func (s *Sound) Pause() {
 	if s == nil || !s.playing {
 		return
@@ -432,6 +457,7 @@ func (s *Sound) Pause() {
 	s.playing = false
 }
 
+// Seek moves to a position in seconds, clamped to the known track bounds.
 func (s *Sound) Seek(seconds float64) {
 	if s == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return
@@ -464,10 +490,12 @@ func (s *Sound) SetVolume(volume float64) {
 	s.volume = float64(g)
 }
 
+// Volume returns the playback gain from 0 to 1.
 func (s *Sound) Volume() float64 {
 	if s == nil {
 		return 0
 	}
+
 	return s.volume
 }
 
@@ -482,9 +510,11 @@ func (s *Sound) State() int {
 	if !s.playing {
 		return SoundPaused
 	}
+
 	return SoundPlaying
 }
 
+// Time returns the playback position in seconds.
 func (s *Sound) Time() float64 {
 	if s == nil {
 		return 0
@@ -493,14 +523,18 @@ func (s *Sound) Time() float64 {
 		if s.duration > 0 {
 			return s.duration
 		}
+
 		return s.at
 	}
+
 	return s.at
 }
 
+// Duration returns the track length in seconds, or zero if unknown.
 func (s *Sound) Duration() float64 {
 	if s == nil {
 		return 0
 	}
+
 	return s.duration
 }

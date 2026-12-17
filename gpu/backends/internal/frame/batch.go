@@ -19,12 +19,15 @@ import (
 
 const (
 	vertexFloats = 8
-	VertexBytes  = vertexFloats * 4
+	// VertexBytes is the stride of packed vertices.
+	VertexBytes = vertexFloats * 4
 
-	// Byte offsets of the position, color and UV attributes in a vertex.
+	// PosOffset locates the position in a packed vertex, in bytes.
 	PosOffset = 0
+	// ColOffset locates the premultiplied vertex color in bytes.
 	ColOffset = 8
-	UVOffset  = 24
+	// UVOffset locates the texture coordinates in bytes.
+	UVOffset = 24
 
 	// BlankTexture is Draw.Texture for the 1x1 white texture: solid
 	// triangles still sample, so the fragment shader has no branch.
@@ -118,6 +121,7 @@ func (b *Builder) SetFont(family string, flags int) {
 func (b *Builder) Scissor(x, y, w, h int) {
 	if w <= 0 || h <= 0 {
 		b.scissor, b.clipped = [4]int{}, false
+
 		return
 	}
 	b.scissor, b.clipped = [4]int{x, y, w, h}, true
@@ -148,8 +152,8 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 		return
 	}
 
-	d := b.draw(DrawTriangles, BlankTexture)
-	for i := 0; i < n; i++ {
+	d := b.draw(BlankTexture)
+	for i := range n {
 		b.vertex(co[i][0], co[i][1], 0, 0, colors[i])
 	}
 	d.Count += n
@@ -164,7 +168,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	if len(vtx) == 0 || n < 3 {
 		return
 	}
-	d := b.draw(DrawTriangles, tex)
+	d := b.draw(tex)
 	added := 0
 
 	for i := 0; i+2 < n; i += 3 {
@@ -184,6 +188,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	if added == 0 && d.Count == 0 {
 		// the range only exists for this call: drop it again
 		b.draws = b.draws[:len(b.draws)-1]
+
 		return
 	}
 	d.Count += added
@@ -195,6 +200,7 @@ func meshIndex(v uint32, n int) (int, bool) {
 	if uint64(v) >= uint64(n) {
 		return 0, false
 	}
+
 	return int(v), true
 }
 
@@ -220,26 +226,6 @@ func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
 // lineHalf is half a pixel: the quad is one pixel wide.
 const lineHalf = 0.5
 
-func (b *Builder) line(p, q [2]float32, c [4]float32) {
-	dx, dy := float64(q[0]-p[0]), float64(q[1]-p[1])
-	l := math.Hypot(dx, dy)
-	if !(l > 0) {
-		return
-	}
-	nx := float32(-dy / l * lineHalf)
-	ny := float32(dx / l * lineHalf)
-	d := b.draw(DrawTriangles, BlankTexture)
-	a := [2]float32{p[0] - nx, p[1] - ny}
-	bv := [2]float32{q[0] - nx, q[1] - ny}
-	cv := [2]float32{q[0] + nx, q[1] + ny}
-
-	dv := [2]float32{p[0] + nx, p[1] + ny}
-	for _, v := range [6][2]float32{a, bv, cv, a, cv, dv} {
-		b.vertex(v[0], v[1], 0, 0, c)
-	}
-	d.Count += 6
-}
-
 // pointSegs is the polygon side count of a point disc.
 func pointSegs(rad float32) int {
 	return clampi(int(math.Ceil(float64(rad)*6)), 12, 64)
@@ -254,7 +240,7 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 	}
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
-	d := b.draw(DrawTriangles, BlankTexture)
+	d := b.draw(BlankTexture)
 
 	for i := range n {
 		cx, cy := co[i][0], co[i][1]
@@ -278,42 +264,16 @@ func (b *Builder) TexturedQuad(box [4]float32, uv [4]float32, color [4]float32, 
 	}
 	x, y, w, h := box[0], box[1], box[2], box[3]
 	u0, v0, u1, v1 := uv[0], uv[1], uv[2], uv[3]
-	d := b.draw(DrawTriangles, tex)
+
+	d := b.draw(tex)
 	b.vertex(x, y, u0, v0, color)
 	b.vertex(x+w, y, u1, v0, color)
 	b.vertex(x+w, y+h, u1, v1, color)
+
 	b.vertex(x, y, u0, v0, color)
 	b.vertex(x+w, y+h, u1, v1, color)
 	b.vertex(x, y+h, u0, v1, color)
 	d.Count += 6
-}
-
-// draw returns the range new geometry extends: the last one when the state
-// matches, so consecutive sink calls share a draw.
-func (b *Builder) draw(kind DrawKind, tex int) *Draw {
-	if n := len(b.draws); n > 0 {
-		d := &b.draws[n-1]
-		if d.Kind == kind && d.Kind == DrawTriangles && d.Texture == tex &&
-			d.Scissor == b.scissor {
-			return d
-		}
-	}
-	b.draws = append(b.draws, Draw{
-		Kind: kind, First: len(b.data) / VertexBytes,
-		Texture: tex, Scissor: b.scissor,
-	})
-	return &b.draws[len(b.draws)-1]
-}
-
-func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
-	p := premul(c)
-	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
-
-	var raw [VertexBytes]byte
-	for i := range vals {
-		binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(vals[i]))
-	}
-	b.data = append(b.data, raw[:]...)
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink. Image
@@ -331,12 +291,63 @@ func (b *Builder) Sink() gpu.Sink {
 			FontFunc:       b.SetFont,
 		}
 	}
+
 	return b.sink
+}
+
+func (b *Builder) line(p, q [2]float32, c [4]float32) {
+	dx, dy := float64(q[0]-p[0]), float64(q[1]-p[1])
+	l := math.Hypot(dx, dy)
+	if !(l > 0) {
+		return
+	}
+	nx := float32(-dy / l * lineHalf)
+	ny := float32(dx / l * lineHalf)
+	d := b.draw(BlankTexture)
+	a := [2]float32{p[0] - nx, p[1] - ny}
+	bv := [2]float32{q[0] - nx, q[1] - ny}
+	cv := [2]float32{q[0] + nx, q[1] + ny}
+
+	dv := [2]float32{p[0] + nx, p[1] + ny}
+	for _, v := range [6][2]float32{a, bv, cv, a, cv, dv} {
+		b.vertex(v[0], v[1], 0, 0, c)
+	}
+	d.Count += 6
+}
+
+// draw returns the range new geometry extends: the last one when the state
+// matches, so consecutive sink calls share a draw.
+func (b *Builder) draw(tex int) *Draw {
+	if n := len(b.draws); n > 0 {
+		d := &b.draws[n-1]
+		if d.Kind == DrawTriangles && d.Texture == tex &&
+			d.Scissor == b.scissor {
+			return d
+		}
+	}
+	b.draws = append(b.draws, Draw{
+		Kind: DrawTriangles, First: len(b.data) / VertexBytes,
+		Texture: tex, Scissor: b.scissor,
+	})
+
+	return &b.draws[len(b.draws)-1]
+}
+
+func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
+	p := premul(c)
+	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
+
+	var raw [VertexBytes]byte
+	for i := range vals {
+		binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(vals[i]))
+	}
+	b.data = append(b.data, raw[:]...)
 }
 
 // premul converts straight RGBA to premultiplied and clamps to 0..1.
 func premul(c [4]float32) [4]float32 {
 	a := clamp01(c[3])
+
 	return [4]float32{clamp01(c[0]) * a, clamp01(c[1]) * a, clamp01(c[2]) * a, a}
 }
 
@@ -356,6 +367,7 @@ func PremultiplyRGBA(src []byte) []byte {
 		out[i+2] = byte((uint32(src[i+2])*a + 127) / 255)
 		out[i+3] = src[i+3]
 	}
+
 	return out
 }
 
@@ -368,7 +380,22 @@ func intersect(a, c [4]int) [4]int {
 	x0, y0 := max(a[0], c[0]), max(a[1], c[1])
 	x1 := min(a[0]+a[2], c[0]+c[2])
 	y1 := min(a[1]+a[3], c[1]+c[3])
+
 	return [4]int{x0, y0, max(0, x1-x0), max(0, y1-y0)}
+}
+
+// TextureFits checks both dimensions against the backend limit.
+func TextureFits(w, h, limit int) bool {
+	return w > 0 && h > 0 && w <= limit && h <= limit
+}
+
+// VisibleImage checks source dimensions, destination extent and opacity.
+func VisibleImage(img *gpu.Pixmap, w, h, alpha float32) bool {
+	if img == nil || img.W <= 0 || img.H <= 0 {
+		return false
+	}
+
+	return alpha > 0 && w != 0 && h != 0
 }
 
 // ImageSourceUV maps a source pixel rect of a w x h pixmap to normalized
@@ -388,6 +415,7 @@ func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
 	if !(sw > 0) || !(sh > 0) {
 		return [4]float32{}, false
 	}
+
 	return [4]float32{
 		sx / float32(w), sy / float32(h),
 		(sx + sw) / float32(w), (sy + sh) / float32(h),
@@ -401,6 +429,7 @@ func ImageUV(w, h int, src *[4]float32) [4]float32 {
 	if uv, ok := ImageSourceUV(w, h, src); ok {
 		return uv
 	}
+
 	return [4]float32{0, 0, 1, 1}
 }
 
@@ -429,5 +458,6 @@ func PixmapRGBA(img *gpu.Pixmap) []byte {
 		out[4*i+2] = byte(v)
 		out[4*i+3] = byte(v >> 24)
 	}
+
 	return out
 }

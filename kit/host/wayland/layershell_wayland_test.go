@@ -20,6 +20,7 @@ func TestEncodeLayerSurface(t *testing.T) {
 		size := binary.LittleEndian.Uint32(buf[4:]) >> 16
 		require.Equal(t, uint32(len(buf)), size, "message size")
 		require.Equal(t, uint32(0), binary.LittleEndian.Uint32(buf[4:])&0xffff, "get_layer_surface opcode")
+
 		require.Equal(t, uint32(33), binary.LittleEndian.Uint32(buf[8:]), "new id")
 		require.Equal(t, uint32(22), binary.LittleEndian.Uint32(buf[12:]), "surface")
 		require.Equal(t, uint32(0), binary.LittleEndian.Uint32(buf[16:]), "NULL output")

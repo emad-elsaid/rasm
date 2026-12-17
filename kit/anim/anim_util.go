@@ -25,6 +25,7 @@ func finiteOr32(x, fallback float32) float32 {
 	if isFinite32(x) {
 		return x
 	}
+
 	return fallback
 }
 
@@ -68,6 +69,13 @@ func scanFloatPrefix(s string) (float64, string, bool) {
 	if digits == 0 {
 		return 0, s, false
 	}
+	i = exponentEnd(s, i)
+	v, _ := strconv.ParseFloat(s[start:i], 32)
+
+	return v, s[i:], true
+}
+
+func exponentEnd(s string, i int) int {
 	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
 		j := i + 1
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
@@ -80,8 +88,8 @@ func scanFloatPrefix(s string) (float64, string, bool) {
 			}
 		}
 	}
-	v, _ := strconv.ParseFloat(s[start:i], 32)
-	return v, s[i:], true
+
+	return i
 }
 
 func clampF(v, lo, hi float32) float32 {
@@ -91,6 +99,7 @@ func clampF(v, lo, hi float32) float32 {
 	if v > hi {
 		return hi
 	}
+
 	return v
 }
 
@@ -101,5 +110,6 @@ func clampD(v, lo, hi float64) float64 {
 	if v > hi {
 		return hi
 	}
+
 	return v
 }

@@ -287,6 +287,7 @@ const (
 	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
+// BaseWidget exposes the tree node shared by widgets that embed Base.
 func (b *Base) BaseWidget() *Base {
 	return b
 }
@@ -303,18 +304,21 @@ func InitBase(w Widget) *Base {
 	}
 	n.A11yID = NewA11yID()
 	n.Flags |= NFVisible | NFEnabled | NFEmboss | NFArrange
+
 	n.Weight = cmp.Or(n.Weight, 1)
 	n.Corners = cmp.Or(n.Corners, CnrAll)
 	n.Precision = cmp.Or(n.Precision, 3)
 	n.Step = cmp.Or(n.Step, 0.1)
 	n.Vmax = cmp.Or(n.Vmax, 1)
 	n.Hot = cmp.Or(n.Hot, -1)
+
 	n.Spacing = cmp.Or(n.Spacing, -1)
 	n.Rows = cmp.Or(n.Rows, 5)
 	n.Split = cmp.Or(n.Split, 0.4)
 	if n.Color == [4]float32{} {
 		n.Color[3] = 1
 	}
+
 	return n
 }
 
@@ -327,6 +331,7 @@ func baseOf(w Widget) *Base {
 	if v.Kind() == reflect.Pointer && v.IsNil() {
 		return nil
 	}
+
 	return w.BaseWidget()
 }
 
@@ -335,6 +340,7 @@ func constructedBase(w Widget) *Base {
 	if n == nil || n.Widget == nil {
 		return nil
 	}
+
 	return n
 }
 
@@ -372,6 +378,7 @@ func (n *Node) Ctx() *Context {
 			return n.CtxRoot
 		}
 	}
+
 	return nil
 }
 
@@ -399,6 +406,7 @@ func (parent *Node) AddAt(w Widget, index int) bool {
 	if child.Parent == parent {
 		// a reorder inside one parent never detaches
 		parent.Move(child, index)
+
 		return true
 	}
 	if child.Parent != nil {
@@ -413,6 +421,7 @@ func (parent *Node) AddAt(w Widget, index int) bool {
 	parent.Kids[index] = child
 	child.Parent = parent
 	Relayout(parent)
+
 	return true
 }
 
@@ -464,6 +473,7 @@ func (parent *Node) Move(w Widget, index int) bool {
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
 	Relayout(parent)
+
 	return true
 }
 
@@ -477,6 +487,7 @@ func (n *Node) Child(i int) *Node {
 	if i >= 0 && i < len(n.Kids) {
 		return n.Kids[i]
 	}
+
 	return nil
 }
 
@@ -577,6 +588,7 @@ func (n *Node) IsWithin(subtree *Node) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -598,6 +610,7 @@ func ClampD(v, lo, hi float64) float64 {
 	if v > hi {
 		return hi
 	}
+
 	return v
 }
 
@@ -612,6 +625,7 @@ func (n *Node) ClampValue(v float64) float64 {
 	if n.Flags&NFInteger != 0 {
 		v = math.Floor(v + 0.5)
 	}
+
 	return v
 }
 
@@ -642,6 +656,7 @@ func (n *Node) SetValue(v float64) {
 // argbBytes packs a 0xAARRGGBB double into the byte fields.
 func argbBytes(v float64) [4]uint8 {
 	c := uint32(int64(v))
+
 	return [4]uint8{byte(c >> 16), byte(c >> 8), byte(c), byte(c >> 24)}
 }
 
@@ -657,6 +672,7 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 		}
 		out[i] = uint8(f*255 + 0.5)
 	}
+
 	return out
 }
 
@@ -719,6 +735,7 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 	// ui_textedit_begin: create the stack and push the initial string
 	te.Undo = NewTextUndo()
 	te.Undo.Push(te.Text, te.Caret)
+
 	return te
 }
 

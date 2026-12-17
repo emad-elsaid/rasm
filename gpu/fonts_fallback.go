@@ -9,9 +9,10 @@
 package gpu
 
 import (
-	"golang.org/x/image/font/opentype"
 	"os"
 	"strings"
+
+	"golang.org/x/image/font/opentype"
 )
 
 // Fallback groups (GPU_FALLBACK_*): the scripts a font is looked for by,
@@ -35,16 +36,26 @@ type fallbackRange struct {
 }
 
 var fallbackRanges = []fallbackRange{
-	{0x1100, 0x11ff, fallbackHangul}, {0x3130, 0x318f, fallbackHangul},
-	{0xa960, 0xa97f, fallbackHangul}, {0xac00, 0xd7ff, fallbackHangul},
-	{0x3040, 0x30ff, fallbackKana}, {0x31f0, 0x31ff, fallbackKana},
-	{0xff65, 0xff9f, fallbackKana}, {0x2e80, 0x2fdf, fallbackHan},
-	{0x3000, 0x303f, fallbackHan}, {0x3400, 0x4dbf, fallbackHan},
-	{0x4e00, 0x9fff, fallbackHan}, {0xf900, 0xfaff, fallbackHan},
-	{0xff00, 0xffef, fallbackHan}, {0x20000, 0x3ffff, fallbackHan},
-	{0x0e00, 0x0e7f, fallbackThai}, {0x0900, 0x0dff, fallbackIndic},
-	{0x2764, 0x2764, fallbackEmoji}, {0x1f300, 0x1faff, fallbackEmoji},
-	{0x2000, 0x2bff, fallbackSymbols}, {0x1f000, 0x1faff, fallbackSymbols},
+	{0x1100, 0x11ff, fallbackHangul},
+	{0x3130, 0x318f, fallbackHangul},
+	{0xa960, 0xa97f, fallbackHangul},
+	{0xac00, 0xd7ff, fallbackHangul},
+	{0x3040, 0x30ff, fallbackKana},
+	{0x31f0, 0x31ff, fallbackKana},
+	{0xff65, 0xff9f, fallbackKana},
+	{0x2e80, 0x2fdf, fallbackHan},
+	{0x3000, 0x303f, fallbackHan},
+	{0x3400, 0x4dbf, fallbackHan},
+	{0x4e00, 0x9fff, fallbackHan},
+	{0xf900, 0xfaff, fallbackHan},
+	{0xff00, 0xffef, fallbackHan},
+	{0x20000, 0x3ffff, fallbackHan},
+	{0x0e00, 0x0e7f, fallbackThai},
+	{0x0900, 0x0dff, fallbackIndic},
+	{0x2764, 0x2764, fallbackEmoji},
+	{0x1f300, 0x1faff, fallbackEmoji},
+	{0x2000, 0x2bff, fallbackSymbols},
+	{0x1f000, 0x1faff, fallbackSymbols},
 }
 
 // fallbackGroup is gpu_font_fallback_group: the group of code point cp.
@@ -54,6 +65,7 @@ func fallbackGroup(cp int) int {
 			return fallbackRanges[i].group
 		}
 	}
+
 	return fallbackAny
 }
 
@@ -106,6 +118,7 @@ func fallbackFilesFor(group, bold int) string {
 	if bold != 0 {
 		return fallbackBoldFiles[group]
 	}
+
 	return fallbackRegularFiles[group]
 }
 
@@ -146,6 +159,7 @@ func findFontFile(name string) string {
 	cacheMu.Lock()
 	foundFiles[name] = path
 	cacheMu.Unlock()
+
 	return path
 }
 
@@ -189,8 +203,10 @@ func genericSource(name string, style int) *fontSource {
 		if path := firstFile(g.files[0]); path != "" {
 			return &fontSource{family: name, flags: 0, path: path}
 		}
+
 		return nil
 	}
+
 	return nil
 }
 
@@ -204,17 +220,19 @@ func firstFile(list string) string {
 			return path
 		}
 	}
+
 	return ""
 }
 
 // familyFileProbe is face_lookup step 5's "<Family>.ttf" probes.
-func familyFileProbe(name string, style int) *fontSource {
+func familyFileProbe(name string) *fontSource {
 	squashed := strings.ReplaceAll(name, " ", "")
 	for _, f := range []string{name + ".ttf", squashed + ".ttf", name + ".otf", squashed + "-Regular.ttf"} {
 		if path := findFontFile(f); path != "" {
 			return &fontSource{family: name, path: path}
 		}
 	}
+
 	return nil
 }
 
@@ -231,6 +249,7 @@ func groupSource(path string) *fontSource {
 		groupStyles[path] = flags
 		cacheMu.Unlock()
 	}
+
 	return &fontSource{path: path, flags: flags}
 }
 
@@ -248,6 +267,7 @@ func groupFace(g, bold, style, k, px int) *fontFace {
 	if path == "" {
 		return nil
 	}
+
 	return sourceFace(groupSource(path), px, style)
 }
 
@@ -272,6 +292,7 @@ func groupFind(g, style, cp, px int) *fontFace {
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -294,6 +315,7 @@ func newRunScript(text []rune, flags int) *runScript {
 	} else if flags&FontHanKO != 0 {
 		han = fallbackHangul
 	}
+
 	return &runScript{text: text, han: han}
 }
 
@@ -310,6 +332,7 @@ func runHanGroup(rs *runScript) int {
 	if rs.han < 0 {
 		rs.han = fallbackHan
 	}
+
 	return rs.han
 }
 
@@ -330,5 +353,6 @@ func systemFallback(cp, style int, rs *runScript, px int) *fontFace {
 	if f != nil || group == fallbackAny {
 		return f
 	}
+
 	return groupFind(fallbackAny, style, cp, px)
 }

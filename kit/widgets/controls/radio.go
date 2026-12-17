@@ -8,18 +8,22 @@ import "github.com/emad-elsaid/bui-go/kit"
 
 // -- radio button ------------------------------------------------------
 
-func radioPress(n *kit.Node, e *kit.InputEvent) int {
+func radioPress(n *kit.Node) int {
 	if n.Value == 0 {
 		n.SetValue(1) // a radio only ever turns itself on
 	}
+
 	return 1
 }
 
+// Measure adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Measure(rd *kit.Renderer) (int, int) {
 	n := b.BaseWidget()
+
 	return rd.Unit() + int(rd.TextWidth(n.Label, false)) + rd.Pad(), rd.Unit()
 }
 
+// Draw uses a dot instead of a checkmark for the selected option.
 func (b *Radio) Draw(rd *kit.Renderer) {
 	n := b.BaseWidget()
 	r := kit.NodeRect(n)
@@ -32,8 +36,7 @@ func (b *Radio) Draw(rd *kit.Renderer) {
 	if n.Value != 0 {
 		st |= kit.STSelect
 	}
-	var w kit.WCol
-	kit.WidgetState(&w, &rd.Theme.Option, st)
+	w := kit.WidgetState(&rd.Theme.Option, st)
 	w.Roundness = 0.5 // round option box
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^kit.STSelect) // no checkmark: a dot instead
@@ -56,19 +59,24 @@ func radioToText(n *kit.Node) (string, bool) {
 	if n.Value != 0 {
 		return "1", true
 	}
+
 	return "0", true
 }
 
+// Radio selects an option without toggling it off on a second press.
 type Radio struct{ kit.Base }
 
+// WidgetInfo identifies an interactive radio option.
 func (*Radio) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "radio", A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive}
 }
 
+// Press sets an unselected option to one and leaves a selected one alone.
 func (b *Radio) Press(e *kit.InputEvent) int {
-	return radioPress(b.BaseWidget(), e)
+	return radioPress(b.BaseWidget())
 }
 
+// ToText returns "1" for selected and "0" otherwise.
 func (b *Radio) ToText() (string, bool) {
 	return radioToText(b.BaseWidget())
 }

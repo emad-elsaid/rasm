@@ -25,6 +25,7 @@ func newTestShaderDriver(t *testing.T) shaderDriver {
 		t.Fatal(err)
 	}
 	t.Cleanup(driver.close)
+
 	return driver
 }
 

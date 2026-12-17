@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-editor builds a graph from value and math nodes.
 package main
 
 import (

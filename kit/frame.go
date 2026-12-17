@@ -39,6 +39,7 @@ func geomEnsure(n *Node) *Geom {
 	if n.Geom == nil {
 		n.Geom = &Geom{Rowspan: 1, Columnspan: 1}
 	}
+
 	return n.Geom
 }
 
@@ -53,6 +54,7 @@ func (n *Node) GeomManager() int {
 	if n.Geom == nil {
 		return GeomNone
 	}
+
 	return n.Geom.Manager
 }
 
@@ -62,7 +64,13 @@ func GeomSet(n *Node, key string, v float64) {
 	g := geomEnsure(n)
 	old := *g
 	iv := int(math.Floor(v + 0.5))
+	g.setGeometry(key, v, iv)
+	if fresh || old != *g {
+		Relayout(n)
+	}
+}
 
+func (g *Geom) setGeometry(key string, v float64, iv int) {
 	switch key {
 	case "side":
 		g.Side = iv
@@ -72,6 +80,7 @@ func GeomSet(n *Node, key string, v float64) {
 		g.Expand = iv
 	case "anchor":
 		g.Anchor = iv
+
 	case "padx0":
 		g.Padx[0] = iv
 	case "padx1":
@@ -84,6 +93,7 @@ func GeomSet(n *Node, key string, v float64) {
 		g.Ipadx = iv
 	case "ipady":
 		g.Ipady = iv
+
 	case "row":
 		g.Row = iv
 	case "column":
@@ -94,6 +104,17 @@ func GeomSet(n *Node, key string, v float64) {
 		g.Columnspan = max(1, iv)
 	case "sticky":
 		g.Sticky = iv
+	case "reqwidth":
+		g.Reqw = iv
+	case "reqheight":
+		g.Reqh = iv
+	default:
+		g.setPlacement(key, v, iv)
+	}
+}
+
+func (g *Geom) setPlacement(key string, v float64, iv int) {
+	switch key {
 	case "x":
 		g.X = float32(v)
 	case "y":
@@ -114,13 +135,10 @@ func GeomSet(n *Node, key string, v float64) {
 	case "relheight":
 		g.Relheight = float32(v)
 		g.Has |= hasRH
-	case "reqwidth":
-		g.Reqw = iv
-	case "reqheight":
-		g.Reqh = iv
 	case "reset_place":
 		g.X, g.Y, g.Relx, g.Rely = 0, 0, 0, 0
 		g.Has = 0
+
 	case "clipx":
 		g.Clip[0] = iv
 		g.HasClip = true
@@ -135,9 +153,6 @@ func GeomSet(n *Node, key string, v float64) {
 		g.HasClip = true
 	case "noclip":
 		g.HasClip = false
-	}
-	if fresh || old != *g { // unchanged: no relayout
-		Relayout(n)
 	}
 }
 
@@ -174,6 +189,7 @@ func GeomGet(n *Node, key string) float64 {
 	case "reqheight":
 		return float64(g.Reqh)
 	}
+
 	return 0
 }
 
@@ -183,6 +199,7 @@ func (rd *Renderer) childReq(c *Node) (int, int) {
 		w += 2 * c.Geom.Ipadx
 		h += 2 * c.Geom.Ipady
 	}
+
 	return w, h
 }
 
@@ -195,6 +212,7 @@ func anchorOff(anchor, extra, loBit, hiBit int) int {
 	if hi && !lo {
 		return extra
 	}
+
 	return extra / 2
 }
 
@@ -203,6 +221,7 @@ func textItemOrigin(it *CanvasItem, p []float32, ox, oy, size, tw float32) (x, y
 	asc := size * 0.72
 	x = ox + p[0] - float32(anchorOff(it.Anchor, int(tw), AnchorW, AnchorE))
 	y = oy + p[1] + asc - float32(anchorOff(it.Anchor, int(asc), AnchorN, AnchorS))
+
 	return x, y
 }
 
@@ -215,15 +234,18 @@ type frameData struct {
 	colMin, rowMin       [gridMax]int
 }
 
+// Frame lays out children using pack, grid, or place geometry.
 type Frame struct {
 	Base
 	data frameData
 }
 
+// WidgetInfo returns the frame widget's class metadata.
 func (*Frame) WidgetInfo() Metadata {
 	return Metadata{Name: "frame"}
 }
 
+// Destroy clears grid weights and minimum sizes.
 func (w *Frame) Destroy() {
 	w.data = frameData{}
 }
@@ -248,11 +270,13 @@ func frameHeaderH(n *Node) int {
 	if n.Text != "" {
 		return IRound(1.25 * float32(RendererOf(n).Unit()))
 	}
+
 	return 0
 }
 
 func frameInsets(n *Node) (l, t, r, b int) {
 	p := n.Padding
+
 	return p, p + frameHeaderH(n), p, p
 }
 
@@ -282,6 +306,7 @@ func (rd *Renderer) packRequest(n *Node) (int, int) {
 			width += cw + padSum(g.Padx)
 		}
 	}
+
 	return max(maxw, width), max(maxh, height)
 }
 
@@ -308,6 +333,7 @@ func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 	if num != 0 {
 		minExp = min(minExp, cavityW/num)
 	}
+
 	return max(0, minExp)
 }
 
@@ -334,7 +360,17 @@ func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 	if num != 0 {
 		minExp = min(minExp, cavityH/num)
 	}
+
 	return max(0, minExp)
+}
+
+func packAxis(origin, available, size int, leading bool) (int, int, int) {
+	size = ClampI(size, 0, available)
+	if leading {
+		return origin, size, origin + size
+	}
+
+	return origin + available - size, size, origin
 }
 
 // doPack is Tk ArrangePacking.
@@ -354,14 +390,8 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 			if g.Expand != 0 {
 				fh += rd.yExpansion(n, i, ch)
 			}
-			fh = ClampI(fh, 0, ch)
 			fx = cx
-			if g.Side == 0 {
-				fy = cy
-				cy += fh
-			} else {
-				fy = cy + ch - fh
-			}
+			fy, fh, cy = packAxis(cy, ch, fh, g.Side == 0)
 			ch -= fh
 		} else {
 			fw = rw + padSum(g.Padx)
@@ -369,16 +399,11 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 			if g.Expand != 0 {
 				fw += rd.xExpansion(n, i, cw)
 			}
-			fw = ClampI(fw, 0, cw)
 			fy = cy
-			if g.Side == 2 {
-				fx = cx
-				cx += fw
-			} else {
-				fx = cx + cw - fw
-			}
+			fx, fw, cx = packAxis(cx, cw, fw, g.Side == 2)
 			cw -= fw
 		}
+
 		aw := max(0, fw-padSum(g.Padx))
 		ah := max(0, fh-padSum(g.Pady))
 		ww := rw
@@ -389,8 +414,31 @@ func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 		if g.Fill&2 != 0 || rh > ah {
 			hh = ah
 		}
-		Arrange(c, fx+g.Padx[0]+anchorOff(g.Anchor, aw-ww, AnchorW, AnchorE),
-			fy+g.Pady[0]+anchorOff(g.Anchor, ah-hh, AnchorN, AnchorS), ww, hh, rd)
+
+		x := fx + g.Padx[0] + anchorOff(g.Anchor, aw-ww, AnchorW, AnchorE)
+		y := fy + g.Pady[0] + anchorOff(g.Anchor, ah-hh, AnchorN, AnchorS)
+		Arrange(c, x, y, ww, hh, rd)
+	}
+}
+
+func growGridSpan(sizes []int, need, pass int) {
+	if pass == 0 {
+		if len(sizes) == 1 {
+			sizes[0] = max(sizes[0], need)
+		}
+
+		return
+	}
+	if len(sizes) == 1 {
+		return
+	}
+
+	sum := 0
+	for _, size := range sizes {
+		sum += size
+	}
+	if sum < need {
+		sizes[len(sizes)-1] += need - sum
 	}
 }
 
@@ -409,43 +457,20 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 			ncols = max(ncols, c0+cs)
 			nrows = max(nrows, r0+rs)
 			cw, ch := rd.childReq(c)
-			cw += padSum(g.Padx)
-			ch += padSum(g.Pady)
-			if pass == 0 && cs == 1 {
-				colw[c0] = max(colw[c0], cw)
-			}
-			if pass == 0 && rs == 1 {
-				rowh[r0] = max(rowh[r0], ch)
-			}
-			if pass == 1 && cs > 1 {
-				sum := 0
-				for k := c0; k < c0+cs; k++ {
-					sum += colw[k]
-				}
-				if sum < cw {
-					colw[c0+cs-1] += cw - sum
-				}
-			}
-			if pass == 1 && rs > 1 {
-				sum := 0
-				for k := r0; k < r0+rs; k++ {
-					sum += rowh[k]
-				}
-				if sum < ch {
-					rowh[r0+rs-1] += ch - sum
-				}
-			}
+			growGridSpan(colw[c0:c0+cs], cw+padSum(g.Padx), pass)
+			growGridSpan(rowh[r0:r0+rs], ch+padSum(g.Pady), pass)
 		}
 	}
 
-	for k := 0; k < ncols; k++ {
+	for k := range ncols {
 		colw[k] = max(colw[k], d.colMin[k])
 	}
 
-	for k := 0; k < nrows; k++ {
+	for k := range nrows {
 		rowh[k] = max(rowh[k], d.rowMin[k])
 	}
-	return
+
+	return colw, rowh, ncols, nrows
 }
 
 func (rd *Renderer) gridRequest(n *Node) (int, int) {
@@ -459,6 +484,7 @@ func (rd *Renderer) gridRequest(n *Node) (int, int) {
 	for k := range nr {
 		rh += rowh[k]
 	}
+
 	return rw, rh
 }
 
@@ -562,6 +588,7 @@ func (rd *Renderer) doPlace(c *Node, x0, y0, pw, ph int) {
 	Arrange(c, x0+int(x), y0+int(y), int(ww), int(hh), rd)
 }
 
+// Measure accounts for the header, padding, and propagated child sizes.
 func (f *Frame) Measure(rd *Renderer) (int, int) {
 	n := f.BaseWidget()
 	l, t, r, b := frameInsets(n)
@@ -574,6 +601,7 @@ func (f *Frame) Measure(rd *Renderer) (int, int) {
 	if frameHeaderH(n) != 0 {
 		width = max(width, int(rd.TextWidth(n.Text, false))+2*rd.Unit())
 	}
+
 	return width + l + r, height + t + b
 }
 
@@ -598,6 +626,7 @@ func geomShown(c *Node) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager != GeomNone
 }
 
+// Draw paints the frame background and optional header.
 func (w *Frame) Draw(rd *Renderer) {
 	n := w.BaseWidget()
 	hh := frameHeaderH(n)
@@ -628,22 +657,23 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 		c.Draw(rd)
 	}
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
-	drawKids(n, rd, geomShown)
+	drawFilteredKids(n, rd, geomShown)
 	rd.ClipPop()
 }
 
 func kidsHit(n *Node, x, y int) *Node {
 	for _, c := range slices.Backward(n.Kids) {
-
 		if geomShown(c) {
 			if f := Hit(c, x, y); f != nil {
 				return f
 			}
 		}
 	}
+
 	return nil
 }
 
+// Hit checks managed children in reverse paint order before the frame.
 func (w *Frame) Hit(x, y int) *Node {
 	n := w.BaseWidget()
 	if child := kidsHit(n, x, y); child != nil {
@@ -652,14 +682,17 @@ func (w *Frame) Hit(x, y int) *Node {
 	if n.Flags&NFEvents != 0 {
 		return n
 	}
+
 	return nil
 }
 
+// Arrange applies each child's geometry manager inside the frame insets.
 func (w *Frame) Arrange(rd *Renderer) {
 	n := w.BaseWidget()
 	rd.frameArrange(n)
 }
 
+// DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *Renderer) {
 	n := w.BaseWidget()
 	rd.frameDrawTree(n)

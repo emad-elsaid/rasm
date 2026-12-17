@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command area builds an editor area with a header and content column.
 package main
 
 import (
@@ -13,6 +14,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region area

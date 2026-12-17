@@ -8,7 +8,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image/png"
 	"log"
 	"os"
 	"time"
@@ -39,6 +38,7 @@ func panel(name, category string, pinned bool) *kit.Node {
 	if pinned {
 		p.Flags |= kit.NFPinned
 	}
+
 	return p
 }
 
@@ -55,6 +55,7 @@ func buildScene() *scene {
 	opts := controls.NewButton().BaseWidget()
 	opts.Text = "Options"
 	opts.Weight = 0
+
 	s.header.Add(view)
 	s.header.Add(sep)
 	s.header.Add(opts)
@@ -64,6 +65,15 @@ func buildScene() *scene {
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
+	s.addSidebar(body)
+	s.addFrame(body)
+	s.addShapes()
+	s.addImage()
+
+	return s
+}
+
+func (s *scene) addSidebar(body *kit.Node) {
 	s.sidebar = screen.NewSidebar().BaseWidget()
 	s.sidebar.Weight = 0
 	kit.GeomSet(s.sidebar, "reqwidth", 210)
@@ -73,16 +83,20 @@ func buildScene() *scene {
 	item.Body.Add(demoutil.Label("Location"))
 	item.Body.Add(demoutil.Label("Rotation"))
 	item.Body.Add(demoutil.Label("Scale"))
+
 	tool := panel("Snap", "Tool", false)
 	tool.Body.Add(demoutil.Label("Increment"))
 	tool.Body.Add(demoutil.Label("Absolute Grid"))
 	pinned := panel("Pinned", "View", true)
 	pinned.Body.Add(demoutil.Label("Always visible"))
+
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 	s.sidebar.Add(pinned)
 	body.Add(s.sidebar)
+}
 
+func (s *scene) addFrame(body *kit.Node) {
 	s.frame = kit.NewFrame().BaseWidget()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
@@ -114,7 +128,9 @@ func buildScene() *scene {
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	kit.CanvasSetHitItems(s.canvas, true)
 	s.frame.Add(s.canvas)
+}
 
+func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
 	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
@@ -145,7 +161,10 @@ func buildScene() *scene {
 		Start: 30, Extent: 250, Fill: [4]float32{0.70, 0.35, 0.80, 1},
 		Outline: [4]float32{1, 1, 1, 0.6}, Width: 1,
 	})
+}
 
+func (s *scene) addImage() {
+	text := [4]float32{0.94, 0.94, 0.97, 1}
 	iw, ih := 32, 24
 
 	rgba := make([]byte, iw*ih*4)
@@ -167,30 +186,59 @@ func buildScene() *scene {
 		Text: "image item via gpu.Raster", Size: 14, Fill: text,
 		Anchor: kit.AnchorN | kit.AnchorW,
 	})
-	return s
 }
+
+const W, H = 760, 520
 
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
+	os.Exit(run(*timeout, *dump))
+}
 
+func run(timeout time.Duration, dump string) int {
 	kit.SetAnimations(false)
 	s := buildScene()
 	ctx := kit.NewContext(s.root)
 
 	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
+		log.Print("no X11 display (set DISPLAY)")
+
+		return 1
 	}
-	const W, H = 760, 520
 	win, err := host.NewWindow("BUI Go regions demo", ctx, W, H)
 	if err != nil {
-		log.Fatal("cannot open an X11 window")
+		log.Print("cannot open an X11 window")
+
+		return 1
 	}
 	defer win.Free()
 	win.Show()
 	win.RenderNow()
 
+	ok := s.checkPixels(win)
+	if dump != "" {
+		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
+			log.Print(err)
+
+			return 1
+		}
+		fmt.Println("wrote", dump)
+	}
+	if !ok {
+		return 2
+	}
+	if timeout > 0 {
+		// keep the window up so `import` can capture it too
+		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+		win.RunFor(timeout)
+	}
+
+	return 0
+}
+
+func (s *scene) checkPixels(win kit.HostWindow) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	rad := s.radios[0]
@@ -206,8 +254,11 @@ func main() {
 		{"sidebar tabs bg", s.sidebar.X + s.sidebar.W - 2, s.sidebar.Y + 2, theme.TabsBg, 2},
 		{"frame header", s.frame.X + s.frame.W/2, s.frame.Y + 4, theme.PanelHeader, 2},
 		{"radio dot", dotX, dotY, theme.Option.Item, 16},
-		{"canvas blue rect", s.canvas.X + 30, s.canvas.Y + 30,
-			[4]uint8{71, 115, 179, 255}, 5},
+		{
+			"canvas blue rect", s.canvas.X + 30, s.canvas.Y + 30,
+			[4]uint8{71, 115, 179, 255},
+			5,
+		},
 	}
 	ok := true
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
@@ -224,26 +275,5 @@ func main() {
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
 	}
 
-	if *dump != "" {
-		f, err := os.Create(*dump)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := png.Encode(f, r.Image()); err != nil {
-			_ = f.Close()
-			log.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println("wrote", *dump)
-	}
-	if !ok {
-		os.Exit(2)
-	}
-	if *timeout > 0 {
-		// keep the window up so `import` can capture it too
-		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
-		win.RunFor(*timeout)
-	}
+	return ok
 }

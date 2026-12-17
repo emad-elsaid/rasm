@@ -6,10 +6,10 @@ package wayland
 
 import (
 	"strings"
+	"testing"
 	"time"
 
 	"golang.org/x/sys/unix"
-	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
@@ -72,11 +72,13 @@ func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
 	n := text.NewText().BaseWidget()
 	n.Text = "ab"
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
 	ctx.Configure(200, 100)
+
 	win := &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
@@ -97,6 +99,7 @@ func stalledPipe(t *testing.T) int {
 	var fds [2]int
 	require.NoError(t, unix.Pipe(fds[:]))
 	t.Cleanup(func() { _ = unix.Close(fds[0]) })
+
 	return fds[1]
 }
 
@@ -119,7 +122,10 @@ func TestSendHandlersNeverBlockOnStalledReader(t *testing.T) {
 	t.Run("primary", func(t *testing.T) {
 		h := &hostState{primaryText: big}
 		fd := stalledPipe(t)
-		returnsPromptly(t, func() { h.primarySendHandler(primary.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"}) })
+		returnsPromptly(
+			t,
+			func() { h.primarySendHandler(primary.PrimarySelectionSourceSendEvent{Fd: fd, MimeType: "text/plain"}) },
+		)
 	})
 	t.Run("drag", func(t *testing.T) {
 		h := &hostState{dragText: big}

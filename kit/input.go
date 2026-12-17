@@ -14,7 +14,6 @@ package kit
 import (
 	"slices"
 	"strconv"
-
 	"strings"
 	"time"
 )
@@ -41,15 +40,17 @@ type InputEvent struct {
 	Phase          int     // how a scroll came
 }
 
-// EvShift/EvCtrl/EvAlt are the EV_* macros.
+// EvShift reports whether Shift was held during the event.
 func EvShift(e *InputEvent) bool {
 	return e.Mods&Shift != 0
 }
 
+// EvCtrl reports whether Ctrl was held during the event.
 func EvCtrl(e *InputEvent) bool {
 	return e.Mods&Ctrl != 0
 }
 
+// EvAlt reports whether Alt was held during the event.
 func EvAlt(e *InputEvent) bool {
 	return e.Mods&Alt != 0
 }
@@ -60,7 +61,7 @@ func KeysymIs(keysym, name string) bool {
 		return false
 	}
 
-	for i := 0; i < len(keysym); i++ {
+	for i := range len(keysym) {
 		a, b := keysym[i], name[i]
 		if a >= 'A' && a <= 'Z' {
 			a += 'a' - 'A'
@@ -72,6 +73,7 @@ func KeysymIs(keysym, name string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -113,6 +115,7 @@ func ComboParse(combo string) (mods int, keysym string) {
 		}
 		s = s[plus+1:]
 	}
+
 	return mods, s
 }
 
@@ -127,6 +130,7 @@ func (ctx *Context) inputEntry(call func() int) int {
 	r := call()
 	ctx.InInput--
 	ctx.viewsCheck()
+
 	return r
 }
 
@@ -139,7 +143,6 @@ func (ctx *Context) SetPointer(x, y int) {
 // the root below the header.
 func (ctx *Context) hitAll(x, y int) *Node {
 	for _, p := range slices.Backward(ctx.Popups) {
-
 		if p.Contains(x, y) {
 			return Hit(p, x, y)
 		}
@@ -153,6 +156,7 @@ func (ctx *Context) hitAll(x, y int) *Node {
 	if ctx.Root != nil {
 		return Hit(ctx.Root, x, y)
 	}
+
 	return nil
 }
 
@@ -167,6 +171,7 @@ func deepest(n *Node, x, y int) *Node {
 			return f
 		}
 	}
+
 	return n
 }
 
@@ -186,6 +191,7 @@ func (ctx *Context) makeEvent(target *Node, x, y, mods int) InputEvent {
 	} else {
 		e.Phase = ScrollWheel
 	}
+
 	return e
 }
 
@@ -209,42 +215,43 @@ func (ctx *Context) setHover(n *Node) {
 	}
 }
 
-// updateCursor is update_cursor.
-func (ctx *Context) updateCursor() {
-	var name int
+func (ctx *Context) pointerCursor() int {
 	if ctx.Modal != nil {
 		if ctx.Modal.Meta.Cursor != 0 {
-			name = ctx.Modal.Meta.Cursor
-		} else {
-			name = CursorCrosshair
+			return ctx.Modal.Meta.Cursor
 		}
-	} else if ctx.Grab != nil && ctx.Dragging && ctx.Grab.Meta.DragCursor != 0 && ctx.Grab.Flags&NFHTML == 0 {
-		name = ctx.Grab.Meta.DragCursor
-	} else {
-		n := ctx.Grab
-		if n == nil {
-			n = ctx.Hover
-		}
-		name = CursorDefault
-		if n != nil && n.CursorOverride != 0 {
-			name = n.CursorOverride - 1
-		} else if n != nil && n.Enabled() {
-			if cursor, ok := n.Widget.(CursorProvider); ok {
-				name = cursor.CursorAt(ctx.PointerX, ctx.PointerY)
-			} else {
-				name = n.Meta.Cursor
-			}
-		}
+
+		return CursorCrosshair
 	}
-	if name != ctx.Cursor {
+	n := ctx.Grab
+	if n != nil && ctx.Dragging && n.Meta.DragCursor != 0 && n.Flags&NFHTML == 0 {
+		return n.Meta.DragCursor
+	}
+	if n == nil {
+		n = ctx.Hover
+	}
+	if n == nil {
+		return CursorDefault
+	}
+	if n.CursorOverride != 0 {
+		return n.CursorOverride - 1
+	}
+	if !n.Enabled() {
+		return CursorDefault
+	}
+	if cursor, ok := n.Widget.(CursorProvider); ok {
+		return cursor.CursorAt(ctx.PointerX, ctx.PointerY)
+	}
+
+	return n.Meta.Cursor
+}
+
+// UpdateCursor refreshes the host cursor after input or a rebuild.
+func (ctx *Context) UpdateCursor() {
+	if name := ctx.pointerCursor(); name != ctx.Cursor {
 		ctx.Cursor = name
 		ctx.Host.SetCursor(name)
 	}
-}
-
-// UpdateCursor is bk_update_cursor, for hosts after a rebuild.
-func (ctx *Context) UpdateCursor() {
-	ctx.updateCursor()
 }
 
 // continuous is continuous(): a drag with the hidden pointer that
@@ -281,8 +288,10 @@ func (ctx *Context) hideTooltip() int {
 	if ctx.TipShown != 0 {
 		ctx.TipShown = 0
 		ctx.tooltipDamage()
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -306,8 +315,10 @@ func (ctx *Context) TooltipTimeout() {
 
 // tipTimer is the tooltip's delayed show.
 func (ctx *Context) tipTimer(serial int) {
-	if serial == ctx.TipSerial && ctx.TipNode != nil && ctx.Hover == ctx.TipNode &&
-		ctx.Grab == nil && ctx.TipShown == 0 {
+	if serial != ctx.TipSerial || ctx.TipNode == nil || ctx.Hover != ctx.TipNode {
+		return
+	}
+	if ctx.Grab == nil && ctx.TipShown == 0 {
 		ctx.tooltipShow()
 	}
 }
@@ -320,12 +331,29 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 	}
 	if kind == EvKey && e != nil {
 		Emit(n, kind, e.Text+"\t"+e.Keysym, float64(mods), 0)
+
 		return
 	}
 	if kind == EvWheel && e != nil {
 		// mods, button, phase, then the position relative to the node
-		Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button)+" "+strconv.Itoa(e.Phase)+" "+strconv.Itoa(e.Lx)+" "+strconv.Itoa(e.Ly),
-			float64(e.Delta), float64(e.WheelY))
+		Emit(
+			n,
+			kind,
+			strconv.Itoa(
+				mods,
+			)+" "+strconv.Itoa(
+				button,
+			)+" "+strconv.Itoa(
+				e.Phase,
+			)+" "+strconv.Itoa(
+				e.Lx,
+			)+" "+strconv.Itoa(
+				e.Ly,
+			),
+			float64(e.Delta),
+			float64(e.WheelY),
+		)
+
 		return
 	}
 	a, b := 0, 0
@@ -350,7 +378,7 @@ func (ctx *Context) BeginModal(w Widget) {
 		tool.Parent = ctx.Root
 	}
 	ctx.Modal = tool
-	ctx.updateCursor()
+	ctx.UpdateCursor()
 	ctx.Request()
 }
 
@@ -362,7 +390,7 @@ func (ctx *Context) EndModal() {
 		m.Parent = nil
 		m.Free()
 	}
-	ctx.updateCursor()
+	ctx.UpdateCursor()
 	ctx.Request()
 }
 
@@ -392,6 +420,7 @@ func (ctx *Context) Cancel(mods int) int {
 	if touched {
 		return 1
 	}
+
 	return r
 }
 
@@ -403,6 +432,7 @@ func (ctx *Context) cancelPointer(mods int) int {
 		if pressed {
 			return 1
 		}
+
 		return 0
 	})
 }
@@ -427,15 +457,13 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 		e := ctx.makeEvent(t, x, y, mods)
 		e.WheelX = dx
 		e.WheelY = dy
-		if dy > 0 {
-			e.Delta = 1
-		} else if dy < 0 {
-			e.Delta = -1
-		}
+		e.Delta = signf(dy)
+
 		return ctx.inputEntry(func() int {
 			if handler, ok := t.Widget.(WheelHandler); ok {
 				handler.Wheel(&e)
 			}
+
 			return 1
 		})
 	}
@@ -446,6 +474,7 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 	if dx != 0 { // X11's buttons 6 / 7: Shift + wheel, left = up
 		r |= ctx.wheelAxis(x, y, -signf(dx), 0, mods|Shift, true)
 	}
+
 	return r
 }
 
@@ -458,10 +487,12 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 		}
 		e := ctx.makeEvent(t, x, y, mods) // the finger lifted: nothing to scroll
 		rawEvent(t, EvWheel, mods, &e, 1)
+
 		return 1
 	}
 	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
 		notch := 2 * float32(Unit())
+
 		return ctx.Scroll(x, y, dx/notch, dy/notch, mods) // custom nodes take notches
 	}
 	r := 0
@@ -471,6 +502,7 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 	if dx != 0 { // Shift + wheel, left = up, as BK_scroll
 		r |= ctx.wheelAxis(x, y, -signf(dx), -dx, mods|Shift, true)
 	}
+
 	return r
 }
 
@@ -481,38 +513,15 @@ func signf(v float32) int {
 	if v < 0 {
 		return -1
 	}
+
 	return 0
 }
 
 // Button is BK_button: raw keys and the editors' middle and right
 // buttons.
 func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
-	if button == 2 || button == 3 {
-		bit := Button2
-		if button == 3 {
-			bit = Button3
-		}
-		if ctx.customExtraButton(x, y, button, release, mods|bit) {
-			return 1
-		}
-		if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y) != nil {
-			ctx.InInput++
-			ctx.NextButton = button
-			ctx.inPress(x, y, mods|bit)
-			ctx.PressButton = button
-			ctx.InInput--
-			ctx.viewsCheck()
-			return 1
-		}
-		if release && ctx.Grab != nil && ctx.PressButton == button {
-			ctx.InInput++
-			ctx.NextButton = button
-			ctx.inRelease(x, y, mods|bit)
-			ctx.PressButton = 0
-			ctx.InInput--
-			ctx.viewsCheck()
-			return 1
-		}
+	if (button == 2 || button == 3) && ctx.handleExtraButton(x, y, button, release, mods) {
+		return 1
 	}
 	under := ctx.hitAll(x, y)
 	if under == nil || under.Flags&NFEvents == 0 {
@@ -524,7 +533,40 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 		kind = EvRelease
 	}
 	rawEvent(under, kind, mods, &e, button)
+
 	return 1
+}
+
+func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) bool {
+	bit := Button2
+	if button == 3 {
+		bit = Button3
+	}
+	if ctx.customExtraButton(x, y, button, release, mods|bit) {
+		return true
+	}
+	if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y) != nil {
+		ctx.InInput++
+		ctx.NextButton = button
+		ctx.inPress(x, y, mods|bit)
+		ctx.PressButton = button
+		ctx.InInput--
+		ctx.viewsCheck()
+
+		return true
+	}
+	if release && ctx.Grab != nil && ctx.PressButton == button {
+		ctx.InInput++
+		ctx.NextButton = button
+		ctx.inRelease(x, y, mods|bit)
+		ctx.PressButton = 0
+		ctx.InInput--
+		ctx.viewsCheck()
+
+		return true
+	}
+
+	return false
 }
 
 // FocusNode is BK_focus_node: give a text area the focus, or activate
@@ -535,6 +577,7 @@ func (ctx *Context) FocusNode(w Widget) {
 		if ctx.Focus != nil {
 			ctx.EndEdit(true)
 		}
+
 		return
 	}
 	if n == ctx.Focus || !n.Enabled() {
@@ -563,6 +606,7 @@ func (ctx *Context) KeyTaken() {
 // ComboMatches is bk_combo_matches.
 func ComboMatches(combo string, mods int, keysym string) bool {
 	want, key := ComboParse(combo)
+
 	return key != "" && mods&(Shift|Ctrl|Alt) == want && KeysymIs(keysym, key)
 }
 
@@ -602,13 +646,16 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	for ; n != nil; n = n.Parent {
 		if customOf(n) != nil && n.Enabled() {
 			ce := CustomEvent{Type: CustomKeyUp, Mods: mods, Keysym: e.Keysym}
+
 			return customEvent(n, &ce, ctx.PointerX, ctx.PointerY)
 		}
 		if n.Flags&NFEvents != 0 {
 			Emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
+
 			return 1
 		}
 	}
+
 	return 0
 }
 
@@ -620,72 +667,30 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 			return 0 // the warp we caused
 		}
 	}
+
 	ctx.PointerX, ctx.PointerY = x, y
 	changed := ctx.hideTooltip()
 	if ctx.RegionScrollUpdateAlpha(x, y) != 0 {
 		changed = 1
 	}
+
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
-		if mover, ok := ctx.Modal.Widget.(Mover); ok {
-			if mover.PointerMove(&e) != 0 {
-				changed = 1
-			}
-		}
-		ctx.updateCursor()
-		return changed
-	}
-	if customOf(ctx.Grab) != nil { // every motion, no drag threshold of ours
-		g := ctx.Grab
-		if x <= -50000 || y <= -50000 {
-			return 0 // a host's "pointer left the window" while grabbed: keep the last position
-		}
-		e := ctx.makeEvent(g, x, y, mods)
-		if mover, ok := g.Widget.(Mover); ok {
-			mover.PointerMove(&e)
-		}
-		if under := ctx.hitAll(x, y); under != ctx.Hover {
-			ctx.setHover(under)
-		}
-		ctx.updateCursor()
-		return 1
-	}
-	if ctx.Grab != nil {
-		vx, vy := x+ctx.OffX, y+ctx.OffY
-		threshold := max(3, int(0.15*float32(Unit())))
-		if !ctx.Dragging && (AbsInt(vx-ctx.PressX) > threshold || AbsInt(vy-ctx.PressY) > threshold) {
-			ctx.Dragging = true
-			ctx.updateCursor()
-		}
-		if ctx.Dragging {
-			e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
-			if dragger, ok := ctx.Grab.Widget.(Dragger); ok {
-				if dragger.Drag(&e) != 0 {
-					changed = 1
-				}
-			}
-			if ctx.Grab != nil {
-				nodeEvent(ctx.Grab, EvMotion, mods, &e)
-			}
-		}
-		if ctx.Grab == nil { // the drag handler may have closed things
-			return 1
-		}
-		if ctx.DtActive != 0 { // Blender: drag across toggles
-			if ctx.dragToggleSegment(x, y) != 0 {
-				changed = 1
-			}
-		}
-		under := ctx.hitAll(x, y)
-		if under != ctx.Hover {
-			ctx.setHover(under)
+		if mover, ok := ctx.Modal.Widget.(Mover); ok && mover.PointerMove(&e) != 0 {
 			changed = 1
 		}
-		if ctx.continuous(mods) {
-			ctx.wrapPointer(x, y)
-		}
+		ctx.UpdateCursor()
+
 		return changed
 	}
+
+	if customOf(ctx.Grab) != nil {
+		return ctx.customMotion(x, y, mods)
+	}
+	if ctx.Grab != nil {
+		return changed | ctx.grabMotion(x, y, mods)
+	}
+
 	under := ctx.hitAll(x, y)
 	if under != ctx.Hover {
 		ctx.setHover(under)
@@ -693,15 +698,68 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 	if under != nil {
 		e := ctx.makeEvent(under, x, y, mods)
-		if mover, ok := under.Widget.(Mover); ok {
-			if mover.PointerMove(&e) != 0 {
-				changed = 1
-			}
+		if mover, ok := under.Widget.(Mover); ok && mover.PointerMove(&e) != 0 {
+			changed = 1
 		}
 		nodeEvent(under, EvMotion, mods, &e)
 	}
 	ctx.armTooltip(under, x, y)
-	ctx.updateCursor()
+	ctx.UpdateCursor()
+
+	return changed
+}
+
+func (ctx *Context) customMotion(x, y, mods int) int {
+	if x <= -50000 || y <= -50000 {
+		return 0 // The host reported a window exit while grabbed.
+	}
+
+	g := ctx.Grab
+	e := ctx.makeEvent(g, x, y, mods)
+	if mover, ok := g.Widget.(Mover); ok {
+		mover.PointerMove(&e)
+	}
+	if under := ctx.hitAll(x, y); under != ctx.Hover {
+		ctx.setHover(under)
+	}
+	ctx.UpdateCursor()
+
+	return 1
+}
+
+func (ctx *Context) grabMotion(x, y, mods int) int {
+	vx, vy := x+ctx.OffX, y+ctx.OffY
+	threshold := max(3, int(0.15*float32(Unit())))
+	if !ctx.Dragging && (AbsInt(vx-ctx.PressX) > threshold || AbsInt(vy-ctx.PressY) > threshold) {
+		ctx.Dragging = true
+		ctx.UpdateCursor()
+	}
+
+	changed := 0
+	if ctx.Dragging {
+		e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
+		if dragger, ok := ctx.Grab.Widget.(Dragger); ok && dragger.Drag(&e) != 0 {
+			changed = 1
+		}
+		if ctx.Grab != nil {
+			nodeEvent(ctx.Grab, EvMotion, mods, &e)
+		}
+	}
+	if ctx.Grab == nil {
+		return 1 // The drag handler may have closed the widget.
+	}
+
+	if ctx.DtActive != 0 && ctx.dragToggleSegment(x, y) != 0 {
+		changed = 1
+	}
+	if under := ctx.hitAll(x, y); under != ctx.Hover {
+		ctx.setHover(under)
+		changed = 1
+	}
+	if ctx.continuous(mods) {
+		ctx.wrapPointer(x, y)
+	}
+
 	return changed
 }
 
@@ -710,6 +768,7 @@ func AbsInt(v int) int {
 	if v < 0 {
 		return -v
 	}
+
 	return v
 }
 
@@ -729,6 +788,7 @@ func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) 
 	}
 	ce := CustomEvent{Type: typ, Button: button, Mods: mods, Clicks: clicks}
 	customEvent(g, &ce, x, y)
+
 	return true
 }
 
@@ -742,6 +802,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	if ctx.customExtraButton(x, y, button, false, mods) {
 		return 1
 	}
+
 	ctx.hideTooltip()
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.PressX, ctx.PressY = x, y
@@ -749,26 +810,24 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.HasUngrab = false
 	ctx.PressButton = button
 	ctx.OffX, ctx.OffY = 0, 0
+
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
 		if presser, ok := ctx.Modal.Widget.(Presser); ok {
 			presser.Press(&e)
 		}
-		ctx.updateCursor()
+		ctx.UpdateCursor()
+
 		return 1
 	}
-	if len(ctx.Popups) > 0 {
-		inside := false
-		for _, p := range ctx.Popups {
-			inside = inside || p.Contains(x, y)
-		}
-		if !inside {
-			ctx.ClosePopups() // an outside click only closes menus
-			ctx.Hover = nil
-			ctx.updateCursor()
-			return 1
-		}
+	if len(ctx.Popups) > 0 && !ctx.insidePopup(x, y) {
+		ctx.ClosePopups() // an outside click only closes menus
+		ctx.Hover = nil
+		ctx.UpdateCursor()
+
+		return 1
 	}
+
 	target := ctx.hitAll(x, y)
 	if ctx.Focus != nil && target != ctx.Focus {
 		ctx.EndEdit(true)
@@ -776,12 +835,32 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.setHover(target)
 	if target == nil || !target.Enabled() {
 		ctx.Grab = nil // disabled components get no drags either
+
 		return 1
 	}
+
 	ctx.Grab = target
 	ctx.Interaction++
 	Invalidate(target)
+	ctx.dispatchPress(target, x, y, mods)
+	ctx.UpdateCursor()
+
+	return 1
+}
+
+func (ctx *Context) insidePopup(x, y int) bool {
+	for _, p := range ctx.Popups {
+		if p.Contains(x, y) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (ctx *Context) dispatchPress(target *Node, x, y, mods int) {
 	e := ctx.makeEvent(target, x, y, mods)
+
 	now := NowSeconds()
 	dblPx := doubleClickPx
 	if mods&FromTouch != 0 {
@@ -793,20 +872,18 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		nodeEvent(target, EvDouble, mods, &e)
 		if double, ok := target.Widget.(DoublePresser); ok {
 			double.Dbl(&e)
-		} else if presser, ok := target.Widget.(Presser); ok {
-			presser.Press(&e)
+
+			return
 		}
 	} else {
 		ctx.LastClickT = now
 		ctx.LastClickNode = target
 		ctx.LastClickX, ctx.LastClickY = x, y
 		nodeEvent(target, EvPress, mods, &e)
-		if presser, ok := target.Widget.(Presser); ok {
-			presser.Press(&e)
-		}
 	}
-	ctx.updateCursor()
-	return 1
+	if presser, ok := target.Widget.(Presser); ok {
+		presser.Press(&e)
+	}
 }
 
 // endPress is end_press: the release, then the state; cancelled sees
@@ -835,7 +912,6 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	if ctx.Dragging && !cancelled && ctx.PopupIndex(grab) < 0 {
 		// press a menu button, drag onto an item, release to pick
 		for _, p := range slices.Backward(ctx.Popups) {
-
 			if p.Contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
 				if c, ok := p.Widget.(Releaser); ok {
@@ -860,7 +936,8 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	ctx.OffX, ctx.OffY = 0, 0
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.setHover(ctx.hitAll(x, y))
-	ctx.updateCursor()
+	ctx.UpdateCursor()
+
 	return 1
 }
 
@@ -879,8 +956,10 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 		if c, ok := ctx.Modal.Widget.(Releaser); ok {
 			c.Release(&e)
 		}
+
 		return 1
 	}
+
 	return ctx.endPress(x, y, mods, false)
 }
 
@@ -895,6 +974,7 @@ func (ctx *Context) cancelDrag() bool {
 	}
 	c.Cancel()
 	ctx.HasUngrab = false
+
 	return true
 }
 
@@ -924,6 +1004,7 @@ func (ctx *Context) buttonsTarget(x, y int) *Node {
 	if n != nil && n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
 		return n
 	}
+
 	return nil
 }
 
@@ -936,6 +1017,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		if c, ok := ctx.Grab.Widget.(Canceler); ok {
 			c.Cancel() // the right button cancels a drag
 			ctx.HasUngrab = false
+
 			return 1
 		}
 	}
@@ -943,11 +1025,13 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		ctx.NextButton = 3
 		r := ctx.inPress(x, y, mods|Button3)
 		ctx.PressButton = 3
+
 		return r
 	}
 	ctx.hideTooltip()
 	if ctx.Modal != nil {
 		ctx.EndModal()
+
 		return 1
 	}
 	if ctx.Focus != nil {
@@ -959,10 +1043,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		rawEvent(under, EvPress, mods, &e, 3)
 	}
 
-	inPopup := false
-	for _, p := range ctx.Popups {
-		inPopup = inPopup || p.Contains(x, y)
-	}
+	inPopup := ctx.insidePopup(x, y)
 	target := ctx.hitAll(x, y)
 	if !inPopup {
 		ctx.ClosePopups()
@@ -980,9 +1061,11 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			if ctx.ContextMenuOpener != nil {
 				ctx.ContextMenuOpener(ctx, n, items, n.Label, "", x, y)
 			}
+
 			return 1
 		}
 	}
+
 	return 1
 }
 
@@ -994,6 +1077,7 @@ func collectContextItems(n *Node) []MenuItem {
 		if n.Meta.Flags&ClsValue != 0 {
 			return ValueContextItems(n)
 		}
+
 		return nil
 	}
 	var items []MenuItem
@@ -1003,26 +1087,23 @@ func collectContextItems(n *Node) []MenuItem {
 	if len(items) > maxContextItems {
 		items = items[:maxContextItems]
 	}
+
 	return items
 }
 
 // undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {
-	if mods&Ctrl != 0 && KeysymIs(keysym, "z") {
-		if mods&Shift != 0 {
-			if ctx.RedoOnce() {
-				return 1
-			}
-		} else if ctx.UndoOnce() {
-			return 1
-		}
+	if mods&Ctrl == 0 {
 		return 0
 	}
-	if mods&Ctrl != 0 && KeysymIs(keysym, "y") {
-		if ctx.RedoOnce() {
-			return 1
-		}
+	z := KeysymIs(keysym, "z")
+	if z && mods&Shift == 0 {
+		return Btoi(ctx.UndoOnce())
 	}
+	if z || KeysymIs(keysym, "y") {
+		return Btoi(ctx.RedoOnce())
+	}
+
 	return 0
 }
 
@@ -1057,39 +1138,55 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 	if ctx.keyTaken {
 		ctx.keyTaken = false
+
 		return 1
 	}
+
 	if ctx.Modal != nil {
 		if KeysymIs(e.Keysym, "Escape") {
 			ctx.EndModal()
 		}
+
 		return 1
 	}
 	if KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
 		return 1
 	}
+
 	if ctx.Focus != nil {
 		f := ctx.Focus
 		if handler, ok := f.Widget.(KeyHandler); ok && handler.Key(&e) != 0 {
 			return 1
 		}
+
 		return ctx.undoKey(e.Keysym, mods)
 	}
 	if len(ctx.Popups) > 0 {
-		top := ctx.Popups[len(ctx.Popups)-1]
-		if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(&e) != 0 {
-			return 1
-		}
-		if KeysymIs(e.Keysym, "Escape") {
-			var after *Node
-			if len(ctx.Popups) > 1 {
-				after = ctx.Popups[len(ctx.Popups)-2]
-			}
-			ctx.ClosePopupsAfter(after)
-			return 1
-		}
-		return 0
+		return ctx.popupKey(&e)
 	}
+
+	return ctx.bubbleKey(start, &e, mods)
+}
+
+func (ctx *Context) popupKey(e *InputEvent) int {
+	top := ctx.Popups[len(ctx.Popups)-1]
+	if handler, ok := top.Widget.(KeyHandler); ok && handler.Key(e) != 0 {
+		return 1
+	}
+	if KeysymIs(e.Keysym, "Escape") {
+		var after *Node
+		if len(ctx.Popups) > 1 {
+			after = ctx.Popups[len(ctx.Popups)-2]
+		}
+		ctx.ClosePopupsAfter(after)
+
+		return 1
+	}
+
+	return 0
+}
+
+func (ctx *Context) bubbleKey(start *Node, e *InputEvent, mods int) int {
 	// bubble up to a handler
 	for n := range start.Lineage() {
 		if !n.Enabled() {
@@ -1097,7 +1194,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 		}
 		e.Lx = e.X - n.X
 		e.Ly = e.Y - n.Y
-		if n.nodeKey(&e) {
+		if n.nodeKey(e) {
 			return 1
 		}
 	}
@@ -1105,9 +1202,11 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	for i := range ctx.Keys {
 		if keyModsMatch(mods, &ctx.Keys[i]) && KeysymIs(e.Keysym, ctx.Keys[i].Keysym) {
 			ctx.Emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
+
 			return 1
 		}
 	}
+
 	return ctx.undoKey(e.Keysym, mods)
 }
 
@@ -1124,6 +1223,7 @@ func (ctx *Context) wheelTarget(x, y int) *Node {
 	if target == nil && ctx.Root != nil && y >= ctx.HeaderH {
 		target = deepest(ctx.Root, x, y)
 	}
+
 	return target
 }
 
@@ -1136,6 +1236,7 @@ func (ctx *Context) pointerTarget(x, y int) *Node {
 	if ctx.Modal != nil {
 		return nil
 	}
+
 	return ctx.hitAll(x, y)
 }
 
@@ -1165,26 +1266,26 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 	}
 	// the region scroll: content taller than the view
 	viewH := ctx.WinH - ctx.HeaderH
-	if ctx.ContentH > viewH && len(ctx.Popups) == 0 && !horizontal {
-		step := delta * 2 * Unit()
-		if px != 0 {
-			step = ScrollTake(&ctx.ScrollRem, px)
-		}
-		ns := ClampI(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
-		moved := ns != ctx.ScrollY
-		if moved {
-			ctx.ScrollY = ns
-			ctx.LayoutDirty = true
-			ctx.Request()
-		}
-		if ScrollAtEnd(ns, ctx.ContentH-viewH, px) {
-			ctx.ScrollRem = 0 // at the end, the leftover is not carried
-		}
-		if moved || (px != 0 && !ScrollAtEnd(ns, ctx.ContentH-viewH, px)) {
-			return 1
-		}
+	if ctx.ContentH <= viewH || len(ctx.Popups) != 0 || horizontal {
+		return 0
 	}
-	return 0
+	step := delta * 2 * Unit()
+	if px != 0 {
+		step = ScrollTake(&ctx.ScrollRem, px)
+	}
+	ns := ClampI(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
+	moved := ns != ctx.ScrollY
+	if moved {
+		ctx.ScrollY = ns
+		ctx.LayoutDirty = true
+		ctx.Request()
+	}
+	atEnd := ScrollAtEnd(ns, ctx.ContentH-viewH, px)
+	if atEnd {
+		ctx.ScrollRem = 0 // at the end, the leftover is not carried
+	}
+
+	return Btoi(moved || (px != 0 && !atEnd))
 }
 
 // Scroll phases (BK_SCROLL_*).
@@ -1202,6 +1303,7 @@ func (ctx *Context) SetScrollPhase(phase int) {
 
 var timeBase = time.Now() // monotonic: the double-click window, as bk_time
 
+// NowSeconds returns monotonic seconds with zero reserved for unset timestamps.
 func NowSeconds() float64 {
 	// started at 1: timestamps at exactly 0 are the C's "none" sentinel
 	return 1 + time.Since(timeBase).Seconds()

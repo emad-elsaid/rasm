@@ -35,6 +35,7 @@ func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 			body.Add(c)
 		}
 	}
+
 	return n
 }
 
@@ -43,6 +44,7 @@ func PopoverBody(popover *kit.Node) *kit.Node {
 	if popover == nil || !kit.Is[*menus.Popover](popover) || len(popover.Kids) == 0 {
 		return nil
 	}
+
 	return popover.Kids[0]
 }
 

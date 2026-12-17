@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command two-area-screen splits a timeline and properties into two areas.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region two-area-screen

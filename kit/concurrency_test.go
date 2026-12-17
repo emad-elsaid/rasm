@@ -18,6 +18,7 @@ func concurrentTree(text string) *Node {
 		SetPropStr(l, "text", text)
 		root.Add(l)
 	}
+
 	return root
 }
 
@@ -38,6 +39,7 @@ func TestConcurrentContexts(t *testing.T) {
 				ctx.Render(r, 320, 200, frame == 0)
 				if n := r.Pixels(); len(n) != 320*200 {
 					errs <- "wrong frame size"
+
 					return
 				}
 			}

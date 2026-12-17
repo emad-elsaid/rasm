@@ -10,6 +10,7 @@ func NewList() *List {
 	kit.InitBase(w)
 	w.Flags |= kit.NFHasMin | kit.NFInteger
 	w.Vmin = 0
+
 	return w
 }
 
@@ -21,6 +22,7 @@ func NewTree() *Tree {
 	}
 	n := kit.InitBase(w)
 	n.Rows = 8
+
 	return w
 }
 
@@ -31,5 +33,6 @@ func NewGridview() *Gridview {
 	w.Tile = 4
 	n.HeightUnits = 2
 	n.Flags |= kit.NFHasMin | kit.NFInteger
+
 	return w
 }

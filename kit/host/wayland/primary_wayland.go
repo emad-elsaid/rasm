@@ -27,8 +27,7 @@ type primaryOffer struct {
 }
 
 func (o *primaryOffer) Dispatch(opcode uint32, fd int, data []byte) {
-	switch opcode {
-	case 0: // offer(mime_type)
+	if opcode == 0 { // offer(mime_type)
 		mime := wl.String(data[4:]) // the string is padded, the client trims
 		o.h.post(func() { o.h.primaryAcceptMime(o, mime) })
 	}
@@ -37,11 +36,12 @@ func (o *primaryOffer) Dispatch(opcode uint32, fd int, data []byte) {
 // Destroy is wp_primary_selection_offer.destroy (opcode 1).
 func (o *primaryOffer) Destroy() error {
 	defer o.Context().Unregister(o)
+
 	return writeIDs(o, 1)
 }
 
-// destroy drops the proxy; a zero id is a test stand-in, not a wire object.
-func (o *primaryOffer) destroy() {
+// discard drops the proxy; a zero id is a test stand-in, not a wire object.
+func (o *primaryOffer) discard() {
 	if o != nil && o.ID() != 0 && !o.dead {
 		o.dead = true
 		_ = o.Destroy()
@@ -54,6 +54,7 @@ func (d *primaryDevice) SetSelection(source *primary.PrimarySelectionSource, ser
 	if source != nil {
 		id = source.ID()
 	}
+
 	return writeIDs(d, 0, id, serial)
 }
 
@@ -89,6 +90,7 @@ func (h *hostState) setupPrimary() {
 	h.display.Context().Register(d)
 	if err := writeIDs(h.primaryManager, 1, d.ID(), h.seat.ID()); err != nil { // get_device
 		debugLog("primary selection: %v", err)
+
 		return
 	}
 	h.primaryDevice = d
@@ -100,7 +102,7 @@ func (h *hostState) setupPrimary() {
 // primaryAttachOffer tracks a new offer until its selection event.
 func (h *hostState) primaryAttachOffer(o *primaryOffer) {
 	if h.primaryPending != nil && h.primaryPending != o {
-		h.primaryPending.destroy()
+		h.primaryPending.discard()
 	}
 	h.primaryPending = o
 	h.primaryMime = ""
@@ -121,7 +123,7 @@ func (h *hostState) primaryAcceptMime(o *primaryOffer, mime string) {
 // primarySelectOffer is the device's selection event.
 func (h *hostState) primarySelectOffer(o *primaryOffer) {
 	if h.primaryOffer != nil && h.primaryOffer != o {
-		h.primaryOffer.destroy()
+		h.primaryOffer.discard()
 	}
 	h.primaryOffer = o
 	if o == nil {
@@ -139,6 +141,7 @@ func (h *hostState) primaryGet() (string, bool) {
 	if own {
 		return text, true
 	}
+
 	return readOfferText(h.primaryOffer, 0, h.primaryMime)
 }
 
@@ -164,9 +167,9 @@ func (h *hostState) primarySet(text string) {
 			_ = src.Destroy()
 		})
 	})
-	_ = writeArgs(src, 0, "text/plain;charset=utf-8") // offer
-	_ = writeArgs(src, 0, "UTF8_STRING")              // offer
-	_ = writeArgs(src, 0, "text/plain")               // offer
+	_ = writeArgs(src, "text/plain;charset=utf-8") // offer
+	_ = writeArgs(src, "UTF8_STRING")              // offer
+	_ = writeArgs(src, "text/plain")               // offer
 	_ = h.primaryDevice.SetSelection(src, h.lastSerial())
 	if h.primarySource != nil {
 		_ = h.primarySource.Destroy()

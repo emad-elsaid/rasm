@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func colorRig(t *testing.T) (*kit.Context, *kit.Node, *kit.Node) {
+func colorRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -32,7 +32,8 @@ func colorRig(t *testing.T) (*kit.Context, *kit.Node, *kit.Node) {
 	row.Add(sw)
 	root.Add(row)
 	ctx.Layout()
-	return ctx, root, sw
+
+	return ctx, sw
 }
 
 func openPicker(t *testing.T, ctx *kit.Context, sw *kit.Node) *kit.Node {
@@ -42,6 +43,7 @@ func openPicker(t *testing.T, ctx *kit.Context, sw *kit.Node) *kit.Node {
 	picker := ctx.Popup(0)
 	require.NotNil(t, picker)
 	require.Equal(t, sw, ctx.PopupOwner(0))
+
 	return picker
 }
 
@@ -54,13 +56,14 @@ func enumSegmentOf(t *testing.T, n *kit.Node, i int) kit.Rect {
 	t.Helper()
 	var a kit.A11yNode
 	require.True(t, n.Widget.(kit.AccessibleItems).A11yItem(i, &a))
+
 	return kit.R(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
 func TestPickerConstructionAndParts(t *testing.T) {
 	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
-	picker := newColorPicker(sw).BaseWidget()
+	picker := NewColorPicker(sw).BaseWidget()
 	require.Equal(t, "picker", picker.Type())
 	require.Len(t, picker.Kids, 9)
 
@@ -95,8 +98,12 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.Same(t, p.dropper, PickerPart(picker, "dropper"))
 	require.Nil(t, PickerPart(picker, "nope"))
 	require.Nil(t, PickerPart(sw, "area"))
+}
 
-	// alpha is included by default and arranged visible
+func TestPickerLayoutFlags(t *testing.T) {
+	sw := NewSwatch().BaseWidget()
+	picker := NewColorPicker(sw).BaseWidget()
+	p := colorPickerOf(picker)
 	require.NotZero(t, sw.Flags&kit.NFAlpha)
 	w, h := kit.Natural(picker, testRD)
 	kit.Arrange(picker, 0, 0, w, h, testRD)
@@ -107,7 +114,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	// without NF_ALPHA the picker loses one row and hides the slider
 	noAlpha := NewSwatch().BaseWidget()
 	noAlpha.Flags &^= kit.NFAlpha
-	plain := newColorPicker(noAlpha).BaseWidget()
+	plain := NewColorPicker(noAlpha).BaseWidget()
 	w2, h2 := kit.Natural(plain, testRD)
 	kit.Arrange(plain, 0, 0, w2, h2, testRD)
 	require.Zero(t, colorPickerOf(plain).alphaSl.Flags&kit.NFVisible)
@@ -116,7 +123,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	// NF_SQUARE picks the square and hue strip
 	square := NewSwatch().BaseWidget()
 	square.Flags |= kit.NFSquare
-	sq := newColorPicker(square).BaseWidget()
+	sq := NewColorPicker(square).BaseWidget()
 	sp := colorPickerOf(sq)
 	require.True(t, sp.square)
 	require.True(t, kit.Is[*HSVSquare](sp.area))
@@ -147,13 +154,13 @@ func TestColorConversions(t *testing.T) {
 		require.InDelta(t, c.vOut, v, 1e-5)
 	}
 	// a wrap: hue 1 renders as red
-	require.Equal(t, hsvRGBA(0, 1, 1), hsvRGBA(1, 1, 1))
+	require.Equal(t, hsvRGBA(0, 1), hsvRGBA(1, 1))
 }
 
 func TestPickerSetColorMapping(t *testing.T) {
 	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{1, 0, 0, 1}
-	picker := newColorPicker(sw).BaseWidget()
+	picker := NewColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 
 	pickerSetHSV(picker, 1.0/3, 1, 1)
@@ -194,7 +201,7 @@ func TestPickerSetColorMapping(t *testing.T) {
 func TestPickerPartMapping(t *testing.T) {
 	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{1, 0, 0, 1}
-	picker := newColorPicker(sw).BaseWidget()
+	picker := NewColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 	w, h := kit.Natural(picker, testRD)
 	kit.Arrange(picker, 0, 0, w, h, testRD)
@@ -225,14 +232,15 @@ func TestPickerPartMapping(t *testing.T) {
 	p.hsv[2] = 0.5
 	partWheel(area, &kit.InputEvent{Delta: 2})
 	require.InDelta(t, 0.6, p.hsv[2], 1e-5)
+}
 
-	// square: x is saturation, y (from the top) is 1 - value
+func TestPickerSquareMapping(t *testing.T) {
 	sqSw := NewSwatch().BaseWidget()
 	sqSw.Flags |= kit.NFSquare
 	sqSw.Color = [4]float32{1, 0, 0, 1}
-	sq := newColorPicker(sqSw).BaseWidget()
+	sq := NewColorPicker(sqSw).BaseWidget()
 	sp := colorPickerOf(sq)
-	w, h = kit.Natural(sq, testRD)
+	w, h := kit.Natural(sq, testRD)
 	kit.Arrange(sq, 0, 0, w, h, testRD)
 	a := sp.area
 	partDrag(a, &kit.InputEvent{X: a.X + 1, Y: a.Y + 1})
@@ -253,7 +261,7 @@ func TestPickerPartMapping(t *testing.T) {
 func TestPickerHexField(t *testing.T) {
 	sw := NewSwatch().BaseWidget()
 	sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
-	picker := newColorPicker(sw).BaseWidget()
+	picker := NewColorPicker(sw).BaseWidget()
 	p := colorPickerOf(picker)
 
 	require.Equal(t, "#1A334D", p.hex.Text) // bk_iround(v*255)
@@ -283,7 +291,7 @@ func TestPickerHexField(t *testing.T) {
 }
 
 func TestPickerHexEditByKeys(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
 
@@ -302,7 +310,7 @@ func TestPickerHexEditByKeys(t *testing.T) {
 }
 
 func TestPickerTabsAndSliderDrag(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
 
@@ -354,7 +362,7 @@ func TestPickerTabsAndSliderDrag(t *testing.T) {
 }
 
 func TestPickerPopupOpenClose(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	picker := openPicker(t, ctx, sw)
 	require.Equal(t, "picker", picker.Type())
 	require.NotNil(t, PickerPart(picker, "area"))
@@ -380,7 +388,7 @@ func TestPickerPopupOpenClose(t *testing.T) {
 }
 
 func TestEyedropperSamplesRaster(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	sw.Color = [4]float32{1, 0, 0, 1}
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
@@ -413,11 +421,12 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	r := int(p >> 16 & 0xff)
 	g := int(p >> 8 & 0xff)
 	b := int(p & 0xff)
+
 	return kit.AbsInt(r-int(c[0])) <= d && kit.AbsInt(g-int(c[1])) <= d && kit.AbsInt(b-int(c[2])) <= d
 }
 
 func TestPickerCircleStripAndSliderPixels(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)
 	// red at value 1/2, saturation 1: the wheel's center must stay white
@@ -458,7 +467,7 @@ func TestPickerCircleStripAndSliderPixels(t *testing.T) {
 }
 
 func TestPickerSquareAndHueStripPixels(t *testing.T) {
-	ctx, _, sw := colorRig(t)
+	ctx, sw := colorRig(t)
 	sw.Flags |= kit.NFSquare
 	picker := openPicker(t, ctx, sw)
 	p := colorPickerOf(picker)

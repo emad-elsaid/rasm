@@ -15,6 +15,7 @@ func peek(ctx *kit.Context) *a11yCtx {
 		return nil
 	}
 	a, _ := ctx.A11yState.(*a11yCtx)
+
 	return a
 }
 
@@ -23,6 +24,7 @@ func subOf(n *kit.Node) *a11ySub {
 		return nil
 	}
 	s, _ := n.A11ySub.(*a11ySub)
+
 	return s
 }
 
@@ -65,6 +67,7 @@ func Wanted(node *kit.Node) bool {
 	}
 	ctx := node.Ctx()
 	a := peek(ctx)
+
 	return a != nil && a.read && !a.off
 }
 
@@ -121,6 +124,7 @@ func Tree(ctx *kit.Context, title string) (nodes []kit.A11yNode, focus uint64) {
 	}
 	a11yRead(a, ctx)
 	a11yBuild(a, ctx, title)
+
 	return a.nodes, a.focusID
 }
 
@@ -155,6 +159,7 @@ func SetSubtree(node *kit.Node, nodes []kit.A11yNode) bool {
 		peek(ctx).dirty = true
 		ctx.Request()
 	}
+
 	return true
 }
 
@@ -190,6 +195,7 @@ func Action(ctx *kit.Context, req *kit.A11yRequest) bool {
 		a.dirty = true
 		ctx.Request()
 	}
+
 	return done
 }
 
@@ -205,6 +211,7 @@ func a11yKitID(n *kit.Node) uint64 {
 	if n.A11yID == 0 { // a node built without NewNode still gets an id
 		n.A11yID = kit.NewA11yID()
 	}
+
 	return n.A11yID << 16
 }
 
@@ -212,6 +219,7 @@ func a11yHostID(holder *kit.Node, key uint64) uint64 {
 	z := key ^ a11yKitID(holder) // splitmix64
 	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
 	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+
 	return (z ^ (z >> 31)) | a11yHostBit
 }
 
@@ -223,6 +231,7 @@ func a11yState(ctx *kit.Context) *a11yCtx {
 		a = &a11yCtx{}
 		ctx.A11yState = a
 	}
+
 	return a
 }
 
@@ -238,6 +247,7 @@ func a11yRead(a *a11yCtx, ctx *kit.Context) {
 func a11yPush(a *a11yCtx, node *kit.A11yNode, src a11ySrc) int {
 	a.nodes = append(a.nodes, *node)
 	a.src = append(a.src, src)
+
 	return len(a.nodes) - 1
 }
 
@@ -266,6 +276,7 @@ func a11yOwnsPopup(ctx *kit.Context, n *kit.Node) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -273,13 +284,14 @@ func a11yMaskString(m rune) string {
 	if m == 0 {
 		return ""
 	}
+
 	return string(m)
 }
 
 // a11yDescribe is describe: a kit node as a reader sees it.
-func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
+func a11yDescribe(ctx *kit.Context, n *kit.Node) kit.A11yNode {
 	role := n.Meta.A11yRole
-	*r = kit.A11yNode{}
+	var r kit.A11yNode
 	r.ID = a11yKitID(n)
 	r.Role = uint16(role)
 	r.Min, r.Max = math.NaN(), math.NaN()
@@ -298,6 +310,40 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 	}
 	r.Name = name
 	r.Description = desc
+
+	r.Value = a11yValue(n, role)
+	if a11yTextRole(role) {
+		r.Flags |= kit.A11yEditable
+	}
+	if a11yNumericRole(role) {
+		setNumericState(&r, n, role)
+	}
+
+	r.Flags |= a11yStates(ctx, n, role)
+
+	return r
+}
+
+func setNumericState(r *kit.A11yNode, n *kit.Node, role int) {
+	r.Flags |= kit.A11yNumeric
+	r.Num = n.Value
+	ranged := role != kit.RoleSpinButton
+	if ranged || n.Flags&kit.NFHasMin != 0 {
+		r.Min = n.Vmin
+	}
+	if ranged || n.Flags&kit.NFHasMax != 0 {
+		r.Max = n.Vmax
+	}
+	if !(r.Max > r.Min) {
+		r.Min, r.Max = math.NaN(), math.NaN()
+	}
+	r.Step = n.Step
+	if role == kit.RoleProgress || role == kit.RoleMeter {
+		r.Flags |= kit.A11yReadonly
+	}
+}
+
+func a11yValue(n *kit.Node, role int) string {
 	if a11yTextRole(role) {
 		var t string
 
@@ -312,85 +358,76 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 			t = n.Text
 		}
 		if n.Mask != 0 { // a password: what it shows
-			r.Value = kit.MaskText(t, len(t), a11yMaskString(n.Mask))
-		} else {
-			r.Value = t
+			return kit.MaskText(t, len(t), a11yMaskString(n.Mask))
 		}
-		r.Flags |= kit.A11yEditable
-	} else if role == kit.RoleSpinButton || role == kit.RoleSlider {
+
+		return t
+	}
+	if role == kit.RoleSpinButton || role == kit.RoleSlider {
 		if getter, ok := n.Widget.(kit.StrGetter); ok {
 			if s, ok := getter.GetStr("display"); ok {
-				r.Value = s
+				return s
 			}
 		}
-	} else if provider, ok := n.Widget.(kit.TextProvider); ok && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
+
+		return ""
+	}
+	if provider, ok := n.Widget.(kit.TextProvider); ok && (role == kit.RoleComboBox || role == kit.RoleColorWell) {
 		if s, ok := provider.ToText(); ok {
-			r.Value = s
+			return s
 		}
 	}
-	if a11yNumericRole(role) {
-		r.Flags |= kit.A11yNumeric
-		r.Num = n.Value
-		ranged := role != kit.RoleSpinButton
-		if ranged || n.Flags&kit.NFHasMin != 0 {
-			r.Min = n.Vmin
-		}
-		if ranged || n.Flags&kit.NFHasMax != 0 {
-			r.Max = n.Vmax
-		}
-		if !(r.Max > r.Min) {
-			r.Min, r.Max = math.NaN(), math.NaN()
-		}
-		r.Step = n.Step
-		if role == kit.RoleProgress || role == kit.RoleMeter {
-			r.Flags |= kit.A11yReadonly
-		}
-	}
-	// states
+
+	return ""
+}
+
+func a11yStates(ctx *kit.Context, n *kit.Node, role int) uint32 {
+	var flags uint32
 	if !n.Enabled() {
-		r.Flags |= kit.A11yDisabled
+		flags |= kit.A11yDisabled
 	}
 	if n.Meta.Flags&kit.ClsInteractive != 0 {
-		r.Flags |= kit.A11yFocusable | kit.A11yClickable
+		flags |= kit.A11yFocusable | kit.A11yClickable
 	}
 	if n.Meta.Flags&kit.ClsValue != 0 {
-		r.Flags |= kit.A11yContextMenu
+		flags |= kit.A11yContextMenu
 	}
 	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
-	if role == kit.RoleCheckbox || role == kit.RoleRadio || role == kit.RoleSwitch ||
-		(role == kit.RoleButton && n.Meta.Flags&kit.ClsValue != 0) {
-		r.Flags |= kit.A11yCheckable
+	toggle := role == kit.RoleButton && n.Meta.Flags&kit.ClsValue != 0
+	if role == kit.RoleCheckbox || role == kit.RoleRadio || role == kit.RoleSwitch || toggle {
+		flags |= kit.A11yCheckable
 		if n.Value != 0 {
-			r.Flags |= kit.A11yChecked
+			flags |= kit.A11yChecked
 		}
 	}
 	if a11yOpensPopup(n) {
-		r.Flags |= kit.A11yPopup | kit.A11yExpandable
+		flags |= kit.A11yPopup | kit.A11yExpandable
 		if a11yOwnsPopup(ctx, n) {
-			r.Flags |= kit.A11yExpanded
+			flags |= kit.A11yExpanded
 		}
 	}
 	if n.Meta.Flags&kit.ClsCollapsible != 0 {
-		r.Flags |= kit.A11yExpandable
+		flags |= kit.A11yExpandable
 		if n.Flags&kit.NFCollapsed == 0 {
-			r.Flags |= kit.A11yExpanded
+			flags |= kit.A11yExpanded
 		}
 	}
 	if n.Flags&kit.NFActiveDefault != 0 {
-		r.Flags |= kit.A11yDefault
+		flags |= kit.A11yDefault
 	}
 	if role == kit.RoleListBox && kit.GetPropNum(n, "selmode") != 0 {
-		r.Flags |= kit.A11yMultiselectable
+		flags |= kit.A11yMultiselectable
 	}
 	if ctx.Focus == n {
-		r.Flags |= kit.A11yFocusable | kit.A11yFocused
+		flags |= kit.A11yFocusable | kit.A11yFocused
 	}
+
+	return flags
 }
 
 // a11yAddKit is add_kit: a kit node, its items and its children under parent.
 func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name string, named bool) int {
-	var r kit.A11yNode
-	a11yDescribe(ctx, n, &r)
+	r := a11yDescribe(ctx, n)
 	if named {
 		r.Name = name
 	}
@@ -418,6 +455,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name stri
 	for _, k := range n.Kids {
 		a11yWalk(a, ctx, k, at)
 	}
+
 	return at
 }
 
@@ -432,7 +470,7 @@ func a11yAddSubtree(a *a11yCtx, ctx *kit.Context, holder *kit.Node, parent int) 
 	}
 	a.mapn = a.mapn[:need]
 
-	for i := 0; i < sub.n; i++ {
+	for i := range sub.n {
 		h := &sub.nodes[i]
 		up := parent
 		if h.Parent >= 0 {
@@ -466,12 +504,14 @@ func a11yWalk(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int) {
 	}
 	if subOf(n) != nil {
 		a11yAddSubtree(a, ctx, n, parent)
+
 		return
 	}
 	if n.Meta.A11yRole == kit.RoleGeneric {
 		for _, k := range n.Kids {
 			a11yWalk(a, ctx, k, parent)
 		}
+
 		return
 	}
 	a11yAddKit(a, ctx, n, parent, "", false)
@@ -483,6 +523,7 @@ func a11yFind(a *a11yCtx, id uint64) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -495,6 +536,7 @@ func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
 		if top.Hot >= 0 && a11yFind(a, row) >= 0 {
 			return row
 		}
+
 		return a11yKitID(top)
 	}
 	if ctx.Focus != nil {
@@ -509,6 +551,7 @@ func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
 	if a.focus != nil && a11yFind(a, a11yKitID(a.focus)) >= 0 {
 		return a11yKitID(a.focus)
 	}
+
 	return a11yRootID
 }
 
@@ -563,47 +606,24 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 		}
 		fallthrough // opening is its default action
 	case kit.A11yClick:
-		// what Return does to it, as for a keyboard user; else a click on its middle
-		e := kit.InputEvent{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
-		if kit.NodeKey(n, &e) {
-			return true
-		}
-		if n.Meta.Flags&kit.ClsInteractive != 0 {
-			ctx.Press(cx, cy, 0)
-			ctx.Release(cx, cy, 0)
-			return true
-		}
-		return false
+		return a11yActivate(ctx, n, cx, cy)
 	case kit.A11yCollapse:
 		if a11yOwnsPopup(ctx, n) {
 			ctx.ClosePopups()
+
 			return true
 		}
+
 		return false
 	case kit.A11yFocus:
 		a.focus = n
 		if a11yTextRole(role) || role == kit.RoleSpinButton {
 			ctx.FocusNode(n)
 		}
+
 		return true
 	case kit.A11ySetValue:
-		if ctx.Focus == n {
-			ctx.EndEdit(false) // the value is the reader's, not what was being typed
-		}
-		if q.Text != nil {
-			if setter, ok := n.Widget.(kit.StrSetter); n.Meta.Has(kit.CapMultilineInput) && ok {
-				return setter.SetStr("value", *q.Text)
-			}
-			if parser, ok := n.Widget.(kit.TextParser); ok {
-				return parser.FromText(*q.Text)
-			}
-			return false
-		}
-		if n.Meta.Flags&kit.ClsValue != 0 && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
-			n.SetValue(q.Num)
-			return true
-		}
-		return false
+		return a11ySetValue(ctx, n, q)
 	case kit.A11yIncrement, kit.A11yDecrement:
 		if stepper, ok := n.Widget.(kit.Stepper); ok {
 			dir := 1
@@ -611,12 +631,54 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 				dir = -1
 			}
 			stepper.StepBy(dir)
+
 			return true
 		}
+
 		return false
 	case kit.A11yContextMenuShow:
 		return ctx.ContextMenu(cx, cy, 0) != 0
 	}
+
+	return false
+}
+
+func a11yActivate(ctx *kit.Context, n *kit.Node, cx, cy int) bool {
+	// what Return does to it, as for a keyboard user; else a click on its middle
+	e := kit.InputEvent{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
+	if kit.NodeKey(n, &e) {
+		return true
+	}
+	if n.Meta.Flags&kit.ClsInteractive != 0 {
+		ctx.Press(cx, cy, 0)
+		ctx.Release(cx, cy, 0)
+
+		return true
+	}
+
+	return false
+}
+
+func a11ySetValue(ctx *kit.Context, n *kit.Node, q *kit.A11yRequest) bool {
+	if ctx.Focus == n {
+		ctx.EndEdit(false) // the value is the reader's, not what was being typed
+	}
+	if q.Text != nil {
+		if setter, ok := n.Widget.(kit.StrSetter); n.Meta.Has(kit.CapMultilineInput) && ok {
+			return setter.SetStr("value", *q.Text)
+		}
+		if parser, ok := n.Widget.(kit.TextParser); ok {
+			return parser.FromText(*q.Text)
+		}
+
+		return false
+	}
+	if n.Meta.Flags&kit.ClsValue != 0 && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
+		n.SetValue(q.Num)
+
+		return true
+	}
+
 	return false
 }
 
@@ -649,6 +711,7 @@ func a11yValidate(nodes []kit.A11yNode) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -660,6 +723,7 @@ func a11yFlagsValid(f uint32) bool {
 	if f&^uint32(kit.A11yFlagsAll) != 0 {
 		return false
 	}
+
 	return !a11yLacks(f, kit.A11yChecked|kit.A11yMixed, kit.A11yCheckable) &&
 		f&(kit.A11yChecked|kit.A11yMixed) != kit.A11yChecked|kit.A11yMixed &&
 		!a11yLacks(f, kit.A11yExpanded, kit.A11yExpandable) &&
@@ -674,6 +738,7 @@ func a11yAround(w, holder *kit.Node) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -681,6 +746,7 @@ func a11yTop(n *kit.Node) *kit.Node {
 	for n.Parent != nil {
 		n = n.Parent
 	}
+
 	return n
 }
 

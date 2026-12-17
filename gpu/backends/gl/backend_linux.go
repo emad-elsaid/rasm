@@ -16,6 +16,8 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
+const defaultMaxTextures = 256
+
 // Backend is the native GL presenter of a gpu.Sink stream. It owns an EGL
 // display, a GLES2 context and an RGBA8 offscreen target.
 type Backend struct {
@@ -81,12 +83,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	egl, err := newEGLState(cfg.Display, cfg.Visual)
 	if err != nil {
 		runtime.UnlockOSThread()
+
 		return nil, err
 	}
 	gl, err := loadGL(egl.api.getProcAddress)
 	if err != nil {
 		egl.destroy()
 		runtime.UnlockOSThread()
+
 		return nil, err
 	}
 	b := &Backend{
@@ -102,6 +106,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err := b.init(); err != nil {
 		b.dispose()
 		runtime.UnlockOSThread()
+
 		return nil, err
 	}
 	if cfg.Width > 0 && cfg.Height > 0 {
@@ -110,81 +115,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 			err := b.err
 			b.dispose()
 			runtime.UnlockOSThread()
+
 			return nil, err
 		}
 	}
 	b.initSink()
 	b.locked = true
+
 	return b, nil
-}
-
-// init builds the program, buffer and blank texture, then the fixed state.
-func (b *Backend) init() error {
-	gl := b.gl
-	prog, err := gl.buildProgram()
-	if err != nil {
-		return err
-	}
-	b.prog = prog
-	gl.useProgram(prog)
-	gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0)
-	b.viewLoc = gl.getUniformLocation(prog, "u_view")
-	gl.activeTexture(glTexture0)
-
-	gl.genBuffers(1, &b.vbo)
-	gl.bindBuffer(glArrayBuffer, b.vbo)
-	loc := func(name string) int32 { return gl.getAttribLocation(prog, name) }
-	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
-	if pos >= 0 {
-		gl.enableVertexAttribArray(uint32(pos))
-		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, frame.VertexBytes, frame.PosOffset)
-	}
-	if col >= 0 {
-		gl.enableVertexAttribArray(uint32(col))
-		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, frame.VertexBytes, frame.ColOffset)
-	}
-	if uv >= 0 {
-		gl.enableVertexAttribArray(uint32(uv))
-		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, frame.VertexBytes, frame.UVOffset)
-	}
-
-	gl.disable(glDepthTest)
-	gl.disable(glCullFace)
-	gl.enable(glBlend)
-	gl.blendFunc(glOne, glOneMinusSrcAlpha)
-	gl.blendEquation(glBlendFuncAdd)
-
-	var maxTex int32
-	gl.getIntegerv(glMaxTextureSize, &maxTex)
-	b.maxTexDim = int(maxTex)
-
-	b.blank = b.newTexture(true)
-	return b.uploadRGBA(b.blank, []byte{255, 255, 255, 255}, 1, 1)
-}
-
-// initSink wires the Sink callbacks. The frame builder owns the untextured
-// primitives; Image and Text are the presenter's.
-func (b *Backend) initSink() {
-	b.sink = &gpu.FuncSink{
-		BeginFrameFunc: b.beginFrame,
-		ScissorFunc:    b.batch.Scissor,
-		ClearRectFunc:  b.batch.Clear,
-		TrianglesFunc:  b.batch.Triangles,
-		LinesFunc:      b.batch.Lines,
-		PointsFunc:     b.batch.Points,
-		FontFunc:       b.batch.SetFont,
-		ImageFunc:      b.drawImage,
-		MeshFunc:       b.drawMesh,
-		EndFrameFunc:   b.endFrame,
-	}
-	if b.textAvail {
-		b.sink.TextFunc = b.drawText
-		size := b.atlasSize
-		if size <= 0 {
-			size = frame.DefaultAtlasSize
-		}
-		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
-	}
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
@@ -206,6 +144,7 @@ func (b *Backend) AttachWindow(display uintptr, window uint32, w, h int) error {
 	if b.closed || b.egl == nil {
 		return ErrNoWindowSurface
 	}
+
 	return b.egl.attachWindow(display, window, w, h)
 }
 
@@ -217,6 +156,7 @@ func (b *Backend) Detach() {
 	}
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
+
 		return
 	}
 	b.egl.detachWindow()
@@ -244,6 +184,7 @@ func (b *Backend) Present() error {
 	}
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
+
 		return err
 	}
 	b.blitSurface()
@@ -251,48 +192,8 @@ func (b *Backend) Present() error {
 	if errors.Is(err, ErrContextLost) {
 		b.err = err
 	}
+
 	return err
-}
-
-// blitSurface clears the window's back buffer and draws the frame texture
-// 1:1 at the top-left, flipped so row 0 is the top.
-func (b *Backend) blitSurface() {
-	sw, sh := b.egl.surfaceSize()
-	if sw <= 0 || sh <= 0 {
-		sw, sh = b.fw, b.fh
-	}
-	gl := b.gl
-	gl.bindFramebuffer(glFramebuffer, 0)
-	gl.viewport(0, 0, int32(sw), int32(sh))
-	if b.scissorOn {
-		gl.disable(glScissorTest)
-		b.scissorOn = false
-	}
-	gl.clearColor(0, 0, 0, 1)
-	gl.clear(glColorBufferBit)
-	gl.useProgram(b.prog)
-	gl.uniform2f(b.viewLoc, float32(sw), float32(sh))
-	gl.activeTexture(glTexture0)
-	gl.bindTexture(glTexture2D, b.fbTex)
-	b.uploadPresentQuad(float32(b.fw), float32(b.fh))
-	gl.drawArrays(glTriangles, 0, 6)
-	gl.flush()
-}
-
-// uploadPresentQuad loads the blit quad: a_pos pixels, white, uv with v
-// flipped so the framebuffer's top row shows the frame's top row.
-func (b *Backend) uploadPresentQuad(w, h float32) {
-	v := [6 * 8]float32{
-		0, 0, 1, 1, 1, 1, 0, 1,
-		w, 0, 1, 1, 1, 1, 1, 1,
-		w, h, 1, 1, 1, 1, 1, 0,
-		0, 0, 1, 1, 1, 1, 0, 1,
-		w, h, 1, 1, 1, 1, 1, 0,
-		0, h, 1, 1, 1, 1, 0, 0,
-	}
-	raw := unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*4)
-	b.gl.bindBuffer(glArrayBuffer, b.vbo)
-	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw, glDynamicDraw)
 }
 
 // ReadSurfacePixels blits the last frame into the window's back buffer and
@@ -336,10 +237,211 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])
 		}
 	}
+
 	return nil
 }
 
 var _ gpu.Presenter = (*Backend)(nil)
+
+// Info returns the live context's identity.
+func (b *Backend) Info() Info {
+	return Info{
+		Platform:      b.egl.platform,
+		EGLVendor:     b.egl.vendor,
+		EGLVersion:    b.egl.version,
+		EGLClientAPIs: b.egl.clientAPI,
+		GLVersion:     b.gl.glString(glVersionString),
+		GLRenderer:    b.gl.glString(glRendererString),
+		MaxTexture:    b.maxTexDim,
+	}
+}
+
+// ReadPixels copies the last frame into dst as top-down premultiplied RGBA8.
+// The frame is read with its bottom-left origin, so rows are flipped here.
+func (b *Backend) ReadPixels(dst []byte) error {
+	if b.fw <= 0 || b.fh <= 0 {
+		return ErrNoFrame
+	}
+	n := b.fw * b.fh * 4
+	if len(dst) < n {
+		return ErrShortBuffer
+	}
+	if b.err != nil {
+		return b.err
+	}
+	raw, err := b.readRGBA()
+	if err != nil {
+		return err
+	}
+
+	row := b.fw * 4
+	for y := range b.fh {
+		src := raw[(b.fh-1-y)*row : (b.fh-y)*row]
+		copy(dst[y*row:(y+1)*row], src)
+	}
+
+	return nil
+}
+
+// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,
+// matching Raster.Pixels in its default opaque mode.
+func (b *Backend) ReadFrame(dst []uint32) error {
+	if b.fw <= 0 || b.fh <= 0 {
+		return ErrNoFrame
+	}
+	if len(dst) < b.fw*b.fh {
+		return ErrShortBuffer
+	}
+	if b.err != nil {
+		return b.err
+	}
+	raw, err := b.readRGBA()
+	if err != nil {
+		return err
+	}
+	n := b.fw * b.fh * 4
+	if len(b.frameBuf) < n {
+		b.frameBuf = make([]byte, n)
+	}
+	flipped := b.frameBuf[:n]
+
+	row := b.fw * 4
+	for y := range b.fh {
+		copy(flipped[y*row:(y+1)*row], raw[(b.fh-1-y)*row:(b.fh-y)*row])
+	}
+
+	for y := range b.fh {
+		src := flipped[y*row : (y+1)*row]
+
+		out := dst[y*b.fw : (y+1)*b.fw]
+		for x := range out {
+			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])
+		}
+	}
+
+	return nil
+}
+
+// Close releases the GL objects and the EGL context, then unlocks the
+// creating OS thread; call it from the goroutine that created the backend. The Sink callbacks become no-ops.
+func (b *Backend) Close() {
+	b.dispose()
+	if b.locked {
+		runtime.UnlockOSThread()
+		b.locked = false
+	}
+}
+
+// init builds the program, buffer and blank texture, then the fixed state.
+func (b *Backend) init() error {
+	gl := b.gl
+	prog, err := gl.buildProgram()
+	if err != nil {
+		return err
+	}
+	b.prog = prog
+	gl.useProgram(prog)
+	gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0)
+	b.viewLoc = gl.getUniformLocation(prog, "u_view")
+	gl.activeTexture(glTexture0)
+
+	gl.genBuffers(1, &b.vbo)
+	gl.bindBuffer(glArrayBuffer, b.vbo)
+	loc := func(name string) int32 { return gl.getAttribLocation(prog, name) }
+	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
+	if pos >= 0 {
+		gl.enableVertexAttribArray(uint32(pos))
+		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, frame.VertexBytes, frame.PosOffset)
+	}
+	if col >= 0 {
+		gl.enableVertexAttribArray(uint32(col))
+		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, frame.VertexBytes, frame.ColOffset)
+	}
+	if uv >= 0 {
+		gl.enableVertexAttribArray(uint32(uv))
+		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, frame.VertexBytes, frame.UVOffset)
+	}
+
+	gl.disable(glDepthTest)
+	gl.disable(glCullFace)
+	gl.enable(glBlend)
+	gl.blendFunc(glOne, glOneMinusSrcAlpha)
+	gl.blendEquation(glBlendFuncAdd)
+
+	var maxTex int32
+	gl.getIntegerv(glMaxTextureSize, &maxTex)
+	b.maxTexDim = int(maxTex)
+
+	b.blank = b.newTexture(true)
+
+	return b.uploadRGBA(b.blank, []byte{255, 255, 255, 255}, 1, 1)
+}
+
+// initSink wires the Sink callbacks. The frame builder owns the untextured
+// primitives; Image and Text are the presenter's.
+func (b *Backend) initSink() {
+	b.sink = &gpu.FuncSink{
+		BeginFrameFunc: b.beginFrame,
+		ScissorFunc:    b.batch.Scissor,
+		ClearRectFunc:  b.batch.Clear,
+		TrianglesFunc:  b.batch.Triangles,
+		LinesFunc:      b.batch.Lines,
+		PointsFunc:     b.batch.Points,
+		FontFunc:       b.batch.SetFont,
+		ImageFunc:      b.drawImage,
+		MeshFunc:       b.drawMesh,
+		EndFrameFunc:   b.endFrame,
+	}
+	if b.textAvail {
+		b.sink.TextFunc = b.drawText
+		size := b.atlasSize
+		if size <= 0 {
+			size = frame.DefaultAtlasSize
+		}
+		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
+	}
+}
+
+// blitSurface clears the window's back buffer and draws the frame texture
+// 1:1 at the top-left, flipped so row 0 is the top.
+func (b *Backend) blitSurface() {
+	sw, sh := b.egl.surfaceSize()
+	if sw <= 0 || sh <= 0 {
+		sw, sh = b.fw, b.fh
+	}
+	gl := b.gl
+	gl.bindFramebuffer(glFramebuffer, 0)
+	gl.viewport(0, 0, int32(sw), int32(sh))
+	if b.scissorOn {
+		gl.disable(glScissorTest)
+		b.scissorOn = false
+	}
+	gl.clearColor(0, 0, 0, 1)
+	gl.clear(glColorBufferBit)
+	gl.useProgram(b.prog)
+	gl.uniform2f(b.viewLoc, float32(sw), float32(sh))
+	gl.activeTexture(glTexture0)
+	gl.bindTexture(glTexture2D, b.fbTex)
+	b.uploadPresentQuad(float32(b.fw), float32(b.fh))
+	gl.drawArrays(glTriangles, 0, 6)
+	gl.flush()
+}
+
+// uploadPresentQuad loads the blit quad: a_pos pixels, white, uv with v
+// flipped so the framebuffer's top row shows the frame's top row.
+func (b *Backend) uploadPresentQuad(w, h float32) {
+	v := [6 * 8]float32{
+		0, 0, 1, 1, 1, 1, 0, 1,
+		w, 0, 1, 1, 1, 1, 1, 1,
+		w, h, 1, 1, 1, 1, 1, 0,
+		0, 0, 1, 1, 1, 1, 0, 1,
+		w, h, 1, 1, 1, 1, 1, 0,
+		0, h, 1, 1, 1, 1, 0, 0,
+	}
+	raw := unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*4)
+	b.gl.bindBuffer(glArrayBuffer, b.vbo)
+	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw, glDynamicDraw)
+}
 
 // beginFrame sizes the target, binds it and starts a frame builder.
 func (b *Backend) beginFrame(w, h int) {
@@ -348,6 +450,7 @@ func (b *Backend) beginFrame(w, h int) {
 	}
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
+
 		return
 	}
 	b.batch.Begin(w, h)
@@ -371,6 +474,7 @@ func (b *Backend) endFrame() {
 	}
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
+
 		return
 	}
 	data := b.batch.Data()
@@ -408,6 +512,7 @@ func (b *Backend) setScissor(s [4]int) {
 			b.gl.disable(glScissorTest)
 			b.scissorOn = false
 		}
+
 		return
 	}
 	if b.scissorOn && b.curScissor == s {
@@ -444,51 +549,13 @@ func (b *Backend) resize(w, h int) {
 	gl.texParameteri(glTexture2D, glTextureWrapT, glClampToEdge)
 	gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0,
 		glRGBA, glUnsignedByte, nil)
+
 	gl.genFramebuffers(1, &b.fb)
 	gl.bindFramebuffer(glFramebuffer, b.fb)
 	gl.framebufferTexture2D(glFramebuffer, glColorAttachment0, glTexture2D, b.fbTex, 0)
 	if status := gl.checkFramebufferStatus(glFramebuffer); status != glFramebufferDone {
 		b.err = fmt.Errorf("%w: status 0x%04X at %dx%d", ErrNoFramebuffer, status, w, h)
 	}
-}
-
-// Info returns the live context's identity.
-func (b *Backend) Info() Info {
-	return Info{
-		Platform:      b.egl.platform,
-		EGLVendor:     b.egl.vendor,
-		EGLVersion:    b.egl.version,
-		EGLClientAPIs: b.egl.clientAPI,
-		GLVersion:     b.gl.glString(glVersionString),
-		GLRenderer:    b.gl.glString(glRendererString),
-		MaxTexture:    b.maxTexDim,
-	}
-}
-
-// ReadPixels copies the last frame into dst as top-down premultiplied RGBA8.
-// The frame is read with its bottom-left origin, so rows are flipped here.
-func (b *Backend) ReadPixels(dst []byte) error {
-	if b.fw <= 0 || b.fh <= 0 {
-		return ErrNoFrame
-	}
-	n := b.fw * b.fh * 4
-	if len(dst) < n {
-		return ErrShortBuffer
-	}
-	if b.err != nil {
-		return b.err
-	}
-	raw, err := b.readRGBA()
-	if err != nil {
-		return err
-	}
-
-	row := b.fw * 4
-	for y := 0; y < b.fh; y++ {
-		src := raw[(b.fh-1-y)*row : (b.fh-y)*row]
-		copy(dst[y*row:(y+1)*row], src)
-	}
-	return nil
 }
 
 // readRGBA reads the FBO bottom-up into the scratch buffer.
@@ -510,55 +577,8 @@ func (b *Backend) readRGBA() ([]byte, error) {
 	if code := b.gl.getError(); code != glNoError {
 		return nil, fmt.Errorf("gl: read pixels: 0x%04X", code)
 	}
+
 	return raw, nil
-}
-
-// ReadFrame copies the last frame into dst as top-down 0x00RRGGBB words,
-// matching Raster.Pixels in its default opaque mode.
-func (b *Backend) ReadFrame(dst []uint32) error {
-	if b.fw <= 0 || b.fh <= 0 {
-		return ErrNoFrame
-	}
-	if len(dst) < b.fw*b.fh {
-		return ErrShortBuffer
-	}
-	if b.err != nil {
-		return b.err
-	}
-	raw, err := b.readRGBA()
-	if err != nil {
-		return err
-	}
-	n := b.fw * b.fh * 4
-	if len(b.frameBuf) < n {
-		b.frameBuf = make([]byte, n)
-	}
-	flipped := b.frameBuf[:n]
-
-	row := b.fw * 4
-	for y := 0; y < b.fh; y++ {
-		copy(flipped[y*row:(y+1)*row], raw[(b.fh-1-y)*row:(b.fh-y)*row])
-	}
-
-	for y := 0; y < b.fh; y++ {
-		src := flipped[y*row : (y+1)*row]
-
-		out := dst[y*b.fw : (y+1)*b.fw]
-		for x := range out {
-			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])
-		}
-	}
-	return nil
-}
-
-// Close releases the GL objects and the EGL context, then unlocks the
-// creating OS thread; call it from the goroutine that created the backend. The Sink callbacks become no-ops.
-func (b *Backend) Close() {
-	b.dispose()
-	if b.locked {
-		runtime.UnlockOSThread()
-		b.locked = false
-	}
 }
 
 // dispose frees GL and EGL objects without touching the thread lock.
@@ -571,25 +591,7 @@ func (b *Backend) dispose() {
 		_ = b.egl.bindCurrent() // delete this backend's names, not another's
 	}
 	if b.gl != nil {
-		for _, t := range b.textures {
-			b.gl.deleteTextures(1, &t)
-		}
-		if b.blank != 0 {
-			b.gl.deleteTextures(1, &b.blank)
-		}
-		if b.fb != 0 {
-			b.gl.deleteFramebuffers(1, &b.fb)
-		}
-		if b.fbTex != 0 {
-			b.gl.deleteTextures(1, &b.fbTex)
-		}
-		if b.vbo != 0 {
-			b.gl.deleteBuffers(1, &b.vbo)
-		}
-		if b.prog != 0 {
-			b.gl.deleteProgram(b.prog)
-		}
-		b.gl.close()
+		b.deleteResources()
 	}
 	if b.egl != nil {
 		b.egl.destroy()
@@ -600,4 +602,26 @@ func (b *Backend) dispose() {
 	b.meshes = nil
 	b.texts = nil
 	b.sink = &gpu.FuncSink{}
+}
+
+func (b *Backend) deleteResources() {
+	for _, t := range b.textures {
+		b.gl.deleteTextures(1, &t)
+	}
+	if b.blank != 0 {
+		b.gl.deleteTextures(1, &b.blank)
+	}
+	if b.fb != 0 {
+		b.gl.deleteFramebuffers(1, &b.fb)
+	}
+	if b.fbTex != 0 {
+		b.gl.deleteTextures(1, &b.fbTex)
+	}
+	if b.vbo != 0 {
+		b.gl.deleteBuffers(1, &b.vbo)
+	}
+	if b.prog != 0 {
+		b.gl.deleteProgram(b.prog)
+	}
+	b.gl.close()
 }

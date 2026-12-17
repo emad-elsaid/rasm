@@ -16,6 +16,7 @@ import (
 func (w *Window) attach() {
 	w.onFrameFn = js.FuncOf(func(js.Value, []js.Value) any {
 		w.onFrame()
+
 		return nil
 	})
 
@@ -37,6 +38,7 @@ func (w *Window) bindCanvas() {
 	w.listen(w.canvas, "blur", w.onCanvasBlur)
 	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
 	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
+
 	w.listen(w.canvas, "contextmenu", w.onContextMenu)
 	w.listen(w.canvas, "touchstart", w.onTouch, map[string]any{"passive": false})
 	w.listen(w.canvas, "touchmove", w.onTouch, map[string]any{"passive": false})
@@ -69,6 +71,7 @@ func (w *Window) unbindCanvas() {
 // onContextLost leaves the loop to swap in a software canvas; the handler returns first.
 func (w *Window) onContextLost(js.Value, []js.Value) any {
 	go w.post(w.fallbackSoftware)
+
 	return nil
 }
 
@@ -78,6 +81,7 @@ func (w *Window) listen(target js.Value, name string, handler func(js.Value, []j
 	w.listeners = append(w.listeners, listener{target: target, name: name, fn: fn})
 	if len(opts) > 0 {
 		target.Call("addEventListener", name, fn, opts[0])
+
 		return
 	}
 	target.Call("addEventListener", name, fn)
@@ -104,6 +108,7 @@ func (w *Window) observeResize() {
 	}
 	fn := js.FuncOf(func(js.Value, []js.Value) any {
 		w.measure(0, 0)
+
 		return nil
 	})
 	w.funcs = append(w.funcs, fn)
@@ -134,6 +139,7 @@ func (w *Window) onFrame() {
 	}()
 	if !running {
 		w.tick(true)
+
 		return
 	}
 	select {
@@ -179,9 +185,10 @@ func (w *Window) postEvent(ev inputEvent) {
 	}
 	if running {
 		w.wakeLoop()
+
 		return
 	}
-	w.request()
+	w.scheduleRender()
 }
 
 // dispatchEvents drains the queued input in arrival order.
@@ -260,6 +267,7 @@ func (w *Window) focus(active bool) {
 
 func (w *Window) onCanvasFocus(js.Value, []js.Value) any {
 	w.takeInput()
+
 	return nil
 }
 
@@ -269,12 +277,14 @@ func (w *Window) onCanvasBlur(js.Value, []js.Value) any {
 		w.releaseInput()
 		activeWindow = nil
 	}
+
 	return nil
 }
 
 func (w *Window) dragging() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.drag
 }
 
@@ -308,6 +318,7 @@ func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
 		w.setDragging(true)
 		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2})
 	}
+
 	return nil
 }
 
@@ -321,6 +332,7 @@ func (w *Window) onMouseMove(_ js.Value, args []js.Value) any {
 		return nil // the pointer is outside this canvas
 	}
 	w.postEvent(inputEvent{kind: evMotion, x: x, y: y, mods: mouseMods(e)})
+
 	return nil
 }
 
@@ -344,6 +356,7 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 	case 2:
 		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 3, release: true})
 	}
+
 	return nil
 }
 
@@ -355,6 +368,7 @@ func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
 		return nil // a drag keeps the pointer
 	}
 	w.postEvent(inputEvent{kind: evLeave})
+
 	return nil
 }
 
@@ -375,6 +389,7 @@ func (w *Window) onWheel(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	w.postEvent(inputEvent{kind: evWheel, x: x, y: y, dx: -dx, dy: -dy, mods: keyMods(e)})
+
 	return nil
 }
 
@@ -387,6 +402,7 @@ func (w *Window) onContextMenu(_ js.Value, args []js.Value) any {
 	e.Call("preventDefault")
 	x, y := w.point(e)
 	w.postEvent(inputEvent{kind: evContext, x: x, y: y, mods: keyMods(e)})
+
 	return nil
 }
 
@@ -413,7 +429,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 	ts := e.Get("timeStamp").Float()
 
 	list := e.Get("changedTouches")
-	for i := 0; i < list.Length(); i++ {
+	for i := range list.Length() {
 		t := list.Index(i)
 		x, y := w.point(t)
 		w.postEvent(inputEvent{
@@ -421,6 +437,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 			x: x, y: y, timeMs: ts, mods: mods,
 		})
 	}
+
 	return nil
 }
 
@@ -460,21 +477,25 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 	} else {
 		w.postEvent(inputEvent{kind: evKeyUp, keysym: ks, mods: mods})
 	}
+
 	return nil
 }
 
 func (w *Window) onBlur(_ js.Value, _ []js.Value) any {
 	w.postEvent(inputEvent{kind: evFocus, active: false})
+
 	return nil
 }
 
 func (w *Window) onFocus(_ js.Value, _ []js.Value) any {
 	w.postEvent(inputEvent{kind: evFocus, active: true})
+
 	return nil
 }
 
 func (w *Window) onResize(_ js.Value, _ []js.Value) any {
 	w.measure(0, 0)
+
 	return nil
 }
 
@@ -499,6 +520,7 @@ func (w *Window) onPaste(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	w.postEvent(inputEvent{kind: evPaste, text: clipIn(text)})
+
 	return nil
 }
 
@@ -514,6 +536,7 @@ func mouseMods(e js.Value) int {
 	if e.Get("buttons").Int()&1 != 0 {
 		mods |= kit.Button1
 	}
+
 	return mods
 }
 
@@ -527,5 +550,6 @@ func ignoreKeyTarget(t js.Value) bool {
 	case "input", "textarea", "select":
 		return true
 	}
+
 	return t.Get("isContentEditable").Truthy()
 }

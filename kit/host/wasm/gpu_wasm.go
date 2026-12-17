@@ -22,6 +22,7 @@ func RendererCandidates() []selection.RendererOption {
 	if !ok {
 		detail = "no WebGL context"
 	}
+
 	return []selection.RendererOption{
 		{Name: selection.WebGL, Available: ok, Detail: detail},
 		{Name: selection.Software, Available: true},
@@ -34,6 +35,7 @@ func requestedRenderer() (string, error) {
 	if err != nil {
 		return selection.Software, err
 	}
+
 	return mode, nil
 }
 
@@ -53,11 +55,16 @@ func chooseRenderer(canvas js.Value, mode string, modeErr error) (back *webgl.Ba
 	if len(plan) == 0 || plan[0].Name != selection.WebGL {
 		return nil, nil, nil
 	}
-	back, err = webgl.NewFromElementWithConfig(canvas, webgl.Config{PreserveDrawingBuffer: true}) // the host streams damaged regions only
+	back, err = webgl.NewFromElementWithConfig(
+		canvas,
+		webgl.Config{PreserveDrawingBuffer: true},
+	) // the host streams damaged regions only
 	if err != nil {
 		cause, fatal = attachOutcome(explicit, fmt.Errorf("webgl: %w", err))
+
 		return nil, cause, fatal
 	}
+
 	return back, nil, nil
 }
 
@@ -93,6 +100,7 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 	} else if body := doc.Get("body"); body.Truthy() {
 		body.Call("appendChild", canvas)
 	}
+
 	return canvas, canvas.Call("getContext", "2d")
 }
 
@@ -114,6 +122,7 @@ func (w *Window) dropGPU() {
 func (w *Window) GPU() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.gpuBack != nil
 }
 
@@ -121,6 +130,7 @@ func (w *Window) GPU() bool {
 func (w *Window) GPUErr() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.gpuErr
 }
 
@@ -129,6 +139,7 @@ func (w *Window) RendererName() string {
 	if w.GPU() {
 		return selection.WebGL
 	}
+
 	return selection.Software
 }
 
@@ -139,6 +150,7 @@ func (w *Window) contextLost() bool {
 		return false
 	}
 	lost := back.GL().Call("isContextLost")
+
 	return lost.Type() == js.TypeBoolean && lost.Bool()
 }
 

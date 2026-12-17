@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command list-basic displays scene objects in an icon list.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region list-basic

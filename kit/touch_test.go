@@ -28,21 +28,25 @@ type touchTestClass struct {
 
 func (c *touchTestClass) Press(*InputEvent) int {
 	c.log.press++
+
 	return 1
 }
 
 func (c *touchTestClass) Dbl(*InputEvent) int {
 	c.log.dbl++
+
 	return 1
 }
 
 func (c *touchTestClass) Release(*InputEvent) int {
 	c.log.release++
+
 	return 1
 }
 
 func (c *touchTestClass) Drag(*InputEvent) int {
 	c.log.drag++
+
 	return 1
 }
 
@@ -52,6 +56,7 @@ func (c *touchTestClass) Cancel() {
 
 func (c *touchTestClass) Wheel(e *InputEvent) int {
 	c.log.wheels = append(c.log.wheels, *e)
+
 	return 1
 }
 
@@ -64,10 +69,11 @@ func (c *touchTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
 		kind   int
 		amount float32
 	}{kind, amount})
+
 	return 1
 }
 
-func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
+func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
@@ -85,18 +91,20 @@ func newTouchRig(t *testing.T, flags int) (*Context, *Node, *touchLog) {
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)
 	t.Cleanup(n.Free)
-	return ctx, n, log
+
+	return ctx, log
 }
 
 func lastWheel(log *touchLog) *InputEvent {
 	if len(log.wheels) == 0 {
 		return nil
 	}
+
 	return &log.wheels[len(log.wheels)-1]
 }
 
 func TestTouchTapNoHover(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	require.Equal(t, 0, ctx.Touch(1, TouchDown, 10, 10, 1000, 0))
 	require.Equal(t, TouchTap, ctx.touch.State)
 	require.Equal(t, 1, ctx.Touch(1, TouchUp, 10, 10, 1010, 0))
@@ -107,7 +115,7 @@ func TestTouchTapNoHover(t *testing.T) {
 }
 
 func TestTouchDoubleTap(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 20, 20, 1000, 0)
 	ctx.Touch(1, TouchUp, 20, 20, 1010, 0)
 	ctx.Touch(2, TouchDown, 20, 20, 1100, 0)
@@ -116,11 +124,12 @@ func TestTouchDoubleTap(t *testing.T) {
 }
 
 func TestTouchLongPressContextMenu(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	log.items = []MenuItem{{Text: "Item"}}
 	var opened *Node
 	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node {
 		opened = owner
+
 		return nil
 	}
 
@@ -135,7 +144,7 @@ func TestTouchLongPressContextMenu(t *testing.T) {
 }
 
 func TestTouchSlopScrollAndFling(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 100, 100, 1000, 0)
 	require.Equal(t, 0, ctx.Touch(1, TouchMove, 100, 104, 1005, 0))
 	require.Equal(t, TouchTap, ctx.touch.State, "within the slop")
@@ -165,7 +174,7 @@ func TestTouchSlopScrollAndFling(t *testing.T) {
 }
 
 func TestTouchTwoFingerPanMagnifyRotate(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 100, 100, 1000, 0)
 	require.Equal(t, TouchTap, ctx.touch.State)
 	ctx.Touch(2, TouchDown, 140, 100, 1000, 0)
@@ -209,7 +218,7 @@ func TestTouchTwoFingerPanMagnifyRotate(t *testing.T) {
 }
 
 func TestTouchPressAndCancel(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive|ClsDrags)
+	ctx, log := newTouchRig(t, ClsInteractive|ClsDrags)
 	ctx.Touch(1, TouchDown, 50, 50, 1000, 0)
 	require.Equal(t, TouchPress, ctx.touch.State)
 	require.Equal(t, 1, log.press)
@@ -224,7 +233,7 @@ func TestTouchPressAndCancel(t *testing.T) {
 }
 
 func TestTouchCancelTapClicksNothing(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
 	ctx.CancelTouches() // the host's window lost focus
 	require.Equal(t, TouchSpent, ctx.touch.State)
@@ -234,7 +243,7 @@ func TestTouchCancelTapClicksNothing(t *testing.T) {
 }
 
 func TestTouchCancel(t *testing.T) {
-	ctx, _, log := newTouchRig(t, ClsInteractive)
+	ctx, log := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
 	require.Equal(t, 1, ctx.Cancel(0))
 	require.Equal(t, TouchSpent, ctx.touch.State)
@@ -244,7 +253,7 @@ func TestTouchCancel(t *testing.T) {
 }
 
 func TestTouchRawFlagClearsOnLift(t *testing.T) {
-	ctx, _, _ := newTouchRig(t, ClsInteractive)
+	ctx, _ := newTouchRig(t, ClsInteractive)
 	ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
 	require.Equal(t, TouchTap, ctx.touch.State)
 	ctx.Touch(1, TouchUp, 10, 10, 1010, 0)

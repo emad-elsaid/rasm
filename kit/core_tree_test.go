@@ -34,6 +34,7 @@ func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 		Meta: Metadata{Name: "stateful"},
 		accept: func(child *Node) bool {
 			calls++
+
 			return calls == 1
 		},
 	}

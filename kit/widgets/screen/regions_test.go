@@ -4,18 +4,14 @@
 package screen
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-)
-
-import (
 	"fmt"
 	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
-
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,6 +69,7 @@ func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 
 func mustTabRects(n *kit.Node) []kit.Rect {
 	r, _ := sidebarTabRects(testRD, n)
+
 	return r
 }
 
@@ -170,8 +167,8 @@ func TestAreaHeaderLayout(t *testing.T) {
 	w1, _ := kit.Natural(b1, testRD)
 	w2, _ := kit.Natural(b2, testRD)
 	require.Equal(t, kit.IRound(8*testRD.Scale())*2+w1+w2+2*gap, w)
-	require.Equal(t, headerH(testRD), hh)
-	require.Equal(t, kit.IRound(26*testRD.Scale()), headerH(testRD))
+	require.Equal(t, scaledHeaderHeight(testRD), hh)
+	require.Equal(t, kit.IRound(26*testRD.Scale()), scaledHeaderHeight(testRD))
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	areaheaderArrange(testRD, h)

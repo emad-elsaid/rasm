@@ -72,6 +72,7 @@ func DetectFormat(d []byte) int {
 	case isTGA(d):
 		return ImageTGA
 	}
+
 	return ImageNone
 }
 
@@ -109,6 +110,7 @@ func ImageFormatName(format int) string {
 	case ImageHEIC:
 		return "heic"
 	}
+
 	return ""
 }
 
@@ -119,29 +121,43 @@ func Probe(data []byte) (ImageInfo, bool) {
 		return ImageInfo{}, false
 	}
 
-	info := ImageInfo{Format: format, Frames: 1}
-	switch format {
+	info, ok := probeHeader(data, ImageInfo{Format: format, Frames: 1})
+	if !ok {
+		return ImageInfo{}, false
+	}
+	if info.Width <= 0 || info.Height <= 0 || info.Width > ImBufMaxSide || info.Height > ImBufMaxSide {
+		return ImageInfo{}, false
+	}
+
+	return info, true
+}
+
+func probeHeader(data []byte, info ImageInfo) (ImageInfo, bool) {
+	switch info.Format {
 	case ImagePNG:
 		c, err := png.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = c.Width, c.Height
+
 	case ImageJPEG:
 		c, err := jpeg.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = c.Width, c.Height
-		if jpegOrientation(data) >= 5 {
+		if JPEGOrientation(data) >= 5 {
 			info.Width, info.Height = info.Height, info.Width
 		}
+
 	case ImageGIF:
-		w, h, frames, _, _, ok := gifInfo(data)
+		w, h, frames, _, ok := gifInfo(data)
 		if !ok {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height, info.Frames = w, h, max(1, frames)
+
 	case ImageWebP:
 		w, h, frames, _, animated, ok := webpInfo(data)
 		if !ok {
@@ -151,45 +167,61 @@ func Probe(data []byte) (ImageInfo, bool) {
 		if !animated {
 			info.Frames = 1
 		}
+
 	case ImageBMP:
 		c, err := bmp.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = c.Width, c.Height
+
 	case ImageTIFF:
 		c, err := tiff.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = c.Width, c.Height
-		if tiffOrientation(data) >= 5 {
+		if TIFFOrientation(data) >= 5 {
 			info.Width, info.Height = info.Height, info.Width
 		}
+
+	default:
+		return probeOther(data, info)
+	}
+
+	return info, true
+}
+
+func probeOther(data []byte, info ImageInfo) (ImageInfo, bool) {
+	switch info.Format {
 	case ImageQOI:
 		h, ok := qoiHeaderOf(data)
 		if !ok {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = h.w, h.h
+
 	case ImageHDR:
 		w, h, _, ok := hdrHeader(data)
 		if !ok {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = w, h
+
 	case ImagePNM:
 		_, w, h, _, _, ok := pnmHeader(data)
 		if !ok {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height = w, h
+
 	case ImageSVG:
 		svg, ok := probeSVG(data)
 		if !ok {
 			return ImageInfo{}, false
 		}
 		info.Width, info.Height, info.Flags = svg.Width, svg.Height, svg.Flags
+
 	case ImageTGA:
 		t, _, ok := tgaConfig(data)
 		if !ok {
@@ -197,9 +229,7 @@ func Probe(data []byte) (ImageInfo, bool) {
 		}
 		info.Width, info.Height = t.w, t.h
 	}
-	if info.Width <= 0 || info.Height <= 0 || info.Width > ImBufMaxSide || info.Height > ImBufMaxSide {
-		return ImageInfo{}, false
-	}
+
 	return info, true
 }
 
@@ -222,25 +252,28 @@ func ProbeFile(path string) (ImageInfo, bool) {
 	if err != nil {
 		return ImageInfo{}, false
 	}
+
 	return Probe(data)
 }
 
-func readFileMax(path string, max int) ([]byte, error) {
+func readFileMax(path string, limit int) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	if max <= 0 {
+	if limit <= 0 {
 		return io.ReadAll(f)
 	}
-	return io.ReadAll(io.LimitReader(f, int64(max)))
+
+	return io.ReadAll(io.LimitReader(f, int64(limit)))
 }
 
 func rd16(d []byte, le bool) int {
 	if le {
 		return int(d[0]) | int(d[1])<<8
 	}
+
 	return int(d[0])<<8 | int(d[1])
 }
 
@@ -248,12 +281,13 @@ func rd32(d []byte, le bool) uint32 {
 	if le {
 		return uint32(d[0]) | uint32(d[1])<<8 | uint32(d[2])<<16 | uint32(d[3])<<24
 	}
+
 	return uint32(d[0])<<24 | uint32(d[1])<<16 | uint32(d[2])<<8 | uint32(d[3])
 }
 
 // TIFFOrientation is imb_tiff_orientation: the IFD0 Orientation tag (1..8).
 func TIFFOrientation(tiff []byte) int {
-	if len(tiff) < 8 || (tiff[0] != 'I' || tiff[1] != 'I') && (tiff[0] != 'M' || tiff[1] != 'M') {
+	if len(tiff) < 8 || string(tiff[:2]) != "II" && string(tiff[:2]) != "MM" {
 		return 1
 	}
 	le := tiff[0] == 'I'
@@ -274,14 +308,12 @@ func TIFFOrientation(tiff []byte) int {
 			if v >= 1 && v <= 8 {
 				return v
 			}
+
 			return 1
 		}
 	}
-	return 1
-}
 
-func tiffOrientation(d []byte) int {
-	return TIFFOrientation(d)
+	return 1
 }
 
 // JPEGOrientation is imb_jpeg_orientation.
@@ -305,9 +337,6 @@ func JPEGOrientation(mem []byte) int {
 		}
 		p += 2 + ln
 	}
-	return 1
-}
 
-func jpegOrientation(d []byte) int {
-	return JPEGOrientation(d)
+	return 1
 }

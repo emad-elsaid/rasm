@@ -25,6 +25,7 @@ func Is[T Widget](w Widget) bool {
 		return false
 	}
 	_, ok := n.Widget.(T)
+
 	return ok
 }
 
@@ -56,6 +57,7 @@ func Changed(w Widget) {
 // NodeHasImage reports whether the node has an image source.
 func NodeHasImage(w Widget) bool {
 	n := baseOf(w)
+
 	return n != nil && nodeImageRef(n) != nil
 }
 
@@ -83,6 +85,7 @@ func NodeRect(w Widget) Rect {
 	if n == nil {
 		return Rect{}
 	}
+
 	return R(n.X, n.Y, n.W, n.H)
 }
 
@@ -95,6 +98,7 @@ func AlphaOr(w Widget, on, off float32) float32 {
 	if n.Enabled() {
 		return on
 	}
+
 	return off
 }
 
@@ -124,6 +128,7 @@ func StateOf(w Widget) int {
 		n.Parent.Has(CapColumn) {
 		st |= STAlignDown
 	}
+
 	return st
 }
 
@@ -141,6 +146,7 @@ func FormatNumber(w Widget, v float64) string {
 	if prec <= 6 {
 		prec = core.CalcFloatPrecision(n.Precision, v)
 	}
+
 	return strconv.FormatFloat(v, 'f', prec, 64)
 }
 
@@ -188,6 +194,7 @@ func EditKey(w Widget, e *InputEvent) int {
 		EditNext(n, dir) // bk_edit_next
 	}
 	Invalidate(n)
+
 	return 1
 }
 
@@ -211,6 +218,7 @@ func collectEditable(n *Node, out []*Node) []*Node {
 	for _, k := range n.Kids {
 		out = collectEditable(k, out)
 	}
+
 	return out
 }
 
@@ -231,6 +239,7 @@ func nextEditable(from *Node, dir int) *Node {
 	if at < 0 || len(list) < 2 {
 		return nil
 	}
+
 	return list[(at+dir+len(list))%len(list)]
 }
 
@@ -247,6 +256,7 @@ func EditNext(from *Node, dir int) {
 func NewColumn() *Column {
 	w := &Column{}
 	InitBase(w)
+
 	return w
 }
 
@@ -254,6 +264,7 @@ func NewColumn() *Column {
 func NewRow() *Row {
 	w := &Row{}
 	InitBase(w)
+
 	return w
 }
 
@@ -261,6 +272,7 @@ func NewRow() *Row {
 func NewSplit() *Split {
 	w := &Split{}
 	InitBase(w)
+
 	return w
 }
 
@@ -269,6 +281,7 @@ func NewGrid() *Grid {
 	w := &Grid{}
 	InitBase(w)
 	w.Columns = 2
+
 	return w
 }
 
@@ -277,6 +290,7 @@ func NewBox() *Box {
 	w := &Box{}
 	InitBase(w)
 	w.Padding = IRound(0.3 * float32(Unit()))
+
 	return w
 }
 
@@ -284,6 +298,7 @@ func NewBox() *Box {
 func NewLabel() *Label {
 	w := &Label{}
 	InitBase(w)
+
 	return w
 }
 
@@ -292,6 +307,7 @@ func NewSeparator() *Separator {
 	w := &Separator{}
 	InitBase(w)
 	w.Factor = 0.5
+
 	return w
 }
 
@@ -299,6 +315,7 @@ func NewSeparator() *Separator {
 func NewScroll() *Scroll {
 	w := &Scroll{}
 	InitBase(w)
+
 	return w
 }
 
@@ -309,6 +326,7 @@ func NewScrollbar() *Scrollbar {
 	n.Flags |= NFVertical
 	n.Value = 0
 	n.Factor = 1
+
 	return w
 }
 
@@ -316,6 +334,7 @@ func NewScrollbar() *Scrollbar {
 func NewFrame() *Frame {
 	w := &Frame{}
 	InitBase(w)
+
 	return w
 }
 
@@ -323,6 +342,7 @@ func NewFrame() *Frame {
 func NewCanvas() *Canvas {
 	w := &Canvas{}
 	InitBase(w)
+
 	return w
 }
 
@@ -335,5 +355,6 @@ func NewCustom() *Custom {
 	customsMu.Lock()
 	customs = append([]*customData{c}, customs...)
 	customsMu.Unlock()
+
 	return w
 }

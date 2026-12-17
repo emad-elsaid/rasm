@@ -16,7 +16,7 @@ func valueCopy(n *Node) {
 			return
 		}
 		if ctx := n.Ctx(); ctx != nil {
-			ctx.clipboardSet(s)
+			ctx.ClipboardSet(s)
 		}
 	}
 }
@@ -27,7 +27,7 @@ func valuePaste(n *Node) {
 	if ctx == nil || !ok {
 		return
 	}
-	s := strings.Trim(ctx.clipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
+	s := strings.Trim(ctx.ClipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
 	parser.FromText(s)
 }
 
@@ -40,13 +40,19 @@ func valueReset(n *Node) {
 // ValueContextItems is bk_value_context_items.
 func ValueContextItems(n *Node) []MenuItem {
 	return []MenuItem{
-		{Text: "Copy Value", Icon: IconsLookup("COPYDOWN"), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
-			Fn: func(any) { valueCopy(n) }},
-		{Text: "Paste Value", Icon: IconsLookup("PASTEDOWN"), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
-			Fn: func(any) { valuePaste(n) }},
+		{
+			Text: "Copy Value", Icon: IconsLookup("COPYDOWN"), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Fn: func(any) { valueCopy(n) },
+		},
+		{
+			Text: "Paste Value", Icon: IconsLookup("PASTEDOWN"), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Fn: func(any) { valuePaste(n) },
+		},
 		{Text: "-"},
-		{Text: "Reset to Default Value", Icon: IconsLookup("LOOP_BACK"), Shortcut: "Backspace",
-			Checked: -1, Enabled: 1, Fn: func(any) { valueReset(n) }},
+		{
+			Text: "Reset to Default Value", Icon: IconsLookup("LOOP_BACK"), Shortcut: "Backspace",
+			Checked: -1, Enabled: 1, Fn: func(any) { valueReset(n) },
+		},
 	}
 }
 
@@ -58,31 +64,38 @@ func ValueKey(n *Node, e *InputEvent) bool {
 	}
 	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "c") {
 		valueCopy(n)
+
 		return true
 	}
 	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "v") {
 		valuePaste(n)
+
 		return true
 	}
 	if KeysymIs(e.Keysym, "BackSpace") {
 		if resetter, ok := c.(Resetter); ok {
 			resetter.Reset()
 		}
+
 		return true
 	}
 	if KeysymIs(e.Keysym, "minus") || KeysymIs(e.Keysym, "KP_Subtract") {
 		if negater, ok := c.(Negater); ok {
 			negater.Negate()
+
 			return true
 		}
+
 		return false
 	}
 	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
 		if activator, ok := c.(Activator); ok {
 			activator.Activate()
 		}
+
 		return true
 	}
+
 	return false
 }
 
@@ -91,6 +104,7 @@ func NodeKey(n *Node, e *InputEvent) bool {
 	if handler, ok := n.Widget.(KeyHandler); ok {
 		return handler.Key(e) != 0
 	}
+
 	return n.Meta.Flags&ClsValue != 0 && ValueKey(n, e)
 }
 
@@ -102,7 +116,9 @@ func ValueWheel(n *Node, e *InputEvent) int {
 			dir = 1
 		}
 		stepper.StepBy(dir)
+
 		return 1
 	}
+
 	return 0
 }

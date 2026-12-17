@@ -17,6 +17,7 @@ func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int 
 	if kind == GestureMagnify {
 		*c.amount = amount
 	}
+
 	return 1
 }
 

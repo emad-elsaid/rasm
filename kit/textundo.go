@@ -51,5 +51,6 @@ func (u *TextUndo) Undo(direction int) (text string, cursor int, ok bool) {
 		u.pos++
 	}
 	s := u.states[u.pos-1]
+
 	return s.text, s.cursor, true
 }

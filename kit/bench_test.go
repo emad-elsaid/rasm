@@ -27,6 +27,7 @@ func benchTree() *kit.Node {
 		}
 		root.Add(row)
 	}
+
 	return root
 }
 

@@ -14,12 +14,13 @@ import (
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
-// Aliases of the host-neutral kit types.
-type (
-	DragPhase = kit.DragPhase
-	DragEvent = kit.DragEvent
-)
+// DragPhase identifies a stage of a drag over a window.
+type DragPhase = kit.DragPhase
 
+// DragEvent carries a host-neutral drag update.
+type DragEvent = kit.DragEvent
+
+// Drag phases follow the Wayland data device events.
 const (
 	DragEnter  = kit.DragEnter
 	DragMotion = kit.DragMotion
@@ -50,6 +51,7 @@ func dragMime(mimes []string) string {
 			}
 		}
 	}
+
 	return ""
 }
 
@@ -64,6 +66,7 @@ func parseURIList(s string) []string {
 		}
 		out = append(out, line)
 	}
+
 	return out
 }
 
@@ -76,8 +79,10 @@ func (h *hostState) dragPayload(mime string) string {
 		if list != "" {
 			list += "\r\n"
 		}
+
 		return list
 	}
+
 	return h.dragText
 }
 
@@ -92,6 +97,7 @@ func (h *hostState) setDragSource(src *wl.DataSource, win *Window) {
 func (h *hostState) dragOrigin() (*wl.DataSource, *Window) {
 	h.dragMu.Lock()
 	defer h.dragMu.Unlock()
+
 	return h.dragSource, h.dragWin
 }
 
@@ -126,6 +132,19 @@ func (w *Window) DragStart(text string, uris []string) bool {
 	if err != nil {
 		return false
 	}
+	h.offerDrag(src, text, uris)
+
+	if err := h.dataDevice.StartDrag(src, surface, nil, serial); err != nil {
+		_ = src.Destroy()
+
+		return false
+	}
+	h.setDragSource(src, w)
+
+	return true
+}
+
+func (h *hostState) offerDrag(src *wl.DataSource, text string, uris []string) {
 	h.dragMu.Lock()
 	h.dragText = text
 	h.dragURIs = append([]string(nil), uris...)
@@ -153,12 +172,6 @@ func (w *Window) DragStart(text string, uris []string) bool {
 		_ = writeString(src, 0, "UTF8_STRING", -1)
 		_ = writeString(src, 0, "text/plain", -1)
 	}
-	if err := h.dataDevice.StartDrag(src, surface, nil, serial); err != nil {
-		_ = src.Destroy()
-		return false
-	}
-	h.setDragSource(src, w)
-	return true
 }
 
 // dragSendHandler answers a data_source.send without blocking dispatch.
@@ -197,7 +210,7 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 		return // nothing we can take
 	}
 	if offer.Context() != nil {
-		_ = writeArgs(offer, 0, serial, mime) // accept
+		_ = writeArgs(offer, serial, mime) // accept
 	}
 	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
 	if h.pendingOffer == offer {

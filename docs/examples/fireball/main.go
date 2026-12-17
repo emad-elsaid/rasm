@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command fireball animates a fire shader with a software fallback.
 package main
 
 import (
@@ -33,6 +34,7 @@ func newFireball() *fireball {
 		hue:         30,
 	}
 	kit.InitBase(f)
+
 	return f
 }
 
@@ -45,23 +47,6 @@ func (*fireball) Measure(*kit.Renderer) (int, int) {
 }
 
 // #endregion fireball-state
-
-// #region fireball-frame
-func (f *fireball) tick() {
-	if f.timer == nil {
-		return
-	}
-	f.timer = nil
-	if f.speed == 0 {
-		return
-	}
-	now := kit.NowSeconds()
-	f.seconds += (now - f.last) * f.speed
-	f.last = now
-	f.Invalidate()
-}
-
-// #endregion fireball-frame
 
 // #region fireball-draw
 func (f *fireball) Draw(rd *kit.Renderer) {
@@ -77,10 +62,12 @@ func (f *fireball) Draw(rd *kit.Renderer) {
 	}, f.shade)
 	if err != nil {
 		rd.TextIn(rect, err.Error(), [4]uint8{255, 160, 120, 255}, 0, false)
+
 		return
 	}
 	if f.speed == 0 {
 		f.last = 0
+
 		return
 	}
 	ctx := f.Ctx()
@@ -104,12 +91,29 @@ func (f *fireball) Destroy() {
 
 // #endregion fireball-free
 
+// #region fireball-frame
+func (f *fireball) tick() {
+	if f.timer == nil {
+		return
+	}
+	f.timer = nil
+	if f.speed == 0 {
+		return
+	}
+	now := kit.NowSeconds()
+	f.seconds += (now - f.last) * f.speed
+	f.last = now
+	f.Invalidate()
+}
+
+// #endregion fireball-frame
+
 // #region fireball-controls
 func (f *fireball) controls() *kit.Node {
-	slider := func(label string, value *float64, min, max float64) *kit.Node {
+	slider := func(label string, value *float64, low, high float64) *kit.Node {
 		return widgets.NumberSlider(label, *value, widgets.NumberOpts{
-			Min:       &min,
-			Max:       &max,
+			Min:       &low,
+			Max:       &high,
 			Default:   new(*value),
 			Precision: new(2),
 			OnChange: func(v float64) {
@@ -124,6 +128,7 @@ func (f *fireball) controls() *kit.Node {
 			OnClick: func() { hue.SetValue(degrees) },
 		})
 	}
+
 	return ui.Column(
 		ui.Panel("Flame",
 			slider("Height", &f.heightScale, .25, 1.4),

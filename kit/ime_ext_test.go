@@ -4,9 +4,10 @@
 package kit_test
 
 import (
+	"testing"
+
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -26,7 +27,21 @@ func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.
 	root.Add(n)
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)
+
 	return ctx, n, r
+}
+
+func requireInitialImeState(t *testing.T, ctx *kit.Context, n *kit.Node) {
+	t.Helper()
+	st, changed := ctx.ImeState()
+	require.True(t, changed)
+	require.Equal(t, 1, st.Enabled)
+	require.Equal(t, 1, st.Restart)
+	require.Equal(t, n.X, st.X)
+	require.Equal(t, n.Y+n.H+1, st.Y)
+	st, changed = ctx.ImeState()
+	require.False(t, changed, "nothing changed")
+	require.Equal(t, 0, st.Restart)
 }
 
 func TestImeTextFieldComposition(t *testing.T) {
@@ -38,14 +53,7 @@ func TestImeTextFieldComposition(t *testing.T) {
 	te.Anchor = -1 // no selection: the composition inserts at the caret
 	te.Caret = te.Len
 
-	var st kit.ImeState
-	require.Equal(t, 1, ctx.ImeState(&st))
-	require.Equal(t, 1, st.Enabled)
-	require.Equal(t, 1, st.Restart)
-	require.Equal(t, n.X, st.X)
-	require.Equal(t, n.Y+n.H+1, st.Y)
-	require.Equal(t, 0, ctx.ImeState(&st), "nothing changed")
-	require.Equal(t, 0, st.Restart)
+	requireInitialImeState(t, ctx, n)
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	require.True(t, ctx.ImeComposing())
@@ -62,7 +70,8 @@ func TestImeTextFieldComposition(t *testing.T) {
 	ctx.Render(r, 300, 200, true)
 	require.True(t, te.Ime.CandValid)
 	require.True(t, te.Ime.CaretValid)
-	require.Equal(t, 1, ctx.ImeState(&st))
+	st, changed := ctx.ImeState()
+	require.True(t, changed)
 	require.Greater(t, st.X, n.X)
 	require.Greater(t, st.CaretX, n.X)
 	require.Positive(t, st.CaretW)
@@ -90,16 +99,18 @@ func TestImeStateReportsCaretRectChanges(t *testing.T) {
 	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
 	ctx.FocusNode(n)
 	te := n.Edit
-	var st kit.ImeState
-	require.Equal(t, 1, ctx.ImeState(&st))
+	st, changed := ctx.ImeState()
+	require.True(t, changed)
 
 	te.Ime.CaretValid = true
 	te.Ime.CaretX = st.CaretX + 7
 	te.Ime.CaretY = st.CaretY
 	te.Ime.CaretW = st.CaretW
 	te.Ime.CaretH = st.CaretH
-	require.Equal(t, 1, ctx.ImeState(&st), "a caret rectangle move is a change")
-	require.Equal(t, 0, ctx.ImeState(&st), "the new rectangle is now current")
+	_, changed = ctx.ImeState()
+	require.True(t, changed, "a caret rectangle move is a change")
+	_, changed = ctx.ImeState()
+	require.False(t, changed, "the new rectangle is now current")
 }
 
 func TestImeStartReplacesSelection(t *testing.T) {
@@ -127,8 +138,8 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 	ctx, n, _ := imeRig(t, func() *kit.Node { return number.NewNumber().BaseWidget() }, "1")
 	kit.BeginEdit(n, "1", true)
 	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
-	var st kit.ImeState
-	require.Equal(t, 0, ctx.ImeState(&st))
+	st, changed := ctx.ImeState()
+	require.False(t, changed)
 	require.Equal(t, 0, st.Enabled)
 
 	ctx, n, _ = imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "secret")
@@ -185,10 +196,11 @@ func TestImeRestartOnAnotherField(t *testing.T) {
 	ctx.Configure(300, 200)
 
 	ctx.FocusNode(a)
-	var st kit.ImeState
-	require.Equal(t, 1, ctx.ImeState(&st))
+	st, changed := ctx.ImeState()
+	require.True(t, changed)
 	require.Equal(t, 1, st.Restart)
 	ctx.FocusNode(b)
-	require.Equal(t, 1, ctx.ImeState(&st))
+	st, changed = ctx.ImeState()
+	require.True(t, changed)
 	require.Equal(t, 1, st.Restart)
 }

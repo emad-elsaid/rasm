@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command image compares contain and cover sizing for an embedded PNG.
 package main
 
 import (
@@ -15,6 +16,7 @@ var assets embed.FS
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region image

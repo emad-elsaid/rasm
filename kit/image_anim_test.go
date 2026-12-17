@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,6 +28,7 @@ func writeGIF(t *testing.T) string {
 				img.Pix[i] = 1
 			}
 		}
+
 		return img
 	}
 	g := &gif.GIF{
@@ -40,6 +40,7 @@ func writeGIF(t *testing.T) string {
 	require.NoError(t, err)
 	require.NoError(t, gif.EncodeAll(f, g))
 	require.NoError(t, f.Close())
+
 	return path
 }
 
@@ -101,8 +102,8 @@ func TestImageTickRespectsReducedMotionForVideo(t *testing.T) {
 func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
-	var info imbuf.ImageInfo
-	require.True(t, imageSourceInfo(src, nil, &info))
+	_, ok := imageSourceInfo(src, nil)
+	require.True(t, ok)
 	a := imageSourceAnim(src, nil)
 	require.NotNil(t, a, "the GIF opens as an animation")
 	require.NotNil(t, src.animFrame)
@@ -129,8 +130,8 @@ func TestAnimatedSourcePlaysWhenShown(t *testing.T) {
 func TestImageTickDamagesWithoutHoldingCacheLock(t *testing.T) {
 	path := writeGIF(t)
 	src := imageSourceGet(path)
-	var info imbuf.ImageInfo
-	require.True(t, imageSourceInfo(src, nil, &info))
+	_, ok := imageSourceInfo(src, nil)
+	require.True(t, ok)
 	require.NotNil(t, imageSourceAnim(src, nil))
 
 	ctx := NewContext(nil)

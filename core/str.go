@@ -20,6 +20,7 @@ func digitRun(s string) (digits string, width int) {
 	for width < len(s) && isASCIIDigit(s[width]) {
 		width++
 	}
+
 	return strings.TrimLeft(s[:width], "0"), width
 }
 
@@ -90,5 +91,6 @@ func StrFormatByteUnit(bytes int64, base10 bool) string {
 			s += "0"
 		}
 	}
+
 	return s + " " + units[order]
 }

@@ -21,6 +21,7 @@ func overflowTabs(w int) *kit.Node {
 	}
 	t.X, t.Y, t.W, t.H = 10, 20, w, 120
 	tabsArrange(testRD, t)
+
 	return t
 }
 
@@ -30,6 +31,7 @@ func tabsExtent(t *kit.Node) int {
 	t.ScrollX = 0
 	x, w := tabGeom(testRD, t, len(t.Items.V)-1)
 	t.ScrollX = off
+
 	return x + w - t.X
 }
 
@@ -164,6 +166,7 @@ func overflowSide(h int) *kit.Node {
 	}
 	n.X, n.Y, n.W, n.H = 5, 10, 200, h
 	sidetabsArrange(testRD, n)
+
 	return n
 }
 
@@ -230,7 +233,8 @@ func TestSideTabsRevealChevronsAndResize(t *testing.T) {
 
 func fillSentinel(r interface {
 	FillRect(x, y, w, h float32, c [4]float32)
-}, w, h int) {
+}, w, h int,
+) {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 
@@ -260,6 +264,7 @@ func TestTabsDrawChevronsOnlyWhenScrollable(t *testing.T) {
 		n := overflowTabs(w)
 		n.X, n.Y, n.ScrollX = 100, 10, off
 		tabsDraw(testRD, n)
+
 		return pixel(r, n.X+cw/2, y), pixel(r, n.X+n.W-cw/2, y)
 	}
 	wideL, wideR := draw(3000, 0)

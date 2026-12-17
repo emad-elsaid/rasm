@@ -20,7 +20,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	var v [4]uint32
 	v[3] = uint32(IRound(alpha * 255))
 
-	for i := 0; i < len(s)/2; i++ {
+	for i := range len(s) / 2 {
 		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)
 		if err != nil {
 			return [4]float32{}, false
@@ -32,6 +32,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	for k := range 4 {
 		out[k] = float32(v[k]) / 255
 	}
+
 	return out, true
 }
 
@@ -55,6 +56,7 @@ func CAtoi(s string) int {
 		v = v*10 + int(s[i]-'0')
 		i++
 	}
+
 	return sign * v
 }
 

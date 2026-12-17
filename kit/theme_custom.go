@@ -4,10 +4,11 @@ package kit
 
 import (
 	"errors"
-	"github.com/emad-elsaid/bui-go/kit/theme"
 	"math"
 	"strings"
 	"sync"
+
+	"github.com/emad-elsaid/bui-go/kit/theme"
 )
 
 // -- the key table ----------------------------------------------------
@@ -123,8 +124,8 @@ func wkey(name, blender string, kind themeKeyKind, set, field int) themeKey {
 	return themeKey{name: name, blender: blender, kind: kind, set: set, field: field}
 }
 
-func wcorner(name, blender string, set int, bit uint8) themeKey {
-	return themeKey{name: name, blender: blender, kind: tkCorner, set: set, field: wfSquareCorners, bit: bit}
+func wcorner(name string, set int, bit uint8) themeKey {
+	return themeKey{name: name, kind: tkCorner, set: set, field: wfSquareCorners, bit: bit}
 }
 
 func tkey(name, blender string, kind themeKeyKind, slot int) themeKey {
@@ -145,10 +146,10 @@ var themeKeys = []themeKey{
 	wkey("button.roundness", "user_interface.wcol_regular.roundness", tkFloat, setRegular, wfRoundness),
 	wkey("button.border.width", "", tkBorder, setRegular, wfBorder),
 	wkey("button.emboss.enabled", "", tkEmboss, setRegular, wfEmboss),
-	wcorner("button.corners.top_left", "", setRegular, CnrTL),
-	wcorner("button.corners.top_right", "", setRegular, CnrTR),
-	wcorner("button.corners.bottom_right", "", setRegular, CnrBR),
-	wcorner("button.corners.bottom_left", "", setRegular, CnrBL),
+	wcorner("button.corners.top_left", setRegular, CnrTL),
+	wcorner("button.corners.top_right", setRegular, CnrTR),
+	wcorner("button.corners.bottom_right", setRegular, CnrBR),
+	wcorner("button.corners.bottom_left", setRegular, CnrBL),
 	wkey("tool_button.border", "user_interface.wcol_tool.outline", tkColor, setTool, colOutline),
 	wkey("tool_button.border.selected", "user_interface.wcol_tool.outline_sel", tkColor, setTool, colOutlineSel),
 	wkey("tool_button.background", "user_interface.wcol_tool.inner", tkColor, setTool, colInner),
@@ -162,10 +163,10 @@ var themeKeys = []themeKey{
 	wkey("tool_button.roundness", "user_interface.wcol_tool.roundness", tkFloat, setTool, wfRoundness),
 	wkey("tool_button.border.width", "", tkBorder, setTool, wfBorder),
 	wkey("tool_button.emboss.enabled", "", tkEmboss, setTool, wfEmboss),
-	wcorner("tool_button.corners.top_left", "", setTool, CnrTL),
-	wcorner("tool_button.corners.top_right", "", setTool, CnrTR),
-	wcorner("tool_button.corners.bottom_right", "", setTool, CnrBR),
-	wcorner("tool_button.corners.bottom_left", "", setTool, CnrBL),
+	wcorner("tool_button.corners.top_left", setTool, CnrTL),
+	wcorner("tool_button.corners.top_right", setTool, CnrTR),
+	wcorner("tool_button.corners.bottom_right", setTool, CnrBR),
+	wcorner("tool_button.corners.bottom_left", setTool, CnrBL),
 	wkey("toggle_button.border", "user_interface.wcol_toggle.outline", tkColor, setToggle, colOutline),
 	wkey("toggle_button.border.selected", "user_interface.wcol_toggle.outline_sel", tkColor, setToggle, colOutlineSel),
 	wkey("toggle_button.background", "user_interface.wcol_toggle.inner", tkColor, setToggle, colInner),
@@ -179,10 +180,10 @@ var themeKeys = []themeKey{
 	wkey("toggle_button.roundness", "user_interface.wcol_toggle.roundness", tkFloat, setToggle, wfRoundness),
 	wkey("toggle_button.border.width", "", tkBorder, setToggle, wfBorder),
 	wkey("toggle_button.emboss.enabled", "", tkEmboss, setToggle, wfEmboss),
-	wcorner("toggle_button.corners.top_left", "", setToggle, CnrTL),
-	wcorner("toggle_button.corners.top_right", "", setToggle, CnrTR),
-	wcorner("toggle_button.corners.bottom_right", "", setToggle, CnrBR),
-	wcorner("toggle_button.corners.bottom_left", "", setToggle, CnrBL),
+	wcorner("toggle_button.corners.top_left", setToggle, CnrTL),
+	wcorner("toggle_button.corners.top_right", setToggle, CnrTR),
+	wcorner("toggle_button.corners.bottom_right", setToggle, CnrBR),
+	wcorner("toggle_button.corners.bottom_left", setToggle, CnrBL),
 	wkey("radio_button.border", "user_interface.wcol_radio.outline", tkColor, setRadio, colOutline),
 	wkey("radio_button.border.selected", "user_interface.wcol_radio.outline_sel", tkColor, setRadio, colOutlineSel),
 	wkey("radio_button.background", "user_interface.wcol_radio.inner", tkColor, setRadio, colInner),
@@ -196,10 +197,10 @@ var themeKeys = []themeKey{
 	wkey("radio_button.roundness", "user_interface.wcol_radio.roundness", tkFloat, setRadio, wfRoundness),
 	wkey("radio_button.border.width", "", tkBorder, setRadio, wfBorder),
 	wkey("radio_button.emboss.enabled", "", tkEmboss, setRadio, wfEmboss),
-	wcorner("radio_button.corners.top_left", "", setRadio, CnrTL),
-	wcorner("radio_button.corners.top_right", "", setRadio, CnrTR),
-	wcorner("radio_button.corners.bottom_right", "", setRadio, CnrBR),
-	wcorner("radio_button.corners.bottom_left", "", setRadio, CnrBL),
+	wcorner("radio_button.corners.top_left", setRadio, CnrTL),
+	wcorner("radio_button.corners.top_right", setRadio, CnrTR),
+	wcorner("radio_button.corners.bottom_right", setRadio, CnrBR),
+	wcorner("radio_button.corners.bottom_left", setRadio, CnrBL),
 	wkey("checkbox.border", "user_interface.wcol_option.outline", tkColor, setOption, colOutline),
 	wkey("checkbox.border.selected", "user_interface.wcol_option.outline_sel", tkColor, setOption, colOutlineSel),
 	wkey("checkbox.background", "user_interface.wcol_option.inner", tkColor, setOption, colInner),
@@ -213,10 +214,10 @@ var themeKeys = []themeKey{
 	wkey("checkbox.roundness", "user_interface.wcol_option.roundness", tkFloat, setOption, wfRoundness),
 	wkey("checkbox.border.width", "", tkBorder, setOption, wfBorder),
 	wkey("checkbox.emboss.enabled", "", tkEmboss, setOption, wfEmboss),
-	wcorner("checkbox.corners.top_left", "", setOption, CnrTL),
-	wcorner("checkbox.corners.top_right", "", setOption, CnrTR),
-	wcorner("checkbox.corners.bottom_right", "", setOption, CnrBR),
-	wcorner("checkbox.corners.bottom_left", "", setOption, CnrBL),
+	wcorner("checkbox.corners.top_left", setOption, CnrTL),
+	wcorner("checkbox.corners.top_right", setOption, CnrTR),
+	wcorner("checkbox.corners.bottom_right", setOption, CnrBR),
+	wcorner("checkbox.corners.bottom_left", setOption, CnrBL),
 	wkey("text_field.border", "user_interface.wcol_text.outline", tkColor, setTextfield, colOutline),
 	wkey("text_field.border.selected", "user_interface.wcol_text.outline_sel", tkColor, setTextfield, colOutlineSel),
 	wkey("text_field.background", "user_interface.wcol_text.inner", tkColor, setTextfield, colInner),
@@ -230,10 +231,10 @@ var themeKeys = []themeKey{
 	wkey("text_field.roundness", "user_interface.wcol_text.roundness", tkFloat, setTextfield, wfRoundness),
 	wkey("text_field.border.width", "", tkBorder, setTextfield, wfBorder),
 	wkey("text_field.emboss.enabled", "", tkEmboss, setTextfield, wfEmboss),
-	wcorner("text_field.corners.top_left", "", setTextfield, CnrTL),
-	wcorner("text_field.corners.top_right", "", setTextfield, CnrTR),
-	wcorner("text_field.corners.bottom_right", "", setTextfield, CnrBR),
-	wcorner("text_field.corners.bottom_left", "", setTextfield, CnrBL),
+	wcorner("text_field.corners.top_left", setTextfield, CnrTL),
+	wcorner("text_field.corners.top_right", setTextfield, CnrTR),
+	wcorner("text_field.corners.bottom_right", setTextfield, CnrBR),
+	wcorner("text_field.corners.bottom_left", setTextfield, CnrBL),
 	wkey("number_field.border", "user_interface.wcol_num.outline", tkColor, setNumber, colOutline),
 	wkey("number_field.border.selected", "user_interface.wcol_num.outline_sel", tkColor, setNumber, colOutlineSel),
 	wkey("number_field.background", "user_interface.wcol_num.inner", tkColor, setNumber, colInner),
@@ -247,10 +248,10 @@ var themeKeys = []themeKey{
 	wkey("number_field.roundness", "user_interface.wcol_num.roundness", tkFloat, setNumber, wfRoundness),
 	wkey("number_field.border.width", "", tkBorder, setNumber, wfBorder),
 	wkey("number_field.emboss.enabled", "", tkEmboss, setNumber, wfEmboss),
-	wcorner("number_field.corners.top_left", "", setNumber, CnrTL),
-	wcorner("number_field.corners.top_right", "", setNumber, CnrTR),
-	wcorner("number_field.corners.bottom_right", "", setNumber, CnrBR),
-	wcorner("number_field.corners.bottom_left", "", setNumber, CnrBL),
+	wcorner("number_field.corners.top_left", setNumber, CnrTL),
+	wcorner("number_field.corners.top_right", setNumber, CnrTR),
+	wcorner("number_field.corners.bottom_right", setNumber, CnrBR),
+	wcorner("number_field.corners.bottom_left", setNumber, CnrBL),
 	wkey("slider.border", "user_interface.wcol_numslider.outline", tkColor, setNumslider, colOutline),
 	wkey("slider.border.selected", "user_interface.wcol_numslider.outline_sel", tkColor, setNumslider, colOutlineSel),
 	wkey("slider.background", "user_interface.wcol_numslider.inner", tkColor, setNumslider, colInner),
@@ -264,10 +265,10 @@ var themeKeys = []themeKey{
 	wkey("slider.roundness", "user_interface.wcol_numslider.roundness", tkFloat, setNumslider, wfRoundness),
 	wkey("slider.border.width", "", tkBorder, setNumslider, wfBorder),
 	wkey("slider.emboss.enabled", "", tkEmboss, setNumslider, wfEmboss),
-	wcorner("slider.corners.top_left", "", setNumslider, CnrTL),
-	wcorner("slider.corners.top_right", "", setNumslider, CnrTR),
-	wcorner("slider.corners.bottom_right", "", setNumslider, CnrBR),
-	wcorner("slider.corners.bottom_left", "", setNumslider, CnrBL),
+	wcorner("slider.corners.top_left", setNumslider, CnrTL),
+	wcorner("slider.corners.top_right", setNumslider, CnrTR),
+	wcorner("slider.corners.bottom_right", setNumslider, CnrBR),
+	wcorner("slider.corners.bottom_left", setNumslider, CnrBL),
 	wkey("menu.border", "user_interface.wcol_menu.outline", tkColor, setMenu, colOutline),
 	wkey("menu.border.selected", "user_interface.wcol_menu.outline_sel", tkColor, setMenu, colOutlineSel),
 	wkey("menu.background", "user_interface.wcol_menu.inner", tkColor, setMenu, colInner),
@@ -281,10 +282,10 @@ var themeKeys = []themeKey{
 	wkey("menu.roundness", "user_interface.wcol_menu.roundness", tkFloat, setMenu, wfRoundness),
 	wkey("menu.border.width", "", tkBorder, setMenu, wfBorder),
 	wkey("menu.emboss.enabled", "", tkEmboss, setMenu, wfEmboss),
-	wcorner("menu.corners.top_left", "", setMenu, CnrTL),
-	wcorner("menu.corners.top_right", "", setMenu, CnrTR),
-	wcorner("menu.corners.bottom_right", "", setMenu, CnrBR),
-	wcorner("menu.corners.bottom_left", "", setMenu, CnrBL),
+	wcorner("menu.corners.top_left", setMenu, CnrTL),
+	wcorner("menu.corners.top_right", setMenu, CnrTR),
+	wcorner("menu.corners.bottom_right", setMenu, CnrBR),
+	wcorner("menu.corners.bottom_left", setMenu, CnrBL),
 	wkey("dropdown.border", "user_interface.wcol_pulldown.outline", tkColor, setPulldown, colOutline),
 	wkey("dropdown.border.selected", "user_interface.wcol_pulldown.outline_sel", tkColor, setPulldown, colOutlineSel),
 	wkey("dropdown.background", "user_interface.wcol_pulldown.inner", tkColor, setPulldown, colInner),
@@ -298,10 +299,10 @@ var themeKeys = []themeKey{
 	wkey("dropdown.roundness", "user_interface.wcol_pulldown.roundness", tkFloat, setPulldown, wfRoundness),
 	wkey("dropdown.border.width", "", tkBorder, setPulldown, wfBorder),
 	wkey("dropdown.emboss.enabled", "", tkEmboss, setPulldown, wfEmboss),
-	wcorner("dropdown.corners.top_left", "", setPulldown, CnrTL),
-	wcorner("dropdown.corners.top_right", "", setPulldown, CnrTR),
-	wcorner("dropdown.corners.bottom_right", "", setPulldown, CnrBR),
-	wcorner("dropdown.corners.bottom_left", "", setPulldown, CnrBL),
+	wcorner("dropdown.corners.top_left", setPulldown, CnrTL),
+	wcorner("dropdown.corners.top_right", setPulldown, CnrTR),
+	wcorner("dropdown.corners.bottom_right", setPulldown, CnrBR),
+	wcorner("dropdown.corners.bottom_left", setPulldown, CnrBL),
 	wkey("popup.border", "user_interface.wcol_menu_back.outline", tkColor, setMenuBack, colOutline),
 	wkey("popup.border.selected", "user_interface.wcol_menu_back.outline_sel", tkColor, setMenuBack, colOutlineSel),
 	wkey("popup.background", "user_interface.wcol_menu_back.inner", tkColor, setMenuBack, colInner),
@@ -315,10 +316,10 @@ var themeKeys = []themeKey{
 	wkey("popup.roundness", "user_interface.wcol_menu_back.roundness", tkFloat, setMenuBack, wfRoundness),
 	wkey("popup.border.width", "", tkBorder, setMenuBack, wfBorder),
 	wkey("popup.emboss.enabled", "", tkEmboss, setMenuBack, wfEmboss),
-	wcorner("popup.corners.top_left", "", setMenuBack, CnrTL),
-	wcorner("popup.corners.top_right", "", setMenuBack, CnrTR),
-	wcorner("popup.corners.bottom_right", "", setMenuBack, CnrBR),
-	wcorner("popup.corners.bottom_left", "", setMenuBack, CnrBL),
+	wcorner("popup.corners.top_left", setMenuBack, CnrTL),
+	wcorner("popup.corners.top_right", setMenuBack, CnrTR),
+	wcorner("popup.corners.bottom_right", setMenuBack, CnrBR),
+	wcorner("popup.corners.bottom_left", setMenuBack, CnrBL),
 	wkey("menu_item.border", "user_interface.wcol_menu_item.outline", tkColor, setMenuItem, colOutline),
 	wkey("menu_item.border.selected", "user_interface.wcol_menu_item.outline_sel", tkColor, setMenuItem, colOutlineSel),
 	wkey("menu_item.background", "user_interface.wcol_menu_item.inner", tkColor, setMenuItem, colInner),
@@ -332,10 +333,10 @@ var themeKeys = []themeKey{
 	wkey("menu_item.roundness", "user_interface.wcol_menu_item.roundness", tkFloat, setMenuItem, wfRoundness),
 	wkey("menu_item.border.width", "", tkBorder, setMenuItem, wfBorder),
 	wkey("menu_item.emboss.enabled", "", tkEmboss, setMenuItem, wfEmboss),
-	wcorner("menu_item.corners.top_left", "", setMenuItem, CnrTL),
-	wcorner("menu_item.corners.top_right", "", setMenuItem, CnrTR),
-	wcorner("menu_item.corners.bottom_right", "", setMenuItem, CnrBR),
-	wcorner("menu_item.corners.bottom_left", "", setMenuItem, CnrBL),
+	wcorner("menu_item.corners.top_left", setMenuItem, CnrTL),
+	wcorner("menu_item.corners.top_right", setMenuItem, CnrTR),
+	wcorner("menu_item.corners.bottom_right", setMenuItem, CnrBR),
+	wcorner("menu_item.corners.bottom_left", setMenuItem, CnrBL),
 	wkey("list_item.border", "user_interface.wcol_list_item.outline", tkColor, setListItem, colOutline),
 	wkey("list_item.border.selected", "user_interface.wcol_list_item.outline_sel", tkColor, setListItem, colOutlineSel),
 	wkey("list_item.background", "user_interface.wcol_list_item.inner", tkColor, setListItem, colInner),
@@ -349,10 +350,10 @@ var themeKeys = []themeKey{
 	wkey("list_item.roundness", "user_interface.wcol_list_item.roundness", tkFloat, setListItem, wfRoundness),
 	wkey("list_item.border.width", "", tkBorder, setListItem, wfBorder),
 	wkey("list_item.emboss.enabled", "", tkEmboss, setListItem, wfEmboss),
-	wcorner("list_item.corners.top_left", "", setListItem, CnrTL),
-	wcorner("list_item.corners.top_right", "", setListItem, CnrTR),
-	wcorner("list_item.corners.bottom_right", "", setListItem, CnrBR),
-	wcorner("list_item.corners.bottom_left", "", setListItem, CnrBL),
+	wcorner("list_item.corners.top_left", setListItem, CnrTL),
+	wcorner("list_item.corners.top_right", setListItem, CnrTR),
+	wcorner("list_item.corners.bottom_right", setListItem, CnrBR),
+	wcorner("list_item.corners.bottom_left", setListItem, CnrBL),
 	wkey("box.border", "user_interface.wcol_box.outline", tkColor, setBox, colOutline),
 	wkey("box.border.selected", "user_interface.wcol_box.outline_sel", tkColor, setBox, colOutlineSel),
 	wkey("box.background", "user_interface.wcol_box.inner", tkColor, setBox, colInner),
@@ -366,10 +367,10 @@ var themeKeys = []themeKey{
 	wkey("box.roundness", "user_interface.wcol_box.roundness", tkFloat, setBox, wfRoundness),
 	wkey("box.border.width", "", tkBorder, setBox, wfBorder),
 	wkey("box.emboss.enabled", "", tkEmboss, setBox, wfEmboss),
-	wcorner("box.corners.top_left", "", setBox, CnrTL),
-	wcorner("box.corners.top_right", "", setBox, CnrTR),
-	wcorner("box.corners.bottom_right", "", setBox, CnrBR),
-	wcorner("box.corners.bottom_left", "", setBox, CnrBL),
+	wcorner("box.corners.top_left", setBox, CnrTL),
+	wcorner("box.corners.top_right", setBox, CnrTR),
+	wcorner("box.corners.bottom_right", setBox, CnrBR),
+	wcorner("box.corners.bottom_left", setBox, CnrBL),
 	wkey("scrollbar.border", "user_interface.wcol_scroll.outline", tkColor, setScroll, colOutline),
 	wkey("scrollbar.border.selected", "user_interface.wcol_scroll.outline_sel", tkColor, setScroll, colOutlineSel),
 	wkey("scrollbar.background", "user_interface.wcol_scroll.inner", tkColor, setScroll, colInner),
@@ -383,14 +384,26 @@ var themeKeys = []themeKey{
 	wkey("scrollbar.roundness", "user_interface.wcol_scroll.roundness", tkFloat, setScroll, wfRoundness),
 	wkey("scrollbar.border.width", "", tkBorder, setScroll, wfBorder),
 	wkey("scrollbar.emboss.enabled", "", tkEmboss, setScroll, wfEmboss),
-	wcorner("scrollbar.corners.top_left", "", setScroll, CnrTL),
-	wcorner("scrollbar.corners.top_right", "", setScroll, CnrTR),
-	wcorner("scrollbar.corners.bottom_right", "", setScroll, CnrBR),
-	wcorner("scrollbar.corners.bottom_left", "", setScroll, CnrBL),
+	wcorner("scrollbar.corners.top_left", setScroll, CnrTL),
+	wcorner("scrollbar.corners.top_right", setScroll, CnrTR),
+	wcorner("scrollbar.corners.bottom_right", setScroll, CnrBR),
+	wcorner("scrollbar.corners.bottom_left", setScroll, CnrBL),
 	wkey("progress_bar.border", "user_interface.wcol_progress.outline", tkColor, setProgress, colOutline),
-	wkey("progress_bar.border.selected", "user_interface.wcol_progress.outline_sel", tkColor, setProgress, colOutlineSel),
+	wkey(
+		"progress_bar.border.selected",
+		"user_interface.wcol_progress.outline_sel",
+		tkColor,
+		setProgress,
+		colOutlineSel,
+	),
 	wkey("progress_bar.background", "user_interface.wcol_progress.inner", tkColor, setProgress, colInner),
-	wkey("progress_bar.background.selected", "user_interface.wcol_progress.inner_sel", tkColor, setProgress, colInnerSel),
+	wkey(
+		"progress_bar.background.selected",
+		"user_interface.wcol_progress.inner_sel",
+		tkColor,
+		setProgress,
+		colInnerSel,
+	),
 	wkey("progress_bar.fill", "user_interface.wcol_progress.item", tkColor, setProgress, colItem),
 	wkey("progress_bar.text", "user_interface.wcol_progress.text", tkColor, setProgress, colText),
 	wkey("progress_bar.text.selected", "user_interface.wcol_progress.text_sel", tkColor, setProgress, colTextSel),
@@ -400,10 +413,10 @@ var themeKeys = []themeKey{
 	wkey("progress_bar.roundness", "user_interface.wcol_progress.roundness", tkFloat, setProgress, wfRoundness),
 	wkey("progress_bar.border.width", "", tkBorder, setProgress, wfBorder),
 	wkey("progress_bar.emboss.enabled", "", tkEmboss, setProgress, wfEmboss),
-	wcorner("progress_bar.corners.top_left", "", setProgress, CnrTL),
-	wcorner("progress_bar.corners.top_right", "", setProgress, CnrTR),
-	wcorner("progress_bar.corners.bottom_right", "", setProgress, CnrBR),
-	wcorner("progress_bar.corners.bottom_left", "", setProgress, CnrBL),
+	wcorner("progress_bar.corners.top_left", setProgress, CnrTL),
+	wcorner("progress_bar.corners.top_right", setProgress, CnrTR),
+	wcorner("progress_bar.corners.bottom_right", setProgress, CnrBR),
+	wcorner("progress_bar.corners.bottom_left", setProgress, CnrBL),
 	wkey("tooltip.border", "user_interface.wcol_tooltip.outline", tkColor, setTooltip, colOutline),
 	wkey("tooltip.border.selected", "user_interface.wcol_tooltip.outline_sel", tkColor, setTooltip, colOutlineSel),
 	wkey("tooltip.background", "user_interface.wcol_tooltip.inner", tkColor, setTooltip, colInner),
@@ -417,10 +430,10 @@ var themeKeys = []themeKey{
 	wkey("tooltip.roundness", "user_interface.wcol_tooltip.roundness", tkFloat, setTooltip, wfRoundness),
 	wkey("tooltip.border.width", "", tkBorder, setTooltip, wfBorder),
 	wkey("tooltip.emboss.enabled", "", tkEmboss, setTooltip, wfEmboss),
-	wcorner("tooltip.corners.top_left", "", setTooltip, CnrTL),
-	wcorner("tooltip.corners.top_right", "", setTooltip, CnrTR),
-	wcorner("tooltip.corners.bottom_right", "", setTooltip, CnrBR),
-	wcorner("tooltip.corners.bottom_left", "", setTooltip, CnrBL),
+	wcorner("tooltip.corners.top_left", setTooltip, CnrTL),
+	wcorner("tooltip.corners.top_right", setTooltip, CnrTR),
+	wcorner("tooltip.corners.bottom_right", setTooltip, CnrBR),
+	wcorner("tooltip.corners.bottom_left", setTooltip, CnrBL),
 	wkey("tab.border", "user_interface.wcol_tab.outline", tkColor, setTab, colOutline),
 	wkey("tab.border.selected", "user_interface.wcol_tab.outline_sel", tkColor, setTab, colOutlineSel),
 	wkey("tab.background", "user_interface.wcol_tab.inner", tkColor, setTab, colInner),
@@ -434,10 +447,10 @@ var themeKeys = []themeKey{
 	wkey("tab.roundness", "user_interface.wcol_tab.roundness", tkFloat, setTab, wfRoundness),
 	wkey("tab.border.width", "", tkBorder, setTab, wfBorder),
 	wkey("tab.emboss.enabled", "", tkEmboss, setTab, wfEmboss),
-	wcorner("tab.corners.top_left", "", setTab, CnrTL),
-	wcorner("tab.corners.top_right", "", setTab, CnrTR),
-	wcorner("tab.corners.bottom_right", "", setTab, CnrBR),
-	wcorner("tab.corners.bottom_left", "", setTab, CnrBL),
+	wcorner("tab.corners.top_left", setTab, CnrTL),
+	wcorner("tab.corners.top_right", setTab, CnrTR),
+	wcorner("tab.corners.bottom_right", setTab, CnrBR),
+	wcorner("tab.corners.bottom_left", setTab, CnrBL),
 	wkey("pie_menu.border", "user_interface.wcol_pie_menu.outline", tkColor, setPieMenu, colOutline),
 	wkey("pie_menu.border.selected", "user_interface.wcol_pie_menu.outline_sel", tkColor, setPieMenu, colOutlineSel),
 	wkey("pie_menu.background", "user_interface.wcol_pie_menu.inner", tkColor, setPieMenu, colInner),
@@ -451,10 +464,10 @@ var themeKeys = []themeKey{
 	wkey("pie_menu.roundness", "user_interface.wcol_pie_menu.roundness", tkFloat, setPieMenu, wfRoundness),
 	wkey("pie_menu.border.width", "", tkBorder, setPieMenu, wfBorder),
 	wkey("pie_menu.emboss.enabled", "", tkEmboss, setPieMenu, wfEmboss),
-	wcorner("pie_menu.corners.top_left", "", setPieMenu, CnrTL),
-	wcorner("pie_menu.corners.top_right", "", setPieMenu, CnrTR),
-	wcorner("pie_menu.corners.bottom_right", "", setPieMenu, CnrBR),
-	wcorner("pie_menu.corners.bottom_left", "", setPieMenu, CnrBL),
+	wcorner("pie_menu.corners.top_left", setPieMenu, CnrTL),
+	wcorner("pie_menu.corners.top_right", setPieMenu, CnrTR),
+	wcorner("pie_menu.corners.bottom_right", setPieMenu, CnrBR),
+	wcorner("pie_menu.corners.bottom_left", setPieMenu, CnrBL),
 	wkey("curve.border", "", tkColor, setCurve, colOutline),
 	wkey("curve.border.selected", "", tkColor, setCurve, colOutlineSel),
 	wkey("curve.background", "", tkColor, setCurve, colInner),
@@ -468,10 +481,10 @@ var themeKeys = []themeKey{
 	wkey("curve.roundness", "", tkFloat, setCurve, wfRoundness),
 	wkey("curve.border.width", "", tkBorder, setCurve, wfBorder),
 	wkey("curve.emboss.enabled", "", tkEmboss, setCurve, wfEmboss),
-	wcorner("curve.corners.top_left", "", setCurve, CnrTL),
-	wcorner("curve.corners.top_right", "", setCurve, CnrTR),
-	wcorner("curve.corners.bottom_right", "", setCurve, CnrBR),
-	wcorner("curve.corners.bottom_left", "", setCurve, CnrBL),
+	wcorner("curve.corners.top_left", setCurve, CnrTL),
+	wcorner("curve.corners.top_right", setCurve, CnrTR),
+	wcorner("curve.corners.bottom_right", setCurve, CnrBR),
+	wcorner("curve.corners.bottom_left", setCurve, CnrBL),
 	tkey("region.background", "", tkColor, thRegionBg),
 	tkey("header.background", "", tkColor, thHeaderBg),
 	tkey("tab_bar.background", "", tkColor, thTabsBg),
@@ -515,6 +528,7 @@ func findThemeKey(key string) *themeKey {
 			return k
 		}
 	}
+
 	return nil
 }
 
@@ -536,14 +550,6 @@ func themeWCol(t *Theme, set int) *WCol {
 		return &t.Num
 	case setNumslider:
 		return &t.Numslider
-	case setMenu:
-		return &t.Menu
-	case setPulldown:
-		return &t.Pulldown
-	case setMenuBack:
-		return &t.MenuBack
-	case setMenuItem:
-		return &t.MenuItem
 	case setListItem:
 		return &t.ListItem
 	case setBox:
@@ -554,13 +560,29 @@ func themeWCol(t *Theme, set int) *WCol {
 		return &t.Progress
 	case setTooltip:
 		return &t.Tooltip
-	case setTab:
-		return &t.Tab
-	case setPieMenu:
-		return &t.PieMenu
 	case setCurve:
 		return &t.Curve
+	case setTab:
+		return &t.Tab
 	}
+
+	return menuWCol(t, set)
+}
+
+func menuWCol(t *Theme, set int) *WCol {
+	switch set {
+	case setMenu:
+		return &t.Menu
+	case setPulldown:
+		return &t.Pulldown
+	case setMenuBack:
+		return &t.MenuBack
+	case setMenuItem:
+		return &t.MenuItem
+	case setPieMenu:
+		return &t.PieMenu
+	}
+
 	return nil
 }
 
@@ -581,6 +603,7 @@ func wcolColor(w *WCol, field int) *[4]uint8 {
 	case colTextSel:
 		return &w.TextSel
 	}
+
 	return nil
 }
 
@@ -600,6 +623,7 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 		return &t.PanelSubBack
 	case thPanelOutline:
 		return &t.PanelOutline
+
 	case thText:
 		return &t.Text
 	case thTextHi:
@@ -610,6 +634,13 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 		return &t.Cursor
 	case thSelection:
 		return &t.Selection
+	}
+
+	return editorColorPtr(t, slot)
+}
+
+func editorColorPtr(t *Theme, slot int) *[4]uint8 {
+	switch slot {
 	case thFileBack:
 		return &t.FileBack
 	case thFileText:
@@ -618,6 +649,7 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 		return &t.FileHeader
 	case thFileRowAlternate:
 		return &t.FileRowAlternate
+
 	case thNodeBack:
 		return &t.NodeBack
 	case thNodeGrid:
@@ -632,6 +664,7 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 		return &t.NodeSelected
 	case thNodeActive:
 		return &t.NodeActive
+
 	case thAreaHeader:
 		return &t.AreaHeader
 	case thEditorBorder:
@@ -641,6 +674,7 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 	case thEditorOutlineActive:
 		return &t.EditorOutlineActive
 	}
+
 	return nil
 }
 
@@ -648,6 +682,7 @@ func themeKeyColor(t *Theme, k *themeKey) *[4]uint8 {
 	if k.set >= 0 {
 		return wcolColor(themeWCol(t, k.set), k.field)
 	}
+
 	return themeColorPtr(t, k.field)
 }
 
@@ -660,6 +695,7 @@ func themeKeySetColor(t *Theme, k *themeKey, c [4]uint8) bool {
 		return false
 	}
 	*p = c
+
 	return true
 }
 
@@ -678,6 +714,7 @@ func themeKeyGetNum(t *Theme, k *themeKey) (float64, bool) {
 			if k.field == wfShadetop {
 				return float64(w.Shadetop), true
 			}
+
 			return float64(w.Shadedown), true
 		case tkFlag:
 			return themeBoolNum(w.Shaded != 0), true
@@ -688,6 +725,7 @@ func themeKeyGetNum(t *Theme, k *themeKey) (float64, bool) {
 		case tkCorner:
 			return themeBoolNum(w.SquareCorners&k.bit == 0), true
 		}
+
 		return 0, false
 	}
 
@@ -696,10 +734,12 @@ func themeKeyGetNum(t *Theme, k *themeKey) (float64, bool) {
 		if k.field == tnMenuShadowFac {
 			return float64(t.MenuShadowFac), true
 		}
+
 		return float64(t.PanelRoundness), true
 	case tkInt:
 		return float64(t.MenuShadowWidth), true
 	}
+
 	return 0, false
 }
 
@@ -707,6 +747,7 @@ func themeBoolNum(b bool) float64 {
 	if b {
 		return 1
 	}
+
 	return 0
 }
 
@@ -715,41 +756,7 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 		return false
 	}
 	if k.set >= 0 {
-		w := themeWCol(t, k.set)
-		switch k.kind {
-		case tkFloat:
-			f := ClampD(v, -1e9, 1e9)
-			if themeKeyIsFraction(k) {
-				f = ClampD(v, 0, 1)
-			}
-			w.Roundness = float32(f)
-			return true
-		case tkShort:
-			s := int16(math.Round(ClampD(v, -32768, 32767)))
-			if k.field == wfShadetop {
-				w.Shadetop = s
-			} else {
-				w.Shadedown = s
-			}
-			return true
-		case tkFlag:
-			w.Shaded = uint8(themeBoolNum(v != 0))
-			return true
-		case tkBorder:
-			w.BorderExtra = float32(ClampD(v, 0, 16) - 1)
-			return true
-		case tkEmboss:
-			w.NoEmboss = uint8(themeBoolNum(v == 0))
-			return true
-		case tkCorner:
-			if v != 0 {
-				w.SquareCorners &^= k.bit
-			} else {
-				w.SquareCorners |= k.bit
-			}
-			return true
-		}
-		return false
+		return setWColNum(themeWCol(t, k.set), k, v)
 	}
 
 	switch k.kind {
@@ -763,14 +770,61 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 		} else {
 			t.PanelRoundness = float32(f)
 		}
+
 		return true
 	case tkInt:
 		if k.name == "menu.shadow.size" {
 			v = ClampD(v, 0, 200)
 		}
 		t.MenuShadowWidth = int(math.Round(ClampD(v, -1e9, 1e9)))
+
 		return true
 	}
+
+	return false
+}
+
+func setWColNum(w *WCol, k *themeKey, v float64) bool {
+	switch k.kind {
+	case tkFloat:
+		f := ClampD(v, -1e9, 1e9)
+		if themeKeyIsFraction(k) {
+			f = ClampD(v, 0, 1)
+		}
+		w.Roundness = float32(f)
+
+		return true
+	case tkShort:
+		s := int16(math.Round(ClampD(v, -32768, 32767)))
+		if k.field == wfShadetop {
+			w.Shadetop = s
+		} else {
+			w.Shadedown = s
+		}
+
+		return true
+	case tkFlag:
+		w.Shaded = uint8(themeBoolNum(v != 0))
+
+		return true
+	case tkBorder:
+		w.BorderExtra = float32(ClampD(v, 0, 16) - 1)
+
+		return true
+	case tkEmboss:
+		w.NoEmboss = uint8(themeBoolNum(v == 0))
+
+		return true
+	case tkCorner:
+		if v != 0 {
+			w.SquareCorners &^= k.bit
+		} else {
+			w.SquareCorners |= k.bit
+		}
+
+		return true
+	}
+
 	return false
 }
 
@@ -783,11 +837,11 @@ func ThemeColor(key string) ([4]float32, bool) {
 	if key == "" {
 		return zero, false
 	}
-	if slot, ok := shortThemeColorSlot(key); ok {
+	if slot, ok := shortThemeColorSlots[key]; ok {
 		return RGBA(*themeColorPtr(activeTheme.Load(), slot)), true
 	}
 	if before, after, ok := strings.Cut(key, "."); ok {
-		if set, ok := shortThemeSet(before); ok {
+		if set, ok := shortThemeSets[before]; ok {
 			if field, ok := shortWColColor(after); ok {
 				return RGBA(*wcolColor(themeWCol(activeTheme.Load(), set), field)), true
 			}
@@ -799,107 +853,58 @@ func ThemeColor(key string) ([4]float32, bool) {
 	if e := themeCustomFind(activeThemeDef(), key); e != nil && e.isColor {
 		return RGBA(e.color), true
 	}
+
 	return zero, false
 }
 
-func shortThemeColorSlot(key string) (int, bool) {
-	switch key {
-	case "region_bg":
-		return thRegionBg, true
-	case "header_bg":
-		return thHeaderBg, true
-	case "tabs_bg":
-		return thTabsBg, true
-	case "panel_header":
-		return thPanelHeader, true
-	case "panel_back":
-		return thPanelBack, true
-	case "panel_sub_back":
-		return thPanelSubBack, true
-	case "panel_outline":
-		return thPanelOutline, true
-	case "text":
-		return thText, true
-	case "text_hi":
-		return thTextHi, true
-	case "emboss":
-		return thEmboss, true
-	case "cursor":
-		return thCursor, true
-	case "selection":
-		return thSelection, true
-	case "file_back":
-		return thFileBack, true
-	case "file_text":
-		return thFileText, true
-	case "file_header":
-		return thFileHeader, true
-	case "file_row_alternate":
-		return thFileRowAlternate, true
-	case "node_back":
-		return thNodeBack, true
-	case "node_grid":
-		return thNodeGrid, true
-	case "node_wire":
-		return thNodeWire, true
-	case "node_body":
-		return thNodeBody, true
-	case "node_outline":
-		return thNodeOutline, true
-	case "node_selected":
-		return thNodeSelected, true
-	case "node_active":
-		return thNodeActive, true
-	case "area_header":
-		return thAreaHeader, true
-	}
-	return 0, false
+var shortThemeColorSlots = map[string]int{
+	"region_bg":          thRegionBg,
+	"header_bg":          thHeaderBg,
+	"tabs_bg":            thTabsBg,
+	"panel_header":       thPanelHeader,
+	"panel_back":         thPanelBack,
+	"panel_sub_back":     thPanelSubBack,
+	"panel_outline":      thPanelOutline,
+	"text":               thText,
+	"text_hi":            thTextHi,
+	"emboss":             thEmboss,
+	"cursor":             thCursor,
+	"selection":          thSelection,
+	"file_back":          thFileBack,
+	"file_text":          thFileText,
+	"file_header":        thFileHeader,
+	"file_row_alternate": thFileRowAlternate,
+	"node_back":          thNodeBack,
+	"node_grid":          thNodeGrid,
+	"node_wire":          thNodeWire,
+	"node_body":          thNodeBody,
+	"node_outline":       thNodeOutline,
+	"node_selected":      thNodeSelected,
+	"node_active":        thNodeActive,
+	"area_header":        thAreaHeader,
 }
 
-func shortThemeSet(name string) (int, bool) {
-	switch name {
-	case "regular":
-		return setRegular, true
-	case "tool":
-		return setTool, true
-	case "toggle":
-		return setToggle, true
-	case "radio":
-		return setRadio, true
-	case "option":
-		return setOption, true
-	case "textfield":
-		return setTextfield, true
-	case "num":
-		return setNumber, true
-	case "numslider":
-		return setNumslider, true
-	case "menu":
-		return setMenu, true
-	case "pulldown":
-		return setPulldown, true
-	case "menu_back":
-		return setMenuBack, true
-	case "menu_item":
-		return setMenuItem, true
-	case "list_item":
-		return setListItem, true
-	case "box":
-		return setBox, true
-	case "scroll":
-		return setScroll, true
-	case "progress":
-		return setProgress, true
-	case "tooltip":
-		return setTooltip, true
-	case "tab":
-		return setTab, true
-	case "pie_menu":
-		return setPieMenu, true
-	case "curve":
-		return setCurve, true
-	}
-	return 0, false
+var shortThemeSets = map[string]int{
+	"regular":   setRegular,
+	"tool":      setTool,
+	"toggle":    setToggle,
+	"radio":     setRadio,
+	"option":    setOption,
+	"textfield": setTextfield,
+	"num":       setNumber,
+	"numslider": setNumslider,
+	"menu":      setMenu,
+	"pulldown":  setPulldown,
+	"menu_back": setMenuBack,
+	"menu_item": setMenuItem,
+	"list_item": setListItem,
+	"box":       setBox,
+	"scroll":    setScroll,
+	"progress":  setProgress,
+	"tooltip":   setTooltip,
+	"tab":       setTab,
+	"pie_menu":  setPieMenu,
+	"curve":     setCurve,
 }
 
 func shortWColColor(field string) (int, bool) {
@@ -919,6 +924,7 @@ func shortWColColor(field string) (int, bool) {
 	case "text_sel":
 		return colTextSel, true
 	}
+
 	return 0, false
 }
 
@@ -931,6 +937,7 @@ func ThemeNum(key string) (float64, bool) {
 	if e := themeCustomFind(activeThemeDef(), key); e != nil && !e.isColor {
 		return e.num, true
 	}
+
 	return 0, false
 }
 
@@ -948,6 +955,7 @@ func ThemeSetColor(key string, c [4]float32) bool {
 		return false
 	}
 	themeChanged()
+
 	return true
 }
 
@@ -969,6 +977,7 @@ func ThemeSetNum(key string, v float64) bool {
 		return false
 	}
 	themeChanged()
+
 	return true
 }
 
@@ -1017,6 +1026,7 @@ func themeIgnoredBump() {
 func activeThemeDef() *themeDef {
 	themeMu.Lock()
 	defer themeMu.Unlock()
+
 	return activeDef
 }
 
@@ -1040,6 +1050,7 @@ var (
 func ThemeIgnored() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
+
 	return themeIgnored
 }
 
@@ -1047,6 +1058,7 @@ func ThemeIgnored() int {
 func ThemeAdded() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
+
 	return themeAdded
 }
 
@@ -1054,6 +1066,7 @@ func ThemeAdded() int {
 func ThemeCount() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
+
 	return len(registeredThemes)
 }
 
@@ -1064,6 +1077,7 @@ func ThemeAt(i int) *Theme {
 	if i < 0 || i >= len(registeredThemes) {
 		return nil
 	}
+
 	return &registeredThemes[i].theme
 }
 
@@ -1074,6 +1088,7 @@ func ThemeNameAt(i int) string {
 	if i < 0 || i >= len(registeredThemes) {
 		return ""
 	}
+
 	return registeredThemes[i].name
 }
 
@@ -1083,6 +1098,7 @@ func ThemeMode() string {
 	if themeLight.Load() {
 		return "light"
 	}
+
 	return "dark"
 }
 
@@ -1101,6 +1117,7 @@ func setRegisteredTheme(name string) bool {
 		return false
 	}
 	applyThemeDef(found)
+
 	return true
 }
 
@@ -1145,6 +1162,7 @@ func applyThemeEntry(t *Theme, e *themeEntry) {
 		} else {
 			themeKeySetNum(t, e.key, e.num)
 		}
+
 		return
 	}
 	if !e.isColor {
@@ -1214,6 +1232,7 @@ func materializeTheme(d *themeDef) Theme {
 		t = theme.DarkTheme
 	}
 	applyThemeValues(&t, d)
+
 	return t
 }
 
@@ -1227,5 +1246,6 @@ func themeCustomFind(d *themeDef, key string) *themeEntry {
 			return &d.custom[i]
 		}
 	}
+
 	return nil
 }

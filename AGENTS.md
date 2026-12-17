@@ -23,16 +23,24 @@ go test ./...         # all tests, headless, no display needed
 go test -race ./...   # race detector
 go vet ./...          # lints
 golangci-lint run ./... # includes readability checks
-gofmt -w .            # format
+golangci-lint fmt ./... # gofumpt, goimports and golines
 go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
 ```
 
 ## Readability
 
+- Document packages and exported APIs with one useful sentence about behavior, units or edge cases.
+- Put constructors before methods and exported methods before private methods for each type.
+- Prefer guard clauses and explicit returns. Keep functions within 40 statements and cognitive complexity 25.
+- Use at most 12 parameters and 6 results. Prefer domain types when they clarify the operation.
 - Separate functions and methods with a blank line before any doc comment.
 - Expand nonempty named function and method bodies. Put each statement on its own line.
 - Separate loops and switches from unrelated work. Keep directly related setup together.
-- Use names that explain what a value represents. Reserve short names for receivers, local indices and familiar math.
+- Leave a blank line before `return` unless it is the first statement in its block.
+- Separate measurement, placement and bounds checks with blank lines. Short local names are fine.
+- In non-test Go code, split runs of ten assignments, declarations, increments or calls into logical groups.
+- Split mixed-purpose functions at phase boundaries. In non-test `if` conditions, use at most four predicates joined by `&&` or `||`; preserve short-circuit order.
+- Return computed values directly, including multiple results. Keep pointer parameters for inputs or in-place updates.
 - Run `golangci-lint run --fix ./...` for spacing, then `golangci-lint run ./...` and `go test . -run TestFunctionLayout`.
 
 ## Layout (mirrors upstream dirs)

@@ -26,29 +26,34 @@ func (ctx *Context) StartDragToggle(group, value int) {
 
 // dragToggleApply is drag_toggle_apply.
 func (ctx *Context) dragToggleApply(under *Node) int {
-	if under == nil || under.Meta.DragGroup != ctx.DtGroup || !under.Enabled() ||
-		under == ctx.Grab || Btoi(under.Value != 0) == ctx.DtValue {
+	if under == nil || under.Meta.DragGroup != ctx.DtGroup || !under.Enabled() {
 		return 0
 	}
-	if under.Meta.DragGroup == DragGroupPanel {
-		if !ctx.AnimRunning(under) {
-			if under.Flags&NFCollapsed != 0 {
-				under.Anim = 0
-			} else {
-				under.Anim = 1
-			}
-		}
-		if ctx.DtValue != 0 {
-			under.Flags &^= NFCollapsed
-		} else {
-			under.Flags |= NFCollapsed
-		}
-		under.Value = float64(ctx.DtValue)
-		ctx.AnimBegin(under)
-		Relayout(under)
-	} else {
-		under.SetValue(float64(ctx.DtValue))
+	if under == ctx.Grab || Btoi(under.Value != 0) == ctx.DtValue {
+		return 0
 	}
+
+	if under.Meta.DragGroup != DragGroupPanel {
+		under.SetValue(float64(ctx.DtValue))
+
+		return 1
+	}
+	if !ctx.AnimRunning(under) {
+		if under.Flags&NFCollapsed != 0 {
+			under.Anim = 0
+		} else {
+			under.Anim = 1
+		}
+	}
+	if ctx.DtValue != 0 {
+		under.Flags &^= NFCollapsed
+	} else {
+		under.Flags |= NFCollapsed
+	}
+	under.Value = float64(ctx.DtValue)
+	ctx.AnimBegin(under)
+	Relayout(under)
+
 	return 1
 }
 
@@ -71,5 +76,6 @@ func (ctx *Context) dragToggleSegment(x, y int) int {
 		changed |= ctx.dragToggleApply(ctx.hitAll(sx, sy))
 	}
 	ctx.DtLastX, ctx.DtLastY = x, y
+
 	return changed
 }

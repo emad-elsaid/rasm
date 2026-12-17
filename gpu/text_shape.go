@@ -66,6 +66,7 @@ func runGet(s *fontSlot, text string) *TextRun {
 	if len(gRuns) < maxRunFill {
 		if e, ok := gRuns[key]; ok {
 			cacheMu.RUnlock()
+
 			return e
 		}
 	}
@@ -80,10 +81,12 @@ func runGet(s *fontSlot, text string) *TextRun {
 	}
 	if old, ok := gRuns[key]; ok {
 		cacheMu.Unlock()
+
 		return old
 	}
 	gRuns[key] = e
 	cacheMu.Unlock()
+
 	return e
 }
 
@@ -93,6 +96,7 @@ func hasGlyph(f *fontFace, r rune) bool {
 		return false
 	}
 	g, err := f.sfnt.GlyphIndex(nil, r)
+
 	return err == nil && g != 0
 }
 
@@ -143,6 +147,7 @@ func hasKernTable(data []byte, index int) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -181,6 +186,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 			return f
 		}
 	}
+
 	return s.primary
 }
 
@@ -193,6 +199,7 @@ func walkRune(r rune) (rune, bool) {
 	if (r >= 0xFE00 && r <= 0xFE0F) || (r >= 0x200B && r <= 0x200D) {
 		return 0, false
 	}
+
 	return r, true
 }
 
@@ -233,6 +240,7 @@ func utf8Next(s string) (rune, int) {
 		}
 		cp = cp<<6 | rune(cc&0x3F)
 	}
+
 	return cp, n
 }
 
@@ -244,6 +252,7 @@ func runRunes(text string) []rune {
 		runes = append(runes, r)
 		text = text[n:]
 	}
+
 	return runes
 }
 
@@ -260,6 +269,7 @@ func layoutAdvance(g []runGlyph) float32 {
 		return 0
 	}
 	last := g[len(g)-1]
+
 	return float32(math.Floor(float64(flt26(last.pen+last.adv)) + 0.5))
 }
 
@@ -287,6 +297,7 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 		pen += adv
 		prev, prevFace = r, face
 	}
+
 	return out
 }
 
@@ -303,6 +314,7 @@ func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
 			return a
 		}
 	}
+
 	return fixed.I(s.px / 2)
 }
 

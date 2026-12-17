@@ -22,6 +22,7 @@ func (b *Backend) ensureSwapchain(w, h int) error {
 	if b.swap != 0 && b.swapReqW == w && b.swapReqH == h {
 		return nil
 	}
+
 	return b.createSwapchain(w, h)
 }
 
@@ -38,6 +39,7 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 	if res := a.surfaceFormats(b.phys, b.surface, &count, &formats[0]); res != 0 {
 		return surfaceFormat{}, fmt.Errorf("%w: surface formats %d", ErrNoPresent, res)
 	}
+
 	return pickSurfaceFormat(formats[:count])
 }
 
@@ -71,6 +73,7 @@ func pickSurfaceFormat(formats []surfaceFormat) (surfaceFormat, error) {
 	if rgba != nil {
 		return *rgba, nil
 	}
+
 	return surfaceFormat{}, fmt.Errorf("%w: no RGBA8/BGRA8 UNORM surface format", ErrNoPresent)
 }
 
@@ -96,50 +99,15 @@ func (b *Backend) createSwapchain(w, h int) error {
 	if extent.Width == 0 || extent.Height == 0 {
 		// a minimized window has no extent: drop frames until it returns
 		b.swapW, b.swapH, b.swapReqW, b.swapReqH = 0, 0, 0, 0
+
 		return nil
 	}
 
-	images := caps.MinImageCount + 1
-	if caps.MaxImageCount > 0 && images > caps.MaxImageCount {
-		images = caps.MaxImageCount
-	}
-	usage := uint32(vkImageUsageTransferDst)
-	if caps.SupportedUsageFlags&vkImageUsageColorAttachment != 0 {
-		usage |= vkImageUsageColorAttachment
-	}
-	alpha := uint32(vkCompositeAlphaOpaque)
-	if caps.SupportedCompositeAlpha&vkCompositeAlphaOpaque == 0 {
-		alpha = vkCompositeAlphaInherit
-	}
-	sharing := uint32(vkSharingModeExclusive)
-	fams := [2]uint32{b.qfam, b.pfam}
-	famCount := uint32(0)
-	var famPtr *uint32
-	if b.qfam != b.pfam {
-		sharing = vkSharingModeConcurrent
-		famCount = 2
-		famPtr = &fams[0]
-	}
-	ci := swapchainCreateInfo{
-		SType:                 stSwapchainCreateInfoKHR,
-		Surface:               b.surface,
-		MinImageCount:         images,
-		ImageFormat:           f.Format,
-		ImageColorSpace:       f.ColorSpace,
-		ImageExtent:           extent,
-		ImageArrayLayers:      1,
-		ImageUsage:            usage,
-		ImageSharingMode:      sharing,
-		QueueFamilyIndexCount: famCount,
-		PQueueFamilyIndices:   famPtr,
-		PreTransform:          caps.CurrentTransform,
-		CompositeAlpha:        alpha,
-		PresentMode:           vkPresentModeFifo,
-		Clipped:               1,
-	}
+	ci := b.swapchainInfo(caps, f, extent)
 	if res := a.createSwapchain(b.dev, &ci, nil, &b.swap); res != 0 || b.swap == 0 {
 		return fmt.Errorf("%w: vkCreateSwapchainKHR %d", ErrNoPresent, res)
 	}
+
 	var n uint32
 	if res := a.getSwapchainImages(b.dev, b.swap, &n, nil); res != 0 || n == 0 {
 		return fmt.Errorf("%w: swapchain images %d", ErrNoPresent, res)
@@ -148,6 +116,7 @@ func (b *Backend) createSwapchain(w, h int) error {
 	if res := a.getSwapchainImages(b.dev, b.swap, &n, &imgs[0]); res != 0 {
 		return fmt.Errorf("%w: swapchain images %d", ErrNoPresent, res)
 	}
+
 	sem := semaphoreCreateInfo{SType: stSemaphoreCreateInfo}
 	if res := a.createSemaphore(b.dev, &sem, nil, &b.acquireSem); res != 0 {
 		return fmt.Errorf("%w: acquire semaphore %d", ErrNoPresent, res)
@@ -164,6 +133,7 @@ func (b *Backend) createSwapchain(w, h int) error {
 	b.swapFmt = f.Format
 	b.swapW, b.swapH = int(extent.Width), int(extent.Height)
 	b.swapReqW, b.swapReqH = w, h
+
 	return nil
 }
 
@@ -225,16 +195,19 @@ func (b *Backend) Present() error {
 	}
 	if err := b.copyToSwapchain(idx); err != nil {
 		b.destroySwapchain()
+
 		return err
 	}
 	res := b.presentImage(idx)
 	if res == vkErrorOutOfDate || res == vkSuboptimal {
 		b.destroySwapchain()
+
 		return nil
 	}
 	if res != vkSuccess {
 		return fmt.Errorf("%w: vkQueuePresentKHR %d", ErrPresent, res)
 	}
+
 	return nil
 }
 
@@ -258,8 +231,10 @@ func (b *Backend) acquireImage() (int, error) {
 		if int(idx) >= len(b.swapImages) {
 			return 0, ErrPresent
 		}
+
 		return int(idx), nil
 	}
+
 	return 0, fmt.Errorf("%w: no swapchain image", ErrPresent)
 }
 
@@ -281,6 +256,7 @@ func (b *Backend) swapBarrier(img uint64, from, to uint32) imageMemoryBarrier {
 	case vkImageLayoutPresentSrc:
 		dst = vkAccessMemoryRead
 	}
+
 	return imageMemoryBarrier{
 		SType:         stImageMemoryBarrier,
 		SrcAccessMask: src,
@@ -377,6 +353,7 @@ func (b *Backend) copyToSwapchain(idx int) error {
 		return fmt.Errorf("vulkan: present fence: %d", res)
 	}
 	a.resetFences(b.dev, 1, &b.pfence)
+
 	return nil
 }
 
@@ -394,6 +371,7 @@ func (b *Backend) presentImage(idx int) int32 {
 		PSwapchains:        &swap,
 		PImageIndices:      &index,
 	}
+
 	return b.api.queuePresent(b.presentQueue(), &pi)
 }
 
@@ -405,5 +383,49 @@ func clampu(v, lo, hi uint32) uint32 {
 	if hi != 0 && v > hi {
 		return hi
 	}
+
 	return v
+}
+
+func (b *Backend) swapchainInfo(caps surfaceCapabilities, f surfaceFormat, extent extent2D) swapchainCreateInfo {
+	images := caps.MinImageCount + 1
+	if caps.MaxImageCount > 0 && images > caps.MaxImageCount {
+		images = caps.MaxImageCount
+	}
+	usage := uint32(vkImageUsageTransferDst)
+	if caps.SupportedUsageFlags&vkImageUsageColorAttachment != 0 {
+		usage |= vkImageUsageColorAttachment
+	}
+	alpha := uint32(vkCompositeAlphaOpaque)
+	if caps.SupportedCompositeAlpha&vkCompositeAlphaOpaque == 0 {
+		alpha = vkCompositeAlphaInherit
+	}
+
+	sharing := uint32(vkSharingModeExclusive)
+	fams := [2]uint32{b.qfam, b.pfam}
+	famCount := uint32(0)
+	var famPtr *uint32
+	if b.qfam != b.pfam {
+		sharing = vkSharingModeConcurrent
+		famCount = 2
+		famPtr = &fams[0]
+	}
+
+	return swapchainCreateInfo{
+		SType:                 stSwapchainCreateInfoKHR,
+		Surface:               b.surface,
+		MinImageCount:         images,
+		ImageFormat:           f.Format,
+		ImageColorSpace:       f.ColorSpace,
+		ImageExtent:           extent,
+		ImageArrayLayers:      1,
+		ImageUsage:            usage,
+		ImageSharingMode:      sharing,
+		QueueFamilyIndexCount: famCount,
+		PQueueFamilyIndices:   famPtr,
+		PreTransform:          caps.CurrentTransform,
+		CompositeAlpha:        alpha,
+		PresentMode:           vkPresentModeFifo,
+		Clipped:               1,
+	}
 }

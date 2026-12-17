@@ -19,8 +19,10 @@ import (
 func textInset(n *kit.Node) int {
 	if n.Icon != 0 {
 		rd := kit.RendererOf(n)
+
 		return rd.IconSize() + int(0.3*float32(rd.Unit()))
 	}
+
 	return 0
 }
 
@@ -36,6 +38,7 @@ func textFromText(n *kit.Node, s string) bool {
 		n.Text = s
 		kit.Changed(n)
 	}
+
 	return true
 }
 
@@ -70,6 +73,7 @@ func textPress(n *kit.Node, e *kit.InputEvent) int {
 	}
 	kit.RendererOf(n).TeClick(n.Edit, textX(n, e), kit.EvShift(e))
 	kit.Invalidate(n)
+
 	return 1
 }
 
@@ -80,6 +84,7 @@ func textDbl(n *kit.Node, e *kit.InputEvent) int {
 	}
 	kit.TeSelectWord(n.Edit, kit.RendererOf(n).TeIndexAt(n.Edit, textX(n, e)))
 	kit.Invalidate(n)
+
 	return 1
 }
 
@@ -89,6 +94,7 @@ func textDrag(n *kit.Node, e *kit.InputEvent) int {
 		kit.RendererOf(n).TeDrag(n.Edit, textX(n, e))
 		kit.Invalidate(n)
 	}
+
 	return 1
 }
 
@@ -99,6 +105,7 @@ func (w *Text) Key(e *kit.InputEvent) int {
 		if kit.ValueKey(n, e) {
 			return 1
 		}
+
 		return 0
 	}
 	te := n.Edit
@@ -120,6 +127,7 @@ func (w *Text) Key(e *kit.InputEvent) int {
 			kit.EditNext(n, dir)
 		}
 		kit.Invalidate(n)
+
 		return 1
 	}
 	if res == kit.TEConfirm && n.Flags&kit.NFEvents != 0 {
@@ -137,6 +145,7 @@ func (w *Text) Key(e *kit.InputEvent) int {
 		}
 	}
 	kit.Invalidate(n)
+
 	return 1
 }
 
@@ -155,6 +164,7 @@ func nodeMaskString(m rune) string {
 	if m == 0 {
 		return ""
 	}
+
 	return string(m)
 }
 
@@ -168,8 +178,7 @@ func (w *Text) Draw(rd *kit.Renderer) {
 	if editing {
 		st = kit.STSelect | kit.STTextInput
 	}
-	var colors kit.WCol
-	kit.WidgetState(&colors, &rd.Theme.Textfield, st)
+	colors := kit.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, n.Corners)
 	if n.Icon != 0 {
 		ic := colors.Text
@@ -181,6 +190,7 @@ func (w *Text) Draw(rd *kit.Renderer) {
 	tr.Xmin += inset
 	if editing {
 		rd.TeDraw(n.Edit, &tr, colors.Text)
+
 		return
 	}
 	shown := n.Text
@@ -200,9 +210,14 @@ func (w *Text) Draw(rd *kit.Renderer) {
 
 // The Blender key names of key_label's table.
 var keyLabelNames = []struct{ ks, name string }{
-	{"space", "Spacebar"}, {"Return", "Return"}, {"Escape", "Esc"},
-	{"BackSpace", "Backspace"}, {"Delete", "Delete"}, {"Tab", "Tab"},
-	{"Prior", "Page Up"}, {"Next", "Page Down"},
+	{"space", "Spacebar"},
+	{"Return", "Return"},
+	{"Escape", "Esc"},
+	{"BackSpace", "Backspace"},
+	{"Delete", "Delete"},
+	{"Tab", "Tab"},
+	{"Prior", "Page Up"},
+	{"Next", "Page Down"},
 }
 
 // truncateLabel is the C's strncat(buffer, s, size - strlen - 1).
@@ -213,11 +228,13 @@ func truncateLabel(s string, size int) string {
 	if len(s) >= size {
 		return s[:size-1]
 	}
+
 	return s
 }
 
 // keyLabel is key_label: Blender-style key text, e.g. "Ctrl Shift A".
-func keyLabel(e *kit.InputEvent, size int) string {
+func keyLabel(e *kit.InputEvent) string {
+	const size = 96
 	var b strings.Builder
 	if kit.EvCtrl(e) {
 		b.WriteString("Ctrl ")
@@ -242,18 +259,22 @@ func keyLabel(e *kit.InputEvent, size int) string {
 		k = string(k[0] - 'a' + 'A')
 	}
 	k = strings.ReplaceAll(k, "_", " ")
+
 	return truncateLabel(b.String()+k, size)
 }
 
 // isModifier is is_modifier.
 func isModifier(ks string) bool {
-	mods := []string{"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
-		"Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Win_L", "Win_R"}
+	mods := []string{
+		"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+		"Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Win_L", "Win_R",
+	}
 	for _, m := range mods {
 		if kit.KeysymIs(ks, m) {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -278,11 +299,12 @@ func (w *Hotkey) Press(e *kit.InputEvent) int {
 	if n.DragMode != 99 {
 		hotkeyActivate(n)
 	}
+
 	return 1
 }
 
 // hotkeyFinish is hotkey_finish.
-func hotkeyFinish(n *kit.Node, confirm bool) {
+func hotkeyFinish(n *kit.Node) {
 	n.DragMode = 0
 	kit.Invalidate(n)
 }
@@ -294,6 +316,7 @@ func (w *Hotkey) Key(e *kit.InputEvent) int {
 		if kit.ValueKey(n, e) {
 			return 1
 		}
+
 		return 0
 	}
 	ctx := n.Ctx()
@@ -301,15 +324,16 @@ func (w *Hotkey) Key(e *kit.InputEvent) int {
 		if ctx != nil {
 			ctx.Focus = nil
 		}
-		hotkeyFinish(n, false)
+		hotkeyFinish(n)
 	} else if !isModifier(e.Keysym) {
-		buf := keyLabel(e, 96) // char buf[96]
+		buf := keyLabel(e) // char buf[96]
 		if ctx != nil {
 			ctx.Focus = nil
 		}
-		hotkeyFinish(n, true)
+		hotkeyFinish(n)
 		textFromText(n, buf)
 	}
+
 	return 1
 }
 
@@ -322,16 +346,15 @@ func (w *Hotkey) Measure(rd *kit.Renderer) (int, int) {
 func (w *Hotkey) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
-	cap := n.DragMode == 99
+	capturing := n.DragMode == 99
 	st := kit.StateOf(n)
-	if cap {
+	if capturing {
 		st |= kit.STSelect
 	}
-	var colors kit.WCol
-	kit.WidgetState(&colors, &rd.Theme.Regular, st)
+	colors := kit.WidgetState(&rd.Theme.Regular, st)
 	rd.WidgetBut(&colors, r, st, n.Corners)
 	v := "None"
-	if cap {
+	if capturing {
 		v = "Press a key"
 	} else if n.Text != "" {
 		v = n.Text
@@ -346,80 +369,122 @@ func (w *Hotkey) Draw(rd *kit.Renderer) {
 
 // -- widget types -------------------------------------------------------
 
+// Text edits a single line with optional masking and live updates.
 type Text struct{ kit.Base }
 
+// Press starts editing if needed and places or extends the selection.
 func (w *Text) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return textPress(n, e)
 }
 
+// Dbl selects a word while editing or starts an edit otherwise.
 func (w *Text) Dbl(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return textDbl(n, e)
 }
 
+// Drag extends the selection during an active edit.
 func (w *Text) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return textDrag(n, e)
 }
 
+// FinishEdit applies the edit buffer only on confirmation.
 func (w *Text) FinishEdit(b bool) {
 	n := w.BaseWidget()
 	textFinish(n, b)
 }
 
+// ToText returns the stored value without masking.
 func (w *Text) ToText() (string, bool) {
 	n := w.BaseWidget()
+
 	return textToText(n)
 }
 
+// FromText records undo and notifies listeners when the value changes.
 func (w *Text) FromText(s string) bool {
 	n := w.BaseWidget()
+
 	return textFromText(n, s)
 }
 
+// Reset clears the stored value through the normal edit path.
 func (w *Text) Reset() {
 	n := w.BaseWidget()
 	textReset(n)
 }
 
+// Search is a single-line field with the search input accessibility role.
 type Search struct{ Text }
 
+// Hotkey captures a key combination as a display label.
 type Hotkey struct{ kit.Base }
 
+// FinishEdit stops capture without changing the stored shortcut.
 func (w *Hotkey) FinishEdit(b bool) {
 	n := w.BaseWidget()
-	hotkeyFinish(n, b)
+	hotkeyFinish(n)
 }
 
+// ToText returns the stored shortcut label.
 func (w *Hotkey) ToText() (string, bool) {
 	n := w.BaseWidget()
+
 	return textToText(n)
 }
 
+// FromText stores a shortcut label without parsing it.
 func (w *Hotkey) FromText(s string) bool {
 	n := w.BaseWidget()
+
 	return textFromText(n, s)
 }
 
+// Reset clears the stored shortcut label.
 func (w *Hotkey) Reset() {
 	n := w.BaseWidget()
 	textReset(n)
 }
 
+// Activate takes focus and starts listening for a shortcut.
 func (w *Hotkey) Activate() {
 	n := w.BaseWidget()
 	hotkeyActivate(n)
 }
 
+// WidgetInfo identifies a single-line input with drag selection.
 func (*Text) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "text", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
+	return kit.Metadata{
+		Name:     "text",
+		A11yRole: kit.RoleTextInput,
+		Flags:    kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps:     kit.CapTextInput,
+		Cursor:   kit.CursorText,
+	}
 }
 
+// WidgetInfo identifies a searchable text input with drag selection.
 func (*Search) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "search", A11yRole: kit.RoleSearchInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
+	return kit.Metadata{
+		Name:     "search",
+		A11yRole: kit.RoleSearchInput,
+		Flags:    kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps:     kit.CapTextInput,
+		Cursor:   kit.CursorText,
+	}
 }
 
+// WidgetInfo identifies a key capture field with IME disabled.
 func (*Hotkey) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "hotkey", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue, Caps: kit.CapNoIme}
+	return kit.Metadata{
+		Name:     "hotkey",
+		A11yRole: kit.RoleTextInput,
+		Flags:    kit.ClsInteractive | kit.ClsValue,
+		Caps:     kit.CapNoIme,
+	}
 }

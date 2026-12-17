@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command scrollbar shows a default scrollbar and a horizontal visible range.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region scrollbar

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-scroll constrains ten rows to a scrolling view.
 package main
 
 import (

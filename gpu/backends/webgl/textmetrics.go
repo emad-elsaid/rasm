@@ -31,6 +31,7 @@ func cssFont(family string, flags int, size float32) string {
 	} else {
 		s.WriteString(family)
 	}
+
 	return s.String()
 }
 
@@ -45,5 +46,6 @@ func fontBox(ascent, descent float64, size float32) (float32, float32) {
 	if !(down > 0) {
 		down = size * 0.2
 	}
+
 	return up, down
 }

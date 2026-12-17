@@ -12,23 +12,33 @@ import (
 	"strings"
 )
 
-type Column struct{ Base }
-type Row struct{ Base }
-type Split struct{ Row }
-type Grid struct{ Base }
+type (
+	// Column stacks visible children vertically.
+	Column struct{ Base }
+	// Row arranges visible children horizontally by width and weight.
+	Row struct{ Base }
+	// Split is a row with the split layout capability.
+	Split struct{ Row }
+	// Grid lays out children in equal-width columns.
+	Grid struct{ Base }
+)
 
+// WidgetInfo returns the column widget's class metadata.
 func (*Column) WidgetInfo() Metadata {
 	return Metadata{Name: "column", Caps: CapColumn}
 }
 
+// WidgetInfo returns the row widget's class metadata.
 func (*Row) WidgetInfo() Metadata {
 	return Metadata{Name: "row", Caps: CapRow}
 }
 
+// WidgetInfo returns the split widget's class metadata.
 func (*Split) WidgetInfo() Metadata {
 	return Metadata{Name: "split", Caps: CapSplit}
 }
 
+// WidgetInfo returns the grid widget's class metadata.
 func (*Grid) WidgetInfo() Metadata {
 	return Metadata{Name: "grid"}
 }
@@ -36,36 +46,39 @@ func (*Grid) WidgetInfo() Metadata {
 // NaturalW is the width of Natural.
 func NaturalW(n *Node, rd *Renderer) int {
 	w, _ := Natural(n, rd)
+
 	return w
 }
 
 // Natural is bk_natural: the node's measured size, cached on the epoch.
 func Natural(n *Node, rd *Renderer) (w, h int) {
-	if n.NatGen != int(gEpoch.Load()) {
-		w, h = 4*rd.Unit(), rd.Unit()
-		if c, ok := n.Widget.(Measurer); ok {
-			ts := rd.TextScale
-			rd.TextScale = 1
-			if n.FontScale > 0 {
-				rd.TextScale = n.FontScale
-			}
-			w, h = c.Measure(rd)
-			rd.TextScale = ts
-			if n.FontScale > 1 { // taller text needs a taller widget
-				h = max(h, int(float32(h)*n.FontScale+0.5))
-			}
-		}
-		if n.Geom != nil { // Tk width=/height=, Qt fixed size
-			if n.Geom.Reqw > 0 {
-				w = n.Geom.Reqw
-			}
-			if n.Geom.Reqh > 0 {
-				h = n.Geom.Reqh
-			}
-		}
-		n.NatW, n.NatH = w, h
-		n.NatGen = int(gEpoch.Load())
+	if n.NatGen == int(gEpoch.Load()) {
+		return n.NatW, n.NatH
 	}
+	w, h = 4*rd.Unit(), rd.Unit()
+	if c, ok := n.Widget.(Measurer); ok {
+		ts := rd.TextScale
+		rd.TextScale = 1
+		if n.FontScale > 0 {
+			rd.TextScale = n.FontScale
+		}
+		w, h = c.Measure(rd)
+		rd.TextScale = ts
+		if n.FontScale > 1 { // taller text needs a taller widget
+			h = max(h, int(float32(h)*n.FontScale+0.5))
+		}
+	}
+	if n.Geom != nil { // Tk width=/height=, Qt fixed size
+		if n.Geom.Reqw > 0 {
+			w = n.Geom.Reqw
+		}
+		if n.Geom.Reqh > 0 {
+			h = n.Geom.Reqh
+		}
+	}
+	n.NatW, n.NatH = w, h
+	n.NatGen = int(gEpoch.Load())
+
 	return n.NatW, n.NatH
 }
 
@@ -73,16 +86,19 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
-	if !all && n.Flags&NFArrange == 0 && n.X == x && n.Y == y && n.W == w && n.H == h {
+	changed := n.X != x || n.Y != y || n.W != w || n.H != h
+	if !all && n.Flags&NFArrange == 0 && !changed {
 		return // nothing it places from changed
 	}
 	n.Flags &^= NFArrange
-	if n.Flags&NFEvents != 0 && (n.X != x || n.Y != y || n.W != w || n.H != h) {
+
+	if n.Flags&NFEvents != 0 && changed {
 		n.Flags |= NFConfigured // reported after layout (Tk's <Configure>)
 		if ctx != nil {
 			ctx.configurePending = true
 		}
 	}
+
 	n.X, n.Y, n.W, n.H = x, y, w, h
 	if c, ok := n.Widget.(Arranger); ok {
 		c.Arrange(rd)
@@ -96,6 +112,7 @@ func ConfigurePending() bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -132,6 +149,7 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 		}
 	}
 	n.Reach = reach
+
 	return reach
 }
 
@@ -149,6 +167,7 @@ func (ctx *Context) adoptTheme() {
 	}
 }
 
+// Layout updates dirty geometry and tracks damage from moved nodes.
 func (ctx *Context) Layout() {
 	ctx.adoptTheme()
 	rd := ctx.RD
@@ -225,6 +244,7 @@ func StackGap(n *Node, row bool) int {
 	if row {
 		return rd.SpaceX()
 	}
+
 	return rd.SpaceY()
 }
 
@@ -246,6 +266,7 @@ func joinCorners(n *Node, i, count, first, last int) int {
 	if i == count-1 {
 		c |= last
 	}
+
 	return c & n.Corners
 }
 
@@ -265,6 +286,7 @@ func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 		}
 		count++
 	}
+
 	return w + 2*p, h + 2*p
 }
 
@@ -324,6 +346,7 @@ func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 		h = max(h, ch)
 		count++
 	}
+
 	return w + 2*p, h + 2*p
 }
 
@@ -373,6 +396,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 	}
 }
 
+// Measure uses the widest child for each column and the tallest in each row.
 func (w *Grid) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
 	cols := max(1, n.Columns)
@@ -400,6 +424,7 @@ func (w *Grid) Measure(rd *Renderer) (int, int) {
 		h += rowh
 		rows++
 	}
+
 	return cw*cols + gap*(cols-1), h + spaceY()*max(0, rows-1)
 }
 
@@ -431,26 +456,32 @@ func (rd *Renderer) gridArrange(n *Node) {
 	}
 }
 
+// Measure computes the natural size of the vertical stack.
 func (w *Column) Measure(rd *Renderer) (int, int) {
 	return rd.columnMeasure(&w.Base)
 }
 
+// Arrange stacks children within the column padding.
 func (w *Column) Arrange(rd *Renderer) {
 	rd.columnArrange(&w.Base)
 }
 
+// Key handles copy and paste for linked vector components.
 func (w *Column) Key(e *InputEvent) int {
 	return vectorKey(w.BaseWidget(), e)
 }
 
+// Measure computes the natural size of the horizontal stack.
 func (w *Row) Measure(rd *Renderer) (int, int) {
 	return rd.rowMeasure(&w.Base)
 }
 
+// Arrange shares space by weight after reserving fixed widths.
 func (w *Row) Arrange(rd *Renderer) {
 	rd.rowArrange(w.BaseWidget())
 }
 
+// Arrange fills equal-width columns in row-major order.
 func (w *Grid) Arrange(rd *Renderer) {
 	rd.gridArrange(&w.Base)
 }
@@ -476,6 +507,7 @@ func vectorKey(n *Node, e *InputEvent) int {
 		if ctx != nil {
 			ctx.ClipboardSet(b.String())
 		}
+
 		return 1
 	}
 	if KeysymIs(e.Keysym, "v") {
@@ -489,8 +521,10 @@ func vectorKey(n *Node, e *InputEvent) int {
 				k.SetValue(vals[i])
 			}
 		}
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -512,6 +546,7 @@ func parseVector(s string) []float64 {
 		out = append(out, v)
 		i += n
 	}
+
 	return out
 }
 
@@ -526,93 +561,76 @@ func floatPrefix(s string) (float64, int, bool) {
 	switch {
 	case strings.HasPrefix(rest, "infinity"):
 		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+
 		return v, i + len("infinity"), true
 	case strings.HasPrefix(rest, "inf"):
 		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+
 		return v, i + len("inf"), true
 	case strings.HasPrefix(rest, "nan"):
 		v, _ := strconv.ParseFloat(s[:i]+"nan", 64)
+
 		return v, i + len("nan"), true
 	}
-	digits := 0
-	if i+1 < len(s) && s[i] == '0' && (s[i+1] == 'x' || s[i+1] == 'X') {
+	hex := strings.HasPrefix(rest, "0x")
+	markers := "eE"
+	if hex {
 		i += 2
-		hexDigits := 0
-
-		for i < len(s) && isHexDigit(s[i]) {
-			i++
-			hexDigits++
-		}
-		if i < len(s) && s[i] == '.' {
-			i++
-			for i < len(s) && isHexDigit(s[i]) {
-				i++
-				hexDigits++
-			}
-		}
-		if hexDigits == 0 {
-			return 0, 0, false
-		}
-		mantissa := s[:i]
-		exp := ""
-		if i < len(s) && (s[i] == 'p' || s[i] == 'P') {
-			j := i + 1
-			if j < len(s) && (s[j] == '+' || s[j] == '-') {
-				j++
-			}
-
-			d := j
-			for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-				j++
-			}
-			if j > d {
-				i = j
-				exp = s[len(mantissa):i]
-			}
-		}
-		if exp == "" {
-			exp = "p0" // Go needs an exponent; strtod does not
-		}
-		v, err := strconv.ParseFloat(mantissa+exp, 64)
-		if err != nil {
-			return 0, 0, false
-		}
-		return v, i, true
+		markers = "pP"
 	}
-
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		i++
-		digits++
-	}
-	if i < len(s) && s[i] == '.' {
-		i++
-		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-			i++
-			digits++
-		}
-	}
-	if digits == 0 {
+	end, ok := scanMantissa(s, i, hex)
+	if !ok {
 		return 0, 0, false
 	}
-	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
-		j := i + 1
-		if j < len(s) && (s[j] == '+' || s[j] == '-') {
-			j++
-		}
-
-		exp := j
-		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
-			j++
-		}
-		if j > exp {
-			i = j
-		}
+	i = scanExponent(s, end, markers)
+	number := s[:i]
+	if hex && i == end {
+		number += "p0" // Go needs an exponent; strtod does not
 	}
-	v, err := strconv.ParseFloat(s[:i], 64)
+	v, err := strconv.ParseFloat(number, 64)
 	if err != nil {
 		return 0, 0, false
 	}
+
 	return v, i, true
+}
+
+func scanMantissa(s string, i int, hex bool) (int, bool) {
+	dot, digit := false, false
+
+	for ; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '.' && !dot:
+			dot = true
+		case c >= '0' && c <= '9', hex && isHexDigit(c):
+			digit = true
+		default:
+			return i, digit
+		}
+	}
+
+	return i, digit
+}
+
+func scanExponent(s string, i int, markers string) int {
+	if i == len(s) || strings.IndexByte(markers, s[i]) < 0 {
+		return i
+	}
+	j := i + 1
+	if j < len(s) && (s[j] == '+' || s[j] == '-') {
+		j++
+	}
+
+	start := j
+	for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+		j++
+	}
+	if j == start {
+		return i
+	}
+
+	return j
 }
 
 func isHexDigit(c byte) bool {

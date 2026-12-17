@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command icons pairs scene actions and objects with named icons.
 package main
 
 import (

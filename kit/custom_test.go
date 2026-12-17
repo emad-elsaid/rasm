@@ -30,6 +30,7 @@ func (c *customTestClass) NaturalSize() (int, int) {
 
 func (c *customTestClass) Event(_ any, _ *Node, e *CustomEvent) int {
 	c.events = append(c.events, *e)
+
 	return 1
 }
 
@@ -62,6 +63,7 @@ func newCustomRig(t *testing.T, cls customTestClass, data any) (*Context, *Node,
 	n.X, n.Y, n.W, n.H = 0, 0, w, h
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)
+
 	return ctx, n, &cls.customLog, r
 }
 
@@ -73,6 +75,7 @@ func customEvents(log *customLog, typ int) []CustomEvent {
 			out = append(out, e)
 		}
 	}
+
 	return out
 }
 
@@ -277,6 +280,7 @@ func TestCustomFrameTimer(t *testing.T) {
 		CanSchedule_: true,
 		AfterFunc: func(ms int, f func()) Timer {
 			fire = append(fire, f)
+
 			return nil
 		},
 	})

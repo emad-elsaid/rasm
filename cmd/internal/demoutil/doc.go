@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package demoutil: helpers shared by the demo commands. Imports gpu and kit.
+// Package demoutil supports demo windows, raster checks and PNG output.
 package demoutil

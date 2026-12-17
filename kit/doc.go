@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package kit: the UI kernel: Context, node tree, layout primitives, input, render,
-// and host seams. Imports core, gpu, gpu/imbuf, kit/anim, kit/theme
-// and kit/icons; never widgets, hosts or ui.
+// Package kit lays out, draws and dispatches input to a tree of widgets through a Context.
 package kit

@@ -19,6 +19,7 @@ func TestNewPreservesAccessibilityHooks(t *testing.T) {
 		cmd.Env = append(os.Environ(), "BUI_TEST_CUSTOM_A11Y=1")
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", out)
+
 		return
 	}
 	calls := 0
@@ -43,6 +44,7 @@ func TestNewInstallsAccessibilityHooks(t *testing.T) {
 		cmd.Env = append(os.Environ(), "BUI_TEST_DEFAULT_A11Y=1")
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", out)
+
 		return
 	}
 	a := app.New("test")

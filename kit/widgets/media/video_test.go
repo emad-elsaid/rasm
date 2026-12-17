@@ -73,6 +73,7 @@ func playingVideo(t *testing.T) (*Video, *kit.Video) {
 	ctx := kit.NewContext(widget)
 	t.Cleanup(ctx.Free)
 	ctx.Render(gpu.NewRaster(240, 120), 240, 120, true)
+
 	return widget, player
 }
 

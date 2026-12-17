@@ -23,6 +23,7 @@ func listRig(t *testing.T, class string, items []string, w, h int) (*kit.Context
 	ctx := kit.NewContext(n)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()
+
 	return ctx, n
 }
 
@@ -80,6 +81,7 @@ func TestTreeMeasureAndMetrics(t *testing.T) {
 
 func mathNaN() float64 {
 	var zero float64
+
 	return zero / zero
 }
 
@@ -87,12 +89,15 @@ func boolToFloat(v bool) float64 {
 	if v {
 		return 1
 	}
+
 	return 0
 }
 
 func TestListSelectionKeyboardAndWheel(t *testing.T) {
-	ctx, l := listRig(t, "list", []string{"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
-		"Zeta", "Eta", "Theta", "Iota", "Kappa"}, 200, 140)
+	ctx, l := listRig(t, "list", []string{
+		"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
+		"Zeta", "Eta", "Theta", "Iota", "Kappa",
+	}, 200, 140)
 	require.Equal(t, 10, l.Widget.(*List).count())
 
 	var changes []float64
@@ -476,6 +481,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 				}
 			}
 		}
+
 		return n
 	}
 	parentY := rvRowY(tr, 0)
@@ -536,8 +542,7 @@ func TestListViewHeaderClickAndRowIcons(t *testing.T) {
 			clicks = append(clicks, c.Index)
 		}
 	}
-	var xs [17]int
-	rvColumns(2, l.X+rvPad(), l.W-2*rvPad()-rvBarW(l), &xs)
+	xs := rvColumns(2, l.X+rvPad(), l.W-2*rvPad()-rvBarW(l))
 	y := l.Y + rvPad() + kit.Unit()/2
 	ctx.Press(xs[1]+10, y, 0)
 	require.Equal(t, []float64{1}, clicks)
@@ -725,11 +730,10 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func drawRig(w, h int) *gpu.Raster {
+func drawRig(w, h int) {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
-	return r
 }
 
 func TestIconsChangedHookRebuildsTreeColumns(t *testing.T) {

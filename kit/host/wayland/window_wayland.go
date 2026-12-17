@@ -249,6 +249,7 @@ func (h *hostState) setErr(err error) {
 func (h *hostState) err() error {
 	h.errMu.Lock()
 	defer h.errMu.Unlock()
+
 	return h.openErr
 }
 
@@ -269,6 +270,7 @@ func Supported() bool {
 	if g.opened {
 		return g.err() == nil
 	}
+
 	return g.openDisplay()
 }
 
@@ -293,6 +295,7 @@ func (h *hostState) findWindow(s *wl.Surface) *Window {
 			return w
 		}
 	}
+
 	return nil
 }
 
@@ -300,6 +303,7 @@ func (h *hostState) findWindow(s *wl.Surface) *Window {
 func (h *hostState) post(f func()) {
 	if h.syncMode {
 		f()
+
 		return
 	}
 	select {
@@ -351,24 +355,13 @@ func (h *hostState) doRender(win *Window) {
 		win.mu.Lock()
 		win.renderPending = true // retried by the hold timer until a release
 		win.mu.Unlock()
+
 		return // every buffer is with the compositor
 	}
-	if s != nil {
-		win.renderMu.Lock()
-		src, _ := win.vulkan().(dmabufSource)
-		var err error
-		if src != nil {
-			err = src.UseDmabufImage(zi)
-		}
-		win.renderMu.Unlock()
-		if src == nil {
-			return // the presenter was torn down by a close
-		}
-		if err != nil {
-			h.dmaDemote(win, err)
-			return
-		}
+	if s != nil && !h.useDmabuf(win, zi) {
+		return
 	}
+
 	win.renderMu.Lock()
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
@@ -394,11 +387,32 @@ func (h *hostState) doRender(win *Window) {
 	}
 }
 
+func (h *hostState) useDmabuf(win *Window, zi int) bool {
+	win.renderMu.Lock()
+	src, _ := win.vulkan().(dmabufSource)
+	var err error
+	if src != nil {
+		err = src.UseDmabufImage(zi)
+	}
+	win.renderMu.Unlock()
+	if src == nil {
+		return false // the presenter was torn down by a close
+	}
+	if err != nil {
+		h.dmaDemote(win, err)
+
+		return false
+	}
+
+	return true
+}
+
 // renderWindow is render_window.
 func (h *hostState) renderWindow(win *Window) {
 	win.mu.Lock()
 	if !win.open {
 		win.mu.Unlock()
+
 		return
 	}
 	wantFrame := win.wantFrame && win.cb.OnFrame != nil
@@ -415,6 +429,7 @@ func (h *hostState) renderWindow(win *Window) {
 	win.mu.Lock()
 	if !win.open { // the frame callback can close the window
 		win.mu.Unlock()
+
 		return
 	}
 	win.mu.Unlock()
@@ -433,9 +448,928 @@ func (h *hostState) renderWindow(win *Window) {
 	}
 	win.mu.Lock()
 	if win.renderPending && win.frameCB == nil {
-		win.holdUntil = time.Now().Add(time.Duration(refreshMs()) * time.Millisecond) // nothing was presented: do not spin
+		win.holdUntil = time.Now().
+			Add(time.Duration(refreshMs()) * time.Millisecond)
+		// nothing was presented: do not spin
 	}
 	win.mu.Unlock()
+}
+
+// NewWindow is bk_wl_window_new.
+func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
+	if os.Getenv("WAYLAND_DISPLAY") == "" {
+		return nil, errors.New("wayland: WAYLAND_DISPLAY is not set")
+	}
+	win, err := g.createWindow(title, ctx, width, height)
+	if err != nil {
+		return nil, err
+	}
+	h := &g
+	h.waitConfigure(win)
+	win.mu.Lock()
+	configured := win.configured
+	win.mu.Unlock()
+	if !configured {
+		err := h.openErr
+		if err == nil {
+			err = errors.New("wayland: the surface was not configured")
+		}
+		h.closeWindow(win)
+		h.initMu.Lock()
+		for i, v := range h.windows {
+			if v == win {
+				h.windows = append(h.windows[:i], h.windows[i+1:]...)
+				break
+			}
+		}
+		h.initMu.Unlock()
+		ctx.SetHost(win.prev)
+
+		return nil, err
+	}
+	h.startReader()
+
+	return win, nil
+}
+
+// -- host callbacks --
+
+// Request wakes the host to render an open window.
+func (w *Window) Request() {
+	w.mu.Lock()
+	if w.open {
+		w.renderPending = true
+	}
+	w.mu.Unlock()
+	w.host.signal()
+}
+
+// Warp is host_warp: Wayland has no pointer warping for ordinary clients.
+func (w *Window) Warp(int, int) {}
+
+// ClipGet reads text from the Wayland clipboard.
+func (w *Window) ClipGet() (string, bool) {
+	return w.host.clipboardGet()
+}
+
+// ClipSet offers text on the Wayland clipboard.
+func (w *Window) ClipSet(text string) {
+	w.host.clipboardSet(text)
+}
+
+// Data returns the window itself.
+func (w *Window) Data() any {
+	return w
+}
+
+// CanSchedule reports that the host loop supports timers.
+func (w *Window) CanSchedule() bool {
+	return true
+}
+
+// -- xdg-shell --
+
+// closeWindow is close_window.
+func (h *hostState) closeWindow(win *Window) {
+	win.mu.Lock()
+	if !win.open {
+		win.mu.Unlock()
+
+		return
+	}
+	win.open = false
+	win.mu.Unlock()
+	win.teardownVulkan()
+	if h.drag != nil && h.drag.win == win {
+		h.finishDragOffer(h.drag.offer)
+		h.drag = nil
+	}
+	if src, dw := h.dragOrigin(); src != nil && dw == win {
+		h.clearDragSource(src)
+		if src.Context() != nil {
+			_ = src.Destroy()
+		}
+	}
+	if h.pointerWin == win {
+		h.pointerWin = nil
+	}
+	if h.keyboardWin == win {
+		h.keyboardWin = nil
+		h.repeatKey = 0
+	}
+	if h.textInput != nil {
+		h.textInput.close(win)
+	}
+	h.contactsCancel(win)
+	win.roleDestroy()
+	win.surfaceExtensionsDestroy()
+	win.mu.Lock()
+	surface := win.surface
+	win.surface = nil
+	win.mu.Unlock()
+	if surface != nil {
+		_ = surface.Destroy()
+	}
+	win.bufs[0].destroy()
+	win.bufs[1].destroy()
+	h.initMu.Lock()
+	h.openCount--
+	h.initMu.Unlock()
+	h.signal()
+}
+
+func (h *hostState) closeRequested(win *Window) {
+	win.mu.Lock()
+	cb := win.cb
+	win.mu.Unlock()
+	if cb.OnClose == nil || cb.OnClose(cb.Data, win) {
+		h.closeWindow(win)
+	}
+}
+
+// surfaceCreate is surface_create.
+func (h *hostState) surfaceCreate(win *Window) bool {
+	surface, err := h.compositor.CreateSurface()
+	if err != nil {
+		return false
+	}
+	win.mu.Lock()
+	win.surface = surface
+	win.mu.Unlock()
+	surface.SetEnterHandler(func(e wl.SurfaceEnterEvent) {
+		h.post(func() { h.surfaceEnter(win, e.Output) })
+	})
+	surface.SetLeaveHandler(func(wl.SurfaceLeaveEvent) {})
+	if h.viewporter != nil {
+		if vp, err := h.viewporter.GetViewport(surface); err == nil {
+			win.mu.Lock()
+			win.viewport = vp
+			win.mu.Unlock()
+		}
+	}
+	if h.fractionalManager != nil && win.viewport != nil {
+		if fs, err := h.fractionalManager.GetFractionalScale(surface); err == nil {
+			win.mu.Lock()
+			win.frac = fs
+			win.mu.Unlock()
+			fs.SetPreferredScaleHandler(func(e fractionalscale.FractionalScalePreferredScaleEvent) {
+				h.post(func() {
+					win.applyFractional(float32(e.Scale) / 120)
+				})
+			})
+		}
+	}
+
+	return true
+}
+
+func (h *hostState) surfaceEnter(win *Window, o *wl.Output) {
+	win.mu.Lock()
+	fracUsed, open := win.fracUsed, win.open
+	win.mu.Unlock()
+	if !open {
+		return
+	}
+	if fracUsed {
+		return // the fractional scale says it
+	}
+
+	for i := range h.noutputs {
+		if h.outputs[i].output == o {
+			win.mu.Lock()
+			bscale := win.bscale
+			win.mu.Unlock()
+			if h.outputs[i].scale != bscale {
+				win.applyScale(h.outputs[i].scale)
+			}
+		}
+	}
+}
+
+func (h *hostState) roleCreate(win *Window) {
+	appID := os.Getenv("BUI_APP_ID")
+	if appID == "" {
+		appID = "bui"
+	}
+	win.mu.Lock()
+	surface, title := win.surface, win.title
+	win.mu.Unlock()
+	if surface == nil {
+		return
+	}
+	win.mu.Lock()
+	layer, layerOn, keyboard := win.layer, win.layerOn, win.keyboard
+	win.mu.Unlock()
+	if layerOn && layer >= 0 && h.layerShell != nil {
+		ls, err := h.layerShell.getLayerSurface(win, surface, uint32(layer), appID)
+		if err == nil {
+			win.mu.Lock()
+			win.layerSurf = ls
+			win.mu.Unlock()
+			_ = ls.setKeyboardInteractivity(uint32(keyboard))
+			win.layerPlace()
+
+			return
+		}
+		debugLog("layer surface: %v", err)
+	}
+	xs, err := h.wmBase.GetXdgSurface(surface)
+	if err != nil {
+		return
+	}
+	win.mu.Lock()
+	win.xdgSurface = xs
+	win.mu.Unlock()
+	xs.SetConfigureHandler(func(e xdg.SurfaceConfigureEvent) {
+		h.post(func() {
+			win.configureSurface(xs, e.Serial)
+		})
+	})
+	h.createToplevel(win, xs, appID, title)
+}
+
+func (h *hostState) createToplevel(win *Window, xs *xdg.Surface, appID, title string) {
+	tl, err := xs.GetToplevel()
+	if err != nil {
+		return
+	}
+	win.mu.Lock()
+	win.toplevel = tl
+	win.mu.Unlock()
+	tl.SetConfigureHandler(func(e xdg.ToplevelConfigureEvent) {
+		h.post(func() { h.toplevelConfigure(win, e) })
+	})
+	tl.SetCloseHandler(func(xdg.ToplevelCloseEvent) {
+		h.post(func() { h.closeRequested(win) })
+	})
+	_ = writeString(tl, 3, appID, -1) // set_app_id
+	_ = writeString(tl, 2, title, -1) // set_title
+	if h.decorationManager != nil {   // title bar and borders from the compositor
+		if dec, err := h.decorationManager.GetToplevelDecoration(tl); err == nil {
+			win.mu.Lock()
+			win.decoration = dec
+			win.mu.Unlock()
+			win.setFrame()
+		}
+	}
+}
+
+func (h *hostState) toplevelConfigure(win *Window, e xdg.ToplevelConfigureEvent) {
+	win.mu.Lock()
+	win.maximized = false
+	win.mu.Unlock()
+
+	for i := 0; i+4 <= len(e.States); i += 4 {
+		state := xdg.ToplevelState(binary.LittleEndian.Uint32(e.States[i:]))
+		if state == xdg.ToplevelStateMaximized {
+			win.mu.Lock()
+			win.maximized = true
+			win.mu.Unlock()
+		}
+	}
+	win.configureSize(e.Width, e.Height)
+}
+
+// setHidden is set_hidden: unmap or map again with a new role.
+func (h *hostState) setHidden(win *Window, hidden bool) {
+	win.mu.Lock()
+	if win.hidden == hidden {
+		win.mu.Unlock()
+
+		return
+	}
+	win.hidden = hidden
+	surface := win.surface
+	win.mu.Unlock()
+	if hidden {
+		if surface != nil {
+			_ = surface.Attach(nil, 0, 0)
+			_ = surface.Commit()
+		}
+		win.roleDestroy()
+
+		return
+	}
+	h.roleCreate(win)
+	if surface == nil {
+		return
+	}
+	_ = surface.Commit()
+	h.waitConfigure(win)
+	win.mu.Lock()
+	win.full = true
+	win.mu.Unlock()
+}
+
+// waitConfigure dispatches until the role's first configure, as GHOST does.
+func (h *hostState) waitConfigure(win *Window) {
+	if !h.readerStarted {
+		deadline := time.Now().Add(configureTimeout)
+
+		for {
+			win.mu.Lock()
+			configured := win.configured
+			win.mu.Unlock()
+			if configured {
+				return
+			}
+			if err := h.dispatchOneBefore(deadline); err != nil {
+				h.setErr(fmt.Errorf("wayland: %w", err))
+
+				return
+			}
+		}
+	}
+	deadline := time.NewTimer(configureTimeout)
+	defer deadline.Stop()
+
+	for {
+		win.mu.Lock()
+		configured := win.configured
+		win.mu.Unlock()
+		if configured {
+			return
+		}
+		select {
+		case f := <-h.queue:
+			f()
+		case <-h.readerDone:
+			return
+		case <-deadline.C:
+			return
+		}
+	}
+}
+
+// -- windows --
+
+func (h *hostState) ensureDisplay() error {
+	if h.opened {
+		return h.err()
+	}
+	if h.openDisplay() {
+		return nil
+	}
+	if err := h.err(); err != nil {
+		return err
+	}
+
+	return errors.New("wayland: cannot open the display")
+}
+
+func (h *hostState) createWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
+	h.initMu.Lock()
+	defer h.initMu.Unlock()
+	if err := h.ensureDisplay(); err != nil {
+		return nil, err
+	}
+
+	api, apiErr := requestedRenderer()
+	win := &Window{
+		host:      h,
+		ctx:       ctx,
+		prev:      ctx.Host,
+		raster:    gpu.NewRaster(1, 1),
+		title:     title,
+		nextTimer: 1,
+		open:      true,
+		gpu:       api != selection.Software && apiErr == nil,
+		gpuAPI:    api,
+		gpuErr:    apiErr,
+		layer:     -1,
+	}
+	if !h.surfaceCreate(win) {
+		return nil, errors.New("wayland: cannot create the surface")
+	}
+	h.roleCreate(win)
+
+	win.mu.Lock()
+	win.designW, win.designH = width, height
+	win.lw, win.lh = width, height
+	win.w, win.h = width, height
+	win.mu.Unlock()
+	win.applyScale(1)
+
+	h.windows = append(h.windows, win)
+	h.openCount++
+	ctx.SetHost(win)
+	if win.surface != nil {
+		_ = win.surface.Commit() // the first commit asks for the configure
+	}
+
+	return win, nil
+}
+
+func (h *hostState) startReader() {
+	h.initMu.Lock()
+	if h.readerStarted {
+		h.initMu.Unlock()
+
+		return
+	}
+	h.readerStarted = true
+	h.syncMode = false
+	h.readerDone = make(chan struct{})
+	done := h.readerDone
+	h.initMu.Unlock()
+	go h.readLoop(done)
+}
+
+// readLoop reads messages; only the loop touches the client context.
+func (h *hostState) readLoop(done chan struct{}) {
+	ctx := h.display.Context()
+	for {
+		sender, opcode, fd, data, err := ctx.ReadMsg()
+		if err != nil {
+			h.setErr(fmt.Errorf("wayland: %w", err))
+			close(done)
+			h.signal()
+
+			return
+		}
+		h.post(func() { h.dispatchMsg(sender, opcode, fd, data) })
+	}
+}
+
+// configureTimeout bounds the wait for a role's first configure.
+var configureTimeout = 5 * time.Second
+
+var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
+
+// dispatchOneBefore is dispatchOne with a deadline; a timeout closes the
+// connection so the pending read returns instead of leaking.
+func (h *hostState) dispatchOneBefore(deadline time.Time) error {
+	type msg struct {
+		sender, opcode uint32
+		fd             int
+		data           []byte
+		err            error
+	}
+	ctx := h.display.Context()
+	ch := make(chan msg, 1)
+	go func() {
+		var m msg
+		m.sender, m.opcode, m.fd, m.data, m.err = ctx.ReadMsg()
+		ch <- m
+	}()
+	t := time.NewTimer(time.Until(deadline))
+	defer t.Stop()
+	select {
+	case m := <-ch:
+		if m.err != nil {
+			return m.err
+		}
+		h.dispatchMsg(m.sender, m.opcode, m.fd, m.data)
+
+		return nil
+	case <-t.C:
+		_ = ctx.Close()
+		<-ch
+
+		return errConfigureTimeout
+	}
+}
+
+// dispatchOne reads and dispatches one message (setup, before the reader).
+func (h *hostState) dispatchOne() error {
+	ctx := h.display.Context()
+	sender, opcode, fd, data, err := ctx.ReadMsg()
+	if err != nil {
+		return err
+	}
+	h.dispatchMsg(sender, opcode, fd, data)
+
+	return nil
+}
+
+// dispatchMsg routes one message; server-created data offers route by id.
+func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
+	ctx := h.display.Context()
+	p := ctx.GetProxy(sender)
+	if p != nil {
+		if d, ok := p.(wl.Dispatcher); ok {
+			if fd >= 0 && !ownsFD(p) {
+				h.setPendingFD(fd)
+			}
+			safeDispatch(d, opcode, fd, data)
+
+			return
+		}
+	}
+	if b := h.srvBufs[sender]; b != nil {
+		safeDispatch(b, opcode, fd, data)
+
+		return
+	}
+	if offer := h.offers[sender]; offer != nil {
+		safeDispatch(offer, opcode, fd, data)
+
+		return
+	}
+	debugLog("event %d for unknown object %d", opcode, sender)
+	if fd >= 0 {
+		_ = unix.Close(fd)
+	}
+}
+
+// ownsFD is true for proxies whose handler consumes the fd of its own message.
+func ownsFD(p wl.Proxy) bool {
+	switch p.(type) {
+	case *wl.DataSource, *primary.PrimarySelectionSource:
+		return true
+	}
+
+	return false
+}
+
+// setPendingFD remembers fd for the keymap, closing one it replaces.
+func (h *hostState) setPendingFD(fd int) {
+	if h.pendingFD >= 0 && h.pendingFD != fd {
+		_ = unix.Close(h.pendingFD)
+	}
+	h.pendingFD = fd
+}
+
+// safeDispatch drops a malformed message instead of panicking on a short payload.
+func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
+	defer func() {
+		if r := recover(); r != nil {
+			debugLog("dropped malformed message %d: %v", opcode, r)
+			if fd >= 0 {
+				_ = unix.Close(fd)
+			}
+		}
+	}()
+	d.Dispatch(opcode, fd, data)
+}
+
+// SetCallbacks is bk_wl_window_set_callbacks.
+func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
+	w.mu.Lock()
+	w.cb = cb
+	w.mu.Unlock()
+}
+
+// Show is bk_wl_window_show.
+func (w *Window) Show() {
+	w.mu.Lock()
+	open := w.open
+	w.mu.Unlock()
+	if !open {
+		return
+	}
+	w.host.setHidden(w, false)
+	w.mu.Lock()
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+}
+
+// Close is bk_wl_window_close.
+func (w *Window) Close() {
+	w.host.closeWindow(w)
+}
+
+// Free is bk_wl_window_free.
+func (w *Window) Free() {
+	if w == nil {
+		return
+	}
+	w.Close()
+	h := w.host
+	if w.ctx != nil {
+		w.ctx.SetHost(w.prev)
+	}
+	h.initMu.Lock()
+	for i, win := range h.windows {
+		if win == w {
+			h.windows = append(h.windows[:i], h.windows[i+1:]...)
+			break
+		}
+	}
+	h.initMu.Unlock()
+}
+
+// IsOpen is bk_wl_window_is_open.
+func (w *Window) IsOpen() bool {
+	if w == nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.open
+}
+
+// SetTitle is bk_wl_window_set_title.
+func (w *Window) SetTitle(title string) {
+	w.mu.Lock()
+	open, tl := w.open, w.toplevel
+	w.title = title
+	w.mu.Unlock()
+	if open && tl != nil {
+		_ = writeString(tl, 2, title, -1) // set_title
+	}
+}
+
+// SetSize is bk_wl_window_set_size.
+func (w *Window) SetSize(width, height int) {
+	w.mu.Lock()
+	if !w.open {
+		w.mu.Unlock()
+
+		return
+	}
+	rscale := w.rscale
+	if rscale <= 0 {
+		rscale = 1
+	}
+	w.lw = max(1, int(float32(width)*w.uiScale/rscale))
+	w.lh = max(1, int(float32(height)*w.uiScale/rscale))
+	w.w = max(1, int(math.Round(float64(w.lw)*float64(rscale))))
+	w.h = max(1, int(math.Round(float64(w.lh)*float64(rscale))))
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+
+	w.applyViewport()
+	w.mu.Lock()
+	hasLayer, surface := w.layerSurf != nil, w.surface
+	w.mu.Unlock()
+	if hasLayer {
+		w.layerPlace()
+		if surface != nil {
+			_ = surface.Commit()
+		}
+	}
+	w.host.signal()
+}
+
+// GetSize is bk_wl_window_get_size, in physical pixels.
+func (w *Window) GetSize() (int, int) {
+	if w == nil {
+		return 0, 0
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.open {
+		return 0, 0
+	}
+
+	return w.w, w.h
+}
+
+// Raster is bk_wl_window_raster.
+func (w *Window) Raster() *gpu.Raster {
+	return w.raster
+}
+
+// Renderer is the window context's frame state.
+func (w *Window) Renderer() *kit.Renderer {
+	return w.ctx.RD
+}
+
+// SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
+// by default), false returns to software.
+func (w *Window) SetGPU(on bool) {
+	w.mu.Lock()
+	if on {
+		var err error
+		if !w.gpuForced {
+			w.gpuAPI, err = requestedRenderer()
+		}
+		w.gpuErr = err
+		w.gpu = err == nil && w.gpuAPI != selection.Software
+	} else {
+		w.gpuAPI, w.gpuForced = selection.Software, false
+		w.gpu = false
+	}
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+}
+
+// SetRenderer forces one renderer for this window; an unavailable explicit
+// renderer returns an error instead of silently using another.
+func (w *Window) SetRenderer(name string) error {
+	mode, err := selection.NormalizeRenderer(name)
+	if err != nil {
+		return err
+	}
+	if _, _, err := selection.PlanRenderers(mode, selection.Wayland, RendererCandidates()); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	w.gpuAPI = mode
+	w.gpuForced = mode != selection.Auto
+	w.gpu = mode != selection.Software
+	w.gpuErr = nil
+
+	w.full = true
+	w.renderPending = true
+	w.mu.Unlock()
+
+	w.host.signal()
+
+	return nil
+}
+
+// RendererName is the attached renderer, or software.
+func (w *Window) RendererName() string {
+	if w.vulkan() != nil {
+		return selection.Vulkan
+	}
+
+	return selection.Software
+}
+
+// GPU reports whether a readback presenter is attached.
+func (w *Window) GPU() bool {
+	return w.vulkan() != nil
+}
+
+// Frames is bk_wl_window_frames.
+func (w *Window) Frames() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.frames
+}
+
+// Handle is bk_wl_window_handle: the wl_surface's id.
+func (w *Window) Handle() uint32 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.surface == nil {
+		return 0
+	}
+
+	return w.surface.ID()
+}
+
+// RenderNow is bk_wl_window_render_now.
+func (w *Window) RenderNow() {
+	w.mu.Lock()
+	open, configured := w.open, w.configured
+	if open && configured {
+		w.full = true
+	}
+	w.mu.Unlock()
+	if open && configured {
+		w.host.renderWindow(w) // C renders inline, loop or not
+	}
+}
+
+// RequestFrame is bk_wl_window_request_frame.
+func (w *Window) RequestFrame(vsync bool) {
+	w.mu.Lock()
+	w.wantFrame = true
+	w.frameVsync = vsync
+	w.renderPending = true
+	w.mu.Unlock()
+	w.host.signal()
+}
+
+// SetProgress is bk_window_set_progress: no taskbar progress here.
+func (w *Window) SetProgress(int, float32) bool {
+	return false
+}
+
+// -- the loop --
+
+// drainWake is drain_wake: run the queued protocol callbacks.
+func (h *hostState) processQueue() {
+	for {
+		select {
+		case f := <-h.queue:
+			f()
+		default:
+			return
+		}
+	}
+}
+
+// turn is turn: events, timers, renders.
+func (h *hostState) turn() {
+	h.turnMu.Lock()
+	defer h.turnMu.Unlock()
+	h.processQueue()
+	h.runRepeat()
+	h.runDueTimers()
+	now := time.Now()
+	h.initMu.Lock()
+	windows := append([]*Window(nil), h.windows...)
+	h.initMu.Unlock()
+
+	for _, win := range windows {
+		win.mu.Lock()
+		ready := win.open && win.configured && win.renderPending && win.frameCB == nil &&
+			!win.holdUntil.After(now)
+		win.mu.Unlock()
+		if ready {
+			h.renderWindow(win)
+		}
+	}
+}
+
+// Run is bk_wl_window_run: the process-wide loop until no window is open.
+func (w *Window) Run() {
+	h := w.host
+	h.loopMu.Lock()
+	if h.running {
+		done := h.runningDone
+		h.loopMu.Unlock()
+		<-done
+
+		return
+	}
+	h.running = true
+	h.quit = false
+	h.runningDone = make(chan struct{})
+	h.loopMu.Unlock()
+	defer func() {
+		h.loopMu.Lock()
+		h.running = false
+		close(h.runningDone)
+		h.loopMu.Unlock()
+	}()
+
+	for {
+		h.initMu.Lock()
+		open := h.openCount
+		h.initMu.Unlock()
+		h.loopMu.Lock()
+		keepAlive, quit := h.keepAlive, h.quit
+		h.loopMu.Unlock()
+		if open == 0 && !keepAlive {
+			return
+		}
+		if quit {
+			return
+		}
+		h.waitForTurn()
+		h.turn()
+		h.loopMu.Lock()
+		stop := h.stop
+		h.loopMu.Unlock()
+		if stop != nil && stop() {
+			return
+		}
+	}
+}
+
+func (h *hostState) waitForTurn() {
+	if wait := h.nextWait(); wait < 0 {
+		<-h.wake
+	} else if wait > 0 {
+		timer := time.NewTimer(time.Duration(wait * float64(time.Millisecond)))
+		select {
+		case <-h.wake:
+		case <-timer.C:
+		}
+		timer.Stop()
+	}
+}
+
+// RunFor runs the loop for at most d (d <= 0: until the window closes).
+func (w *Window) RunFor(d time.Duration) {
+	if d <= 0 {
+		w.Run()
+
+		return
+	}
+	timer := time.AfterFunc(d, w.Quit)
+	defer timer.Stop()
+	w.Run()
+}
+
+// Pump is bk_wl_window_pump: a non-blocking turn and the open windows.
+func (w *Window) Pump() int {
+	h := &g
+	if h.display == nil {
+		return 0
+	}
+	h.turn()
+	h.initMu.Lock()
+	defer h.initMu.Unlock()
+
+	return h.openCount
+}
+
+// Running reports whether a loop is active.
+func (w *Window) Running() bool {
+	return w.isRunning()
+}
+
+// Quit is bk_wl_window_quit: every running loop stops.
+func (w *Window) Quit() {
+	h := w.host
+	h.loopMu.Lock()
+	h.quit = true
+	h.loopMu.Unlock()
+	h.signal()
 }
 
 // applyScale is apply_scale for the output's integer buffer scale.
@@ -522,38 +1456,6 @@ func (w *Window) applyViewport() {
 	}
 }
 
-// -- host callbacks --
-
-func (w *Window) Request() {
-	w.mu.Lock()
-	if w.open {
-		w.renderPending = true
-	}
-	w.mu.Unlock()
-	w.host.signal()
-}
-
-// Warp is host_warp: Wayland has no pointer warping for ordinary clients.
-func (w *Window) Warp(int, int) {}
-
-func (w *Window) ClipGet() (string, bool) {
-	return w.host.clipboardGet()
-}
-
-func (w *Window) ClipSet(text string) {
-	w.host.clipboardSet(text)
-}
-
-func (w *Window) Data() any {
-	return w
-}
-
-func (w *Window) CanSchedule() bool {
-	return true
-}
-
-// -- xdg-shell --
-
 // roleDestroy is role_destroy.
 func (w *Window) roleDestroy() {
 	if w.frameCB != nil {
@@ -597,121 +1499,6 @@ func (w *Window) surfaceExtensionsDestroy() {
 	}
 }
 
-// closeWindow is close_window.
-func (h *hostState) closeWindow(win *Window) {
-	win.mu.Lock()
-	if !win.open {
-		win.mu.Unlock()
-		return
-	}
-	win.open = false
-	win.mu.Unlock()
-	win.teardownVulkan()
-	if h.drag != nil && h.drag.win == win {
-		h.finishDragOffer(h.drag.offer)
-		h.drag = nil
-	}
-	if src, dw := h.dragOrigin(); src != nil && dw == win {
-		h.clearDragSource(src)
-		if src.Context() != nil {
-			_ = src.Destroy()
-		}
-	}
-	if h.pointerWin == win {
-		h.pointerWin = nil
-	}
-	if h.keyboardWin == win {
-		h.keyboardWin = nil
-		h.repeatKey = 0
-	}
-	if h.textInput != nil {
-		h.textInput.close(win)
-	}
-	h.contactsCancel(win)
-	win.roleDestroy()
-	win.surfaceExtensionsDestroy()
-	win.mu.Lock()
-	surface := win.surface
-	win.surface = nil
-	win.mu.Unlock()
-	if surface != nil {
-		_ = surface.Destroy()
-	}
-	win.bufs[0].destroy()
-	win.bufs[1].destroy()
-	h.initMu.Lock()
-	h.openCount--
-	h.initMu.Unlock()
-	h.signal()
-}
-
-func (h *hostState) closeRequested(win *Window) {
-	win.mu.Lock()
-	cb := win.cb
-	win.mu.Unlock()
-	if cb.OnClose == nil || cb.OnClose(cb.Data, win) {
-		h.closeWindow(win)
-	}
-}
-
-// surfaceCreate is surface_create.
-func (h *hostState) surfaceCreate(win *Window) bool {
-	surface, err := h.compositor.CreateSurface()
-	if err != nil {
-		return false
-	}
-	win.mu.Lock()
-	win.surface = surface
-	win.mu.Unlock()
-	surface.SetEnterHandler(func(e wl.SurfaceEnterEvent) {
-		h.post(func() { h.surfaceEnter(win, e.Output) })
-	})
-	surface.SetLeaveHandler(func(wl.SurfaceLeaveEvent) {})
-	if h.viewporter != nil {
-		if vp, err := h.viewporter.GetViewport(surface); err == nil {
-			win.mu.Lock()
-			win.viewport = vp
-			win.mu.Unlock()
-		}
-	}
-	if h.fractionalManager != nil && win.viewport != nil {
-		if fs, err := h.fractionalManager.GetFractionalScale(surface); err == nil {
-			win.mu.Lock()
-			win.frac = fs
-			win.mu.Unlock()
-			fs.SetPreferredScaleHandler(func(e fractionalscale.FractionalScalePreferredScaleEvent) {
-				h.post(func() {
-					win.applyFractional(float32(e.Scale) / 120)
-				})
-			})
-		}
-	}
-	return true
-}
-
-func (h *hostState) surfaceEnter(win *Window, o *wl.Output) {
-	win.mu.Lock()
-	fracUsed, open := win.fracUsed, win.open
-	win.mu.Unlock()
-	if !open {
-		return
-	}
-	if fracUsed {
-		return // the fractional scale says it
-	}
-
-	for i := 0; i < h.noutputs; i++ {
-		if h.outputs[i].output == o {
-			win.mu.Lock()
-			bscale := win.bscale
-			win.mu.Unlock()
-			if h.outputs[i].scale != bscale {
-				win.applyScale(h.outputs[i].scale)
-			}
-		}
-	}
-}
-
 // configureSize is configure_size: a configure's size in logical units.
 func (w *Window) configureSize(cw, ch int32) {
 	if cw > 0 && ch > 0 {
@@ -732,93 +1519,18 @@ func (w *Window) configureSize(cw, ch int32) {
 	}
 }
 
-func (h *hostState) roleCreate(win *Window) {
-	appID := os.Getenv("BUI_APP_ID")
-	if appID == "" {
-		appID = "bui"
-	}
+func (win *Window) configureSurface(xs *xdg.Surface, serial uint32) {
 	win.mu.Lock()
-	surface, title := win.surface, win.title
+	current := win.open && win.xdgSurface == xs
 	win.mu.Unlock()
-	if surface == nil {
-		return
+	if !current {
+		return // the role went before the configure arrived
 	}
+	_ = xs.AckConfigure(serial)
 	win.mu.Lock()
-	layer, layerOn, keyboard := win.layer, win.layerOn, win.keyboard
+	win.configured = true
+	win.renderPending = true
 	win.mu.Unlock()
-	if layerOn && layer >= 0 && h.layerShell != nil {
-		ls, err := h.layerShell.getLayerSurface(win, surface, uint32(layer), appID)
-		if err == nil {
-			win.mu.Lock()
-			win.layerSurf = ls
-			win.mu.Unlock()
-			_ = ls.setKeyboardInteractivity(uint32(keyboard))
-			win.layerPlace()
-			return
-		}
-		debugLog("layer surface: %v", err)
-	}
-	xs, err := h.wmBase.GetXdgSurface(surface)
-	if err != nil {
-		return
-	}
-	win.mu.Lock()
-	win.xdgSurface = xs
-	win.mu.Unlock()
-	xs.SetConfigureHandler(func(e xdg.SurfaceConfigureEvent) {
-		h.post(func() {
-			win.mu.Lock()
-			current := win.open && win.xdgSurface == xs
-			win.mu.Unlock()
-			if !current {
-				return // the role went before the configure arrived
-			}
-			_ = xs.AckConfigure(e.Serial)
-			win.mu.Lock()
-			win.configured = true
-			win.renderPending = true
-			win.mu.Unlock()
-		})
-	})
-	tl, err := xs.GetToplevel()
-	if err != nil {
-		return
-	}
-	win.mu.Lock()
-	win.toplevel = tl
-	win.mu.Unlock()
-	tl.SetConfigureHandler(func(e xdg.ToplevelConfigureEvent) {
-		h.post(func() { h.toplevelConfigure(win, e) })
-	})
-	tl.SetCloseHandler(func(xdg.ToplevelCloseEvent) {
-		h.post(func() { h.closeRequested(win) })
-	})
-	_ = writeString(tl, 3, appID, -1) // set_app_id
-	_ = writeString(tl, 2, title, -1) // set_title
-	if h.decorationManager != nil {   // title bar and borders from the compositor
-		if dec, err := h.decorationManager.GetToplevelDecoration(tl); err == nil {
-			win.mu.Lock()
-			win.decoration = dec
-			win.mu.Unlock()
-			win.setFrame()
-		}
-	}
-}
-
-func (h *hostState) toplevelConfigure(win *Window, e xdg.ToplevelConfigureEvent) {
-	win.mu.Lock()
-	win.maximized = false
-	win.mu.Unlock()
-
-	for i := 0; i+4 <= len(e.States); i += 4 {
-		state := xdg.ToplevelState(binary.LittleEndian.Uint32(e.States[i:]))
-		if state == xdg.ToplevelStateMaximized {
-			win.mu.Lock()
-			win.maximized = true
-			win.mu.Unlock()
-		}
-	}
-	win.configureSize(e.Width, e.Height)
 }
 
 // setFrame is set_frame: server-side decorations, client-side for "override".
@@ -837,649 +1549,12 @@ func (w *Window) setFrame() {
 	_ = dec.SetMode(uint32(mode))
 }
 
-// setHidden is set_hidden: unmap or map again with a new role.
-func (h *hostState) setHidden(win *Window, hidden bool) {
-	win.mu.Lock()
-	if win.hidden == hidden {
-		win.mu.Unlock()
-		return
-	}
-	win.hidden = hidden
-	surface := win.surface
-	win.mu.Unlock()
-	if hidden {
-		if surface != nil {
-			_ = surface.Attach(nil, 0, 0)
-			_ = surface.Commit()
-		}
-		win.roleDestroy()
-		return
-	}
-	h.roleCreate(win)
-	if surface == nil {
-		return
-	}
-	_ = surface.Commit()
-	h.waitConfigure(win)
-	win.mu.Lock()
-	win.full = true
-	win.mu.Unlock()
-}
-
-// waitConfigure dispatches until the role's first configure, as GHOST does.
-func (h *hostState) waitConfigure(win *Window) {
-	if !h.readerStarted {
-		deadline := time.Now().Add(configureTimeout)
-
-		for {
-			win.mu.Lock()
-			configured := win.configured
-			win.mu.Unlock()
-			if configured {
-				return
-			}
-			if err := h.dispatchOneBefore(deadline); err != nil {
-				h.setErr(fmt.Errorf("wayland: %w", err))
-				return
-			}
-		}
-	}
-	deadline := time.NewTimer(configureTimeout)
-	defer deadline.Stop()
-
-	for {
-		win.mu.Lock()
-		configured := win.configured
-		win.mu.Unlock()
-		if configured {
-			return
-		}
-		select {
-		case f := <-h.queue:
-			f()
-		case <-h.readerDone:
-			return
-		case <-deadline.C:
-			return
-		}
-	}
-}
-
-// -- windows --
-
-// NewWindow is bk_wl_window_new.
-func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
-	if os.Getenv("WAYLAND_DISPLAY") == "" {
-		return nil, errors.New("wayland: WAYLAND_DISPLAY is not set")
-	}
-	g.initMu.Lock()
-	if !g.opened {
-		if !g.openDisplay() {
-			err := g.err()
-			g.initMu.Unlock()
-			if err == nil {
-				err = errors.New("wayland: cannot open the display")
-			}
-			return nil, err
-		}
-	} else if err := g.err(); err != nil {
-		g.initMu.Unlock()
-		return nil, err
-	}
-	h := &g
-	api, apiErr := requestedRenderer()
-	win := &Window{
-		host:      h,
-		ctx:       ctx,
-		prev:      ctx.Host,
-		raster:    gpu.NewRaster(1, 1),
-		title:     title,
-		nextTimer: 1,
-		open:      true,
-		gpu:       api != selection.Software && apiErr == nil,
-		gpuAPI:    api,
-		gpuErr:    apiErr,
-		layer:     -1,
-	}
-	if !h.surfaceCreate(win) {
-		g.initMu.Unlock()
-		return nil, errors.New("wayland: cannot create the surface")
-	}
-	h.roleCreate(win)
-	win.mu.Lock()
-	win.designW, win.designH = width, height
-	win.lw, win.lh = width, height
-	win.w, win.h = width, height
-	win.mu.Unlock()
-	win.applyScale(1)
-	h.windows = append(h.windows, win)
-	h.openCount++
-	ctx.SetHost(win)
-	if win.surface != nil {
-		_ = win.surface.Commit() // the first commit asks for the configure
-	}
-	g.initMu.Unlock()
-	h.waitConfigure(win)
-	win.mu.Lock()
-	configured := win.configured
-	win.mu.Unlock()
-	if !configured {
-		err := h.openErr
-		if err == nil {
-			err = errors.New("wayland: the surface was not configured")
-		}
-		h.closeWindow(win)
-		h.initMu.Lock()
-		for i, v := range h.windows {
-			if v == win {
-				h.windows = append(h.windows[:i], h.windows[i+1:]...)
-				break
-			}
-		}
-		h.initMu.Unlock()
-		ctx.SetHost(win.prev)
-		return nil, err
-	}
-	h.startReader()
-	return win, nil
-}
-
-func (h *hostState) startReader() {
-	h.initMu.Lock()
-	if h.readerStarted {
-		h.initMu.Unlock()
-		return
-	}
-	h.readerStarted = true
-	h.syncMode = false
-	h.readerDone = make(chan struct{})
-	done := h.readerDone
-	h.initMu.Unlock()
-	go h.readLoop(done)
-}
-
-// readLoop reads messages; only the loop touches the client context.
-func (h *hostState) readLoop(done chan struct{}) {
-	ctx := h.display.Context()
-	for {
-		sender, opcode, fd, data, err := ctx.ReadMsg()
-		if err != nil {
-			h.setErr(fmt.Errorf("wayland: %w", err))
-			close(done)
-			h.signal()
-			return
-		}
-		h.post(func() { h.dispatchMsg(sender, opcode, fd, data) })
-	}
-}
-
-// configureTimeout bounds the wait for a role's first configure.
-var configureTimeout = 5 * time.Second
-
-var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
-
-// dispatchOneBefore is dispatchOne with a deadline; a timeout closes the
-// connection so the pending read returns instead of leaking.
-func (h *hostState) dispatchOneBefore(deadline time.Time) error {
-	type msg struct {
-		sender, opcode uint32
-		fd             int
-		data           []byte
-		err            error
-	}
-	ctx := h.display.Context()
-	ch := make(chan msg, 1)
-	go func() {
-		var m msg
-		m.sender, m.opcode, m.fd, m.data, m.err = ctx.ReadMsg()
-		ch <- m
-	}()
-	t := time.NewTimer(time.Until(deadline))
-	defer t.Stop()
-	select {
-	case m := <-ch:
-		if m.err != nil {
-			return m.err
-		}
-		h.dispatchMsg(m.sender, m.opcode, m.fd, m.data)
-		return nil
-	case <-t.C:
-		_ = ctx.Close()
-		<-ch
-		return errConfigureTimeout
-	}
-}
-
-// dispatchOne reads and dispatches one message (setup, before the reader).
-func (h *hostState) dispatchOne() error {
-	ctx := h.display.Context()
-	sender, opcode, fd, data, err := ctx.ReadMsg()
-	if err != nil {
-		return err
-	}
-	h.dispatchMsg(sender, opcode, fd, data)
-	return nil
-}
-
-// dispatchMsg routes one message; server-created data offers route by id.
-func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
-	ctx := h.display.Context()
-	p := ctx.GetProxy(sender)
-	if p != nil {
-		if d, ok := p.(wl.Dispatcher); ok {
-			if fd >= 0 && !ownsFD(p) {
-				h.setPendingFD(fd)
-			}
-			safeDispatch(d, opcode, fd, data)
-			return
-		}
-	}
-	if b := h.srvBufs[sender]; b != nil {
-		safeDispatch(b, opcode, fd, data)
-		return
-	}
-	if offer := h.offers[sender]; offer != nil {
-		safeDispatch(offer, opcode, fd, data)
-		return
-	}
-	debugLog("event %d for unknown object %d", opcode, sender)
-	if fd >= 0 {
-		_ = unix.Close(fd)
-	}
-}
-
-// ownsFD is true for proxies whose handler consumes the fd of its own message.
-func ownsFD(p wl.Proxy) bool {
-	switch p.(type) {
-	case *wl.DataSource, *primary.PrimarySelectionSource:
-		return true
-	}
-	return false
-}
-
-// setPendingFD remembers fd for the keymap, closing one it replaces.
-func (h *hostState) setPendingFD(fd int) {
-	if h.pendingFD >= 0 && h.pendingFD != fd {
-		_ = unix.Close(h.pendingFD)
-	}
-	h.pendingFD = fd
-}
-
-// safeDispatch drops a malformed message instead of panicking on a short payload.
-func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			debugLog("dropped malformed message %d: %v", opcode, r)
-			if fd >= 0 {
-				_ = unix.Close(fd)
-			}
-		}
-	}()
-	d.Dispatch(opcode, fd, data)
-}
-
-// SetCallbacks is bk_wl_window_set_callbacks.
-func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
-	w.mu.Lock()
-	w.cb = cb
-	w.mu.Unlock()
-}
-
-// Show is bk_wl_window_show.
-func (w *Window) Show() {
-	w.mu.Lock()
-	open := w.open
-	w.mu.Unlock()
-	if !open {
-		return
-	}
-	w.host.setHidden(w, false)
-	w.mu.Lock()
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
-	w.host.signal()
-}
-
-// Close is bk_wl_window_close.
-func (w *Window) Close() {
-	w.host.closeWindow(w)
-}
-
-// Free is bk_wl_window_free.
-func (w *Window) Free() {
-	if w == nil {
-		return
-	}
-	w.Close()
-	h := w.host
-	if w.ctx != nil {
-		w.ctx.SetHost(w.prev)
-	}
-	h.initMu.Lock()
-	for i, win := range h.windows {
-		if win == w {
-			h.windows = append(h.windows[:i], h.windows[i+1:]...)
-			break
-		}
-	}
-	h.initMu.Unlock()
-}
-
-// IsOpen is bk_wl_window_is_open.
-func (w *Window) IsOpen() bool {
-	if w == nil {
-		return false
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.open
-}
-
-// SetTitle is bk_wl_window_set_title.
-func (w *Window) SetTitle(title string) {
-	w.mu.Lock()
-	open, tl := w.open, w.toplevel
-	w.title = title
-	w.mu.Unlock()
-	if open && tl != nil {
-		_ = writeString(tl, 2, title, -1) // set_title
-	}
-}
-
-// SetSize is bk_wl_window_set_size.
-func (w *Window) SetSize(width, height int) {
-	w.mu.Lock()
-	if !w.open {
-		w.mu.Unlock()
-		return
-	}
-	rscale := w.rscale
-	if rscale <= 0 {
-		rscale = 1
-	}
-	w.lw = max(1, int(float32(width)*w.uiScale/rscale))
-	w.lh = max(1, int(float32(height)*w.uiScale/rscale))
-	w.w = max(1, int(math.Round(float64(w.lw)*float64(rscale))))
-	w.h = max(1, int(math.Round(float64(w.lh)*float64(rscale))))
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
-	w.applyViewport()
-	w.mu.Lock()
-	hasLayer, surface := w.layerSurf != nil, w.surface
-	w.mu.Unlock()
-	if hasLayer {
-		w.layerPlace()
-		if surface != nil {
-			_ = surface.Commit()
-		}
-	}
-	w.host.signal()
-}
-
-// GetSize is bk_wl_window_get_size, in physical pixels.
-func (w *Window) GetSize() (int, int) {
-	if w == nil {
-		return 0, 0
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.open {
-		return 0, 0
-	}
-	return w.w, w.h
-}
-
-// Raster is bk_wl_window_raster.
-func (w *Window) Raster() *gpu.Raster {
-	return w.raster
-}
-
-// Renderer is the window context's frame state.
-func (w *Window) Renderer() *kit.Renderer {
-	return w.ctx.RD
-}
-
-// SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
-// by default), false returns to software.
-func (w *Window) SetGPU(on bool) {
-	w.mu.Lock()
-	if on {
-		var err error
-		if !w.gpuForced {
-			w.gpuAPI, err = requestedRenderer()
-		}
-		if err != nil {
-			w.gpuErr = err
-			w.gpu = false
-		} else {
-			w.gpuErr = nil
-			w.gpu = w.gpuAPI != selection.Software
-		}
-	} else {
-		w.gpuAPI, w.gpuForced = selection.Software, false
-		w.gpu = false
-	}
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
-	w.host.signal()
-}
-
-// SetRenderer forces one renderer for this window; an unavailable explicit
-// renderer returns an error instead of silently using another.
-func (w *Window) SetRenderer(name string) error {
-	mode, err := selection.NormalizeRenderer(name)
-	if err != nil {
-		return err
-	}
-	if _, _, err := selection.PlanRenderers(mode, selection.Wayland, RendererCandidates()); err != nil {
-		return err
-	}
-	w.mu.Lock()
-	w.gpuAPI = mode
-	w.gpuForced = mode != selection.Auto
-	w.gpu = mode != selection.Software
-	w.gpuErr = nil
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
-	w.host.signal()
-	return nil
-}
-
-// RendererName is the attached renderer, or software.
-func (w *Window) RendererName() string {
-	if w.vulkan() != nil {
-		return selection.Vulkan
-	}
-	return selection.Software
-}
-
-// GPU reports whether a readback presenter is attached.
-func (w *Window) GPU() bool {
-	return w.vulkan() != nil
-}
-
-// Frames is bk_wl_window_frames.
-func (w *Window) Frames() int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.frames
-}
-
-// Handle is bk_wl_window_handle: the wl_surface's id.
-func (w *Window) Handle() uint32 {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.surface == nil {
-		return 0
-	}
-	return w.surface.ID()
-}
-
-// RenderNow is bk_wl_window_render_now.
-func (w *Window) RenderNow() {
-	w.mu.Lock()
-	open, configured := w.open, w.configured
-	if open && configured {
-		w.full = true
-	}
-	w.mu.Unlock()
-	if open && configured {
-		w.host.renderWindow(w) // C renders inline, loop or not
-	}
-}
-
-// RequestFrame is bk_wl_window_request_frame.
-func (w *Window) RequestFrame(vsync bool) {
-	w.mu.Lock()
-	w.wantFrame = true
-	w.frameVsync = vsync
-	w.renderPending = true
-	w.mu.Unlock()
-	w.host.signal()
-}
-
-// SetProgress is bk_window_set_progress: no taskbar progress here.
-func (w *Window) SetProgress(int, float32) bool {
-	return false
-}
-
-// -- the loop --
-
-// drainWake is drain_wake: run the queued protocol callbacks.
-func (h *hostState) processQueue() {
-	for {
-		select {
-		case f := <-h.queue:
-			f()
-		default:
-			return
-		}
-	}
-}
-
-// turn is turn: events, timers, renders.
-func (h *hostState) turn() {
-	h.turnMu.Lock()
-	defer h.turnMu.Unlock()
-	h.processQueue()
-	h.runRepeat()
-	h.runDueTimers()
-	now := time.Now()
-	h.initMu.Lock()
-	windows := append([]*Window(nil), h.windows...)
-	h.initMu.Unlock()
-
-	for _, win := range windows {
-		win.mu.Lock()
-		ready := win.open && win.configured && win.renderPending && win.frameCB == nil &&
-			!win.holdUntil.After(now)
-		win.mu.Unlock()
-		if ready {
-			h.renderWindow(win)
-		}
-	}
-}
-
-// Run is bk_wl_window_run: the process-wide loop until no window is open.
-func (w *Window) Run() {
-	h := w.host
-	h.loopMu.Lock()
-	if h.running {
-		done := h.runningDone
-		h.loopMu.Unlock()
-		<-done
-		return
-	}
-	h.running = true
-	h.quit = false
-	h.runningDone = make(chan struct{})
-	h.loopMu.Unlock()
-	defer func() {
-		h.loopMu.Lock()
-		h.running = false
-		close(h.runningDone)
-		h.loopMu.Unlock()
-	}()
-
-	for {
-		h.initMu.Lock()
-		open := h.openCount
-		h.initMu.Unlock()
-		h.loopMu.Lock()
-		keepAlive, quit := h.keepAlive, h.quit
-		h.loopMu.Unlock()
-		if open == 0 && !keepAlive {
-			return
-		}
-		if quit {
-			return
-		}
-		if wait := h.nextWait(); wait < 0 {
-			<-h.wake
-		} else if wait > 0 {
-			timer := time.NewTimer(time.Duration(wait * float64(time.Millisecond)))
-			select {
-			case <-h.wake:
-			case <-timer.C:
-			}
-			timer.Stop()
-		}
-		h.turn()
-		h.loopMu.Lock()
-		stop := h.stop
-		h.loopMu.Unlock()
-		if stop != nil && stop() {
-			return
-		}
-	}
-}
-
-// RunFor runs the loop for at most d (d <= 0: until the window closes).
-func (w *Window) RunFor(d time.Duration) {
-	if d <= 0 {
-		w.Run()
-		return
-	}
-	timer := time.AfterFunc(d, w.Quit)
-	defer timer.Stop()
-	w.Run()
-}
-
-// Pump is bk_wl_window_pump: a non-blocking turn and the open windows.
-func (w *Window) Pump() int {
-	h := &g
-	if h.display == nil {
-		return 0
-	}
-	h.turn()
-	h.initMu.Lock()
-	defer h.initMu.Unlock()
-	return h.openCount
-}
-
-// Running reports whether a loop is active.
-func (w *Window) Running() bool {
-	return w.isRunning()
-}
-
 func (w *Window) isRunning() bool {
 	h := w.host
 	h.loopMu.Lock()
 	defer h.loopMu.Unlock()
-	return h.running
-}
 
-// Quit is bk_wl_window_quit: every running loop stops.
-func (w *Window) Quit() {
-	h := w.host
-	h.loopMu.Lock()
-	h.quit = true
-	h.loopMu.Unlock()
-	h.signal()
+	return h.running
 }
 
 // Quit stops the process loop.
@@ -1494,6 +1569,7 @@ func Quit() {
 func KeepAlive() bool {
 	g.loopMu.Lock()
 	defer g.loopMu.Unlock()
+
 	return g.keepAlive
 }
 
@@ -1508,6 +1584,7 @@ func SetKeepAlive(on bool) {
 func StopCheck() func() bool {
 	g.loopMu.Lock()
 	defer g.loopMu.Unlock()
+
 	return g.stop
 }
 
@@ -1523,6 +1600,7 @@ func WakeInit(cb func()) bool {
 	g.loopMu.Lock()
 	g.wakeCB = cb
 	g.loopMu.Unlock()
+
 	return true
 }
 
@@ -1539,6 +1617,7 @@ func (h *hostState) openDisplay() bool {
 	display, err := wl.Connect("")
 	if err != nil {
 		h.setErr(fmt.Errorf("wayland: connect: %w", err))
+
 		return false
 	}
 	h.display = display
@@ -1552,6 +1631,7 @@ func (h *hostState) openDisplay() bool {
 	registry, err := display.GetRegistry()
 	if err != nil {
 		h.setErr(fmt.Errorf("wayland: registry: %w", err))
+
 		return false
 	}
 	h.registry = registry
@@ -1561,16 +1641,29 @@ func (h *hostState) openDisplay() bool {
 	})
 	if err := h.roundtrip(); err != nil { // the globals
 		h.setErr(fmt.Errorf("wayland: globals: %w", err))
+
 		return false
 	}
 	if err := h.roundtrip(); err != nil { // their first events: outputs, seat
 		h.setErr(fmt.Errorf("wayland: roundtrip: %w", err))
+
 		return false
 	}
 	if h.compositor == nil || h.shm == nil || h.wmBase == nil {
 		h.setErr(errors.New("wayland: the compositor lacks wl_compositor, wl_shm or xdg_wm_base"))
+
 		return false
 	}
+	h.initInput()
+	h.errMu.Lock()
+	h.openErr = nil
+	h.errMu.Unlock()
+	h.opened = true
+
+	return true
+}
+
+func (h *hostState) initInput() {
 	if h.dataManager != nil && h.seat != nil {
 		h.dataDevice = &dataDevice{h: h}
 		h.dataDevice.SetContext(h.display.Context())
@@ -1583,18 +1676,13 @@ func (h *hostState) openDisplay() bool {
 	h.setupPrimary()
 
 	h.cursorScale = 1
-	for i := 0; i < h.noutputs; i++ {
+	for i := range h.noutputs {
 		if h.outputs[i].scale > h.cursorScale {
 			h.cursorScale = h.outputs[i].scale
 		}
 	}
 	h.repeatRate = 25
 	h.repeatDelay = 600
-	h.errMu.Lock()
-	h.openErr = nil
-	h.errMu.Unlock()
-	h.opened = true
-	return true
 }
 
 // roundtrip is wl_display_roundtrip: sync and dispatch until done.
@@ -1610,9 +1698,11 @@ func (h *hostState) roundtrip() error {
 	for !done {
 		if err := h.dispatchOne(); err != nil {
 			debugLog("roundtrip dispatch: %v (openErr %v)", err, h.err())
+
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -1622,13 +1712,16 @@ func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl
 	pad := (strLen + 3) &^ 3
 	total := 8 + 4 + 4 + pad + 4 + 4
 	buf := make([]byte, total)
+
 	wl.PutUint32(buf[0:], h.registry.ID())
 	wl.PutUint32(buf[4:], uint32(total<<16))
 	wl.PutUint32(buf[8:], name)
 	wl.PutUint32(buf[12:], uint32(strLen))
+
 	copy(buf[16:], iface)
 	wl.PutUint32(buf[16+pad:], version)
 	wl.PutUint32(buf[20+pad:], obj.ID())
+
 	return h.registry.Context().WriteMsg(buf, nil)
 }
 
@@ -1673,6 +1766,13 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		obj := fractionalscale.NewFractionalScaleManager(h.display.Context())
 		bind(obj, iface, 1)
 		h.fractionalManager = obj
+	default:
+		h.bindInputGlobal(iface, version, bind)
+	}
+}
+
+func (h *hostState) bindInputGlobal(iface string, version uint32, bind func(wl.Proxy, string, uint32)) {
+	switch iface {
 	case "wp_cursor_shape_manager_v1":
 		obj := &cursorShapeManager{}
 		h.display.Context().Register(obj)
@@ -1704,25 +1804,29 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		bind(obj, iface, min(version, 1))
 		h.primaryManager = obj
 	case "wl_output":
-		if h.noutputs >= maxOutputs {
-			return
-		}
-		out := &h.outputs[h.noutputs]
-		h.noutputs++
-		out.scale = 1
-		obj := wl.NewOutput(h.display.Context())
-		bind(obj, iface, min(version, 2))
-		out.output = obj
-		obj.SetGeometryHandler(func(wl.OutputGeometryEvent) {})
-		obj.SetModeHandler(func(e wl.OutputModeEvent) {
-			h.post(func() {
-				if e.Flags&uint32(wl.OutputModeCurrent) != 0 {
-					out.w, out.h = int(e.Width), int(e.Height)
-				}
-			})
-		})
-		obj.SetScaleHandler(func(e wl.OutputScaleEvent) {
-			h.post(func() { out.scale = int(e.Factor) })
-		})
+		h.bindOutput(version, bind)
 	}
+}
+
+func (h *hostState) bindOutput(version uint32, bind func(wl.Proxy, string, uint32)) {
+	if h.noutputs >= maxOutputs {
+		return
+	}
+	out := &h.outputs[h.noutputs]
+	h.noutputs++
+	out.scale = 1
+	obj := wl.NewOutput(h.display.Context())
+	bind(obj, "wl_output", min(version, 2))
+	out.output = obj
+	obj.SetGeometryHandler(func(wl.OutputGeometryEvent) {})
+	obj.SetModeHandler(func(e wl.OutputModeEvent) {
+		h.post(func() {
+			if e.Flags&uint32(wl.OutputModeCurrent) != 0 {
+				out.w, out.h = int(e.Width), int(e.Height)
+			}
+		})
+	})
+	obj.SetScaleHandler(func(e wl.OutputScaleEvent) {
+		h.post(func() { out.scale = int(e.Factor) })
+	})
 }

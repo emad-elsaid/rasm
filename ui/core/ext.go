@@ -9,6 +9,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 // ExtOf returns n's extension stored as *T, or nil.
 func ExtOf[T any](n *kit.Node) *T {
 	v, _ := Ext(n).(*T)
+
 	return v
 }
 
@@ -19,10 +20,12 @@ func SetExtMerged[T any](n *kit.Node, s *T, merge func(*T, *T)) {
 	}
 	if merge == nil {
 		SetExt(n, s)
+
 		return
 	}
 	if old := ExtOf[T](n); old != nil {
 		merge(old, s)
+
 		return
 	}
 	SetExt(n, s)

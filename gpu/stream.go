@@ -19,9 +19,11 @@ type vec2 = [2]float32
 
 func sinkFunc(s Sink) *FuncSink {
 	f, _ := s.(*FuncSink)
+
 	return f
 }
 
+// AttachSink directs drawing commands to s.
 func (r *Raster) AttachSink(s Sink) {
 	r.sink = s
 	r.sinkClipValid = false
@@ -33,10 +35,12 @@ func (r *Raster) AttachSink(s Sink) {
 	}
 }
 
+// DetachSink stops forwarding drawing commands.
 func (r *Raster) DetachSink() {
 	r.sink = nil
 }
 
+// SinkAttached reports whether a drawing sink is active.
 func (r *Raster) SinkAttached() bool {
 	return r.sink != nil
 }
@@ -122,6 +126,7 @@ func lerp4(a, b [4]float32, t float32) [4]float32 {
 	for k := range 4 {
 		c[k] = a[k] + (b[k]-a[k])*t
 	}
+
 	return c
 }
 
@@ -129,6 +134,7 @@ func lerp4(a, b [4]float32, t float32) [4]float32 {
 // the chord sagitta is far below one coverage level.
 func arcSegs(rad float32) int {
 	n := int(math.Ceil(float64(rad) * 6))
+
 	return clampi(n, 2, 128)
 }
 
@@ -174,15 +180,19 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 		a := starts[c]
 		for i := 0; i <= segs; i++ {
 			ang := a + step*float32(i)
-			p = append(p, vec2{cx + rr2*float32(math.Cos(float64(ang))),
-				cy + rr2*float32(math.Sin(float64(ang)))})
+			p = append(p, vec2{
+				cx + rr2*float32(math.Cos(float64(ang))),
+				cy + rr2*float32(math.Sin(float64(ang))),
+			})
 		}
 	}
+
 	return p
 }
 
 func circleSegs(rx, ry float32) int {
 	n := int(math.Ceil(float64(fmaxf(rx, ry)) * 12))
+
 	return clampi(n, 16, 512)
 }
 
@@ -191,9 +201,12 @@ func ellipsePath(cx, cy, rx, ry float32, n int) []vec2 {
 	p := make([]vec2, n)
 	for i := range n {
 		a := 2 * float32(math.Pi) * float32(i) / float32(n)
-		p[i] = vec2{cx + rx*float32(math.Cos(float64(a))),
-			cy + ry*float32(math.Sin(float64(a)))}
+		p[i] = vec2{
+			cx + rx*float32(math.Cos(float64(a))),
+			cy + ry*float32(math.Sin(float64(a))),
+		}
 	}
+
 	return p
 }
 
@@ -266,6 +279,7 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 	rad := fminf(radius, fminf(w, h)*0.5)
 	if rad <= 0.25 {
 		r.streamFillRect(x, y, w, h, rgba)
+
 		return
 	}
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
@@ -313,6 +327,7 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 	}
 	if absf(rx-ry) < 1e-3 {
 		r.streamCircle(cx, cy, rx, lineWidth, rgba)
+
 		return
 	}
 	ext := fmaxf(lineWidth, 0) + 1
@@ -353,6 +368,7 @@ func ellipseRing(cx, cy, rx, ry, half float32, n int) (outer, inner []vec2) {
 		outer[i] = vec2{px + nx*half, py + ny*half}
 		inner[i] = vec2{px - nx*half, py - ny*half}
 	}
+
 	return outer, inner
 }
 
@@ -366,11 +382,13 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	if y1 == y2 {
 		xa, xb := fminf(x1, x2), fmaxf(x1, x2)
 		r.streamFillRect(xa, y1-(width-1)*0.5, fmaxf(xb-xa, 1), width, rgba)
+
 		return
 	}
 	if x1 == x2 {
 		ya, yb := fminf(y1, y2), fmaxf(y1, y2)
 		r.streamFillRect(x1-(width-1)*0.5, ya, width, fmaxf(yb-ya, 1), rgba)
+
 		return
 	}
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
@@ -387,6 +405,7 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 		r.emitClip()
 		r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
 			[][4]float32{rgba, rgba})
+
 		return
 	}
 	segs := clampi(int(math.Ceil(float64(hw)*24)), 16, 256)
@@ -420,13 +439,15 @@ func lineNormal(ax, ay, bx, by float32) (float32, float32) {
 	if l == 0 {
 		return 0, 1
 	}
+
 	return -vy / l, vx / l
 }
 
 // -- widget emission ------------------------------------------------------
 
 func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
-	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32) {
+	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32,
+) {
 	if w <= 0 || h <= 0 {
 		return
 	}
@@ -461,24 +482,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 		r.emitBatch(&b)
 	}
 	if top != nil {
-		cols := make([][4]float32, len(outer))
-
-		gradient := bot != nil && *top != *bot
-		for i, p := range outer {
-			if gradient {
-				t := clampf((p[1]-y)/h, 0, 1)
-				cols[i] = lerp4(*top, *bot, t)
-			} else {
-				cols[i] = *top
-			}
-		}
-		cc := cols[0]
-		if gradient {
-			cc = lerp4(*top, *bot, clampf((y+hh-y)/h, 0, 1))
-		}
-		var b streamBatch
-		b.fan(outer, center, cc, cols)
-		r.emitBatch(&b)
+		r.streamWidgetFill(outer, center, top, bot, y, h)
 	}
 	if outline != nil && outline[3] > 0 && ow > 0 {
 		if w-2*ow > 0 && h-2*ow > 0 {
@@ -495,113 +499,75 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	}
 }
 
+func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float32, y, h float32) {
+	cols := make([][4]float32, len(outer))
+
+	gradient := bot != nil && *top != *bot
+	for i, p := range outer {
+		if gradient {
+			t := clampf((p[1]-y)/h, 0, 1)
+			cols[i] = lerp4(*top, *bot, t)
+		} else {
+			cols[i] = *top
+		}
+	}
+	cc := cols[0]
+	if gradient {
+		cc = lerp4(*top, *bot, clampf((center[1]-y)/h, 0, 1))
+	}
+	var b streamBatch
+	b.fan(outer, center, cc, cols)
+	r.emitBatch(&b)
+}
+
 func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	px1 := p.Pixelsize
 	if !(px1 > 0) {
 		px1 = 1
 	}
+
 	hw, hh := w*0.5, h*0.5
 	rad := clampf(p.Rad, 0, fminf(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
 	radi := clampf(p.Radi, 0, fmaxf(0, fminf(hwi, hhi)))
+
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
 	hasEmboss := p.Emboss[3] > 0
 	if !hasInner && !hasOutline && !hasEmboss {
 		return
 	}
+
 	if _, _, _, _, ok := r.clipBox(x-1, y-1, x+w+1, y+h+px1+1); !ok {
 		return
 	}
+
 	segs := arcSegs(fmaxf(rad, radi))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
 	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
 		hasInner = false
 	}
+
 	if hasEmboss {
 		var b streamBatch
 		b.fringe(outer, y+hh, px1, p.Emboss)
 		r.emitBatch(&b)
 	}
+
 	if hasInner {
 		// CPU order: the checker (or plain background), then the inner
 		// color, then the outline ribbon.
 		if p.AlphaChecker {
-			mean := [4]float32{130.0 / 255, 130.0 / 255, 130.0 / 255, 1}
-			var base streamBatch
-			base.fan(inner, vec2{x + hw, y + hh}, mean, nil)
-			r.emitBatch(&base)
-			var cells streamBatch
-			iw, ih := w-2*px1, h-2*px1
-			ix, iy := x+px1, y+px1
-			// Clip to the frame but keep the original per-pixel lattice: the
-			// checker parity is tied to x/y, not to the clipped corner.
-			x0f, y0f := ix, iy
-			x1f, y1f := ix, iy
-			if cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih); ok {
-				x0f += float32(math.Ceil(float64(float32(cx0) - ix)))
-				y0f += float32(math.Ceil(float64(float32(cy0) - iy)))
-				x1f += float32(math.Ceil(float64(float32(cx1) - ix)))
-				y1f += float32(math.Ceil(float64(float32(cy1) - iy)))
-			} else {
-				x1f = x0f
-				y1f = y0f
-			}
-			// one cell per pixel, so the 8 px checker reaches the rounded edge;
-			// the mean base above covers the sub-pixel fringe
-			for sy := y0f; sy < y1f; sy++ {
-				for sx := x0f; sx < x1f; sx++ {
-					c := vec2{sx + 0.5, sy + 0.5}
-					if sdWidgetBox(c[0], c[1], x+hw, y+hh, hwi, hhi, radi, p.Corners) > 0 {
-						continue
-					}
-					cell := (int((sx-x)/8) + int((sy-y)/8)) & 1
-					g := float32(100) / 255
-					if cell != 0 {
-						g = float32(160) / 255
-					}
-					cells.quad(vec2{sx, sy}, vec2{sx + 1, sy}, vec2{sx + 1, sy + 1},
-						vec2{sx, sy + 1}, [4]float32{g, g, g, 1})
-				}
-			}
-			r.emitBatch(&cells)
+			r.streamChecker(p, inner, px1, radi)
 		}
-		cc := p.Inner1
-		ctr := vec2{x + hw, y + hh}
-		cols := make([][4]float32, len(inner))
-		if p.Inner1 != p.Inner2 {
-			var ct float32
-			if p.ShadeHorizontal {
-				ct = clampf((ctr[0]-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
-			} else {
-				ct = clampf((ctr[1]-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
-			}
-			cc = lerp4(p.Inner1, p.Inner2, ct)
 
-			for i, q := range inner {
-				var t float32
-				if p.ShadeHorizontal {
-					t = clampf((q[0]-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
-				} else {
-					t = clampf((q[1]-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
-				}
-				cols[i] = lerp4(p.Inner1, p.Inner2, t)
-			}
-		} else {
-			for i := range cols {
-				cols[i] = p.Inner1
-			}
-		}
-		if cc[3] > 0 {
-			var b streamBatch
-			b.fan(inner, ctr, cc, cols)
-			r.emitBatch(&b)
-		}
+		r.streamBaseFill(p, inner, px1)
 	}
 	if hasOutline && px1 > 0 {
 		if w-2*px1 > 0 && h-2*px1 > 0 {
@@ -613,6 +579,85 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 			b.fan(outer, vec2{x + hw, y + hh}, p.Outline, nil)
 			r.emitBatch(&b)
 		}
+	}
+}
+
+func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
+	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
+	hw, hh := w*0.5, h*0.5
+	hwi, hhi := hw-px1, hh-px1
+	mean := [4]float32{130.0 / 255, 130.0 / 255, 130.0 / 255, 1}
+	var base streamBatch
+	base.fan(inner, vec2{x + hw, y + hh}, mean, nil)
+	r.emitBatch(&base)
+
+	var cells streamBatch
+	iw, ih := w-2*px1, h-2*px1
+	ix, iy := x+px1, y+px1
+	// Clip to the frame but keep the original per-pixel lattice: the
+	// checker parity is tied to x/y, not to the clipped corner.
+	x0f, y0f := ix, iy
+	x1f, y1f := ix, iy
+	if cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih); ok {
+		x0f += float32(math.Ceil(float64(float32(cx0) - ix)))
+		y0f += float32(math.Ceil(float64(float32(cy0) - iy)))
+		x1f += float32(math.Ceil(float64(float32(cx1) - ix)))
+		y1f += float32(math.Ceil(float64(float32(cy1) - iy)))
+	} else {
+		x1f = x0f
+		y1f = y0f
+	}
+
+	// one cell per pixel, so the 8 px checker reaches the rounded edge;
+	// the mean base above covers the sub-pixel fringe
+	for sy := y0f; sy < y1f; sy++ {
+		for sx := x0f; sx < x1f; sx++ {
+			c := vec2{sx + 0.5, sy + 0.5}
+			if sdWidgetBox(c[0], c[1], x+hw, y+hh, hwi, hhi, radi, p.Corners) > 0 {
+				continue
+			}
+			cell := (int((sx-x)/8) + int((sy-y)/8)) & 1
+			g := float32(100) / 255
+			if cell != 0 {
+				g = float32(160) / 255
+			}
+			cells.quad(vec2{sx, sy}, vec2{sx + 1, sy}, vec2{sx + 1, sy + 1},
+				vec2{sx, sy + 1}, [4]float32{g, g, g, 1})
+		}
+	}
+	r.emitBatch(&cells)
+}
+
+func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
+	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
+	cc := p.Inner1
+	ctr := vec2{x + w*0.5, y + h*0.5}
+	cols := make([][4]float32, len(inner))
+	if p.Inner1 != p.Inner2 {
+		shade := func(q vec2) [4]float32 {
+			var t float32
+			if p.ShadeHorizontal {
+				t = clampf((q[0]-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
+			} else {
+				t = clampf((q[1]-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
+			}
+
+			return lerp4(p.Inner1, p.Inner2, t)
+		}
+
+		cc = shade(ctr)
+		for i, q := range inner {
+			cols[i] = shade(q)
+		}
+	} else {
+		for i := range cols {
+			cols[i] = p.Inner1
+		}
+	}
+	if cc[3] > 0 {
+		var b streamBatch
+		b.fan(inner, ctr, cc, cols)
+		r.emitBatch(&b)
 	}
 }
 
@@ -629,27 +674,7 @@ func evenOddTris(pts []vec2, emit func(a, b, c vec2)) {
 		return
 	}
 
-	edges := make([]polyEdge, n)
-	for i := range pts {
-		edges[i] = polyEdge{pts[i], pts[(i+1)%n]}
-	}
-
-	ys := make([]float32, 0, n*2)
-	for _, p := range pts {
-		ys = append(ys, p[1])
-	}
-
-	for i := range n {
-		for j := i + 1; j < n; j++ {
-			if j == i || (i+1)%n == j || (j+1)%n == i {
-				continue
-			}
-			if y, ok := segCrossY(edges[i], edges[j]); ok {
-				ys = append(ys, y)
-			}
-		}
-	}
-	slices.Sort(ys)
+	edges, ys := polygonBands(pts)
 	type crossing struct{ xm, xt, xb float32 }
 	var cr []crossing
 
@@ -692,6 +717,7 @@ func edgeX(e polyEdge, y float32) float32 {
 	if e.c[1] == e.a[1] {
 		return e.a[0]
 	}
+
 	return e.a[0] + (y-e.a[1])*(e.c[0]-e.a[0])/(e.c[1]-e.a[1])
 }
 
@@ -707,6 +733,7 @@ func segCrossY(e, f polyEdge) (float32, bool) {
 	if !(t > 0 && t < 1 && u > 0 && u < 1) {
 		return 0, false
 	}
+
 	return y1 + t*(y2-y1), true
 }
 
@@ -755,6 +782,7 @@ func gradColor(x, y, w, h float32, tl, tr, br, bl [4]float32, px, py float32) [4
 	v := clampf((py-y)/h, 0, 1)
 	left := lerp4(tl, bl, v)
 	right := lerp4(tr, br, v)
+
 	return lerp4(left, right, u)
 }
 
@@ -770,6 +798,7 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 
 	col := func(i, j int) [4]float32 {
 		p := at(i, j)
+
 		return gradColor(x, y, w, h, tl, tr, br, bl, p[0], p[1])
 	}
 	for j := range grid {
@@ -798,6 +827,7 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 		dist := sqrtf(dx*dx + dy*dy)
 		hue := atan2f(dx, -dy)*inv2pi + 0.5
 		rgb := hsvToRGBf(hue, fminf(dist/radius, 1), value)
+
 		return [4]float32{rgb[0], rgb[1], rgb[2], 1}
 	}
 	// concentric rings: hue is constant along a radius and saturation is
@@ -829,45 +859,7 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 	if _, _, _, _, ok := r.clipBox(cx-radius-1, cy-radius-1, cx+radius+1, cy+radius+1); !ok {
 		return
 	}
-	L := light
-	length := sqrtf(L[0]*L[0] + L[1]*L[1] + L[2]*L[2])
-	if length > 0 {
-		L[0] /= length
-		L[1] /= length
-		L[2] /= length
-	} else {
-		L[2] = 1
-	}
-	H := [3]float32{L[0], L[1], L[2] + 1}
-	hl := sqrtf(H[0]*H[0] + H[1]*H[1] + H[2]*H[2])
-	if hl > 0 {
-		H[0] /= hl
-		H[1] /= hl
-		H[2] /= hl
-	}
-	// a 1px grid of sampled vertices: the shading is nonlinear (^16
-	// specular), so rings alias; cells outside the disc are skipped
-	shade := func(px, py float32) [4]float32 {
-		nx := (px - cx) / radius
-		ny := -(py - cy) / radius
-		d2 := nx*nx + ny*ny
-		if d2 > 1 {
-			return [4]float32{}
-		}
-		nz := sqrtf(fmaxf(0, 1-d2))
-		diff := fmaxf(0, nx*L[0]+ny*L[1]+nz*L[2])
-		spec := fmaxf(0, nx*H[0]+ny*H[1]+nz*H[2])
-		spec *= spec
-		spec *= spec
-		spec = spec * spec * spec * spec
-
-		var c [4]float32
-		for k := range 3 {
-			c[k] = rgba[k]*(0.12+0.88*diff) + 0.6*spec
-		}
-		c[3] = rgba[3]
-		return c
-	}
+	shade := sphereShader(cx, cy, radius, light, rgba)
 	gx0 := int(floorf(cx - radius))
 	gy0 := int(floorf(cy - radius))
 	gx1 := int(ceilf(cx + radius))
@@ -896,6 +888,49 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 	r.emitBatch(&b)
 }
 
+func sphereShader(cx, cy, radius float32, light [3]float32, rgba [4]float32) func(float32, float32) [4]float32 {
+	L := light
+	length := sqrtf(L[0]*L[0] + L[1]*L[1] + L[2]*L[2])
+	if length > 0 {
+		L[0] /= length
+		L[1] /= length
+		L[2] /= length
+	} else {
+		L[2] = 1
+	}
+	H := [3]float32{L[0], L[1], L[2] + 1}
+	hl := sqrtf(H[0]*H[0] + H[1]*H[1] + H[2]*H[2])
+	if hl > 0 {
+		H[0] /= hl
+		H[1] /= hl
+		H[2] /= hl
+	}
+	// a 1px grid of sampled vertices: the shading is nonlinear (^16
+	// specular), so rings alias; cells outside the disc are skipped
+	return func(px, py float32) [4]float32 {
+		nx := (px - cx) / radius
+		ny := -(py - cy) / radius
+		d2 := nx*nx + ny*ny
+		if d2 > 1 {
+			return [4]float32{}
+		}
+		nz := sqrtf(fmaxf(0, 1-d2))
+		diff := fmaxf(0, nx*L[0]+ny*L[1]+nz*L[2])
+		spec := fmaxf(0, nx*H[0]+ny*H[1]+nz*H[2])
+		spec *= spec
+		spec *= spec
+		spec = spec * spec * spec * spec
+
+		var c [4]float32
+		for k := range 3 {
+			c[k] = rgba[k]*(0.12+0.88*diff) + 0.6*spec
+		}
+		c[3] = rgba[3]
+
+		return c
+	}
+}
+
 // -- shadow emission (approximate rings) ----------------------------------
 
 // streamShadowCells draws a shadow as one 1px quad per covered pixel,
@@ -903,7 +938,8 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 // shadow pixel-exact; the cost is O(area) tiny quads, acceptable for a
 // preview shadow. rgba is applied once.
 func (r *Raster) streamShadowCells(bbox [4]float32, rgba [4]float32,
-	alphaAt func(px, py float32) float32) {
+	alphaAt func(px, py float32) float32,
+) {
 	x0, y0, x1, y1, ok := r.clipBox(bbox[0], bbox[1], bbox[0]+bbox[2], bbox[1]+bbox[3])
 	if !ok {
 		return
@@ -936,6 +972,7 @@ func sdBoxMask(px, py float32, box [4]float32, boxRadius float32) (float32, bool
 	if db <= -0.5 { // inside the box: the box covers the shadow
 		return 0, false
 	}
+
 	return clampf(0.5+db, 0, 1), true
 }
 
@@ -960,19 +997,23 @@ func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
 			return 0
 		}
 		t := 1 - clampf(d/size, 0, 1)
+
 		return t * t * (3 - 2*t) * mask
 	})
 }
 
 func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [4]float32,
-	box [4]float32, boxRadius float32) {
+	box [4]float32, boxRadius float32,
+) {
 	sigma = fmaxf(sigma, 0)
 	if shape[2] <= 0 || shape[3] <= 0 || rgba[3] <= 0 {
 		return
 	}
 	reach := 3*sigma + 1
-	bbox := [4]float32{shape[0] - reach, shape[1] - reach,
-		shape[2] + 2*reach, shape[3] + 2*reach}
+	bbox := [4]float32{
+		shape[0] - reach, shape[1] - reach,
+		shape[2] + 2*reach, shape[3] + 2*reach,
+	}
 	hw, hh := shape[2]*0.5, shape[3]*0.5
 	cx, cy := shape[0]+hw, shape[1]+hh
 	rad := clampf(radius, 0, fminf(hw, hh))
@@ -984,6 +1025,7 @@ func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [
 		if sigma < 0.25 {
 			return clampf(0.5-sdWidgetBox(px, py, cx, cy, hw, hh, rad, CornerAll), 0, 1) * mask
 		}
+
 		return shadowGauss(px-cx, py-cy, hw, hh, rad, sigma) * mask
 	})
 }
@@ -1003,11 +1045,26 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	r.emitClip()
 	if f := sinkFunc(r.sink); f == nil || f.ImageFunc != nil {
 		r.sink.Image(x, y, w, h, img, src, alpha, flags)
+
 		return
 	}
 	if !pixmapStorageOK(img) {
 		return // the CPU draws nothing from short storage
 	}
+	c, ok := fallbackColor(img, src)
+	if !ok {
+		return
+	}
+	c[3] = clampf(c[3]*alpha, 0, 1)
+	if c[3] <= 0 {
+		return
+	}
+	var b streamBatch
+	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, c)
+	r.emitBatch(&b)
+}
+
+func fallbackColor(img *Pixmap, src *[4]float32) ([4]float32, bool) {
 	sx, sy, sw, sh := 0, 0, img.W, img.H
 	if src != nil {
 		sx = min(max(int(src[0]), 0), img.W)
@@ -1018,7 +1075,7 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	var c [4]float32
 	if img.Format == PixmapARGB {
 		if img.PX == nil || sw <= 0 || sh <= 0 {
-			return // the CPU draws nothing without pixels
+			return [4]float32{}, false // the CPU draws nothing without pixels
 		}
 		var sr, sg, sb, sa uint64
 		n := 0
@@ -1037,7 +1094,7 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 			}
 		}
 		if n == 0 || sa == 0 { // fully transparent: nothing to emit
-			return
+			return [4]float32{}, false
 		}
 		c[0] = clampf(float32((sr+sa/2)/sa)/255, 0, 1)
 		c[1] = clampf(float32((sg+sa/2)/sa)/255, 0, 1)
@@ -1046,13 +1103,8 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	} else {
 		c = [4]float32{0.5, 0.5, 0.5, 1} // NV12 placeholder without an Image sink
 	}
-	c[3] = clampf(c[3]*alpha, 0, 1)
-	if c[3] <= 0 {
-		return
-	}
-	var b streamBatch
-	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, c)
-	r.emitBatch(&b)
+
+	return c, true
 }
 
 func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, tex, flags int, clip *[4]float32, ox, oy float32) {
@@ -1067,7 +1119,8 @@ func (r *Raster) streamMesh32(vtx []MeshVertex, idx []uint32, tex, flags int, cl
 // Mesh extension (texture id, UVs, flags), untextured meshes keep the plain
 // triangle list.
 func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
-	tex, flags int, clip *[4]float32, ox, oy float32) {
+	tex, flags int, clip *[4]float32, ox, oy float32,
+) {
 	if len(vtx) == 0 || n < 3 || r.sink == nil {
 		return
 	}
@@ -1085,14 +1138,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 		r.emitClip()
 	}
 	if textured {
-		ids := make([]uint32, 0, n)
-		for i := 0; i+2 < n; i += 3 {
-			a, c, d := at(i), at(i+1), at(i+2)
-			if a >= len(vtx) || c >= len(vtx) || d >= len(vtx) {
-				continue
-			}
-			ids = append(ids, uint32(a), uint32(c), uint32(d))
-		}
+		ids := meshIndices(len(vtx), n, at)
 		if len(ids) >= 3 {
 			r.sink.Mesh(vtx, ids, tex, flags, ox, oy)
 		}
@@ -1164,24 +1210,7 @@ func (s *SoftwareBackend) Sink() Sink {
 		return s.sink
 	}
 	s.sink = &FuncSink{
-		ClearRectFunc: func(x, y, w, h int, rgba [4]float32) {
-			if s.Target == nil || w <= 0 || h <= 0 {
-				return
-			}
-			// replace, not blend: GPU_clear semantics
-			c := paintFrom(s.Target.alpha, rgba)
-			var px uint32
-			if rgba[3] > 0 {
-				px = c.rgb
-			} // a transparent clear is a true zero, as the CPU's Clear
-
-			for py := max(y, 0); py < min(y+h, s.Target.h); py++ {
-				row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
-				for x := max(x, 0); x < min(x+w, s.Target.w); x++ {
-					row[x] = px
-				}
-			}
-		},
+		ClearRectFunc: s.clearRect,
 		BeginFrameFunc: func(w, h int) {
 			if s.Target == nil {
 				return
@@ -1197,24 +1226,8 @@ func (s *SoftwareBackend) Sink() Sink {
 			s.stats.Scissors++
 			s.Target.SetClip(x, y, w, h)
 		},
-		TrianglesFunc: func(co [][2]float32, colors [][4]float32) {
-			if s.Target == nil || len(co) < 3 || len(colors) < len(co) {
-				return
-			}
-			s.stats.Triangles += len(co) / 3
-			s.triangles(co, colors)
-		},
-		LinesFunc: func(co [][2]float32, colors [][4]float32) {
-			if s.Target == nil || len(colors) < len(co) {
-				return
-			}
-
-			s.stats.Lines += len(co) / 2
-			for i := 0; i+1 < len(co); i += 2 {
-				s.Target.lineKeep(co[i][0]-0.5, co[i][1]-0.5,
-					co[i+1][0]-0.5, co[i+1][1]-0.5, 1, colors[i], s.Target.alpha != 0)
-			}
-		},
+		TrianglesFunc: s.drawTriangles,
+		LinesFunc:     s.drawLines,
 		PointsFunc: func(co [][2]float32, colors [][4]float32, size float32) {
 			if s.Target == nil || len(colors) < len(co) {
 				return
@@ -1257,7 +1270,47 @@ func (s *SoftwareBackend) Sink() Sink {
 			}
 		},
 	}
+
 	return s.sink
+}
+
+func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
+	if s.Target == nil || w <= 0 || h <= 0 {
+		return
+	}
+	// replace, not blend: GPU_clear semantics
+	c := paintFrom(s.Target.alpha, rgba)
+	var px uint32
+	if rgba[3] > 0 {
+		px = c.rgb
+	} // a transparent clear is a true zero, as the CPU's Clear
+
+	for py := max(y, 0); py < min(y+h, s.Target.h); py++ {
+		row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
+		for x := max(x, 0); x < min(x+w, s.Target.w); x++ {
+			row[x] = px
+		}
+	}
+}
+
+func (s *SoftwareBackend) drawLines(co [][2]float32, colors [][4]float32) {
+	if s.Target == nil || len(colors) < len(co) {
+		return
+	}
+
+	s.stats.Lines += len(co) / 2
+	for i := 0; i+1 < len(co); i += 2 {
+		s.Target.lineKeep(co[i][0]-0.5, co[i][1]-0.5,
+			co[i+1][0]-0.5, co[i+1][1]-0.5, 1, colors[i], s.Target.alpha != 0)
+	}
+}
+
+func (s *SoftwareBackend) drawTriangles(co [][2]float32, colors [][4]float32) {
+	if s.Target == nil || len(co) < 3 || len(colors) < len(co) {
+		return
+	}
+	s.stats.Triangles += len(co) / 3
+	s.triangles(co, colors)
 }
 
 // softAcc is the per-call coverage/color accumulator, sparse by stamp.
@@ -1310,6 +1363,15 @@ func (s *SoftwareBackend) triangles(co [][2]float32, colors [][4]float32) {
 	s.composite()
 }
 
+func pixelEdge(a, b vec2, x, y float32) (outside, partial bool) {
+	e0 := edgeFn(a[0], a[1], b[0], b[1], x, y)
+	e1 := edgeFn(a[0], a[1], b[0], b[1], x+1, y)
+	e2 := edgeFn(a[0], a[1], b[0], b[1], x+1, y+1)
+	e3 := edgeFn(a[0], a[1], b[0], b[1], x, y+1)
+
+	return e0 < 0 && e1 < 0 && e2 < 0 && e3 < 0, e0 < 0 || e1 < 0 || e2 < 0 || e3 < 0
+}
+
 func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 	t := s.Target
 	area := edgeFn(a[0], a[1], b[0], b[1], c[0], c[1])
@@ -1337,37 +1399,11 @@ func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 
 		for px := x0; px < x1; px++ {
 			fx := float32(px)
-			// corners, for the inside/outside fast paths
-			e00 := edgeFn(b[0], b[1], c[0], c[1], fx, fy)
-			e01 := edgeFn(b[0], b[1], c[0], c[1], fx+1, fy)
-			e02 := edgeFn(b[0], b[1], c[0], c[1], fx+1, fy+1)
-			e03 := edgeFn(b[0], b[1], c[0], c[1], fx, fy+1)
-			if e00 < 0 && e01 < 0 && e02 < 0 && e03 < 0 {
+			cov := triangleCoverage(a, b, c, px, py)
+			if cov <= 0 {
 				continue
 			}
-			f00 := edgeFn(c[0], c[1], a[0], a[1], fx, fy)
-			f01 := edgeFn(c[0], c[1], a[0], a[1], fx+1, fy)
-			f02 := edgeFn(c[0], c[1], a[0], a[1], fx+1, fy+1)
-			f03 := edgeFn(c[0], c[1], a[0], a[1], fx, fy+1)
-			if f00 < 0 && f01 < 0 && f02 < 0 && f03 < 0 {
-				continue
-			}
-			g00 := edgeFn(a[0], a[1], b[0], b[1], fx, fy)
-			g01 := edgeFn(a[0], a[1], b[0], b[1], fx+1, fy)
-			g02 := edgeFn(a[0], a[1], b[0], b[1], fx+1, fy+1)
-			g03 := edgeFn(a[0], a[1], b[0], b[1], fx, fy+1)
-			if g00 < 0 && g01 < 0 && g02 < 0 && g03 < 0 {
-				continue
-			}
-			cov := float32(1)
-			if e00 < 0 || e01 < 0 || e02 < 0 || e03 < 0 ||
-				f00 < 0 || f01 < 0 || f02 < 0 || f03 < 0 ||
-				g00 < 0 || g01 < 0 || g02 < 0 || g03 < 0 {
-				cov = pixelCoverage(px, py, a, b, c)
-				if cov <= 0 {
-					continue
-				}
-			}
+
 			// barycentric color at the pixel center
 			cx, cy := fx+0.5, fy+0.5
 			w0 := edgeFn(b[0], b[1], c[0], c[1], cx, cy) * inv
@@ -1389,6 +1425,28 @@ func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 			a2.col[4*i+3] += aw
 		}
 	}
+}
+
+func triangleCoverage(a, b, c vec2, px, py int) float32 {
+	fx, fy := float32(px), float32(py)
+	outside, crossesBC := pixelEdge(b, c, fx, fy)
+	if outside {
+		return 0
+	}
+	outside, crossesCA := pixelEdge(c, a, fx, fy)
+	if outside {
+		return 0
+	}
+	outside, crossesAB := pixelEdge(a, b, fx, fy)
+	if outside {
+		return 0
+	}
+
+	if crossesBC || crossesCA || crossesAB {
+		return pixelCoverage(px, py, a, b, c)
+	}
+
+	return 1
 }
 
 func (s *SoftwareBackend) composite() {
@@ -1430,6 +1488,7 @@ func pixelCoverage(px, py int, a, b, c vec2) float32 {
 		cur = out
 		which ^= 1
 	}
+
 	return polyArea(cur)
 }
 
@@ -1451,11 +1510,13 @@ func clipHalfPlane(in, out []vec2, a, b vec2) []vec2 {
 		}
 		j = i
 	}
+
 	return out
 }
 
 func crossPoint(pj, pi vec2, fj, fi float32) vec2 {
 	t := fj / (fj - fi)
+
 	return vec2{pj[0] + (pi[0]-pj[0])*t, pj[1] + (pi[1]-pj[1])*t}
 }
 
@@ -1467,5 +1528,47 @@ func polyArea(p []vec2) float32 {
 		s += p[j][0]*p[i][1] - p[i][0]*p[j][1]
 		j = i
 	}
+
 	return absf(s) * 0.5
+}
+
+func polygonBands(pts []vec2) ([]polyEdge, []float32) {
+	n := len(pts)
+
+	edges := make([]polyEdge, n)
+	for i := range pts {
+		edges[i] = polyEdge{pts[i], pts[(i+1)%n]}
+	}
+
+	ys := make([]float32, 0, n*2)
+	for _, p := range pts {
+		ys = append(ys, p[1])
+	}
+
+	for i := range n {
+		for j := i + 1; j < n; j++ {
+			if j == i || (i+1)%n == j || (j+1)%n == i {
+				continue
+			}
+			if y, ok := segCrossY(edges[i], edges[j]); ok {
+				ys = append(ys, y)
+			}
+		}
+	}
+	slices.Sort(ys)
+
+	return edges, ys
+}
+
+func meshIndices(count, n int, at func(int) int) []uint32 {
+	ids := make([]uint32, 0, n)
+	for i := 0; i+2 < n; i += 3 {
+		a, c, d := at(i), at(i+1), at(i+2)
+		if a >= count || c >= count || d >= count {
+			continue
+		}
+		ids = append(ids, uint32(a), uint32(c), uint32(d))
+	}
+
+	return ids
 }

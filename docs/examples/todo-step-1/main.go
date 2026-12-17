@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command todo-step-1 starts a task window with a heading.
 package main
 
 import (

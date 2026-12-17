@@ -28,6 +28,7 @@ func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	ctx.SetScale(1)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, editor
 }
 
@@ -41,6 +42,7 @@ func nodeAdd(t *testing.T, editor *kit.Node, label string, x, y float32, items [
 	require.True(t, kit.SetPropNum(n, "ny", float64(y)))
 	require.True(t, kit.SetPropNum(n, "nwidth", 140))
 	require.True(t, editor.Add(n))
+
 	return n
 }
 
@@ -55,6 +57,7 @@ func nodeLayout(t *testing.T, ctx *kit.Context, editor *kit.Node, panx, pany, zo
 
 func nodeCenter(editor, n *kit.Node) (int, int) {
 	x, y, w, _ := GraphNodeScreenRect(editor, n)
+
 	return int(x + w/2), int(y + 45)
 }
 
@@ -73,6 +76,7 @@ func nodeNear(a uint32, c [4]uint8, d int) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -107,26 +111,7 @@ func TestNodeEditorNodesSocketsAndControls(t *testing.T) {
 	_, ok = sockGet(mid, true, 2)
 	require.False(t, ok)
 
-	require.Equal(t, 3, ctlCount(mid))
-	c, ok := ctlGet(mid, 0)
-	require.True(t, ok)
-	require.Equal(t, ctlButton, c.Kind)
-	require.Equal(t, "Run", c.Label)
-	c, ok = ctlGet(mid, 1)
-	require.True(t, ok)
-	require.Equal(t, ctlCheck, c.Kind)
-	require.Equal(t, 1, c.Value)
-	c, ok = ctlGet(mid, 2)
-	require.True(t, ok)
-	require.Equal(t, ctlMenu, c.Kind)
-	require.Equal(t, "Mode", c.Label)
-	require.Equal(t, "Fast;Exact", c.Opts)
-	opt, ok := ctlOption(&c, 1)
-	require.True(t, ok)
-	require.Equal(t, "Exact", opt)
-	_, ok = ctlOption(&c, 2)
-	require.False(t, ok)
-
+	checkMathControls(t, mid)
 	require.Equal(t, float64(140), kit.GetPropNum(mid, "nwidth"))
 	require.Equal(t, float64(300), kit.GetPropNum(mid, "nx"))
 	require.Equal(t, float64(20), kit.GetPropNum(mid, "ny"))
@@ -350,10 +335,12 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 	// inside the node, on the output row: not a field
 	require.False(t, func() bool {
 		_, _, ok := fieldAt(editor, int(nx)-40, int(ny))
+
 		return ok
 	}())
 	require.True(t, func() bool {
 		_, _, ok := fieldAt(editor, int(ix), int(iy))
+
 		return !ok
 	}())
 
@@ -368,6 +355,7 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 	}
 	require.False(t, func() bool {
 		_, _, ok := ctlAt(editor, cx, cy)
+
 		return ok
 	}())
 }
@@ -432,23 +420,7 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
 	}
 
-	// a box over everything selects all; a click on empty space clears.
-	x0, y0 := sx(editor, 20), sy(editor, 20)
-	x1, y1 := sx(editor, 600), sy(editor, 450)
-	ctx.Press(int(x0), int(y0), 0)
-	ctx.Motion(int(x1), int(y1), 0)
-	ctx.Release(int(x1), int(y1), 0)
-
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
-	}
-	ex, ey := sx(editor, 620), sy(editor, 470)
-	ctx.Press(int(ex), int(ey), 0)
-	ctx.Release(int(ex), int(ey), 0)
-
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
-	}
+	checkBoxSelection(t, ctx, editor)
 }
 
 func TestNodeEditorControlValuesAndMenus(t *testing.T) {
@@ -504,35 +476,14 @@ func TestNodeEditorControlValuesAndMenus(t *testing.T) {
 	require.Equal(t, 1, c.Value)
 	require.Equal(t, "d|Mode|1|Fast;Exact", n.Items.V[c.Item])
 
-	// dragging a float field steps 0.01 per pixel; the last value is written.
-	ax, ay := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 0)))
-	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+10, ay, 0)
-	ctx.Release(ax+10, ay, 0)
-	so, _ := sockGet(n, true, 0)
-	require.Equal(t, "0.600", so.Value)
-
-	// kit.Ctrl quantizes the float to 0.1.
-	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+17, ay, kit.Ctrl)
-	ctx.Release(ax+17, ay, kit.Ctrl)
-	so, _ = sockGet(n, true, 0)
-	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
-
-	// an int field steps 1/16 per pixel and writes an integer.
-	ix, iy := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 1)))
-	ctx.Press(ix, iy, 0)
-	ctx.Motion(ix+16, iy, 0)
-	ctx.Release(ix+16, iy, 0)
-	so, _ = sockGet(n, true, 1)
-	require.Equal(t, "4", so.Value)
-	require.Equal(t, "i|Count|int|4", n.Items.V[so.Item])
+	checkValueDrags(t, ctx, editor, n)
 }
 
 func mustCtl(t *testing.T, n *kit.Node, k int) Ctl {
 	t.Helper()
 	c, ok := ctlGet(n, k)
 	require.True(t, ok)
+
 	return c
 }
 
@@ -609,26 +560,7 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 	}
 	require.True(t, foundAct, "active outline is not white")
 
-	// the link's inner color (float gray) at its midpoint.
-	lx0, ly0, ok := GraphNodeSocketPos(editor, a, false, 0)
-	require.True(t, ok)
-	lx1, ly1, ok := GraphNodeSocketPos(editor, b, true, 0)
-	require.True(t, ok)
-	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
-
-	foundLink := false
-	for y := my - 2; y <= my+2 && !foundLink; y++ {
-		for x := mx - 2; x <= mx+2; x++ {
-			p := nodePx(r, x, y)
-			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
-			if rr > 120 && rr < 190 && gg > 120 && gg < 190 && bb > 120 && bb < 190 {
-				foundLink = true
-				break
-			}
-		}
-	}
-	require.True(t, foundLink, "link inner color not found at %d,%d", mx, my)
-
+	checkLinkPixels(t, r, editor, a, b)
 	// the background outside every node.
 	bg := nodePx(r, 690, 490)
 	require.True(t, nodeNear(bg, theme.NodeBack, 20) || nodeNear(bg, theme.NodeGrid, 20),
@@ -668,6 +600,7 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 		}
 		// B->C, C->D, A->D
 		NodeEditorSetLinks(editor, []Link{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
+
 		return editor, nodes
 	}
 
@@ -700,4 +633,98 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 		require.Same(t, nodes[1], editor.Kids[l.From])
 		require.Same(t, nodes[2], editor.Kids[l.To])
 	})
+}
+
+func checkMathControls(t *testing.T, mid *kit.Node) {
+	t.Helper()
+	require.Equal(t, 3, ctlCount(mid))
+	c, ok := ctlGet(mid, 0)
+	require.True(t, ok)
+	require.Equal(t, ctlButton, c.Kind)
+	require.Equal(t, "Run", c.Label)
+	c, ok = ctlGet(mid, 1)
+	require.True(t, ok)
+	require.Equal(t, ctlCheck, c.Kind)
+	require.Equal(t, 1, c.Value)
+	c, ok = ctlGet(mid, 2)
+	require.True(t, ok)
+	require.Equal(t, ctlMenu, c.Kind)
+	require.Equal(t, "Mode", c.Label)
+	require.Equal(t, "Fast;Exact", c.Opts)
+	opt, ok := ctlOption(&c, 1)
+	require.True(t, ok)
+	require.Equal(t, "Exact", opt)
+	_, ok = ctlOption(&c, 2)
+	require.False(t, ok)
+}
+
+func checkBoxSelection(t *testing.T, ctx *kit.Context, editor *kit.Node) {
+	t.Helper()
+	// a box over everything selects all; a click on empty space clears.
+	x0, y0 := sx(editor, 20), sy(editor, 20)
+	x1, y1 := sx(editor, 600), sy(editor, 450)
+	ctx.Press(int(x0), int(y0), 0)
+	ctx.Motion(int(x1), int(y1), 0)
+	ctx.Release(int(x1), int(y1), 0)
+
+	for _, kid := range editor.Kids {
+		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
+	}
+	ex, ey := sx(editor, 620), sy(editor, 470)
+	ctx.Press(int(ex), int(ey), 0)
+	ctx.Release(int(ex), int(ey), 0)
+
+	for _, kid := range editor.Kids {
+		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
+	}
+}
+
+func checkValueDrags(t *testing.T, ctx *kit.Context, editor, n *kit.Node) {
+	t.Helper()
+	// dragging a float field steps 0.01 per pixel; the last value is written.
+	ax, ay := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 0)))
+	ctx.Press(ax, ay, 0)
+	ctx.Motion(ax+10, ay, 0)
+	ctx.Release(ax+10, ay, 0)
+	so, _ := sockGet(n, true, 0)
+	require.Equal(t, "0.600", so.Value)
+
+	// kit.Ctrl quantizes the float to 0.1.
+	ctx.Press(ax, ay, 0)
+	ctx.Motion(ax+17, ay, kit.Ctrl)
+	ctx.Release(ax+17, ay, kit.Ctrl)
+	so, _ = sockGet(n, true, 0)
+	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
+
+	// an int field steps 1/16 per pixel and writes an integer.
+	ix, iy := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 1)))
+	ctx.Press(ix, iy, 0)
+	ctx.Motion(ix+16, iy, 0)
+	ctx.Release(ix+16, iy, 0)
+	so, _ = sockGet(n, true, 1)
+	require.Equal(t, "4", so.Value)
+	require.Equal(t, "i|Count|int|4", n.Items.V[so.Item])
+}
+
+func checkLinkPixels(t *testing.T, r *gpu.Raster, editor, a, b *kit.Node) {
+	t.Helper()
+	// the link's inner color (float gray) at its midpoint.
+	lx0, ly0, ok := GraphNodeSocketPos(editor, a, false, 0)
+	require.True(t, ok)
+	lx1, ly1, ok := GraphNodeSocketPos(editor, b, true, 0)
+	require.True(t, ok)
+	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
+
+	foundLink := false
+	for y := my - 2; y <= my+2 && !foundLink; y++ {
+		for x := mx - 2; x <= mx+2; x++ {
+			p := nodePx(r, x, y)
+			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+			if min(rr, gg, bb) > 120 && max(rr, gg, bb) < 190 {
+				foundLink = true
+				break
+			}
+		}
+	}
+	require.True(t, foundLink, "link inner color not found at %d,%d", mx, my)
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command dropdown selects an interaction mode from a list.
 package main
 
 import (
@@ -10,6 +11,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region dropdown

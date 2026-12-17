@@ -10,12 +10,6 @@ type Uniforms map[string]float64
 // ErrShaderUnavailable means the platform cannot run a fragment shader.
 var ErrShaderUnavailable = errors.New("gpu: fragment shaders unavailable")
 
-const shaderVertex = `#version 300 es
-void main() {
-    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}`
-
 type shaderDriver interface {
 	draw(dst []byte, w, h int, source string, uniforms Uniforms) error
 	close()
@@ -44,6 +38,7 @@ func (c *ShaderCache) Render(dst []byte, w, h int, source string, uniforms Unifo
 	if c.err != nil {
 		return c.err
 	}
+
 	return c.driver.draw(dst[:w*h*4], w, h, source, uniforms)
 }
 

@@ -51,6 +51,7 @@ func makeAssets(dir string) (mediaAssets, error) {
 	}
 	fail := func(err error) (mediaAssets, error) {
 		_ = os.RemoveAll(own)
+
 		return mediaAssets{}, err
 	}
 
@@ -70,6 +71,7 @@ func makeAssets(dir string) (mediaAssets, error) {
 	if err := os.WriteFile(a.video, clip, 0o600); err != nil {
 		return fail(err)
 	}
+
 	return a, nil
 }
 
@@ -90,6 +92,7 @@ func gradientImage(w, h int) *image.RGBA {
 			})
 		}
 	}
+
 	return img
 }
 
@@ -104,6 +107,7 @@ func checkerImage(w, h int) *image.RGBA {
 			img.SetRGBA(x, y, c)
 		}
 	}
+
 	return img
 }
 
@@ -114,8 +118,10 @@ func writeGIF(path string) error {
 	}
 	if err := encodeGIF(f); err != nil {
 		_ = f.Close()
+
 		return err
 	}
+
 	return f.Close()
 }
 
@@ -144,6 +150,7 @@ func encodeGIF(wr io.Writer) error {
 		}
 		out[f] = frame
 	}
+
 	return gif.EncodeAll(wr, &gif.GIF{Image: out, Delay: delays, LoopCount: 0})
 }
 
@@ -154,5 +161,6 @@ func clamp01(v float64) float64 {
 	if v > 1 {
 		return 1
 	}
+
 	return v
 }

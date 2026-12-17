@@ -36,6 +36,7 @@ func (e *editor) pick(p *pane, mode kit.FBMode) {
 	paths, count, err := e.app.Ctx.Picker.Pick(title, mode, dir, file, nil, false)
 	if err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	if count == 0 || len(paths) == 0 {
@@ -55,8 +56,10 @@ func resolve(path string) (string, error) {
 	}
 	if _, err = os.Lstat(abs); errors.Is(err, os.ErrNotExist) {
 		dir, err := filepath.EvalSymlinks(filepath.Dir(abs))
+
 		return filepath.Join(dir, filepath.Base(abs)), err
 	}
+
 	return filepath.EvalSymlinks(abs)
 }
 
@@ -66,6 +69,7 @@ func (e *editor) find(path string) *document {
 			return d
 		}
 	}
+
 	return nil
 }
 
@@ -73,29 +77,35 @@ func (e *editor) open(p *pane, path string) {
 	path, err := resolve(path)
 	if err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	if d := e.find(path); d != nil {
 		e.show(p, d)
+
 		return
 	}
 	info, err := os.Stat(path)
 	if err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	if !info.Mode().IsRegular() {
 		e.warn("Choose a regular text file.", false)
+
 		return
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	src := string(b)
 	if !utf8.ValidString(src) || strings.ContainsRune(src, 0) {
 		e.warn("Cannot open "+filepath.Base(path)+": expected UTF-8 text.", false)
+
 		return
 	}
 	crlf := strings.Contains(src, "\r\n") && strings.Count(src, "\r\n") == strings.Count(src, "\n")
@@ -109,6 +119,7 @@ func (e *editor) open(p *pane, path string) {
 func (e *editor) save(p *pane) {
 	if p.doc.path == "" {
 		e.pick(p, kit.FBModeSave)
+
 		return
 	}
 	e.write(p.doc, p.doc.path)
@@ -118,10 +129,12 @@ func (e *editor) write(d *document, path string) {
 	path, err := resolve(path)
 	if err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	if other := e.find(path); other != nil && other != d {
 		e.warn("That file is already open. Choose another name.", false)
+
 		return
 	}
 	src := text.TextareaText(d.input)
@@ -131,6 +144,7 @@ func (e *editor) write(d *document, path string) {
 	}
 	if err := replaceFile(path, data); err != nil {
 		e.warn(err.Error(), false)
+
 		return
 	}
 	d.path, d.name, d.saved = path, filepath.Base(path), src
@@ -166,5 +180,6 @@ func replaceFile(path, data string) error {
 	if err != nil {
 		return errors.Join(err, os.Remove(f.Name()))
 	}
+
 	return nil
 }

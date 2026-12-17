@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command grid-basic presents materials as icon and color tiles.
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region grid-basic

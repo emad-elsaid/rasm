@@ -5,8 +5,9 @@
 package templates
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 
@@ -21,6 +22,7 @@ func iconNames(n *kit.Node) []string {
 	for i := range names {
 		names[i], _ = kit.PropStrsAt(n, "icons", i)
 	}
+
 	return names
 }
 
@@ -36,29 +38,8 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 		OnUnlink: func() { unlinked++ },
 		Padding:  2,
 	})
-	require.Equal(t, "row", sel.Type())
-	require.Len(t, sel.Kids, 5)
-	require.Equal(t, 2, sel.Padding)
-	require.NotZero(t, sel.Flags&kit.NFAlign)
-
-	browse, name, fake, dup, unlink := sel.Kids[0], sel.Kids[1], sel.Kids[2], sel.Kids[3], sel.Kids[4]
-	require.Equal(t, "dropdown", browse.Type())
-	require.NotZero(t, browse.Flags&kit.NFIconOnly)
-	require.Zero(t, browse.Weight)
-	require.Equal(t, []string{"Metal", "Glass"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, iconNames(browse), "one icon per item")
-	require.Equal(t, "text", name.Type())
-	require.InDelta(t, 6, name.Weight, 1e-6)
-	require.Equal(t, "Metal", IDSelectorValue(sel))
-	empty := IDSelector([]string{"Metal", "Glass"}, "", IDSelectorOpts{})
-	require.Equal(t, "", IDSelectorValue(empty), "\"\" is upstream's empty selection")
-	require.Equal(t, "toggle", fake.Type())
-	require.NotZero(t, fake.Flags&kit.NFEmboss)
-	require.Equal(t, kit.IconsLookup("FAKE_USER_OFF"), fake.Icon)
-	require.Equal(t, kit.IconsLookup("FAKE_USER_ON"), fake.IconOn)
-	require.True(t, IDSelectorFakeUser(sel))
-	require.Zero(t, dup.Weight)
-	require.Zero(t, unlink.Weight)
+	checkSelectorControls(t, sel)
+	browse, name, dup, unlink := sel.Kids[0], sel.Kids[1], sel.Kids[3], sel.Kids[4]
 
 	root := Column(sel)
 	coretest.Bind(root)
@@ -100,23 +81,6 @@ func TestIDSelectorMappingAndCallbacks(t *testing.T) {
 	Click(dup)
 	require.Equal(t, "Data.002", IDSelectorValue(sel))
 	require.Equal(t, "Data.002", created)
-
-	// the value setter selects an item and reports, silent does not
-	SetIDSelectorValue(sel, "Metal")
-	require.Equal(t, "Metal", changed)
-	require.Equal(t, 0, int(browse.Value))
-	changed = ""
-	SetIDSelectorValueSilent(sel, "Plastic")
-	require.Empty(t, changed)
-	require.Equal(t, 1, int(browse.Value))
-
-	// external item replacement keeps an icon per item
-	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
-	require.Equal(t, []string{"Wood", "Stone", "Air"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL", "MATERIAL"}, iconNames(browse))
-
-	SetIDSelectorFakeUser(sel, false)
-	require.False(t, IDSelectorFakeUser(sel))
 }
 
 func TestPathFieldMappingAndBrowse(t *testing.T) {
@@ -175,9 +139,11 @@ func TestPathFieldUsesContextPicker(t *testing.T) {
 	field := PathField("Path", "/old", PathFieldOpts{})
 	ctx := kit.NewContext(Column(field))
 	defer ctx.Free()
-	ctx.Picker = kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-		return []string{"/tmp/picked"}, 1, nil
-	})
+	ctx.Picker = kit.FilePickerFunc(
+		func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+			return []string{"/tmp/picked"}, 1, nil
+		},
+	)
 	PathFieldBrowse(field)
 	require.Equal(t, "/tmp/picked", PathFieldValue(field))
 }
@@ -218,5 +184,59 @@ func rectNonZero(r *gpu.Raster, n *kit.Node) int {
 			}
 		}
 	}
+
 	return count
+}
+
+func checkSelectorControls(t *testing.T, sel *kit.Node) {
+	t.Helper()
+	require.Equal(t, "row", sel.Type())
+	require.Len(t, sel.Kids, 5)
+	require.Equal(t, 2, sel.Padding)
+	require.NotZero(t, sel.Flags&kit.NFAlign)
+
+	browse, name, fake, dup, unlink := sel.Kids[0], sel.Kids[1], sel.Kids[2], sel.Kids[3], sel.Kids[4]
+	require.Equal(t, "dropdown", browse.Type())
+	require.NotZero(t, browse.Flags&kit.NFIconOnly)
+	require.Zero(t, browse.Weight)
+	require.Equal(t, []string{"Metal", "Glass"}, IDSelectorItems(sel))
+	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, iconNames(browse), "one icon per item")
+	require.Equal(t, "text", name.Type())
+	require.InDelta(t, 6, name.Weight, 1e-6)
+	require.Equal(t, "Metal", IDSelectorValue(sel))
+	empty := IDSelector([]string{"Metal", "Glass"}, "", IDSelectorOpts{})
+	require.Equal(t, "", IDSelectorValue(empty), "\"\" is upstream's empty selection")
+	require.Equal(t, "toggle", fake.Type())
+	require.NotZero(t, fake.Flags&kit.NFEmboss)
+	require.Equal(t, kit.IconsLookup("FAKE_USER_OFF"), fake.Icon)
+	require.Equal(t, kit.IconsLookup("FAKE_USER_ON"), fake.IconOn)
+	require.True(t, IDSelectorFakeUser(sel))
+	require.Zero(t, dup.Weight)
+	require.Zero(t, unlink.Weight)
+}
+
+func TestIDSelectorSetters(t *testing.T) {
+	var changed string
+	sel := IDSelector([]string{"Metal", "Plastic"}, "Plastic", IDSelectorOpts{
+		Icon: "MATERIAL", FakeUser: true, OnChange: func(name string) { changed = name },
+	})
+	coretest.Bind(Column(sel))
+	browse := sel.Kids[0]
+
+	// the value setter selects an item and reports, silent does not
+	SetIDSelectorValue(sel, "Metal")
+	require.Equal(t, "Metal", changed)
+	require.Equal(t, 0, int(browse.Value))
+	changed = ""
+	SetIDSelectorValueSilent(sel, "Plastic")
+	require.Empty(t, changed)
+	require.Equal(t, 1, int(browse.Value))
+
+	// external item replacement keeps an icon per item
+	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
+	require.Equal(t, []string{"Wood", "Stone", "Air"}, IDSelectorItems(sel))
+	require.Equal(t, []string{"MATERIAL", "MATERIAL", "MATERIAL"}, iconNames(browse))
+
+	SetIDSelectorFakeUser(sel, false)
+	require.False(t, IDSelectorFakeUser(sel))
 }

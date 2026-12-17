@@ -23,6 +23,7 @@ func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error)
 	if info.Name != selection.Browser {
 		return nil, kit.ErrNoHost
 	}
+
 	return wasm.NewWindow(title, ctx, w, h)
 }
 
@@ -32,15 +33,17 @@ func hostCandidates() []selection.HostOption {
 	if !ok {
 		detail = "no document"
 	}
+
 	return []selection.HostOption{
 		{Name: selection.Browser, Available: ok, Detail: detail},
 		{Name: selection.Headless, Available: true},
 	}
 }
 
-func rendererCandidates(host string) []selection.RendererOption {
+func platformRenderers(host string) []selection.RendererOption {
 	if host == selection.Browser {
 		return wasm.RendererCandidates()
 	}
+
 	return []selection.RendererOption{{Name: selection.Software, Available: true}}
 }

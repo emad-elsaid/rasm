@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command todo-step-4 creates tasks from the text field.
 package main
 
 import (

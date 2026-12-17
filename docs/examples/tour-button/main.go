@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-button pairs a greeting with a Save button.
 package main
 
 import (

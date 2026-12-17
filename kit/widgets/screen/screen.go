@@ -10,9 +10,11 @@
 
 package screen
 
-import "slices"
+import (
+	"slices"
 
-import "github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 // Screen states (bScreen.state).
 const (
@@ -194,6 +196,7 @@ func screenDataOf(n *kit.Node) *screenData {
 	if s, ok := n.Widget.(*Screen); ok {
 		return &s.data
 	}
+
 	return nil
 }
 
@@ -204,6 +207,7 @@ func areaOf(n *kit.Node) *areaData {
 	if a, ok := n.Widget.(*Area); ok {
 		return &a.data
 	}
+
 	return nil
 }
 
@@ -212,6 +216,7 @@ func areaScreen(n *kit.Node) *kit.Node {
 	if n != nil && n.Parent != nil && kit.Is[*Screen](n.Parent) {
 		return n.Parent
 	}
+
 	return nil
 }
 
@@ -237,6 +242,21 @@ func edgeAlignTolerance(rd *kit.Renderer) float32 {
 
 // -- screen -----------------------------------------------------------
 
+// Screen tiles editor areas with shared, draggable edges.
+type Screen struct {
+	kit.Base
+	data screenData
+}
+
+// NewScreen is a new "screen" node (empty; add an area and lay it out).
+func NewScreen() *Screen {
+	w := &Screen{}
+	kit.InitBase(w)
+
+	return w
+}
+
+// Destroy releases the screen’s vertices and edges.
 func (widget *Screen) Destroy() {
 	n := widget.BaseWidget()
 	if screen := screenDataOf(n); screen != nil {
@@ -248,6 +268,7 @@ func screenHostContent(n *kit.Node) bool {
 	return screenDataOf(n).hostContent
 }
 
+// Measure returns the pixel size of a 30 by 20 UI unit screen.
 func (widget *Screen) Measure(rd *kit.Renderer) (int, int) {
 	return 30 * rd.Unit(), 20 * rd.Unit()
 }
@@ -259,6 +280,7 @@ func screenFirstArea(n *kit.Node, rect *kit.Rect) {
 	sv2 := screenGeomVertexAdd(screen, rect.Xmin, rect.Ymax-1)
 	sv3 := screenGeomVertexAdd(screen, rect.Xmax-1, rect.Ymax-1)
 	sv4 := screenGeomVertexAdd(screen, rect.Xmax-1, rect.Ymin)
+
 	screenGeomEdgeAdd(screen, sv1, sv2)
 	screenGeomEdgeAdd(screen, sv2, sv3)
 	screenGeomEdgeAdd(screen, sv3, sv4)
@@ -279,6 +301,7 @@ func screenEnsureVerts(rd *kit.Renderer, n *kit.Node) {
 	screenFirstArea(n, &rect)
 }
 
+// Arrange fits the area layout to the current window rectangle.
 func (widget *Screen) Arrange(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	if len(n.Kids) == 0 || n.W < 2 || n.H < 2 {
@@ -322,6 +345,7 @@ func (widget *Screen) Arrange(rd *kit.Renderer) {
 	}
 }
 
+// DrawTree draws visible areas, borders and active operation previews.
 func (widget *Screen) DrawTree(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	if !n.Visible() {
@@ -354,21 +378,24 @@ func (widget *Screen) DrawTree(rd *kit.Renderer) {
 	if screen.jd.sa2 != nil {
 		sa2 = areaOf(screen.jd.sa2)
 	}
-	if screen.op == opJoin && sa1 != nil {
-		if sa1 == sa2 && screen.jd.splitFac > 0 {
-			screenDrawSplitPreview(rd, n, sa1, screen.jd.splitDir, screen.jd.splitFac)
-		} else if sa2 != nil && sa1 != sa2 {
-			screenDrawJoinHighlight(rd, n, sa1, sa2, screen.jd.dir)
-			if screen.jd.dir == dirNone {
-				screenDrawDockPreview(rd, n, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
-			}
+
+	switch {
+	case screen.op == opJoin && sa1 != nil && sa1 == sa2 && screen.jd.splitFac > 0:
+
+		screenDrawSplitPreview(rd, n, sa1, screen.jd.splitDir, screen.jd.splitFac)
+	case screen.op == opJoin && sa1 != nil && sa2 != nil && sa1 != sa2:
+		screenDrawJoinHighlight(rd, n, sa1, sa2, screen.jd.dir)
+		if screen.jd.dir == dirNone {
+			screenDrawDockPreview(rd, n, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
 		}
-	} else if screen.op == opSplit && sa1 != nil && screen.jd.splitFac > 0 {
+
+	case screen.op == opSplit && sa1 != nil && screen.jd.splitFac > 0:
 		screenDrawSplitPreview(rd, n, sa1, screen.jd.splitDir, screen.jd.splitFac)
 	}
 	rd.ClipPop()
 }
 
+// Hit prioritizes action zones over shared edges and area contents.
 func (widget *Screen) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	screen := screenDataOf(n)
@@ -384,6 +411,7 @@ func (widget *Screen) Hit(x, y int) *kit.Node {
 			if az.Type == azoneArea {
 				return n
 			}
+
 			return areaNode
 		}
 	}
@@ -399,9 +427,11 @@ func (widget *Screen) Hit(x, y int) *kit.Node {
 			return f
 		}
 	}
+
 	return nil
 }
 
+// PointerMove updates the highlighted area under the pointer.
 func (widget *Screen) PointerMove(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	// the area under the pointer gets the brighter outline
@@ -411,25 +441,31 @@ func (widget *Screen) PointerMove(e *kit.InputEvent) int {
 	if area != screen.active {
 		screen.active = area
 		kit.Invalidate(n)
+
 		return 1
 	}
+
 	return 0
 }
 
+// AnimTarget returns one during an edge move and zero otherwise.
 func (widget *Screen) AnimTarget() float32 {
 	n := widget.BaseWidget()
 	if screenDataOf(n).op == opMove {
 		return 1
 	}
+
 	return 0
 }
 
+// Accept permits the first area or another area already placed by the screen.
 func (widget *Screen) Accept(child *kit.Node) bool {
 	n := widget.BaseWidget()
 	// only areas; past the first, only those the screen placed
 	if !kit.Is[*Area](child) {
 		return false
 	}
+
 	return len(n.Kids) == 0 || areaOf(child).v1 != nil
 }
 
@@ -440,9 +476,11 @@ func screenClosing(screenNode *kit.Node) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
+// Detach closes a host-removed area before unlinking its geometry.
 func (widget *Screen) Detach(child *kit.Node) {
 	n := widget.BaseWidget()
 	screen := screenDataOf(n)
@@ -472,6 +510,7 @@ func (widget *Screen) Detach(child *kit.Node) {
 	area.closing = false // closed: its unlink comes next
 }
 
+// Detached clears placement and reports host removals after unlinking.
 func (widget *Screen) Detached(child *kit.Node) {
 	n := widget.BaseWidget()
 	if !kit.Is[*Area](child) {
@@ -487,28 +526,32 @@ func (widget *Screen) Detached(child *kit.Node) {
 	}
 }
 
+// SetNum toggles host-drawn content through the transparent property.
 func (widget *Screen) SetNum(key string, v float64) bool {
 	n := widget.BaseWidget()
 
-	switch key {
-	case "transparent":
+	if key == "transparent" {
 		screenDataOf(n).hostContent = v != 0
 		kit.Invalidate(n)
+
 		return true
 	}
+
 	return false
 }
 
+// GetNum reads the transparent property as zero or one.
 func (widget *Screen) GetNum(key string) (float64, bool) {
 	n := widget.BaseWidget()
 
-	switch key {
-	case "transparent":
+	if key == "transparent" {
 		return boolFloat(screenDataOf(n).hostContent), true
 	}
+
 	return 0, false
 }
 
+// SetStr restores a layout or limits operations to resizing.
 func (widget *Screen) SetStr(key, v string) bool {
 	n := widget.BaseWidget()
 
@@ -521,11 +564,14 @@ func (widget *Screen) SetStr(key, v string) bool {
 		}
 		screenDataOf(n).resizeOnly = v == "resize"
 		screenChanged(n)
+
 		return true
 	}
+
 	return false
 }
 
+// GetStr returns the serialized layout or the allowed operation mode.
 func (widget *Screen) GetStr(key string) (string, bool) {
 	n := widget.BaseWidget()
 
@@ -536,27 +582,45 @@ func (widget *Screen) GetStr(key string) (string, bool) {
 		if screenDataOf(n).resizeOnly {
 			return "resize", true
 		}
+
 		return "all", true
 	}
+
 	return "", false
 }
 
-type Screen struct {
-	kit.Base
-	data screenData
-}
-
+// WidgetInfo identifies an interactive screen with a 0.1-second animation.
 func (*Screen) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1}
 }
 
+// CursorAt chooses a pointer for the current screen operation or hit location.
 func (widget *Screen) CursorAt(x, y int) int {
 	n := widget.BaseWidget()
+
 	return screenCursorAt(n, x, y)
 }
 
 // -- area -------------------------------------------------------------
 
+// Area hosts one main view and auxiliary editor regions.
+type Area struct {
+	kit.Base
+	data areaData
+}
+
+// NewArea is a new "area" node showing editor.
+func NewArea(editor string) *Area {
+	a := &Area{}
+	n := kit.InitBase(a)
+	areaNextID++
+	a.data = areaData{id: areaNextID, node: &a.Base}
+	n.Text = editor
+
+	return a
+}
+
+// Destroy discards pending region settings.
 func (widget *Area) Destroy() {
 	n := widget.BaseWidget()
 	if area := areaOf(n); area != nil {
@@ -564,6 +628,7 @@ func (widget *Area) Destroy() {
 	}
 }
 
+// Measure combines the main view with visible nonoverlapping regions.
 func (widget *Area) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	// the main region's natural size plus the regions around it
@@ -575,23 +640,31 @@ func (widget *Area) Measure(rd *kit.Renderer) (int, int) {
 		if r == nil {
 			w = max(w, cw)
 			h = max(h, ch)
-		} else if !regionIsHidden(r) && !r.Overlap && r.Alignment != RgnAlignFloat {
-			if r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight {
-				if r.SizeX > 1 {
-					sideW += int(float32(r.SizeX) * rd.Scale())
-				} else {
-					sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale())
-				}
-			} else if regionTypeInfo(r.Type).FixedHeight {
-				sideH += screenHeadersize(rd)
+			continue
+		}
+		if regionIsHidden(r) || r.Overlap || r.Alignment == RgnAlignFloat {
+			continue
+		}
+
+		switch {
+		case r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight:
+
+			if r.SizeX > 1 {
+				sideW += int(float32(r.SizeX) * rd.Scale())
 			} else {
-				sideH += ch
+				sideW += int(float32(regionTypeInfo(r.Type).PrefSizeX) * rd.Scale())
 			}
+		case regionTypeInfo(r.Type).FixedHeight:
+			sideH += screenHeadersize(rd)
+		default:
+			sideH += ch
 		}
 	}
+
 	return max(w+sideW, 4*rd.Unit()), max(h+sideH, 2*screenHeadersize(rd))
 }
 
+// Arrange restores pending regions and updates their rectangles and action zones.
 func (widget *Area) Arrange(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	area := areaOf(n)
@@ -608,6 +681,7 @@ func (widget *Area) Arrange(rd *kit.Renderer) {
 			kit.Arrange(c, n.X, n.Y, 0, 0, rd)
 		}
 		area.azones = area.azones[:0]
+
 		return
 	}
 	if screenNode != nil {
@@ -617,6 +691,7 @@ func (widget *Area) Arrange(rd *kit.Renderer) {
 	}
 }
 
+// DrawTree paints the main view beneath auxiliary regions and any lifted panel.
 func (widget *Area) DrawTree(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	if !n.Visible() || n.W <= 0 || n.H <= 0 {
@@ -658,6 +733,7 @@ func (widget *Area) DrawTree(rd *kit.Renderer) {
 	rd.ClipPop()
 }
 
+// Hit tests action zones and auxiliary regions before the main view.
 func (widget *Area) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	area := areaOf(n)
@@ -668,7 +744,6 @@ func (widget *Area) Hit(x, y int) *kit.Node {
 	// regions over the main region first
 	for pass := 1; pass >= 0; pass-- {
 		for _, c := range slices.Backward(n.Kids) {
-
 			if (regionOf(c) != nil) != (pass == 1) {
 				continue
 			}
@@ -687,20 +762,22 @@ func (widget *Area) Hit(x, y int) *kit.Node {
 	for _, c := range n.Kids {
 		r := regionOf(c)
 		if r != nil && r.Visible && c.Contains(x, y) &&
-			(r.Type == RgnHeader || r.Type == RgnToolHeader ||
-				r.Type == RgnFooter || r.Type == RgnNavBar) {
+			regionHasMenu(r.Type) {
 			return n
 		}
 	}
+
 	return nil
 }
 
+// SetStr assigns an editor name or switches between normal, maximized and focus modes.
 func (widget *Area) SetStr(key, v string) bool {
 	n := widget.BaseWidget()
 
 	switch key {
 	case "editor":
 		n.Text = v
+
 		return true
 	case "full":
 		screenNode := areaScreen(n)
@@ -730,11 +807,14 @@ func (widget *Area) SetStr(key, v string) bool {
 				screenStateToggle(screenNode, n, state)
 			}
 		}
+
 		return true
 	}
+
 	return false
 }
 
+// GetStr reads the editor name or full-screen mode, empty in normal mode.
 func (widget *Area) GetStr(key string) (string, bool) {
 	n := widget.BaseWidget()
 
@@ -748,11 +828,14 @@ func (widget *Area) GetStr(key string) (string, bool) {
 		case ScreenFull:
 			return "focus", true
 		}
+
 		return "", true
 	}
+
 	return "", false
 }
 
+// Accept permits auxiliary regions and at most one main view.
 func (widget *Area) Accept(child *kit.Node) bool {
 	n := widget.BaseWidget()
 	// one main region: other children say which region they are first
@@ -765,22 +848,21 @@ func (widget *Area) Accept(child *kit.Node) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
-type Area struct {
-	kit.Base
-	data areaData
-}
-
+// WidgetInfo exposes the area as an interactive pane.
 func (*Area) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "area", A11yRole: kit.RolePane, Flags: kit.ClsInteractive}
 }
 
+// ForwardEvent returns the enclosing screen or nil for a standalone area.
 func (widget *Area) ForwardEvent() *kit.Node {
 	return areaScreen(&widget.Base)
 }
 
+// Key dispatches area and region shortcuts.
 func (widget *Area) Key(e *kit.InputEvent) int {
 	return areaKey(&widget.Base, e)
 }
@@ -793,11 +875,13 @@ func regionProps(n *kit.Node) *Region {
 		if rgnOf(n).Type == RgnWindow {
 			return nil
 		}
+
 		return rgnOf(n)
 	}
 	if kit.Is[*Areaheader](n) || kit.Is[*Sidebar](n) {
 		return regionEnsure(n)
 	}
+
 	return nil
 }
 
@@ -856,6 +940,7 @@ func regionSetNum(n *kit.Node, key string, v float64) int {
 		return 0
 	}
 	regionPropsChanged(n)
+
 	return 1
 }
 
@@ -871,6 +956,7 @@ func regionGetNum(n *kit.Node, key string) (float64, bool) {
 		if regionAxisX(r) {
 			return float64(r.SizeX), true
 		}
+
 		return float64(r.SizeY), true
 	case "hidden":
 		return boolFloat(regionIsHidden(r)), true
@@ -881,6 +967,7 @@ func regionGetNum(n *kit.Node, key string) (float64, bool) {
 	case "maxsize":
 		return float64(r.MaxSize), true
 	}
+
 	return 0, false
 }
 
@@ -897,6 +984,7 @@ func sideFromName(v string) int {
 	case "float":
 		return RgnAlignFloat
 	}
+
 	return -1
 }
 
@@ -911,6 +999,7 @@ func sideName(alignment int) string {
 	case RgnAlignRight:
 		return "right"
 	}
+
 	return "float"
 }
 
@@ -918,27 +1007,7 @@ func sideName(alignment int) string {
 // -1 a value it does not take.
 func regionSetStr(n *kit.Node, key, v string) int {
 	if key == "region" {
-		typ := regionTypeFromName(v)
-		if typ < 0 {
-			return -1
-		}
-		var area *kit.Node
-		if n.Parent != nil && kit.Is[*Area](n.Parent) {
-			area = n.Parent
-		}
-		if area != nil && typ != RgnWindow {
-			other := areaRegionFind(area, typ)
-			if other != nil && other != n {
-				return -1 // one region of each type
-			}
-		}
-		r := regionEnsure(n)
-		if r.Type != typ {
-			r.Type = typ
-			r.Alignment = regionTypeInfo(typ).Alignment
-		}
-		regionPropsChanged(n)
-		return 1
+		return regionSetType(n, v)
 	}
 	r := regionProps(n)
 	if r == nil {
@@ -965,6 +1034,7 @@ func regionSetStr(n *kit.Node, key, v string) int {
 		return 0
 	}
 	regionPropsChanged(n)
+
 	return 1
 }
 
@@ -977,6 +1047,7 @@ func regionGetStr(n *kit.Node, key string) (string, bool) {
 		if rgnOf(n) != nil {
 			return "window", true
 		}
+
 		return "", false
 	}
 	r := regionProps(n)
@@ -990,12 +1061,14 @@ func regionGetStr(n *kit.Node, key string) (string, bool) {
 	case "hotkey":
 		return r.Key, true
 	}
+
 	return "", false
 }
 
 // regionOverlaps is bk_region_overlaps: drawn over the main region, no background.
 func regionOverlaps(n *kit.Node) bool {
 	r := regionOf(n)
+
 	return r != nil && r.Overlap
 }
 
@@ -1009,6 +1082,7 @@ func apiScreen(rd *kit.Renderer, area *kit.Node) *kit.Node {
 	if screenNode != nil && areaOf(area).v1 != nil && !areaOf(area).closing {
 		return screenNode
 	}
+
 	return nil
 }
 
@@ -1028,10 +1102,11 @@ func apiDone(screenNode *kit.Node) {
 func AreaSplit(area *kit.Node, axis int, factor float32) *kit.Node {
 	rd := kit.RendererOf(area)
 	screenNode := apiScreen(rd, area)
-	if screenNode == nil || (axis != AxisH && axis != AxisV) || !(factor > 0) || !(factor < 1) {
+	validAxis := axis == AxisH || axis == AxisV
+	if screenNode == nil || !validAxis || !(factor > 0 && factor < 1) {
 		return nil
 	}
-	newa := areaSplit(screenNode, area, axis, factor)
+	newa := splitScreenArea(screenNode, area, axis, factor)
 	if newa == nil {
 		return nil
 	}
@@ -1044,6 +1119,7 @@ func AreaSplit(area *kit.Node, axis int, factor float32) *kit.Node {
 			return c
 		}
 	}
+
 	return nil
 }
 
@@ -1059,6 +1135,7 @@ func AreaJoin(keep, gone *kit.Node) bool {
 		return false
 	}
 	apiDone(screenNode)
+
 	return true
 }
 
@@ -1067,14 +1144,17 @@ func AreaJoin(keep, gone *kit.Node) bool {
 func AreaDock(area, target *kit.Node, where int, factor float32) bool {
 	rd := kit.RendererOf(area)
 	screenNode := apiScreen(rd, area)
-	if screenNode == nil || apiScreen(rd, target) != screenNode || area == target ||
-		where < DockLeft || where > DockCenter || !(factor > 0) || !(factor < 1) {
+	if screenNode == nil || apiScreen(rd, target) != screenNode || area == target {
+		return false
+	}
+	if where < DockLeft || where > DockCenter || !(factor > 0 && factor < 1) {
 		return false
 	}
 	if !areaDockingApply(screenNode, area, target, where, factor) {
 		return false
 	}
 	apiDone(screenNode)
+
 	return true
 }
 
@@ -1087,6 +1167,7 @@ func AreaSwap(a, b *kit.Node) bool {
 	}
 	areaSwapspace(screenNode, a, b)
 	screenChanged(screenNode)
+
 	return true
 }
 
@@ -1098,24 +1179,8 @@ func AreaClose(area *kit.Node) bool {
 		return false
 	}
 	apiDone(screenNode)
+
 	return true
-}
-
-// NewScreen is a new "screen" node (empty; add an area and lay it out).
-func NewScreen() *Screen {
-	w := &Screen{}
-	kit.InitBase(w)
-	return w
-}
-
-// NewArea is a new "area" node showing editor.
-func NewArea(editor string) *Area {
-	a := &Area{}
-	n := kit.InitBase(a)
-	areaNextID++
-	a.data = areaData{id: areaNextID, node: &a.Base}
-	n.Text = editor
-	return a
 }
 
 // ScreenOf is AREA_SCREEN: the screen an area is on, or nil.
@@ -1130,6 +1195,7 @@ func AreaRegion(area *kit.Node, region string) *kit.Node {
 	if typ < 0 {
 		return nil
 	}
+
 	return areaRegionFind(area, typ)
 }
 
@@ -1142,4 +1208,29 @@ func init() {
 	kit.RegionSetStr = regionSetStr
 	kit.RegionGetStr = regionGetStr
 	kit.SidebarTabsVisible = SidebarTabsVisible
+}
+
+func regionSetType(n *kit.Node, v string) int {
+	typ := regionTypeFromName(v)
+	if typ < 0 {
+		return -1
+	}
+	var area *kit.Node
+	if n.Parent != nil && kit.Is[*Area](n.Parent) {
+		area = n.Parent
+	}
+	if area != nil && typ != RgnWindow {
+		other := areaRegionFind(area, typ)
+		if other != nil && other != n {
+			return -1 // one region of each type
+		}
+	}
+	r := regionEnsure(n)
+	if r.Type != typ {
+		r.Type = typ
+		r.Alignment = regionTypeInfo(typ).Alignment
+	}
+	regionPropsChanged(n)
+
+	return 1
 }

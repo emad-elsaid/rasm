@@ -23,6 +23,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -32,6 +33,7 @@ func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
+
 	return ctx, root
 }
 
@@ -97,6 +99,7 @@ func mustIconName(t *testing.T, widget kit.Widget, index int) string {
 	t.Helper()
 	name, ok := kit.PropStrsAt(widget, "icons", index)
 	require.True(t, ok)
+
 	return name
 }
 
@@ -344,7 +347,11 @@ func TestMenubarMeasureArrangeDraw(t *testing.T) {
 	r := drawRig(300, 30)
 	bar.Widget.(kit.Drawer).Draw(testRD)
 	px := pixel(r, bar.W/2, bar.H/2)
-	require.Equal(t, kit.RGBA(kit.ActiveTheme().HeaderBg), kit.RGBA([4]uint8{uint8(px >> 16), uint8(px >> 8), uint8(px), 255}))
+	require.Equal(
+		t,
+		kit.RGBA(kit.ActiveTheme().HeaderBg),
+		kit.RGBA([4]uint8{uint8(px >> 16), uint8(px >> 8), uint8(px), 255}),
+	)
 }
 
 func TestEnumVerticalMeasureAndPress(t *testing.T) {
@@ -403,6 +410,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 

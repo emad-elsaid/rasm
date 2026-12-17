@@ -110,7 +110,7 @@ func TestRGBARectAlpha(t *testing.T) {
 
 func TestImageRowOffsets(t *testing.T) {
 	// a 2x2 rect at (1,1) in a 4x3 stride: rows are 4 pixels apart
-	require.Equal(t, []int{20, 36}, imageRowOffsets(1, 1, 2, 2, 4))
+	require.Equal(t, []int{20, 36}, imageRowOffsets(1, 1, 2, 4))
 	// the rect's rows land where the full frame has them, not contiguously
 	stride, x, y, w, h := 6, 1, 1, 3, 2
 
@@ -125,7 +125,7 @@ func TestImageRowOffsets(t *testing.T) {
 		copy(src[row*w*4:], full[((y+row)*stride+x)*4:((y+row)*stride+x+w)*4])
 	}
 
-	for row, off := range imageRowOffsets(x, y, w, h, stride) {
+	for row, off := range imageRowOffsets(x, y, h, stride) {
 		copy(dst[off:off+w*4], src[row*w*4:(row+1)*w*4])
 	}
 	require.Equal(t, full, dst, "the rect copies row by row at its stride offset")

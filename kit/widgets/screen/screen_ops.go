@@ -13,12 +13,10 @@
 package screen
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-)
-
-import (
-	"math"
 )
 
 func eventSpace(space *kit.Node, e *kit.InputEvent) (x, y int) {
@@ -31,7 +29,14 @@ func screenRect(screenNode *kit.Node) kit.Rect {
 
 func screenEdgeAt(screenNode *kit.Node, x, y int) *scrEdge {
 	rect := screenRect(screenNode)
-	return screenGeomFindActiveScredge(screenDataOf(screenNode), &rect, x, y, int(borderPadding(kit.RendererOf(screenNode))))
+
+	return screenGeomFindActiveScredge(
+		screenDataOf(screenNode),
+		&rect,
+		x,
+		y,
+		int(borderPadding(kit.RendererOf(screenNode))),
+	)
 }
 
 // screenAreaEdgeFromCursor is screen_area_edge_from_cursor: the areas on
@@ -50,6 +55,7 @@ func screenAreaEdgeFromCursor(screenNode *kit.Node, x, y int) (actedge *scrEdge,
 		sa1 = screenFindAreaXY(screenNode, x+borderWidth, y)
 		sa2 = screenFindAreaXY(screenNode, x-borderWidth, y)
 	}
+
 	return actedge, sa1, sa2
 }
 
@@ -60,9 +66,9 @@ func screenRedraw(screenNode *kit.Node) {
 
 // -- move area edge (SCREEN_OT_area_move) ------------------------------
 
-func areaMoveSetLimits(screenNode *kit.Node, dirAxis int, bigger, smaller *int) {
+func areaMoveLimits(screenNode *kit.Node, dirAxis int) (bigger, smaller int) {
 	// we check all areas and test for free space with MINSIZE
-	*bigger, *smaller = 100000, 100000
+	bigger, smaller = 100000, 100000
 
 	for _, areaNode := range screenNode.Kids {
 		area := areaOf(areaNode)
@@ -70,20 +76,22 @@ func areaMoveSetLimits(screenNode *kit.Node, dirAxis int, bigger, smaller *int) 
 			y1 := area.WinY - screenHeadersize(kit.RendererOf(screenNode))
 			// if top or down edge selected, test height
 			if area.v1.editflag && area.v4.editflag {
-				*bigger = min(*bigger, y1)
+				bigger = min(bigger, y1)
 			} else if area.v2.editflag && area.v3.editflag {
-				*smaller = min(*smaller, y1)
+				smaller = min(smaller, y1)
 			}
-		} else {
-			x1 := area.WinX - int(areaMinX*kit.RendererOf(screenNode).Scale()) - 1
-			// if left or right edge selected, test width
-			if area.v1.editflag && area.v2.editflag {
-				*bigger = min(*bigger, x1)
-			} else if area.v3.editflag && area.v4.editflag {
-				*smaller = min(*smaller, x1)
-			}
+			continue
+		}
+		x1 := area.WinX - int(areaMinX*kit.RendererOf(screenNode).Scale()) - 1
+		// if left or right edge selected, test width
+		if area.v1.editflag && area.v2.editflag {
+			bigger = min(bigger, x1)
+		} else if area.v3.editflag && area.v4.editflag {
+			smaller = min(smaller, x1)
 		}
 	}
+
+	return bigger, smaller
 }
 
 func areaMoveSelect(screenNode *kit.Node, actedge *scrEdge, extend bool) {
@@ -101,7 +109,7 @@ func areaMoveSelect(screenNode *kit.Node, actedge *scrEdge, extend bool) {
 	for _, v := range screen.verts {
 		v.editflag = v.flag
 	}
-	areaMoveSetLimits(screenNode, screen.md.dirAxis, &screen.md.bigger, &screen.md.smaller)
+	screen.md.bigger, screen.md.smaller = areaMoveLimits(screenNode, screen.md.dirAxis)
 }
 
 func areaMoveInit(screenNode *kit.Node, x, y int, extend, snap bool) bool {
@@ -133,6 +141,7 @@ func areaMoveInit(screenNode *kit.Node, x, y int, extend, snap bool) bool {
 	if ctx := screenNode.Ctx(); ctx != nil {
 		ctx.AnimBegin(screenNode) // AREA_MOVE_LINE_FADEIN
 	}
+
 	return true
 }
 
@@ -146,6 +155,7 @@ func areaMoveReinit(screenNode *kit.Node, extend bool, x, y int) {
 	actedge := screenEdgeAt(screenNode, x, y)
 	if actedge == nil {
 		screen.md.canExtend, screen.md.extending = false, false
+
 		return
 	}
 	screen.md.x = x
@@ -194,76 +204,11 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 		if screen.md.dirAxis == AxisV {
 			axis = 0
 		}
-		snapDistBest := math.MaxInt32
-		rect := screenRect(screenNode)
-		screenSize := rect.SizeY()
-		screenMin := rect.Ymin
-		if axis == 0 {
-			screenSize = rect.SizeX()
-			screenMin = rect.Xmin
-		}
-		// Number of snap sections between the end-snap points.
-		const interiorSnapDivisor = 24
-		// Minimum snap culls any too close to the endpoint snaps.
-		minSnap := int(float32(screenSize) / float32(interiorSnapDivisor) / 4)
-		for i := 0; i <= interiorSnapDivisor; i++ {
-			var mCursorTest int
+		mCursorFinal, snapDistBest := snapFractions(screenNode, axis, mCursor, mMin, mSpan)
 
-			switch i {
-			case 0:
-				mCursorTest = mMin
-			case interiorSnapDivisor:
-				mCursorTest = mMin + mSpan
-			default:
-				mCursorTest = screenMin + int(math.Floor(float64(float32(screenSize)*float32(i)/
-					float32(interiorSnapDivisor)+0.5)))
-			}
-			if mCursorTest < mMin || (mCursorTest > mMin && mCursorTest < mMin+minSnap) {
-				continue
-			}
-			if mCursorTest > mMin+mSpan ||
-				(mCursorTest < mMin+mSpan && mCursorTest > mMin+mSpan-minSnap) {
-				continue
-			}
-			snapDistTest := kit.AbsInt(mCursor - mCursorTest)
-			if snapDistBest >= snapDistTest {
-				snapDistBest = snapDistTest
-				mCursorFinal = mCursorTest
-			}
-		}
-
-		for _, v1 := range screen.verts {
-			if !v1.editflag {
-				continue
-			}
-			vLoc := v1.x
-			if axis == 0 {
-				vLoc = v1.y
-			}
-
-			for _, v2 := range screen.verts {
-				v2Loc := v2.x
-				if axis == 0 {
-					v2Loc = v2.y
-				}
-				if v2.editflag || vLoc != v2Loc {
-					continue
-				}
-				loc2 := v2.y
-				if axis == 0 {
-					loc2 = v2.x
-				}
-				// Do not snap to the vertices at the ends.
-				if (origval-smaller) < loc2 && loc2 < (origval+bigger) {
-					snapDistTest := kit.AbsInt(mCursor - loc2)
-					if snapDistBest >= snapDistTest {
-						snapDistBest = snapDistTest
-						mCursorFinal = loc2
-					}
-				}
-			}
-		}
+		return snapAdjacent(screen, axis, mCursor, mMin, mSpan, mCursorFinal, snapDistBest)
 	}
+
 	return mCursorFinal
 }
 
@@ -364,77 +309,76 @@ func areaDockingSnap(pos float32, e *kit.InputEvent) float32 {
 			factor = 0.875
 		}
 	}
+
 	return factor
 }
 
-func areaDockingTarget(screenNode *kit.Node, screen *screenData, e *kit.InputEvent, ex, ey int) int {
-	sa1n, sa2n := screen.jd.sa1, screen.jd.sa2
-	if sa2n == nil || sa1n == sa2n {
+func areaCanJoinAt(jd *screenJoinData, ex, ey, minX, minY int) bool {
+	sa1, sa2 := areaOf(jd.sa1), areaOf(jd.sa2)
+	scale := kit.RendererOf(sa2.node).Scale()
+
+	switch jd.dir {
+	case dirN, dirS:
+		if ex < sa1.totrct.Xmin || ex > sa1.totrct.Xmax {
+			return false
+		}
+		y := ey - sa2.totrct.Ymin
+		if jd.dir == dirS {
+			y = sa2.WinY - y
+		}
+		joinY := int(min(float32(sa2.WinY)*0.25, 5*headerYUnscaled*scale))
+
+		return sa2.WinY < minY || y < joinY
+	case dirW, dirE:
+		if ey < sa1.totrct.Ymin || ey > sa1.totrct.Ymax {
+			return false
+		}
+		x := ex - sa2.totrct.Xmin
+		if jd.dir == dirW {
+			x = sa2.WinX - x
+		}
+		joinX := int(min(float32(sa2.WinX)*0.25, 5*areaMinX*scale))
+
+		return sa2.WinX < minX || x < joinX
+	}
+
+	return false
+}
+
+func areaDockingTarget(screen *screenData, e *kit.InputEvent, ex, ey int) int {
+	if screen.jd.sa2 == nil || screen.jd.sa1 == screen.jd.sa2 {
 		return dockNone
 	}
-	sa1, sa2 := areaOf(sa1n), areaOf(sa2n)
-	// Local coordinates in sa2.
+	sa2 := areaOf(screen.jd.sa2)
+	scale := kit.RendererOf(sa2.node).Scale()
+	minX := int(2 * areaMinX * scale)
+	minY := int(2 * headerYUnscaled * scale)
+	if areaCanJoinAt(&screen.jd, ex, ey, minX, minY) {
+		return dockNone
+	}
+
+	screen.jd.dir = dirNone
+	screen.jd.factor = 0.5
 	x := ex - sa2.totrct.Xmin
 	y := ey - sa2.totrct.Ymin
 	facX := float32(x) / float32(sa2.WinX)
 	facY := float32(y) / float32(sa2.WinY)
-	minX := int(2 * areaMinX * kit.RendererOf(sa2.node).Scale())
-	minY := int(2 * headerYUnscaled * kit.RendererOf(sa2.node).Scale())
-
-	if screen.jd.dir == dirN || screen.jd.dir == dirS {
-		// Up or Down to immediate neighbor.
-		if ex <= sa1.totrct.Xmax && ex >= sa1.totrct.Xmin {
-			joinY := int(min(float32(sa2.WinY)*0.25, 5*headerYUnscaled*kit.RendererOf(sa2.node).Scale()))
-			if sa2.WinY < minY || (screen.jd.dir == dirN && y < joinY) ||
-				(screen.jd.dir == dirS && (sa2.WinY-y) < joinY) {
-				return dockNone
-			}
-		}
-	}
-	if screen.jd.dir == dirW || screen.jd.dir == dirE {
-		// Left or Right to immediate neighbor.
-		if ey <= sa1.totrct.Ymax && ey >= sa1.totrct.Ymin {
-			joinX := int(min(float32(sa2.WinX)*0.25, 5*areaMinX*kit.RendererOf(sa2.node).Scale()))
-			if sa2.WinX < minX || (screen.jd.dir == dirW && (sa2.WinX-x) < joinX) ||
-				(screen.jd.dir == dirE && x < joinX) {
-				return dockNone
-			}
-		}
-	}
-	// If we've made it here, then no joining is possible.
-	screen.jd.dir = dirNone
-	screen.jd.factor = 0.5
-
-	minFacX := 1.5 * areaMinX * kit.RendererOf(sa2.node).Scale() / float32(sa2.WinX)
-	minFacY := 1.5 * headerYUnscaled * kit.RendererOf(sa2.node).Scale() / float32(sa2.WinY)
+	minFacX := 1.5 * areaMinX * scale / float32(sa2.WinX)
+	minFacY := 1.5 * headerYUnscaled * scale / float32(sa2.WinY)
 
 	// if the area is narrow then there are only two docking targets.
 	if float32(sa2.WinX) < float32(minX*3) {
-		if facY > 0.4 && facY < 0.6 {
-			return DockCenter
-		}
-		if float32(y) > float32(sa2.WinY)/2 {
-			screen.jd.factor = areaDockingSnap(max(1-facY, minFacY), e)
-			return DockTop
-		}
-		screen.jd.factor = areaDockingSnap(max(facY, minFacY), e)
-		return DockBottom
+		return dockAlongAxis(screen, e, y, sa2.WinY, facY, minFacY, DockBottom, DockTop)
 	}
 	if float32(sa2.WinY) < float32(minY*3) {
-		if facX > 0.4 && facX < 0.6 {
-			return DockCenter
-		}
-		if float32(x) > float32(sa2.WinX)/2 {
-			screen.jd.factor = areaDockingSnap(max(1-facX, minFacX), e)
-			return DockRight
-		}
-		screen.jd.factor = areaDockingSnap(max(facX, minFacX), e)
-		return DockLeft
+		return dockAlongAxis(screen, e, x, sa2.WinX, facX, minFacX, DockLeft, DockRight)
 	}
+
 	// Are we in the center? But not in the same area!
 	if facX > 0.4 && facX < 0.6 && facY > 0.4 && facY < 0.6 {
 		return DockCenter
 	}
+
 	// Area is large enough for four docking targets.
 	areaRatio := float32(sa2.WinX) / float32(sa2.WinY)
 	// Split the area diagonally from top-right to bottom-left.
@@ -443,75 +387,72 @@ func areaDockingTarget(screenNode *kit.Node, screen *screenData, e *kit.InputEve
 	lowerLeft := float32(x)/float32(sa2.WinY-y+1) < areaRatio
 	if upperLeft && !lowerLeft {
 		screen.jd.factor = areaDockingSnap(max(1-facY, minFacY), e)
+
 		return DockTop
 	}
 	if !upperLeft && lowerLeft {
 		screen.jd.factor = areaDockingSnap(max(facY, minFacY), e)
+
 		return DockBottom
 	}
 	if upperLeft && lowerLeft {
 		screen.jd.factor = areaDockingSnap(max(facX, minFacX), e)
+
 		return DockLeft
 	}
 	screen.jd.factor = areaDockingSnap(max(1-facX, minFacX), e)
+
 	return DockRight
+}
+
+func areaSplitSnap(screen *screenData, vertical bool, pos, origin, span int, fac float32) float32 {
+	dist, loc := math.MaxInt32, 0
+
+	for _, vertex := range screen.verts {
+		coord := vertex.y
+		if vertical {
+			coord = vertex.x
+		}
+		if d := kit.AbsInt(coord - pos); d < dist {
+			loc, dist = coord, d
+		}
+	}
+
+	nearFac := float32(loc-origin) / float32(span)
+	fracFac := float32(math.Round(float64(fac)*12)) / 12
+	if kit.FAbs(nearFac-fac) < kit.FAbs(fracFac-fac) {
+		return nearFac
+	}
+
+	return fracFac
 }
 
 func areaSplitFactor(screenNode *kit.Node, e *kit.InputEvent, ex, ey int) float32 {
 	screen := screenDataOf(screenNode)
 	sa1 := areaOf(screen.jd.sa1)
-	v := screen.jd.splitDir == AxisV
-	var fac float32
-	if v {
-		fac = float32(ex-sa1.totrct.Xmin) / float32(sa1.WinX+1)
-	} else {
-		fac = float32(ey-sa1.totrct.Ymin) / float32(sa1.WinY+1)
+	vertical := screen.jd.splitDir == AxisV
+	pos, origin, span := ey, sa1.totrct.Ymin, sa1.WinY+1
+	if vertical {
+		pos, origin, span = ex, sa1.totrct.Xmin, sa1.WinX+1
 	}
-	if kit.EvCtrl(e) {
-		// Snapping on: the nearest neighboring vertex, or the nearest 12th.
-		dist, loc := math.MaxInt32, 0
 
-		for _, v1 := range screen.verts {
-			vLoc := v1.y
-			if v {
-				vLoc = v1.x
-			}
-			vDist := kit.AbsInt(vLoc - ex)
-			if !v {
-				vDist = kit.AbsInt(vLoc - ey)
-			}
-			if vDist < dist {
-				loc = vLoc
-				dist = vDist
-			}
-		}
-		var nearFac float32
-		if v {
-			nearFac = float32(loc-sa1.totrct.Xmin) / float32(sa1.WinX+1)
-		} else {
-			nearFac = float32(loc-sa1.totrct.Ymin) / float32(sa1.WinY+1)
-		}
-		fracFac := float32(math.Round(float64(fac)*12)) / 12
-		if kit.FAbs(nearFac-fac) < kit.FAbs(fracFac-fac) {
-			fac = nearFac
-		} else {
-			fac = fracFac
-		}
-	} else if fac >= 0.48 && fac < 0.5 {
-		fac = 0.499999 // slight snap to center when no modifiers
-	} else if fac >= 0.5 && fac < 0.52 {
+	fac := float32(pos-origin) / float32(span)
+	switch {
+	case kit.EvCtrl(e):
+		fac = areaSplitSnap(screen, vertical, pos, origin, span, fac)
+	case fac >= 0.48 && fac < 0.5:
+		fac = 0.499999
+	case fac >= 0.5 && fac < 0.52:
 		fac = 0.500001
 	}
+
 	// Don't allow a new area to be created that is very small.
 	minSize := 2 * float32(screenHeadersize(kit.RendererOf(screenNode)))
-	span := sa1.WinY + 1
-	if v {
-		span = sa1.WinX + 1
-	}
 	minFac := minSize / float32(span)
 	if minFac < 0.5 {
 		return kit.ClampF(fac, minFac, 1-minFac)
 	}
+
 	return 0.5
 }
 
@@ -535,6 +476,7 @@ func areaJoinUpdateData(screenNode *kit.Node, e *kit.InputEvent) {
 		if kit.AbsInt(screen.jd.startX-x) <= dragThreshold && kit.AbsInt(screen.jd.startY-y) <= dragThreshold {
 			// We haven't moved enough to start a split.
 			screen.jd.splitFac = 0
+
 			return
 		}
 		if kit.AbsInt(x-screen.jd.startX) > kit.AbsInt(y-screen.jd.startY) {
@@ -543,6 +485,7 @@ func areaJoinUpdateData(screenNode *kit.Node, e *kit.InputEvent) {
 			screen.jd.splitDir = AxisH
 		}
 		screen.jd.splitFac = areaSplitFactor(screenNode, e, x, y)
+
 		return
 	}
 	screen.jd.sa2 = area
@@ -551,7 +494,7 @@ func areaJoinUpdateData(screenNode *kit.Node, e *kit.InputEvent) {
 		sa2 = areaOf(area)
 	}
 	screen.jd.dir = areaGetorientation(areaOf(screen.jd.sa1), sa2)
-	screen.jd.dockTarget = areaDockingTarget(screenNode, screen, e, x, y)
+	screen.jd.dockTarget = areaDockingTarget(screen, e, x, y)
 }
 
 func areaJoinCursor(screen *screenData) int {
@@ -559,6 +502,7 @@ func areaJoinCursor(screen *screenData) int {
 		if screen.jd.outside {
 			return kit.CursorCrosshair
 		}
+
 		return kit.CursorNotAllowed
 	}
 	if screen.jd.sa1 != nil && screen.jd.sa1 == screen.jd.sa2 {
@@ -566,19 +510,23 @@ func areaJoinCursor(screen *screenData) int {
 			if screen.jd.splitDir == AxisV {
 				return kit.CursorEW
 			}
+
 			return kit.CursorNS
 		}
+
 		return kit.CursorCrosshair
 	}
 	if screen.jd.dir != dirNone {
 		if dirIsVertical(screen.jd.dir) {
 			return kit.CursorNS
 		}
+
 		return kit.CursorEW
 	}
 	if screen.jd.dockTarget != dockNone {
 		return kit.CursorMove
 	}
+
 	return kit.CursorCrosshair
 }
 
@@ -594,6 +542,7 @@ func isHeaderAzoneLocation(areaNode *kit.Node, x, y int) bool {
 		return false
 	}
 	height := screenHeadersize(kit.RendererOf(areaNode))
+
 	return (rgnOf(header).Alignment == RgnAlignTop && y > area.totrct.Ymax-height) ||
 		(rgnOf(header).Alignment == RgnAlignBottom && y < area.totrct.Ymin+height)
 }
@@ -609,15 +558,17 @@ func areaWindowRequest(screenNode *kit.Node, areaNode *kit.Node) {
 // areaJoinApply is LEFTMOUSE release in area_join_modal.
 func areaJoinApply(screenNode *kit.Node, x, y int) {
 	screen := screenDataOf(screenNode)
+
 	sa1, sa2 := screen.jd.sa1, screen.jd.sa2
-	if screen.jd.outside {
+	switch {
+	case screen.jd.outside:
 		// Break out into a new window: the host opens it.
 		areaWindowRequest(screenNode, sa1)
 		screenAreaClose(screenNode, sa1, nil)
-	} else if sa1 != nil && sa1 == sa2 {
+	case sa1 != nil && sa1 == sa2:
 		// Same area so split.
 		if screen.jd.splitFac > 0.0001 {
-			newa := areaSplit(screenNode, sa1, screen.jd.splitDir, screen.jd.splitFac)
+			newa := splitScreenArea(screenNode, sa1, screen.jd.splitDir, screen.jd.splitFac)
 			if newa != nil {
 				f := screen.jd.splitFac
 				largeV := screen.jd.splitDir == AxisV &&
@@ -630,11 +581,11 @@ func areaJoinApply(screenNode *kit.Node, x, y int) {
 				}
 			}
 		}
-	} else if sa1 != nil && sa2 != nil && screen.jd.dockTarget != dockNone {
+	case sa1 != nil && sa2 != nil && screen.jd.dockTarget != dockNone:
 		areaDockingApply(screenNode, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
-	} else if sa1 != nil && sa2 != nil && screen.jd.dir != dirNone {
+	case sa1 != nil && sa2 != nil && screen.jd.dir != dirNone:
 		screenAreaJoin(screenNode, sa1, sa2)
-	} else {
+	default:
 		return
 	}
 	screenRemoveDoubleScredges(screen)
@@ -654,6 +605,7 @@ func cornerModifier(e *kit.InputEvent) int {
 	if kit.EvCtrl(e) {
 		return 2
 	}
+
 	return 0
 }
 
@@ -684,6 +636,7 @@ func (widget *Screen) Press(e *kit.InputEvent) int {
 				default:
 					screen.op = opJoin
 				}
+
 				return 1
 			}
 		}
@@ -691,6 +644,7 @@ func (widget *Screen) Press(e *kit.InputEvent) int {
 	if areaMoveInit(screenNode, x, y, kit.EvShift(e), kit.EvCtrl(e)) {
 		return 1
 	}
+
 	return 0
 }
 
@@ -703,17 +657,21 @@ func (widget *Screen) Drag(e *kit.InputEvent) int {
 	switch screen.op {
 	case opMove:
 		areaMoveDrag(screenNode, e, x, y)
+
 		return 1
 	case opJoin:
 		areaJoinUpdateData(screenNode, e)
 		screenRedraw(screenNode)
+
 		return 1
 	case opSwap:
 		screen.jd.sa2 = screenFindAreaXY(screenNode, x, y)
 		screen.jd.currentX = e.X
 		screen.jd.currentY = e.Y
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -750,6 +708,7 @@ func (widget *Screen) Release(e *kit.InputEvent) int {
 		}
 	}
 	screenRedraw(screenNode)
+
 	return 1
 }
 
@@ -775,6 +734,7 @@ func screenCursorAt(screenNode *kit.Node, wxp, wyp int) int {
 		if screen.md.dirAxis == AxisV {
 			return kit.CursorEW
 		}
+
 		return kit.CursorNS
 	case opJoin:
 		return areaJoinCursor(screen)
@@ -782,6 +742,7 @@ func screenCursorAt(screenNode *kit.Node, wxp, wyp int) int {
 		if screen.jd.sa2 != nil {
 			return kit.CursorMove
 		}
+
 		return kit.CursorNotAllowed
 	case opWindow:
 		return kit.CursorCrosshair
@@ -797,13 +758,16 @@ func screenCursorAt(screenNode *kit.Node, wxp, wyp int) int {
 		if screenGeomEdgeIsHorizontal(actedge) {
 			return kit.CursorNS
 		}
+
 		return kit.CursorEW
 	}
+
 	return kit.CursorDefault
 }
 
 // -- menu-started operators (modal: bk_begin_modal) --------------------
 
+// PointerMove updates the split or join preview under the pointer.
 func (widget *ScreenModal) PointerMove(e *kit.InputEvent) int {
 	screenNode := widget.screen
 	screen := screenDataOf(screenNode)
@@ -822,9 +786,11 @@ func (widget *ScreenModal) PointerMove(e *kit.InputEvent) int {
 		areaJoinUpdateData(screenNode, e)
 	}
 	screenRedraw(screenNode)
+
 	return 1
 }
 
+// Press applies the pending operation and ends modal input.
 func (widget *ScreenModal) Press(e *kit.InputEvent) int {
 	screenNode := widget.screen
 	screen := screenDataOf(screenNode)
@@ -832,7 +798,7 @@ func (widget *ScreenModal) Press(e *kit.InputEvent) int {
 	op := screen.op
 	screen.op = opNone
 	if op == opSplit && screen.jd.sa1 != nil && screen.jd.splitFac > 0.0001 {
-		if areaSplit(screenNode, screen.jd.sa1, screen.jd.splitDir, screen.jd.splitFac) != nil {
+		if splitScreenArea(screenNode, screen.jd.sa1, screen.jd.splitDir, screen.jd.splitFac) != nil {
 			screenChanged(screenNode)
 		}
 	} else if op == opJoin {
@@ -842,9 +808,11 @@ func (widget *ScreenModal) Press(e *kit.InputEvent) int {
 	if ctx := screenNode.Ctx(); ctx != nil {
 		ctx.EndModal()
 	}
+
 	return 1
 }
 
+// Destroy clears modal operation state and redraws the screen.
 func (widget *ScreenModal) Destroy() {
 	screenNode := widget.screen
 	widget.screen = nil
@@ -855,11 +823,13 @@ func (widget *ScreenModal) Destroy() {
 	}
 }
 
+// ScreenModal tracks a menu-initiated split or join until confirmation.
 type ScreenModal struct {
 	kit.Base
 	screen *kit.Node
 }
 
+// WidgetInfo requests a crosshair for interactive placement.
 func (*ScreenModal) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "screen_modal", Cursor: kit.CursorCrosshair}
 }
@@ -896,7 +866,7 @@ func menuJoinInto(screenNode *kit.Node, keep, gone *kit.Node) {
 
 func menuAreaSplit(areaNode *kit.Node, dir int) {
 	screenNode := areaScreen(areaNode)
-	if screenNode != nil && areaSplit(screenNode, areaNode, dir, 0.49999) != nil {
+	if screenNode != nil && splitScreenArea(screenNode, areaNode, dir, 0.49999) != nil {
 		screenChanged(screenNode)
 	}
 }
@@ -916,6 +886,7 @@ func areaCanClose(areaNode *kit.Node) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -950,36 +921,24 @@ func (widget *Screen) ContextItems() []kit.MenuItem {
 		// Join needs two very similar areas.
 		dir := areaGetorientation(areaOf(sa1), areaOf(sa2))
 		if dir != dirNone {
-			ns := dir == dirN || dir == dirS
-			if ns {
-				items = append(items,
-					menuItem("Join Up", kit.IconsLookup("AREA_JOIN_UP"),
-						func(data any) {
-							n := data.(*kit.Node)
-							s := screenDataOf(n)
-							menuJoinInto(n, s.menuSA2, s.menuSA1)
-						}, screenNode),
-					menuItem("Join Down", kit.IconsLookup("AREA_JOIN_DOWN"),
-						func(data any) {
-							n := data.(*kit.Node)
-							s := screenDataOf(n)
-							menuJoinInto(n, s.menuSA1, s.menuSA2)
-						}, screenNode))
-			} else {
-				items = append(items,
-					menuItem("Join Right", kit.IconsLookup("AREA_JOIN"),
-						func(data any) {
-							n := data.(*kit.Node)
-							s := screenDataOf(n)
-							menuJoinInto(n, s.menuSA2, s.menuSA1)
-						}, screenNode),
-					menuItem("Join Left", kit.IconsLookup("AREA_JOIN_LEFT"),
-						func(data any) {
-							n := data.(*kit.Node)
-							s := screenDataOf(n)
-							menuJoinInto(n, s.menuSA1, s.menuSA2)
-						}, screenNode))
+			first, second := "Join Right", "Join Left"
+			icon1, icon2 := "AREA_JOIN", "AREA_JOIN_LEFT"
+			if dir == dirN || dir == dirS {
+				first, second = "Join Up", "Join Down"
+				icon1, icon2 = "AREA_JOIN_UP", "AREA_JOIN_DOWN"
 			}
+
+			items = append(items,
+				menuItem(first, kit.IconsLookup(icon1), func(data any) {
+					n := data.(*kit.Node)
+					s := screenDataOf(n)
+					menuJoinInto(n, s.menuSA2, s.menuSA1)
+				}, screenNode),
+				menuItem(second, kit.IconsLookup(icon2), func(data any) {
+					n := data.(*kit.Node)
+					s := screenDataOf(n)
+					menuJoinInto(n, s.menuSA1, s.menuSA2)
+				}, screenNode))
 			items = append(items, kit.MenuItem{Text: "-"})
 		}
 		// Swap just needs two areas.
@@ -991,6 +950,7 @@ func (widget *Screen) ContextItems() []kit.MenuItem {
 				screenChanged(screenNode)
 			}, screenNode))
 	}
+
 	if screenGeomEdgeCanExtend(kit.RendererOf(screenNode), screen, edge) {
 		items = append(items, kit.MenuItem{Text: "-"})
 		items = append(items, menuItem("Merge Edge", 0, func(data any) {
@@ -1003,7 +963,12 @@ func (widget *Screen) ContextItems() []kit.MenuItem {
 			}
 		}, screenNode))
 	}
+
 	return items
+}
+
+func regionHasMenu(typ int) bool {
+	return regionIsHeaderAny(typ) || typ == RgnNavBar
 }
 
 // areaMenuItems is screen_area_menu_items: what every area menu ends with.
@@ -1031,16 +996,19 @@ func areaMenuItems(areaNode *kit.Node, items []kit.MenuItem, touch bool) []kit.M
 			areaNode := data.(*kit.Node)
 			screenNode := areaScreen(areaNode)
 			s := screenDataOf(screenNode)
-			s.jd = screenJoinData{}
-			s.jd.sa1 = areaNode
-			s.jd.sa2 = areaNode
-			s.jd.startX = areaOf(areaNode).totrct.Xmin
-			s.jd.startY = areaOf(areaNode).totrct.Ymax
-			s.jd.dockTarget = dockNone
+			rect := areaOf(areaNode).totrct
+			s.jd = screenJoinData{
+				sa1:        areaNode,
+				sa2:        areaNode,
+				startX:     rect.Xmin,
+				startY:     rect.Ymax,
+				dockTarget: dockNone,
+			}
 			screenModalBegin(screenNode, opJoin)
 		}, areaNode))
 		items = append(items, kit.MenuItem{Text: "-"})
 	}
+
 	label := "Maximize Area"
 	if area.full != 0 {
 		label = "Restore Areas"
@@ -1069,6 +1037,7 @@ func areaMenuItems(areaNode *kit.Node, items []kit.MenuItem, touch bool) []kit.M
 			}
 		}, areaNode))
 	}
+
 	return items
 }
 
@@ -1104,22 +1073,11 @@ func (widget *Area) ContextItems() []kit.MenuItem {
 	if area.menuRegion != nil {
 		region = rgnOf(area.menuRegion)
 	}
-	if region == nil || (region.Type != RgnHeader && region.Type != RgnToolHeader &&
-		region.Type != RgnFooter && region.Type != RgnNavBar) {
+	if region == nil || !regionHasMenu(region.Type) {
 		return nil
 	}
-	var label string
+	label := regionHideLabel(region.Type)
 
-	switch region.Type {
-	case RgnFooter:
-		label = "Hide Footer"
-	case RgnNavBar:
-		label = "Hide"
-	case RgnHeader:
-		label = "Hide Header"
-	default:
-		label = "Hide Tool Settings"
-	}
 	var items []kit.MenuItem
 	items = append(items, menuItem(label, 0, func(data any) {
 		areaNode := data.(*kit.Node)
@@ -1149,6 +1107,7 @@ func (widget *Area) ContextItems() []kit.MenuItem {
 		items = append(items, kit.MenuItem{Text: "-"})
 		items = areaMenuItems(areaNode, items, false)
 	}
+
 	return items
 }
 
@@ -1190,6 +1149,7 @@ func (widget *Area) Press(e *kit.InputEvent) int {
 	}
 	if az.Type == azoneFullscreen {
 		screenStateToggle(areaScreen(areaNode), areaNode, ScreenFull)
+
 		return 1
 	}
 	if az.Type != azoneRegion {
@@ -1218,6 +1178,7 @@ func (widget *Area) Press(e *kit.InputEvent) int {
 	area.rmd.maxSize = kit.ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	kit.Invalidate(areaNode)
+
 	return 1
 }
 
@@ -1230,17 +1191,8 @@ func (widget *Area) Drag(e *kit.InputEvent) int {
 	}
 	region := rgnOf(area.rmd.region)
 	info := regionTypeInfo(region.Type)
-	x, y := eventSpace(areaSpace(areaNode), e)
-	snapSizeThreshold := kit.RendererOf(areaNode).Unit() * 2
-	xAxis := edgeIsX(area.rmd.edge)
-	delta := y - area.rmd.origXY[1]
-	if xAxis {
-		delta = x - area.rmd.origXY[0]
-	}
-	if area.rmd.edge == aeLeftToTopRight || area.rmd.edge == aeBottomToTopLeft {
-		delta = -delta
-	}
-	delta = int(float32(delta) / kit.RendererOf(areaNode).Scale()) // region sizes now get multiplied
+	delta, xAxis := regionDragDelta(areaNode, area, e)
+
 	size := &region.SizeY
 	if xAxis {
 		size = &region.SizeX
@@ -1255,9 +1207,11 @@ func (widget *Area) Drag(e *kit.InputEvent) int {
 		*size = 0
 		area.rmd.origval = 0
 	}
+
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
 	*size = kit.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
+	snapSizeThreshold := kit.RendererOf(areaNode).Unit() * 2
 	if info.SnapSize != nil {
 		axis := 1
 		if xAxis {
@@ -1268,6 +1222,7 @@ func (widget *Area) Drag(e *kit.InputEvent) int {
 			*size = test
 		}
 	}
+
 	// `Unit()/4` means you need to drag the footer and execute region almost
 	// all the way down for it to become hidden.
 	hideBelow := kit.RendererOf(areaNode).Unit() / 4
@@ -1288,6 +1243,7 @@ func (widget *Area) Drag(e *kit.InputEvent) int {
 	}
 	kit.Relayout(areaNode)
 	kit.Invalidate(areaNode)
+
 	return 1
 }
 
@@ -1308,6 +1264,7 @@ func (widget *Area) Release(e *kit.InputEvent) int {
 		}
 	}
 	regionChanged(areaNode, area.rmd.region)
+
 	return 1
 }
 
@@ -1330,6 +1287,7 @@ func (widget *Area) CursorAt(wxp, wyp int) int {
 		if edgeIsX(area.rmd.edge) {
 			return kit.CursorEW
 		}
+
 		return kit.CursorNS
 	}
 	x, y := spaceFromWindow(areaSpace(areaNode), wxp, wyp)
@@ -1341,8 +1299,10 @@ func (widget *Area) CursorAt(wxp, wyp int) int {
 		if edgeIsX(az.Edge) {
 			return kit.CursorEW
 		}
+
 		return kit.CursorNS
 	}
+
 	return kit.CursorDefault
 }
 
@@ -1351,8 +1311,8 @@ func (widget *Area) CursorAt(wxp, wyp int) int {
 // areaKey is area_key.
 func areaKey(areaNode *kit.Node, e *kit.InputEvent) int {
 	screenNode := areaScreen(areaNode)
-	if screenNode != nil && !screenDataOf(screenNode).resizeOnly &&
-		kit.KeysymIs(e.Keysym, "space") && kit.EvCtrl(e) && !kit.EvShift(e) {
+	maximize := kit.KeysymIs(e.Keysym, "space") && kit.EvCtrl(e) && !kit.EvShift(e)
+	if screenNode != nil && !screenDataOf(screenNode).resizeOnly && maximize {
 		// SCREEN_OT_screen_full_area: Ctrl+Space maximizes, Ctrl+Alt+Space focus
 		area := areaOf(areaNode)
 		state := ScreenMaximized
@@ -1363,6 +1323,7 @@ func areaKey(areaNode *kit.Node, e *kit.InputEvent) int {
 			state = area.full
 		}
 		screenStateToggle(screenNode, areaNode, state)
+
 		return 1
 	}
 
@@ -1370,8 +1331,133 @@ func areaKey(areaNode *kit.Node, e *kit.InputEvent) int {
 		r := regionOf(c)
 		if r != nil && r.Key != "" && kit.ComboMatches(r.Key, e.Mods, e.Keysym) {
 			regionToggleHidden(areaNode, c) // SCREEN_OT_region_toggle
+
 			return 1
 		}
 	}
+
 	return 0
+}
+
+func snapFractions(screenNode *kit.Node, axis, mCursor, mMin, mSpan int) (int, int) {
+	mCursorFinal := -1
+	snapDistBest := math.MaxInt32
+	rect := screenRect(screenNode)
+	screenSize := rect.SizeY()
+	screenMin := rect.Ymin
+	if axis == 0 {
+		screenSize = rect.SizeX()
+		screenMin = rect.Xmin
+	}
+	// Number of snap sections between the end-snap points.
+	const interiorSnapDivisor = 24
+	// Minimum snap culls any too close to the endpoint snaps.
+	minSnap := int(float32(screenSize) / float32(interiorSnapDivisor) / 4)
+	for i := 0; i <= interiorSnapDivisor; i++ {
+		var mCursorTest int
+
+		switch i {
+		case 0:
+			mCursorTest = mMin
+		case interiorSnapDivisor:
+			mCursorTest = mMin + mSpan
+		default:
+			mCursorTest = screenMin + int(math.Floor(float64(float32(screenSize)*float32(i)/
+				float32(interiorSnapDivisor)+0.5)))
+		}
+		if mCursorTest < mMin || (mCursorTest > mMin && mCursorTest < mMin+minSnap) {
+			continue
+		}
+		if mCursorTest > mMin+mSpan ||
+			(mCursorTest < mMin+mSpan && mCursorTest > mMin+mSpan-minSnap) {
+			continue
+		}
+		snapDistTest := kit.AbsInt(mCursor - mCursorTest)
+		if snapDistBest >= snapDistTest {
+			snapDistBest = snapDistTest
+			mCursorFinal = mCursorTest
+		}
+	}
+
+	return mCursorFinal, snapDistBest
+}
+
+func snapAdjacent(screen *screenData, axis, mCursor, mMin, mSpan, mCursorFinal, snapDistBest int) int {
+	for _, v1 := range screen.verts {
+		if !v1.editflag {
+			continue
+		}
+		vLoc := v1.x
+		if axis == 0 {
+			vLoc = v1.y
+		}
+
+		for _, v2 := range screen.verts {
+			v2Loc := v2.x
+			if axis == 0 {
+				v2Loc = v2.y
+			}
+			if v2.editflag || vLoc != v2Loc {
+				continue
+			}
+			loc2 := v2.y
+			if axis == 0 {
+				loc2 = v2.x
+			}
+			// Do not snap to the vertices at the ends.
+			if loc2 <= mMin || loc2 >= mMin+mSpan {
+				continue
+			}
+			snapDistTest := kit.AbsInt(mCursor - loc2)
+			if snapDistBest >= snapDistTest {
+				snapDistBest = snapDistTest
+				mCursorFinal = loc2
+			}
+		}
+	}
+
+	return mCursorFinal
+}
+
+func dockAlongAxis(screen *screenData, e *kit.InputEvent, pos, size int, fac, minimum float32, near, far int) int {
+	if fac > 0.4 && fac < 0.6 {
+		return DockCenter
+	}
+	if float32(pos) > float32(size)/2 {
+		screen.jd.factor = areaDockingSnap(max(1-fac, minimum), e)
+
+		return far
+	}
+	screen.jd.factor = areaDockingSnap(max(fac, minimum), e)
+
+	return near
+}
+
+func regionHideLabel(typ int) string {
+	switch typ {
+	case RgnFooter:
+		return "Hide Footer"
+	case RgnNavBar:
+		return "Hide"
+	case RgnHeader:
+		return "Hide Header"
+	default:
+		return "Hide Tool Settings"
+	}
+}
+
+func regionDragDelta(areaNode *kit.Node, area *areaData, e *kit.InputEvent) (int, bool) {
+	x, y := eventSpace(areaSpace(areaNode), e)
+
+	xAxis := edgeIsX(area.rmd.edge)
+	delta := y - area.rmd.origXY[1]
+	if xAxis {
+		delta = x - area.rmd.origXY[0]
+	}
+	if area.rmd.edge == aeLeftToTopRight || area.rmd.edge == aeBottomToTopLeft {
+		delta = -delta
+	}
+	delta = int(float32(delta) / kit.RendererOf(areaNode).Scale()) // region sizes now get multiplied
+
+	return delta, xAxis
 }

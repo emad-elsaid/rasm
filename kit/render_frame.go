@@ -17,6 +17,7 @@ func newRenderFrame(ctx *Context, raster *gpu.Raster, width, height int) *render
 	rd.Ctx = ctx
 	rd.Theme = ctx.ThemeSnapshot()
 	rd.BeginFrame(raster, width, height)
+
 	return &renderFrame{
 		raster:   raster,
 		renderer: rd,

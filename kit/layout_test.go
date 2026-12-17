@@ -3,8 +3,9 @@
 package kit
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/theme"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit/theme"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -13,6 +14,7 @@ import (
 func labelNode(text string) *Node {
 	n := NewLabel().BaseWidget()
 	n.Text = text
+
 	return n
 }
 
@@ -170,7 +172,7 @@ func TestThemeEnvInit(t *testing.T) {
 		themeMarked.Store(oldMarked)
 		activeDef = oldDef
 	}()
-	reset := func(env string) *Context {
+	reset := func(env string) {
 		t.Setenv("BUI_THEME", env)
 		themeMarked.Store(false)
 		setActiveTheme(theme.DarkTheme)
@@ -179,7 +181,6 @@ func TestThemeEnvInit(t *testing.T) {
 		activeDef = nil
 		ctx := NewContext(NewColumn())
 		t.Cleanup(ctx.Free)
-		return ctx
 	}
 
 	reset("light")
@@ -351,6 +352,7 @@ type layoutRendererProbe struct {
 func newLayoutRendererProbe() *layoutRendererProbe {
 	w := &layoutRendererProbe{}
 	InitBase(w)
+
 	return w
 }
 
@@ -360,6 +362,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 
 func (w *layoutRendererProbe) Measure(rd *Renderer) (int, int) {
 	w.measured = rd
+
 	return 20, 10
 }
 

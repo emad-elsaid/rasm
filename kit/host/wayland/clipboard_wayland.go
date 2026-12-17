@@ -111,6 +111,7 @@ func (h *hostState) clipboardGet() (string, bool) {
 	if own {
 		return text, true // ours
 	}
+
 	return readOfferText(h.offer, 1, h.offerMime)
 }
 

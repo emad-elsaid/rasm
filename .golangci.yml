@@ -2,17 +2,71 @@ version: "2"
 
 linters:
   enable:
+    - dupword
+    - funcorder
+    - funlen
+    - gocognit
+    - gocritic
+    - intrange
+    - misspell
+    - modernize
+    - nakedret
+    - nestif
+    - predeclared
+    - revive
+    - unparam
+    - whitespace
     - wsl_v5
   settings:
+    funlen:
+      lines: -1
+      statements: 40
+    gocognit:
+      min-complexity: 25
+    nakedret:
+      max-func-lines: 5
+    nestif:
+      min-complexity: 4
+    revive:
+      rules:
+        - name: exported
+          arguments: [disableStutteringCheck]
+        - name: package-comments
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: unnecessary-stmt
+        - name: argument-limit
+          arguments: [12]
+        - name: function-result-limit
+          arguments: [6]
+        - name: bool-literal-in-expr
+        - name: confusing-naming
     wsl_v5:
       default: none
+      branch-max-lines: 1
       enable:
         - for
         - range
+        - return
         - switch
   exclusions:
     rules:
+      # Arabic_teh is the canonical X11 name for U+062A.
+      - path: ^kit/host/x11/keysyms_(data|x11)\.go$
+        source: 'Arabic_teh"'
+        linters:
+          - misspell
       # Native builds omit JS/WASM-only call sites; CI checks that target separately.
       - path: ^kit/host/wasm/
         linters:
           - unused
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+    - golines
+  settings:
+    golines:
+      max-len: 120

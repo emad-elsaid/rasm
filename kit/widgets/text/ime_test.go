@@ -24,6 +24,7 @@ func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 	root.Add(n)
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)
+
 	return ctx, n, r
 }
 

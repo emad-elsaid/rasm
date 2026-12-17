@@ -51,9 +51,11 @@ func TestPutCovThresholds(t *testing.T) {
 	require.Equal(t, uint32(0), v)
 	putCov(&v, black, 1, false)
 	require.Equal(t, uint32(0x00FFFFFF), v)
+
 	v = 0
 	putCov(&v, black, 0.5, false)
 	require.Equal(t, uint32(0x00808080), v)
+
 	v = 0
 	putCov(&v, black, 0.001, false) // below half a step: no write
 	require.Equal(t, uint32(0), v)
@@ -70,6 +72,7 @@ func TestFillRectFractionalEdges(t *testing.T) {
 	r := NewRaster(10, 10)
 	red := [4]float32{1, 0, 0, 1}
 	r.FillRect(0.5, 0, 4, 4, red)
+
 	require.Equal(t, uint32(0x00800000), px(r, 0, 0)) // half covered
 	require.Equal(t, uint32(0x00FF0000), px(r, 1, 0))
 	require.Equal(t, uint32(0x00FF0000), px(r, 3, 0))
@@ -83,6 +86,7 @@ func TestFrameRectThinIsFourSpans(t *testing.T) {
 	r := NewRaster(20, 20)
 	white := [4]float32{1, 1, 1, 1}
 	r.FrameRect(2, 2, 10, 6, 1, white)
+
 	require.Equal(t, uint32(0x00FFFFFF), px(r, 2, 2))  // top edge
 	require.Equal(t, uint32(0x00FFFFFF), px(r, 11, 2)) // top edge, last column
 	require.Equal(t, uint32(0x00FFFFFF), px(r, 2, 4))  // left edge
@@ -96,6 +100,7 @@ func TestRoundRectCoverage(t *testing.T) {
 	r := NewRaster(10, 10)
 	red := [4]float32{1, 0, 0, 1}
 	r.RoundRect(0, 0, 8, 8, 3, red)
+
 	require.Equal(t, uint32(0), px(r, 0, 0))          // outside the corner
 	require.Equal(t, uint32(0x00FF0000), px(r, 1, 1)) // inside the corner
 	require.Equal(t, uint32(0x00FF0000), px(r, 0, 3)) // left edge, straight part
@@ -207,13 +212,17 @@ func TestClearZeroesWithinClip(t *testing.T) {
 func TestViewSharesPixelsAndClips(t *testing.T) {
 	r := NewRaster(100, 80)
 	red := [4]float32{1, 0, 0, 1}
-	var v Raster
-	r.View(&v, 10, 20, 30, 60)
+
+	v := r.View(10, 20, 30, 60)
 	v.FillRect(0, 0, 100, 100, red)
+
 	require.Equal(t, uint32(0x00FF0000), px(r, 10, 20))
 	require.Equal(t, uint32(0x00FF0000), px(r, 29, 59))
 	require.Equal(t, uint32(0), px(r, 9, 20))
 	require.Equal(t, uint32(0), px(r, 10, 19))
+
+	r.FillRect(9, 20, 1, 1, red)
+	require.Equal(t, uint32(0x00FF0000), px(r, 9, 20))
 }
 
 func TestAlphaModeKeepsAlphaByte(t *testing.T) {
@@ -252,6 +261,7 @@ func uint32Bytes(px []uint32) []byte {
 	for i, v := range px {
 		binary.LittleEndian.PutUint32(b[4*i:], v)
 	}
+
 	return b
 }
 
@@ -367,6 +377,7 @@ func TestSphereLighting(t *testing.T) {
 
 	lum := func(rt *Raster, x, y int) int { // rough luminance
 		v := int(px(rt, x, y))
+
 		return (v>>16&0xFF)*3 + (v>>8&0xFF)*6 + (v&0xFF)*2
 	}
 	left := NewRaster(24, 24)
@@ -376,6 +387,7 @@ func TestSphereLighting(t *testing.T) {
 
 func frameHash(r *Raster) string {
 	sum := sha256.Sum256(uint32Bytes(r.Pixels()))
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -393,29 +405,14 @@ func TestGoldenFrames(t *testing.T) {
 		"hsv":       "319e2c403240343b5fb0a1fb3e9831fa61901ba15e4adc6ecc63ec527df57b40",
 		"sphere":    "91a5be62436d33c921e018c3e6aa3226729568a2175bf124e5e5d9c4db125bb7",
 	}
-	check := func(name string, r *Raster) {
-		got := frameHash(r)
-		if golden[name] == "PENDING" {
-			t.Logf("%s: %s", name, got)
-			return
-		}
-		require.Equal(t, golden[name], got)
-	}
+	check := func(name string, r *Raster) { require.Equal(t, golden[name], frameHash(r)) }
 	fill := NewRaster(64, 48)
 	fill.FillRect(3.5, 2.5, 30, 20, [4]float32{1, 0.5, 0.25, 0.75})
-	if got := frameHash(fill); golden["fill"] == "PENDING" {
-		t.Logf("fill: %s", got)
-	} else {
-		require.Equal(t, golden["fill"], got)
-	}
+	check("fill", fill)
 
 	round := NewRaster(64, 48)
 	round.RoundRect(2.5, 3.5, 40, 30, 6, [4]float32{0.2, 0.8, 0.4, 0.9})
-	if got := frameHash(round); golden["round"] == "PENDING" {
-		t.Logf("round: %s", got)
-	} else {
-		require.Equal(t, golden["round"], got)
-	}
+	check("round", round)
 
 	widget := NewRaster(64, 48)
 	widget.WidgetBase(&WidgetBase{
@@ -427,11 +424,7 @@ func TestGoldenFrames(t *testing.T) {
 		Outline: [4]float32{0, 0.05, 0.1, 0.6},
 		Emboss:  [4]float32{1, 1, 1, 0.25},
 	})
-	if got := frameHash(widget); golden["widget"] == "PENDING" {
-		t.Logf("widget: %s", got)
-	} else {
-		require.Equal(t, golden["widget"], got)
-	}
+	check("widget", widget)
 
 	line := NewRaster(64, 48)
 	line.Line(4, 4, 60, 44, 2, [4]float32{1, 1, 1, 1})
@@ -461,6 +454,10 @@ func TestGoldenFrames(t *testing.T) {
 		[][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}, {1, 1, 0, 1}, {1, 0, 0, 1}})
 	check("triangles", triangles)
 
+	checkColorFrames(check)
+}
+
+func checkColorFrames(check func(string, *Raster)) {
 	gradient := NewRaster(64, 48)
 	gradient.Gradient(4, 4, 56, 40,
 		[4]float32{1, 0, 0, 1}, [4]float32{0, 1, 0, 1},

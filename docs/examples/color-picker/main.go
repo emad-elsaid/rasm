@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command color-picker edits an RGB color with a picker.
 package main
 
 import (
@@ -11,6 +12,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region color-picker

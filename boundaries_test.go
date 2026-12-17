@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
-	"path"
 	"runtime"
 	"strings"
 	"testing"
@@ -50,12 +49,23 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 			graph[rel] = nil
 		}
 	}
+
 	return graph
 }
 
 // Intra-widget imports are intentional and the compiler prevents cycles;
 // these rules enforce the important seams, not an exhaustive allowlist.
-var widgetAllowed = []string{"kit", "core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "kit/widgets/", "internal/orderedjson"}
+var widgetAllowed = []string{
+	"kit",
+	"core",
+	"gpu",
+	"gpu/imbuf",
+	"kit/anim",
+	"kit/theme",
+	"kit/icons",
+	"kit/widgets/",
+	"internal/orderedjson",
+}
 
 func allows(allowed []string, imp string) bool {
 	for _, a := range allowed {
@@ -63,6 +73,17 @@ func allows(allowed []string, imp string) bool {
 			return true
 		}
 	}
+
+	return false
+}
+
+func forbids(forbidden []string, imp string) bool {
+	for _, prefix := range forbidden {
+		if imp == prefix || strings.HasPrefix(imp, prefix+"/") {
+			return true
+		}
+	}
+
 	return false
 }
 
@@ -78,16 +99,36 @@ func TestBoundaries(t *testing.T) {
 		{"core", func(p string) bool { return p == "core" }, []string{}, nil},
 		{"gpu", func(p string) bool { return p == "gpu" }, []string{}, nil},
 		{"gpu/imbuf", func(p string) bool { return p == "gpu/imbuf" }, []string{"gpu"}, nil},
-		{"gpu/backends", func(p string) bool { return strings.HasPrefix(p, "gpu/backends/") }, []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}, nil},
+		{
+			"gpu/backends",
+			func(p string) bool { return strings.HasPrefix(p, "gpu/backends/") },
+			[]string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"},
+			nil,
+		},
 		{"kit/anim", func(p string) bool { return p == "kit/anim" }, []string{"core"}, nil},
 		{"kit/theme", func(p string) bool { return p == "kit/theme" }, []string{}, nil},
 		{"kit/icons", func(p string) bool { return p == "kit/icons" }, []string{"gpu"}, nil},
-		{"kit", func(p string) bool { return p == "kit" }, []string{"core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "internal/orderedjson"}, nil},
+		{
+			"kit",
+			func(p string) bool { return p == "kit" },
+			[]string{"core", "gpu", "gpu/imbuf", "kit/anim", "kit/theme", "kit/icons", "internal/orderedjson"},
+			nil,
+		},
 		{"kit/widgets", func(p string) bool { return strings.HasPrefix(p, "kit/widgets/") }, widgetAllowed, nil},
-		{"kit/host", func(p string) bool { return p == "kit/host" || strings.HasPrefix(p, "kit/host/") }, []string{"kit", "core", "gpu", "gpu/backends/", "kit/host/"}, nil},
+		{
+			"kit/host",
+			func(p string) bool { return p == "kit/host" || strings.HasPrefix(p, "kit/host/") },
+			[]string{"kit", "core", "gpu", "gpu/backends/", "kit/host/"},
+			nil,
+		},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
 		{"ui root", func(p string) bool { return p == "ui" }, []string{"kit", "ui/app", "ui/core"}, nil},
-		{"ui", func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") }, nil, []string{"cmd", "docs", "kit/host/x11", "kit/host/wayland"}},
+		{
+			"ui",
+			func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") },
+			nil,
+			[]string{"cmd", "docs", "kit/host/x11", "kit/host/wayland"},
+		},
 	}
 	for _, r := range rules {
 		t.Run(r.name, func(t *testing.T) {
@@ -104,9 +145,7 @@ func TestBoundaries(t *testing.T) {
 						require.True(t, allows(r.allowed, imp), "%s imports %s", p, imp)
 					}
 
-					for _, f := range r.forbidden {
-						require.False(t, imp == f || path.Dir(imp) == f || strings.HasPrefix(imp, f+"/"), "%s imports %s", p, imp)
-					}
+					require.False(t, forbids(r.forbidden, imp), "%s imports %s", p, imp)
 				}
 			}
 			require.NotZero(t, checked)
@@ -123,12 +162,12 @@ func TestComponentsDoNotImportRuntime(t *testing.T) {
 		{"wasm", []string{"GOOS=js", "GOARCH=wasm"}},
 	} {
 		t.Run(target.name, func(t *testing.T) {
-			testComponentsDoNotImportRuntime(t, moduleImports(t, target.env...))
+			checkComponentImports(t, moduleImports(t, target.env...))
 		})
 	}
 }
 
-func testComponentsDoNotImportRuntime(t *testing.T, graph map[string][]string) {
+func checkComponentImports(t *testing.T, graph map[string][]string) {
 	require.Contains(t, graph, "ui/core")
 	require.Contains(t, graph, "ui/widgets/badge")
 

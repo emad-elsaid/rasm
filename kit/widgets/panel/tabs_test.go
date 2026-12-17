@@ -67,6 +67,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 
@@ -79,6 +80,7 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) (int, kit.A11yN
 		}
 	}
 	t.Fatalf("no accessibility node with role %d", role)
+
 	return -1, kit.A11yNode{}
 }
 
@@ -91,6 +93,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node named %q", name)
+
 	return kit.A11yNode{}
 }
 

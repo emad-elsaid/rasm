@@ -9,11 +9,10 @@
 
 package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
-
 import (
 	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // -- primitives in screen space ----------------------------------------
@@ -46,7 +45,8 @@ func wy(space *kit.Node, y float32) float32 {
 
 // roundbox is ui::draw_roundbox_4fv_ex: inner and outline may be nil.
 func roundbox(rd *kit.Renderer, space *kit.Node, r *core.Rctf, inner, outline *[4]float32,
-	outlineWidth, rad float32, corners int) {
+	outlineWidth, rad float32, corners int,
+) {
 	w, h := r.Xmax-r.Xmin, r.Ymax-r.Ymin
 	if w <= 0 || h <= 0 {
 		return
@@ -88,9 +88,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 		pts[i][1] = wy(space, y)
 	}
 	poly := func() {
-		out := make([][2]float32, 7)
-		copy(out, pts[:])
-		rd.R.Polygon(out, color)
+		rd.R.Polygon(append([][2]float32(nil), pts[:]...), color)
 	}
 	if corners&kit.CnrTL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymax)
@@ -137,6 +135,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
 	out := kit.RGBA(c)
 	out[3] *= alphaFac
+
 	return out
 }
 
@@ -183,11 +182,11 @@ func screenDrawEdges(rd *kit.Renderer, screenNode *kit.Node) {
 func screenDrawMoveHighlight(rd *kit.Renderer, screenNode *kit.Node, dirAxis int, animFactor float32) {
 	screen := screenDataOf(screenNode)
 	rect := core.Rctf{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
-	any := false
+	found := false
 
 	for _, edge := range screen.edges {
 		if edge.v1.editflag && edge.v2.editflag {
-			any = true
+			found = true
 			if dirAxis == AxisH {
 				rect.Xmin = min(rect.Xmin, min(float32(edge.v1.x), float32(edge.v2.x)))
 				rect.Xmax = max(rect.Xmax, max(float32(edge.v1.x), float32(edge.v2.x)))
@@ -201,7 +200,7 @@ func screenDrawMoveHighlight(rd *kit.Renderer, screenNode *kit.Node, dirAxis int
 			}
 		}
 	}
-	if !any {
+	if !found {
 		return
 	}
 	offset := float32(uBorderWidth) * rd.Scale()
@@ -279,10 +278,10 @@ func screenDrawAreaDragTip(rd *kit.Renderer, screenNode *kit.Node, x, y int, hin
 	rd.TextInPad(line2, areaName, rd.Theme.Tooltip.Text, kit.AlignLeft, false, 0)
 }
 
-func screenDrawAreaClosed(rd *kit.Renderer, space *kit.Node, xmin, xmax, ymin, ymax, animFactor float32) {
+func screenDrawAreaClosed(rd *kit.Renderer, space *kit.Node, xmin, xmax, ymin, ymax float32) {
 	// Darken the area.
 	rect := core.Rctf{Xmin: xmin, Xmax: xmax, Ymin: ymin, Ymax: ymax}
-	darken := [4]float32{0, 0, 0, 0.7 * animFactor}
+	darken := [4]float32{0, 0, 0, 0.7}
 	roundbox(rd, space, &rect, &darken, nil, rd.Px(), editorRadius(rd), kit.CnrAll)
 }
 
@@ -291,7 +290,8 @@ func screenDrawJoinHighlight(rd *kit.Renderer, screenNode *kit.Node, sa1, sa2 *a
 	r1 := rctfFromRcti(&sa1.totrct)
 	if dir == dirNone || sa2 == nil {
 		// Darken source if docking.
-		screenDrawAreaClosed(rd, screenNode, r1.Xmin, r1.Xmax, r1.Ymin, r1.Ymax, 1)
+		screenDrawAreaClosed(rd, screenNode, r1.Xmin, r1.Xmax, r1.Ymin, r1.Ymax)
+
 		return
 	}
 	r2 := rctfFromRcti(&sa2.totrct)
@@ -317,21 +317,7 @@ func screenDrawJoinHighlight(rd *kit.Renderer, screenNode *kit.Node, sa1, sa2 *a
 		rs := [2]*core.Rctf{&r1, &r2}
 		for i := range 2 {
 			r := rs[i]
-			if vertical {
-				if r.Xmin < combined.Xmin {
-					screenDrawAreaClosed(rd, screenNode, r.Xmin, combined.Xmin, r.Ymin, r.Ymax, animFactor)
-				}
-				if r.Xmax > combined.Xmax {
-					screenDrawAreaClosed(rd, screenNode, combined.Xmax, r.Xmax, r.Ymin, r.Ymax, animFactor)
-				}
-			} else {
-				if r.Ymin < combined.Ymin {
-					screenDrawAreaClosed(rd, screenNode, r.Xmin, r.Xmax, r.Ymin, combined.Ymin, animFactor)
-				}
-				if r.Ymax > combined.Ymax {
-					screenDrawAreaClosed(rd, screenNode, r.Xmin, r.Xmax, combined.Ymax, r.Ymax, animFactor)
-				}
-			}
+			drawJoinTrim(rd, screenNode, r, &combined, vertical)
 		}
 	}
 	// Outline the combined area.
@@ -343,7 +329,13 @@ func screenDrawJoinHighlight(rd *kit.Renderer, screenNode *kit.Node, sa1, sa2 *a
 }
 
 // screenDrawDockPreview is screen_draw_dock_preview.
-func screenDrawDockPreview(rd *kit.Renderer, screenNode *kit.Node, source, target *areaData, dockTarget int, factor float32) {
+func screenDrawDockPreview(
+	rd *kit.Renderer,
+	screenNode *kit.Node,
+	source, target *areaData,
+	dockTarget int,
+	factor float32,
+) {
 	if dockTarget == dockNone {
 		return
 	}
@@ -410,6 +402,7 @@ func screenDrawSplitPreview(rd *kit.Renderer, screenNode *kit.Node, area *areaDa
 	rect := rctfFromRcti(&area.totrct)
 	if factor < 0.0001 || factor > 0.9999 {
 		roundbox(rd, screenNode, &rect, &inner, &outline, rd.Px(), editorRadius(rd), kit.CnrAll)
+
 		return
 	}
 	whole := rect
@@ -459,8 +452,14 @@ func drawAzoneArrow(rd *kit.Renderer, space *kit.Node, r *kit.Rect, edge int) {
 	size := 0.2 * float32(rd.Unit())
 	l, s := float32(1), float32(0.25)
 	hl := l / 2
-	points := [6][2]float32{{0, -hl}, {l, hl}, {l - s, hl + s}, {0, s + s - hl},
-		{s - l, hl + s}, {-l, hl}}
+	points := [6][2]float32{
+		{0, -hl},
+		{l, hl},
+		{l - s, hl + s},
+		{0, s + s - hl},
+		{s - l, hl + s},
+		{-l, hl},
+	}
 	center := [2]float32{float32(r.Xmin+r.Xmax) / 2, float32(r.Ymin+r.Ymax) / 2}
 	var axis, sign int
 
@@ -517,9 +516,11 @@ func areaDrawAzones(rd *kit.Renderer, space *kit.Node, area *areaData) {
 			color := [4]float32{0.05, 0.05, 0.05, 0.4}
 			// Hit size is a bit larger than visible background.
 			px := rd.Px()
-			rect := core.Rctf{Xmin: float32(az.Rect.Xmin) + px,
+			rect := core.Rctf{
+				Xmin: float32(az.Rect.Xmin) + px,
 				Xmax: float32(az.Rect.Xmax) - px + 1,
-				Ymin: float32(az.Rect.Ymin) + px, Ymax: float32(az.Rect.Ymax) - px + 1}
+				Ymin: float32(az.Rect.Ymin) + px, Ymax: float32(az.Rect.Ymax) - px + 1,
+			}
 			roundbox(rd, space, &rect, &color, nil, 0, 4, corners)
 			drawAzoneArrow(rd, space, &az.Rect, az.Edge)
 		} else if az.Type == azoneFullscreen {
@@ -554,5 +555,24 @@ func areaDrawRegionsBack(rd *kit.Renderer, areaNode *kit.Node) {
 			col = rd.Theme.AreaHeader
 		}
 		rd.Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
+	}
+}
+
+func drawJoinTrim(rd *kit.Renderer, screenNode *kit.Node, r, combined *core.Rctf, vertical bool) {
+	if vertical {
+		if r.Xmin < combined.Xmin {
+			screenDrawAreaClosed(rd, screenNode, r.Xmin, combined.Xmin, r.Ymin, r.Ymax)
+		}
+		if r.Xmax > combined.Xmax {
+			screenDrawAreaClosed(rd, screenNode, combined.Xmax, r.Xmax, r.Ymin, r.Ymax)
+		}
+
+		return
+	}
+	if r.Ymin < combined.Ymin {
+		screenDrawAreaClosed(rd, screenNode, r.Xmin, r.Xmax, r.Ymin, combined.Ymin)
+	}
+	if r.Ymax > combined.Ymax {
+		screenDrawAreaClosed(rd, screenNode, r.Xmin, r.Xmax, combined.Ymax, r.Ymax)
 	}
 }

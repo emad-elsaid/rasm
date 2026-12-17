@@ -17,6 +17,7 @@ func TestHeadlessSurface(t *testing.T) {
 	s.Resize(30, 40)
 	require.Equal(t, 30, func() int {
 		w, _ := s.Size()
+
 		return w
 	}())
 

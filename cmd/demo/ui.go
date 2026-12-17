@@ -6,12 +6,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"image/png"
-	"log"
 	"os"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
@@ -19,10 +20,59 @@ import (
 	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
-func uiDemo(timeout time.Duration, dump string) {
+func uiDemo(timeout time.Duration, dump string) error {
 	const W, H = 480, 360
 	kit.SetAnimations(false)
 
+	scene := buildUI()
+	ctx := kit.NewContext(scene.Root)
+	ui.Bind(ctx)
+	defer ui.Unbind(ctx)
+
+	if !host.Supported() {
+		return errors.New("no X11 display (set DISPLAY)")
+	}
+	win, err := host.NewWindow("BUI Go ui demo", ctx, W, H)
+	if err != nil {
+		return errors.New("cannot open an X11 window")
+	}
+	defer win.Free()
+	win.SetCallbacks(kit.WindowCallbacks{
+		OnClose: func(any, kit.HostWindow) bool { return true },
+	})
+	win.Show()
+	win.RenderNow()
+
+	if dump != "" {
+		f, err := os.Create(dump)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		if err := png.Encode(f, win.Raster().Image()); err != nil {
+			return err
+		}
+	}
+
+	printLayout(scene)
+	if err := checkUI(win, scene, H); err != nil {
+		return err
+	}
+	if dump != "" {
+		fmt.Printf("wrote %s\n", dump)
+	}
+
+	if timeout > 0 {
+		win.RunFor(timeout)
+	} else {
+		win.Run()
+	}
+	fmt.Printf("closed frames=%d\n", win.Frames())
+
+	return nil
+}
+
+func buildUI() demoscene.Scene {
 	fixed := ui.Opts{Fixed: true}
 
 	pageA := ui.Column(uiwidgets.Label("page A content", uiwidgets.LabelOpts{}))
@@ -73,47 +123,87 @@ func uiDemo(timeout time.Duration, dump string) {
 	sbRow := ui.Row(sb)
 
 	root := ui.Column(panel, collapsed, sbRow)
-	ctx := kit.NewContext(root)
-	ui.Bind(ctx)
-	defer ui.Unbind(ctx)
 
-	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
+	return demoscene.Scene{
+		Root: root, Panel: panel, Tabs: tabs, Scroll: scroll,
+		Button: btn, Check: cb, Toggle: tg, Decorator: dec, Progress: progress,
+		Number: num, Slider: slider, Text: text, Dropdown: dropdown, Swatch: swatch,
+		Collapsed: collapsed, Scrollbar: sb,
 	}
-	win, err := host.NewWindow("BUI Go ui demo", ctx, W, H)
-	if err != nil {
-		log.Fatal("cannot open an X11 window")
-	}
-	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
-	})
-	win.Show()
-	win.RenderNow()
+}
 
-	if dump != "" {
-		f, err := os.Create(dump)
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer func() { _ = f.Close() }()
-		if err := png.Encode(f, win.Raster().Image()); err != nil {
-			log.Fatal(err)
-		}
-	}
+func printLayout(scene demoscene.Scene) {
+	fmt.Printf(
+		"panel=%d,%d,%d,%d collapsed=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d\n",
+		scene.Panel.X,
+		scene.Panel.Y,
+		scene.Panel.W,
+		scene.Panel.H,
+		scene.Collapsed.X,
+		scene.Collapsed.Y,
+		scene.Collapsed.W,
+		scene.Collapsed.H,
+		scene.Tabs.X,
+		scene.Tabs.Y,
+		scene.Tabs.W,
+		scene.Tabs.H,
+		scene.Scroll.X,
+		scene.Scroll.Y,
+		scene.Scroll.W,
+		scene.Scroll.H,
+	)
+	fmt.Printf(
+		"button=%d,%d,%d,%d check=%d,%d,%d,%d toggle=%d,%d,%d,%d progress=%d,%d,%d,%d\n",
+		scene.Button.X,
+		scene.Button.Y,
+		scene.Button.W,
+		scene.Button.H,
+		scene.Check.X,
+		scene.Check.Y,
+		scene.Check.W,
+		scene.Check.H,
+		scene.Toggle.X,
+		scene.Toggle.Y,
+		scene.Toggle.W,
+		scene.Toggle.H,
+		scene.Progress.X,
+		scene.Progress.Y,
+		scene.Progress.W,
+		scene.Progress.H,
+	)
+	fmt.Printf(
+		"number=%d,%d,%d,%d slider=%d,%d,%d,%d text=%d,%d,%d,%d dropdown=%d,%d,%d,%d\n",
+		scene.Number.X,
+		scene.Number.Y,
+		scene.Number.W,
+		scene.Number.H,
+		scene.Slider.X,
+		scene.Slider.Y,
+		scene.Slider.W,
+		scene.Slider.H,
+		scene.Text.X,
+		scene.Text.Y,
+		scene.Text.W,
+		scene.Text.H,
+		scene.Dropdown.X,
+		scene.Dropdown.Y,
+		scene.Dropdown.W,
+		scene.Dropdown.H,
+	)
+	fmt.Printf(
+		"swatch=%d,%d,%d,%d scrollbar=%d,%d,%d,%d\n",
+		scene.Swatch.X,
+		scene.Swatch.Y,
+		scene.Swatch.W,
+		scene.Swatch.H,
+		scene.Scrollbar.X,
+		scene.Scrollbar.Y,
+		scene.Scrollbar.W,
+		scene.Scrollbar.H,
+	)
+}
 
-	fmt.Printf("panel=%d,%d,%d,%d collapsed=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d\n",
-		panel.X, panel.Y, panel.W, panel.H, collapsed.X, collapsed.Y, collapsed.W, collapsed.H,
-		tabs.X, tabs.Y, tabs.W, tabs.H, scroll.X, scroll.Y, scroll.W, scroll.H)
-	fmt.Printf("button=%d,%d,%d,%d check=%d,%d,%d,%d toggle=%d,%d,%d,%d progress=%d,%d,%d,%d\n",
-		btn.X, btn.Y, btn.W, btn.H, cb.X, cb.Y, cb.W, cb.H, tg.X, tg.Y, tg.W, tg.H,
-		progress.X, progress.Y, progress.W, progress.H)
-	fmt.Printf("number=%d,%d,%d,%d slider=%d,%d,%d,%d text=%d,%d,%d,%d dropdown=%d,%d,%d,%d\n",
-		num.X, num.Y, num.W, num.H, slider.X, slider.Y, slider.W, slider.H,
-		text.X, text.Y, text.W, text.H, dropdown.X, dropdown.Y, dropdown.W, dropdown.H)
-	fmt.Printf("swatch=%d,%d,%d,%d scrollbar=%d,%d,%d,%d\n",
-		swatch.X, swatch.Y, swatch.W, swatch.H, sb.X, sb.Y, sb.W, sb.H)
-
+func checkUI(win kit.HostWindow, scene demoscene.Scene, height int) error {
 	th := kit.ActiveTheme()
 	r := win.Raster()
 	failed := 0
@@ -128,36 +218,38 @@ func uiDemo(timeout time.Duration, dump string) {
 		}
 	}
 
-	check("region background", 5, H-20, th.RegionBg)
-	check("panel header", panel.X+panel.W-kit.Unit()/2, panel.Y+5, th.PanelHeader)
-	check("progress fill", progress.X+progress.W/4, progress.Y+progress.H/2, th.Progress.InnerSel)
-	check("progress track", progress.X+progress.W*9/10, progress.Y+progress.H/2, th.Progress.Inner)
-	check("checkbox selected", cb.X+kit.Unit()/2, cb.Y+cb.H/2, th.Option.InnerSel)
+	check("region background", 5, height-20, th.RegionBg)
+	check("panel header", scene.Panel.X+scene.Panel.W-kit.Unit()/2, scene.Panel.Y+5, th.PanelHeader)
+	check(
+		"progress fill",
+		scene.Progress.X+scene.Progress.W/4,
+		scene.Progress.Y+scene.Progress.H/2,
+		th.Progress.InnerSel,
+	)
+	check(
+		"progress track",
+		scene.Progress.X+scene.Progress.W*9/10,
+		scene.Progress.Y+scene.Progress.H/2,
+		th.Progress.Inner,
+	)
+	check("checkbox selected", scene.Check.X+kit.Unit()/2, scene.Check.Y+scene.Check.H/2, th.Option.InnerSel)
 
 	lw := int(kit.NewRenderer().TextWidth("Color", false)) + 2*kit.Pad()
-	swX := swatch.X + lw + (swatch.W-lw)/4
+	swX := scene.Swatch.X + lw + (scene.Swatch.W-lw)/4
 	c := [4]float32{0.2, 0.5, 0.9, 1}
 	wantSwatch := [4]uint8{
 		uint8(c[0]*255 + 0.5), uint8(c[1]*255 + 0.5), uint8(c[2]*255 + 0.5), 255,
 	}
-	check("swatch color", swX, swatch.Y+swatch.H/2, wantSwatch)
+	check("swatch color", swX, scene.Swatch.Y+scene.Swatch.H/2, wantSwatch)
 
-	sbY := sb.Y + 1 + int(0.375*float64(sb.H-3))
-	check("scrollbar thumb", sb.X+sb.W/2, sbY, th.Scroll.Item)
+	sbY := scene.Scrollbar.Y + 1 + int(0.375*float64(scene.Scrollbar.H-3))
+	check("scrollbar thumb", scene.Scrollbar.X+scene.Scrollbar.W/2, sbY, th.Scroll.Item)
 
 	fmt.Printf("raster=%dx%d checks=%d failed=%d\n",
 		win.Raster().Width(), win.Raster().Height(), 7, failed)
 	if failed > 0 {
-		log.Fatalf("%d pixel checks failed", failed)
-	}
-	if dump != "" {
-		fmt.Printf("wrote %s\n", dump)
+		return fmt.Errorf("%d pixel checks failed", failed)
 	}
 
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
-	}
-	fmt.Printf("closed frames=%d\n", win.Frames())
+	return nil
 }

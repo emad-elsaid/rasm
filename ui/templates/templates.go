@@ -7,12 +7,11 @@
 package templates
 
 import (
+	"fmt"
 	"slices"
 
 	core "github.com/emad-elsaid/bui-go/ui/core"
 	widgets "github.com/emad-elsaid/bui-go/ui/widgets"
-
-	"fmt"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
@@ -73,13 +72,14 @@ func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 		idIcon:   icon,
 	})
 	core.On(browse, core.Handlers{Change: func(n *kit.Node) {
-		setIDSelectorValue(root, idBrowseValue(n), true)
+		updateIDSelection(root, idBrowseValue(n), true)
 	}})
 	core.On(name, core.Handlers{Change: func(n *kit.Node) {
 		idSelectorRenamed(root, n.Text)
 	}})
 	core.On(dup, core.Handlers{Click: func() { IDSelectorDuplicate(root) }})
 	core.On(unlink, core.Handlers{Click: func() { IDSelectorUnlink(root) }})
+
 	return root
 }
 
@@ -89,6 +89,7 @@ func IDSelectorItems(n *kit.Node) []string {
 	if b == nil {
 		return nil
 	}
+
 	return append([]string(nil), b.Items.V...)
 }
 
@@ -103,22 +104,24 @@ func IDSelectorValue(n *kit.Node) string {
 	if t == nil {
 		return ""
 	}
+
 	return t.Text
 }
 
 // SetIDSelectorValue sets the name and selection and reports the change.
 func SetIDSelectorValue(n *kit.Node, name string) {
-	setIDSelectorValue(n, name, true)
+	updateIDSelection(n, name, true)
 }
 
 // SetIDSelectorValueSilent sets the name and selection without notifying.
 func SetIDSelectorValueSilent(n *kit.Node, name string) {
-	setIDSelectorValue(n, name, false)
+	updateIDSelection(n, name, false)
 }
 
 // IDSelectorFakeUser is the fake-user toggle's state.
 func IDSelectorFakeUser(n *kit.Node) bool {
 	t := idFake(n)
+
 	return t != nil && t.Value != 0
 }
 
@@ -183,6 +186,7 @@ func idBrowseValue(b *kit.Node) string {
 	if i >= 0 && i < len(b.Items.V) {
 		return b.Items.V[i]
 	}
+
 	return ""
 }
 
@@ -205,8 +209,8 @@ func setIDItems(n *kit.Node, items []string) {
 	b.SetIconNames(icons)
 }
 
-// setIDSelectorValue writes the name and selection, optionally notifying.
-func setIDSelectorValue(n *kit.Node, name string, notify bool) {
+// updateIDSelection writes the name and selection, optionally notifying.
+func updateIDSelection(n *kit.Node, name string, notify bool) {
 	if t := idName(n); t != nil {
 		t.SetTextValue(name)
 	}
@@ -233,7 +237,7 @@ func idSelectorRenamed(n *kit.Node, name string) {
 	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
 		items[oldIndex] = name
 		setIDItems(n, items)
-		setIDSelectorValue(n, name, false)
+		updateIDSelection(n, name, false)
 	}
 	if h := core.Callbacks(n); h.Change != nil {
 		h.Change(n)
@@ -266,6 +270,7 @@ func PathField(label, value string, o PathFieldOpts) *kit.Node {
 		pathBrowse: o.OnBrowse,
 	})
 	core.On(button, core.Handlers{Click: func() { PathFieldBrowse(root) }})
+
 	return root
 }
 
@@ -274,22 +279,24 @@ func PathFieldValue(n *kit.Node) string {
 	if f := pathFieldText(n); f != nil {
 		return f.Text
 	}
+
 	return ""
 }
 
 // SetPathFieldValue sets the path and reports it.
 func SetPathFieldValue(n *kit.Node, path string) {
-	setPathFieldValue(n, path, true)
+	updatePath(n, path, true)
 }
 
 // SetPathFieldValueSilent sets the path without notifying.
 func SetPathFieldValueSilent(n *kit.Node, path string) {
-	setPathFieldValue(n, path, false)
+	updatePath(n, path, false)
 }
 
 // PathFieldDirectory reports whether the picker chooses folders.
 func PathFieldDirectory(n *kit.Node) bool {
 	s := leafOf(n)
+
 	return s != nil && s.pathDir
 }
 
@@ -303,22 +310,28 @@ func PathFieldBrowse(n *kit.Node) {
 	if s != nil && s.pathBrowse != nil {
 		path = s.pathBrowse()
 	} else {
-		mode := kit.FBModeOpen
-		if s != nil && s.pathDir {
-			mode = kit.FBModeDirectory
-		}
-		ctx := n.Ctx()
-		if ctx == nil || ctx.Picker == nil {
-			return
-		}
-		paths, count, err := ctx.Picker.Pick("", mode, "", "", nil, false)
-		if err == nil && count > 0 && len(paths) > 0 {
-			path = paths[0]
-		}
+		path = pickPath(n, s != nil && s.pathDir)
 	}
 	if path != "" {
 		SetPathFieldValue(n, path)
 	}
+}
+
+func pickPath(n *kit.Node, directory bool) string {
+	mode := kit.FBModeOpen
+	if directory {
+		mode = kit.FBModeDirectory
+	}
+	ctx := n.Ctx()
+	if ctx == nil || ctx.Picker == nil {
+		return ""
+	}
+	paths, count, err := ctx.Picker.Pick("", mode, "", "", nil, false)
+	if err == nil && count > 0 && len(paths) > 0 {
+		return paths[0]
+	}
+
+	return ""
 }
 
 // pathFieldText finds the path text field.
@@ -326,7 +339,7 @@ func pathFieldText(n *kit.Node) *kit.Node {
 	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*text.Text](n) })
 }
 
-func setPathFieldValue(n *kit.Node, path string, notify bool) {
+func updatePath(n *kit.Node, path string, notify bool) {
 	f := pathFieldText(n)
 	if f == nil {
 		return

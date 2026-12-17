@@ -11,8 +11,9 @@ package kit
 
 import (
 	"fmt"
-	"github.com/emad-elsaid/bui-go/kit/anim"
 	"os"
+
+	"github.com/emad-elsaid/bui-go/kit/anim"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -27,6 +28,7 @@ func (ctx *Context) Configure(w, h int) bool {
 		ctx.Layout()
 		ctx.viewsCheck()
 	}
+
 	return changed
 }
 
@@ -43,6 +45,7 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 	defer frame.renderer.EndFrame()
 	regions := ctx.renderFrame(frame, full)
 	ctx.Raster = r
+
 	return regions
 }
 
@@ -50,12 +53,13 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	r, w, h := frame.raster, frame.width, frame.height
 	ctx.adoptTheme()
 	frame.renderer.Theme = ctx.ThemeSnapshot()
-	imageTick(ctx)
+	tickImages(ctx)
 	if !anim.HostClock() {
 		anim.Tick(NowSeconds()) // BK_anim_tick when the kit owns the clock
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)
+
 	ctx.Configure(w, h)
 	if r.Width() != w || r.Height() != h {
 		ctx.LayoutDirty = true
@@ -78,6 +82,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	if !ctx.FullDirty && len(ctx.Dirty) == 0 {
 		return 0
 	}
+
 	ImageFrameBegin() // a drawn frame: the image cache ages one generation
 	r.BeginFrame(w, h)
 	var regions int
@@ -101,14 +106,17 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 		regions = len(ctx.Dirty)
 		ctx.checkDamage(frame)
 	}
+
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
+
 	if hooks := a11yHooks.Load(); ctx.A11y != nil && hooks != nil && hooks.Publish != nil {
 		hooks.Publish(ctx, "")
 	}
 	if imageNextDue(ctx) > 0 { // an animated image owns a timer
 		ctx.armTimer()
 	}
+
 	return regions
 }
 
@@ -130,6 +138,7 @@ func rectUnion(a, b Rect) Rect {
 	if b.Ymax > a.Ymax {
 		a.Ymax = b.Ymax
 	}
+
 	return a
 }
 
@@ -213,6 +222,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 		t1 = ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
 		t0 = ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
 	}
+
 	return track, R(track.Xmin, int(t0), sw, int(t1-t0))
 }
 
@@ -232,6 +242,7 @@ func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 
 func (ctx *Context) regionScrollRects() (track, thumb Rect) {
 	area := R(0, ctx.HeaderH, ctx.WinW, ctx.WinH-ctx.HeaderH)
+
 	return ScrollerRects(area, ctx.ScrollY, ctx.ContentH, ctx.ScrollAlpha)
 }
 
@@ -240,8 +251,10 @@ func (ctx *Context) regionScrollRects() (track, thumb Rect) {
 func (ctx *Context) regionTrack() Rect {
 	if ctx.ContentH > ctx.WinH-ctx.HeaderH {
 		track, _ := ctx.regionScrollRects()
+
 		return track
 	}
+
 	return Rect{}
 }
 
@@ -270,5 +283,6 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 	full := int(0.45*float32(Unit())+2*Px()) + Unit()
 	ctx.ScrollAlpha = a
 	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
+
 	return 1
 }

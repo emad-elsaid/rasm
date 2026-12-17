@@ -40,6 +40,7 @@ func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 	if h.w <= 0 || h.h <= 0 || (h.channels != 3 && h.channels != 4) {
 		return qoiHeader{}, false
 	}
+
 	return h, true
 }
 
@@ -74,51 +75,9 @@ func decodeQOI(d []byte) *ImBuf {
 		if run > 0 {
 			run--
 		} else {
-			if p >= len(d) {
+			c, p, run, ok = qoiChunk(d, p, c, &index)
+			if !ok {
 				return nil
-			}
-			b1 := d[p]
-			p++
-			cache := true
-
-			switch b1 {
-			case 0xFE: // RGB: alpha is unchanged
-				if p+3 > len(d) {
-					return nil
-				}
-				c[0], c[1], c[2] = d[p], d[p+1], d[p+2]
-				p += 3
-			case 0xFF: // RGBA
-				if p+4 > len(d) {
-					return nil
-				}
-				c[0], c[1], c[2], c[3] = d[p], d[p+1], d[p+2], d[p+3]
-				p += 4
-			default:
-				switch b1 & 0xC0 {
-				case 0x00: // index
-					c = index[b1&0x3F]
-				case 0x40: // diff
-					c[0] = byte(int(c[0]) + int((b1>>4)&3) - 2)
-					c[1] = byte(int(c[1]) + int((b1>>2)&3) - 2)
-					c[2] = byte(int(c[2]) + int(b1&3) - 2)
-				case 0x80: // luma
-					if p >= len(d) {
-						return nil
-					}
-					b2 := d[p]
-					p++
-					vg := int(b1&0x3F) - 32
-					c[0] = byte(int(c[0]) + vg - 8 + int(b2>>4))
-					c[1] = byte(int(c[1]) + vg)
-					c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
-				default: // run
-					run = int(b1 & 0x3F)
-					cache = false // Wuffs skips the cache update on RUN
-				}
-			}
-			if cache {
-				index[qoiHash(c)] = c
 			}
 		}
 		a := c[3]
@@ -127,8 +86,62 @@ func decodeQOI(d []byte) *ImBuf {
 		}
 		ib.Rect[i] = wuffsPremulPixel(c[0], c[1], c[2], a)
 	}
+
 	if p+8 > len(d) || !bytes.Equal(d[p:p+8], qoiEnd[:]) {
 		return nil // the footer follows the pixels (trailing bytes ignored)
 	}
+
 	return ib
+}
+
+func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int, bool) {
+	run := 0
+	if p >= len(d) {
+		return c, 0, 0, false
+	}
+	b1 := d[p]
+	p++
+	cache := true
+
+	switch b1 {
+	case 0xFE: // RGB: alpha is unchanged
+		if p+3 > len(d) {
+			return c, 0, 0, false
+		}
+		c[0], c[1], c[2] = d[p], d[p+1], d[p+2]
+		p += 3
+	case 0xFF: // RGBA
+		if p+4 > len(d) {
+			return c, 0, 0, false
+		}
+		c[0], c[1], c[2], c[3] = d[p], d[p+1], d[p+2], d[p+3]
+		p += 4
+	default:
+		switch b1 & 0xC0 {
+		case 0x00: // index
+			c = index[b1&0x3F]
+		case 0x40: // diff
+			c[0] = byte(int(c[0]) + int((b1>>4)&3) - 2)
+			c[1] = byte(int(c[1]) + int((b1>>2)&3) - 2)
+			c[2] = byte(int(c[2]) + int(b1&3) - 2)
+		case 0x80: // luma
+			if p >= len(d) {
+				return c, 0, 0, false
+			}
+			b2 := d[p]
+			p++
+			vg := int(b1&0x3F) - 32
+			c[0] = byte(int(c[0]) + vg - 8 + int(b2>>4))
+			c[1] = byte(int(c[1]) + vg)
+			c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
+		default: // run
+			run = int(b1 & 0x3F)
+			cache = false // Wuffs skips the cache update on RUN
+		}
+	}
+	if cache {
+		index[qoiHash(c)] = c
+	}
+
+	return c, p, run, true
 }

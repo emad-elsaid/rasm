@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command canvas draws shapes and text from a canvas display list.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region canvas

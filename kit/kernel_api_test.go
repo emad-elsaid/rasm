@@ -62,5 +62,6 @@ func rig() (*Context, *Node) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }

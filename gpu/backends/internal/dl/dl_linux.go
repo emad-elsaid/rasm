@@ -17,5 +17,6 @@ func Available(names ...string) bool {
 		}
 		_ = purego.Dlclose(lib)
 	}
+
 	return true
 }

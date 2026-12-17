@@ -63,7 +63,11 @@ func TestThemeRegistryConcurrent(t *testing.T) {
 
 			for range 50 {
 				name := fmt.Sprintf("Race%d", w)
-				_ = ThemeLoadJSON([]byte(`{"themes":[{"name":"` + name + `","colors":{"button.background":"#102030","bogus.key":1}}]}`))
+				_ = ThemeLoadJSON(
+					[]byte(
+						`{"themes":[{"name":"` + name + `","colors":{"button.background":"#102030","bogus.key":1}}]}`,
+					),
+				)
 				_ = SetTheme(name)
 				_ = SetTheme("dark")
 				ThemeCount()

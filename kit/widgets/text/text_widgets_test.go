@@ -20,6 +20,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -37,26 +38,29 @@ func fieldRig(t *testing.T, typ string) (*kit.Context, *kit.Node, *kit.Node) {
 	n := newByName(typ)
 	root.Add(n)
 	ctx.Layout()
+
 	return ctx, root, n
 }
 
-func countAbove(r *gpu.Raster, x0, y0, x1, y1, min int) int {
+func countAbove(r *gpu.Raster, x0, y0, x1, y1, threshold int) int {
 	n := 0
 
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			p := r.Pixels()[y*r.Width()+x]
-			if int((p>>16)&0xFF) > min && int((p>>8)&0xFF) > min && int(p&0xFF) > min {
+			if int((p>>16)&0xFF) > threshold && int((p>>8)&0xFF) > threshold && int(p&0xFF) > threshold {
 				n++
 			}
 		}
 	}
+
 	return n
 }
 
 func drawFresh(root *kit.Node) *gpu.Raster {
 	r := drawRig(240, 120)
 	kit.DrawTree(root, testRD)
+
 	return r
 }
 
@@ -66,10 +70,12 @@ func TestTextWidgetInfo(t *testing.T) {
 	require.Equal(t, kit.CursorText, text.Meta.Cursor)
 	require.True(t, func() bool {
 		_, ok := text.Widget.(kit.Editor)
+
 		return ok
 	}())
 	require.True(t, func() bool {
 		_, ok := text.Widget.(kit.TextParser)
+
 		return ok
 	}())
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, search.Meta.Flags)
@@ -282,11 +288,15 @@ func TestTeDrawScrollsLongText(t *testing.T) {
 }
 
 func TestKeyLabel(t *testing.T) {
-	require.Equal(t, "Ctrl Alt Shift A", keyLabel(&kit.InputEvent{Keysym: "a", Mods: kit.Ctrl | kit.Alt | kit.Shift}, 96))
-	require.Equal(t, "Spacebar", keyLabel(&kit.InputEvent{Keysym: "space"}, 96))
-	require.Equal(t, "Page Up", keyLabel(&kit.InputEvent{Keysym: "Prior"}, 96))
-	require.Equal(t, "Esc", keyLabel(&kit.InputEvent{Keysym: "Escape"}, 96))
-	require.Equal(t, "F1", keyLabel(&kit.InputEvent{Keysym: "F1"}, 96))
+	require.Equal(
+		t,
+		"Ctrl Alt Shift A",
+		keyLabel(&kit.InputEvent{Keysym: "a", Mods: kit.Ctrl | kit.Alt | kit.Shift}),
+	)
+	require.Equal(t, "Spacebar", keyLabel(&kit.InputEvent{Keysym: "space"}))
+	require.Equal(t, "Page Up", keyLabel(&kit.InputEvent{Keysym: "Prior"}))
+	require.Equal(t, "Esc", keyLabel(&kit.InputEvent{Keysym: "Escape"}))
+	require.Equal(t, "F1", keyLabel(&kit.InputEvent{Keysym: "F1"}))
 	require.True(t, isModifier("Shift_L"))
 	require.True(t, isModifier("Control_R"))
 	require.False(t, isModifier("a"))
@@ -339,8 +349,8 @@ func TestHotkeyDrawStates(t *testing.T) {
 	require.NotEqual(t, none.Pixels(), ctrl.Pixels())
 
 	hk.DragMode = 99
-	cap := drawFresh(root)
-	require.NotEqual(t, ctrl.Pixels(), cap.Pixels())
+	capture := drawFresh(root)
+	require.NotEqual(t, ctrl.Pixels(), capture.Pixels())
 }
 
 func TestTextFieldWalkWraps(t *testing.T) {

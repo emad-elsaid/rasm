@@ -62,6 +62,7 @@ func (m *Motion) Seek(time float64) bool {
 	m.anchorParent = parentTime(m)
 	m.anchorLocal = clampD(time, 0.0, m.TotalDuration())
 	renderMotion(m, m.anchorLocal, true)
+
 	return true
 }
 
@@ -90,6 +91,7 @@ func (m *Motion) SetProgress(progress float64) bool {
 		}
 		m.Seek(float64(iter)*(m.dur+m.rdelay) + it)
 	}
+
 	return true
 }
 
@@ -106,6 +108,7 @@ func (m *Motion) SetTotalProgress(progress float64) bool {
 		}
 		m.Seek(clampD(progress, 0.0, 1.0) * span)
 	}
+
 	return true
 }
 
@@ -121,6 +124,7 @@ func (m *Motion) SetTimeScale(scale float64) bool {
 			timelineMeasure(m.parent)
 		}
 	}
+
 	return true
 }
 
@@ -168,6 +172,7 @@ func (m *Motion) Active() bool {
 		return false
 	}
 	t := localAt(m, parentTime(m))
+
 	return t >= 0.0 && t < m.TotalDuration()
 }
 
@@ -186,6 +191,7 @@ func (m *Motion) TotalTime() float64 {
 	if m == nil {
 		return 0.0
 	}
+
 	return m.t
 }
 
@@ -195,6 +201,7 @@ func (m *Motion) Time() float64 {
 		return 0.0
 	}
 	it, _ := m.iterationTime(m.t)
+
 	return it
 }
 
@@ -203,6 +210,7 @@ func (m *Motion) Progress() float64 {
 	if m != nil && m.dur > 0.0 {
 		return m.Time() / m.dur
 	}
+
 	return 1.0
 }
 
@@ -211,6 +219,7 @@ func (m *Motion) TimeScale() float64 {
 	if m == nil {
 		return 1.0
 	}
+
 	return m.ts
 }
 
@@ -228,6 +237,7 @@ func (m *Motion) Velocity(prop int) float32 {
 		it, _ := m.iterationTime(m.t)
 		if m.kind != MotionTweenKind && t.n == 1 {
 			_, vel := t.ph.eval(it)
+
 			return vel
 		}
 		// a keyframed value: its slope at this time
@@ -239,7 +249,9 @@ func (m *Motion) Velocity(prop int) float32 {
 		}
 		va := t.eval(m, a, a/m.dur)
 		vb := t.eval(m, b, b/m.dur)
+
 		return float32((float64(vb[0]) - float64(va[0])) / (b - a) * m.ts)
 	}
+
 	return 0.0
 }

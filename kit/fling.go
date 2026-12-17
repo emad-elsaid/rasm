@@ -68,6 +68,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 		xi := float32((vt.T[i] - newest) * 0.001) // <= 0
 		yi := pos[i]
 		xi2 := xi * xi
+
 		sxi += xi
 		sxi2 += xi2
 		sxiyi += xi * yi
@@ -76,6 +77,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 		sxi2yi += xi2 * yi
 		sxi4 += xi2 * xi2
 	}
+
 	count := float32(n)
 	sxx := sxi2 - sxi*sxi/count
 	sxy := sxiyi - sxi*syi/count
@@ -83,8 +85,10 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 		if sxx == 0 {
 			return 0, false
 		}
+
 		return sxy / sxx, true
 	}
+
 	sxx2 := sxi3 - sxi*sxi2/count
 	sx2y := sxi2yi - sxi2*syi/count
 	sx2x2 := sxi4 - sxi2*sxi2/count
@@ -92,6 +96,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 	if denominator == 0 {
 		return 0, false
 	}
+
 	return (sxy*sx2x2 - sx2y*sxx2) / denominator, true
 }
 
@@ -111,6 +116,7 @@ func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
 		return 0, 0, false
 	}
 	vy, okY := vtSlope(vt, &vt.Y, first)
+
 	return vx, vy, okY
 }
 
@@ -153,25 +159,29 @@ func splineInit() {
 }
 
 // flingStart is bk_fling_start: false when the velocity is no fling.
-func flingStart(f *fling, velocity, density float32) bool {
+func flingStart(velocity, density float32) (fling, bool) {
 	minv, maxv := minimumFlingDP*density, maximumFlingDP*density
 	v := FAbs(velocity)
 	if v < minv {
-		return false
+		return fling{}, false
 	}
 	v = min(v, maxv)
+
 	// mPhysicalCoeff: g * inches per metre * ppi * 0.84
 	ppi := float64(density) * 160.0
 	coeff := 9.80665 * 39.37 * ppi * 0.84
 	decelerationRate := math.Log(0.78) / math.Log(0.9)
 	l := math.Log(float64(flingInflexion) * float64(v) / (float64(scrollFriction) * coeff))
 	decelMinusOne := decelerationRate - 1.0
+
+	var f fling
 	f.DistancePx = float32(float64(scrollFriction) * coeff * math.Exp(decelerationRate/decelMinusOne*l))
 	f.DurationMS = float32(1000.0 * math.Exp(l/decelMinusOne))
 	if velocity < 0 {
 		f.DistancePx = -f.DistancePx
 	}
-	return f.DurationMS > 0
+
+	return f, f.DurationMS > 0
 }
 
 // flingAt is bk_fling_at: the distance covered elapsedMS after the start.
@@ -191,5 +201,6 @@ func flingAt(f *fling, elapsedMS float64) (float32, bool) {
 	dInf := splinePosition[index]
 	dSup := splinePosition[index+1]
 	velocityCoef := (dSup - dInf) / (tSup - tInf)
+
 	return (dInf + (t-tInf)*velocityCoef) * f.DistancePx, false
 }

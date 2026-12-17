@@ -57,7 +57,7 @@ type Config struct {
 	NoText bool
 
 	// MaxTextures bounds each texture cache (images, text). Zero uses
-	// defaultMaxTextures.
+	// the default of 256 textures.
 	MaxTextures int
 
 	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
@@ -66,7 +66,7 @@ type Config struct {
 	AtlasSize int
 
 	// VertexBytes presizes the mapped vertex buffer so a steady frame does
-	// not reallocate it mid-stream. Zero uses defaultVertexBytes; a frame
+	// not reallocate it mid-stream. Zero uses 1 MiB; a frame
 	// that outgrows it grows the buffer once.
 	VertexBytes int
 
@@ -82,12 +82,6 @@ type Config struct {
 	Display uintptr
 	Window  uintptr
 }
-
-// defaultMaxTextures caps the cached image textures.
-const defaultMaxTextures = 256
-
-// defaultVertexBytes presizes the mapped vertex buffer (32k vertices).
-const defaultVertexBytes = 1 << 20
 
 // Info identifies the live Vulkan device and what it was able to open.
 type Info struct {

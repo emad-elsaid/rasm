@@ -10,10 +10,10 @@
 
 package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
-
 import (
 	"math"
+
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 func screenHeadersize(rd *kit.Renderer) int {
@@ -31,6 +31,7 @@ func screenWindowRect(screenNode *kit.Node) kit.Rect {
 			h = max(h, v.y+1)
 		}
 	}
+
 	return kit.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 }
 
@@ -58,6 +59,7 @@ func areaIndex(screenNode *kit.Node, areaNode *kit.Node) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -75,6 +77,7 @@ func screenAddarea(screenNode *kit.Node, src *kit.Node, v1, v2, v3, v4 *scrVert)
 	newa := NewArea("").BaseWidget()
 	newa.Text = src.Text
 	screenAreaAttach(screenNode, newa, v1, v2, v3, v4)
+
 	return newa
 }
 
@@ -112,8 +115,8 @@ func screenAreaFree(screenNode *kit.Node, areaNode *kit.Node) {
 	}
 }
 
-// areaSplit is area_split.
-func areaSplit(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float32) *kit.Node {
+// splitScreenArea is area_split.
+func splitScreenArea(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float32) *kit.Node {
 	if areaNode == nil {
 		return nil
 	}
@@ -128,26 +131,7 @@ func areaSplit(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float3
 
 	var newa *kit.Node
 	if dirAxis == AxisH {
-		sv1 := screenGeomVertexAdd(screen, area.v1.x, split)
-		sv2 := screenGeomVertexAdd(screen, area.v4.x, split)
-		screenGeomEdgeAdd(screen, area.v1, sv1)
-		screenGeomEdgeAdd(screen, sv1, area.v2)
-		screenGeomEdgeAdd(screen, area.v3, sv2)
-		screenGeomEdgeAdd(screen, sv2, area.v4)
-		screenGeomEdgeAdd(screen, sv1, sv2)
-		if fac > 0.5 {
-			// new areas: top
-			newa = screenAddarea(screenNode, areaNode, sv1, area.v2, area.v3, sv2)
-			// area below
-			area.v2 = sv1
-			area.v3 = sv2
-		} else {
-			// new areas: bottom
-			newa = screenAddarea(screenNode, areaNode, area.v1, sv1, sv2, area.v4)
-			// area above
-			area.v1 = sv1
-			area.v4 = sv2
-		}
+		newa = splitHorizontal(screenNode, areaNode, split, fac)
 	} else {
 		sv1 := screenGeomVertexAdd(screen, split, area.v1.y)
 		sv2 := screenGeomVertexAdd(screen, split, area.v2.y)
@@ -174,6 +158,7 @@ func areaSplit(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float3
 	screenRemoveDoubleScredges(screen)
 	screenRemoveUnusedScredges(screenNode)
 	areaOf(newa).newPending = true // the host hears of it once the edit is done
+
 	return newa
 }
 
@@ -207,6 +192,7 @@ func areaGetorientation(saA, saB *areaData) int {
 	if rightA == leftB && overlapY >= minY {
 		return dirE // saA to left of saB
 	}
+
 	return dirNone
 }
 
@@ -248,6 +234,7 @@ func areaGetoffsets(saA, saB *areaData, dir int) (offset1, offset2 int) {
 	default:
 		offset1, offset2 = math.MaxInt32, math.MaxInt32
 	}
+
 	return offset1, offset2
 }
 
@@ -304,6 +291,7 @@ func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaDat
 			return false // a narrow area interferes
 		}
 	}
+
 	return true
 }
 
@@ -331,6 +319,7 @@ func screenAreasAlign(screenNode *kit.Node, sa1, sa2 *areaData, dir int) bool {
 		screenVertsAlign(screen, true, sa2.v1.x, left)
 		screenVertsAlign(screen, true, sa2.v3.x, right)
 	}
+
 	return true
 }
 
@@ -367,6 +356,7 @@ func screenAreaJoinAligned(screenNode *kit.Node, n1, n2 *kit.Node) bool {
 		screenGeomEdgeAdd(screen, sa1.v3, sa1.v4)
 	}
 	screenAreaFree(screenNode, n2)
+
 	return true
 }
 
@@ -394,16 +384,15 @@ func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, re
 	if vertical {
 		axis = AxisV
 	}
-	newsa := areaSplit(screenNode, *area, axis, fac)
+	newsa := splitScreenArea(screenNode, *area, axis, fac)
 	if newsa == nil {
 		return nil // too narrow to slice: nothing to swap
 	}
 	// area_split always returns the smallest of the two: maybe swap.
 	if ((fac > 0.5) == vertical) != reverse {
-		temp := *area
-		*area = newsa
-		newsa = temp
+		*area, newsa = newsa, *area
 	}
+
 	return newsa
 }
 
@@ -449,6 +438,7 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 	default:
 		c.v1.y, c.v4.y = split, split
 	}
+
 	return &c
 }
 
@@ -465,6 +455,7 @@ func screenAreaJoinCanAlign(screenNode *kit.Node, sa1, sa2 *kit.Node, dir, offse
 	} else {
 		g2 = screenAreaTrimmedCopy(screenNode, g2, offset2, dir, true)
 	}
+
 	return screenAreasCanAlignGeom(screenNode, g1, g2, areaOf(sa1), areaOf(sa2), areaGetorientation(g1, g2))
 }
 
@@ -511,6 +502,7 @@ func screenAreaJoinEx(screenNode *kit.Node, sa1, sa2 *kit.Node, closeAllRemainde
 	if screenDataOf(screenNode).active == sa2 {
 		screenDataOf(screenNode).active = nil
 	}
+
 	return true
 }
 
@@ -573,19 +565,9 @@ func areaDockingApply(screenNode *kit.Node, sa1, sa2 *kit.Node, dockTarget int, 
 	sameArea := sa1 == sa2
 
 	if dockTarget != DockCenter {
-		dir := AxisH
-		if dockTarget == DockLeft || dockTarget == DockRight {
-			dir = AxisV
-		}
-		farSide := dockTarget == DockRight || dockTarget == DockTop
-		fac := factor
-		if farSide {
-			fac = 1 - factor
-		}
-		if farSide && fac == 0.5 {
-			fac = math.Nextafter32(0.5, 1) // a tie would hand back the near half
-		}
-		newa := areaSplit(screenNode, sa2, dir, fac)
+		dir, fac, farSide := dockSplit(dockTarget, factor)
+
+		newa := splitScreenArea(screenNode, sa2, dir, fac)
 		if newa == nil {
 			return false
 		}
@@ -603,6 +585,7 @@ func areaDockingApply(screenNode *kit.Node, sa1, sa2 *kit.Node, dockTarget int, 
 		areaSwapspace(screenNode, sa2, sa1)
 		screenAreaClose(screenNode, sa2, nil)
 	}
+
 	return true
 }
 
@@ -616,37 +599,18 @@ func regionHiddenInFocus(typ int) bool {
 func screenStateApply(screenNode *kit.Node, areaNode *kit.Node, state int) {
 	screen := screenDataOf(screenNode)
 	area := areaOf(areaNode)
-	if area.full != 0 {
-		// restoring back to SCREENNORMAL
-		if area.full == ScreenFull {
-			for _, c := range areaNode.Kids {
-				if region := regionOf(c); region != nil {
-					region.Flag = region.FlagFullscreen
-				}
+	if area.full == ScreenFull {
+		for _, c := range areaNode.Kids {
+			if region := regionOf(c); region != nil {
+				region.Flag = region.FlagFullscreen
 			}
 		}
+	}
+	if area.full != 0 {
 		area.full = 0
 		screen.state = ScreenNormal
 	} else {
-		for _, otherNode := range screenNode.Kids {
-			other := areaOf(otherNode)
-			if other.full != 0 {
-				screenStateApply(screenNode, other.node, other.full) // one at a time
-			}
-		}
-		if state == ScreenFull {
-			// temporarily hide the side panels/header
-			for _, c := range areaNode.Kids {
-				if region := regionOf(c); region != nil {
-					region.FlagFullscreen = region.Flag
-					if regionHiddenInFocus(region.Type) {
-						region.Flag |= RgnFlagHidden
-					}
-				}
-			}
-		}
-		area.full = state
-		screen.state = state
+		maximizeArea(screenNode, areaNode, state)
 	}
 
 	for _, n := range screenNode.Kids {
@@ -664,4 +628,77 @@ func screenStateApply(screenNode *kit.Node, areaNode *kit.Node, state int) {
 func screenStateToggle(screenNode *kit.Node, areaNode *kit.Node, state int) {
 	screenStateApply(screenNode, areaNode, state)
 	screenChanged(screenNode)
+}
+
+func splitHorizontal(screenNode, areaNode *kit.Node, split int, fac float32) *kit.Node {
+	screen := screenDataOf(screenNode)
+	area := areaOf(areaNode)
+	var newa *kit.Node
+	sv1 := screenGeomVertexAdd(screen, area.v1.x, split)
+	sv2 := screenGeomVertexAdd(screen, area.v4.x, split)
+
+	screenGeomEdgeAdd(screen, area.v1, sv1)
+	screenGeomEdgeAdd(screen, sv1, area.v2)
+	screenGeomEdgeAdd(screen, area.v3, sv2)
+	screenGeomEdgeAdd(screen, sv2, area.v4)
+	screenGeomEdgeAdd(screen, sv1, sv2)
+	if fac > 0.5 {
+		// new areas: top
+		newa = screenAddarea(screenNode, areaNode, sv1, area.v2, area.v3, sv2)
+		// area below
+		area.v2 = sv1
+		area.v3 = sv2
+	} else {
+		// new areas: bottom
+		newa = screenAddarea(screenNode, areaNode, area.v1, sv1, sv2, area.v4)
+		// area above
+		area.v1 = sv1
+		area.v4 = sv2
+	}
+
+	return newa
+}
+
+func dockSplit(dockTarget int, factor float32) (int, float32, bool) {
+	dir := AxisH
+	if dockTarget == DockLeft || dockTarget == DockRight {
+		dir = AxisV
+	}
+	farSide := dockTarget == DockRight || dockTarget == DockTop
+	fac := factor
+	if farSide {
+		fac = 1 - factor
+	}
+	if farSide && fac == 0.5 {
+		fac = math.Nextafter32(0.5, 1) // a tie would hand back the near half
+	}
+
+	return dir, fac, farSide
+}
+
+func maximizeArea(screenNode, areaNode *kit.Node, state int) {
+	screen := screenDataOf(screenNode)
+
+	area := areaOf(areaNode)
+	for _, otherNode := range screenNode.Kids {
+		other := areaOf(otherNode)
+		if other.full != 0 {
+			screenStateApply(screenNode, other.node, other.full) // one at a time
+		}
+	}
+	if state == ScreenFull {
+		// temporarily hide the side panels/header
+		for _, c := range areaNode.Kids {
+			region := regionOf(c)
+			if region == nil {
+				continue
+			}
+			region.FlagFullscreen = region.Flag
+			if regionHiddenInFocus(region.Type) {
+				region.Flag |= RgnFlagHidden
+			}
+		}
+	}
+	area.full = state
+	screen.state = state
 }

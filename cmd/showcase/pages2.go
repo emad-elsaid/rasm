@@ -39,7 +39,9 @@ func tweenColor(from, to string, transition map[string]any) ui.Opts {
 }
 
 func (d *demo) feedbackPage() *kit.Node {
-	progress := section("Progress", "Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
+	progress := section(
+		"Progress",
+		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
 		uiwidgets.Progress(0.28, uiwidgets.ProgressOpts{Text: "28%"}),
 		uiwidgets.Progress(0.62, uiwidgets.ProgressOpts{Text: "62%"}),
 		uiwidgets.Progress(0.94, uiwidgets.ProgressOpts{Text: "94% · almost there"}),
@@ -76,6 +78,42 @@ func (d *demo) feedbackPage() *kit.Node {
 }
 
 func (d *demo) dataPage() *kit.Node {
+	listPanel := d.listSection()
+
+	treePanel := d.treeSection()
+
+	grid := uiviews.GridView([]uiviews.GridItem{
+		{Label: "Material", Icon: "MATERIAL"},
+		{Label: "Red", Color: new(ui.Color3(0.9, 0.2, 0.2))},
+		{Label: "Green", Color: new(ui.Color3(0.2, 0.9, 0.3))},
+		{Label: "Blue", Color: new(ui.Color3(0.2, 0.35, 0.95))},
+		{Label: "Orange", Color: new(ui.Color3(0.95, 0.55, 0.1))},
+		{Label: "Image", Icon: "IMAGE_DATA"},
+	}, 0, uiviews.GridViewOpts{
+		Tile: 3,
+		Rows: 2,
+		OnChange: func(i int) {
+			d.flash("grid selected %d", i)
+		},
+		OnActivate: func(i int) {
+			d.flash("grid activated %d", i)
+		},
+	})
+	gridPanel := section("Grid", "Preview tiles; a non-nil Color wins over Icon. Double-click activates.",
+		grid,
+	)
+
+	browserPanel := d.browserSection()
+
+	views := ui.GridWith(ui.GridOpts{
+		Spacing: new(10),
+		Columns: new(2),
+	}, listPanel, treePanel, gridPanel, browserPanel)
+
+	return page("Indexed views over your own slices and the file system.", views)
+}
+
+func (d *demo) listSection() *kit.Node {
 	var list *kit.Node
 	list = uiviews.ListView([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, uiviews.ListViewOpts{
 		Rows:  6,
@@ -111,6 +149,10 @@ func (d *demo) dataPage() *kit.Node {
 		),
 	)
 
+	return listPanel
+}
+
+func (d *demo) treeSection() *kit.Node {
 	tree := uiviews.TreeView([]*uiviews.TreeItem{
 		uiviews.NewTreeItem("Scene", uiviews.TreeItemOpts{Icon: "SCENE_DATA", Data: "scene"},
 			uiviews.NewTreeItem("Cube", uiviews.TreeItemOpts{Icon: "MESH_CUBE"}),
@@ -133,27 +175,10 @@ func (d *demo) dataPage() *kit.Node {
 		tree,
 	)
 
-	grid := uiviews.GridView([]uiviews.GridItem{
-		{Label: "Material", Icon: "MATERIAL"},
-		{Label: "Red", Color: new(ui.Color3(0.9, 0.2, 0.2))},
-		{Label: "Green", Color: new(ui.Color3(0.2, 0.9, 0.3))},
-		{Label: "Blue", Color: new(ui.Color3(0.2, 0.35, 0.95))},
-		{Label: "Orange", Color: new(ui.Color3(0.95, 0.55, 0.1))},
-		{Label: "Image", Icon: "IMAGE_DATA"},
-	}, 0, uiviews.GridViewOpts{
-		Tile: 3,
-		Rows: 2,
-		OnChange: func(i int) {
-			d.flash("grid selected %d", i)
-		},
-		OnActivate: func(i int) {
-			d.flash("grid activated %d", i)
-		},
-	})
-	gridPanel := section("Grid", "Preview tiles; a non-nil Color wins over Icon. Double-click activates.",
-		grid,
-	)
+	return treePanel
+}
 
+func (d *demo) browserSection() *kit.Node {
 	home, _ := os.UserHomeDir()
 	browser := uiviews.FileBrowser(home, uiviews.FileBrowserOpts{
 		Mode:    kit.FBModeOpen,
@@ -170,16 +195,58 @@ func (d *demo) dataPage() *kit.Node {
 		browser,
 	)
 
-	views := ui.GridWith(ui.GridOpts{
-		Spacing: new(10),
-		Columns: new(2),
-	}, listPanel, treePanel, gridPanel, browserPanel)
-
-	return page("Indexed views over your own slices and the file system.", views)
+	return browserPanel
 }
 
 //go:fix inline
 func (d *demo) editorsPage() *kit.Node {
+	graph := d.nodeGraph()
+
+	rampPanel, curvePanel := d.colorEditors()
+
+	ball := uieditors.NormalBall("Normal", [3]float64{0.4, -0.6, 0.7}, uieditors.NormalBallOpts{
+		Size: new(4.0),
+		OnChange: func(v [3]float64) {
+			d.flash("normal → %.2f %.2f %.2f", v[0], v[1], v[2])
+		},
+	})
+
+	bins := make([]float64, 64)
+	for i := range bins {
+		x := float64(i) / float64(len(bins)-1)
+		bins[i] = math.Exp(-((x-0.45)/0.18)*((x-0.45)/0.18)) +
+			0.15*math.Exp(-((x-0.82)/0.09)*((x-0.82)/0.09))
+	}
+	hist := uieditors.Histogram(bins, uieditors.HistogramOpts{Height: new(4.0)})
+	ballPanel := section("Normal ball", "Drag the sphere to aim a direction.", ball)
+	histPanel := section("Histogram", "Display only; feed it normalized bins.", hist)
+
+	templates := section("Templates", "IDSelector and PathField are composite property rows.",
+		uitemplates.IDSelector([]string{"Cube", "Sphere", "Glass", "Metal"}, "Cube", uitemplates.IDSelectorOpts{
+			Icon: "MESH_DATA",
+			OnChange: func(name string) {
+				d.flash("id selector → %q", name)
+			},
+			OnNew:    func(name string) { d.flash("id selector new → %q", name) },
+			OnUnlink: func() { d.flash("id selector unlinked") },
+		}),
+		uitemplates.PathField("Path", "/tmp/scene.blend", uitemplates.PathFieldOpts{
+			OnBrowse: func() string {
+				d.flash("path field: host picker would open here")
+
+				return ""
+			},
+			OnChange: func(p string) { d.flash("path → %s", p) },
+		}),
+	)
+
+	grid := ui.GridWith(ui.GridOpts{Spacing: new(10), Columns: new(2)},
+		rampPanel, curvePanel, ballPanel, histPanel)
+
+	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
+}
+
+func (d *demo) nodeGraph() *kit.Node {
 	in := 0.5
 	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
 		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
@@ -221,6 +288,10 @@ func (d *demo) editorsPage() *kit.Node {
 		editor,
 	)
 
+	return graph
+}
+
+func (d *demo) colorEditors() (*kit.Node, *kit.Node) {
 	ramp := uieditors.ColorRamp([]uieditors.ColorStop{
 		{Pos: 0, Color: ui.Color3(0.05, 0.05, 0.12)},
 		{Pos: 0.45, Color: ui.Color3(0.1, 0.5, 0.95)},
@@ -248,63 +319,11 @@ func (d *demo) editorsPage() *kit.Node {
 		curve,
 	)
 
-	ball := uieditors.NormalBall("Normal", [3]float64{0.4, -0.6, 0.7}, uieditors.NormalBallOpts{
-		Size: new(4.0),
-		OnChange: func(v [3]float64) {
-			d.flash("normal → %.2f %.2f %.2f", v[0], v[1], v[2])
-		},
-	})
-
-	bins := make([]float64, 64)
-	for i := range bins {
-		x := float64(i) / float64(len(bins)-1)
-		bins[i] = math.Exp(-((x-0.45)/0.18)*((x-0.45)/0.18)) +
-			0.15*math.Exp(-((x-0.82)/0.09)*((x-0.82)/0.09))
-	}
-	hist := uieditors.Histogram(bins, uieditors.HistogramOpts{Height: new(4.0)})
-	ballPanel := section("Normal ball", "Drag the sphere to aim a direction.", ball)
-	histPanel := section("Histogram", "Display only; feed it normalized bins.", hist)
-
-	templates := section("Templates", "IDSelector and PathField are composite property rows.",
-		uitemplates.IDSelector([]string{"Cube", "Sphere", "Glass", "Metal"}, "Cube", uitemplates.IDSelectorOpts{
-			Icon: "MESH_DATA",
-			OnChange: func(name string) {
-				d.flash("id selector → %q", name)
-			},
-			OnNew:    func(name string) { d.flash("id selector new → %q", name) },
-			OnUnlink: func() { d.flash("id selector unlinked") },
-		}),
-		uitemplates.PathField("Path", "/tmp/scene.blend", uitemplates.PathFieldOpts{
-			OnBrowse: func() string {
-				d.flash("path field: host picker would open here")
-				return ""
-			},
-			OnChange: func(p string) { d.flash("path → %s", p) },
-		}),
-	)
-
-	grid := ui.GridWith(ui.GridOpts{Spacing: new(10), Columns: new(2)},
-		rampPanel, curvePanel, ballPanel, histPanel)
-	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
+	return rampPanel, curvePanel
 }
 
 func (d *demo) motionPage() *kit.Node {
-	eases := []string{"linear", "easeIn", "easeOut", "easeInOut", "backOut", "elasticOut"}
-
-	bars := make([]*kit.Node, 0, len(eases))
-	for _, name := range eases {
-		bars = append(bars, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
-			uiwidgets.Label(name, uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
-			uiwidgets.Progress(0, uiwidgets.ProgressOpts{
-				Opts: tweenValue(0, 1, map[string]any{
-					"duration": 1.8, "repeat": -1, "yoyo": true, "ease": name,
-				}),
-			}),
-		))
-	}
-	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
-		ui.GridWith(ui.GridOpts{Spacing: new(8), Columns: new(2)}, bars...),
-	)
+	easePanel := easingBars()
 
 	colors := make([]*kit.Node, 0, 4)
 
@@ -341,6 +360,34 @@ func (d *demo) motionPage() *kit.Node {
 		drow(wave...),
 	)
 
+	controls := d.motionControls()
+
+	return page("Motion is a first-class property of the kit; tabs, panels and these bars share one clock.",
+		easePanel, colorPanel, wavePanel, controls)
+}
+
+func easingBars() *kit.Node {
+	eases := []string{"linear", "easeIn", "easeOut", "easeInOut", "backOut", "elasticOut"}
+
+	bars := make([]*kit.Node, 0, len(eases))
+	for _, name := range eases {
+		bars = append(bars, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
+			uiwidgets.Label(name, uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
+			uiwidgets.Progress(0, uiwidgets.ProgressOpts{
+				Opts: tweenValue(0, 1, map[string]any{
+					"duration": 1.8, "repeat": -1, "yoyo": true, "ease": name,
+				}),
+			}),
+		))
+	}
+	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
+		ui.GridWith(ui.GridOpts{Spacing: new(8), Columns: new(2)}, bars...),
+	)
+
+	return easePanel
+}
+
+func (d *demo) motionControls() *kit.Node {
 	pulse := uiwidgets.Progress(0, uiwidgets.ProgressOpts{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
@@ -388,8 +435,7 @@ func (d *demo) motionPage() *kit.Node {
 		}),
 	)
 
-	return page("Motion is a first-class property of the kit; tabs, panels and these bars share one clock.",
-		easePanel, colorPanel, wavePanel, controls)
+	return controls
 }
 
 func (d *demo) layoutPage() *kit.Node {
@@ -412,8 +458,14 @@ func (d *demo) layoutPage() *kit.Node {
 		ui.RowWith(ui.StackOpts{Spacing: new(6)}, left, mid, right),
 	)
 
-	splitLeft := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("left pane · 30%", uiwidgets.LabelOpts{Color: dim()}))
-	splitRight := ui.BoxWith(ui.StackOpts{Padding: 8}, uiwidgets.Label("right pane · 70%", uiwidgets.LabelOpts{Color: dim()}))
+	splitLeft := ui.BoxWith(
+		ui.StackOpts{Padding: 8},
+		uiwidgets.Label("left pane · 30%", uiwidgets.LabelOpts{Color: dim()}),
+	)
+	splitRight := ui.BoxWith(
+		ui.StackOpts{Padding: 8},
+		uiwidgets.Label("right pane · 70%", uiwidgets.LabelOpts{Color: dim()}),
+	)
 	split := ui.Split(splitLeft, splitRight, ui.SplitOpts{Factor: new(0.3), Spacing: new(0)})
 	split.SetHeight(4)
 	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
@@ -430,6 +482,25 @@ func (d *demo) layoutPage() *kit.Node {
 		scroll,
 	)
 
+	tabsPanel := d.nestedTabs()
+
+	open := ui.Panel(
+		"Open panel",
+		uiwidgets.Label("This body can be folded from the header arrow.", uiwidgets.LabelOpts{Color: dim()}),
+	)
+	closed := ui.PanelWith("Collapsed panel", ui.PanelOpts{Collapsed: true},
+		uiwidgets.Label("You should not see this until you expand it.", uiwidgets.LabelOpts{}))
+	pinned := ui.PanelWith("Pinned panel", ui.PanelOpts{Pinned: true},
+		uiwidgets.Label("Pinned panels stay visible in a sidebar.", uiwidgets.LabelOpts{Color: dim()}))
+	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
+		open, closed, pinned,
+	)
+
+	return page("Containers decide the geometry: grids, weights, splits, scroll viewports and panels.",
+		grid, weights, splitPanel, scrollPanel, tabsPanel, panels)
+}
+
+func (d *demo) nestedTabs() *kit.Node {
 	pageA := ui.Column(uiwidgets.Label("Geometry page", uiwidgets.LabelOpts{Bold: true}),
 		uiwidgets.Button("A button in a nested tab", uiwidgets.ButtonOpts{Fixed: true}))
 	pageB := ui.Column(uiwidgets.Label("Material page", uiwidgets.LabelOpts{Bold: true}),
@@ -446,49 +517,11 @@ func (d *demo) layoutPage() *kit.Node {
 		nested,
 	)
 
-	open := ui.Panel("Open panel", uiwidgets.Label("This body can be folded from the header arrow.", uiwidgets.LabelOpts{Color: dim()}))
-	closed := ui.PanelWith("Collapsed panel", ui.PanelOpts{Collapsed: true},
-		uiwidgets.Label("You should not see this until you expand it.", uiwidgets.LabelOpts{}))
-	pinned := ui.PanelWith("Pinned panel", ui.PanelOpts{Pinned: true},
-		uiwidgets.Label("Pinned panels stay visible in a sidebar.", uiwidgets.LabelOpts{Color: dim()}))
-	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
-		open, closed, pinned,
-	)
-
-	return page("Containers decide the geometry: grids, weights, splits, scroll viewports and panels.",
-		grid, weights, splitPanel, scrollPanel, tabsPanel, panels)
+	return tabsPanel
 }
 
 func (d *demo) menusPage() *kit.Node {
-	fileMenu := uimenus.MenuButton("File", []uimenus.MenuItem{
-		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", Description: "New file",
-			OnClick: func() { d.flash("menu → New") }},
-		{Text: "Open…", Icon: "FILEBROWSER", Shortcut: "Ctrl O",
-			OnClick: func() { d.flash("menu → Open") }},
-		{Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S",
-			OnClick: func() { d.flash("menu → Save") }},
-		uimenus.MenuSeparator(),
-		{Text: "Recent", Sub: []uimenus.MenuItem{
-			{Text: "scene.blend", OnClick: func() { d.flash("menu → recent scene.blend") }},
-			{Text: "other.blend", OnClick: func() { d.flash("menu → recent other.blend") }},
-		}},
-		uimenus.MenuSeparator(),
-		{Text: "Quit", Icon: "X", OnClick: func() { d.flash("menu → Quit (demo only)") }},
-	}, uimenus.MenuButtonOpts{})
-
-	editMenu := uimenus.MenuButton("Edit", []uimenus.MenuItem{
-		{Text: "Undo", Shortcut: "Ctrl Z", OnClick: func() { d.flash("menu → Undo") }},
-		{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flash("menu → Redo") }},
-		uimenus.MenuSeparator(),
-		{Text: "Wireframe", Icon: "MESH_DATA", Checked: new(true),
-			OnClick: func() { d.flash("menu → Wireframe checked") }},
-		{Text: "Locked", Disabled: true},
-	}, uimenus.MenuButtonOpts{})
-
-	bar := uimenus.MenuBar(uimenus.MenuBarOpts{Right: []*kit.Node{
-		uiwidgets.Label("right side of the bar", uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
-	}}, fileMenu, editMenu)
-	menus := section("Menu bar", "MenuBar pulls down File and Edit; items carry icons, shortcuts, checks and submenus.", bar)
+	menus := d.menuBar()
 
 	popover := uipopover.Popover("Settings", uipopover.PopoverOpts{Icon: "PREFERENCES"},
 		uiwidgets.Checkbox("Wireframe", true, uiwidgets.CheckOpts{}),
@@ -528,6 +561,65 @@ func (d *demo) menusPage() *kit.Node {
 		}})),
 	)
 
+	context := d.contextMenu()
+
+	return page(
+		"Menus are ordinary context popups: pulldowns, pies and context menus.",
+		menus,
+		pop,
+		pie,
+		codeMenu,
+		context,
+	)
+}
+
+func (d *demo) menuBar() *kit.Node {
+	fileMenu := uimenus.MenuButton("File", []uimenus.MenuItem{
+		{
+			Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", Description: "New file",
+			OnClick: func() { d.flash("menu → New") },
+		},
+		{
+			Text: "Open…", Icon: "FILEBROWSER", Shortcut: "Ctrl O",
+			OnClick: func() { d.flash("menu → Open") },
+		},
+		{
+			Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S",
+			OnClick: func() { d.flash("menu → Save") },
+		},
+		uimenus.MenuSeparator(),
+		{Text: "Recent", Sub: []uimenus.MenuItem{
+			{Text: "scene.blend", OnClick: func() { d.flash("menu → recent scene.blend") }},
+			{Text: "other.blend", OnClick: func() { d.flash("menu → recent other.blend") }},
+		}},
+		uimenus.MenuSeparator(),
+		{Text: "Quit", Icon: "X", OnClick: func() { d.flash("menu → Quit (demo only)") }},
+	}, uimenus.MenuButtonOpts{})
+
+	editMenu := uimenus.MenuButton("Edit", []uimenus.MenuItem{
+		{Text: "Undo", Shortcut: "Ctrl Z", OnClick: func() { d.flash("menu → Undo") }},
+		{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flash("menu → Redo") }},
+		uimenus.MenuSeparator(),
+		{
+			Text: "Wireframe", Icon: "MESH_DATA", Checked: new(true),
+			OnClick: func() { d.flash("menu → Wireframe checked") },
+		},
+		{Text: "Locked", Disabled: true},
+	}, uimenus.MenuButtonOpts{})
+
+	bar := uimenus.MenuBar(uimenus.MenuBarOpts{Right: []*kit.Node{
+		uiwidgets.Label("right side of the bar", uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
+	}}, fileMenu, editMenu)
+	menus := section(
+		"Menu bar",
+		"MenuBar pulls down File and Edit; items carry icons, shortcuts, checks and submenus.",
+		bar,
+	)
+
+	return menus
+}
+
+func (d *demo) contextMenu() *kit.Node {
 	ctxBox := ui.BoxWith(ui.StackOpts{Spacing: new(4), Padding: 10, Events: true},
 		uiwidgets.Label("Right-click me", uiwidgets.LabelOpts{Bold: true}),
 		uiwidgets.Label("A context menu from a raw press event.", uiwidgets.LabelOpts{Color: dim()}),
@@ -546,44 +638,11 @@ func (d *demo) menusPage() *kit.Node {
 	}})
 	context := section("Context menus", "Right-click in the box; the popup is placed at the pointer.", ctxBox)
 
-	return page("Menus are ordinary context popups: pulldowns, pies and context menus.", menus, pop, pie, codeMenu, context)
+	return context
 }
 
 func (d *demo) screenPage() *kit.Node {
-	viewport := ui.ColumnWith(ui.StackOpts{Spacing: new(6)},
-		uiwidgets.Label("3D viewport content", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Label("(custom area body)", uiwidgets.LabelOpts{Color: dim()}),
-		uiwidgets.Progress(0.4, uiwidgets.ProgressOpts{Text: "a widget in an area"}),
-	)
-	sidebar := ui.Sidebar([]*kit.Node{
-		ui.PanelWith("Transform", ui.PanelOpts{Category: "Item"},
-			uiwidgets.VectorField("Location", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ"}),
-			uiwidgets.VectorField("Rotation", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ"}),
-		),
-		ui.PanelWith("Snap", ui.PanelOpts{Category: "Tool"},
-			uiwidgets.Checkbox("Absolute Grid", false, uiwidgets.CheckOpts{}),
-			uiwidgets.NumberField("Increment", 1, uiwidgets.NumberOpts{}),
-		),
-	})
-	left := uiscreen.Area("3D Viewport", viewport, uiscreen.AreaOpts{
-		Header: []*kit.Node{
-			uiwidgets.Label("View", uiwidgets.LabelOpts{}),
-			uiwidgets.Button("Options", uiwidgets.ButtonOpts{Flat: true, OnClick: func() { d.flash("area header → Options") }}),
-		},
-	})
-	right := uiscreen.Area("Properties", sidebar, uiscreen.AreaOpts{
-		Header: []*kit.Node{
-			uiwidgets.Label("Properties", uiwidgets.LabelOpts{}),
-		},
-	})
-	screen := uiscreen.Screen(uiscreen.ScreenOpts{
-		Axis:   uiscreen.AxisV,
-		Factor: 0.62,
-		OnChange: func(layout string) {
-			d.flash("screen layout → %s", layout)
-		},
-	}, left, right)
-	screen.SetHeight(20)
+	screen := d.splitScreen()
 
 	tools := section("Area operations", "Areas split, dock and maximize from code; the layout text round-trips.",
 		row(
@@ -605,9 +664,58 @@ func (d *demo) screenPage() *kit.Node {
 					d.flash("restored Properties")
 				}
 			}}),
-			uiwidgets.Label(fmt.Sprintf("layout: %s", uiscreen.ScreenLayout(screen)), uiwidgets.LabelOpts{Color: dim()}),
+			uiwidgets.Label(
+				fmt.Sprintf("layout: %s", uiscreen.ScreenLayout(screen)),
+				uiwidgets.LabelOpts{Color: dim()},
+			),
 		),
 	)
 
-	return page("Blender's screen/area subsystem: draggable splits, headers, a sidebar and named regions.", screen, tools)
+	return page(
+		"Blender's screen/area subsystem: draggable splits, headers, a sidebar and named regions.",
+		screen,
+		tools,
+	)
+}
+
+func (d *demo) splitScreen() *kit.Node {
+	viewport := ui.ColumnWith(ui.StackOpts{Spacing: new(6)},
+		uiwidgets.Label("3D viewport content", uiwidgets.LabelOpts{Bold: true}),
+		uiwidgets.Label("(custom area body)", uiwidgets.LabelOpts{Color: dim()}),
+		uiwidgets.Progress(0.4, uiwidgets.ProgressOpts{Text: "a widget in an area"}),
+	)
+	sidebar := ui.Sidebar([]*kit.Node{
+		ui.PanelWith("Transform", ui.PanelOpts{Category: "Item"},
+			uiwidgets.VectorField("Location", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ"}),
+			uiwidgets.VectorField("Rotation", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ"}),
+		),
+		ui.PanelWith("Snap", ui.PanelOpts{Category: "Tool"},
+			uiwidgets.Checkbox("Absolute Grid", false, uiwidgets.CheckOpts{}),
+			uiwidgets.NumberField("Increment", 1, uiwidgets.NumberOpts{}),
+		),
+	})
+	left := uiscreen.Area("3D Viewport", viewport, uiscreen.AreaOpts{
+		Header: []*kit.Node{
+			uiwidgets.Label("View", uiwidgets.LabelOpts{}),
+			uiwidgets.Button(
+				"Options",
+				uiwidgets.ButtonOpts{Flat: true, OnClick: func() { d.flash("area header → Options") }},
+			),
+		},
+	})
+	right := uiscreen.Area("Properties", sidebar, uiscreen.AreaOpts{
+		Header: []*kit.Node{
+			uiwidgets.Label("Properties", uiwidgets.LabelOpts{}),
+		},
+	})
+	screen := uiscreen.Screen(uiscreen.ScreenOpts{
+		Axis:   uiscreen.AxisV,
+		Factor: 0.62,
+		OnChange: func(layout string) {
+			d.flash("screen layout → %s", layout)
+		},
+	}, left, right)
+	screen.SetHeight(20)
+
+	return screen
 }

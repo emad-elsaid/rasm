@@ -51,8 +51,10 @@ func TestDrawImageAlphaBlends(t *testing.T) {
 
 func TestDrawImageScaledBilinear(t *testing.T) {
 	// 2x2: white top-left, black elsewhere; scaled to 4x4
-	img := &Pixmap{W: 2, H: 2, Format: PixmapARGB,
-		PX: []uint32{0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF000000}}
+	img := &Pixmap{
+		W: 2, H: 2, Format: PixmapARGB,
+		PX: []uint32{0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF000000},
+	}
 	r := NewRaster(4, 4)
 	r.DrawImage(0, 0, 4, 4, img, nil, 1, 0)
 	require.Equal(t, uint32(0x00FFFFFF), px(r, 0, 0)) // clamped to the corner texel

@@ -6,6 +6,7 @@ package kit
 
 import (
 	"math"
+	"slices"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -86,15 +87,18 @@ type canvasData struct {
 	hitItems   bool
 }
 
+// Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
 	Base
 	data canvasData
 }
 
+// WidgetInfo returns the canvas widget's class metadata.
 func (*Canvas) WidgetInfo() Metadata {
 	return Metadata{Name: "canvas", Caps: CapCanvas}
 }
 
+// Destroy discards the display list and picking state.
 func (w *Canvas) Destroy() {
 	w.data = canvasData{}
 }
@@ -117,6 +121,7 @@ func canvasFind(d *canvasData, id int) int {
 	if i, ok := d.idx[id]; ok && i < len(d.items) && d.items[i].it.ID == id {
 		return i
 	}
+
 	return -1
 }
 
@@ -126,7 +131,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 	}
 
 	px := make([]uint32, iw*ih)
-	for i := 0; i < iw*ih; i++ {
+	for i := range iw * ih {
 		a := uint32(rgba[4*i+3])
 		if a == 255 {
 			px[i] = 0xFF000000 | uint32(rgba[4*i])<<16 | uint32(rgba[4*i+1])<<8 | uint32(rgba[4*i+2])
@@ -141,6 +146,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 		b = (b + (b >> 8)) >> 8
 		px[i] = a<<24 | r<<16 | g<<8 | b
 	}
+
 	return &gpu.Pixmap{W: iw, H: ih, Format: gpu.PixmapARGB, PX: px}
 }
 
@@ -151,29 +157,24 @@ func citemAssign(c *cItem, item *CanvasItem) {
 	c.it.Coords = c.coords
 	c.it.RGBA = nil
 	c.it.Pixmap = nil
+
 	nf := 0
-	if (item.Type == ItemEffect || item.Type == ItemPass) && len(item.EffectFloats) > 0 {
+	if item.Type == ItemEffect || item.Type == ItemPass {
 		nf = ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
-	if nf > 0 {
-		c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
-	} else {
-		c.fx = c.fx[:0]
-	}
+	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
 	c.it.EffectFloats = c.fx
 	c.it.NEffectFloats = nf
-	sources := 0
-	if item.Pixmap != nil {
-		sources++
-	}
-	if len(item.RGBA) > 0 {
-		sources++
-	}
-	if !itemIsImage(item) || sources != 1 {
+
+	hasPixels := len(item.RGBA) > 0
+
+	hasPixmap := item.Pixmap != nil
+	switch {
+	case !itemIsImage(item) || hasPixels == hasPixmap:
 		c.img = nil
-	} else if item.Pixmap != nil {
+	case hasPixmap:
 		c.img = item.Pixmap
-	} else {
+	default:
 		c.img = pixmapFromRGBA(item.RGBA, item.IW, item.IH)
 	}
 }
@@ -187,26 +188,39 @@ func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 		b[1] = min(p[1], p[3])
 		b[2] = FAbs(p[2] - p[0])
 		b[3] = FAbs(p[3] - p[1])
+
 		return b, b[2] > 0 && b[3] > 0
 	}
 	if len(p) < 2 || ci.img == nil || ci.img.W <= 0 || ci.img.H <= 0 {
 		return b, false
 	}
+
 	w, h := ci.img.W, ci.img.H
 	b[0] = p[0] - float32(anchorOff(it.Anchor, w, AnchorW, AnchorE))
 	b[1] = p[1] - float32(anchorOff(it.Anchor, h, AnchorN, AnchorS))
 	b[2] = float32(w)
 	b[3] = float32(h)
+
 	return b, true
 }
 
-// citemBBoxEx is citem_bbox_ex; tight is where the item is (hits), not
-// where it may draw (damage).
-func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
+// citemBBoxEx returns tight bounds for hits or expanded bounds for damage.
+func (rd *Renderer) citemBBoxEx(ci *cItem, tight bool) ([4]float32, bool) {
 	it := &ci.it
 	p := it.Coords
 	if len(p) < 2 {
-		return false
+		return [4]float32{}, false
+	}
+	if it.Type == ItemText {
+		return rd.canvasTextBounds(it, tight), true
+	}
+	if itemIsImage(it) {
+		b, ok := ci.imageBox()
+		if !ok {
+			return [4]float32{}, false
+		}
+
+		return [4]float32{b[0] - 2, b[1] - 2, b[0] + b[2] + 2, b[1] + b[3] + 2}, true
 	}
 
 	x0, x1, y0, y1 := p[0], p[0], p[1], p[1]
@@ -216,55 +230,49 @@ func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 		y0 = min(y0, p[k+1])
 		y1 = max(y1, p[k+1])
 	}
+
 	var m float32
-	if tight {
+
+	switch {
+	case tight:
 		if it.Type == ItemLine {
 			m = max(it.Width*0.5, 3)
 		}
-	} else {
-		m = 1
-		if it.Width > 0 {
-			m = it.Width
-		}
-		m += 3
-	}
-	if it.Type == ItemShadow && !tight {
+	case it.Type == ItemShadow:
 		m = 3*it.Width + 2 // a Gaussian's reach (3 sigma)
+	case it.Width > 0:
+		m = it.Width + 3
+	default:
+		m = 4
 	}
-	if it.Type == ItemText {
-		// an empty string still has a degenerate box, as the C
-		size := it.Size
-		if size <= 0 {
-			size = rd.FontSize()
-		}
-		tw := rd.canvasTextWidth(it, it.Text, size)
-		x, base := textItemOrigin(it, p, 0, 0, size, tw)
-		if tight {
-			x0, x1 = x, x+tw
-			y0, y1 = base-size*0.85, base+size*0.25
-			m = 0
-		} else {
-			x0, x1 = x-size, x+tw+size
-			y0, y1 = base-size*1.5, base+size*0.75
-			m = 2
-		}
-	} else if itemIsImage(it) {
-		ib, ok := ci.imageBox()
-		if !ok {
-			return false
-		}
-		x0, y0 = ib[0], ib[1]
-		x1, y1 = ib[0]+ib[2], ib[1]+ib[3]
-		m = 2
+
+	return [4]float32{x0 - m, y0 - m, x1 + m, y1 + m}, true
+}
+
+func (rd *Renderer) canvasTextBounds(it *CanvasItem, tight bool) [4]float32 {
+	size := rd.canvasTextSize(it)
+	tw := rd.canvasTextWidth(it, it.Text, size)
+	x, base := textItemOrigin(it, it.Coords, 0, 0, size, tw)
+	if tight {
+		return [4]float32{x, base - size*0.85, x + tw, base + size*0.25}
 	}
-	b[0], b[1], b[2], b[3] = x0-m, y0-m, x1+m, y1+m
-	return true
+
+	return [4]float32{x - size - 2, base - size*1.5 - 2, x + tw + size + 2, base + size*0.75 + 2}
+}
+
+func (rd *Renderer) canvasTextSize(it *CanvasItem) float32 {
+	if it.Size <= 0 {
+		return rd.FontSize()
+	}
+
+	return it.Size
 }
 
 func (rd *Renderer) canvasTextWidth(it *CanvasItem, s string, size float32) float32 {
 	if w, ok := gpu.MeasureText(it.Family, it.TextFlags, size, s); ok {
 		return w
 	}
+
 	return float32(len(s)) * size * 0.55
 }
 
@@ -274,6 +282,7 @@ func canvasAllDamaged(n *Node) bool {
 		return true
 	}
 	ctx := n.Ctx()
+
 	return ctx != nil && ctx.FullDirty
 }
 
@@ -286,27 +295,39 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 	if canvasAllDamaged(n) {
 		return
 	}
+
 	ctx := n.Ctx()
-	var b [4]float32
-	if ctx == nil || n.W <= 0 || n.H <= 0 || !rd.citemBBoxEx(ci, &b, false) {
+	if ctx == nil || n.W <= 0 || n.H <= 0 {
 		canvasDamageAll(n)
+
 		return
 	}
+	b, ok := rd.citemBBoxEx(ci, false)
+	if !ok {
+		canvasDamageAll(n)
+
+		return
+	}
+
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
 	x0 := max(n.X, int(FloorF(ox+b[0])))
 	y0 := max(n.Y, int(FloorF(oy+b[1])))
 	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
 	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
-	if x1 > x0 && y1 > y0 {
-		d := canvasOf(n)
-		d.damagedPx += int64(x1-x0) * int64(y1-y0)
-		if d.damagedPx*2 > int64(n.W)*int64(n.H) {
-			canvasDamageAll(n)
-			return
-		}
-		ctx.DirtyRect(R(x0, y0, x1-x0, y1-y0))
+
+	if x1 <= x0 || y1 <= y0 {
+		return
 	}
+
+	d := canvasOf(n)
+	d.damagedPx += int64(x1-x0) * int64(y1-y0)
+	if d.damagedPx*2 > int64(n.W)*int64(n.H) {
+		canvasDamageAll(n)
+
+		return
+	}
+	ctx.DirtyRect(R(x0, y0, x1-x0, y1-y0))
 }
 
 func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
@@ -350,25 +371,36 @@ func citemImageSame(c *cItem, it *CanvasItem) bool {
 
 func citemSame(c *cItem, it *CanvasItem) bool {
 	o := &c.it
-	// an image that is the same is not redrawn either; buffers always are
-	if it.Type == ItemEffect || it.Type == ItemPass ||
-		(itemIsImage(it) && !citemImageSame(c, it)) ||
-		o.Type != it.Type || o.ID != it.ID ||
-		len(o.Coords) != len(it.Coords) || o.Hidden != it.Hidden || o.Anchor != it.Anchor ||
-		o.TextFlags != it.TextFlags || o.ClipOn != it.ClipOn || o.Family != it.Family ||
-		o.Width != it.Width || o.Radius != it.Radius || o.Size != it.Size ||
-		o.Start != it.Start || o.Extent != it.Extent || o.NoHit != it.NoHit ||
-		o.Fill != it.Fill || o.Outline != it.Outline || o.Clip != it.Clip ||
-		o.Text != it.Text {
+	if o.Type != it.Type || o.ID != it.ID {
 		return false
 	}
 
-	for k := range o.Coords {
-		if o.Coords[k] != it.Coords[k] {
+	switch it.Type {
+	case ItemEffect, ItemPass:
+		return false
+	case ItemImage:
+		if !citemImageSame(c, it) {
 			return false
 		}
 	}
-	return true
+
+	if o.Hidden != it.Hidden || o.NoHit != it.NoHit || o.Anchor != it.Anchor {
+		return false
+	}
+	if o.ClipOn != it.ClipOn || o.Clip != it.Clip {
+		return false
+	}
+	if o.Width != it.Width || o.Radius != it.Radius || o.Start != it.Start || o.Extent != it.Extent {
+		return false
+	}
+	if o.Fill != it.Fill || o.Outline != it.Outline {
+		return false
+	}
+	if o.Size != it.Size || o.TextFlags != it.TextFlags || o.Family != it.Family || o.Text != it.Text {
+		return false
+	}
+
+	return slices.Equal(o.Coords, it.Coords)
 }
 
 // CanvasPutItem is BK_canvas_put_item: overwrite at index (index == count
@@ -382,11 +414,10 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 	index = ClampI(index, 0, len(d.items))
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
-	} else if canvasAllDamaged(n) {
-		// redrawn anyway: assign without comparing
-	} else if citemSame(&d.items[index], item) {
-		return // the same item: nothing to redraw
-	} else {
+	} else if !canvasAllDamaged(n) {
+		if citemSame(&d.items[index], item) {
+			return
+		}
 		rd.canvasDamage(n, &d.items[index]) // where it was
 	}
 	citemAssign(&d.items[index], item)
@@ -400,20 +431,15 @@ func CanvasTruncate(n *Node, count int) {
 		return
 	}
 	d := canvasOf(n)
-
 	rd := RendererOf(n)
-	for i := max(0, count); i < len(d.items); i++ {
+
+	count = ClampI(count, 0, len(d.items))
+	for i := count; i < len(d.items); i++ {
 		rd.canvasDamage(n, &d.items[i])
 	}
-	if count < 0 {
-		count = 0
-	}
-	if count < len(d.items) {
-		for i := count; i < len(d.items); i++ {
-			d.items[i] = cItem{} // release dropped refs, as citem_free
-		}
-		d.items = d.items[:count]
-	}
+
+	clear(d.items[count:])
+	d.items = d.items[:count]
 	d.idxValid = false
 }
 
@@ -426,6 +452,7 @@ func CanvasDelete(n *Node, id int) {
 		d.items = d.items[:0]
 		d.idxValid = false
 		Invalidate(n)
+
 		return
 	}
 
@@ -472,12 +499,14 @@ func CanvasCount(n *Node) int {
 	return len(canvasOf(n).items)
 }
 
+// Measure requests a ten-by-five unit drawing area.
 func (w *Canvas) Measure(rd *Renderer) (int, int) {
 	return 10 * rd.Unit(), 5 * rd.Unit()
 }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
-	width float32, closed bool) {
+	width float32, closed bool,
+) {
 	for k := 0; k+1 < npts; k++ {
 		r.Line(ox+pts[2*k], oy+pts[2*k+1], ox+pts[2*k+2], oy+pts[2*k+3], width, c)
 	}
@@ -501,11 +530,10 @@ func (rd *Renderer) citemImageResolve(ci *cItem, ox, oy float32) ([4]float32, bo
 	b[0] += ox
 	b[1] += oy
 	c := rd.Clip
-	if b[0]+b[2] <= float32(c[0]) || b[0] >= float32(c[2]) ||
-		b[1]+b[3] <= float32(c[1]) || b[1] >= float32(c[3]) {
-		return b, false
-	}
-	return b, true
+	outsideX := b[0]+b[2] <= float32(c[0]) || b[0] >= float32(c[2])
+	outsideY := b[1]+b[3] <= float32(c[1]) || b[1] >= float32(c[3])
+
+	return b, !outsideX && !outsideY
 }
 
 // canvasItemDraw is canvas_item_draw: draw one item into the raster.
@@ -515,133 +543,37 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 	if it.Hidden != 0 {
 		return
 	}
+
 	p := it.Coords
 	lw := it.Width
 	if lw <= 0 {
 		lw = 1
 	}
-	fill := it.Fill[3] > 0
 
-	outline := it.Outline[3] > 0
 	switch it.Type {
 	case ItemRect, ItemRoundrect:
-		if len(p) < 4 {
-			return
-		}
-		x0 := min(p[0], p[2])
-		y0 := min(p[1], p[3])
-		w := FAbs(p[2] - p[0])
-		h := FAbs(p[3] - p[1])
-		if (it.Type == ItemRoundrect || it.Radius > 0) && fill && !outline {
-			r.RoundRect(ox+x0, oy+y0, w, h, it.Radius, it.Fill)
-		} else if it.Type == ItemRoundrect || it.Radius > 0 {
-			wb := gpu.WidgetBase{
-				Rect:      [4]float32{ox + x0, oy + y0, w, h},
-				Rad:       it.Radius,
-				Radi:      max(0, it.Radius-lw),
-				Corners:   CnrAll,
-				Pixelsize: lw,
-			}
-			if fill {
-				wb.Inner1, wb.Inner2 = it.Fill, it.Fill
-			}
-			if outline {
-				wb.Outline = it.Outline
-			}
-			r.WidgetBase(&wb)
-		} else {
-			if fill {
-				r.FillRect(ox+x0, oy+y0, w, h, it.Fill)
-			}
-			if outline {
-				r.FrameRect(ox+x0, oy+y0, w, h, lw, it.Outline)
-			}
-		}
+		rd.canvasRect(it, ox, oy, lw)
 	case ItemShadow:
-		if len(p) < 8 || !fill {
+		if len(p) < 8 || !(it.Fill[3] > 0) {
 			return
 		}
-		shape := [4]float32{ox + min(p[0], p[2]), oy + min(p[1], p[3]),
-			FAbs(p[2] - p[0]), FAbs(p[3] - p[1])}
-		box := [4]float32{ox + min(p[4], p[6]), oy + min(p[5], p[7]),
-			FAbs(p[6] - p[4]), FAbs(p[7] - p[5])}
+		shape := [4]float32{
+			ox + min(p[0], p[2]), oy + min(p[1], p[3]),
+			FAbs(p[2] - p[0]), FAbs(p[3] - p[1]),
+		}
+		box := [4]float32{
+			ox + min(p[4], p[6]), oy + min(p[5], p[7]),
+			FAbs(p[6] - p[4]), FAbs(p[7] - p[5]),
+		}
 		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
-	case ItemOval:
-		if len(p) < 4 {
-			return
-		}
-		cx := ox + (p[0]+p[2])*0.5
-		cy := oy + (p[1]+p[3])*0.5
-		rx := FAbs(p[2]-p[0]) * 0.5
-		ry := FAbs(p[3]-p[1]) * 0.5
-		if fill {
-			r.Ellipse(cx, cy, rx, ry, 0, it.Fill)
-		}
-		if outline {
-			r.Ellipse(cx, cy, rx, ry, lw, it.Outline)
-		}
+	case ItemOval, ItemArc:
+		rd.canvasEllipse(it, ox, oy, lw)
 	case ItemLine:
-		c := it.Outline
-		if it.Fill[3] > 0 {
-			c = it.Fill
-		}
-		drawPolyline(r, p, len(p)/2, ox, oy, c, lw, false)
+		drawPolyline(r, p, len(p)/2, ox, oy, it.canvasColor(), lw, false)
 	case ItemPolygon:
-		np := len(p) / 2
-		if np >= 3 && fill {
-			pts := make([][2]float32, np)
-			for k := range np {
-				pts[k] = [2]float32{ox + p[2*k], oy + p[2*k+1]}
-			}
-			r.Polygon(pts, it.Fill)
-		}
-		if outline {
-			drawPolyline(r, p, np, ox, oy, it.Outline, lw, true)
-		}
-	case ItemArc:
-		if len(p) < 4 {
-			return
-		}
-		cx := ox + (p[0]+p[2])*0.5
-		cy := oy + (p[1]+p[3])*0.5
-		rx := FAbs(p[2]-p[0]) * 0.5
-		ry := FAbs(p[3]-p[1]) * 0.5
-		const seg = 48
-		var pts [seg + 2][2]float32
-		pts[0] = [2]float32{cx, cy}
-
-		for k := 0; k <= seg; k++ {
-			a := (it.Start + it.Extent*float32(k)/seg) * 3.14159265 / 180
-			pts[k+1] = [2]float32{cx + rx*float32(math.Cos(float64(a))),
-				cy - ry*float32(math.Sin(float64(a)))}
-		}
-		if fill {
-			r.Polygon(pts[:], it.Fill)
-		}
-		if outline {
-			for k := 1; k <= seg; k++ {
-				r.Line(pts[k][0], pts[k][1], pts[k+1][0], pts[k+1][1], lw, it.Outline)
-			}
-		}
+		rd.canvasPolygon(it, ox, oy, lw)
 	case ItemText:
-		if it.Text == "" || len(p) < 2 {
-			return
-		}
-		c := it.Outline
-		if it.Fill[3] > 0 {
-			c = it.Fill
-		}
-		size := it.Size
-		if size <= 0 {
-			size = rd.FontSize()
-		}
-		tw := float32(0)
-		if it.Anchor&AnchorW == 0 { // the width only moves centred / right text
-			tw = rd.canvasTextWidth(it, it.Text, size)
-		}
-		x, y := textItemOrigin(it, p, ox, oy, size, tw)
-		r.SetFont(it.Family, it.TextFlags)
-		r.DrawText(FloorF(x+0.5), FloorF(y+0.5), it.Text, size, c)
+		rd.canvasText(it, ox, oy)
 	case ItemEffect, ItemImage:
 		if b, ok := rd.citemImageResolve(ci, ox, oy); ok {
 			r.DrawImage(b[0], b[1], b[2], b[3], ci.img, nil, citemImageAlpha(it), 0)
@@ -649,17 +581,166 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 	}
 }
 
+func (it *CanvasItem) canvasColor() [4]float32 {
+	if it.Fill[3] > 0 {
+		return it.Fill
+	}
+
+	return it.Outline
+}
+
+func (rd *Renderer) canvasRect(it *CanvasItem, ox, oy, lw float32) {
+	p := it.Coords
+	if len(p) < 4 {
+		return
+	}
+
+	x := ox + min(p[0], p[2])
+	y := oy + min(p[1], p[3])
+	w := FAbs(p[2] - p[0])
+	h := FAbs(p[3] - p[1])
+
+	r := rd.R
+	fill := it.Fill[3] > 0
+	outline := it.Outline[3] > 0
+	rounded := it.Type == ItemRoundrect || it.Radius > 0
+	if !rounded {
+		if fill {
+			r.FillRect(x, y, w, h, it.Fill)
+		}
+		if outline {
+			r.FrameRect(x, y, w, h, lw, it.Outline)
+		}
+
+		return
+	}
+	if fill && !outline {
+		r.RoundRect(x, y, w, h, it.Radius, it.Fill)
+
+		return
+	}
+
+	wb := gpu.WidgetBase{
+		Rect:      [4]float32{x, y, w, h},
+		Rad:       it.Radius,
+		Radi:      max(0, it.Radius-lw),
+		Corners:   CnrAll,
+		Pixelsize: lw,
+	}
+	if fill {
+		wb.Inner1, wb.Inner2 = it.Fill, it.Fill
+	}
+	if outline {
+		wb.Outline = it.Outline
+	}
+	r.WidgetBase(&wb)
+}
+
+func (rd *Renderer) canvasPolygon(it *CanvasItem, ox, oy, lw float32) {
+	r := rd.R
+	p := it.Coords
+	np := len(p) / 2
+	if np >= 3 && it.Fill[3] > 0 {
+		pts := make([][2]float32, np)
+		for k := range np {
+			pts[k] = [2]float32{ox + p[2*k], oy + p[2*k+1]}
+		}
+		r.Polygon(pts, it.Fill)
+	}
+	if it.Outline[3] > 0 {
+		drawPolyline(r, p, np, ox, oy, it.Outline, lw, true)
+	}
+}
+
+func (rd *Renderer) canvasEllipse(it *CanvasItem, ox, oy, lw float32) {
+	p := it.Coords
+	if len(p) < 4 {
+		return
+	}
+
+	r := rd.R
+	fill := it.Fill[3] > 0
+	outline := it.Outline[3] > 0
+	cx := ox + (p[0]+p[2])*0.5
+	cy := oy + (p[1]+p[3])*0.5
+	rx := FAbs(p[2]-p[0]) * 0.5
+	ry := FAbs(p[3]-p[1]) * 0.5
+
+	if it.Type == ItemOval {
+		if fill {
+			r.Ellipse(cx, cy, rx, ry, 0, it.Fill)
+		}
+		if outline {
+			r.Ellipse(cx, cy, rx, ry, lw, it.Outline)
+		}
+
+		return
+	}
+
+	const seg = 48
+	var pts [seg + 2][2]float32
+	pts[0] = [2]float32{cx, cy}
+
+	for k := 0; k <= seg; k++ {
+		a := (it.Start + it.Extent*float32(k)/seg) * 3.14159265 / 180
+		pts[k+1] = [2]float32{
+			cx + rx*float32(math.Cos(float64(a))),
+			cy - ry*float32(math.Sin(float64(a))),
+		}
+	}
+	if fill {
+		r.Polygon(pts[:], it.Fill)
+	}
+	if outline {
+		for k := 1; k <= seg; k++ {
+			r.Line(pts[k][0], pts[k][1], pts[k+1][0], pts[k+1][1], lw, it.Outline)
+		}
+	}
+}
+
+func (rd *Renderer) canvasText(it *CanvasItem, ox, oy float32) {
+	p := it.Coords
+	if it.Text == "" || len(p) < 2 {
+		return
+	}
+
+	size := rd.canvasTextSize(it)
+	tw := float32(0)
+	if it.Anchor&AnchorW == 0 { // the width only moves centred / right text
+		tw = rd.canvasTextWidth(it, it.Text, size)
+	}
+	x, y := textItemOrigin(it, p, ox, oy, size, tw)
+
+	rd.R.SetFont(it.Family, it.TextFlags)
+	rd.R.DrawText(FloorF(x+0.5), FloorF(y+0.5), it.Text, size, it.canvasColor())
+}
+
+func (rd *Renderer) outsideCanvasClip(ci *cItem, ox, oy float32, clip [4]int) bool {
+	b, ok := rd.citemBBoxEx(ci, false)
+	if !ok {
+		return false
+	}
+	outsideX := ox+b[2] < float32(clip[0]) || ox+b[0] >= float32(clip[2])
+	outsideY := oy+b[3] < float32(clip[1]) || oy+b[1] >= float32(clip[3])
+
+	return outsideX || outsideY
+}
+
+// Draw paints the canvas background and display list.
 func (w *Canvas) Draw(rd *Renderer) {
 	n := w.BaseWidget()
 	if n.Flags&NFHasBG != 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
 	}
+
 	d := canvasOf(n)
 	d.damagedPx = 0
 	d.allDamaged = false
+
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
+
 	clip := rd.Clip
 	region := max(0, clip[2]-clip[0]) * max(0, clip[3]-clip[1])
 	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
@@ -670,10 +751,7 @@ func (w *Canvas) Draw(rd *Renderer) {
 		if it.Type == ItemPass { // effects and passes wait for the GPU phase
 			continue
 		}
-		var b [4]float32
-		if small && rd.citemBBoxEx(ci, &b, false) &&
-			(ox+b[2] < float32(clip[0]) || ox+b[0] >= float32(clip[2]) ||
-				oy+b[3] < float32(clip[1]) || oy+b[1] >= float32(clip[3])) {
+		if small && rd.outsideCanvasClip(ci, ox, oy, clip) {
 			continue // entirely outside the region being redrawn
 		}
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
@@ -712,40 +790,61 @@ func canvasHit(n *Node, x, y int) *Node {
 	if !d.hitItems {
 		return n
 	}
+
 	px := float32(x - (n.X - n.ScrollX))
 	py := float32(y - (n.Y - n.Scroll))
 	rd := RendererOf(n)
 
 	for i := len(d.items) - 1; i >= 0; i-- {
 		it := &d.items[i].it
-		var b [4]float32
-		if it.Hidden == 0 && it.NoHit == 0 && rd.citemBBoxEx(&d.items[i], &b, true) &&
-			px >= b[0] && px < b[2] && py >= b[1] && py < b[3] {
-			if it.ClipOn != 0 && (px < it.Clip[0] || px >= it.Clip[0]+it.Clip[2] ||
-				py < it.Clip[1] || py >= it.Clip[1]+it.Clip[3]) {
+		if it.Hidden != 0 || it.NoHit != 0 {
+			continue
+		}
+
+		b, ok := rd.citemBBoxEx(&d.items[i], true)
+		if !ok {
+			continue
+		}
+		insideX := px >= b[0] && px < b[2]
+		insideY := py >= b[1] && py < b[3]
+		if !insideX || !insideY {
+			continue
+		}
+		if it.ClipOn != 0 {
+			outsideX := px < it.Clip[0] || px >= it.Clip[0]+it.Clip[2]
+			outsideY := py < it.Clip[1] || py >= it.Clip[1]+it.Clip[3]
+			if outsideX || outsideY {
 				continue
 			}
-			return n
 		}
+
+		return n
 	}
+
 	return nil
 }
 
+// SetNum handles the hititems switch for item picking.
 func (w *Canvas) SetNum(key string, v float64) bool {
 	if key == "hititems" {
 		canvasOf(w.BaseWidget()).hitItems = v != 0
+
 		return true
 	}
+
 	return false
 }
 
+// DrawTree paints the canvas and clips managed children to its bounds.
 func (w *Canvas) DrawTree(rd *Renderer) {
 	n := w.BaseWidget()
 	rd.frameDrawTree(n)
 }
 
+// Hit resolves pointer targets using the canvas picking rules.
 func (w *Canvas) Hit(x, y int) *Node {
 	n := w.BaseWidget()
+
 	return canvasHit(n, x, y)
 }
 

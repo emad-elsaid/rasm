@@ -31,9 +31,12 @@ func TestAreaRegionsMapping(t *testing.T) {
 	area := Area("3D Viewport", body, AreaOpts{
 		Fill:   true,
 		Header: []*kit.Node{header},
-	}, RegionSpec{Node: Label("footer", LabelOpts{}),
+	}, RegionSpec{
+		Node:   Label("footer", LabelOpts{}),
 		Region: RegionFooter,
-		Hidden: true}, RegionSpec{Node: sideContent,
+		Hidden: true,
+	}, RegionSpec{
+		Node:      sideContent,
 		Region:    RegionSidebar,
 		Side:      "right",
 		Size:      new(220),
@@ -41,7 +44,8 @@ func TestAreaRegionsMapping(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: new(false),
 		MaxSize:   new(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, kit.Btoi(hidden)} }})
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, kit.Btoi(hidden)} },
+	})
 	require.Equal(t, "area", area.Type())
 	require.Equal(t, "3D Viewport", AreaEditor(area))
 	require.Equal(t, 1, area.Fill)
@@ -167,25 +171,7 @@ func TestScreenBuildAndAreaOperations(t *testing.T) {
 	require.True(t, CloseArea(closed))
 	require.Len(t, ScreenAreas(s), 1)
 
-	empty := Screen(ScreenOpts{}, nil)
-	require.Len(t, ScreenAreas(empty), 0)
-	a := CreateArea(empty, "Outliner", AxisV, 0.5)
-	require.NotNil(t, a)
-	require.Equal(t, "Outliner", AreaEditor(a))
-	b := CreateArea(empty, "Properties", AxisV, 0.5)
-	require.NotNil(t, b)
-	require.Len(t, ScreenAreas(empty), 2)
-	require.Equal(t, "Properties", AreaEditor(b))
-
 	require.True(t, SetScreenLayout(s, ScreenLayout(s)))
-	require.False(t, SetScreenLayout(nil, "{}"))
-	require.Empty(t, ScreenLayout(nil))
-	require.Nil(t, SplitArea(nil, AxisV, 0.5))
-	require.Nil(t, CreateArea(nil, "x", AxisV, 0.5))
-	require.False(t, JoinArea(nil, nil))
-	require.False(t, DockArea(nil, nil, DockLeft, 0.5))
-	require.False(t, SwapArea(nil, nil))
-	require.False(t, CloseArea(nil))
 }
 
 func TestAreaEventsAndLayoutChange(t *testing.T) {
@@ -326,4 +312,27 @@ func TestAreaAndScreenFillByDefault(t *testing.T) {
 	// Fixed keeps the natural size, as an explicit opt-out
 	f := Area("Viewport", areaBody("view"), AreaOpts{Fixed: true})
 	require.Zero(t, float64(f.Fill))
+}
+
+func TestCreateAreasInEmptyScreen(t *testing.T) {
+	empty := Screen(ScreenOpts{}, nil)
+	require.Len(t, ScreenAreas(empty), 0)
+	a := CreateArea(empty, "Outliner", AxisV, 0.5)
+	require.NotNil(t, a)
+	require.Equal(t, "Outliner", AreaEditor(a))
+	b := CreateArea(empty, "Properties", AxisV, 0.5)
+	require.NotNil(t, b)
+	require.Len(t, ScreenAreas(empty), 2)
+	require.Equal(t, "Properties", AreaEditor(b))
+}
+
+func TestNilAreaOperations(t *testing.T) {
+	require.False(t, SetScreenLayout(nil, "{}"))
+	require.Empty(t, ScreenLayout(nil))
+	require.Nil(t, SplitArea(nil, AxisV, 0.5))
+	require.Nil(t, CreateArea(nil, "x", AxisV, 0.5))
+	require.False(t, JoinArea(nil, nil))
+	require.False(t, DockArea(nil, nil, DockLeft, 0.5))
+	require.False(t, SwapArea(nil, nil))
+	require.False(t, CloseArea(nil))
 }

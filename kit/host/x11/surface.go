@@ -24,7 +24,7 @@ func (w *Window) Resize(width, height int) {
 // Present presents the window's current damage.
 func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {
 	if r == nil || r == w.raster {
-		w.present(false)
+		w.presentFrame(false)
 	}
 }
 

@@ -60,10 +60,16 @@ func TestVideoMissingFile(t *testing.T) {
 	require.Equal(t, 7, v.Texture(7, 100, 100))
 	require.Len(t, states, 1, "the state does not change twice")
 
-	// Controls keep the C's values while the player stays in error.
+	checkVideoErrorControls(t, v)
+}
+
+func checkVideoErrorControls(t *testing.T, v *Video) {
+	t.Helper()
+
 	v.Pause()
 	v.Play()
 	require.Equal(t, VideoError, v.State())
+
 	v.SetRate(1.0 / 1000.0)
 	require.Equal(t, 1.0/16.0, v.rate)
 	v.SetRate(99)
@@ -71,12 +77,14 @@ func TestVideoMissingFile(t *testing.T) {
 	v.SetRate(0)
 	v.SetRate(math.NaN())
 	require.Equal(t, 16.0, v.rate)
+
 	v.SetVolume(2)
 	require.Equal(t, 1.0, v.Volume())
 	v.SetVolume(-1)
 	require.Zero(t, v.Volume())
 	v.SetVolume(math.Inf(1))
 	require.Zero(t, v.Volume())
+
 	v.SetLoop(true)
 	require.True(t, v.loop)
 	v.SetMuted(true)

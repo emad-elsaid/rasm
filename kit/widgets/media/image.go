@@ -12,6 +12,7 @@ func (w *Image) Measure(rd *kit.Renderer) (int, int) {
 	if w, h, ok := n.ImageSize(); ok {
 		return w, h
 	}
+
 	return rd.Unit(), rd.Unit()
 }
 
@@ -22,8 +23,10 @@ func (w *Image) Draw(rd *kit.Renderer) {
 	rd.DrawNodeImageFit(n, n.ImageFit, n.ImageFrame, box, kit.AlphaOr(n, 1, 0.5))
 }
 
+// Image displays the image attached to its node.
 type Image struct{ kit.Base }
 
+// WidgetInfo exposes the image as noninteractive content.
 func (*Image) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "image", A11yRole: kit.RoleImage}
 }

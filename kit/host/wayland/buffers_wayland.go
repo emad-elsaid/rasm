@@ -35,6 +35,7 @@ func (b *Buf) addMiss(rects [][4]int) {
 	for _, r := range rects {
 		if b.missN >= maxRects {
 			b.missFull, b.missN = true, 0
+
 			return
 		}
 		b.miss[b.missN] = r
@@ -70,12 +71,12 @@ func (b *Buf) destroy() {
 	*b = Buf{}
 }
 
-func (h *hostState) bufCreate(win *Window, b *Buf, w, hgt int) bool {
+func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, bool) {
 	stride := w * 4
 	size := stride * hgt
 	fd, err := unix.MemfdCreate("bui-shm", unix.MFD_CLOEXEC)
 	if err != nil {
-		return false
+		return Buf{}, false
 	}
 	ok := false
 	defer func() {
@@ -84,16 +85,17 @@ func (h *hostState) bufCreate(win *Window, b *Buf, w, hgt int) bool {
 		}
 	}()
 	if err := unix.Ftruncate(fd, int64(size)); err != nil {
-		return false
+		return Buf{}, false
 	}
 	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
 	if err != nil {
-		return false
+		return Buf{}, false
 	}
 	pool, err := h.shm.CreatePool(fd, int32(size))
 	if err != nil {
 		_ = unix.Munmap(data)
-		return false
+
+		return Buf{}, false
 	}
 	// ARGB8888 is premultiplied: the raster's frame when it keeps alpha
 	format := uint32(wl.ShmFormatXrgb8888)
@@ -107,17 +109,12 @@ func (h *hostState) bufCreate(win *Window, b *Buf, w, hgt int) bool {
 	ok = true
 	if err != nil {
 		_ = unix.Munmap(data)
-		return false
+
+		return Buf{}, false
 	}
 	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
-	b.buffer = buf
-	b.data = data
-	b.size = size
-	b.w = w
-	b.h = hgt
-	b.busy = false
-	b.valid = false
-	return true
+
+	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, true
 }
 
 // bufAcquire is buf_acquire: a buffer of the size the compositor is not holding.
@@ -131,13 +128,18 @@ func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
 
 	for i := range win.bufs {
 		b := &win.bufs[i]
-		if b.buffer == nil && !h.bufCreate(win, b, w, hgt) {
-			continue
+		if b.buffer == nil {
+			created, ok := h.bufCreate(win, w, hgt)
+			if !ok {
+				continue
+			}
+			*b = created
 		}
 		if !b.busy {
 			return b
 		}
 	}
+
 	return nil
 }
 
@@ -167,8 +169,10 @@ func damageIsFull(rects [][4]int, all bool, w, hgt int) bool {
 	}
 	if len(rects) == 1 { // one rect over the whole frame (the sink path)
 		r := rects[0]
+
 		return r[0] <= 0 && r[1] <= 0 && r[2] >= w && r[3] >= hgt
 	}
+
 	return false
 }
 
@@ -181,12 +185,14 @@ func needsFullCopy(b *Buf, frameAll bool) bool {
 // blitDamage copies the whole frame when copyAll, else the buffer's missed
 // and current damage into b; true means a full copy.
 func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
-	lastRects [][4]int, lastN int) bool {
+	lastRects [][4]int, lastN int,
+) bool {
 	if copyAll {
 		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
 			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
 			copy(b.data, src)
 		}
+
 		return true
 	}
 
@@ -197,6 +203,7 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
 	for i := range rects {
 		memcpyRect(b.data, w, hgt, px, w, rects[i])
 	}
+
 	return false
 }
 
@@ -215,6 +222,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 		if err != nil {
 			win.detachVulkanLocked()
 			win.gpuFailed(err)
+
 			return // the next frame repaints in software
 		}
 		px = frame
@@ -234,6 +242,11 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 		r := rects[i]
 		_ = win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3]))
 	}
+	win.recordDamage(b, frameAll, rects)
+	h.commit(win, b.buffer)
+}
+
+func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 	b.missN, b.missFull = 0, false
 	b.valid = true
 	b.busy = true
@@ -255,7 +268,6 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 		win.lastBuf = 1
 	}
 	win.mu.Unlock()
-	h.commit(win, b.buffer)
 }
 
 // commit arms the frame callback, sets the scale and commits buffer.
@@ -293,6 +305,7 @@ func (h *hostState) presentRaster(win *Window, all bool) {
 		win.mu.Lock()
 		win.renderPending = true
 		win.mu.Unlock()
+
 		return
 	}
 	h.present(win, b, all)

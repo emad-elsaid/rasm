@@ -34,12 +34,15 @@ func TestFBDeleteConfirm(t *testing.T) {
 			writeFile(t, a, 1, time.Now())
 			writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
 			_, f := newTestBrowser(t, dir)
+
 			fbClickSelect(f, visIndex(f, "a"), 0)
 			press(f, "Delete")
 			require.FileExists(t, a)
 			require.Contains(t, fbConfirmText(f), `delete "a"`)
+
 			tc.cancel(f)
 			require.Empty(t, fbConfirmText(f))
+
 			fbClickSelect(f, visIndex(f, "a"), 0)
 			press(f, "Delete")
 			require.FileExists(t, a)
@@ -47,6 +50,7 @@ func TestFBDeleteConfirm(t *testing.T) {
 			require.NoFileExists(t, a)
 		})
 	}
+
 	t.Run("typing in filename cancels", func(t *testing.T) {
 		dir := t.TempDir()
 		a := filepath.Join(dir, "a")
@@ -54,12 +58,14 @@ func TestFBDeleteConfirm(t *testing.T) {
 		_, f := newTestBrowser(t, dir)
 		fbClickSelect(f, visIndex(f, "a"), 0)
 		press(f, "Delete")
+
 		f.fname.Text += "x"
 		press(f, "Delete")
 		require.FileExists(t, a)
 		press(f, "Delete")
 		require.NoFileExists(t, a)
 	})
+
 	t.Run("second press deletes", func(t *testing.T) {
 		dir := t.TempDir()
 		a := filepath.Join(dir, "a")
@@ -71,6 +77,7 @@ func TestFBDeleteConfirm(t *testing.T) {
 		require.NoFileExists(t, a)
 		require.Empty(t, fbConfirmText(f))
 	})
+
 	t.Run("symlink removes only the link", func(t *testing.T) {
 		dir := t.TempDir()
 		target := filepath.Join(dir, "target")
@@ -84,6 +91,7 @@ func TestFBDeleteConfirm(t *testing.T) {
 		_, err := os.Lstat(filepath.Join(dir, "link"))
 		require.True(t, os.IsNotExist(err))
 	})
+
 	t.Run("non-empty dir refused", func(t *testing.T) {
 		dir := t.TempDir()
 		sub := filepath.Join(dir, "d")
@@ -115,8 +123,10 @@ func TestFBRenameTargets(t *testing.T) {
 	read := func(p string) string {
 		b, err := os.ReadFile(p)
 		require.NoError(t, err)
+
 		return string(b)
 	}
+
 	t.Run("dangling symlink target", func(t *testing.T) {
 		dir := t.TempDir()
 		a, l := filepath.Join(dir, "a"), filepath.Join(dir, "l")
@@ -128,6 +138,7 @@ func TestFBRenameTargets(t *testing.T) {
 		require.NoError(t, err)
 		require.NoFileExists(t, filepath.Join(dir, "gone"))
 	})
+
 	t.Run("two symlinks to one target", func(t *testing.T) {
 		dir := t.TempDir()
 		tg := filepath.Join(dir, "t")
@@ -139,6 +150,7 @@ func TestFBRenameTargets(t *testing.T) {
 		_, err := os.Lstat(l1)
 		require.NoError(t, err)
 	})
+
 	t.Run("hard links", func(t *testing.T) {
 		dir := t.TempDir()
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
@@ -148,6 +160,7 @@ func TestFBRenameTargets(t *testing.T) {
 		require.FileExists(t, a)
 		require.FileExists(t, b)
 	})
+
 	t.Run("hard links differing in case", func(t *testing.T) {
 		dir := t.TempDir()
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
@@ -157,6 +170,7 @@ func TestFBRenameTargets(t *testing.T) {
 		require.FileExists(t, a)
 		require.FileExists(t, b)
 	})
+
 	t.Run("case-only", func(t *testing.T) {
 		dir := t.TempDir()
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
@@ -168,16 +182,19 @@ func TestFBRenameTargets(t *testing.T) {
 		require.Len(t, ents, 1)
 		require.Equal(t, "A", ents[0].Name())
 	})
+
 	t.Run("fallback never replaces", func(t *testing.T) {
 		dir := t.TempDir()
 		a, b, c := filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
+
 		require.Error(t, fbRenameCheck(a, b))
 		require.Equal(t, "B", read(b))
 		require.NoError(t, fbRenameCheck(a, c))
 		require.Equal(t, "A", read(c))
 		require.NoFileExists(t, a)
+
 		require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), a))
 		require.Error(t, fbRenameCheck(c, a))
 		require.FileExists(t, c)

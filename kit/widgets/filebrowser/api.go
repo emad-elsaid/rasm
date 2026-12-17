@@ -10,13 +10,16 @@ func NewFilebrowser() *Filebrowser {
 	n := kit.InitBase(w)
 	f := &fileBrowser{self: n, active: -1, anchor: -1}
 	w.state = f
+
 	fbBuildHeader(f)
 	fbBuildSide(f)
 	f.list = kit.InitBase(&Filelist{state: f, RenameRow: -1})
 	n.Add(f.list)
 	fbBuildExec(f)
+
 	fbPlacesRead(f)
 	fbNavigate(f, ".", false)
+
 	return w
 }
 
@@ -25,6 +28,7 @@ func NewFilelist() *Filelist {
 	w := &Filelist{RenameRow: -1}
 	n := kit.InitBase(w)
 	w.state = &fileBrowser{list: n, active: -1, anchor: -1}
+
 	return w
 }
 
@@ -32,5 +36,6 @@ func NewFilelist() *Filelist {
 func NewFsmenu() *Fsmenu {
 	w := &Fsmenu{view: fbPlacesView{f: &fileBrowser{active: -1, anchor: -1}, cat: FBCatBookmarks}}
 	kit.InitBase(w)
+
 	return w
 }

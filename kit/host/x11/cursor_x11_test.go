@@ -20,6 +20,7 @@ func newCursorWindow(t *testing.T) *Window {
 	}
 	win, err := NewWindow("cursor test", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
+
 	return win
 }
 

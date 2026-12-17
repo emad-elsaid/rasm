@@ -24,7 +24,7 @@ func TestIconLookup(t *testing.T) {
 	require.Equal(t, 781, icons.SVGCount())
 	require.Equal(t, 787, IconListCount())
 
-	for i := 0; i < IconListCount(); i++ {
+	for i := range IconListCount() {
 		name := IconListName(i)
 		require.NotEmpty(t, name, "list entry %d", i)
 		require.Equal(t, name, IconName(IconsLookup(name)))
@@ -127,6 +127,7 @@ func painted(r *gpu.Raster) int {
 			n++
 		}
 	}
+
 	return n
 }
 

@@ -124,6 +124,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 		return 0, gen
 	}
 	easePool.tables = append(easePool.tables, easeTable{xy: xy, inner: innerEase})
+
 	return len(easePool.tables), gen
 }
 
@@ -134,6 +135,7 @@ func poolGet(e *Ease) *easeTable {
 	if e.Table != 0 && int(e.Table) <= len(easePool.tables) && e.P[poolGen] == float32(easePool.gen) {
 		return &easePool.tables[e.Table-1]
 	}
+
 	return nil
 }
 
@@ -164,12 +166,14 @@ func tableEval(tb *easeTable, x float32) float32 {
 	if x1 > x0 {
 		return y0 + (y1-y0)*(x-x0)/(x1-x0)
 	}
+
 	return y1
 }
 
 // cosQuarter is cos(t pi / 2) for t in 0..1 without a library call.
 func cosQuarter(t float32) float32 {
 	x := t * t
+
 	return 1.0 + x*(-1.2337005501+x*(0.2536695079+x*(-0.0208634807+x*(0.0009192602+x*-0.0000252020))))
 }
 
@@ -180,6 +184,7 @@ func fastExp2(x float32) float32 {
 	f := x - fi
 	p := 1.0 + f*(0.6931472+f*(0.2402265+f*(0.0555041+f*(0.0096181+f*0.0013334))))
 	bits := uint32(int(fi)+127) << 23
+
 	return math.Float32frombits(bits) * p
 }
 
@@ -191,6 +196,7 @@ func clampedInt(x float32, lo, hi int) int {
 	if x >= float32(hi) {
 		return hi
 	}
+
 	return int(x)
 }
 
@@ -203,13 +209,16 @@ func bounceOut(t float32) float32 {
 	}
 	if t < 2.0/d1 {
 		t -= 1.5 / d1
+
 		return n1*t*t + 0.75
 	}
 	if t < 2.5/d1 {
 		t -= 2.25 / d1
+
 		return n1*t*t + 0.9375
 	}
 	t -= 2.625 / d1
+
 	return n1*t*t + 0.984375
 }
 
@@ -249,6 +258,7 @@ func bezier(p [4]float32, x float32) float32 {
 		}
 		s = 0.5 * (lo + hi)
 	}
+
 	return ((ay*s+by)*s + cy) * s
 }
 
@@ -276,6 +286,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 	if jumps > 0 {
 		return clampF(float32(step)/float32(jumps), 0.0, 1.0)
 	}
+
 	return 1.0
 }
 
@@ -292,6 +303,7 @@ func slowEase(p [4]float32, t float32) float32 {
 		if yoyo {
 			return 1.0 - u*u
 		}
+
 		return r - u*u*u*u*r
 	}
 	if t > p3 {
@@ -300,13 +312,16 @@ func slowEase(p [4]float32, t float32) float32 {
 			if t >= 1.0 {
 				return 0.0
 			}
+
 			return 1.0 - u*u
 		}
+
 		return r + (t-r)*u*u*u*u
 	}
 	if yoyo {
 		return 1.0
 	}
+
 	return r
 }
 
@@ -330,21 +345,25 @@ func baseIn(e *Ease, t float32) float32 {
 		for i := 1; i < k; i++ {
 			r *= t
 		}
+
 		return r
 	case EaseKindSine:
 		if t >= 0.0 && t <= 1.0 {
 			return 1.0 - cosQuarter(t)
 		}
+
 		return 1.0 - float32(math.Cos(float64(t)*float64(piF)*0.5))
 	case EaseKindExpo:
 		if t <= 0.0 {
 			return 0.0
 		}
+
 		return fastExp2(10.0 * (t - 1.0))
 	case EaseKindCirc:
 		return 1.0 - float32(math.Sqrt(float64(max(0.0, 1.0-t*t))))
 	case EaseKindBack:
 		s := e.P[0]
+
 		return t * t * ((s+1.0)*t - s)
 	case EaseKindElastic:
 		a := max(1.0, e.P[0])
@@ -357,6 +376,7 @@ func baseIn(e *Ease, t float32) float32 {
 		} else {
 			out = a*fastExp2(-10.0*u)*float32(math.Sin(float64((u-s)*2.0*piF/period))) + 1.0
 		}
+
 		return 1.0 - out
 	case EaseKindBounce:
 		return 1.0 - bounceOut(1.0-t)
@@ -377,6 +397,7 @@ func (e *Ease) Eval(t float32) float32 {
 		if y := lutGet(e); y != nil {
 			return lutEval(y, t)
 		}
+
 		return bezier(e.P, t)
 	case EaseKindSteps:
 		return stepsEase(e.P, t)
@@ -385,31 +406,25 @@ func (e *Ease) Eval(t float32) float32 {
 		if tb != nil {
 			return tableEval(tb, t)
 		}
+
 		return t
 	case EaseKindSlow:
 		return slowEase(e.P, clampF(t, 0.0, 1.0))
 	case EaseKindExpoScale:
-		a, b := e.P[0], e.P[1]
-		if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
-			return t
-		}
-		tb := poolGet(e)
-		inner := t
-		if tb != nil {
-			inner = tb.inner.Eval(t)
-		}
-		return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
+		return e.expoScale(t)
 	case EaseKindAnticipate:
 		u := t * 2.0
 		if u < 1.0 {
 			return 0.5 * motionBackIn(u)
 		}
+
 		return 0.5 * (2.0 - float32(math.Pow(2.0, float64(-10.0*(u-1.0)))))
 	}
 	if t <= 0.0 || t >= 1.0 {
 		if t <= 0.0 {
 			return 0.0
 		}
+
 		return 1.0
 	}
 
@@ -420,10 +435,25 @@ func (e *Ease) Eval(t float32) float32 {
 		if t < 0.5 {
 			return 0.5 * baseIn(e, 2.0*t)
 		}
+
 		return 1.0 - 0.5*baseIn(e, 2.0-2.0*t)
 	default:
 		return baseIn(e, t)
 	}
+}
+
+func (e *Ease) expoScale(t float32) float32 {
+	a, b := e.P[0], e.P[1]
+	if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
+		return t
+	}
+	tb := poolGet(e)
+	inner := t
+	if tb != nil {
+		inner = tb.inner.Eval(t)
+	}
+
+	return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
 }
 
 // lutGet is the sampled table of a bezier ease, or nil; the p compare guards stale handles.
@@ -433,6 +463,7 @@ func lutGet(e *Ease) []float32 {
 	if e.Table != 0 && int(e.Table) <= len(easeLuts) && easeLuts[e.Table-1].p == e.P {
 		return easeLuts[e.Table-1].y
 	}
+
 	return nil
 }
 
@@ -462,16 +493,18 @@ func bezierLut(p [4]float32) uint16 {
 		}
 	}
 	easeLuts = append(easeLuts, easeLut{p: p, y: y})
+
 	return uint16(len(easeLuts))
 }
 
 func lutEval(y []float32, t float32) float32 {
 	f := t * easeLutN
 	i := int(f) // t in (0, 1): 0 .. easeLutN-1
+
 	return y[i] + (y[i+1]-y[i])*(f-float32(i))
 }
 
-// EaseKindBezier is BK_ease_bezier: Motion's array form and CSS's cubic-bezier().
+// EaseBezier builds a CSS cubic Bézier easing curve from two control points.
 func EaseBezier(x1, y1, x2, y2 float32) Ease {
 	e := Ease{
 		Kind: EaseKindBezier,
@@ -484,6 +517,7 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 		},
 	}
 	e.Table = bezierLut(e.P)
+
 	return e
 }
 
@@ -518,6 +552,7 @@ func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 		return ease, false
 	}
 	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{0, 0, 0, gen}}
+
 	return ease, true
 }
 
@@ -529,6 +564,7 @@ func sampled(fn func(p []float32, t float32) float32, p []float32, n int) (ease 
 		xy[i][0] = x
 		xy[i][1] = fn(p, x)
 	}
+
 	return EasePoints(xy)
 }
 
@@ -539,6 +575,7 @@ func hash01(i uint32) float32 {
 	i ^= i >> 15
 	i *= 0x846ca68b
 	i ^= i >> 16
+
 	return float32(i&0xffffff) / float32(0x1000000)
 }
 
@@ -566,8 +603,10 @@ func wiggleFn(p []float32, t float32) float32 {
 		}
 	case 4:
 		k := float32(math.Floor(float64(t * n * 2.0)))
+
 		return (hash01(uint32(k)+7)*2.0 - 1.0) * (1.0 - t)
 	}
+
 	return float32(math.Sin(float64(2.0*piF*n*phase))) * amp
 }
 
@@ -592,10 +631,12 @@ func customBounceFn(p []float32, t float32) float32 {
 		w := 2.0 * float32(math.Sqrt(float64(h)))
 		if x < w {
 			u := x/w*2.0 - 1.0
+
 			return 1.0 - h*(1.0-u*u)
 		}
 		x -= w
 	}
+
 	return 1.0
 }
 
@@ -625,5 +666,6 @@ func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
 	}
 	xy[n-1][0] = 1.0
 	xy[n-1][1] = 1.0
+
 	return EasePoints(xy)
 }

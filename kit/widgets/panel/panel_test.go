@@ -105,7 +105,7 @@ func TestPanelDragReorders(t *testing.T) {
 			from, to = m.From, m.To
 		}
 	}
-	panelRelease(a, &kit.InputEvent{})
+	panelRelease(a)
 	require.Zero(t, a.DragMode)
 	require.Equal(t, 0, from)
 	require.Equal(t, 1, to)
@@ -125,6 +125,7 @@ var testRD = kit.NewRenderer()
 func labelNode(text string) *kit.Node {
 	n := kit.NewLabel().BaseWidget()
 	n.Text = text
+
 	return n
 }
 
@@ -132,6 +133,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 

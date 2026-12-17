@@ -18,30 +18,35 @@ var (
 	jsonTokens = regexp.MustCompile(literals)
 )
 
-func highlight(ext, src string) (string, []text.TextSpan) {
-	lang, tokens := "", code
-
+func language(ext string) (string, *regexp.Regexp) {
 	switch strings.ToLower(ext) {
 	case ".go":
-		lang = "Go"
+		return "Go", code
 	case ".c", ".h", ".cpp", ".cc", ".hpp":
-		lang = "C / C++"
+		return "C / C++", code
 	case ".js", ".jsx", ".mjs":
-		lang = "JavaScript"
+		return "JavaScript", code
 	case ".ts", ".tsx":
-		lang = "TypeScript"
+		return "TypeScript", code
 	case ".rs":
-		lang = "Rust"
+		return "Rust", code
 	case ".py":
-		lang, tokens = "Python", script
+		return "Python", script
 	case ".sh", ".bash":
-		lang, tokens = "Shell", script
+		return "Shell", script
 	case ".json":
-		lang, tokens = "JSON", jsonTokens
+		return "JSON", jsonTokens
 	case "":
-		lang = "Auto"
+		return "Auto", code
 	default:
 		return "Plain Text", nil
+	}
+}
+
+func highlight(ext, src string) (string, []text.TextSpan) {
+	lang, tokens := language(ext)
+	if tokens == nil {
+		return lang, nil
 	}
 	var spans []text.TextSpan
 
@@ -51,9 +56,77 @@ func highlight(ext, src string) (string, []text.TextSpan) {
 		var fg [4]float32
 
 		switch word {
-		case "if", "else", "elif", "for", "in", "range", "return", "break", "continue", "switch", "case", "default", "while", "do", "try", "catch", "except", "finally", "raise", "throw", "defer", "go", "select", "chan", "fallthrough", "yield", "await", "async", "match", "loop", "fi", "then", "done":
+		case "if",
+			"else",
+			"elif",
+			"for",
+			"in",
+			"range",
+			"return",
+			"break",
+			"continue",
+			"switch",
+			"case",
+			"default",
+			"while",
+			"do",
+			"try",
+			"catch",
+			"except",
+			"finally",
+			"raise",
+			"throw",
+			"defer",
+			"go",
+			"select",
+			"chan",
+			"fallthrough",
+			"yield",
+			"await",
+			"async",
+			"match",
+			"loop",
+			"fi",
+			"then",
+			"done":
 			fg = [4]float32{1, .53, .64, 1}
-		case "func", "fn", "function", "def", "class", "type", "struct", "const", "var", "let", "mut", "static", "interface", "enum", "package", "import", "from", "export", "as", "use", "pub", "public", "private", "new", "impl", "trait", "typedef", "void", "map", "string", "int", "float", "float64", "bool", "char", "byte", "error":
+		case "func",
+			"fn",
+			"function",
+			"def",
+			"class",
+			"type",
+			"struct",
+			"const",
+			"var",
+			"let",
+			"mut",
+			"static",
+			"interface",
+			"enum",
+			"package",
+			"import",
+			"from",
+			"export",
+			"as",
+			"use",
+			"pub",
+			"public",
+			"private",
+			"new",
+			"impl",
+			"trait",
+			"typedef",
+			"void",
+			"map",
+			"string",
+			"int",
+			"float",
+			"float64",
+			"bool",
+			"char",
+			"byte",
+			"error":
 			fg = [4]float32{.56, .73, 1, 1}
 		case "true", "false", "nil", "null", "True", "False", "None", "undefined", "self", "this":
 			fg = [4]float32{.8, .64, 1, 1}
@@ -76,5 +149,6 @@ func highlight(ext, src string) (string, []text.TextSpan) {
 		}
 		spans = append(spans, text.TextSpan{Start: start, End: end, Fg: fg, HasFg: true})
 	}
+
 	return lang, spans
 }

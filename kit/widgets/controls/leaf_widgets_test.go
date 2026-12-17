@@ -17,6 +17,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -24,18 +25,19 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func leafRig(t *testing.T) (*kit.Context, *kit.Node, *gpu.Raster) {
+func leafRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
-	r := drawRig(240, 120)
+	drawRig(240, 120)
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 240, 120
 	root.X, root.Y, root.W, root.H = 0, 0, 240, 120
-	return ctx, root, r
+
+	return ctx, root
 }
 
 func TestButtonClick(t *testing.T) {
-	ctx, root, _ := leafRig(t)
+	ctx, root := leafRig(t)
 	b := NewButton().BaseWidget()
 	b.Text = "Run"
 	root.Add(b)
@@ -76,7 +78,7 @@ func TestButtonMeasure(t *testing.T) {
 func TestCheckboxToggleAndValueText(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
-	ctx, root, _ := leafRig(t)
+	ctx, root := leafRig(t)
 	cb := NewCheckbox().BaseWidget()
 	cb.Label = "Option"
 	root.Add(cb)
@@ -107,6 +109,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 				}
 			}
 		}
+
 		return n
 	}
 	checked := whites() // the white checkmark
@@ -117,7 +120,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 }
 
 func TestToggleDrawsSelection(t *testing.T) {
-	ctx, root, _ := leafRig(t)
+	ctx, root := leafRig(t)
 	tg := NewToggle().BaseWidget()
 	tg.Label = "Bold"
 	tg.Value = 1
@@ -148,6 +151,7 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 		n.SetImageSource("/nonexistent/button.png", kit.FitContain)
 		r := drawRig(80, 24)
 		n.Widget.(kit.Drawer).Draw(testRD)
+
 		return append([]uint32(nil), r.Pixels()...)
 	}
 	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")
@@ -162,12 +166,12 @@ func TestRadioSelection(t *testing.T) {
 	require.Equal(t, testRD.Unit(), h)
 	require.Zero(t, r.Value)
 
-	require.Equal(t, 1, radioPress(r, &kit.InputEvent{}))
+	require.Equal(t, 1, radioPress(r))
 	require.InDelta(t, 1.0, r.Value, 0)
 	text, ok := radioToText(r)
 	require.True(t, ok)
 	require.Equal(t, "1", text)
 	// a radio only ever turns itself on
-	radioPress(r, &kit.InputEvent{})
+	radioPress(r)
 	require.InDelta(t, 1.0, r.Value, 0)
 }

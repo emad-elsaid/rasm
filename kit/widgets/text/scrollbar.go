@@ -22,6 +22,7 @@ func taBarRects(n *kit.Node, t *textareaData) (track, thumb kit.Rect) {
 	th := kit.ClampI(int(kit.Ceil(f*float32(vis))), min(h, kit.IRound(hpx(kit.RendererOf(n), 10))), h)
 	ty := kit.ClampI(top+int(kit.Ceil(f*float32(t.scroll))), top, top+h-th)
 	thumb = kit.R(track.Xmin, ty, bw, th)
+
 	return track, thumb
 }
 

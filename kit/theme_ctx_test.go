@@ -5,8 +5,9 @@
 package kit
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/theme"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit/theme"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"

@@ -4,8 +4,9 @@
 package nodes
 
 import (
-	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/ui/core/coretest"
 
 	. "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -32,43 +33,9 @@ func TestGraphNodeAndNodeEditor(t *testing.T) {
 			{Kind: "dropdown", Label: "Mode", Options: []string{"Fast", "Exact"}, Index: 1},
 		},
 	})
-	require.Equal(t, "graphnode", a.Type())
-	require.Equal(t, "Value", a.Label)
-	require.Equal(t, -200.0, GraphNodeLocation(a)[0])
-	require.Equal(t, []string{"o|Value|float"}, a.Items.V)
-	require.Equal(t, 1, GraphNodeOutputs(a))
-	require.Equal(t, 0, GraphNodeInputs(a))
-	require.Equal(t, 1, GraphNodeInputs(b))
-	require.Equal(t, 1, GraphNodeOutputs(b))
-	require.Equal(t,
-		[]string{"o|Value|float", "b|Run", "c|On|1", "d|Mode|1|Fast;Exact", "i|Value|float|0.500"},
-		b.Items.V)
-	require.Equal(t, 0.5, GraphNodeInputValue(b, 0))
-	require.Nil(t, GraphNodeControlValue(b, 0))
-	require.Equal(t, true, GraphNodeControlValue(b, 1))
-	require.Equal(t, 1, GraphNodeControlValue(b, 2))
-	require.False(t, GraphNodeSelected(a))
-	SetGraphNodeSelected(a, true)
-	require.True(t, GraphNodeSelected(a))
-	SetGraphNodeCollapsed(b, true)
-	require.True(t, GraphNodeCollapsed(b))
+	checkGraphNodes(t, a, b)
 
-	var what string
-	var value any
-	On(b, Handlers{ChangeArgs: func(_ *kit.Node, kind, payload float64) {
-		switch int(kind) {
-		case NodeEventValue:
-			what, value = "value", GraphNodeInputValue(b, int(payload))
-		case NodeEventControl:
-			what, value = "control", NodeValue{Index: int(payload), Value: GraphNodeControlValue(b, int(payload))}
-		}
-	}})
-	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventValue, 0))
-	require.Equal(t, "value", what)
-	require.Equal(t, 0.5, value)
-	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventControl, 2))
-	require.Equal(t, "control", what)
-	require.Equal(t, NodeValue{Index: 2, Value: 1}, value)
+	checkGraphEvents(t, ctx, b)
 
 	links := []NodeLink{{From: a, Out: 0, To: b, In: 0}}
 	linked := false
@@ -154,4 +121,48 @@ func TestNodeEditorReplaceNewBeforeOld(t *testing.T) {
 	require.True(t, NodeEditorReplace(editor, b, a))
 	require.Equal(t, []*kit.Node{a, c, d}, NodeEditorNodes(editor),
 		"new leaves its old place before the slot is counted")
+}
+
+func checkGraphNodes(t *testing.T, a, b *kit.Node) {
+	t.Helper()
+	require.Equal(t, "graphnode", a.Type())
+	require.Equal(t, "Value", a.Label)
+	require.Equal(t, -200.0, GraphNodeLocation(a)[0])
+	require.Equal(t, []string{"o|Value|float"}, a.Items.V)
+	require.Equal(t, 1, GraphNodeOutputs(a))
+	require.Equal(t, 0, GraphNodeInputs(a))
+	require.Equal(t, 1, GraphNodeInputs(b))
+	require.Equal(t, 1, GraphNodeOutputs(b))
+	require.Equal(t,
+		[]string{"o|Value|float", "b|Run", "c|On|1", "d|Mode|1|Fast;Exact", "i|Value|float|0.500"},
+		b.Items.V)
+	require.Equal(t, 0.5, GraphNodeInputValue(b, 0))
+	require.Nil(t, GraphNodeControlValue(b, 0))
+	require.Equal(t, true, GraphNodeControlValue(b, 1))
+	require.Equal(t, 1, GraphNodeControlValue(b, 2))
+	require.False(t, GraphNodeSelected(a))
+	SetGraphNodeSelected(a, true)
+	require.True(t, GraphNodeSelected(a))
+	SetGraphNodeCollapsed(b, true)
+	require.True(t, GraphNodeCollapsed(b))
+}
+
+func checkGraphEvents(t *testing.T, ctx *kit.Context, b *kit.Node) {
+	t.Helper()
+	var what string
+	var value any
+	On(b, Handlers{ChangeArgs: func(_ *kit.Node, kind, payload float64) {
+		switch int(kind) {
+		case NodeEventValue:
+			what, value = "value", GraphNodeInputValue(b, int(payload))
+		case NodeEventControl:
+			what, value = "control", NodeValue{Index: int(payload), Value: GraphNodeControlValue(b, int(payload))}
+		}
+	}})
+	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventValue, 0))
+	require.Equal(t, "value", what)
+	require.Equal(t, 0.5, value)
+	ctx.Deliver(b, kit.NewEvent(b, kit.EvChange, nil, NodeEventControl, 2))
+	require.Equal(t, "control", what)
+	require.Equal(t, NodeValue{Index: 2, Value: 1}, value)
 }

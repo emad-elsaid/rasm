@@ -17,6 +17,7 @@ func attachOutcome(explicit bool, attachErr error) (fallback, fatal error) {
 	if explicit {
 		return nil, attachErr
 	}
+
 	return attachErr, nil
 }
 
@@ -26,7 +27,10 @@ func canvasReplaceErr(created bool) error {
 	if created {
 		return nil
 	}
-	return fmt.Errorf("wasm: the page's canvas is locked to WebGL and cannot be replaced; request the software renderer")
+
+	return fmt.Errorf(
+		"wasm: the page's canvas is locked to WebGL and cannot be replaced; request the software renderer",
+	)
 }
 
 var errContextLost = errors.New("webgl: context lost")
@@ -36,5 +40,6 @@ func lostCause(prev error) error {
 	if prev != nil {
 		return prev
 	}
+
 	return errContextLost
 }

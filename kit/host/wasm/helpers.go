@@ -16,11 +16,12 @@ const offscreen = -100000
 
 // imageRowOffsets is the byte offset of each rect row in a stride-wide
 // ImageData: a rect row does not follow the previous one contiguously.
-func imageRowOffsets(x, y, w, h, stride int) []int {
+func imageRowOffsets(x, y, h, stride int) []int {
 	offs := make([]int, h)
 	for row := range offs {
 		offs[row] = ((y+row)*stride + x) * 4
 	}
+
 	return offs
 }
 
@@ -36,6 +37,7 @@ func modsFor(shift, ctrl, alt, meta bool) int {
 	if alt {
 		m |= kit.Alt
 	}
+
 	return m
 }
 
@@ -119,6 +121,7 @@ func keysymName(code, key string, shift bool) string {
 	if r >= 0x20 && r != 0x7f {
 		return key
 	}
+
 	return ""
 }
 
@@ -135,6 +138,7 @@ func isFunctionKey(code string) bool {
 		}
 		n = n*10 + int(code[i]-'0')
 	}
+
 	return n >= 1 && n <= 24
 }
 
@@ -146,6 +150,7 @@ func keyText(key string, mods int) string {
 	if r, ok := soleRune(key); ok && r >= 0x20 && r != 0x7f {
 		return key
 	}
+
 	return ""
 }
 
@@ -155,6 +160,7 @@ func soleRune(s string) (rune, bool) {
 	if len(rs) != 1 {
 		return 0, false
 	}
+
 	return rs[0], true
 }
 
@@ -166,6 +172,7 @@ func wheelPixels(delta float64, deltaMode, page int) float32 {
 	case 2:
 		return float32(delta) * float32(page)
 	}
+
 	return float32(delta)
 }
 
@@ -175,6 +182,7 @@ func wheelDevicePixels(delta float64, deltaMode, page int, scale float32) float3
 	if deltaMode == 2 {
 		return px
 	}
+
 	return px * scale
 }
 
@@ -192,6 +200,7 @@ func canvasXY(clientX, clientY, left, top, rectW, rectH float64, bw, bh int) (in
 	if rectH > 0 {
 		sy = float64(bh) / rectH
 	}
+
 	return int(math.Round((clientX - left) * sx)), int(math.Round((clientY - top) * sy))
 }
 
@@ -241,5 +250,6 @@ func clipIn(s string) string {
 	if len(s) > hostutil.ClipMaxBytes {
 		s = s[:hostutil.ClipMaxBytes]
 	}
+
 	return hostutil.ClipSanitize(s)
 }

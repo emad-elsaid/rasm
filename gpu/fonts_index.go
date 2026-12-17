@@ -83,6 +83,7 @@ func fontDirs() []string {
 			add(home + "/.fonts")
 		}
 	}
+
 	return dirs
 }
 
@@ -93,6 +94,7 @@ func TextFontDir(i int) (dir string, ok bool) {
 	if i < 0 || i >= len(dirs) {
 		return "", false
 	}
+
 	return dirs[i], true
 }
 
@@ -124,6 +126,7 @@ func warmFontIndex() {
 	fontIndexMu.Lock()
 	if fontIndexVal != nil || fontIndexWait != nil {
 		fontIndexMu.Unlock()
+
 		return
 	}
 	wait := make(chan struct{})
@@ -142,6 +145,7 @@ func indexReady() *fontIndex {
 		if fontIndexVal != nil {
 			idx := fontIndexVal
 			fontIndexMu.Unlock()
+
 			return idx
 		}
 		if wait := fontIndexWait; wait != nil {
@@ -174,6 +178,7 @@ func fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
 func FontIndexReady() bool {
 	fontIndexMu.Lock()
 	defer fontIndexMu.Unlock()
+
 	return fontIndexVal != nil
 }
 
@@ -198,6 +203,7 @@ func buildFontIndex(dirs []string) *fontIndex {
 	for _, dir := range dirs {
 		fontIndexDir(idx, dir, 3)
 	}
+
 	return idx
 }
 
@@ -238,6 +244,7 @@ func fontFileName(name string) bool {
 		return false
 	}
 	ext := name[n-3:]
+
 	return sameName(ext, "ttf") || sameName(ext, "otf") || sameName(ext, "ttc")
 }
 
@@ -291,6 +298,7 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 	if len(offsets) == 0 {
 		return []uint32{0}
 	}
+
 	return offsets
 }
 
@@ -301,6 +309,7 @@ func fontDataOS2Style(data []byte, index int) int {
 	if index < 0 || index >= len(offsets) {
 		return 0
 	}
+
 	return fontOS2Style(r, int64(offsets[index]))
 }
 
@@ -312,6 +321,7 @@ func readAt(r io.ReaderAt, off int64, n int) []byte {
 	if _, err := r.ReadAt(buf, off); err != nil {
 		return nil
 	}
+
 	return buf
 }
 
@@ -367,8 +377,10 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 		if n >= 64 && be16(buf[62:])&1 != 0 {
 			style |= FontItalic
 		}
+
 		return style
 	}
+
 	return 0
 }
 
@@ -412,11 +424,12 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		length := int(be16(rec[8:]))
 		soff := int(be16(rec[10:]))
 		// "Yu Gothic Medium" (1) and "Yu Gothic" (16)
-		if (id != 1 && id != 16) || (plat != 0 && plat != 1 && plat != 3) ||
-			strings+soff+length > len(nm) {
+		familyName := id == 1 || id == 16
+		supported := plat == 0 || plat == 1 || plat == 3
+		if !familyName || !supported || strings+soff+length > len(nm) {
 			continue
 		}
-		family := nameUTF8(nm[strings+soff:strings+soff+length], plat != 1, 64)
+		family := nameUTF8(nm[strings+soff:strings+soff+length], plat != 1)
 		if family != "" {
 			add(family)
 		}
@@ -425,9 +438,9 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 
 // nameUTF8 is name_utf8: a name record's string as UTF-8, from UTF-16BE or
 // a single-byte Mac encoding (its ASCII part).
-func nameUTF8(s []byte, utf16be bool, cap int) string {
-	out := make([]byte, 0, cap)
-	for i := 0; i < len(s) && len(out)+4 < cap; {
+func nameUTF8(s []byte, utf16be bool) string {
+	out := make([]byte, 0, 64)
+	for i := 0; i < len(s) && len(out)+4 < 64; {
 		var c uint32
 		if utf16be {
 			if i+1 >= len(s) {
@@ -452,6 +465,7 @@ func nameUTF8(s []byte, utf16be bool, cap int) string {
 			out = append(out, 0xe0|byte(c>>12), 0x80|byte(c>>6&0x3f), 0x80|byte(c&0x3f))
 		}
 	}
+
 	return string(out)
 }
 
@@ -470,7 +484,7 @@ func sameName(a, b string) bool {
 		return false
 	}
 
-	for i := 0; i < len(a); i++ {
+	for i := range len(a) {
 		ca, cb := a[i], b[i]
 		if ca >= 'A' && ca <= 'Z' {
 			ca += 32
@@ -482,6 +496,7 @@ func sameName(a, b string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -513,5 +528,6 @@ func fontNamed(family string, style int) (path string, index, have int, ok bool)
 		return "", 0, 0, false
 	}
 	e := &idx.named[best]
+
 	return idx.paths[e.file], e.index, e.style, true
 }

@@ -37,6 +37,7 @@ func taIns(n *kit.Node, side int) int {
 	if t.grow {
 		base += kit.IRound(hpx(kit.RendererOf(n), t.pad[side]))
 	}
+
 	return base
 }
 
@@ -45,9 +46,33 @@ func hpx(rd *kit.Renderer, css float32) float32 {
 	return css * rd.Scale()
 }
 
-// taSplit is ta_split: the text as visual lines. With store, the line
-// starts and whether each continues the line before are kept.
-func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store bool) int {
+func taWrapEnd(rd *kit.Renderer, t *textareaData, start, b, wrapPx int) int {
+	if wrapPx <= 0 || b <= start || !(rd.TextWidth(t.text[start:b], false) > float32(wrapPx)) {
+		return b
+	}
+
+	i := start
+	afterSpace := -1
+
+	for i < b {
+		nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
+		if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
+			break
+		}
+		if i < t.len && t.text[i] == ' ' {
+			afterSpace = nx
+		}
+		i = nx
+	}
+	if i < b && afterSpace > start {
+		return afterSpace
+	}
+
+	return i
+}
+
+// taSplit counts visual lines and optionally records their starts and soft wraps.
+func taSplit(rd *kit.Renderer, t *textareaData, wrapPx int, store bool) int {
 	var lines []int
 	var soft []bool
 	count := 0
@@ -61,27 +86,7 @@ func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store b
 		start := a
 
 		for {
-			end := b
-			if wrapPx > 0 && b > start && rd.TextWidth(t.text[start:b], false) > float32(wrapPx) {
-				i := start
-				afterSpace := -1
-
-				for i < b {
-					nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
-					if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
-						break
-					}
-					if i < t.len && t.text[i] == ' ' {
-						afterSpace = nx
-					}
-					i = nx
-				}
-				if i < b && afterSpace > start {
-					end = afterSpace
-				} else {
-					end = i
-				}
-			}
+			end := taWrapEnd(rd, t, start, b, wrapPx)
 			if store {
 				lines = append(lines, start)
 				soft = append(soft, start != a)
@@ -101,12 +106,14 @@ func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store b
 		t.lines = lines
 		t.soft = soft
 	}
+
 	return count
 }
 
 // taWraps is ta_wraps.
 func taWraps(n *kit.Node) bool {
 	t := taData(n)
+
 	return t.grow || (n.Flags&kit.NFHTML != 0 && !t.nowrap)
 }
 
@@ -115,6 +122,7 @@ func taWrapPx(n *kit.Node, w int) int {
 	if taWraps(n) && w > 0 {
 		return max(1, w-taIns(n, 1)-taIns(n, 3))
 	}
+
 	return 0
 }
 
@@ -134,10 +142,10 @@ func taReindex(rd *kit.Renderer, n *kit.Node) {
 	wrap := taWrapPx(n, n.W)
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
-	t.nlines = taSplit(rd, n, t, wrap, true)
+	t.nlines = taSplit(rd, t, wrap, true)
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
-		t.nlines = taSplit(rd, n, t, max(1, wrap-taBarW(n)-taBarPad(n)), true)
+		t.nlines = taSplit(rd, t, max(1, wrap-taBarW(n)-taBarPad(n)), true)
 	}
 }
 
@@ -148,6 +156,7 @@ func taSync(rd *kit.Renderer, n *kit.Node) *textareaData {
 	if wrap != t.wrappedPx || (wrap > 0 && t.wrappedH != n.H) {
 		taReindex(rd, n)
 	}
+
 	return t
 }
 
@@ -157,8 +166,10 @@ func taLineEnd(t *textareaData, line int) int {
 		if t.soft[line+1] {
 			return t.lines[line+1]
 		}
+
 		return t.lines[line+1] - 1
 	}
+
 	return t.len
 }
 
@@ -178,6 +189,7 @@ func taLineOf(t *textareaData, off int) int {
 			hi = mid - 1
 		}
 	}
+
 	return lo
 }
 
@@ -190,12 +202,14 @@ func visibleLines(n *kit.Node) int {
 func textareaView(n *kit.Node, axis int) (first, visible, total int) {
 	if axis == 0 {
 		t := taSync(kit.RendererOf(n), n)
+
 		return t.scroll, visibleLines(n), t.nlines
 	}
+
 	return 0, 1, 1
 }
 
-// taSetView is ta_set_view.
+// SetView sets the first visible line on axis zero without clamping.
 func (w *Textarea) SetView(axis, first int) {
 	n := w.BaseWidget()
 	if axis == 0 {
@@ -219,6 +233,7 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 		prev = w
 		i = nx
 	}
+
 	return b
 }
 
@@ -226,6 +241,7 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	t := taSync(rd, n)
 	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineHeight(n)+t.scroll, 0, t.nlines-1)
+
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
 
@@ -237,11 +253,13 @@ func TextareaIndexAt(n *kit.Node, x, y int) int {
 // taCaretX is caret_x.
 func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 	line := taLineOf(t, off)
+
 	return rd.TextWidth(t.text[t.lines[line]:kit.ClampI(off, t.lines[line], t.len)], false)
 }
 
-// taMeasure is ta_measure.
+// Measure returns a width of twelve UI units and the padded row height in pixels.
 func (w *Textarea) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
+
 	return 12 * rd.Unit(), n.Rows*taLineH(n) + rd.Pad()
 }

@@ -4,5 +4,5 @@ package example
 
 // Alternate reports whether this example was started for its alternate variant.
 func Alternate() bool {
-	return alternate()
+	return alternateRequested()
 }

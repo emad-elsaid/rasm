@@ -192,23 +192,24 @@ type Stagger struct {
 	Ease      Ease
 }
 
-// Available is BK_anim_available.
+// Available reports false in builds without the animation engine.
 func Available() bool {
 	return false
 }
 
-// ParseEase is BK_ease_parse.
+// ParseEase reports that named curves are unavailable.
 func ParseEase(name string) (ease Ease, ok bool) {
 	ease = Ease{}
+
 	return ease, false
 }
 
-// Eval is BK_ease_eval.
+// Eval passes progress through unchanged.
 func (e *Ease) Eval(t float32) float32 {
 	return t
 }
 
-// EaseKindBezier is BK_ease_bezier.
+// EaseBezier returns linear easing when animations are disabled.
 func EaseBezier(x1, y1, x2, y2 float32) Ease {
 	return Ease{}
 }
@@ -216,12 +217,14 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 // EasePoints is BK_ease_points.
 func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	ease = Ease{}
+
 	return ease, false
 }
 
 // EasePath is BK_ease_path.
 func EasePath(path string) (ease Ease, ok bool) {
 	ease = Ease{}
+
 	return ease, false
 }
 
@@ -245,12 +248,12 @@ func SpringDuration(duration, bounce, velocity, mass float32) Spring {
 	return DefaultSpring()
 }
 
-// Eval returns position and velocity after t seconds.
+// Eval returns the target position with zero velocity.
 func (s *Spring) Eval(from, to float32, t float64) (pos, vel float32) {
 	return to, 0
 }
 
-// Settle is BK_spring_settle.
+// Settle returns zero because the spring reaches its target immediately.
 func (s *Spring) Settle(from, to float32) float64 {
 	return 0.0
 }
@@ -273,6 +276,7 @@ func PropName(prop int) string {
 // ParseValue is BK_anim_parse_value.
 func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 	unit = UnitNone
+
 	return value, unit, relative, false
 }
 
@@ -296,19 +300,21 @@ func MotionDefaults(nkeys int, custom bool) (duration float64, ease Ease) {
 	return 0, Ease{}
 }
 
-// Tween is BK_tween.
+// Tween runs cleanup immediately and returns nil.
 func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	if vars != nil && vars.Cleanup != nil {
 		vars.Cleanup()
 	}
+
 	return nil
 }
 
-// Timeline is BK_timeline.
+// Timeline runs cleanup immediately and returns nil.
 func Timeline(vars *MotionVars) *Motion {
 	if vars != nil && vars.Cleanup != nil {
 		vars.Cleanup()
 	}
+
 	return nil
 }
 
@@ -322,11 +328,12 @@ func (tl *Motion) Label(name, pos string) float64 {
 	return 0.0
 }
 
-// Call is BK_timeline_call.
+// Call runs cleanup without scheduling the callback.
 func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
 	if cleanup != nil {
 		cleanup()
 	}
+
 	return 0.0
 }
 
@@ -335,11 +342,12 @@ func (tl *Motion) LabelTime(name string) float64 {
 	return -1.0
 }
 
-// StaggerOffsets is BK_stagger.
+// StaggerOffsets returns zero delays for all targets.
 func StaggerOffsets(s *Stagger, count int) []float64 {
 	if count <= 0 {
 		return nil
 	}
+
 	return make([]float64, count)
 }
 

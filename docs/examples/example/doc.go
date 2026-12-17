@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package example: harness that runs and renders the documentation examples. Imports
-// kit, kit/host and ui.
+// Package example runs documentation examples and selects their variants.
 package example

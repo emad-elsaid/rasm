@@ -18,6 +18,7 @@ func qoiBuild(w, h, channels int, chunks []byte) []byte {
 	d = append(d, hdr[:]...)
 	d = append(d, byte(channels), 0)
 	d = append(d, chunks...)
+
 	return append(d, qoiEnd[:]...)
 }
 
@@ -53,9 +54,11 @@ func TestQOIDiffLumaIndexAndAlpha(t *testing.T) {
 		0x00 | byte(hash), // index: the previous pixel again
 	}
 	data := qoiBuild(2, 2, 4, chunks)
+
 	ib, err := Decode(data, 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
+
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0x80050A0F), px[0])
 	require.Equal(t, uint32(0x8005090F), px[1], "Wuffs' 16-bit premultiply")
@@ -107,9 +110,11 @@ func TestQOIRunDoesNotCache(t *testing.T) {
 		byte(h),  // INDEX: slot h is still the zeroed index entry
 	}
 	data := qoiBuild(3, 1, 4, chunks)
+
 	ib, err := Decode(data, 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
+
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0xFF000000), px[0])
 	require.Equal(t, uint32(0xFF000000), px[1])

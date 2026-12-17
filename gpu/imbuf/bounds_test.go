@@ -24,7 +24,7 @@ func TestBoxTapsAreNonNegativeAndTotalOne(t *testing.T) {
 		taps := newBoxTaps(c.src, c.dst)
 		wi := 0
 
-		for i := 0; i < c.dst; i++ {
+		for i := range c.dst {
 			total := uint64(0)
 
 			for _, w := range taps.w[wi : wi+taps.count[i]] {

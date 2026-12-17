@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
+	"github.com/emad-elsaid/bui-go/gpu"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
@@ -56,9 +57,24 @@ func picker(timeout time.Duration, dump string) {
 	demoutil.Check("popup is the color picker", picker != nil && picker.Type() == "picker")
 	win.RenderNow()
 
+	dropper := checkPicker(win, picker, sw)
+	if dump != "" {
+		demoutil.DumpPNG(win, dump)
+	}
+
+	checkDropper(win, ctx, sw, dropper)
+	if timeout > 0 {
+		win.RunFor(timeout)
+	} else {
+		win.Run()
+	}
+	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
+}
+
+func checkPicker(win kit.HostWindow, picker, sw *kit.Node) *kit.Node {
+	W, H := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()
-	regionBg := demoutil.ARGB(theme.RegionBg)
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
 	area := colorpicker.PickerPart(picker, "area")
@@ -68,6 +84,7 @@ func picker(timeout time.Duration, dump string) {
 	alpha := colorpicker.PickerPart(picker, "alpha")
 	hex := colorpicker.PickerPart(picker, "hex")
 	dropper := colorpicker.PickerPart(picker, "dropper")
+
 	demoutil.Check("all picker parts exist",
 		area != nil && strip != nil && sl0 != nil && sl1 != nil &&
 			alpha != nil && hex != nil && dropper != nil)
@@ -75,21 +92,33 @@ func picker(timeout time.Duration, dump string) {
 		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
 	demoutil.Check("alpha slider is included and visible",
 		alpha.Flags&kit.NFVisible != 0 && alpha.W > 0 && alpha.H > 0)
+
 	demoutil.Check("picker paints its menu back",
 		demoutil.CloseRGB(demoutil.Px(r, picker.X+picker.W/2, picker.Y+picker.H-4), menuBg, 4))
 	demoutil.Check("picker draws its contents",
 		demoutil.Ink(r, picker.X+2, picker.Y+2, picker.X+picker.W-2, picker.Y+picker.H-2, menuBg) > 2000)
 
+	center, rightPx, top, bot := checkWheel(r, area, strip)
+	al, ar := checkSliders(r, sl0, sl1, alpha)
+	checkHex(hex, sw)
+	fmt.Printf("  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
+		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hex.Text)
+	fmt.Printf("  wheel center=%08x right=%08x strip top=%08x bottom=%08x alpha=%08x/%08x\n",
+		center, rightPx, top, bot, al, ar)
+
+	return dropper
+}
+
+func checkWheel(r *gpu.Raster, area, strip *kit.Node) (uint32, uint32, uint32, uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1
 	cx, cy := area.X+area.W/2, area.Y+area.H/2
 	center := demoutil.Px(r, cx, cy)
 	v := int(0.9*255 + 0.5)
-	cr := int(center >> 16 & 0xff)
-	cg := int(center >> 8 & 0xff)
-	cb := int(center & 0xff)
+	cr, cg, cb := demoutil.RGB(center)
 	demoutil.Check("wheel center is gray at the swatch value",
 		kit.AbsInt(cr-cg) <= 3 && kit.AbsInt(cg-cb) <= 3 && kit.AbsInt(cr-v) <= 5)
+
 	rightPx := demoutil.Px(r, cx+rad-8, cy)
 	demoutil.Check("wheel right side is the blue-violet hue",
 		rightPx>>16&0xff < rightPx&0xff && rightPx>>8&0xff < 80)
@@ -101,8 +130,10 @@ func picker(timeout time.Duration, dump string) {
 		top>>16&0xff > 200 && top&0xff < 40)
 	demoutil.Check("value strip bottom is black", demoutil.CloseRGB(bot, 0, 8))
 
-	// sliders: S = 0.89 fills its middle, H = 0.05 does not, and alpha 0.65
-	// fills past the middle but not past three quarters
+	return center, rightPx, top, bot
+}
+
+func checkSliders(r *gpu.Raster, sl0, sl1, alpha *kit.Node) (uint32, uint32) {
 	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
 	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)
@@ -111,7 +142,10 @@ func picker(timeout time.Duration, dump string) {
 	ar := demoutil.Px(r, alpha.X+alpha.W*3/4, ay)
 	demoutil.Check("alpha slider is filled up to its value", al != ar)
 
-	// the hex field shows the swatch color
+	return al, ar
+}
+
+func checkHex(hex, sw *kit.Node) {
 	hexText := hex.Text
 	hc, ok := kit.ParseHex(hexText, 1)
 	swc := sw.ColorValue()
@@ -120,25 +154,26 @@ func picker(timeout time.Duration, dump string) {
 			kit.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
 			kit.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
 			kit.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
-	fmt.Printf("  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
-		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hexText)
-	fmt.Printf("  wheel center=%08x right=%08x strip top=%08x bottom=%08x alpha=%08x/%08x\n",
-		center, rightPx, top, bot, al, ar)
+}
 
-	if dump != "" {
-		demoutil.DumpPNG(win, dump)
-	}
+func checkDropper(win kit.HostWindow, ctx *kit.Context, sw, dropper *kit.Node) {
+	W, _ := win.GetSize()
+	r := win.Raster()
+	theme := kit.ActiveTheme()
+	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	// the dropper samples the last frame, as the C does
 	sx, sy := W-8, 8
 	sample := demoutil.Px(r, sx, sy)
 	demoutil.Check("dropper sample point is the region background",
 		demoutil.CloseRGB(sample, regionBg, 6))
+
 	ctx.Press(dropper.X+dropper.W/2, dropper.Y+dropper.H/2, 0)
 	ctx.Release(dropper.X+dropper.W/2, dropper.Y+dropper.H/2, 0)
 	demoutil.Check("dropper starts a modal", ctx.Modal != nil && ctx.Modal.Type() == "eyedropper")
 	ctx.Press(sx, sy, 0)
 	demoutil.Check("dropper modal ends after the pick", ctx.Modal == nil)
+
 	picked := sw.ColorValue()
 	sr := float32(int(sample>>16&0xff)) / 255
 	sg := float32(int(sample>>8&0xff)) / 255
@@ -149,13 +184,6 @@ func picker(timeout time.Duration, dump string) {
 		absF(picked[0], sr) <= 1.5/255 && absF(picked[1], sg) <= 1.5/255 &&
 			absF(picked[2], sb) <= 1.5/255)
 	demoutil.Check("dropper keeps the picker alpha", absF(picked[3], 0.65) <= 1e-6)
-
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
-	}
-	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
 func absF(a, b float32) float32 {
@@ -163,5 +191,6 @@ func absF(a, b float32) float32 {
 	if d < 0 {
 		return -d
 	}
+
 	return d
 }

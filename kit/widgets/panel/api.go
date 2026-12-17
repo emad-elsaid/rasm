@@ -8,6 +8,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 func NewTabs() *Tabs {
 	w := &Tabs{}
 	kit.InitBase(w)
+
 	return w
 }
 
@@ -15,6 +16,7 @@ func NewTabs() *Tabs {
 func NewSidetabs() *Sidetabs {
 	w := &Sidetabs{}
 	kit.InitBase(w)
+
 	return w
 }
 
@@ -27,5 +29,6 @@ func NewPanel() *Panel {
 	n.Body = body
 	n.Add(body)
 	n.Value = 1 // open
+
 	return w
 }

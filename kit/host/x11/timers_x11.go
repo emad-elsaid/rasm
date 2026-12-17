@@ -23,7 +23,7 @@ type windowTimer struct {
 	fn   func() // host timer callback (Host.After)
 }
 
-// Host.After schedules f on the loop; Stop cancels it.
+// After schedules f on the loop; Stop cancels it.
 func (w *Window) After(ms int, f func()) kit.Timer {
 	if f == nil {
 		return nil
@@ -31,6 +31,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	w.mu.Lock()
 	if len(w.timers) >= maxTimers {
 		w.mu.Unlock()
+
 		return nil
 	}
 	key := w.nextHostTimer
@@ -38,6 +39,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
 	w.mu.Unlock()
 	w.wakeLoop()
+
 	return timerHandle{w: w, key: key}
 }
 
@@ -51,13 +53,19 @@ func (w *Window) Timer(ms int) int {
 	w.mu.Lock()
 	if len(w.timers) >= maxTimers {
 		w.mu.Unlock()
+
 		return -1
 	}
 	id := w.nextTimer
 	w.nextTimer++
-	w.timers[int64(id)] = &windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), user: true}
+	w.timers[int64(id)] = &windowTimer{
+		id:   id,
+		due:  time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond),
+		user: true,
+	}
 	w.mu.Unlock()
 	w.wakeLoop()
+
 	return id
 }
 
@@ -89,6 +97,7 @@ func (w *Window) waitDuration() time.Duration {
 			wait = d
 		}
 	}
+
 	return wait
 }
 
@@ -98,6 +107,7 @@ func (w *Window) runDueTimers() {
 	w.mu.Lock()
 	if w.xid == 0 { // run_timers only visits open windows
 		w.mu.Unlock()
+
 		return
 	}
 

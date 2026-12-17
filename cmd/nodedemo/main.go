@@ -23,6 +23,7 @@ func colorBytes(c [4]float32) [4]uint8 {
 		o[i] = uint8(c[i]*255 + 0.5)
 	}
 	o[3] = 255
+
 	return o
 }
 
@@ -38,6 +39,7 @@ func hexColor(s string) [4]float32 {
 		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
 		c[i] = float32(v) / 255
 	}
+
 	return c
 }
 
@@ -48,11 +50,12 @@ func graphNode(title string, color string, x, y float32, items []string) *kit.No
 	n.Items.V = append([]string(nil), items...)
 	nodeedit.GraphNodeSetPos(n, float64(x), float64(y))
 	nodeedit.GraphNodeSetWidth(n, 150)
+
 	return n
 }
 
 // edgeHas scans a node's straight left edge for a color.
-func edgeHas(r *gpu.Raster, x, y, w, h float32, test func(uint32) bool) bool {
+func edgeHas(r *gpu.Raster, x, y, h float32, test func(uint32) bool) bool {
 	x0, y0, y1 := int(x), int(y)+10, int(y+h)-10
 	for yy := y0; yy < y1; yy++ {
 		for xx := x0 - 3; xx <= x0+3; xx++ {
@@ -61,6 +64,7 @@ func edgeHas(r *gpu.Raster, x, y, w, h float32, test func(uint32) bool) bool {
 			}
 		}
 	}
+
 	return false
 }
 
@@ -74,6 +78,55 @@ func main() {
 	ctx := kit.NewContext(editor)
 	kit.SetAnimations(false)
 
+	value, math, rgb := buildGraph(editor)
+
+	if !host.Supported() {
+		log.Fatal("no X11 display (set DISPLAY)")
+	}
+	win, err := host.NewWindow("BUI Go node editor", ctx, winW, winH)
+	if err != nil {
+		log.Fatal("cannot open an X11 window")
+	}
+	defer win.Free()
+	win.SetCallbacks(kit.WindowCallbacks{
+		OnClose: func(any, kit.HostWindow) bool { return true },
+	})
+	win.Show()
+	win.RenderNow()
+
+	W, H := win.GetSize()
+	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
+		win.Handle(), W, H, kit.Scale(), kit.Unit())
+
+	r := win.Raster()
+	checkGraph(editor)
+	checkNodes(editor, value, math, rgb, r)
+	checkLink(editor, value, math, r)
+	checkCanvas(editor, value, r, W, H)
+
+	if *dump != "" {
+		demoutil.DumpPNG(win, *dump)
+	}
+
+	// a wheel zoom over the canvas exercises the live input path.
+	before := nodeedit.NodeEditorZoom(editor)
+	ctx.Wheel(W/2, H/2, 1, 0)
+	win.RenderNow()
+	after := nodeedit.NodeEditorZoom(editor)
+	demoutil.Check("wheel zooms the live canvas", after > before)
+	nodeedit.NodeEditorSetZoom(editor, before) // back to the captured view
+	win.RenderNow()
+
+	if *timeout > 0 {
+		win.RunFor(*timeout)
+	} else {
+		win.Run()
+	}
+	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
+		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), nodeedit.NodeEditorZoom(editor))
+}
+
+func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
 	value := graphNode("Value", "#83314a", 10, 30, []string{
 		"o|Value|float",
 	})
@@ -111,26 +164,10 @@ func main() {
 	nodeedit.NodeEditorSetZoom(editor, 1.08)
 	nodeedit.NodeEditorSetPan(editor, 30, 20)
 
-	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
-	}
-	win, err := host.NewWindow("BUI Go node editor", ctx, winW, winH)
-	if err != nil {
-		log.Fatal("cannot open an X11 window")
-	}
-	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
-	})
-	win.Show()
-	win.RenderNow()
+	return value, math, rgb
+}
 
-	W, H := win.GetSize()
-	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, kit.Scale(), kit.Unit())
-
-	theme := kit.ActiveTheme()
-	r := win.Raster()
+func checkGraph(editor *kit.Node) {
 	zoom := nodeedit.NodeEditorZoom(editor)
 	panx, pany := nodeedit.NodeEditorPan(editor)
 	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1080) <= 2 &&
@@ -148,11 +185,14 @@ func main() {
 		}
 	}
 	demoutil.Check("one selected and one active", selected == 2 && active == 1)
+}
 
+func checkNodes(editor, value, math, rgb *kit.Node, r *gpu.Raster) {
+	theme := kit.ActiveTheme()
 	// every node header carries its class color.
 	headers := true
 
-	for _, n := range []*kit.Node{value, math, rgb, shader} {
+	for _, n := range editor.Kids {
 		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
@@ -169,23 +209,25 @@ func main() {
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
-	rx, ry, rw, rh := nodeedit.GraphNodeScreenRect(editor, rgb)
-	orange := edgeHas(r, rx, ry, rw, rh, func(p uint32) bool {
+	rx, ry, _, rh := nodeedit.GraphNodeScreenRect(editor, rgb)
+	orange := edgeHas(r, rx, ry, rh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+
 		return rr > 180 && gg > 45 && gg < 120 && bb < 55
 	})
 	demoutil.Check("selected node has the select outline", orange)
 
 	// active node: the white active outline.
-	mx, my, mw, mh := nodeedit.GraphNodeScreenRect(editor, math)
-	white := edgeHas(r, mx, my, mw, mh, func(p uint32) bool {
+	mx, my, _, mh := nodeedit.GraphNodeScreenRect(editor, math)
+	white := edgeHas(r, mx, my, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+
 		return rr > 160 && gg > 160 && bb > 160 && kit.AbsInt(rr-gg) <= 6 && kit.AbsInt(rr-bb) <= 6
 	})
 	demoutil.Check("active node has the active outline", white)
+}
 
-	// the Value -> Math link, sampled at its midpoint. Math is selected,
-	// so the link is brightened (edge_select).
+func checkLink(editor, value, math *kit.Node, r *gpu.Raster) {
 	lx0, ly0, ok := nodeedit.GraphNodeSocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
 	lx1, ly1, ok := nodeedit.GraphNodeSocketPos(editor, math, true, 0)
@@ -205,12 +247,15 @@ func main() {
 	}
 	demoutil.Check("link draws its brightened float color", linkOK)
 	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, demoutil.Px(r, linkX, linkY))
+}
 
+func checkCanvas(editor, value *kit.Node, r *gpu.Raster, width, height int) {
+	theme := kit.ActiveTheme()
 	// the grid background away from every node.
 	bgOK := 0
 
-	for y := H - 8; y < H-2; y++ {
-		for x := W - 8; x < W-2; x++ {
+	for y := height - 8; y < height-2; y++ {
+		for x := width - 8; x < width-2; x++ {
 			if demoutil.Near(demoutil.Px(r, x, y), theme.NodeBack, 30) {
 				bgOK++
 			}
@@ -218,37 +263,19 @@ func main() {
 	}
 	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
+	vx, vy, vw, _ := nodeedit.GraphNodeScreenRect(editor, value)
 	// the node titles draw ink over their headers.
 	ink := 0
 
 	for y := int(vy) + 2; y < int(vy+20); y++ {
 		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
-			if !demoutil.Near(demoutil.Px(r, x, y), [4]uint8{byte(value.Color[0] * 255),
-				byte(value.Color[1] * 255), byte(value.Color[2] * 255)}, 6) {
+			if !demoutil.Near(demoutil.Px(r, x, y), [4]uint8{
+				byte(value.Color[0] * 255),
+				byte(value.Color[1] * 255), byte(value.Color[2] * 255),
+			}, 6) {
 				ink++
 			}
 		}
 	}
 	demoutil.Check("node title draws in the header", ink > 20)
-
-	if *dump != "" {
-		demoutil.DumpPNG(win, *dump)
-	}
-
-	// a wheel zoom over the canvas exercises the live input path.
-	before := nodeedit.NodeEditorZoom(editor)
-	ctx.Wheel(W/2, H/2, 1, 0)
-	win.RenderNow()
-	after := nodeedit.NodeEditorZoom(editor)
-	demoutil.Check("wheel zooms the live canvas", after > before)
-	nodeedit.NodeEditorSetZoom(editor, zoom) // back to the captured view
-	win.RenderNow()
-
-	if *timeout > 0 {
-		win.RunFor(*timeout)
-	} else {
-		win.Run()
-	}
-	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), nodeedit.NodeEditorZoom(editor))
 }

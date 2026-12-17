@@ -17,6 +17,7 @@ func menuRig(t *testing.T) (*Context, *Node) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 
@@ -50,16 +51,17 @@ func TestTooltipWrapAndRect(t *testing.T) {
 
 	ctx.TipNode = node
 	ctx.TipX, ctx.TipY = node.X+5, node.Y+5
-	var w float32
-	h := testRD.tooltipText(ctx, nil, &w)
+	w, h := testRD.tooltipText(ctx, nil)
 	require.Greater(t, h, testRD.LineHeight())
-	wrap := max(testRD.LineHeight(), min(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX))
+	wrap := max(
+		testRD.LineHeight(),
+		min(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX),
+	)
 	require.LessOrEqual(t, w, wrap+1)
 
 	// a short tooltip fits the window's clamps exactly
 	node.Desc = "Short tip"
-	var r Rect
-	TooltipRect(ctx, &r)
+	r := TooltipRect(ctx)
 	require.Greater(t, r.W(), 0)
 	require.Greater(t, r.H(), 0)
 	mx, my := int(5*settingsNow().scale), int(7*settingsNow().scale)
@@ -70,8 +72,27 @@ func TestTooltipWrapAndRect(t *testing.T) {
 
 	// a newline adds the 0.3 line spacer after the first paragraph
 	node.Desc = "one\ntwo"
-	require.InDelta(t, float64(2*testRD.LineHeight()+testRD.LineHeight()*tipSpacer),
-		float64(testRD.tooltipText(ctx, nil, nil)), 0.01)
+	_, h = testRD.tooltipText(ctx, nil)
+	require.InDelta(t, 2*testRD.LineHeight()+testRD.LineHeight()*tipSpacer, h, 0.01)
+}
+
+func TestTooltipAvoidsPointerNearBottom(t *testing.T) {
+	ctx, root := menuRig(t)
+	require.Empty(t, TooltipRect(ctx))
+
+	ctx.TipNode = root
+	root.Desc = "Short tip"
+	root.H = ctx.WinH
+	ctx.TipX = ctx.WinW / 2
+	r := TooltipRect(ctx)
+	require.Equal(t, ctx.WinH-7, r.Ymax)
+
+	ctx.TipY = r.Ymax
+	require.Equal(t, r, TooltipRect(ctx))
+
+	ctx.TipY--
+	r.Translate(0, -int(3*CtxRenderer(ctx).LineHeight()))
+	require.Equal(t, r, TooltipRect(ctx))
 }
 
 func TestTooltipTimerAndDraw(t *testing.T) {

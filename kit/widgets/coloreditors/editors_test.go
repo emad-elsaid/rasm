@@ -15,6 +15,7 @@ import (
 
 func lum(r *gpu.Raster, x, y int) int {
 	p := pixel(r, x, y)
+
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
 }
 
@@ -26,40 +27,44 @@ func TestRampDefaultsAndEvaluate(t *testing.T) {
 	require.Equal(t, 2, RampCount(ramp))
 	require.Equal(t, 0, RampActive(ramp))
 
-	var pos float32
-	var c [4]float32
-	RampGet(ramp, 0, &pos, &c)
+	pos, c, ok := RampGet(ramp, 0)
+	require.True(t, ok)
 	require.InDelta(t, 0, pos, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, c)
-	RampGet(ramp, 1, &pos, &c)
+	pos, c, ok = RampGet(ramp, 1)
+	require.True(t, ok)
 	require.InDelta(t, 1, pos, 0)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, c)
 
-	var out [4]float32
-	RampEvaluate(ramp, 0, &out)
+	_, _, ok = RampGet(ramp, -1)
+	require.False(t, ok)
+	_, _, ok = RampGet(ramp, RampCount(ramp))
+	require.False(t, ok)
+
+	out := RampEvaluate(ramp, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	RampEvaluate(ramp, 0.5, &out)
+	out = RampEvaluate(ramp, 0.5)
 	require.InDelta(t, 0.5, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
-	RampEvaluate(ramp, 1, &out)
+	out = RampEvaluate(ramp, 1)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 	// before the first and after the last stop: clamped
-	RampEvaluate(ramp, -2, &out)
+	out = RampEvaluate(ramp, -2)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	RampEvaluate(ramp, 3, &out)
+	out = RampEvaluate(ramp, 3)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 
 	// ease (smoothstep): x=0.25 -> 0.15625
 	require.True(t, kit.SetPropNum(ramp, "interpolation", interpEase))
-	RampEvaluate(ramp, 0.25, &out)
+	out = RampEvaluate(ramp, 0.25)
 	require.InDelta(t, 0.15625, out[0], 1e-6)
 	// constant: the left stop until the right one is reached
 	require.True(t, kit.SetPropNum(ramp, "interpolation", interpConstant))
-	RampEvaluate(ramp, 0.99, &out)
+	out = RampEvaluate(ramp, 0.99)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	RampEvaluate(ramp, 1, &out)
+	out = RampEvaluate(ramp, 1)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	RampEvaluate(ramp, 1.01, &out)
+	out = RampEvaluate(ramp, 1.01)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 	require.Equal(t, interpConstant, int(kit.GetPropNum(ramp, "interpolation")))
 }
@@ -75,39 +80,40 @@ func TestRampStopsAndProperties(t *testing.T) {
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 0, RampActive(ramp))
 	// stored order is untouched; evaluation sorts
-	var p float32
-	var c [4]float32
-	RampGet(ramp, 0, &p, &c)
+	p, c, _ := RampGet(ramp, 0)
 	require.InDelta(t, 0.8, p, 1e-6)
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
 
-	var out [4]float32
-	RampEvaluate(ramp, 0.2, &out) // black -> white at 0.4, halfway
+	out := RampEvaluate(ramp, 0.2) // black -> white at 0.4, halfway
 	require.InDelta(t, 0.5, out[0], 1e-6)
-	RampEvaluate(ramp, 0.6, &out) // white -> red at 0.8, halfway
+	out = RampEvaluate(ramp, 0.6) // white -> red at 0.8, halfway
 	require.InDelta(t, 1, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	// the active stop's color, clamped nowhere by the API
 	RampSetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
-	RampGet(ramp, 0, &p, &c)
+	_, c, _ = RampGet(ramp, 0)
 	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
 
 	// active, active_pos and add
 	require.True(t, kit.SetPropNum(ramp, "active", 2))
 	require.Equal(t, 2, RampActive(ramp))
 	require.True(t, kit.SetPropNum(ramp, "active_pos", 0.25))
-	RampGet(ramp, 2, &p, &c)
+	p, _, _ = RampGet(ramp, 2)
 	require.InDelta(t, 0.25, p, 1e-6)
 	require.True(t, kit.SetPropNum(ramp, "active_pos", 2))
-	RampGet(ramp, 2, &p, &c)
+	p, _, _ = RampGet(ramp, 2)
 	require.InDelta(t, 1, p, 1e-6)
 	require.True(t, kit.SetPropNum(ramp, "add", 0.5))
 	require.Equal(t, 4, RampCount(ramp))
 	require.Equal(t, 3, RampActive(ramp))
 	require.Equal(t, 4.0, kit.GetPropNum(ramp, "count"))
 
-	// remove the active stop
+	checkRampRemoval(t, ramp)
+}
+
+func checkRampRemoval(t *testing.T, ramp *kit.Node) {
+	t.Helper()
 	require.True(t, kit.SetPropNum(ramp, "remove", 0))
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 1, RampActive(ramp)) // first after sorting (pos 0)
@@ -136,15 +142,13 @@ func TestRampInteraction(t *testing.T) {
 	require.Equal(t, 1, ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: 110, Mods: kit.Ctrl}))
 	require.Equal(t, 3, RampCount(ramp))
 	require.Equal(t, 2, RampActive(ramp))
-	var p float32
-	var c [4]float32
-	RampGet(ramp, 2, &p, &c)
+	p, c, _ := RampGet(ramp, 2)
 	require.InDelta(t, 0.5, p, 1e-6)
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
 	// the pointer drags it; kit.Ctrl snaps to tenths
 	require.Equal(t, 1, ramp.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: 160, Mods: kit.Ctrl}))
-	RampGet(ramp, 2, &p, &c)
+	p, _, _ = RampGet(ramp, 2)
 	require.InDelta(t, 0.8, p, 1e-6)
 	require.Equal(t, 1, ramp.Widget.(kit.Releaser).Release(&kit.InputEvent{}))
 	require.Equal(t, -1, rampOf(ramp).drag)
@@ -172,11 +176,17 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	for ch := range 4 {
 		require.Equal(t, 2, CurveCount(curve, ch))
 	}
-	var xy [2]float32
-	CurveGet(curve, 0, 0, &xy)
+	xy, ok := CurveGet(curve, -1, 0)
+	require.True(t, ok)
 	require.Equal(t, [2]float32{0, 0}, xy)
-	CurveGet(curve, 0, 1, &xy)
+	xy, ok = CurveGet(curve, 4, 1)
+	require.True(t, ok)
 	require.Equal(t, [2]float32{1, 1}, xy)
+
+	_, ok = CurveGet(curve, 0, -1)
+	require.False(t, ok)
+	_, ok = CurveGet(curve, 0, 2)
+	require.False(t, ok)
 
 	// identity, with clamped ends
 	require.InDelta(t, 0.5, CurveEvaluate(curve, 0, 0.5), 1e-6)
@@ -201,14 +211,18 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 		require.InDelta(t, 0.5, CurveEvaluate(curve, 0, x), 1e-6)
 	}
 
-	// channels: set/get, channel selection, evaluation clamps the index
+	checkCurveChannels(t, curve)
+}
+
+func checkCurveChannels(t *testing.T, curve *kit.Node) {
+	t.Helper()
 	require.True(t, kit.SetPropNum(curve, "channels", 3))
 	require.True(t, kit.SetPropNum(curve, "channel", 2))
 	require.Equal(t, 2.0, kit.GetPropNum(curve, "channel"))
 	CurveSet(curve, 2, [][2]float32{{0, 1}, {1, 0}}, 2)
 	require.Equal(t, 2, CurveCount(curve, 2))
 	require.InDelta(t, 0, CurveEvaluate(curve, 2, 1), 1e-6)
-	CurveGet(curve, 2, 0, &xy)
+	xy, _ := CurveGet(curve, 2, 0)
 	require.Equal(t, [2]float32{0, 1}, xy)
 	// out-of-range channels clamp to 3
 	require.Equal(t, CurveCount(curve, 3), CurveCount(curve, 7))
@@ -228,8 +242,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 
 	// dragging moves it; kit.Ctrl snaps to the 1/8 grid
 	require.Equal(t, 1, curve.Widget.(kit.Dragger).Drag(&kit.InputEvent{X: 70, Y: 170, Mods: kit.Ctrl}))
-	var xy [2]float32
-	CurveGet(curve, 0, 2, &xy)
+	xy, _ := CurveGet(curve, 0, 2)
 	require.InDelta(t, 0.25, xy[0], 1e-6)
 	require.InDelta(t, 0.25, xy[1], 1e-6)
 	require.Equal(t, 1, curve.Widget.(kit.Releaser).Release(&kit.InputEvent{}))
@@ -249,7 +262,7 @@ func TestCurveInteractionAndHitTests(t *testing.T) {
 	// kit.Ctrl+click off the curve adds at the pointer
 	require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 170, Y: 40, Mods: kit.Ctrl}))
 	require.Equal(t, 3, CurveCount(curve, 0))
-	CurveGet(curve, 0, 2, &xy)
+	xy, _ = CurveGet(curve, 0, 2)
 	require.InDelta(t, 0.75, xy[0], 1e-6)
 	require.InDelta(t, 0.9, xy[1], 1e-6)
 }
@@ -455,6 +468,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -472,9 +486,9 @@ func TestCurveAddPointKeepsCurveShape(t *testing.T) {
 		y := 20 + int((1-want)*200+0.5)
 		require.Equal(t, 1, curve.Widget.(kit.Presser).Press(&kit.InputEvent{X: 20 + int(fx*200), Y: y}))
 		require.Equal(t, len(pts)+1, CurveCount(curve, 0))
-		var xy [2]float32
-		CurveGet(curve, 0, len(pts), &xy)
+		xy, _ := CurveGet(curve, 0, len(pts))
 		require.InDelta(t, fx, xy[0], 1e-6)
+
 		return xy[1], want
 	}
 	t.Run("identity", func(t *testing.T) {

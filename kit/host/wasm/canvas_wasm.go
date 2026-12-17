@@ -50,19 +50,21 @@ func (w *Window) measure(width, height int) {
 	canvas.Set("height", bh)
 	w.dropImage()
 	if w.raster != nil {
-		w.request()
+		w.scheduleRender()
 	}
 }
 
 // layoutSize is the canvas's laid out CSS size; 0 when it has none.
 func (w *Window) layoutSize() (float64, float64) {
 	rect := w.canvas.Call("getBoundingClientRect")
+
 	return rect.Get("width").Float(), rect.Get("height").Float()
 }
 
 // point is a client event position in canvas device pixels.
 func (w *Window) point(e js.Value) (int, int) {
 	rect := w.canvas.Call("getBoundingClientRect")
+
 	return canvasXY(e.Get("clientX").Float(), e.Get("clientY").Float(),
 		rect.Get("left").Float(), rect.Get("top").Float(),
 		rect.Get("width").Float(), rect.Get("height").Float(),
@@ -112,6 +114,7 @@ func (w *Window) ensureImage(rw, rh int) (js.Value, bool) {
 	}
 	w.img = w.g2d.Call("createImageData", rw, rh)
 	w.imgW, w.imgH = rw, rh
+
 	return w.img.Get("data"), true
 }
 
@@ -133,7 +136,7 @@ func (w *Window) upload(data js.Value, x, y, rw, rh int, pix []uint32, stride in
 	js.CopyBytesToJS(view, buf)
 
 	rowBytes := rw * 4
-	for row, off := range imageRowOffsets(x, y, rw, rh, w.imgW) {
+	for row, off := range imageRowOffsets(x, y, rh, w.imgW) {
 		rowView := view.Call("subarray", row*rowBytes, (row+1)*rowBytes)
 		data.Call("set", rowView, off)
 	}
@@ -146,6 +149,7 @@ func (w *Window) scratchJS(n int) js.Value {
 	if w.u8.IsUndefined() || w.u8.Length() < n {
 		w.u8 = js.Global().Get("Uint8Array").New(n)
 	}
+
 	return w.u8.Call("subarray", 0, n)
 }
 
@@ -170,10 +174,12 @@ func (w *Window) setClip(text string) {
 				if len(args) > 0 && args[0].Type() == js.TypeObject {
 					w.execCopy(text) // a refused write still leaves the text here
 				}
+
 				return nil
 			})
 			p.Call("then", settle, settle)
 		}
+
 		return
 	}
 	w.execCopy(text)
@@ -192,6 +198,7 @@ func (w *Window) execCopy(text string) {
 	style := ta.Get("style")
 	style.Set("position", "fixed")
 	style.Set("left", "-10000px")
+
 	body.Call("appendChild", ta)
 	ta.Call("select")
 	doc.Call("execCommand", "copy")

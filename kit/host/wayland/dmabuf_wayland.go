@@ -84,6 +84,7 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 		if opcode == 1 { // failed
 			p.h.setErr(errors.New("wayland: linux-dmabuf buffer creation failed"))
 		}
+
 		return
 	}
 	done := p.done
@@ -105,6 +106,7 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 	case 1: // failed
 	default:
 		p.done = done
+
 		return
 	}
 	if ctx := p.Context(); ctx != nil {
@@ -133,6 +135,7 @@ func addDmabufFormat(list []dmabufFormat, fourcc uint32, mods ...uint64) []dmabu
 			list[i].Modifiers = append(list[i].Modifiers, m)
 		}
 	}
+
 	return list
 }
 
@@ -145,6 +148,7 @@ func renderableDmabuf(in []dmabufFormat) []dmabufFormat {
 			out = append(out, dmabufFormat{f.Fourcc, append([]uint64(nil), f.Modifiers...)})
 		}
 	}
+
 	return out
 }
 
@@ -163,6 +167,7 @@ func (h *hostState) setupDmabuf(bind func(wl.Proxy, string, uint32), version uin
 		if err := writeIDs(d, 2, fb.ID()); err != nil { // get_default_feedback
 			debugLog("dmabuf feedback: %v", err)
 			h.display.Context().Unregister(fb)
+
 			return
 		}
 		d.feedback = fb
@@ -182,6 +187,7 @@ func (h *hostState) dmabufFormats() []dmabufFormat {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	return renderableDmabuf(d.formats)
 }
 
@@ -190,6 +196,7 @@ func (h *hostState) dmabufMainDevice() (uint64, bool) {
 	if h.dmabuf == nil || h.dmabuf.feedback == nil {
 		return 0, false
 	}
+
 	return h.dmabuf.feedback.mainDevice()
 }
 
@@ -239,13 +246,21 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 	buf := wl.NewBuffer(ctx)
 	if err := ctx.WriteMsg(encodeDmabufCreateImmed(p.ID(), buf.ID(), w, hgt, fourcc, 0), nil); err != nil {
 		ctx.Unregister(buf)
+
 		return nil, err
 	}
+
 	return buf, nil
 }
 
 // dmabufCreateAsync is the non-fatal create: done gets the wl_buffer on created, or false on failed. The fds stay the caller's.
-func (h *hostState) dmabufCreateAsync(w, hgt int, fourcc uint32, modifier uint64, planes []dmabufPlane, done func(*wl.Buffer, bool)) error {
+func (h *hostState) dmabufCreateAsync(
+	w, hgt int,
+	fourcc uint32,
+	modifier uint64,
+	planes []dmabufPlane,
+	done func(*wl.Buffer, bool),
+) error {
 	d := h.dmabuf
 	switch {
 	case d == nil:
@@ -264,10 +279,12 @@ func (h *hostState) dmabufCreateAsync(w, hgt int, fourcc uint32, modifier uint64
 	fail := func(err error) error {
 		_ = writeIDs(p, 0)
 		ctx.Unregister(p)
+
 		return err
 	}
 	if err := ctx.WriteMsg(encodeDmabufCreateParams(d.ID(), p.ID()), nil); err != nil {
 		ctx.Unregister(p)
+
 		return err
 	}
 
@@ -279,6 +296,7 @@ func (h *hostState) dmabufCreateAsync(w, hgt int, fourcc uint32, modifier uint64
 	if err := ctx.WriteMsg(encodeDmabufCreate(p.ID(), w, hgt, fourcc, 0), nil); err != nil {
 		return fail(err)
 	}
+
 	return nil
 }
 

@@ -80,24 +80,7 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 			match = "main"
 		}
 	}
-	sawARGB := false
-	var mods []uint64
-
-	for _, t := range o.Tranches {
-		onVk := !known || t.Device == 0 || slices.Contains(vkDevs, t.Device)
-		for _, f := range t.Formats {
-			if f.Fourcc != drmFormatARGB8888 {
-				continue
-			}
-			sawARGB = true
-
-			for _, m := range f.Modifiers {
-				if onVk && m != drmModInvalid && slices.Contains(vkMods, m) && !slices.Contains(mods, m) {
-					mods = append(mods, m)
-				}
-			}
-		}
-	}
+	mods, sawARGB := o.commonModifiers(vkMods, vkDevs)
 
 	switch {
 	case !sawARGB:
@@ -116,7 +99,31 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 		}
 		mods = []uint64{drmModLinear}
 	}
+
 	return mods, match, nil
+}
+
+func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
+	sawARGB := false
+	var mods []uint64
+
+	for _, t := range o.Tranches {
+		onVk := len(vkDevs) == 0 || t.Device == 0 || slices.Contains(vkDevs, t.Device)
+		for _, f := range t.Formats {
+			if f.Fourcc != drmFormatARGB8888 {
+				continue
+			}
+			sawARGB = true
+
+			for _, m := range f.Modifiers {
+				if onVk && m != drmModInvalid && slices.Contains(vkMods, m) && !slices.Contains(mods, m) {
+					mods = append(mods, m)
+				}
+			}
+		}
+	}
+
+	return mods, sawARGB
 }
 
 // dmabufSet is one window's exported images and their wl_buffers.
@@ -141,6 +148,7 @@ func (s *dmabufSet) acquire() int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -151,6 +159,7 @@ func (h *hostState) dmabufOffer() dmabufOffer {
 			return dmabufOffer{Main: main, HasMain: true, Tranches: d.feedback.trancheList()}
 		}
 	}
+
 	return dmabufOffer{Tranches: []dmabufTranche{{Formats: h.dmabufFormats()}}}
 }
 
@@ -164,13 +173,16 @@ func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
 	switch {
 	case os.Getenv(dmabufEnv) == "0":
 		h.dmaOffFor(win, src, errDmabufDisabled)
+
 		return nil
 	case h.dmabuf == nil:
 		h.dmaOffFor(win, src, errNoDmabufGlobal)
+
 		return nil
 	}
 	if err := h.err(); err != nil {
 		h.dmaDemote(win, err)
+
 		return nil
 	}
 	s := win.dma
@@ -185,6 +197,7 @@ func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
 	if s == nil || !s.ready {
 		return nil
 	}
+
 	return s
 }
 
@@ -196,6 +209,7 @@ func (h *hostState) dmaStart(win *Window, src dmabufSource, w, hgt int) {
 	mods, match, err := dmabufNegotiate(h.dmabufOffer(), src.DmabufFormats(), vkDevs)
 	if err != nil {
 		h.dmaOffFor(win, src, err)
+
 		return
 	}
 	s := &dmabufSet{w: w, h: hgt, cands: mods, match: match, last: -1}
@@ -220,6 +234,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	imgs, err := src.NewDmabufImages(s.w, s.h, dmabufBuffers, drmFormatARGB8888, []uint64{mod})
 	if err != nil {
 		debugLog("dmabuf images for modifier %#x: %v", mod, err)
+
 		return false
 	}
 	defer func() {
@@ -231,6 +246,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	}()
 	if len(imgs) == 0 || imgs[0].Modifier != mod {
 		src.FreeDmabufImages()
+
 		return false
 	}
 	s.mod, s.failed = mod, false
@@ -258,12 +274,14 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	if s.pending == 0 {
 		h.dmaFinish(win, src, s)
 	}
+
 	return true
 }
 
 func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i int, b *wl.Buffer, ok bool) {
 	if win.dma != s { // freed while the request was in flight
 		h.dmabufBufDestroy(b)
+
 		return
 	}
 	if ok {
@@ -288,6 +306,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 		s.bufs = nil
 		src.FreeDmabufImages()
 		h.dmaTry(win, src, s)
+
 		return
 	}
 	s.ready = true
@@ -355,6 +374,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 	}
 	if err := src.Err(); err != nil {
 		h.dmaDemote(win, err)
+
 		return
 	}
 	_ = surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
@@ -373,6 +393,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 func (w *Window) GPUZeroCopy() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.zeroCopy
 }
 
@@ -383,5 +404,6 @@ func (w *Window) GPUInfo() string {
 	if w.vkBack == nil {
 		return "software"
 	}
+
 	return w.vkInfo + "; " + w.dmaInfo
 }

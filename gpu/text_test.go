@@ -16,6 +16,7 @@ func mustPrepare(t *testing.T, text string, size float32) *TextRun {
 	t.Helper()
 	run, _ := PrepareText("", 0, size, text)
 	require.NotNil(t, run, "prepare %q", text)
+
 	return run
 }
 
@@ -52,6 +53,7 @@ func TestRasterMeasureTextUsesSink(t *testing.T) {
 		require.Equal(t, "browser-font", family)
 		require.Equal(t, FontBold, flags)
 		require.Equal(t, float32(18), size)
+
 		return float32(len(text)) * 7, true
 	}})
 
@@ -70,21 +72,21 @@ func TestRunMaskShape(t *testing.T) {
 	require.Equal(t, s.ascent, run.oy)
 
 	// coverage exists and stays in range
-	any := false
+	found := false
 
 	for _, c := range run.mask {
 		require.LessOrEqual(t, c, byte(255))
 		if c != 0 {
-			any = true
+			found = true
 		}
 	}
-	require.True(t, any)
+	require.True(t, found)
 
 	// a glyph sits above the baseline: the 'A' has coverage there
 	top := false
 
-	for y := 0; y < run.oy; y++ {
-		for x := 0; x < run.mw; x++ {
+	for y := range run.oy {
+		for x := range run.mw {
 			if run.mask[y*run.mw+x] != 0 {
 				top = true
 			}
@@ -122,6 +124,7 @@ func mustFontBytes(t *testing.T) []byte {
 	t.Helper()
 	data, err := DefaultFont()
 	require.NoError(t, err)
+
 	return data
 }
 
@@ -153,6 +156,7 @@ func TestSyntheticBoldSmears(t *testing.T) {
 		for _, c := range run.mask {
 			n += int(c)
 		}
+
 		return n
 	}
 	require.Greater(t, sum(bold), sum(plain))
@@ -172,8 +176,8 @@ func TestSyntheticItalicShears(t *testing.T) {
 	upper := func(run *TextRun) float64 {
 		sum, wsum := 0.0, 0.0
 
-		for y := 0; y < run.oy; y++ {
-			for x := 0; x < run.mw; x++ {
+		for y := range run.oy {
+			for x := range run.mw {
 				c := float64(run.mask[y*run.mw+x])
 				sum += c * float64(x)
 				wsum += c
@@ -182,6 +186,7 @@ func TestSyntheticItalicShears(t *testing.T) {
 		if wsum == 0 {
 			return 0
 		}
+
 		return sum / wsum
 	}
 	require.Greater(t, upper(ital), upper(plain)+1.0)
@@ -246,14 +251,14 @@ func TestTextClipAndAlpha(t *testing.T) {
 	r = NewRaster(32, 16)
 	r.FillRect(0, 0, 32, 16, [4]float32{0, 0, 0, 1})
 	r.DrawText(4, 12, "A", 12, [4]float32{1, 1, 1, 0.5})
-	any := false
+	found := false
 
 	for _, p := range r.Pixels() {
 		if p != 0 {
-			any = true
+			found = true
 		}
 	}
-	require.True(t, any)
+	require.True(t, found)
 }
 
 func TestMissingGlyphAdvancesAndDrawsTofu(t *testing.T) {
@@ -338,6 +343,7 @@ func absInt(v int) int {
 	if v < 0 {
 		return -v
 	}
+
 	return v
 }
 
@@ -362,8 +368,8 @@ func TestTextGlyphsReconstructMask(t *testing.T) {
 				require.Positive(t, g.H)
 
 				phases[g.Phase] = true
-				for y := 0; y < g.H; y++ {
-					for x := 0; x < g.W; x++ {
+				for y := range g.H {
+					for x := range g.W {
 						i := (g.Y+y)*w + g.X + x
 						require.GreaterOrEqual(t, i, 0)
 						v := min(int(got[i])+int(g.Mask[y*g.W+x]), 255)

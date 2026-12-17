@@ -22,6 +22,7 @@ func placedPopup(pl PopupPlacement) (*Node, int, int) {
 	p.Add(labelNode("some popup text"))
 	owner.Add(p)
 	w, h := Natural(p, testRD)
+
 	return p, w, h
 }
 

@@ -123,6 +123,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoGL, err)
 	}
+
 	sym := func(name string) uintptr {
 		if p, err := purego.Dlsym(lib, name); err == nil && p != 0 {
 			return p
@@ -132,74 +133,96 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 				return p
 			}
 		}
+
 		return 0
 	}
+
 	g := &glAPI{lib: lib}
 	var missing []string
 	bind := func(name string, dst any) {
 		p := sym(name)
 		if p == 0 {
 			missing = append(missing, name)
+
 			return
 		}
 		purego.RegisterFunc(dst, p)
 	}
-	bind("glGetString", &g.getString)
-	bind("glGetError", &g.getError)
-	bind("glGetIntegerv", &g.getIntegerv)
-	bind("glViewport", &g.viewport)
-	bind("glScissor", &g.scissor)
-	bind("glEnable", &g.enable)
-	bind("glDisable", &g.disable)
-	bind("glClearColor", &g.clearColor)
-	bind("glClear", &g.clear)
-	bind("glBlendFunc", &g.blendFunc)
-	bind("glBlendEquation", &g.blendEquation)
-	bind("glPixelStorei", &g.pixelStorei)
-	bind("glCreateShader", &g.createShader)
-	bind("glShaderSource", &g.shaderSource)
-	bind("glCompileShader", &g.compileShader)
-	bind("glGetShaderiv", &g.getShaderiv)
-	bind("glGetShaderInfoLog", &g.getShaderInfoLog)
-	bind("glDeleteShader", &g.deleteShader)
-	bind("glCreateProgram", &g.createProgram)
-	bind("glAttachShader", &g.attachShader)
-	bind("glLinkProgram", &g.linkProgram)
-	bind("glGetProgramiv", &g.getProgramiv)
-	bind("glGetProgramInfoLog", &g.getProgramInfoLog)
-	bind("glDeleteProgram", &g.deleteProgram)
-	bind("glUseProgram", &g.useProgram)
-	bind("glGetAttribLocation", &g.getAttribLocation)
-	bind("glGetUniformLocation", &g.getUniformLocation)
-	bind("glUniform1i", &g.uniform1i)
-	bind("glUniform2f", &g.uniform2f)
-	bind("glGenBuffers", &g.genBuffers)
-	bind("glBindBuffer", &g.bindBuffer)
-	bind("glBufferData", &g.bufferData)
-	bind("glDeleteBuffers", &g.deleteBuffers)
-	bind("glEnableVertexAttribArray", &g.enableVertexAttribArray)
-	bind("glVertexAttribPointer", &g.vertexAttribPointer)
-	bind("glDrawArrays", &g.drawArrays)
-	bind("glGenTextures", &g.genTextures)
-	bind("glBindTexture", &g.bindTexture)
-	bind("glTexParameteri", &g.texParameteri)
-	bind("glTexImage2D", &g.texImage2D)
-	bind("glTexSubImage2D", &g.texSubImage2D)
-	bind("glActiveTexture", &g.activeTexture)
-	bind("glDeleteTextures", &g.deleteTextures)
-	bind("glGenFramebuffers", &g.genFramebuffers)
-	bind("glBindFramebuffer", &g.bindFramebuffer)
-	bind("glFramebufferTexture2D", &g.framebufferTexture2D)
-	bind("glCheckFramebufferStatus", &g.checkFramebufferStatus)
-	bind("glDeleteFramebuffers", &g.deleteFramebuffers)
-	bind("glReadPixels", &g.readPixels)
-	bind("glFlush", &g.flush)
+
+	for _, item := range []struct {
+		name string
+		dst  any
+	}{
+		{"glGetString", &g.getString},
+		{"glGetError", &g.getError},
+		{"glGetIntegerv", &g.getIntegerv},
+
+		{"glViewport", &g.viewport},
+		{"glScissor", &g.scissor},
+		{"glEnable", &g.enable},
+		{"glDisable", &g.disable},
+		{"glClearColor", &g.clearColor},
+		{"glClear", &g.clear},
+		{"glBlendFunc", &g.blendFunc},
+		{"glBlendEquation", &g.blendEquation},
+		{"glPixelStorei", &g.pixelStorei},
+
+		{"glCreateShader", &g.createShader},
+		{"glShaderSource", &g.shaderSource},
+		{"glCompileShader", &g.compileShader},
+		{"glGetShaderiv", &g.getShaderiv},
+		{"glGetShaderInfoLog", &g.getShaderInfoLog},
+		{"glDeleteShader", &g.deleteShader},
+
+		{"glCreateProgram", &g.createProgram},
+		{"glAttachShader", &g.attachShader},
+		{"glLinkProgram", &g.linkProgram},
+		{"glGetProgramiv", &g.getProgramiv},
+		{"glGetProgramInfoLog", &g.getProgramInfoLog},
+		{"glDeleteProgram", &g.deleteProgram},
+		{"glUseProgram", &g.useProgram},
+
+		{"glGetAttribLocation", &g.getAttribLocation},
+		{"glGetUniformLocation", &g.getUniformLocation},
+		{"glUniform1i", &g.uniform1i},
+		{"glUniform2f", &g.uniform2f},
+
+		{"glGenBuffers", &g.genBuffers},
+		{"glBindBuffer", &g.bindBuffer},
+		{"glBufferData", &g.bufferData},
+		{"glDeleteBuffers", &g.deleteBuffers},
+		{"glEnableVertexAttribArray", &g.enableVertexAttribArray},
+		{"glVertexAttribPointer", &g.vertexAttribPointer},
+		{"glDrawArrays", &g.drawArrays},
+
+		{"glGenTextures", &g.genTextures},
+		{"glBindTexture", &g.bindTexture},
+		{"glTexParameteri", &g.texParameteri},
+		{"glTexImage2D", &g.texImage2D},
+		{"glTexSubImage2D", &g.texSubImage2D},
+		{"glActiveTexture", &g.activeTexture},
+		{"glDeleteTextures", &g.deleteTextures},
+
+		{"glGenFramebuffers", &g.genFramebuffers},
+		{"glBindFramebuffer", &g.bindFramebuffer},
+		{"glFramebufferTexture2D", &g.framebufferTexture2D},
+		{"glCheckFramebufferStatus", &g.checkFramebufferStatus},
+		{"glDeleteFramebuffers", &g.deleteFramebuffers},
+		{"glReadPixels", &g.readPixels},
+		{"glFlush", &g.flush},
+	} {
+		bind(item.name, item.dst)
+	}
+
 	if len(missing) > 0 {
 		_ = purego.Dlclose(lib)
+
 		return nil, fmt.Errorf("%w: missing %v", ErrNoGL, missing)
 	}
+
 	g.pixelStorei(glUnpackAlignment, 1)
 	g.pixelStorei(glPackAlignment, 1)
+
 	return g, nil
 }
 
@@ -225,8 +248,10 @@ func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 			g.getShaderInfoLog(sh, int32(len(buf)), n, buf)
 		})
 		g.deleteShader(sh)
+
 		return 0, fmt.Errorf("gl: compile shader: %s", log)
 	}
+
 	return sh, nil
 }
 
@@ -239,6 +264,7 @@ func (g *glAPI) buildProgram() (uint32, error) {
 	fs, err := g.compileStage(glFragmentShader, frame.FragmentShaderES)
 	if err != nil {
 		g.deleteShader(vs)
+
 		return 0, err
 	}
 	prog := g.createProgram()
@@ -254,8 +280,10 @@ func (g *glAPI) buildProgram() (uint32, error) {
 			g.getProgramInfoLog(prog, int32(len(buf)), n, buf)
 		})
 		g.deleteProgram(prog)
+
 		return 0, fmt.Errorf("gl: link program: %s", log)
 	}
+
 	return prog, nil
 }
 
@@ -270,6 +298,7 @@ func (g *glAPI) infoLog(read func(buf []byte, n *int32)) string {
 	if int(n) > len(buf) {
 		n = int32(len(buf))
 	}
+
 	return string(buf[:n])
 }
 

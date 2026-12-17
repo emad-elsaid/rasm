@@ -8,9 +8,10 @@ package wayland
 import (
 	"encoding/binary"
 	"errors"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"testing"
 	"time"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -32,6 +33,7 @@ func (f *fakeSource) Sink() gpu.Sink {
 	if f.sink == nil {
 		return nil
 	}
+
 	return f.sink
 }
 
@@ -49,6 +51,7 @@ func (f *fakeSource) ReadFrame(dst []uint32) error {
 		return f.err
 	}
 	copy(dst, f.px)
+
 	return nil
 }
 
@@ -74,12 +77,14 @@ func TestSyncVulkanPlanKeepsAlphaPresenter(t *testing.T) {
 	w := &Window{host: &hostState{}, open: true, gpu: true, gpuForced: true, gpuAPI: selection.Vulkan}
 	w.raster = gpu.NewRaster(4, 4)
 	src := &fakeSource{fw: 4, fh: 4}
-	make := func(int, int) (gpuFrameSource, error) { return src, nil }
+	newSource := func(int, int) (gpuFrameSource, error) { return src, nil }
 	cands := []selection.RendererOption{{Name: selection.Vulkan, Available: true}}
-	w.syncVulkanPlan(cands, make)
+
+	w.syncVulkanPlan(cands, newSource)
 	require.Same(t, src, w.vulkan())
+
 	w.raster.SetAlpha(true)
-	w.syncVulkanPlan(cands, make)
+	w.syncVulkanPlan(cands, newSource)
 	require.Same(t, src, w.vulkan(), "an alpha raster keeps the Vulkan presenter")
 	require.False(t, src.closed)
 }
@@ -122,10 +127,12 @@ func TestDetachVulkanRestoresSoftware(t *testing.T) {
 	src := &fakeSource{fw: 4, fh: 3}
 	r.AttachSink(src.Sink())
 	win := &Window{raster: r, vkBack: src, gpu: true}
+
 	win.detachVulkanLocked()
 	require.False(t, r.SinkAttached())
 	require.Nil(t, win.vulkan())
 	require.True(t, src.closed)
+
 	r.EndFrame()
 	require.Equal(t, [][4]int{{0, 0, 4, 3}}, r.Damage(), "the next software frame is full")
 }
@@ -164,6 +171,7 @@ func TestWaylandVulkanLive(t *testing.T) {
 	child.Text = "VK"
 	root.Add(child)
 	ctx := kit.NewContext(root)
+
 	win, err := NewWindow("vulkan readback", ctx, 48, 40)
 	require.NoError(t, err)
 	defer win.Free()

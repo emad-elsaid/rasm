@@ -30,6 +30,7 @@ func TestHostCandidatesOrder(t *testing.T) {
 	t.Setenv("BUI_HOST", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
+
 	cands := hostCandidates()
 	require.Len(t, cands, 3)
 	require.Equal(t, selection.Wayland, cands[0].Name)

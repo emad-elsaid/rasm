@@ -15,6 +15,7 @@ import (
 func bindingCount() int {
 	bindingsMu.Lock()
 	defer bindingsMu.Unlock()
+
 	return len(bindings)
 }
 
@@ -36,6 +37,7 @@ func TestDroppedContextReleasesItsBinding(t *testing.T) {
 	}()
 	require.Eventually(t, func() bool {
 		runtime.GC()
+
 		return bindingCount() == before
 	}, 5*time.Second, 10*time.Millisecond)
 }

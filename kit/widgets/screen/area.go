@@ -5,9 +5,11 @@
 
 package screen
 
-import "slices"
+import (
+	"slices"
 
-import "github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 // UI constants of the screen module (screen_intern.h / DNA_screen_types.h).
 const (
@@ -113,6 +115,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 			}
 		}
 	}
+
 	return bestSize
 }
 
@@ -121,6 +124,7 @@ func panelSnapSize(region *Region, size, axis int) int {
 	if axis == 0 && size < uiPanelCategoryMinSnap {
 		return uiPanelCategoryMinWidth
 	}
+
 	return size
 }
 
@@ -130,26 +134,44 @@ const (
 )
 
 var gRegionTypes = [RgnNum]regionTypeDef{
-	RgnHeader: {Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
-		FixedHeight: true},
-	RgnToolHeader: {Name: "tool_header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
-		Overlap: true, FixedHeight: true},
-	RgnFooter: {Name: "footer", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
-		Overlap: true, FixedHeight: true},
+	RgnHeader: {
+		Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
+		FixedHeight: true,
+	},
+	RgnToolHeader: {
+		Name: "tool_header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
+		Overlap: true, FixedHeight: true,
+	},
+	RgnFooter: {
+		Name: "footer", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
+		Overlap: true, FixedHeight: true,
+	},
 	// asset::shelf::region_prefsizey: a row of previews and the shelf's padding
-	RgnAssetShelf: {Name: "asset_shelf", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: 120,
-		Overlap: true},
+	RgnAssetShelf: {
+		Name: "asset_shelf", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: 120,
+		Overlap: true,
+	},
 	RgnChannels: {Name: "channels", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: 200},
-	RgnNavBar: {Name: "nav_bar", Alignment: RgnAlignLeft, AlignMask: sidesLR,
-		PrefSizeX: uiNavigationRegionWidth},
-	RgnTools: {Name: "toolbar", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: uiToolbarWidth,
-		Overlap: true, SnapSize: toolsSnapSize},
-	RgnUI: {Name: "sidebar", Alignment: RgnAlignRight, AlignMask: sidesLR, PrefSizeX: uiSidebarPanelWidth,
-		Overlap: true, CategoryTabs: true, SnapSize: panelSnapSize},
-	RgnExecute: {Name: "execute", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
-		FixedHeight: true},
-	RgnHUD: {Name: "hud", Alignment: RgnAlignFloat, AlignMask: 1 << RgnAlignFloat,
-		Overlap: true},
+	RgnNavBar: {
+		Name: "nav_bar", Alignment: RgnAlignLeft, AlignMask: sidesLR,
+		PrefSizeX: uiNavigationRegionWidth,
+	},
+	RgnTools: {
+		Name: "toolbar", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: uiToolbarWidth,
+		Overlap: true, SnapSize: toolsSnapSize,
+	},
+	RgnUI: {
+		Name: "sidebar", Alignment: RgnAlignRight, AlignMask: sidesLR, PrefSizeX: uiSidebarPanelWidth,
+		Overlap: true, CategoryTabs: true, SnapSize: panelSnapSize,
+	},
+	RgnExecute: {
+		Name: "execute", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
+		FixedHeight: true,
+	},
+	RgnHUD: {
+		Name: "hud", Alignment: RgnAlignFloat, AlignMask: 1 << RgnAlignFloat,
+		Overlap: true,
+	},
 	RgnWindow: {Name: "window", Alignment: RgnAlignNone, AlignMask: 1 << RgnAlignNone},
 }
 
@@ -163,6 +185,7 @@ func regionTypeFromName(name string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -179,6 +202,7 @@ func regionImplicitType(n *kit.Node) int {
 	if kit.Is[*Sidebar](n) {
 		return RgnUI
 	}
+
 	return RgnWindow
 }
 
@@ -186,6 +210,7 @@ func regionWanted(n *kit.Node) bool {
 	if rgnOf(n) != nil {
 		return rgnOf(n).Type != RgnWindow
 	}
+
 	return regionImplicitType(n) != RgnWindow
 }
 
@@ -195,6 +220,7 @@ func regionEnsure(n *kit.Node) *Region {
 		r.Alignment = regionTypeInfo(r.Type).Alignment
 		n.Rgn = r
 	}
+
 	return rgnOf(n)
 }
 
@@ -210,6 +236,7 @@ func regionOf(n *kit.Node) *Region {
 	if r != nil && r.Type != RgnWindow {
 		return r
 	}
+
 	return nil
 }
 
@@ -224,6 +251,7 @@ func areaRegionFind(areaNode *kit.Node, typ int) *kit.Node {
 			return c
 		}
 	}
+
 	return nil
 }
 
@@ -232,6 +260,7 @@ func areaSpace(areaNode *kit.Node) *kit.Node {
 	if areaNode.Parent != nil && kit.Is[*Screen](areaNode.Parent) {
 		return areaNode.Parent
 	}
+
 	return areaNode
 }
 
@@ -271,16 +300,17 @@ func rctFits(rect *kit.Rect, dirAxis int, size int) int {
 	if dirAxis == AxisH {
 		return rect.SizeX() + 1 - size
 	}
+
 	return rect.SizeY() + 1 - size
 }
 
 // areaRegionsOrdered is area_regions_ordered: the area's regions in
 // layout order (regionbase), the main region last.
-func areaRegionsOrdered(areaNode *kit.Node, max int) []*kit.Node {
-	out := make([]*kit.Node, 0, max)
-	for typ := 0; typ < RgnNum && len(out) < max; typ++ {
+func areaRegionsOrdered(areaNode *kit.Node, limit int) []*kit.Node {
+	out := make([]*kit.Node, 0, limit)
+	for typ := 0; typ < RgnNum && len(out) < limit; typ++ {
 		for _, c := range areaNode.Kids {
-			if len(out) >= max {
+			if len(out) >= limit {
 				break
 			}
 			r := regionOf(c)
@@ -295,6 +325,7 @@ func areaRegionsOrdered(areaNode *kit.Node, max int) []*kit.Node {
 			}
 		}
 	}
+
 	return out
 }
 
@@ -315,6 +346,7 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 		if _, ok := ri.WinRct.Isect(region.WinRct); ok {
 			if align1 != align {
 				region.Flag |= RgnFlagTooSmall // left overlapping right or vice-versa
+
 				return
 			}
 			break // our previous region on the same side
@@ -327,19 +359,25 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 		case RgnAlignLeft:
 			if region.WinRct.Xmax+ri.WinX > area.WinX-kit.RendererOf(area.node).Unit() {
 				region.Flag |= RgnFlagTooSmall
+
 				return
 			}
 			region.WinRct.Translate(ri.WinX, 0)
 		case RgnAlignRight:
 			if region.WinRct.Xmin-ri.WinX < kit.RendererOf(area.node).Unit() {
 				region.Flag |= RgnFlagTooSmall
+
 				return
 			}
 			region.WinRct.Translate(-ri.WinX, 0)
 		}
 	}
 
-	for iter = index - 1; iter >= 0; iter-- {
+	checkOverlapAfterShift(regions, index, region, align)
+}
+
+func checkOverlapAfterShift(regions []*kit.Node, index int, region *Region, align int) {
+	for iter := index - 1; iter >= 0; iter-- {
 		ri := regionOf(regions[iter])
 		if ri == nil || regionIsHidden(ri) || !ri.Overlap || ri.Alignment == RgnAlignFloat {
 			continue
@@ -347,155 +385,143 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 		if ri.Alignment != align {
 			if _, ok := ri.WinRct.Isect(region.WinRct); ok {
 				region.Flag |= RgnFlagTooSmall
+
 				return
 			}
 		}
 	}
 }
 
-// regionRectCalc is region_rect_recursive's body: one region's rect off
-// the remainder; the main region takes what is left.
-func regionRectCalc(rd *kit.Renderer, area *areaData, regions []*kit.Node, index int, remainder,
-	overlapRemainder, rMain *kit.Rect) {
-	node := regions[index]
-	region := regionOf(node)
-	if region == nil {
-		*rMain = *remainder
-		if rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0 {
-			*rMain = kit.Rect{Xmin: remainder.Xmin, Xmax: remainder.Xmin,
-				Ymin: remainder.Ymin, Ymax: remainder.Ymin}
-		}
-		*remainder = kit.Rect{}
-		return
-	}
-	info := regionTypeInfo(region.Type)
+func regionPreferredSize(rd *kit.Renderer, node *kit.Node, region *Region, info *regionTypeDef) (int, int) {
 	alignment := region.Alignment
-	isHidden := regionIsHidden(region)
-
-	region.Overlap = info.Overlap && !region.OverlapOff
-	region.WinRct = kit.Rect{}
-	region.Flag &^= RgnFlagTooSmall | RgnFlagSizeClampX | RgnFlagSizeClampY
-
 	naturalW, naturalH := 0, 0
 	if alignment == RgnAlignFloat {
 		naturalW, naturalH = kit.Natural(node, rd) // the HUD sizes itself to its panel
 	}
 	var prefSizeX int
-	if alignment == RgnAlignFloat {
+
+	switch {
+	case alignment == RgnAlignFloat:
 		prefSizeX = naturalW
-	} else if region.SizeX > 1 {
+	case region.SizeX > 1:
 		prefSizeX = int(rd.Scale() * (float32(region.SizeX) + 0.5))
-	} else {
+	default:
 		prefSizeX = int(rd.Scale() * float32(info.PrefSizeX))
 	}
 	var prefSizeY int
-	if info.FixedHeight {
+
+	switch {
+	case info.FixedHeight:
 		prefSizeY = screenHeadersize(rd)
-	} else if alignment == RgnAlignFloat {
+	case alignment == RgnAlignFloat:
 		prefSizeY = naturalH
-	} else if region.SizeY > 1 {
+	case region.SizeY > 1:
 		prefSizeY = int(rd.Scale() * (float32(region.SizeY) + 0.5))
-	} else {
+	default:
 		prefSizeY = int(rd.Scale() * float32(info.PrefSizeY))
 	}
 
-	if isHidden {
-		// hidden is user flag
-	} else if alignment == RgnAlignFloat {
-		// Aligns to the lower left of the area (only the HUD floats).
-		margin := *overlapRemainder
-		margin.Resize(max(0, overlapRemainder.SizeX()-rd.Unit()/2),
-			max(0, overlapRemainder.SizeY()-rd.Unit()/2))
-		region.WinRct.Xmin = margin.Xmin + region.OffsetX
-		region.WinRct.Ymin = margin.Ymin + region.OffsetY
-		region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
+	return prefSizeX, prefSizeY
+}
+
+func regionFloatRect(rd *kit.Renderer, region *Region, overlapRemainder *kit.Rect, prefSizeX, prefSizeY int) {
+	// Aligns to the lower left of the area (only the HUD floats).
+	margin := *overlapRemainder
+	margin.Resize(max(0, overlapRemainder.SizeX()-rd.Unit()/2),
+		max(0, overlapRemainder.SizeY()-rd.Unit()/2))
+	region.WinRct.Xmin = margin.Xmin + region.OffsetX
+	region.WinRct.Ymin = margin.Ymin + region.OffsetY
+	region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
+	region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
+	// BLI_rcti_isect zeroes the destination on a miss (aliased here)
+	region.WinRct, _ = region.WinRct.Isect(margin)
+	if region.WinRct.SizeX() != prefSizeX-1 {
+		region.Flag |= RgnFlagSizeClampX
+	}
+	if region.WinRct.SizeY() != prefSizeY-1 {
+		region.Flag |= RgnFlagSizeClampY
+	}
+	test := kit.Rect{
+		Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + rd.Unit(),
+		Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + rd.Unit(),
+	}
+	test, _ = test.Isect(margin) // zeroed on a miss, as the C
+	if test.SizeX() < rd.Unit() || test.SizeY() < rd.Unit() {
+		region.Flag |= RgnFlagTooSmall
+	}
+}
+
+func regionVerticalRect(rd *kit.Renderer, region *Region, winrct *kit.Rect, prefSizeY int) {
+	if prefSizeY == 0 || rctFits(winrct, AxisV, prefSizeY) < int(rd.Px())*-2 {
+		region.Flag |= RgnFlagTooSmall
+
+		return
+	}
+	fac := rctFits(winrct, AxisV, prefSizeY)
+	if fac < 0 {
+		prefSizeY += fac
+	}
+	region.WinRct = *winrct
+	if region.Alignment == RgnAlignTop {
+		region.WinRct.Ymin = region.WinRct.Ymax - prefSizeY + 1
+		winrct.Ymax = region.WinRct.Ymin - 1
+	} else {
 		region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-		// BLI_rcti_isect zeroes the destination on a miss (aliased here)
-		region.WinRct, _ = region.WinRct.Isect(margin)
-		if region.WinRct.SizeX() != prefSizeX-1 {
-			region.Flag |= RgnFlagSizeClampX
+		winrct.Ymin = region.WinRct.Ymax + 1
+	}
+	winrct.Sanitize()
+}
+
+func regionHorizontalRect(rd *kit.Renderer, region *Region, info *regionTypeDef, winrct *kit.Rect, prefSizeX int) {
+	alignment := region.Alignment
+
+	width := winrct.SizeX() + 1
+	switch {
+	case prefSizeX == 0:
+		region.Flag |= RgnFlagTooSmall
+	case width < prefSizeX:
+		minimum := int(rd.Scale() * float32(uiToolbarWidth))
+		if info.CategoryTabs {
+			minimum = int(rd.Scale() * float32(uiPanelCategoryMinSnap))
 		}
-		if region.WinRct.SizeY() != prefSizeY-1 {
-			region.Flag |= RgnFlagSizeClampY
-		}
-		test := kit.Rect{Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + rd.Unit(),
-			Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + rd.Unit()}
-		test, _ = test.Isect(margin) // zeroed on a miss, as the C
-		if test.SizeX() < rd.Unit() || test.SizeY() < rd.Unit() {
-			region.Flag |= RgnFlagTooSmall
-		}
-	} else if rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0 {
-		region.Flag |= RgnFlagTooSmall // remainder is too small for any usage
-	} else if alignment == RgnAlignTop || alignment == RgnAlignBottom {
-		winrct := remainder
-		if region.Overlap {
-			winrct = overlapRemainder
-		}
-		if prefSizeY == 0 || rctFits(winrct, AxisV, prefSizeY) < int(rd.Px())*-2 {
-			region.Flag |= RgnFlagTooSmall
-		} else {
-			fac := rctFits(winrct, AxisV, prefSizeY)
-			if fac < 0 {
-				prefSizeY += fac
-			}
-			region.WinRct = *winrct
-			if alignment == RgnAlignTop {
-				region.WinRct.Ymin = region.WinRct.Ymax - prefSizeY + 1
-				winrct.Ymax = region.WinRct.Ymin - 1
-			} else {
-				region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-				winrct.Ymin = region.WinRct.Ymax + 1
-			}
+
+		switch {
+		case width > minimum:
+			region.WinRct = *winrct // adjust width to fit
+			rctConsumeX(winrct, region, alignment == RgnAlignRight)
 			winrct.Sanitize()
-		}
-	} else if alignment == RgnAlignLeft || alignment == RgnAlignRight {
-		winrct := remainder
-		if region.Overlap {
-			winrct = overlapRemainder
-		}
-		width := winrct.SizeX() + 1
-		if prefSizeX == 0 {
-			region.Flag |= RgnFlagTooSmall
-		} else if width < prefSizeX {
-			min := int(rd.Scale() * float32(uiToolbarWidth))
-			if info.CategoryTabs {
-				min = int(rd.Scale() * float32(uiPanelCategoryMinSnap))
-			}
-			if width > min {
-				region.WinRct = *winrct // adjust width to fit
-				rctConsumeX(winrct, region, alignment == RgnAlignRight)
-				winrct.Sanitize()
-			} else if info.CategoryTabs {
-				// Too narrow for content so show only the category tabs.
-				catMin := int(float32(uiPanelCategoryMinWidth) * rd.Scale())
-				region.WinRct = *winrct
-				if alignment == RgnAlignRight {
-					region.WinRct.Xmin = region.WinRct.Xmax - catMin + 1
-				} else {
-					region.WinRct.Xmax = region.WinRct.Xmin + catMin - 1
-				}
-				rctConsumeX(winrct, region, alignment == RgnAlignRight)
-				winrct.Sanitize()
-			} else {
-				region.Flag |= RgnFlagTooSmall
-			}
-		} else {
-			fac := rctFits(winrct, AxisH, prefSizeX)
-			if fac < 0 {
-				prefSizeX += fac
-			}
+		case info.CategoryTabs:
+			// Too narrow for content so show only the category tabs.
+			catMin := int(float32(uiPanelCategoryMinWidth) * rd.Scale())
 			region.WinRct = *winrct
 			if alignment == RgnAlignRight {
-				region.WinRct.Xmin = region.WinRct.Xmax - prefSizeX + 1
-				winrct.Xmax = region.WinRct.Xmin - 1
+				region.WinRct.Xmin = region.WinRct.Xmax - catMin + 1
 			} else {
-				region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
-				winrct.Xmin = region.WinRct.Xmax + 1
+				region.WinRct.Xmax = region.WinRct.Xmin + catMin - 1
 			}
+			rctConsumeX(winrct, region, alignment == RgnAlignRight)
 			winrct.Sanitize()
+		default:
+			region.Flag |= RgnFlagTooSmall
 		}
+	default:
+		fac := rctFits(winrct, AxisH, prefSizeX)
+		if fac < 0 {
+			prefSizeX += fac
+		}
+		region.WinRct = *winrct
+		if alignment == RgnAlignRight {
+			region.WinRct.Xmin = region.WinRct.Xmax - prefSizeX + 1
+			winrct.Xmax = region.WinRct.Xmin - 1
+		} else {
+			region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
+			winrct.Xmin = region.WinRct.Xmax + 1
+		}
+		winrct.Sanitize()
 	}
+}
 
+func regionStoreSize(rd *kit.Renderer, region *Region, isHidden bool) {
 	region.WinX = region.WinRct.SizeX() + 1
 	region.WinY = region.WinRct.SizeY() + 1
 	if region.WinY <= uBorderWidth && !isHidden {
@@ -508,31 +534,62 @@ func regionRectCalc(rd *kit.Renderer, area *areaData, regions []*kit.Node, index
 	if region.WinY > 1 {
 		region.SizeY = int((float32(region.WinY) + 0.5) / rd.Scale())
 	}
+}
+
+// regionRectCalc is region_rect_recursive's body: one region's rect off
+// the remainder; the main region takes what is left.
+func regionRectCalc(rd *kit.Renderer, area *areaData, regions []*kit.Node, index int, remainder,
+	overlapRemainder *kit.Rect,
+) (kit.Rect, bool) {
+	node := regions[index]
+	region := regionOf(node)
+	if region == nil {
+		main := *remainder
+		if rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0 {
+			main = kit.Rect{
+				Xmin: remainder.Xmin, Xmax: remainder.Xmin,
+				Ymin: remainder.Ymin, Ymax: remainder.Ymin,
+			}
+		}
+		*remainder = kit.Rect{}
+
+		return main, true
+	}
+	info := regionTypeInfo(region.Type)
+	alignment := region.Alignment
+	isHidden := regionIsHidden(region)
+
+	region.Overlap = info.Overlap && !region.OverlapOff
+	region.WinRct = kit.Rect{}
+	region.Flag &^= RgnFlagTooSmall | RgnFlagSizeClampX | RgnFlagSizeClampY
+
+	prefSizeX, prefSizeY := regionPreferredSize(rd, node, region, info)
+	winrct := remainder
+	if region.Overlap {
+		winrct = overlapRemainder
+	}
+
+	switch {
+	case isHidden: // Hidden regions still need an action zone.
+	case alignment == RgnAlignFloat:
+		regionFloatRect(rd, region, overlapRemainder, prefSizeX, prefSizeY)
+	case rctFits(remainder, AxisV, 1) < 0 || rctFits(remainder, AxisH, 1) < 0:
+		region.Flag |= RgnFlagTooSmall
+	case alignment == RgnAlignTop || alignment == RgnAlignBottom:
+		regionVerticalRect(rd, region, winrct, prefSizeY)
+	case alignment == RgnAlignLeft || alignment == RgnAlignRight:
+		regionHorizontalRect(rd, region, info, winrct, prefSizeX)
+	}
+
+	regionStoreSize(rd, region, isHidden)
 	// exception for multiple overlapping regions on same spot
 	if region.Overlap && alignment != RgnAlignFloat {
 		regionOverlapFix(area, regions, index)
 	}
+
 	// Set WinRct for action-zones: an edge line where the region would be.
 	if isHidden || region.Flag&RgnFlagTooSmall != 0 {
-		if region.Overlap {
-			region.WinRct = *overlapRemainder
-		} else {
-			region.WinRct = *remainder
-		}
-
-		switch alignment {
-		case RgnAlignTop:
-			region.WinRct.Ymin = region.WinRct.Ymax
-		case RgnAlignBottom:
-			region.WinRct.Ymax = region.WinRct.Ymin
-		case RgnAlignRight:
-			region.WinRct.Xmin = region.WinRct.Xmax
-		case RgnAlignLeft:
-			region.WinRct.Xmax = region.WinRct.Xmin
-		default:
-			region.WinRct.Xmax = region.WinRct.Xmin
-		}
-		region.WinRct.Sanitize()
+		regionActionEdge(region, winrct, alignment)
 	}
 	// After a non-overlapping region, the following overlapping regions
 	// fit within the remaining space again.
@@ -540,6 +597,8 @@ func regionRectCalc(rd *kit.Renderer, area *areaData, regions []*kit.Node, index
 		*overlapRemainder = *remainder
 	}
 	region.Visible = region.Flag&(RgnFlagHidden|RgnFlagTooSmall) == 0
+
+	return kit.Rect{}, false
 }
 
 // areaCalcTotrct is area_calc_totrct.
@@ -547,40 +606,7 @@ func areaCalcTotrct(screenNode *kit.Node, area *areaData, windowRect *kit.Rect) 
 	if screenNode == nil { // a lone area: the whole node, no border
 		area.totrct = kit.Rect{Xmin: 0, Xmax: area.node.W - 1, Ymin: 0, Ymax: area.node.H - 1}
 	} else {
-		screen := screenDataOf(screenNode)
-		// Padding around each area, except at window edges.
-		px := int(max(float32(uBorderWidth)*kit.RendererOf(area.node).Scale(), kit.RendererOf(area.node).Scale()))
-		// Padding at window edges. Cannot be less than border width.
-		pxEdge := int(min(kit.RendererOf(area.node).Scale()*2, float32(uBorderWidth)*kit.RendererOf(area.node).Scale()))
-		area.totrct.Xmin = area.v1.x
-		area.totrct.Xmax = area.v4.x
-		area.totrct.Ymin = area.v1.y
-		area.totrct.Ymax = area.v2.y
-		if screen.state != ScreenFull && len(screenNode.Kids) > 1 && screen.state == ScreenNormal {
-			if area.totrct.Xmin > windowRect.Xmin {
-				area.totrct.Xmin += px
-			} else {
-				area.totrct.Xmin += pxEdge
-			}
-			if area.totrct.Xmax < windowRect.Xmax-1 {
-				area.totrct.Xmax -= px
-			} else {
-				area.totrct.Xmax -= pxEdge
-			}
-			if area.totrct.Ymin > windowRect.Ymin {
-				area.totrct.Ymin += px
-			} else {
-				area.totrct.Ymin += pxEdge
-			}
-			if area.totrct.Ymax < windowRect.Ymax-1 {
-				area.totrct.Ymax -= px
-			} else {
-				area.totrct.Ymax -= pxEdge
-			}
-		} else if area.full != 0 { // the temporary screen of one area
-			area.totrct = kit.Rect{Xmin: windowRect.Xmin, Xmax: windowRect.Xmax - 1,
-				Ymin: windowRect.Ymin, Ymax: windowRect.Ymax - 1}
-		}
+		areaScreenRect(screenNode, area, windowRect)
 	}
 	area.WinX = area.totrct.SizeX() + 1
 	area.WinY = area.totrct.SizeY() + 1
@@ -591,6 +617,7 @@ func azoneAdd(area *areaData, typ int) *aZone {
 		return nil
 	}
 	area.azones = append(area.azones, aZone{Type: typ})
+
 	return &area.azones[len(area.azones)-1]
 }
 
@@ -706,6 +733,7 @@ func regionAzoneEdgePoll(area *areaData, region *Region, isFullscreen bool) bool
 	if !isHidden && (region.Type == RgnHeader || region.Type == RgnToolHeader) {
 		return false
 	}
+
 	return true
 }
 
@@ -757,9 +785,11 @@ func areaActionzoneFindXY(area *areaData, x, y int) *aZone {
 					continue
 				}
 			}
+
 			return az
 		}
 	}
+
 	return nil
 }
 
@@ -774,7 +804,9 @@ func areaUpdateRegionSizes(rd *kit.Renderer, areaNode *kit.Node, screenNode *kit
 
 	main := rect
 	for i := range regions {
-		regionRectCalc(rd, area, regions, i, &rect, &overlapRect, &main)
+		if r, ok := regionRectCalc(rd, area, regions, i, &rect, &overlapRect); ok {
+			main = r
+		}
 	}
 	areaAzoneInit(screenNode, area)
 
@@ -825,20 +857,31 @@ func areaMaxRegionsize(area *areaData, scaleNode *kit.Node, edge int) int {
 		if region == nil || c == scaleNode || !region.Visible {
 			continue
 		}
-		if (scaleRegion.Alignment == RgnAlignLeft && region.Alignment == RgnAlignRight) ||
-			(scaleRegion.Alignment == RgnAlignRight && region.Alignment == RgnAlignLeft) {
-			dist -= region.WinX
-		} else if (scaleRegion.Alignment == RgnAlignTop &&
-			(region.Alignment == RgnAlignBottom || regionIsHeaderAny(region.Type))) ||
-			(scaleRegion.Alignment == RgnAlignBottom &&
-				(region.Alignment == RgnAlignTop || regionIsHeaderAny(region.Type))) {
-			dist -= region.WinY
+
+		switch scaleRegion.Alignment {
+		case RgnAlignLeft:
+			if region.Alignment == RgnAlignRight {
+				dist -= region.WinX
+			}
+		case RgnAlignRight:
+			if region.Alignment == RgnAlignLeft {
+				dist -= region.WinX
+			}
+		case RgnAlignTop:
+			if region.Alignment == RgnAlignBottom || regionIsHeaderAny(region.Type) {
+				dist -= region.WinY
+			}
+		case RgnAlignBottom:
+			if region.Alignment == RgnAlignTop || regionIsHeaderAny(region.Type) {
+				dist -= region.WinY
+			}
 		}
 	}
 	dist = int(float32(dist) / kit.RendererOf(area.node).Scale())
 	if scaleRegion.MaxSize > 0 {
 		dist = min(dist, scaleRegion.MaxSize)
 	}
+
 	return dist
 }
 
@@ -863,6 +906,7 @@ func boolFloat(v bool) float64 {
 	if v {
 		return 1
 	}
+
 	return 0
 }
 
@@ -889,5 +933,67 @@ func regionFlip(areaNode *kit.Node, regionNode *kit.Node) {
 
 func rgnOf(n *kit.Node) *Region {
 	r, _ := n.Rgn.(*Region)
+
 	return r
+}
+
+func regionActionEdge(region *Region, winrct *kit.Rect, alignment int) {
+	region.WinRct = *winrct
+
+	switch alignment {
+	case RgnAlignTop:
+		region.WinRct.Ymin = region.WinRct.Ymax
+	case RgnAlignBottom:
+		region.WinRct.Ymax = region.WinRct.Ymin
+	case RgnAlignRight:
+		region.WinRct.Xmin = region.WinRct.Xmax
+	case RgnAlignLeft:
+		region.WinRct.Xmax = region.WinRct.Xmin
+	default:
+		region.WinRct.Xmax = region.WinRct.Xmin
+	}
+	region.WinRct.Sanitize()
+}
+
+func areaScreenRect(screenNode *kit.Node, area *areaData, windowRect *kit.Rect) {
+	screen := screenDataOf(screenNode)
+	// Padding around each area, except at window edges.
+	px := int(max(float32(uBorderWidth)*kit.RendererOf(area.node).Scale(), kit.RendererOf(area.node).Scale()))
+	// Padding at window edges. Cannot be less than border width.
+	pxEdge := int(min(kit.RendererOf(area.node).Scale()*2, float32(uBorderWidth)*kit.RendererOf(area.node).Scale()))
+	area.totrct.Xmin = area.v1.x
+	area.totrct.Xmax = area.v4.x
+	area.totrct.Ymin = area.v1.y
+	area.totrct.Ymax = area.v2.y
+	if screen.state != ScreenFull && len(screenNode.Kids) > 1 && screen.state == ScreenNormal {
+		padAreaRect(area, windowRect, px, pxEdge)
+	} else if area.full != 0 { // the temporary screen of one area
+		area.totrct = kit.Rect{
+			Xmin: windowRect.Xmin, Xmax: windowRect.Xmax - 1,
+			Ymin: windowRect.Ymin, Ymax: windowRect.Ymax - 1,
+		}
+	}
+}
+
+func padAreaRect(area *areaData, windowRect *kit.Rect, px, pxEdge int) {
+	if area.totrct.Xmin > windowRect.Xmin {
+		area.totrct.Xmin += px
+	} else {
+		area.totrct.Xmin += pxEdge
+	}
+	if area.totrct.Xmax < windowRect.Xmax-1 {
+		area.totrct.Xmax -= px
+	} else {
+		area.totrct.Xmax -= pxEdge
+	}
+	if area.totrct.Ymin > windowRect.Ymin {
+		area.totrct.Ymin += px
+	} else {
+		area.totrct.Ymin += pxEdge
+	}
+	if area.totrct.Ymax < windowRect.Ymax-1 {
+		area.totrct.Ymax -= px
+	} else {
+		area.totrct.Ymax -= pxEdge
+	}
 }

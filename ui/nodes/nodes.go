@@ -114,6 +114,7 @@ func GraphNode(title string, o GraphNodeOpts) *kit.Node {
 			}
 		}})
 	}
+
 	return n
 }
 
@@ -129,6 +130,7 @@ func graphNodeColor(o GraphNodeOpts) [4]float32 {
 	if !ok {
 		return [4]float32{0.31, 0.31, 0.31, 1}
 	}
+
 	return c
 }
 
@@ -169,6 +171,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 		}
 		items = append(items, "i|"+s.Name+"|"+s.Type+"|"+value)
 	}
+
 	return items
 }
 
@@ -178,6 +181,7 @@ func GraphNodeLocation(n *kit.Node) [2]float64 {
 		return [2]float64{}
 	}
 	x, y := nodeedit.GraphNodePos(n)
+
 	return [2]float64{x, y}
 }
 
@@ -213,12 +217,12 @@ func SetGraphNodeCollapsed(n *kit.Node, v bool) {
 	}
 }
 
-// GraphNodeInputs and GraphNodeOutputs count the sockets encoded in the
-// node's items.
+// GraphNodeInputs counts the input sockets encoded in the node items.
 func GraphNodeInputs(n *kit.Node) int {
 	return sockCount(n, true)
 }
 
+// GraphNodeOutputs counts the output sockets encoded in the node items.
 func GraphNodeOutputs(n *kit.Node) int {
 	return sockCount(n, false)
 }
@@ -238,6 +242,7 @@ func sockCount(n *kit.Node, input bool) int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -260,13 +265,16 @@ func GraphNodeInputValue(n *kit.Node, index int) any {
 			}
 			if p[2] == "int" {
 				v, _ := strconv.Atoi(p[3])
+
 				return v
 			}
 			v, _ := strconv.ParseFloat(p[3], 64)
+
 			return v
 		}
 		k++
 	}
+
 	return nil
 }
 
@@ -295,15 +303,18 @@ func GraphNodeControlValue(n *kit.Node, index int) any {
 					return nil
 				case "c":
 					v, _ := strconv.Atoi(p[2])
+
 					return v != 0
 				default:
 					v, _ := strconv.Atoi(p[2])
+
 					return v
 				}
 			}
 			k++
 		}
 	}
+
 	return nil
 }
 
@@ -339,7 +350,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 			n.Add(node)
 		}
 	}
-	setNodeEditorLinks(n, o.Links)
+	applyNodeLinks(n, o.Links)
 	OnLinks, OnDelete := o.OnLinks, o.OnDelete
 	core.On(n, core.Handlers{
 		ChangeArgs: func(n *kit.Node, a, b float64) {
@@ -352,6 +363,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 				sel := NodeEditorSelected(n)
 				if OnDelete != nil {
 					OnDelete(sel)
+
 					return
 				}
 
@@ -361,6 +373,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 			}
 		},
 	})
+
 	return n
 }
 
@@ -378,16 +391,17 @@ func NodeEditorLinks(n *kit.Node) []NodeLink {
 			FromIndex: k.From, ToIndex: k.To, Out: k.Out, In: k.In,
 		})
 	}
+
 	return out
 }
 
 // SetNodeEditorLinks replaces the links without notifying, as upstream's
 // links setter does.
 func SetNodeEditorLinks(n *kit.Node, links []NodeLink) {
-	setNodeEditorLinks(n, links)
+	applyNodeLinks(n, links)
 }
 
-func setNodeEditorLinks(n *kit.Node, links []NodeLink) {
+func applyNodeLinks(n *kit.Node, links []NodeLink) {
 	if n == nil {
 		return
 	}
@@ -413,6 +427,7 @@ func kitNodeAt(n *kit.Node, i int) *kit.Node {
 	if n != nil && i >= 0 && i < len(n.Kids) {
 		return n.Kids[i]
 	}
+
 	return nil
 }
 
@@ -420,6 +435,7 @@ func kitNodeIndex(n *kit.Node, node *kit.Node) int {
 	if n == nil {
 		return -1
 	}
+
 	return slices.Index(n.Kids, node)
 }
 
@@ -428,6 +444,7 @@ func NodeEditorNodes(n *kit.Node) []*kit.Node {
 	if n == nil {
 		return nil
 	}
+
 	return append([]*kit.Node(nil), n.Kids...)
 }
 
@@ -439,7 +456,8 @@ func NodeEditorAddNode(n, node *kit.Node) *kit.Node {
 	}
 	links := NodeEditorLinks(n)
 	n.Add(node)
-	setNodeEditorLinks(n, links)
+	applyNodeLinks(n, links)
+
 	return node
 }
 
@@ -451,22 +469,22 @@ func NodeEditorInsert(n *kit.Node, index int, node *kit.Node) *kit.Node {
 	}
 	links := NodeEditorLinks(n)
 	n.AddAt(node, index)
-	setNodeEditorLinks(n, links)
+	applyNodeLinks(n, links)
+
 	return node
 }
 
-// NodeEditorReplace puts new in old's place, keeping the links, as
-// upstream's replace does.
-func NodeEditorReplace(n, old, new *kit.Node) bool {
-	if n == nil || old == nil || new == nil || old.Parent != n {
+// NodeEditorReplace substitutes a node while keeping the editor links.
+func NodeEditorReplace(n, old, replacement *kit.Node) bool {
+	if n == nil || old == nil || replacement == nil || old.Parent != n {
 		return false
 	}
 	links := NodeEditorLinks(n)
-	// the slot counts the children without new, as Component.replace does
+	// the slot counts the children without replacement, as Component.replace does
 	index, at := -1, 0
 
 	for _, k := range n.Kids {
-		if k == new {
+		if k == replacement {
 			continue
 		}
 		if k == old {
@@ -478,8 +496,9 @@ func NodeEditorReplace(n, old, new *kit.Node) bool {
 		return false
 	}
 	n.Remove(old)
-	n.AddAt(new, index)
-	setNodeEditorLinks(n, links)
+	n.AddAt(replacement, index)
+	applyNodeLinks(n, links)
+
 	return true
 }
 
@@ -492,7 +511,7 @@ func NodeEditorClear(n *kit.Node) {
 	for _, k := range append([]*kit.Node(nil), n.Kids...) {
 		n.Remove(k)
 	}
-	setNodeEditorLinks(n, nil)
+	applyNodeLinks(n, nil)
 }
 
 // NodeEditorRemoveNode removes a node, its links with it.
@@ -502,7 +521,7 @@ func NodeEditorRemoveNode(n, node *kit.Node) {
 	}
 	links := NodeEditorLinks(n)
 	n.Remove(node)
-	setNodeEditorLinks(n, links)
+	applyNodeLinks(n, links)
 }
 
 // NodeEditorSelected is upstream's NodeEditor.selected.
@@ -517,6 +536,7 @@ func NodeEditorSelected(n *kit.Node) []*kit.Node {
 			out = append(out, k)
 		}
 	}
+
 	return out
 }
 
@@ -525,6 +545,7 @@ func NodeEditorZoom(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
+
 	return nodeedit.NodeEditorZoom(n)
 }
 

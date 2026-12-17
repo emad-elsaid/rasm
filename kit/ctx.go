@@ -177,6 +177,7 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 	for i := range s.Dirty {
 		if rectOverlap(s.Dirty[i], r) {
 			s.Dirty[i] = rectUnion(s.Dirty[i], r)
+
 			return
 		}
 	}
@@ -186,6 +187,7 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 		}
 		s.Dirty[0] = rectUnion(s.Dirty[0], r)
 		s.Dirty = s.Dirty[:1]
+
 		return
 	}
 	s.Dirty = append(s.Dirty, r)
@@ -216,11 +218,14 @@ var (
 func snapshotContexts() []*Context {
 	contextsMu.Lock()
 	defer contextsMu.Unlock()
+
 	return append([]*Context(nil), contexts...)
 }
 
-var animClockSet bool
-var animWakeSet bool
+var (
+	animClockSet bool
+	animWakeSet  bool
+)
 
 // NewContext is BK_context_new: the tree's root claims this context.
 func NewContext(w Widget) *Context {
@@ -256,6 +261,7 @@ func NewContext(w Widget) *Context {
 	}
 	contexts = append(contexts, ctx)
 	contextsMu.Unlock()
+
 	return ctx
 }
 
@@ -351,17 +357,6 @@ func (ctx *Context) SetHeader(w Widget) {
 	ctx.LayoutDirty = true
 }
 
-// forget is bk_forget: a subtree leaves the context's interaction state.
-func (ctx *Context) forget(subtree *Node) {
-	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
-		hooks.Forget(ctx, subtree)
-	}
-	ctx.contextInput.forget(subtree)
-	ctx.contextPopup.forget(ctx, subtree)
-	ctx.contextAnimation.forget(subtree)
-	ctx.undoForget(subtree)
-}
-
 // Deliver hands a typed event to its node, or to the context when n is
 // nil (context-level events: menu items, hotkeys).
 func (ctx *Context) Deliver(n *Node, e Event) {
@@ -375,12 +370,14 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 		if ctx.On != nil {
 			ctx.On(e)
 		}
+
 		return
 	}
 	if n == nil {
 		if ctx.On != nil {
 			ctx.On(e)
 		}
+
 		return
 	}
 	// an area notice reaches its screen's handler first, as the old
@@ -397,8 +394,7 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 	}
 }
 
-// emit delivers an event to the node's handler, or to the context's
-// when the event is context-level (a menu item, a hotkey).
+// Emit converts a numeric event to a typed event and delivers it to the node or context.
 func (ctx *Context) Emit(n *Node, kind int, ref any, a, b float64) {
 	ctx.Deliver(n, eventOf(n, kind, ref, a, b))
 }
@@ -441,6 +437,17 @@ func (ctx *Context) DirtyRect(r Rect) {
 	ctx.add(ctx, r)
 }
 
+// forget is bk_forget: a subtree leaves the context's interaction state.
+func (ctx *Context) forget(subtree *Node) {
+	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
+		hooks.Forget(ctx, subtree)
+	}
+	ctx.contextInput.forget(subtree)
+	ctx.contextPopup.forget(ctx, subtree)
+	ctx.contextAnimation.forget(subtree)
+	ctx.undoForget(subtree)
+}
+
 // damageGrown is damage_grown: the rect plus a margin joins the damage.
 func (ctx *Context) damageGrown(r Rect, m int) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
@@ -476,7 +483,7 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 
 	n.Shown = Rect{}
 	for _, k := range n.Kids {
-		ctx.damageForget(k, inPopup || n.Meta.Flags&(ClsPopup) != 0)
+		ctx.damageForget(k, inPopup || n.Meta.Flags&ClsPopup != 0)
 	}
 }
 
@@ -491,8 +498,10 @@ func classMargin(n *Node) int {
 func damageMargin(n *Node, inPopup bool) int {
 	if inPopup {
 		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
+
 		return max(shadow, classMargin(n))
 	}
+
 	return classMargin(n)
 }
 
@@ -500,10 +509,11 @@ func damageMargin(n *Node, inPopup bool) int {
 // node_in_popup: a class-flag walk, no context needed).
 func nodeInPopup(n *Node) bool {
 	for ; n != nil; n = n.Parent {
-		if n.Meta.Flags&(ClsPopup) != 0 {
+		if n.Meta.Flags&ClsPopup != 0 {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -544,6 +554,7 @@ func (n *Node) Contains(x, y int) bool {
 // clipExcludes is clip_excludes: a geometry clip rules the point out.
 func (n *Node) clipExcludes(x, y int) bool {
 	g := n.Geom
+
 	return g != nil && g.HasClip &&
 		(x < g.Clip[0] || y < g.Clip[1] || x >= g.Clip[0]+g.Clip[2] || y >= g.Clip[1]+g.Clip[3])
 }
@@ -562,9 +573,10 @@ func Hit(n *Node, x, y int) *Node {
 			return f
 		}
 	}
-	if n.Meta.Flags&(ClsInteractive) != 0 || n.Flags&NFEvents != 0 {
+	if n.Meta.Flags&ClsInteractive != 0 || n.Flags&NFEvents != 0 {
 		return n
 	}
+
 	return nil
 }
 
@@ -582,6 +594,7 @@ func (n *Node) Pressed() bool {
 func IsHovered(w Widget) bool {
 	n := baseOf(w)
 	ctx := n.Ctx()
+
 	return ctx != nil && ctx.Hover == n && n.Enabled()
 }
 
@@ -589,6 +602,7 @@ func IsHovered(w Widget) bool {
 func IsPressed(w Widget) bool {
 	n := baseOf(w)
 	ctx := n.Ctx()
+
 	return ctx != nil && ctx.Grab == n && ctx.Hover == n
 }
 
@@ -598,12 +612,13 @@ func ScrollTake(rem *float32, px float32) int {
 	*rem += px
 	whole := int(*rem) // truncates toward zero, as the C
 	*rem -= float32(whole)
+
 	return whole
 }
 
 // ScrollAtEnd is bk_scroll_at_end.
-func ScrollAtEnd(pos, max int, px float32) bool {
-	return (px > 0 && pos <= 0) || (px < 0 && pos >= max)
+func ScrollAtEnd(pos, limit int, px float32) bool {
+	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }
 
 // Ceil rounds a float up.
@@ -612,5 +627,6 @@ func Ceil(v float32) float32 {
 	if v > float32(i) {
 		return float32(i + 1)
 	}
+
 	return float32(i)
 }

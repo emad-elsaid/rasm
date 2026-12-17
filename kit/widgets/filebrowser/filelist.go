@@ -18,38 +18,57 @@ import (
 
 // -- file types (ED_path_extension_type, ED_file_extension_icon) --------
 
-var gExtScript = []string{".py"}
-var gExtText = []string{
-	".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
-	".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
-	".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg"}
-var gExtFont = []string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}
-var gExtBtx = []string{".btx"}
-var gExtVolume = []string{".vdb"}
-var gExtArchive = []string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}
-var gExt3D = []string{
-	".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
-	".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl"}
+var (
+	gExtScript = []string{".py"}
+	gExtText   = []string{
+		".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
+		".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
+		".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg",
+	}
+)
+
+var (
+	gExtFont    = []string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}
+	gExtBtx     = []string{".btx"}
+	gExtVolume  = []string{".vdb"}
+	gExtArchive = []string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}
+	gExt3D      = []string{
+		".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
+		".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl",
+	}
+)
+
 var gExtImage = []string{
 	".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif", ".tiff", ".tx",
 	".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr", ".psd", ".pdd", ".psb", ".webp",
-	".avif", ".gif"}
+	".avif", ".gif",
+}
+
 var gExtMovie = []string{
 	".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts", ".mts",
 	".ts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg", ".mpg",
-	".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm"}
+	".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm",
+}
+
 var gExtAudio = []string{
 	".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma",
-	".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus"}
+	".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
+}
 
 // gFileTypes is ED_path_extension_type's order: first match wins.
 var gFileTypes = []struct {
 	exts []string
 	icon string
 }{
-	{gExtScript, "FILE_SCRIPT"}, {gExtText, "FILE_TEXT"}, {gExtFont, "FILE_FONT"},
-	{gExtBtx, "FILE_BLANK"}, {gExtVolume, "FILE_VOLUME"}, {gExtArchive, "FILE_ARCHIVE"},
-	{gExt3D, "FILE_3D"}, {gExtImage, "FILE_IMAGE"}, {gExtMovie, "FILE_MOVIE"},
+	{gExtScript, "FILE_SCRIPT"},
+	{gExtText, "FILE_TEXT"},
+	{gExtFont, "FILE_FONT"},
+	{gExtBtx, "FILE_BLANK"},
+	{gExtVolume, "FILE_VOLUME"},
+	{gExtArchive, "FILE_ARCHIVE"},
+	{gExt3D, "FILE_3D"},
+	{gExtImage, "FILE_IMAGE"},
+	{gExtMovie, "FILE_MOVIE"},
 	{gExtAudio, "FILE_SOUND"},
 }
 
@@ -64,6 +83,7 @@ func asciiIEq(a, b string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -73,6 +93,7 @@ func extIn(dot string, exts []string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -95,6 +116,7 @@ func fbFileIconName(name string) string {
 			return t.icon
 		}
 	}
+
 	return "FILE_BLANK"
 }
 
@@ -102,6 +124,7 @@ func fbFileIconName(name string) string {
 
 func fbSameDay(a, b time.Time) bool {
 	al, bl := a.In(time.Local), b.In(time.Local)
+
 	return al.Year() == bl.Year() && al.YearDay() == bl.YearDay()
 }
 
@@ -115,12 +138,14 @@ func fbFormatDatetime(f *fileBrowser, t time.Time) string {
 	if fbSameDay(lt, f.yesterday) {
 		return "Yesterday " + hm
 	}
+
 	return lt.Format("02 Jan 2006 15:04")
 }
 
 // fbEntryAdd is fb_entry_add.
 func fbEntryAdd(f *fileBrowser, name string) *FBEntry {
 	f.all = append(f.all, FBEntry{Name: name})
+
 	return &f.all[len(f.all)-1]
 }
 
@@ -178,6 +203,7 @@ func fbVisEntry(f *fileBrowser, i int) *FBEntry {
 	if i >= 0 && i < f.nvis {
 		return &f.all[f.vis[i]]
 	}
+
 	return nil
 }
 
@@ -191,6 +217,7 @@ func fbFilterIndex(f *fileBrowser) int {
 	if f.filterDD != nil {
 		return int(f.filterDD.Value)
 	}
+
 	return 0
 }
 
@@ -206,6 +233,7 @@ func fbCountSelected(f *fileBrowser, filesOnly bool) (count, last int) {
 		count++
 		last = i
 	}
+
 	return count, last
 }
 
@@ -237,6 +265,7 @@ func fbCmpEntries(f *fileBrowser, ia, ib int) int {
 	if f.invert {
 		return -r
 	}
+
 	return r
 }
 
@@ -253,6 +282,7 @@ func fbFold(c byte) int {
 	if c >= 'A' && c <= 'Z' {
 		return int(c) + 32
 	}
+
 	return int(c)
 }
 
@@ -268,8 +298,10 @@ func fbSpecialMatch(p string, c int) int {
 			if fbFold(p[1]) == c {
 				m = 1
 			}
+
 			return 4 + m
 		}
+
 		return 2
 	}
 	negate := len(p) > 1 && (p[1] == '!' || p[1] == '^')
@@ -284,13 +316,7 @@ func fbSpecialMatch(p string, c int) int {
 		if p[q] == '\\' && q+1 < len(p) {
 			q++
 		}
-		hi := q
-		if q+1 < len(p) && p[q+1] == '-' && q+2 < len(p) && p[q+2] != ']' {
-			hi = q + 2
-			if p[hi] == '\\' && hi+1 < len(p) {
-				hi++
-			}
-		}
+		hi := fbRangeEnd(p, q)
 		if fbFold(p[q]) <= c && c <= fbFold(p[hi]) {
 			m = true
 		}
@@ -301,11 +327,13 @@ func fbSpecialMatch(p string, c int) int {
 		if m != negate {
 			rc = 1
 		}
+
 		return (q+1)*2 + rc
 	}
 	if c == int('[') {
 		return 3
 	}
+
 	return 2
 }
 
@@ -349,6 +377,7 @@ func fbGlobMatch(p, s string) bool {
 	for pi < len(p) && p[pi] == '*' {
 		pi++
 	}
+
 	return pi == len(p)
 }
 
@@ -360,11 +389,12 @@ func fbMatchesFilter(f *fileBrowser, e *FBEntry) bool {
 	}
 	flt := &f.filters[fi]
 
-	any := len(flt.Pats) == 0
-	for i := 0; i < len(flt.Pats) && !any; i++ {
-		any = fbGlobMatch(flt.Pats[i], e.Name)
+	matched := len(flt.Pats) == 0
+	for i := 0; i < len(flt.Pats) && !matched; i++ {
+		matched = fbGlobMatch(flt.Pats[i], e.Name)
 	}
-	return any
+
+	return matched
 }
 
 // fbEntryVisible is entry_visible. pat is "*search*", or "" without one.
@@ -388,6 +418,7 @@ func fbTruncate(s string, n int) string {
 	if len(s) > n {
 		return s[:n]
 	}
+
 	return s
 }
 
@@ -412,16 +443,18 @@ func fbRowName(f *fileBrowser, i int) string {
 	if i < 0 || i >= len(f.vis) || f.vis[i] >= len(f.all) {
 		return ""
 	}
+
 	return f.all[f.vis[i]].Name
 }
 
 // fbRowOf is the visible row of the named entry, -1 when it is not shown.
 func fbRowOf(f *fileBrowser, name string) int {
-	for k := 0; k < f.nvis; k++ {
+	for k := range f.nvis {
 		if name != "" && fbVisEntry(f, k).Name == name {
 			return k
 		}
 	}
+
 	return -1
 }
 
@@ -478,6 +511,7 @@ func fbParseFilter(s string) FBFilter {
 		}
 		rest = rest[n:]
 	}
+
 	return flt
 }
 
@@ -532,15 +566,18 @@ func fbListLayout(rd *kit.Renderer, n *kit.Node) fbLayout {
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
+
 	l.tileH = kit.IRound(kit.Ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
+
 	l.prvW = int(float32(u) * 0.8)   // ICON_DEFAULT_WIDTH_SCALE
 	l.colPad = int(0.5 * float32(u)) // ATTRIBUTE_COLUMN_PADDING
 	l.colW[fbColDate] = int(rd.TextWidth("30 Sep 2099 03:59", false) + 2*float32(l.colPad) + 0.5*float32(u))
 	l.colW[fbColSize] = int(rd.TextWidth("098.7 MiB", false) + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
+
 	return l
 }
 
@@ -549,6 +586,7 @@ func fbColumnX(n *kit.Node, l *fbLayout, c int) int {
 	for k := range c {
 		x += l.colW[k]
 	}
+
 	return x
 }
 
@@ -558,6 +596,7 @@ func fbColumnAt(n *kit.Node, l *fbLayout, x int) int {
 			return c
 		}
 	}
+
 	return -1
 }
 
@@ -580,12 +619,14 @@ func fbViewRect(n *kit.Node, l *fbLayout) kit.Rect {
 // fbTileRect is tile_draw_rect_get (screen space, y down).
 func fbTileRect(n *kit.Node, l *fbLayout, i int) kit.Rect {
 	y := n.Y + l.headerH + l.padTop + l.borderY + i*l.itemH - n.Scroll
+
 	return kit.R(n.X+l.borderX, y, l.tileW, l.tileH)
 }
 
 // FileListRowRect is tile_rect, exported for hosts and tests (Go addition).
 func FileListRowRect(n *kit.Node, i int) kit.Rect {
 	l := fbListLayout(kit.RendererOf(n), n)
+
 	return fbTileRect(n, &l, i)
 }
 
@@ -598,6 +639,7 @@ func fbRowAt(n *kit.Node, l *fbLayout, y int) int {
 	if i < fileBrowserOf(n).nvis {
 		return i
 	}
+
 	return -1
 }
 
@@ -612,6 +654,7 @@ func fbScrollerRects(n *kit.Node, l *fbLayout) (track, thumb kit.Rect) {
 	if wide {
 		alpha = 255
 	}
+
 	return kit.ScrollerRects(area, n.Scroll, fbContentH(n, l), alpha)
 }
 
@@ -729,6 +772,7 @@ func fbDrawHint(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 		h := l.tileH
 		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), kit.ColorShade(rd.Theme.FileBack, 11))
 		rd.TextOut(float32(n.X+rd.Unit()), float32(n.Y+n.H-h)+0.7*float32(rd.Unit()), msg, rd.Theme.FileText, false)
+
 		return
 	}
 	onlyParent := f.nvis == 1 && fbVisEntry(f, 0).Kind == FBKindParent
@@ -781,6 +825,7 @@ func fbDrawColumnHeader(rd *kit.Renderer, n *kit.Node, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
+// Draw clamps scrolling and paints visible entries beneath a fixed header.
 func (w *Filelist) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	l := fbListLayout(rd, n)
@@ -830,7 +875,8 @@ func fbListSee(n *kit.Node, i int) {
 // selected file.
 func fbSyncFilename(f *fileBrowser) {
 	e := fbVisEntry(f, f.active)
-	if f.fname != nil && e != nil && e.Sel && e.Kind == FBKindFile && f.mode != kit.FBModeDirectory {
+	selectedFile := e != nil && e.Sel && e.Kind == FBKindFile
+	if f.fname != nil && selectedFile && f.mode != kit.FBModeDirectory {
 		f.fname.Text = e.Name
 		fbInvalidate(f.fname)
 	}
@@ -846,28 +892,20 @@ func fbClickSelect(f *fileBrowser, i, mods int) {
 		return
 	}
 	multi := f.multiple && e.Kind != FBKindParent
-	if multi && mods&kit.Shift != 0 && f.anchor >= 0 {
+
+	switch {
+	case multi && mods&kit.Shift != 0 && f.anchor >= 0:
 		if mods&kit.Ctrl == 0 {
 			fbSelectNone(f)
 		}
 
-		for k := min(f.anchor, i); k <= max(f.anchor, i); k++ {
-			v := fbVisEntry(f, k)
-			if v == nil {
-				continue
-			}
-			v.Sel = v.Sel || v.Kind != FBKindParent
-		}
-	} else {
-		toggle := multi && mods&kit.Ctrl != 0
-		on := true
-		if toggle {
-			on = !e.Sel
-		}
-		if !toggle {
-			fbSelectNone(f)
-		}
-		e.Sel = on
+		fbSelectRange(f, i)
+	case multi && mods&kit.Ctrl != 0:
+		e.Sel = !e.Sel
+		f.anchor = i
+	default:
+		fbSelectNone(f)
+		e.Sel = true
 		f.anchor = i
 	}
 	f.active = i
@@ -914,22 +952,6 @@ func fbEndRename(n *kit.Node) {
 	}
 }
 
-func (w *Filelist) pressScroller(l *fbLayout, e *kit.InputEvent) int {
-	n := &w.Base
-	f := w.state
-	f.scrollerHot = true
-	track, thumb := fbScrollerRects(n, l)
-	vh := max(1, fbViewH(n, l))
-	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
-		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(n, l))
-		n.Scroll = kit.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
-	}
-	n.DragMode = 1
-	w.dragOrig = n.Scroll
-	kit.Invalidate(n)
-	return 1
-}
-
 // fbPressHeader is file_column_sort_ui_context.
 func fbPressHeader(n *kit.Node, l *fbLayout, e *kit.InputEvent) int {
 	f := fileBrowserOf(n)
@@ -939,9 +961,11 @@ func fbPressHeader(n *kit.Node, l *fbLayout, e *kit.InputEvent) int {
 		f.sort = fbColumns[c].sort
 		fbFilterSort(f)
 	}
+
 	return 1
 }
 
+// Press ends renaming and handles selection, sorting or scrollbar input.
 func (w *Filelist) Press(e *kit.InputEvent) int {
 	n := &w.Base
 	f := w.state
@@ -957,15 +981,18 @@ func (w *Filelist) Press(e *kit.InputEvent) int {
 	i := fbRowAt(n, &l, e.Y)
 	if i >= 0 {
 		fbClickSelect(f, i, e.Mods)
+
 		return 1
 	}
 	fbSelectNone(f) // empty space deselects
 	f.active = -1
 	fbUpdateExec(f)
 	kit.Invalidate(n)
+
 	return 1
 }
 
+// Dbl opens an entry or repeats a header press.
 func (w *Filelist) Dbl(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	f := fileBrowserOf(n)
@@ -975,15 +1002,18 @@ func (w *Filelist) Dbl(e *kit.InputEvent) int {
 		if e.Y < n.Y+l.headerH { // a header click toggles again
 			return w.Press(e)
 		}
+
 		return 1
 	}
 	if !fbVisEntry(f, i).Sel {
 		fbClickSelect(f, i, 0)
 	}
 	fbOpenEntry(f, i)
+
 	return 1
 }
 
+// Drag updates the scroll offset during a scrollbar drag.
 func (w *Filelist) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
@@ -994,19 +1024,23 @@ func (w *Filelist) Drag(e *kit.InputEvent) int {
 	n.Scroll = kit.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(n, &l))/float64(vh)), 0,
 		fbMaxScroll(n, &l))
 	kit.Invalidate(n)
+
 	return 1
 }
 
+// Release ends scrollbar dragging and requests a redraw.
 func (w *Filelist) Release(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	n.DragMode = 0
 	kit.Invalidate(n)
+
 	return 1
 }
 
 // fbScrollerEdge is the left edge of the strip the scroller can cover.
 func fbScrollerEdge(n *kit.Node) int {
 	rd := kit.RendererOf(n)
+
 	return n.X + n.W - int(0.45*float32(rd.Unit())+2*rd.Px()) - int(0.3*float32(rd.Unit()))
 }
 
@@ -1049,16 +1083,20 @@ func fbListMove(n *kit.Node, e *kit.InputEvent) int {
 		hot = fbRowAt(n, &l, e.Y)
 	}
 	fbSetHover(n, &l, hot, onScroller)
+
 	return 0
 }
 
+// Leave clears row and scrollbar hover highlights.
 func (w *Filelist) Leave() int {
 	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
 	fbSetHover(n, &l, -1, false)
+
 	return 0
 }
 
+// Wheel scrolls two rows per step and returns zero at a blocked edge.
 func (w *Filelist) Wheel(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
@@ -1069,6 +1107,7 @@ func (w *Filelist) Wheel(e *kit.InputEvent) int {
 	n.Scroll = ns
 	kit.Invalidate(n) // first, so the hover rows below merge into it
 	fbListMove(n, e)
+
 	return 1
 }
 
@@ -1078,9 +1117,11 @@ func (w *Filelist) Key(e *kit.InputEvent) int {
 	if n.Edit != nil {
 		return kit.EditKey(n, e)
 	}
+
 	return fbKeymap(fileBrowserOf(n), e)
 }
 
+// FinishEdit applies a confirmed nonempty rename and clears the edit row.
 func (w *Filelist) FinishEdit(confirm bool) {
 	n := w.BaseWidget()
 	f := fileBrowserOf(n)
@@ -1092,14 +1133,17 @@ func (w *Filelist) FinishEdit(confirm bool) {
 	kit.Invalidate(n)
 }
 
+// CursorAt requests a text cursor only during renaming.
 func (w *Filelist) CursorAt(x, y int) int {
 	n := w.BaseWidget()
 	if n.Edit != nil {
 		return kit.CursorText
 	}
+
 	return kit.CursorDefault
 }
 
+// Measure returns the pixel size of a 16 by 8 UI unit listing.
 func (w *Filelist) Measure(rd *kit.Renderer) (int, int) {
 	return 16 * rd.Unit(), 8 * rd.Unit()
 }
@@ -1110,6 +1154,7 @@ func fbListPageRows(n *kit.Node) int {
 		return 1
 	}
 	l := fbListLayout(kit.RendererOf(n), n)
+
 	return fbViewH(n, &l) / max(1, l.itemH)
 }
 
@@ -1121,9 +1166,11 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 		return n.Scroll / max(1, l.itemH), fbViewH(n, &l) / max(1, l.itemH),
 			fileBrowserOf(n).nvis
 	}
+
 	return 0, 1, 1
 }
 
+// SetView scrolls axis zero to a row, clamped to the listing bounds.
 func (w *Filelist) SetView(axis, first int) {
 	n := w.BaseWidget()
 	l := fbListLayout(kit.RendererOf(n), n)
@@ -1133,6 +1180,7 @@ func (w *Filelist) SetView(axis, first int) {
 	}
 }
 
+// Filelist displays the filtered entries of its owning browser.
 type Filelist struct {
 	kit.Base
 	state     *fileBrowser
@@ -1140,18 +1188,62 @@ type Filelist struct {
 	RenameRow int
 }
 
+// GetNum reads the rename row index, or -1 when inactive.
 func (w *Filelist) GetNum(key string) (float64, bool) {
 	if key == "rename_row" {
 		return float64(w.RenameRow), true
 	}
+
 	return 0, false
 }
 
+// PointerMove tracks row and scrollbar hover.
 func (w *Filelist) PointerMove(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return fbListMove(n, e)
 }
 
+// WidgetInfo identifies the interactive directory listing.
 func (w *Filelist) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "filelist", Flags: kit.ClsInteractive}
+}
+
+func (w *Filelist) pressScroller(l *fbLayout, e *kit.InputEvent) int {
+	n := &w.Base
+	f := w.state
+	f.scrollerHot = true
+	track, thumb := fbScrollerRects(n, l)
+	vh := max(1, fbViewH(n, l))
+	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
+		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(n, l))
+		n.Scroll = kit.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(n, l))
+	}
+	n.DragMode = 1
+	w.dragOrig = n.Scroll
+	kit.Invalidate(n)
+
+	return 1
+}
+
+func fbRangeEnd(p string, q int) int {
+	hi := q
+	if q+1 < len(p) && p[q+1] == '-' && q+2 < len(p) && p[q+2] != ']' {
+		hi = q + 2
+		if p[hi] == '\\' && hi+1 < len(p) {
+			hi++
+		}
+	}
+
+	return hi
+}
+
+func fbSelectRange(f *fileBrowser, i int) {
+	for k := min(f.anchor, i); k <= max(f.anchor, i); k++ {
+		v := fbVisEntry(f, k)
+		if v == nil {
+			continue
+		}
+		v.Sel = v.Sel || v.Kind != FBKindParent
+	}
 }

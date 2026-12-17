@@ -16,6 +16,7 @@ func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 	if w, h, ok := n.ImageSize(); ok {
 		return w, h
 	}
+
 	return kit.IRound(300 * rd.Px()), kit.IRound(150 * rd.Px())
 }
 
@@ -27,17 +28,20 @@ func videoControlsRects(n *kit.Node) (button, scrub, sound kit.Rect, ok bool) {
 	if v == nil || !v.ControlsOn() || n.H < uu+2*pad || n.W < 3*uu {
 		return button, scrub, sound, false
 	}
+
 	y := n.Y + n.H - uu - pad
 	sw := 0
 	if v.HasAudio() && n.W >= 4*uu {
 		sw = uu + pad
 	}
+
 	button = kit.R(n.X+pad, y, uu, uu)
 	scrub = kit.R(n.X+2*pad+uu, y, n.W-3*pad-uu-sw, uu)
 	sound = kit.R(n.X+n.W-pad-uu, y, 0, uu)
 	if sw != 0 {
 		sound = kit.R(n.X+n.W-pad-uu, y, uu, uu)
 	}
+
 	return button, scrub, sound, true
 }
 
@@ -48,6 +52,7 @@ func videoFormatTime(t float64) string {
 	if sec < 10 {
 		return strconv.Itoa(s/60) + ":0" + strconv.Itoa(sec)
 	}
+
 	return strconv.Itoa(s/60) + ":" + strconv.Itoa(sec)
 }
 
@@ -66,8 +71,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	if !n.Enabled() {
 		st = kit.STDisabled
 	}
-	var col kit.WCol
-	kit.WidgetState(&col, &rd.Theme.Regular, st)
+	col := kit.WidgetState(&rd.Theme.Regular, st)
 	rd.WidgetBut(&col, rb, 0, kit.CnrAll)
 	scrubbing, resume := v.Scrubbing()
 	playing := state == kit.VideoPlaying || (scrubbing && resume)
@@ -82,7 +86,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	if scrubbing {
 		sel = kit.STSelect
 	}
-	kit.WidgetState(&col, &rd.Theme.Numslider, sel)
+	col = kit.WidgetState(&rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
 		factor = float32(kit.ClampD(t/dur, 0, 1))
@@ -90,7 +94,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	rd.WidgetNumslider(&col, &rs, 0, kit.CnrAll, factor)
 	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), col.Text, kit.AlignCenter, false)
 	if ra.W() > 0 {
-		kit.WidgetState(&col, &rd.Theme.Regular, st)
+		col = kit.WidgetState(&rd.Theme.Regular, st)
 		rd.WidgetBut(&col, ra, 0, kit.CnrAll)
 		icon := "PLAY_SOUND"
 		if v.Muted() {
@@ -121,6 +125,7 @@ func videoPress(n *kit.Node, e *kit.InputEvent) int {
 	}
 	if ra.W() > 0 && ra.Inside(e.X, e.Y) {
 		v.SetMuted(!v.Muted())
+
 		return 1
 	}
 	if rb.Inside(e.X, e.Y) {
@@ -129,14 +134,17 @@ func videoPress(n *kit.Node, e *kit.InputEvent) int {
 		} else {
 			v.Play()
 		}
+
 		return 1
 	}
 	if rs.Inside(e.X, e.Y) {
 		v.SetScrubbing(true, v.State() == kit.VideoPlaying)
 		v.Pause()
 		videoScrubTo(n, e.X)
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -147,6 +155,7 @@ func (w *Video) Drag(e *kit.InputEvent) int {
 	if scrubbing, _ := v.Scrubbing(); v != nil && scrubbing {
 		videoScrubTo(n, e.X)
 	}
+
 	return 1
 }
 
@@ -160,6 +169,7 @@ func (w *Video) Release(_ *kit.InputEvent) int {
 			v.Play()
 		}
 	}
+
 	return 1
 }
 
@@ -174,21 +184,28 @@ func videoKey(n *kit.Node, e *kit.InputEvent) int {
 	} else {
 		v.Play()
 	}
+
 	return 1
 }
 
+// Video shows video frames with optional playback controls.
 type Video struct{ kit.Base }
 
+// Press handles play, pause, seek and mute on enabled controls.
 func (w *Video) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return videoPress(n, e)
 }
 
+// Key toggles playback on Space when controls are shown.
 func (w *Video) Key(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return videoKey(n, e)
 }
 
+// WidgetInfo exposes the player as interactive video content.
 func (*Video) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "video", A11yRole: kit.RoleVideo, Flags: kit.ClsInteractive}
 }

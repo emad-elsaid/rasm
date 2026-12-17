@@ -22,6 +22,7 @@ func TestBindConfiguresContextMenu(t *testing.T) {
 	called := false
 	ctx.ContextMenuOpener = func(*kit.Context, *kit.Node, []kit.MenuItem, string, string, int, int) *kit.Node {
 		called = true
+
 		return nil
 	}
 	Bind(ctx)

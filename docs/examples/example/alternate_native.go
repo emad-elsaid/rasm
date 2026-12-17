@@ -6,6 +6,6 @@ package example
 
 import "os"
 
-func alternate() bool {
+func alternateRequested() bool {
 	return os.Getenv("BUI_EXAMPLE_VARIANT") == "alternate"
 }

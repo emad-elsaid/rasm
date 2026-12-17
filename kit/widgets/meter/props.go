@@ -19,15 +19,17 @@ func MeterSetRange(n *kit.Node, first, last float64) {
 	kit.SetPropNum(n, "last", last)
 }
 
-// MeterSetLow, MeterSetHigh and MeterSetOptimum set one mark each.
+// MeterSetLow sets the boundary of the low region.
 func MeterSetLow(n *kit.Node, v float64) {
 	kit.SetPropNum(n, "low", v)
 }
 
+// MeterSetHigh sets the boundary of the high region.
 func MeterSetHigh(n *kit.Node, v float64) {
 	kit.SetPropNum(n, "high", v)
 }
 
+// MeterSetOptimum sets the preferred value used to rank regions.
 func MeterSetOptimum(n *kit.Node, v float64) {
 	kit.SetPropNum(n, "optimum", v)
 }
@@ -37,6 +39,7 @@ func MeterSetFirst(n *kit.Node, v float64) {
 	kit.SetPropNum(n, "first", v)
 }
 
+// MeterSetLast sets the upper endpoint of the displayed range.
 func MeterSetLast(n *kit.Node, v float64) {
 	kit.SetPropNum(n, "last", v)
 }

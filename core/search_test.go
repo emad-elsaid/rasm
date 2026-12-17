@@ -51,6 +51,7 @@ func newMenuSearch() *StringSearch[int] {
 	s.Add("Add Camera", 2, 0)
 	s.Add("Apply Scale", 3, 0)
 	s.Add("Delete", 4, 0)
+
 	return s
 }
 

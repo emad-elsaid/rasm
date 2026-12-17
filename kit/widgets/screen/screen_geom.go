@@ -7,10 +7,10 @@
 
 package screen
 
-import "github.com/emad-elsaid/bui-go/kit"
-
 import (
 	"math"
+
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // scrVert is ScrVert: a corner the areas share.
@@ -33,6 +33,7 @@ var scrVertNext int
 
 func newScrVert(x, y int) *scrVert {
 	scrVertNext++
+
 	return &scrVert{id: scrVertNext, x: x, y: y}
 }
 
@@ -47,6 +48,7 @@ func screenGeomAreaWidth(area *areaData) int {
 func screenGeomVertexAdd(screen *screenData, x, y int) *scrVert {
 	sv := newScrVert(x, y)
 	screen.verts = append(screen.verts, sv)
+
 	return sv
 }
 
@@ -56,11 +58,10 @@ func sortScrVert(v1, v2 **scrVert) {
 	}
 }
 
-func screenGeomEdgeAdd(screen *screenData, v1, v2 *scrVert) *scrEdge {
+func screenGeomEdgeAdd(screen *screenData, v1, v2 *scrVert) {
 	sortScrVert(&v1, &v2)
 	se := &scrEdge{v1: v1, v2: v2}
 	screen.edges = append(screen.edges, se)
-	return se
 }
 
 func screenGeomEdgeIsHorizontal(se *scrEdge) bool {
@@ -74,21 +75,14 @@ func screenGeomFindActiveScredge(screen *screenData, bounds *kit.Rect, mx, my, s
 
 	for _, se := range screen.edges {
 		if screenGeomEdgeIsHorizontal(se) {
-			if se.v1.y > bounds.Ymin && se.v1.y < bounds.Ymax-1 {
-				lo, hi := min(se.v1.x, se.v2.x), max(se.v1.x, se.v2.x)
-				if kit.AbsInt(my-se.v1.y) <= safety && mx >= lo && mx <= hi {
-					return se
-				}
+			if edgeHit(se.v1.y, bounds.Ymin, bounds.Ymax, se.v1.x, se.v2.x, my, mx, safety) {
+				return se
 			}
-		} else {
-			if se.v1.x > bounds.Xmin && se.v1.x < bounds.Xmax-1 {
-				lo, hi := min(se.v1.y, se.v2.y), max(se.v1.y, se.v2.y)
-				if kit.AbsInt(mx-se.v1.x) <= safety && my >= lo && my <= hi {
-					return se
-				}
-			}
+		} else if edgeHit(se.v1.x, bounds.Xmin, bounds.Xmax, se.v1.y, se.v2.y, mx, my, safety) {
+			return se
 		}
 	}
+
 	return nil
 }
 
@@ -100,6 +94,7 @@ func screenFindEdge(screen *screenData, v1, v2 *scrVert) *scrEdge {
 			return se
 		}
 	}
+
 	return nil
 }
 
@@ -109,7 +104,6 @@ func verticesScalePass(screenNode *kit.Node, screenRect *kit.Rect) bool {
 	screen := screenDataOf(screenNode)
 	screenSizeX := screenRect.SizeX()
 	screenSizeY := screenRect.SizeY()
-	needsAnotherPass := false
 
 	lo := [2]float32{20000, 20000}
 	hi := [2]float32{0, 0}
@@ -123,42 +117,57 @@ func verticesScalePass(screenNode *kit.Node, screenRect *kit.Rect) bool {
 	screenSizeXPrev := int(hi[0]-lo[0]) + 1
 	screenSizeYPrev := int(hi[1]-lo[1]) + 1
 
-	if screenSizeXPrev != screenSizeX || screenSizeYPrev != screenSizeY {
-		facx := float32(screenSizeX-1) / float32(screenSizeXPrev-1)
-		facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
+	if screenSizeXPrev == screenSizeX && screenSizeYPrev == screenSizeY {
+		return false
+	}
+	facx := float32(screenSizeX-1) / float32(screenSizeXPrev-1)
+	facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
+
+	for _, sv := range screen.verts {
+		sv.x = screenRect.Xmin + kit.IRound((float32(sv.x)-lo[0])*facx)
+		sv.x = kit.ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
+		sv.y = screenRect.Ymin + kit.IRound((float32(sv.y)-lo[1])*facy)
+		sv.y = kit.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
+	}
+
+	return enforceAreaHeights(screenNode, screenRect)
+}
+
+func enforceAreaHeights(screenNode *kit.Node, screenRect *kit.Rect) bool {
+	screen := screenDataOf(screenNode)
+	needsAnotherPass := false
+
+	borderWidth := int(math.Ceil(float64(uBorderWidth * kit.RendererOf(screenNode).Scale())))
+	for _, areaNode := range screenNode.Kids {
+		area := areaOf(areaNode)
+		amin := screenHeadersize(
+			kit.RendererOf(screenNode),
+		) + borderWidth + borderWidth - int(
+			kit.RendererOf(screenNode).Px(),
+		)
+		if area.v3.y >= screenRect.Ymax-1 {
+			amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth
+		} else if area.v4.y <= screenRect.Ymin+1 {
+			amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth + 1
+		}
+		if screenGeomAreaHeight(area) >= amin {
+			continue
+		}
+		se := screenFindEdge(screen, area.v4, area.v1)
+		if se == nil || area.v1 == area.v2 {
+			continue
+		}
+		yval := area.v2.y - amin
+		screenGeomSelectConnectedEdge(screen, se)
 
 		for _, sv := range screen.verts {
-			sv.x = screenRect.Xmin + kit.IRound((float32(sv.x)-lo[0])*facx)
-			sv.x = kit.ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
-			sv.y = screenRect.Ymin + kit.IRound((float32(sv.y)-lo[1])*facy)
-			sv.y = kit.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
-		}
-
-		borderWidth := int(math.Ceil(float64(uBorderWidth * kit.RendererOf(screenNode).Scale())))
-		for _, areaNode := range screenNode.Kids {
-			area := areaOf(areaNode)
-			amin := screenHeadersize(kit.RendererOf(screenNode)) + borderWidth + borderWidth - int(kit.RendererOf(screenNode).Px())
-			if area.v3.y >= screenRect.Ymax-1 {
-				amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth
-			} else if area.v4.y <= screenRect.Ymin+1 {
-				amin = screenHeadersize(kit.RendererOf(screenNode)) + borderWidth + 1
-			}
-			if screenGeomAreaHeight(area) < amin {
-				se := screenFindEdge(screen, area.v4, area.v1)
-				if se != nil && area.v1 != area.v2 {
-					yval := area.v2.y - amin
-					screenGeomSelectConnectedEdge(screen, se)
-
-					for _, sv := range screen.verts {
-						if sv != area.v2 && sv != area.v3 && sv.flag {
-							sv.y = yval
-							needsAnotherPass = true
-						}
-					}
-				}
+			if sv != area.v2 && sv != area.v3 && sv.flag {
+				sv.y = yval
+				needsAnotherPass = true
 			}
 		}
 	}
+
 	return needsAnotherPass
 }
 
@@ -176,7 +185,13 @@ func screenGeomVerticesScale(screenNode *kit.Node, screenRect *kit.Rect) {
 }
 
 // screenGeomFindAreaSplitPoint is screen_geom_find_area_split_point.
-func screenGeomFindAreaSplitPoint(screenNode *kit.Node, area *areaData, windowRect *kit.Rect, dirAxis int, fac float32) int {
+func screenGeomFindAreaSplitPoint(
+	screenNode *kit.Node,
+	area *areaData,
+	windowRect *kit.Rect,
+	dirAxis int,
+	fac float32,
+) int {
 	curAreaWidth := screenGeomAreaWidth(area)
 	curAreaHeight := screenGeomAreaHeight(area)
 	areaMinXs := int(areaMinX * kit.RendererOf(screenNode).Scale())
@@ -201,12 +216,8 @@ func screenGeomFindAreaSplitPoint(screenNode *kit.Node, area *areaData, windowRe
 		if area.v2.y < windowRect.Ymax-1 {
 			areaMin += int(kit.RendererOf(screenNode).Px())
 		}
-		if y-area.v1.y < areaMin {
-			y = area.v1.y + areaMin
-		} else if area.v2.y-y < areaMin {
-			y = area.v2.y - areaMin
-		}
-		return y
+
+		return clampSplitPoint(y, area.v1.y, area.v2.y, areaMin)
 	}
 
 	x := area.v1.x + kit.IRound(fac*float32(curAreaWidth))
@@ -217,12 +228,19 @@ func screenGeomFindAreaSplitPoint(screenNode *kit.Node, area *areaData, windowRe
 	if area.v4.x < windowRect.Xmax-1 {
 		areaMin += int(kit.RendererOf(screenNode).Px())
 	}
-	if x-area.v1.x < areaMin {
-		x = area.v1.x + areaMin
-	} else if area.v4.x-x < areaMin {
-		x = area.v4.x - areaMin
+
+	return clampSplitPoint(x, area.v1.x, area.v4.x, areaMin)
+}
+
+func clampSplitPoint(value, start, end, minimum int) int {
+	if value-start < minimum {
+		return start + minimum
 	}
-	return x
+	if end-value < minimum {
+		return end - minimum
+	}
+
+	return value
 }
 
 func vertsFlagClear(screen *screenData) {
@@ -304,6 +322,7 @@ func screenGeomEdgeCanExtend(rd *kit.Renderer, screen *screenData, edge *scrEdge
 		}
 	}
 	vertsFlagClear(screen)
+
 	return canExtend
 }
 
@@ -462,9 +481,21 @@ func screenGeomFree(screen *screenData) {
 func screenFindAreaXY(screenNode *kit.Node, x, y int) *kit.Node {
 	for _, areaNode := range screenNode.Kids {
 		area := areaOf(areaNode)
-		if areaNode.Visible() && x >= area.v1.x && x <= area.v4.x && y >= area.v1.y && y <= area.v2.y {
+		if !areaNode.Visible() {
+			continue
+		}
+		if x >= area.v1.x && x <= area.v4.x && y >= area.v1.y && y <= area.v2.y {
 			return areaNode
 		}
 	}
+
 	return nil
+}
+
+func edgeHit(pos, low, high, a, b, across, along, safety int) bool {
+	if pos <= low || pos >= high-1 {
+		return false
+	}
+
+	return kit.AbsInt(across-pos) <= safety && along >= min(a, b) && along <= max(a, b)
 }

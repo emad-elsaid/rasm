@@ -393,7 +393,8 @@ func keysymName(ks xproto.Keysym) string {
 	if name, ok := xKeysymNames[ks]; ok { // XKeysymToString's database
 		return name
 	}
-	if (ks >= '0' && ks <= '9') || (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z') {
+	letter := ks >= 'a' && ks <= 'z' || ks >= 'A' && ks <= 'Z'
+	if (ks >= '0' && ks <= '9') || letter {
 		return string(rune(ks))
 	}
 	if ks >= 0x20 && ks <= 0x7e {
@@ -405,6 +406,7 @@ func keysymName(ks xproto.Keysym) string {
 	if ks&0xff000000 == 0x01000000 { // X's unnamed Unicode keysyms
 		return fmt.Sprintf("U%04X", ks&0x00ffffff)
 	}
+
 	return ""
 }
 
@@ -449,6 +451,7 @@ func keysymRune(ks xproto.Keysym) rune {
 	case ks&0xff000000 == 0x01000000:
 		return rune(ks & 0x00ffffff)
 	}
+
 	return -1
 }
 
@@ -461,5 +464,6 @@ func keysymText(ks xproto.Keysym, mods int) string {
 	if r < 0x20 || r == 0x7f {
 		return ""
 	}
+
 	return string(r)
 }

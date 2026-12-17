@@ -61,6 +61,7 @@ func TestCommandBufferOwnsInputsAndPreservesOrder(t *testing.T) {
 		if command.Kind == CommandScissor {
 			require.Equal(t, [4]int{2, 3, 4, 5}, command.Rect)
 		}
+
 		return nil
 	})
 	require.NoError(t, buffer.Replay(executor))
@@ -74,12 +75,14 @@ func TestCommandBufferAlphaReplayAndClipParity(t *testing.T) {
 		r.Clear(0, 0, width, height)
 		r.SetAlpha(false)
 		r.FillRect(3, 3, 20, 15, [4]float32{0.9, 0.1, 0.2, 0.5})
+
 		r.SetAlpha(true)
 		r.SetClip(27, 5, 5, 9)
 		r.FillRect(0, 0, width, height, [4]float32{0.2, 0.8, 0.4, 0.5})
 		r.SetClip(0, 0, 0, 0)
 		r.EndFrame()
 	}
+
 	want := NewRaster(width, height)
 	want.SetAlpha(true)
 	wantBackend := NewSoftwareBackend(want)

@@ -24,6 +24,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -44,6 +45,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 	require.NoError(t, png.Encode(&buf, img))
 	path := filepath.Join(t.TempDir(), "cache.png")
 	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o644))
+
 	return path
 }
 

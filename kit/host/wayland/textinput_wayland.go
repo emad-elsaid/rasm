@@ -94,6 +94,7 @@ func (p *imeProtocol) preeditEvent(text string) kit.ImeEvent {
 		}
 		e.CursorPos = e.SelEnd
 	}
+
 	return e
 }
 
@@ -102,7 +103,8 @@ func (p *imeProtocol) preeditEvent(text string) kit.ImeEvent {
 func (p *imeProtocol) apply(a imeApplier) {
 	text := p.preedit
 	// an edit lands after the old preedit is gone
-	if p.composing && (text == "" || p.commitText != "" || p.delBefore > 0 || p.delAfter > 0) {
+	editing := p.commitText != "" || p.delBefore > 0 || p.delAfter > 0
+	if p.composing && (text == "" || editing) {
 		a.End()
 		p.composing = false
 	}
@@ -167,6 +169,7 @@ func (h *hostState) setupTextInput() {
 	if err := writeIDs(h.textInputManager, 1, ti.ID(), h.seat.ID()); err != nil {
 		debugLog("text input: %v", err)
 		h.display.Context().Unregister(ti)
+
 		return
 	}
 	h.textInput = &textInputDriver{ti: ti}
@@ -274,6 +277,7 @@ func (d *textInputDriver) keyboardFocus(win *Window, active bool) {
 			d.proto.cancel(kitImeApplier{ctx: d.win.ctx})
 		}
 		d.haveRect = false
+
 		return
 	}
 	if d.active && d.win == win {
@@ -297,6 +301,7 @@ func (d *textInputDriver) close(win *Window) {
 func (d *textInputDriver) done() {
 	if !d.active || d.win == nil {
 		d.proto.clearPending()
+
 		return
 	}
 	d.proto.apply(kitImeApplier{ctx: d.win.ctx})
@@ -306,17 +311,20 @@ func (d *textInputDriver) done() {
 // sync tells the compositor whether the focused node takes text and where
 // its caret is. It runs after draws and focus changes.
 func (d *textInputDriver) sync(win *Window) {
-	if d.ti == nil || !d.active || d.win != win || win == nil || !win.IsOpen() {
+	if d.ti == nil || !d.active || d.win != win {
 		return
 	}
-	var st kit.ImeState
-	win.ctx.ImeState(&st)
+	if win == nil || !win.IsOpen() {
+		return
+	}
+	st, _ := win.ctx.ImeState()
 	if st.Enabled == 0 {
 		if d.enabled {
 			_ = d.ti.Disable()
 			d.commit()
 			d.enabled, d.haveRect = false, false
 		}
+
 		return
 	}
 	rect := d.cursorRect(win, st)
@@ -326,6 +334,7 @@ func (d *textInputDriver) sync(win *Window) {
 		_ = d.ti.SetCursorRectangle(rect[0], rect[1], rect[2], rect[3])
 		d.commit()
 		d.enabled, d.haveRect, d.lastRect = true, true, rect
+
 		return
 	}
 	if st.Restart != 0 || !d.haveRect || rect != d.lastRect {
@@ -363,6 +372,7 @@ func (d *textInputDriver) cursorRect(win *Window, st kit.ImeState) [4]int32 {
 	y := int32(math.Round(float64(st.CaretY) / scale))
 	w := max(1, int32(math.Round(float64(st.CaretW)/scale)))
 	h := max(1, int32(math.Round(float64(st.CaretH)/scale)))
+
 	return [4]int32{x, y, w, h}
 }
 

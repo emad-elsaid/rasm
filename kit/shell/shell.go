@@ -70,6 +70,7 @@ func ShellSetAppID(id string) {
 func ShellAppID() string {
 	shellMu.Lock()
 	defer shellMu.Unlock()
+
 	return shellState.appID
 }
 
@@ -79,6 +80,7 @@ func ShellSetCallbacks(cb *ShellCallbacks) {
 	defer shellMu.Unlock()
 	if cb == nil {
 		shellState.cb = ShellCallbacks{}
+
 		return
 	}
 	shellState.cb = *cb
@@ -104,6 +106,7 @@ func TraySetIcon(t *Tray, icon string) bool {
 		return false
 	}
 	t.icon = icon
+
 	return false
 }
 
@@ -113,6 +116,7 @@ func TraySetTooltip(t *Tray, tooltip string) bool {
 		return false
 	}
 	t.tooltip = tooltip
+
 	return false
 }
 
@@ -123,6 +127,7 @@ func TraySetMenu(t *Tray, items []kit.MenuItem) bool {
 	}
 	kit.MenuSpecFree(t.menu)
 	t.menu = kit.MenuSpecCopy(items)
+
 	return false
 }
 
@@ -134,6 +139,7 @@ func ShellNotify(title, body, icon string) int {
 	if title == "" && body == "" {
 		return 0
 	}
+
 	return 0
 }
 
@@ -149,6 +155,7 @@ func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 	if ShellFeatures()&ShellFeatureProgress == 0 {
 		return false
 	}
+
 	return win.SetProgress(state, value)
 }
 
@@ -170,6 +177,7 @@ func ShellAddRecent(path string) int {
 	if len(shellState.recent) > MaxRecentFiles {
 		shellState.recent = shellState.recent[:MaxRecentFiles]
 	}
+
 	return 0
 }
 
@@ -177,6 +185,7 @@ func ShellAddRecent(path string) int {
 func RecentFiles() []string {
 	shellMu.Lock()
 	defer shellMu.Unlock()
+
 	return append([]string(nil), shellState.recent...)
 }
 

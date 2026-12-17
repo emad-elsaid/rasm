@@ -10,6 +10,7 @@ func NewNumber() *Number {
 	kit.InitBase(w)
 	w.Vmin = -1e30
 	w.Vmax = 1e30
+
 	return w
 }
 
@@ -20,5 +21,6 @@ func NewSlider() *Slider {
 	w.Vmin = 0
 	w.Vmax = 1
 	w.Flags |= kit.NFHasMin | kit.NFHasMax
+
 	return w
 }

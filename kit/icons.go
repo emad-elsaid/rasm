@@ -14,28 +14,35 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/icons"
 )
 
+// SVGBase is the first ID reserved for SVG icons.
 const SVGBase = icons.SVGBase
 
+// IconImage rasterizes a named SVG icon or returns nil for an unknown name.
 func IconImage(name string, size int, color [4]float32) *gpu.Pixmap {
 	return icons.Image(name, size, color)
 }
 
+// IconTint returns the icon's default tint or nil for an untinted icon.
 func IconTint(icon int) *[4]float32 {
 	return icons.Tint(icon)
 }
 
+// IconsLookup returns the icon ID for a name or zero if unknown.
 func IconsLookup(name string) int {
 	return icons.Lookup(name)
 }
 
+// IconListCount returns the number of names in the icon catalog.
 func IconListCount() int {
 	return icons.ListCount()
 }
 
+// IconListName returns the name at a catalog index or an empty string.
 func IconListName(i int) string {
 	return icons.ListName(i)
 }
 
+// IconName returns the name for an icon ID or an empty string if unknown.
 func IconName(id int) string {
 	return icons.Name(id)
 }
@@ -53,27 +60,8 @@ func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32
 
 // Icon is bk_icon: draw an icon centered at cx, cy.
 func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
-	if icon >= SVGBase && icon < SVGBase+icons.SVGCount() {
-		s := size
-		if s <= 0 {
-			s = float32(rd.IconSize())
-		}
-		var c [4]float32
-		tint := icons.Tint(icon)
-		if color != nil {
-			c = RGBA(*color)
-		} else if tint != nil {
-			c = *tint
-		} else {
-			c = RGBA(rd.Theme.Text) // icon_draw_size: TH_TEXT
-		}
-		c[3] *= alpha
-		if c[3] > 0 {
-			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s)
-		}
-		return
-	}
-	if !icons.HasVector(icon) {
+	svg := icon >= SVGBase && icon < SVGBase+icons.SVGCount()
+	if !svg && !icons.HasVector(icon) {
 		return
 	}
 	s := size
@@ -81,16 +69,27 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 		s = float32(rd.IconSize())
 	}
 	var c [4]float32
-	if color != nil {
+
+	switch tint := icons.Tint(icon); {
+	case color != nil:
 		c = RGBA(*color)
-	} else if tint := icons.Tint(icon); tint != nil {
+	case tint != nil:
 		c = *tint
-	} else {
+	default:
 		c = RGBA(rd.Theme.Text)
-		c[3] *= 0.9
+		if !svg {
+			c[3] *= 0.9
+		}
 	}
 	c[3] *= alpha
-	rd.iconsDraw(icon, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
+	if svg {
+		if c[3] > 0 {
+			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s)
+		}
+
+		return
+	}
+	rd.drawVectorIcon(icon, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
 }
 
 // Tria is bk_tria: 'h' right, 'v' down, 'l' left, 't' up.
@@ -129,7 +128,8 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
 	}
 	out[3] = 255
-	return
+
+	return out
 }
 
 // ColorShade is bk_color_shade.
@@ -138,7 +138,8 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
 	}
 	out[3] = c[3]
-	return
+
+	return out
 }
 
 // ChevronDown is bk_chevron_down.
@@ -150,7 +151,7 @@ func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
 }
 
-func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
+func (rd *Renderer) drawVectorIcon(id int, x, y, s float32, color [4]float32) {
 	lw := max(1, s*0.085)
 	px := func(v float32) float32 { return x + v*s }
 	py := func(v float32) float32 { return y + v*s }
@@ -177,7 +178,7 @@ func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 			n := min(op.NPts, 32)
 
 			pts := make([][2]float32, n)
-			for k := 0; k < n; k++ {
+			for k := range n {
 				p := icons.Point(op, k)
 				pts[k] = [2]float32{px(p[0]), py(p[1])}
 			}
@@ -201,7 +202,7 @@ func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
 	if !icons.HasVector(id) {
 		return
 	}
-	rd.iconsDraw(id, x, y, s, color)
+	rd.drawVectorIcon(id, x, y, s, color)
 }
 
 // -- text with icons --------------------------------------------------
@@ -214,6 +215,7 @@ func textIconLeftCX(rd *Renderer, r Rect) float32 {
 func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
 	if icon == 0 {
 		rd.TextIn(r, s, color, align, false)
+
 		return
 	}
 	u := float32(rd.Unit())
@@ -224,6 +226,7 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align i
 	}
 	if s == "" {
 		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+
 		return
 	}
 	tw := rd.TextWidth(s, false)
@@ -248,12 +251,14 @@ func TextIconCX(r Rect, label string) float32 {
 	if label != "" {
 		return float32(r.Xmin) + 0.2*float32(Unit()) + float32(IconSize())*0.5
 	}
+
 	return float32(r.Xmin) + float32(r.W())*0.5
 }
 
 // TextLabelX is bk_text_label_x.
 func TextLabelX(r Rect) int {
 	u := float32(Unit())
+
 	return int((float32(r.Xmin)+0.2*u+float32(IconSize())*0.5)+float32(IconSize())*0.5+0.25*u) - Pad()
 }
 
@@ -262,6 +267,7 @@ func (rd *Renderer) TextWidthN(s string, n int) float32 {
 	if n < 0 || n > len(s) {
 		n = len(s)
 	}
+
 	return rd.TextWidth(s[:n], false)
 }
 
@@ -271,6 +277,7 @@ func (rd *Renderer) TextUnderline(index int) {
 	rd.UnderlineEnd = index + 1
 }
 
+// TextUnderlineRange selects the byte range [start, end) to underline.
 func (rd *Renderer) TextUnderlineRange(start, end int) {
 	rd.Underline = start
 	rd.UnderlineEnd = end

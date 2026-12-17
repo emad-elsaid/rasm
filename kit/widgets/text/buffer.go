@@ -105,6 +105,7 @@ func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
 	for range na {
 		ctx.Key("", "Delete", 0)
 	}
+
 	return nb+na > 0
 }
 
@@ -120,6 +121,7 @@ func taRuneWindow(s string, caret, before, after int) (a, b int) {
 	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
 		b--
 	}
+
 	return a, b
 }
 
@@ -146,6 +148,7 @@ func TextareaSelection(n *kit.Node) (start, end int, ok bool) {
 	if start > end {
 		start, end = end, start
 	}
+
 	return start, end, true
 }
 
@@ -188,6 +191,7 @@ func TextareaSetText(n *kit.Node, s string) bool {
 	t.anchor = -1
 	taReindex(rd, n)
 	kit.Invalidate(n)
+
 	return true
 }
 
@@ -219,6 +223,7 @@ func taDeleteSelection(rd *kit.Renderer, n *kit.Node) bool {
 	taDeleteRaw(t, a, b)
 	t.caret = a
 	t.anchor = -1
+
 	return true
 }
 
@@ -227,7 +232,9 @@ func TextareaDeleteSelection(n *kit.Node) bool {
 	rd := kit.RendererOf(n)
 	if taDeleteSelection(rd, n) {
 		taReindex(rd, n)
+
 		return true
 	}
+
 	return false
 }

@@ -15,10 +15,12 @@ func streamScene(r *Raster) {
 	r.BeginFrame(480, 400)
 	bg := [4]float32{0.16, 0.16, 0.17, 1}
 	r.FillRect(0, 0, 480, 400, bg)
+
 	red := [4]float32{0.9, 0.2, 0.2, 1}
 	blue := [4]float32{0.2, 0.4, 0.9, 0.6}
 	white := [4]float32{1, 1, 1, 1}
 	green := [4]float32{0.3, 0.85, 0.4, 0.8}
+
 	r.FillRect(10.25, 10.5, 60.5, 20.75, red)
 	r.FrameRect(80, 10, 60, 30, 2, white)
 	r.RoundRect(150.5, 10, 70, 30, 8, blue)
@@ -26,6 +28,7 @@ func streamScene(r *Raster) {
 	r.Circle(290, 25, 14, 2.5, white)
 	r.Ellipse(340, 25, 30, 12, 0, red)
 	r.Ellipse(410, 25, 30, 12, 1.5, white)
+
 	r.Line(10, 60, 120, 95, 1, white)
 	r.Line(10, 100, 120, 100, 2, green)
 	r.Line(130, 60, 140, 110, 3, red)
@@ -36,36 +39,8 @@ func streamScene(r *Raster) {
 	r.Polygon(star, blue)
 	concave := [][2]float32{{330, 60}, {380, 60}, {380, 110}, {355, 85}, {330, 110}}
 	r.Polygon(concave, green)
-	in1 := [4]float32{0.35, 0.35, 0.35, 1}
-	in2 := [4]float32{0.25, 0.25, 0.25, 1}
-	out := [4]float32{0.1, 0.1, 0.1, 1}
-	emb := [4]float32{1, 1, 1, 0.1}
-	r.Widget(320, 60, 120, 24, 5, CornerAll, &in1, &in2, &out, 1, &emb)
-	r.Widget(320, 90, 120, 24, 5, CornerTopLeft|CornerBottomRight, &in1, nil, &out, 2, nil)
-	var wb WidgetBase
-	wb.Rect = [4]float32{10, 130, 140, 22}
-	wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
-	wb.Inner1, wb.Inner2 = in1, in2
-	wb.Outline, wb.Emboss = out, emb
-	wb.Pixelsize = 1
-	r.WidgetBase(&wb)
-	wb.Rect[0] = 160
-	wb.ShadeHorizontal = true
-	r.WidgetBase(&wb)
-	wb.Rect[0] = 310
-	wb.ShadeHorizontal = false
-	wb.Inner1[3], wb.Inner2[3] = 0.5, 0.5
-	r.WidgetBase(&wb)
-	zeroTop := [4]float32{0, 0, 0, 0}
-	greenBot := [4]float32{0.2, 0.8, 0.3, 1}
-	r.Widget(150, 156, 70, 20, 5, CornerAll, &zeroTop, &greenBot, &out, 1, nil)
-	r.Widget(230, 156, 30, 20, 4, CornerAll, &in1, &in2, &out, 20, nil)
-	c0 := [4]float32{1, 0, 0, 1}
-	c1 := [4]float32{0, 1, 0, 1}
-	c2 := [4]float32{0, 0, 1, 1}
-	c3 := [4]float32{1, 1, 0, 0.5}
-	r.Gradient(170, 180, 100, 60, c0, c1, c2, c3)
-	r.HSVCircle(320, 210, 30, 0.9)
+
+	streamSceneWidgets(r)
 	// clip/scissor: the same shapes inside and outside a small rect
 	r.SetClip(100, 260, 120, 40)
 	r.RoundRect(90, 250, 80, 60, 10, red)
@@ -78,6 +53,49 @@ func streamScene(r *Raster) {
 	r.Circle(150, 335, 20, 0, [4]float32{0.2, 0.3, 0.9, 0.5})
 	r.RoundRect(360, 240, 100, 80, 12, [4]float32{0.9, 0.5, 0.1, 0.45})
 	// raw triangle lists: a tiled quad keeps the shared edge exact
+	streamSceneMeshes(r)
+	r.EndFrame()
+}
+
+func streamSceneWidgets(r *Raster) {
+	in1 := [4]float32{0.35, 0.35, 0.35, 1}
+	in2 := [4]float32{0.25, 0.25, 0.25, 1}
+	out := [4]float32{0.1, 0.1, 0.1, 1}
+	emb := [4]float32{1, 1, 1, 0.1}
+	r.Widget(320, 60, 120, 24, 5, CornerAll, &in1, &in2, &out, 1, &emb)
+	r.Widget(320, 90, 120, 24, 5, CornerTopLeft|CornerBottomRight, &in1, nil, &out, 2, nil)
+
+	var wb WidgetBase
+	wb.Rect = [4]float32{10, 130, 140, 22}
+	wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
+	wb.Inner1, wb.Inner2 = in1, in2
+	wb.Outline, wb.Emboss = out, emb
+	wb.Pixelsize = 1
+	r.WidgetBase(&wb)
+
+	wb.Rect[0] = 160
+	wb.ShadeHorizontal = true
+	r.WidgetBase(&wb)
+
+	wb.Rect[0] = 310
+	wb.ShadeHorizontal = false
+	wb.Inner1[3], wb.Inner2[3] = 0.5, 0.5
+	r.WidgetBase(&wb)
+
+	zeroTop := [4]float32{0, 0, 0, 0}
+	greenBot := [4]float32{0.2, 0.8, 0.3, 1}
+	r.Widget(150, 156, 70, 20, 5, CornerAll, &zeroTop, &greenBot, &out, 1, nil)
+	r.Widget(230, 156, 30, 20, 4, CornerAll, &in1, &in2, &out, 20, nil)
+
+	c0 := [4]float32{1, 0, 0, 1}
+	c1 := [4]float32{0, 1, 0, 1}
+	c2 := [4]float32{0, 0, 1, 1}
+	c3 := [4]float32{1, 1, 0, 0.5}
+	r.Gradient(170, 180, 100, 60, c0, c1, c2, c3)
+	r.HSVCircle(320, 210, 30, 0.9)
+}
+
+func streamSceneMeshes(r *Raster) {
 	var triCo [][2]float32
 	var triCol [][4]float32
 	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
@@ -89,8 +107,12 @@ func streamScene(r *Raster) {
 	}
 	r.Triangles(triCo, triCol)
 	// mesh quad: the same tiling through the ImGui path
-	mv := []MeshVertex{{20, 0, 0, 0, 0xFF3070C0}, {80, 0, 0, 0, 0xFF3070C0},
-		{80, 30, 0, 0, 0xFF3070C0}, {20, 30, 0, 0, 0xFF3070C0}}
+	mv := []MeshVertex{
+		{20, 0, 0, 0, 0xFF3070C0},
+		{80, 0, 0, 0, 0xFF3070C0},
+		{80, 30, 0, 0, 0xFF3070C0},
+		{20, 30, 0, 0, 0xFF3070C0},
+	}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	r.Mesh(mv, mi, 0, 0, nil, 110, 365)
 	// image (the SoftwareBackend Image extension draws the pixels)
@@ -105,7 +127,6 @@ func streamScene(r *Raster) {
 	pm := &Pixmap{PX: img, W: 16, H: 12}
 	r.DrawImage(200, 365, 64, 48, pm, nil, 0.9, 0)
 	r.DrawImage(280, 365, 32, 24, pm, nil, 1, ImageNearest)
-	r.EndFrame()
 }
 
 func diffFrames(a, b []uint32) (bad, gross, maxd int) {
@@ -131,13 +152,14 @@ func diffFrames(a, b []uint32) (bad, gross, maxd int) {
 			gross++
 		}
 	}
+
 	return bad, gross, maxd
 }
 
-func diffRect(a, b []uint32, W, x0, y0, x1, y1 int) (bad, gross, maxd int) {
+func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
-			i := y*W + x
+			i := y*width + x
 			d := 0
 
 			for s := 0; s < 32; s += 8 {
@@ -160,7 +182,8 @@ func diffRect(a, b []uint32, W, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 			}
 		}
 	}
-	return
+
+	return bad, gross, maxd
 }
 
 func TestStreamParity(t *testing.T) {
@@ -198,8 +221,10 @@ func TestStreamParityAlpha(t *testing.T) {
 		r.RoundRect(60, 50, 90, 70, 12, [4]float32{0.1, 0.9, 0.3, 0.4})
 		r.EndFrame()
 	}
+
 	cpu := NewRaster(W, H)
 	draw(cpu)
+
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	dst.SetAlpha(true)
@@ -207,6 +232,7 @@ func TestStreamParityAlpha(t *testing.T) {
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
+
 	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
 	t.Logf("alpha stream parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
 		bad, W*H, gross, maxd)
@@ -245,12 +271,14 @@ func TestStreamParityApprox(t *testing.T) {
 	const W, H = 480, 440
 	cpu := NewRaster(W, H)
 	approxScene(cpu)
+
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	approxScene(src)
 	src.DetachSink()
+
 	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
 	total := W * H
 	t.Logf("approx parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
@@ -299,17 +327,21 @@ func TestStreamCallbackOrder(t *testing.T) {
 		EndFrameFunc: func() { events = append(events, "end") },
 	})
 	require.True(t, r.SinkAttached())
+
 	r.BeginFrame(64, 64)
 	r.FillRect(1, 2, 10, 20, [4]float32{1, 1, 1, 1})
+
 	r.SetClip(4, 5, 20, 20)
 	r.FillRect(2, 3, 10, 10, [4]float32{1, 1, 1, 1})
 	r.FillRect(6, 7, 10, 10, [4]float32{1, 1, 1, 1}) // same scissor: no third call
 	r.Line(3, 3, 40, 40, 1, [4]float32{1, 1, 1, 1})
 	r.Points([][2]float32{{8, 8}}, [][4]float32{{1, 1, 1, 1}}, 2)
 	r.DrawText(5, 30, "hi", 12, [4]float32{1, 1, 1, 1})
+
 	r.SetClip(0, 0, 0, 0)
 	r.EndFrame()
 	r.DetachSink()
+
 	require.False(t, r.SinkAttached())
 	require.Equal(t, []string{
 		"begin:64x64",
@@ -340,20 +372,24 @@ func TestStreamGeometryInventory(t *testing.T) {
 		},
 		TextFunc: func(x, y float32, s string, size float32, c [4]float32) { texts++ },
 	})
+
 	r.BeginFrame(128, 128)
 	r.FillRect(1, 1, 20, 20, [4]float32{1, 1, 1, 1})
 	r.RoundRect(2, 2, 20, 20, 5, [4]float32{1, 1, 1, 1})
 	r.Circle(10, 10, 5, 0, [4]float32{1, 1, 1, 1})
 	r.Circle(10, 10, 5, 2, [4]float32{1, 1, 1, 1})
 	r.Ellipse(10, 10, 8, 4, 0, [4]float32{1, 1, 1, 1})
+
 	r.Line(1, 1, 100, 100, 1, [4]float32{1, 1, 1, 1})
 	r.Line(1, 1, 100, 100, 3, [4]float32{1, 1, 1, 1})
 	r.Polygon([][2]float32{{1, 1}, {20, 1}, {10, 20}}, [4]float32{1, 1, 1, 1})
 	r.FillRect(0, 0, 0, 0, [4]float32{1, 1, 1, 1})
+
 	r.Shadow(20, 20, 30, 20, 4, 8, 0.5)
 	r.BoxShadow([4]float32{10, 10, 40, 30}, 6, 6, [4]float32{0, 0, 0, 0.5}, [4]float32{10, 10, 40, 30}, 6)
 	r.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 2)
 	r.DrawText(1, 20, "x", 10, [4]float32{1, 1, 1, 1})
+
 	r.SetClip(2, 2, 20, 20)
 	var pm Pixmap
 	pm.W, pm.H, pm.PX = 2, 2, []uint32{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}
@@ -376,10 +412,12 @@ func TestStreamTextNoGlyphs(t *testing.T) {
 	ss := NewSoftwareBackend(dst)
 	ss.NoText = true
 	src.AttachSink(ss.Sink())
+
 	src.BeginFrame(W, H)
 	ok := src.DrawText(4, 20, "sink", 14, [4]float32{1, 1, 1, 1})
 	src.EndFrame()
 	src.DetachSink()
+
 	require.True(t, ok)
 	require.Equal(t, 1, ss.Stats().Texts)
 
@@ -398,6 +436,7 @@ func TestStreamFontAndImageExtensions(t *testing.T) {
 	var gotImage *Pixmap
 	var gotAlpha float32
 	var gotFlagsImg int
+
 	r := NewRaster(64, 64)
 	r.AttachSink(&FuncSink{
 		FontFunc: func(family string, flags int) { gotFont, gotFlags = family, flags },
@@ -405,11 +444,13 @@ func TestStreamFontAndImageExtensions(t *testing.T) {
 			gotImage, gotAlpha, gotFlagsImg = img, alpha, flags
 		},
 	})
+
 	r.BeginFrame(64, 64)
 	r.SetFont("Test, Sans", FontBold)
 	r.DrawImage(4, 4, 32, 32, pm, nil, 0.75, ImageNearest)
 	r.EndFrame()
 	r.DetachSink()
+
 	require.Equal(t, "Test, Sans", gotFont)
 	require.Equal(t, FontBold, gotFlags)
 	require.Same(t, pm, gotImage)
@@ -429,14 +470,17 @@ func TestSoftwareBackendImageExact(t *testing.T) {
 		r.DrawImage(50, 50, 20, 20, pm, nil, 1, ImageNearest)
 		r.EndFrame()
 	}
+
 	cpu := NewRaster(80, 80)
 	draw(cpu)
+
 	src := NewRaster(80, 80)
 	dst := NewRaster(80, 80)
 	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
+
 	require.Equal(t, cpu.Pixels(), dst.Pixels())
 }
 
@@ -446,6 +490,7 @@ func TestStreamWidgetBaseChecker(t *testing.T) {
 	draw := func(r *Raster) {
 		r.BeginFrame(W, H)
 		r.FillRect(0, 0, W, H, [4]float32{0.16, 0.16, 0.17, 1})
+
 		var wb WidgetBase
 		wb.Rect = [4]float32{20, 10, 140, 20}
 		wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
@@ -454,17 +499,21 @@ func TestStreamWidgetBaseChecker(t *testing.T) {
 		wb.Outline = out
 		wb.Pixelsize = 1
 		wb.AlphaChecker = true
+
 		r.WidgetBase(&wb)
 		r.EndFrame()
 	}
+
 	cpu := NewRaster(W, H)
 	draw(cpu)
+
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	draw(src)
 	src.DetachSink()
+
 	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
 	t.Logf("checker widget: %d bad, %d gross, max %d", bad, gross, maxd)
 	// cells that do not fit inside the rounded inner shape fall back to
@@ -487,9 +536,11 @@ func TestStreamEmptyClipBlocksEmission(t *testing.T) {
 			images++
 		},
 	})
+
 	r.BeginFrame(64, 64)
 	r.SetClip(100, 10, 10, 10) // entirely right of the frame: empty clip
 	white := [4]float32{1, 1, 1, 1}
+
 	r.FillRect(0, 0, 10, 10, white)
 	r.RoundRect(0, 0, 10, 10, 3, white)
 	r.Circle(5, 5, 5, 0, white)
@@ -497,12 +548,14 @@ func TestStreamEmptyClipBlocksEmission(t *testing.T) {
 	r.Polygon([][2]float32{{0, 0}, {10, 0}, {5, 10}}, white)
 	r.Triangles([][2]float32{{0, 0}, {10, 0}, {5, 10}}, [][4]float32{white, white, white})
 	r.Points([][2]float32{{5, 5}}, [][4]float32{white}, 2)
+
 	r.DrawText(2, 20, "x", 10, white)
 	r.DrawImage(0, 0, 10, 10, &Pixmap{W: 1, H: 1, PX: []uint32{0xFFFFFFFF}}, nil, 1, 0)
 	r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
 		[]uint16{0, 1, 2}, 0, 0, nil, 0, 0)
 	r.EndFrame()
 	r.DetachSink()
+
 	require.Zero(t, tris, "no triangle batch may leak through an empty clip")
 	require.Zero(t, lines)
 	require.Zero(t, points)
@@ -527,15 +580,22 @@ func TestStreamMeshScissorSticks(t *testing.T) {
 			}
 		},
 	})
+
 	r.BeginFrame(64, 64)
 	r.SetClip(0, 0, 64, 64)
-	mv := []MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {40, 0, 0, 0, 0xFFFFFFFF},
-		{40, 40, 0, 0, 0xFFFFFFFF}, {0, 40, 0, 0, 0xFFFFFFFF}}
+
+	mv := []MeshVertex{
+		{0, 0, 0, 0, 0xFFFFFFFF},
+		{40, 0, 0, 0, 0xFFFFFFFF},
+		{40, 40, 0, 0, 0xFFFFFFFF},
+		{0, 40, 0, 0, 0xFFFFFFFF},
+	}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	clip := [4]float32{10, 10, 30, 30}
 	r.Mesh(mv, mi, 0, 0, &clip, 0, 0)
 	r.EndFrame()
 	r.DetachSink()
+
 	require.Equal(t, []string{
 		"scissor:0,0,0,0", // SetClip full frame
 		"scissor:10,10,20,20",
@@ -550,8 +610,10 @@ func TestStreamImageTransparentFallback(t *testing.T) {
 	r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ }})
 	r.BeginFrame(32, 32)
 	r.DrawImage(4, 4, 16, 16, &Pixmap{W: 2, H: 2, Format: PixmapARGB, PX: nil}, nil, 1, 0)
-	r.DrawImage(4, 4, 16, 16, &Pixmap{W: 2, H: 2, Format: PixmapARGB,
-		PX: []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC}}, nil, 1, 0)
+	r.DrawImage(4, 4, 16, 16, &Pixmap{
+		W: 2, H: 2, Format: PixmapARGB,
+		PX: []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC},
+	}, nil, 1, 0)
 	r.EndFrame()
 	r.DetachSink()
 	require.Zero(t, tris, "a transparent or pixel-less image must emit nothing")
@@ -566,14 +628,17 @@ func TestStreamBoxShadowOpacityOnce(t *testing.T) {
 			[4]float32{0.1, 0.1, 0.4, 0.5}, [4]float32{20, 20, 60, 40}, 5)
 		r.EndFrame()
 	}
+
 	cpu := NewRaster(W, H)
 	shadow(cpu)
+
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	ss := NewSoftwareBackend(dst)
 	src.AttachSink(ss.Sink())
 	shadow(src)
 	src.DetachSink()
+
 	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
 	t.Logf("hard box shadow: %d bad, %d gross, max %d", bad, gross, maxd)
 	// the ring interior is a solid alpha; double application would double it
@@ -610,12 +675,14 @@ func TestSinkDamageHonorsFullFrame(t *testing.T) {
 	var regions int
 	ss := NewSoftwareBackend(dst)
 	ss.Sink().(*FuncSink).EndFrameFunc = func() { regions++ }
+
 	src := NewRaster(40, 30)
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(40, 30)
 	src.SetAlpha(true)
 	src.Clear(0, 0, 40, 30)
 	src.EndFrameRegion(5, 5, 10, 10) // fullDamage from SetAlpha: must report the full frame
+
 	d := src.Damage()
 	require.Len(t, d, 1)
 	require.Equal(t, [4]int{0, 0, 40, 30}, d[0])
@@ -630,6 +697,7 @@ func TestSinkEmptyRegionReportsFullFrame(t *testing.T) {
 	src.AttachSink(ss.Sink())
 	src.BeginFrame(20, 10)
 	src.EndFrameRegion(3, 3, 0, 5) // an empty region: the C reports the whole frame
+
 	d := src.Damage()
 	require.Len(t, d, 1)
 	require.Equal(t, [4]int{0, 0, 20, 10}, d[0])

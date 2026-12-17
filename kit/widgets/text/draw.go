@@ -95,13 +95,7 @@ func taDrawCaretLine(rd *kit.Renderer, n *kit.Node, a, b int, x float32, line *k
 	rd.ImeDrawUnderline(c, cx, float32(line.Ymax), float32(line.W()), def, false)
 }
 
-// taDraw is ta_draw.
-func (w *Textarea) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	t := taSync(rd, n)
-	ctx := n.Ctx()
-	focused := ctx != nil && ctx.Focus == n
-	r := kit.NodeRect(n)
+func taDrawState(n *kit.Node, focused bool) int {
 	st := 0
 	if !n.Enabled() {
 		st = kit.STDisabled
@@ -111,9 +105,21 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 	if focused {
 		st = kit.STSelect
 	}
-	var colors kit.WCol
-	kit.WidgetState(&colors, &rd.Theme.Textfield, st)
+
+	return st
+}
+
+// Draw paints visible lines, selection, caret and IME composition.
+func (w *Textarea) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
+	t := taSync(rd, n)
+	ctx := n.Ctx()
+	focused := ctx != nil && ctx.Focus == n
+	r := kit.NodeRect(n)
+	st := taDrawState(n, focused)
+	colors := kit.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, n.Corners)
+
 	p := rd.Pad()
 	lh := taLineH(n)
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)

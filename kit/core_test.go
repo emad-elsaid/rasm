@@ -300,14 +300,17 @@ func TestClassPropertyHooks(t *testing.T) {
 		setNum: func(key string, v float64) bool {
 			if key == "special" {
 				special = v
+
 				return true
 			}
+
 			return false
 		},
 		getNum: func(key string) (float64, bool) {
 			if key == "special" {
 				return special, true
 			}
+
 			return 0, false
 		},
 	}

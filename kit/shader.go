@@ -59,5 +59,6 @@ func (rd *Renderer) Shader(rect Rect, source string, uniforms gpu.Uniforms, fall
 	s.image.PX = s.image.PX[:n]
 	imbuf.Premultiply(s.image.PX, rgba, n)
 	rd.R.DrawImage(float32(rect.Xmin), float32(rect.Ymin), float32(w), float32(h), &s.image, nil, 1, 0)
+
 	return nil
 }

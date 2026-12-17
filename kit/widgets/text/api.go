@@ -19,6 +19,7 @@ func NewSearch() *Search {
 	w.Icon = kit.IconsLookup("SEARCH")
 	w.Flags |= kit.NFLive
 	w.Placeholder = "Search"
+
 	return w
 }
 
@@ -38,5 +39,6 @@ func NewTextarea() *Textarea {
 	t.anchor = -1
 	taReindex(kit.RendererOf(n), n)
 	w.Rows = 8
+
 	return w
 }

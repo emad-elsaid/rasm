@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Package orderedjson decodes JSON while retaining object order and duplicate keys.
 package orderedjson
 
 import (
@@ -12,8 +13,10 @@ import (
 	"strconv"
 )
 
+// Kind identifies the active field of a JSON value.
 type Kind uint8
 
+// JSON kinds cover scalars and the two container types.
 const (
 	Null Kind = iota
 	Bool
@@ -23,11 +26,13 @@ const (
 	Object
 )
 
+// Member pairs an object key with its value in source order.
 type Member struct {
 	Key string
 	Val Value
 }
 
+// Value holds a JSON scalar, array or ordered object.
 type Value struct {
 	Kind Kind
 	Str  string
@@ -44,6 +49,7 @@ const (
 	maxDepth  = 32
 )
 
+// Get returns the first member matching key, or nil if absent.
 func (v *Value) Get(key string) *Value {
 	if v == nil || v.Kind != Object {
 		return nil
@@ -54,6 +60,7 @@ func (v *Value) Get(key string) *Value {
 			return &v.Obj[i].Val
 		}
 	}
+
 	return nil
 }
 
@@ -62,6 +69,7 @@ type parser struct {
 	nodes int
 }
 
+// Parse decodes one JSON value subject to BUI size and nesting limits.
 func Parse(data []byte) (*Value, error) {
 	if len(data) > maxInput {
 		return nil, fmt.Errorf("input larger than %d bytes", maxInput)
@@ -76,8 +84,10 @@ func Parse(data []byte) (*Value, error) {
 		if err == nil {
 			err = errors.New("unexpected text after the value")
 		}
+
 		return nil, err
 	}
+
 	return v, nil
 }
 
@@ -94,45 +104,11 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 	case json.Delim:
 		switch t {
 		case '{':
-			if depth >= maxDepth {
-				return nil, errors.New("nested too deeply")
-			}
-			v := &Value{Kind: Object}
-
-			for p.dec.More() {
-				kt, err := p.dec.Token()
-				if err != nil {
-					return nil, err
-				}
-				key, _ := kt.(string)
-				val, err := p.parseValue(depth + 1)
-				if err != nil {
-					return nil, err
-				}
-				v.Obj = append(v.Obj, Member{Key: key, Val: *val})
-			}
-			if _, err := p.dec.Token(); err != nil {
-				return nil, err
-			}
-			return v, nil
+			return p.parseObject(depth)
 		case '[':
-			if depth >= maxDepth {
-				return nil, errors.New("nested too deeply")
-			}
-			v := &Value{Kind: Array}
-
-			for p.dec.More() {
-				val, err := p.parseValue(depth + 1)
-				if err != nil {
-					return nil, err
-				}
-				v.Arr = append(v.Arr, *val)
-			}
-			if _, err := p.dec.Token(); err != nil {
-				return nil, err
-			}
-			return v, nil
+			return p.parseArray(depth)
 		}
+
 		return nil, errors.New("unexpected delimiter")
 	case string:
 		return &Value{Kind: String, Str: t}, nil
@@ -145,11 +121,58 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 		if math.IsInf(f, 0) || math.IsNaN(f) {
 			return nil, fmt.Errorf("bad number: %s", t)
 		}
+
 		return &Value{Kind: Number, Num: f}, nil
 	case bool:
 		return &Value{Kind: Bool, B: t}, nil
 	case nil:
 		return &Value{Kind: Null}, nil
 	}
+
 	return nil, errors.New("unexpected JSON value")
+}
+
+func (p *parser) parseObject(depth int) (*Value, error) {
+	if depth >= maxDepth {
+		return nil, errors.New("nested too deeply")
+	}
+	v := &Value{Kind: Object}
+
+	for p.dec.More() {
+		kt, err := p.dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := kt.(string)
+		val, err := p.parseValue(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		v.Obj = append(v.Obj, Member{Key: key, Val: *val})
+	}
+	if _, err := p.dec.Token(); err != nil {
+		return nil, err
+	}
+
+	return v, nil
+}
+
+func (p *parser) parseArray(depth int) (*Value, error) {
+	if depth >= maxDepth {
+		return nil, errors.New("nested too deeply")
+	}
+	v := &Value{Kind: Array}
+
+	for p.dec.More() {
+		val, err := p.parseValue(depth + 1)
+		if err != nil {
+			return nil, err
+		}
+		v.Arr = append(v.Arr, *val)
+	}
+	if _, err := p.dec.Token(); err != nil {
+		return nil, err
+	}
+
+	return v, nil
 }

@@ -36,6 +36,7 @@ func (w *dialogWindow) IsOpen() bool {
 
 func (w *dialogWindow) Pump() int {
 	w.pumped++
+
 	return 0
 }
 
@@ -55,6 +56,7 @@ func TestFileDialogPumpStops(t *testing.T) {
 		require.NotNil(t, ctx)
 		require.Positive(t, w)
 		require.Positive(t, h)
+
 		return window, nil
 	}, "", kit.FBModeOpen, "", "", nil, false)
 	require.NoError(t, err)

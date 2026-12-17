@@ -49,14 +49,21 @@ func encodeLayerSurface(shellID, surfaceID, layerSurfaceID, layer uint32, namesp
 }
 
 // getLayerSurface is zwlr_layer_shell_v1.get_layer_surface.
-func (s *layerShell) getLayerSurface(win *Window, surface *wl.Surface, layer uint32, namespace string) (*layerSurface, error) {
+func (s *layerShell) getLayerSurface(
+	win *Window,
+	surface *wl.Surface,
+	layer uint32,
+	namespace string,
+) (*layerSurface, error) {
 	ls := &layerSurface{h: s.h, win: win}
 	s.Context().Register(ls)
 	buf := encodeLayerSurface(s.ID(), surface.ID(), ls.ID(), layer, namespace)
 	if err := s.Context().WriteMsg(buf, nil); err != nil {
 		s.Context().Unregister(ls)
+
 		return nil, err
 	}
+
 	return ls, nil
 }
 
@@ -77,6 +84,7 @@ func (ls *layerSurface) setSize(w, h uint32) error {
 	if ls.Context() == nil {
 		return nil
 	}
+
 	return writeIDs(ls, 0, w, h)
 }
 
@@ -85,6 +93,7 @@ func (ls *layerSurface) setAnchor(a uint32) error {
 	if ls.Context() == nil {
 		return nil
 	}
+
 	return writeIDs(ls, 1, a)
 }
 
@@ -93,6 +102,7 @@ func (ls *layerSurface) setExclusiveZone(z int32) error {
 	if ls.Context() == nil {
 		return nil
 	}
+
 	return writeIDs(ls, 2, uint32(z))
 }
 
@@ -101,6 +111,7 @@ func (ls *layerSurface) setKeyboardInteractivity(k uint32) error {
 	if ls.Context() == nil {
 		return nil
 	}
+
 	return writeIDs(ls, 4, k)
 }
 
@@ -109,6 +120,7 @@ func (ls *layerSurface) ackConfigure(serial uint32) error {
 	if ls.Context() == nil {
 		return nil
 	}
+
 	return writeIDs(ls, 6, serial)
 }
 
@@ -171,5 +183,6 @@ func layerSize(a, lw, lh int) (uint32, uint32) {
 	if fillY {
 		hh = 0
 	}
+
 	return ww, hh
 }

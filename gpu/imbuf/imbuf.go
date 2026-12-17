@@ -128,11 +128,15 @@ func newImBufKeys(frames int) uint64 {
 	return imbKey.Add(uint64(frames)) - uint64(frames) + 1
 }
 
+func validDimensions(w, h int) bool {
+	return w > 0 && h > 0 && w <= ImBufMaxSide && h <= ImBufMaxSide
+}
+
 // NewImBuf is imb_alloc: one buffer with uninitialized pixels. A request
 // outside the side or pixel budget returns nil; the budget is checked by
 // division so a large frame count cannot overflow it.
 func NewImBuf(x, y, frames int) *ImBuf {
-	if x <= 0 || y <= 0 || frames <= 0 || x > ImBufMaxSide || y > ImBufMaxSide {
+	if frames <= 0 || !validDimensions(x, y) {
 		return nil
 	}
 	if frames > ImBufMaxPixels/(x*y) {
@@ -152,6 +156,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	if frames > 1 {
 		ib.Delays = make([]int, frames)
 	}
+
 	return ib
 }
 
@@ -163,6 +168,7 @@ func imbAllocationSize(frames, x, y int) int {
 		head += 4 * frames
 	}
 	head = (head + 15) &^ 15
+
 	return head + 4*x*y*frames
 }
 
@@ -178,6 +184,7 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	if ib.Delays != nil && out.Delays != nil {
 		copy(out.Delays, ib.Delays)
 	}
+
 	return out
 }
 
@@ -200,6 +207,7 @@ func (ib *ImBuf) SizeOf() (w, h, frames int) {
 	if ib == nil {
 		return 0, 0, 0
 	}
+
 	return ib.X, ib.Y, ib.Frames
 }
 
@@ -208,15 +216,8 @@ func (ib *ImBuf) Format() int {
 	if ib == nil {
 		return ImageNone
 	}
-	return ib.FType
-}
 
-func (ib *ImBuf) frameSlice(frame int) []uint32 {
-	if ib == nil || frame < 0 || frame >= ib.Frames {
-		return nil
-	}
-	n := ib.X * ib.Y
-	return ib.Rect[frame*n : (frame+1)*n]
+	return ib.FType
 }
 
 // Pixels is BK_imbuf_pixels: the frame's premultiplied words.
@@ -224,6 +225,7 @@ func (ib *ImBuf) Pixels(frame int) []uint32 {
 	if ib == nil || ib.PixmapFormat != gpu.PixmapARGB {
 		return nil
 	}
+
 	return ib.frameSlice(frame)
 }
 
@@ -232,6 +234,7 @@ func (ib *ImBuf) Delay(frame int) int {
 	if ib == nil || ib.Delays == nil || frame < 0 || frame >= ib.Frames {
 		return 0
 	}
+
 	return ib.Delays[frame]
 }
 
@@ -240,6 +243,7 @@ func (ib *ImBuf) LoopsCount() int {
 	if ib == nil {
 		return 0
 	}
+
 	return ib.Loops
 }
 
@@ -250,6 +254,7 @@ func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 		return false
 	}
 	unpremultiply(dst, px, len(px))
+
 	return true
 }
 
@@ -263,6 +268,7 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	if ib.Key != 0 {
 		key = ib.Key + uint64(frame)
 	}
+
 	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: key, Format: ib.PixmapFormat, Stream: ib.Stream}
 }
 
@@ -326,6 +332,7 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], rgba[y*stride:], w)
 	}
+
 	return ib
 }
 
@@ -339,6 +346,7 @@ func FromARGB(argb []uint32, w, h int) *ImBuf {
 		return nil
 	}
 	copy(ib.Rect, argb[:w*h])
+
 	return ib
 }
 
@@ -374,6 +382,7 @@ func decodeStill(data []byte, format int) image.Image {
 	if err != nil {
 		return nil
 	}
+
 	return img
 }
 
@@ -394,6 +403,7 @@ func imageToImBuf(img image.Image) *ImBuf {
 	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], nrgba.Pix[y*nrgba.Stride:], w)
 	}
+
 	return ib
 }
 
@@ -404,6 +414,7 @@ func wuffsPremulPixel(r, g, b, a uint8) uint32 {
 	}
 	a16 := uint32(a) * 0x10201 // 0x101 * 0x101
 	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
+
 	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
 }
 
@@ -427,6 +438,7 @@ func imageToImBufWuffs(img image.Image) *ImBuf {
 			ib.Rect[y*w+x] = wuffsPremulPixel(row[x*4], row[x*4+1], row[x*4+2], row[x*4+3])
 		}
 	}
+
 	return ib
 }
 
@@ -451,6 +463,7 @@ func imageToImBufPremul(img image.Image) *ImBuf {
 			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
 		}
 	}
+
 	return ib
 }
 
@@ -467,6 +480,7 @@ func premulPixel(r, g, b, a uint8) uint32 {
 	pr = (pr + (pr >> 8)) >> 8
 	pg = (pg + (pg >> 8)) >> 8
 	pb = (pb + (pb >> 8)) >> 8
+
 	return uint32(a)<<24 | pr<<16 | pg<<8 | pb
 }
 
@@ -495,6 +509,7 @@ func overPremul(dst, src uint32) uint32 {
 	if a > 255 {
 		a = 255
 	}
+
 	return a<<24 | r<<16 | g<<8 | b
 }
 
@@ -513,36 +528,7 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	_, _, _, _, webpAnim, _ := webpInfo(data)
 	animated := info.Format == ImageGIF || (info.Format == ImageWebP && webpAnim)
 	if animated {
-		if !animPreflight(data, info.Format) {
-			return nil, fmt.Errorf("%w: %s", ErrDecodeBudget, ImageFormatName(info.Format))
-		}
-		var ib *ImBuf
-		if info.Format == ImageGIF {
-			ib = decodeGIF(data)
-		} else {
-			ib = decodeWebPAnim(data)
-		}
-		if ib == nil {
-			return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
-		}
-		ib.FType = info.Format
-		if target.Frame > 0 {
-			ib = extractFrame(ib, target.Frame-1)
-			if ib == nil {
-				return nil, ErrNoFrame
-			}
-		}
-		plan, ok := ImagePlanFor(target, info.Width, info.Height, 1, false)
-		if !ok {
-			return nil, ErrBadDimensions
-		}
-		ib = Finish(ib, &plan)
-		if ib == nil {
-			return nil, ErrDecode
-		}
-		ib.FType = info.Format
-		ib.SrcFlags = info.Flags
-		return ib, nil
+		return decodeAnimFit(data, target, info)
 	}
 	orient := 1
 
@@ -557,39 +543,8 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	if !ok {
 		return nil, ErrBadDimensions
 	}
-	// The pure-Go decoders write straight to an ImBuf; image.Image
-	// decoders (and SVG, which rasterizes at the plan's size) go through
-	// imageToImBuf.
-	var ib *ImBuf
 
-	switch info.Format {
-	case ImageTGA:
-		ib = decodeTGA(data)
-	case ImageQOI:
-		ib = decodeQOI(data)
-	case ImagePNM:
-		ib = decodePNM(data)
-	case ImageHDR:
-		ib = decodeHDR(data)
-	case ImageSVG:
-		w, h := plan.FW, plan.FH
-		if plan.Orient >= 5 {
-			w, h = h, w
-		}
-		ib = decodeSVG(data, w, h)
-	default:
-		img := decodeStill(data, info.Format)
-		if img == nil {
-			return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
-		}
-
-		switch info.Format {
-		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
-			ib = imageToImBufWuffs(img)
-		default:
-			ib = imageToImBuf(img)
-		}
-	}
+	ib := decodePlanned(data, info.Format, plan)
 	if ib == nil {
 		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 	}
@@ -599,6 +554,73 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 		return nil, ErrDecode
 	}
 	ib.SrcFlags = info.Flags
+
+	return ib, nil
+}
+
+func decodePlanned(data []byte, format int, plan ImagePlan) *ImBuf {
+	switch format {
+	case ImageTGA:
+		return decodeTGA(data)
+	case ImageQOI:
+		return decodeQOI(data)
+	case ImagePNM:
+		return decodePNM(data)
+	case ImageHDR:
+		return decodeHDR(data)
+	case ImageSVG:
+		w, h := plan.FW, plan.FH
+		if plan.Orient >= 5 {
+			w, h = h, w
+		}
+
+		return decodeSVG(data, w, h)
+	default:
+		img := decodeStill(data, format)
+		if img == nil {
+			return nil
+		}
+
+		switch format {
+		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
+			return imageToImBufWuffs(img)
+		default:
+			return imageToImBuf(img)
+		}
+	}
+}
+
+func decodeAnimFit(data []byte, target ImageFit, info ImageInfo) (*ImBuf, error) {
+	if !animPreflight(data, info.Format) {
+		return nil, fmt.Errorf("%w: %s", ErrDecodeBudget, ImageFormatName(info.Format))
+	}
+	var ib *ImBuf
+	if info.Format == ImageGIF {
+		ib = decodeGIF(data)
+	} else {
+		ib = decodeWebPAnim(data)
+	}
+	if ib == nil {
+		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
+	}
+	ib.FType = info.Format
+	if target.Frame > 0 {
+		ib = extractFrame(ib, target.Frame-1)
+		if ib == nil {
+			return nil, ErrNoFrame
+		}
+	}
+	plan, ok := ImagePlanFor(target, info.Width, info.Height, 1, false)
+	if !ok {
+		return nil, ErrBadDimensions
+	}
+	ib = Finish(ib, &plan)
+	if ib == nil {
+		return nil, ErrDecode
+	}
+	ib.FType = info.Format
+	ib.SrcFlags = info.Flags
+
 	return ib, nil
 }
 
@@ -614,6 +636,7 @@ func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	}
 	f := FitWithin(maxW, maxH)
 	f.Frame = frame + 1
+
 	return DecodeFit(data, f)
 }
 
@@ -627,6 +650,7 @@ func (ib *ImBuf) Texture(frame int) int {
 	}
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
+
 	return gpu.TextureCreate(ib.X, ib.Y, rgba, ib.X*4)
 }
 
@@ -645,7 +669,17 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	}
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
+
 	return gpu.TextureUpdate(tex, 0, 0, ib.X, ib.Y, rgba, ib.X*4)
+}
+
+func (ib *ImBuf) frameSlice(frame int) []uint32 {
+	if ib == nil || frame < 0 || frame >= ib.Frames {
+		return nil
+	}
+	n := ib.X * ib.Y
+
+	return ib.Rect[frame*n : (frame+1)*n]
 }
 
 // -- animated player (anim.c's public BK_anim_*) -----------------------
@@ -677,6 +711,7 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
 }
 
@@ -691,6 +726,7 @@ func (a *Anim) Next() (*ImBuf, int) {
 	frame := extractFrame(a.ib, a.index)
 	delay := a.ib.Delay(a.index)
 	a.index++
+
 	return frame, delay
 }
 
@@ -703,6 +739,7 @@ func (a *Anim) Info() (w, h, loops, frames int) {
 	if frames < 1 {
 		frames = a.ib.Frames
 	}
+
 	return a.iw, a.ih, a.ib.Loops, frames
 }
 
@@ -755,6 +792,7 @@ func LoadFileLimit(path string, maxW, maxH, maxBytes int) (*ImBuf, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load %q: %w", path, err)
 	}
+
 	return Decode(data, maxW, maxH)
 }
 
@@ -776,5 +814,6 @@ func readFileBounded(path string, maxBytes int) ([]byte, error) {
 	if len(data) > maxBytes {
 		return nil, ErrFileTooLarge
 	}
+
 	return data, nil
 }

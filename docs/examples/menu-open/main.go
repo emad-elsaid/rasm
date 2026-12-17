@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command menu-open opens a File menu programmatically.
 package main
 
 import (

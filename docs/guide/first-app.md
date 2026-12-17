@@ -18,7 +18,7 @@ go mod init example.com/todo
 go get github.com/emad-elsaid/bui-go
 ```
 
-The embedded snippets are the body of `main`. Start with these imports:
+The first five snippets are the body of `main`. Start with these imports:
 
 ```go
 import (
@@ -83,6 +83,19 @@ heading, title input, Add button, and task list are all still there:
 
 ## 6. Mark tasks complete
 
+Add `github.com/emad-elsaid/bui-go/kit` to the imports for the task card’s node.
+From here on, put the snippet at package level and call `buildApp` from `main`:
+
+```go
+func main() {
+    app := buildApp()
+    defer app.Close()
+    if err := app.Run(); err != nil {
+        panic(err)
+    }
+}
+```
+
 Keep the same card and add a checkbox beside it. The checkbox callback stores
 completion as ordinary Go state:
 
@@ -96,8 +109,6 @@ remove that exact card from its parent list:
 
 ::: example todo-step-7
 :::
-
-This step adds the `kit` import for the node reference.
 
 ## 8. Reorder tasks
 

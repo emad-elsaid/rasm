@@ -24,6 +24,7 @@ func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
 	putFixed(buf[8:], x)
 	putFixed(buf[12:], y)
 	wl.PutUint32(buf[16:], offerID)
+
 	return buf
 }
 
@@ -32,28 +33,32 @@ func motionBytes(x, y float32) []byte {
 	wl.PutUint32(buf[0:], 123)
 	putFixed(buf[4:], x)
 	putFixed(buf[8:], y)
+
 	return buf
 }
 
 // dndFixture is a loop-synchronous host with one window and one drag offer.
-func dndFixture(t *testing.T) (*hostState, *dataDevice, *Window, *wl.DataOffer, *[]DragEvent) {
+func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 	t.Helper()
 	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
 	win := &Window{host: h, ctx: kit.NewContext(kit.NewColumn()), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
 	h.windows = []*Window{win}
+
 	offer := &wl.DataOffer{}
 	offer.SetID(9)
 	h.offers[9] = offer
 	d := &dataDevice{h: h}
 	h.dataDevice = d
+
 	var events []DragEvent
 	win.SetDragHandler(func(e DragEvent) { events = append(events, e) })
-	return h, d, win, offer, &events
+
+	return h, d, &events
 }
 
 func TestDragEnterMotionDropURIList(t *testing.T) {
-	h, d, _, _, events := dndFixture(t)
+	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
 	// a drag from this process: the payload is local, no pipe round-trip
 	h.dragSource = &wl.DataSource{}
@@ -84,7 +89,7 @@ func TestDragEnterMotionDropURIList(t *testing.T) {
 }
 
 func TestDragLeave(t *testing.T) {
-	h, d, _, _, events := dndFixture(t)
+	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"text/plain;charset=utf-8"}
 	d.Dispatch(1, -1, enterBytes(1, 5, 1, 2, 9))
 	require.NotNil(t, h.drag)
@@ -95,7 +100,7 @@ func TestDragLeave(t *testing.T) {
 }
 
 func TestDragEnterWithoutATextMimeIsIgnored(t *testing.T) {
-	h, d, _, _, events := dndFixture(t)
+	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"image/png"}
 	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
 	require.Empty(t, *events)
@@ -103,7 +108,7 @@ func TestDragEnterWithoutATextMimeIsIgnored(t *testing.T) {
 }
 
 func TestDragEnterUnknownSurfaceIsIgnored(t *testing.T) {
-	h, d, _, _, events := dndFixture(t)
+	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"text/plain"}
 	d.Dispatch(1, -1, enterBytes(1, 77, 0, 0, 9))
 	require.Empty(t, *events)
@@ -114,7 +119,7 @@ func TestDragEnterUnknownSurfaceIsIgnored(t *testing.T) {
 // enter the destination cannot take must not leave the old drag alive, or a
 // later drop would deliver the old payload.
 func TestDragEnterUnacceptableOfferDropsStaleDrag(t *testing.T) {
-	h, d, _, _, events := dndFixture(t)
+	h, d, events := dndFixture(t)
 	h.offerMimes[9] = []string{"text/plain"}
 	d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
 	require.NotNil(t, h.drag)
@@ -134,7 +139,7 @@ func TestDragEnterUnacceptableOfferDropsStaleDrag(t *testing.T) {
 }
 
 func TestDragDropWithoutEnterDoesNothing(t *testing.T) {
-	_, d, _, _, events := dndFixture(t)
+	_, d, events := dndFixture(t)
 	d.Dispatch(4, -1, nil)
 	d.Dispatch(3, -1, motionBytes(1, 1))
 	d.Dispatch(2, -1, nil)

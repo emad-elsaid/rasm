@@ -28,6 +28,7 @@ func hsvToRGB(h, s, v float32) (r, g, b float32) {
 	nr = kit.ClampF(nr, 0, 1)
 	nb = kit.ClampF(nb, 0, 1)
 	ng = kit.ClampF(ng, 0, 1)
+
 	return ((nr-1)*s + 1) * v, ((ng-1)*s + 1) * v, ((nb-1)*s + 1) * v
 }
 
@@ -48,12 +49,14 @@ func rgbToHSV(r, g, b float32) (h, s, v float32) {
 	h = kit.FAbs(k + (g-b)/(6*chroma+1e-20))
 	s = chroma / (r + 1e-20)
 	v = r
+
 	return h, s, v
 }
 
 // hsvRGBA is hsv_rgba: the wrapped hue to an opaque color.
-func hsvRGBA(h, s, v float32) [4]float32 {
-	r, g, b := hsvToRGB(h-kit.FloorF(h), s, v)
+func hsvRGBA(h, s float32) [4]float32 {
+	r, g, b := hsvToRGB(h-kit.FloorF(h), s, 1)
+
 	return [4]float32{r, g, b, 1}
 }
 
@@ -82,11 +85,13 @@ func colorPickerOf(n *kit.Node) *colorPickerData {
 	if p == nil {
 		return nil
 	}
+
 	return &p.data
 }
 
 func pickerRGBA(p *colorPickerData) [4]float32 {
 	r, g, b := hsvToRGB(p.hsv[0], p.hsv[1], p.hsv[2])
+
 	return [4]float32{r, g, b, p.alpha}
 }
 
@@ -123,6 +128,7 @@ func pickerSync(picker *kit.Node) {
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
 	n := kit.IRound(v * 255)
+
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }
 
@@ -152,8 +158,7 @@ func pickerSetRGB(picker *kit.Node, rgb [3]float32) {
 	pickerSetHSV(picker, h, s, v)
 }
 
-func pickerSliderChanged(slider *kit.Node, data *kit.Node) {
-	picker := data
+func pickerSliderChanged(picker *kit.Node) {
 	p := colorPickerOf(picker)
 	a := float32(p.sl[0].Value)
 	b := float32(p.sl[1].Value)
@@ -174,10 +179,6 @@ func pickerAlphaChanged(slider *kit.Node, data *kit.Node) {
 	picker := data
 	colorPickerOf(picker).alpha = float32(slider.Value)
 	pickerApply(picker)
-}
-
-func pickerTabsChanged(tabs *kit.Node, data *kit.Node) {
-	pickerSync(data)
 }
 
 func pickerHexChanged(hex *kit.Node, data *kit.Node) {
@@ -216,6 +217,7 @@ func colorPickerMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	if p.square {
 		h += int(1.2 * float32(uu))
 	}
+
 	return 10*uu + 2*pad, h + 2*pad
 }
 
@@ -252,7 +254,7 @@ func colorPickerArrange(rd *kit.Renderer, n *kit.Node) {
 		p.alphaSl.Flags &^= kit.NFVisible
 	}
 
-	for i := 0; i < ncol; i++ {
+	for i := range ncol {
 		col[i].Corners = 0
 		if i == 0 {
 			col[i].Corners |= kit.CnrTL | kit.CnrTR
@@ -284,60 +286,40 @@ func colorPickerDestroy(n *kit.Node) {
 func pickerChild(picker *kit.Node, widget kit.Widget) *kit.Node {
 	c := kit.InitBase(widget)
 	picker.Add(c)
+
 	return c
 }
 
-// newColorPicker is bk_picker_new.
-func newColorPicker(swatch *kit.Node) *ColorPicker {
-	w := &ColorPicker{}
-	n := kit.InitBase(w)
-	p := &w.data
-	p.place.Reset()
-	p.swatch = swatch
-	p.square = swatch.Flags&kit.NFSquare != 0
-	p.hsv[0], p.hsv[1], p.hsv[2] = rgbToHSV(swatch.Color[0], swatch.Color[1], swatch.Color[2])
-	p.alpha = swatch.Color[3]
-	if p.square {
-		p.area = pickerChild(n, &HSVSquare{picker: n})
-		p.strip = pickerChild(n, &HueStrip{picker: n})
-	} else {
-		p.area = pickerChild(n, &HSVCircle{picker: n})
-		p.strip = pickerChild(n, &ValueStrip{picker: n})
-	}
+func addPickerFields(n *kit.Node, p *colorPickerData) {
 	p.tabs = menus.NewEnum().BaseWidget()
 	n.Add(p.tabs)
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
 
-	p.tabs.OnChange = func(tabs *kit.Node) { pickerTabsChanged(tabs, n) }
+	p.tabs.OnChange = func(*kit.Node) { pickerSync(n) }
 	for i := range 3 {
 		p.sl[i] = number.NewSlider().BaseWidget()
 		n.Add(p.sl[i])
 		p.sl[i].Step = 0.01
-		p.sl[i].OnChange = func(sl *kit.Node) { pickerSliderChanged(sl, n) }
+		p.sl[i].OnChange = func(*kit.Node) { pickerSliderChanged(n) }
 	}
+
 	p.alphaSl = number.NewSlider().BaseWidget()
 	n.Add(p.alphaSl)
 	p.alphaSl.Label = "A"
 	p.alphaSl.Step = 0.01
 	p.alphaSl.OnChange = func(sl *kit.Node) { pickerAlphaChanged(sl, n) }
+
 	p.hex = text.NewText().BaseWidget()
 	n.Add(p.hex)
 	p.hex.Label = "Hex"
 	p.hex.OnChange = func(hex *kit.Node) { pickerHexChanged(hex, n) }
+
 	p.dropper = controls.NewButton().BaseWidget()
 	n.Add(p.dropper)
 	p.dropper.Icon = kit.IconsLookup("EYEDROPPER")
 	p.dropper.Desc = "Sample a color from the window"
 	p.dropper.OnClick = func(button *kit.Node) { pickerDropperClicked(button, n) }
-	pickerSync(n)
-	return w
-}
-
-// NewColorPicker is the plugin seam for bk_picker_new: the popup a
-// swatch opens.
-func NewColorPicker(swatch *kit.Node) *ColorPicker {
-	return newColorPicker(swatch)
 }
 
 // PickerPart is BK_picker_part.
@@ -359,6 +341,7 @@ func PickerPart(picker *kit.Node, name string) *kit.Node {
 		if i >= 0 && i < 3 {
 			return p.sl[i]
 		}
+
 		return nil
 	case name == "alpha":
 		return p.alphaSl
@@ -367,6 +350,7 @@ func PickerPart(picker *kit.Node, name string) *kit.Node {
 	case name == "dropper":
 		return p.dropper
 	}
+
 	return nil
 }
 
@@ -384,6 +368,7 @@ func partPicker(n *kit.Node) *kit.Node {
 	case *ValueStrip:
 		return p.picker
 	}
+
 	return nil
 }
 
@@ -412,6 +397,7 @@ func partWheel(n *kit.Node, e *kit.InputEvent) int {
 	}
 	p := colorPickerOf(picker)
 	pickerSetHSV(picker, p.hsv[0], p.hsv[1], p.hsv[2]+0.05*float32(e.Delta))
+
 	return 1
 }
 
@@ -419,7 +405,8 @@ func circleGeom(n *kit.Node) (cx, cy, r float32) {
 	r = float32(min(n.W, n.H))*0.5 - 1
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
-	return
+
+	return cx, cy, r
 }
 
 func partDrag(n *kit.Node, e *kit.InputEvent) int {
@@ -451,6 +438,7 @@ func partDrag(n *kit.Node, e *kit.InputEvent) int {
 		v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 		pickerSetHSV(picker, p.hsv[0], p.hsv[1], v)
 	}
+
 	return 1
 }
 
@@ -476,7 +464,7 @@ func hsvSquareDraw(rd *kit.Renderer, n *kit.Node) {
 		return
 	}
 	p := colorPickerOf(picker)
-	hue := hsvRGBA(p.hsv[0], 1, 1)
+	hue := hsvRGBA(p.hsv[0], 1)
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
@@ -494,8 +482,8 @@ func hueStripDraw(rd *kit.Renderer, n *kit.Node) {
 	seg := float32(n.W) / 6
 
 	for i := range 6 {
-		a := hsvRGBA(float32(i)/6, 1, 1)
-		b := hsvRGBA(float32(i+1)/6, 1, 1)
+		a := hsvRGBA(float32(i)/6, 1)
+		b := hsvRGBA(float32(i+1)/6, 1)
 		x0 := kit.IRound(float32(n.X) + float32(i)*seg)
 		x1 := kit.IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
@@ -511,7 +499,7 @@ func valueStripDraw(rd *kit.Renderer, n *kit.Node) {
 		return
 	}
 	p := colorPickerOf(picker)
-	top := hsvRGBA(p.hsv[0], p.hsv[1], 1)
+	top := hsvRGBA(p.hsv[0], p.hsv[1])
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)
@@ -522,6 +510,7 @@ func valueStripDraw(rd *kit.Renderer, n *kit.Node) {
 
 // -- eyedropper (modal: the next click samples the window) --------------
 
+// Press ends modal sampling and reports RGB only for an in-bounds raster pixel.
 func (w *Eyedropper) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	ctx := n.Ctx()
@@ -543,6 +532,7 @@ func (w *Eyedropper) Press(e *kit.InputEvent) int {
 	if ok {
 		w.pick(w.data, rgb)
 	}
+
 	return 1
 }
 
@@ -551,74 +541,121 @@ func eyedropperStart(ctx *kit.Context, pick func(data *kit.Node, rgb [3]float32)
 	ctx.BeginModal(n)
 }
 
+// ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
 type ColorPicker struct {
 	kit.Base
 	data colorPickerData
 }
 
-func (*ColorPicker) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "picker", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags}
+// NewColorPicker builds a popup initialized from the swatch color and display flags.
+func NewColorPicker(swatch *kit.Node) *ColorPicker {
+	w := &ColorPicker{}
+	n := kit.InitBase(w)
+	p := &w.data
+	p.place.Reset()
+	p.swatch = swatch
+	p.square = swatch.Flags&kit.NFSquare != 0
+	p.hsv[0], p.hsv[1], p.hsv[2] = rgbToHSV(swatch.Color[0], swatch.Color[1], swatch.Color[2])
+	p.alpha = swatch.Color[3]
+	if p.square {
+		p.area = pickerChild(n, &HSVSquare{picker: n})
+		p.strip = pickerChild(n, &HueStrip{picker: n})
+	} else {
+		p.area = pickerChild(n, &HSVCircle{picker: n})
+		p.strip = pickerChild(n, &ValueStrip{picker: n})
+	}
+	addPickerFields(n, p)
+	pickerSync(n)
+
+	return w
 }
 
+// WidgetInfo marks the picker as an interactive popup dialog.
+func (*ColorPicker) WidgetInfo() kit.Metadata {
+	return kit.Metadata{
+		Name:     "picker",
+		A11yRole: kit.RoleDialog,
+		Flags:    kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags,
+	}
+}
+
+// Placement returns the mutable popup anchor settings.
 func (w *ColorPicker) Placement() *kit.PopupPlacement {
 	return &w.data.place
 }
 
+// Measure includes extra height for the optional alpha row and horizontal hue strip.
 func (w *ColorPicker) Measure(rd *kit.Renderer) (int, int) {
 	return colorPickerMeasure(rd, w.BaseWidget())
 }
 
+// Arrange places the color area and strip above the numeric and hex controls.
 func (w *ColorPicker) Arrange(rd *kit.Renderer) {
 	colorPickerArrange(rd, w.BaseWidget())
 }
 
+// Draw paints the rounded menu backdrop behind the picker controls.
 func (w *ColorPicker) Draw(rd *kit.Renderer) {
 	colorPickerDraw(rd, w.BaseWidget())
 }
 
+// Destroy clears the reference to the source swatch.
 func (w *ColorPicker) Destroy() {
 	colorPickerDestroy(w.BaseWidget())
 }
 
+// Eyedropper captures the next window press to sample a color.
 type Eyedropper struct {
 	kit.Base
 	pick func(data *kit.Node, rgb [3]float32)
 	data *kit.Node
 }
 
+// WidgetInfo requests a crosshair while sampling.
 func (*Eyedropper) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "eyedropper", Cursor: kit.CursorCrosshair}
 }
 
+// HSVCircle maps angle to hue and radius to saturation.
 type HSVCircle struct {
 	kit.Base
 	picker *kit.Node
 }
+
+// HSVSquare maps horizontal position to saturation and height to value.
 type HSVSquare struct {
 	kit.Base
 	picker *kit.Node
 }
+
+// HueStrip selects hue along the horizontal axis of the square picker.
 type HueStrip struct {
 	kit.Base
 	picker *kit.Node
 }
+
+// ValueStrip adjusts brightness vertically beside the color wheel.
 type ValueStrip struct {
 	kit.Base
 	picker *kit.Node
 }
 
+// WidgetInfo requests a crosshair for interactive wheel selection.
 func (*HSVCircle) WidgetInfo() kit.Metadata {
 	return colorPartInfo("hsv_circle")
 }
 
+// WidgetInfo requests a crosshair for saturation and value selection.
 func (*HSVSquare) WidgetInfo() kit.Metadata {
 	return colorPartInfo("hsv_square")
 }
 
+// WidgetInfo requests a crosshair over the hue gradient.
 func (*HueStrip) WidgetInfo() kit.Metadata {
 	return colorPartInfo("hue_strip")
 }
 
+// WidgetInfo requests a crosshair over the brightness gradient.
 func (*ValueStrip) WidgetInfo() kit.Metadata {
 	return colorPartInfo("value_strip")
 }
@@ -627,66 +664,82 @@ func colorPartInfo(name string) kit.Metadata {
 	return kit.Metadata{Name: name, Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair}
 }
 
+// Press sets hue from angle and saturation from distance to the center.
 func (w *HSVCircle) Press(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Press sets saturation and value from the pointer within the square.
 func (w *HSVSquare) Press(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Press selects a hue from left to right.
 func (w *HueStrip) Press(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Press selects full brightness at the top and black at the bottom.
 func (w *ValueStrip) Press(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Drag tracks the pointer around the wheel with red at the bottom.
 func (w *HSVCircle) Drag(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Drag updates saturation to the right and value upward.
 func (w *HSVSquare) Drag(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Drag limits the hue to 0.9999 at the right edge.
 func (w *HueStrip) Drag(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Drag changes brightness without changing hue or saturation.
 func (w *ValueStrip) Drag(e *kit.InputEvent) int {
 	return partDrag(w.BaseWidget(), e)
 }
 
+// Wheel adjusts HSV value by 0.05 per notch.
 func (w *HSVCircle) Wheel(e *kit.InputEvent) int {
 	return partWheel(w.BaseWidget(), e)
 }
 
+// Wheel adjusts HSV value by 0.05 per notch.
 func (w *HSVSquare) Wheel(e *kit.InputEvent) int {
 	return partWheel(w.BaseWidget(), e)
 }
 
+// Wheel adjusts HSV value by 0.05 per notch without changing hue.
 func (w *HueStrip) Wheel(e *kit.InputEvent) int {
 	return partWheel(w.BaseWidget(), e)
 }
 
+// Wheel adjusts HSV value by 0.05 per notch.
 func (w *ValueStrip) Wheel(e *kit.InputEvent) int {
 	return partWheel(w.BaseWidget(), e)
 }
 
+// Draw paints the hue wheel and marks the current saturation and hue.
 func (w *HSVCircle) Draw(rd *kit.Renderer) {
 	hsvCircleDraw(rd, w.BaseWidget())
 }
 
+// Draw paints the saturation and value gradient for the current hue.
 func (w *HSVSquare) Draw(rd *kit.Renderer) {
 	hsvSquareDraw(rd, w.BaseWidget())
 }
 
+// Draw paints six hue intervals and the current hue marker.
 func (w *HueStrip) Draw(rd *kit.Renderer) {
 	hueStripDraw(rd, w.BaseWidget())
 }
 
+// Draw shades the current color down to black and marks its value.
 func (w *ValueStrip) Draw(rd *kit.Renderer) {
 	valueStripDraw(rd, w.BaseWidget())
 }

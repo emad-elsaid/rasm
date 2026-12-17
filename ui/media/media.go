@@ -23,6 +23,7 @@ func fitIndex(name string) int {
 	if fit, ok := fitNames[name]; ok {
 		return fit
 	}
+
 	return kit.FitContain
 }
 
@@ -32,6 +33,7 @@ func fitName(index int) string {
 			return name
 		}
 	}
+
 	return "contain"
 }
 
@@ -50,6 +52,7 @@ func Image(src string, o ImageOpts) *kit.Node {
 	o.Apply(n)
 	n.SetImageSourceFS(o.FS, src, fitIndex(o.Fit))
 	SetImageFrame(n, o.Frame)
+
 	return n
 }
 
@@ -66,6 +69,7 @@ func ImageFrame(n *kit.Node) *int {
 		return nil
 	}
 	f := n.ImageFrame - 1
+
 	return &f
 }
 
@@ -76,6 +80,7 @@ func SetImageFrame(n *kit.Node, frame *int) {
 	}
 	if frame == nil || *frame < 0 {
 		n.SetImageFrame(0)
+
 		return
 	}
 	n.SetImageFrame(*frame + 1)
@@ -86,6 +91,7 @@ func ImageSize(n *kit.Node) (w, h int, ok bool) {
 	if n == nil {
 		return 0, 0, false
 	}
+
 	return n.ImageSize()
 }
 
@@ -137,32 +143,36 @@ func Video(src string, o VideoOpts) *kit.Node {
 		fit: fitName(fitIndex(o.Fit)), player: kit.NewVideoFS(o.FS, src),
 	}
 	if meta.player != nil {
-		if o.OnState != nil || o.OnEnded != nil {
-			meta.player.SetListener(func(_ *kit.Video, state int, _ any) {
-				if o.OnState != nil {
-					o.OnState(state)
-				}
-				if state == kit.VideoEnded && o.OnEnded != nil {
-					o.OnEnded()
-				}
-			}, nil)
-
-		}
-		if !autoplay {
-			meta.player.Pause()
-		}
-		meta.player.SetLoop(meta.loop)
-		meta.player.SetMuted(meta.muted)
-		meta.player.SetVolume(meta.volume)
-		meta.player.SetAudioEffects(meta.audioEffects)
-		meta.player.SetControls(meta.controls)
-		if meta.poster != "" {
-			meta.player.SetPoster(meta.poster)
-		}
+		meta.configure(o)
 	}
 	n.SetVideo(meta.player, fitIndex(o.Fit))
 	setVideoMeta(n, meta)
+
 	return n
+}
+
+func (meta *videoMeta) configure(o VideoOpts) {
+	if o.OnState != nil || o.OnEnded != nil {
+		meta.player.SetListener(func(_ *kit.Video, state int, _ any) {
+			if o.OnState != nil {
+				o.OnState(state)
+			}
+			if state == kit.VideoEnded && o.OnEnded != nil {
+				o.OnEnded()
+			}
+		}, nil)
+	}
+	if !meta.autoplay {
+		meta.player.Pause()
+	}
+	meta.player.SetLoop(meta.loop)
+	meta.player.SetMuted(meta.muted)
+	meta.player.SetVolume(meta.volume)
+	meta.player.SetAudioEffects(meta.audioEffects)
+	meta.player.SetControls(meta.controls)
+	if meta.poster != "" {
+		meta.player.SetPoster(meta.poster)
+	}
 }
 
 func setVideoMeta(n *kit.Node, m *videoMeta) {
@@ -176,6 +186,7 @@ func metaOf(n *kit.Node) *videoMeta {
 	if s := leafOf(n); s != nil {
 		return s.video
 	}
+
 	return nil
 }
 
@@ -184,6 +195,7 @@ func VideoPlayer(n *kit.Node) *kit.Video {
 	if m := metaOf(n); m != nil {
 		return m.player
 	}
+
 	return nil
 }
 
@@ -208,6 +220,7 @@ func VideoMuted(n *kit.Node) bool {
 	if p := VideoPlayer(n); p != nil {
 		return p.Muted()
 	}
+
 	return false
 }
 
@@ -221,6 +234,7 @@ func VideoPoster(n *kit.Node) string {
 	if m := metaOf(n); m != nil {
 		return m.poster
 	}
+
 	return ""
 }
 
@@ -232,6 +246,7 @@ func VideoFit(n *kit.Node) string {
 	if n == nil {
 		return "contain"
 	}
+
 	return fitName(n.ImageFit)
 }
 

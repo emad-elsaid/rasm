@@ -38,6 +38,7 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 		*p++
 		digits++
 	}
+
 	return uint32(v), digits > 0
 }
 
@@ -51,10 +52,13 @@ func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 	wv, okw := pnmNumber(d, &p)
 	hv, okh := pnmNumber(d, &p)
 	mv, okm := pnmNumber(d, &p)
-	if !okw || !okh || !okm || wv == 0 || hv == 0 || mv == 0 || mv > 65535 ||
-		wv > ImBufMaxSide || hv > ImBufMaxSide || p >= len(d) {
+	if !okw || !okh || !okm || p >= len(d) {
 		return 0, 0, 0, 0, 0, false
 	}
+	if mv == 0 || mv > 65535 || !validDimensions(int(wv), int(hv)) {
+		return 0, 0, 0, 0, 0, false
+	}
+
 	return int(d[1]), int(wv), int(hv), int(mv), p + 1, true
 }
 
@@ -87,25 +91,9 @@ func decodePNM(d []byte) *ImBuf {
 	}
 	var s [3]uint32
 
-	for i := 0; i < w*h; i++ {
-		for c := 0; c < channels; c++ {
-			if ascii {
-				v, ok := pnmNumber(d, &p)
-				if !ok {
-					v = 0 // truncated: black
-				}
-				s[c] = v
-			} else {
-				if bytes == 2 {
-					s[c] = uint32(d[p])<<8 | uint32(d[p+1])
-				} else {
-					s[c] = uint32(d[p])
-				}
-				p += bytes
-			}
-			if s[c] > uint32(maxval) {
-				s[c] = uint32(maxval)
-			}
+	for i := range w * h {
+		for c := range channels {
+			s[c] = min(pnmSample(d, &p, ascii, bytes), uint32(maxval))
 			s[c] = (s[c]*255 + uint32(maxval)/2) / uint32(maxval)
 		}
 		if !color {
@@ -113,5 +101,24 @@ func decodePNM(d []byte) *ImBuf {
 		}
 		ib.Rect[i] = 0xFF000000 | s[0]<<16 | s[1]<<8 | s[2]
 	}
+
 	return ib
+}
+
+func pnmSample(d []byte, p *int, ascii bool, size int) uint32 {
+	if ascii {
+		v, ok := pnmNumber(d, p)
+		if !ok {
+			return 0
+		}
+
+		return v
+	}
+	i := *p
+	*p += size
+	if size == 2 {
+		return uint32(d[i])<<8 | uint32(d[i+1])
+	}
+
+	return uint32(d[i])
 }

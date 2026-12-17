@@ -26,10 +26,14 @@ func TestRecordedSequence(t *testing.T) {
 	r.Line(3, 3, 40, 40, 1, col)
 	r.Points([][2]float32{{8, 8}, {10, 10}}, [][4]float32{col, col}, 3)
 	r.DrawText(6, 20, "hi", 12, col)
-	pm := &gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapARGB,
-		PX: []uint32{0xFF000000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF}}
+
+	pm := &gpu.Pixmap{
+		W: 2, H: 2, Format: gpu.PixmapARGB,
+		PX: []uint32{0xFF000000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFFFF},
+	}
 	src := [4]float32{0, 0, 2, 2}
 	r.DrawImage(6, 7, 8, 8, pm, &src, 0.5, gpu.ImageNearest)
+
 	r.SetFont("Test, Sans", gpu.FontBold)
 	r.SetClip(0, 0, 0, 0)
 	r.EndFrame()
@@ -61,20 +65,7 @@ func TestRecordedSequence(t *testing.T) {
 	require.Equal(t, [4]float32{}, ops[2].Color)
 	require.Equal(t, [4]int{4, 5, 20, 20}, ops[3].Rect)
 
-	fill := [][2]float32{{6, 7}, {16, 7}, {16, 27}, {6, 7}, {16, 27}, {6, 27}}
-	require.Equal(t, fill, ops[4].Coords)
-	require.Equal(t, [][4]float32{col, col, col, col, col, col}, ops[4].Colors)
-
-	require.Equal(t, [][2]float32{{3.5, 3.5}, {40.5, 40.5}}, ops[5].Coords)
-	require.Equal(t, [][4]float32{col, col}, ops[5].Colors)
-
-	require.Equal(t, [][2]float32{{8, 8}, {10, 10}}, ops[6].Coords)
-	require.Equal(t, float32(3), ops[6].Size)
-
-	require.Equal(t, [2]float32{6, 20}, ops[7].Pos)
-	require.Equal(t, "hi", ops[7].Text)
-	require.Equal(t, float32(12), ops[7].Size)
-	require.Equal(t, col, ops[7].Color)
+	checkPrimitives(t, ops, col)
 
 	require.Equal(t, [4]float32{6, 7, 8, 8}, ops[8].Box)
 	require.Equal(t, float32(0.5), ops[8].Alpha)
@@ -165,6 +156,7 @@ func TestMeshCapturesTextureIdentityAndUVs(t *testing.T) {
 
 	ops := rec.Ops()
 	require.Len(t, ops, 2)
+
 	require.Equal(t, recording.Mesh, ops[0].Kind)
 	require.Equal(t, "mesh", ops[0].Kind.String())
 	require.Equal(t, 7, ops[0].MeshTexture)
@@ -172,9 +164,28 @@ func TestMeshCapturesTextureIdentityAndUVs(t *testing.T) {
 	require.Equal(t, [2]float32{2, 3}, ops[0].MeshOffset)
 	require.Equal(t, float32(1), ops[0].MeshVerts[1].U)
 	require.Equal(t, []uint32{0, 1, 2}, ops[0].MeshIndices)
+
 	require.NotEqual(t, ops[0].MeshVerts[1].U, ops[1].MeshVerts[1].U, "two UV mappings are distinguishable")
 	require.Equal(t, 8, ops[1].MeshTexture)
 
 	ops[0].MeshVerts[0].U = 99
 	require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")
+}
+
+func checkPrimitives(t *testing.T, ops []recording.Op, col [4]float32) {
+	t.Helper()
+	fill := [][2]float32{{6, 7}, {16, 7}, {16, 27}, {6, 7}, {16, 27}, {6, 27}}
+	require.Equal(t, fill, ops[4].Coords)
+	require.Equal(t, [][4]float32{col, col, col, col, col, col}, ops[4].Colors)
+
+	require.Equal(t, [][2]float32{{3.5, 3.5}, {40.5, 40.5}}, ops[5].Coords)
+	require.Equal(t, [][4]float32{col, col}, ops[5].Colors)
+
+	require.Equal(t, [][2]float32{{8, 8}, {10, 10}}, ops[6].Coords)
+	require.Equal(t, float32(3), ops[6].Size)
+
+	require.Equal(t, [2]float32{6, 20}, ops[7].Pos)
+	require.Equal(t, "hi", ops[7].Text)
+	require.Equal(t, float32(12), ops[7].Size)
+	require.Equal(t, col, ops[7].Color)
 }

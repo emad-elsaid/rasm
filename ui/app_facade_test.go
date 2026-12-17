@@ -62,25 +62,7 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	app.Magnify(x, y, 1.1, 0)
 	app.Rotate(x, y, 10, 0)
 
-	// the kept raster is reused frame to frame
-	r := app.RenderRaster(320, 240, false)
-	require.Same(t, app.Raster, r)
-	small := app.RenderRaster(100, 80, false)
-	require.NotSame(t, r, small)
-	require.Equal(t, 100, small.Width())
-
-	require.Equal(t, kit.CursorDefault, app.Cursor())
-	app.Close()
-	require.Nil(t, app.Ctx)
-	require.Nil(t, app.Window)
-	app.Close() // idempotent
-	require.Zero(t, app.Press(1, 1, 0))
-	require.Zero(t, app.Release(1, 1, 0))
-	require.Zero(t, app.Motion(1, 1, 0))
-	require.Zero(t, app.Wheel(1, 1, 1, 0))
-	require.Zero(t, app.ContextMenu(1, 1, 0))
-	_, err := app.Open()
-	require.ErrorIs(t, err, ErrAppClosed)
+	checkRasterAndClose(t, app)
 }
 
 func TestNilAppSafe(t *testing.T) {
@@ -147,4 +129,27 @@ func TestLiveApp(t *testing.T) {
 
 	require.NoError(t, app.RunFor(40*time.Millisecond))
 	require.NotZero(t, win.Frames())
+}
+
+func checkRasterAndClose(t *testing.T, app *App) {
+	t.Helper()
+	// the kept raster is reused frame to frame
+	r := app.RenderRaster(320, 240, false)
+	require.Same(t, app.Raster, r)
+	small := app.RenderRaster(100, 80, false)
+	require.NotSame(t, r, small)
+	require.Equal(t, 100, small.Width())
+
+	require.Equal(t, kit.CursorDefault, app.Cursor())
+	app.Close()
+	require.Nil(t, app.Ctx)
+	require.Nil(t, app.Window)
+	app.Close() // idempotent
+	require.Zero(t, app.Press(1, 1, 0))
+	require.Zero(t, app.Release(1, 1, 0))
+	require.Zero(t, app.Motion(1, 1, 0))
+	require.Zero(t, app.Wheel(1, 1, 1, 0))
+	require.Zero(t, app.ContextMenu(1, 1, 0))
+	_, err := app.Open()
+	require.ErrorIs(t, err, ErrAppClosed)
 }

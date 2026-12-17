@@ -53,23 +53,25 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 		line = line[:63] // the C copies into a char[64]
 	}
 	var hh, ww int
-	if n, err := fmt.Sscanf(string(line), "-Y %d +X %d", &hh, &ww); n != 2 || err != nil ||
-		ww <= 0 || hh <= 0 || ww > ImBufMaxSide || hh > ImBufMaxSide {
+	if n, err := fmt.Sscanf(string(line), "-Y %d +X %d", &hh, &ww); n != 2 || err != nil || !validDimensions(ww, hh) {
 		return 0, 0, 0, false
 	}
+
 	return ww, hh, p + nl + 1, true
 }
 
 // hdrReadScanline is read_scanline: one RGBE scanline into scan
 // (w * 4 bytes), the bytes consumed, 0 on error.
 func hdrReadScanline(d []byte, scan []byte, w int) int {
-	if w < hdrMinELen || w > hdrMaxELen || len(d) < 4 || d[0] != 2 || d[1] != 2 || d[2]&0x80 != 0 {
+	rle := len(d) >= 4 && d[0] == 2 && d[1] == 2 && d[2]&0x80 == 0
+	if w < hdrMinELen || w > hdrMaxELen || !rle {
 		// flat (uncompressed) scanline
 		n := w * 4
 		if len(d) < n {
 			return 0
 		}
 		copy(scan, d[:n])
+
 		return n
 	}
 	if int(d[2])<<8|int(d[3]) != w {
@@ -78,38 +80,48 @@ func hdrReadScanline(d []byte, scan []byte, w int) int {
 	p := 4
 	// new RLE: the four components one after the other
 	for c := range 4 {
-		x := 0
-		for x < w {
-			if p >= len(d) {
+		p = hdrChannel(d, scan, w, c, p)
+		if p == 0 {
+			return 0
+		}
+	}
+
+	return p
+}
+
+func hdrChannel(d, scan []byte, w, c, p int) int {
+	x := 0
+	for x < w {
+		if p >= len(d) {
+			return 0
+		}
+		code := int(d[p])
+		p++
+		if code > 128 { // run
+			code &= 127
+			if p >= len(d) || x+code > w {
 				return 0
 			}
-			code := int(d[p])
+			v := d[p]
 			p++
-			if code > 128 { // run
-				code &= 127
-				if p >= len(d) || x+code > w {
-					return 0
-				}
-				v := d[p]
+
+			for range code {
+				scan[4*x+c] = v
+				x++
+			}
+		} else { // literal
+			if code == 0 || x+code > w || p+code > len(d) {
+				return 0
+			}
+
+			for range code {
+				scan[4*x+c] = d[p]
 				p++
-
-				for i := 0; i < code; i++ {
-					scan[4*x+c] = v
-					x++
-				}
-			} else { // literal
-				if code == 0 || x+code > w || p+code > len(d) {
-					return 0
-				}
-
-				for i := 0; i < code; i++ {
-					scan[4*x+c] = d[p]
-					p++
-					x++
-				}
+				x++
 			}
 		}
 	}
+
 	return p
 }
 
@@ -130,6 +142,7 @@ func imbSRGBTable() [imbSRGBSteps + 1]byte {
 		}
 		lut[i] = byte(s*255 + 0.5)
 	}
+
 	return lut
 }
 
@@ -141,6 +154,7 @@ func imbSRGB(lut *[imbSRGBSteps + 1]byte, v float32) uint32 {
 	case v > 0:
 		return uint32(lut[int(v*imbSRGBSteps)])
 	}
+
 	return 0
 }
 
@@ -179,5 +193,6 @@ func decodeHDR(d []byte) *ImBuf {
 				imbSRGB(&lut, (float32(c[2])+0.5)*f)
 		}
 	}
+
 	return ib
 }

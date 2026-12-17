@@ -15,6 +15,7 @@ var testRD = NewRenderer()
 func testFrame(r *gpu.Raster) *Renderer {
 	testRD.Theme = ActiveTheme()
 	testRD.BeginFrame(r, r.Width(), r.Height())
+
 	return testRD
 }
 

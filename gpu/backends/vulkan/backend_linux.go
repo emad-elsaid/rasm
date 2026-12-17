@@ -20,6 +20,11 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
+const (
+	defaultMaxTextures = 256
+	defaultVertexBytes = 1 << 20
+)
+
 // fenceTimeout bounds GPU waits in nanoseconds so a hung device fails over.
 const fenceTimeout = uint64(2e9)
 
@@ -130,11 +135,6 @@ type Backend struct {
 	dma        dmabufState
 }
 
-// onClose registers a destroyer; dispose runs them in reverse order.
-func (b *Backend) onClose(f func()) {
-	b.cleanup = append(b.cleanup, f)
-}
-
 // New creates a headless Vulkan backend with the default config.
 func New() (*Backend, error) {
 	return NewWithConfig(Config{})
@@ -150,12 +150,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Backend{api: a, lib: lib, maxTextures: cfg.MaxTextures,
+	b := &Backend{
+		api: a, lib: lib, maxTextures: cfg.MaxTextures,
 		images:    frame.NewCache[imageKey, *entry](cfg.MaxTextures),
 		meshes:    frame.NewCache[meshKey, *entry](cfg.MaxTextures),
 		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
 		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize,
-		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes}
+		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes,
+	}
 	b.onClose(func() { _ = purego.Dlclose(lib) })
 	ok := false
 	defer func() {
@@ -164,9 +166,64 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		}
 	}()
 
+	if err := b.openInstance(cfg); err != nil {
+		return nil, err
+	}
+
+	if err := b.openDevice(); err != nil {
+		return nil, err
+	}
+	if err := b.init(); err != nil {
+		return nil, err
+	}
+	if cfg.Width > 0 && cfg.Height > 0 {
+		if err := b.resize(cfg.Width, cfg.Height); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Width > 0 && cfg.Height > 0 && b.surface != 0 {
+		if err := b.ensureSwapchain(cfg.Width, cfg.Height); err != nil {
+			return nil, err
+		}
+	}
+	b.initSink()
+	ok = true
+
+	return b, nil
+}
+
+// Sink returns the callbacks to install with gpu.Raster.AttachSink.
+func (b *Backend) Sink() gpu.Sink {
+	return b.sink
+}
+
+// Info returns the device identity of the live instance.
+func (b *Backend) Info() Info {
+	return b.info
+}
+
+// FrameSize returns the offscreen target size of the last frame.
+func (b *Backend) FrameSize() (int, int) {
+	return b.fw, b.fh
+}
+
+var _ gpu.Presenter = (*Backend)(nil)
+
+// Close releases every Vulkan object and turns the Sink into a no-op.
+func (b *Backend) Close() {
+	b.dispose()
+}
+
+// onClose registers a destroyer; dispose runs them in reverse order.
+func (b *Backend) onClose(f func()) {
+	b.cleanup = append(b.cleanup, f)
+}
+
+func (b *Backend) openInstance(cfg Config) error {
+	a := b.api
 	ir, err := newInstance(a, cfg.Display != 0, cfg.Validation)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	inst := ir.inst
 	b.inst = inst
@@ -175,14 +232,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	b.info.Validation = ir.validated
 	if ir.debug {
 		if err := b.startDebugMessenger(); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
 	if cfg.Display != 0 {
 		surface, err := createXlibSurface(a, inst, cfg.Display, cfg.Window)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		b.surface = surface
 		b.onClose(func() {
@@ -193,13 +250,17 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		b.info.Surface = true
 	}
 
-	phys, qfam, pfam, props, err := pickDevice(a, inst, b.surface)
+	return nil
+}
+
+func (b *Backend) openDevice() error {
+	phys, qfam, pfam, props, err := pickDevice(b.api, b.inst, b.surface)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	b.phys, b.qfam, b.pfam = phys, qfam, pfam
 	if props.APIVersion < vkVersion(1, 3) {
-		return nil, fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
+		return fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
 			props.APIVersion>>22, props.APIVersion>>12&0x3FF)
 	}
 	b.info.DeviceName = bytesToString(props.DeviceName[:])
@@ -211,32 +272,18 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	b.maxTexDim = int(binary.LittleEndian.Uint32(props.Limits[4:8]))
 
 	if err := b.createDevice(); err != nil {
-		return nil, err
+		return err
 	}
 	if b.surface != 0 {
 		// render into the surface's format so the present copy is a byte copy
 		f, err := b.chooseFormat()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		b.targetFmt, b.swapColor = f.Format, f.ColorSpace
 	}
-	if err := b.init(); err != nil {
-		return nil, err
-	}
-	if cfg.Width > 0 && cfg.Height > 0 {
-		if err := b.resize(cfg.Width, cfg.Height); err != nil {
-			return nil, err
-		}
-		if b.surface != 0 {
-			if err := b.ensureSwapchain(cfg.Width, cfg.Height); err != nil {
-				return nil, err
-			}
-		}
-	}
-	b.initSink()
-	ok = true
-	return b, nil
+
+	return nil
 }
 
 // initSink wires the Sink callbacks. Text is the software glyph atlas
@@ -262,28 +309,6 @@ func (b *Backend) initSink() {
 		}
 		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
 	}
-}
-
-// Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() gpu.Sink {
-	return b.sink
-}
-
-// Info returns the device identity of the live instance.
-func (b *Backend) Info() Info {
-	return b.info
-}
-
-// FrameSize returns the offscreen target size of the last frame.
-func (b *Backend) FrameSize() (int, int) {
-	return b.fw, b.fh
-}
-
-var _ gpu.Presenter = (*Backend)(nil)
-
-// Close releases every Vulkan object and turns the Sink into a no-op.
-func (b *Backend) Close() {
-	b.dispose()
 }
 
 // dispose runs the registered destroyers in reverse; safe to call twice.
@@ -318,5 +343,6 @@ func bytesToString(b []byte) string {
 			return string(b[:i])
 		}
 	}
+
 	return string(b)
 }

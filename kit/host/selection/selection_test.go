@@ -271,6 +271,7 @@ func names(opts []HostOption) []string {
 	for i, o := range opts {
 		out[i] = o.Name
 	}
+
 	return out
 }
 
@@ -279,5 +280,6 @@ func namesR(opts []RendererOption) []string {
 	for i, o := range opts {
 		out[i] = o.Name
 	}
+
 	return out
 }

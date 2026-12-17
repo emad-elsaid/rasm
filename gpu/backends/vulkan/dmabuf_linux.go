@@ -30,7 +30,7 @@ type DmabufFormat struct {
 	Modifiers []uint64
 }
 
-// DmabufPlane: FD is a dup owned by the caller (it must close it).
+// DmabufPlane describes one plane; the caller must close its duplicate FD.
 type DmabufPlane struct {
 	FD             int
 	Offset, Stride uint32
@@ -255,6 +255,7 @@ func (b *Backend) deviceExtensions() []string {
 			return names
 		}
 	}
+
 	return append(names, dmabufExtensions[:]...)
 }
 
@@ -262,12 +263,14 @@ func (b *Backend) dmaTarget() *dmabufTarget {
 	if b.dma.sel > 0 && b.dma.sel <= len(b.dma.targets) {
 		return b.dma.targets[b.dma.sel-1]
 	}
+
 	return nil
 }
 
 // dmabufReady reports whether export is possible on this device and target.
 func (b *Backend) dmabufReady() bool {
 	a := b.api
+
 	return !b.closed && b.dmabufExts && b.targetFmt == vkFormatBGRA8UNorm &&
 		a.formatProps2 != nil && a.imageFormatProps2 != nil && a.getImageSubresourceLayout != nil
 }
@@ -314,7 +317,10 @@ func (b *Backend) probeDmabuf() {
 
 // modifierExportable checks a modifier renders and exports as dmabuf.
 func (b *Backend) modifierExportable(mod uint64) bool {
-	ext := physicalDeviceExternalImageFormatInfo{SType: stPhysicalDeviceExternalImageFormat, HandleType: vkHandleTypeDmabuf}
+	ext := physicalDeviceExternalImageFormatInfo{
+		SType:      stPhysicalDeviceExternalImageFormat,
+		HandleType: vkHandleTypeDmabuf,
+	}
 	drm := physicalDeviceImageDrmModifierInfo{
 		SType: stPhysicalDeviceImageDrmModifier, PNext: unsafe.Pointer(&ext), Modifier: mod,
 		SharingMode: vkSharingModeExclusive,
@@ -329,6 +335,7 @@ func (b *Backend) modifierExportable(mod uint64) bool {
 	if b.api.imageFormatProps2(b.phys, &info, &out) != 0 {
 		return false
 	}
+
 	return eprops.Features&vkExternalFeatureExport != 0
 }
 
@@ -347,6 +354,7 @@ func (b *Backend) DrmDevices() (primary, render uint64, ok bool) {
 	if drm.HasRender != 0 {
 		render = mkdev(drm.RenderMajor, drm.RenderMinor)
 	}
+
 	return primary, render, primary != 0 || render != 0
 }
 
@@ -370,6 +378,7 @@ func (b *Backend) hasDeviceExt(name string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -385,6 +394,7 @@ func (b *Backend) DmabufFormats() []DmabufFormat {
 	if len(out) == 0 {
 		return nil
 	}
+
 	return out
 }
 
@@ -421,11 +431,13 @@ func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64
 				closePlanes(o.Planes)
 			}
 			b.FreeDmabufImages()
+
 			return nil, err
 		}
 		b.dma.targets = append(b.dma.targets, t)
 		out = append(out, img)
 	}
+
 	return out, nil
 }
 
@@ -441,6 +453,7 @@ func (b *Backend) hookDmabuf() error {
 	}
 	b.dma.pass, b.dma.hooked = pass, true
 	b.onClose(b.FreeDmabufImages)
+
 	return nil
 }
 
@@ -470,6 +483,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 			b.destroyDmabufTarget(t)
 		}
 	}()
+
 	list := imageDrmModifierListCreateInfo{
 		SType: stImageDrmModifierListCreateInfo, Count: uint32(len(mods)), Modifiers: &mods[0],
 	}
@@ -480,43 +494,23 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	if res := a.createImage(b.dev, &ci, nil, &t.image); res != 0 {
 		return t, out, fmt.Errorf("vulkan: dmabuf image: %d", res)
 	}
-	var req memoryRequirements
-	a.imageMemoryReqs(b.dev, t.image, &req)
-	idx, merr := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
-	if merr != nil {
-		if idx, merr = b.memoryType(req.MemoryTypeBits, 0); merr != nil {
-			return t, out, merr
-		}
+
+	if err := b.bindDmabufMemory(t); err != nil {
+		return t, out, err
 	}
-	ded := memoryDedicatedAllocateInfo{SType: stMemoryDedicatedAllocateInfo, Image: t.image}
-	exp := externalMemoryImageCreateInfo{
-		SType: stExportMemoryAllocateInfo, PNext: unsafe.Pointer(&ded), HandleTypes: vkHandleTypeDmabuf,
+
+	modifier, nplanes, err := b.dmabufModifier(t.image)
+	if err != nil {
+		return t, out, err
 	}
-	alloc := memoryAllocateInfo{
-		SType: stMemoryAllocateInfo, PNext: unsafe.Pointer(&exp), AllocationSize: req.Size, MemoryTypeIndex: idx,
-	}
-	if res := a.allocateMemory(b.dev, &alloc, nil, &t.mem); res != 0 {
-		return t, out, fmt.Errorf("vulkan: dmabuf memory: %d", res)
-	}
-	if res := a.bindImageMemory(b.dev, t.image, t.mem, 0); res != 0 {
-		return t, out, fmt.Errorf("vulkan: bind dmabuf memory: %d", res)
-	}
-	var mp imageDrmFormatModifierPropertiesEXT
-	mp.SType = stImageDrmModifierProperties
-	if res := a.getImageModifierProps(b.dev, t.image, &mp); res != 0 {
-		return t, out, fmt.Errorf("vulkan: dmabuf modifier: %d", res)
-	}
-	nplanes, ok := b.dma.planes[mp.Modifier]
-	if !ok {
-		return t, out, fmt.Errorf("%w: unexpected modifier %#x", ErrNoDmabuf, mp.Modifier)
-	}
+
 	gfd := memoryGetFdInfoKHR{SType: stMemoryGetFdInfoKHR, Memory: t.mem, HandleType: vkHandleTypeDmabuf}
 	var fd int32
 	if res := a.getMemoryFd(b.dev, &gfd, &fd); res != 0 {
 		return t, out, fmt.Errorf("vulkan: export dmabuf: %d", res)
 	}
 	defer func() { _ = syscall.Close(int(fd)) }()
-	out = DmabufImage{Width: w, Height: h, Fourcc: fourcc, Modifier: mp.Modifier}
+	out = DmabufImage{Width: w, Height: h, Fourcc: fourcc, Modifier: modifier}
 
 	for i := range nplanes {
 		var sl subresourceLayout
@@ -524,6 +518,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 		dup, derr := syscall.Dup(int(fd))
 		if derr != nil {
 			closePlanes(out.Planes)
+
 			return t, DmabufImage{}, fmt.Errorf("vulkan: dup dmabuf fd: %w", derr)
 		}
 		out.Planes = append(out.Planes, DmabufPlane{FD: dup, Offset: uint32(sl.Offset), Stride: uint32(sl.RowPitch)})
@@ -534,6 +529,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	}
 	if res := a.createImageView(b.dev, &view, nil, &t.view); res != 0 {
 		closePlanes(out.Planes)
+
 		return t, DmabufImage{}, fmt.Errorf("vulkan: dmabuf view: %d", res)
 	}
 	fb := framebufferCreateInfo{
@@ -542,9 +538,26 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	}
 	if res := a.createFramebuffer(b.dev, &fb, nil, &t.fb); res != 0 {
 		closePlanes(out.Planes)
+
 		return t, DmabufImage{}, fmt.Errorf("vulkan: dmabuf framebuffer: %d", res)
 	}
+
 	return t, out, nil
+}
+
+func (b *Backend) dmabufModifier(image uint64) (uint64, uint32, error) {
+	a := b.api
+	var mp imageDrmFormatModifierPropertiesEXT
+	mp.SType = stImageDrmModifierProperties
+	if res := a.getImageModifierProps(b.dev, image, &mp); res != 0 {
+		return 0, 0, fmt.Errorf("vulkan: dmabuf modifier: %d", res)
+	}
+	nplanes, ok := b.dma.planes[mp.Modifier]
+	if !ok {
+		return 0, 0, fmt.Errorf("%w: unexpected modifier %#x", ErrNoDmabuf, mp.Modifier)
+	}
+
+	return mp.Modifier, nplanes, nil
 }
 
 func (b *Backend) destroyDmabufTarget(t *dmabufTarget) {
@@ -570,12 +583,14 @@ func (b *Backend) UseDmabufImage(i int) error {
 	b.clearSizeErr()
 	if i == -1 {
 		b.dma.sel = 0
+
 		return nil
 	}
 	if i < 0 || i >= len(b.dma.targets) {
 		return fmt.Errorf("vulkan: dmabuf image %d of %d", i, len(b.dma.targets))
 	}
 	b.dma.sel = i + 1
+
 	return nil
 }
 
@@ -585,6 +600,7 @@ func (b *Backend) FreeDmabufImages() {
 	b.clearSizeErr()
 	if len(b.dma.targets) == 0 {
 		b.dma.sel = 0
+
 		return
 	}
 	if b.dev != 0 && b.api.deviceReady {
@@ -620,13 +636,20 @@ func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 	if len(dst) < n {
 		return ErrShortBuffer
 	}
+
 	a := b.api
-	bi := bufferCreateInfo{SType: stBufferCreateInfo, Size: uint64(n * 4), Usage: vkBufferUsageTransferDst, SharingMode: vkSharingModeExclusive}
+	bi := bufferCreateInfo{
+		SType:       stBufferCreateInfo,
+		Size:        uint64(n * 4),
+		Usage:       vkBufferUsageTransferDst,
+		SharingMode: vkSharingModeExclusive,
+	}
 	var buf, mem uint64
 	if res := a.createBuffer(b.dev, &bi, nil, &buf); res != 0 {
 		return fmt.Errorf("vulkan: create buffer: %d", res)
 	}
 	defer a.destroyBuffer(b.dev, buf, nil)
+
 	var req memoryRequirements
 	a.bufferMemoryReqs(b.dev, buf, &req)
 	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
@@ -643,6 +666,45 @@ func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 		return errors.New("vulkan: map readback buffer")
 	}
 	defer a.unmapMemory(b.dev, mem)
+
+	if err := b.copyDmabuf(t, buf); err != nil {
+		return err
+	}
+
+	copy(dst, unsafe.Slice((*uint32)(ptr), n))
+
+	return nil
+}
+
+func (b *Backend) bindDmabufMemory(t *dmabufTarget) error {
+	a := b.api
+	var req memoryRequirements
+	a.imageMemoryReqs(b.dev, t.image, &req)
+	idx, merr := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
+	if merr != nil {
+		if idx, merr = b.memoryType(req.MemoryTypeBits, 0); merr != nil {
+			return merr
+		}
+	}
+	ded := memoryDedicatedAllocateInfo{SType: stMemoryDedicatedAllocateInfo, Image: t.image}
+	exp := externalMemoryImageCreateInfo{
+		SType: stExportMemoryAllocateInfo, PNext: unsafe.Pointer(&ded), HandleTypes: vkHandleTypeDmabuf,
+	}
+	alloc := memoryAllocateInfo{
+		SType: stMemoryAllocateInfo, PNext: unsafe.Pointer(&exp), AllocationSize: req.Size, MemoryTypeIndex: idx,
+	}
+	if res := a.allocateMemory(b.dev, &alloc, nil, &t.mem); res != 0 {
+		return fmt.Errorf("vulkan: dmabuf memory: %d", res)
+	}
+	if res := a.bindImageMemory(b.dev, t.image, t.mem, 0); res != 0 {
+		return fmt.Errorf("vulkan: bind dmabuf memory: %d", res)
+	}
+
+	return nil
+}
+
+func (b *Backend) copyDmabuf(t *dmabufTarget, buf uint64) error {
+	a := b.api
 	if a.resetCommandBuffer(b.cmd, 0) != 0 {
 		return errors.New("vulkan: reset command buffer")
 	}
@@ -650,6 +712,7 @@ func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 	if a.beginCommandBuffer(b.cmd, &begin) != 0 {
 		return errors.New("vulkan: begin command buffer")
 	}
+
 	bar := b.imageBarrier(t.image, vkImageLayoutGeneral, vkImageLayoutTransferSrc)
 	bar.SrcQueueFamilyIndex, bar.DstQueueFamilyIndex = 0xFFFFFFFF, 0xFFFFFFFF
 	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands, 0, 0, nil, 0, nil, 1, &bar)
@@ -663,18 +726,20 @@ func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 		DstBuffer: buf, RegionCount: 1, PRegions: &region,
 	}
 	a.cmdCopyImageToBuffer2(b.cmd, &cp)
+
 	back := b.imageBarrier(t.image, vkImageLayoutTransferSrc, vkImageLayoutGeneral)
 	back.SrcQueueFamilyIndex, back.DstQueueFamilyIndex = 0xFFFFFFFF, 0xFFFFFFFF
 	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands, 0, 0, nil, 0, nil, 1, &back)
 	if a.endCommandBuffer(b.cmd) != 0 {
 		return errors.New("vulkan: end command buffer")
 	}
+
 	cmd := b.cmd
 	si := submitInfo{SType: stSubmitInfo, CommandBufferCount: 1, PCommandBuffers: &cmd}
 	if a.queueSubmit(b.queue, 1, &si, b.fence) != 0 || a.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout) != 0 {
 		return errors.New("vulkan: submit readback")
 	}
 	a.resetFences(b.dev, 1, &b.fence)
-	copy(dst, unsafe.Slice((*uint32)(ptr), n))
+
 	return nil
 }

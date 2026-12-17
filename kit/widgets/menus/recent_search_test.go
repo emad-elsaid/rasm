@@ -108,6 +108,7 @@ func numberedLines(n int) string {
 	for i := range n {
 		b.WriteString(strconv.Itoa(i) + "\n")
 	}
+
 	return b.String()
 }
 
@@ -135,6 +136,7 @@ func TestRecentSearchesLoadOversized(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 		require.NoError(t, RecentSearchesLoad(path))
+
 		return RecentSearchesCache().LogicalTimeByStr
 	}
 	t.Run("partial first line is dropped", func(t *testing.T) {

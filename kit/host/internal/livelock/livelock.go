@@ -19,6 +19,7 @@ import (
 // When the lock cannot be taken it warns on stderr and runs unserialized.
 func Acquire() func() {
 	name := fmt.Sprintf("bui-live-windows-%d.lock", os.Getuid())
+
 	return acquireIn(os.TempDir(), name, os.Stderr)
 }
 
@@ -26,13 +27,16 @@ func acquireIn(dir, name string, warn io.Writer) func() {
 	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_RDWR|unix.O_NOFOLLOW, 0o600)
 	if err != nil {
 		_, _ = fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
+
 		return func() {}
 	}
 	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
 		_ = f.Close()
 		_, _ = fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
+
 		return func() {}
 	}
+
 	return func() {
 		_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
 		_ = f.Close()

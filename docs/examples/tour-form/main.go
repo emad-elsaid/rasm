@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-form combines text, numeric and choice fields in a form.
 package main
 
 import (

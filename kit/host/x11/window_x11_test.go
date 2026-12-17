@@ -6,11 +6,12 @@ package x11
 
 import (
 	"encoding/binary"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"os"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/jezek/xgb"
@@ -103,6 +104,7 @@ func TestX11KeysymText(t *testing.T) {
 	require.Equal(t, "", keysymText(0xff0d, 0))     // Return is not text
 	require.Equal(t, "", keysymText('a', kit.Ctrl)) // Ctrl combinations are not text
 	require.Equal(t, "", keysymText(0xff51, 0))     // arrows are not text
+
 	require.Equal(t, "‽", keysymText(0x0100203d, 0))
 	require.Equal(t, "α", keysymText(0x07e1, 0))
 	require.Equal(t, "а", keysymText(0x06c1, 0))
@@ -165,6 +167,7 @@ func TestX11AutoRepeatPeek(t *testing.T) {
 	w := &Window{events: make(chan xgb.Event, 1)}
 	release := xproto.KeyReleaseEvent{Detail: 38, Time: 100}
 	w.events <- xproto.KeyPressEvent{Detail: 38, Time: 100}
+
 	next, ok := w.peekEvent()
 	require.True(t, ok)
 	kp, ok := next.(xproto.KeyPressEvent)
@@ -227,14 +230,17 @@ func TestX11WindowLive(t *testing.T) {
 	win.Pump()
 	require.Equal(t, 1, win.Frames())
 	require.True(t, win.IsOpen())
+
 	w, h := win.GetSize()
 	require.Equal(t, 64, w)
 	require.Equal(t, 64, h)
 	require.NotZero(t, win.Handle())
+
 	win.SetSize(80, 70)
 	w, h = win.GetSize()
 	require.Equal(t, 80, w)
 	require.Equal(t, 70, h)
+
 	win.Show()
 	win.Quit()
 	win.RunFor(10 * time.Millisecond)
@@ -353,12 +359,15 @@ func TestX11OpacityValue(t *testing.T) {
 	v, ok := opacityValue(0.5)
 	require.True(t, ok)
 	require.Equal(t, uint32(0x80000000), v)
+
 	v, ok = opacityValue(0)
 	require.True(t, ok)
 	require.Zero(t, v)
+
 	v, ok = opacityValue(-2)
 	require.True(t, ok)
 	require.Zero(t, v)
+
 	_, ok = opacityValue(1)
 	require.False(t, ok)
 	_, ok = opacityValue(3)
@@ -423,6 +432,7 @@ func TestX11WakeKeepAliveStopCheck(t *testing.T) {
 	require.Equal(t, 1, calls)
 	w.drainWake()
 	require.Equal(t, 1, calls)
+
 	WakeInit(nil)
 	SetKeepAlive(false)
 	SetStopCheck(nil)
@@ -465,11 +475,13 @@ func TestX11WMGetNoWindow(t *testing.T) {
 	hostMu.Lock()
 	hostScreenW, hostScreenH, hostScale = 1920, 1080, 1.25
 	hostMu.Unlock()
+
 	var nilWin *Window
 	w, h, ok := nilWin.WMGet("screen")
 	require.True(t, ok)
 	require.Equal(t, float64(1920), w)
 	require.Equal(t, float64(1080), h)
+
 	s, _, ok := nilWin.WMGet("scale")
 	require.True(t, ok)
 	require.Equal(t, 1.25, s)
@@ -508,6 +520,7 @@ func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto
 	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
 		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
 	}
+
 	return out
 }
 
@@ -517,6 +530,7 @@ func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
 		return false
 	}
 	reply, err := xproto.GetProperty(conn, false, root, atom, xproto.AtomWindow, 0, 1).Reply()
+
 	return err == nil && reply != nil && len(reply.Value) >= 4
 }
 
@@ -627,15 +641,18 @@ func TestX11WMLive(t *testing.T) {
 		require.True(t, ok)
 		require.Greater(t, w, float64(0))
 		require.Greater(t, h, float64(0))
+
 		scale, _, ok := win.WMGet("scale")
 		require.True(t, ok)
 		require.Equal(t, float64(1), scale)
+
 		_, _, ok = win.WMGet("pointer")
 		require.True(t, ok)
 		_, _, ok = win.WMGet("pos")
 		require.True(t, ok)
 		_, _, ok = win.WMGet("nonsense")
 		require.False(t, ok)
+
 		win.WM("lift", 0, 0)
 		win.WM("lower", 0, 0)
 		win.WM("focus", 0, 0)
@@ -652,6 +669,7 @@ func TestX11WMLive(t *testing.T) {
 		win.WM("transparent", 1, 0)
 		require.NotEqual(t, before, win.Handle())
 		waitViewable(t, win)
+
 		win.mu.Lock()
 		depth := win.depth
 		win.mu.Unlock()
@@ -662,6 +680,7 @@ func TestX11WMLive(t *testing.T) {
 		win.RenderNow()
 		require.True(t, win.IsOpen())
 		require.Greater(t, win.Frames(), 0)
+
 		win.WM("transparent", 0, 0)
 		win.mu.Lock()
 		depth = win.depth
@@ -717,6 +736,7 @@ func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto
 			conn.Sync()
 		}
 	}()
+
 	return conn, xid
 }
 
@@ -770,7 +790,7 @@ func TestX11ClipboardNoneLive(t *testing.T) {
 
 	serveTestSelection(t, "", true)
 	start := time.Now()
-	text, ok := win.clipGet()
+	text, ok := win.readClipboard()
 	require.False(t, ok)
 	require.Empty(t, text)
 	// A None answer wakes the wait; it does not sit out the 300 ms fallback.
@@ -921,12 +941,14 @@ func TestPumpTurnsEveryWindowLive(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1")
 	a, err := NewWindow("pump a", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
+
 	b, err := NewWindow("pump b", kit.NewContext(kit.NewColumn()), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, a)
 	require.NotNil(t, b)
 	defer a.Free()
 	defer b.Free()
+
 	a.Show()
 	b.Show()
 	require.Equal(t, 2, a.Pump(), "the process open-window count")
@@ -944,6 +966,7 @@ func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
 	for i := range out {
 		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
 	}
+
 	return out
 }
 
@@ -957,10 +980,12 @@ func TestX11PresentDamageLive(t *testing.T) {
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
+
 	win, err := NewWindow("present test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
+
 	win.Show()
 	waitViewable(t, win)
 	win.RenderNow()
@@ -998,6 +1023,7 @@ func TestTwoWindowRendersLive(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, w)
 		w.Show()
+
 		return w
 	}
 	a, b := mk("race a"), mk("race b")

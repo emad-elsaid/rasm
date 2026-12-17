@@ -81,6 +81,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 			t = nil
 		}
 	}()
+
 	img := imageCreateInfo{
 		SType:         stImageCreateInfo,
 		ImageType:     vkImageType2D,
@@ -97,6 +98,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	if res := a.createImage(b.dev, &img, nil, &t.image); res != 0 {
 		return nil, fmt.Errorf("vulkan: texture image: %d", res)
 	}
+
 	var req memoryRequirements
 	a.imageMemoryReqs(b.dev, t.image, &req)
 	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
@@ -110,6 +112,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	if res := a.bindImageMemory(b.dev, t.image, t.mem, 0); res != 0 {
 		return nil, fmt.Errorf("vulkan: bind texture memory: %d", res)
 	}
+
 	view := imageViewCreateInfo{
 		SType:    stImageViewCreateInfo,
 		Image:    t.image,
@@ -122,6 +125,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	if res := a.createImageView(b.dev, &view, nil, &t.view); res != 0 {
 		return nil, fmt.Errorf("vulkan: texture view: %d", res)
 	}
+
 	samp := b.samplers[0]
 	if !nearest {
 		samp = b.samplers[1]
@@ -136,6 +140,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	if res := a.allocateDescSets(b.dev, &ds, &t.set); res != 0 {
 		return nil, fmt.Errorf("vulkan: descriptor set: %d", res)
 	}
+
 	info := descriptorImageInfo{
 		Sampler: samp, ImageView: t.view, ImageLayout: vkImageLayoutShaderReadOnly,
 	}
@@ -148,6 +153,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 		PImageInfo:      &info,
 	}
 	a.updateDescSets(b.dev, 1, &write, 0, nil)
+
 	return t, nil
 }
 
@@ -179,8 +185,10 @@ func (b *Backend) markDirty(t *texture, data []byte) {
 
 // markDirtyRect queues one tightly packed rectangle for upload.
 func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch int) {
-	if w <= 0 || h <= 0 || pitch < w*4 || len(pix) < (y+h)*pitch ||
-		x < 0 || y < 0 || x+w > t.w || y+h > t.h {
+	if w <= 0 || h <= 0 || pitch < w*4 || len(pix) < (y+h)*pitch {
+		return
+	}
+	if x < 0 || y < 0 || x+w > t.w || y+h > t.h {
 		return
 	}
 
@@ -220,6 +228,7 @@ func (b *Backend) recordUploads() {
 	}
 	if err := b.ensureStaging(total); err != nil {
 		b.err = err
+
 		return
 	}
 
@@ -306,6 +315,7 @@ func (b *Backend) ensureStaging(size int) error {
 		return fmt.Errorf("vulkan: map staging memory: %d", res)
 	}
 	b.stagingCap = int(req.Size)
+
 	return nil
 }
 
@@ -326,9 +336,12 @@ func (b *Backend) imageBarrier(image uint64, from, to uint32) imageMemoryBarrier
 
 // drawImage uploads a pixmap by content key and draws its quad.
 func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32,
-	alpha float32, flags int) {
-	if b.closed || b.err != nil || img == nil || img.W <= 0 || img.H <= 0 ||
-		!(alpha > 0) || w == 0 || h == 0 {
+	alpha float32, flags int,
+) {
+	if b.closed || b.err != nil {
+		return
+	}
+	if !frame.VisibleImage(img, w, h, alpha) {
 		return
 	}
 	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
@@ -360,7 +373,7 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 
 func (b *Backend) meshSlot(id, flags int) int {
 	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
@@ -370,6 +383,7 @@ func (b *Backend) meshSlot(id, flags int) int {
 			b.markDirty(t, frame.PremultiplyRGBA(data))
 			e.gen = gen
 		}
+
 		return e.slot
 	}
 	t, err := b.newTexture(w, h, nearest)
@@ -381,6 +395,7 @@ func (b *Backend) meshSlot(id, flags int) int {
 	if old, ok := b.meshes.Put(k, e); ok {
 		b.retire(old.slot)
 	}
+
 	return e.slot
 }
 
@@ -388,7 +403,10 @@ func (b *Backend) meshSlot(id, flags int) int {
 // whole-run mask texture when a glyph cannot be packed or the run cannot be
 // split (underline).
 func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
-	if b.closed || b.err != nil || text == "" || !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
+	if b.closed || b.err != nil || text == "" {
+		return
+	}
+	if !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
 		return
 	}
 	if b.drawGlyphs(x, y, text, size, rgba) {
@@ -418,6 +436,7 @@ func (b *Backend) drawGlyphs(x, y float32, text string, size float32, rgba [4]fl
 	if b.atlas.Stale() {
 		b.resetAtlas()
 	}
+
 	return b.atlas.DrawGlyphs(&b.batch, x, y, text, size, rgba, b.ensureAtlasPage)
 }
 
@@ -444,6 +463,7 @@ func (b *Backend) ensureAtlasPage(i int, p *frame.AtlasPage) int {
 		}
 		e.gen = p.Gen
 	}
+
 	return e.slot
 }
 
@@ -462,7 +482,7 @@ func (b *Backend) resetAtlas() {
 func (b *Backend) makeText(k textKey) *textEntry {
 	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
 	mask, w, h, ox, oy, ok := run.Mask()
-	if !ok || w <= 0 || h <= 0 || w > b.maxTexDim || h > b.maxTexDim {
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return nil
 	}
 	tex, err := b.newTexture(w, h, true)
@@ -474,6 +494,7 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	if old, ok := b.texts.Put(k, e); ok {
 		b.retire(old.slot)
 	}
+
 	return e
 }
 
@@ -514,6 +535,7 @@ func (b *Backend) compactTextures() {
 	b.images.Each(func(k imageKey, e *entry) {
 		if remap[e.slot] < 0 {
 			b.images.Delete(k)
+
 			return
 		}
 		e.slot = remap[e.slot]
@@ -558,6 +580,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 				b.markDirty(t, data)
 			}
 		}
+
 		return e.slot
 	}
 	data := frame.PixmapRGBA(img)
@@ -573,6 +596,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	if old, ok := b.images.Put(k, e); ok {
 		b.retire(old.slot)
 	}
+
 	return e.slot
 }
 
@@ -580,6 +604,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 // compacted at the next beginFrame, never reused within a frame.
 func (b *Backend) addTexture(t *texture) int {
 	b.textures = append(b.textures, t)
+
 	return len(b.textures) - 1
 }
 

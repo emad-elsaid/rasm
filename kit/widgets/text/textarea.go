@@ -50,31 +50,37 @@ func taData(n *kit.Node) *textareaData {
 	return &n.Widget.(*Textarea).textareaData
 }
 
-// taFree is ta_free.
+// Destroy drops the buffer, styling and editing state.
 func (w *Textarea) Destroy() {
 	w.textareaData = textareaData{}
 }
 
+// GetStr reads the full buffer through the value property.
 func (w *Textarea) GetStr(key string) (string, bool) {
 	n := w.BaseWidget()
 	if key != "value" {
 		return "", false
 	}
+
 	return TextareaText(n), true
 }
 
+// SetStr replaces the buffer through the value property.
 func (w *Textarea) SetStr(key, v string) bool {
 	n := w.BaseWidget()
 	if key != "value" {
 		return false
 	}
+
 	return TextareaSetText(n, v)
 }
 
+// Ime returns the live composition at the caret.
 func (w *Textarea) Ime() *kit.ImeComp {
 	return &w.ime
 }
 
+// Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
 type Textarea struct {
 	kit.Base
 	textareaData
@@ -85,24 +91,35 @@ var (
 	_ kit.Scrollable = (*Textarea)(nil)
 )
 
+// View returns the first line, visible line count and total lines on axis zero.
 func (w *Textarea) View(a int) (int, int, int) {
 	return textareaView(w.BaseWidget(), a)
 }
 
+// DeleteSelection reports whether it removed selected text.
 func (w *Textarea) DeleteSelection() bool {
 	return TextareaDeleteSelection(w.BaseWidget())
 }
 
+// DeleteSurrounding removes byte ranges before and after the caret for the IME.
 func (w *Textarea) DeleteSurrounding(b, a int) bool {
 	n := w.BaseWidget()
+
 	return TextareaDeleteSurrounding(n, b, a)
 }
 
+// WidgetInfo identifies a draggable multiline text input.
 func (*Textarea) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "textarea", A11yRole: kit.RoleMultilineTextInput, Flags: kit.ClsInteractive | kit.ClsDrags, Caps: kit.CapMultilineInput, Cursor: kit.CursorText}
+	return kit.Metadata{
+		Name:     "textarea",
+		A11yRole: kit.RoleMultilineTextInput,
+		Flags:    kit.ClsInteractive | kit.ClsDrags,
+		Caps:     kit.CapMultilineInput,
+		Cursor:   kit.CursorText,
+	}
 }
 
-// taSetNum is ta_set_num.
+// SetNum sets rows, wrapping, growth, measurement width or CSS pixel padding and height limit.
 func (w *Textarea) SetNum(key string, v float64) bool {
 	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
@@ -113,6 +130,7 @@ func (w *Textarea) SetNum(key string, v float64) bool {
 		n.Rows = int(v)
 		t.rowsSet = true
 		n.Relayout()
+
 		return true
 	case strings.HasPrefix(key, "pad_") && len(key) == 5 && strings.IndexByte("trbl", key[4]) >= 0:
 		// CSS padding, in CSS px
@@ -121,15 +139,18 @@ func (w *Textarea) SetNum(key string, v float64) bool {
 		taReindex(rd, n)
 		n.Relayout()
 		kit.Invalidate(n)
+
 		return true
 	case key == "max_h": // CSS px
 		t.maxH = float32(v)
 		n.NatGen = 0
 		n.Relayout()
+
 		return true
 	case key == "measure_w": // the width a following natural size is asked for
 		t.measureW = int(v)
 		n.Stale()
+
 		return true
 	case key == "wrap": // 0: the browser look's wrap="off"
 		nowrap := v == 0
@@ -138,6 +159,7 @@ func (w *Textarea) SetNum(key string, v float64) bool {
 			taReindex(rd, n)
 			kit.Invalidate(n)
 		}
+
 		return true
 	case key == "grow": // field-sizing: content
 		grow := v != 0
@@ -146,7 +168,9 @@ func (w *Textarea) SetNum(key string, v float64) bool {
 			taReindex(rd, n)
 			n.Relayout()
 		}
+
 		return true
 	}
+
 	return false
 }

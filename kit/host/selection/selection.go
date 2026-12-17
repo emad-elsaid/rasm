@@ -105,6 +105,7 @@ func NormalizeHost(name string) (string, error) {
 	case Browser, "browser":
 		return Browser, nil
 	}
+
 	return "", fmt.Errorf("%w: %q", ErrUnknownHost, name)
 }
 
@@ -122,6 +123,7 @@ func NormalizeRenderer(name string) (string, error) {
 	case Software, "cpu", "raster":
 		return Software, nil
 	}
+
 	return "", fmt.Errorf("%w: %q", ErrUnknownRenderer, name)
 }
 
@@ -135,6 +137,7 @@ func SetHost(name string) error {
 	hostSet = n != Auto
 	hostOverride = n
 	mu.Unlock()
+
 	return nil
 }
 
@@ -148,6 +151,7 @@ func SetRenderer(name string) error {
 	rendererSet = n != Auto
 	rendererOverride = n
 	mu.Unlock()
+
 	return nil
 }
 
@@ -159,6 +163,7 @@ func HostRequest() (string, error) {
 	if set {
 		return value, nil
 	}
+
 	return NormalizeHost(os.Getenv(HostEnv))
 }
 
@@ -170,6 +175,7 @@ func RendererRequest() (string, error) {
 	if set {
 		return value, nil
 	}
+
 	return NormalizeRenderer(os.Getenv(RendererEnv))
 }
 
@@ -189,6 +195,7 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 		if len(plan) == 0 {
 			plan = append(plan, HostOption{Name: Headless, Available: true, Detail: "fallback"})
 		}
+
 		return plan, false, nil
 	}
 
@@ -199,8 +206,10 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 		if !c.Available {
 			return nil, true, fmt.Errorf("%w: %s %s", ErrHostUnavailable, m, c.Detail)
 		}
+
 		return []HostOption{c}, true, nil
 	}
+
 	return nil, true, fmt.Errorf("%w: %s", ErrHostUnavailable, m)
 }
 
@@ -222,6 +231,7 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 		if len(plan) == 0 && supported[Software] {
 			plan = append(plan, RendererOption{Name: Software, Available: true, Detail: "fallback"})
 		}
+
 		return plan, false, nil
 	}
 	if !supported[m] {
@@ -238,8 +248,10 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 		if !c.Available {
 			return nil, true, fmt.Errorf("%w: %s %s", ErrRendererUnavailable, m, c.Detail)
 		}
+
 		return []RendererOption{c}, true, nil
 	}
+
 	return nil, true, fmt.Errorf("%w: %s", ErrRendererUnavailable, m)
 }
 
@@ -267,6 +279,7 @@ func ResolveHost(candidates []HostOption) (HostInfo, error) {
 	if err != nil {
 		return HostInfo{}, err
 	}
+
 	return HostInfo{
 		Mode:       mode,
 		Name:       plan[0].Name,
@@ -284,6 +297,7 @@ func ResolveRenderer(host string, candidates []RendererOption) (RendererInfo, er
 	if err != nil {
 		return RendererInfo{}, err
 	}
+
 	return RendererInfo{
 		Mode:       mode,
 		Host:       host,

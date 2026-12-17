@@ -3,9 +3,11 @@
 
 package wasm
 
-import "slices"
+import (
+	"slices"
 
-import "github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit"
+)
 
 type inputKind int
 
@@ -69,6 +71,7 @@ func holdOf(ev inputEvent) (k holdKey, down, ok bool) {
 			return holdKey{class: 3, id: ev.id}, false, true
 		}
 	}
+
 	return holdKey{}, false, false
 }
 
@@ -88,6 +91,7 @@ func criticalEvent(ev inputEvent) bool {
 		return true
 	}
 	_, down, ok := holdOf(ev)
+
 	return ok && !down
 }
 
@@ -100,8 +104,8 @@ type eventQueue struct {
 	held map[holdKey]bool // delivered presses still waiting for a release
 }
 
-func newEventQueue(max int) *eventQueue {
-	return &eventQueue{max: max, held: map[holdKey]bool{}}
+func newEventQueue(limit int) *eventQueue {
+	return &eventQueue{max: limit, held: map[holdKey]bool{}}
 }
 
 func (q *eventQueue) Len() int {
@@ -110,10 +114,6 @@ func (q *eventQueue) Len() int {
 
 func (q *eventQueue) Clear() {
 	q.evs = nil
-}
-
-func (q *eventQueue) removeAt(i int) {
-	q.evs = append(q.evs[:i], q.evs[i+1:]...)
 }
 
 // Pop returns the oldest event and tracks what the consumer now holds.
@@ -130,6 +130,7 @@ func (q *eventQueue) Pop() (inputEvent, bool) {
 			delete(q.held, k)
 		}
 	}
+
 	return ev, true
 }
 
@@ -137,15 +138,18 @@ func (q *eventQueue) Pop() (inputEvent, bool) {
 func (q *eventQueue) Push(ev inputEvent) bool {
 	if n := len(q.evs); n > 0 && ev.kind == evMotion && q.evs[n-1].kind == evMotion {
 		q.evs[n-1] = ev
+
 		return true
 	}
 	if len(q.evs) < q.max {
 		q.evs = append(q.evs, ev)
+
 		return true
 	}
 	if i := q.oldest(coalescible); i >= 0 {
 		q.removeAt(i)
 		q.evs = append(q.evs, ev)
+
 		return true
 	}
 
@@ -156,8 +160,10 @@ func (q *eventQueue) Push(ev inputEvent) bool {
 		if i := q.oldest(func(old inputEvent) bool { return old.kind == ev.kind }); i >= 0 {
 			q.removeAt(i)
 			q.evs = append(q.evs, ev)
+
 			return true
 		}
+
 		return q.evictFor(ev)
 	}
 	k, down, ok := holdOf(ev)
@@ -175,9 +181,15 @@ func (q *eventQueue) Push(ev inputEvent) bool {
 	}
 	if len(q.evs) < q.max {
 		q.evs = append(q.evs, ev)
+
 		return true
 	}
+
 	return q.evictFor(ev)
+}
+
+func (q *eventQueue) removeAt(i int) {
+	q.evs = append(q.evs[:i], q.evs[i+1:]...)
 }
 
 func (q *eventQueue) oldest(match func(inputEvent) bool) int {
@@ -186,6 +198,7 @@ func (q *eventQueue) oldest(match func(inputEvent) bool) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -195,6 +208,7 @@ func (q *eventQueue) evictFor(ev inputEvent) bool {
 	if i := q.oldest(func(old inputEvent) bool { return !criticalEvent(old) }); i >= 0 {
 		q.removeAt(i)
 		q.evs = append(q.evs, ev)
+
 		return true
 	}
 
@@ -202,6 +216,7 @@ func (q *eventQueue) evictFor(ev inputEvent) bool {
 		if k, _, ok := holdOf(old); ok && q.releasedLater(i, k) {
 			q.removeAt(i)
 			q.evs = append(q.evs, ev)
+
 			return true
 		}
 	}
@@ -210,9 +225,11 @@ func (q *eventQueue) evictFor(ev inputEvent) bool {
 		if k, down, ok := holdOf(old); ok && !down && q.releasesNothing(i, k) {
 			q.removeAt(i)
 			q.evs = append(q.evs, ev)
+
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -227,6 +244,7 @@ func (q *eventQueue) releasesNothing(i int, k holdKey) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -239,6 +257,7 @@ func (q *eventQueue) post(closed bool, ev inputEvent) (*eventQueue, bool) {
 		q = newEventQueue(maxQueuedEvents)
 	}
 	q.Push(ev)
+
 	return q, true
 }
 
@@ -249,5 +268,6 @@ func (q *eventQueue) releasedLater(i int, k holdKey) bool {
 			return true
 		}
 	}
+
 	return false
 }

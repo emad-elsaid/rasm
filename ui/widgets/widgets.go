@@ -33,6 +33,7 @@ func EvalNumber(text string) (float64, bool) {
 	if status != exprcore.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
 		return 0, false
 	}
+
 	return v, true
 }
 
@@ -64,6 +65,7 @@ func Label(text string, options ...LabelOpts) *kit.Node {
 	if o.Bold {
 		n.SetBold(true)
 	}
+
 	return n
 }
 
@@ -85,6 +87,7 @@ func Separator(options ...SeparatorOpts) *kit.Node {
 	if o.Line {
 		n.SetLine(true)
 	}
+
 	return n
 }
 
@@ -94,6 +97,7 @@ func Spacer(options ...core.Opts) *kit.Node {
 	n := kit.NewSeparator().BaseWidget()
 	o.Apply(n)
 	n.SetFactor(1)
+
 	return n
 }
 
@@ -113,6 +117,7 @@ func Progress(value float64, options ...ProgressOpts) *kit.Node {
 	if o.Text != "" {
 		n.SetText(o.Text)
 	}
+
 	return n
 }
 
@@ -137,6 +142,7 @@ func Button(text string, options ...ButtonOpts) *kit.Node {
 		n.SetEmboss(false)
 	}
 	emitClick(n, o.OnClick)
+
 	return n
 }
 
@@ -159,6 +165,7 @@ func IconButton(icon string, options ...IconButtonOpts) *kit.Node {
 		n.SetEmboss(false)
 	}
 	emitClick(n, o.OnClick)
+
 	return n
 }
 
@@ -175,18 +182,21 @@ type CheckOpts struct {
 // Checkbox is an option box.
 func Checkbox(label string, value bool, options ...CheckOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return boolNode(controls.NewCheckbox, label, value, o)
 }
 
 // Toggle is a button that stays pressed.
 func Toggle(label string, value bool, options ...CheckOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return boolNode(controls.NewToggle, label, value, o)
 }
 
 // Decorator is Blender's keyframe dot.
 func Decorator(value bool, options ...CheckOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return boolNode(controls.NewDecorator, "", value, o)
 }
 
@@ -215,6 +225,7 @@ func boolNode[T kit.Widget](typ func() T, label string, value bool, o CheckOpts)
 		cb := o.OnChange
 		core.On(n, core.Handlers{Change: func(n *kit.Node) { cb(n.Value != 0) }})
 	}
+
 	return n
 }
 
@@ -233,6 +244,7 @@ type NumberOpts struct {
 // NumberField is Blender's scrubbable number field.
 func NumberField(label string, value float64, options ...NumberOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return numberNode(number.NewNumber, label, value, o)
 }
 
@@ -241,6 +253,7 @@ func NumberField(label string, value float64, options ...NumberOpts) *kit.Node {
 func Int(label string, value int, options ...NumberOpts) *kit.Node {
 	o := core.OneOption(options)
 	o.Integer = true
+
 	return NumberField(label, float64(value), o)
 }
 
@@ -251,6 +264,7 @@ func Num[T int | float64](label string, value T, options ...NumberOpts) *kit.Nod
 	if _, ok := any(value).(int); ok {
 		o.Integer = true
 	}
+
 	return NumberField(label, float64(value), o)
 }
 
@@ -265,6 +279,7 @@ func NumberSlider(label string, value float64, options ...NumberOpts) *kit.Node 
 		hi = *o.Max
 	}
 	o.Min, o.Max = &lo, &hi
+
 	return numberNode(number.NewSlider, label, value, o)
 }
 
@@ -312,6 +327,7 @@ func numberNode[T kit.Widget](typ func() T, label string, value float64, o Numbe
 		cb := o.OnChange
 		core.On(n, core.Handlers{Change: func(n *kit.Node) { cb(n.Value) }})
 	}
+
 	return n
 }
 
@@ -327,6 +343,7 @@ type TextOpts struct {
 // TextField is a single-line text field.
 func TextField(label, value string, options ...TextOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return textNode(func() *kit.Node { return text.NewText().BaseWidget() }, label, value, o)
 }
 
@@ -337,6 +354,7 @@ func SearchField(value string, options ...TextOpts) *kit.Node {
 	if o.Placeholder == "" { // the kit search box defaults to "Search"
 		n.SetPlaceholder("")
 	}
+
 	return n
 }
 
@@ -348,6 +366,7 @@ func HotkeyCapturing(n *kit.Node) bool {
 // HotkeyField is a key binding captured by a click then a combination.
 func HotkeyField(label, value string, options ...TextOpts) *kit.Node {
 	o := core.OneOption(options)
+
 	return textNode(func() *kit.Node { return text.NewHotkey().BaseWidget() }, label, value, o)
 }
 
@@ -374,6 +393,7 @@ func textNode(typ func() *kit.Node, label, value string, o TextOpts) *kit.Node {
 			cb(s)
 		}})
 	}
+
 	return n
 }
 
@@ -400,6 +420,7 @@ func TextArea(value string, options ...TextAreaOpts) *kit.Node {
 			cb(s)
 		}})
 	}
+
 	return n
 }
 
@@ -423,6 +444,7 @@ func Dropdown(label string, items []string, value string, options ...DropdownOpt
 	if o.IconOnly {
 		n.SetIconOnly(true)
 	}
+
 	return n
 }
 
@@ -443,6 +465,7 @@ func EnumRow(label string, items []string, value string, options ...EnumOpts) *k
 	if o.IconOnly {
 		n.SetIconOnly(true)
 	}
+
 	return n
 }
 
@@ -478,6 +501,7 @@ func choiceNode(typ func() *kit.Node, label string, items []string, value string
 			}
 		}})
 	}
+
 	return n
 }
 
@@ -513,6 +537,7 @@ func ColorSwatch(label string, value core.Color, options ...SwatchOpts) *kit.Nod
 			cb(core.Color(c))
 		}})
 	}
+
 	return n
 }
 
@@ -544,6 +569,7 @@ func Meter(value float64, options ...MeterOpts) *kit.Node {
 		meter.MeterSetOptimum(n, *o.Optimum)
 	}
 	n.SetValueInitial(value)
+
 	return n
 }
 
@@ -568,6 +594,7 @@ func Scrollbar(options ...ScrollbarOpts) *kit.Node {
 	if o.Last != 0 {
 		meter.MeterSetLast(n, o.Last)
 	}
+
 	return n
 }
 
@@ -577,5 +604,6 @@ func Canvas(options ...core.Opts) *kit.Node {
 	o := core.OneOption(options)
 	n := kit.NewCanvas().BaseWidget()
 	o.Apply(n)
+
 	return n
 }

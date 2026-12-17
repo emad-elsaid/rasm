@@ -48,79 +48,93 @@ type FuncSink struct {
 	SetAlphaFunc    func(bool)
 }
 
+// SetAlpha forwards an alpha mode change.
 func (s *FuncSink) SetAlpha(on bool) {
 	if s != nil && s.SetAlphaFunc != nil {
 		s.SetAlphaFunc(on)
 	}
 }
 
+// BeginFrame forwards the frame dimensions.
 func (s *FuncSink) BeginFrame(w, h int) {
 	if s != nil && s.BeginFrameFunc != nil {
 		s.BeginFrameFunc(w, h)
 	}
 }
 
+// Scissor forwards a clipping rectangle.
 func (s *FuncSink) Scissor(x, y, w, h int) {
 	if s != nil && s.ScissorFunc != nil {
 		s.ScissorFunc(x, y, w, h)
 	}
 }
 
+// ClearRect forwards a rectangular clear.
 func (s *FuncSink) ClearRect(x, y, w, h int, c [4]float32) {
 	if s != nil && s.ClearRectFunc != nil {
 		s.ClearRectFunc(x, y, w, h, c)
 	}
 }
 
+// Triangles forwards colored triangle vertices.
 func (s *FuncSink) Triangles(v [][2]float32, c [][4]float32) {
 	if s != nil && s.TrianglesFunc != nil {
 		s.TrianglesFunc(v, c)
 	}
 }
 
+// Lines forwards colored line segments.
 func (s *FuncSink) Lines(v [][2]float32, c [][4]float32) {
 	if s != nil && s.LinesFunc != nil {
 		s.LinesFunc(v, c)
 	}
 }
 
+// Points forwards sized point primitives.
 func (s *FuncSink) Points(v [][2]float32, c [][4]float32, size float32) {
 	if s != nil && s.PointsFunc != nil {
 		s.PointsFunc(v, c, size)
 	}
 }
 
+// Font forwards a font selection.
 func (s *FuncSink) Font(f string, flags int) {
 	if s != nil && s.FontFunc != nil {
 		s.FontFunc(f, flags)
 	}
 }
 
+// MeasureText reports whether the backend supplied a width.
 func (s *FuncSink) MeasureText(f string, flags int, size float32, text string) (float32, bool) {
 	if s == nil || s.MeasureTextFunc == nil {
 		return 0, false
 	}
+
 	return s.MeasureTextFunc(f, flags, size, text)
 }
 
+// Image forwards a scaled pixmap draw.
 func (s *FuncSink) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 	if s != nil && s.ImageFunc != nil {
 		s.ImageFunc(x, y, w, h, img, src, alpha, flags)
 	}
 }
 
+// Text forwards a positioned text run.
 func (s *FuncSink) Text(x, y float32, text string, size float32, c [4]float32) {
 	if s != nil && s.TextFunc != nil {
 		s.TextFunc(x, y, text, size, c)
 	}
 }
 
+// Mesh forwards an indexed mesh draw.
 func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex, flags int, ox, oy float32) {
 	if s != nil && s.MeshFunc != nil {
 		s.MeshFunc(v, i, tex, flags, ox, oy)
 	}
 }
 
+// EndFrame forwards the frame boundary.
 func (s *FuncSink) EndFrame() {
 	if s != nil && s.EndFrameFunc != nil {
 		s.EndFrameFunc()

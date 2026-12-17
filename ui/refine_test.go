@@ -52,7 +52,16 @@ func TestTabsAccessors(t *testing.T) {
 
 func TestReplace(t *testing.T) {
 	parent := Column()
-	a, b, c := widgets.Label("a", widgets.LabelOpts{}), widgets.Label("b", widgets.LabelOpts{}), widgets.Label("c", widgets.LabelOpts{})
+	a, b, c := widgets.Label(
+		"a",
+		widgets.LabelOpts{},
+	), widgets.Label(
+		"b",
+		widgets.LabelOpts{},
+	), widgets.Label(
+		"c",
+		widgets.LabelOpts{},
+	)
 	d := widgets.Label("d", widgets.LabelOpts{})
 	parent.Add(a)
 	parent.Add(b)
@@ -75,7 +84,8 @@ func TestMotionMetadata(t *testing.T) {
 	animate := map[string]any{"value": 0.8}
 	transition := map[string]any{"duration": "0.3s"}
 	n := widgets.NumberSlider("Volume", 0.4, widgets.NumberOpts{
-		Initial: initial, Animate: animate, Transition: transition})
+		Initial: initial, Animate: animate, Transition: transition,
+	})
 	m := MotionOf(n)
 	require.NotNil(t, m)
 	require.Equal(t, 0.0, m.Initial["value"])

@@ -32,6 +32,7 @@ func (w *Window) applyCursor(cursor int) {
 		if w.cursors == nil {
 			w.mu.Unlock()
 			xproto.FreeCursor(w.conn, cur)
+
 			return
 		}
 		w.cursors[cursor] = cur
@@ -54,6 +55,7 @@ func (w *Window) createCursor(shape int) (xproto.Cursor, error) {
 	}
 	glyph := hostutil.CursorFor(shape).X11Glyph
 	xproto.CreateGlyphCursor(w.conn, cid, font, font, glyph, glyph, 0, 0, 0, 0xffff, 0xffff, 0xffff)
+
 	return cid, nil
 }
 
@@ -83,6 +85,7 @@ func (w *Window) emptyCursor() (xproto.Cursor, error) {
 	}
 	xproto.CreateCursor(w.conn, cid, pix, pix, 0, 0, 0, 0, 0, 0, 0, 0)
 	xproto.FreePixmap(w.conn, pix)
+
 	return cid, nil
 }
 
@@ -91,6 +94,7 @@ func (w *Window) cursorFontID() (xproto.Font, error) {
 	if w.cursorFont != 0 {
 		font := w.cursorFont
 		w.mu.Unlock()
+
 		return font, nil
 	}
 	w.mu.Unlock()
@@ -103,14 +107,16 @@ func (w *Window) cursorFontID() (xproto.Font, error) {
 	if w.cursors == nil {
 		w.mu.Unlock()
 		xproto.CloseFont(w.conn, fid)
+
 		return 0, errors.New("x11: cursor font on a freed window")
 	}
 	w.cursorFont = fid
 	w.mu.Unlock()
+
 	return fid, nil
 }
 
-func (w *Window) warp(x, y int) {
+func (w *Window) warpPointer(x, y int) {
 	w.mu.Lock()
 	xid := w.xid
 	w.mu.Unlock()

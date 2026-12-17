@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command pie-menu-show arranges tool choices around a radial menu.
 package main
 
 import (
@@ -13,6 +14,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region pie-menu-show

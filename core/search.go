@@ -42,6 +42,7 @@ type RecentCache struct {
 // (MainWordsHeuristic): menu paths have one group per menu level.
 type MainWordsHeuristic int
 
+// Search can prioritize the first, last or all menu path groups.
 const (
 	HeuristicFirstGroup MainWordsHeuristic = iota
 	HeuristicLastGroup
@@ -78,6 +79,7 @@ func countCodePoints(str string) int {
 		n++
 		i += step
 	}
+
 	return n
 }
 
@@ -85,10 +87,10 @@ func countCodePoints(str string) int {
 // number of deletions, insertions, substitutions and transpositions,
 // counted per code point.
 func DamerauLevenshtein(a, b string) int {
-	return damerauLevenshtein([]rune(a), []rune(b))
+	return runeDistance([]rune(a), []rune(b))
 }
 
-func damerauLevenshtein(source, target []rune) int {
+func runeDistance(source, target []rune) int {
 	const deletionCost, insertionCost = 1, 1
 	const substitutionCost, transpositionCost = 1, 1
 
@@ -123,6 +125,7 @@ func damerauLevenshtein(source, target []rune) int {
 
 		twoRowsBack, previous, current = previous, current, twoRowsBack
 	}
+
 	return previous[len(target)]
 }
 
@@ -168,7 +171,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 		// expect the first or second query character to be correct;
 		// this avoids the expensive distance computation most times
 		if c := fullRunes[windowBegin]; c == queryFirst || c == querySecond {
-			distance = damerauLevenshtein(queryRunes, fullRunes[windowBegin:windowEnd])
+			distance = runeDistance(queryRunes, fullRunes[windowBegin:windowEnd])
 			if distance <= maxAcceptable {
 				return distance
 			}
@@ -202,6 +205,7 @@ func ExtractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 		}
 		groupID++
 	}
+
 	return words, wordGroupIDs
 }
 
@@ -218,6 +222,7 @@ func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -246,6 +251,7 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 					// try starting the match at another word
 					return matchWordInitials(query, item, wordMatchMap, firstFoundWordIndex+1)
 				}
+
 				return nil
 			}
 
@@ -271,18 +277,23 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 		}
 	}
 	// prefer a better match that starts at a later word
-	if subMatch := matchWordInitials(query, item, wordMatchMap, firstFoundWordIndex+1); subMatch != nil {
-		if subMatch.betterThan(match, item) {
-			return subMatch
-		}
+	subMatch := matchWordInitials(query, item, wordMatchMap, firstFoundWordIndex+1)
+	if subMatch != nil && subMatch.betterThan(match, item) {
+		return subMatch
 	}
+
 	return match
 }
 
 // getBestWordIndexThatStartsWith picks the word starting with the
 // query, shortest first when another remaining query word contains it,
 // otherwise the first in the main group.
-func getBestWordIndexThatStartsWith[T any](query string, item *searchItem[T], wordMatchMap []int, remainingQueryWords []string) int {
+func getBestWordIndexThatStartsWith[T any](
+	query string,
+	item *searchItem[T],
+	wordMatchMap []int,
+	remainingQueryWords []string,
+) int {
 	// picking a longer word can starve a remaining query word that
 	// contains this one, so the shortest match wins then
 	useShortestMatch := slices.ContainsFunc(remainingQueryWords, func(other string) bool {
@@ -306,6 +317,7 @@ func getBestWordIndexThatStartsWith[T any](query string, item *searchItem[T], wo
 		}
 		bestWordIndex = i
 	}
+
 	return bestWordIndex
 }
 
@@ -318,6 +330,7 @@ func getWordIndexThatFuzzyMatches(query string, words []string, wordMatchMap []i
 			return i, errors
 		}
 	}
+
 	return -1, 0
 }
 
@@ -387,6 +400,7 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 		}
 		prev = index
 	}
+
 	return total, true
 }
 
@@ -483,6 +497,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 				// exact matches outrank their superstrings
 				slices.SortFunc(indices, func(a, b int) int {
 					ia, ib := s.items[a], s.items[b]
+
 					return cmp.Or(cmp.Compare(ia.mainGroupLen, ib.mainGroupLen),
 						cmp.Compare(ia.totalLen, ib.totalLen))
 				})
@@ -503,5 +518,6 @@ func (s *StringSearch[T]) Query(query string) []T {
 			results = append(results, s.items[index].userData)
 		}
 	}
+
 	return results
 }

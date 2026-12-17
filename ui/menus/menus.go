@@ -59,6 +59,7 @@ func menuSpec(items []MenuItem) []kit.MenuItem {
 			out[i].Fn = func(any) { cb() }
 		}
 	}
+
 	return out
 }
 
@@ -78,6 +79,7 @@ func MenuButton(text string, items []MenuItem, o MenuButtonOpts) *kit.Node {
 		n.SetIconName(o.Icon)
 	}
 	button.SetMenuItems(menuSpec(items))
+
 	return n
 }
 
@@ -103,6 +105,7 @@ func MenuBar(o MenuBarOpts, items ...*kit.Node) *kit.Node {
 			n.Add(c)
 		}
 	}
+
 	return n
 }
 
@@ -124,6 +127,7 @@ func MenuShow(ctx *kit.Context, owner *kit.Node, items []MenuItem, o MenuOpts) *
 	if o.At != nil {
 		x, y = o.At[0], o.At[1]
 	}
+
 	return menus.OpenMenu(ctx, owner, spec, o.Title, "", x, y)
 }
 
@@ -133,6 +137,7 @@ func PieMenuShow(ctx *kit.Context, items []MenuItem, title string, atX, atY int)
 	if ctx == nil {
 		return nil
 	}
+
 	return menus.OpenPie(ctx, menuSpec(items), title, atX, atY)
 }
 
@@ -146,9 +151,9 @@ func menuSpecPick(items []MenuItem, onPick func(text string)) []kit.MenuItem {
 	var walk func(us []MenuItem, ks []kit.MenuItem)
 	walk = func(us []MenuItem, ks []kit.MenuItem) {
 		for i := range us {
-			if ks[i].Fn == nil && ks[i].Ref == nil && us[i].Data == nil &&
-				us[i].Text != "-" && us[i].Text != "" {
-				text := us[i].Text
+			text := us[i].Text
+			unbound := ks[i].Fn == nil && ks[i].Ref == nil && us[i].Data == nil
+			if unbound && text != "-" && text != "" {
 				ks[i].Fn = func(any) { onPick(text) }
 			}
 			if len(us[i].Sub) > 0 && i < len(ks) {
@@ -157,5 +162,6 @@ func menuSpecPick(items []MenuItem, onPick func(text string)) []kit.MenuItem {
 		}
 	}
 	walk(items, spec)
+
 	return spec
 }

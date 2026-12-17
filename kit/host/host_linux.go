@@ -28,6 +28,7 @@ func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error)
 	case selection.X11:
 		return x11.NewWindow(title, ctx, w, h)
 	}
+
 	return nil, kit.ErrNoHost
 }
 
@@ -35,6 +36,7 @@ func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error)
 func hostCandidates() []selection.HostOption {
 	waylandOK := wayland.Supported()
 	x11OK := x11.Supported()
+
 	return []selection.HostOption{
 		{Name: selection.Wayland, Available: waylandOK, Detail: availability(waylandOK, "WAYLAND_DISPLAY")},
 		{Name: selection.X11, Available: x11OK, Detail: availability(x11OK, "DISPLAY")},
@@ -42,14 +44,15 @@ func hostCandidates() []selection.HostOption {
 	}
 }
 
-// rendererCandidates is the host-aware renderer list.
-func rendererCandidates(host string) []selection.RendererOption {
+// platformRenderers is the host-aware renderer list.
+func platformRenderers(host string) []selection.RendererOption {
 	switch host {
 	case selection.Wayland:
 		return wayland.RendererCandidates()
 	case selection.X11:
 		return x11.RendererCandidates()
 	}
+
 	return []selection.RendererOption{{Name: selection.Software, Available: true}}
 }
 
@@ -60,6 +63,7 @@ func availability(ok bool, env string) string {
 	if os.Getenv(env) == "" {
 		return env + " is not set"
 	}
+
 	return env + " does not connect"
 }
 

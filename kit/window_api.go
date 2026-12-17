@@ -50,7 +50,7 @@ type HostWindow interface {
 	SetProgress(state int, value float32) bool
 }
 
-// Window callbacks (BKWindowCallbacks); Data is the C's data pointer.
+// WindowCallbacks receives window events with Data passed through to each handler.
 type WindowCallbacks struct {
 	Data    any
 	OnTimer func(data any, win HostWindow, id int)

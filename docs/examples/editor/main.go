@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command editor edits text files in split views with syntax highlighting.
 package main
 
 import (
@@ -25,7 +26,12 @@ func main() {
 		log.Fatal(err)
 	}
 	kit.SetFont("monospace")
-	e := newEditor()
+	if err := newEditor().run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func (e *editor) run() error {
 	defer e.app.Close()
 
 	for i, path := range os.Args[1:] {
@@ -36,19 +42,23 @@ func main() {
 	}
 	win, err := e.app.Open()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool {
 		for _, d := range e.docs {
 			if d.dirty() {
 				e.show(e.active, d)
 				e.warn("Unsaved changes. Save each modified file before quitting.", true)
+
 				return false
 			}
 		}
+
 		return true
 	}})
 	win.Run()
+
+	return nil
 }
 
 type editor struct {
@@ -76,11 +86,17 @@ func newEditor() *editor {
 	}}, first)
 	e.message = widgets.Label("", widgets.LabelOpts{Color: &ui.Color{1, .65, .3, 1}, Icon: "ERROR"})
 	e.discard = widgets.Button("Discard all and quit", widgets.ButtonOpts{
-		Opts: ui.Opts{Fixed: true}, OnClick: func() { e.app.Close() },
+		Fixed: true, OnClick: func() { e.app.Close() },
 	})
-	e.notice = ui.RowWith(ui.StackOpts{Opts: ui.Opts{Hidden: true}, Padding: 4},
+	e.notice = ui.RowWith(ui.StackOpts{Hidden: true, Padding: 4},
 		e.message, e.discard, tool("X", "Dismiss", func() { e.notice.SetVisible(false) }))
-	e.app = ui.NewWith("Text Editor", [2]int{1120, 720}, ui.AppOpts{Padding: new(0), Spacing: new(0)}, e.screen, e.notice)
+	e.app = ui.NewWith(
+		"Text Editor",
+		[2]int{1120, 720},
+		ui.AppOpts{Padding: new(0), Spacing: new(0)},
+		e.screen,
+		e.notice,
+	)
 	e.addPane(first)
 
 	e.shortcuts = map[string]func(){
@@ -95,6 +111,7 @@ func newEditor() *editor {
 	for combo, fn := range e.shortcuts {
 		e.app.Bind(combo, fn)
 	}
+
 	return e
 }
 
@@ -106,7 +123,7 @@ func (e *editor) warn(msg string, quit bool) {
 
 func tool(icon, desc string, click func()) *kit.Node {
 	return widgets.IconButton(icon, widgets.IconButtonOpts{
-		Opts: ui.Opts{Fixed: true, Desc: desc}, OnClick: click,
+		Fixed: true, Desc: desc, OnClick: click,
 	})
 }
 
@@ -126,6 +143,19 @@ func (e *editor) addPane(a *kit.Node) {
 			}
 		}
 	}})
+
+	header := e.paneHeader(p)
+	p.status = widgets.Label("", widgets.LabelOpts{Color: &ui.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = widgets.Label("", widgets.LabelOpts{Color: &ui.Color{.72, .74, .79, 1}})
+	footer := screen.AreaHeader(ui.StackOpts{}, p.status, widgets.Spacer(), p.info)
+
+	a.Add(header)
+	a.Add(screen.Region(footer, screen.RegionOpts{Region: screen.RegionFooter, Overlap: new(false)}))
+	e.blank(p)
+}
+
+func (e *editor) paneHeader(p *pane) *kit.Node {
+	a := p.area
 	open := func() { e.pick(p, kit.FBModeOpen) }
 	save := func() { e.save(p) }
 	vertical := func() { screen.SplitArea(a, screen.AxisV, .5) }
@@ -146,22 +176,9 @@ func (e *editor) addPane(a *kit.Node) {
 		{Text: "Split Top and Bottom", Icon: "SPLIT_HORIZONTAL", OnClick: horizontal},
 		{Text: "Join into Neighbor", Icon: "AREA_JOIN", OnClick: join},
 	}, menus.MenuButtonOpts{Icon: "TEXT"})
-	p.title = widgets.Button("", widgets.ButtonOpts{Icon: "DOWNARROW_HLT", OnClick: func() {
-		var items []menus.MenuItem
+	p.title = widgets.Button("", widgets.ButtonOpts{Icon: "DOWNARROW_HLT", OnClick: func() { e.showDocuments(p) }})
 
-		for _, d := range e.docs {
-			name := d.path
-			if name == "" {
-				name = d.name
-			}
-			if d.dirty() {
-				name = "* " + name
-			}
-			items = append(items, menus.MenuItem{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
-		}
-		menus.MenuShow(e.app.Ctx, p.title, items, menus.MenuOpts{Title: "Open documents"})
-	}})
-	header := screen.AreaHeader(ui.StackOpts{}, file,
+	return screen.AreaHeader(ui.StackOpts{}, file,
 		tool("FILE_NEW", "New  Ctrl N", func() { e.blank(p) }),
 		tool("FILE_FOLDER", "Open  Ctrl O", open),
 		tool("FILE_TICK", "Save  Ctrl S", save),
@@ -170,12 +187,22 @@ func (e *editor) addPane(a *kit.Node) {
 		tool("SPLIT_HORIZONTAL", "Split top and bottom", horizontal),
 		tool("AREA_JOIN", "Join into a neighbor", join),
 	)
-	p.status = widgets.Label("", widgets.LabelOpts{Color: &ui.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = widgets.Label("", widgets.LabelOpts{Color: &ui.Color{.72, .74, .79, 1}})
-	footer := screen.AreaHeader(ui.StackOpts{}, p.status, widgets.Spacer(), p.info)
-	a.Add(header)
-	a.Add(screen.Region(footer, screen.RegionOpts{Region: screen.RegionFooter, Overlap: new(false)}))
-	e.blank(p)
+}
+
+func (e *editor) showDocuments(p *pane) {
+	var items []menus.MenuItem
+
+	for _, d := range e.docs {
+		name := d.path
+		if name == "" {
+			name = d.name
+		}
+		if d.dirty() {
+			name = "* " + name
+		}
+		items = append(items, menus.MenuItem{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
+	}
+	menus.MenuShow(e.app.Ctx, p.title, items, menus.MenuOpts{Title: "Open documents"})
 }
 
 func (e *editor) blank(p *pane) {
@@ -185,11 +212,14 @@ func (e *editor) blank(p *pane) {
 
 func (e *editor) add(p *pane, d *document) {
 	d.history.Push(d.saved, 0)
-	d.input = widgets.TextArea(d.saved, widgets.TextAreaOpts{Opts: ui.Opts{Fill: true, Events: true}, OnChange: func(value string) {
-		d.history.Push(value, text.TextareaCaret(d.input))
-		e.notice.SetVisible(false)
-		d.refresh()
-	}})
+	d.input = widgets.TextArea(
+		d.saved,
+		widgets.TextAreaOpts{Fill: true, Events: true, OnChange: func(value string) {
+			d.history.Push(value, text.TextareaCaret(d.input))
+			e.notice.SetVisible(false)
+			d.refresh()
+		}},
+	)
 	d.input.SetHTML(true)
 	ui.On(d.input, ui.Handlers{
 		Press: func(*kit.Node, int, int, int, int) { e.active = d.pane },
@@ -198,6 +228,7 @@ func (e *editor) add(p *pane, d *document) {
 				if kit.ComboMatches(combo, mods, key) {
 					e.app.Ctx.KeyTaken()
 					fn()
+
 					return
 				}
 			}

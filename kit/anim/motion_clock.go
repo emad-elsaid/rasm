@@ -27,6 +27,7 @@ func goid() int64 {
 	var buf [32]byte
 	b := bytes.TrimPrefix(buf[:runtime.Stack(buf[:], false)], []byte("goroutine "))
 	id, _ := strconv.ParseInt(string(b[:bytes.IndexByte(b, ' ')]), 10, 64)
+
 	return id
 }
 
@@ -43,16 +44,7 @@ func Tick(now float64) bool {
 	if (animState.ticked && now == animState.lastNow) || !isFinite64(now) || animState.inTick {
 		return Active() // the same time, no time, or a callback of this very tick
 	}
-	dt := 0.0
-	if animState.ticked {
-		dt = now - animState.lastNow
-	}
-	if dt > animState.lagThreshold {
-		dt = animState.lagAdjusted // GSAP's lag smoothing: a stall isn't a jump
-	}
-	animState.lastNow = now
-	animState.ticked = true
-	animState.rootTime += max(0.0, dt) * animState.timeScale
+	advanceClock(now)
 	r := animState.root
 	if r == nil {
 		return false // nothing was ever started: nothing to keep
@@ -85,9 +77,24 @@ func Tick(now float64) bool {
 	if len(animState.run) == 0 && animState.root == r { // all done
 		animState.root = nil
 		r.Release()
+
 		return false
 	}
+
 	return Active()
+}
+
+func advanceClock(now float64) {
+	dt := 0.0
+	if animState.ticked {
+		dt = now - animState.lastNow
+	}
+	if dt > animState.lagThreshold {
+		dt = animState.lagAdjusted // GSAP's lag smoothing: a stall isn't a jump
+	}
+	animState.lastNow = now
+	animState.ticked = true
+	animState.rootTime += max(0.0, dt) * animState.timeScale
 }
 
 // Active is BK_anim_active.
@@ -101,6 +108,7 @@ func Active() bool {
 			return true
 		}
 	}
+
 	return false
 }
 

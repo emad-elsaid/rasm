@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-tabs separates object settings from a preview.
 package main
 
 import (

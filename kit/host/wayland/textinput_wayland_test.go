@@ -47,6 +47,7 @@ func (r *imeRecorder) kinds() []string {
 	for i, c := range r.calls {
 		out[i] = c.kind
 	}
+
 	return out
 }
 
@@ -138,27 +139,32 @@ type fakeImeRequests struct {
 
 func (f *fakeImeRequests) Enable() error {
 	f.kind = append(f.kind, "enable")
+
 	return nil
 }
 
 func (f *fakeImeRequests) Disable() error {
 	f.kind = append(f.kind, "disable")
+
 	return nil
 }
 
 func (f *fakeImeRequests) Commit() error {
 	f.kind = append(f.kind, "commit")
+
 	return nil
 }
 
 func (f *fakeImeRequests) SetContentType(uint32, uint32) error {
 	f.kind = append(f.kind, "content")
+
 	return nil
 }
 
 func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	f.kind = append(f.kind, "rect")
 	f.rects = append(f.rects, [4]int32{x, y, w, h})
+
 	return nil
 }
 
@@ -167,12 +173,15 @@ func imeTestWindow(t *testing.T, content string) (*Window, *kit.Node) {
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
 	n := text.NewText().BaseWidget()
 	n.Text = content
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
+
 	ctx.Configure(200, 100)
 	t.Cleanup(n.Free)
+
 	return &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}, n
 }
 
@@ -245,10 +254,12 @@ func TestKitImeApplierComposes(t *testing.T) {
 	win.ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = n.Edit.Len
+
 	a := kitImeApplier{ctx: win.ctx}
 	a.Start()
 	a.Update(kit.ImeEvent{Composite: "か", CursorPos: 3, SelStart: -1, SelEnd: -1})
 	require.Equal(t, "か", n.Edit.Ime.Text)
+
 	a.End()
 	require.False(t, win.ctx.ImeComposing())
 	a.Update(kit.ImeEvent{Result: "日本", CursorPos: -1, SelStart: -1, SelEnd: -1})
@@ -258,6 +269,7 @@ func TestKitImeApplierComposes(t *testing.T) {
 func u32(v uint32) []byte {
 	b := make([]byte, 4)
 	wl.PutUint32(b, v)
+
 	return b
 }
 
@@ -269,6 +281,7 @@ func tiPreedit(text string, begin, end int32) []byte {
 	copy(buf[4:], text)
 	wl.PutUint32(buf[4+pad:], uint32(begin))
 	wl.PutUint32(buf[8+pad:], uint32(end))
+
 	return buf
 }
 
@@ -278,6 +291,7 @@ func tiCommit(text string) []byte {
 	buf := make([]byte, 4+pad)
 	wl.PutUint32(buf[0:], uint32(strLen))
 	copy(buf[4:], text)
+
 	return buf
 }
 
@@ -285,6 +299,7 @@ func tiDelete(before, after uint32) []byte {
 	buf := make([]byte, 8)
 	wl.PutUint32(buf[0:], before)
 	wl.PutUint32(buf[4:], after)
+
 	return buf
 }
 

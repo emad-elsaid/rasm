@@ -59,6 +59,45 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 	if o.Transparent {
 		screen.ScreenSetTransparent(s, true)
 	}
+	addScreenAreas(s, o, areas)
+	if o.Saved != "" {
+		screen.ScreenSetLayout(s, o.Saved)
+	}
+	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
+		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
+		core.On(s, core.Handlers{
+			Area: func(n *kit.Node, index, kind int) {
+				area := eventArea(n, index)
+				if kind == screen.AreaWindow && win != nil {
+					win(area)
+				}
+				if cb != nil {
+					cb(area, index, kind)
+				}
+			},
+			Change: func(n *kit.Node) {
+				if ch != nil {
+					ch(ScreenLayout(n))
+				}
+			},
+		})
+	}
+
+	return s
+}
+
+func eventArea(n *kit.Node, index int) *kit.Node {
+	if n == nil || !kit.Is[*screen.Screen](n) {
+		return n
+	}
+	if index < 0 || index >= len(n.Kids) {
+		return nil
+	}
+
+	return n.Kids[index]
+}
+
+func addScreenAreas(s *kit.Node, o ScreenOpts, areas []*kit.Node) {
 	axis, factor := o.Axis, o.Factor
 	if axis != screen.AxisH {
 		axis = screen.AxisV
@@ -100,35 +139,6 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 			current = next
 		}
 	}
-	if o.Saved != "" {
-		screen.ScreenSetLayout(s, o.Saved)
-	}
-	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
-		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
-		core.On(s, core.Handlers{
-			Area: func(n *kit.Node, index, kind int) {
-				area := n
-				if n != nil && kit.Is[*screen.Screen](n) {
-					area = nil
-					if index >= 0 && index < len(n.Kids) {
-						area = n.Kids[index]
-					}
-				}
-				if kind == screen.AreaWindow && win != nil {
-					win(area)
-				}
-				if cb != nil {
-					cb(area, index, kind)
-				}
-			},
-			Change: func(n *kit.Node) {
-				if ch != nil {
-					ch(ScreenLayout(n))
-				}
-			},
-		})
-	}
-	return s
 }
 
 // TwoAreaScreen is the default two-area screen: first and second side by
@@ -142,6 +152,7 @@ func ScreenAreas(s *kit.Node) []*kit.Node {
 	if s == nil {
 		return nil
 	}
+
 	return append([]*kit.Node(nil), s.Kids...)
 }
 
@@ -152,6 +163,7 @@ func AreaByEditor(s *kit.Node, editor string) *kit.Node {
 			return a
 		}
 	}
+
 	return nil
 }
 
@@ -164,6 +176,7 @@ func AreasByEditor(s *kit.Node, editor string) []*kit.Node {
 			out = append(out, a)
 		}
 	}
+
 	return out
 }
 
@@ -172,6 +185,7 @@ func SplitArea(area *kit.Node, axis int, factor float32) *kit.Node {
 	if area == nil {
 		return nil
 	}
+
 	return screen.AreaSplit(area, axis, factor)
 }
 
@@ -185,12 +199,14 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 		a := screen.NewArea(editor).BaseWidget()
 		a.SetFill(true) // areas this helper makes fill, as upstream does
 		s.Add(a)
+
 		return a
 	}
 	a := SplitArea(s.Kids[len(s.Kids)-1], axis, factor)
 	if a != nil {
 		a.Text = editor
 	}
+
 	return a
 }
 
@@ -220,6 +236,7 @@ func ScreenLayout(s *kit.Node) string {
 		return ""
 	}
 	v := screen.ScreenLayout(s)
+
 	return v
 }
 
@@ -228,6 +245,7 @@ func SetScreenLayout(s *kit.Node, layout string) bool {
 	if s == nil {
 		return false
 	}
+
 	return screen.ScreenSetLayout(s, layout)
 }
 
@@ -275,6 +293,7 @@ func Region(node *kit.Node, o RegionOpts) *kit.Node {
 		screen.RegionSetMaxSize(node, *o.MaxSize)
 	}
 	setResize(node, o.OnResize)
+
 	return node
 }
 
@@ -312,6 +331,7 @@ func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit
 			n.Add(r.Node)
 		}
 	}
+
 	return n
 }
 
@@ -325,19 +345,21 @@ func moveArea(tpl, dst *kit.Node) {
 	dst.Weight = tpl.Weight
 	dst.Fill = tpl.Fill
 	const keep = kit.NFVisible | kit.NFEnabled | kit.NFEvents | kit.NFViewEvents
+
 	dst.Flags = dst.Flags&^keep | tpl.Flags&keep
-	if tpl.Ref != nil || tpl.User != nil { // template data follows the node
+	switch {
+	case tpl.Ref != nil || tpl.User != nil: // template data follows the node
 		dst.SetRef(tpl.Ref)
 		dst.User = tpl.User
 		dst.On = tpl.On
 		tpl.SetRef(nil)
 		tpl.User = nil
 		tpl.On = nil
-	} else if tpl.On != nil { // a handler set directly, without a Ref
+	case tpl.On != nil: // a handler set directly, without a Ref
 		dst.User = nil
 		dst.On = tpl.On
 		tpl.On = nil
-	} else {
+	default:
 		dst.User = nil // no stale facade data from an earlier template
 	}
 
@@ -355,6 +377,7 @@ func AreaHeader(o core.StackOpts, children ...*kit.Node) *kit.Node {
 			c.SetWeight(float32(0))
 		}
 	}
+
 	return n
 }
 
@@ -368,6 +391,7 @@ func AreaEditor(a *kit.Node) string {
 		return ""
 	}
 	v := screen.AreaEditorName(a)
+
 	return v
 }
 
@@ -388,6 +412,7 @@ func AreaRegionOf(a *kit.Node, region string) *kit.Node {
 	if a == nil {
 		return nil
 	}
+
 	return screen.AreaRegion(a, region)
 }
 
@@ -397,6 +422,7 @@ func AreaFull(a *kit.Node) string {
 		return ""
 	}
 	v := screen.AreaFullMode(a)
+
 	return v
 }
 

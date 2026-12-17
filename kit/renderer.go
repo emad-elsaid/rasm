@@ -47,30 +47,14 @@ func RendererOf(n *Node) *Renderer {
 		if current := ctx.RD.currentFrame(); current != nil {
 			current.Ctx = ctx
 			current.Theme = ctx.ThemeSnapshot()
+
 			return current
 		}
+
 		return ctx.RD
 	}
+
 	return NewRenderer()
-}
-
-func (rd *Renderer) pushFrame(frame *Renderer) {
-	rd.frameStack = append(rd.frameStack, frame)
-}
-
-func (rd *Renderer) popFrame(frame *Renderer) {
-	n := len(rd.frameStack)
-	if n == 0 || rd.frameStack[n-1] != frame {
-		panic("kit: render frame stack corrupted")
-	}
-	rd.frameStack = rd.frameStack[:n-1]
-}
-
-func (rd *Renderer) currentFrame() *Renderer {
-	if n := len(rd.frameStack); n > 0 {
-		return rd.frameStack[n-1]
-	}
-	return nil
 }
 
 // BeginFrame is bk_clip_reset plus the frame's raster.
@@ -87,15 +71,6 @@ func (rd *Renderer) EndFrame() {
 	rd.closeShaders()
 	rd.R = nil
 	rd.stack = rd.stack[:0]
-}
-
-// clipApply pushes the clip into the raster.
-func (rd *Renderer) clipApply() {
-	if rd.R != nil {
-		w := max(1, rd.Clip[2]-rd.Clip[0])
-		h := max(1, rd.Clip[3]-rd.Clip[1])
-		rd.R.SetClip(rd.Clip[0], rd.Clip[1], w, h)
-	}
 }
 
 // ClipReset is bk_clip_reset.
@@ -132,6 +107,7 @@ func (rd *Renderer) ClipPop() {
 // ClipVisible is bk_clip_visible.
 func (rd *Renderer) ClipVisible(r Rect) bool {
 	c := &rd.Clip
+
 	return r.Xmax > c[0] && r.Xmin < c[2] && r.Ymax > c[1] && r.Ymin < c[3]
 }
 
@@ -161,6 +137,7 @@ func (rd *Renderer) FontSize() float32 {
 	if ts == 0 {
 		ts = 1
 	}
+
 	return FloorF(settingsNow().fontPoints*rd.Scale()*ts + 0.5)
 }
 
@@ -181,16 +158,19 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	family, flags, size := settingsNow().fontFamily, textFlags(bold), rd.FontSize()
 	var w float32
 	var ok bool
-	if rd.measureText != nil {
+
+	switch {
+	case rd.measureText != nil:
 		w, ok = rd.measureText(family, flags, size, s)
-	} else if rd.R != nil {
+	case rd.R != nil:
 		w, ok = rd.R.MeasureText(family, flags, size, s)
-	} else {
+	default:
 		w, ok = gpu.MeasureText(family, flags, size, s)
 	}
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
 	}
+
 	return w
 }
 
@@ -208,32 +188,8 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	if pad < 0 {
 		pad = rd.Pad() // g_text_pad < 0 falls back to bk_pad()
 	}
-	if strings.Contains(s, "\n") { // multi-line: a centered block of lines
-		lines := 1 + strings.Count(s, "\n")
-		lh := rd.LineHeight()
-		y := float32(r.Ymin) + (float32(r.H())-float32(lines)*lh)*0.5
-		widest := float32(0)
-
-		for {
-			end := strings.IndexByte(s, '\n')
-			line := s
-			if end >= 0 {
-				line = s[:end]
-			}
-			if len(line) > 511 { // char buf[512]
-				line = line[:511]
-			}
-			lr := R(r.Xmin, int(y), r.W(), int(lh))
-			if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
-				widest = w
-			}
-			if end < 0 {
-				break
-			}
-			s = s[end+1:]
-			y += lh
-		}
-		return widest
+	if strings.Contains(s, "\n") {
+		return rd.textLines(r, s, color, align, bold, pad)
 	}
 	avail := float32(r.W() - 2*pad)
 	// fit_with_ellipsis: the widest prefix that fits, with … when cut
@@ -271,6 +227,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		rd.TextOut(x+gx+(gw-uw)*0.5, base+rd.Px(), "_", color, bold)
 	}
 	rd.ClipPop()
+
 	return tw
 }
 
@@ -317,7 +274,57 @@ func (rd *Renderer) ContentWidth(s string, icon int, bold bool) float32 {
 			w += 0.25 * float32(rd.Unit())
 		}
 	}
+
 	return w
+}
+
+func (rd *Renderer) pushFrame(frame *Renderer) {
+	rd.frameStack = append(rd.frameStack, frame)
+}
+
+func (rd *Renderer) popFrame(frame *Renderer) {
+	n := len(rd.frameStack)
+	if n == 0 || rd.frameStack[n-1] != frame {
+		panic("kit: render frame stack corrupted")
+	}
+	rd.frameStack = rd.frameStack[:n-1]
+}
+
+func (rd *Renderer) currentFrame() *Renderer {
+	if n := len(rd.frameStack); n > 0 {
+		return rd.frameStack[n-1]
+	}
+
+	return nil
+}
+
+// clipApply pushes the clip into the raster.
+func (rd *Renderer) clipApply() {
+	if rd.R != nil {
+		w := max(1, rd.Clip[2]-rd.Clip[0])
+		h := max(1, rd.Clip[3]-rd.Clip[1])
+		rd.R.SetClip(rd.Clip[0], rd.Clip[1], w, h)
+	}
+}
+
+func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold bool, pad int) float32 {
+	lines := 1 + strings.Count(s, "\n")
+	lh := rd.LineHeight()
+	y := float32(r.Ymin) + (float32(r.H())-float32(lines)*lh)*0.5
+	widest := float32(0)
+
+	for line := range strings.SplitSeq(s, "\n") {
+		if len(line) > 511 { // char buf[512]
+			line = line[:511]
+		}
+		lr := R(r.Xmin, int(y), r.W(), int(lh))
+		if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
+			widest = w
+		}
+		y += lh
+	}
+
+	return widest
 }
 
 // fitWithEllipsis is kit_draw.c's fit_with_ellipsis: the widest prefix
@@ -339,5 +346,6 @@ func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string,
 		}
 		n--
 	}
+
 	return ellipsis, true // nothing fits: the ellipsis alone
 }

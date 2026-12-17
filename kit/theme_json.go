@@ -39,6 +39,7 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 		if strings.EqualFold(d.custom[i].name, key) {
 			e.name = d.custom[i].name
 			d.custom[i] = e
+
 			return nil
 		}
 	}
@@ -47,6 +48,7 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 	}
 	e.name = key
 	d.custom = append(d.custom, e)
+
 	return nil
 }
 
@@ -61,6 +63,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 	}
 	if k == nil && alias == nil {
 		themeIgnoredBump()
+
 		return addThemeCustom(d, key, v)
 	}
 	e := themeEntry{key: k, aliasTargets: alias, name: key}
@@ -70,6 +73,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 		c, ok := theme.ParseColor(v.Str)
 		if !ok || (k != nil && k.kind != tkColor) {
 			themeIgnoredBump()
+
 			return nil
 		}
 		e.isColor = true
@@ -77,6 +81,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 	case orderedjson.Number, orderedjson.Bool:
 		if alias != nil || (k != nil && k.kind == tkColor) {
 			themeIgnoredBump()
+
 			return nil
 		}
 		if v.Kind == orderedjson.Number {
@@ -86,12 +91,14 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 		}
 	default:
 		themeIgnoredBump()
+
 		return nil
 	}
 	if len(d.entries) >= maxEntries {
 		return fmt.Errorf("theme \"%s\" has too many keys", d.name)
 	}
 	d.entries = append(d.entries, e)
+
 	return nil
 }
 
@@ -134,6 +141,7 @@ func themeDefFromJSON(v *orderedjson.Value, index int) (*themeDef, error) {
 			}
 		}
 	}
+
 	return d, nil
 }
 
@@ -177,33 +185,39 @@ func ThemeLoadJSON(data []byte) error {
 	}
 
 	for _, d := range parsed {
-		themeMu.Lock()
-		slot := -1
+		registerThemeDef(d)
+	}
 
-		for j := range registeredThemes {
-			if strings.EqualFold(registeredThemes[j].name, d.name) {
-				slot = j
-				break
-			}
-		}
-		if slot < 0 && len(registeredThemes) < maxThemes {
-			registeredThemes = append(registeredThemes, d)
-			slot = len(registeredThemes) - 1
-		}
-		if slot < 0 {
-			themeMu.Unlock()
-			continue
-		}
-		registeredThemes[slot] = d
-		d.theme = materializeTheme(d)
-		themeAdded++
-		reapply := activeDef != nil && strings.EqualFold(activeDef.name, d.name)
-		themeMu.Unlock()
-		if reapply {
-			applyThemeDef(d)
+	return nil
+}
+
+func registerThemeDef(d *themeDef) {
+	themeMu.Lock()
+	slot := -1
+
+	for j := range registeredThemes {
+		if strings.EqualFold(registeredThemes[j].name, d.name) {
+			slot = j
+			break
 		}
 	}
-	return nil
+	if slot < 0 && len(registeredThemes) < maxThemes {
+		registeredThemes = append(registeredThemes, d)
+		slot = len(registeredThemes) - 1
+	}
+	if slot < 0 {
+		themeMu.Unlock()
+
+		return
+	}
+	registeredThemes[slot] = d
+	d.theme = materializeTheme(d)
+	themeAdded++
+	reapply := activeDef != nil && strings.EqualFold(activeDef.name, d.name)
+	themeMu.Unlock()
+	if reapply {
+		applyThemeDef(d)
+	}
 }
 
 // ThemeLoadFile is BK_theme_load_file. The size is checked before the
@@ -224,5 +238,6 @@ func ThemeLoadFile(path string) error {
 	if len(data) > maxJSON {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
+
 	return ThemeLoadJSON(data)
 }

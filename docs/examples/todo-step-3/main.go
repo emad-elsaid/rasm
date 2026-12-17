@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command todo-step-3 appends placeholder tasks to a scrolling list.
 package main
 
 import (

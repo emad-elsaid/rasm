@@ -118,6 +118,7 @@ func Supported() bool {
 		return false
 	}
 	conn.Close()
+
 	return true
 }
 
@@ -155,6 +156,7 @@ func displayScale(conn *xgb.Conn, screen *xproto.ScreenInfo) float32 {
 	if scale < 1 {
 		scale = 1 // BK_MAX(1.0f, dpi / 96.0f)
 	}
+
 	return scale
 }
 
@@ -165,6 +167,7 @@ func resourceManagerString(conn *xgb.Conn, root xproto.Window) (string, bool) {
 	if err != nil || reply == nil || len(reply.Value) == 0 {
 		return "", false
 	}
+
 	return string(reply.Value), true
 }
 
@@ -191,6 +194,7 @@ func parseXftDPI(rms string) (float64, bool) {
 			return v, true
 		}
 	}
+
 	return 0, false
 }
 
@@ -202,6 +206,7 @@ func internAtom(conn *xgb.Conn, name string) (xproto.Atom, error) {
 	if reply == nil {
 		return 0, errors.New("x11: empty InternAtom reply")
 	}
+
 	return reply.Atom, nil
 }
 
@@ -235,6 +240,7 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 			return a, err
 		}
 	}
+
 	return a, nil
 }
 
@@ -247,19 +253,44 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	setup := xproto.Setup(conn)
 	if setup == nil {
 		conn.Close()
+
 		return nil, errors.New("x11: setup failed")
 	}
 	screen := setup.DefaultScreen(conn)
 	if screen == nil {
 		conn.Close()
+
 		return nil, errors.New("x11: no default screen")
 	}
 	atoms, err := internAtoms(conn)
 	if err != nil {
 		conn.Close()
+
 		return nil, fmt.Errorf("x11: atoms: %w", err)
 	}
 
+	win := initWindow(conn, setup, screen, atoms, ctx, title, width, height)
+	win.gpuAPI, win.gpuErr = requestedRenderer()
+	win.gpuWanted = win.gpuAPI != selection.Software
+	if !win.createXID(false) {
+		conn.Close()
+
+		return nil, errors.New("x11: cannot create the window")
+	}
+	win.start()
+
+	return win, nil
+}
+
+func initWindow(
+	conn *xgb.Conn,
+	setup *xproto.SetupInfo,
+	screen *xproto.ScreenInfo,
+	atoms windowAtoms,
+	ctx *kit.Context,
+	title string,
+	width, height int,
+) *Window {
 	scale := displayScale(conn, screen)
 	kit.SetScale(scale)
 	w, h := int(float32(width)*scale), int(float32(height)*scale)
@@ -269,11 +300,9 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	if h < 1 {
 		h = 1
 	}
-	win := &Window{
-		conn:          conn,
-		setup:         setup,
-		screen:        screen,
-		atoms:         atoms,
+
+	return &Window{
+		conn: conn, setup: setup, screen: screen, atoms: atoms,
 		ctx:           ctx,
 		scale:         scale,
 		w:             w,
@@ -287,105 +316,6 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		events:        make(chan xgb.Event, 256),
 		wake:          make(chan struct{}, 1),
 		readerStop:    make(chan struct{}),
-	}
-	win.gpuAPI, win.gpuErr = requestedRenderer()
-	win.gpuWanted = win.gpuAPI != selection.Software
-	if !win.createXID(false) {
-		conn.Close()
-		return nil, errors.New("x11: cannot create the window")
-	}
-	win.loadKeymap()
-	win.detectableRepeat = enableDetectableAutoRepeat(conn)
-	if os.Getenv("BUI_X11_DEBUG") != "" {
-		fmt.Fprintf(os.Stderr, "bui x11: detectable autorepeat=%v\n", win.detectableRepeat)
-	}
-	win.installHost()
-	win.sync()
-
-	hostMu.Lock()
-	hostWindows[win] = struct{}{}
-	hostScreenW = int(screen.WidthInPixels)
-	hostScreenH = int(screen.HeightInPixels)
-	hostScale = scale
-	hostMu.Unlock()
-
-	go win.readEvents()
-	return win, nil
-}
-
-// createXID is create_xid: the X window, with the root visual or a 32-bit ARGB
-// one (the transparent path). A window's visual is fixed, so a change makes a new window.
-func (w *Window) createXID(transparent bool) bool {
-	xid, err := xproto.NewWindowId(w.conn)
-	if err != nil {
-		return false
-	}
-	eventMask := uint32(xproto.EventMaskExposure | xproto.EventMaskStructureNotify |
-		xproto.EventMaskPointerMotion | xproto.EventMaskButtonPress |
-		xproto.EventMaskButtonRelease | xproto.EventMaskKeyPress |
-		xproto.EventMaskKeyRelease | xproto.EventMaskLeaveWindow |
-		xproto.EventMaskFocusChange)
-	// depth/class/visual 0 and CopyFromParent: the root's visual and depth.
-	mask := uint32(xproto.CwBackPixel | xproto.CwEventMask)
-	values := []uint32{w.screen.BlackPixel, eventMask}
-	depth := byte(0)
-	visual := xproto.Visualid(0)
-	cmap := xproto.Colormap(0)
-	w.depth = 24
-	if transparent {
-		if vi, ok := findARGBVisual(w.screen); ok {
-			if id, err := xproto.NewColormapId(w.conn); err == nil {
-				xproto.CreateColormap(w.conn, xproto.ColormapAllocNone, id, w.screen.Root, vi.VisualId)
-				cmap, depth, visual = id, 32, vi.VisualId
-				mask = xproto.CwBackPixel | xproto.CwBorderPixel | xproto.CwEventMask | xproto.CwColormap
-				values = []uint32{0, 0, eventMask, uint32(id)}
-				w.depth = 32
-			}
-		}
-	}
-	xproto.CreateWindow(w.conn, depth, xid, w.screen.Root, 0, 0, uint16(w.w), uint16(w.h), 0,
-		xproto.WindowClassInputOutput, visual, mask, values)
-	w.xid = xid
-	w.gc = 0
-	w.cmap = cmap
-	w.setWMProtocolsAt(xid)
-	title := w.title
-	w.setTitleAt(xid, title)
-	gc, err := xproto.NewGcontextId(w.conn)
-	if err != nil {
-		xproto.DestroyWindow(w.conn, xid)
-		w.xid = 0
-		if cmap != 0 {
-			xproto.FreeColormap(w.conn, cmap)
-			w.cmap = 0
-		}
-		return false
-	}
-	w.gc = gc
-	xproto.CreateGC(w.conn, gc, xproto.Drawable(xid), 0, nil)
-	w.raster.SetAlpha(w.depth == 32)
-	if w.frameless {
-		w.motifFrame(false)
-	}
-	if w.above {
-		w.netWmState(true, "_NET_WM_STATE_ABOVE", "")
-	}
-	return true
-}
-
-// destroyXID is destroy_xid: drop the X window before a new one (the window stays open).
-func (w *Window) destroyXID() {
-	if w.gc != 0 {
-		xproto.FreeGC(w.conn, w.gc)
-		w.gc = 0
-	}
-	if w.xid != 0 {
-		xproto.DestroyWindow(w.conn, w.xid)
-		w.xid = 0
-	}
-	if w.cmap != 0 {
-		xproto.FreeColormap(w.conn, w.cmap)
-		w.cmap = 0
 	}
 }
 
@@ -403,28 +333,8 @@ func findARGBVisual(screen *xproto.ScreenInfo) (xproto.VisualInfo, bool) {
 			}
 		}
 	}
+
 	return xproto.VisualInfo{}, false
-}
-
-func (w *Window) setWMProtocolsAt(xid xproto.Window) {
-	if xid == 0 {
-		return
-	}
-	data := make([]byte, 4)
-	binary.LittleEndian.PutUint32(data, uint32(w.atoms.delete))
-	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.wmProtocols,
-		xproto.AtomAtom, 32, 1, data)
-}
-
-func (w *Window) loadKeymap() {
-	count := byte(w.setup.MaxKeycode - w.setup.MinKeycode + 1)
-	reply, err := xproto.GetKeyboardMapping(w.conn, w.setup.MinKeycode, count).Reply()
-	if err != nil || reply == nil {
-		return
-	}
-	w.minKeycode = w.setup.MinKeycode
-	w.keysymsPer = reply.KeysymsPerKeycode
-	w.keymap = reply.Keysyms
 }
 
 func xkbUseExtensionRequest(major byte) []byte {
@@ -434,6 +344,7 @@ func xkbUseExtensionRequest(major byte) []byte {
 	binary.LittleEndian.PutUint16(buf[2:], 2)
 	binary.LittleEndian.PutUint16(buf[4:], 1) // wantedMajor
 	binary.LittleEndian.PutUint16(buf[6:], 0) // wantedMinor
+
 	return buf
 }
 
@@ -445,6 +356,7 @@ func xkbDetectableAutoRepeatRequest(major byte) []byte {
 	binary.LittleEndian.PutUint16(buf[4:], 0x0100) // XkbUseCoreKbd
 	binary.LittleEndian.PutUint32(buf[8:], 1)      // DetectableAutoRepeatMask
 	binary.LittleEndian.PutUint32(buf[12:], 1)
+
 	return buf
 }
 
@@ -466,45 +378,41 @@ func enableDetectableAutoRepeat(conn *xgb.Conn) bool {
 	if err != nil || len(data) < 12 {
 		return false
 	}
+
 	return binary.LittleEndian.Uint32(data[8:])&1 != 0
 }
 
-func (w *Window) installHost() {
-	w.prevHost = w.ctx.Host
-	w.ctx.SetHost(w)
-}
-
-// Host.Request is the kit's render request.
+// Request is the kit's render request.
 func (w *Window) Request() {
-	w.request()
+	w.scheduleRender()
 }
 
-// Host.SetCursor changes the pointer shape.
+// SetCursor changes the pointer shape.
 func (w *Window) SetCursor(cursor int) {
 	w.applyCursor(cursor)
 }
 
-// Host.Warp moves the pointer.
+// Warp moves the pointer.
 func (w *Window) Warp(x, y int) {
-	w.warp(x, y)
+	w.warpPointer(x, y)
 }
 
-// Host.ClipGet is the X11 clipboard (with the built-in fallback).
+// ClipGet is the X11 clipboard (with the built-in fallback).
 func (w *Window) ClipGet() (string, bool) {
-	return w.clipGet()
+	return w.readClipboard()
 }
 
-// Host.ClipSet sets the X11 clipboard.
+// ClipSet sets the X11 clipboard.
 func (w *Window) ClipSet(text string) {
-	w.clipSet(text)
+	w.writeClipboard(text)
 }
 
-// Host.Data is the window itself.
+// Data is the window itself.
 func (w *Window) Data() any {
 	return w
 }
 
-// Host.CanSchedule reports that the loop runs timers.
+// CanSchedule reports that the loop runs timers.
 func (w *Window) CanSchedule() bool {
 	return true
 }
@@ -526,7 +434,7 @@ func (w *Window) Show() {
 	}
 	xproto.MapWindow(w.conn, xid)
 	w.sync()
-	w.request()
+	w.scheduleRender()
 }
 
 // Close is BK_window_close: the X window goes; the Go object stays usable.
@@ -534,6 +442,7 @@ func (w *Window) Close() {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
+
 		return
 	}
 	w.closed = true
@@ -595,6 +504,7 @@ func (w *Window) Free() {
 func (w *Window) IsOpen() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return !w.closed && w.xid != 0
 }
 
@@ -609,19 +519,13 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
-func (w *Window) setTitleAt(xid xproto.Window, title string) {
-	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.netWmName,
-		w.atoms.utf8, 8, uint32(len(title)), []byte(title))
-	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmName,
-		xproto.AtomString, 8, uint32(len(title)), []byte(title))
-}
-
 // SetSize is BK_window_set_size; width and height are logical pixels.
 func (w *Window) SetSize(width, height int) {
 	w.mu.Lock()
 	xid := w.xid
 	if xid == 0 {
 		w.mu.Unlock()
+
 		return
 	}
 	w.w = max(1, int(float32(width)*w.scale))
@@ -641,6 +545,7 @@ func (w *Window) GetSize() (int, int) {
 	if w.xid == 0 {
 		return 0, 0
 	}
+
 	return w.w, w.h
 }
 
@@ -663,13 +568,8 @@ func (w *Window) SetGPU(on bool) {
 		if !w.gpuForced {
 			w.gpuAPI, err = requestedRenderer()
 		}
-		if err != nil {
-			w.gpuErr = err
-			w.gpuWanted = false
-		} else {
-			w.gpuErr = nil
-			w.gpuWanted = w.gpuAPI != selection.Software
-		}
+		w.gpuErr = err
+		w.gpuWanted = err == nil && w.gpuAPI != selection.Software
 	} else {
 		w.gpuAPI, w.gpuForced = selection.Software, false
 		w.gpuWanted = false
@@ -697,6 +597,7 @@ func (w *Window) SetRenderer(name string) error {
 	w.gpuDirty = true
 	w.mu.Unlock()
 	w.requestFull()
+
 	return nil
 }
 
@@ -710,6 +611,7 @@ func (w *Window) RendererName() string {
 	if w.glBack != nil {
 		return selection.GL
 	}
+
 	return selection.Software
 }
 
@@ -718,6 +620,7 @@ func (w *Window) RendererName() string {
 func (w *Window) GPU() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.glBack != nil || w.vkBack != nil
 }
 
@@ -726,6 +629,7 @@ func (w *Window) GPU() bool {
 func (w *Window) GPUErr() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.gpuErr
 }
 
@@ -733,6 +637,7 @@ func (w *Window) GPUErr() error {
 func (w *Window) Frames() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.frames
 }
 
@@ -740,6 +645,7 @@ func (w *Window) Frames() int {
 func (w *Window) Handle() uint32 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return uint32(w.xid)
 }
 
@@ -784,6 +690,7 @@ func (w *Window) Run() {
 	w.mu.Lock()
 	if w.running {
 		w.mu.Unlock()
+
 		return
 	}
 	w.running = true
@@ -808,29 +715,8 @@ func (w *Window) Run() {
 		w.drainEvents()
 		w.runDueTimers()
 		w.renderIfPending()
-		wait := w.waitDuration()
-		var timeout <-chan time.Time
-		var timer *time.Timer
-		if wait >= 0 {
-			timer = time.NewTimer(wait)
-			timeout = timer.C
-		}
-		select {
-		case <-w.wake:
-		case <-hostWake:
-			w.callWake()
-		case ev, ok := <-w.events:
-			if !ok {
-				if timer != nil {
-					timer.Stop()
-				}
-				return
-			}
-			w.queued = ev
-		case <-timeout:
-		}
-		if timer != nil {
-			timer.Stop()
+		if !w.waitEvent() {
+			return
 		}
 		if stop := StopCheck(); stop != nil && stop() {
 			return
@@ -842,6 +728,7 @@ func (w *Window) Run() {
 func (w *Window) RunFor(d time.Duration) {
 	if d <= 0 {
 		w.Run()
+
 		return
 	}
 	timer := time.AfterFunc(d, w.Quit)
@@ -868,6 +755,7 @@ func (w *Window) Pump() int {
 			win.pumpOne()
 		}
 	}
+
 	return openWindowCount()
 }
 
@@ -875,39 +763,8 @@ func (w *Window) Pump() int {
 func (w *Window) Running() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.running
-}
 
-// isRunning reports whether the window's own loop owns its state.
-func (w *Window) isRunning() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	return w.running
-}
-
-// pumpOne is one window's part of turn().
-func (w *Window) pumpOne() {
-	w.drainWake()
-	// turn(max(0, frame_wait())): wait for a pending frame, taking an event meanwhile.
-	if d := w.frameWait(); d > 0 {
-		timer := time.NewTimer(d)
-		select {
-		case <-w.wake:
-		case <-hostWake:
-			w.callWake()
-		case ev, ok := <-w.events:
-			if !ok {
-				timer.Stop()
-				return
-			}
-			w.queued = ev
-		case <-timer.C:
-		}
-		timer.Stop()
-	}
-	w.drainEvents()
-	w.runDueTimers()
-	w.renderIfPending()
 }
 
 // openWindowCount is g_open: the process's open windows.
@@ -926,21 +783,8 @@ func openWindowCount() int {
 			n++
 		}
 	}
-	return n
-}
 
-// frameWait is frame_wait: ms until this window's pending frame is due.
-func (w *Window) frameWait() time.Duration {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.xid == 0 || !w.renderPending {
-		return -1
-	}
-	if w.frameDue.IsZero() {
-		return 0
-	}
-	d := max(time.Until(w.frameDue), 0)
-	return d
+	return n
 }
 
 // Quit is BK_window_quit for this window's loop: a close or RunFor timeout.
@@ -975,6 +819,7 @@ func Quit() {
 func KeepAlive() bool {
 	hostMu.Lock()
 	defer hostMu.Unlock()
+
 	return hostKeepAlive
 }
 
@@ -989,6 +834,7 @@ func SetKeepAlive(on bool) {
 func StopCheck() func() bool {
 	hostMu.Lock()
 	defer hostMu.Unlock()
+
 	return hostStop
 }
 
@@ -1005,6 +851,7 @@ func WakeInit(cb func()) bool {
 	hostMu.Lock()
 	hostWakeCB = cb
 	hostMu.Unlock()
+
 	return true
 }
 
@@ -1014,6 +861,233 @@ func Wake() {
 	case hostWake <- struct{}{}:
 	default:
 	}
+}
+
+// Touch is a touch contact for the window's context, the host seam of
+// BK_touch. XInput 2 delivery is a documented host gap: xgb reads fixed
+// 32-byte events and its GeGenericEvent drops the XI2 event body, so a
+// binding that owns an XI2 connection (or another toolkit) forwards its
+// contacts here. x, y are window pixels as Motion takes them.
+func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
+	if w == nil || w.ctx == nil {
+		return 0
+	}
+
+	return w.ctx.Touch(id, phase, x, y, timeMs, mods)
+}
+
+func (win *Window) start() {
+	win.loadKeymap()
+	win.detectableRepeat = enableDetectableAutoRepeat(win.conn)
+	if os.Getenv("BUI_X11_DEBUG") != "" {
+		fmt.Fprintf(os.Stderr, "bui x11: detectable autorepeat=%v\n", win.detectableRepeat)
+	}
+	win.installHost()
+	win.sync()
+
+	hostMu.Lock()
+	hostWindows[win] = struct{}{}
+	hostScreenW = int(win.screen.WidthInPixels)
+	hostScreenH = int(win.screen.HeightInPixels)
+	hostScale = win.scale
+	hostMu.Unlock()
+
+	go win.readEvents()
+}
+
+// createXID is create_xid: the X window, with the root visual or a 32-bit ARGB
+// one (the transparent path). A window's visual is fixed, so a change makes a new window.
+func (w *Window) createXID(transparent bool) bool {
+	xid, err := xproto.NewWindowId(w.conn)
+	if err != nil {
+		return false
+	}
+	eventMask := uint32(xproto.EventMaskExposure | xproto.EventMaskStructureNotify |
+		xproto.EventMaskPointerMotion | xproto.EventMaskButtonPress |
+		xproto.EventMaskButtonRelease | xproto.EventMaskKeyPress |
+		xproto.EventMaskKeyRelease | xproto.EventMaskLeaveWindow |
+		xproto.EventMaskFocusChange)
+	// depth/class/visual 0 and CopyFromParent: the root's visual and depth.
+	mask := uint32(xproto.CwBackPixel | xproto.CwEventMask)
+	values := []uint32{w.screen.BlackPixel, eventMask}
+	depth := byte(0)
+	visual := xproto.Visualid(0)
+	cmap := xproto.Colormap(0)
+	w.depth = 24
+	if transparent {
+		if vi, ok := findARGBVisual(w.screen); ok {
+			if id, err := xproto.NewColormapId(w.conn); err == nil {
+				xproto.CreateColormap(w.conn, xproto.ColormapAllocNone, id, w.screen.Root, vi.VisualId)
+				cmap, depth, visual = id, 32, vi.VisualId
+				mask = xproto.CwBackPixel | xproto.CwBorderPixel | xproto.CwEventMask | xproto.CwColormap
+				values = []uint32{0, 0, eventMask, uint32(id)}
+				w.depth = 32
+			}
+		}
+	}
+	xproto.CreateWindow(w.conn, depth, xid, w.screen.Root, 0, 0, uint16(w.w), uint16(w.h), 0,
+		xproto.WindowClassInputOutput, visual, mask, values)
+	w.xid = xid
+	w.gc = 0
+	w.cmap = cmap
+	w.setWMProtocolsAt(xid)
+	title := w.title
+	w.setTitleAt(xid, title)
+
+	return w.createGC(xid, cmap)
+}
+
+func (w *Window) createGC(xid xproto.Window, cmap xproto.Colormap) bool {
+	gc, err := xproto.NewGcontextId(w.conn)
+	if err != nil {
+		xproto.DestroyWindow(w.conn, xid)
+		w.xid = 0
+		if cmap != 0 {
+			xproto.FreeColormap(w.conn, cmap)
+			w.cmap = 0
+		}
+
+		return false
+	}
+	w.gc = gc
+	xproto.CreateGC(w.conn, gc, xproto.Drawable(xid), 0, nil)
+	w.raster.SetAlpha(w.depth == 32)
+	if w.frameless {
+		w.motifFrame(false)
+	}
+	if w.above {
+		w.netWmState(true, "_NET_WM_STATE_ABOVE", "")
+	}
+
+	return true
+}
+
+// destroyXID is destroy_xid: drop the X window before a new one (the window stays open).
+func (w *Window) destroyXID() {
+	if w.gc != 0 {
+		xproto.FreeGC(w.conn, w.gc)
+		w.gc = 0
+	}
+	if w.xid != 0 {
+		xproto.DestroyWindow(w.conn, w.xid)
+		w.xid = 0
+	}
+	if w.cmap != 0 {
+		xproto.FreeColormap(w.conn, w.cmap)
+		w.cmap = 0
+	}
+}
+
+func (w *Window) setWMProtocolsAt(xid xproto.Window) {
+	if xid == 0 {
+		return
+	}
+	data := make([]byte, 4)
+	binary.LittleEndian.PutUint32(data, uint32(w.atoms.delete))
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.wmProtocols,
+		xproto.AtomAtom, 32, 1, data)
+}
+
+func (w *Window) loadKeymap() {
+	count := byte(w.setup.MaxKeycode - w.setup.MinKeycode + 1)
+	reply, err := xproto.GetKeyboardMapping(w.conn, w.setup.MinKeycode, count).Reply()
+	if err != nil || reply == nil {
+		return
+	}
+	w.minKeycode = w.setup.MinKeycode
+	w.keysymsPer = reply.KeysymsPerKeycode
+	w.keymap = reply.Keysyms
+}
+
+func (w *Window) installHost() {
+	w.prevHost = w.ctx.Host
+	w.ctx.SetHost(w)
+}
+
+func (w *Window) setTitleAt(xid xproto.Window, title string) {
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.netWmName,
+		w.atoms.utf8, 8, uint32(len(title)), []byte(title))
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmName,
+		xproto.AtomString, 8, uint32(len(title)), []byte(title))
+}
+
+func (w *Window) waitEvent() bool {
+	wait := w.waitDuration()
+	var timeout <-chan time.Time
+	var timer *time.Timer
+	if wait >= 0 {
+		timer = time.NewTimer(wait)
+		timeout = timer.C
+	}
+	select {
+	case <-w.wake:
+	case <-hostWake:
+		w.callWake()
+	case ev, ok := <-w.events:
+		if !ok {
+			if timer != nil {
+				timer.Stop()
+			}
+
+			return false
+		}
+		w.queued = ev
+	case <-timeout:
+	}
+	if timer != nil {
+		timer.Stop()
+	}
+
+	return true
+}
+
+// isRunning reports whether the window's own loop owns its state.
+func (w *Window) isRunning() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.running
+}
+
+// pumpOne is one window's part of turn().
+func (w *Window) pumpOne() {
+	w.drainWake()
+	// turn(max(0, frame_wait())): wait for a pending frame, taking an event meanwhile.
+	if d := w.frameWait(); d > 0 {
+		timer := time.NewTimer(d)
+		select {
+		case <-w.wake:
+		case <-hostWake:
+			w.callWake()
+		case ev, ok := <-w.events:
+			if !ok {
+				timer.Stop()
+
+				return
+			}
+			w.queued = ev
+		case <-timer.C:
+		}
+		timer.Stop()
+	}
+	w.drainEvents()
+	w.runDueTimers()
+	w.renderIfPending()
+}
+
+// frameWait is frame_wait: ms until this window's pending frame is due.
+func (w *Window) frameWait() time.Duration {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.xid == 0 || !w.renderPending {
+		return -1
+	}
+	if w.frameDue.IsZero() {
+		return 0
+	}
+	d := max(time.Until(w.frameDue), 0)
+
+	return d
 }
 
 func (w *Window) callWake() {
@@ -1042,6 +1116,7 @@ func (w *Window) isQuitting() bool {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.quitting
 }
 
@@ -1052,7 +1127,7 @@ func (w *Window) wakeLoop() {
 	}
 }
 
-func (w *Window) request() {
+func (w *Window) scheduleRender() {
 	w.mu.Lock()
 	w.renderPending = true
 	w.mu.Unlock()
@@ -1087,7 +1162,7 @@ func (w *Window) readEvents() {
 			}
 			continue
 		}
-		// Take clipboard answers here so a clipGet on the loop's thread can wait.
+		// Take clipboard answers here so a clipboard read on the loop's thread can wait.
 		if sn, ok := ev.(xproto.SelectionNotifyEvent); ok && w.clipIsOurs(&sn) {
 			w.clipNotify(&sn)
 			continue
@@ -1104,6 +1179,7 @@ func (w *Window) takeEvent() (xgb.Event, bool) {
 	if w.queued != nil {
 		ev := w.queued
 		w.queued = nil
+
 		return ev, true
 	}
 	select {
@@ -1132,6 +1208,7 @@ func (w *Window) renderIfPending() {
 	pending, full := w.renderPending, w.full
 	if pending && !w.frameDue.IsZero() && time.Now().Before(w.frameDue) {
 		w.mu.Unlock()
+
 		return // turn(): render only once the frame is due
 	}
 	w.renderPending = false
@@ -1177,10 +1254,14 @@ func (w *Window) render(full bool) {
 	if regions != 0 || full {
 		w.Present(nil, w.raster)
 	}
+	w.finishFrame(start, regions != 0 || full, wantFrame, vsync)
+}
+
+func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) {
 	// The post-render bookkeeping runs even when nothing was presented: a
 	// requested or animated frame must keep the pump going (C render_window).
 	w.mu.Lock()
-	if regions != 0 || full {
+	if presented {
 		w.frames++
 	}
 	if w.wantFrame { // the frame callback asked for the next frame
@@ -1201,7 +1282,7 @@ func (w *Window) render(full bool) {
 	w.mu.Unlock()
 }
 
-func (w *Window) present(all bool) {
+func (w *Window) presentFrame(all bool) {
 	w.mu.Lock()
 	xid, gc := w.xid, w.gc
 	depth := w.depth
@@ -1217,6 +1298,7 @@ func (w *Window) present(all bool) {
 		if err := vk.Present(); err != nil {
 			w.gpuFailed(err)
 		}
+
 		return
 	}
 	if back != nil {
@@ -1225,6 +1307,7 @@ func (w *Window) present(all bool) {
 		if err := back.Present(); err != nil {
 			w.gpuFailed(err)
 		}
+
 		return
 	}
 	pixels := w.raster.Pixels()
@@ -1286,19 +1369,8 @@ func (w *Window) presentScratch(n int) []byte {
 	if cap(w.presentBuf) < n {
 		w.presentBuf = make([]byte, n)
 	}
-	return w.presentBuf[:n]
-}
 
-// Touch is a touch contact for the window's context, the host seam of
-// BK_touch. XInput 2 delivery is a documented host gap: xgb reads fixed
-// 32-byte events and its GeGenericEvent drops the XI2 event body, so a
-// binding that owns an XI2 connection (or another toolkit) forwards its
-// contacts here. x, y are window pixels as Motion takes them.
-func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
-	if w == nil || w.ctx == nil {
-		return 0
-	}
-	return w.ctx.Touch(id, phase, x, y, timeMs, mods)
+	return w.presentBuf[:n]
 }
 
 // -- input mapping (GHOST_SystemX11::processEvent) --
@@ -1317,6 +1389,7 @@ func modsOf(state uint16) int {
 	if state&xproto.KeyButMaskButton1 != 0 {
 		m |= kit.Button1
 	}
+
 	return m
 }
 
@@ -1331,6 +1404,44 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	if base < 0 || base+per > len(w.keymap) {
 		return 0
 	}
+	gbase, stride := keyGroup(state, per)
+	mask := uint16(xproto.KeyButMaskShift)
+	keypad := isKPKeysym(w.keymap[base+gbase])
+	if keypad {
+		mask = xproto.KeyButMaskMod2
+	}
+	level := 0
+	if state&mask != 0 {
+		level = 1
+	}
+	if !keypad && state&xproto.KeyButMaskMod5 != 0 && stride >= 4 {
+		level += 2
+	}
+	idx := gbase + level
+	if idx >= per {
+		idx = level % per
+	}
+	ks := w.keymap[base+idx]
+	if ks == 0 && level != 0 {
+		// a one-level key type ignores Shift/NumLock (XLookupString)
+		ks = w.keymap[base+gbase]
+		if ks == 0 {
+			ks = w.keymap[base]
+		}
+	}
+	if state&xproto.KeyButMaskLock != 0 && level < 2 && isLetterKeysym(ks) {
+		level = 1 - level
+		idx = gbase + level
+		if idx >= per {
+			idx = level % per
+		}
+		ks = w.keymap[base+idx]
+	}
+
+	return ks
+}
+
+func keyGroup(state uint16, per int) (int, int) {
 	group := int(state>>xkbGroupShift) & 3
 	stride := per
 	if per > 4 {
@@ -1346,46 +1457,8 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 	if gbase >= per || gbase < 0 { // a group the inferred stride cannot hold
 		gbase = 0
 	}
-	level := 0
-	if isKPKeysym(w.keymap[base+gbase]) {
-		// the keypad key type: NumLock selects the digit level, Shift is
-		// ignored (XLookupString)
-		if state&xproto.KeyButMaskMod2 != 0 {
-			level = 1
-		}
-	} else {
-		if state&xproto.KeyButMaskShift != 0 {
-			level = 1
-		}
-		if state&xproto.KeyButMaskMod5 != 0 && stride >= 4 { // AltGr needs a third level
-			level += 2
-		}
-	}
-	idx := gbase + level
-	if idx >= per {
-		idx = level % per
-	}
-	ks := w.keymap[base+idx]
-	if ks == 0 && level != 0 {
-		// a one-level key type ignores Shift/NumLock (XLookupString)
-		ks = w.keymap[base+gbase]
-		if ks == 0 {
-			ks = w.keymap[base]
-		}
-	}
-	if state&xproto.KeyButMaskLock != 0 && level < 2 && isLetterKeysym(ks) {
-		if level == 1 {
-			level = 0
-		} else {
-			level = 1
-		}
-		idx = gbase + level
-		if idx >= per {
-			idx = level % per
-		}
-		ks = w.keymap[base+idx]
-	}
-	return ks
+
+	return gbase, stride
 }
 
 // isKPKeysym is XKB's keypad key type range.
@@ -1400,6 +1473,7 @@ func isLetterKeysym(ks xproto.Keysym) bool {
 	if r, ok := keysymUnicode[ks]; ok {
 		return unicode.IsLetter(r)
 	}
+
 	return false
 }
 
@@ -1409,6 +1483,7 @@ func (w *Window) handleKey(e xproto.KeyPressEvent, press bool) {
 	mods := modsOf(e.State)
 	if !press {
 		w.ctx.KeyRelease(name, mods)
+
 		return
 	}
 	w.ctx.Key(keysymText(ks, mods), name, mods)
@@ -1428,30 +1503,7 @@ func (w *Window) dispatch(ev xgb.Event) {
 			w.renderPending = true
 		}
 		w.mu.Unlock()
-	case xproto.MotionNotifyEvent:
-		w.ctx.Motion(int(e.EventX), int(e.EventY), modsOf(e.State))
-	case xproto.LeaveNotifyEvent:
-		if e.State&(xproto.KeyButMaskButton1|xproto.KeyButMaskButton2|xproto.KeyButMaskButton3) == 0 {
-			w.ctx.Motion(-100000, -100000, 0)
-		}
-	case xproto.ButtonPressEvent:
-		w.handleButtonPress(&e)
-	case xproto.ButtonReleaseEvent:
-		w.handleButtonRelease(&e)
-	case xproto.KeyPressEvent:
-		w.lastPressTime, w.lastPressKey = e.Time, e.Detail
-		w.handleKey(e, true)
-	case xproto.KeyReleaseEvent:
-		if !w.detectableRepeat {
-			// C peeks only when another event is already queued: an
-			// autorepeat is a release followed by a press at the same time
-			if next, ok := w.peekEvent(); ok {
-				if kp, ok := next.(xproto.KeyPressEvent); ok && kp.Time == e.Time && kp.Detail == e.Detail {
-					return // the press stays queued and repeats
-				}
-			}
-		}
-		w.handleKey(xproto.KeyPressEvent(e), false)
+
 	case xproto.FocusInEvent:
 		if e.Mode != notifyGrab && e.Mode != notifyUngrab {
 			w.focus(true)
@@ -1481,6 +1533,37 @@ func (w *Window) dispatch(ev xgb.Event) {
 		}
 	case xproto.MappingNotifyEvent:
 		w.loadKeymap() // MappingNotify is delivered to every client
+	default:
+		w.dispatchInput(ev)
+	}
+}
+
+func (w *Window) dispatchInput(ev xgb.Event) {
+	switch e := ev.(type) {
+	case xproto.MotionNotifyEvent:
+		w.ctx.Motion(int(e.EventX), int(e.EventY), modsOf(e.State))
+	case xproto.LeaveNotifyEvent:
+		if e.State&(xproto.KeyButMaskButton1|xproto.KeyButMaskButton2|xproto.KeyButMaskButton3) == 0 {
+			w.ctx.Motion(-100000, -100000, 0)
+		}
+	case xproto.ButtonPressEvent:
+		w.handleButtonPress(&e)
+	case xproto.ButtonReleaseEvent:
+		w.handleButtonRelease(&e)
+	case xproto.KeyPressEvent:
+		w.lastPressTime, w.lastPressKey = e.Time, e.Detail
+		w.handleKey(e, true)
+	case xproto.KeyReleaseEvent:
+		if !w.detectableRepeat {
+			// C peeks only when another event is already queued: an
+			// autorepeat is a release followed by a press at the same time
+			if next, ok := w.peekEvent(); ok {
+				if kp, ok := next.(xproto.KeyPressEvent); ok && kp.Time == e.Time && kp.Detail == e.Detail {
+					return // the press stays queued and repeats
+				}
+			}
+		}
+		w.handleKey(xproto.KeyPressEvent(e), false)
 	}
 }
 
@@ -1495,6 +1578,7 @@ func (w *Window) peekEvent() (xgb.Event, bool) {
 			return nil, false
 		}
 		w.queued = ev
+
 		return ev, true
 	default:
 		return nil, false

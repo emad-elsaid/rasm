@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command hello prints a message when a button is clicked.
 package main
 
 import (

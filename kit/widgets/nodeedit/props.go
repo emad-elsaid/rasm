@@ -45,6 +45,7 @@ func GraphNodePos(n *kit.Node) (x, y float64) {
 	if n == nil {
 		return 0, 0
 	}
+
 	return kit.GetPropNum(n, "nx"), kit.GetPropNum(n, "ny")
 }
 
@@ -53,6 +54,7 @@ func GraphNodeSelected(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "selected") != 0
 }
 
@@ -61,6 +63,7 @@ func GraphNodeActive(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "active") != 0
 }
 
@@ -69,6 +72,7 @@ func GraphNodeCollapsed(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "collapsed") != 0
 }
 
@@ -77,6 +81,7 @@ func NodeEditorZoom(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
+
 	return kit.GetPropNum(n, "zoom")
 }
 

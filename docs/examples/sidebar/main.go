@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command sidebar groups transform and display panels in a sidebar.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region sidebar

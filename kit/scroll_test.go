@@ -19,6 +19,7 @@ func (c *wrapProbe) Measure(_ *Renderer) (int, int) {
 	if c.W < c.fullW {
 		h = c.wrapH
 	}
+
 	return max(c.W, c.fullW), h
 }
 
@@ -38,6 +39,7 @@ func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Node, *Node) {
 	})
 	kid.Flags |= NFEvents // makes Hit return the child itself
 	sc.Add(kid)
+
 	return sc, kid
 }
 
@@ -55,6 +57,7 @@ func drawnPixels(r *gpu.Raster) int {
 			n++
 		}
 	}
+
 	return n
 }
 

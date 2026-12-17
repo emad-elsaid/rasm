@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-panel wraps an object form in a panel.
 package main
 
 import (

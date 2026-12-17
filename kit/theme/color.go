@@ -30,13 +30,14 @@ func ParseColor(s string) ([4]uint8, bool) {
 			out[3] = 255
 		}
 	} else {
-		for i := 0; i < n/2; i++ {
+		for i := range n / 2 {
 			out[i] = v[2*i]*16 + v[2*i+1]
 		}
 		if n != 8 {
 			out[3] = 255
 		}
 	}
+
 	return out, true
 }
 
@@ -49,5 +50,6 @@ func hexDigit(c byte) (uint8, bool) {
 	case c >= 'A' && c <= 'F':
 		return c - 'A' + 10, true
 	}
+
 	return 0, false
 }

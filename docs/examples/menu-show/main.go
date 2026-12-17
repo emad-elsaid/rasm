@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command menu-show opens a menu at fixed coordinates or beside a label.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region menu-show

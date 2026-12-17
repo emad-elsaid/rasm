@@ -9,7 +9,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image/png"
 	"log"
 	"os"
 	"time"
@@ -48,9 +47,11 @@ func header(name string) *kit.Node {
 	o := controls.NewButton().BaseWidget()
 	o.Text = "Options"
 	o.Weight = 0
+
 	h.Add(b)
 	h.Add(sep)
 	h.Add(o)
+
 	return h
 }
 
@@ -58,6 +59,7 @@ func panel(name, category string) *kit.Node {
 	p := panelw.NewPanel().BaseWidget()
 	p.Text = name
 	p.Category = category
+
 	return p
 }
 
@@ -95,6 +97,12 @@ func buildScene() *scene {
 		log.Fatal("cannot add the main region")
 	}
 
+	s.addSidebar()
+
+	return s
+}
+
+func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
 	s.sidebar = screen.NewSidebar().BaseWidget()
 	if !s.right.Add(s.sidebar) {
@@ -104,27 +112,33 @@ func buildScene() *scene {
 	item.Body.Add(demoutil.Label("Location"))
 	item.Body.Add(demoutil.Label("Rotation"))
 	item.Body.Add(demoutil.Label("Scale"))
+
 	tool := panel("Snap", "Tool")
 	tool.Body.Add(demoutil.Label("Increment"))
 	tool.Body.Add(demoutil.Label("Absolute Grid"))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
+
 	s.mainR = demoutil.Label("Properties")
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}
-	return s
 }
 
 func rectOf(n *kit.Node) kit.Rect {
 	return kit.R(n.X, n.Y, n.W, n.H)
 }
 
+const W, H = 900, 560
+
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
+	os.Exit(run(*timeout, *dump))
+}
 
+func run(timeout time.Duration, dump string) int {
 	kit.SetAnimations(false)
 	kit.SetScale(1)
 	s := buildScene()
@@ -132,16 +146,44 @@ func main() {
 	ctx.ContextMenuOpener = menus.OpenMenu
 
 	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
+		log.Print("no X11 display (set DISPLAY)")
+
+		return 1
 	}
-	const W, H = 900, 560
 	win, err := host.NewWindow("BUI Go screen demo", ctx, W, H)
 	if err != nil {
-		log.Fatal("cannot open an X11 window")
+		log.Print("cannot open an X11 window")
+
+		return 1
 	}
 	defer win.Free()
 	win.Show()
 	win.RenderNow()
+	divider := rectOf(s.right).Xmin - 2
+	pixelsOK := s.checkPixels(win, divider)
+	dragOK := s.checkDrag(win, ctx, divider)
+	zoomOK := s.checkMaximize(win, ctx, divider)
+	fmt.Printf("layout=%s\n", shortLayout(s))
+	if dump != "" {
+		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
+			log.Print(err)
+
+			return 1
+		}
+		fmt.Println("wrote", dump)
+	}
+	if !pixelsOK || !dragOK || !zoomOK {
+		return 2
+	}
+	if timeout > 0 {
+		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+		win.RunFor(timeout)
+	}
+
+	return 0
+}
+
+func (s *scene) checkPixels(win kit.HostWindow, divider int) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 
@@ -160,8 +202,6 @@ func main() {
 		fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			name, x, y, px&0xFFFFFF, want[0], want[1], want[2], pass)
 	}
-	// the divider: the border between the two areas' inner rects
-	divider := rectOf(s.right).Xmin - 2
 	check("left header", s.hdrL.X+s.hdrL.W-8, s.hdrL.Y+2, theme.AreaHeader, 2)
 	check("right header", s.hdrR.X+s.hdrR.W-8, s.hdrR.Y+2, theme.AreaHeader, 2)
 	check("main region", s.mainL.X+20, s.mainL.Y+s.mainL.H-20, theme.RegionBg, 2)
@@ -172,17 +212,26 @@ func main() {
 		check("panel header", p.Xmin+p.W()/2, p.Ymin+4, theme.PanelHeader, 3)
 	}
 
+	return ok
+}
+
+func (s *scene) checkDrag(win kit.HostWindow, ctx *kit.Context, divider int) bool {
+	left0 := rectOf(s.left)
 	// the draggable edge: press the divider, drag it 70 px, release
 	winY := H / 2
 	ctx.Press(divider, winY, 0)
 	ctx.Motion(divider+70, winY, 0)
 	ctx.Release(divider+70, winY, 0)
 	win.RenderNow()
+
 	left1 := rectOf(s.left)
 	moved := left1.W() > left0.W()
 	fmt.Printf("edge drag: left %v -> %v moved=%v\n", left0, left1, moved)
-	ok = ok && moved
-	check("divider moved", divider+70, winY, theme.EditorBorder, 2)
+	want := kit.ActiveTheme().EditorBorder
+	px := demoutil.Px(win.Raster(), divider+70, winY)
+	pass := demoutil.Near(px, want, 2)
+	fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
+		"divider moved", divider+70, winY, px&0xFFFFFF, want[0], want[1], want[2], pass)
 
 	// drag it back
 	ctx.Press(divider+70, winY, 0)
@@ -191,45 +240,26 @@ func main() {
 	win.RenderNow()
 	back := rectOf(s.left) == left0
 	fmt.Printf("edge back: left=%v restored=%v\n", rectOf(s.left), back)
-	ok = ok && back
 
-	// maximize and restore the right area
-	// hover an area so the key bubbles from it (a divider hover is the screen)
+	return moved && pass && back
+}
+
+func (s *scene) checkMaximize(win kit.HostWindow, ctx *kit.Context, divider int) bool {
+	left0 := rectOf(s.left)
+	winY := H / 2
 	ctx.Motion(divider+40, winY, 0)
 	ctx.Key("", "space", kit.Ctrl)
 	win.RenderNow()
 	maximized := !s.left.Visible() && rectOf(s.right) == kit.R(0, 0, W, H)
 	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
 		s.left.Visible(), maximized)
-	ok = ok && maximized
+
 	ctx.Key("", "space", kit.Ctrl)
 	win.RenderNow()
 	restored := s.left.Visible() && rectOf(s.left) == left0
 	fmt.Printf("restore: left=%v pass=%v\n", rectOf(s.left), restored)
-	ok = ok && restored
 
-	fmt.Printf("layout=%s\n", shortLayout(s))
-	if *dump != "" {
-		f, err := os.Create(*dump)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := png.Encode(f, r.Image()); err != nil {
-			_ = f.Close()
-			log.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println("wrote", *dump)
-	}
-	if !ok {
-		os.Exit(2)
-	}
-	if *timeout > 0 {
-		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
-		win.RunFor(*timeout)
-	}
+	return maximized && restored
 }
 
 // shortLayout is the screen's saved layout, trimmed for the log.
@@ -238,5 +268,6 @@ func shortLayout(s *scene) string {
 	if len(l) > 240 {
 		return l[:240] + "..."
 	}
+
 	return l
 }

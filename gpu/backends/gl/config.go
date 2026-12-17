@@ -54,7 +54,7 @@ type Config struct {
 	NoText bool
 
 	// MaxTextures bounds each texture cache (images, text). Zero uses
-	// defaultMaxTextures.
+	// the default of 256 textures.
 	MaxTextures int
 
 	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
@@ -73,6 +73,3 @@ type Config struct {
 	// AttachWindow. Zero accepts any window-capable config.
 	Visual uint32
 }
-
-// defaultMaxTextures caps the cached image and text textures.
-const defaultMaxTextures = 256

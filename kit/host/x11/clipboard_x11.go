@@ -27,9 +27,13 @@ type clipRequest struct {
 
 // clipReply is the text of a converted selection property, or false for INCR, oversize and non-text replies.
 func clipReply(r *xproto.GetPropertyReply, incr xproto.Atom) (string, bool) {
-	if r == nil || r.Format != 8 || r.Type == incr || r.BytesAfter > 0 || len(r.Value) > hostutil.ClipMaxBytes {
+	if r == nil || r.Format != 8 || r.Type == incr {
 		return "", false
 	}
+	if r.BytesAfter > 0 || len(r.Value) > hostutil.ClipMaxBytes {
+		return "", false
+	}
+
 	return hostutil.ClipSanitize(string(r.Value)), true
 }
 
@@ -38,7 +42,7 @@ func servable(text string, owns bool) bool {
 	return owns && len(text) <= maxServeBytes
 }
 
-func (w *Window) clipGet() (string, bool) {
+func (w *Window) readClipboard() (string, bool) {
 	w.mu.Lock()
 	xid := w.xid
 	w.mu.Unlock()
@@ -51,6 +55,7 @@ func (w *Window) clipGet() (string, bool) {
 			w.mu.Lock()
 			text := w.clipText
 			w.mu.Unlock()
+
 			return text, true
 		}
 		if reply.Owner == 0 {
@@ -74,6 +79,7 @@ func (w *Window) clipGet() (string, bool) {
 	w.clipAwait(req)
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return req.text, req.ok
 }
 
@@ -98,11 +104,12 @@ func (w *Window) clipIsOurs(e *xproto.SelectionNotifyEvent) bool {
 	xid := w.xid
 	pending := w.clipReq != nil
 	w.mu.Unlock()
+
 	return pending && xid != 0 && e.Requestor == xid && e.Selection == w.atoms.clipboard &&
 		(e.Property == w.atoms.buiSel || e.Property == xproto.AtomNone)
 }
 
-// clipNotify takes the owner's text from our BUI_SELECTION property and wakes the waiting clipGet.
+// clipNotify takes the owner's text from our BUI_SELECTION property and wakes the waiting clipboard reader.
 func (w *Window) clipNotify(e *xproto.SelectionNotifyEvent) {
 	if !w.clipIsOurs(e) {
 		return
@@ -127,7 +134,7 @@ func (w *Window) clipNotify(e *xproto.SelectionNotifyEvent) {
 	}
 }
 
-func (w *Window) clipSet(text string) {
+func (w *Window) writeClipboard(text string) {
 	w.mu.Lock()
 	w.clipText = text
 	xid := w.xid
@@ -146,6 +153,7 @@ func (w *Window) serveSelection(rq *xproto.SelectionRequestEvent) {
 	if rq.Property == xproto.AtomNone {
 		notify.Property = xproto.AtomNone
 		xproto.SendEvent(w.conn, false, rq.Requestor, 0, string(notify.Bytes()))
+
 		return
 	}
 

@@ -41,27 +41,32 @@ func (*inputRecorderWidget) WidgetInfo() kit.Metadata {
 
 func (c *inputRecorderWidget) Press(*kit.InputEvent) int {
 	c.rec.press++
+
 	return 1
 }
 
 func (c *inputRecorderWidget) Release(*kit.InputEvent) int {
 	c.rec.release++
+
 	return 1
 }
 
 func (c *inputRecorderWidget) PointerMove(*kit.InputEvent) int {
 	c.rec.move++
+
 	return 1
 }
 
 func (c *inputRecorderWidget) Wheel(*kit.InputEvent) int {
 	c.rec.wheel++
+
 	return 1
 }
 
 func (c *inputRecorderWidget) Key(e *kit.InputEvent) int {
 	c.rec.key++
 	c.rec.text, c.rec.keysym = e.Text, e.Keysym
+
 	return 1
 }
 
@@ -72,10 +77,12 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	root := kit.NewColumn().BaseWidget()
 	n := kit.InitBase(widget)
 	root.Add(n)
+
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 64, 64
 	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
 	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+
 	win, err := NewWindow("input test", ctx, 64, 64)
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
@@ -84,6 +91,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	// the frame's layout is the one the pointer hits
 	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
 	ctx.Focus = n
+
 	return win, rec
 }
 
@@ -106,7 +114,9 @@ func TestWaylandPointerLive(t *testing.T) {
 	h.pointerButton(wl.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
 	require.Equal(t, kit.Button1, h.buttons)
 	require.Greater(t, rec.press, 0)
-	h.pointerButton(wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)})
+	h.pointerButton(
+		wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)},
+	)
 	require.Zero(t, h.buttons)
 	require.Greater(t, rec.release, 0)
 

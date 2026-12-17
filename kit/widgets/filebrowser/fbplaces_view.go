@@ -11,11 +11,13 @@ type fbPlacesView struct {
 	cat FBCategory
 }
 
+// Fsmenu displays one category of file browser places.
 type Fsmenu struct {
 	kit.Base
 	view fbPlacesView
 }
 
+// WidgetInfo registers the places menu as an interactive widget.
 func (w *Fsmenu) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "fsmenu", Flags: kit.ClsInteractive}
 }
@@ -28,10 +30,12 @@ func fbPlacesPadPx(rd *kit.Renderer) int {
 	return int(fbPlacesPad * float32(rd.Unit()))
 }
 
+// Measure reserves six UI units of width and at least one padded row.
 func (w *Fsmenu) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
 	rows := max(1, len(pv.f.places[pv.cat]))
+
 	return 6 * rd.Unit(), rows*rd.Unit() + 2*fbPlacesPadPx(rd)
 }
 
@@ -43,6 +47,7 @@ func fbPlacesRowAt(n *kit.Node, y int) int {
 	if y >= n.Y+pad && i < len(pv.f.places[pv.cat]) {
 		return i
 	}
+
 	return -1
 }
 
@@ -53,9 +58,11 @@ func fbPlacesHot(n *kit.Node) int {
 	if n.Hot < 0 || n.Hot >= len(places) || places[n.Hot].Path != n.Desc {
 		return -1
 	}
+
 	return n.Hot
 }
 
+// Draw paints the places in panel order with their icons and labels.
 func (w *Fsmenu) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
@@ -76,8 +83,7 @@ func (w *Fsmenu) Draw(rd *kit.Renderer) {
 		if i == fbPlacesHot(n) && n.Hovered() {
 			st |= kit.STHover
 		}
-		var w kit.WCol
-		kit.WidgetState(&w, &rd.Theme.ListItem, st&kit.STSelect)
+		w := kit.WidgetState(&rd.Theme.ListItem, st&kit.STSelect)
 		rd.WidgetListItemBut(&w, row, st)
 		col := rd.Theme.ListItem.Text
 		if active {
@@ -87,6 +93,7 @@ func (w *Fsmenu) Draw(rd *kit.Renderer) {
 	}
 }
 
+// PointerMove updates the hovered row and its path tooltip.
 func (w *Fsmenu) PointerMove(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	i := fbPlacesRowAt(n, e.Y)
@@ -99,16 +106,20 @@ func (w *Fsmenu) PointerMove(e *kit.InputEvent) int {
 		}
 		kit.Invalidate(n)
 	}
+
 	return 0
 }
 
+// Leave clears the row highlight.
 func (w *Fsmenu) Leave() int {
 	n := w.BaseWidget()
 	n.Hot = -1
 	kit.Invalidate(n)
+
 	return 0
 }
 
+// Press navigates to the place under the pointer.
 func (w *Fsmenu) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	pv := fbPlacesOf(n)
@@ -117,6 +128,7 @@ func (w *Fsmenu) Press(e *kit.InputEvent) int {
 		return 0
 	}
 	fbNavigate(pv.f, pv.f.places[pv.cat][i].Path, true)
+
 	return 1
 }
 
@@ -136,6 +148,7 @@ func (w *Fsmenu) Key(e *kit.InputEvent) int {
 	fbSaveBookmarks(pv.f)
 	kit.Relayout(n)
 	kit.Invalidate(n)
+
 	return 1
 }
 
@@ -145,5 +158,6 @@ func fbPlacesViewNew(f *fileBrowser, cat FBCategory, parent *kit.Node) *kit.Node
 	n := kit.InitBase(w)
 	n.Hot = -1
 	parent.Add(n)
+
 	return n
 }

@@ -41,6 +41,7 @@ func (h *hostState) surfaceByID(id uint32) *wl.Surface {
 			return s
 		}
 	}
+
 	return nil
 }
 
@@ -50,7 +51,9 @@ func (p *pointerProxy) Dispatch(opcode uint32, fd int, data []byte) {
 		serial := wl.Uint32(data[0:])
 		s := p.h.surfaceByID(wl.Uint32(data[4:]))
 		x, y := wl.Fixed(data[8:]), wl.Fixed(data[12:])
-		p.h.post(func() { p.h.pointerEnter(wl.PointerEnterEvent{Serial: serial, Surface: s, SurfaceX: x, SurfaceY: y}) })
+		p.h.post(
+			func() { p.h.pointerEnter(wl.PointerEnterEvent{Serial: serial, Surface: s, SurfaceX: x, SurfaceY: y}) },
+		)
 	case 1: // leave(serial, surface)
 		serial := wl.Uint32(data[0:])
 		s := p.h.surfaceByID(wl.Uint32(data[4:]))
@@ -82,6 +85,7 @@ func (p *pointerProxy) SetCursor(serial uint32, surface *wl.Surface, hotspotX, h
 	if surface != nil {
 		surf = surface.ID()
 	}
+
 	return p.Context().WriteMsg(encodeSetCursor(p.ID(), serial, surf, hotspotX, hotspotY), nil)
 }
 
@@ -101,6 +105,7 @@ func (k *keyboardProxy) Dispatch(opcode uint32, fd int, data []byte) {
 			if fd >= 0 {
 				_ = unix.Close(fd)
 			}
+
 			return
 		}
 		format, size := wl.Uint32(data[0:]), wl.Uint32(data[4:])
@@ -173,6 +178,7 @@ func (h *hostState) newPointer() *pointerProxy {
 	p := &pointerProxy{h: h}
 	p.SetContext(h.display.Context())
 	h.display.Context().Register(p)
+
 	return p
 }
 
@@ -180,6 +186,7 @@ func (h *hostState) newKeyboard() *keyboardProxy {
 	k := &keyboardProxy{h: h}
 	k.SetContext(h.display.Context())
 	h.display.Context().Register(k)
+
 	return k
 }
 
@@ -187,5 +194,6 @@ func (h *hostState) newTouch() *touchProxy {
 	t := &touchProxy{h: h}
 	t.SetContext(h.display.Context())
 	h.display.Context().Register(t)
+
 	return t
 }

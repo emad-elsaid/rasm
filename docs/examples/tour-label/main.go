@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-label displays a greeting with a single label.
 package main
 
 import (

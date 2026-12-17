@@ -16,6 +16,7 @@ func (rd *Renderer) scrollContentH(n *Node) int {
 		return 0
 	}
 	_, h := Natural(n.Kids[0], rd)
+
 	return h
 }
 
@@ -30,9 +31,11 @@ func (rd *Renderer) scrollLaneW(n *Node) int {
 	if rd.scrollMax(n) > 0 {
 		return scrollBarWFor(rd)
 	}
+
 	return 0
 }
 
+// Measure reserves a scrollbar lane when the child exceeds the viewport.
 func (w *Scroll) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
 	cw, ch := 0, 0
@@ -47,12 +50,14 @@ func (w *Scroll) Measure(rd *Renderer) (int, int) {
 	if ch > h {
 		lane = scrollBarWFor(rd)
 	}
+
 	return cw + lane, h
 }
 
 func (rd *Renderer) scrollArrange(n *Node) {
 	if len(n.Kids) == 0 {
 		n.Scroll = 0
+
 		return
 	}
 	kid := n.Kids[0]
@@ -86,6 +91,7 @@ func scrollHit(n *Node, x, y int) *Node {
 	if len(n.Kids) > 0 {
 		return Hit(n.Kids[0], x, y)
 	}
+
 	return nil
 }
 
@@ -97,6 +103,7 @@ func (rd *Renderer) scrollThumb(n *Node) (ty, th float32) {
 	if ms != 0 {
 		frac = float32(n.Scroll) / float32(ms)
 	}
+
 	return float32(n.Y) + (float32(n.H)-th)*frac, th
 }
 
@@ -108,6 +115,7 @@ func (rd *Renderer) scrollSet(n *Node, v int) {
 	}
 }
 
+// Press jumps to a track click and records the starting offset for dragging.
 func (w *Scroll) Press(e *InputEvent) int {
 	n := w.BaseWidget()
 	rd := RendererOf(n)
@@ -117,15 +125,18 @@ func (w *Scroll) Press(e *InputEvent) int {
 		rd.scrollSet(n, int(ClampF(frac, 0, 1)*float32(rd.scrollMax(n))))
 	}
 	scrollOf(n).DragStart = float64(n.Scroll)
+
 	return 1
 }
 
+// Drag translates vertical thumb movement into a content offset.
 func (w *Scroll) Drag(e *InputEvent) int {
 	n := w.BaseWidget()
 	rd := RendererOf(n)
 	_, th := rd.scrollThumb(n)
 	span := max(1, float32(n.H)-th)
 	rd.scrollSet(n, int(float64(float32(scrollOf(n).DragStart))+float64(e.Dy)*float64(rd.scrollMax(n))/float64(span)))
+
 	return 1
 }
 
@@ -145,6 +156,7 @@ func scrollWheel(n *Node, e *InputEvent) int {
 	if atEnd {
 		scrollOf(n).WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
+
 	return Btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
 
@@ -177,12 +189,14 @@ func sbVertical(n *Node) bool {
 	return n.Flags&NFVertical != 0
 }
 
+// Measure requests a two-unit track along the scrolling axis.
 func (w *Scrollbar) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
 	thick := max(8, IRound(0.5*float32(rd.Unit())))
 	if sbVertical(n) {
 		return thick, 2 * rd.Unit()
 	}
+
 	return 2 * rd.Unit(), thick
 }
 
@@ -216,6 +230,7 @@ func sbRects(n *Node) (track, thumb Rect, length int) {
 	} else {
 		thumb = R(track.Xmin+a, track.Ymin, b-a, track.H())
 	}
+
 	return track, thumb, max(1, length)
 }
 
@@ -224,6 +239,7 @@ func sbMoveto(n *Node, first float64) {
 	Emit(n, EvScroll, nil, 0, ClampD(first, 0, 1-span))
 }
 
+// Press starts a drag and centers the thumb on track clicks.
 func (w *Scrollbar) Press(e *InputEvent) int {
 	n := w.BaseWidget()
 	_, thumb, _ := sbRects(n)
@@ -247,9 +263,11 @@ func (w *Scrollbar) Press(e *InputEvent) int {
 		scrollbarOf(n).DragStart = ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
 		sbMoveto(n, scrollbarOf(n).DragStart)
 	}
+
 	return 1
 }
 
+// Drag converts pointer travel to a fraction of the track length.
 func (w *Scrollbar) Drag(e *InputEvent) int {
 	n := w.BaseWidget()
 	_, _, length := sbRects(n)
@@ -258,14 +276,17 @@ func (w *Scrollbar) Drag(e *InputEvent) int {
 		d = e.Dy
 	}
 	sbMoveto(n, scrollbarOf(n).DragStart+float64(d)/float64(length))
+
 	return 1
 }
 
 func sbWheel(n *Node, e *InputEvent) int {
 	Emit(n, EvScroll, nil, 1, float64(-e.Delta))
+
 	return 1
 }
 
+// Draw paints the track and hides the thumb when the full range is visible.
 func (sb *Scrollbar) Draw(rd *Renderer) {
 	n := sb.BaseWidget()
 	track, thumb, _ := sbRects(n)
@@ -297,6 +318,7 @@ func ScrollbarSetNum(n *Node, key string, v float64) bool {
 		n.Factor = v
 		Invalidate(n)
 	}
+
 	return true
 }
 
@@ -308,59 +330,75 @@ func ScrollbarGetNum(n *Node, key string) (float64, bool) {
 	case "last":
 		return n.Factor, true
 	}
+
 	return 0, false
 }
 
+// WidgetInfo returns the scroll widget's class metadata.
 func (*Scroll) WidgetInfo() Metadata {
 	return Metadata{Name: "scroll", Flags: ClsInteractive}
 }
 
+// WidgetInfo returns the scrollbar widget's class metadata.
 func (*Scrollbar) WidgetInfo() Metadata {
 	return Metadata{Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags}
 }
 
+// Arrange positions the child at the current scroll offset.
 func (w *Scroll) Arrange(rd *Renderer) {
 	n := w.BaseWidget()
 	rd.scrollArrange(n)
 }
 
+// DrawTree clips the child to the viewport and paints the scrollbar.
 func (w *Scroll) DrawTree(rd *Renderer) {
 	n := w.BaseWidget()
 	rd.scrollDrawTree(n)
 }
 
+// Hit routes pointer input to the scrollbar or the visible content.
 func (w *Scroll) Hit(x, y int) *Node {
 	n := w.BaseWidget()
+
 	return scrollHit(n, x, y)
 }
 
+// Wheel scrolls by pixel distance or discrete wheel steps.
 func (w *Scroll) Wheel(e *InputEvent) int {
 	return scrollWheel(w.BaseWidget(), e)
 }
 
+// Scroll provides a vertical viewport for a single child.
 type Scroll struct {
 	Base
 	DragStart float64
 	WheelRem  float32
 }
 
+// Scrollbar controls a fractional range along a horizontal or vertical track.
 type Scrollbar struct {
 	Base
 	DragStart float64
 }
 
+// Wheel emits a scroll event with the requested step count.
 func (w *Scrollbar) Wheel(e *InputEvent) int {
 	n := w.BaseWidget()
+
 	return sbWheel(n, e)
 }
 
+// SetNum sets the first or last visible fraction, clamped to [0, 1].
 func (w *Scrollbar) SetNum(key string, v float64) bool {
 	n := w.BaseWidget()
+
 	return ScrollbarSetNum(n, key, v)
 }
 
+// GetNum returns the first or last visible fraction for a recognized key.
 func (w *Scrollbar) GetNum(key string) (float64, bool) {
 	n := w.BaseWidget()
+
 	return ScrollbarGetNum(n, key)
 }
 

@@ -40,6 +40,7 @@ func isSVG(d []byte) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -55,49 +56,43 @@ func svgRootTag(d []byte) (from, to int, ok bool) {
 			continue
 		}
 		if string(d[i:i+4]) == "<!--" {
-			end := -1
-
-			for k := i + 4; k+3 <= len(d); k++ {
-				if string(d[k:k+3]) == "-->" {
-					end = k
-					break
-				}
-			}
+			end := bytes.Index(d[i+4:], []byte("-->"))
 			if end < 0 {
 				return 0, 0, false
 			}
-			i = end + 2
+			i += 4 + end + 2
 			continue
 		}
 		if string(d[i:i+4]) == "<svg" && i+4 < len(d) &&
-			(d[i+4] == ' ' || d[i+4] == '\t' || d[i+4] == '\r' || d[i+4] == '\n' ||
-				d[i+4] == '>' || d[i+4] == '/') {
-			k := i + 4
-
-			var quote byte
-			for ; k < len(d); k++ {
-				if quote != 0 {
-					if d[k] == quote {
-						quote = 0
-					}
-				} else if d[k] == '"' || d[k] == '\'' {
-					quote = d[k]
-				} else if d[k] == '>' {
-					break
-				}
-			}
-			if k >= len(d) {
-				return 0, 0, false
-			}
-			return i, k, true
+			strings.IndexByte(" \t\r\n>/", d[i+4]) >= 0 {
+			return svgTagEnd(d, i)
 		}
 	}
+
 	return 0, 0, false
 }
 
-// svgTagAttr is tag_attr: the value of attribute name in the tag
-// [from, to), with the whole attribute's extent.
-func svgTagAttr(d []byte, from, to int, name string) (at, n, attrFrom, attrTo int, ok bool) {
+func svgTagEnd(d []byte, i int) (int, int, bool) {
+	var quote byte
+
+	for k := i + 4; k < len(d); k++ {
+		switch {
+		case quote != 0:
+			if d[k] == quote {
+				quote = 0
+			}
+		case d[k] == '"' || d[k] == '\'':
+			quote = d[k]
+		case d[k] == '>':
+			return i, k, true
+		}
+	}
+
+	return 0, 0, false
+}
+
+// svgTagAttr locates a quoted attribute value in the root tag.
+func svgTagAttr(d []byte, from, to int, name string) (at, n int, ok bool) {
 	nl := len(name)
 	for k := from + 4; k+nl+1 < to; k++ {
 		if !svgSpace(d[k-1]) || string(d[k:k+nl]) != name {
@@ -125,9 +120,11 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n, attrFrom, attrTo in
 		for e < to && d[e] != q {
 			e++
 		}
-		return v + 1, e - v - 1, k, min(e+1, to), true
+
+		return v + 1, e - v - 1, true
 	}
-	return 0, 0, 0, 0, false
+
+	return 0, 0, false
 }
 
 // svgFloat is the prefix strtof would read: value and the rest.
@@ -159,6 +156,16 @@ func svgFloat(s string) (float32, string) {
 	if digits == 0 {
 		return 0, s
 	}
+	i = svgExponent(s, i)
+	v, err := strconv.ParseFloat(s[:i], 32)
+	if err != nil {
+		return 0, s
+	}
+
+	return float32(v), s[i:]
+}
+
+func svgExponent(s string, i int) int {
 	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
 		j := i + 1
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
@@ -173,11 +180,8 @@ func svgFloat(s string) (float32, string) {
 			i = k
 		}
 	}
-	v, err := strconv.ParseFloat(s[:i], 32)
-	if err != nil {
-		return 0, s
-	}
-	return float32(v), s[i:]
+
+	return i
 }
 
 // svgUnits is attr_length's unit table (CSS px).
@@ -185,14 +189,21 @@ var svgUnits = []struct {
 	name string
 	px   float32
 }{
-	{"", 1}, {"px", 1}, {"pt", 96.0 / 72.0}, {"pc", 16}, {"in", 96},
-	{"cm", 96.0 / 2.54}, {"mm", 96.0 / 25.4}, {"em", 16}, {"ex", 8},
+	{"", 1},
+	{"px", 1},
+	{"pt", 96.0 / 72.0},
+	{"pc", 16},
+	{"in", 96},
+	{"cm", 96.0 / 2.54},
+	{"mm", 96.0 / 25.4},
+	{"em", 16},
+	{"ex", 8},
 }
 
 // svgAttrLength is attr_length: a length attribute in CSS px; false when
 // missing, a percentage, or not a positive length.
 func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
-	at, n, _, _, ok := svgTagAttr(d, from, to, name)
+	at, n, ok := svgTagAttr(d, from, to, name)
 	if !ok || n <= 0 || n >= 64 {
 		return 0, false
 	}
@@ -207,12 +218,13 @@ func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 			return v * u.px, v > 0
 		}
 	}
+
 	return 0, false // a percentage, or junk
 }
 
 // svgViewBox is view_box: the root's viewBox size.
 func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
-	at, n, _, _, ok := svgTagAttr(d, from, to, "viewBox")
+	at, n, ok := svgTagAttr(d, from, to, "viewBox")
 	if !ok || n >= 128 {
 		return 0, 0, false
 	}
@@ -231,6 +243,7 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 		v[i] = f
 		s = rest
 	}
+
 	return v[2], v[3], v[2] > 0 && v[3] > 0
 }
 
@@ -284,6 +297,7 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 		Frames: 1,
 		Flags:  flags,
 	}
+
 	return info, true
 }
 
@@ -295,11 +309,11 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 	ax, ay, meet = -1, -1, true
 	from, to, ok := svgRootTag(d)
 	if !ok {
-		return
+		return ax, ay, meet
 	}
-	at, n, _, _, ok := svgTagAttr(d, from, to, "preserveAspectRatio")
+	at, n, ok := svgTagAttr(d, from, to, "preserveAspectRatio")
 	if !ok || n <= 0 || at+n > len(d) {
-		return
+		return ax, ay, meet
 	}
 
 	text := strings.TrimSpace(string(d[at : at+n]))
@@ -335,7 +349,8 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 			}
 		}
 	}
-	return
+
+	return ax, ay, meet
 }
 
 // svgDetect is imb_is_a_svg plus a parse that really is SVG (the C only
@@ -348,6 +363,7 @@ func svgDetect(d []byte) bool {
 		return false
 	}
 	icon, err := oksvg.ReadIconStream(bytes.NewReader(d), oksvg.IgnoreErrorMode)
+
 	return err == nil && icon != nil
 }
 
@@ -359,6 +375,7 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	if err != nil || icon == nil {
 		return nil
 	}
+
 	info, haveInfo := probeSVG(d)
 	vbX, vbY := icon.ViewBox.X, icon.ViewBox.Y
 	vbW, vbH := icon.ViewBox.W, icon.ViewBox.H
@@ -368,24 +385,10 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 		if !haveInfo {
 			return nil
 		}
-		// format_svg.c: no viewBox injects the natural size when both
-		// width and height exist, else the requested box
-		natural := info.Flags&(ImageInfoNoWidth|ImageInfoNoHeight) == 0
 		vbX, vbY = 0, 0
-		if natural {
-			vbW, vbH = float64(info.Width), float64(info.Height)
-			if v, ok := svgAttrLength(d, from, to, "width"); ok {
-				vbW = float64(v)
-			}
-			if v, ok := svgAttrLength(d, from, to, "height"); ok {
-				vbH = float64(v)
-			}
-		} else if wantW > 0 && wantH > 0 {
-			vbW, vbH = float64(wantW), float64(wantH)
-		} else {
-			vbW, vbH = float64(info.Width), float64(info.Height)
-		}
+		vbW, vbH = svgViewport(d, from, to, info, wantW, wantH)
 	}
+
 	if wantW <= 0 || wantH <= 0 {
 		if !haveInfo {
 			return nil
@@ -397,6 +400,7 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	if int64(wantW)*int64(wantH) > ImBufMaxPixels {
 		return nil
 	}
+
 	ax, ay, meet := svgAspect(d)
 	scale := math.Min(float64(wantW)/vbW, float64(wantH)/vbH)
 	if !meet {
@@ -408,12 +412,37 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 		sw, sh = float64(wantW), float64(wantH)
 		sx, sy = 0, 0
 	}
+
 	icon.ViewBox.X, icon.ViewBox.Y = vbX, vbY
 	icon.ViewBox.W, icon.ViewBox.H = vbW, vbH
 	icon.SetTarget(sx, sy, sw, sh)
+
 	img := image.NewRGBA(image.Rect(0, 0, wantW, wantH))
 	scanner := rasterx.NewScannerGV(wantW, wantH, img, img.Bounds())
 	dasher := rasterx.NewDasher(wantW, wantH, scanner)
 	icon.Draw(dasher, 1)
+
 	return imageToImBufPremul(img) // rasterx's RGBA is already premultiplied
+}
+
+func svgViewport(d []byte, from, to int, info ImageInfo, wantW, wantH int) (vbW, vbH float64) {
+	// format_svg.c: no viewBox injects the natural size when both
+	// width and height exist, else the requested box
+	natural := info.Flags&(ImageInfoNoWidth|ImageInfoNoHeight) == 0
+	switch {
+	case natural:
+		vbW, vbH = float64(info.Width), float64(info.Height)
+		if v, ok := svgAttrLength(d, from, to, "width"); ok {
+			vbW = float64(v)
+		}
+		if v, ok := svgAttrLength(d, from, to, "height"); ok {
+			vbH = float64(v)
+		}
+	case wantW > 0 && wantH > 0:
+		vbW, vbH = float64(wantW), float64(wantH)
+	default:
+		vbW, vbH = float64(info.Width), float64(info.Height)
+	}
+
+	return vbW, vbH
 }

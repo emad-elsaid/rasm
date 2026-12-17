@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command custom-widget pairs a custom lamp widget with an inspector.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region custom-widget
@@ -29,10 +31,10 @@ func main() {
 
 // #region lamp-controls
 func lampInspector(lamp *Lamp) *kit.Node {
-	slider := func(label string, field *float32, min, max float64) *kit.Node {
+	slider := func(label string, field *float32, low, high float64) *kit.Node {
 		opts := widgets.NumberOpts{
-			Min:       &min,
-			Max:       &max,
+			Min:       &low,
+			Max:       &high,
 			Precision: new(2),
 			Default:   new(float64(*field)),
 			OnChange: func(v float64) {
@@ -40,8 +42,10 @@ func lampInspector(lamp *Lamp) *kit.Node {
 				lamp.Invalidate()
 			},
 		}
+
 		return widgets.NumberSlider(label, float64(*field), opts)
 	}
+
 	return ui.Column(
 		ui.Panel("Shape",
 			slider("Size", &lamp.Size, .5, 1.25),

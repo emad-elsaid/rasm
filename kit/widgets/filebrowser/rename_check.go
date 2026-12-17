@@ -23,8 +23,10 @@ func fbRenameCheck(from, to string) error {
 	}
 	if err := os.Remove(from); err != nil {
 		_ = os.Remove(to)
+
 		return err
 	}
+
 	return nil
 }
 
@@ -32,5 +34,6 @@ func unwrapErr(err error) error {
 	if le, ok := err.(*os.LinkError); ok {
 		return le.Err
 	}
+
 	return err
 }

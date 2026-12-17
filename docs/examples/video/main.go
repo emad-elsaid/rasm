@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command video plays an embedded video with keyboard and timeline controls.
 package main
 
 import (
@@ -22,6 +23,7 @@ var poster []byte
 func main() {
 	if example.Alternate() {
 		alternate()
+
 		return
 	}
 	// #region video
@@ -59,6 +61,7 @@ func download(url string) []byte {
 	if err != nil || len(data) > limit || len(data) < 8 || string(data[4:8]) != "ftyp" {
 		return nil
 	}
+
 	return data
 }
 

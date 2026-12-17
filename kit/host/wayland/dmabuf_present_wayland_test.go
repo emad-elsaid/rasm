@@ -8,12 +8,13 @@ package wayland
 import (
 	"errors"
 	"fmt"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"os"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
@@ -47,46 +48,109 @@ func TestDmabufNegotiate(t *testing.T) {
 		match string
 		err   error
 	}{
-		{"tiled before linear in tranche order",
+		{
+			"tiled before linear in tranche order",
 			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(drmModLinear, modXTiled, 7)}),
-			vkFmts(modXTiled, drmModLinear, 9), []uint64{igpu}, []uint64{modXTiled, drmModLinear}, "main", nil},
-		{"two tranches keep order",
-			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(7)}, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
-			vkFmts(modXTiled, 7), []uint64{igpu}, []uint64{7, modXTiled}, "main", nil},
-		{"linear only",
+			vkFmts(modXTiled, drmModLinear, 9),
+			[]uint64{igpu},
+			[]uint64{modXTiled, drmModLinear},
+			"main", nil,
+		},
+		{
+			"two tranches keep order",
+			feedback(
+				igpu,
+				dmabufTranche{Device: igpu, Formats: dmaFmts(7)},
+				dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)},
+			),
+			vkFmts(modXTiled, 7),
+			[]uint64{igpu},
+			[]uint64{7, modXTiled},
+			"main",
+			nil,
+		},
+		{
+			"linear only",
 			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(drmModLinear)}),
-			vkFmts(drmModLinear, modXTiled), []uint64{igpu}, []uint64{drmModLinear}, "main", nil},
-		{"empty intersection",
+			vkFmts(drmModLinear, modXTiled),
+			[]uint64{igpu},
+			[]uint64{drmModLinear},
+			"main", nil,
+		},
+		{
+			"empty intersection",
 			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(5)}),
-			vkFmts(modXTiled), []uint64{igpu}, nil, "", errNoCommonMod},
-		{"invalid modifier is not usable",
+			vkFmts(modXTiled),
+			[]uint64{igpu},
+			nil, "", errNoCommonMod,
+		},
+		{
+			"invalid modifier is not usable",
 			dmabufOffer{Tranches: []dmabufTranche{{Formats: dmaFmts(drmModInvalid)}}},
-			vkFmts(drmModInvalid, modXTiled), nil, nil, "", errNoCommonMod},
-		{"hybrid: only a tranche on the Vulkan device",
+			vkFmts(drmModInvalid, modXTiled), nil, nil, "", errNoCommonMod,
+		},
+
+		{
+			"hybrid: only a tranche on the Vulkan device",
 			feedback(igpu,
 				dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)},
 				dmabufTranche{Device: dgpu, Formats: dmaFmts(modXTiled, 3)}),
-			vkFmts(3, modXTiled), []uint64{dgpu}, []uint64{modXTiled, 3}, "tranche", nil},
-		{"hybrid mismatch without a matching tranche",
+			vkFmts(3, modXTiled),
+			[]uint64{dgpu},
+			[]uint64{modXTiled, 3},
+			"tranche", nil,
+		},
+		{
+			"hybrid mismatch without a matching tranche",
 			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
-			vkFmts(modXTiled), []uint64{dgpu}, nil, "", errDeviceMismatch},
-		{"primary node matches too",
+			vkFmts(modXTiled),
+			[]uint64{dgpu},
+			nil, "", errDeviceMismatch,
+		},
+		{
+			"primary node matches too",
 			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
-			vkFmts(modXTiled), []uint64{0xe200, igpu}, []uint64{modXTiled}, "main", nil},
-		{"no feedback and unknown Vulkan devices",
+			vkFmts(modXTiled),
+			[]uint64{0xe200, igpu},
+			[]uint64{modXTiled},
+			"main", nil,
+		},
+		{
+			"no feedback and unknown Vulkan devices",
 			dmabufOffer{Tranches: []dmabufTranche{{Formats: dmaFmts(modXTiled)}}},
-			vkFmts(modXTiled), nil, []uint64{modXTiled}, "unknown", nil},
-		{"compositor has no ARGB8888",
-			feedback(igpu, dmabufTranche{Device: igpu, Formats: []dmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}}}),
-			vkFmts(modXTiled), []uint64{igpu}, nil, "", errNoCompDmabuf},
-		{"Vulkan has no ARGB8888", feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
-			[]vulkan.DmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}}, []uint64{igpu}, nil, "", errNoVkDmabuf},
+			vkFmts(modXTiled), nil,
+			[]uint64{modXTiled},
+			"unknown", nil,
+		},
+
+		{
+			"compositor has no ARGB8888",
+			feedback(
+				igpu,
+				dmabufTranche{
+					Device:  igpu,
+					Formats: []dmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
+				},
+			),
+			vkFmts(modXTiled),
+			[]uint64{igpu},
+			nil,
+			"",
+			errNoCompDmabuf,
+		},
+		{
+			"Vulkan has no ARGB8888", feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
+			[]vulkan.DmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
+			[]uint64{igpu},
+			nil, "", errNoVkDmabuf,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			mods, match, err := dmabufNegotiate(tc.offer, tc.vk, tc.devs)
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)
+
 				return
 			}
 			require.NoError(t, err)
@@ -94,6 +158,7 @@ func TestDmabufNegotiate(t *testing.T) {
 			require.Equal(t, tc.match, match)
 		})
 	}
+
 	t.Run("linear-only hook", func(t *testing.T) {
 		dmabufLinearOnly = true
 		defer func() { dmabufLinearOnly = false }()
@@ -111,11 +176,13 @@ func TestDmabufParamsCreatedAndFailed(t *testing.T) {
 	var got *wl.Buffer
 	var ok, called bool
 	p := &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+
 	p.Dispatch(0, -1, dmaU32(0xff000001))
 	require.True(t, called)
 	require.True(t, ok)
 	require.Equal(t, uint32(0xff000001), got.ID())
 	require.Same(t, got, h.srvBufs[0xff000001])
+
 	h.dmabufBufDestroy(got)
 	require.Empty(t, h.srvBufs)
 
@@ -135,7 +202,11 @@ func TestDmabufParamsCreatedAndFailed(t *testing.T) {
 }
 
 func TestEncodeDmabufCreate(t *testing.T) {
-	require.Equal(t, []uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0}, dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)))
+	require.Equal(
+		t,
+		[]uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0},
+		dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)),
+	)
 }
 
 func TestDmabufSetAcquireAndRelease(t *testing.T) {
@@ -253,6 +324,7 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	if err := win.GPUErr(); err != nil {
 		t.Skipf("no Vulkan presenter: %v", err)
 	}
+
 	return s
 }
 
@@ -289,6 +361,7 @@ func (s *zcScene) waitZeroCopy(t *testing.T) {
 func (s *zcScene) dmaOff() bool {
 	s.win.mu.Lock()
 	defer s.win.mu.Unlock()
+
 	return s.win.dmaOff
 }
 
@@ -319,6 +392,7 @@ func (s *zcScene) software(w, h int, alpha bool) []uint32 {
 			px[i] |= 0xFF000000 // the Vulkan target is opaque
 		}
 	}
+
 	return px
 }
 
@@ -335,6 +409,7 @@ func overBy(a, b []uint32, tol int) int {
 			}
 		}
 	}
+
 	return bad
 }
 
@@ -345,11 +420,13 @@ func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	win.mu.Lock()
 	idx := win.lastBuf
 	win.mu.Unlock()
+
 	be, ok := win.vulkan().(*vulkan.Backend)
 	require.True(t, ok)
 	w, h := win.raster.Width(), win.raster.Height()
 	got := make([]uint32, w*h)
 	require.NoError(t, be.ReadDmabufImage(idx, got))
+
 	want := s.software(w, h, alpha)
 	bad := overBy(got, want, 8)
 	t.Logf("dmabuf image %d vs software: %d/%d pixels over tolerance", idx, bad, len(got))
@@ -397,11 +474,13 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 		s.frames(t, 5)
 		require.False(t, s.win.GPUZeroCopy())
 		require.True(t, s.win.GPU(), "the Vulkan presenter stays")
+
 		win := s.win
 		win.mu.Lock()
 		idx := win.lastBuf
 		win.mu.Unlock()
 		require.True(t, win.bufs[idx].valid)
+
 		w, h := win.raster.Width(), win.raster.Height()
 		bad := overBy(pixels(win.bufs[idx].data), s.software(w, h, false), 8)
 		require.Less(t, bad*100, w*h*3)
@@ -421,6 +500,7 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 			if first == 0 {
 				first = m
 			}
+
 			return m == first
 		}
 		t.Cleanup(func() { dmabufProbeFail = nil })
@@ -442,6 +522,7 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 		win, err := NewWindow("sw", kit.NewContext(kit.NewColumn()), 64, 64)
 		require.NoError(t, err)
 		defer win.Free()
+
 		win.Show()
 		win.RenderNow()
 		require.False(t, win.GPU())
@@ -452,10 +533,12 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 		s := newZCScene(t, 96, 64)
 		s.waitZeroCopy(t)
 		s.frames(t, 3)
+
 		win := s.win
 		win.mu.Lock()
 		win.vkBack = wrap(win.vkBack.(dmabufSource))
 		win.mu.Unlock()
+
 		s.frames(t, 5)
 		require.False(t, win.GPUZeroCopy())
 		require.Error(t, win.GPUErr())
@@ -476,6 +559,7 @@ func (failUse) UseDmabufImage(i int) error {
 	if i >= 0 {
 		return errors.New("simulated use failure")
 	}
+
 	return nil
 }
 
@@ -489,6 +573,7 @@ func fdCount(t *testing.T) int {
 	t.Helper()
 	ents, err := os.ReadDir("/proc/self/fd")
 	require.NoError(t, err)
+
 	return len(ents)
 }
 
@@ -500,6 +585,7 @@ func TestWaylandZeroCopyResizeLoopLive(t *testing.T) {
 		win.SetSize(120+(i%7)*8, 90+(i%5)*6)
 		s.pumpUntil(t, "resized zero-copy ready", func() bool {
 			win.RenderNow()
+
 			return win.GPUZeroCopy() && win.dma != nil && win.dma.ready && win.dma.w == win.raster.Width()
 		})
 		s.frames(t, 2)
@@ -526,6 +612,7 @@ func TestWaylandZeroCopyScaleChangeLive(t *testing.T) {
 		win.applyScale(1 + i%2)
 		s.pumpUntil(t, "scaled zero-copy ready", func() bool {
 			win.RenderNow()
+
 			return win.GPUZeroCopy() && win.dma != nil && win.dma.ready && win.dma.w == win.raster.Width()
 		})
 		s.frames(t, 2)
@@ -543,6 +630,7 @@ func TestWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
 		s.waitZeroCopy(t)
 		s.frames(t, 4)
 		s.win.Free()
+
 		return fdCount(t)
 	}
 	cycle()
@@ -559,6 +647,7 @@ func TestWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
 func cpuTime() time.Duration {
 	var ru syscall.Rusage
 	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
+
 	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
 }
 

@@ -85,7 +85,7 @@ func TestQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
 	q.Push(press())
 	q.Push(keyDown("a"))
 	q.Push(keyDown("b"))
-	require.True(t, q.Push(release()) == false, "press and release vanish together")
+	require.False(t, q.Push(release()), "press and release vanish together")
 	got := drain(q)
 	require.Len(t, got, 2)
 
@@ -101,6 +101,7 @@ func TestQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
 	q.Push(keyDown("a"))
 	q.Push(keyDown("b"))
 	q.Push(keyDown("c"))
+
 	require.True(t, q.Push(release()))
 	require.LessOrEqual(t, q.Len(), 3)
 	got := drain(q)
@@ -140,7 +141,11 @@ func TestQueueNeverStrandsAKey(t *testing.T) {
 			case 4:
 				ev = inputEvent{kind: evMotion}
 			case 5:
-				ev = inputEvent{kind: evTouch, id: rng.Intn(2), phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)]}
+				ev = inputEvent{
+					kind:  evTouch,
+					id:    rng.Intn(2),
+					phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)],
+				}
 			}
 			apply(want, ev)
 			q.Push(ev)
@@ -177,44 +182,66 @@ func TestQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
 func TestQueueHeldReleasesAlwaysDelivered(t *testing.T) {
 	for size := 3; size <= 8; size++ {
 		for seed := range int64(200) {
-			rng := rand.New(rand.NewSource(seed))
-			q := newEventQueue(size)
-
-			for range 600 {
-				name := string(rune('a' + rng.Intn(42)))
-				var ev inputEvent
-
-				switch rng.Intn(7) {
-				case 0, 1:
-					ev = keyDown(name)
-				case 2, 3:
-					ev = keyUp(name)
-				case 4:
-					ev = inputEvent{kind: evButton, button: rng.Intn(4), release: rng.Intn(2) == 0}
-				case 5:
-					ev = inputEvent{kind: evTouch, id: rng.Intn(4), phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)]}
-				default:
-					ev = inputEvent{kind: evMotion}
-				}
-				k, down, ok := holdOf(ev)
-				kept := q.Push(ev)
-				if ok && !down && q.held[k] && !kept {
-					require.Equal(t, size, q.Len())
-
-					for i, old := range q.evs {
-						require.True(t, criticalEvent(old), "size %d seed %d: evictable event kept while release of %v dropped", size, seed, k)
-						if ek, _, ok := holdOf(old); ok {
-							require.False(t, q.releasedLater(i, ek) || q.releasesNothing(i, ek), "size %d seed %d: redundant release kept", size, seed)
-						}
-					}
-				}
-				if rng.Intn(4) == 0 {
-					q.Pop()
-				}
-			}
-			drain(q)
+			checkHeldReleases(t, size, seed)
 		}
 	}
+}
+
+func checkHeldReleases(t *testing.T, size int, seed int64) {
+	t.Helper()
+	rng := rand.New(rand.NewSource(seed))
+	q := newEventQueue(size)
+
+	for range 600 {
+		name := string(rune('a' + rng.Intn(42)))
+		var ev inputEvent
+
+		switch rng.Intn(7) {
+		case 0, 1:
+			ev = keyDown(name)
+		case 2, 3:
+			ev = keyUp(name)
+		case 4:
+			ev = inputEvent{kind: evButton, button: rng.Intn(4), release: rng.Intn(2) == 0}
+		case 5:
+			ev = inputEvent{
+				kind:  evTouch,
+				id:    rng.Intn(4),
+				phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)],
+			}
+		default:
+			ev = inputEvent{kind: evMotion}
+		}
+		k, down, ok := holdOf(ev)
+		kept := q.Push(ev)
+		if ok && !down && q.held[k] && !kept {
+			require.Equal(t, size, q.Len())
+
+			for i, old := range q.evs {
+				require.True(
+					t,
+					criticalEvent(old),
+					"size %d seed %d: evictable event kept while release of %v dropped",
+					size,
+					seed,
+					k,
+				)
+				if ek, _, ok := holdOf(old); ok {
+					require.False(
+						t,
+						q.releasedLater(i, ek) || q.releasesNothing(i, ek),
+						"size %d seed %d: redundant release kept",
+						size,
+						seed,
+					)
+				}
+			}
+		}
+		if rng.Intn(4) == 0 {
+			q.Pop()
+		}
+	}
+	drain(q)
 }
 
 func TestQueuePostIgnoresClosedWindow(t *testing.T) {

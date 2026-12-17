@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command todo-step-2 adds a task field and an Add button.
 package main
 
 import (

@@ -29,13 +29,16 @@ type FullWindowPopup interface{ FullWindow() }
 // IsFullWindowPopup reports whether n is a popup that fills the window.
 func IsFullWindowPopup(n *Node) bool {
 	_, ok := n.Widget.(FullWindowPopup)
+
 	return ok
 }
 
+// PopupPlaceOf returns the widget's placement settings or nil if it does not implement Placed.
 func PopupPlaceOf(n *Node) *PopupPlacement {
 	if p, ok := n.Widget.(Placed); ok {
 		return p.Placement()
 	}
+
 	return nil
 }
 
@@ -44,6 +47,7 @@ func PopupPlace(p *Node, winW, winH int) {
 	rd := CtxRenderer(p.Ctx())
 	if IsFullWindowPopup(p) {
 		Arrange(p, 0, 0, winW, winH, rd)
+
 		return
 	}
 	pl := PopupPlaceOf(p)

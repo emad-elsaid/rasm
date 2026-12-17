@@ -55,6 +55,7 @@ func RampInterpolation(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "interpolation"))
 }
 
@@ -63,5 +64,6 @@ func CurveChannel(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "channel"))
 }

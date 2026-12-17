@@ -32,6 +32,7 @@ func (te *TextEdit) selection() (a, b int, ok bool) {
 	if a > b {
 		a, b = b, a
 	}
+
 	return a, b, true
 }
 
@@ -49,6 +50,7 @@ func (te *TextEdit) DeleteSelection() bool {
 		return false
 	}
 	te.deleteRange(a, b)
+
 	return true
 }
 
@@ -82,6 +84,7 @@ func teStep(te *TextEdit, pos int, next, word bool) int {
 	if word {
 		jump = core.CursorJumpDelim
 	}
+
 	return core.StrCursorStepUTF8(te.Text, pos, dir, jump, true)
 }
 
@@ -100,17 +103,19 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 			te.Caret = ClampI(pos, 0, te.Len)
 			te.Anchor = -1
 		}
+
 		return TEChanged
 	}
 	before := te.Text
-	res := teKey(te, ctx, text, ks, mods)
+	res := applyTextKey(te, ctx, text, ks, mods)
 	if res == TEChanged && before != te.Text {
 		te.Undo.Push(te.Text, te.Caret)
 	}
+
 	return res
 }
 
-func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
+func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	ctrl, shift := mods&Ctrl != 0, mods&Shift != 0
 	if KeysymIs(ks, "ISO_Left_Tab") { // X11's Shift+Tab
 		return TEPrev
@@ -119,6 +124,7 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		if shift {
 			return TEPrev
 		}
+
 		return TENext // Blender: Tab edits the next field
 	}
 	if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") {
@@ -127,69 +133,71 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	if KeysymIs(ks, "Escape") {
 		return TECancel
 	}
-	a, b, hasSel := te.selection()
-	if ctrl && (KeysymIs(ks, "a") || KeysymIs(ks, "c") || KeysymIs(ks, "x") || KeysymIs(ks, "v")) {
+
+	if ctrl && te.selectionShortcut(ctx, ks) {
+		return TEChanged
+	}
+
+	switch {
+	case KeysymIs(ks, "Left"), KeysymIs(ks, "Right"):
+		right := KeysymIs(ks, "Right")
+		a, b, selected := te.selection()
+
 		switch {
-		case KeysymIs(ks, "a"):
-			te.Anchor, te.Caret = 0, te.Len
-		case (KeysymIs(ks, "c") || KeysymIs(ks, "x")) && hasSel:
-			if ctx != nil {
-				ctx.clipboardSet(te.Text[a:b])
-			}
-			if KeysymIs(ks, "x") {
-				te.DeleteSelection()
-			}
-		case KeysymIs(ks, "v"):
-			if ctx != nil {
-				// C inserts the (possibly empty) clipboard: an active
-				// selection is still deleted
-				te.insert(ctx.clipboardGet())
-			}
-		}
-		return TEChanged
-	}
-	if KeysymIs(ks, "Left") {
-		if hasSel && !shift {
-			te.moveTo(a, false)
-		} else {
-			te.moveTo(teStep(te, te.Caret, false, ctrl), shift)
-		}
-		return TEChanged
-	}
-	if KeysymIs(ks, "Right") {
-		if hasSel && !shift {
+		case !selected || shift:
+			te.moveTo(teStep(te, te.Caret, right, ctrl), shift)
+		case right:
 			te.moveTo(b, false)
-		} else {
-			te.moveTo(teStep(te, te.Caret, true, ctrl), shift)
+		default:
+			te.moveTo(a, false)
 		}
-		return TEChanged
-	}
-	if KeysymIs(ks, "Home") || KeysymIs(ks, "Up") {
+	case KeysymIs(ks, "Home"), KeysymIs(ks, "Up"):
 		te.moveTo(0, shift)
-		return TEChanged
-	}
-	if KeysymIs(ks, "End") || KeysymIs(ks, "Down") {
+	case KeysymIs(ks, "End"), KeysymIs(ks, "Down"):
 		te.moveTo(te.Len, shift)
-		return TEChanged
-	}
-	if KeysymIs(ks, "BackSpace") {
+
+	case KeysymIs(ks, "BackSpace"):
 		if !te.DeleteSelection() && te.Caret > 0 {
 			te.deleteRange(teStep(te, te.Caret, false, ctrl), te.Caret)
 		}
-		return TEChanged
-	}
-	if KeysymIs(ks, "Delete") {
+	case KeysymIs(ks, "Delete"):
 		if !te.DeleteSelection() && te.Caret < te.Len {
 			c := te.Caret
 			te.deleteRange(c, teStep(te, c, true, ctrl))
 		}
-		return TEChanged
-	}
-	if text != "" && text[0] >= 0x20 && text[0] != 0x7f && !ctrl {
+	case text != "" && text[0] >= 0x20 && text[0] != 0x7f && !ctrl:
 		te.insert(text)
-		return TEChanged
+	default:
+		return TENone
 	}
-	return TENone
+
+	return TEChanged
+}
+
+func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {
+	switch {
+	case KeysymIs(ks, "a"):
+		te.Anchor, te.Caret = 0, te.Len
+	case KeysymIs(ks, "c"), KeysymIs(ks, "x"):
+		a, b, selected := te.selection()
+		if !selected {
+			return true
+		}
+		if ctx != nil {
+			ctx.ClipboardSet(te.Text[a:b])
+		}
+		if KeysymIs(ks, "x") {
+			te.DeleteSelection()
+		}
+	case KeysymIs(ks, "v"):
+		if ctx != nil {
+			te.insert(ctx.ClipboardGet()) // Even an empty paste replaces the selection.
+		}
+	default:
+		return false
+	}
+
+	return true
 }
 
 // TeIndexAt is bk_te_index_at: the byte index nearest the pixel.
@@ -200,13 +208,14 @@ func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
 	i := 0
 	for i < te.Len {
 		nx := teStep(te, i, true, false)
-		w := rd.maskedWidth(te.Text, nx, te.maskString(), false)
+		w := rd.maskedWidth(te.Text, nx, te.maskString())
 		if px < (prev+w)*0.5 {
 			return i
 		}
 		prev = w
 		i = nx
 	}
+
 	return te.Len
 }
 
@@ -244,6 +253,7 @@ func (te *TextEdit) TeCaretVisible() bool {
 		te.blinkCaret = te.Caret
 		te.blinkLen = te.Len
 	}
+
 	return int((now-te.blinkT0)/caretBlinkS)&1 == 0
 }
 
@@ -251,6 +261,7 @@ func (te *TextEdit) TeCaretVisible() bool {
 func (te *TextEdit) TeNextToggle() float64 {
 	now := NowSeconds()
 	base := te.blinkT0 // 0 before the first blink, as the C
+
 	return base + (float64(int((now-base)/caretBlinkS))+1)*caretBlinkS
 }
 
@@ -258,6 +269,7 @@ func (te *TextEdit) maskString() string {
 	if te.Mask == 0 {
 		return ""
 	}
+
 	return string(te.Mask)
 }
 
@@ -268,19 +280,21 @@ func MaskText(s string, n int, mask string) string {
 	}
 	var b strings.Builder
 
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if s[i]&0xC0 != 0x80 {
 			b.WriteString(mask)
 		}
 	}
+
 	return b.String()
 }
 
-func (rd *Renderer) maskedWidth(s string, n int, mask string, bold bool) float32 {
+func (rd *Renderer) maskedWidth(s string, n int, mask string) float32 {
 	if mask == "" {
-		return rd.TextWidth(s[:n], bold)
+		return rd.TextWidth(s[:n], false)
 	}
-	return rd.TextWidth(MaskText(s, n, mask), bold)
+
+	return rd.TextWidth(MaskText(s, n, mask), false)
 }
 
 // TeDraw is bk_te_draw: selection, masked text, the IME composition at
@@ -295,7 +309,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	if len(ime.Text) > 0 {
 		compW = rd.TextWidth(ime.Text, false)
 	}
-	textPx := rd.maskedWidth(te.Text, te.Caret, mask, false)
+	textPx := rd.maskedWidth(te.Text, te.Caret, mask)
 	caretPx := textPx + rd.ImeCaretOffset(ime, false)
 	if caretPx-te.Scroll > inner {
 		te.Scroll = caretPx - inner
@@ -306,21 +320,23 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	h := float32(rect.H())
 	rd.ClipPush(rect.Xmin+1, rect.Ymin, rect.W()-2, rect.H())
 	if a, b, ok := te.selection(); ok {
-		sx := tx + rd.maskedWidth(te.Text, a, mask, false)
-		sw := rd.maskedWidth(te.Text, b, mask, false) - rd.maskedWidth(te.Text, a, mask, false)
+		sx := tx + rd.maskedWidth(te.Text, a, mask)
+		sw := rd.maskedWidth(te.Text, b, mask) - rd.maskedWidth(te.Text, a, mask)
 		m := 0.15 * h
 		rd.Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, rd.Theme.Selection)
 	}
 	caret := ClampI(te.Caret, 0, len(te.Text))
-	if len(ime.Text) > 0 { // text before the caret, the composite, the text after it
+
+	switch {
+	case len(ime.Text) > 0: // text before the caret, the composite, the text after it
 		cx := tx + textPx
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
 		rd.TextOut(cx, rd.TextBaseline(*rect), ime.Text, color, false)
 		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
 		rd.ImeDrawUnderline(ime, cx, float32(rect.Ymax), float32(rect.W()), color, false)
-	} else if mask != "" {
+	case mask != "":
 		rd.TextOut(tx, rd.TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
-	} else {
+	default:
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
 	m := 0.2 * h
@@ -339,7 +355,8 @@ var (
 	globalClipboard   string
 )
 
-func (ctx *Context) clipboardGet() string {
+// ClipboardGet reads the host clipboard, falling back to the last local copy.
+func (ctx *Context) ClipboardGet() string {
 	if ctx != nil {
 		if s, ok := ctx.Host.ClipGet(); ok {
 			return s
@@ -347,24 +364,16 @@ func (ctx *Context) clipboardGet() string {
 	}
 	globalClipboardMu.Lock()
 	defer globalClipboardMu.Unlock()
+
 	return globalClipboard
 }
 
-func (ctx *Context) clipboardSet(s string) {
+// ClipboardSet saves a local copy and updates the host clipboard when available.
+func (ctx *Context) ClipboardSet(s string) {
 	globalClipboardMu.Lock()
 	globalClipboard = s
 	globalClipboardMu.Unlock()
 	if ctx != nil {
 		ctx.Host.ClipSet(s)
 	}
-}
-
-// ClipboardGet is BK_clipboard_get.
-func (ctx *Context) ClipboardGet() string {
-	return ctx.clipboardGet()
-}
-
-// ClipboardSet is BK_clipboard_set.
-func (ctx *Context) ClipboardSet(s string) {
-	ctx.clipboardSet(s)
 }

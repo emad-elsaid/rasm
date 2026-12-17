@@ -105,6 +105,7 @@ func Callbacks(n *kit.Node) Handlers {
 	if h == nil {
 		return Handlers{}
 	}
+
 	return Handlers{
 		Click: h.click, Change: h.change, ChangeArgs: h.changeArgs, Toggle: h.toggle,
 		Pin: h.pin, Move: h.move, TreeToggle: h.treeToggle, Rename: h.rename,
@@ -121,6 +122,7 @@ func Ext(n *kit.Node) any {
 	if h := handlerOf(n); h != nil {
 		return h.ext
 	}
+
 	return nil
 }
 
@@ -131,6 +133,7 @@ func SetExt(n *kit.Node, v any) {
 	}
 	if h := handlerOf(n); h != nil {
 		h.ext = v
+
 		return
 	}
 	attach(n, &handler{ext: v})
@@ -145,6 +148,7 @@ func attach(n *kit.Node, h *handler) {
 	}
 	if old := handlerOf(n); old != nil && old != h {
 		mergeHandler(old, h)
+
 		return
 	}
 	prev := n.On
@@ -189,6 +193,10 @@ func mergeHandler(dst, src *handler) {
 	if src.submit != nil {
 		dst.submit = src.submit
 	}
+	mergeViewHandlers(dst, src)
+}
+
+func mergeViewHandlers(dst, src *handler) {
 	if src.browse != nil {
 		dst.browse = src.browse
 	}
@@ -207,6 +215,10 @@ func mergeHandler(dst, src *handler) {
 	if src.resize != nil {
 		dst.resize = src.resize
 	}
+	mergeInputHandlers(dst, src)
+}
+
+func mergeInputHandlers(dst, src *handler) {
 	if src.gesture != nil {
 		dst.gesture = src.gesture
 	}
@@ -251,6 +263,7 @@ func MotionOf(n *kit.Node) *Motion {
 	if h := handlerOf(n); h != nil {
 		return h.motionMeta
 	}
+
 	return nil
 }
 
@@ -260,6 +273,7 @@ func setMotion(n *kit.Node, m *Motion) {
 	}
 	if h := handlerOf(n); h != nil {
 		h.motionMeta = m
+
 		return
 	}
 	attach(n, &handler{motionMeta: m})
@@ -270,6 +284,7 @@ func handlerOf(n *kit.Node) *handler {
 		return nil
 	}
 	h, _ := n.Facade.(*handler)
+
 	return h
 }
 
@@ -319,6 +334,7 @@ func Bind(ctx *kit.Context) {
 	b.on = func(e kit.Event) {
 		if p, ok := e.(bindingProbe); ok {
 			*p.hit = p.b == b
+
 			return
 		}
 		if b.active.Load() {
@@ -424,6 +440,13 @@ func dispatch(h *handler, e kit.Event) {
 		if h.submit != nil {
 			h.submit(ev.N, ev.A, ev.B)
 		}
+	default:
+		h.dispatchView(e)
+	}
+}
+
+func (h *handler) dispatchView(e kit.Event) {
+	switch ev := e.(type) {
 	case kit.BrowseEvent:
 		if h.browse != nil {
 			h.browse(ev.N)
@@ -448,6 +471,13 @@ func dispatch(h *handler, e kit.Event) {
 		if h.resize != nil {
 			h.resize(ev.N, ev.Side, ev.Active)
 		}
+	default:
+		h.dispatchInput(e)
+	}
+}
+
+func (h *handler) dispatchInput(e kit.Event) {
+	switch ev := e.(type) {
 	case kit.GestureEvent:
 		if h.gesture != nil {
 			h.gesture(ev.N, ev.Kind, float64(ev.Amount))
@@ -471,53 +501,57 @@ func dispatch(h *handler, e kit.Event) {
 			h.wheel(ev.N, ev.Delta, ev.Mods)
 		}
 	case kit.PointerEvent:
-		switch ev.Kind {
-		case kit.EvPress:
-			if h.press != nil {
-				h.press(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
-			}
-		case kit.EvRelease:
-			if h.release != nil {
-				h.release(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
-			}
-		case kit.EvDouble:
-			if h.double != nil {
-				h.double(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
-			}
-		case kit.EvMotion:
-			if h.motion != nil {
-				h.motion(ev.N, ev.Mods, ev.X, ev.Y)
-			}
-		case kit.EvEnter:
-			if h.enter != nil {
-				h.enter(ev.N, ev.Mods)
-			}
-		case kit.EvLeave:
-			if h.leave != nil {
-				h.leave(ev.N, ev.Mods)
-			}
+		h.dispatchPointer(ev)
+	}
+}
+
+func (h *handler) dispatchPointer(ev kit.PointerEvent) {
+	switch ev.Kind {
+	case kit.EvPress:
+		if h.press != nil {
+			h.press(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+		}
+	case kit.EvRelease:
+		if h.release != nil {
+			h.release(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+		}
+	case kit.EvDouble:
+		if h.double != nil {
+			h.double(ev.N, ev.Mods, ev.Button, ev.X, ev.Y)
+		}
+	case kit.EvMotion:
+		if h.motion != nil {
+			h.motion(ev.N, ev.Mods, ev.X, ev.Y)
+		}
+	case kit.EvEnter:
+		if h.enter != nil {
+			h.enter(ev.N, ev.Mods)
+		}
+	case kit.EvLeave:
+		if h.leave != nil {
+			h.leave(ev.N, ev.Mods)
 		}
 	}
 }
 
-// Replace puts new where old is among parent's children and returns new,
-// or nil when old is not a child. A new node already in the tree moves
-// here, so the index is counted without it first: upstream's
-// Component.replace.
-func Replace(parent, old, new *kit.Node) *kit.Node {
-	if parent == nil || old == nil || new == nil || old == new || new == parent {
+// Replace swaps old for replacement and returns the inserted node, or nil on failure.
+func Replace(parent, old, replacement *kit.Node) *kit.Node {
+	if parent == nil || old == nil || replacement == nil {
+		return nil
+	}
+	if old == replacement || replacement == parent {
 		return nil
 	}
 
 	for p := parent.Parent; p != nil; p = p.Parent {
-		if p == new {
+		if p == replacement {
 			return nil
 		}
 	}
 	index, at := -1, 0
 
 	for _, c := range parent.Kids {
-		if c == new {
+		if c == replacement {
 			continue
 		}
 		if c == old {
@@ -528,12 +562,13 @@ func Replace(parent, old, new *kit.Node) *kit.Node {
 	if index < 0 {
 		return nil
 	}
-	if new.Parent != nil {
-		new.Parent.Remove(new)
+	if replacement.Parent != nil {
+		replacement.Parent.Remove(replacement)
 	}
 	parent.Remove(old)
-	parent.AddAt(new, index)
-	return new
+	parent.AddAt(replacement, index)
+
+	return replacement
 }
 
 // Click invokes n's OnClick as the upstream Button.click does, when n is

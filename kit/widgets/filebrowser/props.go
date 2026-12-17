@@ -57,6 +57,7 @@ func FBDir(n *kit.Node) string {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "dir")
+
 	return s
 }
 
@@ -66,6 +67,7 @@ func FBFile(n *kit.Node) string {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "file")
+
 	return s
 }
 
@@ -74,6 +76,7 @@ func FBIsHidden(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "hidden") != 0
 }
 
@@ -82,6 +85,7 @@ func FBStateValue(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
+
 	return kit.GetPropNum(n, "state")
 }
 
@@ -90,6 +94,7 @@ func FBResultCount(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return kit.PropStrsCount(n, "result")
 }
 
@@ -98,6 +103,7 @@ func FBResultAt(n *kit.Node, i int) (string, bool) {
 	if n == nil {
 		return "", false
 	}
+
 	return kit.PropStrsAt(n, "result", i)
 }
 
@@ -106,6 +112,7 @@ func FBSelectedIndex(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "selected"))
 }
 
@@ -114,6 +121,7 @@ func FBCount(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "count"))
 }
 
@@ -122,6 +130,7 @@ func FBGetMode(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "mode"))
 }
 
@@ -130,5 +139,6 @@ func FBIsMultiple(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "multiple") != 0
 }

@@ -46,6 +46,7 @@ func RendererCandidates() []selection.RendererOption {
 			glDetail = "libEGL/libGLESv2 do not load"
 		}
 	}
+
 	return []selection.RendererOption{
 		{Name: selection.Vulkan, Available: vkOK, Detail: vkDetail},
 		{Name: selection.GL, Available: glOK, Detail: glDetail},
@@ -59,6 +60,7 @@ func requestedRenderer() (string, error) {
 	if err != nil {
 		return selection.Software, err
 	}
+
 	return mode, nil
 }
 
@@ -76,11 +78,13 @@ func loadXlib() error {
 		lib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW)
 		if err != nil {
 			xlib.err = fmt.Errorf("%w: %v", ErrNoXDisplay, err)
+
 			return
 		}
 		p, err := purego.Dlsym(lib, "XOpenDisplay")
 		if err != nil || p == 0 {
 			xlib.err = fmt.Errorf("%w: missing XOpenDisplay", ErrNoXDisplay)
+
 			return
 		}
 		purego.RegisterFunc(&xlib.open, p)
@@ -89,6 +93,7 @@ func loadXlib() error {
 		}
 		// the library stays loaded: a window may attach after another tore down
 	})
+
 	return xlib.err
 }
 
@@ -101,6 +106,7 @@ func openXDisplay() (uintptr, error) {
 	if dpy == 0 {
 		return 0, ErrNoXDisplay
 	}
+
 	return dpy, nil
 }
 
@@ -136,6 +142,7 @@ func (w *Window) syncGPU() {
 		w.gpuErr = err
 		w.mu.Unlock()
 		debugGPU("renderer off: %v", err)
+
 		return
 	}
 	w.mu.Lock()
@@ -152,6 +159,7 @@ func (w *Window) gpuSetup() error {
 	w.mu.Lock()
 	if w.glBack != nil || w.vkBack != nil {
 		w.mu.Unlock()
+
 		return nil
 	}
 	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
@@ -168,23 +176,7 @@ func (w *Window) gpuSetup() error {
 	if r == nil {
 		return fmt.Errorf("%w: no raster", ErrNoGLPresenter)
 	}
-	if !forced {
-		mode, err := requestedRenderer()
-		if err != nil {
-			return err
-		}
-		api = mode
-	}
-	if api == "" {
-		api = selection.Auto
-	}
-	if depth == 32 {
-		if api == selection.Auto || api == selection.Software {
-			return nil // software is the plan for transparent windows
-		}
-		return fmt.Errorf("%w: transparent windows stay on software", ErrNoGLPresenter)
-	}
-	plan, explicit, err := selection.PlanRenderers(api, selection.X11, RendererCandidates())
+	plan, explicit, err := rendererPlan(api, forced, depth)
 	if err != nil {
 		return err
 	}
@@ -212,10 +204,30 @@ func (w *Window) gpuSetup() error {
 			return failures[0]
 		}
 	}
-	if len(failures) > 0 {
-		return errors.Join(failures...)
+
+	return errors.Join(failures...)
+}
+
+func rendererPlan(api string, forced bool, depth int) ([]selection.RendererOption, bool, error) {
+	if !forced {
+		mode, err := requestedRenderer()
+		if err != nil {
+			return nil, false, err
+		}
+		api = mode
 	}
-	return nil // software selected: not an error
+	if api == "" {
+		api = selection.Auto
+	}
+	if depth == 32 {
+		if api == selection.Auto || api == selection.Software {
+			return nil, false, nil // software is the plan for transparent windows
+		}
+
+		return nil, false, fmt.Errorf("%w: transparent windows stay on software", ErrNoGLPresenter)
+	}
+
+	return selection.PlanRenderers(api, selection.X11, RendererCandidates())
 }
 
 // setupGL creates the EGL-on-X11 presenter for the window.
@@ -229,11 +241,13 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	})
 	if err != nil {
 		closeXDisplay(dpy)
+
 		return err
 	}
 	if err := back.AttachWindow(dpy, uint32(xid), ww, hh); err != nil {
 		back.Close()
 		closeXDisplay(dpy)
+
 		return err
 	}
 	w.mu.Lock()
@@ -243,6 +257,7 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	r.AttachSink(back.Sink())
 	r.Invalidate()
 	debugGPU("GL presenter %s", back.Info())
+
 	return nil
 }
 
@@ -258,11 +273,13 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	})
 	if err != nil {
 		closeXDisplay(dpy)
+
 		return err
 	}
 	if !back.SurfaceAttached() {
 		back.Close()
 		closeXDisplay(dpy)
+
 		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
 	}
 	w.mu.Lock()
@@ -272,6 +289,7 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	r.AttachSink(back.Sink())
 	r.Invalidate()
 	debugGPU("Vulkan presenter %s", back.Info())
+
 	return nil
 }
 

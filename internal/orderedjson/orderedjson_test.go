@@ -16,12 +16,15 @@ func TestParseOrderedObject(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, Object, v.Kind)
 	require.Len(t, v.Obj, 3)
+
 	require.Equal(t, []string{"x", "y", "x"}, []string{v.Obj[0].Key, v.Obj[1].Key, v.Obj[2].Key})
 	require.Equal(t, 1.0, v.Get("x").Num)
 	require.Equal(t, 2.0, v.Obj[2].Val.Num)
 	require.Equal(t, []Value{{Kind: Null}, {Kind: Bool, B: true}, {Kind: String, Str: "s"}}, v.Get("y").Arr)
+
 	require.Nil(t, v.Get("missing"))
 	require.Nil(t, v.Get("y").Get("x"))
+
 	var nilValue *Value
 	require.Nil(t, nilValue.Get("x"))
 }
@@ -101,6 +104,7 @@ func TestParseValueLimit(t *testing.T) {
 			b.WriteString(`"k":0`)
 		}
 		b.WriteString("}")
+
 		return []byte(b.String())
 	}
 	_, err = Parse(obj(maxValues - 1))
@@ -133,6 +137,7 @@ func FuzzParse(f *testing.F) {
 		v, err := Parse([]byte(s))
 		if err != nil {
 			require.Nil(t, v)
+
 			return
 		}
 		depth, count := 0, 0

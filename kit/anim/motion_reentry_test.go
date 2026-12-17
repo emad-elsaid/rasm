@@ -34,7 +34,7 @@ func TestAnimTickReentrantUpdateCallback(t *testing.T) {
 		calls++
 		Tick(0.5)
 	}
-	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
 	runWithTimeout(t, func() {
 		Tick(0)
 		Tick(0.5)
@@ -54,7 +54,7 @@ func TestAnimTickReentrantTargetSet(t *testing.T) {
 	resetAnimEngine()
 	o := &reentrantTarget{}
 	v := linearVars(1)
-	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 0, 10)}, &v))
+	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
 	runWithTimeout(t, func() {
 		Tick(0)
 		Tick(0.5)

@@ -41,8 +41,9 @@ func rampOf(n *kit.Node) *rampData {
 
 // rampSorted is ramp_sorted: an insertion sort of the stop indices by
 // position.
-func rampSorted(d *rampData, order *[rampMax]int) {
-	for i := 0; i < d.n; i++ {
+func rampSorted(d *rampData) [rampMax]int {
+	var order [rampMax]int
+	for i := range d.n {
 		order[i] = i
 	}
 
@@ -56,14 +57,15 @@ func rampSorted(d *rampData, order *[rampMax]int) {
 		}
 		order[j+1] = k
 	}
+
+	return order
 }
 
 func rampEval(d *rampData, t float32) [4]float32 {
 	if d.n == 0 {
 		return [4]float32{0, 0, 0, 1}
 	}
-	var order [rampMax]int
-	rampSorted(d, &order)
+	order := rampSorted(d)
 	if t <= d.pos[order[0]] {
 		return d.col[order[0]]
 	}
@@ -83,20 +85,20 @@ func rampEval(d *rampData, t float32) [4]float32 {
 			for k := range 4 {
 				out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
 			}
+
 			return out
 		}
 	}
+
 	return d.col[order[d.n-1]]
 }
 
 // RampEvaluate is BK_ramp_evaluate.
-func RampEvaluate(n *kit.Node, t float32, out *[4]float32) {
-	c := rampEval(rampOf(n), t)
-	if out != nil {
-		*out = c
-	}
+func RampEvaluate(n *kit.Node, t float32) [4]float32 {
+	return rampEval(rampOf(n), t)
 }
 
+// Destroy clears the stops and selection state.
 func (widget *Ramp) Destroy() {
 	widget.data = rampData{}
 }
@@ -136,8 +138,7 @@ func rampRemove(n *kit.Node) {
 	copy(d.pos[a:], d.pos[a+1:d.n])
 	copy(d.col[a:], d.col[a+1:d.n])
 	d.n--
-	var order [rampMax]int
-	rampSorted(d, &order)
+	order := rampSorted(d)
 	d.active = order[0]
 	rampChanged(n)
 }
@@ -150,12 +151,14 @@ func rampPosAt(n *kit.Node, x int) float32 {
 	return kit.ClampF(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
 }
 
+// Press selects the nearest stop or inserts one on Ctrl-click.
 func (widget *Ramp) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	d := rampOf(n)
 	pos := rampPosAt(n, e.X)
 	if kit.EvCtrl(e) || d.n == 0 { // kit.Ctrl+click: add a stop
 		rampAdd(n, pos, true)
+
 		return 1
 	}
 
@@ -168,9 +171,11 @@ func (widget *Ramp) Press(e *kit.InputEvent) int {
 	d.active = best
 	d.drag = best
 	rampChanged(n)
+
 	return 1
 }
 
+// Drag moves the active stop, snapping to tenths with Ctrl.
 func (widget *Ramp) Drag(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	d := rampOf(n)
@@ -183,29 +188,38 @@ func (widget *Ramp) Drag(e *kit.InputEvent) int {
 	}
 	d.pos[d.drag] = pos
 	rampChanged(n)
+
 	return 1
 }
 
+// Release ends stop dragging without changing the selection.
 func (widget *Ramp) Release(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	rampOf(n).drag = -1
+
 	return 1
 }
 
+// Key removes the active stop on Delete or X unless Ctrl is held.
 func (widget *Ramp) Key(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	if (kit.KeysymIs(e.Keysym, "Delete") || kit.KeysymIs(e.Keysym, "x")) && !kit.EvCtrl(e) {
 		rampRemove(n)
+
 		return 1
 	}
+
 	return 0
 }
 
+// Measure returns a six-unit width and rounded 1.6-unit height.
 func (widget *Ramp) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
+
 	return 6 * kit.RendererOf(n).Unit(), kit.IRound(1.6 * float32(kit.RendererOf(n).Unit()))
 }
 
+// Draw paints the interpolated color band and stop handles.
 func (widget *Ramp) Draw(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	d := rampOf(n)
@@ -214,9 +228,8 @@ func (widget *Ramp) Draw(rd *kit.Renderer) {
 	// draw the band in thin vertical slices: exact for every interpolation
 	const slice = 2
 	for x := 0; x < n.W; x += slice {
-		var c0, c1 [4]float32
-		RampEvaluate(n, (float32(x)+0.5)/float32(n.W), &c0)
-		RampEvaluate(n, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W), &c1)
+		c0 := RampEvaluate(n, (float32(x)+0.5)/float32(n.W))
+		c1 := RampEvaluate(n, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W))
 		if d.interp == interpConstant {
 			c1 = c0
 		}
@@ -226,10 +239,9 @@ func (widget *Ramp) Draw(rd *kit.Renderer) {
 	band := &kit.Node{X: n.X, Y: n.Y, W: n.W, H: bh}
 	rd.OutlineRect(band)
 	uu := float32(kit.RendererOf(n).Unit())
-	var order [rampMax]int
-	rampSorted(d, &order)
+	order := rampSorted(d)
 
-	for k := 0; k < d.n; k++ {
+	for k := range d.n {
 		i := order[k]
 		sx := kit.FloorF(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
 		active := i == d.active
@@ -258,6 +270,7 @@ func (widget *Ramp) Draw(rd *kit.Renderer) {
 	}
 }
 
+// SetNum changes interpolation or edits the active stop and stop count.
 func (widget *Ramp) SetNum(key string, v float64) bool {
 	n := widget.BaseWidget()
 	d := rampOf(n)
@@ -266,27 +279,34 @@ func (widget *Ramp) SetNum(key string, v float64) bool {
 	case "interpolation":
 		d.interp = max(0, min(int(v), 3))
 		kit.Invalidate(n)
+
 		return true
 	case "active":
 		d.active = max(0, min(int(v), max(0, d.n-1)))
 		kit.Invalidate(n)
+
 		return true
 	case "active_pos":
 		if d.n != 0 {
 			d.pos[d.active] = kit.ClampF(float32(v), 0, 1)
 			kit.Invalidate(n)
+
 			return true
 		}
 	case "add":
 		rampAdd(n, float32(v), false)
+
 		return true
 	case "remove":
 		rampRemove(n)
+
 		return true
 	}
+
 	return false
 }
 
+// GetNum reports the interpolation mode, active index or stop count.
 func (widget *Ramp) GetNum(key string) (float64, bool) {
 	n := widget.BaseWidget()
 	d := rampOf(n)
@@ -299,6 +319,7 @@ func (widget *Ramp) GetNum(key string) (float64, bool) {
 	case "count":
 		return float64(d.n), true
 	}
+
 	return 0, false
 }
 
@@ -309,6 +330,7 @@ func rampColorSet(n *kit.Node, c [4]float32) bool {
 	}
 	d.col[d.active] = c
 	kit.Invalidate(n)
+
 	return true
 }
 
@@ -318,16 +340,13 @@ func RampCount(n *kit.Node) int {
 }
 
 // RampGet is BK_ramp_get.
-func RampGet(n *kit.Node, i int, pos *float32, rgba *[4]float32) {
+func RampGet(n *kit.Node, i int) (float32, [4]float32, bool) {
 	d := rampOf(n)
-	if i >= 0 && i < d.n {
-		if pos != nil {
-			*pos = d.pos[i]
-		}
-		if rgba != nil {
-			*rgba = d.col[i]
-		}
+	if i < 0 || i >= d.n {
+		return 0, [4]float32{}, false
 	}
+
+	return d.pos[i], d.col[i], true
 }
 
 // RampSet is BK_ramp_set.
@@ -337,7 +356,7 @@ func RampSet(n *kit.Node, pos []float32, rgba [][4]float32, count int) {
 	count = min(count, len(rgba))
 
 	d.n = max(0, min(count, rampMax))
-	for i := 0; i < d.n; i++ {
+	for i := range d.n {
 		d.pos[i] = kit.ClampF(pos[i], 0, 1)
 		d.col[i] = rgba[i]
 	}
@@ -376,12 +395,9 @@ var channelColors = [4][4]float32{
 	{0.9, 0.9, 0.9, 1}, {0.95, 0.35, 0.35, 1}, {0.4, 0.85, 0.4, 1}, {0.45, 0.55, 1, 1},
 }
 
-// curveSorted is curve_sorted: points sorted by x into out.
-func curveSorted(d *curveData, ch int, out [][2]float32) int {
-	n := d.npts[ch]
-	copy(out, d.pts[ch][:n])
-
-	for i := 1; i < n; i++ {
+// curveSort is curve_sorted: sort the scratch points by x.
+func curveSort(out [][2]float32) {
+	for i := 1; i < len(out); i++ {
 		p := out[i]
 
 		j := i - 1
@@ -391,14 +407,14 @@ func curveSorted(d *curveData, ch int, out [][2]float32) int {
 		}
 		out[j+1] = p
 	}
-	return n
 }
 
 // curveEval is curve_eval: Fritsch-Carlson monotone tangents, like
 // Blender's auto-clamped handles.
 func curveEval(d *curveData, ch int, x float32) float32 {
 	var p [curveMaxPts][2]float32
-	n := curveSorted(d, ch, p[:])
+	n := copy(p[:], d.pts[ch][:d.npts[ch]])
+	curveSort(p[:n])
 	if n == 0 {
 		return x
 	}
@@ -442,13 +458,16 @@ func curveEval(d *curveData, ch int, x float32) float32 {
 			t := (x - p[i][0]) / h
 			t2 := t * t
 			t3 := t2 * t
+
 			return (2*t3-3*t2+1)*p[i][1] + (t3-2*t2+t)*h*m[i] +
 				(-2*t3+3*t2)*p[i+1][1] + (t3-t2)*h*m[i+1]
 		}
 	}
+
 	return p[n-1][1]
 }
 
+// Destroy clears all channels and control points.
 func (widget *Curve) Destroy() {
 	widget.data = curveData{}
 }
@@ -462,6 +481,7 @@ func curveChanged(n *kit.Node) {
 	kit.Emit(n, kit.EvChange, nil, float64(curveOf(n).channel), 0)
 }
 
+// Press selects a nearby point or adds one on the curve or with Ctrl.
 func (widget *Curve) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	d := curveOf(n)
@@ -469,7 +489,7 @@ func (widget *Curve) Press(e *kit.InputEvent) int {
 	near := -1
 
 	best := 0.45 * float32(kit.RendererOf(n).Unit())
-	for i := 0; i < d.npts[ch]; i++ {
+	for i := range d.npts[ch] {
 		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		dist := float32(math.Hypot(float64(sx-float32(e.X)), float64(sy-float32(e.Y))))
 		if dist < best {
@@ -497,9 +517,11 @@ func (widget *Curve) Press(e *kit.InputEvent) int {
 	d.selected = near
 	d.drag = near
 	kit.Invalidate(n)
+
 	return 1
 }
 
+// Drag moves a point within the unit square, snapping to eighths with Ctrl.
 func (widget *Curve) Drag(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	d := curveOf(n)
@@ -515,16 +537,19 @@ func (widget *Curve) Drag(e *kit.InputEvent) int {
 	d.pts[d.channel][d.drag][0] = fx
 	d.pts[d.channel][d.drag][1] = fy
 	curveChanged(n)
+
 	return 1
 }
 
+// Release ends point dragging without clearing the selection.
 func (widget *Curve) Release(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	curveOf(n).drag = -1
+
 	return 1
 }
 
-func curveRemoveSelected(n *kit.Node) {
+func removeCurvePoint(n *kit.Node) {
 	d := curveOf(n)
 	ch, s := d.channel, d.selected
 	if s >= 0 && d.npts[ch] > 2 {
@@ -535,20 +560,26 @@ func curveRemoveSelected(n *kit.Node) {
 	}
 }
 
+// Key removes the selected point on Delete or X while retaining at least two points.
 func (widget *Curve) Key(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	if (kit.KeysymIs(e.Keysym, "Delete") || kit.KeysymIs(e.Keysym, "x")) && !kit.EvCtrl(e) {
-		curveRemoveSelected(n)
+		removeCurvePoint(n)
+
 		return 1
 	}
+
 	return 0
 }
 
+// Measure returns a six-unit width and the configured height in pixels.
 func (widget *Curve) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
+
 	return 6 * kit.RendererOf(n).Unit(), int(n.HeightUnits * float32(kit.RendererOf(n).Unit()))
 }
 
+// Draw plots dimmed channels behind the active curve and its handles.
 func (widget *Curve) Draw(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	// draw_but_CURVE: backdrop in inner, grid every 0.25 in
@@ -559,7 +590,7 @@ func (widget *Curve) Draw(rd *kit.Renderer) {
 	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
-	for k := 0; k <= 4; k++ {
+	for k := range 5 {
 		g := kit.RGBA(wc.OutlineSel)
 		if k%4 == 0 {
 			g[3] = 92.0 / 255
@@ -583,8 +614,34 @@ func (widget *Curve) Draw(rd *kit.Renderer) {
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 	rd.R.Polygon(poly[:], kit.RGBA(wc.Item))
 
+	drawCurveChannels(rd, n, d)
+	ch := d.channel
+	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
+	pointSize := max(2*kit.RendererOf(n).Px(), min(6*kit.RendererOf(n).Scale(), 20))
+	pt := kit.RGBA(wc.Text)
+	ptSel := kit.RGBA(wc.TextSel)
+	pt[3] = 1
+	ptSel[3] = 1
+
+	for i := range d.npts[ch] {
+		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
+		col := pt
+		size := pointSize
+		if i == d.selected {
+			col = ptSel
+			size *= 1.4
+		}
+		rd.R.Circle(sx, sy, size*0.5, 0, col)
+	}
+	rd.ClipPop()
+	outlineRectTheme(rd, n, wc.Outline)
+}
+
+func drawCurveChannels(rd *kit.Renderer, n *kit.Node, d *curveData) {
+	wc := &rd.Theme.Curve
+
 	for pass := range 2 {
-		for ch := 0; ch < d.nchannels; ch++ {
+		for ch := range d.nchannels {
 			current := ch == d.channel
 			if (pass == 0) == current {
 				continue // other channels first, dimmed
@@ -610,28 +667,9 @@ func (widget *Curve) Draw(rd *kit.Renderer) {
 			}
 		}
 	}
-	ch := d.channel
-	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
-	pointSize := max(2*kit.RendererOf(n).Px(), min(6*kit.RendererOf(n).Scale(), 20))
-	pt := kit.RGBA(wc.Text)
-	ptSel := kit.RGBA(wc.TextSel)
-	pt[3] = 1
-	ptSel[3] = 1
-
-	for i := 0; i < d.npts[ch]; i++ {
-		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
-		col := pt
-		size := pointSize
-		if i == d.selected {
-			col = ptSel
-			size *= 1.4
-		}
-		rd.R.Circle(sx, sy, size*0.5, 0, col)
-	}
-	rd.ClipPop()
-	outlineRectTheme(rd, n, wc.Outline)
 }
 
+// SetNum changes the channel count or selection, or removes a selected point.
 func (widget *Curve) SetNum(key string, v float64) bool {
 	n := widget.BaseWidget()
 	d := curveOf(n)
@@ -640,19 +678,24 @@ func (widget *Curve) SetNum(key string, v float64) bool {
 	case "channels":
 		d.nchannels = max(1, min(int(v), 4))
 		kit.Invalidate(n)
+
 		return true
 	case "channel":
 		d.channel = max(0, min(int(v), d.nchannels-1))
 		d.selected = -1
 		kit.Invalidate(n)
+
 		return true
 	case "remove_selected":
-		curveRemoveSelected(n)
+		removeCurvePoint(n)
+
 		return true
 	}
+
 	return false
 }
 
+// GetNum returns the current channel or selected point index, with -1 for no point.
 func (widget *Curve) GetNum(key string) (float64, bool) {
 	n := widget.BaseWidget()
 	d := curveOf(n)
@@ -663,6 +706,7 @@ func (widget *Curve) GetNum(key string) (float64, bool) {
 	case "selected":
 		return float64(d.selected), true
 	}
+
 	return 0, false
 }
 
@@ -672,12 +716,14 @@ func CurveCount(n *kit.Node, ch int) int {
 }
 
 // CurveGet is BK_curve_get.
-func CurveGet(n *kit.Node, ch, i int, xy *[2]float32) {
+func CurveGet(n *kit.Node, ch, i int) ([2]float32, bool) {
 	d := curveOf(n)
 	ch = max(0, min(ch, 3))
-	if i >= 0 && i < d.npts[ch] && xy != nil {
-		*xy = d.pts[ch][i]
+	if i < 0 || i >= d.npts[ch] {
+		return [2]float32{}, false
 	}
+
+	return d.pts[ch][i], true
 }
 
 // CurveSet is BK_curve_set.
@@ -697,9 +743,11 @@ func CurveEvaluate(n *kit.Node, ch int, x float32) float32 {
 
 // -- normal ball --------------------------------------------------------
 
+// Measure requests a square with sides of HeightUnits renderer units.
 func (widget *Normal) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	s := int(n.HeightUnits * float32(kit.RendererOf(n).Unit()))
+
 	return s, s
 }
 
@@ -707,7 +755,8 @@ func normalGeom(n *kit.Node) (cx, cy, r float32) {
 	r = float32(min(n.W, n.H))*0.5 - 2
 	cx = float32(n.X) + float32(n.W)*0.5
 	cy = float32(n.Y) + float32(n.H)*0.5
-	return
+
+	return cx, cy, r
 }
 
 func normalAim(n *kit.Node, e *kit.InputEvent) int {
@@ -722,9 +771,11 @@ func normalAim(n *kit.Node, e *kit.InputEvent) int {
 	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
 	kit.Invalidate(n)
 	kit.Emit(n, kit.EvChange, nil, 0, 0)
+
 	return 1
 }
 
+// Draw shades a sphere using the current normal.
 func (w *Normal) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	cx, cy, r := normalGeom(n)
@@ -756,6 +807,7 @@ func histOf(n *kit.Node) *histData {
 	return &n.Widget.(*Histogram).data
 }
 
+// Destroy releases the bin data and clears the channel count.
 func (widget *Histogram) Destroy() {
 	widget.data = histData{}
 }
@@ -772,11 +824,14 @@ func HistogramSet(n *kit.Node, bins []float32, count, channels int) {
 	kit.Invalidate(n)
 }
 
+// Measure returns a six-unit width and the configured height in pixels.
 func (widget *Histogram) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
+
 	return 6 * kit.RendererOf(n).Unit(), int(n.HeightUnits * float32(kit.RendererOf(n).Unit()))
 }
 
+// Draw plots the channel bins over a quarter-interval grid.
 func (widget *Histogram) Draw(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	h := histOf(n)
@@ -795,7 +850,7 @@ func (widget *Histogram) Draw(rd *kit.Renderer) {
 	}
 	if h.n >= 2 {
 		pts := make([][2]float32, h.n+2)
-		for ch := 0; ch < h.channels; ch++ {
+		for ch := range h.channels {
 			var col [4]float32
 			if h.channels == 3 {
 				col = channelColors[ch+1]
@@ -804,7 +859,7 @@ func (widget *Histogram) Draw(rd *kit.Renderer) {
 			}
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
-			for i := 0; i < h.n; i++ {
+			for i := range h.n {
 				v := kit.ClampF(h.bins[i*h.channels+ch], 0, 1)
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
@@ -836,45 +891,62 @@ func outlineRectTheme(rd *kit.Renderer, n *kit.Node, c [4]uint8) {
 
 // -- widget types -------------------------------------------------------
 
+// Ramp edits an interpolated gradient with draggable color stops.
 type Ramp struct {
 	kit.Base
 	data rampData
 }
 
+// Curve edits control points in up to four normalized channels.
 type Curve struct {
 	kit.Base
 	data curveData
 }
 
+// Normal maps a point on a disk to a unit vector with nonnegative Z.
 type Normal struct{ kit.Base }
 
+// Press sets the vector from the pointer, clamping to the rim.
 func (w *Normal) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return normalAim(n, e)
 }
 
+// Drag updates the vector and emits a change at each position.
 func (w *Normal) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
+
 	return normalAim(n, e)
 }
 
+// Histogram displays one to three channels of sampled bins.
 type Histogram struct {
 	kit.Base
 	data histData
 }
 
+// WidgetInfo reserves overhang for the draggable stop handles.
 func (*Ramp) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags, Overhang: 0.28}
 }
 
+// WidgetInfo marks the curve as an interactive group with drag support.
 func (*Curve) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "curve", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags}
 }
 
+// WidgetInfo requests a crosshair and unclamped dragging for the normal disk.
 func (*Normal) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "normal", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped, Cursor: kit.CursorCrosshair}
+	return kit.Metadata{
+		Name:     "normal",
+		A11yRole: kit.RoleGroup,
+		Flags:    kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped,
+		Cursor:   kit.CursorCrosshair,
+	}
 }
 
+// WidgetInfo exposes the plot as a noninteractive image.
 func (*Histogram) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "histogram", A11yRole: kit.RoleImage}
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-split puts two panels in a split layout.
 package main
 
 import (

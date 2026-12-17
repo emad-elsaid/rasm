@@ -21,6 +21,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 
@@ -33,6 +34,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node named %q", name)
+
 	return kit.A11yNode{}
 }
 
@@ -42,6 +44,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -54,6 +57,7 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node with role %d", role)
+
 	return kit.A11yNode{}
 }
 
@@ -120,7 +124,11 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
 	require.Equal(t, 0.0, list.Value)
 
-	// the tree's rows are tree items
+	checkTreeItems(t, ctx, root)
+}
+
+func checkTreeItems(t *testing.T, ctx *kit.Context, root *kit.Node) {
+	t.Helper()
 	tree := NewTree().BaseWidget()
 	tree.X, tree.Y, tree.W = 20, 140, 150
 	tree.H = 4*rvPad() + 4*rvRowH(tree)
@@ -132,7 +140,7 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	TreeSetRoots(tree, []*TreeItem{r})
 	root.Add(tree)
 
-	nodes, _ = a11y.Tree(ctx, "")
+	nodes, _ := a11y.Tree(ctx, "")
 	require.Equal(t, uint16(kit.RoleTree), a11yByRole(t, nodes, uint16(kit.RoleTree)).Role)
 	camItem := a11yByName(t, nodes, "Camera")
 	require.Equal(t, uint16(kit.RoleTreeItem), camItem.Role)

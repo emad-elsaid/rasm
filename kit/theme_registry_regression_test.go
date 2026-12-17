@@ -10,13 +10,20 @@ import (
 func TestThemeRegistryFailedLoadCounters(t *testing.T) {
 	saveThemeState(t)
 
-	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"RegistryFailure","colors":{"text":"#010203","custom.old":1}}]}`)))
+	require.NoError(
+		t,
+		ThemeLoadJSON([]byte(`{"themes":[{"name":"RegistryFailure","colors":{"text":"#010203","custom.old":1}}]}`)),
+	)
 	require.NoError(t, SetTheme("RegistryFailure"))
 	count, active, generation := ThemeCount(), ActiveTheme(), ThemeGen()
 	require.Equal(t, 1, ThemeAdded())
 	require.Equal(t, 1, ThemeIgnored())
 
-	err := ThemeLoadJSON([]byte(`{"themes":[{"name":"registryfailure","colors":{"text":"#040506","custom.new":2}},{"name":"Invalid","mode":"purple"}]}`))
+	err := ThemeLoadJSON(
+		[]byte(
+			`{"themes":[{"name":"registryfailure","colors":{"text":"#040506","custom.new":2}},{"name":"Invalid","mode":"purple"}]}`,
+		),
+	)
 	require.Error(t, err)
 	require.Zero(t, ThemeAdded())
 	require.Equal(t, 1, ThemeIgnored())
@@ -39,7 +46,12 @@ func TestThemeRegistryFailedLoadCounters(t *testing.T) {
 func TestThemeRegistryReplacementResetsTextOverrides(t *testing.T) {
 	saveThemeState(t)
 
-	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"TextReplacement","font.family":"Example","font.size":19,"shadow":false}]}`)))
+	require.NoError(
+		t,
+		ThemeLoadJSON(
+			[]byte(`{"themes":[{"name":"TextReplacement","font.family":"Example","font.size":19,"shadow":false}]}`),
+		),
+	)
 	require.NoError(t, SetTheme("TextReplacement"))
 	require.Equal(t, "Example", FontFamily())
 	require.Equal(t, float32(19), FontSizePoints())

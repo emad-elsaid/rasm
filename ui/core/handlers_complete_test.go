@@ -44,14 +44,16 @@ var handlerEvents = map[string]func(n *kit.Node) kit.Event{
 func recorder(fn reflect.Type, calls *int) reflect.Value {
 	return reflect.MakeFunc(fn, func([]reflect.Value) []reflect.Value {
 		*calls++
+
 		return nil
 	})
 }
 
-func handlersWith(t *testing.T, field string, calls *int) Handlers {
+func handlersWith(field string, calls *int) Handlers {
 	var h Handlers
 	f := reflect.ValueOf(&h).Elem().FieldByName(field)
 	f.Set(recorder(f.Type(), calls))
+
 	return h
 }
 
@@ -68,25 +70,25 @@ func TestHandlersFieldsAreCovered(t *testing.T) {
 
 func TestHandlersEveryFieldIsWired(t *testing.T) {
 	ht := reflect.TypeFor[Handlers]()
-	for i := 0; i < ht.NumField(); i++ {
+	for i := range ht.NumField() {
 		field := ht.Field(i).Name
 		other := ht.Field((i + 1) % ht.NumField()).Name
 		t.Run(field, func(t *testing.T) {
 			var calls, otherCalls int
 			n := kit.NewLabel().BaseWidget()
-			On(n, handlersWith(t, field, &calls))
+			On(n, handlersWith(field, &calls))
 			require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
 
 			n.On(handlerEvents[field](n))
 			require.Equal(t, 1, calls, "dispatch")
 
-			On(n, handlersWith(t, other, &otherCalls)) // merge keeps both
+			On(n, handlersWith(other, &otherCalls)) // merge keeps both
 			cb := reflect.ValueOf(Callbacks(n))
 			require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
 			require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
 
 			var replaced int
-			On(n, handlersWith(t, field, &replaced)) // same kind replaces
+			On(n, handlersWith(field, &replaced)) // same kind replaces
 			n.On(handlerEvents[field](n))
 			require.Equal(t, 1, calls)
 			require.Equal(t, 1, replaced)

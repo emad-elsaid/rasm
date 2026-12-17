@@ -32,18 +32,20 @@ func fbOSPathIsAbsolute(p string) bool {
 // fbOSPathIsRoot is fb_os_path_is_root.
 func fbOSPathIsRoot(p string) bool {
 	v := fbOSRootLen(p)
+
 	return len(p) == v+1 && fbOSIsSep(p[v])
 }
 
 // fbOSGetcwd is fb_os_getcwd.
 func fbOSGetcwd() (string, bool) {
 	dir, err := os.Getwd()
+
 	return dir, err == nil
 }
 
 // fbOSMkdir is fb_os_mkdir: mkdir(p, 0777), one level.
 func fbOSMkdir(p string) bool {
-	return os.Mkdir(p, 0777) == nil
+	return os.Mkdir(p, 0o777) == nil
 }
 
 // fbOSBookmarksPath is fb_os_bookmarks_path.
@@ -54,6 +56,7 @@ func fbOSBookmarksPath() string {
 	if home := os.Getenv("HOME"); home != "" {
 		return home + "/.config/bui/bookmarks.txt"
 	}
+
 	return ""
 }
 
@@ -62,6 +65,7 @@ func fbPathSlashEnsure(p string) string {
 	if p == "" || !fbOSIsSep(p[len(p)-1]) {
 		return p + string(fbOSSep())
 	}
+
 	return p
 }
 
@@ -70,6 +74,7 @@ func fbPathStripSlash(p string) string {
 	for len(p) > 1 && fbOSIsSep(p[len(p)-1]) && !fbOSPathIsRoot(p) {
 		p = p[:len(p)-1]
 	}
+
 	return p
 }
 
@@ -90,6 +95,7 @@ func fbPathParent(p string) (string, bool) {
 	if i == 0 {
 		return p, false
 	}
+
 	return p[:i], true
 }
 
@@ -98,18 +104,21 @@ func fbPathJoin(dir, file string) string {
 	if len(dir) > 0 && !fbOSIsSep(dir[len(dir)-1]) {
 		return dir + string(fbOSSep()) + file
 	}
+
 	return dir + file
 }
 
 // fbPathIsDir is fb_path_is_dir.
 func fbPathIsDir(p string) bool {
 	st, err := os.Stat(p)
+
 	return err == nil && st.IsDir()
 }
 
 // fbPathExists is fb_path_exists.
 func fbPathExists(p string) bool {
 	_, err := os.Stat(p)
+
 	return err == nil
 }
 
@@ -125,6 +134,7 @@ func fbPathBasename(p string) string {
 	for s > 0 && !fbOSIsSep(p[s-1]) {
 		s--
 	}
+
 	return p[s:n]
 }
 
@@ -140,6 +150,7 @@ func fbPathAbsolute(p string) string {
 			p = fbPathJoin(cwd, p)
 		}
 	}
+
 	return p
 }
 
@@ -177,6 +188,7 @@ func fbPathCollapse(p string) string {
 	if len(out) == root {
 		out += string(fbOSSep())
 	}
+
 	return out
 }
 
@@ -191,5 +203,6 @@ func fbPathResolve(dir, typed string) string {
 	if !fbOSPathIsAbsolute(typed) && (len(typed) == 0 || typed[0] != '~') {
 		out = fbPathJoin(dir, typed)
 	}
+
 	return fbPathNormalize(out)
 }

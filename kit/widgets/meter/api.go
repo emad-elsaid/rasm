@@ -18,5 +18,6 @@ func NewMeter() *Meter {
 	kit.InitBase(w)
 	w.Vmin, w.Vmax = 0, 1
 	w.Flags |= kit.NFHasMin | kit.NFHasMax
+
 	return w
 }

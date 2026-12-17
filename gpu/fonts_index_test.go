@@ -34,6 +34,7 @@ func writeFont(t *testing.T, dir, name string, data []byte) string {
 	t.Helper()
 	path := filepath.Join(dir, name)
 	require.NoError(t, os.WriteFile(path, data, 0o644))
+
 	return path
 }
 
@@ -49,6 +50,7 @@ func fontTableOffset(t *testing.T, data []byte, tag string) int {
 		}
 	}
 	t.Fatalf("no %s table", tag)
+
 	return 0
 }
 
@@ -64,9 +66,10 @@ func patchItalic(t *testing.T, data []byte) {
 }
 
 // renamedFont is the embedded face with its family names (IDs 1 and 16)
-// rewritten in place; `to` must be no longer than `from`.
-func renamedFont(t *testing.T, from, to string) []byte {
+// rewritten in place; `to` must be no longer than Inter.
+func renamedFont(t *testing.T, to string) []byte {
 	t.Helper()
+	const from = "Inter"
 	data := append([]byte(nil), mustFontBytes(t)...)
 	off := fontTableOffset(t, data, "name")
 	name := data[off:]
@@ -104,7 +107,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 				continue
 			}
 
-			for i := 0; i < len(to); i++ {
+			for i := range len(to) {
 				s[2*i] = 0
 				s[2*i+1] = to[i]
 			}
@@ -112,6 +115,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 		}
 	}
 	require.Greater(t, patched, 0, "family %q patched", from)
+
 	return data
 }
 
@@ -148,9 +152,16 @@ func TestFontFileName(t *testing.T) {
 		name string
 		want bool
 	}{
-		{"a.ttf", true}, {"a.TTF", true}, {"a.otf", true}, {"a.Ttc", true},
-		{"Noto Sans.ttf", true}, {"a.woff", false}, {"a.woff2", false},
-		{"ttf", false}, {"a.ttf.bak", false}, {"a. ", false},
+		{"a.ttf", true},
+		{"a.TTF", true},
+		{"a.otf", true},
+		{"a.Ttc", true},
+		{"Noto Sans.ttf", true},
+		{"a.woff", false},
+		{"a.woff2", false},
+		{"ttf", false},
+		{"a.ttf.bak", false},
+		{"a. ", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, fontFileName(tt.name))
@@ -169,13 +180,13 @@ func TestSameName(t *testing.T) {
 
 func TestNameUTF8(t *testing.T) {
 	// UTF-16BE "Hi"
-	require.Equal(t, "Hi", nameUTF8([]byte{0, 'H', 0, 'i'}, true, 64))
+	require.Equal(t, "Hi", nameUTF8([]byte{0, 'H', 0, 'i'}, true))
 	// Mac single-byte, non-ASCII dropped
-	require.Equal(t, "Hi", nameUTF8([]byte{'H', 0x80, 'i'}, false, 64))
+	require.Equal(t, "Hi", nameUTF8([]byte{'H', 0x80, 'i'}, false))
 	// a lone surrogate is dropped (name_utf8 skips each surrogate unit)
-	require.Equal(t, "A", nameUTF8([]byte{0xD8, 0x3D, 0, 'A'}, true, 64))
+	require.Equal(t, "A", nameUTF8([]byte{0xD8, 0x3D, 0, 'A'}, true))
 	// capped well below 64 bytes
-	require.LessOrEqual(t, len(nameUTF8(make([]byte, 200), false, 64)), 64)
+	require.LessOrEqual(t, len(nameUTF8(make([]byte, 200), false)), 64)
 }
 
 func TestFontIndexScan(t *testing.T) {
@@ -218,6 +229,7 @@ func TestFontNamedStyle(t *testing.T) {
 	patchWeight(t, bold, 700)
 	italic := append([]byte(nil), regular...)
 	patchItalic(t, italic)
+
 	writeFont(t, dir, "inter.ttf", regular)
 	writeFont(t, dir, "inter-bold.ttf", bold)
 	writeFont(t, dir, "inter-italic.ttf", italic)
@@ -247,7 +259,7 @@ func TestFontNamedStyle(t *testing.T) {
 
 func TestResolveFontsSystemFamily(t *testing.T) {
 	dir := t.TempDir()
-	writeFont(t, dir, "synth.ttf", renamedFont(t, "Inter", "Synth"))
+	writeFont(t, dir, "synth.ttf", renamedFont(t, "Synth"))
 	useFontDirs(t, dir)
 
 	list := resolveFonts("Synth", 0)
@@ -270,7 +282,7 @@ func TestResolveFontsSystemFamily(t *testing.T) {
 
 func TestAddFontWinsOverSystemIndex(t *testing.T) {
 	dir := t.TempDir()
-	writeFont(t, dir, "srgnf.ttf", renamedFont(t, "Inter", "SrgnF"))
+	writeFont(t, dir, "srgnf.ttf", renamedFont(t, "SrgnF"))
 	useFontDirs(t, dir)
 	require.True(t, fontNamedPathIs(t, "SrgnF", filepath.Join(dir, "srgnf.ttf")))
 
@@ -284,6 +296,7 @@ func TestAddFontWinsOverSystemIndex(t *testing.T) {
 func fontNamedPathIs(t *testing.T, family, want string) bool {
 	t.Helper()
 	path, _, _, ok := fontNamed(family, 0)
+
 	return ok && path == want
 }
 
@@ -293,7 +306,7 @@ func TestRescanFonts(t *testing.T) {
 	_, _, _, ok := fontNamed("Latte", 0)
 	require.False(t, ok)
 
-	writeFont(t, dir, "latte.ttf", renamedFont(t, "Inter", "Latte"))
+	writeFont(t, dir, "latte.ttf", renamedFont(t, "Latte"))
 	RescanFonts()
 	path, _, _, ok := fontNamed("Latte", 0)
 	require.True(t, ok, "RescanFonts reads the folders again")
@@ -302,7 +315,7 @@ func TestRescanFonts(t *testing.T) {
 
 func TestFaceCacheCachesPerFileAndSize(t *testing.T) {
 	dir := t.TempDir()
-	path := writeFont(t, dir, "cache.ttf", renamedFont(t, "Inter", "Cache"))
+	path := writeFont(t, dir, "cache.ttf", renamedFont(t, "Cache"))
 	useFontDirs(t, dir)
 	src := &fontSource{path: path}
 
@@ -323,13 +336,15 @@ func TestOpenSlotSkipsUnloadableSource(t *testing.T) {
 
 	// and a list nothing loads draws the default face (list_faces)
 	dir := t.TempDir()
-	path := writeFont(t, dir, "goney.ttf", renamedFont(t, "Inter", "Goney"))
+	path := writeFont(t, dir, "goney.ttf", renamedFont(t, "Goney"))
 	useFontDirs(t, dir)
 	require.True(t, fontNamedPathIs(t, "Goney", path))
+
 	require.NoError(t, os.Remove(path))
 	s := openSlot("Goney", 0, 16)
 	require.NotNil(t, s)
 	require.Empty(t, s.primary.path, "the embedded Inter draws it")
+
 	w, ok := MeasureText("Goney", 0, 16, "Hi")
 	require.True(t, ok)
 	require.Greater(t, w, float32(0))
@@ -343,6 +358,7 @@ func TestBUIFontOverridesDefaultFace(t *testing.T) {
 	useFontDirs(t, dir)
 	t.Setenv("BUI_FONT", path)
 	flushFontCaches()
+
 	list := resolveFonts("", 0)
 	require.Len(t, list, 1, "BUI_FONT is the default face")
 	require.Equal(t, path, list[0].path)
@@ -377,6 +393,7 @@ func TestExplicitFontPathFamily(t *testing.T) {
 	useFontDirs(t, dir)
 	t.Setenv("BUI_FONT", "")
 	flushFontCaches()
+
 	list := resolveFonts(path, 0)
 	require.NotEmpty(t, list)
 	require.Equal(t, path, list[0].path, "face_lookup step 2")

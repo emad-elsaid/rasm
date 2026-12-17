@@ -27,6 +27,7 @@ func findWidget(n *kit.Node, is func(*kit.Node) bool) *kit.Node {
 	if n != nil && is(n) {
 		return n
 	}
+
 	return core.FindWidget(n, is)
 }
 
@@ -38,17 +39,18 @@ type inkCheck struct {
 	need int
 }
 
-func brightCount(r *gpu.Raster, rect kit.Rect, min int) int {
+func brightCount(r *gpu.Raster, rect kit.Rect, threshold int) int {
 	count := 0
 
 	for y := rect.Ymin; y < rect.Ymax; y++ {
 		for x := rect.Xmin; x < rect.Xmax; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
-			if pr >= min && pg >= min && pb >= min {
+			if pr >= threshold && pg >= threshold && pb >= threshold {
 				count++
 			}
 		}
 	}
+
 	return count
 }
 
@@ -61,8 +63,10 @@ func makeSample() (dir string, cleanup func(), err error) {
 	}
 	if err := writeSample(root); err != nil {
 		_ = os.RemoveAll(root)
+
 		return "", func() {}, err
 	}
+
 	return root, func() { _ = os.RemoveAll(root) }, nil
 }
 
@@ -98,6 +102,7 @@ func writeSample(root string) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -116,12 +121,14 @@ func main() {
 func run(timeout time.Duration, dump, dirFlag string) int {
 	if err := demoutil.CheckTimeout(timeout); err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo:", err)
+
 		return 1
 	}
 
 	kit.SetAnimations(false)
 	if err := kit.SetTheme("dark"); err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo:", err)
+
 		return 1
 	}
 
@@ -133,14 +140,22 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		dir, cleanup, err = makeSample()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "filedemo:", err)
+
 			return 1
 		}
 		defer cleanup()
 	}
 
+	return showBrowser(timeout, dump, dir, sample)
+}
+
+const W, H = 1000, 620
+
+func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	fb := filebrowser.NewFilebrowser().BaseWidget()
 	if fb == nil {
 		fmt.Fprintln(os.Stderr, "filedemo: filebrowser class not registered")
+
 		return 1
 	}
 	filebrowser.FBSetMode(fb, int(kit.FBModeOpen))
@@ -150,10 +165,10 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 
 	ctx := kit.NewContext(fb)
 	ctx.ContextMenuOpener = menus.OpenMenu
-	const W, H = 1000, 620
 	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
+
 		return 1
 	}
 	defer win.Free()
@@ -163,57 +178,96 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	list := findWidget(fb, func(n *kit.Node) bool { return kit.Is[*filebrowser.Filelist](n) })
 	if list == nil {
 		fmt.Fprintln(os.Stderr, "filedemo: filelist part not found")
+
 		return 1
 	}
-	// The sample sorts as "..", Projects, then the files alphabetically;
-	// rows 2 and 4 are alpha.txt and gamma.py. A custom -dir has unknown
-	// contents, so its rows are left to the user.
 	if sample {
-		for _, row := range []int{2, 4} {
-			r := filebrowser.FileListRowRect(list, row)
-			mods := 0
-			if row == 4 {
-				mods = kit.Ctrl
-			}
-			x, y := list.X+100, r.Ymin+r.H()/2
-			ctx.Press(x, y, mods)
-			ctx.Release(x, y, mods)
-		}
+		selectSample(ctx, list)
 		win.RenderNow()
 	}
-
 	r := win.Raster()
+	status := checkBrowser(win, fb, list, dir, sample)
+	if status == 1 {
+		return 1
+	}
+	if dump != "" {
+		if err := demoutil.DumpRaster(r, dump); err != nil {
+			fmt.Fprintln(os.Stderr, "filedemo:", err)
+
+			return 1
+		}
+		fmt.Println("wrote", dump)
+	}
+	if status == 2 {
+		fmt.Println("pixel checks failed")
+
+		return 2
+	}
+	demoutil.RunWindow(win, timeout)
+
+	return 0
+}
+
+func selectSample(ctx *kit.Context, list *kit.Node) {
+	for _, row := range []int{2, 4} {
+		r := filebrowser.FileListRowRect(list, row)
+		mods := 0
+		if row == 4 {
+			mods = kit.Ctrl
+		}
+		x, y := list.X+100, r.Ymin+r.H()/2
+		ctx.Press(x, y, mods)
+		ctx.Release(x, y, mods)
+	}
+}
+
+func checkBrowser(win kit.HostWindow, fb, list *kit.Node, dir string, sample bool) int {
+	r := win.Raster()
+	u := kit.Unit()
+	borderY := int(0.05 * float32(u))
+	tileH := int(math.Ceil(float64(kit.NewRenderer().FontSize()*1.25))*1.4 + 0.5)
+	headerH := int(float32(tileH)*1.2) + 2*borderY
+	itemH := tileH + 2*borderY
+
+	selected := int(filebrowser.FBSelectedIndex(fb))
+	count := int(filebrowser.FBCount(fb))
+
+	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
+	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",
+		fb.X, fb.Y, fb.W, fb.H, list.X, list.Y, list.W, list.H)
+	fmt.Printf("listing: count=%d selected=%d item_h=%d header_h=%d\n", count, selected, itemH, headerH)
+
+	ok := checkColors(r, list, sample)
+	inkOK, err := checkInk(r, fb, list, tileH, sample)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+	if sample {
+		selectedPass := selected == 2
+		ok = ok && selectedPass
+		fmt.Printf("check %-18s got=%d want=2 pass=%v\n", "selected index", selected, selectedPass)
+	}
+	if !ok || !inkOK {
+		return 2
+	}
+
+	return 0
+}
+
+func checkColors(r *gpu.Raster, list *kit.Node, sample bool) bool {
 	theme := kit.ActiveTheme()
 	u := kit.Unit()
 	margin := int(0.4 * float32(u))
 	bh := int(1.3*float32(u) + 0.5)
 	barH := bh + 2*margin
-	borderX := int(0.4 * float32(u))
-	borderY := int(0.05 * float32(u))
-	tileH := int(math.Ceil(float64(kit.NewRenderer().FontSize()*1.25))*1.4 + 0.5)
-	headerH := int(float32(tileH)*1.2) + 2*borderY
-	itemH := tileH + 2*borderY
-	tileW := list.W - 2*borderX
-	colPad := int(0.5 * float32(u))
-	dateW := int(kit.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
-	sizeW := int(kit.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
-	nameW := tileW - dateW - sizeW
-	dateX := list.X + nameW
-	sizeX := list.X + nameW + dateW
 
 	sel := filebrowser.FileListRowRect(list, 2)
 	plain := filebrowser.FileListRowRect(list, 3)
 	selX, bgY := sel.Xmax-20, sel.Ymin+3
 	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
-
-	selected := int(filebrowser.FBSelectedIndex(fb))
-	count := int(filebrowser.FBCount(fb))
-	ok := true
-	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
-	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",
-		fb.X, fb.Y, fb.W, fb.H, list.X, list.Y, list.W, list.H)
-	fmt.Printf("listing: count=%d selected=%d item_h=%d header_h=%d\n", count, selected, itemH, headerH)
 
 	type check struct {
 		name string
@@ -235,6 +289,8 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		fmt.Println("custom folder: skipping the fixed sample row and ink checks")
 	}
 
+	ok := true
+
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
@@ -244,7 +300,11 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 			c.want[0], c.want[1], c.want[2], pass)
 	}
 
-	// text ink: path field, size column, date column and the side panels
+	return ok
+}
+
+func checkInk(r *gpu.Raster, fb, list *kit.Node, tileH int, sample bool) (bool, error) {
+	u := kit.Unit()
 	pathNode := (*kit.Node)(nil)
 
 	for _, k := range fb.Kids {
@@ -253,20 +313,31 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		}
 	}
 	if pathNode == nil {
-		fmt.Fprintln(os.Stderr, "filedemo: path field not found")
-		return 1
+		return false, fmt.Errorf("filedemo: path field not found")
 	}
 	inkChecks := []inkCheck{
 		{"path ink", kit.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), 150, 20},
 		{"side ink", kit.R(fb.X, fb.Y, int(10*float32(u)), fb.H), 150, 40},
 	}
 	if sample {
+		borderX := int(0.4 * float32(u))
+		tileW := list.W - 2*borderX
+		colPad := int(0.5 * float32(u))
+		dateW := int(kit.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
+		sizeW := int(kit.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
+
+		nameW := tileW - dateW - sizeW
+		dateX := list.X + nameW
+		sizeX := list.X + nameW + dateW
+		sel := filebrowser.FileListRowRect(list, 2)
 		inkChecks = append(inkChecks,
 			inkCheck{"date ink", kit.R(dateX+colPad, sel.Ymin, dateW-2*colPad, tileH), 150, 20},
 			inkCheck{"size ink", kit.R(sizeX+colPad, sel.Ymin, sizeW-2*colPad, tileH), 150, 8},
 			inkCheck{"selected name ink", kit.R(list.X+30, sel.Ymin, nameW-40, tileH), 200, 20},
 		)
 	}
+
+	ok := true
 
 	for _, c := range inkChecks {
 		got := brightCount(r, c.rect, c.min)
@@ -275,23 +346,5 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		fmt.Printf("check %-18s count=%d need>=%d pass=%v\n", c.name, got, c.need, pass)
 	}
 
-	if sample {
-		selectedPass := selected == 2
-		ok = ok && selectedPass
-		fmt.Printf("check %-18s got=%d want=2 pass=%v\n", "selected index", selected, selectedPass)
-	}
-
-	if dump != "" {
-		if err := demoutil.DumpRaster(r, dump); err != nil {
-			fmt.Fprintln(os.Stderr, "filedemo:", err)
-			return 1
-		}
-		fmt.Println("wrote", dump)
-	}
-	if !ok {
-		fmt.Println("pixel checks failed")
-		return 2
-	}
-	demoutil.RunWindow(win, timeout)
-	return 0
+	return ok, nil
 }

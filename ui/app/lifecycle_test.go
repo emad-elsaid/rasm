@@ -21,6 +21,7 @@ func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 			require.Equal(t, "first", title)
 			require.NotNil(t, ctx)
 			require.Equal(t, [2]int{100, 200}, [2]int{w, h})
+
 			return nil, errFirst
 		},
 	})
@@ -30,6 +31,7 @@ func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 			require.Equal(t, "second", title)
 			require.NotNil(t, ctx)
 			require.Equal(t, [2]int{300, 400}, [2]int{w, h})
+
 			return nil, errSecond
 		},
 	})
@@ -45,6 +47,7 @@ func TestEmptyTitleReachesWindowFactory(t *testing.T) {
 	a := app.NewWith("", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(title string, _ *kit.Context, _, _ int) (kit.HostWindow, error) {
 			got = title
+
 			return nil, errors.New("stop")
 		},
 	})
@@ -59,6 +62,7 @@ func TestDefaultPickerUsesAppWindowFactory(t *testing.T) {
 	a := app.NewWith("test", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			calls++
+
 			return nil, errHost
 		},
 	})
@@ -108,6 +112,7 @@ func TestAppCustomWindowLifecycle(t *testing.T) {
 	a := app.NewWith("test", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			calls++
+
 			return window, nil
 		},
 	})
@@ -144,11 +149,18 @@ func TestAppWindowThroughHostWindow(t *testing.T) {
 
 func TestAppPickerAndA11y(t *testing.T) {
 	picked := ""
-	picker := kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-		picked = "picked"
-		return nil, 0, nil
-	})
-	a := app.NewWith("Host", [2]int{320, 240}, app.AppOpts{Picker: picker, A11y: kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})})
+	picker := kit.FilePickerFunc(
+		func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+			picked = "picked"
+
+			return nil, 0, nil
+		},
+	)
+	a := app.NewWith(
+		"Host",
+		[2]int{320, 240},
+		app.AppOpts{Picker: picker, A11y: kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})},
+	)
 	defer a.Close()
 	require.NotNil(t, a.Ctx.Picker)
 	require.NotNil(t, a.Ctx.A11y)

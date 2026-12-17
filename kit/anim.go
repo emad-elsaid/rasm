@@ -8,11 +8,11 @@
 package kit
 
 import (
+	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
-	"math"
-	"sync/atomic"
 
 	"github.com/emad-elsaid/bui-go/core"
 )
@@ -43,6 +43,7 @@ func (ctx *Context) animationNow() float64 {
 	if ctx.clock != nil {
 		return ctx.clock()
 	}
+
 	return NowSeconds()
 }
 
@@ -69,6 +70,7 @@ func animTarget(n *Node) float32 {
 	if n.Flags&NFCollapsed != 0 {
 		return 0
 	}
+
 	return 1
 }
 
@@ -76,6 +78,7 @@ func animTarget(n *Node) float32 {
 func (ctx *Context) AnimBegin(n *Node) {
 	if ctx == nil || !animationsOn.Load() {
 		n.Anim = animTarget(n)
+
 		return
 	}
 
@@ -85,6 +88,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 			// already running: reverse from where it is
 			ctx.AnimStart[i] = now
 			ctx.AnimFrom[i] = n.Anim
+
 			return
 		}
 	}
@@ -142,6 +146,7 @@ func pickTime(t float64) float64 {
 	if t > 0 {
 		return t
 	}
+
 	return animationTime
 }
 
@@ -168,5 +173,6 @@ func EvalNumber(expr string) (float64, bool) {
 	if status != core.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
 		return 0, false
 	}
+
 	return v, true
 }

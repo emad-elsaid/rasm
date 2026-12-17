@@ -67,29 +67,9 @@ func (v *Video) decode(seek bool) (err error) {
 		}
 	}()
 	if !v.loaded {
-		data, err := imageReadFile(v.fsys, v.source)
-		if err != nil {
+		if err := v.openMovie(); err != nil {
 			return err
 		}
-		d, err := mp4.NewDemuxer(bytes.NewReader(data))
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrVideoUnsupported, err)
-		}
-		info := d.VideoInfo()
-		if d.CodecType() != "h264" || d.Duration() <= 0 || info.Width <= 0 || info.Height <= 0 ||
-			int64(info.Width)*int64(info.Height) > 4096*4096 {
-			return ErrVideoUnsupported
-		}
-		v.demux, v.codec = d, h264.NewCodec()
-		v.duration = d.Duration().Seconds()
-		v.next, err = v.read()
-		if err != nil {
-			return err
-		}
-		if v.next == nil {
-			return io.ErrUnexpectedEOF
-		}
-		v.origin = v.next.Timestamp
 	}
 	if seek && (v.loaded || v.seekT > 0) {
 		v.seekT = min(v.seekT, v.duration)
@@ -131,6 +111,38 @@ func (v *Video) decode(seek bool) (err error) {
 		return ErrVideoUnsupported
 	}
 	v.frame = frame
+
+	return nil
+}
+
+func (v *Video) openMovie() error {
+	data, err := imageReadFile(v.fsys, v.source)
+	if err != nil {
+		return err
+	}
+	d, err := mp4.NewDemuxer(bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrVideoUnsupported, err)
+	}
+	info := d.VideoInfo()
+	if d.CodecType() != "h264" || d.Duration() <= 0 {
+		return ErrVideoUnsupported
+	}
+	if info.Width <= 0 || info.Height <= 0 || int64(info.Width)*int64(info.Height) > 4096*4096 {
+		return ErrVideoUnsupported
+	}
+
+	v.demux, v.codec = d, h264.NewCodec()
+	v.duration = d.Duration().Seconds()
+	v.next, err = v.read()
+	if err != nil {
+		return err
+	}
+	if v.next == nil {
+		return io.ErrUnexpectedEOF
+	}
+	v.origin = v.next.Timestamp
+
 	return nil
 }
 
@@ -139,6 +151,7 @@ func (v *Video) step(seek bool) {
 		if !v.loop {
 			v.finished = true
 			v.updateState()
+
 			return
 		}
 		seek, v.seekT = true, 0
@@ -149,11 +162,13 @@ func (v *Video) step(seek bool) {
 		if v.frame != nil {
 			v.finished, v.seeking = true, false
 			v.updateState()
+
 			return
 		}
 		v.err, v.failed = err, true
 		v.movie = movie{}
 		v.setState(VideoError)
+
 		return
 	}
 	v.loaded, v.seeking, v.seekT = true, false, 0
@@ -179,6 +194,7 @@ func (v *Video) draw() *imbuf.ImBuf {
 	if v.state == VideoPlaying && v.due == 0 {
 		v.due = NowSeconds() + v.delay/v.rate
 	}
+
 	return v.frame
 }
 
@@ -186,6 +202,7 @@ func (v *Video) deadline() float64 {
 	if !v.drawn || v.state != VideoPlaying {
 		return 0
 	}
+
 	return v.due
 }
 

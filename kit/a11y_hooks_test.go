@@ -39,9 +39,13 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 
 		for range 1000 {
 			snapshot := a11yHooks.Load()
-			if snapshot != nil && (snapshot.NodeFree == nil || snapshot.CtxFree == nil || snapshot.Forget == nil || snapshot.Publish == nil) {
-				incomplete.Store(true)
+			if snapshot != nil {
+				if snapshot.NodeFree == nil || snapshot.CtxFree == nil || snapshot.Forget == nil ||
+					snapshot.Publish == nil {
+					incomplete.Store(true)
+				}
 			}
+
 			ctx := NewContext(NewColumn())
 			ctx.A11y = A11yBridgeFunc(func([]A11yNode, uint64) {})
 			ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)

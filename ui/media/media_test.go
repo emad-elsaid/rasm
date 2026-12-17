@@ -34,6 +34,7 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 	require.NoError(t, err)
 	require.NoError(t, png.Encode(f, img))
 	require.NoError(t, f.Close())
+
 	return path
 }
 
@@ -80,6 +81,7 @@ func TestWidgetFilesystems(t *testing.T) {
 	files := func(c color.RGBA) fstest.MapFS {
 		data, err := os.ReadFile(writeTestPNG(t, c))
 		require.NoError(t, err)
+
 		return fstest.MapFS{"pixel.png": {Data: data}}
 	}
 	red := Image("pixel.png", ImageOpts{FS: files(color.RGBA{R: 255, A: 255})})
@@ -144,7 +146,9 @@ func TestVideoMappingAndMissingSource(t *testing.T) {
 	VideoPause(n)
 	VideoSeek(n, 1)
 	require.Equal(t, kit.VideoError, VideoState(n))
+}
 
+func TestVideoDefaults(t *testing.T) {
 	empty := Video("", VideoOpts{})
 	require.Equal(t, "video", empty.Type())
 	require.Nil(t, VideoPlayer(empty))

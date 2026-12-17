@@ -16,16 +16,25 @@ type flagProp struct {
 }
 
 var flagProps = []flagProp{
-	{"visible", NFVisible, true}, {"enabled", NFEnabled, false},
-	{"align", NFAlign, true}, {"emboss", NFEmboss, false},
-	{"vertical", NFVertical, true}, {"icon_only", NFIconOnly, true},
-	{"collapsed", NFCollapsed, true}, {"integer", NFInteger, false},
+	{"visible", NFVisible, true},
+	{"enabled", NFEnabled, false},
+	{"align", NFAlign, true},
+	{"emboss", NFEmboss, false},
+	{"vertical", NFVertical, true},
+	{"icon_only", NFIconOnly, true},
+	{"collapsed", NFCollapsed, true},
+	{"integer", NFInteger, false},
 	{"pinned", NFPinned, true},
-	{"live", NFLive, false}, {"alpha", NFAlpha, false},
-	{"square", NFSquare, false}, {"directory", NFDirectory, false},
-	{"line", NFLine, false}, {"bold", NFBold, true},
-	{"events", NFEvents, false}, {"nopropagate", NFNopropagate, true},
-	{"viewevents", NFViewEvents, false}, {"noscrollbar", NFNoScrollbar, true},
+	{"live", NFLive, false},
+	{"alpha", NFAlpha, false},
+	{"square", NFSquare, false},
+	{"directory", NFDirectory, false},
+	{"line", NFLine, false},
+	{"bold", NFBold, true},
+	{"events", NFEvents, false},
+	{"nopropagate", NFNopropagate, true},
+	{"viewevents", NFViewEvents, false},
+	{"noscrollbar", NFNoScrollbar, true},
 	{"opaque", NFOpaque, false},
 	{"html", NFHTML, true},
 	{"bare", NFBare, false},
@@ -43,6 +52,7 @@ func Btoi(b bool) int {
 	if b {
 		return 1
 	}
+
 	return 0
 }
 
@@ -63,6 +73,7 @@ func SetPropNum(w Widget, key string, v float64) bool {
 	if !notifies(key) {
 		stale(n)
 	}
+
 	return setNum(n, key, v)
 }
 
@@ -82,34 +93,45 @@ func setNum(n *Node, key string, v float64) bool {
 
 	for _, fp := range flagProps {
 		if key == fp.key {
-			on := v != 0
-			if (n.Flags&fp.flag != 0) == on {
-				return true
-			}
-			if on {
-				n.Flags |= fp.flag
-			} else {
-				n.Flags &^= fp.flag
-			}
-			if fp.relayout {
-				Relayout(n)
-			}
-			if key == "enabled" || key == "visible" {
-				if ctx := n.Ctx(); ctx != nil && !on {
-					ctx.forget(n)
-				}
-			}
-			Invalidate(n)
+			fp.apply(n, v != 0)
+
 			return true
 		}
 	}
 
+	return setValueNum(n, key, v) || setAppearanceNum(n, key, v) ||
+		setLayoutSize(n, key, v) || setLayoutContent(n, key, v)
+}
+
+func (fp flagProp) apply(n *Node, on bool) {
+	if (n.Flags&fp.flag != 0) == on {
+		return
+	}
+	if on {
+		n.Flags |= fp.flag
+	} else {
+		n.Flags &^= fp.flag
+	}
+
+	if fp.relayout {
+		Relayout(n)
+	}
+	if !on && (fp.key == "enabled" || fp.key == "visible") {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.forget(n)
+		}
+	}
+	Invalidate(n)
+}
+
+func setValueNum(n *Node, key string, v float64) bool {
 	switch key {
 	case "value":
 		if n.Has(CapCurrent) { // BK_set_num: "value" is the active index for these
 			n.Current = int(v)
 			Relayout(n)
 			Invalidate(n)
+
 			return true
 		}
 		if n.Flags&NFDefaultSet == 0 { // the first value is the default
@@ -117,117 +139,101 @@ func setNum(n *Node, key string, v float64) bool {
 			n.Flags |= NFDefaultSet
 		}
 		n.SetValueSilent(v)
-		return true
 	case "set_value": // the notifying setter
 		n.SetValue(v)
-		return true
 	case "default":
 		n.Defval = v
 		n.Flags |= NFDefaultSet
-		return true
 	case "min":
 		n.Vmin = v
 		n.Flags |= NFHasMin
-		return true
 	case "max":
 		n.Vmax = v
 		n.Flags |= NFHasMax
-		return true
 	case "step":
 		n.Step = v
-		return true
 	case "precision":
 		n.Precision = int(v) // no clamp, as the C
 		Invalidate(n)
-		return true
-	case "radius": // HTML look; has only when non-negative
-		n.HasRadius = v >= 0
-		n.Radius = float32(v)
-		Invalidate(n)
-		return true
-	case "weight":
-		n.Weight = float32(v)
-		Relayout(n)
-		return true
-	case "fill":
-		if v != 0 {
-			n.Fill = 1
-		} else {
-			n.Fill = 0
-		}
-		Relayout(n)
-		return true
-	case "factor":
-		n.Factor = v
-		Relayout(n)
-		Invalidate(n)
-		return true
-	case "spacing":
-		n.Spacing = int(v)
-		Relayout(n)
-		return true
-	case "padding":
-		n.Padding = int(v)
-		Relayout(n)
-		return true
-	case "columns":
-		n.Columns = int(v)
-		Relayout(n)
-		return true
-	case "rows":
-		n.Rows = int(v)
-		Relayout(n)
-		return true
-	case "height":
-		n.HeightUnits = float32(v)
-		Relayout(n)
-		return true
-	case "split":
-		n.Split = float32(v)
-		Relayout(n)
-		return true
-	case "scroll":
-		n.Scroll = int(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
-	case "scroll_x":
-		n.ScrollX = int(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
-	case "font_scale":
-		n.FontScale = float32(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
+	default:
+		return false
+	}
+
+	return true
+}
+
+func setAppearanceNum(n *Node, key string, v float64) bool {
+	switch key {
 	case "cursor": // < 0: back to the class cursor
 		if v < 0 {
 			n.CursorOverride = 0
 		} else {
 			n.CursorOverride = int(v) + 1
 		}
+
 		return true
+	case "radius": // HTML look; has only when non-negative
+		n.HasRadius = v >= 0
+		n.Radius = float32(v)
+	case "field_bg":
+		n.FieldBg = argbBytes(v)
+	case "text_color":
+		n.TextColor = argbBytes(v)
+	default:
+		return false
+	}
+	Invalidate(n)
+
+	return true
+}
+
+func setLayoutSize(n *Node, key string, v float64) bool {
+	switch key {
+	case "weight":
+		n.Weight = float32(v)
+	case "fill":
+		n.Fill = Btoi(v != 0)
+	case "spacing":
+		n.Spacing = int(v)
+	case "padding":
+		n.Padding = int(v)
+	case "columns":
+		n.Columns = int(v)
+	case "rows":
+		n.Rows = int(v)
+	case "height":
+		n.HeightUnits = float32(v)
+	case "split":
+		n.Split = float32(v)
+	default:
+		return false
+	}
+	Relayout(n)
+
+	return true
+}
+
+func setLayoutContent(n *Node, key string, v float64) bool {
+	switch key {
+	case "factor":
+		n.Factor = v
+	case "scroll":
+		n.Scroll = int(v)
+	case "scroll_x":
+		n.ScrollX = int(v)
+	case "font_scale":
+		n.FontScale = float32(v)
 	case "current":
 		n.Current = int(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
 	case "icon":
 		n.Icon = int(v)
-		Relayout(n)
-		Invalidate(n)
-		return true
-	case "field_bg": // 0xAARRGGBB
-		n.FieldBg = argbBytes(v)
-		Invalidate(n)
-		return true
-	case "text_color": // 0xAARRGGBB
-		n.TextColor = argbBytes(v)
-		Invalidate(n)
-		return true
+	default:
+		return false
 	}
-	return false
+	Relayout(n)
+	Invalidate(n)
+
+	return true
 }
 
 // GetPropNum is BK_get_num.
@@ -253,6 +259,7 @@ func GetPropNum(w Widget, key string) float64 {
 			if n.Flags&fp.flag != 0 {
 				return 1
 			}
+
 			return 0
 		}
 	}
@@ -262,11 +269,16 @@ func GetPropNum(w Widget, key string) float64 {
 		}
 	}
 
+	return nodeNumber(n, key)
+}
+
+func nodeNumber(n *Node, key string) float64 {
 	switch key {
 	case "value":
 		if n.Has(CapCurrent) { // BK_get_num: tabs/sidetabs/sidebar keep it in current
 			return float64(n.Current)
 		}
+
 		return n.Value
 	case "default":
 		return n.Defval
@@ -293,18 +305,17 @@ func GetPropNum(w Widget, key string) float64 {
 	case "hot":
 		return float64(n.Hot)
 	case "editing":
-		if n.Edit != nil || n.DragMode == 99 {
-			return 1
-		}
-		return 0
+		return Btof(n.Edit != nil || n.DragMode == 99)
 	case "corners":
 		return float64(n.Corners)
 	case "radius":
 		if n.HasRadius {
 			return float64(n.Radius)
 		}
+
 		return -1
 	}
+
 	return 0
 }
 
@@ -317,6 +328,7 @@ func SetPropStr(w Widget, key, v string) bool {
 	if !notifies(key) {
 		stale(n)
 	}
+
 	return setStr(n, key, v)
 }
 
@@ -328,22 +340,7 @@ func setStr(n *Node, key, v string) bool {
 		return r > 0
 	}
 
-	switch key {
-	case "text", "title":
-		n.Text = v
-		Relayout(n)
-		Invalidate(n)
-		return true
-	case "value":
-		if c, ok := n.Widget.(StrSetter); ok && n.Has(CapMultilineInput) {
-			return c.SetStr("value", v)
-		}
-		// string-valued nodes
-		n.Text = v
-		editFollowText(n)
-		Invalidate(n)
-		return true
-	case "set_value":
+	if key == "set_value" {
 		if n.Text != v {
 			recordUndo(n, 1)
 			n.Text = v
@@ -351,19 +348,33 @@ func setStr(n *Node, key, v string) bool {
 			stale(n)
 			Changed(n)
 		}
+
 		return true
+	}
+
+	return setNodeString(n, key, v)
+}
+
+func setNodeString(n *Node, key, v string) bool {
+	switch key {
+	case "text", "title":
+		n.Text = v
+		Relayout(n)
+	case "value":
+		if c, ok := n.Widget.(StrSetter); ok && n.Has(CapMultilineInput) {
+			return c.SetStr("value", v)
+		}
+		n.Text = v
+		editFollowText(n)
 	case "label":
 		n.Label = v
 		Relayout(n)
-		Invalidate(n)
-		return true
 	case "description":
 		n.Desc = v
+
 		return true
 	case "placeholder":
 		n.Placeholder = v
-		Invalidate(n)
-		return true
 	case "mask": // one UTF-8 character, "" = plain
 		n.Mask = 0
 		if v != "" {
@@ -372,32 +383,25 @@ func setStr(n *Node, key, v string) bool {
 		if n.Edit != nil {
 			n.Edit.Mask = n.Mask
 		}
-		Invalidate(n)
-		return true
 	case "suffix":
 		n.Suffix = v
-		Invalidate(n)
-		return true
 	case "category":
 		n.Category = v
 		Relayout(n)
-		Invalidate(n)
-		return true
+
 	case "icon":
 		n.Icon = IconsLookup(v)
 		Relayout(n)
-		Invalidate(n)
-		return true
 	case "icon_on":
 		n.IconOn = IconsLookup(v)
-		Invalidate(n)
-		return true
 	case "text_align":
 		n.Align = strAlign(v)
-		Invalidate(n)
-		return true
+	default:
+		return false
 	}
-	return false
+	Invalidate(n)
+
+	return true
 }
 
 // GetPropStr is BK_get_str.
@@ -422,6 +426,7 @@ func GetPropStr(w Widget, key string) (string, bool) {
 		if c, ok := n.Widget.(StrGetter); ok && n.Has(CapMultilineInput) {
 			return c.GetStr("value")
 		}
+
 		return n.Text, true
 	case "label":
 		return n.Label, true
@@ -433,6 +438,7 @@ func GetPropStr(w Widget, key string) (string, bool) {
 		if n.Edit != nil {
 			return n.Edit.Text, true
 		}
+
 		return "", true
 	}
 	// placeholder, suffix and category are settable but not gettable in
@@ -457,6 +463,7 @@ func SetPropColor(w Widget, key string, c [4]float32) bool {
 		}
 		n.Color = v
 		Invalidate(n)
+
 		return true
 	case "bg": // fill the node's rect with Color (NFHasBG)
 		n.Color = c
@@ -466,11 +473,13 @@ func SetPropColor(w Widget, key string, c [4]float32) bool {
 			n.Flags &^= NFHasBG
 		}
 		Invalidate(n)
+
 		return true
 	case "text_color":
 		n.ColorText = rgbaBytes(c)
 		n.HasColorText = true
 		Invalidate(n)
+
 		return true
 	case "set_value": // the notifying setter, undo kind 2
 		var v [4]float32
@@ -482,8 +491,10 @@ func SetPropColor(w Widget, key string, c [4]float32) bool {
 			n.Color = v
 			Changed(n) // bk_changed: invalidate only, no relayout
 		}
+
 		return true
 	}
+
 	return false
 }
 
@@ -502,6 +513,7 @@ func GetPropColor(w Widget, key string) ([4]float32, bool) {
 			return RGBA(n.ColorText), true
 		}
 	}
+
 	return [4]float32{}, false
 }
 
@@ -522,11 +534,13 @@ func SetPropStrs(w Widget, key string, v []string) bool {
 		n.Shortcuts.V = append([]string(nil), v...)
 		Relayout(n)
 		Invalidate(n)
+
 		return true
 	case "groups": // side tabs: "1" where a tab group starts
 		n.Shortcuts.V = append([]string(nil), v...)
 		Relayout(n)
 		Invalidate(n)
+
 		return true
 	case "items":
 		n.Items.V = append([]string(nil), v...)
@@ -539,6 +553,7 @@ func SetPropStrs(w Widget, key string, v []string) bool {
 		}
 		Relayout(n)
 		Invalidate(n)
+
 		return true
 	case "icons":
 		c, ok := n.Widget.(ItemIconProvider)
@@ -551,12 +566,15 @@ func SetPropStrs(w Widget, key string, v []string) bool {
 		} // a tree derives (off, on) pairs per toggle column
 		Relayout(n)
 		Invalidate(n)
+
 		return true
 	case "shortcuts":
 		n.Shortcuts.V = append([]string(nil), v...)
 		Invalidate(n)
+
 		return true
 	}
+
 	return false
 }
 
@@ -579,10 +597,12 @@ func PropStrsCount(w Widget, key string) int {
 		if c, ok := n.Widget.(ItemIconProvider); ok {
 			return c.IconNameCount()
 		}
+
 		return 0
 	case "shortcuts", "headers", "groups":
 		return len(n.Shortcuts.V)
 	}
+
 	return 0
 }
 
@@ -598,6 +618,7 @@ func PropStrsAt(w Widget, key string, index int) (string, bool) {
 			if index >= 0 && index < len(v) {
 				return v[index], true
 			}
+
 			return "", false
 		}
 	}
@@ -610,6 +631,7 @@ func PropStrsAt(w Widget, key string, index int) (string, bool) {
 		if c, ok := n.Widget.(ItemIconProvider); ok {
 			return c.IconNameAt(index)
 		}
+
 		return "", false
 	case "shortcuts", "headers", "groups":
 		v = n.Shortcuts.V
@@ -617,6 +639,7 @@ func PropStrsAt(w Widget, key string, index int) (string, bool) {
 	if index >= 0 && index < len(v) {
 		return v[index], true
 	}
+
 	return "", false
 }
 
@@ -632,6 +655,7 @@ func regionSetNum(n *Node, key string, v float64) int {
 	if RegionSetNum == nil {
 		return 0
 	}
+
 	return RegionSetNum(n, key, v)
 }
 
@@ -639,6 +663,7 @@ func regionGetNum(n *Node, key string) (float64, bool) {
 	if RegionGetNum == nil {
 		return 0, false
 	}
+
 	return RegionGetNum(n, key)
 }
 
@@ -646,6 +671,7 @@ func regionSetStr(n *Node, key, v string) int {
 	if RegionSetStr == nil {
 		return 0
 	}
+
 	return RegionSetStr(n, key, v)
 }
 
@@ -653,6 +679,7 @@ func regionGetStr(n *Node, key string) (string, bool) {
 	if RegionGetStr == nil {
 		return "", false
 	}
+
 	return RegionGetStr(n, key)
 }
 

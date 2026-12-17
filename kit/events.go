@@ -36,6 +36,7 @@ type ChangeEvent struct {
 	Item any // the host item, for tree/list changes
 }
 
+// EventKind returns EvChange.
 func (ChangeEvent) EventKind() EventKind {
 	return EvChange
 }
@@ -49,6 +50,7 @@ type ToggleEvent struct {
 	Item   any
 }
 
+// EventKind returns EvToggle.
 func (ToggleEvent) EventKind() EventKind {
 	return EvToggle
 }
@@ -59,6 +61,7 @@ type MoveEvent struct {
 	From, To int
 }
 
+// EventKind returns EvMove.
 func (MoveEvent) EventKind() EventKind {
 	return EvMove
 }
@@ -70,6 +73,7 @@ type RenameEvent struct {
 	Text string
 }
 
+// EventKind returns EvRename.
 func (RenameEvent) EventKind() EventKind {
 	return EvRename
 }
@@ -80,6 +84,7 @@ type ActivateEvent struct {
 	Index int
 }
 
+// EventKind returns EvActivate.
 func (ActivateEvent) EventKind() EventKind {
 	return EvActivate
 }
@@ -90,6 +95,7 @@ type ClickEvent struct {
 	Index float64
 }
 
+// EventKind returns EvClick.
 func (ClickEvent) EventKind() EventKind {
 	return EvClick
 }
@@ -100,6 +106,7 @@ type SubmitEvent struct {
 	A, B float64
 }
 
+// EventKind returns EvSubmit.
 func (SubmitEvent) EventKind() EventKind {
 	return EvSubmit
 }
@@ -107,6 +114,7 @@ func (SubmitEvent) EventKind() EventKind {
 // BrowseEvent is EvBrowse: a path field's browse button.
 type BrowseEvent struct{ N *Node }
 
+// EventKind returns EvBrowse.
 func (BrowseEvent) EventKind() EventKind {
 	return EvBrowse
 }
@@ -114,6 +122,7 @@ func (BrowseEvent) EventKind() EventKind {
 // ViewEvent is EvView: a scrolled view moved.
 type ViewEvent struct{ N *Node }
 
+// EventKind returns EvView.
 func (ViewEvent) EventKind() EventKind {
 	return EvView
 }
@@ -126,6 +135,7 @@ type ScrollEvent struct {
 	Amount float64
 }
 
+// EventKind returns EvScroll.
 func (ScrollEvent) EventKind() EventKind {
 	return EvScroll
 }
@@ -136,6 +146,7 @@ type ConfigureEvent struct {
 	W, H int
 }
 
+// EventKind returns EvConfigure.
 func (ConfigureEvent) EventKind() EventKind {
 	return EvConfigure
 }
@@ -146,6 +157,7 @@ type AreaEvent struct {
 	A, B int
 }
 
+// EventKind returns EvArea.
 func (AreaEvent) EventKind() EventKind {
 	return EvArea
 }
@@ -157,6 +169,7 @@ type ResizeEvent struct {
 	Active bool
 }
 
+// EventKind returns EvResize.
 func (ResizeEvent) EventKind() EventKind {
 	return EvResize
 }
@@ -170,6 +183,7 @@ type GestureEvent struct {
 	X, Y   int
 }
 
+// EventKind returns EvGesture.
 func (GestureEvent) EventKind() EventKind {
 	return EvGesture
 }
@@ -183,6 +197,7 @@ type KeyEvent struct {
 	Down   bool
 }
 
+// EventKind returns EvKey.
 func (KeyEvent) EventKind() EventKind {
 	return EvKey
 }
@@ -194,6 +209,7 @@ type KeyReleaseEvent struct {
 	Mods   int
 }
 
+// EventKind returns EvKeyRelease.
 func (KeyReleaseEvent) EventKind() EventKind {
 	return EvKeyRelease
 }
@@ -210,6 +226,7 @@ type WheelEvent struct {
 	Lx, Ly  int
 }
 
+// EventKind returns EvWheel.
 func (WheelEvent) EventKind() EventKind {
 	return EvWheel
 }
@@ -224,6 +241,7 @@ type PointerEvent struct {
 	X, Y   int
 }
 
+// EventKind returns the pointer action.
 func (e PointerEvent) EventKind() EventKind {
 	return e.Kind
 }
@@ -234,6 +252,7 @@ type CallEvent struct {
 	Fn any
 }
 
+// EventKind returns EvCall.
 func (CallEvent) EventKind() EventKind {
 	return EvCall
 }
@@ -246,6 +265,7 @@ type RawEvent struct {
 	A, B float64
 }
 
+// EventKind returns the original event kind.
 func (e RawEvent) EventKind() EventKind {
 	return e.Kind
 }
@@ -286,25 +306,38 @@ func eventOf(n *Node, kind int, ref any, a, b float64) Event {
 		return AreaEvent{N: n, A: int(a), B: int(b)}
 	case EvResize:
 		return ResizeEvent{N: n, Side: int(a), Active: b != 0}
-	case EvGesture:
-		mods, gk, gx, gy := gestureParts(ref)
-		return GestureEvent{N: n, Kind: gk, Amount: float32(a), Mods: mods, X: gx, Y: gy}
-	case EvKey:
-		text, keysym := splitRaw(ref)
-		return KeyEvent{N: n, Text: text, Keysym: keysym, Mods: int(a), Down: true}
-	case EvKeyRelease:
-		_, keysym := splitRaw(ref)
-		return KeyReleaseEvent{N: n, Keysym: keysym, Mods: int(a)}
-	case EvWheel:
-		mods, button, phase, lx, ly := wheelParts(ref)
-		return WheelEvent{N: n, Delta: a, Precise: b, Mods: mods, Button: button, Phase: phase, Lx: lx, Ly: ly}
-	case EvPress, EvRelease, EvDouble, EvMotion, EvEnter, EvLeave:
-		mods, button := rawParts(ref)
-		return PointerEvent{N: n, Kind: EventKind(kind), Mods: mods, Button: button, X: int(a), Y: int(b)}
 	case EvCall:
 		return CallEvent{N: n, Fn: ref}
 	}
-	return RawEvent{N: n, Kind: EventKind(kind), Ref: ref, A: a, B: b}
+
+	return inputEventOf(n, EventKind(kind), ref, a, b)
+}
+
+func inputEventOf(n *Node, kind EventKind, ref any, a, b float64) Event {
+	switch kind {
+	case EvGesture:
+		mods, gk, gx, gy := gestureParts(ref)
+
+		return GestureEvent{N: n, Kind: gk, Amount: float32(a), Mods: mods, X: gx, Y: gy}
+	case EvKey:
+		text, keysym := splitRaw(ref)
+
+		return KeyEvent{N: n, Text: text, Keysym: keysym, Mods: int(a), Down: true}
+	case EvKeyRelease:
+		_, keysym := splitRaw(ref)
+
+		return KeyReleaseEvent{N: n, Keysym: keysym, Mods: int(a)}
+	case EvWheel:
+		mods, button, phase, lx, ly := wheelParts(ref)
+
+		return WheelEvent{N: n, Delta: a, Precise: b, Mods: mods, Button: button, Phase: phase, Lx: lx, Ly: ly}
+	case EvPress, EvRelease, EvDouble, EvMotion, EvEnter, EvLeave:
+		mods, button := rawParts(ref)
+
+		return PointerEvent{N: n, Kind: kind, Mods: mods, Button: button, X: int(a), Y: int(b)}
+	}
+
+	return RawEvent{N: n, Kind: kind, Ref: ref, A: a, B: b}
 }
 
 // eventText is the text a rename reports: a tree row's label or the
@@ -321,6 +354,7 @@ func eventText(n *Node, index int) string {
 	if index >= 0 && index < len(n.Items.V) {
 		return n.Items.V[index]
 	}
+
 	return ""
 }
 
@@ -330,6 +364,7 @@ func splitRaw(ref any) (string, string) {
 	if before, after, ok := strings.Cut(s, "\t"); ok {
 		return before, after
 	}
+
 	return "", s
 }
 
@@ -343,6 +378,7 @@ func rawParts(ref any) (mods, second int) {
 	if len(f) > 1 {
 		second, _ = strconv.Atoi(f[1])
 	}
+
 	return mods, second
 }
 
@@ -353,10 +389,13 @@ func gestureParts(ref any) (mods, kind, x, y int) {
 	get := func(i int) int {
 		if i < len(f) {
 			v, _ := strconv.Atoi(f[i])
+
 			return v
 		}
+
 		return 0
 	}
+
 	return get(0), get(1), get(2), get(3)
 }
 
@@ -367,9 +406,12 @@ func wheelParts(ref any) (mods, button, phase, lx, ly int) {
 	get := func(i int) int {
 		if i < len(f) {
 			v, _ := strconv.Atoi(f[i])
+
 			return v
 		}
+
 		return 0
 	}
+
 	return get(0), get(1), get(2), get(3), get(4)
 }

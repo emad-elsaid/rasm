@@ -36,8 +36,10 @@ var svgTints = [9][4]float32{
 	{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
 }
 
-var svgOrder []int // indices sorted by name
-var svgOrderOnce sync.Once
+var (
+	svgOrder     []int // indices sorted by name
+	svgOrderOnce sync.Once
+)
 
 func svgSortOrder() {
 	svgOrderOnce.Do(func() {
@@ -69,6 +71,7 @@ func svgLookup(name string) int {
 			hi = mid - 1
 		}
 	}
+
 	return -1
 }
 
@@ -117,11 +120,8 @@ func sanitizeSVG(s string) string {
 		}
 
 		name := tag[1:]
-		for k, ch := range name {
-			if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '/' {
-				name = name[:k]
-				break
-			}
+		if k := strings.IndexAny(name, " \t\n\r/"); k >= 0 {
+			name = name[:k]
 		}
 		if !strings.HasSuffix(tag, "/>") {
 			stack = append(stack, name)
@@ -132,6 +132,7 @@ func sanitizeSVG(s string) string {
 	for _, s := range slices.Backward(stack) {
 		out.WriteString("</" + s + ">")
 	}
+
 	return out.String()
 }
 
@@ -167,6 +168,7 @@ func rasterizeSVG(svg string, size int) *image.RGBA {
 	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
 	dasher := rasterx.NewDasher(w, h, scanner)
 	icon.Draw(dasher, 1)
+
 	return img
 }
 
@@ -182,6 +184,7 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 	svgMu.Lock()
 	if p, ok := svgCache[key]; ok {
 		svgMu.Unlock()
+
 		return p
 	}
 	svgMu.Unlock()
@@ -193,7 +196,7 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 	pix := make([]uint32, w*h)
 	cr, cg, cb := rgb>>16, (rgb>>8)&0xFF, rgb&0xFF
 
-	for i := 0; i < w*h; i++ {
+	for i := range w * h {
 		r, g, b, a := img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3]
 		if colored {
 			pix[i] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
@@ -210,10 +213,15 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 		aa := min(uint32(gray*float32(a)/255+0.5), 255)
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
-	p := &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB}
+
+	return cacheSVG(key, &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB})
+}
+
+func cacheSVG(key [3]uint32, p *gpu.Pixmap) *gpu.Pixmap {
 	svgMu.Lock()
 	if old, ok := svgCache[key]; ok {
 		svgMu.Unlock()
+
 		return old
 	}
 	if svgCached >= svgCacheMax*3/4 {
@@ -223,6 +231,7 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 	svgCache[key] = p
 	svgCached++
 	svgMu.Unlock()
+
 	return p
 }
 
@@ -238,6 +247,7 @@ func Image(name string, size int, color [4]float32) *gpu.Pixmap {
 	if size < 1 {
 		size = 1
 	}
+
 	return SVGBitmap(idx, size, color)
 }
 
@@ -255,6 +265,7 @@ func Lookup(name string) int {
 			return i
 		}
 	}
+
 	return 0
 }
 
@@ -276,6 +287,7 @@ func ListCount() int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -285,6 +297,7 @@ func ListName(i int) string {
 		if i >= 0 {
 			return svgIcons[i].name
 		}
+
 		return ""
 	}
 
@@ -297,6 +310,7 @@ func ListName(i int) string {
 			i--
 		}
 	}
+
 	return ""
 }
 
@@ -308,6 +322,7 @@ func Name(id int) string {
 	if id > 0 && id < len(defs) {
 		return defs[id].name
 	}
+
 	return ""
 }
 
@@ -318,11 +333,13 @@ func Tint(icon int) *[4]float32 {
 		if kind > 0 {
 			return &svgTints[kind]
 		}
+
 		return nil
 	}
 	if icon <= 0 || icon >= len(defs) || !defs[icon].hasTint {
 		return nil
 	}
+
 	return &defs[icon].tint
 }
 
@@ -337,6 +354,7 @@ func VectorOps(id int) []Op {
 		return nil
 	}
 	d := &defs[id]
+
 	return ops[d.first : d.first+d.count]
 }
 

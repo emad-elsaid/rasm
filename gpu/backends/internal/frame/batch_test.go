@@ -26,22 +26,26 @@ func decodeVertices(t *testing.T, data []byte) []testVertex {
 	for i := range out {
 		at := func(k int) float32 {
 			off := i*VertexBytes + k*4
+
 			return math.Float32frombits(binary.LittleEndian.Uint32(data[off:]))
 		}
 		out[i] = testVertex{at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7)}
 	}
+
 	return out
 }
 
 func tri() ([][2]float32, [][4]float32) {
 	co := [][2]float32{{0, 0}, {10, 0}, {0, 10}}
 	col := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
+
 	return co, col
 }
 
 func TestBuilderSinkOmitsTextureCallbacks(t *testing.T) {
 	b := &Builder{}
 	s := b.Sink().(*gpu.FuncSink)
+
 	require.NotNil(t, s.BeginFrameFunc)
 	require.NotNil(t, s.ScissorFunc)
 	require.NotNil(t, s.ClearRectFunc)
@@ -49,6 +53,7 @@ func TestBuilderSinkOmitsTextureCallbacks(t *testing.T) {
 	require.NotNil(t, s.LinesFunc)
 	require.NotNil(t, s.PointsFunc)
 	require.NotNil(t, s.FontFunc)
+
 	require.Nil(t, s.ImageFunc, "the presenter owns Image")
 	require.Nil(t, s.TextFunc, "the presenter owns Text")
 	require.Same(t, s, b.Sink())
@@ -207,9 +212,11 @@ func TestClearAlwaysStartsNewDraw(t *testing.T) {
 	b := &Builder{}
 	b.Begin(32, 32)
 	co, col := tri()
+
 	b.Clear(0, 0, 32, 32, [4]float32{})
 	b.Triangles(co, col)
 	b.Clear(0, 0, 32, 32, [4]float32{})
+
 	draws := b.Draws()
 	require.Len(t, draws, 3)
 	require.Equal(t, DrawClear, draws[0].Kind)
@@ -239,9 +246,11 @@ func TestTextureChangeSplitsDraw(t *testing.T) {
 	b := &Builder{}
 	b.Begin(16, 16)
 	q := [4]float32{0, 0, 1, 1}
+
 	b.TexturedQuad(q, [4]float32{0, 0, 1, 1}, [4]float32{1, 1, 1, 1}, 0)
 	b.TexturedQuad(q, [4]float32{0, 0, 1, 1}, [4]float32{1, 1, 1, 1}, 1)
 	b.TexturedQuad(q, [4]float32{0, 0, 1, 1}, [4]float32{1, 1, 1, 1}, 1)
+
 	draws := b.Draws()
 	require.Len(t, draws, 2)
 	require.Equal(t, 6, draws[0].Count)
@@ -259,8 +268,10 @@ func TestImageUVMapsSourceRect(t *testing.T) {
 }
 
 func TestPixmapRGBASwizzlesAndKeepsAlpha(t *testing.T) {
-	img := &gpu.Pixmap{W: 2, H: 1, Format: gpu.PixmapARGB,
-		PX: []uint32{0x80FF0000, 0xFF00FF00}}
+	img := &gpu.Pixmap{
+		W: 2, H: 1, Format: gpu.PixmapARGB,
+		PX: []uint32{0x80FF0000, 0xFF00FF00},
+	}
 	got := PixmapRGBA(img)
 	require.Equal(t, []byte{
 		0xFF, 0x00, 0x00, 0x80,
@@ -272,13 +283,17 @@ func TestPixmapRGBASwizzlesAndKeepsAlpha(t *testing.T) {
 
 func TestPixmapRGBARejectsMissingPixels(t *testing.T) {
 	require.Nil(t, PixmapRGBA(&gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapARGB}))
-	require.Nil(t, PixmapRGBA(&gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapNV12BT709,
-		NV12: []byte{1, 2, 3}}))
+	require.Nil(t, PixmapRGBA(&gpu.Pixmap{
+		W: 2, H: 2, Format: gpu.PixmapNV12BT709,
+		NV12: []byte{1, 2, 3},
+	}))
 }
 
 func TestPixmapRGBANV12IsOpaque(t *testing.T) {
-	img := &gpu.Pixmap{W: 2, H: 2, Format: gpu.PixmapNV12BT601,
-		NV12: []byte{16, 235, 128, 16, 235, 128}}
+	img := &gpu.Pixmap{
+		W: 2, H: 2, Format: gpu.PixmapNV12BT601,
+		NV12: []byte{16, 235, 128, 16, 235, 128},
+	}
 	got := PixmapRGBA(img)
 	require.Len(t, got, 2*2*4)
 

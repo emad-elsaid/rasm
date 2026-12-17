@@ -29,6 +29,7 @@ func newBareBrowser(dir string) *fileBrowser {
 	f.list.Widget.(*Filelist).state = f
 	fbReadDir(f)
 	fbFilterSort(f)
+
 	return f
 }
 
@@ -40,6 +41,7 @@ func newTestBrowser(t *testing.T, dir string) (*kit.Node, *fileBrowser) {
 	f := fileBrowserOf(n)
 	f.bookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	fbNavigate(f, dir, false)
+
 	return n, f
 }
 
@@ -50,19 +52,21 @@ func writeFile(t *testing.T, path string, size int, mtime time.Time) {
 }
 
 func visIndex(f *fileBrowser, name string) int {
-	for i := 0; i < f.nvis; i++ {
+	for i := range f.nvis {
 		if fbVisEntry(f, i).Name == name {
 			return i
 		}
 	}
+
 	return -1
 }
 
 func visibleNames(f *fileBrowser) []string {
 	names := make([]string, f.nvis)
-	for i := 0; i < f.nvis; i++ {
+	for i := range f.nvis {
 		names[i] = fbVisEntry(f, i).Name
 	}
+
 	return names
 }
 
@@ -153,8 +157,10 @@ func TestFBEntryDetailsFormat(t *testing.T) {
 	fbEntryDetails(f, y)
 	require.Equal(t, "Yesterday 14:05", y.Date)
 
-	old := &FBEntry{Name: "c.bin", Kind: FBKindFile,
-		Mtime: time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local)}
+	old := &FBEntry{
+		Name: "c.bin", Kind: FBKindFile,
+		Mtime: time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local),
+	}
 	fbEntryDetails(f, old)
 	require.Equal(t, "02 Jan 2020 03:04", old.Date)
 
@@ -344,7 +350,8 @@ func TestFBPlacesBookmarks(t *testing.T) {
 		fbPlaceAdd(g, FBCatVolumes, "/m", "", "DISK_DRIVE", true)
 		require.Equal(t, []string{"/a/", "/m/", "/z/"}, []string{
 			g.places[FBCatVolumes][0].Path, g.places[FBCatVolumes][1].Path,
-			g.places[FBCatVolumes][2].Path})
+			g.places[FBCatVolumes][2].Path,
+		})
 	})
 
 	t.Run("recent", func(t *testing.T) {
@@ -352,7 +359,8 @@ func TestFBPlacesBookmarks(t *testing.T) {
 		fbAddRecent(g, alpha)
 		fbAddRecent(g, beta)
 		require.Equal(t, []string{beta, alpha}, []string{
-			g.places[FBCatRecent][0].Path, g.places[FBCatRecent][1].Path})
+			g.places[FBCatRecent][0].Path, g.places[FBCatRecent][1].Path,
+		})
 		fbAddRecent(g, alpha) // moves to the front
 		require.Equal(t, alpha, g.places[FBCatRecent][0].Path)
 	})
@@ -580,11 +588,12 @@ func TestFBOps(t *testing.T) {
 		kit.SetPropNum(n, "multiple", 1)
 		fbClickSelect(f, 1, 0)
 		fbClickSelect(f, 2, kit.Ctrl)
-		fbExecute(f)
+		fbSubmit(f)
 		require.Equal(t, FBStateChosen, f.state)
 		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.result)
 		require.Equal(t, f.result[0], func() string {
 			v, _ := fbGetStr(n, "path")
+
 			return v
 		}())
 	})
@@ -593,7 +602,7 @@ func TestFBOps(t *testing.T) {
 		dir := t.TempDir()
 		_, f := newTestBrowser(t, dir)
 		f.fname.Text = "nope.txt"
-		fbExecute(f)
+		fbSubmit(f)
 		require.Equal(t, FBStateBrowsing, f.state)
 		require.Contains(t, f.err, "File not found")
 	})
@@ -684,6 +693,7 @@ func TestFBActiveFollowsEntryAcrossSort(t *testing.T) {
 		f.invert = true
 		fbFilterSort(f)
 		require.Equal(t, "a", fbVisEntry(f, f.active).Name)
+
 		return dir, f
 	}
 	t.Run("delete", func(t *testing.T) {

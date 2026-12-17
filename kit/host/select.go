@@ -18,6 +18,7 @@ func SetHost(name string) error {
 	if _, _, err := selection.PlanHosts(n, hostCandidates()); err != nil {
 		return err
 	}
+
 	return selection.SetHost(n)
 }
 
@@ -27,6 +28,7 @@ func HostName() string {
 	if err != nil {
 		return selection.Headless
 	}
+
 	return info.Name
 }
 
@@ -45,25 +47,27 @@ func SetRenderer(name string) error {
 		return selection.SetRenderer(name)
 	}
 	host := HostName()
-	if _, _, err := selection.PlanRenderers(n, host, rendererCandidates(host)); err != nil {
+	if _, _, err := selection.PlanRenderers(n, host, platformRenderers(host)); err != nil {
 		return err
 	}
+
 	return selection.SetRenderer(n)
 }
 
 // RendererName is the resolved renderer for the selected host.
 func RendererName() string {
 	host := HostName()
-	info, err := selection.ResolveRenderer(host, rendererCandidates(host))
+	info, err := selection.ResolveRenderer(host, platformRenderers(host))
 	if err != nil {
 		return selection.Software
 	}
+
 	return info.Name
 }
 
 // RendererCandidates lists the renderers with availability for the host.
 func RendererCandidates() []selection.RendererOption {
-	return rendererCandidates(HostName())
+	return platformRenderers(HostName())
 }
 
 // Selected reports the host and renderer chosen for this process.
@@ -72,9 +76,10 @@ func Selected() (selection.Selection, error) {
 	if err != nil {
 		return selection.Selection{}, err
 	}
-	ri, err := selection.ResolveRenderer(hi.Name, rendererCandidates(hi.Name))
+	ri, err := selection.ResolveRenderer(hi.Name, platformRenderers(hi.Name))
 	if err != nil {
 		return selection.Selection{}, err
 	}
+
 	return selection.Selection{Host: hi, Renderer: ri}, nil
 }

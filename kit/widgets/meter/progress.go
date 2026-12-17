@@ -6,10 +6,12 @@ package meter
 
 import "github.com/emad-elsaid/bui-go/kit"
 
+// Measure returns a six-unit width and one-unit height.
 func (*Progress) Measure(rd *kit.Renderer) (int, int) {
 	return 6 * rd.Unit(), rd.Unit()
 }
 
+// Draw fills the bar according to Factor and centers any text over it.
 func (w *Progress) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
@@ -17,16 +19,17 @@ func (w *Progress) Draw(rd *kit.Renderer) {
 	if !n.Enabled() {
 		st = kit.STDisabled
 	}
-	var col kit.WCol
-	kit.WidgetState(&col, &rd.Theme.Progress, st)
+	col := kit.WidgetState(&rd.Theme.Progress, st)
 	rd.WidgetProgress(&col, r, n.Corners, float32(n.Factor))
 	if n.Text != "" {
 		rd.TextIn(r, n.Text, col.Text, kit.AlignCenter, false)
 	}
 }
 
+// Progress shows fractional completion with an optional caption.
 type Progress struct{ kit.Base }
 
+// WidgetInfo exposes the bar as a progress indicator.
 func (*Progress) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "progress", A11yRole: kit.RoleProgress}
 }

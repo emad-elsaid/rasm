@@ -11,6 +11,7 @@ import "unicode/utf8"
 // CursorJumpDirection is eStrCursorJumpDirection.
 type CursorJumpDirection int
 
+// Cursor directions select the preceding or following character.
 const (
 	CursorDirPrev CursorJumpDirection = iota
 	CursorDirNext
@@ -19,6 +20,7 @@ const (
 // CursorJump is eStrCursorJumpType.
 type CursorJump int
 
+// Jump modes select a single step, a delimiter run or the rest of the string.
 const (
 	CursorJumpNone CursorJump = iota
 	CursorJumpDelim
@@ -77,6 +79,7 @@ func cursorClampPos(str string, pos int) int {
 	if pos > len(str) {
 		return len(str)
 	}
+
 	return pos
 }
 
@@ -86,6 +89,7 @@ func cursorDelimAt(str string, pos int) delimType {
 		return delimNone
 	}
 	r, _ := utf8.DecodeRuneInString(str[pos:])
+
 	return cursorDelimType(r)
 }
 
@@ -110,6 +114,7 @@ func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 			break
 		}
 	}
+
 	return min(next, len(str)), true
 }
 
@@ -135,6 +140,7 @@ func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 			break
 		}
 	}
+
 	return prev, true
 }
 
@@ -143,60 +149,77 @@ func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 // [0, len(str)] first, and the result is always inside that range.
 func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump CursorJump, useInitStep bool) int {
 	pos = cursorClampPos(str, pos)
-	posOrig := pos
 
-	if direction == CursorDirNext {
-		if useInitStep {
-			pos, _ = StrCursorStepNextUTF8(str, pos)
-		}
-		if jump != CursorJumpNone {
-			// jump between special characters: see cursorDelimType
-			delim := delimNone
-			if pos < len(str) {
-				delim = cursorDelimAt(str, pos)
-			}
+	switch direction {
+	case CursorDirNext:
+		return cursorForward(str, pos, jump, useInitStep)
+	case CursorDirPrev:
+		return cursorBackward(str, pos, jump, useInitStep)
+	}
 
-			for pos < len(str) {
-				next, ok := StrCursorStepNextUTF8(str, pos)
-				if !ok {
-					break // unlikely but just in case
-				}
-				pos = next
-				if pos == len(str) {
-					break
-				}
-				if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
-					break
-				}
-			}
-		}
-	} else if direction == CursorDirPrev {
-		if useInitStep {
-			pos, _ = StrCursorStepPrevUTF8(str, pos)
-		}
-		if jump != CursorJumpNone {
-			delim := delimNone
-			if pos > 0 {
-				delim = cursorDelimAt(str, pos-1)
-			}
+	return pos
+}
 
-			for pos > 0 {
-				posPrev := pos
-				prev, ok := StrCursorStepPrevUTF8(str, pos)
-				if !ok {
-					break
-				}
-				pos = prev
-				if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
-					// left only: compensate for index/change in direction
-					if posOrig-pos >= 1 {
-						pos = posPrev
-					}
-					break
-				}
-			}
+func cursorForward(str string, pos int, jump CursorJump, useInitStep bool) int {
+	if useInitStep {
+		pos, _ = StrCursorStepNextUTF8(str, pos)
+	}
+	if jump == CursorJumpNone {
+		return pos
+	}
+	// jump between special characters: see cursorDelimType
+	delim := delimNone
+	if pos < len(str) {
+		delim = cursorDelimAt(str, pos)
+	}
+
+	for pos < len(str) {
+		next, ok := StrCursorStepNextUTF8(str, pos)
+		if !ok {
+			break // unlikely but just in case
+		}
+		pos = next
+		if pos == len(str) {
+			break
+		}
+		if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
+			break
 		}
 	}
+
+	return pos
+}
+
+func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int {
+	posOrig := pos
+
+	if useInitStep {
+		pos, _ = StrCursorStepPrevUTF8(str, pos)
+	}
+	if jump == CursorJumpNone {
+		return pos
+	}
+	delim := delimNone
+	if pos > 0 {
+		delim = cursorDelimAt(str, pos-1)
+	}
+
+	for pos > 0 {
+		posPrev := pos
+		prev, ok := StrCursorStepPrevUTF8(str, pos)
+		if !ok {
+			break
+		}
+		pos = prev
+		if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
+			// left only: compensate for index/change in direction
+			if posOrig-pos >= 1 {
+				pos = posPrev
+			}
+			break
+		}
+	}
+
 	return pos
 }
 
@@ -227,5 +250,6 @@ func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
 			end = StrCursorStepUTF8(str, end, CursorDirNext, CursorJumpDelim, false)
 		}
 	}
+
 	return start, end
 }

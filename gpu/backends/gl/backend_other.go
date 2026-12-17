@@ -35,6 +35,7 @@ func (b *Backend) Sink() gpu.Sink {
 	if b.sink == nil {
 		return nil
 	}
+
 	return b.sink
 }
 

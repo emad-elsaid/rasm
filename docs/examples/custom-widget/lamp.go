@@ -22,6 +22,7 @@ func NewLamp() *Lamp {
 		Hue:    44,
 	}
 	kit.InitBase(lamp)
+
 	return lamp
 }
 
@@ -34,6 +35,7 @@ func (*Lamp) WidgetInfo() kit.Metadata {
 
 func (*Lamp) Measure(rd *kit.Renderer) (int, int) {
 	unit := rd.Unit()
+
 	return 6 * unit, 7 * unit
 }
 
@@ -43,6 +45,7 @@ func (*Lamp) Measure(rd *kit.Renderer) (int, int) {
 func (l *Lamp) Press(*kit.InputEvent) int {
 	l.On = !l.On
 	l.Invalidate()
+
 	return 1
 }
 
@@ -100,6 +103,7 @@ func lampColor(degrees, low, high float32) [4]float32 {
 	channel := func(v float32) float32 {
 		return low + (high-low)*kit.ClampF(v, 0, 1)
 	}
+
 	return [4]float32{
 		channel(kit.FAbs(h-3) - 1),
 		channel(2 - kit.FAbs(h-2)),

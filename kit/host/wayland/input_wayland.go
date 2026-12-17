@@ -30,6 +30,7 @@ func (w *Window) surfacePx(v float64) float64 {
 	w.mu.Lock()
 	s := float64(w.rscale)
 	w.mu.Unlock()
+
 	return v * s
 }
 
@@ -159,6 +160,7 @@ func (h *hostState) contactFind(id int32) *Contact {
 			return &h.contacts[i]
 		}
 	}
+
 	return nil
 }
 
@@ -225,16 +227,19 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 func (h *hostState) installKeymap(fd, size int, format uint32) {
 	if fd < 0 {
 		debugLog("keymap without fd")
+
 		return
 	}
 	defer func() { _ = unix.Close(fd) }()
 	if format != uint32(wl.KeyboardKeymapFormatXkbV1) || size <= 0 {
 		debugLog("keymap format %d size %d", format, size)
+
 		return
 	}
 	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ, unix.MAP_PRIVATE)
 	if err != nil {
 		debugLog("keymap mmap fd %d size %d: %v", fd, size, err)
+
 		return
 	}
 	defer func() { _ = unix.Munmap(data) }()
@@ -248,6 +253,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 	keymap, err := h.xkbContext.NewKeymapFromString(data[:n], xkb.KeymapFormatTextV1)
 	if err != nil {
 		debugLog("keymap parse (%d bytes): %v", n, err)
+
 		return
 	}
 	h.keymap = keymap
@@ -331,6 +337,7 @@ func (h *hostState) modsNow() int {
 			m |= kit.Alt
 		}
 	}
+
 	return m
 }
 
@@ -345,6 +352,7 @@ func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 	mods := h.modsNow()
 	if !press {
 		win.ctx.KeyRelease(name, mods)
+
 		return
 	}
 	// control characters are not text
@@ -407,6 +415,7 @@ func (h *hostState) setSerial(serial uint32) {
 func (h *hostState) lastSerial() uint32 {
 	h.serialMu.Lock()
 	defer h.serialMu.Unlock()
+
 	return h.serial
 }
 
@@ -486,6 +495,7 @@ func (d *dataDevice) StartDrag(source *wl.DataSource, origin, icon *wl.Surface, 
 	if icon != nil {
 		ic = icon.ID()
 	}
+
 	return writeIDs(d, 0, src, ori, ic, serial)
 }
 
@@ -495,6 +505,7 @@ func (d *dataDevice) SetSelection(source *wl.DataSource, serial uint32) error {
 	if source != nil {
 		id = source.ID()
 	}
+
 	return writeIDs(d, 1, id, serial)
 }
 

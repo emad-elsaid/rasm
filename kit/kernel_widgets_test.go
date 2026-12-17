@@ -19,6 +19,7 @@ func rig() (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 

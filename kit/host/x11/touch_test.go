@@ -23,6 +23,7 @@ func (*touchbot) WidgetInfo() kit.Metadata {
 
 func (c *touchbot) Press(*kit.InputEvent) int {
 	*c.pressed++
+
 	return 1
 }
 

@@ -24,6 +24,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 
@@ -36,6 +37,7 @@ func a11yByID(t *testing.T, nodes []kit.A11yNode, id uint64) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node with id %#x", id)
+
 	return kit.A11yNode{}
 }
 
@@ -48,6 +50,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node named %q", name)
+
 	return kit.A11yNode{}
 }
 
@@ -71,6 +74,7 @@ func TestA11ySupportedAndWanted(t *testing.T) {
 	require.True(t, Wanted(root))
 	require.Equal(t, 1, trees) // the reader attached once
 	require.Equal(t, a11yRootID, nodes[0].ID)
+
 	require.Equal(t, nodes[0].ID, focus)
 	require.Equal(t, uint16(kit.RoleWindow), nodes[0].Role)
 	require.Equal(t, "Window", nodes[0].Name)
@@ -100,9 +104,8 @@ func TestA11ySupportedAndWanted(t *testing.T) {
 	require.NotEmpty(t, nodes)
 }
 
-func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
+func TestA11yControls(t *testing.T) {
 	ctx, root := a11yRig()
-
 	button := controls.NewButton().BaseWidget()
 	button.Label = "OK"
 	button.X, button.Y, button.W, button.H = 10, 20, 80, 20
@@ -114,6 +117,26 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	checkbox.Value = 1
 	root.Add(checkbox)
 
+	nodes, _ := Tree(ctx, "")
+	require.NotEmpty(t, nodes)
+	btn := a11yByID(t, nodes, a11yKitID(button))
+	require.Equal(t, uint16(kit.RoleButton), btn.Role)
+	require.Equal(t, "OK", btn.Name)
+	require.Equal(t, int32(0), btn.Parent)
+	require.Equal(t, [4]float32{10, 20, 80, 20}, [4]float32{btn.X, btn.Y, btn.W, btn.H})
+	require.NotZero(t, btn.Flags&kit.A11yFocusable)
+	require.NotZero(t, btn.Flags&kit.A11yClickable)
+	require.NotZero(t, btn.Flags&kit.A11yDefault)
+
+	cb := a11yByID(t, nodes, a11yKitID(checkbox))
+	require.Equal(t, uint16(kit.RoleCheckbox), cb.Role)
+	require.Equal(t, "Toggle", cb.Name)
+	require.NotZero(t, cb.Flags&kit.A11yCheckable)
+	require.NotZero(t, cb.Flags&kit.A11yChecked)
+}
+
+func TestA11yNumeric(t *testing.T) {
+	ctx, root := a11yRig()
 	numw := number.NewNumber().BaseWidget()
 	numw.Label = "Count"
 	numw.Value, numw.Vmin, numw.Vmax, numw.Step = 3, 0, 10, 0.5
@@ -128,6 +151,39 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 	mtr.Value, mtr.Vmin, mtr.Vmax = 0.4, 0, 1
 	root.Add(mtr)
 
+	nodes, _ := Tree(ctx, "")
+	require.NotEmpty(t, nodes)
+	num := a11yByID(t, nodes, a11yKitID(numw))
+	require.Equal(t, uint16(kit.RoleSpinButton), num.Role)
+	require.Equal(t, "Count", num.Name)
+
+	numDisp, ok := numw.Widget.(kit.StrGetter).GetStr("display")
+	require.True(t, ok)
+	require.Equal(t, numDisp, num.Value)
+	require.NotZero(t, num.Flags&kit.A11yNumeric)
+	require.Zero(t, num.Flags&kit.A11yReadonly)
+
+	require.Equal(t, 3.0, num.Num)
+	require.Equal(t, 0.0, num.Min)
+	require.Equal(t, 10.0, num.Max)
+	require.Equal(t, 0.5, num.Step)
+
+	sl := a11yByID(t, nodes, a11yKitID(slider))
+	require.Equal(t, uint16(kit.RoleSlider), sl.Role)
+	slDisp, ok := slider.Widget.(kit.StrGetter).GetStr("display")
+	require.True(t, ok)
+	require.Equal(t, slDisp, sl.Value)
+	require.Equal(t, 0.0, sl.Min) // sliders are always ranged
+	require.Equal(t, 1.0, sl.Max)
+
+	mt := a11yByID(t, nodes, a11yKitID(mtr))
+	require.Equal(t, uint16(kit.RoleMeter), mt.Role)
+	require.NotZero(t, mt.Flags&kit.A11yNumeric)
+	require.NotZero(t, mt.Flags&kit.A11yReadonly)
+}
+
+func TestA11yText(t *testing.T) {
+	ctx, root := a11yRig()
 	txt := text.NewText().BaseWidget()
 	txt.Placeholder = "Type here"
 	txt.Text = "hello"
@@ -150,48 +206,6 @@ func TestA11yRolesNamesValuesStatesBounds(t *testing.T) {
 
 	nodes, _ := Tree(ctx, "")
 	require.NotEmpty(t, nodes)
-
-	btn := a11yByID(t, nodes, a11yKitID(button))
-	require.Equal(t, uint16(kit.RoleButton), btn.Role)
-	require.Equal(t, "OK", btn.Name)
-	require.Equal(t, int32(0), btn.Parent)
-	require.Equal(t, [4]float32{10, 20, 80, 20}, [4]float32{btn.X, btn.Y, btn.W, btn.H})
-	require.NotZero(t, btn.Flags&kit.A11yFocusable)
-	require.NotZero(t, btn.Flags&kit.A11yClickable)
-	require.NotZero(t, btn.Flags&kit.A11yDefault)
-
-	cb := a11yByID(t, nodes, a11yKitID(checkbox))
-	require.Equal(t, uint16(kit.RoleCheckbox), cb.Role)
-	require.Equal(t, "Toggle", cb.Name)
-	require.NotZero(t, cb.Flags&kit.A11yCheckable)
-	require.NotZero(t, cb.Flags&kit.A11yChecked)
-
-	num := a11yByID(t, nodes, a11yKitID(numw))
-	require.Equal(t, uint16(kit.RoleSpinButton), num.Role)
-	require.Equal(t, "Count", num.Name)
-	numDisp, ok := numw.Widget.(kit.StrGetter).GetStr("display")
-	require.True(t, ok)
-	require.Equal(t, numDisp, num.Value)
-	require.NotZero(t, num.Flags&kit.A11yNumeric)
-	require.Zero(t, num.Flags&kit.A11yReadonly)
-	require.Equal(t, 3.0, num.Num)
-	require.Equal(t, 0.0, num.Min)
-	require.Equal(t, 10.0, num.Max)
-	require.Equal(t, 0.5, num.Step)
-
-	sl := a11yByID(t, nodes, a11yKitID(slider))
-	require.Equal(t, uint16(kit.RoleSlider), sl.Role)
-	slDisp, ok := slider.Widget.(kit.StrGetter).GetStr("display")
-	require.True(t, ok)
-	require.Equal(t, slDisp, sl.Value)
-	require.Equal(t, 0.0, sl.Min) // sliders are always ranged
-	require.Equal(t, 1.0, sl.Max)
-
-	mt := a11yByID(t, nodes, a11yKitID(mtr))
-	require.Equal(t, uint16(kit.RoleMeter), mt.Role)
-	require.NotZero(t, mt.Flags&kit.A11yNumeric)
-	require.NotZero(t, mt.Flags&kit.A11yReadonly)
-
 	tx := a11yByID(t, nodes, a11yKitID(txt))
 	require.Equal(t, uint16(kit.RoleTextInput), tx.Role)
 	require.Equal(t, "Type here", tx.Name) // a text field is named by its placeholder
@@ -247,17 +261,7 @@ func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 	require.Equal(t, -1, a11yIndexOfName(nodes, "Own")) // the subtree replaces the holder's children
 	require.Equal(t, 1, a11yCountID(nodes, a11yKitID(widget)))
 
-	// the host hears a request on its own node
-	var got *kit.A11yRequest
-	ctx.Tap = func(e kit.Event) {
-		if r, ok := e.(kit.RawEvent); ok && r.Kind == kit.EvA11yAction {
-			got = r.Ref.(*kit.A11yRequest)
-		}
-	}
-	require.True(t, Action(ctx, &kit.A11yRequest{ID: press.ID, Action: kit.A11yClick}))
-	require.NotNil(t, got)
-	require.Equal(t, uint64(8), got.ID)
-	require.Equal(t, kit.A11yClick, got.Action)
+	checkHostAction(t, ctx, press.ID)
 
 	// a bad subtree is refused, the previous one stays
 	before := holder.A11ySub
@@ -310,6 +314,7 @@ func TestFreeClearsMatchingContextField(t *testing.T) {
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 	ctx.WinW, ctx.WinH = 100, 100
+
 	header := kit.NewRow().BaseWidget()
 	header.Add(controls.NewButton())
 	ctx.SetHeader(header)
@@ -464,6 +469,7 @@ func a11yNoNaN(nodes []kit.A11yNode) []kit.A11yNode {
 			out[i].Max = 0
 		}
 	}
+
 	return out
 }
 
@@ -473,6 +479,7 @@ func a11yIndex(nodes []kit.A11yNode, id uint64) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -482,6 +489,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -493,6 +501,7 @@ func a11yCountID(nodes []kit.A11yNode, id uint64) int {
 			count++
 		}
 	}
+
 	return count
 }
 
@@ -585,4 +594,19 @@ func TestA11yActionRespectsDisabledAndOff(t *testing.T) {
 
 	SetWanted(ctx, false)
 	require.False(t, Action(ctx, &kit.A11yRequest{ID: on.ID, Action: kit.A11yClick}), "reader off: nothing to act on")
+}
+
+func checkHostAction(t *testing.T, ctx *kit.Context, id uint64) {
+	t.Helper()
+	// the host hears a request on its own node
+	var got *kit.A11yRequest
+	ctx.Tap = func(e kit.Event) {
+		if r, ok := e.(kit.RawEvent); ok && r.Kind == kit.EvA11yAction {
+			got = r.Ref.(*kit.A11yRequest)
+		}
+	}
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yClick}))
+	require.NotNil(t, got)
+	require.Equal(t, uint64(8), got.ID)
+	require.Equal(t, kit.A11yClick, got.Action)
 }

@@ -9,7 +9,6 @@ package main
 import (
 	"flag"
 	"fmt"
-	"image/png"
 	"log"
 	"os"
 	"time"
@@ -31,19 +30,68 @@ func blend(d, s [4]uint8) [4]uint8 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
 	}
 	o[3] = 255
+
 	return o
 }
+
+const W, H = 720, 480
 
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
+	os.Exit(run(*timeout, *dump))
+}
 
+func run(timeout time.Duration, dump string) int {
 	kit.SetAnimations(false)
 	if err := kit.SetTheme("dark"); err != nil {
-		log.Fatal(err)
+		log.Print(err)
+
+		return 1
 	}
 
+	ctx, ta1, ta2 := buildTextAreas()
+	if !host.Supported() {
+		log.Print("no X11 display (set DISPLAY)")
+
+		return 1
+	}
+	win, err := host.NewWindow("BUI Go textarea demo", ctx, W, H)
+	if err != nil {
+		log.Print("cannot open an X11 window")
+
+		return 1
+	}
+	defer win.Free()
+	win.Show()
+	win.RenderNow()
+
+	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
+		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
+	selectionOK := checkSelection(win, ta2)
+	spanOK := checkSpan(win, ta1)
+	if dump != "" {
+		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
+			log.Print(err)
+
+			return 1
+		}
+		fmt.Println("wrote", dump)
+	}
+	if !selectionOK || !spanOK {
+		return 2
+	}
+	if timeout > 0 {
+		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+		win.RunFor(timeout)
+	}
+
+	return 0
+}
+
+func buildTextAreas() (*kit.Context, *kit.Node, *kit.Node) {
 	root := kit.NewColumn().BaseWidget()
 	root.Padding = 14
 	ctx := kit.NewContext(root)
@@ -78,18 +126,10 @@ func main() {
 	text.TextareaSetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
-	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
-	}
-	const W, H = 720, 480
-	win, err := host.NewWindow("BUI Go textarea demo", ctx, W, H)
-	if err != nil {
-		log.Fatal("cannot open an X11 window")
-	}
-	defer win.Free()
-	win.Show()
-	win.RenderNow()
+	return ctx, ta1, ta2
+}
 
+func checkSelection(win kit.HostWindow, ta2 *kit.Node) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	pad := kit.Pad()
@@ -115,9 +155,6 @@ func main() {
 		{"caret", caretX, caretY, theme.Cursor, 0},
 	}
 	ok := true
-	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
-	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
-		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
 
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
@@ -127,10 +164,17 @@ func main() {
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
 	}
 
+	textPass := checkTextInk(win, ta2, caretX, y1, lh)
+
+	return ok && textPass
+}
+
+func checkTextInk(win kit.HostWindow, ta2 *kit.Node, tx0, y1, lh int) bool {
+	r := win.Raster()
+	pad := kit.Pad()
 	// text ink on the selected line: bright pixels past the selection
 	bright := 0
 
-	tx0 := x0 + int(win.Renderer().TextWidth("    ", false))
 	for y := y1; y < y1+lh; y++ {
 		for x := tx0; x < ta2.X+ta2.W-pad; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
@@ -140,9 +184,15 @@ func main() {
 		}
 	}
 	textPass := bright > 10
-	ok = ok && textPass
 	fmt.Printf("check %-18s bright=%d pass=%v\n", "text ink", bright, textPass)
 
+	return textPass
+}
+
+func checkSpan(win kit.HostWindow, ta1 *kit.Node) bool {
+	r := win.Raster()
+	pad := kit.Pad()
+	lh := int(0.8*float32(kit.Unit()) + 0.5)
 	// the orange "func" span on the first area
 	span := 0
 
@@ -156,28 +206,7 @@ func main() {
 		}
 	}
 	spanPass := span > 5
-	ok = ok && spanPass
 	fmt.Printf("check %-18s orange pixels=%d pass=%v\n", "span foreground", span, spanPass)
 
-	if *dump != "" {
-		f, err := os.Create(*dump)
-		if err != nil {
-			log.Fatal(err)
-		}
-		if err := png.Encode(f, r.Image()); err != nil {
-			_ = f.Close()
-			log.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println("wrote", *dump)
-	}
-	if !ok {
-		os.Exit(2)
-	}
-	if *timeout > 0 {
-		fmt.Println("window open: capture with 'import -window', timeout", *timeout)
-		win.RunFor(*timeout)
-	}
+	return spanPass
 }

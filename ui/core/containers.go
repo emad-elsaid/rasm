@@ -52,6 +52,7 @@ func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
 	if right != nil {
 		right.SetWeight(float32(1 - f))
 	}
+
 	return NewStack(kit.NewSplit, o.StackOpts, []*kit.Node{left, right})
 }
 
@@ -82,6 +83,7 @@ func GridWith(o GridOpts, children ...*kit.Node) *kit.Node {
 	if o.Columns != nil {
 		n.SetColumns(*o.Columns)
 	}
+
 	return n
 }
 
@@ -133,6 +135,7 @@ func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	if o.OnToggle != nil || o.OnPin != nil || o.OnMove != nil {
 		attach(n, &handler{toggle: o.OnToggle, pin: o.OnPin, move: o.OnMove})
 	}
+
 	return n
 }
 
@@ -141,6 +144,7 @@ func PanelBody(p *kit.Node) *kit.Node {
 	if p == nil || !kit.Is[*panel.Panel](p) {
 		return nil
 	}
+
 	return panel.Body(p)
 }
 
@@ -149,6 +153,7 @@ func PanelTitle(pn *kit.Node) string {
 	if pn == nil || !kit.Is[*panel.Panel](pn) {
 		return ""
 	}
+
 	return pn.Text
 }
 
@@ -220,6 +225,7 @@ func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Current) }})
 	}
+
 	return n
 }
 
@@ -228,6 +234,7 @@ func TabsCurrent(tabs *kit.Node) int {
 	if tabs == nil {
 		return 0
 	}
+
 	return tabs.Current
 }
 
@@ -236,6 +243,7 @@ func TabsTitles(tabs *kit.Node) []string {
 	if tabs == nil {
 		return nil
 	}
+
 	return append([]string(nil), tabs.Items.V...)
 }
 
@@ -244,6 +252,7 @@ func TabsPage(tabs *kit.Node) *kit.Node {
 	if tabs == nil || tabs.Current < 0 || int(tabs.Current) >= len(tabs.Kids) {
 		return nil
 	}
+
 	return tabs.Kids[tabs.Current]
 }
 
@@ -303,6 +312,7 @@ func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Current) }})
 	}
+
 	return n
 }
 
@@ -332,6 +342,7 @@ func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
 		cb := o.OnChange
 		attach(n, &handler{change: func(n *kit.Node) { cb(n.Current) }})
 	}
+
 	return n
 }
 
@@ -359,6 +370,7 @@ func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 	if child != nil {
 		n.Add(child)
 	}
+
 	return n
 }
 
@@ -367,6 +379,7 @@ func ScrollViewScroll(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return n.ScrollPos()
 }
 

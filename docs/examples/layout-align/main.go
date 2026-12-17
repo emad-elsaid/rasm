@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command layout-align aligns two stacked buttons inside a box.
 package main
 
 import (

@@ -18,12 +18,14 @@ func OneOption[T any](opts []T) T {
 		return opts[0]
 	}
 	var zero T
+
 	return zero
 }
 
 // Align is a label's text alignment.
 type Align string
 
+// Label text alignments.
 const (
 	AlignLeft   Align = "left"
 	AlignCenter Align = "center"
@@ -110,8 +112,8 @@ type StackOpts struct {
 }
 
 // NewStack builds one of the stack classes: column, row, split, box, grid.
-func NewStack[T kit.Widget](make func() T, o StackOpts, children []*kit.Node) *kit.Node {
-	n := make().BaseWidget()
+func NewStack[T kit.Widget](create func() T, o StackOpts, children []*kit.Node) *kit.Node {
+	n := create().BaseWidget()
 	o.Apply(n)
 	if o.Align {
 		n.SetAlign(true)
@@ -126,5 +128,6 @@ func NewStack[T kit.Widget](make func() T, o StackOpts, children []*kit.Node) *k
 	for _, c := range children {
 		n.Add(c)
 	}
+
 	return n
 }

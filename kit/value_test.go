@@ -4,7 +4,6 @@ package kit
 
 import (
 	"strconv"
-
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -18,6 +17,7 @@ func (w *valueTestWidget) ToText() (string, bool) {
 
 func (w *valueTestWidget) FromText(_ string) bool {
 	w.SetValue(42)
+
 	return true
 }
 
@@ -44,6 +44,7 @@ type pasteTestClass struct {
 
 func (c *pasteTestClass) FromText(s string) bool {
 	*c.got = s
+
 	return true
 }
 
@@ -109,5 +110,6 @@ func pasteInto(n *Node) string {
 	defer pasteCtx.Free()
 	pasteCtx.ClipboardSet(clipboard)
 	valuePaste(pasteNode)
+
 	return got
 }

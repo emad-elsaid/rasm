@@ -25,5 +25,6 @@ func FindWidget(n *kit.Node, match func(*kit.Node) bool) *kit.Node {
 			return d
 		}
 	}
+
 	return nil
 }

@@ -21,6 +21,7 @@ import (
 // EvalStatus is eExprPyLike_EvalStatus.
 type EvalStatus int
 
+// Evaluation statuses distinguish invalid input, arithmetic faults and machine errors.
 const (
 	EvalSuccess    EvalStatus = iota
 	EvalDivByZero             // result still set, may be an infinity
@@ -39,15 +40,15 @@ const (
 	feDivByZero = 1
 	feInvalid   = 2
 	feOverflow  = 4
-	feAllExcept = 3
+	feAllExcept = feDivByZero | feInvalid
 )
 
 func (fe *exprFE) clear() {
 	fe.flags = 0
 }
 
-func (fe *exprFE) test(f int) int {
-	return fe.flags & f
+func (fe *exprFE) test() int {
+	return fe.flags & feAllExcept
 }
 
 // note flags the result of one operation over its arguments.
@@ -81,6 +82,7 @@ func opDiv(fe *exprFE, a, b float64) float64 {
 	if b == 0 && a != 0 {
 		fe.flags |= feDivByZero
 	}
+
 	return a / b
 }
 
@@ -96,6 +98,7 @@ func opPow(fe *exprFE, a, b float64) float64 {
 	if a == 0 && b < 0 {
 		fe.flags |= feDivByZero
 	}
+
 	return math.Pow(a, b)
 }
 
@@ -103,14 +106,17 @@ func opFloorDiv(fe *exprFE, a, b float64) float64 {
 	if b == 0 && a != 0 {
 		fe.flags |= feDivByZero
 	}
+
 	return math.Floor(a / b)
 }
 
 func opMod(fe *exprFE, a, b float64) float64 {
 	if b == 0 {
 		fe.flags |= feDivByZero
+
 		return a / b
 	}
+
 	return math.Mod(a, b)
 }
 
@@ -126,6 +132,7 @@ func opLog(fe *exprFE, a float64) float64 {
 	if a == 0 {
 		fe.flags |= feDivByZero
 	}
+
 	return math.Log(a)
 }
 
@@ -140,6 +147,7 @@ func opLog2(fe *exprFE, a, b float64) float64 {
 	fe.note(lb, b)
 	result := la / lb
 	fe.note(result, la, lb)
+
 	return result
 }
 
@@ -165,6 +173,7 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	// clamp hides it
 	fe.note(t, tNum, tDen)
 	t = clamp(t, 0, 1)
+
 	return t * t * (3 - 2*t)
 }
 
@@ -176,6 +185,7 @@ func b2f(b bool) float64 {
 	if b {
 		return 1
 	}
+
 	return 0
 }
 
@@ -210,6 +220,7 @@ func clamp(v, lo, hi float64) float64 {
 	if v > hi {
 		return hi
 	}
+
 	return v
 }
 
@@ -391,6 +402,7 @@ func (e *Expr) IsUsingParam(index int) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -428,97 +440,135 @@ func (e *Expr) Eval(paramValues []float64) (result float64, status EvalStatus) {
 			}
 			stack[sp] = paramValues[op.ival]
 			sp++
-		case opFunc1:
-			if sp < 1 {
-				return 0, EvalFatalError
-			}
-			res := op.fn(fe, stack[sp-1])
-			fe.note(res, stack[sp-1])
-			stack[sp-1] = res
-		case opFunc2:
-			if sp < 2 {
-				return 0, EvalFatalError
-			}
-			res := op.fn(fe, stack[sp-2], stack[sp-1])
-			fe.note(res, stack[sp-2], stack[sp-1])
-			stack[sp-2] = res
-			sp--
-		case opFunc3:
-			if sp < 3 {
-				return 0, EvalFatalError
-			}
-			res := op.fn(fe, stack[sp-3], stack[sp-2], stack[sp-1])
-			fe.note(res, stack[sp-3], stack[sp-2], stack[sp-1])
-			stack[sp-3] = res
-			sp -= 2
+		case opFunc1, opFunc2, opFunc3:
+			sp = op.call(fe, stack, sp)
 		case opMin, opMax:
-			if sp < op.ival {
-				return 0, EvalFatalError
-			}
-
-			for j := 1; j < op.ival; j, sp = j+1, sp-1 {
-				// C CLAMP_MAX / CLAMP_MIN macros: ordered comparisons,
-				// so a NaN second operand or a signed zero keeps the first
-				if op.opcode == opMin {
-					if stack[sp-2] > stack[sp-1] {
-						stack[sp-2] = stack[sp-1]
-					}
-				} else {
-					if stack[sp-2] < stack[sp-1] {
-						stack[sp-2] = stack[sp-1]
-					}
-				}
-			}
-		case opJmp:
-			pc += op.jmpOffset
-		case opJmpElse:
-			if sp < 1 {
-				return 0, EvalFatalError
-			}
-			sp--
-			if stack[sp] == 0 {
-				pc += op.jmpOffset
-			}
-		case opJmpOr, opJmpAnd:
-			if sp < 1 {
-				return 0, EvalFatalError
-			}
-			// OR keeps a truthy value and jumps; AND keeps a falsy one
-			jumpIfZero := op.opcode == opJmpAnd
-			if (stack[sp-1] == 0) == jumpIfZero {
-				pc += op.jmpOffset
-			} else {
-				sp--
-			}
-		case opCmpChain:
-			if sp < 2 {
-				return 0, EvalFatalError
-			}
-			// if the comparison fails, return 0 and jump to the end;
-			// otherwise keep b and proceed
-			if op.fn(fe, stack[sp-2], stack[sp-1]) == 0 {
-				stack[sp-2] = 0
-				pc += op.jmpOffset
-			} else {
-				stack[sp-2] = stack[sp-1]
-			}
-			sp--
+			sp = op.reduce(stack, sp)
 		default:
+			var offset int
+			sp, offset = op.jump(fe, stack, sp)
+			pc += offset
+		}
+		if sp < 0 {
 			return 0, EvalFatalError
 		}
 		pc++
 	}
+
 	if sp != 1 || pc != len(e.ops) {
 		return 0, EvalFatalError
 	}
-	result = stack[0]
-	if flags := fe.test(feDivByZero | feInvalid); flags != 0 {
-		if flags&feInvalid != 0 {
-			return result, EvalMathError
-		}
-		return result, EvalDivByZero
+
+	return stack[0], fe.status()
+}
+
+func (fe *exprFE) status() EvalStatus {
+	if fe.flags&feInvalid != 0 {
+		return EvalMathError
 	}
-	return result, EvalSuccess
+	if fe.flags&feDivByZero != 0 {
+		return EvalDivByZero
+	}
+
+	return EvalSuccess
+}
+
+func (op *exprOp) call(fe *exprFE, stack []float64, sp int) int {
+	switch op.opcode {
+	case opFunc1:
+		if sp < 1 {
+			return -1
+		}
+		res := op.fn(fe, stack[sp-1])
+		fe.note(res, stack[sp-1])
+		stack[sp-1] = res
+	case opFunc2:
+		if sp < 2 {
+			return -1
+		}
+		res := op.fn(fe, stack[sp-2], stack[sp-1])
+		fe.note(res, stack[sp-2], stack[sp-1])
+		stack[sp-2] = res
+		sp--
+	case opFunc3:
+		if sp < 3 {
+			return -1
+		}
+		res := op.fn(fe, stack[sp-3], stack[sp-2], stack[sp-1])
+		fe.note(res, stack[sp-3], stack[sp-2], stack[sp-1])
+		stack[sp-3] = res
+		sp -= 2
+	}
+
+	return sp
+}
+
+func (op *exprOp) reduce(stack []float64, sp int) int {
+	if sp < op.ival {
+		return -1
+	}
+
+	for j := 1; j < op.ival; j, sp = j+1, sp-1 {
+		// C CLAMP_MAX / CLAMP_MIN macros: ordered comparisons,
+		// so a NaN second operand or a signed zero keeps the first
+		if op.opcode == opMin {
+			if stack[sp-2] > stack[sp-1] {
+				stack[sp-2] = stack[sp-1]
+			}
+		} else {
+			if stack[sp-2] < stack[sp-1] {
+				stack[sp-2] = stack[sp-1]
+			}
+		}
+	}
+
+	return sp
+}
+
+func (op *exprOp) jump(fe *exprFE, stack []float64, sp int) (int, int) {
+	offset := 0
+
+	switch op.opcode {
+	case opJmp:
+		offset = op.jmpOffset
+	case opJmpElse:
+		if sp < 1 {
+			return -1, 0
+		}
+		sp--
+		if stack[sp] == 0 {
+			offset = op.jmpOffset
+		}
+	case opJmpOr, opJmpAnd:
+		if sp < 1 {
+			return -1, 0
+		}
+		// OR keeps a truthy value and jumps; AND keeps a falsy one
+		jumpIfZero := op.opcode == opJmpAnd
+		if (stack[sp-1] == 0) == jumpIfZero {
+			offset = op.jmpOffset
+		} else {
+			sp--
+		}
+
+	case opCmpChain:
+		if sp < 2 {
+			return -1, 0
+		}
+		// if the comparison fails, return 0 and jump to the end;
+		// otherwise keep b and proceed
+		if op.fn(fe, stack[sp-2], stack[sp-1]) == 0 {
+			stack[sp-2] = 0
+			offset = op.jmpOffset
+		} else {
+			stack[sp-2] = stack[sp-1]
+		}
+		sp--
+	default:
+		return -1, 0
+	}
+
+	return sp, offset
 }
 
 // Tokens: simple ones are their own character, specials are packed.
@@ -540,8 +590,10 @@ const (
 	tokenFloorDiv exprToken = '/'<<8 | '/'
 )
 
-const tokenEqCharacters = "!=><"
-const tokenCharacters = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
+const (
+	tokenEqCharacters = "!=><"
+	tokenCharacters   = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
+)
 
 var exprKeywords = []struct {
 	name  string
@@ -561,9 +613,9 @@ type exprParseState struct {
 	expr string
 	cur  int
 
-	token    exprToken
-	tokenbuf strings.Builder
-	tokenval float64
+	token     exprToken
+	tokenName string
+	tokenval  float64
 
 	lastJmp int
 	ops     []exprOp
@@ -577,6 +629,7 @@ func (s *exprParseState) peek(off int) byte {
 	if s.cur+off < len(s.expr) {
 		return s.expr[s.cur+off]
 	}
+
 	return 0
 }
 
@@ -584,6 +637,7 @@ func (s *exprParseState) peekRune() (rune, int) {
 	if s.cur >= len(s.expr) {
 		return 0, 0
 	}
+
 	return utf8.DecodeRuneInString(s.expr[s.cur:])
 }
 
@@ -593,6 +647,7 @@ func (s *exprParseState) addOp(code opCode, stackDelta int) *exprOp {
 	s.stackPtr = max(s.stackPtr, 0)
 	s.maxStack = max(s.maxStack, s.stackPtr)
 	s.ops = append(s.ops, exprOp{opcode: code})
+
 	return &s.ops[len(s.ops)-1]
 }
 
@@ -600,6 +655,7 @@ func (s *exprParseState) addOp(code opCode, stackDelta int) *exprOp {
 func (s *exprParseState) addJump(code opCode) int {
 	s.addOp(code, -1)
 	s.lastJmp = len(s.ops)
+
 	return s.lastJmp
 }
 
@@ -609,47 +665,63 @@ func (s *exprParseState) setJump(jump int) {
 	s.ops[jump-1].jmpOffset = len(s.ops) - jump
 }
 
+func (s *exprParseState) constantArgs(n int) bool {
+	end := len(s.ops)
+	if end < n || end-s.lastJmp < n {
+		return false
+	}
+
+	for _, op := range s.ops[end-n:] {
+		if op.opcode != opConst {
+			return false
+		}
+	}
+
+	return true
+}
+
 // addFunc appends a function call, folding when its arguments are
 // constants and no jump barrier stands between them.
 func (s *exprParseState) addFunc(f *builtinOp) bool {
 	prev := len(s.ops)
-	jmpGap := len(s.ops) - s.lastJmp
 
 	fe := &exprFE{}
 	fe.clear()
 
 	switch f.arity {
 	case 1:
-		if jmpGap >= 1 && prev >= 1 && s.ops[prev-1].opcode == opConst {
+		if s.constantArgs(1) {
 			result := f.fn(fe, s.ops[prev-1].dval)
 			fe.note(result, s.ops[prev-1].dval)
-			if fe.test(feAllExcept) == 0 {
+			if fe.test() == 0 {
 				s.ops[prev-1].dval = result
+
 				return true
 			}
 		}
 		s.addOp(opFunc1, 0).fn = f.fn
 	case 2:
-		if jmpGap >= 2 && prev >= 2 && s.ops[prev-2].opcode == opConst && s.ops[prev-1].opcode == opConst {
+		if s.constantArgs(2) {
 			result := f.fn(fe, s.ops[prev-2].dval, s.ops[prev-1].dval)
 			fe.note(result, s.ops[prev-2].dval, s.ops[prev-1].dval)
-			if fe.test(feAllExcept) == 0 {
+			if fe.test() == 0 {
 				s.ops[prev-2].dval = result
 				s.ops = s.ops[:len(s.ops)-1]
 				s.stackPtr--
+
 				return true
 			}
 		}
 		s.addOp(opFunc2, -1).fn = f.fn
 	case 3:
-		if jmpGap >= 3 && prev >= 3 && s.ops[prev-3].opcode == opConst &&
-			s.ops[prev-2].opcode == opConst && s.ops[prev-1].opcode == opConst {
+		if s.constantArgs(3) {
 			result := f.fn(fe, s.ops[prev-3].dval, s.ops[prev-2].dval, s.ops[prev-1].dval)
 			fe.note(result, s.ops[prev-3].dval, s.ops[prev-2].dval, s.ops[prev-1].dval)
-			if fe.test(feAllExcept) == 0 {
+			if fe.test() == 0 {
 				s.ops[prev-3].dval = result
 				s.ops = s.ops[:len(s.ops)-2]
 				s.stackPtr -= 2
+
 				return true
 			}
 		}
@@ -657,6 +729,7 @@ func (s *exprParseState) addFunc(f *builtinOp) bool {
 	default:
 		return false
 	}
+
 	return true
 }
 
@@ -666,6 +739,45 @@ func isExprIdentStart(r rune) bool {
 
 func isExprIdentContinue(r rune) bool {
 	return isExprIdentStart(r) || unicode.IsDigit(r) || unicode.IsMark(r)
+}
+
+func (s *exprParseState) scanDigits() {
+	for isASCIIDigit(s.peek(0)) {
+		s.cur++
+	}
+}
+
+// Number fields accept leading zeros, so "05" is decimal 5.
+func (s *exprParseState) scanNumber() bool {
+	start := s.cur
+	s.scanDigits()
+	if s.peek(0) == '.' {
+		s.cur++
+		s.scanDigits()
+	}
+
+	if c := s.peek(0); c == 'e' || c == 'E' {
+		s.cur++
+		if sign := s.peek(0); sign == '+' || sign == '-' {
+			s.cur++
+		}
+		if !isASCIIDigit(s.peek(0)) {
+			return false
+		}
+		s.scanDigits()
+	}
+
+	val, err := strconv.ParseFloat(s.expr[start:s.cur], 64)
+	if err != nil {
+		// Overflow is ±Inf with ErrRange, as strtod's HUGE_VAL.
+		if ne, ok := err.(*strconv.NumError); !ok || ne.Err != strconv.ErrRange {
+			return false
+		}
+	}
+	s.token = tokenNumber
+	s.tokenval = val
+
+	return true
 }
 
 // nextToken extracts the next token from the raw characters.
@@ -685,61 +797,20 @@ func (s *exprParseState) nextToken() bool {
 	// end of string
 	if s.cur >= len(s.expr) {
 		s.token = 0
+
 		return true
 	}
 	c := s.expr[s.cur]
 
-	// floating point numbers; leading zeros are allowed, as typed into
-	// number fields ("05" is 5)
 	if isASCIIDigit(c) || (c == '.' && isASCIIDigit(s.peek(1))) {
-		s.tokenbuf.Reset()
-
-		for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
-			s.tokenbuf.WriteByte(s.expr[s.cur])
-			s.cur++
-		}
-		if s.cur < len(s.expr) && s.expr[s.cur] == '.' {
-			s.tokenbuf.WriteByte('.')
-
-			s.cur++
-			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
-				s.tokenbuf.WriteByte(s.expr[s.cur])
-				s.cur++
-			}
-		}
-		if s.cur < len(s.expr) && (s.expr[s.cur] == 'e' || s.expr[s.cur] == 'E') {
-			s.tokenbuf.WriteByte(s.expr[s.cur])
-			s.cur++
-			if s.cur < len(s.expr) && (s.expr[s.cur] == '+' || s.expr[s.cur] == '-') {
-				s.tokenbuf.WriteByte(s.expr[s.cur])
-				s.cur++
-			}
-			if s.cur >= len(s.expr) || !isASCIIDigit(s.expr[s.cur]) {
-				return false
-			}
-
-			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
-				s.tokenbuf.WriteByte(s.expr[s.cur])
-				s.cur++
-			}
-		}
-		tok := s.tokenbuf.String()
-		val, err := strconv.ParseFloat(tok, 64)
-		if err != nil {
-			// overflow is ±Inf with ErrRange, as strtod's HUGE_VAL
-			if ne, ok := err.(*strconv.NumError); !ok || ne.Err != strconv.ErrRange {
-				return false
-			}
-		}
-		s.token = tokenNumber
-		s.tokenval = val
-		return true
+		return s.scanNumber()
 	}
 
 	// ** and //
 	if (c == '*' && s.peek(1) == '*') || (c == '/' && s.peek(1) == '/') {
 		s.token = exprToken(c)<<8 | exprToken(s.peek(1))
 		s.cur += 2
+
 		return true
 	}
 
@@ -747,6 +818,7 @@ func (s *exprParseState) nextToken() bool {
 	if s.cur+1 < len(s.expr) && s.expr[s.cur+1] == '=' && strings.IndexByte(tokenEqCharacters, c) >= 0 {
 		s.token = exprToken(c)<<8 | '='
 		s.cur += 2
+
 		return true
 	}
 
@@ -754,10 +826,14 @@ func (s *exprParseState) nextToken() bool {
 	if strings.IndexByte(tokenCharacters, c) >= 0 {
 		s.token = exprToken(c)
 		s.cur++
+
 		return true
 	}
 
-	// identifiers
+	return s.scanIdentifier()
+}
+
+func (s *exprParseState) scanIdentifier() bool {
 	if r, size := s.peekRune(); size > 0 && (size != 1 || r != utf8.RuneError) && isExprIdentStart(r) {
 		start := s.cur
 
@@ -770,16 +846,17 @@ func (s *exprParseState) nextToken() bool {
 			s.cur += size
 		}
 		name := s.expr[start:s.cur]
-		s.tokenbuf.Reset()
-		s.tokenbuf.WriteString(name)
+		s.tokenName = name
 
 		for _, kw := range exprKeywords {
 			if name == kw.name {
 				s.token = kw.token
+
 				return true
 			}
 		}
 		s.token = tokenID
+
 		return true
 	}
 
@@ -808,6 +885,7 @@ func (s *exprParseState) functionArgs() int {
 			if !s.nextToken() {
 				return -1
 			}
+
 			return argCount
 		default:
 			return -1
@@ -831,63 +909,72 @@ func (s *exprParseState) atom() bool {
 		if !s.nextToken() || !s.unary() {
 			return false
 		}
+
 		return s.addFunc(&negateDef)
 	case '(':
 		return s.nextToken() && s.parseExpr() && s.token == ')' && s.nextToken()
 	case tokenNumber:
 		s.addOp(opConst, 1).dval = s.tokenval
+
 		return s.nextToken()
 	case tokenID:
-		name := s.tokenbuf.String()
-		// parameters: reverse order so the last duplicate name wins
-		for i, v := range slices.Backward(s.paramNames) {
-			if name == v {
-				s.addOp(opParameter, 1).ival = i
-				return s.nextToken()
-			}
-		}
-		// builtin constants
-		for i := range builtinConsts {
-			if name == builtinConsts[i].name {
-				s.addOp(opConst, 1).dval = builtinConsts[i].value
-				return s.nextToken()
-			}
-		}
-		// builtin functions, other arities of the same name follow
-		for i := range builtinOps {
-			if name == builtinOps[i].name {
-				args := s.functionArgs()
-				if args != builtinOps[i].arity {
-					for j := i + 1; j < len(builtinOps); j++ {
-						if builtinOps[j].arity == args && builtinOps[j].name == builtinOps[i].name {
-							i = j
-							break
-						}
-					}
-				}
-				if i >= len(builtinOps) || builtinOps[i].arity != args {
-					return false
-				}
-				return s.addFunc(&builtinOps[i])
-			}
-		}
-		// min and max take any positive count
-		if name == "min" || name == "max" {
-			count := s.functionArgs()
-			if count <= 0 {
-				return false
-			}
-			code := opMin
-			if name == "max" {
-				code = opMax
-			}
-			s.addOp(code, 1-count).ival = count
-			return true
-		}
-		return false
+		return s.identifier(s.tokenName)
 	default:
 		return false
 	}
+}
+
+func (s *exprParseState) identifier(name string) bool {
+	// parameters: reverse order so the last duplicate name wins
+	for i, v := range slices.Backward(s.paramNames) {
+		if name == v {
+			s.addOp(opParameter, 1).ival = i
+
+			return s.nextToken()
+		}
+	}
+
+	// builtin constants
+	for i := range builtinConsts {
+		if name == builtinConsts[i].name {
+			s.addOp(opConst, 1).dval = builtinConsts[i].value
+
+			return s.nextToken()
+		}
+	}
+
+	// builtin functions, other arities of the same name follow
+	for i := range builtinOps {
+		if name != builtinOps[i].name {
+			continue
+		}
+
+		args := s.functionArgs()
+		for j := i; j < len(builtinOps); j++ {
+			if builtinOps[j].arity == args && builtinOps[j].name == name {
+				return s.addFunc(&builtinOps[j])
+			}
+		}
+
+		return false
+	}
+
+	// min and max take any positive count
+	if name == "min" || name == "max" {
+		count := s.functionArgs()
+		if count <= 0 {
+			return false
+		}
+		code := opMin
+		if name == "max" {
+			code = opMax
+		}
+		s.addOp(code, 1-count).ival = count
+
+		return true
+	}
+
+	return false
 }
 
 func (s *exprParseState) unary() bool {
@@ -906,8 +993,10 @@ func (s *exprParseState) unary() bool {
 		if !s.nextToken() || !s.unary() {
 			return false
 		}
+
 		return s.addFunc(&powDef)
 	}
+
 	return true
 }
 
@@ -917,37 +1006,22 @@ func (s *exprParseState) mul() bool {
 	}
 
 	for {
+		var f *builtinOp
+
 		switch s.token {
 		case '*':
-			if !s.nextToken() || !s.unary() {
-				return false
-			}
-			if !s.addFunc(&mulDef) {
-				return false
-			}
+			f = &mulDef
 		case '/':
-			if !s.nextToken() || !s.unary() {
-				return false
-			}
-			if !s.addFunc(&divDef) {
-				return false
-			}
+			f = &divDef
 		case tokenFloorDiv:
-			if !s.nextToken() || !s.unary() {
-				return false
-			}
-			if !s.addFunc(&floorDivDef) {
-				return false
-			}
+			f = &floorDivDef
 		case '%':
-			if !s.nextToken() || !s.unary() {
-				return false
-			}
-			if !s.addFunc(&modDef) {
-				return false
-			}
+			f = &modDef
 		default:
 			return true
+		}
+		if !s.nextToken() || !s.unary() || !s.addFunc(f) {
+			return false
 		}
 	}
 }
@@ -1000,6 +1074,7 @@ func (s *exprParseState) cmpChain(curFunc exprFunc) bool {
 	} else if !s.addFunc(&builtinOp{arity: 2, fn: curFunc}) {
 		return false
 	}
+
 	return true
 }
 
@@ -1012,8 +1087,10 @@ func (s *exprParseState) cmp() bool {
 		if !s.nextToken() || !s.add() {
 			return false
 		}
+
 		return s.cmpChain(f)
 	}
+
 	return true
 }
 
@@ -1027,8 +1104,10 @@ func (s *exprParseState) not() bool {
 		if !s.nextToken() || !s.not() {
 			return false
 		}
+
 		return s.addFunc(&notDef)
 	}
+
 	return s.cmp()
 }
 
@@ -1043,6 +1122,7 @@ func (s *exprParseState) and() bool {
 		}
 		s.setJump(jump)
 	}
+
 	return true
 }
 
@@ -1057,6 +1137,7 @@ func (s *exprParseState) or() bool {
 		}
 		s.setJump(jump)
 	}
+
 	return true
 }
 
@@ -1100,6 +1181,7 @@ func (s *exprParseState) parseExpr() bool {
 		// no actual jumps happened: restore the previous barrier
 		s.lastJmp = prevLastJmp
 	}
+
 	return true
 }
 
@@ -1117,7 +1199,9 @@ func ParseExpr(expression string, paramNames []string) (*Expr, error) {
 	if s.nextToken() && s.parseExpr() && s.token == 0 && s.maxStack <= 1000 {
 		expr.maxStack = s.maxStack
 		expr.ops = s.ops
+
 		return expr, nil
 	}
+
 	return nil, &ParseError{Input: expression, Offset: s.cur}
 }

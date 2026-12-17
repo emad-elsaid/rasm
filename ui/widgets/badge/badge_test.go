@@ -16,6 +16,7 @@ func rgb(c core.Color) uint32 {
 	r := uint32(c[0]*255 + 0.5)
 	g := uint32(c[1]*255 + 0.5)
 	b := uint32(c[2]*255 + 0.5)
+
 	return r<<16 | g<<8 | b
 }
 
@@ -73,7 +74,8 @@ func TestBadgeSharedOptions(t *testing.T) {
 	animated := badge.Badge("animated", badge.Opts{
 		Initial:    map[string]any{"factor": 0.0},
 		Animate:    map[string]any{"factor": 1.0},
-		Transition: map[string]any{"duration": 1.0}})
+		Transition: map[string]any{"duration": 1.0},
+	})
 
 	require.Zero(t, fixed.Weight)
 	require.Equal(t, float32(2), weighted.Weight)
@@ -94,6 +96,7 @@ func TestBadgeDisabledDimsPill(t *testing.T) {
 		r := gpu.NewRaster(160, 60)
 		ctx.Render(r, 160, 60, true)
 		px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+
 		return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)
 	}
 

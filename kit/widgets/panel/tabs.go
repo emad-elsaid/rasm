@@ -12,6 +12,7 @@ func currentPage(n *kit.Node) *kit.Node {
 	if n.Current >= 0 && n.Current < len(n.Kids) {
 		return n.Kids[n.Current]
 	}
+
 	return nil
 }
 
@@ -70,6 +71,7 @@ func stripReveal(n *kit.Node, off, total, view, p, w, cw int) int {
 	} else if p+w-off > view-r {
 		off = p + w - view + cw + stripPeek(n)
 	}
+
 	return min(max(off, 0), mx)
 }
 
@@ -77,6 +79,7 @@ func stripWheelStep(n *kit.Node, e *kit.InputEvent) int {
 	if e.WheelY != 0 {
 		return kit.ScrollTake(&stateOf(n).wheelRem, e.WheelY)
 	}
+
 	return e.Delta * 2 * kit.RendererOf(n).Unit()
 }
 
@@ -84,6 +87,7 @@ func stateOf(n *kit.Node) *stripState {
 	if kit.Is[*Tabs](n) {
 		return &n.Widget.(*Tabs).strip
 	}
+
 	return &n.Widget.(*Sidetabs).strip
 }
 
@@ -104,13 +108,12 @@ func syncReveal(n *kit.Node) {
 	}
 }
 
-func setStrip(n *kit.Node, field *int, v int) bool {
+func setStrip(n *kit.Node, field *int, v int) {
 	if *field == v {
-		return false
+		return
 	}
 	*field = v
 	kit.Invalidate(n)
-	return true
 }
 
 func tabH(n *kit.Node) int {
@@ -130,6 +133,7 @@ func tabsTotal(rd *kit.Renderer, n *kit.Node) int {
 		}
 		total += int(rd.TextWidth(s, false)) + 2*kit.RendererOf(n).Unit()
 	}
+
 	return total
 }
 
@@ -151,8 +155,8 @@ func tabsReveal(rd *kit.Renderer, n *kit.Node, i int) {
 	setStrip(n, &n.ScrollX, stripReveal(n, tabsOff(rd, n), total, n.W, p, w, tabChevronW(n)))
 }
 
-func tabsScrollBy(rd *kit.Renderer, n *kit.Node, d int) bool {
-	return setStrip(n, &n.ScrollX, stripOff(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
+func tabsScrollBy(rd *kit.Renderer, n *kit.Node, d int) {
+	setStrip(n, &n.ScrollX, stripOff(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
 }
 
 // tabsChevron is hotChevronPrev/Next when (x, y) is on a visible chevron, else 0.
@@ -167,21 +171,24 @@ func tabsChevron(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	if off < mx && x >= n.X+n.W-cw && x < n.X+n.W {
 		return hotChevronNext
 	}
+
 	return 0
 }
 
 func tabGeom(rd *kit.Renderer, n *kit.Node, i int) (x, w int) {
 	xx := n.X - tabsOff(rd, n)
-	for k := 0; k < len(n.Items.V); k++ {
+	for k := range len(n.Items.V) {
 		tw := int(rd.TextWidth(n.Items.V[k], false)) + 2*kit.RendererOf(n).Unit()
 		if k == i {
 			return xx, tw
 		}
 		xx += tw + 2
 	}
+
 	return xx, 0
 }
 
+// Measure reserves space for the largest page to avoid resizing on selection.
 func (widget *Tabs) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	pw, ph, tabsW := 0, 0, 0
@@ -195,7 +202,13 @@ func (widget *Tabs) Measure(rd *kit.Renderer) (int, int) {
 	for _, s := range n.Items.V {
 		tabsW += int(rd.TextWidth(s, false)) + 2*kit.RendererOf(n).Unit() + 2
 	}
-	return max(min(tabsW, 12*kit.RendererOf(n).Unit()), pw), tabH(n) + ph // the strip scrolls, it does not force the width
+
+	return max(
+			min(tabsW, 12*kit.RendererOf(n).Unit()),
+			pw,
+		), tabH(
+			n,
+		) + ph // the strip scrolls, it does not force the width
 }
 
 func tabsArrange(rd *kit.Renderer, n *kit.Node) {
@@ -218,15 +231,17 @@ func tabsTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 		return -1
 	}
 
-	for i := 0; i < len(n.Items.V); i++ {
+	for i := range len(n.Items.V) {
 		tx, tw := tabGeom(rd, n, i)
 		if x >= tx && x < tx+tw {
 			return i
 		}
 	}
+
 	return -1
 }
 
+// Hit routes hits to the tab strip or current page.
 func (widget *Tabs) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	if y < n.Y+tabH(n) {
@@ -235,6 +250,7 @@ func (widget *Tabs) Hit(x, y int) *kit.Node {
 	if page := currentPage(n); page != nil {
 		return kit.Hit(page, x, y)
 	}
+
 	return nil
 }
 
@@ -242,6 +258,7 @@ func tabsHot(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	if c := tabsChevron(rd, n, x, y); c != 0 {
 		return c
 	}
+
 	return tabsTabAt(rd, n, x, y)
 }
 
@@ -255,6 +272,7 @@ func tabsPress(n *kit.Node, e *kit.InputEvent) int {
 	default:
 		tabsSelect(n, hot)
 	}
+
 	return 1
 }
 
@@ -263,13 +281,16 @@ func tabsMove(n *kit.Node, e *kit.InputEvent) int {
 	if hot != n.Hot {
 		n.Hot = hot
 		kit.Invalidate(n)
+
 		return 1
 	}
+
 	return 0
 }
 
 func tabsLeave(n *kit.Node) int {
 	n.Hot = -1
+
 	return 1
 }
 
@@ -280,13 +301,16 @@ func tabsWheel(n *kit.Node, e *kit.InputEvent) int {
 			d = 1
 		}
 		tabsSelect(n, n.Current-d)
+
 		return 1
 	}
 	rd := kit.RendererOf(n)
 	if e.Y < n.Y+tabH(n) && tabsOverflow(rd, n) {
 		tabsScrollBy(rd, n, -stripWheelStep(n, e))
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -346,6 +370,7 @@ func tabsDraw(rd *kit.Renderer, n *kit.Node) {
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, kit.CnrAll&^kit.CnrTL, c)
 }
 
+// DrawTree paints the tab strip and visible page.
 func (widget *Tabs) DrawTree(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	if !n.Visible() {
@@ -391,6 +416,7 @@ func sideTabY(n *kit.Node, i int) int {
 			y += sideGap(n)
 		}
 	}
+
 	return y
 }
 
@@ -398,6 +424,7 @@ func sideTotal(n *kit.Node) int {
 	if len(n.Kids) == 0 {
 		return 0
 	}
+
 	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH(n) + sideGap(n)
 }
 
@@ -425,12 +452,15 @@ func sideReveal(n *kit.Node, i int) {
 	setStrip(n, &n.Scroll, stripReveal(n, sideOff(n), sideTotal(n), n.H, p, sideTabH(n), sideChevronH(n)))
 }
 
-func sideScrollBy(n *kit.Node, d int) bool {
-	return setStrip(n, &n.Scroll, stripOff(sideOff(n)+d, sideTotal(n), n.H))
+func sideScrollBy(n *kit.Node, d int) {
+	setStrip(n, &n.Scroll, stripOff(sideOff(n)+d, sideTotal(n), n.H))
 }
 
 func sideChevron(n *kit.Node, x, y int) int {
-	if x < n.X || x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H || !sideOverflow(n) {
+	if x < n.X || x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H {
+		return 0
+	}
+	if !sideOverflow(n) {
 		return 0
 	}
 	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
@@ -440,9 +470,11 @@ func sideChevron(n *kit.Node, x, y int) int {
 	if off < mx && y >= n.Y+n.H-ch {
 		return hotChevronNext
 	}
+
 	return 0
 }
 
+// Measure combines the sidebar width with the current page size.
 func (widget *Sidetabs) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	pw, ph := 0, 0
@@ -453,6 +485,7 @@ func (widget *Sidetabs) Measure(rd *kit.Renderer) (int, int) {
 	if len(n.Kids) > 0 {
 		rh = max(ph, sideTabY(n, len(n.Kids)-1)-n.Y+sideTabH(n)+sideGap(n))
 	}
+
 	return sideBarW(n) + pw, rh
 }
 
@@ -482,9 +515,11 @@ func sidetabsTabAt(n *kit.Node, x, y int) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
+// Hit routes hits to the icon strip or current page.
 func (widget *Sidetabs) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	if x < n.X+sideBarW(n) {
@@ -493,6 +528,7 @@ func (widget *Sidetabs) Hit(x, y int) *kit.Node {
 	if page := currentPage(n); page != nil {
 		return kit.Hit(page, x, y)
 	}
+
 	return nil
 }
 
@@ -500,6 +536,7 @@ func sidetabsHot(n *kit.Node, x, y int) int {
 	if c := sideChevron(n, x, y); c != 0 {
 		return c
 	}
+
 	return sidetabsTabAt(n, x, y)
 }
 
@@ -512,9 +549,11 @@ func sidetabsPress(n *kit.Node, e *kit.InputEvent) int {
 	default:
 		tabsSelect(n, hot)
 	}
+
 	return 1
 }
 
+// PointerMove updates the hovered icon and its tooltip.
 func (widget *Sidetabs) PointerMove(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	hot := sidetabsHot(n, e.X, e.Y)
@@ -527,14 +566,17 @@ func (widget *Sidetabs) PointerMove(e *kit.InputEvent) int {
 			n.Desc = ""
 		}
 		kit.Invalidate(n)
+
 		return 1
 	}
+
 	return 0
 }
 
 func sidetabsWheel(n *kit.Node, e *kit.InputEvent) int {
 	if e.Mods&kit.Ctrl == 0 && e.X < n.X+sideBarW(n) && sideOverflow(n) {
 		sideScrollBy(n, -stripWheelStep(n, e))
+
 		return 1
 	}
 	if e.Mods&kit.Ctrl != 0 || e.X < n.X+sideBarW(n) {
@@ -543,8 +585,10 @@ func sidetabsWheel(n *kit.Node, e *kit.InputEvent) int {
 			d = 1
 		}
 		tabsSelect(n, n.Current-d)
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -589,18 +633,22 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 		rd.Icon(n.ItemIcon(i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
 	}
 	if ov {
-		off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
-		if off > 0 {
-			chevronDraw(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == hotChevronPrev)
-		}
-		if off < mx {
-			chevronDraw(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == hotChevronNext)
-		}
+		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
 	}
 }
 
-// Tabs: the tabs as items, and a reader picking one.
+func drawSideChevrons(rd *kit.Renderer, n *kit.Node, bw int) {
+	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
+	if off > 0 {
+		chevronDraw(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == hotChevronPrev)
+	}
+	if off < mx {
+		chevronDraw(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == hotChevronNext)
+	}
+}
+
+// A11yItem reports a tab label, selection state and bounds.
 func (widget *Tabs) A11yItem(i int, r *kit.A11yNode) bool {
 	n := widget.BaseWidget()
 	if i >= len(n.Items.V) {
@@ -614,83 +662,106 @@ func (widget *Tabs) A11yItem(i int, r *kit.A11yNode) bool {
 		r.Flags |= kit.A11ySelected
 	}
 	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH(n))
+
 	return true
 }
 
+// A11yDo selects a tab on an accessibility click.
 func (widget *Tabs) A11yDo(item, action int) int {
 	n := widget.BaseWidget()
 	if item < 0 || action != kit.A11yClick {
 		return 0
 	}
 	tabsSelect(n, item)
+
 	return 1
 }
 
+// Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
 	kit.Base
 	strip stripState
 }
 
+// Leave clears the hovered tab or chevron.
 func (widget *Tabs) Leave() int {
 	return tabsLeave(&widget.Base)
 }
 
+// Arrange shows only the current page below the strip.
 func (widget *Tabs) Arrange(rd *kit.Renderer) {
 	tabsArrange(rd, &widget.Base)
 }
 
+// Draw paints tab labels and available scroll chevrons.
 func (widget *Tabs) Draw(rd *kit.Renderer) {
 	tabsDraw(rd, &widget.Base)
 }
 
+// Press selects a tab or pages the strip with a chevron.
 func (widget *Tabs) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return tabsPress(n, e)
 }
 
+// PointerMove tracks the hovered tab or scroll chevron.
 func (widget *Tabs) PointerMove(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return tabsMove(n, e)
 }
 
+// Wheel scrolls an overflowing strip or changes the selected page.
 func (widget *Tabs) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return tabsWheel(n, e)
 }
 
+// Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
 	kit.Base
 	kit.IconItems
 	strip stripState
 }
 
+// Leave clears the hovered sidebar item.
 func (widget *Sidetabs) Leave() int {
 	return tabsLeave(&widget.Base)
 }
 
+// Arrange places the current page to the right of the icon strip.
 func (widget *Sidetabs) Arrange(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	sidetabsArrange(rd, n)
 }
 
+// Draw paints grouped icons and overflow chevrons.
 func (widget *Sidetabs) Draw(rd *kit.Renderer) {
 	sidetabsDraw(rd, &widget.Base)
 }
 
+// Press selects a page or scrolls by a sidebar page.
 func (widget *Sidetabs) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return sidetabsPress(n, e)
 }
 
+// Wheel scrolls overflowing icons or switches pages with Ctrl.
 func (widget *Sidetabs) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return sidetabsWheel(n, e)
 }
 
+// WidgetInfo exposes a tab list with a current page index.
 func (*Tabs) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "tabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }
 
+// WidgetInfo exposes the sidebar as a tab list with a current page index.
 func (*Sidetabs) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "sidetabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }

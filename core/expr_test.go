@@ -22,6 +22,7 @@ func mustEval(t *testing.T, expression string, params ...float64) float64 {
 	require.True(t, expr.IsValid(), "parse %q", expression)
 	result, status := expr.Eval(params)
 	require.Equal(t, EvalSuccess, status, "eval %q", expression)
+
 	return result
 }
 
@@ -29,16 +30,20 @@ func TestExprArith(t *testing.T) {
 	require.InDelta(t, 2*math.Pi, mustEval(t, "2*pi"), 1e-12)
 	require.InDelta(t, 22.5, mustEval(t, "90/4"), 1e-12)
 	require.InDelta(t, 5, mustEval(t, "05"), 1e-12) // leading zeros, as typed
+	require.InDelta(t, 50.02, mustEval(t, ".5E+2 + 2.e-2"), 1e-12)
 	require.InDelta(t, 6, mustEval(t, "a*2", 3), 1e-12)
+
 	require.InDelta(t, 8, mustEval(t, "2**3"), 1e-12)
 	require.InDelta(t, 9, mustEval(t, "3^2"), 1e-12)
 	require.InDelta(t, -4, mustEval(t, "-2**2"), 1e-12) // power binds tighter than unary minus
 	require.InDelta(t, 3, mustEval(t, "7//2"), 1e-12)
 	require.InDelta(t, 1, mustEval(t, "7%2"), 1e-12)
+
 	require.InDelta(t, 1, mustEval(t, "sin(pi/2)"), 1e-12)
 	require.InDelta(t, 5, mustEval(t, "lerp(0, 10, 0.5)"), 1e-12)
 	require.InDelta(t, 0.5, mustEval(t, "clamp(0.5)"), 1e-12)
 	require.InDelta(t, 1, mustEval(t, "clamp(2, 0, 1)"), 1e-12)
+
 	require.InDelta(t, 1, mustEval(t, "min(3, 1, 2)"), 1e-12)
 	require.InDelta(t, 5, mustEval(t, "max(3, 1, 5, 2)"), 1e-12)
 	require.InDelta(t, 60, mustEval(t, "degrees(pi/6)*2"), 1e-12)
@@ -112,12 +117,15 @@ func TestExprTernary(t *testing.T) {
 func TestExprComparisonChain(t *testing.T) {
 	expr, err := ParseExpr("a < b < c", []string{"a", "b", "c"})
 	require.NoError(t, err)
+
 	result, status := expr.Eval([]float64{1, 2, 3})
 	require.Equal(t, EvalSuccess, status)
 	require.InDelta(t, 1, result, 1e-12)
+
 	result, status = expr.Eval([]float64{1, 2, 1.5})
 	require.Equal(t, EvalSuccess, status)
-	require.InDelta(t, 0, result, 1e-12)                        // the chain breaks at b < c
+	require.InDelta(t, 0, result, 1e-12) // the chain breaks at b < c
+
 	require.InDelta(t, 0, mustEval(t, "2 == 2 == True"), 1e-12) // chains as 2==2 and 2==1
 	require.InDelta(t, 1, mustEval(t, "1 == 1 == True"), 1e-12)
 }
@@ -197,6 +205,7 @@ func TestExprMinMaxNaNFollowsC(t *testing.T) {
 	result, status := expr.Eval([]float64{math.NaN()})
 	require.Equal(t, EvalSuccess, status) // params are not fe-noted
 	require.InDelta(t, 1, result, 1e-12)
+
 	expr, err = ParseExpr("max(-1, a)", []string{"a"})
 	require.NoError(t, err)
 	result, status = expr.Eval([]float64{math.NaN()})

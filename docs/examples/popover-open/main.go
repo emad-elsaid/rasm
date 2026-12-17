@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command popover-open opens a settings popover after laying out its anchor.
 package main
 
 import (

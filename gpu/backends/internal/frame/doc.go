@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package frame: frame builder shared by the GPU backends: batching, texture atlas
-// and caches. Imports gpu only.
+// Package frame shares draw batching, texture atlases and caches across GPU backends.
 package frame

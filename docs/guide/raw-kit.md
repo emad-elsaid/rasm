@@ -277,8 +277,7 @@ rd.BeginFrame(r, 200, 60)
 defer rd.EndFrame()
 
 th := kit.ActiveTheme()
-var w kit.WCol
-kit.WidgetState(&w, &th.Regular, 0)
+w := kit.WidgetState(&th.Regular, 0)
 
 rect := kit.Rect{Xmin: 20, Ymin: 20, Xmax: 140, Ymax: 48}
 rd.WidgetBut(&w, rect, 0, kit.CnrAll)

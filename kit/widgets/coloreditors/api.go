@@ -13,6 +13,7 @@ func NewRamp() *Ramp {
 	d.col[0][3] = 1
 	d.col[1] = [4]float32{1, 1, 1, 1}
 	w.data = *d
+
 	return w
 }
 
@@ -28,6 +29,7 @@ func NewCurve() *Curve {
 	}
 	w.data = *d
 	w.HeightUnits = 8
+
 	return w
 }
 
@@ -39,6 +41,7 @@ func NewNormal() *Normal {
 	w.Color[1] = 0
 	w.Color[2] = 1
 	w.HeightUnits = 4
+
 	return w
 }
 
@@ -47,5 +50,6 @@ func NewHistogram() *Histogram {
 	w := &Histogram{}
 	kit.InitBase(w)
 	w.HeightUnits = 5
+
 	return w
 }

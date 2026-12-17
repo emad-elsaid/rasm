@@ -13,6 +13,7 @@ func decodeOK(t *testing.T, data []byte) *ImBuf {
 	t.Helper()
 	ib, err := Decode(data, 0, 0)
 	require.NoError(t, err)
+
 	return ib
 }
 

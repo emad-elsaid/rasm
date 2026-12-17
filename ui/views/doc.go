@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package views: ui constructors for lists, trees, panels, file browser and text
-// areas. Imports kit, kit/widgets and ui/core.
+// Package views builds lists, trees, panels, file browsers and text areas.
 package views

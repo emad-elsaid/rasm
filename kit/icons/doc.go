@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package icons: the icon set: vector and SVG data with their rasterization. Imports
-// gpu only.
+// Package icons rasterizes BUI vector icons and Blender SVG icons.
 package icons

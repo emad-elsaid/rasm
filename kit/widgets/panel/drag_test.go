@@ -53,6 +53,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	ctx.Layout()
 	require.Greater(t, a.H, 0)
 	require.Greater(t, b.H, 0)
+
 	return &dragRig{
 		ctx: ctx, root: root, a: a, b: b,
 		horizontal: kit.IsHorizontalStack(root),
@@ -75,6 +76,7 @@ func (r *dragRig) past(n *kit.Node) dragPoint {
 	} else {
 		p.Y = n.Y + n.H/2 + 2
 	}
+
 	return p
 }
 
@@ -86,6 +88,7 @@ func (r *dragRig) before(n *kit.Node) dragPoint {
 	} else {
 		p.Y = n.Y + n.H/2 - 2
 	}
+
 	return p
 }
 
@@ -103,9 +106,12 @@ func TestPanelDragFollowsPointerAndShiftsSiblings(t *testing.T) {
 		parent string
 		back   bool
 	}{
-		{"column", false}, {"column", true},
-		{"row", false}, {"row", true},
-		{"split", false}, {"split", true},
+		{"column", false},
+		{"column", true},
+		{"row", false},
+		{"row", true},
+		{"split", false},
+		{"split", true},
 	}
 	for _, tc := range cases {
 		name := fmt.Sprintf("%s forward", tc.parent)
@@ -360,9 +366,12 @@ func TestPanelDragReleaseCommitsOnce(t *testing.T) {
 		from   int
 		to     int
 	}{
-		{"column", false, 0, 1}, {"column", true, 1, 0},
-		{"row", false, 0, 1}, {"row", true, 1, 0},
-		{"split", false, 0, 1}, {"split", true, 1, 0},
+		{"column", false, 0, 1},
+		{"column", true, 1, 0},
+		{"row", false, 0, 1},
+		{"row", true, 1, 0},
+		{"split", false, 0, 1},
+		{"split", true, 1, 0},
 	}
 	for _, tc := range cases {
 		name := fmt.Sprintf("%s forward", tc.parent)
@@ -586,6 +595,7 @@ func TestPanelDragReorderAxis(t *testing.T) {
 				return dragPoint{r.b.X + r.b.W/2 + 2, start.Y}
 			},
 		},
+
 		{
 			name:   "row follows X",
 			parent: "row",
@@ -602,6 +612,7 @@ func TestPanelDragReorderAxis(t *testing.T) {
 				return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
 			},
 		},
+
 		{
 			name:   "split follows X",
 			parent: "split",
@@ -619,6 +630,7 @@ func TestPanelDragReorderAxis(t *testing.T) {
 			},
 		},
 	}
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newDragRigIn(t, tc.parent)
@@ -631,6 +643,7 @@ func TestPanelDragReorderAxis(t *testing.T) {
 			if !tc.swaps {
 				require.Equal(t, r.a, r.root.Kids[0], "the wrong axis does not reorder")
 				require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
+
 				return
 			}
 			require.Equal(t, r.b, r.root.Kids[0])

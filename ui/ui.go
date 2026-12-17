@@ -11,6 +11,7 @@ import (
 // Align is a label's text alignment.
 type Align = core.Align
 
+// Label text alignments.
 const (
 	AlignLeft   = core.AlignLeft
 	AlignCenter = core.AlignCenter
@@ -58,10 +59,9 @@ func Unbind(ctx *kit.Context) {
 	core.Unbind(ctx)
 }
 
-// Replace puts new where old is among parent's children and returns new,
-// or nil when old is not a child.
-func Replace(parent, old, new *kit.Node) *kit.Node {
-	return core.Replace(parent, old, new)
+// Replace swaps old for replacement and returns the inserted node, or nil on failure.
+func Replace(parent, old, replacement *kit.Node) *kit.Node {
+	return core.Replace(parent, old, replacement)
 }
 
 // Click invokes n's OnClick as the upstream Button.click does, when n is

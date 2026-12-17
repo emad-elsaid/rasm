@@ -1,10 +1,6 @@
-// Package app provides the application facade for a component tree.
-//
-// It owns a column root in a kit context and opens it in a native window for
-// Run. The input methods drive the same context headlessly (tests, tools).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Package app hosts a UI tree in a window or a headless context.
 package app
 
 import (
@@ -80,15 +76,18 @@ func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	app.Ctx.ContextMenuOpener = menus.OpenMenu
 	app.Ctx.Picker = o.Picker
 	if app.Ctx.Picker == nil {
-		app.Ctx.Picker = kit.FilePickerFunc(func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-			return filebrowser.FileDialog(app.newWindow, title, mode, dir, file, filters, multiple)
-		})
+		app.Ctx.Picker = kit.FilePickerFunc(
+			func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
+				return filebrowser.FileDialog(app.newWindow, title, mode, dir, file, filters, multiple)
+			},
+		)
 	}
 	app.Ctx.A11y = o.A11y
 	core.Bind(app.Ctx)
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)
 	}
+
 	return app
 }
 
@@ -116,6 +115,7 @@ func (a *App) Add(children ...*kit.Node) *kit.Node {
 	if added == 1 {
 		return first
 	}
+
 	return a.Root
 }
 
@@ -132,6 +132,7 @@ func (a *App) Cursor() int {
 	if a == nil || a.Ctx == nil {
 		return kit.CursorDefault
 	}
+
 	return a.Ctx.Cursor
 }
 
@@ -145,9 +146,11 @@ func (a *App) Render(w, h int, full bool) int {
 	}
 	if a.Window != nil && a.Window.IsOpen() {
 		r := a.Window.Raster()
+
 		return a.Ctx.Render(r, r.Width(), r.Height(), full)
 	}
-	_, regions := a.renderRaster(w, h, full)
+	_, regions := a.renderFrame(w, h, full)
+
 	return regions
 }
 
@@ -157,22 +160,9 @@ func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	if a == nil || a.Ctx == nil {
 		return nil
 	}
-	r, _ := a.renderRaster(w, h, full)
-	return r
-}
+	r, _ := a.renderFrame(w, h, full)
 
-func (a *App) renderRaster(w, h int, full bool) (*gpu.Raster, int) {
-	if w <= 0 {
-		w = a.Size[0]
-	}
-	if h <= 0 {
-		h = a.Size[1]
-	}
-	if a.Raster == nil || a.Raster.Width() != w || a.Raster.Height() != h {
-		a.Raster = gpu.NewRaster(w, h)
-		full = true
-	}
-	return a.Raster, a.Ctx.Render(a.Raster, w, h, full)
+	return r
 }
 
 // Press is the context's BK_press.
@@ -180,6 +170,7 @@ func (a *App) Press(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Press(x, y, mods)
 }
 
@@ -188,6 +179,7 @@ func (a *App) Release(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Release(x, y, mods)
 }
 
@@ -196,6 +188,7 @@ func (a *App) Motion(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Motion(x, y, mods)
 }
 
@@ -204,6 +197,7 @@ func (a *App) ContextMenu(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.ContextMenu(x, y, mods)
 }
 
@@ -214,6 +208,7 @@ func (a *App) Key(char, keysym string, keycode, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Key(char, keysym, mods)
 }
 
@@ -222,6 +217,7 @@ func (a *App) KeyRelease(keysym string, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.KeyRelease(keysym, mods)
 }
 
@@ -230,6 +226,7 @@ func (a *App) Wheel(x, y, delta, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Wheel(x, y, delta, mods)
 }
 
@@ -238,6 +235,7 @@ func (a *App) Magnify(x, y int, delta float32, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Magnify(x, y, delta, mods)
 }
 
@@ -246,26 +244,14 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
+
 	return a.Ctx.Rotate(x, y, degrees, mods)
 }
 
-// Open creates and shows the window without running the loop: upstream's
-// App.open. It returns the window, or nil when no display is available.
 // ErrAppClosed is returned by Open once the app is closed or has no context.
 var ErrAppClosed = errors.New("app is closed")
 
-func (a *App) newWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
-	newWindow := a.Opts.NewWindow
-	if newWindow == nil {
-		newWindow = host.NewWindow
-	}
-	window, err := newWindow(title, ctx, w, h)
-	if err == nil && window == nil {
-		return nil, kit.ErrNoHost
-	}
-	return window, err
-}
-
+// Open shows or reuses the app window without running its event loop.
 func (a *App) Open() (kit.HostWindow, error) {
 	if a == nil || a.Ctx == nil || a.closed {
 		return nil, ErrAppClosed
@@ -283,6 +269,7 @@ func (a *App) Open() (kit.HostWindow, error) {
 	}
 	w.Show()
 	a.Window = w
+
 	return w, nil
 }
 
@@ -294,6 +281,7 @@ func (a *App) Run() error {
 	}
 	w.Run()
 	a.finalizeClose()
+
 	return nil
 }
 
@@ -306,6 +294,7 @@ func (a *App) RunFor(d time.Duration) error {
 	}
 	w.RunFor(d)
 	a.finalizeClose()
+
 	return nil
 }
 
@@ -319,9 +308,38 @@ func (a *App) Close() {
 	if a.Window != nil && a.Window.Running() {
 		a.pendingClose = true // free after the loop unwinds
 		a.Window.Quit()
+
 		return
 	}
 	a.finalizeClose()
+}
+
+func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int) {
+	if w <= 0 {
+		w = a.Size[0]
+	}
+	if h <= 0 {
+		h = a.Size[1]
+	}
+	if a.Raster == nil || a.Raster.Width() != w || a.Raster.Height() != h {
+		a.Raster = gpu.NewRaster(w, h)
+		full = true
+	}
+
+	return a.Raster, a.Ctx.Render(a.Raster, w, h, full)
+}
+
+func (a *App) newWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+	newWindow := a.Opts.NewWindow
+	if newWindow == nil {
+		newWindow = host.NewWindow
+	}
+	window, err := newWindow(title, ctx, w, h)
+	if err == nil && window == nil {
+		return nil, kit.ErrNoHost
+	}
+
+	return window, err
 }
 
 // finalizeClose frees the window and context once no loop is running.

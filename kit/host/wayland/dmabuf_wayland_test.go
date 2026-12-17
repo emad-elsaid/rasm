@@ -24,6 +24,7 @@ func dmaWords(b []byte) []uint32 {
 	for i := range out {
 		out[i] = dmaLE.Uint32(b[i*4:])
 	}
+
 	return out
 }
 
@@ -44,6 +45,7 @@ func dmaArr(b []byte) []byte {
 	for len(out)%4 != 0 {
 		out = append(out, 0)
 	}
+
 	return out
 }
 
@@ -63,11 +65,13 @@ func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint3
 	}
 	_, err = unix.Write(fd, b)
 	require.NoError(t, err)
+
 	return fd, size
 }
 
 func dmaFdClosed(fd int) bool {
 	_, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0)
+
 	return err == unix.EBADF
 }
 
@@ -80,6 +84,7 @@ func dmaIdx(i ...uint16) []byte {
 	for k, v := range i {
 		binary.NativeEndian.PutUint16(b[k*2:], v)
 	}
+
 	return dmaArr(b)
 }
 
@@ -98,10 +103,12 @@ func TestDmabufFeedbackParse(t *testing.T) {
 	f.Dispatch(2, -1, dmaDev(0xe280))
 	_, ready := f.formats()
 	require.False(t, ready)
+
 	f.Dispatch(4, -1, dmaDev(0xe280))
 	f.Dispatch(6, -1, dmaU32(1))
 	f.Dispatch(5, -1, dmaIdx(1, 3, 99, 1)) // 99 is a bad index, 1 repeats
 	f.Dispatch(3, -1, nil)
+
 	f.Dispatch(4, -1, dmaDev(0xe281))
 	f.Dispatch(5, -1, dmaIdx(0, 2, 1))
 	f.Dispatch(3, -1, nil)
@@ -113,7 +120,8 @@ func TestDmabufFeedbackParse(t *testing.T) {
 	tr := f.trancheList()
 	require.Len(t, tr, 2)
 	require.Equal(t, dmabufTranche{Device: 0xe280, Flags: 1, Formats: []dmabufFormat{
-		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}}}}, tr[0])
+		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
+	}}, tr[0])
 	require.Equal(t, uint64(0xe281), tr[1].Device)
 	got, _ := f.formats()
 	require.Equal(t, []dmabufFormat{
@@ -137,10 +145,12 @@ func TestDmabufFormatsFiltered(t *testing.T) {
 	h := &hostState{dmabuf: &dmabufGlobal{version: 4, feedback: newDmabufFeedback(nil)}}
 	fb := h.dmabuf.feedback
 	fd, size := dmaTableFD(t, []dmabufTableEntry{{0x3231564e, 0}, {drmFormatXRGB8888, 2}}, -1)
+
 	fb.Dispatch(1, fd, dmaU32(size))
 	fb.Dispatch(5, -1, dmaIdx(0, 1))
 	fb.Dispatch(3, -1, nil)
 	fb.Dispatch(0, -1, nil)
+
 	require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{2}}}, h.dmabufFormats())
 	_, ok := h.dmabufMainDevice()
 	require.True(t, ok)
@@ -175,12 +185,21 @@ func TestDmabufV3Modifiers(t *testing.T) {
 
 	d2 := &dmabufGlobal{version: 2}
 	d2.Dispatch(0, -1, dmaU32(drmFormatXRGB8888))
-	require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{drmModInvalid}}}, (&hostState{dmabuf: d2}).dmabufFormats())
+	require.Equal(
+		t,
+		[]dmabufFormat{{drmFormatXRGB8888, []uint64{drmModInvalid}}},
+		(&hostState{dmabuf: d2}).dmabufFormats(),
+	)
 }
 
 func TestDmabufDispatchFuzz(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	objs := []wl.Dispatcher{&dmabufGlobal{version: 3}, &dmabufGlobal{version: 4}, newDmabufFeedback(nil), &dmabufParams{h: &hostState{}}}
+	objs := []wl.Dispatcher{
+		&dmabufGlobal{version: 3},
+		&dmabufGlobal{version: 4},
+		newDmabufFeedback(nil),
+		&dmabufParams{h: &hostState{}},
+	}
 
 	for range 2000 {
 		data := make([]byte, rng.Intn(40))
@@ -204,10 +223,13 @@ func TestDmabufDispatchFuzz(t *testing.T) {
 }
 
 func TestDmabufCreateNoGlobal(t *testing.T) {
-	_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
-	require.Error(t, err)
+	for _, modifier := range []uint64{drmModLinear, drmModInvalid} {
+		_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, modifier, []dmabufPlane{{FD: 3}})
+		require.Error(t, err)
+	}
+
 	h := &hostState{dmabuf: &dmabufGlobal{}}
-	_, err = h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
+	_, err := h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
 	require.Error(t, err)
 	_, err = h.dmabufCreate(8, 8, drmFormatARGB8888, 0, nil)
 	require.Error(t, err)
@@ -234,11 +256,13 @@ func udmabuf(t *testing.T, size int) int {
 	require.NoError(t, unix.Ftruncate(mfd, int64(size)))
 	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
 	require.NoError(t, err)
+
 	c := udmabufCreate{memfd: uint32(mfd), size: uint64(size)}
 	r, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(dfd), udmabufCreateIoctl, uintptr(unsafe.Pointer(&c)))
 	if e != 0 {
 		t.Skipf("UDMABUF_CREATE: %v", e)
 	}
+
 	return int(r)
 }
 
@@ -272,6 +296,7 @@ func liveDmabufWindow(t *testing.T) *Window {
 	t.Cleanup(win.Free)
 	win.Show()
 	win.RenderNow()
+
 	return win
 }
 

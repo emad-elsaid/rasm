@@ -25,6 +25,7 @@ func writeTestGIF(t *testing.T) string {
 		for i := range img.Pix {
 			img.Pix[i] = idx
 		}
+
 		return img
 	}
 	g := &gif.GIF{Image: []*image.Paletted{frame(0), frame(1)}, Delay: []int{5, 5}}
@@ -33,6 +34,7 @@ func writeTestGIF(t *testing.T) string {
 	require.NoError(t, err)
 	require.NoError(t, gif.EncodeAll(f, g))
 	require.NoError(t, f.Close())
+
 	return path
 }
 

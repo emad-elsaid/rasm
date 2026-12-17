@@ -27,6 +27,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	idx := w.freeTimer()
 	if idx < 0 {
 		w.mu.Unlock()
+
 		return nil
 	}
 	w.nextHostTimer--
@@ -34,6 +35,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
 	w.mu.Unlock()
 	w.host.signal()
+
 	return timerHandle{w: w, key: key}
 }
 
@@ -59,6 +61,7 @@ func (w *Window) freeTimer() int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -68,6 +71,7 @@ func (w *Window) Timer(ms int) int {
 	idx := w.freeTimer()
 	if idx < 0 {
 		w.mu.Unlock()
+
 		return -1
 	}
 	id := w.nextTimer
@@ -75,6 +79,7 @@ func (w *Window) Timer(ms int) int {
 	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond)}
 	w.mu.Unlock()
 	w.host.signal()
+
 	return id
 }
 
@@ -149,30 +154,32 @@ func (h *hostState) nextWait() float64 {
 			hold := win.holdUntil.Sub(now)
 			if hold <= 0 {
 				win.mu.Unlock()
+
 				return 0
 			}
-			d := float64(hold) / 1e6
-			if wait < 0 || d < wait {
-				wait = d
-			}
+			wait = sooner(wait, float64(hold)/1e6)
 		}
 
 		for i := range win.timers {
-			if win.timers[i].id != 0 {
-				d := max(0.0, float64(win.timers[i].due.Sub(now))/1e6)
-				if wait < 0 || d < wait {
-					wait = d
-				}
+			if win.timers[i].id == 0 {
+				continue
 			}
+			wait = sooner(wait, max(0.0, float64(win.timers[i].due.Sub(now))/1e6))
 		}
 		win.mu.Unlock()
 	}
 	if h.repeatKey != 0 {
-		d := max(0.0, float64(h.repeatDue.Sub(now))/1e6)
-		if wait < 0 || d < wait {
-			wait = d
-		}
+		wait = sooner(wait, max(0.0, float64(h.repeatDue.Sub(now))/1e6))
 	}
+
+	return wait
+}
+
+func sooner(wait, d float64) float64 {
+	if wait < 0 || d < wait {
+		return d
+	}
+
 	return wait
 }
 

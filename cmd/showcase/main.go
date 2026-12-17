@@ -6,6 +6,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
@@ -86,6 +88,7 @@ func planRenderer() string {
 	if mode, err := selection.RendererRequest(); err == nil && mode != selection.Auto {
 		return mode
 	}
+
 	return host.RendererName()
 }
 
@@ -95,6 +98,7 @@ func rendererText(plan, actual, hostName string) string {
 	if actual != plan {
 		name = fmt.Sprintf("%s (fallback from %s)", name, rendererName(plan))
 	}
+
 	return fmt.Sprintf("renderer: %s · %s", name, hostName)
 }
 
@@ -107,6 +111,7 @@ func rendererName(n string) string {
 	case "webgl":
 		return "WebGL"
 	}
+
 	return "CPU"
 }
 
@@ -149,6 +154,7 @@ func (d *demo) buildHeader() *kit.Node {
 			d.flash("animations → %v", on)
 		},
 	})
+
 	return drow(title, version, uiwidgets.Spacer(ui.Opts{Weight: 8}), theme, motion)
 }
 
@@ -158,10 +164,17 @@ func (d *demo) buildFooter() *kit.Node {
 	keys := uiwidgets.Label("drag splits · wheel scrolls · drag curves and ramp stops",
 		uiwidgets.LabelOpts{Fixed: true, Color: dim()})
 	d.render = uiwidgets.Label("", uiwidgets.LabelOpts{Fixed: true, Color: dim()})
+
 	return ui.RowWith(ui.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	timeout := flag.Duration("timeout", 0, "run time (0: until the window closes)")
 	dump := flag.String("dump", "", "write the current tab as a PNG")
 	dumpTabs := flag.String("dump-tabs", "", "render every tab to PNGs in this directory")
@@ -176,13 +189,52 @@ func main() {
 	d.app = ui.NewWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
 	defer d.app.Close()
 
+	d.setupTabs(*startTab)
+	if *dumpTabs != "" || *dump != "" {
+		// the dump rasterizes on the CPU, whatever the host would pick
+		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
+		d.render.SetDescription("headless raster dump")
+	}
+	if *dumpTabs != "" {
+		return dumpAll(d, *dumpTabs)
+	}
+	if *dump != "" {
+		r := d.app.RenderRaster(0, 0, true)
+		if err := writePNG(*dump, r.Image()); err != nil {
+			return err
+		}
+		fmt.Println("wrote", *dump)
+	}
+
+	return d.runWindow(*timeout)
+}
+
+func (d *demo) runWindow(timeout time.Duration) error {
+	if !host.Supported() {
+		return errors.New("no X11 display (set DISPLAY) or use -dump-tabs DIR")
+	}
+	w, err := d.app.Open()
+	if err != nil {
+		return err
+	}
+	w.RenderNow() // the first frame attaches the presenter
+	d.refreshRender()
+	d.watchRender(w)
+	if timeout > 0 {
+		return d.app.RunFor(timeout)
+	}
+
+	return d.app.Run()
+}
+
+func (d *demo) setupTabs(startTab int) {
 	pages, tabs := d.buildPages()
 	d.tabs = tabs
 	d.app.Root.Add(d.buildHeader())
 	d.app.Root.Add(tabs)
 	d.app.Root.Add(d.buildFooter())
-	if *startTab > 0 && *startTab < len(d.pages) {
-		ui.TabsSelect(tabs, *startTab)
+	if startTab > 0 && startTab < len(d.pages) {
+		ui.TabsSelect(tabs, startTab)
 	}
 
 	d.app.Bind("f12", func() {
@@ -199,43 +251,6 @@ func main() {
 		index := i
 		combo := fmt.Sprintf("ctrl+%d", (i+1)%10)
 		d.app.Bind(combo, func() { d.goTab(index) })
-	}
-
-	if *dumpTabs != "" || *dump != "" {
-		// the dump rasterizes on the CPU, whatever the host would pick
-		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
-		d.render.SetDescription("headless raster dump")
-	}
-	if *dumpTabs != "" {
-		if err := dumpAll(d, *dumpTabs); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
-	if *dump != "" {
-		r := d.app.RenderRaster(0, 0, true)
-		if err := writePNG(*dump, r.Image()); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println("wrote", *dump)
-	}
-	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY) or use -dump-tabs DIR")
-	}
-	w, err := d.app.Open()
-	if err != nil {
-		log.Fatal(err)
-	}
-	w.RenderNow() // the first frame attaches the presenter
-	d.refreshRender()
-	d.watchRender(w)
-	if *timeout > 0 {
-		err = d.app.RunFor(*timeout)
-	} else {
-		err = d.app.Run()
-	}
-	if err != nil {
-		log.Fatal(err)
 	}
 }
 
@@ -254,6 +269,7 @@ func dumpAll(d *demo, dir string) error {
 		}
 		fmt.Println("wrote", path)
 	}
+
 	return nil
 }
 
@@ -267,6 +283,7 @@ func writePNG(path string, img image.Image) error {
 	if encodeErr != nil {
 		return encodeErr
 	}
+
 	return closeErr
 }
 
@@ -281,5 +298,6 @@ func slug(s string) string {
 			b.WriteByte('-')
 		}
 	}
+
 	return strings.TrimSuffix(b.String(), "-")
 }

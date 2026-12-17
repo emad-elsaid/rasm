@@ -146,9 +146,11 @@ func loadVulkan() (*api, uintptr, error) {
 			if required {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, name)
 			}
+
 			return nil
 		}
 		purego.RegisterFunc(dst, p)
+
 		return nil
 	}
 	for _, f := range []struct {
@@ -162,9 +164,11 @@ func loadVulkan() (*api, uintptr, error) {
 	} {
 		if err := bind(f.name, f.dst, true); err != nil {
 			_ = purego.Dlclose(lib)
+
 			return nil, 0, err
 		}
 	}
+
 	return a, lib, nil
 }
 
@@ -175,6 +179,7 @@ func (a *api) bindInstance(inst uint64) error {
 		if err != nil {
 			return 0
 		}
+
 		return a.getInstProc(inst, cs)
 	}
 	for _, f := range []struct {
@@ -214,6 +219,7 @@ func (a *api) bindInstance(inst uint64) error {
 		purego.RegisterFunc(f.dst, p)
 	}
 	a.instanceReady = true
+
 	return nil
 }
 
@@ -224,6 +230,7 @@ func (a *api) bindDevice(dev uint64) error {
 		if err != nil {
 			return 0
 		}
+
 		return a.getDeviceProc(dev, cs)
 	}
 	for _, f := range []struct {
@@ -233,6 +240,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkDestroyDevice", &a.destroyDevice},
 		{"vkDeviceWaitIdle", &a.deviceWaitIdle},
 		{"vkGetDeviceQueue", &a.getDeviceQueue},
+
 		{"vkCreateShaderModule", &a.createShaderModule},
 		{"vkDestroyShaderModule", &a.destroyShaderModule},
 		{"vkCreateRenderPass", &a.createRenderPass},
@@ -243,6 +251,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkDestroyPipelineLayout", &a.destroyPipelineLayout},
 		{"vkCreateGraphicsPipelines", &a.createGraphicsPipeline},
 		{"vkDestroyPipeline", &a.destroyPipeline},
+
 		{"vkCreateBuffer", &a.createBuffer},
 		{"vkDestroyBuffer", &a.destroyBuffer},
 		{"vkGetBufferMemoryRequirements", &a.bufferMemoryReqs},
@@ -257,12 +266,14 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkFreeMemory", &a.freeMemory},
 		{"vkMapMemory", &a.mapMemory},
 		{"vkUnmapMemory", &a.unmapMemory},
+
 		{"vkCreateCommandPool", &a.createCommandPool},
 		{"vkDestroyCommandPool", &a.destroyCommandPool},
 		{"vkAllocateCommandBuffers", &a.allocateCommandBufs},
 		{"vkResetCommandBuffer", &a.resetCommandBuffer},
 		{"vkBeginCommandBuffer", &a.beginCommandBuffer},
 		{"vkEndCommandBuffer", &a.endCommandBuffer},
+
 		{"vkCmdBeginRenderPass", &a.cmdBeginRenderPass},
 		{"vkCmdEndRenderPass", &a.cmdEndRenderPass},
 		{"vkCmdBindPipeline", &a.cmdBindPipeline},
@@ -278,6 +289,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkCmdBlitImage2", &a.cmdBlitImage2},
 		{"vkCmdPipelineBarrier", &a.cmdPipelineBarrier},
 		{"vkCmdPushConstants", &a.cmdPushConstants},
+
 		{"vkCreateFence", &a.createFence},
 		{"vkDestroyFence", &a.destroyFence},
 		{"vkWaitForFences", &a.waitForFences},
@@ -288,6 +300,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkDestroySampler", &a.destroySampler},
 		{"vkCreateSemaphore", &a.createSemaphore},
 		{"vkDestroySemaphore", &a.destroySemaphore},
+
 		{"vkCreateDescriptorSetLayout", &a.createDescSetLayout},
 		{"vkDestroyDescriptorSetLayout", &a.destroyDescSetLayout},
 		{"vkCreateDescriptorPool", &a.createDescPool},
@@ -302,6 +315,7 @@ func (a *api) bindDevice(dev uint64) error {
 		}
 		purego.RegisterFunc(f.dst, p)
 	}
+
 	// swapchain entries exist only when VK_KHR_swapchain is enabled.
 	for _, f := range []struct {
 		name string
@@ -331,5 +345,6 @@ func (a *api) bindDevice(dev uint64) error {
 		}
 	}
 	a.deviceReady = true
+
 	return nil
 }

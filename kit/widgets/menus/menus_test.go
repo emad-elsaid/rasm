@@ -5,11 +5,11 @@
 package menus
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
 	"strconv"
-
 	"strings"
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -23,6 +23,7 @@ func menuRig(t *testing.T) (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
 	return ctx, root
 }
 
@@ -296,8 +297,10 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 
 	for i := 1; i <= 10; i++ {
 		name := "I" + strconv.Itoa(i)
-		items = append(items, kit.MenuItem{Text: name, Enabled: 1,
-			Fn: func(any) {}})
+		items = append(items, kit.MenuItem{
+			Text: name, Enabled: 1,
+			Fn: func(any) {},
+		})
 	}
 	pie := OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1

@@ -25,14 +25,22 @@ type dragState struct {
 	drawn  dragPoint // where the panel draws while dragged
 }
 
+// Panel groups children under a collapsible header with optional reordering.
 type Panel struct {
 	kit.Base
 	drag     dragState
 	dragOrig float64
 }
 
+// WidgetInfo identifies a panel with interactive header controls.
 func (*Panel) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "panel", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags | kit.ClsCollapsible, DragGroup: kit.DragGroupPanel, DragCursor: kit.CursorMove}
+	return kit.Metadata{
+		Name:       "panel",
+		A11yRole:   kit.RoleGroup,
+		Flags:      kit.ClsInteractive | kit.ClsDrags | kit.ClsCollapsible,
+		DragGroup:  kit.DragGroupPanel,
+		DragCursor: kit.CursorMove,
+	}
 }
 
 func panelDragState(n *kit.Node) *dragState {
@@ -43,6 +51,7 @@ func panelDragState(n *kit.Node) *dragState {
 	if !p.drag.active {
 		return nil
 	}
+
 	return &p.drag
 }
 
@@ -53,6 +62,7 @@ func panelDragOffset(n *kit.Node) (dx, dy int) {
 	if n.DragMode != 1 || st == nil || ctx == nil || ctx.Grab != n {
 		return 0, 0 // a detached panel keeps no float
 	}
+
 	return st.drawn.X - n.X, st.drawn.Y - n.Y
 }
 
@@ -68,8 +78,10 @@ func panelShift(n *kit.Node, dx, dy int) {
 
 // panelReorder moves the kid at self to target, shifting the between.
 func panelReorder(p *kit.Node, self, target int) {
-	if p == nil || self == target || self < 0 || target < 0 ||
-		self >= len(p.Kids) || target >= len(p.Kids) {
+	if p == nil || self == target {
+		return
+	}
+	if min(self, target) < 0 || max(self, target) >= len(p.Kids) {
 		return
 	}
 	n := p.Kids[self]
@@ -102,6 +114,7 @@ func panelLiftRect(n *kit.Node) kit.Rect {
 		p = st.drawn
 	}
 	const m = 6 // the panel outline and its text shadow
+
 	return kit.R(p.X-m, p.Y-m, n.W+2*m, n.H+2*m)
 }
 
@@ -134,6 +147,7 @@ func panelEndDrag(n *kit.Node) {
 
 func panelIsSub(n *kit.Node) bool {
 	p := n.Parent
+
 	return p != nil && p.Parent != nil && kit.Is[*Panel](p.Parent) &&
 		p.Parent.Body == p
 }
@@ -146,6 +160,7 @@ func panelGripW(n *kit.Node) int {
 	if panelIsSub(n) {
 		return 0
 	}
+
 	return kit.IRound(1.15 * float32(kit.RendererOf(n).Unit())) // from xmax - 1.15 units
 }
 
@@ -171,36 +186,42 @@ func panelBodyLayout(rd *kit.Renderer, n *kit.Node, place bool) (int, int) {
 			}
 			w = max(w, cw)
 			y += ch
-		} else {
-			if inContent {
-				y += gap // the gap between rows
-			} else {
-				y += p // the top margin
-			}
-			inContent = true
-			if place {
-				kit.Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
-			}
-			w = max(w, cw+2*p)
-			y += ch
+			continue
 		}
+
+		if inContent {
+			y += gap // the gap between rows
+		} else {
+			y += p // the top margin
+		}
+		inContent = true
+		if place {
+			kit.Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
+		}
+		w = max(w, cw+2*p)
+		y += ch
 	}
 	if inContent {
 		y += p
 	}
+
 	return w, y
 }
 
+// Measure includes margins around content blocks but not adjoining subpanels.
 func (b *panelBodyWidget) Measure(rd *kit.Renderer) (int, int) {
 	n := b.BaseWidget()
+
 	return panelBodyLayout(rd, n, false)
 }
 
+// Arrange insets content rows and gives subpanels the full width.
 func (b *panelBodyWidget) Arrange(rd *kit.Renderer) {
 	n := b.BaseWidget()
 	panelBodyLayout(rd, n, true)
 }
 
+// Measure combines the header with the visible body height.
 func (widget *Panel) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	body := Body(n)
@@ -221,6 +242,7 @@ func (widget *Panel) Measure(rd *kit.Renderer) (int, int) {
 		t := n.Anim // smoothstep, like Blender's panel animation
 		open = t * t * (3 - 2*t)
 	}
+
 	return max(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
 }
 
@@ -244,6 +266,7 @@ func panelHeaderWidgetsW(rd *kit.Renderer, n *kit.Node) float32 {
 			count++
 		}
 	}
+
 	return w
 }
 
@@ -253,9 +276,20 @@ func panelTitleX(rd *kit.Renderer, n *kit.Node) float32 {
 	if panelIsSub(n) {
 		sub = 0.7
 	}
-	return float32(n.X) + sub*float32(kit.RendererOf(n).Unit()) + 1.1*float32(kit.RendererOf(n).Unit()) + panelHeaderWidgetsW(rd, n)
+
+	return float32(
+		n.X,
+	) + sub*float32(
+		kit.RendererOf(n).Unit(),
+	) + 1.1*float32(
+		kit.RendererOf(n).Unit(),
+	) + panelHeaderWidgetsW(
+		rd,
+		n,
+	)
 }
 
+// Arrange positions the header controls and body within the panel.
 func (widget *Panel) Arrange(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	hh := panelHeaderH(n)
@@ -287,6 +321,7 @@ func (widget *Panel) Arrange(rd *kit.Renderer) {
 	n.Value = kit.Btof(n.Flags&kit.NFCollapsed == 0)
 }
 
+// Hit routes pointer hits between header controls and visible content.
 func (widget *Panel) Hit(x, y int) *kit.Node {
 	n := widget.BaseWidget()
 	if y < n.Y+panelHeaderH(n) {
@@ -298,8 +333,10 @@ func (widget *Panel) Hit(x, y int) *kit.Node {
 				return f
 			}
 		}
+
 		return n
 	}
+
 	return kit.Hit(Body(n), x, y)
 }
 
@@ -309,6 +346,7 @@ func panelYInHeader(n *kit.Node, y int) bool {
 
 func panelOnGrip(n *kit.Node, x, y int) bool {
 	gw := panelGripW(n)
+
 	return gw != 0 && x >= n.X+n.W-gw && y < n.Y+panelHeaderH(n)
 }
 
@@ -317,11 +355,13 @@ func panelIconY(n *kit.Node) float32 {
 	return float32(n.Y) + float32(panelHeaderH(n))*0.5
 }
 
+// CursorAt requests the move cursor only over the drag grip.
 func (widget *Panel) CursorAt(x, y int) int {
 	n := widget.BaseWidget()
 	if panelOnGrip(n, x, y) {
 		return kit.CursorMove
 	}
+
 	return kit.CursorDefault
 }
 
@@ -360,6 +400,7 @@ func panelIndex(n *kit.Node) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -369,6 +410,7 @@ func panelUsePin(n *kit.Node) bool {
 
 func panelOnPin(n *kit.Node, x, y int) bool {
 	uu := float32(kit.RendererOf(n).Unit())
+
 	return panelUsePin(n) && n.Flags&kit.NFPinned != 0 && y < n.Y+panelHeaderH(n) &&
 		x >= n.X+n.W-int(2.2*uu) && x < n.X+n.W-int(1.2*uu)
 }
@@ -380,12 +422,14 @@ func panelTogglePin(n *kit.Node) {
 	kit.Emit(n, kit.EvToggle, nil, -1, kit.Btof(n.Flags&kit.NFPinned != 0))
 }
 
+// Press handles header actions and starts grip dragging.
 func (widget *Panel) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	ctx := n.Ctx()
 	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&kit.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
 		panelTogglePin(n)
+
 		return 1
 	}
 	n.DragMode = 0
@@ -400,6 +444,7 @@ func (widget *Panel) Press(e *kit.InputEvent) int {
 			ctx.DragLift = n // drawn above the siblings while it floats
 		}
 		panelLift(n)
+
 		return 1
 	}
 	if e.Mods&kit.Ctrl != 0 && n.Parent != nil { // Ctrl+click: collapse all others
@@ -408,12 +453,14 @@ func (widget *Panel) Press(e *kit.InputEvent) int {
 				panelSetOpen(s, s == n)
 			}
 		}
+
 		return 1
 	}
 	panelSetOpen(n, n.Flags&kit.NFCollapsed != 0)
 	if ctx != nil {
 		ctx.StartDragToggle(kit.DragGroupPanel, int(n.Value))
 	}
+
 	return 1
 }
 
@@ -469,10 +516,11 @@ func panelDrag(n *kit.Node, e *kit.InputEvent) int {
 	}
 	panelReorder(p, self, target)
 	kit.Relayout(n)
+
 	return 1
 }
 
-func panelRelease(n *kit.Node, e *kit.InputEvent) int {
+func panelRelease(n *kit.Node) int {
 	moved := n.DragMode == 1
 	to := panelIndex(n)
 	panelEndDrag(n) // first: the move's handler may free the panel
@@ -482,10 +530,11 @@ func panelRelease(n *kit.Node, e *kit.InputEvent) int {
 			kit.Emit(n, kit.EvMove, nil, float64(from), float64(to)) // instanced panels reorder their data
 		}
 	}
+
 	return 1
 }
 
-// panelCancel puts the panel back where it was pressed (Escape, host cancel).
+// Cancel restores the original sibling order after a canceled drag.
 func (widget *Panel) Cancel() {
 	n := widget.BaseWidget()
 	if n.DragMode != 1 {
@@ -502,13 +551,17 @@ func (widget *Panel) Cancel() {
 	panelEndDrag(n)
 }
 
+// Key toggles expansion with Enter, Space or A without Ctrl.
 func (widget *Panel) Key(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
-	if kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter") ||
-		kit.KeysymIs(e.Keysym, "space") || (kit.KeysymIs(e.Keysym, "a") && e.Mods&kit.Ctrl == 0) {
+	enter := kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter")
+	toggle := kit.KeysymIs(e.Keysym, "a") && e.Mods&kit.Ctrl == 0
+	if enter || kit.KeysymIs(e.Keysym, "space") || toggle {
 		panelSetOpen(n, n.Flags&kit.NFCollapsed != 0) // Blender: A over a header toggles it
+
 		return 1
 	}
+
 	return 0
 }
 
@@ -541,7 +594,14 @@ func panelDraw(rd *kit.Renderer, n *kit.Node) {
 			kit.RGBA(rd.Theme.PanelHeader))
 	}
 
-	// header widgets: collapse icon, title, drag grip
+	panelDrawHeader(rd, n, hh, uu, sub, open)
+	if sub {
+		return
+	}
+	panelDrawGripAndBorder(rd, n, hh, uu, rad, open)
+}
+
+func panelDrawHeader(rd *kit.Renderer, n *kit.Node, hh int, uu float32, sub, open bool) {
 	wx := float32(n.X)
 	if sub {
 		wx += 0.7 * uu
@@ -560,11 +620,13 @@ func panelDraw(rd *kit.Renderer, n *kit.Node) {
 		arrow = "DOWNARROW_HLT"
 	}
 	rd.Icon(kit.IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
+
 	tx := panelTitleX(rd, n)
 	if n.Icon != 0 {
 		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 		tx += isz + 0.25*uu
 	}
+
 	// title: panel-title shadow for panels, widget style for sub-panels;
 	// its rect reaches 2 px below the header
 	end := float32(n.X + n.W)
@@ -580,35 +642,40 @@ func panelDraw(rd *kit.Renderer, n *kit.Node) {
 	}
 	rd.TextIn(tr, n.Text, rd.Theme.Text, kit.AlignLeft, false)
 	rd.Shadow = old
+
 	if n.Flags&kit.NFPinned != 0 && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
 		rd.Icon(kit.IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
 			panelIconY(n), &rd.Theme.Text, 1, 0)
 	}
-	if !sub {
-		// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
-		ga := float32(0.5)
-		if float32(n.W) < 5*uu {
-			ga *= max((float32(n.W)-uu)/(4*uu), 0)
+}
+
+func panelDrawGripAndBorder(rd *kit.Renderer, n *kit.Node, hh int, uu, rad float32, open bool) {
+	isz := float32(kit.RendererOf(n).IconSize())
+	// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
+	ga := float32(0.5)
+	if float32(n.W) < 5*uu {
+		ga *= max((float32(n.W)-uu)/(4*uu), 0)
+	}
+	rd.Icon(kit.IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
+		panelIconY(n), &rd.Theme.Text, ga, 0)
+
+	// panel_draw_border: the outline around the panel
+	c := kit.RGBA(rd.Theme.PanelOutline)
+	if c[3] > 0 {
+		bh := float32(n.H)
+		if !open {
+			bh = float32(hh)
 		}
-		rd.Icon(kit.IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
-			panelIconY(n), &rd.Theme.Text, ga, 0)
-		// panel_draw_border: the outline around the panel
-		c := kit.RGBA(rd.Theme.PanelOutline)
-		if c[3] > 0 {
-			bh := float32(n.H)
-			if !open {
-				bh = float32(hh)
-			}
-			rd.R.WidgetBase(&gpu.WidgetBase{
-				Rect: [4]float32{float32(n.X), float32(n.Y), float32(n.W), bh},
-				Rad:  rad, Radi: rad - 1, Corners: kit.CnrAll,
-				Outline: c, Pixelsize: 1,
-			})
-		}
+		rd.R.WidgetBase(&gpu.WidgetBase{
+			Rect: [4]float32{float32(n.X), float32(n.Y), float32(n.W), bh},
+			Rad:  rad, Radi: rad - 1, Corners: kit.CnrAll,
+			Outline: c, Pixelsize: 1,
+		})
 	}
 }
 
+// DrawTree paints the panel and clips its children during transitions.
 func (widget *Panel) DrawTree(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	if !n.Visible() {
@@ -633,35 +700,43 @@ func panelOf(n *kit.Node) *Panel {
 	return n.Widget.(*Panel)
 }
 
+// Draw paints the backdrop, title and header controls.
 func (widget *Panel) Draw(rd *kit.Renderer) {
 	panelDraw(rd, &widget.Base)
 }
 
+// Drag updates the panel position during reordering.
 func (widget *Panel) Drag(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return panelDrag(n, e)
 }
 
+// Release ends the drag before notifying listeners of an index change.
 func (widget *Panel) Release(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
-	return panelRelease(n, e)
+
+	return panelRelease(n)
 }
 
 func panelIsPanel(n *kit.Node) bool {
 	return kit.Is[*Panel](n)
 }
 
-// Panel: a reader opens or closes it (clicking its header toggles).
+// A11yDo handles accessibility requests to expand or collapse the panel.
 func (widget *Panel) A11yDo(item, action int) int {
 	n := widget.BaseWidget()
 
 	switch action {
 	case kit.A11yExpand, kit.A11yCollapse:
 		panelSetOpen(n, action == kit.A11yExpand)
+
 		return 1
 	case kit.A11yClick:
 		panelSetOpen(n, n.Flags&kit.NFCollapsed != 0)
+
 		return 1
 	}
+
 	return 0
 }

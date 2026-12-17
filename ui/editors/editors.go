@@ -106,6 +106,7 @@ func ColorRamp(stops []ColorStop, o ColorRampOpts) *kit.Node {
 
 	coloreditors.RampSetInterpolation(band, interp)
 	colorRampSync(root)
+
 	return root
 }
 
@@ -116,6 +117,7 @@ func colorRampInterpIndex(name string) int {
 			return i
 		}
 	}
+
 	return 0
 }
 
@@ -145,6 +147,7 @@ func colorRampBand(n *kit.Node) *kit.Node {
 	if kit.Is[*coloreditors.Ramp](n) {
 		return n
 	}
+
 	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*coloreditors.Ramp](n) })
 }
 
@@ -164,12 +167,7 @@ func colorRampSync(n *kit.Node) {
 	if band == nil {
 		return
 	}
-	var pos float32
-	var c [4]float32
-	count := coloreditors.RampCount(band)
-	if count > 0 {
-		coloreditors.RampGet(band, coloreditors.RampActive(band), &pos, &c)
-	}
+	pos, c, _ := coloreditors.RampGet(band, coloreditors.RampActive(band))
 	if f := colorRampPosField(n); f != nil {
 		f.SetValueInitial(float64(pos))
 	}
@@ -181,6 +179,7 @@ func colorRampSync(n *kit.Node) {
 // uiDispatches reports whether the node carries callbacks to run.
 func uiDispatches(n *kit.Node) bool {
 	ctx := n.Ctx()
+
 	return ctx != nil && ctx.Events && n.On != nil
 }
 
@@ -201,11 +200,10 @@ func ColorRampStops(n *kit.Node) []ColorStop {
 
 	out := make([]ColorStop, count)
 	for i := range out {
-		var pos float32
-		var c [4]float32
-		coloreditors.RampGet(band, i, &pos, &c)
+		pos, c, _ := coloreditors.RampGet(band, i)
 		out[i] = ColorStop{Pos: float64(pos), Color: uicore.Color(c)}
 	}
+
 	return out
 }
 
@@ -213,6 +211,7 @@ func ColorRampStops(n *kit.Node) []ColorStop {
 func ColorRampSortedStops(n *kit.Node) []ColorStop {
 	out := ColorRampStops(n)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pos < out[j].Pos })
+
 	return out
 }
 
@@ -222,9 +221,8 @@ func ColorRampActive(n *kit.Node) ColorStop {
 	if band == nil || coloreditors.RampCount(band) == 0 {
 		return ColorStop{}
 	}
-	var pos float32
-	var c [4]float32
-	coloreditors.RampGet(band, coloreditors.RampActive(band), &pos, &c)
+	pos, c, _ := coloreditors.RampGet(band, coloreditors.RampActive(band))
+
 	return ColorStop{Pos: float64(pos), Color: uicore.Color(c)}
 }
 
@@ -238,6 +236,7 @@ func ColorRampInterpolation(n *kit.Node) string {
 	if i < 0 || i >= len(rampInterpolations) {
 		return ""
 	}
+
 	return rampInterpolations[i]
 }
 
@@ -245,8 +244,9 @@ func ColorRampInterpolation(n *kit.Node) string {
 func ColorRampEvaluate(n *kit.Node, t float64) uicore.Color {
 	var c [4]float32
 	if band := colorRampBand(n); band != nil {
-		coloreditors.RampEvaluate(band, float32(t), &c)
+		c = coloreditors.RampEvaluate(band, float32(t))
 	}
+
 	return uicore.Color(c)
 }
 
@@ -406,7 +406,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	coloreditors.CurveSetChannelCount(graph, len(channels))
 
 	for ch := range channels {
-		setCurvePoints(graph, ch, points)
+		writeCurveChannel(graph, ch, points)
 	}
 
 	var first *kit.Node
@@ -440,6 +440,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 	}
 	uicore.On(reset, uicore.Handlers{Click: func() { CurveReset(root) }})
 	uicore.On(graph, uicore.Handlers{Change: func(*kit.Node) { notify() }})
+
 	return root
 }
 
@@ -451,6 +452,7 @@ func curveGraph(n *kit.Node) *kit.Node {
 	if kit.Is[*coloreditors.Curve](n) {
 		return n
 	}
+
 	return uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*coloreditors.Curve](n) })
 }
 
@@ -459,12 +461,14 @@ func CurveChannels(n *kit.Node) []string {
 	if s := leafOf(n); s != nil && len(s.curveChannels) > 0 {
 		return append([]string(nil), s.curveChannels...)
 	}
+
 	return []string{"C"}
 }
 
 // CurveChannel is upstream's CurveMapping.channel.
 func CurveChannel(n *kit.Node) string {
 	channels := CurveChannels(n)
+
 	return channels[curveChannelIndex(n, channels)]
 }
 
@@ -483,6 +487,7 @@ func curveChannelIndex(n *kit.Node, channels []string) int {
 	if i < 0 {
 		i = 0
 	}
+
 	return i
 }
 
@@ -496,6 +501,7 @@ func SetCurveChannel(n *kit.Node, name string) {
 			if e := uicore.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*menus.Enum](n) }); e != nil {
 				e.SetValueInitial(float64(i))
 			}
+
 			return
 		}
 	}
@@ -508,6 +514,7 @@ func CurvePoints(n *kit.Node) []CurvePoint {
 	if g == nil {
 		return nil
 	}
+
 	return curvePointsAt(g, coloreditors.CurveChannel(g))
 }
 
@@ -523,6 +530,7 @@ func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 			return curvePointsAt(g, i)
 		}
 	}
+
 	return nil
 }
 
@@ -532,15 +540,15 @@ func curvePointsAt(g *kit.Node, ch int) []CurvePoint {
 
 	out := make([]CurvePoint, count)
 	for i := range out {
-		var xy [2]float32
-		coloreditors.CurveGet(g, ch, i, &xy)
+		xy, _ := coloreditors.CurveGet(g, ch, i)
 		out[i] = CurvePoint{X: float64(xy[0]), Y: float64(xy[1])}
 	}
+
 	return out
 }
 
-// setCurvePoints writes one channel without notifying.
-func setCurvePoints(g *kit.Node, ch int, points []CurvePoint) {
+// writeCurveChannel writes one channel without notifying.
+func writeCurveChannel(g *kit.Node, ch int, points []CurvePoint) {
 	if g == nil {
 		return
 	}
@@ -558,7 +566,7 @@ func SetCurvePoints(n *kit.Node, points []CurvePoint) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, coloreditors.CurveChannel(g), points)
+	writeCurveChannel(g, coloreditors.CurveChannel(g), points)
 	curveNotify(n)
 }
 
@@ -566,7 +574,8 @@ func SetCurvePoints(n *kit.Node, points []CurvePoint) {
 func SetCurvePointsFor(n *kit.Node, channel string, points []CurvePoint) {
 	for i, ch := range CurveChannels(n) {
 		if ch == channel {
-			setCurvePoints(curveGraph(n), i, points)
+			writeCurveChannel(curveGraph(n), i, points)
+
 			return
 		}
 	}
@@ -578,6 +587,7 @@ func CurveEvaluate(n *kit.Node, x float64) float64 {
 	if g == nil {
 		return 0
 	}
+
 	return float64(coloreditors.CurveEvaluate(g, coloreditors.CurveChannel(g), float32(x)))
 }
 
@@ -594,6 +604,7 @@ func CurveEvaluateChannel(n *kit.Node, channel string, x float64) float64 {
 			return float64(coloreditors.CurveEvaluate(g, i, float32(x)))
 		}
 	}
+
 	return 0
 }
 
@@ -610,7 +621,7 @@ func CurveReset(n *kit.Node) {
 	if g == nil {
 		return
 	}
-	setCurvePoints(g, coloreditors.CurveChannel(g), fallbackCurvePoints())
+	writeCurveChannel(g, coloreditors.CurveChannel(g), fallbackCurvePoints())
 	curveNotify(n)
 }
 
@@ -646,6 +657,7 @@ func NormalBall(label string, value [3]float64, o NormalBallOpts) *kit.Node {
 		cb := o.OnChange
 		uicore.On(n, uicore.Handlers{Change: func(n *kit.Node) { cb(NormalBallValue(n)) }})
 	}
+
 	return n
 }
 
@@ -674,6 +686,7 @@ func NormalBallValue(n *kit.Node) [3]float64 {
 	if !ok {
 		return [3]float64{}
 	}
+
 	return [3]float64{float64(c[0]), float64(c[1]), float64(c[2])}
 }
 
@@ -690,6 +703,7 @@ func NormalBallSize(n *kit.Node) float64 {
 	if n == nil {
 		return 0
 	}
+
 	return n.HeightValue()
 }
 
@@ -712,6 +726,7 @@ func Histogram(bins []float64, o HistogramOpts) *kit.Node {
 		n.SetHeight(float32(*o.Height))
 	}
 	SetHistogramBins(n, bins, o.Channels)
+
 	return n
 }
 

@@ -31,5 +31,12 @@ func loadAssets() (mediaAssets, error) {
 		return mediaAssets{}, err
 	}
 	files["sample.mp4"] = &fstest.MapFile{Data: clip}
-	return mediaAssets{fs: files, gradient: "gradient.png", checker: "checker.png", anim: "pulse.gif", video: "sample.mp4"}, nil
+
+	return mediaAssets{
+		fs:       files,
+		gradient: "gradient.png",
+		checker:  "checker.png",
+		anim:     "pulse.gif",
+		video:    "sample.mp4",
+	}, nil
 }

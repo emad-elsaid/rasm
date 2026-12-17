@@ -3,6 +3,7 @@
 
 package icons
 
+// Vector primitives select the geometry drawn by an Op.
 const (
 	Line = iota
 	Poly
@@ -13,6 +14,7 @@ const (
 	Box
 )
 
+// Op describes one colored primitive in a vector icon.
 type Op struct {
 	Kind      uint8
 	ColorMode uint8

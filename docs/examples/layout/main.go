@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command layout combines rows and a column in a settings panel.
 package main
 
 import (

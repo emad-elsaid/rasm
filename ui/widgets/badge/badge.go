@@ -44,6 +44,7 @@ func Badge(text string, o Opts) *kit.Node {
 	if o.TextColor != nil {
 		n.SetTextColorF(*o.TextColor)
 	}
+
 	return n
 }
 
@@ -51,6 +52,7 @@ func badgeMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	h := max(kit.Unit(), int(rd.LineHeight()+0.5))
 	pad := kit.Pad()
 	w := int(rd.TextWidth(n.Text, false)+0.5) + 2*pad
+
 	return max(w, h), h
 }
 

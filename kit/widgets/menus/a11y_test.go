@@ -65,6 +65,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 		}
 	}
 	t.Fatalf("no accessibility node named %q", name)
+
 	return kit.A11yNode{}
 }
 
@@ -76,6 +77,7 @@ func a11yRoleCount(nodes []kit.A11yNode, role uint16) int {
 			c++
 		}
 	}
+
 	return c
 }
 
@@ -85,6 +87,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 			return i
 		}
 	}
+
 	return -1
 }
 

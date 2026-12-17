@@ -6,14 +6,12 @@
 
 package screen
 
-import "slices"
-
-import "github.com/emad-elsaid/bui-go/kit"
-
 import (
+	"slices"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // maxCategories is MAX_CATEGORIES.
@@ -42,16 +40,17 @@ var (
 // rotHash folds the text, size and color into a cache key (rot_hash).
 func rotHash(s string, size float32, c [4]uint8) rotKey {
 	h := uint64(1469598103934665603)
-	for i := 0; i < len(s); i++ {
+	for i := range len(s) {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
 
-	for i := 0; i < len(kit.FontFamily()); i++ {
+	for i := range len(kit.FontFamily()) {
 		h = (h ^ uint64(kit.FontFamily()[i])) * 1099511628211
 	}
 	h = (h ^ uint64(size*64)) * 1099511628211
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	h = (h ^ uint64(rgb)) * 1099511628211
+
 	return rotKey{s, size, uint32(h&0xffffffff) ^ uint32(h>>32)}
 }
 
@@ -79,8 +78,10 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 		if !ok {
 			return
 		}
-		img := &gpu.Pixmap{W: mh, H: mw, Format: gpu.PixmapARGB,
-			PX: make([]uint32, mh*mw)}
+		img := &gpu.Pixmap{
+			W: mh, H: mw, Format: gpu.PixmapARGB,
+			PX: make([]uint32, mh*mw),
+		}
 		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
 
 		for my := range mh {
@@ -112,6 +113,7 @@ func sidebarCategories(n *kit.Node) []string {
 			out = append(out, cat)
 		}
 	}
+
 	return out
 }
 
@@ -120,6 +122,7 @@ func sidebarActive(n *kit.Node, cats []string) string {
 	if len(cats) == 0 {
 		return ""
 	}
+
 	return cats[kit.ClampI(n.Current, 0, len(cats)-1)]
 }
 
@@ -128,6 +131,7 @@ func sidebarTabsW(rd *kit.Renderer, n *kit.Node) int {
 	if len(sidebarCategories(n)) > 1 {
 		return rd.Unit()
 	}
+
 	return 0
 }
 
@@ -141,6 +145,7 @@ func SidebarTabsVisible(n *kit.Node) bool {
 	return kit.Is[*Sidebar](n) && sidebarTabsW(kit.RendererOf(n), n) > 0
 }
 
+// Measure sizes the active panels with margins and room for category tabs.
 func (widget *Sidebar) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	cats := sidebarCategories(n)
@@ -155,9 +160,11 @@ func (widget *Sidebar) Measure(rd *kit.Renderer) (int, int) {
 			h += ch + my
 		}
 	}
+
 	return w + 2*mx + sidebarTabsW(rd, n), h
 }
 
+// Arrange stacks active panels and hides those in other categories.
 func (s *Sidebar) Arrange(rd *kit.Renderer) {
 	n := s.BaseWidget()
 	cats := sidebarCategories(n)
@@ -203,6 +210,7 @@ func sidebarTabRects(rd *kit.Renderer, n *kit.Node) ([]kit.Rect, []string) {
 		}
 		y += tw + pad + 2*padText
 	}
+
 	return rects, cats
 }
 
@@ -213,9 +221,11 @@ func sidebarTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 			return i
 		}
 	}
+
 	return -1
 }
 
+// Hit reserves the tab strip for the sidebar and tests panels in reverse order.
 func (s *Sidebar) Hit(x, y int) *kit.Node {
 	n := s.BaseWidget()
 	if x >= n.X+n.W-sidebarTabsW(kit.RendererOf(n), n) {
@@ -227,6 +237,7 @@ func (s *Sidebar) Hit(x, y int) *kit.Node {
 			return f
 		}
 	}
+
 	return n
 }
 
@@ -241,6 +252,7 @@ func sidebarPress(n *kit.Node, e *kit.InputEvent) int {
 	if i >= 0 {
 		return 1
 	}
+
 	return 0
 }
 
@@ -258,9 +270,11 @@ func sidebarWheel(n *kit.Node, e *kit.InputEvent) int {
 	kit.Relayout(n)
 	kit.Invalidate(n)
 	kit.Emit(n, kit.EvChange, nil, float64(n.Current), 0)
+
 	return 1
 }
 
+// Draw paints the sidebar and its category tabs.
 func (s *Sidebar) Draw(rd *kit.Renderer) {
 	n := s.BaseWidget()
 	if !regionOverlaps(n) { // region overlap: no background over the main region
@@ -311,31 +325,36 @@ func (s *Sidebar) Draw(rd *kit.Renderer) {
 	}
 }
 
+// Sidebar stacks panels by category beside a strip of tabs.
 type Sidebar struct{ kit.Base }
 
+// Press switches to the clicked category tab.
 func (widget *Sidebar) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return sidebarPress(n, e)
 }
 
+// Wheel cycles categories with Ctrl held when at least two are available.
 func (widget *Sidebar) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
+
 	return sidebarWheel(n, e)
 }
 
+// WidgetInfo exposes a pane with a current category index.
 func (*Sidebar) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "sidebar", A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }
 
 // -- area header (ED_region_header_layout) ----------------------------
 
-// headerH is HEADERY: 20 + HEADER_PADDING_Y (6), scaled.
-// HeaderH is the scaled header band height.
+// HeaderH returns the default renderer’s scaled 26-pixel header height.
 func HeaderH() int {
-	return headerH(kit.RendererOf(nil))
+	return scaledHeaderHeight(kit.RendererOf(nil))
 }
 
-func headerH(rd *kit.Renderer) int {
+func scaledHeaderHeight(rd *kit.Renderer) int {
 	return kit.IRound(26 * rd.Scale())
 }
 
@@ -343,6 +362,7 @@ func isHeaderSpacer(c *kit.Node) bool {
 	return kit.Is[*kit.Separator](c) && c.Weight > 0
 }
 
+// Measure counts visible controls and gaps at the scaled header height.
 func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	gap := kit.IRound(0.2 * float32(rd.Unit()))
@@ -354,7 +374,8 @@ func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 			w += cw + gap
 		}
 	}
-	return w, headerH(rd)
+
+	return w, scaledHeaderHeight(rd)
 }
 
 // areaheaderArrange places items from UI_HEADER_OFFSET, left to right;
@@ -397,18 +418,22 @@ func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
 	}
 }
 
+// Draw fills the header band with the theme background.
 func (widget *Areaheader) Draw(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.AreaHeader)
 }
 
+// Areaheader lays out a toolbar with flexible spacers in an area header.
 type Areaheader struct{ kit.Base }
 
+// Arrange shares spare width equally among visible spacers.
 func (widget *Areaheader) Arrange(r *kit.Renderer) {
 	n := widget.BaseWidget()
 	areaheaderArrange(r, n)
 }
 
+// WidgetInfo exposes the header as a toolbar.
 func (*Areaheader) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "areaheader", A11yRole: kit.RoleToolbar}
 }

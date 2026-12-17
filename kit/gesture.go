@@ -23,6 +23,7 @@ func (ctx *Context) gestureTarget(x, y int) *Node {
 	if ctx.Modal != nil {
 		return nil
 	}
+
 	return ctx.wheelTarget(x, y)
 }
 
@@ -50,6 +51,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 			}
 		}
 	}
+
 	return r
 }
 
@@ -57,6 +59,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 func (ctx *Context) Magnify(x, y int, delta float32, mods int) int {
 	mods &= Shift | Ctrl | Alt
 	t := ctx.gestureTarget(x, y)
+
 	return ctx.inputEntry(func() int {
 		return ctx.inGesture(t, x, y, GestureMagnify, delta, mods)
 	})
@@ -66,6 +69,7 @@ func (ctx *Context) Magnify(x, y int, delta float32, mods int) int {
 func (ctx *Context) Rotate(x, y int, degrees float32, mods int) int {
 	mods &= Shift | Ctrl | Alt
 	t := ctx.gestureTarget(x, y)
+
 	return ctx.inputEntry(func() int {
 		return ctx.inGesture(t, x, y, GestureRotate, degrees, mods)
 	})

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package x11: pure-Go X11 window host over xgb. Imports gpu, gpu/backends, kit and
-// kit/host helpers; never ui.
+// Package x11 hosts X11 windows using xgb.
 package x11

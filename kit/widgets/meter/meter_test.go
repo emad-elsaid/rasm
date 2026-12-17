@@ -17,11 +17,12 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
-func pixel(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
+func pixelAtRow10(r *gpu.Raster, x int) uint32 {
+	return r.Pixels()[10*r.Width()+x]
 }
 
 func TestMeterRangeDefaults(t *testing.T) {
@@ -81,7 +82,7 @@ func TestMeterDrawsProgress(t *testing.T) {
 	m.Value = 0.5
 	m.Widget.(kit.Drawer).Draw(testRD)
 	fill := kit.RGBA(testRD.ThemeSnapshot().Progress.Item)
-	require.InDelta(t, fill[2], float64(pixel(r, 10, 10)&0xFF)/255, 0.02)
+	require.InDelta(t, fill[2], float64(pixelAtRow10(r, 10)&0xFF)/255, 0.02)
 	track := kit.RGBA(testRD.ThemeSnapshot().Progress.Inner)
-	require.InDelta(t, track[2], float64(pixel(r, 90, 10)&0xFF)/255, 0.02)
+	require.InDelta(t, track[2], float64(pixelAtRow10(r, 90)&0xFF)/255, 0.02)
 }

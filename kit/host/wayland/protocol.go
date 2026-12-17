@@ -33,6 +33,7 @@ func encode(id, opcode uint32, args ...any) []byte {
 	}
 	wl.PutUint32(buf[0:], id)
 	wl.PutUint32(buf[4:], uint32(len(buf)<<16)|(opcode&0xffff))
+
 	return buf
 }
 
@@ -47,12 +48,13 @@ func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
 	if fd >= 0 {
 		oob = unix.UnixRights(fd)
 	}
+
 	return obj.Context().WriteMsg(encodeString(obj.ID(), opcode, s), oob)
 }
 
-// writeArgs sends a request with mixed number and string arguments; the vendored string encoders length-prefix the padded size, which compositors reject.
-func writeArgs(obj wl.Proxy, opcode uint32, args ...any) error {
-	return obj.Context().WriteMsg(encode(obj.ID(), opcode, args...), nil)
+// writeArgs sends opcode zero with unpadded string lengths as required by Wayland.
+func writeArgs(obj wl.Proxy, args ...any) error {
+	return obj.Context().WriteMsg(encode(obj.ID(), 0, args...), nil)
 }
 
 // writeIDs sends a request whose arguments are object ids or numbers.
@@ -61,5 +63,6 @@ func writeIDs(obj wl.Proxy, opcode uint32, ids ...uint32) error {
 	for i, v := range ids {
 		args[i] = v
 	}
+
 	return obj.Context().WriteMsg(encode(obj.ID(), opcode, args...), nil)
 }

@@ -19,8 +19,12 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
-      - name: WebAssembly unused check
-        run: golangci-lint run --no-config --enable-only unused ./kit/host/wasm ./gpu/backends/webgl
+      - name: Lint without animation
+        run: golangci-lint run --build-tags=noanim ./...
+      - name: Lint WebAssembly
+        run: |
+          golangci-lint run ./...
+          golangci-lint run --no-config --enable-only unused ./kit/host/wasm
         env:
           GOOS: js
           GOARCH: wasm

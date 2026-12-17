@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command file-browser filters files in open and save dialogs.
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	uiviews "github.com/emad-elsaid/bui-go/ui/views"
-
 	"log"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	uiviews "github.com/emad-elsaid/bui-go/ui/views"
 )
 
 func main() {
@@ -28,6 +29,7 @@ func run() error {
 
 	if example.Alternate() {
 		alternate(dir)
+
 		return nil
 	}
 	// #region file-browser
@@ -38,6 +40,7 @@ func run() error {
 	})
 	// #endregion file-browser
 	example.Show("file-browser", 760, 420, browser)
+
 	return nil
 }
 
@@ -65,8 +68,10 @@ func makeSample() (dir string, cleanup func(), err error) {
 	dir = filepath.Join(root, "bui-docs-files")
 	if err := writeSample(dir); err != nil {
 		_ = os.RemoveAll(root)
+
 		return "", func() {}, err
 	}
+
 	return dir, func() { _ = os.RemoveAll(root) }, nil
 }
 
@@ -94,5 +99,6 @@ func writeSample(dir string) error {
 			return err
 		}
 	}
+
 	return nil
 }

@@ -10,15 +10,15 @@ import (
 
 var testRD = kit.NewRenderer()
 
-func testFrame(r *gpu.Raster) *kit.Renderer {
+func testFrame(r *gpu.Raster) {
 	testRD.BeginFrame(r, r.Width(), r.Height())
-	return testRD
 }
 
 func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testFrame(r)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 

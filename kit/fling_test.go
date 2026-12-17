@@ -22,19 +22,22 @@ func TestVelocityTrackerSlope(t *testing.T) {
 	// a finger that rested before lifting has no velocity
 	require.False(t, func() bool {
 		_, _, ok := vtVelocity(&vt, 100)
+
 		return ok
 	}())
 }
 
 func TestFlingSpline(t *testing.T) {
-	var f fling
-	require.False(t, flingStart(&f, 10, 1), "below the minimum fling velocity")
-	require.True(t, flingStart(&f, 2000, 1))
+	_, ok := flingStart(10, 1)
+	require.False(t, ok, "below the minimum fling velocity")
+
+	f, ok := flingStart(2000, 1)
+	require.True(t, ok)
 	require.Greater(t, f.DurationMS, float32(0))
 	require.Greater(t, f.DistancePx, float32(0))
 
-	var back fling
-	require.True(t, flingStart(&back, -2000, 1))
+	back, ok := flingStart(-2000, 1)
+	require.True(t, ok)
 	require.Less(t, back.DistancePx, float32(0))
 
 	prev := float32(0)

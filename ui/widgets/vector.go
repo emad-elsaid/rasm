@@ -6,9 +6,10 @@
 package widgets
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"math"
 	"strconv"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 
 	core "github.com/emad-elsaid/bui-go/ui/core"
 
@@ -36,6 +37,7 @@ func VectorValue(n *kit.Node) []float64 {
 	for i, f := range fields {
 		out[i] = f.Value
 	}
+
 	return out
 }
 
@@ -67,6 +69,7 @@ func vectorFields(n *kit.Node) []*kit.Node {
 	if block == nil {
 		return nil
 	}
+
 	return block.Kids
 }
 
@@ -126,6 +129,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 		}
 		setLeaf(out, &leafState{vectorNotify: func() { read(out) }})
 	}
+
 	return out
 }
 

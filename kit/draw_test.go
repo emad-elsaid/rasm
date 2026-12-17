@@ -15,6 +15,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testFrame(r)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -29,8 +30,7 @@ func TestWidgetStateHoverColors(t *testing.T) {
 		Outline:    [4]uint8{0, 0, 0, 255},
 		OutlineSel: [4]uint8{200, 200, 200, 255},
 	}
-	var w WCol
-	WidgetState(&w, &theme, STHover)
+	w := WidgetState(&theme, STHover)
 	// inner l 100/255 * 1.2 -> 120, achromatic
 	require.Equal(t, [3]uint8{120, 120, 120}, [3]uint8{w.Inner[0], w.Inner[1], w.Inner[2]})
 	// outline blends outline -> outline_sel over 256ths: 127*200/256 = 99
@@ -48,8 +48,7 @@ func TestWidgetStateSelectAndDisabled(t *testing.T) {
 		Text: [4]uint8{20, 21, 22, 255}, TextSel: [4]uint8{23, 24, 25, 26},
 		Shadetop: 10, Shadedown: -10,
 	}
-	var w WCol
-	WidgetState(&w, &theme, STSelect)
+	w := WidgetState(&theme, STSelect)
 	require.Equal(t, theme.InnerSel, w.Inner)
 	require.Equal(t, theme.OutlineSel, w.Outline)
 	// select copies only the text RGB; its alpha stays the theme's
@@ -58,7 +57,7 @@ func TestWidgetStateSelectAndDisabled(t *testing.T) {
 	require.Equal(t, int16(10), w.Shadedown)
 
 	// disabled halves the alpha channels (uchar truncation)
-	WidgetState(&w, &theme, STDisabled)
+	w = WidgetState(&theme, STDisabled)
 	require.Equal(t, uint8(127), w.Inner[3])
 	require.Equal(t, uint8(8), w.OutlineSel[3]) // 16 * 0.5
 	require.Equal(t, uint8(127), w.Text[3])
@@ -70,8 +69,7 @@ func TestWidgetStateMenuItem(t *testing.T) {
 		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
 		TextSel: [4]uint8{1, 2, 3, 4},
 	}
-	var w WCol
-	WidgetStateMenuItem(&w, &theme, STHover)
+	w := WidgetStateMenuItem(&theme, STHover)
 	// inner * 0.8 + text * 0.2 = 131
 	require.Equal(t, uint8(131), w.Inner[0])
 	require.Equal(t, uint8(255), w.Inner[3])
@@ -80,7 +78,7 @@ func TestWidgetStateMenuItem(t *testing.T) {
 	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
 	require.Equal(t, uint8(255), w.Text[3])
 
-	WidgetStateMenuItem(&w, &theme, STDisabled|STHover)
+	w = WidgetStateMenuItem(&theme, STDisabled|STHover)
 	require.Equal(t, uint8(128), w.Text[3])
 	require.Equal(t, uint8(64), w.Inner[3])
 }
@@ -120,8 +118,7 @@ func TestWidgetProgressBarUsesItem(t *testing.T) {
 }
 
 func TestARGB(t *testing.T) {
-	var o [4]float32
-	ARGB(0x80FF8000, &o)
+	o := ARGB(0x80FF8000)
 	require.InDelta(t, 1.0, float64(o[0]), 1e-6)
 	require.InDelta(t, 128.0/255.0, float64(o[1]), 1e-6)
 	require.InDelta(t, 0.0, float64(o[2]), 1e-6)

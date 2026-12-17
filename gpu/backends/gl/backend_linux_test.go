@@ -85,6 +85,26 @@ func TestHeadlessParity(t *testing.T) {
 		"share of pixels whose worst channel differs by more than 24")
 
 	// Interior probes are outside every antialiased edge, so they must match.
+	checkParityProbes(t, got, want)
+
+	// The point and the line must actually be drawn, not just agree on black.
+	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
+	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
+	require.Greater(t, countGreen(got), 30, "line coverage")
+	require.Greater(t, countGreen(want), 30, "line reference coverage")
+
+	// Software centers a 1px line at y-0.5, the shared quad builder at y.
+	glY, glN := lineCentroid(got, parityW, 44, 52, 10, 54)
+	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
+	t.Logf("line centroid gl=%.2f (%d px) sw=%.2f (%d px)", glY, glN, swY, swN)
+	require.Greater(t, glN, 30)
+	require.Greater(t, swN, 30)
+	require.InDelta(t, swY, glY, 1.0, "1px line centroid")
+}
+
+func checkParityProbes(t *testing.T, got, want []uint32) {
+	t.Helper()
+
 	probes := []struct {
 		name string
 		x, y int
@@ -105,20 +125,6 @@ func TestHeadlessParity(t *testing.T) {
 		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
 		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
 	}
-
-	// The point and the line must actually be drawn, not just agree on black.
-	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
-	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
-	require.Greater(t, countGreen(got), 30, "line coverage")
-	require.Greater(t, countGreen(want), 30, "line reference coverage")
-
-	// Software centers a 1px line at y-0.5, the shared quad builder at y.
-	glY, glN := lineCentroid(got, parityW, 44, 52, 10, 54)
-	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
-	t.Logf("line centroid gl=%.2f (%d px) sw=%.2f (%d px)", glY, glN, swY, swN)
-	require.Greater(t, glN, 30)
-	require.Greater(t, swN, 30)
-	require.InDelta(t, swY, glY, 1.0, "1px line centroid")
 }
 
 // compareNonEdge returns non-edge pixel count and worst channel diff.
@@ -126,26 +132,9 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 	w := parityW
 	h := min(len(a), len(b)) / w
 
-	edge := func(px []uint32, x, y int) bool {
-		i := y*w + x
-		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			nx, ny := x+d[0], y+d[1]
-			if nx < 0 || ny < 0 || nx >= w || ny >= h {
-				continue
-			}
-
-			j := ny*w + nx
-			for s := 0; s < 24; s += 8 {
-				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
-					return true
-				}
-			}
-		}
-		return false
-	}
 	for y := range h {
 		for x := range w {
-			if edge(a, x, y) || edge(b, x, y) {
+			if parityEdge(a, x, y, h) || parityEdge(b, x, y, h) {
 				continue
 			}
 			i := y*w + x
@@ -158,7 +147,29 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			}
 		}
 	}
+
 	return count, worst
+}
+
+func parityEdge(px []uint32, x, y, h int) bool {
+	w := parityW
+
+	i := y*w + x
+	for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= w || ny >= h {
+			continue
+		}
+
+		j := ny*w + nx
+		for s := 0; s < 24; s += 8 {
+			if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // lineCentroid returns the green band's vertical center of mass in a box.
@@ -181,6 +192,7 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	if n == 0 {
 		return 0, 0
 	}
+
 	return sum / float64(n), n
 }
 
@@ -213,6 +225,7 @@ func frameDiff(a, b []uint32) (mean float64, bad int) {
 	if n == 0 {
 		return 0, 0
 	}
+
 	return float64(sum) / float64(n*3), bad
 }
 
@@ -225,6 +238,7 @@ func countGreen(px []uint32) int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -240,6 +254,7 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -247,6 +262,7 @@ func abs(v int) int {
 	if v < 0 {
 		return -v
 	}
+
 	return v
 }
 
@@ -255,6 +271,7 @@ func abs(v int) int {
 func meshTextureScene(s gpu.Sink, tex int) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
+
 	v := []gpu.MeshVertex{
 		{X: 2, Y: 2, U: 0, V: 0, Col: 0xFFFFFFFF},
 		{X: 30, Y: 2, U: 1, V: 0, Col: 0xFFFFFFFF},
@@ -262,9 +279,11 @@ func meshTextureScene(s gpu.Sink, tex int) {
 		{X: 2, Y: 30, U: 0, V: 1, Col: 0x80FFFFFF},
 	}
 	idx := []uint32{0, 1, 2, 0, 2, 3}
+
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 4)
 	s.Mesh(v, idx, tex, 0, 22, 20)
 	s.Mesh(v, idx, 0, 0, 40, 32)
+
 	s.Scissor(4, 34, 8, 20)
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
 	s.Scissor(0, 0, 0, 0)
@@ -317,6 +336,7 @@ func TestMeshTextureParity(t *testing.T) {
 func textAtlasScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+
 	white := [4]float32{1, 1, 1, 1}
 	s.Font("", 0)
 	s.Text(3.4, 14.3, "Agy", 13, white)
@@ -324,6 +344,7 @@ func textAtlasScene(s gpu.Sink) {
 	s.Text(2.2, 32.7, "WjQ", 14, [4]float32{1, 0.8, 0.2, 0.8})
 	s.Font("", gpu.FontItalic)
 	s.Text(18.5, 54.2, "fi 2", 11, [4]float32{0.4, 0.9, 1, 1})
+
 	s.Font("", 0)
 	s.EndFrame()
 }
@@ -380,7 +401,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 	t.Logf("overlap run: strict pixels=%d max channel diff=%d", strict, strictMax)
 	require.Greater(t, strict, len(got)/2)
 	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
-	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40, "text drew")
+	require.Greater(t, countBright(got), 40, "text drew")
 }
 
 // TestGlyphAtlasDisjointInkKeepsAtlas draws bold "T.", whose glyph boxes
@@ -412,7 +433,7 @@ func TestGlyphAtlasDisjointInkKeepsAtlas(t *testing.T) {
 	t.Logf("disjoint ink: strict pixels=%d max channel diff=%d", strict, strictMax)
 	require.Greater(t, strict, len(got)/2)
 	require.Zero(t, strictMax, "edge-free pixels match the raster exactly")
-	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40, "text drew")
+	require.Greater(t, countBright(got), 40, "text drew")
 }
 
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
@@ -445,8 +466,8 @@ func TestGlyphAtlasParity(t *testing.T) {
 	require.Greater(t, strict, len(got)/2)
 	require.LessOrEqual(t, strictMax, 4)
 
-	glText := countBright(got, parityW, 0, 0, parityW, parityH)
-	swText := countBright(want, parityW, 0, 0, parityW, parityH)
+	glText := countBright(got)
+	swText := countBright(want)
 	t.Logf("atlas text coverage gl=%d sw=%d", glText, swText)
 	require.Greater(t, swText, 40)
 	require.InDelta(t, swText, glText, float64(swText)/4)
@@ -466,22 +487,20 @@ func TestGlyphAtlasFallback(t *testing.T) {
 	got := make([]uint32, parityW*parityH)
 	require.NoError(t, back.ReadFrame(got))
 	require.Zero(t, back.atlas.Len(), "fallback caches no glyphs")
-	require.Greater(t, countBright(got, parityW, 0, 0, parityW, parityH), 40,
+	require.Greater(t, countBright(got), 40,
 		"the whole-run mask still paints")
 }
 
-// countBright counts pixels above mid-grey in a box.
-func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
+// countBright counts pixels with all three channels above 64.
+func countBright(px []uint32) int {
 	n := 0
 
-	for y := y0; y < y1; y++ {
-		for x := x0; x < x1; x++ {
-			v := px[y*w+x]
-			if v>>16&0xFF > 64 && v>>8&0xFF > 64 && v&0xFF > 64 {
-				n++
-			}
+	for _, v := range px {
+		if v>>16&0xFF > 64 && v>>8&0xFF > 64 && v&0xFF > 64 {
+			n++
 		}
 	}
+
 	return n
 }
 
@@ -507,7 +526,7 @@ func TestGlyphAtlasChurn(t *testing.T) {
 		s.EndFrame()
 		px := make([]uint32, 96*64)
 		require.NoError(t, back.ReadFrame(px))
-		require.Greater(t, countBright(px, 96, 0, 0, 96, 64), 0, "frame %d text", frame)
+		require.Greater(t, countBright(px), 0, "frame %d text", frame)
 	}
 	require.Greater(t, back.atlas.Len(), 0)
 	require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
@@ -544,6 +563,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 		s.EndFrame()
 		px := make([]uint32, 16*16)
 		require.NoError(t, back.ReadFrame(px))
+
 		return px[8*16+8] & 0xFFFFFF
 	}
 	require.Equal(t, uint32(0xFF0000), draw())
@@ -627,11 +647,13 @@ func TestUnderlineReachesTheFrame(t *testing.T) {
 	white := [4]float32{1, 1, 1, 1}
 	r := gpu.NewRaster(w, h)
 	r.AttachSink(b.Sink())
+
 	r.BeginFrame(w, h)
 	r.Clear(0, 0, w, h)
 	r.SetFont("", gpu.FontUnderline)
 	r.DrawText(2, 20, "   ", 16, white)
 	r.EndFrame()
+
 	got := make([]uint32, w*h)
 	require.NoError(t, b.ReadFrame(got))
 

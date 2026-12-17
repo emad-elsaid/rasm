@@ -13,6 +13,7 @@ func maskOf(w, h int, v byte) []byte {
 	for i := range m {
 		m[i] = v
 	}
+
 	return m
 }
 
@@ -57,6 +58,7 @@ func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
 	t.Helper()
 	e, ok := a.Lookup(k)
 	require.True(t, ok)
+
 	return e
 }
 
@@ -93,9 +95,11 @@ func TestAtlasReset(t *testing.T) {
 	_, ok := a.Add(k, maskOf(2, 2, 255), 2, 2)
 	require.True(t, ok)
 	require.Len(t, a.Pages, 1)
+
 	a.Reset()
 	require.Zero(t, a.Len())
 	require.Empty(t, a.Pages)
+
 	_, ok = a.Lookup(k)
 	require.False(t, ok)
 }

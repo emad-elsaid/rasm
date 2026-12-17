@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// The shader pair is GLSL 100, so one program runs on WebGL1, WebGL2 and GLES2.
+// VertexShaderES transforms pixel coordinates for WebGL and GLES2.
 const VertexShaderES = `
 attribute vec2 a_pos;
 attribute vec4 a_col;
@@ -25,6 +25,7 @@ void main() {
 		1.0 - a_pos.y / u_view.y * 2.0, 0.0, 1.0);
 }`
 
+// FragmentShaderES combines sampled texture and vertex color.
 const FragmentShaderES = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -46,6 +47,7 @@ func PixmapPtr(img *gpu.Pixmap) uintptr {
 	if len(img.NV12) > 0 {
 		return uintptr(unsafe.Pointer(unsafe.SliceData(img.NV12)))
 	}
+
 	return 0
 }
 
@@ -55,6 +57,7 @@ func MaskRGBA(mask []byte) []byte {
 	for i, cov := range mask {
 		out[4*i+0], out[4*i+1], out[4*i+2], out[4*i+3] = cov, cov, cov, cov
 	}
+
 	return out
 }
 
@@ -68,5 +71,6 @@ func CString(p unsafe.Pointer) string {
 	for n < 4096 && *(*byte)(unsafe.Add(p, n)) != 0 {
 		n++
 	}
+
 	return string(unsafe.Slice((*byte)(p), n))
 }

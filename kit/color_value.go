@@ -17,12 +17,14 @@ func (c Color) RGBA() (r, g, b, a uint32) {
 	r = uint32(ClampF(c[0], 0, 1)*af*0xffff + 0.5)
 	g = uint32(ClampF(c[1], 0, 1)*af*0xffff + 0.5)
 	b = uint32(ClampF(c[2], 0, 1)*af*0xffff + 0.5)
-	return
+
+	return r, g, b, a
 }
 
 // NRGBA is the straight-alpha 8-bit form.
 func (c Color) NRGBA() color.NRGBA {
 	f := func(v float32) uint8 { return uint8(ClampF(v, 0, 1)*255 + 0.5) }
+
 	return color.NRGBA{R: f(c[0]), G: f(c[1]), B: f(c[2]), A: f(c[3])}
 }
 
@@ -32,11 +34,13 @@ func ColorOf(c color.Color) Color {
 		return Color{}
 	}
 	n := color.NRGBAModel.Convert(c).(color.NRGBA)
+
 	return Color{float32(n.R) / 255, float32(n.G) / 255, float32(n.B) / 255, float32(n.A) / 255}
 }
 
 // WithAlpha returns c with a new alpha.
 func (c Color) WithAlpha(a float32) Color {
 	c[3] = ClampF(a, 0, 1)
+
 	return c
 }

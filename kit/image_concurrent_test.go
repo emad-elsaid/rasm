@@ -32,6 +32,7 @@ func TestImageSlowDecodeDoesNotBlockOtherKeys(t *testing.T) {
 			close(started)
 			<-release
 		}
+
 		return &imbuf.ImBuf{Size: 1}, f
 	})
 	go ImageCacheGet("a", imgFit())
@@ -59,6 +60,7 @@ func TestImageSingleFlight(t *testing.T) {
 	stubDecode(t, func(_ string, f imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 		calls.Add(1)
 		<-release
+
 		return &imbuf.ImBuf{Size: 1}, f
 	})
 
@@ -94,6 +96,7 @@ func TestImageDroppedDuringFlight(t *testing.T) {
 			stubDecode(t, func(_ string, f imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 				close(started)
 				<-release
+
 				return &imbuf.ImBuf{Size: 8}, f
 			})
 			ctx := &Context{}
@@ -125,6 +128,7 @@ func TestImageDroppedDuringFlight(t *testing.T) {
 				require.Zero(t, st.Entries)
 				require.Zero(t, st.Pending)
 				require.Zero(t, st.Bytes)
+
 				return
 			}
 			require.Equal(t, 1, ImagePoll())
@@ -145,6 +149,7 @@ func TestImageStress(t *testing.T) {
 		if k%4 == 0 {
 			return nil, f
 		}
+
 		return &imbuf.ImBuf{Size: 16}, f
 	})
 	keys := []string{"a", "b", "c", "d", "e"}

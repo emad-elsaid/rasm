@@ -14,6 +14,7 @@ func hdrBuild(res string, scanlines ...[]byte) []byte {
 	for _, s := range scanlines {
 		d = append(d, s...)
 	}
+
 	return d
 }
 
@@ -46,10 +47,12 @@ func TestHDRRLE(t *testing.T) {
 		0x88, 136, // exponent
 	}
 	data := hdrBuild("-Y 1 +X 8", scan)
+
 	ib, err := Decode(data, 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 8, ib.X)
+
 	px := ib.Pixels(0)
 	require.Equal(t, uint32(0xFFFFBCBC), px[0])
 	require.Equal(t, uint32(0xFFBCBCBC), px[1], "the literal's zero mantissa")

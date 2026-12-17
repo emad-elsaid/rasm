@@ -22,12 +22,14 @@ func (*counterButton) WidgetInfo() kit.Metadata {
 func newCounterButton() *counterButton {
 	b := &counterButton{}
 	b.Base = *kit.InitBase(b)
+
 	return b
 }
 
 func (b *counterButton) Press(*kit.InputEvent) int {
 	b.clicks++
 	b.Invalidate()
+
 	return 1
 }
 

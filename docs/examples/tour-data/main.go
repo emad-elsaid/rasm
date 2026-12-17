@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-data compares tree, list and grid views.
 package main
 
 import (

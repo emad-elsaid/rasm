@@ -78,6 +78,7 @@ func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
 	if len(c.Text) == 0 || c.Cursor < 0 {
 		return 0
 	}
+
 	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
 }
 
@@ -120,6 +121,7 @@ func imeComp(n *Node) *ImeComp {
 		if n.Edit.Mask != 0 || n.Has(CapNoIme) {
 			return nil
 		}
+
 		return &n.Edit.Ime
 	}
 	if n.Has(CapMultilineInput) {
@@ -127,6 +129,7 @@ func imeComp(n *Node) *ImeComp {
 			return c.Ime()
 		}
 	}
+
 	return nil
 }
 
@@ -165,6 +168,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 		return 0
 	}
 	Invalidate(f)
+
 	return 1
 }
 
@@ -186,12 +190,14 @@ func (ctx *Context) ImeCommit() {
 // Escape belong to the IME.
 func (ctx *Context) imeSwallowKey(text, keysym string) bool {
 	c := imeComp(ctx.Focus)
+
 	return c != nil && c.Composing && (text != "" || KeysymIs(keysym, "Escape"))
 }
 
 // ImeComposing is BK_ime_composing.
 func (ctx *Context) ImeComposing() bool {
 	c := imeComp(ctx.Focus)
+
 	return c != nil && c.Composing
 }
 
@@ -211,6 +217,7 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	}
 	if f.Edit == nil {
 		c, ok := f.Widget.(SurroundingDeleter)
+
 		return ok && c.DeleteSurrounding(before, after)
 	}
 	te := f.Edit
@@ -226,6 +233,7 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	for range na {
 		ctx.Key("", "Delete", 0)
 	}
+
 	return nb+na > 0
 }
 
@@ -241,55 +249,55 @@ func imeRuneRange(s string, caret, before, after int) (a, b int) {
 	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
 		b--
 	}
+
 	return a, b
 }
 
-// ImeState is BK_ime_state: fills state, returns non-zero when what the
-// host tells the platform changed.
-func (ctx *Context) ImeState(state *ImeState) int {
+func (ctx *Context) focusedImeState() imeCtxState {
 	f := ctx.Focus
 	c := imeComp(f)
-	s := ImeState{}
-	if c != nil {
-		s.Enabled = 1
-		s.Restart = Btoi(f != ctx.ime.node)
-		// before the first draw of a field: just below it
-		if c.CandValid {
-			s.X, s.Y = c.CandX, c.CandY
-		} else {
-			s.X, s.Y = f.X, f.Y+f.H+1
-		}
-		if c.CaretValid {
-			s.CaretX, s.CaretY, s.CaretW, s.CaretH = c.CaretX, c.CaretY, c.CaretW, c.CaretH
-		} else {
-			h := f.H
-			if ctx.RD != nil {
-				h = min(h, int(ctx.RD.LineHeight()))
-			}
-			s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
-		}
+	var next imeCtxState
+	if c == nil {
+		return next
 	}
-	changed := s.Enabled != ctx.ime.enabled || s.Restart != 0 || s.X != ctx.ime.x || s.Y != ctx.ime.y ||
-		s.CaretX != ctx.ime.caretX || s.CaretY != ctx.ime.caretY ||
-		s.CaretW != ctx.ime.caretW || s.CaretH != ctx.ime.caretH
-	if c != nil {
-		ctx.ime.node = f
+	next.node = f
+	s := &next.state
+	s.Enabled = 1
+	// before the first draw of a field: just below it
+	if c.CandValid {
+		s.X, s.Y = c.CandX, c.CandY
 	} else {
-		ctx.ime.node = nil
+		s.X, s.Y = f.X, f.Y+f.H+1
 	}
-	ctx.ime.enabled = s.Enabled
-	ctx.ime.x, ctx.ime.y = s.X, s.Y
-	ctx.ime.caretX, ctx.ime.caretY = s.CaretX, s.CaretY
-	ctx.ime.caretW, ctx.ime.caretH = s.CaretW, s.CaretH
-	*state = s
-	return Btoi(changed)
+
+	if c.CaretValid {
+		s.CaretX, s.CaretY, s.CaretW, s.CaretH = c.CaretX, c.CaretY, c.CaretW, c.CaretH
+	} else {
+		h := f.H
+		if ctx.RD != nil {
+			h = min(h, int(ctx.RD.LineHeight()))
+		}
+		s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
+	}
+
+	return next
+}
+
+// ImeState returns the platform state and whether it changed since the last call.
+func (ctx *Context) ImeState() (ImeState, bool) {
+	next := ctx.focusedImeState()
+	changed := next != ctx.ime
+	restart := next.node != nil && next.node != ctx.ime.node
+	ctx.ime = next
+
+	// Restart is a one-shot signal, not part of the cached state.
+	next.state.Restart = Btoi(restart)
+
+	return next.state, changed
 }
 
 // imeCtxState is the C Context's ime struct: what ImeState last reported.
 type imeCtxState struct {
-	node           *Node
-	enabled        int
-	x, y           int
-	caretX, caretY int
-	caretW, caretH int
+	node  *Node
+	state ImeState
 }

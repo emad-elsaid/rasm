@@ -20,7 +20,9 @@ func main() {
 	case "kit":
 		kitDemo()
 	case "ui":
-		uiDemo(*timeout, *dump)
+		if err := uiDemo(*timeout, *dump); err != nil {
+			log.Fatal(err)
+		}
 	default:
 		log.Fatalf("unknown mode %q", *mode)
 	}

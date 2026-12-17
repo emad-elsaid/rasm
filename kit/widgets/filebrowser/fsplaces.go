@@ -65,6 +65,7 @@ func fbOSReadDir(f *fileBrowser) bool {
 			e.Mtime = time.Unix(use.ModTime().Unix(), 0)
 		}
 	}
+
 	return true
 }
 
@@ -89,6 +90,7 @@ func fbUserDirsForOS() []fbUserDir {
 	}
 	dirs := slices.Clone(gUserDirs)
 	dirs[3] = fbUserDir{"", "Movies", "FILE_MOVIE"}
+
 	return dirs
 }
 
@@ -120,6 +122,7 @@ func xdgUserDirs(home string) map[string]string {
 			dirs[key] = v
 		}
 	}
+
 	return dirs
 }
 
@@ -143,6 +146,16 @@ func dirPrefix(a, b string) bool {
 	return strings.HasPrefix(a, b) && (len(a) == len(b) || a[len(b)] == '/')
 }
 
+func mountOctal(s string) bool {
+	for i := range 3 {
+		if s[i] < '0' || s[i] > '7' {
+			return false
+		}
+	}
+
+	return true
+}
+
 // mountUnescape decodes the octal escapes /proc/mounts uses.
 func mountUnescape(s string) string {
 	if !strings.Contains(s, `\`) {
@@ -151,16 +164,14 @@ func mountUnescape(s string) string {
 	var b strings.Builder
 
 	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+3 < len(s) &&
-			s[i+1] >= '0' && s[i+1] <= '7' &&
-			s[i+2] >= '0' && s[i+2] <= '7' &&
-			s[i+3] >= '0' && s[i+3] <= '7' {
+		if s[i] == '\\' && i+3 < len(s) && mountOctal(s[i+1:i+4]) {
 			b.WriteByte((s[i+1]-'0')<<6 | (s[i+2]-'0')<<3 | (s[i+3] - '0'))
 			i += 3
 			continue
 		}
 		b.WriteByte(s[i])
 	}
+
 	return b.String()
 }
 
@@ -204,6 +215,7 @@ func readVolumes(f *fileBrowser) bool {
 			}
 		}
 	}
+
 	return found
 }
 
@@ -227,6 +239,7 @@ func fbPlaceDefaultLabel(path string) string {
 	if fbOSPathIsRoot(path) {
 		return path
 	}
+
 	return fbPathBasename(path)
 }
 
@@ -262,8 +275,10 @@ func fbPlaceAdd(f *fileBrowser, cat FBCategory, path, label, icon string, sorted
 
 // -- bookmarks.txt -----------------------------------------------------
 
-var fbSections = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
-var fbSectionIcons = [FBCatNum]string{"", "", "BOOKMARKS", "FILE_FOLDER"}
+var (
+	fbSections     = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
+	fbSectionIcons = [FBCatNum]string{"", "", "BOOKMARKS", "FILE_FOLDER"}
+)
 
 // fbReadBookmarks is fsmenu_read_bookmarks.
 func fbReadBookmarks(f *fileBrowser) error {
@@ -302,8 +317,10 @@ func fbReadBookmarks(f *fileBrowser) error {
 	if err := sc.Err(); err != nil {
 		f.bookmarksBad = true // a save would drop the unread rest
 		f.err = "Could not read bookmarks"
+
 		return err
 	}
+
 	return nil
 }
 
@@ -351,6 +368,7 @@ func fbWriteBookmarks(f *fileBrowser) error {
 	if err != nil {
 		_ = os.Remove(tmp)
 	}
+
 	return err
 }
 
@@ -368,6 +386,7 @@ func fbDefaultBookmarksPath() string {
 	if env := os.Getenv("BUI_BOOKMARKS"); env != "" {
 		return env
 	}
+
 	return fbOSBookmarksPath()
 }
 

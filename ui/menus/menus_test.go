@@ -22,6 +22,7 @@ func iconNames(n *kit.Node) []string {
 	for i := range names {
 		names[i], _ = kit.PropStrsAt(n, "icons", i)
 	}
+
 	return names
 }
 
@@ -48,52 +49,6 @@ func TestChoiceAndMenuMapping(t *testing.T) {
 	require.NotZero(t, en.Flags&kit.NFVertical)
 	require.NotZero(t, en.Flags&kit.NFIconOnly)
 	require.Equal(t, 1, int(en.Value))
-
-	type token struct{ name string }
-	ref1, ref2 := &token{"one"}, &token{"two"}
-	data1 := map[string]int{"id": 1}
-	subClicks, topClicks := 0, 0
-	items := []MenuItem{
-		{Text: "New", Icon: "FILE", Shortcut: "Ctrl N", Checked: new(false),
-			Data: data1, Ref: ref1, OnClick: func() { topClicks++ }},
-		{Text: "More", Sub: []MenuItem{
-			{Text: "Child", Data: "child", Ref: ref2, OnClick: func() { subClicks++ }},
-		}},
-		MenuSeparator(),
-		{Text: "Off", Disabled: true},
-	}
-	spec := menuSpec(items)
-	require.Len(t, spec, 4)
-	require.Equal(t, "New", spec[0].Text)
-	require.Equal(t, kit.IconsLookup("FILE"), spec[0].Icon)
-	require.Equal(t, "Ctrl N", spec[0].Shortcut)
-	require.Equal(t, 0, spec[0].Checked)
-	require.Equal(t, 1, spec[0].Enabled)
-	require.Equal(t, data1, spec[0].Data)
-	require.Same(t, ref1, spec[0].Ref)
-	require.Len(t, spec[1].Sub, 1)
-	require.Equal(t, "Child", spec[1].Sub[0].Text)
-	require.Equal(t, "child", spec[1].Sub[0].Data)
-	require.Same(t, ref2, spec[1].Sub[0].Ref)
-	require.Equal(t, "-", spec[2].Text)
-	require.Equal(t, 0, spec[3].Enabled)
-	require.Equal(t, -1, spec[3].Checked)
-	spec[0].Fn(nil)
-	spec[1].Sub[0].Fn(nil)
-	require.Equal(t, 1, topClicks)
-	require.Equal(t, 1, subClicks)
-
-	mb := MenuButton("File", items, MenuButtonOpts{Icon: "FILE"})
-	require.Equal(t, "menubutton", mb.Type())
-	require.Equal(t, "File", mb.Text)
-	require.Equal(t, kit.IconsLookup("FILE"), mb.Icon)
-
-	right := Label("right", LabelOpts{})
-	bar := MenuBar(MenuBarOpts{Right: []*kit.Node{right}}, mb,
-		MenuButton("Edit", nil, MenuButtonOpts{}))
-	require.Equal(t, "menubar", bar.Type())
-	require.Len(t, bar.Kids, 3)
-	require.Zero(t, right.Weight)
 }
 
 func TestMenuItemDescriptionAndPlainItems(t *testing.T) {
@@ -143,4 +98,54 @@ func TestMenuShowAndPieMenuShow(t *testing.T) {
 	require.NotNil(t, pie)
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()
+}
+
+func TestMenuItemsAndBar(t *testing.T) {
+	type token struct{ name string }
+	ref1, ref2 := &token{"one"}, &token{"two"}
+	data1 := map[string]int{"id": 1}
+	subClicks, topClicks := 0, 0
+	items := []MenuItem{
+		{
+			Text: "New", Icon: "FILE", Shortcut: "Ctrl N", Checked: new(false),
+			Data: data1, Ref: ref1, OnClick: func() { topClicks++ },
+		},
+		{Text: "More", Sub: []MenuItem{
+			{Text: "Child", Data: "child", Ref: ref2, OnClick: func() { subClicks++ }},
+		}},
+		MenuSeparator(),
+		{Text: "Off", Disabled: true},
+	}
+	spec := menuSpec(items)
+	require.Len(t, spec, 4)
+	require.Equal(t, "New", spec[0].Text)
+	require.Equal(t, kit.IconsLookup("FILE"), spec[0].Icon)
+	require.Equal(t, "Ctrl N", spec[0].Shortcut)
+	require.Equal(t, 0, spec[0].Checked)
+	require.Equal(t, 1, spec[0].Enabled)
+	require.Equal(t, data1, spec[0].Data)
+	require.Same(t, ref1, spec[0].Ref)
+	require.Len(t, spec[1].Sub, 1)
+	require.Equal(t, "Child", spec[1].Sub[0].Text)
+	require.Equal(t, "child", spec[1].Sub[0].Data)
+	require.Same(t, ref2, spec[1].Sub[0].Ref)
+	require.Equal(t, "-", spec[2].Text)
+	require.Equal(t, 0, spec[3].Enabled)
+	require.Equal(t, -1, spec[3].Checked)
+	spec[0].Fn(nil)
+	spec[1].Sub[0].Fn(nil)
+	require.Equal(t, 1, topClicks)
+	require.Equal(t, 1, subClicks)
+
+	mb := MenuButton("File", items, MenuButtonOpts{Icon: "FILE"})
+	require.Equal(t, "menubutton", mb.Type())
+	require.Equal(t, "File", mb.Text)
+	require.Equal(t, kit.IconsLookup("FILE"), mb.Icon)
+
+	right := Label("right", LabelOpts{})
+	bar := MenuBar(MenuBarOpts{Right: []*kit.Node{right}}, mb,
+		MenuButton("Edit", nil, MenuButtonOpts{}))
+	require.Equal(t, "menubar", bar.Type())
+	require.Len(t, bar.Kids, 3)
+	require.Zero(t, right.Weight)
 }

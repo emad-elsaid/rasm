@@ -19,9 +19,11 @@ func TestPickSurfaceFormatAcceptsOnlyUnpackableLayouts(t *testing.T) {
 	f, err := pickSurfaceFormat([]surfaceFormat{other, rgba, bgra})
 	require.NoError(t, err)
 	require.Equal(t, bgra, f, "BGRA8 wins so the present copy stays a byte copy")
+
 	f, err = pickSurfaceFormat([]surfaceFormat{other, rgba})
 	require.NoError(t, err)
 	require.Equal(t, rgba, f)
+
 	_, err = pickSurfaceFormat([]surfaceFormat{other})
 	require.ErrorIs(t, err, ErrNoPresent)
 	_, err = pickSurfaceFormat(nil)
@@ -69,6 +71,7 @@ func TestPresentImageUsesThePresentQueue(t *testing.T) {
 	b := &Backend{
 		api: &api{queuePresent: func(q uint64, _ *presentInfo) int32 {
 			got = q
+
 			return 3
 		}},
 		queue:      7,

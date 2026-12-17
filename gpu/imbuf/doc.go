@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package imbuf: image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and
-// more) into gpu pixmaps. Imports gpu only.
+// Package imbuf decodes and scales images into GPU pixmaps.
 package imbuf

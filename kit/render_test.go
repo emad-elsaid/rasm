@@ -17,6 +17,7 @@ func renderRig(t *testing.T) (*Context, *gpu.Raster, *Node) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
 	root.Add(labelNode("Hello render"))
+
 	return ctx, r, root
 }
 

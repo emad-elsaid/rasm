@@ -42,12 +42,14 @@ func openShaderDriver() (shaderDriver, error) {
 	if !gl.Truthy() {
 		return nil, ErrShaderUnavailable
 	}
+
 	return &webglShaderDriver{canvas: canvas, gl: gl, programs: make(map[string]*webglProgram)}, nil
 }
 
 func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms Uniforms) error {
 	if d.gl.Call("isContextLost").Bool() {
 		d.programs = make(map[string]*webglProgram)
+
 		return ErrShaderUnavailable
 	}
 	program, ok := d.programs[source]
@@ -56,6 +58,7 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 		program, err = d.compile(source)
 		if err != nil {
 			d.programs[source] = &webglProgram{err: err}
+
 			return err
 		}
 		d.programs[source] = program
@@ -63,13 +66,8 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 	if !program.value.Truthy() {
 		return program.err
 	}
-	if d.width != w || d.height != h {
-		d.canvas.Set("width", w)
-		d.canvas.Set("height", h)
-		d.width, d.height = w, h
-		d.raw = js.Global().Get("Uint8Array").New(w * h * 4)
-		d.pixels = make([]byte, w*h*4)
-	}
+
+	d.resize(w, h)
 	gl := d.gl
 	gl.Call("viewport", 0, 0, w, h)
 	gl.Call("useProgram", program.value)
@@ -98,11 +96,23 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 	gl.Call("readPixels", 0, 0, w, h, gl.Get("RGBA"), gl.Get("UNSIGNED_BYTE"), d.raw)
 	js.CopyBytesToGo(d.pixels, d.raw)
 
-	for y := 0; y < h; y++ {
+	for y := range h {
 		src := (h - 1 - y) * w * 4
 		copy(dst[y*w*4:(y+1)*w*4], d.pixels[src:src+w*4])
 	}
+
 	return nil
+}
+
+func (d *webglShaderDriver) resize(w, h int) {
+	if d.width == w && d.height == h {
+		return
+	}
+	d.canvas.Set("width", w)
+	d.canvas.Set("height", h)
+	d.width, d.height = w, h
+	d.raw = js.Global().Get("Uint8Array").New(w * h * 4)
+	d.pixels = make([]byte, w*h*4)
 }
 
 func (d *webglShaderDriver) compile(source string) (*webglProgram, error) {
@@ -114,6 +124,7 @@ func (d *webglShaderDriver) compile(source string) (*webglProgram, error) {
 	fragment, err := compileWebGLShader(gl, gl.Get("FRAGMENT_SHADER").Int(), source)
 	if err != nil {
 		gl.Call("deleteShader", vertex)
+
 		return nil, fmt.Errorf("fragment shader: %w", err)
 	}
 	program := gl.Call("createProgram")
@@ -125,8 +136,10 @@ func (d *webglShaderDriver) compile(source string) (*webglProgram, error) {
 	if !gl.Call("getProgramParameter", program, gl.Get("LINK_STATUS")).Bool() {
 		log := gl.Call("getProgramInfoLog", program).String()
 		gl.Call("deleteProgram", program)
+
 		return nil, fmt.Errorf("shader link failed: %s", log)
 	}
+
 	return &webglProgram{
 		value:      program,
 		resolution: gl.Call("getUniformLocation", program, "uResolution"),
@@ -141,8 +154,10 @@ func compileWebGLShader(gl js.Value, kind int, source string) (js.Value, error) 
 	if !gl.Call("getShaderParameter", shader, gl.Get("COMPILE_STATUS")).Bool() {
 		log := gl.Call("getShaderInfoLog", shader).String()
 		gl.Call("deleteShader", shader)
+
 		return js.Null(), fmt.Errorf("compile failed: %s", log)
 	}
+
 	return shader, nil
 }
 

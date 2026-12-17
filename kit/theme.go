@@ -9,19 +9,20 @@ package kit
 import (
 	"errors"
 	"fmt"
-	"sync"
-	"sync/atomic"
-
 	"math"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit/theme"
 )
 
 type (
-	WCol  = theme.WCol
+	// WCol defines colors and shading for one widget family.
+	WCol = theme.WCol
+	// Theme groups widget styles and editor colors.
 	Theme = theme.Theme
 )
 
@@ -49,6 +50,7 @@ func ActiveTheme() *Theme {
 	}
 	t := theme.DarkTheme
 	activeTheme.CompareAndSwap(nil, &t)
+
 	return activeTheme.Load()
 }
 
@@ -84,6 +86,7 @@ func ThemeName() string {
 	if p := themeName.Load(); p != nil {
 		return *p
 	}
+
 	return ""
 }
 
@@ -106,6 +109,7 @@ func SetTheme(name string) error {
 		return fmt.Errorf("%w: %q", ErrUnknownTheme, name)
 	}
 	themeFrom(t)
+
 	return nil
 }
 
@@ -122,6 +126,7 @@ func themeFromName(name string) int {
 	case "light":
 		return 1
 	}
+
 	return -1
 }
 
@@ -198,6 +203,7 @@ func (ctx *Context) SetTheme(name string) bool {
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
 	ctx.Request()
+
 	return true
 }
 
@@ -229,6 +235,7 @@ func settingsNow() *runtimeSettings {
 	}
 	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true}
 	currentSettings.CompareAndSwap(nil, s)
+
 	return currentSettings.Load()
 }
 
@@ -243,6 +250,7 @@ func updateSettings(fn func(*runtimeSettings)) {
 	}
 }
 
+// ClampF limits v to the inclusive range [lo, hi].
 func ClampF(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
@@ -250,6 +258,7 @@ func ClampF(v, lo, hi float32) float32 {
 	if v > hi {
 		return hi
 	}
+
 	return v
 }
 
@@ -282,6 +291,7 @@ func (ctx *Context) Scale() float32 {
 	if ctx != nil && ctx.style.scaleSet {
 		return ctx.style.scale
 	}
+
 	return Scale()
 }
 
@@ -366,10 +376,12 @@ func spaceX() int {
 	return IRound(0.2 * float32(Unit()))
 }
 
+// IRound rounds to the nearest integer, breaking ties toward positive infinity.
 func IRound(v float32) int {
 	return int(FloorF(v + 0.5))
 }
 
+// FloorF returns the greatest integer no larger than v.
 func FloorF(v float32) float32 {
 	return float32(math.Floor(float64(v)))
 }
@@ -387,6 +399,7 @@ func RGBA(c [4]uint8) [4]float32 {
 func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 	out := RGBA(c)
 	out[3] *= alpha
+
 	return out
 }
 
@@ -394,6 +407,7 @@ func textFlags(bold bool) int {
 	if bold {
 		return gpu.FontBold
 	}
+
 	return 0
 }
 

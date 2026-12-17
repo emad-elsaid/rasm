@@ -11,17 +11,17 @@ import (
 	"github.com/emad-elsaid/bui-go/ui"
 )
 
-// Run opens app. Startup failures are fatal so an example cannot look
-// successful when its window never opened.
+// Run opens app, closes it on return and exits on failure.
 func Run(app *ui.App) {
-	if err := run(app); err != nil {
+	if err := runAndClose(app); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", app.Title, err)
 		log.Fatal(err)
 	}
 }
 
-func run(app *ui.App) error {
+func runAndClose(app *ui.App) error {
 	defer app.Close()
+
 	return app.Run()
 }
 

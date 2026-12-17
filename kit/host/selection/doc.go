@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package selection: host and renderer selection (overrides, priority and
-// availability plans) shared by the hosts. Imports no module package.
+// Package selection resolves host and renderer preferences against available backends.
 package selection

@@ -24,12 +24,14 @@ func (h *hostState) applyCursor(win *Window) {
 	win.mu.Unlock()
 	if c == kit.CursorNone {
 		_ = h.pointer.SetCursor(h.pointerSerial, nil, 0, 0)
+
 		return
 	}
 	if h.ensureCursorShape() {
 		if err := h.cursorShapeDev.SetShape(h.pointerSerial, cursorShapeFor(c)); err != nil {
 			debugLog("cursor shape: %v", err)
 		}
+
 		return
 	}
 	if !h.cursorThemeEnsure() {
@@ -54,28 +56,31 @@ func (h *hostState) applyCursor(win *Window) {
 
 // cursorThemeEnsure is cursor_theme_ensure.
 func (h *hostState) cursorThemeEnsure() bool {
-	if h.cursorTheme == nil {
-		size := 24
-		if v := os.Getenv("XCURSOR_SIZE"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				size = n
-			}
-		}
-		theme, err := cursor.LoadTheme(os.Getenv("XCURSOR_THEME"), size*h.cursorScale, h.shm)
-		if err != nil {
-			debugLog("cursor theme: %v", err)
-		}
-		if err == nil {
-			h.cursorTheme = theme
-			s, err := h.compositor.CreateSurface()
-			if err == nil {
-				h.cursorSurface = s
-			}
+	if h.cursorTheme != nil {
+		return h.cursorSurface != nil
+	}
+	size := 24
+	if v := os.Getenv("XCURSOR_SIZE"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			size = n
 		}
 	}
+	theme, err := cursor.LoadTheme(os.Getenv("XCURSOR_THEME"), size*h.cursorScale, h.shm)
+	if err != nil {
+		debugLog("cursor theme: %v", err)
+
+		return false
+	}
+	h.cursorTheme = theme
+	s, err := h.compositor.CreateSurface()
+	if err == nil {
+		h.cursorSurface = s
+	}
+
 	return h.cursorTheme != nil && h.cursorSurface != nil
 }
 
+// SetCursor selects the pointer shape for this window.
 func (w *Window) SetCursor(c int) {
 	w.mu.Lock()
 	w.cursor = c

@@ -60,7 +60,27 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 		}
 	}
 
-	aliases := []string{"background", "foreground", "border", "primary.background", "primary.foreground", "secondary.background", "secondary.foreground", "accent.background", "accent.foreground", "popover.background", "popover.foreground", "input.border", "muted.background", "tab.background", "tab.foreground", "tab.active.background", "tab.active.foreground", "scrollbar.background", "scrollbar.thumb.background"}
+	aliases := []string{
+		"background",
+		"foreground",
+		"border",
+		"primary.background",
+		"primary.foreground",
+		"secondary.background",
+		"secondary.foreground",
+		"accent.background",
+		"accent.foreground",
+		"popover.background",
+		"popover.foreground",
+		"input.border",
+		"muted.background",
+		"tab.background",
+		"tab.foreground",
+		"tab.active.background",
+		"tab.active.foreground",
+		"scrollbar.background",
+		"scrollbar.thumb.background",
+	}
 	for _, name := range aliases {
 		targets := theme.FindAlias(name)
 		require.NotEmpty(t, targets, name)
@@ -237,14 +257,19 @@ func TestThemeAliasesAndCustomKeys(t *testing.T) {
 	require.True(t, ok)
 	require.InDelta(t, 0.4, num, 1e-6) // radius is for widgets only
 
-	// keys BUI has no field for are the theme's own
+	checkCustomThemeKeys(t)
+}
+
+func checkCustomThemeKeys(t *testing.T) {
+	t.Helper()
+
 	c, ok := ThemeColor("muted.foreground")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
 	c, ok = ThemeColor("Muted.Foreground")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
-	num, ok = ThemeNum("bubble.radius")
+	num, ok := ThemeNum("bubble.radius")
 	require.True(t, ok)
 	require.Equal(t, 14.0, num)
 	_, ok = ThemeColor("bubble.radius")
@@ -312,9 +337,19 @@ func TestThemeSetColorAndNum(t *testing.T) {
 	require.Equal(t, 0.0, num)
 	require.InDelta(t, -1.0, ActiveTheme().Regular.BorderExtra, 1e-6)
 
+	checkThemeButtonFlags(t)
+	checkThemeShadow(t)
+	require.False(t, ThemeSetNum("button.background", 1))
+
+	require.Greater(t, ThemeGen(), gen)
+}
+
+func checkThemeButtonFlags(t *testing.T) {
+	t.Helper()
+
 	require.True(t, ThemeSetNum("button.corners.top_left", 0))
 	require.NotZero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
-	num, _ = ThemeNum("button.corners.top_left")
+	num, _ := ThemeNum("button.corners.top_left")
 	require.Equal(t, 0.0, num)
 	require.True(t, ThemeSetNum("button.corners.top_left", 1))
 	require.Zero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
@@ -329,9 +364,13 @@ func TestThemeSetColorAndNum(t *testing.T) {
 	require.Zero(t, ActiveTheme().Regular.NoEmboss)
 	num, _ = ThemeNum("button.emboss.enabled")
 	require.Equal(t, 1.0, num)
+}
+
+func checkThemeShadow(t *testing.T) {
+	t.Helper()
 
 	require.True(t, ThemeSetNum("menu.shadow.strength", 9))
-	num, _ = ThemeNum("menu.shadow.strength")
+	num, _ := ThemeNum("menu.shadow.strength")
 	require.InDelta(t, 1.0, num, 1e-6)
 	require.True(t, ThemeSetNum("menu.shadow.size", -5))
 	num, _ = ThemeNum("menu.shadow.size")
@@ -342,9 +381,6 @@ func TestThemeSetColorAndNum(t *testing.T) {
 	require.False(t, ThemeSetNum("menu.shadow.size", math.Inf(1)))
 	num, _ = ThemeNum("menu.shadow.size")
 	require.Equal(t, 200.0, num)
-	require.False(t, ThemeSetNum("button.background", 1))
-
-	require.Greater(t, ThemeGen(), gen)
 }
 
 func TestThemeLoadErrors(t *testing.T) {
@@ -384,7 +420,10 @@ func TestThemeLoadErrors(t *testing.T) {
 
 	dir := t.TempDir()
 	path := filepath.Join(dir, "theme.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o644))
+	require.NoError(
+		t,
+		os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o644),
+	)
 	require.NoError(t, ThemeLoadFile(path))
 	require.Equal(t, before+1, ThemeCount())
 	require.NoError(t, SetTheme("FromFile"))
@@ -445,7 +484,14 @@ func TestThemeReloadReappliesActiveReplacements(t *testing.T) {
 	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
 	require.NoError(t, SetTheme("Reload"))
 	gen := ThemeGen()
-	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`)))
+	require.NoError(
+		t,
+		ThemeLoadJSON(
+			[]byte(
+				`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`,
+			),
+		),
+	)
 	require.Equal(t, 2, ThemeAdded())
 	require.Equal(t, gen+2, ThemeGen())
 	require.Equal(t, "Reload", ThemeName())

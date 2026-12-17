@@ -18,6 +18,7 @@ func NewWindow(string, *kit.Context, int, int) (kit.HostWindow, error) {
 	if _, err := selection.ResolveHost(hostCandidates()); err != nil {
 		return nil, fmt.Errorf("bui: %w", err)
 	}
+
 	return nil, kit.ErrNoHost
 }
 
@@ -25,6 +26,6 @@ func hostCandidates() []selection.HostOption {
 	return []selection.HostOption{{Name: selection.Headless, Available: true}}
 }
 
-func rendererCandidates(string) []selection.RendererOption {
+func platformRenderers(string) []selection.RendererOption {
 	return []selection.RendererOption{{Name: selection.Software, Available: true}}
 }

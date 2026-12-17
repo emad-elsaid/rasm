@@ -29,6 +29,7 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 	ctx.Render(r, 80, 40, true)
 	require.GreaterOrEqual(t, calls, 2)
 	require.Empty(t, ctx.Dirty, "publishing does not damage")
+
 	SetWanted(ctx, false)
 	before := calls
 	ctx.Render(r, 80, 40, true)

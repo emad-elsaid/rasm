@@ -15,11 +15,13 @@ import (
 
 func dim() *ui.Color {
 	c := ui.Color3(0.55, 0.60, 0.68)
+
 	return &c
 }
 
 func accent() *ui.Color {
 	c := ui.Color3(0.45, 0.75, 1.0)
+
 	return &c
 }
 
@@ -29,6 +31,7 @@ func page(intro string, content ...*kit.Node) *kit.Node {
 	for _, c := range content {
 		col.Add(c)
 	}
+
 	return ui.ScrollView(col, ui.ScrollOpts{
 		Fill: true,
 		Rows: new(30.0),
@@ -41,6 +44,7 @@ func section(title, blurb string, content ...*kit.Node) *kit.Node {
 		body = append(body, uiwidgets.Label(blurb, uiwidgets.LabelOpts{Color: dim()}))
 	}
 	body = append(body, content...)
+
 	return ui.Panel(title, body...)
 }
 
@@ -50,6 +54,7 @@ func row(children ...*kit.Node) *kit.Node {
 			c.SetWeight(0)
 		}
 	}
+
 	return ui.RowWith(ui.StackOpts{Spacing: new(8)}, children...)
 }
 
@@ -82,18 +87,27 @@ func (d *demo) buildPages() ([]string, *kit.Node) {
 			d.flash("tab %d · %s", i+1, d.pages[i])
 		},
 	})
+
 	return d.pages, tabs
 }
 
 func (d *demo) overviewPage() *kit.Node {
-	hero := ui.BoxWith(ui.StackOpts{Spacing: new(6), Padding: 12},
+	hero := ui.BoxWith(
+		ui.StackOpts{Spacing: new(6), Padding: 12},
 		uiwidgets.Label("A working tour of bui-go", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Label("Blender's UI engine, ported to Go. Everything here is built with the same public ui constructors "+
-			"you would use in an addon or tool: no demo-only widgets.", uiwidgets.LabelOpts{Color: dim()}),
-		ui.RowWith(ui.StackOpts{Spacing: new(8), Align: true},
+		uiwidgets.Label(
+			"Blender's UI engine, ported to Go. Everything here is built with the same public ui constructors "+
+				"you would use in an addon or tool: no demo-only widgets.",
+			uiwidgets.LabelOpts{Color: dim()},
+		),
+		ui.RowWith(
+			ui.StackOpts{Spacing: new(8), Align: true},
 			uiwidgets.Label("kit "+kit.Version, uiwidgets.LabelOpts{Fixed: true, Color: accent()}),
 			uiwidgets.Label(fmt.Sprintf("theme %s", kit.ThemeName()), uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
-			uiwidgets.Label(fmt.Sprintf("animations %v", anim.Available()), uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
+			uiwidgets.Label(
+				fmt.Sprintf("animations %v", anim.Available()),
+				uiwidgets.LabelOpts{Fixed: true, Color: dim()},
+			),
 		),
 	)
 
@@ -105,10 +119,15 @@ func (d *demo) overviewPage() *kit.Node {
 			OnClick: func() { d.goTab(index) },
 		}))
 	}
-	quick := section("Jump in", "Each tab is a family: variants side by side, every callback wired to the footer status.",
-		ui.GridWith(ui.GridOpts{Spacing: new(6), Columns: new(4)}, nav...))
+	quick := section(
+		"Jump in",
+		"Each tab is a family: variants side by side, every callback wired to the footer status.",
+		ui.GridWith(ui.GridOpts{Spacing: new(6), Columns: new(4)}, nav...),
+	)
 
-	live := section("Live at a glance", "These are real widgets, not screenshots. Drag the slider, toggle the box, press the button.",
+	live := section(
+		"Live at a glance",
+		"These are real widgets, not screenshots. Drag the slider, toggle the box, press the button.",
 		drow(
 			uiwidgets.Checkbox("Enabled", true, uiwidgets.CheckOpts{Fixed: true}),
 			uiwidgets.NumberSlider("Amount", 0.65, uiwidgets.NumberOpts{Weight: 2, OnChange: func(v float64) {
@@ -119,6 +138,18 @@ func (d *demo) overviewPage() *kit.Node {
 		uiwidgets.Progress(0.65, uiwidgets.ProgressOpts{Text: "65% · plain progress"}),
 	)
 
+	chips := featureChips()
+
+	return page(
+		"Start anywhere. The tab strip stays put; the footer echoes what just happened.",
+		hero,
+		quick,
+		live,
+		chips,
+	)
+}
+
+func featureChips() *kit.Node {
 	traits := []string{
 		"Typed events", "Typed properties", "Per-context theme", "X11 window",
 		"Retained tree", "Layout weights", "Collapsible panels", "Scroll views",
@@ -138,7 +169,7 @@ func (d *demo) overviewPage() *kit.Node {
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
 		ui.GridWith(ui.GridOpts{Spacing: new(4), Columns: new(4)}, cells...))
 
-	return page("Start anywhere. The tab strip stays put; the footer echoes what just happened.", hero, quick, live, chips)
+	return chips
 }
 
 func (d *demo) buttonsPage() *kit.Node {
@@ -158,6 +189,35 @@ func (d *demo) buttonsPage() *kit.Node {
 		),
 	)
 
+	clicks := d.clickCounter()
+
+	tips := section("Tooltips", "Hover and wait; Desc becomes the kit's tooltip.",
+		row(
+			uiwidgets.Button("Hover me", uiwidgets.ButtonOpts{Desc: "A tooltip from ButtonOpts.Opts.Desc"}),
+			uiwidgets.Button("And me", uiwidgets.ButtonOpts{Icon: "INFO", Desc: "Icons and text can be combined"}),
+			uiwidgets.Checkbox("Toggle me", false, uiwidgets.CheckOpts{Desc: "Booleans take tooltips too"}),
+		),
+	)
+
+	weights := section("Weights in a row", "Weight shares the spare width; Fixed asks for the natural size.",
+		drow(
+			uiwidgets.Button("weight 1", uiwidgets.ButtonOpts{Weight: 1}),
+			uiwidgets.Button("weight 2", uiwidgets.ButtonOpts{Weight: 2}),
+			uiwidgets.Button("weight 3", uiwidgets.ButtonOpts{Weight: 3}),
+			uiwidgets.Button("fixed", uiwidgets.ButtonOpts{Fixed: true}),
+		),
+	)
+
+	return page(
+		"Buttons are the simplest interactive leaf. Notice the flat, icon and disabled states.",
+		variants,
+		clicks,
+		tips,
+		weights,
+	)
+}
+
+func (d *demo) clickCounter() *kit.Node {
 	counter := uiwidgets.Label("0 clicks", uiwidgets.LabelOpts{Bold: true})
 	add := func(n int) func() {
 		return func() { d.flash("counter +%d", n) }
@@ -184,24 +244,7 @@ func (d *demo) buttonsPage() *kit.Node {
 		),
 	)
 
-	tips := section("Tooltips", "Hover and wait; Desc becomes the kit's tooltip.",
-		row(
-			uiwidgets.Button("Hover me", uiwidgets.ButtonOpts{Desc: "A tooltip from ButtonOpts.Opts.Desc"}),
-			uiwidgets.Button("And me", uiwidgets.ButtonOpts{Icon: "INFO", Desc: "Icons and text can be combined"}),
-			uiwidgets.Checkbox("Toggle me", false, uiwidgets.CheckOpts{Desc: "Booleans take tooltips too"}),
-		),
-	)
-
-	weights := section("Weights in a row", "Weight shares the spare width; Fixed asks for the natural size.",
-		drow(
-			uiwidgets.Button("weight 1", uiwidgets.ButtonOpts{Weight: 1}),
-			uiwidgets.Button("weight 2", uiwidgets.ButtonOpts{Weight: 2}),
-			uiwidgets.Button("weight 3", uiwidgets.ButtonOpts{Weight: 3}),
-			uiwidgets.Button("fixed", uiwidgets.ButtonOpts{Fixed: true}),
-		),
-	)
-
-	return page("Buttons are the simplest interactive leaf. Notice the flat, icon and disabled states.", variants, clicks, tips, weights)
+	return clicks
 }
 
 func (d *demo) inputsPage() *kit.Node {
@@ -220,6 +263,56 @@ func (d *demo) inputsPage() *kit.Node {
 		),
 	)
 
+	text := d.textInputs()
+
+	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
+		drow(
+			uiwidgets.Int("Count", 5, uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("int → %.0f", v) }}),
+			uiwidgets.NumberField("Size", 1.25, uiwidgets.NumberOpts{
+				Suffix: " m", Precision: new(2),
+				OnChange: func(v float64) { d.flash("size → %.2f m", v) },
+			}),
+			uiwidgets.NumberField("Angle", 45, uiwidgets.NumberOpts{
+				Suffix: "°", Min: new(0.0), Max: new(360.0),
+				Step: new(5.0),
+			}),
+		),
+		drow(
+			uiwidgets.NumberSlider(
+				"Factor",
+				0.35,
+				uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("factor → %.2f", v) }},
+			),
+			uiwidgets.NumberSlider("Range", 0, uiwidgets.NumberOpts{Min: new(-1.0), Max: new(1.0), Step: new(0.05)}),
+		),
+	)
+
+	vectors := section(
+		"Vectors and composite fields",
+		"VectorField groups N scrubbable numbers; the label/axis options are all optional.",
+		uiwidgets.VectorField("Location", []float64{0, 0, 0}, uiwidgets.VectorOpts{
+			Axes:     "XYZ",
+			OnChange: func(v []float64) { d.flash("location → %.2f %.2f %.2f", v[0], v[1], v[2]) },
+		}),
+		uiwidgets.VectorField("Color", []float64{0.8, 0.4, 0.1}, uiwidgets.VectorOpts{
+			Axes: "RGB", Min: new(0.0), Max: new(1.0),
+			Precision: new(2),
+		}),
+	)
+
+	raw := d.typedEvents()
+
+	return page(
+		"Text, numbers, booleans and vectors. The footer reports the latest change.",
+		booleans,
+		text,
+		numbers,
+		vectors,
+		raw,
+	)
+}
+
+func (d *demo) textInputs() *kit.Node {
 	echo := uiwidgets.Label("the live field echoes here", uiwidgets.LabelOpts{Color: dim()})
 	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
 		drow(
@@ -227,8 +320,10 @@ func (d *demo) inputsPage() *kit.Node {
 				echo.SetText("name → " + v)
 				d.flash("text name → %q", v)
 			}}),
-			uiwidgets.TextField("Live", "", uiwidgets.TextOpts{Weight: 2, Placeholder: "type…", Live: true,
-				OnChange: func(v string) { echo.SetText("live → " + v) }}),
+			uiwidgets.TextField("Live", "", uiwidgets.TextOpts{
+				Weight: 2, Placeholder: "type…", Live: true,
+				OnChange: func(v string) { echo.SetText("live → " + v) },
+			}),
 		),
 		drow(
 			uiwidgets.SearchField("", uiwidgets.TextOpts{Weight: 2, Placeholder: "Search", OnChange: func(v string) {
@@ -237,34 +332,23 @@ func (d *demo) inputsPage() *kit.Node {
 			uiwidgets.HotkeyField("Shortcut", "Ctrl+S", uiwidgets.TextOpts{}),
 		),
 		echo,
-		uiwidgets.TextArea("Multi-line text\nsecond line\nthird line", uiwidgets.TextAreaOpts{Rows: 4,
-			OnChange: func(v string) { d.flash("textarea → %d bytes", len(v)) }}),
+		uiwidgets.TextArea("Multi-line text\nsecond line\nthird line", uiwidgets.TextAreaOpts{
+			Rows:     4,
+			OnChange: func(v string) { d.flash("textarea → %d bytes", len(v)) },
+		}),
 	)
 
-	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
-		drow(
-			uiwidgets.Int("Count", 5, uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("int → %.0f", v) }}),
-			uiwidgets.NumberField("Size", 1.25, uiwidgets.NumberOpts{Suffix: " m", Precision: new(2),
-				OnChange: func(v float64) { d.flash("size → %.2f m", v) }}),
-			uiwidgets.NumberField("Angle", 45, uiwidgets.NumberOpts{Suffix: "°", Min: new(0.0), Max: new(360.0),
-				Step: new(5.0)}),
-		),
-		drow(
-			uiwidgets.NumberSlider("Factor", 0.35, uiwidgets.NumberOpts{OnChange: func(v float64) { d.flash("factor → %.2f", v) }}),
-			uiwidgets.NumberSlider("Range", 0, uiwidgets.NumberOpts{Min: new(-1.0), Max: new(1.0), Step: new(0.05)}),
-		),
-	)
+	return text
+}
 
-	vectors := section("Vectors and composite fields", "VectorField groups N scrubbable numbers; the label/axis options are all optional.",
-		uiwidgets.VectorField("Location", []float64{0, 0, 0}, uiwidgets.VectorOpts{Axes: "XYZ",
-			OnChange: func(v []float64) { d.flash("location → %.2f %.2f %.2f", v[0], v[1], v[2]) }}),
-		uiwidgets.VectorField("Color", []float64{0.8, 0.4, 0.1}, uiwidgets.VectorOpts{Axes: "RGB", Min: new(0.0), Max: new(1.0),
-			Precision: new(2)}),
-	)
-
-	events := ui.BoxWith(ui.StackOpts{Spacing: new(4), Padding: 10, Events: true},
+func (d *demo) typedEvents() *kit.Node {
+	events := ui.BoxWith(
+		ui.StackOpts{Spacing: new(4), Padding: 10, Events: true},
 		uiwidgets.Label("Raw event inspector", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Label("Click, drag, wheel or press a key while this box has focus.", uiwidgets.LabelOpts{Color: dim()}),
+		uiwidgets.Label(
+			"Click, drag, wheel or press a key while this box has focus.",
+			uiwidgets.LabelOpts{Color: dim()},
+		),
 	)
 	ui.On(events, ui.Handlers{
 		Press: func(n *kit.Node, mods, button, x, y int) {
@@ -282,13 +366,15 @@ func (d *demo) inputsPage() *kit.Node {
 	})
 	raw := section("Typed events", "Opts.Events turns on raw delivery; the handler receives typed kit events.", events)
 
-	return page("Text, numbers, booleans and vectors. The footer reports the latest change.", booleans, text, numbers, vectors, raw)
+	return raw
 }
 
 func (d *demo) choicesPage() *kit.Node {
 	items := []string{"Cube", "Camera", "Light", "Mesh"}
 	icons := []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA"}
-	dropdowns := section("Dropdowns and enums", "Dropdown is a menu button; EnumRow is an inline radio group. Icons are parallel to items.",
+	dropdowns := section(
+		"Dropdowns and enums",
+		"Dropdown is a menu button; EnumRow is an inline radio group. Icons are parallel to items.",
 		row(
 			uiwidgets.Dropdown("Object", items, "Cube", uiwidgets.DropdownOpts{
 				OnChange: func(v string) { d.flash("object → %s", v) },

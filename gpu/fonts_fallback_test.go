@@ -17,19 +17,39 @@ func TestFallbackGroupMapping(t *testing.T) {
 		cp    rune
 		group int
 	}{
-		{0x1100, fallbackHangul}, {0x3130, fallbackHangul},
-		{0xa960, fallbackHangul}, {0xac00, fallbackHangul}, {0xd7ff, fallbackHangul},
-		{0x3040, fallbackKana}, {0x30ff, fallbackKana}, {0x31f0, fallbackKana},
-		{0xff65, fallbackKana}, {0xff9f, fallbackKana},
-		{0x2e80, fallbackHan}, {0x3000, fallbackHan}, {0x3400, fallbackHan},
-		{0x4e00, fallbackHan}, {0x9fff, fallbackHan}, {0xf900, fallbackHan},
-		{0xff00, fallbackHan}, {0x20000, fallbackHan}, {0x3ffff, fallbackHan},
-		{0x0e00, fallbackThai}, {0x0e7f, fallbackThai},
-		{0x0900, fallbackIndic}, {0x0dff, fallbackIndic},
+		{0x1100, fallbackHangul},
+		{0x3130, fallbackHangul},
+		{0xa960, fallbackHangul},
+		{0xac00, fallbackHangul},
+		{0xd7ff, fallbackHangul},
+		{0x3040, fallbackKana},
+		{0x30ff, fallbackKana},
+		{0x31f0, fallbackKana},
+		{0xff65, fallbackKana},
+		{0xff9f, fallbackKana},
+		{0x2e80, fallbackHan},
+		{0x3000, fallbackHan},
+		{0x3400, fallbackHan},
+		{0x4e00, fallbackHan},
+		{0x9fff, fallbackHan},
+		{0xf900, fallbackHan},
+		{0xff00, fallbackHan},
+		{0x20000, fallbackHan},
+		{0x3ffff, fallbackHan},
+		{0x0e00, fallbackThai},
+		{0x0e7f, fallbackThai},
+		{0x0900, fallbackIndic},
+		{0x0dff, fallbackIndic},
 		// emoji is listed before the symbols range that also covers 0x1F300
-		{0x2764, fallbackEmoji}, {0x1f300, fallbackEmoji}, {0x1faff, fallbackEmoji},
-		{0x2000, fallbackSymbols}, {0x2bff, fallbackSymbols}, {0x1f000, fallbackSymbols},
-		{0x1fb00, fallbackAny}, {'A', fallbackAny}, {0x10fffd, fallbackAny},
+		{0x2764, fallbackEmoji},
+		{0x1f300, fallbackEmoji},
+		{0x1faff, fallbackEmoji},
+		{0x2000, fallbackSymbols},
+		{0x2bff, fallbackSymbols},
+		{0x1f000, fallbackSymbols},
+		{0x1fb00, fallbackAny},
+		{'A', fallbackAny},
+		{0x10fffd, fallbackAny},
 		{0x1ffff, fallbackAny},
 	} {
 		t.Run(string(tt.cp), func(t *testing.T) {
@@ -164,6 +184,7 @@ func TestFallbackFaceOwnStyle(t *testing.T) {
 	patchWeight(t, bold, 700)
 	writeFont(t, boldDir, "NotoSansSymbols2-Regular.ttf", bold)
 	useFontDirs(t, boldDir)
+
 	f = groupFind(fallbackSymbols, FontBold, 0x2013, 16)
 	require.NotNil(t, f)
 	require.NotZero(t, f.have&FontBold)
@@ -203,10 +224,10 @@ func TestFaceListSynthIsPerFace(t *testing.T) {
 
 func TestSystemFaceStyleFromOS2(t *testing.T) {
 	dir := t.TempDir()
-	bold := renamedFont(t, "Inter", "Style")
+	bold := renamedFont(t, "Style")
 	patchWeight(t, bold, 700)
 	writeFont(t, dir, "style.ttf", bold)
-	italic := renamedFont(t, "Inter", "Style")
+	italic := renamedFont(t, "Style")
 	patchItalic(t, italic)
 	writeFont(t, dir, "style-i.ttf", italic)
 	useFontDirs(t, dir)

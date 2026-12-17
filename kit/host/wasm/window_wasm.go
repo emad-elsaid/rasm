@@ -45,6 +45,7 @@ func injectedCanvas() js.Value {
 		}
 		injected = v
 	})
+
 	return injected
 }
 
@@ -59,6 +60,7 @@ func SetCanvasID(id string) {
 // Supported reports whether there is a document to draw into.
 func Supported() bool {
 	doc := js.Global().Get("document")
+
 	return doc.Truthy()
 }
 
@@ -141,55 +143,25 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	}
 	doc := js.Global().Get("document")
 	page := injectedCanvas()
-	canvas := page
-	created := false
-	if !canvas.Truthy() {
-		canvas = doc.Call("getElementById", CanvasID)
+	canvas, created, err := windowCanvas(doc, page, width, height)
+	if err != nil {
+		return nil, err
 	}
-	if !canvas.Truthy() {
-		canvas = doc.Call("createElement", "canvas")
-		canvas.Set("id", CanvasID)
-		parent := doc.Get("body")
-		if !parent.Truthy() {
-			parent = doc.Get("documentElement")
-		}
-		if !parent.Truthy() {
-			return nil, errors.New("wasm: no document body")
-		}
-		parent.Call("appendChild", canvas)
-		created = true
-	}
-	canvas.Set("tabIndex", 0)
-	style := canvas.Get("style")
-	style.Set("touchAction", "none")
-	style.Set("outline", "none")
-	if created {
-		if width > 0 {
-			style.Set("width", strconv.Itoa(width)+"px")
-		}
-		if height > 0 {
-			style.Set("height", strconv.Itoa(height)+"px")
-		}
-	}
+
 	mode, modeErr := requestedRenderer()
 	gpuBack, gpuErr, fatal := chooseRenderer(canvas, mode, modeErr)
 	if fatal != nil {
 		if created {
 			canvas.Call("remove")
 		}
+
 		return nil, fatal
 	}
 	g2d := js.Value{}
 	if gpuBack == nil {
-		g2d = canvas.Call("getContext", "2d")
-		if !g2d.Truthy() {
-			if err := canvasReplaceErr(created); err != nil {
-				return nil, err
-			}
-			canvas, g2d = replaceCanvas(canvas)
-		}
-		if !g2d.Truthy() {
-			return nil, errors.New("wasm: canvas has no 2d context")
+		canvas, g2d, err = canvasContext(canvas, created)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -210,32 +182,66 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		timers:    make(map[int]*windowTimer),
 		nextTimer: 1,
 	}
-	w.measure(width, height)
-	w.raster = gpu.NewRaster(w.w, w.h)
-	if w.gpuBack != nil {
-		w.raster.AttachSink(w.gpuBack.Sink())
-	}
-	w.installHost()
-	w.attach()
-	if activeWindow == nil {
-		activeWindow = w
-	}
-	w.SetTitle(title)
-	w.SetCursor(kit.CursorDefault)
-	w.request()
+	w.start(width, height)
+
 	return w, nil
 }
 
-func (w *Window) installHost() {
-	w.prev = w.ctx.Host
-	w.ctx.SetHost(w)
+func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
+	g2d := canvas.Call("getContext", "2d")
+	if !g2d.Truthy() {
+		if err := canvasReplaceErr(created); err != nil {
+			return canvas, g2d, err
+		}
+		canvas, g2d = replaceCanvas(canvas)
+	}
+	if !g2d.Truthy() {
+		return canvas, g2d, errors.New("wasm: canvas has no 2d context")
+	}
+
+	return canvas, g2d, nil
+}
+
+func windowCanvas(doc, page js.Value, width, height int) (js.Value, bool, error) {
+	canvas := page
+	created := false
+	if !canvas.Truthy() {
+		canvas = doc.Call("getElementById", CanvasID)
+	}
+	if !canvas.Truthy() {
+		canvas = doc.Call("createElement", "canvas")
+		canvas.Set("id", CanvasID)
+		parent := doc.Get("body")
+		if !parent.Truthy() {
+			parent = doc.Get("documentElement")
+		}
+		if !parent.Truthy() {
+			return js.Value{}, false, errors.New("wasm: no document body")
+		}
+		parent.Call("appendChild", canvas)
+		created = true
+	}
+	canvas.Set("tabIndex", 0)
+	style := canvas.Get("style")
+	style.Set("touchAction", "none")
+	style.Set("outline", "none")
+	if created {
+		if width > 0 {
+			style.Set("width", strconv.Itoa(width)+"px")
+		}
+		if height > 0 {
+			style.Set("height", strconv.Itoa(height)+"px")
+		}
+	}
+
+	return canvas, created, nil
 }
 
 // -- kit.Host --
 
-// Request is the kit's render request.
+// Request schedules a redraw on the next browser animation frame.
 func (w *Window) Request() {
-	w.request()
+	w.scheduleRender()
 }
 
 // SetCursor changes the pointer shape.
@@ -243,13 +249,14 @@ func (w *Window) SetCursor(cursor int) {
 	w.applyCursor(cursor)
 }
 
-// Warp cannot move a browser pointer; it only records the kit's intent.
+// Warp does nothing because browsers prohibit pointer warping.
 func (w *Window) Warp(x, y int) {}
 
 // ClipGet is the cached clipboard text: the browser has no sync read.
 func (w *Window) ClipGet() (string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.clipText, w.clipHave
 }
 
@@ -276,6 +283,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	t := &wasmTimer{w: w, f: f}
 	t.cb = js.FuncOf(func(js.Value, []js.Value) any {
 		t.fire()
+
 		return nil
 	})
 	t.id = js.Global().Call("setTimeout", t.cb, max(0, ms))
@@ -285,6 +293,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	}
 	w.wtimers[t] = struct{}{}
 	w.mu.Unlock()
+
 	return t
 }
 
@@ -297,6 +306,15 @@ type wasmTimer struct {
 	done bool
 }
 
+func (t *wasmTimer) Stop() {
+	if !t.claim() {
+		return
+	}
+	js.Global().Call("clearTimeout", t.id)
+	t.cb.Release()
+	t.forget()
+}
+
 // claim takes the one right to fire or cancel; false when already used.
 func (t *wasmTimer) claim() bool {
 	t.mu.Lock()
@@ -305,6 +323,7 @@ func (t *wasmTimer) claim() bool {
 		return false
 	}
 	t.done = true
+
 	return true
 }
 
@@ -315,15 +334,6 @@ func (t *wasmTimer) fire() {
 	t.cb.Release()
 	t.forget()
 	t.w.post(t.f)
-}
-
-func (t *wasmTimer) Stop() {
-	if !t.claim() {
-		return
-	}
-	js.Global().Call("clearTimeout", t.id)
-	t.cb.Release()
-	t.forget()
 }
 
 func (t *wasmTimer) forget() {
@@ -362,7 +372,7 @@ func (w *Window) Show() {
 		w.canvas.Get("style").Set("display", "block")
 	}
 	w.measure(0, 0)
-	w.request()
+	w.scheduleRender()
 }
 
 // Close detaches the canvas; the Go object stays usable.
@@ -370,6 +380,7 @@ func (w *Window) Close() {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
+
 		return
 	}
 	w.closed = true
@@ -402,7 +413,7 @@ func (w *Window) Close() {
 	w.wakeLoop()
 }
 
-// Free is BK_window_free.
+// Free closes the window, restores the previous host and releases browser callbacks.
 func (w *Window) Free() {
 	if w == nil {
 		return
@@ -412,6 +423,7 @@ func (w *Window) Free() {
 	w.mu.Lock()
 	if w.freed {
 		w.mu.Unlock()
+
 		return
 	}
 	w.freed = true
@@ -430,12 +442,12 @@ func (w *Window) Free() {
 	}
 }
 
-// IsOpen is BK_window_is_open.
+// IsOpen reports whether the window still accepts events.
 func (w *Window) IsOpen() bool {
 	return !w.isClosed()
 }
 
-// SetTitle is BK_window_set_title.
+// SetTitle updates the window title and the browser document title.
 func (w *Window) SetTitle(title string) {
 	w.mu.Lock()
 	w.title = title
@@ -463,6 +475,7 @@ func (w *Window) GetSize() (int, int) {
 	if w.closed {
 		return 0, 0
 	}
+
 	return w.w, w.h
 }
 
@@ -480,6 +493,7 @@ func (w *Window) Renderer() *kit.Renderer {
 func (w *Window) Frames() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.frames
 }
 
@@ -497,11 +511,12 @@ func (w *Window) WM(key string, a, b float64) {
 
 	switch key {
 	case "alpha":
-		if a <= 0 {
+		switch {
+		case a <= 0:
 			style.Set("opacity", "0")
-		} else if a >= 1 {
+		case a >= 1:
 			style.Set("opacity", "1")
-		} else {
+		default:
 			style.Set("opacity", strconv.Itoa(int(a*100))+"%")
 		}
 	case "transparent":
@@ -530,18 +545,22 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		dprv := dpr()
 		iw := w.win.Get("innerWidth").Float()
 		ih := w.win.Get("innerHeight").Float()
+
 		return iw * float64(dprv), ih * float64(dprv), true
 	case "scale":
 		scale := float64(dpr())
+
 		return scale, scale, true
 	case "pointer", "pos":
 		if w.ctx == nil {
 			return 0, 0, false
 		}
+
 		return float64(w.ctx.PointerX), float64(w.ctx.PointerY), true
 	case "state":
 		return 0, 0, true
 	}
+
 	return 0, 0, false
 }
 
@@ -555,6 +574,7 @@ func (w *Window) RenderNow() {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
+
 		return
 	}
 	w.renderPending, w.full = false, false
@@ -580,7 +600,7 @@ func (w *Window) Run() {
 		return
 	}
 	defer w.endRun()
-	w.request()
+	w.scheduleRender()
 	frame := false
 
 	for {
@@ -599,6 +619,7 @@ func (w *Window) Run() {
 func (w *Window) RunFor(d time.Duration) {
 	if d <= 0 {
 		w.Run()
+
 		return
 	}
 	t := time.AfterFunc(d, w.Quit)
@@ -614,6 +635,7 @@ func (w *Window) Pump() int {
 	if w.IsOpen() {
 		return 1
 	}
+
 	return 0
 }
 
@@ -621,6 +643,7 @@ func (w *Window) Pump() int {
 func (w *Window) Running() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.running
 }
 
@@ -640,6 +663,7 @@ func (w *Window) Timer(ms int) int {
 	w.timers[id] = &windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond)}
 	w.mu.Unlock()
 	w.wakeLoop()
+
 	return id
 }
 
@@ -648,6 +672,27 @@ func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
 	delete(w.timers, id)
 	w.mu.Unlock()
+}
+
+func (w *Window) start(width, height int) {
+	w.measure(width, height)
+	w.raster = gpu.NewRaster(w.w, w.h)
+	if w.gpuBack != nil {
+		w.raster.AttachSink(w.gpuBack.Sink())
+	}
+	w.installHost()
+	w.attach()
+	if activeWindow == nil {
+		activeWindow = w
+	}
+	w.SetTitle(w.title)
+	w.SetCursor(kit.CursorDefault)
+	w.scheduleRender()
+}
+
+func (w *Window) installHost() {
+	w.prev = w.ctx.Host
+	w.ctx.SetHost(w)
 }
 
 // -- loop internals --
@@ -660,6 +705,7 @@ func (w *Window) beginRun() bool {
 	}
 	w.running = true
 	w.quitting = false
+
 	return true
 }
 
@@ -672,12 +718,14 @@ func (w *Window) endRun() {
 func (w *Window) looping() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return !w.closed && !w.quitting
 }
 
 func (w *Window) isClosed() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	return w.closed
 }
 
@@ -715,6 +763,7 @@ func (w *Window) wait() bool {
 	if timer != nil {
 		timer.Stop()
 	}
+
 	return frame
 }
 
@@ -744,7 +793,8 @@ func (w *Window) post(f func()) {
 		w.opMu.Lock()
 		f()
 		w.opMu.Unlock()
-		w.request()
+		w.scheduleRender()
+
 		return
 	}
 	w.mu.Lock()
@@ -798,14 +848,12 @@ func (w *Window) timerWait() time.Duration {
 
 	now := time.Now()
 	for _, t := range w.timers {
-		d := t.due.Sub(now)
-		if d < 0 {
-			d = 0
-		}
+		d := max(t.due.Sub(now), 0)
 		if wait < 0 || d < wait {
 			wait = d
 		}
 	}
+
 	return wait
 }
 
@@ -837,6 +885,7 @@ func (w *Window) render(full bool) {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
+
 		return
 	}
 	ww, hh := w.w, w.h
@@ -866,8 +915,8 @@ func (w *Window) render(full bool) {
 	}
 }
 
-// request is Host.Request: mark a frame and ask rAF for it.
-func (w *Window) request() {
+// scheduleRender is Host.Request: mark a frame and ask rAF for it.
+func (w *Window) scheduleRender() {
 	w.mu.Lock()
 	w.renderPending = true
 	w.mu.Unlock()
@@ -889,6 +938,7 @@ func (w *Window) ensureFrame() {
 	w.mu.Lock()
 	if w.closed || w.frameScheduled || !w.renderPending {
 		w.mu.Unlock()
+
 		return
 	}
 	w.frameScheduled = true
@@ -906,6 +956,7 @@ func requestAnim(fn js.Func) (js.Value, bool) {
 	if raf.Truthy() && cancel.Truthy() {
 		return raf.Invoke(fn), false
 	}
+
 	return js.Global().Call("setTimeout", fn, 16), true
 }
 
@@ -926,6 +977,7 @@ func dpr() float32 {
 	if f < 1 {
 		f = 1
 	}
+
 	return float32(f)
 }
 

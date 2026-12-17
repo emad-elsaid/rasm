@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command tour-screen divides a screen into a viewport and an outliner.
 package main
 
 import (

@@ -109,6 +109,7 @@ func pixels(data []byte) []uint32 {
 	for i := range out {
 		out[i] = binary.LittleEndian.Uint32(data[i*4:])
 	}
+
 	return out
 }
 
@@ -271,12 +272,15 @@ func TestWMGetValues(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, float64(1920), w)
 	require.Equal(t, float64(1080), h)
+
 	s, _, ok := win.WMGet("scale")
 	require.True(t, ok)
 	require.Equal(t, 1.25, s)
+
 	state, _, ok := win.WMGet("state")
 	require.True(t, ok)
 	require.Equal(t, float64(3), state)
+
 	_, layer, ok := win.WMGet("layer")
 	require.True(t, ok)
 	require.Equal(t, float64(-1), layer)
@@ -431,6 +435,7 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
+
 	win, err := NewWindow("present test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
@@ -443,6 +448,7 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 		child.Invalidate()
 		win.RenderNow()
 		waitFrames(t, win, frame)
+
 		win.mu.Lock()
 		last := win.lastBuf
 		win.mu.Unlock()
@@ -485,6 +491,7 @@ func rasterBytes(r *gpu.Raster) []byte {
 	for i, v := range px {
 		binary.LittleEndian.PutUint32(out[i*4:], v)
 	}
+
 	return out
 }
 
@@ -495,6 +502,7 @@ func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	child := controls.NewButton().BaseWidget()
 	child.Text = "A"
 	root.Add(child)
+
 	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)
 	require.NoError(t, err)
 	defer win.Free()
@@ -510,15 +518,18 @@ func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 		win.bufs[i].busy = true
 	}
 	win.host.turnMu.Unlock()
+
 	before := win.Frames()
 	child.Text = "B"
 	child.Invalidate()
 	win.RenderNow()
 	require.Equal(t, before, win.Frames())
+
 	win.mu.Lock()
 	require.True(t, win.renderPending)
 	buf := win.bufs[1].buffer
 	win.mu.Unlock()
+
 	win.host.bufferRelease(win, buf)
 	waitFrames(t, win, before+1)
 }
@@ -528,8 +539,10 @@ func TestNeedsFullCopyTracksMissedDamage(t *testing.T) {
 	require.True(t, needsFullCopy(b, false), "a new buffer starts full")
 	b.valid = true
 	require.False(t, needsFullCopy(b, false), "a valid buffer takes damage only")
+
 	b.missFull = true
 	require.True(t, needsFullCopy(b, false), "a missed full frame forces a copy")
+
 	b.missFull, b.missN = false, 0
 	b.addMiss(make([][4]int, maxRects+1))
 	require.True(t, needsFullCopy(b, false), "too many missed rects force a copy")

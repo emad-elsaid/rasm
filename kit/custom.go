@@ -4,10 +4,9 @@
 package kit
 
 import (
+	"math"
 	"slices"
 	"sync"
-
-	"math"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 )
@@ -91,11 +90,13 @@ type customData struct {
 	touchMode int // TouchMode*
 }
 
+// Custom hosts embedded content and forwards widget events to it.
 type Custom struct {
 	Base
 	data customData
 }
 
+// WidgetInfo marks the widget as interactive and able to handle extra buttons.
 func (*Custom) WidgetInfo() Metadata {
 	return Metadata{Name: "custom", Flags: ClsInteractive | ClsButtons}
 }
@@ -142,12 +143,14 @@ func (ctx *Context) ownCustoms() []*customData {
 			own = append(own, c)
 		}
 	}
+
 	return own
 }
 
 func customsSnapshot() []*customData {
 	customsMu.Lock()
 	defer customsMu.Unlock()
+
 	return append([]*customData(nil), customs...)
 }
 
@@ -160,9 +163,11 @@ func customOf(n *Node) *customData {
 	if c == nil || c.data.node == nil {
 		return nil
 	}
+
 	return &c.data
 }
 
+// Destroy frees the embedded content before unregistering the widget.
 func (w *Custom) Destroy() {
 	c := &w.data
 	if c.node == nil {
@@ -198,6 +203,7 @@ func (w *Custom) Measure(rd *Renderer) (int, int) {
 			height = naturalH
 		}
 	}
+
 	return width, height
 }
 
@@ -232,13 +238,14 @@ func customEvent(n *Node, e *CustomEvent, wx, wy int) int {
 	}
 	e.X = float32(wx - n.X)
 	e.Y = float32(wy - n.Y)
+
 	return handler.Event(c.data, n, e)
 }
 
 // customPointer is pointer().
-func customPointer(n *Node, typ, button int, e *InputEvent, clicks int) int {
+func customPointer(n *Node, typ, button int, e *InputEvent, clicks int) {
 	ce := CustomEvent{Type: typ, Button: button, Mods: e.Mods, Clicks: clicks}
-	return customEvent(n, &ce, e.X, e.Y)
+	customEvent(n, &ce, e.X, e.Y)
 }
 
 // customTakeFocus is take_focus.
@@ -258,35 +265,45 @@ func customPressButton(n *Node) int {
 	if ctx := n.Ctx(); ctx != nil && ctx.PressButton > 0 {
 		return ctx.PressButton
 	}
+
 	return 1
 }
 
+// Press takes focus and forwards a single click.
 func (w *Custom) Press(e *InputEvent) int {
 	n := w.BaseWidget()
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 1)
+
 	return 1
 }
 
+// Dbl takes focus and forwards a double click.
 func (w *Custom) Dbl(e *InputEvent) int {
 	n := w.BaseWidget()
 	customTakeFocus(n)
 	customPointer(n, CustomPress, customPressButton(n), e, 2)
+
 	return 1
 }
 
+// Release forwards the release with the button that started the press.
 func (w *Custom) Release(e *InputEvent) int {
 	n := w.BaseWidget()
 	customPointer(n, CustomRelease, customPressButton(n), e, 0)
+
 	return 1
 }
 
+// PointerMove forwards motion without consuming it.
 func (w *Custom) PointerMove(e *InputEvent) int {
 	n := w.BaseWidget()
 	customPointer(n, CustomMotion, 0, e, 0)
+
 	return 0
 }
 
+// Leave reports a pointer exit unless the widget still has the grab.
 func (w *Custom) Leave() int {
 	n := w.BaseWidget()
 	if ctx := n.Ctx(); ctx != nil && ctx.Grab == n {
@@ -294,15 +311,19 @@ func (w *Custom) Leave() int {
 	}
 	ce := CustomEvent{Type: CustomLeave}
 	customEvent(n, &ce, n.X-100000, n.Y-100000)
+
 	return 0
 }
 
+// Key forwards text and key symbols and returns the handler's result.
 func (w *Custom) Key(e *InputEvent) int {
 	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomKey, Mods: e.Mods, Text: e.Text, Keysym: e.Keysym}
+
 	return customEvent(n, &ce, e.X, e.Y)
 }
 
+// Wheel consumes scrolling so the surrounding region stays put.
 func (w *Custom) Wheel(e *InputEvent) int {
 	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomWheel, Mods: e.Mods}
@@ -313,9 +334,11 @@ func (w *Custom) Wheel(e *InputEvent) int {
 		ce.WheelY = float32(e.Delta)
 	}
 	customEvent(n, &ce, e.X, e.Y)
+
 	return 1 // never scroll the region under an embedded UI
 }
 
+// Gesture consumes magnification and rotation over the embedded content.
 func (w *Custom) Gesture(e *InputEvent, kind int, amount float32) int {
 	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomRotate, Mods: e.Mods}
@@ -326,15 +349,18 @@ func (w *Custom) Gesture(e *InputEvent, kind int, amount float32) int {
 		ce.Rotate = amount
 	}
 	customEvent(n, &ce, e.X, e.Y)
+
 	return 1 // as the wheel: nothing under an embedded UI zooms
 }
 
+// FinishEdit sends a blur event on both confirmation and cancellation.
 func (w *Custom) FinishEdit(confirm bool) {
 	n := w.BaseWidget()
 	ce := CustomEvent{Type: CustomBlur}
 	customEvent(n, &ce, n.X, n.Y)
 }
 
+// CursorAt uses the default cursor throughout the widget.
 func (w *Custom) CursorAt(x, y int) int {
 	return CursorDefault
 }
@@ -352,6 +378,7 @@ func customLive(n *Node, ctx *Context) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -374,6 +401,7 @@ func (ctx *Context) armTimer() {
 	}
 	if due == 0 || !ctx.Host.CanSchedule() {
 		ctx.customTimerDue = due
+
 		return
 	}
 	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > NowSeconds() {
@@ -388,22 +416,22 @@ func (ctx *Context) armTimer() {
 func (ctx *Context) customTimer() {
 	ctx.customTimerDue = 0
 	ctx.touchTick()
-	any := imageTick(ctx)
+	redraw := tickImages(ctx)
 
 	now := NowSeconds() + 0.002
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
 			c.wantFrame = true
-			any = true
+			redraw = true
 		}
 	}
 	if ctx.Focus != nil && ctx.Focus.Edit != nil { // the caret blinks
 		Invalidate(ctx.Focus)
-		any = true
+		redraw = true
 	}
 	ctx.armTimer()
-	if any {
+	if redraw {
 		ctx.Request()
 	}
 }
@@ -452,6 +480,7 @@ func customAnimating(ctx *Context) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -467,6 +496,7 @@ func CustomSet(n *Node, content CustomContent, data any) bool {
 	c.data = data
 	c.framed = false // the first render calls frame
 	Relayout(n)
+
 	return true
 }
 
@@ -475,6 +505,7 @@ func CustomData(n *Node) any {
 	if c := customOf(n); c != nil {
 		return c.data
 	}
+
 	return nil
 }
 
@@ -490,6 +521,7 @@ func CustomRequestFrame(n *Node, ms int) {
 		if ctx != nil && ctx.inCustomFrame == 0 {
 			ctx.Request()
 		}
+
 		return
 	}
 	at := NowSeconds() + float64(ms)/1000
@@ -508,7 +540,7 @@ func CustomSetCursor(n *Node, cursor int) {
 	}
 	n.CursorOverride = cursor + 1
 	if ctx := n.Ctx(); ctx != nil && (ctx.Hover == n || ctx.Grab == n) {
-		ctx.updateCursor()
+		ctx.UpdateCursor()
 	}
 }
 
@@ -530,6 +562,7 @@ func customTouchMode(n *Node) int {
 	if c.touchMode != TouchModeRaw || handlesEvents {
 		return c.touchMode
 	}
+
 	return TouchModeScroll
 }
 
@@ -543,12 +576,14 @@ func customTouch(n *Node, id, phase, x, y, mods int) int {
 		}
 	}
 	ce := CustomEvent{Type: CustomTouch, Mods: mods, TouchID: id, TouchPhase: phase}
+
 	return customEvent(n, &ce, x, y)
 }
 
 // CustomHasFocus is BK_custom_has_focus.
 func CustomHasFocus(n *Node) bool {
 	ctx := n.Ctx()
+
 	return ctx != nil && customOf(n) != nil && ctx.Focus == n
 }
 
@@ -557,5 +592,6 @@ func NodeContext(n *Node) *Context {
 	if n == nil {
 		return nil
 	}
+
 	return n.Ctx()
 }

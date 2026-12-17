@@ -77,6 +77,7 @@ func ScreenLayout(n *kit.Node) string {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "layout")
+
 	return s
 }
 
@@ -85,6 +86,7 @@ func RegionSize(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "size"))
 }
 
@@ -93,6 +95,7 @@ func RegionHidden(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "hidden") != 0
 }
 
@@ -101,6 +104,7 @@ func RegionOverlap(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "overlap") != 0
 }
 
@@ -109,6 +113,7 @@ func RegionResizable(n *kit.Node) bool {
 	if n == nil {
 		return false
 	}
+
 	return kit.GetPropNum(n, "resizable") != 0
 }
 
@@ -117,31 +122,37 @@ func RegionMaxSize(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(kit.GetPropNum(n, "maxsize"))
 }
 
-// RegionGetName, RegionGetSide and RegionGetHotkey read the string keys.
+// RegionGetName returns the region type name or an empty string for a nil node.
 func RegionGetName(n *kit.Node) string {
 	if n == nil {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "region")
+
 	return s
 }
 
+// RegionGetSide returns the alignment name or an empty string for a nil node.
 func RegionGetSide(n *kit.Node) string {
 	if n == nil {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "side")
+
 	return s
 }
 
+// RegionGetHotkey returns the region shortcut or an empty string for a nil node.
 func RegionGetHotkey(n *kit.Node) string {
 	if n == nil {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "hotkey")
+
 	return s
 }
 
@@ -151,6 +162,7 @@ func AreaEditorName(n *kit.Node) string {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "editor")
+
 	return s
 }
 
@@ -160,5 +172,6 @@ func AreaFullMode(n *kit.Node) string {
 		return ""
 	}
 	s, _ := kit.GetPropStr(n, "full")
+
 	return s
 }

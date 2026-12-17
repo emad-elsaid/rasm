@@ -90,6 +90,30 @@ func TestHeadlessParity(t *testing.T) {
 	require.Less(t, float64(bad)/float64(len(got)), 0.08,
 		"share of pixels whose worst channel differs by more than 24")
 
+	checkParityProbes(t, got, want)
+
+	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
+	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
+	require.Greater(t, countGreen(got), 30, "line coverage")
+	require.Greater(t, countGreen(want), 30, "line reference coverage")
+
+	vkY, vkN := lineCentroid(got, parityW, 44, 52, 10, 54)
+	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
+	t.Logf("line centroid vk=%.2f (%d px) sw=%.2f (%d px)", vkY, vkN, swY, swN)
+	require.Greater(t, vkN, 30)
+	require.Greater(t, swN, 30)
+	require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
+
+	// The glyph run must actually land, and land where the software pen put it.
+	vkText, swText := countBright(got, parityW, 4, 52, 44, 64), countBright(want, parityW, 4, 52, 44, 64)
+	t.Logf("text coverage vk=%d sw=%d", vkText, swText)
+	require.Greater(t, swText, 20, "software text reference coverage")
+	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
+}
+
+func checkParityProbes(t *testing.T, got, want []uint32) {
+	t.Helper()
+
 	probes := []struct {
 		name string
 		x, y int
@@ -110,24 +134,6 @@ func TestHeadlessParity(t *testing.T) {
 		require.InDelta(t, int(wantRGB>>8&0xFF), int(gotRGB>>8&0xFF), 4, what+" green")
 		require.InDelta(t, int(wantRGB&0xFF), int(gotRGB&0xFF), 4, what+" blue")
 	}
-
-	require.Greater(t, countNear(got, 0xFFFF00, 8), 20, "point coverage")
-	require.Greater(t, countNear(want, 0xFFFF00, 8), 12, "point reference coverage")
-	require.Greater(t, countGreen(got), 30, "line coverage")
-	require.Greater(t, countGreen(want), 30, "line reference coverage")
-
-	vkY, vkN := lineCentroid(got, parityW, 44, 52, 10, 54)
-	swY, swN := lineCentroid(want, parityW, 44, 52, 10, 54)
-	t.Logf("line centroid vk=%.2f (%d px) sw=%.2f (%d px)", vkY, vkN, swY, swN)
-	require.Greater(t, vkN, 30)
-	require.Greater(t, swN, 30)
-	require.InDelta(t, swY, vkY, 1.0, "1px line centroid")
-
-	// The glyph run must actually land, and land where the software pen put it.
-	vkText, swText := countBright(got, parityW, 4, 52, 44, 64), countBright(want, parityW, 4, 52, 44, 64)
-	t.Logf("text coverage vk=%d sw=%d", vkText, swText)
-	require.Greater(t, swText, 20, "software text reference coverage")
-	require.InDelta(t, swText, vkText, float64(swText)/4, "glyph coverage")
 }
 
 // TestNoTextLeavesCallbackUnset checks that a frame without an atlas presents.
@@ -215,14 +221,17 @@ func TestFramesResize(t *testing.T) {
 	for _, size := range [][2]int{{16, 16}, {64, 32}, {17, 9}} {
 		w, h := size[0], size[1]
 		s := back.Sink()
+
 		s.BeginFrame(w, h)
 		s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
 		s.Triangles([][2]float32{{0, 0}, {float32(w), 0}, {0, float32(h)}},
 			[][4]float32{{1, 0, 0, 1}, {1, 0, 0, 1}, {1, 0, 0, 1}})
 		s.EndFrame()
+
 		fw, fh := back.FrameSize()
 		require.Equal(t, w, fw)
 		require.Equal(t, h, fh)
+
 		px := make([]uint32, w*h)
 		require.NoError(t, back.ReadFrame(px))
 		require.Equal(t, uint32(0x0000FF), px[(h-1)*w+w-1]&0xFFFFFF, "blue background at %dx%d", w, h)
@@ -255,6 +264,7 @@ func TestStructSizes(t *testing.T) {
 		{"VkBufferCreateInfo", unsafe.Sizeof(bufferCreateInfo{}), 56},
 		{"VkImageCreateInfo", unsafe.Sizeof(imageCreateInfo{}), 88},
 		{"VkImageViewCreateInfo", unsafe.Sizeof(imageViewCreateInfo{}), 80},
+
 		{"VkShaderModuleCreateInfo", unsafe.Sizeof(shaderModuleCreateInfo{}), 40},
 		{"VkPipelineShaderStageCreateInfo", unsafe.Sizeof(pipelineShaderStageCreateInfo{}), 48},
 		{"VkVertexInputBindingDescription", unsafe.Sizeof(vertexInputBindingDescription{}), 12},
@@ -272,6 +282,7 @@ func TestStructSizes(t *testing.T) {
 		{"VkPushConstantRange", unsafe.Sizeof(pushConstantRange{}), 12},
 		{"VkPipelineLayoutCreateInfo", unsafe.Sizeof(pipelineLayoutCreateInfo{}), 48},
 		{"VkGraphicsPipelineCreateInfo", unsafe.Sizeof(graphicsPipelineCreateInfo{}), 144},
+
 		{"VkAttachmentDescription", unsafe.Sizeof(attachmentDescription{}), 36},
 		{"VkAttachmentReference", unsafe.Sizeof(attachmentReference{}), 8},
 		{"VkSubpassDescription", unsafe.Sizeof(subpassDescription{}), 72},
@@ -281,6 +292,7 @@ func TestStructSizes(t *testing.T) {
 		{"VkClearValue", unsafe.Sizeof(clearValue{}), 16},
 		{"VkClearAttachment", unsafe.Sizeof(clearAttachment{}), 24},
 		{"VkClearRect", unsafe.Sizeof(clearRect{}), 24},
+
 		{"VkFormatProperties2", unsafe.Sizeof(formatProperties2{}), 32},
 		{"VkDrmFormatModifierPropertiesListEXT", unsafe.Sizeof(drmFormatModifierPropertiesList{}), 32},
 		{"VkDrmFormatModifierPropertiesEXT", unsafe.Sizeof(drmFormatModifierProperties{}), 16},
@@ -300,6 +312,7 @@ func TestStructSizes(t *testing.T) {
 		{"VkSubresourceLayout", unsafe.Sizeof(subresourceLayout{}), 40},
 		{"VkImageMemoryBarrier", unsafe.Sizeof(imageMemoryBarrier{}), 72},
 		{"VkBufferImageCopy", unsafe.Sizeof(bufferImageCopy{}), 72},
+
 		{"VkCommandPoolCreateInfo", unsafe.Sizeof(commandPoolCreateInfo{}), 24},
 		{"VkCommandBufferAllocateInfo", unsafe.Sizeof(commandBufferAllocateInfo{}), 32},
 		{"VkCommandBufferBeginInfo", unsafe.Sizeof(commandBufferBeginInfo{}), 32},
@@ -314,6 +327,7 @@ func TestStructSizes(t *testing.T) {
 		{"VkDescriptorSetAllocateInfo", unsafe.Sizeof(descriptorSetAllocateInfo{}), 40},
 		{"VkDescriptorImageInfo", unsafe.Sizeof(descriptorImageInfo{}), 24},
 		{"VkWriteDescriptorSet", unsafe.Sizeof(writeDescriptorSet{}), 64},
+
 		{"VkHeadlessSurfaceCreateInfoEXT", unsafe.Sizeof(headlessSurfaceCreateInfoEXT{}), 24},
 		{"VkXlibSurfaceCreateInfoKHR", unsafe.Sizeof(xlibSurfaceCreateInfoKHR{}), 40},
 		{"VkSurfaceCapabilitiesKHR", unsafe.Sizeof(surfaceCapabilities{}), 52},
@@ -341,26 +355,9 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 	w := parityW
 	h := min(len(a), len(b)) / w
 
-	edge := func(px []uint32, x, y int) bool {
-		i := y*w + x
-		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			nx, ny := x+d[0], y+d[1]
-			if nx < 0 || ny < 0 || nx >= w || ny >= h {
-				continue
-			}
-
-			j := ny*w + nx
-			for s := 0; s < 24; s += 8 {
-				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
-					return true
-				}
-			}
-		}
-		return false
-	}
 	for y := range h {
 		for x := range w {
-			if edge(a, x, y) || edge(b, x, y) {
+			if parityEdge(a, x, y, h) || parityEdge(b, x, y, h) {
 				continue
 			}
 			i := y*w + x
@@ -373,7 +370,29 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			}
 		}
 	}
+
 	return count, worst
+}
+
+func parityEdge(px []uint32, x, y, h int) bool {
+	w := parityW
+
+	i := y*w + x
+	for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+		nx, ny := x+d[0], y+d[1]
+		if nx < 0 || ny < 0 || nx >= w || ny >= h {
+			continue
+		}
+
+		j := ny*w + nx
+		for s := 0; s < 24; s += 8 {
+			if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 // lineCentroid returns the green band's vertical center of mass in a box.
@@ -396,6 +415,7 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	if n == 0 {
 		return 0, 0
 	}
+
 	return sum / float64(n), n
 }
 
@@ -421,6 +441,7 @@ func frameDiff(a, b []uint32) (mean float64, bad int) {
 			bad++
 		}
 	}
+
 	return float64(sum) / float64(n*3), bad
 }
 
@@ -435,6 +456,7 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -450,6 +472,7 @@ func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
 			}
 		}
 	}
+
 	return n
 }
 
@@ -462,6 +485,7 @@ func countGreen(px []uint32) int {
 			n++
 		}
 	}
+
 	return n
 }
 
@@ -469,6 +493,7 @@ func abs(v int) int {
 	if v < 0 {
 		return -v
 	}
+
 	return v
 }
 
@@ -477,6 +502,7 @@ func abs(v int) int {
 func meshTextureScene(s gpu.Sink, tex int) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
+
 	v := []gpu.MeshVertex{
 		{X: 2, Y: 2, U: 0, V: 0, Col: 0xFFFFFFFF},
 		{X: 30, Y: 2, U: 1, V: 0, Col: 0xFFFFFFFF},
@@ -484,9 +510,11 @@ func meshTextureScene(s gpu.Sink, tex int) {
 		{X: 2, Y: 30, U: 0, V: 1, Col: 0x80FFFFFF},
 	}
 	idx := []uint32{0, 1, 2, 0, 2, 3}
+
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 4)
 	s.Mesh(v, idx, tex, 0, 22, 20)
 	s.Mesh(v, idx, 0, 0, 40, 32)
+
 	s.Scissor(4, 34, 8, 20)
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
 	s.Scissor(0, 0, 0, 0)
@@ -562,6 +590,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 		s.EndFrame()
 		px := make([]uint32, 16*16)
 		require.NoError(t, back.ReadFrame(px))
+
 		return px[8*16+8] & 0xFFFFFF
 	}
 	require.Equal(t, uint32(0xFF0000), draw())
@@ -574,6 +603,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 func textAtlasScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
+
 	white := [4]float32{1, 1, 1, 1}
 	s.Font("", 0)
 	s.Text(3.4, 14.3, "Agy", 13, white)
@@ -581,6 +611,7 @@ func textAtlasScene(s gpu.Sink) {
 	s.Text(2.2, 32.7, "WjQ", 14, [4]float32{1, 0.8, 0.2, 0.8})
 	s.Font("", gpu.FontItalic)
 	s.Text(18.5, 54.2, "fi 2", 11, [4]float32{0.4, 0.9, 1, 1})
+
 	s.Font("", 0)
 	s.EndFrame()
 }
@@ -769,10 +800,12 @@ func TestCompactTexturesSkipsNegativeAtlasSlot(t *testing.T) {
 func alphaScene(s gpu.Sink) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{})
+
 	half := [4]float32{0.5, 0, 0, 0.5}
 	s.Triangles([][2]float32{{6, 6}, {40, 6}, {6, 40}}, [][4]float32{half, half, half})
 	blue := [4]float32{0, 0, 0.25, 0.25}
 	s.Triangles([][2]float32{{20, 20}, {58, 20}, {20, 58}}, [][4]float32{blue, blue, blue})
+
 	img := &gpu.Pixmap{W: 2, H: 2, PX: []uint32{
 		0xFFFF0000, 0x80008000, 0xFF0000FF, 0xFFFFFFFF,
 	}}
@@ -797,7 +830,7 @@ func TestHeadlessAlphaParity(t *testing.T) {
 	alphaScene(gpu.NewSoftwareBackend(ref).Sink())
 	want := ref.Pixels()
 
-	worst, bad, clear := 0, 0, 0
+	worst, bad, transparent := 0, 0, 0
 
 	for i := range got {
 		w := 0
@@ -813,12 +846,12 @@ func TestHeadlessAlphaParity(t *testing.T) {
 			worst = w
 		}
 		if got[i] == 0 && want[i] == 0 {
-			clear++
+			transparent++
 		}
 	}
-	t.Logf("alpha parity: worst channel diff %d, %d/%d over 24, %d transparent px", worst, bad, len(got), clear)
+	t.Logf("alpha parity: worst channel diff %d, %d/%d over 24, %d transparent px", worst, bad, len(got), transparent)
 	require.Less(t, float64(bad)/float64(len(got)), 0.05)
-	require.Greater(t, clear, len(got)/10, "transparent background keeps alpha 0")
+	require.Greater(t, transparent, len(got)/10, "transparent background keeps alpha 0")
 
 	for _, p := range [][2]int{{12, 12}, {40, 40}, {2, 62}} {
 		g, w := got[p[1]*parityW+p[0]], want[p[1]*parityW+p[0]]

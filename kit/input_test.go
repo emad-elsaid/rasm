@@ -4,7 +4,6 @@ package kit
 
 import (
 	"strconv"
-
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -29,11 +28,13 @@ type eventClass struct {
 
 func (c *eventClass) Press(*InputEvent) int {
 	c.log.press++
+
 	return 1
 }
 
 func (c *eventClass) Dbl(*InputEvent) int {
 	c.log.dbl++
+
 	return 1
 }
 
@@ -42,16 +43,19 @@ func (c *eventClass) Release(e *InputEvent) int {
 	if e.Inside {
 		c.log.clicks++
 	}
+
 	return 1
 }
 
 func (c *eventClass) Drag(*InputEvent) int {
 	c.log.motion++
+
 	return 1
 }
 
 func (c *eventClass) Key(*InputEvent) int {
 	c.log.key++
+
 	return 1
 }
 
@@ -61,6 +65,7 @@ func (c *eventClass) Cancel() {
 
 func (c *eventClass) Leave() int {
 	c.log.leave++
+
 	return 1
 }
 
@@ -102,12 +107,17 @@ type pressCountTestClass struct {
 
 func (c *pressCountTestClass) Press(*InputEvent) int {
 	*c.count++
+
 	return 1
 }
 
 func newEventClass(log *eventLog, cursor int) *eventClass {
 	hotSerial++
-	return &eventClass{Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor}, log: log}
+
+	return &eventClass{
+		Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor},
+		log:  log,
+	}
 }
 
 type hotWidget struct {
@@ -119,6 +129,7 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 	cls := newEventClass(log, CursorDefault)
 	n := InitBase(cls)
 	n.X, n.Y, n.W, n.H = x, y, w, h
+
 	return &hotWidget{n, log}
 }
 
@@ -126,7 +137,7 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 // the class hook is `leave` only; the enter count rides on raw events
 // we can't see. Track hover directly instead.
 
-func inputRig(t *testing.T) (*Context, *Node, *hotWidget, *gpu.Raster) {
+func inputRig(t *testing.T) (*Context, *Node, *hotWidget) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
@@ -138,11 +149,12 @@ func inputRig(t *testing.T) (*Context, *Node, *hotWidget, *gpu.Raster) {
 	log := &eventLog{}
 	w := newHotChild(log, 10, 10, 50, 30)
 	root.Add(w.Node)
-	return ctx, root, w, r
+
+	return ctx, root, w
 }
 
 func TestPressReleaseClicks(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	require.Equal(t, 1, ctx.Press(20, 20, 0))
 	require.Equal(t, w.Node, ctx.Grab)
 	require.Equal(t, w.Node, ctx.Hover)
@@ -154,7 +166,7 @@ func TestPressReleaseClicks(t *testing.T) {
 }
 
 func TestHoverEnterLeave(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	ctx.Motion(20, 20, 0)
 	require.Equal(t, w.Node, ctx.Hover)
 	ctx.Motion(200, 150, 0) // outside the widget
@@ -163,7 +175,7 @@ func TestHoverEnterLeave(t *testing.T) {
 }
 
 func TestDragThresholdAndMotion(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	ctx.Press(20, 20, 0)
 	// below the threshold: no drag yet
 	ctx.Motion(21, 21, 0)
@@ -179,7 +191,7 @@ func TestDragThresholdAndMotion(t *testing.T) {
 }
 
 func TestDoubleClick(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	ctx.Press(20, 20, 0)
 	ctx.Release(20, 20, 0)
 	// a second press within the window and range is a double: the
@@ -192,7 +204,7 @@ func TestDoubleClick(t *testing.T) {
 }
 
 func TestEscapeCancelsDrag(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	ctx.Press(20, 20, 0)
 	ctx.Motion(60, 20, 0) // drag
 	require.True(t, ctx.Dragging)
@@ -201,7 +213,7 @@ func TestEscapeCancelsDrag(t *testing.T) {
 }
 
 func TestCancelPress(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	ctx.Press(20, 20, 0)
 	require.Equal(t, 1, ctx.Cancel(0))
 	require.Nil(t, ctx.Grab)
@@ -211,7 +223,7 @@ func TestCancelPress(t *testing.T) {
 }
 
 func TestDisabledWidgetIgnoresPress(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	SetPropNum(w.Node, "enabled", 0)
 	ctx.Press(20, 20, 0)
 	require.Nil(t, ctx.Grab)
@@ -219,7 +231,7 @@ func TestDisabledWidgetIgnoresPress(t *testing.T) {
 }
 
 func TestKeyRouting(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	// hover over the widget: keys reach its handler
 	ctx.Motion(20, 20, 0)
 	require.Equal(t, 1, ctx.Key("a", "a", 0))
@@ -234,7 +246,7 @@ func TestKeyRouting(t *testing.T) {
 }
 
 func TestKeyBindingEmitsCall(t *testing.T) {
-	ctx, _, _, _ := inputRig(t)
+	ctx, _, _ := inputRig(t)
 	var calls int
 	ctx.Tap = func(e Event) {
 		n, kind, ref, a, b := rawOf(e)
@@ -256,7 +268,7 @@ func TestKeyBindingEmitsCall(t *testing.T) {
 }
 
 func TestUndoKeys(t *testing.T) {
-	ctx, root, _, _ := inputRig(t)
+	ctx, root, _ := inputRig(t)
 	n := NewColumn().BaseWidget()
 	root.Add(n)
 	inputBegin(ctx)
@@ -307,6 +319,7 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	parentWheel := 0
 	root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int {
 		parentWheel++
+
 		return 0
 	}})
 	ctx := NewContext(root)
@@ -320,6 +333,7 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 		if childHandled {
 			return 1
 		}
+
 		return 0
 	}}
 	w := InitBase(cls)
@@ -348,6 +362,7 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	var opened *Node
 	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) *Node {
 		opened = owner
+
 		return nil
 	}
 
@@ -368,11 +383,13 @@ func TestContextMenuOpenersAreIndependent(t *testing.T) {
 	calls := [2]int{}
 	first.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
 		calls[0]++
+
 		return nil
 	}
 
 	second.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
 		calls[1]++
+
 		return nil
 	}
 	for _, ctx := range []*Context{first, second} {
@@ -399,6 +416,7 @@ func TestTooltipTimer(t *testing.T) {
 	ctx.SetHost(HostFuncs{CanSchedule_: true, AfterFunc: func(ms int, f func()) Timer {
 		scheduled = ms
 		fire = f
+
 		return nil
 	}})
 
@@ -416,7 +434,7 @@ func TestTooltipTimer(t *testing.T) {
 }
 
 func TestModalTakesPress(t *testing.T) {
-	ctx, root, w, _ := inputRig(t)
+	ctx, root, w := inputRig(t)
 	tool := NewColumn().BaseWidget()
 	ctx.BeginModal(tool)
 	ctx.Press(20, 20, 0)
@@ -432,7 +450,7 @@ func TestModalTakesPress(t *testing.T) {
 }
 
 func TestPopupsCloseOnOutsideClick(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	pop := NewColumn().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 	ctx.OpenPopup(pop, w.Node, nil)
@@ -443,18 +461,14 @@ func TestPopupsCloseOnOutsideClick(t *testing.T) {
 }
 
 func TestKeyEventsNodeSeesKeysFirst(t *testing.T) {
-	ctx, _, w, _ := inputRig(t)
+	ctx, _, w := inputRig(t)
 	w.Flags |= NFEvents
 	ctx.Focus = w.Node
 	var sawKey int
 	ctx.Tap = func(e Event) {
-		n, kind, ref, a, b := rawOf(e)
-		_ = n
-		_ = kind
-		_ = ref
-		_ = a
-		_ = b
+		n, kind, _, _, _ := rawOf(e)
 		if kind == EvKey {
+			require.Same(t, w.Node, n)
 			sawKey++
 			ctx.KeyTaken() // the binding acted on it
 		}
@@ -472,9 +486,12 @@ func TestComboMatches(t *testing.T) {
 }
 
 func TestButtonsNodeTakesRightPress(t *testing.T) {
-	ctx, root, _, _ := inputRig(t)
+	ctx, root, _ := inputRig(t)
 	presses := 0
-	cls := &pressCountTestClass{Meta: Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons}, count: &presses}
+	cls := &pressCountTestClass{
+		Meta:  Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons},
+		count: &presses,
+	}
 	editor := InitBase(cls)
 	editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
 	root.Add(editor)
@@ -487,13 +504,16 @@ func TestButtonsNodeTakesRightPress(t *testing.T) {
 }
 
 func TestScrollHorizontalIsShiftWheel(t *testing.T) {
-	ctx, root, _, _ := inputRig(t)
+	ctx, root, _ := inputRig(t)
 	var gotMods, gotDelta int
-	cls := &wheelTestClass{Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive},
+	cls := &wheelTestClass{
+		Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive},
 		handle: func(e *InputEvent) int {
 			gotMods, gotDelta = e.Mods, e.Delta
+
 			return 1
-		}}
+		},
+	}
 	owner := InitBase(cls)
 	owner.X, owner.Y, owner.W, owner.H = 10, 10, 50, 30
 	root.Add(owner)
@@ -505,7 +525,7 @@ func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 }
 
 func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
-	ctx, root, _, _ := inputRig(t)
+	ctx, root, _ := inputRig(t)
 	root.Flags |= NFEvents
 	var ref any
 	ctx.Tap = func(e Event) {
@@ -534,6 +554,7 @@ func (v wheelViewer) Event(_ any, _ *Node, e *CustomEvent) int {
 		return 0
 	}
 	v.viewer.Scroll += 5
+
 	return 1
 }
 
@@ -558,11 +579,12 @@ func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
 }
 
 func TestWheelFallsBackToDeepestContainer(t *testing.T) {
-	ctx, root, _, _ := inputRig(t)
+	ctx, root, _ := inputRig(t)
 	// the widget is interactive; a sibling area is a plain container
 	scrolled := 0
 	view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*InputEvent) int {
 		scrolled++
+
 		return 1
 	}})
 	view.X, view.Y, view.W, view.H = 100, 50, 100, 100

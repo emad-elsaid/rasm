@@ -22,6 +22,7 @@ func geomNode(t *testing.T, manager, side, reqw, reqh int) *Node {
 	if reqh > 0 {
 		GeomSet(n, "reqheight", float64(reqh))
 	}
+
 	return n
 }
 
@@ -88,6 +89,7 @@ func TestFrameGridWeights(t *testing.T) {
 
 	require.Equal(t, 20, func() int {
 		w, _ := Natural(f, testRD)
+
 		return w
 	}())
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
@@ -113,11 +115,14 @@ func TestFramePlace(t *testing.T) {
 
 func TestCanvasItemLineBBox(t *testing.T) {
 	var ci cItem
-	citemAssign(&ci, &CanvasItem{ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
-		Width: 2, Fill: [4]float32{0, 0, 0, 1}})
-	var tight, loose [4]float32
-	require.True(t, testRD.citemBBoxEx(&ci, &tight, true))
-	require.True(t, testRD.citemBBoxEx(&ci, &loose, false))
+	citemAssign(&ci, &CanvasItem{
+		ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
+		Width: 2, Fill: [4]float32{0, 0, 0, 1},
+	})
+	tight, ok := testRD.citemBBoxEx(&ci, true)
+	require.True(t, ok)
+	loose, ok := testRD.citemBBoxEx(&ci, false)
+	require.True(t, ok)
 	require.Equal(t, [4]float32{7, 7, 53, 13}, tight) // max(width/2, 3)
 	require.Equal(t, [4]float32{5, 5, 55, 15}, loose) // width + 3 margin
 }
@@ -147,8 +152,10 @@ func TestCanvasImageBoxAnchor(t *testing.T) {
 
 func TestCanvasCItemSameImages(t *testing.T) {
 	pm := &gpu.Pixmap{W: 4, H: 4, Format: gpu.PixmapARGB, PX: make([]uint32, 16)}
-	it := &CanvasItem{ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
-		Pixmap: pm, Fit: 1, Frame: 2, Fade: 0.5}
+	it := &CanvasItem{
+		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
+		Pixmap: pm, Fit: 1, Frame: 2, Fade: 0.5,
+	}
 	var ci cItem
 	require.False(t, citemSame(&ci, it)) // an empty slot is never the same
 	citemAssign(&ci, it)
@@ -169,8 +176,10 @@ func TestCanvasCItemSameImages(t *testing.T) {
 	}
 
 	// copied RGBA buffers always redraw, as the C's rgba buffers do
-	rgba := &CanvasItem{ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
-		RGBA: make([]byte, 4*4*4), IW: 4, IH: 4}
+	rgba := &CanvasItem{
+		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
+		RGBA: make([]byte, 4*4*4), IW: 4, IH: 4,
+	}
 	citemAssign(&ci, rgba)
 	require.False(t, citemSame(&ci, rgba))
 
@@ -185,6 +194,7 @@ func TestCanvasDisplayList(t *testing.T) {
 	c := NewCanvas().BaseWidget()
 	require.Equal(t, 10*Unit(), func() int {
 		w, _ := Natural(c, testRD)
+
 		return w
 	}())
 
@@ -222,14 +232,18 @@ func TestCanvasHitItems(t *testing.T) {
 	c.Flags |= NFEvents
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
 	SetPropNum(c, "hititems", 1)
-	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: [4]float32{1, 0, 0, 1}})
+	CanvasSetItem(c, &CanvasItem{
+		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
+		Fill: [4]float32{1, 0, 0, 1},
+	})
 	require.Equal(t, c, canvasHit(c, 20, 20))
 	require.Nil(t, canvasHit(c, 60, 60))
 
 	// a hidden or no_hit item lets the pointer through
-	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1})
+	CanvasSetItem(c, &CanvasItem{
+		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
+		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1,
+	})
 	require.Nil(t, canvasHit(c, 20, 20))
 
 	// without hititems the canvas takes the pointer everywhere

@@ -13,18 +13,20 @@ type Cache[K comparable, E any] struct {
 	max   int
 }
 
-// NewCache returns an empty cache holding at most max live entries.
-func NewCache[K comparable, E any](max int) *Cache[K, E] {
-	return &Cache[K, E]{items: map[K]E{}, max: max}
+// NewCache returns an empty cache holding at most limit live entries.
+func NewCache[K comparable, E any](limit int) *Cache[K, E] {
+	return &Cache[K, E]{items: map[K]E{}, max: limit}
 }
 
 // Get returns the entry for k.
 func (c *Cache[K, E]) Get(k K) (E, bool) {
 	if c == nil {
 		var zero E
+
 		return zero, false
 	}
 	e, ok := c.items[k]
+
 	return e, ok
 }
 
@@ -41,8 +43,10 @@ func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
 		c.order = c.order[1:]
 		v := c.items[old]
 		delete(c.items, old)
+
 		return v, true
 	}
+
 	return evicted, false
 }
 
@@ -76,5 +80,6 @@ func (c *Cache[K, E]) Len() int {
 	if c == nil {
 		return 0
 	}
+
 	return len(c.items)
 }

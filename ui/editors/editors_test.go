@@ -56,34 +56,9 @@ func TestColorRampMappingAndStops(t *testing.T) {
 		Interpolation: "Ease",
 		OnChange:      func(stops []ColorStop) { got = stops },
 	})
-	require.Equal(t, "column", ramp.Type())
-	require.Len(t, ramp.Kids, 3)
-	band := colorRampBand(ramp)
-	require.NotNil(t, band)
-	require.Equal(t, "ramp", band.Type())
-	require.Equal(t, 3, coloreditors.RampCount(band))
-	require.Equal(t, 0, coloreditors.RampActive(band))
-	require.Equal(t, "Ease", ColorRampInterpolation(ramp))
-	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, ColorRampStops(ramp))
-	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, ColorRampSortedStops(ramp))
+	band, pos, sw := checkRampControls(t, ramp, red, black, white)
 
-	// the active stop is mirrored into the Pos field and the swatch
-	pos := colorRampPosField(ramp)
-	sw := colorRampSwatch(ramp)
-	require.NotNil(t, pos)
-	require.NotNil(t, sw)
-	require.InDelta(t, 0.8, pos.Value, 1e-6)
-	require.InDelta(t, 1, sw.Color[0], 1e-6)
-	require.InDelta(t, 0, sw.Color[1], 1e-6)
-
-	// alternative interpolation evaluates as the kit's ease curve
-	out := ColorRampEvaluate(ramp, 0.2)
-	require.InDelta(t, 0.5, out[0], 1e-6)
-	SetColorRampInterpolation(ramp, "Constant")
-	require.Equal(t, "Constant", ColorRampInterpolation(ramp))
-	require.InDelta(t, 0, ColorRampEvaluate(ramp, 0.2)[0], 1e-6)
-	require.InDelta(t, 1, ColorRampEvaluate(ramp, 0.5)[0], 1e-6)
-	SetColorRampInterpolation(ramp, "Linear")
+	checkRampInterpolation(t, ramp)
 
 	// active selection, position and color
 	SetColorRampActive(ramp, 1)
@@ -116,25 +91,6 @@ func TestColorRampMappingAndStops(t *testing.T) {
 	requireStops(t, []ColorStop{{0, black}, {1, white}}, ColorRampStops(ramp))
 	require.InDelta(t, 0.5, ColorRampEvaluate(ramp, 0.5)[0], 1e-6)
 	require.Len(t, got, 2)
-
-	// the band's own change reports and re-syncs the controls
-	root := Column(ramp)
-	coretest.Bind(root)
-	coloreditors.RampAddStopAt(band, 0.75)
-	require.Equal(t, 3, coloreditors.RampCount(band))
-	require.InDelta(t, 0.75, colorRampPosField(ramp).Value, 1e-6)
-	require.Len(t, got, 3)
-	require.InDelta(t, 0.75, got[1].Pos, 1e-6)
-
-	// the Pos field moves and reports the active stop
-	pos.SetValue(0.3)
-	require.InDelta(t, 0.3, ColorRampActive(ramp).Pos, 1e-6)
-	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
-
-	// the swatch recolors and reports the active stop
-	sw.SetValueColor([4]float32{0, 1, 0, 1})
-	require.InDelta(t, 1, ColorRampActive(ramp).Color[1], 1e-6)
-	require.InDelta(t, 1, got[1].Color[1], 1e-6)
 }
 
 func TestCurveMappingMappingAndPoints(t *testing.T) {
@@ -150,20 +106,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 			calls++
 		},
 	})
-	require.Equal(t, "column", curve.Type())
-	require.Len(t, curve.Kids, 2)
-	graph := curveGraph(curve)
-	require.NotNil(t, graph)
-	require.Equal(t, "curve", graph.Type())
-	require.InDelta(t, 10, graph.HeightUnits, 1e-6)
-	require.Equal(t, []string{"C", "R", "G"}, CurveChannels(curve))
-	require.Equal(t, "C", CurveChannel(curve))
-	requirePoints(t, peak, CurvePoints(curve))
-
-	for _, ch := range []string{"C", "R", "G"} {
-		requirePoints(t, peak, CurvePointsFor(curve, ch))
-	}
-	require.InDelta(t, 1, CurveEvaluate(curve, 0.5), 1e-6)
+	checkCurveChannels(t, curve, peak)
 
 	// the channel enum switches the graph channel
 	enum := curve.Kids[0].Kids[0]
@@ -194,7 +137,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 
 	// a press on the graph adds a point and reports through the kit event
 	ctx.Configure(300, 400)
-	graph = curveGraph(curve)
+	graph := curveGraph(curve)
 	before := calls
 	ctx.Press(graph.X+graph.W/2, graph.Y+graph.H/2, 0)
 	require.Greater(t, calls, before)
@@ -330,6 +273,7 @@ func rectNonZero(r *gpu.Raster, n *kit.Node) int {
 			}
 		}
 	}
+
 	return count
 }
 
@@ -389,4 +333,84 @@ func TestCurveMappingChannelCap(t *testing.T) {
 			}
 		})
 	}
+}
+
+func checkRampInterpolation(t *testing.T, ramp *kit.Node) {
+	t.Helper()
+	// alternative interpolation evaluates as the kit's ease curve
+	out := ColorRampEvaluate(ramp, 0.2)
+	require.InDelta(t, 0.5, out[0], 1e-6)
+	SetColorRampInterpolation(ramp, "Constant")
+	require.Equal(t, "Constant", ColorRampInterpolation(ramp))
+	require.InDelta(t, 0, ColorRampEvaluate(ramp, 0.2)[0], 1e-6)
+	require.InDelta(t, 1, ColorRampEvaluate(ramp, 0.5)[0], 1e-6)
+	SetColorRampInterpolation(ramp, "Linear")
+}
+
+func checkRampControls(t *testing.T, ramp *kit.Node, red, black, white Color) (*kit.Node, *kit.Node, *kit.Node) {
+	t.Helper()
+	require.Equal(t, "column", ramp.Type())
+	require.Len(t, ramp.Kids, 3)
+	band := colorRampBand(ramp)
+	require.NotNil(t, band)
+	require.Equal(t, "ramp", band.Type())
+	require.Equal(t, 3, coloreditors.RampCount(band))
+	require.Equal(t, 0, coloreditors.RampActive(band))
+	require.Equal(t, "Ease", ColorRampInterpolation(ramp))
+	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, ColorRampStops(ramp))
+	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, ColorRampSortedStops(ramp))
+
+	// the active stop is mirrored into the Pos field and the swatch
+	pos := colorRampPosField(ramp)
+	sw := colorRampSwatch(ramp)
+	require.NotNil(t, pos)
+	require.NotNil(t, sw)
+	require.InDelta(t, 0.8, pos.Value, 1e-6)
+	require.InDelta(t, 1, sw.Color[0], 1e-6)
+	require.InDelta(t, 0, sw.Color[1], 1e-6)
+
+	return band, pos, sw
+}
+
+func TestColorRampControlEvents(t *testing.T) {
+	var got []ColorStop
+	ramp := ColorRamp(nil, ColorRampOpts{OnChange: func(stops []ColorStop) { got = stops }})
+	band, pos, sw := colorRampBand(ramp), colorRampPosField(ramp), colorRampSwatch(ramp)
+
+	// the band's own change reports and re-syncs the controls
+	root := Column(ramp)
+	coretest.Bind(root)
+	coloreditors.RampAddStopAt(band, 0.75)
+	require.Equal(t, 3, coloreditors.RampCount(band))
+	require.InDelta(t, 0.75, colorRampPosField(ramp).Value, 1e-6)
+	require.Len(t, got, 3)
+	require.InDelta(t, 0.75, got[1].Pos, 1e-6)
+
+	// the Pos field moves and reports the active stop
+	pos.SetValue(0.3)
+	require.InDelta(t, 0.3, ColorRampActive(ramp).Pos, 1e-6)
+	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
+
+	// the swatch recolors and reports the active stop
+	sw.SetValueColor([4]float32{0, 1, 0, 1})
+	require.InDelta(t, 1, ColorRampActive(ramp).Color[1], 1e-6)
+	require.InDelta(t, 1, got[1].Color[1], 1e-6)
+}
+
+func checkCurveChannels(t *testing.T, curve *kit.Node, peak []CurvePoint) {
+	t.Helper()
+	require.Equal(t, "column", curve.Type())
+	require.Len(t, curve.Kids, 2)
+	graph := curveGraph(curve)
+	require.NotNil(t, graph)
+	require.Equal(t, "curve", graph.Type())
+	require.InDelta(t, 10, graph.HeightUnits, 1e-6)
+	require.Equal(t, []string{"C", "R", "G"}, CurveChannels(curve))
+	require.Equal(t, "C", CurveChannel(curve))
+	requirePoints(t, peak, CurvePoints(curve))
+
+	for _, ch := range []string{"C", "R", "G"} {
+		requirePoints(t, peak, CurvePointsFor(curve, ch))
+	}
+	require.InDelta(t, 1, CurveEvaluate(curve, 0.5), 1e-6)
 }

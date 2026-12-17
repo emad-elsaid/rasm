@@ -31,6 +31,7 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 			out[i].Sub = MenuSpecCopy(items[i].Sub)
 		}
 	}
+
 	return out
 }
 

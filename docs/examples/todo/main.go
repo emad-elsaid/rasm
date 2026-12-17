@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Command todo tracks task completion and supports reordering and deletion.
 package main
 
 import (
@@ -12,108 +13,116 @@ import (
 	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
-func main() {
-	// #region todo
-	type todoTask struct {
-		title       string
-		description string
-		done        bool
-		view        *kit.Node
-	}
+// #region todo
 
-	tasks := ui.Column()
-	items := []*todoTask{}
-	draftTitle, draftDescription := "", ""
+type todoTask struct {
+	title       string
+	description string
+	done        bool
+	view        *kit.Node
+}
 
-	accent := ui.Color{0.42, 0.78, 0.62, 1}
-	muted := ui.Color{0.58, 0.61, 0.66, 1}
-	status := widgets.Label("", widgets.LabelOpts{Color: &accent, Bold: true})
-	updateStatus := func() {
-		done := 0
-		for _, item := range items {
-			if item.done {
-				done++
-			}
-		}
-		status.SetText(fmt.Sprintf("%d complete · %d tasks", done, len(items)))
-	}
+type taskList struct {
+	tasks  *kit.Node
+	items  []*todoTask
+	status *kit.Node
+}
 
-	var moveTask func(*todoTask, int)
-	var removeTask func(*todoTask)
-	var makeTaskView func(*todoTask) *kit.Node
+var (
+	accent = ui.Color{0.42, 0.78, 0.62, 1}
+	muted  = ui.Color{0.58, 0.61, 0.66, 1}
+)
 
-	moveTask = func(item *todoTask, delta int) {
-		for i, current := range items {
-			if current != item {
-				continue
-			}
-			next := i + delta
-			if next < 0 || next >= len(items) || !tasks.Move(item.view, next) {
-				return
-			}
-			items[i], items[next] = items[next], items[i]
-			return
-		}
-	}
-	removeTask = func(item *todoTask) {
-		for i, current := range items {
-			if current != item {
-				continue
-			}
-			tasks.Remove(item.view)
-			items = append(items[:i], items[i+1:]...)
-			updateStatus()
-			return
-		}
-	}
-	makeTaskView = func(item *todoTask) *kit.Node {
-		titleColor := &accent
+func (list *taskList) updateStatus() {
+	done := 0
+	for _, item := range list.items {
 		if item.done {
-			titleColor = &muted
+			done++
 		}
-		title := widgets.Label(item.title, widgets.LabelOpts{Color: titleColor, Bold: true})
-		padding, spacing := 8, 6
-		return ui.BoxWith(ui.StackOpts{
-			Fixed: true, Padding: padding, Spacing: &spacing,
-		}, ui.Row(
-			widgets.Checkbox(" ", item.done, widgets.CheckOpts{
-				Fixed: true, Desc: "Mark task complete",
-				OnChange: func(value bool) {
-					item.done = value
-					if value {
-						title.SetTextColorF(muted)
-					} else {
-						title.SetTextColorF(accent)
-					}
-					updateStatus()
-				},
-			}),
-			ui.Column(
-				title,
-				widgets.Label(item.description, widgets.LabelOpts{Color: &muted}),
-			),
-			widgets.IconButton("TRIA_UP", widgets.IconButtonOpts{
-				Fixed: true, Desc: "Move task up",
-				OnClick: func() { moveTask(item, -1) },
-			}),
-			widgets.IconButton("TRIA_DOWN", widgets.IconButtonOpts{
-				Fixed: true, Desc: "Move task down",
-				OnClick: func() { moveTask(item, 1) },
-			}),
-			widgets.IconButton("X", widgets.IconButtonOpts{
-				Fixed: true, Desc: "Delete task",
-				OnClick: func() { removeTask(item) },
-			}),
-		))
 	}
-	addTask := func(title, description string, done bool) {
-		item := &todoTask{title: title, description: description, done: done}
-		item.view = makeTaskView(item)
-		items = append(items, item)
-		tasks.Add(item.view)
-		updateStatus()
-	}
+	list.status.SetText(fmt.Sprintf("%d complete · %d tasks", done, len(list.items)))
+}
 
+func (list *taskList) moveTask(item *todoTask, delta int) {
+	for i, current := range list.items {
+		if current != item {
+			continue
+		}
+		next := i + delta
+		if next < 0 || next >= len(list.items) || !list.tasks.Move(item.view, next) {
+			return
+		}
+		list.items[i], list.items[next] = list.items[next], list.items[i]
+
+		return
+	}
+}
+
+func (list *taskList) removeTask(item *todoTask) {
+	for i, current := range list.items {
+		if current != item {
+			continue
+		}
+		list.tasks.Remove(item.view)
+		list.items = append(list.items[:i], list.items[i+1:]...)
+		list.updateStatus()
+
+		return
+	}
+}
+
+func (list *taskList) makeTaskView(item *todoTask) *kit.Node {
+	titleColor := &accent
+	if item.done {
+		titleColor = &muted
+	}
+	title := widgets.Label(item.title, widgets.LabelOpts{Color: titleColor, Bold: true})
+	padding, spacing := 8, 6
+
+	return ui.BoxWith(ui.StackOpts{
+		Fixed: true, Padding: padding, Spacing: &spacing,
+	}, ui.Row(
+		widgets.Checkbox(" ", item.done, widgets.CheckOpts{
+			Fixed: true, Desc: "Mark task complete",
+			OnChange: func(value bool) {
+				item.done = value
+				if value {
+					title.SetTextColorF(muted)
+				} else {
+					title.SetTextColorF(accent)
+				}
+				list.updateStatus()
+			},
+		}),
+		ui.Column(
+			title,
+			widgets.Label(item.description, widgets.LabelOpts{Color: &muted}),
+		),
+		widgets.IconButton("TRIA_UP", widgets.IconButtonOpts{
+			Fixed: true, Desc: "Move task up",
+			OnClick: func() { list.moveTask(item, -1) },
+		}),
+		widgets.IconButton("TRIA_DOWN", widgets.IconButtonOpts{
+			Fixed: true, Desc: "Move task down",
+			OnClick: func() { list.moveTask(item, 1) },
+		}),
+		widgets.IconButton("X", widgets.IconButtonOpts{
+			Fixed: true, Desc: "Delete task",
+			OnClick: func() { list.removeTask(item) },
+		}),
+	))
+}
+
+func (list *taskList) addTask(title, description string, done bool) {
+	item := &todoTask{title: title, description: description, done: done}
+	item.view = list.makeTaskView(item)
+	list.items = append(list.items, item)
+	list.tasks.Add(item.view)
+	list.updateStatus()
+}
+
+func (list *taskList) addPanel() *kit.Node {
+	draftTitle, draftDescription := "", ""
 	titleInput := widgets.TextField("Title", "", widgets.TextOpts{
 		Placeholder: "What needs doing?",
 		OnChange:    func(value string) { draftTitle = value },
@@ -121,12 +130,40 @@ func main() {
 	descriptionInput := widgets.TextArea("", widgets.TextAreaOpts{
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
-	addTask("Plan the week", "Choose the three things that matter most.", true)
-	addTask("Send the project update", "Share progress and next steps with the team.", false)
-	addTask("Take a proper break", "Step away from the screen for a few minutes.", false)
+
+	return ui.PanelWith("Add a task", ui.PanelOpts{Fixed: true},
+		titleInput,
+		widgets.Label("Description (optional)", widgets.LabelOpts{Color: &muted}),
+		descriptionInput,
+		widgets.Button("Add task", widgets.ButtonOpts{
+			Fixed: true,
+			OnClick: func() {
+				title := strings.TrimSpace(draftTitle)
+				if title == "" {
+					return
+				}
+				list.addTask(title, strings.TrimSpace(draftDescription), false)
+				draftTitle, draftDescription = "", ""
+				titleInput.SetTextValue("")
+				descriptionInput.SetTextValue("")
+			},
+		}),
+	)
+}
+
+func buildApp() *ui.App {
+	list := taskList{tasks: ui.Column()}
+
+	list.status = widgets.Label("", widgets.LabelOpts{Color: &accent, Bold: true})
+
+	panel := list.addPanel()
+	list.addTask("Plan the week", "Choose the three things that matter most.", true)
+	list.addTask("Send the project update", "Share progress and next steps with the team.", false)
+	list.addTask("Take a proper break", "Step away from the screen for a few minutes.", false)
 
 	padding, spacing := 12, 8
-	app := ui.NewWith("Daybook", [2]int{520, 600}, ui.AppOpts{
+
+	return ui.NewWith("Daybook", [2]int{520, 600}, ui.AppOpts{
 		Padding: &padding,
 		Spacing: &spacing,
 	},
@@ -135,29 +172,16 @@ func main() {
 				widgets.Label("Daybook", widgets.LabelOpts{Bold: true}),
 				widgets.Label("A calmer place for your next steps.", widgets.LabelOpts{Color: &muted}),
 			),
-			status,
+			list.status,
 		),
-		ui.PanelWith("Add a task", ui.PanelOpts{Fixed: true},
-			titleInput,
-			widgets.Label("Description (optional)", widgets.LabelOpts{Color: &muted}),
-			descriptionInput,
-			widgets.Button("Add task", widgets.ButtonOpts{
-				Fixed: true,
-				OnClick: func() {
-					title := strings.TrimSpace(draftTitle)
-					if title == "" {
-						return
-					}
-					addTask(title, strings.TrimSpace(draftDescription), false)
-					draftTitle, draftDescription = "", ""
-					titleInput.SetTextValue("")
-					descriptionInput.SetTextValue("")
-				},
-			}),
-		),
+		panel,
 		widgets.Label("My tasks", widgets.LabelOpts{Fixed: true}),
-		ui.ScrollView(tasks, ui.ScrollOpts{Height: 200}),
+		ui.ScrollView(list.tasks, ui.ScrollOpts{Height: 200}),
 	)
-	// #endregion todo
-	example.Run(app)
+}
+
+// #endregion todo
+
+func main() {
+	example.Run(buildApp())
 }

@@ -22,6 +22,7 @@ func CtxRenderer(ctx *Context) *Renderer {
 	if ctx != nil && ctx.RD != nil {
 		return ctx.RD
 	}
+
 	return NewRenderer()
 }
 
@@ -62,13 +63,12 @@ func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 		i = k
 		j = k
 	}
+
 	return i
 }
 
-// tooltipText lays out (and with `r`, draws) the tooltip text. The first
-// line uses the theme's text color, later lines a value color blended 20%
-// toward the background. Returns the text height; width in rw.
-func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
+// tooltipText measures wrapped text and draws it when r is provided.
+func (rd *Renderer) tooltipText(ctx *Context, r *Rect) (width, height float32) {
 	s := ""
 	if ctx.TipNode != nil {
 		s = ctx.TipNode.Desc
@@ -83,34 +83,25 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
 	}
 	value[3] = 255
-	y, w := float32(0), float32(0)
 
 	for para := 0; ; para++ {
-		line := s
-		hasNL := false
-		if nl := strings.IndexByte(s, '\n'); nl >= 0 {
-			line = s[:nl]
-			hasNL = true
-		}
+		p, rest, hasNL := strings.Cut(s, "\n")
 
-		p := line
 		for {
 			n := rd.tipWrapLen(p, wrap)
-			w = max(w, rd.TextWidth(p[:n], false))
+			width = max(width, rd.TextWidth(p[:n], false))
 			if r != nil {
-				lr := R(r.Xmin, int(float32(r.Ymin)+0.5*padY+y), r.W(), int(h))
+				y := float32(r.Ymin) + 0.5*padY + height
+				lr := R(r.Xmin, int(y), r.W(), int(h))
 				color := value
 				if para == 0 {
 					color = rd.Theme.Tooltip.Text
 				}
 				rd.TextOut(float32(r.Xmin)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
 			}
-			y += h
+			height += h
 
-			p = p[n:]
-			for len(p) > 0 && p[0] == ' ' {
-				p = p[1:]
-			}
+			p = strings.TrimLeft(p[n:], " ")
 			if len(p) == 0 {
 				break
 			}
@@ -119,45 +110,44 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 			break
 		}
 		if para == 0 {
-			y += h * tipSpacer
+			height += h * tipSpacer
 		}
-		s = s[strings.IndexByte(s, '\n')+1:]
+		s = rest
 	}
-	if rw != nil {
-		*rw = w
-	}
-	return y
+
+	return width, height
 }
 
-// TooltipRect is tooltip_rect: anchored below the hovered widget at the
-// pointer's x, padded, clamped inside the window; moved above the pointer
-// when it would cover it near the bottom.
-func TooltipRect(ctx *Context, r *Rect) {
+// TooltipRect positions the tooltip below the widget, avoiding the pointer near the bottom.
+func TooltipRect(ctx *Context) Rect {
 	if ctx.TipNode == nil {
-		*r = Rect{}
-		return
+		return Rect{}
 	}
+
 	rd := CtxRenderer(ctx)
-	var fontw float32
-	fonth := rd.tooltipText(ctx, nil, &fontw)
+	textW, textH := rd.tooltipText(ctx, nil)
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
-	br := NodeRect(ctx.TipNode)
-	initX := float32(ctx.TipX)
-	initY := float32(br.Ymax) + 6*ctx.Scale()
-	tw := int(fontw + padX + 0.5)
-	th := int(fonth + padY + 0.5)
-	tx := int(initX - 0.2*h - padX)
-	ty := int(initY + 0.2*h)
-	cx, cy := int(5*ctx.Scale()), int(7*ctx.Scale())
-	tx = max(cx, min(tx, ctx.WinW-cx-tw))
-	ty = max(cy, min(ty, ctx.WinH-cy-th))
-	// near the bottom and overlapping the pointer: move up by 3 lines
-	if ctx.TipX >= tx && ctx.TipX < tx+tw && ctx.TipY >= ty && ctx.TipY < ty+th &&
-		ty+th > ctx.WinH*3/4 {
-		ty -= int(3 * h)
+	width := int(textW + padX + 0.5)
+	height := int(textH + padY + 0.5)
+
+	scale := ctx.Scale()
+	gap := 6 * scale
+	offset := 0.2 * h
+	x := int(float32(ctx.TipX) - offset - padX)
+	y := int(float32(NodeRect(ctx.TipNode).Ymax) + gap + offset)
+
+	marginX, marginY := int(5*scale), int(7*scale)
+	x = max(marginX, min(x, ctx.WinW-marginX-width))
+	y = max(marginY, min(y, ctx.WinH-marginY-height))
+
+	r := R(x, y, width, height)
+	nearBottom := r.Ymax > ctx.WinH*3/4
+	if nearBottom && r.Inside(ctx.TipX, ctx.TipY) {
+		r.Translate(0, -int(3*h))
 	}
-	*r = R(tx, ty, tw, th)
+
+	return r
 }
 
 // drawTooltip is draw_tooltip.
@@ -167,7 +157,7 @@ func (rd *Renderer) drawTooltip(ctx *Context) {
 	}
 	r := ctx.TipRect
 	rd.WidgetTooltipBack(r)
-	rd.tooltipText(ctx, &r, nil)
+	rd.tooltipText(ctx, &r)
 }
 
 // openPopupTooltip is bk_open_popup's tooltip step. Unlike hide_tooltip it
@@ -183,7 +173,7 @@ func (ctx *Context) openPopupTooltip() {
 // tooltipShow is BK_timer's show step: lay out the rect, then damage it.
 func (ctx *Context) tooltipShow() {
 	ctx.TipShown = 1
-	TooltipRect(ctx, &ctx.TipRect)
+	ctx.TipRect = TooltipRect(ctx)
 	ctx.tooltipDamage()
 }
 

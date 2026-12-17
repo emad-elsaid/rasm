@@ -30,6 +30,7 @@ func testPNG(t *testing.T, w, h int) []byte {
 	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, img))
+
 	return buf.Bytes()
 }
 
@@ -44,6 +45,7 @@ func testJPEG(t *testing.T) []byte {
 	}
 	var buf bytes.Buffer
 	require.NoError(t, jpeg.Encode(&buf, img, &jpeg.Options{Quality: 95}))
+
 	return buf.Bytes()
 }
 
@@ -63,6 +65,7 @@ func testGIF(t *testing.T) []byte {
 	}
 	var buf bytes.Buffer
 	require.NoError(t, gif.EncodeAll(&buf, g))
+
 	return buf.Bytes()
 }
 
@@ -104,6 +107,22 @@ func TestProbeFile(t *testing.T) {
 	require.Equal(t, 3, info.Height)
 	_, ok = ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
 	require.False(t, ok)
+}
+
+func TestImageFitApply(t *testing.T) {
+	fit := ImageFit{Fit: FitContain, BoxW: 40, BoxH: 40, PosX: 0.25, PosY: 0.5}
+	dst, src := ImageFitApply(fit, 100, 50)
+	require.Equal(t, [4]float32{0, 10, 40, 20}, dst)
+	require.Equal(t, [4]float32{0, 0, 100, 50}, src)
+
+	fit.Fit = FitCover
+	dst, src = ImageFitApply(fit, 100, 50)
+	require.Equal(t, [4]float32{0, 0, 40, 40}, dst)
+	require.Equal(t, [4]float32{12.5, 0, 50, 50}, src)
+
+	plan, ok := ImagePlanFor(fit, 100, 50, 1, false)
+	require.True(t, ok)
+	require.Equal(t, src, plan.Src)
 }
 
 func TestDecodePNGAndFit(t *testing.T) {
@@ -187,9 +206,11 @@ func TestGIFAnimationBuffer(t *testing.T) {
 	require.Equal(t, 2, ib.Frames)
 	require.Equal(t, 2, ib.X)
 	require.Equal(t, 2, ib.Y)
+
 	require.Equal(t, 0, ib.LoopsCount())
 	require.Equal(t, 50, ib.Delay(0))
 	require.Equal(t, 70, ib.Delay(1))
+
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(1)[0])
 }
@@ -202,6 +223,7 @@ func TestGIFLoopCounts(t *testing.T) {
 			for i := range p.Pix {
 				p.Pix[i] = 1
 			}
+
 			return p
 		}
 		var buf bytes.Buffer
@@ -209,6 +231,7 @@ func TestGIFLoopCounts(t *testing.T) {
 			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5},
 			LoopCount: loop,
 		}))
+
 		return buf.Bytes()
 	}
 	require.Equal(t, 0, decodeOK(t, mk(0)).LoopsCount(), "forever")
@@ -250,14 +273,17 @@ func TestDecodeFrame(t *testing.T) {
 	require.NoError(t, err)
 	f1, err := DecodeFrame(data, 1, 0, 0)
 	require.NoError(t, err)
+
 	require.NotNil(t, f0)
 	require.NotNil(t, f1)
 	require.Equal(t, 1, f0.Frames)
 	require.Equal(t, uint32(0xFFFF0000), f0.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0000FF), f1.Pixels(0)[0])
+
 	frame, err := DecodeFrame(data, 2, 0, 0)
 	require.ErrorIs(t, err, ErrNoFrame)
 	require.Nil(t, frame)
+
 	frame, err = DecodeFrame(data, -1, 0, 0)
 	require.ErrorIs(t, err, ErrNoFrame)
 	require.Nil(t, frame)
@@ -341,12 +367,14 @@ func TestScaledGIFKeepsLoops(t *testing.T) {
 			for i := range p.Pix {
 				p.Pix[i] = 1
 			}
+
 			return p
 		}
 		var buf bytes.Buffer
 		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{
 			Image: []*image.Paletted{frame(), frame()}, Delay: []int{5, 5}, LoopCount: loop,
 		}))
+
 		return buf.Bytes()
 	}
 	ib, err := Decode(mk(3), 2, 2) // a scaled decode
@@ -409,6 +437,7 @@ func gifFirstImage(d []byte) int {
 			return -1
 		}
 	}
+
 	return -1
 }
 
@@ -416,7 +445,7 @@ func TestGIFRejectsOverBudgetFrames(t *testing.T) {
 	data := testGIF(t)
 	binary.LittleEndian.PutUint16(data[6:8], 8192)
 	binary.LittleEndian.PutUint16(data[8:10], 4097) // maxFrames is 1
-	_, _, frames, _, pixels, ok := gifInfo(data)
+	_, _, frames, pixels, ok := gifInfo(data)
 	require.True(t, ok)
 	require.False(t, animBudgetOK(frames, pixels, 8192, 4097))
 	_, err := Decode(data, 0, 0)
@@ -430,7 +459,7 @@ func TestGIFPixelBudgetPreflight(t *testing.T) {
 	binary.LittleEndian.PutUint16(data[p+5:p+7], 16384)
 	binary.LittleEndian.PutUint16(data[p+7:p+9], 16384)
 
-	_, _, frames, _, pixels, ok := gifInfo(data)
+	_, _, frames, pixels, ok := gifInfo(data)
 	require.True(t, ok)
 	require.Equal(t, 2, frames)
 	require.Greater(t, pixels, int64(ImBufMaxPixels))
@@ -444,6 +473,7 @@ func webpTestChunk(id string, payload []byte) []byte {
 	var sz [4]byte
 	binary.LittleEndian.PutUint32(sz[:], uint32(len(payload)))
 	out := append([]byte(id), sz[:]...)
+
 	return append(out, payload...)
 }
 
@@ -469,6 +499,7 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 	var sz [4]byte
 	binary.LittleEndian.PutUint32(sz[:], uint32(len(body)))
 	out = append(out, sz[:]...)
+
 	return append(out, body...)
 }
 
@@ -477,6 +508,7 @@ func webpPixels(d []byte) int64 {
 	for _, fr := range webpFrames(d) {
 		pixels += int64(fr.w) * int64(fr.h)
 	}
+
 	return pixels
 }
 

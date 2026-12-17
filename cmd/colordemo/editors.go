@@ -23,6 +23,7 @@ func lum(p uint32) int {
 
 func gauss(x, mu, sigma float64) float32 {
 	d := (x - mu) / sigma
+
 	return float32(math.Exp(-0.5 * d * d))
 }
 
@@ -31,6 +32,32 @@ func editors(timeout time.Duration, dump string) {
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
+	ramp, curve, normal, hist := addEditors(root)
+
+	if !host.Supported() {
+		log.Fatal("no X11 display (set DISPLAY)")
+	}
+	win, err := host.NewWindow("BUI Go color editors demo", ctx, 720, 620)
+	if err != nil {
+		log.Fatal("cannot open an X11 window")
+	}
+	defer win.Free()
+	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool { return true }})
+	win.Show()
+	win.RenderNow()
+
+	checkEditors(win, ramp, curve, normal, hist, dump)
+	win.RenderNow()
+
+	if timeout > 0 {
+		win.RunFor(timeout)
+	} else {
+		win.Run()
+	}
+	fmt.Printf("live frames=%d\n", win.Frames())
+}
+
+func addEditors(root *kit.Node) (*kit.Node, *kit.Node, *kit.Node, *kit.Node) {
 	root.Add(demoutil.Label("Color editors: ramp, curve, normal ball, histogram"))
 
 	row := kit.NewRow().BaseWidget()
@@ -40,9 +67,11 @@ func editors(timeout time.Duration, dump string) {
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	coloreditors.RampSetInterpolation(ramp, 1) // ease
+
 	curve := coloreditors.NewCurve().BaseWidget()
 	curve.Weight = 2
 	coloreditors.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
+
 	row.Add(ramp)
 	row.Add(curve)
 	root.Add(row)
@@ -66,18 +95,10 @@ func editors(timeout time.Duration, dump string) {
 	row2.Add(hist)
 	root.Add(row2)
 
-	if !host.Supported() {
-		log.Fatal("no X11 display (set DISPLAY)")
-	}
-	win, err := host.NewWindow("BUI Go color editors demo", ctx, 720, 620)
-	if err != nil {
-		log.Fatal("cannot open an X11 window")
-	}
-	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool { return true }})
-	win.Show()
-	win.RenderNow()
+	return ramp, curve, normal, hist
+}
 
+func checkEditors(win kit.HostWindow, ramp, curve, normal, hist *kit.Node, dump string) {
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, kit.Scale(), kit.Unit())
@@ -123,8 +144,7 @@ func editors(timeout time.Duration, dump string) {
 		demoutil.Ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
 
 	// numeric data round-trips
-	var c [4]float32
-	coloreditors.RampEvaluate(ramp, 0.5, &c)
+	c := coloreditors.RampEvaluate(ramp, 0.5)
 	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
 	demoutil.Check("ramp stop count round-trips", coloreditors.RampCount(ramp) == 3)
 	demoutil.Check("curve evaluates its S-curve",
@@ -135,6 +155,15 @@ func editors(timeout time.Duration, dump string) {
 		demoutil.DumpPNG(win, dump)
 	}
 
+	exerciseEditors(ramp, curve, normal, ncy)
+	fmt.Printf("  ramp=%d,%d,%d,%d curve=%d,%d,%d,%d normal=%d,%d,%d,%d hist=%d,%d,%d,%d\n",
+		ramp.X, ramp.Y, ramp.W, ramp.H, curve.X, curve.Y, curve.W, curve.H,
+		normal.X, normal.Y, normal.W, normal.H, hist.X, hist.Y, hist.W, hist.H)
+	fmt.Printf("  ramp lum left=%d right=%d normal center=%d rim=%d hist peak=%d bg=%d\n",
+		rl, rr, ncl, nrl, lum(hp), lum(hbg))
+}
+
+func exerciseEditors(ramp, curve, normal *kit.Node, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := coloreditors.RampCount(ramp)
 	ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
@@ -152,19 +181,4 @@ func editors(timeout time.Duration, dump string) {
 	demoutil.Check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)
-
-	fmt.Printf("  ramp=%d,%d,%d,%d curve=%d,%d,%d,%d normal=%d,%d,%d,%d hist=%d,%d,%d,%d\n",
-		ramp.X, ramp.Y, ramp.W, ramp.H, curve.X, curve.Y, curve.W, curve.H,
-		normal.X, normal.Y, normal.W, normal.H, hist.X, hist.Y, hist.W, hist.H)
-	fmt.Printf("  ramp lum left=%d right=%d normal center=%d rim=%d hist peak=%d bg=%d\n",
-		rl, rr, ncl, nrl, lum(hp), lum(hbg))
-
-	win.RenderNow()
-
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
-	}
-	fmt.Printf("live frames=%d\n", win.Frames())
 }

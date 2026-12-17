@@ -43,6 +43,7 @@ func clearRecent() {
 	recentSearchesClock = 0
 	if recentSearches == nil {
 		recentSearches = &core.RecentCache{LogicalTimeByStr: map[string]int{}}
+
 		return
 	}
 
@@ -70,6 +71,7 @@ func RecentSearchesCache() *core.RecentCache {
 	if recentSearchesDisabled {
 		return nil
 	}
+
 	return recentSearches
 }
 
@@ -89,6 +91,7 @@ func RecentSearchesSave(path string) error {
 			return err
 		}
 		clearedSinceLoad = false
+
 		return nil
 	}
 	type entry struct {
@@ -113,6 +116,7 @@ func RecentSearchesSave(path string) error {
 		return err
 	}
 	clearedSinceLoad = false
+
 	return nil
 }
 
@@ -147,6 +151,7 @@ func RecentSearchesLoad(path string) error {
 		recentSearches.LogicalTimeByStr[line] = recentSearchesClock
 		recentSearchesClock++
 	}
+
 	return nil
 }
 
@@ -184,6 +189,7 @@ func readRecentTail(path string) ([]byte, error) {
 	if i := bytes.IndexByte(data, '\n'); i >= 0 {
 		return data[i+1:], nil
 	}
+
 	return nil, nil
 }
 

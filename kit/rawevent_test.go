@@ -35,26 +35,48 @@ func rawOf(e Event) (*Node, int, any, float64, float64) {
 		return ev.N, EvArea, nil, float64(ev.A), float64(ev.B)
 	case ResizeEvent:
 		return ev.N, EvResize, nil, float64(ev.Side), Btof(ev.Active)
+	}
+
+	return rawInputOf(e)
+}
+
+func rawInputOf(e Event) (*Node, int, any, float64, float64) {
+	switch ev := e.(type) {
 	case GestureEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)
+
 		return ev.N, EvGesture, ref, float64(ev.Amount), 0
 	case KeyEvent:
 		if ev.Down {
 			return ev.N, EvKey, ev.Text + "\t" + ev.Keysym, float64(ev.Mods), 0
 		}
+
 		return ev.N, EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
 	case KeyReleaseEvent:
 		return ev.N, EvKeyRelease, "\t" + ev.Keysym, float64(ev.Mods), 0
 	case WheelEvent:
-		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button) + " " + strconv.Itoa(ev.Phase) + " " + strconv.Itoa(ev.Lx) + " " + strconv.Itoa(ev.Ly)
+		ref := strconv.Itoa(
+			ev.Mods,
+		) + " " + strconv.Itoa(
+			ev.Button,
+		) + " " + strconv.Itoa(
+			ev.Phase,
+		) + " " + strconv.Itoa(
+			ev.Lx,
+		) + " " + strconv.Itoa(
+			ev.Ly,
+		)
+
 		return ev.N, EvWheel, ref, ev.Delta, ev.Precise
 	case PointerEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
+
 		return ev.N, int(ev.Kind), ref, float64(ev.X), float64(ev.Y)
 	case CallEvent:
 		return ev.N, EvCall, ev.Fn, 0, 0
 	case RawEvent:
 		return ev.N, int(ev.Kind), ev.Ref, ev.A, ev.B
 	}
+
 	return nil, 0, nil, 0, 0
 }

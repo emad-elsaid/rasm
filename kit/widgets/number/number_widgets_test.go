@@ -19,6 +19,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -50,16 +51,17 @@ func TestNumberSetters(t *testing.T) {
 	nilNumber.SetPrecision(0)
 }
 
-func numberRig(t *testing.T, typ string) (*kit.Context, *kit.Node) {
+func numberRig(t *testing.T) (*kit.Context, *kit.Node) {
 	t.Helper()
 	drawRig(160, 40)
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 160, 40
 	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
-	n := newByName(typ)
+	n := NewNumber().BaseWidget()
 	root.Add(n)
 	ctx.Layout()
+
 	return ctx, n
 }
 
@@ -166,7 +168,7 @@ func TestNumberDragPastLimits(t *testing.T) {
 }
 
 func TestNumberCtrlClickBeginsEdit(t *testing.T) {
-	ctx, n := numberRig(t, "number")
+	ctx, n := numberRig(t)
 	n.SetValue(3.5)
 	require.Equal(t, 1, n.Widget.(kit.Presser).Press(&kit.InputEvent{Mods: kit.Ctrl}))
 	require.NotNil(t, n.Edit)
@@ -178,7 +180,7 @@ func TestNumberCtrlClickBeginsEdit(t *testing.T) {
 }
 
 func TestNumberTypeAndReturnConfirms(t *testing.T) {
-	_, n := numberRig(t, "number")
+	_, n := numberRig(t)
 	n.SetValue(3.5)
 	n.Widget.(kit.Presser).Press(&kit.InputEvent{Mods: kit.Ctrl})
 	require.NotNil(t, n.Edit)
@@ -193,7 +195,7 @@ func TestNumberTypeAndReturnConfirms(t *testing.T) {
 }
 
 func TestNumberCancelRestoresDragOrig(t *testing.T) {
-	_, n := numberRig(t, "number")
+	_, n := numberRig(t)
 	linked := NewNumber().BaseWidget()
 	n.Linked = []*kit.Node{linked}
 	n.LinkedStart = []float64{2}
@@ -220,7 +222,7 @@ func TestNumberCancelRestoresDragOrig(t *testing.T) {
 
 	// Escape while dragged cancels through the class hook
 	t.Run("escape", func(t *testing.T) {
-		ctx, n := numberRig(t, "number")
+		ctx, n := numberRig(t)
 		n.SetValue(5)
 		cx, cy := n.X+n.W/2, n.Y+n.H/2
 		ctx.Press(cx, cy, 0)
@@ -350,14 +352,4 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	require.Equal(t, 1, numberRelease(a, &kit.InputEvent{Dragged: true}))
 	require.Empty(t, numberState(a).multi)
 	require.Zero(t, b.Flags&kit.NFSelected)
-}
-
-func newByName(typ string) *kit.Node {
-	switch typ {
-	case "slider":
-		return NewSlider().BaseWidget()
-	case "number":
-		return NewNumber().BaseWidget()
-	}
-	panic("newByName: unknown " + typ)
 }

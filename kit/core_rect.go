@@ -4,8 +4,7 @@
 
 package kit
 
-// Rect geometry, filling what Rect used to provide so the kit has
-// one rectangle vocabulary.
+// Sanitize swaps reversed endpoints independently on each axis.
 func (r *Rect) Sanitize() {
 	if r.Xmin > r.Xmax {
 		r.Xmin, r.Xmax = r.Xmax, r.Xmin
@@ -15,24 +14,30 @@ func (r *Rect) Sanitize() {
 	}
 }
 
+// IsValid reports whether both axes are ordered, allowing zero width or height.
 func (r Rect) IsValid() bool {
 	return r.Xmin <= r.Xmax && r.Ymin <= r.Ymax
 }
 
+// IsEmpty reports whether either dimension is zero or negative.
 func (r Rect) IsEmpty() bool {
 	return r.Xmax <= r.Xmin || r.Ymax <= r.Ymin
 }
 
-// Isect is the intersection; ok is false when they do not overlap.
+// Isect returns the intersection, counting a shared edge or corner as a hit.
 func (r Rect) Isect(other Rect) (Rect, bool) {
-	out := Rect{Xmin: max(r.Xmin, other.Xmin), Ymin: max(r.Ymin, other.Ymin),
-		Xmax: min(r.Xmax, other.Xmax), Ymax: min(r.Ymax, other.Ymax)}
+	out := Rect{
+		Xmin: max(r.Xmin, other.Xmin), Ymin: max(r.Ymin, other.Ymin),
+		Xmax: min(r.Xmax, other.Xmax), Ymax: min(r.Ymax, other.Ymax),
+	}
 	if out.Xmax < out.Xmin || out.Ymax < out.Ymin {
 		return Rect{}, false
 	}
+
 	return out, true
 }
 
+// IsectPt includes points on all four edges.
 func (r Rect) IsectPt(x, y int) bool {
 	return x >= r.Xmin && x <= r.Xmax && y >= r.Ymin && y <= r.Ymax
 }
@@ -49,17 +54,21 @@ func (r *Rect) Union(other Rect) {
 func NewRect(xmin, ymin, xmax, ymax int) Rect {
 	r := Rect{Xmin: xmin, Ymin: ymin, Xmax: xmax, Ymax: ymax}
 	r.Sanitize()
+
 	return r
 }
 
+// SizeX returns the horizontal extent, equivalent to W.
 func (r Rect) SizeX() int {
 	return r.W()
 }
 
+// SizeY returns the vertical extent, equivalent to H.
 func (r Rect) SizeY() int {
 	return r.H()
 }
 
+// Translate shifts both corners by the given offsets.
 func (r *Rect) Translate(x, y int) {
 	r.Xmin += x
 	r.Ymin += y
@@ -67,10 +76,12 @@ func (r *Rect) Translate(x, y int) {
 	r.Ymax += y
 }
 
+// CentX returns the horizontal midpoint truncated toward zero.
 func (r Rect) CentX() int {
 	return (r.Xmin + r.Xmax) / 2
 }
 
+// CentY returns the vertical midpoint truncated toward zero.
 func (r Rect) CentY() int {
 	return (r.Ymin + r.Ymax) / 2
 }

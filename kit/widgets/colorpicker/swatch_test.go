@@ -14,6 +14,7 @@ func drawRig(w, h int) *gpu.Raster {
 	r := gpu.NewRaster(w, h)
 	testRD.BeginFrame(r, w, h)
 	testRD.ClipReset(w, h)
+
 	return r
 }
 
@@ -23,10 +24,11 @@ func swatchRig(t *testing.T) (*kit.Context, *kit.Node) {
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
+
 	return ctx, root
 }
 
-func TestSwatchMeasureHexAndDraw(t *testing.T) {
+func TestSwatchMeasureAndHex(t *testing.T) {
 	sw := NewSwatch().BaseWidget()
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
 	require.NotZero(t, sw.Flags&kit.NFAlpha)
@@ -59,8 +61,10 @@ func TestSwatchMeasureHexAndDraw(t *testing.T) {
 	require.InDelta(t, 1, sw.Color[0], 1e-6)
 	require.InDelta(t, 128.0/255, sw.Color[1], 1e-6)
 	require.InDelta(t, 1, sw.Color[3], 1e-6)
+}
 
-	// opaque red: the whole well is red
+func TestSwatchAlphaPreview(t *testing.T) {
+	sw := NewSwatch().BaseWidget()
 	r := drawRig(96, 20)
 	sw.Color = [4]float32{1, 0, 0, 1}
 	sw.Label = ""
@@ -106,6 +110,7 @@ func TestSwatchUsesOwnPickerOpener(t *testing.T) {
 	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
 		require.Same(t, sw, owner)
 		called = true
+
 		return nil
 	}
 	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
@@ -114,6 +119,7 @@ func TestSwatchUsesOwnPickerOpener(t *testing.T) {
 	var custom *kit.Node
 	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
 		custom = NewColorPicker(owner).BaseWidget()
+
 		return custom
 	}
 	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))

@@ -19,6 +19,7 @@ func iconNames(n *kit.Node) []string {
 	for i := range names {
 		names[i], _ = kit.PropStrsAt(n, "icons", i)
 	}
+
 	return names
 }
 
@@ -180,41 +181,7 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.Equal(t, 3, numberEvents)
 	require.InDelta(t, 10, lastNumber, 1e-9)
 
-	var sliderValue float64
-	sl := widgets.NumberSlider("Amount", 2, widgets.NumberOpts{
-		Min: new(-5.0), Max: new(5.0),
-		OnChange: func(v float64) { sliderValue = v },
-	})
-	root.Add(sl)
-	require.Equal(t, "slider", sl.Type())
-	require.InDelta(t, -5, sl.Vmin, 1e-9)
-	require.InDelta(t, 5, sl.Vmax, 1e-9)
-	sl.SetValue(3)
-	require.InDelta(t, 3, sliderValue, 1e-9)
-
-	var checked bool
-	cb := widgets.Checkbox("Check", true, widgets.CheckOpts{
-		Default:  new(false),
-		OnChange: func(v bool) { checked = v },
-	})
-	root.Add(cb)
-	require.Equal(t, "checkbox", cb.Type())
-	require.InDelta(t, 1, cb.Value, 1e-9)
-	require.InDelta(t, 0, cb.Defval, 1e-9)
-	cb.SetValue(0)
-	require.False(t, checked)
-
-	var toggled bool
-	tg := widgets.Toggle("Toggle", false, widgets.CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }})
-	root.Add(tg)
-	tg.SetValue(1)
-	require.True(t, toggled)
-	require.Equal(t, kit.IconsLookup("CHECKMARK"), tg.Icon)
-
-	dec := widgets.Decorator(true, widgets.CheckOpts{})
-	root.Add(dec)
-	require.Equal(t, "decorator", dec.Type())
-	require.InDelta(t, 1, dec.Value, 1e-9)
+	checkSliderAndBooleans(t, root)
 
 	_ = ctx
 }
@@ -277,6 +244,90 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	tabs.SetValueInitial(0)
 	require.Equal(t, 0, tabs.Current)
 
+	checkPanelToggle(t)
+
+	checkPanelReorder(t)
+
+	checkPanelPin(t)
+
+	checkSidebarTabs(t)
+}
+
+func TestProgressSeparatorAndScroll(t *testing.T) {
+	pr := widgets.Progress(0.6, widgets.ProgressOpts{Text: "60%"})
+	require.Equal(t, "progress", pr.Type())
+	require.InDelta(t, 0.6, pr.Factor, 1e-9)
+	require.Equal(t, "60%", pr.Text)
+
+	sep := widgets.Separator(widgets.SeparatorOpts{Factor: new(2.0), Line: true})
+	require.Equal(t, "separator", sep.Type())
+	require.InDelta(t, 2, sep.Factor, 1e-9)
+	require.NotZero(t, sep.Flags&kit.NFLine)
+	sp := widgets.Spacer(Opts{})
+	require.InDelta(t, 1, sp.Factor, 1e-9)
+	require.InDelta(t, 1, sp.Weight, 1e-6)
+
+	tall := Column(widgets.Label("row", widgets.LabelOpts{}))
+	sc := ScrollView(tall, ScrollOpts{Rows: new(4.0)})
+	require.Equal(t, "scroll", sc.Type())
+	require.Equal(t, 4, sc.Rows)
+	require.Same(t, tall, sc.Kids[0])
+	sc2 := ScrollView(nil, ScrollOpts{Height: 90})
+	require.InDelta(t, 90.0/float64(kit.Unit()), sc2.HeightUnits, 1e-6)
+
+	sbar := widgets.Scrollbar(widgets.ScrollbarOpts{Fixed: true, First: 0.25, Last: 0.5})
+	require.Equal(t, "scrollbar", sbar.Type())
+	require.InDelta(t, 0.25, sbar.Value, 1e-9)
+	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
+	require.Zero(t, sbar.Weight)
+	hbar := widgets.Scrollbar(widgets.ScrollbarOpts{Horizontal: true})
+	require.Zero(t, hbar.Flags&kit.NFVertical)
+
+	cv := widgets.Canvas(Opts{})
+	require.Equal(t, "canvas", cv.Type())
+}
+
+func checkSliderAndBooleans(t *testing.T, root *kit.Node) {
+	t.Helper()
+	var sliderValue float64
+	sl := widgets.NumberSlider("Amount", 2, widgets.NumberOpts{
+		Min: new(-5.0), Max: new(5.0),
+		OnChange: func(v float64) { sliderValue = v },
+	})
+	root.Add(sl)
+	require.Equal(t, "slider", sl.Type())
+	require.InDelta(t, -5, sl.Vmin, 1e-9)
+	require.InDelta(t, 5, sl.Vmax, 1e-9)
+	sl.SetValue(3)
+	require.InDelta(t, 3, sliderValue, 1e-9)
+
+	var checked bool
+	cb := widgets.Checkbox("Check", true, widgets.CheckOpts{
+		Default:  new(false),
+		OnChange: func(v bool) { checked = v },
+	})
+	root.Add(cb)
+	require.Equal(t, "checkbox", cb.Type())
+	require.InDelta(t, 1, cb.Value, 1e-9)
+	require.InDelta(t, 0, cb.Defval, 1e-9)
+	cb.SetValue(0)
+	require.False(t, checked)
+
+	var toggled bool
+	tg := widgets.Toggle("Toggle", false, widgets.CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }})
+	root.Add(tg)
+	tg.SetValue(1)
+	require.True(t, toggled)
+	require.Equal(t, kit.IconsLookup("CHECKMARK"), tg.Icon)
+
+	dec := widgets.Decorator(true, widgets.CheckOpts{})
+	root.Add(dec)
+	require.Equal(t, "decorator", dec.Type())
+	require.InDelta(t, 1, dec.Value, 1e-9)
+}
+
+func checkPanelToggle(t *testing.T) {
+	t.Helper()
 	opened := true
 	hdr := widgets.Button("H", widgets.ButtonOpts{})
 	p := PanelWith("First", PanelOpts{Header: []*kit.Node{hdr}, OnToggle: func(open bool) { opened = open }},
@@ -297,7 +348,10 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	ctx2.Release(p.X+5, p.Y+5, 0)
 	require.False(t, opened)
 	require.NotZero(t, p.Flags&kit.NFCollapsed)
+}
 
+func checkPanelReorder(t *testing.T) {
+	t.Helper()
 	movedFrom, movedTo := -1, -1
 	p1 := PanelWith("One", PanelOpts{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
 		widgets.Label("a", widgets.LabelOpts{}))
@@ -320,7 +374,10 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.NotZero(t, cp.Flags&kit.NFPinned)
 	require.Equal(t, "Cat", cp.Category)
 	require.Empty(t, PanelBody(cp).Kids)
+}
 
+func checkPanelPin(t *testing.T) {
+	t.Helper()
 	pinned := false
 	pinPanel := PanelWith("Pin", PanelOpts{Category: "One", OnPin: func(v bool) { pinned = v }},
 		widgets.Label("pin", widgets.LabelOpts{}))
@@ -332,7 +389,10 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
 	require.True(t, pinned)
 	require.NotZero(t, pinPanel.Flags&kit.NFPinned)
+}
 
+func checkSidebarTabs(t *testing.T) {
+	t.Helper()
 	sideChanged := -1
 	sb := Sidebar([]*kit.Node{
 		PanelWith("A", PanelOpts{Category: "One"}, widgets.Label("a", widgets.LabelOpts{})),
@@ -369,28 +429,7 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	require.Equal(t, 1, st.Current)
 }
 
-func TestProgressSeparatorScrollAndVector(t *testing.T) {
-	pr := widgets.Progress(0.6, widgets.ProgressOpts{Text: "60%"})
-	require.Equal(t, "progress", pr.Type())
-	require.InDelta(t, 0.6, pr.Factor, 1e-9)
-	require.Equal(t, "60%", pr.Text)
-
-	sep := widgets.Separator(widgets.SeparatorOpts{Factor: new(2.0), Line: true})
-	require.Equal(t, "separator", sep.Type())
-	require.InDelta(t, 2, sep.Factor, 1e-9)
-	require.NotZero(t, sep.Flags&kit.NFLine)
-	sp := widgets.Spacer(Opts{})
-	require.InDelta(t, 1, sp.Factor, 1e-9)
-	require.InDelta(t, 1, sp.Weight, 1e-6)
-
-	tall := Column(widgets.Label("row", widgets.LabelOpts{}))
-	sc := ScrollView(tall, ScrollOpts{Rows: new(4.0)})
-	require.Equal(t, "scroll", sc.Type())
-	require.Equal(t, 4, sc.Rows)
-	require.Same(t, tall, sc.Kids[0])
-	sc2 := ScrollView(nil, ScrollOpts{Height: 90})
-	require.InDelta(t, 90.0/float64(kit.Unit()), sc2.HeightUnits, 1e-6)
-
+func TestVectorFieldOptions(t *testing.T) {
 	vec := []float64{1, 2, 3}
 	var gotVec []float64
 	vf := widgets.VectorField("Location", vec, widgets.VectorOpts{
@@ -431,15 +470,4 @@ func TestProgressSeparatorScrollAndVector(t *testing.T) {
 	require.Equal(t, "X", def.Kids[0].Kids[0].Label)
 	require.Equal(t, "W", def.Kids[0].Kids[3].Label)
 	require.Equal(t, "4", def.Kids[0].Kids[4].Label)
-
-	sbar := widgets.Scrollbar(widgets.ScrollbarOpts{Fixed: true, First: 0.25, Last: 0.5})
-	require.Equal(t, "scrollbar", sbar.Type())
-	require.InDelta(t, 0.25, sbar.Value, 1e-9)
-	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
-	require.Zero(t, sbar.Weight)
-	hbar := widgets.Scrollbar(widgets.ScrollbarOpts{Horizontal: true})
-	require.Zero(t, hbar.Flags&kit.NFVertical)
-
-	cv := widgets.Canvas(Opts{})
-	require.Equal(t, "canvas", cv.Type())
 }

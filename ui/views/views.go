@@ -9,13 +9,12 @@ package views
 import (
 	"maps"
 	"math"
-	"strconv"
-
-	"github.com/emad-elsaid/bui-go/ui/core"
-
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	"github.com/emad-elsaid/bui-go/ui/core"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
@@ -62,6 +61,7 @@ func ListView(items []string, value int, o ListViewOpts) *kit.Node {
 			},
 		})
 	}
+
 	return n
 }
 
@@ -70,6 +70,7 @@ func ListViewItems(n *kit.Node) []string {
 	if n == nil {
 		return nil
 	}
+
 	return append([]string(nil), n.Items.V...)
 }
 
@@ -88,6 +89,7 @@ func treeColumnsOf(n *kit.Node) []string {
 	if s := leafOf(n); s != nil {
 		return s.treeColumns
 	}
+
 	return nil
 }
 
@@ -123,6 +125,7 @@ func TreeViewRoots(n *kit.Node) []*TreeItem {
 			out = append(out, w)
 		}
 	}
+
 	return out
 }
 
@@ -150,6 +153,7 @@ func GridViewItems(n *kit.Node) []GridItem {
 			out[i].Color = &c
 		}
 	}
+
 	return out
 }
 
@@ -179,6 +183,7 @@ func ListScroll(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return n.Scroll
 }
 
@@ -216,6 +221,7 @@ func NewTreeItem(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem 
 	}
 	maps.Copy(it.Toggles, o.Toggles)
 	it.Add(children...)
+
 	return it
 }
 
@@ -236,6 +242,7 @@ func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 	if len(added) == 1 {
 		return added[0]
 	}
+
 	return t
 }
 
@@ -303,6 +310,13 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		items = append(items, r.TreeItem)
 	}
 	lists.TreeSetRoots(n, items)
+	bindTree(n, o, cols)
+	setLeaf(n, &leafState{treeColumns: cols})
+
+	return n
+}
+
+func bindTree(n *kit.Node, o TreeViewOpts, cols []string) {
 	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
 	core.On(n, core.Handlers{ // always: the handler carries the columns and mirror
 		Change: func(n *kit.Node) {
@@ -329,8 +343,6 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 			}
 		},
 	})
-	setLeaf(n, &leafState{treeColumns: cols})
-	return n
 }
 
 // treePushToggles writes every item's named toggles into its column bits.
@@ -344,7 +356,7 @@ func treePushToggles(t *TreeItem, columns []string) {
 		t.Set("toggle"+strconv.Itoa(k), core.OnOff(t.Toggles[name]))
 	}
 
-	for i := 0; i < t.ChildCount(); i++ {
+	for i := range t.ChildCount() {
 		treePushToggles(wrapperOf(t.Child(i)), columns)
 	}
 }
@@ -355,11 +367,13 @@ func wrapperOf(it *lists.TreeItem) *TreeItem {
 		return nil
 	}
 	w, _ := it.Ref().(*TreeItem)
+
 	return w
 }
 
 func itemOfRef(ref any) *TreeItem {
 	w, _ := ref.(*TreeItem)
+
 	return w
 }
 
@@ -371,6 +385,7 @@ func itemOf(n *kit.Node, it *lists.TreeItem) *TreeItem {
 	if w := wrapperOf(lists.TreeSelected(n)); w != nil {
 		return w
 	}
+
 	return nil
 }
 
@@ -381,6 +396,7 @@ func colName(columns []string, i int) string {
 	if i < len(columns) {
 		return columns[i]
 	}
+
 	return strconv.Itoa(i)
 }
 
@@ -389,6 +405,7 @@ func SelectedTreeItem(n *kit.Node) *TreeItem {
 	if n == nil {
 		return nil
 	}
+
 	return wrapperOf(lists.TreeSelected(n))
 }
 
@@ -399,15 +416,17 @@ func SelectTreeItem(n *kit.Node, item *TreeItem) int {
 	}
 	if item == nil { // a nil item clears the selection
 		lists.TreeSelect(n, nil)
+
 		return -1
 	}
 	lists.TreeSelect(n, item.TreeItem)
 
-	for i := 0; i < lists.TreeRowCount(n); i++ {
+	for i := range lists.TreeRowCount(n) {
 		if lists.TreeRow(n, i) == item.TreeItem {
 			return i
 		}
 	}
+
 	return -1
 }
 
@@ -416,6 +435,7 @@ func TreeRowCount(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return lists.TreeRowCount(n)
 }
 
@@ -424,6 +444,7 @@ func TreeRowRect(n *kit.Node, row int) kit.Rect {
 	if n == nil {
 		return kit.Rect{}
 	}
+
 	return lists.TreeRowRect(n, row)
 }
 
@@ -432,6 +453,7 @@ func TreeRowAt(n *kit.Node, row int) *TreeItem {
 	if n == nil {
 		return nil
 	}
+
 	return wrapperOf(lists.TreeRow(n, row))
 }
 
@@ -498,6 +520,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 			},
 		})
 	}
+
 	return n
 }
 
@@ -514,6 +537,7 @@ func GridTileRect(n *kit.Node, i int) kit.Rect {
 	gap := float64(n.W-cols*t) / float64(cols+1)
 	r, c := i/cols, i%cols
 	x := int(math.RoundToEven(float64(n.X) + gap + float64(c)*(float64(t)+gap)))
+
 	return kit.R(x, n.Y+pad+(r-n.Scroll)*(t+pad), t, t)
 }
 
@@ -522,6 +546,7 @@ func GridRowCount(n *kit.Node) int {
 	if n == nil {
 		return 0
 	}
+
 	return int(n.HeightUnits)
 }
 
@@ -569,16 +594,18 @@ func FileBrowser(directory string, o FileBrowserOpts) *kit.Node {
 				}
 			},
 			Submit: func(n *kit.Node, a, b float64) {
-				if sub != nil {
-					if a > 0 {
-						sub(FileBrowserResult(n))
-					} else {
-						sub([]string{})
-					}
+				if sub == nil {
+					return
 				}
+				paths := []string{}
+				if a > 0 {
+					paths = FileBrowserResult(n)
+				}
+				sub(paths)
 			},
 		})
 	}
+
 	return n
 }
 
@@ -600,6 +627,7 @@ func expandUser(path string) string {
 		if end == len(path) {
 			return home
 		}
+
 		return filepath.Join(home, path[end+1:])
 	}
 	// "~user": /etc/passwd, as os.path.expanduser does (no cgo lookup)
@@ -611,6 +639,7 @@ func expandUser(path string) string {
 			}
 		}
 	}
+
 	return path
 }
 
@@ -620,6 +649,7 @@ func FileBrowserDirectory(n *kit.Node) string {
 		return ""
 	}
 	s := filebrowser.FBDir(n)
+
 	return s
 }
 
@@ -641,6 +671,7 @@ func FileBrowserFile(n *kit.Node) string {
 		return ""
 	}
 	s := filebrowser.FBFile(n)
+
 	return s
 }
 
@@ -668,6 +699,7 @@ func FileBrowserState(n *kit.Node) filebrowser.FBState {
 	if n == nil {
 		return filebrowser.FBStateBrowsing
 	}
+
 	return filebrowser.FBState(filebrowser.FBStateValue(n))
 }
 
@@ -684,6 +716,7 @@ func FileBrowserResult(n *kit.Node) []string {
 			out = append(out, s)
 		}
 	}
+
 	return out
 }
 
