@@ -147,6 +147,91 @@ func TestNumberSnap(t *testing.T) {
 	require.InDelta(t, 0.374, Snap(float, 0.374, 0), 1e-12, "no kit.Ctrl, no snap")
 }
 
+func TestNumberDragKeepsPressTarget(t *testing.T) {
+	ctx, n := numberRig(t)
+	other := NewNumber().BaseWidget()
+	ctx.Root.Add(other)
+	ctx.WinH, ctx.Root.H = 120, 120
+	ctx.Layout()
+	n.Vmin, n.Vmax = 0, 100
+	n.SetValue(50)
+	x, y := n.X+n.W/2, n.Y+n.H/2
+	oy := other.Y + other.H/2
+	var wx, wy int
+	ctx.SetHost(kit.HostFuncs{WarpFunc: func(x, y int) { wx, wy = x, y }})
+
+	ctx.Press(x, y, 0)
+	ctx.Motion(x+30, y, 0)
+	first := n.Value
+	ctx.Motion(x+40, oy, 0)
+	require.Greater(t, n.Value, first)
+	require.Same(t, n, ctx.Hover)
+	require.Equal(t, [2]int{x, y}, [2]int{ctx.PointerX, ctx.PointerY})
+
+	ctx.Motion(ctx.WinW+10, oy, 0)
+	before := n.Value
+	ctx.Motion(ctx.WinW+12, oy, 0)
+	edge := n.Value
+	require.Less(t, edge-before, 1.0)
+	ctx.Motion(wx, wy, 0)
+	require.Equal(t, edge, n.Value)
+	ctx.Motion(wx-10, wy, 0)
+	require.Less(t, n.Value, edge)
+	ctx.Release(wx-10, wy, 0)
+	require.Equal(t, [2]int{x, y}, [2]int{wx, wy})
+	ctx.Motion(x, oy, 0)
+	require.Same(t, other, ctx.Hover)
+}
+
+func TestSliderVerticalStartOnlyEditsSlider(t *testing.T) {
+	ctx, angle := numberRig(t)
+	defer ctx.Free()
+	slider := NewSlider().BaseWidget()
+	ctx.Root.Add(slider)
+	ctx.WinH, ctx.Root.H = 120, 120
+	ctx.Layout()
+	angle.Vmin, angle.Vmax, angle.Value = 0, 360, 45
+	slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
+	x, y := slider.X+slider.W/2, slider.Y+slider.H/2
+	above := angle.Y + angle.H/2
+
+	ctx.Press(x, y, 0)
+	ctx.Motion(x, y-8, 0)
+	ctx.Motion(x, above, 0)
+	ctx.Motion(x+15, above, 0)
+	ctx.Motion(x+35, above, 0)
+	require.Greater(t, slider.Value, 0.0)
+	require.Equal(t, 45.0, angle.Value)
+	require.Zero(t, angle.Flags&kit.NFSelected)
+	ctx.Motion(x-20, above, 0)
+	ctx.Release(x-20, above, 0)
+	require.Less(t, slider.Value, 0.0)
+	require.Equal(t, 45.0, angle.Value)
+}
+
+func TestNumberScrubsAfterVerticalStart(t *testing.T) {
+	ctx, angle := numberRig(t)
+	defer ctx.Free()
+	slider := NewSlider().BaseWidget()
+	ctx.Root.Add(slider)
+	ctx.WinH, ctx.Root.H = 120, 120
+	ctx.Layout()
+	angle.Vmin, angle.Vmax, angle.Value, angle.Step = 0, 360, 45, 5
+	slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
+	x, y := angle.X+angle.W/2, angle.Y+angle.H/2
+
+	ctx.Press(x, y, 0)
+	ctx.Motion(x, y+8, 0)
+	require.Equal(t, 45.0, angle.Value)
+	ctx.Motion(x+12, y+8, 0)
+	require.Greater(t, angle.Value, 45.0)
+	require.Zero(t, angle.Flags&kit.NFSelected)
+	ctx.Motion(x-6, slider.Y+slider.H/2, 0)
+	ctx.Release(x-6, slider.Y+slider.H/2, 0)
+	require.Less(t, angle.Value, 45.0)
+	require.Zero(t, slider.Value)
+}
+
 func TestNumberDragPastLimits(t *testing.T) {
 	intNode := NewNumber().BaseWidget()
 	intNode.Flags |= kit.NFInteger

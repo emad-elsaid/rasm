@@ -261,9 +261,29 @@ func (ctx *Context) continuous(mods int) bool {
 		ctx.Grab.Flags&NFHTML == 0 && ctx.Grab.Meta.DragCursor == CursorNone
 }
 
-// wrapPointer is wrap_pointer: the pointer wraps to press +/- the
-// drag offset, within a 12 px edge band.
+type pointerLocker interface {
+	LockPointer(x, y int) func() bool
+}
+
+func (s *contextInput) releasePointer() bool {
+	if unlock := s.unlockPointer; unlock != nil {
+		s.unlockPointer = nil
+
+		return unlock()
+	}
+
+	return false
+}
+
+// Unlike wrap_pointer, recenter away from both edges even after repeated wraps.
 func (ctx *Context) wrapPointer(x, y int) {
+	if _, ok := ctx.Host.(pointerLocker); ok {
+		return
+	}
+	ctx.beforeWarpX, ctx.beforeWarpY = x, y
+	if ctx.HasSkip {
+		return
+	}
 	const e = 12
 	w, h := ctx.WinW, ctx.WinH
 	if w <= 2*e || h <= 2*e {
@@ -272,11 +292,7 @@ func (ctx *Context) wrapPointer(x, y int) {
 	if x > e && x < w-e && y > e && y < h-e {
 		return
 	}
-	px, py := ctx.PressX-ctx.OffX, ctx.PressY-ctx.OffY
-	px = ClampI(px, e+1, w-e-1)
-	py = ClampI(py, e+1, h-e-1)
-	ctx.OffX += x - px
-	ctx.OffY += y - py
+	px, py := w/2, h/2
 	ctx.SkipX, ctx.SkipY, ctx.HasSkip = px, py, true
 	ctx.Host.Warp(px, py)
 }
@@ -662,15 +678,22 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 // inMotion is in_BK_motion.
 func (ctx *Context) inMotion(x, y, mods int) int {
 	if ctx.HasSkip {
-		ctx.HasSkip = false
 		if x == ctx.SkipX && y == ctx.SkipY {
+			ctx.HasSkip = false
+			if ctx.continuous(mods) {
+				// Motion queued before the warp still uses the old origin.
+				ctx.OffX += ctx.beforeWarpX - x
+				ctx.OffY += ctx.beforeWarpY - y
+			}
+
 			return 0 // the warp we caused
 		}
+		ctx.HasSkip = ctx.continuous(mods)
 	}
 
-	ctx.PointerX, ctx.PointerY = x, y
+	ctx.trackPointer(x, y, mods)
 	changed := ctx.hideTooltip()
-	if ctx.RegionScrollUpdateAlpha(x, y) != 0 {
+	if ctx.RegionScrollUpdateAlpha(ctx.PointerX, ctx.PointerY) != 0 {
 		changed = 1
 	}
 
@@ -727,14 +750,30 @@ func (ctx *Context) customMotion(x, y, mods int) int {
 	return 1
 }
 
-func (ctx *Context) grabMotion(x, y, mods int) int {
-	vx, vy := x+ctx.OffX, y+ctx.OffY
-	threshold := max(3, int(0.15*float32(Unit())))
-	if !ctx.Dragging && (AbsInt(vx-ctx.PressX) > threshold || AbsInt(vy-ctx.PressY) > threshold) {
+func (ctx *Context) trackPointer(x, y, mods int) {
+	ctx.PointerX, ctx.PointerY = x, y
+	if ctx.Grab == nil || ctx.Modal != nil || customOf(ctx.Grab) != nil {
+		return
+	}
+	if !ctx.Dragging {
+		threshold := max(3, int(0.15*float32(Unit())))
+		if AbsInt(x-ctx.PressX) <= threshold && AbsInt(y-ctx.PressY) <= threshold {
+			return
+		}
 		ctx.Dragging = true
 		ctx.UpdateCursor()
+		if host, ok := ctx.Host.(pointerLocker); ok && ctx.continuous(mods) {
+			ctx.unlockPointer = host.LockPointer(ctx.PressX, ctx.PressY)
+		}
 	}
+	// Unlike in_BK_motion, only the drag event follows the hidden pointer.
+	if ctx.continuous(mods) {
+		ctx.PointerX, ctx.PointerY = ctx.PressX, ctx.PressY
+	}
+}
 
+func (ctx *Context) grabMotion(x, y, mods int) int {
+	vx, vy := x+ctx.OffX, y+ctx.OffY
 	changed := 0
 	if ctx.Dragging {
 		e := ctx.makeEvent(ctx.Grab, vx, vy, mods)
@@ -749,15 +788,18 @@ func (ctx *Context) grabMotion(x, y, mods int) int {
 		return 1 // The drag handler may have closed the widget.
 	}
 
+	if ctx.continuous(mods) {
+		ctx.setHover(ctx.Grab)
+		ctx.wrapPointer(x, y)
+
+		return changed
+	}
 	if ctx.DtActive != 0 && ctx.dragToggleSegment(x, y) != 0 {
 		changed = 1
 	}
 	if under := ctx.hitAll(x, y); under != ctx.Hover {
 		ctx.setHover(under)
 		changed = 1
-	}
-	if ctx.continuous(mods) {
-		ctx.wrapPointer(x, y)
 	}
 
 	return changed
@@ -807,7 +849,8 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.PressX, ctx.PressY = x, y
 	ctx.Dragging = false
-	ctx.HasUngrab = false
+	ctx.HasSkip = false
+	ctx.releasePointer()
 	ctx.PressButton = button
 	ctx.OffX, ctx.OffY = 0, 0
 
@@ -892,6 +935,9 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	wasContinuous := ctx.continuous(mods)
 	ctx.DtActive = 0
 	vx, vy := x+ctx.OffX, y+ctx.OffY
+	if wasContinuous {
+		vx, vy = ctx.PressX, ctx.PressY
+	}
 	grab := ctx.Grab
 	if grab != nil && grab.Enabled() {
 		e := ctx.makeEvent(grab, vx, vy, mods)
@@ -909,7 +955,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	if grab != nil {
 		Invalidate(grab)
 	}
-	if ctx.Dragging && !cancelled && ctx.PopupIndex(grab) < 0 {
+	if ctx.Dragging && !wasContinuous && !cancelled && ctx.PopupIndex(grab) < 0 {
 		// press a menu button, drag onto an item, release to pick
 		for _, p := range slices.Backward(ctx.Popups) {
 			if p.Contains(x, y) && p != grab {
@@ -922,16 +968,13 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 		}
 	}
 	ctx.Dragging = false
-	if wasContinuous {
-		// the pointer goes back where the drag began
-		ux, uy := ctx.PressX, ctx.PressY
-		if ctx.HasUngrab {
-			ux, uy = ctx.UngrabX, ctx.UngrabY
-		}
-		ctx.HasUngrab = false
-		ctx.SkipX, ctx.SkipY, ctx.HasSkip = ux, uy, true
-		ctx.Host.Warp(ux, uy)
-		x, y = ux, uy
+	restored := ctx.releasePointer()
+	if _, native := ctx.Host.(pointerLocker); wasContinuous && !native {
+		x, y = ctx.PressX, ctx.PressY
+		ctx.SkipX, ctx.SkipY, ctx.HasSkip = x, y, true
+		ctx.Host.Warp(x, y)
+	} else if restored {
+		x, y = ctx.PressX, ctx.PressY
 	}
 	ctx.OffX, ctx.OffY = 0, 0
 	ctx.PointerX, ctx.PointerY = x, y
@@ -973,7 +1016,6 @@ func (ctx *Context) cancelDrag() bool {
 		return false
 	}
 	c.Cancel()
-	ctx.HasUngrab = false
 
 	return true
 }
@@ -988,7 +1030,6 @@ func (ctx *Context) cancelPress(mods int) {
 		// unlike Escape, also a press that has not moved yet
 		if c, ok := ctx.Grab.Widget.(Canceler); ok {
 			c.Cancel()
-			ctx.HasUngrab = false
 		}
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
 	}
@@ -1016,7 +1057,6 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.Grab != nil && ctx.Dragging {
 		if c, ok := ctx.Grab.Widget.(Canceler); ok {
 			c.Cancel() // the right button cancels a drag
-			ctx.HasUngrab = false
 
 			return 1
 		}

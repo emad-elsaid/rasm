@@ -5,6 +5,8 @@
 package wayland
 
 import (
+	"net"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -93,6 +95,51 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	ctx.Focus = n
 
 	return win, rec
+}
+
+func TestWaylandPointerLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wl")
+	listener, err := net.Listen("unix", path)
+	require.NoError(t, err)
+	defer func() { _ = listener.Close() }()
+	display, err := wl.Connect(path)
+	require.NoError(t, err)
+	defer func() { _ = display.Context().Close() }()
+	h := &hostState{display: display, syncMode: true, px: 40, py: 20}
+
+	h.pointer = h.newPointer()
+	for _, name := range []string{"zwp_pointer_constraints_v1", "zwp_relative_pointer_manager_v1", "wp_cursor_shape_manager_v1"} {
+		h.bindInputGlobal(name, 1, func(wl.Proxy, string, uint32) {})
+	}
+
+	n := kit.InitBase(&inputRecorderWidget{rec: &inputRecorder{}})
+	n.Meta.DragCursor = kit.CursorNone
+	ctx := kit.NewContext(n)
+	defer ctx.Free()
+	ctx.WinW, ctx.WinH, n.W, n.H = 100, 60, 100, 60
+	win := &Window{host: h, ctx: ctx, surface: wl.NewSurface(display.Context()), rscale: 2}
+	h.pointerWin = win
+	ctx.SetHost(win)
+	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
+	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 26, SurfaceY: 10})
+	require.NotNil(t, win.pointerLock)
+	lockID := win.pointerLock.ID()
+	h.dispatchMsg(lockID, 0, -1, nil)
+	require.True(t, win.locked)
+
+	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 1, SurfaceY: 1})
+
+	for range 2 {
+		win.relativeMotion(50.25, -5)
+	}
+	require.Equal(t, 253.0, h.px)
+	require.Zero(t, ctx.OffX)
+	require.Equal(t, 40, ctx.PointerX)
+	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft})
+	require.Nil(t, display.Context().GetProxy(lockID))
+	require.False(t, win.locked)
+	require.Equal(t, 40.0, h.px)
+	require.Equal(t, 20.0, h.py)
 }
 
 func TestWaylandPointerLive(t *testing.T) {

@@ -54,27 +54,27 @@ type contextInput struct {
 	DragLift                  *Node
 	LiftRect                  Rect
 
-	PointerX, PointerY      int
-	PressX, PressY          int
-	Dragging                bool
-	PressButton, NextButton int
-	OffX, OffY              int
-	HasUngrab               bool
-	UngrabX, UngrabY        int
-	HasSkip                 bool
-	SkipX, SkipY            int
-	LastClickNode           *Node
-	LastClickT              float64
-	LastClickX, LastClickY  int
-	KeyHeld                 string
-	keyTaken                bool
-	Keys                    []KeyBinding
-	WinW, WinH, HeaderH     int
-	ContentH                int
-	ScrollY                 int
-	ScrollRem               float32
-	ScrollPhase             int
-	ScrollAlpha             int
+	PointerX, PointerY       int
+	PressX, PressY           int
+	Dragging                 bool
+	PressButton, NextButton  int
+	OffX, OffY               int
+	unlockPointer            func() bool
+	beforeWarpX, beforeWarpY int
+	HasSkip                  bool
+	SkipX, SkipY             int
+	LastClickNode            *Node
+	LastClickT               float64
+	LastClickX, LastClickY   int
+	KeyHeld                  string
+	keyTaken                 bool
+	Keys                     []KeyBinding
+	WinW, WinH, HeaderH      int
+	ContentH                 int
+	ScrollY                  int
+	ScrollRem                float32
+	ScrollPhase              int
+	ScrollAlpha              int
 
 	DtGroup, DtValue, DtActive int
 	DtInitX, DtInitY           int
@@ -92,6 +92,7 @@ func (s *contextInput) forget(subtree *Node) {
 			drag.ForgetDrag(subtree)
 		}
 		if s.Grab.IsWithin(subtree) {
+			s.releasePointer()
 			s.Grab = nil
 		}
 	}

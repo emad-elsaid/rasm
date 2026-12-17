@@ -12,7 +12,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	constraints "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-constraints-v1"
 	gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
+	relative "github.com/rajveermalviya/go-wayland/wayland/unstable/relative-pointer-v1"
 	"github.com/unxed/xkb-go"
 	"golang.org/x/sys/unix"
 )
@@ -34,6 +36,78 @@ func (w *Window) surfacePx(v float64) float64 {
 	return v * s
 }
 
+// LockPointer returns an unlock function reporting whether the compositor activated the lock.
+func (w *Window) LockPointer(x, y int) func() bool {
+	h := w.host
+	if h.constraints == nil || h.relative == nil || h.pointer == nil || h.pointerWin != w {
+		return nil
+	}
+	if w.pointerLock != nil || w.surface == nil {
+		return nil
+	}
+
+	// Replace host_warp's no-op with a one-shot compositor lock.
+	ptr := &wl.Pointer{}
+	ptr.SetContext(h.display.Context())
+	ptr.SetID(h.pointer.ID())
+	rel, err := h.relative.GetRelativePointer(ptr)
+	if err != nil {
+		return nil
+	}
+	lock, err := h.constraints.LockPointer(w.surface, ptr, nil, uint32(constraints.PointerConstraintsLifetimeOneshot))
+	if err != nil {
+		_ = rel.Destroy()
+
+		return nil
+	}
+	w.pointerLock = lock
+	lock.SetLockedHandler(func(constraints.LockedPointerLockedEvent) {
+		h.post(func() {
+			if w.pointerLock == lock {
+				w.locked = true
+			}
+		})
+	})
+	lock.SetUnlockedHandler(func(constraints.LockedPointerUnlockedEvent) {
+		h.post(func() {
+			if w.pointerLock == lock {
+				h.buttons = 0
+				w.ctx.Cancel(0)
+			}
+		})
+	})
+	rel.SetRelativeMotionHandler(func(e relative.RelativePointerRelativeMotionEvent) {
+		h.post(func() {
+			if w.pointerLock == lock && w.locked {
+				w.relativeMotion(e.Dx, e.Dy)
+			}
+		})
+	})
+
+	return func() bool {
+		scale := w.surfacePx(1)
+		active := w.locked && scale > 0
+		if active {
+			_ = lock.SetCursorPositionHint(float64(x)/scale, float64(y)/scale)
+			_ = w.surface.Commit()
+			h.px, h.py = float64(x), float64(y)
+		}
+		w.pointerLock, w.locked = nil, false
+		_ = lock.Destroy()
+		_ = rel.Destroy()
+
+		return active
+	}
+}
+
+func (w *Window) relativeMotion(dx, dy float64) {
+	h := w.host
+	scale := w.surfacePx(1)
+	h.px += dx * scale
+	h.py += dy * scale
+	w.ctx.Motion(int(h.px), int(h.py), h.modsNow())
+}
+
 func (h *hostState) pointerEnter(e wl.PointerEnterEvent) {
 	win := h.findWindow(e.Surface)
 	h.pointerWin = win
@@ -48,6 +122,10 @@ func (h *hostState) pointerEnter(e wl.PointerEnterEvent) {
 
 func (h *hostState) pointerLeave(e wl.PointerLeaveEvent) {
 	win := h.findWindow(e.Surface)
+	if win != nil && win.pointerLock != nil {
+		h.buttons = 0
+		win.ctx.Cancel(0)
+	}
 	if win != nil && h.buttons == 0 {
 		win.ctx.Motion(-100000, -100000, 0)
 	}
@@ -58,7 +136,7 @@ func (h *hostState) pointerLeave(e wl.PointerLeaveEvent) {
 
 func (h *hostState) pointerMotion(e wl.PointerMotionEvent) {
 	win := h.pointerWin
-	if win == nil {
+	if win == nil || win.locked {
 		return
 	}
 	h.px = win.surfacePx(e.SurfaceX)

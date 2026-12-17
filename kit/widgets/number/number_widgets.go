@@ -202,12 +202,7 @@ func sliderDragValue(n *kit.Node, mx float64, mods int) float64 {
 	}
 	mxFl := state.DragX0*(1.0-fac) + mx*fac
 	f := kit.ClampD((mxFl-state.DragX0)/w+float64(state.DragF0), 0, 1)
-	if ctx := n.Ctx(); ctx != nil { // USE_CONT_MOUSE_CORRECT
-		x := int(float64(n.X) + f*w)
-		ctx.UngrabX = kit.ClampI(x, n.X, n.X+n.W-1)
-		ctx.UngrabY = n.Y + n.H/2
-		ctx.HasUngrab = true
-	}
+	// Skip slider_drag_value's USE_CONT_MOUSE_CORRECT to restore the press point.
 	t := n.Vmin + f*(n.Vmax-n.Vmin)
 	if n.Flags&kit.NFInteger != 0 {
 		t = math.Round(t)
@@ -323,29 +318,37 @@ func (w *Number) ForgetDrag(subtree *kit.Node) {
 	}
 }
 
-// multiDrag is multi_drag: collect number fields, then edit them all.
-func multiDrag(n *kit.Node, e *kit.InputEvent) int {
+// multiDrag reports whether the gesture consumed this motion.
+func multiDrag(n *kit.Node, e *kit.InputEvent) bool {
 	ctx := n.Ctx()
 	if ctx == nil {
-		return 0
+		return true
 	}
 	w := numberState(n)
 	// DRAG_MULTINUM_THRESHOLD_DRAG_X: UI_UNIT_Y / 4
 	threshold := max(3, int(0.25*float32(kit.RendererOf(n).Unit())))
 	if n.DragMode == 2 { // collecting
 		under := ctx.HitAt(n.X+n.W/2, e.Y)
-		otherNumber := under != nil && under != n && isNumber(under)
+		otherNumber := under != nil && under != n && kit.Is[*Number](under)
 		if otherNumber && under.Enabled() && under.Flags&kit.NFSelected == 0 && len(w.multi) < maxMulti {
 			under.Flags |= kit.NFSelected
 			w.multi = append(w.multi, dragField{under, under.Value})
 			kit.Invalidate(under)
 		}
-		if kit.AbsInt(e.X-w.multiX0) > threshold && len(w.multi) > 1 {
-			n.DragMode = 3 // now edit them all
-			w.multiX0 = e.X
+		if kit.AbsInt(e.X-w.multiX0) <= threshold {
+			return true
 		}
+		// Unlike multi_drag, resume scrubbing immediately if no other field joined.
+		if len(w.multi) == 1 {
+			w.endMulti(false)
+			n.DragMode = 1
 
-		return 1
+			return false
+		}
+		n.DragMode = 3
+		w.multiX0 = e.X
+
+		return true
 	}
 	// SetValue callbacks can detach a field and end the drag.
 	for _, field := range w.multi {
@@ -353,25 +356,14 @@ func multiDrag(n *kit.Node, e *kit.InputEvent) int {
 		state := numberState(m)
 		state.DragStart = field.start
 		state.DragX0 = float64(w.multiX0)
-		span := m.Vmax - m.Vmin
-		if span != 0 {
-			state.DragF0 = float32((field.start - m.Vmin) / span)
-		} else {
-			state.DragF0 = 0
-		}
 		state.DragMods = e.Mods
-		if isSlider(m) {
-			m.SetValue(sliderDragValue(m, float64(e.X), e.Mods))
-		} else {
-			m.SetValue(numberDragValue(m, float64(e.X), e.Mods))
-		}
+		m.SetValue(numberDragValue(m, float64(e.X), e.Mods))
 		if w.multi == nil {
 			break
 		}
 	}
-	ctx.HasUngrab = false
 
-	return 1
+	return true
 }
 
 // Dbl is number_dbl.
@@ -409,8 +401,8 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 			return 1
 		}
 		dragOrigin(n, e)
-		ctx := n.Ctx()
-		if ctx != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
+		// Unlike number_drag and multi_drag, only plain number fields participate.
+		if kit.Is[*Number](n) && n.Ctx() != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
 			n.DragMode = 2
 			n.Flags |= kit.NFSelected
 			w := numberState(n)
@@ -422,8 +414,8 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 		}
 		n.DragMode = 1
 	}
-	if n.DragMode >= 2 {
-		return multiDrag(n, e)
+	if n.DragMode >= 2 && multiDrag(n, e) {
+		return 1
 	}
 	n.SetValue(scrubValue(n, e))
 	if kit.EvAlt(e) { // Blender: Alt edits all linked fields by the same amount
@@ -446,7 +438,6 @@ func arrowW(n *kit.Node) int {
 // numberRelease is number_release.
 func numberRelease(n *kit.Node, e *kit.InputEvent) int {
 	// html_number_release/html_range_release port deferred: NFHTML uses this path too
-	ctx := n.Ctx()
 	if n.DragMode >= 2 {
 		numberState(n).endMulti(false)
 	}
@@ -457,9 +448,6 @@ func numberRelease(n *kit.Node, e *kit.InputEvent) int {
 	}
 	if e.Dragged && (mode >= 2 || n.Value != numberState(n).DragOrig) {
 		return 1
-	}
-	if ctx != nil {
-		ctx.HasUngrab = false // a click: the pointer goes back where it was
 	}
 	if !e.Dragged && !e.Inside {
 		return 1

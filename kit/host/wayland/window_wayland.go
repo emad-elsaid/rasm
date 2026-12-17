@@ -23,8 +23,10 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	fractionalscale "github.com/rajveermalviya/go-wayland/wayland/staging/fraction-sclae-v1"
+	constraints "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-constraints-v1"
 	gestures "github.com/rajveermalviya/go-wayland/wayland/unstable/pointer-gestures-v1"
 	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
+	relative "github.com/rajveermalviya/go-wayland/wayland/unstable/relative-pointer-v1"
 	textinput "github.com/rajveermalviya/go-wayland/wayland/unstable/text-input-v3"
 	decoration "github.com/rajveermalviya/go-wayland/wayland/unstable/xdg-decoration-v1"
 	"github.com/unxed/xkb-go"
@@ -60,20 +62,22 @@ type Window struct {
 	prev  kit.Host
 	title string
 
-	surface    *wl.Surface
-	xdgSurface *xdg.Surface
-	toplevel   *xdg.Toplevel
-	decoration *decoration.ToplevelDecoration
-	layerSurf  *layerSurface
-	layer      int // -1: toplevel, 0 background .. 3 overlay
-	layerOn    bool
-	keyboard   int
-	anchor     int
-	exclusive  int
-	frac       *fractionalscale.FractionalScale
-	viewport   *viewporter.Viewport
-	frameCB    *wl.Callback
-	bufs       [2]Buf
+	surface     *wl.Surface
+	pointerLock *constraints.LockedPointer
+	locked      bool
+	xdgSurface  *xdg.Surface
+	toplevel    *xdg.Toplevel
+	decoration  *decoration.ToplevelDecoration
+	layerSurf   *layerSurface
+	layer       int // -1: toplevel, 0 background .. 3 overlay
+	layerOn     bool
+	keyboard    int
+	anchor      int
+	exclusive   int
+	frac        *fractionalscale.FractionalScale
+	viewport    *viewporter.Viewport
+	frameCB     *wl.Callback
+	bufs        [2]Buf
 
 	open       bool
 	configured bool
@@ -139,11 +143,13 @@ type hostState struct {
 	viewporter        *viewporter.Viewporter
 	fractionalManager *fractionalscale.FractionalScaleManager
 
-	seat     *wl.Seat
-	pointer  *pointerProxy
-	keyboard *keyboardProxy
-	touch    *touchProxy
-	contacts [maxContacts]Contact
+	seat        *wl.Seat
+	pointer     *pointerProxy
+	constraints *constraints.PointerConstraints
+	relative    *relative.RelativePointerManager
+	keyboard    *keyboardProxy
+	touch       *touchProxy
+	contacts    [maxContacts]Contact
 
 	gestures   *gestures.PointerGestures
 	pinch      *gestures.PointerGesturePinch
@@ -539,6 +545,9 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 	win.open = false
 	win.mu.Unlock()
+	if win.pointerLock != nil {
+		win.ctx.Cancel(0)
+	}
 	win.teardownVulkan()
 	if h.drag != nil && h.drag.win == win {
 		h.finishDragOffer(h.drag.offer)
@@ -1783,6 +1792,12 @@ func (h *hostState) bindInputGlobal(iface string, version uint32, bind func(wl.P
 		bind(obj, iface, min(version, 1))
 		h.gestures = obj
 		h.pinchAttach()
+	case "zwp_pointer_constraints_v1":
+		h.constraints = constraints.NewPointerConstraints(h.display.Context())
+		bind(h.constraints, iface, min(version, 1))
+	case "zwp_relative_pointer_manager_v1":
+		h.relative = relative.NewRelativePointerManager(h.display.Context())
+		bind(h.relative, iface, min(version, 1))
 	case "wl_seat":
 		if h.seat != nil {
 			return

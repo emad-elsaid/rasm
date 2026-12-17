@@ -102,7 +102,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_frame.c` (radio button) | `kit/widgets/controls/radio.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/controls/leaf_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (progress) | `kit/widgets/meter/progress.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin; vertical multi-drag only groups plain number fields) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/menus/choices.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/menus/popover_panel.go`) |
 | `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/colorpicker/swatch.go` | **done** (plugin; opens the picker directly) |
@@ -112,7 +112,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/screen/regions.go` | **done** |
 | `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** |
-| `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** |
+| `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** (hidden number and slider drags pin hover and restore the press point; Wayland uses pointer constraints and relative motion when available) |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
 | `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/text/textarea.go` | **done** (plugin; Blender path, HTML look not ported) |

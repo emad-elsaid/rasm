@@ -110,6 +110,7 @@ Ported code stays faithful. Vendored C is replaced, not ported:
 
 ## Testing
 
+- Every interaction bug must have a failing regression test reproducing the original gesture before implementing the fix.
 - Headless only: every test renders into a frame buffer; no display.
 - Golden pixel tests: sha256 of the frame buffer bytes, table-driven,
   golden hashes inline in the test file.
