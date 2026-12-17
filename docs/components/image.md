@@ -15,7 +15,7 @@ Animated sources play unless `Frame` selects a still frame.
 ## Examples
 
 Both examples embed `sample.png` in an `embed.FS` named `assets`.
-`media.SetImageSource` changes the path within the same filesystem.
+`image.SetSource(path)` changes the path within the same filesystem.
 
 ### Contain
 

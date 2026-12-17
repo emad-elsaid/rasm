@@ -4,10 +4,10 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiscreen "github.com/emad-elsaid/bui-go/ui/screen"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -17,19 +17,19 @@ func main() {
 		return
 	}
 	// #region screen
-	left := uiscreen.Area(
+	left := screen.NewAreaWith(
 		"Viewport",
-		ui.Column(uiwidgets.Label("3D view", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("3D view", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	right := uiscreen.Area(
+	right := screen.NewAreaWith(
 		"Outliner",
-		ui.Column(uiwidgets.Label("Scene tree", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Scene tree", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	workspace := uiscreen.Screen(
-		uiscreen.ScreenOpts{
-			Axis:   uiscreen.AxisV,
+	workspace := screen.NewScreenWith(
+		screen.ScreenOpts{
+			Axis:   screen.AxisV,
 			Factor: 0.65,
 		},
 		left,
@@ -41,19 +41,19 @@ func main() {
 
 func alternate() {
 	// #region screen-alternate
-	left := uiscreen.Area(
+	left := screen.NewAreaWith(
 		"Viewport",
-		ui.Column(uiwidgets.Label("3D view", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("3D view", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	right := uiscreen.Area(
+	right := screen.NewAreaWith(
 		"Outliner",
-		ui.Column(uiwidgets.Label("Scene tree", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Scene tree", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	workspace := uiscreen.Screen(
-		uiscreen.ScreenOpts{
-			Axis:   uiscreen.AxisH,
+	workspace := screen.NewScreenWith(
+		screen.ScreenOpts{
+			Axis:   screen.AxisH,
 			Factor: 0.35,
 		},
 		left,

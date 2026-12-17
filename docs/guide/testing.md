@@ -1,7 +1,5 @@
 # Headless Testing
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 Every context can render without a display. That is how the project tests
 widgets, input and pixels.
 
@@ -11,8 +9,8 @@ they construct, like any other code.
 ## Render a frame
 
 ```go
-app := ui.NewAppWith("test", [2]int{320, 200}, ui.AppOpts{},
-	widgets.Label("hello"),
+app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{},
+	kit.NewLabel("hello"),
 )
 defer app.Close()
 
@@ -25,11 +23,11 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := ui.Column(widgets.Label("hello"))
+root := kit.NewColumn(kit.NewLabel("hello"))
 ctx := kit.NewContext(root)
 defer ctx.Free()
-ui.Bind(ctx)
-defer ui.Unbind(ctx)
+menus.Bind(ctx)
+defer kit.Unbind(ctx)
 
 raster := gpu.NewRaster(320, 200)
 ctx.Configure(320, 200)
@@ -42,10 +40,10 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 
 ```go
 clicked := false
-button := widgets.Button("Go", widgets.ButtonOpts{
+button := controls.NewButton("Go", controls.ButtonOpts{
 	OnClick: func() { clicked = true },
 })
-app := ui.NewAppWith("test", [2]int{320, 200}, ui.AppOpts{}, button)
+app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{}, button)
 defer app.Close()
 
 app.RenderRaster(320, 200, true)

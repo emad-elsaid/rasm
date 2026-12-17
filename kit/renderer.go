@@ -41,7 +41,8 @@ func NewRenderer() *Renderer {
 
 // RendererOf is the renderer a node draws and measures with: its context's,
 // or a bare one when the node is not in a context yet.
-func RendererOf(n *Node) *Renderer {
+func RendererOf(widget Widget) *Renderer {
+	n := BaseOf(widget)
 	if ctx := n.Ctx(); ctx != nil && ctx.RD != nil {
 		ctx.RD.Ctx = ctx
 		ctx.RD.Theme = ctx.ThemeSnapshot()

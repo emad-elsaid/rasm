@@ -34,9 +34,21 @@ func writeCachePNG(t *testing.T, w, h int) string {
 	return path
 }
 
+type testImageWidget struct {
+	Base
+	ImageData
+}
+
+func newTestImageWidget() *testImageWidget {
+	w := &testImageWidget{}
+	InitBase(w, &w.ImageData)
+
+	return w
+}
+
 func TestNodeImageSetters(t *testing.T) {
-	n := NewLabel().BaseWidget()
-	require.NotNil(t, n)
+	n := newTestImageWidget()
+	require.Same(t, n.BaseWidget(), n.ImageData.owner)
 
 	rgba := []byte{
 		255, 0, 0, 255,
@@ -49,7 +61,7 @@ func TestNodeImageSetters(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, 2, w)
 	require.Equal(t, 2, h)
-	r := nodeImageRef(n)
+	r := nodeImageRef(n.BaseWidget())
 	require.Equal(t, imageRefOwned, r.kind)
 	require.Equal(t, uint32(0xFFFF0000), r.owned.Pixels(0)[0])
 	key := r.owned.Key
@@ -64,7 +76,7 @@ func TestNodeImageSetters(t *testing.T) {
 
 	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
 	n.SetImBuf(ib)
-	r = nodeImageRef(n)
+	r = nodeImageRef(n.BaseWidget())
 	require.Equal(t, imageRefBorrowed, r.kind)
 	require.Same(t, ib, r.borrowed)
 	w, h, ok = n.ImageSize()
@@ -73,7 +85,7 @@ func TestNodeImageSetters(t *testing.T) {
 	require.Equal(t, 1, h)
 
 	n.SetImageSource("/tmp/nope.png", FitCover)
-	r = nodeImageRef(n)
+	r = nodeImageRef(n.BaseWidget())
 	require.Equal(t, imageRefSource, r.kind)
 	require.Equal(t, "/tmp/nope.png", r.source.path)
 	require.Equal(t, FitCover, n.ImageFit)
@@ -84,12 +96,12 @@ func TestNodeImageSetters(t *testing.T) {
 	require.Equal(t, 3, n.ImageFrame)
 
 	n.SetImage(nil, 0, 0)
-	require.Nil(t, nodeImageRef(n))
+	require.Nil(t, nodeImageRef(n.BaseWidget()))
 }
 
 func TestImageFSRefresh(t *testing.T) {
 	files := fstest.MapFS{}
-	n := NewColumn().BaseWidget()
+	n := newTestImageWidget()
 	n.SetImageSourceFS(files, "picture.png", FitContain)
 	_, _, ok := n.ImageSize()
 	require.False(t, ok)

@@ -8,8 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,7 +50,7 @@ func TestBookmarksWriteErrorIsReported(t *testing.T) {
 	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
 	g := &fileBrowser{bookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
 	require.Error(t, fbWriteBookmarks(g))
-	g.list = kit.NewColumn().BaseWidget()
+	g.list = NewFilelist()
 	fbSaveBookmarks(g)
 	require.Equal(t, "Could not save bookmarks", g.err)
 }
@@ -90,8 +88,8 @@ func TestFBPlacesHotGoesStale(t *testing.T) {
 	g := &fileBrowser{}
 	fbPlaceAdd(g, FBCatBookmarks, "/a", "", "BOOKMARKS", false)
 	fbPlaceAdd(g, FBCatBookmarks, "/b", "", "BOOKMARKS", false)
-	n := NewFsmenu().BaseWidget()
-	n.Widget.(*Fsmenu).view = fbPlacesView{f: g, cat: FBCatBookmarks}
+	n := NewFsmenu()
+	n.view = fbPlacesView{f: g, cat: FBCatBookmarks}
 	n.Hot, n.Desc = 1, "/b/"
 	require.Equal(t, 1, fbPlacesHot(n))
 	fbPlaceRemove(g, FBCatBookmarks, 0)

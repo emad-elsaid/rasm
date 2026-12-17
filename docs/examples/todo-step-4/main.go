@@ -6,39 +6,42 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region todo-step-4
 	draft := "Plan the week"
-	tasks := ui.Column()
-	entry := widgets.TextField("Task", "Plan the week", widgets.TextOpts{
+	tasks := kit.NewColumn()
+	entry := text.NewTextField("Task", "Plan the week", text.TextOpts{
 		OnChange: func(value string) {
 			draft = value
 		},
 	})
-	app := ui.NewAppWith("To-do", [2]int{520, 430}, ui.AppOpts{},
-		widgets.Label("My tasks"),
-		ui.Row(
+	app := app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
+		kit.NewLabel("My tasks"),
+		kit.NewRow(
 			entry,
-			widgets.Button("Add", widgets.ButtonOpts{
+			controls.NewButton("Add", controls.ButtonOpts{
 				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draft)
 					if title == "" {
 						return
 					}
-					tasks.Add(ui.Box(widgets.Label(title)))
+					tasks.Add(kit.NewBox(kit.NewLabel(title)))
 					draft = ""
 					entry.SetTextValue("")
 				},
 			}),
 		),
-		widgets.Label("Your tasks"),
-		ui.ScrollView(tasks, ui.ScrollOpts{Height: 200}),
+		kit.NewLabel("Your tasks"),
+		kit.NewScrollView(tasks, kit.ScrollOpts{Height: 200}),
 	)
 	// #endregion todo-step-4
 	example.Run(app)

@@ -8,70 +8,75 @@ package meter
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-type meterData struct {
-	low, high, optimum float64
-	has                uint // 1 low, 2 high, 4 optimum
+// Meter displays a bounded value and tracks low, high and optimum marks.
+type Meter struct {
+	kit.Base
+	kit.ValueRange
+	low, high, optimum          float64
+	hasLow, hasHigh, hasOptimum bool
 }
 
-func meterOf(n *kit.Node) *meterData {
-	return &n.Widget.(*Meter).meterData
+// SetBounds sets the low, high and optimum marks.
+func (w *Meter) SetBounds(low, high, optimum float64) {
+	w.SetLow(low)
+	w.SetHigh(high)
+	w.SetOptimum(optimum)
 }
 
-// MeterSetNum is meter_set_num.
-func MeterSetNum(n *kit.Node, key string, v float64) bool {
-	m := meterOf(n)
-
-	switch key {
-	case "low":
-		m.low, m.has = v, m.has|1
-	case "high":
-		m.high, m.has = v, m.has|2
-	case "optimum":
-		m.optimum, m.has = v, m.has|4
-	default:
-		return false
-	}
-	kit.Invalidate(n)
-
-	return true
+// SetLow sets the boundary of the low region.
+func (w *Meter) SetLow(v float64) {
+	kit.Stale(w)
+	w.low, w.hasLow = v, true
+	kit.Invalidate(w)
 }
 
-// MeterGetNum is meter_get_num: the clamped low/high/optimum.
-func MeterGetNum(n *kit.Node, key string) (float64, bool) {
-	m := meterOf(n)
-	lo := n.Vmin
-	hi := fmaxFloat(n.Vmin, n.Vmax)
-	low := lo
-	if m.has&1 != 0 {
-		low = kit.ClampD(m.low, lo, hi)
-	}
-	high := hi
-	if m.has&2 != 0 {
-		high = kit.ClampD(m.high, low, hi)
+// Low returns the clamped low mark, defaulting to the minimum.
+func (w *Meter) Low() float64 {
+	if !w.hasLow {
+		return w.Vmin
 	}
 
-	switch key {
-	case "low":
-		return low, true
-	case "high":
-		return high, true
-	case "optimum":
-		if m.has&4 != 0 {
-			return kit.ClampD(m.optimum, lo, hi), true
-		}
+	return kit.ClampD(w.low, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+}
 
-		return (lo + hi) * 0.5, true
+// SetHigh sets the boundary of the high region.
+func (w *Meter) SetHigh(v float64) {
+	kit.Stale(w)
+	w.high, w.hasHigh = v, true
+	kit.Invalidate(w)
+}
+
+// High returns the high mark clamped between Low and the effective maximum.
+func (w *Meter) High() float64 {
+	hi := fmaxFloat(w.Vmin, w.Vmax)
+	if !w.hasHigh {
+		return hi
 	}
 
-	return 0, false
+	return kit.ClampD(w.high, w.Low(), hi)
+}
+
+// SetOptimum sets the preferred value used to rank regions.
+func (w *Meter) SetOptimum(v float64) {
+	kit.Stale(w)
+	w.optimum, w.hasOptimum = v, true
+	kit.Invalidate(w)
+}
+
+// Optimum returns the clamped preferred value, defaulting to the range midpoint.
+func (w *Meter) Optimum() float64 {
+	hi := fmaxFloat(w.Vmin, w.Vmax)
+	if !w.hasOptimum {
+		return (w.Vmin + hi) * 0.5
+	}
+
+	return kit.ClampD(w.optimum, w.Vmin, hi)
 }
 
 // meterRegion is meter_region: 0 optimum, 1 suboptimum, 2 less good.
-func meterRegion(n *kit.Node) int {
-	low, _ := MeterGetNum(n, "low")
-	high, _ := MeterGetNum(n, "high")
-	opt, _ := MeterGetNum(n, "optimum")
-	v := kit.ClampD(n.Value, n.Vmin, fmaxFloat(n.Vmin, n.Vmax))
+func meterRegion(w *Meter) int {
+	low, high, opt := w.Low(), w.High(), w.Optimum()
+	v := kit.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
 	if opt < low { // the low region is optimal
 		if v <= low {
 			return 0
@@ -101,20 +106,19 @@ func meterRegion(n *kit.Node) int {
 
 // Draw fills the clamped fraction of the range, leaving nonpositive spans empty.
 func (w *Meter) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
 	// Blender look: a progress bar of the value
-	r := kit.R(n.X, n.Y, n.W, n.H)
+	r := kit.NodeRect(w)
 	st := 0
-	if !n.Enabled() {
+	if !w.Enabled() {
 		st = kit.STDisabled
 	}
 	col := kit.WidgetState(&rd.Theme.Progress, st)
-	span := n.Vmax - n.Vmin
+	span := w.Vmax - w.Vmin
 	f := float32(0)
 	if span > 0 {
-		f = float32(kit.ClampD((n.Value-n.Vmin)/span, 0, 1))
+		f = float32(kit.ClampD((w.Value-w.Vmin)/span, 0, 1))
 	}
-	rd.WidgetProgress(&col, r, n.Corners, f)
+	rd.WidgetProgress(&col, r, w.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {
@@ -130,23 +134,12 @@ func (*Meter) Measure(rd *kit.Renderer) (int, int) {
 	return 6 * rd.Unit(), rd.Unit() // the progress bar's natural size
 }
 
-// Meter displays a bounded value and tracks low, high and optimum marks.
-type Meter struct {
-	kit.Base
-	meterData
-}
-
-// SetNum stores a low, high or optimum mark and schedules a redraw.
-func (w *Meter) SetNum(key string, v float64) bool {
-	return MeterSetNum(w.BaseWidget(), key, v)
-}
-
-// GetNum returns the clamped mark, defaulting optimum to the midpoint.
-func (w *Meter) GetNum(key string) (float64, bool) {
-	return MeterGetNum(w.BaseWidget(), key)
-}
-
 // WidgetInfo exposes a read-only gauge to accessibility clients.
 func (*Meter) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "meter", A11yRole: kit.RoleMeter}
+}
+
+// Bounds returns the meter limits and the default accessibility increment.
+func (w *Meter) Bounds() (float64, float64, float64, bool, bool) {
+	return w.Vmin, w.Vmax, 0.1, w.HasMin, w.HasMax
 }

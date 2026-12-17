@@ -9,9 +9,9 @@ import (
 )
 
 // taChanged is ta_changed.
-func taChanged(rd *kit.Renderer, n *kit.Node) {
+func taChanged(rd *kit.Renderer, n *Textarea) {
 	taReindex(rd, n)
-	kit.Invalidate(n)
+	n.Invalidate()
 	t := taSync(rd, n)
 	kit.Emit(n, kit.EvChange, nil, float64(t.caret), 0)
 }
@@ -56,7 +56,7 @@ func taDeleteRaw(t *textareaData, a, b int) {
 }
 
 // TextareaInsert is BK_textarea_insert.
-func TextareaInsert(n *kit.Node, off int, text string) {
+func TextareaInsert(n *Textarea, off int, text string) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	off = kit.ClampI(off, 0, t.len)
@@ -65,12 +65,13 @@ func TextareaInsert(n *kit.Node, off int, text string) {
 		t.caret += len(text)
 	}
 	t.anchor = -1
+
 	taReindex(rd, n)
-	kit.Invalidate(n)
+	n.Invalidate()
 }
 
 // TextareaDelete is BK_textarea_delete.
-func TextareaDelete(n *kit.Node, a, b int) {
+func TextareaDelete(n *Textarea, a, b int) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
 	a = kit.ClampI(a, 0, t.len)
@@ -80,17 +81,23 @@ func TextareaDelete(n *kit.Node, a, b int) {
 		t.caret = max(a, t.caret-(b-a))
 	}
 	t.anchor = -1
+
 	taReindex(rd, n)
-	kit.Invalidate(n)
+	n.Invalidate()
 }
 
 // TextareaDeleteSurrounding is the text-input delete_surrounding_text hook:
 // up to before/after bytes around the caret, clamped to whole runes. The
 // deletes go through the key path so undo and live changes still apply.
-func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
-	t := taSync(kit.RendererOf(n), n)
-	ctx := n.Ctx()
-	if t == nil || ctx == nil {
+func TextareaDeleteSurrounding(n *Textarea, before, after int) bool {
+	return n.DeleteSurrounding(before, after)
+}
+
+// DeleteSurrounding deletes whole runes around the caret through the key path.
+func (w *Textarea) DeleteSurrounding(before, after int) bool {
+	t := taSync(kit.RendererOf(w), w)
+	ctx := w.Ctx()
+	if ctx == nil {
 		return false
 	}
 	a, b := taRuneWindow(t.text, t.caret, before, after)
@@ -126,21 +133,42 @@ func taRuneWindow(s string, caret, before, after int) (a, b int) {
 }
 
 // TextareaCaret is BK_textarea_caret.
-func TextareaCaret(n *kit.Node) int {
+func TextareaCaret(n *Textarea) int {
 	return taSync(kit.RendererOf(n), n).caret
 }
 
 // TextareaSetCaret is BK_textarea_set_caret.
-func TextareaSetCaret(n *kit.Node, off int) {
+func TextareaSetCaret(n *Textarea, off int) {
 	t := taSync(kit.RendererOf(n), n)
 	t.caret = kit.ClampI(off, 0, t.len)
 	t.anchor = -1
-	kit.Invalidate(n)
+	n.Invalidate()
+}
+
+// TextareaDeleteSelection is bk_textarea_delete_selection.
+func TextareaDeleteSelection(n *Textarea) bool {
+	return n.DeleteSelection()
+}
+
+// DeleteSelection reports whether it removed selected text.
+func (w *Textarea) DeleteSelection() bool {
+	rd := kit.RendererOf(w)
+	if taDeleteSelection(rd, w) {
+		taReindex(rd, w)
+
+		return true
+	}
+
+	return false
 }
 
 // TextareaSelection is BK_textarea_selection.
-func TextareaSelection(n *kit.Node) (start, end int, ok bool) {
-	t := taSync(kit.RendererOf(n), n)
+func TextareaSelection(n *Textarea) (start, end int, ok bool) {
+	return n.selection()
+}
+
+func (w *Textarea) selection() (start, end int, ok bool) {
+	t := taSync(kit.RendererOf(w), w)
 	if t.anchor < 0 || t.anchor == t.caret {
 		return 0, 0, false
 	}
@@ -153,51 +181,60 @@ func TextareaSelection(n *kit.Node) (start, end int, ok bool) {
 }
 
 // TextareaSetSelection is BK_textarea_set_selection.
-func TextareaSetSelection(n *kit.Node, a, b int) {
+func TextareaSetSelection(n *Textarea, a, b int) {
 	t := taSync(kit.RendererOf(n), n)
 	t.anchor = kit.ClampI(a, 0, t.len)
 	t.caret = kit.ClampI(b, 0, t.len)
-	kit.Invalidate(n)
+	n.Invalidate()
 }
 
 // TextareaSetSpans is BK_textarea_set_spans.
-func TextareaSetSpans(n *kit.Node, spans []TextSpan) {
+func TextareaSetSpans(n *Textarea, spans []TextSpan) {
 	t := taSync(kit.RendererOf(n), n)
 	t.spans = append([]TextSpan(nil), spans...)
-	kit.Invalidate(n)
+	n.Invalidate()
 }
 
 // TextareaSee is BK_textarea_see: scroll so the offset shows.
-func TextareaSee(n *kit.Node, off int) {
-	t := taSync(kit.RendererOf(n), n)
+func TextareaSee(n *Textarea, off int) {
+	n.see(off)
+}
+
+func (w *Textarea) see(off int) {
+	t := taSync(kit.RendererOf(w), w)
 	line := taLineOf(t, kit.ClampI(off, 0, t.len))
-	vis := visibleLines(n)
+	vis := visibleLines(w)
 	if line < t.scroll {
 		t.scroll = line
 	} else if line >= t.scroll+vis {
 		t.scroll = line - vis + 1
 	}
-	kit.Invalidate(n)
+	w.Invalidate()
 }
 
 // TextareaSetText is bk_textarea_set_text ("value").
-func TextareaSetText(n *kit.Node, s string) bool {
-	rd := kit.RendererOf(n)
-	t := taSync(rd, n)
+func TextareaSetText(n *Textarea, s string) bool {
+	n.replaceText(s)
+
+	return true
+}
+
+func (w *Textarea) replaceText(s string) {
+	rd := kit.RendererOf(w)
+	t := taSync(rd, w)
 	taDeleteRaw(t, 0, t.len)
 	t.spans = nil
 	taInsertRaw(t, 0, s)
 	t.caret = min(t.caret, t.len)
 	t.anchor = -1
-	taReindex(rd, n)
-	kit.Invalidate(n)
 
-	return true
+	taReindex(rd, w)
+	w.Invalidate()
 }
 
 // TextareaText is bk_textarea_text.
-func TextareaText(n *kit.Node) string {
-	return taSync(kit.RendererOf(n), n).text
+func TextareaText(n *Textarea) string {
+	return n.TextValue()
 }
 
 // taMove is move.
@@ -213,8 +250,8 @@ func taMove(t *textareaData, to int, extend bool) {
 }
 
 // taDeleteSelection is delete_selection.
-func taDeleteSelection(rd *kit.Renderer, n *kit.Node) bool {
-	a, b, ok := TextareaSelection(n)
+func taDeleteSelection(rd *kit.Renderer, n *Textarea) bool {
+	a, b, ok := n.selection()
 	if !ok {
 		return false
 	}
@@ -225,16 +262,4 @@ func taDeleteSelection(rd *kit.Renderer, n *kit.Node) bool {
 	t.anchor = -1
 
 	return true
-}
-
-// TextareaDeleteSelection is bk_textarea_delete_selection.
-func TextareaDeleteSelection(n *kit.Node) bool {
-	rd := kit.RendererOf(n)
-	if taDeleteSelection(rd, n) {
-		taReindex(rd, n)
-
-		return true
-	}
-
-	return false
 }

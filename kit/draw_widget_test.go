@@ -308,7 +308,7 @@ func TestDrawWidgetRestoresActive(t *testing.T) {
 
 func TestLabelDrawsItsIcon(t *testing.T) {
 	r := drawRig(80, 24)
-	n := NewLabel().BaseWidget()
+	n := NewLabel("")
 	n.Icon = IconsLookup("CHECKMARK")
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Widget.(Drawer).Draw(testRD)

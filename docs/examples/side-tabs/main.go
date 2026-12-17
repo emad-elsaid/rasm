@@ -4,9 +4,10 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,30 +17,30 @@ func main() {
 		return
 	}
 	// #region side-tabs
-	root := ui.SideTabs([]ui.SideTab{
+	root := panel.NewSideTabs([]panel.SideTab{
 		{
 			Icon:  "OBJECT_DATAMODE",
 			Title: "Object",
-			Page: ui.Column(
-				uiwidgets.Label("Object properties",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Object properties",
+					kit.LabelOpts{}),
 			),
 		},
 		{
 			Icon:  "MODIFIER",
 			Title: "Modifiers",
-			Page: ui.Column(
-				uiwidgets.Label("Modifier stack",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Modifier stack",
+					kit.LabelOpts{}),
 			),
 		},
 		{
 			Icon:  "MATERIAL",
 			Title: "Material",
 			Group: true,
-			Page: ui.Column(
-				uiwidgets.Label("Material settings",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Material settings",
+					kit.LabelOpts{}),
 			),
 		},
 	})
@@ -49,33 +50,33 @@ func main() {
 
 func alternate() {
 	// #region side-tabs-alternate
-	root := ui.SideTabs([]ui.SideTab{
+	root := panel.NewSideTabs([]panel.SideTab{
 		{
 			Icon:  "OBJECT_DATAMODE",
 			Title: "Object",
-			Page: ui.Column(
-				uiwidgets.Label("Object properties",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Object properties",
+					kit.LabelOpts{}),
 			),
 		},
 		{
 			Icon:  "MODIFIER",
 			Title: "Modifiers",
-			Page: ui.Column(
-				uiwidgets.Label("Modifier stack",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Modifier stack",
+					kit.LabelOpts{}),
 			),
 		},
 		{
 			Icon:  "MATERIAL",
 			Title: "Material",
 			Group: true,
-			Page: ui.Column(
-				uiwidgets.Label("Material settings",
-					uiwidgets.LabelOpts{}),
+			Page: kit.NewColumn(
+				kit.NewLabel("Material settings",
+					kit.LabelOpts{}),
 			),
 		},
-	}, ui.TabsOpts{Current: 2})
+	}, panel.TabsOpts{Current: 2})
 	// #endregion side-tabs-alternate
 	example.Show("side-tabs", 440, 260, root)
 }

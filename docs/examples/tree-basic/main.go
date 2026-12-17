@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiviews "github.com/emad-elsaid/bui-go/ui/views"
 )
 
 func main() {
@@ -15,23 +16,23 @@ func main() {
 		return
 	}
 	// #region tree-basic
-	root := uiviews.NewTreeItem(
-		"Scene", uiviews.TreeItemOpts{Icon: "SCENE_DATA"},
-		uiviews.NewTreeItem("Cube", uiviews.TreeItemOpts{
+	root := lists.NewTreeItemWith(
+		"Scene", lists.TreeItemOpts{Icon: "SCENE_DATA"},
+		lists.NewTreeItemWith("Cube", lists.TreeItemOpts{
 			Icon:    "MESH_CUBE",
 			Toggles: map[string]bool{"hide": true},
 		}),
-		uiviews.NewTreeItem(
-			"Camera", uiviews.TreeItemOpts{Icon: "CAMERA_DATA"},
+		lists.NewTreeItemWith(
+			"Camera", lists.TreeItemOpts{Icon: "CAMERA_DATA"},
 		),
-		uiviews.NewTreeItem(
+		lists.NewTreeItemWith(
 			"Collection",
-			uiviews.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-			uiviews.NewTreeItem("Light", uiviews.TreeItemOpts{Icon: "LIGHT"}),
+			lists.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
+			lists.NewTreeItemWith("Light", lists.TreeItemOpts{Icon: "LIGHT"}),
 		),
 	)
-	tree := uiviews.TreeView(
-		[]*uiviews.TreeItem{root}, uiviews.TreeViewOpts{
+	tree := lists.NewTreeView(
+		[]*lists.TreeItem{root}, lists.TreeViewOpts{
 			Rows:    6,
 			Columns: []string{"hide", "render"},
 		})
@@ -41,19 +42,19 @@ func main() {
 
 func alternate() {
 	// #region tree-basic-alternate
-	root := uiviews.NewTreeItem(
-		"Workspace", uiviews.TreeItemOpts{Icon: "WORKSPACE"},
-		uiviews.NewTreeItem("Modeling", uiviews.TreeItemOpts{
+	root := lists.NewTreeItemWith(
+		"Workspace", lists.TreeItemOpts{Icon: "WORKSPACE"},
+		lists.NewTreeItemWith("Modeling", lists.TreeItemOpts{
 			Icon:    "SCULPTMODE_HLT",
 			Toggles: map[string]bool{"select": true},
 		}),
-		uiviews.NewTreeItem("Animation", uiviews.TreeItemOpts{
+		lists.NewTreeItemWith("Animation", lists.TreeItemOpts{
 			Icon: "ACTION",
 		}),
 	)
-	tree := uiviews.TreeView(
-		[]*uiviews.TreeItem{root},
-		uiviews.TreeViewOpts{
+	tree := lists.NewTreeView(
+		[]*lists.TreeItem{root},
+		lists.TreeViewOpts{
 			Rows:    5,
 			Columns: []string{"select", "lock"},
 		},

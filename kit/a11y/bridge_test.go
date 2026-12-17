@@ -12,9 +12,7 @@ import (
 
 func TestA11yBridgePublishesOnRender(t *testing.T) {
 	root := kit.NewColumn().BaseWidget()
-	label := kit.NewLabel().BaseWidget()
-	label.SetText("live")
-	root.Add(label)
+	root.Add(kit.NewLabel("live"))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 	calls := 0
@@ -38,9 +36,7 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 
 func TestA11yBridgeSeam(t *testing.T) {
 	root := kit.NewColumn().BaseWidget()
-	label := kit.NewLabel().BaseWidget()
-	label.SetText("hello")
-	root.Add(label)
+	root.Add(kit.NewLabel("hello"))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 

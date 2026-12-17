@@ -21,7 +21,7 @@ func (*counterButton) WidgetInfo() kit.Metadata {
 
 func newCounterButton() *counterButton {
 	b := &counterButton{}
-	b.Base = *kit.InitBase(b)
+	kit.InitBase(b)
 
 	return b
 }
@@ -41,7 +41,7 @@ func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
 	require.Nil(t, first.Parent)
 	require.Same(t, first, first.Widget)
 	require.Equal(t, float32(1), first.Weight)
-	require.Equal(t, kit.NFVisible|kit.NFEnabled|kit.NFEmboss|kit.NFArrange, first.Flags)
+	require.True(t, first.Visible() && first.Enabled())
 	require.Equal(t, 1, first.Press(nil))
 	require.Equal(t, 1, first.clicks)
 
@@ -51,8 +51,8 @@ func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
 	require.False(t, root.Add(&counterButton{}))
 	require.True(t, root.Add(first))
 	require.True(t, root.Add(second))
-	require.Same(t, &first.Base, root.Child(0))
-	require.Same(t, first, root.Child(0).Widget)
+	require.Same(t, &first.Base, root.Kids[0])
+	require.Same(t, first, root.Child(0))
 	require.Equal(t, float32(2), first.Weight)
 	ctx.Configure(200, 100)
 	ctx.Layout()
@@ -66,7 +66,7 @@ func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
 	require.True(t, row.Add(first))
 	require.Same(t, row.BaseWidget(), first.Parent)
 	require.Same(t, row, first.Parent.Widget)
-	require.Same(t, &first.Base, row.Child(0))
+	require.Same(t, first, row.Child(0))
 	require.Equal(t, 2, first.clicks)
 }
 
@@ -97,7 +97,7 @@ func TestWidgetOperationsAcceptConcreteWidgets(t *testing.T) {
 	kit.Relayout(button)
 	require.True(t, ctx.LayoutDirty)
 
-	textarea := text.NewTextarea()
+	textarea := text.NewEmptyTextArea()
 	require.True(t, root.Add(textarea))
 	ctx.FocusNode(textarea)
 	require.Same(t, textarea.BaseWidget(), ctx.Focus)

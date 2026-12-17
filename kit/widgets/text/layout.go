@@ -8,23 +8,23 @@ import (
 )
 
 // Approximate Blender's fontstyle_height_max with Inter's 1.2 em line pitch.
-func taLineH(n *kit.Node) int {
+func taLineH(n *Textarea) int {
 	return max(1, kit.IRound(1.2*kit.RendererOf(n).FontSize()))
 }
 
 // taPadX is ta_pad_x. The HTML branch is deferred.
-func taPadX(n *kit.Node) int {
+func taPadX(n *Textarea) int {
 	return kit.RendererOf(n).Pad()
 }
 
 // Blender's textbox_vertical_padding centers the first line in one widget unit.
-func taPadY(n *kit.Node) int {
+func taPadY(n *Textarea) int {
 	return max(0, kit.RendererOf(n).Unit()-taLineH(n))
 }
 
 // taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
-func taIns(n *kit.Node, side int) int {
-	t := taData(n)
+func taIns(n *Textarea, side int) int {
+	t := &n.textareaData
 	var base int
 
 	switch side {
@@ -112,14 +112,12 @@ func taSplit(rd *kit.Renderer, t *textareaData, wrapPx int, store bool) int {
 }
 
 // taWraps is ta_wraps.
-func taWraps(n *kit.Node) bool {
-	t := taData(n)
-
-	return t.grow || (n.Flags&kit.NFHTML != 0 && !t.nowrap)
+func taWraps(n *Textarea) bool {
+	return n.grow || (n.HTML && !n.nowrap)
 }
 
 // taWrapPx is ta_wrap_px: the width the text may use (0: no wrapping).
-func taWrapPx(n *kit.Node, w int) int {
+func taWrapPx(n *Textarea, w int) int {
 	if taWraps(n) && w > 0 {
 		return max(1, w-taIns(n, 1)-taIns(n, 3))
 	}
@@ -128,18 +126,18 @@ func taWrapPx(n *kit.Node, w int) int {
 }
 
 // taBarW is ta_bar_w.
-func taBarW(n *kit.Node) int {
+func taBarW(n *Textarea) int {
 	return max(2, kit.IRound(hpx(kit.RendererOf(n), 5)))
 }
 
 // taBarPad is ta_bar_pad.
-func taBarPad(n *kit.Node) int {
+func taBarPad(n *Textarea) int {
 	return max(1, kit.IRound(hpx(kit.RendererOf(n), 2)))
 }
 
 // taReindex is ta_reindex.
-func taReindex(rd *kit.Renderer, n *kit.Node) {
-	t := taData(n)
+func taReindex(rd *kit.Renderer, n *Textarea) {
+	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
@@ -152,8 +150,8 @@ func taReindex(rd *kit.Renderer, n *kit.Node) {
 }
 
 // taSync is ta_sync: the data with the lines wrapped for the current width.
-func taSync(rd *kit.Renderer, n *kit.Node) *textareaData {
-	t := taData(n)
+func taSync(rd *kit.Renderer, n *Textarea) *textareaData {
+	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
 	if wrap != t.wrappedPx || (wrap > 0 && (t.wrappedH != n.H || t.wrappedMode != kit.TextMode())) {
 		taReindex(rd, n)
@@ -196,16 +194,16 @@ func taLineOf(t *textareaData, off int) int {
 }
 
 // visibleLines is visible_lines.
-func visibleLines(n *kit.Node) int {
+func visibleLines(n *Textarea) int {
 	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineH(n))
 }
 
-// taView is ta_view.
-func textareaView(n *kit.Node, axis int) (first, visible, total int) {
+// View returns the first line, visible line count and total lines on axis zero.
+func (w *Textarea) View(axis int) (first, visible, total int) {
 	if axis == 0 {
-		t := taSync(kit.RendererOf(n), n)
+		t := taSync(kit.RendererOf(w), w)
 
-		return t.scroll, visibleLines(n), t.nlines
+		return t.scroll, visibleLines(w), t.nlines
 	}
 
 	return 0, 1, 1
@@ -213,9 +211,8 @@ func textareaView(n *kit.Node, axis int) (first, visible, total int) {
 
 // SetView sets the first visible line on axis zero without clamping.
 func (w *Textarea) SetView(axis, first int) {
-	n := w.BaseWidget()
 	if axis == 0 {
-		taSync(kit.RendererOf(n), n).scroll = first
+		taSync(kit.RendererOf(w), w).scroll = first
 	}
 }
 
@@ -240,7 +237,7 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 }
 
 // taOffsetAt is offset_at.
-func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
+func taOffsetAt(rd *kit.Renderer, n *Textarea, x, y int) int {
 	t := taSync(rd, n)
 	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
@@ -248,7 +245,7 @@ func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 }
 
 // TextareaIndexAt is BK_textarea_index_at: window coordinates to a byte offset.
-func TextareaIndexAt(n *kit.Node, x, y int) int {
+func TextareaIndexAt(n *Textarea, x, y int) int {
 	return taOffsetAt(kit.RendererOf(n), n, x, y)
 }
 
@@ -261,7 +258,5 @@ func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 
 // Measure returns a width of twelve UI units and the padded row height in pixels.
 func (w *Textarea) Measure(rd *kit.Renderer) (int, int) {
-	n := w.BaseWidget()
-
-	return 12 * rd.Unit(), n.Rows*taLineH(n) + taPadY(n)
+	return 12 * rd.Unit(), w.Rows*taLineH(w) + taPadY(w)
 }

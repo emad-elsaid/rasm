@@ -15,7 +15,7 @@ const (
 	GestureRotate  = 2
 )
 
-func (ctx *Context) gestureTarget(x, y int) *Node {
+func (ctx *Context) gestureTarget(x, y int) *Base {
 	t := ctx.pointerTarget(x, y)
 	if t != nil {
 		return t
@@ -28,7 +28,7 @@ func (ctx *Context) gestureTarget(x, y int) *Node {
 }
 
 // inGesture is in_gesture.
-func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods int) int {
+func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods int) int {
 	if ctx.Modal != nil || amount == 0 {
 		return 0
 	}
@@ -39,7 +39,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 		if !n.Enabled() {
 			continue
 		}
-		if n == target && n.Flags&NFEvents != 0 {
+		if n == target && n.EventsEnabled() {
 			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
 			Emit(n, EvGesture, ref, float64(amount), 0)
 			r = 1

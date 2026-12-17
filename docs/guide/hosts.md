@@ -425,7 +425,7 @@ type WindowCallbacks struct {
 Pass a constructor to the app:
 
 ```go
-opts := ui.AppOpts{NewWindow: myWindow}
+opts := app.AppOpts{NewWindow: myWindow}
 ```
 
 A custom window implements `kit.HostWindow`; the kernel imports nothing

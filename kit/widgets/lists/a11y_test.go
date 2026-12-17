@@ -14,10 +14,10 @@ func init() {
 	a11y.Install()
 }
 
-func a11yRig() (*kit.Context, *kit.Node) {
+func a11yRig() (*kit.Context, *kit.Column) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
@@ -63,22 +63,22 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
 
 func TestA11yScrolledListBounds(t *testing.T) {
 	ctx, root := a11yRig()
-	list := NewList().BaseWidget()
+	list := NewList()
 	list.X, list.Y, list.W = 0, 0, 100
-	list.H = 2*rvPad() + 2*rvRowH(list)
+	list.H = 2*rvPad() + 2*list.rowHeight()
 	list.Scroll = 1
-	list.Items.V = []string{"R0", "R1", "R2", "R3"}
+	list.Items = []string{"R0", "R1", "R2", "R3"}
 	list.Value = 1
 	root.Add(list)
 
 	nodes, _ := a11y.Tree(ctx, "")
 	row1 := a11yByName(t, nodes, "R1")
 	row2 := a11yByName(t, nodes, "R2")
-	require.Equal(t, float32(rvRowY(list, 1)), row1.Y)
-	require.Equal(t, float32(rvRowY(list, 2)), row2.Y)
+	require.Equal(t, float32(list.rowY(1)), row1.Y)
+	require.Equal(t, float32(list.rowY(2)), row2.Y)
 	require.GreaterOrEqual(t, row1.Y, float32(list.Y))
 	require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
-	require.Equal(t, float32(list.W-rvBarW(list)), row1.W)
+	require.Equal(t, float32(list.W-list.barWidth()), row1.W)
 	require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
 	require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
 }
@@ -86,10 +86,10 @@ func TestA11yScrolledListBounds(t *testing.T) {
 func TestA11yListAndTreeItems(t *testing.T) {
 	ctx, root := a11yRig()
 
-	list := NewList().BaseWidget()
+	list := NewList()
 	list.X, list.Y, list.W = 20, 30, 120
-	list.H = 2*rvPad() + 2*rvRowH(list) // exactly two rows in view
-	list.Items.V = []string{"Alpha", "Beta", "Gamma"}
+	list.H = 2*rvPad() + 2*list.rowHeight() // exactly two rows in view
+	list.Items = []string{"Alpha", "Beta", "Gamma"}
 	list.Value = 1
 	root.Add(list)
 
@@ -110,9 +110,9 @@ func TestA11yListAndTreeItems(t *testing.T) {
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(kit.RoleListBoxOption), item.Role)
 		require.Equal(t, float32(list.X), item.X)
-		require.Equal(t, float32(rvRowY(list, i)), item.Y)
-		require.Equal(t, float32(list.W-rvBarW(list)), item.W)
-		require.Equal(t, float32(rvRowH(list)), item.H)
+		require.Equal(t, float32(list.rowY(i)), item.Y)
+		require.Equal(t, float32(list.W-list.barWidth()), item.W)
+		require.Equal(t, float32(list.rowHeight()), item.H)
 		require.NotZero(t, item.Flags&kit.A11ySelectable)
 		if i == 1 {
 			require.NotZero(t, item.Flags&kit.A11ySelected)
@@ -127,11 +127,11 @@ func TestA11yListAndTreeItems(t *testing.T) {
 	checkTreeItems(t, ctx, root)
 }
 
-func checkTreeItems(t *testing.T, ctx *kit.Context, root *kit.Node) {
+func checkTreeItems(t *testing.T, ctx *kit.Context, root *kit.Column) {
 	t.Helper()
-	tree := NewTree().BaseWidget()
+	tree := NewTree()
 	tree.X, tree.Y, tree.W = 20, 140, 150
-	tree.H = 4*rvPad() + 4*rvRowH(tree)
+	tree.H = 4*rvPad() + 4*tree.rowHeight()
 	r := NewTreeItem("Scene", 0)
 	cam := NewTreeItem("Camera", 0)
 	mesh := NewTreeItem("Mesh", 0)

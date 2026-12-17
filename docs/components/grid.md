@@ -1,14 +1,14 @@
-# ui.Grid
+# kit.NewGrid
 
 Flows children through equal-width columns. `Grid` defaults to two
-columns; `GridWith` accepts explicit grid and stack options.
+columns; `NewGridWith` accepts explicit grid and stack options.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Grid(children...)` | `...*kit.Node` | Grid with two columns by default. |
-| `GridWith` | `GridOpts, ...*kit.Node` | Configurable grid. |
+| `NewGrid(children...)` | `...kit.Widget` | Grid with two columns by default. |
+| `NewGridWith` | `GridOpts, ...kit.Widget` | Configurable grid. |
 | `GridOpts.Columns` | `*int` | Column count; nil defaults to two. |
 | `GridOpts.StackOpts` | `StackOpts` | Shared sizing and stack layout options. |
 | `StackOpts.Opts` | `Opts` | Shared component and motion options. |

@@ -6,15 +6,16 @@ package main
 import (
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/media"
+
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	uimedia "github.com/emad-elsaid/bui-go/ui/media"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
-	"github.com/emad-elsaid/bui-go/ui/widgets/badge"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
 )
 
-func (d *demo) mediaPage() *kit.Node {
+func (d *demo) mediaPage() kit.Widget {
 	if !d.assets.ready() {
 		reason := "unknown error"
 		if d.assetErr != nil {
@@ -25,22 +26,22 @@ func (d *demo) mediaPage() *kit.Node {
 	}
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 
-	cells := make([]*kit.Node, 0, len(fits))
+	cells := make([]kit.Widget, 0, len(fits))
 	for _, fit := range fits {
-		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{FS: d.assets.fs, Fit: fit})
+		img := media.NewImageWith(d.assets.gradient, media.ImageOpts{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
-		cells = append(cells, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
-			uiwidgets.Label(fit, uiwidgets.LabelOpts{Fixed: true, Color: dim()}),
+		cells = append(cells, kit.NewColumnWith(kit.StackOpts{Spacing: new(4)},
+			kit.NewLabel(fit, kit.LabelOpts{Fixed: true, Color: dim()}),
 			img,
 		))
 	}
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		ui.GridWith(ui.GridOpts{Spacing: new(8), Columns: new(2)}, cells...),
+		kit.NewGridWith(kit.GridOpts{Spacing: new(8), Columns: new(2)}, cells...),
 	)
 
-	still := uimedia.Image(d.assets.checker, uimedia.ImageOpts{FS: d.assets.fs, Fit: "contain"})
+	still := media.NewImageWith(d.assets.checker, media.ImageOpts{FS: d.assets.fs, Fit: "contain"})
 	still.SetHeight(5)
-	anim := uimedia.Image(d.assets.anim, uimedia.ImageOpts{FS: d.assets.fs, Fit: "contain"})
+	anim := media.NewImageWith(d.assets.anim, media.ImageOpts{FS: d.assets.fs, Fit: "contain"})
 	anim.SetHeight(7)
 	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
@@ -51,8 +52,8 @@ func (d *demo) mediaPage() *kit.Node {
 	return page("Image fitting, animated sources and video playback.", fitPanel, images, videoPanel)
 }
 
-func (d *demo) videoSection() *kit.Node {
-	video := uimedia.Video(d.assets.video, uimedia.VideoOpts{
+func (d *demo) videoSection() kit.Widget {
+	video := media.NewVideoWith(d.assets.video, media.VideoOpts{
 		FS:       d.assets.fs,
 		Autoplay: new(false),
 		Loop:     true,
@@ -65,16 +66,16 @@ func (d *demo) videoSection() *kit.Node {
 	videoPanel := section("Video", "Play the looping H.264 clip, press Space to pause, or drag the timeline to seek.",
 		video,
 		row(
-			uiwidgets.Button("Play", uiwidgets.ButtonOpts{Icon: "PLAY", OnClick: func() {
-				uimedia.VideoPlay(video)
-				d.flash("video state → %d", uimedia.VideoState(video))
+			controls.NewButton("Play", controls.ButtonOpts{Icon: "PLAY", OnClick: func() {
+				video.Video().Play()
+				d.flash("video state → %d", video.Video().State())
 			}}),
-			uiwidgets.Button("Pause", uiwidgets.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
-				uimedia.VideoPause(video)
-				d.flash("video state → %d", uimedia.VideoState(video))
+			controls.NewButton("Pause", controls.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
+				video.Video().Pause()
+				d.flash("video state → %d", video.Video().State())
 			}}),
-			uiwidgets.Button("Seek 2 s", uiwidgets.ButtonOpts{Flat: true, OnClick: func() {
-				uimedia.VideoSeek(video, 2)
+			controls.NewButton("Seek 2 s", controls.ButtonOpts{Flat: true, OnClick: func() {
+				video.Video().Seek(2)
 				d.flash("video seek 2 s")
 			}}),
 		),
@@ -118,15 +119,15 @@ func (*bounceState) NaturalSize() (int, int) {
 	return 600, 150
 }
 
-func (state *bounceState) Frame(_ any, n *kit.Node) {
+func (state *bounceState) Frame(n *kit.Custom) {
 	if n.W > 0 && n.H > 0 {
 		state.step(float32(n.W), float32(n.H))
 	}
 	n.Invalidate() // immediate-mode frame: damage the whole node
-	kit.CustomRequestFrame(n, 16)
+	n.RequestFrame(16)
 }
 
-func (state *bounceState) Draw(_ any, _ *kit.Node, r *gpu.Raster, rect [4]int) {
+func (state *bounceState) Draw(_ *kit.Custom, r *gpu.Raster, rect [4]int) {
 	x, y := float32(rect[0]), float32(rect[1])
 	w, h := float32(rect[2]), float32(rect[3])
 	r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
@@ -137,7 +138,7 @@ func (state *bounceState) Draw(_ any, _ *kit.Node, r *gpu.Raster, rect [4]int) {
 	}
 }
 
-func (state *bounceState) Event(_ any, n *kit.Node, e *kit.CustomEvent) int {
+func (state *bounceState) Event(n *kit.Custom, e *kit.CustomEvent) int {
 	switch e.Type {
 	case kit.CustomPress:
 		state.balls = append(state.balls, ball{
@@ -191,18 +192,15 @@ func (s *bounceState) step(w, h float32) {
 	}
 }
 
-func (d *demo) customPage() *kit.Node {
+func (d *demo) customPage() kit.Widget {
 	state := newBounceState()
 	state.demo = d
-	bounce := kit.NewCustom().BaseWidget()
-	ok := kit.CustomSet(bounce, state, state)
-	if !ok {
-		bounce = uiwidgets.Label("custom nodes are unavailable in this build", uiwidgets.LabelOpts{})
-	}
+	bounce := kit.NewCustom()
+	bounce.SetContent(state)
 	bounce.SetHeight(8)
 	custom := section(
 		"Custom node",
-		"A raw kit.CustomSet node: Frame asks for the next 16 ms, Draw paints into the raster, Event handles input.",
+		"A custom widget: Frame asks for the next 16 ms, Draw paints into the raster, Event handles input.",
 		bounce,
 	)
 
@@ -213,24 +211,24 @@ func (d *demo) customPage() *kit.Node {
 		"FILE_FOLDER", "PREFERENCES", "PLAY", "PAUSE", "CHECKMARK", "X",
 	}
 
-	chips := make([]*kit.Node, 0, len(icons))
+	chips := make([]kit.Widget, 0, len(icons))
 	for _, name := range icons {
-		chips = append(chips, uiwidgets.Label(name, uiwidgets.LabelOpts{
+		chips = append(chips, kit.NewLabel(name, kit.LabelOpts{
 			Fixed: true,
 			Icon:  name,
 			Color: dim(),
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
-		ui.GridWith(ui.GridOpts{Spacing: new(6), Columns: new(4)}, chips...),
+		kit.NewGridWith(kit.GridOpts{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
-	green := ui.Color3(0.18, 0.55, 0.32)
-	amber := ui.Color3(0.85, 0.55, 0.15)
-	plugin := section("Widget plugin", "ui/widgets/badge is a separate package; kit and ui do not import it.",
+	green := kit.Color3(0.18, 0.55, 0.32)
+	amber := kit.Color3(0.85, 0.55, 0.15)
+	plugin := section("Widget plugin", "kit/widgets/badge is a separate package; kit does not import it.",
 		row(
-			badge.Badge("ready", badge.Opts{Color: &green}),
-			badge.Badge("build 42", badge.Opts{Color: &amber}),
+			badge.NewBadge("ready", badge.Opts{Color: &green}),
+			badge.NewBadge("build 42", badge.Opts{Color: &amber}),
 		),
 	)
 
@@ -243,24 +241,24 @@ func (d *demo) customPage() *kit.Node {
 	)
 }
 
-func canvasSection() *kit.Node {
-	canvas := uiwidgets.Canvas(ui.Opts{})
+func canvasSection() kit.Widget {
+	canvas := kit.NewCanvas(kit.Opts{})
 	canvas.SetHeight(10)
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+	canvas.AddItem(&kit.CanvasItem{
 		ID: 1, Type: kit.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
 		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+	canvas.AddItem(&kit.CanvasItem{
 		ID: 2, Type: kit.ItemText, Coords: []float32{34, 30},
 		Text: "display-list canvas", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
 	})
-	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+	canvas.AddItem(&kit.CanvasItem{
 		ID: 3, Type: kit.ItemOval, Coords: []float32{34, 52, 100, 80},
 		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	kit.CanvasAddItem(canvas, &kit.CanvasItem{
+	canvas.AddItem(&kit.CanvasItem{
 		ID: 4, Type: kit.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
 		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})

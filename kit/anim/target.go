@@ -13,3 +13,11 @@ type TargetLifecycle interface {
 	RetainAnimation()
 	ReleaseAnimation()
 }
+
+func targetOwner(obj Target) Target {
+	if proxy, ok := obj.(interface{ AnimationTarget() Target }); ok {
+		return proxy.AnimationTarget()
+	}
+
+	return obj
+}

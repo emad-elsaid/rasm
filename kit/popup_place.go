@@ -27,14 +27,16 @@ type Placed interface{ Placement() *PopupPlacement }
 type FullWindowPopup interface{ FullWindow() }
 
 // IsFullWindowPopup reports whether n is a popup that fills the window.
-func IsFullWindowPopup(n *Node) bool {
+func IsFullWindowPopup(widget Widget) bool {
+	n := BaseOf(widget)
 	_, ok := n.Widget.(FullWindowPopup)
 
 	return ok
 }
 
 // PopupPlaceOf returns the widget's placement settings or nil if it does not implement Placed.
-func PopupPlaceOf(n *Node) *PopupPlacement {
+func PopupPlaceOf(widget Widget) *PopupPlacement {
+	n := BaseOf(widget)
 	if p, ok := n.Widget.(Placed); ok {
 		return p.Placement()
 	}
@@ -43,7 +45,8 @@ func PopupPlaceOf(n *Node) *PopupPlacement {
 }
 
 // PopupPlace is bk_popup_place: measure the popup and put it on screen.
-func PopupPlace(p *Node, winW, winH int) {
+func PopupPlace(widget Widget, winW, winH int) {
+	p := BaseOf(widget)
 	rd := CtxRenderer(p.Ctx())
 	if IsFullWindowPopup(p) {
 		Arrange(p, 0, 0, winW, winH, rd)

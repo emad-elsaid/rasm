@@ -168,13 +168,13 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	return nil
 }
 
-func imeTestWindow(t *testing.T, content string) (*Window, *kit.Node) {
+func imeTestWindow(t *testing.T, content string) (*Window, *text.Text) {
 	t.Helper()
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := text.NewText().BaseWidget()
+	n := text.NewText()
 	n.Text = content
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
@@ -199,7 +199,7 @@ func TestTextInputDriverEnableDisable(t *testing.T) {
 	d.sync(win)
 	require.Len(t, req.kind, 4, "an unchanged field sends nothing")
 
-	other := text.NewText().BaseWidget()
+	other := text.NewText()
 	other.Text = "x"
 	win.ctx.Root.Add(other)
 	win.ctx.Configure(200, 100)

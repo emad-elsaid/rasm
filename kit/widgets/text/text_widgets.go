@@ -15,84 +15,92 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// textInset is text_inset: the icon's room before the text.
-func textInset(n *kit.Node) int {
-	if n.Icon != 0 {
-		rd := kit.RendererOf(n)
-
-		return rd.IconSize() + int(0.3*float32(rd.Unit()))
-	}
-
-	return 0
+// Text edits a single line with optional masking and live updates.
+type Text struct {
+	kit.LeadingIcon
+	kit.FieldStyle
+	field
+	kit.Editing
 }
 
-// textToText is text_to_text.
-func textToText(n *kit.Node) (string, bool) {
-	return n.Text, true
+// Search is a single-line field with the search input accessibility role.
+type Search struct{ Text }
+
+// Hotkey captures a key combination as a display label.
+type Hotkey struct {
+	field
+	capturing bool
 }
 
-// textFromText is text_from_text.
-func textFromText(n *kit.Node, s string) bool {
-	if n.Text != s {
-		kit.RecordUndo(n, 1) // bk_undo_record(n, 1)
-		n.Text = s
-		kit.Changed(n)
+type field struct {
+	kit.Base
+	kit.LabelText
+	kit.TextInput
+}
+
+// ToText returns the stored value without masking.
+func (w *field) ToText() (string, bool) {
+	return w.Text, true
+}
+
+// FromText records undo and notifies listeners when the value changes.
+func (w *field) FromText(s string) bool {
+	if w.Text != s {
+		kit.RecordUndo(w, kit.UndoText)
+		w.Text = s
+		kit.Changed(w)
 	}
 
 	return true
 }
 
-// textReset is text_reset.
-func textReset(n *kit.Node) {
-	textFromText(n, "")
+// Reset clears the stored value through the normal edit path.
+func (w *field) Reset() {
+	w.FromText("")
 }
 
-// Activate is text_activate.
+// Activate opens the editor with the whole value selected.
 func (w *Text) Activate() {
-	n := w.BaseWidget()
-	kit.BeginEdit(n, n.Text, true)
+	kit.BeginEdit(w, w.Text, true)
 }
 
-// textFinish is text_finish.
-func textFinish(n *kit.Node, confirm bool) {
-	if confirm && n.Edit != nil {
-		textFromText(n, n.Edit.Text)
+// FinishEdit applies the edit buffer only on confirmation.
+func (w *Text) FinishEdit(confirm bool) {
+	if confirm && w.Edit != nil {
+		w.FromText(w.Edit.Text)
 	}
 }
 
-// textX is text_x. The HTML branch (e->lx - hp(4.0f)) is deferred with
-// the HTML look.
-func textX(n *kit.Node, e *kit.InputEvent) float32 {
-	return float32(e.Lx - kit.RendererOf(n).Pad() - textInset(n))
-}
-
-// textPress is text_press.
-func textPress(n *kit.Node, e *kit.InputEvent) int {
-	if n.Edit == nil {
-		kit.BeginEdit(n, n.Text, false)
+// Press starts editing if needed and places or extends the selection.
+func (w *Text) Press(e *kit.InputEvent) int {
+	if w.Edit == nil {
+		kit.BeginEdit(w, w.Text, false)
 	}
-	kit.RendererOf(n).TeClick(n.Edit, textX(n, e), kit.EvShift(e))
-	kit.Invalidate(n)
+	rd := kit.RendererOf(w)
+	rd.TeClick(w.Edit, w.textX(rd, e), kit.EvShift(e))
+	w.Invalidate()
 
 	return 1
 }
 
-// textDbl is text_dbl.
-func textDbl(n *kit.Node, e *kit.InputEvent) int {
-	if n.Edit == nil {
-		return textPress(n, e)
+// Dbl selects a word while editing or starts an edit otherwise.
+func (w *Text) Dbl(e *kit.InputEvent) int {
+	if w.Edit == nil {
+		return w.Press(e)
 	}
-	kit.TeSelectWord(n.Edit, kit.RendererOf(n).TeIndexAt(n.Edit, textX(n, e)))
-	kit.Invalidate(n)
+	rd := kit.RendererOf(w)
+	kit.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, w.textX(rd, e)))
+	w.Invalidate()
 
 	return 1
 }
 
-// textDrag is text_drag.
-func textDrag(n *kit.Node, e *kit.InputEvent) int {
-	if n.Edit != nil {
-		kit.RendererOf(n).TeDrag(n.Edit, textX(n, e))
-		kit.Invalidate(n)
+// Drag extends the selection during an active edit.
+func (w *Text) Drag(e *kit.InputEvent) int {
+	if w.Edit != nil {
+		rd := kit.RendererOf(w)
+		rd.TeDrag(w.Edit, w.textX(rd, e))
+		w.Invalidate()
 	}
 
 	return 1
@@ -100,51 +108,50 @@ func textDrag(n *kit.Node, e *kit.InputEvent) int {
 
 // Key is text_key.
 func (w *Text) Key(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	if n.Edit == nil {
-		if kit.ValueKey(n, e) {
+	if w.Edit == nil {
+		if kit.ValueKey(w, e) {
 			return 1
 		}
 
 		return 0
 	}
-	te := n.Edit
+	te := w.Edit
 	before := te.Text
-	ctx := n.Ctx()
+	ctx := w.Ctx()
 	res := kit.TeKey(te, ctx, e.Text, e.Keysym, e.Mods)
-	if n.Flags&kit.NFLive != 0 && res == kit.TEChanged && before != te.Text {
-		textFromText(n, te.Text)
+	if w.Live && res == kit.TEChanged && before != te.Text {
+		w.FromText(te.Text)
 	}
 	if res == kit.TENext || res == kit.TEPrev {
 		if ctx != nil {
 			ctx.Focus = nil
-			textFinish(n, true)
-			n.Edit = nil
+			w.FinishEdit(true)
+			w.Edit = nil
 			dir := -1
 			if res == kit.TENext {
 				dir = 1
 			}
-			kit.EditNext(n, dir)
+			kit.EditNext(w, dir)
 		}
-		kit.Invalidate(n)
+		w.Invalidate()
 
 		return 1
 	}
-	if res == kit.TEConfirm && n.Flags&kit.NFEvents != 0 {
-		kit.Emit(n, kit.EvSubmit, nil, 0, 0)
+	if res == kit.TEConfirm && w.EventsEnabled() {
+		kit.Emit(w, kit.EvSubmit, nil, 0, 0)
 	}
 	if res == kit.TEConfirm || res == kit.TECancel {
 		// end the edit and release focus
 		if ctx != nil {
 			ctx.Focus = nil
 			if res == kit.TEConfirm {
-				textFinish(n, true)
+				w.FinishEdit(true)
 			}
 			// cancel: live fields already applied the text
-			n.Edit = nil
+			w.Edit = nil
 		}
 	}
-	kit.Invalidate(n)
+	w.Invalidate()
 
 	return 1
 }
@@ -170,42 +177,64 @@ func nodeMaskString(m rune) string {
 
 // Draw is text_draw.
 func (w *Text) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	inset := textInset(n)
-	editing := n.Edit != nil
-	st := kit.StateOf(n)
+	r := kit.NodeRect(w)
+	inset := w.inset(rd)
+	editing := w.Edit != nil
+	st := kit.StateOf(w)
 	if editing {
 		st = kit.STSelect | kit.STTextInput
 	}
 	colors := kit.WidgetState(&rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&colors, r, st, n.Corners)
-	if n.Icon != 0 {
+	rd.WidgetTextbut(&colors, r, st, w.Corners)
+	if w.Icon != 0 {
 		ic := colors.Text
 		ic[3] = uint8(float32(ic[3]) * 0.7)
-		rd.Icon(n.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
+		rd.Icon(w.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1.0, 0)
 	}
 	tr := r
 	tr.Xmin += inset
 	if editing {
-		rd.TeDraw(n.Edit, &tr, colors.Text)
+		rd.TeDraw(w.Edit, &tr, colors.Text)
 
 		return
 	}
-	shown := n.Text
+	shown := w.Text
 	tc := colors.Text
 	if shown == "" {
-		shown = n.Placeholder
+		shown = w.Placeholder
 		tc[3] = uint8(float32(tc[3]) * 0.45)
 	}
-	if n.Mask != 0 && n.Text != "" {
-		shown = kit.MaskText(n.Text, len(n.Text), nodeMaskString(n.Mask))
+	if w.Mask != 0 && w.Text != "" {
+		shown = kit.MaskText(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
-	if n.Label != "" {
-		shown = n.Label + ": " + shown
+	if w.Label != "" {
+		shown = w.Label + ": " + shown
 	}
 	rd.TextIn(tr, shown, tc, kit.AlignLeft, false)
+}
+
+// WidgetInfo identifies a single-line input with drag selection.
+func (*Text) WidgetInfo() kit.Metadata {
+	return kit.Metadata{
+		Name:     "text",
+		A11yRole: kit.RoleTextInput,
+		Flags:    kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
+		Caps:     kit.CapTextInput,
+		Cursor:   kit.CursorText,
+	}
+}
+
+func (w *Text) inset(rd *kit.Renderer) int {
+	if w.Icon == 0 {
+		return 0
+	}
+
+	return rd.IconSize() + int(0.3*float32(rd.Unit()))
+}
+
+func (w *Text) textX(rd *kit.Renderer, e *kit.InputEvent) float32 {
+	return float32(e.Lx - rd.Pad() - w.inset(rd))
 }
 
 // The Blender key names of key_label's table.
@@ -278,60 +307,58 @@ func isModifier(ks string) bool {
 	return false
 }
 
-// hotkeyActivate is hotkey_activate.
-func hotkeyActivate(n *kit.Node) {
-	ctx := n.Ctx()
-	n.DragMode = 99 // capturing
+// Activate takes focus and starts listening for a shortcut.
+func (w *Hotkey) Activate() {
+	ctx := w.Ctx()
+	w.capturing = true
 	if ctx != nil {
-		if ctx.Focus != nil && ctx.Focus != n {
+		if ctx.Focus != nil && ctx.Focus != &w.Base {
 			if editor, ok := ctx.Focus.Widget.(kit.Editor); ok {
 				editor.FinishEdit(true)
 			}
 		}
-		ctx.Focus = n
+		ctx.Focus = &w.Base
 	}
-	kit.Invalidate(n)
+	w.Invalidate()
 }
 
 // Press is hotkey_press.
 func (w *Hotkey) Press(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	if n.DragMode != 99 {
-		hotkeyActivate(n)
+	if !w.capturing {
+		w.Activate()
 	}
 
 	return 1
 }
 
-// hotkeyFinish is hotkey_finish.
-func hotkeyFinish(n *kit.Node) {
-	n.DragMode = 0
-	kit.Invalidate(n)
+// FinishEdit stops capture without changing the stored shortcut.
+func (w *Hotkey) FinishEdit(bool) {
+	w.capturing = false
+	w.Invalidate()
 }
 
 // Key is hotkey_key.
 func (w *Hotkey) Key(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	if n.DragMode != 99 {
-		if kit.ValueKey(n, e) {
+	if !w.capturing {
+		if kit.ValueKey(w, e) {
 			return 1
 		}
 
 		return 0
 	}
-	ctx := n.Ctx()
+	ctx := w.Ctx()
 	if kit.KeysymIs(e.Keysym, "Escape") {
 		if ctx != nil {
 			ctx.Focus = nil
 		}
-		hotkeyFinish(n)
+		w.FinishEdit(false)
 	} else if !isModifier(e.Keysym) {
 		buf := keyLabel(e) // char buf[96]
 		if ctx != nil {
 			ctx.Focus = nil
 		}
-		hotkeyFinish(n)
-		textFromText(n, buf)
+		w.FinishEdit(false)
+		w.FromText(buf)
 	}
 
 	return 1
@@ -344,128 +371,24 @@ func (w *Hotkey) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw is hotkey_draw.
 func (w *Hotkey) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	capturing := n.DragMode == 99
-	st := kit.StateOf(n)
+	r := kit.NodeRect(w)
+	capturing := w.capturing
+	st := kit.StateOf(w)
 	if capturing {
 		st |= kit.STSelect
 	}
 	colors := kit.WidgetState(&rd.Theme.Regular, st)
-	rd.WidgetBut(&colors, r, st, n.Corners)
+	rd.WidgetBut(&colors, r, st, w.Corners)
 	v := "None"
 	if capturing {
 		v = "Press a key"
-	} else if n.Text != "" {
-		v = n.Text
+	} else if w.Text != "" {
+		v = w.Text
 	}
-	if n.Label != "" {
-		v = n.Label + ": " + v
+	if w.Label != "" {
+		v = w.Label + ": " + v
 	}
 	rd.TextIn(r, v, colors.Text, kit.AlignCenter, false)
-}
-
-// -- Tab / Shift+Tab field walk (kit_core.c) ----------------------------
-
-// -- widget types -------------------------------------------------------
-
-// Text edits a single line with optional masking and live updates.
-type Text struct{ kit.Base }
-
-// Press starts editing if needed and places or extends the selection.
-func (w *Text) Press(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-
-	return textPress(n, e)
-}
-
-// Dbl selects a word while editing or starts an edit otherwise.
-func (w *Text) Dbl(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-
-	return textDbl(n, e)
-}
-
-// Drag extends the selection during an active edit.
-func (w *Text) Drag(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-
-	return textDrag(n, e)
-}
-
-// FinishEdit applies the edit buffer only on confirmation.
-func (w *Text) FinishEdit(b bool) {
-	n := w.BaseWidget()
-	textFinish(n, b)
-}
-
-// ToText returns the stored value without masking.
-func (w *Text) ToText() (string, bool) {
-	n := w.BaseWidget()
-
-	return textToText(n)
-}
-
-// FromText records undo and notifies listeners when the value changes.
-func (w *Text) FromText(s string) bool {
-	n := w.BaseWidget()
-
-	return textFromText(n, s)
-}
-
-// Reset clears the stored value through the normal edit path.
-func (w *Text) Reset() {
-	n := w.BaseWidget()
-	textReset(n)
-}
-
-// Search is a single-line field with the search input accessibility role.
-type Search struct{ Text }
-
-// Hotkey captures a key combination as a display label.
-type Hotkey struct{ kit.Base }
-
-// FinishEdit stops capture without changing the stored shortcut.
-func (w *Hotkey) FinishEdit(b bool) {
-	n := w.BaseWidget()
-	hotkeyFinish(n)
-}
-
-// ToText returns the stored shortcut label.
-func (w *Hotkey) ToText() (string, bool) {
-	n := w.BaseWidget()
-
-	return textToText(n)
-}
-
-// FromText stores a shortcut label without parsing it.
-func (w *Hotkey) FromText(s string) bool {
-	n := w.BaseWidget()
-
-	return textFromText(n, s)
-}
-
-// Reset clears the stored shortcut label.
-func (w *Hotkey) Reset() {
-	n := w.BaseWidget()
-	textReset(n)
-}
-
-// Activate takes focus and starts listening for a shortcut.
-func (w *Hotkey) Activate() {
-	n := w.BaseWidget()
-	hotkeyActivate(n)
-}
-
-// WidgetInfo identifies a single-line input with drag selection.
-func (*Text) WidgetInfo() kit.Metadata {
-	return kit.Metadata{
-		Name:     "text",
-		A11yRole: kit.RoleTextInput,
-		Flags:    kit.ClsInteractive | kit.ClsValue | kit.ClsDrags,
-		Caps:     kit.CapTextInput,
-		Cursor:   kit.CursorText,
-	}
 }
 
 // WidgetInfo identifies a searchable text input with drag selection.

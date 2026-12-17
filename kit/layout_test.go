@@ -11,35 +11,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func labelNode(text string) *Node {
-	n := NewLabel().BaseWidget()
-	n.Text = text
-
-	return n
+func labelNode(text string) *Label {
+	return NewLabel(text)
 }
 
 func TestIsHorizontalStack(t *testing.T) {
 	cases := []struct {
-		name string
-		mk   func() *Node
-		want bool
+		name   string
+		widget Widget
+		want   bool
 	}{
-		{"row", func() *Node { return NewRow().BaseWidget() }, true},
-		{"split", func() *Node { return NewSplit().BaseWidget() }, true},
-		{"column", func() *Node { return NewColumn().BaseWidget() }, false},
-		{"grid", func() *Node { return NewGrid().BaseWidget() }, false},
-		{"frame", func() *Node { return NewFrame().BaseWidget() }, false},
+		{"row", NewRow(), true},
+		{"split", NewSplit(), true},
+		{"column", NewColumn(), false},
+		{"grid", NewGrid(), false},
+		{"frame", NewFrame(), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, IsHorizontalStack(tc.mk()))
+			require.Equal(t, tc.want, IsHorizontalStack(tc.widget))
 		})
 	}
 	require.False(t, IsHorizontalStack(nil))
 }
 
 func TestColumnLayout(t *testing.T) {
-	col := NewColumn().BaseWidget()
+	col := NewColumn()
 	a, b := labelNode("AAAA"), labelNode("BB")
 	col.Add(a)
 	col.Add(b)
@@ -55,30 +52,30 @@ func TestColumnLayout(t *testing.T) {
 	testFrame(gpu.NewRaster(400, 300))
 	col.X, col.Y = 0, 0
 	col.W, col.H = 200, h
-	testRD.columnArrange(col)
+	col.Arrange(testRD)
 	require.Equal(t, 0, a.X)
 	require.Equal(t, b.Y, a.Y+a.H+2)
 	require.Equal(t, 200, a.W)
 	require.Equal(t, 200, b.W)
 
 	// the aligned stack rounds only the ends
-	SetPropNum(col, "align", 1)
-	testRD.columnArrange(col)
+	col.SetAlign(true)
+	col.Arrange(testRD)
 	require.Equal(t, CnrTL|CnrTR, a.Corners)
 	require.Equal(t, CnrBL|CnrBR, b.Corners)
-	SetPropNum(col, "align", 0)
+	col.SetAlign(false)
 }
 
 func TestRowLayoutWeights(t *testing.T) {
-	row := NewRow().BaseWidget()
+	row := NewRow()
 	a, b := labelNode("A"), labelNode("B")
-	SetPropNum(a, "weight", 3)
-	SetPropNum(b, "weight", 1)
+	a.SetWeight(3)
+	b.SetWeight(1)
 	row.Add(a)
 	row.Add(b)
 	row.X, row.Y = 0, 0
 	row.W, row.H = 400, 20
-	testRD.rowArrange(row)
+	row.Arrange(testRD)
 	// 3:1 over the width minus the gap, to integer rounding
 	avail := 400 - 8
 	require.InDelta(t, avail*3/4, a.W, 1)
@@ -87,9 +84,9 @@ func TestRowLayoutWeights(t *testing.T) {
 }
 
 func TestFillSharesSpareHeight(t *testing.T) {
-	col := NewColumn().BaseWidget()
-	filler := NewColumn().BaseWidget()
-	SetPropNum(filler, "fill", 1)
+	col := NewColumn()
+	filler := NewColumn()
+	filler.SetFill(true)
 	plain := labelNode("plain")
 	col.Add(filler)
 	col.Add(plain)
@@ -98,14 +95,14 @@ func TestFillSharesSpareHeight(t *testing.T) {
 	_, fh := Natural(filler, testRD) // an empty column is one unit tall
 	col.X, col.Y = 0, 0
 	col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
-	testRD.columnArrange(col)
+	col.Arrange(testRD)
 	spare := 100 - 2                          // minus the one inter-child gap
 	require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
 	require.Equal(t, nh, plain.H)
 }
 
 func TestGridArrange(t *testing.T) {
-	g := NewGrid().BaseWidget() // init sets columns 2
+	g := NewGrid() // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 	a, b, c := labelNode("a"), labelNode("b"), labelNode("c")
 	g.Add(a)
@@ -113,7 +110,7 @@ func TestGridArrange(t *testing.T) {
 	g.Add(c)
 	g.X, g.Y = 0, 0
 	g.W, g.H = 100, 90
-	testRD.gridArrange(g)
+	g.Arrange(testRD)
 	require.Equal(t, 0, a.X)
 	require.Equal(t, 54, b.X) // cw 46 + gap 8
 	require.Equal(t, 0, c.X)  // second row
@@ -124,7 +121,7 @@ func TestEpochRemeasure(t *testing.T) {
 	n := labelNode("short")
 	w1, _ := Natural(n, testRD)
 	// the setter stales; a raw field write would not, in the C too
-	require.True(t, SetPropStr(n, "text", "a much longer label text here"))
+	n.SetText("a much longer label text here")
 	require.Zero(t, n.NatGen)
 	w2, _ := Natural(n, testRD)
 	require.Greater(t, w2, w1)
@@ -132,12 +129,12 @@ func TestEpochRemeasure(t *testing.T) {
 
 func TestDamageMovedTracksShown(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
-	root := NewColumn().BaseWidget()
+	root := NewColumn()
 	ctx := NewContext(root)
 	testFrame(r)
 	testRD.ClipReset(400, 300)
 	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
-	reach := ctx.damageMoved(root, true, false)
+	reach := ctx.damageMoved(&root.Base, true, false)
 	require.GreaterOrEqual(t, reach, 0)
 	require.Equal(t, R(0, 0, 400, 300), root.Shown)
 
@@ -219,8 +216,8 @@ func TestKitRenderSmoke(t *testing.T) {
 	testFrame(r)
 	testRD.ClipReset(300, 200)
 
-	root := NewColumn().BaseWidget()
-	SetPropNum(root, "padding", 8)
+	root := NewColumn()
+	root.SetPadding(8)
 	t1 := labelNode("Hello kit")
 	t2 := labelNode("from pure Go")
 	root.Add(t1)
@@ -245,7 +242,7 @@ func TestBoxDraws(t *testing.T) {
 	r := gpu.NewRaster(100, 60)
 	testFrame(r)
 	testRD.ClipReset(100, 60)
-	box := NewBox().BaseWidget()
+	box := NewBox()
 	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 	DrawTree(box, testRD)
 	lit := 0
@@ -317,19 +314,19 @@ func TestSeparatorLineFlag(t *testing.T) {
 	r := gpu.NewRaster(40, 20)
 	testFrame(r)
 	testRD.ClipReset(40, 20)
-	sep := NewSeparator().BaseWidget()
+	sep := NewSeparator()
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	DrawTree(sep, testRD)
 	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
-	SetPropNum(sep, "line", 1)
+	sep.SetLine(true)
 	DrawTree(sep, testRD)
 	require.NotZero(t, pxAt(r, 20, 4)) // the faint line
 }
 
 func TestThemeSwitchArrangesEverything(t *testing.T) {
 	r := gpu.NewRaster(200, 100)
-	root := NewColumn().BaseWidget()
-	SetPropNum(root, "padding", 4)
+	root := NewColumn()
+	root.SetPadding(4)
 	lbl := labelNode("hi")
 	root.Add(lbl)
 	ctx := NewContext(root)

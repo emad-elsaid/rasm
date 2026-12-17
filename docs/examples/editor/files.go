@@ -16,7 +16,7 @@ import (
 type document struct {
 	name, path, saved string
 	crlf              bool
-	input             *kit.Node
+	input             *text.Textarea
 	pane              *pane
 	history           kit.TextUndo
 }

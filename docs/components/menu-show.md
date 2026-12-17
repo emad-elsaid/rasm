@@ -6,7 +6,7 @@ Opens a popup menu in a context. A non-nil owner anchors it below that node; `At
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `MenuShow(ctx, owner, items, opts)` | `*kit.Context, *kit.Node, []MenuItem, MenuOpts` | Opens a popup; a nil context returns nil. |
+| `MenuShow(ctx, owner, items, opts)` | `*kit.Context, kit.Widget, []MenuItem, MenuOpts` | Opens a popup; a nil context returns nil. |
 | `Title` | `string` | Popup title. |
 | `At` | `*[2]int` | Optional screen position; nil uses placement below the owner. |
 | `OnPick` | `func(text string)` | Called for plain items. Items with callbacks or payloads keep their own dispatch. |

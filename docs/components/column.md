@@ -1,14 +1,14 @@
-# ui.Column
+# kit.NewColumn
 
-Stacks children vertically. `Column` uses theme defaults; `ColumnWith`
+Stacks children vertically. `Column` uses theme defaults; `NewColumnWith`
 accepts `StackOpts`.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Column(children...)` | `...*kit.Node` | Column with default options. |
-| `ColumnWith` | `StackOpts, ...*kit.Node` | Column with options. |
+| `NewColumn(children...)` | `...kit.Widget` | Column with default options. |
+| `NewColumnWith` | `StackOpts, ...kit.Widget` | Column with options. |
 | `StackOpts.Opts` | `Opts` | Shared component and motion options. |
 | `StackOpts.Align` | `bool` | Joins children into one aligned block. |
 | `StackOpts.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |

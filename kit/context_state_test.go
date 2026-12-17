@@ -7,7 +7,7 @@ import "testing"
 func TestContextInteractionState(t *testing.T) {
 	ctx := &Context{}
 	node := InitBase(&Base{})
-	node.Flags |= NFEnabled
+	node.SetEnabled(true)
 	node.CtxRoot = ctx
 
 	ctx.Hover = node
@@ -34,7 +34,7 @@ func TestWidgetInvalidationAndRelayout(t *testing.T) {
 	node.NatGen = 1
 
 	Relayout(node.Widget)
-	if node.NatGen != 0 || node.Flags&NFArrange == 0 {
+	if node.NatGen != 0 || !node.arrange {
 		t.Fatal("relayout should stale and arrange the widget")
 	}
 
@@ -62,8 +62,10 @@ func TestContextSubsystemStateZeroValue(t *testing.T) {
 func TestContextInputForget(t *testing.T) {
 	ctx := &Context{}
 	parent := &Base{}
-	node := &Base{Parent: parent}
-	node.Edit = &TextEdit{}
+	field := newPropFixture()
+	node := field.BaseWidget()
+	node.Parent = parent
+	field.Edit = &TextEdit{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.LastClickNode = node
 
@@ -72,7 +74,7 @@ func TestContextInputForget(t *testing.T) {
 	if ctx.Hover != nil || ctx.Grab != nil || ctx.Focus != nil || ctx.Modal != nil {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
 	}
-	if node.Edit != nil || ctx.LastClickNode != nil {
+	if field.Edit != nil || ctx.LastClickNode != nil {
 		t.Fatal("edit and click state should be cleared")
 	}
 }
@@ -82,7 +84,7 @@ func TestContextAnimationForget(t *testing.T) {
 	parent := &Base{}
 	removed := &Base{Parent: parent}
 	kept := &Base{}
-	ctx.Anim = []*Node{removed, kept}
+	ctx.Anim = []*Base{removed, kept}
 	ctx.AnimStart = []float64{1, 2}
 	ctx.AnimFrom = []float32{3, 4}
 

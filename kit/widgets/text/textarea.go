@@ -8,8 +8,6 @@
 package text
 
 import (
-	"strings"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -34,7 +32,7 @@ type textareaData struct {
 	soft        []bool // soft[i]: line i continues line i-1 (wrapped)
 	nlines      int
 	grow        bool // wraps at the width, sized by its lines (field-sizing: content)
-	nowrap      bool // "wrap" 0: the browser look's wrap="off"
+	nowrap      bool // browser wrapping disabled
 	wrappedPx   int
 	wrappedH    int
 	wrappedMode gpu.TextMode
@@ -43,13 +41,7 @@ type textareaData struct {
 	maxH        float32    // CSS max-height of a growing field (0: none)
 	measureW    int        // a width to measure the natural height at (0: the node's own)
 	spans       []TextSpan
-	rowsSet     bool        // "rows" was given (the browser look defaults to 2)
 	ime         kit.ImeComp // the IME composition at the caret
-}
-
-// taData is TAR(n).
-func taData(n *kit.Node) *textareaData {
-	return &n.Widget.(*Textarea).textareaData
 }
 
 // Destroy drops the buffer, styling and editing state.
@@ -57,24 +49,26 @@ func (w *Textarea) Destroy() {
 	w.textareaData = textareaData{}
 }
 
-// GetStr reads the full buffer through the value property.
-func (w *Textarea) GetStr(key string) (string, bool) {
-	n := w.BaseWidget()
-	if key != "value" {
-		return "", false
-	}
-
-	return TextareaText(n), true
+// TextValue returns the entire multiline buffer.
+func (w *Textarea) TextValue() string {
+	return taSync(kit.RendererOf(w), w).text
 }
 
-// SetStr replaces the buffer through the value property.
-func (w *Textarea) SetStr(key, v string) bool {
-	n := w.BaseWidget()
-	if key != "value" {
-		return false
+// SetTextValue replaces the buffer without notifying listeners.
+func (w *Textarea) SetTextValue(s string) {
+	kit.Stale(w)
+	w.replaceText(s)
+}
+
+// SetValueString notifies listeners on change and records undo during input.
+func (w *Textarea) SetValueString(s string) {
+	if w.TextValue() == s {
+		return
 	}
 
-	return TextareaSetText(n, v)
+	kit.RecordUndo(w, kit.UndoText)
+	w.SetTextValue(s)
+	kit.Changed(w)
 }
 
 // Ime returns the live composition at the caret.
@@ -85,30 +79,17 @@ func (w *Textarea) Ime() *kit.ImeComp {
 // Textarea edits multiline UTF-8 text with styled spans and vertical scrolling.
 type Textarea struct {
 	kit.Base
+	kit.ChangeHook
+
 	textareaData
+	Rows int
+	HTML bool
 }
 
 var (
 	_ kit.IMEHandler = (*Textarea)(nil)
 	_ kit.Scrollable = (*Textarea)(nil)
 )
-
-// View returns the first line, visible line count and total lines on axis zero.
-func (w *Textarea) View(a int) (int, int, int) {
-	return textareaView(w.BaseWidget(), a)
-}
-
-// DeleteSelection reports whether it removed selected text.
-func (w *Textarea) DeleteSelection() bool {
-	return TextareaDeleteSelection(w.BaseWidget())
-}
-
-// DeleteSurrounding removes byte ranges before and after the caret for the IME.
-func (w *Textarea) DeleteSurrounding(b, a int) bool {
-	n := w.BaseWidget()
-
-	return TextareaDeleteSurrounding(n, b, a)
-}
 
 // WidgetInfo identifies a draggable multiline text input.
 func (*Textarea) WidgetInfo() kit.Metadata {
@@ -121,58 +102,68 @@ func (*Textarea) WidgetInfo() kit.Metadata {
 	}
 }
 
-// SetNum sets rows, wrapping, growth, measurement width or CSS pixel padding and height limit.
-func (w *Textarea) SetNum(key string, v float64) bool {
-	n := w.BaseWidget()
-	rd := kit.RendererOf(n)
-	t := taSync(rd, n)
+// SetRows sets the natural height in lines.
+func (w *Textarea) SetRows(rows int) {
+	w.Rows = rows
+	w.Relayout()
+}
 
-	switch {
-	case key == "rows":
-		n.Rows = int(v)
-		t.rowsSet = true
-		n.Relayout()
+// SetCSSPadding sets the growing field's padding in CSS pixels.
+func (w *Textarea) SetCSSPadding(top, right, bottom, left float32) {
+	w.pad = [4]float32{top, right, bottom, left}
+	taReindex(kit.RendererOf(w), w)
+	w.Relayout()
+	w.Invalidate()
+}
 
-		return true
-	case strings.HasPrefix(key, "pad_") && len(key) == 5 && strings.IndexByte("trbl", key[4]) >= 0:
-		// CSS padding, in CSS px
-		t.pad[strings.IndexByte("trbl", key[4])] = float32(v)
-		n.NatGen = 0
-		taReindex(rd, n)
-		n.Relayout()
-		kit.Invalidate(n)
+// SetMaxHeight limits a growing field's height in CSS pixels; zero removes the limit.
+func (w *Textarea) SetMaxHeight(px float32) {
+	w.maxH = px
+	w.Relayout()
+}
 
-		return true
-	case key == "max_h": // CSS px
-		t.maxH = float32(v)
-		n.NatGen = 0
-		n.Relayout()
+// SetMeasureWidth sets the measurement width in pixels; zero uses the widget width.
+func (w *Textarea) SetMeasureWidth(px int) {
+	w.measureW = px
+	kit.Stale(w)
+}
 
-		return true
-	case key == "measure_w": // the width a following natural size is asked for
-		t.measureW = int(v)
-		n.Stale()
-
-		return true
-	case key == "wrap": // 0: the browser look's wrap="off"
-		nowrap := v == 0
-		if t.nowrap != nowrap {
-			t.nowrap = nowrap
-			taReindex(rd, n)
-			kit.Invalidate(n)
-		}
-
-		return true
-	case key == "grow": // field-sizing: content
-		grow := v != 0
-		if t.grow != grow {
-			t.grow = grow
-			taReindex(rd, n)
-			n.Relayout()
-		}
-
-		return true
+// SetWrap controls soft wrapping in browser mode.
+func (w *Textarea) SetWrap(wrap bool) {
+	kit.Stale(w)
+	if w.nowrap == !wrap {
+		return
 	}
 
-	return false
+	w.nowrap = !wrap
+	taReindex(kit.RendererOf(w), w)
+	w.Invalidate()
+}
+
+// SetGrow enables content sizing and wrapping at the widget width.
+func (w *Textarea) SetGrow(grow bool) {
+	kit.Stale(w)
+	if w.grow == grow {
+		return
+	}
+
+	w.grow = grow
+	taReindex(kit.RendererOf(w), w)
+	w.Relayout()
+}
+
+// SetHTML switches the text area to HTML-style rendering.
+func (w *Textarea) SetHTML(on bool) {
+	w.Stale()
+	if w.HTML == on {
+		return
+	}
+	w.HTML = on
+	w.Relayout()
+	w.Invalidate()
+}
+
+// HTMLMode reports whether the field uses browser-style text wrapping.
+func (w *Textarea) HTMLMode() bool {
+	return w.HTML
 }

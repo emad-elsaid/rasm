@@ -146,7 +146,12 @@ type A11yNode struct {
 	Num         float64
 	Min, Max    float64 // NaN: unbounded
 	Step        float64
-	Widget      *Node // a subtree: a kit node shown here, named as given
+	Widget      *Base // a subtree: a kit node shown here, named as given
+}
+
+// A11ySub holds the host's copied accessibility tree in reading order.
+type A11ySub struct {
+	Nodes []A11yNode
 }
 
 // A11yRequest is BKA11yRequest: what a screen reader asks for.
@@ -181,16 +186,16 @@ func NewA11yID() uint64 {
 
 // A11yHooks define the accessibility lifecycle callbacks.
 type A11yHooks struct {
-	NodeFree func(n *Node)
+	NodeFree func(n *Base)
 	CtxFree  func(ctx *Context)
-	Forget   func(ctx *Context, subtree *Node)
+	Forget   func(ctx *Context, subtree *Base)
 	Publish  func(ctx *Context, title string)
 }
 
 var a11yHooks atomic.Pointer[A11yHooks]
 
 // SetA11yHooks installs a complete callback set once, before accessibility
-// is used. The first complete set wins; later calls return false. ui/app
+// is used. The first complete set wins; later calls return false. kit/app
 // installs the standard hooks only when none are present.
 func SetA11yHooks(hooks A11yHooks) bool {
 	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {

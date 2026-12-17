@@ -16,36 +16,36 @@ func init() {
 }
 
 func TestTabsSelectAndPages(t *testing.T) {
-	tabs := NewTabs().BaseWidget()
+	tabs := NewTabs()
 	require.NotNil(t, tabs)
-	tabs.Items.V = []string{"One", "Two"}
+	tabs.Items = []string{"One", "Two"}
 	p1, p2 := labelNode("page one"), labelNode("page two")
 	tabs.Add(p1)
 	tabs.Add(p2)
 	tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
 	tabs.Current = 0
 	kit.Natural(tabs, testRD)
-	tabsArrange(testRD, tabs)
-	require.NotZero(t, p1.Flags&kit.NFVisible)
-	require.Zero(t, p2.Flags&kit.NFVisible)
+	tabs.Arrange(testRD)
+	require.NotZero(t, p1.Visible())
+	require.Zero(t, p2.Visible())
 
 	// the second tab starts after the first's text width + 2 units + 2 px
 	tx, tw := tabGeom(testRD, tabs, 1)
 	require.Greater(t, tx, 0)
-	tabsPress(tabs, &kit.InputEvent{X: tx + tw/2, Y: 5})
+	tabs.Press(&kit.InputEvent{X: tx + tw/2, Y: 5})
 	require.Equal(t, 1, tabs.Current)
-	tabsArrange(testRD, tabs)
-	require.NotZero(t, p2.Flags&kit.NFVisible)
-	require.Zero(t, p1.Flags&kit.NFVisible)
+	tabs.Arrange(testRD)
+	require.NotZero(t, p2.Visible())
+	require.Zero(t, p1.Visible())
 
 	// Ctrl+wheel cycles (delta > 0 goes back)
-	tabsWheel(tabs, &kit.InputEvent{Mods: kit.Ctrl, Delta: 1})
+	tabs.Wheel(&kit.InputEvent{Mods: kit.Ctrl, Delta: 1})
 	require.Equal(t, 0, tabs.Current)
 }
 
 func TestTabsMeasure(t *testing.T) {
-	tabs := NewTabs().BaseWidget()
-	tabs.Items.V = []string{"A", "BB"}
+	tabs := NewTabs()
+	tabs.Items = []string{"A", "BB"}
 	page := labelNode("wide page")
 	tabs.Add(page)
 	w, h := kit.Natural(tabs, testRD)
@@ -54,13 +54,13 @@ func TestTabsMeasure(t *testing.T) {
 	require.GreaterOrEqual(t, w, pw)
 
 	tabsW := 0
-	for _, s := range tabs.Items.V {
+	for _, s := range tabs.Items {
 		tabsW += int(testRD.TextWidth(s, false)) + 2*testRD.Unit() + 2
 	}
 	require.GreaterOrEqual(t, w, tabsW)
 }
 
-func a11yRig() (*kit.Context, *kit.Node) {
+func a11yRig() (*kit.Context, *kit.Base) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	root := kit.NewColumn().BaseWidget()
@@ -99,14 +99,14 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 
 func TestA11yTabItemsAndSelection(t *testing.T) {
 	ctx, root := a11yRig()
-	tabs := NewTabs().BaseWidget()
-	tabs.Items.V = []string{"One", "Two"}
+	tabs := NewTabs()
+	tabs.Items = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
 	page1, page2 := kit.NewColumn().BaseWidget(), kit.NewColumn().BaseWidget()
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)
 	page2.Add(l2)
-	page2.Flags &^= kit.NFVisible
+	page2.SetLayoutVisible(false)
 	tabs.Add(page1)
 	tabs.Add(page2)
 	root.Add(tabs)
@@ -114,7 +114,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	nodes, _ := a11y.Tree(ctx, "")
 	tli, _ := a11yByRole(t, nodes, kit.RoleTabList)
 
-	for i, name := range tabs.Items.V {
+	for i, name := range tabs.Items {
 		tx, tw := tabGeom(testRD, tabs, i)
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(kit.RoleTab), item.Role)
@@ -144,7 +144,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 
 func TestA11yPanelExpandCollapse(t *testing.T) {
 	ctx, root := a11yRig()
-	p := NewPanel().BaseWidget()
+	p := NewPanel("")
 	root.Add(p)
 
 	nodes, _ := a11y.Tree(ctx, "")
@@ -155,9 +155,9 @@ func TestA11yPanelExpandCollapse(t *testing.T) {
 	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yCollapse}))
 	nodes, _ = a11y.Tree(ctx, "")
 	_, an = a11yByRole(t, nodes, kit.RoleGroup)
-	require.NotZero(t, p.Flags&kit.NFCollapsed)
+	require.True(t, p.Collapsed)
 	require.Zero(t, an.Flags&kit.A11yExpanded)
 
 	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: an.ID, Action: kit.A11yExpand}))
-	require.Zero(t, p.Flags&kit.NFCollapsed)
+	require.False(t, p.Collapsed)
 }

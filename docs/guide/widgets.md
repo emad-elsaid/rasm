@@ -44,7 +44,7 @@ and notifies on change; `SetValueSilent` updates without notifying;
 - [ColorSwatch](/components/color-swatch)
 - [ColorPicker](/components/color-picker)
 
-`Color` is `[4]float32` in 0..1. `ui.Color3(r, g, b)` builds an opaque color.
+`Color` is `[4]float32` in 0..1. `kit.Color3(r, g, b)` builds an opaque color.
 
 ## Feedback
 

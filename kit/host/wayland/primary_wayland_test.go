@@ -73,7 +73,7 @@ func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := text.NewText().BaseWidget()
+	n := text.NewText()
 	n.Text = "ab"
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20

@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui/core"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,7 +16,7 @@ func main() {
 		return
 	}
 	// #region label
-	node := uiwidgets.Label("Render complete", uiwidgets.LabelOpts{
+	node := kit.NewLabel("Render complete", kit.LabelOpts{
 		Icon: "CHECKMARK",
 		Bold: true,
 	})
@@ -26,9 +26,9 @@ func main() {
 
 func alternate() {
 	// #region label-alternate
-	node := uiwidgets.Label("Centered status", uiwidgets.LabelOpts{
-		Align: core.AlignCenter,
-		Color: &core.Color{0.7, 0.8, 1, 1},
+	node := kit.NewLabel("Centered status", kit.LabelOpts{
+		Align: kit.AlignCenter,
+		Color: &kit.Color{0.7, 0.8, 1, 1},
 	})
 	// #endregion label-alternate
 	example.Show("label", 440, 100, node)

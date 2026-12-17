@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,17 +16,17 @@ func main() {
 		return
 	}
 	// #region number-slider
-	node := uiwidgets.NumberSlider("Opacity", 0.72)
+	node := number.NewNumberSlider("Opacity", 0.72)
 	// #endregion number-slider
 	example.Show("number-slider", 440, 100, node)
 }
 
 func alternate() {
 	// #region number-slider-alternate
-	node := uiwidgets.NumberSlider(
+	node := number.NewNumberSlider(
 		"Angle",
 		-15,
-		uiwidgets.NumberOpts{
+		number.NumberOpts{
 			Min:    new(-180.0),
 			Max:    new(180.0),
 			Step:   new(5.0),

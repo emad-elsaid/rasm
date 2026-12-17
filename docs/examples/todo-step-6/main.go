@@ -6,10 +6,12 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 // #region todo-step-6
@@ -20,26 +22,26 @@ type todoTask struct {
 	done        bool
 }
 
-func (item *todoTask) card() *kit.Node {
-	return ui.Box(ui.Row(
-		widgets.Checkbox("", item.done, widgets.CheckOpts{
+func (item *todoTask) card() *kit.Box {
+	return kit.NewBox(kit.NewRow(
+		controls.NewCheckbox("", item.done, controls.CheckOpts{
 			OnChange: func(value bool) { item.done = value },
 		}),
-		ui.Column(
-			widgets.Label(item.title, widgets.LabelOpts{Bold: true}),
-			widgets.Label(item.description),
+		kit.NewColumn(
+			kit.NewLabel(item.title, kit.LabelOpts{Bold: true}),
+			kit.NewLabel(item.description),
 		),
 	))
 }
 
-func buildApp() *ui.App {
+func buildApp() *app.App {
 	draftTitle, draftDescription := "", ""
-	tasks := ui.Column()
-	titleInput := widgets.TextField("Task", "", widgets.TextOpts{
+	tasks := kit.NewColumn()
+	titleInput := text.NewTextField("Task", "", text.TextOpts{
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := widgets.TextArea("", widgets.TextAreaOpts{
+	descriptionInput := text.NewTextArea("", text.TextAreaOpts{
 		Rows:     2,
 		OnChange: func(value string) { draftDescription = value },
 	})
@@ -48,11 +50,11 @@ func buildApp() *ui.App {
 		tasks.Add(item.card())
 	}
 
-	return ui.NewAppWith("To-do", [2]int{520, 430}, ui.AppOpts{},
-		widgets.Label("My tasks"),
-		ui.Row(
+	return app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
+		kit.NewLabel("My tasks"),
+		kit.NewRow(
 			titleInput,
-			widgets.Button("Add", widgets.ButtonOpts{
+			controls.NewButton("Add", controls.ButtonOpts{
 				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
@@ -66,10 +68,10 @@ func buildApp() *ui.App {
 				},
 			}),
 		),
-		widgets.Label("Description (optional)"),
+		kit.NewLabel("Description (optional)"),
 		descriptionInput,
-		widgets.Label("Your tasks"),
-		ui.ScrollView(tasks, ui.ScrollOpts{Height: 200}),
+		kit.NewLabel("Your tasks"),
+		kit.NewScrollView(tasks, kit.ScrollOpts{Height: 200}),
 	)
 }
 

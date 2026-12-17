@@ -37,8 +37,7 @@ const (
 	FitScaleDown
 )
 
-// CanvasItem is BKCanvasItem. Go owns the coords slice and the text; a
-// gpu.Pixmap replaces the C's rgba/imbuf/src image references.
+// CanvasItem stores display-list geometry and uses gpu.Pixmap for BKCanvasItem image references.
 type CanvasItem struct {
 	ID                  int
 	Type                int
@@ -90,6 +89,10 @@ type canvasData struct {
 // Canvas displays an ordered list of graphics and managed child widgets.
 type Canvas struct {
 	Base
+	Background
+
+	VerticalScroll
+	HorizontalScroll
 	data canvasData
 }
 
@@ -101,10 +104,6 @@ func (*Canvas) WidgetInfo() Metadata {
 // Destroy discards the display list and picking state.
 func (w *Canvas) Destroy() {
 	w.data = canvasData{}
-}
-
-func canvasOf(n *Node) *canvasData {
-	return &n.Widget.(*Canvas).data
 }
 
 // canvasFind is canvas_find: the item's position, -1 when absent.
@@ -276,8 +275,8 @@ func (rd *Renderer) canvasTextWidth(it *CanvasItem, s string, size float32) floa
 	return float32(len(s)) * size * 0.55
 }
 
-func canvasAllDamaged(n *Node) bool {
-	d := canvasOf(n)
+func canvasAllDamaged(n *Canvas) bool {
+	d := &n.data
 	if d.allDamaged {
 		return true
 	}
@@ -286,12 +285,12 @@ func canvasAllDamaged(n *Node) bool {
 	return ctx != nil && ctx.FullDirty
 }
 
-func canvasDamageAll(n *Node) {
-	canvasOf(n).allDamaged = true
+func canvasDamageAll(n *Canvas) {
+	n.data.allDamaged = true
 	Invalidate(n)
 }
 
-func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
+func (rd *Renderer) canvasDamage(n *Canvas, ci *cItem) {
 	if canvasAllDamaged(n) {
 		return
 	}
@@ -320,7 +319,7 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 		return
 	}
 
-	d := canvasOf(n)
+	d := &n.data
 	d.damagedPx += int64(x1-x0) * int64(y1-y0)
 	if d.damagedPx*2 > int64(n.W)*int64(n.H) {
 		canvasDamageAll(n)
@@ -330,11 +329,8 @@ func (rd *Renderer) canvasDamage(n *Node, ci *cItem) {
 	ctx.DirtyRect(R(x0, y0, x1-x0, y1-y0))
 }
 
-func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
-	if !Is[*Canvas](n) {
-		return
-	}
-	d := canvasOf(n)
+func (rd *Renderer) canvasStore(n *Canvas, item *CanvasItem, replace bool) {
+	d := &n.data
 	i := -1
 	if replace {
 		i = canvasFind(d, item.ID)
@@ -350,14 +346,18 @@ func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
 	rd.canvasDamage(n, &d.items[i]) // where it is
 }
 
-// CanvasSetItem is BK_canvas_set_item: insert or replace by id.
-func CanvasSetItem(n *Node, item *CanvasItem) {
-	RendererOf(n).canvasStore(n, item, true)
+// SetItem is BK_canvas_set_item: insert or replace by id.
+func (n *Canvas) SetItem(item *CanvasItem) {
+	if n != nil {
+		RendererOf(n).canvasStore(n, item, true)
+	}
 }
 
-// CanvasAddItem is BK_canvas_add_item: no id lookup.
-func CanvasAddItem(n *Node, item *CanvasItem) {
-	RendererOf(n).canvasStore(n, item, false)
+// AddItem is BK_canvas_add_item: no id lookup.
+func (n *Canvas) AddItem(item *CanvasItem) {
+	if n != nil {
+		RendererOf(n).canvasStore(n, item, false)
+	}
 }
 
 // citemImageSame replaces citem_image_same. The C compares the source
@@ -403,13 +403,13 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 	return slices.Equal(o.Coords, it.Coords)
 }
 
-// CanvasPutItem is BK_canvas_put_item: overwrite at index (index == count
+// PutItem is BK_canvas_put_item: overwrite at index (index == count
 // appends), then truncate.
-func CanvasPutItem(n *Node, index int, item *CanvasItem) {
-	if !Is[*Canvas](n) {
+func (n *Canvas) PutItem(index int, item *CanvasItem) {
+	if n == nil {
 		return
 	}
-	d := canvasOf(n)
+	d := &n.data
 	rd := RendererOf(n)
 	index = ClampI(index, 0, len(d.items))
 	if index == len(d.items) {
@@ -425,12 +425,12 @@ func CanvasPutItem(n *Node, index int, item *CanvasItem) {
 	d.idxValid = false                  // ids may have changed
 }
 
-// CanvasTruncate is BK_canvas_truncate.
-func CanvasTruncate(n *Node, count int) {
-	if !Is[*Canvas](n) {
+// Truncate is BK_canvas_truncate.
+func (n *Canvas) Truncate(count int) {
+	if n == nil {
 		return
 	}
-	d := canvasOf(n)
+	d := &n.data
 	rd := RendererOf(n)
 
 	count = ClampI(count, 0, len(d.items))
@@ -443,9 +443,9 @@ func CanvasTruncate(n *Node, count int) {
 	d.idxValid = false
 }
 
-// CanvasDelete is BK_canvas_delete; id < 0 drops all.
-func CanvasDelete(n *Node, id int) {
-	d := canvasOf(n)
+// Delete is BK_canvas_delete; id < 0 drops all.
+func (n *Canvas) Delete(id int) {
+	d := &n.data
 	rd := RendererOf(n)
 	if id < 0 {
 		clear(d.items) // release the dropped refs
@@ -469,9 +469,9 @@ func CanvasDelete(n *Node, id int) {
 	}
 }
 
-// CanvasRaise is BK_canvas_raise.
-func CanvasRaise(n *Node, id int, toTop bool) {
-	d := canvasOf(n)
+// Raise is BK_canvas_raise.
+func (n *Canvas) Raise(id int, toTop bool) {
+	d := &n.data
 	i := canvasFind(d, id)
 	if i < 0 {
 		return
@@ -494,9 +494,9 @@ func CanvasRaise(n *Node, id int, toTop bool) {
 	}
 }
 
-// CanvasCount is BK_canvas_count.
-func CanvasCount(n *Node) int {
-	return len(canvasOf(n).items)
+// Count is BK_canvas_count.
+func (n *Canvas) Count() int {
+	return len(n.data.items)
 }
 
 // Measure requests a ten-by-five unit drawing area.
@@ -727,13 +727,12 @@ func (rd *Renderer) outsideCanvasClip(ci *cItem, ox, oy float32, clip [4]int) bo
 }
 
 // Draw paints the canvas background and display list.
-func (w *Canvas) Draw(rd *Renderer) {
-	n := w.BaseWidget()
-	if n.Flags&NFHasBG != 0 {
-		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
+func (n *Canvas) Draw(rd *Renderer) {
+	if n.HasBG {
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
 	}
 
-	d := canvasOf(n)
+	d := &n.data
 	d.damagedPx = 0
 	d.allDamaged = false
 
@@ -768,8 +767,7 @@ func (w *Canvas) Draw(rd *Renderer) {
 
 // Arrange places place-managed children at canvas coordinates,
 // scrolled with the items.
-func (w *Canvas) Arrange(rd *Renderer) {
-	n := w.BaseWidget()
+func (n *Canvas) Arrange(rd *Renderer) {
 	for _, c := range n.Kids {
 		if geomManaged(c, GeomPlace) {
 			rd.doPlace(c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
@@ -779,16 +777,15 @@ func (w *Canvas) Arrange(rd *Renderer) {
 	}
 }
 
-// canvasHit is canvas_hit: children first; then the canvas itself, or
-// only inside an item when `hititems` is set.
-func canvasHit(n *Node, x, y int) *Node {
-	f := kidsHit(n, x, y)
-	if f != nil || n.Flags&NFEvents == 0 {
+// Hit checks managed children first and optionally restricts picking to items.
+func (n *Canvas) Hit(x, y int) *Base {
+	f := kidsHit(&n.Base, x, y)
+	if f != nil || !n.EventsEnabled() {
 		return f
 	}
-	d := canvasOf(n)
+	d := &n.data
 	if !d.hitItems {
-		return n
+		return &n.Base
 	}
 
 	px := float32(x - (n.X - n.ScrollX))
@@ -818,37 +815,19 @@ func canvasHit(n *Node, x, y int) *Node {
 			}
 		}
 
-		return n
+		return &n.Base
 	}
 
 	return nil
 }
 
-// SetNum handles the hititems switch for item picking.
-func (w *Canvas) SetNum(key string, v float64) bool {
-	if key == "hititems" {
-		canvasOf(w.BaseWidget()).hitItems = v != 0
-
-		return true
-	}
-
-	return false
+// SetHitItems limits canvas picking to visible, hittable items when enabled.
+func (w *Canvas) SetHitItems(on bool) {
+	w.Stale()
+	w.data.hitItems = on
 }
 
 // DrawTree paints the canvas and clips managed children to its bounds.
 func (w *Canvas) DrawTree(rd *Renderer) {
-	n := w.BaseWidget()
-	rd.frameDrawTree(n)
-}
-
-// Hit resolves pointer targets using the canvas picking rules.
-func (w *Canvas) Hit(x, y int) *Node {
-	n := w.BaseWidget()
-
-	return canvasHit(n, x, y)
-}
-
-// CanvasSetHitItems makes each canvas item pickable.
-func CanvasSetHitItems(n *Node, on bool) {
-	SetPropNum(n, "hititems", Btof(on))
+	rd.frameDrawTree(&w.Base)
 }

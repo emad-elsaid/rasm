@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func a11yRig() (*kit.Context, *kit.Node) {
+func a11yRig() (*kit.Context, *kit.Base) {
 	kit.SetScale(1)
 	kit.MeasureReset()
 	root := kit.NewColumn().BaseWidget()
@@ -106,20 +106,18 @@ func TestA11ySupportedAndWanted(t *testing.T) {
 
 func TestA11yControls(t *testing.T) {
 	ctx, root := a11yRig()
-	button := controls.NewButton().BaseWidget()
-	button.Label = "OK"
+	button := controls.NewButton("Confirm")
+	button.SetLabel("OK")
 	button.X, button.Y, button.W, button.H = 10, 20, 80, 20
-	button.Flags |= kit.NFActiveDefault
+	button.SetActiveDefault(true)
 	root.Add(button)
 
-	checkbox := controls.NewCheckbox().BaseWidget()
-	checkbox.Text = "Toggle"
-	checkbox.Value = 1
+	checkbox := controls.NewCheckbox("Toggle", true)
 	root.Add(checkbox)
 
 	nodes, _ := Tree(ctx, "")
 	require.NotEmpty(t, nodes)
-	btn := a11yByID(t, nodes, a11yKitID(button))
+	btn := a11yByID(t, nodes, a11yKitID(button.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleButton), btn.Role)
 	require.Equal(t, "OK", btn.Name)
 	require.Equal(t, int32(0), btn.Parent)
@@ -128,7 +126,7 @@ func TestA11yControls(t *testing.T) {
 	require.NotZero(t, btn.Flags&kit.A11yClickable)
 	require.NotZero(t, btn.Flags&kit.A11yDefault)
 
-	cb := a11yByID(t, nodes, a11yKitID(checkbox))
+	cb := a11yByID(t, nodes, a11yKitID(checkbox.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleCheckbox), cb.Role)
 	require.Equal(t, "Toggle", cb.Name)
 	require.NotZero(t, cb.Flags&kit.A11yCheckable)
@@ -137,29 +135,26 @@ func TestA11yControls(t *testing.T) {
 
 func TestA11yNumeric(t *testing.T) {
 	ctx, root := a11yRig()
-	numw := number.NewNumber().BaseWidget()
-	numw.Label = "Count"
-	numw.Value, numw.Vmin, numw.Vmax, numw.Step = 3, 0, 10, 0.5
-	numw.Flags |= kit.NFHasMin | kit.NFHasMax
+	numw := number.NewNumber()
+	numw.SetLabel("Count")
+	numw.SetRange(0, 10)
+	numw.Value, numw.Step = 3, 0.5
 	root.Add(numw)
 
-	slider := number.NewSlider().BaseWidget()
+	slider := number.NewSlider()
 	slider.Value = 0.5
 	root.Add(slider)
 
-	mtr := meter.NewMeter().BaseWidget()
-	mtr.Value, mtr.Vmin, mtr.Vmax = 0.4, 0, 1
+	mtr := meter.NewMeter(0.4)
 	root.Add(mtr)
 
 	nodes, _ := Tree(ctx, "")
 	require.NotEmpty(t, nodes)
-	num := a11yByID(t, nodes, a11yKitID(numw))
+	num := a11yByID(t, nodes, a11yKitID(numw.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleSpinButton), num.Role)
 	require.Equal(t, "Count", num.Name)
 
-	numDisp, ok := numw.Widget.(kit.StrGetter).GetStr("display")
-	require.True(t, ok)
-	require.Equal(t, numDisp, num.Value)
+	require.Equal(t, numw.Display(), num.Value)
 	require.NotZero(t, num.Flags&kit.A11yNumeric)
 	require.Zero(t, num.Flags&kit.A11yReadonly)
 
@@ -168,15 +163,13 @@ func TestA11yNumeric(t *testing.T) {
 	require.Equal(t, 10.0, num.Max)
 	require.Equal(t, 0.5, num.Step)
 
-	sl := a11yByID(t, nodes, a11yKitID(slider))
+	sl := a11yByID(t, nodes, a11yKitID(slider.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleSlider), sl.Role)
-	slDisp, ok := slider.Widget.(kit.StrGetter).GetStr("display")
-	require.True(t, ok)
-	require.Equal(t, slDisp, sl.Value)
+	require.Equal(t, slider.Display(), sl.Value)
 	require.Equal(t, 0.0, sl.Min) // sliders are always ranged
 	require.Equal(t, 1.0, sl.Max)
 
-	mt := a11yByID(t, nodes, a11yKitID(mtr))
+	mt := a11yByID(t, nodes, a11yKitID(mtr.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleMeter), mt.Role)
 	require.NotZero(t, mt.Flags&kit.A11yNumeric)
 	require.NotZero(t, mt.Flags&kit.A11yReadonly)
@@ -184,35 +177,34 @@ func TestA11yNumeric(t *testing.T) {
 
 func TestA11yText(t *testing.T) {
 	ctx, root := a11yRig()
-	txt := text.NewText().BaseWidget()
+	txt := text.NewText()
 	txt.Placeholder = "Type here"
 	txt.Text = "hello"
 	root.Add(txt)
 
-	pass := text.NewText().BaseWidget()
+	pass := text.NewText()
 	pass.Placeholder = "Password"
 	pass.Text = "secret"
 	pass.Mask = '*'
 	root.Add(pass)
 
-	label := kit.NewLabel().BaseWidget()
-	label.Text = "Static"
+	label := kit.NewLabel("Static").BaseWidget()
 	root.Add(label)
 
-	disabled := controls.NewButton().BaseWidget()
-	disabled.Text = "Off"
-	disabled.Flags &^= kit.NFEnabled
+	disabled := controls.NewButton("Off").BaseWidget()
+	disabled.SetEnabled(false)
 	root.Add(disabled)
 
 	nodes, _ := Tree(ctx, "")
 	require.NotEmpty(t, nodes)
-	tx := a11yByID(t, nodes, a11yKitID(txt))
+	tx := a11yByID(t, nodes, a11yKitID(txt.BaseWidget()))
 	require.Equal(t, uint16(kit.RoleTextInput), tx.Role)
 	require.Equal(t, "Type here", tx.Name) // a text field is named by its placeholder
 	require.Equal(t, "hello", tx.Value)
 	require.NotZero(t, tx.Flags&kit.A11yEditable)
 
-	pw := a11yByID(t, nodes, a11yKitID(pass))
+	pw := a11yByID(t, nodes, a11yKitID(pass.BaseWidget()))
+	require.Equal(t, "Password", pw.Name)
 	require.Equal(t, "******", pw.Value)
 
 	lb := a11yByID(t, nodes, a11yKitID(label))
@@ -222,17 +214,18 @@ func TestA11yText(t *testing.T) {
 	off := a11yByID(t, nodes, a11yKitID(disabled))
 	require.NotZero(t, off.Flags&kit.A11yDisabled)
 	require.Equal(t, "Off", off.Name)
+
+	pass.Edit = &kit.TextEdit{Text: "draft"}
+	nodes, _ = Tree(ctx, "")
+	require.Equal(t, "*****", a11yByID(t, nodes, pw.ID).Value)
 }
 
 func TestA11ySubtreeAttachActAndDetach(t *testing.T) {
 	ctx, root := a11yRig()
 	holder := kit.NewBox().BaseWidget()
 	root.Add(holder)
-	own := kit.NewLabel().BaseWidget()
-	own.Text = "Own"
-	holder.Add(own)
-	widget := controls.NewButton().BaseWidget()
-	widget.Text = "Real"
+	holder.Add(kit.NewLabel("Own"))
+	widget := controls.NewButton("Real").BaseWidget()
 	root.Add(widget)
 
 	sub := []kit.A11yNode{
@@ -285,8 +278,7 @@ func TestA11yContextFreeClearsHoldersWithoutTree(t *testing.T) {
 	ctx := kit.NewContext(root)
 	holder := kit.NewColumn().BaseWidget()
 	root.Add(holder)
-	widget := controls.NewButton().BaseWidget()
-	widget.Text = "Real"
+	widget := controls.NewButton("Real").BaseWidget()
 	root.Add(widget)
 	require.True(t, SetSubtree(holder, []kit.A11yNode{
 		{ID: 1, Parent: -1, Role: kit.RoleButton, Widget: widget},
@@ -316,7 +308,7 @@ func TestFreeClearsMatchingContextField(t *testing.T) {
 	ctx.WinW, ctx.WinH = 100, 100
 
 	header := kit.NewRow().BaseWidget()
-	header.Add(controls.NewButton())
+	header.Add(controls.NewButton(""))
 	ctx.SetHeader(header)
 	ctx.Layout()
 	require.NotZero(t, ctx.HeaderH)
@@ -340,7 +332,7 @@ func (nestedFrame) NaturalSize() (int, int) {
 	return 20, 20
 }
 
-func (f nestedFrame) Frame(any, *kit.Node) {
+func (f nestedFrame) Frame(*kit.Custom) {
 	f()
 }
 
@@ -350,20 +342,20 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 	ctxA := kit.NewContext(rootA)
 	defer ctxA.Free()
 	rdA := ctxA.RD
-	n := kit.NewCustom().BaseWidget()
+	n := kit.NewCustom()
 	rootA.Add(n)
 
 	rb := gpu.NewRaster(40, 40)
 	rootB := kit.NewColumn().BaseWidget()
 	ctxB := kit.NewContext(rootB)
 	defer ctxB.Free()
-	b := kit.NewCustom().BaseWidget()
+	b := kit.NewCustom()
 	rootB.Add(b)
 	sawNestedRaster := false
-	require.True(t, kit.CustomSet(b, nestedFrame(func() {
+	require.True(t, b.SetContent(nestedFrame(func() {
 		sawNestedRaster = true
 		require.Same(t, rb, kit.RendererOf(b).R, "the nested callback uses its own frame")
-	}), nil))
+	})))
 	defer b.Free()
 
 	done := false
@@ -376,7 +368,7 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 		ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
 		require.Same(t, ra, kit.RendererOf(n).R, "the outer frame is restored after nesting")
 	})
-	require.True(t, kit.CustomSet(n, cls, nil))
+	require.True(t, n.SetContent(cls))
 	defer n.Free()
 	n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 
@@ -391,7 +383,7 @@ func TestRenderReentrantFromFrameCallback(t *testing.T) {
 
 func TestA11yFocusForgetsRemovedNode(t *testing.T) {
 	ctx, root := a11yRig()
-	button := controls.NewButton().BaseWidget()
+	button := controls.NewButton("").BaseWidget()
 	root.Add(button)
 
 	nodes, _ := Tree(ctx, "")
@@ -409,9 +401,9 @@ func TestA11ySubtreeValidation(t *testing.T) {
 	_, root := a11yRig()
 	holder := kit.NewBox().BaseWidget()
 	root.Add(holder)
-	kid := controls.NewButton().BaseWidget()
+	kid := controls.NewButton("").BaseWidget()
 	holder.Add(kid)
-	other := controls.NewButton().BaseWidget()
+	other := controls.NewButton("").BaseWidget()
 	root.Add(other)
 
 	ok := []kit.A11yNode{
@@ -434,7 +426,7 @@ func TestA11ySubtreeValidation(t *testing.T) {
 	}
 
 	// a widget must be in the same tree, not the holder or around it
-	far := controls.NewButton().BaseWidget()
+	far := controls.NewButton("").BaseWidget()
 	otherRoot := kit.NewColumn().BaseWidget()
 	kit.NewContext(otherRoot)
 	otherRoot.Add(far)
@@ -447,9 +439,7 @@ func TestA11ySubtreeValidation(t *testing.T) {
 
 func TestA11yTreeDeterministic(t *testing.T) {
 	ctx, root := a11yRig()
-	l := kit.NewLabel().BaseWidget()
-	l.Text = "Repeat"
-	root.Add(l)
+	root.Add(kit.NewLabel("Repeat"))
 
 	first, focus1 := Tree(ctx, "T")
 	first = append([]kit.A11yNode(nil), first...)
@@ -508,13 +498,11 @@ func a11yCountID(nodes []kit.A11yNode, id uint64) int {
 func TestA11yBoundsAndVisibility(t *testing.T) {
 	ctx, root := a11yRig()
 	// a node outside the window keeps its laid-out bounds: the tree does not clip them
-	out := kit.NewLabel().BaseWidget()
-	out.Text = "Out"
+	out := kit.NewLabel("Out").BaseWidget()
 	out.X, out.Y, out.W, out.H = -20, 310, 50, 30
 	root.Add(out)
-	hidden := kit.NewLabel().BaseWidget()
-	hidden.Text = "Hidden"
-	hidden.Flags &^= kit.NFVisible
+	hidden := kit.NewLabel("Hidden")
+	hidden.SetVisible(false)
 	root.Add(hidden)
 
 	nodes, _ := Tree(ctx, "")
@@ -528,13 +516,12 @@ func TestA11yBoundsAndVisibility(t *testing.T) {
 
 func TestA11yNumericActions(t *testing.T) {
 	ctx, root := a11yRig()
-	num := number.NewNumber().BaseWidget()
-	num.Value = 1
-	num.Step = 1
+	num := number.NewNumber()
+	num.Value, num.Step = 1, 1
 	root.Add(num)
 
 	nodes, _ := Tree(ctx, "")
-	id := a11yKitID(num)
+	id := a11yKitID(num.BaseWidget())
 	require.NotZero(t, a11yIndex(nodes, id))
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yIncrement}))
 	require.Equal(t, 2.0, num.Value)
@@ -549,23 +536,26 @@ func TestA11yNumericActions(t *testing.T) {
 
 func TestA11yTextActions(t *testing.T) {
 	ctx, root := a11yRig()
-	ta := text.NewTextarea().BaseWidget()
-	ta.Text = "start"
+	ta := text.NewEmptyTextArea()
+	ta.SetTextValue("start")
 	root.Add(ta)
 
 	nodes, _ := Tree(ctx, "")
-	id := a11yKitID(ta)
+	id := a11yKitID(ta.BaseWidget())
 	require.NotZero(t, a11yIndex(nodes, id))
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yFocus}))
-	require.Equal(t, ta, ctx.Focus)
+	require.Equal(t, ta.BaseWidget(), ctx.Focus)
 	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Text: new("next")}))
 	require.Equal(t, "next", ta.TextValue())
 
-	txt := text.NewText().BaseWidget()
+	txt := text.NewText()
 	txt.Text = "before"
 	root.Add(txt)
 	Tree(ctx, "")
-	require.True(t, Action(ctx, &kit.A11yRequest{ID: a11yKitID(txt), Action: kit.A11ySetValue, Text: new("after")}))
+	id = a11yKitID(txt.BaseWidget())
+	require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Text: new("after")}))
+	require.Equal(t, "after", txt.Text)
+	require.False(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Num: 7}))
 	require.Equal(t, "after", txt.Text)
 }
 

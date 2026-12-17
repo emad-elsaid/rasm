@@ -1,14 +1,12 @@
 # Examples Tour
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 Run these commands from the repository root. Windowed demos use the
 [selected host](/guide/hosts): Wayland or X11 on Linux.
 
 | Demo | Shows | Display |
 |---|---|---|
 | `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | window |
-| `go run ./cmd/demo -mode ui` | The facade: panels, tabs, scroll, inputs, numbers, colors | window |
+| `go run ./cmd/demo -mode ui` | Configured widgets: panels, tabs, scroll, inputs, numbers, colors | window |
 | `go run ./cmd/demo -mode kit` | A raw node tree through `Context.Render` | headless |
 | `go run ./cmd/demo -mode raster` | Pure `gpu` drawing: shapes, text, images, meshes | headless |
 | `go run ./cmd/listdemo` | List, tree and grid views with selection and hover | window |
@@ -38,8 +36,8 @@ Headless demos write to `/tmp/opencode/` by default.
 
 ## Suggested order
 
-1. `demo -mode ui` — how the facade feels.
-2. `demo -mode kit` — what the facade builds underneath.
+1. `demo -mode ui` — constructing widgets with options.
+2. `demo -mode kit` — setting widget properties directly.
 3. `listdemo` — data views and selection.
 4. `nodedemo` — the node editor.
 5. `screendemo` — Blender's area layout.
@@ -74,12 +72,12 @@ package main
 
 import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
 )
 
 func main() {
 	// #region name
-	label := widgets.Label("Hello")
+	label := kit.NewLabel("Hello")
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

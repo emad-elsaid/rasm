@@ -10,16 +10,27 @@ import "github.com/emad-elsaid/bui-go/kit"
 
 // -- button ------------------------------------------------------------
 
-func buttonMeasure(rd *kit.Renderer, n *kit.Node, s string) (int, int) {
-	if iw, ih, ok := n.ImageSize(); ok { // Tk Button(image=): the image replaces the text
-		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
-	}
+func buttonMeasure(rd *kit.Renderer, s string, icon int) (int, int) {
 	w := rd.Unit()
 	if s != "" {
-		w = max(int(rd.ContentWidth(s, n.Icon, false))+2*rd.Unit(), 3*rd.Unit())
+		w = max(int(rd.ContentWidth(s, icon, false))+2*rd.Unit(), 3*rd.Unit())
 	}
 
 	return w, rd.Unit()
+}
+
+// SetActiveDefault highlights the button as the default action.
+func (b *Button) SetActiveDefault(on bool) {
+	if b.activeDefault == on {
+		return
+	}
+	b.activeDefault = on
+	b.Invalidate()
+}
+
+// IsActiveDefault reports whether the button is the default action.
+func (b *Button) IsActiveDefault() bool {
+	return b.activeDefault
 }
 
 // Press requests a redraw to show the pressed state.
@@ -49,43 +60,36 @@ func (b *Button) Key(e *kit.InputEvent) int {
 	return 0
 }
 
-func drawFlatOrEmbossed(rd *kit.Renderer, n *kit.Node, w *kit.WCol, r kit.Rect, st int) {
-	// EmbossType::None draws no backdrop; hover shows in the icon's alpha
-	if n.Flags&kit.NFEmboss != 0 {
-		rd.WidgetBut(w, r, st, n.Corners)
-	}
-}
-
 // Draw paints the button with an image in preference to text.
 func (b *Button) Draw(rd *kit.Renderer) {
-	n := b.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	st := kit.StateOf(n)
-	if n.Pressed() {
+	r := kit.NodeRect(b)
+	st := kit.StateOf(b)
+	if b.Pressed() {
 		st = (st &^ kit.STHover) | kit.STSelect
 	}
 	w := kit.WidgetState(&rd.Theme.Regular, st)
-	drawFlatOrEmbossed(rd, n, &w, r, st)
-	if kit.NodeHasImage(n) { // button_draw: the image path even before its size is known
-		rd.DrawNodeImage(n, r, kit.AlphaOr(n, 1, 0.5))
+	if b.Emboss {
+		rd.WidgetBut(&w, r, st, b.Corners)
+	}
+	if kit.NodeHasImage(b) { // button_draw: the image path even before its size is known
+		rd.DrawNodeImage(&b.Base, r, kit.AlphaOr(b, 1, 0.5))
 
 		return
 	}
 	col := rd.Theme.Text
-	if n.Flags&kit.NFEmboss != 0 {
+	if b.Emboss {
 		col = w.Text
-	} else if !n.Enabled() {
+	} else if !b.Enabled() {
 		col[3] /= 2
 	}
-	rd.TextIcon(r, n.Text, n.Icon, col, kit.AlignCenter, n.Enabled())
+	rd.TextIcon(r, b.Text, b.Icon, col, kit.AlignCenter, b.Enabled())
 }
 
 // -- booleans ----------------------------------------------------------
 
 // ToText formats the value as True or False.
 func (b *boolWidget) ToText() (string, bool) {
-	n := b.BaseWidget()
-	if n.Value != 0 {
+	if b.Value != 0 {
 		return "True", true
 	}
 
@@ -94,14 +98,13 @@ func (b *boolWidget) ToText() (string, bool) {
 
 // FromText recognizes 1/0, true/false, yes/no and on/off.
 func (b *boolWidget) FromText(s string) bool {
-	n := b.BaseWidget()
 	if kit.KeysymIs(s, "1") || kit.KeysymIs(s, "true") || kit.KeysymIs(s, "yes") || kit.KeysymIs(s, "on") {
-		n.SetValue(1)
+		b.SetValue(1)
 
 		return true
 	}
 	if kit.KeysymIs(s, "0") || kit.KeysymIs(s, "false") || kit.KeysymIs(s, "no") || kit.KeysymIs(s, "off") {
-		n.SetValue(0)
+		b.SetValue(0)
 
 		return true
 	}
@@ -109,36 +112,42 @@ func (b *boolWidget) FromText(s string) bool {
 	return false
 }
 
-func boolToggle(n *kit.Node) {
-	if n.Value != 0 {
-		n.SetValue(0)
-	} else {
-		n.SetValue(1)
-	}
-}
-
 // StepBy toggles the value regardless of step direction.
 func (b *boolWidget) StepBy(dir int) {
-	boolToggle(b.BaseWidget())
+	b.Activate()
 }
 
 // Reset restores the configured default value.
 func (b *boolWidget) Reset() {
-	n := b.BaseWidget()
-	n.SetValue(n.Defval)
+	b.SetValue(b.Defval)
+}
+
+// HTMLMode reports whether the change waits for a click inside the control.
+func (b *boolWidget) HTMLMode() bool {
+	return b.HTML
+}
+
+// SetHTML switches between toggling on press and toggling on release.
+func (b *boolWidget) SetHTML(on bool) {
+	if b.HTML == on {
+		return
+	}
+	b.HTML = on
+	b.Stale()
+	b.Relayout()
+	b.Invalidate()
 }
 
 // Press starts drag toggling unless HTML mode defers the change to release.
 func (b *boolWidget) Press(e *kit.InputEvent) int {
-	n := b.BaseWidget()
-	if n.Flags&kit.NFHTML != 0 { // browsers toggle on click (release inside)
-		kit.Invalidate(n)
+	if b.HTML {
+		b.Invalidate()
 
 		return 1
 	}
-	boolToggle(n)
-	if ctx := n.Ctx(); ctx != nil {
-		ctx.StartDragToggle(kit.DragGroupToggle, boolInt(n.Value != 0))
+	b.Activate()
+	if ctx := b.Ctx(); ctx != nil {
+		ctx.StartDragToggle(kit.DragGroupToggle, kit.Btoi(b.Value != 0))
 	}
 
 	return 1
@@ -146,21 +155,19 @@ func (b *boolWidget) Press(e *kit.InputEvent) int {
 
 // Release toggles an enabled HTML control when released inside.
 func (b *boolWidget) Release(e *kit.InputEvent) int {
-	n := b.BaseWidget()
-	if n.Flags&kit.NFHTML != 0 && e.Inside && n.Enabled() {
-		boolToggle(n)
+	if b.HTML && e.Inside && b.Enabled() {
+		b.Activate()
 	}
-	kit.Invalidate(n)
+	b.Invalidate()
 
 	return 1
 }
 
 // Measure reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Measure(rd *kit.Renderer) (int, int) {
-	n := b.BaseWidget()
 	w := kit.IRound(0.7 * float32(rd.Unit())) // the box alone
-	if n.Label != "" {
-		w = rd.Unit() + int(rd.TextWidth(n.Label, false)) + rd.Pad()
+	if b.Label != "" {
+		w = rd.Unit() + int(rd.TextWidth(b.Label, false)) + rd.Pad()
 	}
 
 	return w, rd.Unit()
@@ -168,40 +175,40 @@ func (b *Checkbox) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw checks the box for nonzero values and dims disabled text.
 func (b *Checkbox) Draw(rd *kit.Renderer) {
-	n := b.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	st := kit.StateOf(n)
-	if n.Value != 0 {
+	r := kit.NodeRect(b)
+	st := kit.StateOf(b)
+	if b.Value != 0 {
 		st |= kit.STSelect
 	}
 	w := kit.WidgetState(&rd.Theme.Option, st)
 	rd.WidgetOptionbut(&w, &r, st)
 	// widget_optionbut set the text space; BUT_NO_TEXT_PADDING: nothing more
-	rd.TextInPad(r, n.Label, w.Text, kit.AlignLeft, false, 0)
+	rd.TextInPad(r, b.Label, w.Text, kit.AlignLeft, false, 0)
 }
 
 // Draw uses the alternate icon when on and dims only the icon when idle.
 func (b *Toggle) Draw(rd *kit.Renderer) {
-	n := b.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
-	st := kit.StateOf(n)
-	on := n.Value != 0
+	r := kit.NodeRect(b)
+	st := kit.StateOf(b)
+	on := b.Value != 0
 	if on {
 		st |= kit.STSelect
 	}
 	w := kit.WidgetState(&rd.Theme.Toggle, st)
-	drawFlatOrEmbossed(rd, n, &w, r, st)
-	icon := n.Icon
-	if on && n.IconOn != 0 {
-		icon = n.IconOn
+	if b.Emboss {
+		rd.WidgetBut(&w, r, st, b.Corners)
+	}
+	icon := b.Icon
+	if on && b.IconOn != 0 {
+		icon = b.IconOn
 	}
 	tc := rd.Theme.Text
-	if n.Flags&kit.NFEmboss != 0 {
+	if b.Emboss {
 		tc = w.Text
-	} else if !n.Enabled() {
+	} else if !b.Enabled() {
 		tc[3] /= 2
 	}
-	rd.ChoiceTextIcon(r, n.Label, icon, tc, kit.AlignCenter, st)
+	rd.ChoiceTextIcon(r, b.Label, icon, tc, kit.AlignCenter, st)
 }
 
 // Measure reserves a one-unit square for the keyframe icon.
@@ -211,33 +218,23 @@ func (b *Decorator) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw shows a keyframe for nonzero values and a dim placeholder otherwise.
 func (b *Decorator) Draw(rd *kit.Renderer) {
-	n := b.BaseWidget()
 	name := "DECORATE"
-	if n.Value != 0 {
+	if b.Value != 0 {
 		name = "DECORATE_KEYFRAME"
 	}
 	c := rd.Theme.Text
-	if n.Hovered() {
+	if b.Hovered() {
 		c[3] = uint8(255 * 0.6)
 	} else {
 		c[3] = uint8(255 * 0.4)
 	}
-	if n.Value != 0 {
-		rd.Icon(kit.IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, nil,
-			kit.AlphaOr(n, 1, 0.5), 0)
+	if b.Value != 0 {
+		rd.Icon(kit.IconsLookup(name), float32(b.X)+float32(b.W)*0.5, float32(b.Y)+float32(b.H)*0.5, nil,
+			kit.AlphaOr(b, 1, 0.5), 0)
 	} else {
-		rd.Icon(kit.IconsLookup(name), float32(n.X)+float32(n.W)*0.5, float32(n.Y)+float32(n.H)*0.5, &c,
-			kit.AlphaOr(n, 1, 0.5), 0)
+		rd.Icon(kit.IconsLookup(name), float32(b.X)+float32(b.W)*0.5, float32(b.Y)+float32(b.H)*0.5, &c,
+			kit.AlphaOr(b, 1, 0.5), 0)
 	}
-}
-
-// boolInt is the kernel's btoi.
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-
-	return 0
 }
 
 // ContextItems provides no additional keyframe menu actions.
@@ -247,12 +244,34 @@ func (*Decorator) ContextItems() []kit.MenuItem {
 
 type (
 	// Button fires a click on release inside its bounds or on Enter.
-	Button     struct{ kit.Base }
-	boolWidget struct{ kit.Base }
+	Button struct {
+		kit.Base
+		kit.ImageData
+		kit.LabelText
+		kit.Caption
+		kit.LeadingIcon
+		kit.Relief
+		OnClick       func()
+		activeDefault bool
+	}
+	boolWidget struct {
+		kit.Base
+		kit.Scalar
+		HTML bool
+	}
 	// Checkbox shows a boolean value beside an optional label.
-	Checkbox struct{ boolWidget }
+	Checkbox struct {
+		boolWidget
+		kit.LabelText
+	}
 	// Toggle displays a boolean value as a button with optional paired icons.
-	Toggle struct{ boolWidget }
+	Toggle struct {
+		boolWidget
+		kit.LabelText
+		kit.LeadingIcon
+		kit.Relief
+		IconOn int
+	}
 	// Decorator uses a keyframe icon as a boolean control.
 	Decorator struct{ boolWidget }
 )
@@ -294,14 +313,18 @@ func (*Decorator) WidgetInfo() kit.Metadata {
 
 // Measure sizes to the image if present, otherwise to the button text.
 func (b *Button) Measure(rd *kit.Renderer) (int, int) {
-	return buttonMeasure(rd, &b.Base, b.Text)
+	if iw, ih, ok := b.ImageSize(); ok { // Tk Button(image=): the image replaces the text
+		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
+	}
+
+	return buttonMeasure(rd, b.Text, b.Icon)
 }
 
 // buttonClick is button_click.
 func (b *Button) click() {
 	if b.Enabled() {
 		if b.OnClick != nil {
-			b.OnClick(&b.Base)
+			b.OnClick()
 		}
 		kit.Emit(&b.Base, kit.EvClick, nil, 0, 0)
 	}
@@ -309,10 +332,22 @@ func (b *Button) click() {
 
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *kit.Renderer) (int, int) {
-	return buttonMeasure(rd, &b.Base, b.Label)
+	return buttonMeasure(rd, b.Label, b.Icon)
 }
 
 // Activate flips the current boolean value.
 func (b *boolWidget) Activate() {
-	boolToggle(b.BaseWidget())
+	b.SetValue(kit.Btof(b.Value == 0))
+}
+
+// SetIconOnName looks up the icon shown when the toggle is active.
+func (b *Toggle) SetIconOnName(name string) {
+	b.Stale()
+	b.SetIconOn(kit.IconsLookup(name))
+}
+
+// SetIconOn selects the active icon, or zero to reuse the normal icon.
+func (b *Toggle) SetIconOn(id int) {
+	b.IconOn = id
+	b.Invalidate()
 }

@@ -9,30 +9,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func geomNode(t *testing.T, manager, side, reqw, reqh int) *Node {
+func geomNode(t *testing.T, manager, side, reqw, reqh int) *Label {
 	t.Helper()
-	n := NewLabel().BaseWidget()
-	n.SetGeomManager(manager)
-	if side >= 0 {
-		GeomSet(n, "side", float64(side))
-	}
-	if reqw > 0 {
-		GeomSet(n, "reqwidth", float64(reqw))
-	}
-	if reqh > 0 {
-		GeomSet(n, "reqheight", float64(reqh))
-	}
+	n := NewLabel("")
+	n.SetGeometry(Geom{Manager: manager, Side: max(0, side), Reqw: reqw, Reqh: reqh})
 
 	return n
 }
 
 func TestFramePackMeasureAndArrange(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame().BaseWidget()
+	f := NewFrame()
 	a := geomNode(t, GeomPack, 0, 40, 10)
 	b := geomNode(t, GeomPack, 0, 100, 30)
-	GeomSet(a, "anchor", float64(AnchorW))
-	GeomSet(b, "anchor", float64(AnchorW))
+	a.Geom.Anchor = AnchorW
+	b.Geom.Anchor = AnchorW
 	f.Add(a)
 	f.Add(b)
 
@@ -41,22 +32,18 @@ func TestFramePackMeasureAndArrange(t *testing.T) {
 	require.Equal(t, 40, h)
 
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	testRD.frameArrange(f)
+	f.Arrange(testRD)
 	require.Equal(t, R(0, 0, 40, 10), R(a.X, a.Y, a.W, a.H))
 	require.Equal(t, R(0, 10, 100, 30), R(b.X, b.Y, b.W, b.H))
 }
 
 func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame().BaseWidget()
+	f := NewFrame()
 	f.Text = "F"
 	f.Padding = 5
-	c := NewLabel().BaseWidget()
-	c.SetGeomManager(GeomGrid)
-	GeomSet(c, "row", 0)
-	GeomSet(c, "column", 0)
-	GeomSet(c, "reqwidth", 20)
-	GeomSet(c, "reqheight", 10)
+	c := NewLabel("")
+	c.SetGeometry(Geom{Manager: GeomGrid, Reqw: 20, Reqh: 10})
 	f.Add(c)
 
 	_, h := Natural(f, testRD)
@@ -69,23 +56,23 @@ func TestFrameHeaderInsetsAndGrid(t *testing.T) {
 	require.Equal(t, IRound(1.25*float32(Unit())), frameHeaderH(f))
 
 	f.X, f.Y, f.W, f.H = 0, 0, 120, h
-	testRD.frameArrange(f)
+	f.Arrange(testRD)
 	require.Equal(t, R(l, top, 20, 10), R(c.X, c.Y, c.W, c.H))
 }
 
 func TestFrameGridWeights(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame().BaseWidget()
+	f := NewFrame()
 	a := geomNode(t, GeomGrid, -1, 10, 10)
 	b := geomNode(t, GeomGrid, -1, 10, 10)
-	GeomSet(a, "column", 0)
-	GeomSet(b, "column", 1)
-	GeomSet(a, "sticky", float64(AnchorW|AnchorE))
-	GeomSet(b, "sticky", float64(AnchorW|AnchorE))
+	a.Geom.Column = 0
+	b.Geom.Column = 1
+	a.Geom.Sticky = AnchorW | AnchorE
+	b.Geom.Sticky = AnchorW | AnchorE
 	f.Add(a)
 	f.Add(b)
-	FrameGridWeight(f, 1, 0, 1, 0)
-	FrameGridWeight(f, 1, 1, 1, 0)
+	f.SetGridWeight(1, 0, 1, 0)
+	f.SetGridWeight(1, 1, 1, 0)
 
 	require.Equal(t, 20, func() int {
 		w, _ := Natural(f, testRD)
@@ -93,22 +80,19 @@ func TestFrameGridWeights(t *testing.T) {
 		return w
 	}())
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
-	testRD.frameArrange(f)
+	f.Arrange(testRD)
 	require.Equal(t, R(0, 0, 100, 10), R(a.X, a.Y, a.W, a.H))
 	require.Equal(t, R(100, 0, 100, 10), R(b.X, b.Y, b.W, b.H))
 }
 
 func TestFramePlace(t *testing.T) {
 	regionSetup(t)
-	f := NewFrame().BaseWidget()
-	c := NewLabel().BaseWidget()
-	c.SetGeomManager(GeomPlace)
-	GeomSet(c, "relx", 0.5)
-	GeomSet(c, "rely", 0.5)
-	GeomSet(c, "anchor", float64(AnchorN|AnchorW)) // the point sits at the anchor
+	f := NewFrame()
+	c := NewLabel("")
+	c.SetGeometry(Geom{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: AnchorN | AnchorW})
 	f.Add(c)
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 100
-	testRD.frameArrange(f)
+	f.Arrange(testRD)
 	cw, ch := Natural(c, testRD)
 	require.Equal(t, R(100, 50, cw, ch), R(c.X, c.Y, c.W, c.H))
 }
@@ -191,64 +175,64 @@ func TestCanvasCItemSameImages(t *testing.T) {
 
 func TestCanvasDisplayList(t *testing.T) {
 	regionSetup(t)
-	c := NewCanvas().BaseWidget()
+	c := NewCanvas()
 	require.Equal(t, 10*Unit(), func() int {
 		w, _ := Natural(c, testRD)
 
 		return w
 	}())
 
-	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
-	CanvasSetItem(c, &CanvasItem{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})
-	require.Equal(t, 2, CanvasCount(c))
+	c.SetItem(&CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
+	c.SetItem(&CanvasItem{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})
+	require.Equal(t, 2, c.Count())
 
 	// replace by id, not a third item
-	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 12, 12}})
-	require.Equal(t, 2, CanvasCount(c))
-	d := canvasOf(c)
+	c.SetItem(&CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 12, 12}})
+	require.Equal(t, 2, c.Count())
+	d := &c.data
 	require.Equal(t, 0, canvasFind(d, 1))
 
-	CanvasRaise(c, 1, true)
+	c.Raise(1, true)
 	require.Equal(t, 1, canvasFind(d, 1))
 	require.Equal(t, 0, canvasFind(d, 2))
-	CanvasRaise(c, 1, false)
+	c.Raise(1, false)
 	require.Equal(t, 0, canvasFind(d, 1))
 
-	CanvasDelete(c, 2)
-	require.Equal(t, 1, CanvasCount(c))
+	c.Delete(2)
+	require.Equal(t, 1, c.Count())
 	require.Equal(t, -1, canvasFind(d, 2))
 
-	CanvasPutItem(c, 1, &CanvasItem{ID: 3, Type: ItemRect, Coords: []float32{1, 1, 2, 2}})
-	require.Equal(t, 2, CanvasCount(c))
-	CanvasTruncate(c, 1)
-	require.Equal(t, 1, CanvasCount(c))
-	CanvasDelete(c, -1)
-	require.Zero(t, CanvasCount(c))
+	c.PutItem(1, &CanvasItem{ID: 3, Type: ItemRect, Coords: []float32{1, 1, 2, 2}})
+	require.Equal(t, 2, c.Count())
+	c.Truncate(1)
+	require.Equal(t, 1, c.Count())
+	c.Delete(-1)
+	require.Zero(t, c.Count())
 }
 
 func TestCanvasHitItems(t *testing.T) {
 	regionSetup(t)
-	c := NewCanvas().BaseWidget()
-	c.Flags |= NFEvents
+	c := NewCanvas()
+	c.SetEvents(true)
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
-	SetPropNum(c, "hititems", 1)
-	CanvasSetItem(c, &CanvasItem{
+	c.SetHitItems(true)
+	c.SetItem(&CanvasItem{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1},
 	})
-	require.Equal(t, c, canvasHit(c, 20, 20))
-	require.Nil(t, canvasHit(c, 60, 60))
+	require.Same(t, c.BaseWidget(), c.Hit(20, 20))
+	require.Nil(t, c.Hit(60, 60))
 
 	// a hidden or no_hit item lets the pointer through
-	CanvasSetItem(c, &CanvasItem{
+	c.SetItem(&CanvasItem{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1,
 	})
-	require.Nil(t, canvasHit(c, 20, 20))
+	require.Nil(t, c.Hit(20, 20))
 
 	// without hititems the canvas takes the pointer everywhere
-	SetPropNum(c, "hititems", 0)
-	require.Equal(t, c, canvasHit(c, 60, 60))
+	c.SetHitItems(false)
+	require.Same(t, c.BaseWidget(), c.Hit(60, 60))
 }
 
 func TestCanvasImagePremultiplyRounds(t *testing.T) {

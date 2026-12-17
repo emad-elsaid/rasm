@@ -6,9 +6,12 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -19,27 +22,27 @@ func main() {
 	}
 
 	draftTitle, draftDescription := "", ""
-	tasks := ui.Column()
-	titleInput := widgets.TextField("Task", "", widgets.TextOpts{
+	tasks := kit.NewColumn()
+	titleInput := text.NewTextField("Task", "", text.TextOpts{
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := widgets.TextArea("", widgets.TextAreaOpts{
+	descriptionInput := text.NewTextArea("", text.TextAreaOpts{
 		Rows:     2,
 		OnChange: func(value string) { draftDescription = value },
 	})
 	addTask := func(title, description string) {
 		item := &todoTask{title: title, description: description}
-		tasks.Add(ui.Box(ui.Column(
-			widgets.Label(item.title, widgets.LabelOpts{Bold: true}),
-			widgets.Label(item.description),
+		tasks.Add(kit.NewBox(kit.NewColumn(
+			kit.NewLabel(item.title, kit.LabelOpts{Bold: true}),
+			kit.NewLabel(item.description),
 		)))
 	}
-	app := ui.NewAppWith("To-do", [2]int{520, 430}, ui.AppOpts{},
-		widgets.Label("My tasks"),
-		ui.Row(
+	app := app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
+		kit.NewLabel("My tasks"),
+		kit.NewRow(
 			titleInput,
-			widgets.Button("Add", widgets.ButtonOpts{
+			controls.NewButton("Add", controls.ButtonOpts{
 				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
@@ -53,10 +56,10 @@ func main() {
 				},
 			}),
 		),
-		widgets.Label("Description (optional)"),
+		kit.NewLabel("Description (optional)"),
 		descriptionInput,
-		widgets.Label("Your tasks"),
-		ui.ScrollView(tasks, ui.ScrollOpts{Height: 200}),
+		kit.NewLabel("Your tasks"),
+		kit.NewScrollView(tasks, kit.ScrollOpts{Height: 200}),
 	)
 	// #endregion todo-step-5
 	example.Run(app)

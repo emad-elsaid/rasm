@@ -28,7 +28,7 @@ func gauss(x, mu, sigma float64) float32 {
 }
 
 func editors(timeout time.Duration, dump string) {
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
@@ -57,18 +57,20 @@ func editors(timeout time.Duration, dump string) {
 	fmt.Printf("live frames=%d\n", win.Frames())
 }
 
-func addEditors(root *kit.Node) (*kit.Node, *kit.Node, *kit.Node, *kit.Node) {
-	root.Add(demoutil.Label("Color editors: ramp, curve, normal ball, histogram"))
+func addEditors(
+	root *kit.Column,
+) (*coloreditors.Ramp, *coloreditors.Curve, *coloreditors.Normal, *coloreditors.Histogram) {
+	root.Add(kit.NewLabel("Color editors: ramp, curve, normal ball, histogram"))
 
-	row := kit.NewRow().BaseWidget()
-	ramp := coloreditors.NewRamp().BaseWidget()
+	row := kit.NewRow()
+	ramp := coloreditors.NewRamp()
 	ramp.Weight = 2
 	coloreditors.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	coloreditors.RampSetInterpolation(ramp, 1) // ease
 
-	curve := coloreditors.NewCurve().BaseWidget()
+	curve := coloreditors.NewCurve()
 	curve.Weight = 2
 	coloreditors.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
@@ -76,10 +78,10 @@ func addEditors(root *kit.Node) (*kit.Node, *kit.Node, *kit.Node, *kit.Node) {
 	row.Add(curve)
 	root.Add(row)
 
-	row2 := kit.NewRow().BaseWidget()
-	normal := coloreditors.NewNormal().BaseWidget()
+	row2 := kit.NewRow()
+	normal := coloreditors.NewNormal()
 	normal.Weight = 1
-	hist := coloreditors.NewHistogram().BaseWidget()
+	hist := coloreditors.NewHistogram()
 	hist.Weight = 2
 	const nb = 48
 
@@ -98,7 +100,14 @@ func addEditors(root *kit.Node) (*kit.Node, *kit.Node, *kit.Node, *kit.Node) {
 	return ramp, curve, normal, hist
 }
 
-func checkEditors(win kit.HostWindow, ramp, curve, normal, hist *kit.Node, dump string) {
+func checkEditors(
+	win kit.HostWindow,
+	ramp *coloreditors.Ramp,
+	curve *coloreditors.Curve,
+	normal *coloreditors.Normal,
+	hist *coloreditors.Histogram,
+	dump string,
+) {
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, kit.Scale(), kit.Unit())
@@ -163,7 +172,7 @@ func checkEditors(win kit.HostWindow, ramp, curve, normal, hist *kit.Node, dump 
 		rl, rr, ncl, nrl, lum(hp), lum(hbg))
 }
 
-func exerciseEditors(ramp, curve, normal *kit.Node, ncy int) {
+func exerciseEditors(ramp *coloreditors.Ramp, curve *coloreditors.Curve, normal *coloreditors.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := coloreditors.RampCount(ramp)
 	ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})

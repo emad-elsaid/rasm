@@ -4,10 +4,11 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -17,13 +18,13 @@ func main() {
 		return
 	}
 	// #region sidebar
-	root := ui.Sidebar([]*kit.Node{
-		ui.PanelWith("Transform", ui.PanelOpts{Category: "Item"},
-			uiwidgets.Label("Location: 0, 0, 0",
-				uiwidgets.LabelOpts{})),
-		ui.PanelWith("Display", ui.PanelOpts{Category: "View"},
-			uiwidgets.Label("Show overlays",
-				uiwidgets.LabelOpts{})),
+	root := screen.NewSidebarWith([]kit.Widget{
+		panel.NewPanelWith("Transform", panel.PanelOpts{Category: "Item"},
+			kit.NewLabel("Location: 0, 0, 0",
+				kit.LabelOpts{})),
+		panel.NewPanelWith("Display", panel.PanelOpts{Category: "View"},
+			kit.NewLabel("Show overlays",
+				kit.LabelOpts{})),
 	})
 	// #endregion sidebar
 	example.Show("sidebar", 400, 240, root)
@@ -31,14 +32,14 @@ func main() {
 
 func alternate() {
 	// #region sidebar-alternate
-	root := ui.Sidebar([]*kit.Node{
-		ui.PanelWith("Transform", ui.PanelOpts{Category: "Item"},
-			uiwidgets.Label("Location: 0, 0, 0",
-				uiwidgets.LabelOpts{})),
-		ui.PanelWith("Display", ui.PanelOpts{Category: "View"},
-			uiwidgets.Label("Show overlays",
-				uiwidgets.LabelOpts{})),
-	}, ui.SidebarOpts{Current: 1})
+	root := screen.NewSidebarWith([]kit.Widget{
+		panel.NewPanelWith("Transform", panel.PanelOpts{Category: "Item"},
+			kit.NewLabel("Location: 0, 0, 0",
+				kit.LabelOpts{})),
+		panel.NewPanelWith("Display", panel.PanelOpts{Category: "View"},
+			kit.NewLabel("Show overlays",
+				kit.LabelOpts{})),
+	}, screen.SidebarOpts{Current: 1})
 	// #endregion sidebar-alternate
 	example.Show("sidebar", 400, 240, root)
 }

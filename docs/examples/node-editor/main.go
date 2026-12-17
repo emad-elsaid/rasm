@@ -4,11 +4,11 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	uinodes "github.com/emad-elsaid/bui-go/ui/nodes"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -19,37 +19,37 @@ func main() {
 	}
 	// #region node-editor
 	in := 0.5
-	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
-		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
+	value := nodeedit.NewGraphNodeWith("Value", nodeedit.GraphNodeOpts{
+		Outputs:  []nodeedit.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-220, 40},
 		Kind:     "input",
 	})
-	math := uinodes.GraphNode("Math", uinodes.GraphNodeOpts{
-		Inputs: []uinodes.Socket{
+	math := nodeedit.NewGraphNodeWith("Math", nodeedit.GraphNodeOpts{
+		Inputs: []nodeedit.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
 		},
-		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []nodeedit.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Body:     widgets.Dropdown("Mode", []string{"Add", "Multiply"}, "Add"),
+		Body:     menus.NewDropdown("Mode", []string{"Add", "Multiply"}, "Add"),
 	})
-	out := uinodes.GraphNode("Output", uinodes.GraphNodeOpts{
-		Inputs:   []uinodes.Socket{{Name: "Value", Type: "float"}},
+	out := nodeedit.NewGraphNodeWith("Output", nodeedit.GraphNodeOpts{
+		Inputs:   []nodeedit.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{220, 40},
 		Kind:     "output",
 	})
-	editor := uinodes.NodeEditor(
-		[]*kit.Node{value, math, out},
-		uinodes.NodeEditorOpts{
+	editor := nodeedit.NewNodeEditorWith(
+		[]*nodeedit.GraphNode{value, math, out},
+		nodeedit.NodeEditorOpts{
 			Height: new(12.0),
-			Links: []uinodes.NodeLink{
+			Links: []nodeedit.NodeLink{
 				{From: value, Out: 0, To: math, In: 0},
 				{From: math, Out: 0, To: out, In: 0},
 			},
 		},
 	)
-	app := ui.NewAppWith("Node editor", [2]int{760, 340}, ui.AppOpts{
+	app := app.NewAppWith("Node editor", [2]int{760, 340}, app.AppOpts{
 		Padding: new(12),
 		Spacing: new(8),
 	}, editor)
@@ -60,29 +60,29 @@ func main() {
 func alternate() {
 	// #region node-editor-alternate
 	value := 1.0
-	source := uinodes.GraphNode("Constant", uinodes.GraphNodeOpts{
-		Outputs: []uinodes.Socket{
+	source := nodeedit.NewGraphNodeWith("Constant", nodeedit.GraphNodeOpts{
+		Outputs: []nodeedit.Socket{
 			{Name: "Value", Type: "float"},
 		},
 		Location: [2]float64{-180, 20},
 		Kind:     "input",
 		Width:    160,
 	})
-	result := uinodes.GraphNode("Result", uinodes.GraphNodeOpts{
-		Inputs: []uinodes.Socket{
+	result := nodeedit.NewGraphNodeWith("Result", nodeedit.GraphNodeOpts{
+		Inputs: []nodeedit.Socket{
 			{Name: "Input", Type: "float", Value: &value},
 		},
 		Location:  [2]float64{80, 20},
 		Kind:      "output",
 		Collapsed: true,
 	})
-	editor := uinodes.NodeEditor(
-		[]*kit.Node{source, result},
-		uinodes.NodeEditorOpts{Height: new(10.0)},
+	editor := nodeedit.NewNodeEditorWith(
+		[]*nodeedit.GraphNode{source, result},
+		nodeedit.NodeEditorOpts{Height: new(10.0)},
 	)
-	app := ui.NewAppWith(
+	app := app.NewAppWith(
 		"Compact node editor", [2]int{680, 300},
-		ui.AppOpts{Padding: new(16), Spacing: new(10)}, editor,
+		app.AppOpts{Padding: new(16), Spacing: new(10)}, editor,
 	)
 	// #endregion node-editor-alternate
 	example.Run(app)

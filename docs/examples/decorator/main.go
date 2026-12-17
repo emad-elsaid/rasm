@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,14 +16,14 @@ func main() {
 		return
 	}
 	// #region decorator
-	node := uiwidgets.Decorator(false, uiwidgets.CheckOpts{})
+	node := controls.NewDecorator(false, controls.CheckOpts{})
 	// #endregion decorator
 	example.Show("decorator", 440, 100, node)
 }
 
 func alternate() {
 	// #region decorator-alternate
-	node := uiwidgets.Decorator(true, uiwidgets.CheckOpts{})
+	node := controls.NewDecorator(true, controls.CheckOpts{})
 	// #endregion decorator-alternate
 	example.Show("decorator", 440, 100, node)
 }

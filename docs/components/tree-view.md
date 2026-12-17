@@ -1,13 +1,13 @@
 # TreeView
 
-`ui/views` provides an indexed outliner tree. Arrows expand rows;
+`kit/widgets/lists` provides an indexed outliner tree. Arrows expand rows;
 double-click or `F2` renames. Toggle columns are clicked or dragged.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `roots` | `[]*views.TreeItem` | Root rows and their descendants. |
+| `roots` | `[]*lists.TreeItem` | Root rows and their descendants. |
 | `Rows` | `int` | Visible rows; defaults to 8. |
 | `Columns` | `[]string` | Toggle columns: hide, select, render, lock. |
 | `OnChange` | `func(*TreeItem)` | Called after selection changes. |
@@ -17,9 +17,10 @@ double-click or `F2` renames. Toggle columns are clicked or dragged.
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| Motion props | `map[string]any` | Initial, animate, transition. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
-`views.TreeView(roots, views.TreeViewOpts{...})` constructs the widget.
+`lists.NewTreeView(roots, lists.TreeViewOpts{...})` constructs the widget.
 Unknown names use checkmark/X icons. Expand/collapse reports an empty
 column name to `OnToggle`; this is not a toggle column. Programmatic
 helpers include `TreeViewRoots`, `SetTreeViewRoots`, `SelectedTreeItem`,

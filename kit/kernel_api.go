@@ -20,7 +20,7 @@ func CancelPress(ctx *Context, mods int) {
 
 // Is reports whether the widget at n implements T.
 func Is[T Widget](w Widget) bool {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return false
 	}
@@ -29,9 +29,19 @@ func Is[T Widget](w Widget) bool {
 	return ok
 }
 
+// As returns the concrete owner of w or the zero value if its type does not match.
+func As[T Widget](w Widget) T {
+	var owner T
+	if n := BaseOf(w); n != nil {
+		owner, _ = n.Widget.(T)
+	}
+
+	return owner
+}
+
 // Emit is bk_emit: the context's host hears the event.
 func Emit(w Widget, kind int, ref any, a, b float64) {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return
 	}
@@ -43,45 +53,49 @@ func Emit(w Widget, kind int, ref any, a, b float64) {
 // Changed is bk_changed: invalidate, the kit hook, then the event with
 // the new value as its payload.
 func Changed(w Widget) {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return
 	}
 	Invalidate(n)
-	if n.OnChange != nil {
-		n.OnChange(n)
+	if hook, ok := n.Widget.(interface{ beforeChange() }); ok {
+		hook.beforeChange()
 	}
-	Emit(n, EvChange, nil, n.Value, 0)
+	var value float64
+	if s, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
+		value = s.ScalarValue()
+	}
+	Emit(n, EvChange, nil, value, 0)
 }
 
 // NodeHasImage reports whether the node has an image source.
 func NodeHasImage(w Widget) bool {
-	n := baseOf(w)
+	n := BaseOf(w)
 
 	return n != nil && nodeImageRef(n) != nil
 }
 
 // DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
-func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) {
+func (rd *Renderer) DrawNodeImage(n *Base, r Rect, alpha float32) {
 	rd.nodeImageDraw(n, r, alpha)
 }
 
 // DrawNodeImageFit is imageRefDraw: the node's image with an explicit fit,
 // frame and destination box (the media widget primitive).
-func (rd *Renderer) DrawNodeImageFit(n *Node, fit, frame int, box [4]float32, alpha float32) {
+func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, alpha float32) {
 	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), fit, frame, box, alpha)
 }
 
 // RecordUndo is bk_undo_record: the "before" of an edit.
 func RecordUndo(w Widget, kind int) {
-	if n := baseOf(w); n != nil {
+	if n := BaseOf(w); n != nil {
 		recordUndo(n, kind)
 	}
 }
 
 // NodeRect is bk_node_rect.
 func NodeRect(w Widget) Rect {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return Rect{}
 	}
@@ -91,7 +105,7 @@ func NodeRect(w Widget) Rect {
 
 // AlphaOr is a widget's alpha while enabled.
 func AlphaOr(w Widget, on, off float32) float32 {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return off
 	}
@@ -104,7 +118,7 @@ func AlphaOr(w Widget, on, off float32) float32 {
 
 // StateOf is state_of: the theme state flags for a widget.
 func StateOf(w Widget) int {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return 0
 	}
@@ -114,37 +128,31 @@ func StateOf(w Widget) int {
 	} else if n.Hovered() {
 		st |= STHover
 	}
-	if n.Flags&NFEmboss == 0 {
+	if c, ok := n.Widget.(interface{ Embossed() bool }); ok && !c.Embossed() {
 		st |= STNoEmboss
 	}
-	if n.Flags&(NFSelected|NFSelect) != 0 {
+	if selected, ok := n.Widget.(interface{ IsSelected() bool }); ok && selected.IsSelected() {
 		st = (st &^ STHover) | STSelect // part of a multi-drag, or held
 	}
-	if n.Flags&NFActiveDefault != 0 {
+	if button, ok := n.Widget.(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
 		st |= STActiveDefault
 	}
 	// aligned column: only the bottom button draws the emboss
-	if n.Parent != nil && n.Parent.Flags&NFAlign != 0 && n.Corners&(CnrBL|CnrBR) == 0 &&
-		n.Parent.Has(CapColumn) {
+	if col := As[*Column](n.Parent); col != nil && col.Align && n.Corners&(CnrBL|CnrBR) == 0 {
 		st |= STAlignDown
 	}
 
 	return st
 }
 
-// FormatNumber is format_number.
-func FormatNumber(w Widget, v float64) string {
-	n := baseOf(w)
-	if n == nil {
-		return strconv.FormatFloat(v, 'f', -1, 64)
-	}
-	if n.Flags&NFInteger != 0 {
+// FormatNumber formats a value using the field's integer and precision settings.
+func (r *NumericRange) FormatNumber(v float64) string {
+	if r.Integer {
 		return strconv.Itoa(int(math.Floor(v + 0.5)))
 	}
-	// Blender's UI_calc_float_precision: more decimals for small values
-	prec := n.Precision
+	prec := r.Precision
 	if prec <= 6 {
-		prec = core.CalcFloatPrecision(n.Precision, v)
+		prec = core.CalcFloatPrecision(prec, v)
 	}
 
 	return strconv.FormatFloat(v, 'f', prec, 64)
@@ -153,8 +161,9 @@ func FormatNumber(w Widget, v float64) string {
 // BeginEdit is bk_begin_edit: another field's edit confirms first, but
 // the C leaves that field's edit pointer in place.
 func BeginEdit(w Widget, text string, selectAll bool) {
-	n := baseOf(w)
-	if n == nil {
+	n := BaseOf(w)
+	field, ok := n.owner().(interface{ editingState() *Editing })
+	if !ok {
 		return
 	}
 	ctx := n.Ctx()
@@ -166,8 +175,11 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 			editor.FinishEdit(true)
 		}
 	}
-	n.Edit = NewTextEdit(text, selectAll)
-	n.Edit.Mask = n.Mask
+	edit := NewTextEdit(text, selectAll)
+	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+		_, edit.Mask = style.InputStyle()
+	}
+	field.editingState().Edit = edit
 	if ctx != nil {
 		ctx.Focus = n
 		ctx.Cursor = -1 // re-evaluate (text cursor)
@@ -177,12 +189,12 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 
 // EditKey is bk_edit_key.
 func EditKey(w Widget, e *InputEvent) int {
-	n := baseOf(w)
-	if n == nil {
+	n := BaseOf(w)
+	if activeEdit(n) == nil {
 		return 0
 	}
 	ctx := n.Ctx()
-	res := TeKey(n.Edit, ctx, e.Text, e.Keysym, e.Mods)
+	res := TeKey(activeEdit(n), ctx, e.Text, e.Keysym, e.Mods)
 	if (res == TEConfirm || res == TECancel) && ctx != nil {
 		ctx.EndEdit(res == TEConfirm)
 	} else if (res == TENext || res == TEPrev) && ctx != nil {
@@ -199,16 +211,16 @@ func EditKey(w Widget, e *InputEvent) int {
 }
 
 // isEditable is is_editable: a field the Tab walk visits.
-func isEditable(n *Node) bool {
+func isEditable(n *Base) bool {
 	return n.Has(CapTextInput | CapTabStop)
 }
 
 // collectEditable is collect_editable.
-func collectEditable(n *Node, out []*Node) []*Node {
+func collectEditable(n *Base, out []*Base) []*Base {
 	if !n.Visible() || len(out) >= 512 {
 		return out
 	}
-	if n.Meta.Flags&ClsCollapsible != 0 && n.Flags&NFCollapsed != 0 {
+	if n.Meta.Flags&ClsCollapsible != 0 && collapsed(n) {
 		return out
 	}
 	if isEditable(n) && n.Enabled() {
@@ -223,7 +235,7 @@ func collectEditable(n *Node, out []*Node) []*Node {
 }
 
 // nextEditable is bk_next_editable.
-func nextEditable(from *Node, dir int) *Node {
+func nextEditable(from *Base, dir int) *Base {
 	top := from
 	for top.Parent != nil {
 		top = top.Parent
@@ -244,7 +256,8 @@ func nextEditable(from *Node, dir int) *Node {
 }
 
 // EditNext is bk_edit_next.
-func EditNext(from *Node, dir int) {
+func EditNext(widget Widget, dir int) {
+	from := BaseOf(widget)
 	if next := nextEditable(from, dir); next != nil {
 		if c, ok := next.Widget.(Activator); ok {
 			c.Activate()
@@ -252,61 +265,10 @@ func EditNext(from *Node, dir int) {
 	}
 }
 
-// NewColumn creates a column node.
-func NewColumn() *Column {
-	w := &Column{}
-	InitBase(w)
-
-	return w
-}
-
-// NewRow creates a row node.
-func NewRow() *Row {
-	w := &Row{}
-	InitBase(w)
-
-	return w
-}
-
 // NewSplit creates a split node.
 func NewSplit() *Split {
-	w := &Split{}
-	InitBase(w)
-
-	return w
-}
-
-// NewGrid creates a grid node.
-func NewGrid() *Grid {
-	w := &Grid{}
-	InitBase(w)
-	w.Columns = 2
-
-	return w
-}
-
-// NewBox creates a box node.
-func NewBox() *Box {
-	w := &Box{}
-	InitBase(w)
-	w.Padding = IRound(0.3 * float32(Unit()))
-
-	return w
-}
-
-// NewLabel creates a label node.
-func NewLabel() *Label {
-	w := &Label{}
-	InitBase(w)
-
-	return w
-}
-
-// NewSeparator creates a separator node.
-func NewSeparator() *Separator {
-	w := &Separator{}
-	InitBase(w)
-	w.Factor = 0.5
+	w := &Split{Split: 0.4}
+	InitBase(w, &w.StackLayout)
 
 	return w
 }
@@ -314,18 +276,7 @@ func NewSeparator() *Separator {
 // NewScroll creates a scroll node.
 func NewScroll() *Scroll {
 	w := &Scroll{}
-	InitBase(w)
-
-	return w
-}
-
-// NewScrollbar creates a scrollbar node.
-func NewScrollbar() *Scrollbar {
-	w := &Scrollbar{}
-	n := InitBase(w)
-	n.Flags |= NFVertical
-	n.Value = 0
-	n.Factor = 1
+	InitBase(w, &w.RowCount, &w.VerticalScroll)
 
 	return w
 }
@@ -333,15 +284,7 @@ func NewScrollbar() *Scrollbar {
 // NewFrame creates a frame node.
 func NewFrame() *Frame {
 	w := &Frame{}
-	InitBase(w)
-
-	return w
-}
-
-// NewCanvas creates a canvas node.
-func NewCanvas() *Canvas {
-	w := &Canvas{}
-	InitBase(w)
+	InitBase(w, &w.Background, &w.Caption)
 
 	return w
 }
@@ -349,9 +292,9 @@ func NewCanvas() *Canvas {
 // NewCustom creates a custom node.
 func NewCustom() *Custom {
 	w := &Custom{}
-	n := InitBase(w)
+	InitBase(w)
 	c := &w.data
-	c.node = n
+	c.node = w
 	customsMu.Lock()
 	customs = append([]*customData{c}, customs...)
 	customsMu.Unlock()

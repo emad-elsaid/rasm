@@ -1,7 +1,5 @@
 # Theming
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 A context owns its theme; the kit also keeps a process-wide default for new
 contexts. Theme and scale setters invalidate measurements and redraw the live
 contexts.
@@ -68,7 +66,7 @@ same := kit.ColorOf(color.White)   // anything color.Color
 faded := c.WithAlpha(0.5)
 ```
 
-`ui.Color` is an alias of `kit.Color`.
+`kit.Color` is an alias of `kit.Color`.
 
 `kit.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
 `Menu`, `Progress`, `Tab`, ...), region and panel colors, text colors and the
@@ -134,7 +132,7 @@ for i := range kit.IconListCount() {
 ```
 
 Widget constructors take icon names as strings, for example
-`widgets.Button("Run", widgets.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
+`controls.NewButton("Run", controls.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
 icon rather than failing.
 
 ## Animations
@@ -159,7 +157,7 @@ Nodes implement `anim.Target`, so a tween takes the node directly. This
 example animates a slider from zero to one. Add `node` to your app's tree:
 
 ```go
-node := widgets.NumberSlider("Level", 0)
+node := number.NewNumberSlider("Level", 0)
 vars := anim.DefaultMotionVars()
 vars.Duration = 0.4
 vars.Ease, _ = anim.ParseEase("easeOut")

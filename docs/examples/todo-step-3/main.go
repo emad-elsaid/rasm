@@ -4,30 +4,33 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region todo-step-3
-	tasks := ui.Column()
+	tasks := kit.NewColumn()
 
-	app := ui.NewAppWith("To-do", [2]int{420, 220}, ui.AppOpts{},
-		widgets.Label("My tasks"),
-		ui.Row(
-			widgets.TextField("Task", "", widgets.TextOpts{
+	app := app.NewAppWith("To-do", [2]int{420, 220}, app.AppOpts{},
+		kit.NewLabel("My tasks"),
+		kit.NewRow(
+			text.NewTextField("Task", "", text.TextOpts{
 				Placeholder: "Write a task",
 			}),
-			widgets.Button("Add", widgets.ButtonOpts{
+			controls.NewButton("Add", controls.ButtonOpts{
 				Fixed: true,
 				OnClick: func() {
-					tasks.Add(ui.Box(widgets.Label("New task")))
+					tasks.Add(kit.NewBox(kit.NewLabel("New task")))
 				},
 			}),
 		),
-		widgets.Label("Your tasks"),
-		ui.ScrollView(tasks, ui.ScrollOpts{Height: 100}),
+		kit.NewLabel("Your tasks"),
+		kit.NewScrollView(tasks, kit.ScrollOpts{Height: 100}),
 	)
 	// #endregion todo-step-3
 	example.Run(app)

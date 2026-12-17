@@ -25,34 +25,21 @@ func (ctx *Context) StartDragToggle(group, value int) {
 }
 
 // dragToggleApply is drag_toggle_apply.
-func (ctx *Context) dragToggleApply(under *Node) int {
+func (ctx *Context) dragToggleApply(under *Base) int {
 	if under == nil || under.Meta.DragGroup != ctx.DtGroup || !under.Enabled() {
 		return 0
 	}
-	if under == ctx.Grab || Btoi(under.Value != 0) == ctx.DtValue {
+	if under == ctx.Grab {
 		return 0
 	}
-
-	if under.Meta.DragGroup != DragGroupPanel {
-		under.SetValue(float64(ctx.DtValue))
-
-		return 1
+	if toggle, ok := under.Widget.(interface{ ApplyDragToggle(bool) bool }); ok {
+		return Btoi(toggle.ApplyDragToggle(ctx.DtValue != 0))
 	}
-	if !ctx.AnimRunning(under) {
-		if under.Flags&NFCollapsed != 0 {
-			under.Anim = 0
-		} else {
-			under.Anim = 1
-		}
+	value, ok := under.Widget.(scalarValue)
+	if !ok || Btoi(value.ScalarValue() != 0) == ctx.DtValue {
+		return 0
 	}
-	if ctx.DtValue != 0 {
-		under.Flags &^= NFCollapsed
-	} else {
-		under.Flags |= NFCollapsed
-	}
-	under.Value = float64(ctx.DtValue)
-	ctx.AnimBegin(under)
-	Relayout(under)
+	value.SetValue(float64(ctx.DtValue))
 
 	return 1
 }

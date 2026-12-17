@@ -1,4 +1,4 @@
-# ui/widgets.Separator
+# kit.NewSeparator
 
 Adds vertical separation, optionally drawing a horizontal line.
 
@@ -8,7 +8,7 @@ Adds vertical separation, optionally drawing a horizontal line.
 | --- | --- | --- |
 | `SeparatorOpts.Line` | `bool` | Draw a line when true. |
 | `SeparatorOpts.Factor` | `*float64` | Size in units; nil defaults to `0.5`. |
-| `SeparatorOpts.Opts` | `ui.Opts` | Shared component and motion options. |
+| `SeparatorOpts.Opts` | `kit.Opts` | Shared component and motion options. |
 
 ## Examples
 

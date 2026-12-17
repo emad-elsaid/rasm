@@ -44,7 +44,7 @@ func TestOverwriteLabelForTypedAbsolutePath(t *testing.T) {
 	existing := filepath.Join(other, "x.txt")
 	writeFile(t, existing, 1, time.Now())
 	n, f := newTestBrowser(t, dir)
-	kit.SetPropNum(n, "mode", float64(kit.FBModeSave))
+	n.SetMode(kit.FBModeSave)
 	f.fname.Text = existing
 	fbUpdateExec(f)
 	require.Equal(t, "Overwrite", f.bExec.Text)

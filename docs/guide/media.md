@@ -13,7 +13,7 @@ Omit `FS` to use ordinary OS paths. Video posters use the video’s filesystem.
 
 For in-memory pixels, `node.SetImage` and `node.SetImBuf` attach image
 data to an existing node. Image dimensions become available after the source
-header is read. Video control accessors include `VideoPlay`, `VideoPause`,
-`VideoSeek`, `VideoState`, and getters for mute, loop, volume, controls,
-autoplay, poster, fit, and audio effects. H.264 MP4 playback is silent.
-Use `node.Video().SetRate(rate)` to change the speed.
+header is read. For video, use `player := node.Video()` to access playback.
+Call `player.Play()`, `player.Pause()`, `player.Seek(seconds)` or
+`player.SetRate(rate)`. Read `player.State()` for the current playback state.
+H.264 MP4 playback is silent.

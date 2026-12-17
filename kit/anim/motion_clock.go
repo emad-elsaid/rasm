@@ -187,6 +187,7 @@ func killTween(c *Motion, obj Target, prop int) {
 
 // KillTarget is BK_anim_kill_target: stop and forget every motion of obj.
 func KillTarget(obj Target, prop int) {
+	obj = targetOwner(obj)
 	if obj == nil {
 		return
 	}

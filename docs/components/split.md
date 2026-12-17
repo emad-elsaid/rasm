@@ -1,4 +1,4 @@
-# ui.Split
+# kit.NewSplitWith
 
 Places two children side by side. `Factor` sets the left child's share of
 the available width. The gap between the children is spacing, not a drag handle.
@@ -7,7 +7,7 @@ the available width. The gap between the children is spacing, not a drag handle.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `left`, `right` | `*kit.Node` | The two children, in display order. |
+| `left`, `right` | `kit.Widget` | The two children, in display order. |
 | `SplitOpts.Factor` | `*float64` | Left fraction; nil defaults to `0.4`. |
 | `SplitOpts.StackOpts` | `StackOpts` | Shared sizing and layout options. |
 | `StackOpts.Opts` | `Opts` | Shared component and motion options. |

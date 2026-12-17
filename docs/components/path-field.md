@@ -1,6 +1,6 @@
 # PathField
 
-`github.com/emad-elsaid/bui-go/ui/templates` provides a path text field with
+`github.com/emad-elsaid/bui-go/kit/templates` provides a path text field with
 a folder button. Without a custom picker, the host's native chooser is used.
 
 ## Attributes
@@ -12,7 +12,7 @@ a folder button. Without a custom picker, the host's native chooser is used.
 | `Directory` | `bool` | Choose folders instead of files. |
 | `OnBrowse` | `func() string` | Custom picker result; return `""` when cancelled. |
 | `OnChange` | `func(string)` | Called when the path is edited. |
-| `StackOpts` | `core.StackOpts` | Shared description, sizing, visibility, spacing, and padding options. |
+| `StackOpts` | `kit.StackOpts` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 

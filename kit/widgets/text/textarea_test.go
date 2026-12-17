@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func textareaRig(t *testing.T, w, h int) *kit.Node {
+func textareaRig(t *testing.T, w, h int) *Textarea {
 	t.Helper()
-	ta := NewTextarea().BaseWidget()
+	ta := NewEmptyTextArea()
 	require.NotNil(t, ta)
 	ctx := kit.NewContext(ta)
 	ctx.WinW, ctx.WinH = w, h
@@ -29,7 +29,7 @@ func TestTextareaMeasureRows(t *testing.T) {
 	require.Equal(t, 12*testRD.Unit(), w)
 	require.Equal(t, 111, h, "eight default lines")
 
-	require.True(t, kit.SetPropNum(ta, "rows", 4))
+	ta.SetRows(4)
 	_, h = kit.Natural(ta, testRD)
 	require.Equal(t, 59, h, "Blender 5.3.1 four-line textbox at 1×")
 	require.Equal(t, 4, ta.Rows)
@@ -38,36 +38,56 @@ func TestTextareaMeasureRows(t *testing.T) {
 func TestTextareaPressFocusAndTyping(t *testing.T) {
 	ta := textareaRig(t, 240, 160)
 	ctx := ta.Ctx()
-	require.False(t, ctx.Focus == ta)
+	require.False(t, ctx.Focus == ta.BaseWidget())
 
 	TextareaSetText(ta, "abc\ndef")
 	// a click on the second line starts editing there
-	ctx.Press(testRD.Pad(), testRD.Pad()/2+taLineH(ta)+taLineH(ta)/2, 0)
-	require.Same(t, ta, ctx.Focus)
+	lineH := taLineH(ta)
+	ctx.Press(testRD.Pad(), testRD.Pad()/2+lineH+lineH/2, 0)
+	require.Same(t, ta.BaseWidget(), ctx.Focus)
 	require.Equal(t, 4, TextareaCaret(ta), "the offset at the start of line 2")
 
 	ctx.Key("X", "X", 0)
 	require.Equal(t, "abc\nXdef", TextareaText(ta))
 	ctx.Key("", "Return", 0)
 	require.Equal(t, "abc\nX\ndef", TextareaText(ta), "Return inserts a newline")
-	require.Same(t, ta, ctx.Focus, "Return keeps the text area focused")
+	require.Same(t, ta.BaseWidget(), ctx.Focus, "Return keeps the text area focused")
 	ctx.Key("\t", "Tab", 0)
 	require.Equal(t, "abc\nX\n    def", TextareaText(ta), "Tab inserts four spaces")
 	require.Equal(t, "abc\nX\n    def", TextareaText(ta))
 }
 
-func TestTextareaValueProperty(t *testing.T) {
+func TestTextareaTextValue(t *testing.T) {
 	ta := textareaRig(t, 200, 100)
-	require.True(t, kit.SetPropStr(ta, "value", "one\ntwo"))
+	ta.SetTextValue("one\ntwo")
 	require.Equal(t, "one\ntwo", TextareaText(ta))
-	s, ok := kit.GetPropStr(ta, "value")
-	require.True(t, ok)
-	require.Equal(t, "one\ntwo", s)
+	require.Equal(t, "one\ntwo", ta.TextValue())
 
 	TextareaInsert(ta, 3, "!")
-	require.Equal(t, "one!\ntwo", TextareaText(ta))
+	require.Equal(t, "one!\ntwo", ta.TextValue())
 	TextareaDelete(ta, 3, 4)
 	require.Equal(t, "one\ntwo", TextareaText(ta))
+}
+
+func TestTextareaSetValueString(t *testing.T) {
+	var changes []string
+	ta := NewTextArea("", TextAreaOpts{OnChange: func(value string) {
+		changes = append(changes, value)
+	}})
+	ctx := kit.NewContext(ta)
+	ta.SetTextValue("first")
+	ta.SetValueString("first")
+	require.Empty(t, changes)
+
+	ctx.InInput++
+	ta.SetValueString("two\nlines")
+	ctx.InInput--
+	require.Equal(t, "two\nlines", TextareaText(ta))
+	require.Equal(t, []string{"two\nlines"}, changes)
+	undo, _ := ctx.UndoDepth()
+	require.Equal(t, 1, undo)
+	require.True(t, ctx.UndoOnce())
+	require.Equal(t, "first", ta.TextValue())
 }
 
 func TestTextareaColumnMemory(t *testing.T) {
@@ -178,46 +198,54 @@ func TestTextareaScrollFollowsCaret(t *testing.T) {
 	}
 	b.WriteString("last")
 	TextareaSetText(ta, b.String())
-	require.True(t, kit.SetPropNum(ta, "rows", 4))
+	ta.SetRows(4)
 
 	ctx.Layout()
 	vis := visibleLines(ta)
 	require.Less(t, vis, 8)
 	TextareaSetCaret(ta, 0)
 	TextareaSee(ta, 0)
-	require.Equal(t, 0, taData(ta).scroll)
+	require.Equal(t, 0, ta.scroll)
 
 	TextareaSetCaret(ta, len(TextareaText(ta)))
 	TextareaSee(ta, TextareaCaret(ta))
-	require.Equal(t, taData(ta).nlines-vis, taData(ta).scroll)
+	require.Equal(t, ta.nlines-vis, ta.scroll)
 
-	first, visible, total := textareaView(ta, 0)
-	require.Equal(t, taData(ta).nlines-vis, first)
+	first, visible, total := ta.View(0)
+	require.Equal(t, ta.nlines-vis, first)
 	require.Equal(t, vis, visible)
-	require.Equal(t, taData(ta).nlines, total)
+	require.Equal(t, ta.nlines, total)
 
 	// typing at the end keeps the last line in view
 	ctx.FocusNode(ta)
 	ctx.Key("!", "!", 0)
-	require.Equal(t, taData(ta).nlines-vis, taData(ta).scroll)
+	require.Equal(t, ta.nlines-vis, ta.scroll)
 }
 
 func TestTextareaWrapping(t *testing.T) {
 	ta := textareaRig(t, 100, 100)
-	require.True(t, kit.SetPropNum(ta, "grow", 1))
+	ta.SetGrow(true)
 	TextareaSetText(ta, strings.Repeat("word ", 30))
 	ctx := ta.Ctx()
 	ctx.Layout()
 
-	tf := taData(ta)
-	require.Greater(t, tf.nlines, 1)
-	require.True(t, tf.soft[1], "a wrapped line continues the one before")
+	require.Greater(t, ta.nlines, 1)
+	require.True(t, ta.soft[1], "a wrapped line continues the one before")
 
-	for i := 1; i < len(tf.lines); i++ {
-		require.Greater(t, tf.lines[i], tf.lines[i-1])
+	for i := 1; i < len(ta.lines); i++ {
+		require.Greater(t, ta.lines[i], ta.lines[i-1])
 	}
-	_, _, total := textareaView(ta, 0)
-	require.Equal(t, tf.nlines, total)
+	_, _, total := ta.View(0)
+	require.Equal(t, ta.nlines, total)
+
+	ta.SetGrow(false)
+	ta.SetHTML(true)
+	require.True(t, ta.HTMLMode())
+	_, _, wrapped := ta.View(0)
+	require.Equal(t, total, wrapped)
+	ta.SetHTML(false)
+	_, _, unwrapped := ta.View(0)
+	require.Equal(t, 1, unwrapped)
 }
 
 func TestTextareaCaretDrawPixels(t *testing.T) {
@@ -228,7 +256,7 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
-	taData(ta).scroll = 0
+	ta.scroll = 0
 
 	kit.DrawTree(ta, testRD)
 	bg := pixel(testRD.R, 200, 100)
@@ -275,7 +303,7 @@ func TestTextareaSpans(t *testing.T) {
 	TextareaSetText(ta, "abc")
 	TextareaSetSpans(ta, []TextSpan{{Start: 1, End: 2}})
 	TextareaInsert(ta, 0, "X")
-	sp := taData(ta).spans
+	sp := ta.spans
 	require.Equal(t, 2, sp[0].Start, "a span follows text inserted before it")
 	require.Equal(t, 3, sp[0].End)
 	TextareaDelete(ta, 0, 1)

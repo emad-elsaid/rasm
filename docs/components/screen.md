@@ -2,7 +2,7 @@
 
 A screen arranges editor areas in visual order. `AxisV` splits
 left/right; `AxisH` splits top/bottom. `Factor` is the first area's
-share. `ScreenLayout` serializes the arrangement for restoration.
+share. `s.Layout()` serializes the arrangement for restoration.
 
 ## Attributes
 
@@ -13,12 +13,12 @@ share. `ScreenLayout` serializes the arrangement for restoration.
 | `Saved` | `string` | Serialized layout to restore when creating the screen. |
 | `ResizeOnly` | `bool` | Restrict operations to resizing edges. |
 | `Transparent` | `bool` | Let the host draw region contents. |
-| `OnArea` | `func(*kit.Node, int, int)` | Called for area events. |
-| `OnWindow` | `func(*kit.Node)` | Called when an area is dragged out. |
+| `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
+| `OnWindow` | `func(*screen.Area)` | Called when an area is dragged out. |
 | `OnChange` | `func(string)` | Called with the updated layout JSON. |
 
-`Screen(opts, areas...)` takes area templates in visual order.
-`SetScreenLayout` returns false if restoration fails.
+`screen.NewScreenWith(opts, areas...)` takes area templates in visual order.
+`s.SetLayout(saved)` returns false if restoration fails.
 
 ## Examples
 

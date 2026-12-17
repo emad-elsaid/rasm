@@ -16,14 +16,9 @@ func NewNodeEditor() *NodeEditor {
 // NewGraphNode creates a GraphNode node.
 func NewGraphNode() *GraphNode {
 	w := &GraphNode{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.ColorField, &w.Disclosure)
 	w.data.width = 140 // the default node width
 	w.Color = [4]float32{0.18, 0.18, 0.18, 1}
 
 	return w
-}
-
-// RemoveGraphNode removes a node from the editor and renumbers or drops its links.
-func RemoveGraphNode(editor, node *kit.Node) {
-	editor.Remove(node)
 }

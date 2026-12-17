@@ -25,27 +25,25 @@ import (
 )
 
 type scene struct {
-	screen  *kit.Node
-	left    *kit.Node
-	right   *kit.Node
-	hdrL    *kit.Node
-	hdrR    *kit.Node
-	mainL   *kit.Node
-	mainR   *kit.Node
-	footer  *kit.Node
-	sidebar *kit.Node
-	editor  *kit.Node
+	screen  *screen.Screen
+	left    *screen.Area
+	right   *screen.Area
+	hdrL    *screen.Areaheader
+	hdrR    *screen.Areaheader
+	mainL   *kit.Label
+	mainR   *kit.Label
+	footer  *kit.Label
+	sidebar *screen.Sidebar
+	editor  *screen.Area
 }
 
-func header(name string) *kit.Node {
-	h := screen.NewAreaheader().BaseWidget()
-	b := controls.NewButton().BaseWidget()
-	b.Text = name
+func header(name string) *screen.Areaheader {
+	h := screen.NewEmptyAreaHeader()
+	b := controls.NewButton(name)
 	b.Weight = 0
-	sep := kit.NewSeparator().BaseWidget()
+	sep := kit.NewSeparator()
 	sep.Weight = 1 // a header spacer shares the spare width
-	o := controls.NewButton().BaseWidget()
-	o.Text = "Options"
+	o := controls.NewButton("Options")
 	o.Weight = 0
 
 	h.Add(b)
@@ -55,8 +53,8 @@ func header(name string) *kit.Node {
 	return h
 }
 
-func panel(name, category string) *kit.Node {
-	p := panelw.NewPanel().BaseWidget()
+func panel(name, category string) *panelw.Panel {
+	p := panelw.NewPanel("")
 	p.Text = name
 	p.Category = category
 
@@ -65,14 +63,14 @@ func panel(name, category string) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.screen = screen.NewScreen().BaseWidget()
-	s.editor = screen.NewArea("3D Viewport").BaseWidget()
+	s.screen = screen.NewScreen()
+	s.editor = screen.NewArea("3D Viewport")
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
 	}
 
 	// the split: the original area keeps the left part
-	s.right = screen.AreaSplit(s.editor, screen.AxisV, 0.55)
+	s.right = screen.SplitArea(s.editor, screen.AxisV, 0.55)
 	if s.right == nil {
 		log.Fatal("cannot split the area")
 	}
@@ -85,14 +83,14 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = demoutil.Label("Status: ready")
+	s.footer = kit.NewLabel("Status: ready")
 	screen.RegionSetName(s.footer, "footer")
 	screen.RegionSetSide(s.footer, "bottom")
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
 	screen.RegionSetHidden(s.footer, true)
-	s.mainL = demoutil.Label("3D Viewport")
+	s.mainL = kit.NewLabel("3D Viewport")
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -104,28 +102,30 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
-	s.sidebar = screen.NewSidebar().BaseWidget()
+	s.sidebar = screen.NewSidebar()
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}
 	item := panel("Transform", "Item")
-	item.Body.Add(demoutil.Label("Location"))
-	item.Body.Add(demoutil.Label("Rotation"))
-	item.Body.Add(demoutil.Label("Scale"))
+	item.Body.Add(kit.NewLabel("Location"))
+	item.Body.Add(kit.NewLabel("Rotation"))
+	item.Body.Add(kit.NewLabel("Scale"))
 
 	tool := panel("Snap", "Tool")
-	tool.Body.Add(demoutil.Label("Increment"))
-	tool.Body.Add(demoutil.Label("Absolute Grid"))
+	tool.Body.Add(kit.NewLabel("Increment"))
+	tool.Body.Add(kit.NewLabel("Absolute Grid"))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = demoutil.Label("Properties")
+	s.mainR = kit.NewLabel("Properties")
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}
 }
 
-func rectOf(n *kit.Node) kit.Rect {
+func rectOf(w kit.Widget) kit.Rect {
+	n := w.BaseWidget()
+
 	return kit.R(n.X, n.Y, n.W, n.H)
 }
 
@@ -143,7 +143,7 @@ func run(timeout time.Duration, dump string) int {
 	kit.SetScale(1)
 	s := buildScene()
 	ctx := kit.NewContext(s.screen)
-	ctx.ContextMenuOpener = menus.OpenMenu
+	menus.Bind(ctx)
 
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")
@@ -264,7 +264,7 @@ func (s *scene) checkMaximize(win kit.HostWindow, ctx *kit.Context, divider int)
 
 // shortLayout is the screen's saved layout, trimmed for the log.
 func shortLayout(s *scene) string {
-	l := screen.ScreenLayout(s.screen)
+	l := s.screen.Layout()
 	if len(l) > 240 {
 		return l[:240] + "..."
 	}

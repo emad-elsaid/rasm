@@ -1,387 +1,427 @@
-// Typed property setters. They delegate to the property layer so the
-// relayout/invalidate/undo rules stay exactly the C's, and give Go code
-// a checked call instead of a property-name string.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
-// SetText replaces the displayed text and requests layout.
-func (n *Node) SetText(s string) {
-	SetPropStr(n, "text", s)
-}
+import "unicode/utf8"
 
-// SetTitle sets the title using the same text storage as SetText.
-func (n *Node) SetTitle(s string) {
-	SetPropStr(n, "title", s)
+// SetText replaces the displayed text and requests layout.
+func (v *Caption) SetText(s string) {
+	n := v.owner
+	n.Stale()
+	v.Text = s
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetLabel changes the widget label and requests layout.
-func (n *Node) SetLabel(s string) {
-	SetPropStr(n, "label", s)
+func (v *LabelText) SetLabel(s string) {
+	n := v.owner
+	n.Stale()
+	v.Label = s
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetDescription supplies the text shown in the widget's tooltip.
-func (n *Node) SetDescription(s string) {
-	SetPropStr(n, "description", s)
+func (n *Base) SetDescription(s string) {
+	n.Stale()
+	n.Desc = s
 }
 
 // SetPlaceholder sets the hint displayed when a field is empty.
-func (n *Node) SetPlaceholder(s string) {
-	SetPropStr(n, "placeholder", s)
+func (v *FieldStyle) SetPlaceholder(s string) {
+	n := v.owner
+	n.Stale()
+	v.Placeholder = s
+	Invalidate(n)
 }
 
 // SetSuffix sets the text appended to the displayed value.
-func (n *Node) SetSuffix(s string) {
-	SetPropStr(n, "suffix", s)
-}
-
-// SetCategory changes the category used to group the widget.
-func (n *Node) SetCategory(s string) {
-	SetPropStr(n, "category", s)
+func (v *NumericRange) SetSuffix(s string) {
+	n := v.owner
+	n.Stale()
+	v.Suffix = s
+	Invalidate(n)
 }
 
 // SetMask displays the first rune of s in place of each character; an empty string restores plain text.
-func (n *Node) SetMask(s string) {
-	SetPropStr(n, "mask", s)
+func (v *FieldStyle) SetMask(s string) {
+	n := v.owner
+	n.Stale()
+	v.Mask = 0
+	if s != "" {
+		v.Mask, _ = utf8.DecodeRuneInString(s)
+	}
+	if edit := activeEdit(n); edit != nil {
+		edit.Mask = v.Mask
+	}
+	Invalidate(n)
 }
 
-// SetTextAlign accepts "center" or "right" and otherwise aligns text to the left.
-func (n *Node) SetTextAlign(a string) {
-	SetPropStr(n, "text_align", a)
+// SetTextAlign selects AlignLeft, AlignCenter or AlignRight.
+func (v *Label) SetTextAlign(a int) {
+	n := &v.Base
+	n.Stale()
+	v.Align = a
+	Invalidate(n)
 }
 
 // SetIconName looks up the normal icon by registry name.
-func (n *Node) SetIconName(name string) {
-	SetPropStr(n, "icon", name)
-}
-
-// SetIconOnName looks up the icon shown in the on state by registry name.
-func (n *Node) SetIconOnName(name string) {
-	SetPropStr(n, "icon_on", name)
+func (v *LeadingIcon) SetIconName(name string) {
+	v.SetIcon(IconsLookup(name))
 }
 
 // SetIcon selects the normal icon by numeric ID.
-func (n *Node) SetIcon(id int) {
-	SetPropNum(n, "icon", float64(id))
-}
-
-// SetIconOn selects the on-state icon by numeric ID.
-func (n *Node) SetIconOn(id int) {
-	n.IconOn = id
+func (v *LeadingIcon) SetIcon(id int) {
+	n := v.owner
+	n.Stale()
+	v.Icon = id
+	Relayout(n)
 	Invalidate(n)
 }
 
 // SetWeight sets the relative share of available layout space.
-func (n *Node) SetWeight(w float32) {
-	SetPropNum(n, "weight", float64(w))
+func (n *Base) SetWeight(w float32) {
+	n.Stale()
+	n.Weight = w
+	Relayout(n)
 }
 
 // SetFill controls whether the widget fills its allotted space.
-func (n *Node) SetFill(on bool) {
-	SetPropNum(n, "fill", Btof(on))
+func (n *Base) SetFill(on bool) {
+	n.Stale()
+	n.Fill = Btoi(on)
+	Relayout(n)
 }
 
 // SetFactor updates the widget's numeric factor.
-func (n *Node) SetFactor(f float64) {
-	SetPropNum(n, "factor", f)
+func (v *FactorValue) SetFactor(f float64) {
+	n := v.owner
+	n.Stale()
+	v.Factor = f
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetMin sets the lower bound for numeric input.
-func (n *Node) SetMin(v float64) {
-	SetPropNum(n, "min", v)
+func (v *ValueRange) SetMin(value float64) {
+	n := v.owner
+	n.Stale()
+	v.Vmin = value
+	v.HasMin = true
 }
 
 // SetMax sets the upper bound for numeric input.
-func (n *Node) SetMax(v float64) {
-	SetPropNum(n, "max", v)
+func (v *ValueRange) SetMax(value float64) {
+	n := v.owner
+	n.Stale()
+	v.Vmax = value
+	v.HasMax = true
 }
 
 // SetDefault sets the value restored by a reset.
-func (n *Node) SetDefault(v float64) {
-	SetPropNum(n, "default", v)
+func (v *Scalar) SetDefault(value float64) {
+	n := v.owner
+	n.Stale()
+	v.Defval = value
+	v.defaultSet = true
 }
 
 // SetStep sets the increment used for numeric adjustments.
-func (n *Node) SetStep(v float64) {
-	SetPropNum(n, "step", v)
+func (v *NumericRange) SetStep(value float64) {
+	n := v.owner
+	n.Stale()
+	v.Step = value
 }
 
 // SetPrecision sets the number of decimal places displayed.
-func (n *Node) SetPrecision(p int) {
-	SetPropNum(n, "precision", float64(p))
+func (v *NumericRange) SetPrecision(p int) {
+	n := v.owner
+	n.Stale()
+	v.Precision = p
+	Invalidate(n)
 }
 
 // SetSpacing sets the gap between children in pixels.
-func (n *Node) SetSpacing(px int) {
-	SetPropNum(n, "spacing", float64(px))
+func (v *StackLayout) SetSpacing(px int) {
+	n := v.owner
+	n.Stale()
+	v.Spacing = px
+	Relayout(n)
 }
 
 // SetPadding sets the inset around children in pixels.
-func (n *Node) SetPadding(px int) {
-	SetPropNum(n, "padding", float64(px))
+func (v *StackLayout) SetPadding(px int) {
+	n := v.owner
+	n.Stale()
+	v.Padding = px
+	Relayout(n)
 }
 
 // SetColumns sets the requested column count.
-func (n *Node) SetColumns(c int) {
-	SetPropNum(n, "columns", float64(c))
+func (v *Grid) SetColumns(c int) {
+	n := &v.Base
+	n.Stale()
+	v.Columns = c
+	Relayout(n)
 }
 
 // SetRows sets the requested row count.
-func (n *Node) SetRows(r int) {
-	SetPropNum(n, "rows", float64(r))
-}
-
-// SetTile sets the tile size for a grid view.
-func (n *Node) SetTile(t float32) {
-	SetPropNum(n, "tile", float64(t))
+func (v *RowCount) SetRows(r int) {
+	n := v.owner
+	n.Stale()
+	v.Rows = r
+	Relayout(n)
 }
 
 // SetHeight sets the requested height in widget units.
-func (n *Node) SetHeight(u float32) {
-	SetPropNum(n, "height", float64(u))
-}
-
-// SetSplit sets the fraction of space allocated to the first side of a split.
-func (n *Node) SetSplit(f float32) {
-	SetPropNum(n, "split", float64(f))
+func (n *Base) SetHeight(u float32) {
+	n.Stale()
+	n.HeightUnits = u
+	Relayout(n)
 }
 
 // SetScroll sets the vertical scroll offset in pixels.
-func (n *Node) SetScroll(px int) {
-	SetPropNum(n, "scroll", float64(px))
+func (v *VerticalScroll) SetScroll(px int) {
+	n := v.owner
+	n.Stale()
+	v.Scroll = px
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetScrollX sets the horizontal scroll offset in pixels.
-func (n *Node) SetScrollX(px int) {
-	SetPropNum(n, "scroll_x", float64(px))
+func (v *HorizontalScroll) SetScrollX(px int) {
+	n := v.owner
+	n.Stale()
+	v.ScrollX = px
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetCurrent selects the active item by index.
-func (n *Node) SetCurrent(i int) {
-	SetPropNum(n, "current", float64(i))
+func (v *Selection) SetCurrent(i int) {
+	n := v.owner
+	n.Stale()
+	v.Current = i
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetFontScale scales text relative to the default font size.
-func (n *Node) SetFontScale(s float32) {
-	SetPropNum(n, "font_scale", float64(s))
+func (n *Base) SetFontScale(s float32) {
+	n.Stale()
+	n.FontScale = s
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetRadius overrides the corner radius; a negative value restores the default.
-func (n *Node) SetRadius(r float32) {
-	SetPropNum(n, "radius", float64(r))
-}
-
-// SetSelMode sets the widget's selection policy.
-func (n *Node) SetSelMode(m int) {
-	SetPropNum(n, "selmode", float64(m))
+func (n *Base) SetRadius(r float32) {
+	n.Stale()
+	n.HasRadius = r >= 0
+	n.Radius = r
+	Invalidate(n)
 }
 
 // SetCursor overrides the hover cursor; a negative value restores the widget default.
-func (n *Node) SetCursor(c int) {
-	SetPropNum(n, "cursor", float64(c))
-}
-
-// SetAlpha controls whether the widget exposes the alpha channel.
-func (n *Node) SetAlpha(on bool) {
-	SetPropNum(n, "alpha", Btof(on))
+func (n *Base) SetCursor(c int) {
+	n.Stale()
+	n.CursorOverride = max(c+1, 0)
 }
 
 // SetVisible includes or excludes the widget from layout and drawing.
-func (n *Node) SetVisible(on bool) {
-	SetPropNum(n, "visible", Btof(on))
+func (n *Base) SetVisible(on bool) {
+	n.setInteractive(&n.visible, on, true)
 }
 
 // SetEnabled controls whether the widget accepts interaction.
-func (n *Node) SetEnabled(on bool) {
-	SetPropNum(n, "enabled", Btof(on))
+func (n *Base) SetEnabled(on bool) {
+	n.setInteractive(&n.enabled, on, false)
 }
 
 // SetAlign joins adjacent controls into an aligned group.
-func (n *Node) SetAlign(on bool) {
-	SetPropNum(n, "align", Btof(on))
+func (v *StackLayout) SetAlign(on bool) {
+	n := v.owner
+	n.updateStyle(&v.Align, on, true)
 }
 
 // SetEmboss toggles the raised or recessed control background.
-func (n *Node) SetEmboss(on bool) {
-	SetPropNum(n, "emboss", Btof(on))
-}
-
-// SetVertical switches between vertical and horizontal layout.
-func (n *Node) SetVertical(on bool) {
-	SetPropNum(n, "vertical", Btof(on))
-}
-
-// SetIconOnly hides the label while keeping the icon visible.
-func (n *Node) SetIconOnly(on bool) {
-	SetPropNum(n, "icon_only", Btof(on))
+func (v *Relief) SetEmboss(on bool) {
+	n := v.owner
+	n.updateStyle(&v.Emboss, on, false)
 }
 
 // SetCollapsed hides or reveals collapsible content.
-func (n *Node) SetCollapsed(on bool) {
-	SetPropNum(n, "collapsed", Btof(on))
+func (v *Disclosure) SetCollapsed(on bool) {
+	n := v.owner
+	n.updateStyle(&v.Collapsed, on, true)
 }
 
 // SetInteger switches numeric input to whole values.
-func (n *Node) SetInteger(on bool) {
-	SetPropNum(n, "integer", Btof(on))
-}
-
-// SetPinned changes the panel's pinned state.
-func (n *Node) SetPinned(on bool) {
-	SetPropNum(n, "pinned", Btof(on))
+func (v *NumericRange) SetInteger(on bool) {
+	n := v.owner
+	n.updateStyle(&v.Integer, on, false)
 }
 
 // SetLive controls whether text edits emit changes before confirmation.
-func (n *Node) SetLive(on bool) {
-	SetPropNum(n, "live", Btof(on))
-}
-
-// SetSquare requests a square color picker for a swatch.
-func (n *Node) SetSquare(on bool) {
-	SetPropNum(n, "square", Btof(on))
-}
-
-// SetDirectory marks the widget as a directory selector.
-func (n *Node) SetDirectory(on bool) {
-	SetPropNum(n, "directory", Btof(on))
+func (v *FieldStyle) SetLive(on bool) {
+	n := v.owner
+	n.updateStyle(&v.Live, on, false)
 }
 
 // SetLine controls whether a separator draws a line or only adds space.
-func (n *Node) SetLine(on bool) {
-	SetPropNum(n, "line", Btof(on))
+func (v *Separator) SetLine(on bool) {
+	n := &v.Base
+	n.updateStyle(&v.Line, on, false)
 }
 
 // SetBold toggles bold text and requests layout.
-func (n *Node) SetBold(on bool) {
-	SetPropNum(n, "bold", Btof(on))
+func (v *Label) SetBold(on bool) {
+	n := &v.Base
+	n.updateStyle(&v.Bold, on, true)
 }
 
 // SetEvents enables direct input and configuration events on the node.
-func (n *Node) SetEvents(on bool) {
-	SetPropNum(n, "events", Btof(on))
+func (n *Base) SetEvents(on bool) {
+	n.updateStyle(&n.events, on, false)
 }
 
 // SetNoPropagate prevents child sizes from determining the frame's natural size.
-func (n *Node) SetNoPropagate(on bool) {
-	SetPropNum(n, "nopropagate", Btof(on))
+func (n *Frame) SetNoPropagate(on bool) {
+	n.updateStyle(&n.NoPropagate, on, true)
 }
 
 // SetViewEvents requests notifications when the visible range changes.
-func (n *Node) SetViewEvents(on bool) {
-	SetPropNum(n, "viewevents", Btof(on))
-}
-
-// SetNoScrollbar hides the scrollbar and reclaims its layout space.
-func (n *Node) SetNoScrollbar(on bool) {
-	SetPropNum(n, "noscrollbar", Btof(on))
-}
-
-// SetOpaque lets the renderer skip clearing the background behind an opaque root.
-func (n *Node) SetOpaque(on bool) {
-	SetPropNum(n, "opaque", Btof(on))
-}
-
-// SetHTML requests browser-style interaction and appearance.
-func (n *Node) SetHTML(on bool) {
-	SetPropNum(n, "html", Btof(on))
-}
-
-// SetBare toggles the widget's bare appearance flag.
-func (n *Node) SetBare(on bool) {
-	SetPropNum(n, "bare", Btof(on))
-}
-
-// SetActiveDefault marks the widget as the default action.
-func (n *Node) SetActiveDefault(on bool) {
-	SetPropNum(n, "active_default", Btof(on))
-}
-
-// SetSelect toggles the selected appearance.
-func (n *Node) SetSelect(on bool) {
-	SetPropNum(n, "select", Btof(on))
+func (n *Base) SetViewEvents(on bool) {
+	n.Stale()
+	if on == n.ViewEventsEnabled() {
+		return
+	}
+	if on {
+		viewWatchers++
+		n.viewSeen = new([4]float32)
+	} else {
+		n.viewSeen = nil
+	}
+	n.Invalidate()
 }
 
 // SetItems replaces the ordered list of item labels.
-func (n *Node) SetItems(v []string) {
-	SetPropStrs(n, "items", v)
+func (v *ChoiceItems) SetItems(value []string) {
+	n := v.owner
+	n.Stale()
+	v.Items = append([]string(nil), value...)
+	if s, ok := n.Widget.(interface{ clampItems(int) }); ok {
+		s.clampItems(len(value))
+	}
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetIconNames assigns icons by registry name in item order.
-func (n *Node) SetIconNames(v []string) {
-	SetPropStrs(n, "icons", v)
-}
-
-// SetShortcuts assigns shortcut labels in item order.
-func (n *Node) SetShortcuts(v []string) {
-	SetPropStrs(n, "shortcuts", v)
-}
-
-// SetHeaders replaces the column headings.
-func (n *Node) SetHeaders(v []string) {
-	SetPropStrs(n, "headers", v)
-}
-
-// SetGroups marks each side tab that starts a group with "1".
-func (n *Node) SetGroups(v []string) {
-	SetPropStrs(n, "groups", v)
+func (v *IconItems) SetIconNames(value []string) {
+	n := v.owner
+	n.Stale()
+	v.SetItemIconNames(value)
+	if c, ok := n.Widget.(IconObserver); ok {
+		c.IconsChanged()
+	}
+	Relayout(n)
+	Invalidate(n)
 }
 
 // SetColor sets the widget's RGBA color.
-func (n *Node) SetColor(c [4]float32) {
-	SetPropColor(n, "color", c)
+func (v *ColorField) SetColor(c [4]float32) {
+	n := v.owner
+	if n.Meta.Flags&ClsUnclamped == 0 {
+		for i := range c {
+			c[i] = ClampF(c[i], 0, 1)
+		}
+	}
+	v.Color = c
+	Invalidate(n)
 }
 
 // SetBG sets the background RGBA color.
-func (n *Node) SetBG(c [4]float32) {
-	SetPropColor(n, "bg", c)
+func (v *Background) SetBG(c [4]float32) {
+	n := v.owner
+	v.BG = c
+	v.HasBG = c[3] > 0
+	Invalidate(n)
 }
 
 // SetTextColorF overrides the text color with RGBA components.
-func (n *Node) SetTextColorF(c Color) {
-	SetPropColor(n, "text_color", [4]float32(c))
+func (v *TextTint) SetTextColorF(c Color) {
+	n := v.owner
+	v.ColorText = rgbaBytes(c)
+	v.HasColorText = true
+	Invalidate(n)
 }
 
 // SetValueInitial sets the numeric value and uses the first assignment as the reset default.
-func (n *Node) SetValueInitial(v float64) {
-	SetPropNum(n, "value", v)
+func (v *Scalar) SetValueInitial(value float64) {
+	n := v.owner
+	n.Stale()
+	if !v.defaultSet {
+		v.SetDefault(value)
+	}
+	v.SetValueSilent(value)
 }
 
 // SetValueString sets the string value and notifies listeners on change.
-func (n *Node) SetValueString(s string) {
-	SetPropStr(n, "set_value", s)
+func (v *TextInput) SetValueString(s string) {
+	n := v.owner
+	if v.Text == s {
+		return
+	}
+	recordUndo(n, 1)
+	v.Text = s
+	v.followEdit()
+	n.Stale()
+	Changed(n)
 }
 
-// SetValueColor sets the color value through the notifying property.
-func (n *Node) SetValueColor(c Color) {
-	SetPropColor(n, "set_value", [4]float32(c))
+// SetValueColor clamps RGBA and notifies listeners on change.
+func (v *ColorField) SetValueColor(c Color) {
+	n := v.owner
+
+	for i := range c {
+		c[i] = ClampF(c[i], 0, 1)
+	}
+	if v.Color == c {
+		return
+	}
+	recordUndo(n, 2)
+	v.Color = c
+	Changed(n)
 }
 
 // SetTextValue replaces the text value without sending a change notification.
-func (n *Node) SetTextValue(s string) {
-	SetPropStr(n, "value", s)
+func (v *TextInput) SetTextValue(s string) {
+	n := v.owner
+	n.Stale()
+	v.Text = s
+	v.followEdit()
+	Invalidate(n)
 }
 
 // TextValue returns the string value or an empty string if unavailable.
-func (n *Node) TextValue() string {
-	s, _ := GetPropStr(n, "value")
-
-	return s
+func (v *TextInput) TextValue() string {
+	return v.Text
 }
 
 // ColorValue returns the widget's RGBA color or zero if unavailable.
-func (n *Node) ColorValue() Color {
-	c, _ := GetPropColor(n, "color")
-
-	return Color(c)
+func (v *ColorField) ColorValue() Color {
+	return v.Color
 }
 
 // HeightValue returns the requested height in widget units, not the allocated pixel height.
-func (n *Node) HeightValue() float64 {
-	return GetPropNum(n, "height")
+func (n *Base) HeightValue() float64 {
+	return float64(n.HeightUnits)
 }
 
 // ScrollPos returns the vertical scroll offset in pixels.
-func (n *Node) ScrollPos() int {
-	return int(GetPropNum(n, "scroll"))
+func (v *VerticalScroll) ScrollPos() int {
+	return v.Scroll
 }

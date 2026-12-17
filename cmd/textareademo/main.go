@@ -91,12 +91,12 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func buildTextAreas() (*kit.Context, *kit.Node, *kit.Node) {
-	root := kit.NewColumn().BaseWidget()
+func buildTextAreas() (*kit.Context, *text.Textarea, *text.Textarea) {
+	root := kit.NewColumn()
 	root.Padding = 14
 	ctx := kit.NewContext(root)
 
-	root.Add(demoutil.Label("Multi-line textarea (Blender text box look)"))
+	root.Add(kit.NewLabel("Multi-line textarea (Blender text box look)"))
 
 	code := `package main
 
@@ -106,21 +106,17 @@ func main() {
         println(msg, i)
     }
 }`
-	ta1 := text.NewTextarea().BaseWidget()
-	ta1.SetTextValue(code)
-	ta1.SetRows(10)
+	ta1 := text.NewTextArea(code, text.TextAreaOpts{Rows: 10})
 	root.Add(ta1)
 	text.TextareaSetSpans(ta1, []text.TextSpan{{
 		Start: 13, End: 17,
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
 
-	root.Add(demoutil.Label("Focused area: four leading spaces selected"))
+	root.Add(kit.NewLabel("Focused area: four leading spaces selected"))
 
 	second := "first line\n    selected text\nlast line"
-	ta2 := text.NewTextarea().BaseWidget()
-	text.TextareaSetText(ta2, second)
-	ta2.SetRows(4)
+	ta2 := text.NewTextArea(second, text.TextAreaOpts{Rows: 4})
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
 	text.TextareaSetSelection(ta2, 11, 15)
@@ -129,7 +125,7 @@ func main() {
 	return ctx, ta1, ta2
 }
 
-func checkSelection(win kit.HostWindow, ta2 *kit.Node) bool {
+func checkSelection(win kit.HostWindow, ta2 *text.Textarea) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	pad := kit.Pad()
@@ -169,7 +165,7 @@ func checkSelection(win kit.HostWindow, ta2 *kit.Node) bool {
 	return ok && textPass
 }
 
-func checkTextInk(win kit.HostWindow, ta2 *kit.Node, tx0, y1, lh int) bool {
+func checkTextInk(win kit.HostWindow, ta2 *text.Textarea, tx0, y1, lh int) bool {
 	r := win.Raster()
 	pad := kit.Pad()
 	// text ink on the selected line: bright pixels past the selection
@@ -189,7 +185,7 @@ func checkTextInk(win kit.HostWindow, ta2 *kit.Node, tx0, y1, lh int) bool {
 	return textPass
 }
 
-func checkSpan(win kit.HostWindow, ta1 *kit.Node) bool {
+func checkSpan(win kit.HostWindow, ta1 *text.Textarea) bool {
 	r := win.Raster()
 	pad := kit.Pad()
 	lh := (ta1.H - kit.Unit()) / (ta1.Rows - 1)

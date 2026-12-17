@@ -1,4 +1,4 @@
-// Showcase: a kitchen-sink tour of the ui facade in a live X11 window.
+// Showcase: a kitchen-sink tour of the widget packages in a live X11 window.
 // Every tab groups one family of components, with variants and working
 // callbacks. -dump-tabs renders every page headlessly to PNG.
 //
@@ -17,18 +17,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 type demo struct {
-	app        *ui.App
-	tabs       *kit.Node
-	status     *kit.Node
-	render     *kit.Node
+	app        *app.App
+	tabs       *panel.Tabs
+	status     *kit.Label
+	render     *kit.Label
 	shownText  string
 	shownTitle string
 	pages      []string
@@ -125,20 +128,20 @@ func (d *demo) goTab(i int) {
 	if d.tabs == nil || i < 0 || i >= len(d.pages) {
 		return
 	}
-	ui.TabsSelect(d.tabs, i)
+	d.tabs.Select(i)
 	d.flash("tab %d · %s", i+1, d.pages[i])
 }
 
-func (d *demo) buildHeader() *kit.Node {
-	title := uiwidgets.Label("BUI Go · Kitchen Sink", uiwidgets.LabelOpts{
+func (d *demo) buildHeader() kit.Widget {
+	title := kit.NewLabel("BUI Go · Kitchen Sink", kit.LabelOpts{
 		Fixed: true,
 		Bold:  true,
 	})
-	version := uiwidgets.Label("kit "+kit.Version, uiwidgets.LabelOpts{
+	version := kit.NewLabel("kit "+kit.Version, kit.LabelOpts{
 		Fixed: true,
 		Color: dim(),
 	})
-	theme := uiwidgets.EnumRow("", []string{"Dark", "Light"}, "Dark", uiwidgets.EnumOpts{
+	theme := menus.NewEnumRow("", []string{"Dark", "Light"}, "Dark", menus.EnumOpts{
 		Weight: 1, Desc: "Switch this context's theme",
 		OnChange: func(v string) {
 			name := strings.ToLower(strings.TrimSpace(v))
@@ -147,25 +150,25 @@ func (d *demo) buildHeader() *kit.Node {
 			}
 		},
 	})
-	motion := uiwidgets.Checkbox("Motion", true, uiwidgets.CheckOpts{
-		Weight: 1, Desc: "Toggle the kit animation engine",
+	motion := controls.NewCheckbox("Transitions", kit.AnimationsEnabled(), controls.CheckOpts{
+		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
 			kit.SetAnimations(on)
-			d.flash("animations → %v", on)
+			d.flash("transitions → %v", on)
 		},
 	})
 
-	return drow(title, version, uiwidgets.Spacer(ui.Opts{Weight: 8}), theme, motion)
+	return drow(title, version, kit.NewSpacer(kit.Opts{Weight: 8}), theme, motion)
 }
 
-func (d *demo) buildFooter() *kit.Node {
-	d.status = uiwidgets.Label("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		uiwidgets.LabelOpts{Weight: 1, Color: dim()})
-	keys := uiwidgets.Label("drag splits · wheel scrolls · drag curves and ramp stops",
-		uiwidgets.LabelOpts{Fixed: true, Color: dim()})
-	d.render = uiwidgets.Label("", uiwidgets.LabelOpts{Fixed: true, Color: dim()})
+func (d *demo) buildFooter() kit.Widget {
+	d.status = kit.NewLabel("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		kit.LabelOpts{Weight: 1, Color: dim()})
+	keys := kit.NewLabel("drag splits · wheel scrolls · drag curves and ramp stops",
+		kit.LabelOpts{Fixed: true, Color: dim()})
+	d.render = kit.NewLabel("", kit.LabelOpts{Fixed: true, Color: dim()})
 
-	return ui.RowWith(ui.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
+	return kit.NewRowWith(kit.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
 }
 
 func main() {
@@ -186,7 +189,7 @@ func run() error {
 	if d.assetErr != nil {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
-	d.app = ui.NewAppWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
+	d.app = app.NewAppWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, app.AppOpts{})
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)
@@ -234,7 +237,7 @@ func (d *demo) setupTabs(startTab int) {
 	d.app.Root.Add(tabs)
 	d.app.Root.Add(d.buildFooter())
 	if startTab > 0 && startTab < len(d.pages) {
-		ui.TabsSelect(tabs, startTab)
+		tabs.Select(startTab)
 	}
 
 	d.app.Bind("f12", func() {
@@ -260,7 +263,7 @@ func dumpAll(d *demo, dir string) error {
 	}
 
 	for i, name := range d.pages {
-		ui.TabsSelect(d.tabs, i)
+		d.tabs.Select(i)
 		d.app.RenderRaster(0, 0, true) // images request on the first frame
 		r := d.app.RenderRaster(0, 0, false)
 		path := filepath.Join(dir, fmt.Sprintf("%02d-%s.png", i, slug(name)))

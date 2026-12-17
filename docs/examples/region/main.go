@@ -4,10 +4,10 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiscreen "github.com/emad-elsaid/bui-go/ui/screen"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -17,19 +17,19 @@ func main() {
 		return
 	}
 	// #region region
-	sidebar := ui.Column(
-		uiwidgets.Label("Tool settings", uiwidgets.LabelOpts{}),
-		uiwidgets.Separator(uiwidgets.SeparatorOpts{Line: true}),
-		uiwidgets.Label("Options", uiwidgets.LabelOpts{}),
+	sidebar := kit.NewColumn(
+		kit.NewLabel("Tool settings", kit.LabelOpts{}),
+		kit.NewSeparator(kit.SeparatorOpts{Line: true}),
+		kit.NewLabel("Options", kit.LabelOpts{}),
 	)
-	area := uiscreen.Area(
+	area := screen.NewAreaWith(
 		"Viewport",
-		ui.Column(uiwidgets.Label(
+		kit.NewColumn(kit.NewLabel(
 			"Main window region",
-			uiwidgets.LabelOpts{},
+			kit.LabelOpts{},
 		)),
-		uiscreen.AreaOpts{},
-		uiscreen.RegionSpec{
+		screen.AreaOpts{},
+		screen.RegionSpec{
 			Node:      sidebar,
 			Region:    "sidebar",
 			Side:      "right",
@@ -43,19 +43,19 @@ func main() {
 
 func alternate() {
 	// #region region-alternate
-	sidebar := ui.Column(
-		uiwidgets.Label("Tool settings", uiwidgets.LabelOpts{}),
-		uiwidgets.Separator(uiwidgets.SeparatorOpts{Line: true}),
-		uiwidgets.Label("Options", uiwidgets.LabelOpts{}),
+	sidebar := kit.NewColumn(
+		kit.NewLabel("Tool settings", kit.LabelOpts{}),
+		kit.NewSeparator(kit.SeparatorOpts{Line: true}),
+		kit.NewLabel("Options", kit.LabelOpts{}),
 	)
-	area := uiscreen.Area(
+	area := screen.NewAreaWith(
 		"Viewport",
-		ui.Column(uiwidgets.Label(
+		kit.NewColumn(kit.NewLabel(
 			"Main window region",
-			uiwidgets.LabelOpts{},
+			kit.LabelOpts{},
 		)),
-		uiscreen.AreaOpts{},
-		uiscreen.RegionSpec{
+		screen.AreaOpts{},
+		screen.RegionSpec{
 			Node:      sidebar,
 			Region:    "sidebar",
 			Side:      "left",

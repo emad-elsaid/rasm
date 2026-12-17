@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/ui/screen"
+
 	"github.com/stretchr/testify/require"
 )
 

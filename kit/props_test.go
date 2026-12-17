@@ -2,22 +2,41 @@
 package kit
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-type propIconsWidget struct {
-	Base
-	IconItems
-}
+func TestBaseExcludesWidgetProperties(t *testing.T) {
+	base := reflect.TypeFor[*Base]()
+	for field := range base.Elem().Fields() {
+		require.False(t, field.Type.Kind() == reflect.Interface && field.Type.NumMethod() == 0,
+			"untyped Base field %s", field.Name)
+	}
 
-func TestSetIconOnAssigns(t *testing.T) {
-	n := NewColumn().BaseWidget()
-	n.SetIconOn(7)
-	require.Equal(t, 7, n.IconOn)
-	n.SetIconOn(0)
-	require.Equal(t, 0, n.IconOn)
+	for _, name := range []string{
+		"Flags", "LayoutData", "User", "Ref", "Anim", "ViewSeen", "Collapsed", "Vector",
+		"OnClick", "OnChange", "Opaque",
+		"extras", "Text", "Label", "Icon", "IconOn", "Value", "Defval", "Color",
+		"Spacing", "Padding", "Rows", "Columns", "Current", "Items", "Mask", "Factor", "ScrollX",
+		"BG", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
+	} {
+		_, found := base.Elem().FieldByName(name)
+		require.False(t, found, "Base field %s", name)
+	}
+
+	for _, name := range []string{
+		"SetFlag", "SetRef", "SetNoPropagate", "SetCollapsed", "SetInteger", "SetVertical",
+		"Numeric", "Choices", "Field", "Links", "Offsets", "SetNum", "GetNum", "SetStr", "GetStr",
+		"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
+		"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIconNames",
+		"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
+		"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon",
+	} {
+		_, found := base.MethodByName(name)
+		require.False(t, found, "Base method %s", name)
+	}
 }
 
 func TestMaskEmptyClears(t *testing.T) {
@@ -26,11 +45,11 @@ func TestMaskEmptyClears(t *testing.T) {
 		want    rune
 	}{
 		{"set", "x", 'x'},
-		{"multibyte", "é", 'é'},
+		{"first multibyte rune", "éx", 'é'},
 		{"empty clears", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			n := NewColumn().BaseWidget()
+			n := newPropFixture()
 			n.SetMask("*")
 			n.SetMask(tc.v)
 			require.Equal(t, tc.want, n.Mask)
@@ -38,23 +57,36 @@ func TestMaskEmptyClears(t *testing.T) {
 	}
 }
 
-func TestPropStrsCountAgreesWithAt(t *testing.T) {
-	for _, key := range []string{"items", "icons", "headers", "groups", "shortcuts"} {
-		t.Run(key, func(t *testing.T) {
-			n := NewColumn().BaseWidget()
-			if key == "icons" {
-				n = InitBase(&propIconsWidget{})
-			}
-			require.True(t, SetPropStrs(n, key, []string{"a", "b", "c"}))
-			c := PropStrsCount(n, key)
-			require.Equal(t, 3, c)
+func TestChoiceListsCopyInputs(t *testing.T) {
+	w := newPropFixture()
+	items := []string{"Open", "Save"}
+	w.SetItems(items)
+	items[0] = ""
+	require.Equal(t, []string{"Open", "Save"}, w.Items)
 
-			for i := range c {
-				_, ok := PropStrsAt(n, key, i)
-				require.True(t, ok)
-			}
-			_, ok := PropStrsAt(n, key, c)
-			require.False(t, ok)
-		})
+	w.SetValueSilent(1)
+	w.SetItems(nil)
+	require.Empty(t, w.Items)
+	require.Zero(t, w.Value)
+}
+
+func TestIconNamesPreserveOrderAndEmptySlots(t *testing.T) {
+	w := newPropFixture()
+	names := []string{"ADD", "", "REMOVE"}
+	w.SetIconNames(names)
+	names[0] = ""
+	require.Equal(t, 3, w.IconNameCount())
+
+	for i, want := range []string{"ADD", "", "REMOVE"} {
+		name, ok := w.IconNameAt(i)
+		require.True(t, ok)
+		require.Equal(t, want, name)
+		require.Equal(t, IconsLookup(want), w.ItemIconAt(i))
+	}
+
+	for _, i := range []int{-1, w.IconNameCount()} {
+		_, ok := w.IconNameAt(i)
+		require.False(t, ok)
+		require.Zero(t, w.ItemIconAt(i))
 	}
 }

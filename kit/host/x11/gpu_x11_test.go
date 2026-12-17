@@ -144,15 +144,15 @@ func TestLiveX11GLPresent(t *testing.T) {
 }
 
 // liveScene is a mostly flat kit scene: one panel header and three meters.
-func liveScene() *kit.Node {
+func liveScene() *kit.Base {
 	root := kit.NewColumn().BaseWidget()
-	panel := panel.NewPanel().BaseWidget()
+	panel := panel.NewPanel("")
 	panel.Text = "GL live"
 	body := panel.Body
 
 	for range 3 {
 		row := kit.NewRow().BaseWidget()
-		m := meter.NewProgress().BaseWidget()
+		m := meter.NewProgress(0)
 		m.Factor = 0.7
 		m.Text = "70%"
 		m.Weight = 0

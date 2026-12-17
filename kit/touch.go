@@ -41,7 +41,7 @@ type touchContact struct {
 	id   int
 	role contactRole
 	x, y float32 // its last position, window pixels
-	raw  *Node   // contactRaw: the custom node it belongs to
+	raw  *Base   // contactRaw: the custom node it belongs to
 }
 
 // TouchState tracks the gesture shared by non-raw contacts.
@@ -69,7 +69,7 @@ type touch struct {
 	AnchorY      int
 	Dist, Angle  float32 // TouchPinch: spread and angle at the last update
 	Moved        uint    // TouchPinch: bit 0 / 1, that finger moved since the last update
-	PinchTarget  *Node   // TouchPinch: magnify / rotate go to it
+	PinchTarget  *Base   // TouchPinch: magnify / rotate go to it
 	LongPressAt  float64 // TouchTap: when the context menu opens, 0 none
 	VT           velocityTracker
 
@@ -87,7 +87,7 @@ func touchInit(t *touch) {
 }
 
 // touchForget is bk_touch_forget: the nodes of subtree are going.
-func (t *touch) forget(subtree *Node) {
+func (t *touch) forget(subtree *Base) {
 	for i := range maxTouch {
 		c := &t.C[i]
 		if c.role == contactRaw && c.raw.IsWithin(subtree) {
@@ -140,7 +140,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 
 // touchPresses is presses: whether a finger that lands on n at x is the
 // pointer at once.
-func (ctx *Context) touchPresses(n *Node, x int) bool {
+func (ctx *Context) touchPresses(n *Base, x int) bool {
 	if ctx.Modal != nil {
 		return true // a tool runs (the eyedropper): the finger is its pointer
 	}

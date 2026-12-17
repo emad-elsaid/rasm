@@ -5,8 +5,6 @@ package nodeedit
 import (
 	"reflect"
 	"slices"
-
-	"github.com/emad-elsaid/bui-go/kit"
 )
 
 // Port extends kit_nodes.c's visual socket with a typed source or receiver.
@@ -78,8 +76,8 @@ func portAt(ports []*Port, i int) *Port {
 	return ports[i]
 }
 
-func linkPorts(editor *kit.Node, l Link) (out, in *Port) {
-	return portAt(gn(editor.Kids[l.From]).outputs, l.Out), portAt(gn(editor.Kids[l.To]).inputs, l.In)
+func linkPorts(editor *NodeEditor, l indexedLink) (out, in *Port) {
+	return portAt(editor.node(l.From).data.outputs, l.Out), portAt(editor.node(l.To).data.inputs, l.In)
 }
 
 func compatible(out, in *Port) bool {
@@ -90,8 +88,8 @@ func compatible(out, in *Port) bool {
 	return out.receive == nil && in.receive != nil && reflect.TypeOf(out.value) == reflect.TypeOf(in.value)
 }
 
-func validLinks(editor *kit.Node, links []Link) ([]Link, map[*Port]*Port, []*Port) {
-	valid := make([]Link, 0, len(links))
+func validLinks(editor *NodeEditor, links []indexedLink) ([]indexedLink, map[*Port]*Port, []*Port) {
+	valid := make([]indexedLink, 0, len(links))
 	sources := make(map[*Port]*Port)
 	var inputs []*Port
 
@@ -117,12 +115,14 @@ func validLinks(editor *kit.Node, links []Link) ([]Link, map[*Port]*Port, []*Por
 }
 
 // BindPorts associates the node's visual sockets with optional data endpoints in socket order.
-func BindPorts(n *kit.Node, inputs, outputs []*Port) {
-	gn(n).inputs, gn(n).outputs = inputs, outputs
+func BindPorts(n *GraphNode, inputs, outputs []*Port) {
+	if n != nil {
+		n.data.inputs, n.data.outputs = inputs, outputs
+	}
 }
 
-func syncPorts(editor *kit.Node, next map[*Port]*Port, inputs []*Port) {
-	d := ed(editor)
+func syncPorts(editor *NodeEditor, next map[*Port]*Port, inputs []*Port) {
+	d := &editor.data
 	prev := d.inputs
 	d.inputs = inputs
 

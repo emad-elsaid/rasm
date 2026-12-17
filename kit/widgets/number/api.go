@@ -7,7 +7,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 // NewNumber creates a Number node.
 func NewNumber() *Number {
 	w := &Number{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
 	w.Vmin = -1e30
 	w.Vmax = 1e30
 
@@ -17,10 +17,10 @@ func NewNumber() *Number {
 // NewSlider creates a Slider node.
 func NewSlider() *Slider {
 	w := &Slider{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
 	w.Vmin = 0
 	w.Vmax = 1
-	w.Flags |= kit.NFHasMin | kit.NFHasMax
+	w.HasMin, w.HasMax = true, true
 
 	return w
 }

@@ -6,8 +6,9 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/bui-go/kit/templates"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uitemplates "github.com/emad-elsaid/bui-go/ui/templates"
 )
 
 func main() {
@@ -17,10 +18,10 @@ func main() {
 		return
 	}
 	// #region editor-id-selector
-	ids := uitemplates.IDSelector(
+	ids := templates.NewIDSelector(
 		[]string{"Metal", "Glass", "Plastic"},
 		"Metal",
-		uitemplates.IDSelectorOpts{
+		templates.IDSelectorOpts{
 			Icon:     "MATERIAL",
 			FakeUser: true,
 			OnChange: func(name string) {
@@ -34,10 +35,10 @@ func main() {
 
 func alternate() {
 	// #region editor-id-selector-alternate
-	ids := uitemplates.IDSelector(
+	ids := templates.NewIDSelector(
 		[]string{"Stone", "Wood", "Fabric"},
 		"Wood",
-		uitemplates.IDSelectorOpts{
+		templates.IDSelectorOpts{
 			Icon:     "TEXTURE",
 			FakeUser: true,
 		},

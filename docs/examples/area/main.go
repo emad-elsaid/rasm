@@ -4,11 +4,10 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiscreen "github.com/emad-elsaid/bui-go/ui/screen"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -18,15 +17,15 @@ func main() {
 		return
 	}
 	// #region area
-	body := ui.Column(uiwidgets.Label("Editor contents", uiwidgets.LabelOpts{}))
-	area := uiscreen.Area(
+	body := kit.NewColumn(kit.NewLabel("Editor contents", kit.LabelOpts{}))
+	area := screen.NewAreaWith(
 		"Image Editor",
 		body,
-		uiscreen.AreaOpts{
-			Header: []*kit.Node{
-				uiwidgets.Label("View", uiwidgets.LabelOpts{}),
-				uiwidgets.Separator(uiwidgets.SeparatorOpts{}),
-				uiwidgets.Label("Image", uiwidgets.LabelOpts{}),
+		screen.AreaOpts{
+			Header: []kit.Widget{
+				kit.NewLabel("View", kit.LabelOpts{}),
+				kit.NewSeparator(kit.SeparatorOpts{}),
+				kit.NewLabel("Image", kit.LabelOpts{}),
 			},
 		},
 	)
@@ -36,17 +35,17 @@ func main() {
 
 func alternate() {
 	// #region area-alternate
-	body := ui.Column(
-		uiwidgets.Label("Scene contents", uiwidgets.LabelOpts{}),
+	body := kit.NewColumn(
+		kit.NewLabel("Scene contents", kit.LabelOpts{}),
 	)
-	area := uiscreen.Area(
+	area := screen.NewAreaWith(
 		"Scene Editor",
 		body,
-		uiscreen.AreaOpts{
-			Header: []*kit.Node{
-				uiwidgets.Label("Scene", uiwidgets.LabelOpts{}),
-				uiwidgets.Separator(uiwidgets.SeparatorOpts{}),
-				uiwidgets.Label("Objects", uiwidgets.LabelOpts{}),
+		screen.AreaOpts{
+			Header: []kit.Widget{
+				kit.NewLabel("Scene", kit.LabelOpts{}),
+				kit.NewSeparator(kit.SeparatorOpts{}),
+				kit.NewLabel("Objects", kit.LabelOpts{}),
 			},
 		},
 	)

@@ -4,17 +4,18 @@ package filebrowser
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// NewFilebrowser creates a Filebrowser widget with its owned child widgets.
-func NewFilebrowser() *Filebrowser {
+// NewEmptyFileBrowser creates a Filebrowser widget with its owned child widgets.
+func NewEmptyFileBrowser() *Filebrowser {
 	w := &Filebrowser{}
-	n := kit.InitBase(w)
-	f := &fileBrowser{self: n, active: -1, anchor: -1}
+	kit.InitBase(w)
+	f := &fileBrowser{self: w, active: -1, anchor: -1}
 	w.state = f
 
 	fbBuildHeader(f)
 	fbBuildSide(f)
-	f.list = kit.InitBase(&Filelist{state: f, RenameRow: -1})
-	n.Add(f.list)
+	f.list = &Filelist{state: f, RenameRow: -1}
+	kit.InitBase(f.list, &f.list.HoverIndex, &f.list.VerticalScroll)
+	w.Add(f.list)
 	fbBuildExec(f)
 
 	fbPlacesRead(f)
@@ -26,8 +27,8 @@ func NewFilebrowser() *Filebrowser {
 // NewFilelist creates a standalone Filelist widget with independent state.
 func NewFilelist() *Filelist {
 	w := &Filelist{RenameRow: -1}
-	n := kit.InitBase(w)
-	w.state = &fileBrowser{list: n, active: -1, anchor: -1}
+	kit.InitBase(w, &w.HoverIndex, &w.VerticalScroll)
+	w.state = &fileBrowser{list: w, active: -1, anchor: -1}
 
 	return w
 }
@@ -35,7 +36,7 @@ func NewFilelist() *Filelist {
 // NewFsmenu creates a standalone Fsmenu widget with independent state.
 func NewFsmenu() *Fsmenu {
 	w := &Fsmenu{view: fbPlacesView{f: &fileBrowser{active: -1, anchor: -1}, cat: FBCatBookmarks}}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.HoverIndex)
 
 	return w
 }

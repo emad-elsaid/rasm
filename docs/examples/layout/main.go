@@ -4,25 +4,29 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region layout
-	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Fixed: true}),
-		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
+	form := kit.NewColumn(kit.NewRow(kit.NewLabel("Name", kit.LabelOpts{Fixed: true}),
+		text.NewTextField("", "Cube", text.TextOpts{}),
 	),
-		ui.Row(uiwidgets.Button("OK", uiwidgets.ButtonOpts{OnClick: func() {}}),
-			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
+		kit.NewRow(controls.NewButton("OK", controls.ButtonOpts{OnClick: func() {}}),
+			controls.NewButton("Cancel", controls.ButtonOpts{OnClick: func() {}}),
 		),
 	)
-	app := ui.NewAppWith("Layout", [2]int{480, 250}, ui.AppOpts{
+	app := app.NewAppWith("Layout", [2]int{480, 250}, app.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),
 	},
-		ui.Panel("Settings", form),
+		panel.NewPanel("Settings", form),
 	)
 	// #endregion layout
 	example.Run(app)

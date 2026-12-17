@@ -11,7 +11,7 @@ import (
 )
 
 // rawOf maps a delivered event back to (node, kind, ref, a, b).
-func rawOf(e kit.Event) (*kit.Node, int, any, float64, float64) {
+func rawOf(e kit.Event) (*kit.Base, int, any, float64, float64) {
 	switch ev := e.(type) {
 	case kit.ChangeEvent:
 		return ev.N, kit.EvChange, ev.Item, ev.A, ev.B
@@ -48,7 +48,7 @@ func rawOf(e kit.Event) (*kit.Node, int, any, float64, float64) {
 	return rawInput(e)
 }
 
-func rawInput(e kit.Event) (*kit.Node, int, any, float64, float64) {
+func rawInput(e kit.Event) (*kit.Base, int, any, float64, float64) {
 	switch ev := e.(type) {
 	case kit.GestureEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Kind) + " " + strconv.Itoa(ev.X) + " " + strconv.Itoa(ev.Y)

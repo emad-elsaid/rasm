@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,9 +16,9 @@ func main() {
 		return
 	}
 	// #region row
-	root := ui.Row(
-		uiwidgets.Label("Name", uiwidgets.LabelOpts{}),
-		uiwidgets.Label("Value", uiwidgets.LabelOpts{}),
+	root := kit.NewRow(
+		kit.NewLabel("Name", kit.LabelOpts{}),
+		kit.NewLabel("Value", kit.LabelOpts{}),
 	)
 	// #endregion row
 	example.Show("row", 420, 120, root)
@@ -26,14 +26,14 @@ func main() {
 
 func alternate() {
 	// #region row-alternate
-	root := ui.RowWith(
-		ui.StackOpts{Spacing: new(16), Padding: 8},
-		uiwidgets.Label(
+	root := kit.NewRowWith(
+		kit.StackOpts{Spacing: new(16), Padding: 8},
+		kit.NewLabel(
 			"Name",
-			uiwidgets.LabelOpts{Fixed: true},
+			kit.LabelOpts{Fixed: true},
 		),
-		uiwidgets.Label("Value fills the remaining width",
-			uiwidgets.LabelOpts{}),
+		kit.NewLabel("Value fills the remaining width",
+			kit.LabelOpts{}),
 	)
 	// #endregion row-alternate
 	example.Show("row", 420, 120, root)

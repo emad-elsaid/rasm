@@ -122,12 +122,12 @@ func TestBoundaries(t *testing.T) {
 			nil,
 		},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
-		{"ui root", func(p string) bool { return p == "ui" }, []string{"kit", "ui/app", "ui/core"}, nil},
+		{"kit/templates", func(p string) bool { return p == "kit/templates" }, widgetAllowed, nil},
 		{
-			"ui",
-			func(p string) bool { return p == "ui" || strings.HasPrefix(p, "ui/") },
+			"kit/app",
+			func(p string) bool { return p == "kit/app" },
+			[]string{"kit", "gpu", "kit/host", "kit/a11y", "kit/widgets/"},
 			nil,
-			[]string{"cmd", "docs", "kit/host/x11", "kit/host/wayland"},
 		},
 	}
 	for _, r := range rules {
@@ -168,11 +168,12 @@ func TestComponentsDoNotImportRuntime(t *testing.T) {
 }
 
 func checkComponentImports(t *testing.T, graph map[string][]string) {
-	require.Contains(t, graph, "ui/core")
-	require.Contains(t, graph, "ui/widgets/badge")
+	require.Contains(t, graph, "kit")
+	require.Contains(t, graph, "kit/widgets/controls")
 
 	for root := range graph {
-		if !strings.HasPrefix(root, "ui/") || root == "ui/app" || strings.HasPrefix(root, "ui/app/") {
+		require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
+		if !strings.HasPrefix(root, "kit/widgets/") && root != "kit/templates" && root != "kit" {
 			continue
 		}
 		t.Run(root, func(t *testing.T) {
@@ -185,7 +186,7 @@ func checkComponentImports(t *testing.T, graph map[string][]string) {
 				seen[p] = true
 				chain = append(chain, p)
 				require.Contains(t, graph, p, "missing dependency: %s", strings.Join(chain, " -> "))
-				require.False(t, p == "ui/app" || strings.HasPrefix(p, "ui/app/") || p == "kit/host" ||
+				require.False(t, p == "kit/app" || strings.HasPrefix(p, "kit/app/") || p == "kit/host" ||
 					strings.HasPrefix(p, "kit/host/") || strings.HasPrefix(p, "gpu/backends/"),
 					"runtime dependency: %s", strings.Join(chain, " -> "))
 

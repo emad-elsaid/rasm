@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,9 +16,9 @@ func main() {
 		return
 	}
 	// #region column
-	root := ui.Column(
-		uiwidgets.Label("First", uiwidgets.LabelOpts{}),
-		uiwidgets.Label("Second", uiwidgets.LabelOpts{}),
+	root := kit.NewColumn(
+		kit.NewLabel("First", kit.LabelOpts{}),
+		kit.NewLabel("Second", kit.LabelOpts{}),
 	)
 	// #endregion column
 	example.Show("column", 360, 160, root)
@@ -26,10 +26,10 @@ func main() {
 
 func alternate() {
 	// #region column-alternate
-	root := ui.ColumnWith(
-		ui.StackOpts{Spacing: new(16), Padding: 12},
-		uiwidgets.Label("First", uiwidgets.LabelOpts{}),
-		uiwidgets.Label("Second", uiwidgets.LabelOpts{}),
+	root := kit.NewColumnWith(
+		kit.StackOpts{Spacing: new(16), Padding: 12},
+		kit.NewLabel("First", kit.LabelOpts{}),
+		kit.NewLabel("Second", kit.LabelOpts{}),
 	)
 	// #endregion column-alternate
 	example.Show("column", 360, 160, root)

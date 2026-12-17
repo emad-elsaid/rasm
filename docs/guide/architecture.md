@@ -1,69 +1,46 @@
 # Architecture
 
-> **Contributor reference.** This page documents implementation boundaries and
-> extension points. To learn the library as an app developer, start with
-> [Build a to-do app](/guide/first-app) and [How the pieces fit](/guide/how-it-fits).
+Dependencies point from application wiring to widgets and the kernel:
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
-The tree is layered bottom-up. Each layer is usable without the one above it.
-
-```
-core        rects, strings, UTF-8 cursor, width, expressions, search
-gpu         software raster, text, images, the Sink stream
-  ↑ (kit also imports core)
-kit         node tree, layout, input, drawing, host contracts
-kit/anim    easing, springs, timelines and tween targets
-  ↑
-ui/core     shared options, events, motion, containers
-  ↑
-ui/*        widgets, views, editors, nodes, menus, screens, media
+```text
+kit/app       → kit/host, kit/a11y, widget packages, kit
+kit/templates → widget packages, kit
+kit/widgets/* → kit, other widget packages
+kit           → kit/anim, kit/theme, kit/icons, core, gpu
 ```
 
-Application composition adds two independent bundles:
+## Widget composition
 
+Constructors return concrete pointers. Containers, `kit.On`, and `kit.NewContext`
+accept `kit.Widget`. `Child`, `Children` and `ParentWidget` expose the original
+instances. The kernel links the embedded bases for traversal and dispatches
+optional behaviors through their owners.
+
+`kit.Base` manages tree membership, geometry, layout invalidation, input routing
+and lifecycle. A setting belongs on `Base` only if it makes sense for every
+widget. Widgets own their specialized state and expose typed methods. Shared
+capabilities such as `kit.NumericRange` and `kit.VerticalScroll` are embedded
+only where supported. In a custom constructor, pass each embedded component
+by address, for example `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`.
+This connects setters to the owning widget for layout and redraw.
+
+```go
+area := text.NewTextArea("Draft", text.TextAreaOpts{Rows: 8})
+area.SetRows(12)
+area.SetTextValue("Revised draft")
 ```
-application
-  ├─ kit/widgets/* (the ones it constructs)
-  ├─ kit/host ──────────> kit/host/selection
-  │           └─────────> x11 | wayland | wasm
-   └─ ui ──> ui/core ──> kit ──> gpu
-                 │       └────> core
-   └─ ui/app ───────────> kit/host
-```
 
-`ui` exposes application lifecycle and shared `ui/core` helpers. Applications
-import feature packages under `ui/*` separately.
-`kit/host` is a wiring point, not a layer. Production `kit` imports no widget
-plugin; `ui` packages import the plugins they build; `ui/app` imports `kit/host`,
-while `ui/core` and `kit` import no platform host. The platform-free
-`kit/host/selection` package holds the host and renderer policy shared by the
-bundles and the platform hosts.
-
-## `ui/core`
-
-`ui/core` is the shared foundation every `ui` package imports:
-
-- Option structs: `Opts`, `StackOpts`, `GridOpts`, `PanelOpts`, `TabsOpts`,
-  `SidebarOpts`, `ScrollOpts`.
-- Event helpers: `Handlers`, `On`, `Callbacks`, `Bind`, `Unbind`.
-- Shared values: `Align` (`AlignLeft`, `AlignCenter`, `AlignRight`),
-  `Color` (an alias of `kit.Color`), `Color3`.
-- Motion metadata and mounting: `Motion`, `MotionOf`.
-- The structural containers: `Column`, `Row`, `Box`, `Grid`, `Split`, `Panel`,
-  `Tabs`, `SideTabs`, `Sidebar`, `ScrollView`.
-
-Constructors build a `*kit.Node` with typed kit/widget constructors and apply
-shared options with `Opts.Apply`.
+`SetTextValue` replaces the buffer silently. `SetValueString` also records
+undo during input and notifies listeners when the value changes.
 
 ### Motion targets
 
-`ui/core` turns `Initial`, `Animate` and `Transition` into tracks for
-`kit/anim`. A `*kit.Node` satisfies `anim.Target` through `AnimationValue`
+`kit` turns `Initial`, `Animate` and `Transition` into tracks for
+`kit/anim`. A `*kit.Base` satisfies `anim.Target` through `AnimationValue`
 and `SetAnimationValue`. Custom targets should use a comparable type, usually
 a pointer, because the engine indexes active tracks by target and property.
 
-The timeline and caller each hold a running motion. `ui/core` releases its
+The timeline and caller each hold a running motion. `kit` releases its
 handle immediately. An application that needs playback controls can keep
 the handle and release it later. The last release calls `ReleaseAnimation`
 on targets implementing `anim.TargetLifecycle`, then runs the motion's
@@ -74,38 +51,24 @@ on targets implementing `anim.TargetLifecycle`, then runs the motion's
 Basic control constructors take zero or one trailing option struct:
 
 ```go
-widgets.Label("Name")
-widgets.Label("Name", widgets.LabelOpts{Bold: true})
-widgets.Button("Save", widgets.ButtonOpts{OnClick: save})
+kit.NewLabel("Name")
+kit.NewLabel("Name", kit.LabelOpts{Bold: true})
+controls.NewButton("Save", controls.ButtonOpts{OnClick: save})
 ```
 
 Containers take their children directly and offer a `With` form for options:
 
 ```go
-ui.Column(widgets.Label("Name"), widgets.TextField("", "Cube"))
-ui.ColumnWith(ui.StackOpts{Padding: 12}, children...)
-ui.Panel("Settings", children...)
-ui.PanelWith("Settings", ui.PanelOpts{OnToggle: toggled}, children...)
+kit.NewColumn(kit.NewLabel("Name"), text.NewTextField("", "Cube"))
+kit.NewColumnWith(kit.StackOpts{Padding: 12}, children...)
+panel.NewPanel("Settings", children...)
+panel.NewPanelWith("Settings", panel.PanelOpts{OnToggle: toggled}, children...)
 ```
 
 `Tabs`, `SideTabs`, `Sidebar`, `ScrollView` and `Split` take an optional
 trailing options value the same way. `NewApp(title, children...)` builds an app
 with the default size; `NewAppWith(title, size, opts, children...)` sets it.
 Passing more than one options value panics.
-
-### Feature packages
-
-Widget implementations live in `ui/widgets`, `ui/views`, `ui/editors`,
-`ui/nodes`, `ui/menus`, `ui/screen`, `ui/media`, `ui/templates` and
-`ui/popover`. Import the packages whose constructors and option types you use;
-the root `ui` package does not re-export them. Implementations depend on
-`ui/core`, `kit`, and sometimes `ui/widgets`, never on the root `ui`.
-
-A plugin package should import `ui/core`, not the application-facing root `ui`.
-
-`ui/editors`, `ui/popover` and `ui/templates` also import `ui/widgets` for the
-shared leaf option types (numbers, text fields, pickers). That is the accepted
-layer: they depend on `ui/core` and `ui/widgets`, never on the root `ui`.
 
 ## Widget plugins
 
@@ -133,8 +96,10 @@ An application imports exactly the widget packages it constructs:
 
 ```go
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 ```
 
@@ -146,7 +111,7 @@ live in the widget packages above.
 The rule is one-way:
 
 - The `kit` kernel package imports no `kit/widgets/*` package.
-- `ui` and `ui/core` import the plugins they build.
+- Composite widgets import the packages they build.
 - Applications, demos and `_test` packages import the plugin packages they
   construct.
 - Inside `kit`, a widget behavior is found by capability, never by naming a concrete leaf type. `kit/widgets/*` may import `kit` and each other (acyclic); the
@@ -167,7 +132,7 @@ names a leaf widget type.
   `kit.Drawer` and `kit.Presser` at the point of use.
 
 `kit.Widget` requires `BaseWidget() *kit.Base`, provided by embedding `kit.Base`.
-The tree holds pointers to that embedded state. `Node` is an alias for `Base`;
+The tree holds pointers to that embedded state. Each base stores its owner:
 its `Widget` field points back to the concrete instance for behavior dispatch.
 `WidgetInfo()` supplies optional metadata defaults.
 
@@ -184,18 +149,18 @@ popup. Methods define how each instance responds.
 
 ### Typed constructors
 
-Widget constructors such as `controls.NewButton()` return concrete pointers.
-`kit.InitBase(w)` is reserved for custom constructors and initializes the
-embedded base; there is no initialization hook. APIs such as `Add`,
+Widget constructors such as `controls.NewButton("")` return concrete pointers.
+`kit.InitBase(w, components...)` initializes the embedded base and binds
+the supplied components to their owner. APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
-them. Use `w.BaseWidget()` when an API requires `*kit.Node`.
-`kit.Is[*controls.Button](n)` checks the Go type of the widget. `Node.Type()`
+them. Use `w.BaseWidget()` when an API requires `*kit.Base`.
+`kit.Is[*controls.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 
 ## Host factory
 
 `host.NewWindow` opens a window using the selected platform host. Apps can
-provide their own constructor through `ui.AppOpts.NewWindow`.
+provide their own constructor through `app.AppOpts.NewWindow`.
 
 The contracts are `kit.HostWindow` (toplevel, loop and query methods),
 `kit.Host` (input, clipboard, cursor, timers) and `kit.Surface`
@@ -271,13 +236,13 @@ walks the attach plan; a forced renderer is tried alone. See
 1. Create `kit/widgets/<name>` with a type embedding `kit.Base` and implement
    the needed methods (`Measure`, `Draw`, ...) on pointer receivers.
 2. Return `kit.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Return `*X` from `NewX()`; call `kit.InitBase(w)` inside custom constructors.
+3. Return `*X` from `NewX()`; call `kit.InitBase(w, components...)` once in the constructor.
 4. Have the application import the package it constructs; expose higher-level
    constructors from a feature package when needed.
 5. Keep `kit` free of the import.
 6. Add a headless test (pixels, input) and, if it draws, a golden frame.
 
-`ui/widgets/badge` is a worked example: it imports `ui/core` and `kit` and
+`kit/widgets/badge` is a worked example: it imports `kit` and `kit` and
 defines the `badge` widget and its constructor. See
 [Widget Plugins](/guide/plugins).
 

@@ -4,32 +4,32 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	uinodes "github.com/emad-elsaid/bui-go/ui/nodes"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-editor
-	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
-		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
+	value := nodeedit.NewGraphNodeWith("Value", nodeedit.GraphNodeOpts{
+		Outputs:  []nodeedit.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-180, 30},
 		Kind:     "input",
 	})
-	node := uinodes.GraphNode("Math", uinodes.GraphNodeOpts{
-		Inputs: []uinodes.Socket{
+	node := nodeedit.NewGraphNodeWith("Math", nodeedit.GraphNodeOpts{
+		Inputs: []nodeedit.Socket{
 			{Name: "A", Type: "float"},
 			{Name: "B", Type: "float"},
 		},
-		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []nodeedit.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
-		Body:     widgets.Dropdown("Mode", []string{"Add", "Multiply"}, "Add"),
+		Body:     menus.NewDropdown("Mode", []string{"Add", "Multiply"}, "Add"),
 	})
-	editor := uinodes.NodeEditor([]*kit.Node{value, node}, uinodes.NodeEditorOpts{
+	editor := nodeedit.NewNodeEditorWith([]*nodeedit.GraphNode{value, node}, nodeedit.NodeEditorOpts{
 		Height: new(10.0),
-		Links: []uinodes.NodeLink{
+		Links: []nodeedit.NodeLink{
 			{From: value, Out: 0, To: node, In: 0},
 		},
 	})

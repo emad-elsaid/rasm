@@ -24,24 +24,23 @@ func regionSetup(t *testing.T) {
 func TestSidebarCategoriesAndActive(t *testing.T) {
 	regionSetup(t)
 
-	s := NewSidebar().BaseWidget()
+	s := NewSidebar()
+
 	for _, spec := range []struct {
 		cat    string
 		pinned bool
 	}{
 		{"Item", false}, {"Tool", false}, {"Item", false}, {"View", true},
 	} {
-		p := panel.NewPanel().BaseWidget()
+		p := panel.NewPanel("")
 		p.Category = spec.cat
-		if spec.pinned {
-			p.Flags |= kit.NFPinned
-		}
+		p.Pinned = spec.pinned
 		s.Add(p)
 	}
 	cats := sidebarCategories(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Equal(t, kit.RendererOf(s).Unit(), sidebarTabsW(kit.RendererOf(s), s))
-	require.True(t, SidebarTabsVisible(s))
+	require.True(t, s.TabsVisible())
 
 	s.Current = 99
 	require.Equal(t, "View", sidebarActive(s, cats))
@@ -56,18 +55,18 @@ func TestSidebarCategoriesAndActive(t *testing.T) {
 
 func TestSidebarSingleCategoryHasNoTabs(t *testing.T) {
 	regionSetup(t)
-	s := NewSidebar().BaseWidget()
-	s.Add(panel.NewPanel())
-	s.Add(panel.NewPanel())
-	s.Kids[1].Category = ""
+	s := NewSidebar()
+	s.Add(panel.NewPanel(""))
+	s.Add(panel.NewPanel(""))
+	kit.As[*panel.Panel](s.Child(1)).Category = ""
 	require.Len(t, sidebarCategories(s), 1)
 	require.Zero(t, sidebarTabsW(kit.RendererOf(s), s))
-	require.False(t, SidebarTabsVisible(s))
+	require.False(t, s.TabsVisible())
 	require.Nil(t, mustTabRects(s))
-	require.False(t, SidebarTabsVisible(nil))
+	require.False(t, (*Sidebar)(nil).TabsVisible())
 }
 
-func mustTabRects(n *kit.Node) []kit.Rect {
+func mustTabRects(n *Sidebar) []kit.Rect {
 	r, _ := sidebarTabRects(testRD, n)
 
 	return r
@@ -76,9 +75,10 @@ func mustTabRects(n *kit.Node) []kit.Rect {
 func TestSidebarTabRects(t *testing.T) {
 	regionSetup(t)
 
-	s := NewSidebar().BaseWidget()
+	s := NewSidebar()
+
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.NewPanel().BaseWidget()
+		p := panel.NewPanel("")
 		p.Category = c
 		s.Add(p)
 	}
@@ -111,9 +111,10 @@ func TestSidebarTabRects(t *testing.T) {
 func TestSidebarPressAndWheel(t *testing.T) {
 	regionSetup(t)
 
-	s := NewSidebar().BaseWidget()
+	s := NewSidebar()
+
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.NewPanel().BaseWidget()
+		p := panel.NewPanel("")
 		p.Category = c
 		s.Add(p)
 	}
@@ -134,25 +135,25 @@ func TestSidebarPressAndWheel(t *testing.T) {
 		}
 	}
 	rects, _ := sidebarTabRects(testRD, s)
-	require.Equal(t, 1, sidebarPress(s, &kit.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
+	require.Equal(t, 1, s.Press(&kit.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
 
 	// Ctrl+wheel cycles, plain wheel does not
-	require.Zero(t, sidebarWheel(s, &kit.InputEvent{Delta: 1}))
-	require.Equal(t, 1, sidebarWheel(s, &kit.InputEvent{Delta: 1, Mods: kit.Ctrl}))
+	require.Zero(t, s.Wheel(&kit.InputEvent{Delta: 1}))
+	require.Equal(t, 1, s.Wheel(&kit.InputEvent{Delta: 1, Mods: kit.Ctrl}))
 	require.Equal(t, 0, s.Current) // up = previous, wrapping back
 	require.Equal(t, []float64{1, 0}, events)
-	require.Equal(t, 1, sidebarWheel(s, &kit.InputEvent{Delta: -1, Mods: kit.Ctrl}))
+	require.Equal(t, 1, s.Wheel(&kit.InputEvent{Delta: -1, Mods: kit.Ctrl}))
 	require.Equal(t, 1, s.Current)
 }
 
 func TestAreaHeaderLayout(t *testing.T) {
 	regionSetup(t)
-	h := NewAreaheader().BaseWidget()
-	b1 := controls.NewButton().BaseWidget()
+	h := NewEmptyAreaHeader()
+	b1 := controls.NewButton("")
 	b1.Text = "View"
-	b2 := controls.NewButton().BaseWidget()
+	b2 := controls.NewButton("")
 	b2.Text = "Options"
 	sp := kit.NewSeparator().BaseWidget()
 	sp.Weight = 1
@@ -160,7 +161,7 @@ func TestAreaHeaderLayout(t *testing.T) {
 	h.Add(sp)
 	h.Add(b2)
 	require.True(t, isHeaderSpacer(sp))
-	require.False(t, isHeaderSpacer(b1))
+	require.False(t, isHeaderSpacer(&b1.Base))
 
 	w, hh := kit.Natural(h, testRD)
 	gap := kit.IRound(0.2 * float32(testRD.Unit()))
@@ -171,7 +172,7 @@ func TestAreaHeaderLayout(t *testing.T) {
 	require.Equal(t, kit.IRound(26*testRD.Scale()), scaledHeaderHeight(testRD))
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
-	areaheaderArrange(testRD, h)
+	h.Arrange(testRD)
 	ofs := kit.IRound(8 * testRD.Scale())
 	y := h.Y + (h.H-testRD.Unit())/2
 	require.Equal(t, h.X+ofs, b1.X)

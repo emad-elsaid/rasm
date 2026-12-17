@@ -1,177 +1,186 @@
-// Typed setters and getters for the screen class properties.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screen
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// ScreenSetOps sets the pending screen operation.
-func ScreenSetOps(n *kit.Node, ops string) {
-	kit.SetPropStr(n, "ops", ops)
+func regionForUpdate(w kit.Widget) (*kit.Base, *Region) {
+	n := kit.BaseOf(w)
+	kit.Stale(n)
+
+	return n, regionProps(n)
 }
 
-// ScreenSetLayout stores a layout and reports whether it parsed.
-func ScreenSetLayout(n *kit.Node, layout string) bool {
-	return kit.SetPropStr(n, "layout", layout)
+// RegionName returns the node's region type, or an empty string for a non-region.
+func RegionName(w kit.Widget) string {
+	n := kit.BaseOf(w)
+	if r := regionProps(n); r != nil {
+		return regionTypeInfo(r.Type).Name
+	}
+	if n != nil && rgnOf(n) != nil {
+		return RegionWindow
+	}
+
+	return ""
 }
 
-// ScreenSetTransparent makes the screen's window transparent.
-func ScreenSetTransparent(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "transparent", kit.Btof(on))
+// RegionSetSide aligns a region to a side supported by its type.
+func RegionSetSide(w kit.Widget, side string) bool {
+	n, r := regionForUpdate(w)
+	alignment := sideFromName(side)
+	if r == nil || alignment < 0 || regionTypeInfo(r.Type).AlignMask&(1<<alignment) == 0 {
+		return false
+	}
+	r.Alignment = alignment
+	regionPropsChanged(n)
+
+	return true
 }
 
-// AreaSetEditor names the area's editor.
-func AreaSetEditor(n *kit.Node, editor string) {
-	kit.SetPropStr(n, "editor", editor)
+// RegionSide returns the region's alignment name.
+func RegionSide(w kit.Widget) string {
+	if r := regionProps(kit.BaseOf(w)); r != nil {
+		return sideName(r.Alignment)
+	}
+
+	return ""
 }
 
-// AreaSetFull sets the area's full mode ("", "focus", "maximized").
-func AreaSetFull(n *kit.Node, mode string) {
-	kit.SetPropStr(n, "full", mode)
+// RegionSetHotkey binds a toggle shortcut or clears it with an empty string.
+func RegionSetHotkey(w kit.Widget, hotkey string) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
+		return false
+	}
+	if _, keysym := kit.ComboParse(hotkey); hotkey != "" && keysym == "" {
+		return false
+	}
+	r.Key = hotkey[:min(len(hotkey), 23)] // char key[24]
+	regionPropsChanged(n)
+
+	return true
 }
 
-// RegionSetName names a region.
-func RegionSetName(n *kit.Node, name string) {
-	kit.SetPropStr(n, "region", name)
+// RegionHotkey returns the region's toggle shortcut.
+func RegionHotkey(w kit.Widget) string {
+	if r := regionProps(kit.BaseOf(w)); r != nil {
+		return r.Key
+	}
+
+	return ""
 }
 
-// RegionSetSide sets a region's side.
-func RegionSetSide(n *kit.Node, side string) {
-	kit.SetPropStr(n, "side", side)
+// RegionSetSize sets the region's thickness in pixels, respecting fixed heights.
+func RegionSetSize(w kit.Widget, px int) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || px < 0 || px > 10000 || r.Alignment == RgnAlignFloat {
+		return false
+	}
+	if regionAxisX(r) {
+		r.SizeX = px
+	} else if !regionTypeInfo(r.Type).FixedHeight {
+		r.SizeY = px
+	}
+	regionPropsChanged(n)
+
+	return true
 }
 
-// RegionSetHotkey sets a region's hotkey.
-func RegionSetHotkey(n *kit.Node, hotkey string) {
-	kit.SetPropStr(n, "hotkey", hotkey)
-}
+// RegionSize returns the region's current thickness in pixels.
+func RegionSize(w kit.Widget) int {
+	r := regionProps(kit.BaseOf(w))
+	if r == nil {
+		return 0
+	}
+	if regionAxisX(r) {
+		return r.SizeX
+	}
 
-// RegionSetSize sets a region's size in pixels.
-func RegionSetSize(n *kit.Node, px int) {
-	kit.SetPropNum(n, "size", float64(px))
+	return r.SizeY
 }
 
 // RegionSetMaxSize caps a region's size in pixels.
-func RegionSetMaxSize(n *kit.Node, px int) {
-	kit.SetPropNum(n, "maxsize", float64(px))
+func RegionSetMaxSize(w kit.Widget, px int) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || px < 0 || px > 10000 {
+		return false
+	}
+	r.MaxSize = px
+	regionPropsChanged(n)
+
+	return true
+}
+
+// RegionMaxSize returns the region's resize limit in pixels.
+func RegionMaxSize(w kit.Widget) int {
+	if r := regionProps(kit.BaseOf(w)); r != nil {
+		return r.MaxSize
+	}
+
+	return 0
 }
 
 // RegionSetHidden hides or shows a region.
-func RegionSetHidden(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "hidden", kit.Btof(on))
-}
-
-// RegionSetOverlap lets a region overlap the window.
-func RegionSetOverlap(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "overlap", kit.Btof(on))
-}
-
-// RegionSetResizable allows resizing a region.
-func RegionSetResizable(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "resizable", kit.Btof(on))
-}
-
-// ScreenLayout returns the stored layout text.
-func ScreenLayout(n *kit.Node) string {
-	if n == nil {
-		return ""
+func RegionSetHidden(w kit.Widget, hidden bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
+		return false
 	}
-	s, _ := kit.GetPropStr(n, "layout")
-
-	return s
-}
-
-// RegionSize is a region's current size in pixels.
-func RegionSize(n *kit.Node) int {
-	if n == nil {
-		return 0
+	if hidden {
+		r.Flag |= RgnFlagHidden
+	} else {
+		r.Flag &^= RgnFlagHidden
 	}
+	regionPropsChanged(n)
 
-	return int(kit.GetPropNum(n, "size"))
+	return true
 }
 
 // RegionHidden reports whether a region is hidden.
-func RegionHidden(n *kit.Node) bool {
-	if n == nil {
+func RegionHidden(w kit.Widget) bool {
+	r := regionProps(kit.BaseOf(w))
+
+	return r != nil && regionIsHidden(r)
+}
+
+// RegionSetOverlap enables overlap only for region types that support it.
+func RegionSetOverlap(w kit.Widget, on bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil || on && !regionTypeInfo(r.Type).Overlap {
 		return false
 	}
+	r.OverlapOff = !on
+	regionPropsChanged(n)
 
-	return kit.GetPropNum(n, "hidden") != 0
+	return true
 }
 
-// RegionOverlap reports whether a region overlaps.
-func RegionOverlap(n *kit.Node) bool {
-	if n == nil {
+// RegionOverlap reports whether the region is configured to overlap the window.
+func RegionOverlap(w kit.Widget) bool {
+	r := regionProps(kit.BaseOf(w))
+
+	return r != nil && regionTypeInfo(r.Type).Overlap && !r.OverlapOff
+}
+
+// RegionSetResizable allows or prevents user resizing.
+func RegionSetResizable(w kit.Widget, on bool) bool {
+	n, r := regionForUpdate(w)
+	if r == nil {
 		return false
 	}
+	if on {
+		r.Flag &^= RgnFlagNoUserResize
+	} else {
+		r.Flag |= RgnFlagNoUserResize
+	}
+	regionPropsChanged(n)
 
-	return kit.GetPropNum(n, "overlap") != 0
+	return true
 }
 
-// RegionResizable reports whether a region is resizable.
-func RegionResizable(n *kit.Node) bool {
-	if n == nil {
-		return false
-	}
+// RegionResizable reports whether the user can resize the region.
+func RegionResizable(w kit.Widget) bool {
+	r := regionProps(kit.BaseOf(w))
 
-	return kit.GetPropNum(n, "resizable") != 0
-}
-
-// RegionMaxSize is a region's resize limit.
-func RegionMaxSize(n *kit.Node) int {
-	if n == nil {
-		return 0
-	}
-
-	return int(kit.GetPropNum(n, "maxsize"))
-}
-
-// RegionGetName returns the region type name or an empty string for a nil node.
-func RegionGetName(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "region")
-
-	return s
-}
-
-// RegionGetSide returns the alignment name or an empty string for a nil node.
-func RegionGetSide(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "side")
-
-	return s
-}
-
-// RegionGetHotkey returns the region shortcut or an empty string for a nil node.
-func RegionGetHotkey(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "hotkey")
-
-	return s
-}
-
-// AreaEditorName is the area's editor name.
-func AreaEditorName(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "editor")
-
-	return s
-}
-
-// AreaFullMode is the area's full mode ("" when normal).
-func AreaFullMode(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "full")
-
-	return s
+	return r != nil && r.Flag&RgnFlagNoUserResize == 0
 }

@@ -4,22 +4,26 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-panel
-	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Fixed: true}),
-		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
+	form := kit.NewColumn(kit.NewRow(kit.NewLabel("Name", kit.LabelOpts{Fixed: true}),
+		text.NewTextField("", "Cube", text.TextOpts{}),
 	),
-		ui.Row(uiwidgets.Button("OK", uiwidgets.ButtonOpts{OnClick: func() {}}),
-			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
+		kit.NewRow(controls.NewButton("OK", controls.ButtonOpts{OnClick: func() {}}),
+			controls.NewButton("Cancel", controls.ButtonOpts{OnClick: func() {}}),
 		),
 	)
-	panel := ui.Panel("Object", form,
-		uiwidgets.Progress(0.6, uiwidgets.ProgressOpts{Text: "60%"}),
+	panel := panel.NewPanel("Object", form,
+		meter.NewProgress(0.6, meter.ProgressOpts{Text: "60%"}),
 	)
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, panel)

@@ -9,15 +9,17 @@ import (
 	"log"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/core"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func colorBytes(c [4]float32) [4]uint8 {
@@ -46,13 +48,13 @@ func hexColor(s string) [4]float32 {
 	return c
 }
 
-func graphNode(title string, color string, x, y float32, items []string) *kit.Node {
-	n := nodeedit.NewGraphNode().BaseWidget()
+func graphNode(title string, color string, x, y float32, items []string) *nodeedit.GraphNode {
+	n := nodeedit.NewGraphNode()
 	n.Label = title
 	n.Color = hexColor(color)
-	n.Items.V = append([]string(nil), items...)
-	nodeedit.GraphNodeSetPos(n, float64(x), float64(y))
-	nodeedit.GraphNodeSetWidth(n, 150)
+	n.Items = append([]string(nil), items...)
+	n.SetPos(float64(x), float64(y))
+	n.SetWidth(150)
 
 	return n
 }
@@ -77,7 +79,7 @@ func main() {
 	flag.Parse()
 
 	const winW, winH = 900, 620
-	editor := nodeedit.NewNodeEditor().BaseWidget()
+	editor := nodeedit.NewNodeEditor()
 	ctx := kit.NewContext(editor)
 	kit.SetAnimations(false)
 
@@ -112,12 +114,12 @@ func main() {
 	}
 
 	// a wheel zoom over the canvas exercises the live input path.
-	before := nodeedit.NodeEditorZoom(editor)
+	before := editor.Zoom()
 	ctx.Wheel(W/2, H/2, 1, 0)
 	win.RenderNow()
-	after := nodeedit.NodeEditorZoom(editor)
+	after := editor.Zoom()
 	demoutil.Check("wheel zooms the live canvas", after > before)
-	nodeedit.NodeEditorSetZoom(editor, before) // back to the captured view
+	editor.SetZoom(before) // back to the captured view
 	win.RenderNow()
 
 	if *timeout > 0 {
@@ -126,27 +128,27 @@ func main() {
 		win.Run()
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(nodeedit.NodeEditorLinks(editor)), nodeedit.NodeEditorZoom(editor))
+		win.Frames(), len(nodeedit.NodeEditorNodeLinks(editor)), editor.Zoom())
 }
 
-func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
+func buildGraph(editor *nodeedit.NodeEditor) (*nodeedit.GraphNode, *nodeedit.GraphNode, *nodeedit.GraphNode) {
 	value := graphNode("Value", "#83314a", 10, 30, []string{
 		"o||float",
 	})
-	value.Add(widgets.NumberField("", 0, widgets.NumberOpts{Precision: new(3)}))
+	value.Add(number.NewNumberField("", 0, number.NumberOpts{Precision: new(3)}))
 	math := graphNode("Add", "#246283", 230, 20, []string{
 		"o|Value|float",
 		"i|Value|float|0.500",
 		"i|Value|float|1.250",
 	})
-	op := widgets.Dropdown("", []string{"Add", "Multiply"}, "Add", widgets.DropdownOpts{
+	op := menus.NewDropdown("", []string{"Add", "Multiply"}, "Add", menus.DropdownOpts{
 		OnChange: math.SetLabel,
 	})
-	math.Add(ui.Column(op, widgets.Checkbox("Clamp", true)))
+	math.Add(kit.NewColumn(op, controls.NewCheckbox("Clamp", true)))
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(widgets.ColorSwatch("", core.Color{.735, .735, .735, 1}))
+	rgb.Add(colorpicker.NewColorSwatch("", kit.Color{.735, .735, .735, 1}))
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",
 		"i|Base Color|color|",
@@ -154,51 +156,55 @@ func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
 		"i|Roughness|float|0.500",
 	})
 
-	for _, n := range []*kit.Node{value, math, rgb, shader} {
+	for _, n := range []*nodeedit.GraphNode{value, math, rgb, shader} {
 		editor.Add(n)
 	}
-	nodeedit.NodeEditorSetLinks(editor, []nodeedit.Link{
-		{From: 0, Out: 0, To: 1, In: 0},
-		{From: 1, Out: 0, To: 3, In: 1},
-		{From: 2, Out: 0, To: 3, In: 0},
+	nodeedit.SetNodeEditorLinks(editor, []nodeedit.NodeLink{
+		{From: value, Out: 0, To: math, In: 0},
+		{From: math, Out: 0, To: shader, In: 1},
+		{From: rgb, Out: 0, To: shader, In: 0},
 	})
 
 	// one selected, one active and selected, panned and zoomed in.
-	nodeedit.GraphNodeSetSelected(math, true)
-	nodeedit.NodeEditorSetActive(math, true)
-	nodeedit.GraphNodeSetSelected(rgb, true)
-	nodeedit.NodeEditorSetZoom(editor, 1.16)
-	nodeedit.NodeEditorSetPan(editor, 32, 18)
+	math.SetSelected(true)
+	math.SetActive(true)
+	rgb.SetSelected(true)
+	editor.SetZoom(1.16)
+	editor.SetPan(32, 18)
 
 	return value, math, rgb
 }
 
-func checkGraph(editor *kit.Node) {
-	zoom := nodeedit.NodeEditorZoom(editor)
-	panx, pany := nodeedit.NodeEditorPan(editor)
+func checkGraph(editor *nodeedit.NodeEditor) {
+	zoom := editor.Zoom()
+	panx, pany := editor.Pan()
 	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1160) <= 2 &&
 		kit.AbsInt(int(panx)-32) <= 1 && kit.AbsInt(int(pany)-18) <= 1)
-	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
+	demoutil.Check("three links are stored", len(nodeedit.NodeEditorNodeLinks(editor)) == 3)
 
 	selected, active := 0, 0
 
-	for _, n := range editor.Kids {
-		if nodeedit.GraphNodeSelected(n) {
+	for _, n := range nodeedit.NodeEditorNodes(editor) {
+		if n.IsSelected() {
 			selected++
 		}
-		if nodeedit.GraphNodeActive(n) {
+		if n.Active() {
 			active++
 		}
 	}
 	demoutil.Check("one selected and one active", selected == 2 && active == 1)
 }
 
-func checkNodes(editor, value, math, rgb *kit.Node, r *gpu.Raster) {
+func checkNodes(editor *nodeedit.NodeEditor, value, math, rgb *nodeedit.GraphNode, r *gpu.Raster) {
 	theme := kit.ActiveTheme()
 	// every node header carries its class color.
 	headers := true
 
-	for _, n := range editor.Kids {
+	for _, n := range nodeedit.NodeEditorNodes(editor) {
+		if n == nil {
+			headers = false
+			break
+		}
 		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
@@ -233,7 +239,7 @@ func checkNodes(editor, value, math, rgb *kit.Node, r *gpu.Raster) {
 	demoutil.Check("active node has the active outline", white)
 }
 
-func checkLink(editor, value, math *kit.Node, r *gpu.Raster) {
+func checkLink(editor *nodeedit.NodeEditor, value, math *nodeedit.GraphNode, r *gpu.Raster) {
 	lx0, ly0, ok := nodeedit.GraphNodeSocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
 	lx1, ly1, ok := nodeedit.GraphNodeSocketPos(editor, math, true, 0)
@@ -255,7 +261,7 @@ func checkLink(editor, value, math *kit.Node, r *gpu.Raster) {
 	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, demoutil.Px(r, linkX, linkY))
 }
 
-func checkCanvas(editor, value *kit.Node, r *gpu.Raster, width, height int) {
+func checkCanvas(editor *nodeedit.NodeEditor, value *nodeedit.GraphNode, r *gpu.Raster, width, height int) {
 	theme := kit.ActiveTheme()
 	// the grid background away from every node.
 	bgOK := 0

@@ -13,8 +13,8 @@ factor.
 | `Saved` | `string` | Optional serialized layout to restore. |
 | `ResizeOnly` | `bool` | Restrict operations to resizing edges. |
 | `Transparent` | `bool` | Let the host draw region contents. |
-| `OnArea` | `func(*kit.Node, int, int)` | Called for area events. |
-| `OnWindow` | `func(*kit.Node)` | Called when an area is dragged out. |
+| `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
+| `OnWindow` | `func(*screen.Area)` | Called when an area is dragged out. |
 | `OnChange` | `func(string)` | Called with updated layout JSON. |
 
 These options are `ScreenOpts`; `TwoAreaScreen(opts, first, second)`

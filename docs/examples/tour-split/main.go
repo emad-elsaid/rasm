@@ -4,16 +4,17 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-split
-	left := ui.Panel("Left", uiwidgets.Label("Left pane", uiwidgets.LabelOpts{}))
-	right := ui.Panel("Right", uiwidgets.Label("Right pane", uiwidgets.LabelOpts{}))
-	split := ui.Split(left, right, ui.SplitOpts{Factor: new(0.4)})
+	left := panel.NewPanel("Left", kit.NewLabel("Left pane", kit.LabelOpts{}))
+	right := panel.NewPanel("Right", kit.NewLabel("Right pane", kit.LabelOpts{}))
+	split := kit.NewSplitWith(left, right, kit.SplitOpts{Factor: new(0.4)})
 	// #endregion tour-split
 	example.Show("tour-split", 700, 260, split)
 }

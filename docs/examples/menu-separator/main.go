@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
 )
 
 func main() {
@@ -15,29 +16,29 @@ func main() {
 		return
 	}
 	// #region menu-separator
-	items := []uimenus.MenuItem{
+	items := []menus.MenuItem{
 		{Text: "New", OnClick: func() { println("New file") }},
 		{Text: "Open", OnClick: func() { println("Open file") }},
-		uimenus.MenuSeparator(),
+		menus.MenuSeparator(),
 		{Text: "Quit", OnClick: func() { println("Quit") }},
 	}
-	button := uimenus.MenuButton("File", items, uimenus.MenuButtonOpts{})
+	button := menus.NewMenuButton("File", items, menus.MenuButtonOpts{})
 	// #endregion menu-separator
 	example.Show("Menu separator", 400, 140, button)
 }
 
 func alternate() {
 	// #region menu-separator-alternate
-	items := []uimenus.MenuItem{
+	items := []menus.MenuItem{
 		{Text: "Cut", Shortcut: "Ctrl X"},
 		{Text: "Copy", Shortcut: "Ctrl C"},
-		uimenus.MenuSeparator(),
+		menus.MenuSeparator(),
 		{Text: "Select all", Shortcut: "Ctrl A"},
 	}
-	button := uimenus.MenuButton(
+	button := menus.NewMenuButton(
 		"Edit",
 		items,
-		uimenus.MenuButtonOpts{},
+		menus.MenuButtonOpts{},
 	)
 	// #endregion menu-separator-alternate
 	example.Show("Edit menu separator", 400, 140, button)

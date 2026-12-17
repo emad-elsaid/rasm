@@ -141,7 +141,7 @@ func (ctx *Context) SetPointer(x, y int) {
 
 // hitAll is hit_all: popups first (topmost), then the header, then
 // the root below the header.
-func (ctx *Context) hitAll(x, y int) *Node {
+func (ctx *Context) hitAll(x, y int) *Base {
 	for _, p := range slices.Backward(ctx.Popups) {
 		if p.Contains(x, y) {
 			return Hit(p, x, y)
@@ -161,7 +161,7 @@ func (ctx *Context) hitAll(x, y int) *Node {
 }
 
 // deepest is deepest: the deepest visible node, interactive or not.
-func deepest(n *Node, x, y int) *Node {
+func deepest(n *Base, x, y int) *Base {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
@@ -176,7 +176,7 @@ func deepest(n *Node, x, y int) *Node {
 }
 
 // makeEvent is make_event.
-func (ctx *Context) makeEvent(target *Node, x, y, mods int) InputEvent {
+func (ctx *Context) makeEvent(target *Base, x, y, mods int) InputEvent {
 	e := InputEvent{X: x, Y: y, Mods: mods, Text: "", Keysym: ""}
 	if target != nil {
 		e.Lx = x - target.X
@@ -196,7 +196,7 @@ func (ctx *Context) makeEvent(target *Node, x, y, mods int) InputEvent {
 }
 
 // setHover is set_hover: leave/enter events and redraws.
-func (ctx *Context) setHover(n *Node) {
+func (ctx *Context) setHover(n *Base) {
 	if n == ctx.Hover {
 		return
 	}
@@ -224,7 +224,7 @@ func (ctx *Context) pointerCursor() int {
 		return CursorCrosshair
 	}
 	n := ctx.Grab
-	if n != nil && ctx.Dragging && n.Meta.DragCursor != 0 && n.Flags&NFHTML == 0 {
+	if n != nil && ctx.Dragging && n.Meta.DragCursor != 0 && !htmlMode(n) {
 		return n.Meta.DragCursor
 	}
 	if n == nil {
@@ -258,7 +258,7 @@ func (ctx *Context) UpdateCursor() {
 // wraps at the window edge. Not a finger's.
 func (ctx *Context) continuous(mods int) bool {
 	return mods&FromTouch == 0 && ctx.Grab != nil && ctx.Dragging &&
-		ctx.Grab.Flags&NFHTML == 0 && ctx.Grab.Meta.DragCursor == CursorNone
+		!htmlMode(ctx.Grab) && ctx.Grab.Meta.DragCursor == CursorNone
 }
 
 type pointerLocker interface {
@@ -312,7 +312,7 @@ func (ctx *Context) hideTooltip() int {
 }
 
 // armTooltip is arm_tooltip.
-func (ctx *Context) armTooltip(target *Node, x, y int) {
+func (ctx *Context) armTooltip(target *Base, x, y int) {
 	ctx.TipSerial++
 	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
 		return
@@ -341,8 +341,8 @@ func (ctx *Context) tipTimer(serial int) {
 
 // rawEvent is raw_event: forward to an "events" node, the ref a
 // formatted string (Tk's bind details).
-func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
-	if n.Flags&NFEvents == 0 {
+func rawEvent(n *Base, kind, mods int, e *InputEvent, button int) {
+	if !n.EventsEnabled() {
 		return
 	}
 	if kind == EvKey && e != nil {
@@ -380,13 +380,13 @@ func rawEvent(n *Node, kind, mods int, e *InputEvent, button int) {
 }
 
 // nodeEvent is bk_event: the public form.
-func nodeEvent(n *Node, kind, mods int, e *InputEvent) {
+func nodeEvent(n *Base, kind, mods int, e *InputEvent) {
 	rawEvent(n, kind, mods, e, 1)
 }
 
 // BeginModal is bk_begin_modal.
 func (ctx *Context) BeginModal(w Widget) {
-	tool := baseOf(w)
+	tool := BaseOf(w)
 	if ctx == nil || tool == nil {
 		return
 	}
@@ -540,7 +540,7 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 		return 1
 	}
 	under := ctx.hitAll(x, y)
-	if under == nil || under.Flags&NFEvents == 0 {
+	if under == nil || !under.EventsEnabled() {
 		return 0
 	}
 	e := ctx.makeEvent(under, x, y, mods)
@@ -588,7 +588,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 // FocusNode is BK_focus_node: give a text area the focus, or activate
 // a text field.
 func (ctx *Context) FocusNode(w Widget) {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		if ctx.Focus != nil {
 			ctx.EndEdit(true)
@@ -665,7 +665,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 
 			return customEvent(n, &ce, ctx.PointerX, ctx.PointerY)
 		}
-		if n.Flags&NFEvents != 0 {
+		if n.EventsEnabled() {
 			Emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
 
 			return 1
@@ -901,7 +901,7 @@ func (ctx *Context) insidePopup(x, y int) bool {
 	return false
 }
 
-func (ctx *Context) dispatchPress(target *Node, x, y, mods int) {
+func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	e := ctx.makeEvent(target, x, y, mods)
 
 	now := NowSeconds()
@@ -1035,7 +1035,7 @@ func (ctx *Context) cancelPress(mods int) {
 	}
 }
 
-func (ctx *Context) pressTarget(x, y, button int) *Node {
+func (ctx *Context) pressTarget(x, y, button int) *Base {
 	if button == 2 || button == 3 {
 		return ctx.buttonsTarget(x, y, true)
 	}
@@ -1044,7 +1044,7 @@ func (ctx *Context) pressTarget(x, y, button int) *Node {
 }
 
 // Extend buttons_target to editors with interactive descendants.
-func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Node {
+func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 	if ctx.Modal != nil || len(ctx.Popups) > 0 {
 		return nil
 	}
@@ -1090,7 +1090,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		ctx.EndEdit(true)
 	}
 	under := ctx.hitAll(x, y)
-	if under != nil && under.Flags&NFEvents != 0 { // <Button-3> first
+	if under != nil && under.EventsEnabled() { // <Button-3> first
 		e := ctx.makeEvent(under, x, y, mods)
 		rawEvent(under, EvPress, mods, &e, 3)
 	}
@@ -1106,24 +1106,34 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 			continue
 		}
 		items := collectContextItems(n)
-		if len(items) > 0 {
-			if inPopup {
-				ctx.ClosePopups()
-			}
-			if ctx.ContextMenuOpener != nil {
-				ctx.ContextMenuOpener(ctx, n, items, n.Label, "", x, y)
-			}
-
-			return 1
+		if len(items) == 0 {
+			continue
 		}
+		if inPopup {
+			ctx.ClosePopups()
+		}
+		ctx.openContextMenu(n, items, x, y)
+
+		break
 	}
 
 	return 1
 }
 
+func (ctx *Context) openContextMenu(n *Base, items []MenuItem, x, y int) {
+	if ctx.ContextMenuOpener == nil {
+		return
+	}
+	var label string
+	if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
+		label = c.LabelValue()
+	}
+	ctx.ContextMenuOpener(ctx, n, items, label, "", x, y)
+}
+
 const maxContextItems = 16 // BKMenuSpec items[16]
 
-func collectContextItems(n *Node) []MenuItem {
+func collectContextItems(n *Base) []MenuItem {
 	provider, ok := n.Widget.(ContextMenuProvider)
 	if !ok {
 		if n.Meta.Flags&ClsValue != 0 {
@@ -1183,7 +1193,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	}
 
 	for n := range first.Lineage() {
-		if n.Flags&NFEvents != 0 { // Tk/Qt key bindings see it first
+		if n.EventsEnabled() { // Tk/Qt key bindings see it first
 			nodeEvent(n, EvKey, mods, &e)
 			break
 		}
@@ -1226,7 +1236,7 @@ func (ctx *Context) popupKey(e *InputEvent) int {
 		return 1
 	}
 	if KeysymIs(e.Keysym, "Escape") {
-		var after *Node
+		var after *Base
 		if len(ctx.Popups) > 1 {
 			after = ctx.Popups[len(ctx.Popups)-2]
 		}
@@ -1238,7 +1248,7 @@ func (ctx *Context) popupKey(e *InputEvent) int {
 	return 0
 }
 
-func (ctx *Context) bubbleKey(start *Node, e *InputEvent, mods int) int {
+func (ctx *Context) bubbleKey(start *Base, e *InputEvent, mods int) int {
 	// bubble up to a handler
 	for n := range start.Lineage() {
 		if !n.Enabled() {
@@ -1264,13 +1274,13 @@ func (ctx *Context) bubbleKey(start *Node, e *InputEvent, mods int) int {
 
 // nodeKey is bk_node_key: the class's handler, else the value
 // shortcuts.
-func (n *Node) nodeKey(e *InputEvent) bool {
+func (n *Base) nodeKey(e *InputEvent) bool {
 	return NodeKey(n, e)
 }
 
 // wheelTarget is bk_wheel_target: hit_all, else the deepest
 // non-interactive node so containers can scroll.
-func (ctx *Context) wheelTarget(x, y int) *Node {
+func (ctx *Context) wheelTarget(x, y int) *Base {
 	target := ctx.hitAll(x, y)
 	if target == nil && ctx.Root != nil && y >= ctx.HeaderH {
 		target = deepest(ctx.Root, x, y)
@@ -1281,7 +1291,7 @@ func (ctx *Context) wheelTarget(x, y int) *Node {
 
 // pointerTarget is pointer_target: the custom node holding the
 // pointer, else the one under it; nothing while a modal tool runs.
-func (ctx *Context) pointerTarget(x, y int) *Node {
+func (ctx *Context) pointerTarget(x, y int) *Base {
 	if customOf(ctx.Grab) != nil {
 		return ctx.Grab
 	}

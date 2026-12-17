@@ -135,7 +135,7 @@ Bottom-up so every layer is testable on the one below:
 6. `kit` widget drawing + theme + undo
 7. `kit` X11 window host
 8. editors: panels, menus, pie menus, text areas, trees, canvas, node editor
-9. the declarative `ui` facade
+9. concrete constructors in `kit` and `kit/widgets/*`, composition in `kit/templates`, lifecycle in `kit/app`
 10. GPU backend (same drawing API, new instance stream consumer)
 
 ARCHITECTURE.md tracks per-file progress.

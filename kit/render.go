@@ -152,7 +152,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 	rd.ClipPush(rect.Xmin, rect.Ymin, rect.W(), rect.H())
 	if rd.R.Alpha() { // a transparent window: no region background
 		rd.R.Clear(rect.Xmin, rect.Ymin, rect.W(), rect.H())
-	} else if ctx.Root == nil || ctx.Root.Flags&NFOpaque == 0 {
+	} else if ctx.Root == nil || !ctx.Opaque {
 		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), rd.Theme.RegionBg)
 	}
 	top := ctx.HeaderH

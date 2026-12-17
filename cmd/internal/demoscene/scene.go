@@ -6,7 +6,6 @@ package demoscene
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
@@ -19,35 +18,46 @@ import (
 
 // Scene holds the root and controls used for layout and pixel checks.
 type Scene struct {
-	Root, Panel, Tabs, Scroll                  *kit.Node
-	Button, Check, Toggle, Decorator, Progress *kit.Node
-	Number, Slider, Text, Dropdown, Swatch     *kit.Node
-	Collapsed, Scrollbar                       *kit.Node
+	Root             *kit.Column
+	Panel, Collapsed *panel.Panel
+	Tabs             *panel.Tabs
+	Scroll           *kit.Scroll
+	Button           *controls.Button
+	Check            *controls.Checkbox
+	Toggle           *controls.Toggle
+	Decorator        *controls.Decorator
+	Progress         *meter.Progress
+	Number           *number.Number
+	Slider           *number.Slider
+	Text             *text.Text
+	Dropdown         *menus.Dropdown
+	Swatch           *colorpicker.Swatch
+	Scrollbar        *kit.Scrollbar
 }
 
 // Build populates root with panels, tabs and scrollable controls.
-func Build(root *kit.Node) Scene {
-	p1 := panel.NewPanel().BaseWidget()
+func Build(root *kit.Column) Scene {
+	p1 := panel.NewPanel("")
 	p1.Text = "First Panel"
 	body := p1.Body
-	body.Add(demoutil.Label("A label in the first panel"))
+	body.Add(kit.NewLabel("A label in the first panel"))
 
-	tabs := panel.NewTabs().BaseWidget()
-	tabs.Items.V = []string{"Tab A", "Tab B"}
-	pageA := kit.NewColumn().BaseWidget()
-	pageA.Add(demoutil.Label("page A content"))
-	pageB := kit.NewColumn().BaseWidget()
-	pageB.Add(demoutil.Label("page B content"))
+	tabs := panel.NewTabs()
+	tabs.Items = []string{"Tab A", "Tab B"}
+	pageA := kit.NewColumn()
+	pageA.Add(kit.NewLabel("page A content"))
+	pageB := kit.NewColumn()
+	pageB.Add(kit.NewLabel("page B content"))
 	tabs.Add(pageA)
 	tabs.Add(pageB)
 	body.Add(tabs)
 
-	sc := kit.NewScroll().BaseWidget()
+	sc := kit.NewScroll()
 	sc.Rows = 3
 
-	tall := kit.NewColumn().BaseWidget()
+	tall := kit.NewColumn()
 	for i := range 6 {
-		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
+		tall.Add(kit.NewLabel(fmt.Sprintf("scroll row %d", i+1)))
 	}
 	sc.Add(tall)
 	body.Add(sc)
@@ -57,17 +67,17 @@ func Build(root *kit.Node) Scene {
 	scene.addValues(body)
 	root.Add(p1)
 
-	p2 := panel.NewPanel().BaseWidget()
+	p2 := panel.NewPanel("")
 	p2.Text = "Collapsed"
-	p2.Flags |= kit.NFCollapsed
-	p2.Body.Add(demoutil.Label("hidden body"))
+	p2.Collapsed = true
+	p2.Body.Add(kit.NewLabel("hidden body"))
 	root.Add(p2)
 
-	sb := kit.NewScrollbar().BaseWidget()
+	sb := kit.NewScrollbar()
 	sb.HeightUnits = 6
 	sb.Weight = 0 // natural width in the row
 	sb.Value, sb.Factor = 0.25, 0.5
-	row := kit.NewRow().BaseWidget()
+	row := kit.NewRow()
 	row.Add(sb)
 	root.Add(row)
 	scene.Collapsed, scene.Scrollbar = p2, sb
@@ -75,24 +85,18 @@ func Build(root *kit.Node) Scene {
 	return scene
 }
 
-func (scene *Scene) addButtons(body *kit.Node) {
-	leafRow := kit.NewRow().BaseWidget()
-	btn := controls.NewButton().BaseWidget()
-	btn.Text = "Button"
+func (scene *Scene) addButtons(body *panel.Content) {
+	leafRow := kit.NewRow()
+	btn := controls.NewButton("Button")
 	btn.Weight = 0
 
-	cb := controls.NewCheckbox().BaseWidget()
-	cb.Label = "Check"
-	cb.Value = 1
+	cb := controls.NewCheckbox("Check", true)
 	cb.Weight = 0
 
-	tg := controls.NewToggle().BaseWidget()
-	tg.Label = "Toggle"
-	tg.Value = 1
+	tg := controls.NewToggle("Toggle", true)
 	tg.Weight = 0
 
-	dec := controls.NewDecorator().BaseWidget()
-	dec.Value = 1
+	dec := controls.NewDecorator(true)
 	dec.Weight = 0
 
 	leafRow.Add(btn)
@@ -101,36 +105,35 @@ func (scene *Scene) addButtons(body *kit.Node) {
 	leafRow.Add(dec)
 	body.Add(leafRow)
 
-	pr := meter.NewProgress().BaseWidget()
-	pr.Factor = 0.6
+	pr := meter.NewProgress(0.6)
 	pr.Text = "60%"
 	body.Add(pr)
 	scene.Button, scene.Check, scene.Toggle = btn, cb, tg
 	scene.Decorator, scene.Progress = dec, pr
 }
 
-func (scene *Scene) addValues(body *kit.Node) {
-	valueRow := kit.NewRow().BaseWidget()
-	num := number.NewNumber().BaseWidget()
+func (scene *Scene) addValues(body *panel.Content) {
+	valueRow := kit.NewRow()
+	num := number.NewNumber()
 	num.SetMin(0)
 	num.SetMax(100)
 	num.Value = 42
 	num.Weight = 0
 
-	sl := number.NewSlider().BaseWidget()
+	sl := number.NewSlider()
 	sl.SetMin(0)
 	sl.SetMax(1)
 	sl.Value = 0.4
 	sl.Weight = 0
 
-	tx := text.NewText().BaseWidget()
+	tx := text.NewText()
 	tx.Text = "Type here"
 	tx.Weight = 0
-	dd := menus.NewDropdown().BaseWidget()
-	dd.Items.V = []string{"Choice"}
+	dd := menus.NewEmptyDropdown()
+	dd.Items = []string{"Choice"}
 	dd.Weight = 0
 
-	sw := colorpicker.NewSwatch().BaseWidget()
+	sw := colorpicker.NewSwatch()
 	sw.Label = "Color"
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 	sw.Weight = 0
@@ -141,7 +144,7 @@ func (scene *Scene) addValues(body *kit.Node) {
 	valueRow.Add(dd)
 	body.Add(valueRow)
 
-	swRow := kit.NewRow().BaseWidget()
+	swRow := kit.NewRow()
 	swRow.Add(sw)
 	body.Add(swRow)
 

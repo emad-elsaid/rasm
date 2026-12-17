@@ -1,4 +1,4 @@
-# ui.Panel
+# panel.NewPanel
 
 Creates a collapsible titled panel; children are placed in its body.
 
@@ -6,14 +6,14 @@ Creates a collapsible titled panel; children are placed in its body.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Panel(title, children...)` | `string, ...*kit.Node` | Default setup. |
-| `PanelWith` | `string, PanelOpts, ...*kit.Node` | Panel with options. |
+| `NewPanel(title, children...)` | `string, ...kit.Widget` | Default setup. |
+| `NewPanelWith` | `string, PanelOpts, ...kit.Widget` | Panel with options. |
 | `PanelOpts.Opts` | `Opts` | Shared component and motion options. |
 | `PanelOpts.Icon` | `string` | Icon name for the panel header. |
 | `PanelOpts.Collapsed` | `bool` | Starts the panel collapsed. |
 | `PanelOpts.Category` | `string` | Sidebar tab where the panel appears. |
 | `PanelOpts.Pinned` | `bool` | Shows the panel under every sidebar tab. |
-| `PanelOpts.Header` | `[]*kit.Node` | Header widgets placed before the title. |
+| `PanelOpts.Header` | `[]kit.Widget` | Header widgets placed before the title. |
 | `PanelOpts.OnToggle` | `func(bool)` | Called when the panel opens or closes. |
 | `PanelOpts.OnPin` | `func(bool)` | Called when pin state changes. |
 | `PanelOpts.OnMove` | `func(int, int)` | Called with old and new indices. |

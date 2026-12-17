@@ -1,6 +1,6 @@
-# ui/widgets.Spacer
+# kit.NewSpacer
 
-Adds flexible empty space, typically between items in a `ui.Row`.
+Adds flexible empty space, typically between items in a `kit.NewRow`.
 
 ## Attributes
 

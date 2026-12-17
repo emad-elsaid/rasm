@@ -1,5 +1,4 @@
-// The common window contract: what any host toplevel offers the kit, the ui
-// facade and the shell. Platform hosts implement it behind the factory.
+// The common window contract: what any host toplevel offers applications and the shell. Platform hosts implement it behind the factory.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 

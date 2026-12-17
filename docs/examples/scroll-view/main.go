@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,15 +16,15 @@ func main() {
 		return
 	}
 	// #region scroll-view
-	root := ui.ScrollView(
-		ui.Column(
-			uiwidgets.Label("Scrollable list",
-				uiwidgets.LabelOpts{Bold: true}),
-			uiwidgets.Label("Item 1", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 2", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 3", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 4", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 5", uiwidgets.LabelOpts{}),
+	root := kit.NewScrollView(
+		kit.NewColumn(
+			kit.NewLabel("Scrollable list",
+				kit.LabelOpts{Bold: true}),
+			kit.NewLabel("Item 1", kit.LabelOpts{}),
+			kit.NewLabel("Item 2", kit.LabelOpts{}),
+			kit.NewLabel("Item 3", kit.LabelOpts{}),
+			kit.NewLabel("Item 4", kit.LabelOpts{}),
+			kit.NewLabel("Item 5", kit.LabelOpts{}),
 		),
 	)
 	// #endregion scroll-view
@@ -33,19 +33,19 @@ func main() {
 
 func alternate() {
 	// #region scroll-view-alternate
-	root := ui.ScrollView(
-		ui.Column(
-			uiwidgets.Label("Scrollable list",
-				uiwidgets.LabelOpts{Bold: true}),
-			uiwidgets.Label("Item 1", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 2", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 3", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 4", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 5", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 6", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Item 7", uiwidgets.LabelOpts{}),
+	root := kit.NewScrollView(
+		kit.NewColumn(
+			kit.NewLabel("Scrollable list",
+				kit.LabelOpts{Bold: true}),
+			kit.NewLabel("Item 1", kit.LabelOpts{}),
+			kit.NewLabel("Item 2", kit.LabelOpts{}),
+			kit.NewLabel("Item 3", kit.LabelOpts{}),
+			kit.NewLabel("Item 4", kit.LabelOpts{}),
+			kit.NewLabel("Item 5", kit.LabelOpts{}),
+			kit.NewLabel("Item 6", kit.LabelOpts{}),
+			kit.NewLabel("Item 7", kit.LabelOpts{}),
 		),
-		ui.ScrollOpts{Rows: new(3.0)},
+		kit.ScrollOpts{Rows: new(3.0)},
 	)
 	// #endregion scroll-view-alternate
 	example.Show("scroll-view", 360, 220, root)

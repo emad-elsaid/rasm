@@ -1,7 +1,5 @@
 # Layout
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 Layout is a tree of containers. The kit decides each child's width and height
 from its natural size and its weight, then arranges the children in order.
 
@@ -18,7 +16,7 @@ from its natural size and its weight, then arranges the children in order.
 
 ## Sizing rules
 
-Components that embed `core.Opts` accept these shared fields directly:
+Components that embed `kit.Opts` accept these shared fields directly:
 
 | Field | Meaning |
 |---|---|
@@ -31,9 +29,9 @@ Components that embed `core.Opts` accept these shared fields directly:
 A typical form row gives the label its natural width and lets the field grow:
 
 ```go
-ui.Row(
-	widgets.Label("File", widgets.LabelOpts{Fixed: true}),
-	widgets.TextField("", "scene.blend"),
+kit.NewRow(
+	kit.NewLabel("File", kit.LabelOpts{Fixed: true}),
+	text.NewTextField("", "scene.blend"),
 )
 ```
 

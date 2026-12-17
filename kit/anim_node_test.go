@@ -11,7 +11,7 @@ import (
 )
 
 func TestAnimNodeClass(t *testing.T) {
-	num := NewLabel().BaseWidget()
+	num := NewScrollbar()
 	num.Value = 3
 	val, unit, ok := num.AnimationValue(anim.PropValue)
 	require.True(t, ok)
@@ -22,19 +22,145 @@ func TestAnimNodeClass(t *testing.T) {
 	require.True(t, AnimNodeHas(num, anim.PropValue, 1))
 	require.False(t, AnimNodeHas(num, anim.PropX, 1))
 
-	n := NewColumn().BaseWidget()
-	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
+	n := newPropFixture()
+	n.SetAnimationValue(anim.PropColor, []float32{0.1, 0.2, 0.3, 0.4}, anim.UnitColor)
 	require.True(t, AnimNodeHas(n, anim.PropColor, 4))
+	require.True(t, AnimNodeHas(n, anim.PropValue, 4))
 	require.True(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))
 	require.False(t, AnimNodeHas(n, anim.PropX, 4))
-	c, unit, ok := n.AnimationValue(anim.PropBackgroundColor)
+	c, unit, ok := n.AnimationValue(anim.PropColor)
 	require.True(t, ok)
 	require.Equal(t, anim.UnitColor, unit)
-	require.Equal(t, n.Color, c)
+	require.Equal(t, [4]float32{0.1, 0.2, 0.3, 0.4}, c)
 	n.SetAnimationValue(anim.PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, anim.UnitColor)
-	gb, ok := GetPropColor(n, "bg")
+	require.True(t, n.HasBG)
+	bg, unit, ok := n.AnimationValue(anim.PropBackgroundColor)
 	require.True(t, ok)
-	require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, gb)
+	require.Equal(t, anim.UnitColor, unit)
+	require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, bg)
+	require.Equal(t, c, n.Color)
+}
+
+func TestAnimNodeSelection(t *testing.T) {
+	n := newPropFixture()
+	n.Value = 9
+	n.SetAnimationValue(anim.PropValue, []float32{2}, anim.UnitNone)
+	require.Equal(t, 2, n.Current)
+	require.Equal(t, 9.0, n.Value)
+	v, _, ok := n.AnimationValue(anim.PropValue)
+	require.True(t, ok)
+	require.Equal(t, float32(2), v[0])
+}
+
+func TestAnimNodeUnsupported(t *testing.T) {
+	n := NewColumn()
+	for _, prop := range []int{anim.PropColor, anim.PropValue, PropFactor} {
+		require.False(t, AnimNodeHas(n, prop, 1))
+		require.False(t, AnimNodeHas(n, prop, 4))
+		n.SetAnimationValue(prop, []float32{1}, anim.UnitNone)
+		n.SetAnimationValue(prop, []float32{1, 1, 1, 1}, anim.UnitColor)
+		_, _, ok := n.AnimationValue(prop)
+		require.False(t, ok)
+	}
+	_, _, ok := n.AnimationValue(anim.PropBackgroundColor)
+	require.False(t, ok)
+	require.False(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))
+	require.True(t, AnimNodeHas(NewCanvas(), anim.PropBackgroundColor, 4))
+}
+
+func TestAnimNodeLayoutTargets(t *testing.T) {
+	n := NewSeparator()
+	n.SetAnimationValue(PropFactor, []float32{0.25}, anim.UnitNone)
+	n.SetAnimationValue(PropWeight, []float32{2}, anim.UnitNone)
+	n.SetAnimationValue(anim.PropHeight, []float32{3}, anim.UnitNone)
+	require.Equal(t, 0.25, n.Factor)
+	require.Equal(t, float32(2), n.Weight)
+	require.Equal(t, float32(3), n.HeightUnits)
+
+	for prop, want := range map[int]float32{PropFactor: 0.25, PropWeight: 2, anim.PropHeight: 3} {
+		require.True(t, AnimNodeHas(n, prop, 1))
+		value, unit, ok := n.AnimationValue(prop)
+		require.True(t, ok)
+		require.Equal(t, anim.UnitNone, unit)
+		require.Equal(t, want, value[0])
+	}
+}
+
+func TestMountMotionSkipsUnsupportedTracks(t *testing.T) {
+	anim.Exit()
+	t.Cleanup(anim.Exit)
+	n := NewColumn()
+	m := &Motion{
+		Initial: map[int]any{anim.PropColor: "#ffffff"},
+		Animate: map[int]any{PropFactor: []int{0, 1, 0}},
+	}
+	mountMotion(n.BaseWidget(), m)
+	require.False(t, anim.Active())
+
+	m.Animate[PropWeight] = 3
+	mountMotion(n.BaseWidget(), m)
+	require.True(t, anim.Active())
+	anim.Tick(0)
+	anim.Tick(0.35)
+	require.Equal(t, float32(3), n.Weight, "unsupported keyframes must not extend the default duration")
+}
+
+func TestContextFreeStopsOwnedMotions(t *testing.T) {
+	anim.Exit()
+	t.Cleanup(anim.Exit)
+
+	for _, header := range []bool{false, true} {
+		child := NewColumn()
+		root := NewColumn(child)
+		ctx := NewContext(root)
+		if header {
+			child = NewColumn()
+			ctx.SetHeader(NewColumn(child))
+		}
+		Opts{Animate: map[int]any{PropWeight: 3}}.Apply(child)
+		require.True(t, anim.Active())
+		ctx.Free()
+		require.False(t, anim.Active())
+	}
+}
+
+func TestMoveHandlersTransfersMotion(t *testing.T) {
+	anim.Exit()
+	t.Cleanup(anim.Exit)
+	src, dst := NewColumn(), NewColumn()
+	Opts{Animate: map[int]any{PropWeight: 3}}.Apply(src)
+	dst.MoveHandlers(src)
+	src.Free()
+	anim.Tick(0)
+	anim.Tick(0.35)
+	require.Equal(t, float32(3), dst.Weight)
+}
+
+func TestMoveHandlersClearsPreviousMotion(t *testing.T) {
+	anim.Exit()
+	t.Cleanup(anim.Exit)
+	dst := NewColumn()
+	Opts{Animate: map[int]any{PropWeight: 3}}.Apply(dst)
+	require.True(t, anim.Active())
+	dst.MoveHandlers(NewColumn())
+	require.False(t, anim.Active())
+}
+
+func TestMotionAcceptsPublicColor(t *testing.T) {
+	color, ok := motionColor(Color3(1, 0, 0))
+	require.True(t, ok)
+	require.Equal(t, [4]float32{1, 0, 0, 1}, color)
+}
+
+func TestFreeStopsConcreteWidgetMotion(t *testing.T) {
+	anim.Exit()
+	t.Cleanup(anim.Exit)
+	w := NewSeparator()
+	tracks := []anim.Track{{Prop: PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1}}}
+	anim.Tween(w, tracks, nil).Release()
+	require.True(t, anim.Active())
+	w.Free()
+	require.False(t, anim.Active())
 }
 
 func TestContextAnimatingIncludesMotions(t *testing.T) {
@@ -43,7 +169,7 @@ func TestContextAnimatingIncludesMotions(t *testing.T) {
 	anim.SetHostClock(false)
 	defer anim.SetHostClock(false)
 	ctx := NewContext(NewColumn())
-	n := NewLabel().BaseWidget()
+	n := NewScrollbar()
 	mv := anim.DefaultMotionVars()
 	mv.Duration = 1
 	mv.Ease, _ = anim.ParseEase("linear")
@@ -52,6 +178,7 @@ func TestContextAnimatingIncludesMotions(t *testing.T) {
 	anim.Tick(0)
 	anim.Tick(1)
 	anim.Tick(1.01)
+	require.Equal(t, 10.0, n.Value)
 	require.False(t, ctx.Animating())
 }
 

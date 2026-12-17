@@ -1,13 +1,13 @@
 # GridView
 
-`github.com/emad-elsaid/bui-go/ui/views` provides a preview-tile grid.
+`github.com/emad-elsaid/bui-go/kit/widgets/lists` provides a preview-tile grid.
 The value is an item index; double-click or Return activates a tile.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `items` | `[]views.GridItem` | Label, optional icon or RGBA color. |
+| `items` | `[]lists.GridItem` | Label, optional icon or RGBA color. |
 | `value` | `int` | Initially selected item index. |
 | `Tile` | `float64` | Tile size in widget units; defaults to 4. |
 | `Rows` | `float64` | Tile rows of height; defaults to 2. |
@@ -17,9 +17,10 @@ The value is an item index; double-click or Return activates a tile.
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| Motion props | `map[string]any` | Initial, animate, transition. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
-Construct with `views.GridView(items, value, views.GridViewOpts{...})`.
+Construct with `lists.NewGridView(items, value, lists.GridViewOpts{...})`.
 A non-nil color takes precedence over its icon. Helpers include
 `GridViewItems`, `SetGridViewItems`, and `GridTileRect`.
 

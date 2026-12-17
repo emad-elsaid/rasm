@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,12 +16,12 @@ func main() {
 		return
 	}
 	// #region separator
-	root := ui.Column(
-		uiwidgets.Label("Section one", uiwidgets.LabelOpts{}),
-		uiwidgets.Separator(
-			uiwidgets.SeparatorOpts{Line: true},
+	root := kit.NewColumn(
+		kit.NewLabel("Section one", kit.LabelOpts{}),
+		kit.NewSeparator(
+			kit.SeparatorOpts{Line: true},
 		),
-		uiwidgets.Label("Section two", uiwidgets.LabelOpts{}),
+		kit.NewLabel("Section two", kit.LabelOpts{}),
 	)
 	// #endregion separator
 	example.Show("separator", 360, 160, root)
@@ -30,12 +30,12 @@ func main() {
 func alternate() {
 	// #region separator-alternate
 	factor := 1.5
-	root := ui.Column(
-		uiwidgets.Label("Section one", uiwidgets.LabelOpts{}),
-		uiwidgets.Separator(
-			uiwidgets.SeparatorOpts{Factor: &factor},
+	root := kit.NewColumn(
+		kit.NewLabel("Section one", kit.LabelOpts{}),
+		kit.NewSeparator(
+			kit.SeparatorOpts{Factor: &factor},
 		),
-		uiwidgets.Label("Section two", uiwidgets.LabelOpts{}),
+		kit.NewLabel("Section two", kit.LabelOpts{}),
 	)
 	// #endregion separator-alternate
 	example.Show("separator", 360, 160, root)

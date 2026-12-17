@@ -14,13 +14,27 @@ import (
 
 type (
 	// Column stacks visible children vertically.
-	Column struct{ Base }
+	Column struct {
+		Vector bool
+		Base
+		StackLayout
+	}
 	// Row arranges visible children horizontally by width and weight.
-	Row struct{ Base }
+	Row struct {
+		Base
+		StackLayout
+	}
 	// Split is a row with the split layout capability.
-	Split struct{ Row }
+	Split struct {
+		Row
+		Split float32
+	}
 	// Grid lays out children in equal-width columns.
-	Grid struct{ Base }
+	Grid struct {
+		Base
+		StackLayout
+		Columns int
+	}
 )
 
 // WidgetInfo returns the column widget's class metadata.
@@ -38,20 +52,39 @@ func (*Split) WidgetInfo() Metadata {
 	return Metadata{Name: "split", Caps: CapSplit}
 }
 
+// SetSplit sets the fraction allocated to the first child.
+func (w *Split) SetSplit(f float32) {
+	w.setWeights(f, BaseOf(w.Child(0)), BaseOf(w.Child(1)))
+}
+
+func (w *Split) setWeights(f float32, left, right *Base) {
+	Stale(w)
+	w.Split = f
+	if left != nil {
+		left.SetWeight(f)
+	}
+	if right != nil {
+		right.SetWeight(1 - f)
+	}
+	Relayout(w)
+}
+
 // WidgetInfo returns the grid widget's class metadata.
 func (*Grid) WidgetInfo() Metadata {
 	return Metadata{Name: "grid"}
 }
 
 // NaturalW is the width of Natural.
-func NaturalW(n *Node, rd *Renderer) int {
+func NaturalW(widget Widget, rd *Renderer) int {
+	n := BaseOf(widget)
 	w, _ := Natural(n, rd)
 
 	return w
 }
 
 // Natural caches the measured size for the current layout epoch and view scale.
-func Natural(n *Node, rd *Renderer) (w, h int) {
+func Natural(widget Widget, rd *Renderer) (w, h int) {
+	n := BaseOf(widget)
 	scale := rd.ViewScale
 	if n.NatGen == int(gEpoch.Load()) && n.natScale == scale {
 		return n.NatW, n.NatH
@@ -85,18 +118,19 @@ func Natural(n *Node, rd *Renderer) (w, h int) {
 }
 
 // Arrange is bk_arrange: place the node; its class places its children.
-func Arrange(n *Node, x, y, w, h int, rd *Renderer) {
+func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
+	n := BaseOf(widget)
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
 	changed := n.X != x || n.Y != y || n.W != w || n.H != h
-	if !all && n.Flags&NFArrange == 0 && !changed && n.layoutScale == rd.ViewScale {
+	if !all && !n.arrange && !changed && n.layoutScale == rd.ViewScale {
 		return // nothing it places from changed
 	}
-	n.Flags &^= NFArrange
+	n.arrange = false
 	n.layoutScale = rd.ViewScale
 
-	if n.Flags&NFEvents != 0 && changed {
-		n.Flags |= NFConfigured // reported after layout (Tk's <Configure>)
+	if n.EventsEnabled() && changed {
+		n.configured = true // reported after layout (Tk's <Configure>)
 		if ctx != nil {
 			ctx.configurePending = true
 		}
@@ -123,7 +157,7 @@ func ConfigurePending() bool {
 // on screen changed — its old and new places are damaged, nothing else
 // is. The same walk sets each node's reach: how far past its rect it
 // and its kids draw.
-func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
+func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	shown = shown && n.Visible()
 	if ctx.DragLift == n && !shown {
 		ctx.damageLift()   // a hidden float still covers where it drew
@@ -219,7 +253,7 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.regionTrack(), 0)
 	}
 
-	for _, r := range []*Node{ctx.Root, ctx.Header} {
+	for _, r := range []*Base{ctx.Root, ctx.Header} {
 		if r != nil {
 			ctx.damageMoved(r, true, false)
 		}
@@ -232,16 +266,21 @@ func (ctx *Context) Layout() {
 
 // -- the container classes (kit_widgets.c) ----------------------------
 
-// StackGap is stack_gap.
-func StackGap(n *Node, row bool) int {
-	if n.Flags&NFAlign != 0 {
+type stackWidget interface {
+	Widget
+	StackState() *StackLayout
+}
+
+// Gap returns the gap in pixels, using theme spacing unless overridden.
+func (s *StackLayout) Gap(row bool) int {
+	if s.Align {
 		return 0
 	}
-	if n.Spacing >= 0 {
-		return n.Spacing
+	if s.Spacing >= 0 {
+		return s.Spacing
 	}
-	rd := RendererOf(n)
-	if row || n.Has(CapSplit) {
+	rd := RendererOf(s.owner)
+	if row || s.owner.Has(CapSplit) {
 		return rd.SpaceX()
 	}
 
@@ -250,14 +289,16 @@ func StackGap(n *Node, row bool) int {
 
 // IsHorizontalStack reports whether n lays its children left to right: a
 // row, or a split (which arranges like a row).
-func IsHorizontalStack(n *Node) bool {
+func IsHorizontalStack(widget Widget) bool {
+	n := BaseOf(widget)
+
 	return n != nil && (n.Has(CapRow) || n.Has(CapSplit))
 }
 
 // joinCorners is join_corners: aligned stacks round only their ends.
-func joinCorners(n *Node, i, count, first, last int) int {
-	if n.Flags&NFAlign == 0 || count == 1 {
-		return n.Corners
+func (s *StackLayout) joinCorners(i, count, first, last int) int {
+	if !s.Align || count == 1 {
+		return s.owner.Corners
 	}
 	c := 0
 	if i == 0 {
@@ -267,11 +308,12 @@ func joinCorners(n *Node, i, count, first, last int) int {
 		c |= last
 	}
 
-	return c & n.Corners
+	return c & s.owner.Corners
 }
 
-func (rd *Renderer) columnMeasure(n *Node) (int, int) {
-	gap, p := StackGap(n, false), n.Padding
+func (rd *Renderer) columnMeasure(stack stackWidget) (int, int) {
+	n, layout := stack.BaseWidget(), stack.StackState()
+	gap, p := layout.Gap(false), layout.Padding
 	w, h, count := 0, 0, 0
 
 	for _, c := range n.Kids {
@@ -290,8 +332,9 @@ func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 	return w + 2*p, h + 2*p
 }
 
-func (rd *Renderer) columnArrange(n *Node) {
-	gap, p := StackGap(n, false), n.Padding
+func (rd *Renderer) columnArrange(stack stackWidget) {
+	n, layout := stack.BaseWidget(), stack.StackState()
+	gap, p := layout.Gap(false), layout.Padding
 	// spare height goes to the children marked `fill`
 	count, used, fills := 0, 0, 0
 
@@ -316,7 +359,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 		if !c.Visible() {
 			continue
 		}
-		c.Corners = joinCorners(n, k, count, CnrTL|CnrTR, CnrBL|CnrBR)
+		c.Corners = layout.joinCorners(k, count, CnrTL|CnrTR, CnrBL|CnrBR)
 		_, ch := Natural(c, rd)
 		if c.Fill != 0 && fills > 0 {
 			extra := spare / fills
@@ -330,8 +373,9 @@ func (rd *Renderer) columnArrange(n *Node) {
 	}
 }
 
-func (rd *Renderer) rowMeasure(n *Node) (int, int) {
-	gap, p := StackGap(n, true), n.Padding
+// Measure computes the natural size of the horizontal stack.
+func (n *Row) Measure(rd *Renderer) (int, int) {
+	gap, p := n.Gap(true), n.Padding
 	w, h, count := 0, 0, 0
 
 	for _, c := range n.Kids {
@@ -350,8 +394,9 @@ func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 	return w + 2*p, h + 2*p
 }
 
-func (rd *Renderer) rowArrange(n *Node) {
-	gap, p := StackGap(n, true), n.Padding
+// Arrange shares space by weight after reserving fixed widths.
+func (n *Row) Arrange(rd *Renderer) {
+	gap, p := n.Gap(true), n.Padding
 	count, fixed := 0, 0
 	total := float32(0)
 
@@ -381,7 +426,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 		if !c.Visible() {
 			continue
 		}
-		c.Corners = joinCorners(n, k, count, CnrTL|CnrBL, CnrTR|CnrBR)
+		c.Corners = n.joinCorners(k, count, CnrTL|CnrBL, CnrTR|CnrBR)
 		var cw float32
 		if c.Weight <= 0 {
 			nw, _ := Natural(c, rd)
@@ -396,17 +441,16 @@ func (rd *Renderer) rowArrange(n *Node) {
 	}
 }
 
-func (rd *Renderer) gridGaps(n *Node) (int, int) {
-	if n.Spacing >= 0 {
-		return n.Spacing, n.Spacing
+func (rd *Renderer) gridGaps(s *Grid) (int, int) {
+	if s.Spacing >= 0 {
+		return s.Spacing, s.Spacing
 	}
 
 	return rd.SpaceX(), rd.SpaceY()
 }
 
 // Measure uses the widest child for each column and the tallest in each row.
-func (w *Grid) Measure(rd *Renderer) (int, int) {
-	n := w.BaseWidget()
+func (n *Grid) Measure(rd *Renderer) (int, int) {
 	cols := max(1, n.Columns)
 	gap, rowGap := rd.gridGaps(n)
 	cw, h, rowh, k, rows := 0, 0, 0, 0, 0
@@ -433,7 +477,8 @@ func (w *Grid) Measure(rd *Renderer) (int, int) {
 	return cw*cols + gap*(cols-1), h + rowGap*max(0, rows-1)
 }
 
-func (rd *Renderer) gridArrange(n *Node) {
+// Arrange fills equal-width columns in row-major order.
+func (n *Grid) Arrange(rd *Renderer) {
 	cols := max(1, n.Columns)
 	gap, rowGap := rd.gridGaps(n)
 	cw := float32(n.W-gap*(cols-1)) / float32(cols)
@@ -460,50 +505,45 @@ func (rd *Renderer) gridArrange(n *Node) {
 
 // Measure computes the natural size of the vertical stack.
 func (w *Column) Measure(rd *Renderer) (int, int) {
-	return rd.columnMeasure(&w.Base)
+	return rd.columnMeasure(w)
 }
 
 // Arrange stacks children within the column padding.
 func (w *Column) Arrange(rd *Renderer) {
-	rd.columnArrange(&w.Base)
+	rd.columnArrange(w)
+}
+
+type vectorComponent interface {
+	Widget
+	FormatNumber(float64) string
+	ScalarValue() float64
+	SetValue(float64)
 }
 
 // Key handles copy and paste for linked vector components.
-func (w *Column) Key(e *InputEvent) int {
-	return vectorKey(w.BaseWidget(), e)
-}
-
-// Measure computes the natural size of the horizontal stack.
-func (w *Row) Measure(rd *Renderer) (int, int) {
-	return rd.rowMeasure(&w.Base)
-}
-
-// Arrange shares space by weight after reserving fixed widths.
-func (w *Row) Arrange(rd *Renderer) {
-	rd.rowArrange(w.BaseWidget())
-}
-
-// Arrange fills equal-width columns in row-major order.
-func (w *Grid) Arrange(rd *Renderer) {
-	rd.gridArrange(&w.Base)
-}
-
-// vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
-// pastes all components as "[a, b, c]".
-func vectorKey(n *Node, e *InputEvent) int {
-	if n.Flags&NFVector == 0 || e.Mods&(Ctrl|Alt) != (Ctrl|Alt) {
+func (n *Column) Key(e *InputEvent) int {
+	if !n.Vector || e.Mods&(Ctrl|Alt) != (Ctrl|Alt) {
 		return 0
+	}
+
+	components := make([]vectorComponent, len(n.Kids))
+	for i, k := range n.Kids {
+		component, ok := k.Widget.(vectorComponent)
+		if !ok {
+			return 0
+		}
+		components[i] = component
 	}
 	ctx := n.Ctx()
 	if KeysymIs(e.Keysym, "c") {
 		var b strings.Builder
 		b.WriteByte('[')
 
-		for i, k := range n.Kids {
+		for i, k := range components {
 			if i > 0 {
 				b.WriteString(", ")
 			}
-			b.WriteString(FormatNumber(k, k.Value))
+			b.WriteString(k.FormatNumber(k.ScalarValue()))
 		}
 		b.WriteByte(']')
 		if ctx != nil {
@@ -518,8 +558,8 @@ func vectorKey(n *Node, e *InputEvent) int {
 		}
 		s := ctx.ClipboardGet()
 		vals := parseVector(s)
-		if len(vals) == len(n.Kids) {
-			for i, k := range n.Kids {
+		if len(vals) == len(components) {
+			for i, k := range components {
 				k.SetValue(vals[i])
 			}
 		}

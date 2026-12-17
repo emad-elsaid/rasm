@@ -12,12 +12,11 @@ import (
 func TestStandalonePartsAreSafe(t *testing.T) {
 	t.Run("filelist keys", func(t *testing.T) {
 		w := NewFilelist()
-		n := w.BaseWidget()
 		require.NotNil(t, w.state)
-		require.Same(t, n, w.state.list)
-		require.Equal(t, -1, int(kit.GetPropNum(w, "rename_row")))
+		require.Same(t, w, w.state.list)
+		require.Equal(t, -1, w.RenameRow)
 		w.RenameRow = 3
-		require.Equal(t, 3, int(kit.GetPropNum(w, "rename_row")))
+		require.Equal(t, 3, w.RenameRow)
 
 		for _, k := range fbKeymapTable {
 			require.NotPanics(t, func() {
@@ -38,13 +37,13 @@ func TestStandalonePartsAreSafe(t *testing.T) {
 }
 
 func TestFilebrowserSharesStateWithOwnedWidgets(t *testing.T) {
-	w := NewFilebrowser()
+	w := NewEmptyFileBrowser()
 	f := w.state
 	require.NotNil(t, f)
-	require.Same(t, w.BaseWidget(), f.self)
-	require.Same(t, f, f.list.Widget.(*Filelist).state)
+	require.Same(t, w, f.self)
+	require.Same(t, f, f.list.state)
 
 	for _, n := range f.lists {
-		require.Same(t, f, n.Widget.(*Fsmenu).view.f)
+		require.Same(t, f, n.view.f)
 	}
 }

@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,14 +16,14 @@ func main() {
 		return
 	}
 	// #region scrollbar
-	node := uiwidgets.Scrollbar()
+	node := kit.NewScrollbar()
 	// #endregion scrollbar
 	example.Show("scrollbar", 440, 100, node)
 }
 
 func alternate() {
 	// #region scrollbar-alternate
-	node := uiwidgets.Scrollbar(uiwidgets.ScrollbarOpts{
+	node := kit.NewScrollbar(kit.ScrollbarOpts{
 		Horizontal: true,
 		First:      0.2,
 		Last:       0.65,

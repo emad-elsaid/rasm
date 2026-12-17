@@ -49,7 +49,7 @@ func (m *Metadata) Has(want Capability) bool {
 }
 
 // Has reports whether the widget has any requested capability; nil nodes have none.
-func (n *Node) Has(want Capability) bool {
+func (n *Base) Has(want Capability) bool {
 	return n != nil && n.Meta.Has(want)
 }
 
@@ -80,7 +80,7 @@ type TreeDrawer interface {
 
 // HitTester chooses the node under a point in window coordinates.
 type HitTester interface {
-	Hit(x, y int) *Node
+	Hit(x, y int) *Base
 }
 
 // Presser handles a pointer button going down.
@@ -110,7 +110,7 @@ type Canceler interface {
 
 // DragForgetter releases drag targets when a subtree leaves the window.
 type DragForgetter interface {
-	ForgetDrag(subtree *Node)
+	ForgetDrag(subtree *Base)
 }
 
 // Mover tracks pointer motion over a widget.
@@ -235,54 +235,6 @@ type Activator interface {
 	Activate()
 }
 
-// NumSetter handles numeric property writes and reports whether the key was accepted.
-type NumSetter interface {
-	SetNum(key string, v float64) bool
-}
-
-// NumGetter looks up a numeric property, distinguishing a missing key from zero.
-type NumGetter interface {
-	GetNum(key string) (float64, bool)
-}
-
-// NumProperty provides read and write access to numeric properties.
-type NumProperty interface {
-	NumGetter
-	NumSetter
-}
-
-// StrSetter handles string property writes and reports whether the key was accepted.
-type StrSetter interface {
-	SetStr(key, v string) bool
-}
-
-// StrGetter looks up a string property, distinguishing a missing key from empty text.
-type StrGetter interface {
-	GetStr(key string) (string, bool)
-}
-
-// StrProperty provides read and write access to string properties.
-type StrProperty interface {
-	StrGetter
-	StrSetter
-}
-
-// StringsSetter handles list property writes and reports whether the key was accepted.
-type StringsSetter interface {
-	SetStrs(key string, v []string) bool
-}
-
-// StringsGetter looks up a string list and reports whether the key was recognized.
-type StringsGetter interface {
-	GetStrs(key string) ([]string, bool)
-}
-
-// StringsProperty provides read and write access to lists of strings.
-type StringsProperty interface {
-	StringsGetter
-	StringsSetter
-}
-
 // IconObserver refreshes widget state after an icon list changes.
 type IconObserver interface {
 	IconsChanged()
@@ -290,13 +242,14 @@ type IconObserver interface {
 
 // IconItems stores per-item icons for widgets that present icon-bearing items.
 type IconItems struct {
-	ItemIconsS Strs
+	component
+	ItemIconsS []string
 	ItemIcons  []int
 }
 
 // SetItemIconNames copies the names and resolves their IDs in item order.
 func (i *IconItems) SetItemIconNames(names []string) {
-	i.ItemIconsS.V = append([]string(nil), names...)
+	i.ItemIconsS = append([]string(nil), names...)
 
 	i.ItemIcons = make([]int, max(1, len(names)))
 	for index, name := range names {
@@ -315,16 +268,16 @@ func (i *IconItems) ItemIconAt(index int) int {
 
 // IconNameCount counts supplied names, including empty entries.
 func (i *IconItems) IconNameCount() int {
-	return len(i.ItemIconsS.V)
+	return len(i.ItemIconsS)
 }
 
 // IconNameAt returns the original name and whether the index was in range.
 func (i *IconItems) IconNameAt(index int) (string, bool) {
-	if index < 0 || index >= len(i.ItemIconsS.V) {
+	if index < 0 || index >= len(i.ItemIconsS) {
 		return "", false
 	}
 
-	return i.ItemIconsS.V[index], true
+	return i.ItemIconsS[index], true
 }
 
 // ItemIconProvider exposes icon-list behavior to consumers.
@@ -358,17 +311,17 @@ type Animator interface {
 
 // ChildAcceptor can reject a new child before it joins the tree.
 type ChildAcceptor interface {
-	Accept(child *Node) bool
+	Accept(child *Base) bool
 }
 
 // ChildDetacher lets a parent release its references to a departing child.
 type ChildDetacher interface {
-	Detach(child *Node)
+	Detach(child *Base)
 }
 
 // DetachObserver receives notice after a child leaves its parent.
 type DetachObserver interface {
-	Detached(child *Node)
+	Detached(child *Base)
 }
 
 // AccessibleItems fills in accessibility data for individual items within a widget.
@@ -383,7 +336,7 @@ type AccessibleActions interface {
 
 // EventForwarder identifies another node that can handle the widget's events.
 type EventForwarder interface {
-	ForwardEvent() *Node
+	ForwardEvent() *Base
 }
 
 // RowTextProvider returns the text associated with a row index.

@@ -6,10 +6,10 @@ Button that opens a panel containing ordinary child components.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Popover(text, opts, children...)` | `string, PopoverOpts, ...*kit.Node` | Creates the button and adds children to its body. |
+| `Popover(text, opts, children...)` | `string, PopoverOpts, ...kit.Widget` | Creates the button and adds children to its body. |
 | `Icon` | `string` | Optional icon name. |
-| `Opts` | `core.Opts` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
-| `PopoverBody(popover)` | `*kit.Node` | Returns the body node, or nil if unavailable. |
+| `Opts` | `kit.Opts` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
+| `PopoverBody(popover)` | `*kit.Column` | Returns the body node, or nil if unavailable. |
 
 ## Examples
 

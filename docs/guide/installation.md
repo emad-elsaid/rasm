@@ -18,12 +18,14 @@ Then import the app helpers and the feature packages you use:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 ```
 
-`ui/app` uses `kit/host` for the default window factory. Raw `kit`
+`kit/app` uses `kit/host` for the default window factory. Raw `kit`
 applications must import `kit/host` themselves to open
 windows. Headless rendering needs no display; `kit.NewHeadlessSurface` provides
 a surface when needed.

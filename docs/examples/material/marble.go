@@ -5,8 +5,9 @@ package main
 import (
 	"math"
 
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/ui"
 )
 
 var field = func() [4096]float64 {
@@ -51,7 +52,7 @@ func (m *material) update() {
 			t = m.factor(x+.32*z, y+.45*x-.17*z)
 		}
 		gray := float32(t)
-		color := ui.Color{gray, gray, gray, 1}
+		color := kit.Color{gray, gray, gray, 1}
 		if m.colors != nil {
 			color = m.colors[int(t*511)]
 		}

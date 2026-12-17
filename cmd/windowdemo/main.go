@@ -25,9 +25,9 @@ func main() {
 
 func run(timeout time.Duration, dump string) int {
 	const W, H = 480, 360
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
-	ctx.ContextMenuOpener = menus.OpenMenu
+	menus.Bind(ctx)
 	kit.SetAnimations(false)
 
 	scene := demoscene.Build(root)

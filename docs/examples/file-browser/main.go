@@ -9,9 +9,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	uiviews "github.com/emad-elsaid/bui-go/ui/views"
 )
 
 func main() {
@@ -33,7 +34,7 @@ func run() error {
 		return nil
 	}
 	// #region file-browser
-	browser := uiviews.FileBrowser(dir, uiviews.FileBrowserOpts{
+	browser := filebrowser.NewFileBrowser(dir, filebrowser.FileBrowserOpts{
 		Mode:     kit.FBModeOpen,
 		Multiple: true,
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
@@ -46,8 +47,8 @@ func run() error {
 
 func alternate(dir string) {
 	// #region file-browser-alternate
-	browser := uiviews.FileBrowser(
-		dir, uiviews.FileBrowserOpts{
+	browser := filebrowser.NewFileBrowser(
+		dir, filebrowser.FileBrowserOpts{
 			Mode:    kit.FBModeSave,
 			File:    "copy.blend",
 			Button:  "Save As",

@@ -4,9 +4,11 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uipopover "github.com/emad-elsaid/bui-go/ui/popover"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,15 +18,15 @@ func main() {
 		return
 	}
 	// #region popover
-	settings := uipopover.Popover(
+	settings := menus.NewPopoverButton(
 		"Settings",
-		uipopover.PopoverOpts{Icon: "PREFERENCES"},
-		uiwidgets.Checkbox(
+		menus.PopoverOpts{Icon: "PREFERENCES"},
+		controls.NewCheckbox(
 			"Wireframe",
 			true,
-			uiwidgets.CheckOpts{},
+			controls.CheckOpts{},
 		),
-		uiwidgets.Label("Viewport options", uiwidgets.LabelOpts{}),
+		kit.NewLabel("Viewport options", kit.LabelOpts{}),
 	)
 	// #endregion popover
 	example.Show("Popover", 520, 180, settings)
@@ -32,18 +34,18 @@ func main() {
 
 func alternate() {
 	// #region popover-alternate
-	display := uipopover.Popover(
+	display := menus.NewPopoverButton(
 		"Display",
-		uipopover.PopoverOpts{Icon: "HIDE_OFF"},
-		uiwidgets.Checkbox(
+		menus.PopoverOpts{Icon: "HIDE_OFF"},
+		controls.NewCheckbox(
 			"Show overlays",
 			false,
-			uiwidgets.CheckOpts{},
+			controls.CheckOpts{},
 		),
-		uiwidgets.Checkbox(
+		controls.NewCheckbox(
 			"Show grid",
 			true,
-			uiwidgets.CheckOpts{},
+			controls.CheckOpts{},
 		),
 	)
 	// #endregion popover-alternate

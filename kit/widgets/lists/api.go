@@ -6,33 +6,29 @@ import "github.com/emad-elsaid/bui-go/kit"
 
 // NewList creates a List widget.
 func NewList() *List {
-	w := &List{RenameRow: -1}
-	kit.InitBase(w)
-	w.Flags |= kit.NFHasMin | kit.NFInteger
-	w.Vmin = 0
+	w := &List{}
+	w.RenameRow = -1
+	kit.InitBase(w, &w.HoverIndex, &w.RowCount, &w.VerticalScroll, &w.IconItems, &w.ChoiceItems, &w.ItemIndex)
 
 	return w
 }
 
 // NewTree creates a Tree widget.
 func NewTree() *Tree {
-	w := &Tree{
-		RenameRow: -1,
-		data:      treeData{guides: true},
-	}
-	n := kit.InitBase(w)
-	n.Rows = 8
+	w := &Tree{data: treeData{guides: true}}
+	kit.InitBase(w, &w.HoverIndex, &w.RowCount, &w.VerticalScroll, &w.IconItems)
+	w.RenameRow = -1
+	w.Rows = 8
 
 	return w
 }
 
-// NewGridview creates a Gridview widget.
-func NewGridview() *Gridview {
+// NewEmptyGridView creates a Gridview widget.
+func NewEmptyGridView() *Gridview {
 	w := &Gridview{}
-	n := kit.InitBase(w)
+	kit.InitBase(w, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.ItemIndex, &w.IconItems)
 	w.Tile = 4
-	n.HeightUnits = 2
-	n.Flags |= kit.NFHasMin | kit.NFInteger
+	w.HeightUnits = 2
 
 	return w
 }

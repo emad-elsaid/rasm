@@ -61,7 +61,7 @@ func CAtoi(s string) int {
 }
 
 // OutlineRect is outline_rect: the node rect with its outline.
-func (rd *Renderer) OutlineRect(n *Node) {
+func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,

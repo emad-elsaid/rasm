@@ -1,4 +1,4 @@
-# ui.SideTabs
+# panel.NewSideTabs
 
 Shows one page alongside a vertical, icon-oriented page selector.
 
@@ -6,7 +6,7 @@ Shows one page alongside a vertical, icon-oriented page selector.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `pages` | `[]ui.SideTab` | `Icon`, `Title`, `Page`; `Group` starts a group. |
+| `pages` | `[]panel.SideTab` | `Icon`, `Title`, `Page`; `Group` starts a group. |
 | `TabsOpts.Current` | `int` | Initially selected page index; defaults to `0`. |
 | `TabsOpts.OnChange` | `func(int)` | Called with the new selected index. |
 | `TabsOpts.Opts` | `Opts` | Shared component and motion options. |

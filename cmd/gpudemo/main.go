@@ -27,18 +27,18 @@ const (
 )
 
 func buildScene() demoscene.Scene {
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	kit.SetAnimations(false)
 
 	return demoscene.Build(root)
 }
 
-func renderCPU(r *gpu.Raster, root *kit.Node) {
+func renderCPU(r *gpu.Raster, root *kit.Column) {
 	ctx := kit.NewContext(root)
 	ctx.Render(r, W, H, true)
 }
 
-func renderStream(root *kit.Node, src, dst *gpu.Raster) *software.Backend {
+func renderStream(root *kit.Column, src, dst *gpu.Raster) *software.Backend {
 	ss := software.New(dst)
 	dst.SetFont(kit.FontFamily(), 0)
 	dst.SetAlpha(src.Alpha())
@@ -236,9 +236,10 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 	}
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
-	empty := kit.NewColumn().BaseWidget()
-	empty.Flags |= kit.NFOpaque
-	win, err := host.NewWindow("BUI GPU stream demo", kit.NewContext(empty), W, H)
+	empty := kit.NewColumn()
+	windowCtx := kit.NewContext(empty)
+	windowCtx.Opaque = true
+	win, err := host.NewWindow("BUI GPU stream demo", windowCtx, W, H)
 	if err != nil {
 		fmt.Println("cannot open an X11 window: dumped only")
 

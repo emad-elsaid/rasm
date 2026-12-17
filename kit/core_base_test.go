@@ -12,12 +12,12 @@ type baseOfTestWidget struct{ Base }
 
 func TestBaseOfNilWidget(t *testing.T) {
 	var widget *baseOfTestWidget
-	require.Nil(t, baseOf(widget))
+	require.Nil(t, BaseOf(widget))
 	require.Nil(t, constructedBase(widget))
-	require.False(t, SetPropNum(widget, "value", 1))
+	require.Nil(t, As[*baseOfTestWidget](widget))
 }
 
 func TestBaseOfWidget(t *testing.T) {
 	widget := &baseOfTestWidget{}
-	require.Same(t, &widget.Base, baseOf(widget))
+	require.Same(t, &widget.Base, BaseOf(widget))
 }

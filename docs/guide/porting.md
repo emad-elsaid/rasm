@@ -29,7 +29,7 @@ changing behavior, read the C source first.
 
 ## Reference API
 
-The `ui` facade follows the component API of upstream BUI's Python binding
+The widget API follows the component API of upstream BUI's Python binding
 (`../BUI/bindings/python`). Comments mentioning "upstream" are provenance for
 porting fidelity; the Go docs describe the Go behavior.
 

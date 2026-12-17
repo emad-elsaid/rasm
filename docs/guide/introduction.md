@@ -10,7 +10,7 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
 
 ## What you get
 
-- A widget tree (`*kit.Node`) with panels, tabs, lists, trees, grids, color
+- A widget tree (`kit.Widget`) with panels, tabs, lists, trees, grids, color
   fields, menus, a node editor and Blender's screen/area system.
 - A `kit.Context` that lays the tree out, handles input and tracks damage.
 - A CPU raster (`gpu.Raster`) that draws the same widgets as the C version.
@@ -19,22 +19,20 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
 - GPU presenters (`gpu/backends/gl`, `gpu/backends/vulkan`,
   `gpu/backends/webgl`); software remains the pixel reference.
 - Declarative feature packages with constructors and typed callbacks, plus
-  app and shared core helpers in `ui`.
+  shared options and containers in `kit`.
 - Headless rendering: no display is needed to render, test or export a frame.
 
 ## Layers
 
 | Package | Use it for |
 |---|---|
-| `ui` | App lifecycle, shared containers, options and event helpers. |
-| `ui/*` | Feature constructors and callbacks; import the packages you use. |
+| `kit/app` | App lifecycle, windows and service wiring. |
+| `kit/widgets/*` | Feature constructors and callbacks; import the packages you use. |
 | `kit` | The widget tree, context, layout, input, window loop and themes. |
 | `gpu` | The software raster, text, images, meshes and the GPU stream seam. |
 | `core` | The blenlib subset: rects, colors, strings, expression evaluation. |
 
-Most applications use `ui` alongside feature packages such as `ui/widgets`.
-Drop to `kit` when you need a class not wrapped by a feature package, or exact
-control over a context. Drop to `gpu` for custom drawing.
+Use `kit/app` for application wiring, `kit` for layout and contexts, and `gpu` for custom drawing.
 See the [component directory](/reference/components) for all constructors, or
 jump to [List View](/components/list-view),
 [Number Slider](/components/number-slider), or
@@ -42,7 +40,7 @@ jump to [List View](/components/list-view),
 
 ## What it is not
 
-- It is not a browser or HTML UI toolkit. `NFHTML` widgets use Blender's look.
+- Widgets use Blender's look rather than browser styling.
 - It is not cgo. The library builds with the standard Go toolchain.
 - The GPU presenters are chosen automatically by host and can be forced; the
   CPU raster is the reference.
@@ -52,7 +50,7 @@ jump to [List View](/components/list-view),
 ## Status
 
 The raster, text stack, widget kit, input rules, X11 and Wayland hosts, the
-browser host and the `ui` facade are implemented. `ARCHITECTURE.md` tracks the
+browser host and the widget API are implemented. `ARCHITECTURE.md` tracks the
 per-file port and the deliberate deviations. The upstream C source is the
 authority when in doubt.
 

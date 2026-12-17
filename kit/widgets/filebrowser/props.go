@@ -1,144 +1,240 @@
-// Typed setters and getters for file browser properties.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filebrowser
 
-import "github.com/emad-elsaid/bui-go/kit"
+import (
+	"strings"
 
-// FBSetMode sets the browser mode (file, dir, save ...).
-func FBSetMode(n *kit.Node, mode int) {
-	kit.SetPropNum(n, "mode", float64(mode))
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// SetDir expands a leading tilde and navigates only when the directory changes.
+func (w *Filebrowser) SetDir(path string) {
+	path = expandUser(path)
+	if strings.TrimSuffix(path, "/") == strings.TrimSuffix(w.Dir(), "/") {
+		return
+	}
+	kit.Stale(w)
+	fbNavigate(w.state, path, false)
+	w.Relayout()
+	w.Invalidate()
 }
 
-// FBSetMultiple allows multi-selection.
-func FBSetMultiple(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "multiple", kit.Btof(on))
+// Dir returns the current directory with its trailing separator.
+func (w *Filebrowser) Dir() string {
+	return w.state.dir
 }
 
-// FBSetFilters sets the extension filters.
-func FBSetFilters(n *kit.Node, filters []string) {
-	kit.SetPropStrs(n, "filters", filters)
+// SetFile accepts a filename or a path whose parent becomes the current directory.
+func (w *Filebrowser) SetFile(name string) {
+	kit.Stale(w)
+	fbApplyFile(w.state, name)
+	w.Relayout()
+	w.Invalidate()
 }
 
-// FBSetButton sets the operator button's text.
-func FBSetButton(n *kit.Node, text string) {
-	kit.SetPropStr(n, "button", text)
+// File returns the filename entered in the browser.
+func (w *Filebrowser) File() string {
+	if field := w.state.fname; field != nil {
+		return field.Text
+	}
+
+	return ""
 }
 
-// FBSetDir sets the browser's directory.
-func FBSetDir(n *kit.Node, path string) {
-	kit.SetPropStr(n, "dir", path)
+// SetButton changes the execute button label.
+func (w *Filebrowser) SetButton(text string) {
+	kit.Stale(w)
+	w.state.execLabel = text
+	fbUpdateExec(w.state)
+	w.Relayout()
+	w.Invalidate()
 }
 
-// FBSetFile sets the selected file name.
-func FBSetFile(n *kit.Node, name string) {
-	kit.SetPropStr(n, "file", name)
+// SetSearch updates the search field and filters the listing.
+func (w *Filebrowser) SetSearch(query string) {
+	kit.Stale(w)
+	if field := w.state.searchF; field != nil {
+		field.SetTextValue(query)
+		fbSearchSet(w.state, query)
+		kit.Invalidate(field)
+	}
+	w.Relayout()
+	w.Invalidate()
 }
 
-// FBExecute confirms the browser.
-func FBExecute(n *kit.Node) {
-	kit.SetPropNum(n, "execute", 1)
+// Search returns the current search query.
+func (w *Filebrowser) Search() string {
+	return w.state.search
 }
 
-// FBCancel closes the browser without a result.
-func FBCancel(n *kit.Node) {
-	kit.SetPropNum(n, "cancel", 1)
+// SetBookmarksFile reads bookmarks from path.
+func (w *Filebrowser) SetBookmarksFile(path string) {
+	kit.Stale(w)
+	w.state.bookmarksPath = path
+	_ = fbReadBookmarks(w.state)
+	w.Relayout()
+	w.Invalidate()
 }
 
-// FBRefresh rescans the directory.
-func FBRefresh(n *kit.Node) {
-	kit.SetPropNum(n, "refresh", 1)
+// BookmarksFile returns the configured bookmarks path.
+func (w *Filebrowser) BookmarksFile() string {
+	return w.state.bookmarksPath
 }
 
-// FBDir is the browser's directory.
-func FBDir(n *kit.Node) string {
-	if n == nil {
+// SetFilters replaces the extension filters and reapplies them to the listing.
+func (w *Filebrowser) SetFilters(filters []string) {
+	kit.Stale(w)
+	fbFiltersSet(w.state, filters)
+	fbFilterSort(w.state)
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetFilter selects the nearest available filter index.
+func (w *Filebrowser) SetFilter(index int) {
+	kit.Stale(w)
+	f := w.state
+	if f.filterDD != nil {
+		f.filterDD.Value = float64(kit.ClampI(index, 0, max(0, len(f.filters)-1)))
+		kit.Invalidate(f.filterDD)
+	}
+	fbFilterSort(f)
+}
+
+// Filter returns the active filter index.
+func (w *Filebrowser) Filter() int {
+	return fbFilterIndex(w.state)
+}
+
+// SetShowHidden controls whether hidden entries appear in the listing.
+func (w *Filebrowser) SetShowHidden(show bool) {
+	kit.Stale(w)
+	if button := w.state.bHidden; button != nil {
+		button.Value = kit.Btof(show)
+		kit.Invalidate(button)
+	}
+	fbFilterSort(w.state)
+}
+
+// ShowHidden reports whether hidden entries are shown.
+func (w *Filebrowser) ShowHidden() bool {
+	return fbShowHidden(w.state)
+}
+
+// SetSort orders entries by name, modification time or size.
+func (w *Filebrowser) SetSort(order FBSort) {
+	kit.Stale(w)
+	w.state.sort = min(max(order, FBSortAlpha), FBSortSize)
+	fbFilterSort(w.state)
+}
+
+// Sort returns the active sort column.
+func (w *Filebrowser) Sort() FBSort {
+	return w.state.sort
+}
+
+// SetInvert switches between normal and reversed sorting.
+func (w *Filebrowser) SetInvert(on bool) {
+	kit.Stale(w)
+	w.state.invert = on
+	fbFilterSort(w.state)
+}
+
+// Invert reports whether the sorting order is reversed.
+func (w *Filebrowser) Invert() bool {
+	return w.state.invert
+}
+
+// SetMode updates the listing and action button for the requested dialog mode.
+func (w *Filebrowser) SetMode(mode kit.FBMode) {
+	kit.Stale(w)
+	f := w.state
+	f.mode = min(max(mode, kit.FBModeOpen), kit.FBModeDirectory)
+	fbUpdateExec(f)
+	w.Relayout()
+	fbFilterSort(f)
+}
+
+// Mode returns the active dialog mode.
+func (w *Filebrowser) Mode() kit.FBMode {
+	return w.state.mode
+}
+
+// SetMultiple controls whether multiple files can be selected.
+func (w *Filebrowser) SetMultiple(on bool) {
+	kit.Stale(w)
+	w.state.multiple = on
+}
+
+// Multiple reports whether multiple files can be selected.
+func (w *Filebrowser) Multiple() bool {
+	return w.state.multiple
+}
+
+// SetState updates the dialog state without submitting or cancelling it.
+func (w *Filebrowser) SetState(state FBState) {
+	kit.Stale(w)
+	w.state.state = min(max(state, FBStateCancelled), FBStateChosen)
+}
+
+// State reports whether the user is browsing, has chosen paths or has cancelled.
+func (w *Filebrowser) State() FBState {
+	return w.state.state
+}
+
+// Refresh rescans the current directory.
+func (w *Filebrowser) Refresh() {
+	kit.Stale(w)
+	fbReload(w.state)
+}
+
+// Execute submits the current selection.
+func (w *Filebrowser) Execute() {
+	kit.Stale(w)
+	fbSubmit(w.state)
+}
+
+// CancelDialog closes the dialog without accepting paths.
+func (w *Filebrowser) CancelDialog() {
+	kit.Stale(w)
+	fbFinish(w.state, FBStateCancelled)
+}
+
+// Path returns the first chosen path or an empty string.
+func (w *Filebrowser) Path() string {
+	if len(w.state.result) == 0 {
 		return ""
 	}
-	s, _ := kit.GetPropStr(n, "dir")
 
-	return s
+	return w.state.result[0]
 }
 
-// FBFile is the browser's selected file name.
-func FBFile(n *kit.Node) string {
-	if n == nil {
-		return ""
-	}
-	s, _ := kit.GetPropStr(n, "file")
-
-	return s
+// Result returns the chosen paths without copying them.
+func (w *Filebrowser) Result() []string {
+	return w.state.result
 }
 
-// FBIsHidden reports the browser region's hidden state.
-func FBIsHidden(n *kit.Node) bool {
-	if n == nil {
-		return false
-	}
+// SelectedCount counts selected entries.
+func (w *Filebrowser) SelectedCount() int {
+	count, _ := fbCountSelected(w.state, false)
 
-	return kit.GetPropNum(n, "hidden") != 0
+	return count
 }
 
-// FBStateValue is the browser's state machine value.
-func FBStateValue(n *kit.Node) float64 {
-	if n == nil {
-		return 0
-	}
-
-	return kit.GetPropNum(n, "state")
+// Count returns the visible entry count, including the parent directory.
+func (w *Filebrowser) Count() int {
+	return w.state.nvis
 }
 
-// FBResultCount is how many results the browser lists.
-func FBResultCount(n *kit.Node) int {
-	if n == nil {
-		return 0
-	}
+// DialogSize returns the preferred dialog width and height in pixels.
+func (w *Filebrowser) DialogSize() (int, int) {
+	unit := kit.RendererOf(w).Unit()
 
-	return kit.PropStrsCount(n, "result")
+	return fbDialogW * unit, fbDialogH * unit
 }
 
-// FBResultAt is one result path.
-func FBResultAt(n *kit.Node, i int) (string, bool) {
-	if n == nil {
-		return "", false
-	}
-
-	return kit.PropStrsAt(n, "result", i)
-}
-
-// FBSelectedIndex is the browser's selection.
-func FBSelectedIndex(n *kit.Node) int {
-	if n == nil {
-		return 0
-	}
-
-	return int(kit.GetPropNum(n, "selected"))
-}
-
-// FBCount is the browser's entry count.
-func FBCount(n *kit.Node) int {
-	if n == nil {
-		return 0
-	}
-
-	return int(kit.GetPropNum(n, "count"))
-}
-
-// FBGetMode is the browser's mode.
-func FBGetMode(n *kit.Node) int {
-	if n == nil {
-		return 0
-	}
-
-	return int(kit.GetPropNum(n, "mode"))
-}
-
-// FBIsMultiple reports whether the browser selects several files.
-func FBIsMultiple(n *kit.Node) bool {
-	if n == nil {
-		return false
-	}
-
-	return kit.GetPropNum(n, "multiple") != 0
+// List returns the browser's file listing.
+func (w *Filebrowser) List() *Filelist {
+	return w.state.list
 }

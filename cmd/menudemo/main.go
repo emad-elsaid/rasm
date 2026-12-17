@@ -30,7 +30,7 @@ func main() {
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
 
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
@@ -53,7 +53,7 @@ func main() {
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, kit.Scale(), kit.Unit())
 
-	menu, tip, beforeTip := showMenu(ctx, file, win)
+	menu, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
 	checkMenu(win, menu, tip, beforeTip)
 	if *dump != "" {
 		demoutil.DumpPNG(win, *dump)
@@ -73,43 +73,42 @@ func main() {
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
-func buildMenuBar(root *kit.Node) *kit.Node {
-	bar := menus.NewMenubar().BaseWidget()
-	fileButton := menus.NewMenubutton()
-	file := fileButton.BaseWidget()
+func buildMenuBar(root *kit.Column) *menus.Menubutton {
+	bar := menus.NewEmptyMenuBar()
+	file := menus.NewEmptyMenuButton()
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	fileButton.SetMenuItems([]kit.MenuItem{
-		{Text: "New", Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-		{Text: "Open...", Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+	file.SetMenuItems([]menus.MenuItem{
+		{Text: "New", Shortcut: "Ctrl+N"},
+		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := menus.NewMenubutton()
+	edit := menus.NewEmptyMenuButton()
 	edit.Text = "Edit"
 	edit.Weight = 0
-	edit.SetMenuItems([]kit.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z", Checked: -1, Enabled: 1}})
+	edit.SetMenuItems([]menus.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)
 
 	// blank space so the tooltip sits above the panel title
-	spacer := kit.NewSeparator().BaseWidget()
+	spacer := kit.NewSeparator()
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := panel.NewPanel().BaseWidget()
+	panel := panel.NewPanel("")
 	panel.Text = "Menus and tooltips"
 	body := panel.Body
-	body.Add(demoutil.Label("The File menu is opened programmatically; Auto Save is the current item,"))
-	body.Add(demoutil.Label("Open... is hovered. The tooltip is laid out by the timer path."))
-	body.Add(demoutil.Label("A pie menu replaces the view for the second capture."))
+	body.Add(kit.NewLabel("The File menu is opened programmatically; Auto Save is the current item,"))
+	body.Add(kit.NewLabel("Open... is hovered. The tooltip is laid out by the timer path."))
+	body.Add(kit.NewLabel("A pie menu replaces the view for the second capture."))
 	root.Add(panel)
 
 	return file
 }
 
-func showMenu(ctx *kit.Context, file *kit.Node, win kit.HostWindow) (*kit.Node, kit.Rect, uint32) {
+func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menus.Menu, kit.Rect, uint32) {
 	menu := menus.OpenMenu(ctx, file, []kit.MenuItem{
 		{Text: "New", Icon: kit.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: kit.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
@@ -139,7 +138,7 @@ func showMenu(ctx *kit.Context, file *kit.Node, win kit.HostWindow) (*kit.Node, 
 	return menu, tip, beforeTip
 }
 
-func checkMenu(win kit.HostWindow, menu *kit.Node, tip kit.Rect, beforeTip uint32) {
+func checkMenu(win kit.HostWindow, menu *menus.Menu, tip kit.Rect, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()
@@ -181,7 +180,7 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 	ctx.ClosePopups()
 	ctx.TipShown, ctx.TipNode, ctx.Hover = 0, nil, nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
-	pie := menus.OpenPie(ctx, []kit.MenuItem{
+	pie := kit.As[*menus.Pie](menus.OpenPie(ctx, []kit.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -190,7 +189,7 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 		{Text: "Scale", Checked: -1, Enabled: 1},
 		{Text: "Snap", Checked: -1, Enabled: 1},
 		{Text: "Select", Checked: -1, Enabled: 1},
-	}, "Mesh", kit.PlaceNone, kit.PlaceNone)
+	}, "Mesh", kit.PlaceNone, kit.PlaceNone))
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 	win.RenderNow()
 

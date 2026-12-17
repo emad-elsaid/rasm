@@ -23,20 +23,20 @@ import (
 )
 
 type scene struct {
-	root    *kit.Node
-	header  *kit.Node
-	sidebar *kit.Node
-	frame   *kit.Node
-	canvas  *kit.Node
-	radios  []*kit.Node
+	root    *kit.Column
+	header  *screen.Areaheader
+	sidebar *screen.Sidebar
+	frame   *kit.Frame
+	canvas  *kit.Canvas
+	radios  []*controls.Radio
 }
 
-func panel(name, category string, pinned bool) *kit.Node {
-	p := panelw.NewPanel().BaseWidget()
+func panel(name, category string, pinned bool) *panelw.Panel {
+	p := panelw.NewPanel("")
 	p.Text = name
 	p.Category = category
 	if pinned {
-		p.Flags |= kit.NFPinned
+		p.Pinned = true
 	}
 
 	return p
@@ -44,16 +44,14 @@ func panel(name, category string, pinned bool) *kit.Node {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.root = kit.NewColumn().BaseWidget()
+	s.root = kit.NewColumn()
 
-	s.header = screen.NewAreaheader().BaseWidget()
-	view := controls.NewButton().BaseWidget()
-	view.Text = "View"
+	s.header = screen.NewEmptyAreaHeader()
+	view := controls.NewButton("View")
 	view.Weight = 0
-	sep := kit.NewSeparator().BaseWidget()
+	sep := kit.NewSeparator()
 	sep.Weight = 1 // a header spacer shares the spare width
-	opts := controls.NewButton().BaseWidget()
-	opts.Text = "Options"
+	opts := controls.NewButton("Options")
 	opts.Weight = 0
 
 	s.header.Add(view)
@@ -61,7 +59,7 @@ func buildScene() *scene {
 	s.header.Add(opts)
 	s.root.Add(s.header)
 
-	body := kit.NewRow().BaseWidget()
+	body := kit.NewRow()
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
@@ -73,22 +71,22 @@ func buildScene() *scene {
 	return s
 }
 
-func (s *scene) addSidebar(body *kit.Node) {
-	s.sidebar = screen.NewSidebar().BaseWidget()
+func (s *scene) addSidebar(body *kit.Row) {
+	s.sidebar = screen.NewSidebar()
 	s.sidebar.Weight = 0
-	kit.GeomSet(s.sidebar, "reqwidth", 210)
+	s.sidebar.SetGeometry(kit.Geom{Reqw: 210})
 	s.sidebar.Current = 0
 
 	item := panel("Transform", "Item", false)
-	item.Body.Add(demoutil.Label("Location"))
-	item.Body.Add(demoutil.Label("Rotation"))
-	item.Body.Add(demoutil.Label("Scale"))
+	item.Body.Add(kit.NewLabel("Location"))
+	item.Body.Add(kit.NewLabel("Rotation"))
+	item.Body.Add(kit.NewLabel("Scale"))
 
 	tool := panel("Snap", "Tool", false)
-	tool.Body.Add(demoutil.Label("Increment"))
-	tool.Body.Add(demoutil.Label("Absolute Grid"))
+	tool.Body.Add(kit.NewLabel("Increment"))
+	tool.Body.Add(kit.NewLabel("Absolute Grid"))
 	pinned := panel("Pinned", "View", true)
-	pinned.Body.Add(demoutil.Label("Always visible"))
+	pinned.Body.Add(kit.NewLabel("Always visible"))
 
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
@@ -96,16 +94,17 @@ func (s *scene) addSidebar(body *kit.Node) {
 	body.Add(s.sidebar)
 }
 
-func (s *scene) addFrame(body *kit.Node) {
-	s.frame = kit.NewFrame().BaseWidget()
+func (s *scene) addFrame(body *kit.Row) {
+	s.frame = kit.NewFrame()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
 	s.frame.Weight = 1
 	body.Add(s.frame)
 
-	radioRow := kit.NewRow().BaseWidget()
+	radioRow := kit.NewRow()
+
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := controls.NewRadio().BaseWidget()
+		r := controls.NewRadio()
 		r.Label = name
 		r.Weight = 0
 		if i == 0 {
@@ -114,49 +113,43 @@ func (s *scene) addFrame(body *kit.Node) {
 		radioRow.Add(r)
 		s.radios = append(s.radios, r)
 	}
-	radioRow.SetGeomManager(kit.GeomPack)
-	kit.GeomSet(radioRow, "side", 0)
-	kit.GeomSet(radioRow, "anchor", float64(kit.AnchorW))
-	kit.GeomSet(radioRow, "pady1", 4)
+	radioRow.SetGeometry(kit.Geom{Manager: kit.GeomPack, Anchor: kit.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
 
-	s.canvas = kit.NewCanvas().BaseWidget()
-	s.canvas.SetGeomManager(kit.GeomPack)
-	kit.GeomSet(s.canvas, "side", 0)
-	kit.GeomSet(s.canvas, "expand", 1)
-	kit.GeomSet(s.canvas, "fill", 3)
+	s.canvas = kit.NewCanvas()
+	s.canvas.SetGeometry(kit.Geom{Manager: kit.GeomPack, Expand: 1, Fill: 3})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
-	kit.CanvasSetHitItems(s.canvas, true)
+	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)
 }
 
 func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 1, Type: kit.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
 		Radius: 8, Fill: blue,
 		Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 2, Type: kit.ItemText, Coords: []float32{40, 50},
 		Text: "Canvas display list", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 3, Type: kit.ItemOval, Coords: []float32{40, 145, 150, 215},
 		Fill:    [4]float32{0.10, 0.60, 0.40, 1},
 		Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 4, Type: kit.ItemLine, Coords: []float32{180, 150, 240, 210, 300, 150, 360, 210},
 		Width: 3, Fill: [4]float32{0.90, 0.55, 0.10, 1},
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 5, Type: kit.ItemPolygon, Coords: []float32{400, 145, 480, 145, 440, 215},
 		Fill:    [4]float32{0.85, 0.75, 0.15, 1},
 		Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 6, Type: kit.ItemArc, Coords: []float32{420, 255, 500, 335},
 		Start: 30, Extent: 250, Fill: [4]float32{0.70, 0.35, 0.80, 1},
 		Outline: [4]float32{1, 1, 1, 0.6}, Width: 1,
@@ -177,11 +170,11 @@ func (s *scene) addImage() {
 			rgba[i+3] = 255
 		}
 	}
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 7, Type: kit.ItemImage, Coords: []float32{40, 255, 200, 335},
 		RGBA: rgba, IW: iw, IH: ih,
 	})
-	kit.CanvasSetItem(s.canvas, &kit.CanvasItem{
+	s.canvas.SetItem(&kit.CanvasItem{
 		ID: 8, Type: kit.ItemText, Coords: []float32{220, 285},
 		Text: "image item via gpu.Raster", Size: 14, Fill: text,
 		Anchor: kit.AnchorN | kit.AnchorW,

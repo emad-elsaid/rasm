@@ -28,25 +28,25 @@ func (w *wrapProbe) WidgetInfo() Metadata {
 }
 
 // newWrapProbe builds content taller than it looks once squeezed under fullW.
-func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Node, *Node) {
+func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *Base) {
 	t.Helper()
-	sc := NewScroll().BaseWidget()
+	sc := NewScroll()
 	sc.HeightUnits = float32(h) / float32(Unit())
 	kid := InitBase(&wrapProbe{
 		fullW: fullW,
 		fitH:  fitH,
 		wrapH: wrapH,
 	})
-	kid.Flags |= NFEvents // makes Hit return the child itself
+	kid.SetEvents(true) // makes Hit return the child itself
 	sc.Add(kid)
 
 	return sc, kid
 }
 
-func settleScroll(sc *Node, w, h int) {
+func settleScroll(sc *Scroll, w, h int) {
 	MeasureReset()
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, w, h
-	testRD.scrollArrange(sc)
+	sc.Arrange(testRD)
 }
 
 func drawnPixels(r *gpu.Raster) int {
@@ -86,16 +86,16 @@ func TestScrollViewLane(t *testing.T) {
 
 			// the right edge belongs to the bar only in scrolling mode
 			if tt.wantLane == 0 {
-				require.Same(t, kid, scrollHit(sc, w-1, 10))
+				require.Same(t, kid, sc.Hit(w-1, 10))
 			} else {
-				require.Same(t, sc, scrollHit(sc, w-1, 10))
-				require.Same(t, kid, scrollHit(sc, w-bar-1, 10))
+				require.Same(t, &sc.Base, sc.Hit(w-1, 10))
+				require.Same(t, kid, sc.Hit(w-bar-1, 10))
 			}
 
 			// only the scrolling mode draws the bar
 			r := gpu.NewRaster(w, h)
 			rd := testFrame(r)
-			rd.scrollDrawTree(sc)
+			sc.DrawTree(rd)
 			rd.EndFrame()
 			if tt.wantLane == 0 {
 				require.Zero(t, drawnPixels(r), "a fitting scroll view draws no bar")
@@ -188,7 +188,7 @@ func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 			require.Equal(t, squeezedH-tt.h, testRD.scrollMax(sc))
 
 			sc.Scroll = testRD.scrollMax(sc)
-			testRD.scrollArrange(sc)
+			sc.Arrange(testRD)
 			require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 			last := sc.Y - sc.Scroll + squeezedH - row
 			require.GreaterOrEqual(t, last, sc.Y, "the last row starts inside the view")
@@ -198,9 +198,9 @@ func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 }
 
 func TestScrollView(t *testing.T) {
-	sc := NewScroll().BaseWidget()
+	sc := NewScroll()
 	require.NotNil(t, sc)
-	content := NewScroll().BaseWidget() // a tall page: a nested scroll measures 15 units
+	content := NewScroll() // a tall page: a nested scroll measures 15 units
 	content.Rows = 15
 	sc.Add(content)
 	sc.Rows = 5
@@ -209,77 +209,73 @@ func TestScrollView(t *testing.T) {
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, 100, 100
 
 	sc.Scroll = 50
-	testRD.scrollArrange(sc)
+	sc.Arrange(testRD)
 	require.Equal(t, 50, sc.Scroll)
 	require.Equal(t, -50, content.Y)
 	require.Equal(t, 300, content.H) // at least the content, not the view
 
 	// wheel scrolls down by 2 units per notch; clamps at the end
-	scrollWheel(sc, &InputEvent{Delta: -1})
+	sc.Wheel(&InputEvent{Delta: -1})
 	require.Equal(t, 50+2*Unit(), sc.Scroll)
 	sc.Scroll = testRD.scrollMax(sc)
-	sc.Widget.(*Scroll).WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
-	scrollWheel(sc, &InputEvent{Delta: -1, WheelY: -1})
+	sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
+	sc.Wheel(&InputEvent{Delta: -1, WheelY: -1})
 	require.Equal(t, testRD.scrollMax(sc), sc.Scroll)
-	require.Zero(t, sc.Widget.(*Scroll).WheelRem)
+	require.Zero(t, sc.WheelRem)
+}
+
+func TestScrollbarAxis(t *testing.T) {
+	sb := NewScrollbar()
+	width, height := Natural(sb, testRD)
+	require.Greater(t, height, width)
+
+	sb.SetVertical(false)
+	w, h := Natural(sb, testRD)
+	require.Equal(t, height, w)
+	require.Equal(t, width, h)
 }
 
 func TestScrollbarFractions(t *testing.T) {
-	sb := NewScrollbar().BaseWidget()
+	sb := NewScrollbar()
 	require.NotNil(t, sb)
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
 	sb.Value, sb.Factor = 0.25, 0.5
-	track, thumb, length := sbRects(sb)
+	track, thumb, length := sb.rects()
 	require.Equal(t, 198, length) // the track is inset 1 px top and bottom
 	require.Greater(t, track.H(), 0)
 	require.Greater(t, thumb.H(), 0)
 	require.Equal(t, 0.25*200, float64(thumb.Ymin))
 
 	// set/get first/last clamp to 0..1
-	require.True(t, ScrollbarSetNum(sb, "first", -1))
+	sb.SetFirst(-1)
 	require.InDelta(t, 0.0, sb.Value, 0)
-	require.True(t, ScrollbarSetNum(sb, "last", 2))
+	sb.SetLast(2)
 	require.InDelta(t, 1.0, sb.Factor, 0)
-	v, ok := ScrollbarGetNum(sb, "first")
-	require.True(t, ok)
-	require.InDelta(t, 0.0, v, 0)
 
 	// wheel asks the client for a unit step
-	var gotA, gotB float64
+	var got ScrollEvent
 	ctx := NewContext(sb)
 	ctx.Tap = func(e Event) {
-		n, kind, ref, a, b := rawOf(e)
-		_ = n
-		_ = kind
-		_ = ref
-		_ = a
-		_ = b
-		if kind == EvScroll {
-			gotA, gotB = a, b
+		if event, ok := e.(ScrollEvent); ok {
+			got = event
 		}
 	}
-	sbWheel(sb, &InputEvent{Delta: -3})
-	require.Equal(t, 1.0, gotA)
-	require.Equal(t, 3.0, gotB)
+	sb.Wheel(&InputEvent{Delta: -3})
+	require.Equal(t, 1, got.Mode)
+	require.Equal(t, 3.0, got.Amount)
 }
 
 func TestScrollbarMovetoClampsSpan(t *testing.T) {
-	sb := NewScrollbar().BaseWidget()
+	sb := NewScrollbar()
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0
 	var got float64
 	ctx := NewContext(sb)
 	ctx.Tap = func(e Event) {
-		n, kind, ref, a, b := rawOf(e)
-		_ = n
-		_ = kind
-		_ = ref
-		_ = a
-		_ = b
-		if kind == EvScroll {
-			got = b
+		if event, ok := e.(ScrollEvent); ok {
+			got = event.Amount
 		}
 	}
-	sbMoveto(sb, 0.9) // span 0.2: max first is 0.8
+	sb.moveTo(0.9) // span 0.2: max first is 0.8
 	require.InDelta(t, 0.8, got, 1e-9)
 }

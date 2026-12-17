@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func menuRig(t *testing.T) (*Context, *Node) {
+func menuRig(t *testing.T) (*Context, *Base) {
 	t.Helper()
 	SetScale(1)
 	MeasureReset()
@@ -41,8 +41,7 @@ func TestOpenPopupTooltipDamagesRawRect(t *testing.T) {
 
 func TestTooltipWrapAndRect(t *testing.T) {
 	ctx, root := menuRig(t)
-	node := NewBox().BaseWidget()
-	node.Text = "Hover"
+	node := NewLabel("Hover").BaseWidget()
 	node.Desc = "A tooltip long enough that it wraps over several lines when the window is narrow," +
 		" because the wrap width follows the window with a sensible maximum."
 	node.Weight = 0
@@ -97,8 +96,7 @@ func TestTooltipAvoidsPointerNearBottom(t *testing.T) {
 
 func TestTooltipTimerAndDraw(t *testing.T) {
 	ctx, root := menuRig(t)
-	node := NewBox().BaseWidget()
-	node.Text = "Hover"
+	node := NewLabel("Hover").BaseWidget()
 	node.Desc = "Tip"
 	node.Weight = 0
 	root.Add(node)

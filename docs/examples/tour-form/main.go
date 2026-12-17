@@ -4,21 +4,25 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-form
-	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Fixed: true}),
-		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
+	form := kit.NewColumn(kit.NewRow(kit.NewLabel("Name", kit.LabelOpts{Fixed: true}),
+		text.NewTextField("", "Cube", text.TextOpts{}),
 	),
-		ui.Row(uiwidgets.NumberField("Count", 42, uiwidgets.NumberOpts{Integer: true}),
-			uiwidgets.Dropdown("Mode", []string{"Add", "Multiply"}, "Add", uiwidgets.DropdownOpts{}),
+		kit.NewRow(number.NewNumberField("Count", 42, number.NumberOpts{Integer: true}),
+			menus.NewDropdown("Mode", []string{"Add", "Multiply"}, "Add", menus.DropdownOpts{}),
 		),
-		ui.Row(uiwidgets.Button("OK", uiwidgets.ButtonOpts{OnClick: func() {}}),
-			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
+		kit.NewRow(controls.NewButton("OK", controls.ButtonOpts{OnClick: func() {}}),
+			controls.NewButton("Cancel", controls.ButtonOpts{OnClick: func() {}}),
 		),
 	)
 	// #endregion tour-form

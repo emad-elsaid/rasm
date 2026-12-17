@@ -1289,6 +1289,7 @@ func physicsSane(v *MotionVars) {
 
 // Tween is BK_tween: a tween of obj's properties; obj must be comparable (a pointer).
 func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
+	obj = targetOwner(obj)
 	sane := DefaultMotionVars()
 	if vars != nil {
 		sane = *vars

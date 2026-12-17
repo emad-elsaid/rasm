@@ -27,7 +27,7 @@ func (d *dot) Draw(rd *kit.Renderer) {
 
 func newDot() *dot {
 	d := &dot{}
-	d.Base = *kit.InitBase(d)
+	kit.InitBase(d)
 
 	return d
 }

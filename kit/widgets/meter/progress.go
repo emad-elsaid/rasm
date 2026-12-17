@@ -6,6 +6,23 @@ package meter
 
 import "github.com/emad-elsaid/bui-go/kit"
 
+// Progress shows fractional completion with an optional caption.
+type Progress struct {
+	kit.Base
+	kit.Caption
+	kit.FactorValue
+}
+
+// ScalarValue exposes the displayed fraction to accessibility clients.
+func (w *Progress) ScalarValue() float64 {
+	return kit.ClampD(w.Factor, 0, 1)
+}
+
+// Bounds reports the continuous unit interval used by the progress bar.
+func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
+	return 0, 1, 0, true, true
+}
+
 // Measure returns a six-unit width and one-unit height.
 func (*Progress) Measure(rd *kit.Renderer) (int, int) {
 	return 6 * rd.Unit(), rd.Unit()
@@ -13,21 +30,17 @@ func (*Progress) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw fills the bar according to Factor and centers any text over it.
 func (w *Progress) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	r := kit.R(n.X, n.Y, n.W, n.H)
+	r := kit.NodeRect(w)
 	st := 0
-	if !n.Enabled() {
+	if !w.Enabled() {
 		st = kit.STDisabled
 	}
 	col := kit.WidgetState(&rd.Theme.Progress, st)
-	rd.WidgetProgress(&col, r, n.Corners, float32(n.Factor))
-	if n.Text != "" {
-		rd.TextIn(r, n.Text, col.Text, kit.AlignCenter, false)
+	rd.WidgetProgress(&col, r, w.Corners, float32(w.Factor))
+	if w.Text != "" {
+		rd.TextIn(r, w.Text, col.Text, kit.AlignCenter, false)
 	}
 }
-
-// Progress shows fractional completion with an optional caption.
-type Progress struct{ kit.Base }
 
 // WidgetInfo exposes the bar as a progress indicator.
 func (*Progress) WidgetInfo() kit.Metadata {

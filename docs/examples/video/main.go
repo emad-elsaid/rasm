@@ -4,17 +4,19 @@
 package main
 
 import (
-	_ "embed"
 	"io"
 	"io/fs"
 	"net/http"
 	"testing/fstest"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/media"
+
+	_ "embed"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/internal/videoclip"
-	"github.com/emad-elsaid/bui-go/ui/media"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 //go:embed poster.png
@@ -27,7 +29,7 @@ func main() {
 		return
 	}
 	// #region video
-	video := media.Video(
+	video := media.NewVideoWith(
 		"sample.mp4",
 		media.VideoOpts{
 			FS:       videoclip.Files,
@@ -38,9 +40,9 @@ func main() {
 			Fit:      "contain",
 		},
 	)
-	status := uiwidgets.Label(
+	status := kit.NewLabel(
 		"Press Space to play or pause, or drag the timeline to seek.",
-		uiwidgets.LabelOpts{},
+		kit.LabelOpts{},
 	)
 	// #endregion video
 	example.Show("Video playback", 640, 400, video, status)
@@ -77,7 +79,7 @@ func alternate() {
 		}
 		message = "Press Play to watch the remote clip."
 	}
-	video := media.Video(
+	video := media.NewVideoWith(
 		"sample.mp4",
 		media.VideoOpts{
 			FS:       files,
@@ -89,7 +91,7 @@ func alternate() {
 			Fit:      "cover",
 		},
 	)
-	status := uiwidgets.Label(message, uiwidgets.LabelOpts{})
+	status := kit.NewLabel(message, kit.LabelOpts{})
 	// #endregion video-alternate
 	example.Show("Remote video", 640, 400, video, status)
 }

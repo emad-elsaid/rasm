@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,14 +16,14 @@ func main() {
 		return
 	}
 	// #region number-field
-	node := uiwidgets.NumberField("Scale", 1.25)
+	node := number.NewNumberField("Scale", 1.25)
 	// #endregion number-field
 	example.Show("number-field", 440, 100, node)
 }
 
 func alternate() {
 	// #region number-field-alternate
-	node := uiwidgets.NumberField("Scale", 1.25, uiwidgets.NumberOpts{
+	node := number.NewNumberField("Scale", 1.25, number.NumberOpts{
 		Min:       new(0.0),
 		Max:       new(10.0),
 		Step:      new(0.25),

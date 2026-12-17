@@ -7,28 +7,28 @@ import "github.com/emad-elsaid/bui-go/kit"
 // NewTabs creates a Tabs node.
 func NewTabs() *Tabs {
 	w := &Tabs{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.HorizontalScroll)
 
 	return w
 }
 
-// NewSidetabs creates a Sidetabs node.
-func NewSidetabs() *Sidetabs {
+// NewEmptySideTabs creates a Sidetabs node.
+func NewEmptySideTabs() *Sidetabs {
 	w := &Sidetabs{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.IconItems)
 
 	return w
 }
 
-// NewPanel creates a Panel node.
-func NewPanel() *Panel {
+// emptyPanel creates a Panel node.
+func emptyPanel() *Panel {
 	w := &Panel{}
-	n := kit.InitBase(w)
-	body := kit.InitBase(&panelBodyWidget{})
+	n := kit.InitBase(w, &w.Caption, &w.LeadingIcon, &w.Disclosure)
+	body := &Content{}
+	kit.InitBase(body, &body.StackLayout)
 	body.Padding = kit.IRound(0.4 * float32(kit.Unit())) // Constructor default before a context renderer exists.
-	n.Body = body
+	w.Body = body
 	n.Add(body)
-	n.Value = 1 // open
 
 	return w
 }

@@ -333,29 +333,33 @@ func (v *Video) Texture(tex, maxW, maxH int) int {
 	return tex
 }
 
+// VideoData lets a widget display a borrowed video player in its image slot.
+type VideoData struct {
+	ImageData
+}
+
 // SetVideo is BK_node_set_video: the node borrows the player.
-func (n *Node) SetVideo(v *Video, fit int) {
+func (n *VideoData) SetVideo(v *Video, fit int) {
 	if n == nil {
 		return
 	}
 	if v == nil {
-		n.Image = nil
+		n.ref = nil
 	} else {
-		n.Image = &imageRef{kind: imageRefVideo, video: v}
+		n.ref = &imageRef{kind: imageRefVideo, video: v}
 	}
 	n.ImageFit = fit
-	Relayout(n)
-	Invalidate(n)
+	Relayout(n.owner)
+	Invalidate(n.owner)
 }
 
 // Video is the player a node borrows, if any.
-func (n *Node) Video() *Video {
-	r := nodeImageRef(n)
-	if r == nil || r.kind != imageRefVideo {
+func (n *VideoData) Video() *Video {
+	if n == nil || n.ref == nil || n.ref.kind != imageRefVideo {
 		return nil
 	}
 
-	return r.video
+	return n.ref.video
 }
 
 // ControlsOn reports whether playback controls are enabled.

@@ -6,22 +6,24 @@
 package screen
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/stretchr/testify/require"
 )
 
 type screenEvent struct {
-	node *kit.Node
+	node *kit.Base
 	kind int
 	ref  any
 	a, b float64
 }
 
 type screenRig struct {
-	scr    *kit.Node
+	scr    *Screen
 	ctx    *kit.Context
 	r      *gpu.Raster
 	events []screenEvent
@@ -32,7 +34,7 @@ func newScreenRig(t *testing.T, w int) *screenRig {
 	kit.SetScale(1)
 	kit.MeasureReset()
 
-	scr := NewScreen().BaseWidget()
+	scr := NewScreen()
 	const h = 400
 	require.True(t, scr.Add(NewArea("editor")))
 
@@ -67,30 +69,24 @@ func (r *screenRig) render(w, h int) {
 	r.ctx.Render(r.r, w, h, true)
 }
 
-// area is the area's data in the screen, in child order.
-func (r *screenRig) area(i int) *areaData {
-	return areaOf(r.scr.Kids[i])
-}
-
 // headerOf adds an area header and a main label to an area.
-func headerOf(t *testing.T, area *kit.Node) (*kit.Node, *kit.Node) {
+func headerOf(t *testing.T, area *Area) (*kit.Base, *kit.Base) {
 	t.Helper()
-	hdr := NewAreaheader().BaseWidget()
+	hdr := NewEmptyAreaHeader().BaseWidget()
 	require.True(t, area.Add(hdr))
-	main := kit.NewLabel().BaseWidget()
-	main.Text = "main"
+	main := kit.NewLabel("main").BaseWidget()
 	require.True(t, area.Add(main))
 
 	return hdr, main
 }
 
-func hasEvent(events []screenEvent, n *kit.Node, kind int) bool {
+func hasEvent(events []screenEvent, n kit.Widget, kind int) bool {
 	return findEvent(events, n, kind) != nil
 }
 
-func findEvent(events []screenEvent, n *kit.Node, kind int) *screenEvent {
+func findEvent(events []screenEvent, n kit.Widget, kind int) *screenEvent {
 	for i := range events {
-		if events[i].node == n && events[i].kind == kind {
+		if events[i].node == kit.BaseOf(n) && events[i].kind == kind {
 			return &events[i]
 		}
 	}
@@ -98,17 +94,9 @@ func findEvent(events []screenEvent, n *kit.Node, kind int) *screenEvent {
 	return nil
 }
 
-func getStr(t *testing.T, n *kit.Node, key string) string {
-	t.Helper()
-	v, ok := kit.GetPropStr(n, key)
-	require.True(t, ok, key)
-
-	return v
-}
-
 func TestScreenAreaLayout(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(a))
 
 	hdr, main := headerOf(t, a)
@@ -122,161 +110,159 @@ func TestScreenAreaLayout(t *testing.T) {
 	// the main region is the one without a region type
 	require.Nil(t, rgnOf(main))
 	require.Nil(t, regionOf(main))
-	require.NotNil(t, areaRegionFind(a, RgnWindow))
-	require.Nil(t, areaRegionFind(a, RgnToolHeader))
+	require.NotNil(t, a.region(RgnWindow))
+	require.Nil(t, a.region(RgnToolHeader))
 }
 
 func TestAreaSplitShapes(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	left := AreaSplit(a, AxisV, 0.5)
+	a := r.scr.area(0)
+	left := SplitArea(a, AxisV, 0.5)
 	require.NotNil(t, left)
 	require.Len(t, r.scr.Kids, 2)
 	// the original area keeps the right half; the new one is the left
-	require.Same(t, a, r.scr.Kids[0])
-	require.Same(t, left, r.scr.Kids[1])
+	require.Same(t, a, r.scr.area(0))
+	require.Same(t, left, r.scr.area(1))
 	r.layout()
 
-	rightA, leftA := r.area(0), r.area(1)
+	rightA, leftA := r.scr.area(0), r.scr.area(1)
 	require.Equal(t, 300, leftA.v4.x) // the divider vertex
 	require.Equal(t, 300, rightA.v1.x)
 	require.Equal(t, 0, leftA.v1.x)
 	require.Equal(t, 599, rightA.v4.x)
 	// inner rects: 2 px border at the window edges and 2 at the divider
-	require.Equal(t, kit.NewRect(2, 2, 299, 398), kit.NodeRect(r.scr.Kids[1]))
-	require.Equal(t, kit.NewRect(302, 2, 598, 398), kit.NodeRect(r.scr.Kids[0]))
+	require.Equal(t, kit.NewRect(2, 2, 299, 398), kit.NodeRect(r.scr.area(1)))
+	require.Equal(t, kit.NewRect(302, 2, 598, 398), kit.NodeRect(r.scr.area(0)))
 
 	// splitting the right area horizontally puts the new area on top
-	top := AreaSplit(r.scr.Kids[0], AxisH, 0.7)
+	top := SplitArea(r.scr.area(0), AxisH, 0.7)
 	require.NotNil(t, top)
 	require.Len(t, r.scr.Kids, 3)
 	r.layout()
-	require.Less(t, top.Y, r.scr.Kids[0].Y)
+	require.Less(t, top.Y, r.scr.area(0).Y)
 
 	// join the top back into the area below it
-	require.True(t, AreaJoin(r.scr.Kids[0], top))
+	require.True(t, AreaJoin(r.scr.area(0), top))
 	require.Len(t, r.scr.Kids, 2)
 }
 
 func TestAreaSplitTooSmall(t *testing.T) {
 	r := newScreenRig(t, 40)
-	require.Nil(t, AreaSplit(r.scr.Kids[0], AxisV, 0.5))
+	require.Nil(t, SplitArea(r.scr.area(0), AxisV, 0.5))
 	require.Len(t, r.scr.Kids, 1)
 }
 
 func TestAreaJoinCloseSwapDock(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	left := AreaSplit(a, AxisV, 0.5)
+	a := r.scr.area(0)
+	left := SplitArea(a, AxisV, 0.5)
 	require.NotNil(t, left)
 	r.layout()
 
 	// swap: the areas trade places
 	require.True(t, AreaSwap(a, left))
 	r.layout()
-	require.Less(t, r.scr.Kids[0].X, r.scr.Kids[1].X) // a took the left half
+	require.Less(t, r.scr.area(0).X, r.scr.area(1).X) // a took the left half
 	require.True(t, AreaSwap(a, left))
 	r.layout()
-	require.Greater(t, r.scr.Kids[0].X, r.scr.Kids[1].X)
+	require.Greater(t, r.scr.area(0).X, r.scr.area(1).X)
 
 	// close: a neighbor takes its place, so one area again
 	require.True(t, AreaClose(left))
 	require.Len(t, r.scr.Kids, 1)
 	r.layout()
-	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.Kids[0]))
+	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.area(0)))
 
 	// dock into the center: one area in the other's place
-	left = AreaSplit(r.scr.Kids[0], AxisV, 0.5)
+	left = SplitArea(r.scr.area(0), AxisV, 0.5)
 	require.NotNil(t, left)
 	r.layout()
-	require.True(t, AreaDock(left, r.scr.Kids[0], DockCenter, 0.5))
+	require.True(t, AreaDock(left, r.scr.area(0), DockCenter, 0.5))
 	require.Len(t, r.scr.Kids, 1)
 	r.layout()
-	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.Kids[0]))
+	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.area(0)))
 
 	// dock on top: the target splits and the source takes the top part
-	left = AreaSplit(r.scr.Kids[0], AxisV, 0.5)
+	left = SplitArea(r.scr.area(0), AxisV, 0.5)
 	require.NotNil(t, left)
 	r.layout()
-	require.True(t, AreaDock(left, r.scr.Kids[0], DockTop, 0.3))
+	require.True(t, AreaDock(left, r.scr.area(0), DockTop, 0.3))
 	require.Len(t, r.scr.Kids, 2)
 	r.layout()
-	require.Equal(t, r.scr.Kids[0].X, r.scr.Kids[1].X) // stacked
-	require.NotEqual(t, r.scr.Kids[0].Y, r.scr.Kids[1].Y)
+	require.Equal(t, r.scr.area(0).X, r.scr.area(1).X) // stacked
+	require.NotEqual(t, r.scr.area(0).Y, r.scr.area(1).Y)
 }
 
 func TestAreaActionzonesHit(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	ad := areaOf(a)
-	require.Len(t, ad.azones, 4)
+	a := r.scr.area(0)
+	require.Len(t, a.azones, 4)
 
-	for _, az := range ad.azones {
+	for _, az := range a.azones {
 		require.Equal(t, azoneArea, az.Type)
 	}
 	// the bottom-left corner zone (screen space, y up)
-	tot := ad.totrct
-	require.NotNil(t, areaActionzoneFindXY(ad, tot.Xmin, tot.Ymin))
+	tot := a.totrct
+	require.NotNil(t, a.actionZoneAt(tot.Xmin, tot.Ymin))
 	// the window point of that corner hits the screen (favoring action zones)
-	corner := spaceToWindow(r.scr, &kit.Rect{
+	corner := spaceToWindow(kit.NodeRect(r.scr), &kit.Rect{
 		Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin,
 	})
-	require.Same(t, r.scr, r.ctx.HitAt(corner.Xmin, corner.Ymin))
-	require.Equal(t, kit.CursorCrosshair, screenCursorAt(r.scr, corner.Xmin, corner.Ymin))
+	require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Xmin, corner.Ymin))
+	require.Equal(t, kit.CursorCrosshair, r.scr.CursorAt(corner.Xmin, corner.Ymin))
 }
 
 func TestAreaEdgeDragResize(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	a := r.scr.area(0)
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
 	r.take()
 
 	// the divider is the vertical edge at screen x = 300
 	winY := 400 - 1 - 100
-	require.Equal(t, kit.CursorEW, screenCursorAt(r.scr, 300, winY))
+	require.Equal(t, kit.CursorEW, r.scr.CursorAt(300, winY))
 	r.ctx.Press(300, winY, 0)
-	require.Equal(t, opMove, screenDataOf(r.scr).op)
+	require.Equal(t, opMove, r.scr.op)
 	r.ctx.Motion(250, winY, 0)
 	r.ctx.Release(250, winY, 0)
 	r.layout()
-	require.Equal(t, 250, r.area(0).v1.x)
-	require.Equal(t, 250, r.area(1).v4.x)
-	require.Equal(t, 0, screenDataOf(r.scr).op)
+	require.Equal(t, 250, r.scr.area(0).v1.x)
+	require.Equal(t, 250, r.scr.area(1).v4.x)
+	require.Equal(t, 0, r.scr.op)
 
 	// the layout change was announced
 	require.True(t, hasEvent(r.take(), r.scr, kit.EvChange))
 
 	// Escape in the middle of the drag puts the edge back
 	r.ctx.Press(250, winY, 0)
-	require.Equal(t, opMove, screenDataOf(r.scr).op)
+	require.Equal(t, opMove, r.scr.op)
 	r.ctx.Motion(200, winY, 0)
 	r.ctx.Key("", "Escape", 0)
 	r.layout()
-	require.Equal(t, 250, r.area(0).v1.x)
+	require.Equal(t, 250, r.scr.area(0).v1.x)
 }
 
 func TestAreaCornerSplitDrag(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	a := r.scr.area(0)
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
 	r.take()
 
-	ad := areaOf(r.scr.Kids[0]) // the right area
-	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &kit.Rect{
+	tot := a.totrct
+	corner := spaceToWindow(kit.NodeRect(r.scr), &kit.Rect{
 		Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin,
 	})
-	require.Same(t, r.scr, r.ctx.HitAt(corner.Xmin, corner.Ymin))
+	require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Xmin, corner.Ymin))
 	r.ctx.Press(corner.Xmin, corner.Ymin, 0)
-	require.Equal(t, opJoin, screenDataOf(r.scr).op)
+	require.Equal(t, opJoin, r.scr.op)
 	// drag right into the area: past the threshold, the split follows
 	innerX, innerY := 500, 300
 	r.ctx.Motion(innerX, innerY, 0)
-	require.Greater(t, screenDataOf(r.scr).jd.splitFac, float32(0))
+	require.Greater(t, r.scr.jd.splitFac, float32(0))
 	r.ctx.Release(innerX, innerY, 0)
 	r.layout()
 	require.Len(t, r.scr.Kids, 3)
@@ -287,47 +273,53 @@ func TestAreaCornerSplitDrag(t *testing.T) {
 
 func TestRegionPropsRoundTrip(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
 	r.layout()
 
-	require.Equal(t, "header", getStr(t, hdr, "region"))
-	require.Equal(t, "top", getStr(t, hdr, "side"))
-	require.Equal(t, 26.0, kit.GetPropNum(hdr, "size"))
-	require.Equal(t, 0.0, kit.GetPropNum(hdr, "hidden"))
-	require.Equal(t, 0.0, kit.GetPropNum(hdr, "overlap"))
+	require.Equal(t, "header", RegionName(hdr))
+	require.Equal(t, 1, hdr.Geom.Rowspan)
+	require.Equal(t, 1, hdr.Geom.Columnspan)
+	require.Equal(t, "top", RegionSide(hdr))
+	require.Equal(t, 26, RegionSize(hdr))
+	require.False(t, RegionHidden(hdr))
+	require.False(t, RegionOverlap(hdr))
 
 	// a header is fixed height: "size" is accepted but not applied
-	require.True(t, kit.SetPropNum(hdr, "size", 34))
-	require.Equal(t, 26.0, kit.GetPropNum(hdr, "size"))
+	require.True(t, RegionSetSize(hdr, 34))
+	require.Equal(t, 26, RegionSize(hdr))
 	r.layout()
 	require.Equal(t, 26, hdr.H)
-	require.False(t, kit.SetPropNum(hdr, "size", -1))
-	require.False(t, kit.SetPropNum(hdr, "size", 20000))
+	require.False(t, RegionSetSize(hdr, -1))
+	require.False(t, RegionSetSize(hdr, 20000))
 
 	// a non-fixed side region takes its size
 	sb := NewSidebar().BaseWidget()
 	require.True(t, a.Add(sb))
 	r.layout()
-	require.True(t, kit.SetPropNum(sb, "size", 210))
-	require.Equal(t, 210.0, kit.GetPropNum(sb, "size"))
+	require.True(t, RegionSetSize(sb, 210))
+	require.Equal(t, 210, RegionSize(sb))
 	r.layout()
 	require.Equal(t, 210, sb.W)
 
 	checkHeaderProps(t, r, hdr)
 
 	// one region of each type: no second header in the same area
-	other := kit.NewLabel().BaseWidget()
-	require.True(t, kit.SetPropStr(other, "region", "toolbar"))
+	other := kit.NewLabel("").BaseWidget()
+	other.SetGeometry(kit.Geom{Rowspan: 3})
+	require.True(t, RegionSetName(other, "toolbar"))
+	require.Equal(t, 3, other.Geom.Rowspan)
+	other.SetGeometry(kit.Geom{Rowspan: 3, Columnspan: 2})
+	require.Equal(t, "toolbar", RegionName(other))
 	require.True(t, a.Add(other))
-	require.False(t, kit.SetPropStr(other, "region", "header"))
-	require.False(t, kit.SetPropStr(other, "region", "not_a_region"))
-	require.True(t, kit.SetPropStr(other, "region", "toolbar"))
+	require.False(t, RegionSetName(other, "header"))
+	require.False(t, RegionSetName(other, "not_a_region"))
+	require.True(t, RegionSetName(other, "toolbar"))
 }
 
 func TestRegionLayoutHeaderSidebar(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	hdr, main := headerOf(t, a)
 	sb := NewSidebar().BaseWidget()
 	require.True(t, a.Add(sb))
@@ -339,28 +331,28 @@ func TestRegionLayoutHeaderSidebar(t *testing.T) {
 	require.Equal(t, kit.NewRect(0, 26, 600, 400), kit.NodeRect(main))
 
 	// flip the header to the bottom
-	require.True(t, kit.SetPropStr(hdr, "side", "bottom"))
+	require.True(t, RegionSetSide(hdr, "bottom"))
 	r.layout()
 	require.Equal(t, kit.NewRect(0, 374, 600, 400), kit.NodeRect(hdr))
 	require.Equal(t, kit.NewRect(320, 0, 600, 374), kit.NodeRect(sb))
 	require.Equal(t, kit.NewRect(0, 0, 600, 374), kit.NodeRect(main))
 
 	// flip the sidebar to the left
-	require.True(t, kit.SetPropStr(sb, "side", "left"))
+	require.True(t, RegionSetSide(sb, "left"))
 	r.layout()
 	require.Equal(t, kit.NewRect(0, 0, 280, 374), kit.NodeRect(sb))
 	require.Equal(t, kit.NewRect(0, 0, 600, 374), kit.NodeRect(main))
 
 	// hiding the sidebar gives the space back
-	require.True(t, kit.SetPropNum(sb, "hidden", 1))
+	require.True(t, RegionSetHidden(sb, true))
 	r.layout()
 	require.Equal(t, 0, sb.W)
 
 	// a non-overlapping side region takes its share of the width
-	ch := kit.NewLabel().BaseWidget()
-	require.True(t, kit.SetPropStr(ch, "region", "channels"))
+	ch := kit.NewLabel("").BaseWidget()
+	require.True(t, RegionSetName(ch, "channels"))
 	require.True(t, a.Add(ch))
-	require.True(t, kit.SetPropStr(ch, "side", "left"))
+	require.True(t, RegionSetSide(ch, "left"))
 	r.layout()
 	require.Equal(t, 200, ch.W) // RGN_TYPE_CHANNELS prefsizex
 	require.Equal(t, kit.NewRect(200, 0, 600, 374), kit.NodeRect(main))
@@ -368,23 +360,22 @@ func TestRegionLayoutHeaderSidebar(t *testing.T) {
 
 func TestRegionOverlapToolbar(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	_, main := headerOf(t, a)
-	tb := kit.NewLabel().BaseWidget()
-	tb.Text = "tools"
-	require.True(t, kit.SetPropStr(tb, "region", "toolbar"))
+	tb := kit.NewLabel("tools").BaseWidget()
+	require.True(t, RegionSetName(tb, "toolbar"))
 	require.True(t, a.Add(tb))
 	r.layout()
 
 	require.True(t, regionOf(tb).Overlap)
-	require.Equal(t, 1.0, kit.GetPropNum(tb, "overlap"))
+	require.True(t, RegionOverlap(tb))
 	require.Equal(t, 56, tb.W) // UI_TOOLBAR_WIDTH
 	// the toolbar floats over the main region: the main keeps its width
 	require.Equal(t, 600, main.W)
 	require.Equal(t, tb.X, main.X)
 
 	// overlap can be turned off; then it takes its share of the area
-	require.True(t, kit.SetPropNum(tb, "overlap", 0))
+	require.True(t, RegionSetOverlap(tb, false))
 	r.layout()
 	require.False(t, regionOf(tb).Overlap)
 	require.Equal(t, 56, main.X)
@@ -392,59 +383,59 @@ func TestRegionOverlapToolbar(t *testing.T) {
 
 func TestMaximizeFocus(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
 
 	// Ctrl+Space maximizes the area, hiding the other
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
+	require.Equal(t, 1, r.scr.area(0).Key(&kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
 	r.layout()
-	require.Equal(t, ScreenMaximized, screenDataOf(r.scr).state)
-	require.Equal(t, ScreenMaximized, r.area(0).full)
-	require.True(t, r.scr.Kids[0].Visible())
-	require.False(t, r.scr.Kids[1].Visible())
-	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.Kids[0]))
-	require.Equal(t, "maximized", getStr(t, r.scr.Kids[0], "full"))
+	require.Equal(t, ScreenMaximized, r.scr.state)
+	require.Equal(t, ScreenMaximized, r.scr.area(0).full)
+	require.True(t, r.scr.area(0).Visible())
+	require.False(t, r.scr.area(1).Visible())
+	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.area(0)))
+	require.Equal(t, "maximized", AreaFull(r.scr.area(0)))
 
 	// again restores
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
+	require.Equal(t, 1, r.scr.area(0).Key(&kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
 	r.layout()
-	require.Equal(t, ScreenNormal, screenDataOf(r.scr).state)
-	require.True(t, r.scr.Kids[1].Visible())
+	require.Equal(t, ScreenNormal, r.scr.state)
+	require.True(t, r.scr.area(1).Visible())
 
 	// Ctrl+Alt+Space: focus mode hides the header
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &kit.InputEvent{Keysym: "space", Mods: kit.Ctrl | kit.Alt}))
+	require.Equal(t, 1, r.scr.area(0).Key(&kit.InputEvent{Keysym: "space", Mods: kit.Ctrl | kit.Alt}))
 	r.layout()
-	require.Equal(t, ScreenFull, screenDataOf(r.scr).state)
+	require.Equal(t, ScreenFull, r.scr.state)
 	require.Equal(t, RgnFlagHidden, rgnOf(hdr).Flag&RgnFlagHidden)
 	require.Equal(t, 0, rgnOf(hdr).FlagFullscreen&RgnFlagHidden) // the state to come back to
-	require.False(t, r.scr.Kids[1].Visible())
+	require.False(t, r.scr.area(1).Visible())
 
-	require.Equal(t, 1, areaKey(r.scr.Kids[0], &kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
+	require.Equal(t, 1, r.scr.area(0).Key(&kit.InputEvent{Keysym: "space", Mods: kit.Ctrl}))
 	r.layout()
-	require.Equal(t, ScreenNormal, screenDataOf(r.scr).state)
+	require.Equal(t, ScreenNormal, r.scr.state)
 	require.Equal(t, 0, rgnOf(hdr).Flag&RgnFlagHidden)
 
-	// the "full" property sets and restores it too
-	require.True(t, kit.SetPropStr(r.scr.Kids[0], "full", "focus"))
+	area := r.scr.area(0)
+	require.True(t, area.SetFullMode(ScreenFull))
 	r.layout()
-	require.Equal(t, ScreenFull, screenDataOf(r.scr).state)
-	require.True(t, kit.SetPropStr(r.scr.Kids[0], "full", ""))
+	require.Equal(t, ScreenFull, r.scr.state)
+	require.True(t, area.SetFullMode(ScreenNormal))
 	r.layout()
-	require.Equal(t, ScreenNormal, screenDataOf(r.scr).state)
+	require.Equal(t, ScreenNormal, r.scr.state)
 	require.Equal(t, 0, rgnOf(hdr).Flag&RgnFlagHidden)
 }
 
 func TestRegionHotkeyToggle(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
 	r.layout()
-	require.True(t, kit.SetPropStr(hdr, "hotkey", "n"))
+	require.True(t, RegionSetHotkey(hdr, "n"))
 	r.take()
 
-	require.Equal(t, 1, areaKey(a, &kit.InputEvent{Keysym: "n"}))
+	require.Equal(t, 1, a.Key(&kit.InputEvent{Keysym: "n"}))
 	r.layout()
 	require.Equal(t, 0, hdr.H)
 	ev := r.take()
@@ -454,7 +445,7 @@ func TestRegionHotkeyToggle(t *testing.T) {
 	require.Equal(t, 1.0, e.b)  // b = hidden
 	require.NotNil(t, findEvent(ev, r.scr, kit.EvChange))
 
-	require.Equal(t, 1, areaKey(a, &kit.InputEvent{Keysym: "n"}))
+	require.Equal(t, 1, a.Key(&kit.InputEvent{Keysym: "n"}))
 	r.layout()
 	require.Equal(t, 26, hdr.H)
 }
@@ -467,50 +458,50 @@ func TestScreenLayoutSaveRestore(t *testing.T) {
 	require.Contains(t, layout, "\"region\": \"sidebar\"")
 
 	// restore into a fresh screen with one area that has a header
-	fresh := NewScreen().BaseWidget()
-	fa := NewArea("other").BaseWidget()
+	fresh := NewScreen()
+	fa := NewArea("other")
 	require.True(t, fresh.Add(fa))
-	fh := NewAreaheader().BaseWidget()
+	fh := NewEmptyAreaHeader().BaseWidget()
 	require.True(t, fa.Add(fh))
 	ctx := kit.NewContext(fresh)
 	ctx.Configure(600, 400)
 	ctx.Layout()
-	require.True(t, kit.SetPropStr(fresh, "layout", layout))
+	require.True(t, fresh.SetLayout(layout))
 	ctx.Configure(600, 400)
 	ctx.Layout()
 	ctx.Layout()
 	require.Len(t, fresh.Kids, 2)
 	// the saved hidden state came back on the matching region
-	require.Equal(t, 1.0, kit.GetPropNum(areaRegionFind(fresh.Kids[0], RgnHeader), "hidden"))
+	require.True(t, RegionHidden(fresh.area(0).region(RgnHeader)))
 	// the area the host has not filled keeps the saved record for its region
-	require.Len(t, areaOf(fresh.Kids[1]).pendingRegions, 1)
-	require.Equal(t, RgnUI, areaOf(fresh.Kids[1]).pendingRegions[0].typ)
-	require.Equal(t, 210, areaOf(fresh.Kids[1]).pendingRegions[0].size)
+	require.Len(t, fresh.area(1).pendingRegions, 1)
+	require.Equal(t, RgnUI, fresh.area(1).pendingRegions[0].typ)
+	require.Equal(t, 210, fresh.area(1).pendingRegions[0].size)
 	// when the host creates that region, the record applies at the next layout
 	sb2 := NewSidebar().BaseWidget()
-	require.True(t, fresh.Kids[1].Add(sb2))
+	require.True(t, fresh.area(1).Add(sb2))
 	ctx.Layout()
 	ctx.Layout()
-	require.Equal(t, 210.0, kit.GetPropNum(sb2, "size"))
-	require.Empty(t, areaOf(fresh.Kids[1]).pendingRegions)
+	require.Equal(t, 210, RegionSize(sb2))
+	require.Empty(t, fresh.area(1).pendingRegions)
 
 	// the saved layout round-trips
-	again := getStr(t, fresh, "layout")
-	require.True(t, kit.SetPropStr(fresh, "layout", again))
+	again := fresh.Layout()
+	require.True(t, fresh.SetLayout(again))
 	require.Len(t, fresh.Kids, 2)
 
 	// invalid layouts are refused and change nothing
-	require.False(t, kit.SetPropStr(fresh, "layout", ""))
-	require.False(t, kit.SetPropStr(fresh, "layout", `{"bui_screen": 1}`))
-	require.False(t, kit.SetPropStr(fresh, "layout", `{"bui_screen": 2, "verts": [], "areas": []}`))
+	require.False(t, fresh.SetLayout(""))
+	require.False(t, fresh.SetLayout(`{"bui_screen": 1}`))
+	require.False(t, fresh.SetLayout(`{"bui_screen": 2, "verts": [], "areas": []}`))
 	require.Len(t, fresh.Kids, 2)
 }
 
 func TestScreenEventsPayloads(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	r.take()
-	left := AreaSplit(a, AxisV, 0.5)
+	left := SplitArea(a, AxisV, 0.5)
 	require.NotNil(t, left)
 	ev := r.take()
 	e := findEvent(ev, r.scr, kit.EvArea)
@@ -532,11 +523,11 @@ func TestScreenEventsPayloads(t *testing.T) {
 	require.True(t, a.Add(sb))
 	r.layout()
 	require.Equal(t, 280, sb.W)
-	require.False(t, screenDataOf(r.scr).resizeOnly)
+	require.False(t, r.scr.resizeOnly)
 	// the sidebar's left edge is its action zone
 	r.take()
 	r.ctx.Press(sb.X, 200, 0)
-	require.True(t, areaOf(a).rmd.active)
+	require.True(t, a.rmd.active)
 	r.ctx.Motion(sb.X-20, 200, 0)
 	r.ctx.Release(sb.X-20, 200, 0)
 	ev = r.take()
@@ -551,32 +542,32 @@ func TestScreenEventsPayloads(t *testing.T) {
 
 func TestScreenTransparentConfigure(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	require.True(t, kit.SetPropNum(r.scr, "transparent", 1))
-	require.Equal(t, 1.0, kit.GetPropNum(r.scr, "transparent"))
+	a := r.scr.area(0)
+	screen := r.scr
+	screen.SetTransparent(true)
+	require.True(t, screen.Transparent())
 	kit.Relayout(r.scr)
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, kit.EvConfigure))
-	require.NotNil(t, AreaSplit(a, AxisV, 0.4))
+	require.NotNil(t, SplitArea(a, AxisV, 0.4))
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, kit.EvConfigure))
 }
 
 func TestScreenCornerWindowEvent(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	a := r.scr.area(0)
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
-	ad := areaOf(a)
-	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &kit.Rect{
+	tot := a.totrct
+	corner := spaceToWindow(kit.NodeRect(r.scr), &kit.Rect{
 		Xmin: tot.Xmin, Xmax: tot.Xmin,
 		Ymin: tot.Ymin, Ymax: tot.Ymin,
 	})
 	r.take()
 	// Shift-drag on a corner duplicates the area into a new window
 	r.ctx.Press(corner.Xmin, corner.Ymin, kit.Shift)
-	require.Equal(t, opWindow, screenDataOf(r.scr).op)
+	require.Equal(t, opWindow, r.scr.op)
 	r.ctx.Motion(corner.Xmin+40, corner.Ymin+5, kit.Shift)
 	r.ctx.Release(corner.Xmin+40, corner.Ymin+5, kit.Shift)
 	e := findEvent(r.take(), a, kit.EvArea)
@@ -587,12 +578,12 @@ func TestScreenCornerWindowEvent(t *testing.T) {
 func TestLoneArea(t *testing.T) {
 	kit.SetScale(1)
 	kit.MeasureReset()
-	a := NewArea("editor").BaseWidget()
+	a := NewArea("editor")
 	ctx := kit.NewContext(a)
 	_ = ctx
-	hdr := NewAreaheader().BaseWidget()
+	hdr := NewEmptyAreaHeader().BaseWidget()
 	require.True(t, a.Add(hdr))
-	main := kit.NewLabel().BaseWidget()
+	main := kit.NewLabel("").BaseWidget()
 	require.True(t, a.Add(main))
 	kit.Arrange(a, 10, 20, 300, 200, testRD)
 	require.Equal(t, kit.NewRect(10, 20, 310, 220), kit.NodeRect(a))
@@ -600,17 +591,17 @@ func TestLoneArea(t *testing.T) {
 	require.Equal(t, kit.NewRect(10, 46, 310, 220), kit.NodeRect(main))
 
 	// no screen: area-only operations refuse
-	require.Nil(t, AreaSplit(a, AxisV, 0.5))
+	require.Nil(t, SplitArea(a, AxisV, 0.5))
 	require.False(t, AreaClose(a))
-	require.Equal(t, "", getStr(t, a, "full"))
-	require.Nil(t, ScreenOf(a))
+	require.Equal(t, "", AreaFull(a))
+	require.Nil(t, AreaScreen(a))
 }
 
 func TestScreenDrawPixels(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	headerOf(t, a)
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
 	r.render(600, 400)
 
@@ -629,22 +620,22 @@ func TestScreenDrawPixels(t *testing.T) {
 
 func TestRegionSizeClampsToArea(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	_, _ = headerOf(t, a)
-	ch := kit.NewLabel().BaseWidget()
-	require.True(t, kit.SetPropStr(ch, "region", "channels"))
+	ch := kit.NewLabel("").BaseWidget()
+	require.True(t, RegionSetName(ch, "channels"))
 	require.True(t, a.Add(ch))
-	require.True(t, kit.SetPropNum(ch, "size", 5000)) // wider than the area
+	require.True(t, RegionSetSize(ch, 5000)) // wider than the area
 	r.layout()
-	require.Equal(t, 600, ch.W)                         // clamped to fit
-	require.Equal(t, 600.0, kit.GetPropNum(ch, "size")) // the clamped size is stored
+	require.Equal(t, 600, ch.W)           // clamped to fit
+	require.Equal(t, 600, RegionSize(ch)) // the clamped size is stored
 	// the maximum drag size is the area's inner width
-	require.Equal(t, 599, areaMaxRegionsize(areaOf(a), ch, aeRightToTopLeft))
+	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
 }
 
 func TestAreaHostRemoveCloses(t *testing.T) {
 	r := newScreenRig(t, 600)
-	left := AreaSplit(r.scr.Kids[0], AxisV, 0.5)
+	left := SplitArea(r.scr.area(0), AxisV, 0.5)
 	require.NotNil(t, left)
 	r.layout()
 	r.take()
@@ -652,60 +643,77 @@ func TestAreaHostRemoveCloses(t *testing.T) {
 	r.scr.Remove(left)
 	require.Len(t, r.scr.Kids, 1)
 	r.layout()
-	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.Kids[0]))
+	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(r.scr.area(0)))
 	require.True(t, hasEvent(r.take(), r.scr, kit.EvChange))
 
 	// the last area leaves the screen: it starts over with the next one
-	r.scr.Remove(r.scr.Kids[0])
+	r.scr.Remove(r.scr.area(0))
 	require.Empty(t, r.scr.Kids)
-	na := NewArea("new").BaseWidget()
+	na := NewArea("new")
 	require.True(t, r.scr.Add(na))
 	r.layout()
 	require.Equal(t, kit.NewRect(0, 0, 600, 400), kit.NodeRect(na))
-	require.Same(t, r.scr, ScreenOf(na))
+	require.Same(t, r.scr, AreaScreen(na))
+}
+
+func TestAreaAccessibleName(t *testing.T) {
+	area := NewArea("Viewport")
+	ctx := kit.NewContext(NewScreenWith(ScreenOpts{}, area))
+	defer ctx.Free()
+	ctx.Configure(600, 400)
+	ctx.Layout()
+
+	checkName := func(name string) {
+		t.Helper()
+		nodes, _ := a11y.Tree(ctx, "Workspace")
+		i := slices.IndexFunc(nodes, func(n kit.A11yNode) bool { return n.Role == kit.RolePane })
+		require.GreaterOrEqual(t, i, 0)
+		require.Equal(t, name, nodes[i].Name)
+	}
+	checkName("Viewport")
+	area.SetEditor("Properties")
+	checkName("Properties")
 }
 
 func TestScreenAreaClassesRegistered(t *testing.T) {
-	scr := NewScreen().BaseWidget()
+	scr := NewScreen()
 	require.NotNil(t, scr)
 	require.Equal(t, "screen", scr.Type())
-	a := NewArea("").BaseWidget()
+	a := NewArea("")
 	require.NotNil(t, a)
 	require.Equal(t, "area", a.Type())
-	// "editor" is the area's text property
-	require.True(t, kit.SetPropStr(a, "editor", "Node Editor"))
-	require.Equal(t, "Node Editor", getStr(t, a, "editor"))
+	a.SetEditor("Node Editor")
+	require.Equal(t, "Node Editor", a.Editor())
 	// an area alone has no screen
-	require.Nil(t, ScreenOf(a))
+	require.Nil(t, AreaScreen(a))
 }
 
 func TestAreaResizeOnly(t *testing.T) {
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	a := r.scr.area(0)
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
-	require.True(t, kit.SetPropStr(r.scr, "ops", "resize"))
-	require.Equal(t, "resize", getStr(t, r.scr, "ops"))
+	screen := r.scr
+	screen.SetResizeOnly(true)
+	require.True(t, screen.ResizeOnly())
 	r.layout()
 	// an area only rearranges when its rect moves or it is marked stale;
 	// a relayout of it drops the action zones in resize-only mode
-	kit.Relayout(r.scr.Kids[0])
+	kit.Relayout(r.scr.area(0))
 	r.layout()
-	ad := areaOf(r.scr.Kids[0])
-	require.Empty(t, ad.azones)
-	tot := ad.totrct
-	corner := spaceToWindow(r.scr, &kit.Rect{
+	require.Empty(t, a.azones)
+	tot := a.totrct
+	corner := spaceToWindow(kit.NodeRect(r.scr), &kit.Rect{
 		Xmin: tot.Xmax, Xmax: tot.Xmax,
 		Ymin: tot.Ymax, Ymax: tot.Ymax,
 	})
 	r.ctx.Press(corner.Xmin, corner.Ymin, 0)
-	require.Equal(t, opNone, screenDataOf(r.scr).op)
+	require.Equal(t, opNone, r.scr.op)
 	r.ctx.Release(corner.Xmin, corner.Ymin, 0)
 	// the edge still moves
-	require.Equal(t, kit.CursorEW, screenCursorAt(r.scr, 300, 200))
-	require.True(t, kit.SetPropStr(r.scr, "ops", "all"))
-	require.Equal(t, "all", getStr(t, r.scr, "ops"))
-	require.False(t, kit.SetPropStr(r.scr, "ops", "bogus"))
+	require.Equal(t, kit.CursorEW, r.scr.CursorAt(300, 200))
+	screen.SetResizeOnly(false)
+	require.False(t, screen.ResizeOnly())
 }
 
 func TestAreaContextMenuWired(t *testing.T) {
@@ -728,38 +736,36 @@ type areaShape struct{ x1, y1, x3, y3 int }
 func screenShapes(r *screenRig) ([]areaShape, int, int) {
 	var out []areaShape
 
-	for _, k := range r.scr.Kids {
-		a := areaOf(k)
+	for _, a := range r.scr.areas {
 		out = append(out, areaShape{a.v1.x, a.v1.y, a.v3.x, a.v3.y})
 	}
-	sd := screenDataOf(r.scr)
+	sd := r.scr
 
 	return out, len(sd.verts), len(sd.edges)
 }
 
 func TestAreaJoinUnalignableLeavesTopology(t *testing.T) {
 	r := newScreenRig(t, 600)
-	bottom := r.scr.Kids[0]
-	top := AreaSplit(bottom, AxisH, 0.5)
+	bottom := r.scr.area(0)
+	top := SplitArea(bottom, AxisH, 0.5)
 	require.NotNil(t, top)
-	left := AreaSplit(top, AxisV, 0.5)
+	left := SplitArea(top, AxisV, 0.5)
 	require.NotNil(t, left)
-	mid := AreaSplit(top, AxisV, 0.5)
+	mid := SplitArea(top, AxisV, 0.5)
 	require.NotNil(t, mid)
 	// top row: left | mid | top; squeeze the right-hand area under the join tolerance
-	m, tp := areaOf(mid), areaOf(top)
-	narrow := tp.v3.x - 10
-	m.v3.x, m.v4.x = narrow, narrow
-	require.Less(t, tp.v3.x-tp.v1.x, int(areaJointolenceX(kit.RendererOf(r.scr))))
+	narrow := top.v3.x - 10
+	mid.v3.x, mid.v4.x = narrow, narrow
+	require.Less(t, top.v3.x-top.v1.x, int(areaJointolenceX(kit.RendererOf(r.scr))))
 	require.Greater(
 		t,
-		m.v1.x-areaOf(left).v1.x,
+		mid.v1.x-left.v1.x,
 		int(areaJointolenceX(kit.RendererOf(r.scr))),
 	) // the bottom area overhangs the middle one
 
 	before, nverts, nedges := screenShapes(r)
 
-	require.False(t, screenAreaJoinEx(r.scr, bottom, mid, false))
+	require.False(t, r.scr.joinAreasEx(bottom, mid, false))
 	after, v, e := screenShapes(r)
 	require.Equal(t, before, after)
 	require.Equal(t, nverts, v)
@@ -772,57 +778,57 @@ func TestAreaJoinUnalignableLeavesTopology(t *testing.T) {
 	require.Equal(t, nedges, e)
 }
 
-func checkHeaderProps(t *testing.T, r *screenRig, hdr *kit.Node) {
+func checkHeaderProps(t *testing.T, r *screenRig, hdr *kit.Base) {
 	t.Helper()
-	require.True(t, kit.SetPropNum(hdr, "hidden", 1))
-	require.Equal(t, 1.0, kit.GetPropNum(hdr, "hidden"))
+	require.True(t, RegionSetHidden(hdr, true))
+	require.True(t, RegionHidden(hdr))
 	r.layout()
 	require.False(t, rgnOf(hdr).Visible)
 	require.Equal(t, 0, hdr.H)
-	require.True(t, kit.SetPropNum(hdr, "hidden", 0))
+	require.True(t, RegionSetHidden(hdr, false))
 	r.layout()
 	require.Equal(t, 26, hdr.H)
 
 	// a header type never overlaps
-	require.False(t, kit.SetPropNum(hdr, "overlap", 1))
-	require.True(t, kit.SetPropNum(hdr, "overlap", 0))
+	require.False(t, RegionSetOverlap(hdr, true))
+	require.True(t, RegionSetOverlap(hdr, false))
 
-	require.True(t, kit.SetPropNum(hdr, "resizable", 0))
-	require.Equal(t, 0.0, kit.GetPropNum(hdr, "resizable"))
-	require.True(t, kit.SetPropNum(hdr, "resizable", 1))
-	require.Equal(t, 1.0, kit.GetPropNum(hdr, "resizable"))
+	require.True(t, RegionSetResizable(hdr, false))
+	require.False(t, RegionResizable(hdr))
+	require.True(t, RegionSetResizable(hdr, true))
+	require.True(t, RegionResizable(hdr))
 
-	require.True(t, kit.SetPropNum(hdr, "maxsize", 120))
-	require.Equal(t, 120.0, kit.GetPropNum(hdr, "maxsize"))
-	require.False(t, kit.SetPropNum(hdr, "maxsize", -1))
+	require.True(t, RegionSetMaxSize(hdr, 120))
+	require.Equal(t, 120, RegionMaxSize(hdr))
+	require.False(t, RegionSetMaxSize(hdr, -1))
 
 	// side must be one the type allows
-	require.True(t, kit.SetPropStr(hdr, "side", "bottom"))
-	require.Equal(t, "bottom", getStr(t, hdr, "side"))
-	require.False(t, kit.SetPropStr(hdr, "side", "left"))
-	require.True(t, kit.SetPropStr(hdr, "side", "top"))
+	require.True(t, RegionSetSide(hdr, "bottom"))
+	require.Equal(t, "bottom", RegionSide(hdr))
+	require.False(t, RegionSetSide(hdr, "left"))
+	require.True(t, RegionSetSide(hdr, "top"))
 
 	// hotkey: parsed and stored, "" clears
-	require.True(t, kit.SetPropStr(hdr, "hotkey", "n"))
-	require.Equal(t, "n", getStr(t, hdr, "hotkey"))
-	require.True(t, kit.SetPropStr(hdr, "hotkey", "ctrl+]"))
-	require.Equal(t, "ctrl+]", getStr(t, hdr, "hotkey"))
-	require.True(t, kit.SetPropStr(hdr, "hotkey", ""))
-	require.Equal(t, "", getStr(t, hdr, "hotkey"))
+	require.True(t, RegionSetHotkey(hdr, "n"))
+	require.Equal(t, "n", RegionHotkey(hdr))
+	require.True(t, RegionSetHotkey(hdr, "ctrl+]"))
+	require.Equal(t, "ctrl+]", RegionHotkey(hdr))
+	require.True(t, RegionSetHotkey(hdr, ""))
+	require.Equal(t, "", RegionHotkey(hdr))
 }
 
 func savedScreenLayout(t *testing.T) string {
 	t.Helper()
 	r := newScreenRig(t, 600)
-	a := r.scr.Kids[0]
+	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
-	require.NotNil(t, AreaSplit(a, AxisV, 0.5))
+	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	sb := NewSidebar().BaseWidget()
-	require.True(t, r.scr.Kids[1].Add(sb))
+	require.True(t, r.scr.area(1).Add(sb))
 	r.layout()
-	require.True(t, kit.SetPropNum(sb, "size", 210))
-	require.True(t, kit.SetPropNum(hdr, "hidden", 1))
+	require.True(t, RegionSetSize(sb, 210))
+	require.True(t, RegionSetHidden(hdr, true))
 	r.layout()
 
-	return getStr(t, r.scr, "layout")
+	return r.scr.Layout()
 }

@@ -5,7 +5,7 @@ pageClass: showcase-page
 
 # Showcase
 
-The showcase is the whole package in one window: a tour of the `ui` facade
+The showcase is the whole package in one window: a tour of the widget API
 with one tab per family of components. It is the same program you can run
 natively with `go run ./cmd/showcase`, compiled to WebAssembly and running
 below. Click around: every control is live and every callback is wired.

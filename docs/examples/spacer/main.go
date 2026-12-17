@@ -4,9 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -16,12 +16,12 @@ func main() {
 		return
 	}
 	// #region spacer
-	root := ui.Row(
-		uiwidgets.Label("Start", uiwidgets.LabelOpts{
+	root := kit.NewRow(
+		kit.NewLabel("Start", kit.LabelOpts{
 			Fixed: true,
 		}),
-		uiwidgets.Spacer(),
-		uiwidgets.Label("End", uiwidgets.LabelOpts{
+		kit.NewSpacer(),
+		kit.NewLabel("End", kit.LabelOpts{
 			Fixed: true,
 		}),
 	)
@@ -31,12 +31,12 @@ func main() {
 
 func alternate() {
 	// #region spacer-alternate
-	root := ui.Row(
-		uiwidgets.Label("Start", uiwidgets.LabelOpts{
+	root := kit.NewRow(
+		kit.NewLabel("Start", kit.LabelOpts{
 			Fixed: true,
 		}),
-		uiwidgets.Spacer(ui.Opts{Weight: 3}),
-		uiwidgets.Label("End", uiwidgets.LabelOpts{
+		kit.NewSpacer(kit.Opts{Weight: 3}),
+		kit.NewLabel("End", kit.LabelOpts{
 			Fixed: true,
 		}),
 	)

@@ -1,7 +1,5 @@
 # Troubleshooting
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/media`.
-
 ## `NewWindow` returns an error
 
 There is no usable display or host. The error wraps the cause:
@@ -22,7 +20,7 @@ still the cheap pre-check.
 
 - Call `win.Show()`.
 - Call `win.Run()` (or `win.RenderNow()` for one frame).
-- With a manual context, call `ui.Bind(ctx)` before `NewWindow` so menu items
+- With a manual context, call `menus.Bind(ctx)` before `NewWindow` so menu items
   and hotkeys reach their callables.
 - Make sure the root has children and a size; an all-zero tree draws nothing.
 
@@ -74,8 +72,8 @@ explicit `Padding` and `Spacing`.
 
 ## Video is black
 
-If `media.VideoState(node)` is `kit.VideoError`, inspect
-`media.VideoPlayer(node).Err()`. Check that the source is a readable,
+If `node.Video().State()` is `kit.VideoError`, inspect
+`node.Video().Err()`. Check that the source is a readable,
 non-fragmented H.264 MP4 and that the path exists in the widget’s `FS`.
 
 ## Tests are order-dependent
@@ -108,6 +106,6 @@ npm run build
 Read the closest demo under `cmd/`, then the package doc:
 
 ```bash
-go doc ./ui
+go doc ./kit/app
 go doc ./kit
 ```

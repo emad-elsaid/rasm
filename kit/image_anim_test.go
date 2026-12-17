@@ -46,12 +46,12 @@ func writeGIF(t *testing.T) string {
 
 func TestAnimatedImageFS(t *testing.T) {
 	path := writeGIF(t)
-	n := NewColumn().BaseWidget()
+	n := newTestImageWidget()
 	n.SetImageSourceFS(os.DirFS(filepath.Dir(path)), "anim.gif", FitContain)
 	w, h, ok := n.ImageSize()
 	require.True(t, ok)
 	require.Equal(t, [2]int{4, 4}, [2]int{w, h})
-	key, data := nodeImageRef(n).source.resolve()
+	key, data := nodeImageRef(n.BaseWidget()).source.resolve()
 	require.NotNil(t, imageAnimFrame(key, data))
 }
 

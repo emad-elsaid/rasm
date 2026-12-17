@@ -23,7 +23,7 @@ func NewEventKind() EventKind {
 	return EventKind(int(EvGesture) + 1 + int(customEventKind.Add(1)))
 }
 
-// Event is what Node.On and Context.On receive.
+// Event is what Base.On and Context.On receive.
 type Event interface {
 	EventKind() EventKind
 }
@@ -31,7 +31,7 @@ type Event interface {
 // ChangeEvent is EvChange: the node's value changed. A is the new value,
 // a row index, or a node-editor opcode, by class; B is its payload.
 type ChangeEvent struct {
-	N    *Node
+	N    *Base
 	A, B float64
 	Item any // the host item, for tree/list changes
 }
@@ -44,7 +44,7 @@ func (ChangeEvent) EventKind() EventKind {
 // ToggleEvent is EvToggle. Column >= 0 is a tree toggle column; Column
 // -1 is a panel pin or a tree expand/collapse, by class.
 type ToggleEvent struct {
-	N      *Node
+	N      *Base
 	Column int
 	On     bool
 	Item   any
@@ -57,7 +57,7 @@ func (ToggleEvent) EventKind() EventKind {
 
 // MoveEvent is EvMove: a row moved from one index to another.
 type MoveEvent struct {
-	N        *Node
+	N        *Base
 	From, To int
 }
 
@@ -68,7 +68,7 @@ func (MoveEvent) EventKind() EventKind {
 
 // RenameEvent is EvRename: a row's new text.
 type RenameEvent struct {
-	N    *Node
+	N    *Base
 	Row  int
 	Text string
 }
@@ -80,7 +80,7 @@ func (RenameEvent) EventKind() EventKind {
 
 // ActivateEvent is EvActivate: a row was activated (double-click/Return).
 type ActivateEvent struct {
-	N     *Node
+	N     *Base
 	Index int
 }
 
@@ -91,7 +91,7 @@ func (ActivateEvent) EventKind() EventKind {
 
 // ClickEvent is EvClick: a button or row was clicked.
 type ClickEvent struct {
-	N     *Node
+	N     *Base
 	Index float64
 }
 
@@ -102,7 +102,7 @@ func (ClickEvent) EventKind() EventKind {
 
 // SubmitEvent is EvSubmit: a text field was confirmed.
 type SubmitEvent struct {
-	N    *Node
+	N    *Base
 	A, B float64
 }
 
@@ -112,7 +112,7 @@ func (SubmitEvent) EventKind() EventKind {
 }
 
 // BrowseEvent is EvBrowse: a path field's browse button.
-type BrowseEvent struct{ N *Node }
+type BrowseEvent struct{ N *Base }
 
 // EventKind returns EvBrowse.
 func (BrowseEvent) EventKind() EventKind {
@@ -120,7 +120,7 @@ func (BrowseEvent) EventKind() EventKind {
 }
 
 // ViewEvent is EvView: a scrolled view moved.
-type ViewEvent struct{ N *Node }
+type ViewEvent struct{ N *Base }
 
 // EventKind returns EvView.
 func (ViewEvent) EventKind() EventKind {
@@ -130,7 +130,7 @@ func (ViewEvent) EventKind() EventKind {
 // ScrollEvent is EvScroll: a scrollbar request. Mode 0 moveto (Amount is
 // the fraction), 1 units, 2 pages.
 type ScrollEvent struct {
-	N      *Node
+	N      *Base
 	Mode   int
 	Amount float64
 }
@@ -142,7 +142,7 @@ func (ScrollEvent) EventKind() EventKind {
 
 // ConfigureEvent is EvConfigure: the node's geometry changed.
 type ConfigureEvent struct {
-	N    *Node
+	N    *Base
 	W, H int
 }
 
@@ -153,7 +153,7 @@ func (ConfigureEvent) EventKind() EventKind {
 
 // AreaEvent is EvArea: a screen area notice.
 type AreaEvent struct {
-	N    *Node
+	N    *Base
 	A, B int
 }
 
@@ -164,7 +164,7 @@ func (AreaEvent) EventKind() EventKind {
 
 // ResizeEvent is EvResize: an area's region was resized.
 type ResizeEvent struct {
-	N      *Node
+	N      *Base
 	Side   int
 	Active bool
 }
@@ -176,7 +176,7 @@ func (ResizeEvent) EventKind() EventKind {
 
 // GestureEvent is EvGesture.
 type GestureEvent struct {
-	N      *Node
+	N      *Base
 	Kind   int
 	Amount float32
 	Mods   int
@@ -190,7 +190,7 @@ func (GestureEvent) EventKind() EventKind {
 
 // KeyEvent is EvKey: a key press. Releases arrive as KeyReleaseEvent.
 type KeyEvent struct {
-	N      *Node
+	N      *Base
 	Text   string
 	Keysym string
 	Mods   int
@@ -204,7 +204,7 @@ func (KeyEvent) EventKind() EventKind {
 
 // KeyReleaseEvent is EvKeyRelease.
 type KeyReleaseEvent struct {
-	N      *Node
+	N      *Base
 	Keysym string
 	Mods   int
 }
@@ -217,7 +217,7 @@ func (KeyReleaseEvent) EventKind() EventKind {
 // WheelEvent is EvWheel: Delta is the discrete steps, Precise the
 // fractional distance; Lx, Ly are relative to the node.
 type WheelEvent struct {
-	N       *Node
+	N       *Base
 	Delta   float64
 	Precise float64
 	Mods    int
@@ -234,7 +234,7 @@ func (WheelEvent) EventKind() EventKind {
 // PointerEvent is a raw pointer event (press, release, double,
 // motion, enter, leave); Kind says which.
 type PointerEvent struct {
-	N      *Node
+	N      *Base
 	Kind   EventKind
 	Mods   int
 	Button int
@@ -248,7 +248,7 @@ func (e PointerEvent) EventKind() EventKind {
 
 // CallEvent is EvCall: a menu item or hotkey invoked a callable.
 type CallEvent struct {
-	N  *Node
+	N  *Base
 	Fn any
 }
 
@@ -259,7 +259,7 @@ func (CallEvent) EventKind() EventKind {
 
 // RawEvent carries a kind with no typed payload yet (accessibility).
 type RawEvent struct {
-	N    *Node
+	N    *Base
 	Kind EventKind
 	Ref  any
 	A, B float64
@@ -273,12 +273,12 @@ func (e RawEvent) EventKind() EventKind {
 // NewEvent builds the typed event for a raw (kind, ref, a, b) payload.
 // Hosts and ports that still carry the C tuple use it; new code sets
 // the typed fields directly.
-func NewEvent(n *Node, kind int, ref any, a, b float64) Event {
-	return eventOf(n, kind, ref, a, b)
+func NewEvent(widget Widget, kind int, ref any, a, b float64) Event {
+	return eventOf(BaseOf(widget), kind, ref, a, b)
 }
 
 // eventOf is the one place the old (ref, a, b) payload becomes typed.
-func eventOf(n *Node, kind int, ref any, a, b float64) Event {
+func eventOf(n *Base, kind int, ref any, a, b float64) Event {
 	switch EventKind(kind) {
 	case EvChange:
 		return ChangeEvent{N: n, A: a, B: b, Item: ref}
@@ -313,7 +313,7 @@ func eventOf(n *Node, kind int, ref any, a, b float64) Event {
 	return inputEventOf(n, EventKind(kind), ref, a, b)
 }
 
-func inputEventOf(n *Node, kind EventKind, ref any, a, b float64) Event {
+func inputEventOf(n *Base, kind EventKind, ref any, a, b float64) Event {
 	switch kind {
 	case EvGesture:
 		mods, gk, gx, gy := gestureParts(ref)
@@ -342,17 +342,16 @@ func inputEventOf(n *Node, kind EventKind, ref any, a, b float64) Event {
 
 // eventText is the text a rename reports: a tree row's label or the
 // list item already renamed in the node.
-func eventText(n *Node, index int) string {
+func eventText(n *Base, index int) string {
 	if n == nil {
 		return ""
 	}
-	if n != nil {
-		if c, ok := n.Widget.(RowTextProvider); ok {
-			return c.RowText(index)
-		}
+	if c, ok := n.Widget.(RowTextProvider); ok {
+		return c.RowText(index)
 	}
-	if index >= 0 && index < len(n.Items.V) {
-		return n.Items.V[index]
+
+	if items, ok := n.Widget.(interface{ ItemText(int) string }); ok {
+		return items.ItemText(index)
 	}
 
 	return ""

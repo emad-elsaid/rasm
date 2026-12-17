@@ -4,10 +4,10 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiscreen "github.com/emad-elsaid/bui-go/ui/screen"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -17,19 +17,19 @@ func main() {
 		return
 	}
 	// #region two-area-screen
-	first := uiscreen.Area(
+	first := screen.NewAreaWith(
 		"Timeline",
-		ui.Column(uiwidgets.Label("Frames 1–120", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Frames 1–120", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	second := uiscreen.Area(
+	second := screen.NewAreaWith(
 		"Properties",
-		ui.Column(uiwidgets.Label("Transform", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Transform", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	workspace := uiscreen.TwoAreaScreen(
-		uiscreen.ScreenOpts{
-			Axis:   uiscreen.AxisH,
+	workspace := screen.NewTwoAreaScreen(
+		screen.ScreenOpts{
+			Axis:   screen.AxisH,
 			Factor: 0.7,
 		},
 		first,
@@ -41,19 +41,19 @@ func main() {
 
 func alternate() {
 	// #region two-area-screen-alternate
-	first := uiscreen.Area(
+	first := screen.NewAreaWith(
 		"Timeline",
-		ui.Column(uiwidgets.Label("Frames 1–120", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Frames 1–120", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	second := uiscreen.Area(
+	second := screen.NewAreaWith(
 		"Properties",
-		ui.Column(uiwidgets.Label("Transform", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{},
+		kit.NewColumn(kit.NewLabel("Transform", kit.LabelOpts{})),
+		screen.AreaOpts{},
 	)
-	workspace := uiscreen.TwoAreaScreen(
-		uiscreen.ScreenOpts{
-			Axis:   uiscreen.AxisV,
+	workspace := screen.NewTwoAreaScreen(
+		screen.ScreenOpts{
+			Axis:   screen.AxisV,
 			Factor: 0.4,
 		},
 		first,

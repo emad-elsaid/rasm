@@ -1,6 +1,6 @@
 # GraphNode
 
-`ui/nodes` builds nodes with sockets, a widget body, canvas coordinates, and
+`kit/widgets/nodeedit` builds nodes with sockets, a widget body, canvas coordinates, and
 optional change callbacks.
 
 ## Attributes
@@ -8,25 +8,25 @@ optional change callbacks.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `title` | `string` | Node header text. |
-| `Inputs` | `[]nodes.Socket` | Name, type, optional input value. |
-| `Outputs` | `[]nodes.Socket` | Name and type. |
+| `Inputs` | `[]nodeedit.Socket` | Name, type, optional input value. |
+| `Outputs` | `[]nodeedit.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
 | `Width` | `float64` | Node width; defaults to 140. |
 | `Kind` | `string` | Header color key; unknown uses fallback. |
-| `Color` | `*core.Color` | Explicit color overrides `Kind`. |
+| `Color` | `*kit.Color` | Explicit color overrides `Kind`. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
-| `Body` | `*kit.Node` | Optional widget or layout between the output and input sockets. |
-| `OnChange` | `func(*kit.Node, string, any)` | Node change callback. |
+| `Body` | `kit.Widget` | Optional widget or layout between the output and input sockets. |
+| `OnChange` | `func(*nodeedit.GraphNode, string, any)` | Node change callback. |
 
-Construct with `nodes.GraphNode(title, nodes.GraphNodeOpts{...})`.
-Use `ui.Column` to stack several widgets in the body. Each widget uses its
+Construct with `nodeedit.NewGraphNodeWith(title, nodeedit.GraphNodeOpts{...})`.
+Use `kit.NewColumn` to stack several widgets in the body. Each widget uses its
 own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
 
 Helpers include
-`GraphNodeLocation`, `SetGraphNodeLocation`, `GraphNodeInputs`,
+`node.Pos()`, `node.SetPos(x, y)`, `GraphNodeInputs`,
 `GraphNodeOutputs`, `GraphNodeInputValue`,
-`SetGraphNodeSelected`, and `SetGraphNodeCollapsed`.
+`node.SetSelected(on)`, and `node.SetCollapsed(on)`.
 
 ## Passing values through sockets
 
@@ -34,26 +34,26 @@ Give a widget the output's `Set` function and put its `Socket` on the node.
 The receiving node only needs an input callback.
 
 ```go
-factor := nodes.Output[float64]("Factor")
+factor := nodeedit.Output[float64]("Factor")
 factor.Set(5)
-source := nodes.GraphNode("Scale", nodes.GraphNodeOpts{
-    Outputs: []nodes.Socket{factor.Socket},
-    Body: widgets.NumberSlider("Scale", 5, widgets.NumberOpts{
+source := nodeedit.NewGraphNodeWith("Scale", nodeedit.GraphNodeOpts{
+    Outputs: []nodeedit.Socket{factor.Socket},
+    Body: number.NewNumberSlider("Scale", 5, number.NumberOpts{
         OnChange: factor.Set,
     }),
 })
-label := widgets.Label("Disconnected")
-display := nodes.GraphNode("Result", nodes.GraphNodeOpts{
+label := kit.NewLabel("Disconnected")
+display := nodeedit.NewGraphNodeWith("Result", nodeedit.GraphNodeOpts{
     Location: [2]float64{220, 0},
-    Inputs: []nodes.Socket{
-        nodes.Input("Factor", func(v float64) {
+    Inputs: []nodeedit.Socket{
+        nodeedit.Input("Factor", func(v float64) {
             label.SetLabel(fmt.Sprintf("%.2f", v))
         }, 1.0),
     },
     Body: label,
 })
-editor := nodes.NodeEditor([]*kit.Node{source, display}, nodes.NodeEditorOpts{
-    Links: []nodes.NodeLink{{From: source, To: display}},
+editor := nodeedit.NewNodeEditorWith([]*nodeedit.GraphNode{source, display}, nodeedit.NodeEditorOpts{
+    Links: []nodeedit.NodeLink{{From: source, To: display}},
 })
 ```
 

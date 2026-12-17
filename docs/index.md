@@ -72,17 +72,18 @@ Ready to add state? The first app tutorial walks through building a to-do list w
 package main
 
 import (
-    "fmt"
-    "log"
+	"fmt"
+	"log"
 
-    "github.com/emad-elsaid/bui-go/ui"
-    "github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 )
 
 func main() {
-    app := ui.NewApp("Hello",
-        widgets.Label("Hello, BUI"),
-        widgets.Button("Click me", widgets.ButtonOpts{
+    app := app.NewApp("Hello",
+        kit.NewLabel("Hello, BUI"),
+        controls.NewButton("Click me", controls.ButtonOpts{
             OnClick: func() { fmt.Println("clicked") },
         }),
     )

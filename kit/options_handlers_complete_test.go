@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package kit
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+// handlerEvents is the event that must reach each Handlers field.
+var handlerEvents = map[string]func(n *Base) Event{
+	"Click":      func(n *Base) Event { return ClickEvent{N: n} },
+	"Change":     func(n *Base) Event { return ChangeEvent{N: n} },
+	"ChangeArgs": func(n *Base) Event { return ChangeEvent{N: n, A: 1, B: 2} },
+	"Toggle":     func(n *Base) Event { return ChangeEvent{N: n, A: 1} },
+	"Pin":        func(n *Base) Event { return ToggleEvent{N: n, Column: -1} },
+	"Move":       func(n *Base) Event { return MoveEvent{N: n} },
+	"TreeToggle": func(n *Base) Event { return ToggleEvent{N: n, Column: 0} },
+	"Rename":     func(n *Base) Event { return RenameEvent{N: n} },
+	"Activate":   func(n *Base) Event { return ActivateEvent{N: n} },
+	"Submit":     func(n *Base) Event { return SubmitEvent{N: n} },
+	"Browse":     func(n *Base) Event { return BrowseEvent{N: n} },
+	"View":       func(n *Base) Event { return ViewEvent{N: n} },
+	"Scroll":     func(n *Base) Event { return ScrollEvent{N: n} },
+	"Configure":  func(n *Base) Event { return ConfigureEvent{N: n} },
+	"Area":       func(n *Base) Event { return AreaEvent{N: n} },
+	"Resize":     func(n *Base) Event { return ResizeEvent{N: n} },
+	"Gesture":    func(n *Base) Event { return GestureEvent{N: n} },
+	"Key":        func(n *Base) Event { return KeyEvent{N: n, Down: true} },
+	"Wheel":      func(n *Base) Event { return WheelEvent{N: n} },
+	"Press":      func(n *Base) Event { return PointerEvent{N: n, Kind: EvPress} },
+	"Release":    func(n *Base) Event { return PointerEvent{N: n, Kind: EvRelease} },
+	"Double":     func(n *Base) Event { return PointerEvent{N: n, Kind: EvDouble} },
+	"Motion":     func(n *Base) Event { return PointerEvent{N: n, Kind: EvMotion} },
+	"Enter":      func(n *Base) Event { return PointerEvent{N: n, Kind: EvEnter} },
+	"Leave":      func(n *Base) Event { return PointerEvent{N: n, Kind: EvLeave} },
+	"KeyRelease": func(n *Base) Event { return KeyReleaseEvent{N: n} },
+}
+
+// recorder is a func of fn's type that counts its calls in *calls.
+func recorder(fn reflect.Type, calls *int) reflect.Value {
+	return reflect.MakeFunc(fn, func([]reflect.Value) []reflect.Value {
+		*calls++
+
+		return nil
+	})
+}
+
+func handlersWith(field string, calls *int) Handlers {
+	var h Handlers
+	f := reflect.ValueOf(&h).Elem().FieldByName(field)
+	f.Set(recorder(f.Type(), calls))
+
+	return h
+}
+
+func TestHandlersFieldsAreCovered(t *testing.T) {
+	ht := reflect.TypeFor[Handlers]()
+	for field := range ht.Fields() {
+		_, ok := handlerEvents[field.Name]
+		require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
+	}
+	require.Len(t, handlerEvents, ht.NumField())
+}
+
+func TestHandlersEveryFieldIsWired(t *testing.T) {
+	ht := reflect.TypeFor[Handlers]()
+	for i := range ht.NumField() {
+		field := ht.Field(i).Name
+		other := ht.Field((i + 1) % ht.NumField()).Name
+		t.Run(field, func(t *testing.T) {
+			var calls, otherCalls int
+			n := NewLabel("").BaseWidget()
+			On(n, handlersWith(field, &calls))
+			require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
+
+			n.On(handlerEvents[field](n))
+			require.Equal(t, 1, calls, "dispatch")
+
+			On(n, handlersWith(other, &otherCalls)) // merge keeps both
+			cb := reflect.ValueOf(Callbacks(n))
+			require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
+			require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
+
+			var replaced int
+			On(n, handlersWith(field, &replaced)) // same kind replaces
+			n.On(handlerEvents[field](n))
+			require.Equal(t, 1, calls)
+			require.Equal(t, 1, replaced)
+		})
+	}
+}

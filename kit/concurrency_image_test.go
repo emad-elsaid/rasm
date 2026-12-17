@@ -45,7 +45,7 @@ func TestConcurrentImageFrames(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			root := kit.NewColumn().BaseWidget()
-			img := media.NewImage().BaseWidget()
+			img := media.NewImage()
 			img.SetImageSource(path, 0)
 			img.W, img.H = 32, 32
 			root.Add(img)

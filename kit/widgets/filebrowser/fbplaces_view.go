@@ -14,6 +14,8 @@ type fbPlacesView struct {
 // Fsmenu displays one category of file browser places.
 type Fsmenu struct {
 	kit.Base
+	kit.HoverIndex
+
 	view fbPlacesView
 }
 
@@ -22,25 +24,20 @@ func (w *Fsmenu) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "fsmenu", Flags: kit.ClsInteractive}
 }
 
-func fbPlacesOf(n *kit.Node) *fbPlacesView {
-	return &n.Widget.(*Fsmenu).view
-}
-
 func fbPlacesPadPx(rd *kit.Renderer) int {
 	return int(fbPlacesPad * float32(rd.Unit()))
 }
 
 // Measure reserves six UI units of width and at least one padded row.
 func (w *Fsmenu) Measure(rd *kit.Renderer) (int, int) {
-	n := w.BaseWidget()
-	pv := fbPlacesOf(n)
+	pv := w.view
 	rows := max(1, len(pv.f.places[pv.cat]))
 
 	return 6 * rd.Unit(), rows*rd.Unit() + 2*fbPlacesPadPx(rd)
 }
 
-func fbPlacesRowAt(n *kit.Node, y int) int {
-	pv := fbPlacesOf(n)
+func fbPlacesRowAt(n *Fsmenu, y int) int {
+	pv := n.view
 	rd := kit.RendererOf(n)
 	pad := fbPlacesPadPx(rd)
 	i := (y - n.Y - pad) / rd.Unit()
@@ -52,8 +49,8 @@ func fbPlacesRowAt(n *kit.Node, y int) int {
 }
 
 // fbPlacesHot is the hovered row, -1 once the list changed under it.
-func fbPlacesHot(n *kit.Node) int {
-	pv := fbPlacesOf(n)
+func fbPlacesHot(n *Fsmenu) int {
+	pv := n.view
 	places := pv.f.places[pv.cat]
 	if n.Hot < 0 || n.Hot >= len(places) || places[n.Hot].Path != n.Desc {
 		return -1
@@ -64,27 +61,26 @@ func fbPlacesHot(n *kit.Node) int {
 
 // Draw paints the places in panel order with their icons and labels.
 func (w *Fsmenu) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	pv := fbPlacesOf(n)
+	pv := w.view
 	places := pv.f.places[pv.cat]
 	u := rd.Unit()
 	pad := fbPlacesPadPx(rd)
-	r := kit.NodeRect(n)
+	r := kit.NodeRect(w)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, kit.CnrAll, nil)
 
 	for i, pl := range places {
-		row := kit.R(n.X+pad, n.Y+pad+i*u, n.W-2*pad, u)
+		row := kit.R(w.X+pad, w.Y+pad+i*u, w.W-2*pad, u)
 		active := pl.Path == pv.f.dir // the current folder
 		st := 0
 		if active {
 			st |= kit.STSelect
 		}
-		if i == fbPlacesHot(n) && n.Hovered() {
+		if i == fbPlacesHot(w) && w.Hovered() {
 			st |= kit.STHover
 		}
-		w := kit.WidgetState(&rd.Theme.ListItem, st&kit.STSelect)
-		rd.WidgetListItemBut(&w, row, st)
+		style := kit.WidgetState(&rd.Theme.ListItem, st&kit.STSelect)
+		rd.WidgetListItemBut(&style, row, st)
 		col := rd.Theme.ListItem.Text
 		if active {
 			col = rd.Theme.ListItem.TextSel
@@ -95,16 +91,15 @@ func (w *Fsmenu) Draw(rd *kit.Renderer) {
 
 // PointerMove updates the hovered row and its path tooltip.
 func (w *Fsmenu) PointerMove(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	i := fbPlacesRowAt(n, e.Y)
-	if i != n.Hot || fbPlacesHot(n) != i {
-		n.Hot = i
+	i := fbPlacesRowAt(w, e.Y)
+	if i != w.Hot || fbPlacesHot(w) != i {
+		w.Hot = i
 		if i >= 0 {
-			n.Desc = fbPlacesOf(n).f.places[fbPlacesOf(n).cat][i].Path // tooltip
+			w.Desc = w.view.f.places[w.view.cat][i].Path // tooltip
 		} else {
-			n.Desc = ""
+			w.Desc = ""
 		}
-		kit.Invalidate(n)
+		kit.Invalidate(w)
 	}
 
 	return 0
@@ -112,18 +107,16 @@ func (w *Fsmenu) PointerMove(e *kit.InputEvent) int {
 
 // Leave clears the row highlight.
 func (w *Fsmenu) Leave() int {
-	n := w.BaseWidget()
-	n.Hot = -1
-	kit.Invalidate(n)
+	w.Hot = -1
+	kit.Invalidate(w)
 
 	return 0
 }
 
 // Press navigates to the place under the pointer.
 func (w *Fsmenu) Press(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	pv := fbPlacesOf(n)
-	i := fbPlacesRowAt(n, e.Y)
+	pv := w.view
+	i := fbPlacesRowAt(w, e.Y)
 	if i < 0 {
 		return 0
 	}
@@ -135,29 +128,26 @@ func (w *Fsmenu) Press(e *kit.InputEvent) int {
 // Key is file.bookmark_delete / file.reset_recent on the hovered
 // row: Delete or X.
 func (w *Fsmenu) Key(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	pv := fbPlacesOf(n)
+	pv := w.view
 	removable := pv.cat == FBCatBookmarks || pv.cat == FBCatRecent
-	hot := fbPlacesHot(n)
+	hot := fbPlacesHot(w)
 	if !removable || hot < 0 ||
 		!kit.KeysymIs(e.Keysym, "Delete") && !kit.KeysymIs(e.Keysym, "x") {
 		return 0 // bubbles up to the browser's keymap
 	}
 	fbPlaceRemove(pv.f, pv.cat, hot)
-	n.Hot = -1
+	w.Hot = -1
 	fbSaveBookmarks(pv.f)
-	kit.Relayout(n)
-	kit.Invalidate(n)
+	kit.Relayout(w)
+	kit.Invalidate(w)
 
 	return 1
 }
 
 // fbPlacesViewNew creates one list per category, in the panels' bodies.
-func fbPlacesViewNew(f *fileBrowser, cat FBCategory, parent *kit.Node) *kit.Node {
+func fbPlacesViewNew(f *fileBrowser, cat FBCategory) *Fsmenu {
 	w := &Fsmenu{view: fbPlacesView{f: f, cat: cat}}
-	n := kit.InitBase(w)
-	n.Hot = -1
-	parent.Add(n)
+	kit.InitBase(w, &w.HoverIndex)
 
-	return n
+	return w
 }

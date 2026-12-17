@@ -21,34 +21,34 @@ type customLog struct {
 type customTestClass struct {
 	w, h int
 	customLog
-	freed any
+	freed *Custom
 }
 
 func (c *customTestClass) NaturalSize() (int, int) {
 	return c.w, c.h
 }
 
-func (c *customTestClass) Event(_ any, _ *Node, e *CustomEvent) int {
+func (c *customTestClass) Event(_ *Custom, e *CustomEvent) int {
 	c.events = append(c.events, *e)
 
 	return 1
 }
 
-func (c *customTestClass) Frame(any, *Node) {
+func (c *customTestClass) Frame(*Custom) {
 	c.frames++
 }
 
-func (c *customTestClass) Draw(_ any, _ *Node, _ *gpu.Raster, rect [4]int) {
+func (c *customTestClass) Draw(_ *Custom, _ *gpu.Raster, rect [4]int) {
 	c.draws++
 	c.drawN = rect
 }
 
-func (c *customTestClass) Free(data any, _ *Node) {
+func (c *customTestClass) Free(n *Custom) {
 	c.frees++
-	c.freed = data
+	c.freed = n
 }
 
-func newCustomRig(t *testing.T, cls customTestClass, data any) (*Context, *Node, *customLog, *gpu.Raster) {
+func newCustomRig(t *testing.T, cls customTestClass) (*Context, *Custom, *customLog, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
@@ -56,9 +56,9 @@ func newCustomRig(t *testing.T, cls customTestClass, data any) (*Context, *Node,
 	root := InitBase(&Base{Meta: Metadata{Name: "roottest"}})
 	ctx := NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := NewCustom().BaseWidget()
+	n := NewCustom()
 	root.Add(n)
-	require.True(t, CustomSet(n, &cls, data))
+	require.True(t, n.SetContent(&cls))
 	w, h := Natural(n, testRD)
 	n.X, n.Y, n.W, n.H = 0, 0, w, h
 	ctx.Configure(300, 200)
@@ -81,11 +81,11 @@ func customEvents(log *customLog, typ int) []CustomEvent {
 
 func TestCustomLifecycle(t *testing.T) {
 	cls := customTestClass{w: 40, h: 24}
-	ctx, n, log, r := newCustomRig(t, cls, "payload")
+	ctx, n, log, r := newCustomRig(t, cls)
 	require.Equal(t, 40, n.W)
 	require.Equal(t, 24, n.H)
-	require.Equal(t, "payload", CustomData(n))
-	require.Equal(t, ctx, NodeContext(n))
+	require.Equal(t, log, &n.Content().(*customTestClass).customLog)
+	require.Equal(t, ctx, n.Ctx())
 
 	ctx.Render(r, 300, 200, true)
 	require.Equal(t, 1, log.frames, "the first render frames")
@@ -96,7 +96,7 @@ func TestCustomLifecycle(t *testing.T) {
 	ctx.Render(r, 300, 200, false)
 	require.Equal(t, 1, log.frames)
 
-	CustomRequestFrame(n, 0)
+	n.RequestFrame(0)
 	require.True(t, ctx.Animating())
 	ctx.Render(r, 300, 200, false)
 	require.Equal(t, 2, log.frames)
@@ -104,18 +104,18 @@ func TestCustomLifecycle(t *testing.T) {
 
 	n.Free()
 	require.Equal(t, 1, log.frees)
-	require.Nil(t, customOf(n))
+	require.Nil(t, customOf(&n.Base))
 }
 
 func TestCustomDefaultSize(t *testing.T) {
-	ctx, n, _, _ := newCustomRig(t, customTestClass{}, nil)
+	ctx, n, _, _ := newCustomRig(t, customTestClass{})
 	require.Equal(t, 8*Unit(), n.W)
 	require.Equal(t, 8*Unit(), n.H)
 	_ = ctx
 }
 
 func TestCustomMultiButtonAndFocus(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50}, nil)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+10, n.Y+10
 
 	require.Equal(t, 1, ctx.Press(x, y, 0))
@@ -125,8 +125,8 @@ func TestCustomMultiButtonAndFocus(t *testing.T) {
 	require.Equal(t, 1, press[0].Clicks)
 	require.Equal(t, float32(10), press[0].X)
 	require.Equal(t, float32(10), press[0].Y)
-	require.Equal(t, n, ctx.Focus)
-	require.True(t, CustomHasFocus(n))
+	require.Same(t, &n.Base, ctx.Focus)
+	require.True(t, n.HasFocus())
 	require.Len(t, customEvents(log, CustomFocus), 1)
 
 	// every motion, no drag threshold
@@ -139,7 +139,7 @@ func TestCustomMultiButtonAndFocus(t *testing.T) {
 	// a host's pointer-left sentinel keeps the last position, no event
 	require.Equal(t, 0, ctx.Motion(-100000, -100000, 0))
 	require.Len(t, customEvents(log, CustomMotion), 1)
-	require.Equal(t, n, ctx.Hover)
+	require.Same(t, &n.Base, ctx.Hover)
 
 	// other buttons arrive as their own press/release
 	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
@@ -166,7 +166,7 @@ func TestCustomMultiButtonAndFocus(t *testing.T) {
 }
 
 func TestCustomDoubleClickAndBlur(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50}, nil)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+10, n.Y+10
 	ctx.Press(x, y, 0)
 	ctx.Release(x, y, 0)
@@ -182,7 +182,7 @@ func TestCustomDoubleClickAndBlur(t *testing.T) {
 }
 
 func TestCustomKeyAndWheel(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50}, nil)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 80, h: 50})
 	x, y := n.X+5, n.Y+5
 	ctx.Press(x, y, 0)
 
@@ -217,7 +217,7 @@ func TestCustomKeyAndWheel(t *testing.T) {
 }
 
 func TestCustomWheelFromDelta(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 60, h: 40}, nil)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 60, h: 40})
 	x, y := n.X+5, n.Y+5
 	require.Equal(t, 1, ctx.Wheel(x, y, -1, 0))
 	wh := customEvents(log, CustomWheel)
@@ -226,29 +226,29 @@ func TestCustomWheelFromDelta(t *testing.T) {
 }
 
 func TestCustomCursor(t *testing.T) {
-	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 60, h: 40}, nil)
+	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 60, h: 40})
 	ctx.Motion(n.X+5, n.Y+5, 0)
-	require.Equal(t, n, ctx.Hover)
-	CustomSetCursor(n, CursorHand)
+	require.Same(t, &n.Base, ctx.Hover)
+	n.SetCursor(CursorHand)
 	require.Equal(t, CursorHand, ctx.Cursor)
-	CustomSetCursor(n, CursorDefault)
+	n.SetCursor(CursorDefault)
 	require.Equal(t, CursorDefault, ctx.Cursor)
 }
 
 func TestCustomTouchModes(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100}, nil)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
 	x, y := float32(n.X+20), float32(n.Y+20)
 
-	require.Equal(t, TouchModeScroll, customTouchMode(n))
-	CustomSetTouch(n, TouchModeRaw)
-	require.Equal(t, TouchModeRaw, customTouchMode(n))
+	require.Equal(t, TouchModeScroll, customTouchMode(&n.Base))
+	n.SetTouch(TouchModeRaw)
+	require.Equal(t, TouchModeRaw, customTouchMode(&n.Base))
 
 	require.Equal(t, 1, ctx.Touch(7, TouchDown, x, y, 1000, 0))
 	touch := customEvents(log, CustomTouch)
 	require.Len(t, touch, 1)
 	require.Equal(t, 7, touch[0].TouchID)
 	require.Equal(t, TouchDown, touch[0].TouchPhase)
-	require.Equal(t, n, ctx.Focus, "the first raw contact takes the focus")
+	require.Same(t, &n.Base, ctx.Focus, "the first raw contact takes the focus")
 
 	ctx.Touch(7, TouchMove, x+4, y, 1010, 0)
 	ctx.Touch(7, TouchUp, x+4, y, 1020, 0)
@@ -259,8 +259,8 @@ func TestCustomTouchModes(t *testing.T) {
 }
 
 func TestCustomPointerTouchMode(t *testing.T) {
-	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100}, nil)
-	CustomSetTouch(n, TouchModePointer)
+	ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
+	n.SetTouch(TouchModePointer)
 	x, y := float32(n.X+20), float32(n.Y+20)
 	require.Equal(t, 1, ctx.Touch(1, TouchDown, x, y, 1000, 0))
 	require.Len(t, customEvents(log, CustomPress), 1)
@@ -274,7 +274,7 @@ func TestCustomFrameTimer(t *testing.T) {
 	var fire []func()
 	var requested int
 	cls := customTestClass{w: 20, h: 20}
-	ctx, n, log, r := newCustomRig(t, cls, nil)
+	ctx, n, log, r := newCustomRig(t, cls)
 	ctx.SetHost(HostFuncs{
 		RequestFunc:  func() { requested++ },
 		CanSchedule_: true,
@@ -285,14 +285,14 @@ func TestCustomFrameTimer(t *testing.T) {
 		},
 	})
 
-	CustomRequestFrame(n, 50)
+	n.RequestFrame(50)
 	require.NotEmpty(t, fire)
 
 	ctx.Render(r, 300, 200, true) // the first render ran its frame
 	before := log.frames
 
 	// the wake is due: BK_timer fires it, then frames and renders
-	c := customOf(n)
+	c := customOf(&n.Base)
 	c.wakeAt = NowSeconds() - 0.001
 	fire[len(fire)-1]()
 	require.True(t, c.wantFrame)
@@ -303,25 +303,25 @@ func TestCustomFrameTimer(t *testing.T) {
 
 	// a demand frame requests the host right away
 	requested = 0
-	CustomRequestFrame(n, 0)
+	n.RequestFrame(0)
 	require.Equal(t, 1, requested)
 }
 
 func TestCustomFreeFromNodeFree(t *testing.T) {
 	cls := customTestClass{w: 20, h: 20}
-	n := NewCustom().BaseWidget()
-	require.True(t, CustomSet(n, &cls, "owned"))
+	n := NewCustom()
+	require.True(t, n.SetContent(&cls))
 	n.Free()
-	require.Equal(t, "owned", cls.freed)
+	require.Equal(t, n, cls.freed)
 }
 
 func TestCustomTouchFallback(t *testing.T) {
-	require.Equal(t, TouchModeScroll, customTouchMode(NewLabel().BaseWidget()))
-	n := NewCustom().BaseWidget()
+	require.Equal(t, TouchModeScroll, customTouchMode(NewLabel("").BaseWidget()))
+	n := NewCustom()
 	defer n.Free()
-	require.True(t, CustomSet(n, new(frameCounter), nil))
-	CustomSetTouch(n, TouchModeRaw)
-	require.Equal(t, TouchModeScroll, customTouchMode(n))
+	require.True(t, n.SetContent(new(frameCounter)))
+	n.SetTouch(TouchModeRaw)
+	require.Equal(t, TouchModeScroll, customTouchMode(&n.Base))
 }
 
 func TestEvalNumberWrapper(t *testing.T) {

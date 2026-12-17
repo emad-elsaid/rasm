@@ -431,8 +431,7 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
 	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton().BaseWidget()
-	child.Text = "A"
+	child := controls.NewButton("A")
 	root.Add(child)
 	ctx := kit.NewContext(root)
 
@@ -499,8 +498,7 @@ func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
 	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton().BaseWidget()
-	child.Text = "A"
+	child := controls.NewButton("A")
 	root.Add(child)
 
 	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)

@@ -1,6 +1,6 @@
 # FileBrowser
 
-`github.com/emad-elsaid/bui-go/ui/views` provides an in-place browser.
+`github.com/emad-elsaid/bui-go/kit/widgets/lists` provides an in-place browser.
 
 ## Attributes
 
@@ -18,17 +18,17 @@
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| Motion props | `map[string]any` | Initial, animate, transition. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
-Construct with `views.FileBrowser(dir, views.FileBrowserOpts{...})`.
+Construct with `filebrowser.NewFileBrowser(dir, filebrowser.FileBrowserOpts{...})`.
 For a modal dialog that opens its own window and pumps it, use
 `filebrowser.FileDialog` from `kit/widgets/filebrowser`.
 
-Programmatic helpers include `FileBrowserDirectory`,
-`SetFileBrowserDirectory`, `SetFileBrowserFile`, `FileBrowserFile`,
-`SetFileBrowserHidden`, `FileBrowserHidden`, `FileBrowserExecute`,
-`FileBrowserCancel`, `FileBrowserRefresh`, `FileBrowserResult`, and
-`FileBrowserState`. State is `FBStateBrowsing`, `FBStateChosen`, or
+Use `browser.Dir()`, `browser.SetDir(path)`, `browser.File()`, `browser.SetFile(name)`,
+`browser.SetShowHidden(show)` and `browser.Refresh()` to control the listing.
+`browser.Execute()` and `browser.CancelDialog()` finish the dialog. Read the result
+with `browser.Result()` and `browser.State()`. State is `FBStateBrowsing`, `FBStateChosen`, or
 `FBStateCancelled`.
 
 ## Examples

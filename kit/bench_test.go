@@ -13,16 +13,17 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 )
 
-func benchTree() *kit.Node {
+func benchTree() *kit.Base {
 	root := kit.NewColumn().BaseWidget()
 	for range 8 {
 		row := kit.NewRow().BaseWidget()
+
 		for range 4 {
-			l := kit.NewLabel().BaseWidget()
-			kit.SetPropStr(l, "text", "Label text")
+			l := kit.NewLabel("")
+			l.SetText("Label text")
 			row.Add(l)
-			btn := controls.NewButton().BaseWidget()
-			kit.SetPropStr(btn, "text", "Button")
+			btn := controls.NewButton("")
+			btn.SetText("Button")
 			row.Add(btn)
 		}
 		root.Add(row)

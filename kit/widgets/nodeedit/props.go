@@ -1,91 +1,138 @@
-// Typed setters for the graph node and node editor class properties.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package nodeedit
 
 import "github.com/emad-elsaid/bui-go/kit"
 
-// -- graph nodes and the node editor -----------------------------------
-
-// GraphNodeSetPos moves a node in graph space.
-func GraphNodeSetPos(n *kit.Node, x, y float64) {
-	kit.SetPropNum(n, "nx", x)
-	kit.SetPropNum(n, "ny", y)
+// SetItems replaces the encoded sockets in display order.
+func (n *GraphNode) SetItems(items []string) {
+	kit.Stale(n)
+	n.Items = append([]string(nil), items...)
+	kit.Relayout(n)
+	kit.Invalidate(n)
 }
 
-// GraphNodeSetWidth sets a node's width.
-func GraphNodeSetWidth(n *kit.Node, w float64) {
-	kit.SetPropNum(n, "nwidth", w)
-}
-
-// GraphNodeSetSelected marks a node selected.
-func GraphNodeSetSelected(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "selected", kit.Btof(on))
-}
-
-// NodeEditorSetZoom sets the editor's zoom.
-func NodeEditorSetZoom(n *kit.Node, z float64) {
-	kit.SetPropNum(n, "zoom", z)
-}
-
-// NodeEditorSetActive marks a graph node active.
-func NodeEditorSetActive(n *kit.Node, on bool) {
-	kit.SetPropNum(n, "active", kit.Btof(on))
-}
-
-// NodeEditorSetPan moves the editor's view.
-func NodeEditorSetPan(n *kit.Node, x, y float64) {
-	kit.SetPropNum(n, "panx", x)
-	kit.SetPropNum(n, "pany", y)
-}
-
-// GraphNodePos is a graph node's position.
-func GraphNodePos(n *kit.Node) (x, y float64) {
+// Pos returns the node's graph coordinates.
+func (n *GraphNode) Pos() (x, y float64) {
 	if n == nil {
 		return 0, 0
 	}
 
-	return kit.GetPropNum(n, "nx"), kit.GetPropNum(n, "ny")
+	return float64(n.data.x), float64(n.data.y)
 }
 
-// GraphNodeSelected reports the node's selection.
-func GraphNodeSelected(n *kit.Node) bool {
+// SetPos moves the node in graph space.
+func (n *GraphNode) SetPos(x, y float64) {
 	if n == nil {
-		return false
+		return
 	}
-
-	return kit.GetPropNum(n, "selected") != 0
+	n.data.x, n.data.y = float32(x), float32(y)
+	n.geometryChanged()
 }
 
-// GraphNodeActive reports the node's active state.
-func GraphNodeActive(n *kit.Node) bool {
+// Width returns the node's width in graph units.
+func (n *GraphNode) Width() float64 {
+	return float64(n.data.width)
+}
+
+// SetWidth clamps the width to at least 40 graph units.
+func (n *GraphNode) SetWidth(width float64) {
 	if n == nil {
-		return false
+		return
 	}
-
-	return kit.GetPropNum(n, "active") != 0
+	n.data.width = max(40, float32(width))
+	n.geometryChanged()
 }
 
-// GraphNodeCollapsed reports the node's collapsed state.
-func GraphNodeCollapsed(n *kit.Node) bool {
-	if n == nil {
-		return false
+// SetCollapsed folds or opens the node, ignoring a nil receiver.
+func (n *GraphNode) SetCollapsed(on bool) {
+	if n != nil {
+		n.Disclosure.SetCollapsed(on)
 	}
-
-	return n.Flags&kit.NFCollapsed != 0
 }
 
-// NodeEditorZoom is the editor's zoom factor.
-func NodeEditorZoom(n *kit.Node) float64 {
+// IsSelected reports graph selection to the widget renderer.
+func (n *GraphNode) IsSelected() bool {
+	return n != nil && n.data.selected
+}
+
+// SetSelected changes selection without changing the active node.
+func (n *GraphNode) SetSelected(on bool) {
 	if n == nil {
+		return
+	}
+	kit.Stale(n)
+	n.data.selected = on
+	kit.Invalidate(n.Parent)
+}
+
+// Active reports whether the node is active.
+func (n *GraphNode) Active() bool {
+	return n != nil && n.data.active
+}
+
+// SetActive changes the active highlight independently of selection.
+func (n *GraphNode) SetActive(on bool) {
+	if n == nil {
+		return
+	}
+	kit.Stale(n)
+	n.data.active = on
+	kit.Invalidate(n.Parent)
+}
+
+func (n *GraphNode) geometryChanged() {
+	kit.Stale(n)
+	if n.Parent != nil {
+		kit.Invalidate(n.Parent)
+		kit.Relayout(n.Parent)
+	}
+}
+
+// Zoom returns the editor's zoom factor.
+func (e *NodeEditor) Zoom() float64 {
+	if e == nil {
 		return 0
 	}
 
-	return kit.GetPropNum(n, "zoom")
+	return float64(e.data.zoom)
 }
 
-// NodeEditorPan is the editor's pan offset.
-func NodeEditorPan(n *kit.Node) (x, y float64) {
-	return kit.GetPropNum(n, "panx"), kit.GetPropNum(n, "pany")
+// SetZoom clamps the zoom factor to [0.09, 2.31].
+func (e *NodeEditor) SetZoom(z float64) {
+	if e == nil {
+		return
+	}
+	e.data.zoom = kit.ClampF(float32(z), 0.09, 2.31)
+	kit.Relayout(e)
+	kit.Invalidate(e)
+}
+
+// Pan returns the editor's pan offsets in pixels.
+func (e *NodeEditor) Pan() (x, y float64) {
+	if e == nil {
+		return 0, 0
+	}
+
+	return float64(e.data.panx), float64(e.data.pany)
+}
+
+// SetPan sets the editor's pan offsets in pixels.
+func (e *NodeEditor) SetPan(x, y float64) {
+	if e == nil {
+		return
+	}
+	e.data.panx, e.data.pany = float32(x), float32(y)
+	kit.Relayout(e)
+	kit.Invalidate(e)
+}
+
+// ViewAll frames every node in the viewport.
+func (e *NodeEditor) ViewAll() {
+	if e == nil {
+		return
+	}
+	viewAll(e)
+	kit.Relayout(e)
+	kit.Invalidate(e)
 }

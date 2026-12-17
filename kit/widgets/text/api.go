@@ -7,7 +7,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 // NewText creates a Text node.
 func NewText() *Text {
 	w := &Text{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
 
 	return w
 }
@@ -15,9 +15,9 @@ func NewText() *Text {
 // NewSearch creates a Search node.
 func NewSearch() *Search {
 	w := &Search{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
 	w.Icon = kit.IconsLookup("SEARCH")
-	w.Flags |= kit.NFLive
+	w.Live = true
 	w.Placeholder = "Search"
 
 	return w
@@ -26,18 +26,17 @@ func NewSearch() *Search {
 // NewHotkey creates a Hotkey node.
 func NewHotkey() *Hotkey {
 	w := &Hotkey{}
-	kit.InitBase(w)
+	kit.InitBase(w, &w.LabelText, &w.TextInput)
 
 	return w
 }
 
-// NewTextarea creates a Textarea node.
-func NewTextarea() *Textarea {
+// NewEmptyTextArea creates a Textarea node.
+func NewEmptyTextArea() *Textarea {
 	w := &Textarea{}
-	n := kit.InitBase(w)
-	t := &w.textareaData
-	t.anchor = -1
-	taReindex(kit.RendererOf(n), n)
+	kit.InitBase(w)
+	w.anchor = -1
+	taReindex(kit.RendererOf(w), w)
 	w.Rows = 8
 
 	return w

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
+func imeRig(t *testing.T, text string) (*kit.Context, *Textarea, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testRD.BeginFrame(r, 300, 200)
@@ -19,7 +19,7 @@ func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := NewTextarea().BaseWidget()
+	n := NewEmptyTextArea()
 	TextareaSetText(n, text)
 	root.Add(n)
 	ctx.Configure(300, 200)
@@ -31,23 +31,21 @@ func imeRig(t *testing.T, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
 func TestImeTextareaComposition(t *testing.T) {
 	ctx, n, r := imeRig(t, "hello")
 	ctx.FocusNode(n)
-	require.Equal(t, n, ctx.Focus)
+	require.Same(t, &n.Base, ctx.Focus)
 	TextareaSetCaret(n, 5)
-	tData := taData(n)
-	require.NotNil(t, tData)
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	require.True(t, ctx.ImeComposing())
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
 		Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6,
 	}))
-	require.Equal(t, "かな", tData.ime.Text)
+	require.Equal(t, "かな", n.ime.Text)
 
 	ctx.Render(r, 300, 200, true)
-	require.True(t, tData.ime.CandValid)
-	require.True(t, tData.ime.CaretValid)
-	require.GreaterOrEqual(t, tData.ime.CaretX, n.X)
-	require.Equal(t, taLineH(n), tData.ime.CaretH)
+	require.True(t, n.ime.CandValid)
+	require.True(t, n.ime.CaretValid)
+	require.GreaterOrEqual(t, n.ime.CaretX, n.X)
+	require.Equal(t, taLineH(n), n.ime.CaretH)
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{
 		Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
@@ -56,7 +54,7 @@ func TestImeTextareaComposition(t *testing.T) {
 
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionEnd, nil))
 	require.False(t, ctx.ImeComposing())
-	require.Empty(t, tData.ime.Text)
+	require.Empty(t, n.ime.Text)
 }
 
 func TestImeTextareaDeleteSurrounding(t *testing.T) {
@@ -72,12 +70,11 @@ func TestImeTextareaDeleteSurroundingIgnoresSelection(t *testing.T) {
 	ctx, n, _ := imeRig(t, "abcdef")
 	ctx.FocusNode(n)
 	TextareaSetCaret(n, 3)
-	tData := taData(n)
-	tData.anchor = 1 // selects "bc"
+	n.anchor = 1 // selects "bc"
 	require.True(t, ctx.ImeDeleteSurrounding(2, 1))
 	require.Equal(t, "aef", TextareaText(n))
 	require.Equal(t, 1, TextareaCaret(n))
-	require.Equal(t, -1, tData.anchor)
+	require.Equal(t, -1, n.anchor)
 }
 
 func TestImeTextareaCommitOnEndEdit(t *testing.T) {

@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,7 +16,7 @@ func main() {
 		return
 	}
 	// #region icon-button
-	node := uiwidgets.IconButton("TRASH", uiwidgets.IconButtonOpts{
+	node := controls.NewIconButton("TRASH", controls.IconButtonOpts{
 		Emboss: true,
 	})
 	// #endregion icon-button
@@ -24,7 +25,7 @@ func main() {
 
 func alternate() {
 	// #region icon-button-alternate
-	node := uiwidgets.IconButton("PREFERENCES", uiwidgets.IconButtonOpts{})
+	node := controls.NewIconButton("PREFERENCES", controls.IconButtonOpts{})
 	// #endregion icon-button-alternate
 	example.Show("icon-button", 440, 100, node)
 }

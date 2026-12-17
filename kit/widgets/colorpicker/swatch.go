@@ -14,7 +14,11 @@ import (
 // Swatch previews an RGBA color and opens a picker on activation.
 type Swatch struct {
 	kit.Base
-	ColorPickerOpener func(*kit.Node) *kit.Node
+	kit.LabelText
+	kit.ColorField
+
+	Alpha, Square     bool
+	ColorPickerOpener func(*kit.Base) *kit.Base
 }
 
 // WidgetInfo exposes the well as a draggable color value.
@@ -28,28 +32,29 @@ func (*Swatch) WidgetInfo() kit.Metadata {
 
 // ToText formats the four channels as lowercase #rrggbbaa.
 func (w *Swatch) ToText() (string, bool) {
-	n := w.BaseWidget()
-
-	return fmt.Sprintf("#%02x%02x%02x%02x", kit.IRound(n.Color[0]*255), kit.IRound(n.Color[1]*255),
-		kit.IRound(n.Color[2]*255), kit.IRound(n.Color[3]*255)), true
+	return fmt.Sprintf(
+		"#%02x%02x%02x%02x",
+		kit.IRound(w.Color[0]*255),
+		kit.IRound(w.Color[1]*255),
+		kit.IRound(w.Color[2]*255),
+		kit.IRound(w.Color[3]*255),
+	), true
 }
 
 // FromText accepts hex colors and uses the current alpha when omitted.
 func (w *Swatch) FromText(s string) bool {
-	n := w.BaseWidget()
-	c, ok := kit.ParseHex(s, n.Color[3])
+	c, ok := kit.ParseHex(s, w.Color[3])
 	if !ok {
 		return false
 	}
-	n.SetValueColor(c)
+	w.SetValueColor(c)
 
 	return true
 }
 
 // Reset sets the color to opaque black.
 func (w *Swatch) Reset() {
-	n := w.BaseWidget()
-	n.SetValueColor([4]float32{0, 0, 0, 1})
+	w.SetValueColor([4]float32{0, 0, 0, 1})
 }
 
 // Activate opens the custom or default picker when attached to a context.
@@ -59,9 +64,9 @@ func (w *Swatch) Activate() {
 		return
 	}
 	owner := w.BaseWidget()
-	var picker *kit.Node
+	var picker *kit.Base
 	if w.ColorPickerOpener == nil {
-		picker = NewColorPicker(owner).BaseWidget()
+		picker = NewColorPicker(w).BaseWidget()
 	} else {
 		picker = w.ColorPickerOpener(owner)
 	}
@@ -72,9 +77,8 @@ func (w *Swatch) Activate() {
 
 // Press toggles the popup owned by this swatch.
 func (w *Swatch) Press(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-	if pickerOwnsPopup(n) {
-		n.Ctx().ClosePopups()
+	if w.ownsPopup() {
+		w.Ctx().ClosePopups()
 	} else {
 		w.Activate()
 	}
@@ -84,10 +88,9 @@ func (w *Swatch) Press(e *kit.InputEvent) int {
 
 // Measure reserves three units for the well plus any padded label.
 func (w *Swatch) Measure(rd *kit.Renderer) (int, int) {
-	n := w.BaseWidget()
 	lw := 0
-	if n.Label != "" {
-		lw = int(rd.TextWidth(n.Label, false)) + 2*rd.Pad()
+	if w.Label != "" {
+		lw = int(rd.TextWidth(w.Label, false)) + 2*rd.Pad()
 	}
 
 	return lw + 3*rd.Unit(), rd.Unit()
@@ -95,33 +98,50 @@ func (w *Swatch) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw shows opaque color on the left and transparency on the right.
 func (w *Swatch) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
 	lw := 0
-	if n.Label != "" {
-		lw = int(rd.TextWidth(n.Label, false)) + 2*rd.Pad()
-		rd.TextIn(kit.R(n.X, n.Y, lw, n.H), n.Label, rd.Theme.Text, kit.AlignLeft, false)
+	if w.Label != "" {
+		lw = int(rd.TextWidth(w.Label, false)) + 2*rd.Pad()
+		rd.TextIn(kit.R(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, kit.AlignLeft, false)
 	}
-	r := kit.R(n.X+lw, n.Y, n.W-lw, n.H)
-	st := kit.StateOf(n)
+	r := kit.R(w.X+lw, w.Y, w.W-lw, w.H)
+	st := kit.StateOf(w)
 	col := kit.WidgetState(&rd.Theme.Regular, st)
 	// Blender: opaque color on the left half, color with alpha on the right
-	opaque := [4]float32{n.Color[0], n.Color[1], n.Color[2], 1}
-	rd.WidgetSwatch(&col, r, st, n.Corners, opaque)
-	if n.Color[3] < 1 {
+	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
+	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)
+	if w.Color[3] < 1 {
 		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
-		rd.WidgetSwatch(&col, r, st, n.Corners, n.Color)
+		rd.WidgetSwatch(&col, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }
 
-func pickerOwnsPopup(n *kit.Node) bool {
-	ctx := n.Ctx()
+// SetSquare selects a square picker instead of the color wheel.
+func (w *Swatch) SetSquare(on bool) {
+	w.Stale()
+	if w.Square != on {
+		w.Square = on
+		w.Invalidate()
+	}
+}
+
+// SetAlpha enables the alpha channel in the picker.
+func (w *Swatch) SetAlpha(on bool) {
+	w.Stale()
+	if w.Alpha != on {
+		w.Alpha = on
+		w.Invalidate()
+	}
+}
+
+func (w *Swatch) ownsPopup() bool {
+	ctx := w.Ctx()
 	if ctx == nil {
 		return false
 	}
 
 	for _, p := range ctx.Popups {
-		if p.Parent == n {
+		if p.Parent == &w.Base {
 			return true
 		}
 	}

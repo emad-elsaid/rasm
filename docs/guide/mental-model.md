@@ -1,32 +1,26 @@
 # Mental Model
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 Four objects explain almost everything:
 
 ```
-ui constructors          kit.Context              kit.HostWindow
+widget constructors          kit.Context              kit.HostWindow
       |                       |                       |
       v                       v                       v
- *kit.Node tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  host
+ kit.Widget tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  host
 ```
 
-## The node tree
+## The widget tree
 
-A UI is a tree of `*kit.Node`. Each node has a class and properties:
+Every concrete widget embeds `kit.Base` and implements `kit.Widget`.
+The constructor returns the concrete type, so you can use its methods directly:
 
 ```go
-button := controls.NewButton()
-button.SetText("Save")
+button := controls.NewButton("Save", controls.ButtonOpts{OnClick: save})
+row := kit.NewRow(kit.NewLabel("Document"), button)
 ```
 
-The `ui/widgets` package provides declarative constructors with option structs:
-
-```go
-button := widgets.Button("Save", widgets.ButtonOpts{OnClick: save})
-```
-
-Containers are nodes too. `ui.Column`, `ui.Row`, `ui.Panel` and `ui.Split`
+`row.Child(1)` returns the same button through the `kit.Widget` interface.
+Containers are nodes too. `kit.NewColumn`, `kit.NewRow`, `panel.NewPanel` and `kit.NewSplitWith`
 arrange their children. Leaf widgets draw themselves and handle input.
 
 Properties are set through typed methods when they must participate in
@@ -37,7 +31,7 @@ button.SetText("Saved")
 button.SetEnabled(false)
 ```
 
-Use `BaseWidget()` to get the `*kit.Node` from a concrete widget.
+Use `BaseWidget()` to get the `*kit.Base` from a concrete widget.
 `Lineage` walks from that node to the root, in the same order used for
 keyboard and wheel event propagation:
 
@@ -96,20 +90,19 @@ A frame is roughly:
 Damage tracking is why the kit does not redraw the whole window on every
 keystroke.
 
-## The facade
+## Context callbacks
 
-`ui` is not a second renderer. It builds the same `*kit.Node` tree and sets
-each node's typed `On` handler. `ui.Bind(ctx)` adds the context-level
+`kit.On` attaches callbacks to the concrete widget. `menus.Bind(ctx)` adds the context-level
 dispatcher for menu items and hotkeys; component callbacks need no binding.
 
 ```go
 ctx := kit.NewContext(root)
 defer ctx.Free()
-ui.Bind(ctx)
-defer ui.Unbind(ctx)
+menus.Bind(ctx)
+defer kit.Unbind(ctx)
 ```
 
-Call it once, after `NewContext` and before `NewWindow`. `ui.NewApp` does this
+Call it once, after `NewContext` and before `NewWindow`. `app.NewApp` does this
 for you.
 
 ## Threading

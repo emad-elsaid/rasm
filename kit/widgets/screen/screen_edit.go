@@ -21,12 +21,12 @@ func screenHeadersize(rd *kit.Renderer) int {
 	return rd.Unit() + int(rd.Scale()*headerPaddingY)
 }
 
-// screenWindowRect is screen_window_rect.
-func screenWindowRect(screenNode *kit.Node) kit.Rect {
-	w, h := screenNode.W, screenNode.H
+// windowRect is screen_window_rect.
+func (screen *Screen) windowRect() kit.Rect {
+	w, h := screen.W, screen.H
 	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
 		w, h = 0, 0
-		for _, v := range screenDataOf(screenNode).verts {
+		for _, v := range screen.verts {
 			w = max(w, v.x+1)
 			h = max(h, v.y+1)
 		}
@@ -35,27 +35,27 @@ func screenWindowRect(screenNode *kit.Node) kit.Rect {
 	return kit.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 }
 
-// screenChanged is screen_changed: relayout, then BK_EV_AREA for the areas
+// changed is screen_changed: relayout, then BK_EV_AREA for the areas
 // the edit made, then BK_EV_CHANGE.
-func screenChanged(screenNode *kit.Node) {
-	kit.Relayout(screenNode)
-	kit.Invalidate(screenNode)
+func (screen *Screen) changed() {
+	kit.Relayout(screen)
+	kit.Invalidate(screen)
 	// Each notice is taken before it is sent; the areas are looked at again
 	// after each one (a handler may edit the screen again).
-	for i := 0; i < len(screenNode.Kids); i++ {
-		area := areaOf(screenNode.Kids[i])
+	for i := 0; i < len(screen.Kids); i++ {
+		area := screen.area(i)
 		if area.newPending {
 			area.newPending = false
-			kit.Emit(screenNode, kit.EvArea, nil, float64(i), AreaNew)
+			kit.Emit(screen, kit.EvArea, nil, float64(i), AreaNew)
 			i = -1
 		}
 	}
-	kit.Emit(screenNode, kit.EvChange, nil, 0, 0)
+	kit.Emit(screen, kit.EvChange, nil, 0, 0)
 }
 
-func areaIndex(screenNode *kit.Node, areaNode *kit.Node) int {
-	for i, c := range screenNode.Kids {
-		if c == areaNode {
+func (screen *Screen) areaIndex(area *Area) int {
+	for i, c := range screen.areas {
+		if c == area {
 			return i
 		}
 	}
@@ -63,110 +63,109 @@ func areaIndex(screenNode *kit.Node, areaNode *kit.Node) int {
 	return -1
 }
 
-func screenAreaAttach(screenNode *kit.Node, areaNode *kit.Node, v1, v2, v3, v4 *scrVert) {
-	area := areaOf(areaNode)
+func (screen *Screen) attachArea(area *Area, v1, v2, v3, v4 *scrVert) {
 	area.v1, area.v2, area.v3, area.v4 = v1, v2, v3, v4
-	if areaNode.Parent != screenNode {
-		screenNode.Add(areaNode)
+	if area.Parent != &screen.Base {
+		screen.Add(area)
 	}
 }
 
-// screenAddarea is screen_addarea + ED_area_data_copy: a new area showing
+// addArea is screen_addarea + ED_area_data_copy: a new area showing
 // the same editor, which the host fills.
-func screenAddarea(screenNode *kit.Node, src *kit.Node, v1, v2, v3, v4 *scrVert) *kit.Node {
-	newa := NewArea("").BaseWidget()
-	newa.Text = src.Text
-	screenAreaAttach(screenNode, newa, v1, v2, v3, v4)
+func (screen *Screen) addArea(src *Area, v1, v2, v3, v4 *scrVert) *Area {
+	newa := NewArea(src.Editor())
+	screen.attachArea(newa, v1, v2, v3, v4)
 
 	return newa
 }
 
-// screenAreaFree is screen_area_free: the area left the screen.
-func screenAreaFree(screenNode *kit.Node, areaNode *kit.Node) {
-	screen := screenDataOf(screenNode)
-	area := areaOf(areaNode)
-	if screen.active == areaNode {
+// freeArea is screen_area_free: the area left the screen.
+func (screen *Screen) freeArea(area *Area) {
+	if screen.active == area {
 		screen.active = nil
 	}
-	if screen.jd.sa1 == areaNode {
+	if screen.jd.sa1 == area {
 		screen.jd.sa1 = nil
 	}
-	if screen.jd.sa2 == areaNode {
+	if screen.jd.sa2 == area {
 		screen.jd.sa2 = nil
 	}
 	if area.closing {
 		return // the host is removing it, or a close handler is closing it already
 	}
-	index := areaIndex(screenNode, areaNode)
-	ref := areaNode.Ref
+	index := screen.areaIndex(area)
+	retained := area.Retained
 	// the close handler may drop the host's last hold
-	attached := areaNode.Parent == screenNode
+	attached := area.Parent == &screen.Base
 	area.closing = true
 	if index >= 0 && !area.newPending { // the host never heard of one made now
-		kit.Emit(areaNode, kit.EvArea, nil, float64(index), AreaClosed)
+		kit.Emit(area, kit.EvArea, nil, float64(index), AreaClosed)
 	}
 	area.newPending = false
-	if attached && areaNode.Parent == screenNode {
-		screenNode.Remove(areaNode)
+	if attached && area.Parent == &screen.Base {
+		screen.Remove(area)
 	}
 	area.closing = false
-	if attached && ref == nil {
-		areaNode.Free() // made here (a split): nobody else holds it
+	if attached && !retained {
+		area.Free() // made here (a split): nobody else holds it
 	}
 }
 
-// splitScreenArea is area_split.
-func splitScreenArea(screenNode *kit.Node, areaNode *kit.Node, dirAxis int, fac float32) *kit.Node {
-	if areaNode == nil {
+// splitArea is area_split.
+func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
+	if area == nil {
 		return nil
 	}
-	screen := screenDataOf(screenNode)
-	area := areaOf(areaNode)
-	windowRect := screenWindowRect(screenNode)
+	windowRect := screen.windowRect()
 
-	split := screenGeomFindAreaSplitPoint(screenNode, area, &windowRect, dirAxis, fac)
+	split := screen.splitPoint(&area.areaGeometry, &windowRect, dirAxis, fac)
 	if split == 0 {
 		return nil
 	}
 
-	var newa *kit.Node
+	var newa *Area
 	if dirAxis == AxisH {
-		newa = splitHorizontal(screenNode, areaNode, split, fac)
+		newa = screen.splitHorizontal(area, split, fac)
 	} else {
-		sv1 := screenGeomVertexAdd(screen, split, area.v1.y)
-		sv2 := screenGeomVertexAdd(screen, split, area.v2.y)
-		screenGeomEdgeAdd(screen, area.v1, sv1)
-		screenGeomEdgeAdd(screen, sv1, area.v4)
-		screenGeomEdgeAdd(screen, area.v2, sv2)
-		screenGeomEdgeAdd(screen, sv2, area.v3)
-		screenGeomEdgeAdd(screen, sv1, sv2)
+		sv1 := screen.addVertex(split, area.v1.y)
+		sv2 := screen.addVertex(split, area.v2.y)
+		screen.addEdge(area.v1, sv1)
+		screen.addEdge(sv1, area.v4)
+		screen.addEdge(area.v2, sv2)
+		screen.addEdge(sv2, area.v3)
+		screen.addEdge(sv1, sv2)
 		if fac > 0.5 {
 			// new areas: right
-			newa = screenAddarea(screenNode, areaNode, sv1, sv2, area.v3, area.v4)
+			newa = screen.addArea(area, sv1, sv2, area.v3, area.v4)
 			// area left
 			area.v3 = sv2
 			area.v4 = sv1
 		} else {
 			// new areas: left
-			newa = screenAddarea(screenNode, areaNode, area.v1, area.v2, sv2, sv1)
+			newa = screen.addArea(area, area.v1, area.v2, sv2, sv1)
 			// area right
 			area.v1 = sv1
 			area.v2 = sv2
 		}
 	}
 
-	screenRemoveDoubleScredges(screen)
-	screenRemoveUnusedScredges(screenNode)
-	areaOf(newa).newPending = true // the host hears of it once the edit is done
+	screen.removeDuplicateEdges()
+	screen.removeUnusedEdges()
+	newa.newPending = true // the host hears of it once the edit is done
 
 	return newa
 }
 
-// areaGetorientation is area_getorientation: how b sits around a.
-func areaGetorientation(saA, saB *areaData) int {
+// orientationTo is area_getorientation: how b sits around a.
+func (saA *Area) orientationTo(saB *Area) int {
 	if saA == nil || saB == nil || saA == saB {
 		return dirNone
 	}
+
+	return saA.orientation(&saB.areaGeometry, kit.RendererOf(saA))
+}
+
+func (saA *areaGeometry) orientation(saB *areaGeometry, rd *kit.Renderer) int {
 	leftA, rightA := saA.v1.x, saA.v3.x
 	topA, bottomA := saA.v3.y, saA.v1.y
 	leftB, rightB := saB.v1.x, saB.v3.x
@@ -177,8 +176,8 @@ func areaGetorientation(saA, saB *areaData) int {
 	overlapY := min(topA, topB) - max(bottomA, bottomB)
 
 	// Minimum overlap required.
-	minX := min(min(int(areaJointolenceX(kit.RendererOf(saA.node))), rightA-leftA), rightB-leftB)
-	minY := min(min(int(areaJointolenceY(kit.RendererOf(saA.node))), topA-bottomA), topB-bottomB)
+	minX := min(min(int(areaJointolenceX(rd)), rightA-leftA), rightB-leftB)
+	minY := min(min(int(areaJointolenceY(rd)), topA-bottomA), topB-bottomB)
 
 	if topA == bottomB && overlapX >= minX {
 		return dirN // saA to bottom of saB
@@ -212,12 +211,16 @@ func dirIsHorizontal(dir int) bool {
 	return dir == dirW || dir == dirE
 }
 
-// areaGetoffsets is area_getoffsets.
-func areaGetoffsets(saA, saB *areaData, dir int) (offset1, offset2 int) {
+// offsetsTo is area_getoffsets.
+func (saA *Area) offsetsTo(saB *Area, dir int) (offset1, offset2 int) {
 	if saA == nil || saB == nil {
 		return math.MaxInt32, math.MaxInt32
 	}
 
+	return saA.offsets(&saB.areaGeometry, dir)
+}
+
+func (saA *areaGeometry) offsets(saB *areaGeometry, dir int) (offset1, offset2 int) {
 	switch dir {
 	case dirW: // West: sa on right and sa_b to the left.
 		offset1 = saB.v3.y - saA.v2.y
@@ -238,9 +241,9 @@ func areaGetoffsets(saA, saB *areaData, dir int) (offset1, offset2 int) {
 	return offset1, offset2
 }
 
-// screenVertsAlign is screen_verts_halign / _valign: verts on one
+// vertsAlign is screen_verts_halign / _valign: verts on one
 // coordinate move to the other.
-func screenVertsAlign(screen *screenData, horizontal bool, from, to int) {
+func (screen *Screen) vertsAlign(horizontal bool, from, to int) {
 	for _, v := range screen.verts {
 		if horizontal {
 			if v.x == from {
@@ -252,21 +255,20 @@ func screenVertsAlign(screen *screenData, horizontal bool, from, to int) {
 	}
 }
 
-// screenAreasCanAlign is screen_areas_can_align.
-func screenAreasCanAlign(screenNode *kit.Node, sa1, sa2 *areaData, dir int) bool {
-	return screenAreasCanAlignGeom(screenNode, sa1, sa2, sa1, sa2, dir)
+// areasCanAlign is screen_areas_can_align.
+func (screen *Screen) areasCanAlign(sa1, sa2 *Area, dir int) bool {
+	return screen.areasCanAlignGeom(&sa1.areaGeometry, &sa2.areaGeometry, sa1, sa2, dir)
 }
 
-// screenAreasCanAlignGeom measures g1/g2 (maybe trimmed copies) against every area but skip1/skip2.
-func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaData, dir int) bool {
-	sa1, sa2 := g1, g2
+// areasCanAlignGeom compares the proposed geometry with the unaffected neighbors.
+func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *Area, dir int) bool {
 	if dir == dirNone {
 		return false
 	}
-	offset1, offset2 := areaGetoffsets(sa1, sa2, dir)
-	tolerance := int(areaJointolenceX(kit.RendererOf(screenNode))) // the C casts the join tolerances
+	offset1, offset2 := sa1.offsets(sa2, dir)
+	tolerance := int(areaJointolenceX(kit.RendererOf(screen))) // the C casts the join tolerances
 	if dirIsHorizontal(dir) {
-		tolerance = int(areaJointolenceY(kit.RendererOf(screenNode)))
+		tolerance = int(areaJointolenceY(kit.RendererOf(screen)))
 	}
 	if kit.AbsInt(offset1) >= tolerance || kit.AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
@@ -278,8 +280,7 @@ func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaDat
 		lo, hi = min(sa1.v1.x, sa2.v1.x), max(sa1.v3.x, sa2.v3.x)
 	}
 
-	for _, otherNode := range screenNode.Kids {
-		area := areaOf(otherNode)
+	for _, area := range screen.areas {
 		if area == skip1 || area == skip2 {
 			continue
 		}
@@ -295,41 +296,38 @@ func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaDat
 	return true
 }
 
-// screenAreasAlign is screen_areas_align: adjust all screen edges to allow
+// areasAlign is screen_areas_align: adjust all screen edges to allow
 // joining two areas.
-func screenAreasAlign(screenNode *kit.Node, sa1, sa2 *areaData, dir int) bool {
-	if !screenAreasCanAlign(screenNode, sa1, sa2, dir) {
+func (screen *Screen) areasAlign(sa1, sa2 *Area, dir int) bool {
+	if !screen.areasCanAlign(sa1, sa2, dir) {
 		return false
 	}
-	screen := screenDataOf(screenNode)
 	if dirIsHorizontal(dir) {
 		// horizontal join, use average for new top and bottom.
 		top := (sa1.v2.y + sa2.v2.y) / 2
 		bottom := (sa1.v4.y + sa2.v4.y) / 2
-		screenVertsAlign(screen, false, sa1.v2.y, top)
-		screenVertsAlign(screen, false, sa1.v4.y, bottom)
-		screenVertsAlign(screen, false, sa2.v2.y, top)
-		screenVertsAlign(screen, false, sa2.v4.y, bottom)
+		screen.vertsAlign(false, sa1.v2.y, top)
+		screen.vertsAlign(false, sa1.v4.y, bottom)
+		screen.vertsAlign(false, sa2.v2.y, top)
+		screen.vertsAlign(false, sa2.v4.y, bottom)
 	} else {
 		// Vertical join, use averages for new left and right.
 		left := (sa1.v1.x + sa2.v1.x) / 2
 		right := (sa1.v3.x + sa2.v3.x) / 2
-		screenVertsAlign(screen, true, sa1.v1.x, left)
-		screenVertsAlign(screen, true, sa1.v3.x, right)
-		screenVertsAlign(screen, true, sa2.v1.x, left)
-		screenVertsAlign(screen, true, sa2.v3.x, right)
+		screen.vertsAlign(true, sa1.v1.x, left)
+		screen.vertsAlign(true, sa1.v3.x, right)
+		screen.vertsAlign(true, sa2.v1.x, left)
+		screen.vertsAlign(true, sa2.v3.x, right)
 	}
 
 	return true
 }
 
-// screenAreaJoinAligned is screen_area_join_aligned: a simple join of two
+// areaJoinAligned is screen_area_join_aligned: a simple join of two
 // aligned areas.
-func screenAreaJoinAligned(screenNode *kit.Node, n1, n2 *kit.Node) bool {
-	screen := screenDataOf(screenNode)
-	sa1, sa2 := areaOf(n1), areaOf(n2)
-	dir := areaGetorientation(sa1, sa2)
-	if !screenAreasAlign(screenNode, sa1, sa2, dir) {
+func (screen *Screen) areaJoinAligned(sa1, sa2 *Area) bool {
+	dir := sa1.orientationTo(sa2)
+	if !screen.areasAlign(sa1, sa2, dir) {
 		return false
 	}
 
@@ -337,41 +335,41 @@ func screenAreaJoinAligned(screenNode *kit.Node, n1, n2 *kit.Node) bool {
 	case dirW: // sa1 to right of sa2 = West.
 		sa1.v1 = sa2.v1
 		sa1.v2 = sa2.v2
-		screenGeomEdgeAdd(screen, sa1.v2, sa1.v3)
-		screenGeomEdgeAdd(screen, sa1.v1, sa1.v4)
+		screen.addEdge(sa1.v2, sa1.v3)
+		screen.addEdge(sa1.v1, sa1.v4)
 	case dirN: // sa1 to bottom of sa2 = North.
 		sa1.v2 = sa2.v2
 		sa1.v3 = sa2.v3
-		screenGeomEdgeAdd(screen, sa1.v1, sa1.v2)
-		screenGeomEdgeAdd(screen, sa1.v3, sa1.v4)
+		screen.addEdge(sa1.v1, sa1.v2)
+		screen.addEdge(sa1.v3, sa1.v4)
 	case dirE: // sa1 to left of sa2 = East.
 		sa1.v3 = sa2.v3
 		sa1.v4 = sa2.v4
-		screenGeomEdgeAdd(screen, sa1.v2, sa1.v3)
-		screenGeomEdgeAdd(screen, sa1.v1, sa1.v4)
+		screen.addEdge(sa1.v2, sa1.v3)
+		screen.addEdge(sa1.v1, sa1.v4)
 	case dirS: // sa1 on top of sa2 = South.
 		sa1.v1 = sa2.v1
 		sa1.v4 = sa2.v4
-		screenGeomEdgeAdd(screen, sa1.v1, sa1.v2)
-		screenGeomEdgeAdd(screen, sa1.v3, sa1.v4)
+		screen.addEdge(sa1.v1, sa1.v2)
+		screen.addEdge(sa1.v3, sa1.v4)
 	}
-	screenAreaFree(screenNode, n2)
+	screen.freeArea(sa2)
 
 	return true
 }
 
-// screenAreaTrim is screen_area_trim: slice off and return a new area.
+// trimArea is screen_area_trim: slice off and return a new area.
 // reverse gives right/bottom rather than left/top.
-func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, reverse bool) *kit.Node {
+func (screen *Screen) trimArea(area **Area, size int, dir int, reverse bool) *Area {
 	vertical := dirIsVertical(dir)
-	tolerance := areaJointolenceX(kit.RendererOf(screenNode))
+	tolerance := areaJointolenceX(kit.RendererOf(screen))
 	if !vertical {
-		tolerance = areaJointolenceY(kit.RendererOf(screenNode))
+		tolerance = areaJointolenceY(kit.RendererOf(screen))
 	}
 	if float32(kit.AbsInt(size)) < tolerance {
 		return nil
 	}
-	a := areaOf(*area)
+	a := *area
 	span := a.v3.y - a.v1.y
 	if vertical {
 		span = a.v3.x - a.v1.x
@@ -384,7 +382,7 @@ func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, re
 	if vertical {
 		axis = AxisV
 	}
-	newsa := splitScreenArea(screenNode, *area, axis, fac)
+	newsa := screen.splitArea(*area, axis, fac)
 	if newsa == nil {
 		return nil // too narrow to slice: nothing to swap
 	}
@@ -396,15 +394,14 @@ func screenAreaTrim(screenNode *kit.Node, area **kit.Node, size int, dir int, re
 	return newsa
 }
 
-// screenAreaTrimmedCopy is the geometry screenAreaTrim would leave the area with, without touching the screen.
-func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, reverse bool) *areaData {
-	c := *a
+// trimmedCopy previews a trim without modifying shared vertices.
+func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) *areaGeometry {
 	v := [4]scrVert{*a.v1, *a.v2, *a.v3, *a.v4}
-	c.v1, c.v2, c.v3, c.v4 = &v[0], &v[1], &v[2], &v[3]
+	c := areaGeometry{&v[0], &v[1], &v[2], &v[3]}
 	vertical := dirIsVertical(dir)
-	tolerance := areaJointolenceX(kit.RendererOf(screenNode))
+	tolerance := areaJointolenceX(kit.RendererOf(screen))
 	if !vertical {
-		tolerance = areaJointolenceY(kit.RendererOf(screenNode))
+		tolerance = areaJointolenceY(kit.RendererOf(screen))
 	}
 	if float32(kit.AbsInt(size)) < tolerance {
 		return &c
@@ -421,8 +418,8 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 	if vertical {
 		axis = AxisV
 	}
-	windowRect := screenWindowRect(screenNode)
-	split := screenGeomFindAreaSplitPoint(screenNode, a, &windowRect, axis, fac)
+	windowRect := screen.windowRect()
+	split := screen.splitPoint(a, &windowRect, axis, fac)
 	if split == 0 {
 		return &c
 	}
@@ -442,90 +439,88 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 	return &c
 }
 
-// screenAreaJoinCanAlign is whether the trimmed areas will align, checked before anything is split.
-func screenAreaJoinCanAlign(screenNode *kit.Node, sa1, sa2 *kit.Node, dir, offset1, offset2 int) bool {
-	g1, g2 := areaOf(sa1), areaOf(sa2)
+// areaJoinCanAlign is whether the trimmed areas will align, checked before anything is split.
+func (screen *Screen) areaJoinCanAlign(sa1, sa2 *Area, dir, offset1, offset2 int) bool {
+	g1, g2 := &sa1.areaGeometry, &sa2.areaGeometry
 	if offset1 > 0 {
-		g2 = screenAreaTrimmedCopy(screenNode, g2, offset1, dir, false)
+		g2 = screen.trimmedCopy(g2, offset1, dir, false)
 	} else {
-		g1 = screenAreaTrimmedCopy(screenNode, g1, offset1, dir, false)
+		g1 = screen.trimmedCopy(g1, offset1, dir, false)
 	}
 	if offset2 > 0 {
-		g1 = screenAreaTrimmedCopy(screenNode, g1, offset2, dir, true)
+		g1 = screen.trimmedCopy(g1, offset2, dir, true)
 	} else {
-		g2 = screenAreaTrimmedCopy(screenNode, g2, offset2, dir, true)
+		g2 = screen.trimmedCopy(g2, offset2, dir, true)
 	}
 
-	return screenAreasCanAlignGeom(screenNode, g1, g2, areaOf(sa1), areaOf(sa2), areaGetorientation(g1, g2))
+	return screen.areasCanAlignGeom(g1, g2, sa1, sa2, g1.orientation(g2, kit.RendererOf(sa1)))
 }
 
-// screenAreaJoinEx is screen_area_join_ex: join any two neighboring
+// joinAreasEx is screen_area_join_ex: join any two neighboring
 // areas, keeping the remainders that are over the minimum.
 // Go addition: false without splitting anything when the trimmed areas cannot align.
-func screenAreaJoinEx(screenNode *kit.Node, sa1, sa2 *kit.Node, closeAllRemainders bool) bool {
-	dir := areaGetorientation(areaOf(sa1), areaOf(sa2))
+func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool {
+	dir := sa1.orientationTo(sa2)
 	if dir == dirNone {
 		return false
 	}
-	offset1, offset2 := areaGetoffsets(areaOf(sa1), areaOf(sa2), dir)
-	if !screenAreaJoinCanAlign(screenNode, sa1, sa2, dir, offset1, offset2) {
+	offset1, offset2 := sa1.offsetsTo(sa2, dir)
+	if !screen.areaJoinCanAlign(sa1, sa2, dir, offset1, offset2) {
 		return false
 	}
 
 	// Split Left/Top into a new area if overhanging.
-	var side1, side2 *kit.Node
+	var side1, side2 *Area
 	if offset1 > 0 {
-		side1 = screenAreaTrim(screenNode, &sa2, offset1, dir, false)
+		side1 = screen.trimArea(&sa2, offset1, dir, false)
 	} else {
-		side1 = screenAreaTrim(screenNode, &sa1, offset1, dir, false)
+		side1 = screen.trimArea(&sa1, offset1, dir, false)
 	}
 	// Split Right/Bottom into a new area if overhanging.
 	if offset2 > 0 {
-		side2 = screenAreaTrim(screenNode, &sa1, offset2, dir, true)
+		side2 = screen.trimArea(&sa1, offset2, dir, true)
 	} else {
-		side2 = screenAreaTrim(screenNode, &sa2, offset2, dir, true)
+		side2 = screen.trimArea(&sa2, offset2, dir, true)
 	}
 
 	// The two areas now line up, so join them.
-	if !screenAreaJoinAligned(screenNode, sa1, sa2) {
+	if !screen.areaJoinAligned(sa1, sa2) {
 		return false
 	}
 
 	if closeAllRemainders || offset1 < 0 || offset2 > 0 {
 		if side1 != nil {
-			screenAreaClose(screenNode, side1, sa1)
+			screen.closeArea(side1, sa1)
 		}
 		if side2 != nil {
-			screenAreaClose(screenNode, side2, sa1)
+			screen.closeArea(side2, sa1)
 		}
 	}
-	if screenDataOf(screenNode).active == sa2 {
-		screenDataOf(screenNode).active = nil
+	if screen.active == sa2 {
+		screen.active = nil
 	}
 
 	return true
 }
 
-// screenAreaJoin is screen_area_join.
-func screenAreaJoin(screenNode *kit.Node, sa1, sa2 *kit.Node) bool {
-	return screenAreaJoinEx(screenNode, sa1, sa2, false)
+// joinAreas is screen_area_join.
+func (screen *Screen) joinAreas(sa1, sa2 *Area) bool {
+	return screen.joinAreasEx(sa1, sa2, false)
 }
 
-// screenAreaClose is screen_area_close.
-func screenAreaClose(screenNode *kit.Node, areaNode *kit.Node, notArea *kit.Node) bool {
-	if areaNode == nil {
+// closeArea is screen_area_close.
+func (screen *Screen) closeArea(area *Area, notArea *Area) bool {
+	if area == nil {
 		return false
 	}
-	area := areaOf(areaNode)
-	var sa2 *kit.Node
+	var sa2 *Area
 	bestAlignment := float32(0)
 
-	for _, n := range screenNode.Kids {
-		if n == areaNode || n == notArea || areaOf(n).closing {
+	for _, neighbor := range screen.areas {
+		if neighbor == area || neighbor == notArea || neighbor.closing {
 			continue
 		}
-		neighbor := areaOf(n)
-		dir := areaGetorientation(area, neighbor)
+		dir := area.orientationTo(neighbor)
 		if dir != dirNone {
 			vertical := dirIsVertical(dir)
 			areaLength := area.v3.y - area.v1.y
@@ -537,29 +532,28 @@ func screenAreaClose(screenNode *kit.Node, areaNode *kit.Node, notArea *kit.Node
 			alignment := float32(min(areaLength, arLength)) / float32(max(areaLength, arLength))
 			if alignment > bestAlignment {
 				bestAlignment = alignment
-				sa2 = n
+				sa2 = neighbor
 			}
 		}
 	}
 	// Join from neighbor into this area to close it.
-	return sa2 != nil && screenAreaJoinEx(screenNode, sa2, areaNode, true)
+	return sa2 != nil && screen.joinAreasEx(sa2, area, true)
 }
 
-// areaSwapspace is area_swapspace: the kit swaps where the two areas are.
-func areaSwapspace(screenNode *kit.Node, n1, n2 *kit.Node) {
-	a, b := areaOf(n1), areaOf(n2)
+// swapAreas is area_swapspace: the kit swaps where the two areas are.
+func (screen *Screen) swapAreas(a, b *Area) {
 	a.v1, b.v1 = b.v1, a.v1
 	a.v2, b.v2 = b.v2, a.v2
 	a.v3, b.v3 = b.v3, a.v3
 	a.v4, b.v4 = b.v4, a.v4
 	a.totrct, b.totrct = b.totrct, a.totrct
-	kit.Relayout(screenNode)
+	kit.Relayout(screen)
 }
 
 // areaDockingApply is area_docking_apply.
-func areaDockingApply(screenNode *kit.Node, sa1, sa2 *kit.Node, dockTarget int, factor float32) bool {
-	offset1, offset2 := areaGetoffsets(areaOf(sa1), areaOf(sa2),
-		areaGetorientation(areaOf(sa1), areaOf(sa2)))
+func (screen *Screen) areaDockingApply(sa1, sa2 *Area, dockTarget int, factor float32) bool {
+	offset1, offset2 := sa1.offsetsTo(sa2,
+		sa1.orientationTo(sa2))
 	// Check before making changes.
 	alignedNeighbors := offset1 == 0 && offset2 == 0
 	sameArea := sa1 == sa2
@@ -567,7 +561,7 @@ func areaDockingApply(screenNode *kit.Node, sa1, sa2 *kit.Node, dockTarget int, 
 	if dockTarget != DockCenter {
 		dir, fac, farSide := dockSplit(dockTarget, factor)
 
-		newa := splitScreenArea(screenNode, sa2, dir, fac)
+		newa := screen.splitArea(sa2, dir, fac)
 		if newa == nil {
 			return false
 		}
@@ -580,10 +574,10 @@ func areaDockingApply(screenNode *kit.Node, sa1, sa2 *kit.Node, dockTarget int, 
 	if sameArea {
 		return true
 	}
-	if !alignedNeighbors || !screenAreaJoin(screenNode, sa1, sa2) {
+	if !alignedNeighbors || !screen.joinAreas(sa1, sa2) {
 		// Move the source into the target's place and close what is left.
-		areaSwapspace(screenNode, sa2, sa1)
-		screenAreaClose(screenNode, sa2, nil)
+		screen.swapAreas(sa2, sa1)
+		screen.closeArea(sa2, nil)
 	}
 
 	return true
@@ -595,12 +589,10 @@ func regionHiddenInFocus(typ int) bool {
 		typ == RgnTools || typ == RgnNavBar || typ == RgnExecute || typ == RgnAssetShelf
 }
 
-// screenStateApply is screen_state_apply: maximize or focus.
-func screenStateApply(screenNode *kit.Node, areaNode *kit.Node, state int) {
-	screen := screenDataOf(screenNode)
-	area := areaOf(areaNode)
+// stateApply is screen_state_apply: maximize or focus.
+func (screen *Screen) stateApply(area *Area, state int) {
 	if area.full == ScreenFull {
-		for _, c := range areaNode.Kids {
+		for _, c := range area.Kids {
 			if region := regionOf(c); region != nil {
 				region.Flag = region.FlagFullscreen
 			}
@@ -610,47 +602,41 @@ func screenStateApply(screenNode *kit.Node, areaNode *kit.Node, state int) {
 		area.full = 0
 		screen.state = ScreenNormal
 	} else {
-		maximizeArea(screenNode, areaNode, state)
+		screen.setAreaFullState(area, state)
 	}
 
-	for _, n := range screenNode.Kids {
-		shown := screen.state == ScreenNormal || areaOf(n).full != 0
-		if shown {
-			n.Flags |= kit.NFVisible
-		} else {
-			n.Flags &^= kit.NFVisible
-		}
+	for _, n := range screen.areas {
+		shown := screen.state == ScreenNormal || n.full != 0
+		n.SetLayoutVisible(shown)
 	}
 }
 
-// screenStateToggle is screen_state_toggle: ED_screen_state_toggle, then
+// stateToggle is screen_state_toggle: ED_screen_state_toggle, then
 // tell the host.
-func screenStateToggle(screenNode *kit.Node, areaNode *kit.Node, state int) {
-	screenStateApply(screenNode, areaNode, state)
-	screenChanged(screenNode)
+func (screen *Screen) stateToggle(area *Area, state int) {
+	screen.stateApply(area, state)
+	screen.changed()
 }
 
-func splitHorizontal(screenNode, areaNode *kit.Node, split int, fac float32) *kit.Node {
-	screen := screenDataOf(screenNode)
-	area := areaOf(areaNode)
-	var newa *kit.Node
-	sv1 := screenGeomVertexAdd(screen, area.v1.x, split)
-	sv2 := screenGeomVertexAdd(screen, area.v4.x, split)
+func (screen *Screen) splitHorizontal(area *Area, split int, fac float32) *Area {
+	var newa *Area
+	sv1 := screen.addVertex(area.v1.x, split)
+	sv2 := screen.addVertex(area.v4.x, split)
 
-	screenGeomEdgeAdd(screen, area.v1, sv1)
-	screenGeomEdgeAdd(screen, sv1, area.v2)
-	screenGeomEdgeAdd(screen, area.v3, sv2)
-	screenGeomEdgeAdd(screen, sv2, area.v4)
-	screenGeomEdgeAdd(screen, sv1, sv2)
+	screen.addEdge(area.v1, sv1)
+	screen.addEdge(sv1, area.v2)
+	screen.addEdge(area.v3, sv2)
+	screen.addEdge(sv2, area.v4)
+	screen.addEdge(sv1, sv2)
 	if fac > 0.5 {
 		// new areas: top
-		newa = screenAddarea(screenNode, areaNode, sv1, area.v2, area.v3, sv2)
+		newa = screen.addArea(area, sv1, area.v2, area.v3, sv2)
 		// area below
 		area.v2 = sv1
 		area.v3 = sv2
 	} else {
 		// new areas: bottom
-		newa = screenAddarea(screenNode, areaNode, area.v1, sv1, sv2, area.v4)
+		newa = screen.addArea(area, area.v1, sv1, sv2, area.v4)
 		// area above
 		area.v1 = sv1
 		area.v4 = sv2
@@ -676,19 +662,15 @@ func dockSplit(dockTarget int, factor float32) (int, float32, bool) {
 	return dir, fac, farSide
 }
 
-func maximizeArea(screenNode, areaNode *kit.Node, state int) {
-	screen := screenDataOf(screenNode)
-
-	area := areaOf(areaNode)
-	for _, otherNode := range screenNode.Kids {
-		other := areaOf(otherNode)
+func (screen *Screen) setAreaFullState(area *Area, state int) {
+	for _, other := range screen.areas {
 		if other.full != 0 {
-			screenStateApply(screenNode, other.node, other.full) // one at a time
+			screen.stateApply(other, other.full) // one at a time
 		}
 	}
 	if state == ScreenFull {
 		// temporarily hide the side panels/header
-		for _, c := range areaNode.Kids {
+		for _, c := range area.Kids {
 			region := regionOf(c)
 			if region == nil {
 				continue

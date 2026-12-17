@@ -15,22 +15,25 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func picker(timeout time.Duration, dump string) {
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
-	ctx.ContextMenuOpener = menus.OpenMenu
+	menus.Bind(ctx)
 	kit.SetAnimations(false)
 
-	root.Add(demoutil.Label("Color picker: click the swatch to open the HSV wheel popup"))
-	row := kit.NewRow().BaseWidget()
-	sw := colorpicker.NewSwatch().BaseWidget()
+	root.Add(kit.NewLabel("Color picker: click the swatch to open the HSV wheel popup"))
+	row := kit.NewRow()
+	sw := colorpicker.NewSwatch()
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)
-	row.Add(demoutil.Label("swatch with alpha 0.65"))
+	row.Add(kit.NewLabel("swatch with alpha 0.65"))
 	root.Add(row)
 
 	if !host.Supported() {
@@ -53,16 +56,16 @@ func picker(timeout time.Duration, dump string) {
 	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
 	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
 	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
-	picker := ctx.Popup(0)
-	demoutil.Check("popup is the color picker", picker != nil && picker.Type() == "picker")
+	picker := kit.As[*colorpicker.ColorPicker](ctx.Popup(0))
+	demoutil.Check("popup is the color picker", picker != nil)
 	win.RenderNow()
 
-	dropper := checkPicker(win, picker, sw)
+	checkPicker(win, picker, sw)
 	if dump != "" {
 		demoutil.DumpPNG(win, dump)
 	}
 
-	checkDropper(win, ctx, sw, dropper)
+	checkDropper(win, ctx, sw, picker.Dropper)
 	if timeout > 0 {
 		win.RunFor(timeout)
 	} else {
@@ -71,27 +74,23 @@ func picker(timeout time.Duration, dump string) {
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
-func checkPicker(win kit.HostWindow, picker, sw *kit.Node) *kit.Node {
+func checkPicker(win kit.HostWindow, picker *colorpicker.ColorPicker, sw *colorpicker.Swatch) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
-	area := colorpicker.PickerPart(picker, "area")
-	strip := colorpicker.PickerPart(picker, "strip")
-	sl0 := colorpicker.PickerPart(picker, "slider0")
-	sl1 := colorpicker.PickerPart(picker, "slider1")
-	alpha := colorpicker.PickerPart(picker, "alpha")
-	hex := colorpicker.PickerPart(picker, "hex")
-	dropper := colorpicker.PickerPart(picker, "dropper")
+	area, strip := picker.Circle, picker.ValueStrip
+	sl0, sl1 := picker.Sliders[0], picker.Sliders[1]
+	alpha, hex := picker.AlphaSlider, picker.Hex
 
 	demoutil.Check("all picker parts exist",
 		area != nil && strip != nil && sl0 != nil && sl1 != nil &&
-			alpha != nil && hex != nil && dropper != nil)
+			alpha != nil && hex != nil && picker.Dropper != nil)
 	demoutil.Check("picker is inside the window",
 		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
 	demoutil.Check("alpha slider is included and visible",
-		alpha.Flags&kit.NFVisible != 0 && alpha.W > 0 && alpha.H > 0)
+		alpha.Visible() && alpha.W > 0 && alpha.H > 0)
 
 	demoutil.Check("picker paints its menu back",
 		demoutil.CloseRGB(demoutil.Px(r, picker.X+picker.W/2, picker.Y+picker.H-4), menuBg, 4))
@@ -105,11 +104,13 @@ func checkPicker(win kit.HostWindow, picker, sw *kit.Node) *kit.Node {
 		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hex.Text)
 	fmt.Printf("  wheel center=%08x right=%08x strip top=%08x bottom=%08x alpha=%08x/%08x\n",
 		center, rightPx, top, bot, al, ar)
-
-	return dropper
 }
 
-func checkWheel(r *gpu.Raster, area, strip *kit.Node) (uint32, uint32, uint32, uint32) {
+func checkWheel(
+	r *gpu.Raster,
+	area *colorpicker.HSVCircle,
+	strip *colorpicker.ValueStrip,
+) (uint32, uint32, uint32, uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1
 	cx, cy := area.X+area.W/2, area.Y+area.H/2
@@ -133,7 +134,7 @@ func checkWheel(r *gpu.Raster, area, strip *kit.Node) (uint32, uint32, uint32, u
 	return center, rightPx, top, bot
 }
 
-func checkSliders(r *gpu.Raster, sl0, sl1, alpha *kit.Node) (uint32, uint32) {
+func checkSliders(r *gpu.Raster, sl0, sl1, alpha *number.Slider) (uint32, uint32) {
 	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
 	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)
@@ -145,7 +146,7 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *kit.Node) (uint32, uint32) {
 	return al, ar
 }
 
-func checkHex(hex, sw *kit.Node) {
+func checkHex(hex *text.Text, sw *colorpicker.Swatch) {
 	hexText := hex.Text
 	hc, ok := kit.ParseHex(hexText, 1)
 	swc := sw.ColorValue()
@@ -156,7 +157,7 @@ func checkHex(hex, sw *kit.Node) {
 			kit.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
 }
 
-func checkDropper(win kit.HostWindow, ctx *kit.Context, sw, dropper *kit.Node) {
+func checkDropper(win kit.HostWindow, ctx *kit.Context, sw *colorpicker.Swatch, dropper *controls.Button) {
 	W, _ := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()

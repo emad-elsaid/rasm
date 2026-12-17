@@ -6,20 +6,22 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit/app"
+
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestTextPage(t *testing.T) {
 	page := textPage()
-	app := ui.NewAppWith("Text", [2]int{1180, 760}, ui.AppOpts{}, page)
+	app := app.NewAppWith("Text", [2]int{1180, 760}, app.AppOpts{}, page)
 	defer app.Close()
 	frame := app.RenderRaster(1180, 760, true)
 	var rows int
-	var check func(*kit.Node)
-	check = func(n *kit.Node) {
-		if c, ok := kit.CustomData(n).(*textComparison); ok {
+	var check func(*kit.Base)
+	check = func(n *kit.Base) {
+		if c, ok := kit.As[*kit.Custom](n).Content().(*textComparison); ok {
 			rows++
 			require.NoError(t, c.err)
 			require.NotNil(t, c.samples[1], c.title)
@@ -37,9 +39,9 @@ func TestTextPage(t *testing.T) {
 		}
 
 		for i := range n.ChildCount() {
-			check(n.Child(i))
+			check(n.Kids[i])
 		}
 	}
-	check(page)
+	check(page.BaseWidget())
 	require.Equal(t, 6, rows)
 }

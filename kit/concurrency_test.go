@@ -11,12 +11,10 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-func concurrentTree(text string) *Node {
+func concurrentTree(text string) *Base {
 	root := NewColumn().BaseWidget()
 	for range 4 {
-		l := NewLabel().BaseWidget()
-		SetPropStr(l, "text", text)
-		root.Add(l)
+		root.Add(NewLabel(text))
 	}
 
 	return root

@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,7 +16,7 @@ func main() {
 		return
 	}
 	// #region button
-	node := uiwidgets.Button("Run", uiwidgets.ButtonOpts{
+	node := controls.NewButton("Run", controls.ButtonOpts{
 		Icon: "PLAY",
 	})
 	// #endregion button
@@ -24,7 +25,7 @@ func main() {
 
 func alternate() {
 	// #region button-alternate
-	node := uiwidgets.Button("Stop", uiwidgets.ButtonOpts{
+	node := controls.NewButton("Stop", controls.ButtonOpts{
 		Icon: "PAUSE",
 		Flat: true,
 	})

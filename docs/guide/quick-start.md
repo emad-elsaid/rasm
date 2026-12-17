@@ -1,7 +1,5 @@
 # Quick Start
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 This is the smallest useful application: a window, a label and a button.
 
 ::: example hello
@@ -18,17 +16,18 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 )
 
 func main() {
-	app := ui.NewAppWith("Hello", [2]int{380, 170}, ui.AppOpts{
+	app := app.NewAppWith("Hello", [2]int{380, 170}, app.AppOpts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		widgets.Label("Hello, BUI", widgets.LabelOpts{Bold: true}),
-		widgets.Button("Click me", widgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		kit.NewLabel("Hello, BUI", kit.LabelOpts{Bold: true}),
+		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -42,20 +41,20 @@ Clicking the button prints `clicked`.
 
 ## What `NewAppWith` did
 
-`ui.NewAppWith` is a shortcut for the common case:
+`app.NewAppWith` is a shortcut for the common case:
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `kit.Context` for that root.
-3. Calls `ui.Bind`, which enables delivery and routes menu/hotkey callables.
-4. Returns an `*ui.App` that can open a window, run the loop or render headlessly.
+3. Calls `menus.Bind`, which enables delivery and routes menu/hotkey callables.
+4. Returns an `*app.App` that can open a window, run the loop or render headlessly.
 
 ## Headless version
 
 No display is needed to render a frame:
 
 ```go
-app := ui.NewAppWith("Hello", [2]int{420, 320}, ui.AppOpts{},
-	widgets.Label("Hello, BUI"),
+app := app.NewAppWith("Hello", [2]int{420, 320}, app.AppOpts{},
+	kit.NewLabel("Hello, BUI"),
 )
 defer app.Close()
 
@@ -75,15 +74,14 @@ If you do not want `App`, build the same thing yourself with the host bundle:
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 )
 
-root := ui.Column(widgets.Label("Hello"))
+root := kit.NewColumn(kit.NewLabel("Hello"))
 ctx := kit.NewContext(root)
 defer ctx.Free()
-ui.Bind(ctx)
-defer ui.Unbind(ctx)
+menus.Bind(ctx)
+defer kit.Unbind(ctx)
 
 win, err := host.NewWindow("Hello", ctx, 420, 320)
 if err != nil {

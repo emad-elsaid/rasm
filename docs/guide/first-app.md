@@ -22,8 +22,10 @@ The first five snippets are the body of `main`. Start with these imports:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 ```
 
@@ -32,9 +34,9 @@ Create `main.go`. The first version is a static window:
 ::: example todo-step-1
 :::
 
-`ui.NewAppWith` builds the app and root tree; here it also sets a compact window
+`app.NewAppWith` builds the app and root tree; here it also sets a compact window
 size for the live preview. Widgets come from feature packages such as
-`ui/widgets`, which you import explicitly.
+`kit/widgets/controls`, which you import explicitly.
 
 ## 2. Arrange the controls
 
@@ -43,7 +45,7 @@ Add a text field and a button in a row, then put that row under the heading:
 ::: example todo-step-2
 :::
 
-`ui.Row` and `ui.Column` are containers. They are nodes in the same tree as
+`kit.NewRow` and `kit.NewColumn` are containers. They are nodes in the same tree as
 buttons and labels. The parent controls how its children are arranged.
 
 ## 3. Add a task on click
@@ -104,7 +106,7 @@ completion as ordinary Go state:
 
 ## 7. Delete a task
 
-Add a Delete button to each card. A `kit.Node` reference lets the callback
+Add a Delete button to each card. A `kit.Widget` reference lets the callback
 remove that exact card from its parent list:
 
 ::: example todo-step-7
@@ -149,10 +151,10 @@ lay out its nodes, drive input through its context, and assert on Go state:
 ```go
 func TestAddButton(t *testing.T) {
 	added := false
-	button := widgets.Button("Add", widgets.ButtonOpts{
+	button := controls.NewButton("Add", controls.ButtonOpts{
 		OnClick: func() { added = true },
 	})
-	app := ui.NewAppWith("To-do", [2]int{420, 320}, ui.AppOpts{}, button)
+	app := app.NewAppWith("To-do", [2]int{420, 320}, app.AppOpts{}, button)
 	defer app.Close()
 
 	app.RenderRaster(420, 320, true)
@@ -166,14 +168,14 @@ func TestAddButton(t *testing.T) {
 }
 ```
 
-Import `testing`, `ui` and `ui/widgets` in the test file. See
+Import `testing`, `kit/app` and `kit/widgets/controls` in the test file. See
 [Headless Testing](/guide/testing) for pixel checks and more input methods.
 
 ## What you built
 
-The widgets form a `*kit.Node` tree. A `kit.Context` lays it out, dispatches
-input and tracks which areas need redrawing. `ui.App` connects that context to a
-window and its event loop. The `ui` facade builds this same tree; it does not
+The widgets form a `kit.Widget` tree. A `kit.Context` lays it out, dispatches
+input and tracks which areas need redrawing. `app.App` connects that context to a
+window and its event loop. The widget API builds this same tree; it does not
 replace the renderer or widget system.
 
 Continue with [How the pieces fit](/guide/how-it-fits), then the

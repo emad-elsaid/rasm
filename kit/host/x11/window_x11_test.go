@@ -976,7 +976,7 @@ func TestX11PresentDamageLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton().BaseWidget()
+	child := controls.NewButton("")
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
@@ -1016,7 +1016,7 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1")
 	mk := func(title string) *Window {
 		root := kit.NewColumn().BaseWidget()
-		b := controls.NewButton().BaseWidget()
+		b := controls.NewButton("")
 		b.Text = title
 		root.Add(b)
 		w, err := NewWindow(title, kit.NewContext(root), 48, 48)

@@ -14,27 +14,26 @@ import (
 
 func TestVideoNode(t *testing.T) {
 	widget := NewVideo()
-	node := widget.BaseWidget()
 	player := kit.NewVideo("movie.mp4")
-	node.SetVideo(player, kit.FitContain)
+	widget.SetVideo(player, kit.FitContain)
 
-	require.Equal(t, kit.RoleVideo, node.Meta.A11yRole)
-	require.Same(t, player, node.Video())
-	require.Equal(t, kit.FitContain, node.ImageFit)
+	require.Equal(t, kit.RoleVideo, widget.Meta.A11yRole)
+	require.Same(t, player, widget.Video())
+	require.Equal(t, kit.FitContain, widget.ImageFit)
 
 	width, height := widget.Measure(testRD)
 	require.Equal(t, kit.IRound(300*testRD.Px()), width)
 	require.Equal(t, kit.IRound(150*testRD.Px()), height)
 
-	node.SetVideo(nil, 0)
-	require.Nil(t, node.Video())
+	widget.SetVideo(nil, 0)
+	require.Nil(t, widget.Video())
 }
 
 func TestVideoPosterOnLoadError(t *testing.T) {
 	player := kit.NewVideo("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
 	widget := NewVideo()
-	widget.BaseWidget().SetVideo(player, kit.FitFill)
+	widget.SetVideo(player, kit.FitFill)
 
 	width, height := widget.Measure(testRD)
 	require.Equal(t, 8, width)
@@ -51,13 +50,13 @@ func TestVideoControlsWithoutAFrame(t *testing.T) {
 	player := kit.NewVideo("missing.mp4")
 	player.SetControls(true)
 	widget := NewVideo()
-	widget.BaseWidget().SetVideo(player, kit.FitContain)
+	widget.SetVideo(player, kit.FitContain)
 
 	raster := drawRig(220, 120)
 	widget.W, widget.H = 220, 120
 	widget.Draw(testRD)
 
-	button, _, _, visible := videoControlsRects(widget.BaseWidget())
+	button, _, _, visible := videoControlsRects(widget)
 	require.True(t, visible)
 	require.NotZero(t, pixel(raster, button.Xmin+button.W()/2, button.Ymin+button.H()/2)&0xffffff)
 }
@@ -69,7 +68,7 @@ func playingVideo(t *testing.T) (*Video, *kit.Video) {
 	require.NoError(t, player.Err())
 
 	widget := NewVideo()
-	widget.BaseWidget().SetVideo(player, kit.FitFill)
+	widget.SetVideo(player, kit.FitFill)
 	ctx := kit.NewContext(widget)
 	t.Cleanup(ctx.Free)
 	ctx.Render(gpu.NewRaster(240, 120), 240, 120, true)
@@ -79,7 +78,7 @@ func playingVideo(t *testing.T) (*Video, *kit.Video) {
 
 func TestVideoPlayButton(t *testing.T) {
 	widget, player := playingVideo(t)
-	button, _, _, visible := videoControlsRects(widget.BaseWidget())
+	button, _, _, visible := videoControlsRects(widget)
 	require.True(t, visible)
 
 	click := &kit.InputEvent{X: button.Xmin + button.W()/2, Y: button.Ymin + button.H()/2}
@@ -102,7 +101,7 @@ func TestVideoSpaceTogglesPlayback(t *testing.T) {
 
 func TestVideoScrubPausesUntilRelease(t *testing.T) {
 	widget, player := playingVideo(t)
-	_, timeline, _, visible := videoControlsRects(widget.BaseWidget())
+	_, timeline, _, visible := videoControlsRects(widget)
 	require.True(t, visible)
 
 	cursor := &kit.InputEvent{X: timeline.Xmin, Y: timeline.Ymin + timeline.H()/2}

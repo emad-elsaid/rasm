@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 // #region todo
@@ -19,18 +22,18 @@ type todoTask struct {
 	title       string
 	description string
 	done        bool
-	view        *kit.Node
+	view        *kit.Box
 }
 
 type taskList struct {
-	tasks  *kit.Node
+	tasks  *kit.Column
 	items  []*todoTask
-	status *kit.Node
+	status *kit.Label
 }
 
 var (
-	accent = ui.Color{0.42, 0.78, 0.62, 1}
-	muted  = ui.Color{0.58, 0.61, 0.66, 1}
+	accent = kit.Color{0.42, 0.78, 0.62, 1}
+	muted  = kit.Color{0.58, 0.61, 0.66, 1}
 )
 
 func (list *taskList) updateStatus() {
@@ -71,18 +74,18 @@ func (list *taskList) removeTask(item *todoTask) {
 	}
 }
 
-func (list *taskList) makeTaskView(item *todoTask) *kit.Node {
+func (list *taskList) makeTaskView(item *todoTask) *kit.Box {
 	titleColor := &accent
 	if item.done {
 		titleColor = &muted
 	}
-	title := widgets.Label(item.title, widgets.LabelOpts{Color: titleColor, Bold: true})
+	title := kit.NewLabel(item.title, kit.LabelOpts{Color: titleColor, Bold: true})
 	padding, spacing := 8, 6
 
-	return ui.BoxWith(ui.StackOpts{
+	return kit.NewBoxWith(kit.StackOpts{
 		Fixed: true, Padding: padding, Spacing: &spacing,
-	}, ui.Row(
-		widgets.Checkbox(" ", item.done, widgets.CheckOpts{
+	}, kit.NewRow(
+		controls.NewCheckbox(" ", item.done, controls.CheckOpts{
 			Fixed: true, Desc: "Mark task complete",
 			OnChange: func(value bool) {
 				item.done = value
@@ -94,19 +97,19 @@ func (list *taskList) makeTaskView(item *todoTask) *kit.Node {
 				list.updateStatus()
 			},
 		}),
-		ui.Column(
+		kit.NewColumn(
 			title,
-			widgets.Label(item.description, widgets.LabelOpts{Color: &muted}),
+			kit.NewLabel(item.description, kit.LabelOpts{Color: &muted}),
 		),
-		widgets.IconButton("TRIA_UP", widgets.IconButtonOpts{
+		controls.NewIconButton("TRIA_UP", controls.IconButtonOpts{
 			Fixed: true, Desc: "Move task up",
 			OnClick: func() { list.moveTask(item, -1) },
 		}),
-		widgets.IconButton("TRIA_DOWN", widgets.IconButtonOpts{
+		controls.NewIconButton("TRIA_DOWN", controls.IconButtonOpts{
 			Fixed: true, Desc: "Move task down",
 			OnClick: func() { list.moveTask(item, 1) },
 		}),
-		widgets.IconButton("X", widgets.IconButtonOpts{
+		controls.NewIconButton("X", controls.IconButtonOpts{
 			Fixed: true, Desc: "Delete task",
 			OnClick: func() { list.removeTask(item) },
 		}),
@@ -121,21 +124,21 @@ func (list *taskList) addTask(title, description string, done bool) {
 	list.updateStatus()
 }
 
-func (list *taskList) addPanel() *kit.Node {
+func (list *taskList) addPanel() *panel.Panel {
 	draftTitle, draftDescription := "", ""
-	titleInput := widgets.TextField("Title", "", widgets.TextOpts{
+	titleInput := text.NewTextField("Title", "", text.TextOpts{
 		Placeholder: "What needs doing?",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := widgets.TextArea("", widgets.TextAreaOpts{
+	descriptionInput := text.NewTextArea("", text.TextAreaOpts{
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return ui.PanelWith("Add a task", ui.PanelOpts{Fixed: true},
+	return panel.NewPanelWith("Add a task", panel.PanelOpts{Fixed: true},
 		titleInput,
-		widgets.Label("Description (optional)", widgets.LabelOpts{Color: &muted}),
+		kit.NewLabel("Description (optional)", kit.LabelOpts{Color: &muted}),
 		descriptionInput,
-		widgets.Button("Add task", widgets.ButtonOpts{
+		controls.NewButton("Add task", controls.ButtonOpts{
 			Fixed: true,
 			OnClick: func() {
 				title := strings.TrimSpace(draftTitle)
@@ -151,10 +154,10 @@ func (list *taskList) addPanel() *kit.Node {
 	)
 }
 
-func buildApp() *ui.App {
-	list := taskList{tasks: ui.Column()}
+func buildApp() *app.App {
+	list := taskList{tasks: kit.NewColumn()}
 
-	list.status = widgets.Label("", widgets.LabelOpts{Color: &accent, Bold: true})
+	list.status = kit.NewLabel("", kit.LabelOpts{Color: &accent, Bold: true})
 
 	panel := list.addPanel()
 	list.addTask("Plan the week", "Choose the three things that matter most.", true)
@@ -163,20 +166,20 @@ func buildApp() *ui.App {
 
 	padding, spacing := 12, 8
 
-	return ui.NewAppWith("Daybook", [2]int{520, 600}, ui.AppOpts{
+	return app.NewAppWith("Daybook", [2]int{520, 600}, app.AppOpts{
 		Padding: &padding,
 		Spacing: &spacing,
 	},
-		ui.RowWith(ui.StackOpts{Fixed: true},
-			ui.ColumnWith(ui.StackOpts{Weight: 3},
-				widgets.Label("Daybook", widgets.LabelOpts{Bold: true}),
-				widgets.Label("A calmer place for your next steps.", widgets.LabelOpts{Color: &muted}),
+		kit.NewRowWith(kit.StackOpts{Fixed: true},
+			kit.NewColumnWith(kit.StackOpts{Weight: 3},
+				kit.NewLabel("Daybook", kit.LabelOpts{Bold: true}),
+				kit.NewLabel("A calmer place for your next steps.", kit.LabelOpts{Color: &muted}),
 			),
 			list.status,
 		),
 		panel,
-		widgets.Label("My tasks", widgets.LabelOpts{Fixed: true}),
-		ui.ScrollView(list.tasks, ui.ScrollOpts{Height: 200}),
+		kit.NewLabel("My tasks", kit.LabelOpts{Fixed: true}),
+		kit.NewScrollView(list.tasks, kit.ScrollOpts{Height: 200}),
 	)
 }
 

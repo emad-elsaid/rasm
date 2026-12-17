@@ -51,7 +51,7 @@ func TestGestureRawEvent(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
-	root.Flags |= NFEvents
+	root.SetEvents(true)
 	var ref any
 	var amount float64
 	ctx.Tap = func(e Event) {

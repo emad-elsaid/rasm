@@ -1,17 +1,15 @@
 # Events and State
 
-Feature examples use `github.com/emad-elsaid/bui-go/ui/widgets`.
-
 Components expose typed callbacks in their option structs. For anything not
-covered, `ui.On` installs a raw `kit` handler.
+covered, `kit.On` installs a raw `kit` handler.
 
 ## Typed callbacks
 
 ```go
 count := 0
-label := widgets.Label("0")
+label := kit.NewLabel("0")
 
-button := widgets.Button("+1", widgets.ButtonOpts{
+button := controls.NewButton("+1", controls.ButtonOpts{
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))
@@ -39,18 +37,18 @@ dispatched. Mutating the tree there is safe.
 
 ## Raw handlers
 
-`ui.On` attaches any subset of the kit's event set:
+`kit.On` attaches any subset of the kit's event set:
 
 ```go
-ui.On(node, ui.Handlers{
+kit.On(node, kit.Handlers{
 	Click: func() { fmt.Println("click") },
-	Key: func(n *kit.Node, text, keysym string, mods int) {
+	Key: func(n kit.Widget, text, keysym string, mods int) {
 		fmt.Println(text, keysym, mods)
 	},
-	Wheel: func(n *kit.Node, delta float64, mods int) {
+	Wheel: func(n kit.Widget, delta float64, mods int) {
 		fmt.Println(delta)
 	},
-	Motion: func(n *kit.Node, mods, x, y int) {
+	Motion: func(n kit.Widget, mods, x, y int) {
 		fmt.Println(x, y)
 	},
 })
@@ -60,8 +58,7 @@ ui.On(node, ui.Handlers{
 release, wheel, gesture, resize, configure, area and submit callbacks. This is
 the Go shape of upstream's `Component._on_event`.
 
-A handler lives on the node's `Ref` slot, and the node's typed `On` closure
-dispatches to it. A later `On` call merges fields instead of replacing the
+Callbacks receive the owning widget. The `Ref` slot stays available to the caller. A later `On` call merges fields instead of replacing the
 whole handler.
 
 ## Silent and notifying setters
@@ -84,13 +81,13 @@ Use `SetText` when syncing a label from your own model.
 ## Panels and tabs
 
 ```go
-panel := ui.PanelWith("Settings", ui.PanelOpts{
+settings := panel.NewPanelWith("Settings", panel.PanelOpts{
 	Collapsed: false,
 	OnToggle:  func(open bool) { fmt.Println("open", open) },
 	OnPin:     func(pinned bool) { fmt.Println("pinned", pinned) },
 }, body)
 
-tabs := ui.Tabs(pages, ui.TabsOpts{
+tabs := panel.NewTabsWith(pages, panel.TabsOpts{
 	Current:  0,
 	OnChange: func(i int) { fmt.Println("tab", i) },
 })
@@ -98,8 +95,8 @@ tabs := ui.Tabs(pages, ui.TabsOpts{
 
 When the labels are wider than the node, the strip scrolls: plain wheel over it, or the chevron buttons at its ends; selecting a tab scrolls it into view. Ctrl+wheel still cycles tabs.
 
-Change them from code with `ui.SetPanelCollapsed`, `ui.TogglePanel`,
-`ui.TabsSelect`, `ui.TabsCurrent` and `ui.TabsPage`.
+Call `p.SetCollapsed(true)` or `p.Toggle()` on a panel. Call `tabs.Select(i)`
+to change pages; `tabs.Current` and `tabs.Page()` give the index and widget.
 
 ## Headless input
 
@@ -118,8 +115,7 @@ the call for another button. See [Headless Testing](/guide/testing).
 
 ## Typed events
 
-The kit delivers typed events. Every node has an `On` handler; `ui`
-installs one per component:
+For direct access to typed events, set the widget’s `On` field before calling `kit.On`:
 
 ```go
 n.On = func(e kit.Event) {
@@ -138,10 +134,10 @@ custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
 
 ## Binding
 
-`ui.Bind(ctx)` installs the context-level dispatcher for menu items and
+`menus.Bind(ctx)` installs the context-level dispatcher for menu items and
 hotkeys, and enables delivery. Component callbacks ride their node, so they
 work without it. Call it once, after `kit.NewContext` and before
-`host.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.NewApp` binds for you.
+`host.NewWindow`; `kit.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
 
 ## Disabled and hidden
 

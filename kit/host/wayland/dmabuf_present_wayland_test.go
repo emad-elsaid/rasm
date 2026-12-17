@@ -288,8 +288,8 @@ var dmaSkipReasons = []error{errNoCompDmabuf, errNoVkDmabuf, errNoDmabufGlobal, 
 
 type zcScene struct {
 	win  *Window
-	root *kit.Node
-	btns []*kit.Node
+	root *kit.Base
+	btns []*controls.Button
 	n    int
 }
 
@@ -310,7 +310,7 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	s := &zcScene{root: root}
 
 	for range 3 {
-		b := controls.NewButton().BaseWidget()
+		b := controls.NewButton("")
 		root.Add(b)
 		s.btns = append(s.btns, b)
 	}

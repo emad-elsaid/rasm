@@ -8,15 +8,16 @@ Displays static text, optionally with an icon.
 | --- | --- | --- |
 | `text` | `string` | Text to display. |
 | `Icon` | `string` | Optional Blender icon name. |
-| `Align` | `core.Align` | `core.AlignLeft`, `core.AlignCenter`, or `core.AlignRight`. |
-| `Color` | `*core.Color` | Optional text color. |
+| `Align` | `int` | `kit.AlignLeft`, `kit.AlignCenter`, or `kit.AlignRight`. |
+| `Color` | `*kit.Color` | Optional text color. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Desc` | `string` | Shared option: tooltip description. |
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide the node. |
 | `Weight` | `float64` | Shared option: row share; zero keeps the default. |
 | `Fixed`, `Fill` | `bool` | Shared options: keep natural width or fill column height. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
-| `Initial`, `Animate`, `Transition` | `map[string]any` | Shared motion-property options. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
 ## Examples
 

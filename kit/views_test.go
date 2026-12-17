@@ -22,24 +22,24 @@ func inputEnd(ctx *Context) {
 func TestUndoRecordAndStep(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 
 	// outside an input, nothing records
-	SetPropNum(n, "value", 1)
+	n.SetValueSilent(1)
 	_, redo := ctx.UndoDepth()
 	require.Zero(t, redo)
 
 	// inside one
 	inputBegin(ctx)
-	SetPropNum(n, "set_value", 5)
+	n.SetValue(5)
 	inputEnd(ctx)
 	undo, _ := ctx.UndoDepth()
 	require.Equal(t, 1, undo)
 	require.True(t, ctx.UndoOnce())
-	require.InDelta(t, 1.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 1.0, n.Value, 0)
 	require.True(t, ctx.RedoOnce())
-	require.InDelta(t, 5.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 5.0, n.Value, 0)
 	// redo exhausted; the step is undoable again
 	require.False(t, ctx.RedoOnce())
 	undo, _ = ctx.UndoDepth()
@@ -49,44 +49,44 @@ func TestUndoRecordAndStep(t *testing.T) {
 func TestUndoGroupsOneInteraction(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	a, b := NewColumn().BaseWidget(), NewColumn().BaseWidget()
+	a, b := newPropFixture(), newPropFixture()
 	root.Add(a)
 	root.Add(b)
 
 	// one interaction: two nodes' edits undo together
 	inputBegin(ctx)
-	SetPropNum(a, "set_value", 1)
-	SetPropNum(b, "set_value", 2)
+	a.SetValue(1)
+	b.SetValue(2)
 	inputEnd(ctx)
 	require.True(t, ctx.UndoOnce())
-	require.InDelta(t, 0.0, GetPropNum(a, "value"), 0)
-	require.InDelta(t, 0.0, GetPropNum(b, "value"), 0)
+	require.InDelta(t, 0.0, a.Value, 0)
+	require.InDelta(t, 0.0, b.Value, 0)
 	require.True(t, ctx.RedoOnce())
-	require.InDelta(t, 1.0, GetPropNum(a, "value"), 0)
-	require.InDelta(t, 2.0, GetPropNum(b, "value"), 0)
+	require.InDelta(t, 1.0, a.Value, 0)
+	require.InDelta(t, 2.0, b.Value, 0)
 
 	// two interactions undo separately
 	inputBegin(ctx)
-	SetPropNum(a, "set_value", 10)
+	a.SetValue(10)
 	inputEnd(ctx)
 	inputBegin(ctx)
-	SetPropNum(b, "set_value", 20)
+	b.SetValue(20)
 	inputEnd(ctx)
 	require.True(t, ctx.UndoOnce())
-	require.InDelta(t, 2.0, GetPropNum(b, "value"), 0)
+	require.InDelta(t, 2.0, b.Value, 0)
 	require.True(t, ctx.UndoOnce())
-	require.InDelta(t, 1.0, GetPropNum(a, "value"), 0)
+	require.InDelta(t, 1.0, a.Value, 0)
 }
 
 func TestUndoTypingBurstIsOneStep(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 
 	for i := range 30 {
 		inputBegin(ctx)
-		SetPropStr(n, "set_value", string(rune('a'+i%26))+"x")
+		n.SetValueString(string(rune('a'+i%26)) + "x")
 		inputEnd(ctx)
 	}
 	undo, _ := ctx.UndoDepth()
@@ -98,73 +98,100 @@ func TestUndoTypingBurstIsOneStep(t *testing.T) {
 func TestUndoDropsRedoTail(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 
 	inputBegin(ctx)
-	SetPropNum(n, "set_value", 1)
+	n.SetValue(1)
 	inputEnd(ctx)
 	inputBegin(ctx)
-	SetPropNum(n, "set_value", 2)
+	n.SetValue(2)
 	inputEnd(ctx)
 	require.True(t, ctx.UndoOnce())
 	inputBegin(ctx)
-	SetPropNum(n, "set_value", 3) // a new edit drops the redo
+	n.SetValue(3) // a new edit drops the redo
 	inputEnd(ctx)
 	_, redo := ctx.UndoDepth()
 	require.Zero(t, redo)
 	require.True(t, ctx.UndoOnce())
-	require.InDelta(t, 1.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 1.0, n.Value, 0)
 }
 
 func TestUndoForgetsSubtree(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	child := NewColumn().BaseWidget()
+	child := newPropFixture()
 	root.Add(child)
 	inputBegin(ctx)
-	SetPropNum(child, "set_value", 7)
+	child.SetValue(7)
 	inputEnd(ctx)
 	root.Remove(child)
 	undo, _ := ctx.UndoDepth()
 	require.Zero(t, undo)
 }
 
-type scrollTestWidget struct{ Base }
+type scrollTestWidget struct {
+	Base
+	VerticalScroll
+	HorizontalScroll
+}
+
+func newScrollTestWidget() *scrollTestWidget {
+	w := &scrollTestWidget{}
+	InitBase(w, &w.VerticalScroll, &w.HorizontalScroll)
+
+	return w
+}
 
 func (w *scrollTestWidget) View(axis int) (int, int, int) {
+	if axis == 1 {
+		return w.ScrollX, 2, 8
+	}
+
 	return w.Scroll, 4, 20
 }
 
 func (w *scrollTestWidget) SetView(axis, first int) {
+	if axis == 1 {
+		w.ScrollX = first
+
+		return
+	}
 	w.Scroll = first
 }
 
-func newScrollTestWidget() *scrollTestWidget {
-	return &scrollTestWidget{Meta: Metadata{Name: "scroll-test"}}
-}
-
-func TestViewFractionsAndScrollKeys(t *testing.T) {
+func TestViewFractionsAndScroll(t *testing.T) {
 	n := InitBase(newScrollTestWidget())
-
 	f, l := ViewFractions(n, 0)
 	require.InDelta(t, 0.0, f, 0)
 	require.InDelta(t, 0.2, l, 0.01)
 
-	// the xview moveto and scroll-unit keys
-	require.True(t, SetPropNum(n, "yview", 0.5)) // moveto the middle: item 10
-	require.Equal(t, 10, n.Scroll)
-	require.True(t, SetPropNum(n, "yscroll", -2)) // up two units
-	require.Equal(t, 8, n.Scroll)
-	require.InDelta(t, 8.0/20.0, GetPropNum(n, "yfirst"), 0.01)
-	require.InDelta(t, 4.0, GetPropNum(n, "yvisible"), 0)
-	require.InDelta(t, 20.0, GetPropNum(n, "ytotal"), 0)
+	ViewMoveTo(n, 0, 0.5)
+	ViewScroll(n, 0, -2)
+	first, visible, total := ViewUnits(n, 0)
+	require.Equal(t, 8, first)
+	require.Equal(t, 4, visible)
+	require.Equal(t, 20, total)
+	f, l = ViewFractions(n, 0)
+	require.InDelta(t, 0.4, f, 0.01)
+	require.InDelta(t, 0.6, l, 0.01)
 
-	// clamped at the ends
-	SetPropNum(n, "yview", 1)
-	require.Equal(t, 16, n.Scroll) // 20 - 4
-	SetPropNum(n, "yscroll", 5)
-	require.Equal(t, 16, n.Scroll)
+	ViewMoveTo(n, 1, 0.3125) // 2.5 rounds up to 3
+	ViewScroll(n, 1, 1)
+	first, _, _ = ViewUnits(n, 1)
+	require.Equal(t, 4, first)
+	first, _, _ = ViewUnits(n, 0)
+	require.Equal(t, 8, first)
+
+	ViewMoveTo(n, 0, 1)
+	first, _, _ = ViewUnits(n, 0)
+	require.Equal(t, 16, first)
+	ViewScroll(n, 0, 5)
+	first, _, _ = ViewUnits(n, 0)
+	require.Equal(t, 16, first)
+	ViewScroll(n, 0, -30)
+	first, _, _ = ViewUnits(n, 0)
+	require.Zero(t, first)
 }
 
 func TestViewEventsNotify(t *testing.T) {
@@ -185,14 +212,14 @@ func TestViewEventsNotify(t *testing.T) {
 			configure++
 		}
 	}
-	SetPropNum(n, "viewevents", 1)
+	n.SetViewEvents(true)
 
 	// a scroll change emits BK_EV_VIEW once, and only once
 	Arrange(n, 0, 0, 100, 20, testRD)
-	n.Flags |= NFConfigured
+	n.configured = true
 	ctx.viewsCheck()
 	require.Equal(t, 1, configure)
-	n.Scroll = 5
+	ViewScroll(n, 0, 5)
 	ctx.viewsCheck()
 	require.Equal(t, 2, configure)
 	ctx.viewsCheck() // no change: no event
@@ -272,11 +299,11 @@ func TestViewEventPayloadIsZero(t *testing.T) {
 			a, b = aa, bb
 		}
 	}
-	SetPropNum(n, "viewevents", 1)
-	n.Scroll = 3
+	n.SetViewEvents(true)
+	ViewScroll(n, 0, 3)
 	ctx.viewsCheck()
 	require.Equal(t, 1, kinds)
-	require.Zero(t, a) // the host re-reads fractions through GetPropNum
+	require.Zero(t, a) // the host re-reads fractions through ViewFractions
 	require.Zero(t, b)
 }
 
@@ -287,7 +314,7 @@ func TestPopupCapFreesNewcomer(t *testing.T) {
 	root.Add(owner)
 	// nesting keeps them; an unnested open closes the rest (the C's
 	// BK_close_popups branch), so chain each under the last
-	var prev *Node
+	var prev *Base
 
 	for range maxPopups {
 		p := NewColumn().BaseWidget()
@@ -304,7 +331,7 @@ func TestPopupCapFreesNewcomer(t *testing.T) {
 func TestUndoCapDropsTheOldest(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 
 	for i := 1; i <= maxUndo+3; i++ {
@@ -326,13 +353,13 @@ func TestUndoCapDropsTheOldest(t *testing.T) {
 func TestSetValueComparesTheClampedValue(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
-	SetPropNum(n, "min", 0)
-	SetPropNum(n, "max", 10)
+	n.SetMin(0)
+	n.SetMax(10)
 	n.SetValueSilent(10)
 	changes := 0
-	n.OnChange = func(*Node) { changes++ }
+	n.OnChange = func() { changes++ }
 
 	inputBegin(ctx)
 	n.SetValue(10.4) // clamps to 10, the current value: no undo, no event
@@ -356,7 +383,7 @@ func TestSetValueComparesTheClampedValue(t *testing.T) {
 	require.Equal(t, 1, redo)
 
 	// the integer round-down is compared after
-	SetPropNum(n, "integer", 1)
+	n.SetInteger(true)
 	n.SetValueSilent(3)
 	inputBegin(ctx)
 	n.SetValue(3.4)
@@ -367,33 +394,45 @@ func TestSetValueComparesTheClampedValue(t *testing.T) {
 func TestSetValueColorClampsBeforeComparing(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 
 	inputBegin(ctx)
-	SetPropColor(n, "set_value", [4]float32{1.5, -1, 0.5, 1})
+	n.SetValueColor([4]float32{1.5, -1, 0.5, 1})
 	inputEnd(ctx)
 	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
 	require.Equal(t, 1, ctx.NUndo)
 
 	inputBegin(ctx)
-	SetPropColor(n, "set_value", [4]float32{1.5, -1, 0.5, 1}) // the same after clamping
+	n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) // the same after clamping
 	inputEnd(ctx)
 	require.Equal(t, 1, ctx.NUndo)
+}
+
+func TestUndoIgnoresUnsupportedValues(t *testing.T) {
+	root := NewColumn()
+	ctx := NewContext(root)
+	defer ctx.Free()
+	inputBegin(ctx)
+
+	for _, kind := range []int{UndoText, UndoNumber, UndoColor} {
+		RecordUndo(root, kind)
+	}
+	inputEnd(ctx)
+	require.False(t, ctx.UndoOnce())
 }
 
 func TestEndEditClearsTheTextEdit(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
-	ctx.Focus = n
+	ctx.Focus = &n.Base
 	n.Edit = &TextEdit{}
 
 	ctx.EndEdit(false)
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, n.Edit)
-	require.InDelta(t, 0.0, GetPropNum(n, "editing"), 0)
 }
 
 func TestForgetClosesOwnedPopupsAndTooltip(t *testing.T) {

@@ -126,8 +126,8 @@ func TestTouchDoubleTap(t *testing.T) {
 func TestTouchLongPressContextMenu(t *testing.T) {
 	ctx, log := newTouchRig(t, ClsInteractive)
 	log.items = []MenuItem{{Text: "Item"}}
-	var opened *Node
-	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, title, current string, x, y int) *Node {
+	var opened *Base
+	ctx.ContextMenuOpener = func(c *Context, owner *Base, items []MenuItem, title, current string, x, y int) *Base {
 		opened = owner
 
 		return nil

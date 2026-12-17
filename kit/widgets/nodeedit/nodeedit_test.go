@@ -15,15 +15,15 @@ import (
 )
 
 type nodeEmit struct {
-	node *kit.Node
+	node *kit.Base
 	kind int
 	a, b float64
 }
 
-func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
+func nodeRig(t *testing.T, w, h int) (*kit.Context, *NodeEditor) {
 	t.Helper()
 	kit.MeasureReset()
-	editor := NewNodeEditor().BaseWidget()
+	editor := NewNodeEditor()
 	require.NotNil(t, editor)
 	ctx := kit.NewContext(editor)
 	require.True(t, ctx.SetTheme("dark"))
@@ -34,30 +34,28 @@ func nodeRig(t *testing.T, w, h int) (*kit.Context, *kit.Node) {
 	return ctx, editor
 }
 
-func nodeAdd(t *testing.T, editor *kit.Node, label string, x, y float32, items []string) *kit.Node {
+func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items []string) *GraphNode {
 	t.Helper()
-	n := NewGraphNode().BaseWidget()
-	require.NotNil(t, n)
-	n.Label = label
-	n.Items.V = append([]string(nil), items...)
-	require.True(t, kit.SetPropNum(n, "nx", float64(x)))
-	require.True(t, kit.SetPropNum(n, "ny", float64(y)))
-	require.True(t, kit.SetPropNum(n, "nwidth", 140))
-	require.True(t, editor.Add(n))
+	node := NewGraphNode()
+	require.NotNil(t, node)
+	node.Label = label
+	node.Items = append([]string(nil), items...)
+	node.SetPos(float64(x), float64(y))
+	node.SetWidth(140)
+	require.True(t, editor.Add(node))
 
-	return n
+	return node
 }
 
 // nodeLayout lays the editor out with a fixed view (no view_all).
-func nodeLayout(t *testing.T, ctx *kit.Context, editor *kit.Node, panx, pany, zoom float32) {
+func nodeLayout(t *testing.T, ctx *kit.Context, editor *NodeEditor, panx, pany, zoom float32) {
 	t.Helper()
-	require.True(t, kit.SetPropNum(editor, "panx", float64(panx)))
-	require.True(t, kit.SetPropNum(editor, "pany", float64(pany)))
-	require.True(t, kit.SetPropNum(editor, "zoom", float64(zoom)))
+	editor.SetPan(float64(panx), float64(pany))
+	editor.SetZoom(float64(zoom))
 	ctx.Layout()
 }
 
-func nodeCenter(editor, n *kit.Node) (int, int) {
+func nodeCenter(editor *NodeEditor, n *GraphNode) (int, int) {
 	x, y, w, _ := GraphNodeScreenRect(editor, n)
 
 	return int(x + w/2), int(y + 45)
@@ -94,11 +92,11 @@ func TestNodeHeaderChevronHit(t *testing.T) {
 		ctx.Release(px, py, 0)
 	}
 	click(22)
-	require.True(t, GraphNodeCollapsed(n))
+	require.True(t, n.Collapsed)
 	click(24)
-	require.False(t, GraphNodeCollapsed(n))
+	require.False(t, n.Collapsed)
 	click(4)
-	require.False(t, GraphNodeCollapsed(n))
+	require.False(t, n.Collapsed)
 }
 
 func TestNodeEditorNodesAndSockets(t *testing.T) {
@@ -110,6 +108,7 @@ func TestNodeEditorNodesAndSockets(t *testing.T) {
 		"i|B|int|3",
 	})
 	require.Equal(t, 2, editor.ChildCount())
+	require.False(t, editor.Add(kit.NewLabel("not a graph node")))
 	require.Equal(t, "Value", a.Label)
 
 	require.Equal(t, 1, sockCount(a, false))
@@ -129,20 +128,19 @@ func TestNodeEditorNodesAndSockets(t *testing.T) {
 	_, ok = sockGet(mid, true, 2)
 	require.False(t, ok)
 
-	require.Equal(t, float64(140), kit.GetPropNum(mid, "nwidth"))
-	require.Equal(t, float64(300), kit.GetPropNum(mid, "nx"))
-	require.Equal(t, float64(20), kit.GetPropNum(mid, "ny"))
-	require.Equal(t, float64(0), kit.GetPropNum(mid, "selected"))
+	require.Equal(t, float64(140), mid.Width())
+	px, py := mid.Pos()
+	require.Equal(t, [2]float64{300, 20}, [2]float64{px, py})
+	require.False(t, mid.IsSelected())
 
-	// nwidth is clamped the way the C does.
-	require.True(t, kit.SetPropNum(mid, "nwidth", 10))
-	require.Equal(t, float64(40), kit.GetPropNum(mid, "nwidth"))
+	mid.SetWidth(10)
+	require.Equal(t, float64(40), mid.Width())
 
 	// removing a node takes it out of the editor's children.
 	editor.Remove(a)
 	require.Equal(t, 1, editor.ChildCount())
 	require.Nil(t, a.Parent)
-	require.Same(t, mid, editor.Child(0))
+	require.Same(t, mid, editor.node(0))
 }
 
 func TestNodeEditorLinkStorageAndNotify(t *testing.T) {
@@ -159,34 +157,35 @@ func TestNodeEditorLinkStorageAndNotify(t *testing.T) {
 		}
 	}
 
-	NodeEditorSetLinks(editor, []Link{{From: 0, Out: 0, To: 1, In: 0}})
-	links := NodeEditorLinks(editor)
+	editor.ReplaceLinks([]NodeLink{{From: a, To: b}})
+	links := linksGet(editor)
 	require.Len(t, links, 1)
-	require.Equal(t, Link{0, 0, 1, 0}, links[0])
-	require.Equal(t, []string{"0 0 1 0"}, editor.Items.V)
+	require.Equal(t, indexedLink{0, 0, 1, 0}, links[0])
+	require.Equal(t, []string{"0 0 1 0"}, editor.Items)
 	require.Equal(t, evLinks, int(events[len(events)-1].a))
 	require.Equal(t, float64(1), events[len(events)-1].b)
 
 	l, ok := inputLinked(editor, 1, 0)
 	require.True(t, ok)
-	require.Equal(t, Link{0, 0, 1, 0}, l)
+	require.Equal(t, indexedLink{0, 0, 1, 0}, l)
 
 	// an input takes one link: the old one is replaced.
 	require.NotNil(t, a)
 	addLink(editor, 2, 0, 1, 0)
-	links = NodeEditorLinks(editor)
-	require.Equal(t, []Link{{2, 0, 1, 0}}, links)
+	links = linksGet(editor)
+	require.Equal(t, []indexedLink{{2, 0, 1, 0}}, links)
 
 	// links naming missing nodes are ignored, as links_get does.
-	editor.Items.V = append(editor.Items.V, "9 0 1 0", "0 0 8 0")
-	require.Len(t, NodeEditorLinks(editor), 1)
-	require.Equal(t, "2 0 1 0", editor.Items.V[0])
+	count := len(events)
+	editor.SetItems([]string{"2 0 1 0", "9 0 1 0", "0 0 8 0", "bad"})
+	require.Len(t, events, count)
+	require.Equal(t, []string{"2 0 1 0"}, editor.Items)
+	require.Len(t, linksGet(editor), 1)
 
 	removeInputLink(editor, 1, 0)
-	require.Empty(t, NodeEditorLinks(editor))
+	require.Empty(t, linksGet(editor))
 	require.Equal(t, evLinks, int(events[len(events)-1].a))
 	require.Equal(t, float64(0), events[len(events)-1].b)
-	_ = b
 }
 
 func TestNodeEditorLinkDragPickAndCancel(t *testing.T) {
@@ -196,30 +195,30 @@ func TestNodeEditorLinkDragPickAndCancel(t *testing.T) {
 	nodeAdd(t, editor, "C", 300, 200, []string{"i|In|float"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 
-	ax, ay, ok := GraphNodeSocketPos(editor, editor.Kids[0], false, 0)
+	ax, ay, ok := GraphNodeSocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
-	bx, by, ok := GraphNodeSocketPos(editor, editor.Kids[1], true, 0)
+	bx, by, ok := GraphNodeSocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
 	ctx.Press(int(ax), int(ay), 0)
 	ctx.Motion(int(bx), int(by), 0)
 	ctx.Release(int(bx), int(by), 0)
-	require.Equal(t, []Link{{0, 0, 1, 0}}, NodeEditorLinks(editor))
+	require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor))
 
 	// dragging off a linked input picks the link up; Escape puts it back.
-	cx, cy, ok := GraphNodeSocketPos(editor, editor.Kids[2], true, 0)
+	cx, cy, ok := GraphNodeSocketPos(editor, editor.node(2), true, 0)
 	require.True(t, ok)
-	bx, by, _ = GraphNodeSocketPos(editor, editor.Kids[1], true, 0)
+	bx, by, _ = GraphNodeSocketPos(editor, editor.node(1), true, 0)
 	ctx.Press(int(bx), int(by), 0)
-	require.Empty(t, NodeEditorLinks(editor)) // picked up at once
+	require.Empty(t, linksGet(editor)) // picked up at once
 	ctx.Motion(int(cx), int(cy), 0)
 	ctx.Cancel(0)
-	require.Equal(t, []Link{{0, 0, 1, 0}}, NodeEditorLinks(editor))
+	require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor))
 
 	// and dropping it on another input moves the link.
 	ctx.Press(int(bx), int(by), 0)
 	ctx.Motion(int(cx), int(cy), 0)
 	ctx.Release(int(cx), int(cy), 0)
-	require.Equal(t, []Link{{0, 0, 2, 0}}, NodeEditorLinks(editor))
+	require.Equal(t, []indexedLink{{0, 0, 2, 0}}, linksGet(editor))
 }
 
 func TestNodeEditorLinkCut(t *testing.T) {
@@ -227,11 +226,11 @@ func TestNodeEditorLinkCut(t *testing.T) {
 	nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
 	nodeAdd(t, editor, "B", 300, 20, []string{"i|In|float"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
-	NodeEditorSetLinks(editor, []Link{{0, 0, 1, 0}})
+	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
 
-	x0, y0, ok := GraphNodeSocketPos(editor, editor.Kids[0], false, 0)
+	x0, y0, ok := GraphNodeSocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
-	x1, y1, ok := GraphNodeSocketPos(editor, editor.Kids[1], true, 0)
+	x1, y1, ok := GraphNodeSocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
@@ -240,15 +239,15 @@ func TestNodeEditorLinkCut(t *testing.T) {
 	ctx.Motion(midX, midY-10, kit.Ctrl)
 	ctx.Motion(midX, midY+20, kit.Ctrl)
 	ctx.Button(midX, midY+20, 3, true, kit.Ctrl)
-	require.Empty(t, NodeEditorLinks(editor))
+	require.Empty(t, linksGet(editor))
 
 	// a stroke that misses leaves the link.
-	NodeEditorSetLinks(editor, []Link{{0, 0, 1, 0}})
+	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
 	ctx.ContextMenu(midX, midY-70, kit.Ctrl)
 	ctx.Motion(midX, midY-60, kit.Ctrl)
 	ctx.Motion(midX, midY-50, kit.Ctrl)
 	ctx.Button(midX, midY-50, 3, true, kit.Ctrl)
-	require.Len(t, NodeEditorLinks(editor), 1)
+	require.Len(t, linksGet(editor), 1)
 }
 
 func TestNodeEditorTransformsAndZoomPins(t *testing.T) {
@@ -261,32 +260,32 @@ func TestNodeEditorTransformsAndZoomPins(t *testing.T) {
 	gy := gyOf(editor, 210)
 	require.InDelta(t, 210, sy(editor, gy), 1e-4)
 	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
-	require.Equal(t, float64(0.5), kit.GetPropNum(editor, "zoom"))
+	require.Equal(t, float64(0.5), editor.Zoom())
 
 	// zoom_at keeps the graph point under the cursor pinned.
 	beforeX, beforeY := gxOf(editor, 200), gyOf(editor, 150)
 	zoomAt(editor, 1.5, 200, 150)
-	require.InDelta(t, 0.75, kit.GetPropNum(editor, "zoom"), 1e-4)
+	require.InDelta(t, 0.75, editor.Zoom(), 1e-4)
 	require.InDelta(t, beforeX, gxOf(editor, 200), 1e-4)
 	require.InDelta(t, beforeY, gyOf(editor, 150), 1e-4)
 
 	// the wheel zooms about the pointer through the input path.
 	beforeX, beforeY = gxOf(editor, 260), gyOf(editor, 180)
 	ctx.Wheel(260, 180, 1, 0)
-	require.InDelta(t, 0.9375, kit.GetPropNum(editor, "zoom"), 1e-4)
+	require.InDelta(t, 0.9375, editor.Zoom(), 1e-4)
 	require.InDelta(t, beforeX, gxOf(editor, 260), 1e-4)
 	require.InDelta(t, beforeY, gyOf(editor, 180), 1e-4)
 
 	// zoom clamps to the SpaceNode range.
-	require.True(t, kit.SetPropNum(editor, "zoom", 100))
-	require.InDelta(t, 2.31, kit.GetPropNum(editor, "zoom"), 1e-4)
-	require.True(t, kit.SetPropNum(editor, "zoom", -1))
-	require.InDelta(t, 0.09, kit.GetPropNum(editor, "zoom"), 1e-4)
+	editor.SetZoom(100)
+	require.InDelta(t, 2.31, editor.Zoom(), 1e-4)
+	editor.SetZoom(-1)
+	require.InDelta(t, 0.09, editor.Zoom(), 1e-4)
 
 	// a pinch magnifies, a rotate is ignored.
-	require.True(t, kit.SetPropNum(editor, "zoom", 1))
+	editor.SetZoom(1)
 	require.Equal(t, 1, editorGesture(editor, &kit.InputEvent{X: 200, Y: 150}, gestureMagnify, 0.25))
-	require.InDelta(t, 1.25, kit.GetPropNum(editor, "zoom"), 1e-4)
+	require.InDelta(t, 1.25, editor.Zoom(), 1e-4)
 	require.Equal(t, 0, editorGesture(editor, &kit.InputEvent{X: 200, Y: 150}, 2, -15))
 }
 
@@ -296,12 +295,12 @@ func TestNodeEditorViewAll(t *testing.T) {
 	nodeAdd(t, editor, "B", 1000, 600, []string{"o|Out|float"})
 	nodeLayout(t, ctx, editor, 0, 0, 1)
 
-	NodeEditorViewAll(editor)
-	z := kit.GetPropNum(editor, "zoom")
+	editor.ViewAll()
+	z := editor.Zoom()
 	require.GreaterOrEqual(t, z, 0.09)
 	require.LessOrEqual(t, z, 1.0)
 
-	for _, kid := range editor.Kids {
+	for _, kid := range editor.nodes {
 		x, y, w, h := GraphNodeScreenRect(editor, kid)
 		require.GreaterOrEqual(t, x, float32(editor.X))
 		require.GreaterOrEqual(t, y, float32(editor.Y))
@@ -312,10 +311,11 @@ func TestNodeEditorViewAll(t *testing.T) {
 	// an empty editor centers at zoom 1, as the C does.
 	ctx2, editor2 := nodeRig(t, 400, 300)
 	nodeLayout(t, ctx2, editor2, 0, 0, 1)
-	NodeEditorViewAll(editor2)
-	require.Equal(t, float64(1), kit.GetPropNum(editor2, "zoom"))
-	require.Equal(t, float64(200), kit.GetPropNum(editor2, "panx"))
-	require.Equal(t, float64(150), kit.GetPropNum(editor2, "pany"))
+	editor2.ViewAll()
+	require.Equal(t, float64(1), editor2.Zoom())
+	x, y := editor2.Pan()
+	require.Equal(t, 200.0, x)
+	require.Equal(t, 150.0, y)
 }
 
 func TestNodeEditorHitNodeAndSocket(t *testing.T) {
@@ -370,11 +370,11 @@ func TestNodeDragUsesPressOrigin(t *testing.T) {
 	ctx.Press(x, y, 0)
 	ctx.Motion(x+20, y+10, 0)
 	ctx.Motion(x+40, y+30, 0)
-	require.Equal(t, 140.0, kit.GetPropNum(n, "nx"))
-	require.Equal(t, 130.0, kit.GetPropNum(n, "ny"))
+	px, py := n.Pos()
+	require.Equal(t, [2]float64{140, 130}, [2]float64{px, py})
 	ctx.Cancel(0)
-	require.Equal(t, 100.0, kit.GetPropNum(n, "nx"))
-	require.Equal(t, 100.0, kit.GetPropNum(n, "ny"))
+	px, py = n.Pos()
+	require.Equal(t, [2]float64{100, 100}, [2]float64{px, py})
 }
 
 func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
@@ -383,42 +383,44 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	n1 := nodeAdd(t, editor, "B", 300, 100, []string{"o|Out|float"})
 	n2 := nodeAdd(t, editor, "C", 100, 300, []string{"o|Out|float"})
 	nodeLayout(t, ctx, editor, 0, 0, 1)
-	NodeEditorSetLinks(editor, []Link{{0, 0, 2, 0}})
+	linksSet(editor, []indexedLink{{0, 0, 2, 0}})
 
 	// click the middle node: only it is selected, active, and raised last.
 	cx, cy := nodeCenter(editor, n1)
 	ctx.Press(cx, cy, 0)
 	ctx.Release(cx, cy, 0)
-	require.Equal(t, float64(0), kit.GetPropNum(n0, "selected"))
-	require.Equal(t, float64(1), kit.GetPropNum(n1, "selected"))
-	require.Equal(t, float64(0), kit.GetPropNum(n2, "selected"))
-	require.Equal(t, float64(1), kit.GetPropNum(n1, "active"))
-	require.Equal(t, float64(0), kit.GetPropNum(n0, "active"))
-	require.Equal(t, float64(0), kit.GetPropNum(n2, "active"))
-	require.Same(t, n1, editor.Kids[2])
-	require.Same(t, n0, editor.Kids[0])
-	require.Same(t, n2, editor.Kids[1])
-	require.Equal(t, []Link{{0, 0, 1, 0}}, NodeEditorLinks(editor)) // remapped
+	require.False(t, n0.IsSelected())
+	require.True(t, n1.IsSelected())
+	require.NotZero(t, kit.StateOf(n1)&kit.STSelect)
+	require.Zero(t, kit.StateOf(n0)&kit.STSelect)
+	require.False(t, n2.IsSelected())
+	require.True(t, n1.Active())
+	require.False(t, n0.Active())
+	require.False(t, n2.Active())
+	require.Same(t, n1, editor.node(2))
+	require.Same(t, n0, editor.node(0))
+	require.Same(t, n2, editor.node(1))
+	require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor)) // remapped
 
 	// kit.Shift adds to the selection; the new node becomes active.
 	c2x, c2y := nodeCenter(editor, n2)
 	ctx.Press(c2x, c2y, kit.Shift)
 	ctx.Release(c2x, c2y, kit.Shift)
-	require.Equal(t, float64(1), kit.GetPropNum(n1, "selected"))
-	require.Equal(t, float64(1), kit.GetPropNum(n2, "selected"))
-	require.Equal(t, float64(1), kit.GetPropNum(n2, "active"))
-	require.Equal(t, float64(0), kit.GetPropNum(n1, "active"))
+	require.True(t, n1.IsSelected())
+	require.True(t, n2.IsSelected())
+	require.True(t, n2.Active())
+	require.False(t, n1.Active())
 
 	// A selects all, kit.Alt+A deselects all.
 	ctx.Key("", "a", 0)
 
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
+	for _, kid := range editor.nodes {
+		require.True(t, kid.IsSelected())
 	}
 	ctx.Key("", "a", kit.Alt)
 
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
+	for _, kid := range editor.nodes {
+		require.False(t, kid.IsSelected())
 	}
 
 	checkBoxSelection(t, ctx, editor)
@@ -427,7 +429,7 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 func TestGraphBodyPan(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Math", 20, 20, nil)
-	check := controls.NewCheckbox()
+	check := controls.NewCheckbox("", false)
 	require.True(t, n.Add(check))
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 	r := gpu.NewRaster(700, 500)
@@ -462,8 +464,8 @@ func TestGraphBodyZoom(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Preview", 20, 20, nil)
 	body := kit.NewColumn()
-	body.Add(controls.NewButton())
-	body.Add(controls.NewCheckbox())
+	body.Add(controls.NewButton(""))
+	body.Add(controls.NewCheckbox("", false))
 	field := text.NewText()
 	body.Add(field)
 	n.Add(body)
@@ -488,7 +490,7 @@ func TestGraphBodyHidesEditor(t *testing.T) {
 			require.Same(t, field.BaseWidget(), ctx.Focus)
 			ctx.Key("x", "x", 0)
 			if hide == "zoom" {
-				NodeEditorSetZoom(editor, .25)
+				editor.SetZoom(.25)
 			} else {
 				n.SetCollapsed(true)
 			}
@@ -497,7 +499,7 @@ func TestGraphBodyHidesEditor(t *testing.T) {
 			require.Equal(t, "x", field.Text)
 			require.False(t, field.Visible())
 			n.SetCollapsed(false)
-			NodeEditorSetZoom(editor, 1)
+			editor.SetZoom(1)
 			ctx.Render(r, 700, 500, false)
 			clickWidget(t, ctx, field)
 		})
@@ -507,7 +509,7 @@ func TestGraphBodyHidesEditor(t *testing.T) {
 func TestGraphBodyContextMenu(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Math", 20, 20, nil)
-	check := controls.NewCheckbox()
+	check := controls.NewCheckbox("", false)
 	check.SetEvents(true)
 	n.Add(check)
 	nodeLayout(t, ctx, editor, 40, 30, 1)
@@ -515,7 +517,7 @@ func TestGraphBodyContextMenu(t *testing.T) {
 	ctx.ContextMenu(check.X+5, check.Y+5, 0)
 	require.Nil(t, ctx.Grab)
 	ctx.ContextMenu(check.X+5, check.Y+5, kit.Ctrl)
-	require.Same(t, editor, ctx.Grab)
+	require.Same(t, &editor.Base, ctx.Grab)
 }
 
 func clickWidget(t *testing.T, ctx *kit.Context, w kit.Widget) {
@@ -531,9 +533,9 @@ func TestGraphBodyGestures(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Math", 20, 20, []string{"o|Result|float", "i|A|float"})
 	body := kit.NewColumn()
-	button := controls.NewButton()
-	check := controls.NewCheckbox()
-	menu := menus.NewDropdown()
+	button := controls.NewButton("")
+	check := controls.NewCheckbox("", false)
+	menu := menus.NewEmptyDropdown()
 	menu.SetItems([]string{"Fast", "Exact"})
 	body.Add(button)
 	body.Add(check)
@@ -564,7 +566,7 @@ func TestGraphBodyTransforms(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	n := nodeAdd(t, editor, "Math", 20, 20, nil)
 	body := kit.NewColumn()
-	check := controls.NewCheckbox()
+	check := controls.NewCheckbox("", false)
 	body.Add(check)
 	n.Add(body)
 	nodeLayout(t, ctx, editor, 40, 30, 1)
@@ -578,7 +580,7 @@ func TestGraphBodyTransforms(t *testing.T) {
 	render()
 	require.Equal(t, old.Xmin+70, body.X)
 	require.Equal(t, old.Ymin+30, body.Y)
-	NodeEditorSetZoom(editor, 1.5)
+	editor.SetZoom(1.5)
 	render()
 	require.Greater(t, body.W, old.W())
 	require.Greater(t, body.H, old.H())
@@ -586,7 +588,23 @@ func TestGraphBodyTransforms(t *testing.T) {
 	require.Equal(t, 1.0, check.Value)
 	n.SetCollapsed(true)
 	render()
-	require.Same(t, editor, kit.Hit(editor, check.X+5, check.Y+5))
+	require.Same(t, &editor.Base, kit.Hit(editor, check.X+5, check.Y+5))
+}
+
+func TestDetachDuringValueDrag(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	n := nodeAdd(t, editor, "Math", 20, 20, []string{"i|A|float|0.500"})
+	other := nodeAdd(t, editor, "Other", 300, 20, []string{"i|A|float|0.900"})
+	nodeLayout(t, ctx, editor, 40, 30, 1)
+	x, y := int(sx(editor, n.data.x+70)), int(sy(editor, socketY(n, true, 0)))
+	ctx.Press(x, y, 0)
+	ctx.Motion(x+10, y, 0)
+	require.Equal(t, modeValue, editor.data.mode)
+	editor.Remove(n)
+	ctx.Motion(x+20, y, 0)
+	ctx.Cancel(0)
+	so, _ := sockGet(other, true, 0)
+	require.Equal(t, "0.900", so.Value)
 }
 
 func TestGraphInputValueDrags(t *testing.T) {
@@ -625,10 +643,10 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 	sel := nodeAdd(t, editor, "Selected", 20, 220, []string{"o|Out|float"})
 	act := nodeAdd(t, editor, "Active", 300, 220, []string{"o|Out|float"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
-	NodeEditorSetLinks(editor, []Link{{0, 0, 1, 0}})
-	require.True(t, kit.SetPropNum(sel, "selected", 1))
-	require.True(t, kit.SetPropNum(act, "selected", 1))
-	require.True(t, kit.SetPropNum(act, "active", 1))
+	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
+	sel.SetSelected(true)
+	act.SetSelected(true)
+	act.SetActive(true)
 
 	r := gpu.NewRaster(700, 500)
 	ctx.Render(r, 700, 500, true)
@@ -682,7 +700,7 @@ func TestNodeEditorViewAllInvalidates(t *testing.T) {
 	ctx.Layout() // the editor needs its rect before damage can land
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
-	NodeEditorViewAll(editor)
+	editor.ViewAll()
 	require.NotEmpty(t, ctx.Dirty, "view_all repaints the editor")
 }
 
@@ -694,21 +712,21 @@ func TestNodeEditorMagnifyZooms(t *testing.T) {
 	ctx, editor := nodeRig(t, 400, 300)
 	ctx.LayoutDirty = true
 	ctx.Layout()
-	before := ed(editor).zoom
+	before := editor.data.zoom
 	require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
-	require.NotEqual(t, before, ed(editor).zoom, "the editor gesture zooms")
+	require.NotEqual(t, before, editor.data.zoom, "the editor gesture zooms")
 }
 
 func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
-	build := func(t *testing.T) (*kit.Node, []*kit.Node) {
+	build := func(t *testing.T) (*NodeEditor, []*GraphNode) {
 		_, editor := nodeRig(t, 700, 500)
 
-		var nodes []*kit.Node
+		var nodes []*GraphNode
 		for i, l := range []string{"A", "B", "C", "D"} {
 			nodes = append(nodes, nodeAdd(t, editor, l, float32(20+i*10), 20, []string{"o|Out|float", "i|In|float"}))
 		}
 		// B->C, C->D, A->D
-		NodeEditorSetLinks(editor, []Link{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
+		linksSet(editor, []indexedLink{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
 
 		return editor, nodes
 	}
@@ -716,20 +734,20 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 	tests := []struct {
 		name   string
 		remove int
-		want   []Link
+		want   []indexedLink
 	}{
-		{"before link endpoints", 0, []Link{{0, 0, 1, 1}, {1, 0, 2, 1}}},
-		{"at an endpoint", 2, []Link{{0, 0, 2, 1}}},
-		{"after link endpoints", 3, []Link{{1, 0, 2, 1}}},
+		{"before link endpoints", 0, []indexedLink{{0, 0, 1, 1}, {1, 0, 2, 1}}},
+		{"at an endpoint", 2, []indexedLink{{0, 0, 2, 1}}},
+		{"after link endpoints", 3, []indexedLink{{1, 0, 2, 1}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			editor, nodes := build(t)
-			RemoveGraphNode(editor, nodes[tt.remove])
+			NodeEditorRemoveNode(editor, nodes[tt.remove])
 			require.Len(t, editor.Kids, 3)
-			require.Equal(t, tt.want, NodeEditorLinks(editor))
+			require.Equal(t, tt.want, linksGet(editor))
 
-			for _, l := range NodeEditorLinks(editor) {
+			for _, l := range linksGet(editor) {
 				require.Less(t, l.From, len(editor.Kids))
 				require.Less(t, l.To, len(editor.Kids))
 			}
@@ -737,14 +755,14 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 	}
 	t.Run("surviving links keep their nodes", func(t *testing.T) {
 		editor, nodes := build(t)
-		RemoveGraphNode(editor, nodes[0])
-		l := NodeEditorLinks(editor)[0]
-		require.Same(t, nodes[1], editor.Kids[l.From])
-		require.Same(t, nodes[2], editor.Kids[l.To])
+		NodeEditorRemoveNode(editor, nodes[0])
+		l := linksGet(editor)[0]
+		require.Same(t, nodes[1], editor.node(l.From))
+		require.Same(t, nodes[2], editor.node(l.To))
 	})
 }
 
-func checkBoxSelection(t *testing.T, ctx *kit.Context, editor *kit.Node) {
+func checkBoxSelection(t *testing.T, ctx *kit.Context, editor *NodeEditor) {
 	t.Helper()
 	// a box over everything selects all; a click on empty space clears.
 	x0, y0 := sx(editor, 20), sy(editor, 20)
@@ -753,22 +771,22 @@ func checkBoxSelection(t *testing.T, ctx *kit.Context, editor *kit.Node) {
 	ctx.Motion(int(x1), int(y1), 0)
 	ctx.Release(int(x1), int(y1), 0)
 
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
+	for _, kid := range editor.nodes {
+		require.True(t, kid.IsSelected())
 	}
 	ex, ey := sx(editor, 620), sy(editor, 470)
 	ctx.Press(int(ex), int(ey), 0)
 	ctx.Release(int(ex), int(ey), 0)
 
-	for _, kid := range editor.Kids {
-		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
+	for _, kid := range editor.nodes {
+		require.False(t, kid.IsSelected())
 	}
 }
 
-func checkValueDrags(t *testing.T, ctx *kit.Context, editor, n *kit.Node) {
+func checkValueDrags(t *testing.T, ctx *kit.Context, editor *NodeEditor, n *GraphNode) {
 	t.Helper()
 	// dragging a float field steps 0.01 per pixel; the last value is written.
-	ax, ay := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 0)))
+	ax, ay := int(sx(editor, n.data.x+70)), int(sy(editor, socketY(n, true, 0)))
 	ctx.Press(ax, ay, 0)
 	ctx.Motion(ax+10, ay, 0)
 	ctx.Release(ax+10, ay, 0)
@@ -783,16 +801,16 @@ func checkValueDrags(t *testing.T, ctx *kit.Context, editor, n *kit.Node) {
 	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
 
 	// an int field steps 1/16 per pixel and writes an integer.
-	ix, iy := int(sx(editor, gn(n).x+70)), int(sy(editor, socketY(n, true, 1)))
+	ix, iy := int(sx(editor, n.data.x+70)), int(sy(editor, socketY(n, true, 1)))
 	ctx.Press(ix, iy, 0)
 	ctx.Motion(ix+16, iy, 0)
 	ctx.Release(ix+16, iy, 0)
 	so, _ = sockGet(n, true, 1)
 	require.Equal(t, "4", so.Value)
-	require.Equal(t, "i|Count|int|4", n.Items.V[so.Item])
+	require.Equal(t, "i|Count|int|4", n.Items[so.Item])
 }
 
-func checkLinkPixels(t *testing.T, r *gpu.Raster, editor, a, b *kit.Node) {
+func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *GraphNode) {
 	t.Helper()
 	// the link's inner color (float gray) at its midpoint.
 	lx0, ly0, ok := GraphNodeSocketPos(editor, a, false, 0)

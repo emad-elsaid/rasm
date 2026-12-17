@@ -4,13 +4,16 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+
 	_ "embed"
 
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 // #region fireball-state
@@ -109,9 +112,9 @@ func (f *fireball) tick() {
 // #endregion fireball-frame
 
 // #region fireball-controls
-func (f *fireball) controls() *kit.Node {
-	slider := func(label string, value *float64, low, high float64) *kit.Node {
-		return widgets.NumberSlider(label, *value, widgets.NumberOpts{
+func (f *fireball) controls() *kit.Column {
+	slider := func(label string, value *float64, low, high float64) *number.Slider {
+		return number.NewNumberSlider(label, *value, number.NumberOpts{
 			Min:       &low,
 			Max:       &high,
 			Default:   new(*value),
@@ -123,21 +126,21 @@ func (f *fireball) controls() *kit.Node {
 		})
 	}
 	hue := slider("Hue", &f.hue, 0, 360)
-	preset := func(name string, degrees float64) *kit.Node {
-		return widgets.Button(name, widgets.ButtonOpts{
+	preset := func(name string, degrees float64) *controls.Button {
+		return controls.NewButton(name, controls.ButtonOpts{
 			OnClick: func() { hue.SetValue(degrees) },
 		})
 	}
 
-	return ui.Column(
-		ui.Panel("Flame",
+	return kit.NewColumn(
+		panel.NewPanel("Flame",
 			slider("Height", &f.heightScale, .25, 1.4),
 			slider("Speed", &f.speed, 0, 2),
 		),
-		ui.Panel("Light",
+		panel.NewPanel("Light",
 			slider("Brightness", &f.brightness, .15, 2),
 			hue,
-			ui.Row(
+			kit.NewRow(
 				preset("Amber", 30),
 				preset("Blue", 215),
 				preset("Green", 120),
@@ -151,12 +154,12 @@ func (f *fireball) controls() *kit.Node {
 // #region fireball
 func main() {
 	fire := newFireball()
-	root := ui.Split(fire.BaseWidget(), fire.controls(), ui.SplitOpts{
+	root := kit.NewSplitWith(fire, fire.controls(), kit.SplitOpts{
 		Factor: new(.64),
 	})
 	root.SetFill(true)
-	example.Run(ui.NewAppWith(
-		"fireball", [2]int{720, 420}, ui.AppOpts{
+	example.Run(app.NewAppWith(
+		"fireball", [2]int{720, 420}, app.AppOpts{
 			Padding: new(0),
 			Spacing: new(0),
 		}, root,

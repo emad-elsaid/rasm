@@ -16,14 +16,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Label creates a label node with the given text.
-func Label(text string) *kit.Node {
-	n := kit.NewLabel().BaseWidget()
-	n.Text = text
-
-	return n
-}
-
 // Px reads a raster pixel or returns zero outside the raster.
 func Px(r *gpu.Raster, x, y int) uint32 {
 	if x < 0 || y < 0 || x >= r.Width() || y >= r.Height() {

@@ -8,8 +8,7 @@ import "github.com/emad-elsaid/bui-go/kit"
 
 // Measure is image_measure: the source's size, else one unit.
 func (w *Image) Measure(rd *kit.Renderer) (int, int) {
-	n := w.BaseWidget()
-	if w, h, ok := n.ImageSize(); ok {
+	if w, h, ok := w.ImageSize(); ok {
 		return w, h
 	}
 
@@ -18,13 +17,15 @@ func (w *Image) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw is image_draw.
 func (w *Image) Draw(rd *kit.Renderer) {
-	n := w.BaseWidget()
-	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.DrawNodeImageFit(n, n.ImageFit, n.ImageFrame, box, kit.AlphaOr(n, 1, 0.5))
+	box := [4]float32{float32(w.X), float32(w.Y), float32(w.W), float32(w.H)}
+	rd.DrawNodeImageFit(&w.Base, w.ImageFit, w.ImageFrame, box, kit.AlphaOr(w, 1, 0.5))
 }
 
 // Image displays the image attached to its node.
-type Image struct{ kit.Base }
+type Image struct {
+	kit.Base
+	kit.ImageData
+}
 
 // WidgetInfo exposes the image as noninteractive content.
 func (*Image) WidgetInfo() kit.Metadata {

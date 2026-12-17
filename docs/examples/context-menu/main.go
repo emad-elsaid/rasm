@@ -4,11 +4,11 @@
 package main
 
 import (
+	application "github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -18,19 +18,19 @@ func main() {
 		return
 	}
 	// #region context-menu
-	var app *ui.App
-	target := uiwidgets.Label("Right-click here", uiwidgets.LabelOpts{})
-	ui.On(target, ui.Handlers{
-		Press: func(n *kit.Node, _ int, button, x, y int) {
+	var app *application.App
+	target := kit.NewLabel("Right-click here", kit.LabelOpts{})
+	kit.On(target, kit.Handlers{
+		Press: func(source kit.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				uimenus.MenuShow(
+				menus.MenuShow(
 					app.Ctx,
-					n,
-					[]uimenus.MenuItem{
+					source,
+					[]menus.MenuItem{
 						{Text: "Inspect"},
 						{Text: "Duplicate"},
 					},
-					uimenus.MenuOpts{
+					menus.MenuOpts{
 						Title: "Object",
 						At:    &[2]int{x, y},
 					},
@@ -38,10 +38,10 @@ func main() {
 			}
 		},
 	})
-	app = ui.NewAppWith(
+	app = application.NewAppWith(
 		"Context menu",
 		[2]int{520, 220},
-		ui.AppOpts{Padding: new(16)},
+		application.AppOpts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu
@@ -50,19 +50,19 @@ func main() {
 
 func alternate() {
 	// #region context-menu-alternate
-	var app *ui.App
-	target := uiwidgets.Label("Right-click canvas", uiwidgets.LabelOpts{})
-	ui.On(target, ui.Handlers{
-		Press: func(n *kit.Node, _ int, button, x, y int) {
+	var app *application.App
+	target := kit.NewLabel("Right-click canvas", kit.LabelOpts{})
+	kit.On(target, kit.Handlers{
+		Press: func(source kit.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				uimenus.MenuShow(
+				menus.MenuShow(
 					app.Ctx,
-					n,
-					[]uimenus.MenuItem{
+					source,
+					[]menus.MenuItem{
 						{Text: "Add note"},
 						{Text: "Clear canvas"},
 					},
-					uimenus.MenuOpts{
+					menus.MenuOpts{
 						Title: "Canvas",
 						At:    &[2]int{x, y},
 						OnPick: func(text string) {
@@ -73,10 +73,10 @@ func alternate() {
 			}
 		},
 	})
-	app = ui.NewAppWith(
+	app = application.NewAppWith(
 		"Canvas context menu",
 		[2]int{520, 220},
-		ui.AppOpts{Padding: new(16)},
+		application.AppOpts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu-alternate

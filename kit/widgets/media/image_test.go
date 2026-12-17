@@ -50,9 +50,9 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestImageMeasure(t *testing.T) {
-	n := NewImage().BaseWidget()
+	n := NewImage()
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
-	w, h := n.Widget.(kit.Measurer).Measure(testRD)
+	w, h := n.Measure(testRD)
 	require.Equal(t, 4, w)
 	require.Equal(t, 3, h)
 }
@@ -62,12 +62,12 @@ func TestImageNodeDrawsSource(t *testing.T) {
 	defer kit.ImageExit()
 	kit.SetImageBudget(1 << 20)
 	path := writeCachePNG(t, 2, 2)
-	n := NewImage().BaseWidget()
+	n := NewImage()
 	require.NotNil(t, n)
 	n.SetImageSource(path, kit.FitFill)
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 	r := drawRig(2, 2)
-	n.Widget.(kit.Drawer).Draw(testRD)
+	n.Draw(testRD)
 	// the synchronous fallback decoded during the draw
 	px := pixel(r, 0, 0)
 	require.Equal(t, uint32(0xFF000040), px&0x00FFFFFF|0xFF000000)

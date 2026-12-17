@@ -28,16 +28,16 @@ window, add this `main.go` alongside it:
 package main
 
 import (
-    "log"
+	"log"
 
-    "github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/kit/app"
 )
 
 func main() {
     lamp := NewLamp()
     lamp.On = true
 
-    app := ui.NewApp("Lamp", lamp.BaseWidget())
+    app := app.NewApp("Lamp", lamp.BaseWidget())
     defer app.Close()
     if err := app.Run(); err != nil {
         log.Print(err)
@@ -73,7 +73,7 @@ and check that the other keeps its state.
 constructors; there is no initialization hook. Constructors return their
 concrete pointer type. Pass constructed widgets directly to `Add`, `NewContext`
 or `SetHeader`; those APIs do not initialize them. Use `w.BaseWidget()` when an
-API requires `*kit.Node`. Keep widgets by pointer: adding a widget again moves
+API requires `*kit.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.
 
 See the [Custom Components gallery](/guide/custom-components) for the Lamp
@@ -115,7 +115,7 @@ A widget plugin is a plain Go package:
 There is no class registration or `Plugin` interface. Some built-in packages
 use `init` to install kernel hooks; construction uses
 typed constructors. Nothing is looked up by name: `Metadata.Name` and
-`Node.Type()` are metadata for debugging, props and accessibility only.
+`Base.Type()` are metadata for debugging, props and accessibility only.
 
 ## Wiring
 
@@ -128,11 +128,11 @@ import (
 )
 
 root := kit.NewColumn()
-root.Add(controls.NewButton())
+root.Add(controls.NewButton(""))
 ```
 
-The root `ui` package provides app and shared core helpers. Import feature
-packages such as `ui/widgets` explicitly for their constructors.
+`kit` provides shared options and containers. Import feature
+packages such as `kit/widgets/controls` explicitly for their constructors.
 
 Composite widgets import the lower-level plugins they build: `filebrowser`
 imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports
@@ -146,7 +146,7 @@ To customize a built-in widget, write a constructor or compose existing widgets.
 | Type | Contract | Wiring |
 |---|---|---|
 | Widget | `kit.Widget` and optional behavior interfaces | a package with `New<Name>()` |
-| Host | `kit.HostWindow` (or `kit.Surface`) | `ui.AppOpts.NewWindow` or direct construction |
+| Host | `kit.HostWindow` (or `kit.Surface`) | `app.AppOpts.NewWindow` or direct construction |
 | Renderer/backend | `gpu.Sink`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
 
 Widgets live under `kit/widgets/*`; hosts under `kit/host/*`; renderers under
@@ -163,14 +163,12 @@ no `kit/widgets/*` package.
 `package kit_test`, builds a widget from its own Go type, renders it and checks a
 pixel without editing `kit`.
 
-`ui/widgets/badge` is a larger example. It imports `ui/core` for `core.Opts`
-and `kit`, defines the `badge` widget and its constructor, and never imports the
-root `ui` package; neither `ui` nor `kit` imports it.
+`kit/widgets/badge` is a standalone widget built with `kit.Opts` and `kit.Base`.
 
 ## Shared options and motion
 
-`core.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
-and `Transition` on the node. A plugin that embeds `core.Opts` should call it
+`kit.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
+and `Transition` on the node. A plugin that embeds `kit.Opts` should call it
 instead of duplicating the field mapping.
 
 ## Render and surface seams
@@ -183,7 +181,7 @@ implemented through `gpu.FuncSink` callbacks.
 platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
 it. `Context.Picker` and `AppOpts.Picker` select file dialogs per app.
 `Context.A11y`/`AppOpts.A11y` is the accessibility bridge published after each
-rendered frame. `ui/app` installs the default hooks if none are configured; a raw
+rendered frame. `kit/app` installs the default hooks if none are configured; a raw
 kit app calls `a11y.Install()` before using the accessibility APIs. The first
 hook installation remains in effect for the process lifetime. `kit.NewEventKind` allocates a
 kind for a plugin event.

@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,14 +16,14 @@ func main() {
 		return
 	}
 	// #region meter
-	node := uiwidgets.Meter(72)
+	node := meter.NewMeter(72)
 	// #endregion meter
 	example.Show("meter", 440, 100, node)
 }
 
 func alternate() {
 	// #region meter-alternate
-	node := uiwidgets.Meter(0.72, uiwidgets.MeterOpts{
+	node := meter.NewMeter(0.72, meter.MeterOpts{
 		Min:     new(0.0),
 		Max:     new(1.0),
 		Low:     new(0.2),

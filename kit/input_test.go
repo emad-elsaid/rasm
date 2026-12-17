@@ -121,7 +121,7 @@ func newEventClass(log *eventLog, cursor int) *eventClass {
 }
 
 type hotWidget struct {
-	*Node
+	*Base
 	*eventLog
 }
 
@@ -137,7 +137,7 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 // the class hook is `leave` only; the enter count rides on raw events
 // we can't see. Track hover directly instead.
 
-func inputRig(t *testing.T) (*Context, *Node, *hotWidget) {
+func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
@@ -148,7 +148,7 @@ func inputRig(t *testing.T) (*Context, *Node, *hotWidget) {
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &eventLog{}
 	w := newHotChild(log, 10, 10, 50, 30)
-	root.Add(w.Node)
+	root.Add(w.Base)
 
 	return ctx, root, w
 }
@@ -156,8 +156,8 @@ func inputRig(t *testing.T) (*Context, *Node, *hotWidget) {
 func TestPressReleaseClicks(t *testing.T) {
 	ctx, _, w := inputRig(t)
 	require.Equal(t, 1, ctx.Press(20, 20, 0))
-	require.Equal(t, w.Node, ctx.Grab)
-	require.Equal(t, w.Node, ctx.Hover)
+	require.Equal(t, w.Base, ctx.Grab)
+	require.Equal(t, w.Base, ctx.Hover)
 	require.Equal(t, 1, w.press)
 	require.Equal(t, 1, ctx.Release(20, 20, 0))
 	require.Nil(t, ctx.Grab)
@@ -168,7 +168,7 @@ func TestPressReleaseClicks(t *testing.T) {
 func TestHoverEnterLeave(t *testing.T) {
 	ctx, _, w := inputRig(t)
 	ctx.Motion(20, 20, 0)
-	require.Equal(t, w.Node, ctx.Hover)
+	require.Equal(t, w.Base, ctx.Hover)
 	ctx.Motion(200, 150, 0) // outside the widget
 	require.Nil(t, ctx.Hover)
 	require.Equal(t, 1, w.leave)
@@ -224,7 +224,7 @@ func TestCancelPress(t *testing.T) {
 
 func TestDisabledWidgetIgnoresPress(t *testing.T) {
 	ctx, _, w := inputRig(t)
-	SetPropNum(w.Node, "enabled", 0)
+	w.SetEnabled(false)
 	ctx.Press(20, 20, 0)
 	require.Nil(t, ctx.Grab)
 	require.Zero(t, w.press)
@@ -239,8 +239,8 @@ func TestKeyRouting(t *testing.T) {
 
 	// focus takes precedence
 	other := newHotChild(&eventLog{}, 100, 100, 20, 20)
-	ctx.Root.Add(other.Node)
-	ctx.Focus = other.Node
+	ctx.Root.Add(other.Base)
+	ctx.Focus = other.Base
 	ctx.Key("b", "b", 0)
 	require.Equal(t, 1, other.key)
 }
@@ -269,20 +269,21 @@ func TestKeyBindingEmitsCall(t *testing.T) {
 
 func TestUndoKeys(t *testing.T) {
 	ctx, root, _ := inputRig(t)
-	n := NewColumn().BaseWidget()
+	n := &valueTestWidget{}
+	InitBase(n, &n.Scalar)
 	root.Add(n)
 	inputBegin(ctx)
-	SetPropNum(n, "set_value", 5)
+	n.SetValue(5)
 	inputEnd(ctx)
 
 	// Ctrl+Z through the key path
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
-	require.InDelta(t, 0.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 0.0, n.Value, 0)
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl|Shift))
-	require.InDelta(t, 5.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 5.0, n.Value, 0)
 	require.Equal(t, 1, ctx.Key("", "z", Ctrl))
 	require.Equal(t, 1, ctx.Key("", "y", Ctrl))
-	require.InDelta(t, 5.0, GetPropNum(n, "value"), 0)
+	require.InDelta(t, 5.0, n.Value, 0)
 }
 
 func TestCursorFollowsHoverAndDrag(t *testing.T) {
@@ -359,8 +360,8 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	var opened *Node
-	ctx.ContextMenuOpener = func(c *Context, owner *Node, items []MenuItem, label, current string, x, y int) *Node {
+	var opened *Base
+	ctx.ContextMenuOpener = func(c *Context, owner *Base, items []MenuItem, label, current string, x, y int) *Base {
 		opened = owner
 
 		return nil
@@ -381,13 +382,13 @@ func TestContextMenuOpenersAreIndependent(t *testing.T) {
 	defer first.Free()
 	defer second.Free()
 	calls := [2]int{}
-	first.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
+	first.ContextMenuOpener = func(*Context, *Base, []MenuItem, string, string, int, int) *Base {
 		calls[0]++
 
 		return nil
 	}
 
-	second.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
+	second.ContextMenuOpener = func(*Context, *Base, []MenuItem, string, string, int, int) *Base {
 		calls[1]++
 
 		return nil
@@ -445,7 +446,7 @@ func TestModalTakesPress(t *testing.T) {
 
 	// now the widget takes it again
 	ctx.Press(20, 20, 0)
-	require.Equal(t, w.Node, ctx.Grab)
+	require.Equal(t, w.Base, ctx.Grab)
 	_ = root
 }
 
@@ -453,7 +454,7 @@ func TestPopupsCloseOnOutsideClick(t *testing.T) {
 	ctx, _, w := inputRig(t)
 	pop := NewColumn().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
-	ctx.OpenPopup(pop, w.Node, nil)
+	ctx.OpenPopup(pop, w.Base, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
 	ctx.Press(20, 20, 0) // outside the popup
@@ -462,13 +463,13 @@ func TestPopupsCloseOnOutsideClick(t *testing.T) {
 
 func TestKeyEventsNodeSeesKeysFirst(t *testing.T) {
 	ctx, _, w := inputRig(t)
-	w.Flags |= NFEvents
-	ctx.Focus = w.Node
+	w.SetEvents(true)
+	ctx.Focus = w.Base
 	var sawKey int
 	ctx.Tap = func(e Event) {
 		n, kind, _, _, _ := rawOf(e)
 		if kind == EvKey {
-			require.Same(t, w.Node, n)
+			require.Same(t, w.Base, n)
 			sawKey++
 			ctx.KeyTaken() // the binding acted on it
 		}
@@ -526,7 +527,7 @@ func TestScrollHorizontalIsShiftWheel(t *testing.T) {
 
 func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 	ctx, root, _ := inputRig(t)
-	root.Flags |= NFEvents
+	root.SetEvents(true)
 	var ref any
 	ctx.Tap = func(e Event) {
 		n, kind, r, a, b := rawOf(e)
@@ -546,10 +547,10 @@ func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 
 type wheelViewer struct {
 	*customTestClass
-	viewer *Node
+	viewer *scrollTestWidget
 }
 
-func (v wheelViewer) Event(_ any, _ *Node, e *CustomEvent) int {
+func (v wheelViewer) Event(_ *Custom, e *CustomEvent) int {
 	if e.Type != CustomWheel {
 		return 0
 	}
@@ -559,20 +560,21 @@ func (v wheelViewer) Event(_ any, _ *Node, e *CustomEvent) int {
 }
 
 func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
-	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 40, h: 20}, nil)
-	viewer := InitBase(newScrollTestWidget()) // a view the handler can move
+	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 40, h: 20})
+	viewer := newScrollTestWidget()
+	InitBase(viewer) // a view the handler can move
 	n.Parent.Add(viewer)
-	require.True(t, CustomSet(n, wheelViewer{&customTestClass{w: 40, h: 20}, viewer}, nil))
+	require.True(t, n.SetContent(wheelViewer{&customTestClass{w: 40, h: 20}, viewer}))
 	var views int
 	ctx.Tap = func(e Event) {
 		if _, kind, _, _, _ := rawOf(e); kind == EvView {
 			views++
 		}
 	}
-	SetPropNum(viewer, "viewevents", 1)
+	viewer.SetViewEvents(true)
 	f0, l0 := ViewFractions(viewer, 0)
 	f1, l1 := ViewFractions(viewer, 1)
-	viewer.ViewSeen = [4]float32{f0, l0, f1, l1}
+	*viewer.viewSeen = [4]float32{f0, l0, f1, l1}
 
 	require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
 	require.Greater(t, views, 0, "a view change inside the handler reaches the host")
@@ -621,23 +623,32 @@ func TestValuePasteTrimsASCIIOnly(t *testing.T) {
 	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
 }
 
-func TestVectorKeyCopyPaste(t *testing.T) {
-	root := NewColumn().BaseWidget()
-	root.Flags |= NFVector
+func TestDragToggleRequiresAValue(t *testing.T) {
+	root := NewColumn()
 	ctx := NewContext(root)
-	a, b := NewBox().BaseWidget(), NewBox().BaseWidget()
+	defer ctx.Free()
+	root.Meta.DragGroup = DragGroupToggle
+	ctx.StartDragToggle(DragGroupToggle, 1)
+	require.Zero(t, ctx.dragToggleApply(&root.Base))
+}
+
+func TestVectorKeyCopyPaste(t *testing.T) {
+	root := NewColumn()
+	root.Vector = true
+	ctx := NewContext(root)
+	a, b := newPropFixture(), newPropFixture()
 	a.Value, b.Value = 1, 2
 	root.Add(a)
 	root.Add(b)
 
-	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
+	require.Equal(t, 1, root.Key(&InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
 	require.Equal(t, "[1.000, 2.000]", ctx.ClipboardGet())
 
 	ctx.ClipboardSet("[4, 5]")
-	require.Equal(t, 1, vectorKey(root, &InputEvent{Keysym: "v", Mods: Ctrl | Alt}))
+	require.Equal(t, 1, root.Key(&InputEvent{Keysym: "v", Mods: Ctrl | Alt}))
 	require.InDelta(t, 4.0, a.Value, 0)
 	require.InDelta(t, 5.0, b.Value, 0)
 
 	// without both modifiers it is not the vector's key
-	require.Zero(t, vectorKey(root, &InputEvent{Keysym: "c", Mods: Ctrl}))
+	require.Zero(t, root.Key(&InputEvent{Keysym: "c", Mods: Ctrl}))
 }

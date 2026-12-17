@@ -63,11 +63,20 @@ func (ctx *Context) SetAnimationClock(now func() float64) {
 	ctx.AnimT += delta
 }
 
-func animTarget(n *Node) float32 {
+// AnimationProgress stores the eased fraction of a widget transition.
+type AnimationProgress struct{ Anim float32 }
+
+func (a *AnimationProgress) progress() *float32 {
+	return &a.Anim
+}
+
+type transitioning interface{ progress() *float32 }
+
+func animTarget(n *Base) float32 {
 	if c, ok := n.Widget.(Animator); ok {
 		return c.AnimTarget()
 	}
-	if n.Flags&NFCollapsed != 0 {
+	if collapsed(n) {
 		return 0
 	}
 
@@ -75,9 +84,15 @@ func animTarget(n *Node) float32 {
 }
 
 // AnimBegin is bk_anim_start.
-func (ctx *Context) AnimBegin(n *Node) {
+func (ctx *Context) AnimBegin(widget Widget) {
+	n := BaseOf(widget)
+	a, ok := n.owner().(transitioning)
+	if !ok {
+		return
+	}
+	progress := a.progress()
 	if ctx == nil || !animationsOn.Load() {
-		n.Anim = animTarget(n)
+		*progress = animTarget(n)
 
 		return
 	}
@@ -87,7 +102,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 		if ctx.Anim[i] == n {
 			// already running: reverse from where it is
 			ctx.AnimStart[i] = now
-			ctx.AnimFrom[i] = n.Anim
+			ctx.AnimFrom[i] = *progress
 
 			return
 		}
@@ -98,7 +113,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 		}
 		ctx.Anim = append(ctx.Anim, n)
 		ctx.AnimStart = append(ctx.AnimStart, now)
-		ctx.AnimFrom = append(ctx.AnimFrom, n.Anim)
+		ctx.AnimFrom = append(ctx.AnimFrom, *progress)
 		ctx.Request()
 	}
 }
@@ -114,6 +129,7 @@ func (ctx *Context) animStep() {
 	ctx.AnimT = now
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
 		n := ctx.Anim[i]
+		progress := n.Widget.(transitioning).progress()
 		target := animTarget(n)
 		time := n.Meta.AnimTime
 		fac := float32((now - ctx.AnimStart[i]) / pickTime(time))
@@ -123,13 +139,13 @@ func (ctx *Context) animStep() {
 			fac = min(float32(math.Sqrt(float64(max(fac, 0)))), 1)
 		}
 		if fac >= 1 {
-			n.Anim = target
+			*progress = target
 		} else {
-			n.Anim = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
+			*progress = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
 		}
-		stale(n)      // its size follows `anim`
+		n.Stale()     // its size follows `anim`
 		Invalidate(n) // its pixels follow it, even when its rect stays
-		if n.Anim == target {
+		if *progress == target {
 			last := len(ctx.Anim) - 1
 			ctx.Anim[i] = ctx.Anim[last]
 			ctx.AnimStart[i] = ctx.AnimStart[last]
@@ -158,7 +174,9 @@ func (ctx *Context) Animating() bool {
 }
 
 // AnimRunning is bk_anim_running: n is in the animation list.
-func (ctx *Context) AnimRunning(n *Node) bool {
+func (ctx *Context) AnimRunning(widget Widget) bool {
+	n := BaseOf(widget)
+
 	return slices.Contains(ctx.Anim, n)
 }
 

@@ -17,9 +17,9 @@ import (
 func kitDemo() {
 	const W, H = 480, 360
 	r := gpu.NewRaster(W, H)
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
-	ctx.ContextMenuOpener = menus.OpenMenu
+	menus.Bind(ctx)
 	kit.SetAnimations(false)
 
 	scene := demoscene.Build(root)

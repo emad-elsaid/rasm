@@ -4,20 +4,23 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uipopover "github.com/emad-elsaid/bui-go/ui/popover"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region popover-open
-	pop := uipopover.Popover("Settings", uipopover.PopoverOpts{Icon: "PREFERENCES"},
-		uiwidgets.Checkbox("Wireframe", true, uiwidgets.CheckOpts{}),
-		uiwidgets.NumberSlider("Size", 0.5, uiwidgets.NumberOpts{}),
-		uiwidgets.Label("Popover body", uiwidgets.LabelOpts{}),
+	pop := menus.NewPopoverButton("Settings", menus.PopoverOpts{Icon: "PREFERENCES"},
+		controls.NewCheckbox("Wireframe", true, controls.CheckOpts{}),
+		number.NewNumberSlider("Size", 0.5, number.NumberOpts{}),
+		kit.NewLabel("Popover body", kit.LabelOpts{}),
 	)
-	app := ui.NewAppWith("Popover", [2]int{520, 260}, ui.AppOpts{
+	app := app.NewAppWith("Popover", [2]int{520, 260}, app.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, pop)

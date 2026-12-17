@@ -112,17 +112,17 @@ func ImeSetCaret(c *ImeComp, x, y, w, h int) {
 }
 
 // imeComp is bk_ime_comp: the composition of the node being edited.
-func imeComp(n *Node) *ImeComp {
+func imeComp(n *Base) *ImeComp {
 	if n == nil || !n.Enabled() {
 		return nil
 	}
-	if n.Edit != nil {
+	if activeEdit(n) != nil {
 		// number fields, passwords and hotkey fields take no IME
-		if n.Edit.Mask != 0 || n.Has(CapNoIme) {
+		if activeEdit(n).Mask != 0 || n.Has(CapNoIme) {
 			return nil
 		}
 
-		return &n.Edit.Ime
+		return &activeEdit(n).Ime
 	}
 	if n.Has(CapMultilineInput) {
 		if c, ok := n.Widget.(IMEProvider); ok {
@@ -146,8 +146,8 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 		c.Composing = true
 		imeCompSet(c, &imeNone)
 		// the composition replaces the selection
-		if f.Edit != nil {
-			f.Edit.DeleteSelection()
+		if activeEdit(f) != nil {
+			activeEdit(f).DeleteSelection()
 		} else if c, ok := f.Widget.(SelectionDeleter); ok {
 			c.DeleteSelection()
 		}
@@ -215,12 +215,12 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	if imeComp(f) == nil || (before <= 0 && after <= 0) {
 		return false
 	}
-	if f.Edit == nil {
+	if activeEdit(f) == nil {
 		c, ok := f.Widget.(SurroundingDeleter)
 
 		return ok && c.DeleteSurrounding(before, after)
 	}
-	te := f.Edit
+	te := activeEdit(f)
 	a, b := imeRuneRange(te.Text, te.Caret, before, after)
 	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
 	na := utf8.RuneCountInString(te.Text[te.Caret:b])
@@ -298,6 +298,6 @@ func (ctx *Context) ImeState() (ImeState, bool) {
 
 // imeCtxState is the C Context's ime struct: what ImeState last reported.
 type imeCtxState struct {
-	node  *Node
+	node  *Base
 	state ImeState
 }

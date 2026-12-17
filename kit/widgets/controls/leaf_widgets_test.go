@@ -25,10 +25,10 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func leafRig(t *testing.T) (*kit.Context, *kit.Node) {
+func leafRig(t *testing.T) (*kit.Context, *kit.Column) {
 	t.Helper()
 	drawRig(240, 120)
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 240, 120
 	root.X, root.Y, root.W, root.H = 0, 0, 240, 120
@@ -38,39 +38,49 @@ func leafRig(t *testing.T) (*kit.Context, *kit.Node) {
 
 func TestButtonClick(t *testing.T) {
 	ctx, root := leafRig(t)
-	b := NewButton().BaseWidget()
+	b := NewButton("")
 	b.Text = "Run"
 	root.Add(b)
 	ctx.Layout()
 	clicks := 0
-	b.OnClick = func(*kit.Node) { clicks++ }
+	b.OnClick = func() { clicks++ }
 	var events int
 	ctx.Tap = func(e kit.Event) {
 		if e.EventKind() == kit.EventKind(kit.EvClick) {
 			events++
 		}
 	}
-	require.Equal(t, 1, b.Widget.(kit.Presser).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, b.Press(&kit.InputEvent{}))
 	// the release only clicks inside
-	b.Widget.(kit.Releaser).Release(&kit.InputEvent{Inside: false})
+	b.Release(&kit.InputEvent{Inside: false})
 	require.Zero(t, clicks)
-	b.Widget.(kit.Releaser).Release(&kit.InputEvent{Inside: true})
+	b.Release(&kit.InputEvent{Inside: true})
 	require.Equal(t, 1, clicks)
 	require.Equal(t, 1, events)
 
 	// Return clicks too
-	b.Widget.(kit.KeyHandler).Key(&kit.InputEvent{Keysym: "Return"})
+	b.Key(&kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 }
 
+func TestButtonThemeState(t *testing.T) {
+	b := NewButton("Save")
+	require.Zero(t, kit.StateOf(b)&(kit.STNoEmboss|kit.STActiveDefault))
+	b.SetActiveDefault(true)
+	require.NotZero(t, kit.StateOf(&b.Base)&kit.STActiveDefault)
+	b.SetActiveDefault(false)
+	require.Zero(t, kit.StateOf(b)&kit.STActiveDefault)
+	require.NotZero(t, kit.StateOf(NewIconButton("FILE"))&kit.STNoEmboss)
+}
+
 func TestButtonMeasure(t *testing.T) {
-	b := NewButton().BaseWidget()
+	b := NewButton("")
 	b.Text = "Hi"
 	w, h := kit.Natural(b, testRD)
 	require.Equal(t, testRD.Unit(), h)
 	require.GreaterOrEqual(t, w, 3*testRD.Unit())
 
-	empty := NewButton().BaseWidget()
+	empty := NewButton("")
 	w, _ = kit.Natural(empty, testRD)
 	require.Equal(t, testRD.Unit(), w)
 }
@@ -79,20 +89,20 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
 	ctx, root := leafRig(t)
-	cb := NewCheckbox().BaseWidget()
+	cb := NewCheckbox("", false)
 	cb.Label = "Option"
 	root.Add(cb)
 	ctx.Layout()
 
-	require.Equal(t, 1, cb.Widget.(kit.Presser).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, cb.Press(&kit.InputEvent{}))
 	require.InDelta(t, 1.0, cb.Value, 0)
 	require.True(t, ctx.DtActive != 0)
 	require.Equal(t, kit.DragGroupToggle, ctx.DtGroup)
 
-	s, ok := cb.Widget.(kit.TextProvider).ToText()
+	s, ok := cb.ToText()
 	require.True(t, ok)
 	require.Equal(t, "True", s)
-	require.True(t, cb.Widget.(kit.TextParser).FromText("no"))
+	require.True(t, cb.FromText("no"))
 	require.InDelta(t, 0.0, cb.Value, 0)
 
 	// checked and unchecked boxes draw different colors
@@ -119,9 +129,25 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	require.Greater(t, checked, unchecked)
 }
 
+func TestHTMLCheckboxTogglesOnlyOnReleaseInside(t *testing.T) {
+	ctx, root := leafRig(t)
+	cb := NewCheckbox("Option", false)
+	cb.SetHTML(true)
+	root.Add(cb)
+	ctx.Layout()
+	cb.Press(&kit.InputEvent{})
+	require.Zero(t, ctx.DtActive)
+	cb.Release(&kit.InputEvent{})
+	require.Zero(t, cb.Value)
+	cb.Press(&kit.InputEvent{})
+	require.Zero(t, cb.Value)
+	cb.Release(&kit.InputEvent{Inside: true})
+	require.Equal(t, 1.0, cb.Value)
+}
+
 func TestToggleDrawsSelection(t *testing.T) {
 	ctx, root := leafRig(t)
-	tg := NewToggle().BaseWidget()
+	tg := NewToggle("", false)
 	tg.Label = "Bold"
 	tg.Value = 1
 	root.Add(tg)
@@ -136,7 +162,7 @@ func TestToggleDrawsSelection(t *testing.T) {
 }
 
 func TestDecoratorMeasure(t *testing.T) {
-	d := NewDecorator().BaseWidget()
+	d := NewDecorator(false)
 	w, h := kit.Natural(d, testRD)
 	require.Equal(t, testRD.Unit(), w)
 	require.Equal(t, testRD.Unit(), h)
@@ -145,12 +171,12 @@ func TestDecoratorMeasure(t *testing.T) {
 func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(text string) []uint32 {
-		n := NewButton().BaseWidget()
+		n := NewButton("")
 		n.Text = text
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		n.SetImageSource("/nonexistent/button.png", kit.FitContain)
 		r := drawRig(80, 24)
-		n.Widget.(kit.Drawer).Draw(testRD)
+		n.Draw(testRD)
 
 		return append([]uint32(nil), r.Pixels()...)
 	}
@@ -159,19 +185,29 @@ func TestButtonImageRefDrawsNoLabel(t *testing.T) {
 
 func TestRadioSelection(t *testing.T) {
 	kit.SetScale(1)
-	r := NewRadio().BaseWidget()
+	r := NewRadio()
 	r.Label = "Pick"
 	w, h := kit.Natural(r, testRD)
 	require.Equal(t, testRD.Unit()+int(testRD.TextWidth(r.Label, false))+testRD.Pad(), w)
 	require.Equal(t, testRD.Unit(), h)
 	require.Zero(t, r.Value)
 
-	require.Equal(t, 1, radioPress(r))
+	require.Equal(t, 1, r.Press(&kit.InputEvent{}))
 	require.InDelta(t, 1.0, r.Value, 0)
-	text, ok := radioToText(r)
+	text, ok := r.ToText()
 	require.True(t, ok)
 	require.Equal(t, "1", text)
 	// a radio only ever turns itself on
-	radioPress(r)
+	r.Press(&kit.InputEvent{})
 	require.InDelta(t, 1.0, r.Value, 0)
+}
+
+func TestSetIconOnAssigns(t *testing.T) {
+	n := NewToggle("", false)
+	n.SetIcon(3)
+	n.SetIconOn(7)
+	require.Equal(t, 7, n.IconOn)
+	n.SetIconOn(0)
+	require.Equal(t, 0, n.IconOn)
+	require.Equal(t, 3, n.Icon)
 }

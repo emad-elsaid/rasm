@@ -4,7 +4,15 @@
 package kit
 
 // Label displays text, an icon, or an image.
-type Label struct{ Base }
+type Label struct {
+	Base
+	ImageData
+	Caption
+	LeadingIcon
+	TextTint
+	Align int
+	Bold  bool
+}
 
 // WidgetInfo returns the label widget's class metadata.
 func (*Label) WidgetInfo() Metadata {
@@ -13,13 +21,12 @@ func (*Label) WidgetInfo() Metadata {
 
 // Measure sizes the label to its image or widest line of text.
 func (w *Label) Measure(rd *Renderer) (int, int) {
-	n := w.BaseWidget()
-	if iw, ih, ok := n.ImageSize(); ok && n.Text == "" {
+	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
 		return iw, ih
 	}
 
 	widest, lines := 0, 1
-	for line := n.Text; ; lines++ {
+	for line := w.Text; ; lines++ {
 		end := -1
 
 		for i := range len(line) {
@@ -32,7 +39,7 @@ func (w *Label) Measure(rd *Renderer) (int, int) {
 		if end >= 0 {
 			part = line[:end]
 		}
-		if width := int(rd.ContentWidth(part, n.Icon, n.Flags&NFBold != 0)); width > widest {
+		if width := int(rd.ContentWidth(part, w.Icon, w.Bold)); width > widest {
 			widest = width
 		}
 		if end < 0 {
@@ -52,8 +59,8 @@ func (w *Label) Measure(rd *Renderer) (int, int) {
 func (w *Label) Draw(rd *Renderer) {
 	n := w.BaseWidget()
 	color := rd.ThemeSnapshot().Text
-	if n.HasColorText {
-		color = n.ColorText
+	if w.HasColorText {
+		color = w.ColorText
 	}
 	if !n.Enabled() {
 		color[3] /= 2
@@ -61,19 +68,24 @@ func (w *Label) Draw(rd *Renderer) {
 	rect := NodeRect(n)
 	if nodeImageRef(n) != nil {
 		rd.nodeImageDraw(n, rect, AlphaOr(n, 1, 0.5))
-		if n.Text == "" {
+		if w.Text == "" {
 			return
 		}
 	}
-	if n.Icon != 0 {
-		rd.TextIcon(rect, n.Text, n.Icon, color, n.Align, n.Enabled())
+	if w.Icon != 0 {
+		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
 	} else {
-		rd.TextInPad(rect, n.Text, color, n.Align, n.Flags&NFBold != 0, int(rd.Px()))
+		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
 	}
 }
 
 // Separator reserves space with an optional dividing line.
-type Separator struct{ Base }
+type Separator struct {
+	Vertical, Line bool
+	Base
+
+	FactorValue
+}
 
 // WidgetInfo returns the separator widget's class metadata.
 func (*Separator) WidgetInfo() Metadata {
@@ -82,24 +94,23 @@ func (*Separator) WidgetInfo() Metadata {
 
 // Measure reserves thickness perpendicular to the divider.
 func (w *Separator) Measure(rd *Renderer) (int, int) {
-	n := w.BaseWidget()
-	size := max(1, int(n.Factor*float64(rd.Unit())))
-	if n.Flags&NFVertical != 0 {
+	size := max(1, int(w.Factor*float64(rd.Unit())))
+	if w.Vertical {
 		return size, 0
 	}
 
 	return 0, size
 }
 
-// Draw paints a centered line when NFLine is set.
+// Draw paints a centered line when Line is enabled.
 func (w *Separator) Draw(rd *Renderer) {
 	n := w.BaseWidget()
-	if n.Flags&NFLine == 0 {
+	if !w.Line {
 		return
 	}
 	rect := NodeRect(n)
 	color := RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
-	if n.Flags&NFVertical != 0 {
+	if w.Vertical {
 		rd.FillF(float32(rect.Xmin)+float32(rect.W()/2), float32(rect.Ymin), 1, float32(rect.H()), color)
 	} else {
 		rd.FillF(float32(rect.Xmin), float32(rect.Ymin)+float32(rect.H()/2), float32(rect.W()), 1, color)
@@ -107,7 +118,10 @@ func (w *Separator) Draw(rd *Renderer) {
 }
 
 // Box groups a column of children on a themed background.
-type Box struct{ Base }
+type Box struct {
+	Base
+	StackLayout
+}
 
 // WidgetInfo returns the box widget's class metadata.
 func (*Box) WidgetInfo() Metadata {
@@ -116,12 +130,12 @@ func (*Box) WidgetInfo() Metadata {
 
 // Measure computes the natural size of the enclosed column.
 func (w *Box) Measure(rd *Renderer) (int, int) {
-	return rd.columnMeasure(w.BaseWidget())
+	return rd.columnMeasure(w)
 }
 
 // Arrange stacks children within the box padding.
 func (w *Box) Arrange(rd *Renderer) {
-	rd.columnArrange(w.BaseWidget())
+	rd.columnArrange(w)
 }
 
 // Draw paints the themed background with the configured corners.
@@ -132,7 +146,8 @@ func (w *Box) Draw(rd *Renderer) {
 }
 
 // DrawTree is bk_draw_tree: the frame's draw pass over a node subtree.
-func DrawTree(n *Node, rd *Renderer) {
+func DrawTree(widget Widget, rd *Renderer) {
+	n := BaseOf(widget)
 	if !n.Visible() {
 		return
 	}
@@ -146,7 +161,7 @@ func DrawTree(n *Node, rd *Renderer) {
 	drawTreeIn(n, rd)
 }
 
-func drawLift(rd *Renderer) *Node {
+func drawLift(rd *Renderer) *Base {
 	if rd.Ctx == nil {
 		return nil
 	}
@@ -155,13 +170,14 @@ func drawLift(rd *Renderer) *Node {
 }
 
 // DrawKids is DrawTree over every child; a lifted node draws last.
-func DrawKids(n *Node, rd *Renderer) {
+func DrawKids(widget Widget, rd *Renderer) {
+	n := BaseOf(widget)
 	drawFilteredKids(n, rd, nil)
 }
 
-func drawFilteredKids(n *Node, rd *Renderer, shown func(*Node) bool) {
+func drawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 	lift := drawLift(rd)
-	var deferred *Node
+	var deferred *Base
 
 	for _, k := range n.Kids {
 		if shown != nil && !shown(k) {
@@ -178,7 +194,7 @@ func drawFilteredKids(n *Node, rd *Renderer, shown func(*Node) bool) {
 	}
 }
 
-func drawTreeIn(n *Node, rd *Renderer) {
+func drawTreeIn(n *Base, rd *Renderer) {
 	if c, ok := n.Widget.(TreeDrawer); ok {
 		c.DrawTree(rd)
 

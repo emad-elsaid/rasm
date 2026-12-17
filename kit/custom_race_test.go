@@ -15,7 +15,7 @@ func (*frameCounter) NaturalSize() (int, int) {
 	return 20, 20
 }
 
-func (f *frameCounter) Frame(any, *Node) {
+func (f *frameCounter) Frame(*Custom) {
 	(*f)++
 }
 
@@ -35,8 +35,8 @@ func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 			defer ctx.Free()
 
 			for range 40 {
-				n := NewCustom().BaseWidget()
-				CustomSet(n, &frames[g], nil)
+				n := NewCustom()
+				n.SetContent(&frames[g])
 				root.Add(n)
 				n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 				ctx.Configure(120, 80)

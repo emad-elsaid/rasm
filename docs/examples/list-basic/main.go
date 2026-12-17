@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiviews "github.com/emad-elsaid/bui-go/ui/views"
 )
 
 func main() {
@@ -15,9 +16,9 @@ func main() {
 		return
 	}
 	// #region list-basic
-	list := uiviews.ListView(
+	list := lists.NewListView(
 		[]string{"Cube", "Camera", "Light", "Mesh", "Empty"},
-		0, uiviews.ListViewOpts{
+		0, lists.ListViewOpts{
 			Rows: 5,
 			Icons: []string{
 				"MESH_CUBE", "CAMERA_DATA", "LIGHT",
@@ -30,9 +31,9 @@ func main() {
 
 func alternate() {
 	// #region list-basic-alternate
-	list := uiviews.ListView(
+	list := lists.NewListView(
 		[]string{"Sphere", "Suzanne", "Cylinder", "Plane"}, 1,
-		uiviews.ListViewOpts{
+		lists.ListViewOpts{
 			Rows: 4,
 			Icons: []string{
 				"MESH_UVSPHERE", "MESH_MONKEY",

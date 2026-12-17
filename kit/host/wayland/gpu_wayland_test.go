@@ -167,8 +167,7 @@ func TestWaylandVulkanLive(t *testing.T) {
 	t.Setenv("BUI_UI_SCALE", "1")
 
 	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton().BaseWidget()
-	child.Text = "VK"
+	child := controls.NewButton("VK")
 	root.Add(child)
 	ctx := kit.NewContext(root)
 

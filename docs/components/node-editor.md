@@ -1,6 +1,6 @@
 # NodeEditor
 
-`ui/nodes` creates a pan-and-zoom canvas. Drag headers to move nodes,
+`kit/widgets/nodeedit` creates a pan-and-zoom canvas. Drag headers to move nodes,
 connect sockets, or drag links away to unlink. Middle mouse pans;
 wheel zooms.
 
@@ -8,22 +8,22 @@ wheel zooms.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `nodes` | `[]*kit.Node` | Graph nodes displayed on the canvas. |
-| `Links` | `[]nodes.NodeLink` | Initial socket connections. |
+| `nodes` | `[]*nodeedit.GraphNode` | Graph nodes displayed on the canvas. |
+| `Links` | `[]nodeedit.NodeLink` | Initial socket connections. |
 | `Height` | `*float64` | Natural height in units; defaults to 14. |
-| `OnLinks` | `func([]nodes.NodeLink)` | Called after link changes. |
-| `OnDelete` | `func([]*kit.Node)` | Deletion; nil removes nodes. |
+| `OnLinks` | `func([]nodeedit.NodeLink)` | Called after link changes. |
+| `OnDelete` | `func([]*nodeedit.GraphNode)` | Deletion; nil removes nodes. |
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| Motion props | `map[string]any` | Initial, animate, transition. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
-Construct with `nodes.NodeEditor(nodes, nodes.NodeEditorOpts{...})`.
+Construct with `nodeedit.NewNodeEditorWith(nodes, nodeedit.NodeEditorOpts{...})`.
 `NodeLink` uses `From`/`To` node pointers and `Out`/`In` socket indexes;
 alternatively use `FromIndex`/`ToIndex`. Programmatic helpers include
-`NodeEditorLinks`, `SetNodeEditorLinks`, `NodeEditorZoom`, and
-`SetNodeEditorZoom`.
+`nodeedit.NodeEditorNodeLinks`, `nodeedit.SetNodeEditorLinks`, `editor.Zoom()` and `editor.SetZoom(z)`.
 
 ## Examples
 

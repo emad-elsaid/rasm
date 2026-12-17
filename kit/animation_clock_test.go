@@ -15,8 +15,8 @@ func TestContextAnimationClocksAreIndependent(t *testing.T) {
 	ctx1.SetAnimationClock(func() float64 { return now1 })
 	ctx2.SetAnimationClock(func() float64 { return now2 })
 
-	n1 := NewColumn().BaseWidget()
-	n2 := NewColumn().BaseWidget()
+	n1 := newPropFixture()
+	n2 := newPropFixture()
 	n1.Meta.AnimTime = 1
 	n2.Meta.AnimTime = 1
 	ctx1.AnimBegin(n1)

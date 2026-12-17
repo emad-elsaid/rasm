@@ -12,8 +12,7 @@ import (
 
 // Measure is video_measure: the source's size, else 300x150.
 func (w *Video) Measure(rd *kit.Renderer) (int, int) {
-	n := w.BaseWidget()
-	if w, h, ok := n.ImageSize(); ok {
+	if w, h, ok := w.ImageSize(); ok {
 		return w, h
 	}
 
@@ -21,7 +20,7 @@ func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 }
 
 // videoControlsRects is video_controls_rects.
-func videoControlsRects(n *kit.Node) (button, scrub, sound kit.Rect, ok bool) {
+func videoControlsRects(n *Video) (button, scrub, sound kit.Rect, ok bool) {
 	v := n.Video()
 	rd := kit.RendererOf(n)
 	uu, pad := rd.Unit(), max(2, rd.Unit()/5)
@@ -58,17 +57,16 @@ func videoFormatTime(t float64) string {
 
 // Draw is video_draw.
 func (video *Video) Draw(rd *kit.Renderer) {
-	n := video.BaseWidget()
-	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.DrawNodeImageFit(n, n.ImageFit, 0, box, kit.AlphaOr(n, 1, 0.5))
-	rb, rs, ra, ok := videoControlsRects(n)
+	box := [4]float32{float32(video.X), float32(video.Y), float32(video.W), float32(video.H)}
+	rd.DrawNodeImageFit(&video.Base, video.ImageFit, 0, box, kit.AlphaOr(video, 1, 0.5))
+	rb, rs, ra, ok := videoControlsRects(video)
 	if !ok {
 		return
 	}
-	v := n.Video()
+	v := video.Video()
 	state := v.State()
 	st := 0
-	if !n.Enabled() {
+	if !video.Enabled() {
 		st = kit.STDisabled
 	}
 	col := kit.WidgetState(&rd.Theme.Regular, st)
@@ -106,7 +104,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 }
 
 // videoScrubTo is video_scrub_to.
-func videoScrubTo(n *kit.Node, x int) {
+func videoScrubTo(n *Video, x int) {
 	_, rs, _, ok := videoControlsRects(n)
 	v := n.Video()
 	dur := v.Duration()
@@ -116,8 +114,8 @@ func videoScrubTo(n *kit.Node, x int) {
 	}
 }
 
-// videoPress is video_press.
-func videoPress(n *kit.Node, e *kit.InputEvent) int {
+// Press handles play, pause, seek and mute on enabled controls.
+func (n *Video) Press(e *kit.InputEvent) int {
 	v := n.Video()
 	rb, rs, ra, ok := videoControlsRects(n)
 	if v == nil || !ok || !n.Enabled() {
@@ -149,8 +147,7 @@ func videoPress(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // Drag is video_drag.
-func (w *Video) Drag(e *kit.InputEvent) int {
-	n := w.BaseWidget()
+func (n *Video) Drag(e *kit.InputEvent) int {
 	v := n.Video()
 	if scrubbing, _ := v.Scrubbing(); v != nil && scrubbing {
 		videoScrubTo(n, e.X)
@@ -160,8 +157,7 @@ func (w *Video) Drag(e *kit.InputEvent) int {
 }
 
 // Release is video_release.
-func (w *Video) Release(_ *kit.InputEvent) int {
-	n := w.BaseWidget()
+func (n *Video) Release(_ *kit.InputEvent) int {
 	v := n.Video()
 	if scrubbing, resume := v.Scrubbing(); v != nil && scrubbing {
 		v.SetScrubbing(false, resume)
@@ -173,8 +169,8 @@ func (w *Video) Release(_ *kit.InputEvent) int {
 	return 1
 }
 
-// videoKey is video_key: Space toggles playback.
-func videoKey(n *kit.Node, e *kit.InputEvent) int {
+// Key toggles playback on Space when controls are shown.
+func (n *Video) Key(e *kit.InputEvent) int {
 	v := n.Video()
 	if v == nil || !v.ControlsOn() || !kit.KeysymIs(e.Keysym, "space") {
 		return 0
@@ -189,20 +185,10 @@ func videoKey(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // Video shows video frames with optional playback controls.
-type Video struct{ kit.Base }
-
-// Press handles play, pause, seek and mute on enabled controls.
-func (w *Video) Press(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-
-	return videoPress(n, e)
-}
-
-// Key toggles playback on Space when controls are shown.
-func (w *Video) Key(e *kit.InputEvent) int {
-	n := w.BaseWidget()
-
-	return videoKey(n, e)
+type Video struct {
+	kit.Base
+	kit.VideoData
+	meta videoMeta
 }
 
 // WidgetInfo exposes the player as interactive video content.

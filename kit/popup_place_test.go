@@ -16,9 +16,10 @@ func (p *placedPopupWidget) Placement() *PopupPlacement {
 	return &p.pl
 }
 
-func placedPopup(pl PopupPlacement) (*Node, int, int) {
+func placedPopup(pl PopupPlacement) (*Base, int, int) {
 	owner := NewColumn().BaseWidget()
-	p := InitBase(&placedPopupWidget{Meta: Metadata{Name: "column"}, pl: pl})
+	popup := &placedPopupWidget{pl: pl}
+	p := InitBase(popup, &popup.StackLayout)
 	p.Add(labelNode("some popup text"))
 	owner.Add(p)
 	w, h := Natural(p, testRD)

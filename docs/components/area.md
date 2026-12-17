@@ -9,10 +9,10 @@ optional named regions. Use `SplitArea`, `JoinArea`, `DockArea`,
 | Attribute | Type | Description |
 |---|---|---|
 | `editor` | `string` | Name shown for this editor area. |
-| `body` | `*kit.Node` | Main area content; may be nil. |
-| `Header` | `[]*kit.Node` | Optional header children; nil omits header. |
+| `body` | `kit.Widget` | Main area content; may be nil. |
+| `Header` | `[]kit.Widget` | Optional header children; nil omits header. |
 | `regions` | `...RegionSpec` | Optional named region nodes and options. |
-| `AreaOpts.Header` | `[]*kit.Node` | Header children; nil omits the header. |
+| `AreaOpts.Header` | `[]kit.Widget` | Header children; nil omits the header. |
 
 `Area(editor, body, opts, regions...)` creates an area. `SplitArea`
 returns the new area or nil; rearrangement operations return success.

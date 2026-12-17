@@ -18,9 +18,9 @@ func drawRig(w, h int) *gpu.Raster {
 	return r
 }
 
-func swatchRig(t *testing.T) (*kit.Context, *kit.Node) {
+func swatchRig(t *testing.T) (*kit.Context, *kit.Column) {
 	t.Helper()
-	root := kit.NewColumn().BaseWidget()
+	root := kit.NewColumn()
 	ctx := kit.NewContext(root)
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
@@ -29,18 +29,18 @@ func swatchRig(t *testing.T) (*kit.Context, *kit.Node) {
 }
 
 func TestSwatchMeasureAndHex(t *testing.T) {
-	sw := NewSwatch().BaseWidget()
+	sw := NewSwatch()
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
-	require.NotZero(t, sw.Flags&kit.NFAlpha)
+	require.True(t, sw.Alpha)
 
 	w, h := kit.Natural(sw, testRD)
 	require.Equal(t, 3*kit.Unit(), w)
 	require.Equal(t, kit.Unit(), h)
 	sw.Label = "Color"
-	w, _ = sw.Widget.(*Swatch).Measure(testRD)
+	w, _ = sw.Measure(testRD)
 	require.Equal(t, int(testRD.TextWidth("Color", false))+2*kit.Pad()+3*kit.Unit(), w)
 
-	s, ok := sw.Widget.(*Swatch).ToText()
+	s, ok := sw.ToText()
 	require.True(t, ok)
 	require.Equal(t, "#ffffffff", s)
 
@@ -57,19 +57,19 @@ func TestSwatchMeasureAndHex(t *testing.T) {
 	_, ok = kit.ParseHex("  #00ff00ff", 1)
 	require.True(t, ok)
 
-	require.True(t, sw.Widget.(*Swatch).FromText("#ff8000"))
+	require.True(t, sw.FromText("#ff8000"))
 	require.InDelta(t, 1, sw.Color[0], 1e-6)
 	require.InDelta(t, 128.0/255, sw.Color[1], 1e-6)
 	require.InDelta(t, 1, sw.Color[3], 1e-6)
 }
 
 func TestSwatchAlphaPreview(t *testing.T) {
-	sw := NewSwatch().BaseWidget()
+	sw := NewSwatch()
 	r := drawRig(96, 20)
 	sw.Color = [4]float32{1, 0, 0, 1}
 	sw.Label = ""
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
-	sw.Widget.(*Swatch).Draw(testRD)
+	sw.Draw(testRD)
 	px := pixel(r, 48, 10)
 	require.Greater(t, (px>>16)&0xFF, uint32(240), "red channel")
 	require.Less(t, (px>>8)&0xFF, uint32(20), "green channel")
@@ -77,7 +77,7 @@ func TestSwatchAlphaPreview(t *testing.T) {
 	// half alpha: the right half shows the checker through the color
 	r = drawRig(96, 20)
 	sw.Color = [4]float32{1, 0, 0, 0.5}
-	sw.Widget.(*Swatch).Draw(testRD)
+	sw.Draw(testRD)
 	dark := pixel(r, 52, 4)
 	light := pixel(r, 60, 4)
 	require.NotEqual(t, dark, light, "alpha checker cells differ")
@@ -86,44 +86,45 @@ func TestSwatchAlphaPreview(t *testing.T) {
 
 func TestSwatchPressOpensTheColorPicker(t *testing.T) {
 	ctx, root := swatchRig(t)
-	sw := NewSwatch().BaseWidget()
+	sw := NewSwatch()
 	root.Add(sw)
 	ctx.Layout()
-	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Equal(t, "picker", ctx.Popup(0).Type())
-	require.Same(t, sw, ctx.PopupOwner(0))
-	require.NotNil(t, PickerPart(ctx.Popup(0), "area"))
+	require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+	picker := kit.As[*ColorPicker](ctx.Popup(0))
+	require.NotNil(t, picker)
+	require.NotNil(t, picker.Circle)
 }
 
 func TestSwatchPressWithoutContext(t *testing.T) {
-	sw := NewSwatch().BaseWidget()
-	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
+	sw := NewSwatch()
+	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
 }
 
 func TestSwatchUsesOwnPickerOpener(t *testing.T) {
 	ctx, root := swatchRig(t)
-	widget := NewSwatch()
-	sw := widget.BaseWidget()
+	sw := NewSwatch()
 	root.Add(sw)
 	called := false
-	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
-		require.Same(t, sw, owner)
+	sw.ColorPickerOpener = func(owner *kit.Base) *kit.Base {
+		require.Same(t, sw.BaseWidget(), owner)
 		called = true
 
 		return nil
 	}
-	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
 	require.True(t, called)
 	require.Zero(t, ctx.PopupCount())
-	var custom *kit.Node
-	widget.ColorPickerOpener = func(owner *kit.Node) *kit.Node {
-		custom = NewColorPicker(owner).BaseWidget()
+	var custom *kit.Base
+	sw.ColorPickerOpener = func(*kit.Base) *kit.Base {
+		custom = NewColorPicker(sw).BaseWidget()
 
 		return custom
 	}
-	require.Equal(t, 1, sw.Widget.(*Swatch).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, sw.Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, custom, ctx.Popup(0))
-	require.Same(t, sw, ctx.PopupOwner(0))
+	require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
 }

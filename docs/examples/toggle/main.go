@@ -4,8 +4,9 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -15,7 +16,7 @@ func main() {
 		return
 	}
 	// #region toggle
-	node := uiwidgets.Toggle("Snap", false, uiwidgets.CheckOpts{
+	node := controls.NewToggle("Snap", false, controls.CheckOpts{
 		Icon: "SNAP_ON",
 	})
 	// #endregion toggle
@@ -24,7 +25,7 @@ func main() {
 
 func alternate() {
 	// #region toggle-alternate
-	node := uiwidgets.Toggle("Snap", true, uiwidgets.CheckOpts{
+	node := controls.NewToggle("Snap", true, controls.CheckOpts{
 		Icon:   "SNAP_OFF",
 		IconOn: "SNAP_ON",
 		Flat:   true,

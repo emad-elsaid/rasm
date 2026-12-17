@@ -376,7 +376,7 @@ func fbWriteBookmarks(f *fileBrowser) error {
 func fbSaveBookmarks(f *fileBrowser) {
 	if fbWriteBookmarks(f) != nil {
 		f.err = "Could not save bookmarks"
-		fbInvalidate(f.list)
+		kit.Invalidate(f.list)
 	}
 }
 
@@ -408,7 +408,7 @@ func fbBookmarkDir(f *fileBrowser) {
 	fbPlaceAdd(f, FBCatBookmarks, f.dir, "", fbSectionIcons[FBCatBookmarks], false)
 	fbSaveBookmarks(f)
 	kit.Relayout(f.self)
-	fbInvalidate(f.side)
+	kit.Invalidate(f.side)
 }
 
 // fbPlacesFree is fb_places_free.
@@ -423,10 +423,4 @@ func fbPlacesRead(f *fileBrowser) {
 	fbOSReadSystem(f)
 	f.bookmarksPath = fbDefaultBookmarksPath()
 	_ = fbReadBookmarks(f)
-}
-
-func fbInvalidate(n *kit.Node) {
-	if n != nil {
-		kit.Invalidate(n)
-	}
 }

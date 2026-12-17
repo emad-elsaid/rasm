@@ -49,12 +49,12 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 <<< @/examples/fireball/main.go#fireball
 
 1. `newFireball()` creates one widget with its own animation state.
-2. `ui.Split` takes the widget's node on the left and `fire.controls()` on
+2. `kit.NewSplitWith` takes the widget's node on the left and `fire.controls()` on
    the right. Both panes use the same instance. `Factor: new(.64)` gives
    the preview 64% of the available width and the controls 36%. To change
    that proportion, edit `Factor` and rerun the example.
 3. `root.SetFill(true)` lets the split take the spare height in the app's column.
-4. `ui.NewAppWith` takes the title, starting size, options, and child. `new(0)`
+4. `app.NewAppWith` takes the title, starting size, options, and child. `new(0)`
    explicitly overrides the default padding and spacing.
 5. `example.Run` opens the app, reports startup errors, and closes it on exit.
 
@@ -69,8 +69,8 @@ When the user drags, `OnChange` writes the new number through that pointer and
 invalidates the widget so even a paused flame updates.
 
 The three buttons call `SetValue` on **the same Hue slider**. This updates
-its displayed value and invokes the same callback as a drag. `ui.Row` places
-the presets side by side. `ui.Column` stacks two collapsible `ui.Panel`
+its displayed value and invokes the same callback as a drag. `kit.NewRow` places
+the presets side by side. `kit.NewColumn` stacks two collapsible `panel.NewPanel`
 groups in the right pane.
 
 ### 4. Draw the shader or its software fallback
@@ -207,7 +207,7 @@ tells the input dispatcher that the widget handled the press.
 
 <<< @/examples/custom-widget/main.go#lamp-controls
 
-`ui.Split` gives the left pane the lamp and the right pane the result of
+`kit.NewSplitWith` gives the left pane the lamp and the right pane the result of
 `lampInspector(lamp)`. Both refer to the same pointer. The helper binds a
 slider to each field, converting the slider's `float64` to the raster's
 `float32` values. `OnChange` writes the field and invalidates the lamp.

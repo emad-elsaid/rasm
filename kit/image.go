@@ -932,7 +932,7 @@ func tickImages(ctx *Context) bool {
 // -- image references on nodes (draw.c) --------------------------------
 
 const (
-	imageRefNone = iota
+	_ = iota
 	imageRefOwned
 	imageRefBorrowed
 	imageRefSource
@@ -947,22 +947,20 @@ type imageRef struct {
 	video    *Video
 }
 
-func nodeImageRef(n *Node) *imageRef {
-	if n == nil {
-		return nil
-	}
-	r, _ := n.Image.(*imageRef)
-	if r == nil || r.kind == imageRefNone {
-		return nil
-	}
-
-	return r
+// ImageData gives a widget an image source, fit mode and animation frame.
+type ImageData struct {
+	component
+	ref        *imageRef
+	ImageFit   int
+	ImageFrame int
 }
 
-func imageRefClear(n *Node) {
-	if n != nil {
-		n.Image = nil
+func nodeImageRef(n *Base) *imageRef {
+	if d, ok := n.owner().(interface{ imageState() *ImageData }); ok {
+		return d.imageState().ref
 	}
+
+	return nil
 }
 
 func samePixels(a, b []uint32) bool {
@@ -980,85 +978,81 @@ func samePixels(a, b []uint32) bool {
 }
 
 // SetImage is BK_node_set_image: straight RGBA, copied and premultiplied.
-func (n *Node) SetImage(rgba []byte, w, h int) {
+func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	if n == nil {
 		return
 	}
 	if len(rgba) == 0 || w <= 0 || h <= 0 {
-		imageRefClear(n)
-		Relayout(n)
-		Invalidate(n)
+		n.SetImBuf(nil)
 
 		return
 	}
 	fresh := imbuf.FromRGBA(rgba, w, h, 0)
 	if fresh == nil {
-		imageRefClear(n)
-		Relayout(n)
-		Invalidate(n)
+		n.SetImBuf(nil)
 
 		return
 	}
-	r := nodeImageRef(n)
+	r := n.ref
 	resized := r == nil || r.kind != imageRefOwned || r.owned == nil ||
 		r.owned.X != w || r.owned.Y != h
 	if resized {
-		n.Image = &imageRef{kind: imageRefOwned, owned: fresh}
+		n.ref = &imageRef{kind: imageRefOwned, owned: fresh}
 	} else if !samePixels(r.owned.Rect, fresh.Rect) {
 		copy(r.owned.Rect, fresh.Rect)
 		r.owned.Rekey()
 	}
 	if resized {
-		Relayout(n)
+		Relayout(n.owner)
 	}
-	Invalidate(n)
+	Invalidate(n.owner)
 }
 
 // SetImBuf is BK_node_set_imbuf: a borrowed buffer.
-func (n *Node) SetImBuf(ib *imbuf.ImBuf) {
+func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 	if n == nil {
 		return
 	}
 	if ib == nil {
-		imageRefClear(n)
+		n.ref = nil
 	} else {
-		n.Image = &imageRef{kind: imageRefBorrowed, borrowed: ib}
+		n.ref = &imageRef{kind: imageRefBorrowed, borrowed: ib}
 	}
-	Relayout(n)
-	Invalidate(n)
+	Relayout(n.owner)
+	Invalidate(n.owner)
 }
 
 // SetImageSource is BK_node_set_image_source.
-func (n *Node) SetImageSource(src string, fit int) {
+func (n *ImageData) SetImageSource(src string, fit int) {
 	n.SetImageSourceFS(nil, src, fit)
 }
 
 // SetImageSourceFS reads src from fsys, or from disk if fsys is nil.
-func (n *Node) SetImageSourceFS(fsys fs.FS, src string, fit int) {
+func (n *ImageData) SetImageSourceFS(fsys fs.FS, src string, fit int) {
 	if n == nil {
 		return
 	}
 	if src == "" && fsys == nil {
-		imageRefClear(n)
+		n.ref = nil
 	} else {
-		n.Image = &imageRef{kind: imageRefSource, source: newImageFile(fsys, src)}
+		n.ref = &imageRef{kind: imageRefSource, source: newImageFile(fsys, src)}
 	}
 	n.ImageFit = fit
-	Relayout(n)
-	Invalidate(n)
+	Relayout(n.owner)
+	Invalidate(n.owner)
 }
 
 // ImageFS returns the filesystem used by the node's image source.
-func (n *Node) ImageFS() fs.FS {
-	if r := nodeImageRef(n); r != nil {
-		return r.source.fsys
+func (n *ImageData) ImageFS() fs.FS {
+	if n != nil && n.ref != nil {
+		return n.ref.source.fsys
 	}
 
 	return nil
 }
 
 // SetImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
-func (n *Node) SetImageFrame(frame int) {
+func (n *ImageData) SetImageFrame(frame int) {
 	if n == nil {
 		return
 	}
@@ -1067,17 +1061,17 @@ func (n *Node) SetImageFrame(frame int) {
 	}
 	if n.ImageFrame != frame {
 		n.ImageFrame = frame
-		Invalidate(n)
+		Invalidate(n.owner)
 	}
 }
 
 // ImageSize is bk_node_image_size.
-func (n *Node) ImageSize() (w, h int, ok bool) {
-	r := nodeImageRef(n)
-	if r == nil {
+func (n *ImageData) ImageSize() (w, h int, ok bool) {
+	if n == nil || n.ref == nil {
 		return 0, 0, false
 	}
 
+	r := n.ref
 	switch r.kind {
 	case imageRefOwned:
 		if r.owned != nil {
@@ -1098,6 +1092,10 @@ func (n *Node) ImageSize() (w, h int, ok bool) {
 	}
 
 	return 0, 0, false
+}
+
+func (n *ImageData) imageState() *ImageData {
+	return n
 }
 
 func (r *imageRef) drawFrame(
@@ -1207,8 +1205,13 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 }
 
 // nodeImageDraw is bk_node_image_draw: intrinsic size, centered.
-func (rd *Renderer) nodeImageDraw(n *Node, r Rect, alpha float32) {
-	w, h, ok := n.ImageSize()
+func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
+	img, ok := n.owner().(interface{ imageState() *ImageData })
+	if !ok {
+		return
+	}
+	d := img.imageState()
+	w, h, ok := d.ImageSize()
 	if !ok {
 		return
 	}
@@ -1220,5 +1223,5 @@ func (rd *Renderer) nodeImageDraw(n *Node, r Rect, alpha float32) {
 	if ctx == nil {
 		ctx = n.Ctx()
 	}
-	rd.imageRefDraw(ctx, nodeImageRef(n), FitFill, n.ImageFrame, box, alpha)
+	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }

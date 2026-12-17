@@ -6,19 +6,21 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region hello
-	app := ui.NewAppWith("Hello", [2]int{380, 170}, ui.AppOpts{
+	app := app.NewAppWith("Hello", [2]int{380, 170}, app.AppOpts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		uiwidgets.Label("Hello, BUI", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Button("Click me", uiwidgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		kit.NewLabel("Hello, BUI", kit.LabelOpts{Bold: true}),
+		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello
 	example.Run(app)

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.Node, *gpu.Raster) {
+func imeRig[T kit.Widget](t *testing.T, n T) (*kit.Context, T, *gpu.Raster) {
 	t.Helper()
 	r := gpu.NewRaster(300, 200)
 	kit.SharedFrame(r)
@@ -22,16 +22,15 @@ func imeRig(t *testing.T, mk func() *kit.Node, text string) (*kit.Context, *kit.
 	root := kit.NewColumn().BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-	n := mk()
-	n.Text = text
+
 	root.Add(n)
 	ctx.Configure(300, 200)
-	t.Cleanup(n.Free)
+	t.Cleanup(n.BaseWidget().Free)
 
 	return ctx, n, r
 }
 
-func requireInitialImeState(t *testing.T, ctx *kit.Context, n *kit.Node) {
+func requireInitialImeState(t *testing.T, ctx *kit.Context, n *text.Text) {
 	t.Helper()
 	st, changed := ctx.ImeState()
 	require.True(t, changed)
@@ -45,9 +44,9 @@ func requireInitialImeState(t *testing.T, ctx *kit.Context, n *kit.Node) {
 }
 
 func TestImeTextFieldComposition(t *testing.T) {
-	ctx, n, r := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
+	ctx, n, r := imeRig(t, text.NewTextField("", "abc"))
 	ctx.FocusNode(n)
-	require.Equal(t, n, ctx.Focus)
+	require.Same(t, &n.Base, ctx.Focus)
 	te := n.Edit
 	require.NotNil(t, te)
 	te.Anchor = -1 // no selection: the composition inserts at the caret
@@ -96,7 +95,7 @@ func TestImeTextFieldComposition(t *testing.T) {
 }
 
 func TestImeStateReportsCaretRectChanges(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "abc"))
 	ctx.FocusNode(n)
 	te := n.Edit
 	st, changed := ctx.ImeState()
@@ -114,7 +113,7 @@ func TestImeStateReportsCaretRectChanges(t *testing.T) {
 }
 
 func TestImeStartReplacesSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "abc"))
 	ctx.FocusNode(n)
 	n.Edit.Anchor, n.Edit.Caret = 0, 3
 	require.Equal(t, 1, ctx.ImeEvent(kit.ImeCompositionStart, nil))
@@ -122,7 +121,7 @@ func TestImeStartReplacesSelection(t *testing.T) {
 }
 
 func TestImeCommitOnEndEdit(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abc")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "abc"))
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 3
@@ -135,15 +134,15 @@ func TestImeCommitOnEndEdit(t *testing.T) {
 }
 
 func TestImeRejectsNumberAndMasked(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return number.NewNumber().BaseWidget() }, "1")
-	kit.BeginEdit(n, "1", true)
+	ctx, num, _ := imeRig(t, number.NewNumberField("", 1))
+	kit.BeginEdit(num, "1", true)
 	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
 	st, changed := ctx.ImeState()
 	require.False(t, changed)
 	require.Equal(t, 0, st.Enabled)
 
-	ctx, n, _ = imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "secret")
-	kit.SetPropStr(n, "mask", "*")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "secret"))
+	n.SetMask("*")
 	ctx.FocusNode(n)
 	require.NotNil(t, n.Edit)
 	require.Equal(t, 0, ctx.ImeEvent(kit.ImeCompositionStart, nil))
@@ -151,7 +150,7 @@ func TestImeRejectsNumberAndMasked(t *testing.T) {
 }
 
 func TestImeDeleteSurroundingTextField(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abcdef")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "abcdef"))
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 4
@@ -161,7 +160,7 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 	require.Equal(t, 2, n.Edit.Caret)
 
 	// the window is clamped to rune starts: no half rune is deleted
-	ctx, n, _ = imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "aあい")
+	ctx, n, _ = imeRig(t, text.NewTextField("", "aあい"))
 	ctx.FocusNode(n)
 	n.Edit.Anchor = -1
 	n.Edit.Caret = len(n.Edit.Text)
@@ -172,7 +171,7 @@ func TestImeDeleteSurroundingTextField(t *testing.T) {
 }
 
 func TestImeDeleteSurroundingIgnoresSelection(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "abcdef")
+	ctx, n, _ := imeRig(t, text.NewTextField("", "abcdef"))
 	ctx.FocusNode(n)
 	n.Edit.Caret = 3
 	n.Edit.Anchor = 1 // selects "bc"; the range must still be the two before/one after
@@ -183,14 +182,14 @@ func TestImeDeleteSurroundingIgnoresSelection(t *testing.T) {
 }
 
 func TestImeTextFocusExcludesNumbersAndMasks(t *testing.T) {
-	ctx, n, _ := imeRig(t, func() *kit.Node { return number.NewNumber().BaseWidget() }, "1")
-	kit.BeginEdit(n, "1", true)
+	ctx, num, _ := imeRig(t, number.NewNumberField("", 1))
+	kit.BeginEdit(num, "1", true)
 	require.False(t, ctx.ImeTextFocus())
 }
 
 func TestImeRestartOnAnotherField(t *testing.T) {
-	ctx, a, _ := imeRig(t, func() *kit.Node { return text.NewText().BaseWidget() }, "a")
-	b := text.NewText().BaseWidget()
+	ctx, a, _ := imeRig(t, text.NewTextField("", "a"))
+	b := text.NewText()
 	b.Text = "b"
 	ctx.Root.Add(b)
 	ctx.Configure(300, 200)

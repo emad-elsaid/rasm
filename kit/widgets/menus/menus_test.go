@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func menuRig(t *testing.T) (*kit.Context, *kit.Node) {
+func menuRig(t *testing.T) (*kit.Context, *kit.Base) {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
@@ -33,7 +33,7 @@ func TestMenuMeasureAndRows(t *testing.T) {
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
-	}, "Title", "Beta").BaseWidget()
+	}, "Title", "Beta")
 	w, h := kit.Natural(menu, testRD)
 	u, pad := kit.Unit(), menuPad(menu)
 	require.Equal(t, u+3*u+kit.IRound(0.5*float32(u))+2*pad, h)
@@ -111,7 +111,7 @@ func TestMenuRefEmitsCall(t *testing.T) {
 	ctx, root := menuRig(t)
 	ref := struct{ name string }{"target"}
 	var gotRef any
-	var gotNode *kit.Node
+	var gotNode *kit.Base
 	ctx.On = func(e kit.Event) {
 		if c, ok := e.(kit.CallEvent); ok {
 			gotNode, gotRef = c.N, c.Fn
@@ -139,14 +139,14 @@ func TestMenuSubmenuOpensAndCloses(t *testing.T) {
 	ctx.Key("", "Right", 0)
 	require.Equal(t, 2, ctx.PopupCount())
 	sub := ctx.Popup(1)
-	require.Equal(t, menu, sub.Parent)
+	require.Same(t, &menu.Base, sub.Parent)
 	require.Equal(t, menu.X+menu.W, sub.X) // beside the row
-	require.Equal(t, 0, menuDataOf(sub).fromRow)
+	require.Equal(t, 0, kit.As[*Menu](sub).fromRow)
 	require.Equal(t, 0, menuChildRow(menu))
 
 	ctx.Key("", "Left", 0) // back to the parent menu
 	require.Equal(t, 1, ctx.PopupCount())
-	require.Equal(t, menu, ctx.Popup(0))
+	require.Same(t, &menu.Base, ctx.Popup(0))
 
 	ctx.Key("", "Right", 0)
 	ctx.Key("", "Down", 0)
@@ -221,8 +221,7 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
-	owner := kit.NewColumn().BaseWidget()
-	owner.Text = "Menu"
+	owner := kit.NewLabel("Menu").BaseWidget()
 	owner.Weight = 0
 	root.Add(owner)
 	ctx.Layout()
@@ -232,8 +231,8 @@ func TestPopupPlacementClamps(t *testing.T) {
 	require.Equal(t, owner.X, menu2.X)
 
 	// a submenu beside the row flips left when it does not fit
-	sub := NewMenu(items, "", "").BaseWidget()
-	pl := kit.PopupPlaceOf(sub)
+	sub := NewMenu(items, "", "")
+	pl := sub.Placement()
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 	ctx.OpenPopup(sub, root, nil)
 	sw, _ := kit.Natural(sub, testRD)
@@ -243,18 +242,18 @@ func TestPopupPlacementClamps(t *testing.T) {
 
 func TestDropdownOpensRealMenu(t *testing.T) {
 	ctx, root := menuRig(t)
-	dd := NewDropdown().BaseWidget()
-	dd.Items.V = []string{"One", "Two"}
+	dd := NewEmptyDropdown()
+	dd.Items = []string{"One", "Two"}
 	dd.Value = 1
 	root.Add(dd)
 	ctx.Layout()
 
-	require.Equal(t, 1, dd.Widget.(kit.Presser).Press(&kit.InputEvent{}))
+	require.Equal(t, 1, dd.Press(&kit.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
-	menu := ctx.Popup(0)
-	require.True(t, kit.Is[*Menu](menu))
+	menu := kit.As[*Menu](ctx.Popup(0))
+	require.NotNil(t, menu)
 	require.Equal(t, 1, menu.Hot) // the current item
-	require.Equal(t, dd, ctx.PopupOwner(0))
+	require.Same(t, dd.BaseWidget(), ctx.PopupOwner(0))
 }
 
 func TestPieGeometryAndDirectionPick(t *testing.T) {
@@ -270,22 +269,21 @@ func TestPieGeometryAndDirectionPick(t *testing.T) {
 	pie := OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1 // no animation: the items are on the radius
 	ctx.Layout()
-	pd := PieDataOf(pie)
-	require.InDelta(t, float32(220), pd.cx, 0.01) // 100 * scale + 6 units
-	require.InDelta(t, float32(150), pd.cy, 0.01)
+	require.InDelta(t, float32(220), pie.cx, 0.01) // 100 * scale + 6 units
+	require.InDelta(t, float32(150), pie.cy, 0.01)
 
 	rW, rE, rS, rN := MenuRowRect(pie, 0), MenuRowRect(pie, 1), MenuRowRect(pie, 2), MenuRowRect(pie, 3)
-	require.Less(t, rW.Xmin+rW.W()/2, int(pd.cx))
-	require.Greater(t, rE.Xmin+rE.W()/2, int(pd.cx))
-	require.Greater(t, rS.Ymin+rS.H()/2, int(pd.cy))
-	require.Less(t, rN.Ymin+rN.H()/2, int(pd.cy))
+	require.Less(t, rW.Xmin+rW.W()/2, int(pie.cx))
+	require.Greater(t, rE.Xmin+rE.W()/2, int(pie.cx))
+	require.Greater(t, rS.Ymin+rS.H()/2, int(pie.cy))
+	require.Less(t, rN.Ymin+rN.H()/2, int(pie.cy))
 
 	// moving east selects the East item by direction
-	ctx.Motion(int(pd.cx)+60, int(pd.cy), 0)
+	ctx.Motion(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, 1, pie.Hot)
 	require.Equal(t, 4, MenuRowCount(pie))
 
-	ctx.Press(int(pd.cx)+60, int(pd.cy), 0)
+	ctx.Press(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, []string{"East"}, picked)
 	require.Zero(t, ctx.PopupCount())
 }
@@ -307,7 +305,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, MenuRowCount(pie))
 	require.Equal(t, "More", MenuRowText(pie, pieMaxItems-1))
-	require.Len(t, PieDataOf(pie).menu.all[pieMaxItems-1].Sub, 3)
+	require.Len(t, pie.items[pieMaxItems-1].Sub, 3)
 
 	// numpad 8 is north: the fourth item (W, E, S, N order)
 	ctx.Key("8", "8", 0)
@@ -317,7 +315,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	pie = OpenPie(ctx, items, "", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
-	require.Equal(t, rune('i'), PieDataOf(pie).accel[0])
+	require.Equal(t, rune('i'), pie.accel[0])
 	ctx.Key("i", "i", 0)
 	require.Zero(t, ctx.PopupCount())
 
@@ -326,11 +324,10 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	pie = OpenPie(ctx, items, "Title", kit.PlaceNone, kit.PlaceNone)
 	pie.Anim = 1
 	ctx.Layout()
-	pd := PieDataOf(pie)
-	require.False(t, pd.clickStyle)
-	require.Equal(t, "q", pd.key)
+	require.False(t, pie.clickStyle)
+	require.Equal(t, "q", pie.key)
 	ctx.KeyRelease("q", 0)
-	require.True(t, pd.clickStyle)
+	require.True(t, pie.clickStyle)
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()
 }

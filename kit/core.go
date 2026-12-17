@@ -6,7 +6,6 @@ package kit
 import (
 	"cmp"
 	"iter"
-	"math"
 	"reflect"
 	"slices"
 	"sync/atomic"
@@ -33,12 +32,12 @@ func VersionAtLeast(major, minor, patch int) bool {
 	return VersionInt() >= major*10000+minor*100+patch
 }
 
-// Event kinds delivered to Node.On and Context.On (BK_EV_*).
+// Event kinds delivered to Base.On and Context.On (BK_EV_*).
 const (
 	EvChange   = 1 + iota // the node's value changed
 	EvClick               // button pressed
 	EvCall                // menu item / hotkey: call Ref
-	EvRename              // a = row/item index, text via GetPropStr("edit")
+	EvRename              // a = row/item index, text in the active edit
 	EvActivate            // grid view double-click / Return: a = index
 	EvToggle              // tree toggle column: a = column, b = new value
 	EvBrowse              // path field browse button
@@ -92,44 +91,6 @@ const (
 	CursorProgress
 )
 
-// Node flags (NF_*).
-const (
-	NFVisible = 1 << iota
-	NFEnabled
-	NFAlign
-	NFEmboss
-	NFVertical
-	NFIconOnly
-	NFCollapsed
-	NFInteger
-	NFLive
-	NFAlpha
-	NFSquare
-	NFDirectory
-	NFLine
-	NFBold
-	NFVector
-	NFHasMin
-	NFHasMax
-	NFEvents
-	NFNopropagate
-	NFHasBG
-	NFSelected
-	NFViewEvents
-	NFNoScrollbar
-	NFConfigured
-	NFOpaque
-	NFHTML
-	NFActiveDefault
-	NFDefaultSet
-	NFBare
-	NFSelect
-	NFArrange
-)
-
-// NFPinned is above int32's sign bit in C; Go has no such problem.
-const NFPinned = 1 << 31
-
 // Rect is BKRect: screen space, y down, max exclusive.
 type Rect struct {
 	Xmin, Ymin, Xmax, Ymax int
@@ -164,107 +125,72 @@ const (
 	CnrAll = 15
 )
 
-// Strs is BKStrs: a string list value.
-type Strs struct {
-	V []string
-}
-
-// Node is the tree's view of an embedded Base.
-type Node = Base
-
 // Base holds shared widget state. Do not copy it after initialization.
 type Base struct {
 	Widget Widget // owning instance, set by InitBase
 	Meta   Metadata
-	Parent *Node
-	Kids   []*Node
+	Parent *Base
+	Kids   []*Base
 
 	CtxRoot *Context // set on a context's root
-	Ref     any      // host object
-	User    any      // caller data; kit never reads it
-	Facade  any      // caller-owned by ui/core; kit never reads it
+	handler *handler
 
-	X, Y, W, H   int
-	Shown        Rect // where the last layout put it (empty: not shown)
-	Reach        int  // how far past its rect it and its kids draw
-	NatW, NatH   int
-	NatGen       int
-	natScale     float32
-	layoutScale  float32
-	layoutHidden bool
-	Weight       float32
-	Fill         int
-	Corners      int
-	Radius       float32 // HTML look, CSS px; used when HasRadius
-	HasRadius    bool
-	Flags        int
+	X, Y, W, H                  int
+	Shown                       Rect // where the last layout put it (empty: not shown)
+	Reach                       int  // how far past its rect it and its kids draw
+	NatW, NatH                  int
+	NatGen                      int
+	natScale                    float32
+	layoutScale                 float32
+	layoutHidden                bool
+	Weight                      float32
+	Fill                        int
+	Corners                     int
+	Radius                      float32 // HTML look, CSS px; used when HasRadius
+	HasRadius                   bool
+	Retained                    bool // the host owns the widget after its parent is freed
+	visible, enabled            bool
+	events, arrange, configured bool
 
-	// common data
-	Text         string // label / title / string value
-	Label        string // value component label
-	Desc         string // tooltip
-	Category     string // panels: the tab they show under
-	Placeholder  string
-	Suffix       string
-	Icon         int
-	IconOn       int
-	Align        int
-	ColorText    [4]uint8
-	HasColorText bool
+	Desc           string
+	HeightUnits    float32
+	CursorOverride int
+	FontScale      float32
+	viewSeen       *[4]float32
 
-	// values
-	Value, Defval, Vmin, Vmax, Step, Factor float64
-	Precision                               int
-	Color                                   [4]float32
-	Items                                   Strs
-	Shortcuts                               Strs
-	Spacing, Padding, Columns, Rows         int
-	HeightUnits                             float32
-	Split                                   float32
-	Hot, Scroll, Current                    int
-	ScrollX                                 int
-	CursorOverride                          int
-	FontScale                               float32
-	TextColor                               [4]uint8
-	FieldBg                                 [4]uint8
-	Mask                                    rune
-	ViewSeen                                [4]float32
-
-	// interaction scratch
-	Linked      []*Node
-	LinkedStart []float64
-	Edit        *TextEdit
-	DragMode    int
-
-	Geom       *Geom // geometry manager info
-	Anim       float32
-	Image      any // image/image.h reference
-	ImageFit   int
-	ImageFrame int
-
-	Body *Node // child node that holds a composite widget's content
-	Rgn  any   // region state (screen plugin)
+	Geom *Geom // geometry manager info
 
 	// accessibility (kit/a11y)
 	A11yID     uint64
-	A11ySub    any
-	A11yHolder *Node
+	A11ySub    *A11ySub
+	A11yHolder *Base
 
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
-
-	// internal C wiring (composites built in kit code)
-	OnChange func(n *Node)
-	OnClick  func(n *Node)
 }
 
 // Visible reports whether both the widget and its parent layout allow it to appear.
-func (n *Node) Visible() bool {
-	return n.Flags&NFVisible != 0 && !n.layoutHidden
+func (n *Base) Visible() bool {
+	return n.visible && !n.layoutHidden
+}
+
+// SetLayoutVisible updates visibility during arrangement without scheduling a second layout.
+func (n *Base) SetLayoutVisible(on bool) {
+	n.visible = on
+}
+
+// EventsEnabled reports whether direct input and configuration events are requested.
+func (n *Base) EventsEnabled() bool {
+	return n.events
+}
+
+// ViewEventsEnabled reports whether this widget watches its visible range.
+func (n *Base) ViewEventsEnabled() bool {
+	return n.viewSeen != nil
 }
 
 // SetLayoutHidden lets a container suppress a child without changing its visibility setting.
-func (n *Node) SetLayoutHidden(hidden bool) {
+func (n *Base) SetLayoutHidden(hidden bool) {
 	if n.layoutHidden == hidden {
 		return
 	}
@@ -279,13 +205,13 @@ func (n *Node) SetLayoutHidden(hidden bool) {
 }
 
 // Enabled is NODE_ENABLED.
-func (n *Node) Enabled() bool {
-	return n.Flags&NFEnabled != 0
+func (n *Base) Enabled() bool {
+	return n.enabled
 }
 
 // Lineage yields the node and its parents up to the root.
-func (n *Node) Lineage() iter.Seq[*Node] {
-	return func(yield func(*Node) bool) {
+func (n *Base) Lineage() iter.Seq[*Base] {
+	return func(yield func(*Base) bool) {
 		for p := n; p != nil; p = p.Parent {
 			if !yield(p) {
 				return
@@ -301,7 +227,7 @@ const (
 	ClsPopup       = 1 << 2
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
-	ClsCollapsible = 1 << 5 // hides its content while NFCollapsed
+	ClsCollapsible = 1 << 5 // hides its content while collapsed
 	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
@@ -310,9 +236,9 @@ func (b *Base) BaseWidget() *Base {
 	return b
 }
 
-// InitBase sets common defaults and binds the owner inside a widget constructor.
-func InitBase(w Widget) *Base {
-	n := baseOf(w)
+// InitBase initializes the widget and each supplied pointer to an embedded component.
+func InitBase(w Widget, parts ...Component) *Base {
+	n := BaseOf(w)
 	if n == nil || n.Widget != nil {
 		return n
 	}
@@ -321,27 +247,23 @@ func InitBase(w Widget) *Base {
 		n.Meta = info.WidgetInfo()
 	}
 	n.A11yID = NewA11yID()
-	n.Flags |= NFVisible | NFEnabled | NFEmboss | NFArrange
+	n.visible, n.enabled, n.arrange = true, true, true
 
 	n.Weight = cmp.Or(n.Weight, 1)
 	n.Corners = cmp.Or(n.Corners, CnrAll)
-	n.Precision = cmp.Or(n.Precision, 3)
-	n.Step = cmp.Or(n.Step, 0.1)
-	n.Vmax = cmp.Or(n.Vmax, 1)
-	n.Hot = cmp.Or(n.Hot, -1)
 
-	n.Spacing = cmp.Or(n.Spacing, -1)
-	n.Rows = cmp.Or(n.Rows, 5)
-	n.Split = cmp.Or(n.Split, 0.4)
-	if n.Color == [4]float32{} {
-		n.Color[3] = 1
+	for _, part := range parts {
+		part.attachTo(n)
 	}
 
 	return n
 }
 
-// baseOf returns a widget's embedded base, including for a typed nil widget.
-func baseOf(w Widget) *Base {
+// BaseOf returns the shared state of w, or nil for a nil widget.
+func BaseOf(w Widget) *Base {
+	if n, ok := w.(*Base); ok {
+		return n
+	}
 	if w == nil {
 		return nil
 	}
@@ -354,7 +276,7 @@ func baseOf(w Widget) *Base {
 }
 
 func constructedBase(w Widget) *Base {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil || n.Widget == nil {
 		return nil
 	}
@@ -363,7 +285,7 @@ func constructedBase(w Widget) *Base {
 }
 
 // Type is BK_node_type.
-func (n *Node) Type() string {
+func (n *Base) Type() string {
 	return n.Meta.Name
 }
 
@@ -381,16 +303,8 @@ func MeasureReset() {
 	gEpoch.Add(1)
 }
 
-// stale is bk_stale: n and its ancestors measure again.
-func stale(n *Node) {
-	for ; n != nil; n = n.Parent {
-		n.NatGen = 0
-		n.Flags |= NFArrange
-	}
-}
-
 // Ctx is bk_ctx: the context a node lives in.
-func (n *Node) Ctx() *Context {
+func (n *Base) Ctx() *Context {
 	for ; n != nil; n = n.Parent {
 		if n.CtxRoot != nil {
 			return n.CtxRoot
@@ -401,13 +315,13 @@ func (n *Node) Ctx() *Context {
 }
 
 // Add appends a child (bk_node_add).
-func (parent *Node) Add(child Widget) bool {
+func (parent *Base) Add(child Widget) bool {
 	return parent.AddAt(child, -1)
 }
 
 // AddAt is BK_node_add: child joins at index (-1: the end), moving
 // from its current parent when it has one.
-func (parent *Node) AddAt(w Widget, index int) bool {
+func (parent *Base) AddAt(w Widget, index int) bool {
 	if parent == nil || parent.Widget == nil {
 		return false
 	}
@@ -444,11 +358,11 @@ func (parent *Node) AddAt(w Widget, index int) bool {
 }
 
 // Remove is BK_node_remove.
-func (parent *Node) Remove(w Widget) {
+func (parent *Base) Remove(w Widget) {
 	if parent == nil || w == nil {
 		return
 	}
-	child := w.BaseWidget()
+	child := BaseOf(w)
 	if child == nil || child.Parent != parent {
 		return
 	}
@@ -459,11 +373,11 @@ func (parent *Node) Remove(w Widget) {
 
 // Move is BK_node_move: reorder inside one parent; the child never
 // leaves, so it keeps focus, a text edit and its context.
-func (parent *Node) Move(w Widget, index int) bool {
+func (parent *Base) Move(w Widget, index int) bool {
 	if w == nil {
 		return false
 	}
-	child := w.BaseWidget()
+	child := BaseOf(w)
 	if parent == nil || child == nil || child.Parent != parent {
 		return false
 	}
@@ -496,14 +410,34 @@ func (parent *Node) Move(w Widget, index int) bool {
 }
 
 // ChildCount is BK_node_child_count.
-func (n *Node) ChildCount() int {
+func (n *Base) ChildCount() int {
 	return len(n.Kids)
 }
 
-// Child is BK_node_child.
-func (n *Node) Child(i int) *Node {
+// Children visits the concrete children in tree order.
+func (n *Base) Children() iter.Seq[Widget] {
+	return func(yield func(Widget) bool) {
+		for _, child := range n.Kids {
+			if !yield(child.Widget) {
+				return
+			}
+		}
+	}
+}
+
+// ParentWidget returns the owning parent, or nil at the root.
+func (n *Base) ParentWidget() Widget {
+	if n.Parent == nil {
+		return nil
+	}
+
+	return n.Parent.Widget
+}
+
+// Child returns the widget at index i, or nil outside the child list.
+func (n *Base) Child(i int) Widget {
 	if i >= 0 && i < len(n.Kids) {
-		return n.Kids[i]
+		return n.Kids[i].Widget
 	}
 
 	return nil
@@ -512,7 +446,7 @@ func (n *Node) Child(i int) *Node {
 // nodeDetach takes a child out of its parent (kit_core.c's node_detach):
 // the detach hook runs while it is still a child, the context forgets
 // it, what it showed goes, and the parent relayouts.
-func nodeDetach(child *Node) {
+func nodeDetach(child *Base) {
 	p := child.Parent
 	if p == nil {
 		return
@@ -537,24 +471,27 @@ func nodeDetach(child *Node) {
 }
 
 // Invalidate is BK_node_invalidate: redraw what the node shows.
-func (n *Node) Invalidate() {
+func (n *Base) Invalidate() {
 	Invalidate(n)
 }
 
 // Relayout is BK_node_relayout: measure it again.
-func (n *Node) Relayout() {
+func (n *Base) Relayout() {
 	Relayout(n)
 }
 
 // Stale is bk_stale: the node and its ancestors measure again.
-func (n *Node) Stale() {
-	stale(n)
+func (n *Base) Stale() {
+	for ; n != nil; n = n.Parent {
+		n.NatGen = 0
+		n.arrange = true
+	}
 }
 
 // Free is BK_node_free's observable contract: detach, release refs.
 // Go's GC owns the memory; the tree surgery matters because hosts and
 // hooks still hold nodes until this returns.
-func (n *Node) Free() {
+func (n *Base) Free() {
 	if n == nil {
 		return
 	}
@@ -585,12 +522,12 @@ func (n *Node) Free() {
 		}
 		n.CtxRoot = nil
 	}
-	kids := append([]*Node(nil), n.Kids...)
+	kids := append([]*Base(nil), n.Kids...)
 	n.Kids = nil
 
 	for _, c := range kids {
 		c.Parent = nil // C clears the parent before freeing: no detach hooks
-		if c.Ref == nil {
+		if !c.Retained {
 			c.Free() // BK_node_free's ref-less children are freed recursively
 			continue
 		}
@@ -601,7 +538,7 @@ func (n *Node) Free() {
 }
 
 // IsWithin is bk_is_within: n is subtree or inside it.
-func (n *Node) IsWithin(subtree *Node) bool {
+func (n *Base) IsWithin(subtree *Base) bool {
 	for ; n != nil; n = n.Parent {
 		if n == subtree {
 			return true
@@ -609,16 +546,6 @@ func (n *Node) IsWithin(subtree *Node) bool {
 	}
 
 	return false
-}
-
-// SetRef is BK_node_set_ref: the host object, not retained.
-func (n *Node) SetRef(ref any) {
-	n.Ref = ref
-}
-
-// RefOf is BK_node_ref.
-func (n *Node) RefOf() any {
-	return n.Ref
 }
 
 // ClampD is BK_CLAMP for float64: NaN keeps v.
@@ -631,52 +558,6 @@ func ClampD(v, lo, hi float64) float64 {
 	}
 
 	return v
-}
-
-// ClampValue is bk_clamp_value: min/max when the flags say they exist.
-func (n *Node) ClampValue(v float64) float64 {
-	if n.Flags&NFHasMin != 0 && v < n.Vmin {
-		v = n.Vmin
-	}
-	if n.Flags&NFHasMax != 0 && v > n.Vmax {
-		v = n.Vmax
-	}
-	if n.Flags&NFInteger != 0 {
-		v = math.Floor(v + 0.5)
-	}
-
-	return v
-}
-
-// SetValueSilent is bk_set_value_silent: clamp + store, relayout and
-// redraw, no notify.
-func (n *Node) SetValueSilent(v float64) {
-	v = n.ClampValue(v)
-	if v == n.Value {
-		return
-	}
-	n.Value = v
-	Relayout(n)
-	Invalidate(n)
-}
-
-// SetValue is bk_set_value: clamp, relayout and notify, only on change.
-func (n *Node) SetValue(v float64) {
-	v = n.ClampValue(v)
-	if v == n.Value {
-		return
-	}
-	recordUndo(n, 0)
-	n.Value = v
-	Relayout(n)
-	Changed(n)
-}
-
-// argbBytes packs a 0xAARRGGBB double into the byte fields.
-func argbBytes(v float64) [4]uint8 {
-	c := uint32(int64(v))
-
-	return [4]uint8{byte(c >> 16), byte(c >> 8), byte(c), byte(c >> 24)}
 }
 
 func rgbaBytes(c [4]float32) [4]uint8 {
@@ -695,33 +576,26 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 	return out
 }
 
-func strAlign(v string) int {
-	switch v {
-	case "center":
-		return 1
-	case "right":
-		return 2
-	default:
-		return 0
-	}
-}
-
-// editFollowText is the C's edit_follow_text: a field being edited
-// shows a programmatic text change.
-func editFollowText(n *Node) {
-	if n.Edit == nil || n.Edit.Text == n.Text {
+func (v *TextInput) followEdit() {
+	e, ok := v.owner.Widget.(interface{ editingState() *Editing })
+	if !ok {
 		return
 	}
-	fresh := NewTextEdit(n.Text, false)
-	fresh.Mask = n.Edit.Mask
-	fresh.Caret = min(n.Edit.Caret, fresh.Len)
+	editor := e.editingState()
+	old := editor.Edit
+	if old == nil || old.Text == v.Text {
+		return
+	}
+	fresh := NewTextEdit(v.Text, false)
+	fresh.Mask = old.Mask
+	fresh.Caret = min(old.Caret, fresh.Len)
 	fresh.Anchor = -1
-	n.Edit = fresh
+	editor.Edit = fresh
 }
 
 // recordUndo is bk_undo_record: the undo stack arrives with the undo
 // port. A nil default means no undo yet.
-var recordUndo = func(n *Node, kind int) {}
+var recordUndo = func(n *Base, kind int) {}
 
 // TextEdit, Geom, Region and Context are defined with their ports;
 // placeholders keep the foundation compiling until then.
@@ -760,6 +634,7 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 
 // Geom is BKGeom: a child's geometry-manager info (pack, grid, place).
 type Geom struct {
+	Region                     *Region
 	Manager                    int
 	Side, Fill, Expand, Anchor int
 	Padx, Pady                 [2]int
@@ -771,8 +646,16 @@ type Geom struct {
 	Relx, Rely                 float32
 	Width, Height              float32
 	Relwidth, Relheight        float32
-	Has                        uint
+	HasWidth, HasHeight        bool
 	Reqw, Reqh                 int
 	HasClip                    bool
 	Clip                       [4]int
+}
+
+func (n *Base) owner() Widget {
+	if n == nil {
+		return nil
+	}
+
+	return n.Widget
 }

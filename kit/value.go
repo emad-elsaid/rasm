@@ -9,7 +9,7 @@ package kit
 
 import "strings"
 
-func valueCopy(n *Node) {
+func valueCopy(n *Base) {
 	if provider, ok := n.Widget.(TextProvider); ok {
 		s, ok := provider.ToText()
 		if !ok {
@@ -21,7 +21,7 @@ func valueCopy(n *Node) {
 	}
 }
 
-func valuePaste(n *Node) {
+func valuePaste(n *Base) {
 	ctx := n.Ctx()
 	parser, ok := n.Widget.(TextParser)
 	if ctx == nil || !ok {
@@ -31,14 +31,16 @@ func valuePaste(n *Node) {
 	parser.FromText(s)
 }
 
-func valueReset(n *Node) {
+func valueReset(n *Base) {
 	if resetter, ok := n.Widget.(Resetter); ok {
 		resetter.Reset()
 	}
 }
 
 // ValueContextItems is bk_value_context_items.
-func ValueContextItems(n *Node) []MenuItem {
+func ValueContextItems(widget Widget) []MenuItem {
+	n := BaseOf(widget)
+
 	return []MenuItem{
 		{
 			Text: "Copy Value", Icon: IconsLookup("COPYDOWN"), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
@@ -57,7 +59,8 @@ func ValueContextItems(n *Node) []MenuItem {
 }
 
 // ValueKey is bk_value_key.
-func ValueKey(n *Node, e *InputEvent) bool {
+func ValueKey(widget Widget, e *InputEvent) bool {
+	n := BaseOf(widget)
 	c := n.Widget
 	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
@@ -100,7 +103,8 @@ func ValueKey(n *Node, e *InputEvent) bool {
 }
 
 // NodeKey is bk_node_key.
-func NodeKey(n *Node, e *InputEvent) bool {
+func NodeKey(widget Widget, e *InputEvent) bool {
+	n := BaseOf(widget)
 	if handler, ok := n.Widget.(KeyHandler); ok {
 		return handler.Key(e) != 0
 	}
@@ -109,7 +113,8 @@ func NodeKey(n *Node, e *InputEvent) bool {
 }
 
 // ValueWheel is bk_value_wheel.
-func ValueWheel(n *Node, e *InputEvent) int {
+func ValueWheel(widget Widget, e *InputEvent) int {
+	n := BaseOf(widget)
 	if stepper, ok := n.Widget.(Stepper); e.Mods&Ctrl != 0 && ok {
 		dir := -1
 		if e.Delta > 0 {

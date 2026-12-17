@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 )
 
 // maxCategories is MAX_CATEGORIES.
@@ -104,11 +105,11 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 // -- sidebar region ---------------------------------------------------
 
 // sidebarCategories collects each child's category in order (sidebar_categories).
-func sidebarCategories(n *kit.Node) []string {
+func sidebarCategories(n *Sidebar) []string {
 	out := make([]string, 0, maxCategories)
 
 	for _, c := range n.Kids {
-		cat := c.Category
+		cat := sidebarCategory(c)
 		seen := slices.Contains(out, cat)
 		if !seen && len(out) < maxCategories {
 			out = append(out, cat)
@@ -119,7 +120,7 @@ func sidebarCategories(n *kit.Node) []string {
 }
 
 // sidebarActive is sidebar_active.
-func sidebarActive(n *kit.Node, cats []string) string {
+func sidebarActive(n *Sidebar, cats []string) string {
 	if len(cats) == 0 {
 		return ""
 	}
@@ -128,7 +129,7 @@ func sidebarActive(n *kit.Node, cats []string) string {
 }
 
 // sidebarTabsW is sidebar_tabs_w: one unit when there is more than one category.
-func sidebarTabsW(rd *kit.Renderer, n *kit.Node) int {
+func sidebarTabsW(rd *kit.Renderer, n *Sidebar) int {
 	if len(sidebarCategories(n)) > 1 {
 		return rd.Unit()
 	}
@@ -137,18 +138,19 @@ func sidebarTabsW(rd *kit.Renderer, n *kit.Node) int {
 }
 
 // inSidebarActive is in_active: a pinned panel shows whichever category is active.
-func inSidebarActive(c *kit.Node, active string) bool {
-	return c.Flags&kit.NFPinned != 0 || c.Category == active
+func inSidebarActive(c *kit.Base, active string) bool {
+	p := kit.As[*panel.Panel](c)
+
+	return p != nil && p.Pinned || sidebarCategory(c) == active
 }
 
-// SidebarTabsVisible is bk_sidebar_tabs_visible.
-func SidebarTabsVisible(n *kit.Node) bool {
-	return kit.Is[*Sidebar](n) && sidebarTabsW(kit.RendererOf(n), n) > 0
+// TabsVisible reports whether the sidebar displays a category strip.
+func (n *Sidebar) TabsVisible() bool {
+	return n != nil && sidebarTabsW(kit.RendererOf(n), n) > 0
 }
 
 // Measure sizes the active panels with margins and room for category tabs.
-func (widget *Sidebar) Measure(rd *kit.Renderer) (int, int) {
-	n := widget.BaseWidget()
+func (n *Sidebar) Measure(rd *kit.Renderer) (int, int) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
 	mx, my := kit.IRound(0.4*float32(rd.Unit())), kit.IRound(0.1*float32(rd.Unit()))
@@ -166,8 +168,7 @@ func (widget *Sidebar) Measure(rd *kit.Renderer) (int, int) {
 }
 
 // Arrange stacks active panels and hides those in other categories.
-func (s *Sidebar) Arrange(rd *kit.Renderer) {
-	n := s.BaseWidget()
+func (n *Sidebar) Arrange(rd *kit.Renderer) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
 	mx, my := kit.IRound(0.4*float32(rd.Unit())), kit.IRound(0.1*float32(rd.Unit()))
@@ -176,11 +177,11 @@ func (s *Sidebar) Arrange(rd *kit.Renderer) {
 
 	y := n.Y + my
 	for _, c := range n.Kids {
-		if !inSidebarActive(c, active) {
-			c.Flags &^= kit.NFVisible
+		shown := inSidebarActive(c, active)
+		c.SetLayoutVisible(shown)
+		if !shown {
 			continue
 		}
-		c.Flags |= kit.NFVisible
 		_, ch := kit.Natural(c, rd)
 		kit.Arrange(c, x0, y, w, ch, rd)
 		y += ch + my
@@ -188,7 +189,7 @@ func (s *Sidebar) Arrange(rd *kit.Renderer) {
 }
 
 // sidebarTabRects is sidebar_tab_rects: the tab rectangles, top to bottom.
-func sidebarTabRects(rd *kit.Renderer, n *kit.Node) ([]kit.Rect, []string) {
+func sidebarTabRects(rd *kit.Renderer, n *Sidebar) ([]kit.Rect, []string) {
 	cats := sidebarCategories(n)
 	if len(cats) < 2 {
 		return nil, nil
@@ -215,7 +216,7 @@ func sidebarTabRects(rd *kit.Renderer, n *kit.Node) ([]kit.Rect, []string) {
 	return rects, cats
 }
 
-func sidebarTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
+func sidebarTabAt(rd *kit.Renderer, n *Sidebar, x, y int) int {
 	rects, _ := sidebarTabRects(rd, n)
 	for i, r := range rects {
 		if x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax {
@@ -227,10 +228,9 @@ func sidebarTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 }
 
 // Hit reserves the tab strip for the sidebar and tests panels in reverse order.
-func (s *Sidebar) Hit(x, y int) *kit.Node {
-	n := s.BaseWidget()
+func (n *Sidebar) Hit(x, y int) *kit.Base {
 	if x >= n.X+n.W-sidebarTabsW(kit.RendererOf(n), n) {
-		return n
+		return &n.Base
 	}
 
 	for _, v := range slices.Backward(n.Kids) {
@@ -239,10 +239,11 @@ func (s *Sidebar) Hit(x, y int) *kit.Node {
 		}
 	}
 
-	return n
+	return &n.Base
 }
 
-func sidebarPress(n *kit.Node, e *kit.InputEvent) int {
+// Press switches to the clicked category tab.
+func (n *Sidebar) Press(e *kit.InputEvent) int {
 	i := sidebarTabAt(kit.RendererOf(n), n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
 		n.Current = i
@@ -257,7 +258,8 @@ func sidebarPress(n *kit.Node, e *kit.InputEvent) int {
 	return 0
 }
 
-func sidebarWheel(n *kit.Node, e *kit.InputEvent) int {
+// Wheel cycles categories with Ctrl held when at least two are available.
+func (n *Sidebar) Wheel(e *kit.InputEvent) int {
 	cats := sidebarCategories(n)
 	count := len(cats)
 	if e.Mods&kit.Ctrl == 0 || count < 2 {
@@ -276,9 +278,8 @@ func sidebarWheel(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // Draw paints the sidebar and its category tabs.
-func (s *Sidebar) Draw(rd *kit.Renderer) {
-	n := s.BaseWidget()
-	if !regionOverlaps(n) { // region overlap: no background over the main region
+func (n *Sidebar) Draw(rd *kit.Renderer) {
+	if !regionOverlaps(&n.Base) { // region overlap: no background over the main region
 		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.RegionBg)
 	}
 	rects, cats := sidebarTabRects(rd, n)
@@ -327,20 +328,9 @@ func (s *Sidebar) Draw(rd *kit.Renderer) {
 }
 
 // Sidebar stacks panels by category beside a strip of tabs.
-type Sidebar struct{ kit.Base }
-
-// Press switches to the clicked category tab.
-func (widget *Sidebar) Press(e *kit.InputEvent) int {
-	n := widget.BaseWidget()
-
-	return sidebarPress(n, e)
-}
-
-// Wheel cycles categories with Ctrl held when at least two are available.
-func (widget *Sidebar) Wheel(e *kit.InputEvent) int {
-	n := widget.BaseWidget()
-
-	return sidebarWheel(n, e)
+type Sidebar struct {
+	kit.Base
+	kit.Selection
 }
 
 // WidgetInfo exposes a pane with a current category index.
@@ -359,13 +349,12 @@ func scaledHeaderHeight(rd *kit.Renderer) int {
 	return kit.IRound(26 * rd.Scale())
 }
 
-func isHeaderSpacer(c *kit.Node) bool {
+func isHeaderSpacer(c *kit.Base) bool {
 	return kit.Is[*kit.Separator](c) && c.Weight > 0
 }
 
 // Measure counts visible controls and gaps at the scaled header height.
-func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
-	n := widget.BaseWidget()
+func (n *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 	gap := kit.IRound(0.2 * float32(rd.Unit()))
 	w := kit.IRound(8*rd.Scale()) * 2
 
@@ -379,9 +368,8 @@ func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 	return w, scaledHeaderHeight(rd)
 }
 
-// areaheaderArrange places items from UI_HEADER_OFFSET, left to right;
-// spacers (layout.separator_spacer) share the spare width.
-func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
+// Arrange shares spare width equally among visible spacers.
+func (n *Areaheader) Arrange(rd *kit.Renderer) {
 	gap, ofs := kit.IRound(0.2*float32(rd.Unit())), kit.IRound(8*rd.Scale())
 	used, spacers := 0, 0
 
@@ -420,18 +408,13 @@ func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
 }
 
 // Draw fills the header band with the theme background.
-func (widget *Areaheader) Draw(rd *kit.Renderer) {
-	n := widget.BaseWidget()
+func (n *Areaheader) Draw(rd *kit.Renderer) {
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.AreaHeader)
 }
 
 // Areaheader lays out a toolbar with flexible spacers in an area header.
-type Areaheader struct{ kit.Base }
-
-// Arrange shares spare width equally among visible spacers.
-func (widget *Areaheader) Arrange(r *kit.Renderer) {
-	n := widget.BaseWidget()
-	areaheaderArrange(r, n)
+type Areaheader struct {
+	kit.Base
 }
 
 // WidgetInfo exposes the header as a toolbar.
@@ -439,5 +422,10 @@ func (*Areaheader) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "areaheader", A11yRole: kit.RoleToolbar}
 }
 
-func init() {
+func sidebarCategory(w *kit.Base) string {
+	if c, ok := w.Widget.(interface{ SidebarCategory() string }); ok {
+		return c.SidebarCategory()
+	}
+
+	return ""
 }

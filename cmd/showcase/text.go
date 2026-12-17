@@ -7,9 +7,12 @@ import (
 	"slices"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -25,18 +28,18 @@ type textComparison struct {
 	err           error
 }
 
-func textPage() *kit.Node {
+func textPage() kit.Widget {
 	data, err := gpu.DefaultFont()
 	if err != nil {
-		return widgets.Label(err.Error())
+		return kit.NewLabel(err.Error())
 	}
 	inter, err := gpu.NewPixelFont(data)
 	if err != nil {
-		return widgets.Label(err.Error())
+		return kit.NewLabel(err.Error())
 	}
 	hinted, err := gpu.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return widgets.Label(err.Error())
+		return kit.NewLabel(err.Error())
 	}
 
 	rows := []*textComparison{
@@ -55,44 +58,45 @@ func textPage() *kit.Node {
 		},
 	}
 
-	nodes := make([]*kit.Node, len(rows))
+	nodes := make([]kit.Widget, len(rows))
 	for i, row := range rows {
 		row.face = inter
 		if row.on&gpu.TextHint != 0 {
 			row.face = hinted
 		}
 		row.px = 14
-		nodes[i] = kit.NewCustom().BaseWidget()
-		kit.CustomSet(nodes[i], row, row)
+		node := kit.NewCustom()
+		node.SetContent(row)
+		nodes[i] = node
 	}
 	refresh := func(px int) {
 		for i, row := range rows {
 			row.px = px
 			row.samples = [2]*gpu.Pixmap{}
-			nodes[i].Invalidate()
+			nodes[i].BaseWidget().Invalidate()
 		}
 	}
 	controls := drow(
-		widgets.EnumRow("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", widgets.EnumOpts{
+		menus.NewEnumRow("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", menus.EnumOpts{
 			Weight: 1, OnChange: func(s string) {
 				var px int
 				_, _ = fmt.Sscanf(s, "%d", &px)
 				refresh(px)
 			},
 		}),
-		widgets.Button("Measure again", widgets.ButtonOpts{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
+		controls.NewButton("Measure again", controls.ButtonOpts{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
 	)
 
 	return page(
 		"Inter unless noted · Median render time per paragraph (11 runs, lower is faster). Cached display and GPU upload excluded.",
-		append([]*kit.Node{textSwitches(nodes[0]), controls}, nodes...)...)
+		append([]kit.Widget{textSwitches(nodes[0].BaseWidget()), controls}, nodes...)...)
 }
 
-func textSwitches(sample *kit.Node) *kit.Node {
-	toggle := func(label string, flag gpu.TextMode, inverted bool) *kit.Node {
+func textSwitches(sample *kit.Base) kit.Widget {
+	toggle := func(label string, flag gpu.TextMode, inverted bool) kit.Widget {
 		checked := (kit.TextMode()&flag != 0) != inverted
 
-		return widgets.Checkbox(label, checked, widgets.CheckOpts{Weight: 1, OnChange: func(on bool) {
+		return controls.NewCheckbox(label, checked, controls.CheckOpts{Weight: 1, OnChange: func(on bool) {
 			mode := kit.TextMode() &^ flag
 			if on != inverted {
 				mode |= flag
@@ -105,7 +109,7 @@ func textSwitches(sample *kit.Node) *kit.Node {
 		}})
 	}
 
-	return drow(widgets.Label("Live UI", widgets.LabelOpts{Fixed: true, Bold: true}),
+	return drow(kit.NewLabel("Live UI", kit.LabelOpts{Fixed: true, Bold: true}),
 		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 		toggle("Gamma", gpu.TextLinearCoverage, true),
 		toggle("Pixel alignment", gpu.TextSnap, false),
@@ -149,7 +153,7 @@ func measureParagraphs(c *textComparison, width int) error {
 	return nil
 }
 
-func (c *textComparison) Draw(_ any, _ *kit.Node, r *gpu.Raster, rect [4]int) {
+func (c *textComparison) Draw(_ *kit.Custom, r *gpu.Raster, rect [4]int) {
 	x, y := float32(rect[0]), float32(rect[1])
 	width := min(420, (rect[2]-250)/2)
 	if width < 170 {

@@ -4,10 +4,11 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uimenus "github.com/emad-elsaid/bui-go/ui/menus"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
@@ -17,21 +18,21 @@ func main() {
 		return
 	}
 	// #region menu-show
-	app := ui.NewAppWith(
+	app := app.NewAppWith(
 		"MenuShow",
 		[2]int{520, 260},
-		ui.AppOpts{Padding: new(16)},
-		uiwidgets.Label("Menu is open", uiwidgets.LabelOpts{}),
+		app.AppOpts{Padding: new(16)},
+		kit.NewLabel("Menu is open", kit.LabelOpts{}),
 	)
-	uimenus.MenuShow(
+	menus.MenuShow(
 		app.Ctx,
 		nil,
-		[]uimenus.MenuItem{
+		[]menus.MenuItem{
 			{Text: "First"},
-			uimenus.MenuSeparator(),
+			menus.MenuSeparator(),
 			{Text: "Second"},
 		},
-		uimenus.MenuOpts{
+		menus.MenuOpts{
 			Title: "Actions",
 			At:    &[2]int{20, 48},
 			OnPick: func(text string) {
@@ -45,24 +46,24 @@ func main() {
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := uiwidgets.Label("Open commands", uiwidgets.LabelOpts{})
-	app := ui.NewAppWith(
+	owner := kit.NewLabel("Open commands", kit.LabelOpts{})
+	app := app.NewAppWith(
 		"Anchored menu",
 		[2]int{520, 260},
-		ui.AppOpts{Padding: new(16)},
+		app.AppOpts{Padding: new(16)},
 		owner,
 	)
-	uimenus.MenuShow(
+	menus.MenuShow(
 		app.Ctx,
 		owner,
-		[]uimenus.MenuItem{{
+		[]menus.MenuItem{{
 			Text: "Share",
-			Sub: []uimenus.MenuItem{
+			Sub: []menus.MenuItem{
 				{Text: "Copy link"},
 				{Text: "Send by email"},
 			},
 		}},
-		uimenus.MenuOpts{
+		menus.MenuOpts{
 			Title: "Document",
 			OnPick: func(text string) {
 				println("Selected:", text)

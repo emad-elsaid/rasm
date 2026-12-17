@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func eventRig() (*Context, *Node) {
+func eventRig() (*Context, *Base) {
 	SetScale(1)
 	root := NewColumn().BaseWidget()
-	n := NewLabel().BaseWidget()
+	n := NewLabel("").BaseWidget()
 	root.Add(n)
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100

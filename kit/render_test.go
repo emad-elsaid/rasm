@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func renderRig(t *testing.T) (*Context, *gpu.Raster, *Node) {
+func renderRig(t *testing.T) (*Context, *gpu.Raster, *Base) {
 	t.Helper()
 	r := gpu.NewRaster(200, 100)
 	testFrame(r)
@@ -90,7 +90,7 @@ func TestRenderDamageRegions(t *testing.T) {
 	ctx, r, root := renderRig(t)
 	ctx.Render(r, 200, 100, true)
 	before := append([]uint32(nil), r.Pixels()...)
-	SetPropStr(root.Kids[0], "text", "changed") // the label property change damages it
+	As[*Label](root.Child(0)).SetText("changed") // the label property change damages it
 	regions := ctx.Render(r, 200, 100, false)
 	require.Equal(t, 1, regions)
 	require.False(t, ctx.NeedsRender())
@@ -188,20 +188,20 @@ func TestRegionScrollbarFades(t *testing.T) {
 func TestAnimationTargetAndStep(t *testing.T) {
 	root := NewColumn().BaseWidget()
 	ctx := NewContext(root)
-	n := NewColumn().BaseWidget()
+	n := newPropFixture()
 	root.Add(n)
 	defer SetAnimations(true)
 
 	// animations off: the target applies at once
 	SetAnimations(false)
-	n.Flags |= NFCollapsed
+	n.Collapsed = true
 	ctx.AnimBegin(n)
 	require.InDelta(t, 0.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
 
 	// an open animation from 0 to the target after its time
 	SetAnimations(true)
-	n.Flags &^= NFCollapsed
+	n.Collapsed = false
 	n.Anim = 0
 	ctx.AnimBegin(n)
 	require.True(t, ctx.Animating())
@@ -212,14 +212,14 @@ func TestAnimationTargetAndStep(t *testing.T) {
 
 	// reversing a running animation restarts from where it is
 	n.Anim = 0.4
-	n.Flags |= NFCollapsed // target 0
+	n.Collapsed = true // target 0
 	ctx.AnimBegin(n)
 	require.Len(t, ctx.Anim, 1)
 	require.InDelta(t, 0.4, float64(ctx.AnimFrom[0]), 1e-6)
 
 	// a class time runs linearly: half the time is half the distance
 	n.Anim = 0
-	n.Flags &^= NFCollapsed
+	n.Collapsed = false
 	oldAnimTime := n.Meta.AnimTime
 	n.Meta.AnimTime = 1.0
 	defer func() { n.Meta.AnimTime = oldAnimTime }()

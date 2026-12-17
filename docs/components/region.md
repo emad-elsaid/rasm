@@ -18,7 +18,7 @@ Only one region of each type is allowed per area.
 | `MaxSize` | `*int` | Maximum region size. |
 | `OnResize` | `func(int, bool)` | Called with size and hidden state. |
 
-`RegionSpec` combines a `Node` with these options when passed to
+`RegionSpec` combines a `Base` with these options when passed to
 `Area`. Pointer options distinguish an unset value from false or zero.
 
 ## Examples

@@ -1,6 +1,6 @@
 # ListView
 
-`github.com/emad-elsaid/bui-go/ui/views` provides an indexed list view.
+`github.com/emad-elsaid/bui-go/kit/widgets/lists` provides an indexed list view.
 Value is an index; wheel scrolls, arrows select, double-click or `F2`
 renames.
 
@@ -18,9 +18,10 @@ renames.
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
-| Motion props | `map[string]any` | Initial, animate, transition. |
+| `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
+| `Transition` | `map[string]any` | Timing and easing settings. |
 
-`views.ListView(items, value, views.ListViewOpts{...})` constructs the
+`lists.NewListView(items, value, lists.ListViewOpts{...})` constructs the
 widget. Set `Rows`, `Icons`, or callbacks in its options. Helpers:
 `ListViewItems`, `SetListViewItems`, `ListScroll`, and `ListEditing`.
 

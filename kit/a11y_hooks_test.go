@@ -17,9 +17,9 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 	var calls atomic.Int32
 	var incomplete atomic.Bool
 	hooks := A11yHooks{
-		NodeFree: func(*Node) { calls.Add(1) },
+		NodeFree: func(*Base) { calls.Add(1) },
 		CtxFree:  func(*Context) { calls.Add(1) },
-		Forget:   func(*Context, *Node) { calls.Add(1) },
+		Forget:   func(*Context, *Base) { calls.Add(1) },
 		Publish:  func(*Context, string) { calls.Add(1) },
 	}
 	start := make(chan struct{})
@@ -73,9 +73,9 @@ func TestDefaultA11yHooksDoNotReplaceConfiguredHooks(t *testing.T) {
 	require.False(t, SetA11yHooks(A11yHooks{}))
 
 	first := A11yHooks{
-		NodeFree: func(*Node) {},
+		NodeFree: func(*Base) {},
 		CtxFree:  func(*Context) {},
-		Forget:   func(*Context, *Node) {},
+		Forget:   func(*Context, *Base) {},
 		Publish:  func(*Context, string) {},
 	}
 	for _, incomplete := range []A11yHooks{
@@ -104,9 +104,9 @@ func TestCompetingA11yHookInstallers(t *testing.T) {
 		wg.Go(func() {
 			<-start
 			won[i] = SetA11yHooks(A11yHooks{
-				NodeFree: func(*Node) { called[i][0].Add(1) },
+				NodeFree: func(*Base) { called[i][0].Add(1) },
 				CtxFree:  func(*Context) { called[i][1].Add(1) },
-				Forget:   func(*Context, *Node) { called[i][2].Add(1) },
+				Forget:   func(*Context, *Base) { called[i][2].Add(1) },
 				Publish:  func(*Context, string) { called[i][3].Add(1) },
 			})
 		})

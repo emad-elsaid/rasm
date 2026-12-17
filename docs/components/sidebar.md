@@ -1,4 +1,4 @@
-# ui.Sidebar
+# screen.NewSidebarWith
 
 Groups panels into category tabs in an editor sidebar.
 
@@ -6,7 +6,7 @@ Groups panels into category tabs in an editor sidebar.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `panels` | `[]*kit.Node` | Each panel's `Category` sets its tab. |
+| `panels` | `[]kit.Widget` | Each panel's `Category` sets its tab. |
 | `SidebarOpts.Current` | `int` | Initial category index; defaults to `0`. |
 | `SidebarOpts.OnChange` | `func(int)` | Called with the new category index. |
 | `SidebarOpts.Opts` | `Opts` | Shared component and motion options. |

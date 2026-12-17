@@ -6,7 +6,6 @@
 package kit
 
 import (
-	"math"
 	"slices"
 )
 
@@ -28,172 +27,23 @@ const (
 	AnchorE = 8
 )
 
-const (
-	hasW  = 1
-	hasH  = 2
-	hasRW = 4
-	hasRH = 8
-)
-
-func geomEnsure(n *Node) *Geom {
-	if n.Geom == nil {
-		n.Geom = &Geom{Rowspan: 1, Columnspan: 1}
+// SetGeometry replaces frame layout settings, preserving any screen region on the child.
+func (n *Base) SetGeometry(g Geom) {
+	g.Rowspan = max(1, g.Rowspan)
+	g.Columnspan = max(1, g.Columnspan)
+	if n.Geom != nil {
+		if g.Region == nil {
+			g.Region = n.Geom.Region
+		}
+		if *n.Geom == g {
+			return
+		}
 	}
-
-	return n.Geom
+	n.Geom = &g
+	n.Relayout()
 }
 
-// SetGeomManager is BK_geom_set_manager.
-func (n *Node) SetGeomManager(manager int) {
-	geomEnsure(n).Manager = manager
-	Relayout(n)
-}
-
-// GeomManager is BK_geom_manager.
-func (n *Node) GeomManager() int {
-	if n.Geom == nil {
-		return GeomNone
-	}
-
-	return n.Geom.Manager
-}
-
-// GeomSet is BK_geom_set: a geometry-manager property, relayout on change.
-func GeomSet(n *Node, key string, v float64) {
-	fresh := n.Geom == nil
-	g := geomEnsure(n)
-	old := *g
-	iv := int(math.Floor(v + 0.5))
-	g.setGeometry(key, v, iv)
-	if fresh || old != *g {
-		Relayout(n)
-	}
-}
-
-func (g *Geom) setGeometry(key string, v float64, iv int) {
-	switch key {
-	case "side":
-		g.Side = iv
-	case "fill":
-		g.Fill = iv
-	case "expand":
-		g.Expand = iv
-	case "anchor":
-		g.Anchor = iv
-
-	case "padx0":
-		g.Padx[0] = iv
-	case "padx1":
-		g.Padx[1] = iv
-	case "pady0":
-		g.Pady[0] = iv
-	case "pady1":
-		g.Pady[1] = iv
-	case "ipadx":
-		g.Ipadx = iv
-	case "ipady":
-		g.Ipady = iv
-
-	case "row":
-		g.Row = iv
-	case "column":
-		g.Column = iv
-	case "rowspan":
-		g.Rowspan = max(1, iv)
-	case "columnspan":
-		g.Columnspan = max(1, iv)
-	case "sticky":
-		g.Sticky = iv
-	case "reqwidth":
-		g.Reqw = iv
-	case "reqheight":
-		g.Reqh = iv
-	default:
-		g.setPlacement(key, v, iv)
-	}
-}
-
-func (g *Geom) setPlacement(key string, v float64, iv int) {
-	switch key {
-	case "x":
-		g.X = float32(v)
-	case "y":
-		g.Y = float32(v)
-	case "relx":
-		g.Relx = float32(v)
-	case "rely":
-		g.Rely = float32(v)
-	case "width":
-		g.Width = float32(v)
-		g.Has |= hasW
-	case "height":
-		g.Height = float32(v)
-		g.Has |= hasH
-	case "relwidth":
-		g.Relwidth = float32(v)
-		g.Has |= hasRW
-	case "relheight":
-		g.Relheight = float32(v)
-		g.Has |= hasRH
-	case "reset_place":
-		g.X, g.Y, g.Relx, g.Rely = 0, 0, 0, 0
-		g.Has = 0
-
-	case "clipx":
-		g.Clip[0] = iv
-		g.HasClip = true
-	case "clipy":
-		g.Clip[1] = iv
-		g.HasClip = true
-	case "clipw":
-		g.Clip[2] = iv
-		g.HasClip = true
-	case "cliph":
-		g.Clip[3] = iv
-		g.HasClip = true
-	case "noclip":
-		g.HasClip = false
-	}
-}
-
-// GeomGet is BK_geom_get.
-func GeomGet(n *Node, key string) float64 {
-	g := n.Geom
-	if g == nil {
-		return 0
-	}
-
-	switch key {
-	case "manager":
-		return float64(g.Manager)
-	case "side":
-		return float64(g.Side)
-	case "fill":
-		return float64(g.Fill)
-	case "expand":
-		return float64(g.Expand)
-	case "anchor":
-		return float64(g.Anchor)
-	case "row":
-		return float64(g.Row)
-	case "column":
-		return float64(g.Column)
-	case "rowspan":
-		return float64(g.Rowspan)
-	case "columnspan":
-		return float64(g.Columnspan)
-	case "sticky":
-		return float64(g.Sticky)
-	case "reqwidth":
-		return float64(g.Reqw)
-	case "reqheight":
-		return float64(g.Reqh)
-	}
-
-	return 0
-}
-
-func (rd *Renderer) childReq(c *Node) (int, int) {
+func (rd *Renderer) childReq(c *Base) (int, int) {
 	w, h := Natural(c, rd)
 	if c.Geom != nil {
 		w += 2 * c.Geom.Ipadx
@@ -236,7 +86,12 @@ type frameData struct {
 
 // Frame lays out children using pack, grid, or place geometry.
 type Frame struct {
+	NoPropagate bool
 	Base
+	Background
+	Caption
+	Padding int
+
 	data frameData
 }
 
@@ -250,12 +105,12 @@ func (w *Frame) Destroy() {
 	w.data = frameData{}
 }
 
-// FrameGridWeight is BK_frame_grid_weight.
-func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int) {
-	if !Is[*Frame](n) || index < 0 || index >= gridMax {
+// SetGridWeight sets the extra space weight and minimum size of one grid track.
+func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int) {
+	if n == nil || index < 0 || index >= gridMax {
 		return
 	}
-	d := &n.Widget.(*Frame).data
+	d := &n.data
 	if columnAxis != 0 {
 		d.colWeight[index] = float32(weight)
 		d.colMin[index] = minsize
@@ -266,7 +121,7 @@ func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int
 	Relayout(n)
 }
 
-func frameHeaderH(n *Node) int {
+func frameHeaderH(n *Frame) int {
 	if n.Text != "" {
 		return IRound(1.25 * float32(RendererOf(n).Unit()))
 	}
@@ -274,13 +129,13 @@ func frameHeaderH(n *Node) int {
 	return 0
 }
 
-func frameInsets(n *Node) (l, t, r, b int) {
+func frameInsets(n *Frame) (l, t, r, b int) {
 	p := n.Padding
 
 	return p, p + frameHeaderH(n), p, p
 }
 
-func geomManaged(c *Node, manager int) bool {
+func geomManaged(c *Base, manager int) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager == manager
 }
 
@@ -289,7 +144,7 @@ func padSum(p [2]int) int {
 }
 
 // packRequest is Tk ComputePackRequest.
-func (rd *Renderer) packRequest(n *Node) (int, int) {
+func (rd *Renderer) packRequest(n *Frame) (int, int) {
 	width, height, maxw, maxh := 0, 0, 0, 0
 
 	for _, c := range n.Kids {
@@ -310,7 +165,7 @@ func (rd *Renderer) packRequest(n *Node) (int, int) {
 	return max(maxw, width), max(maxh, height)
 }
 
-func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
+func (rd *Renderer) xExpansion(n *Frame, from, cavityW int) int {
 	num, minExp := 0, cavityW
 
 	for _, c := range n.Kids[from:] {
@@ -337,7 +192,7 @@ func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 	return max(0, minExp)
 }
 
-func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
+func (rd *Renderer) yExpansion(n *Frame, from, cavityH int) int {
 	num, minExp := 0, cavityH
 
 	for _, c := range n.Kids[from:] {
@@ -374,7 +229,7 @@ func packAxis(origin, available, size int, leading bool) (int, int, int) {
 }
 
 // doPack is Tk ArrangePacking.
-func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
+func (rd *Renderer) doPack(n *Frame, x0, y0, w, h int) {
 	cx, cy, cw, ch := x0, y0, w, h
 
 	for i, c := range n.Kids {
@@ -442,8 +297,8 @@ func growGridSpan(sizes []int, need, pass int) {
 	}
 }
 
-func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows int) {
-	d := &n.Widget.(*Frame).data
+func (rd *Renderer) gridSizes(n *Frame) (colw, rowh [gridMax]int, ncols, nrows int) {
+	d := &n.data
 	// single-span children first, then spanning ones grow the last cell
 	for pass := range 2 {
 		for _, c := range n.Kids {
@@ -473,7 +328,7 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 	return colw, rowh, ncols, nrows
 }
 
-func (rd *Renderer) gridRequest(n *Node) (int, int) {
+func (rd *Renderer) gridRequest(n *Frame) (int, int) {
 	colw, rowh, nc, nr := rd.gridSizes(n)
 
 	rw, rh := 0, 0
@@ -511,8 +366,8 @@ func distribute(sizes []int, weights []float32, extra int) {
 	}
 }
 
-func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
-	d := &n.Widget.(*Frame).data
+func (rd *Renderer) doGrid(n *Frame, x0, y0, w, h int) {
+	d := &n.data
 	colw, rowh, nc, nr := rd.gridSizes(n)
 	if nc == 0 {
 		return
@@ -565,17 +420,17 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 	}
 }
 
-func (rd *Renderer) doPlace(c *Node, x0, y0, pw, ph int) {
+func (rd *Renderer) doPlace(c *Base, x0, y0, pw, ph int) {
 	g := c.Geom
 	rw, rh := rd.childReq(c)
 	x := g.Relx*float32(pw) + g.X
 	y := g.Rely*float32(ph) + g.Y
 	ww := g.Relwidth*float32(pw) + g.Width
 	hh := g.Relheight*float32(ph) + g.Height
-	if g.Has&(hasW|hasRW) == 0 {
+	if !g.HasWidth && g.Width == 0 && g.Relwidth == 0 {
 		ww = float32(rw)
 	}
-	if g.Has&(hasH|hasRH) == 0 {
+	if !g.HasHeight && g.Height == 0 && g.Relheight == 0 {
 		hh = float32(rh)
 	}
 	// place defaults to nw
@@ -589,11 +444,10 @@ func (rd *Renderer) doPlace(c *Node, x0, y0, pw, ph int) {
 }
 
 // Measure accounts for the header, padding, and propagated child sizes.
-func (f *Frame) Measure(rd *Renderer) (int, int) {
-	n := f.BaseWidget()
+func (n *Frame) Measure(rd *Renderer) (int, int) {
 	l, t, r, b := frameInsets(n)
 	pw, ph, gw, gh := 0, 0, 0, 0
-	if n.Flags&NFNopropagate == 0 {
+	if !n.NoPropagate {
 		pw, ph = rd.packRequest(n)
 		gw, gh = rd.gridRequest(n)
 	}
@@ -605,7 +459,8 @@ func (f *Frame) Measure(rd *Renderer) (int, int) {
 	return width + l + r, height + t + b
 }
 
-func (rd *Renderer) frameArrange(n *Node) {
+// Arrange applies each child's geometry manager inside the frame insets.
+func (n *Frame) Arrange(rd *Renderer) {
 	l, t, r, b := frameInsets(n)
 	x0, y0 := n.X+l, n.Y+t
 	w := max(0, n.W-l-r)
@@ -622,13 +477,12 @@ func (rd *Renderer) frameArrange(n *Node) {
 	}
 }
 
-func geomShown(c *Node) bool {
+func geomShown(c *Base) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager != GeomNone
 }
 
 // Draw paints the frame background and optional header.
-func (w *Frame) Draw(rd *Renderer) {
-	n := w.BaseWidget()
+func (n *Frame) Draw(rd *Renderer) {
 	hh := frameHeaderH(n)
 	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
 		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
@@ -638,14 +492,14 @@ func (w *Frame) Draw(rd *Renderer) {
 			RGBA(rd.Theme.PanelHeader))
 		tr := R(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
 		rd.TextIn(tr, n.Text, rd.Theme.Text, AlignLeft, false)
-	} else if n.Flags&NFHasBG != 0 {
-		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.Color)
+	} else if n.HasBG {
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
 	}
 }
 
 // frameDrawTree is shared by frames and canvases: own drawing, then managed
 // children clipped to the widget (Tk children never spill out).
-func (rd *Renderer) frameDrawTree(n *Node) {
+func (rd *Renderer) frameDrawTree(n *Base) {
 	if !n.Visible() {
 		return
 	}
@@ -661,7 +515,7 @@ func (rd *Renderer) frameDrawTree(n *Node) {
 	rd.ClipPop()
 }
 
-func kidsHit(n *Node, x, y int) *Node {
+func kidsHit(n *Base, x, y int) *Base {
 	for _, c := range slices.Backward(n.Kids) {
 		if geomShown(c) {
 			if f := Hit(c, x, y); f != nil {
@@ -674,26 +528,26 @@ func kidsHit(n *Node, x, y int) *Node {
 }
 
 // Hit checks managed children in reverse paint order before the frame.
-func (w *Frame) Hit(x, y int) *Node {
+func (w *Frame) Hit(x, y int) *Base {
 	n := w.BaseWidget()
 	if child := kidsHit(n, x, y); child != nil {
 		return child
 	}
-	if n.Flags&NFEvents != 0 {
+	if n.EventsEnabled() {
 		return n
 	}
 
 	return nil
 }
 
-// Arrange applies each child's geometry manager inside the frame insets.
-func (w *Frame) Arrange(rd *Renderer) {
-	n := w.BaseWidget()
-	rd.frameArrange(n)
-}
-
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *Renderer) {
-	n := w.BaseWidget()
-	rd.frameDrawTree(n)
+	rd.frameDrawTree(&w.Base)
+}
+
+// SetPadding sets the inset between the frame and its children in pixels.
+func (n *Frame) SetPadding(px int) {
+	n.Stale()
+	n.Padding = px
+	n.Relayout()
 }

@@ -9,7 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type valueTestWidget struct{ Base }
+type valueTestWidget struct {
+	Base
+	Scalar
+}
 
 func (w *valueTestWidget) ToText() (string, bool) {
 	return "v=" + strconv.Itoa(int(w.Value)), true
@@ -48,8 +51,11 @@ func (c *pasteTestClass) FromText(s string) bool {
 	return true
 }
 
-func valueNode() *Node {
-	return InitBase(&valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}})
+func valueNode() *valueTestWidget {
+	w := &valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}}
+	InitBase(w, &w.Scalar)
+
+	return w
 }
 
 func TestValueKeyShortcuts(t *testing.T) {
@@ -101,7 +107,7 @@ func TestValueContextItems(t *testing.T) {
 }
 
 // pasteInto runs the value paste path and returns the parsed text.
-func pasteInto(n *Node) string {
+func pasteInto(n *Base) string {
 	var got string
 	ctx := n.Ctx()
 	clipboard := ctx.ClipboardGet()

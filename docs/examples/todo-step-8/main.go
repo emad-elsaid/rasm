@@ -6,10 +6,12 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 // #region todo-step-8
@@ -18,11 +20,11 @@ type todoTask struct {
 	title       string
 	description string
 	done        bool
-	view        *kit.Node
+	view        *kit.Box
 }
 
 type taskList struct {
-	tasks *kit.Node
+	tasks *kit.Column
 	items []*todoTask
 }
 
@@ -54,21 +56,21 @@ func (list *taskList) removeTask(item *todoTask) {
 
 func (list *taskList) addTask(title, description string) {
 	item := &todoTask{title: title, description: description}
-	item.view = ui.Box(ui.Row(
-		widgets.Checkbox("", item.done, widgets.CheckOpts{
+	item.view = kit.NewBox(kit.NewRow(
+		controls.NewCheckbox("", item.done, controls.CheckOpts{
 			OnChange: func(value bool) { item.done = value },
 		}),
-		ui.Column(
-			widgets.Label(item.title, widgets.LabelOpts{Bold: true}),
-			widgets.Label(item.description),
+		kit.NewColumn(
+			kit.NewLabel(item.title, kit.LabelOpts{Bold: true}),
+			kit.NewLabel(item.description),
 		),
-		widgets.Button("Up", widgets.ButtonOpts{
+		controls.NewButton("Up", controls.ButtonOpts{
 			OnClick: func() { list.moveTask(item, -1) },
 		}),
-		widgets.Button("Down", widgets.ButtonOpts{
+		controls.NewButton("Down", controls.ButtonOpts{
 			OnClick: func() { list.moveTask(item, 1) },
 		}),
-		widgets.Button("Delete", widgets.ButtonOpts{
+		controls.NewButton("Delete", controls.ButtonOpts{
 			OnClick: func() { list.removeTask(item) },
 		}),
 	))
@@ -76,22 +78,22 @@ func (list *taskList) addTask(title, description string) {
 	list.tasks.Add(item.view)
 }
 
-func buildApp() *ui.App {
+func buildApp() *app.App {
 	draftTitle, draftDescription := "", ""
-	list := taskList{tasks: ui.Column()}
-	titleInput := widgets.TextField("Task", "", widgets.TextOpts{
+	list := taskList{tasks: kit.NewColumn()}
+	titleInput := text.NewTextField("Task", "", text.TextOpts{
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := widgets.TextArea("", widgets.TextAreaOpts{
+	descriptionInput := text.NewTextArea("", text.TextAreaOpts{
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return ui.NewAppWith("To-do", [2]int{600, 480}, ui.AppOpts{},
-		widgets.Label("My tasks"),
-		ui.Row(
+	return app.NewAppWith("To-do", [2]int{600, 480}, app.AppOpts{},
+		kit.NewLabel("My tasks"),
+		kit.NewRow(
 			titleInput,
-			widgets.Button("Add", widgets.ButtonOpts{
+			controls.NewButton("Add", controls.ButtonOpts{
 				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
@@ -105,10 +107,10 @@ func buildApp() *ui.App {
 				},
 			}),
 		),
-		widgets.Label("Description (optional)"),
+		kit.NewLabel("Description (optional)"),
 		descriptionInput,
-		widgets.Label("Your tasks"),
-		ui.ScrollView(list.tasks, ui.ScrollOpts{Height: 200}),
+		kit.NewLabel("Your tasks"),
+		kit.NewScrollView(list.tasks, kit.ScrollOpts{Height: 200}),
 	)
 }
 

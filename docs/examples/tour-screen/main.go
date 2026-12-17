@@ -7,30 +7,27 @@ import (
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiscreen "github.com/emad-elsaid/bui-go/ui/screen"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-screen
-	viewport := uiscreen.Area("3D Viewport",
-		ui.Column(uiwidgets.Label("Viewport body", uiwidgets.LabelOpts{})),
-		uiscreen.AreaOpts{Header: []*kit.Node{
-			uiwidgets.Label("View", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Object Mode", uiwidgets.LabelOpts{}),
+	viewport := screen.NewAreaWith("3D Viewport",
+		kit.NewColumn(kit.NewLabel("Viewport body", kit.LabelOpts{})),
+		screen.AreaOpts{Header: []kit.Widget{
+			kit.NewLabel("View", kit.LabelOpts{}),
+			kit.NewLabel("Object Mode", kit.LabelOpts{}),
 		}},
 	)
-	outliner := uiscreen.Area("Outliner",
-		ui.Column(uiwidgets.Label("Scene", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Camera", uiwidgets.LabelOpts{}),
-			uiwidgets.Label("Light", uiwidgets.LabelOpts{}),
+	outliner := screen.NewAreaWith("Outliner",
+		kit.NewColumn(kit.NewLabel("Scene", kit.LabelOpts{}),
+			kit.NewLabel("Camera", kit.LabelOpts{}),
+			kit.NewLabel("Light", kit.LabelOpts{}),
 		),
-		uiscreen.AreaOpts{Header: []*kit.Node{
-			uiwidgets.Label("Outliner", uiwidgets.LabelOpts{}),
+		screen.AreaOpts{Header: []kit.Widget{
+			kit.NewLabel("Outliner", kit.LabelOpts{}),
 		}},
 	)
-	screen := uiscreen.Screen(uiscreen.ScreenOpts{
+	screen := screen.NewScreenWith(screen.ScreenOpts{
 		Fill:   true,
 		Axis:   screen.AxisV,
 		Factor: 0.6,

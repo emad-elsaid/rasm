@@ -1,4 +1,4 @@
-// Demo: -mode raster (gpu widgets), kit (node tree) or ui (declarative facade).
+// Demo: -mode raster (gpu widgets), kit (node tree) or ui (configured widgets).
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 

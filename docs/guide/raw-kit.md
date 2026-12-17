@@ -1,21 +1,20 @@
 # Raw kit and gpu
 
-The `ui` facade covers most applications. Drop a level when you need a class it
-does not wrap, or exact control over a context.
+Use a context directly for headless rendering or custom window integration.
 
 ## Build a tree
 
-Import `kit/widgets/controls` for `controls.NewButton()`; layout nodes such as
+Import `kit/widgets/controls` for `controls.NewButton("")`; layout nodes such as
 `kit.NewColumn()` live in `kit`.
 
 ```go
 root := kit.NewColumn()
 root.Padding = 12
 
-label := kit.NewLabel()
+label := kit.NewLabel("")
 label.Text = "hello"
 
-button := controls.NewButton()
+button := controls.NewButton("")
 button.Text = "Save"
 button.Weight = 0
 
@@ -78,8 +77,8 @@ Then open a window with the context:
 ```go
 ctx := kit.NewContext(root)
 defer ctx.Free()
-ui.Bind(ctx)
-defer ui.Unbind(ctx)
+menus.Bind(ctx)
+defer kit.Unbind(ctx)
 
 if !host.Supported() {
 	panic("no window host") // e.g. no DISPLAY and no WAYLAND_DISPLAY
@@ -99,7 +98,7 @@ duration; `Window.RenderNow` renders once without entering the loop.
 
 For path fields in a manually created context, set `ctx.Picker` explicitly.
 For example, wrap `filebrowser.FileDialog` in a `kit.FilePickerFunc` and pass
-`host.NewWindow` as its window factory. `ui.NewApp` configures this by default.
+`host.NewWindow` as its window factory. `app.NewApp` configures this by default.
 For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menus.OpenMenu`.
 
 ## The host seam
@@ -138,7 +137,7 @@ the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 A custom host can be supplied directly to an app:
 
 ```go
-opts := ui.AppOpts{NewWindow: myWindow}
+opts := app.AppOpts{NewWindow: myWindow}
 ```
 
 `host.Supported()` reports whether a default host is available. `kit.NewHeadlessSurface`
@@ -154,24 +153,22 @@ type tile struct{}
 
 func (tile) NaturalSize() (int, int) { return 80, 40 }
 
-func (tile) Draw(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
+func (tile) Draw(n *kit.Custom, r *gpu.Raster, rect [4]int) {
 	r.FillRect(float32(rect[0]), float32(rect[1]),
 		float32(rect[2]), float32(rect[3]),
 		[4]float32{0.2, 0.3, 0.4, 1})
 }
 
-func newTile() *kit.Node {
-	node := kit.NewCustom().BaseWidget()
-	kit.CustomSet(node, tile{}, nil)
+func newTile() *kit.Custom {
+	node := kit.NewCustom()
+	node.SetContent(tile{})
 	return node
 }
 ```
 
 `CustomContent` requires `NaturalSize`; return zero for the default of eight
 widget units on either axis. `Draw`, `Event`, `Frame` and `Free` are optional
-methods. `CustomSet` stores the implementation and `CustomData` returns the
-payload. Request another frame with
-`kit.CustomRequestFrame(node, ms)`.
+methods. Store state on the implementation attached with `node.SetContent`. Request another frame with `node.RequestFrame(ms)`.
 
 `Frame` is the immediate-mode update: advance state there, call
 `node.Invalidate()`, then request the next frame. `Draw` may run several times
@@ -230,8 +227,8 @@ and require `linux`:
 
 ```go
 import (
-    "github.com/emad-elsaid/bui-go/gpu"
-    "github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 )
 
 back, err := gl.New()

@@ -41,9 +41,7 @@ func TestContextThemeSnapshotIsIsolated(t *testing.T) {
 
 func TestContextsRenderWithIndependentStyles(t *testing.T) {
 	activeTheme, activeScale := ActiveTheme(), Scale()
-	aLabel, bLabel := NewLabel(), NewLabel()
-	aLabel.BaseWidget().Text = "Context style"
-	bLabel.BaseWidget().Text = "Context style"
+	aLabel, bLabel := NewLabel("Context style"), NewLabel("Context style")
 	a, b := NewContext(aLabel), NewContext(bLabel)
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)

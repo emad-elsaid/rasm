@@ -16,8 +16,8 @@ A determinate progress bar. The drawing clamps its value to 0..1.
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |
 | `ViewEvents` | `bool` | Shared option: report view changes. |
-| `Initial` | `map[string]any` | Shared option: initial motion values. |
-| `Animate` | `map[string]any` | Shared option: target motion values. |
+| `Initial` | `map[int]any` | Shared option: initial motion values. |
+| `Animate` | `map[int]any` | Shared option: target motion values. |
 | `Transition` | `map[string]any` | Shared option: motion transition settings. |
 
 ## Examples

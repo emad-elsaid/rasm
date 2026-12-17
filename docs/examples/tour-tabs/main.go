@@ -4,22 +4,26 @@
 package main
 
 import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/ui"
-	uiwidgets "github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func main() {
 	// #region tour-tabs
-	form := ui.Column(ui.Row(uiwidgets.Label("Name", uiwidgets.LabelOpts{Fixed: true}),
-		uiwidgets.TextField("", "Cube", uiwidgets.TextOpts{}),
+	form := kit.NewColumn(kit.NewRow(kit.NewLabel("Name", kit.LabelOpts{Fixed: true}),
+		text.NewTextField("", "Cube", text.TextOpts{}),
 	),
-		ui.Row(uiwidgets.Button("Apply", uiwidgets.ButtonOpts{OnClick: func() {}})),
+		kit.NewRow(controls.NewButton("Apply", controls.ButtonOpts{OnClick: func() {}})),
 	)
-	preview := ui.Column(uiwidgets.Label("Preview", uiwidgets.LabelOpts{Bold: true}),
-		uiwidgets.Progress(0.65, uiwidgets.ProgressOpts{Text: "65%"}),
+	preview := kit.NewColumn(kit.NewLabel("Preview", kit.LabelOpts{Bold: true}),
+		meter.NewProgress(0.65, meter.ProgressOpts{Text: "65%"}),
 	)
-	tabs := ui.Tabs([]ui.Tab{
+	tabs := panel.NewTabsWith([]panel.Tab{
 		{Title: "Object", Page: form},
 		{Title: "Preview", Page: preview},
 	})

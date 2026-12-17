@@ -19,14 +19,15 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/ui"
-	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
 )
 
 func main() {
-	app := ui.NewApp("Hello",
-		widgets.Label("Hello, BUI"),
-		widgets.Button("Click me", widgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+	app := app.NewApp("Hello",
+		kit.NewLabel("Hello, BUI"),
+		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -35,8 +36,8 @@ func main() {
 }
 ```
 
-The root `ui` package provides app lifecycle and shared core helpers. Import
-feature packages such as `ui/widgets` explicitly for their constructors.
+Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
+Import `kit/app` for windows and `kit/widgets/controls` for buttons and checkboxes.
 Native windows run on Linux with Wayland or X11. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
@@ -91,13 +92,12 @@ variable font axes are deferred; see the full list in
 delivered, not that every upstream capability is available.
 
 The ten port phases are done (raster, blenlib subset, text, node tree, input,
-widgets and theme, X11 host, editors, the `ui` facade, and the GPU seam).
+widgets and theme, X11 host, editors, widget constructors, and the GPU seam).
 The Go implementation uses per-context renderers, typed events, typed
 properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
-goroutine). The physical architecture is split: `ui/core` components, `ui/app`
-lifecycle and default host wiring, kernel widget plugins (typed constructors;
-each `ui` package imports the ones it builds), X11/Wayland/WASM hosts selected
+goroutine). `kit/app` wires widget trees to window hosts,
+with X11/Wayland/WASM hosts selected
 explicitly through `kit/host`, and software/WebGL/native GL/Vulkan presenters
 over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
 dmabuf zero-copy with a readback fallback). Window factories, file pickers and

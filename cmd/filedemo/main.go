@@ -20,18 +20,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/ui/core"
 )
 
-func findWidget(n *kit.Node, is func(*kit.Node) bool) *kit.Node {
-	if n != nil && is(n) {
-		return n
-	}
-
-	return core.FindWidget(n, is)
-}
-
-// inkCheck counts bright pixels in a rect; more than need passes.
 type inkCheck struct {
 	name string
 	rect kit.Rect
@@ -152,19 +142,14 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 const W, H = 1000, 620
 
 func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
-	fb := filebrowser.NewFilebrowser().BaseWidget()
-	if fb == nil {
-		fmt.Fprintln(os.Stderr, "filedemo: filebrowser class not registered")
-
-		return 1
-	}
-	filebrowser.FBSetMode(fb, int(kit.FBModeOpen))
-	filebrowser.FBSetMultiple(fb, true)
-	filebrowser.FBSetFilters(fb, []string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
-	filebrowser.FBSetDir(fb, dir)
+	fb := filebrowser.NewEmptyFileBrowser()
+	fb.SetMode(kit.FBModeOpen)
+	fb.SetMultiple(true)
+	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
+	fb.SetDir(dir)
 
 	ctx := kit.NewContext(fb)
-	ctx.ContextMenuOpener = menus.OpenMenu
+	menus.Bind(ctx)
 	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
@@ -175,7 +160,7 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	win.Show()
 	win.RenderNow()
 
-	list := findWidget(fb, func(n *kit.Node) bool { return kit.Is[*filebrowser.Filelist](n) })
+	list := fb.List()
 	if list == nil {
 		fmt.Fprintln(os.Stderr, "filedemo: filelist part not found")
 
@@ -208,9 +193,9 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	return 0
 }
 
-func selectSample(ctx *kit.Context, list *kit.Node) {
+func selectSample(ctx *kit.Context, list *filebrowser.Filelist) {
 	for _, row := range []int{2, 4} {
-		r := filebrowser.FileListRowRect(list, row)
+		r := list.RowRect(row)
 		mods := 0
 		if row == 4 {
 			mods = kit.Ctrl
@@ -221,7 +206,13 @@ func selectSample(ctx *kit.Context, list *kit.Node) {
 	}
 }
 
-func checkBrowser(win kit.HostWindow, fb, list *kit.Node, dir string, sample bool) int {
+func checkBrowser(
+	win kit.HostWindow,
+	fb *filebrowser.Filebrowser,
+	list *filebrowser.Filelist,
+	dir string,
+	sample bool,
+) int {
 	r := win.Raster()
 	u := kit.Unit()
 	borderY := int(0.05 * float32(u))
@@ -229,8 +220,8 @@ func checkBrowser(win kit.HostWindow, fb, list *kit.Node, dir string, sample boo
 	headerH := int(float32(tileH)*1.2) + 2*borderY
 	itemH := tileH + 2*borderY
 
-	selected := int(filebrowser.FBSelectedIndex(fb))
-	count := int(filebrowser.FBCount(fb))
+	selected := fb.SelectedCount()
+	count := fb.Count()
 
 	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", win.Handle(), W, H, win.Frames(), dir)
 	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",
@@ -256,15 +247,15 @@ func checkBrowser(win kit.HostWindow, fb, list *kit.Node, dir string, sample boo
 	return 0
 }
 
-func checkColors(r *gpu.Raster, list *kit.Node, sample bool) bool {
+func checkColors(r *gpu.Raster, list *filebrowser.Filelist, sample bool) bool {
 	theme := kit.ActiveTheme()
 	u := kit.Unit()
 	margin := int(0.4 * float32(u))
 	bh := int(1.3*float32(u) + 0.5)
 	barH := bh + 2*margin
 
-	sel := filebrowser.FileListRowRect(list, 2)
-	plain := filebrowser.FileListRowRect(list, 3)
+	sel := list.RowRect(2)
+	plain := list.RowRect(3)
 	selX, bgY := sel.Xmax-20, sel.Ymin+3
 	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
 	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
@@ -303,9 +294,15 @@ func checkColors(r *gpu.Raster, list *kit.Node, sample bool) bool {
 	return ok
 }
 
-func checkInk(r *gpu.Raster, fb, list *kit.Node, tileH int, sample bool) (bool, error) {
+func checkInk(
+	r *gpu.Raster,
+	fb *filebrowser.Filebrowser,
+	list *filebrowser.Filelist,
+	tileH int,
+	sample bool,
+) (bool, error) {
 	u := kit.Unit()
-	pathNode := (*kit.Node)(nil)
+	pathNode := (*kit.Base)(nil)
 
 	for _, k := range fb.Kids {
 		if kit.Is[*text.Text](k) && k.Desc == "Directory path" {
@@ -329,7 +326,7 @@ func checkInk(r *gpu.Raster, fb, list *kit.Node, tileH int, sample bool) (bool, 
 		nameW := tileW - dateW - sizeW
 		dateX := list.X + nameW
 		sizeX := list.X + nameW + dateW
-		sel := filebrowser.FileListRowRect(list, 2)
+		sel := list.RowRect(2)
 		inkChecks = append(inkChecks,
 			inkCheck{"date ink", kit.R(dateX+colPad, sel.Ymin, dateW-2*colPad, tileH), 150, 20},
 			inkCheck{"size ink", kit.R(sizeX+colPad, sel.Ymin, sizeW-2*colPad, tileH), 150, 8},

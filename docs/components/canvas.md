@@ -1,13 +1,13 @@
-# ui/widgets.Canvas
+# kit.NewCanvas
 
 Creates a retained display-list canvas. Add or update drawing items with
-`kit.CanvasAddItem`.
+`canvas.AddItem`.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Opts` | `ui.Opts` | Shared component options, including `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, and `Hidden`. |
+| `Opts` | `kit.Opts` | Shared component options, including `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, and `Hidden`. |
 | `kit.CanvasItem.ID` | `int` | Item identifier used to update or remove the item. |
 | `kit.CanvasItem.Type` | `int` | Item kind, such as `kit.ItemRect`, `kit.ItemText`, or `kit.ItemRoundrect`. |
 | `kit.CanvasItem.Coords` | `[]float32` | Item coordinates in canvas units. |

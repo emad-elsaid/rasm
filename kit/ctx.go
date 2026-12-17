@@ -16,16 +16,16 @@ import (
 
 // Context is BKContext: a root node, a host, and the interaction state.
 type Context struct {
-	Root              *Node
-	Header            *Node
+	Opaque            bool // the root paints every pixel of its frame
+	Root              *Base
+	Header            *Base
 	Host              Host
 	A11y              A11yBridge // host accessibility publisher; nil disables it
 	Picker            FilePicker
-	ContextMenuOpener func(*Context, *Node, []MenuItem, string, string, int, int) *Node
+	ContextMenuOpener func(*Context, *Base, []MenuItem, string, string, int, int) *Base
 	On                func(Event) // context-level events: menu items, hotkeys
 	Tap               func(Event) // sees every event before dispatch (tests, tracing)
 	Events            bool        // false after Unbind: no delivery
-	User              any         // the binding's own pointer (BK_context_set_user)
 
 	contextInput
 	contextPopup
@@ -50,8 +50,8 @@ type Context struct {
 }
 
 type contextInput struct {
-	Hover, Grab, Focus, Modal *Node
-	DragLift                  *Node
+	Hover, Grab, Focus, Modal *Base
+	DragLift                  *Base
 	LiftRect                  Rect
 
 	PointerX, PointerY       int
@@ -63,7 +63,7 @@ type contextInput struct {
 	beforeWarpX, beforeWarpY int
 	HasSkip                  bool
 	SkipX, SkipY             int
-	LastClickNode            *Node
+	LastClickNode            *Base
 	LastClickT               float64
 	LastClickX, LastClickY   int
 	KeyHeld                  string
@@ -83,7 +83,7 @@ type contextInput struct {
 	ime                        imeCtxState
 }
 
-func (s *contextInput) forget(subtree *Node) {
+func (s *contextInput) forget(subtree *Base) {
 	if s.Hover != nil && s.Hover.IsWithin(subtree) {
 		s.Hover = nil
 	}
@@ -97,7 +97,7 @@ func (s *contextInput) forget(subtree *Node) {
 		}
 	}
 	if s.Focus != nil && s.Focus.IsWithin(subtree) {
-		s.Focus.Edit = nil
+		clearEdit(s.Focus)
 		s.Focus = nil
 	}
 	if s.Modal != nil && s.Modal.IsWithin(subtree) {
@@ -110,15 +110,15 @@ func (s *contextInput) forget(subtree *Node) {
 }
 
 type contextPopup struct {
-	Popups     []*Node
-	TipNode    *Node
+	Popups     []*Base
+	TipNode    *Base
 	TipX, TipY int
 	TipSerial  int
 	TipShown   int
 	TipRect    Rect
 }
 
-func (s *contextPopup) forget(ctx *Context, subtree *Node) {
+func (s *contextPopup) forget(ctx *Context, subtree *Base) {
 	if s.TipNode != nil && s.TipNode.IsWithin(subtree) {
 		s.TipNode = nil
 		s.TipShown = 0
@@ -126,7 +126,7 @@ func (s *contextPopup) forget(ctx *Context, subtree *Node) {
 
 	for i, popup := range s.Popups {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
-			var after *Node
+			var after *Base
 			if i > 0 {
 				after = s.Popups[i-1]
 			}
@@ -137,14 +137,14 @@ func (s *contextPopup) forget(ctx *Context, subtree *Node) {
 }
 
 type contextAnimation struct {
-	Anim      []*Node
+	Anim      []*Base
 	AnimStart []float64
 	AnimFrom  []float32
 	AnimT     float64
 	clock     func() float64
 }
 
-func (s *contextAnimation) forget(subtree *Node) {
+func (s *contextAnimation) forget(subtree *Base) {
 	for i := len(s.Anim) - 1; i >= 0; i-- {
 		if !s.Anim[i].IsWithin(subtree) {
 			continue
@@ -306,9 +306,11 @@ func (ctx *Context) Free() {
 	}
 	contextsMu.Unlock()
 	if ctx.Root != nil && ctx.Root.CtxRoot == ctx {
+		stopTreeMotions(ctx.Root)
 		ctx.Root.CtxRoot = nil
 	}
 	if ctx.Header != nil && ctx.Header.CtxRoot == ctx {
+		stopTreeMotions(ctx.Header)
 		ctx.Header.CtxRoot = nil
 	}
 	ctx.Root = nil
@@ -317,32 +319,17 @@ func (ctx *Context) Free() {
 	ctx.clear()
 }
 
-// SetUser is BK_context_set_user.
-func (ctx *Context) SetUser(user any) {
-	ctx.User = user
+func stopTreeMotions(n *Base) {
+	anim.KillTarget(n, -1)
+
+	for _, child := range n.Kids {
+		stopTreeMotions(child)
+	}
 }
 
 // HitAt is BK_hit_at: the node under the window point, popups first.
-func (ctx *Context) HitAt(x, y int) *Node {
+func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAll(x, y)
-}
-
-// LinkFields is BK_link_fields: link vector components to each other and
-// mark the parent as a vector (Ctrl+Alt+C/V).
-func LinkFields(fields []*Node) {
-	for i, f := range fields {
-		f.Linked = f.Linked[:0]
-		f.LinkedStart = f.LinkedStart[:0]
-
-		for j, g := range fields {
-			if j != i {
-				f.Linked = append(f.Linked, g)
-			}
-		}
-	}
-	if len(fields) > 0 && fields[0].Parent != nil {
-		fields[0].Parent.Flags |= NFVector
-	}
 }
 
 // SetHeader is BK_context_set_header: a header column above the root.
@@ -360,7 +347,8 @@ func (ctx *Context) SetHeader(w Widget) {
 
 // Deliver hands a typed event to its node, or to the context when n is
 // nil (context-level events: menu items, hotkeys).
-func (ctx *Context) Deliver(n *Node, e Event) {
+func (ctx *Context) Deliver(widget Widget, e Event) {
+	n := BaseOf(widget)
 	if !ctx.Events {
 		return
 	}
@@ -396,7 +384,8 @@ func (ctx *Context) Deliver(n *Node, e Event) {
 }
 
 // Emit converts a numeric event to a typed event and delivers it to the node or context.
-func (ctx *Context) Emit(n *Node, kind int, ref any, a, b float64) {
+func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
+	n := BaseOf(widget)
 	ctx.Deliver(n, eventOf(n, kind, ref, a, b))
 }
 
@@ -411,7 +400,7 @@ func (ctx *Context) EndEdit(confirm bool) {
 		if c, ok := f.Widget.(Editor); ok {
 			c.FinishEdit(confirm)
 		}
-		f.Edit = nil // bk_te_free(f->edit); f->edit = NULL
+		clearEdit(f)
 		Invalidate(f)
 	}
 }
@@ -439,7 +428,7 @@ func (ctx *Context) DirtyRect(r Rect) {
 }
 
 // forget is bk_forget: a subtree leaves the context's interaction state.
-func (ctx *Context) forget(subtree *Node) {
+func (ctx *Context) forget(subtree *Base) {
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
 		hooks.Forget(ctx, subtree)
 	}
@@ -468,7 +457,7 @@ func (ctx *Context) damageLift() {
 }
 
 // dropLift forgets the drag when its floating node leaves with subtree.
-func (ctx *Context) dropLift(subtree *Node) {
+func (ctx *Context) dropLift(subtree *Base) {
 	if lift := ctx.DragLift; lift != nil && lift.IsWithin(subtree) {
 		ctx.damageLift()
 		ctx.DragLift = nil
@@ -477,7 +466,7 @@ func (ctx *Context) dropLift(subtree *Node) {
 
 // damageForget is damage_moved with shown=false: a leaving subtree's
 // old places are damaged and its Shown cleared, top to bottom.
-func (ctx *Context) damageForget(n *Node, inPopup bool) {
+func (ctx *Context) damageForget(n *Base, inPopup bool) {
 	if n.Shown.Xmax > n.Shown.Xmin && n.Shown.Ymax > n.Shown.Ymin {
 		ctx.damageGrown(n.Shown, damageMargin(n, inPopup))
 	}
@@ -489,14 +478,14 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 }
 
 // classMargin is class_margin: what a node draws outside its rect.
-func classMargin(n *Node) int {
+func classMargin(n *Base) int {
 	return max(3, int(Ceil(n.Meta.Overhang*float32(Unit())))+1)
 }
 
 // damageMargin is damage_margin: the class margin, a popup's with its
 // shadow. The shadow width arrives with the theme port; 6 matches the
 // C's minimum fallback.
-func damageMargin(n *Node, inPopup bool) int {
+func damageMargin(n *Base, inPopup bool) int {
 	if inPopup {
 		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
 
@@ -508,7 +497,7 @@ func damageMargin(n *Node, inPopup bool) int {
 
 // nodeInPopup reports whether n or an ancestor is a popup (the C's
 // node_in_popup: a class-flag walk, no context needed).
-func nodeInPopup(n *Node) bool {
+func nodeInPopup(n *Base) bool {
 	for ; n != nil; n = n.Parent {
 		if n.Meta.Flags&ClsPopup != 0 {
 			return true
@@ -520,7 +509,7 @@ func nodeInPopup(n *Node) bool {
 
 // Invalidate is bk_invalidate: what the node's rect shows goes.
 func Invalidate(w Widget) {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if n == nil {
 		return
 	}
@@ -531,7 +520,7 @@ func Invalidate(w Widget) {
 
 // invalidateReach is invalidate_reach: the node's whole reach goes.
 func invalidateReach(w Widget) {
-	n := baseOf(w)
+	n := BaseOf(w)
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.damageGrown(NodeRect(n), max(damageMargin(n, nodeInPopup(n)), n.Reach))
 	}
@@ -539,8 +528,8 @@ func invalidateReach(w Widget) {
 
 // Relayout is bk_relayout: measure again and schedule a layout.
 func Relayout(w Widget) {
-	n := baseOf(w)
-	stale(n)
+	n := BaseOf(w)
+	n.Stale()
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.LayoutDirty = true
 		ctx.Request()
@@ -548,12 +537,12 @@ func Relayout(w Widget) {
 }
 
 // Contains is bk_contains: the point within the node's rect.
-func (n *Node) Contains(x, y int) bool {
+func (n *Base) Contains(x, y int) bool {
 	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
 }
 
 // clipExcludes is clip_excludes: a geometry clip rules the point out.
-func (n *Node) clipExcludes(x, y int) bool {
+func (n *Base) clipExcludes(x, y int) bool {
 	g := n.Geom
 
 	return g != nil && g.HasClip &&
@@ -561,7 +550,8 @@ func (n *Node) clipExcludes(x, y int) bool {
 }
 
 // Hit is bk_hit: the topmost interactive node at the point, or nil.
-func Hit(n *Node, x, y int) *Node {
+func Hit(widget Widget, x, y int) *Base {
+	n := BaseOf(widget)
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
@@ -574,7 +564,7 @@ func Hit(n *Node, x, y int) *Node {
 			return f
 		}
 	}
-	if n.Meta.Flags&ClsInteractive != 0 || n.Flags&NFEvents != 0 {
+	if n.Meta.Flags&ClsInteractive != 0 || n.EventsEnabled() {
 		return n
 	}
 
@@ -582,18 +572,18 @@ func Hit(n *Node, x, y int) *Node {
 }
 
 // Hovered is bk_hovered.
-func (n *Node) Hovered() bool {
+func (n *Base) Hovered() bool {
 	return IsHovered(n.Widget)
 }
 
 // Pressed is bk_pressed.
-func (n *Node) Pressed() bool {
+func (n *Base) Pressed() bool {
 	return IsPressed(n.Widget)
 }
 
 // IsHovered reports whether the widget is the enabled hover target.
 func IsHovered(w Widget) bool {
-	n := baseOf(w)
+	n := BaseOf(w)
 	ctx := n.Ctx()
 
 	return ctx != nil && ctx.Hover == n && n.Enabled()
@@ -601,7 +591,7 @@ func IsHovered(w Widget) bool {
 
 // IsPressed reports whether the widget is both grabbed and hovered.
 func IsPressed(w Widget) bool {
-	n := baseOf(w)
+	n := BaseOf(w)
 	ctx := n.Ctx()
 
 	return ctx != nil && ctx.Grab == n && ctx.Hover == n
