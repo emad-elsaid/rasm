@@ -17,7 +17,7 @@ factor.
 | `OnWindow` | `func(*screen.Area)` | Called when an area is dragged out. |
 | `OnChange` | `func(string)` | Called with updated layout JSON. |
 
-These options are `ScreenOpts`; `TwoAreaScreen(opts, first, second)`
+These options are `screen.Opt`; `screen.New(opts, first, second)`
 uses the same layout and callbacks as `Screen`.
 
 ## Examples

@@ -17,8 +17,13 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	listw "github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
+	treew "github.com/emad-elsaid/bui-go/kit/widgets/tree"
 )
 
 const W, H = 760, 560
@@ -89,33 +94,33 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func printViews(win kit.HostWindow, tree *lists.Tree, list *lists.List, grid *lists.Gridview) {
+func printViews(win kit.HostWindow, tree *treew.Tree, list *listw.List, grid *gridview.Gridview) {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
 		tree.X, tree.Y, tree.W, tree.H, list.X, list.Y, list.W, list.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		lists.TreeRowCount(tree), tree.Hot, len(list.Items), int(list.Value),
+		treew.TreeRowCount(tree), tree.Hot, len(list.Items), int(list.Value),
 		list.Hot, gridCols(grid), int(grid.Value))
 }
 
-func buildViews() (*kit.Context, *lists.Tree, *lists.List, *lists.Gridview) {
-	root := kit.NewColumn()
+func buildViews() (*kit.Context, *treew.Tree, *listw.List, *gridview.Gridview) {
+	root := column.New(column.Opt{})
 	root.Padding = 12
 	ctx := kit.NewContext(root)
-	menus.Bind(ctx)
-	root.Add(kit.NewLabel("Data views: tree, list, grid view"))
+	menu.Bind(ctx)
+	root.Add(label.New("Data views: tree, list, grid view", label.Opt{}))
 
-	views := kit.NewRow()
-	tree := lists.NewTree()
+	views := roww.New(roww.Opt{})
+	tree := treew.New(nil, treew.Opt{})
 	tree.Weight = 1
-	list := lists.NewList()
+	list := listw.New(nil, 0, listw.Opt{})
 	list.Weight = 1
 
 	views.Add(tree)
 	views.Add(list)
 	root.Add(views)
-	root.Add(kit.NewLabel("Grid view: preview tiles (one selected, one colored)"))
+	root.Add(label.New("Grid view: preview tiles (one selected, one colored)", label.Opt{}))
 	populateTree(tree)
 
 	list.Items = []string{
@@ -129,7 +134,7 @@ func buildViews() (*kit.Context, *lists.Tree, *lists.List, *lists.Gridview) {
 	})
 	list.Value = 2
 
-	grid := lists.NewEmptyGridView()
+	grid := gridview.New(nil, 0, gridview.Opt{})
 	grid.Items = []string{
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
@@ -143,19 +148,19 @@ func buildViews() (*kit.Context, *lists.Tree, *lists.List, *lists.Gridview) {
 	colors := make([][4]float32, len(grid.Items))
 	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
 	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
-	lists.GridviewSetColors(grid, colors)
+	gridview.GridviewSetColors(grid, colors)
 	root.Add(grid)
 
 	return ctx, tree, list, grid
 }
 
-func populateTree(tree *lists.Tree) {
-	scene := lists.NewTreeItem("Scene", kit.IconsLookup("SCENE_DATA"))
-	camera := lists.NewTreeItem("Camera", kit.IconsLookup("CAMERA_DATA"))
-	cube := lists.NewTreeItem("Cube", kit.IconsLookup("MESH_CUBE"))
-	mesh := lists.NewTreeItem("Mesh", kit.IconsLookup("MESH_DATA"))
-	material := lists.NewTreeItem("Material", kit.IconsLookup("MATERIAL"))
-	light := lists.NewTreeItem("Light", kit.IconsLookup("LIGHT"))
+func populateTree(tree *treew.Tree) {
+	scene := treew.Item("Scene", treew.TreeItemOpts{Icon: "SCENE_DATA"})
+	camera := treew.Item("Camera", treew.TreeItemOpts{Icon: "CAMERA_DATA"})
+	cube := treew.Item("Cube", treew.TreeItemOpts{Icon: "MESH_CUBE"})
+	mesh := treew.Item("Mesh", treew.TreeItemOpts{Icon: "MESH_DATA"})
+	material := treew.Item("Material", treew.TreeItemOpts{Icon: "MATERIAL"})
+	light := treew.Item("Light", treew.TreeItemOpts{Icon: "LIGHT"})
 
 	scene.Add(camera)
 	scene.Add(cube)
@@ -170,13 +175,13 @@ func populateTree(tree *lists.Tree) {
 	light.SetValues([]string{"Object"})
 
 	cube.SetToggle(0, true)
-	lists.TreeSetRoots(tree, []*lists.TreeItem{scene})
-	lists.TreeSelect(tree, cube)
+	treew.TreeSetRoots(tree, []*treew.TreeItem{scene})
+	treew.TreeSelect(tree, cube)
 	tree.SetHeaders([]string{"Name", "Kind"})
 	tree.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
 }
 
-func checkList(r *gpu.Raster, list *lists.List, top int) bool {
+func checkList(r *gpu.Raster, list *listw.List, top int) bool {
 	theme := kit.ActiveTheme()
 	// 1. the selected list row (index 2) fills with the selection color
 	selY := list.Y + top + 2*20 + 10
@@ -197,7 +202,7 @@ func checkList(r *gpu.Raster, list *lists.List, top int) bool {
 	return selPass && hotPass
 }
 
-func checkChevron(r *gpu.Raster, tree *lists.Tree, top int) (bool, int, int) {
+func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 	ind := tree.Indent()
 	triX := tree.X + 3 + ind + ind/2
 	triY := tree.Y + top + 2*20 + 10
@@ -213,7 +218,7 @@ func checkChevron(r *gpu.Raster, tree *lists.Tree, top int) (bool, int, int) {
 	return triPass, triY, ind
 }
 
-func checkGrid(r *gpu.Raster, grid *lists.Gridview) bool {
+func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
 	theme := kit.ActiveTheme()
 	// 4. the selected grid tile's top band fills with the selection color
 	tile := gridTile(grid, 3)
@@ -234,7 +239,7 @@ func checkGrid(r *gpu.Raster, grid *lists.Gridview) bool {
 	return gridPass && redPass
 }
 
-func checkTreeText(r *gpu.Raster, tree *lists.Tree, triY, ind int) bool {
+func checkTreeText(r *gpu.Raster, tree *treew.Tree, triY, ind int) bool {
 	// 6. the selected tree row draws white label ink
 	bright := 0
 
@@ -259,7 +264,7 @@ func viewTop() int {
 	return p + kit.Unit()
 }
 
-func gridCols(n *lists.Gridview) int {
+func gridCols(n *gridview.Gridview) int {
 	p := kit.Pad()
 	cols := max((n.W-p)/(4*kit.Unit()+p), 1)
 
@@ -267,7 +272,7 @@ func gridCols(n *lists.Gridview) int {
 }
 
 // gridTile is the grid view's tile rect for an item.
-func gridTile(n *lists.Gridview, i int) kit.Rect {
+func gridTile(n *gridview.Gridview, i int) kit.Rect {
 	tile, p, cols := 4*kit.Unit(), kit.Pad(), gridCols(n)
 	gap := float32(n.W-cols*tile) / float32(cols+1)
 	row, col := i/cols, i%cols

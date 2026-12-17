@@ -4,7 +4,6 @@ Dependencies point from application wiring to widgets and the kernel:
 
 ```text
 kit/app       → kit/host, kit/a11y, widget packages, kit
-kit/templates → widget packages, kit
 kit/widgets/* → kit, other widget packages
 kit           → kit/anim, kit/theme, kit/icons, core, gpu
 ```
@@ -25,7 +24,7 @@ by address, for example `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`.
 This connects setters to the owning widget for layout and redraw.
 
 ```go
-area := text.NewTextArea("Draft", text.TextAreaOpts{Rows: 8})
+area := textarea.New("Draft", textarea.Opt{Rows: 8})
 area.SetRows(12)
 area.SetTextValue("Revised draft")
 ```
@@ -48,63 +47,30 @@ on targets implementing `anim.TargetLifecycle`, then runs the motion's
 
 ### Calling the API
 
-Basic control constructors take zero or one trailing option struct:
+Each widget has one constructor, `New`. Pass required inputs first, then
+one `Opt` value, then children. Use `Opt{}` for defaults. Widgets without
+configuration omit `Opt`. A split takes two named panes before its options.
 
 ```go
-kit.NewLabel("Name")
-kit.NewLabel("Name", kit.LabelOpts{Bold: true})
-controls.NewButton("Save", controls.ButtonOpts{OnClick: save})
-```
-
-Containers take their children directly and offer a `With` form for options:
-
-```go
-kit.NewColumn(kit.NewLabel("Name"), text.NewTextField("", "Cube"))
-kit.NewColumnWith(kit.StackOpts{Padding: 12}, children...)
-panel.NewPanel("Settings", children...)
-panel.NewPanelWith("Settings", panel.PanelOpts{OnToggle: toggled}, children...)
-```
-
-`Tabs`, `SideTabs`, `Sidebar`, `ScrollView` and `Split` take an optional
-trailing options value the same way. `NewApp(title, children...)` builds an app
-with the default size; `NewAppWith(title, size, opts, children...)` sets it.
-Passing more than one options value panics.
-
-## Widget plugins
-
-Leaf widgets are separate packages under `kit/widgets/*`:
-
-| Package | Classes |
-|---|---|
-| `kit/widgets/controls` | `button`, `checkbox`, `toggle`, `decorator`, `radio` |
-| `kit/widgets/text` | `text`, `search`, `hotkey`, multiline `textarea` |
-| `kit/widgets/number` | `number`, `slider` |
-| `kit/widgets/meter` | `progress`, `meter` |
-| `kit/widgets/menus` | `dropdown`, `enum`, `popover`, `menubutton`, `menubar`, menus, pie menus |
-| `kit/widgets/colorpicker` | colour picker popup, eyedropper, `swatch` |
-| `kit/widgets/media` | `image`, `video` |
-| `kit/widgets/panel` | panels, tabs, side tabs |
-| `kit/widgets/lists` | list, tree, grid view |
-| `kit/widgets/filebrowser` | file browser |
-| `kit/widgets/nodeedit` | node editor, graph nodes |
-| `kit/widgets/coloreditors` | color ramp, curves, normal ball, histogram |
-| `kit/widgets/screen` | screens, areas, regions |
-
-Leaf plugins import only the kernel. Composite widgets import the lower-level plugins they build: `filebrowser` imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports `controls`, `text`, `number` and `menus`. The graph is acyclic; Go rejects cycles.
-
-An application imports exactly the widget packages it constructs:
-
-```go
-import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+column.New(column.Opt{Padding: 12},
+    label.New("Name", label.Opt{Bold: true}),
+    text.New("", "Cube", text.Opt{}),
+    button.New("Save", button.Opt{OnClick: save}),
 )
 ```
 
-Structural layout containers remain in `kit`; panels, data views and editors
-live in the widget packages above.
+## Widget plugins
+
+Import one package per widget, including layout containers and composite editors:
+
+```go
+import (
+    "github.com/emad-elsaid/bui-go/kit/widgets/button"
+    "github.com/emad-elsaid/bui-go/kit/widgets/column"
+    "github.com/emad-elsaid/bui-go/kit/widgets/label"
+    "github.com/emad-elsaid/bui-go/kit/widgets/text"
+)
+```
 
 ### The production boundary
 
@@ -127,7 +93,6 @@ names a leaf widget type.
   `FormatNumber`, `Snap`.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
-- **Containers** — `kit.NewColumn`, `kit.NewSeparator` and `panel.NewPanel`.
 - **Behaviors** — the kernel checks optional interfaces such as `kit.Measurer`,
   `kit.Drawer` and `kit.Presser` at the point of use.
 
@@ -149,12 +114,12 @@ popup. Methods define how each instance responds.
 
 ### Typed constructors
 
-Widget constructors such as `controls.NewButton("")` return concrete pointers.
+Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
 `kit.InitBase(w, components...)` initializes the embedded base and binds
 the supplied components to their owner. APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
 them. Use `w.BaseWidget()` when an API requires `*kit.Base`.
-`kit.Is[*controls.Button](n)` checks the Go type of the widget. `Base.Type()`
+`kit.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 
 ## Host factory
@@ -236,13 +201,12 @@ walks the attach plan; a forced renderer is tried alone. See
 1. Create `kit/widgets/<name>` with a type embedding `kit.Base` and implement
    the needed methods (`Measure`, `Draw`, ...) on pointer receivers.
 2. Return `kit.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Return `*X` from `NewX()`; call `kit.InitBase(w, components...)` once in the constructor.
-4. Have the application import the package it constructs; expose higher-level
-   constructors from a feature package when needed.
+3. Define `X` and `New` in `widget.go`. Return `*X`; call `kit.InitBase(w, components...)` once in the constructor.
+4. Put `Opt` in `opt.go` when the widget has options.
 5. Keep `kit` free of the import.
-6. Add a headless test (pixels, input) and, if it draws, a golden frame.
+6. Add headless tests in `widget_test.go`. Run `go test . -run TestWidgetStructure`.
 
-`kit/widgets/badge` is a worked example: it imports `kit` and `kit` and
+`kit/widgets/badge` is a worked example: it imports `kit` and
 defines the `badge` widget and its constructor. See
 [Widget Plugins](/guide/plugins).
 

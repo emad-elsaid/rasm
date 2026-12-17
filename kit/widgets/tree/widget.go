@@ -1,0 +1,1135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package tree displays expandable rows with optional toggle columns.
+package tree
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/rowview"
+)
+
+// Tree presents expandable items as a flattened sequence of visible rows.
+type Tree struct {
+	rowview.State
+	toggling *TreeItem
+	data     treeData
+}
+
+// TreeItem is BKTreeItem: one tree row and its children.
+type TreeItem struct {
+	Values      []string // extra columns
+	label       string
+	Icon        int
+	Expanded    bool
+	Marked      bool // multi-selection
+	Data        any
+	Toggles     map[string]bool
+	toggleNames []string
+	unnamed     map[int]bool // indexed values awaiting a column name
+
+	parent *TreeItem
+	kids   []*TreeItem
+	ref    any
+	tree   *Tree
+
+	promoting bool // a root being detached in this pass
+	compacted bool // this parent's kids were already compacted
+}
+
+type treeData struct {
+	names      []string
+	roots      []*TreeItem
+	selected   *TreeItem
+	renameItem *TreeItem // stable target while an edit is open
+	columns    [8]int    // toggle columns: icon pairs (off, on)
+	ncolumns   int
+	rowIcon    RowIconFn // the host's pen for a row's two marks
+	rowIconUsr any
+	rowH       int  // 0: the widget unit
+	indent     int  // 0: Blender's 0.7 units
+	guides     bool // the hierarchy lines under expanded parents
+
+	rows        []*TreeItem // flattened rows, rebuilt on demand
+	depth       []int
+	flat        bool // no item has children: rows line up with the headers
+	toggleCol   int
+	toggleValue int
+}
+
+// New builds an outliner with expandable rows and optional toggle columns.
+func New(roots []*TreeItem, o Opt) *Tree {
+	widget := &Tree{data: treeData{guides: true}}
+	widget.State = rowview.New(model{widget})
+	kit.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
+
+	o.Apply(widget)
+	rows := o.Rows
+	if rows <= 0 {
+		rows = 8
+	}
+	widget.SetRows(rows)
+
+	icons := make([]string, 0, 2*len(o.Columns))
+	for _, c := range o.Columns {
+		pair, ok := treeToggleIcons[c]
+		if !ok {
+			pair = [2]string{"CHECKMARK", "X"}
+		}
+		icons = append(icons, pair[0], pair[1])
+	}
+	if len(icons) > 0 {
+		widget.SetIconNames(icons)
+	}
+	widget.data.names = append([]string{}, o.Columns...)
+	SetTreeViewRoots(widget, roots)
+	bindTree(widget, o)
+
+	return widget
+}
+
+// TreeItemOpts configures a tree row.
+type TreeItemOpts struct {
+	Icon     string
+	Expanded *bool // nil keeps upstream's default open
+	Data     any
+	Toggles  map[string]bool
+}
+
+// Item builds a tree row and its children.
+func Item(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
+	it := &TreeItem{label: label, Icon: kit.IconsLookup(o.Icon), Expanded: true}
+	it.Data = o.Data
+	it.Toggles = map[string]bool{}
+	it.SetRef(it)
+	if o.Expanded != nil {
+		it.SetExpanded(*o.Expanded)
+	}
+	maps.Copy(it.Toggles, o.Toggles)
+	it.Add(children...)
+
+	return it
+}
+
+// Add appends children; one child is returned, as upstream's TreeItem.add.
+func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
+	if t == nil {
+		return nil
+	}
+	var added *TreeItem
+	count := 0
+
+	for _, c := range children {
+		if c != nil {
+			if t.Toggles != nil && c.Ref() == nil {
+				c.SetRef(c)
+			}
+			t.addChild(c)
+			added = c
+			count++
+		}
+	}
+	if count == 1 {
+		return added
+	}
+
+	return t
+}
+
+// SetExpanded folds or opens the row.
+func (t *TreeItem) SetExpanded(v bool) {
+	if t != nil {
+		t.Expanded = v
+	}
+}
+
+// IsExpanded is upstream's TreeItem.expanded.
+func (t *TreeItem) IsExpanded() bool {
+	return t != nil && t.Expanded
+}
+
+// Outliner toggle columns and their (off, on) icons, as the upstream tree view.
+var treeToggleIcons = map[string][2]string{
+	"hide":   {"HIDE_OFF", "HIDE_ON"},
+	"select": {"RESTRICT_SELECT_OFF", "RESTRICT_SELECT_ON"},
+	"render": {"RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
+	"lock":   {"UNLOCKED", "LOCKED"},
+}
+
+// SetTreeViewRoots is upstream's TreeView.roots setter: replace the roots, skipping nil items.
+func SetTreeViewRoots(n *Tree, roots []*TreeItem) {
+	if n == nil {
+		return
+	}
+	if n.data.names == nil {
+		n.data.names = []string{}
+	}
+
+	items := make([]*TreeItem, 0, len(roots))
+	for _, r := range roots {
+		if r == nil {
+			continue
+		}
+		items = append(items, r)
+	}
+	TreeSetRoots(n, items)
+}
+
+// TreeViewRoots is upstream's TreeView.roots.
+func TreeViewRoots(w *Tree) []*TreeItem {
+	return TreeRoots(w)
+}
+
+func bindTree(widget *Tree, o Opt) {
+	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
+	kit.On(widget, kit.Handlers{
+		Change: func(kit.Widget) {
+			if cb != nil {
+				cb(widget.data.selected)
+			}
+		},
+		TreeToggle: func(_ kit.Widget, ref any, col int, value bool) {
+			// Column -1 reports expansion, not a toggle.
+			it := widget.toggling
+			if it == nil {
+				it, _ = ref.(*TreeItem)
+			}
+			if it != nil && col >= 0 {
+				it.SetToggle(col, value)
+			}
+			if tog != nil {
+				tog(it, colName(widget.data.names, col), value)
+			}
+		},
+		Rename: func(_ kit.Widget, row int, text string) {
+			if ren != nil {
+				ren(itemOf(widget, TreeRow(widget, row)), text)
+			}
+		},
+	})
+}
+
+// itemOf prefers the event's item, then the row's.
+func itemOf(n *Tree, it *TreeItem) *TreeItem {
+	if it != nil {
+		return it
+	}
+
+	return n.data.selected
+}
+
+func colName(columns []string, i int) string {
+	if i < 0 {
+		return "" // expand/collapse is not a toggle column
+	}
+	if i < len(columns) {
+		return columns[i]
+	}
+
+	return strconv.Itoa(i)
+}
+
+// SelectedTreeItem is the selected row, or nil.
+func SelectedTreeItem(w *Tree) *TreeItem {
+	return TreeSelected(w)
+}
+
+// SelectTreeItem selects an item and returns the row index, or -1.
+func SelectTreeItem(n *Tree, item *TreeItem) int {
+	if n == nil {
+		return -1
+	}
+	TreeSelect(n, item)
+
+	return model{n}.Selected()
+}
+
+// TreeRowAt is the visible row's item, or nil.
+func TreeRowAt(w *Tree, row int) *TreeItem {
+	return TreeRow(w, row)
+}
+
+// TreeRoots is the tree's root items.
+func TreeRoots(n *Tree) []*TreeItem {
+	if n == nil {
+		return nil
+	}
+
+	return append([]*TreeItem(nil), n.data.roots...)
+}
+
+func treeOwner(it *TreeItem) *Tree {
+	for it.parent != nil {
+		it = it.parent
+	}
+
+	return it.tree
+}
+
+// treeClearItems is tree_clear_items: drop a subtree's cached tree pointer.
+func treeClearItems(it *TreeItem, tree *Tree) {
+	if it.tree == tree {
+		it.tree = nil
+	}
+
+	for _, kid := range it.kids {
+		treeClearItems(kid, tree)
+	}
+}
+
+// TreeItemDestroy detaches children and recursively destroys those without external references.
+func TreeItemDestroy(it *TreeItem) {
+	if it == nil {
+		return
+	}
+
+	tree := treeOwner(it)
+	for _, kid := range it.kids {
+		if tree != nil {
+			treeClearItems(kid, tree)
+		}
+		kid.parent = nil
+		if kid.ref == nil {
+			TreeItemDestroy(kid)
+		}
+	}
+	it.kids = nil
+	it.label = ""
+	it.Values = nil
+}
+
+// SetValues is BK_tree_item_set_values.
+func (it *TreeItem) SetValues(values []string) {
+	it.Values = append([]string(nil), values...)
+}
+
+// SetRef is BK_tree_item_set_ref.
+func (it *TreeItem) SetRef(ref any) {
+	it.ref = ref
+}
+
+// Ref is BK_tree_item_ref.
+func (it *TreeItem) Ref() any {
+	return it.ref
+}
+
+// Parent is BK_tree_item_parent.
+func (it *TreeItem) Parent() *TreeItem {
+	return it.parent
+}
+
+// treeItemUnlink takes an item out of its parent's kids or its tree's roots.
+func treeItemUnlink(it *TreeItem) {
+	if p := it.parent; p != nil {
+		owner := treeOwner(it)
+		if i := slices.Index(p.kids, it); i >= 0 {
+			p.kids = slices.Delete(p.kids, i, i+1)
+		}
+		treeItemDetach(it)
+		if owner != nil {
+			kit.Invalidate(owner)
+		}
+
+		return
+	}
+	if tree := it.tree; tree != nil {
+		t := &tree.data
+		t.roots = slices.DeleteFunc(t.roots, func(r *TreeItem) bool { return r == it })
+		if t.selected == it {
+			tree.data.selected = nil
+		}
+		treeFlatten(tree)
+		it.tree = nil
+		kit.Invalidate(tree)
+	}
+}
+
+func treeItemDetach(kid *TreeItem) {
+	tree := treeOwner(kid)
+	if tree != nil {
+		treeClearItems(kid, tree)
+	}
+	kid.parent = nil
+}
+
+func treeItemCompact(parent *TreeItem) {
+	kept := 0
+
+	for _, kid := range parent.kids {
+		if kid.promoting {
+			kid.promoting = false
+			treeItemDetach(kid)
+		} else {
+			parent.kids[kept] = kid
+			kept++
+		}
+	}
+	parent.kids = parent.kids[:kept]
+}
+
+// Clear is BK_tree_item_clear.
+func (it *TreeItem) Clear() {
+	for _, kid := range it.kids {
+		treeItemDetach(kid)
+	}
+	it.kids = it.kids[:0]
+}
+
+// SetToggle changes a column without emitting an event, even before the item has a tree.
+func (it *TreeItem) SetToggle(column int, on bool) {
+	if column < 0 {
+		return
+	}
+	if column >= len(it.toggleNames) {
+		if it.unnamed == nil {
+			it.unnamed = make(map[int]bool)
+		}
+		it.unnamed[column] = on
+
+		return
+	}
+	if it.Toggles == nil {
+		it.Toggles = make(map[string]bool)
+	}
+	it.Toggles[it.toggleNames[column]] = on
+}
+
+// Toggle reports the live state of a zero-based toggle column.
+func (it *TreeItem) Toggle(column int) bool {
+	if column < 0 || column >= len(it.toggleNames) {
+		return it.unnamed[column]
+	}
+
+	return it.Toggles[it.toggleNames[column]]
+}
+
+// SetLabel is BK_tree_item_set_label.
+func (it *TreeItem) SetLabel(label string) {
+	it.label = label
+}
+
+// Label is BK_tree_item_label.
+func (it *TreeItem) Label() string {
+	return it.label
+}
+
+// ChildCount is BK_tree_item_child_count.
+func (it *TreeItem) ChildCount() int {
+	return len(it.kids)
+}
+
+// Child is BK_tree_item_child.
+func (it *TreeItem) Child(i int) *TreeItem {
+	if i >= 0 && i < len(it.kids) {
+		return it.kids[i]
+	}
+
+	return nil
+}
+
+// addChild moves a child here unless it would create a cycle.
+func (it *TreeItem) addChild(child *TreeItem) {
+	if child == nil {
+		return
+	}
+
+	for a := it; a != nil; a = a.parent {
+		if a == child {
+			return
+		}
+	}
+	treeItemUnlink(child)
+	if it.kids == nil {
+		it.kids = make([]*TreeItem, 0, 4)
+	}
+	it.kids = append(it.kids, child)
+	child.parent = it
+	if it.toggleNames != nil {
+		child.bindColumns(it.toggleNames)
+	}
+}
+
+func (it *TreeItem) bindColumns(names []string) {
+	it.toggleNames = names
+	if it.ref == nil {
+		it.ref = it
+	}
+
+	for column, on := range it.unnamed {
+		if column < len(names) {
+			it.SetToggle(column, on)
+			delete(it.unnamed, column)
+		}
+	}
+
+	if len(it.unnamed) == 0 {
+		it.unnamed = nil
+	}
+
+	for _, child := range it.kids {
+		child.bindColumns(names)
+	}
+}
+
+func treeAddRows(tree *Tree, it *TreeItem, depth int) {
+	t := &tree.data
+	it.tree = tree
+	t.rows = append(t.rows, it)
+	t.depth = append(t.depth, depth)
+	if it.Expanded {
+		for _, kid := range it.kids {
+			treeAddRows(tree, kid, depth+1)
+		}
+	}
+}
+
+func treeFlatten(n *Tree) {
+	t := &n.data
+	t.rows = t.rows[:0]
+	t.depth = t.depth[:0]
+
+	t.flat = true
+	for _, root := range t.roots {
+		treeAddRows(n, root, 0)
+		t.flat = t.flat && len(root.kids) == 0
+	}
+}
+
+// Destroy clears selection and releases tree-owned roots.
+func (w *Tree) Destroy() {
+	t := &w.data
+	t.selected = nil
+	t.renameItem = nil
+
+	for _, root := range t.roots {
+		treeClearItems(root, w)
+		if root.ref == nil {
+			TreeItemDestroy(root)
+		}
+	}
+	t.roots = nil
+	t.rows = nil
+	t.depth = nil
+}
+
+// TreeSetRoots is BK_tree_set_roots.
+func TreeSetRoots(n *Tree, roots []*TreeItem) {
+	t := &n.data
+
+	for _, root := range roots {
+		if root.parent != nil {
+			if source := treeOwner(root); source != nil && source != n {
+				kit.Invalidate(source) // the source tree lost rows
+			}
+		}
+		root.promoting = true
+	}
+	var parents []*TreeItem
+
+	for _, root := range roots {
+		p := root.parent
+		if p != nil && !p.compacted {
+			p.compacted = true
+			parents = append(parents, p)
+		}
+	}
+
+	for _, p := range parents {
+		treeItemCompact(p)
+		p.compacted = false
+	}
+
+	for _, root := range t.roots {
+		// A root that stays in this tree keeps its hidden descendants' cache.
+		if !root.promoting {
+			treeClearItems(root, n)
+		}
+	}
+	n.data.selected = nil
+	t.roots = make([]*TreeItem, len(roots))
+	copy(t.roots, roots)
+
+	for _, root := range roots {
+		root.tree = n
+		root.promoting = false
+		if t.names != nil {
+			root.bindColumns(t.names)
+		}
+	}
+	treeFlatten(n)
+	n.Invalidate()
+}
+
+func treeIndent(n *Tree) int {
+	ind := n.data.indent
+	if ind > 0 {
+		return ind
+	}
+
+	return kit.IRound(0.7 * float32(kit.RendererOf(n).Unit())) // tree_view.cc: indent 0.7 units
+}
+
+func treeColX(n *Tree, k int) int {
+	t := &n.data
+	right := n.X + n.W - rowview.Pad(n) - n.BarWidth()
+
+	return right - (t.ncolumns-k)*kit.RendererOf(n).Unit()
+}
+
+func treeSetExpanded(it *TreeItem, expanded, recursive bool) {
+	it.Expanded = expanded
+	if recursive {
+		for _, kid := range it.kids {
+			treeSetExpanded(kid, expanded, true)
+		}
+	}
+}
+
+func treeSetToggle(n *Tree, it *TreeItem, col, value int) {
+	if it.Toggle(col) != (value != 0) {
+		it.SetToggle(col, value != 0)
+		n.Invalidate()
+		n.emitToggle(it, col, float64(value))
+	}
+}
+
+// treeOpen is tree_open: user expand/collapse, Tk's TreeviewOpen/Close.
+func treeOpen(n *Tree, it *TreeItem, expanded, recursive bool) {
+	was := it.Expanded
+	treeSetExpanded(it, expanded, recursive)
+	if was != expanded {
+		b := 0.0
+		if expanded {
+			b = 1
+		}
+		n.emitToggle(it, -1, b)
+	}
+}
+
+// RowIcon parts (BK_ROW_ICON_*).
+const (
+	RowIconDisclosure = 0
+	RowIconItem       = 1
+)
+
+// RowIcon is BKRowIcon: one of a row's marks, drawn by the host.
+type RowIcon struct {
+	Item     *TreeItem
+	Raster   *gpu.Raster
+	Part     int
+	Icon     int
+	CX, CY   float32
+	Size     float32
+	Color    [4]uint8
+	Selected int
+}
+
+// RowIconFn is BKRowIconFn.
+type RowIconFn func(user any, mark *RowIcon)
+
+// treeRowMark is tree_row_mark: through the host's pen or the kit's icons.
+func treeRowMark(
+	rd *kit.Renderer,
+	n *Tree,
+	it *TreeItem,
+	part, icon int,
+	cx, cy float32,
+	color [4]uint8,
+	alpha float32,
+) {
+	t := &n.data
+	if icon == 0 {
+		return
+	}
+	if t.rowIcon == nil {
+		c := color
+		rd.Icon(icon, cx, cy, &c, alpha, 0)
+
+		return
+	}
+	mark := RowIcon{
+		Item: it, Raster: rd.R, Part: part, Icon: icon,
+		CX: cx, CY: cy, Size: float32(rd.IconSize()), Color: color,
+	}
+	mark.Color[3] = uint8(math.Round(float64(mark.Color[3]) * float64(alpha)))
+	if n.SelMode != 0 {
+		if it.Marked {
+			mark.Selected = 1
+		}
+	} else if it == t.selected {
+		mark.Selected = 1
+	}
+	t.rowIcon(t.rowIconUsr, &mark)
+}
+
+func treeUnmark(it *TreeItem) {
+	it.Marked = false
+	for _, kid := range it.kids {
+		treeUnmark(kid)
+	}
+}
+
+// Drag applies the pressed toggle value to rows crossed in the same column.
+func (w *Tree) Drag(e *kit.InputEvent) int {
+	t := &w.data
+	if t.toggleCol != 0 { // drag down a toggle column (outliner)
+		row := w.RowAt(e.Y)
+		if row >= 0 {
+			treeSetToggle(w, t.rows[row], t.toggleCol-1, t.toggleValue)
+		}
+
+		return 1
+	}
+
+	return 0
+}
+
+// Release ends the current toggle-column drag.
+func (w *Tree) Release(e *kit.InputEvent) int {
+	w.data.toggleCol = 0
+
+	return 1
+}
+
+// Key handles branch expansion and parent navigation before row shortcuts.
+func (w *Tree) Key(e *kit.InputEvent) int {
+	t := &w.data
+	if w.Edit == nil && t.selected != nil &&
+		(kit.KeysymIs(e.Keysym, "Left") || kit.KeysymIs(e.Keysym, "Right")) {
+		treeBranchKey(w, t.selected, e)
+		w.Invalidate()
+
+		return 1
+	}
+
+	return w.State.Key(e)
+}
+
+func treeBranchKey(n *Tree, it *TreeItem, e *kit.InputEvent) {
+	if kit.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
+		treeOpen(n, it, true, kit.EvShift(e))
+	} else if kit.KeysymIs(e.Keysym, "Left") {
+		if it.Expanded && len(it.kids) != 0 {
+			treeOpen(n, it, false, kit.EvShift(e))
+		} else if it.parent != nil {
+			parent := it.parent
+			n.data.selected = parent
+			kit.Emit(n, kit.EvChange, parent.ref, float64(model{n}.Selected()), 0)
+			n.ScrollIntoView()
+		}
+	}
+}
+
+func treeExpandAll(data any) {
+	n := data.(*Tree)
+	if t := &n.data; t.selected != nil {
+		treeOpen(n, t.selected, true, true)
+		n.Invalidate()
+	}
+}
+
+func treeCollapseAll(data any) {
+	n := data.(*Tree)
+	if t := &n.data; t.selected != nil {
+		treeOpen(n, t.selected, false, true)
+		n.Invalidate()
+	}
+}
+
+func treeRenameSelected(data any) {
+	n := data.(*Tree)
+	if row := (model{n}).Selected(); row >= 0 {
+		n.BeginRename(row)
+	}
+}
+
+// ContextItems offers subtree expansion, collapse and rename only for a selection.
+func (w *Tree) ContextItems() []kit.MenuItem {
+	if w.data.selected == nil {
+		return nil
+	}
+
+	return []kit.MenuItem{
+		{Text: "Expand All", Checked: -1, Enabled: 1, Data: w, Fn: treeExpandAll},
+		{Text: "Collapse All", Checked: -1, Enabled: 1, Data: w, Fn: treeCollapseAll},
+		{Text: "-", Checked: -1, Enabled: 1, Data: w},
+		{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: treeRenameSelected},
+	}
+}
+
+// BK_TREE_MAX_METRIC: a 16-bit limit keeps the row arithmetic inside an int.
+const treeMaxMetric = 1 << 16
+
+func treeMetric(v float64) int {
+	if !(v > 0) {
+		return 0
+	}
+	if v > float64(treeMaxMetric) {
+		return treeMaxMetric
+	}
+
+	return int(v)
+}
+
+// SetRowHeight sets the row height in pixels, using the default for nonpositive values or NaN.
+func (w *Tree) SetRowHeight(px float64) {
+	w.Stale()
+	if h := treeMetric(px); h != w.data.rowH {
+		w.data.rowH = h
+		w.Relayout()
+		w.Invalidate()
+	}
+}
+
+// SetIndent sets the indentation in pixels, using the default for nonpositive values or NaN.
+func (w *Tree) SetIndent(px float64) {
+	w.Stale()
+	if indent := treeMetric(px); indent != w.data.indent {
+		w.data.indent = indent
+		w.Invalidate()
+	}
+}
+
+// Indent returns the effective indentation per tree level in pixels.
+func (w *Tree) Indent() int {
+	return treeIndent(w)
+}
+
+// SetGuides controls whether the tree draws hierarchy guides.
+func (w *Tree) SetGuides(on bool) {
+	w.Stale()
+	if on != w.data.guides {
+		w.data.guides = on
+		w.Invalidate()
+	}
+}
+
+// Guides reports whether hierarchy guides are enabled.
+func (w *Tree) Guides() bool {
+	return w.data.guides
+}
+
+// ToText returns the selected label or an empty string when nothing is selected.
+func (w *Tree) ToText() (string, bool) {
+	if it := w.data.selected; it != nil {
+		return it.Label(), true
+	}
+
+	return "", true
+}
+
+// Reset leaves the tree and its selection intact.
+func (*Tree) Reset() {} // the C's reset is empty
+
+// TreeSelected is BK_tree_selected.
+func TreeSelected(n *Tree) *TreeItem {
+	if n == nil {
+		return nil
+	}
+
+	return n.data.selected
+}
+
+// TreeSelect is BK_tree_select.
+func TreeSelect(n *Tree, it *TreeItem) {
+	n.data.selected = it
+	n.Invalidate()
+}
+
+// TreeRowCount is BK_tree_row_count.
+func TreeRowCount(n *Tree) int {
+	if n == nil {
+		return 0
+	}
+
+	return model{n}.Count()
+}
+
+// TreeRow is BK_tree_row.
+func TreeRow(n *Tree, row int) *TreeItem {
+	if n == nil {
+		return nil
+	}
+	treeFlatten(n)
+	t := &n.data
+	if row >= 0 && row < len(t.rows) {
+		return t.rows[row]
+	}
+
+	return nil
+}
+
+// RowText returns a visible row label or an empty string for an invalid index.
+func (w *Tree) RowText(row int) string {
+	if it := TreeRow(w, row); it != nil {
+		return it.Label()
+	}
+
+	return ""
+}
+
+// TreeRowRect is BK_tree_row_rect.
+func TreeRowRect(n *Tree, row int) kit.Rect {
+	if n == nil {
+		return kit.Rect{}
+	}
+
+	return kit.R(n.X+rowview.Pad(n), n.RowY(row), n.W-2*rowview.Pad(n)-n.BarWidth(), n.RowHeight())
+}
+
+// TreeSetRowIcon is BK_tree_set_row_icon.
+func TreeSetRowIcon(n *Tree, draw RowIconFn, user any) {
+	t := &n.data
+	t.rowIcon = draw
+	t.rowIconUsr = user
+	n.Invalidate()
+}
+
+// NodeClearMarks is BK_node_clear_marks.
+func NodeClearMarks(widget kit.Widget) {
+	n := kit.BaseOf(widget)
+	if n == nil {
+		return
+	}
+	if tree := kit.As[*Tree](n); tree != nil {
+		t := &tree.data
+		t.rowIcon = nil
+		t.rowIconUsr = nil
+	}
+
+	for _, kid := range n.Kids {
+		NodeClearMarks(kid)
+	}
+}
+
+// IconsChanged is bk_tree_columns_from_icons.
+func (w *Tree) IconsChanged() {
+	t := &w.data
+
+	t.ncolumns = min(4, len(w.ItemIconsS)/2)
+	for i := 0; i < t.ncolumns*2 && i < len(w.ItemIcons); i++ {
+		t.columns[i] = w.ItemIcons[i]
+	}
+}
+
+// WidgetInfo exposes hierarchical rows as a selectable tree.
+func (w *Tree) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "tree", Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleTree}
+}
+
+type model struct{ Tree *Tree }
+
+func (m model) Count() int {
+	w := m.Tree
+	treeFlatten(w)
+
+	return len(w.data.rows)
+}
+
+func (m model) Text(row int) string {
+	w := m.Tree
+	treeFlatten(w)
+	if row >= 0 && row < len(w.data.rows) {
+		return w.data.rows[row].Label()
+	}
+
+	return ""
+}
+
+func (m model) Selected() int {
+	w := m.Tree
+	treeFlatten(w)
+
+	return slices.Index(w.data.rows, w.data.selected)
+}
+
+func (m model) SelectRow(row int) {
+	w := m.Tree
+	t := &w.data
+	treeFlatten(w)
+	if row >= 0 && row < len(t.rows) {
+		it := t.rows[row]
+		if it != t.selected {
+			w.data.selected = it
+			w.Invalidate()
+			kit.Emit(w, kit.EvChange, it.ref, float64(row), 0)
+		}
+	}
+}
+
+func (m model) RenameBegin(row int) {
+	w := m.Tree
+	t := &w.data
+	treeFlatten(w)
+	var it *TreeItem
+	if row >= 0 && row < len(t.rows) {
+		it = t.rows[row]
+	}
+	t.renameItem = it
+}
+
+func (m model) RenameEnd() {
+	w := m.Tree
+	w.data.renameItem = nil
+}
+
+func (m model) Rename(row int, text string) bool {
+	w := m.Tree
+	t := &w.data
+	it := t.renameItem
+	if it == nil {
+		treeFlatten(w)
+		if row >= 0 && row < len(t.rows) {
+			it = t.rows[row]
+		}
+	}
+	if it == nil {
+		return false
+	}
+	it.label = text
+	treeFlatten(w)
+
+	for i, rowIt := range t.rows {
+		if rowIt == it {
+			w.RenameRow = i // the event reports the row's current position
+
+			return true
+		}
+	}
+
+	return false // the item left this tree during the edit
+}
+
+func (m model) RowH() int {
+	w := m.Tree
+
+	return w.data.rowH
+}
+
+func (m model) PressRow(row int, e *kit.InputEvent) bool {
+	w := m.Tree
+	t := &w.data
+	it := t.rows[row]
+	ind := treeIndent(w)
+	ax := w.X + rowview.Pad(w) + t.depth[row]*ind
+	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
+		treeOpen(w, it, !it.Expanded, kit.EvShift(e)) // Shift: recursively
+		w.Invalidate()
+
+		return true
+	}
+
+	for k := range t.ncolumns {
+		cx := treeColX(w, k)
+		if e.X >= cx && e.X < cx+kit.RendererOf(w).Unit() {
+			value := !it.Toggle(k)
+			treeSetToggle(w, it, k, kit.Btoi(value))
+			t.toggleCol = k + 1
+			t.toggleValue = kit.Btoi(value)
+
+			return true
+		}
+	}
+
+	return false
+}
+
+func (m model) DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
+	w := m.Tree
+	t := &w.data
+	it := t.rows[row]
+	depth, ind := t.depth[row], treeIndent(w)
+	if t.guides {
+		line := kit.RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
+		for d := range depth {
+			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
+		}
+	}
+	ax := r.Xmin + depth*ind
+	if len(it.kids) != 0 {
+		// Blender's Outliner uses open chevrons instead of kit_views.c's filled triangles.
+		icon := kit.IconsLookup("RIGHTARROW")
+		if it.Expanded {
+			icon = kit.IconsLookup("DOWNARROW_HLT")
+		}
+		treeRowMark(rd, w, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
+			float32(r.Ymin)+float32(r.H())*0.5, color, 1)
+	}
+	right := r.Xmax
+	if t.ncolumns != 0 {
+		right = treeColX(w, 0)
+	}
+	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
+	xs := rowview.Columns(ncols, r.Xmin, right-r.Xmin)
+	lrX := ax + ind - kit.RendererOf(w).Pad()/2
+	if t.flat {
+		lrX = r.Xmin
+	}
+	lr := kit.Rect{Xmin: lrX, Ymin: r.Ymin, Xmax: xs[1], Ymax: r.Ymax}
+	if t.rowIcon != nil {
+		// The kit's metrics, the host's mark: the label keeps its place.
+		tr := lr
+		if it.Icon != 0 {
+			treeRowMark(rd, w, it, RowIconItem, it.Icon, kit.TextIconCX(lr, it.Label()),
+				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
+			tr.Xmin = kit.TextLabelX(lr)
+		}
+		rd.TextIn(tr, it.Label(), color, kit.AlignLeft, false)
+	} else {
+		rd.TextIcon(lr, it.Label(), it.Icon, color, kit.AlignLeft, w.Enabled())
+	}
+
+	for k := 1; k < ncols && k-1 < len(it.Values); k++ {
+		cr := kit.R(xs[k], r.Ymin, xs[k+1]-xs[k], r.H())
+		rd.TextIn(cr, it.Values[k-1], color, kit.AlignLeft, false)
+	}
+
+	for k := range t.ncolumns {
+		on := kit.Btoi(it.Toggle(k))
+		icon := t.columns[k*2+on]
+		ic := rd.Theme.Text
+		if on != 0 {
+			ic[3] = 115
+		} else {
+			ic[3] = 217
+		}
+		rd.Icon(icon, float32(treeColX(w, k))+float32(rd.Unit())*0.5,
+			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1, 0)
+	}
+}
+
+func (m model) RowMarked(row int) bool {
+	w := m.Tree
+	treeFlatten(w)
+
+	return row >= 0 && row < len(w.data.rows) && w.data.rows[row].Marked
+}
+
+func (m model) Mark(row int, on bool) {
+	w := m.Tree
+	treeFlatten(w)
+	if row >= 0 && row < len(w.data.rows) {
+		w.data.rows[row].Marked = on
+		w.Invalidate()
+	}
+}
+
+func (m model) ResetMarks() {
+	w := m.Tree
+	for _, root := range w.data.roots {
+		treeUnmark(root)
+	}
+	w.Invalidate()
+}
+
+func (t *Tree) emitToggle(item *TreeItem, column int, value float64) {
+	previous := t.toggling
+	t.toggling = item
+	defer func() { t.toggling = previous }()
+	kit.Emit(t, kit.EvToggle, item.ref, float64(column), value)
+}

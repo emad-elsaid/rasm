@@ -1,6 +1,6 @@
 # FileBrowser
 
-`github.com/emad-elsaid/bui-go/kit/widgets/lists` provides an in-place browser.
+`github.com/emad-elsaid/bui-go/kit/widgets/list` provides an in-place browser.
 
 ## Attributes
 
@@ -21,7 +21,7 @@
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |
 | `Transition` | `map[string]any` | Timing and easing settings. |
 
-Construct with `filebrowser.NewFileBrowser(dir, filebrowser.FileBrowserOpts{...})`.
+Construct with `filebrowser.New(dir, filebrowser.Opt{...})`.
 For a modal dialog that opens its own window and pumps it, use
 `filebrowser.FileDialog` from `kit/widgets/filebrowser`.
 

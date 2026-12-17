@@ -14,10 +14,11 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 // blend is the raster's src-over blend at the source's alpha.
@@ -91,12 +92,12 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func buildTextAreas() (*kit.Context, *text.Textarea, *text.Textarea) {
-	root := kit.NewColumn()
+func buildTextAreas() (*kit.Context, *textarea.Textarea, *textarea.Textarea) {
+	root := column.New(column.Opt{})
 	root.Padding = 14
 	ctx := kit.NewContext(root)
 
-	root.Add(kit.NewLabel("Multi-line textarea (Blender text box look)"))
+	root.Add(label.New("Multi-line textarea (Blender text box look)", label.Opt{}))
 
 	code := `package main
 
@@ -106,26 +107,26 @@ func main() {
         println(msg, i)
     }
 }`
-	ta1 := text.NewTextArea(code, text.TextAreaOpts{Rows: 10})
+	ta1 := textarea.New(code, textarea.Opt{Rows: 10})
 	root.Add(ta1)
-	text.TextareaSetSpans(ta1, []text.TextSpan{{
+	textarea.TextareaSetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
 
-	root.Add(kit.NewLabel("Focused area: four leading spaces selected"))
+	root.Add(label.New("Focused area: four leading spaces selected", label.Opt{}))
 
 	second := "first line\n    selected text\nlast line"
-	ta2 := text.NewTextArea(second, text.TextAreaOpts{Rows: 4})
+	ta2 := textarea.New(second, textarea.Opt{Rows: 4})
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
-	text.TextareaSetSelection(ta2, 11, 15)
+	textarea.TextareaSetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
 	return ctx, ta1, ta2
 }
 
-func checkSelection(win kit.HostWindow, ta2 *text.Textarea) bool {
+func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	pad := kit.Pad()
@@ -165,7 +166,7 @@ func checkSelection(win kit.HostWindow, ta2 *text.Textarea) bool {
 	return ok && textPass
 }
 
-func checkTextInk(win kit.HostWindow, ta2 *text.Textarea, tx0, y1, lh int) bool {
+func checkTextInk(win kit.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) bool {
 	r := win.Raster()
 	pad := kit.Pad()
 	// text ink on the selected line: bright pixels past the selection
@@ -185,7 +186,7 @@ func checkTextInk(win kit.HostWindow, ta2 *text.Textarea, tx0, y1, lh int) bool 
 	return textPass
 }
 
-func checkSpan(win kit.HostWindow, ta1 *text.Textarea) bool {
+func checkSpan(win kit.HostWindow, ta1 *textarea.Textarea) bool {
 	r := win.Raster()
 	pad := kit.Pad()
 	lh := (ta1.H - kit.Unit()) / (ta1.Rows - 1)

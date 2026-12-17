@@ -4,9 +4,10 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
 )
 
 func main() {
@@ -16,16 +17,17 @@ func main() {
 		return
 	}
 	// #region scroll-view
-	root := kit.NewScrollView(
-		kit.NewColumn(
-			kit.NewLabel("Scrollable list",
-				kit.LabelOpts{Bold: true}),
-			kit.NewLabel("Item 1", kit.LabelOpts{}),
-			kit.NewLabel("Item 2", kit.LabelOpts{}),
-			kit.NewLabel("Item 3", kit.LabelOpts{}),
-			kit.NewLabel("Item 4", kit.LabelOpts{}),
-			kit.NewLabel("Item 5", kit.LabelOpts{}),
-		),
+	root := scroll.New(
+		column.New(
+			column.Opt{},
+			label.New("Scrollable list",
+				label.Opt{Bold: true}),
+			label.New("Item 1", label.Opt{}),
+			label.New("Item 2", label.Opt{}),
+			label.New("Item 3", label.Opt{}),
+			label.New("Item 4", label.Opt{}),
+			label.New("Item 5", label.Opt{}),
+		), scroll.Opt{},
 	)
 	// #endregion scroll-view
 	example.Show("scroll-view", 360, 220, root)
@@ -33,19 +35,20 @@ func main() {
 
 func alternate() {
 	// #region scroll-view-alternate
-	root := kit.NewScrollView(
-		kit.NewColumn(
-			kit.NewLabel("Scrollable list",
-				kit.LabelOpts{Bold: true}),
-			kit.NewLabel("Item 1", kit.LabelOpts{}),
-			kit.NewLabel("Item 2", kit.LabelOpts{}),
-			kit.NewLabel("Item 3", kit.LabelOpts{}),
-			kit.NewLabel("Item 4", kit.LabelOpts{}),
-			kit.NewLabel("Item 5", kit.LabelOpts{}),
-			kit.NewLabel("Item 6", kit.LabelOpts{}),
-			kit.NewLabel("Item 7", kit.LabelOpts{}),
+	root := scroll.New(
+		column.New(
+			column.Opt{},
+			label.New("Scrollable list",
+				label.Opt{Bold: true}),
+			label.New("Item 1", label.Opt{}),
+			label.New("Item 2", label.Opt{}),
+			label.New("Item 3", label.Opt{}),
+			label.New("Item 4", label.Opt{}),
+			label.New("Item 5", label.Opt{}),
+			label.New("Item 6", label.Opt{}),
+			label.New("Item 7", label.Opt{}),
 		),
-		kit.ScrollOpts{Rows: new(3.0)},
+		scroll.Opt{Rows: new(3.0)},
 	)
 	// #endregion scroll-view-alternate
 	example.Show("scroll-view", 360, 220, root)

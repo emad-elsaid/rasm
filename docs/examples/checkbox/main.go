@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
 )
 
 func main() {
@@ -16,14 +15,14 @@ func main() {
 		return
 	}
 	// #region checkbox
-	node := controls.NewCheckbox("Enable shadows", true, controls.CheckOpts{})
+	node := checkbox.New("Enable shadows", true, checkbox.Opt{})
 	// #endregion checkbox
 	example.Show("checkbox", 440, 100, node)
 }
 
 func alternate() {
 	// #region checkbox-alternate
-	node := controls.NewCheckbox("Enable shadows", false, controls.CheckOpts{
+	node := checkbox.New("Enable shadows", false, checkbox.Opt{
 		Desc: "Use soft shadows",
 	})
 	// #endregion checkbox-alternate

@@ -4,10 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 )
 
 func main() {
@@ -17,22 +16,22 @@ func main() {
 		return
 	}
 	// #region editor-normal-ball
-	ball := coloreditors.NewNormalBall(
+	ball := normal.New(
 		"Direction", [3]float64{-0.35, 0.45, 0.82},
-		coloreditors.NormalBallOpts{},
+		normal.Opt{},
 	)
-	panel := panel.NewPanel("Normal Ball", ball)
+	panel := panel.New("Normal Ball", panel.Opt{}, ball)
 	// #endregion editor-normal-ball
 	example.Show("editor-normal-ball", 300, 300, panel)
 }
 
 func alternate() {
 	// #region editor-normal-ball-alternate
-	ball := coloreditors.NewNormalBall(
+	ball := normal.New(
 		"Large direction", [3]float64{0.7, -0.2, 0.68},
-		coloreditors.NormalBallOpts{Size: new(6.0)},
+		normal.Opt{Size: new(6.0)},
 	)
-	panel := panel.NewPanel("Large Normal Ball", ball)
+	panel := panel.New("Large Normal Ball", panel.Opt{}, ball)
 	// #endregion editor-normal-ball-alternate
 	example.Show("editor-normal-ball", 340, 340, panel)
 }

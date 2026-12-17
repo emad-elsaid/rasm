@@ -11,14 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/stretchr/testify/require"
 )
 
@@ -145,14 +146,14 @@ func TestLiveX11GLPresent(t *testing.T) {
 
 // liveScene is a mostly flat kit scene: one panel header and three meters.
 func liveScene() *kit.Base {
-	root := kit.NewColumn().BaseWidget()
-	panel := panel.NewPanel("")
+	root := column.New(column.Opt{}).BaseWidget()
+	panel := panel.New("", panel.Opt{})
 	panel.Text = "GL live"
 	body := panel.Body
 
 	for range 3 {
-		row := kit.NewRow().BaseWidget()
-		m := meter.NewProgress(0)
+		row := roww.New(roww.Opt{}).BaseWidget()
+		m := progress.New(0, progress.Opt{})
 		m.Factor = 0.7
 		m.Text = "70%"
 		m.Weight = 0

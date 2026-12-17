@@ -10,6 +10,13 @@ const (
 	PropWeight
 )
 
+// Motion stores a widget's initial values, animation targets and transition settings.
+type Motion struct {
+	Initial    map[int]any
+	Animate    map[int]any
+	Transition map[string]any
+}
+
 // mountMotion starts the node's Initial/Animate tween on the kit clock.
 func mountMotion(n *Base, m *Motion) {
 	if n == nil || m == nil || !anim.Available() {

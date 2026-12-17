@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
 )
 
 func main() {
@@ -16,16 +15,16 @@ func main() {
 		return
 	}
 	// #region enum-row
-	node := menus.NewEnumRow("Axis", []string{"X", "Y", "Z"}, "X")
+	node := enum.New("Axis", []string{"X", "Y", "Z"}, "X", enum.Opt{})
 	// #endregion enum-row
 	example.Show("enum-row", 440, 100, node)
 }
 
 func alternate() {
 	// #region enum-row-alternate
-	node := menus.NewEnumRow(
+	node := enum.New(
 		"Axis", []string{"X", "Y", "Z"}, "Y",
-		menus.EnumOpts{Vertical: true},
+		enum.Opt{Vertical: true},
 	)
 	// #endregion enum-row-alternate
 	example.Show("enum-row", 180, 140, node)

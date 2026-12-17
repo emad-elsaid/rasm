@@ -7,29 +7,45 @@ package app_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	boxw "github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
+	gridw "github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
+	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
 	"github.com/stretchr/testify/require"
 )
 
 func TestSwatchFacadeCallback(t *testing.T) {
 	var got kit.Color
-	sw := colorpicker.NewColorSwatch(
+	sw := swatch.New(
 		"kit.Color",
 		kit.Color{},
-		colorpicker.SwatchOpts{OnChange: func(c kit.Color) { got = c }},
+		swatch.Opt{OnChange: func(c kit.Color) { got = c }},
 	)
-	ctx := coretest.Bind(kit.NewColumn(sw))
+	ctx := coretest.Bind(column.New(column.Opt{}, sw))
 	defer ctx.Free()
 	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
 	require.InDelta(t, 0.1, got[0], 1e-6)
@@ -39,8 +55,8 @@ func TestSwatchFacadeCallback(t *testing.T) {
 }
 
 func TestStackMapping(t *testing.T) {
-	a, b := kit.NewLabel("a", kit.LabelOpts{}), kit.NewLabel("b", kit.LabelOpts{})
-	col := kit.NewColumnWith(kit.StackOpts{
+	a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
+	col := column.New(column.Opt{
 		Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Align:   true,
 		Spacing: new(6),
@@ -59,27 +75,27 @@ func TestStackMapping(t *testing.T) {
 	require.Equal(t, 6, col.Spacing)
 	require.Equal(t, 4, col.Padding)
 
-	def := kit.NewColumn()
+	def := column.New(column.Opt{})
 	require.InDelta(t, 1, def.Weight, 1e-6)
 	require.Equal(t, -1, def.Spacing)
 	require.Equal(t, 0, def.Padding)
 	require.False(t, def.Align)
 
-	row := kit.NewRow(a)
+	row := roww.New(roww.Opt{}, a)
 	require.Equal(t, "row", row.Type())
-	box := kit.NewBox()
+	box := boxw.New(boxw.Opt{})
 	require.Equal(t, "box", box.Type())
-	grid := kit.NewGridWith(kit.GridOpts{Columns: new(3)})
+	grid := gridw.New(gridw.Opt{Columns: new(3)})
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
-	require.Equal(t, 2, kit.NewGrid().Columns)
+	require.Equal(t, 2, gridw.New(gridw.Opt{}).Columns)
 }
 
 func TestRowWeightsAlignAndPadding(t *testing.T) {
-	a := kit.NewLabel("fixed", kit.LabelOpts{Fixed: true})
-	b := kit.NewLabel("wide", kit.LabelOpts{Weight: 2})
-	c := kit.NewLabel("narrow", kit.LabelOpts{Weight: 1})
-	row := kit.NewRowWith(kit.StackOpts{Spacing: new(5), Padding: 2}, a, b, c)
+	a := label.New("fixed", label.Opt{Fixed: true})
+	b := label.New("wide", label.Opt{Weight: 2})
+	c := label.New("narrow", label.Opt{Weight: 1})
+	row := roww.New(roww.Opt{Spacing: new(5), Padding: 2}, a, b, c)
 	require.Zero(t, a.Weight)
 	require.InDelta(t, 2, b.Weight, 1e-6)
 	require.InDelta(t, 1, c.Weight, 1e-6)
@@ -92,8 +108,8 @@ func TestRowWeightsAlignAndPadding(t *testing.T) {
 	require.LessOrEqual(t, kit.AbsInt(b.W-2*c.W), 1)
 	require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 
-	left, right := kit.NewLabel("l", kit.LabelOpts{}), kit.NewLabel("r", kit.LabelOpts{})
-	sp := kit.NewSplitWith(left, right, kit.SplitOpts{Factor: new(0.3)})
+	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+	sp := split.New(left, right, split.Opt{Factor: new(0.3)})
 	require.Equal(t, "split", sp.Type())
 	require.InDelta(t, 0.3, sp.Split, 1e-6)
 	require.InDelta(t, 0.3, left.Weight, 1e-6)
@@ -101,27 +117,27 @@ func TestRowWeightsAlignAndPadding(t *testing.T) {
 	sp.SetSplit(0.8)
 	require.InDelta(t, 0.8, left.Weight, 1e-6)
 	require.InDelta(t, 0.2, right.Weight, 1e-6)
-	left2, right2 := kit.NewLabel("l", kit.LabelOpts{}), kit.NewLabel("r", kit.LabelOpts{})
-	kit.NewSplitWith(left2, right2)
+	left2, right2 := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+	split.New(left2, right2, split.Opt{})
 	require.InDelta(t, 0.4, left2.Weight, 1e-6)
 }
 
 func TestZeroValueConfigs(t *testing.T) {
-	require.Equal(t, 0, kit.NewColumnWith(kit.StackOpts{Spacing: new(0)}).Spacing)
-	require.Equal(t, 0, kit.NewGridWith(kit.GridOpts{Columns: new(0)}).Columns)
+	require.Equal(t, 0, column.New(column.Opt{Spacing: new(0)}).Spacing)
+	require.Equal(t, 0, gridw.New(gridw.Opt{Columns: new(0)}).Columns)
 
-	left, right := kit.NewLabel("l", kit.LabelOpts{}), kit.NewLabel("r", kit.LabelOpts{})
-	kit.NewSplitWith(left, right, kit.SplitOpts{Factor: new(0.0)})
+	left, right := label.New("l", label.Opt{}), label.New("r", label.Opt{})
+	split.New(left, right, split.Opt{Factor: new(0.0)})
 	require.Zero(t, left.Weight)
 	require.InDelta(t, 1, right.Weight, 1e-6)
 
-	sep := kit.NewSeparator(kit.SeparatorOpts{Factor: new(0.0)})
+	sep := separator.New(separator.Opt{Factor: new(0.0)})
 	require.Zero(t, sep.Factor)
-	require.InDelta(t, 0.5, kit.NewSeparator(kit.SeparatorOpts{}).Factor, 1e-9)
+	require.InDelta(t, 0.5, separator.New(separator.Opt{}).Factor, 1e-9)
 
-	sc := kit.NewScrollView(nil, kit.ScrollOpts{Rows: new(0.0)})
+	sc := scroll.New(nil, scroll.Opt{Rows: new(0.0)})
 	require.Equal(t, 0, sc.Rows)
-	require.Equal(t, 8, kit.NewScrollView(nil).Rows)
+	require.Equal(t, 8, scroll.New(nil, scroll.Opt{}).Rows)
 }
 
 func TestColor3(t *testing.T) {
@@ -129,17 +145,17 @@ func TestColor3(t *testing.T) {
 }
 
 func TestTextCallbacksThroughBind(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 
 	var gotText string
-	tf := text.NewTextField("", "", text.TextOpts{OnChange: func(s string) { gotText = s }})
+	tf := text.New("", "", text.Opt{OnChange: func(s string) { gotText = s }})
 	root.Add(tf)
 	tf.SetValueString("abc")
 	require.Equal(t, "abc", gotText)
 
 	var gotArea string
-	ta := text.NewTextArea("", text.TextAreaOpts{OnChange: func(s string) { gotArea = s }})
+	ta := textarea.New("", textarea.Opt{OnChange: func(s string) { gotArea = s }})
 	root.Add(ta)
 	ctx.Configure(300, 240)
 	ctx.FocusNode(ta)
@@ -148,11 +164,11 @@ func TestTextCallbacksThroughBind(t *testing.T) {
 }
 
 func TestNumberAndBooleanCallbacks(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 
 	numberEvents, lastNumber := 0, -1.0
-	num := number.NewNumberField("Count", 5, number.NumberOpts{
+	num := number.New("Count", 5, number.Opt{
 		Min: new(0.0), Max: new(100.0), Integer: true,
 		OnChange: func(v float64) {
 			numberEvents++
@@ -177,13 +193,13 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	require.InDelta(t, 7, lastNumber, 1e-9)
 	num.SetValue(7) // unchanged: no event
 	require.Equal(t, 1, numberEvents)
-	menus.Bind(ctx) // idempotent: no second dispatcher
+	menu.Bind(ctx) // idempotent: no second dispatcher
 	num.SetValue(8)
 	require.Equal(t, 2, numberEvents)
 	kit.Unbind(ctx)
 	num.SetValue(9)
 	require.Equal(t, 2, numberEvents)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	num.SetValue(10)
 	require.Equal(t, 3, numberEvents)
 	require.InDelta(t, 10, lastNumber, 1e-9)
@@ -194,10 +210,10 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 }
 
 func TestButtonClick(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 	clicks := 0
-	btn := controls.NewButton("Run", controls.ButtonOpts{Icon: "PLAY", OnClick: func() { clicks++ }})
+	btn := button.New("Run", button.Opt{Icon: "PLAY", OnClick: func() { clicks++ }})
 	root.Add(btn)
 	require.Equal(t, "button", btn.Type())
 	require.Equal(t, "Run", btn.Text)
@@ -209,13 +225,13 @@ func TestButtonClick(t *testing.T) {
 	kit.NodeKey(btn, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
-	off := controls.NewButton("Off", controls.ButtonOpts{Disabled: true, OnClick: func() { clicks++ }})
+	off := button.New("Off", button.Opt{Disabled: true, OnClick: func() { clicks++ }})
 	root.Add(off)
 	kit.Click(off)
 	kit.NodeKey(off, &kit.InputEvent{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 
-	ib := controls.NewIconButton("ADD", controls.IconButtonOpts{OnClick: func() { clicks++ }})
+	ib := button.New("", button.Opt{Icon: "ADD", Flat: true, OnClick: func() { clicks++ }})
 	require.False(t, ib.Emboss)
 	kit.Click(ib)
 	require.Equal(t, 3, clicks)
@@ -227,19 +243,19 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 	kit.SetAnimations(false)
 	t.Cleanup(func() { kit.SetAnimations(true) })
 
-	pageA, pageB := kit.NewColumn(), kit.NewColumn()
-	pageA.Add(kit.NewLabel("A", kit.LabelOpts{}))
-	pageB.Add(kit.NewLabel("B", kit.LabelOpts{}))
+	pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+	pageA.Add(label.New("A", label.Opt{}))
+	pageB.Add(label.New("B", label.Opt{}))
 	changed := -1
-	tabs := panel.NewTabsWith([]panel.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
-		panel.TabsOpts{Current: 0, OnChange: func(i int) { changed = i }})
+	tabs := tabsw.New([]tabsw.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
+		tabsw.Opt{Current: 0, OnChange: func(i int) { changed = i }})
 	require.Equal(t, "tabs", tabs.Type())
 	require.Equal(t, []string{"One", "Two"}, tabs.Items)
 	require.Len(t, tabs.Kids, 2)
 	require.Equal(t, 0, tabs.Current)
 	require.Equal(t, 0, tabs.Current)
 
-	root := kit.NewColumn(tabs)
+	root := column.New(column.Opt{}, tabs)
 	ctx := coretest.Bind(root)
 	ctx.Configure(400, 300)
 	x := tabs.X + int(kit.NewRenderer().TextWidth("One", false)) + 2*kit.Unit() + 2 + 3
@@ -261,43 +277,43 @@ func TestTabsPanelAndSidebar(t *testing.T) {
 }
 
 func TestProgressSeparatorAndScroll(t *testing.T) {
-	pr := meter.NewProgress(0.6, meter.ProgressOpts{Text: "60%"})
+	pr := progress.New(0.6, progress.Opt{Text: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
 	require.Equal(t, "60%", pr.Text)
 
-	sep := kit.NewSeparator(kit.SeparatorOpts{Factor: new(2.0), Line: true})
+	sep := separator.New(separator.Opt{Factor: new(2.0), Line: true})
 	require.Equal(t, "separator", sep.Type())
 	require.InDelta(t, 2, sep.Factor, 1e-9)
 	require.True(t, sep.Line)
-	sp := kit.NewSpacer(kit.Opts{})
+	sp := separator.New(separator.Opt{Factor: new(1.0), Opt: kit.Opt{}})
 	require.InDelta(t, 1, sp.Factor, 1e-9)
 	require.InDelta(t, 1, sp.Weight, 1e-6)
 
-	tall := kit.NewColumn(kit.NewLabel("row", kit.LabelOpts{}))
-	sc := kit.NewScrollView(tall, kit.ScrollOpts{Rows: new(4.0)})
+	tall := column.New(column.Opt{}, label.New("row", label.Opt{}))
+	sc := scroll.New(tall, scroll.Opt{Rows: new(4.0)})
 	require.Equal(t, "scroll", sc.Type())
 	require.Equal(t, 4, sc.Rows)
 	require.Same(t, tall, sc.Child(0))
-	sc2 := kit.NewScrollView(nil, kit.ScrollOpts{Height: 90})
+	sc2 := scroll.New(nil, scroll.Opt{Height: 90})
 	require.InDelta(t, 90.0/float64(kit.Unit()), sc2.HeightUnits, 1e-6)
 
-	sbar := kit.NewScrollbar(kit.ScrollbarOpts{Fixed: true, First: 0.25, Last: 0.5})
+	sbar := scrollbar.New(scrollbar.Opt{Fixed: true, First: 0.25, Last: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())
 	require.InDelta(t, 0.25, sbar.Value, 1e-9)
 	require.InDelta(t, 0.5, sbar.Factor, 1e-9)
 	require.Zero(t, sbar.Weight)
-	hbar := kit.NewScrollbar(kit.ScrollbarOpts{Horizontal: true})
+	hbar := scrollbar.New(scrollbar.Opt{Horizontal: true})
 	require.False(t, hbar.Vertical)
 
-	cv := kit.NewCanvas(kit.Opts{})
+	cv := canvas.New(canvas.Opt{})
 	require.Equal(t, "canvas", cv.Type())
 }
 
-func checkSliderAndBooleans(t *testing.T, root *kit.Column) {
+func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	t.Helper()
 	var sliderValue float64
-	sl := number.NewNumberSlider("Amount", 2, number.NumberOpts{
+	sl := slider.New("Amount", 2, slider.Opt{
 		Min: new(-5.0), Max: new(5.0),
 		OnChange: func(v float64) { sliderValue = v },
 	})
@@ -309,7 +325,7 @@ func checkSliderAndBooleans(t *testing.T, root *kit.Column) {
 	require.InDelta(t, 3, sliderValue, 1e-9)
 
 	var checked bool
-	cb := controls.NewCheckbox("Check", true, controls.CheckOpts{
+	cb := checkbox.New("Check", true, checkbox.Opt{
 		Default:  new(false),
 		OnChange: func(v bool) { checked = v },
 	})
@@ -321,17 +337,17 @@ func checkSliderAndBooleans(t *testing.T, root *kit.Column) {
 	require.False(t, checked)
 
 	var toggled bool
-	tg := controls.NewToggle(
+	tg := toggle.New(
 		"Toggle",
 		false,
-		controls.CheckOpts{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }},
+		toggle.Opt{Icon: "CHECKMARK", OnChange: func(v bool) { toggled = v }},
 	)
 	root.Add(tg)
 	tg.SetValue(1)
 	require.True(t, toggled)
 	require.Equal(t, kit.IconsLookup("CHECKMARK"), tg.Icon)
 
-	dec := controls.NewDecorator(true, controls.CheckOpts{})
+	dec := decorator.New(true, decorator.Opt{})
 	root.Add(dec)
 	require.Equal(t, "decorator", dec.Type())
 	require.InDelta(t, 1, dec.Value, 1e-9)
@@ -340,22 +356,22 @@ func checkSliderAndBooleans(t *testing.T, root *kit.Column) {
 func checkPanelToggle(t *testing.T) {
 	t.Helper()
 	opened := true
-	hdr := controls.NewButton("H", controls.ButtonOpts{})
-	p := panel.NewPanelWith(
+	hdr := button.New("H", button.Opt{})
+	p := panel.New(
 		"First",
-		panel.PanelOpts{Header: []kit.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
-		kit.NewLabel("inside", kit.LabelOpts{}),
+		panel.Opt{Header: []kit.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
+		label.New("inside", label.Opt{}),
 	)
 	require.Equal(t, "panel", p.Type())
 	require.Equal(t, "First", p.Text)
 	body := p.Body
 	require.NotNil(t, body)
 	require.Len(t, body.Kids, 1)
-	require.Equal(t, "inside", kit.As[*kit.Label](body.Child(0)).Text)
+	require.Equal(t, "inside", kit.As[*label.Label](body.Child(0)).Text)
 	require.Same(t, body, p.Child(0))
 	require.Same(t, hdr, p.Child(1))
 
-	root2 := kit.NewColumn(p)
+	root2 := column.New(column.Opt{}, p)
 	ctx2 := coretest.Bind(root2)
 	ctx2.Configure(400, 300)
 	ctx2.Press(p.X+5, p.Y+5, 0)
@@ -367,10 +383,10 @@ func checkPanelToggle(t *testing.T) {
 func checkPanelReorder(t *testing.T) {
 	t.Helper()
 	movedFrom, movedTo := -1, -1
-	p1 := panel.NewPanelWith("One", panel.PanelOpts{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
-		kit.NewLabel("a", kit.LabelOpts{}))
-	p2 := panel.NewPanel("Two", kit.NewLabel("b", kit.LabelOpts{}))
-	orderRoot := kit.NewColumn(p1, p2)
+	p1 := panel.New("One", panel.Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
+		label.New("a", label.Opt{}))
+	p2 := panel.New("Two", panel.Opt{}, label.New("b", label.Opt{}))
+	orderRoot := column.New(column.Opt{}, p1, p2)
 	ctxOrder := coretest.Bind(orderRoot)
 	ctxOrder.Configure(300, 300)
 	gx := p1.X + p1.W - 3
@@ -383,7 +399,7 @@ func checkPanelReorder(t *testing.T) {
 	require.Same(t, p2, orderRoot.Child(0))
 	require.Same(t, p1, orderRoot.Child(1))
 
-	cp := panel.NewPanelWith("Closed", panel.PanelOpts{Collapsed: true, Pinned: true, Category: "Cat"})
+	cp := panel.New("Closed", panel.Opt{Collapsed: true, Pinned: true, Category: "Cat"})
 	require.True(t, cp.Collapsed)
 	require.True(t, cp.Pinned)
 	require.Equal(t, "Cat", cp.Category)
@@ -393,10 +409,10 @@ func checkPanelReorder(t *testing.T) {
 func checkPanelPin(t *testing.T) {
 	t.Helper()
 	pinned := false
-	pinPanel := panel.NewPanelWith("Pin", panel.PanelOpts{Category: "One", OnPin: func(v bool) { pinned = v }},
-		kit.NewLabel("pin", kit.LabelOpts{}))
-	other := panel.NewPanelWith("Other", panel.PanelOpts{Category: "Two"}, kit.NewLabel("other", kit.LabelOpts{}))
-	pinSide := screen.NewSidebarWith([]kit.Widget{pinPanel, other})
+	pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
+		label.New("pin", label.Opt{}))
+	other := panel.New("Other", panel.Opt{Category: "Two"}, label.New("other", label.Opt{}))
+	pinSide := sidebar.New(sidebar.Opt{}, pinPanel, other)
 	ctxPin := coretest.Bind(pinSide)
 	ctxPin.Configure(240, 300)
 	ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
@@ -408,11 +424,11 @@ func checkPanelPin(t *testing.T) {
 func checkSidebarTabs(t *testing.T) {
 	t.Helper()
 	sideChanged := -1
-	sb := screen.NewSidebarWith([]kit.Widget{
-		panel.NewPanelWith("A", panel.PanelOpts{Category: "One"}, kit.NewLabel("a", kit.LabelOpts{})),
-		panel.NewPanelWith("B", panel.PanelOpts{Category: "Two"}, kit.NewLabel("b", kit.LabelOpts{})),
-		panel.NewPanelWith("C", panel.PanelOpts{Category: "Two", Pinned: true}),
-	}, screen.SidebarOpts{Current: 1, OnChange: func(i int) { sideChanged = i }})
+	sb := sidebar.New(sidebar.Opt{Current: 1, OnChange: func(i int) { sideChanged = i }}, []kit.Widget{
+		panel.New("A", panel.Opt{Category: "One"}, label.New("a", label.Opt{})),
+		panel.New("B", panel.Opt{Category: "Two"}, label.New("b", label.Opt{})),
+		panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
+	}...)
 	require.Equal(t, "sidebar", sb.Type())
 	require.Len(t, sb.Kids, 3)
 	require.Equal(t, 1, sb.Current)
@@ -431,10 +447,10 @@ func checkSidebarTabs(t *testing.T) {
 	require.Equal(t, 0, sideChanged)
 	require.Equal(t, 0, sb.Current)
 
-	st := panel.NewSideTabs([]panel.SideTab{
-		{Icon: "OBJECT_DATA", Title: "Object", Page: kit.NewColumn()},
-		{Icon: "MODIFIER", Title: "Modifiers", Page: kit.NewColumn(), Group: true},
-	})
+	st := sidetabs.New([]sidetabs.SideTab{
+		{Icon: "OBJECT_DATA", Title: "Object", Page: column.New(column.Opt{})},
+		{Icon: "MODIFIER", Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
+	}, sidetabs.Opt{})
 	require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, st.ItemIconsS)
 	require.Equal(t, []string{"Object", "Modifiers"}, st.Items)
 	require.Equal(t, []string{"0", "1"}, st.Groups)
@@ -446,7 +462,7 @@ func checkSidebarTabs(t *testing.T) {
 func TestVectorFieldOptions(t *testing.T) {
 	vec := []float64{1, 2, 3}
 	var gotVec []float64
-	vf := number.NewVectorField("Location", vec, number.VectorOpts{
+	vf := vectorfield.New("Location", vec, vectorfield.Opt{
 		Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Axes:     "XY",
 		Default:  new(9.0),
@@ -454,8 +470,8 @@ func TestVectorFieldOptions(t *testing.T) {
 	})
 	require.Equal(t, "column", vf.Type())
 	require.Len(t, vf.Kids, 2)
-	require.Equal(t, "Location", kit.As[*kit.Label](vf.Child(0)).Text)
-	block := kit.As[*kit.Column](vf.Child(1))
+	require.Equal(t, "Location", kit.As[*label.Label](vf.Child(0)).Text)
+	block := kit.As[*column.Column](vf.Child(1))
 	require.True(t, block.Align)
 	require.Len(t, block.Kids, 3)
 	x := kit.As[*number.Number](block.Child(0))
@@ -475,13 +491,13 @@ func TestVectorFieldOptions(t *testing.T) {
 	require.InDelta(t, 1, vf.Weight, 1e-6)
 	require.Empty(t, vf.Desc)
 
-	root := kit.NewColumn(vf)
+	root := column.New(column.Opt{}, vf)
 	ctx := coretest.Bind(root)
 	_ = ctx
 	x.SetValue(4)
 	require.Equal(t, []float64{4, 2, 3}, gotVec)
 
-	def := number.NewVectorField("", []float64{0, 0, 0, 0, 0}, number.VectorOpts{Axes: ""})
+	def := vectorfield.New("", []float64{0, 0, 0, 0, 0}, vectorfield.Opt{Axes: ""})
 	require.Equal(t, "X", kit.As[*number.Number](def.Kids[0].Kids[0]).Label)
 	require.Equal(t, "W", kit.As[*number.Number](def.Kids[0].Kids[3]).Label)
 	require.Equal(t, "4", kit.As[*number.Number](def.Kids[0].Kids[4]).Label)

@@ -12,8 +12,9 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
 // AppOpts is App's optional arguments; nil pointers keep the upstream
@@ -32,7 +33,7 @@ type App struct {
 	Title  string
 	Size   [2]int // logical pixels, as the upstream size tuple
 	Opts   AppOpts
-	Root   *kit.Column
+	Root   *column.Column
 	Ctx    *kit.Context
 	Window kit.HostWindow
 	Picker kit.FilePicker
@@ -68,7 +69,7 @@ func NewAppWith(title string, size [2]int, o AppOpts, children ...kit.Widget) *A
 	}
 	app := &App{Title: title, Size: size, Opts: o}
 	a11y.Install()
-	app.Root = kit.NewColumnWith(kit.StackOpts{
+	app.Root = column.New(column.Opt{
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = kit.NewContext(app.Root)
@@ -81,7 +82,7 @@ func NewAppWith(title string, size [2]int, o AppOpts, children ...kit.Widget) *A
 		)
 	}
 	app.Ctx.A11y = o.A11y
-	menus.Bind(app.Ctx)
+	menu.Bind(app.Ctx)
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)
 	}

@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 )
 
 func main() {
@@ -16,17 +15,18 @@ func main() {
 		return
 	}
 	// #region int
-	node := number.NewInt("Copies", 3)
+	node := number.New("Copies", 3, number.Opt{Integer: true})
 	// #endregion int
 	example.Show("int", 440, 100, node)
 }
 
 func alternate() {
 	// #region int-alternate
-	node := number.NewInt("Copies", 3, number.NumberOpts{
-		Min:    new(1.0),
-		Max:    new(20.0),
-		Suffix: " copies",
+	node := number.New("Copies", 3, number.Opt{
+		Integer: true,
+		Min:     new(1.0),
+		Max:     new(20.0),
+		Suffix:  " copies",
 	})
 	// #endregion int-alternate
 	example.Show("int", 440, 100, node)

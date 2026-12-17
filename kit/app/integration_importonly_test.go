@@ -7,25 +7,44 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/templates"
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-	"github.com/emad-elsaid/bui-go/kit/widgets/media"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/frame"
+	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
+	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
+	"github.com/emad-elsaid/bui-go/kit/widgets/image"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
 	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
+	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/popover"
+	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/kit/widgets/search"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
-	"github.com/emad-elsaid/bui-go/kit"
-
-	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tree"
+	"github.com/emad-elsaid/bui-go/kit/widgets/video"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,16 +53,16 @@ func TestWidgetMethodBoundaries(t *testing.T) {
 		widget kit.Widget
 		absent []string
 	}{
-		{(*kit.Label)(nil), []string{"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"}},
-		{(*controls.Button)(nil), []string{"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"}},
-		{(*controls.Checkbox)(nil), []string{"SetIcon", "SetMin", "SetText"}},
-		{(*text.Textarea)(nil), []string{"SetMask", "SetPlaceholder", "SetLive", "SetIcon"}},
-		{(*text.Hotkey)(nil), []string{"SetMask", "SetPlaceholder", "SetLive"}},
-		{(*lists.List)(nil), []string{"SetPrecision", "SetStep", "SetMin", "SetScrollX"}},
-		{(*menus.Dropdown)(nil), []string{"SetInteger", "SetSuffix", "SetMax"}},
+		{(*label.Label)(nil), []string{"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"}},
+		{(*button.Button)(nil), []string{"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"}},
+		{(*checkbox.Checkbox)(nil), []string{"SetIcon", "SetMin", "SetText"}},
+		{(*textarea.Textarea)(nil), []string{"SetMask", "SetPlaceholder", "SetLive", "SetIcon"}},
+		{(*hotkey.Hotkey)(nil), []string{"SetMask", "SetPlaceholder", "SetLive"}},
+		{(*list.List)(nil), []string{"SetPrecision", "SetStep", "SetMin", "SetScrollX"}},
+		{(*dropdown.Dropdown)(nil), []string{"SetInteger", "SetSuffix", "SetMax"}},
 		{(*panel.Panel)(nil), []string{"SetValue", "SetDefault", "SetRows"}},
 		{(*meter.Meter)(nil), []string{"SetPrecision", "SetSuffix", "SetInteger"}},
-		{(*kit.Frame)(nil), []string{"SetSpacing", "SetAlign", "SetIcon"}},
+		{(*frame.Frame)(nil), []string{"SetSpacing", "SetAlign", "SetIcon"}},
 	} {
 		typ := reflect.TypeOf(tc.widget)
 		t.Run(typ.Elem().Name(), func(t *testing.T) {
@@ -73,9 +92,9 @@ func requireComponentOwners(t *testing.T, w kit.Widget, value reflect.Value) {
 }
 
 func TestFeatureImportsOpenColorPicker(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
-	cp := colorpicker.NewColorSwatch("c", kit.Color{0.2, 0.4, 0.6, 1}, colorpicker.SwatchOpts{})
+	cp := swatch.New("c", kit.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
 	root.Add(cp)
 	ctx.Configure(300, 200)
 	ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
@@ -87,65 +106,65 @@ func TestFeatureImportsOpenColorPicker(t *testing.T) {
 }
 
 func TestFeatureImportsBuildEveryFamily(t *testing.T) {
-	body := func() kit.Widget { return kit.NewLabel("body", kit.LabelOpts{}) }
+	body := func() kit.Widget { return label.New("body", label.Opt{}) }
 
 	builders := map[string]func() kit.Widget{
-		"button":   func() kit.Widget { return controls.NewButton("b", controls.ButtonOpts{}) },
+		"button":   func() kit.Widget { return button.New("b", button.Opt{}) },
 		"label":    body,
-		"number":   func() kit.Widget { return number.NewNumberField("n", 1, number.NumberOpts{}) },
-		"text":     func() kit.Widget { return text.NewTextField("t", "v", text.TextOpts{}) },
-		"textarea": func() kit.Widget { return text.NewTextArea("v", text.TextAreaOpts{}) },
-		"checkbox": func() kit.Widget { return controls.NewCheckbox("c", true, controls.CheckOpts{}) },
-		"dropdown": func() kit.Widget { return menus.NewDropdown("d", []string{"a", "b"}, "a", menus.DropdownOpts{}) },
-		"progress": func() kit.Widget { return meter.NewProgress(0.5, meter.ProgressOpts{}) },
-		"toggle":   func() kit.Widget { return controls.NewToggle("t", true, controls.CheckOpts{}) },
-		"search":   func() kit.Widget { return text.NewSearchField("", text.TextOpts{}) },
-		"hotkey":   func() kit.Widget { return text.NewHotkeyField("h", "", text.TextOpts{}) },
-		"enum":     func() kit.Widget { return menus.NewEnumRow("e", []string{"a", "b"}, "a", menus.EnumOpts{}) },
-		"swatch":   func() kit.Widget { return colorpicker.NewColorSwatch("c", kit.Color{}, colorpicker.SwatchOpts{}) },
-		"meter":    func() kit.Widget { return meter.NewMeter(0.5, meter.MeterOpts{}) },
+		"number":   func() kit.Widget { return number.New("n", 1, number.Opt{}) },
+		"text":     func() kit.Widget { return text.New("t", "v", text.Opt{}) },
+		"textarea": func() kit.Widget { return textarea.New("v", textarea.Opt{}) },
+		"checkbox": func() kit.Widget { return checkbox.New("c", true, checkbox.Opt{}) },
+		"dropdown": func() kit.Widget { return dropdown.New("d", []string{"a", "b"}, "a", dropdown.Opt{}) },
+		"progress": func() kit.Widget { return progress.New(0.5, progress.Opt{}) },
+		"toggle":   func() kit.Widget { return toggle.New("t", true, toggle.Opt{}) },
+		"search":   func() kit.Widget { return search.New("", search.Opt{}) },
+		"hotkey":   func() kit.Widget { return hotkey.New("h", "", hotkey.Opt{}) },
+		"enum":     func() kit.Widget { return enum.New("e", []string{"a", "b"}, "a", enum.Opt{}) },
+		"swatch":   func() kit.Widget { return swatch.New("c", kit.Color{}, swatch.Opt{}) },
+		"meter":    func() kit.Widget { return meter.New(0.5, meter.Opt{}) },
 
 		"menubutton": func() kit.Widget {
-			return menus.NewMenuButton("m", []menus.MenuItem{{Text: "x"}}, menus.MenuButtonOpts{})
+			return menubutton.New("m", []menu.MenuItem{{Text: "x"}}, menubutton.Opt{})
 		},
-		"menubar": func() kit.Widget { return menus.NewMenuBar(menus.MenuBarOpts{}) },
+		"menubar": func() kit.Widget { return menubar.New(menubar.Opt{}) },
 		"list": func() kit.Widget {
-			return lists.NewListView([]string{"a", "b"}, 0, lists.ListViewOpts{Icons: []string{"FILE", "FILE"}})
+			return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []string{"FILE", "FILE"}})
 		},
 		"tree": func() kit.Widget {
-			root := lists.NewTreeItemWith(
+			root := tree.Item(
 				"r",
-				lists.TreeItemOpts{Icon: "FILE"},
-				lists.NewTreeItemWith("c", lists.TreeItemOpts{Icon: "FILE"}),
+				tree.TreeItemOpts{Icon: "FILE"},
+				tree.Item("c", tree.TreeItemOpts{Icon: "FILE"}),
 			)
 
-			return lists.NewTreeView([]*lists.TreeItem{root}, lists.TreeViewOpts{})
+			return tree.New([]*tree.TreeItem{root}, tree.Opt{})
 		},
 		"menubar2": func() kit.Widget {
-			return menus.NewMenuBar(
-				menus.MenuBarOpts{},
-				menus.NewMenuButton("File", []menus.MenuItem{{Text: "x"}}, menus.MenuButtonOpts{}),
+			return menubar.New(
+				menubar.Opt{},
+				menubutton.New("File", []menu.MenuItem{{Text: "x"}}, menubutton.Opt{}),
 			)
 		},
-		"filebrowser": func() kit.Widget { return filebrowser.NewFileBrowser("/tmp", filebrowser.FileBrowserOpts{}) },
-		"colorpicker": func() kit.Widget { return colorpicker.NewColorSwatch("c", kit.Color{}, colorpicker.SwatchOpts{}) },
-		"popover":     func() kit.Widget { return menus.NewPopoverButton("p", menus.PopoverOpts{}, body()) },
-		"panel":       func() kit.Widget { return panel.NewPanel("p", body()) },
-		"tabs":        func() kit.Widget { return panel.NewTabsWith([]panel.Tab{{Title: "a", Page: body()}}) },
+		"filebrowser": func() kit.Widget { return filebrowser.New("/tmp", filebrowser.Opt{}) },
+		"colorpicker": func() kit.Widget { return swatch.New("c", kit.Color{}, swatch.Opt{}) },
+		"popover":     func() kit.Widget { return popover.New("p", popover.Opt{}, body()) },
+		"panel":       func() kit.Widget { return panel.New("p", panel.Opt{}, body()) },
+		"tabs":        func() kit.Widget { return tabs.New([]tabs.Tab{{Title: "a", Page: body()}}, tabs.Opt{}) },
 		"sidetabs": func() kit.Widget {
-			return panel.NewSideTabs([]panel.SideTab{{Icon: "FILE", Title: "a", Page: body()}})
+			return sidetabs.New([]sidetabs.SideTab{{Icon: "FILE", Title: "a", Page: body()}}, sidetabs.Opt{})
 		},
 
-		"image":      func() kit.Widget { return media.NewImageWith("", media.ImageOpts{}) },
-		"video":      func() kit.Widget { return media.NewVideoWith("", media.VideoOpts{}) },
-		"nodeeditor": func() kit.Widget { return nodeedit.NewNodeEditorWith(nil, nodeedit.NodeEditorOpts{}) },
-		"colorramp":  func() kit.Widget { return templates.NewColorRamp(nil, templates.ColorRampOpts{}) },
-		"histogram":  func() kit.Widget { return coloreditors.NewHistogramView([]float64{1, 2}, coloreditors.HistogramOpts{}) },
+		"image":      func() kit.Widget { return image.New("", image.Opt{}) },
+		"video":      func() kit.Widget { return video.New("", video.Opt{}) },
+		"nodeeditor": func() kit.Widget { return nodeeditor.New(nodeeditor.Opt{}) },
+		"colorramp":  func() kit.Widget { return colorramp.New(nil, colorramp.Opt{}) },
+		"histogram":  func() kit.Widget { return histogram.New([]float64{1, 2}, histogram.Opt{}) },
 		"normalball": func() kit.Widget {
-			return coloreditors.NewNormalBall("n", [3]float64{0, 0, 1}, coloreditors.NormalBallOpts{})
+			return normal.New("n", [3]float64{0, 0, 1}, normal.Opt{})
 		},
 		"screen": func() kit.Widget {
-			return screen.NewScreenWith(screen.ScreenOpts{}, screen.NewAreaWith("Viewport", body(), screen.AreaOpts{}))
+			return screen.New(screen.Opt{}, area.New("Viewport", body(), area.Opt{}))
 		},
 	}
 	for name, build := range builders {

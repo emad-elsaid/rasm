@@ -1,34 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package kit_test
 
 import (
 	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 
 	"github.com/stretchr/testify/require"
 )
 
 type placedPopupWidget struct {
-	Column
-	pl PopupPlacement
+	column.Column
+	pl kit.PopupPlacement
 }
 
-func (p *placedPopupWidget) Placement() *PopupPlacement {
+func (p *placedPopupWidget) Placement() *kit.PopupPlacement {
 	return &p.pl
 }
 
-func placedPopup(pl PopupPlacement) (*Base, int, int) {
-	owner := NewColumn().BaseWidget()
+func placedPopup(pl kit.PopupPlacement) (*kit.Base, int, int) {
+	owner := column.New(column.Opt{}).BaseWidget()
 	popup := &placedPopupWidget{pl: pl}
-	p := InitBase(popup, &popup.StackLayout)
-	p.Add(labelNode("some popup text"))
+	p := kit.InitBase(popup, &popup.StackLayout)
+	p.Add(label.New("some popup text", label.Opt{}))
 	owner.Add(p)
-	w, h := Natural(p, testRD)
+	w, h := kit.Natural(p, kit.NewRenderer())
 
 	return p, w, h
 }
 
 func TestPopupPlaceAtPoint(t *testing.T) {
-	var base PopupPlacement
+	var base kit.PopupPlacement
 	base.Reset()
 
 	_, w, h := placedPopup(base)
@@ -49,7 +53,7 @@ func TestPopupPlaceAtPoint(t *testing.T) {
 			pl := base
 			pl.AtX, pl.AtY = tc.x, tc.y
 			p, _, _ := placedPopup(pl)
-			PopupPlace(p, tc.winW, tc.winH)
+			kit.PopupPlace(p, tc.winW, tc.winH)
 			require.Equal(t, tc.wantX, p.X)
 			require.Equal(t, tc.wantY, p.Y)
 		})
@@ -57,19 +61,19 @@ func TestPopupPlaceAtPoint(t *testing.T) {
 }
 
 func TestPopupPlaceSideAndBelow(t *testing.T) {
-	var base PopupPlacement
+	var base kit.PopupPlacement
 	base.Reset()
 	_, w, h := placedPopup(base)
 
 	pl := base
 	pl.SideX, pl.SideY, pl.SideXL = 900, -10, 880
 	p, _, _ := placedPopup(pl)
-	PopupPlace(p, 910, h-1) // no room right, taller than the window
+	kit.PopupPlace(p, 910, h-1) // no room right, taller than the window
 	require.Equal(t, max(0, 880-w), p.X)
 	require.Equal(t, 0, p.Y)
 
 	p, _, _ = placedPopup(base)
 	p.Parent.X, p.Parent.Y, p.Parent.H = 5, 3, 10
-	PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
+	kit.PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
 	require.Equal(t, 13, p.Y)
 }

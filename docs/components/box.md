@@ -1,4 +1,4 @@
-# kit.NewBox
+# box.New
 
 Creates a column with the theme box background.
 
@@ -6,12 +6,11 @@ Creates a column with the theme box background.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `NewBox(children...)` | `...kit.Widget` | Creates a box with default options. |
-| `NewBoxWith(opts, children...)` | `StackOpts, ...kit.Widget` | Box with options. |
-| `StackOpts.Opts` | `Opts` | Shared component and motion options. |
-| `StackOpts.Align` | `bool` | Joins children into one aligned block. |
-| `StackOpts.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
-| `StackOpts.Padding` | `int` | Inner padding in pixels. |
+| `box.New` | `box.Opt, ...kit.Widget` | Box with options. |
+| `box.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `box.Opt.Align` | `bool` | Joins children into one aligned block. |
+| `box.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `box.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

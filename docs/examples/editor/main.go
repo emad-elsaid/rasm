@@ -12,13 +12,18 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	areas "github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 func main() {
@@ -64,36 +69,36 @@ func (e *editor) run() error {
 type editor struct {
 	app       *app.App
 	screen    *areas.Screen
-	notice    *kit.Row
-	message   *kit.Label
-	discard   *controls.Button
+	notice    *row.Row
+	message   *label.Label
+	discard   *button.Button
 	docs      []*document
-	panes     map[*areas.Area]*pane
+	panes     map[*area.Area]*pane
 	shortcuts map[string]func()
 	active    *pane
 	serial    int
 }
 
 type pane struct {
-	area         *areas.Area
-	info, status *kit.Label
-	title        *controls.Button
+	area         *area.Area
+	info, status *label.Label
+	title        *button.Button
 	doc          *document
 }
 
 func newEditor() *editor {
-	e := &editor{panes: make(map[*areas.Area]*pane)}
-	first := areas.NewAreaWith("Text Editor", nil, areas.AreaOpts{})
-	e.screen = areas.NewScreenWith(areas.ScreenOpts{OnArea: func(a *areas.Area, _, kind int) {
+	e := &editor{panes: make(map[*area.Area]*pane)}
+	first := area.New("Text Editor", nil, area.Opt{})
+	e.screen = areas.New(areas.Opt{OnArea: func(a *area.Area, _, kind int) {
 		if kind == areas.AreaNew {
 			e.addPane(a)
 		}
 	}}, first)
-	e.message = kit.NewLabel("", kit.LabelOpts{Color: &kit.Color{1, .65, .3, 1}, Icon: "ERROR"})
-	e.discard = controls.NewButton("Discard all and quit", controls.ButtonOpts{
+	e.message = label.New("", label.Opt{Color: &kit.Color{1, .65, .3, 1}, Icon: "ERROR"})
+	e.discard = button.New("Discard all and quit", button.Opt{
 		Fixed: true, OnClick: func() { e.app.Close() },
 	})
-	e.notice = kit.NewRowWith(kit.StackOpts{Hidden: true, Padding: 4},
+	e.notice = row.New(row.Opt{Hidden: true, Padding: 4},
 		e.message, e.discard, tool("X", "Dismiss", func() { e.notice.SetVisible(false) }))
 	e.app = app.NewAppWith(
 		"Text Editor",
@@ -126,13 +131,14 @@ func (e *editor) warn(msg string, quit bool) {
 	e.notice.SetVisible(true)
 }
 
-func tool(icon, desc string, click func()) *controls.Button {
-	return controls.NewIconButton(icon, controls.IconButtonOpts{
+func tool(icon, desc string, click func()) *button.Button {
+	return button.New("", button.Opt{
+		Icon: icon, Flat: true,
 		Fixed: true, Desc: desc, OnClick: click,
 	})
 }
 
-func (e *editor) addPane(a *areas.Area) {
+func (e *editor) addPane(a *area.Area) {
 	p := &pane{area: a}
 	e.panes[a] = p
 	kit.On(a, kit.Handlers{Area: func(_ kit.Widget, _, kind int) {
@@ -150,16 +156,16 @@ func (e *editor) addPane(a *areas.Area) {
 	}})
 
 	header := e.paneHeader(p)
-	p.status = kit.NewLabel("", kit.LabelOpts{Color: &kit.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = kit.NewLabel("", kit.LabelOpts{Color: &kit.Color{.72, .74, .79, 1}})
-	footer := areas.NewAreaHeader(kit.Opts{}, p.status, kit.NewSpacer(), p.info)
+	p.status = label.New("", label.Opt{Color: &kit.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = label.New("", label.Opt{Color: &kit.Color{.72, .74, .79, 1}})
+	footer := areaheader.New(areaheader.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
 	a.Add(areas.ApplyRegion(footer, areas.RegionOpts{Region: areas.RegionFooter, Overlap: new(false)}))
 	e.blank(p)
 }
 
-func (e *editor) paneHeader(p *pane) *areas.Areaheader {
+func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 	a := p.area
 	open := func() { e.pick(p, kit.FBModeOpen) }
 	save := func() { e.save(p) }
@@ -170,24 +176,24 @@ func (e *editor) paneHeader(p *pane) *areas.Areaheader {
 			e.warn("Split the editor before joining areas.", false)
 		}
 	}
-	file := menus.NewMenuButton("File", []menus.MenuItem{
+	file := menubutton.New("File", []menu.MenuItem{
 		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
 		{Text: "Open…", Icon: "FILE_FOLDER", Shortcut: "Ctrl O", OnClick: open},
-		menus.MenuSeparator(),
+		menu.MenuSeparator(),
 		{Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S", OnClick: save},
 		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, kit.FBModeSave) }},
-		menus.MenuSeparator(),
+		menu.MenuSeparator(),
 		{Text: "Split Side by Side", Icon: "SPLIT_VERTICAL", OnClick: vertical},
 		{Text: "Split Top and Bottom", Icon: "SPLIT_HORIZONTAL", OnClick: horizontal},
 		{Text: "Join into Neighbor", Icon: "AREA_JOIN", OnClick: join},
-	}, menus.MenuButtonOpts{Icon: "TEXT"})
-	p.title = controls.NewButton("", controls.ButtonOpts{Icon: "DOWNARROW_HLT", OnClick: func() { e.showDocuments(p) }})
+	}, menubutton.Opt{Icon: "TEXT"})
+	p.title = button.New("", button.Opt{Icon: "DOWNARROW_HLT", OnClick: func() { e.showDocuments(p) }})
 
-	return areas.NewAreaHeader(kit.Opts{}, file,
+	return areaheader.New(areaheader.Opt{}, file,
 		tool("FILE_NEW", "New  Ctrl N", func() { e.blank(p) }),
 		tool("FILE_FOLDER", "Open  Ctrl O", open),
 		tool("FILE_TICK", "Save  Ctrl S", save),
-		p.title, kit.NewSpacer(),
+		p.title, separator.New(separator.Opt{Factor: new(1.0)}),
 		tool("SPLIT_VERTICAL", "Split side by side", vertical),
 		tool("SPLIT_HORIZONTAL", "Split top and bottom", horizontal),
 		tool("AREA_JOIN", "Join into a neighbor", join),
@@ -195,7 +201,7 @@ func (e *editor) paneHeader(p *pane) *areas.Areaheader {
 }
 
 func (e *editor) showDocuments(p *pane) {
-	var items []menus.MenuItem
+	var items []menu.MenuItem
 
 	for _, d := range e.docs {
 		name := d.path
@@ -205,9 +211,9 @@ func (e *editor) showDocuments(p *pane) {
 		if d.dirty() {
 			name = "* " + name
 		}
-		items = append(items, menus.MenuItem{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
+		items = append(items, menu.MenuItem{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
 	}
-	menus.MenuShow(e.app.Ctx, p.title, items, menus.MenuOpts{Title: "Open documents"})
+	menu.MenuShow(e.app.Ctx, p.title, items, menu.MenuOpts{Title: "Open documents"})
 }
 
 func (e *editor) blank(p *pane) {
@@ -217,10 +223,10 @@ func (e *editor) blank(p *pane) {
 
 func (e *editor) add(p *pane, d *document) {
 	d.history.Push(d.saved, 0)
-	d.input = text.NewTextArea(
+	d.input = textarea.New(
 		d.saved,
-		text.TextAreaOpts{Fill: true, Events: true, OnChange: func(value string) {
-			d.history.Push(value, text.TextareaCaret(d.input))
+		textarea.Opt{Fill: true, Events: true, OnChange: func(value string) {
+			d.history.Push(value, textarea.TextareaCaret(d.input))
 			e.notice.SetVisible(false)
 			d.refresh()
 		}},
@@ -245,9 +251,9 @@ func (e *editor) add(p *pane, d *document) {
 
 func (d *document) undo(direction int) {
 	if src, caret, ok := d.history.Undo(direction); ok {
-		text.TextareaSetText(d.input, src)
-		text.TextareaSetCaret(d.input, caret)
-		text.TextareaSee(d.input, caret)
+		textarea.TextareaSetText(d.input, src)
+		textarea.TextareaSetCaret(d.input, caret)
+		textarea.TextareaSee(d.input, caret)
 		d.refresh()
 	}
 }
@@ -275,9 +281,9 @@ func (e *editor) show(p *pane, d *document) {
 }
 
 func (d *document) refresh() {
-	src := text.TextareaText(d.input)
+	src := textarea.TextareaText(d.input)
 	lang, spans := highlight(filepath.Ext(d.name), src)
-	text.TextareaSetSpans(d.input, spans)
+	textarea.TextareaSetSpans(d.input, spans)
 	name, state := d.name, lang
 	if utf8.RuneCountInString(name) > 24 {
 		r := []rune(name)

@@ -15,12 +15,12 @@ Every concrete widget embeds `kit.Base` and implements `kit.Widget`.
 The constructor returns the concrete type, so you can use its methods directly:
 
 ```go
-button := controls.NewButton("Save", controls.ButtonOpts{OnClick: save})
-row := kit.NewRow(kit.NewLabel("Document"), button)
+button := button.New("Save", button.Opt{OnClick: save})
+row := row.New(row.Opt{}, label.New("Document", label.Opt{}), button)
 ```
 
 `row.Child(1)` returns the same button through the `kit.Widget` interface.
-Containers are nodes too. `kit.NewColumn`, `kit.NewRow`, `panel.NewPanel` and `kit.NewSplitWith`
+Containers are nodes too. `column.New`, `row.New`, `panel.New` and `split.New`
 arrange their children. Leaf widgets draw themselves and handle input.
 
 Properties are set through typed methods when they must participate in
@@ -92,13 +92,13 @@ keystroke.
 
 ## Context callbacks
 
-`kit.On` attaches callbacks to the concrete widget. `menus.Bind(ctx)` adds the context-level
+`kit.On` attaches callbacks to the concrete widget. `menu.Bind(ctx)` adds the context-level
 dispatcher for menu items and hotkeys; component callbacks need no binding.
 
 ```go
 ctx := kit.NewContext(root)
 defer ctx.Free()
-menus.Bind(ctx)
+menu.Bind(ctx)
 defer kit.Unbind(ctx)
 ```
 

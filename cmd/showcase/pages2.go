@@ -9,33 +9,61 @@ import (
 	"math"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/kit/templates"
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/anim"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	buttonw "github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
+	columnw "github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
+	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
+	gridw "github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
+	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
+	"github.com/emad-elsaid/bui-go/kit/widgets/idselector"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	listw "github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
+	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/pathfield"
+	"github.com/emad-elsaid/bui-go/kit/widgets/pie"
+	popoverw "github.com/emad-elsaid/bui-go/kit/widgets/popover"
+	progressw "github.com/emad-elsaid/bui-go/kit/widgets/progress"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	scrollw "github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	splitw "github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
+	treew "github.com/emad-elsaid/bui-go/kit/widgets/tree"
+	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
 )
 
-func tweenValue(from, to float64, transition map[string]any) kit.Opts {
-	return kit.Opts{
+func tweenValue(from, to float64, transition map[string]any) kit.Opt {
+	return kit.Opt{
 		Initial:    map[int]any{kit.PropFactor: from},
 		Animate:    map[int]any{kit.PropFactor: to},
 		Transition: transition,
 	}
 }
 
-func tweenColor(from, to string, transition map[string]any) kit.Opts {
-	return kit.Opts{
+func tweenColor(from, to string, transition map[string]any) kit.Opt {
+	return kit.Opt{
 		Initial:    map[int]any{anim.PropColor: from},
 		Animate:    map[int]any{anim.PropColor: to},
 		Transition: transition,
@@ -46,11 +74,11 @@ func (d *demo) feedbackPage() kit.Widget {
 	progress := section(
 		"Progress",
 		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
-		meter.NewProgress(0.28, meter.ProgressOpts{Text: "28%"}),
-		meter.NewProgress(0.62, meter.ProgressOpts{Text: "62%"}),
-		meter.NewProgress(0.94, meter.ProgressOpts{Text: "94% · almost there"}),
-		meter.NewProgress(0, meter.ProgressOpts{
-			Opts: tweenValue(0, 1, map[string]any{
+		progressw.New(0.28, progressw.Opt{Text: "28%"}),
+		progressw.New(0.62, progressw.Opt{Text: "62%"}),
+		progressw.New(0.94, progressw.Opt{Text: "94% · almost there"}),
+		progressw.New(0, progressw.Opt{
+			Opt: tweenValue(0, 1, map[string]any{
 				"duration": 2.2, "repeat": -1, "yoyo": true, "ease": "easeInOut",
 			}),
 			Text: "ambient progress · yoyo",
@@ -59,23 +87,23 @@ func (d *demo) feedbackPage() kit.Widget {
 
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
 		drow(
-			kit.NewLabel("low", kit.LabelOpts{Fixed: true, Color: dim()}),
-			meter.NewMeter(0.22, meter.MeterOpts{Low: new(0.33), High: new(0.66), Optimum: new(1.0)}),
+			label.New("low", label.Opt{Fixed: true, Color: dim()}),
+			meter.New(0.22, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(1.0)}),
 		),
 		drow(
-			kit.NewLabel("high", kit.LabelOpts{Fixed: true, Color: dim()}),
-			meter.NewMeter(0.88, meter.MeterOpts{Low: new(0.33), High: new(0.66), Optimum: new(0.0)}),
+			label.New("high", label.Opt{Fixed: true, Color: dim()}),
+			meter.New(0.88, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(0.0)}),
 		),
 	)
 
-	vs := kit.NewScrollbar(kit.ScrollbarOpts{First: 0.15, Last: 0.55, Fixed: true})
-	hs := kit.NewScrollbar(kit.ScrollbarOpts{Horizontal: true, First: 0.25, Last: 0.75})
-	tall := kit.NewSeparator(kit.SeparatorOpts{Factor: new(5.0), Fixed: true})
+	vs := scrollbar.New(scrollbar.Opt{First: 0.15, Last: 0.55, Fixed: true})
+	hs := scrollbar.New(scrollbar.Opt{Horizontal: true, First: 0.25, Last: 0.75})
+	tall := separator.New(separator.Opt{Factor: new(5.0), Fixed: true})
 	bars := section("Scrollbars and separators", "The stand-alone Tk-style scrollbar reads First/Last fractions.",
-		drow(kit.NewLabel("vertical", kit.LabelOpts{Fixed: true, Color: dim()}), vs, tall),
-		drow(kit.NewLabel("horizontal", kit.LabelOpts{Fixed: true, Color: dim()}), hs),
-		kit.NewSeparator(kit.SeparatorOpts{Line: true}),
-		kit.NewLabel("a line separator above", kit.LabelOpts{Color: dim()}),
+		drow(label.New("vertical", label.Opt{Fixed: true, Color: dim()}), vs, tall),
+		drow(label.New("horizontal", label.Opt{Fixed: true, Color: dim()}), hs),
+		separator.New(separator.Opt{Line: true}),
+		label.New("a line separator above", label.Opt{Color: dim()}),
 	)
 
 	return page("Bars, gauges and the small feedback primitives.", progress, meters, bars)
@@ -86,14 +114,14 @@ func (d *demo) dataPage() kit.Widget {
 
 	treePanel := d.treeSection()
 
-	grid := lists.NewGridView([]lists.GridItem{
+	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
 		{Label: "Red", Color: new(kit.Color3(0.9, 0.2, 0.2))},
 		{Label: "Green", Color: new(kit.Color3(0.2, 0.9, 0.3))},
 		{Label: "Blue", Color: new(kit.Color3(0.2, 0.35, 0.95))},
 		{Label: "Orange", Color: new(kit.Color3(0.95, 0.55, 0.1))},
 		{Label: "Image", Icon: "IMAGE_DATA"},
-	}, 0, lists.GridViewOpts{
+	}, 0, gridview.Opt{
 		Tile: 3,
 		Rows: 2,
 		OnChange: func(i int) {
@@ -109,7 +137,7 @@ func (d *demo) dataPage() kit.Widget {
 
 	browserPanel := d.browserSection()
 
-	views := kit.NewGridWith(kit.GridOpts{
+	views := gridw.New(gridw.Opt{
 		Spacing: new(10),
 		Columns: new(2),
 	}, listPanel, treePanel, gridPanel, browserPanel)
@@ -118,35 +146,35 @@ func (d *demo) dataPage() kit.Widget {
 }
 
 func (d *demo) listSection() kit.Widget {
-	var list *lists.List
-	list = lists.NewListView([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, lists.ListViewOpts{
+	var list *listw.List
+	list = listw.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, listw.Opt{
 		Rows:  6,
 		Icons: []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA", "EMPTY_DATA", "ARMATURE_DATA"},
 		OnChange: func(i int) {
 			d.flash("list selected %d", i)
 		},
 		OnRename: func(i int, name string) {
-			items := lists.ListViewItems(list)
+			items := listw.ListViewItems(list)
 			if i >= 0 && i < len(items) {
 				items[i] = name
-				lists.SetListViewItems(list, items)
+				listw.SetListViewItems(list, items)
 			}
 			d.flash("list renamed %d → %q", i, name)
 		},
 	})
 	listPanel := section("List", "Wheel scrolls, arrows select, double-click or F2 renames.",
 		list,
-		row(
-			controls.NewButton("Add", controls.ButtonOpts{OnClick: func() {
-				items := append(lists.ListViewItems(list), fmt.Sprintf("Item %d", len(lists.ListViewItems(list))+1))
-				lists.SetListViewItems(list, items)
+		fixedRow(
+			buttonw.New("Add", buttonw.Opt{OnClick: func() {
+				items := append(listw.ListViewItems(list), fmt.Sprintf("Item %d", len(listw.ListViewItems(list))+1))
+				listw.SetListViewItems(list, items)
 				d.flash("list now has %d items", len(items))
 			}}),
-			controls.NewButton("Remove", controls.ButtonOpts{Flat: true, OnClick: func() {
-				items := lists.ListViewItems(list)
+			buttonw.New("Remove", buttonw.Opt{Flat: true, OnClick: func() {
+				items := listw.ListViewItems(list)
 				if len(items) > 1 {
 					items = items[:len(items)-1]
-					lists.SetListViewItems(list, items)
+					listw.SetListViewItems(list, items)
 					d.flash("list now has %d items", len(items))
 				}
 			}}),
@@ -157,21 +185,21 @@ func (d *demo) listSection() kit.Widget {
 }
 
 func (d *demo) treeSection() kit.Widget {
-	tree := lists.NewTreeView([]*lists.TreeItem{
-		lists.NewTreeItemWith("Scene", lists.TreeItemOpts{Icon: "SCENE_DATA", Data: "scene"},
-			lists.NewTreeItemWith("Cube", lists.TreeItemOpts{Icon: "MESH_CUBE"}),
-			lists.NewTreeItemWith("Camera", lists.TreeItemOpts{Icon: "CAMERA_DATA"}),
-			lists.NewTreeItemWith("Collection", lists.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-				lists.NewTreeItemWith("Light", lists.TreeItemOpts{Icon: "LIGHT"}),
+	tree := treew.New([]*treew.TreeItem{
+		treew.Item("Scene", treew.TreeItemOpts{Icon: "SCENE_DATA", Data: "scene"},
+			treew.Item("Cube", treew.TreeItemOpts{Icon: "MESH_CUBE"}),
+			treew.Item("Camera", treew.TreeItemOpts{Icon: "CAMERA_DATA"}),
+			treew.Item("Collection", treew.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
+				treew.Item("Light", treew.TreeItemOpts{Icon: "LIGHT"}),
 			),
 		),
-	}, lists.TreeViewOpts{
+	}, treew.Opt{
 		Rows:    6,
 		Columns: []string{"hide", "render"},
-		OnChange: func(it *lists.TreeItem) {
+		OnChange: func(it *treew.TreeItem) {
 			d.flash("tree selected %q", it.Label())
 		},
-		OnToggle: func(it *lists.TreeItem, column string, value bool) {
+		OnToggle: func(it *treew.TreeItem, column string, value bool) {
 			d.flash("tree %q %s=%v", it.Label(), column, value)
 		},
 	})
@@ -184,7 +212,7 @@ func (d *demo) treeSection() kit.Widget {
 
 func (d *demo) browserSection() kit.Widget {
 	home, _ := os.UserHomeDir()
-	browser := filebrowser.NewFileBrowser(home, filebrowser.FileBrowserOpts{
+	browser := filebrowser.New(home, filebrowser.Opt{
 		Mode:    kit.FBModeOpen,
 		Filters: []string{"Images\t*.png *.jpg *.jpeg", "All Files\t*"},
 		OnChange: func(dir string) {
@@ -208,7 +236,7 @@ func (d *demo) editorsPage() kit.Widget {
 
 	rampPanel, curvePanel := d.colorEditors()
 
-	ball := coloreditors.NewNormalBall("Normal", [3]float64{0.4, -0.6, 0.7}, coloreditors.NormalBallOpts{
+	ball := normal.New("Normal", [3]float64{0.4, -0.6, 0.7}, normal.Opt{
 		Size: new(4.0),
 		OnChange: func(v [3]float64) {
 			d.flash("normal → %.2f %.2f %.2f", v[0], v[1], v[2])
@@ -221,12 +249,12 @@ func (d *demo) editorsPage() kit.Widget {
 		bins[i] = math.Exp(-((x-0.45)/0.18)*((x-0.45)/0.18)) +
 			0.15*math.Exp(-((x-0.82)/0.09)*((x-0.82)/0.09))
 	}
-	hist := coloreditors.NewHistogramView(bins, coloreditors.HistogramOpts{Height: new(4.0)})
+	hist := histogram.New(bins, histogram.Opt{Height: new(4.0)})
 	ballPanel := section("Normal ball", "Drag the sphere to aim a direction.", ball)
 	histPanel := section("Histogram", "Display only; feed it normalized bins.", hist)
 
 	templates := section("Templates", "IDSelector and PathField are composite property rows.",
-		templates.NewIDSelector([]string{"Cube", "Sphere", "Glass", "Metal"}, "Cube", templates.IDSelectorOpts{
+		idselector.New([]string{"Cube", "Sphere", "Glass", "Metal"}, "Cube", idselector.Opt{
 			Icon: "MESH_DATA",
 			OnChange: func(name string) {
 				d.flash("id selector → %q", name)
@@ -234,7 +262,7 @@ func (d *demo) editorsPage() kit.Widget {
 			OnNew:    func(name string) { d.flash("id selector new → %q", name) },
 			OnUnlink: func() { d.flash("id selector unlinked") },
 		}),
-		templates.NewPathField("Path", "/tmp/scene.blend", templates.PathFieldOpts{
+		pathfield.New("Path", "/tmp/scene.blend", pathfield.Opt{
 			OnBrowse: func() string {
 				d.flash("path field: host picker would open here")
 
@@ -244,7 +272,7 @@ func (d *demo) editorsPage() kit.Widget {
 		}),
 	)
 
-	grid := kit.NewGridWith(kit.GridOpts{Spacing: new(10), Columns: new(2)},
+	grid := gridw.New(gridw.Opt{Spacing: new(10), Columns: new(2)},
 		rampPanel, curvePanel, ballPanel, histPanel)
 
 	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
@@ -252,43 +280,43 @@ func (d *demo) editorsPage() kit.Widget {
 
 func (d *demo) nodeGraph() kit.Widget {
 	in := 0.5
-	value := nodeedit.NewGraphNodeWith("Value", nodeedit.GraphNodeOpts{
-		Outputs:  []nodeedit.Socket{{Type: "float"}},
-		Body:     number.NewNumberField("", 0, number.NumberOpts{Precision: new(3)}),
+	value := graphnode.New("Value", graphnode.Opt{
+		Outputs:  []nodeeditor.Socket{{Type: "float"}},
+		Body:     number.New("", 0, number.Opt{Precision: new(3)}),
 		Location: [2]float64{-260, 20},
 		Kind:     "input",
 	})
-	mathNode := nodeedit.NewGraphNodeWith("Math", nodeedit.GraphNodeOpts{
-		Inputs: []nodeedit.Socket{
+	mathNode := graphnode.New("Math", graphnode.Opt{
+		Inputs: []nodeeditor.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
 		},
-		Outputs:  []nodeedit.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-20, 10},
 		Kind:     "converter",
-		Body: kit.NewColumn(
-			menus.NewDropdown("Mode", []string{"Add", "Multiply", "Subtract"}, "Add"),
-			controls.NewButton("Evaluate", controls.ButtonOpts{OnClick: func() { d.flash("Evaluate clicked") }}),
+		Body: columnw.New(
+			columnw.Opt{}, dropdown.New("Mode", []string{"Add", "Multiply", "Subtract"}, "Add", dropdown.Opt{}),
+			buttonw.New("Evaluate", buttonw.Opt{OnClick: func() { d.flash("Evaluate clicked") }}),
 		),
-		OnChange: func(n *nodeedit.GraphNode, what string, v any) {
+		OnChange: func(n *graphnode.GraphNode, what string, v any) {
 			d.flash("node %q %s → %v", n.Label, what, v)
 		},
 	})
-	out := nodeedit.NewGraphNodeWith("Output", nodeedit.GraphNodeOpts{
-		Inputs:   []nodeedit.Socket{{Name: "Value", Type: "float"}},
+	out := graphnode.New("Output", graphnode.Opt{
+		Inputs:   []nodeeditor.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{240, 20},
 		Kind:     "output",
 	})
-	editor := nodeedit.NewNodeEditorWith([]*nodeedit.GraphNode{value, mathNode, out}, nodeedit.NodeEditorOpts{
+	editor := nodeeditor.New(nodeeditor.Opt{
 		Height: new(9.0),
-		Links: []nodeedit.NodeLink{
+		Links: []nodeeditor.NodeLink{
 			{From: value, Out: 0, To: mathNode, In: 0},
 			{From: mathNode, Out: 0, To: out, In: 0},
 		},
-		OnLinks: func(links []nodeedit.NodeLink) {
+		OnLinks: func(links []nodeeditor.NodeLink) {
 			d.flash("node editor now has %d links", len(links))
 		},
-	})
+	}, value, mathNode, out)
 	graph := section("Node editor", "Pan, zoom, drag nodes and sockets; controls live in the node body.",
 		editor,
 	)
@@ -297,23 +325,23 @@ func (d *demo) nodeGraph() kit.Widget {
 }
 
 func (d *demo) colorEditors() (kit.Widget, kit.Widget) {
-	ramp := templates.NewColorRamp([]templates.ColorStop{
+	ramp := colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: kit.Color3(0.05, 0.05, 0.12)},
 		{Pos: 0.45, Color: kit.Color3(0.1, 0.5, 0.95)},
 		{Pos: 0.75, Color: kit.Color3(0.95, 0.4, 0.2)},
 		{Pos: 1, Color: kit.Color3(1, 0.95, 0.6)},
-	}, templates.ColorRampOpts{
+	}, colorramp.Opt{
 		Interpolation: "Ease",
-		OnChange: func(stops []templates.ColorStop) {
+		OnChange: func(stops []colorramp.ColorStop) {
 			d.flash("ramp → %d stops", len(stops))
 		},
 	})
-	curve := templates.NewCurveMapping([]templates.CurvePoint{
+	curve := curvemapping.New([]curvemapping.CurvePoint{
 		{X: 0, Y: 0}, {X: 0.25, Y: 0.1}, {X: 0.5, Y: 0.55}, {X: 0.75, Y: 0.9}, {X: 1, Y: 1},
-	}, templates.CurveMappingOpts{
+	}, curvemapping.Opt{
 		Channels: []string{"C", "R", "G", "B"},
 		Height:   new(4.0),
-		OnChange: func(channel string, points []templates.CurvePoint) {
+		OnChange: func(channel string, points []curvemapping.CurvePoint) {
 			d.flash("curve %s → %d points", channel, len(points))
 		},
 	})
@@ -339,8 +367,8 @@ func (d *demo) motionPage() kit.Widget {
 		{"#8338ec", "#fb5607"},
 	}
 	for i, p := range pairs {
-		colors = append(colors, colorpicker.NewColorSwatch("", kit.Color3(0.2, 0.2, 0.2), colorpicker.SwatchOpts{
-			Opts: tweenColor(p[0], p[1], map[string]any{
+		colors = append(colors, swatch.New("", kit.Color3(0.2, 0.2, 0.2), swatch.Opt{
+			Opt: tweenColor(p[0], p[1], map[string]any{
 				"duration": 1.2 + float64(i)*0.25, "repeat": -1, "yoyo": true, "ease": "easeInOut",
 			}),
 		}))
@@ -351,8 +379,8 @@ func (d *demo) motionPage() kit.Widget {
 
 	wave := make([]kit.Widget, 0, 12)
 	for i := range 12 {
-		wave = append(wave, colorpicker.NewColorSwatch("", kit.Color3(0.2, 0.2, 0.25), colorpicker.SwatchOpts{
-			Opts: tweenColor("#313244", "#f5c2e7", map[string]any{
+		wave = append(wave, swatch.New("", kit.Color3(0.2, 0.2, 0.25), swatch.Opt{
+			Opt: tweenColor("#313244", "#f5c2e7", map[string]any{
 				"duration": 0.6,
 				"repeat":   -1,
 				"yoyo":     true,
@@ -376,24 +404,24 @@ func easingBars() kit.Widget {
 
 	bars := make([]kit.Widget, 0, len(eases))
 	for _, name := range eases {
-		bars = append(bars, kit.NewColumnWith(kit.StackOpts{Spacing: new(4)},
-			kit.NewLabel(name, kit.LabelOpts{Fixed: true, Color: dim()}),
-			meter.NewProgress(0, meter.ProgressOpts{
-				Opts: tweenValue(0, 1, map[string]any{
+		bars = append(bars, columnw.New(columnw.Opt{Spacing: new(4)},
+			label.New(name, label.Opt{Fixed: true, Color: dim()}),
+			progressw.New(0, progressw.Opt{
+				Opt: tweenValue(0, 1, map[string]any{
 					"duration": 1.8, "repeat": -1, "yoyo": true, "ease": name,
 				}),
 			}),
 		))
 	}
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
-		kit.NewGridWith(kit.GridOpts{Spacing: new(8), Columns: new(2)}, bars...),
+		gridw.New(gridw.Opt{Spacing: new(8), Columns: new(2)}, bars...),
 	)
 
 	return easePanel
 }
 
 func (d *demo) motionControls() kit.Widget {
-	pulse := meter.NewProgress(0, meter.ProgressOpts{Text: "press replay"})
+	pulse := progressw.New(0, progressw.Opt{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
 		vars.Duration = 0.9
@@ -408,22 +436,22 @@ func (d *demo) motionControls() kit.Widget {
 		}}, &vars).Release()
 	}
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
-		row(
-			controls.NewButton("Replay", controls.ButtonOpts{Icon: "PLAY", OnClick: func() {
+		fixedRow(
+			buttonw.New("Replay", buttonw.Opt{Icon: "PLAY", OnClick: func() {
 				replay("easeOut", false)
 				d.flash("one-shot tween · easeOut")
 			}}),
-			controls.NewButton("Spring", controls.ButtonOpts{OnClick: func() {
+			buttonw.New("Spring", buttonw.Opt{OnClick: func() {
 				replay("easeOut", true)
 				d.flash("one-shot spring")
 			}}),
-			controls.NewButton("Fast", controls.ButtonOpts{Flat: true, OnClick: func() {
+			buttonw.New("Fast", buttonw.Opt{Flat: true, OnClick: func() {
 				replay("linear", false)
 				d.flash("one-shot linear")
 			}}),
 		),
 		pulse,
-		menus.NewEnumRow("Time scale", []string{"0.5×", "1×", "2×"}, "1×", menus.EnumOpts{
+		enum.New("Time scale", []string{"0.5×", "1×", "2×"}, "1×", enum.Opt{
 			Fixed: true,
 			OnChange: func(v string) {
 				scale := 1.0
@@ -446,57 +474,57 @@ func (d *demo) motionControls() kit.Widget {
 func (d *demo) layoutPage() kit.Widget {
 	cells := make([]kit.Widget, 0, 6)
 	for i := range 6 {
-		cells = append(cells, kit.NewBoxWith(kit.StackOpts{Padding: 8},
-			kit.NewLabel(fmt.Sprintf("cell %d", i+1), kit.LabelOpts{Color: dim()})))
+		cells = append(cells, box.New(box.Opt{Padding: 8},
+			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Color: dim()})))
 	}
 	grid := section("Grid", "Columns fixes the count; tiles take equal width.",
-		kit.NewGridWith(kit.GridOpts{Spacing: new(6), Columns: new(3)}, cells...),
+		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(3)}, cells...),
 	)
 
-	left := kit.NewBoxWith(kit.StackOpts{Padding: 8}, kit.NewLabel("left · weight 1", kit.LabelOpts{}))
-	mid := kit.NewBoxWith(kit.StackOpts{Padding: 8}, kit.NewLabel("middle · weight 2", kit.LabelOpts{}))
-	right := kit.NewBoxWith(kit.StackOpts{Padding: 8}, kit.NewLabel("right · weight 3", kit.LabelOpts{}))
+	left := box.New(box.Opt{Padding: 8}, label.New("left · weight 1", label.Opt{}))
+	mid := box.New(box.Opt{Padding: 8}, label.New("middle · weight 2", label.Opt{}))
+	right := box.New(box.Opt{Padding: 8}, label.New("right · weight 3", label.Opt{}))
 	left.SetWeight(1)
 	mid.SetWeight(2)
 	right.SetWeight(3)
 	weights := section("Weights", "Weight shares the spare width in a row or height in a column.",
-		kit.NewRowWith(kit.StackOpts{Spacing: new(6)}, left, mid, right),
+		row.New(row.Opt{Spacing: new(6)}, left, mid, right),
 	)
 
-	splitLeft := kit.NewBoxWith(
-		kit.StackOpts{Padding: 8},
-		kit.NewLabel("left pane · 30%", kit.LabelOpts{Color: dim()}),
+	splitLeft := box.New(
+		box.Opt{Padding: 8},
+		label.New("left pane · 30%", label.Opt{Color: dim()}),
 	)
-	splitRight := kit.NewBoxWith(
-		kit.StackOpts{Padding: 8},
-		kit.NewLabel("right pane · 70%", kit.LabelOpts{Color: dim()}),
+	splitRight := box.New(
+		box.Opt{Padding: 8},
+		label.New("right pane · 70%", label.Opt{Color: dim()}),
 	)
-	split := kit.NewSplitWith(splitLeft, splitRight, kit.SplitOpts{Factor: new(0.3), Spacing: new(0)})
+	split := splitw.New(splitLeft, splitRight, splitw.Opt{Factor: new(0.3), Spacing: new(0)})
 	split.SetHeight(4)
 	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
 		split,
 	)
 
-	rows := kit.NewColumnWith(kit.StackOpts{Spacing: new(2)})
+	rows := columnw.New(columnw.Opt{Spacing: new(2)})
 	for i := range 24 {
-		rows.Add(kit.NewLabel(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
-			kit.LabelOpts{Color: dim()}))
+		rows.Add(label.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
+			label.Opt{Color: dim()}))
 	}
-	scroll := kit.NewScrollView(rows, kit.ScrollOpts{Height: 120})
+	scroll := scrollw.New(rows, scrollw.Opt{Height: 120})
 	scrollPanel := section("Scroll view", "A fixed viewport over taller content; wheel over it.",
 		scroll,
 	)
 
 	tabsPanel := d.nestedTabs()
 
-	open := panel.NewPanel(
+	open := panel.New(
 		"Open panel",
-		kit.NewLabel("This body can be folded from the header arrow.", kit.LabelOpts{Color: dim()}),
+		panel.Opt{}, label.New("This body can be folded from the header arrow.", label.Opt{Color: dim()}),
 	)
-	closed := panel.NewPanelWith("Collapsed panel", panel.PanelOpts{Collapsed: true},
-		kit.NewLabel("You should not see this until you expand it.", kit.LabelOpts{}))
-	pinned := panel.NewPanelWith("Pinned panel", panel.PanelOpts{Pinned: true},
-		kit.NewLabel("Pinned panels stay visible in a sidebar.", kit.LabelOpts{Color: dim()}))
+	closed := panel.New("Collapsed panel", panel.Opt{Collapsed: true},
+		label.New("You should not see this until you expand it.", label.Opt{}))
+	pinned := panel.New("Pinned panel", panel.Opt{Pinned: true},
+		label.New("Pinned panels stay visible in a sidebar.", label.Opt{Color: dim()}))
 	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
 		open, closed, pinned,
 	)
@@ -506,17 +534,17 @@ func (d *demo) layoutPage() kit.Widget {
 }
 
 func (d *demo) nestedTabs() kit.Widget {
-	pageA := kit.NewColumn(kit.NewLabel("Geometry page", kit.LabelOpts{Bold: true}),
-		controls.NewButton("A button in a nested tab", controls.ButtonOpts{Fixed: true}))
-	pageB := kit.NewColumn(kit.NewLabel("Material page", kit.LabelOpts{Bold: true}),
-		colorpicker.NewColorSwatch("Base color", kit.Color3(0.9, 0.4, 0.2), colorpicker.SwatchOpts{Fixed: true}))
-	pageC := kit.NewColumn(kit.NewLabel("Physics page", kit.LabelOpts{Bold: true}),
-		controls.NewCheckbox("Enabled", true, controls.CheckOpts{Fixed: true}))
-	nested := panel.NewTabsWith([]panel.Tab{
+	pageA := columnw.New(columnw.Opt{}, label.New("Geometry page", label.Opt{Bold: true}),
+		buttonw.New("A button in a nested tab", buttonw.Opt{Fixed: true}))
+	pageB := columnw.New(columnw.Opt{}, label.New("Material page", label.Opt{Bold: true}),
+		swatch.New("Base color", kit.Color3(0.9, 0.4, 0.2), swatch.Opt{Fixed: true}))
+	pageC := columnw.New(columnw.Opt{}, label.New("Physics page", label.Opt{Bold: true}),
+		checkbox.New("Enabled", true, checkbox.Opt{Fixed: true}))
+	nested := tabs.New([]tabs.Tab{
 		{Title: "Geometry", Page: pageA},
 		{Title: "Material", Page: pageB},
 		{Title: "Physics", Page: pageC},
-	})
+	}, tabs.Opt{})
 	nested.SetHeight(6)
 	tabsPanel := section("Nested tabs", "Tabs work anywhere, including inside a page of the outer tabs.",
 		nested,
@@ -528,19 +556,19 @@ func (d *demo) nestedTabs() kit.Widget {
 func (d *demo) menusPage() kit.Widget {
 	menusView := d.menuBar()
 
-	popover := menus.NewPopoverButton("Settings", menus.PopoverOpts{Icon: "PREFERENCES"},
-		controls.NewCheckbox("Wireframe", true, controls.CheckOpts{}),
-		number.NewNumberSlider("Size", 0.5, number.NumberOpts{}),
-		menus.NewDropdown("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", menus.DropdownOpts{}),
-		kit.NewLabel("A popover body is a normal component tree.", kit.LabelOpts{Color: dim()}),
+	popover := popoverw.New("Settings", popoverw.Opt{Icon: "PREFERENCES"},
+		checkbox.New("Wireframe", true, checkbox.Opt{}),
+		slider.New("Size", 0.5, slider.Opt{}),
+		dropdown.New("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{}),
+		label.New("A popover body is a normal component tree.", label.Opt{Color: dim()}),
 	)
 	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
-		row(popover, controls.NewButton("Another popover", controls.ButtonOpts{Flat: true, OnClick: func() {
+		fixedRow(popover, buttonw.New("Another popover", buttonw.Opt{Flat: true, OnClick: func() {
 			d.flash("popovers are owned by the context")
 		}})),
 	)
 
-	pieItems := []menus.MenuItem{
+	pieItems := []menu.MenuItem{
 		{Text: "Object", OnClick: func() { d.flash("pie → Object") }},
 		{Text: "Edit", OnClick: func() { d.flash("pie → Edit") }},
 		{Text: "Sculpt", OnClick: func() { d.flash("pie → Sculpt") }},
@@ -549,19 +577,19 @@ func (d *demo) menusPage() kit.Widget {
 		{Text: "Texture", OnClick: func() { d.flash("pie → Texture") }},
 	}
 	pie := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
-		row(controls.NewButton("Open pie menu", controls.ButtonOpts{Icon: "MODE_EDIT", OnClick: func() {
-			menus.PieMenuShow(d.app.Ctx, pieItems, "Mode", 700, 400)
+		fixedRow(buttonw.New("Open pie menu", buttonw.Opt{Icon: "MODE_EDIT", OnClick: func() {
+			pie.PieMenuShow(d.app.Ctx, pieItems, "Mode", 700, 400)
 			d.flash("pie menu opened")
 		}})),
 	)
 
 	codeMenu := section("Menus from code", "MenuShow also works with no owner, at an explicit point.",
-		row(controls.NewButton("Open at 760, 480", controls.ButtonOpts{OnClick: func() {
-			menus.MenuShow(d.app.Ctx, nil, []menus.MenuItem{
+		fixedRow(buttonw.New("Open at 760, 480", buttonw.Opt{OnClick: func() {
+			menu.MenuShow(d.app.Ctx, nil, []menu.MenuItem{
 				{Text: "Alpha", OnClick: func() { d.flash("code menu → Alpha") }},
 				{Text: "Beta", Checked: new(true), OnClick: func() { d.flash("code menu → Beta") }},
 				{Text: "Disabled", Disabled: true},
-			}, menus.MenuOpts{Title: "From code", At: &[2]int{760, 480}})
+			}, menu.MenuOpts{Title: "From code", At: &[2]int{760, 480}})
 			d.flash("code menu opened")
 		}})),
 	)
@@ -579,7 +607,7 @@ func (d *demo) menusPage() kit.Widget {
 }
 
 func (d *demo) menuBar() kit.Widget {
-	fileMenu := menus.NewMenuButton("File", []menus.MenuItem{
+	fileMenu := menubutton.New("File", []menu.MenuItem{
 		{
 			Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", Description: "New file",
 			OnClick: func() { d.flash("menu → New") },
@@ -592,28 +620,28 @@ func (d *demo) menuBar() kit.Widget {
 			Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S",
 			OnClick: func() { d.flash("menu → Save") },
 		},
-		menus.MenuSeparator(),
-		{Text: "Recent", Sub: []menus.MenuItem{
+		menu.MenuSeparator(),
+		{Text: "Recent", Sub: []menu.MenuItem{
 			{Text: "scene.blend", OnClick: func() { d.flash("menu → recent scene.blend") }},
 			{Text: "other.blend", OnClick: func() { d.flash("menu → recent other.blend") }},
 		}},
-		menus.MenuSeparator(),
+		menu.MenuSeparator(),
 		{Text: "Quit", Icon: "X", OnClick: func() { d.flash("menu → Quit (demo only)") }},
-	}, menus.MenuButtonOpts{})
+	}, menubutton.Opt{})
 
-	editMenu := menus.NewMenuButton("Edit", []menus.MenuItem{
+	editMenu := menubutton.New("Edit", []menu.MenuItem{
 		{Text: "Undo", Shortcut: "Ctrl Z", OnClick: func() { d.flash("menu → Undo") }},
 		{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flash("menu → Redo") }},
-		menus.MenuSeparator(),
+		menu.MenuSeparator(),
 		{
 			Text: "Wireframe", Icon: "MESH_DATA", Checked: new(true),
 			OnClick: func() { d.flash("menu → Wireframe checked") },
 		},
 		{Text: "Locked", Disabled: true},
-	}, menus.MenuButtonOpts{})
+	}, menubutton.Opt{})
 
-	bar := menus.NewMenuBar(menus.MenuBarOpts{Right: []kit.Widget{
-		kit.NewLabel("right side of the bar", kit.LabelOpts{Fixed: true, Color: dim()}),
+	bar := menubar.New(menubar.Opt{Right: []kit.Widget{
+		label.New("right side of the bar", label.Opt{Fixed: true, Color: dim()}),
 	}}, fileMenu, editMenu)
 	menus := section(
 		"Menu bar",
@@ -625,20 +653,20 @@ func (d *demo) menuBar() kit.Widget {
 }
 
 func (d *demo) contextMenu() kit.Widget {
-	ctxBox := kit.NewBoxWith(kit.StackOpts{Spacing: new(4), Padding: 10, Events: true},
-		kit.NewLabel("Right-click me", kit.LabelOpts{Bold: true}),
-		kit.NewLabel("A context menu from a raw press event.", kit.LabelOpts{Color: dim()}),
+	ctxBox := box.New(box.Opt{Spacing: new(4), Padding: 10, Events: true},
+		label.New("Right-click me", label.Opt{Bold: true}),
+		label.New("A context menu from a raw press event.", label.Opt{Color: dim()}),
 	)
 	kit.On(ctxBox, kit.Handlers{Press: func(_ kit.Widget, mods, button, x, y int) {
 		if button != 3 {
 			return
 		}
 		at := &[2]int{ctxBox.X + x, ctxBox.Y + y}
-		menus.MenuShow(d.app.Ctx, ctxBox, []menus.MenuItem{
+		menu.MenuShow(d.app.Ctx, ctxBox, []menu.MenuItem{
 			{Text: "Cut", Shortcut: "Ctrl X", OnClick: func() { d.flash("context → Cut") }},
 			{Text: "Copy", Shortcut: "Ctrl C", OnClick: func() { d.flash("context → Copy") }},
 			{Text: "Paste", Shortcut: "Ctrl V", OnClick: func() { d.flash("context → Paste") }},
-		}, menus.MenuOpts{Title: "Context", At: at})
+		}, menu.MenuOpts{Title: "Context", At: at})
 		d.flash("context menu at %d,%d", at[0], at[1])
 	}})
 	context := section("Context menus", "Right-click in the box; the popup is placed at the pointer.", ctxBox)
@@ -650,28 +678,28 @@ func (d *demo) screenPage() kit.Widget {
 	screenView := d.splitScreen()
 
 	tools := section("Area operations", "Areas split, dock and maximize from code; the layout text round-trips.",
-		row(
-			controls.NewButton("Split viewport", controls.ButtonOpts{OnClick: func() {
+		fixedRow(
+			buttonw.New("Split viewport", buttonw.Opt{OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "3D Viewport"); a != nil {
 					screen.SplitArea(a, screen.AxisV, 0.5)
 					d.flash("split the 3D viewport")
 				}
 			}}),
-			controls.NewButton("Maximize", controls.ButtonOpts{OnClick: func() {
+			buttonw.New("Maximize", buttonw.Opt{OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "Properties"); a != nil {
 					screen.MaximizeArea(a)
 					d.flash("maximized Properties")
 				}
 			}}),
-			controls.NewButton("Restore", controls.ButtonOpts{Flat: true, OnClick: func() {
+			buttonw.New("Restore", buttonw.Opt{Flat: true, OnClick: func() {
 				if a := screen.AreaByEditor(screenView, "Properties"); a != nil {
 					screen.RestoreArea(a)
 					d.flash("restored Properties")
 				}
 			}}),
-			kit.NewLabel(
+			label.New(
 				fmt.Sprintf("layout: %s", screenView.Layout()),
-				kit.LabelOpts{Color: dim()},
+				label.Opt{Color: dim()},
 			),
 		),
 	)
@@ -684,36 +712,36 @@ func (d *demo) screenPage() kit.Widget {
 }
 
 func (d *demo) splitScreen() *screen.Screen {
-	viewport := kit.NewColumnWith(kit.StackOpts{Spacing: new(6)},
-		kit.NewLabel("3D viewport content", kit.LabelOpts{Bold: true}),
-		kit.NewLabel("(custom area body)", kit.LabelOpts{Color: dim()}),
-		meter.NewProgress(0.4, meter.ProgressOpts{Text: "a widget in an area"}),
+	viewport := columnw.New(columnw.Opt{Spacing: new(6)},
+		label.New("3D viewport content", label.Opt{Bold: true}),
+		label.New("(custom area body)", label.Opt{Color: dim()}),
+		progressw.New(0.4, progressw.Opt{Text: "a widget in an area"}),
 	)
-	sidebar := screen.NewSidebarWith([]kit.Widget{
-		panel.NewPanelWith("Transform", panel.PanelOpts{Category: "Item"},
-			number.NewVectorField("Location", []float64{0, 0, 0}, number.VectorOpts{Axes: "XYZ"}),
-			number.NewVectorField("Rotation", []float64{0, 0, 0}, number.VectorOpts{Axes: "XYZ"}),
+	sidebar := sidebarw.New(sidebarw.Opt{}, []kit.Widget{
+		panel.New("Transform", panel.Opt{Category: "Item"},
+			vectorfield.New("Location", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
+			vectorfield.New("Rotation", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
 		),
-		panel.NewPanelWith("Snap", panel.PanelOpts{Category: "Tool"},
-			controls.NewCheckbox("Absolute Grid", false, controls.CheckOpts{}),
-			number.NewNumberField("Increment", 1, number.NumberOpts{}),
+		panel.New("Snap", panel.Opt{Category: "Tool"},
+			checkbox.New("Absolute Grid", false, checkbox.Opt{}),
+			number.New("Increment", 1, number.Opt{}),
 		),
-	})
-	left := screen.NewAreaWith("3D Viewport", viewport, screen.AreaOpts{
+	}...)
+	left := area.New("3D Viewport", viewport, area.Opt{
 		Header: []kit.Widget{
-			kit.NewLabel("View", kit.LabelOpts{}),
-			controls.NewButton(
+			label.New("View", label.Opt{}),
+			buttonw.New(
 				"Options",
-				controls.ButtonOpts{Flat: true, OnClick: func() { d.flash("area header → Options") }},
+				buttonw.Opt{Flat: true, OnClick: func() { d.flash("area header → Options") }},
 			),
 		},
 	})
-	right := screen.NewAreaWith("Properties", sidebar, screen.AreaOpts{
+	right := area.New("Properties", sidebar, area.Opt{
 		Header: []kit.Widget{
-			kit.NewLabel("Properties", kit.LabelOpts{}),
+			label.New("Properties", label.Opt{}),
 		},
 	})
-	screen := screen.NewScreenWith(screen.ScreenOpts{
+	screen := screen.New(screen.Opt{
 		Axis:   screen.AxisV,
 		Factor: 0.62,
 		OnChange: func(layout string) {

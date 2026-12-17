@@ -20,7 +20,7 @@ still the cheap pre-check.
 
 - Call `win.Show()`.
 - Call `win.Run()` (or `win.RenderNow()` for one frame).
-- With a manual context, call `menus.Bind(ctx)` before `NewWindow` so menu items
+- With a manual context, call `menu.Bind(ctx)` before `NewWindow` so menu items
   and hotkeys reach their callables.
 - Make sure the root has children and a size; an all-zero tree draws nothing.
 
@@ -28,7 +28,7 @@ still the cheap pre-check.
 
 - Rendering alone does not deliver input. Run the window loop or
   [simulate a click](/guide/testing#click-a-widget) in a headless test.
-- Check `Opts.Disabled` / `Opts.Hidden`.
+- Check `Opt.Disabled` / `Opt.Hidden`.
 - Check the coordinates are inside the node's rect after layout.
 - A widget may be covered by a popup or another node; use `ctx.HitAt(x, y)` to
   see what is under the pointer.

@@ -10,19 +10,22 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 )
 
 func benchTree() *kit.Base {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	for range 8 {
-		row := kit.NewRow().BaseWidget()
+		row := row.New(row.Opt{}).BaseWidget()
 
 		for range 4 {
-			l := kit.NewLabel("")
+			l := label.New("", label.Opt{})
 			l.SetText("Label text")
 			row.Add(l)
-			btn := controls.NewButton("")
+			btn := button.New("", button.Opt{})
 			btn.SetText("Button")
 			row.Add(btn)
 		}

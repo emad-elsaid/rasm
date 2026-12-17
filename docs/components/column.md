@@ -1,18 +1,17 @@
-# kit.NewColumn
+# column.New
 
-Stacks children vertically. `Column` uses theme defaults; `NewColumnWith`
-accepts `StackOpts`.
+Stacks children vertically. `Column` uses theme defaults; `column.New`
+accepts `column.Opt`.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `NewColumn(children...)` | `...kit.Widget` | Column with default options. |
-| `NewColumnWith` | `StackOpts, ...kit.Widget` | Column with options. |
-| `StackOpts.Opts` | `Opts` | Shared component and motion options. |
-| `StackOpts.Align` | `bool` | Joins children into one aligned block. |
-| `StackOpts.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
-| `StackOpts.Padding` | `int` | Inner padding in pixels. |
+| `column.New` | `column.Opt, ...kit.Widget` | Column with options. |
+| `column.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `column.Opt.Align` | `bool` | Joins children into one aligned block. |
+| `column.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `column.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

@@ -4,15 +4,15 @@ package kit_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/kit"
-
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
 
 func TestRepeatedAttachDoesNotStackDispatchers(t *testing.T) {
-	n := kit.NewLabel("").BaseWidget()
+	n := label.New("", label.Opt{}).BaseWidget()
 	raw, clicks, changes := 0, 0, 0
 	n.On = func(e kit.Event) { raw++ }
 	kit.On(n, kit.Handlers{Click: func() { clicks++ }})
@@ -29,15 +29,15 @@ func TestRepeatedAttachDoesNotStackDispatchers(t *testing.T) {
 }
 
 func TestBindComposesWithExistingContextHandler(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 	var order []string
 	ctx.On = func(e kit.Event) { order = append(order, "caller") }
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.On(kit.CallEvent{Fn: func() { order = append(order, "call") }})
 	require.Equal(t, []string{"call", "caller"}, order, "dispatcher first, caller after")
 
-	menus.Bind(ctx) // a second Bind must not wrap again
+	menu.Bind(ctx) // a second Bind must not wrap again
 	order = nil
 	ctx.On(kit.CallEvent{Fn: func() { order = append(order, "call") }})
 	require.Equal(t, []string{"call", "caller"}, order)
@@ -55,25 +55,25 @@ func TestBindComposesWithExistingContextHandler(t *testing.T) {
 }
 
 func TestUnbindKeepsHandlerSetAfterBind(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	later := 0
 	ctx.On = func(kit.Event) { later++ }
 	kit.Unbind(ctx)
 	ctx.On(kit.CallEvent{})
 	require.Equal(t, 1, later)
 
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	kit.Unbind(ctx)
 	require.NotNil(t, ctx.On, "the handler set after Bind is what Unbind leaves")
 }
 
 func TestUnbindWithoutHandlerRestoresNil(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 	was := ctx.On
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	kit.Unbind(ctx)
 	require.Equal(t, was == nil, ctx.On == nil)
 }

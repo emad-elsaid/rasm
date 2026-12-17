@@ -6,12 +6,17 @@ package main
 import (
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 // #region todo-step-6
@@ -22,26 +27,28 @@ type todoTask struct {
 	done        bool
 }
 
-func (item *todoTask) card() *kit.Box {
-	return kit.NewBox(kit.NewRow(
-		controls.NewCheckbox("", item.done, controls.CheckOpts{
+func (item *todoTask) card() *box.Box {
+	return box.New(box.Opt{}, row.New(
+		row.Opt{},
+		checkbox.New("", item.done, checkbox.Opt{
 			OnChange: func(value bool) { item.done = value },
 		}),
-		kit.NewColumn(
-			kit.NewLabel(item.title, kit.LabelOpts{Bold: true}),
-			kit.NewLabel(item.description),
+		column.New(
+			column.Opt{},
+			label.New(item.title, label.Opt{Bold: true}),
+			label.New(item.description, label.Opt{}),
 		),
 	))
 }
 
 func buildApp() *app.App {
 	draftTitle, draftDescription := "", ""
-	tasks := kit.NewColumn()
-	titleInput := text.NewTextField("Task", "", text.TextOpts{
+	tasks := column.New(column.Opt{})
+	titleInput := text.New("Task", "", text.Opt{
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := text.NewTextArea("", text.TextAreaOpts{
+	descriptionInput := textarea.New("", textarea.Opt{
 		Rows:     2,
 		OnChange: func(value string) { draftDescription = value },
 	})
@@ -51,10 +58,10 @@ func buildApp() *app.App {
 	}
 
 	return app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
-		kit.NewLabel("My tasks"),
-		kit.NewRow(
-			titleInput,
-			controls.NewButton("Add", controls.ButtonOpts{
+		label.New("My tasks", label.Opt{}),
+		row.New(
+			row.Opt{}, titleInput,
+			button.New("Add", button.Opt{
 				Fixed: true,
 				OnClick: func() {
 					title := strings.TrimSpace(draftTitle)
@@ -68,10 +75,10 @@ func buildApp() *app.App {
 				},
 			}),
 		),
-		kit.NewLabel("Description (optional)"),
+		label.New("Description (optional)", label.Opt{}),
 		descriptionInput,
-		kit.NewLabel("Your tasks"),
-		kit.NewScrollView(tasks, kit.ScrollOpts{Height: 200}),
+		label.New("Your tasks", label.Opt{}),
+		scroll.New(tasks, scroll.Opt{Height: 200}),
 	)
 }
 

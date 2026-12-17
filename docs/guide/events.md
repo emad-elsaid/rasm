@@ -7,9 +7,9 @@ covered, `kit.On` installs a raw `kit` handler.
 
 ```go
 count := 0
-label := kit.NewLabel("0")
+label := label.New("0", label.Opt{})
 
-button := controls.NewButton("+1", controls.ButtonOpts{
+button := button.New("+1", button.Opt{
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))
@@ -81,13 +81,13 @@ Use `SetText` when syncing a label from your own model.
 ## Panels and tabs
 
 ```go
-settings := panel.NewPanelWith("Settings", panel.PanelOpts{
+settings := panel.New("Settings", panel.Opt{
 	Collapsed: false,
 	OnToggle:  func(open bool) { fmt.Println("open", open) },
 	OnPin:     func(pinned bool) { fmt.Println("pinned", pinned) },
 }, body)
 
-tabs := panel.NewTabsWith(pages, panel.TabsOpts{
+tabs := tabs.New(pages, tabs.Opt{
 	Current:  0,
 	OnChange: func(i int) { fmt.Println("tab", i) },
 })
@@ -134,14 +134,14 @@ custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
 
 ## Binding
 
-`menus.Bind(ctx)` installs the context-level dispatcher for menu items and
+`menu.Bind(ctx)` installs the context-level dispatcher for menu items and
 hotkeys, and enables delivery. Component callbacks ride their node, so they
 work without it. Call it once, after `kit.NewContext` and before
 `host.NewWindow`; `kit.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
 
 ## Disabled and hidden
 
-`Opts.Disabled` and `Opts.Hidden` set the initial state. Change them later with:
+`Opt.Disabled` and `Opt.Hidden` set the initial state. Change them later with:
 
 ```go
 node.SetEnabled(false)

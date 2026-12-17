@@ -11,15 +11,16 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
 func kitDemo() {
 	const W, H = 480, 360
 	r := gpu.NewRaster(W, H)
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	kit.SetAnimations(false)
 
 	scene := demoscene.Build(root)

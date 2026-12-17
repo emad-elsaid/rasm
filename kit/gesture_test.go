@@ -23,7 +23,7 @@ func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int 
 
 func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 	r := drawRig(200, 150)
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
@@ -47,7 +47,7 @@ func TestMagnifyReachesTheNodeGesture(t *testing.T) {
 }
 
 func TestGestureRawEvent(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150

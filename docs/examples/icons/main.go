@@ -4,17 +4,17 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 )
 
 func main() {
 	// #region icons
-	row := kit.NewRow(kit.NewLabel("Mesh", kit.LabelOpts{Icon: "MESH_DATA"}),
-		kit.NewLabel("Camera", kit.LabelOpts{Icon: "CAMERA_DATA"}),
-		controls.NewButton("Delete", controls.ButtonOpts{Icon: "TRASH", OnClick: func() {}}),
+	row := row.New(row.Opt{}, label.New("Mesh", label.Opt{Icon: "MESH_DATA"}),
+		label.New("Camera", label.Opt{Icon: "CAMERA_DATA"}),
+		button.New("Delete", button.Opt{Icon: "TRASH", OnClick: func() {}}),
 	)
 	// #endregion icons
 	example.Show("icons", 480, 110, row)

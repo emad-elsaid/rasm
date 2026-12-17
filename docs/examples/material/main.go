@@ -4,28 +4,16 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/templates"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/docs/examples/material/material"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
 )
-
-type material struct {
-	kit.Base
-	factor func(float64, float64) float64
-	colors *palette
-	sphere gpu.Pixmap
-}
-
-type texture struct {
-	scale, detail, roughness float64
-}
-
-type palette [512]kit.Color
 
 func main() {
 	editor := newEditor()
@@ -37,83 +25,76 @@ func main() {
 	example.Run(app)
 }
 
-func noiseNode() *nodeedit.GraphNode {
-	t := texture{scale: 5, detail: 3, roughness: .5}
-	factor := nodeedit.Output[func(float64, float64) float64]("Factor")
+func noiseNode() *graphnode.GraphNode {
+	t := material.Texture{Scale: 5, Detail: 3, Roughness: .5}
+	factor := nodeeditor.Output[func(float64, float64) float64]("Factor")
 	factor.Type = "float"
-	factor.Set(t.marble)
-	slider := func(label string, value *float64, high float64, digits int) *number.Slider {
-		return number.NewNumberSlider(label, *value, number.NumberOpts{
+	factor.Set(t.Marble)
+	control := func(label string, value *float64, high float64, digits int) *slider.Slider {
+		return slider.New(label, *value, slider.Opt{
 			Min: new(0.0), Max: &high, Precision: &digits,
 			OnChange: func(v float64) {
 				*value = v
-				factor.Set(t.marble)
+				factor.Set(t.Marble)
 			},
 		})
 	}
 
-	return nodeedit.NewGraphNodeWith("Noise Texture", nodeedit.GraphNodeOpts{
+	return graphnode.New("Noise Texture", graphnode.Opt{
 		Width: 204, Color: &kit.Color{.4, .32, .55, 1},
-		Outputs: []nodeedit.Socket{factor.Socket},
-		Body: kit.NewColumn(slider("Scale", &t.scale, 12, 2),
-			slider("Detail", &t.detail, 8, 0),
-			slider("Roughness", &t.roughness, 1, 2)),
+		Outputs: []nodeeditor.Socket{factor.Socket},
+		Body: column.New(column.Opt{}, control("Scale", &t.Scale, 12, 2),
+			control("Detail", &t.Detail, 8, 0),
+			control("Roughness", &t.Roughness, 1, 2)),
 	})
 }
 
-func rampNode() *nodeedit.GraphNode {
-	color := nodeedit.Output[*palette]("Color")
+func rampNode() *graphnode.GraphNode {
+	color := nodeeditor.Output[*material.Palette]("Color")
 	color.Type = "color"
-	var ramp *templates.ColorRamp
-	publish := func([]templates.ColorStop) {
-		var colors palette
+	var ramp *colorramp.ColorRamp
+	publish := func([]colorramp.ColorStop) {
+		var colors material.Palette
 		for i := range colors {
-			colors[i] = templates.ColorRampEvaluate(ramp, float64(i)/511)
+			colors[i] = colorramp.ColorRampEvaluate(ramp, float64(i)/511)
 		}
 		color.Set(&colors)
 	}
-	ramp = templates.NewColorRamp([]templates.ColorStop{
+	ramp = colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: kit.Color{.13, .075, .2, 1}},
 		{Pos: .265, Color: kit.Color{.34, .16, .37, 1}},
 		{Pos: .53, Color: kit.Color{.91, .275, .13, 1}},
 		{Pos: .765, Color: kit.Color{1, .56, .22, 1}},
 		{Pos: 1, Color: kit.Color{1, .9, .68, 1}},
-	}, templates.ColorRampOpts{OnChange: publish})
+	}, colorramp.Opt{OnChange: publish})
 	publish(nil)
 
-	return nodeedit.NewGraphNodeWith("Color Ramp", nodeedit.GraphNodeOpts{
+	return graphnode.New("Color Ramp", graphnode.Opt{
 		Width: 224, Location: [2]float64{14, 200}, Color: &kit.Color{.65, .33, .17, 1},
-		Outputs: []nodeedit.Socket{color.Socket}, Body: ramp,
+		Outputs: []nodeeditor.Socket{color.Socket}, Body: ramp,
 	})
 }
 
-func previewNode() *nodeedit.GraphNode {
-	m := &material{}
-	kit.InitBase(m)
-	color := nodeedit.Input("Base Color", func(colors *palette) {
-		m.colors = colors
-		m.update()
-	})
+func previewNode() *graphnode.GraphNode {
+	m := material.New()
+	color := nodeeditor.Input("Base Color", m.SetPalette)
 	color.Type = "color"
-	factor := nodeedit.Input("Factor", func(f func(float64, float64) float64) {
-		m.factor = f
-		m.update()
-	})
+	factor := nodeeditor.Input("Factor", m.SetFactor)
 	factor.Type = "float"
 
-	return nodeedit.NewGraphNodeWith("Material Preview", nodeedit.GraphNodeOpts{
+	return graphnode.New("Material Preview", graphnode.Opt{
 		Width: 218, Location: [2]float64{306, 42}, Color: &kit.Color{.21, .42, .36, 1},
-		Inputs: []nodeedit.Socket{color, factor},
+		Inputs: []nodeeditor.Socket{color, factor},
 		Body:   m,
 	})
 }
 
-func newEditor() *nodeedit.NodeEditor {
+func newEditor() *nodeeditor.NodeEditor {
 	noise, ramp, preview := noiseNode(), rampNode(), previewNode()
-	editor := nodeedit.NewNodeEditorWith([]*nodeedit.GraphNode{noise, ramp, preview}, nodeedit.NodeEditorOpts{
+	editor := nodeeditor.New(nodeeditor.Opt{
 		Fill: true, Events: true,
-		Links: []nodeedit.NodeLink{{From: ramp, To: preview}, {From: noise, To: preview, In: 1}},
-	})
+		Links: []nodeeditor.NodeLink{{From: ramp, To: preview}, {From: noise, To: preview, In: 1}},
+	}, noise, ramp, preview)
 	compact := false
 	kit.On(editor, kit.Handlers{Configure: func(_ kit.Widget, w, h int) {
 		narrow := h > w
@@ -131,19 +112,4 @@ func newEditor() *nodeedit.NodeEditor {
 	}})
 
 	return editor
-}
-
-func (*material) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "material"}
-}
-
-func (*material) Measure(rd *kit.Renderer) (int, int) {
-	return 9 * rd.Unit(), 9 * rd.Unit()
-}
-
-func (m *material) Draw(rd *kit.Renderer) {
-	x, y, w, h := float32(m.X), float32(m.Y), float32(m.W), float32(m.H)
-	rd.RoundBox(x, y, w, h, 7*rd.Scale(), kit.CnrAll, kit.Color{.105, .11, .12, 1})
-	d := min(w, h) * .93
-	rd.R.DrawImage(x+(w-d)/2, y+(h-d)/2, d, d, &m.sphere, nil, 1, 0)
 }

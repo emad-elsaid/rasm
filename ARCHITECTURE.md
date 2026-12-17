@@ -29,18 +29,16 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never app |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit and other widget packages; no app or host |
-| `kit/templates` | Composite forms and editors. | kit and widget packages |
 | `kit/app` | Application lifecycle, window and service wiring. | kit, gpu, host, accessibility and widgets |
 | `kit/coretest` | Headless test helpers. | kit |
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and kit |
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | kit, kit/widgets/*, kit/host and kit/app |
-| `kit/widgets/*` (controls, coloreditors, colorpicker, filebrowser, lists, media, menus, meter, nodeedit, number, panel, screen, text) | widget types and constructors | kit, core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and lower-level widget packages |
 
 **Boundary enforcement.** `boundaries_test.go` enforces the important seams above: `core`/`gpu` independence, `kit` never importing widgets, hosts or app, `kit/app` never importing cmd, and components never importing the runtime. Intra-widget imports and host-to-host helper imports are intentionally permissive (the compiler prevents cycles); the table documents intended layering, not an exhaustive allowlist.
 
-**Plugin contract.** Each `kit/widgets` package owns concrete implementations of `kit.Widget` embedding `kit.Base` and typed `New<Name>() *X` constructors. Constructors bind embedded components explicitly, e.g. `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `kit.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.
+**Plugin contract.** Each `kit/widgets/<name>` package defines one widget and its `New` constructor in `widget.go`. Pass required inputs, then a single `Opt` value from `opt.go` if configurable, then any variadic children. The result is a concrete pointer. `TestWidgetStructure` checks this contract and requires `widget_test.go`. Shared implementations live under `kit/widgets/internal`. Constructors bind embedded components explicitly, e.g. `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `kit.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.
 
-**Kernel scope.** `kit` keeps Context, Node, the layout primitives (column, row, split, grid, frame, canvas, scroll, scrollbar, label, separator, box, custom), input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audits/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
+**Kernel scope.** `kit` keeps Context, Node, layout and tree traversal primitives, input, render, the host seams, the theme runtime and the image/media cache (see the Wave 8 status in `audits/2026-12-11.md`). Theme color and alias parsing now live in `kit/theme`, and the ordered JSON parser in `internal/orderedjson`; the registry and image cache stay in `kit` until their shared locks, active replacement order and context invalidation get an explicit seam.
 
 ## Measured port target
 
@@ -67,8 +65,8 @@ From the upstream tree (2026-12-06, shallow clone):
 | `gpu/intern/gpu_raster.c` text engine + `gpu/include/GPU_raster.h` text API | `gpu/text.go` over x/image | **done** (substitution) |
 | UI text modes and opaque paragraphs | `gpu/text_lcd.go`, `gpu/text_pixels.go` | Go extension: `kit.DefaultTextMode` snaps fractional advances to pixel origins and filters horizontal RGB on opaque targets. Pure-Go TrueType hinting is opt-in. Compare in `go run ./cmd/showcase -tab 13`. |
 | `kit/intern/image/imbuf.c`, `filetype.c`, `format_{jpeg,webp,tiff,pnm,hdr,svg}.c` + the Wuffs PNG/GIF/BMP/TGA/QOI paths | `gpu/imbuf/imbuf*.go`, `gpu/imbuf/format_{tga,qoi,pnm,hdr,svg}.go` | **done** (PNG/JPEG/GIF/WebP/BMP/TIFF/TGA/QOI/PNM/HDR/SVG; EXR/AVIF/JXL/HEIC deferred) |
-| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/media/image.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
-| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/play.go`, `kit/widgets/media/video.go` | **done** (silent H.264 MP4 via govid; synchronous decode with one frame ahead, in-memory source; "video" class is a plugin) |
+| `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/image/widget.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
+| `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/play.go`, `kit/widgets/video/widget.go` | **done** (silent H.264 MP4 via govid; synchronous decode with one frame ahead, in-memory source; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
 | `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
@@ -79,7 +77,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `core/intern/string_cursor_utf8.c` (utf8 variants) | `core/cursor.go` | **done** |
 | `core/intern/wcwidth/wcwidth.c` (frozen table + emoji/icon ranges) | `core/wcwidth.go` | **done** |
 | `core/intern/expr_pylike_eval.cc` (the expression evaluator) | `core/expr.go` | **done** |
-| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go`, `kit/widgets/menus/recent_search.go` | **done** (fuzzy search in core; recent-search state/persistence in kit) |
+| `core/include/BLI_string_search.hh` + `kit/intern/blender/interface_string_search.cc` (fuzzy search) | `core/search.go`, `kit/widgets/menu/recent_search.go` | **done** (fuzzy search in core; recent-search state/persistence in kit) |
 | `kit/intern/blender/interface_undo.cc` + `interface_utils.cc` (text undo, float precision) | `core/precision.go`, `kit/textundo.go` | **done** (float precision in core; text undo in kit) |
 | `kit/intern/kit_core.c` (nodes, tree ops, refs, property model) + `kit_intern.h` structs | `kit/core.go`, `kit/widget_state.go`, `kit/props.go` | **done** (typed widget methods replace the C property-name dispatcher) |
 | `kit/intern/kit_core.c` (context, damage, hit test, scroll helpers) | `kit/ctx.go` | **done** |
@@ -87,41 +85,41 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme/presets.go` | **done** (generated) |
 | `kit/intern/kit_theme.c`, `kit_theme_keys.inc`, `kit_theme_aliases.inc` (key table, aliases, files, registry, mode/env) | `kit/theme_custom.go` | **done** (`ThemeAt` returns the materialized theme, plus `ThemeNameAt`) |
 | `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go`, `kit/renderer.go` | **done**; Blender 5.3's 3×3 shadow filter runs on the text mask |
-| `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (Blender's 8 × 2 px default gaps at 1×; grids honor explicit spacing) |
-| `kit/intern/kit_widgets.c` (scroll view, scrollbar) | `kit/scroll.go` | **done** |
-| `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/panel/panel.go`, `kit/widgets/panel/tabs.go` | **done** (plugin; panel bodies use Blender's 5 px template gap at 1×; the pin reads `kit.SidebarTabsVisible`) |
-| `kit/intern/kit_frame.c` (radio button) | `kit/widgets/controls/radio.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/controls/leaf_widgets.go` | **done** (plugin; Blender's idle icon and disabled label opacity) |
-| `kit/intern/kit_widgets.c` (progress) | `kit/widgets/meter/progress.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin; vertical multi-drag only groups plain number fields) |
-| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/menus/choices.go` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/menus/popover_panel.go`) |
-| `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/colorpicker/swatch.go` | **done** (plugin; opens the picker directly) |
-| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/colorpicker/colorpicker.go` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`)  |
-| `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/coloreditors/editors.go` | **done** |
-| `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/meter.go` | **done** (plugin) |
-| `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/screen/regions.go` | **done** |
-| `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/frame.go` | **done** (canvas effects/passes deferred) |
+| `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/widgets/{column,row,split,grid,box,label,separator}` | **done** (Blender's 8 × 2 px default gaps at 1×; grids honor explicit spacing) |
+| `kit/intern/kit_widgets.c` (scroll view, scrollbar) | `kit/widgets/{scroll,scrollbar}` | **done** |
+| `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/{panel,panelbody,tabs,sidetabs}` | **done** (plugin; panel bodies use Blender's 5 px template gap at 1×; the pin reads `kit.SidebarTabsVisible`) |
+| `kit/intern/kit_frame.c` (radio button) | `kit/widgets/radio/widget.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/{button,checkbox,toggle,decorator}` | **done** (plugin; Blender's idle icon and disabled label opacity) |
+| `kit/intern/kit_widgets.c` (progress) | `kit/widgets/progress/widget.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/{number,slider}` | **done** (plugin; vertical multi-drag only groups plain number fields) |
+| `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/{text,search,hotkey}` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/{dropdown,enum,popover,menubutton,menubar}` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/popoverpanel/widget.go`) |
+| `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/swatch/widget.go` | **done** (plugin; opens the picker directly) |
+| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/{colorpicker,eyedropper,hsvcircle,hsvsquare,huestrip,valuestrip}` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`)  |
+| `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/{ramp,curve,normal,histogram}` | **done** |
+| `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/widget.go` | **done** (plugin) |
+| `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/{sidebar,areaheader}` | **done** |
+| `kit/intern/kit_frame.c` (frame + pack/grid/place, radio, canvas display list) | `kit/widgets/{frame,canvas,radio}` | **done** (canvas effects/passes deferred) |
 | `kit/intern/kit_core.c` (views, undo, popups) | `kit/views.go` | **done** |
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** (hidden number and slider drags pin hover and restore the press point; Wayland uses pointer constraints and relative motion when available) |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/text/textarea.go` | **done** (plugin; Blender textbox padding and 1.2 em line pitch approximation; HTML look not ported) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/textarea/widget.go` | **done** (plugin; Blender textbox padding and 1.2 em line pitch approximation; HTML look not ported) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
-| `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/menus/menus.go` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
+| `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/{menu,pie,popoverpanel}` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` (roles, flags, `A11yNode`, bridge, `A11yHooks`), `kit/a11y/a11y.go` (tree builder, actions, host subtrees) | **done** (host adapters deferred; builder installs itself through `kit.A11yHooks`) |
-| `kit/intern/kit_nodes.c` (graph node, sockets, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go`, `ports.go` | **done**; Blender header margins; a sole unnamed output shares the first body widget row; typed sockets propagate Go values |
-| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done**; trees use Blender Outliner chevrons and stripes with the file browser palette |
-| `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; picker configured per context) |
-| `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/widgets/filebrowser/filelist.go` | **done** |
-| `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/widgets/filebrowser/fspaths.go`, `fsplaces.go`, `fbplaces_view.go` | **done** (POSIX only; Windows deferred) |
+| `kit/intern/kit_nodes.c` (graph node, sockets, links, noodles, picking, pan/zoom, cut) | `kit/widgets/{graphnode,nodeeditor}` | **done**; Blender header margins; a sole unnamed output shares the first body widget row; typed sockets propagate Go values |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/{list,tree,gridview}` | **done**; trees use Blender Outliner chevrons and stripes with the file browser palette |
+| `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/widget.go` | **done** (Windows deferred; delete is a Go addition; picker configured per context) |
+| `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/widgets/filelist/widget.go` | **done** |
+| `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/widgets/{fsmenu,internal/filemodel}` | **done** (POSIX only; Windows deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** |
 | `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (number and menu chevrons approximate Blender's `gpu_shader_widget_base` with polygons) |
 | `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go` (draw/forwarders), `kit/icons/` (`icons.go` registry+raster, `svg_data.go`, `vector_data.go`) | **done** (substitution; Blender reserves a left icon slot before aligning button text) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
-| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/widgets/screen/{screen,screen_geom,area,screen_edit,screen_ops,screen_draw,screen_layout}.go` | **done** |
+| `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/widgets/{screen,area,screenmodal,internal/screenmodel}` | **done** |
 | `kit/include/BUI_anim.h` + `kit/intern/anim/{ease,spring,value,motion,node}.c` (easing, springs/inertia, values, tweens/timelines, node targets) | `kit/anim/{ease,spring,anim_value,motion,target}*.go`, `kit/anim_node.go` | **done** (methods, closures, `anim.Target` instead of class and object pointers) |
 | `kit/intern/anim/anim_off.c` (the feature-off fallbacks) | `kit/anim/anim_off.go`, `kit/anim_node_off.go` (`noanim` tag) | **done** |
 | `kit/intern/kit_window_x11.c` + `kit_window_linux.h` (X11 host) | `kit/host/x11/window_x11.go`, `kit/host/x11/surface.go` | **done** (xgb substitution; XI2 deferred; automatic Vulkan/GL/software presentation in `gpu_x11.go`) |
@@ -139,14 +137,14 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `kit/widgets/badge` | **done** (widget plugin proof) |
 | n/a (Go addition) | `kit`, `kit/app` | **done** (shared options, events, motion, structural containers and app runtime) |
 | n/a (Go addition) | `kit/widgets/*` | **done** (leaf widgets and vector fields) |
-| n/a (Go addition) | `kit/widgets/lists`, `kit/widgets/filebrowser` | **done** (lists, trees, grids, file browser) |
-| n/a (Go addition) | `kit/templates` | **done** (color ramp, curves, normal ball, histogram) |
-| n/a (Go addition) | `kit/widgets/nodeedit` | **done** (graph nodes and node editor) |
-| n/a (Go addition) | `kit/widgets/menus` | **done** (menu items, bars, popups) |
+| n/a (Go addition) | `kit/widgets/{list,tree,gridview,filebrowser}` | **done** (lists, trees, grids, file browser) |
+| n/a (Go addition) | `kit/widgets/{colorramp,curvemapping,normal,histogram}` | **done** (color ramp, curves, normal ball, histogram) |
+| n/a (Go addition) | `kit/widgets/{graphnode,nodeeditor}` | **done** (graph nodes and node editor) |
+| n/a (Go addition) | `kit/widgets/{menu,menubar,menubutton}` | **done** (menu items, bars, popups) |
 | n/a (Go addition) | `kit/widgets/screen` | **done** (screens, areas, regions) |
-| n/a (Go addition) | `kit/widgets/media` | **done** (per-widget `fs.FS` for images, videos and posters; custom image cache keys include a content digest) |
-| n/a (Go addition) | `kit/templates` | **done** (ID selector and path field) |
-| n/a (Go addition) | `kit/widgets/menus` | **done** (popover and color picker) |
+| n/a (Go addition) | `kit/widgets/{image,video}` | **done** (per-widget `fs.FS` for images, videos and posters; custom image cache keys include a content digest) |
+| n/a (Go addition) | `kit/widgets/{idselector,pathfield}` | **done** (ID selector and path field) |
+| n/a (Go addition) | `kit/widgets/{popover,colorpicker}` | **done** (popover and color picker) |
 | n/a (Go addition) | `gpu/backend.go`, `kit/surface.go` | **done** (renderer/surface seams) |
 
 ## Deviations from upstream
@@ -213,7 +211,7 @@ One line per difference: what changed, why.
 - **93** Failures are errors. `host.NewWindow` returns `(kit.HostWindow, error)`, `app.App.Open`/`Run`/`RunFor` return errors, `filebrowser.FileDialog` returns one too (`ErrNoHost` when no display), `imbuf.Decode`/`DecodeFrame`/`DecodeFit`/`LoadFile`/`OpenAnim` return `(*T, error)` with `ErrUnsupportedFormat`/`ErrDecode`/`ErrBadDimensions`/`ErrNoFrame`/`ErrNotAnimation`, `core.ParseExpr` returns `(*Expr, error)` (`ErrInvalidExpression` + offset), `AddFont` returns `ErrBadFont`, `SetTheme` returns `ErrUnknownTheme`, `ThemeLoad*` wraps with `%w` (`ErrBadTheme`, `os` errors preserved), and `RecentSearchesSave/Load` return errors. `Probe`/`EvalNumber`/`ParseHex` stay `(T, bool)`: invalid user input is a normal state, not a failure.
 - **92** Each raster owns its sink. `gpu/imbuf` provides image loading and methods on `ImBuf` for pixel access and conversion.
 - **91** The image cache's notify callback runs after the cache lock is released, so a host callback may call `ImagePoll` as before. `themeEnvInit` is mutex-guarded; `MeasureReset` uses an atomic epoch.
-- **90** Fuzz targets: `FuzzParseExpr` (`core`), `FuzzParseThemeJSON` (`kit/widgets/screen`, screen-layout JSON), `FuzzDecode` (`gpu/imbuf`). The seed corpora run with `go test`; 8-second campaigns found no panics.
+- **90** Fuzz targets: `FuzzParseExpr` (`core`), `FuzzParseThemeJSON` (`kit/widgets/internal/screenmodel`, screen-layout JSON), `FuzzDecode` (`gpu/imbuf`). The seed corpora run with `go test`; 8-second campaigns found no panics.
 - **85c** Each widget embeds `kit.Base` and implements `kit.Widget` plus optional behavior interfaces. The tree stores pointers to embedded bases, and dispatches through the owning instance. Widget-specific state lives on the concrete type. See `kit/widget.go`.
 - **84** Properties are typed methods on their owners, e.g. `label.SetText(text)`, `browser.SetDir(path)`, `meter.SetBounds(low, high, optimum)` and `node.Pos()`.
 - **79** `Base.On` and `Context.On` receive typed `kit.Event` values. `Context.Deliver(n, e)` dispatches an event and `Context.Tap` observes it. `menus.Bind` installs the dispatcher for menu items and hotkeys. Widget input handlers receive `kit.InputEvent`.
@@ -284,7 +282,7 @@ One line per difference: what changed, why.
 - **69** Screen events and queueing match.
 - **70** `AddFont` copies its bytes (C does too).
 
-- **96** `gpu.Presenter` exposes `Sink()` and `Close()`. `kit.HostWindow` combines `kit.Host`, `kit.Surface` and the window lifecycle. `Context.Picker` and `AppOpts.Picker` accept a `kit.FilePicker`. `Context.A11y` publishes accessibility updates after rendering. Plugins use `kit.NewEventKind` for custom events and `kit.Opts.Apply` for shared options.
+- **96** `gpu.Presenter` exposes `Sink()` and `Close()`. `kit.HostWindow` combines `kit.Host`, `kit.Surface` and the window lifecycle. `Context.Picker` and `AppOpts.Picker` accept a `kit.FilePicker`. `Context.A11y` publishes accessibility updates after rendering. Plugins use `kit.NewEventKind` for custom events and `kit.Opt.Apply` for shared options.
 
 **I. Not porting (project decision)**
 
@@ -316,7 +314,7 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 8 | editors | menus/pies/tooltips/textarea/color/node/file/screens | Windows paths, previews |
 | 9 | widget constructors | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareBackend`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
-| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opts.Apply` | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audits/2026-12-11.md`) |
+| 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opt.Apply` | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audits/2026-12-11.md`) |
 
 ## Upstream drift
 

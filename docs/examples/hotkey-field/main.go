@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
 )
 
 func main() {
@@ -16,16 +15,16 @@ func main() {
 		return
 	}
 	// #region hotkey-field
-	node := text.NewHotkeyField("Search", "Ctrl+F")
+	node := hotkey.New("Search", "Ctrl+F", hotkey.Opt{})
 	// #endregion hotkey-field
 	example.Show("hotkey-field", 440, 100, node)
 }
 
 func alternate() {
 	// #region hotkey-field-alternate
-	node := text.NewHotkeyField(
+	node := hotkey.New(
 		"Command", "Ctrl+Shift+P",
-		text.TextOpts{Placeholder: "Press a shortcut"},
+		hotkey.Opt{Placeholder: "Press a shortcut"},
 	)
 	// #endregion hotkey-field-alternate
 	example.Show("hotkey-field", 440, 100, node)

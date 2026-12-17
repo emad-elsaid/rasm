@@ -1,26 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package kit
+package kit_test
 
 import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
 func TestContextScaleIsIsolated(t *testing.T) {
-	a := NewContext(NewColumn())
-	b := NewContext(NewColumn())
+	a := kit.NewContext(column.New(column.Opt{}))
+	b := kit.NewContext(column.New(column.Opt{}))
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
 
-	global := Scale()
+	global := kit.Scale()
 	a.SetScale(2)
 
 	require.Equal(t, float32(2), a.Scale())
 	require.Equal(t, global, b.Scale())
-	require.Equal(t, global, Scale())
+	require.Equal(t, global, kit.Scale())
 
 	b.SetScale(0.1)
 	require.Equal(t, float32(0.5), b.Scale())
@@ -28,21 +31,21 @@ func TestContextScaleIsIsolated(t *testing.T) {
 }
 
 func TestContextThemeSnapshotIsIsolated(t *testing.T) {
-	a := NewContext(NewColumn())
-	b := NewContext(NewColumn())
+	a := kit.NewContext(column.New(column.Opt{}))
+	b := kit.NewContext(column.New(column.Opt{}))
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
 
 	require.True(t, a.SetTheme("light"))
 	require.NotSame(t, a.ThemeSnapshot(), b.ThemeSnapshot())
 	require.Same(t, a.Theme, a.ThemeSnapshot())
-	require.Equal(t, ActiveTheme(), b.ThemeSnapshot())
+	require.Equal(t, kit.ActiveTheme(), b.ThemeSnapshot())
 }
 
 func TestContextsRenderWithIndependentStyles(t *testing.T) {
-	activeTheme, activeScale := ActiveTheme(), Scale()
-	aLabel, bLabel := NewLabel("Context style"), NewLabel("Context style")
-	a, b := NewContext(aLabel), NewContext(bLabel)
+	activeTheme, activeScale := kit.ActiveTheme(), kit.Scale()
+	aLabel, bLabel := label.New("Context style", label.Opt{}), label.New("Context style", label.Opt{})
+	a, b := kit.NewContext(aLabel), kit.NewContext(bLabel)
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
 
@@ -55,8 +58,8 @@ func TestContextsRenderWithIndependentStyles(t *testing.T) {
 	a.Render(aRaster, 180, 50, true)
 	b.Render(bRaster, 180, 50, true)
 
-	aWidth, aHeight := Natural(a.Root, a.RD)
-	bWidth, bHeight := Natural(b.Root, b.RD)
+	aWidth, aHeight := kit.Natural(a.Root, a.RD)
+	bWidth, bHeight := kit.Natural(b.Root, b.RD)
 	require.NotEqual(t, [2]int{aWidth, aHeight}, [2]int{bWidth, bHeight})
 	require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels())
 
@@ -65,6 +68,6 @@ func TestContextsRenderWithIndependentStyles(t *testing.T) {
 	b.Render(bRaster, 180, 50, true)
 	require.Equal(t, a.Scale(), b.Scale())
 	require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels(), "context themes still render independently at equal scale")
-	require.Same(t, activeTheme, ActiveTheme())
-	require.Equal(t, activeScale, Scale())
+	require.Same(t, activeTheme, kit.ActiveTheme())
+	require.Equal(t, activeScale, kit.Scale())
 }

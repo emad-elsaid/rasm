@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/search"
 )
 
 func main() {
@@ -16,14 +15,14 @@ func main() {
 		return
 	}
 	// #region search-field
-	node := text.NewSearchField("")
+	node := search.New("", search.Opt{})
 	// #endregion search-field
 	example.Show("search-field", 440, 100, node)
 }
 
 func alternate() {
 	// #region search-field-alternate
-	node := text.NewSearchField("mesh", text.TextOpts{
+	node := search.New("mesh", search.Opt{
 		Placeholder: "Filter objects…",
 		Icon:        "VIEWZOOM",
 		Live:        true,

@@ -135,7 +135,17 @@ Bottom-up so every layer is testable on the one below:
 6. `kit` widget drawing + theme + undo
 7. `kit` X11 window host
 8. editors: panels, menus, pie menus, text areas, trees, canvas, node editor
-9. concrete constructors in `kit` and `kit/widgets/*`, composition in `kit/templates`, lifecycle in `kit/app`
+9. standalone and composite widgets in `kit/widgets/*`, lifecycle in `kit/app`
 10. GPU backend (same drawing API, new instance stream consumer)
 
 ARCHITECTURE.md tracks per-file progress.
+
+## Widget packages
+
+- One concrete widget per `kit/widgets/<name>` package. Lowercase the type name for the directory and package.
+- Define the type and sole public constructor `New` in `widget.go`. Return the concrete pointer. Use options for variants.
+- Put required inputs first, then one `Opt` by value, then variadic children for containers. Keep fixed roles such as split panes explicit.
+- Define `Opt` in `opt.go` with useful zero-value defaults. Omit both the file and parameter for optionless widgets.
+- Put headless behavior tests in `widget_test.go`. Additional implementation and test files are fine.
+- Keep shared implementation in `kit/widgets/internal` and the kernel independent of widgets.
+- Run `go test . -run TestWidgetStructure` to check the contract.

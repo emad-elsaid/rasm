@@ -8,7 +8,7 @@ A labeled single-line text editor.
 |---|---|---|
 | `label` | `string` | Visible label. |
 | `value` | `string` | Initial text. |
-| `options` | `TextOpts` | Optional field and shared widget settings. |
+| `opt` | `text.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `Icon` | `string` | Leading icon name. |
 | `Live` | `bool` | Enables updates while typing. |

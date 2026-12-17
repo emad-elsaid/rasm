@@ -23,7 +23,7 @@ var (
 	white        = [4]float32{1, 1, 1, 1}
 )
 
-func button(r *gpu.Raster, x, y, w, h float32, top [4]float32) {
+func drawButton(r *gpu.Raster, x, y, w, h float32, top [4]float32) {
 	r.WidgetBase(&gpu.WidgetBase{
 		Rect: [4]float32{x, y, w, h}, Rad: 4, Radi: 4, Corners: gpu.CornerAll,
 		Inner1: top, Inner2: themeBtnBot,
@@ -88,8 +88,8 @@ func drawPanel(r *gpu.Raster) {
 		Outline: [4]float32{0, 0, 0, 0.35}, Emboss: themeEmboss,
 	})
 
-	button(r, 36, 60, 120, 26, themeBtnTop) // regular button
-	button(r, 36, 96, 120, 26, themeAccent) // accent button
+	drawButton(r, 36, 60, 120, 26, themeBtnTop) // regular button
+	drawButton(r, 36, 96, 120, 26, themeAccent) // accent button
 
 	// number fields
 	r.WidgetBase(&gpu.WidgetBase{

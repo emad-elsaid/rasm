@@ -4,10 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
 )
 
 func main() {
@@ -17,16 +16,16 @@ func main() {
 		return
 	}
 	// #region color-swatch
-	node := colorpicker.NewColorSwatch("Tint", kit.Color3(0.2, 0.6, 0.9))
+	node := swatch.New("Tint", kit.Color3(0.2, 0.6, 0.9), swatch.Opt{})
 	// #endregion color-swatch
 	example.Show("color-swatch", 440, 100, node)
 }
 
 func alternate() {
 	// #region color-swatch-alternate
-	node := colorpicker.NewColorSwatch(
+	node := swatch.New(
 		"Accent", kit.Color3(0.9, 0.2, 0.35),
-		colorpicker.SwatchOpts{Picker: "square", NoAlpha: true},
+		swatch.Opt{Picker: "square", NoAlpha: true},
 	)
 	// #endregion color-swatch-alternate
 	example.Show("color-swatch", 440, 100, node)

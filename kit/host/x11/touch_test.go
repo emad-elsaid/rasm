@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +31,7 @@ func (c *touchbot) Press(*kit.InputEvent) int {
 func TestWindowTouchForwards(t *testing.T) {
 	pressed := 0
 	widget := &touchbot{pressed: &pressed}
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	n := kit.InitBase(widget)
 	root.Add(n)
 	ctx := kit.NewContext(root)

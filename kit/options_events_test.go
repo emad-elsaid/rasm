@@ -4,18 +4,18 @@ package kit_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
 
 func dispatchTarget() (*kit.Base, func(kit.Event)) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel("").BaseWidget()
+	n := label.New("", label.Opt{}).BaseWidget()
 	root.Add(n)
 
 	return n, func(e kit.Event) { ctx.Deliver(n, e) }
@@ -234,9 +234,9 @@ func TestDispatchEveryKind(t *testing.T) {
 }
 
 func TestDispatchChangeTogglePanelShape(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel("").BaseWidget()
+	n := label.New("", label.Opt{}).BaseWidget()
 	root.Add(n)
 	got := false
 	kit.On(n, kit.Handlers{Toggle: func(v bool) { got = v }})
@@ -247,9 +247,9 @@ func TestDispatchChangeTogglePanelShape(t *testing.T) {
 }
 
 func TestDispatchCallRunsBoundFunction(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel("").BaseWidget()
+	n := label.New("", label.Opt{}).BaseWidget()
 	root.Add(n)
 	kit.On(n, kit.Handlers{Click: func() {}})
 	calls := 0
@@ -264,7 +264,7 @@ func TestDispatchCallRunsBoundFunction(t *testing.T) {
 }
 
 func TestUnbindStopsDelivery(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
 	calls := 0
 	kit.On(root, kit.Handlers{Click: func() { calls++ }})
@@ -273,15 +273,15 @@ func TestUnbindStopsDelivery(t *testing.T) {
 	kit.Unbind(ctx)
 	ctx.Deliver(root, kit.ClickEvent{N: root})
 	require.Equal(t, 1, calls)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.Deliver(root, kit.ClickEvent{N: root})
 	require.Equal(t, 2, calls)
 }
 
 func TestOnKeepsRetentionAndChainsRawHandler(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel("").BaseWidget()
+	n := label.New("", label.Opt{}).BaseWidget()
 	root.Add(n)
 
 	n.Retained = true

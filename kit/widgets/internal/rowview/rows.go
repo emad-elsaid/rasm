@@ -1,0 +1,551 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package rowview shares list and tree behavior from kit_views.c.
+package rowview
+
+import (
+	"math"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// State handles row geometry, input and drawing for a list or tree.
+type State struct {
+	model       Model
+	NoScrollbar bool
+	kit.Base
+	kit.HoverIndex
+	kit.Editing
+	kit.RowCount
+	kit.VerticalScroll
+	kit.IconItems
+	Headers   []string
+	SelMode   int
+	RenameRow int
+}
+
+// Model supplies the row data and widget-specific interactions.
+type Model interface {
+	Count() int
+	Text(row int) string
+	Selected() int
+	SelectRow(row int)
+	RenameBegin(row int)
+	Rename(row int, text string) bool
+	RenameEnd()
+	PressRow(row int, e *kit.InputEvent) bool
+	RowH() int
+	DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8)
+	RowMarked(row int) bool
+	Mark(row int, on bool)
+	ResetMarks()
+}
+
+// New attaches a row model with no active rename.
+func New(m Model) State {
+	return State{model: m, RenameRow: -1}
+}
+
+// Pad returns the inset in pixels for the given renderer scale.
+func Pad(nodes ...kit.Widget) int {
+	rd := kit.NewRenderer()
+	if len(nodes) != 0 {
+		rd = kit.RendererOf(nodes[0])
+	}
+
+	return kit.IRound(0.15 * float32(rd.Unit()))
+}
+
+// View reports the first row, visible count and total on axis zero.
+func (w *State) View(axis int) (first, vis, total int) {
+	if axis == 0 {
+		return w.Scroll, w.VisibleRows(), w.model.Count()
+	}
+
+	return 0, 1, 1
+}
+
+// SetView sets the first row on axis zero without clamping it.
+func (w *State) SetView(axis, first int) {
+	if axis == 0 {
+		w.Scroll = first
+	}
+}
+
+// Measure reserves eight units of width and room for the requested rows and header.
+func (w *State) Measure(rd *kit.Renderer) (int, int) {
+	total := min(int64(w.Rows)*int64(w.RowHeight())+int64(2*Pad(w)+w.HeaderHeight()), math.MaxInt32)
+
+	return 8 * rd.Unit(), int(total)
+}
+
+// Columns is rv_columns: column 0 gets the larger share.
+func Columns(n, x0, w int) [17]int {
+	var xs [17]int
+	if n <= 1 {
+		xs[0] = x0
+		xs[1] = x0 + w
+
+		return xs
+	}
+	first := 0
+	if n == 2 {
+		first = w / 2
+	} else {
+		first = int(float32(w) * 0.4)
+	}
+	xs[0] = x0
+
+	xs[1] = x0 + first
+	for k := 2; k <= n; k++ {
+		xs[k] = xs[1] + (w-first)*(k-1)/(n-1)
+	}
+
+	return xs
+}
+
+// PointerMove updates the hovered row and redraws on change.
+func (w *State) PointerMove(e *kit.InputEvent) int {
+	hot := w.RowAt(e.Y)
+	if hot != w.Hot {
+		w.Hot = hot
+		w.Invalidate()
+
+		return 1
+	}
+
+	return 0
+}
+
+// Leave clears the hovered row.
+func (w *State) Leave() int {
+	w.Hot = -1
+
+	return 1
+}
+
+// Press dispatches heading clicks and row selection unless a rename is active.
+func (w *State) Press(e *kit.InputEvent) int {
+	if w.Edit != nil {
+		return 1
+	}
+	if w.HeaderHeight() != 0 && e.Y < w.Y+w.Top() { // column heading: Tk's heading command
+		ncols := min(16, len(w.Headers))
+		xs := Columns(ncols, w.X+Pad(w), w.W-2*Pad(w)-w.BarWidth())
+
+		for k := range ncols {
+			if e.X >= xs[k] && e.X < xs[k+1] {
+				kit.Emit(w, kit.EvClick, nil, float64(k), 0)
+				break
+			}
+		}
+
+		return 1
+	}
+	ops := w.model
+	i := w.RowAt(e.Y)
+	if i >= 0 && !ops.PressRow(i, e) {
+		w.clickSelect(i, e)
+	}
+
+	return 1
+}
+
+// Dbl begins renaming unless a row control handles the double-click.
+func (w *State) Dbl(e *kit.InputEvent) int {
+	ops := w.model
+	i := w.RowAt(e.Y)
+	if i < 0 || ops.PressRow(i, e) {
+		return 1
+	}
+	ops.SelectRow(i)
+	w.BeginRename(i)
+
+	return 1
+}
+
+// StepBy moves toward earlier rows for positive steps and reveals the selection.
+func (w *State) StepBy(dir int) {
+	ops := w.model
+	count := ops.Count()
+	if count == 0 {
+		return
+	}
+	i := ops.Selected()
+	start := max(i, 0)
+	ops.SelectRow(kit.ClampI(start-dir, 0, count-1))
+	if w.SelMode >= 2 { // extended / single: the keyboard moves the selection
+		ops.ResetMarks()
+		ops.Mark(ops.Selected(), true)
+		kit.Emit(w, kit.EvChange, nil, float64(ops.Selected()), 0)
+	}
+	w.ScrollIntoView()
+}
+
+// Wheel scrolls by rows or moves the selection with Ctrl.
+func (w *State) Wheel(e *kit.InputEvent) int {
+	if kit.EvCtrl(e) {
+		dir := -1
+		if e.Delta > 0 {
+			dir = 1
+		}
+		w.StepBy(dir)
+
+		return 1
+	}
+	ns := kit.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
+	if ns != w.Scroll {
+		w.Scroll = ns
+		w.Invalidate()
+
+		return 1
+	}
+
+	return 0
+}
+
+// Key handles row navigation and inline editing shortcuts.
+func (w *State) Key(e *kit.InputEvent) int {
+	if w.Edit != nil {
+		return kit.EditKey(w, e)
+	}
+	ops := w.model
+	if kit.KeysymIs(e.Keysym, "Up") || kit.KeysymIs(e.Keysym, "Down") {
+		dir := -1
+		if kit.KeysymIs(e.Keysym, "Up") {
+			dir = 1
+		}
+		w.StepBy(dir)
+
+		return 1
+	}
+	if (kit.KeysymIs(e.Keysym, "Home") || kit.KeysymIs(e.Keysym, "End")) && ops.Count() != 0 {
+		row := ops.Count() - 1
+		if kit.KeysymIs(e.Keysym, "Home") {
+			row = 0
+		}
+		ops.SelectRow(row)
+		w.ScrollIntoView()
+
+		return 1
+	}
+	if kit.KeysymIs(e.Keysym, "F2") && ops.Selected() >= 0 {
+		w.BeginRename(ops.Selected())
+
+		return 1
+	}
+	if kit.ValueKey(w, e) {
+		return 1
+	}
+
+	return 0
+}
+
+// FinishEdit releases the rename target before reporting a confirmed name change.
+func (w *State) FinishEdit(confirm bool) {
+	ops := w.model
+	renamed := false
+	if confirm && w.Edit != nil && w.Edit.Text != "" {
+		renamed = ops.Rename(w.RenameRow, w.Edit.Text)
+	}
+	ops.RenameEnd() // release the retained target before the event
+	if renamed {
+		kit.Emit(w, kit.EvRename, nil, float64(w.RenameRow), 0)
+	}
+}
+
+// Draw clamps the scroll offset and paints the visible rows.
+func (w *State) Draw(rd *kit.Renderer) {
+	ops := w.model
+	r := kit.NodeRect(w)
+	box := rd.Theme.Box
+	if w.Meta.A11yRole == kit.RoleTree {
+		box.Inner = rd.Theme.FileBack
+	}
+	if !w.Enabled() {
+		box.Inner[3] /= 2
+	}
+	br := r
+	rd.WidgetBox(&box, br, w.Corners, nil)
+	p, rh, sb, count := Pad(w), w.RowHeight(), w.BarWidth(), ops.Count()
+	w.Scroll = kit.ClampI(w.Scroll, 0, w.maxScroll())
+	sel := ops.Selected()
+	rd.ClipPush(w.X+1, w.Y+1, w.W-2, w.H-2)
+	w.drawHeaders(rd, w.X+p, w.W-2*p-sb)
+	if w.Meta.A11yRole == kit.RoleTree {
+		w.drawTreeStripes(rd, rh)
+	}
+
+	for i := w.Scroll; i < count; i++ {
+		y := w.RowY(i)
+		if y >= w.Y+w.H {
+			break
+		}
+		row := kit.R(w.X+p, y, w.W-2*p-sb, rh)
+		st := 0
+		if w.selectedRow(i, sel) {
+			st |= kit.STSelect
+		}
+		if i == w.Hot && w.Hovered() {
+			st |= kit.STHover
+		}
+		style := kit.WidgetState(&rd.Theme.ListItem, st&kit.STSelect)
+		rd.WidgetListItemBut(&style, row, st)
+		if w.Edit != nil && i == w.RenameRow {
+			rd.TeDraw(w.Edit, &row, rd.Theme.ListItem.Text)
+		} else {
+			tc := rd.Theme.ListItem.Text
+			if st&kit.STSelect != 0 {
+				tc = rd.Theme.ListItem.TextSel
+			}
+			if !w.Enabled() {
+				tc[3] /= 2
+			}
+			ops.DrawRow(rd, i, row, tc)
+		}
+	}
+	rd.ClipPop()
+	if sb != 0 { // thin Blender scrollbar
+		top := w.Top()
+		trackH := w.H - p - top
+		vis := w.VisibleRows()
+		th := max(float32(rd.Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
+		ty := float32(w.Y+top) + (float32(trackH)-th)*float32(w.Scroll)/float32(max(1, count-vis))
+		c := kit.RGBA(rd.Theme.Scroll.Item)
+		rd.RoundBox(float32(w.X+w.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, kit.CnrAll, c)
+	}
+}
+
+// CursorAt requests a text cursor during inline renaming.
+func (w *State) CursorAt(x, y int) int {
+	if w.Edit != nil {
+		return kit.CursorText
+	}
+
+	return kit.CursorDefault
+}
+
+// SetNoScrollbar hides the scrollbar and reclaims its layout space.
+func (w *State) SetNoScrollbar(on bool) {
+	w.Stale()
+	if w.NoScrollbar == on {
+		return
+	}
+	w.NoScrollbar = on
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SetHeaders replaces the column headings and reserves a header row when nonempty.
+func (w *State) SetHeaders(headers []string) {
+	w.Stale()
+	w.Headers = append([]string(nil), headers...)
+	w.Relayout()
+	w.Invalidate()
+}
+
+// SelectionMode reports the row selection policy.
+func (w *State) SelectionMode() int {
+	return w.SelMode
+}
+
+// SetSelMode updates the row selection policy without changing marks.
+func (w *State) SetSelMode(mode int) {
+	w.Stale()
+	w.SelMode = mode
+	w.Invalidate()
+}
+
+// A11yItem exposes a visible row as a list option or tree item.
+func (w *State) A11yItem(i int, r *kit.A11yNode) bool {
+	ops := w.model
+	row := w.Scroll + i
+	if i >= w.VisibleRows() || row >= ops.Count() {
+		return false
+	}
+	if w.Meta.A11yRole == kit.RoleTree {
+		r.Role = kit.RoleTreeItem
+	} else {
+		r.Role = kit.RoleListBoxOption
+	}
+	r.Name = ops.Text(row)
+	r.Flags = kit.A11ySelectable | kit.A11yClickable
+	if w.selectedRow(row, ops.Selected()) {
+		r.Flags |= kit.A11ySelected
+	}
+	r.X = float32(w.X)
+	r.Y = float32(w.RowY(row))
+	r.W = float32(w.W - w.BarWidth())
+	r.H = float32(w.RowHeight())
+
+	return true
+}
+
+// A11yDo selects a row relative to the first visible row on an accessibility click.
+func (w *State) A11yDo(item, action int) int {
+	if item < 0 || action != kit.A11yClick {
+		return 0
+	}
+	w.clickSelect(w.Scroll+item, &kit.InputEvent{})
+
+	return 1
+}
+
+// RowHeight is rv_row_h: one widget unit unless the view says otherwise.
+func (w *State) RowHeight() int {
+	h := w.model.RowH()
+	if h > 0 {
+		return h
+	}
+
+	return kit.RendererOf(w).Unit()
+}
+
+// HeaderHeight returns the space reserved for column labels.
+func (w *State) HeaderHeight() int {
+	if len(w.Headers) > 0 {
+		return kit.RendererOf(w).Unit()
+	}
+
+	return 0
+}
+
+// Top returns the first row offset from the top of the view.
+func (w *State) Top() int {
+	return Pad(w) + w.HeaderHeight()
+}
+
+// VisibleRows returns the number of full rows in the viewport.
+func (w *State) VisibleRows() int {
+	return max(1, (w.H-Pad(w)-w.Top())/w.RowHeight())
+}
+
+// RowAt returns the index at a screen coordinate or -1.
+func (w *State) RowAt(y int) int {
+	if y < w.Y+w.Top() {
+		return -1
+	}
+	i := (y-w.Y-w.Top())/w.RowHeight() + w.Scroll
+	if i >= 0 && i < w.model.Count() {
+		return i
+	}
+
+	return -1
+}
+
+// RowY returns the top of the row in screen coordinates.
+func (w *State) RowY(row int) int {
+	return w.Y + w.Top() + (row-w.Scroll)*w.RowHeight()
+}
+
+// BarWidth returns the width reserved for the scrollbar.
+func (w *State) BarWidth() int {
+	if w.NoScrollbar {
+		return 0
+	}
+	if w.model.Count() > w.VisibleRows() {
+		return kit.IRound(0.3 * float32(kit.RendererOf(w).Unit()))
+	}
+
+	return 0
+}
+
+// ScrollIntoView reveals the selected row.
+func (w *State) ScrollIntoView() {
+	i, vis := w.model.Selected(), w.VisibleRows()
+	if i < 0 {
+		return
+	}
+	if i < w.Scroll {
+		w.Scroll = i
+	} else if i >= w.Scroll+vis {
+		w.Scroll = i - vis + 1
+	}
+	w.Invalidate()
+}
+
+// BeginRename opens an editor on the given row.
+func (w *State) BeginRename(row int) {
+	ops := w.model
+	w.RenameRow = row
+	ops.RenameBegin(row)
+	kit.BeginEdit(w, ops.Text(row), true)
+}
+
+func (w *State) maxScroll() int {
+	return max(0, w.model.Count()-w.VisibleRows())
+}
+
+func (w *State) drawHeaders(rd *kit.Renderer, x0, width int) {
+	hh := w.HeaderHeight()
+	if hh == 0 {
+		return
+	}
+	ncols := min(16, len(w.Headers))
+	xs := Columns(ncols, x0, width)
+	line := kit.RGBAAlpha(rd.Theme.Text, 0.12)
+	y := w.Y + Pad(w)
+	rd.FillF(float32(x0), float32(y+hh-1), float32(width), 1, line)
+	tc := rd.Theme.Text
+	tc[3] = 170
+
+	for k := range ncols {
+		r := kit.R(xs[k], y, xs[k+1]-xs[k], hh)
+		rd.TextIn(r, w.Headers[k], tc, kit.AlignLeft, false)
+		if k != 0 {
+			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)
+		}
+	}
+}
+
+func (w *State) selectedRow(row, sel int) bool {
+	if w.SelMode != 0 {
+		return w.model.RowMarked(row)
+	}
+
+	return row == sel
+}
+
+// clickSelect is rv_click_select: Tk's browse/multiple/extended modes.
+func (w *State) clickSelect(row int, e *kit.InputEvent) {
+	ops := w.model
+	selMode := w.SelMode
+	if selMode == 0 {
+		ops.SelectRow(row)
+
+		return
+	}
+
+	active := ops.Selected()
+	switch {
+	case selMode == 3: // single, shown with marks (can be cleared)
+		ops.ResetMarks()
+		ops.Mark(row, true)
+	case selMode == 1 || kit.EvCtrl(e):
+		ops.Mark(row, !ops.RowMarked(row))
+	case kit.EvShift(e) && active >= 0:
+		ops.ResetMarks()
+
+		for r := min(active, row); r <= max(active, row); r++ {
+			ops.Mark(r, true)
+		}
+	default:
+		ops.ResetMarks()
+		ops.Mark(row, true)
+	}
+	if !kit.EvShift(e) {
+		ops.SelectRow(row) // the active row (Shift keeps the anchor)
+	}
+	w.Invalidate()
+	kit.Emit(w, kit.EvChange, nil, float64(row), 0)
+}
+
+// Blender's Outliner continues alternating rows below the last item.
+func (w *State) drawTreeStripes(rd *kit.Renderer, rh int) {
+	color := kit.RGBA(rd.Theme.FileRowAlternate)
+
+	start := w.RowY(w.Scroll | 1)
+	for y := start; y < w.Y+w.H; y += 2 * rh {
+		rd.FillF(float32(w.X), float32(y), float32(w.W), float32(rh), color)
+	}
+}

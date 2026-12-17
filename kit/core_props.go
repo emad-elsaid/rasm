@@ -21,7 +21,8 @@ func Stale(w Widget) {
 	BaseOf(w).Stale()
 }
 
-func (n *Base) updateStyle(field *bool, on, layout bool) {
+// UpdateStyle sets a style flag and invalidates drawing or layout on change.
+func (n *Base) UpdateStyle(field *bool, on, layout bool) {
 	n.Stale()
 	if *field == on {
 		return

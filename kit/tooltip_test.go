@@ -13,7 +13,7 @@ func menuRig(t *testing.T) (*Context, *Base) {
 	t.Helper()
 	SetScale(1)
 	MeasureReset()
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}
@@ -41,7 +41,7 @@ func TestOpenPopupTooltipDamagesRawRect(t *testing.T) {
 
 func TestTooltipWrapAndRect(t *testing.T) {
 	ctx, root := menuRig(t)
-	node := NewLabel("Hover").BaseWidget()
+	node := newTestCaption("Hover").BaseWidget()
 	node.Desc = "A tooltip long enough that it wraps over several lines when the window is narrow," +
 		" because the wrap width follows the window with a sensible maximum."
 	node.Weight = 0
@@ -96,7 +96,7 @@ func TestTooltipAvoidsPointerNearBottom(t *testing.T) {
 
 func TestTooltipTimerAndDraw(t *testing.T) {
 	ctx, root := menuRig(t)
-	node := NewLabel("Hover").BaseWidget()
+	node := newTestCaption("Hover").BaseWidget()
 	node.Desc = "Tip"
 	node.Weight = 0
 	root.Add(node)

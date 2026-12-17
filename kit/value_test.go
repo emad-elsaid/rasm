@@ -59,7 +59,7 @@ func valueNode() *valueTestWidget {
 }
 
 func TestValueKeyShortcuts(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := valueNode()
 	root.Add(n)

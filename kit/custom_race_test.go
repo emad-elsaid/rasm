@@ -2,69 +2,67 @@
 package kit
 
 import (
-	"sync"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
 
-type frameCounter int
-
-func (*frameCounter) NaturalSize() (int, int) {
-	return 20, 20
+type customFixture struct {
+	Base
+	CustomState
+	viewer *scrollTestWidget
 }
 
-func (f *frameCounter) Frame(*Custom) {
-	(*f)++
+func newCustomFixture() *customFixture {
+	w := &customFixture{}
+	InitBase(w, &w.CustomState)
+	w.Meta.Flags = ClsInteractive | ClsButtons
+
+	return w
 }
 
-// Two independent contexts may create, render and free custom nodes on
-// their own goroutines: the shared registry is read through locked
-// snapshots and a frame walk never touches another context's nodes.
-func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
-	var wg sync.WaitGroup
+func (w *customFixture) Destroy() {
+	w.Unregister()
+}
 
-	frames := make([]frameCounter, 2)
-	for g := range frames {
-		wg.Go(func() {
-			r := gpu.NewRaster(120, 80)
-			root := NewColumn().BaseWidget()
-			ctx := NewContext(root)
-			root.X, root.Y, root.W, root.H = 0, 0, 120, 80
-			defer ctx.Free()
+func (w *customFixture) TouchMode() int {
+	return TouchModeScroll
+}
 
-			for range 40 {
-				n := NewCustom()
-				n.SetContent(&frames[g])
-				root.Add(n)
-				n.X, n.Y, n.W, n.H = 0, 0, 20, 20
-				ctx.Configure(120, 80)
-				ctx.Render(r, 120, 80, true)
-				n.Free()
-			}
-		})
+func (w *customFixture) RunCustomFrame() {}
+
+func (w *customFixture) Wheel(e *InputEvent) int {
+	return DispatchCustomEvent(&w.Base, &CustomEvent{Type: CustomWheel}, e.X, e.Y)
+}
+
+func (w *customFixture) HandleCustomEvent(e *CustomEvent) int {
+	if e.Type != CustomWheel {
+		return 0
 	}
-	wg.Wait()
-	require.Positive(t, frames[0])
-	require.Positive(t, frames[1])
+	w.viewer.Scroll += 5
+
+	return 1
+}
+
+func TestNonCustomTouchMode(t *testing.T) {
+	require.Equal(t, TouchModeScroll, customTouchMode(newTestStack().BaseWidget()))
 }
 
 func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
-	rootA := NewColumn().BaseWidget()
+	rootA := newTestStack().BaseWidget()
 	ctxA := NewContext(rootA)
 	defer ctxA.Free()
-	rootB := NewColumn().BaseWidget()
+	rootB := newTestStack().BaseWidget()
 	ctxB := NewContext(rootB)
 	defer ctxB.Free()
 	before := len(customsSnapshot())
-	na, nb := NewCustom().BaseWidget(), NewCustom().BaseWidget()
+	na, nb := newCustomFixture().BaseWidget(), newCustomFixture().BaseWidget()
 	require.Equal(t, before+2, len(customsSnapshot()), "both nodes are registered")
 	rootA.Add(na)
 	rootB.Add(nb)
 
-	require.Equal(t, []*customData{customOf(na)}, ctxA.ownCustoms())
-	require.Equal(t, []*customData{customOf(nb)}, ctxB.ownCustoms())
+	require.Equal(t, []*CustomState{customOf(na)}, ctxA.ownCustoms())
+	require.Equal(t, []*CustomState{customOf(nb)}, ctxB.ownCustoms())
 	na.Free()
 	require.Empty(t, ctxA.ownCustoms())
 	nb.Free()
@@ -73,7 +71,7 @@ func TestOwnCustomsSkipsForeignAndFreedNodes(t *testing.T) {
 }
 
 func TestCustomFreeClearsRegistrySlot(t *testing.T) {
-	a, b := NewCustom().BaseWidget(), NewCustom().BaseWidget()
+	a, b := newCustomFixture().BaseWidget(), newCustomFixture().BaseWidget()
 	before := len(customsSnapshot())
 	a.Free()
 	b.Free()

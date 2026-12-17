@@ -11,16 +11,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
 
 func TestInstallHostKeepsPreviousHost(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	ctx.Host = kit.HostFuncs{DataFunc: func() any { return "before" }}
 	w := &Window{ctx: ctx}
 	w.installHost()
@@ -218,7 +218,7 @@ func TestX11WindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := kit.NewContext(root)
 	win, err := NewWindow("bui-go test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -557,7 +557,7 @@ func TestX11WMLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("wm test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
@@ -745,7 +745,7 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	ctx.ClipboardSet("") // another test's fallback must not satisfy the read
 	win, err := NewWindow("clip test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -782,7 +782,7 @@ func TestX11ClipboardNoneLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("clip none test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
@@ -838,7 +838,7 @@ func TestWindowHostDataLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("host data", ctx, 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
@@ -939,10 +939,10 @@ func TestPumpTurnsEveryWindowLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	a, err := NewWindow("pump a", kit.NewContext(kit.NewColumn()), 32, 32)
+	a, err := NewWindow("pump a", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 
-	b, err := NewWindow("pump b", kit.NewContext(kit.NewColumn()), 32, 32)
+	b, err := NewWindow("pump b", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, a)
 	require.NotNil(t, b)
@@ -975,8 +975,8 @@ func TestX11PresentDamageLive(t *testing.T) {
 		t.Skip("no X11 display")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton("")
+	root := column.New(column.Opt{}).BaseWidget()
+	child := button.New("", button.Opt{})
 	child.Text = "A"
 	root.Add(child)
 	ctx := kit.NewContext(root)
@@ -1015,8 +1015,8 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
 	mk := func(title string) *Window {
-		root := kit.NewColumn().BaseWidget()
-		b := controls.NewButton("")
+		root := column.New(column.Opt{}).BaseWidget()
+		b := button.New("", button.Opt{})
 		b.Text = title
 		root.Add(b)
 		w, err := NewWindow(title, kit.NewContext(root), 48, 48)
@@ -1044,7 +1044,7 @@ func TestTwoWindowRendersLive(t *testing.T) {
 
 func TestNewWindowReturnsConnectError(t *testing.T) {
 	t.Setenv("DISPLAY", "")
-	_, err := NewWindow("no display", kit.NewContext(kit.NewColumn()), 32, 32)
+	_, err := NewWindow("no display", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "x11:")
 }

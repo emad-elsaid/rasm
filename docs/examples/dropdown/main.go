@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
 )
 
 func main() {
@@ -16,8 +15,8 @@ func main() {
 		return
 	}
 	// #region dropdown
-	node := menus.NewDropdown(
-		"Mode", []string{"Object", "Edit", "Sculpt"}, "Object",
+	node := dropdown.New(
+		"Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{},
 	)
 	// #endregion dropdown
 	example.Show("dropdown", 440, 100, node)
@@ -25,9 +24,9 @@ func main() {
 
 func alternate() {
 	// #region dropdown-alternate
-	node := menus.NewDropdown(
+	node := dropdown.New(
 		"Mode", []string{"Object", "Edit", "Sculpt"}, "Sculpt",
-		menus.DropdownOpts{
+		dropdown.Opt{
 			Icons: []string{
 				"OBJECT_DATA",
 				"EDITMODE_HLT",

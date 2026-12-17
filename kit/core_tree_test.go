@@ -17,8 +17,8 @@ func (c *acceptingClass) Accept(child *Base) bool {
 }
 
 func TestDetachClearsVacatedSlot(t *testing.T) {
-	root := NewColumn().BaseWidget()
-	a, b, c := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
+	a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	root.Add(a)
 	root.Add(b)
 	root.Add(c)
@@ -38,8 +38,8 @@ func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 			return calls == 1
 		},
 	}
-	from, to := NewColumn().BaseWidget(), InitBase(stateful)
-	child := NewColumn().BaseWidget()
+	from, to := newTestStack().BaseWidget(), InitBase(stateful)
+	child := newTestStack().BaseWidget()
 	from.Add(child)
 	require.True(t, to.Add(child))
 	require.Equal(t, 1, calls)
@@ -49,9 +49,9 @@ func TestAddAtAcrossParentsAcceptsOnce(t *testing.T) {
 }
 
 func TestContextForgetAndFreeClearAnim(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	a, b, c := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
+	a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	root.Add(a)
 	root.Add(b)
 	root.Add(c)

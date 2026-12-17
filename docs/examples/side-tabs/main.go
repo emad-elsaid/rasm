@@ -4,10 +4,10 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
 )
 
 func main() {
@@ -17,66 +17,66 @@ func main() {
 		return
 	}
 	// #region side-tabs
-	root := panel.NewSideTabs([]panel.SideTab{
+	root := sidetabs.New([]sidetabs.SideTab{
 		{
 			Icon:  "OBJECT_DATAMODE",
 			Title: "Object",
-			Page: kit.NewColumn(
-				kit.NewLabel("Object properties",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Object properties", label.Opt{}),
 			),
 		},
 		{
 			Icon:  "MODIFIER",
 			Title: "Modifiers",
-			Page: kit.NewColumn(
-				kit.NewLabel("Modifier stack",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Modifier stack", label.Opt{}),
 			),
 		},
 		{
 			Icon:  "MATERIAL",
 			Title: "Material",
 			Group: true,
-			Page: kit.NewColumn(
-				kit.NewLabel("Material settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Material settings", label.Opt{}),
 			),
 		},
-	})
+	}, sidetabs.Opt{})
 	// #endregion side-tabs
 	example.Show("side-tabs", 440, 260, root)
 }
 
 func alternate() {
 	// #region side-tabs-alternate
-	root := panel.NewSideTabs([]panel.SideTab{
+	root := sidetabs.New([]sidetabs.SideTab{
 		{
 			Icon:  "OBJECT_DATAMODE",
 			Title: "Object",
-			Page: kit.NewColumn(
-				kit.NewLabel("Object properties",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Object properties", label.Opt{}),
 			),
 		},
 		{
 			Icon:  "MODIFIER",
 			Title: "Modifiers",
-			Page: kit.NewColumn(
-				kit.NewLabel("Modifier stack",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Modifier stack", label.Opt{}),
 			),
 		},
 		{
 			Icon:  "MATERIAL",
 			Title: "Material",
 			Group: true,
-			Page: kit.NewColumn(
-				kit.NewLabel("Material settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Material settings", label.Opt{}),
 			),
 		},
-	}, panel.TabsOpts{Current: 2})
+	}, sidetabs.Opt{Current: 2})
 	// #endregion side-tabs-alternate
 	example.Show("side-tabs", 440, 260, root)
 }

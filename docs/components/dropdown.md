@@ -9,7 +9,7 @@ A menu button for choosing one item from a list.
 | `label` | `string` | Visible label. |
 | `items` | `[]string` | Available item names. |
 | `value` | `string` | Initially selected item; should match an item. |
-| `options` | `DropdownOpts` | Optional menu and shared widget settings. |
+| `opt` | `dropdown.Opt` | Optional menu and shared widget settings. |
 | `Icons` | `[]string` | Optional icons parallel to `items`; empty entries omit icons. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |

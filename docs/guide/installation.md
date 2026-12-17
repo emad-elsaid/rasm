@@ -14,13 +14,13 @@
 go get github.com/emad-elsaid/bui-go
 ```
 
-Then import the app helpers and the feature packages you use:
+Then import the app helpers and the widget packages you use:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 ```

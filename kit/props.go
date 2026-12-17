@@ -58,14 +58,6 @@ func (v *FieldStyle) SetMask(s string) {
 	Invalidate(n)
 }
 
-// SetTextAlign selects AlignLeft, AlignCenter or AlignRight.
-func (v *Label) SetTextAlign(a int) {
-	n := &v.Base
-	n.Stale()
-	v.Align = a
-	Invalidate(n)
-}
-
 // SetIconName looks up the normal icon by registry name.
 func (v *LeadingIcon) SetIconName(name string) {
 	v.SetIcon(IconsLookup(name))
@@ -158,14 +150,6 @@ func (v *StackLayout) SetPadding(px int) {
 	Relayout(n)
 }
 
-// SetColumns sets the requested column count.
-func (v *Grid) SetColumns(c int) {
-	n := &v.Base
-	n.Stale()
-	v.Columns = c
-	Relayout(n)
-}
-
 // SetRows sets the requested row count.
 func (v *RowCount) SetRows(r int) {
 	n := v.owner
@@ -243,53 +227,36 @@ func (n *Base) SetEnabled(on bool) {
 // SetAlign joins adjacent controls into an aligned group.
 func (v *StackLayout) SetAlign(on bool) {
 	n := v.owner
-	n.updateStyle(&v.Align, on, true)
+	n.UpdateStyle(&v.Align, on, true)
 }
 
 // SetEmboss toggles the raised or recessed control background.
 func (v *Relief) SetEmboss(on bool) {
 	n := v.owner
-	n.updateStyle(&v.Emboss, on, false)
+	n.UpdateStyle(&v.Emboss, on, false)
 }
 
 // SetCollapsed hides or reveals collapsible content.
 func (v *Disclosure) SetCollapsed(on bool) {
 	n := v.owner
-	n.updateStyle(&v.Collapsed, on, true)
+	n.UpdateStyle(&v.Collapsed, on, true)
 }
 
 // SetInteger switches numeric input to whole values.
 func (v *NumericRange) SetInteger(on bool) {
 	n := v.owner
-	n.updateStyle(&v.Integer, on, false)
+	n.UpdateStyle(&v.Integer, on, false)
 }
 
 // SetLive controls whether text edits emit changes before confirmation.
 func (v *FieldStyle) SetLive(on bool) {
 	n := v.owner
-	n.updateStyle(&v.Live, on, false)
-}
-
-// SetLine controls whether a separator draws a line or only adds space.
-func (v *Separator) SetLine(on bool) {
-	n := &v.Base
-	n.updateStyle(&v.Line, on, false)
-}
-
-// SetBold toggles bold text and requests layout.
-func (v *Label) SetBold(on bool) {
-	n := &v.Base
-	n.updateStyle(&v.Bold, on, true)
+	n.UpdateStyle(&v.Live, on, false)
 }
 
 // SetEvents enables direct input and configuration events on the node.
 func (n *Base) SetEvents(on bool) {
-	n.updateStyle(&n.events, on, false)
-}
-
-// SetNoPropagate prevents child sizes from determining the frame's natural size.
-func (n *Frame) SetNoPropagate(on bool) {
-	n.updateStyle(&n.NoPropagate, on, true)
+	n.UpdateStyle(&n.events, on, false)
 }
 
 // SetViewEvents requests notifications when the visible range changes.

@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/software"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 )
 
 const (
@@ -27,18 +28,18 @@ const (
 )
 
 func buildScene() demoscene.Scene {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	kit.SetAnimations(false)
 
 	return demoscene.Build(root)
 }
 
-func renderCPU(r *gpu.Raster, root *kit.Column) {
+func renderCPU(r *gpu.Raster, root *column.Column) {
 	ctx := kit.NewContext(root)
 	ctx.Render(r, W, H, true)
 }
 
-func renderStream(root *kit.Column, src, dst *gpu.Raster) *software.Backend {
+func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	ss := software.New(dst)
 	dst.SetFont(kit.FontFamily(), 0)
 	dst.SetAlpha(src.Alpha())
@@ -236,7 +237,7 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 	}
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
-	empty := kit.NewColumn()
+	empty := column.New(column.Opt{})
 	windowCtx := kit.NewContext(empty)
 	windowCtx.Opaque = true
 	win, err := host.NewWindow("BUI GPU stream demo", windowCtx, W, H)

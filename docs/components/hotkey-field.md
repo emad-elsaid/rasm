@@ -8,7 +8,7 @@ A field that captures a key binding after activation.
 |---|---|---|
 | `label` | `string` | Visible label. |
 | `value` | `string` | Initial binding text. |
-| `options` | `TextOpts` | Optional field and shared widget settings. |
+| `opt` | `hotkey.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
 | `Icon` | `string` | Leading icon name. |
 | `Live` | `bool` | Enables updates while typing. |

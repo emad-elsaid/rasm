@@ -5,7 +5,7 @@ Component references and runnable examples:
 - [Image](/components/image)
 - [Video](/components/video)
 
-Set `FS` on `media.ImageOpts` or `media.VideoOpts` to read from an `fs.FS`
+Set `FS` on `image.Opt` or `video.Opt` to read from an `fs.FS`
 such as `embed.FS` or `os.DirFS`. Use paths relative to its root.
 Omit `FS` to use ordinary OS paths. Video posters use the video’s filesystem.
 

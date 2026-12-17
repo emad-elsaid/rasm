@@ -122,7 +122,6 @@ func TestBoundaries(t *testing.T) {
 			nil,
 		},
 		{"kit/shell,a11y", func(p string) bool { return p == "kit/shell" || p == "kit/a11y" }, []string{"kit"}, nil},
-		{"kit/templates", func(p string) bool { return p == "kit/templates" }, widgetAllowed, nil},
 		{
 			"kit/app",
 			func(p string) bool { return p == "kit/app" },
@@ -169,11 +168,11 @@ func TestComponentsDoNotImportRuntime(t *testing.T) {
 
 func checkComponentImports(t *testing.T, graph map[string][]string) {
 	require.Contains(t, graph, "kit")
-	require.Contains(t, graph, "kit/widgets/controls")
+	require.Contains(t, graph, "kit/widgets/button")
 
 	for root := range graph {
 		require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
-		if !strings.HasPrefix(root, "kit/widgets/") && root != "kit/templates" && root != "kit" {
+		if !strings.HasPrefix(root, "kit/widgets/") && root != "kit" {
 			continue
 		}
 		t.Run(root, func(t *testing.T) {

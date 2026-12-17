@@ -4,9 +4,10 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
 )
 
 func main() {
@@ -16,38 +17,38 @@ func main() {
 		return
 	}
 	// #region split
-	left := kit.NewColumn(
-		kit.NewLabel("Left pane",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("40% of available width",
-			kit.LabelOpts{}),
+	left := column.New(
+		column.Opt{},
+		label.New("Left pane",
+			label.Opt{Bold: true}),
+		label.New("40% of available width", label.Opt{}),
 	)
-	right := kit.NewColumn(
-		kit.NewLabel("Right pane",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("60% of available width",
-			kit.LabelOpts{}),
+	right := column.New(
+		column.Opt{},
+		label.New("Right pane",
+			label.Opt{Bold: true}),
+		label.New("60% of available width", label.Opt{}),
 	)
-	root := kit.NewSplitWith(left, right)
+	root := split.New(left, right, split.Opt{})
 	// #endregion split
 	example.Show("split", 560, 240, root)
 }
 
 func alternate() {
 	// #region split-alternate
-	left := kit.NewColumn(
-		kit.NewLabel("Wide left pane",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("65% of available width",
-			kit.LabelOpts{}),
+	left := column.New(
+		column.Opt{},
+		label.New("Wide left pane",
+			label.Opt{Bold: true}),
+		label.New("65% of available width", label.Opt{}),
 	)
-	right := kit.NewColumn(
-		kit.NewLabel("Right pane",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("35% of available width",
-			kit.LabelOpts{}),
+	right := column.New(
+		column.Opt{},
+		label.New("Right pane",
+			label.Opt{Bold: true}),
+		label.New("35% of available width", label.Opt{}),
 	)
-	root := kit.NewSplitWith(left, right, kit.SplitOpts{Factor: new(0.65)})
+	root := split.New(left, right, split.Opt{Factor: new(0.65)})
 	// #endregion split-alternate
 	example.Show("split", 560, 240, root)
 }

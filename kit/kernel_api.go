@@ -138,7 +138,10 @@ func StateOf(w Widget) int {
 		st |= STActiveDefault
 	}
 	// aligned column: only the bottom button draws the emboss
-	if col := As[*Column](n.Parent); col != nil && col.Align && n.Corners&(CnrBL|CnrBR) == 0 {
+	if col := As[stackWidget](
+		n.Parent,
+	); col != nil && n.Parent.Has(CapColumn) && col.StackState().Align &&
+		n.Corners&(CnrBL|CnrBR) == 0 {
 		st |= STAlignDown
 	}
 
@@ -263,41 +266,4 @@ func EditNext(widget Widget, dir int) {
 			c.Activate()
 		}
 	}
-}
-
-// NewSplit creates a split node.
-func NewSplit() *Split {
-	w := &Split{Split: 0.4}
-	InitBase(w, &w.StackLayout)
-
-	return w
-}
-
-// NewScroll creates a scroll node.
-func NewScroll() *Scroll {
-	w := &Scroll{}
-	InitBase(w, &w.RowCount, &w.VerticalScroll)
-
-	return w
-}
-
-// NewFrame creates a frame node.
-func NewFrame() *Frame {
-	w := &Frame{}
-	InitBase(w, &w.Background, &w.Caption)
-
-	return w
-}
-
-// NewCustom creates a custom node.
-func NewCustom() *Custom {
-	w := &Custom{}
-	InitBase(w)
-	c := &w.data
-	c.node = w
-	customsMu.Lock()
-	customs = append([]*customData{c}, customs...)
-	customsMu.Unlock()
-
-	return w
 }

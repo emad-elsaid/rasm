@@ -1,4 +1,3 @@
-// Custom nodes implement host drawing and input (kit/intern/kit_custom.c).
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -7,8 +6,6 @@ import (
 	"math"
 	"slices"
 	"sync"
-
-	"github.com/emad-elsaid/bui-go/gpu"
 )
 
 // Custom event kinds (BK_CUSTOM_*).
@@ -27,8 +24,7 @@ const (
 	CustomRotate
 )
 
-// Touch modes (BK_TOUCH_MODE_*): what a finger that lands on a custom
-// node does.
+// Touch modes determine how a custom widget receives finger input.
 const (
 	TouchModeScroll = iota // tap clicks, drag scrolls (the default)
 	TouchModePointer
@@ -52,71 +48,101 @@ type CustomEvent struct {
 	Rotate     float32 // Rotate: degrees since the last one, > 0 counter-clockwise
 }
 
-// CustomEventHandler handles input; return 1 when the event was used.
-type CustomEventHandler interface {
-	Event(n *Custom, e *CustomEvent) int
+type customTarget interface {
+	customState() *CustomState
+	HandleCustomEvent(*CustomEvent) int
+	RunCustomFrame()
+	TouchMode() int
 }
 
-// CustomFramer optionally updates custom content before drawing.
-type CustomFramer interface {
-	Frame(n *Custom)
-}
-
-// CustomDrawer optionally paints into the raster; its clip is already set.
-type CustomDrawer interface {
-	Draw(n *Custom, r *gpu.Raster, rect [4]int)
-}
-
-// CustomFreer optionally releases custom data when the node is freed.
-type CustomFreer interface {
-	Free(n *Custom)
-}
-
-// CustomContent supplies the natural size; nonpositive dimensions use eight widget units.
-type CustomContent interface {
-	NaturalSize() (width, height int)
-}
-
-// customData is BKCustom.
-type customData struct {
-	content   CustomContent
-	node      *Custom
+// CustomState connects a host-drawn widget to context events and the frame timer.
+type CustomState struct {
+	node      *Base
+	target    customTarget
 	wantFrame bool    // frame at the next render
 	wakeAt    float64 // frame due at this time (0 = none)
 	framed    bool    // frame ran at least once
 	lastW     int
 	lastH     int
-	touchMode int // TouchMode*
 }
 
-// Custom hosts embedded content and forwards widget events to it.
-type Custom struct {
-	Base
-
-	data customData
+// Registered reports whether this widget can still receive frames and input.
+func (c *CustomState) Registered() bool {
+	return c.node != nil
 }
 
-// WidgetInfo marks the widget as interactive and able to handle extra buttons.
-func (*Custom) WidgetInfo() Metadata {
-	return Metadata{Name: "custom", Flags: ClsInteractive | ClsButtons}
+// ResetFrame forces a first frame for new content at the next render.
+func (c *CustomState) ResetFrame() {
+	c.framed = false
+}
+
+// Unregister stops frame delivery when the widget is destroyed.
+func (c *CustomState) Unregister() {
+	customsMu.Lock()
+	for i, p := range customs {
+		if p == c {
+			copy(customs[i:], customs[i+1:])
+			customs[len(customs)-1] = nil // drop the freed node's pointer
+			customs = customs[:len(customs)-1]
+			break
+		}
+	}
+	customsMu.Unlock()
+	*c = CustomState{}
+}
+
+// RequestFrame schedules a frame after ms milliseconds, or immediately for nonpositive delays.
+func (c *CustomState) RequestFrame(ms int) {
+	if c.node == nil {
+		return
+	}
+	ctx := c.node.Ctx()
+	if ms <= 0 {
+		c.wantFrame = true
+		if ctx != nil && ctx.inCustomFrame == 0 {
+			ctx.Request()
+		}
+
+		return
+	}
+	at := NowSeconds() + float64(ms)/1000
+	if c.wakeAt == 0 || at < c.wakeAt {
+		c.wakeAt = at
+	}
+	if ctx != nil {
+		ctx.armTimer()
+	}
+}
+
+func (c *CustomState) customState() *CustomState {
+	return c
+}
+
+func (c *CustomState) attachTo(n *Base) {
+	target, ok := n.Widget.(customTarget)
+	if !ok || target.customState() != c {
+		return
+	}
+	c.node = n
+	c.target = target
+	customsMu.Lock()
+	customs = append([]*CustomState{c}, customs...)
+	customsMu.Unlock()
 }
 
 // customs is g_customs: every custom node, any context.
 var (
 	customsMu sync.Mutex
-	customs   []*customData
+	customs   []*CustomState
 )
 
-// ownCustoms is the snapshot of the custom nodes in ctx's own trees, in
-// registry order. It walks only nodes ctx owns, so contexts on different
-// goroutines never read each other's nodes; with no custom nodes it costs
-// one lock and no walk.
-func (ctx *Context) ownCustoms() []*customData {
+// ownCustoms preserves registry order without reading nodes owned by other goroutines.
+func (ctx *Context) ownCustoms() []*CustomState {
 	all := customsSnapshot()
 	if len(all) == 0 {
 		return nil
 	}
-	mine := map[*customData]bool{}
+	mine := map[*CustomState]bool{}
 	var walk func(n *Base)
 	walk = func(n *Base) {
 		if n == nil {
@@ -147,108 +173,40 @@ func (ctx *Context) ownCustoms() []*customData {
 	return own
 }
 
-func customsSnapshot() []*customData {
+func customsSnapshot() []*CustomState {
 	customsMu.Lock()
 	defer customsMu.Unlock()
 
-	return append([]*customData(nil), customs...)
+	return append([]*CustomState(nil), customs...)
 }
 
 // customOf returns the live custom widget's data.
-func customOf(n *Base) *customData {
+func customOf(n *Base) *CustomState {
 	if n == nil {
 		return nil
 	}
-	c, _ := n.Widget.(*Custom)
-	if c == nil || c.data.node == nil {
+	target, ok := n.Widget.(customTarget)
+	if !ok || !target.customState().Registered() {
 		return nil
 	}
 
-	return &c.data
+	return target.customState()
 }
 
-// Destroy frees the embedded content before unregistering the widget.
-func (w *Custom) Destroy() {
-	c := &w.data
-	if c.node == nil {
-		return
-	}
-	if freer, ok := c.content.(CustomFreer); ok {
-		freer.Free(w)
-	}
-	customsMu.Lock()
-	for i, p := range customs {
-		if p == c {
-			copy(customs[i:], customs[i+1:])
-			customs[len(customs)-1] = nil // drop the freed node's pointer
-			customs = customs[:len(customs)-1]
-			break
-		}
-	}
-	customsMu.Unlock()
-	*c = customData{}
-}
-
-// Measure is custom_measure.
-func (w *Custom) Measure(rd *Renderer) (int, int) {
-	c := &w.data
-	width, height := 8*rd.Unit(), 8*rd.Unit()
-	if c.content != nil {
-		naturalW, naturalH := c.content.NaturalSize()
-		if naturalW > 0 {
-			width = naturalW
-		}
-		if naturalH > 0 {
-			height = naturalH
-		}
-	}
-
-	return width, height
-}
-
-// Draw is custom_draw.
-func (w *Custom) Draw(rd *Renderer) {
-	n := w.BaseWidget()
-	c := &w.data
-	if rd.R == nil {
-		return
-	}
-	drawer, ok := c.content.(CustomDrawer)
-	if !ok {
-		return
-	}
-	rect := [4]int{n.X, n.Y, n.W, n.H}
-	rd.ClipPush(n.X, n.Y, n.W, n.H)
-	if rd.Clip[2] > rd.Clip[0] && rd.Clip[3] > rd.Clip[1] {
-		drawer.Draw(w, rd.R, rect)
-	}
-	rd.ClipPop()
-}
-
-// customEvent is bk_custom_event: fills x, y relative to the node.
-func customEvent(n *Base, e *CustomEvent, wx, wy int) int {
+// DispatchCustomEvent is bk_custom_event: fills x, y relative to the node.
+func DispatchCustomEvent(n *Base, e *CustomEvent, wx, wy int) int {
 	c := customOf(n)
 	if c == nil {
-		return 0
-	}
-	handler, ok := c.content.(CustomEventHandler)
-	if !ok {
 		return 0
 	}
 	e.X = float32(wx - n.X)
 	e.Y = float32(wy - n.Y)
 
-	return handler.Event(c.node, e)
+	return c.target.HandleCustomEvent(e)
 }
 
-// customPointer is pointer().
-func customPointer(n *Base, typ, button int, e *InputEvent, clicks int) {
-	ce := CustomEvent{Type: typ, Button: button, Mods: e.Mods, Clicks: clicks}
-	customEvent(n, &ce, e.X, e.Y)
-}
-
-// customTakeFocus is take_focus.
-func customTakeFocus(n *Base) {
+// CustomTakeFocus sends a focus event when a press moves focus to this widget.
+func CustomTakeFocus(n *Base) {
 	ctx := n.Ctx()
 	if ctx == nil || ctx.Focus == n {
 		return
@@ -256,124 +214,17 @@ func customTakeFocus(n *Base) {
 	// inPress already ended the previous focus's edit
 	ctx.Focus = n
 	ce := CustomEvent{Type: CustomFocus}
-	customEvent(n, &ce, n.X, n.Y)
+	DispatchCustomEvent(n, &ce, n.X, n.Y)
 }
-
-// customPressButton is press_button.
-func customPressButton(n *Base) int {
-	if ctx := n.Ctx(); ctx != nil && ctx.PressButton > 0 {
-		return ctx.PressButton
-	}
-
-	return 1
-}
-
-// Press takes focus and forwards a single click.
-func (w *Custom) Press(e *InputEvent) int {
-	n := w.BaseWidget()
-	customTakeFocus(n)
-	customPointer(n, CustomPress, customPressButton(n), e, 1)
-
-	return 1
-}
-
-// Dbl takes focus and forwards a double click.
-func (w *Custom) Dbl(e *InputEvent) int {
-	n := w.BaseWidget()
-	customTakeFocus(n)
-	customPointer(n, CustomPress, customPressButton(n), e, 2)
-
-	return 1
-}
-
-// Release forwards the release with the button that started the press.
-func (w *Custom) Release(e *InputEvent) int {
-	n := w.BaseWidget()
-	customPointer(n, CustomRelease, customPressButton(n), e, 0)
-
-	return 1
-}
-
-// PointerMove forwards motion without consuming it.
-func (w *Custom) PointerMove(e *InputEvent) int {
-	n := w.BaseWidget()
-	customPointer(n, CustomMotion, 0, e, 0)
-
-	return 0
-}
-
-// Leave reports a pointer exit unless the widget still has the grab.
-func (w *Custom) Leave() int {
-	n := w.BaseWidget()
-	if ctx := n.Ctx(); ctx != nil && ctx.Grab == n {
-		return 0 // still grabbed: motion keeps coming
-	}
-	ce := CustomEvent{Type: CustomLeave}
-	customEvent(n, &ce, n.X-100000, n.Y-100000)
-
-	return 0
-}
-
-// Key forwards text and key symbols and returns the handler's result.
-func (w *Custom) Key(e *InputEvent) int {
-	n := w.BaseWidget()
-	ce := CustomEvent{Type: CustomKey, Mods: e.Mods, Text: e.Text, Keysym: e.Keysym}
-
-	return customEvent(n, &ce, e.X, e.Y)
-}
-
-// Wheel consumes scrolling so the surrounding region stays put.
-func (w *Custom) Wheel(e *InputEvent) int {
-	n := w.BaseWidget()
-	ce := CustomEvent{Type: CustomWheel, Mods: e.Mods}
-	if e.WheelX != 0 || e.WheelY != 0 {
-		ce.WheelX = e.WheelX
-		ce.WheelY = e.WheelY
-	} else {
-		ce.WheelY = float32(e.Delta)
-	}
-	customEvent(n, &ce, e.X, e.Y)
-
-	return 1 // never scroll the region under an embedded UI
-}
-
-// Gesture consumes magnification and rotation over the embedded content.
-func (w *Custom) Gesture(e *InputEvent, kind int, amount float32) int {
-	n := w.BaseWidget()
-	ce := CustomEvent{Type: CustomRotate, Mods: e.Mods}
-	if kind == GestureMagnify {
-		ce.Type = CustomMagnify
-		ce.Magnify = amount
-	} else {
-		ce.Rotate = amount
-	}
-	customEvent(n, &ce, e.X, e.Y)
-
-	return 1 // as the wheel: nothing under an embedded UI zooms
-}
-
-// FinishEdit sends a blur event on both confirmation and cancellation.
-func (w *Custom) FinishEdit(confirm bool) {
-	n := w.BaseWidget()
-	ce := CustomEvent{Type: CustomBlur}
-	customEvent(n, &ce, n.X, n.Y)
-}
-
-// CursorAt uses the default cursor throughout the widget.
-func (w *Custom) CursorAt(x, y int) int {
-	return CursorDefault
-}
-
-// -- frames ------------------------------------------------------------
 
 // customLive is live: in this context's tree (or a popup), visible, not empty.
-func customLive(n *Custom, ctx *Context) bool {
+func customLive(n *Base, ctx *Context) bool {
 	if n.W <= 0 || n.H <= 0 || n.Ctx() != ctx {
 		return false
 	}
 
 	for p := range n.Lineage() {
-		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != &n.Base && collapsed(p)) {
+		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && collapsed(p)) {
 			return false
 		}
 	}
@@ -458,17 +309,13 @@ func (ctx *Context) customFrames() {
 		c.wantFrame = false
 		c.framed = true
 		c.lastW, c.lastH = n.W, n.H
-		if framer, ok := c.content.(CustomFramer); ok {
-			framer.Frame(n)
-		} else {
-			Invalidate(n)
-		}
+		c.target.RunCustomFrame()
 	}
 	ctx.inCustomFrame--
 }
 
 // customRegistered reports whether c is still in the registry.
-func customRegistered(c *customData) bool {
+func customRegistered(c *CustomState) bool {
 	return slices.Contains(customsSnapshot(), c)
 }
 
@@ -483,84 +330,14 @@ func customAnimating(ctx *Context) bool {
 	return false
 }
 
-// -- public API --------------------------------------------------------
-
-// SetContent installs the implementation and schedules its initial frame.
-func (n *Custom) SetContent(content CustomContent) bool {
-	if n == nil || n.data.node == nil {
-		return false
-	}
-	n.data.content = content
-	n.data.framed = false
-	n.Relayout()
-
-	return true
-}
-
-// Content returns the current implementation, or nil after destruction.
-func (n *Custom) Content() CustomContent {
-	if n == nil {
-		return nil
-	}
-
-	return n.data.content
-}
-
-// RequestFrame schedules a frame after ms milliseconds, or immediately for nonpositive delays.
-func (n *Custom) RequestFrame(ms int) {
-	c := &n.data
-	if c.node == nil {
-		return
-	}
-	ctx := n.Ctx()
-	if ms <= 0 {
-		c.wantFrame = true
-		if ctx != nil && ctx.inCustomFrame == 0 {
-			ctx.Request()
-		}
-
-		return
-	}
-	at := NowSeconds() + float64(ms)/1000
-	if c.wakeAt == 0 || at < c.wakeAt {
-		c.wakeAt = at
-	}
-	if ctx != nil {
-		ctx.armTimer()
-	}
-}
-
-// SetCursor updates the host cursor immediately when the pointer is over the content.
-func (n *Custom) SetCursor(cursor int) {
-	if n.data.node == nil || n.CursorOverride == cursor+1 {
-		return
-	}
-	n.CursorOverride = cursor + 1
-	if ctx := n.Ctx(); ctx != nil && (ctx.Hover == &n.Base || ctx.Grab == &n.Base) {
-		ctx.UpdateCursor()
-	}
-}
-
-// SetTouch selects scrolling, pointer emulation or raw contact delivery.
-func (n *Custom) SetTouch(mode int) {
-	if n.data.node != nil && mode >= TouchModeScroll && mode <= TouchModeRaw {
-		n.data.touchMode = mode
-	}
-}
-
 // customTouchMode is bk_custom_touch_mode.
 func customTouchMode(n *Base) int {
 	c := customOf(n)
 	if c == nil {
 		return TouchModeScroll
 	}
-	// raw contacts need someone to take them
-	_, handlesEvents := c.content.(CustomEventHandler)
-	if c.touchMode != TouchModeRaw || handlesEvents {
-		return c.touchMode
-	}
 
-	return TouchModeScroll
+	return c.target.TouchMode()
 }
 
 // customTouch is bk_custom_touch: one contact of a raw node.
@@ -569,17 +346,10 @@ func customTouch(n *Base, id, phase, x, y, mods int) int {
 		ctx := n.Ctx()
 		if ctx != nil && ctx.Focus != n { // as a click does (custom_press)
 			ctx.EndEdit(true)
-			customTakeFocus(n)
+			CustomTakeFocus(n)
 		}
 	}
 	ce := CustomEvent{Type: CustomTouch, Mods: mods, TouchID: id, TouchPhase: phase}
 
-	return customEvent(n, &ce, x, y)
-}
-
-// HasFocus reports whether the custom widget owns keyboard focus.
-func (n *Custom) HasFocus() bool {
-	ctx := n.Ctx()
-
-	return ctx != nil && n.data.node != nil && ctx.Focus == &n.Base
+	return DispatchCustomEvent(n, &ce, x, y)
 }

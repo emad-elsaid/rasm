@@ -5,18 +5,22 @@ package kit_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
+	"github.com/emad-elsaid/bui-go/kit/widgets/search"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
 func TestLabelAndTextMapping(t *testing.T) {
 	col := kit.Color{1, 0.5, 0.25, 1}
-	n := kit.NewLabel("Hi", kit.LabelOpts{
+	n := label.New("Hi", label.Opt{
 		Desc:  "d",
 		Icon:  "CHECKMARK",
 		Align: kit.AlignCenter,
@@ -31,9 +35,9 @@ func TestLabelAndTextMapping(t *testing.T) {
 	require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 	require.NotZero(t, n.Bold)
 	require.Equal(t, "d", n.Desc)
-	require.Zero(t, kit.NewLabel("x", kit.LabelOpts{}).Align)
+	require.Zero(t, label.New("x", label.Opt{}).Align)
 
-	tf := text.NewTextField("Name", "Cube", text.TextOpts{
+	tf := text.New("Name", "Cube", text.Opt{
 		Placeholder: "type", Icon: "FILE", Live: true,
 	})
 	require.Equal(t, "text", tf.Type())
@@ -43,24 +47,24 @@ func TestLabelAndTextMapping(t *testing.T) {
 	require.Equal(t, kit.IconsLookup("FILE"), tf.Icon)
 	require.NotZero(t, tf.Live)
 
-	sf := text.NewSearchField("", text.TextOpts{})
+	sf := search.New("", search.Opt{})
 	require.Equal(t, "search", sf.Type())
 	require.Empty(t, sf.Placeholder)
 
-	ta := text.NewTextArea("one\ntwo", text.TextAreaOpts{Rows: 4})
+	ta := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
 	require.Equal(t, "textarea", ta.Type())
 	require.Equal(t, 4, ta.Rows)
 	value := ta.TextValue()
 	require.Equal(t, "one\ntwo", value)
 
-	hk := text.NewHotkeyField("Key", "Ctrl K", text.TextOpts{})
+	hk := hotkey.New("Key", "Ctrl K", hotkey.Opt{})
 	require.Equal(t, "hotkey", hk.Type())
 	require.Equal(t, "Ctrl K", hk.Text)
 }
 
 func TestSwatchAndMeter(t *testing.T) {
 	var got kit.Color
-	sw := colorpicker.NewColorSwatch("Color", kit.Color{2, -1, 0.5, 2}, colorpicker.SwatchOpts{
+	sw := swatch.New("Color", kit.Color{2, -1, 0.5, 2}, swatch.Opt{
 		Picker: "square", NoAlpha: true,
 		OnChange: func(c kit.Color) { got = c },
 	})
@@ -73,7 +77,7 @@ func TestSwatchAndMeter(t *testing.T) {
 	require.NotZero(t, sw.Square)
 	require.Zero(t, sw.Alpha)
 
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	root.Add(sw)
 	_ = coretest.Bind(root)
 	sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
@@ -82,7 +86,7 @@ func TestSwatchAndMeter(t *testing.T) {
 	require.InDelta(t, 0.3, got[2], 1e-6)
 	require.InDelta(t, 1, got[3], 1e-6)
 
-	m := meter.NewMeter(3, meter.MeterOpts{
+	m := meter.New(3, meter.Opt{
 		Min: new(-10.0), Max: new(10.0),
 		Low: new(-2.0), High: new(4.0), Optimum: new(0.0),
 	})

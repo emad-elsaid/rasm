@@ -7,18 +7,21 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/anim"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPanelAccessors(t *testing.T) {
-	p := panel.NewPanelWith("Title", panel.PanelOpts{Collapsed: true, Pinned: true},
-		kit.NewLabel("body", kit.LabelOpts{}))
+	p := panel.New("Title", panel.Opt{Collapsed: true, Pinned: true},
+		label.New("body", label.Opt{}))
 	require.Equal(t, "Title", p.Text)
 	require.True(t, p.Collapsed)
 	require.True(t, p.Pinned)
@@ -33,9 +36,9 @@ func TestPanelAccessors(t *testing.T) {
 
 func TestTabsAccessors(t *testing.T) {
 	current := -1
-	a, b := kit.NewColumn(), kit.NewColumn()
-	tabs := panel.NewTabsWith([]panel.Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
-		panel.TabsOpts{Current: 0, OnChange: func(i int) { current = i }})
+	a, b := column.New(column.Opt{}), column.New(column.Opt{})
+	tabs := tabsw.New([]tabsw.Tab{{Title: "One", Page: a}, {Title: "Two", Page: b}},
+		tabsw.Opt{Current: 0, OnChange: func(i int) { current = i }})
 	require.Equal(t, 0, tabs.Current)
 	require.Equal(t, []string{"One", "Two"}, tabs.Titles())
 
@@ -50,19 +53,19 @@ func TestTabsAccessors(t *testing.T) {
 }
 
 func TestTabPageIdentity(t *testing.T) {
-	var missing *kit.Label
+	var missing *label.Label
 
 	for _, side := range []bool{false, true} {
-		page := kit.NewLabel("second")
+		page := label.New("second", label.Opt{})
 		var tabs interface {
 			kit.Widget
 			Select(int)
 			Page() kit.Widget
 		}
 		if side {
-			tabs = panel.NewSideTabs([]panel.SideTab{{Page: missing}, {Page: page}})
+			tabs = sidetabs.New([]sidetabs.SideTab{{Page: missing}, {Page: page}}, sidetabs.Opt{})
 		} else {
-			tabs = panel.NewTabsWith([]panel.Tab{{Page: missing}, {Page: page}})
+			tabs = tabsw.New([]tabsw.Tab{{Page: missing}, {Page: page}}, tabsw.Opt{})
 		}
 		var source kit.Widget
 		kit.On(tabs, kit.Handlers{Change: func(w kit.Widget) { source = w }})
@@ -73,23 +76,23 @@ func TestTabPageIdentity(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
-	parent := kit.NewColumn()
-	a, b, c := kit.NewLabel(
+	parent := column.New(column.Opt{})
+	a, b, c := label.New(
 		"a",
-		kit.LabelOpts{},
-	), kit.NewLabel(
+		label.Opt{},
+	), label.New(
 		"b",
-		kit.LabelOpts{},
-	), kit.NewLabel(
+		label.Opt{},
+	), label.New(
 		"c",
-		kit.LabelOpts{},
+		label.Opt{},
 	)
-	d := kit.NewLabel("d", kit.LabelOpts{})
+	d := label.New("d", label.Opt{})
 	parent.Add(a)
 	parent.Add(b)
 	parent.Add(c)
 
-	require.Nil(t, kit.Replace(parent, d, kit.NewLabel("x", kit.LabelOpts{})), "old is not a child")
+	require.Nil(t, kit.Replace(parent, d, label.New("x", label.Opt{})), "old is not a child")
 	require.Nil(t, kit.Replace(nil, a, d))
 
 	require.Same(t, d, kit.Replace(parent, b, d))
@@ -105,7 +108,7 @@ func TestMotionMetadata(t *testing.T) {
 	initial := map[int]any{anim.PropValue: 0.0}
 	animate := map[int]any{anim.PropValue: 0.8}
 	transition := map[string]any{"duration": "0.3s"}
-	n := number.NewNumberSlider("Volume", 0.4, number.NumberOpts{
+	n := slider.New("Volume", 0.4, slider.Opt{
 		Initial: initial, Animate: animate, Transition: transition,
 	})
 	m := kit.MotionOf(n)
@@ -116,7 +119,7 @@ func TestMotionMetadata(t *testing.T) {
 
 	// a component with callbacks keeps its motion metadata
 	clicks := 0
-	btn := controls.NewButton("Go", controls.ButtonOpts{
+	btn := button.New("Go", button.Opt{
 		Initial: map[int]any{kit.PropWeight: 0},
 		OnClick: func() { clicks++ },
 	})
@@ -125,5 +128,5 @@ func TestMotionMetadata(t *testing.T) {
 	require.Equal(t, 1, clicks)
 	require.NotNil(t, kit.MotionOf(btn))
 
-	require.Nil(t, kit.MotionOf(kit.NewLabel("plain", kit.LabelOpts{})))
+	require.Nil(t, kit.MotionOf(label.New("plain", label.Opt{})))
 }

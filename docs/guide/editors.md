@@ -2,8 +2,7 @@
 
 For the shared color picker and swatch options, including `Picker`,
 `NoAlpha`, and `OnChange`, see [Color picker](/components/color-picker) and
-[Color swatch](/components/color-swatch). Both use `SwatchOpts`
-(`SwatchOpts` is an alias); clicking either field opens the picker popup.
+[Color swatch](/components/color-swatch). Both use `swatch.Opt`; clicking either field opens the picker popup.
 
 - [Color picker](/components/color-picker)
 - [Color swatch](/components/color-swatch)

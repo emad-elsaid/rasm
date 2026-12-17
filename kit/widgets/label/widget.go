@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package label displays static text and images.
+package label
+
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// Label displays text, an icon, or an image.
+type Label struct {
+	kit.Base
+	kit.ImageData
+	kit.Caption
+	kit.LeadingIcon
+	kit.TextTint
+	Align int
+	Bold  bool
+}
+
+// New creates static text, optionally with an icon.
+func New(text string, o Opt) *Label {
+	n := &Label{}
+	kit.InitBase(n, &n.ImageData, &n.Caption, &n.LeadingIcon, &n.TextTint)
+	o.Apply(n)
+	n.SetText(text)
+	if o.Icon != "" {
+		n.SetIconName(o.Icon)
+	}
+
+	switch o.Align {
+	case kit.AlignCenter:
+		n.SetTextAlign(kit.AlignCenter)
+	case kit.AlignRight:
+		n.SetTextAlign(kit.AlignRight)
+	}
+
+	if o.Color != nil {
+		c := [4]float32(*o.Color)
+		n.SetTextColorF(c)
+	}
+	if o.Bold {
+		n.SetBold(true)
+	}
+
+	return n
+}
+
+// WidgetInfo returns the label widget's class metadata.
+func (*Label) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "label", A11yRole: kit.RoleLabel}
+}
+
+// Measure sizes the label to its image or widest line of text.
+func (w *Label) Measure(rd *kit.Renderer) (int, int) {
+	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
+		return iw, ih
+	}
+
+	widest, lines := 0, 1
+	for line := w.Text; ; lines++ {
+		end := -1
+
+		for i := range len(line) {
+			if line[i] == '\n' {
+				end = i
+				break
+			}
+		}
+		part := line
+		if end >= 0 {
+			part = line[:end]
+		}
+		if width := int(rd.ContentWidth(part, w.Icon, w.Bold)); width > widest {
+			widest = width
+		}
+		if end < 0 {
+			break
+		}
+		line = line[end+1:]
+	}
+	height := rd.Unit()
+	if lines > 1 {
+		height = max(rd.Unit(), int(float32(lines)*rd.LineHeight())+rd.Pad())
+	}
+
+	return widest + 2*rd.Pad(), height
+}
+
+// Draw paints the content at reduced opacity when disabled.
+func (w *Label) Draw(rd *kit.Renderer) {
+	n := w.BaseWidget()
+	color := rd.ThemeSnapshot().Text
+	if w.HasColorText {
+		color = w.ColorText
+	}
+	if !n.Enabled() {
+		color[3] /= 2
+	}
+	rect := kit.NodeRect(n)
+	if kit.NodeHasImage(n) {
+		rd.DrawNodeImage(n, rect, kit.AlphaOr(n, 1, 0.5))
+		if w.Text == "" {
+			return
+		}
+	}
+	if w.Icon != 0 {
+		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
+	} else {
+		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))
+	}
+}
+
+// SetTextAlign selects AlignLeft, AlignCenter or AlignRight.
+func (v *Label) SetTextAlign(a int) {
+	n := &v.Base
+	n.Stale()
+	v.Align = a
+	kit.Invalidate(n)
+}
+
+// SetBold toggles bold text and requests layout.
+func (v *Label) SetBold(on bool) {
+	n := &v.Base
+	n.UpdateStyle(&v.Bold, on, true)
+}

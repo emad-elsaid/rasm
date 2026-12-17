@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,17 +36,17 @@ func TestSplitEditJoin(t *testing.T) {
 			require.Same(t, first, e.active)
 			require.True(t, screen.CloseArea(second))
 			require.Len(t, e.panes, 1)
-			require.Equal(t, "α", text.TextareaText(first.doc.input))
+			require.Equal(t, "α", textarea.TextareaText(first.doc.input))
 
 			e.show(first, d)
 			e.app.Key("!", "exclam", 0, 0)
-			require.Equal(t, "β!", text.TextareaText(d.input))
+			require.Equal(t, "β!", textarea.TextareaText(d.input))
 
 			e.app.Key("", "z", 0, kit.Ctrl)
 			e.app.Key("", "z", 0, kit.Ctrl)
-			require.Empty(t, text.TextareaText(d.input))
+			require.Empty(t, textarea.TextareaText(d.input))
 			e.app.Key("", "z", 0, kit.Ctrl|kit.Shift)
-			require.Equal(t, "β", text.TextareaText(d.input))
+			require.Equal(t, "β", textarea.TextareaText(d.input))
 		})
 	}
 }
@@ -84,7 +82,7 @@ func TestFileShortcuts(t *testing.T) {
 	e.app.Render(0, 0, true)
 	e.app.Key("", "o", 0, kit.Ctrl)
 	d := e.active.doc
-	require.Equal(t, "package main\n", text.TextareaText(d.input))
+	require.Equal(t, "package main\n", textarea.TextareaText(d.input))
 
 	e.app.Key("x\r\n", "x", 0, 0)
 	require.True(t, d.dirty())

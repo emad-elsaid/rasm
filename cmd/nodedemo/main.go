@@ -9,17 +9,17 @@ import (
 	"log"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
+	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
 )
 
 func colorBytes(c [4]float32) [4]uint8 {
@@ -48,8 +48,8 @@ func hexColor(s string) [4]float32 {
 	return c
 }
 
-func graphNode(title string, color string, x, y float32, items []string) *nodeedit.GraphNode {
-	n := nodeedit.NewGraphNode()
+func graphNode(title string, color string, x, y float32, items []string) *graphnode.GraphNode {
+	n := graphnode.New("", graphnode.Opt{})
 	n.Label = title
 	n.Color = hexColor(color)
 	n.Items = append([]string(nil), items...)
@@ -79,7 +79,7 @@ func main() {
 	flag.Parse()
 
 	const winW, winH = 900, 620
-	editor := nodeedit.NewNodeEditor()
+	editor := nodeeditor.New(nodeeditor.Opt{})
 	ctx := kit.NewContext(editor)
 	kit.SetAnimations(false)
 
@@ -128,27 +128,27 @@ func main() {
 		win.Run()
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(nodeedit.NodeEditorNodeLinks(editor)), editor.Zoom())
+		win.Frames(), len(nodeeditor.NodeEditorNodeLinks(editor)), editor.Zoom())
 }
 
-func buildGraph(editor *nodeedit.NodeEditor) (*nodeedit.GraphNode, *nodeedit.GraphNode, *nodeedit.GraphNode) {
+func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode.GraphNode, *graphnode.GraphNode) {
 	value := graphNode("Value", "#83314a", 10, 30, []string{
 		"o||float",
 	})
-	value.Add(number.NewNumberField("", 0, number.NumberOpts{Precision: new(3)}))
+	value.Add(number.New("", 0, number.Opt{Precision: new(3)}))
 	math := graphNode("Add", "#246283", 230, 20, []string{
 		"o|Value|float",
 		"i|Value|float|0.500",
 		"i|Value|float|1.250",
 	})
-	op := menus.NewDropdown("", []string{"Add", "Multiply"}, "Add", menus.DropdownOpts{
+	op := dropdown.New("", []string{"Add", "Multiply"}, "Add", dropdown.Opt{
 		OnChange: math.SetLabel,
 	})
-	math.Add(kit.NewColumn(op, controls.NewCheckbox("Clamp", true)))
+	math.Add(column.New(column.Opt{}, op, checkbox.New("Clamp", true, checkbox.Opt{})))
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(colorpicker.NewColorSwatch("", kit.Color{.735, .735, .735, 1}))
+	rgb.Add(swatch.New("", kit.Color{.735, .735, .735, 1}, swatch.Opt{}))
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",
 		"i|Base Color|color|",
@@ -156,10 +156,10 @@ func buildGraph(editor *nodeedit.NodeEditor) (*nodeedit.GraphNode, *nodeedit.Gra
 		"i|Roughness|float|0.500",
 	})
 
-	for _, n := range []*nodeedit.GraphNode{value, math, rgb, shader} {
+	for _, n := range []*graphnode.GraphNode{value, math, rgb, shader} {
 		editor.Add(n)
 	}
-	nodeedit.SetNodeEditorLinks(editor, []nodeedit.NodeLink{
+	nodeeditor.SetNodeEditorLinks(editor, []nodeeditor.NodeLink{
 		{From: value, Out: 0, To: math, In: 0},
 		{From: math, Out: 0, To: shader, In: 1},
 		{From: rgb, Out: 0, To: shader, In: 0},
@@ -175,16 +175,16 @@ func buildGraph(editor *nodeedit.NodeEditor) (*nodeedit.GraphNode, *nodeedit.Gra
 	return value, math, rgb
 }
 
-func checkGraph(editor *nodeedit.NodeEditor) {
+func checkGraph(editor *nodeeditor.NodeEditor) {
 	zoom := editor.Zoom()
 	panx, pany := editor.Pan()
 	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1160) <= 2 &&
 		kit.AbsInt(int(panx)-32) <= 1 && kit.AbsInt(int(pany)-18) <= 1)
-	demoutil.Check("three links are stored", len(nodeedit.NodeEditorNodeLinks(editor)) == 3)
+	demoutil.Check("three links are stored", len(nodeeditor.NodeEditorNodeLinks(editor)) == 3)
 
 	selected, active := 0, 0
 
-	for _, n := range nodeedit.NodeEditorNodes(editor) {
+	for _, n := range nodeeditor.NodeEditorNodes(editor) {
 		if n.IsSelected() {
 			selected++
 		}
@@ -195,17 +195,17 @@ func checkGraph(editor *nodeedit.NodeEditor) {
 	demoutil.Check("one selected and one active", selected == 2 && active == 1)
 }
 
-func checkNodes(editor *nodeedit.NodeEditor, value, math, rgb *nodeedit.GraphNode, r *gpu.Raster) {
+func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.GraphNode, r *gpu.Raster) {
 	theme := kit.ActiveTheme()
 	// every node header carries its class color.
 	headers := true
 
-	for _, n := range nodeedit.NodeEditorNodes(editor) {
+	for _, n := range nodeeditor.NodeEditorNodes(editor) {
 		if n == nil {
 			headers = false
 			break
 		}
-		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
+		hx, hy, hw, _ := graphnode.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
 			headers = false
@@ -214,14 +214,14 @@ func checkNodes(editor *nodeedit.NodeEditor, value, math, rgb *nodeedit.GraphNod
 	demoutil.Check("node headers use their class colors", headers)
 
 	// Sample the margin beside the Value field.
-	vx, vy, vw, vh := nodeedit.GraphNodeScreenRect(editor, value)
+	vx, vy, vw, vh := graphnode.GraphNodeScreenRect(editor, value)
 	body := demoutil.Px(r, int(vx+6), int(vy+vh-10))
 	demoutil.Check("node body is the node-body color", demoutil.Near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
-	rx, ry, _, rh := nodeedit.GraphNodeScreenRect(editor, rgb)
+	rx, ry, _, rh := graphnode.GraphNodeScreenRect(editor, rgb)
 	orange := edgeHas(r, rx, ry, rh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
@@ -230,7 +230,7 @@ func checkNodes(editor *nodeedit.NodeEditor, value, math, rgb *nodeedit.GraphNod
 	demoutil.Check("selected node has the select outline", orange)
 
 	// active node: the white active outline.
-	mx, my, _, mh := nodeedit.GraphNodeScreenRect(editor, math)
+	mx, my, _, mh := graphnode.GraphNodeScreenRect(editor, math)
 	white := edgeHas(r, mx, my, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
@@ -239,10 +239,10 @@ func checkNodes(editor *nodeedit.NodeEditor, value, math, rgb *nodeedit.GraphNod
 	demoutil.Check("active node has the active outline", white)
 }
 
-func checkLink(editor *nodeedit.NodeEditor, value, math *nodeedit.GraphNode, r *gpu.Raster) {
-	lx0, ly0, ok := nodeedit.GraphNodeSocketPos(editor, value, false, 0)
+func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, r *gpu.Raster) {
+	lx0, ly0, ok := graphnode.GraphNodeSocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
-	lx1, ly1, ok := nodeedit.GraphNodeSocketPos(editor, math, true, 0)
+	lx1, ly1, ok := graphnode.GraphNodeSocketPos(editor, math, true, 0)
 	demoutil.Check("math input socket exists", ok)
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
 
@@ -261,7 +261,7 @@ func checkLink(editor *nodeedit.NodeEditor, value, math *nodeedit.GraphNode, r *
 	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, demoutil.Px(r, linkX, linkY))
 }
 
-func checkCanvas(editor *nodeedit.NodeEditor, value *nodeedit.GraphNode, r *gpu.Raster, width, height int) {
+func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *gpu.Raster, width, height int) {
 	theme := kit.ActiveTheme()
 	// the grid background away from every node.
 	bgOK := 0
@@ -275,7 +275,7 @@ func checkCanvas(editor *nodeedit.NodeEditor, value *nodeedit.GraphNode, r *gpu.
 	}
 	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
-	vx, vy, vw, _ := nodeedit.GraphNodeScreenRect(editor, value)
+	vx, vy, vw, _ := graphnode.GraphNodeScreenRect(editor, value)
 	// the node titles draw ink over their headers.
 	ink := 0
 

@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/templates"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
 )
 
 func main() {
@@ -16,22 +15,22 @@ func main() {
 		return
 	}
 	// #region editor-curve
-	curve := templates.NewCurveMapping([]templates.CurvePoint{
+	curve := curvemapping.New([]curvemapping.CurvePoint{
 		{X: 0, Y: 0},
 		{X: 0.35, Y: 0.6},
 		{X: 1, Y: 1},
-	}, templates.CurveMappingOpts{})
+	}, curvemapping.Opt{})
 	// #endregion editor-curve
 	example.Show("editor-curve", 440, 340, curve)
 }
 
 func alternate() {
 	// #region editor-curve-alternate
-	curve := templates.NewCurveMapping([]templates.CurvePoint{
+	curve := curvemapping.New([]curvemapping.CurvePoint{
 		{X: 0, Y: 0},
 		{X: 0.35, Y: 0.6},
 		{X: 1, Y: 1},
-	}, templates.CurveMappingOpts{
+	}, curvemapping.Opt{
 		Channels: []string{"C", "R", "G", "B"},
 		Height:   new(8.0),
 	})

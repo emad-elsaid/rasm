@@ -1,6 +1,6 @@
-# NewTreeItem
+# tree.Item
 
-`github.com/emad-elsaid/bui-go/kit/widgets/lists` represents each tree row as a
+`github.com/emad-elsaid/bui-go/kit/widgets/list` represents each tree row as a
 `TreeItem`, with an optional payload and named toggle state.
 
 ## Attributes
@@ -8,10 +8,10 @@
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `label` | `string` | Text displayed for the row. |
-| `opts` | `lists.TreeItemOpts` | Icon, data, toggles, expansion. |
-| `children` | `...*lists.TreeItem` | Nested rows. |
+| `opts` | `tree.TreeItemOpts` | Icon, data, toggles, expansion. |
+| `children` | `...*tree.TreeItem` | Nested rows. |
 
-Use `lists.NewTreeItemWith(label, opts, children...)`. Nil `Expanded` means
+Use `tree.Item(label, opts, children...)`. Nil `Expanded` means
 default open. `Add` appends children and returns its sole child when one
 exists; otherwise it returns the parent.
 `SetExpanded`, `IsExpanded`, `Data`, and `Toggles` are helpers.

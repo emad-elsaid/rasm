@@ -1,20 +1,19 @@
-# kit.NewGrid
+# grid.New
 
 Flows children through equal-width columns. `Grid` defaults to two
-columns; `NewGridWith` accepts explicit grid and stack options.
+columns; `grid.New` accepts explicit grid and stack options.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `NewGrid(children...)` | `...kit.Widget` | Grid with two columns by default. |
-| `NewGridWith` | `GridOpts, ...kit.Widget` | Configurable grid. |
-| `GridOpts.Columns` | `*int` | Column count; nil defaults to two. |
-| `GridOpts.StackOpts` | `StackOpts` | Shared sizing and stack layout options. |
-| `StackOpts.Opts` | `Opts` | Shared component and motion options. |
-| `StackOpts.Align` | `bool` | Joins children into one aligned block. |
-| `StackOpts.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
-| `StackOpts.Padding` | `int` | Inner padding in pixels. |
+| `grid.New` | `grid.Opt, ...kit.Widget` | Configurable grid. |
+| `grid.Opt.Columns` | `*int` | Column count; nil defaults to two. |
+| `grid.Opt.StackOpt` | `StackOpt` | Shared sizing and stack layout options. |
+| `StackOpt.Opt` | `Opt` | Shared component and motion options. |
+| `StackOpt.Align` | `bool` | Joins children into one aligned block. |
+| `StackOpt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `StackOpt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

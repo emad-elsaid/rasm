@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tree"
 )
 
 func main() {
@@ -16,23 +15,23 @@ func main() {
 		return
 	}
 	// #region tree-basic
-	root := lists.NewTreeItemWith(
-		"Scene", lists.TreeItemOpts{Icon: "SCENE_DATA"},
-		lists.NewTreeItemWith("Cube", lists.TreeItemOpts{
+	root := tree.Item(
+		"Scene", tree.TreeItemOpts{Icon: "SCENE_DATA"},
+		tree.Item("Cube", tree.TreeItemOpts{
 			Icon:    "MESH_CUBE",
 			Toggles: map[string]bool{"hide": true},
 		}),
-		lists.NewTreeItemWith(
-			"Camera", lists.TreeItemOpts{Icon: "CAMERA_DATA"},
+		tree.Item(
+			"Camera", tree.TreeItemOpts{Icon: "CAMERA_DATA"},
 		),
-		lists.NewTreeItemWith(
+		tree.Item(
 			"Collection",
-			lists.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-			lists.NewTreeItemWith("Light", lists.TreeItemOpts{Icon: "LIGHT"}),
+			tree.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
+			tree.Item("Light", tree.TreeItemOpts{Icon: "LIGHT"}),
 		),
 	)
-	tree := lists.NewTreeView(
-		[]*lists.TreeItem{root}, lists.TreeViewOpts{
+	tree := tree.New(
+		[]*tree.TreeItem{root}, tree.Opt{
 			Rows:    6,
 			Columns: []string{"hide", "render"},
 		})
@@ -42,19 +41,19 @@ func main() {
 
 func alternate() {
 	// #region tree-basic-alternate
-	root := lists.NewTreeItemWith(
-		"Workspace", lists.TreeItemOpts{Icon: "WORKSPACE"},
-		lists.NewTreeItemWith("Modeling", lists.TreeItemOpts{
+	root := tree.Item(
+		"Workspace", tree.TreeItemOpts{Icon: "WORKSPACE"},
+		tree.Item("Modeling", tree.TreeItemOpts{
 			Icon:    "SCULPTMODE_HLT",
 			Toggles: map[string]bool{"select": true},
 		}),
-		lists.NewTreeItemWith("Animation", lists.TreeItemOpts{
+		tree.Item("Animation", tree.TreeItemOpts{
 			Icon: "ACTION",
 		}),
 	)
-	tree := lists.NewTreeView(
-		[]*lists.TreeItem{root},
-		lists.TreeViewOpts{
+	tree := tree.New(
+		[]*tree.TreeItem{root},
+		tree.Opt{
 			Rows:    5,
 			Columns: []string{"select", "lock"},
 		},

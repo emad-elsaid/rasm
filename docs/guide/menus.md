@@ -10,7 +10,7 @@ Component references and runnable examples:
 - [Menu separator](/components/menu-separator)
 - [Context menu](/components/context-menu)
 
-The `kit/widgets/menus` package builds popup items and wires callbacks. A `MenuItem`
+The `kit/widgets/menu` package builds popup items and wires callbacks. A `MenuItem`
 can set `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`,
 `Sub`, `OnClick`, `Data`, or `Ref`. `Checked` is a `*bool`: nil omits the
 checkbox. `Data` is passed to an owner's `PopupPick`; `Ref` is delivered as

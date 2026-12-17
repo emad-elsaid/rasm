@@ -18,7 +18,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filelist"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
@@ -142,14 +143,14 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 const W, H = 1000, 620
 
 func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
-	fb := filebrowser.NewEmptyFileBrowser()
+	fb := filebrowser.New("", filebrowser.Opt{})
 	fb.SetMode(kit.FBModeOpen)
 	fb.SetMultiple(true)
 	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
 	fb.SetDir(dir)
 
 	ctx := kit.NewContext(fb)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
@@ -193,7 +194,7 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	return 0
 }
 
-func selectSample(ctx *kit.Context, list *filebrowser.Filelist) {
+func selectSample(ctx *kit.Context, list *filelist.Filelist) {
 	for _, row := range []int{2, 4} {
 		r := list.RowRect(row)
 		mods := 0
@@ -209,7 +210,7 @@ func selectSample(ctx *kit.Context, list *filebrowser.Filelist) {
 func checkBrowser(
 	win kit.HostWindow,
 	fb *filebrowser.Filebrowser,
-	list *filebrowser.Filelist,
+	list *filelist.Filelist,
 	dir string,
 	sample bool,
 ) int {
@@ -247,7 +248,7 @@ func checkBrowser(
 	return 0
 }
 
-func checkColors(r *gpu.Raster, list *filebrowser.Filelist, sample bool) bool {
+func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	theme := kit.ActiveTheme()
 	u := kit.Unit()
 	margin := int(0.4 * float32(u))
@@ -297,7 +298,7 @@ func checkColors(r *gpu.Raster, list *filebrowser.Filelist, sample bool) bool {
 func checkInk(
 	r *gpu.Raster,
 	fb *filebrowser.Filebrowser,
-	list *filebrowser.Filelist,
+	list *filelist.Filelist,
 	tileH int,
 	sample bool,
 ) (bool, error) {

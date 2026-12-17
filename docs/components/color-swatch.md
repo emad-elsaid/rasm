@@ -8,7 +8,7 @@ An RGBA color field whose swatch opens a color picker.
 |---|---|---|
 | `label` | `string` | Visible label. |
 | `value` | `kit.Color` | Initial RGBA color; `kit.Color3(r, g, b)` creates opaque RGB. |
-| `options` | `SwatchOpts` | Optional picker and shared widget settings. |
+| `opt` | `swatch.Opt` | Optional picker and shared widget settings. |
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(kit.Color)` | Called when the color changes. |

@@ -4,20 +4,21 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
 )
 
 func main() {
 	// #region tour-row
-	row := kit.NewRow(controls.NewButton("Save", controls.ButtonOpts{
+	row := row.New(row.Opt{}, button.New("Save", button.Opt{
 		Fixed:   true,
 		OnClick: func() {},
 	}),
-		controls.NewCheckbox("Visible", true, controls.CheckOpts{}),
-		controls.NewToggle("Enabled", true, controls.CheckOpts{}),
+		checkbox.New("Visible", true, checkbox.Opt{}),
+		toggle.New("Enabled", true, toggle.Opt{}),
 	)
 	// #endregion tour-row
 	example.Show("tour-row", 500, 100, row)

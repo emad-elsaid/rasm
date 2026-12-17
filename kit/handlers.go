@@ -176,7 +176,7 @@ func mergeInputHandlers(dst, src *handler) {
 	}
 }
 
-// MotionOf is the motion metadata Opts stored on n, or nil when it has
+// MotionOf is the motion metadata Opt stored on n, or nil when it has
 // none. The kit engine already runs the tween mountMotion started.
 func MotionOf(w Widget) *Motion {
 	n := BaseOf(w)

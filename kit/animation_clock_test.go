@@ -9,8 +9,8 @@ import (
 )
 
 func TestContextAnimationClocksAreIndependent(t *testing.T) {
-	ctx1 := NewContext(NewColumn())
-	ctx2 := NewContext(NewColumn())
+	ctx1 := NewContext(newTestStack())
+	ctx2 := NewContext(newTestStack())
 	now1, now2 := 10.0, 20.0
 	ctx1.SetAnimationClock(func() float64 { return now1 })
 	ctx2.SetAnimationClock(func() float64 { return now2 })
@@ -49,7 +49,7 @@ func TestContextAnimationClocksAreIndependent(t *testing.T) {
 }
 
 func TestContextAnimationClockCanReset(t *testing.T) {
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	ctx.SetAnimationClock(func() float64 { return 1 })
 	ctx.SetAnimationClock(nil)
 

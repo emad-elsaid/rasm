@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -41,7 +42,7 @@ func motionBytes(x, y float32) []byte {
 func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 	t.Helper()
 	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
-	win := &Window{host: h, ctx: kit.NewContext(kit.NewColumn()), open: true, surface: &wl.Surface{}}
+	win := &Window{host: h, ctx: kit.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
 	h.windows = []*Window{win}
 
@@ -218,7 +219,7 @@ func TestWaylandDragLive(t *testing.T) {
 	if g.dataDevice == nil {
 		t.Skip("no wl_data_device")
 	}
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("drag test", ctx, 32, 32)
 	require.NoError(t, err)
 	defer win.Free()

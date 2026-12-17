@@ -13,7 +13,8 @@ import (
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
 func main() {
@@ -25,9 +26,9 @@ func main() {
 
 func run(timeout time.Duration, dump string) int {
 	const W, H = 480, 360
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	kit.SetAnimations(false)
 
 	scene := demoscene.Build(root)

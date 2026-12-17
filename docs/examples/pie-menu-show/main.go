@@ -4,11 +4,12 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/pie"
 )
 
 func main() {
@@ -22,11 +23,11 @@ func main() {
 		"Pie menu",
 		[2]int{520, 320},
 		app.AppOpts{Padding: new(16)},
-		kit.NewLabel("Radial mode menu", kit.LabelOpts{}),
+		label.New("Radial mode menu", label.Opt{}),
 	)
-	menus.PieMenuShow(
+	pie.PieMenuShow(
 		app.Ctx,
-		[]menus.MenuItem{
+		[]menu.MenuItem{
 			{Text: "Move"},
 			{Text: "Rotate"},
 			{Text: "Scale"},
@@ -46,11 +47,11 @@ func alternate() {
 		"Selection pie",
 		[2]int{520, 320},
 		app.AppOpts{Padding: new(16)},
-		kit.NewLabel("Choose a selection mode", kit.LabelOpts{}),
+		label.New("Choose a selection mode", label.Opt{}),
 	)
-	menus.PieMenuShow(
+	pie.PieMenuShow(
 		app.Ctx,
-		[]menus.MenuItem{
+		[]menu.MenuItem{
 			{Text: "Select all"},
 			{Text: "Invert"},
 			{Text: "None"},

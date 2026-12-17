@@ -72,7 +72,7 @@ func TestHandlersEveryFieldIsWired(t *testing.T) {
 		other := ht.Field((i + 1) % ht.NumField()).Name
 		t.Run(field, func(t *testing.T) {
 			var calls, otherCalls int
-			n := NewLabel("").BaseWidget()
+			n := newTestCaption("").BaseWidget()
 			On(n, handlersWith(field, &calls))
 			require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
 

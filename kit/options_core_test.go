@@ -7,14 +7,21 @@ package kit_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	panels "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,8 +36,8 @@ func (*contextMenuTestWidget) ContextItems() []kit.MenuItem {
 }
 
 func TestStackMapping(t *testing.T) {
-	a, b := kit.NewLabel("").BaseWidget(), kit.NewLabel("").BaseWidget()
-	col := kit.NewColumnWith(kit.StackOpts{
+	a, b := label.New("", label.Opt{}).BaseWidget(), label.New("", label.Opt{}).BaseWidget()
+	col := column.New(column.Opt{
 		Desc: "tip", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 		Align:   true,
 		Spacing: new(6),
@@ -47,28 +54,28 @@ func TestStackMapping(t *testing.T) {
 	require.Equal(t, 6, col.Spacing)
 	require.Equal(t, 4, col.Padding)
 
-	fixed := kit.Opts{Fixed: true}
-	row := kit.NewRowWith(kit.StackOpts{Opts: fixed})
+	fixed := kit.Opt{Fixed: true}
+	row := row.New(row.Opt{Opt: fixed})
 	require.Zero(t, row.Weight)
 
-	split := kit.NewSplitWith(a, b)
+	split := split.New(a, b, split.Opt{})
 	require.Equal(t, float32(0.4), a.Weight)
 	require.InDelta(t, 0.6, b.Weight, 1e-6)
 	require.Equal(t, "split", split.Type())
 
-	grid := kit.NewGridWith(kit.GridOpts{Columns: new(3)})
+	grid := grid.New(grid.Opt{Columns: new(3)})
 	require.Equal(t, "grid", grid.Type())
 	require.Equal(t, 3, grid.Columns)
 
-	box := kit.NewBoxWith(kit.StackOpts{Events: true, ViewEvents: true})
+	box := box.New(box.Opt{Events: true, ViewEvents: true})
 	require.Equal(t, "box", box.Type())
 	require.NotZero(t, box.EventsEnabled())
 	require.NotZero(t, box.ViewEventsEnabled())
 }
 
 func TestPanelMapping(t *testing.T) {
-	child := kit.NewLabel("").BaseWidget()
-	panel := panels.NewPanelWith("Body", panels.PanelOpts{
+	child := label.New("", label.Opt{}).BaseWidget()
+	panel := panel.New("Body", panel.Opt{
 		Icon: "MESH_DATA", Collapsed: true, Category: "Object", Pinned: true,
 	}, child)
 	require.Equal(t, "panel", panel.Type())
@@ -87,10 +94,10 @@ func TestPanelMapping(t *testing.T) {
 }
 
 func TestTabsMapping(t *testing.T) {
-	pageA, pageB := kit.NewColumn(), kit.NewColumn()
+	pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
 	var changed int
-	tabs := panels.NewTabsWith([]panels.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
-		panels.TabsOpts{Current: 1, OnChange: func(i int) { changed = i }})
+	tabs := tabs.New([]tabs.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
+		tabs.Opt{Current: 1, OnChange: func(i int) { changed = i }})
 	require.Equal(t, []string{"A", "B"}, tabs.Titles())
 	require.Equal(t, 1, tabs.Current)
 	require.Same(t, pageB, tabs.Page())
@@ -104,39 +111,36 @@ func TestTabsMapping(t *testing.T) {
 	require.Equal(t, 0, changed, "out-of-range selects do nothing")
 }
 
-// defaults and the zero-or-one rule
-func TestContainerDefaultsAndMultipleOptions(t *testing.T) {
+func TestContainerDefaults(t *testing.T) {
 	for name, node := range map[string]kit.Widget{
-		"column":     kit.NewColumn(),
-		"row":        kit.NewRow(),
-		"box":        kit.NewBox(),
-		"grid":       kit.NewGrid(),
-		"panel":      panels.NewPanel("P"),
-		"sidebar":    screen.NewSidebarWith(nil),
-		"scrollview": kit.NewScrollView(nil),
-		"split":      kit.NewSplitWith(nil, nil),
+		"column":     column.New(column.Opt{}),
+		"row":        row.New(row.Opt{}),
+		"box":        box.New(box.Opt{}),
+		"grid":       grid.New(grid.Opt{}),
+		"panel":      panel.New("P", panel.Opt{}),
+		"sidebar":    sidebar.New(sidebar.Opt{}),
+		"scrollview": scroll.New(nil, scroll.Opt{}),
+		"split":      split.New(nil, nil, split.Opt{}),
 	} {
 		require.NotNil(t, node, name)
 	}
-	require.Panics(t, func() { panels.NewTabsWith(nil, panels.TabsOpts{}, panels.TabsOpts{}) })
-	require.Panics(t, func() { kit.NewSplitWith(nil, nil, kit.SplitOpts{}, kit.SplitOpts{}) })
 }
 
 func TestSideTabsAndSidebar(t *testing.T) {
-	page := kit.NewColumn().BaseWidget()
-	tabs := panels.NewSideTabs([]panels.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}})
+	page := column.New(column.Opt{}).BaseWidget()
+	tabs := sidetabs.New([]sidetabs.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}}, sidetabs.Opt{})
 	require.Equal(t, "sidetabs", tabs.Type())
 	require.Same(t, page, tabs.Kids[0])
 
-	panel := panels.NewPanelWith("Tool", panels.PanelOpts{Category: "Tool"})
-	sidebar := screen.NewSidebarWith([]kit.Widget{panel})
+	panel := panel.New("Tool", panel.Opt{Category: "Tool"})
+	sidebar := sidebar.New(sidebar.Opt{}, panel)
 	require.Equal(t, "sidebar", sidebar.Type())
 	require.Same(t, panel, sidebar.Child(0))
 }
 
 func TestScrollViewMapping(t *testing.T) {
-	child := kit.NewColumn().BaseWidget()
-	view := kit.NewScrollView(child, kit.ScrollOpts{Rows: new(3.0)})
+	child := column.New(column.Opt{}).BaseWidget()
+	view := scroll.New(child, scroll.Opt{Rows: new(3.0)})
 	require.Equal(t, "scroll", view.Type())
 	require.Equal(t, 3, view.Rows)
 	require.Same(t, child, view.Kids[0])
@@ -146,9 +150,9 @@ func TestScrollViewMapping(t *testing.T) {
 }
 
 func TestDispatchAndBind(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
-	n := controls.NewButton("").BaseWidget()
+	n := button.New("", button.Opt{}).BaseWidget()
 	root.Add(n)
 
 	var clicks, changes int
@@ -175,7 +179,7 @@ func TestDispatchAndBind(t *testing.T) {
 }
 
 func TestClickDisabledDoesNothing(t *testing.T) {
-	n := controls.NewButton("").BaseWidget()
+	n := button.New("", button.Opt{}).BaseWidget()
 	n.SetEnabled(false)
 	clicks := 0
 	kit.On(n, kit.Handlers{Click: func() { clicks++ }})
@@ -185,19 +189,19 @@ func TestClickDisabledDoesNothing(t *testing.T) {
 }
 
 func TestReplace(t *testing.T) {
-	root := kit.NewColumn()
-	a, b, c := kit.NewLabel("a"), kit.NewLabel("b"), kit.NewLabel("c")
+	root := column.New(column.Opt{})
+	a, b, c := label.New("a", label.Opt{}), label.New("b", label.Opt{}), label.New("c", label.Opt{})
 	root.Add(a)
 	root.Add(b)
 	require.Same(t, c, kit.Replace(root, a, c))
 	require.Same(t, c, root.Child(0))
-	require.Nil(t, kit.Replace(root, kit.NewLabel("").BaseWidget(), c), "absent old node")
+	require.Nil(t, kit.Replace(root, label.New("", label.Opt{}).BaseWidget(), c), "absent old node")
 	require.Nil(t, kit.Replace(nil, a, b))
 }
 
 func TestMotionOf(t *testing.T) {
-	n := controls.NewButton("").BaseWidget()
-	kit.Opts{
+	n := button.New("", button.Opt{}).BaseWidget()
+	kit.Opt{
 		Initial:    map[int]any{kit.PropWeight: 0.0},
 		Animate:    map[int]any{kit.PropWeight: 1.0},
 		Transition: map[string]any{"duration": 1.0},
@@ -205,13 +209,13 @@ func TestMotionOf(t *testing.T) {
 	m := kit.MotionOf(n)
 	require.NotNil(t, m)
 	require.Equal(t, 1.0, m.Animate[kit.PropWeight])
-	require.Nil(t, kit.MotionOf(kit.NewLabel("").BaseWidget()))
+	require.Nil(t, kit.MotionOf(label.New("", label.Opt{}).BaseWidget()))
 }
 
 func TestBindConfiguresContextMenu(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	require.NotNil(t, ctx.ContextMenuOpener)
 	ctx.WinW, ctx.WinH = 100, 100
 	ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
@@ -227,7 +231,7 @@ func TestBindConfiguresContextMenu(t *testing.T) {
 
 		return nil
 	}
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
 	require.True(t, called)
 }

@@ -4,11 +4,13 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
+	"github.com/emad-elsaid/bui-go/docs/examples/custom-widget/lamp"
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
 )
 
 func main() {
@@ -18,12 +20,12 @@ func main() {
 		return
 	}
 	// #region custom-widget
-	lamp := NewLamp()
+	lamp := lamp.New()
 	lamp.On = true
-	root := kit.NewSplitWith(
+	root := split.New(
 		lamp,
 		lampInspector(lamp),
-		kit.SplitOpts{Factor: new(.64)},
+		split.Opt{Factor: new(.64)},
 	)
 	root.SetFill(true)
 	// #endregion custom-widget
@@ -31,9 +33,9 @@ func main() {
 }
 
 // #region lamp-controls
-func lampInspector(lamp *Lamp) *kit.Column {
-	slider := func(label string, field *float32, low, high float64) *number.Slider {
-		opts := number.NumberOpts{
+func lampInspector(lamp *lamp.Lamp) *column.Column {
+	control := func(label string, field *float32, low, high float64) *slider.Slider {
+		opts := slider.Opt{
 			Min:       &low,
 			Max:       &high,
 			Precision: new(2),
@@ -44,17 +46,20 @@ func lampInspector(lamp *Lamp) *kit.Column {
 			},
 		}
 
-		return number.NewNumberSlider(label, float64(*field), opts)
+		return slider.New(label, float64(*field), opts)
 	}
 
-	return kit.NewColumn(
-		panel.NewPanel("Shape",
-			slider("Size", &lamp.Size, .5, 1.25),
-			slider("Height", &lamp.Height, .5, 1.8),
+	return column.New(
+		column.Opt{},
+		panel.New("Shape",
+			panel.Opt{},
+			control("Size", &lamp.Size, .5, 1.25),
+			control("Height", &lamp.Height, .5, 1.8),
 		),
-		panel.NewPanel("Light",
-			slider("Glow", &lamp.Glow, 0, 2),
-			slider("Hue", &lamp.Hue, 0, 360),
+		panel.New("Light",
+			panel.Opt{},
+			control("Glow", &lamp.Glow, 0, 2),
+			control("Hue", &lamp.Hue, 0, 360),
 		),
 	)
 }
@@ -63,10 +68,10 @@ func lampInspector(lamp *Lamp) *kit.Column {
 
 func alternate() {
 	// #region custom-widget-alternate
-	root := kit.NewRow()
+	root := row.New(row.Opt{})
 	root.SetFill(true)
-	first := NewLamp()
-	second := NewLamp()
+	first := lamp.New()
+	second := lamp.New()
 	first.On = true
 	root.Add(first)
 	root.Add(second)

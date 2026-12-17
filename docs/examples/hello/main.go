@@ -6,11 +6,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
@@ -19,8 +18,8 @@ func main() {
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		kit.NewLabel("Hello, BUI", kit.LabelOpts{Bold: true}),
-		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		label.New("Hello, BUI", label.Opt{Bold: true}),
+		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello
 	example.Run(app)

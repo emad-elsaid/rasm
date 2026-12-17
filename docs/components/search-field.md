@@ -7,7 +7,7 @@ A search-oriented single-line text field.
 | Attribute | Type | Description |
 |---|---|---|
 | `value` | `string` | Initial query. |
-| `options` | `TextOpts` | Optional search and shared widget settings. |
+| `opt` | `search.Opt` | Optional search and shared widget settings. |
 | `Placeholder` | `string` | Hint text; an empty value uses the kit's Search default. |
 | `Icon` | `string` | Leading icon name. |
 | `Live` | `bool` | Enables updates while typing. |

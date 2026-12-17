@@ -10,6 +10,11 @@ import "image/color"
 // Color is RGBA in 0..1.
 type Color [4]float32
 
+// Color3 is an opaque RGB color.
+func Color3(r, g, b float32) Color {
+	return Color{r, g, b, 1}
+}
+
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
 func (c Color) RGBA() (r, g, b, a uint32) {
 	af := ClampF(c[3], 0, 1)

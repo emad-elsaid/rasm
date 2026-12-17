@@ -75,15 +75,15 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
     app := app.NewApp("Hello",
-        kit.NewLabel("Hello, BUI"),
-        controls.NewButton("Click me", controls.ButtonOpts{
+        label.New("Hello, BUI", label.Opt{}),
+        button.New("Click me", button.Opt{
             OnClick: func() { fmt.Println("clicked") },
         }),
     )

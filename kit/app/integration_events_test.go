@@ -6,19 +6,19 @@ package app_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
 
 func TestBindConfiguresContextMenu(t *testing.T) {
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	require.NotNil(t, ctx.ContextMenuOpener)
 	called := false
 	ctx.ContextMenuOpener = func(*kit.Context, *kit.Base, []kit.MenuItem, string, string, int, int) *kit.Base {
@@ -26,16 +26,16 @@ func TestBindConfiguresContextMenu(t *testing.T) {
 
 		return nil
 	}
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
 	require.True(t, called)
 }
 
 func TestEventsEnableRawDelivery(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
-	n := kit.NewLabel("raw", kit.LabelOpts{Events: true, ViewEvents: true})
-	plain := kit.NewLabel("plain", kit.LabelOpts{})
+	n := label.New("raw", label.Opt{Events: true, ViewEvents: true})
+	plain := label.New("plain", label.Opt{})
 	root.Add(n)
 	root.Add(plain)
 	require.NotZero(t, n.EventsEnabled())
@@ -75,27 +75,27 @@ func TestEventsEnableRawDelivery(t *testing.T) {
 }
 
 func TestBindOnUnbind(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 	calls := 0
 	kit.On(root, kit.Handlers{Click: func() { calls++ }})
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.Deliver(root, kit.ClickEvent{N: root.BaseWidget()})
 	require.Equal(t, 1, calls)
 	kit.Unbind(ctx)
 	ctx.Deliver(root, kit.ClickEvent{N: root.BaseWidget()})
 	require.Equal(t, 1, calls)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	ctx.Deliver(root, kit.ClickEvent{N: root.BaseWidget()})
 	require.Equal(t, 2, calls)
 }
 
 func TestListViewFacadeDispatch(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 	defer ctx.Free()
-	n := lists.NewListView([]string{"one", "two"}, 0, lists.ListViewOpts{})
+	n := list.New([]string{"one", "two"}, 0, list.Opt{})
 	root.Add(n)
 	renamed, activated := "", -1
 	kit.On(n, kit.Handlers{

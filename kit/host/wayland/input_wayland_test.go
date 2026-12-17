@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -76,7 +77,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	t.Helper()
 	rec := &inputRecorder{}
 	widget := &inputRecorderWidget{rec: rec}
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	n := kit.InitBase(widget)
 	root.Add(n)
 
@@ -236,8 +237,8 @@ func TestWaylandTouchHandlersLive(t *testing.T) {
 
 func TestContactsCancelOnlyOneWindow(t *testing.T) {
 	h := &hostState{}
-	a := &Window{ctx: kit.NewContext(kit.NewColumn()), open: true}
-	b := &Window{ctx: kit.NewContext(kit.NewColumn()), open: true}
+	a := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
+	b := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
 	h.contacts[0] = Contact{win: a, id: 1}
 	h.contacts[1] = Contact{win: b, id: 2}
 	h.contactsCancel(a)

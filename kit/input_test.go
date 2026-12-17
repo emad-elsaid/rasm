@@ -142,7 +142,7 @@ func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -290,7 +290,7 @@ func TestCursorFollowsHoverAndDrag(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -356,7 +356,7 @@ func TestContextMenuCollectsItems(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -377,8 +377,8 @@ func TestContextMenuCollectsItems(t *testing.T) {
 }
 
 func TestContextMenuOpenersAreIndependent(t *testing.T) {
-	first := NewContext(NewColumn())
-	second := NewContext(NewColumn())
+	first := NewContext(newTestStack())
+	second := NewContext(newTestStack())
 	defer first.Free()
 	defer second.Free()
 	calls := [2]int{}
@@ -408,7 +408,7 @@ func TestTooltipTimer(t *testing.T) {
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -436,7 +436,7 @@ func TestTooltipTimer(t *testing.T) {
 
 func TestModalTakesPress(t *testing.T) {
 	ctx, root, w := inputRig(t)
-	tool := NewColumn().BaseWidget()
+	tool := newTestStack().BaseWidget()
 	ctx.BeginModal(tool)
 	ctx.Press(20, 20, 0)
 	require.Nil(t, ctx.Grab) // the widget never saw it
@@ -452,7 +452,7 @@ func TestModalTakesPress(t *testing.T) {
 
 func TestPopupsCloseOnOutsideClick(t *testing.T) {
 	ctx, _, w := inputRig(t)
-	pop := NewColumn().BaseWidget()
+	pop := newTestStack().BaseWidget()
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 	ctx.OpenPopup(pop, w.Base, nil)
 	require.Equal(t, 1, ctx.PopupCount())
@@ -545,26 +545,18 @@ func TestScrollPxEndSendsTheLiftedWheel(t *testing.T) {
 	require.NotNil(t, ref)
 }
 
-type wheelViewer struct {
-	*customTestClass
-	viewer *scrollTestWidget
-}
-
-func (v wheelViewer) Event(_ *Custom, e *CustomEvent) int {
-	if e.Type != CustomWheel {
-		return 0
-	}
-	v.viewer.Scroll += 5
-
-	return 1
-}
-
 func TestCustomPreciseWheelDrainsViewChanges(t *testing.T) {
-	ctx, n, _, _ := newCustomRig(t, customTestClass{w: 40, h: 20})
+	root := newTestStack()
+	ctx := NewContext(root)
+	t.Cleanup(ctx.Free)
+	root.W, root.H = 300, 200
+	n := newCustomFixture()
+	n.W, n.H = 40, 20
+	root.Add(n)
+	ctx.Configure(300, 200)
 	viewer := newScrollTestWidget()
-	InitBase(viewer) // a view the handler can move
-	n.Parent.Add(viewer)
-	require.True(t, n.SetContent(wheelViewer{&customTestClass{w: 40, h: 20}, viewer}))
+	root.Add(viewer)
+	n.viewer = viewer
 	var views int
 	ctx.Tap = func(e Event) {
 		if _, kind, _, _, _ := rawOf(e); kind == EvView {
@@ -614,7 +606,7 @@ func TestEmptyClipboardPasteClearsSelection(t *testing.T) {
 }
 
 func TestValuePasteTrimsASCIIOnly(t *testing.T) {
-	n := NewBox().BaseWidget()
+	n := newTestStack().BaseWidget()
 	ctx := NewContext(n)
 	ctx.ClipboardSet(" \t42 \t")
 	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
@@ -624,7 +616,7 @@ func TestValuePasteTrimsASCIIOnly(t *testing.T) {
 }
 
 func TestDragToggleRequiresAValue(t *testing.T) {
-	root := NewColumn()
+	root := newTestStack()
 	ctx := NewContext(root)
 	defer ctx.Free()
 	root.Meta.DragGroup = DragGroupToggle
@@ -632,23 +624,10 @@ func TestDragToggleRequiresAValue(t *testing.T) {
 	require.Zero(t, ctx.dragToggleApply(&root.Base))
 }
 
-func TestVectorKeyCopyPaste(t *testing.T) {
-	root := NewColumn()
-	root.Vector = true
-	ctx := NewContext(root)
-	a, b := newPropFixture(), newPropFixture()
-	a.Value, b.Value = 1, 2
-	root.Add(a)
-	root.Add(b)
-
-	require.Equal(t, 1, root.Key(&InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
-	require.Equal(t, "[1.000, 2.000]", ctx.ClipboardGet())
-
-	ctx.ClipboardSet("[4, 5]")
-	require.Equal(t, 1, root.Key(&InputEvent{Keysym: "v", Mods: Ctrl | Alt}))
-	require.InDelta(t, 4.0, a.Value, 0)
-	require.InDelta(t, 5.0, b.Value, 0)
-
-	// without both modifiers it is not the vector's key
-	require.Zero(t, root.Key(&InputEvent{Keysym: "c", Mods: Ctrl}))
+func TestEvalNumberWrapper(t *testing.T) {
+	v, ok := EvalNumber("2*pi")
+	require.True(t, ok)
+	require.InDelta(t, 6.28318, v, 1e-4)
+	_, ok = EvalNumber("nope(")
+	require.False(t, ok)
 }

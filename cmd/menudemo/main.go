@@ -11,13 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	menuw "github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	piew "github.com/emad-elsaid/bui-go/kit/widgets/pie"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
 )
 
 // closeRGB: each color channel within d.
@@ -30,7 +34,7 @@ func main() {
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	flag.Parse()
 
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
@@ -73,43 +77,43 @@ func main() {
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
-func buildMenuBar(root *kit.Column) *menus.Menubutton {
-	bar := menus.NewEmptyMenuBar()
-	file := menus.NewEmptyMenuButton()
+func buildMenuBar(root *column.Column) *menubutton.Menubutton {
+	bar := menubar.New(menubar.Opt{})
+	file := menubutton.New("", nil, menubutton.Opt{})
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	file.SetMenuItems([]menus.MenuItem{
+	file.SetMenuItems([]menuw.MenuItem{
 		{Text: "New", Shortcut: "Ctrl+N"},
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := menus.NewEmptyMenuButton()
+	edit := menubutton.New("", nil, menubutton.Opt{})
 	edit.Text = "Edit"
 	edit.Weight = 0
-	edit.SetMenuItems([]menus.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z"}})
+	edit.SetMenuItems([]menuw.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)
 
 	// blank space so the tooltip sits above the panel title
-	spacer := kit.NewSeparator()
+	spacer := separator.New(separator.Opt{})
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	panel := panel.NewPanel("")
+	panel := panel.New("", panel.Opt{})
 	panel.Text = "Menus and tooltips"
 	body := panel.Body
-	body.Add(kit.NewLabel("The File menu is opened programmatically; Auto Save is the current item,"))
-	body.Add(kit.NewLabel("Open... is hovered. The tooltip is laid out by the timer path."))
-	body.Add(kit.NewLabel("A pie menu replaces the view for the second capture."))
+	body.Add(label.New("The File menu is opened programmatically; Auto Save is the current item,", label.Opt{}))
+	body.Add(label.New("Open... is hovered. The tooltip is laid out by the timer path.", label.Opt{}))
+	body.Add(label.New("A pie menu replaces the view for the second capture.", label.Opt{}))
 	root.Add(panel)
 
 	return file
 }
 
-func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menus.Menu, kit.Rect, uint32) {
-	menu := menus.OpenMenu(ctx, file, []kit.MenuItem{
+func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menuw.Menu, kit.Rect, uint32) {
+	menu := menuw.OpenMenu(ctx, file, []kit.MenuItem{
 		{Text: "New", Icon: kit.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: kit.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
@@ -138,7 +142,7 @@ func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menus.Menu
 	return menu, tip, beforeTip
 }
 
-func checkMenu(win kit.HostWindow, menu *menus.Menu, tip kit.Rect, beforeTip uint32) {
+func checkMenu(win kit.HostWindow, menu *menuw.Menu, tip kit.Rect, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()
@@ -155,14 +159,14 @@ func checkMenu(win kit.HostWindow, menu *menus.Menu, tip kit.Rect, beforeTip uin
 		demoutil.Ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200,
 	)
 
-	cur := menus.MenuRowRect(menu, 3)
+	cur := menuw.MenuRowRect(menu, 3)
 	curPx := demoutil.Px(r, cur.Xmin+6, cur.Ymin+cur.H()/2)
-	hov := menus.MenuRowRect(menu, 1)
+	hov := menuw.MenuRowRect(menu, 1)
 	hovPx := demoutil.Px(r, hov.Xmin+6, hov.Ymin+hov.H()/2)
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
 	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
-		menu.X, menu.Y, menu.W, menu.H, menus.MenuRowCount(menu), curPx, hovPx)
+		menu.X, menu.Y, menu.W, menu.H, menuw.MenuRowCount(menu), curPx, hovPx)
 
 	demoutil.Check("tooltip rect is inside the window",
 		tip.Xmin >= 0 && tip.Ymin >= 0 && tip.Xmax <= W && tip.Ymax <= H && tip.W() > 0)
@@ -180,7 +184,7 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 	ctx.ClosePopups()
 	ctx.TipShown, ctx.TipNode, ctx.Hover = 0, nil, nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
-	pie := kit.As[*menus.Pie](menus.OpenPie(ctx, []kit.MenuItem{
+	pie := kit.As[*piew.Pie](piew.OpenPie(ctx, []kit.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -200,11 +204,11 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 	west := demoutil.Px(r, cx-ring, cy)
 
 	demoutil.Check("pie rows grow outward",
-		menus.MenuRowRect(pie, 1).Xmin > menus.MenuRowRect(pie, 0).Xmax &&
-			menus.MenuRowRect(pie, 3).Ymin < menus.MenuRowRect(pie, 2).Ymin)
+		menuw.MenuRowRect(pie, 1).Xmin > menuw.MenuRowRect(pie, 0).Xmax &&
+			menuw.MenuRowRect(pie, 3).Ymin < menuw.MenuRowRect(pie, 2).Ymin)
 	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
 	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
-		cx, cy, east, west, pie.Hot, menus.MenuRowCount(pie))
+		cx, cy, east, west, pie.Hot, menuw.MenuRowCount(pie))
 }

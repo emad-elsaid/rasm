@@ -22,10 +22,8 @@ The first five snippets are the body of `main`. Start with these imports:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 ```
 
@@ -35,22 +33,21 @@ Create `main.go`. The first version is a static window:
 :::
 
 `app.NewAppWith` builds the app and root tree; here it also sets a compact window
-size for the live preview. Widgets come from feature packages such as
-`kit/widgets/controls`, which you import explicitly.
+size for the live preview. Import each widget from `github.com/emad-elsaid/bui-go/kit/widgets/<name>` as you need it.
 
 ## 2. Arrange the controls
 
-Add a text field and a button in a row, then put that row under the heading:
+Import `text`, `button`, and `row`. Add a text field and a button in a row under the heading:
 
 ::: example todo-step-2
 :::
 
-`kit.NewRow` and `kit.NewColumn` are containers. They are nodes in the same tree as
+`row.New` and `column.New` are containers. They are nodes in the same tree as
 buttons and labels. The parent controls how its children are arranged.
 
 ## 3. Add a task on click
 
-Give the Add button a click callback and append a task to a column. For now,
+Import `box`, `column`, and `scroll`. Give the Add button a click callback and append a task to a column. For now,
 every click adds the same “New task”; the next step connects the text field:
 
 ::: example todo-step-3
@@ -77,7 +74,7 @@ the context notices the change and redraws the affected area.
 
 ## 5. Add task descriptions
 
-Add an optional description field and show its text inside each task card. The
+Import `textarea`. Add an optional description field and show its text inside each task card. The
 heading, title input, Add button, and task list are all still there:
 
 ::: example todo-step-5
@@ -85,7 +82,7 @@ heading, title input, Add button, and task list are all still there:
 
 ## 6. Mark tasks complete
 
-Add `github.com/emad-elsaid/bui-go/kit` to the imports for the task card’s node.
+Import `checkbox` and `github.com/emad-elsaid/bui-go/kit` for the task card.
 From here on, put the snippet at package level and call `buildApp` from `main`:
 
 ```go
@@ -151,7 +148,7 @@ lay out its nodes, drive input through its context, and assert on Go state:
 ```go
 func TestAddButton(t *testing.T) {
 	added := false
-	button := controls.NewButton("Add", controls.ButtonOpts{
+	button := button.New("Add", button.Opt{
 		OnClick: func() { added = true },
 	})
 	app := app.NewAppWith("To-do", [2]int{420, 320}, app.AppOpts{}, button)
@@ -168,7 +165,7 @@ func TestAddButton(t *testing.T) {
 }
 ```
 
-Import `testing`, `kit/app` and `kit/widgets/controls` in the test file. See
+Import `testing`, `kit/app` and `kit/widgets/button` in the test file. See
 [Headless Testing](/guide/testing) for pixel checks and more input methods.
 
 ## What you built

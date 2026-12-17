@@ -1,14 +1,13 @@
 # Num
 
-A generic numeric field accepting either `int` or `float64`. An `int` value
-infers integer mode; a `float64` starts in floating-point mode.
+Use `number.New` for both integer and floating-point fields. Set `Integer` to enable integer mode.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `label` | `string` | Field label. |
-| `value` | `int` or `float64` | Initial value; its type selects integer mode. |
+| `value` | `float64` | Initial value. |
 | `Min`, `Max` | `*float64` | Optional numeric bounds. |
 | `Step` | `*float64` | Drag and keyboard increment. |
 | `Precision` | `*int` | Decimal places displayed. |
@@ -39,7 +38,7 @@ A floating-point value starts with fractional number behavior.
 
 ### Integer sample count
 
-Passing an `int` selects integer mode; bounds remain configurable.
+Setting `Integer: true` selects integer mode; bounds remain configurable.
 
 ::: example num alternate
 :::

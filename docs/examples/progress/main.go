@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
 )
 
 func main() {
@@ -16,16 +15,16 @@ func main() {
 		return
 	}
 	// #region progress
-	node := meter.NewProgress(0.68)
+	node := progress.New(0.68, progress.Opt{})
 	// #endregion progress
 	example.Show("progress", 440, 100, node)
 }
 
 func alternate() {
 	// #region progress-alternate
-	node := meter.NewProgress(
+	node := progress.New(
 		1,
-		meter.ProgressOpts{Text: "Complete"},
+		progress.Opt{Text: "Complete"},
 	)
 	// #endregion progress-alternate
 	example.Show("progress", 440, 100, node)

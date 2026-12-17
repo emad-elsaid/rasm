@@ -1,6 +1,13 @@
 # Widgets
 
-Constructors take zero or one option struct. Zero values keep the kit defaults.
+Import `kit/widgets/<name>` and call `<name>.New`. Pass required inputs, then
+one `Opt` by value, then children. Use `Opt{}` for defaults. Widgets without
+options omit that parameter.
+
+```go
+row.New(row.Opt{}, label.New("Name", label.Opt{}), text.New("", "Cube", text.Opt{}))
+```
+
 Optional numeric settings use pointers (for example `new(12)` or `new(0.0)`),
 so nil means “use the default” and zero remains an explicit value.
 

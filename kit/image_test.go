@@ -194,7 +194,7 @@ func TestImageCacheNotify(t *testing.T) {
 }
 
 func TestContextFreeForgetsImageWaiters(t *testing.T) {
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	src := imageSourceGet("nowhere.png")
 	require.NotNil(t, src)
 	src.waiters = map[*Context]imageWaiter{ctx: {rect: Rect{0, 0, 4, 4}}}

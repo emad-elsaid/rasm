@@ -11,29 +11,34 @@ import (
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/gpu"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/hsvcircle"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/valuestrip"
 )
 
 func picker(timeout time.Duration, dump string) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	kit.SetAnimations(false)
 
-	root.Add(kit.NewLabel("Color picker: click the swatch to open the HSV wheel popup"))
-	row := kit.NewRow()
-	sw := colorpicker.NewSwatch()
+	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
+	row := roww.New(roww.Opt{})
+	sw := swatch.New("", kit.Color{}, swatch.Opt{})
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)
-	row.Add(kit.NewLabel("swatch with alpha 0.65"))
+	row.Add(label.New("swatch with alpha 0.65", label.Opt{}))
 	root.Add(row)
 
 	if !host.Supported() {
@@ -74,7 +79,7 @@ func picker(timeout time.Duration, dump string) {
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
-func checkPicker(win kit.HostWindow, picker *colorpicker.ColorPicker, sw *colorpicker.Swatch) {
+func checkPicker(win kit.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
 	W, H := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()
@@ -108,8 +113,8 @@ func checkPicker(win kit.HostWindow, picker *colorpicker.ColorPicker, sw *colorp
 
 func checkWheel(
 	r *gpu.Raster,
-	area *colorpicker.HSVCircle,
-	strip *colorpicker.ValueStrip,
+	area *hsvcircle.HSVCircle,
+	strip *valuestrip.ValueStrip,
 ) (uint32, uint32, uint32, uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
 	rad := min(area.W, area.H)/2 - 1
@@ -134,7 +139,7 @@ func checkWheel(
 	return center, rightPx, top, bot
 }
 
-func checkSliders(r *gpu.Raster, sl0, sl1, alpha *number.Slider) (uint32, uint32) {
+func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32) {
 	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
 	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)
@@ -146,7 +151,7 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *number.Slider) (uint32, uint32
 	return al, ar
 }
 
-func checkHex(hex *text.Text, sw *colorpicker.Swatch) {
+func checkHex(hex *text.Text, sw *swatch.Swatch) {
 	hexText := hex.Text
 	hc, ok := kit.ParseHex(hexText, 1)
 	swc := sw.ColorValue()
@@ -157,7 +162,7 @@ func checkHex(hex *text.Text, sw *colorpicker.Swatch) {
 			kit.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
 }
 
-func checkDropper(win kit.HostWindow, ctx *kit.Context, sw *colorpicker.Swatch, dropper *controls.Button) {
+func checkDropper(win kit.HostWindow, ctx *kit.Context, sw *swatch.Swatch, dropper *button.Button) {
 	W, _ := win.GetSize()
 	r := win.Raster()
 	theme := kit.ActiveTheme()

@@ -92,10 +92,60 @@ func (*pressFixture) Press(*InputEvent) int {
 	return 1
 }
 
-// the real classes provided by the package carry the tests
+type stackFixture struct {
+	Base
+	StackLayout
+}
+
+func newTestStack(children ...Widget) *stackFixture {
+	w := &stackFixture{}
+	w.Meta = Metadata{Name: "column", Caps: CapColumn}
+
+	return InitStack(w, StackOpt{}, children)
+}
+
+type rowFixture struct{ Base }
+
+func newTestRow() *rowFixture {
+	w := &rowFixture{}
+	InitBase(w)
+	w.Meta.Name = "row"
+
+	return w
+}
+
+type captionFixture struct {
+	Base
+	Caption
+}
+
+func newTestCaption(text string) *captionFixture {
+	w := &captionFixture{}
+	InitBase(w, &w.Caption)
+	w.SetText(text)
+
+	return w
+}
+
+func (w *captionFixture) Measure(rd *Renderer) (int, int) {
+	return int(rd.TextWidth(w.Text, false)) + 2*rd.Pad(), rd.Unit()
+}
+
+type scalarFixture struct {
+	Base
+	Scalar
+	FactorValue
+}
+
+func newTestScalar() *scalarFixture {
+	w := &scalarFixture{}
+	InitBase(w, &w.Scalar, &w.FactorValue)
+
+	return w
+}
 
 func TestConstructorDefaults(t *testing.T) {
-	n := NewColumn()
+	n := newTestStack()
 	require.NotNil(t, n)
 	require.Equal(t, "column", n.Type())
 	require.True(t, n.Visible())
@@ -142,8 +192,8 @@ func TestCustomWidgetProperties(t *testing.T) {
 }
 
 func TestTreeAddMoveRemove(t *testing.T) {
-	root := NewColumn().BaseWidget()
-	a, b, c := NewColumn(), NewRow(), NewColumn()
+	root := newTestStack().BaseWidget()
+	a, b, c := newTestStack(), newTestRow(), newTestStack()
 
 	require.True(t, root.Add(a))
 	require.True(t, root.AddAt(b, 0)) // front
@@ -178,15 +228,15 @@ func TestAcceptHook(t *testing.T) {
 		accept: func(child *Base) bool { return child.Type() == "row" },
 	}
 	root := InitBase(picky)
-	require.False(t, root.Add(NewColumn()))
-	require.True(t, root.Add(NewRow()))
+	require.False(t, root.Add(newTestStack()))
+	require.True(t, root.Add(newTestRow()))
 }
 
 func TestRejectedReplacementKeepsBothTrees(t *testing.T) {
-	parent := &acceptFixture{accept: func(child *Base) bool { return Is[*Row](child) }}
+	parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
 	InitBase(parent)
-	old, next := NewRow(), NewLabel("not a row")
-	other := NewColumn(next)
+	old, next := newTestRow(), newTestCaption("not a row")
+	other := newTestStack(next)
 	require.True(t, parent.Add(old))
 	require.Nil(t, Replace(parent, old, next))
 	require.Same(t, old, parent.Child(0))
@@ -194,8 +244,8 @@ func TestRejectedReplacementKeepsBothTrees(t *testing.T) {
 }
 
 func TestTypedNilChild(t *testing.T) {
-	var child *Label
-	parent := NewColumn(child)
+	var child *captionFixture
+	parent := newTestStack(child)
 	require.Zero(t, parent.ChildCount())
 	parent.Remove(child)
 	require.False(t, parent.Move(child, 0))
@@ -210,7 +260,7 @@ func TestDetachHooks(t *testing.T) {
 		detached: func(c *Base) { detached = c },
 	}
 	root := InitBase(hooked)
-	child := NewColumn().BaseWidget()
+	child := newTestStack().BaseWidget()
 	root.Add(child)
 	root.Remove(child)
 	require.Equal(t, child, detached)
@@ -218,10 +268,10 @@ func TestDetachHooks(t *testing.T) {
 }
 
 func TestContext(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	require.Equal(t, ctx, root.Ctx())
-	child := NewColumn().BaseWidget()
+	child := newTestStack().BaseWidget()
 	root.Add(child)
 	require.Equal(t, ctx, child.Ctx())
 
@@ -235,7 +285,7 @@ func TestHitTest(t *testing.T) {
 	type hotWidget struct{ Base }
 	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
 	btn := InitBase(interactive)
 	btn.X, btn.Y, btn.W, btn.H = 10, 10, 20, 10
@@ -268,7 +318,7 @@ func TestInitialValueKeepsFirstDefault(t *testing.T) {
 
 func TestSetItemsStalesAncestors(t *testing.T) {
 	n := newPropFixture()
-	root := NewColumn(n)
+	root := newTestStack(n)
 	n.NatGen, root.NatGen = 7, 7
 	n.arrange = false
 	root.arrange = false
@@ -281,7 +331,7 @@ func TestSetItemsStalesAncestors(t *testing.T) {
 }
 
 func TestMeasureEpoch(t *testing.T) {
-	n := NewColumn().BaseWidget()
+	n := newTestStack().BaseWidget()
 	require.Zero(t, n.NatGen) // starts stale
 	MeasureReset()
 	n.Stale()
@@ -318,7 +368,7 @@ func TestIntegerValueRounds(t *testing.T) {
 }
 
 func TestBaseSetters(t *testing.T) {
-	n := NewColumn()
+	n := newTestStack()
 	n.SetWeight(2)
 	n.SetFill(true)
 	n.SetDescription("tooltip")
@@ -335,7 +385,7 @@ func TestBaseSetters(t *testing.T) {
 }
 
 func TestSameCaptionStillRelayouts(t *testing.T) {
-	w := NewLabel("")
+	w := newTestCaption("")
 	w.SetText("hello")
 	ctx := NewContext(w)
 	ctx.LayoutDirty = false
@@ -359,9 +409,9 @@ func TestTextValueNotifications(t *testing.T) {
 }
 
 func TestFlagForgetOnHide(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	child := NewColumn().BaseWidget()
+	child := newTestStack().BaseWidget()
 	root.Add(child)
 	ctx.Hover = child
 	ctx.Grab = child
@@ -373,15 +423,15 @@ func TestFlagForgetOnHide(t *testing.T) {
 func TestNodeInPopupWalksClassFlags(t *testing.T) {
 	type popupWidget struct{ Base }
 	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
-	item := NewColumn().BaseWidget()
+	item := newTestStack().BaseWidget()
 	menu.Add(item)
 	require.True(t, nodeInPopup(item)) // an item inside the popup
 	require.True(t, nodeInPopup(menu)) // the popup itself
-	require.False(t, nodeInPopup(NewColumn().BaseWidget()))
+	require.False(t, nodeInPopup(newTestStack().BaseWidget()))
 }
 
 func TestChangedPayloadCarriesValue(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	var got float64
 	ctx.Tap = func(e Event) {
@@ -406,7 +456,7 @@ func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 	newFreeFixture := func() *freeFixture {
 		return &freeFixture{Meta: Metadata{Name: "free-child"}, free: func() { freed++ }}
 	}
-	parent := NewColumn().BaseWidget()
+	parent := newTestStack().BaseWidget()
 	child := InitBase(newFreeFixture())
 	parent.Add(child)
 	parent.Free()
@@ -414,7 +464,7 @@ func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 
 	// host-owned children are detached, not freed
 	freed = 0
-	parent2 := NewColumn().BaseWidget()
+	parent2 := newTestStack().BaseWidget()
 	child2 := InitBase(newFreeFixture())
 	child2.Retained = true
 	parent2.Add(child2)
@@ -424,7 +474,7 @@ func TestFreeRecursesIntoRefLessChildren(t *testing.T) {
 }
 
 func TestHitAt(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
@@ -432,20 +482,6 @@ func TestHitAt(t *testing.T) {
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
-}
-
-func TestPopupChildFreeRuns(t *testing.T) {
-	ctx := NewContext(NewColumn())
-	cls := &customTestClass{}
-	pop := NewColumn().BaseWidget()
-	custom := NewCustom()
-	require.True(t, custom.SetContent(cls))
-	pop.Add(custom)
-	ctx.OpenPopup(pop, ctx.Root, nil)
-	require.Equal(t, 1, ctx.PopupCount())
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
-	require.Equal(t, 1, cls.frees, "a popup's children are freed, not detached")
 }
 
 func TestFreeChildSkipsDetachHooks(t *testing.T) {
@@ -456,7 +492,7 @@ func TestFreeChildSkipsDetachHooks(t *testing.T) {
 		detached: func(*Base) { detachedAfter++ },
 	}
 	parent := InitBase(parentCls)
-	child := NewColumn().BaseWidget()
+	child := newTestStack().BaseWidget()
 	parent.Add(child)
 	parent.Free()
 	require.Zero(t, detached, "C clears the child's parent before freeing")

@@ -20,7 +20,7 @@ func bindingCount() int {
 
 func TestUnbindLeavesNoMapEntry(t *testing.T) {
 	before := bindingCount()
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	Bind(ctx)
 	require.Equal(t, before+1, bindingCount())
 	Unbind(ctx)
@@ -30,7 +30,7 @@ func TestUnbindLeavesNoMapEntry(t *testing.T) {
 func TestDroppedContextReleasesItsBinding(t *testing.T) {
 	before := bindingCount()
 	func() {
-		ctx := NewContext(NewColumn())
+		ctx := NewContext(newTestStack())
 		Bind(ctx)
 		ctx.Free() // the kit's own registry would otherwise keep it alive
 	}()
@@ -42,7 +42,7 @@ func TestDroppedContextReleasesItsBinding(t *testing.T) {
 }
 
 func TestUnbindKeepsCallerReplacedOn(t *testing.T) {
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	Bind(ctx)
 	called := false
 	ctx.On = func(Event) { called = true }
@@ -53,7 +53,7 @@ func TestUnbindKeepsCallerReplacedOn(t *testing.T) {
 
 func TestDispatchRacesUnbindSafely(t *testing.T) {
 	for range 50 {
-		ctx := NewContext(NewColumn())
+		ctx := NewContext(newTestStack())
 		Bind(ctx)
 		on := ctx.On
 		var wg sync.WaitGroup

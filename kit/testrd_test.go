@@ -4,8 +4,6 @@
 package kit
 
 import (
-	"testing"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
@@ -17,10 +15,4 @@ func testFrame(r *gpu.Raster) *Renderer {
 	testRD.BeginFrame(r, r.Width(), r.Height())
 
 	return testRD
-}
-
-func regionSetup(t *testing.T) {
-	t.Helper()
-	SetScale(1)
-	MeasureReset()
 }

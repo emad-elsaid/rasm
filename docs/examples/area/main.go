@@ -4,10 +4,12 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
 )
 
 func main() {
@@ -17,15 +19,15 @@ func main() {
 		return
 	}
 	// #region area
-	body := kit.NewColumn(kit.NewLabel("Editor contents", kit.LabelOpts{}))
-	area := screen.NewAreaWith(
+	body := column.New(column.Opt{}, label.New("Editor contents", label.Opt{}))
+	area := area.New(
 		"Image Editor",
 		body,
-		screen.AreaOpts{
+		area.Opt{
 			Header: []kit.Widget{
-				kit.NewLabel("View", kit.LabelOpts{}),
-				kit.NewSeparator(kit.SeparatorOpts{}),
-				kit.NewLabel("Image", kit.LabelOpts{}),
+				label.New("View", label.Opt{}),
+				separator.New(separator.Opt{}),
+				label.New("Image", label.Opt{}),
 			},
 		},
 	)
@@ -35,17 +37,18 @@ func main() {
 
 func alternate() {
 	// #region area-alternate
-	body := kit.NewColumn(
-		kit.NewLabel("Scene contents", kit.LabelOpts{}),
+	body := column.New(
+		column.Opt{},
+		label.New("Scene contents", label.Opt{}),
 	)
-	area := screen.NewAreaWith(
+	area := area.New(
 		"Scene Editor",
 		body,
-		screen.AreaOpts{
+		area.Opt{
 			Header: []kit.Widget{
-				kit.NewLabel("Scene", kit.LabelOpts{}),
-				kit.NewSeparator(kit.SeparatorOpts{}),
-				kit.NewLabel("Objects", kit.LabelOpts{}),
+				label.New("Scene", label.Opt{}),
+				separator.New(separator.Opt{}),
+				label.New("Objects", label.Opt{}),
 			},
 		},
 	)

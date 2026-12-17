@@ -4,10 +4,11 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 )
 
 func main() {
@@ -17,18 +18,18 @@ func main() {
 		return
 	}
 	// #region two-area-screen
-	first := screen.NewAreaWith(
+	first := area.New(
 		"Timeline",
-		kit.NewColumn(kit.NewLabel("Frames 1–120", kit.LabelOpts{})),
-		screen.AreaOpts{},
+		column.New(column.Opt{}, label.New("Frames 1–120", label.Opt{})),
+		area.Opt{},
 	)
-	second := screen.NewAreaWith(
+	second := area.New(
 		"Properties",
-		kit.NewColumn(kit.NewLabel("Transform", kit.LabelOpts{})),
-		screen.AreaOpts{},
+		column.New(column.Opt{}, label.New("Transform", label.Opt{})),
+		area.Opt{},
 	)
-	workspace := screen.NewTwoAreaScreen(
-		screen.ScreenOpts{
+	workspace := screen.New(
+		screen.Opt{
 			Axis:   screen.AxisH,
 			Factor: 0.7,
 		},
@@ -41,18 +42,18 @@ func main() {
 
 func alternate() {
 	// #region two-area-screen-alternate
-	first := screen.NewAreaWith(
+	first := area.New(
 		"Timeline",
-		kit.NewColumn(kit.NewLabel("Frames 1–120", kit.LabelOpts{})),
-		screen.AreaOpts{},
+		column.New(column.Opt{}, label.New("Frames 1–120", label.Opt{})),
+		area.Opt{},
 	)
-	second := screen.NewAreaWith(
+	second := area.New(
 		"Properties",
-		kit.NewColumn(kit.NewLabel("Transform", kit.LabelOpts{})),
-		screen.AreaOpts{},
+		column.New(column.Opt{}, label.New("Transform", label.Opt{})),
+		area.Opt{},
 	)
-	workspace := screen.NewTwoAreaScreen(
-		screen.ScreenOpts{
+	workspace := screen.New(
+		screen.Opt{
 			Axis:   screen.AxisV,
 			Factor: 0.4,
 		},

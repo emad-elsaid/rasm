@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
 )
 
 func main() {
@@ -16,9 +16,9 @@ func main() {
 		return
 	}
 	// #region menu-button
-	button := menus.NewMenuButton(
+	button := menubutton.New(
 		"Edit",
-		[]menus.MenuItem{
+		[]menu.MenuItem{
 			{
 				Text:     "Undo",
 				Shortcut: "Ctrl Z",
@@ -26,7 +26,7 @@ func main() {
 			},
 			{Text: "Redo", Disabled: true},
 		},
-		menus.MenuButtonOpts{Icon: "MENU"},
+		menubutton.Opt{Icon: "MENU"},
 	)
 	// #endregion menu-button
 	example.Show("Menu button", 420, 120, button)
@@ -34,19 +34,19 @@ func main() {
 
 func alternate() {
 	// #region menu-button-alternate
-	button := menus.NewMenuButton(
+	button := menubutton.New(
 		"File",
-		[]menus.MenuItem{
+		[]menu.MenuItem{
 			{Text: "Open", Shortcut: "Ctrl O"},
 			{
 				Text: "Export",
-				Sub: []menus.MenuItem{
+				Sub: []menu.MenuItem{
 					{Text: "PNG"},
 					{Text: "SVG"},
 				},
 			},
 		},
-		menus.MenuButtonOpts{Icon: "FILE"},
+		menubutton.Opt{Icon: "FILE"},
 	)
 	// #endregion menu-button-alternate
 	example.Show("Menu button alternate", 420, 120, button)

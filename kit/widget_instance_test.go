@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,7 +36,7 @@ func (b *counterButton) Press(*kit.InputEvent) int {
 }
 
 func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	first := newCounterButton()
 	second := newCounterButton()
 	require.Equal(t, "counter", first.Type())
@@ -61,7 +63,7 @@ func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
 	require.Equal(t, 2, first.clicks)
 	require.Zero(t, second.clicks)
 
-	row := kit.NewRow()
+	row := row.New(row.Opt{})
 	require.True(t, root.Add(row))
 	require.True(t, row.Add(first))
 	require.Same(t, row.BaseWidget(), first.Parent)
@@ -71,8 +73,8 @@ func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
 }
 
 func TestTypedRootAndHeaderOwnTheirBase(t *testing.T) {
-	root := kit.NewColumn()
-	header := kit.NewColumn()
+	root := column.New(column.Opt{})
+	header := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 
@@ -84,7 +86,7 @@ func TestTypedRootAndHeaderOwnTheirBase(t *testing.T) {
 }
 
 func TestWidgetOperationsAcceptConcreteWidgets(t *testing.T) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	button := newCounterButton()
 	require.True(t, root.Add(button))
 	ctx := kit.NewContext(root)
@@ -97,7 +99,7 @@ func TestWidgetOperationsAcceptConcreteWidgets(t *testing.T) {
 	kit.Relayout(button)
 	require.True(t, ctx.LayoutDirty)
 
-	textarea := text.NewEmptyTextArea()
+	textarea := textarea.New("", textarea.Opt{})
 	require.True(t, root.Add(textarea))
 	ctx.FocusNode(textarea)
 	require.Same(t, textarea.BaseWidget(), ctx.Focus)

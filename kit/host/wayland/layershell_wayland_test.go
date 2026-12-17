@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -101,7 +102,7 @@ func TestWaylandLayerShellLive(t *testing.T) {
 		t.Skip("compositor has no zwlr_layer_shell_v1")
 	}
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("layer test", ctx, 120, 40)
 	require.NoError(t, err)
 	defer win.Free()

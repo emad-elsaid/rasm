@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 func main() {
@@ -16,16 +15,16 @@ func main() {
 		return
 	}
 	// #region text-area
-	node := text.NewTextArea("Notes for this scene")
+	node := textarea.New("Notes for this scene", textarea.Opt{})
 	// #endregion text-area
 	example.Show("text-area", 440, 100, node)
 }
 
 func alternate() {
 	// #region text-area-alternate
-	node := text.NewTextArea(
+	node := textarea.New(
 		"Rendered with a larger editor.",
-		text.TextAreaOpts{Rows: 6},
+		textarea.Opt{Rows: 6},
 	)
 	// #endregion text-area-alternate
 	example.Show("text-area", 440, 150, node)

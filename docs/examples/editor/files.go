@@ -10,19 +10,19 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 type document struct {
 	name, path, saved string
 	crlf              bool
-	input             *text.Textarea
+	input             *textarea.Textarea
 	pane              *pane
 	history           kit.TextUndo
 }
 
 func (d *document) dirty() bool {
-	return text.TextareaText(d.input) != d.saved
+	return textarea.TextareaText(d.input) != d.saved
 }
 
 func (e *editor) pick(p *pane, mode kit.FBMode) {
@@ -137,7 +137,7 @@ func (e *editor) write(d *document, path string) {
 
 		return
 	}
-	src := text.TextareaText(d.input)
+	src := textarea.TextareaText(d.input)
 	data := src
 	if d.crlf {
 		data = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\n", "\r\n")

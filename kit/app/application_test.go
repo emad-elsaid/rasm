@@ -8,16 +8,17 @@ import (
 	"testing"
 	"time"
 
-	application "github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	application "github.com/emad-elsaid/bui-go/kit/app"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNewAppUsesDefaults(t *testing.T) {
-	app := application.NewApp("Defaults", kit.NewLabel("hello"))
+	app := application.NewApp("Defaults", label.New("hello", label.Opt{}))
 	defer app.Close()
 	require.Equal(t, "Defaults", app.Title)
 	require.Equal(t, [2]int{420, 640}, app.Size)
@@ -27,7 +28,7 @@ func TestNewAppUsesDefaults(t *testing.T) {
 }
 
 func TestAppConstructors(t *testing.T) {
-	app := application.NewApp("Default", kit.NewLabel("hello"))
+	app := application.NewApp("Default", label.New("hello", label.Opt{}))
 	require.Equal(t, [2]int{420, 640}, app.Size)
 	app.Close()
 
@@ -48,11 +49,11 @@ func TestAppLifecycleHeadless(t *testing.T) {
 	require.Equal(t, "Test", app.Title)
 
 	clicks := 0
-	btn := controls.NewButton("Go", controls.ButtonOpts{OnClick: func() { clicks++ }})
+	btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 	require.Same(t, btn, app.Add(btn))
 	require.Same(t, btn, app.Root.Child(0))
 	require.Same(t, app.Root, app.Add(nil), "Add with no children returns the root")
-	require.Same(t, app.Root, app.Add(kit.NewLabel("a", kit.LabelOpts{}), kit.NewLabel("b", kit.LabelOpts{})))
+	require.Same(t, app.Root, app.Add(label.New("a", label.Opt{}), label.New("b", label.Opt{})))
 
 	require.NotZero(t, app.Render(320, 240, true))
 	require.NotNil(t, app.Raster)
@@ -90,7 +91,7 @@ func TestNilAppSafe(t *testing.T) {
 	require.Zero(t, app.Render(10, 10, true))
 	require.Nil(t, app.RenderRaster(10, 10, true))
 	require.Equal(t, kit.CursorDefault, app.Cursor())
-	require.Nil(t, app.Add(kit.NewLabel("x", kit.LabelOpts{})))
+	require.Nil(t, app.Add(label.New("x", label.Opt{})))
 	_, err := app.Open()
 	require.ErrorIs(t, err, application.ErrAppClosed)
 	app.Bind("ctrl+s", func() {})
@@ -101,7 +102,7 @@ func TestNilAppSafe(t *testing.T) {
 
 func TestAppOptionsAndHeader(t *testing.T) {
 	pad, gap := 7, 3
-	header := kit.NewRow(kit.NewLabel("header", kit.LabelOpts{}))
+	header := row.New(row.Opt{}, label.New("header", label.Opt{}))
 	app := application.NewAppWith("", [2]int{0, 0}, application.AppOpts{Padding: &pad, Spacing: &gap, Header: header})
 	require.Empty(t, app.Title)
 	require.Equal(t, [2]int{420, 640}, app.Size)
@@ -123,7 +124,7 @@ func TestLiveApp(t *testing.T) {
 	app := application.NewAppWith("BUI Go ui full test", [2]int{240, 160}, application.AppOpts{})
 	defer app.Close()
 	clicks := 0
-	btn := controls.NewButton("Go", controls.ButtonOpts{OnClick: func() { clicks++ }})
+	btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 	app.Add(btn)
 	win, err := app.Open()
 	require.NoError(t, err)

@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package ramp
+
+import (
+	"math"
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRampDefaultsAndEvaluate(t *testing.T) {
+	kit.SetScale(1)
+	ramp := New()
+	require.NotNil(t, ramp)
+	require.Equal(t, "ramp", ramp.Type())
+	require.Equal(t, 2, RampCount(ramp))
+	require.Equal(t, 0, RampActive(ramp))
+
+	pos, c, ok := RampGet(ramp, 0)
+	require.True(t, ok)
+	require.InDelta(t, 0, pos, 0)
+	require.Equal(t, [4]float32{0, 0, 0, 1}, c)
+	pos, c, ok = RampGet(ramp, 1)
+	require.True(t, ok)
+	require.InDelta(t, 1, pos, 0)
+	require.Equal(t, [4]float32{1, 1, 1, 1}, c)
+
+	_, _, ok = RampGet(ramp, -1)
+	require.False(t, ok)
+	_, _, ok = RampGet(ramp, RampCount(ramp))
+	require.False(t, ok)
+
+	out := RampEvaluate(ramp, 0)
+	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	out = RampEvaluate(ramp, 0.5)
+	require.InDelta(t, 0.5, out[0], 1e-6)
+	require.InDelta(t, 0.5, out[1], 1e-6)
+	out = RampEvaluate(ramp, 1)
+	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+	// before the first and after the last stop: clamped
+	out = RampEvaluate(ramp, -2)
+	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	out = RampEvaluate(ramp, 3)
+	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+
+	// ease (smoothstep): x=0.25 -> 0.15625
+	ramp.SetInterpolation(interpEase)
+	out = RampEvaluate(ramp, 0.25)
+	require.InDelta(t, 0.15625, out[0], 1e-6)
+	// constant: the left stop until the right one is reached
+	ramp.SetInterpolation(interpConstant)
+	out = RampEvaluate(ramp, 0.99)
+	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	out = RampEvaluate(ramp, 1)
+	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+	out = RampEvaluate(ramp, 1.01)
+	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+	require.Equal(t, interpConstant, ramp.Interpolation())
+}
+
+func TestRampStopEditing(t *testing.T) {
+	kit.SetScale(1)
+	ramp := New()
+	pos := []float32{0.8, 0, 0.4}
+	cols := [][4]float32{
+		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
+	}
+	RampSet(ramp, pos, cols, 3)
+	require.Equal(t, 3, RampCount(ramp))
+	require.Equal(t, 0, RampActive(ramp))
+	// stored order is untouched; evaluation sorts
+	p, c, _ := RampGet(ramp, 0)
+	require.InDelta(t, 0.8, p, 1e-6)
+	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
+
+	out := RampEvaluate(ramp, 0.2) // black -> white at 0.4, halfway
+	require.InDelta(t, 0.5, out[0], 1e-6)
+	out = RampEvaluate(ramp, 0.6) // white -> red at 0.8, halfway
+	require.InDelta(t, 1, out[0], 1e-6)
+	require.InDelta(t, 0.5, out[1], 1e-6)
+
+	// the active stop's color, clamped nowhere by the API
+	RampSetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
+	_, c, _ = RampGet(ramp, 0)
+	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
+
+	ramp.SetActive(2)
+	require.Equal(t, 2, RampActive(ramp))
+	ramp.SetActivePos(0.25)
+	p, _, _ = RampGet(ramp, 2)
+	require.InDelta(t, 0.25, p, 1e-6)
+	ramp.SetActivePos(2)
+	p, _, _ = RampGet(ramp, 2)
+	require.InDelta(t, 1, p, 1e-6)
+	ramp.AddStopAt(0.5)
+	require.Equal(t, 4, RampCount(ramp))
+	require.Equal(t, 3, ramp.Active())
+	require.Equal(t, 4, ramp.Count())
+
+	checkRampRemoval(t, ramp)
+}
+
+func checkRampRemoval(t *testing.T, ramp *Ramp) {
+	t.Helper()
+	ramp.RemoveActive()
+	require.Equal(t, 3, RampCount(ramp))
+	require.Equal(t, 1, RampActive(ramp)) // first after sorting (pos 0)
+
+	// down to one stop; further removes are no-ops
+	ramp.RemoveActive()
+	ramp.RemoveActive()
+	require.Equal(t, 1, RampCount(ramp))
+	ramp.RemoveActive()
+	require.Equal(t, 1, RampCount(ramp))
+
+	// interpolation and active clamp
+	ramp.SetInterpolation(99)
+	require.Equal(t, interpConstant, ramp.Interpolation())
+	ramp.SetActive(99)
+	require.Equal(t, 0, RampActive(ramp))
+}
+
+func TestRampInteraction(t *testing.T) {
+	kit.SetScale(1)
+	ramp := New()
+	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
+
+	// kit.Ctrl+click adds a stop at the pointer and starts dragging it
+	require.Equal(t, 1, ramp.Press(&kit.InputEvent{X: 110, Mods: kit.Ctrl}))
+	require.Equal(t, 3, RampCount(ramp))
+	require.Equal(t, 2, RampActive(ramp))
+	p, c, _ := RampGet(ramp, 2)
+	require.InDelta(t, 0.5, p, 1e-6)
+	require.InDelta(t, 0.5, c[0], 1e-6)
+
+	// the pointer drags it; kit.Ctrl snaps to tenths
+	require.Equal(t, 1, ramp.Drag(&kit.InputEvent{X: 160, Mods: kit.Ctrl}))
+	p, _, _ = RampGet(ramp, 2)
+	require.InDelta(t, 0.8, p, 1e-6)
+	require.Equal(t, 1, ramp.Release(&kit.InputEvent{}))
+	require.Equal(t, -1, ramp.data.drag)
+
+	// plain press selects the nearest stop and starts a drag
+	require.Equal(t, 1, ramp.Press(&kit.InputEvent{X: 12}))
+	require.Equal(t, 0, RampActive(ramp))
+	require.Equal(t, 0, ramp.data.drag)
+
+	// Delete removes the active stop
+	require.Equal(t, 1, ramp.Key(&kit.InputEvent{Keysym: "Delete"}))
+	require.Equal(t, 2, RampCount(ramp))
+	// kit.Ctrl+Delete is not a removal
+	require.Zero(t, ramp.Key(&kit.InputEvent{Keysym: "Delete", Mods: kit.Ctrl}))
+	require.Equal(t, 2, RampCount(ramp))
+}
+
+func TestRampDraw(t *testing.T) {
+	kit.SetScale(1)
+	r := drawRig(260, 120)
+	ramp := New()
+	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
+	ramp.Draw(testRD)
+
+	bh := bandH(testRD)
+	require.Greater(t, bh, 0)
+	// the band runs black at the left, white at the right
+	left := lum(r, 22, 12+bh/2)
+	right := lum(r, 217, 12+bh/2)
+	mid := lum(r, 120, 12+bh/2)
+	require.Less(t, left, 90)
+	require.Greater(t, right, 700)
+	require.Greater(t, mid, left+100)
+	require.Less(t, mid, right-100)
+	// the stop markers are drawn below the band
+	marker := 0
+
+	for y := 10 + bh; y < 10+bh+15; y++ {
+		for x := 15; x < 230; x++ {
+			if lum(r, x, y) > 200 {
+				marker++
+			}
+		}
+	}
+	require.Greater(t, marker, 5)
+}
+
+func TestRampMeasures(t *testing.T) {
+	kit.SetScale(1)
+	u := testRD.Unit()
+	ramp := New()
+	require.Equal(t, kit.RoleGroup, ramp.Meta.A11yRole)
+	w, h := kit.Natural(ramp, testRD)
+	require.Equal(t, 6*u, w)
+	require.Equal(t, int(math.Round(1.6*float64(u))), h)
+}
+
+func lum(r *gpu.Raster, x, y int) int {
+	p := pixel(r, x, y)
+
+	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
+}
+
+var testRD = kit.NewRenderer()
+
+func drawRig(w, h int) *gpu.Raster {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+
+	return r
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}

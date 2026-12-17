@@ -6,9 +6,8 @@ package main
 import (
 	"embed"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/media"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/image"
 )
 
 //go:embed sample.png
@@ -21,9 +20,9 @@ func main() {
 		return
 	}
 	// #region image
-	image := media.NewImageWith(
+	image := image.New(
 		"sample.png",
-		media.ImageOpts{Fill: true, FS: assets, Fit: "contain"},
+		image.Opt{Fill: true, FS: assets, Fit: "contain"},
 	)
 	// #endregion image
 	example.Show("Image", 420, 300, image)
@@ -31,9 +30,9 @@ func main() {
 
 func alternate() {
 	// #region image-alternate
-	image := media.NewImageWith(
+	image := image.New(
 		"sample.png",
-		media.ImageOpts{Fill: true, FS: assets, Fit: "cover"},
+		image.Opt{Fill: true, FS: assets, Fit: "cover"},
 	)
 	// #endregion image-alternate
 	example.Show("Image alternate", 420, 300, image)

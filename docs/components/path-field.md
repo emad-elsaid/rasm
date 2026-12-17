@@ -1,6 +1,6 @@
 # PathField
 
-`github.com/emad-elsaid/bui-go/kit/templates` provides a path text field with
+`github.com/emad-elsaid/bui-go/kit/widgets/colorramp` provides a path text field with
 a folder button. Without a custom picker, the host's native chooser is used.
 
 ## Attributes
@@ -12,7 +12,7 @@ a folder button. Without a custom picker, the host's native chooser is used.
 | `Directory` | `bool` | Choose folders instead of files. |
 | `OnBrowse` | `func() string` | Custom picker result; return `""` when cancelled. |
 | `OnChange` | `func(string)` | Called when the path is edited. |
-| `StackOpts` | `kit.StackOpts` | Shared description, sizing, visibility, spacing, and padding options. |
+| `StackOpt` | `kit.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 

@@ -9,7 +9,7 @@ Each bulb owns its `On` state. Click it to switch between lit and unlit.
 To build one, embed `kit.Base`, initialize it in the constructor, and
 implement the methods that handle layout, drawing, and input.
 
-<<< @/examples/custom-widget/lamp.go
+<<< @/examples/custom-widget/lamp/widget.go
 
 | Lamp behavior | Effect |
 |---|---|
@@ -21,23 +21,23 @@ implement the methods that handle layout, drawing, and input.
 
 ### Use the Lamp in your app
 
-Put the definition above in `lamp.go` in your `main` package. To open a
-window, add this `main.go` alongside it:
+Put the definition above in `lamp/widget.go` in your module. Import that package from `main.go` using your module path:
 
 ```go
 package main
 
 import (
 	"log"
+	"example.com/myapp/lamp"
 
 	"github.com/emad-elsaid/bui-go/kit/app"
 )
 
 func main() {
-    lamp := NewLamp()
+    lamp := lamp.New()
     lamp.On = true
 
-    app := app.NewApp("Lamp", lamp.BaseWidget())
+    app := app.NewApp("Lamp", lamp)
     defer app.Close()
     if err := app.Run(); err != nil {
         log.Print(err)
@@ -63,7 +63,7 @@ adjusting the shape and light. Each slider changes a field on the same
 
 ### Two independent lamps
 
-Call `NewLamp` twice. Only the first bulb starts lit. Toggle either bulb
+Call `lamp.New` twice. Only the first bulb starts lit. Toggle either bulb
 and check that the other keeps its state.
 
 ::: example custom-widget alternate
@@ -124,15 +124,15 @@ An application imports exactly the widget packages it constructs:
 ```go
 import (
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 )
 
-root := kit.NewColumn()
-root.Add(controls.NewButton(""))
+root := column.New(column.Opt{})
+root.Add(button.New("", button.Opt{}))
 ```
 
 `kit` provides shared options and containers. Import feature
-packages such as `kit/widgets/controls` explicitly for their constructors.
+packages such as `kit/widgets/button` explicitly for their constructors.
 
 Composite widgets import the lower-level plugins they build: `filebrowser`
 imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports
@@ -163,12 +163,12 @@ no `kit/widgets/*` package.
 `package kit_test`, builds a widget from its own Go type, renders it and checks a
 pixel without editing `kit`.
 
-`kit/widgets/badge` is a standalone widget built with `kit.Opts` and `kit.Base`.
+`kit/widgets/badge` is a standalone widget built with `kit.Opt` and `kit.Base`.
 
 ## Shared options and motion
 
-`kit.Opts.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
-and `Transition` on the node. A plugin that embeds `kit.Opts` should call it
+`kit.Opt.Apply(n)` applies the shared fields and mounts `Initial`, `Animate`
+and `Transition` on the node. A plugin that embeds `kit.Opt` should call it
 instead of duplicating the field mapping.
 
 ## Render and surface seams

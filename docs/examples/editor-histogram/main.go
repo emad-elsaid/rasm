@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
 )
 
 func main() {
@@ -22,7 +21,7 @@ func main() {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
 		bins = append(bins, v)
 	}
-	hist := coloreditors.NewHistogramView(bins, coloreditors.HistogramOpts{})
+	hist := histogram.New(bins, histogram.Opt{})
 	// #endregion editor-histogram
 	example.Show("editor-histogram", 440, 240, hist)
 }
@@ -35,7 +34,7 @@ func alternate() {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
-	hist := coloreditors.NewHistogramView(bins, coloreditors.HistogramOpts{
+	hist := histogram.New(bins, histogram.Opt{
 		Height:   new(5.0),
 		Channels: 3,
 	})

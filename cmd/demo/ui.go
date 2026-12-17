@@ -12,18 +12,28 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
+	dropdownw "github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	progressw "github.com/emad-elsaid/bui-go/kit/widgets/progress"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	scrollw "github.com/emad-elsaid/bui-go/kit/widgets/scroll"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
+	sliderw "github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	swatchw "github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
 )
 
 func uiDemo(timeout time.Duration, dump string) error {
@@ -32,7 +42,7 @@ func uiDemo(timeout time.Duration, dump string) error {
 
 	scene := buildUI()
 	ctx := kit.NewContext(scene.Root)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	defer kit.Unbind(ctx)
 
 	if !host.Supported() {
@@ -79,41 +89,41 @@ func uiDemo(timeout time.Duration, dump string) error {
 }
 
 func buildUI() demoscene.Scene {
-	fixed := kit.Opts{Fixed: true}
+	fixed := kit.Opt{Fixed: true}
 
-	pageA := kit.NewColumn(kit.NewLabel("page A content", kit.LabelOpts{}))
-	pageB := kit.NewColumn(kit.NewLabel("page B content", kit.LabelOpts{}))
-	tabs := panel.NewTabsWith([]panel.Tab{
+	pageA := column.New(column.Opt{}, label.New("page A content", label.Opt{}))
+	pageB := column.New(column.Opt{}, label.New("page B content", label.Opt{}))
+	tabs := tabsw.New([]tabsw.Tab{
 		{Title: "Tab A", Page: pageA},
 		{Title: "Tab B", Page: pageB},
-	})
+	}, tabsw.Opt{})
 
-	rows := kit.NewColumn()
+	rows := column.New(column.Opt{})
 	for i := range 6 {
-		rows.Add(kit.NewLabel(fmt.Sprintf("scroll row %d", i+1), kit.LabelOpts{}))
+		rows.Add(label.New(fmt.Sprintf("scroll row %d", i+1), label.Opt{}))
 	}
-	scroll := kit.NewScrollView(rows, kit.ScrollOpts{Rows: new(3.0)})
+	scroll := scrollw.New(rows, scrollw.Opt{Rows: new(3.0)})
 
-	btn := controls.NewButton("Button", controls.ButtonOpts{Opts: fixed})
-	cb := controls.NewCheckbox("Check", true, controls.CheckOpts{Opts: fixed})
-	tg := controls.NewToggle("Toggle", true, controls.CheckOpts{Opts: fixed})
-	dec := controls.NewDecorator(true, controls.CheckOpts{Opts: fixed})
-	leafRow := kit.NewRow(btn, cb, tg, dec)
+	btn := button.New("Button", button.Opt{Opt: fixed})
+	cb := checkbox.New("Check", true, checkbox.Opt{Opt: fixed})
+	tg := toggle.New("Toggle", true, toggle.Opt{Opt: fixed})
+	dec := decorator.New(true, decorator.Opt{Opt: fixed})
+	leafRow := row.New(row.Opt{}, btn, cb, tg, dec)
 
-	progress := meter.NewProgress(0.6, meter.ProgressOpts{Text: "60%"})
+	progress := progressw.New(0.6, progressw.Opt{Text: "60%"})
 
-	num := number.NewNumberField("", 42, number.NumberOpts{Opts: fixed, Min: new(0.0), Max: new(100.0)})
-	slider := number.NewNumberSlider("", 0.4, number.NumberOpts{Opts: fixed})
-	text := text.NewTextField("", "Type here", text.TextOpts{Opts: fixed})
-	dropdown := menus.NewDropdown("", []string{"Choice"}, "Choice", menus.DropdownOpts{
-		Opts: fixed,
+	num := number.New("", 42, number.Opt{Opt: fixed, Min: new(0.0), Max: new(100.0)})
+	slider := sliderw.New("", 0.4, sliderw.Opt{Opt: fixed})
+	text := text.New("", "Type here", text.Opt{Opt: fixed})
+	dropdown := dropdownw.New("", []string{"Choice"}, "Choice", dropdownw.Opt{
+		Opt: fixed,
 	})
-	valueRow := kit.NewRow(num, slider, text, dropdown)
+	valueRow := row.New(row.Opt{}, num, slider, text, dropdown)
 
-	swatch := colorpicker.NewColorSwatch("Color", kit.Color{0.2, 0.5, 0.9, 0.6}, colorpicker.SwatchOpts{Opts: fixed})
-	swatchRow := kit.NewRow(swatch)
+	swatch := swatchw.New("Color", kit.Color{0.2, 0.5, 0.9, 0.6}, swatchw.Opt{Opt: fixed})
+	swatchRow := row.New(row.Opt{}, swatch)
 
-	firstPanel := panel.NewPanel("First Panel", kit.NewLabel("A label in the first panel", kit.LabelOpts{}),
+	firstPanel := panel.New("First Panel", panel.Opt{}, label.New("A label in the first panel", label.Opt{}),
 		tabs,
 		scroll,
 		leafRow,
@@ -122,13 +132,13 @@ func buildUI() demoscene.Scene {
 		swatchRow,
 	)
 
-	collapsed := panel.NewPanelWith("Collapsed", panel.PanelOpts{Collapsed: true},
-		kit.NewLabel("hidden body", kit.LabelOpts{}))
+	collapsed := panel.New("Collapsed", panel.Opt{Collapsed: true},
+		label.New("hidden body", label.Opt{}))
 
-	sb := kit.NewScrollbar(kit.ScrollbarOpts{Opts: fixed, First: 0.25, Last: 0.5})
-	sbRow := kit.NewRow(sb)
+	sb := scrollbar.New(scrollbar.Opt{Opt: fixed, First: 0.25, Last: 0.5})
+	sbRow := row.New(row.Opt{}, sb)
 
-	root := kit.NewColumn(firstPanel, collapsed, sbRow)
+	root := column.New(column.Opt{}, firstPanel, collapsed, sbRow)
 
 	return demoscene.Scene{
 		Root:      root,

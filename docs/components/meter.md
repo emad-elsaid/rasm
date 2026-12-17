@@ -7,7 +7,7 @@ A gauge that colors a value according to low, high, and optimum thresholds.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `value` | `float64` | Current gauge value. |
-| `MeterOpts` | `MeterOpts` | Optional configuration argument. |
+| `meter.Opt` | `meter.Opt` | Configuration; use the zero value for defaults. |
 | `Min`, `Max` | `*float64` | Optional scale bounds. |
 | `Low`, `High` | `*float64` | Thresholds defining the gauge zones. |
 | `Optimum` | `*float64` | Value marking the preferred zone. |

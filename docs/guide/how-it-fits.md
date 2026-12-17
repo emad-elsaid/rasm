@@ -4,7 +4,7 @@ For most apps, start at the top of this diagram and import the packages you use:
 
 ```text
 your app
-  kit/widgets/* + kit containers
+  kit/widgets/*
                 │ builds
                 ▼
           kit.Widget tree
@@ -20,16 +20,16 @@ your app
         kit/host window
 ```
 
-The [to-do app](/guide/first-app) uses `app.NewApp`, `kit.NewRow`, and constructors
-from `kit/widgets/controls`. Those helpers create nodes and a context for you.
+The [to-do app](/guide/first-app) uses `app.NewApp`, `row.New`, and constructors
+from `kit/widgets/button`. Those helpers create nodes and a context for you.
 
 ## Which package should I use?
 
 | If you want to… | Use |
 |---|---|
 | Build a normal application window | `kit/app` |
-| Add buttons, fields, labels, views or editors | `kit/widgets/controls`, `kit/widgets/lists`, `kit/templates`, and other `kit/widgets/*` feature packages |
-| Arrange children | `kit.NewColumn`, `kit.NewRow`, `panel.NewPanel`, and related containers |
+| Add buttons, fields, labels, views or editors | `kit/widgets/button`, `kit/widgets/list`, `kit/widgets/colorramp`, and other `kit/widgets/*` widget packages |
+| Arrange children | `column.New`, `row.New`, `panel.New`, and related containers |
 | Control input, layout, context or host behavior directly | `kit` |
 | Draw pixels or implement a renderer | `gpu` |
 | Use rectangles, color math or expression parsing | `core` |

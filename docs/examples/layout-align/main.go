@@ -4,19 +4,19 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 )
 
 func main() {
 	// #region layout-align
-	column := kit.NewColumnWith(kit.StackOpts{Align: true},
-		controls.NewButton("One", controls.ButtonOpts{OnClick: func() {}}),
-		controls.NewButton("Two", controls.ButtonOpts{OnClick: func() {}}),
+	column := column.New(column.Opt{Align: true},
+		button.New("One", button.Opt{OnClick: func() {}}),
+		button.New("Two", button.Opt{OnClick: func() {}}),
 	)
-	box := kit.NewBox(column)
+	box := box.New(box.Opt{}, column)
 	// #endregion layout-align
 	example.Show("layout-align", 320, 180, box)
 }

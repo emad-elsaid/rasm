@@ -4,10 +4,10 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 )
 
 func main() {
@@ -17,44 +17,44 @@ func main() {
 		return
 	}
 	// #region tabs
-	root := panel.NewTabsWith([]panel.Tab{
+	root := tabs.New([]tabs.Tab{
 		{
 			Title: "General",
-			Page: kit.NewColumn(
-				kit.NewLabel("General settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("General settings", label.Opt{}),
 			),
 		},
 		{
 			Title: "Advanced",
-			Page: kit.NewColumn(
-				kit.NewLabel("Advanced settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Advanced settings", label.Opt{}),
 			),
 		},
-	}, panel.TabsOpts{Current: 0})
+	}, tabs.Opt{Current: 0})
 	// #endregion tabs
 	example.Show("tabs", 420, 220, root)
 }
 
 func alternate() {
 	// #region tabs-alternate
-	root := panel.NewTabsWith([]panel.Tab{
+	root := tabs.New([]tabs.Tab{
 		{
 			Title: "General",
-			Page: kit.NewColumn(
-				kit.NewLabel("General settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("General settings", label.Opt{}),
 			),
 		},
 		{
 			Title: "Advanced",
-			Page: kit.NewColumn(
-				kit.NewLabel("Advanced settings",
-					kit.LabelOpts{}),
+			Page: column.New(
+				column.Opt{},
+				label.New("Advanced settings", label.Opt{}),
 			),
 		},
-	}, panel.TabsOpts{Current: 1})
+	}, tabs.Opt{Current: 1})
 	// #endregion tabs-alternate
 	example.Show("tabs", 420, 220, root)
 }

@@ -92,7 +92,7 @@ func tickedValue(t *testing.T, start float64, m *Motion, at float64) float64 {
 	t.Helper()
 	anim.Exit()
 	t.Cleanup(anim.Exit)
-	n := NewScrollbar()
+	n := newTestScalar()
 	n.Value = start
 	mountMotion(n.BaseWidget(), m)
 	anim.Tick(0)

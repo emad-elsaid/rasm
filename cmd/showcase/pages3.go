@@ -6,13 +6,17 @@ package main
 import (
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/media"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	canvasw "github.com/emad-elsaid/bui-go/kit/widgets/canvas"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	customw "github.com/emad-elsaid/bui-go/kit/widgets/custom"
+	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/image"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	videow "github.com/emad-elsaid/bui-go/kit/widgets/video"
 )
 
 func (d *demo) mediaPage() kit.Widget {
@@ -28,20 +32,20 @@ func (d *demo) mediaPage() kit.Widget {
 
 	cells := make([]kit.Widget, 0, len(fits))
 	for _, fit := range fits {
-		img := media.NewImageWith(d.assets.gradient, media.ImageOpts{FS: d.assets.fs, Fit: fit})
+		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
-		cells = append(cells, kit.NewColumnWith(kit.StackOpts{Spacing: new(4)},
-			kit.NewLabel(fit, kit.LabelOpts{Fixed: true, Color: dim()}),
+		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
+			label.New(fit, label.Opt{Fixed: true, Color: dim()}),
 			img,
 		))
 	}
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		kit.NewGridWith(kit.GridOpts{Spacing: new(8), Columns: new(2)}, cells...),
+		grid.New(grid.Opt{Spacing: new(8), Columns: new(2)}, cells...),
 	)
 
-	still := media.NewImageWith(d.assets.checker, media.ImageOpts{FS: d.assets.fs, Fit: "contain"})
+	still := image.New(d.assets.checker, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	still.SetHeight(5)
-	anim := media.NewImageWith(d.assets.anim, media.ImageOpts{FS: d.assets.fs, Fit: "contain"})
+	anim := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	anim.SetHeight(7)
 	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
@@ -53,7 +57,7 @@ func (d *demo) mediaPage() kit.Widget {
 }
 
 func (d *demo) videoSection() kit.Widget {
-	video := media.NewVideoWith(d.assets.video, media.VideoOpts{
+	video := videow.New(d.assets.video, videow.Opt{
 		FS:       d.assets.fs,
 		Autoplay: new(false),
 		Loop:     true,
@@ -65,16 +69,16 @@ func (d *demo) videoSection() kit.Widget {
 	video.SetHeight(7)
 	videoPanel := section("Video", "Play the looping H.264 clip, press Space to pause, or drag the timeline to seek.",
 		video,
-		row(
-			controls.NewButton("Play", controls.ButtonOpts{Icon: "PLAY", OnClick: func() {
+		fixedRow(
+			button.New("Play", button.Opt{Icon: "PLAY", OnClick: func() {
 				video.Video().Play()
 				d.flash("video state → %d", video.Video().State())
 			}}),
-			controls.NewButton("Pause", controls.ButtonOpts{Icon: "PAUSE", Flat: true, OnClick: func() {
+			button.New("Pause", button.Opt{Icon: "PAUSE", Flat: true, OnClick: func() {
 				video.Video().Pause()
 				d.flash("video state → %d", video.Video().State())
 			}}),
-			controls.NewButton("Seek 2 s", controls.ButtonOpts{Flat: true, OnClick: func() {
+			button.New("Seek 2 s", button.Opt{Flat: true, OnClick: func() {
 				video.Video().Seek(2)
 				d.flash("video seek 2 s")
 			}}),
@@ -119,7 +123,7 @@ func (*bounceState) NaturalSize() (int, int) {
 	return 600, 150
 }
 
-func (state *bounceState) Frame(n *kit.Custom) {
+func (state *bounceState) Frame(n *customw.Custom) {
 	if n.W > 0 && n.H > 0 {
 		state.step(float32(n.W), float32(n.H))
 	}
@@ -127,7 +131,7 @@ func (state *bounceState) Frame(n *kit.Custom) {
 	n.RequestFrame(16)
 }
 
-func (state *bounceState) Draw(_ *kit.Custom, r *gpu.Raster, rect [4]int) {
+func (state *bounceState) Draw(_ *customw.Custom, r *gpu.Raster, rect [4]int) {
 	x, y := float32(rect[0]), float32(rect[1])
 	w, h := float32(rect[2]), float32(rect[3])
 	r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
@@ -138,7 +142,7 @@ func (state *bounceState) Draw(_ *kit.Custom, r *gpu.Raster, rect [4]int) {
 	}
 }
 
-func (state *bounceState) Event(n *kit.Custom, e *kit.CustomEvent) int {
+func (state *bounceState) Event(n *customw.Custom, e *kit.CustomEvent) int {
 	switch e.Type {
 	case kit.CustomPress:
 		state.balls = append(state.balls, ball{
@@ -195,7 +199,7 @@ func (s *bounceState) step(w, h float32) {
 func (d *demo) customPage() kit.Widget {
 	state := newBounceState()
 	state.demo = d
-	bounce := kit.NewCustom()
+	bounce := customw.New()
 	bounce.SetContent(state)
 	bounce.SetHeight(8)
 	custom := section(
@@ -213,22 +217,22 @@ func (d *demo) customPage() kit.Widget {
 
 	chips := make([]kit.Widget, 0, len(icons))
 	for _, name := range icons {
-		chips = append(chips, kit.NewLabel(name, kit.LabelOpts{
+		chips = append(chips, label.New(name, label.Opt{
 			Fixed: true,
 			Icon:  name,
 			Color: dim(),
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
-		kit.NewGridWith(kit.GridOpts{Spacing: new(6), Columns: new(4)}, chips...),
+		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
 	green := kit.Color3(0.18, 0.55, 0.32)
 	amber := kit.Color3(0.85, 0.55, 0.15)
 	plugin := section("Widget plugin", "kit/widgets/badge is a separate package; kit does not import it.",
-		row(
-			badge.NewBadge("ready", badge.Opts{Color: &green}),
-			badge.NewBadge("build 42", badge.Opts{Color: &amber}),
+		fixedRow(
+			badge.New("ready", badge.Opt{Color: &green}),
+			badge.New("build 42", badge.Opt{Color: &amber}),
 		),
 	)
 
@@ -242,24 +246,24 @@ func (d *demo) customPage() kit.Widget {
 }
 
 func canvasSection() kit.Widget {
-	canvas := kit.NewCanvas(kit.Opts{})
+	canvas := canvasw.New(canvasw.Opt{})
 	canvas.SetHeight(10)
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	canvas.AddItem(&kit.CanvasItem{
-		ID: 1, Type: kit.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
+	canvas.AddItem(&canvasw.CanvasItem{
+		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
 		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	canvas.AddItem(&kit.CanvasItem{
-		ID: 2, Type: kit.ItemText, Coords: []float32{34, 30},
+	canvas.AddItem(&canvasw.CanvasItem{
+		ID: 2, Type: canvasw.ItemText, Coords: []float32{34, 30},
 		Text: "display-list canvas", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
 	})
-	canvas.AddItem(&kit.CanvasItem{
-		ID: 3, Type: kit.ItemOval, Coords: []float32{34, 52, 100, 80},
+	canvas.AddItem(&canvasw.CanvasItem{
+		ID: 3, Type: canvasw.ItemOval, Coords: []float32{34, 52, 100, 80},
 		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	canvas.AddItem(&kit.CanvasItem{
-		ID: 4, Type: kit.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
+	canvas.AddItem(&canvasw.CanvasItem{
+		ID: 4, Type: canvasw.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
 		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
 	drawPanel := section("Canvas", "The display list is a retained list of shapes, text and images drawn in one go.",

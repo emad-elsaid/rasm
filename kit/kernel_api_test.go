@@ -14,7 +14,7 @@ func TestCapabilityQueriesAreNilSafe(t *testing.T) {
 	require.False(t, n.Has(CapTextInput))
 	require.False(t, c.Has(CapTextInput))
 	require.False(t, n.Has(CapPopupOwner))
-	require.False(t, NewLabel("").Has(CapPopupOwner))
+	require.False(t, newTestCaption("").Has(CapPopupOwner))
 }
 
 func TestMetadataCarriesCapabilities(t *testing.T) {
@@ -26,7 +26,7 @@ func TestMetadataCarriesCapabilities(t *testing.T) {
 
 func TestKernelRectAndDamageAPI(t *testing.T) {
 	ctx, root := rig()
-	n := NewLabel("").BaseWidget()
+	n := newTestCaption("").BaseWidget()
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
 	root.Add(n)
 
@@ -58,7 +58,7 @@ func TestMenuSpecCopyAndNewMenu(t *testing.T) {
 func rig() (*Context, *Base) {
 	SetScale(1)
 	MeasureReset()
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}

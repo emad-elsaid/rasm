@@ -7,7 +7,7 @@ A multi-line text editor.
 | Attribute | Type | Description |
 |---|---|---|
 | `value` | `string` | Initial text. |
-| `options` | `TextAreaOpts` | Optional editor and shared widget settings. |
+| `opt` | `textarea.Opt` | Optional editor and shared widget settings. |
 | `Rows` | `int` | Natural height in lines; zero keeps the kit default of 8. |
 | `OnChange` | `func(string)` | Called when the text changes. |
 | `Desc` | `string` | Shared tooltip description. |

@@ -6,21 +6,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-
 	"github.com/emad-elsaid/bui-go/kit"
-
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFileBrowserMappingAndCallbacks(t *testing.T) {
 	dir := t.TempDir()
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 	changedDir := ""
 	var submitted []string
 	submittedSet := false
-	fb := NewFileBrowser(dir, FileBrowserOpts{
+	fb := New(dir, Opt{
 		Mode:     kit.FBModeSave,
 		File:     "out.png",
 		Multiple: true,

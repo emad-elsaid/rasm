@@ -1,13 +1,13 @@
 # IconButton
 
-An icon-only button, flat by default.
+Pass an empty caption and set `Icon` in `button.Opt`.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `icon` | `string` | Blender icon name. |
-| `Emboss` | `bool` | Add embossing; the default is flat. |
+| `Icon` | `string` | Blender icon name. |
+| `Flat` | `bool` | Hide the default embossing. |
 | `OnClick` | `func()` | Callback invoked on activation. |
 | `Desc` | `string` | Shared option: tooltip description. |
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide the node. |
@@ -28,7 +28,7 @@ Shows a trash icon with embossing.
 
 ### Flat settings
 
-Uses a gear icon with the default flat style.
+Uses a gear icon with `Flat: true`.
 
 ::: example icon-button alternate
 :::

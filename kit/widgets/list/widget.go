@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package list displays selectable, editable rows.
+package list
+
+import (
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/rowview"
+)
+
+// listMarkMax bounds a mark row: C grows the slice to any index.
+const listMarkMax = 1 << 20
+
+// List presents scrollable rows with optional selection marks.
+type List struct {
+	rowview.State
+	kit.ChoiceItems
+	kit.ItemIndex
+	Marks []byte
+}
+
+// New builds a scrollable, renameable list with value selected.
+func New(items []string, value int, o Opt) *List {
+	widget := &List{}
+	widget.State = rowview.New(model{widget})
+	kit.InitBase(
+		widget,
+		&widget.HoverIndex,
+		&widget.RowCount,
+		&widget.VerticalScroll,
+		&widget.IconItems,
+		&widget.ChoiceItems,
+		&widget.ItemIndex,
+	)
+
+	o.Apply(widget)
+	rows := o.Rows
+	if rows <= 0 {
+		rows = 5
+	}
+	widget.SetRows(rows)
+	widget.SetItems(items)
+	if len(o.Icons) > 0 {
+		widget.SetIconNames(o.Icons)
+	}
+	widget.SetValueInitial(float64(value))
+	if o.OnChange != nil || o.OnRename != nil {
+		cb, ren := o.OnChange, o.OnRename
+		kit.On(widget, kit.Handlers{
+			Change: func(kit.Widget) {
+				if cb != nil {
+					cb(int(widget.Value))
+				}
+			},
+			Rename: func(_ kit.Widget, index int, text string) {
+				if ren != nil {
+					ren(index, text)
+				}
+			},
+		})
+	}
+
+	return widget
+}
+
+// ListViewItems is upstream's ListView.items.
+func ListViewItems(n *List) []string {
+	if n == nil {
+		return nil
+	}
+
+	return append([]string(nil), n.Items...)
+}
+
+// SetListViewItems is upstream's items setter; the selected index clamps.
+func SetListViewItems(n *List, items []string) {
+	if n != nil {
+		n.SetItems(items)
+	}
+}
+
+// ListScroll is upstream's ListView.scroll.
+func ListScroll(w *List) int {
+	if w == nil {
+		return 0
+	}
+
+	return w.Scroll
+}
+
+// ListEditing is upstream's ListView.editing.
+func ListEditing(w *List) bool {
+	return w != nil && w.Edit != nil
+}
+
+// Marked reports whether the row has a selection mark.
+func (w *List) Marked(row int) bool {
+	return model{w}.RowMarked(row)
+}
+
+// SetMark sets a selection mark without moving the active row.
+func (w *List) SetMark(row int, on bool) {
+	w.Stale()
+	model{w}.Mark(row, on)
+}
+
+// ClearMarks removes all selection marks without moving the active row.
+func (w *List) ClearMarks() {
+	w.Stale()
+	model{w}.ResetMarks()
+}
+
+// ToText returns the label at the current value index.
+func (w *List) ToText() (string, bool) {
+	return model{w}.Text(int(w.Value)), true
+}
+
+// WidgetInfo exposes the rows as an interactive list box.
+func (w *List) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "list", Flags: kit.ClsInteractive | kit.ClsValue, A11yRole: kit.RoleListBox}
+}
+
+type model struct{ List *List }
+
+func (m model) Count() int {
+	w := m.List
+
+	return len(w.Items)
+}
+
+func (m model) Text(row int) string {
+	w := m.List
+
+	return w.ItemText(row)
+}
+
+func (m model) Selected() int {
+	w := m.List
+	if len(w.Items) != 0 {
+		return int(w.Value)
+	}
+
+	return -1
+}
+
+func (m model) SelectRow(row int) {
+	w := m.List
+	w.SetValue(float64(row))
+}
+
+func (m model) Rename(row int, text string) bool {
+	w := m.List
+	if row < 0 || row >= len(w.Items) {
+		return false
+	}
+	w.Items[row] = text
+
+	return true
+}
+
+func (m model) DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
+	w := m.List
+	icon := w.ItemIconAt(row)
+	rd.TextIcon(r, w.Items[row], icon, color, kit.AlignLeft, w.Enabled())
+}
+
+func (m model) RowMarked(row int) bool {
+	w := m.List
+
+	return row >= 0 && row < len(w.Marks) && w.Marks[row] != 0
+}
+
+func (m model) Mark(row int, on bool) {
+	w := m.List
+	if row < 0 || row >= listMarkMax {
+		return
+	}
+	if row >= len(w.Marks) {
+		count := min(max(row+1, len(w.Items)), listMarkMax)
+		grown := make([]byte, count)
+		copy(grown, w.Marks)
+		w.Marks = grown
+	}
+	if on {
+		w.Marks[row] = 1
+	} else {
+		w.Marks[row] = 0
+	}
+	w.Invalidate()
+}
+
+func (m model) ResetMarks() {
+	w := m.List
+	clear(w.Marks)
+	w.Invalidate()
+}
+
+func (model) RowH() int {
+	return 0
+}
+
+func (model) PressRow(int, *kit.InputEvent) bool {
+	return false
+}
+
+func (model) RenameBegin(int) {}
+
+func (model) RenameEnd() {}

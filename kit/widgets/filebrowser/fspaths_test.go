@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
-
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,15 +27,15 @@ func TestFBPathCollapse(t *testing.T) {
 		{"/", "/"},
 	} {
 		t.Run(c.in, func(t *testing.T) {
-			require.Equal(t, c.want, fbPathCollapse(c.in))
+			require.Equal(t, c.want, filemodel.PathCollapse(c.in))
 		})
 	}
 }
 
 func TestFBPathResolve(t *testing.T) {
-	require.Equal(t, "/tmp/x", fbPathResolve("/d/", "/tmp/x"))
-	require.Equal(t, "/d/sub/f", fbPathResolve("/d/", "sub/f"))
-	require.Equal(t, "/d/f", fbPathResolve("/d/e/", "../f"))
+	require.Equal(t, "/tmp/x", filemodel.PathResolve("/d/", "/tmp/x"))
+	require.Equal(t, "/d/sub/f", filemodel.PathResolve("/d/", "sub/f"))
+	require.Equal(t, "/d/f", filemodel.PathResolve("/d/e/", "../f"))
 }
 
 func TestOverwriteLabelForTypedAbsolutePath(t *testing.T) {
@@ -45,9 +45,9 @@ func TestOverwriteLabelForTypedAbsolutePath(t *testing.T) {
 	writeFile(t, existing, 1, time.Now())
 	n, f := newTestBrowser(t, dir)
 	n.SetMode(kit.FBModeSave)
-	f.fname.Text = existing
-	fbUpdateExec(f)
-	require.Equal(t, "Overwrite", f.bExec.Text)
+	f.Fname.Text = existing
+	filemodel.UpdateExec(f)
+	require.Equal(t, "Overwrite", f.BExec.Text)
 }
 
 func TestMountUnescape(t *testing.T) {
@@ -58,7 +58,7 @@ func TestMountUnescape(t *testing.T) {
 		{`/mnt/bad\0x`, `/mnt/bad\0x`},
 		{`/mnt/end\04`, `/mnt/end\04`},
 	} {
-		require.Equal(t, c.want, mountUnescape(c.in), c.in)
+		require.Equal(t, c.want, filemodel.MountUnescape(c.in), c.in)
 	}
 }
 
@@ -70,16 +70,16 @@ func TestFBRenameRefusesBadNames(t *testing.T) {
 	require.GreaterOrEqual(t, ia, 0)
 
 	for _, name := range []string{".", ".."} {
-		require.False(t, fbRename(f, ia, name), name)
+		require.False(t, filemodel.Rename(f, ia, name), name)
 	}
-	require.True(t, fbPathExists(filepath.Join(dir, "a")))
+	require.True(t, filemodel.PathExists(filepath.Join(dir, "a")))
 }
 
 func TestFBRenameCaseOnly(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
 	_, f := newTestBrowser(t, dir)
-	require.True(t, fbRename(f, visIndex(f, "a"), "A"))
+	require.True(t, filemodel.Rename(f, visIndex(f, "a"), "A"))
 	_, err := os.Stat(filepath.Join(dir, "A"))
 	require.NoError(t, err)
 }
@@ -91,8 +91,8 @@ func TestFBDeleteReportsReason(t *testing.T) {
 	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
 	_, f := newTestBrowser(t, dir)
 	i := visIndex(f, "full")
-	require.False(t, fbDelete(f, i))
-	require.False(t, fbDelete(f, i))
-	require.Contains(t, f.err, "Could not delete")
-	require.Contains(t, f.err, "not empty")
+	require.False(t, filemodel.Delete(f, i))
+	require.False(t, filemodel.Delete(f, i))
+	require.Contains(t, f.Err, "Could not delete")
+	require.Contains(t, f.Err, "not empty")
 }

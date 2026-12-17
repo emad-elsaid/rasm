@@ -26,7 +26,7 @@ paints circles, rectangles, and lines. Neither widget manages a graphics context
 
 ### 1. Define the widget and its defaults
 
-<<< @/examples/fireball/main.go#fireball-state
+<<< @/examples/fireball/fireball/widget.go#fireball-state
 
 `//go:embed` reads `fireball.frag` into a string at build time. Import
 `_ "embed"` to enable the directive. Every instance shares this source,
@@ -40,7 +40,7 @@ but the settings and clock belong to the individual widget.
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
-`newFireball` picks the starting values and calls `kit.InitBase(f)` to bind
+`fireball.New` picks the starting values and calls `kit.InitBase(f)` to bind
 the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 `Measure` requests 320 × 240 pixels; the parent decides the actual bounds.
 
@@ -48,8 +48,8 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 
 <<< @/examples/fireball/main.go#fireball
 
-1. `newFireball()` creates one widget with its own animation state.
-2. `kit.NewSplitWith` takes the widget's node on the left and `fire.controls()` on
+1. `fireball.New()` creates one widget with its own animation state.
+2. `split.New` takes the widget's node on the left and `fire.Controls()` on
    the right. Both panes use the same instance. `Factor: new(.64)` gives
    the preview 64% of the available width and the controls 36%. To change
    that proportion, edit `Factor` and rerun the example.
@@ -60,7 +60,7 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 
 ### 3. Connect the controls to the same instance
 
-<<< @/examples/fireball/main.go#fireball-controls
+<<< @/examples/fireball/fireball/widget.go#fireball-controls
 
 The `slider` helper takes a pointer to a field, for example `&f.heightScale`.
 `*value` supplies the starting number. `Min` and `Max` limit the drag range,
@@ -69,13 +69,13 @@ When the user drags, `OnChange` writes the new number through that pointer and
 invalidates the widget so even a paused flame updates.
 
 The three buttons call `SetValue` on **the same Hue slider**. This updates
-its displayed value and invokes the same callback as a drag. `kit.NewRow` places
-the presets side by side. `kit.NewColumn` stacks two collapsible `panel.NewPanel`
+its displayed value and invokes the same callback as a drag. `row.New` places
+the presets side by side. `column.New` stacks two collapsible `panel.New`
 groups in the right pane.
 
 ### 4. Draw the shader or its software fallback
 
-<<< @/examples/fireball/main.go#fireball-draw
+<<< @/examples/fireball/fireball/widget.go#fireball-draw
 
 Skip empty bounds. `kit.NodeRect(f)` supplies the widget's actual position
 and size. `rd.Shader` respects the renderer's clip, so the effect stays
@@ -108,7 +108,7 @@ The last part of `Draw` stops scheduling when speed is zero. Resetting
 multiple redraws from starting multiple timers. `After(16, f.tick)` asks
 the event loop to call `tick` once after about 16 milliseconds.
 
-<<< @/examples/fireball/main.go#fireball-frame
+<<< @/examples/fireball/fireball/widget.go#fireball-frame
 
 `tick` ignores canceled timers and clears the completed timer. If the
 animation is running, it multiplies the elapsed interval by the current
@@ -117,7 +117,7 @@ widget for repaint. The next `Draw` schedules the next tick.
 
 ### 6. Stop the timer when the widget is removed
 
-<<< @/examples/fireball/main.go#fireball-free
+<<< @/examples/fireball/fireball/widget.go#fireball-free
 
 `Destroy` stops the outstanding callback and clears the handle. The UI
 context owns the shader cache and releases it on `Context.Free()`.
@@ -133,19 +133,21 @@ were inspired by [Masatatsu Nakamura's THREE.Fire](https://github.com/mattatz/TH
 
 <<< @/examples/fireball/main.go
 
+<<< @/examples/fireball/fireball/widget.go
+
 </details>
 
 <details>
 <summary>fireball.frag — shared fragment shader</summary>
 
-<<< @/examples/fireball/fireball.frag{glsl}
+<<< @/examples/fireball/fireball/fireball.frag{glsl}
 
 </details>
 
 <details>
 <summary>fallback.go — software rendering when the shader is unavailable</summary>
 
-<<< @/examples/fireball/fallback.go
+<<< @/examples/fireball/fireball/fallback.go
 
 </details>
 
@@ -160,7 +162,7 @@ to tint the glass and halo, then drag **Glow** to adjust the halo's strength.
 
 ### 1. Define the widget
 
-<<< @/examples/custom-widget/lamp.go#lamp-state
+<<< @/examples/custom-widget/lamp/widget.go#lamp-state
 
 `kit.Base` provides the node, its bounds, and tree operations. Each lamp
 keeps its own settings:
@@ -173,14 +175,14 @@ keeps its own settings:
 | `Glow` | `1` | Changes the opacity of the circles behind the bulb. |
 | `Hue` | `44` | Picks the light color in degrees. Try 120 for green or 220 for blue. |
 
-`NewLamp` creates a fresh pointer and calls `kit.InitBase(lamp)` so the
+`lamp.New` creates a fresh pointer and calls `kit.InitBase(lamp)` so the
 embedded base knows which concrete widget owns it. `WidgetInfo` supplies
 the name and the interactive flag. `Measure` requests six UI units of
 width and seven of height, using `rd.Unit()` to follow the UI scale.
 
 ### 2. Handle a press
 
-<<< @/examples/custom-widget/lamp.go#lamp-press
+<<< @/examples/custom-widget/lamp/widget.go#lamp-press
 
 The kit delivers a press to the widget under the pointer. The Lamp doesn't
 need the pointer coordinates, so it leaves the event unnamed. `!l.On`
@@ -189,7 +191,7 @@ tells the input dispatcher that the widget handled the press.
 
 ### 3. Draw with the built-in raster
 
-<<< @/examples/custom-widget/lamp.go#lamp-draw
+<<< @/examples/custom-widget/lamp/widget.go#lamp-draw
 
 1. `min(l.W, l.H)` fits a square inside the assigned bounds. Return early
    if there is no space. `rd.R` is the raster for this draw.
@@ -207,7 +209,7 @@ tells the input dispatcher that the widget handled the press.
 
 <<< @/examples/custom-widget/main.go#lamp-controls
 
-`kit.NewSplitWith` gives the left pane the lamp and the right pane the result of
+`split.New` gives the left pane the lamp and the right pane the result of
 `lampInspector(lamp)`. Both refer to the same pointer. The helper binds a
 slider to each field, converting the slider's `float64` to the raster's
 `float32` values. `OnChange` writes the field and invalidates the lamp.
@@ -218,8 +220,8 @@ Unlike the Fireball, the Lamp has no animation timer to trigger another draw.
 ::: example custom-widget alternate
 :::
 
-`kit.NewRow` places the bulbs side by side. `SetFill(true)` gives the row
-the available height. Calling `NewLamp()` twice gives each child a separate
+`row.New` places the bulbs side by side. `SetFill(true)` gives the row
+the available height. Calling `lamp.New()` twice gives each child a separate
 `On` field. Set only `first.On` before `Add`, then click either bulb to
 check that its neighbor stays unchanged.
 
@@ -233,9 +235,9 @@ BUI_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 ```
 
 <details>
-<summary>lamp.go — reusable widget, including the package and import</summary>
+<summary>lamp/widget.go — reusable widget, including the package and import</summary>
 
-<<< @/examples/custom-widget/lamp.go
+<<< @/examples/custom-widget/lamp/widget.go
 
 </details>
 
@@ -247,4 +249,4 @@ BUI_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 </details>
 
 The [Widget Plugins guide](/guide/plugins#a-custom-widget-lamp) shows
-how to use `lamp.go` in your own app without the documentation helper.
+how to use `lamp/widget.go` in your own app without the documentation helper.

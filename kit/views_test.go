@@ -20,7 +20,7 @@ func inputEnd(ctx *Context) {
 }
 
 func TestUndoRecordAndStep(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -47,7 +47,7 @@ func TestUndoRecordAndStep(t *testing.T) {
 }
 
 func TestUndoGroupsOneInteraction(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	a, b := newPropFixture(), newPropFixture()
 	root.Add(a)
@@ -79,7 +79,7 @@ func TestUndoGroupsOneInteraction(t *testing.T) {
 }
 
 func TestUndoTypingBurstIsOneStep(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -96,7 +96,7 @@ func TestUndoTypingBurstIsOneStep(t *testing.T) {
 }
 
 func TestUndoDropsRedoTail(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -118,7 +118,7 @@ func TestUndoDropsRedoTail(t *testing.T) {
 }
 
 func TestUndoForgetsSubtree(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	child := newPropFixture()
 	root.Add(child)
@@ -195,7 +195,7 @@ func TestViewFractionsAndScroll(t *testing.T) {
 }
 
 func TestViewEventsNotify(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := InitBase(newScrollTestWidget())
 	root.Add(n)
@@ -227,12 +227,12 @@ func TestViewEventsNotify(t *testing.T) {
 }
 
 func TestPopupsStack(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn().BaseWidget()
+	owner := newTestStack().BaseWidget()
 	root.Add(owner)
 
-	menu1, menu2, menu3 := NewColumn().BaseWidget(), NewColumn().BaseWidget(), NewColumn().BaseWidget()
+	menu1, menu2, menu3 := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	ctx.OpenPopup(menu1, owner, nil)
 	ctx.OpenPopup(menu2, owner, menu1) // nested under the first
 	require.Equal(t, 2, ctx.PopupCount())
@@ -250,11 +250,11 @@ func TestPopupsStack(t *testing.T) {
 }
 
 func TestContextFreeReleasesKeysAndPopups(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ref := new(int)
 	ctx.Bind("ctrl+k", ref)
-	pop := NewColumn().BaseWidget()
+	pop := newTestStack().BaseWidget()
 	ctx.OpenPopup(pop, root, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 
@@ -271,7 +271,7 @@ func TestContextFreeClearsVacatedSlot(t *testing.T) {
 	before := len(contexts)
 	contextsMu.Unlock()
 
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	ctx.Free()
 
 	contextsMu.Lock()
@@ -281,7 +281,7 @@ func TestContextFreeClearsVacatedSlot(t *testing.T) {
 }
 
 func TestViewEventPayloadIsZero(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := InitBase(newScrollTestWidget())
 	root.Add(n)
@@ -308,28 +308,28 @@ func TestViewEventPayloadIsZero(t *testing.T) {
 }
 
 func TestPopupCapFreesNewcomer(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn().BaseWidget()
+	owner := newTestStack().BaseWidget()
 	root.Add(owner)
 	// nesting keeps them; an unnested open closes the rest (the C's
 	// BK_close_popups branch), so chain each under the last
 	var prev *Base
 
 	for range maxPopups {
-		p := NewColumn().BaseWidget()
+		p := newTestStack().BaseWidget()
 		ctx.OpenPopup(p, owner, prev)
 		prev = p
 	}
 	require.Equal(t, maxPopups, ctx.PopupCount())
-	overflow := NewColumn().BaseWidget()
+	overflow := newTestStack().BaseWidget()
 	ctx.OpenPopup(overflow, owner, prev)
 	require.Equal(t, maxPopups, ctx.PopupCount()) // the newcomer freed
 	require.Nil(t, overflow.Parent)
 }
 
 func TestUndoCapDropsTheOldest(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -351,7 +351,7 @@ func TestUndoCapDropsTheOldest(t *testing.T) {
 }
 
 func TestSetValueComparesTheClampedValue(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -392,7 +392,7 @@ func TestSetValueComparesTheClampedValue(t *testing.T) {
 }
 
 func TestSetValueColorClampsBeforeComparing(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -410,7 +410,7 @@ func TestSetValueColorClampsBeforeComparing(t *testing.T) {
 }
 
 func TestUndoIgnoresUnsupportedValues(t *testing.T) {
-	root := NewColumn()
+	root := newTestStack()
 	ctx := NewContext(root)
 	defer ctx.Free()
 	inputBegin(ctx)
@@ -423,7 +423,7 @@ func TestUndoIgnoresUnsupportedValues(t *testing.T) {
 }
 
 func TestEndEditClearsTheTextEdit(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -436,11 +436,11 @@ func TestEndEditClearsTheTextEdit(t *testing.T) {
 }
 
 func TestForgetClosesOwnedPopupsAndTooltip(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	owner := NewColumn().BaseWidget()
+	owner := newTestStack().BaseWidget()
 	root.Add(owner)
-	pop := NewColumn().BaseWidget()
+	pop := newTestStack().BaseWidget()
 	ctx.OpenPopup(pop, owner, nil)
 	require.Equal(t, 1, ctx.PopupCount())
 

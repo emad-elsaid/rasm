@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -289,7 +289,7 @@ var dmaSkipReasons = []error{errNoCompDmabuf, errNoVkDmabuf, errNoDmabufGlobal, 
 type zcScene struct {
 	win  *Window
 	root *kit.Base
-	btns []*controls.Button
+	btns []*button.Button
 	n    int
 }
 
@@ -306,11 +306,11 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	s := &zcScene{root: root}
 
 	for range 3 {
-		b := controls.NewButton("")
+		b := button.New("", button.Opt{})
 		root.Add(b)
 		s.btns = append(s.btns, b)
 	}
@@ -519,7 +519,7 @@ func TestWaylandZeroCopyFallbacksLive(t *testing.T) {
 	t.Run("software unaffected", func(t *testing.T) {
 		liveHost(t)
 		t.Setenv(gpuEnv, "software")
-		win, err := NewWindow("sw", kit.NewContext(kit.NewColumn()), 64, 64)
+		win, err := NewWindow("sw", kit.NewContext(column.New(column.Opt{})), 64, 64)
 		require.NoError(t, err)
 		defer win.Free()
 

@@ -1,0 +1,443 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package list
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/a11y"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/rowview"
+	"github.com/stretchr/testify/require"
+)
+
+func listRig[W kit.Widget](t *testing.T, n W, items []string, w, h int) (*kit.Context, W) {
+	t.Helper()
+	require.NoError(t, kit.SetTheme("dark"))
+	kit.SetScale(1)
+	kit.MeasureReset()
+	require.NotNil(t, n)
+	if v, ok := any(n).(interface{ SetItems([]string) }); ok {
+		v.SetItems(items)
+	}
+	ctx := kit.NewContext(n)
+	ctx.WinW, ctx.WinH = w, h
+	ctx.Layout()
+
+	return ctx, n
+}
+
+var testRD = kit.NewRenderer()
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func drawRig(w, h int) {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+}
+
+func TestListMeasureRowsAndHeaders(t *testing.T) {
+	kit.SetScale(1)
+	kit.MeasureReset()
+	l := New(nil, 0, Opt{})
+	require.NotNil(t, l)
+	w, h := kit.Natural(l, testRD)
+	require.Equal(t, 8*kit.Unit(), w)
+	require.Equal(t, 5*l.RowHeight()+2*rowview.Pad(), h)
+
+	l.SetRows(3)
+	_, h = kit.Natural(l, testRD)
+	require.Equal(t, 3*l.RowHeight()+2*rowview.Pad(), h)
+
+	l.SetHeaders([]string{"Name", "Kind"})
+	_, h = kit.Natural(l, testRD)
+	require.Equal(t, 3*l.RowHeight()+2*rowview.Pad()+kit.Unit(), h)
+	require.Equal(t, kit.Unit(), l.HeaderHeight())
+}
+
+func TestListSelectionKeyboardAndWheel(t *testing.T) {
+	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{
+		"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
+		"Zeta", "Eta", "Theta", "Iota", "Kappa",
+	}, 200, 140)
+	require.Equal(t, 10, len(l.Items))
+
+	var changes []float64
+	l.On = func(e kit.Event) {
+		if c, ok := e.(kit.ChangeEvent); ok {
+			changes = append(changes, c.A)
+		}
+	}
+
+	// the pointer over the list makes it the key target
+	ctx.Motion(100, 20, 0)
+	require.Equal(t, 0, l.Hot)
+
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.InDelta(t, 1, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Down", 0))
+	require.InDelta(t, 2, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Up", 0))
+	require.InDelta(t, 1, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "End", 0))
+	require.InDelta(t, 9, l.Value, 0)
+	require.Equal(t, 1, ctx.Key("", "Home", 0))
+	require.InDelta(t, 0, l.Value, 0)
+	require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
+
+	// a click selects the row under the pointer
+	row := kit.R(l.X+rowview.Pad(), l.RowY(3), l.W-2*rowview.Pad(), l.RowHeight())
+	ctx.Press(row.Xmin+30, row.Ymin+row.H()/2, 0)
+	ctx.Release(row.Xmin+30, row.Ymin+row.H()/2, 0)
+	require.InDelta(t, 3, l.Value, 0)
+
+	// wheel scrolls without moving the selection; kit.Ctrl+wheel steps it
+	require.Equal(t, 1, ctx.Wheel(100, 60, -1, 0))
+	require.Equal(t, 1, l.Scroll)
+	require.InDelta(t, 3, l.Value, 0)
+	require.Equal(t, 1, ctx.Wheel(100, 60, 1, 0))
+	require.Equal(t, 0, l.Scroll)
+	l.Scroll = 0
+	require.Equal(t, 1, ctx.Wheel(100, 60, 1, kit.Ctrl))
+	require.InDelta(t, 2, l.Value, 0)
+}
+
+func TestListScrollViewFractions(t *testing.T) {
+	_, l := listRig(
+		t,
+		New(nil, 0, Opt{}),
+		[]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"},
+		200,
+		140,
+	)
+	vis := l.VisibleRows()
+	require.Equal(t, 6, vis)
+
+	kit.ViewMoveTo(l, 0, 0.5)
+	require.Equal(t, 6, l.Scroll)
+	first, last := kit.ViewFractions(l, 0)
+	require.InDelta(t, 0.5, first, 0.01)
+	require.InDelta(t, 1.0, last, 0.01)
+	_, visible, total := kit.ViewUnits(l, 0)
+	require.Equal(t, 12, total)
+	require.Equal(t, vis, visible)
+
+	kit.ViewScroll(l, 0, -3)
+	require.Equal(t, 3, l.Scroll)
+	kit.ViewMoveTo(l, 0, 1) // clamps to total-visible
+	require.Equal(t, 6, l.Scroll)
+}
+
+func TestListMultiSelectionAndMarks(t *testing.T) {
+	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
+	l.SetSelMode(1)
+
+	ctx.Motion(100, 20, 0)
+	row1 := kit.R(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
+	row3 := kit.R(l.X+rowview.Pad(), l.RowY(3), l.W-2*rowview.Pad(), l.RowHeight())
+	click := func(r kit.Rect) {
+		l.Press(&kit.InputEvent{X: r.Xmin + 30, Y: r.Ymin + r.H()/2})
+	}
+	click(row1)
+	require.True(t, l.Marked(1))
+	click(row3)
+	require.True(t, l.Marked(3))
+	require.True(t, l.Marked(1)) // multiple: the first stays
+	// a second click toggles the mark off
+	click(row3)
+	require.False(t, l.Marked(3))
+
+	// the mark properties
+	l.SetMark(4, true)
+	require.True(t, l.Marked(4))
+	l.ClearMarks()
+	require.False(t, l.Marked(1))
+	require.False(t, l.Marked(4))
+}
+
+func TestListRenameAndText(t *testing.T) {
+	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 200, 100)
+	var renamed []float64
+	l.On = func(e kit.Event) {
+		if r, ok := e.(kit.RenameEvent); ok {
+			renamed = append(renamed, float64(r.Row))
+		}
+	}
+	ctx.Motion(100, 20, 0)
+	require.Equal(t, 1, ctx.Key("", "F2", 0))
+	require.NotNil(t, l.Edit)
+	require.Equal(t, "Alpha", l.Edit.Text)
+	ctx.Key("Renamed", "", 0)
+	ctx.Key("", "Return", 0)
+	require.Nil(t, l.Edit)
+	require.Equal(t, "Renamed", l.Items[0])
+	require.Equal(t, []float64{0}, renamed)
+
+	require.Zero(t, l.Value)
+	text, ok := l.ToText()
+	require.True(t, ok)
+	require.Equal(t, "Renamed", text)
+}
+
+func TestListMarkBeyondRowsGrowsBounded(t *testing.T) {
+	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
+	l.SetMark(5, true) // C grows the mark slice to the row
+	require.True(t, l.Marked(5))
+	require.Equal(t, 6, len(l.Marks))
+	before := len(l.Marks)
+	l.SetMark(listMarkMax, true) // the cap rejects the unbounded row
+	require.Equal(t, before, len(l.Marks))
+	require.False(t, l.Marked(listMarkMax))
+	l.ClearMarks()
+	require.False(t, l.Marked(5))
+}
+
+func TestListViewHeaderClickAndRowIcons(t *testing.T) {
+	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
+	l.ItemIcons = []int{kit.IconsLookup("OBJECT_DATA"), 0}
+	l.SetHeaders([]string{"Name", "Size"})
+	ctx.Layout()
+	var clicks []float64
+	ctx.Tap = func(e kit.Event) {
+		if c, ok := e.(kit.ClickEvent); ok {
+			clicks = append(clicks, c.Index)
+		}
+	}
+	xs := rowview.Columns(2, l.X+rowview.Pad(), l.W-2*rowview.Pad()-l.BarWidth())
+	y := l.Y + rowview.Pad() + kit.Unit()/2
+	ctx.Press(xs[1]+10, y, 0)
+	require.Equal(t, []float64{1}, clicks)
+
+	// header row clicks are not row selections
+	require.InDelta(t, 0, l.Value, 0)
+}
+
+func TestListDrawSelectedAndHoverPixels(t *testing.T) {
+	require.NoError(t, kit.SetTheme("dark"))
+	kit.SetScale(1)
+	kit.MeasureReset()
+	drawRig(240, 140)
+	l := New(nil, 0, Opt{})
+	l.Items = []string{"Alpha", "Beta", "Gamma"}
+	ctx := kit.NewContext(l)
+	ctx.WinW, ctx.WinH = 240, 140
+	ctx.Layout()
+	kit.DrawTree(l, testRD)
+
+	row := kit.R(l.X+rowview.Pad(), l.RowY(0), l.W-2*rowview.Pad(), l.RowHeight())
+	sel := pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2)
+	require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
+
+	row1 := kit.R(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
+	plain := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	ctx.Hover = &l.Base
+	l.Hot = 1
+	kit.DrawTree(l, testRD)
+	hot := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+	require.NotEqual(t, plain, hot, "the hovered row tints")
+
+	// a disabled list halves the text alpha only: the selected fill stays
+	l.SetEnabled(false)
+	kit.DrawTree(l, testRD)
+	require.Equal(t, uint32(0x4772B3), pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2))
+}
+
+func TestListDrawTextInk(t *testing.T) {
+	require.NoError(t, kit.SetTheme("dark"))
+	kit.SetScale(1)
+	kit.MeasureReset()
+	drawRig(240, 120)
+	l := New(nil, 0, Opt{})
+	l.Items = []string{"MMMM"}
+	ctx := kit.NewContext(l)
+	ctx.WinW, ctx.WinH = 240, 120
+	ctx.Layout()
+	kit.DrawTree(l, testRD)
+	y0 := l.RowY(0)
+	bright := 0
+
+	for y := y0; y < y0+l.RowHeight(); y++ {
+		for x := l.X + rowview.Pad(); x < l.X+rowview.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
+			if pixel(testRD.R, x, y)&0xFF > 170 {
+				bright++
+			}
+		}
+	}
+	require.Greater(t, bright, 5, "the list draws its item labels")
+}
+
+func TestListItemIcons(t *testing.T) {
+	// A list without a row-icon callback keeps its shared item icons.
+	list := New(nil, 0, Opt{})
+	list.SetIconNames([]string{"A", "A"})
+	require.Equal(t, 2, list.IconNameCount())
+	require.Equal(t, kit.IconsLookup("A"), list.ItemIcon(0))
+}
+
+func TestOwnedListProperties(t *testing.T) {
+	list := New(nil, 0, Opt{})
+	require.Equal(t, -1, list.RenameRow)
+	list.SetSelMode(2)
+	require.Equal(t, 2, list.SelectionMode())
+
+	list.RenameRow = 4
+	require.Equal(t, 4, list.RenameRow)
+}
+
+func TestListViewMappingAndCallbacks(t *testing.T) {
+	root := column.New(column.Opt{})
+	ctx := coretest.Bind(root)
+	changed, renamed := -1, -1
+	name := ""
+	lv := New([]string{"One", "Two"}, 1, Opt{
+		Rows:     3,
+		Icons:    []string{"FILE", "FOLDER"},
+		OnChange: func(i int) { changed = i },
+		OnRename: func(i int, text string) { renamed, name = i, text },
+	})
+	root.Add(lv)
+	require.Equal(t, "list", lv.Type())
+	require.Equal(t, []string{"One", "Two"}, lv.Items)
+	require.Equal(t, 3, lv.Rows)
+	require.Equal(t, []string{"FILE", "FOLDER"}, lv.ItemIconsS)
+	require.Equal(t, 1, int(lv.Value))
+	require.Zero(t, ListScroll(lv))
+	require.False(t, ListEditing(lv))
+
+	lv.SetValue(0)
+	require.Equal(t, 0, changed)
+	ctx.Deliver(lv, kit.NewEvent(lv, kit.EvRename, nil, 1, 0))
+	require.Equal(t, 1, renamed)
+	require.Equal(t, "Two", name)
+
+	def := New(nil, 0, Opt{})
+	require.Equal(t, 5, def.Rows)
+}
+
+func TestListKeepsValue(t *testing.T) {
+	// the kit clamps below its minimum (list/grid min is 0), as C does
+	require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).Value))
+	require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).Value),
+		"the kit clamps on interaction, not in the constructor")
+}
+
+func init() {
+	a11y.Install()
+}
+
+func a11yRig() (*kit.Context, *column.Column) {
+	kit.SetScale(1)
+	kit.MeasureReset()
+	root := column.New(column.Opt{})
+	ctx := kit.NewContext(root)
+	ctx.WinW, ctx.WinH = 400, 300
+	ctx.Host = kit.HostFuncs{RequestFunc: func() {}}
+
+	return ctx, root
+}
+
+func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
+	t.Helper()
+
+	for _, n := range nodes {
+		if n.Name == name {
+			return n
+		}
+	}
+	t.Fatalf("no accessibility node named %q", name)
+
+	return kit.A11yNode{}
+}
+
+func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
+	for i := range nodes {
+		if nodes[i].Name == name {
+			return i
+		}
+	}
+
+	return -1
+}
+
+func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
+	t.Helper()
+
+	for _, n := range nodes {
+		if n.Role == role {
+			return n
+		}
+	}
+	t.Fatalf("no accessibility node with role %d", role)
+
+	return kit.A11yNode{}
+}
+
+func TestA11yScrolledListBounds(t *testing.T) {
+	ctx, root := a11yRig()
+	list := New(nil, 0, Opt{})
+	list.X, list.Y, list.W = 0, 0, 100
+	list.H = 2*rowview.Pad() + 2*list.RowHeight()
+	list.Scroll = 1
+	list.Items = []string{"R0", "R1", "R2", "R3"}
+	list.Value = 1
+	root.Add(list)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	row1 := a11yByName(t, nodes, "R1")
+	row2 := a11yByName(t, nodes, "R2")
+	require.Equal(t, float32(list.RowY(1)), row1.Y)
+	require.Equal(t, float32(list.RowY(2)), row2.Y)
+	require.GreaterOrEqual(t, row1.Y, float32(list.Y))
+	require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
+	require.Equal(t, float32(list.W-list.BarWidth()), row1.W)
+	require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
+	require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
+}
+
+func TestA11yListAndTreeItems(t *testing.T) {
+	ctx, root := a11yRig()
+
+	list := New(nil, 0, Opt{})
+	list.X, list.Y, list.W = 20, 30, 120
+	list.H = 2*rowview.Pad() + 2*list.RowHeight() // exactly two rows in view
+	list.Items = []string{"Alpha", "Beta", "Gamma"}
+	list.Value = 1
+	root.Add(list)
+
+	nodes, _ := a11y.Tree(ctx, "")
+	require.Equal(t, uint16(kit.RoleListBox), a11yByRole(t, nodes, uint16(kit.RoleListBox)).Role)
+
+	// only the rows in view, with their row geometry
+	var rows []kit.A11yNode
+
+	for _, n := range nodes {
+		if n.Role == kit.RoleListBoxOption {
+			rows = append(rows, n)
+		}
+	}
+	require.Len(t, rows, 2)
+
+	for i, name := range []string{"Alpha", "Beta"} {
+		item := a11yByName(t, nodes, name)
+		require.Equal(t, uint16(kit.RoleListBoxOption), item.Role)
+		require.Equal(t, float32(list.X), item.X)
+		require.Equal(t, float32(list.RowY(i)), item.Y)
+		require.Equal(t, float32(list.W-list.BarWidth()), item.W)
+		require.Equal(t, float32(list.RowHeight()), item.H)
+		require.NotZero(t, item.Flags&kit.A11ySelectable)
+		if i == 1 {
+			require.NotZero(t, item.Flags&kit.A11ySelected)
+		}
+	}
+	require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
+
+	alpha := a11yByName(t, nodes, "Alpha")
+	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: alpha.ID, Action: kit.A11yClick}))
+	require.Equal(t, 0.0, list.Value)
+}

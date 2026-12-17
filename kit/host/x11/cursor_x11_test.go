@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,7 +19,7 @@ func newCursorWindow(t *testing.T) *Window {
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Skip("no X11 display")
 	}
-	win, err := NewWindow("cursor test", kit.NewContext(kit.NewColumn()), 32, 32)
+	win, err := NewWindow("cursor test", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 
 	return win

@@ -17,21 +17,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
 )
 
 type demo struct {
 	app        *app.App
-	tabs       *panel.Tabs
-	status     *kit.Label
-	render     *kit.Label
+	tabs       *tabsw.Tabs
+	status     *label.Label
+	render     *label.Label
 	shownText  string
 	shownTitle string
 	pages      []string
@@ -133,15 +135,15 @@ func (d *demo) goTab(i int) {
 }
 
 func (d *demo) buildHeader() kit.Widget {
-	title := kit.NewLabel("BUI Go · Kitchen Sink", kit.LabelOpts{
+	title := label.New("BUI Go · Kitchen Sink", label.Opt{
 		Fixed: true,
 		Bold:  true,
 	})
-	version := kit.NewLabel("kit "+kit.Version, kit.LabelOpts{
+	version := label.New("kit "+kit.Version, label.Opt{
 		Fixed: true,
 		Color: dim(),
 	})
-	theme := menus.NewEnumRow("", []string{"Dark", "Light"}, "Dark", menus.EnumOpts{
+	theme := enum.New("", []string{"Dark", "Light"}, "Dark", enum.Opt{
 		Weight: 1, Desc: "Switch this context's theme",
 		OnChange: func(v string) {
 			name := strings.ToLower(strings.TrimSpace(v))
@@ -150,7 +152,7 @@ func (d *demo) buildHeader() kit.Widget {
 			}
 		},
 	})
-	motion := controls.NewCheckbox("Transitions", kit.AnimationsEnabled(), controls.CheckOpts{
+	motion := checkbox.New("Transitions", kit.AnimationsEnabled(), checkbox.Opt{
 		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
 			kit.SetAnimations(on)
@@ -158,17 +160,17 @@ func (d *demo) buildHeader() kit.Widget {
 		},
 	})
 
-	return drow(title, version, kit.NewSpacer(kit.Opts{Weight: 8}), theme, motion)
+	return drow(title, version, separator.New(separator.Opt{Factor: new(1.0), Weight: 8}), theme, motion)
 }
 
 func (d *demo) buildFooter() kit.Widget {
-	d.status = kit.NewLabel("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		kit.LabelOpts{Weight: 1, Color: dim()})
-	keys := kit.NewLabel("drag splits · wheel scrolls · drag curves and ramp stops",
-		kit.LabelOpts{Fixed: true, Color: dim()})
-	d.render = kit.NewLabel("", kit.LabelOpts{Fixed: true, Color: dim()})
+	d.status = label.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
+		label.Opt{Weight: 1, Color: dim()})
+	keys := label.New("drag splits · wheel scrolls · drag curves and ramp stops",
+		label.Opt{Fixed: true, Color: dim()})
+	d.render = label.New("", label.Opt{Fixed: true, Color: dim()})
 
-	return kit.NewRowWith(kit.StackOpts{Spacing: new(10)}, d.status, d.render, keys)
+	return row.New(row.Opt{Spacing: new(10)}, d.status, d.render, keys)
 }
 
 func main() {

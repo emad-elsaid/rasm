@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/emad-elsaid/bui-go/kit/host/wayland"
 	"github.com/emad-elsaid/bui-go/kit/host/x11"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,7 +74,7 @@ func TestNewWindowSelectionErrors(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 
 	for _, tc := range []struct {
@@ -120,7 +121,7 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("BUI_HOST", "")
 	require.True(t, Supported())
-	win, err := NewWindow("bundle test", kit.NewContext(kit.NewColumn()), 32, 32)
+	win, err := NewWindow("bundle test", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 	defer win.Free()
@@ -132,7 +133,7 @@ func TestBundlePrefersWaylandLive(t *testing.T) {
 		t.Skip("no X11 display for the override")
 	}
 	require.True(t, Supported())
-	win2, err := NewWindow("bundle x11", kit.NewContext(kit.NewColumn()), 32, 32)
+	win2, err := NewWindow("bundle x11", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 	defer win2.Free()
 	_, ok = win2.(*x11.Window)

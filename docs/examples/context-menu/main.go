@@ -4,11 +4,11 @@
 package main
 
 import (
-	application "github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
+	application "github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
 func main() {
@@ -19,18 +19,18 @@ func main() {
 	}
 	// #region context-menu
 	var app *application.App
-	target := kit.NewLabel("Right-click here", kit.LabelOpts{})
+	target := label.New("Right-click here", label.Opt{})
 	kit.On(target, kit.Handlers{
 		Press: func(source kit.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				menus.MenuShow(
+				menu.MenuShow(
 					app.Ctx,
 					source,
-					[]menus.MenuItem{
+					[]menu.MenuItem{
 						{Text: "Inspect"},
 						{Text: "Duplicate"},
 					},
-					menus.MenuOpts{
+					menu.MenuOpts{
 						Title: "Object",
 						At:    &[2]int{x, y},
 					},
@@ -51,18 +51,18 @@ func main() {
 func alternate() {
 	// #region context-menu-alternate
 	var app *application.App
-	target := kit.NewLabel("Right-click canvas", kit.LabelOpts{})
+	target := label.New("Right-click canvas", label.Opt{})
 	kit.On(target, kit.Handlers{
 		Press: func(source kit.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				menus.MenuShow(
+				menu.MenuShow(
 					app.Ctx,
 					source,
-					[]menus.MenuItem{
+					[]menu.MenuItem{
 						{Text: "Add note"},
 						{Text: "Clear canvas"},
 					},
-					menus.MenuOpts{
+					menu.MenuOpts{
 						Title: "Canvas",
 						At:    &[2]int{x, y},
 						OnPick: func(text string) {

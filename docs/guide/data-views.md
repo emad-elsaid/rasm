@@ -2,6 +2,6 @@
 
 - [ListView](/components/list-view)
 - [TreeView](/components/tree-view)
-- [NewTreeItem](/components/tree-item)
+- [tree.Item](/components/tree-item)
 - [GridView](/components/grid-view)
 - [FileBrowser](/components/file-browser)

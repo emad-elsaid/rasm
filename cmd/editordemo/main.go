@@ -9,17 +9,23 @@ import (
 	"image/png"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/kit/templates"
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
+	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
+	"github.com/emad-elsaid/bui-go/kit/widgets/idselector"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
+	"github.com/emad-elsaid/bui-go/kit/widgets/pathfield"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 )
 
-func section(title string, child kit.Widget) *kit.Column {
-	return kit.NewColumnWith(kit.StackOpts{Spacing: new(4)},
-		kit.NewLabel(title, kit.LabelOpts{}), child)
+func section(title string, child kit.Widget) *column.Column {
+	return column.New(column.Opt{Spacing: new(4)},
+		label.New(title, label.Opt{}), child)
 }
 
 func main() {
@@ -33,27 +39,27 @@ func main() {
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
 
-	root := kit.NewColumnWith(kit.StackOpts{Padding: 8, Spacing: new(8)},
-		section("Color Ramp", templates.NewColorRamp(nil, templates.ColorRampOpts{
-			OnChange: func(stops []templates.ColorStop) { fmt.Println("ramp stops", len(stops)) },
+	root := column.New(column.Opt{Padding: 8, Spacing: new(8)},
+		section("Color Ramp", colorramp.New(nil, colorramp.Opt{
+			OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) },
 		})),
-		section("Curve Mapping", templates.NewCurveMapping(nil, templates.CurveMappingOpts{
+		section("Curve Mapping", curvemapping.New(nil, curvemapping.Opt{
 			Channels: []string{"C", "R", "G", "B"},
-			OnChange: func(channel string, points []templates.CurvePoint) {
+			OnChange: func(channel string, points []curvemapping.CurvePoint) {
 				fmt.Println("curve", channel, len(points))
 			},
 		})),
-		kit.NewRowWith(kit.StackOpts{Spacing: new(12)},
-			section("Normal Ball", coloreditors.NewNormalBall("", [3]float64{0, 0, 1}, coloreditors.NormalBallOpts{})),
-			section("Histogram", coloreditors.NewHistogramView(bins, coloreditors.HistogramOpts{Channels: 3})),
+		row.New(row.Opt{Spacing: new(12)},
+			section("Normal Ball", normal.New("", [3]float64{0, 0, 1}, normal.Opt{})),
+			section("Histogram", histogram.New(bins, histogram.Opt{Channels: 3})),
 		),
-		section("ID Selector", templates.NewIDSelector([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
-			templates.IDSelectorOpts{OnChange: func(name string) { fmt.Println("id", name) }})),
-		section("Path Field", templates.NewPathField("File", "/home/emad/scene.blend", templates.PathFieldOpts{})),
+		section("ID Selector", idselector.New([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
+			idselector.Opt{OnChange: func(name string) { fmt.Println("id", name) }})),
+		section("Path Field", pathfield.New("File", "/home/emad/scene.blend", pathfield.Opt{})),
 	)
 
 	ctx := kit.NewContext(root)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 	r := gpu.NewRaster(W, H)
 	regions := ctx.Render(r, W, H, true)
 	if regions == 0 {

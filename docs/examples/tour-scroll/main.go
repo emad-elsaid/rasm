@@ -4,21 +4,22 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
 )
 
 func main() {
 	// #region tour-scroll
-	rows := kit.NewColumn()
+	rows := column.New(column.Opt{})
 	for _, text := range []string{
 		"Row 1", "Row 2", "Row 3", "Row 4", "Row 5",
 		"Row 6", "Row 7", "Row 8", "Row 9", "Row 10",
 	} {
-		rows.Add(kit.NewLabel(text, kit.LabelOpts{}))
+		rows.Add(label.New(text, label.Opt{}))
 	}
-	scroll := kit.NewScrollView(rows, kit.ScrollOpts{Rows: new(4.0)})
+	scroll := scroll.New(rows, scroll.Opt{Rows: new(4.0)})
 	// #endregion tour-scroll
 	example.Show("tour-scroll", 420, 240, scroll)
 }

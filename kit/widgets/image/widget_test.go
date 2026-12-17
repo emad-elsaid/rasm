@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package image
+
+import (
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"testing/fstest"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/stretchr/testify/require"
+)
+
+var testRD = kit.NewRenderer()
+
+func TestImageMeasure(t *testing.T) {
+	n := New("", Opt{})
+	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
+	w, h := n.Measure(testRD)
+	require.Equal(t, 4, w)
+	require.Equal(t, 3, h)
+}
+
+func TestImageNodeDrawsSource(t *testing.T) {
+	kit.ImageExit()
+	defer kit.ImageExit()
+	kit.SetImageBudget(1 << 20)
+	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
+	n := New("", Opt{})
+	require.NotNil(t, n)
+	n.SetImageSource(path, kit.FitFill)
+	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
+	r := gpu.NewRaster(2, 2)
+	testRD.BeginFrame(r, 2, 2)
+	testRD.ClipReset(2, 2)
+	n.Draw(testRD)
+	// the synchronous fallback decoded during the draw
+	px := r.Pixels()[0]
+	require.Equal(t, uint32(0xFF000040), px&0x00FFFFFF|0xFF000000)
+	require.Equal(t, 1, kit.ImageStats().Decoded)
+}
+
+func writeTestPNG(t *testing.T, c color.RGBA) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+
+	for y := range 2 {
+		for x := range 2 {
+			img.SetRGBA(x, y, c)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "pixel.png")
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, img))
+	require.NoError(t, f.Close())
+
+	return path
+}
+
+func TestImageMappingAndPixel(t *testing.T) {
+	path := writeTestPNG(t, color.RGBA{R: 255, A: 255})
+
+	root := column.New(column.Opt{})
+	ctx := coretest.Bind(root)
+	img := New(path, Opt{Fit: "fill", Frame: new(1)})
+	root.Add(img)
+	require.Equal(t, "image", img.Type())
+	require.Equal(t, kit.FitFill, img.ImageFit)
+	require.Equal(t, 2, img.ImageFrame)
+	require.Equal(t, new(1), img.HeldFrame())
+	w, h, ok := img.ImageSize()
+	require.True(t, ok)
+	require.Equal(t, 2, w)
+	require.Equal(t, 2, h)
+
+	raster := gpu.NewRaster(160, 80)
+	ctx.Render(raster, 160, 80, true)
+	px := raster.Pixels()[(img.Y+img.H/2)*raster.Width()+(img.X+img.W/2)]
+	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
+
+	contain := New(path, Opt{})
+	require.Equal(t, kit.FitContain, contain.ImageFit, "the upstream default fit")
+	require.Nil(t, contain.HeldFrame())
+	require.Equal(t, kit.FitCover, New(path, Opt{Fit: "cover"}).ImageFit)
+	require.Equal(t, kit.FitNone, New(path, Opt{Fit: "none"}).ImageFit)
+	require.Equal(t, kit.FitScaleDown, New(path, Opt{Fit: "scale-down"}).ImageFit)
+	require.Equal(t, kit.FitContain, New(path, Opt{Fit: "bogus"}).ImageFit)
+
+	img.SetHeldFrame(nil)
+	require.Zero(t, img.ImageFrame)
+	img.SetHeldFrame(new(3))
+	require.Equal(t, 4, img.ImageFrame)
+	img.SetHeldFrame(new(-1))
+	require.Zero(t, img.ImageFrame)
+	img.SetSource("")
+	require.Equal(t, kit.FitFill, img.ImageFit, "a cleared source keeps the fit")
+}
+
+func TestWidgetFilesystems(t *testing.T) {
+	files := func(c color.RGBA) fstest.MapFS {
+		data, err := os.ReadFile(writeTestPNG(t, c))
+		require.NoError(t, err)
+
+		return fstest.MapFS{"pixel.png": {Data: data}}
+	}
+	red := New("pixel.png", Opt{FS: files(color.RGBA{R: 255, A: 255})})
+	blue := New("pixel.png", Opt{FS: files(color.RGBA{B: 255, A: 255})})
+	blue.SetSource("")
+	blue.SetSource("pixel.png")
+	root := column.New(column.Opt{})
+	ctx := coretest.Bind(root)
+	root.Add(red)
+	root.Add(blue)
+	raster := gpu.NewRaster(160, 80)
+	ctx.Render(raster, 160, 80, true)
+	pixel := func(n *Image) uint32 {
+		return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
+	}
+	require.Equal(t, uint32(0xff0000), pixel(red))
+	require.Equal(t, uint32(0x0000ff), pixel(blue))
+}
+
+func TestNilImage(t *testing.T) {
+	var img *Image
+	img.SetSource("missing.png")
+	img.SetHeldFrame(new(1))
+	require.Nil(t, img.HeldFrame())
+}

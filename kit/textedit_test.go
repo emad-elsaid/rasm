@@ -106,7 +106,7 @@ func TestClipboardFallbackConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			ctx := NewContext(NewColumn())
+			ctx := NewContext(newTestStack())
 			defer ctx.Free()
 
 			for range 100 {

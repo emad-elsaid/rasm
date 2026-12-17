@@ -7,12 +7,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
+	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
+	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
+	labelw "github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -31,15 +32,15 @@ type textComparison struct {
 func textPage() kit.Widget {
 	data, err := gpu.DefaultFont()
 	if err != nil {
-		return kit.NewLabel(err.Error())
+		return labelw.New(err.Error(), labelw.Opt{})
 	}
 	inter, err := gpu.NewPixelFont(data)
 	if err != nil {
-		return kit.NewLabel(err.Error())
+		return labelw.New(err.Error(), labelw.Opt{})
 	}
 	hinted, err := gpu.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return kit.NewLabel(err.Error())
+		return labelw.New(err.Error(), labelw.Opt{})
 	}
 
 	rows := []*textComparison{
@@ -65,7 +66,7 @@ func textPage() kit.Widget {
 			row.face = hinted
 		}
 		row.px = 14
-		node := kit.NewCustom()
+		node := custom.New()
 		node.SetContent(row)
 		nodes[i] = node
 	}
@@ -77,14 +78,14 @@ func textPage() kit.Widget {
 		}
 	}
 	controls := drow(
-		menus.NewEnumRow("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", menus.EnumOpts{
+		enum.New("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", enum.Opt{
 			Weight: 1, OnChange: func(s string) {
 				var px int
 				_, _ = fmt.Sscanf(s, "%d", &px)
 				refresh(px)
 			},
 		}),
-		controls.NewButton("Measure again", controls.ButtonOpts{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
+		button.New("Measure again", button.Opt{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
 	)
 
 	return page(
@@ -96,7 +97,7 @@ func textSwitches(sample *kit.Base) kit.Widget {
 	toggle := func(label string, flag gpu.TextMode, inverted bool) kit.Widget {
 		checked := (kit.TextMode()&flag != 0) != inverted
 
-		return controls.NewCheckbox(label, checked, controls.CheckOpts{Weight: 1, OnChange: func(on bool) {
+		return checkbox.New(label, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
 			mode := kit.TextMode() &^ flag
 			if on != inverted {
 				mode |= flag
@@ -109,7 +110,7 @@ func textSwitches(sample *kit.Base) kit.Widget {
 		}})
 	}
 
-	return drow(kit.NewLabel("Live UI", kit.LabelOpts{Fixed: true, Bold: true}),
+	return drow(labelw.New("Live UI", labelw.Opt{Fixed: true, Bold: true}),
 		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
 		toggle("Gamma", gpu.TextLinearCoverage, true),
 		toggle("Pixel alignment", gpu.TextSnap, false),
@@ -153,7 +154,7 @@ func measureParagraphs(c *textComparison, width int) error {
 	return nil
 }
 
-func (c *textComparison) Draw(_ *kit.Custom, r *gpu.Raster, rect [4]int) {
+func (c *textComparison) Draw(_ *custom.Custom, r *gpu.Raster, rect [4]int) {
 	x, y := float32(rect[0]), float32(rect[1])
 	width := min(420, (rect[2]-250)/2)
 	if width < 170 {

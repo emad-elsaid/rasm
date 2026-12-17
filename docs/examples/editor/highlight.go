@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
 const literals = `"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`[^`]*`" +
@@ -43,12 +43,12 @@ func language(ext string) (string, *regexp.Regexp) {
 	}
 }
 
-func highlight(ext, src string) (string, []text.TextSpan) {
+func highlight(ext, src string) (string, []textarea.TextSpan) {
 	lang, tokens := language(ext)
 	if tokens == nil {
 		return lang, nil
 	}
-	var spans []text.TextSpan
+	var spans []textarea.TextSpan
 
 	for _, loc := range tokens.FindAllStringIndex(src, -1) {
 		start, end := loc[0], loc[1]
@@ -147,7 +147,7 @@ func highlight(ext, src string) (string, []text.TextSpan) {
 				continue
 			}
 		}
-		spans = append(spans, text.TextSpan{Start: start, End: end, Fg: fg, HasFg: true})
+		spans = append(spans, textarea.TextSpan{Start: start, End: end, Fg: fg, HasFg: true})
 	}
 
 	return lang, spans

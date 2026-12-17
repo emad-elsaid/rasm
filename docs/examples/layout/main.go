@@ -4,29 +4,30 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func main() {
 	// #region layout
-	form := kit.NewColumn(kit.NewRow(kit.NewLabel("Name", kit.LabelOpts{Fixed: true}),
-		text.NewTextField("", "Cube", text.TextOpts{}),
+	form := column.New(column.Opt{}, row.New(row.Opt{}, label.New("Name", label.Opt{Fixed: true}),
+		text.New("", "Cube", text.Opt{}),
 	),
-		kit.NewRow(controls.NewButton("OK", controls.ButtonOpts{OnClick: func() {}}),
-			controls.NewButton("Cancel", controls.ButtonOpts{OnClick: func() {}}),
+		row.New(row.Opt{}, button.New("OK", button.Opt{OnClick: func() {}}),
+			button.New("Cancel", button.Opt{OnClick: func() {}}),
 		),
 	)
 	app := app.NewAppWith("Layout", [2]int{480, 250}, app.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),
 	},
-		panel.NewPanel("Settings", form),
+		panel.New("Settings", panel.Opt{}, form),
 	)
 	// #endregion layout
 	example.Run(app)

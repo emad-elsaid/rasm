@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-
 	"github.com/emad-elsaid/bui-go/kit"
-
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -148,12 +147,12 @@ func TestOpenReplacesDeadWindow(t *testing.T) {
 }
 
 func TestHeadlessRenderAndInput(t *testing.T) {
-	btn := kit.NewColumn().BaseWidget()
+	btn := column.New(column.Opt{}).BaseWidget()
 	a := app.NewApp("headless", btn)
 	defer a.Close()
 	require.Same(t, btn, a.Add(btn, nil)) // already a child: still returned
 	require.Same(t, a.Root, a.Add())
-	require.Same(t, a.Root, a.Add(kit.NewColumn().BaseWidget(), kit.NewColumn().BaseWidget()))
+	require.Same(t, a.Root, a.Add(column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()))
 	pressed := 0
 	a.Bind("ctrl+s", func() { pressed++ })
 	a.Bind("ctrl+s", nil)
@@ -178,7 +177,7 @@ func TestHeadlessRenderAndInput(t *testing.T) {
 
 func TestNilAppIsInert(t *testing.T) {
 	var a *app.App
-	require.Nil(t, a.Add(kit.NewColumn().BaseWidget()))
+	require.Nil(t, a.Add(column.New(column.Opt{}).BaseWidget()))
 	require.Equal(t, kit.CursorDefault, a.Cursor())
 	require.Zero(t, a.Render(1, 1, true))
 	require.Nil(t, a.RenderRaster(1, 1, true))

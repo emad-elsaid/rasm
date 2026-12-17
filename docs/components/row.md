@@ -1,4 +1,4 @@
-# kit.NewRow
+# row.New
 
 Places children horizontally. Children share available width by weight
 unless `Fixed` is set.
@@ -7,12 +7,11 @@ unless `Fixed` is set.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `NewRow(children...)` | `...kit.Widget` | Creates a row with default options. |
-| `NewRowWith(opts, children...)` | `StackOpts, ...kit.Widget` | Row with options. |
-| `StackOpts.Opts` | `Opts` | Shared component and motion options. |
-| `StackOpts.Align` | `bool` | Joins children into one aligned block. |
-| `StackOpts.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
-| `StackOpts.Padding` | `int` | Inner padding in pixels. |
+| `row.New` | `row.Opt, ...kit.Widget` | Row with options. |
+| `row.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `row.Opt.Align` | `bool` | Joins children into one aligned block. |
+| `row.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `row.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

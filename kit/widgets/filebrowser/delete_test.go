@@ -8,24 +8,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
+	"github.com/stretchr/testify/require"
 )
 
-func press(f *fileBrowser, key string) {
-	fbKeymap(f, &kit.InputEvent{Keysym: key})
+func press(f *filemodel.Browser, key string) {
+	filemodel.Keymap(f, &kit.InputEvent{Keysym: key})
 }
 
 func TestFBDeleteConfirm(t *testing.T) {
 	tests := []struct {
 		name   string
-		cancel func(f *fileBrowser)
+		cancel func(f *filemodel.Browser)
 	}{
-		{"other key", func(f *fileBrowser) { press(f, "Down") }},
-		{"escape", func(f *fileBrowser) { press(f, "Escape") }},
-		{"selection change", func(f *fileBrowser) { fbClickSelect(f, visIndex(f, "b"), 0) }},
-		{"directory change", func(f *fileBrowser) { fbNavigate(f, f.dir, false) }},
+		{"other key", func(f *filemodel.Browser) { press(f, "Down") }},
+		{"escape", func(f *filemodel.Browser) { press(f, "Escape") }},
+		{"selection change", func(f *filemodel.Browser) { filemodel.ClickSelect(f, visIndex(f, "b"), 0) }},
+		{"directory change", func(f *filemodel.Browser) { filemodel.Navigate(f, f.Dir, false) }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,15 +35,15 @@ func TestFBDeleteConfirm(t *testing.T) {
 			writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
 			_, f := newTestBrowser(t, dir)
 
-			fbClickSelect(f, visIndex(f, "a"), 0)
+			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 			press(f, "Delete")
 			require.FileExists(t, a)
-			require.Contains(t, fbConfirmText(f), `delete "a"`)
+			require.Contains(t, filemodel.ConfirmText(f), `delete "a"`)
 
 			tc.cancel(f)
-			require.Empty(t, fbConfirmText(f))
+			require.Empty(t, filemodel.ConfirmText(f))
 
-			fbClickSelect(f, visIndex(f, "a"), 0)
+			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 			press(f, "Delete")
 			require.FileExists(t, a)
 			press(f, "Delete")
@@ -56,10 +56,10 @@ func TestFBDeleteConfirm(t *testing.T) {
 		a := filepath.Join(dir, "a")
 		writeFile(t, a, 1, time.Now())
 		_, f := newTestBrowser(t, dir)
-		fbClickSelect(f, visIndex(f, "a"), 0)
+		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 		press(f, "Delete")
 
-		f.fname.Text += "x"
+		f.Fname.Text += "x"
 		press(f, "Delete")
 		require.FileExists(t, a)
 		press(f, "Delete")
@@ -71,11 +71,11 @@ func TestFBDeleteConfirm(t *testing.T) {
 		a := filepath.Join(dir, "a")
 		writeFile(t, a, 1, time.Now())
 		_, f := newTestBrowser(t, dir)
-		fbClickSelect(f, visIndex(f, "a"), 0)
+		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 		press(f, "Delete")
 		press(f, "Delete")
 		require.NoFileExists(t, a)
-		require.Empty(t, fbConfirmText(f))
+		require.Empty(t, filemodel.ConfirmText(f))
 	})
 
 	t.Run("symlink removes only the link", func(t *testing.T) {
@@ -85,8 +85,8 @@ func TestFBDeleteConfirm(t *testing.T) {
 		require.NoError(t, os.Symlink(target, filepath.Join(dir, "link")))
 		_, f := newTestBrowser(t, dir)
 		i := visIndex(f, "link")
-		require.False(t, fbDelete(f, i))
-		require.True(t, fbDelete(f, i))
+		require.False(t, filemodel.Delete(f, i))
+		require.True(t, filemodel.Delete(f, i))
 		require.FileExists(t, target)
 		_, err := os.Lstat(filepath.Join(dir, "link"))
 		require.True(t, os.IsNotExist(err))
@@ -99,10 +99,10 @@ func TestFBDeleteConfirm(t *testing.T) {
 		writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
 		_, f := newTestBrowser(t, dir)
 		i := visIndex(f, "d")
-		fbDelete(f, i)
-		require.False(t, fbDelete(f, i))
+		filemodel.Delete(f, i)
+		require.False(t, filemodel.Delete(f, i))
 		require.DirExists(t, sub)
-		require.Contains(t, f.err, "not empty")
+		require.Contains(t, f.Err, "not empty")
 	})
 }
 
@@ -111,12 +111,12 @@ func TestFBRenameNoReplace(t *testing.T) {
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 	require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
-	require.Error(t, fbRenameTo(a, b))
+	require.Error(t, filemodel.RenameTo(a, b))
 	got, err := os.ReadFile(b)
 	require.NoError(t, err)
 	require.Equal(t, "B", string(got))
 	require.FileExists(t, a)
-	require.NoError(t, fbRenameTo(a, filepath.Join(dir, "c")))
+	require.NoError(t, filemodel.RenameTo(a, filepath.Join(dir, "c")))
 }
 
 func TestFBRenameTargets(t *testing.T) {
@@ -132,7 +132,7 @@ func TestFBRenameTargets(t *testing.T) {
 		a, l := filepath.Join(dir, "a"), filepath.Join(dir, "l")
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), l))
-		require.Error(t, fbRenameTo(a, l))
+		require.Error(t, filemodel.RenameTo(a, l))
 		require.FileExists(t, a)
 		_, err := os.Readlink(l)
 		require.NoError(t, err)
@@ -146,7 +146,7 @@ func TestFBRenameTargets(t *testing.T) {
 		l1, l2 := filepath.Join(dir, "l1"), filepath.Join(dir, "l2")
 		require.NoError(t, os.Symlink(tg, l1))
 		require.NoError(t, os.Symlink(tg, l2))
-		require.Error(t, fbRenameTo(l1, l2))
+		require.Error(t, filemodel.RenameTo(l1, l2))
 		_, err := os.Lstat(l1)
 		require.NoError(t, err)
 	})
@@ -156,7 +156,7 @@ func TestFBRenameTargets(t *testing.T) {
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.Link(a, b))
-		require.Error(t, fbRenameTo(a, b))
+		require.Error(t, filemodel.RenameTo(a, b))
 		require.FileExists(t, a)
 		require.FileExists(t, b)
 	})
@@ -166,7 +166,7 @@ func TestFBRenameTargets(t *testing.T) {
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.Link(a, b))
-		require.Error(t, fbRenameTo(a, b))
+		require.Error(t, filemodel.RenameTo(a, b))
 		require.FileExists(t, a)
 		require.FileExists(t, b)
 	})
@@ -175,7 +175,7 @@ func TestFBRenameTargets(t *testing.T) {
 		dir := t.TempDir()
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
-		require.NoError(t, fbRenameTo(a, b))
+		require.NoError(t, filemodel.RenameTo(a, b))
 		require.Equal(t, "A", read(b))
 		ents, err := os.ReadDir(dir)
 		require.NoError(t, err)
@@ -189,15 +189,15 @@ func TestFBRenameTargets(t *testing.T) {
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
 
-		require.Error(t, fbRenameCheck(a, b))
+		require.Error(t, filemodel.RenameCheck(a, b))
 		require.Equal(t, "B", read(b))
-		require.NoError(t, fbRenameCheck(a, c))
+		require.NoError(t, filemodel.RenameCheck(a, c))
 		require.Equal(t, "A", read(c))
 		require.NoFileExists(t, a)
 
 		require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), a))
-		require.Error(t, fbRenameCheck(c, a))
+		require.Error(t, filemodel.RenameCheck(c, a))
 		require.FileExists(t, c)
-		require.Error(t, fbRenameCheck(dir, filepath.Join(t.TempDir(), "x")))
+		require.Error(t, filemodel.RenameCheck(dir, filepath.Join(t.TempDir(), "x")))
 	})
 }

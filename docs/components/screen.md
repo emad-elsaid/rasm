@@ -17,7 +17,7 @@ share. `s.Layout()` serializes the arrangement for restoration.
 | `OnWindow` | `func(*screen.Area)` | Called when an area is dragged out. |
 | `OnChange` | `func(string)` | Called with the updated layout JSON. |
 
-`screen.NewScreenWith(opts, areas...)` takes area templates in visual order.
+`screen.New(opts, areas...)` takes area templates in visual order.
 `s.SetLayout(saved)` returns false if restoration fails.
 
 ## Examples

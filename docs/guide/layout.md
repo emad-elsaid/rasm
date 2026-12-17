@@ -16,7 +16,7 @@ from its natural size and its weight, then arranges the children in order.
 
 ## Sizing rules
 
-Components that embed `kit.Opts` accept these shared fields directly:
+Components that embed `kit.Opt` accept these shared fields directly:
 
 | Field | Meaning |
 |---|---|
@@ -29,9 +29,9 @@ Components that embed `kit.Opts` accept these shared fields directly:
 A typical form row gives the label its natural width and lets the field grow:
 
 ```go
-kit.NewRow(
-	kit.NewLabel("File", kit.LabelOpts{Fixed: true}),
-	text.NewTextField("", "scene.blend"),
+row.New(row.Opt{},
+	label.New("File", label.Opt{Fixed: true}),
+	text.New("", "scene.blend", text.Opt{}),
 )
 ```
 
@@ -48,7 +48,7 @@ stack and drop into the new slot on release.
 
 ## Alignment
 
-`StackOpts.Align` joins children into one block instead of spreading them in the available space:
+`StackOpt.Align` joins children into one block instead of spreading them in the available space:
 
 ::: example layout-align
 :::

@@ -77,7 +77,7 @@ import (
 
 func main() {
 	// #region name
-	label := kit.NewLabel("Hello")
+	label := label.New("Hello", label.Opt{})
 	// #endregion name
 	example.Show("name", 320, 120, label)
 }

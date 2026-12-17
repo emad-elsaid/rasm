@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
@@ -16,11 +16,12 @@ func main() {
 		return
 	}
 	// #region grid
-	root := kit.NewGrid(
-		kit.NewLabel("One", kit.LabelOpts{}),
-		kit.NewLabel("Two", kit.LabelOpts{}),
-		kit.NewLabel("Three", kit.LabelOpts{}),
-		kit.NewLabel("Four", kit.LabelOpts{}),
+	root := grid.New(
+		grid.Opt{},
+		label.New("One", label.Opt{}),
+		label.New("Two", label.Opt{}),
+		label.New("Three", label.Opt{}),
+		label.New("Four", label.Opt{}),
 	)
 	// #endregion grid
 	example.Show("grid", 420, 180, root)
@@ -28,17 +29,17 @@ func main() {
 
 func alternate() {
 	// #region grid-alternate
-	root := kit.NewGridWith(
-		kit.GridOpts{
+	root := grid.New(
+		grid.Opt{
 			Columns: new(3),
 			Spacing: new(12), Padding: 8,
 		},
-		kit.NewLabel("One", kit.LabelOpts{}),
-		kit.NewLabel("Two", kit.LabelOpts{}),
-		kit.NewLabel("Three", kit.LabelOpts{}),
-		kit.NewLabel("Four", kit.LabelOpts{}),
-		kit.NewLabel("Five", kit.LabelOpts{}),
-		kit.NewLabel("Six", kit.LabelOpts{}),
+		label.New("One", label.Opt{}),
+		label.New("Two", label.Opt{}),
+		label.New("Three", label.Opt{}),
+		label.New("Four", label.Opt{}),
+		label.New("Five", label.Opt{}),
+		label.New("Six", label.Opt{}),
 	)
 	// #endregion grid-alternate
 	example.Show("grid", 420, 180, root)

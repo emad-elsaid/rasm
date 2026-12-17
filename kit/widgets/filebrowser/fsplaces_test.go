@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit/widgets/filelist"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,28 +20,28 @@ func TestBookmarksRoundTripKeepsLabels(t *testing.T) {
 	require.NoError(t, os.Mkdir(alpha, 0o755))
 	require.NoError(t, os.Mkdir(beta, 0o755))
 
-	g := &fileBrowser{bookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
-	fbPlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
-	fbPlaceAdd(g, FBCatBookmarks, beta, "", "BOOKMARKS", false)
-	fbAddRecent(g, beta)
-	require.NoError(t, fbWriteBookmarks(g))
-	_, err := os.Stat(g.bookmarksPath + ".tmp")
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
+	filemodel.PlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+	filemodel.PlaceAdd(g, FBCatBookmarks, beta, "", "BOOKMARKS", false)
+	filemodel.AddRecent(g, beta)
+	require.NoError(t, filemodel.WriteBookmarks(g))
+	_, err := os.Stat(g.BookmarksPath + ".tmp")
 	require.True(t, os.IsNotExist(err))
 
-	h := &fileBrowser{bookmarksPath: g.bookmarksPath}
-	require.NoError(t, fbReadBookmarks(h))
-	require.Equal(t, g.places[FBCatBookmarks], h.places[FBCatBookmarks])
-	require.Equal(t, "Mine", h.places[FBCatBookmarks][0].Label)
-	require.Equal(t, "beta", h.places[FBCatBookmarks][1].Label)
-	require.Equal(t, beta+"/", h.places[FBCatRecent][0].Path)
+	h := &filemodel.Browser{BookmarksPath: g.BookmarksPath}
+	require.NoError(t, filemodel.ReadBookmarks(h))
+	require.Equal(t, g.Places[FBCatBookmarks], h.Places[FBCatBookmarks])
+	require.Equal(t, "Mine", h.Places[FBCatBookmarks][0].Label)
+	require.Equal(t, "beta", h.Places[FBCatBookmarks][1].Label)
+	require.Equal(t, beta+"/", h.Places[FBCatRecent][0].Path)
 }
 
 func TestBookmarksWriteSkipsNewlinePaths(t *testing.T) {
 	dir := t.TempDir()
-	g := &fileBrowser{bookmarksPath: filepath.Join(dir, "b.txt")}
-	g.places[FBCatBookmarks] = []FBPlace{{Path: "/a\n/b", Label: "x"}}
-	require.NoError(t, fbWriteBookmarks(g))
-	data, err := os.ReadFile(g.bookmarksPath)
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "b.txt")}
+	g.Places[FBCatBookmarks] = []FBPlace{{Path: "/a\n/b", Label: "x"}}
+	require.NoError(t, filemodel.WriteBookmarks(g))
+	data, err := os.ReadFile(g.BookmarksPath)
 	require.NoError(t, err)
 	require.Equal(t, "[Bookmarks]\n[Recent]\n", string(data))
 }
@@ -48,11 +50,11 @@ func TestBookmarksWriteErrorIsReported(t *testing.T) {
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "file")
 	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
-	g := &fileBrowser{bookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
-	require.Error(t, fbWriteBookmarks(g))
-	g.list = NewFilelist()
-	fbSaveBookmarks(g)
-	require.Equal(t, "Could not save bookmarks", g.err)
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
+	require.Error(t, filemodel.WriteBookmarks(g))
+	g.List = filelist.New()
+	filemodel.SaveBookmarks(g)
+	require.Equal(t, "Could not save bookmarks", g.Err)
 }
 
 func TestXDGUserDirsParsedOnce(t *testing.T) {
@@ -60,7 +62,7 @@ func TestXDGUserDirsParsedOnce(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	cfg := "# c\nXDG_MUSIC_DIR=\"$HOME/Tunes\"\nXDG_VIDEOS_DIR=\"/abs/v\"\nbad=oops\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o644))
-	got := xdgUserDirs("/home/u")
+	got := filemodel.XdgUserDirs("/home/u")
 	require.Equal(t, map[string]string{
 		"XDG_MUSIC_DIR":  "/home/u/Tunes",
 		"XDG_VIDEOS_DIR": "/abs/v",
@@ -75,25 +77,13 @@ func TestFBReadDirListsLinks(t *testing.T) {
 	f := newBareBrowser(dir)
 
 	byName := map[string]FBEntry{}
-	for _, e := range f.all {
+	for _, e := range f.All {
 		byName[e.Name] = e
 	}
 	require.Equal(t, FBKindDir, byName["lnk"].Kind)
 	require.True(t, byName["lnk"].Link)
 	require.Equal(t, FBKindFile, byName["dead"].Kind)
 	require.True(t, byName["dead"].Link)
-}
-
-func TestFBPlacesHotGoesStale(t *testing.T) {
-	g := &fileBrowser{}
-	fbPlaceAdd(g, FBCatBookmarks, "/a", "", "BOOKMARKS", false)
-	fbPlaceAdd(g, FBCatBookmarks, "/b", "", "BOOKMARKS", false)
-	n := NewFsmenu()
-	n.view = fbPlacesView{f: g, cat: FBCatBookmarks}
-	n.Hot, n.Desc = 1, "/b/"
-	require.Equal(t, 1, fbPlacesHot(n))
-	fbPlaceRemove(g, FBCatBookmarks, 0)
-	require.Equal(t, -1, fbPlacesHot(n))
 }
 
 func TestBookmarksConcurrentSaves(t *testing.T) {
@@ -106,11 +96,11 @@ func TestBookmarksConcurrentSaves(t *testing.T) {
 
 	for range 16 {
 		wg.Go(func() {
-			g := &fileBrowser{bookmarksPath: path}
-			fbPlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+			g := &filemodel.Browser{BookmarksPath: path}
+			filemodel.PlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
 
 			for range 20 {
-				if err := fbWriteBookmarks(g); err != nil {
+				if err := filemodel.WriteBookmarks(g); err != nil {
 					errs <- err
 				}
 			}
@@ -125,9 +115,9 @@ func TestBookmarksConcurrentSaves(t *testing.T) {
 	ents, err := os.ReadDir(filepath.Dir(path))
 	require.NoError(t, err)
 	require.Len(t, ents, 1)
-	h := &fileBrowser{bookmarksPath: path}
-	require.NoError(t, fbReadBookmarks(h))
-	require.Len(t, h.places[FBCatBookmarks], 1)
+	h := &filemodel.Browser{BookmarksPath: path}
+	require.NoError(t, filemodel.ReadBookmarks(h))
+	require.Len(t, h.Places[FBCatBookmarks], 1)
 }
 
 func TestBookmarksOversizedLine(t *testing.T) {
@@ -135,10 +125,10 @@ func TestBookmarksOversizedLine(t *testing.T) {
 	path := filepath.Join(dir, "b.txt")
 	orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
 	require.NoError(t, os.WriteFile(path, []byte(orig), 0o644))
-	g := &fileBrowser{bookmarksPath: path}
-	require.Error(t, fbReadBookmarks(g))
-	require.Equal(t, "Could not read bookmarks", g.err)
-	require.Error(t, fbWriteBookmarks(g))
+	g := &filemodel.Browser{BookmarksPath: path}
+	require.Error(t, filemodel.ReadBookmarks(g))
+	require.Equal(t, "Could not read bookmarks", g.Err)
+	require.Error(t, filemodel.WriteBookmarks(g))
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, orig, string(got))

@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/lists"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tree"
 )
 
 func main() {
@@ -16,17 +15,17 @@ func main() {
 		return
 	}
 	// #region tree-item
-	root := lists.NewTreeItemWith(
-		"Scene", lists.TreeItemOpts{Icon: "SCENE_DATA"},
-		lists.NewTreeItemWith("Cube", lists.TreeItemOpts{
+	root := tree.Item(
+		"Scene", tree.TreeItemOpts{Icon: "SCENE_DATA"},
+		tree.Item("Cube", tree.TreeItemOpts{
 			Icon:    "MESH_CUBE",
 			Data:    "cube",
 			Toggles: map[string]bool{"hide": true},
 		}),
 	)
-	tree := lists.NewTreeView(
-		[]*lists.TreeItem{root},
-		lists.TreeViewOpts{Rows: 4},
+	tree := tree.New(
+		[]*tree.TreeItem{root},
+		tree.Opt{Rows: 4},
 	)
 	// #endregion tree-item
 	example.Show("tree-item", 360, 220, tree)
@@ -34,21 +33,21 @@ func main() {
 
 func alternate() {
 	// #region tree-item-alternate
-	root := lists.NewTreeItemWith(
-		"Assets", lists.TreeItemOpts{
+	root := tree.Item(
+		"Assets", tree.TreeItemOpts{
 			Icon:     "FILE_FOLDER",
 			Expanded: new(false),
 		},
-		lists.NewTreeItemWith("Texture", lists.TreeItemOpts{
+		tree.Item("Texture", tree.TreeItemOpts{
 			Icon:    "IMAGE_DATA",
 			Data:    "texture.png",
 			Toggles: map[string]bool{"hide": false},
 		}),
 	)
 	root.SetExpanded(true)
-	tree := lists.NewTreeView(
-		[]*lists.TreeItem{root},
-		lists.TreeViewOpts{Rows: 5},
+	tree := tree.New(
+		[]*tree.TreeItem{root},
+		tree.Opt{Rows: 5},
 	)
 	// #endregion tree-item-alternate
 	example.Show("tree-item-alternate", 360, 240, tree)

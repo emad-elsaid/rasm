@@ -73,9 +73,9 @@ func TestThemeRegistryReplacementFollowingAndPinnedContexts(t *testing.T) {
 
 	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"ContextReplacement","colors":{"text":"#010203"}}]}`)))
 	require.NoError(t, SetTheme("ContextReplacement"))
-	following := NewContext(NewColumn())
+	following := NewContext(newTestStack())
 	t.Cleanup(following.Free)
-	pinned := NewContext(NewColumn())
+	pinned := NewContext(newTestStack())
 	t.Cleanup(pinned.Free)
 	require.True(t, pinned.SetTheme("light"))
 	pinnedTheme := pinned.Theme

@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
@@ -16,11 +16,11 @@ func main() {
 		return
 	}
 	// #region box
-	root := kit.NewBox(
-		kit.NewLabel("Grouped content",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("Box uses the theme background.",
-			kit.LabelOpts{}),
+	root := box.New(
+		box.Opt{},
+		label.New("Grouped content",
+			label.Opt{Bold: true}),
+		label.New("Box uses the theme background.", label.Opt{}),
 	)
 	// #endregion box
 	example.Show("box", 360, 150, root)
@@ -28,12 +28,11 @@ func main() {
 
 func alternate() {
 	// #region box-alternate
-	root := kit.NewBoxWith(
-		kit.StackOpts{Padding: 20, Spacing: new(12)},
-		kit.NewLabel("Grouped content",
-			kit.LabelOpts{Bold: true}),
-		kit.NewLabel("More inset and space.",
-			kit.LabelOpts{}),
+	root := box.New(
+		box.Opt{Padding: 20, Spacing: new(12)},
+		label.New("Grouped content",
+			label.Opt{Bold: true}),
+		label.New("More inset and space.", label.Opt{}),
 	)
 	// #endregion box-alternate
 	example.Show("box", 360, 150, root)

@@ -46,7 +46,7 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 				}
 			}
 
-			ctx := NewContext(NewColumn())
+			ctx := NewContext(newTestStack())
 			ctx.A11y = A11yBridgeFunc(func([]A11yNode, uint64) {})
 			ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)
 			ctx.Free()
@@ -62,7 +62,7 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 	require.NotNil(t, got.Forget)
 	require.NotNil(t, got.Publish)
 	before := calls.Load()
-	ctx := NewContext(NewColumn())
+	ctx := NewContext(newTestStack())
 	ctx.Free()
 	require.Greater(t, calls.Load(), before)
 }

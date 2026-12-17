@@ -6,9 +6,9 @@ Creates a labeled pulldown menu.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `MenuButton(text, items, opts)` | `string, []MenuItem, MenuButtonOpts` | Creates a pulldown. |
+| `menubutton.New(text, items, opt)` | `string, []MenuItem, menubutton.Opt` | Creates a pulldown. |
 | `Icon` | `string` | Optional icon name. |
-| `Opts` | `kit.Opts` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
+| `Opt` | `kit.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
 | `MenuItem.Text` | `string` | Item label; `"-"` creates a separator. |
 | `MenuItem.Icon` | `string` | Item icon name. |
 | `MenuItem.Shortcut` | `string` | Shortcut label. |

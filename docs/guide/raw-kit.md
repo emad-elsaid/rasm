@@ -4,17 +4,16 @@ Use a context directly for headless rendering or custom window integration.
 
 ## Build a tree
 
-Import `kit/widgets/controls` for `controls.NewButton("")`; layout nodes such as
-`kit.NewColumn()` live in `kit`.
+Import `kit/widgets/button`, `kit/widgets/column`, and `kit/widgets/label`.
 
 ```go
-root := kit.NewColumn()
+root := column.New(column.Opt{})
 root.Padding = 12
 
-label := kit.NewLabel("")
+label := label.New("", label.Opt{})
 label.Text = "hello"
 
-button := controls.NewButton("")
+button := button.New("", button.Opt{})
 button.Text = "Save"
 button.Weight = 0
 
@@ -38,9 +37,9 @@ tree.SetHeaders([]string{"Name", "Kind"})
 ```
 
 Class-specific properties have their own functions in the plugin that owns the
-class (`screen.RegionSetSize`, `filebrowser.FBSetDir`, `coloreditors.RampSetActive`,
+class (`screen.RegionSetSize`, `filebrowser.FBSetDir`, `ramp.RampSetActive`,
 `meter.MeterSetBounds`, …), and typed getters mirror them
-(`filebrowser.FBResultAt`, `nodeedit.GraphNodePos`, `n.TextValue()`).
+(`filebrowser.FBResultAt`, `graphnode.GraphNodePos`, `n.TextValue()`).
 
 ## Render headlessly
 
@@ -77,7 +76,7 @@ Then open a window with the context:
 ```go
 ctx := kit.NewContext(root)
 defer ctx.Free()
-menus.Bind(ctx)
+menu.Bind(ctx)
 defer kit.Unbind(ctx)
 
 if !host.Supported() {
@@ -99,7 +98,7 @@ duration; `Window.RenderNow` renders once without entering the loop.
 For path fields in a manually created context, set `ctx.Picker` explicitly.
 For example, wrap `filebrowser.FileDialog` in a `kit.FilePickerFunc` and pass
 `host.NewWindow` as its window factory. `app.NewApp` configures this by default.
-For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menus.OpenMenu`.
+For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menu.OpenMenu`.
 
 ## The host seam
 
@@ -153,14 +152,14 @@ type tile struct{}
 
 func (tile) NaturalSize() (int, int) { return 80, 40 }
 
-func (tile) Draw(n *kit.Custom, r *gpu.Raster, rect [4]int) {
+func (tile) Draw(n *custom.Custom, r *gpu.Raster, rect [4]int) {
 	r.FillRect(float32(rect[0]), float32(rect[1]),
 		float32(rect[2]), float32(rect[3]),
 		[4]float32{0.2, 0.3, 0.4, 1})
 }
 
-func newTile() *kit.Custom {
-	node := kit.NewCustom()
+func newTile() *custom.Custom {
+	node := custom.New()
 	node.SetContent(tile{})
 	return node
 }

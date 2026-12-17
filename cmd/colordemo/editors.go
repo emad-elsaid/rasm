@@ -11,10 +11,15 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/coloreditors"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	curvew "github.com/emad-elsaid/bui-go/kit/widgets/curve"
+	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	normalw "github.com/emad-elsaid/bui-go/kit/widgets/normal"
+	rampw "github.com/emad-elsaid/bui-go/kit/widgets/ramp"
+	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
 )
 
 func lum(p uint32) int {
@@ -28,7 +33,7 @@ func gauss(x, mu, sigma float64) float32 {
 }
 
 func editors(timeout time.Duration, dump string) {
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	ctx := kit.NewContext(root)
 	kit.SetAnimations(false)
 
@@ -58,30 +63,30 @@ func editors(timeout time.Duration, dump string) {
 }
 
 func addEditors(
-	root *kit.Column,
-) (*coloreditors.Ramp, *coloreditors.Curve, *coloreditors.Normal, *coloreditors.Histogram) {
-	root.Add(kit.NewLabel("Color editors: ramp, curve, normal ball, histogram"))
+	root *column.Column,
+) (*rampw.Ramp, *curvew.Curve, *normalw.Normal, *histogram.Histogram) {
+	root.Add(label.New("Color editors: ramp, curve, normal ball, histogram", label.Opt{}))
 
-	row := kit.NewRow()
-	ramp := coloreditors.NewRamp()
+	row := roww.New(roww.Opt{})
+	ramp := rampw.New()
 	ramp.Weight = 2
-	coloreditors.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
+	rampw.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
-	coloreditors.RampSetInterpolation(ramp, 1) // ease
+	rampw.RampSetInterpolation(ramp, 1) // ease
 
-	curve := coloreditors.NewCurve()
+	curve := curvew.New()
 	curve.Weight = 2
-	coloreditors.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
+	curvew.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
 	row.Add(ramp)
 	row.Add(curve)
 	root.Add(row)
 
-	row2 := kit.NewRow()
-	normal := coloreditors.NewNormal()
+	row2 := roww.New(roww.Opt{})
+	normal := normalw.New("", [3]float64{}, normalw.Opt{})
 	normal.Weight = 1
-	hist := coloreditors.NewHistogram()
+	hist := histogram.New(nil, histogram.Opt{})
 	hist.Weight = 2
 	const nb = 48
 
@@ -92,7 +97,7 @@ func addEditors(
 		bins[i*3+1] = gauss(x, 0.50, 0.10)
 		bins[i*3+2] = gauss(x, 0.75, 0.14)
 	}
-	coloreditors.HistogramSet(hist, bins, nb, 3)
+	histogram.HistogramSet(hist, bins, nb, 3)
 	row2.Add(normal)
 	row2.Add(hist)
 	root.Add(row2)
@@ -102,10 +107,10 @@ func addEditors(
 
 func checkEditors(
 	win kit.HostWindow,
-	ramp *coloreditors.Ramp,
-	curve *coloreditors.Curve,
-	normal *coloreditors.Normal,
-	hist *coloreditors.Histogram,
+	ramp *rampw.Ramp,
+	curve *curvew.Curve,
+	normal *normalw.Normal,
+	hist *histogram.Histogram,
 	dump string,
 ) {
 	W, H := win.GetSize()
@@ -153,12 +158,12 @@ func checkEditors(
 		demoutil.Ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
 
 	// numeric data round-trips
-	c := coloreditors.RampEvaluate(ramp, 0.5)
+	c := rampw.RampEvaluate(ramp, 0.5)
 	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
-	demoutil.Check("ramp stop count round-trips", coloreditors.RampCount(ramp) == 3)
+	demoutil.Check("ramp stop count round-trips", rampw.RampCount(ramp) == 3)
 	demoutil.Check("curve evaluates its S-curve",
-		coloreditors.CurveEvaluate(curve, 0, 0.5) > 0.4 && coloreditors.CurveEvaluate(curve, 0, 0.5) < 0.6)
-	demoutil.Check("curve point count round-trips", coloreditors.CurveCount(curve, 0) == 4)
+		curvew.CurveEvaluate(curve, 0, 0.5) > 0.4 && curvew.CurveEvaluate(curve, 0, 0.5) < 0.6)
+	demoutil.Check("curve point count round-trips", curvew.CurveCount(curve, 0) == 4)
 
 	if dump != "" {
 		demoutil.DumpPNG(win, dump)
@@ -172,18 +177,18 @@ func checkEditors(
 		rl, rr, ncl, nrl, lum(hp), lum(hbg))
 }
 
-func exerciseEditors(ramp *coloreditors.Ramp, curve *coloreditors.Curve, normal *coloreditors.Normal, ncy int) {
+func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
-	before := coloreditors.RampCount(ramp)
+	before := rampw.RampCount(ramp)
 	ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
-	demoutil.Check("Ctrl+click adds a ramp stop", coloreditors.RampCount(ramp) == before+1)
+	demoutil.Check("Ctrl+click adds a ramp stop", rampw.RampCount(ramp) == before+1)
 	ramp.Widget.(kit.Releaser).Release(&kit.InputEvent{})
 
-	beforePts := coloreditors.CurveCount(curve, 0)
+	beforePts := curvew.CurveCount(curve, 0)
 	curve.Widget.(kit.Presser).Press(&kit.InputEvent{
 		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: kit.Ctrl,
 	})
-	demoutil.Check("Ctrl+click adds a curve point", coloreditors.CurveCount(curve, 0) == beforePts+1)
+	demoutil.Check("Ctrl+click adds a curve point", curvew.CurveCount(curve, 0) == beforePts+1)
 	curve.Widget.(kit.Releaser).Release(&kit.InputEvent{})
 
 	normal.Widget.(kit.Presser).Press(&kit.InputEvent{X: normal.X + normal.W, Y: ncy})

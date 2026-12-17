@@ -1,4 +1,4 @@
-# panel.NewTabsWith
+# tabs.New
 
 Shows one page at a time beneath a horizontal tab strip.
 
@@ -6,10 +6,10 @@ Shows one page at a time beneath a horizontal tab strip.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `pages` | `[]panel.Tab` | Pages with `Title` and `Page`; nil pages are empty. |
-| `TabsOpts.Current` | `int` | Initially selected page index; defaults to `0`. |
-| `TabsOpts.OnChange` | `func(int)` | Called with the new selected index. |
-| `TabsOpts.Opts` | `Opts` | Shared component and motion options. |
+| `pages` | `[]tabs.Tab` | Pages with `Title` and `Page`; nil pages are empty. |
+| `tabs.Opt.Current` | `int` | Initially selected page index; defaults to `0`. |
+| `tabs.Opt.OnChange` | `func(int)` | Called with the new selected index. |
+| `tabs.Opt.Opt` | `Opt` | Shared component and motion options. |
 
 ## Examples
 

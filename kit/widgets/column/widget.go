@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package column stacks children vertically.
+package column
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/vertical"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// Column stacks visible children vertically.
+type Column struct {
+	Vector bool
+	kit.Base
+	kit.StackLayout
+}
+
+// New stacks children with options.
+func New(o Opt, children ...kit.Widget) *Column {
+	return kit.InitStack(&Column{}, o, children)
+}
+
+// WidgetInfo returns the column widget's class metadata.
+func (*Column) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "column", Caps: kit.CapColumn}
+}
+
+// Measure computes the natural size of the vertical stack.
+func (w *Column) Measure(rd *kit.Renderer) (int, int) {
+	return vertical.Measure(rd, &w.Base, &w.StackLayout)
+}
+
+// Arrange stacks children within the column padding.
+func (w *Column) Arrange(rd *kit.Renderer) {
+	vertical.Arrange(rd, &w.Base, &w.StackLayout)
+}
+
+type vectorComponent interface {
+	kit.Widget
+	FormatNumber(float64) string
+	ScalarValue() float64
+	SetValue(float64)
+}
+
+// Key handles copy and paste for linked vector components.
+func (n *Column) Key(e *kit.InputEvent) int {
+	if !n.Vector || e.Mods&(kit.Ctrl|kit.Alt) != (kit.Ctrl|kit.Alt) {
+		return 0
+	}
+
+	components := make([]vectorComponent, len(n.Kids))
+	for i, k := range n.Kids {
+		component, ok := k.Widget.(vectorComponent)
+		if !ok {
+			return 0
+		}
+		components[i] = component
+	}
+	ctx := n.Ctx()
+	if kit.KeysymIs(e.Keysym, "c") {
+		var b strings.Builder
+		b.WriteByte('[')
+
+		for i, k := range components {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(k.FormatNumber(k.ScalarValue()))
+		}
+		b.WriteByte(']')
+		if ctx != nil {
+			ctx.ClipboardSet(b.String())
+		}
+
+		return 1
+	}
+	if kit.KeysymIs(e.Keysym, "v") {
+		if ctx == nil {
+			return 1
+		}
+		s := ctx.ClipboardGet()
+		vals := parseVector(s)
+		if len(vals) == len(components) {
+			for i, k := range components {
+				k.SetValue(vals[i])
+			}
+		}
+
+		return 1
+	}
+
+	return 0
+}
+
+// parseVector reads up to 16 bracketed or comma-separated components.
+func parseVector(s string) []float64 {
+	out := make([]float64, 0, 16)
+	for i := 0; i < len(s) && len(out) < 16; {
+		for i < len(s) && (s[i] == '[' || s[i] == '(' || s[i] == ' ' || s[i] == ',') {
+			i++
+		}
+		if i >= len(s) || s[i] == ']' || s[i] == ')' {
+			break
+		}
+		v, n, ok := floatPrefix(s[i:])
+		if !ok {
+			return nil
+		}
+		out = append(out, v)
+		i += n
+	}
+
+	return out
+}
+
+// floatPrefix is strtod at the start of s: decimal, hex, inf or nan.
+func floatPrefix(s string) (float64, int, bool) {
+	i := 0
+	if i < len(s) && (s[i] == '+' || s[i] == '-') {
+		i++
+	}
+
+	rest := strings.ToLower(s[i:])
+	switch {
+	case strings.HasPrefix(rest, "infinity"):
+		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+
+		return v, i + len("infinity"), true
+	case strings.HasPrefix(rest, "inf"):
+		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)
+
+		return v, i + len("inf"), true
+	case strings.HasPrefix(rest, "nan"):
+		v, _ := strconv.ParseFloat(s[:i]+"nan", 64)
+
+		return v, i + len("nan"), true
+	}
+	hex := strings.HasPrefix(rest, "0x")
+	markers := "eE"
+	if hex {
+		i += 2
+		markers = "pP"
+	}
+	end, ok := scanMantissa(s, i, hex)
+	if !ok {
+		return 0, 0, false
+	}
+	i = scanExponent(s, end, markers)
+	number := s[:i]
+	if hex && i == end {
+		number += "p0" // Go needs an exponent; strtod does not
+	}
+	v, err := strconv.ParseFloat(number, 64)
+	if err != nil {
+		return 0, 0, false
+	}
+
+	return v, i, true
+}
+
+func scanMantissa(s string, i int, hex bool) (int, bool) {
+	dot, digit := false, false
+
+	for ; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '.' && !dot:
+			dot = true
+		case c >= '0' && c <= '9', hex && isHexDigit(c):
+			digit = true
+		default:
+			return i, digit
+		}
+	}
+
+	return i, digit
+}
+
+func scanExponent(s string, i int, markers string) int {
+	if i == len(s) || strings.IndexByte(markers, s[i]) < 0 {
+		return i
+	}
+	j := i + 1
+	if j < len(s) && (s[j] == '+' || s[j] == '-') {
+		j++
+	}
+
+	start := j
+	for j < len(s) && s[j] >= '0' && s[j] <= '9' {
+		j++
+	}
+	if j == start {
+		return i
+	}
+
+	return j
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}

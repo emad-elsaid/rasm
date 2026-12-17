@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	primary "github.com/rajveermalviya/go-wayland/wayland/unstable/primary-selection-v1"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 )
 
 func TestPrimaryOfferFirstTextMime(t *testing.T) {
@@ -69,11 +69,11 @@ func TestPrimarySetWithoutManager(t *testing.T) {
 }
 
 func TestPrimaryPasteInsertsAtTextFocus(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := kit.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	n := text.NewText()
+	n := text.New("", "", text.Opt{})
 	n.Text = "ab"
 	root.Add(n)
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20

@@ -1,4 +1,4 @@
-# kit.NewSeparator
+# separator.New
 
 Adds vertical separation, optionally drawing a horizontal line.
 
@@ -6,9 +6,9 @@ Adds vertical separation, optionally drawing a horizontal line.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `SeparatorOpts.Line` | `bool` | Draw a line when true. |
-| `SeparatorOpts.Factor` | `*float64` | Size in units; nil defaults to `0.5`. |
-| `SeparatorOpts.Opts` | `kit.Opts` | Shared component and motion options. |
+| `separator.Opt.Line` | `bool` | Draw a line when true. |
+| `separator.Opt.Factor` | `*float64` | Size in units; nil defaults to `0.5`. |
+| `separator.Opt.Opt` | `kit.Opt` | Shared component and motion options. |
 
 ## Examples
 

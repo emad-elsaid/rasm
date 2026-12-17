@@ -10,7 +10,7 @@ they construct, like any other code.
 
 ```go
 app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{},
-	kit.NewLabel("hello"),
+	label.New("hello", label.Opt{}),
 )
 defer app.Close()
 
@@ -23,10 +23,10 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := kit.NewColumn(kit.NewLabel("hello"))
+root := column.New(column.Opt{}, label.New("hello", label.Opt{}))
 ctx := kit.NewContext(root)
 defer ctx.Free()
-menus.Bind(ctx)
+menu.Bind(ctx)
 defer kit.Unbind(ctx)
 
 raster := gpu.NewRaster(320, 200)
@@ -40,7 +40,7 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 
 ```go
 clicked := false
-button := controls.NewButton("Go", controls.ButtonOpts{
+button := button.New("Go", button.Opt{
 	OnClick: func() { clicked = true },
 })
 app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{}, button)
@@ -121,7 +121,7 @@ Run each target in its owning package:
 
 ```bash
 go test ./core -run '^$' -fuzz '^FuzzParseExpr$' -fuzztime 10s
-go test ./kit/widgets/screen -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
+go test ./kit/widgets/internal/screenmodel -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
 go test ./gpu/imbuf -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10s
 ```
 

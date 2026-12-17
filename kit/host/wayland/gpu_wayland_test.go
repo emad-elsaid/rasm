@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -166,8 +166,8 @@ func TestWaylandVulkanLive(t *testing.T) {
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("BUI_UI_SCALE", "1")
 
-	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton("VK")
+	root := column.New(column.Opt{}).BaseWidget()
+	child := button.New("VK", button.Opt{})
 	root.Add(child)
 	ctx := kit.NewContext(root)
 

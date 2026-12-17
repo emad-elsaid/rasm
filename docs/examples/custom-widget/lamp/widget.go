@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package lamp draws a switchable light bulb.
+package lamp
+
+import "github.com/emad-elsaid/bui-go/kit"
+
+// #region lamp-state
+
+// Lamp holds the shape and lighting of a single bulb.
+type Lamp struct {
+	kit.Base
+	On     bool
+	Size   float32
+	Height float32
+	Glow   float32
+	Hue    float32
+}
+
+// New creates an unlit lamp.
+func New() *Lamp {
+	lamp := &Lamp{
+		Size:   1,
+		Height: 1,
+		Glow:   1,
+		Hue:    44,
+	}
+	kit.InitBase(lamp)
+
+	return lamp
+}
+
+// WidgetInfo marks the lamp as interactive.
+func (*Lamp) WidgetInfo() kit.Metadata {
+	return kit.Metadata{
+		Name:  "lamp",
+		Flags: kit.ClsInteractive,
+	}
+}
+
+// Measure reserves six by seven UI units.
+func (*Lamp) Measure(rd *kit.Renderer) (int, int) {
+	unit := rd.Unit()
+
+	return 6 * unit, 7 * unit
+}
+
+// #endregion lamp-state
+
+// #region lamp-press
+
+// Press toggles the bulb and requests a redraw.
+func (l *Lamp) Press(*kit.InputEvent) int {
+	l.On = !l.On
+	l.Invalidate()
+
+	return 1
+}
+
+// #endregion lamp-press
+
+// #region lamp-draw
+
+// Draw paints the bulb and its glow when lit.
+func (l *Lamp) Draw(rd *kit.Renderer) {
+	size := min(l.W, l.H)
+	if size <= 0 {
+		return
+	}
+	r := rd.R
+	u := float32(size) / 7 * l.Size
+	x := float32(l.X) + float32(l.W)/2
+	neck := .86 * l.Height
+	y := float32(l.Y) + float32(l.H)/2 - (.12+neck/2)*u
+
+	glass := [4]float32{.47, .52, .57, 1}
+	wire := [4]float32{.22, .25, .29, 1}
+	metal := [4]float32{.62, .65, .68, 1}
+	if l.On {
+		glass = lampColor(l.Hue, .36, 1)
+		wire = lampColor(l.Hue, .06, .60)
+		halo := lampColor(l.Hue, .1, 1)
+		halo[3] = .045 * l.Glow
+
+		for i := range 12 {
+			radius := (2.7 - .12*float32(i)) * u
+			r.Circle(x, y, radius, 0, halo)
+		}
+	}
+
+	r.Circle(x, y, 1.35*u, 0, glass)
+	r.FillRect(x-.78*u, y+.94*u, 1.56*u, neck*u, glass)
+	base := .94 + neck
+	line := func(a, b, c, d float32) {
+		r.Line(x+a*u, y+b*u, x+c*u, y+d*u, .085*u, wire)
+	}
+	line(-.22, base, -.53, .02)
+	line(-.53, .02, 0, .38)
+	line(0, .38, .53, .02)
+	line(.53, .02, .22, base)
+
+	for i := range 3 {
+		top := y + (base+.05+.23*float32(i))*u
+		r.FillRect(x-.55*u, top, 1.1*u, .16*u, metal)
+	}
+	r.FillRect(x-.28*u, y+(base+.75)*u, .56*u, .15*u, metal)
+}
+
+// #endregion lamp-draw
+
+func lampColor(degrees, low, high float32) [4]float32 {
+	h := degrees / 60
+	channel := func(v float32) float32 {
+		return low + (high-low)*kit.ClampF(v, 0, 1)
+	}
+
+	return [4]float32{
+		channel(kit.FAbs(h-3) - 1),
+		channel(2 - kit.FAbs(h-2)),
+		channel(2 - kit.FAbs(h-4)),
+		1,
+	}
+}

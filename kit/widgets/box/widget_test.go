@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package box
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/stretchr/testify/require"
+)
+
+func TestBoxDraws(t *testing.T) {
+	rd := kit.NewRenderer()
+	r := gpu.NewRaster(100, 60)
+	rd.BeginFrame(r, 100, 60)
+	box := New(Opt{})
+	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
+	kit.DrawTree(box, rd)
+	lit := 0
+
+	for _, p := range r.Pixels() {
+		if p != 0 {
+			lit++
+		}
+	}
+	require.Greater(t, lit, 100) // the box's inner fill
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func TestBoxDrawUsesWidgetBox(t *testing.T) {
+	rd := kit.NewRenderer()
+	theme := *kit.ActiveTheme()
+	theme.Box = kit.WCol{
+		Inner:       [4]uint8{10, 20, 30, 255},
+		Outline:     [4]uint8{200, 0, 0, 255},
+		Roundness:   0.5,
+		BorderExtra: 1,
+		NoEmboss:    1,
+	}
+	n := New(Opt{})
+	n.X, n.Y, n.W, n.H = 0, 0, 40, 30
+	n.Corners = kit.CnrAll
+
+	// BorderExtra 1 widens the outline to two pixels
+	r := gpu.NewRaster(40, 30)
+	rd.BeginFrame(r, 40, 30)
+	rd.Theme = &theme
+	n.Draw(rd)
+	require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
+
+	// BorderExtra <= -1 suppresses the outline entirely
+	theme.Box.BorderExtra = -1
+	r = gpu.NewRaster(40, 30)
+	rd.BeginFrame(r, 40, 30)
+	rd.Theme = &theme
+	n.Draw(rd)
+	require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
+}

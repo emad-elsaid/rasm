@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
@@ -291,7 +292,7 @@ func TestWaylandDmabufDiscoveryLive(t *testing.T) {
 func liveDmabufWindow(t *testing.T) *Window {
 	t.Helper()
 	t.Setenv("BUI_UI_SCALE", "1")
-	win, err := NewWindow("dmabuf test", kit.NewContext(kit.NewColumn()), 64, 64)
+	win, err := NewWindow("dmabuf test", kit.NewContext(column.New(column.Opt{})), 64, 64)
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
 	win.Show()

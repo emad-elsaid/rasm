@@ -4,10 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/templates"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
 )
 
 func main() {
@@ -17,22 +16,22 @@ func main() {
 		return
 	}
 	// #region editor-color-ramp
-	ramp := templates.NewColorRamp([]templates.ColorStop{
+	ramp := colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: kit.Color{0.05, 0.05, 0.05, 1}},
 		{Pos: 0.5, Color: kit.Color{0.2, 0.5, 0.9, 1}},
 		{Pos: 1, Color: kit.Color{1, 0.9, 0.7, 1}},
-	}, templates.ColorRampOpts{})
+	}, colorramp.Opt{})
 	// #endregion editor-color-ramp
 	example.Show("editor-color-ramp", 440, 200, ramp)
 }
 
 func alternate() {
 	// #region editor-color-ramp-alternate
-	ramp := templates.NewColorRamp([]templates.ColorStop{
+	ramp := colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: kit.Color{0.9, 0.1, 0.1, 1}},
 		{Pos: 0.5, Color: kit.Color{0.1, 0.8, 0.2, 1}},
 		{Pos: 1, Color: kit.Color{0.1, 0.2, 0.9, 1}},
-	}, templates.ColorRampOpts{
+	}, colorramp.Opt{
 		Interpolation: "Constant",
 	})
 	// #endregion editor-color-ramp-alternate

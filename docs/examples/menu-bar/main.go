@@ -4,10 +4,12 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
 )
 
 func main() {
@@ -17,14 +19,14 @@ func main() {
 		return
 	}
 	// #region menu-bar
-	file := menus.NewMenuButton(
+	file := menubutton.New(
 		"File",
-		[]menus.MenuItem{{Text: "New"}, {Text: "Open"}},
-		menus.MenuButtonOpts{},
+		[]menu.MenuItem{{Text: "New"}, {Text: "Open"}},
+		menubutton.Opt{},
 	)
-	status := kit.NewLabel("Ready", kit.LabelOpts{})
-	bar := menus.NewMenuBar(
-		menus.MenuBarOpts{Right: []kit.Widget{status}},
+	status := label.New("Ready", label.Opt{})
+	bar := menubar.New(
+		menubar.Opt{Right: []kit.Widget{status}},
 		file,
 	)
 	// #endregion menu-bar
@@ -33,22 +35,22 @@ func main() {
 
 func alternate() {
 	// #region menu-bar-alternate
-	file := menus.NewMenuButton(
+	file := menubutton.New(
 		"File",
-		[]menus.MenuItem{{Text: "New"}, {Text: "Open"}},
-		menus.MenuButtonOpts{},
+		[]menu.MenuItem{{Text: "New"}, {Text: "Open"}},
+		menubutton.Opt{},
 	)
-	edit := menus.NewMenuButton(
+	edit := menubutton.New(
 		"Edit",
-		[]menus.MenuItem{{
+		[]menu.MenuItem{{
 			Text:    "Undo",
 			OnClick: func() { println("Undo selected") },
 		}},
-		menus.MenuButtonOpts{},
+		menubutton.Opt{},
 	)
-	status := kit.NewLabel("Unsaved changes", kit.LabelOpts{})
-	bar := menus.NewMenuBar(
-		menus.MenuBarOpts{Right: []kit.Widget{status}},
+	status := label.New("Unsaved changes", label.Opt{})
+	bar := menubar.New(
+		menubar.Opt{Right: []kit.Widget{status}},
 		file,
 		edit,
 	)

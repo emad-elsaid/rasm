@@ -1,6 +1,6 @@
 # GraphNode
 
-`kit/widgets/nodeedit` builds nodes with sockets, a widget body, canvas coordinates, and
+`kit/widgets/graphnode` builds nodes with sockets, a widget body, canvas coordinates, and
 optional change callbacks.
 
 ## Attributes
@@ -8,18 +8,18 @@ optional change callbacks.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `title` | `string` | Node header text. |
-| `Inputs` | `[]nodeedit.Socket` | Name, type, optional input value. |
-| `Outputs` | `[]nodeedit.Socket` | Name and type. |
+| `Inputs` | `[]nodeeditor.Socket` | Name, type, optional input value. |
+| `Outputs` | `[]nodeeditor.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
 | `Width` | `float64` | Node width; defaults to 140. |
 | `Kind` | `string` | Header color key; unknown uses fallback. |
 | `Color` | `*kit.Color` | Explicit color overrides `Kind`. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
 | `Body` | `kit.Widget` | Optional widget or layout between the output and input sockets. |
-| `OnChange` | `func(*nodeedit.GraphNode, string, any)` | Node change callback. |
+| `OnChange` | `func(*graphnode.GraphNode, string, any)` | Node change callback. |
 
-Construct with `nodeedit.NewGraphNodeWith(title, nodeedit.GraphNodeOpts{...})`.
-Use `kit.NewColumn` to stack several widgets in the body. Each widget uses its
+Construct with `graphnode.New(title, graphnode.Opt{...})`.
+Use `column.New` to stack several widgets in the body. Each widget uses its
 own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
 
@@ -34,27 +34,27 @@ Give a widget the output's `Set` function and put its `Socket` on the node.
 The receiving node only needs an input callback.
 
 ```go
-factor := nodeedit.Output[float64]("Factor")
+factor := nodeeditor.Output[float64]("Factor")
 factor.Set(5)
-source := nodeedit.NewGraphNodeWith("Scale", nodeedit.GraphNodeOpts{
-    Outputs: []nodeedit.Socket{factor.Socket},
-    Body: number.NewNumberSlider("Scale", 5, number.NumberOpts{
+source := graphnode.New("Scale", graphnode.Opt{
+    Outputs: []nodeeditor.Socket{factor.Socket},
+    Body: slider.New("Scale", 5, slider.Opt{
         OnChange: factor.Set,
     }),
 })
-label := kit.NewLabel("Disconnected")
-display := nodeedit.NewGraphNodeWith("Result", nodeedit.GraphNodeOpts{
+label := label.New("Disconnected", label.Opt{})
+display := graphnode.New("Result", graphnode.Opt{
     Location: [2]float64{220, 0},
-    Inputs: []nodeedit.Socket{
-        nodeedit.Input("Factor", func(v float64) {
-            label.SetLabel(fmt.Sprintf("%.2f", v))
+    Inputs: []nodeeditor.Socket{
+        nodeeditor.Input("Factor", func(v float64) {
+            label.SetText(fmt.Sprintf("%.2f", v))
         }, 1.0),
     },
     Body: label,
 })
-editor := nodeedit.NewNodeEditorWith([]*nodeedit.GraphNode{source, display}, nodeedit.NodeEditorOpts{
-    Links: []nodeedit.NodeLink{{From: source, To: display}},
-})
+editor := nodeeditor.New(nodeeditor.Opt{
+    Links: []nodeeditor.NodeLink{{From: source, To: display}},
+}, source, display)
 ```
 
 - Connecting delivers the latest value immediately, initially the zero value of `T`.

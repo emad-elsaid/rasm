@@ -1,4 +1,4 @@
-# kit.NewScrollView
+# scroll.New
 
 Clips a taller child to a fixed viewport. `Rows` sets viewport height
 in widget units; `Height` specifies viewport pixels.
@@ -7,10 +7,10 @@ in widget units; `Height` specifies viewport pixels.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `ScrollView` | `kit.Widget, ...ScrollOpts` | Child and optional options. |
-| `ScrollOpts.Opts` | `Opts` | Shared component and motion options. |
-| `ScrollOpts.Rows` | `*float64` | Height in units; nil defaults to 8. |
-| `ScrollOpts.Height` | `int` | Pixel height; positive values override `Rows`. |
+| `scroll.New` | `kit.Widget, scroll.Opt` | Child and viewport options. |
+| `scroll.Opt.Opt` | `Opt` | Shared component and motion options. |
+| `scroll.Opt.Rows` | `*float64` | Height in units; nil defaults to 8. |
+| `scroll.Opt.Height` | `int` | Pixel height; positive values override `Rows`. |
 
 ## Examples
 

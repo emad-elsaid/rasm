@@ -132,7 +132,7 @@ for i := range kit.IconListCount() {
 ```
 
 Widget constructors take icon names as strings, for example
-`controls.NewButton("Run", controls.ButtonOpts{Icon: "PLAY"})`. An unknown name renders a blank
+`button.New("Run", button.Opt{Icon: "PLAY"})`. An unknown name renders a blank
 icon rather than failing.
 
 ## Animations
@@ -157,7 +157,7 @@ Nodes implement `anim.Target`, so a tween takes the node directly. This
 example animates a slider from zero to one. Add `node` to your app's tree:
 
 ```go
-node := number.NewNumberSlider("Level", 0)
+node := slider.New("Level", 0, slider.Opt{})
 vars := anim.DefaultMotionVars()
 vars.Duration = 0.4
 vars.Ease, _ = anim.ParseEase("easeOut")

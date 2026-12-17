@@ -16,8 +16,8 @@ import (
 func TestContextTheme(t *testing.T) {
 	defer func() { _ = SetTheme("dark") }()
 	_ = SetTheme("dark")
-	a := NewContext(NewColumn())
-	b := NewContext(NewColumn())
+	a := NewContext(newTestStack())
+	b := NewContext(newTestStack())
 	require.Equal(t, theme.DarkTheme, *a.Theme)
 	require.Equal(t, theme.DarkTheme, *b.Theme)
 

@@ -16,9 +16,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
@@ -26,8 +26,8 @@ func main() {
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		kit.NewLabel("Hello, BUI", kit.LabelOpts{Bold: true}),
-		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		label.New("Hello, BUI", label.Opt{Bold: true}),
+		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -45,7 +45,7 @@ Clicking the button prints `clicked`.
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `kit.Context` for that root.
-3. Calls `menus.Bind`, which enables delivery and routes menu/hotkey callables.
+3. Calls `menu.Bind`, which enables delivery and routes menu/hotkey callables.
 4. Returns an `*app.App` that can open a window, run the loop or render headlessly.
 
 ## Headless version
@@ -54,7 +54,7 @@ No display is needed to render a frame:
 
 ```go
 app := app.NewAppWith("Hello", [2]int{420, 320}, app.AppOpts{},
-	kit.NewLabel("Hello, BUI"),
+	label.New("Hello, BUI", label.Opt{}),
 )
 defer app.Close()
 
@@ -74,13 +74,15 @@ If you do not want `App`, build the same thing yourself with the host bundle:
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
-root := kit.NewColumn(kit.NewLabel("Hello"))
+root := column.New(column.Opt{}, label.New("Hello", label.Opt{}))
 ctx := kit.NewContext(root)
 defer ctx.Free()
-menus.Bind(ctx)
+menu.Bind(ctx)
 defer kit.Unbind(ctx)
 
 win, err := host.NewWindow("Hello", ctx, 420, 320)

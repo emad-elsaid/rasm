@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package fsmenu
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
+	"github.com/stretchr/testify/require"
+)
+
+func TestStandaloneKeys(t *testing.T) {
+	w := New()
+	require.NotNil(t, filemodel.Of(w))
+
+	for _, k := range []string{"Delete", "x", "Up"} {
+		require.NotPanics(t, func() {
+			w.Key(&kit.InputEvent{Keysym: k})
+		}, k)
+	}
+}
+
+func TestFBPlacesHotGoesStale(t *testing.T) {
+	g := &filemodel.Browser{}
+	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", "BOOKMARKS", false)
+	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", "BOOKMARKS", false)
+	n := New()
+	filemodel.BindPlaces(n, g, filemodel.FBCatBookmarks)
+	n.Hot, n.Desc = 1, "/b/"
+	require.Equal(t, 1, fbPlacesHot(n))
+	filemodel.PlaceRemove(g, filemodel.FBCatBookmarks, 0)
+	require.Equal(t, -1, fbPlacesHot(n))
+}

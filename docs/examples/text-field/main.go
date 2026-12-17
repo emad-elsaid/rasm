@@ -4,9 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
 func main() {
@@ -16,9 +15,9 @@ func main() {
 		return
 	}
 	// #region text-field
-	node := text.NewTextField(
+	node := text.New(
 		"Name", "Cube",
-		text.TextOpts{Placeholder: "Object name"},
+		text.Opt{Placeholder: "Object name"},
 	)
 	// #endregion text-field
 	example.Show("text-field", 440, 100, node)
@@ -26,9 +25,9 @@ func main() {
 
 func alternate() {
 	// #region text-field-alternate
-	node := text.NewTextField(
+	node := text.New(
 		"Object name", "",
-		text.TextOpts{
+		text.Opt{
 			Placeholder: "Type a name…",
 			Icon:        "OBJECT_DATA",
 			Live:        true,

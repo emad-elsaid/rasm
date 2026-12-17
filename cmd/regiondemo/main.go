@@ -12,27 +12,33 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	canvasw "github.com/emad-elsaid/bui-go/kit/widgets/canvas"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	framew "github.com/emad-elsaid/bui-go/kit/widgets/frame"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/radio"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
 )
 
 type scene struct {
-	root    *kit.Column
-	header  *screen.Areaheader
-	sidebar *screen.Sidebar
-	frame   *kit.Frame
-	canvas  *kit.Canvas
-	radios  []*controls.Radio
+	root    *column.Column
+	header  *areaheader.Areaheader
+	sidebar *sidebarw.Sidebar
+	frame   *framew.Frame
+	canvas  *canvasw.Canvas
+	radios  []*radio.Radio
 }
 
 func panel(name, category string, pinned bool) *panelw.Panel {
-	p := panelw.NewPanel("")
+	p := panelw.New("", panelw.Opt{})
 	p.Text = name
 	p.Category = category
 	if pinned {
@@ -44,14 +50,14 @@ func panel(name, category string, pinned bool) *panelw.Panel {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.root = kit.NewColumn()
+	s.root = column.New(column.Opt{})
 
-	s.header = screen.NewEmptyAreaHeader()
-	view := controls.NewButton("View")
+	s.header = areaheader.New(areaheader.Opt{})
+	view := button.New("View", button.Opt{})
 	view.Weight = 0
-	sep := kit.NewSeparator()
+	sep := separator.New(separator.Opt{})
 	sep.Weight = 1 // a header spacer shares the spare width
-	opts := controls.NewButton("Options")
+	opts := button.New("Options", button.Opt{})
 	opts.Weight = 0
 
 	s.header.Add(view)
@@ -59,7 +65,7 @@ func buildScene() *scene {
 	s.header.Add(opts)
 	s.root.Add(s.header)
 
-	body := kit.NewRow()
+	body := row.New(row.Opt{})
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
@@ -71,22 +77,22 @@ func buildScene() *scene {
 	return s
 }
 
-func (s *scene) addSidebar(body *kit.Row) {
-	s.sidebar = screen.NewSidebar()
+func (s *scene) addSidebar(body *row.Row) {
+	s.sidebar = sidebarw.New(sidebarw.Opt{})
 	s.sidebar.Weight = 0
 	s.sidebar.SetGeometry(kit.Geom{Reqw: 210})
 	s.sidebar.Current = 0
 
 	item := panel("Transform", "Item", false)
-	item.Body.Add(kit.NewLabel("Location"))
-	item.Body.Add(kit.NewLabel("Rotation"))
-	item.Body.Add(kit.NewLabel("Scale"))
+	item.Body.Add(label.New("Location", label.Opt{}))
+	item.Body.Add(label.New("Rotation", label.Opt{}))
+	item.Body.Add(label.New("Scale", label.Opt{}))
 
 	tool := panel("Snap", "Tool", false)
-	tool.Body.Add(kit.NewLabel("Increment"))
-	tool.Body.Add(kit.NewLabel("Absolute Grid"))
+	tool.Body.Add(label.New("Increment", label.Opt{}))
+	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
 	pinned := panel("Pinned", "View", true)
-	pinned.Body.Add(kit.NewLabel("Always visible"))
+	pinned.Body.Add(label.New("Always visible", label.Opt{}))
 
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
@@ -94,17 +100,17 @@ func (s *scene) addSidebar(body *kit.Row) {
 	body.Add(s.sidebar)
 }
 
-func (s *scene) addFrame(body *kit.Row) {
-	s.frame = kit.NewFrame()
+func (s *scene) addFrame(body *row.Row) {
+	s.frame = framew.New()
 	s.frame.Text = "Editor Frame"
 	s.frame.Padding = 8
 	s.frame.Weight = 1
 	body.Add(s.frame)
 
-	radioRow := kit.NewRow()
+	radioRow := row.New(row.Opt{})
 
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
-		r := controls.NewRadio()
+		r := radio.New()
 		r.Label = name
 		r.Weight = 0
 		if i == 0 {
@@ -116,7 +122,7 @@ func (s *scene) addFrame(body *kit.Row) {
 	radioRow.SetGeometry(kit.Geom{Manager: kit.GeomPack, Anchor: kit.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
 
-	s.canvas = kit.NewCanvas()
+	s.canvas = canvasw.New(canvasw.Opt{})
 	s.canvas.SetGeometry(kit.Geom{Manager: kit.GeomPack, Expand: 1, Fill: 3})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)
@@ -126,31 +132,31 @@ func (s *scene) addFrame(body *kit.Row) {
 func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 1, Type: kit.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
 		Radius: 8, Fill: blue,
 		Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 2, Type: kit.ItemText, Coords: []float32{40, 50},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 2, Type: canvasw.ItemText, Coords: []float32{40, 50},
 		Text: "Canvas display list", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 3, Type: kit.ItemOval, Coords: []float32{40, 145, 150, 215},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 3, Type: canvasw.ItemOval, Coords: []float32{40, 145, 150, 215},
 		Fill:    [4]float32{0.10, 0.60, 0.40, 1},
 		Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 4, Type: kit.ItemLine, Coords: []float32{180, 150, 240, 210, 300, 150, 360, 210},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 4, Type: canvasw.ItemLine, Coords: []float32{180, 150, 240, 210, 300, 150, 360, 210},
 		Width: 3, Fill: [4]float32{0.90, 0.55, 0.10, 1},
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 5, Type: kit.ItemPolygon, Coords: []float32{400, 145, 480, 145, 440, 215},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 5, Type: canvasw.ItemPolygon, Coords: []float32{400, 145, 480, 145, 440, 215},
 		Fill:    [4]float32{0.85, 0.75, 0.15, 1},
 		Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 6, Type: kit.ItemArc, Coords: []float32{420, 255, 500, 335},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 6, Type: canvasw.ItemArc, Coords: []float32{420, 255, 500, 335},
 		Start: 30, Extent: 250, Fill: [4]float32{0.70, 0.35, 0.80, 1},
 		Outline: [4]float32{1, 1, 1, 0.6}, Width: 1,
 	})
@@ -170,12 +176,12 @@ func (s *scene) addImage() {
 			rgba[i+3] = 255
 		}
 	}
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 7, Type: kit.ItemImage, Coords: []float32{40, 255, 200, 335},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 7, Type: canvasw.ItemImage, Coords: []float32{40, 255, 200, 335},
 		RGBA: rgba, IW: iw, IH: ih,
 	})
-	s.canvas.SetItem(&kit.CanvasItem{
-		ID: 8, Type: kit.ItemText, Coords: []float32{220, 285},
+	s.canvas.SetItem(&canvasw.CanvasItem{
+		ID: 8, Type: canvasw.ItemText, Coords: []float32{220, 285},
 		Text: "image item via gpu.Raster", Size: 14, Fill: text,
 		Anchor: kit.AnchorN | kit.AnchorW,
 	})

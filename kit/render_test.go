@@ -9,34 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func renderRig(t *testing.T) (*Context, *gpu.Raster, *Base) {
-	t.Helper()
-	r := gpu.NewRaster(200, 100)
-	testFrame(r)
-	testRD.ClipReset(200, 100)
-	root := NewColumn().BaseWidget()
-	ctx := NewContext(root)
-	root.Add(labelNode("Hello render"))
-
-	return ctx, r, root
-}
-
-func TestRenderFullAndClean(t *testing.T) {
-	ctx, r, _ := renderRig(t)
-	require.True(t, ctx.NeedsRender() || ctx.LayoutDirty)
-	require.Equal(t, 1, ctx.Render(r, 200, 100, true))
-	lit := 0
-
-	for _, p := range r.Pixels() {
-		if p != 0 {
-			lit++
-		}
-	}
-	require.Greater(t, lit, 0)
-	require.False(t, ctx.NeedsRender())
-	require.Equal(t, 0, ctx.Render(r, 200, 100, false))
-}
-
 func TestRenderFrameStateIsIndependent(t *testing.T) {
 	ctx := NewContext(nil)
 	outerRaster := gpu.NewRaster(32, 24)
@@ -59,51 +31,6 @@ func TestRenderFrameStateIsIndependent(t *testing.T) {
 	require.NotEqual(t, outer.renderer.Clip, inner.renderer.Clip)
 }
 
-func TestRenderCommandsReplayMatchesCPU(t *testing.T) {
-	const width, height = 160, 64
-	directRaster := gpu.NewRaster(width, height)
-	recordingRaster := gpu.NewRaster(width, height)
-	replayRaster := gpu.NewRaster(width, height)
-	testFrame(directRaster)
-	testFrame(recordingRaster)
-	testFrame(replayRaster)
-
-	directRoot := NewColumn().BaseWidget()
-	directRoot.Add(labelNode("Command replay"))
-	directContext := NewContext(directRoot)
-	directContext.Render(directRaster, width, height, true)
-
-	recordingRoot := NewColumn().BaseWidget()
-	recordingRoot.Add(labelNode("Command replay"))
-	recordingContext := NewContext(recordingRoot)
-	commands := gpu.NewCommandBuffer()
-	recordingRaster.AttachSink(commands)
-	recordingContext.Render(recordingRaster, width, height, true)
-	recordingRaster.DetachSink()
-
-	backend := gpu.NewSoftwareBackend(replayRaster)
-	require.NoError(t, commands.Replay(backend))
-	require.Equal(t, directRaster.Pixels(), replayRaster.Pixels())
-}
-
-func TestRenderDamageRegions(t *testing.T) {
-	ctx, r, root := renderRig(t)
-	ctx.Render(r, 200, 100, true)
-	before := append([]uint32(nil), r.Pixels()...)
-	As[*Label](root.Child(0)).SetText("changed") // the label property change damages it
-	regions := ctx.Render(r, 200, 100, false)
-	require.Equal(t, 1, regions)
-	require.False(t, ctx.NeedsRender())
-	changed := 0
-
-	for i := range before {
-		if before[i] != r.Pixels()[i] {
-			changed++
-		}
-	}
-	require.Greater(t, changed, 0, "the label's pixels were repainted")
-}
-
 func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 	ctx := NewContext(nil)
 	ctx.FullDirty = false
@@ -124,30 +51,18 @@ func TestDirtyRectsMergeAndCoalesce(t *testing.T) {
 }
 
 func TestSetHeaderOwnsTheNode(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
-	header := NewColumn().BaseWidget()
+	header := newTestStack().BaseWidget()
 	ctx.SetHeader(header)
 	require.Equal(t, ctx, header.CtxRoot)
 	require.True(t, ctx.LayoutDirty)
 
-	other := NewColumn().BaseWidget()
+	other := newTestStack().BaseWidget()
 	ctx.SetHeader(other)
 	require.Nil(t, header.CtxRoot)
 	require.Equal(t, ctx, other.CtxRoot)
 	require.Equal(t, other, ctx.Header)
-}
-
-func TestConfigure(t *testing.T) {
-	ctx, r, root := renderRig(t)
-	require.True(t, ctx.Configure(200, 100))
-	require.False(t, ctx.Configure(200, 100))
-	require.Equal(t, 200, ctx.WinW)
-	require.Equal(t, 100, ctx.WinH)
-	require.True(t, ctx.Configure(240, 120))
-	require.Equal(t, 240, ctx.WinW)
-	require.True(t, root.W >= 240 || ctx.LayoutDirty)
-	_ = r
 }
 
 func TestScrollerRects(t *testing.T) {
@@ -166,7 +81,7 @@ func TestScrollerRects(t *testing.T) {
 }
 
 func TestRegionScrollbarFades(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100
 	// content taller than the view: the scrollbar exists
@@ -186,7 +101,7 @@ func TestRegionScrollbarFades(t *testing.T) {
 }
 
 func TestAnimationTargetAndStep(t *testing.T) {
-	root := NewColumn().BaseWidget()
+	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)

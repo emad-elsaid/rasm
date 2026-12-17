@@ -5,7 +5,7 @@
 // context_menu, end_press, bk_cancel_press, make_event, hit_all,
 // set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
 // Custom-node events, touch, gestures and the IME are wired here.
-// Menu opening goes through the ContextMenuOpener hook (kit/widgets/menus).
+// Menu opening goes through the ContextMenuOpener hook (kit/widgets/menu).
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -663,7 +663,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 		if customOf(n) != nil && n.Enabled() {
 			ce := CustomEvent{Type: CustomKeyUp, Mods: mods, Keysym: e.Keysym}
 
-			return customEvent(n, &ce, ctx.PointerX, ctx.PointerY)
+			return DispatchCustomEvent(n, &ce, ctx.PointerX, ctx.PointerY)
 		}
 		if n.EventsEnabled() {
 			Emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
@@ -829,7 +829,7 @@ func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) 
 		clicks = 0
 	}
 	ce := CustomEvent{Type: typ, Button: button, Mods: mods, Clicks: clicks}
-	customEvent(g, &ce, x, y)
+	DispatchCustomEvent(g, &ce, x, y)
 
 	return true
 }

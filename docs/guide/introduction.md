@@ -18,7 +18,7 @@ pipeline. It replaces the C runtime with Go, and it builds without cgo.
   that present the raster and deliver events.
 - GPU presenters (`gpu/backends/gl`, `gpu/backends/vulkan`,
   `gpu/backends/webgl`); software remains the pixel reference.
-- Declarative feature packages with constructors and typed callbacks, plus
+- Declarative widget packages with constructors and typed callbacks, plus
   shared options and containers in `kit`.
 - Headless rendering: no display is needed to render, test or export a frame.
 

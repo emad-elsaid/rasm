@@ -12,8 +12,8 @@ import (
 
 func eventRig() (*Context, *Base) {
 	SetScale(1)
-	root := NewColumn().BaseWidget()
-	n := NewLabel("").BaseWidget()
+	root := newTestStack().BaseWidget()
+	n := newTestCaption("").BaseWidget()
 	root.Add(n)
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 200, 100

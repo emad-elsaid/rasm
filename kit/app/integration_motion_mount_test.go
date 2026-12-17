@@ -7,9 +7,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-
 	"github.com/emad-elsaid/bui-go/kit/anim"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,7 +16,7 @@ func TestMotionPropsMount(t *testing.T) {
 	if !anim.Available() {
 		t.Skip("the noanim build has no engine")
 	}
-	n := number.NewNumberSlider("V", 0.8, number.NumberOpts{
+	n := slider.New("V", 0.8, slider.Opt{
 		Initial:    map[int]any{anim.PropValue: 0.0},
 		Animate:    map[int]any{anim.PropValue: 1.0},
 		Transition: map[string]any{"duration": 1.0},
@@ -39,7 +38,7 @@ func TestMotionHeldInitial(t *testing.T) {
 	if !anim.Available() {
 		t.Skip("the noanim build has no engine")
 	}
-	n := number.NewNumberSlider("V", 0.8, number.NumberOpts{
+	n := slider.New("V", 0.8, slider.Opt{
 		Initial: map[int]any{anim.PropValue: 0.0},
 		Animate: map[int]any{kit.PropWeight: 0.0},
 	})

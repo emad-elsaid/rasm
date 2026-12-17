@@ -7,12 +7,14 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
 func TestA11yBridgePublishesOnRender(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
-	root.Add(kit.NewLabel("live"))
+	root := column.New(column.Opt{}).BaseWidget()
+	root.Add(label.New("live", label.Opt{}))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 	calls := 0
@@ -35,8 +37,8 @@ func TestA11yBridgePublishesOnRender(t *testing.T) {
 }
 
 func TestA11yBridgeSeam(t *testing.T) {
-	root := kit.NewColumn().BaseWidget()
-	root.Add(kit.NewLabel("hello"))
+	root := column.New(column.Opt{}).BaseWidget()
+	root.Add(label.New("hello", label.Opt{}))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
 
@@ -52,7 +54,7 @@ func TestA11yBridgeSeam(t *testing.T) {
 func TestInstallIsIdempotent(t *testing.T) {
 	Install()
 	Install()
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 	calls := 0
 	ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) { calls++ })

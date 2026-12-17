@@ -13,7 +13,8 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	"github.com/stretchr/testify/require"
 	"github.com/unxed/xkb-go"
@@ -26,7 +27,7 @@ func TestSupportedNoDisplay(t *testing.T) {
 
 func TestNewWindowNoDisplay(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", "")
-	_, err := NewWindow("no display", kit.NewContext(kit.NewColumn()), 32, 32)
+	_, err := NewWindow("no display", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "wayland:")
 }
@@ -324,7 +325,7 @@ func liveHost(t *testing.T) {
 func TestWaylandWindowLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
+	root := column.New(column.Opt{}).BaseWidget()
 	ctx := kit.NewContext(root)
 	win, err := NewWindow("bui-go wayland test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -380,7 +381,7 @@ func TestWaylandCursorShapeLive(t *testing.T) {
 	if g.pointer == nil {
 		t.Skip("no pointer")
 	}
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("cursor shape", ctx, 32, 32)
 	require.NoError(t, err)
 	defer win.Free()
@@ -390,7 +391,7 @@ func TestWaylandCursorShapeLive(t *testing.T) {
 func TestWaylandResizeViewportLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(kit.NewColumn())
+	ctx := kit.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("viewport resize", ctx, 64, 64)
 	require.NoError(t, err)
 	defer win.Free()
@@ -430,8 +431,8 @@ func waitFrames(t *testing.T, win *Window, n int) {
 func TestWaylandPresentDamageLive(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton("A")
+	root := column.New(column.Opt{}).BaseWidget()
+	child := button.New("A", button.Opt{})
 	root.Add(child)
 	ctx := kit.NewContext(root)
 
@@ -497,8 +498,8 @@ func rasterBytes(r *gpu.Raster) []byte {
 func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
-	root := kit.NewColumn().BaseWidget()
-	child := controls.NewButton("A")
+	root := column.New(column.Opt{}).BaseWidget()
+	child := button.New("A", button.Opt{})
 	root.Add(child)
 
 	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)

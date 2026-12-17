@@ -13,37 +13,40 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menus"
-	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
+	"github.com/emad-elsaid/bui-go/kit/widgets/area"
+	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
 )
 
 type scene struct {
 	screen  *screen.Screen
-	left    *screen.Area
-	right   *screen.Area
-	hdrL    *screen.Areaheader
-	hdrR    *screen.Areaheader
-	mainL   *kit.Label
-	mainR   *kit.Label
-	footer  *kit.Label
-	sidebar *screen.Sidebar
-	editor  *screen.Area
+	left    *area.Area
+	right   *area.Area
+	hdrL    *areaheader.Areaheader
+	hdrR    *areaheader.Areaheader
+	mainL   *label.Label
+	mainR   *label.Label
+	footer  *label.Label
+	sidebar *sidebarw.Sidebar
+	editor  *area.Area
 }
 
-func header(name string) *screen.Areaheader {
-	h := screen.NewEmptyAreaHeader()
-	b := controls.NewButton(name)
+func header(name string) *areaheader.Areaheader {
+	h := areaheader.New(areaheader.Opt{})
+	b := button.New(name, button.Opt{})
 	b.Weight = 0
-	sep := kit.NewSeparator()
+	sep := separator.New(separator.Opt{})
 	sep.Weight = 1 // a header spacer shares the spare width
-	o := controls.NewButton("Options")
+	o := button.New("Options", button.Opt{})
 	o.Weight = 0
 
 	h.Add(b)
@@ -54,7 +57,7 @@ func header(name string) *screen.Areaheader {
 }
 
 func panel(name, category string) *panelw.Panel {
-	p := panelw.NewPanel("")
+	p := panelw.New("", panelw.Opt{})
 	p.Text = name
 	p.Category = category
 
@@ -63,8 +66,8 @@ func panel(name, category string) *panelw.Panel {
 
 func buildScene() *scene {
 	s := &scene{}
-	s.screen = screen.NewScreen()
-	s.editor = screen.NewArea("3D Viewport")
+	s.screen = screen.New(screen.Opt{})
+	s.editor = area.New("3D Viewport", nil, area.Opt{})
 	if !s.screen.Add(s.editor) {
 		log.Fatal("cannot add the first area")
 	}
@@ -83,14 +86,14 @@ func buildScene() *scene {
 	}
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
-	s.footer = kit.NewLabel("Status: ready")
+	s.footer = label.New("Status: ready", label.Opt{})
 	screen.RegionSetName(s.footer, "footer")
 	screen.RegionSetSide(s.footer, "bottom")
 	if !s.left.Add(s.footer) {
 		log.Fatal("cannot add the footer")
 	}
 	screen.RegionSetHidden(s.footer, true)
-	s.mainL = kit.NewLabel("3D Viewport")
+	s.mainL = label.New("3D Viewport", label.Opt{})
 	if !s.left.Add(s.mainL) {
 		log.Fatal("cannot add the main region")
 	}
@@ -102,22 +105,22 @@ func buildScene() *scene {
 
 func (s *scene) addSidebar() {
 	// the right area's sidebar with two categories
-	s.sidebar = screen.NewSidebar()
+	s.sidebar = sidebarw.New(sidebarw.Opt{})
 	if !s.right.Add(s.sidebar) {
 		log.Fatal("cannot add the sidebar")
 	}
 	item := panel("Transform", "Item")
-	item.Body.Add(kit.NewLabel("Location"))
-	item.Body.Add(kit.NewLabel("Rotation"))
-	item.Body.Add(kit.NewLabel("Scale"))
+	item.Body.Add(label.New("Location", label.Opt{}))
+	item.Body.Add(label.New("Rotation", label.Opt{}))
+	item.Body.Add(label.New("Scale", label.Opt{}))
 
 	tool := panel("Snap", "Tool")
-	tool.Body.Add(kit.NewLabel("Increment"))
-	tool.Body.Add(kit.NewLabel("Absolute Grid"))
+	tool.Body.Add(label.New("Increment", label.Opt{}))
+	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
 	s.sidebar.Add(item)
 	s.sidebar.Add(tool)
 
-	s.mainR = kit.NewLabel("Properties")
+	s.mainR = label.New("Properties", label.Opt{})
 	if !s.right.Add(s.mainR) {
 		log.Fatal("cannot add the main region")
 	}
@@ -143,7 +146,7 @@ func run(timeout time.Duration, dump string) int {
 	kit.SetScale(1)
 	s := buildScene()
 	ctx := kit.NewContext(s.screen)
-	menus.Bind(ctx)
+	menu.Bind(ctx)
 
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")

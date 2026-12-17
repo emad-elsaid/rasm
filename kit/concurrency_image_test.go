@@ -13,7 +13,8 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/media"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	widgetimage "github.com/emad-elsaid/bui-go/kit/widgets/image"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,8 +45,8 @@ func TestConcurrentImageFrames(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
-			root := kit.NewColumn().BaseWidget()
-			img := media.NewImage()
+			root := column.New(column.Opt{}).BaseWidget()
+			img := widgetimage.New("", widgetimage.Opt{})
 			img.SetImageSource(path, 0)
 			img.W, img.H = 32, 32
 			root.Add(img)

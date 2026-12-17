@@ -19,15 +19,15 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/controls"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
 func main() {
 	app := app.NewApp("Hello",
-		kit.NewLabel("Hello, BUI"),
-		controls.NewButton("Click me", controls.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
+		label.New("Hello, BUI", label.Opt{}),
+		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -37,7 +37,7 @@ func main() {
 ```
 
 Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
-Import `kit/app` for windows and `kit/widgets/controls` for buttons and checkboxes.
+Import `kit/app` for windows and `kit/widgets/button` for buttons and `kit/widgets/checkbox` for checkboxes.
 Native windows run on Linux with Wayland or X11. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 

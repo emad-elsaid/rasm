@@ -1,6 +1,6 @@
 # Int
 
-A numeric field initialized in integer mode from a Go `int`. Integer mode
+A numeric field initialized in integer mode with `number.Opt{Integer: true}`. Integer mode
 defaults to step 1 and precision 0.
 
 ## Attributes
@@ -8,11 +8,11 @@ defaults to step 1 and precision 0.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `label` | `string` | Field label. |
-| `value` | `int` | Initial integer value. |
+| `value` | `float64` | Initial integer value. |
 | `Min`, `Max` | `*float64` | Optional numeric bounds. |
 | `Step` | `*float64` | Drag and keyboard increment. |
 | `Precision` | `*int` | Decimal places displayed. |
-| `Integer` | `bool` | Integer mode; always enabled by `Int`. |
+| `Integer` | `bool` | Integer mode; set to true here. |
 | `Default` | `*float64` | Value restored by reset. |
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |

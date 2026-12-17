@@ -4,10 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
 )
 
 func main() {
@@ -17,10 +16,11 @@ func main() {
 		return
 	}
 	// #region panel
-	root := panel.NewPanel(
+	root := panel.New(
 		"Appearance",
-		kit.NewLabel("Theme: Dark", kit.LabelOpts{}),
-		kit.NewLabel("Scale: 1.0", kit.LabelOpts{}),
+		panel.Opt{},
+		label.New("Theme: Dark", label.Opt{}),
+		label.New("Scale: 1.0", label.Opt{}),
 	)
 	// #endregion panel
 	example.Show("panel", 380, 200, root)
@@ -28,11 +28,11 @@ func main() {
 
 func alternate() {
 	// #region panel-alternate
-	root := panel.NewPanelWith(
+	root := panel.New(
 		"Appearance",
-		panel.PanelOpts{Icon: "PREFERENCES", Collapsed: true},
-		kit.NewLabel("Theme: Dark", kit.LabelOpts{}),
-		kit.NewLabel("Scale: 1.0", kit.LabelOpts{}),
+		panel.Opt{Icon: "PREFERENCES", Collapsed: true},
+		label.New("Theme: Dark", label.Opt{}),
+		label.New("Scale: 1.0", label.Opt{}),
 	)
 	// #endregion panel-alternate
 	example.Show("panel", 380, 200, root)

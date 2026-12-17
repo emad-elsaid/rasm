@@ -10,12 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestOneOption(t *testing.T) {
-	require.Equal(t, "", kit.OneOption[string](nil))
-	require.Equal(t, "one", kit.OneOption([]string{"one"}))
-	require.Panics(t, func() { kit.OneOption([]string{"one", "two"}) })
-}
-
 func TestOnOff(t *testing.T) {
 	require.Equal(t, 1.0, kit.OnOff(true))
 	require.Equal(t, 0.0, kit.OnOff(false))

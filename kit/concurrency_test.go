@@ -2,19 +2,22 @@
 // for the per-context Renderer: run it under -race.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
-package kit
+package kit_test
 
 import (
 	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 )
 
-func concurrentTree(text string) *Base {
-	root := NewColumn().BaseWidget()
+func concurrentTree(text string) *kit.Base {
+	root := column.New(column.Opt{}).BaseWidget()
 	for range 4 {
-		root.Add(NewLabel(text))
+		root.Add(label.New(text, label.Opt{}))
 	}
 
 	return root
@@ -30,7 +33,7 @@ func TestConcurrentContexts(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			root := concurrentTree("context " + string(rune('A'+i)))
-			ctx := NewContext(root)
+			ctx := kit.NewContext(root)
 
 			r := gpu.NewRaster(320, 200)
 			for frame := range 8 {

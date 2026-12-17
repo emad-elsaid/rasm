@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,7 +41,7 @@ func TestExternalPluginWidget(t *testing.T) {
 	require.Nil(t, n.Parent)
 	require.Equal(t, float32(1), n.Weight)
 
-	root := kit.NewColumn()
+	root := column.New(column.Opt{})
 	require.True(t, root.Add(n))
 	ctx := kit.NewContext(root)
 	defer ctx.Free()
