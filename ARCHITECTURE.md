@@ -96,12 +96,12 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (layout passes, damage walk, draw tree) | `kit/layout.go`, `kit/widgets.go` | **done** |
 | `kit/intern/kit_theme_presets.c` (both Blender presets) | `kit/theme/presets.go` | **done** (generated) |
 | `kit/intern/kit_theme.c`, `kit_theme_keys.inc`, `kit_theme_aliases.inc` (key table, aliases, files, registry, mode/env) | `kit/theme_custom.go` | **done** (`ThemeAt` returns the materialized theme, plus `ThemeNameAt`) |
-| `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go` | **done** |
-| `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** |
+| `kit/intern/kit_draw.c` (clip stack, fill, text_in, baseline) | `kit/theme.go`, `kit/renderer.go` | **done**; Blender 5.3's 3×3 shadow filter runs on the text mask |
+| `kit/intern/kit_widgets.c` (column, row, split, grid, box, label, separator) | `kit/layout.go`, `kit/widgets.go` | **done** (Blender's 8 × 2 px default gaps at 1×; grids honor explicit spacing) |
 | `kit/intern/kit_widgets.c` (scroll view, scrollbar) | `kit/scroll.go` | **done** |
-| `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/panel/panel.go`, `kit/widgets/panel/tabs.go` | **done** (plugin; the pin reads `kit.SidebarTabsVisible`) |
+| `kit/intern/kit_widgets.c` (panels, tabs, side tabs) | `kit/widgets/panel/panel.go`, `kit/widgets/panel/tabs.go` | **done** (plugin; panel bodies use Blender's 5 px template gap at 1×; the pin reads `kit.SidebarTabsVisible`) |
 | `kit/intern/kit_frame.c` (radio button) | `kit/widgets/controls/radio.go` | **done** (plugin) |
-| `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/controls/leaf_widgets.go` | **done** (plugin) |
+| `kit/intern/kit_widgets.c` (button, checkbox, toggle, decorator) | `kit/widgets/controls/leaf_widgets.go` | **done** (plugin; Blender's idle icon and disabled label opacity) |
 | `kit/intern/kit_widgets.c` (progress) | `kit/widgets/meter/progress.go` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (number, slider) | `kit/widgets/number/number_widgets.go` | **done** (plugin; vertical multi-drag only groups plain number fields) |
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/text/text_widgets.go` | **done** (plugin) |
@@ -116,19 +116,19 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_core.c` (press/release/motion/key/wheel, context menu, bindings, tooltips, modal tool, raw events) | `kit/input.go` | **done** (hidden number and slider drags pin hover and restore the press point; Wayland uses pointer constraints and relative motion when available) |
 | `kit/intern/kit_core.c` (configure/render/damage-region walk, region scrollbar, animations) | `kit/render.go`, `kit/anim.go` | **done** |
 | `kit/intern/kit_core.c` (text edit core: selection, keys, undo, caret, clipboard) | `kit/textedit.go` | **done** |
-| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/text/textarea.go` | **done** (plugin; Blender path, HTML look not ported) |
+| `kit/intern/kit_textarea.c` (multi-line text area, spans, wrapping, scrolling) | `kit/widgets/text/textarea.go` | **done** (plugin; Blender textbox padding and 1.2 em line pitch approximation; HTML look not ported) |
 | `kit/intern/kit_core.c` (popup placement, custom-node input, touch/IME/gestures, image polling, text edit drawing/IME) | `kit/custom.go`, `kit/touch.go`, `kit/fling.go`, `kit/ime.go` | **done** |
 | `kit/intern/kit_fling.c` (VelocityTracker + OverScroller spline fling) | `kit/fling.go` | **done** |
 | `kit/intern/kit_menus.c` (menu class, rows, submenus, search, pies, popover panel) | `kit/widgets/menus/menus.go` | **done** (Blender menus; installs `kit.ContextMenuOpener`) |
 | `kit/intern/a11y/a11y.c`, `a11y_off.c` (tree, items, actions, host subtrees) | `kit/a11y.go` (roles, flags, `A11yNode`, bridge, `A11yHooks`), `kit/a11y/a11y.go` (tree builder, actions, host subtrees) | **done** (host adapters deferred; builder installs itself through `kit.A11yHooks`) |
-| `kit/intern/kit_nodes.c` (graph node, sockets, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go`, `ports.go` | **done**; a widget subtree replaces serialized controls; typed sockets propagate Go values |
-| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done** (Blender paths) |
+| `kit/intern/kit_nodes.c` (graph node, sockets, links, noodles, picking, pan/zoom, cut) | `kit/widgets/nodeedit/nodeedit.go`, `ports.go` | **done**; Blender header margins; a sole unnamed output shares the first body widget row; typed sockets propagate Go values |
+| `kit/intern/kit_views.c` (row-view core, list, tree, grid view) | `kit/widgets/lists/lists.go` | **done**; trees use Blender Outliner chevrons and stripes with the file browser palette |
 | `kit/intern/kit_filebrowser.c`, `kit_fileops.c` (composite, keymap, properties, navigation, new folder, rename, execute, dialog) | `kit/widgets/filebrowser/filebrowser.go` (+ `props.go`) | **done** (Windows deferred; delete is a Go addition; picker configured per context) |
 | `kit/intern/kit_filelist.c`, `kit_filelist_view.c` (entries, icons, sort, filter, list view, selection) | `kit/widgets/filebrowser/filelist.go` | **done** |
 | `kit/intern/kit_fsmenu.c`, `kit_filebrowser_paths.c`, `kit_filebrowser_posix.c` (places, bookmarks, paths, POSIX reads) | `kit/widgets/filebrowser/fspaths.go`, `fsplaces.go`, `fbplaces_view.go` | **done** (POSIX only; Windows deferred) |
 | `kit/intern/kit_core.c` (tooltip rect, wrapped text, drawing, damage) | `kit/tooltip.go` | **done** |
-| `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** |
-| `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go` (draw/forwarders), `kit/icons/` (`icons.go` registry+raster, `svg_data.go`, `vector_data.go`) | **done** (substitution) |
+| `kit/intern/kit_draw.c` (color state, widget base + shape presets, every widget primitive, shadow/checker helpers) | `kit/draw.go` | **done** (number and menu chevrons approximate Blender's `gpu_shader_widget_base` with polygons) |
+| `kit/intern/kit_draw.c` (text icons, underline, SVG icon registry, BUI vector icons) | `kit/icons.go` (draw/forwarders), `kit/icons/` (`icons.go` registry+raster, `svg_data.go`, `vector_data.go`) | **done** (substitution; Blender reserves a left icon slot before aligning button text) |
 | `kit/intern/kit_draw.c` (`BK_draw_widget`, `ws_state`, `wd_rect`, `wd_text_in`, `wd_number_texts`, `wd_text_at`, `wd_draw`; `BKWidgetDraw`/`BK_WIDGET_*`/`BK_WS_*` in `BUI_kit.h`) | `kit/draw_widget.go` | **done** |
 | `kit/intern/*` (the class files: widgets, panels, editors) | `kit/` | **done** (phases 4-8) |
 | `kit/intern/screen/*.c` (screens, areas, area split/join/dock) + `BK_area_*` | `kit/widgets/screen/{screen,screen_geom,area,screen_edit,screen_ops,screen_draw,screen_layout}.go` | **done** |
@@ -236,7 +236,7 @@ One line per difference: what changed, why.
 - **36** GPU instance streams → `gpu/stream.go` + `SoftwareBackend`; the presenters are `gpu/backends/{gl,vulkan,webgl}`, chosen by the host (see 99, 101).
 - **37** Text stack is x/image; same API.
 - **38** x/image rasterizer; index/fallback/gamma/OS2 metrics ported; no variable axes or color glyphs; GPOS-only fonts kern 0, as C.
-- **39** Icons: oksvg/rasterx on demand, 1024 cache; `IconImage` returns the cached pixmap.
+- **39** Icons: oksvg/rasterx on demand, 1024 cache; `IconImage` returns the cached pixmap. SVGs use Blender's 1600-unit grid at 16 px per UI scale unit. Wide keycaps, the large logo and the fallback icon fit their slot.
 - **40** Canvas images use one borrowed `*gpu.Pixmap`; source images not decoded; 4-coordinate items stretch; effects/passes deferred (GPU).
 - **41** Sink tessellates shapes; curved AA edges can differ by a few levels (0.2% of a mixed scene).
 - **42** Shadows sampled per pixel as quads (pixel-exact, O(area)).

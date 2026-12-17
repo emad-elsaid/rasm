@@ -249,7 +249,8 @@ func (d *demo) editorsPage() *kit.Node {
 func (d *demo) nodeGraph() *kit.Node {
 	in := 0.5
 	value := uinodes.GraphNode("Value", uinodes.GraphNodeOpts{
-		Outputs:  []uinodes.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []uinodes.Socket{{Type: "float"}},
+		Body:     uiwidgets.NumberField("", 0, uiwidgets.NumberOpts{Precision: new(3)}),
 		Location: [2]float64{-260, 20},
 		Kind:     "input",
 	})

@@ -232,6 +232,12 @@ func TestQuotedFamilyList(t *testing.T) {
 	require.NotNil(t, run)
 }
 
+func TestTextShadowCoverage(t *testing.T) {
+	mask := []byte{0, 0, 0, 0, 255, 0, 0, 0, 0}
+	blurTextMask(mask, 3)
+	require.Equal(t, []byte{16, 32, 16, 32, 64, 32, 16, 32, 16}, mask)
+}
+
 func TestTextVMetrics(t *testing.T) {
 	ascent, descent, gap, ok := TextVMetrics("", 0)
 	require.True(t, ok)

@@ -753,6 +753,10 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	ctx.Set("textBaseline", "alphabetic")
 	ctx.Set("textAlign", "left")
 	ctx.Set("fillStyle", "#ffffff")
+	if k.flags&gpu.FontShadow != 0 {
+		// Match the 1:2:1 kernel's variance using the browser font.
+		ctx.Set("filter", "blur(0.707px)")
+	}
 	ctx.Call("clearRect", 0, 0, cw, ch)
 	ctx.Call("fillText", k.text, textPad, float64(textPad)+float64(up))
 

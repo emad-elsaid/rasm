@@ -224,8 +224,8 @@ type runtimeSettings struct {
 	shadow     bool
 }
 
-// DefaultTextMode snaps fractional positions and uses gamma-corrected RGB coverage without hinting.
-const DefaultTextMode = gpu.TextSnap | gpu.TextLCD
+// DefaultTextMode aligns glyphs to pixels with grayscale coverage like Blender.
+const DefaultTextMode = gpu.TextSnap
 
 var currentSettings atomic.Pointer[runtimeSettings]
 
@@ -304,9 +304,7 @@ func SetTextShadow(on bool) {
 	updateSettings(func(s *runtimeSettings) { s.shadow = on })
 }
 
-// defaultShadow is bk_text_shadow: 0 none, 1 the widget drop shadow,
-// 3 the 3x3 blurred one (panel titles). New renderers start with it;
-// widgets set their own rd.Shadow around their text.
+// Blender filters both the widget (1) and title (3) shadows.
 var defaultShadow atomic.Int32
 
 func init() {
@@ -381,16 +379,6 @@ func Pad() int {
 	return int(FloorF(0.4*float32(Unit()) + 0.5))
 }
 
-// spaceY is Blender's uiStyle buttonspacey.
-func spaceY() int {
-	return max(1, IRound(2*settingsNow().scale))
-}
-
-// spaceX is Blender's uiStyle buttonspacex.
-func spaceX() int {
-	return IRound(0.2 * float32(Unit()))
-}
-
 // IRound rounds to the nearest integer, breaking ties toward positive infinity.
 func IRound(v float32) int {
 	return int(FloorF(v + 0.5))
@@ -426,9 +414,9 @@ func textFlags(bold bool) int {
 	return int(TextMode())
 }
 
-// IconSize is bk_icon_size.
+// IconSize scales Blender's 16-pixel icon slot independently of widget borders.
 func IconSize() int {
-	return IRound(0.8 * float32(Unit()))
+	return IRound(16 * Scale())
 }
 
 // Label alignment (BK_ALIGN_*).

@@ -304,7 +304,7 @@ func enumDraw(rd *kit.Renderer, n *kit.Node) {
 		if vertical {
 			align = kit.AlignLeft
 		}
-		rd.TextIcon(s, label, n.ItemIcon(i), w.Text, align, n.Enabled())
+		rd.ChoiceTextIcon(s, label, n.ItemIcon(i), w.Text, align, st)
 	}
 }
 

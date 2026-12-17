@@ -7,14 +7,9 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// taLineH is the C's line_h.
+// Approximate Blender's fontstyle_height_max with Inter's 1.2 em line pitch.
 func taLineH(n *kit.Node) int {
-	return kit.IRound(0.8 * float32(kit.RendererOf(n).Unit()))
-}
-
-// taLineHeight is ta_line_h. The HTML look's 15px lines are deferred.
-func taLineHeight(n *kit.Node) int {
-	return taLineH(n)
+	return max(1, kit.IRound(1.2*kit.RendererOf(n).FontSize()))
 }
 
 // taPadX is ta_pad_x. The HTML branch is deferred.
@@ -22,17 +17,23 @@ func taPadX(n *kit.Node) int {
 	return kit.RendererOf(n).Pad()
 }
 
-// taPadY is ta_pad_y. The HTML branch is deferred.
+// Blender's textbox_vertical_padding centers the first line in one widget unit.
 func taPadY(n *kit.Node) int {
-	return kit.RendererOf(n).Pad() / 2
+	return max(0, kit.RendererOf(n).Unit()-taLineH(n))
 }
 
 // taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
 func taIns(n *kit.Node, side int) int {
 	t := taData(n)
-	base := taPadY(n)
-	if side&1 != 0 {
+	var base int
+
+	switch side {
+	case 1, 3:
 		base = taPadX(n)
+	case 0:
+		base = (taPadY(n) + 1) / 2
+	default:
+		base = taPadY(n) / 2
 	}
 	if t.grow {
 		base += kit.IRound(hpx(kit.RendererOf(n), t.pad[side]))
@@ -196,7 +197,7 @@ func taLineOf(t *textareaData, off int) int {
 
 // visibleLines is visible_lines.
 func visibleLines(n *kit.Node) int {
-	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineHeight(n))
+	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineH(n))
 }
 
 // taView is ta_view.
@@ -241,7 +242,7 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 // taOffsetAt is offset_at.
 func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	t := taSync(rd, n)
-	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineHeight(n)+t.scroll, 0, t.nlines-1)
+	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
@@ -262,5 +263,5 @@ func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 func (w *Textarea) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
 
-	return 12 * rd.Unit(), n.Rows*taLineH(n) + rd.Pad()
+	return 12 * rd.Unit(), n.Rows*taLineH(n) + taPadY(n)
 }

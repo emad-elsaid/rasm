@@ -110,7 +110,7 @@ func (b *Builder) FontFlags() int {
 // FontFlagMask is every semantic font flag gpu defines. The builder keeps
 // all of them: a presenter that cannot draw one (WebGL has no underline
 // glyphs) must document the gap, not lose it in shared state.
-const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline |
+const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline | gpu.FontShadow |
 	gpu.FontHanJA | gpu.FontHanKO | int(gpu.TextModeMask)
 
 // SetFont records the sink's Font state. Text drawing reads it.

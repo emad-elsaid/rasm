@@ -74,6 +74,8 @@ func (b *Button) Draw(rd *kit.Renderer) {
 	col := rd.Theme.Text
 	if n.Flags&kit.NFEmboss != 0 {
 		col = w.Text
+	} else if !n.Enabled() {
+		col[3] /= 2
 	}
 	rd.TextIcon(r, n.Text, n.Icon, col, kit.AlignCenter, n.Enabled())
 }
@@ -174,21 +176,17 @@ func (b *Checkbox) Draw(rd *kit.Renderer) {
 	}
 	w := kit.WidgetState(&rd.Theme.Option, st)
 	rd.WidgetOptionbut(&w, &r, st)
-	tc := w.Text // widget_state: text_sel when checked
-	if !n.Enabled() {
-		tc[3] /= 2
-	}
 	// widget_optionbut set the text space; BUT_NO_TEXT_PADDING: nothing more
-	rd.TextInPad(r, n.Label, tc, kit.AlignLeft, false, 0)
+	rd.TextInPad(r, n.Label, w.Text, kit.AlignLeft, false, 0)
 }
 
-// Draw uses the alternate icon when on and dims idle single icons.
+// Draw uses the alternate icon when on and dims only the icon when idle.
 func (b *Toggle) Draw(rd *kit.Renderer) {
 	n := b.BaseWidget()
 	r := kit.R(n.X, n.Y, n.W, n.H)
 	st := kit.StateOf(n)
 	on := n.Value != 0
-	if on && n.Flags&kit.NFEmboss != 0 {
+	if on {
 		st |= kit.STSelect
 	}
 	w := kit.WidgetState(&rd.Theme.Toggle, st)
@@ -200,22 +198,10 @@ func (b *Toggle) Draw(rd *kit.Renderer) {
 	tc := rd.Theme.Text
 	if n.Flags&kit.NFEmboss != 0 {
 		tc = w.Text
+	} else if !n.Enabled() {
+		tc[3] /= 2
 	}
-	// widget_draw_icon: toggles not selected and not hovered draw at alpha 0.75
-	dim := !on && st&kit.STHover == 0 && n.IconOn == 0
-	if dim {
-		tc[3] = uint8(float32(tc[3]) * 0.75)
-	}
-	alpha := kit.AlphaOr(n, 1, 0.5)
-	if icon != 0 && n.Label == "" {
-		if dim {
-			rd.Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, &tc, alpha, 0)
-		} else {
-			rd.Icon(icon, float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
-		}
-	} else {
-		rd.TextIcon(r, n.Label, icon, tc, kit.AlignCenter, n.Enabled())
-	}
+	rd.ChoiceTextIcon(r, n.Label, icon, tc, kit.AlignCenter, st)
 }
 
 // Measure reserves a one-unit square for the keyframe icon.

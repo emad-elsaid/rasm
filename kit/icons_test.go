@@ -42,6 +42,25 @@ func TestIconTints(t *testing.T) {
 	require.Nil(t, IconTint(IconsLookup("TRASH"))) // mono: the text color
 }
 
+func TestChevronScale(t *testing.T) {
+	white := [4]float32{1, 1, 1, 1}
+	right := IconImage("RIGHTARROW", 16, white)
+	require.NotNil(t, right)
+	require.Equal(t, 7, right.W)
+	require.Equal(t, 11, right.H)
+
+	down := IconImage("DOWNARROW_HLT", 16, white)
+	require.NotNil(t, down)
+	require.Equal(t, 11, down.W)
+	require.Equal(t, 7, down.H)
+
+	right17 := IconImage("RIGHTARROW", 17, white)
+	require.NotNil(t, right17)
+	require.Equal(t, 8, right17.W)
+	require.Equal(t, 12, right17.H)
+	require.NotZero(t, right17.PX[11*8+1]>>24, "scaling to rounded width reaches the bottom row")
+}
+
 func TestIconRasterAndDraw(t *testing.T) {
 	r := drawRig(24, 24)
 	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
@@ -54,22 +73,15 @@ func TestIconRasterAndDraw(t *testing.T) {
 	}
 	require.Greater(t, painted, 0, "the checkmark paints coverage")
 
-	// the bitmap keeps the SVG's aspect: 1200x900 fitted into 16 -> 16x12
 	ib := IconImage("CHECKMARK", 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib)
-	require.Equal(t, 16, ib.W)
-	require.Equal(t, 12, ib.H)
-	require.Len(t, ib.PX, 16*12)
-	// a portrait icon fits the other way
-	ibp := IconImage("RIGHTARROW", 16, [4]float32{1, 1, 1, 1})
-	require.NotNil(t, ibp)
-	require.Equal(t, 16, ibp.H)
-	require.Less(t, ibp.W, 16)
-	// the C's float32 ceil: 1200x1200 at 20 rounds up to 21
+	require.Equal(t, 12, ib.W)
+	require.Equal(t, 9, ib.H)
+	require.Len(t, ib.PX, 12*9)
 	ib20 := IconImage("CHECKBOX_HLT", 20, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib20)
-	require.Equal(t, 21, ib20.W)
-	require.Equal(t, 21, ib20.H)
+	require.Equal(t, 15, ib20.W)
+	require.Equal(t, 15, ib20.H)
 	// ... and a 1600x1600 icon at 55 stays 55 in float32
 	ib55 := IconImage("SCENE_DATA", 55, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib55)
@@ -96,15 +108,21 @@ func TestTextIconLayout(t *testing.T) {
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-	testRD.TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignLeft, true)
-	painted := 0
+	testRD.TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignCenter, true)
+	var icon, label int
 
-	for _, p := range r.Pixels() {
-		if p&0x00FFFFFF != 0 {
-			painted++
+	for i, p := range r.Pixels() {
+		if p&0x00FFFFFF == 0 {
+			continue
+		}
+		if i%120 < 20 {
+			icon++
+		} else {
+			label++
 		}
 	}
-	require.Greater(t, painted, 0)
+	require.Positive(t, icon, "centered labels keep their icon at the left edge")
+	require.Positive(t, label)
 }
 
 func TestColorHelpers(t *testing.T) {
@@ -167,7 +185,7 @@ func TestTextShadowStyles(t *testing.T) {
 	testRD.FillF(0, 0, 80, 24, white)
 	testRD.TextOut(10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
-	require.NotEqual(t, r1.Pixels(), r3.Pixels(), "the blur differs from the drop shadow")
+	require.Equal(t, r1.Pixels(), r3.Pixels(), "Blender filters styles 1 and 3 identically")
 }
 
 func TestTextUnderline(t *testing.T) {

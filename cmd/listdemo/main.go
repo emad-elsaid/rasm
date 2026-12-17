@@ -66,7 +66,7 @@ func run(timeout time.Duration, dump string) int {
 	r := win.Raster()
 	printViews(win, tree, list, grid)
 	listOK := checkList(r, list, top)
-	triOK, triY, ind := checkTriangle(r, tree, top)
+	triOK, triY, ind := checkChevron(r, tree, top)
 	gridOK := checkGrid(r, grid)
 	textOK := checkTreeText(r, tree, triY, ind)
 
@@ -197,18 +197,18 @@ func checkList(r *gpu.Raster, list *kit.Node, top int) bool {
 	return selPass && hotPass
 }
 
-func checkTriangle(r *gpu.Raster, tree *kit.Node, top int) (bool, int, int) {
-	ind := int(0.7*float32(kit.Unit()) + 0.5)
+func checkChevron(r *gpu.Raster, tree *kit.Node, top int) (bool, int, int) {
+	ind := int(kit.GetPropNum(tree, "indent"))
 	triX := tree.X + 3 + ind + ind/2
 	triY := tree.Y + top + 2*20 + 10
 	leafX := triX
 	leafY := tree.Y + top + 1*20 + 10
 
-	triPx := demoutil.Px(r, triX, triY)
+	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
-	triPass := (triPx&0xFF) > 120 && (leafPx&0xFF) < 80
+	triPass := (triPx>>16)&0xFF > 120 && (leafPx&0xFF) < 80
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
-		"tree triangle", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
+		"tree chevron", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
 
 	return triPass, triY, ind
 }

@@ -305,7 +305,7 @@ func (rd *Renderer) wdOption(w *WidgetSpec, r Rect, st int) Rect {
 		r.Xmin = textX
 	}
 
-	rd.TextInPad(r, w.Text, w.textColor(wc.Text), AlignLeft, false, 0)
+	rd.TextInPad(r, w.Text, wc.Text, AlignLeft, false, 0)
 
 	return r
 }

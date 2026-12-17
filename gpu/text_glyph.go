@@ -86,6 +86,12 @@ func (e *TextRun) build() {
 	defer glyphMu.Unlock()
 	s := e.font
 	pad, above, mw, mh := e.metrics()
+	if s.flags&FontShadow != 0 {
+		pad++
+		above++
+		mw += 2
+		mh += 2
+	}
 	mode := TextMode(s.flags) & TextModeMask
 	scale := 1
 	if mode&TextLCD != 0 {
@@ -143,6 +149,11 @@ func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextM
 		}
 	}
 
+	if s.flags&FontShadow != 0 {
+		blurTextMask(mask, mw)
+		e.lcd = nil
+	}
+
 	for _, c := range mask {
 		if c != 0 {
 			e.mask = mask
@@ -151,6 +162,31 @@ func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextM
 
 			return
 		}
+	}
+}
+
+// Blender's gpu_shader_text applies the separable 1:2:1 kernel before blending.
+func blurTextMask(mask []byte, width int) {
+	for y := 0; y < len(mask); y += width {
+		prev := 0
+
+		for x := y; x < y+width-1; x++ {
+			v := int(mask[x])
+			mask[x] = byte((prev + 2*v + int(mask[x+1]) + 2) / 4)
+			prev = v
+		}
+		mask[y+width-1] = byte((prev + 2) / 4)
+	}
+
+	for x := range width {
+		prev := 0
+
+		for i := x; i < len(mask)-width; i += width {
+			v := int(mask[i])
+			mask[i] = byte((prev + 2*v + int(mask[i+width]) + 2) / 4)
+			prev = v
+		}
+		mask[len(mask)-width+x] = byte((prev + 2) / 4)
 	}
 }
 
@@ -310,7 +346,7 @@ func (e *TextRun) Glyphs() []TextGlyph {
 		return e.glyphs
 	}
 	e.glyphReady = true
-	if e.mask == nil || e.font.flags&(FontUnderline|int(TextModeMask)) != 0 {
+	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(TextModeMask)) != 0 {
 		return nil
 	}
 	glyphMu.Lock()

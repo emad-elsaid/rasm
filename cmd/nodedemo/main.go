@@ -15,6 +15,9 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/nodeedit"
+	"github.com/emad-elsaid/bui-go/ui"
+	"github.com/emad-elsaid/bui-go/ui/core"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
 )
 
 func colorBytes(c [4]float32) [4]uint8 {
@@ -128,24 +131,27 @@ func main() {
 
 func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
 	value := graphNode("Value", "#83314a", 10, 30, []string{
+		"o||float",
+	})
+	value.Add(widgets.NumberField("", 0, widgets.NumberOpts{Precision: new(3)}))
+	math := graphNode("Add", "#246283", 230, 20, []string{
 		"o|Value|float",
+		"i|Value|float|0.500",
+		"i|Value|float|1.250",
 	})
-	math := graphNode("Math", "#246283", 230, 20, []string{
-		"o|Result|float",
-		"d|Mode|0|Add;Multiply",
-		"c|Clamp|1",
-		"i|A|float|0.500",
-		"i|B|float|1.250",
+	op := widgets.Dropdown("", []string{"Add", "Multiply"}, "Add", widgets.DropdownOpts{
+		OnChange: math.SetLabel,
 	})
-	rgb := graphNode("RGB", "#6e6e23", 40, 260, []string{
-		"o|Color|color",
+	math.Add(ui.Column(op, widgets.Checkbox("Clamp", true)))
+	rgb := graphNode("Color", "#83314a", 40, 200, []string{
+		"o||color",
 	})
-	shader := graphNode("Principled", "#2b652b", 470, 220, []string{
+	rgb.Add(widgets.ColorSwatch("", core.Color{.735, .735, .735, 1}))
+	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",
-		"b|Bake",
-		"i|Color|color|",
-		"i|Fac|float|0.500",
-		"i|Roughness|float|0.400",
+		"i|Base Color|color|",
+		"i|Metallic|float|0.500",
+		"i|Roughness|float|0.500",
 	})
 
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
@@ -161,8 +167,8 @@ func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
 	nodeedit.GraphNodeSetSelected(math, true)
 	nodeedit.NodeEditorSetActive(math, true)
 	nodeedit.GraphNodeSetSelected(rgb, true)
-	nodeedit.NodeEditorSetZoom(editor, 1.08)
-	nodeedit.NodeEditorSetPan(editor, 30, 20)
+	nodeedit.NodeEditorSetZoom(editor, 1.16)
+	nodeedit.NodeEditorSetPan(editor, 32, 18)
 
 	return value, math, rgb
 }
@@ -170,8 +176,8 @@ func buildGraph(editor *kit.Node) (*kit.Node, *kit.Node, *kit.Node) {
 func checkGraph(editor *kit.Node) {
 	zoom := nodeedit.NodeEditorZoom(editor)
 	panx, pany := nodeedit.NodeEditorPan(editor)
-	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1080) <= 2 &&
-		kit.AbsInt(int(panx)-30) <= 1 && kit.AbsInt(int(pany)-20) <= 1)
+	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1160) <= 2 &&
+		kit.AbsInt(int(panx)-32) <= 1 && kit.AbsInt(int(pany)-18) <= 1)
 	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
@@ -194,16 +200,16 @@ func checkNodes(editor, value, math, rgb *kit.Node, r *gpu.Raster) {
 
 	for _, n := range editor.Kids {
 		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
-		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
+		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
 			headers = false
 		}
 	}
 	demoutil.Check("node headers use their class colors", headers)
 
-	// node body: a blank point inside Value, below its socket row.
+	// Sample the margin beside the Value field.
 	vx, vy, vw, vh := nodeedit.GraphNodeScreenRect(editor, value)
-	body := demoutil.Px(r, int(vx+vw/2), int(vy+vh-5))
+	body := demoutil.Px(r, int(vx+6), int(vy+vh-10))
 	demoutil.Check("node body is the node-body color", demoutil.Near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)

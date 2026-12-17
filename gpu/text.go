@@ -37,6 +37,7 @@ const (
 	FontBold      = 1 << 0
 	FontItalic    = 1 << 1
 	FontUnderline = 1 << 2
+	FontShadow    = 1 << 3 // Blur the coverage mask for Blender text shadows.
 	// Han characters draw as Japanese / Korean by their run's language
 	// (glyph_walk's run_han_group).
 	FontHanJA = 1 << 4

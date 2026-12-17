@@ -22,7 +22,7 @@ type Renderer struct {
 
 	TextScale    float32 // bk_text_scale: the node's font scale
 	ViewScale    float32 // local pixels per unit in a zoomable view; zero uses the context scale
-	Shadow       int     // bk_text_shadow: 0 none, 1 drop, 3 blurred
+	Shadow       int     // bk_text_shadow: 0 none, 1 widget, 3 title
 	Underline    int     // byte start to underline, -1 none
 	UnderlineEnd int     // byte end to underline
 
@@ -245,31 +245,17 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 // TextOut is bk_text (no rect, no clipping): the widget shadow, then
 // the text, both on whole pixels.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
-	rd.R.SetFont(settingsNow().fontFamily, textFlags(bold))
+	family, flags := settingsNow().fontFamily, textFlags(bold)
 	px := FloorF(x + 0.5)
 	py := FloorF(baseline + 0.5)
 	c := RGBA(color)
-	shadow := 0
-	if TextShadow() {
-		shadow = rd.Shadow
-	}
-
-	switch shadow {
-	case 1:
-		// black at half the text's alpha, 1 px down (shady = -1)
+	// Blender 5.3 filters both shadow styles, unlike bk_text's sharp style 1.
+	if TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+		rd.R.SetFont(family, flags|gpu.FontShadow)
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
-	case 3:
-		// BLF's 3x3 blur kernel (1 2 1 / 2 4 2 / 1 2 1) / 16 as weighted copies
-		k := [3]float32{1, 2, 1}
-
-		for dy := -1; dy <= 1; dy++ {
-			for dx := -1; dx <= 1; dx++ {
-				sc := [4]float32{0, 0, 0, 0.5 * c[3] * k[dx+1] * k[dy+1] / 16}
-				rd.R.DrawText(px+float32(dx), py+1+float32(dy), s, rd.FontSize(), sc)
-			}
-		}
 	}
+	rd.R.SetFont(family, flags)
 	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 

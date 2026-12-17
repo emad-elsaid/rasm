@@ -213,37 +213,47 @@ func textIconLeftCX(rd *Renderer, r Rect) float32 {
 
 // TextIcon is bk_text_icon: an icon and its label, or the text alone.
 func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
+	alpha := float32(1)
+	if !enabled {
+		alpha = 0.5
+	}
+	rd.textIconAlpha(r, s, icon, color, align, alpha)
+}
+
+// ChoiceTextIcon dims idle toggle and enum icons without dimming their labels.
+func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon int, color [4]uint8, align, state int) {
+	alpha := float32(1)
+	if state&STDisabled != 0 {
+		alpha = 0.5
+	}
+	if state&(STSelect|STHover) == 0 {
+		alpha *= 0.75
+		if IconTint(icon) != nil {
+			alpha *= 0.8
+		}
+	}
+	rd.textIconAlpha(r, s, icon, color, align, alpha)
+}
+
+func (rd *Renderer) textIconAlpha(r Rect, s string, icon int, color [4]uint8, align int, alpha float32) {
 	if icon == 0 {
 		rd.TextIn(r, s, color, align, false)
 
 		return
 	}
-	u := float32(rd.Unit())
-	is := float32(rd.IconSize())
-	alpha := float32(1)
-	if !enabled {
-		alpha = 0.5
+	var tint *[4]uint8
+	if IconTint(icon) == nil {
+		tint = &[4]uint8{color[0], color[1], color[2], 255}
 	}
 	if s == "" {
-		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
 
 		return
 	}
-	tw := rd.TextWidth(s, false)
-	if maxw := float32(r.W()) - is - 2*float32(rd.Pad()); tw > maxw {
-		tw = maxw
-	}
-	var ix float32
-	if align == AlignCenter {
-		ix = float32(r.Xmin) + (float32(r.W())-(is+0.25*u+tw))*0.5
-	} else {
-		ix = textIconLeftCX(rd, r) - is*0.5
-	}
-	rd.Icon(icon, ix+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
-	tr := r
-	// The label follows the icon it belongs to.
-	tr.Xmin = int(ix+is+0.25*u) - rd.Pad()
-	rd.TextIn(tr, s, color, AlignLeft, false)
+	// Blender's widget_draw_icon reserves a left slot before aligning the label.
+	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
+	r.Xmin += rd.IconSize() + IRound(2*rd.Scale())
+	rd.TextIn(r, s, color, align, false)
 }
 
 // TextIconCX is bk_text_icon_cx.
@@ -257,9 +267,7 @@ func TextIconCX(r Rect, label string) float32 {
 
 // TextLabelX is bk_text_label_x.
 func TextLabelX(r Rect) int {
-	u := float32(Unit())
-
-	return int((float32(r.Xmin)+0.2*u+float32(IconSize())*0.5)+float32(IconSize())*0.5+0.25*u) - Pad()
+	return r.Xmin + IconSize() + IRound(2*Scale())
 }
 
 // TextWidthN is BK_text_width with an explicit length (bytes).

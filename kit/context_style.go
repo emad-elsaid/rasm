@@ -35,7 +35,7 @@ func (ctx *Context) Pad() int {
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return IRound(0.8 * float32(ctx.Unit()))
+	return IRound(16 * ctx.styleScale())
 }
 
 func unitForScale(scale float32) int {

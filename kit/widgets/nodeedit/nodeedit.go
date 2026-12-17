@@ -21,6 +21,7 @@ import (
 const (
 	nodeDY           = 20.0
 	nodeDYS          = 10.0
+	nodeMarginX      = 1.2 * nodeDY
 	nodeItemSpacingY = 2.0
 	nodeSockSize     = 5.0
 	basisRad         = 4.0
@@ -329,15 +330,36 @@ func inputLinked(editor *kit.Node, node, in int) (Link, bool) {
 	return Link{}, false
 }
 
+// An unnamed sole output shares the first body row, as in Blender's Value node.
+func inlineOutput(node *kit.Node) bool {
+	if gn(node).bodyHeight == 0 || sockCount(node, false) != 1 {
+		return false
+	}
+	out, _ := sockGet(node, false, 0)
+
+	return out.Name == ""
+}
+
+func heightBeforeInputs(node *kit.Node) float32 {
+	h := gn(node).bodyHeight
+	if inlineOutput(node) {
+		return max(nodeDY, h)
+	}
+	if h > 0 {
+		h += nodeDYS / 2
+	}
+
+	return float32(sockCount(node, false))*(nodeDY+nodeItemSpacingY) + h
+}
+
 // nodeHeight is node_height.
 func nodeHeight(node *kit.Node) float32 {
 	if GraphNodeCollapsed(node) {
 		return nodeDY
 	}
-	rows := sockCount(node, false) + sockCount(node, true)
 
-	return nodeDY + nodeDYS/2 + float32(rows)*(nodeDY+nodeItemSpacingY) +
-		gn(node).bodyHeight + nodeDYS/2
+	return nodeDY + nodeDYS + heightBeforeInputs(node) +
+		float32(sockCount(node, true))*(nodeDY+nodeItemSpacingY)
 }
 
 // socketY is the row center of a socket (outputs first, then inputs).
@@ -346,16 +368,12 @@ func socketY(node *kit.Node, input bool, k int) float32 {
 	if GraphNodeCollapsed(node) {
 		return g.y + nodeDY*0.5
 	}
-	row := k
-	if input {
-		row += sockCount(node, false)
-	}
 	var extra float32
 	if input {
-		extra = gn(node).bodyHeight
+		extra = heightBeforeInputs(node)
 	}
 
-	return g.y + nodeDY + nodeDYS/2 + float32(row)*(nodeDY+nodeItemSpacingY) +
+	return g.y + nodeDY + nodeDYS/2 + float32(k)*(nodeDY+nodeItemSpacingY) +
 		extra + nodeDY*0.5
 }
 
@@ -581,6 +599,18 @@ func drawInputField(rd *kit.Renderer, r kit.Rect, name, value string) {
 	rd.TextIn(vr, value, w.Text, kit.AlignRight, false)
 }
 
+func nodeChevron(node *kit.Node, x, y, scale float32) (cx, cy, size float32) {
+	size = 0.8 * nodeDY * scale
+	cx = x + nodeMarginX/3*scale + size/2
+	cy = y + nodeDY/2.2*scale
+	if GraphNodeCollapsed(node) {
+		cx += 0.1 * nodeDY * scale
+		cy = y + nodeDY/2*scale
+	}
+
+	return cx, cy, size
+}
+
 // drawNode draws one graph node.
 func drawNode(rd *kit.Renderer, editor, node *kit.Node, index int) {
 	g := gn(node)
@@ -597,16 +627,15 @@ func drawNode(rd *kit.Renderer, editor, node *kit.Node, index int) {
 	rd.TextScale = ed(editor).zoom
 	// header: the collapse arrow, then the title (node_draw_basis)
 	tc := [4]uint8{230, 230, 230, 255}
-	arrowX := x + 0.5*float32(rd.Unit())*ed(editor).zoom
-	icon := "RIGHTARROW"
-	if !GraphNodeCollapsed(node) {
-		icon = "DOWNARROW_HLT"
+	arrowX, arrowY, size := nodeChevron(node, x, y, s)
+	icon := "DOWNARROW_HLT"
+	if GraphNodeCollapsed(node) {
+		icon = "RIGHTARROW"
 	}
-	rd.Icon(kit.IconsLookup(icon), arrowX, y+hh*0.5, &tc, 0.8, 0.8*float32(rd.Unit())*ed(editor).zoom)
+	rd.Icon(kit.IconsLookup(icon), arrowX, arrowY, &tc, 1, size)
 	if s > 0.3 {
-		tr := kit.R(int(x+1*float32(rd.Unit())*ed(editor).zoom-float32(rd.Pad())), int(y),
-			int(w-1.2*float32(rd.Unit())*ed(editor).zoom), int(hh))
-		rd.TextIn(tr, node.Label, tc, kit.AlignLeft, false)
+		tr := kit.R(kit.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
+		rd.TextInPad(tr, node.Label, tc, kit.AlignLeft, false, 0)
 	}
 	drawNodeSockets(rd, editor, node, index, x, w, hh, s)
 	rd.TextScale = prev
@@ -1318,7 +1347,7 @@ func measureBodies(editor *kit.Node, rd *kit.Renderer) {
 		body.SetLayoutHidden(GraphNodeCollapsed(kid) || s <= .3)
 		if body.Flags&kit.NFVisible != 0 && !GraphNodeCollapsed(kid) {
 			_, h := kit.Natural(body, rd)
-			g.bodyHeight = float32(h)/s + nodeDYS/2
+			g.bodyHeight = float32(h) / s
 		}
 	}
 	rd.ViewScale = prev
@@ -1451,7 +1480,10 @@ func (widget *GraphNode) Arrange(rd *kit.Renderer) {
 	s := scaleOf(n.Parent)
 	margin := kit.IRound(nodeDYS * s)
 	top := nodeDY + .75*nodeDYS + float32(sockCount(n, false))*(nodeDY+nodeItemSpacingY)
-	h := kit.IRound((gn(n).bodyHeight - nodeDYS/2) * s)
+	if inlineOutput(n) {
+		top = nodeDY + nodeDYS/2
+	}
+	h := kit.IRound(gn(n).bodyHeight * s)
 	prev := rd.ViewScale
 	rd.ViewScale = s
 	kit.Arrange(body, n.X+margin, n.Y+kit.IRound(top*s), max(0, n.W-2*margin), h, rd)
@@ -1600,10 +1632,8 @@ func pressNode(editor *kit.Node, i int, e *kit.InputEvent) int {
 	d := ed(editor)
 	node := editor.Kids[i]
 	g := gn(node)
-	s := scaleOf(editor)
-	// the collapse arrow in the header
-	if float32(e.X) < sx(editor, g.x)+1*float32(kit.RendererOf(editor).Unit())*d.zoom &&
-		float32(e.Y) < sy(editor, g.y)+float32(nodeDY)*s {
+	cx, cy, size := nodeChevron(node, sx(editor, g.x), sy(editor, g.y), scaleOf(editor))
+	if kit.FAbs(float32(e.X)-cx) < size/2 && kit.FAbs(float32(e.Y)-cy) < size/2 {
 		toggleCollapse(node)
 		d.mode = modeNone
 		kit.Invalidate(editor)

@@ -82,6 +82,25 @@ func nodeNear(a uint32, c [4]uint8, d int) bool {
 	return true
 }
 
+func TestNodeHeaderChevronHit(t *testing.T) {
+	ctx, editor := nodeRig(t, 400, 250)
+	t.Cleanup(ctx.Free)
+	n := nodeAdd(t, editor, "Value", 20, 20, nil)
+	nodeLayout(t, ctx, editor, 12, 16, 1.5)
+	click := func(offset float32) {
+		x, y, _, _ := GraphNodeScreenRect(editor, n)
+		px, py := int(x+offset*1.5), int(y+15)
+		ctx.Press(px, py, 0)
+		ctx.Release(px, py, 0)
+	}
+	click(22)
+	require.True(t, GraphNodeCollapsed(n))
+	click(24)
+	require.False(t, GraphNodeCollapsed(n))
+	click(4)
+	require.False(t, GraphNodeCollapsed(n))
+}
+
 func TestNodeEditorNodesAndSockets(t *testing.T) {
 	_, editor := nodeRig(t, 700, 500)
 	a := nodeAdd(t, editor, "Value", 20, 20, []string{"o|Value|float"})
@@ -422,6 +441,21 @@ func TestGraphBodyPan(t *testing.T) {
 	require.Equal(t, x+40, check.X+10)
 	require.Equal(t, y+25, check.Y+10)
 	require.Zero(t, check.Value)
+}
+
+func TestUnnamedOutputSharesBodyRow(t *testing.T) {
+	ctx, editor := nodeRig(t, 400, 250)
+	t.Cleanup(ctx.Free)
+	n := nodeAdd(t, editor, "Value", 20, 20, []string{"o||float"})
+	field := text.NewText()
+	n.Add(field)
+	nodeLayout(t, ctx, editor, 30, 30, 1.16)
+	ctx.Render(gpu.NewRaster(400, 250), 400, 250, true)
+	_, y, ok := GraphNodeSocketPos(editor, n, false, 0)
+	require.True(t, ok)
+	require.InDelta(t, y, float64(field.Y)+float64(field.H)/2, 1)
+	require.Equal(t, 23, field.H)
+	require.Equal(t, 58, n.H)
 }
 
 func TestGraphBodyZoom(t *testing.T) {

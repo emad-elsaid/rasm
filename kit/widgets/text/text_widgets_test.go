@@ -412,25 +412,11 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	h := NewHotkey().BaseWidget()
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 	h.Widget.(kit.Drawer).Draw(testRD)
-	off := 0
-
-	for x := range 100 {
-		if pixel(r, x, 10)&0xFF > 60 {
-			off++
-		}
-	}
 	r2 := drawRig(120, 40)
 	h.Value = 1
 	h.Text = "Ctrl S"
 	h.Widget.(kit.Drawer).Draw(testRD)
-	on := 0
-
-	for x := range 100 {
-		if pixel(r2, x, 10)&0xFF > 60 {
-			on++
-		}
-	}
-	require.NotEqual(t, off, on, "the bound state draws differently")
+	require.NotEqual(t, r.Pixels(), r2.Pixels(), "the bound state draws differently")
 }
 
 func newByName(typ string) *kit.Node {

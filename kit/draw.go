@@ -234,12 +234,10 @@ const (
 )
 
 type widgetTrias struct {
-	typ    int
-	center [2]float32
-	size   float32
-	npoly  int
-	nv     [2]int
-	v      [2][16][2]float32
+	typ   int
+	npoly int
+	nv    [2]int
+	v     [2][16][2]float32
 }
 
 type widgetBase struct {
@@ -249,10 +247,6 @@ type widgetBase struct {
 	drawEmboss  bool
 	tria1       widgetTrias
 	tria2       widgetTrias
-}
-
-var gNumberArrowVert = [3][2]float32{
-	{-0.352077, 0.532607}, {-0.352077, -0.549313}, {0.330000, -0.008353},
 }
 
 func (rd *Renderer) newWidgetBase() widgetBase {
@@ -289,42 +283,16 @@ func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, ra
 	w.p.Corners = roundboxalign
 }
 
-func triaVert(cx, cy, sx, sy float32, v [2]float32, i1, i2 int) [2]float32 {
-	return [2]float32{sx*v[i1] + cx, cy - sy*v[i2]}
-}
-
-func numberArrow(rect Rect, triasize float32, where byte) widgetTrias {
-	i1, i2 := 0, 1
-	minsize := float32(rect.W())
-	if where == 'r' || where == 'l' {
-		minsize = float32(rect.H())
-	}
-	centx := float32(rect.Xmin) + 0.4*minsize
-	centy := float32(rect.Ymax) - 0.5*minsize
-	sizex, sizey := -0.5*triasize*minsize, -0.5*triasize*minsize
-
-	switch where {
-	case 'r':
-		centx = float32(rect.Xmax) - 0.4*minsize
-		sizex = -sizex
-	case 't':
-		centx = float32(rect.Xmin) + 0.5*minsize
-		centy = float32(rect.Ymin) + 0.5*minsize
-		sizey = -sizey
-		i2, i1 = 0, 1
-	case 'b':
-		centx = float32(rect.Xmin) + 0.5*minsize
-		sizex = -sizex
-		i2, i1 = 0, 1
-	}
-	t := widgetTrias{typ: triaArrows, npoly: 1}
-
-	t.nv[0] = len(gNumberArrowVert)
-	for a, v := range gNumberArrowVert {
-		t.v[0][a] = triaVert(centx, centy, sizex, sizey, v, i1, i2)
+func numberArrow(rect Rect, side byte) widgetTrias {
+	h := float32(rect.H())
+	cx := float32(rect.Xmin) + 0.4*h
+	size := -0.3 * h
+	if side == 'r' {
+		cx = float32(rect.Xmax) - 0.4*h
+		size = -size
 	}
 
-	return t
+	return widgetChevron(triaArrows, cx, float32(rect.Ymin)+0.5*h, size)
 }
 
 func menuChevron(rect Rect) widgetTrias {
@@ -334,22 +302,32 @@ func menuChevron(rect Rect) widgetTrias {
 	}
 
 	centx := float32(rect.Xmin) + 0.52*height
-	centy := float32(rect.Ymin) + 0.5*height
-	size := 0.4 * height
+	centy := float32(rect.Ymax) - 0.52*height
 	if width > height*1.1 {
 		centx = float32(rect.Xmax) - 0.32*height // wider buttons: align tighter right
 	}
 
-	return widgetTrias{typ: triaMenu, center: [2]float32{centx, centy}, size: size}
+	return widgetChevron(triaMenu, centx, centy, 0.4*height*0.8)
 }
 
-func (rd *Renderer) drawMenuChevron(t *widgetTrias, c [4]float32) {
-	// ROUNDBOX_TRIA_MENU: bars 0.17 thick at 0.8 of the tria size
-	s := t.size * 0.42
-	lw := max(1, 0.17*0.8*t.size)
-	cx, cy := t.center[0], t.center[1]
-	rd.R.Line(cx-s, cy-s*0.4, cx, cy+s*0.5, lw, c)
-	rd.R.Line(cx, cy+s*0.5, cx+s, cy-s*0.4, lw, c)
+// Use the two mirrored halves of Blender's gpu_shader_widget_base do_tria UV rectangle.
+func widgetChevron(kind int, cx, cy, size float32) widgetTrias {
+	t := widgetTrias{typ: kind, npoly: 2}
+
+	uv := [5][2]float32{{0.05, 0.63}, {0.63, 0.63}, {0.79, 0.79}, {0.79, 0.8}, {0.05, 0.8}}
+	for k, sign := range [2]float32{-1, 1} {
+		t.nv[k] = len(uv)
+		for i, p := range uv {
+			x := -0.6 + (0.6/0.85)*(p[0]+p[1])
+			y := sign * (0.6 / 0.85) * (p[1] - p[0])
+			if kind == triaMenu {
+				x, y = y-0.05, x
+			}
+			t.v[k][i] = [2]float32{cx + x*size, cy + y*size}
+		}
+	}
+
+	return t
 }
 
 func checkmarkTrias(rect Rect) widgetTrias {
@@ -455,9 +433,6 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	rd.R.WidgetBase(p)
 	if wtb.tria1.typ != triaNone || wtb.tria2.npoly != 0 {
 		tc := RGBA(w.Item)
-		if wtb.tria1.typ == triaMenu {
-			rd.drawMenuChevron(&wtb.tria1, tc)
-		}
 		rd.drawTrias(&wtb.tria1, tc)
 		rd.drawTrias(&wtb.tria2, tc)
 	}
@@ -528,7 +503,7 @@ func (rd *Renderer) numberZones(w WCol, rect Rect, state, corners int, rad float
 
 		roundBoxEdges(rd, &zone, mask, r, radius)
 		if side != 0 {
-			zone.tria1 = numberArrow(r, 0.6, side)
+			zone.tria1 = numberArrow(r, side)
 		}
 		rd.widgetbaseDraw(&zone, &color)
 	}

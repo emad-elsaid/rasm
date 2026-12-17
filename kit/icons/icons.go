@@ -136,34 +136,26 @@ func sanitizeSVG(s string) string {
 	return out.String()
 }
 
-// rasterizeSVG draws an SVG icon at size pixels, as imb_svg_rasterize.
 func rasterizeSVG(svg string, size int) *image.RGBA {
 	icon, err := oksvg.ReadIconStream(bytes.NewReader([]byte(sanitizeSVG(svg))), oksvg.IgnoreErrorMode)
 	if err != nil {
 		return nil
 	}
-	// imb_svg_rasterize: one float32 uniform scale that fits both sides
-	// (the ceil'd buffer clips the fraction the scale overflows)
-	w, h := size, size
-	fw, fh := float64(size), float64(size)
-	if vb := icon.ViewBox; vb.W > 0 && vb.H > 0 {
-		vbW, vbH := float32(vb.W), float32(vb.H)
-		sc := float32(size) / vbW
-		if s2 := float32(size) / vbH; s2 < sc {
-			sc = s2
-		}
-		fw = float64(vbW * sc)
-		fh = float64(vbH * sc)
-		w = int(math.Ceil(fw))
-		h = int(math.Ceil(fh))
+	vbW, vbH := float32(icon.ViewBox.W), float32(icon.ViewBox.H)
+	if vbW <= 0 || vbH <= 0 {
+		return nil
 	}
-	if w < 1 {
-		w = 1
+
+	// Blender's blf_glyph_cache_add_svg uses a 1600-unit grid; fit wide keycaps and off-grid artwork.
+	grid := float32(1600)
+	if longest := max(vbW, vbH); longest > 1800 || longest < 100 {
+		grid = longest
 	}
-	if h < 1 {
-		h = 1
-	}
-	icon.SetTarget(0, 0, fw, fh)
+	sc := float32(size) / grid
+	w := max(1, int(math.Ceil(float64(vbW*sc))))
+	h := max(1, int(math.Ceil(float64(vbH*sc))))
+	sc = float32(w) / vbW
+	icon.SetTarget(0, 0, float64(w), float64(vbH*sc))
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
 	dasher := rasterx.NewDasher(w, h, scanner)

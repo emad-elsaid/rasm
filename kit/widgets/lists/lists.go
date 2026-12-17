@@ -397,6 +397,9 @@ func (w *rowView) Draw(rd *kit.Renderer) {
 	ops := n.Widget.(rows)
 	r := kit.NodeRect(n)
 	box := rd.Theme.Box
+	if kit.Is[*Tree](n) {
+		box.Inner = rd.Theme.FileBack
+	}
 	if !n.Enabled() {
 		box.Inner[3] /= 2
 	}
@@ -407,6 +410,9 @@ func (w *rowView) Draw(rd *kit.Renderer) {
 	sel := ops.selected()
 	rd.ClipPush(n.X+1, n.Y+1, n.W-2, n.H-2)
 	rvDrawHeaders(rd, n, n.X+p, n.W-2*p-sb)
+	if kit.Is[*Tree](n) {
+		drawTreeStripes(rd, n, rh)
+	}
 
 	for i := n.Scroll; i < count; i++ {
 		y := rvRowY(n, i)
@@ -445,6 +451,16 @@ func (w *rowView) Draw(rd *kit.Renderer) {
 		ty := float32(n.Y+top) + (float32(trackH)-th)*float32(n.Scroll)/float32(max(1, count-vis))
 		c := kit.RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(float32(n.X+n.W-sb)-float32(p)*0.5, ty, float32(sb)*0.6, th, float32(sb)*0.3, kit.CnrAll, c)
+	}
+}
+
+// Blender's Outliner continues alternating rows below the last item.
+func drawTreeStripes(rd *kit.Renderer, n *kit.Node, rh int) {
+	color := kit.RGBA(rd.Theme.FileRowAlternate)
+
+	start := rvRowY(n, n.Scroll|1)
+	for y := start; y < n.Y+n.H; y += 2 * rh {
+		rd.FillF(float32(n.X), float32(y), float32(n.W), float32(rh), color)
 	}
 }
 
@@ -1833,12 +1849,13 @@ func (w *Tree) drawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
 	}
 	ax := r.Xmin + depth*ind
 	if len(it.kids) != 0 {
-		icon := kit.IconsLookup("DISCLOSURE_TRI_RIGHT")
+		// Blender's Outliner uses open chevrons instead of kit_views.c's filled triangles.
+		icon := kit.IconsLookup("RIGHTARROW")
 		if it.Expanded {
-			icon = kit.IconsLookup("DISCLOSURE_TRI_DOWN")
+			icon = kit.IconsLookup("DOWNARROW_HLT")
 		}
 		treeRowMark(rd, n, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
-			float32(r.Ymin)+float32(r.H())*0.5, color, 0.8)
+			float32(r.Ymin)+float32(r.H())*0.5, color, 1)
 	}
 	right := r.Xmax
 	if t.ncolumns != 0 {

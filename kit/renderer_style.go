@@ -39,7 +39,7 @@ func (rd *Renderer) Pad() int {
 
 // IconSize is the renderer-context equivalent of IconSize.
 func (rd *Renderer) IconSize() int {
-	return IRound(0.8 * float32(rd.Unit()))
+	return IRound(16 * rd.Scale())
 }
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.
@@ -49,7 +49,7 @@ func (rd *Renderer) WidgetRadius(w *WCol) float32 {
 
 // SpaceX returns horizontal widget spacing at this renderer's scale.
 func (rd *Renderer) SpaceX() int {
-	return IRound(0.2 * float32(rd.Unit()))
+	return IRound(8 * rd.Scale())
 }
 
 // SpaceY returns vertical widget spacing at this renderer's scale.

@@ -22,10 +22,14 @@ func TestPanelInitAndMeasure(t *testing.T) {
 	require.InDelta(t, 1.0, p.Value, 0)
 
 	p.Text = "Header"
-	Body(p).Add(labelNode("content"))
+	first, second := labelNode("first"), labelNode("second")
+	body.Add(first)
+	body.Add(second)
 	w, h := kit.Natural(p, testRD)
 	require.Greater(t, w, 0)
-	require.Greater(t, h, panelHeaderH(p))
+	kit.Arrange(p, 0, 0, w, h, testRD)
+	require.Equal(t, 5, second.Y-first.Y-first.H)
+	require.Equal(t, h, second.Y+second.H+body.Padding)
 	require.True(t, panelIsPanel(p))
 }
 

@@ -439,6 +439,7 @@ func TestTreeRowIconCallback(t *testing.T) {
 	kit.DrawTree(tr, testRD)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
+	require.Equal(t, kit.IconsLookup("DOWNARROW_HLT"), marks[0].Icon)
 	require.Equal(t, 1, marks[0].Selected)
 	require.Equal(t, root, marks[0].Item)
 	require.Equal(t, RowIconItem, marks[1].Part)
@@ -447,10 +448,31 @@ func TestTreeRowIconCallback(t *testing.T) {
 	require.Greater(t, marks[1].CX, marks[0].CX, "the item icon follows the disclosure")
 	require.Equal(t, [3]uint8{255, 255, 255}, [3]uint8{marks[1].Color[0], marks[1].Color[1], marks[1].Color[2]})
 
+	treeOpen(tr, root, false, false)
+	marks = nil
+	kit.DrawTree(tr, testRD)
+	require.Len(t, marks, 2)
+	require.Equal(t, kit.IconsLookup("RIGHTARROW"), marks[0].Icon)
+
 	NodeClearMarks(tr)
 	marks = nil
 	kit.DrawTree(tr, testRD)
 	require.Empty(t, marks)
+}
+
+func TestTreeStripes(t *testing.T) {
+	tr := NewTree().BaseWidget()
+	TreeSetRoots(tr, []*TreeItem{NewTreeItem("Scene", 0), NewTreeItem("Cube", 0)})
+	ctx := kit.NewContext(tr)
+	t.Cleanup(ctx.Free)
+	require.True(t, ctx.SetTheme("dark"))
+	ctx.SetScale(1)
+	r := gpu.NewRaster(200, 120)
+	ctx.Render(r, 200, 120, true)
+
+	for i, want := range []uint32{40, 43, 40, 43} {
+		require.Equal(t, want, pixel(r, 150, rvRowY(tr, i)+10)&255)
+	}
 }
 
 func TestTreeDrawTriangleAndGuides(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 func TestWidgetTextModes(t *testing.T) {
 	original := TextMode()
 	t.Cleanup(func() { SetTextMode(original) })
-	require.Equal(t, gpu.TextLCD|gpu.TextSnap, original)
+	require.Equal(t, gpu.TextSnap, original)
 	render := func(mode gpu.TextMode) []uint32 {
 		SetTextMode(mode)
 		r := gpu.NewRaster(200, 40)
@@ -28,12 +28,12 @@ func TestWidgetTextModes(t *testing.T) {
 	colored := func(px uint32) bool {
 		return px&255 != (px>>8)&255 || px&255 != (px>>16)&255
 	}
-	lcd := render(original)
-	gray := render(original &^ gpu.TextLCD)
+	lcd := render(original | gpu.TextLCD)
+	gray := render(original)
 	require.True(t, slices.ContainsFunc(lcd, colored))
 	require.False(t, slices.ContainsFunc(gray, colored))
 	require.False(t, slices.Equal(gray, render(0)))
-	require.True(t, slices.Equal(lcd, render(original)))
+	require.True(t, slices.Equal(gray, render(original)))
 }
 
 func TestNewRendererDefaults(t *testing.T) {

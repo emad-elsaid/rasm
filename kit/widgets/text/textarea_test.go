@@ -27,12 +27,12 @@ func TestTextareaMeasureRows(t *testing.T) {
 	ta := textareaRig(t, 240, 200)
 	w, h := kit.Natural(ta, testRD)
 	require.Equal(t, 12*testRD.Unit(), w)
-	require.Equal(t, 8*taLineH(ta)+testRD.Pad(), h, "the default rows are 8")
+	require.Equal(t, 111, h, "eight default lines")
 
-	require.True(t, kit.SetPropNum(ta, "rows", 3))
+	require.True(t, kit.SetPropNum(ta, "rows", 4))
 	_, h = kit.Natural(ta, testRD)
-	require.Equal(t, 3*taLineH(ta)+testRD.Pad(), h)
-	require.Equal(t, 3, ta.Rows)
+	require.Equal(t, 59, h, "Blender 5.3.1 four-line textbox at 1×")
+	require.Equal(t, 4, ta.Rows)
 }
 
 func TestTextareaPressFocusAndTyping(t *testing.T) {

@@ -120,15 +120,16 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 	colors := kit.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, n.Corners)
 
-	p := rd.Pad()
+	top := n.Y + taIns(n, 0)
 	lh := taLineH(n)
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
 	t.scroll = kit.ClampI(t.scroll, 0, max(0, t.nlines-1))
 	a, b, sel := TextareaSelection(n)
 
-	x0 := float32(n.X + p)
+	x0 := float32(n.X + taIns(n, 3))
+
 	for line := t.scroll; line < t.nlines; line++ {
-		y := n.Y + p/2 + (line-t.scroll)*lh
+		y := top + (line-t.scroll)*lh
 		if y > n.Y+n.H {
 			break
 		}

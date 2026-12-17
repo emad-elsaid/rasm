@@ -240,11 +240,8 @@ func StackGap(n *Node, row bool) int {
 	if n.Spacing >= 0 {
 		return n.Spacing
 	}
-	if n.Has(CapSplit) {
-		return IRound(0.4 * float32(RendererOf(n).Unit())) // Layout::split: columnspace
-	}
 	rd := RendererOf(n)
-	if row {
+	if row || n.Has(CapSplit) {
 		return rd.SpaceX()
 	}
 
@@ -399,14 +396,19 @@ func (rd *Renderer) rowArrange(n *Node) {
 	}
 }
 
+func (rd *Renderer) gridGaps(n *Node) (int, int) {
+	if n.Spacing >= 0 {
+		return n.Spacing, n.Spacing
+	}
+
+	return rd.SpaceX(), rd.SpaceY()
+}
+
 // Measure uses the widest child for each column and the tallest in each row.
 func (w *Grid) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
 	cols := max(1, n.Columns)
-	gap := spaceX()
-	if n.Flags&NFAlign != 0 {
-		gap = 0
-	}
+	gap, rowGap := rd.gridGaps(n)
 	cw, h, rowh, k, rows := 0, 0, 0, 0, 0
 
 	for _, c := range n.Kids {
@@ -428,15 +430,12 @@ func (w *Grid) Measure(rd *Renderer) (int, int) {
 		rows++
 	}
 
-	return cw*cols + gap*(cols-1), h + spaceY()*max(0, rows-1)
+	return cw*cols + gap*(cols-1), h + rowGap*max(0, rows-1)
 }
 
 func (rd *Renderer) gridArrange(n *Node) {
 	cols := max(1, n.Columns)
-	gap := spaceX()
-	if n.Flags&NFAlign != 0 {
-		gap = 0
-	}
+	gap, rowGap := rd.gridGaps(n)
 	cw := float32(n.W-gap*(cols-1)) / float32(cols)
 	y := n.Y
 	k, rowh := 0, 0
@@ -452,7 +451,7 @@ func (rd *Renderer) gridArrange(n *Node) {
 		Arrange(c, x0, y, x1-x0, h, rd)
 		rowh = max(rowh, h)
 		if col == cols-1 {
-			y += rowh + spaceY()
+			y += rowh + rowGap
 			rowh = 0
 		}
 		k++

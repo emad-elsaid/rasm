@@ -168,6 +168,9 @@ type panelBodyWidget struct{ kit.Base }
 
 func panelBodyLayout(rd *kit.Renderer, n *kit.Node, place bool) (int, int) {
 	p, gap := n.Padding, kit.StackGap(n, false)
+	if n.Spacing < 0 && n.Flags&kit.NFAlign == 0 {
+		gap = kit.IRound(5 * rd.Scale()) // Blender's panel root uses templatespace.
+	}
 	y, w := 0, 0
 	inContent := false
 

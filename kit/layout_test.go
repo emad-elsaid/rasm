@@ -49,7 +49,7 @@ func TestColumnLayout(t *testing.T) {
 	wa, ha := Natural(a, testRD)
 	_, hb := Natural(b, testRD)
 	require.GreaterOrEqual(t, w, wa)
-	require.GreaterOrEqual(t, h, ha+hb+spaceY())
+	require.GreaterOrEqual(t, h, ha+hb+2)
 
 	// arrangement places children top to bottom at full width
 	testFrame(gpu.NewRaster(400, 300))
@@ -57,7 +57,7 @@ func TestColumnLayout(t *testing.T) {
 	col.W, col.H = 200, h
 	testRD.columnArrange(col)
 	require.Equal(t, 0, a.X)
-	require.Equal(t, b.Y, a.Y+a.H+spaceY())
+	require.Equal(t, b.Y, a.Y+a.H+2)
 	require.Equal(t, 200, a.W)
 	require.Equal(t, 200, b.W)
 
@@ -80,10 +80,10 @@ func TestRowLayoutWeights(t *testing.T) {
 	row.W, row.H = 400, 20
 	testRD.rowArrange(row)
 	// 3:1 over the width minus the gap, to integer rounding
-	avail := 400 - spaceX()
+	avail := 400 - 8
 	require.InDelta(t, avail*3/4, a.W, 1)
 	require.InDelta(t, avail/4, b.W, 1)
-	require.Equal(t, a.X+a.W+spaceX(), b.X)
+	require.Equal(t, a.X+a.W+8, b.X)
 }
 
 func TestFillSharesSpareHeight(t *testing.T) {
@@ -99,7 +99,7 @@ func TestFillSharesSpareHeight(t *testing.T) {
 	col.X, col.Y = 0, 0
 	col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
 	testRD.columnArrange(col)
-	spare := 100 - spaceY()                   // minus the one inter-child gap
+	spare := 100 - 2                          // minus the one inter-child gap
 	require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
 	require.Equal(t, nh, plain.H)
 }
@@ -115,7 +115,7 @@ func TestGridArrange(t *testing.T) {
 	g.W, g.H = 100, 90
 	testRD.gridArrange(g)
 	require.Equal(t, 0, a.X)
-	require.Equal(t, 52, b.X) // cw 48 + gap 4
+	require.Equal(t, 54, b.X) // cw 46 + gap 8
 	require.Equal(t, 0, c.X)  // second row
 	require.Greater(t, c.Y, a.Y)
 }

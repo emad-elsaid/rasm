@@ -63,7 +63,7 @@ type GraphNodeOpts struct {
 	Kind      string      // header color key; empty uses the fallback color
 	Color     *core.Color // overrides Kind's header color
 	Collapsed bool
-	Body      *kit.Node // optional widget or layout between outputs and inputs
+	Body      *kit.Node // A sole unnamed output shares the body's first row.
 	OnChange  func(node *kit.Node, what string, value any)
 }
 

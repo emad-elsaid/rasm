@@ -804,8 +804,7 @@ func TestPanelRenderGoldenNonDrag(t *testing.T) {
 		h.Write(buf[:])
 	}
 	got := fmt.Sprintf("%x", h.Sum(nil))
-	require.Equal(t, "c35f87a9624713f56ad0df67e296a5c5bd7a66896c34c359bbbd301bdb736a61", got,
-		"a non-drag panel frame keeps its pre-change pixels")
+	require.Equal(t, "4cf1676cc3f626f3aa99f7c22ef89a3e0d3c497c5939b948ab9e2d314c0114a7", got)
 }
 
 func newParent(name string) *kit.Node {

@@ -133,12 +133,12 @@ func checkSelection(win kit.HostWindow, ta2 *kit.Node) bool {
 	r := win.Raster()
 	theme := kit.ActiveTheme()
 	pad := kit.Pad()
-	lh := int(0.8*float32(kit.Unit()) + 0.5)
+	lh := (ta2.H - kit.Unit()) / (ta2.Rows - 1)
 	x0 := ta2.X + pad
-	y1 := ta2.Y + pad/2 + lh
+	y1 := ta2.Y + (kit.Unit()-lh+1)/2 + lh
 	selWant := blend(theme.Textfield.InnerSel, theme.Selection)
 
-	bgX, bgY := ta2.X+40, ta2.Y+pad/2+3*lh+8
+	bgX, bgY := ta2.X+40, y1+2*lh+lh/2
 	selX := x0 + int(win.Renderer().TextWidth("  ", false))
 	selY := y1 + lh/2
 	caretX := x0 + int(win.Renderer().TextWidth("    ", false))
@@ -192,11 +192,11 @@ func checkTextInk(win kit.HostWindow, ta2 *kit.Node, tx0, y1, lh int) bool {
 func checkSpan(win kit.HostWindow, ta1 *kit.Node) bool {
 	r := win.Raster()
 	pad := kit.Pad()
-	lh := int(0.8*float32(kit.Unit()) + 0.5)
+	lh := (ta1.H - kit.Unit()) / (ta1.Rows - 1)
 	// the orange "func" span on the first area
 	span := 0
 
-	sy := ta1.Y + pad/2 + 2*lh
+	sy := ta1.Y + (kit.Unit()-lh+1)/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
 		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
