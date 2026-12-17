@@ -492,13 +492,20 @@ func (b *Backend) endFrame() {
 		case frame.DrawClear:
 			b.gl.clearColor(d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.clear(glColorBufferBit)
-		case frame.DrawTriangles:
+		case frame.DrawTriangles, frame.DrawLCD:
+			if d.Kind == frame.DrawLCD {
+				b.gl.blendColor(d.Color[0], d.Color[1], d.Color[2], 1)
+				b.gl.blendFuncSeparate(glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
+			}
 			tex := b.blank
 			if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
 			b.gl.bindTexture(glTexture2D, tex)
 			b.gl.drawArrays(glTriangles, int32(d.First), int32(d.Count))
+			if d.Kind == frame.DrawLCD {
+				b.gl.blendFunc(glOne, glOneMinusSrcAlpha)
+			}
 		}
 	}
 	b.gl.flush()

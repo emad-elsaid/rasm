@@ -31,6 +31,8 @@ const (
 	glBlend             = 0x0BE2
 	glOne               = 0x0001
 	glOneMinusSrcAlpha  = 0x0303
+	glConstantColor     = 0x8001
+	glOneMinusSrcColor  = 0x0301
 	glScissorTest       = 0x0C11
 	glColorBufferBit    = 0x4000
 	glTexture2D         = 0x0DE1
@@ -106,6 +108,7 @@ type imageEntry struct {
 }
 
 type textKey struct {
+	gen    uint
 	family string
 	flags  int
 	size   float32
@@ -128,6 +131,7 @@ type textEntry struct {
 	slot     int
 	w, h     float32
 	baseline float32 // quad top to baseline
+	left     float32
 }
 
 // New creates a backend on the canvas with the given element id.
@@ -466,13 +470,20 @@ func (b *Backend) endFrame() {
 		case frame.DrawClear:
 			b.gl.Call("clearColor", d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.Call("clear", glColorBufferBit)
-		case frame.DrawTriangles:
+		case frame.DrawTriangles, frame.DrawLCD:
+			if d.Kind == frame.DrawLCD {
+				b.gl.Call("blendColor", d.Color[0], d.Color[1], d.Color[2], 1)
+				b.gl.Call("blendFuncSeparate", glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
+			}
 			tex := b.blank
 			if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
 			b.gl.Call("bindTexture", glTexture2D, tex)
 			b.gl.Call("drawArrays", glTriangles, d.First, d.Count)
+			if d.Kind == frame.DrawLCD {
+				b.gl.Call("blendFunc", glOne, glOneMinusSrcAlpha)
+			}
 		}
 	}
 	b.deletePending()
@@ -661,8 +672,7 @@ func (b *Backend) meshSlot(id, flags int) int {
 	return e.slot
 }
 
-// drawText draws through the Canvas2D fallback: one cached texture per
-// distinct (family, flags, size, text).
+// drawText caches one texture per font, mode, size and string.
 func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
 	if b.closed || text == "" {
 		return
@@ -670,7 +680,13 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	if !(rgba[3] > 0) || !(size > 0) || !b.textCtx.Truthy() {
 		return
 	}
-	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
+	k := textKey{
+		gen:    gpu.TextGeneration(),
+		family: b.batch.FontFamily(),
+		flags:  b.batch.FontFlags(),
+		size:   size,
+		text:   text,
+	}
 	e, _ := b.texts.Get(k)
 	if e == nil {
 		e = b.makeText(k)
@@ -678,12 +694,17 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 			return
 		}
 	}
-	b.batch.TexturedQuad(
-		[4]float32{x - textPad, y - e.baseline, e.w, e.h},
-		[4]float32{0, 0, 1, 1}, rgba, e.slot)
+	if k.flags&int(gpu.TextModeMask) != 0 {
+		x = float32(math.Floor(float64(x) + 0.5))
+		y = float32(math.Floor(float64(y) + 0.5))
+	}
+	b.batch.TextQuad([4]float32{x - e.left, y - e.baseline, e.w, e.h}, rgba, e.slot)
 }
 
 func (b *Backend) measureText(family string, flags int, size float32, text string) (float32, bool) {
+	if flags&int(gpu.TextModeMask) != 0 {
+		return gpu.MeasureText(family, flags, size, text)
+	}
 	if !b.textCtx.Truthy() {
 		return 0, false
 	}
@@ -700,6 +721,17 @@ func (b *Backend) measureText(family string, flags int, size float32, text strin
 // set on the canvas, and setting width/height resets the 2D state, so the
 // font is set again after the resize.
 func (b *Backend) makeText(k textKey) *textEntry {
+	if k.flags&int(gpu.TextModeMask) != 0 {
+		run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
+		_, w, h, ox, oy, ok := run.Mask()
+		if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
+			return nil
+		}
+		tex := b.newTexture(true)
+		b.uploadBytes(tex, frame.TextRGBA(run), w, h)
+
+		return b.cacheText(k, tex, w, h, float32(ox), float32(oy))
+	}
 	c, ctx := b.textCanvas, b.textCtx
 	font := cssFont(k.family, k.flags, k.size)
 	c.Set("width", 1)
@@ -730,10 +762,14 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	b.gl.Call("texImage2D", glTexture2D, 0, glRGBA, glRGBA, glUnsignedByte, c)
 	b.gl.Call("pixelStorei", glUnpackPremultiply, false)
 
+	return b.cacheText(k, tex, cw, ch, textPad, float32(textPad)+up)
+}
+
+func (b *Backend) cacheText(k textKey, tex js.Value, cw, ch int, left, baseline float32) *textEntry {
 	e := &textEntry{
 		tex: tex, slot: b.addTexture(tex),
 		w: float32(cw), h: float32(ch),
-		baseline: float32(textPad) + up,
+		baseline: baseline, left: left,
 	}
 	if old, ok := b.texts.Put(k, e); ok {
 		b.release(old.tex, old.slot)

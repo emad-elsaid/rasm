@@ -48,6 +48,7 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 		h = (h ^ uint64(kit.FontFamily()[i])) * 1099511628211
 	}
 	h = (h ^ uint64(size*64)) * 1099511628211
+	h = (h ^ uint64(kit.TextMode())) * 1099511628211
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	h = (h ^ uint64(rgb)) * 1099511628211
 
@@ -73,7 +74,7 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 	e := rotCache[key]
 	rotCacheMu.Unlock()
 	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(kit.FontFamily(), 0, size, s)
+		run, _ := gpu.PrepareText(kit.FontFamily(), int(kit.TextMode()&^gpu.TextLCD), size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 		if !ok {
 			return

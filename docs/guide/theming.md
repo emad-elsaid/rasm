@@ -89,6 +89,23 @@ pixels. Changing the scale triggers a relayout.
 
 ## Fonts
 
+UI text uses anti-aliasing, fractional advances, gamma correction, pixel-aligned
+glyphs and horizontal RGB filtering by default. TrueType hinting is opt-in and
+depends on the font. The Text tab in `go run ./cmd/showcase -tab 13` has live
+switches and separate fixed OFF/ON samples.
+
+```go
+kit.SetTextMode(kit.DefaultTextMode | gpu.TextHint)
+kit.SetTextMode(kit.TextMode() &^ gpu.TextLCD)
+```
+
+`kit.SetTextMode` applies process-wide. Use `0` for fractional grayscale,
+`gpu.TextWholeAdvances` to round spacing, `gpu.TextLinearCoverage` to skip
+gamma correction, or `gpu.TextSnap` to align origins. For non-RGB displays,
+disable `gpu.TextLCD`. Alpha-preserving surfaces use grayscale automatically.
+When changing modes at runtime, request a relayout
+and repaint of the window.
+
 ```go
 kit.SetFont("Inter")
 kit.SetFontSize(11)

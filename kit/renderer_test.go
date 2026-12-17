@@ -4,11 +4,37 @@
 package kit
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
+
+func TestWidgetTextModes(t *testing.T) {
+	original := TextMode()
+	t.Cleanup(func() { SetTextMode(original) })
+	require.Equal(t, gpu.TextLCD|gpu.TextSnap, original)
+	render := func(mode gpu.TextMode) []uint32 {
+		SetTextMode(mode)
+		r := gpu.NewRaster(200, 40)
+		rd := NewRenderer()
+		rd.BeginFrame(r, 200, 40)
+		rd.TextOut(4, 25, "library", [4]uint8{255, 255, 255, 255}, false)
+		rd.EndFrame()
+
+		return r.Pixels()
+	}
+	colored := func(px uint32) bool {
+		return px&255 != (px>>8)&255 || px&255 != (px>>16)&255
+	}
+	lcd := render(original)
+	gray := render(original &^ gpu.TextLCD)
+	require.True(t, slices.ContainsFunc(lcd, colored))
+	require.False(t, slices.ContainsFunc(gray, colored))
+	require.False(t, slices.Equal(gray, render(0)))
+	require.True(t, slices.Equal(lcd, render(original)))
+}
 
 func TestNewRendererDefaults(t *testing.T) {
 	rd := NewRenderer()

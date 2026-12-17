@@ -155,7 +155,7 @@ func (b *Backend) createPipeline() error {
 		SType: stPipelineColorBlendState, AttachmentCount: 1, PAttachments: &blend,
 	}
 
-	dyn := [2]uint32{vkDynamicViewport, vkDynamicScissor}
+	dyn := [...]uint32{vkDynamicViewport, vkDynamicScissor, vkDynamicBlendConstants}
 	ds := pipelineDynamicStateCreateInfo{
 		SType: stPipelineDynamicState, DynamicStateCount: 2, PDynamicStates: &dyn[0],
 	}
@@ -216,6 +216,20 @@ func (b *Backend) createPipeline() error {
 		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
 	}
 	b.onClose(func() { a.destroyPipeline(b.dev, b.pipeline, nil) })
+
+	return b.createLCDPipeline(&gi)
+}
+
+func (b *Backend) createLCDPipeline(gi *graphicsPipelineCreateInfo) error {
+	a := b.api
+	gi.PDynamicState.DynamicStateCount = 3
+	blend := gi.PColorBlendState.PAttachments
+	blend.SrcColorBlendFactor = vkBlendFactorConstantColor
+	blend.DstColorBlendFactor = vkBlendFactorOneMinusSrcColor
+	if res := a.createGraphicsPipeline(b.dev, 0, 1, gi, nil, &b.lcdPipeline); res != 0 {
+		return fmt.Errorf("vulkan: LCD pipeline: %d", res)
+	}
+	b.onClose(func() { a.destroyPipeline(b.dev, b.lcdPipeline, nil) })
 
 	return nil
 }

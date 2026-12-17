@@ -61,6 +61,16 @@ func MaskRGBA(mask []byte) []byte {
 	return out
 }
 
+// TextRGBA returns a run's channel coverage for a nearest-filtered text texture.
+func TextRGBA(run *gpu.TextRun) []byte {
+	if lcd := run.LCDMask(); lcd != nil {
+		return lcd
+	}
+	mask, _, _, _, _, _ := run.Mask()
+
+	return MaskRGBA(mask)
+}
+
 // CString reads a NUL-terminated C string, at most 4096 bytes.
 func CString(p unsafe.Pointer) string {
 	if p == nil {

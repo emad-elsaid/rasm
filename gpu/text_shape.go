@@ -24,6 +24,7 @@ type TextRun struct {
 	advance float32
 	built   bool
 	mask    []byte
+	lcd     []byte
 	mw, mh  int
 	ox, oy  int // ox: left padding baked into the mask; oy: baseline row
 
@@ -293,6 +294,10 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 			pen += kernAdvance(face, prev, r)
 		}
 		adv := s.advanceFor(face, r) + face.emboldenStep()
+		if TextMode(s.flags)&TextWholeAdvances != 0 {
+			pen = fixed.I(pen.Round())
+			adv = fixed.I(adv.Round())
+		}
 		out = append(out, runGlyph{r: r, face: face, pen: pen, adv: adv})
 		pen += adv
 		prev, prevFace = r, face

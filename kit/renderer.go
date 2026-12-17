@@ -60,6 +60,9 @@ func RendererOf(n *Node) *Renderer {
 // BeginFrame is bk_clip_reset plus the frame's raster.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
+	if r != nil {
+		r.SetFont(FontFamily(), textFlags(false))
+	}
 	rd.measureText = r.MeasureTextFunc()
 	rd.stack = rd.stack[:0]
 	rd.Clip = [4]int{0, 0, w, h}

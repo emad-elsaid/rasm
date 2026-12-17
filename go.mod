@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/ebitengine/purego v0.11.3
+	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/jezek/xgb v1.3.1
 	github.com/liqmix/govid v0.0.0-20260726214734-844820719b99
 	github.com/rajveermalviya/go-wayland/wayland v0.0.0-20230130181619-0ad78d1310b2

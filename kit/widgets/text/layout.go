@@ -142,6 +142,7 @@ func taReindex(rd *kit.Renderer, n *kit.Node) {
 	wrap := taWrapPx(n, n.W)
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
+	t.wrappedMode = kit.TextMode()
 	t.nlines = taSplit(rd, t, wrap, true)
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
@@ -153,7 +154,7 @@ func taReindex(rd *kit.Renderer, n *kit.Node) {
 func taSync(rd *kit.Renderer, n *kit.Node) *textareaData {
 	t := taData(n)
 	wrap := taWrapPx(n, n.W)
-	if wrap != t.wrappedPx || (wrap > 0 && t.wrappedH != n.H) {
+	if wrap != t.wrappedPx || (wrap > 0 && (t.wrappedH != n.H || t.wrappedMode != kit.TextMode())) {
 		taReindex(rd, n)
 	}
 

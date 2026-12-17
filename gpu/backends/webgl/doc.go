@@ -45,7 +45,7 @@
 //	Points      12..64-gon fans, radius max(size/2, 0.5), like Raster.Points
 //	Font        the CSS family list and flags used by the text fallback
 //	Image       *gpu.Pixmap uploaded as an RGBA texture, textured quad
-//	Text        per-string Canvas2D texture, see the limitation below
+//	Text        cached run texture, with per-channel blending for LCD masks
 //	EndFrame    one buffer upload, then the batched draw ranges
 //
 // TextFunc is installed only when the text fallback can be created
@@ -54,14 +54,7 @@
 //
 // # Text limitation
 //
-// There is no glyph atlas: atlas sizing, hinting and subpixel placement are
-// out of scope for this phase. Instead the fallback rasterizes each distinct
-// string with Canvas2D fillText into an offscreen canvas and uploads it as a
-// premultiplied texture, cached by (family, flags, size, text) with an LRU
-// bound. Text is therefore the browser's text stack, not the software
-// raster's, so glyph shapes and advances do not match the CPU reference
-// pixel for pixel; the software raster remains the reference. Spaces and
-// other zero-ink strings still get a texture (the quad just draws nothing).
+// Nonzero text modes use Go masks; unflagged text uses browser metrics and Canvas2D.
 //
 // # Image limitation
 //

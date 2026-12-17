@@ -10,6 +10,7 @@ package text
 import (
 	"strings"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -23,26 +24,27 @@ type TextSpan struct {
 
 // textareaData is TAData.
 type textareaData struct {
-	text      string
-	len       int
-	caret     int
-	anchor    int // < 0: no selection
-	wantX     float32
-	scroll    int // first visible line
-	lines     []int
-	soft      []bool // soft[i]: line i continues line i-1 (wrapped)
-	nlines    int
-	grow      bool // wraps at the width, sized by its lines (field-sizing: content)
-	nowrap    bool // "wrap" 0: the browser look's wrap="off"
-	wrappedPx int
-	wrappedH  int
-	barDrag   bool
-	pad       [4]float32 // CSS padding (top, right, bottom, left) of a growing field
-	maxH      float32    // CSS max-height of a growing field (0: none)
-	measureW  int        // a width to measure the natural height at (0: the node's own)
-	spans     []TextSpan
-	rowsSet   bool        // "rows" was given (the browser look defaults to 2)
-	ime       kit.ImeComp // the IME composition at the caret
+	text        string
+	len         int
+	caret       int
+	anchor      int // < 0: no selection
+	wantX       float32
+	scroll      int // first visible line
+	lines       []int
+	soft        []bool // soft[i]: line i continues line i-1 (wrapped)
+	nlines      int
+	grow        bool // wraps at the width, sized by its lines (field-sizing: content)
+	nowrap      bool // "wrap" 0: the browser look's wrap="off"
+	wrappedPx   int
+	wrappedH    int
+	wrappedMode gpu.TextMode
+	barDrag     bool
+	pad         [4]float32 // CSS padding (top, right, bottom, left) of a growing field
+	maxH        float32    // CSS max-height of a growing field (0: none)
+	measureW    int        // a width to measure the natural height at (0: the node's own)
+	spans       []TextSpan
+	rowsSet     bool        // "rows" was given (the browser look defaults to 2)
+	ime         kit.ImeComp // the IME composition at the caret
 }
 
 // taData is TAR(n).

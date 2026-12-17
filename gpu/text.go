@@ -117,16 +117,18 @@ func AddFont(family string, flags int, data []byte) error {
 // carries its own slot's synthetic style: a fallback may be really bold
 // where the run's isn't, and italic is synthesized on every fallback face.
 type fontFace struct {
-	face     font.Face
-	sfnt     *opentype.Font
-	ppem     fixed.Int26_6
-	data     []byte // the font bytes (OS/2 metrics)
-	path     string // the file of an installed face ("" for registered)
-	index    int    // face in a collection
-	have     int    // BOLD / ITALIC the face really has
-	kern     bool   // the face has a legacy kern table (stbtt's only kerning)
-	synth    int    // BOLD / ITALIC requested but absent
-	embolden float32
+	hinter    *PixelFont
+	hintReady bool
+	face      font.Face
+	sfnt      *opentype.Font
+	ppem      fixed.Int26_6
+	data      []byte // the font bytes (OS/2 metrics)
+	path      string // the file of an installed face ("" for registered)
+	index     int    // face in a collection
+	have      int    // BOLD / ITALIC the face really has
+	kern      bool   // the face has a legacy kern table (stbtt's only kerning)
+	synth     int    // BOLD / ITALIC requested but absent
+	embolden  float32
 }
 
 // emboldenStep is the extra advance synthetic bold adds per glyph.

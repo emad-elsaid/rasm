@@ -114,10 +114,13 @@ const (
 	vkCullModeNone              = 0
 	vkFrontFaceCCW              = 0
 
-	vkDynamicViewport = 0
-	vkDynamicScissor  = 1
+	vkDynamicViewport       = 0
+	vkDynamicScissor        = 1
+	vkDynamicBlendConstants = 4
 
 	vkBlendFactorOne              = 1
+	vkBlendFactorOneMinusSrcColor = 3
+	vkBlendFactorConstantColor    = 10
 	vkBlendFactorOneMinusSrcAlpha = 7
 	vkBlendOpAdd                  = 0
 	vkColorComponentRGBA          = 0x0000000F

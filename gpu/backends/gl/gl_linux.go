@@ -23,6 +23,8 @@ const (
 	glBlend              = 0x0BE2
 	glOne                = 0x0001
 	glOneMinusSrcAlpha   = 0x0303
+	glConstantColor      = 0x8001
+	glOneMinusSrcColor   = 0x0301
 	glBlendFuncAdd       = 0x8006
 	glScissorTest        = 0x0C11
 	glColorBufferBit     = 0x4000
@@ -61,18 +63,20 @@ const (
 type glAPI struct {
 	lib uintptr
 
-	getString     func(uint32) unsafe.Pointer
-	getError      func() uint32
-	getIntegerv   func(uint32, *int32)
-	viewport      func(int32, int32, int32, int32)
-	scissor       func(int32, int32, int32, int32)
-	enable        func(uint32)
-	disable       func(uint32)
-	clearColor    func(float32, float32, float32, float32)
-	clear         func(uint32)
-	blendFunc     func(uint32, uint32)
-	blendEquation func(uint32)
-	pixelStorei   func(uint32, int32)
+	getString         func(uint32) unsafe.Pointer
+	getError          func() uint32
+	getIntegerv       func(uint32, *int32)
+	viewport          func(int32, int32, int32, int32)
+	scissor           func(int32, int32, int32, int32)
+	enable            func(uint32)
+	disable           func(uint32)
+	clearColor        func(float32, float32, float32, float32)
+	clear             func(uint32)
+	blendFunc         func(uint32, uint32)
+	blendColor        func(float32, float32, float32, float32)
+	blendFuncSeparate func(uint32, uint32, uint32, uint32)
+	blendEquation     func(uint32)
+	pixelStorei       func(uint32, int32)
 
 	createShader       func(uint32) uint32
 	shaderSource       func(uint32, int32, []uintptr, uintptr)
@@ -164,6 +168,8 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		{"glClearColor", &g.clearColor},
 		{"glClear", &g.clear},
 		{"glBlendFunc", &g.blendFunc},
+		{"glBlendColor", &g.blendColor},
+		{"glBlendFuncSeparate", &g.blendFuncSeparate},
 		{"glBlendEquation", &g.blendEquation},
 		{"glPixelStorei", &g.pixelStorei},
 

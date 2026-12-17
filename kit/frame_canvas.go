@@ -269,7 +269,7 @@ func (rd *Renderer) canvasTextSize(it *CanvasItem) float32 {
 }
 
 func (rd *Renderer) canvasTextWidth(it *CanvasItem, s string, size float32) float32 {
-	if w, ok := gpu.MeasureText(it.Family, it.TextFlags, size, s); ok {
+	if w, ok := gpu.MeasureText(it.Family, it.TextFlags|int(TextMode()), size, s); ok {
 		return w
 	}
 
@@ -711,7 +711,7 @@ func (rd *Renderer) canvasText(it *CanvasItem, ox, oy float32) {
 	}
 	x, y := textItemOrigin(it, p, ox, oy, size, tw)
 
-	rd.R.SetFont(it.Family, it.TextFlags)
+	rd.R.SetFont(it.Family, it.TextFlags|int(TextMode()))
 	rd.R.DrawText(FloorF(x+0.5), FloorF(y+0.5), it.Text, size, it.canvasColor())
 }
 

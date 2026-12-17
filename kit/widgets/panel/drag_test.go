@@ -779,6 +779,10 @@ func TestPanelDragCursorReverts(t *testing.T) {
 }
 
 func TestPanelRenderGoldenNonDrag(t *testing.T) {
+	mode := kit.TextMode()
+	kit.SetTextMode(0)
+	t.Cleanup(func() { kit.SetTextMode(mode) })
+
 	root := kit.NewColumn().BaseWidget()
 	for _, s := range []string{"Alpha", "Beta", "Gamma"} {
 		p := NewPanel().BaseWidget()

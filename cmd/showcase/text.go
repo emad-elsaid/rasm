@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/ui/widgets"
+	"golang.org/x/image/font/gofont/goregular"
+)
+
+const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read."
+
+type textComparison struct {
+	title, detail string
+	off, on       gpu.TextMode
+	face          *gpu.PixelFont
+	px            int
+	samples       [2]*gpu.Pixmap
+	times         [2]time.Duration
+	err           error
+}
+
+func textPage() *kit.Node {
+	data, err := gpu.DefaultFont()
+	if err != nil {
+		return widgets.Label(err.Error())
+	}
+	inter, err := gpu.NewPixelFont(data)
+	if err != nil {
+		return widgets.Label(err.Error())
+	}
+	hinted, err := gpu.NewPixelFont(goregular.TTF)
+	if err != nil {
+		return widgets.Label(err.Error())
+	}
+
+	rows := []*textComparison{
+		{title: "Subpixel positioning", detail: "Keeps fractional letter spacing.", off: gpu.TextWholeAdvances},
+		{title: "Gamma correction", detail: "Lifts edge coverage (1.43).", off: gpu.TextLinearCoverage},
+		{title: "Pixel alignment", detail: "Snaps origins, preserving width.", on: gpu.TextSnap},
+		{
+			title: "TrueType hinting · Go Regular", detail: "Fits outlines to the pixel grid.",
+			off: gpu.TextSnap, on: gpu.TextSnap | gpu.TextHint,
+		},
+		{title: "LCD · horizontal RGB", detail: "Filters three samples per pixel.", on: gpu.TextLCD},
+		{
+			title: "All five · Go Regular", detail: "Anti-aliasing stays on for both.",
+			off: gpu.TextWholeAdvances | gpu.TextLinearCoverage,
+			on:  gpu.TextSnap | gpu.TextHint | gpu.TextLCD,
+		},
+	}
+
+	nodes := make([]*kit.Node, len(rows))
+	for i, row := range rows {
+		row.face = inter
+		if row.on&gpu.TextHint != 0 {
+			row.face = hinted
+		}
+		row.px = 14
+		nodes[i] = kit.NewCustom().BaseWidget()
+		kit.CustomSet(nodes[i], row, row)
+	}
+	refresh := func(px int) {
+		for i, row := range rows {
+			row.px = px
+			row.samples = [2]*gpu.Pixmap{}
+			nodes[i].Invalidate()
+		}
+	}
+	controls := drow(
+		widgets.EnumRow("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", widgets.EnumOpts{
+			Weight: 1, OnChange: func(s string) {
+				var px int
+				_, _ = fmt.Sscanf(s, "%d", &px)
+				refresh(px)
+			},
+		}),
+		widgets.Button("Measure again", widgets.ButtonOpts{Fixed: true, OnClick: func() { refresh(rows[0].px) }}),
+	)
+
+	return page(
+		"Inter unless noted · Median render time per paragraph (11 runs, lower is faster). Cached display and GPU upload excluded.",
+		append([]*kit.Node{textSwitches(nodes[0]), controls}, nodes...)...)
+}
+
+func textSwitches(sample *kit.Node) *kit.Node {
+	toggle := func(label string, flag gpu.TextMode, inverted bool) *kit.Node {
+		checked := (kit.TextMode()&flag != 0) != inverted
+
+		return widgets.Checkbox(label, checked, widgets.CheckOpts{Weight: 1, OnChange: func(on bool) {
+			mode := kit.TextMode() &^ flag
+			if on != inverted {
+				mode |= flag
+			}
+			kit.SetTextMode(mode)
+			if ctx := sample.Ctx(); ctx != nil {
+				kit.Relayout(ctx.Root)
+				ctx.Root.Invalidate()
+			}
+		}})
+	}
+
+	return drow(widgets.Label("Live UI", widgets.LabelOpts{Fixed: true, Bold: true}),
+		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
+		toggle("Gamma", gpu.TextLinearCoverage, true),
+		toggle("Pixel alignment", gpu.TextSnap, false),
+		toggle("TrueType hinting", gpu.TextHint, false),
+		toggle("LCD (RGB)", gpu.TextLCD, false))
+}
+
+func (*textComparison) NaturalSize() (int, int) {
+	return 940, 90
+}
+
+func measureParagraphs(c *textComparison, width int) error {
+	var timings [2][11]time.Duration
+
+	modes := [2]gpu.TextMode{c.off, c.on}
+	for side, mode := range modes {
+		sample, err := c.face.Paragraph(specimen, c.px, width, 0xeeeeee, 0x202020, mode)
+		if err != nil {
+			return err
+		}
+		c.samples[side] = sample
+	}
+
+	for i := range timings[0] {
+		for j := range 2 {
+			side := (i + j) % 2
+			start := time.Now()
+			_, err := c.face.Paragraph(specimen, c.px, width, 0xeeeeee, 0x202020, modes[side])
+			timings[side][i] = time.Since(start)
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	for i := range timings {
+		slices.Sort(timings[i][:])
+		c.times[i] = timings[i][len(timings[i])/2]
+	}
+
+	return nil
+}
+
+func (c *textComparison) Draw(_ any, _ *kit.Node, r *gpu.Raster, rect [4]int) {
+	x, y := float32(rect[0]), float32(rect[1])
+	width := min(420, (rect[2]-250)/2)
+	if width < 170 {
+		r.DrawText(x+8, y+35, "Widen the window to compare text.", 14, [4]float32{0.8, 0.8, 0.8, 1})
+
+		return
+	}
+	if c.samples[0] == nil || c.samples[0].W != width {
+		c.err = measureParagraphs(c, width)
+	}
+	ink := [4]float32{0.95, 0.95, 0.95, 1}
+	muted := [4]float32{0.68, 0.73, 0.79, 1}
+	r.FillRect(x, y, float32(rect[2]), float32(rect[3]), [4]float32{0.09, 0.1, 0.12, 1})
+	r.DrawText(x+12, y+35, c.title, 14, ink)
+	r.DrawText(x+12, y+57, c.detail, 12, muted)
+	if c.err != nil {
+		r.DrawText(x+230, y+42, c.err.Error(), 13, ink)
+
+		return
+	}
+
+	for i, pm := range c.samples {
+		left := x + 232 + float32(i*(width+8))
+		label := fmt.Sprintf("OFF   %.1f µs", float64(c.times[i])/1000)
+		if i == 1 {
+			label = fmt.Sprintf("ON   %.1f µs   ·   %+.1f%%", float64(c.times[i])/1000,
+				100*(float64(c.times[i])/float64(max(1, c.times[0]))-1))
+		}
+		r.DrawText(left+5, y+19, label, 13, muted)
+		r.DrawImage(left, y+27, float32(width), float32(pm.H), pm, nil, 1, gpu.ImageNearest)
+	}
+}

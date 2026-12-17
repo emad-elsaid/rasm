@@ -11,7 +11,7 @@ func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	if s == "" || c[3] <= 0 {
 		return
 	}
-	rd.R.SetFont(kit.FontFamily(), 0)
+	rd.R.SetFont(kit.FontFamily(), int(kit.TextMode()))
 	px := kit.FloorF(x + 0.5)
 	py := kit.FloorF(baseline + 0.5)
 	shadow := 0

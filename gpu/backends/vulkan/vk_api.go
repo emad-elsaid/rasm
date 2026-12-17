@@ -93,6 +93,7 @@ type api struct {
 	cmdDraw               func(uint64, uint32, uint32, uint32, uint32)
 	cmdSetViewport        func(uint64, uint32, uint32, *viewport)
 	cmdSetScissor         func(uint64, uint32, uint32, *rect2D)
+	cmdSetBlendConstants  func(uint64, *[4]float32)
 	cmdClearAttachments   func(uint64, uint32, *clearAttachment, uint32, *clearRect)
 	cmdCopyImageToBuffer2 func(uint64, *copyImageToBufferInfo2)
 	cmdCopyBufferToImage2 func(uint64, *copyBufferToImageInfo2)
@@ -282,6 +283,7 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkCmdDraw", &a.cmdDraw},
 		{"vkCmdSetViewport", &a.cmdSetViewport},
 		{"vkCmdSetScissor", &a.cmdSetScissor},
+		{"vkCmdSetBlendConstants", &a.cmdSetBlendConstants},
 		{"vkCmdClearAttachments", &a.cmdClearAttachments},
 		{"vkCmdCopyImageToBuffer2", &a.cmdCopyImageToBuffer2},
 		{"vkCmdCopyBufferToImage2", &a.cmdCopyBufferToImage2},

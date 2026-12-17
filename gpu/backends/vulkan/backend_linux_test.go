@@ -54,6 +54,10 @@ func parityScene(s gpu.Sink) {
 
 	// fractional pen: the software path rounds, the atlas path snaps to match.
 	s.Text(6.4, 60.3, "Ag", 9, [4]float32{1, 1, 1, 1})
+	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
+	s.Text(25, 61, "li", 13, [4]float32{0.85, 0.4, 1, 0.75})
+	s.Font("", 0)
+	s.Text(40, 60, "a", 9, [4]float32{1, 1, 1, 1})
 	s.EndFrame()
 }
 
@@ -113,6 +117,15 @@ func TestHeadlessParity(t *testing.T) {
 
 func checkParityProbes(t *testing.T, got, want []uint32) {
 	t.Helper()
+
+	for y := 51; y < 64; y++ {
+		for x := 23; x < 48; x++ {
+			i := y*parityW + x
+			for shift := 0; shift < 24; shift += 8 {
+				require.InDelta(t, (want[i]>>shift)&255, (got[i]>>shift)&255, 2, "text at %d,%d", x, y)
+			}
+		}
+	}
 
 	probes := []struct {
 		name string

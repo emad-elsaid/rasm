@@ -220,20 +220,24 @@ type runtimeSettings struct {
 	scale      float32
 	fontPoints float32
 	fontFamily string
+	textMode   gpu.TextMode
 	shadow     bool
 }
+
+// DefaultTextMode snaps fractional positions and uses gamma-corrected RGB coverage without hinting.
+const DefaultTextMode = gpu.TextSnap | gpu.TextLCD
 
 var currentSettings atomic.Pointer[runtimeSettings]
 
 func init() {
-	currentSettings.Store(&runtimeSettings{scale: 1, fontPoints: 11, shadow: true})
+	currentSettings.Store(&runtimeSettings{scale: 1, fontPoints: 11, shadow: true, textMode: DefaultTextMode})
 }
 
 func settingsNow() *runtimeSettings {
 	if s := currentSettings.Load(); s != nil {
 		return s
 	}
-	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true}
+	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true, textMode: DefaultTextMode}
 	currentSettings.CompareAndSwap(nil, s)
 
 	return currentSettings.Load()
@@ -350,6 +354,17 @@ func FontFamily() string {
 	return settingsNow().fontFamily
 }
 
+// SetTextMode selects UI text rendering for subsequent frames; zero restores fractional grayscale.
+func SetTextMode(mode gpu.TextMode) {
+	updateSettings(func(s *runtimeSettings) { s.textMode = mode })
+	MeasureReset()
+}
+
+// TextMode reports the current UI text rendering flags.
+func TextMode() gpu.TextMode {
+	return settingsNow().textMode
+}
+
 // SetFontSize is BK_set_font_size, in points, clamped to [6, 48].
 func SetFontSize(points float32) {
 	updateSettings(func(s *runtimeSettings) { s.fontPoints = ClampF(points, 6, 48) })
@@ -405,10 +420,10 @@ func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 
 func textFlags(bold bool) int {
 	if bold {
-		return gpu.FontBold
+		return gpu.FontBold | int(TextMode())
 	}
 
-	return 0
+	return int(TextMode())
 }
 
 // IconSize is bk_icon_size.

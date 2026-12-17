@@ -86,12 +86,25 @@ func (e *TextRun) build() {
 	defer glyphMu.Unlock()
 	s := e.font
 	pad, above, mw, mh := e.metrics()
+	mode := TextMode(s.flags) & TextModeMask
+	scale := 1
+	if mode&TextLCD != 0 {
+		scale = 3
+	}
+	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
+	var raster glyphRaster
 
-	dst := image.NewGray(image.Rect(0, 0, mw, mh))
-	// the same fractional-pen walk as measureRun (glyph_walk): Glyph
-	// rasterizes at the sub-pixel dot, as the C's quarter-pixel phases
 	for _, g := range e.layout {
 		dot := fixed.Point26_6{X: fixed.I(pad) + g.pen, Y: fixed.I(above)}
+		if mode&TextSnap != 0 {
+			dot.X = fixed.I(dot.X.Round())
+		}
+		if mode != 0 {
+			if !raster.draw(dst, g, dot, mode, scale) {
+				s.notdefBox(dst, dot.X*fixed.Int26_6(scale), dot.Y, g.adv*fixed.Int26_6(scale))
+			}
+			continue
+		}
 		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
 		if glyphMask != nil {
 			// Glyph rasterizes the .notdef outline for a rune the face
@@ -102,7 +115,19 @@ func (e *TextRun) build() {
 		}
 	}
 
+	e.finishMask(dst, pad, above, mw, mh, mode)
+}
+
+func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextMode) {
+	s := e.font
 	mask := dst.Pix
+	if mode&TextLCD != 0 {
+		mask, e.lcd = lcdCoverage(dst, mode)
+	} else if mode != 0 {
+		for i, v := range mask {
+			mask[i] = correctedCoverage(v, mode)
+		}
+	}
 	if s.flags&FontUnderline != 0 {
 		t := max(s.px/14, 1)
 
@@ -110,6 +135,10 @@ func (e *TextRun) build() {
 		for y := y0; y < y0+t && y < mh; y++ {
 			for x := pad; x < pad+int(e.advance) && x < mw; x++ {
 				mask[y*mw+x] = 255
+				if e.lcd != nil {
+					i := 4 * (y*mw + x)
+					e.lcd[i], e.lcd[i+1], e.lcd[i+2], e.lcd[i+3] = 255, 255, 255, 255
+				}
 			}
 		}
 	}
@@ -128,15 +157,28 @@ func (e *TextRun) build() {
 // blitGlyph composites one glyph as build_glyph: the smear of synthetic
 // bold and the shear of synthetic italic are the glyph's own face's.
 func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Rectangle, baseline int, face *fontFace) {
+	blitScaled(dst, mask, maskp, dr, baseline, face, 1, true)
+}
+
+func blitScaled(
+	dst *image.Gray,
+	mask image.Image,
+	maskp image.Point,
+	dr image.Rectangle,
+	baseline int,
+	face *fontFace,
+	scale int,
+	gamma bool,
+) {
 	mh := dst.Rect.Dy()
 	gw, gh := dr.Dx(), dr.Dy()
 	if gw <= 0 || gh <= 0 {
 		return
 	}
-	smear := int(face.embolden + 0.5)
+	smear := int(face.embolden+0.5) * scale
 	shear := float32(0)
 	if face.synth&FontItalic != 0 {
-		shear = 0.2
+		shear = 0.2 * float32(scale)
 	}
 
 	for y := range gh {
@@ -151,6 +193,9 @@ func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Re
 
 		for x := range gw + smear {
 			c := smearedCoverage(mask, maskp, x, y, gw, smear)
+			if gamma {
+				c = int(textGamma[c])
+			}
 			if c == 0 {
 				continue
 			}
@@ -197,14 +242,14 @@ func glyphCoverage(m image.Image, x, y int) int {
 			return 0
 		}
 
-		return int(textGamma[a.Pix[a.PixOffset(x, y)]])
+		return int(a.Pix[a.PixOffset(x, y)])
 	}
 	if !image.Pt(x, y).In(m.Bounds()) {
 		return 0
 	}
 	_, _, _, al := m.At(x, y).RGBA()
 
-	return int(textGamma[al>>8])
+	return int(al >> 8)
 }
 
 func addCoverage(dst *image.Gray, x, y, c int) {
@@ -229,6 +274,15 @@ func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
 	}
 
 	return e.mask, e.mw, e.mh, e.ox, e.oy, true
+}
+
+// LCDMask returns read-only RGBA coverage for RGB stripes, or nil for grayscale runs.
+func (e *TextRun) LCDMask() []byte {
+	if e == nil {
+		return nil
+	}
+
+	return e.lcd
 }
 
 // Origin returns the mask origin Mask reports as ox, oy.
@@ -256,7 +310,7 @@ func (e *TextRun) Glyphs() []TextGlyph {
 		return e.glyphs
 	}
 	e.glyphReady = true
-	if e.mask == nil || e.font.flags&FontUnderline != 0 {
+	if e.mask == nil || e.font.flags&(FontUnderline|int(TextModeMask)) != 0 {
 		return nil
 	}
 	glyphMu.Lock()
@@ -363,7 +417,7 @@ func (r *Raster) SetFont(family string, flags int) {
 	r.fontFamily = family
 	r.fontFlags = flags
 	if r.sink != nil {
-		r.sink.Font(family, flags)
+		r.sink.Font(family, r.textFlags(flags))
 	}
 }
 
@@ -377,10 +431,11 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 
 		return true
 	}
-	if fontGet(r.fontFamily, r.fontFlags, size) == nil {
+	flags := r.textFlags(r.fontFlags)
+	if fontGet(r.fontFamily, flags, size) == nil {
 		return false
 	}
-	run, _ := PrepareText(r.fontFamily, r.fontFlags, size, text)
+	run, _ := PrepareText(r.fontFamily, flags, size, text)
 	if run != nil {
 		r.DrawTextRun(x, y, run, rgba)
 	}
@@ -391,14 +446,32 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 // DrawTextRun draws a prepared run at the baseline x, y
 // (BUI_raster_text_run).
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
+	if run == nil || run.font == nil {
+		return
+	}
+	f := run.font
+	flags := r.textFlags(f.flags)
 	if r.sink != nil {
-		if run != nil && run.font != nil {
-			r.streamText(x, y, run.text, float32(run.font.px), rgba)
+		if f.family != r.fontFamily || flags != r.textFlags(r.fontFlags) {
+			r.sink.Font(f.family, flags)
+			defer r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
 		}
+		r.streamText(x, y, run.text, float32(f.px), rgba)
 
 		return
 	}
+	if flags != f.flags {
+		run, _ = PrepareText(f.family, flags, float32(f.px), run.text)
+	}
 	r.drawTextRunKeep(x, y, run, rgba, r.alpha != 0)
+}
+
+func (r *Raster) textFlags(flags int) int {
+	if r.alpha != 0 {
+		return flags &^ int(TextLCD)
+	}
+
+	return flags
 }
 
 func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, keep bool) {
@@ -416,6 +489,11 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 
 		midx := (py-dy)*run.mw - dx
 		for px := x0; px < x1; px++ {
+			if run.lcd != nil {
+				i := 4 * (midx + px)
+				row[px] = blendLCD(row[px], p, run.lcd[i:i+4])
+				continue
+			}
 			cov := uint32(run.mask[midx+px])
 			if cov == 0 {
 				continue

@@ -31,7 +31,7 @@ func (r *Raster) AttachSink(s Sink) {
 		if state, ok := s.(alphaSink); ok {
 			state.SetAlpha(r.alpha != 0)
 		}
-		s.Font(r.fontFamily, r.fontFlags)
+		s.Font(r.fontFamily, r.textFlags(r.fontFlags))
 	}
 }
 

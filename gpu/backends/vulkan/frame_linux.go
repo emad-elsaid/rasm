@@ -157,6 +157,11 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 			bindKey = key
 		}
 
+		if d.Kind == frame.DrawLCD {
+			flush()
+			b.drawLCD(d)
+			continue
+		}
 		if runCount > 0 && key == runKey && d.First == runFirst+runCount {
 			runCount += d.Count
 			continue
@@ -165,6 +170,13 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 		runFirst, runCount, runKey = d.First, d.Count, key
 	}
 	flush()
+}
+
+func (b *Backend) drawLCD(d frame.Draw) {
+	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.lcdPipeline)
+	b.api.cmdSetBlendConstants(b.cmd, &d.Color)
+	b.api.cmdDraw(b.cmd, uint32(d.Count), 1, uint32(d.First), 0)
+	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 }
 
 func (b *Backend) submitFrame() {

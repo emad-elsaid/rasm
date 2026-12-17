@@ -42,6 +42,8 @@ const (
 	DrawTriangles DrawKind = iota + 1
 	// DrawClear clears Scope with Color, ignoring blending.
 	DrawClear
+	// DrawLCD blends each color channel against its own coverage.
+	DrawLCD
 )
 
 // Draw is one GL operation.
@@ -51,7 +53,7 @@ type Draw struct {
 	Count   int        // vertices in the range, a multiple of 3
 	Texture int        // texture slot, or BlankTexture
 	Scissor [4]int     // x, y, w, h; w/h <= 0 means no clip
-	Color   [4]float32 // DrawClear: premultiplied clear color
+	Color   [4]float32 // Premultiplied clear color or straight LCD ink.
 }
 
 // Builder accumulates the primitive stream of one frame.
@@ -109,7 +111,7 @@ func (b *Builder) FontFlags() int {
 // all of them: a presenter that cannot draw one (WebGL has no underline
 // glyphs) must document the gap, not lose it in shared state.
 const FontFlagMask = gpu.FontBold | gpu.FontItalic | gpu.FontUnderline |
-	gpu.FontHanJA | gpu.FontHanKO
+	gpu.FontHanJA | gpu.FontHanKO | int(gpu.TextModeMask)
 
 // SetFont records the sink's Font state. Text drawing reads it.
 func (b *Builder) SetFont(family string, flags int) {
@@ -259,26 +261,15 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 // TexturedQuad appends a textured quad: box is x, y, w, h in pixels, uv is
 // u0, v0, u1, v1, color is straight RGBA, tex a texture slot.
 func (b *Builder) TexturedQuad(box [4]float32, uv [4]float32, color [4]float32, tex int) {
-	if box[2] == 0 || box[3] == 0 {
-		return
-	}
-	x, y, w, h := box[0], box[1], box[2], box[3]
-	u0, v0, u1, v1 := uv[0], uv[1], uv[2], uv[3]
-
-	d := b.draw(tex)
-	b.vertex(x, y, u0, v0, color)
-	b.vertex(x+w, y, u1, v0, color)
-	b.vertex(x+w, y+h, u1, v1, color)
-
-	b.vertex(x, y, u0, v0, color)
-	b.vertex(x+w, y+h, u1, v1, color)
-	b.vertex(x, y+h, u0, v1, color)
-	d.Count += 6
+	b.quad(box, uv, color, tex, false)
 }
 
-// Sink returns the callbacks to install with gpu.Raster.AttachSink. Image
-// and Text stay nil: a presenter that can draw them owns those two
-// callbacks, and the stream keeps its documented fallbacks otherwise.
+// TextQuad draws a run texture using the current font's blending mode.
+func (b *Builder) TextQuad(box [4]float32, color [4]float32, tex int) {
+	b.quad(box, [4]float32{0, 0, 1, 1}, color, tex, b.flags&int(gpu.TextLCD) != 0)
+}
+
+// Sink returns the frame callbacks; each presenter supplies its own image and text drawing.
 func (b *Builder) Sink() gpu.Sink {
 	if b.sink == nil || b.sink.BeginFrameFunc == nil {
 		b.sink = &gpu.FuncSink{
@@ -293,6 +284,34 @@ func (b *Builder) Sink() gpu.Sink {
 	}
 
 	return b.sink
+}
+
+func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int, lcd bool) {
+	if box[2] == 0 || box[3] == 0 {
+		return
+	}
+	x, y, w, h := box[0], box[1], box[2], box[3]
+	u0, v0, u1, v1 := uv[0], uv[1], uv[2], uv[3]
+
+	var d *Draw
+	if lcd {
+		b.draws = append(
+			b.draws,
+			Draw{Kind: DrawLCD, First: len(b.data) / VertexBytes, Texture: tex, Scissor: b.scissor, Color: color},
+		)
+		d = &b.draws[len(b.draws)-1]
+		color = [4]float32{1, 1, 1, color[3]}
+	} else {
+		d = b.draw(tex)
+	}
+	b.vertex(x, y, u0, v0, color)
+	b.vertex(x+w, y, u1, v0, color)
+	b.vertex(x+w, y+h, u1, v1, color)
+
+	b.vertex(x, y, u0, v0, color)
+	b.vertex(x+w, y+h, u1, v1, color)
+	b.vertex(x, y+h, u0, v1, color)
+	d.Count += 6
 }
 
 func (b *Builder) line(p, q [2]float32, c [4]float32) {

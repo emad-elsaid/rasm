@@ -269,6 +269,9 @@ func (r *Raster) SetAlpha(on bool) {
 	if s, ok := r.sink.(alphaSink); ok {
 		s.SetAlpha(on)
 	}
+	if r.sink != nil && r.fontFlags&int(TextLCD) != 0 {
+		r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
+	}
 }
 
 // Alpha reports whether the frame keeps its alpha byte.

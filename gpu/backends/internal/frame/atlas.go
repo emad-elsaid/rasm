@@ -241,6 +241,9 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
 ) bool {
 	family, flags := b.FontFamily(), b.FontFlags()
+	if flags&int(gpu.TextModeMask) != 0 {
+		return false
+	}
 	run, _ := gpu.PrepareText(family, flags, size, text)
 	if run == nil {
 		return false

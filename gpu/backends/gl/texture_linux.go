@@ -29,6 +29,7 @@ type imageEntry struct {
 }
 
 type textKey struct {
+	gen    uint
 	family string
 	flags  int
 	size   float32
@@ -276,7 +277,13 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	if b.drawGlyphs(x, y, text, size, rgba) {
 		return
 	}
-	k := textKey{family: b.batch.FontFamily(), flags: b.batch.FontFlags(), size: size, text: text}
+	k := textKey{
+		gen:    gpu.TextGeneration(),
+		family: b.batch.FontFamily(),
+		flags:  b.batch.FontFlags(),
+		size:   size,
+		text:   text,
+	}
 	e, _ := b.texts.Get(k)
 	if e == nil {
 		e = b.makeText(k)
@@ -287,9 +294,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	// snap like the software pen so nearest sampling maps texels 1:1.
 	qx := float32(math.Floor(float64(x)+0.5)) - float32(e.ox)
 	qy := float32(math.Floor(float64(y)+0.5)) - float32(e.oy)
-	b.batch.TexturedQuad(
-		[4]float32{qx, qy, float32(e.w), float32(e.h)},
-		[4]float32{0, 0, 1, 1}, rgba, e.slot)
+	b.batch.TextQuad([4]float32{qx, qy, float32(e.w), float32(e.h)}, rgba, e.slot)
 }
 
 // drawGlyphs draws one quad per glyph from the atlas; false means fall back.
@@ -366,11 +371,11 @@ func (b *Backend) resetAtlas() {
 // makeText rasterizes one string with gpu.PrepareText and uploads its mask.
 func (b *Backend) makeText(k textKey) *textEntry {
 	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
-	mask, w, h, ox, oy, ok := run.Mask()
+	_, w, h, ox, oy, ok := run.Mask()
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return nil
 	}
-	tex, err := b.newUploaded(true, frame.MaskRGBA(mask), w, h)
+	tex, err := b.newUploaded(true, frame.TextRGBA(run), w, h)
 	if err != nil {
 		return nil
 	}

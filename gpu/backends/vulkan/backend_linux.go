@@ -77,12 +77,13 @@ type Backend struct {
 	pcmd       uint64
 	pfence     uint64
 
-	renderPass uint64
-	layout     uint64
-	pipeline   uint64
-	descLayout uint64
-	descPool   uint64
-	samplers   [2]uint64 // 0 nearest, 1 linear
+	renderPass  uint64
+	layout      uint64
+	pipeline    uint64
+	lcdPipeline uint64
+	descLayout  uint64
+	descPool    uint64
+	samplers    [2]uint64 // 0 nearest, 1 linear
 
 	image     uint64
 	imageMem  uint64
